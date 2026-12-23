@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { crearMaquina, leerRecords, fichaDe, rgba } from './nucleo.js';
+import { crearMaquina, leerRecords, fichaDe, rgba, teclaABoton } from './nucleo.js';
 import { lienzo, texturaDe, fijar, fundir, colorear, tubo } from './piezas.js';
 import { crearDecorado } from './decorado.js';
 
@@ -271,7 +271,7 @@ function pintarSalon(c, infos) {
   g.shadowBlur = 0;
   const fila = (H - 136) / Math.max(1, infos.length);
   infos.forEach((info, i) => {
-    const r = leerRecords(info.id)[0] || { n: '---', p: 0 };
+    const r = leerRecords(info.id, info.records)[0] || { n: '---', p: 0 };
     const y = 112 + fila * (i + 0.5);
     g.font = `400 ${Math.min(58, fila * 0.72)}px ${FUENTE_RETRO}`;
     g.textAlign = 'left'; g.fillStyle = info.color; g.fillText(info.titulo.toUpperCase(), 48, y, W * 0.55);
@@ -806,14 +806,23 @@ export function crearSala(opciones = {}) {
     activa = null;
   }
 
+  /** Si la ventana pierde el foco no llegan los «keyup»: suelta los botones y deja la partida en pausa. */
+  function pausar() {
+    if (!activa) return;
+    activa.pulsados.clear();
+    activa.juego.pause();
+  }
+  const alOcultar = () => { if (document.hidden) pausar(); };
+  window.addEventListener('blur', pausar);
+  document.addEventListener('visibilitychange', alOcultar);
+
   /** Reenvía un evento (botón virtual o KeyboardEvent) a la máquina activa. true si se usó. */
   function input(evt) {
     if (!activa) return false;
     const usado = activa.juego.input(evt);
     if (usado) {
       const tipo = evt.type === 'keydown' ? 'down' : evt.type === 'keyup' ? 'up' : evt.type;
-      const boton = evt.button && typeof evt.button === 'string' ? evt.button : null;
-      const b = boton || ({ ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'a', KeyZ: 'a', KeyJ: 'a', KeyX: 'b', KeyK: 'b', KeyC: 'b', Enter: 'start', NumpadEnter: 'start', KeyP: 'start' })[evt.code];
+      const b = typeof evt.button === 'string' ? evt.button : teclaABoton(evt.code);
       if (b) { if (tipo === 'down') activa.pulsados.add(b); else if (tipo === 'up') activa.pulsados.delete(b); }
     }
     return usado;
@@ -928,6 +937,8 @@ export function crearSala(opciones = {}) {
   function dispose() {
     soltar();
     window.removeEventListener('recreativas:record', alRecord);
+    window.removeEventListener('blur', pausar);
+    document.removeEventListener('visibilitychange', alOcultar);
     for (const m of maquinas) m.juego.dispose();
     decorado.dispose();
     for (const d of new Set(disponer)) { try { d.dispose?.(); } catch {} }
@@ -938,7 +949,7 @@ export function crearSala(opciones = {}) {
     grupo, maquinas, colisiones, interacciones, extras,
     get activa() { return activa; },
     get peluches() { return decorado.peluches; },
-    jugar, soltar, input, vista, cercana, extraCercano, enRayo, actualizar, dispose,
+    jugar, soltar, pausar, input, vista, cercana, extraCercano, enRayo, actualizar, dispose,
     setCalidad(c) { calidad = c; },
     setSonido(on) { for (const m of maquinas) m.juego.setSound(on); },
     refrescarSalon,

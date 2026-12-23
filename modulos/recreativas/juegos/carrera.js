@@ -131,9 +131,10 @@ const mez = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[
 /** Azar determinista para adornos: no gasta el de la partida. */
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
-function lienzo(w, h) {
+function lienzo(w, h, opaco = false) {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
+  if (opaco) c.getContext('2d', { alpha: false });       // se copia sin mezclar: mucho más barato
   return c;
 }
 
@@ -668,7 +669,7 @@ function pintarAros(g, D, R, delante) {
 /** Hueco para un planeta: discos y tablas se rehacen al cambiar de tema con montarOpalia(). */
 function crearOpalia(E) { return { E, D: null, N: 0, rot: 0, fila: 0, comp: null }; }
 
-function montarOpalia(P, D, tex) {
+function montarOpalia(P, D, tex, cielo) {
   const { E } = P, R = D.R, RR = R * E, N = Math.ceil(2 * RR) + 4, c = N / 2, tot = N * N;
   P.D = D; P.N = N; P.tex = tex; P.fila = 0;
   P.disco = lienzo(N, N); P.gd = P.disco.getContext('2d'); P.im = P.gd.createImageData(N, N);
@@ -708,11 +709,23 @@ function montarOpalia(P, D, tex) {
     g.restore();
   });
   P.delante = capa(g => pintarAros(g, D, R, true));
-  P.comp = lienzo(P.w * E, P.h * E); P.gc = P.comp.getContext('2d');
   P.px = Math.round((mx - c / E) * E); P.py = Math.round((top - c / E) * E);
   P.altoDisco = Math.min(N, Math.ceil((bot + c / E) * E));
   filasOpalia(P, 0, P.altoDisco);
-  P.gc.drawImage(P.atras, 0, 0); P.gc.drawImage(P.disco, P.px, P.py); P.gc.drawImage(P.delante, 0, 0);
+  if (cielo) {
+    // partida: cielo, planeta y bruma en un solo lienzo opaco, que se copia de una vez en cada fotograma
+    P.cielo = cielo;
+    if (!P.comp) P.comp = lienzo(CW * E, CH * E, true);
+    P.gc = P.comp.getContext('2d');
+    P.bx = Math.round((CW / 2 + D.x - mx) * E); P.by = Math.round((HZ + D.y - top) * E);
+    P.gc.drawImage(cielo.cielo, 0, 0);
+    P.gc.drawImage(P.atras, P.bx, P.by); P.gc.drawImage(P.disco, P.bx + P.px, P.by + P.py); P.gc.drawImage(P.delante, P.bx, P.by);
+    P.gc.drawImage(cielo.bruma, 0, (HZ - 36) * E);
+  } else {
+    P.cielo = null; P.bx = P.by = 0;
+    P.comp = lienzo(P.w * E, P.h * E); P.gc = P.comp.getContext('2d');
+    P.gc.drawImage(P.atras, 0, 0); P.gc.drawImage(P.disco, P.px, P.py); P.gc.drawImage(P.delante, 0, 0);
+  }
 }
 
 function filasOpalia(P, j0, j1) {
@@ -732,14 +745,23 @@ function filasOpalia(P, j0, j1) {
 /** Gira el planeta repintando unas pocas filas por fotograma. */
 function girarOpalia(P) {
   if (!P.D) return;
-  const paso = Math.ceil(P.altoDisco / 24), j1 = Math.min(P.altoDisco, P.fila + paso);
-  if (P.fila < P.altoDisco) { filasOpalia(P, P.fila, j1); P.fila = j1; return; }
+  if (P.fila < P.altoDisco) {
+    const j1 = Math.min(P.altoDisco, P.fila + Math.ceil(P.altoDisco / 24));
+    filasOpalia(P, P.fila, j1); P.fila = j1;
+    return;
+  }
   // pasada completa: recompone la zona del disco entre los dos medios aros
-  const g = P.gc, x = Math.max(0, P.px), y = Math.max(0, P.py), w = Math.min(P.comp.width - x, P.N), h = Math.min(P.comp.height - y, P.altoDisco);
-  g.clearRect(x, y, w, h);
-  g.drawImage(P.atras, x, y, w, h, x, y, w, h);
-  g.drawImage(P.disco, 0, 0, P.N, h, P.px, P.py, P.N, h);
-  g.drawImage(P.delante, x, y, w, h, x, y, w, h);
+  const g = P.gc, { E, bx, by } = P;
+  const x = Math.max(0, P.px), y = Math.max(0, P.py), w = Math.min(P.atras.width - x, P.N), h = Math.min(P.atras.height - y, P.altoDisco);
+  const X = Math.max(0, bx + x), Y = Math.max(0, by + y), dx = X - bx - x, dy = Y - by - y, ww = Math.min(w - dx, P.comp.width - X), hh = Math.min(h - dy, P.comp.height - Y);
+  if (P.cielo) g.drawImage(P.cielo.cielo, X, Y, ww, hh, X, Y, ww, hh); else g.clearRect(X, Y, ww, hh);
+  g.drawImage(P.atras, x + dx, y + dy, ww, hh, X, Y, ww, hh);
+  g.drawImage(P.disco, dx + x - P.px, dy + y - P.py, ww, hh, X, Y, ww, hh);
+  g.drawImage(P.delante, x + dx, y + dy, ww, hh, X, Y, ww, hh);
+  if (P.cielo) {
+    const b0 = (HZ - 36) * E, b1 = Math.max(Y, b0), b2 = Math.min(Y + hh, b0 + P.cielo.bruma.height);
+    if (b2 > b1) g.drawImage(P.cielo.bruma, X, b1 - b0, ww, b2 - b1, X, b1, ww, b2 - b1);
+  }
   P.fila = 0; P.rot = (P.rot + 1.6) % TW;
 }
 
@@ -783,11 +805,15 @@ function recursos(E) {
   for (const T of TEMAS) for (let f = 0; f < NF; f++) {
     const b = rgbDe(T.bruma), k = NIEBLA[f], m = (h, x = k) => mez(rgbDe(h), b, x);
     A.color.push({
-      polvo: css(m(T.polvo[0])), polvo2: css(mez(m(T.polvo[0]), m(T.polvo[1]), f < 3 ? 1 : 0.4)),
-      surco: css(m(T.surcos[0]), [0.42, 0.38, 0.34, 0.3, 0.26, 0.2][f]), surco2: css(m(T.surcos[1]), [0.7, 0.65, 0.6, 0.5, 0.4, 0.3][f]),
+      // todo opaco menos los velos: rellenar sin mezclar cuesta la tercera parte
+      polvo: css(m(T.polvo[0])), velo: css(rgbDe(T.surcos[0]), [0.2, 0.18, 0.13, 0.07, 0, 0][f]),
+      surco: css(mez(m(T.polvo[0]), m(T.surcos[0]), [0.42, 0.38, 0.34, 0.3, 0.26, 0.2][f])),
+      surco2: css(mez(m(T.polvo[0]), m(T.surcos[1]), [0.7, 0.65, 0.6, 0.5, 0.4, 0.3][f])),
       via: css(m(T.via[0], k * 0.7)), via2: css(mez(m(T.via[0], k * 0.7), m(T.via[1], k * 0.7), [1, 0.9, 0.65, 0.3, 0, 0][f])),
+      junta: css(mez(m(T.via[1], k * 0.7), rgbDe(T.marca), [0.3, 0.26, 0.2, 0.12, 0, 0][f])),
       marca: css(mez(rgbDe(T.marca), rgbDe(T.via[0]), 0.35 + k * 0.4)),
       borde: css(mez(rgbDe(T.borde), [255, 255, 255], 0.3)), halo: css(rgbDe(T.borde), [0.3, 0.3, 0.28, 0.26, 0.24, 0.2][f]),
+      canto: css(mez(m(T.polvo[0]), rgbDe(T.borde), [0.2, 0.19, 0.18, 0.17, 0.16, 0.14][f])),
     });
   }
   ALMACEN.set(E, A);
@@ -900,6 +926,14 @@ export default {
       g.closePath();
     }
 
+    /** Averigua qué se ve de la pista. Devuelve la fila más alta que tapa el polvo. */
+    function preparar(P, V) {
+      proyectar(P, V);
+      recortar(tP, nYp, nTopeP, false);
+      recortar(tV, nY, nTope, true);
+      return Math.min(alto, nTopeP[NV]);
+    }
+
     /** Cinta vertical (barandilla) a lo largo de la tirada, entre las alturas h0 y h1. */
     function cinta(g, T, r, u, h0, h1, min) {
       const { x, w, y } = T, a = T.a[r], b = T.b[r], k0 = h0 / RW, k1 = (h1 - h0) / RW;
@@ -911,8 +945,6 @@ export default {
 
     function dibujarSuelo(g, P, V, t) {
       const COL = A.color;
-      recortar(tP, nYp, nTopeP, false);
-      recortar(tV, nY, nTope, true);
       // polvo del anillo: base, franjas (velocidad) y surcos concéntricos
       for (let r = tP.m - 1; r >= 0; r--) {
         const y0 = tP.y[tP.b[r] - 1], y1 = Math.min(alto + 6, tP.y[tP.a[r]]);
@@ -920,20 +952,21 @@ export default {
         g.fillStyle = COL[tP.g[r]].polvo;
         g.fillRect(-6, y0, ancho + 12, y1 - y0 + 0.5);
       }
-      for (let i = 0; i < NR;) {
-        const gr = nGr[i];
-        g.beginPath();
-        for (; i < NR && nGr[i] === gr; i++) if (((i0 + i) >> 1) & 1 && p1[i] > p2[i] && p2[i] < alto) g.rect(-6, p2[i], ancho + 12, p1[i] - p2[i]);
-        g.fillStyle = COL[gr].polvo2; g.fill();
-      }
       for (let r = 0; r < tP.m; r++) {
         const c = COL[tP.g[r]];
+        if (tP.g[r] % NF === NF - 1) continue;                    // tan lejos ya no se distinguen
         g.beginPath();
         for (let l = -1; l < 2; l += 2) { franja(g, tP, r, l * 1.5, l * 1.72); franja(g, tP, r, l * 2.5, l * 3.3); franja(g, tP, r, l * 5.4, l * 6); franja(g, tP, r, l * 9, l * 12); }
         g.fillStyle = c.surco; g.fill();
         g.beginPath();
         for (let l = -1; l < 2; l += 2) { franja(g, tP, r, l * 1.95, l * 2.3); franja(g, tP, r, l * 4, l * 5); franja(g, tP, r, l * 7, l * 8.4); franja(g, tP, r, l * 14, l * 22); }
         g.fillStyle = c.surco2; g.fill();
+      }
+      for (let i = 0; i < NR;) {
+        const gr = nGr[i];
+        g.beginPath();
+        for (; i < NR && nGr[i] === gr; i++) if (((i0 + i) >> 1) & 1 && p1[i] > p2[i] && p2[i] < alto) g.rect(-6, p2[i], ancho + 12, p1[i] - p2[i]);
+        g.fillStyle = COL[gr].velo; g.fill();
       }
       // cristalitos de hielo que brillan en el polvo
       g.fillStyle = 'rgba(236,228,255,0.6)';
@@ -945,23 +978,30 @@ export default {
         g.rect(nX[i] + P.b1[s] * RW * e, y - q, q, q); g.rect(nX[i] + P.b2[s] * RW * e, y - q * 1.4, q, q);
       }
       g.fill();
-      // calzada
+      // calzada: canto iluminado, firme, franjas y juntas luminosas
+      for (let r = 0; r < tV.m; r++) { g.beginPath(); franja(g, tV, r, -1.22, 1.22); g.fillStyle = COL[tV.g[r]].canto; g.fill(); }
       for (let r = 0; r < tV.m; r++) { g.beginPath(); franja(g, tV, r, -1.02, 1.02); g.fillStyle = COL[tV.g[r]].via; g.fill(); }
       for (let i = 0; i < NR;) {
-        const gr = nGr[i];
+        const gr = nGr[i], j = i;
         g.beginPath();
-        for (; i < NR && nGr[i] === gr; i++) if (((i0 + i) >> 1) & 1 && fv[i] && f2[i] < alto) cuadro(g, i, -1, 1);
+        for (; i < NR && nGr[i] === gr; i++) if ((i0 + i) & 1 && fv[i] && f2[i] < alto) cuadro(g, i, -1, 1);
         g.fillStyle = COL[gr].via2; g.fill();
+        g.beginPath();
+        for (i = j; i < NR && nGr[i] === gr; i++) if (((i0 + i) & 3) === 0 && fv[i] && f2[i] < alto) cuadro(g, i, -0.95, 0.95, 0.14);
+        g.fillStyle = COL[gr].junta; g.fill();
       }
       // líneas de carril y bordes
-      for (let i = 0; i < 70;) {
+      for (let r = 0; r < tV.m; r++) {
+        g.beginPath(); franja(g, tV, r, -0.985, -0.955); franja(g, tV, r, 0.955, 0.985);
+        g.fillStyle = COL[tV.g[r]].marca; g.fill();
+      }
+      for (let i = 0; i < 60;) {
         const gr = nGr[i];
         g.beginPath();
-        for (; i < 70 && nGr[i] === gr; i++) {
-          if (!fv[i] || f2[i] > alto) continue;
+        for (; i < 60 && nGr[i] === gr; i++) {
+          if ((i0 + i) % 3 || !fv[i] || f2[i] > alto) continue;
           const a = Math.max(0.012, 0.3 / fw[i]);
-          if ((i0 + i) % 3 === 0) { cuadro(g, i, -0.333 - a, -0.333 + a); cuadro(g, i, 0.333 - a, 0.333 + a); }
-          cuadro(g, i, -0.985, -0.955); cuadro(g, i, 0.955, 0.985);
+          cuadro(g, i, -0.333 - a, -0.333 + a); cuadro(g, i, 0.333 - a, 0.333 + a);
         }
         g.fillStyle = COL[gr].marca; g.fill();
       }
@@ -970,7 +1010,6 @@ export default {
       for (let r = tV.m - 1; r >= 0; r--) {
         const c = COL[tV.g[r]];
         g.beginPath(); cinta(g, tV, r, -1.03, 0.1, 1.15, 1.2); cinta(g, tV, r, 1.03, 0.1, 1.15, 1.2);
-        franja(g, tV, r, -1.3, -1.0); franja(g, tV, r, 1.0, 1.3);
         g.fillStyle = c.halo; g.fill();
         g.beginPath(); cinta(g, tV, r, -1.03, 0.5, 0.74, 0.6); cinta(g, tV, r, 1.03, 0.5, 0.74, 0.6);
         g.fillStyle = c.borde; g.fill();
@@ -984,8 +1023,9 @@ export default {
       g.fillStyle = 'rgba(181,155,255,0.8)'; g.fill();
     }
 
-    function cuadro(g, i, u0, u1) {
-      const x1 = fx[i], w1 = fw[i], y1 = f1[i], x2 = nX[i + 1], w2 = nW[i + 1], y2 = f2[i];
+    /** Trozo de calzada del tramo i entre u0 y u1 (`largo`: qué parte del tramo ocupa, desde el borde cercano). */
+    function cuadro(g, i, u0, u1, largo = 1) {
+      const x1 = fx[i], w1 = fw[i], y1 = f1[i], x2 = x1 + (nX[i + 1] - x1) * largo, w2 = w1 + (nW[i + 1] - w1) * largo, y2 = y1 + (f2[i] - y1) * largo;
       g.moveTo(x1 + u0 * w1, y1); g.lineTo(x2 + u0 * w2, y2); g.lineTo(x2 + u1 * w2, y2); g.lineTo(x1 + u1 * w1, y1); g.closePath();
     }
 
@@ -1061,21 +1101,22 @@ export default {
       if (i === temaB && !deGolpe) return;
       temaA = temaB; temaB = i; kTema = deGolpe || temaA < 0 ? 1 : 0;
       opActiva ^= 1;
-      montarOpalia(opalias[opActiva], TEMAS[i].planeta, A.opalia());
+      montarOpalia(opalias[opActiva], TEMAS[i].planeta, A.opalia(), A.cielo[i]());
     }
 
-    function pintarCielo(g, it, op, hor, rumbo, alfa) {
-      const c = A.cielo[it](), x = -(CW - ancho) / 2 - rumbo, y = hor - HZ, D = op.D;
+    /** Copia el cielo ya compuesto, solo hasta la fila `hasta` (más abajo lo tapa el polvo). */
+    function pintarCielo(g, op, hor, rumbo, alfa, hasta) {
+      const c = op.comp, sx = limitar(Math.round(((CW - ancho) / 2 - 4 + rumbo) * E), 0, c.width - (ancho + 8) * E), sy = Math.max(0, Math.round((HZ - hor - 4) * E));
+      const w = (ancho + 8) * E, h = Math.min(c.height - sy, Math.ceil((hasta + 6) * E));
+      if (h <= 0) return;
       g.globalAlpha = alfa;
-      g.drawImage(c.cielo, x, y, CW, CH);
-      if (D) g.drawImage(op.comp, ancho / 2 + D.x - rumbo - op.ox, hor + D.y - op.oy, op.w, op.h);
-      g.drawImage(c.bruma, x, hor - 36, CW, 46);
+      g.drawImage(c, sx, sy, w, h, -4, -4, w / E, h / E);
       g.globalAlpha = 1;
     }
 
-    function dibujarCielo(g, hor, rumbo, t) {
-      if (kTema < 1 && temaA >= 0) pintarCielo(g, temaA, opalias[opActiva ^ 1], hor, rumbo, 1);
-      pintarCielo(g, temaB, opalias[opActiva], hor, rumbo, kTema);
+    function dibujarCielo(g, hor, rumbo, t, hasta) {
+      if (kTema < 1 && temaA >= 0) pintarCielo(g, opalias[opActiva ^ 1], hor, rumbo, 1, hasta);
+      pintarCielo(g, opalias[opActiva], hor, rumbo, kTema, hasta);
       // unas pocas estrellas que titilan
       g.fillStyle = '#ffffff';
       for (let i = 0; i < 16; i++) {
@@ -1175,7 +1216,7 @@ export default {
     /* ================================================== estado de la partida */
 
     let z = 0, x = 0, v = 0, giro = 0, empuje = 0, h = 0, vh = 0, vyAnt = 0;   // nave
-    let energia = 0, sector = 1, extra = 0, zPuerta = 0;
+    let energia = 0, sector = 1, extra = 0, dados = 0, zPuerta = 0;
     let impulso = 0, enPolvo = 0, tGolpe = 0, tRoce = 0, golpes = 0, adelantos = 0, racha = 0, tRacha = 0;
     let fase = 'carrera', tFase = 0, finEnviado = false, demos = 0;
     let rumbo = 0, pend = 0, kFoc = 0, sacudida = 0, camY = 0, camX = 0, quieta = 0;
@@ -1633,32 +1674,41 @@ export default {
       nNave = limitar(Math.floor(z / SEG) - i0, 0, NV - 1);
     }
 
-    /* ---------- marcador */
+    /* ---------- marcador: el fondo y los rótulos fijos van en un lienzo que solo se rehace si cambian */
     const lMarc = lienzo(ancho * E, 52 * E);
-    {
-      const g = lMarc.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 52 * E);
-      gr.addColorStop(0, 'rgba(7,5,15,0.86)'); gr.addColorStop(0.55, 'rgba(7,5,15,0.55)'); gr.addColorStop(1, 'rgba(7,5,15,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, lMarc.width, lMarc.height);
-    }
+    let marcSector = -1, marcRecord = -1, marcT = 0;
     const O = { tam: 16, color: C.blanco, alinear: 'left', sombra: false, brillo: 0 };
     function tx(s, px, py, tam, color, alinear) { O.tam = tam; O.color = color; O.alinear = alinear; api.texto(s, px, py, O); }
 
+    function rehacerMarcador(rec) {
+      const g = lMarc.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 52 * E);
+      marcSector = sector; marcRecord = rec; marcT = api.t;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, lMarc.width, lMarc.height);
+      gr.addColorStop(0, 'rgba(7,5,15,0.86)'); gr.addColorStop(0.55, 'rgba(7,5,15,0.55)'); gr.addColorStop(1, 'rgba(7,5,15,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, lMarc.width, lMarc.height);
+      g.setTransform(E, 0, 0, E, 0, 0);
+      g.textBaseline = 'top';
+      const pon = (s, px, py, tam, color, al) => { g.font = `${tam}px ${api.FUENTE}`; g.textAlign = al; g.fillStyle = color; g.fillText(s, px, py); };
+      pon('RÉCORD ' + api.formato(rec), 6, 18, 14, C.ambar, 'left');
+      pon('SECTOR ' + sector, ancho - 6, 1, 18, C.lila, 'right');
+      pon('ENERGÍA', ancho / 2, 27, 12, C.gris, 'center');
+      g.fillStyle = 'rgba(220,208,255,0.28)'; g.fillRect(112, 42, 96, 1);
+      g.fillStyle = C.blanco; g.fillRect(208, 39, 1, 5); g.fillStyle = C.verde; g.fillRect(209, 39, 4, 3);
+    }
+
     function dibujarMarcador(g, t) {
+      const rec = Math.max(api.record, api.puntos);
+      if (sector !== marcSector || (rec !== marcRecord && (t - marcT > 0.25 || t < marcT || fase === 'fin' || rec < marcRecord))) rehacerMarcador(rec);
       g.drawImage(lMarc, 0, 0, ancho, 52);
       tx(api.formato(api.puntos), 6, 1, 18, C.blanco, 'left');
-      tx('RÉCORD ' + api.formato(Math.max(api.record, api.puntos)), 6, 18, 14, C.ambar, 'left');
-      tx('SECTOR ' + sector, ancho - 6, 1, 18, C.lila, 'right');
       tx(Math.round(v * 3.6) + ' km/h', ancho - 6, 18, 14, impulso > 0 ? C.cian : Math.abs(x) > 1.06 ? C.rosa : C.verde, 'right');
       // energía: grande en el centro; en rojo y latiendo cuando queda poca
       const poca = energia < 10 && fase === 'carrera', late = poca ? Math.max(0, 1 - (energia % 1 < 0.5 ? 0.5 - energia % 1 : 1.5 - energia % 1) * 2) : 0;
       const s = energia < 10 ? (Math.ceil(energia * 10) / 10).toFixed(1).replace('.', ',') : String(Math.ceil(energia));
       api.texto(s, ancho / 2, poca ? -3 - late * 2 : -2, { tam: poca ? 34 + late * 5 : 32, color: energia < 10 ? C.rojo : energia < 18 ? C.ambar : C.blanco, alinear: 'center', brillo: poca ? 0.7 : 0 });
-      tx('ENERGÍA', ancho / 2, 27, 12, energia < 10 ? C.rosa : C.gris, 'center');
       // cuánto falta para el siguiente control
       const p = limitar(1 - (zPuerta - z) / (LARGO_SECTOR * SEG), 0, 1), x0 = 112, w = 96;
-      g.fillStyle = 'rgba(220,208,255,0.28)'; g.fillRect(x0, 42, w, 1);
       g.fillStyle = C.verde; g.fillRect(x0, 42, w * p, 1);
-      g.fillStyle = C.blanco; g.fillRect(x0 + w, 39, 1, 5); g.fillStyle = C.verde; g.fillRect(x0 + w + 1, 39, 4, 3);
       g.fillStyle = C.blanco; g.fillRect(x0 + w * p - 1.5, 40.5, 3, 4);
     }
 
@@ -1704,7 +1754,7 @@ export default {
     const lVelo = lienzo(ancho * E / 4, alto * E / 4);
     {
       const g = lVelo.getContext('2d'), w = lVelo.width, hh = lVelo.height, gr = g.createLinearGradient(0, 0, 0, hh);
-      gr.addColorStop(0, 'rgba(7,5,15,0.5)'); gr.addColorStop(0.3, 'rgba(7,5,15,0.62)'); gr.addColorStop(0.66, 'rgba(7,5,15,0.5)'); gr.addColorStop(1, 'rgba(7,5,15,0.72)');
+      gr.addColorStop(0, 'rgba(7,5,15,0.3)'); gr.addColorStop(0.2, 'rgba(7,5,15,0.36)'); gr.addColorStop(0.5, 'rgba(7,5,15,0.42)'); gr.addColorStop(0.7, 'rgba(7,5,15,0.3)'); gr.addColorStop(1, 'rgba(7,5,15,0.62)');
       g.fillStyle = gr; g.fillRect(0, 0, w, hh);
     }
     function nada() {}
@@ -1720,7 +1770,7 @@ export default {
       g.drawImage(c.cielo, -(CW - ancho) / 2, hor - HZ, CW, CH);
       g.drawImage(opTitulo.comp, ancho / 2 + D_TITULO.x - opTitulo.ox, hor + D_TITULO.y + sube - opTitulo.oy, opTitulo.w, opTitulo.h);
       g.drawImage(c.bruma, -(CW - ancho) / 2, hor - 36, CW, 46);
-      proyectar(pistaF, VF);
+      preparar(pistaF, VF);
       dibujarSuelo(g, pistaF, VF, t);
       dibujarCosas(g, pistaF, VF, t, nada);
       g.globalAlpha = 1;
@@ -1740,7 +1790,7 @@ export default {
         reiniciarPista(sector);
         z = 40; x = 0; giro = 0; empuje = 0; h = vh = vyAnt = 0;
         v = api.demo ? 92 : 46;
-        energia = ENERGIA_INI; extra = 0; zPuerta = LARGO_SECTOR * SEG;
+        energia = ENERGIA_INI; extra = 0; dados = 0; zPuerta = LARGO_SECTOR * SEG;
         impulso = enPolvo = tGolpe = tRoce = golpes = adelantos = racha = tRacha = 0;
         fase = 'carrera'; tFase = 0; finEnviado = false;
         rumbo = pend = kFoc = sacudida = camX = quieta = 0; tPitido = tPolvo = 0; tDetras = 3;
@@ -1782,7 +1832,8 @@ export default {
           }
         } else if (tFase > 1.7 && !finEnviado) { finEnviado = true; api.fin(); }
 
-        api.puntos = Math.floor(z - 40) + extra;
+        const total = Math.floor(z - 40) + extra;
+        if (total > dados) { api.sumar(total - dados); dados = total; }
         camara(dt);
         girarOpalia(opalias[opActiva]);
         sonidoMotor();
@@ -1791,8 +1842,8 @@ export default {
 
       dibujar(g) {
         const t = api.t;
-        proyectar(pista, V);
-        dibujarCielo(g, V.hor, rumbo, t);
+        const tope = preparar(pista, V);
+        dibujarCielo(g, V.hor, rumbo, t, tope);
         dibujarSuelo(g, pista, V, t);
         repartirCoches();
         dibujarCosas(g, pista, V, t, listaPartida);

@@ -479,6 +479,7 @@ export function crearSonido() {
 
 const CLAVE = 'malkevnia:recreativas:';
 const memoria = new Map();
+const deFabrica = new Map();   // marcas de fábrica de cada juego: da igual quién las pida primero
 const NOMBRES_BASE = ['MKV', 'NAV', 'IZR', 'THL', 'OPL'];
 export const ALFABETO = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789-.';
 
@@ -491,15 +492,21 @@ const valido = r => r && typeof r.n === 'string' && Number.isFinite(r.p);
 
 /** Tabla de récords de un juego (5 entradas, de mayor a menor): [{ n: 'MKV', p: 5000, f: '2026-11-06' }]. */
 export function leerRecords(id, base) {
+  if (Array.isArray(base) && base.length) {
+    if (!deFabrica.has(id) && memoria.get(id)?.deFabrica) memoria.delete(id);
+    deFabrica.set(id, base);
+  }
   if (memoria.has(id)) return memoria.get(id).map(r => ({ ...r }));
   let lista = null;
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE + id));
     if (Array.isArray(v)) lista = v.filter(valido).map(r => ({ n: r.n.slice(0, 3), p: Math.max(0, Math.round(r.p)), f: r.f || '' }));
   } catch {}
-  if (!lista || !lista.length) lista = basePorDefecto(base);
+  const guardada = !!(lista && lista.length);
+  if (!guardada) lista = basePorDefecto(deFabrica.get(id));
   lista.sort((a, b) => b.p - a.p);
   lista = lista.slice(0, 5);
+  lista.deFabrica = !guardada;
   memoria.set(id, lista);
   return lista.map(r => ({ ...r }));
 }
@@ -577,6 +584,7 @@ export function fichaDe(def) {
     orientacion: alto > ancho ? 'vertical' : 'horizontal',
     mando: { direcciones: 'cuatro', botones: { a: 'Acción' }, ...(def.mando || {}) },
     instrucciones: def.instrucciones || [],
+    records: def.records || null,
   };
 }
 
@@ -584,7 +592,7 @@ const ORDINAL = ['1º', '2º', '3º', '4º', '5º'];
 
 /**
  * Monta un juego en un canvas y devuelve su controlador:
- * { update(dt), input(evt), setActive(bool), setSound(bool), dispose(), state, active, score, info, highscores() }
+ * { update(dt), input(evt), setActive(bool), pause(), setSound(bool), dispose(), state, active, score, info, highscores() }
  * opts: { escala=2, crt=true, sonido=true, semilla, onEstado(estado, anterior),
  *         onFin({ id, titulo, puntos, record }), onRecord({ id, nombre, puntos, puesto }) }
  * Al acabar cada partida (nunca en la demo) emite en window
@@ -601,6 +609,7 @@ export function crearMaquina(def, canvas, opts = {}) {
   const azar = crearAzar(opts.semilla);
   const fondoEstrellas = crearEstrellas(ancho, alto, { n: Math.round((ancho * alto) / 900), azar });
   const base = def.records;
+  const soloLados = info.mando.direcciones === 'horizontal';
 
   let estado = 'atraccion', activo = false, sonidoOn = opts.sonido !== false;
   let t = 0, tEstado = 0, pagina = 0, tPagina = 0;
@@ -742,10 +751,11 @@ export function crearMaquina(def, canvas, opts = {}) {
       case 'iniciales': {
         const m = mando;
         const cambia = d => { const i = ALFABETO.indexOf(nombre[cursor]); nombre[cursor] = ALFABETO[(i + d + ALFABETO.length) % ALFABETO.length]; sonido.tono({ f: 660 + d * 60, dur: 0.05, vol: 0.06 }); };
-        if (m.pulsa('up')) cambia(1);
-        if (m.pulsa('down')) cambia(-1);
-        if (m.pulsa('left') || m.pulsa('b')) { cursor = Math.max(0, cursor - 1); sonido.tono({ f: 440, dur: 0.05, vol: 0.06 }); }
-        if (m.pulsa('right')) cursor = Math.min(2, cursor + 1);
+        // en las máquinas que solo tienen ◀ ▶ (el pinball) esos dos botones cambian la letra y B vuelve atrás
+        if (m.pulsa('up') || (soloLados && m.pulsa('right'))) cambia(1);
+        if (m.pulsa('down') || (soloLados && m.pulsa('left'))) cambia(-1);
+        if ((!soloLados && m.pulsa('left')) || m.pulsa('b')) { cursor = Math.max(0, cursor - 1); sonido.tono({ f: 440, dur: 0.05, vol: 0.06 }); }
+        if (!soloLados && m.pulsa('right')) cursor = Math.min(2, cursor + 1);
         if (m.pulsa('a')) {
           if (cursor < 2) { cursor++; sonido.tono({ f: 880, dur: 0.06, vol: 0.07 }); }
           else { sonido.arpegio([72, 76, 79, 84]); guardarIniciales(); }
@@ -764,6 +774,11 @@ export function crearMaquina(def, canvas, opts = {}) {
   /* ----------------------------- dibujo de las pantallas comunes */
 
   function velo(a) { g.fillStyle = `rgba(7,5,15,${a})`; g.fillRect(0, 0, ancho, alto); }
+  /** Banda oscura a lo ancho: tapa los rótulos que el juego tuviera en medio de la pantalla. */
+  function franja(y, h) {
+    g.fillStyle = 'rgba(7,5,15,0.93)'; g.fillRect(0, y, ancho, h);
+    g.fillStyle = rgba(info.color, 0.55); g.fillRect(0, y, ancho, 1); g.fillRect(0, y + h - 1, ancho, 1);
+  }
   const parpadeo = (hz = 1.6) => Math.sin(t * Math.PI * 2 * hz) > -0.2;
 
   function fondoComun() {
@@ -834,7 +849,7 @@ export function crearMaquina(def, canvas, opts = {}) {
         pantalla.texto('▼', x + w / 2, y + w + 9, { tam: 14, color: info.color, alinear: 'center' });
       }
     }
-    pantalla.texto('▲▼ LETRA · ◀▶ MOVER · A ACEPTAR', ancho / 2, alto - 30, { tam: 14, color: PALETA.gris, alinear: 'center', max: ancho - 12 });
+    pantalla.texto(soloLados ? '◀▶ LETRA · A ACEPTAR · B VOLVER' : '▲▼ LETRA · ◀▶ MOVER · A ACEPTAR', ancho / 2, alto - 30, { tam: 14, color: PALETA.gris, alinear: 'center', max: ancho - 12 });
   }
 
   function escenaJuego() {
@@ -874,13 +889,14 @@ export function crearMaquina(def, canvas, opts = {}) {
       case 'titulo': dibujarTitulo(true); break;
       case 'jugando': escenaJuego(); break;
       case 'pausa':
-        escenaJuego(); velo(0.62);
+        escenaJuego(); velo(0.62); franja(alto * 0.38 - 8, 72);
         pantalla.texto('PAUSA', ancho / 2, alto * 0.38, { tam: 34, color: info.color, alinear: 'center', brillo: 1 });
         pantalla.texto(activo ? 'START PARA SEGUIR' : 'MÁQUINA EN ESPERA', ancho / 2, alto * 0.38 + 38, { tam: 16, color: PALETA.lila, alinear: 'center' });
         break;
       case 'fin':
         escenaJuego(); velo(Math.min(0.66, tEstado * 1.2));
         if (tEstado > 0.25) {
+          franja(alto * 0.36 - 9, 70);
           pantalla.texto('FIN DE LA PARTIDA', ancho / 2, alto * 0.36, { tam: 28, color: PALETA.rosa, alinear: 'center', brillo: 1 });
           pantalla.texto(`${api.formato(puntos)} PUNTOS`, ancho / 2, alto * 0.36 + 34, { tam: 20, color: PALETA.blanco, alinear: 'center' });
         }
@@ -907,9 +923,23 @@ export function crearMaquina(def, canvas, opts = {}) {
     mando.limpiar(); mandoDemo.limpiar();
   }
 
+  /** Con teclado, las iniciales se escriben tal cual. true si la tecla era para eso. */
+  function escribir(evt) {
+    if (evt.type !== 'keydown' || evt.ctrlKey || evt.metaKey || evt.altKey) return false;
+    const letra = typeof evt.key === 'string' && evt.key.length === 1 ? evt.key.toUpperCase() : '';
+    const borra = evt.code === 'Backspace';
+    if (!borra && !(letra && ALFABETO.includes(letra))) return false;
+    if (evt.repeat || tEstado < 0.35) return true;   // la tecla de disparo que aún venía de la partida
+    if (borra) cursor = Math.max(0, cursor - 1);
+    else { nombre[cursor] = letra; cursor = Math.min(2, cursor + 1); }
+    sonido.tono({ f: borra ? 440 : 880, dur: 0.05, vol: 0.06 });
+    return true;
+  }
+
   function input(evt) {
     if (!evt || destruida) return false;
     let tipo = evt.type, boton = evt.button;
+    if (activo && estado === 'iniciales' && escribir(evt)) return true;
     if (tipo === 'keydown' || tipo === 'keyup') {
       boton = teclaABoton(evt.code);
       if (!boton) return false;
@@ -938,6 +968,13 @@ export function crearMaquina(def, canvas, opts = {}) {
     audible();
   }
 
+  /** Suelta los botones y, si hay partida, la deja en pausa (la ventana ha perdido el foco, por ejemplo). */
+  function pause() {
+    if (destruida) return;
+    mando.soltarTodo(); mando.limpiar();
+    if (estado === 'jugando') { llamar('pausar'); irA('pausa'); }
+  }
+
   function dispose() {
     if (destruida) return;
     llamar('terminar');
@@ -948,7 +985,7 @@ export function crearMaquina(def, canvas, opts = {}) {
 
   const ctl = {
     id: def.id, info, canvas, pantalla,
-    update, input, setActive, dispose,
+    update, input, setActive, pause, dispose,
     setSound(on) { sonidoOn = !!on; audible(); },
     get state() { return estado; },
     get active() { return activo; },
@@ -956,7 +993,7 @@ export function crearMaquina(def, canvas, opts = {}) {
     get error() { return error; },
     highscores() { return records.map(r => ({ ...r })); },
     // nombres en español
-    actualizar: update, entrada: input, activar: setActive, destruir: dispose,
+    actualizar: update, entrada: input, activar: setActive, pausar: pause, destruir: dispose,
     // solo para pruebas
     _depurar: { api, get juego() { return juego; }, mando },
   };

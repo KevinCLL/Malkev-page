@@ -31,15 +31,17 @@ const ADELANTO = 0.2;          // s de música programada por delante
 const SALTO = 0.35;            // s: si el audio se adelanta más, hubo un parón y toca resincronizar
 
 // Estabilidad del púlsar (0-100)
-const EST_INICIAL = 90;
+const EST_INICIAL = 100;
 const EST_PREMIO = 20;         // al superar una canción
-const EST_VACIO = 0.25;        // pulsar sin ningún pulso cerca
+const EST_FALLO = 3.8;         // lo que gasta un fallo suelto…
+const EST_RACHA = 2.7;         // …y s que tarda en volver a costar eso: una mala racha no te hunde de golpe
+const EST_VACIO = 0.08;        // pulsar sin ningún pulso cerca
 const ESPERA = 25;             // s sin tocar nada en la selección antes de empezar por su cuenta
 
 const JUICIOS = [
-  { txt: 'PERFECTO', pts: 100, est: 1.5, peso: 1, color: '#8affc1' },
-  { txt: 'BIEN', pts: 60, est: 0.9, peso: 0.75, color: '#7fd6ff' },
-  { txt: 'JUSTO', pts: 25, est: 0.2, peso: 0.4, color: '#ffc27a' },
+  { txt: 'PERFECTO', pts: 100, est: 0.55, peso: 1, color: '#8affc1' },
+  { txt: 'BIEN', pts: 60, est: 0.3, peso: 0.75, color: '#7fd6ff' },
+  { txt: 'JUSTO', pts: 25, est: 0.1, peso: 0.4, color: '#ffc27a' },
   { txt: 'FALLO', pts: 0, est: 0, peso: 0, color: '#ff6b81' },
 ];
 const NOTAS_FINALES = [
@@ -91,7 +93,7 @@ const GRADO = [3, 2, 0, 1];    // dirección → posición en `guia` (arriba la 
 const CANCIONES = [
   {
     nombre: 'Órbita lenta', bpm: 90, estrellas: 1, nivel: 'Fácil', lema: 'Para entrar en calor, sin prisa',
-    color: '#b59bff', nebulosa: ['#5b3fc0', '#b59bff', '#3a2d66', '#ffc27a'], viaje: 1.5, swing: 0.16, fallo: 3.4,
+    color: '#b59bff', nebulosa: ['#5b3fc0', '#b59bff', '#3a2d66', '#ffc27a'], viaje: 1.5, swing: 0.16,
     timbre: {
       bombo: { f0: 112, f1: 46, dur: 0.24, v: 0.15 }, bombeo: 0.3,
       caja: { f: 1500, q: 0.6, dur: 0.12, v: 0.05, tono: 185 }, hat: { f: 6500, v: 0.02 },
@@ -132,7 +134,7 @@ const CANCIONES = [
   },
   {
     nombre: 'Marea de Thalassa', bpm: 105, estrellas: 2, nivel: 'Media', lema: 'Olas a contratiempo y haces largos',
-    color: '#7fd6ff', nebulosa: ['#2a5fb8', '#7fd6ff', '#5b3fc0', '#8affc1'], viaje: 1.3, swing: 0, fallo: 3,
+    color: '#7fd6ff', nebulosa: ['#2a5fb8', '#7fd6ff', '#5b3fc0', '#8affc1'], viaje: 1.3, swing: 0,
     timbre: {
       bombo: { f0: 125, f1: 48, dur: 0.26, v: 0.15 }, bombeo: 0.42,
       caja: { f: 1900, q: 0.5, dur: 0.19, v: 0.05, tono: 180 }, hat: { f: 7500, v: 0.017 },
@@ -173,7 +175,7 @@ const CANCIONES = [
   },
   {
     nombre: 'Viento solar', bpm: 124, estrellas: 3, nivel: 'Difícil', lema: 'Remolinos rápidos y diagonales',
-    color: '#ffc27a', nebulosa: ['#b83f8f', '#ffc27a', '#5b3fc0', '#ff6ad5'], viaje: 1.15, swing: 0, fallo: 2.7,
+    color: '#ffc27a', nebulosa: ['#b83f8f', '#ffc27a', '#5b3fc0', '#ff6ad5'], viaje: 1.15, swing: 0,
     timbre: {
       bombo: { f0: 140, f1: 50, dur: 0.2, v: 0.15 }, bombeo: 0.5,
       caja: { f: 2100, q: 0.6, dur: 0.15, v: 0.055, tono: 0 }, hat: { f: 8000, v: 0.016 },
@@ -264,6 +266,7 @@ function compilar(def) {
 }
 
 const MAX_NOTAS = Math.max(...CANCIONES.map(c => c.notas.length));
+const velocidad = n => Math.min(1.9, 1 + 0.07 * n);   // cada canción superada acelera la siguiente
 const nivelDe = (s, i) => { if (!s) return 0; const v = s.charCodeAt(i) - 48; return v > 0 && v < 10 ? v / 9 : 0; };
 
 /** Ruido determinista para adornos (no gasta el azar de la partida). */
@@ -495,7 +498,7 @@ export default {
     'toque el anillo de su dirección',
     'Mantén los haces largos hasta el final',
   ],
-  records: [250000, 150000, 80000, 40000, 15000],
+  records: [300000, 180000, 100000, 50000, 20000],
 
   crear(api) {
     const { ancho, alto } = api;
@@ -763,13 +766,17 @@ export default {
       g.drawImage(medio, 0, 0, ancho, alto);
     }
 
-    const gradFaro = api.g.createRadialGradient(0, 0, 10, 0, 0, 330);
+    const gradFaro = api.g.createRadialGradient(0, 0, 10, 0, 0, 330), gradLente = api.g.createRadialGradient(0, 0, 10, 0, 0, 215);
     gradFaro.addColorStop(0, 'rgba(220,208,255,0.55)'); gradFaro.addColorStop(0.35, 'rgba(181,155,255,0.22)'); gradFaro.addColorStop(1, 'rgba(181,155,255,0)');
+    // en la partida, dentro del anillo casi no se ve (no hay que confundirlo con un haz pulsado): el anillo hace de lente
+    const uR = (R - 10) / 205;
+    gradLente.addColorStop(0, 'rgba(200,180,255,0.14)'); gradLente.addColorStop(uR, 'rgba(200,180,255,0.08)');
+    gradLente.addColorStop(uR + 0.01, 'rgba(210,195,255,0.5)'); gradLente.addColorStop(1, 'rgba(181,155,255,0.05)');
     /** Los dos haces opuestos del faro, que barren el espacio como en un púlsar de verdad. */
-    function dibujarFaro(g, x, y, a, l, semi, alfa) {
+    function dibujarFaro(g, x, y, a, l, semi, alfa, lente) {
       g.save();
       g.translate(x, y);
-      g.globalAlpha = alfa; g.fillStyle = gradFaro;
+      g.globalAlpha = alfa; g.fillStyle = lente ? gradLente : gradFaro;
       g.beginPath();
       for (let k = 0; k < 2; k++) {
         const b = a + k * Math.PI;
@@ -795,7 +802,7 @@ export default {
     let estab = EST_INICIAL, estabVis = EST_INICIAL, combo = 0, mult = 1, comboCancion = 0, puntosVis = 0;
     let popCombo = 0, popMult = 0, destelloEst = 0, energia = 0.5, tGolpeBarra = 0, giro = 0;
     let hazBien = 0, hazMal = 0, tReanuda = -1e9, finEnviado = false, estallado = false, demos = 0, iVis = 0;
-    let avisoHaz = false, avisoDiag = false, ahogo = 0, filas = 0, tFondo = 0;
+    let avisoHaz = false, avisoDiag = false, ahogo = 0, filas = 0, tFondo = 0, tFallo = -1e9, enPausa = false;
     const cuenta = [0, 0, 0, 0];
     const est = new Uint8Array(MAX_NOTAS), nt = new Float64Array(MAX_NOTAS), nf = new Float64Array(MAX_NOTAS), pErr = new Float32Array(MAX_NOTAS);
     const PEND = 0, SOST = 1, HECHA = 2, PERDIDA = 3;
@@ -921,9 +928,16 @@ export default {
       if (estab <= 0) colapsar();
     }
 
+    /** Un fallo: cuesta menos si el anterior acaba de ocurrir y algo más con cada canción superada. */
+    function gastar(k) {
+      const hueco = tr.pos - tFallo;
+      tFallo = tr.pos;
+      estabilidad(-EST_FALLO * k * (1 + 0.15 * superadas) * limitar(hueco / EST_RACHA, 0.15, 1));
+    }
+
     function empezarCancion(i) {
       sel = i; can = CANCIONES[i];
-      factor = Math.min(1.6, 1 + 0.06 * superadas);
+      factor = velocidad(superadas);
       viaje = can.viaje / factor;
       const d16 = 15 / (can.bpm * factor), N = can.notas.length;
       for (let k = 0; k < N; k++) {
@@ -936,7 +950,7 @@ export default {
         pErr[k] = az() < pil.falla ? 9 : az() < pil.bien ? az.signo() * az.entre(0.054, 0.078) : g * pil.sigma;
       }
       for (let d = 0; d < 4; d++) { sig[d] = 0; enHaz[d] = -1; pil.hasta[d] = -9; }
-      cuenta.fill(0); hazBien = hazMal = 0; comboCancion = 0; iVis = 0; tReanuda = -1e9;
+      cuenta.fill(0); hazBien = hazMal = 0; comboCancion = 0; iVis = 0; tReanuda = tFallo = -1e9;
       let desde = -6 * 4 * d16;
       if (api.demo) { // la demo entra directa donde ya hay ritmo
         const p0 = can.demo * 16;
@@ -1001,7 +1015,7 @@ export default {
       juicio(d, 'FALLO', C.rojo, '');
       S.tono({ f: 150, f2: 92, dur: 0.14, tipo: 'triangle', vol: 0.045 });
       api.temblor(1.2, 0.12);
-      estabilidad(-(can.fallo + 0.45 * superadas));
+      gastar(1);
     }
 
     function pulsar(d, p) {
@@ -1022,7 +1036,7 @@ export default {
       est[i] = HECHA; enHaz[d] = -1; hazBien++;
       sumarCombo();
       const pts = 50 * mult;
-      api.sumar(pts); estabilidad(1.2);
+      api.sumar(pts); estabilidad(0.6);
       golpe[d] = 0.9;
       OP_ACIERTO.n = 12; OP_ACIERTO.angulo = ANG[d]; OP_ACIERTO.colores[1] = COL[d];
       parts.emitir(CX + DX[d] * R, CY + DY[d] * R, OP_ACIERTO);
@@ -1035,7 +1049,7 @@ export default {
       romper();
       juicio(d, 'SOLTADO', C.rojo, '');
       S.tono({ f: 196, f2: 120, dur: 0.16, tipo: 'triangle', vol: 0.04 });
-      estabilidad(-(can.fallo * 0.7 + 0.3 * superadas));
+      gastar(0.7);
     }
 
     function tocar(dt) {
@@ -1084,7 +1098,7 @@ export default {
       res.dado = false;
       superadas++;
       res.siguiente = (sel + 1) % CANCIONES.length;
-      res.factor = Math.min(1.6, 1 + 0.06 * superadas);
+      res.factor = velocidad(superadas);
       estab = Math.min(100, estab + EST_PREMIO);
       fase = 'resultado'; tFase = 0; filas = 0; ahogo = 0;
       for (let d = 0; d < 4; d++) enHaz[d] = -1;
@@ -1220,7 +1234,7 @@ export default {
       const colorM = COLM[mult - 1];
       dibujarNebulosa(g, t, sel, CX, CY, 430, (0.55 + 0.45 * energia) * (colapso ? 0.4 + 0.6 * vida : 1));
       dibujarEstrellas(g, CX, CY, t, 1, 0.9);
-      if (vida > 0) dibujarFaro(g, CX, CY, giro, 215, 0.12, (0.26 + 0.34 * energia) * vida);
+      if (vida > 0) dibujarFaro(g, CX, CY, giro, 215, 0.12, (0.3 + 0.4 * energia) * vida, true);
 
       // cada negra es una onda finísima que llega al anillo justo a tiempo
       if (fase === 'cancion') {
@@ -1271,7 +1285,7 @@ export default {
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       }
       // dentro de la estrella: la cuenta atrás o el multiplicador
-      if (fase === 'cancion') {
+      if (fase === 'cancion' && !enPausa) {
         const n = negra(), falta = p < 0 ? -p / n : p < tReanuda ? (tReanuda - p) / n : 0;
         if (falta > 0 && falta <= 3) tx(String(Math.ceil(falta)), CX, CY + 0.5, 24, '#2a1650', 'center', 1, 0, false, 'middle');
         else if (falta <= 0 && mult > 1) tx('×' + mult, CX, CY + 0.5, 18, '#2a1650', 'center', 1, 0, false, 'middle');
@@ -1322,7 +1336,7 @@ export default {
       g.fillStyle = rgba(can.color, 0.5 * a); g.fillRect(0, 92, ancho, 1); g.fillRect(0, 161, ancho, 1);
       tx(can.nombre, ancho / 2, 95, 28, can.color, 'center', a, 0.6);
       tx(Math.round(can.bpm * factor) + ' BPM · ' + can.nivel, ancho / 2, 123, 16, C.lila, 'center', a);
-      tx('Pulsa la dirección cuando el pulso toque el anillo', ancho / 2, 142, 14, C.blanco, 'center', a * 0.9);
+      tx(superadas ? can.lema : 'Pulsa la dirección cuando el pulso toque el anillo', ancho / 2, 142, 14, C.blanco, 'center', a * 0.9);
     }
 
     function dibujarElegir(g, t) {
@@ -1381,12 +1395,12 @@ export default {
       tx('Racha máxima', x0 + 14, y0 + 51, 16, C.lila, 'left', f(1));
       tx(String(comboCancion), x0 + 152, y0 + 51, 16, C.blanco, 'right', f(1));
       for (let j = 0; j < 4; j++) {
-        const x = x0 + 14 + (j % 2) * 72, y = y0 + 71 + (j >> 1) * 14;
+        const der = j % 2, x = x0 + 14 + der * 84, y = y0 + 71 + (j >> 1) * 14;
         tx(JUICIOS[j].txt, x, y, 14, JUICIOS[j].color, 'left', f(2));
-        tx(String(cuenta[j]), x + 64, y, 14, C.blanco, 'right', f(2));
+        tx(String(cuenta[j] + (j === 3 ? hazMal : 0)), x0 + (der ? 152 : 86), y, 14, C.blanco, 'right', f(2));
       }
-      tx((res.sinFallos ? 'Extra (sin fallos)' : 'Extra'), x0 + 14, y0 + 104, 16, C.ambar, 'left', f(4));
-      tx('+' + res.extra, x0 + 152, y0 + 104, 16, C.ambar, 'right', f(4));
+      tx(res.sinFallos ? 'Extra · sin fallos' : 'Extra', x0 + 14, y0 + 105, 14, C.ambar, 'left', f(4));
+      tx('+' + res.extra, x0 + 152, y0 + 105, 14, C.ambar, 'right', f(4));
       if (tFase > 1.3) {
         const k = limitar((tFase - 1.3) / 0.18, 0, 1), cx = x0 + 200;
         tx(res.nota.letra, cx, y0 + 38 - (1 - k) * 12, 72 + (1 - k) * 40, res.nota.color, 'center', k, 1);
@@ -1394,14 +1408,15 @@ export default {
       }
       g.fillStyle = `rgba(181,155,255,${0.25 * f(5)})`; g.fillRect(x0 + 12, y0 + 126, w - 24, 1);
       const s = CANCIONES[res.siguiente];
-      tx('Ahora: ' + s.nombre, ancho / 2, y0 + 131, 16, s.color, 'center', f(5));
-      tx('velocidad ×' + coma(res.factor, 2) + (tFase > 1.6 && Math.sin(t * 6) > -0.3 ? ' · A para seguir' : ''), x0 + 14 + 34, y0 + 148, 14, C.lila, 'left', f(5));
+      tx('Ahora: ' + s.nombre + ' · ×' + coma(res.factor, 2), ancho / 2, y0 + 131, 16, s.color, 'center', f(5));
+      if (tFase > 1.6 && Math.sin(t * 6) > -0.3) tx('A para seguir', ancho / 2, y0 + 149, 14, C.verde, 'center');
     }
 
     /* ============================================================ contrato con el núcleo */
 
     function reiniciar() {
       parar(0.05);
+      enPausa = false;
       fase = 'elegir'; tFase = 0; tSel = 0;
       superadas = 0; factor = 1; estab = estabVis = EST_INICIAL; combo = 0; mult = 1; comboCancion = 0; puntosVis = 0;
       popCombo = popMult = destelloEst = tGolpeBarra = ahogo = 0; energia = 0.5; giro = 0;
@@ -1521,8 +1536,9 @@ export default {
         dibujarPulsar(g, x, y, ESC0 + 0.26 * Math.exp(-f * 4), 0, t * 0.42, 0.8);
       },
 
-      pausar() { if (fase === 'cancion') tReanuda = Math.max(tr.pos, tReanuda); parar(0.05); },
+      pausar() { enPausa = true; if (fase === 'cancion') tReanuda = Math.max(tr.pos, tReanuda); parar(0.05); },
       reanudar() {
+        enPausa = false;
         if (fase === 'cancion') { tr.pos = Math.max(tr.pos, tReanuda); reentrar(); }
         else if (fase === 'elegir') previa();
       },

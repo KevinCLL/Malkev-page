@@ -3,7 +3,8 @@
  * Prueba de la sala 3D (index.html) en Chromium sin ventana.
  *   node pruebas/sala.mjs [--dev] [--movil] [--solo paseo,jugar,extras] [--salida DIR] [--raiz DIR]
  * --movil [--apaisado]: emula un teléfono, en vertical o en horizontal.
- * --solo: qué partes se prueban (se pueden lanzar a la vez en procesos distintos).
+ * --solo: qué partes se prueban (se pueden lanzar a la vez en procesos distintos). También `directo`:
+ *   sentarse en una máquina desde la portada, pausa al perder el foco y volver a andar.
  * --dev: usa pruebas/recreativas-dev.js (juegos de ejemplo) en lugar de recreativas.js.
  * Las capturas van a $RECREATIVAS_TRABAJO/capturas (por defecto, <tmp>/recreativas).
  * Three.js se sirve desde $RECREATIVAS_THREE (por defecto $RECREATIVAS_TRABAJO/tools/node_modules/three)
@@ -73,7 +74,24 @@ try {
   await page.waitForFunction(() => window.__sala && !document.getElementById('entrar').disabled, null, { timeout: 30000 });
   await espera(600);
   if (toca('paseo')) await foto('01-entrada');
-  await page.click('#entrar');
+  if (toca('directo')) {
+    // desde la portada, sentarse en la quinta máquina; perder el foco pausa; al levantarse se puede andar
+    await page.click('#lista li:nth-child(5) button');
+    await modo('jugando');
+    if (MOVIL) await page.tap('.rm-mando .start'); else await page.keyboard.press('Enter');
+    await espera(500);
+    const estado = () => page.evaluate(() => window.__sala.sala.activa?.juego.state);
+    info.directo = { maquina: await page.evaluate(() => window.__sala.sala.activa.id), jugando: await estado() };
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    info.directo.sinFoco = await estado();
+    await espera(300); await foto('17-directo');
+    if (MOVIL) await page.tap('.rm-mando .salir'); else await page.keyboard.press('Escape');
+    await modo('andar');
+    const pos = () => page.evaluate(() => [window.__sala.jugador.x, window.__sala.jugador.z]);
+    const p0 = await pos();
+    if (!MOVIL) { await page.keyboard.down('KeyS'); await espera(700); await page.keyboard.up('KeyS'); const p1 = await pos(); info.directo.anda = +Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(2); }
+    await espera(200); await foto('18-directo-de-pie');
+  } else await page.click('#entrar');
   await espera(900);
   if (toca('paseo')) {
     await espera(500); await foto('02-sala-desde-puerta');

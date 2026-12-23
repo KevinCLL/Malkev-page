@@ -84,6 +84,11 @@ export function crearMandoTactil({ contenedor = document.body, onInput = () => {
     el.addEventListener('pointercancel', fin);
     el.addEventListener('lostpointercapture', fin);
     el.addEventListener('contextmenu', e => e.preventDefault());
+    // teclado o lector de pantalla: el clic llega sin puntero
+    el.addEventListener('click', e => {
+      if (e.detail !== 0) return;
+      if (typeof b === 'function') b(); else { bajar(b); setTimeout(() => subir(b), 90); }
+    });
     return el;
   }
 

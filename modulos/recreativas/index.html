@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recreativas de La Malkevnia</title>
+<meta name="claude:search" content="Sala recreativa en 3D dentro de una nave espacial, de noche, con neones, moqueta y ventanal. Se anda en primera persona hasta una de sus seis máquinas arcade y se juega en su propia pantalla CRT con teclado o mando táctil. Los juegos son originales: disparos entre asteroides, puzle de cajas, pinball, ritmo, carreras y atraque de una lanzadera. También hay máquina de refrescos y una pinza de peluches. Guarda los récords en el navegador.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="La sala recreativa de La Malkevnia: seis máquinas originales que se juegan en sus propias pantallas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,7 +37,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 #prompt kbd{display:inline-block;border:1px solid var(--accent);border-radius:4px;padding:0 6px;margin-right:8px;color:var(--glow);font:inherit}
 #ayuda{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font:400 11px var(--f-mono);color:var(--muted);letter-spacing:.03em;line-height:1.7;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-width:calc(100vw - 32px)}
 #ayuda b,#mandos b{color:var(--text);font-weight:600}
-#mandos{left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font:400 12px var(--f-mono);color:var(--muted);letter-spacing:.03em;line-height:1.7;text-align:center;max-width:calc(100vw - 32px)}
+#mandos{left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font:400 12px var(--f-mono);color:var(--muted);letter-spacing:.03em;line-height:1.7;text-align:center;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}
 #mandos .tit{font:400 18px var(--f-retro);letter-spacing:.06em;color:var(--text)}
 #aviso{left:50%;bottom:calc(146px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);z-index:8;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 16px;background:var(--panel);border:1px solid var(--accent);border-radius:18px;font:500 13px/1.5 var(--f-mono);color:var(--text);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transition:opacity .3s,transform .3s}
 #aviso.on{opacity:1;transform:translate(-50%,0)}
@@ -54,7 +55,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 .ficha h1{margin:0;font:700 clamp(34px,8vw,58px)/1.02 var(--f-display);letter-spacing:.05em;text-wrap:balance;background:linear-gradient(180deg,#fff,#ffb3ec 55%,#b59bff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 30px rgba(255,106,213,.25)}
 .ficha p{margin:0;font-size:16px;line-height:1.55;color:var(--muted);max-width:60ch}
 .maquinas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}
-.maquinas li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;min-width:0}
+.maquinas li{min-width:0}
+.maquinas button{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;width:100%;min-height:44px;text-align:left;font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:10px;padding:6px 10px;margin-left:-10px;cursor:pointer;transition:background .15s,border-color .15s}
+.maquinas button:hover,.maquinas button:focus-visible{background:color-mix(in srgb,var(--c) 12%,transparent);border-color:color-mix(in srgb,var(--c) 55%,transparent);outline:0}
+.maquinas button[disabled]{cursor:progress}
 .maquinas i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);align-self:center}
 .maquinas b{font:400 22px/1 var(--f-retro);letter-spacing:.04em;color:var(--text)}
 .maquinas span{grid-column:2;font:400 12px var(--f-mono);color:var(--muted)}
@@ -82,7 +86,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
   <div class="ficha">
     <div class="eb">La Malkevnia · cubierta 1</div>
     <h1>Sala recreativa</h1>
-    <p>Seis máquinas encendidas en un rincón de la nave, con la moqueta brillando y el espacio al otro lado del ventanal. Acércate a una, pulsa E y la pantalla es tuya. Los récords se quedan grabados en este navegador.</p>
+    <p>Seis máquinas encendidas en un rincón de la nave, con la moqueta brillando y el espacio al otro lado del ventanal. Entra y acércate a una, o elígela aquí para sentarte directamente. Los récords se quedan grabados en este navegador.</p>
     <ul class="maquinas" id="lista"></ul>
     <dl class="teclas" id="teclas">
       <dt>Andar</dt><dd>WASD o flechas, arrastra para mirar</dd>
@@ -113,16 +117,21 @@ const mirarA = (desde, hacia) => new THREE.Quaternion().setFromRotationMatrix(ne
 for (const j of listGames()) {
   const li = document.createElement('li');
   li.style.setProperty('--c', j.color);
-  li.innerHTML = `<i></i><b></b><span></span>`;
+  li.innerHTML = `<button type="button" disabled><i></i><b></b><span></span></button>`;
   li.querySelector('b').textContent = j.titulo;
   li.querySelector('span').textContent = j.subtitulo;
+  li.firstChild.addEventListener('click', () => entrar(j.id));
   $('lista').appendChild(li);
 }
 if (TOUCH) $('teclas').innerHTML = '<dt>Andar</dt><dd>Joystick a la izquierda, arrastra a la derecha para mirar</dd><dt>Jugar</dt><dd>Toca una máquina o el botón Jugar</dd><dt>Mandos</dt><dd>Cruceta, A, B y START en pantalla</dd>';
 
 /* ---------- escena ---------- */
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+  $('estadoCarga').textContent = 'Este navegador no ha podido abrir la vista 3D (WebGL). Prueba con otro o activa la aceleración gráfica.';
+  throw e;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -318,8 +327,9 @@ function encuadrar() {
 /* ---------- teclado ---------- */
 addEventListener('keydown', e => {
   if (modo === 'jugando' || modo === 'entrando') {
-    if (e.code === 'Escape' || (e.code === 'Backspace' && !e.repeat)) { e.preventDefault(); salir(); return; }
-    if (sala.input(e)) e.preventDefault();
+    if (e.code !== 'Escape' && sala.input(e)) { e.preventDefault(); return; }
+    // Retroceso también levanta (en pantalla completa Esc es del navegador), salvo al escribir las iniciales
+    if (e.code === 'Escape' || (e.code === 'Backspace' && !e.repeat)) { e.preventDefault(); salir(); }
     return;
   }
   if (modo !== 'andar') return;
@@ -369,14 +379,23 @@ function bucle() {
 requestAnimationFrame(bucle);
 
 /* ---------- pantalla de entrada ---------- */
-$('estadoCarga').textContent = 'Seis máquinas encendidas';
-$('entrar').disabled = false;
-$('entrar').addEventListener('click', async () => {
+function entrar(id) {
+  if (modo !== 'inicio') return;
   $('inicio').hidden = true;
   $('rotulo').hidden = false; $('ayuda').hidden = TOUCH; $('sonido').hidden = false;
   modo = 'andar';
   arrancarAudio();
-});
+  const m = id && sala.maquinas.find(q => q.id === id);
+  if (!m) return;
+  // de pie delante de la máquina elegida, y a jugar
+  const c = sala.centroPantalla(m), n = sala.normalPantalla(m);
+  Object.assign(jugador, { x: c.x + n.x * 0.95, z: c.z + n.z * 0.95, yaw: Math.atan2(n.x, n.z), pitch: -0.12 });
+  camaraDeJugador();
+  jugar(m);
+}
+$('estadoCarga').textContent = 'Seis máquinas encendidas';
+for (const b of document.querySelectorAll('#inicio button')) b.disabled = false;
+$('entrar').addEventListener('click', () => entrar());
 $('entrar').focus();
 window.__sala = { sala, camera, renderer, jugador, get modo() { return modo; }, jugar: id => jugar(sala.maquinas.find(m => m.id === id)), salir };
 </script>

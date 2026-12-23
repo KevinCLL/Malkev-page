@@ -104,8 +104,9 @@ export default async function montar(M) {
     if (!jugando) return;
     e.stopImmediatePropagation();
     if (saliendo || (e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey))) return;   // los atajos del navegador siguen funcionando
-    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); salir(); return; }
-    if (sala.input(e)) e.preventDefault();
+    if (e.code !== 'Escape' && sala.input(e)) { e.preventDefault(); return; }
+    // Retroceso también levanta (en pantalla completa Esc es del navegador), salvo al escribir las iniciales
+    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); salir(); }
   }
   function escuchar(on) {
     const f = on ? addEventListener : removeEventListener;

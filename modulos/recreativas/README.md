@@ -6,12 +6,12 @@ imágenes ni sonidos externos (todo se dibuja y se sintetiza).
 
 | id | Máquina | De qué va | Mandos |
 |---|---|---|---|
-| `cinturon` | Cinturón de Izaro | minería a tiros entre asteroides | palanca · A dispara · B escudo |
-| `kallax` | Orden en la Kallax | puzle de cajas en la estantería | ◀ ▶ mueve · ▲ gira · A suelta · B guarda |
-| `flipper` | Horizonte de Sucesos | pinball alrededor de un agujero negro (pantalla vertical) | ◀ ▶ palas · A lanza · B empujón |
-| `pulsar` | Púlsar | ritmo, con la música generada al vuelo | ◀ ▲ ▼ ▶ notas |
-| `carrera` | Anillo de Opalia | carreras por los anillos de un planeta | ◀ ▶ · A acelera · B turbo |
-| `atraque` | Maniobra de Atraque | pilotar la lanzadera hasta la boca de atraque | ◀ ▶ gira · A propulsor |
+| `cinturon` | Cinturón de Izaro | romper asteroides con el láser y encadenar cristales | palanca · A láser · B escudo |
+| `kallax` | Orden en la Kallax | guardar cajas por colores antes de que se atasque la cinta | palanca elige cubo · A guarda · B cambia la caja |
+| `flipper` | Horizonte de Sucesos | pinball vertical con un agujero negro que curva la bola | ◀ ▶ palas · A lanza · B empuja la mesa |
+| `pulsar` | Púlsar | juego de ritmo, con la música generada al vuelo | ▲ ▶ ▼ ◀ capturan los pulsos · A elige |
+| `carrera` | Anillo de Opalia | vuelo rasante sobre los anillos de un planeta, contra la energía | ◀ ▶ gira · A acelera · B frena |
+| `atraque` | Maniobra de Atraque | acoplar la lanzadera a estaciones que giran | ◀ ▶ gira · A propulsor · B estabiliza |
 
 Teclado: flechas o WASD, A = Espacio o Z, B = X, START = Intro o P. En el móvil sale un mando en pantalla.
 

@@ -650,7 +650,7 @@ export default {
     let vidas = 3, proxVida = VIDA_EXTRA, sector = 1, fase = 'cinturon', tFase = 0, tSector = 0, tEvento = 0, tj = 0;
     let energia = 100, escudo = false, agotado = false, tSinEscudo = 0, golpeEscudo = 0, tZumbido = 0;
     let mult = 1, cadena = 0, tCadena = 0, acum = 0, tAcum = 0, saltoMult = 0;
-    let avance = 0, ritmoFondo = 1, cieloX = 0, finEnviado = false, partidas = 0, demos = 0, ultimoEvento = '', tGolpe = 0, tRotura = 0, paso16 = 0, tPaso = 0;
+    let avance = 0, ritmoFondo = 1, cieloX = 0, finEnviado = false, partidas = 0, demos = 0, ultimoEvento = '', tGolpe = 0, tRotura = 0, tCruce = 0, paso16 = 0, tPaso = 0;
     const banner = { s: '', s2: '', t: 0, d: 0, c: C.cian };
     const consejo = { s: '', t: 0, d: 0, c: C.lila };
     const premio = { s: '', t: 0, d: 0, c: C.verde };   // premios de la cadena, bajo el marcador
@@ -748,12 +748,17 @@ export default {
 
     /* ---------- director: qué trae el cinturón. Cada suceso devuelve los segundos hasta el siguiente */
 
-    // si la nave lleva un rato quieta, el cinturón le apunta mejor: aparcarse no es una estrategia
-    const cercaDeNave = r => { const d = nave.quieta > 5 ? 7 : 34; return limitar((nave.viva ? nave.y : 130) + az.entre(-d, d), HUD + r + 4, H - r - 6); };
+    const cercaDeNave = r => limitar((nave.viva ? nave.y : 130) + az.entre(-34, 34), HUD + r + 4, H - r - 6);
+
+    /** Roca que cruza en diagonal hacia una nave aparcada: el láser no la alcanza, hay que moverse. */
+    function cruzar() {
+      const tipo = az() < 0.6 ? CHICA : MEDIA, r = RADIO[tipo], y0 = nave.y > 135 ? HUD - r : H + r, x0 = Math.min(W + 40, nave.x + az.entre(110, 160)), T = 2.7 / Math.min(1.5, factorVel());
+      nuevaRoca(tipo, x0, y0, (nave.x - x0) / T, (nave.y - y0) / T);
+    }
     const SUCESOS = {
       suelta(f) {
         const q = az(), tipo = q < 0.45 ? CHICA : q < 0.88 ? MEDIA : GRANDE, r = RADIO[tipo];
-        nuevaRoca(tipo, W + r + 2, az() < (nave.quieta > 5 ? 0.85 : 0.45) ? cercaDeNave(r) : yLibre(r), -az.entre(44, 66) * f * (tipo === GRANDE ? 0.7 : 1), az.entre(-9, 9));
+        nuevaRoca(tipo, W + r + 2, az() < 0.45 ? cercaDeNave(r) : yLibre(r), -az.entre(44, 66) * f * (tipo === GRANDE ? 0.7 : 1), az.entre(-9, 9));
         return 1.35;
       },
       grupo(f) {
@@ -844,6 +849,7 @@ export default {
       }
       if (fase === 'cinturon') {
         tSector += dt;
+        if (guion < 0 && nave.viva && nave.quieta > 5) { tCruce -= dt; if (tCruce <= 0) { tCruce = 2.2; cruzar(); } }
         if (guion >= 0) {
           while (guion >= 0 && tSector >= GUION[guion][0]) { const f = GUION[guion][1]; guion++; if (f) f(); else guion = -1; }
           if (guion < 0) tEvento = 0.6;
@@ -1131,7 +1137,7 @@ export default {
 
     function ponerNave(primera) {
       nave.x = -14; nave.y = primera ? 130 : limitar(nave.y, HUD + 30, H - 40); nave.vx = 90; nave.vy = 0; nave.ladeo = 0; nave.viva = true; nave.invul = primera ? 1.2 : 2.6; nave.entra = 0.8; nave.cad = 0; nave.boca = 0;
-      if (primera) { nave.quieta = 0; nave.yQuieta = nave.y; }
+      nave.quieta = 0; nave.yQuieta = nave.y;
       energia = 100; escudo = false; agotado = false; tSinEscudo = 0; golpeEscudo = 0;
       if (!primera) letra(vidas === 1 ? 'Última nave' : 'Quedan ' + vidas + ' naves', 60, nave.y - 22, C.lila, 14, 1.5);
     }
@@ -1732,7 +1738,7 @@ export default {
         for (const p of [rocas, pulsos, orbes, cristales, cometas, avisos, drones, lascas, ondas, letras, cola]) p.vaciar();
         parts.vaciar();
         vidas = 3; proxVida = VIDA_EXTRA; sector = 1; fase = 'cinturon'; tFase = 0; tSector = 0; tEvento = 0; tj = 0; guion = 0; ultimoEvento = '';
-        mult = 1; cadena = 0; tCadena = 0; acum = 0; tAcum = 0; saltoMult = 0; avance = 0; ritmoFondo = 1; cieloX = 0; finEnviado = false; tGolpe = tRotura = 0; paso16 = 0; tPaso = 0.3;
+        mult = 1; cadena = 0; tCadena = 0; acum = 0; tAcum = 0; saltoMult = 0; avance = 0; ritmoFondo = 1; cieloX = 0; finEnviado = false; tGolpe = tRotura = tCruce = 0; paso16 = 0; tPaso = 0.3;
         mena.v = false; mena.aviso = 0; banner.t = banner.d = 0; consejo.t = consejo.d = 0; premio.t = premio.d = 0;
         for (const k in vistos) delete vistos[k];
         pil.t = 0; pil.ix = pil.iy = 0; pil.esc = 0; pil.a = false;
