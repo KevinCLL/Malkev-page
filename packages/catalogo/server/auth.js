@@ -212,12 +212,18 @@ export async function closeSession(req, id) {
 
 /* ------------------------------------------------------- registro de accesos */
 
+// Apunta un intento de entrar y devuelve su id.
 export async function logLogin(req, { userId = null, username = '', outcome }) {
-  await query(
-    'INSERT INTO admin_login_events (user_id, username, outcome, ip_hash, user_agent) VALUES ($1, $2, $3, $4, $5)',
+  const { id } = await one(
+    'INSERT INTO admin_login_events (user_id, username, outcome, ip_hash, user_agent) VALUES ($1, $2, $3, $4, $5) RETURNING id',
     [userId, String(username || '').slice(0, 80), outcome, await ipHash(req.ip), String(req.headers['user-agent'] || '').slice(0, 200)])
   if (Math.random() < 0.02) await pruneLoginEvents()
+  return id
 }
+// El segundo paso completa la línea que abrió la contraseña. Así, un password_ok suelto en el registro siempre
+// quiere decir lo mismo: alguien ha acertado la contraseña y no ha pasado del código.
+export const completeLogin = (eventId, outcome) => query(
+  "UPDATE admin_login_events SET outcome = $2, created_at = now() WHERE id = $1 AND outcome = 'password_ok'", [eventId, outcome])
 // 90 días; y de los fallos, solo los últimos 5000, para que un ataque largo no llene el disco.
 export const pruneLoginEvents = () => query(
   `DELETE FROM admin_login_events WHERE created_at < now() - interval '90 days'
@@ -234,12 +240,13 @@ export const loginEvents = async (limit = 30) => (await many(
 
 /* ------------------------------------------------ verificación en dos pasos */
 
-// Tras la contraseña buena, si hay TOTP, el panel recibe este reto firmado (5 minutos) en vez de la sesión.
+// Tras la contraseña buena, si hay TOTP, el panel recibe este reto firmado (5 minutos) en vez de la sesión:
+// cuenta, caducidad y línea del registro de accesos.
 const CHALLENGE_MS = 5 * 60_000
 const challengeMac = async (body) => createHmac('sha256', await serverSecret()).update(`login2|${body}`).digest('base64url')
 
-export async function loginChallenge(userId) {
-  const body = `${userId}.${Date.now() + CHALLENGE_MS}.${randomBytes(9).toString('base64url')}`
+export async function loginChallenge(userId, eventId) {
+  const body = `${userId}.${Date.now() + CHALLENGE_MS}.${eventId}`
   return `${body}.${await challengeMac(body)}`
 }
 
@@ -248,7 +255,9 @@ export async function checkLoginChallenge(challenge) {
   if (parts.length === 4) {
     const mac = Buffer.from(parts[3])
     const expected = Buffer.from(await challengeMac(parts.slice(0, 3).join('.')))
-    if (mac.length === expected.length && timingSafeEqual(mac, expected) && Number(parts[1]) > Date.now()) return Number(parts[0])
+    if (mac.length === expected.length && timingSafeEqual(mac, expected) && Number(parts[1]) > Date.now()) {
+      return { userId: Number(parts[0]), eventId: Number(parts[2]) }
+    }
   }
   throw httpError(401, 'El inicio de sesión ha caducado: vuelve a escribir la contraseña.')
 }

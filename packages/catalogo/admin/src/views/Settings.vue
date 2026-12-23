@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { api, session, fmtDate, deviceName, LOGIN_OUTCOMES } from '../api.js'
+import { onBeforeRouteLeave } from 'vue-router'
+import { api, session, fmtDate, deviceName, plural, LOGIN_OUTCOMES } from '../api.js'
 import { toast } from '../toast.js'
 import AppIcon from '../components/AppIcon.vue'
 import QrCode from '../components/QrCode.vue'
@@ -66,6 +67,9 @@ const disable = () => run(async () => {
   toast('Verificación en dos pasos desactivada.')
 })
 
+// Los códigos no se vuelven a ver: que no se pierdan por cambiar de pantalla sin querer.
+onBeforeRouteLeave(() => step.value !== 'codes' || !session.captain || confirm('¿Has guardado los códigos de recuperación? No se vuelven a ver.'))
+
 const copy = (text, what = 'Copiado.') => navigator.clipboard.writeText(text).then(() => toast(what), () => toast('No se ha podido copiar.', 'error'))
 function download() {
   const text = [
@@ -85,6 +89,8 @@ function download() {
 /* ---------- Sesiones y registro ---------- */
 const sessions = ref([])
 const events = ref([])
+const allEvents = ref(false)
+const shownEvents = computed(() => (allEvents.value ? events.value : events.value.slice(0, 6)))
 async function loadSessions() {
   try { sessions.value = (await api.sessions()).sessions } catch (e) { toast(e.message, 'error') }
 }
@@ -98,7 +104,7 @@ async function close(s) {
 async function closeOthers() {
   try {
     const { closed } = await api.closeOtherSessions()
-    toast(closed ? `${closed} sesión(es) cerrada(s).` : 'No había otras sesiones.')
+    toast(closed ? `${plural(closed, 'sesión cerrada', 'sesiones cerradas')}.` : 'No había otras sesiones.')
     loadSessions()
   } catch (e) { toast(e.message, 'error') }
 }
@@ -204,71 +210,78 @@ onMounted(() => { loadSessions(); loadEvents() })
         </template>
       </section>
 
-      <!-- Contraseña -->
-      <form class="panel panel-pad stack" @submit.prevent="change">
-        <h2 class="section-title"><AppIcon name="lock" :size="18" /> Cambiar contraseña</h2>
-        <label class="field"><span>Contraseña actual</span><input v-model="current" class="input" type="password" autocomplete="current-password" required /></label>
-        <label class="field"><span>Nueva (10 caracteres o más; mejor una frase)</span><input v-model="next" class="input" type="password" minlength="10" autocomplete="new-password" required /></label>
-        <label class="field"><span>Repite la nueva</span><input v-model="repeat" class="input" type="password" minlength="10" autocomplete="new-password" required /></label>
-        <button class="btn btn-primary" :disabled="busy"><AppIcon name="lock" :size="15" /> Cambiar</button>
-      </form>
+      <div class="col">
+        <!-- Contraseña -->
+        <form class="panel panel-pad stack" @submit.prevent="change">
+          <h2 class="section-title"><AppIcon name="lock" :size="18" /> Cambiar contraseña</h2>
+          <label class="field"><span>Contraseña actual</span><input v-model="current" class="input" type="password" autocomplete="current-password" required /></label>
+          <label class="field"><span>Nueva (10 caracteres o más; mejor una frase)</span><input v-model="next" class="input" type="password" minlength="10" autocomplete="new-password" required /></label>
+          <label class="field"><span>Repite la nueva</span><input v-model="repeat" class="input" type="password" minlength="10" autocomplete="new-password" required /></label>
+          <button class="btn btn-primary" :disabled="busy"><AppIcon name="lock" :size="15" /> Cambiar</button>
+        </form>
 
-      <!-- Sesiones -->
-      <section class="panel panel-pad stack">
-        <div class="title-row">
-          <h2 class="section-title"><AppIcon name="monitor" :size="18" /> Sesiones abiertas</h2>
-          <button v-if="sessions.length > 1" class="btn btn-sm" type="button" @click="closeOthers">Cerrar las demás</button>
-        </div>
-        <p class="hint">Caducan a los 30 días, o a los 7 si no se usan.</p>
-        <ul class="list">
-          <li v-for="s in sessions" :key="s.id" class="item">
-            <div>
-              <strong>{{ deviceName(s.user_agent) }}</strong>
-              <span v-if="s.current" class="pill pill-ok">este dispositivo</span>
-              <span v-if="s.mfa" class="pill" title="Se abrió con el código de la app">con código</span>
-              <p class="muted small">Desde {{ fmtDate(s.created_at, true) }} · última vez {{ fmtDate(s.last_seen_at, true) }}<template v-if="s.sender"> · <span class="mono">#{{ s.sender }}</span></template></p>
-            </div>
-            <button class="btn btn-sm btn-ghost" type="button" @click="close(s)">Cerrar</button>
-          </li>
-        </ul>
-      </section>
+        <section class="panel panel-pad">
+          <h2 class="section-title">API pública</h2>
+          <p class="muted">Lo que lee la web (Astro, la nave 3D…). Solo lectura, sin sesión; lo oculto y las notas privadas no salen.</p>
+          <ul class="links mono">
+            <li><a href="/api/v1/stats" target="_blank">/api/v1/stats</a></li>
+            <li><a href="/api/v1/items?kind=book&amp;limit=5" target="_blank">/api/v1/items?kind=book</a></li>
+            <li><a href="/api/v1/collections" target="_blank">/api/v1/collections</a></li>
+            <li><a href="/api/v1/posts?limit=5" target="_blank">/api/v1/posts</a></li>
+            <li><a href="/api/v1/tags" target="_blank">/api/v1/tags</a></li>
+          </ul>
+          <p class="hint">Documentación completa en <code>packages/catalogo/API.md</code>.</p>
+        </section>
+      </div>
 
-      <!-- Registro de accesos -->
-      <section class="panel panel-pad stack">
-        <div class="title-row">
-          <h2 class="section-title"><AppIcon name="log" :size="18" /> Registro de accesos</h2>
-          <button class="btn btn-sm btn-ghost" type="button" @click="loadEvents">Actualizar</button>
-        </div>
-        <p class="hint">
-          Los últimos intentos de entrar en la consola. Si ves «Contraseña correcta, falta el código» y no eras tú, alguien conoce
-          tu contraseña: cámbiala. La almohadilla es la huella de la IP (no se guarda la IP).
-        </p>
-        <p v-if="!events.length" class="muted">Sin intentos registrados.</p>
-        <ul class="list">
-          <li v-for="e in events" :key="e.id" class="item event">
-            <span class="dot" :class="(LOGIN_OUTCOMES[e.outcome] || [])[1]" aria-hidden="true"></span>
-            <div>
-              <strong>{{ (LOGIN_OUTCOMES[e.outcome] || [e.outcome])[0] }}</strong>
-              <p class="muted small">
-                {{ fmtDate(e.created_at, true) }} · «{{ e.username }}» · {{ deviceName(e.user_agent) }}<template v-if="e.sender"> · <span class="mono">#{{ e.sender }}</span></template>
-              </p>
-            </div>
-          </li>
-        </ul>
-      </section>
+      <div class="col">
+        <!-- Sesiones -->
+        <section class="panel panel-pad stack">
+          <div class="title-row">
+            <h2 class="section-title"><AppIcon name="monitor" :size="18" /> Sesiones abiertas</h2>
+            <button v-if="sessions.length > 1" class="btn btn-sm" type="button" @click="closeOthers">Cerrar las demás</button>
+          </div>
+          <p class="hint">Caducan a los 30 días, o a los 7 si no se usan.</p>
+          <ul class="list">
+            <li v-for="s in sessions" :key="s.id" class="item">
+              <div>
+                <p class="name-row">
+                  <strong>{{ deviceName(s.user_agent) }}</strong>
+                  <span v-if="s.current" class="pill pill-ok">este dispositivo</span>
+                  <span v-if="s.mfa" class="pill" title="Se abrió con el código de la app">con código</span>
+                </p>
+                <p class="muted small">Desde {{ fmtDate(s.created_at, true) }} · última vez {{ fmtDate(s.last_seen_at, true) }}<template v-if="s.sender"> · <span class="mono">#{{ s.sender }}</span></template></p>
+              </div>
+              <button class="btn btn-sm btn-ghost" type="button" @click="close(s)">Cerrar</button>
+            </li>
+          </ul>
+        </section>
 
-      <section class="panel panel-pad">
-        <h2 class="section-title">API pública</h2>
-        <p class="muted">Lo que lee la web (Astro, la nave 3D…). Solo lectura, sin sesión; lo oculto y las notas privadas no salen.</p>
-        <ul class="links mono">
-          <li><a href="/api/v1/stats" target="_blank">/api/v1/stats</a></li>
-          <li><a href="/api/v1/items?kind=book&amp;limit=5" target="_blank">/api/v1/items?kind=book</a></li>
-          <li><a href="/api/v1/collections" target="_blank">/api/v1/collections</a></li>
-          <li><a href="/api/v1/posts?limit=5" target="_blank">/api/v1/posts</a></li>
-          <li><a href="/api/v1/tags" target="_blank">/api/v1/tags</a></li>
-        </ul>
-        <p class="hint">Documentación completa en <code>packages/catalogo/API.md</code>.</p>
-      </section>
+        <!-- Registro de accesos -->
+        <section class="panel panel-pad stack">
+          <div class="title-row">
+            <h2 class="section-title"><AppIcon name="log" :size="18" /> Registro de accesos</h2>
+            <button class="btn btn-sm btn-ghost" type="button" @click="loadEvents">Actualizar</button>
+          </div>
+          <p class="hint">
+            Los últimos intentos de entrar en la consola. Si ves «Contraseña correcta, pero sin el código» y no eras tú, alguien
+            sabe tu contraseña: cámbiala. La almohadilla es la huella de la IP (no se guarda la IP).
+          </p>
+          <p v-if="!events.length" class="muted">Sin intentos registrados.</p>
+          <ul class="list">
+            <li v-for="e in shownEvents" :key="e.id" class="item event">
+              <span class="dot" :class="(LOGIN_OUTCOMES[e.outcome] || [])[1]" aria-hidden="true"></span>
+              <div>
+                <strong>{{ (LOGIN_OUTCOMES[e.outcome] || [e.outcome])[0] }}</strong>
+                <p class="muted small">
+                  {{ fmtDate(e.created_at, true) }} · «{{ e.username }}» · {{ deviceName(e.user_agent) }}<template v-if="e.sender"> · <span class="mono">#{{ e.sender }}</span></template>
+                </p>
+              </div>
+            </li>
+          </ul>
+          <button v-if="events.length > shownEvents.length" class="btn btn-sm btn-ghost" type="button" @click="allEvents = true">Ver los {{ events.length }} últimos</button>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -282,6 +295,11 @@ onMounted(() => { loadSessions(); loadEvents() })
 }
 .wide {
   grid-column: 1 / -1;
+}
+.col {
+  display: grid;
+  gap: 16px;
+  align-content: start;
 }
 .stack {
   display: grid;
@@ -397,8 +415,12 @@ onMounted(() => { loadSessions(); loadEvents() })
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
-.item .pill {
-  margin-left: 6px;
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 0;
 }
 .event {
   justify-content: flex-start;

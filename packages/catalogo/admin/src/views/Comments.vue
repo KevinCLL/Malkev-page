@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { api, COMMENT_STATUSES, fmtDate } from '../api.js'
+import { api, pendingComments, plural, COMMENT_STATUSES, fmtDate } from '../api.js'
 import { toast } from '../toast.js'
 import Pager from '../components/Pager.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -17,7 +17,10 @@ const replyText = ref('')
 const load = async () => {
   try {
     data.value = await api.comments({ status: status.value, sender: sender.value, limit: LIMIT, offset: offset.value })
+    pendingComments.value = data.value.counts.pending || 0
     selected.value = new Set([...selected.value].filter((id) => data.value.comments.some((c) => c.id === id)))
+    // Al moderar toda la última página, se pasa a la anterior en vez de enseñar una vacía.
+    if (!data.value.comments.length && offset.value) { offset.value = Math.max(0, offset.value - LIMIT); return load() }
   } catch (e) { toast(e.message, 'error') }
 }
 watch([status, sender], () => { offset.value = 0; selected.value = new Set(); load() })
@@ -38,7 +41,7 @@ async function block(c) {
   if (!confirm(`¿Bloquear a quien escribe como «${c.author}»? Lo que tenga pendiente y lo que mande a partir de ahora irá directo a spam.`)) return
   try {
     const { moved } = await api.blockSender(c.id)
-    toast(moved ? `Remitente bloqueado; ${moved} pendiente(s) pasan a spam.` : 'Remitente bloqueado.')
+    toast(moved ? `Remitente bloqueado; ${plural(moved, 'pendiente pasa', 'pendientes pasan')} a spam.` : 'Remitente bloqueado.')
     load(); loadFilters()
   } catch (e) { toast(e.message, 'error') }
 }
@@ -51,19 +54,25 @@ function toggle(id) {
   selected.value = s
 }
 const toggleAll = () => { selected.value = allSelected.value ? new Set() : new Set(data.value.comments.map((c) => c.id)) }
+const BULK_DONE = {
+  visible: ['comentario aprobado', 'comentarios aprobados'],
+  hidden: ['comentario oculto', 'comentarios ocultos'],
+  spam: ['comentario a spam', 'comentarios a spam'],
+  delete: ['comentario borrado', 'comentarios borrados'],
+}
 async function bulk(s) {
   const ids = [...selected.value]
-  if (s === 'delete' && !confirm(`¿Borrar ${ids.length} comentario(s) para siempre (con sus respuestas)?`)) return
+  if (s === 'delete' && !confirm(`¿Borrar ${plural(ids.length, 'comentario', 'comentarios')} para siempre (con sus respuestas)?`)) return
   try {
     const { count } = await api.moderateMany(ids, s === 'delete' ? { action: 'delete' } : { status: s })
-    toast(`${count} comentario(s): ${s === 'delete' ? 'borrados' : (DONE[s] || 'hecho').toLowerCase().replace('.', '')}.`)
+    toast(`${plural(count, ...BULK_DONE[s])}.`)
     selected.value = new Set()
     load()
   } catch (e) { toast(e.message, 'error') }
 }
 async function emptySpam() {
-  if (!confirm(`¿Vaciar la pestaña de spam? Se borran ${data.value.counts.spam || 0} comentario(s) para siempre.`)) return
-  try { const { count } = await api.emptySpam(); toast(`${count} comentario(s) de spam borrados.`); load() } catch (e) { toast(e.message, 'error') }
+  if (!confirm(`¿Vaciar la pestaña de spam? ${plural(data.value.counts.spam || 0, 'comentario se borra', 'comentarios se borran')} para siempre.`)) return
+  try { const { count } = await api.emptySpam(); toast(`Spam vaciado: ${plural(count, 'comentario', 'comentarios')} menos.`); load() } catch (e) { toast(e.message, 'error') }
 }
 
 /* Remitente: la huella de su IP, con un color propio para reconocerlo de un vistazo */
@@ -114,7 +123,7 @@ watch(showFilters, (v) => v && loadFilters())
         <ul class="blocks">
           <li v-for="b in blocks" :key="b.ip_hash">
             <span class="sender" :style="{ '--h': hue(b.ip_hash) }"><span class="dot" />#{{ short(b.ip_hash) }}</span>
-            <span>{{ b.note || 'sin nombre' }} · {{ b.comments }} mensaje(s) · desde {{ fmtDate(b.created_at) }}</span>
+            <span>{{ b.note || 'sin nombre' }} · {{ plural(b.comments, 'mensaje', 'mensajes') }} · desde {{ fmtDate(b.created_at) }}</span>
             <button class="btn btn-sm btn-ghost" type="button" @click="unblock(b)">Desbloquear</button>
           </li>
         </ul>
@@ -140,7 +149,7 @@ watch(showFilters, (v) => v && loadFilters())
     </p>
 
     <div v-if="data.comments.length" class="bulk panel">
-      <label class="check"><input type="checkbox" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" /> {{ selected.size ? `${selected.size} seleccionado(s)` : 'Seleccionar todo' }}</label>
+      <label class="check"><input type="checkbox" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" /> {{ selected.size ? plural(selected.size, 'seleccionado', 'seleccionados') : 'Seleccionar todo' }}</label>
       <template v-if="selected.size">
         <button v-if="status !== 'visible'" class="btn btn-sm btn-primary" type="button" @click="bulk('visible')"><AppIcon name="check" :size="14" /> Aprobar</button>
         <button v-if="status !== 'hidden'" class="btn btn-sm" type="button" @click="bulk('hidden')"><AppIcon name="eye-off" :size="14" /> Ocultar</button>
@@ -210,8 +219,7 @@ watch(showFilters, (v) => v && loadFilters())
   align-items: flex-start;
 }
 .pick {
-  margin-top: 3px;
-  accent-color: var(--violet);
+  margin-top: 2px;
 }
 .meta {
   display: flex;

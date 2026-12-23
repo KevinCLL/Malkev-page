@@ -12,7 +12,7 @@ import { lookup } from './lookup.js'
 import {
   attachCaptain, requireCaptain, requireCsrf, verifyPassword, needsRehash, hashPassword, dummyHash, setPassword,
   createSession, cookieHeader, hashToken, csrfFor, destroySession, destroyOtherSessions, listSessions, closeSession,
-  hasCaptain, captainInfo, logLogin, loginEvents, knownSender, loginChallenge, checkLoginChallenge, useSecondFactor,
+  hasCaptain, captainInfo, logLogin, completeLogin, loginEvents, knownSender, loginChallenge, checkLoginChallenge, useSecondFactor,
   startTotpSetup, confirmTotpSetup, newRecoveryCodes, disableTotp,
 } from './auth.js'
 import {
@@ -157,8 +157,8 @@ export function apiRouter({ uploadsDir }) {
       await query('UPDATE admin_users SET password_hash = $2 WHERE id = $1', [user.id, await hashPassword(req.body.password)])
     }
     if (user.totp_secret) {
-      await logLogin(req, { userId: user.id, username, outcome: 'password_ok' })
-      return res.json({ configured: true, captain: null, totp_required: true, challenge: await loginChallenge(user.id) })
+      const eventId = await logLogin(req, { userId: user.id, username, outcome: 'password_ok' })
+      return res.json({ configured: true, captain: null, totp_required: true, challenge: await loginChallenge(user.id, eventId) })
     }
     const body = await openSession(req, res, user, { mfa: false })
     await logLogin(req, { userId: user.id, username, outcome: 'ok' })
@@ -167,7 +167,7 @@ export function apiRouter({ uploadsDir }) {
 
   // Segundo paso: { challenge, code } con el código de la app o uno de recuperación.
   api.post('/auth/login/totp', async (req, res) => {
-    const userId = await checkLoginChallenge(req.body.challenge)
+    const { userId, eventId } = await checkLoginChallenge(req.body.challenge)
     const user = await one('SELECT id, username, totp_secret FROM admin_users WHERE id = $1', [userId])
     if (!user) throw httpError(401, 'El inicio de sesión ha caducado: vuelve a escribir la contraseña.')
     const { result: how, last } = await limited(
@@ -180,7 +180,7 @@ export function apiRouter({ uploadsDir }) {
     }
     clearFailures(`code:${ipKey(req.ip)}`)
     const body = await openSession(req, res, user, { mfa: true })
-    await logLogin(req, { userId: user.id, username: user.username, outcome: how === 'recovery' ? 'ok_recovery' : 'ok' })
+    await completeLogin(eventId, how === 'recovery' ? 'ok_recovery' : 'ok')
     res.json(body)
   })
 

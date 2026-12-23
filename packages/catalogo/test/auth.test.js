@@ -159,8 +159,11 @@ test('verificación en dos pasos: activar, entrar, no repetir códigos, recupera
   assert.equal((await third.post('/auth/login/totp', { challenge: t.data.challenge, code: enabled.data.recovery_codes[1] })).status, 401)
   assert.equal((await b.post('/auth/totp/setup', { password: PASSWORD })).status, 400, 'ya está activada')
 
-  const outcomes = (await ctx.pool.query("SELECT outcome FROM admin_login_events WHERE ip_hash IS NOT NULL AND username = 'capitan'")).rows.map((x) => x.outcome)
-  for (const o of ['password_ok', 'bad_code', 'ok', 'ok_recovery']) assert.ok(outcomes.includes(o), `registro: ${o}`)
+  // En el registro, un acceso completo es una sola línea; «contraseña bien, sin código» solo queda si no se pasó de ahí.
+  const { events } = (await b.get('/auth/events')).data
+  const outcomes = events.filter((e) => e.sender === events[0].sender).map((e) => e.outcome)
+  for (const o of ['bad_code', 'ok', 'ok_recovery']) assert.ok(outcomes.includes(o), `registro: ${o}`)
+  assert.equal(outcomes.filter((o) => o === 'password_ok').length, 1, 'solo el tercer navegador se quedó a medias')
 
   // Desactivar pide contraseña y un código.
   assert.equal((await b.post('/auth/totp/disable', { password: PASSWORD, code: '123' })).status, 400)

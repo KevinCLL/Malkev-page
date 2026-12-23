@@ -1,8 +1,10 @@
 // Cliente de la API v1 para el panel. La sesión va en una cookie HttpOnly: aquí no se toca ese token.
 // Lo único que guarda es el token CSRF de la sesión (en memoria), que acompaña a todo lo que no es GET.
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 export const session = reactive({ loaded: false, configured: true, captain: null, csrf: '' })
+// Comentarios por revisar: lo enseña el menú y lo pone al día la cola al moderar.
+export const pendingComments = ref(0)
 
 const BASE = '/api/v1'
 
@@ -144,10 +146,13 @@ export const COLLECTION_KINDS = { kallax: 'Kallax', shelf: 'Estantería', bookca
 export const POST_STATUSES = { draft: 'Borrador', scheduled: 'Programada', published: 'Publicada' }
 export const COMMENT_STATUSES = { pending: 'Pendientes', visible: 'Visibles', hidden: 'Ocultos', spam: 'Spam' }
 
+// plural(1, 'comentario', 'comentarios') → "1 comentario"
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
 export const LOGIN_OUTCOMES = {
   ok: ['Entrada', 'ok'],
   ok_recovery: ['Entrada con código de recuperación', 'warn'],
-  password_ok: ['Contraseña correcta, falta el código', 'warn'],
+  password_ok: ['Contraseña correcta, pero sin el código', 'warn'],
   bad_password: ['Contraseña incorrecta', 'bad'],
   bad_code: ['Código incorrecto', 'bad'],
   blocked: ['Bloqueado por demasiados fallos', 'bad'],

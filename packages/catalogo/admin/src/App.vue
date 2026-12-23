@@ -1,13 +1,12 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, session } from './api.js'
+import { api, session, pendingComments, plural } from './api.js'
 import { toasts, toast } from './toast.js'
 import AppIcon from './components/AppIcon.vue'
 import StarField from './components/StarField.vue'
 
 const route = useRoute()
-const pending = ref(0)
 const menuOpen = ref(false)
 
 const links = [
@@ -23,7 +22,7 @@ const isActive = (l) => (l.exact ? route.path === l.to : route.path.startsWith(l
 
 async function refreshBadge() {
   if (!session.captain) return
-  try { pending.value = (await api.stats()).blog.pending_comments || 0 } catch {}
+  try { pendingComments.value = (await api.stats()).blog.pending_comments || 0 } catch {}
 }
 
 onMounted(async () => {
@@ -40,6 +39,7 @@ const busy = ref(false)
 const challenge = ref(null)
 const code = ref('')
 const useRecovery = ref(false)
+const codeInput = ref(null)
 let challengeAt = 0
 const CHALLENGE_MS = 4.5 * 60 * 1000 // el servidor lo da por caducado a los 5 minutos
 
@@ -64,7 +64,11 @@ function restart() {
   challenge.value = null
   code.value = ''
 }
+// El cursor va solo al campo del código, y el código se manda en cuanto están los seis números.
+watch([challenge, useRecovery], () => challenge.value && nextTick(() => codeInput.value?.focus()))
+watch(code, (v) => { if (!useRecovery.value && /^\d{6}$/.test(v.replace(/\s/g, ''))) verify() })
 async function verify() {
+  if (busy.value) return
   if (Date.now() - challengeAt > CHALLENGE_MS) {
     restart()
     return toast('Ha pasado demasiado rato: vuelve a escribir la contraseña.', 'error')
@@ -74,17 +78,20 @@ async function verify() {
     await api.loginCode(challenge.value, code.value)
     const left = session.captain?.recovery_left
     restart()
-    if (left != null && left <= 3) toast(`Te quedan ${left} códigos de recuperación. Genera otros en Ajustes.`, 'error')
+    if (left != null && left <= 3) toast(`Te ${left === 1 ? 'queda' : 'quedan'} ${plural(left, 'código', 'códigos')} de recuperación. Genera otros en Ajustes.`, 'error')
   } catch (e) {
     code.value = ''
     toast(e.message, 'error')
   } finally {
     busy.value = false
+    nextTick(() => codeInput.value?.focus())
   }
 }
 async function logout() {
-  await api.logout()
-  toast('Sesión cerrada. Buen viaje.')
+  try {
+    await api.logout()
+    toast('Sesión cerrada. Buen viaje.')
+  } catch (e) { toast(e.message, 'error') }
 }
 </script>
 
@@ -126,15 +133,15 @@ async function logout() {
       <label v-if="!useRecovery" class="field">
         <span class="label">Código</span>
         <input
-          v-model="code" class="input otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}"
-          maxlength="7" placeholder="000 000" required autofocus
+          ref="codeInput" v-model="code" class="input otp" inputmode="numeric" autocomplete="one-time-code"
+          pattern="[0-9 ]{6,7}" maxlength="7" placeholder="000 000" required
         />
       </label>
       <label v-else class="field">
         <span class="label">Código de recuperación</span>
         <input
-          v-model="code" class="input mono" autocomplete="off" autocapitalize="off" spellcheck="false"
-          placeholder="xxxx-xxxx-xxxx" required autofocus
+          ref="codeInput" v-model="code" class="input mono" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="xxxx-xxxx-xxxx" required
         />
       </label>
       <button class="btn btn-primary" :disabled="busy">
@@ -165,7 +172,7 @@ async function logout() {
         <RouterLink v-for="l in links" :key="l.to" :to="l.to" class="nav-link" :class="{ active: isActive(l) }">
           <AppIcon :name="l.icon" :size="17" />
           <span>{{ l.label }}</span>
-          <span v-if="l.badge && pending" class="badge">{{ pending }}</span>
+          <span v-if="l.badge && pendingComments" class="badge">{{ pendingComments }}</span>
         </RouterLink>
       </nav>
       <div class="side-actions">
