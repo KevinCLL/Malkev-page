@@ -1,0 +1,5 @@
+# Se añade a los compose de despliegue solo al probarlos: otro nombre de imagen,
+# para no cambiar la que tenga publicada el servidor si se lanzan allí.
+services:
+  web:
+    image: malkevnia-web:pruebas

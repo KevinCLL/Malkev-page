@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Pruebas de la nueva malkevnia.com: extremo a extremo con Playwright, humo WebGL de los módulos, Lighthouse y lint de todo el repo.",
+  "description": "Pruebas de la nueva malkevnia.com: extremo a extremo con Playwright, humo WebGL de los módulos, Lighthouse, despliegue con Docker y lint de todo el repo.",
   "engines": {
     "node": ">=22.12"
   },
@@ -13,7 +13,8 @@
     "e2e": "playwright test --project=e2e",
     "modulos": "playwright test --project=modulos",
     "informe": "playwright show-report informe",
-    "lighthouse": "lhci autorun --config=lighthouse/lighthouserc.cjs"
+    "lighthouse": "lhci autorun --config=lighthouse/lighthouserc.cjs",
+    "docker": "node --test --test-reporter=spec \"docker/*.test.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

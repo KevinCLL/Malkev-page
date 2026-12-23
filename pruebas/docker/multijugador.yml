@@ -1,0 +1,7 @@
+# Igual que web.yml, para el multijugador, que además fija el nombre del contenedor y el puerto.
+services:
+  multijugador:
+    image: malkevnia-multijugador:pruebas
+    container_name: malkevnia-pruebas-multijugador
+    ports: !override
+      - "127.0.0.1:4393:8787"
