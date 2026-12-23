@@ -36,7 +36,7 @@ export const HAY_CATALOGO = CATALOGO_DATABASE_URL !== '' && existsSync(join(DIR_
 
 /**
  * La dirección que abre el navegador. Con catálogo, un proxy delante (lib/proxy.mjs) reparte
- * /admin y /api/v1 al catálogo y lo demás a la web, como el Caddy de producción.
+ * /admin, /api/v1 y /uploads al catálogo y lo demás a la web, como el Caddy de producción.
  */
 export const SITIO = HAY_CATALOGO ? `http://127.0.0.1:${PUERTO_PROXY}` : WEB;
 

@@ -43,9 +43,9 @@ FUENTE=catalogo npm run e2e     # la web lee del catálogo, como irá en producc
 docker rm -f malkevnia-pruebas-db
 ```
 
-Playwright arranca y para los servidores él solo. Delante pone `lib/proxy.mjs`, que reparte `/admin` y `/api/v1` igual
-que el Caddy del servidor. Al empezar se publica una entrada testigo: si aparece en la bitácora, la web está leyendo
-de verdad de la base de datos y no de su copia de reserva.
+Playwright arranca y para los servidores él solo. Delante pone `lib/proxy.mjs`, que manda al catálogo las mismas rutas
+que el Caddy del servidor (`/admin`, `/api/v1` y `/uploads`). Al empezar se publica una entrada testigo: si aparece en
+la bitácora, la web está leyendo de verdad de la base de datos y no de su copia de reserva.
 
 `npm run informe` abre el último informe, con capturas de lo que falle.
 

@@ -34,10 +34,11 @@ async function testigoEnCatalogo() {
   });
   if (!login.ok) throw new Error(`El catálogo no deja entrar al capitán: HTTP ${login.status} ${await login.text()}`);
   const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
+  const { csrf = '' } = (await login.json()) as { csrf?: string };
 
   const res = await fetch(`${api}/admin/posts`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrf },
     body: JSON.stringify({
       slug: ENTRADA_TESTIGO.slug,
       title: ENTRADA_TESTIGO.titulo,

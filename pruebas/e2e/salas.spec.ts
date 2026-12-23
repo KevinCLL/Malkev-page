@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { vigilarConsola } from '../lib/consola';
+import { FUENTE } from '../lib/entorno';
 import { montajeEsperado, salas } from '../lib/salas';
 
 /*
@@ -11,7 +12,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/modulos/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>módulo</title>' }));
 });
 
-for (const s of salas.filter((x) => x.slug !== 'puente')) {
+// Con el catálogo, /consola no es una sala: lleva al panel del capitán (consola.spec.ts).
+for (const s of salas.filter((x) => x.slug !== 'puente' && !(x.slug === 'consola' && FUENTE === 'catalogo'))) {
   test(`${s.nombre} (${s.ruta})`, async ({ page, request }) => {
     const errores = vigilarConsola(page);
     const res = await page.goto(s.ruta);

@@ -1,6 +1,6 @@
 // Proxy inverso mínimo con el mismo reparto que el Caddy de web/DESPLIEGUE.md:
-//   /admin y /api/v1 → catálogo (panel del capitán y API, comentarios incluidos)
-//   todo lo demás    → web (Astro)
+//   /admin, /api/v1 y /uploads → catálogo (panel del capitán, API con los comentarios e imágenes subidas)
+//   todo lo demás              → web (Astro)
 // Así las pruebas ven la web como en malkevnia.com: un solo origen.
 // Uso: node lib/proxy.mjs <puerto> <url-web> <url-catálogo>
 import http from 'node:http';
@@ -10,7 +10,7 @@ if (!puerto || !web || !catalogo) {
   console.error('Uso: node lib/proxy.mjs <puerto> <url-web> <url-catálogo>');
   process.exit(1);
 }
-const alCatalogo = (ruta) => /^\/(admin|api\/v1)(\/|\?|$)/.test(ruta);
+const alCatalogo = (ruta) => /^\/(admin|api\/v1|uploads)(\/|\?|$)/.test(ruta);
 
 http
   .createServer((req, res) => {

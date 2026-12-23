@@ -1,14 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { vigilarConsola } from '../lib/consola';
-import { CAPITAN, HAY_CATALOGO } from '../lib/entorno';
+import { CAPITAN, FUENTE, HAY_CATALOGO } from '../lib/entorno';
 
 /*
  * La consola del capitán es el panel de packages/catalogo, publicado en /admin (en producción por
- * el proxy; aquí por lib/proxy.mjs, con el mismo reparto de rutas). La sala /consola de la web la
- * prueba salas.spec.ts con las demás.
+ * el proxy; aquí por lib/proxy.mjs, con el mismo reparto de rutas). Si la web lee del catálogo,
+ * /consola lleva aquí; si no, es una sala más y la prueba salas.spec.ts.
  */
 test.describe('Consola del capitán (/admin)', () => {
   test.skip(!HAY_CATALOGO, 'Sin CATALOGO_DATABASE_URL no se levanta el catálogo');
+
+  test('/consola lleva al panel', async ({ page }) => {
+    test.skip(FUENTE !== 'catalogo', 'Sin el catálogo detrás de la web, /consola es una sala');
+    await page.goto('/consola');
+    await expect(page).toHaveURL(/\/admin\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Consola del capitán');
+  });
 
   test('pide la contraseña y deja entrar al capitán', async ({ page }) => {
     // Una contraseña mala da 401 y el navegador lo apunta en la consola: es lo esperado.
