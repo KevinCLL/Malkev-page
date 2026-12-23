@@ -7,6 +7,12 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: +opt('w', 960), height: +opt('h', 540) }, deviceScaleFactor: +opt('dpr', 1), hasTouch: args.includes('--touch'), isMobile: args.includes('--touch') });
   const page = await ctx.newPage();
+  // el CDN se sirve desde node_modules para probar sin red
+  const fs = require('fs'), path = require('path');
+  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => {
+    const f = path.join(opt('nm', 'node_modules'), 'three', decodeURIComponent(new URL(r.request().url()).pathname.split('three@0.160.0/')[1]));
+    if (fs.existsSync(f)) r.fulfill({ body: fs.readFileSync(f), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); else r.continue();
+  });
   page.on('console', m => { const t = m.type(); if (t === 'error' || t === 'warning' || opt('log', '') === 'all') console.log(`[${t}] ${m.text().slice(0, 1500)}`); });
   page.on('pageerror', e => console.log('[pageerror] ' + (e.stack || e.message)));
   const t0 = Date.now();

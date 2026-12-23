@@ -86,6 +86,8 @@ class Paseo {
     offs.push(this.eva.on('bump', d => { if ((d?.fuerza ?? 0.3) > 0.12) this.audio.cue('golpe'); }));
     offs.push(this.eva.on('grab', () => this.audio.cue('agarre')));
     offs.push(this.eva.on('limite', () => this.audio.cue('alarma')));
+    offs.push(this.eva.on('cable', d => { this.audio.cue('clic'); if (this.tasks.phase === 'fuera') this.hud.message(d?.enganchado ? 'Cable de seguridad enganchado a la anilla.' : 'Cable de seguridad suelto.', { de: 'Traje', ms: 3200 }); }));
+    offs.push(this.eva.on('sinAsidero', () => this.hud.message('No hay ningún asidero al alcance. Acércate a una barra amarilla.', { de: 'Traje', ms: 3200 })));
     offs.push(this.eva.on('sinPropulsor', () => this.hud.message('Propulsor agotado. Muévete por los asideros o recoge el cable con R.', { de: 'Traje' })));
     offs.push(this.eva.on('oxigenoBajo', () => { this.audio.cue('alarma'); this.hud.message('Oxígeno por debajo del 15 %. Vuelve a la esclusa.', { de: 'Traje' }); }));
     this.hud.onExit(() => this.salir());

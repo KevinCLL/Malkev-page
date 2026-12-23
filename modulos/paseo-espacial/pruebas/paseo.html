@@ -1,0 +1,37 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banco · paseo completo</title>
+<style>html,body{margin:0;height:100%;background:#05030c;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#capa{position:fixed;inset:0;pointer-events:none}#capa>*{pointer-events:auto}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body>
+<canvas id="c"></canvas><div id="capa"></div>
+<script type="module">
+// Paseo completo con el tiempo a mano: sim(seg, teclas) simula sin pintar y foto() pinta un fotograma.
+import * as THREE from 'three';
+import * as P from '/modulos/paseo-espacial/paseo-espacial.js';
+const Q = new URLSearchParams(location.search), canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 6000);
+const reg = window.reg = []; let t = 0;
+const p = P.init(renderer, scene, camera, { container: document.getElementById('capa'), calidad: Q.get('calidad') || 'alta', render: false, planeta: Q.get('planeta') === '0' ? null : undefined, onReturn: r => reg.push('REGRESO ' + JSON.stringify(r)), onTarea: d => reg.push('TAREA ' + d.id), onFase: f => reg.push('FASE ' + f) });
+await p.ready;
+Object.assign(window, { P, p, THREE, renderer, scene, camera, V: (x, y, z) => new THREE.Vector3(x, y, z) });
+p.tasks.on('mensaje', m => reg.push(`${m.de}: ${m.texto}`));
+p.eva.on('bump', d => reg.push('golpe ' + (d?.fuerza ?? 0).toFixed(2)));
+const tecla = (c, b) => window.dispatchEvent(new KeyboardEvent(b ? 'keydown' : 'keyup', { code: c, bubbles: true }));
+window.tecla = tecla;
+window.sim = (seg, teclas = [], hz = 60) => { teclas.forEach(k => tecla(k, true)); const n = Math.round(seg * hz); for (let i = 0; i < n; i++) { t += 1 / hz; p.update(1 / hz); } teclas.forEach(k => tecla(k, false)); return st(); };
+window.st = () => { const s = p.eva.state; return `${p.tasks.phase} · pos ${s.position.toArray().map(v => v.toFixed(2))} v ${s.speed.toFixed(2)} cable ${s.tether.length.toFixed(1)}${s.tether.attached ? '' : ' (suelto)'} O2 ${(s.oxygen * 100).toFixed(1)} prop ${(s.fuel * 100).toFixed(0)} dentro ${s.inside} · prompt ${p.tasks.prompt ? p.tasks.prompt.texto + ' ' + (p.tasks.prompt.progreso ?? '') : '-'} · ${p.tasks.list.map(x => x.id + ':' + x.estado).join(' ')}`; };
+window.foto = (n = 1) => { for (let i = 0; i < n; i++) p.update(1 / 60); p.env.render(); };
+window.mira = (x, y, z) => { p.eva.lookAt(x.isVector3 ? x : new THREE.Vector3(x, y, z)); sim(0.4); };
+window.pon = (pos, mirar) => { p.eva.teleport(pos.clone(), mirar.clone()); sim(0.3); };
+/** Vuela de verdad (con propulsores) hasta un punto: orienta, empuja y frena. Devuelve los segundos. */
+window.vuela = (dest, max = 40, radio = 0.5) => {
+  const s = p.eva.state, d = new THREE.Vector3(); let n = 0;
+  while (n < max * 60) { d.subVectors(dest, s.position); const L = d.length(); if (L < radio) break; p.eva.lookAt(dest); tecla('KeyW', s.speed < Math.min(3, L * 0.6)); tecla('KeyX', s.speed > Math.min(3.4, L * 0.75)); p.update(1 / 60); n++; }
+  tecla('KeyW', false); sim(1.5, ['KeyX']); return `${(n / 60).toFixed(1)} s · ${st()}`;
+};
+/** Repara una fisura: se coloca delante, apunta y mantiene E siguiendo el cordón. */
+window.suelda = id => {
+  const w = p.hull.anchors.welds?.find?.(x => x.id === id) || p.hull.anchors[id]; const q = w.position.clone().addScaledVector(w.normal, 1.5);
+  pon(q, w.position); return st();
+};
+window.__listo = true;
+</script></body></html>

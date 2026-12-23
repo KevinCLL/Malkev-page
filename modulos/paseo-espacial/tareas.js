@@ -501,7 +501,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
       if (dmin < dCerca) { dCerca = dmin; fisCerca = f; }
       if (dmin <= ALCANCE) {
         let da = 1e9; for (const m of f.muestras) { const d = distRayo(O, D, m); if (d < da) da = d; }
-        if (da < 0.32 && da < mejorD) { mejorD = da; mejor = { tipo: 'soldar', f }; }
+        if (da < 0.42 && da < mejorD) { mejorD = da; mejor = { tipo: 'soldar', f }; }
         else if (!cerca) cerca = { texto: 'Apunta a la fisura con el soldador', id: 'hint' };
       }
     }

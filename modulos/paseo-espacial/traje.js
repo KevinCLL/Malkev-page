@@ -83,6 +83,13 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   let alabeo = 0;
 
   // ======================================================================== orientación
+  /** Orientación con la que el ojo (que va 30 cm por encima del centro del cuerpo) apunta al punto p. */
+  const ap1 = V(), ap2 = V(), ap3 = V(), apM = new THREE.Matrix4();
+  function apuntarA(p, destino) {
+    destino.copy(q); ap2.subVectors(p, pos).normalize(); ap3.copy(Y);
+    if (Math.abs(ap2.y) > 0.93) { ap3.copy(Y).applyQuaternion(q); if (Math.abs(ap3.dot(ap2)) > 0.9) ap3.set(0, 0, ap2.y < 0 ? -1 : 1).applyQuaternion(q); }  // casi en vertical: conserva el rumbo
+    for (let k = 0; k < 4; k++) { ap1.copy(F.ojo).applyQuaternion(destino).add(pos); if (ap1.distanceToSquared(p) > 1e-6) destino.setFromRotationMatrix(apM.lookAt(ap1, p, ap3)); }
+  }
   const f1 = V(), r1 = V(), u1 = V(), u2 = V(), dq = new THREE.Quaternion(); let giro = 0;
   function girar(dt) {
     const dx = -mirada.dx * sens, dy = -mirada.dy * sens * invY; mirada.dx = mirada.dy = 0; giro += (Math.hypot(dx, dy) / Math.max(dt, 1e-3) - giro) * amort(0.12, dt);
@@ -334,8 +341,8 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     setLamp(b) { state.lamp = !!b; linterna.intensity = b ? 42 : 0; mLuzCasco.color.set(b ? 0xfff0dc : 0x3a3a44); if (b) mLuzCasco.color.multiplyScalar(3); },
     setTool(n) { herramienta = n || null; },
     carry(obj) { if (llevado && llevado.parent === llevar) llevar.remove(llevado); llevado = obj || null; if (obj) { llevar.add(obj); obj.position.set(0, 0, 0); obj.quaternion.identity(); } },
-    teleport(p, mirarA) { pos.copy(p); vel.set(0, 0, 0); if (ag.r) soltar(); if (mirarA) { Mq.lookAt(p, mirarA, Y); qMeta.setFromRotationMatrix(Mq); q.copy(qMeta); } ojo.copy(F.ojo).applyQuaternion(q).add(pos); if (state.tether.attached) { state.tether.attached = false; enganchar(true); } mirarCamara(1); posar(1); },
-    lookAt(p) { Mq.lookAt(pos, p, Y); qMeta.setFromRotationMatrix(Mq); },
+    teleport(p, mirarA) { pos.copy(p); vel.set(0, 0, 0); if (ag.r) soltar(); if (mirarA) { apuntarA(mirarA, qMeta); q.copy(qMeta); } ojo.copy(F.ojo).applyQuaternion(q).add(pos); if (state.tether.attached) { state.tether.attached = false; enganchar(true); } mirarCamara(1); posar(1); },
+    lookAt(p) { apuntarA(p, qMeta); },
     setTetherAnchor(v) { state.tether.anchor.copy(v); },
     refill() { state.oxygenTime = oxiTotal; state.oxygen = 1; state.fuel = 1; sinProp = false; avisoO2 = false; },
     grab: asidero, release: () => soltar(false), attachTether: enganchar,
