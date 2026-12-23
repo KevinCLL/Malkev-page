@@ -7,7 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const SUN_DIR = new THREE.Vector3(0.45, 0.65, 0.62).normalize(); // hacia el sol (proa, arriba, estribor)
+export const SUN_DIR = new THREE.Vector3(0.62, 0.55, 0.56).normalize(); // hacia el sol (proa, arriba, estribor)
 
 function estrellas(n = 6000, r = 2500) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 3);
