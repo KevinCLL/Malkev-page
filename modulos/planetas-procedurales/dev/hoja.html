@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Hoja de contactos de planetas</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<style>body{margin:0;background:#07040f;color:#cbb8ff;font:12px system-ui}canvas{display:block}</style></head>
+<body><canvas id="salida"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import * as P from '../planetas.js';
+window.THREE = THREE; window.P = P;
+const errores = []; window.errores = errores;
+
+let renderer = null;
+function rend(w, h) {
+  if (!renderer) {
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+    renderer.setPixelRatio(1);
+    renderer.debug.onShaderError = (gl, program, vs, fs) => {
+      const info = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join('\n');
+      const m = info.match(/ERROR: \d+:(\d+)/);
+      let ctx = '';
+      if (m) { const L = gl.getShaderSource(fs).split('\n'); const n = +m[1]; ctx = L.slice(Math.max(0, n - 3), n + 2).map((x, i) => `${n - 2 + i}: ${x}`).join('\n'); }
+      errores.push(info + '\n' + ctx);
+    };
+  }
+  renderer.setSize(w, h, false);
+  return renderer;
+}
+
+/** lista: [{ seed, opts, titulo, dist, luz, t, pasos }] -> dibuja una rejilla y devuelve las metas */
+window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0.62], fov = 30, dist = 4.6, rotulo = true } = {}) => {
+  const r = rend(cw, ch);
+  const filas = Math.ceil(lista.length / cols);
+  const cv = document.getElementById('salida'); cv.width = cols * cw; cv.height = filas * ch;
+  const g = cv.getContext('2d'); g.fillStyle = '#07040f'; g.fillRect(0, 0, cv.width, cv.height);
+  const out = [];
+  for (let i = 0; i < lista.length; i++) {
+    const it = lista[i];
+    const t0 = performance.now();
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07040f);
+    const cam = new THREE.PerspectiveCamera(it.fov ?? fov, cw / ch, 0.05, 200);
+    const d = it.dist ?? dist;
+    const c = it.cam ?? [0, 0.35, 1];
+    cam.position.set(...c).setLength(d); cam.lookAt(0, 0, 0);
+    let p, err = null;
+    try {
+      p = P.generatePlanet(it.seed, { detail: 'alta', lightDirection: new THREE.Vector3(...(it.luz ?? luz)), ...(it.opts || {}) });
+      scene.add(p.group);
+      p.update(0); if (it.t) { const n = it.pasos ?? 1; for (let k = 0; k < n; k++) p.update(it.t / n); }
+      r.render(scene, cam);
+      if (it.doble) r.render(scene, cam);
+    } catch (e) { err = String(e.stack || e); errores.push(it.seed + ': ' + err); }
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    g.drawImage(r.domElement, x, y);
+    const m = p?.meta;
+    if (rotulo) {
+      g.fillStyle = 'rgba(7,4,15,.55)'; g.fillRect(x, y + ch - 32, cw, 32);
+      g.fillStyle = '#e8ddff'; g.font = '12px system-ui'; g.fillText(it.titulo ?? `${it.seed} · ${m?.tipoNombre ?? '?'}`, x + 6, y + ch - 18);
+      g.fillStyle = '#a996d8'; g.font = '10px system-ui';
+      g.fillText(it.sub ?? (m ? `${m.relieve ?? ''} · R ${m.radioTierras ?? '?'} · ${(m.anomalias || []).map((a) => a.clave).join(',')}` : String(err).slice(0, 60)), x + 6, y + ch - 6);
+    }
+    out.push({ seed: it.seed, tipo: m?.tipo, ms: Math.round(performance.now() - t0), err });
+    p?.dispose?.(); r.renderLists.dispose();
+    await new Promise((s) => setTimeout(s, 0));
+  }
+  return { out, errores: errores.slice(), programas: r.info.programs.length };
+};
+window.listo = true;
+</script></body></html>
