@@ -102,8 +102,8 @@ const kallax = await fetch(`${API}/collections/kallax-1`).then((r) => r.json())
 
 `docker compose --profile api up -d --build` levanta PostgreSQL y este servidor (que aplica las migraciones al
 arrancar) en `127.0.0.1:4400`. El proxy inverso que ya tenga el servidor (Caddy, Traefik o Nginx) sirve `/admin`,
-`/api` y `/uploads` hacia ahí, con HTTPS: la cookie de sesión se marca `Secure` cuando llega por HTTPS. El seed se
-lanza desde fuera del contenedor (necesita `_posts/`), apuntando `DATABASE_URL` a esa base de datos.
+`/api` y `/uploads` hacia ahí, con HTTPS: la cookie de sesión se marca `Secure` cuando llega por HTTPS. La primera vez,
+`docker compose --profile api exec api npm run seed` carga las entradas y la colección.
 
 El puerto por defecto es el 4400 para no chocar con Astro, que usa el 4321.
 

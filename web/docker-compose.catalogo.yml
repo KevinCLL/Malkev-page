@@ -37,6 +37,8 @@ services:
       - "127.0.0.1:${CATALOGO_PORT:-4400}:4400"
     volumes:
       - subidas:/data/uploads
+      # Las entradas del blog de Jekyll, para el `npm run seed` de la primera vez (sin esto se las salta)
+      - ../_posts:/_posts:ro
     networks: [interna]
 
 volumes:

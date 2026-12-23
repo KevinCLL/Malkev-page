@@ -41,6 +41,8 @@ services:
       - "127.0.0.1:4400:4400"
     volumes:
       - uploads:/data/uploads
+      # Las entradas del blog de Jekyll, para `npm run seed`
+      - ../../_posts:/_posts:ro
     profiles: ["api"]
 
 volumes:
