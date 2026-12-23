@@ -201,7 +201,7 @@ watch(showFilters, (v) => v && loadFilters())
           <button class="btn btn-sm btn-ghost" type="button" aria-label="Borrar" @click="remove(c)"><AppIcon name="trash" :size="14" /></button>
         </div>
         <form v-if="replying === c.id" class="reply" @submit.prevent="reply(c)">
-          <textarea v-model="replyText" class="textarea" rows="3" placeholder="Tu respuesta (al responder, el comentario queda aprobado)" required />
+          <textarea v-model="replyText" class="textarea" rows="3" :aria-label="`Tu respuesta a ${c.author}`" placeholder="Tu respuesta (al responder, el comentario queda aprobado)" required />
           <button class="btn btn-sm btn-primary">Publicar respuesta</button>
         </form>
       </li>
