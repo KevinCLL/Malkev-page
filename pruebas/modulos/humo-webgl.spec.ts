@@ -6,7 +6,7 @@ import { modulos } from '../lib/salas';
  * Prueba de humo de los módulos: cada carpeta de web/modulos/ se abre en Chromium sin GPU
  * (WebGL por software con SwiftShader, como en el CI) desde el servidor de la web, se deja
  * correr unos segundos y no puede haber errores en la consola, excepciones sin capturar,
- * peticiones fallidas ni contextos WebGL perdidos.
+ * peticiones fallidas ni contextos WebGL perdidos. Tampoco puede quedarse la escena vacía.
  *
  * Qué página se abre: la que monta su sala (web/src/lib/salas.ts) y, si ninguna sala lo monta,
  * su demo (index.html, demo.html o demo/index.html). Los módulos que solo son librerías se saltan.
@@ -32,15 +32,16 @@ const CORRER_MS = 4_000;
 
 declare global {
   interface Window {
-    __humo: { contextos: string[]; fotogramas: number; perdidos: number };
+    __humo: { contextos: string[]; fotogramas: number; perdidos: number; muestras: number; colores: number };
   }
 }
 
 test.beforeEach(async ({ page }) => {
-  // Antes de que cargue la página: apunta los contextos de dibujo que crea y cuántos fotogramas pinta.
+  // Antes de que cargue la página: apunta los contextos de dibujo que crea, cuántos fotogramas pinta y,
+  // cuando se le pide (`muestras`), cuántos colores distintos hay en su lienzo más grande.
   await page.addInitScript(() => {
-    const humo = (window.__humo = { contextos: [] as string[], fotogramas: 0, perdidos: 0 });
-    const vistos = new WeakSet<HTMLCanvasElement>();
+    const humo = (window.__humo = { contextos: [] as string[], fotogramas: 0, perdidos: 0, muestras: 0, colores: 0 });
+    const vistos = new Set<HTMLCanvasElement>();
     // Contextos que el propio módulo suelta con WEBGL_lose_context (p. ej. rendimiento.js al
     // sondear la GPU con un canvas temporal): eso no es un fallo.
     const soltados = new WeakSet<HTMLCanvasElement | OffscreenCanvas>();
@@ -76,10 +77,30 @@ test.beforeEach(async ({ page }) => {
       } as typeof proto.getExtension;
     }
 
+    // Lo que hay pintado solo se puede leer justo después de pintarlo, en el mismo fotograma.
+    const muestra = document.createElement('canvas');
+    muestra.width = 96;
+    muestra.height = 54;
+    const contarColores = () => {
+      const [lienzo] = [...vistos].filter((c) => c.isConnected && c.width).sort((a, b) => b.width * b.height - a.width * a.height);
+      const ctx = lienzo && (getContext.call(muestra, '2d', { willReadFrequently: true }) as CanvasRenderingContext2D | null);
+      if (!ctx) return 0;
+      ctx.clearRect(0, 0, 96, 54);
+      ctx.drawImage(lienzo, 0, 0, 96, 54);
+      const { data } = ctx.getImageData(0, 0, 96, 54);
+      const colores = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) colores.add(((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4));
+      return colores.size;
+    };
+
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => raf((t) => {
       humo.fotogramas++;
       cb(t);
+      if (humo.muestras > 0) {
+        humo.muestras--;
+        humo.colores = Math.max(humo.colores, contarColores());
+      }
     });
   });
 });
@@ -131,15 +152,20 @@ for (const m of modulos()) {
       });
     await page.waitForTimeout(CORRER_MS);
 
+    await page.evaluate(() => { window.__humo.muestras = 12; });
+    await expect.poll(() => page.evaluate(() => window.__humo.muestras), { message: 'el módulo deja de pintar', timeout: 30_000 }).toBe(0);
     const humo = await page.evaluate(() => window.__humo);
     info.annotations.push(
       { type: 'contextos', description: humo.contextos.length ? [...new Set(humo.contextos)].join(', ') : 'ninguno' },
       { type: 'fotogramas', description: String(humo.fotogramas) },
+      { type: 'colores', description: String(humo.colores) },
       { type: 'salas', description: m.salas.join(', ') || 'ninguna (demo)' },
     );
     await info.attach('captura', { body: await page.screenshot({ type: 'jpeg', quality: 70 }), contentType: 'image/jpeg' });
 
     expect(humo.perdidos, 'contextos WebGL perdidos').toBe(0);
+    // En blanco o en negro sale 1. El módulo que menos tiene (audio-nave, que solo dibuja el volumen) da 10.
+    if (humo.contextos.length) expect(humo.colores, 'colores en el lienzo: la escena sale vacía').toBeGreaterThan(4);
     expect(fallidas, 'peticiones que fallan').toEqual([]);
     expect(errores, 'errores en la consola').toEqual([]);
   });
