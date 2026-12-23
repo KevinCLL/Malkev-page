@@ -8,4 +8,9 @@ V=https://cdn.jsdelivr.net/npm/three@0.160.0
 [ -s lib/addons/controls/OrbitControls.js ] || curl -sSfo lib/addons/controls/OrbitControls.js $V/examples/jsm/controls/OrbitControls.js
 ln -sf ../../lib/three.module.js node_modules/three/three.module.js
 echo '{"name":"three","version":"0.160.0","type":"module","main":"three.module.js"}' > node_modules/three/package.json
+# Posprocesado para el banco de pruebas y el visor (bloom)
+for f in postprocessing/EffectComposer postprocessing/RenderPass postprocessing/UnrealBloomPass postprocessing/OutputPass postprocessing/ShaderPass postprocessing/MaskPass postprocessing/Pass shaders/CopyShader shaders/LuminosityHighPassShader shaders/OutputShader; do
+  mkdir -p "lib/addons/$(dirname "$f")"
+  [ -s "lib/addons/$f.js" ] || curl -sSfo "lib/addons/$f.js" "$V/examples/jsm/$f.js"
+done
 echo "listo: $(pwd)"

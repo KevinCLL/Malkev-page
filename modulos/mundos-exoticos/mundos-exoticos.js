@@ -548,26 +548,39 @@ float civLights(vec3 n,float level,vec3 seed){
 }
 `;
 
+// Atmósfera volumétrica: se integra la densidad a lo largo del rayo de visión en espacio local
+// (planeta = esfera de radio 1), con cuerpo delante del disco, halo en el limbo, terminador cálido y
+// dispersión hacia delante cuando la estrella queda detrás. Se dibuja sumando luz.
 const ATMO_VERT = /* glsl */`
-varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldN;
+uniform vec3 uLightDir;varying vec3 vP;varying vec3 vCam;varying vec3 vL;
 void main(){
-  vNormalV=normalize(normalMatrix*normal);
-  vWorldN=normalize(mat3(modelMatrix)*normal);
-  vec4 mv=modelViewMatrix*vec4(position,1.0);vViewPos=mv.xyz;
-  gl_Position=projectionMatrix*mv;
+  mat4 inv=inverse(modelMatrix);
+  vP=position;vCam=(inv*vec4(cameraPosition,1.0)).xyz;vL=normalize((inv*vec4(uLightDir,0.0)).xyz);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
 }`;
 const ATMO_FRAG = /* glsl */`
-uniform vec3 uAtmoColor;uniform float uAtmoStrength;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uLimb;uniform float uNightGlow;
-varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldN;
+uniform vec3 uAtmoColor;uniform vec3 uAtmoWarm;uniform float uAtmoStrength;uniform vec3 uLightColor;uniform float uShell;uniform float uNightGlow;
+varying vec3 vP;varying vec3 vCam;varying vec3 vL;
+vec2 esfera(vec3 o,vec3 d,float r){float b=dot(o,d);float c=dot(o,o)-r*r;float h=b*b-c;if(h<0.0)return vec2(1.0,-1.0);h=sqrt(h);return vec2(-b-h,-b+h);}
 void main(){
-  vec3 V=normalize(-vViewPos);
-  float x=-dot(normalize(vNormalV),V);
-  float i=pow(clamp(x/uLimb,0.0,1.0),2.2);
-  i*=smoothstep(1.25,0.9,x/uLimb);
-  float light=smoothstep(-0.35,0.55,dot(normalize(vWorldN),normalize(uLightDir)));
-  vec3 lc=mix(vec3(1.0),uLightColor,light);
-  light=max(light,uNightGlow);
-  gl_FragColor=vec4(uAtmoColor*lc*i*light*uAtmoStrength,1.0);
+  vec3 rd=normalize(vP-vCam);vec3 L=normalize(vL);
+  vec2 a=esfera(vCam,rd,uShell);if(a.y<=0.0)discard;
+  vec2 g=esfera(vCam,rd,0.998);
+  float t0=max(a.x,0.0);float t1=(g.y>g.x&&g.x>0.0)?g.x:a.y;
+  float H=(uShell-1.0)*0.2;float ds=(t1-t0)/float(PASOS);
+  float cosT=dot(rd,L);
+  float fase=0.75*(1.0+cosT*cosT)*0.72+pow(max(cosT,0.0),10.0)*1.6;
+  vec3 suma=vec3(0.0);
+  for(int i=0;i<PASOS;i++){
+    vec3 p=vCam+rd*(t0+(float(i)+0.5)*ds);float r=length(p);
+    float d=exp(-max(r-1.0,0.0)/H);float mu=dot(p/r,L);
+    float luz=smoothstep(-0.22,0.28,mu);
+    vec3 c=mix(uAtmoWarm,uAtmoColor,smoothstep(-0.08,0.34,mu));
+    suma+=d*(c*uLightColor*luz*fase+uAtmoColor*uNightGlow*0.7);
+  }
+  suma*=ds/sqrt(6.2832*H);
+  vec3 col=1.0-exp(-suma*uAtmoStrength*1.55);
+  gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -712,17 +725,27 @@ export function generatePlanet(seed, opts = {}) {
   // Atmósfera
   if (visual.atmo) {
     const shell = visual.atmo.shell ?? 1.12;
-    const aGeo = track(new THREE.SphereGeometry(shell, 64, 32));
+    const aGeo = track(new THREE.SphereGeometry(shell, Math.max(48, detail.seg / 1.4), Math.max(24, detail.seg / 2.8)));
+    const cAtmo = new THREE.Color(visual.atmo.color);
+    // color del terminador: el del tipo o el mismo tono llevado hacia el atardecer
+    const cWarm = visual.atmo.warm !== undefined ? new THREE.Color(visual.atmo.warm) : cAtmo.clone().lerp(new THREE.Color(1.0, 0.42, 0.22), 0.55);
     const aMat = track(new THREE.ShaderMaterial({
-      vertexShader: ATMO_VERT, fragmentShader: ATMO_FRAG, side: THREE.BackSide, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      vertexShader: ATMO_VERT, fragmentShader: ATMO_FRAG, side: THREE.FrontSide, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, defines: { PASOS: { alta: 10, media: 7, baja: 4 }[detail.nivel] },
       uniforms: {
-        uAtmoColor: { value: new THREE.Color(visual.atmo.color) }, uAtmoStrength: { value: (visual.atmo.strength ?? 0.6) * 1.4 },
-        uLightDir, uLightColor, uLimb: { value: Math.sqrt(1 - 1 / (shell * shell)) }, uNightGlow: { value: visual.atmo.nightGlow ?? 0 },
+        uAtmoColor: { value: cAtmo }, uAtmoWarm: { value: cWarm }, uAtmoStrength: { value: visual.atmo.strength ?? 0.6 },
+        uLightDir, uLightColor, uShell: { value: shell }, uNightGlow: { value: visual.atmo.nightGlow ?? 0 },
       },
     }));
     const atmo = new THREE.Mesh(aGeo, aMat);
     atmo.name = 'atmosfera';
+    atmo.renderOrder = 3;
+    // con la cámara dentro de la capa se pintan las caras interiores (cielo) en vez de las exteriores
+    const camL = new THREE.Vector3();
+    atmo.onBeforeRender = (_r, _s, camera) => {
+      atmo.worldToLocal(camL.setFromMatrixPosition(camera.matrixWorld));
+      aMat.side = camL.length() < shell * 1.001 ? THREE.BackSide : THREE.FrontSide;
+    };
     tilt.add(atmo);
   }
 
