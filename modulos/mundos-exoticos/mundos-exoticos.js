@@ -71,7 +71,10 @@ export function randomSeed() {
   return s;
 }
 
-const col = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, l))).getHex();
+const c01 = (x) => Math.min(1, Math.max(0, x));
+// col: HSL en el espacio de trabajo lineal (sale más claro que en CSS). hsl: HSL como en CSS (sRGB), el que se ve en un selector de color.
+const col = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, c01(s), c01(l)).getHex();
+const hsl = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, c01(s), c01(l), THREE.SRGBColorSpace).getHex();
 
 /* ------------------------------------------------------------------ */
 /*  Catálogo                                                            */
@@ -317,7 +320,7 @@ export function planetSpec(seedIn, opts = {}) {
   const designacion = `MKX-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f', 'g', 'ω', 'Δ'])}`;
   const sector = `${makeWord(rng, 2, 2)}-${rng.int(1, 40)}`;
   const base = {
-    seed, nombre, tipo: tipoId, makeWord: (a, b) => makeWord(rng, a, b), col,
+    seed, nombre, tipo: tipoId, makeWord: (a, b) => makeWord(rng, a, b), col, hsl,
     temperatura: Number.isFinite(opts.temperatura) ? opts.temperatura : null, // pista opcional para la paleta
   };
 
@@ -527,6 +530,19 @@ float nightTerm(vec3 Nw,vec3 Lw){return 1.0-smoothstep(-0.12,0.12,dot(normalize(
 float fresnelTerm(vec3 Nw,vec3 Vw,float p){return pow(1.0-max(dot(normalize(Nw),normalize(Vw)),0.0),p);}
 `;
 
+// Utilidades opcionales (no necesitan nada antes). Nombres con prefijo mx para no chocar con los de cada tipo.
+export const UTIL_GLSL = /* glsl */`
+// Normal perturbada por una altura escalar, sin tangentes. N y Pw en mundo; h = altura (≈ radios); k = fuerza.
+vec3 mxRelieve(vec3 N,vec3 Pw,float h,float k){
+  vec3 dx=dFdx(Pw),dy=dFdy(Pw);vec3 r1=cross(dy,N),r2=cross(N,dx);float det=dot(dx,r1);
+  vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(det)*N-k*g);
+}
+// Línea suavizada: d = distancia (con signo o no) al centro; nunca más fina que un píxel, y se apaga de lejos en vez de parpadear.
+float mxLinea(float d,float ancho){float w=max(fwidth(d),1e-6);float a=max(ancho,w*0.75);return smoothstep(a+w,a-w*0.5,abs(d))*min(1.0,1.2*ancho/a);}
+// 1 → 0 cuando un detalle de frecuencia f sobre la esfera unidad (p) baja del tamaño del píxel. Multiplica por esto el detalle fino.
+float mxDetalle(vec3 p,float f){return 1.0-smoothstep(0.35,0.9,length(fwidth(p))*f);}
+`;
+
 // Luces de civilización (requiere NOISE_GLSL antes). n: dirección unitaria en espacio objeto;
 // level: nivel de civilización 0..5 (visual.civ); seed: desplazamiento. Devuelve intensidad ~0..1.5.
 // Uso típico: lit += uCivColor * civLights(n, uCiv, uSeedOffset) * landMask * nightTerm(N, L);
@@ -713,7 +729,7 @@ export function generatePlanet(seed, opts = {}) {
 
   const ctx = {
     THREE, NOISE_GLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, lightDir, lightColor, uTime, uLightDir, uLightColor, detail, track,
-    rng: makeRng(meta.seed, 'build:' + meta.tipo), col, meta, radius, tilt, group,
+    UTIL_GLSL, rng: makeRng(meta.seed, 'build:' + meta.tipo), col, hsl, meta, radius, tilt, group,
   };
   const built = T.build(visual, ctx) || {};
   const root = built.root || new THREE.Group();

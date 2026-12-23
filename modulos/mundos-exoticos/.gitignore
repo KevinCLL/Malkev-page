@@ -4,3 +4,4 @@ node_modules/
 dist/galeria-local.html
 dev/shots/
 dev/wip-*/
+dev/.tmp-*/

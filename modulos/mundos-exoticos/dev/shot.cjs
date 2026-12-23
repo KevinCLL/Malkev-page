@@ -40,7 +40,7 @@ const server = http.createServer((req, res) => {
   for (const { s, v } of jobs) {
     const page = await browser.newPage({ viewport: { width: +W, height: +H } });
     const logs = [];
-    page.on('console', m => { if (['error', 'warning'].includes(m.type())) logs.push(`[${m.type()}] ${m.text().slice(0, 4000)}`); });
+    page.on('console', m => { if (["error", "warning"].includes(m.type()) && !/ReadPixels|GPU stall/.test(m.text())) logs.push(`[${m.type()}] ${m.text().slice(0, 4000)}`); });
     page.on('pageerror', e => logs.push(`[pageerror] ${e.message}`));
     const qs = new URLSearchParams({ seed: s, w: W, h: H });
     if (tipo) qs.set('tipo', tipo);

@@ -6,7 +6,7 @@ Cada tipo vive en `tipos/<id>.js` y es **un único `export default { … }` sin 
 export default {
   id: 'cristalino',                 // ascii, minúsculas y guiones; único
   nombre: 'Mundo cristalino',       // nombre visible en español
-  familia: 'mineral',               // mineral | vida | clima | cosmico | artificial
+  familia: 'mineral',               // mineral | vida | clima | cosmico | artificial | ludico | extremo
   zonas: ['interior', 'habitable', 'exterior'], // dónde puede aparecer en un sistema (planetas.js v2)
   peso: 10,                         // probabilidad relativa (4 = raro … 14 = frecuente)
   descripcionCorta: 'Facetas de cuarzo que cantan con el viento solar.', // una línea para catálogos
@@ -19,7 +19,9 @@ export default {
 
   spec(rng, base) {
     // PURO y barato: sin Three.js, sin GPU, solo rng (determinista). Se puede llamar miles de veces.
-    // base = { seed, nombre, tipo, makeWord(minSil, maxSil), col(h, s, l) -> hex, temperatura (pista °C o null) }
+    // base = { seed, nombre, tipo, makeWord(minSil, maxSil), temperatura (pista °C o null),
+    //          hsl(h, s, l) -> hex   HSL como en CSS (sRGB): el recomendado para paletas
+    //          col(h, s, l) -> hex   HSL en espacio lineal (sale bastante más claro) }
     return {
       meta: {
         temperatura: 40, gravedad: 0.9, duracionDia: 31, habitabilidad: 12,   // opcionales (si faltan, el núcleo inventa)
@@ -33,7 +35,8 @@ export default {
       },
       visual: {
         // Lo que necesite build(), SOLO datos planos (números, strings, arrays, objetos simples, colores hex).
-        atmo: { color: 0xaa88ff, strength: 0.7, shell: 1.12, nightGlow: 0 } /* o null si no hay atmósfera */,
+        // Atmósfera volumétrica del núcleo. warm (opcional): color del terminador; si falta se calcula.
+        atmo: { color: 0xaa88ff, strength: 0.7, shell: 1.12, nightGlow: 0, warm: 0xff8a5c } /* o null si no hay atmósfera */,
         rings: 0.15,       // probabilidad de anillos (o true/false). El núcleo los dibuja.
         ringHue: 0.8,      // opcional
         extent: 1,         // radio visual máximo (fragmentos, discos, anillos-mundo…); aleja cámara y lunas
@@ -49,12 +52,12 @@ export default {
   build(visual, ctx) {
     // visual = lo que devolvió spec + campos del núcleo: visual.civ (0..5), visual.civColor, visual.acopladoMarea
     // ctx = {
-    //   THREE, NOISE_GLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL,
+    //   THREE, NOISE_GLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, UTIL_GLSL,
     //   lightDir (THREE.Vector3, MUNDO, hacia el sol; mutable cada frame), lightColor (THREE.Color),
     //   uTime, uLightDir, uLightColor  -> objetos uniform COMPARTIDOS: ponlos tal cual en tus uniforms
     //   detail: { seg, oct, nivel: 'alta'|'media'|'baja' },
     //   track(obj) -> obj   registra geometrías/materiales/texturas para dispose()
-    //   rng (determinista), col(h,s,l), meta, radius
+    //   rng (determinista), hsl(h,s,l), col(h,s,l), meta, radius
     // }
     return {
       root,        // THREE.Object3D: gira con el día del planeta
@@ -77,7 +80,8 @@ export default {
 - **Rendimiento**: respeta `ctx.detail` (segmentos, octavas y número de instancias). Usa `InstancedMesh` para elementos repetidos. `'baja'` debe ser barato de verdad.
 - **Acoplado por marea**: si `visual.acopladoMarea`, el núcleo orienta el cuerpo para que el **+X local de `root`** mire al sol.
 - **Atmósfera**: para cuerpos no esféricos pon `atmo: null` y dibuja tu propio brillo si hace falta.
-- **GLSL compartido** (no redefinir estos nombres): `NOISE_GLSL` → `snoise, fbm(p, oct), ridged(p, oct), voronoi(p) (x=d1, y=d2, z=id), hash33, hash13, hsv2rgb, mod289, permute, taylorInvSqrt`; `LIGHT_GLSL` → `lambertTerm(Nw, Lw), nightTerm(Nw, Lw), fresnelTerm(Nw, Vw, pow)`; `CITY_GLSL` (necesita NOISE antes) → `civLights(n, nivel, seed)`.
+- **GLSL compartido** (no redefinir estos nombres): `NOISE_GLSL` → `snoise, fbm(p, oct), ridged(p, oct), voronoi(p) (x=d1, y=d2, z=id), hash33, hash13, hsv2rgb, mod289, permute, taylorInvSqrt`; `LIGHT_GLSL` → `lambertTerm(Nw, Lw), nightTerm(Nw, Lw), fresnelTerm(Nw, Vw, pow)`; `CITY_GLSL` (necesita NOISE antes) → `civLights(n, nivel, seed)`; `UTIL_GLSL` → `mxRelieve(N, Pw, h, k)` (relieve sin tangentes), `mxLinea(d, ancho)` (línea suavizada), `mxDetalle(p, f)` (apaga el detalle más fino que un píxel).
+- **HDR**: lo que emite luz de verdad puede pasar de 1.0 (hasta ~2.5): el visor le añade brillo. Las superficies iluminadas, por debajo de ~0.8.
 - `SPHERE_VERT` declara los varyings `vObj` (posición en objeto), `vNormalV`, `vViewPos`, `vWorldPos`, `vWorldN`. En el fragment están disponibles `cameraPosition` y `viewMatrix`, pero **no `modelMatrix`**.
 - Sin DOM, sin texturas externas, sin `CanvasTexture` (puede correr sin `document`); `DataTexture` sí.
 
