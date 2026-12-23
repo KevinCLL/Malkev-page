@@ -1,0 +1,120 @@
+# Paseo espacial · exterior de La Malkevnia
+
+Sales de la nave por la esclusa con el traje puesto, flotas en gravedad cero con un propulsor de mochila (con inercia de verdad), un cable de seguridad y los asideros del casco, reparas lo que ha dejado un enjambre de micrometeoritos y vuelves a bordo.
+
+- **Casco exterior completo y coherente con el interior**: se genera entero desde `nave-3d/layout.json` (ventanas con la sala real detrás, claraboya del puente, compuerta de la esclusa, motores alineados con la sala de máquinas, nombre y matrícula).
+- **Traje**: propulsores con inercia y combustible, freno, asistencia (estabilizador), cable de 90 m con física que se apoya en el casco, asideros para trepar a mano, linterna del casco, vista desde el casco o desde fuera.
+- **Tareas**: soldar tres fisuras y cambiar el módulo de sensores MS-4 del mástil dorsal; ciclo completo de la esclusa (despresurizar, salir, volver, presurizar).
+- **HUD del casco** en español: oxígeno, propulsor, cable, velocidad, distancia a la esclusa, tareas, avisos y radio del ordenador.
+- **Entorno**: el cielo del viaje por el universo (`universo-3d`), Thalassa ocupando medio cielo bajo la nave, sol con destello que el casco tapa, reflejos del cielo en el casco y postproceso (bloom + ACES).
+
+Demo: ver el enlace del Artifact en el hilo «Exterior de la nave y paseo espacial» (fuente: `index.html` del banco; la misma página sirve en local).
+
+## Ficheros
+
+| Fichero | Qué es |
+|---|---|
+| `paseo-espacial.js` | Punto de entrada: `init / update / dispose`, `crearMirador`, re-exporta `buildHull` y compañía |
+| `casco.js` | `buildHull(layout)` y `buildHatchDoor(hatch)`: el exterior de la nave |
+| `traje.js` | `createEVA(...)`: entrada, física 0 g, propulsores, asideros, cable, cámara, astronauta |
+| `esclusa.js` | `buildAirlockRoom(layout)`: la esclusa por dentro (para el paseo y para la nave) |
+| `tareas.js` | `createTasks(...)`: ciclo de la esclusa y reparaciones |
+| `hud.js` | `createHUD(...)`: HUD del casco |
+| `sonido.js` | `createAudio(...)`: sonido procedural del traje |
+| `entorno.js` | `createEnvironment(...)`: cielo, planeta, sol, destello, reflejos, postproceso |
+| `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
+| `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
+
+Dependencias: three **0.160.0** por importmap (`three` y `three/addons/`, como el resto de la nave). Opcionales, con alternativa propia si no cargan: `../../universo-3d/universo.js` y `../../universo-3d/planets/<id>.js` (cielo y planeta) y `../controles-moviles/controles-moviles.js` (táctil). Es la misma estructura de carpetas que la build de la nave (`modulos/…` y `universo-3d/…` en la raíz).
+
+```html
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+```
+
+## API
+
+```js
+import { init, update, dispose, buildHull, crearMirador } from './modulos/paseo-espacial/paseo-espacial.js';
+
+const paseo = init(renderer, scene, camera, {
+  layout,                 // nave-3d/layout.json (si falta, usa LAYOUT_POR_DEFECTO, copia del de 67,5 m)
+  onReturn: r => {},      // al presurizar la esclusa de vuelta (o con «⟵ Volver a la nave» / Esc):
+                          //   r = { completadas, total, tiempo, x, z, yaw }  (x, z, yaw: dónde dejar al capitán en la nave)
+  container,              // dónde va el HUD (por defecto el padre del canvas)
+  calidad: 'alta',        // 'alta' | 'media' | 'baja' (por defecto 'media' en táctil)
+  planeta: 'thalassa',    // id de universo-3d para el planeta de fondo (null = sin planeta)
+  audio: { context, destination },   // audio compartido de la nave (si no, crea el suyo tras un gesto)
+  render: true,           // false: update() simula pero no pinta (pintas tú)
+  cable: 90, oxigeno: 1200, // metros de cable y segundos de oxígeno
+});
+await paseo.ready;        // opcional: cielo y planeta cargados
+// cada frame:
+update(dt);               // o paseo.update(dt)
+// al terminar:
+dispose();                // o paseo.dispose(); devuelve renderer, escena y cámara como estaban
+```
+
+`init` usa el renderer, la escena y la cámara que le das: pone ACES + sRGB, sombras y la cámara a 70° (near 0,05, far 6000), y lo restaura todo en `dispose`. La escena puede ser nueva (lo normal en un modo a pantalla completa).
+
+Otros exports: `paseo.estado` (fase, tareas, oxígeno), `paseo.salir()` (vuelta rápida), `LAYOUT_POR_DEFECTO`, `puntoDeRegreso(layout)`, `SUN_DIR`, `buildHatchDoor`, `buildAirlockRoom`.
+
+### El casco para otros módulos: `buildHull(layout, opts)`
+
+```js
+import { buildHull } from './modulos/paseo-espacial/casco.js';
+const casco = buildHull(layout, { calidad: 'media', ventanas: 'interior' });   // 'interior' | 'brillo' | 'ninguna'
+scene.add(casco.object);          // en coordenadas de la nave: metros, +X proa, +Y arriba, +Z estribor, cubierta en y = 0
+// cada frame (luces de navegación, antena, motores): casco.update(dt, t, camera)
+// casco.bounds (Box3), casco.dims, casco.sdf(p) (distancia al casco), casco.anchors (compuerta, sensores…), casco.dispose()
+```
+
+Para usarlo como nave pequeña en otra escena (por ejemplo con la proa hacia −Z y 12,4 unidades de largo, como `universo-3d/ship.js`):
+
+```js
+const nave = new THREE.Group(), c = casco.bounds.getCenter(new THREE.Vector3());
+casco.object.position.copy(c).negate();            // centrada en el origen
+nave.add(casco.object);
+nave.rotation.y = Math.PI / 2;                     // +X (proa) pasa a −Z
+nave.scale.setScalar(12.4 / casco.bounds.getSize(new THREE.Vector3()).x);
+```
+
+Necesita luz (un sol direccional) y, para que el casco brille como aquí, `scene.environment` (un PMREM del cielo).
+
+### Mirador: la nave vista desde fuera, sin traje
+
+```js
+const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: false });
+// cada frame: m.update(dt)   ·   m.setInteractivo(true) para girarla con el ratón o el dedo   ·   m.dispose()
+```
+
+## En la nave (versión unificada)
+
+`montaje.js` (en la lista de extensiones de la capa unificada):
+
+- `M.registerModule('esclusa', …, { replace: true })`: trajes EVA, banco, panel de presión, carrete del cable y la hoja de la compuerta en la sala `esclusa` del hilo de la nave. Interacciones «Ponerse el traje · paseo espacial» y «Compuerta exterior · salir al espacio».
+- Abre el modo `'paseo'` con `M.modos.entrar('paseo', { ambiente: 'paseo', crear, botonSalir: false, salirConEsc: false })`: la capa hace el fundido, para la nave y la devuelve al salir; el botón «⟵ Volver a la nave» y Esc los pone el HUD del traje, que vuelve por la esclusa. Sin capa unificada hace lo mismo a mano (como el universo).
+- `montar(M)` devuelve `{ entrar(), dispose() }`: `entrar()` abre el paseo desde cualquier sitio (por ejemplo un comando del ordenador).
+
+## Controles
+
+| Teclado y ratón | Acción |
+|---|---|
+| Ratón (clic para capturarlo) | Mirar |
+| W / S · A / D | Propulsores: adelante, atrás, lados |
+| Espacio · Mayús | Subir · bajar |
+| Z / C | Girar sobre el eje de la vista (con la asistencia apagada) |
+| F | Agarrar o soltar el asidero más cercano (con W/S te mueves por él; Espacio te impulsa) |
+| X | Frenar |
+| R (mantener) | Recoger cable: te lleva de vuelta a la esclusa |
+| E o clic (mantener) | Usar: soldar, coger, desmontar, montar, cerrar la compuerta |
+| L · V · T | Linterna · cámara casco/exterior · asistencia |
+| H | Ayuda |
+| Esc | Volver a la nave |
+
+Táctil: joystick para desplazarte, arrastrar para mirar y botones Subir, Bajar, Usar, Agarrar, Frenar, Cable y Cámara.
+
+## Notas
+
+- Todo es procedural: sin texturas ni sonidos externos.
+- Luces: el sol (con sombra) y pocas luces locales (linterna, arco de soldadura, esclusa y dos focos). El resto del brillo es emisivo con bloom.
+- `'baja'` = sin sombras, sin bloom y menos partículas; `'media'` = sombras de 2048 y sin MSAA.

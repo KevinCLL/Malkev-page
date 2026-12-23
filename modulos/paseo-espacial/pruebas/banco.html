@@ -1,0 +1,10 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banco · casco</title><style>html,body{margin:0;height:100%;background:#05030c;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import { crearBanco } from './banco.js';
+const q = new URLSearchParams(location.search);
+await crearBanco({ casco: q.get('casco') || 'stub', calidad: q.get('calidad') || 'alta', bloom: q.get('bloom') !== '0' });
+if (q.get('vista')) __banco.vista(q.get('vista'));
+</script></body></html>

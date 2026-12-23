@@ -1,0 +1,191 @@
+<title>Paseo espacial por La Malkevnia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;500;600&family=Michroma&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Una sola atmósfera (espacio, siempre oscuro): lienzo a sangre, tarjeta de cristal abajo a la izquierda. */
+:root {
+  color-scheme: dark;
+  --vacio: #05030c;
+  --tinta: #ece6ff;
+  --tenue: #a99dca;
+  --lila: #b99cff;
+  --cian: #7fe3ff;
+  --ambar: #ffc27a;
+  --cristal: rgba(16, 10, 34, .58);
+  --borde: rgba(190, 160, 255, .2);
+  --display: "Michroma", "Eurostile", "Segoe UI", sans-serif;
+  --ui: "Jura", "Segoe UI", system-ui, sans-serif;
+  --datos: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+html, body { height: 100%; }
+body { background: var(--vacio); color: var(--tinta); font-family: var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
+#escena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#capa { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+#capa > * { pointer-events: auto; }
+.dm-tarjeta {
+  position: fixed; z-index: 10;
+  left: max(20px, env(safe-area-inset-left, 0px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100% - 40px)); padding: 22px 24px 20px;
+  background: var(--cristal); border: 1px solid var(--borde); border-radius: 16px;
+  backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  display: grid; gap: 14px; transition: opacity .5s ease, transform .5s ease;
+}
+.dm-tarjeta.dm-fuera { opacity: 0; transform: translateY(14px); pointer-events: none; }
+.dm-cejilla { font-family: var(--datos); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--cian); }
+.dm-tarjeta h1 { font-family: var(--display); font-weight: 400; font-size: clamp(24px, 3.4vw, 34px); letter-spacing: .07em; margin: 0; text-wrap: balance; text-shadow: 0 0 28px rgba(185, 156, 255, .45); }
+.dm-tarjeta p { margin: 0; font-size: 15px; line-height: 1.55; color: #d9d1f2; max-width: 60ch; }
+.dm-orden { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; color: #d9d1f2; }
+.dm-orden li { display: grid; grid-template-columns: 14px 1fr; gap: 10px; align-items: baseline; }
+.dm-orden li::before { content: ""; width: 7px; height: 7px; border: 1px solid var(--lila); transform: rotate(45deg) translateY(-1px); }
+.dm-orden li.dm-hecha { color: var(--tenue); }
+.dm-orden li.dm-hecha::before { background: var(--lila); box-shadow: 0 0 8px var(--lila); }
+.dm-datos { font-family: var(--datos); font-size: 11.5px; color: var(--tenue); letter-spacing: .04em; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dm-acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dm-boton { all: unset; cursor: pointer; font-family: var(--ui); font-weight: 600; font-size: 15px; letter-spacing: .06em; padding: 11px 18px; border-radius: 10px; color: #120a26; background: linear-gradient(180deg, #d9c8ff, #a98bff); box-shadow: 0 0 0 1px rgba(255,255,255,.25) inset, 0 6px 24px rgba(150, 110, 255, .35); }
+.dm-boton:hover { filter: brightness(1.07); }
+.dm-boton.dm-sec { color: var(--tinta); background: rgba(185, 156, 255, .1); box-shadow: 0 0 0 1px var(--borde) inset; font-weight: 500; }
+.dm-boton:focus-visible, .dm-seg button:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+.dm-boton[disabled] { opacity: .45; cursor: progress; }
+.dm-seg { display: inline-flex; border: 1px solid var(--borde); border-radius: 9px; overflow: hidden; }
+.dm-seg button { all: unset; cursor: pointer; font-family: var(--datos); font-size: 11px; letter-spacing: .08em; padding: 7px 10px; color: var(--tenue); }
+.dm-seg button[aria-pressed="true"] { background: rgba(185, 156, 255, .18); color: var(--tinta); }
+.dm-teclas { font-size: 12.5px; color: var(--tenue); line-height: 1.6; }
+.dm-teclas kbd { font-family: var(--datos); font-size: 11px; padding: 1px 5px; border: 1px solid var(--borde); border-bottom-width: 2px; border-radius: 5px; color: var(--tinta); }
+.dm-estado { font-family: var(--datos); font-size: 12px; color: var(--ambar); min-height: 1em; }
+.dm-marca { position: fixed; z-index: 10; top: calc(18px + env(safe-area-inset-top, 0px)); left: max(20px, env(safe-area-inset-left, 0px)); font-family: var(--display); font-size: 12px; letter-spacing: .32em; color: var(--tinta); text-shadow: 0 0 18px rgba(185,156,255,.6); pointer-events: none; transition: opacity .5s; }
+.dm-marca span { display: block; margin-top: 6px; font-family: var(--datos); font-size: 10.5px; letter-spacing: .12em; color: var(--tenue); }
+.dm-marca.dm-fuera { opacity: 0; }
+.dm-resultado { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dm-resultado div { padding: 10px 12px; border-radius: 10px; background: rgba(185, 156, 255, .08); }
+.dm-resultado b { display: block; font-family: var(--datos); font-weight: 500; font-size: 20px; font-variant-numeric: tabular-nums; }
+.dm-resultado span { font-size: 11.5px; color: var(--tenue); letter-spacing: .04em; }
+@media (max-width: 560px) {
+  .dm-tarjeta { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 18px; gap: 12px; }
+  .dm-teclas { display: none; }
+  .dm-tarjeta p { font-size: 14px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { .dm-orden, .dm-teclas { display: none; } .dm-tarjeta { gap: 10px; padding: 16px 18px; } }
+@media (prefers-reduced-motion: reduce) { .dm-tarjeta, .dm-marca { transition: none; } }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+
+<canvas id="escena" tabindex="-1" aria-label="Vista 3D de La Malkevnia"></canvas>
+<div id="capa"></div>
+
+<div class="dm-marca" id="marca">LA MALKEVNIA<span>MKV-01 · EXPLORACIÓN PROFUNDA</span></div>
+
+<section class="dm-tarjeta" id="inicio" aria-labelledby="titulo">
+  <div class="dm-cejilla">Esclusa de estribor · actividad extravehicular</div>
+  <h1 id="titulo">Paseo espacial</h1>
+  <p>Ponte el traje, sal por la esclusa y flota por el casco con los propulsores, el cable de seguridad y los asideros. Un enjambre de micrometeoritos ha dejado trabajo pendiente.</p>
+  <ul class="dm-orden" aria-label="Orden de trabajo">
+    <li>Soldar las tres fisuras del casco</li>
+    <li>Cambiar el módulo de sensores MS-4 del mástil dorsal</li>
+    <li>Volver por la esclusa y presurizar</li>
+  </ul>
+  <div class="dm-datos"><span id="dato-orbita">Órbita alta de Thalassa</span><span>Cable de 90 m</span><span>Oxígeno para 20 min</span></div>
+  <div class="dm-acciones">
+    <button class="dm-boton" id="salir" disabled>Ponerse el traje</button>
+    <button class="dm-boton dm-sec" id="mirar" aria-pressed="false">Mirar la nave</button>
+    <div class="dm-seg" role="group" aria-label="Calidad gráfica">
+      <button id="q-alta" aria-pressed="false">Alta</button><button id="q-media" aria-pressed="false">Media</button><button id="q-baja" aria-pressed="false">Baja</button>
+    </div>
+  </div>
+  <div class="dm-teclas">Ratón para mirar · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>Espacio</kbd> <kbd>Mayús</kbd> propulsores · <kbd>F</kbd> asideros · <kbd>E</kbd> usar · <kbd>X</kbd> frenar · <kbd>H</kbd> ayuda</div>
+  <div class="dm-estado" id="estado" role="status">Preparando la escena…</div>
+</section>
+
+<section class="dm-tarjeta dm-fuera" id="final" aria-labelledby="titulo-final" hidden>
+  <div class="dm-cejilla">Esclusa presurizada · 101,3 kPa</div>
+  <h1 id="titulo-final">De vuelta a bordo</h1>
+  <div class="dm-resultado">
+    <div><b id="r-tareas">0/4</b><span>reparaciones</span></div>
+    <div><b id="r-tiempo">00:00</b><span>fuera de la nave</span></div>
+    <div><b id="r-oxigeno">100 %</b><span>oxígeno al volver</span></div>
+  </div>
+  <p id="r-texto">El casco aguanta. La Malkevnia sigue su órbita.</p>
+  <div class="dm-acciones">
+    <button class="dm-boton" id="otra">Salir otra vez</button>
+    <button class="dm-boton dm-sec" id="mirar2" aria-pressed="false">Mirar la nave</button>
+  </div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const estado = $('estado');
+const canvas = $('escena'), capa = $('capa');
+const tactil = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
+const params = new URLSearchParams(location.search);
+let calidad = params.get('calidad') || (() => { try { return localStorage.getItem('malkevnia.paseo.calidad'); } catch { return null; } })() || (tactil ? 'media' : 'alta');
+
+let P;
+try { P = await import('./modulos/paseo-espacial/paseo-espacial.js'); }
+catch (e) { estado.textContent = 'No se pudo cargar la escena 3D. Recarga la página para intentarlo de nuevo.'; console.error(e); throw e; }
+const layout = await fetch('./nave-3d/layout.json').then(r => r.ok ? r.json() : null).catch(() => null) || P.LAYOUT_POR_DEFECTO;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja', powerPreference: 'high-performance' });
+const pr = () => Math.min(devicePixelRatio || 1, calidad === 'alta' ? 1.5 : 1);
+renderer.setPixelRatio(pr());
+let scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 6000);
+function ajustar() { renderer.setPixelRatio(pr()); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+ajustar(); addEventListener('resize', ajustar);
+
+let mirador = null, paseo = null;
+function abrirMirador(interactivo = false) {
+  scene = new THREE.Scene();
+  mirador = P.crearMirador(renderer, scene, camera, { layout, calidad, interactivo });
+  mirador.ready.then(() => { const n = mirador?.env?.planetInfo?.nombre; if (n) $('dato-orbita').textContent = 'Órbita alta de ' + n; });
+  return mirador;
+}
+abrirMirador();
+const reloj = new THREE.Clock();
+renderer.setAnimationLoop(() => { const dt = reloj.getDelta(); if (paseo) paseo.update(dt); else mirador?.update(dt); });
+await mirador.ready;
+estado.textContent = '';
+$('salir').disabled = false;
+
+function marcarCalidad() { for (const q of ['alta', 'media', 'baja']) $('q-' + q).setAttribute('aria-pressed', String(q === calidad)); }
+marcarCalidad();
+for (const q of ['alta', 'media', 'baja']) $('q-' + q).addEventListener('click', () => {
+  if (q === calidad) return; calidad = q; marcarCalidad(); try { localStorage.setItem('malkevnia.paseo.calidad', q); } catch {}
+  const inter = mirador?.interactivo; mirador?.dispose(); ajustar(); abrirMirador(inter);
+});
+function alternarMirar(btn) {
+  if (!mirador) return; const on = !mirador.interactivo; mirador.setInteractivo(on);
+  for (const b of [$('mirar'), $('mirar2')]) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Vista automática' : 'Mirar la nave'; }
+  $('inicio').style.opacity = on && !$('inicio').hidden ? '.82' : '';
+}
+$('mirar').addEventListener('click', alternarMirar);
+$('mirar2').addEventListener('click', alternarMirar);
+
+function salir() {
+  if (paseo) return;
+  for (const id of ['inicio', 'final']) { $(id).classList.add('dm-fuera'); }
+  $('marca').classList.add('dm-fuera');
+  mirador?.dispose(); mirador = null;
+  scene = new THREE.Scene();
+  const t0 = performance.now();
+  paseo = P.init(renderer, scene, camera, { layout, container: capa, calidad, onReturn: r => volver(r, t0) });
+  if (!tactil) canvas.requestPointerLock?.()?.catch?.(() => {});
+  window.__demo.paseo = paseo;
+}
+function volver(r, t0) {
+  const p = paseo; paseo = null; const oxi = p?.eva?.state?.oxygen ?? 1;
+  queueMicrotask(() => p?.dispose());
+  abrirMirador();
+  const seg = Math.round(r?.tiempo ?? (performance.now() - t0) / 1000);
+  $('r-tareas').textContent = `${r?.completadas ?? 0}/${r?.total ?? 4}`;
+  $('r-tiempo').textContent = `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
+  $('r-oxigeno').textContent = Math.round(oxi * 100) + ' %';
+  $('r-texto').textContent = (r?.completadas ?? 0) >= (r?.total ?? 4) ? 'Casco sellado y sensores en línea. La Malkevnia sigue su órbita, más tranquila.' : 'Queda trabajo fuera. Puedes volver a salir cuando quieras.';
+  $('inicio').hidden = true; $('final').hidden = false;
+  requestAnimationFrame(() => { $('final').classList.remove('dm-fuera'); $('marca').classList.remove('dm-fuera'); });
+}
+$('salir').addEventListener('click', salir);
+$('otra').addEventListener('click', salir);
+window.__demo = { salir, get paseo() { return paseo; }, set paseo(v) {}, get mirador() { return mirador; }, renderer, camera, get scene() { return scene; } };
+window.__listo = true;
+</script>

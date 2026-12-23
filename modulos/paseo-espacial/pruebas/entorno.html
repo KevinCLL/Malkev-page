@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco · entorno</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { createEnvironment } from '/modulos/paseo-espacial/entorno.js';
+const q = new URLSearchParams(location.search);
+const casco = q.get('casco') === 'real' ? await import('/modulos/paseo-espacial/casco.js?v=' + Date.now()) : await import('/pruebas/casco-stub.js');
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 6000);
+const layout = await (await fetch('/nave-3d/layout.json')).json();
+const hull = casco.buildHull(layout, { calidad: q.get('calidad') || 'alta' }); scene.add(hull.object);
+const env = createEnvironment(renderer, scene, camera, { calidad: q.get('calidad') || 'alta', hull, universoUrl: '/universo-3d/universo.js', planeta: q.get('planeta') ?? 'thalassa' });
+await env.ready;
+let t = 0;
+window.__e = { THREE, scene, camera, renderer, env, hull,
+  at(px, py, pz, tx, ty, tz) { camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); for (let i = 0; i < 3; i++) { t += 1 / 30; env.update(1 / 30, t); hull.update?.(1 / 30, t, camera); } env.render(); return 'ok'; } };
+__e.at(70, 18, 75, 33, 0, 12);
+window.__listo = true;
+</script></body></html>

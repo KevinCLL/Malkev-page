@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000;overflow:hidden">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import createShip from '/universo-3d/ship.js';
+const r = new THREE.WebGLRenderer({antialias:true}); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, .1, 100);
+s.background = new THREE.Color(0x0a0814);
+const ship = createShip(THREE); s.add(ship.object);
+const d = new THREE.DirectionalLight(0xffffff, 3); d.position.set(5,8,-4); s.add(d); s.add(new THREE.HemisphereLight(0x8878cc, 0x334466, 1));
+window.at = (x,y,z) => { c.position.set(x,y,z); c.lookAt(0,0,0); ship.update(0.016, 1, {speed:0.3}); r.render(s,c); };
+at(9,5,-9); window.__listo = true;
+</script>
