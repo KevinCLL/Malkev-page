@@ -8,11 +8,11 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+export const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 function rng(seed) { let s = (seed * 48271) % 2147483647 || 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
-// ---------- acabados: color, rugosidad, metal y estilo de chapa (0 liso, 1 placas claras, 2 losetas, 3 canales de tobera, 4 aislante, 5 radiador) ----------
-const MAT = {
+// ---------- acabados: color, rugosidad, metal y estilo de chapa (0 liso, 1 placas claras, 2 losetas, 3 canales de tobera, 4 aislante, 5 radiador, 6 tela del traje) ----------
+export const MAT = {
   perla: { c: lin('#dcd8e4'), r: 0.44, m: 0.06, e: 1 },
   perlaLisa: { c: lin('#dcd8e4'), r: 0.42, m: 0.06, e: 0 },
   lavanda: { c: lin('#a79fc4'), r: 0.46, m: 0.12, e: 1 },
@@ -28,12 +28,14 @@ const MAT = {
   radiador: { c: lin('#23212c'), r: 0.42, m: 0.45, e: 5 },
   asidero: { c: lin('#e9a94e'), r: 0.42, m: 0.25, e: 0 },
   naranja: { c: lin('#c86a2c'), r: 0.5, m: 0.1, e: 0 },
+  tela: { c: lin('#d9d5e0'), r: 0.78, m: 0, e: 6 },
+  telaGris: { c: lin('#6d6980'), r: 0.8, m: 0, e: 6 },
 };
 
 // ======================================================================================
 // Geometría: un solo «taller» que acumula piezas con su acabado por vértice (una malla, una llamada de dibujo)
 // ======================================================================================
-class Taller {
+export class Taller {
   constructor() { this.p = []; this.n = []; this.s = []; this.c = []; this.d = []; this.i = []; this.nv = 0; this.m = MAT.perla; this.sem = 0; this.k = 1; this.M = null; this.N3 = new THREE.Matrix3(); this._a = V(); this._b = V(); }
   usa(m, sem = this.sem, k = 1) { this.m = m; this.sem = sem; this.k = k; return this; }
   con(M, fn) { const a = this.M; this.M = a ? a.clone().multiply(M) : M; this.N3.getNormalMatrix(this.M); fn(); this.M = a; if (a) this.N3.getNormalMatrix(a); }
@@ -278,11 +280,16 @@ const GLSL_CHAPA = /* glsl */`
       gr += vec2(rui(q + vec2(e, 0.)) + .5 * rui((q + vec2(e, 0.)) * 2.7) - a, rui(q + vec2(0., e)) + .5 * rui((q + vec2(0., e)) * 2.7) - a) / e * .33 * fd;
       vec2 c = abs(fract(p / vec2(.8, .6)) - .5) * vec2(.8, .6); float l = max(cob(.4 - c.x, .008, w.x), cob(.3 - c.y, .008, w.y)); col *= (1. - .5 * l) * (.82 + .3 * a); rug = clamp(rug + (a - .7) * .2 + .1 * (1. - fd), .12, 1.); return;
     }
+    if (est > 5.5) { // tela del traje: arrugas, costuras y trama fina
+      vec2 q = p * vec2(11., 7.) + sem * 3.7; float e = .06, a = rui(q) + .45 * rui(q * 2.9), fd = clamp(1.4 - max(w.x, w.y) / .03, 0., 1.);
+      gr += vec2(rui(q + vec2(e, 0.)) + .45 * rui((q + vec2(e, 0.)) * 2.9) - a, rui(q + vec2(0., e)) + .45 * rui((q + vec2(0., e)) * 2.9) - a) / e * .16 * fd;
+      col *= .86 + .2 * a; vec2 t = sin(p * 1400.) * clamp(1.2 - w / .0022, 0., 1.); col *= 1. + .05 * (t.x + t.y); return;
+    }
     float s = abs(fract(p.x / .16) - .5) * .16; float l = cob(s, .012, w.x), s2 = abs(fract(p.y / 1.5) - .5) * 1.5, l2 = cob(.75 - s2, .02, w.y); // radiador
     col *= (1. + .5 * l) * (1. - .6 * l2); gr.x += sign(fract(p.x / .16) - .5) * smoothstep(.04, .01, s) * .3 * clamp(1.4 - w.x / .03, 0., 1.); rug += l * .1;
   }`;
 
-function materialChapa(calidad) {
+export function materialChapa(calidad) {
   const p = { color: 0xffffff, roughness: 1, metalness: 1 };
   const m = calidad === 'alta' ? new THREE.MeshPhysicalMaterial({ ...p, clearcoat: 0.32, clearcoatRoughness: 0.28 }) : new THREE.MeshStandardMaterial(p);
   const simple = calidad === 'baja';
@@ -302,7 +309,7 @@ function materialChapa(calidad) {
           clearcoatSpecularIndirect *= gAo * (1. - .85 * step(.5, gMet)); clearcoatSpecularDirect *= 1. - .85 * step(.5, gMet);
         #endif`);
   };
-  m.customProgramCacheKey = () => 'mkv-chapa-3-' + calidad;
+  m.customProgramCacheKey = () => 'mkv-chapa-4-' + calidad;
   return m;
 }
 
@@ -867,6 +874,7 @@ export function buildHull(layout, opts = {}) {
   const piel = (x, y, z) => { const p = V(x, y, z), n = V(); for (let k = 0; k < 5; k++) { normal(p, n); p.addScaledVector(n, -sdf(p)); } return p; };
   const w3 = piel(60.4 / 67.5 * L, yPu, zc - 5.7), n3 = normal(w3.clone().add(V(0, 0.02, 0)));
   const anchors = {
+    sala: { min: V(es.x0, 0, es.z0), max: V(es.x1, H, es.z1) },
     hatch: { center: V(hx, h.height / 2, W), outward: V(0, 0, 1), up: V(0, 1, 0), width: h.width, height: h.height, tetherPoint: tether.clone(), inside: V(hx, 1.3, h.z - 1.5) },
     locker: { position: V(loc.x, loc.y, W), normal: V(0, 0, 1) },
     sensor: { position: ms.clone(), normal: V(0, 0, 1), up: V(0, 1, 0) },

@@ -1,0 +1,18 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco · traje</title><style>html,body{margin:0;height:100%;background:#05030c;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { crearBanco } from './banco.js';
+import { createEVA } from '/modulos/paseo-espacial/traje.js';
+const Q = new URLSearchParams(location.search), B = await crearBanco({ casco: Q.get('casco') || 'real', orbit: false, calidad: Q.get('calidad') || 'alta' }), h = B.hull.anchors.hatch; B.pause();
+B.camera.fov = 70; B.camera.updateProjectionMatrix();
+const eva = createEVA({ scene: B.scene, camera: B.camera, dom: B.renderer.domElement, container: document.body, hull: B.hull, opts: { calidad: Q.get('calidad') || 'alta' } });
+eva.teleport(h.inside, h.center); B.hull.setHatch(1); const reg = []; for (const n of ['bump', 'grab', 'release', 'limite', 'sinPropulsor', 'cable', 'oxigenoBajo', 'sinAsidero']) eva.on(n, d => reg.push(n + (d ? ':' + JSON.stringify(d) : '')));
+let t = 0; const tecla = (c, b) => dispatchEvent(new KeyboardEvent(b ? 'keydown' : 'keyup', { code: c }));
+window.eva = eva; window.B = B; window.THREE = THREE; window.reg = reg;
+window.sim = (seg, teclas = [], cada) => { teclas.forEach(k => tecla(k, true)); const n = Math.round(seg * 60); let min = 9; for (let i = 0; i < n; i++) { t += 1 / 60; eva.update(1 / 60); B.hull.update(1 / 60, t, B.camera); min = Math.min(min, B.hull.sdf(eva.state.position)); cada?.(i / 60); } teclas.forEach(k => tecla(k, false)); return min; };
+window.foto = () => { B.hull.update(0, t, B.camera); B.render(); };
+window.mira = (x, y, z) => { eva.lookAt(new THREE.Vector3(x, y, z)); sim(0.5); };
+window.st = () => { const s = eva.state; return `pos ${s.position.toArray().map(v => v.toFixed(2))} v ${s.speed.toFixed(2)} cable ${s.tether.length.toFixed(1)}${s.tether.attached ? '' : ' (suelto)'} ten ${s.tether.tension.toFixed(2)} O2 ${(s.oxygen * 100).toFixed(1)} prop ${(s.fuel * 100).toFixed(1)} dentro ${s.inside} asidero ${s.grab?.railId || '-'}`; };
+window.__listo = true;
+</script></body></html>
