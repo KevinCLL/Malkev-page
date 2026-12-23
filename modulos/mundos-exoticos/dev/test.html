@@ -27,7 +27,10 @@
 //   view: front | night | top | side | far   (o cam=x,y,z y light=x,y,z)
 //   dist: distancia de cámara (por defecto según extent), moons=0, lightColor=ffaa66
 //   civ=0..5, lunas=N, temp=°C, lock=1  (overrides de opts)
+//   bloom=0 desactiva el posprocesado (HDR + brillo + compresión de altas luces, el mismo de la galería)
+//   dt=segundos: además del instante t, deja correr dt con la cámara orbitando (no hace falta casi nunca)
 import * as THREE from 'three';
+import { crearPostpro } from '../postpro.js';
 const q = new URLSearchParams(location.search);
 window.__errors = [];
 window.addEventListener('error', e => { window.__errors.push(String(e.message || e)); window.__error = true; });
@@ -81,7 +84,10 @@ try {
   const steps = Math.max(1, Math.round(t * 30));
   const t0 = performance.now();
   for (let i = 0; i < steps; i++) p.update(t / steps);
-  renderer.render(scene, camera);
+  let pp = null;
+  renderer.info.autoReset = false;
+  if (q.get('bloom') !== '0') { pp = crearPostpro(renderer, { calidad: opts.detail }); pp.setSize(W, H); pp.render(scene, camera); }
+  else renderer.render(scene, camera);
   const gl = renderer.getContext();
   const err = gl.getError();
   window.__info = {
@@ -90,7 +96,7 @@ try {
     programs: renderer.info.programs?.length, glError: err,
   };
   // dispose test
-  if (q.get('dispose') === '1') { p.dispose(); window.__info.disposed = true; window.__info.geomsAfter = renderer.info.memory.geometries; }
+  if (q.get('dispose') === '1') { p.dispose(); window.__info.disposed = true; window.__info.geomsAfter = renderer.info.memory.geometries; window.__info.texsAfter = renderer.info.memory.textures; }
   window.__done = true;
 } catch (e) {
   window.__errors.push(String(e && e.stack || e));
