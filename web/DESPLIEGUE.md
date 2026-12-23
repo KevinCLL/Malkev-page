@@ -57,7 +57,8 @@ Cuando el PR del catálogo (`packages/catalogo`) esté en el repo, levántalo ju
 Así hay **una sola base de datos** (la del servicio `db`) y la web lee todo de su API:
 
 ```bash
-# En .env: ADMIN_PASSWORD (la del capitán para /admin) y, si quieres, TMDB_API_KEY
+# En .env: ADMIN_PASSWORD (la del capitán para /admin: 10 caracteres o más, mejor una frase)
+# y, si quieres, TMDB_API_KEY
 docker compose -f docker-compose.yml -f docker-compose.catalogo.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.catalogo.yml exec catalogo npm run seed   # primera vez
 curl -s http://127.0.0.1:4400/api/v1 | head -c 200
@@ -78,8 +79,8 @@ www.malkevnia.com {
 }
 malkevnia.com {
     encode zstd gzip
-    # Solo con el catálogo: panel y API pública (comentarios incluidos)
-    @catalogo path /admin /admin/* /api/v1 /api/v1/*
+    # Solo con el catálogo: panel, API pública (comentarios incluidos) e imágenes subidas
+    @catalogo path /admin /admin/* /api/v1 /api/v1/* /uploads/*
     reverse_proxy @catalogo 127.0.0.1:4400
     reverse_proxy 127.0.0.1:4321
 }
@@ -92,8 +93,8 @@ malkevnia.com {
 server {
     listen 80;
     server_name malkevnia.com www.malkevnia.com;
-    # Solo con el catálogo: panel y API pública
-    location ~ ^/(admin|api/v1)(/|$) {
+    # Solo con el catálogo: panel, API pública e imágenes subidas
+    location ~ ^/(admin|api/v1|uploads)(/|$) {
         proxy_pass http://127.0.0.1:4400;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -171,7 +172,11 @@ docker compose logs -f web
 
 ## Pendiente antes de abrir al público
 
-- Comentarios: la web Jekyll usa Cusdis. El catálogo ya tiene `GET/POST /posts/:slug/comments`
-  con moderación; falta el formulario en `/bitacora/<slug>`.
-- `/consola` es solo un marcador: el panel de verdad es `/admin` del catálogo, con login.
+- La cuenta del capitán: créala con una frase larga
+  (`docker compose -f docker-compose.yml -f docker-compose.catalogo.yml exec catalogo npm run capitan`),
+  entra por `/consola` (lleva a `/admin/`), activa la verificación en dos pasos en Ajustes y guarda
+  los códigos de recuperación fuera del servidor. Si pierdes el móvil y los códigos, el mismo comando
+  con `-- --sin-2fa` la quita.
+- Comentarios: los de Cusdis (web Jekyll) no se traen. Los nuevos esperan en `/admin/comentarios`
+  y no salen en la web hasta que los apruebas.
 - Los 35 posts de `_posts/` con `published: false` no salen en la web (es lo esperado).

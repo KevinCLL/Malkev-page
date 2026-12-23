@@ -81,8 +81,14 @@ export async function createApp({ dev = false } = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!(await hasCaptain()) && process.env.ADMIN_PASSWORD) {
-    await upsertCaptain(process.env.ADMIN_USER || 'capitan', process.env.ADMIN_PASSWORD)
-    console.log(`Cuenta del capitán creada (${process.env.ADMIN_USER || 'capitan'}).`)
+    // Una contraseña que no vale (corta, igual al usuario…) no tumba el servidor: la web y la API siguen
+    // y la cuenta se crea luego con `npm run capitan`.
+    try {
+      await upsertCaptain(process.env.ADMIN_USER || 'capitan', process.env.ADMIN_PASSWORD)
+      console.log(`Cuenta del capitán creada (${process.env.ADMIN_USER || 'capitan'}).`)
+    } catch (err) {
+      console.error(`No se ha creado la cuenta del capitán con ADMIN_PASSWORD: ${err.message}`)
+    }
   }
   const app = await createApp({ dev: DEV })
   const server = app.listen(PORT, () => console.log(`Catálogo de Malkevnia en http://localhost:${PORT}  (panel: /admin, API: /api/v1)`))

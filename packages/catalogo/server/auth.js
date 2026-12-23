@@ -243,12 +243,13 @@ export async function checkLoginChallenge(challenge) {
   throw httpError(401, 'El inicio de sesión ha caducado: vuelve a escribir la contraseña.')
 }
 
-const recoveryHash = async (code) =>
-  createHmac('sha256', await serverSecret()).update(`recovery|${normalizeRecoveryCode(code)}`).digest('hex')
+// Sin el secreto del servidor a propósito: los códigos de recuperación tienen que seguir valiendo aunque cambie
+// APP_SECRET. Son aleatorios y de un solo uso, y quien leyera la base de datos ya tendría la clave TOTP.
+const recoveryHash = (code) => createHash('sha256').update(`recovery|${normalizeRecoveryCode(code)}`).digest('hex')
 
 export async function newRecoveryCodes(userId) {
   const codes = Array.from({ length: 10 }, newRecoveryCode)
-  const hashes = await Promise.all(codes.map(recoveryHash))
+  const hashes = codes.map(recoveryHash)
   await tx(async (client) => {
     await client.query('DELETE FROM admin_recovery_codes WHERE user_id = $1', [userId])
     await client.query('INSERT INTO admin_recovery_codes (user_id, code_hash) SELECT $1, unnest($2::text[])', [userId, hashes])
@@ -290,7 +291,7 @@ export async function useSecondFactor(userId, code) {
   if (looksLikeRecoveryCode(code)) {
     const r = await query(
       'UPDATE admin_recovery_codes SET used_at = now() WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL',
-      [userId, await recoveryHash(code)])
+      [userId, recoveryHash(code)])
     if (r.rowCount) return 'recovery'
   }
   return null

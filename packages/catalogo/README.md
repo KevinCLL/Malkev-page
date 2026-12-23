@@ -52,6 +52,19 @@ generada.
 Hay una sola. Se crea con `ADMIN_PASSWORD` en el `.env` la primera vez que arranca el servidor, o en cualquier momento
 con `npm run capitan` (también sirve para cambiar la contraseña si se olvida). Desde el panel, en Ajustes.
 
+- La contraseña necesita 10 caracteres o más (mejor una frase) y se guarda con **argon2id**. Las de antes (scrypt) se
+  rehacen solas al entrar.
+- **Verificación en dos pasos**, opcional y muy recomendable: en Ajustes se escanea un QR con cualquier app TOTP
+  (Aegis, 2FAS, Google Authenticator, 1Password…) y salen 10 códigos de recuperación de un solo uso. Guárdalos fuera
+  del servidor.
+- La sesión es una cookie HttpOnly y SameSite=Strict (`Secure` por HTTPS) que caduca a los 30 días, o a los 7 sin usarla.
+  Cada cambio lleva además un token CSRF. En Ajustes se ven las sesiones abiertas (y se cierran) y los últimos intentos
+  de entrar.
+- Tras 8 contraseñas o códigos malos en 15 minutos desde una IP (50 contraseñas en una hora, o 10 códigos, contra la
+  cuenta), toca esperar. No hace falta correo ni ningún servicio de fuera.
+- Llave de emergencia, desde el servidor: `npm run capitan -- --sin-2fa` quita la verificación en dos pasos (móvil y
+  códigos perdidos) y `npm run capitan -- --cerrar-sesiones` cierra todas las sesiones.
+
 ## Qué hay en el panel
 
 - **Puente**: recuentos, comentarios por revisar, borradores y lo que tienes en curso.
@@ -64,7 +77,10 @@ con `npm run capitan` (también sirve para cambiar la contraseña si se olvida).
 - **Etiquetas**: renombrar, color, fusionar y borrar.
 - **Bitácora**: editor con imágenes arrastrando o pegando, borradores, programar la publicación, enlazar cosas del
   catálogo, portada y URLs antiguas. `Ctrl+S` guarda.
-- **Comentarios**: aprobar, ocultar, spam y responder como capitán.
+- **Comentarios**: la cola de pendientes; aprobar, ocultar, marcar como spam, responder como capitán y borrar, uno a uno
+  o en bloque. Lo que parece spam llega aparte con el motivo. Se puede vetar palabras y bloquear a un remitente (por la
+  huella de su IP: la IP no se guarda).
+- **Ajustes**: contraseña, verificación en dos pasos, sesiones abiertas y registro de accesos.
 
 ## Para Astro (y la nave 3D)
 
@@ -94,7 +110,9 @@ El panel compilado sale con una Content-Security-Policy estricta (solo scripts p
 `TRUST_PROXY`.
 
 Pendiente para producción: copias de seguridad diarias (`pg_dump` + `uploads/`) fuera del servidor, y poner
-`POSTGRES_PASSWORD` y `APP_SECRET` propios en el entorno.
+`POSTGRES_PASSWORD` y `APP_SECRET` propios en el entorno. Mejor fijar `APP_SECRET` antes de abrir los comentarios: si
+cambia luego, las huellas de los remitentes cambian (los bloqueos dejan de casar) y los formularios abiertos piden
+recargar. Las sesiones del panel y los códigos de recuperación siguen valiendo.
 
 ## Scripts
 
@@ -103,7 +121,7 @@ Pendiente para producción: copias de seguridad diarias (`pg_dump` + `uploads/`)
 | `npm run db:up` / `db:down` | PostgreSQL en Docker |
 | `npm run migrate` | Aplica las migraciones pendientes (cada una en su transacción) |
 | `npm run seed` | Carga los datos existentes |
-| `npm run capitan` | Crea la cuenta o cambia la contraseña |
+| `npm run capitan` | Crea la cuenta o cambia la contraseña; con `-- --sin-2fa` o `-- --cerrar-sesiones`, llave de emergencia |
 | `npm run dev` | API + panel con recarga en caliente |
 | `npm run build` / `npm start` | Panel compilado en `dist/` y servidor de producción |
 | `npm test` | Pruebas de la API contra `TEST_DATABASE_URL` (una base de datos que se vacía) |
@@ -114,7 +132,8 @@ Pendiente para producción: copias de seguridad diarias (`pg_dump` + `uploads/`)
 items ─┬─ item_ratings      historial de notas (lo rellena un trigger al cambiar items.rating)
        ├─ item_tags ── tags ── post_tags ── posts ─┬─ comments
        ├─ collection_items ── collections          └─ post_items ── items
-media · admin_users · admin_sessions · settings · schema_migrations
+admin_users ── admin_sessions · admin_recovery_codes · admin_login_events
+comment_blocks (remitentes bloqueados) · media · settings · schema_migrations
 ```
 
 Búsqueda con `tsvector` generado (configuración `spanish` para textos y `simple` para títulos, sin tildes vía
