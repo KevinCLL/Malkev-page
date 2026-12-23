@@ -179,7 +179,7 @@ export const salas: Sala[] = [
     ruta: '/consola',
     nombre: 'Consola del capitán',
     cubierta: 'Cubierta 1',
-    resumen: 'Panel de administración para escribir en la bitácora y gestionar las colecciones. Llegará con la base de datos y el login.',
+    resumen: 'Panel de administración para escribir en la bitácora, moderar los comentarios y gestionar las colecciones. Solo entra el capitán.',
     icono: '⎈',
   },
 ];

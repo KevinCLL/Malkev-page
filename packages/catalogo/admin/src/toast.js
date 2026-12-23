@@ -9,5 +9,5 @@ export function toast(message, type = 'ok') {
   setTimeout(() => {
     const i = toasts.indexOf(t)
     if (i >= 0) toasts.splice(i, 1)
-  }, 3600)
+  }, type === 'error' ? 6000 : 3600)
 }

@@ -139,23 +139,54 @@ responde; `is_captain` marca las respuestas de Malkev.
 { "author": "Tripulante", "body": "¡Buen viaje!", "email": "opcional", "website": "opcional", "parent_id": null, "token": "<el de GET>", "url_trampa": "" }
 ```
 Devuelve `201 { id, status: "pending", message }`: todo queda pendiente hasta que el capitán lo aprueba. El `token` se
-pide con el `GET` al abrir la entrada y caduca a las 24 horas. `url_trampa` es un campo invisible para personas: si
-llega relleno, se descarta en silencio. Límite: 5 comentarios cada 10 minutos por IP.
+pide con el `GET` al abrir la entrada, caduca a las 24 horas y no vale hasta pasados unos segundos (un bot que lo pida
+y dispare a la vez no pasa). `url_trampa` es un campo invisible para personas: si llega relleno, se descarta en silencio.
+
+Lo que parece spam (enlaces en el texto, un nombre que es una web, palabras vetadas en el panel, un remitente
+bloqueado o el mismo texto largo que mandó otro) responde igual, `201`, pero se guarda como `spam` con el motivo para
+que el capitán lo vea. Del texto se quitan los caracteres de control e invisibles.
+
+Errores: `400` (falta el nombre o el texto, pasa de 5000 caracteres, el token ha caducado o es demasiado pronto),
+`403` (comentarios cerrados), `409` (ese mismo comentario ya está enviado) y `429` (más de 5 envíos en 10 minutos desde
+la misma IP, 10 sin revisar del mismo remitente en un día o 30 en la entrada en la última hora).
 
 ### `GET /stats`
 Recuentos por tipo, por estado, histograma de notas, `now_on_board` (lo que está en curso) y `blog: { published, comments }`.
 
 ## Panel (`/admin`)
 
-Todo lo de debajo necesita la cookie de sesión (`POST /auth/login`) y solo acepta peticiones del mismo origen. Lo usa
-el panel en `/admin/`; está aquí por si algún script lo necesita.
+Todo lo de debajo necesita la cookie de sesión y solo acepta peticiones del mismo origen (lo miran `Origin` y
+`Sec-Fetch-Site`; `APP_ORIGINS` añade otros). Además, lo que cambia algo (`POST`, `PUT`, `PATCH`, `DELETE`) lleva la
+cabecera `X-CSRF-Token` con el `csrf` que devuelven `GET /auth` y el login: sin ella, `403`. Lo usa el panel en
+`/admin/`; está aquí por si algún script lo necesita.
+
+**Entrar.** `POST /auth/login` con `{ username, password }`. Sin verificación en dos pasos, eso abre la sesión. Con ella,
+responde `{ totp_required: true, challenge }` y la sesión se abre con `POST /auth/login/totp` y `{ challenge, code }`:
+`code` es el de 6 cifras de la app o uno de los códigos de recuperación (`xxxx-xxxx-xxxx`, cada uno vale una vez). El
+`challenge` dura 5 minutos. La cookie es `malkevnia_capitan` (`__Host-malkevnia_capitan` con `Secure` por HTTPS),
+HttpOnly y SameSite=Strict, y caduca a los 30 días o a los 7 sin usarla. La contraseña se guarda con argon2id.
+
+**Límites** (solo cuentan los fallos; pasados, `429`): 8 contraseñas malas y 8 códigos malos cada 15 minutos por IP, y a la
+hora, 50 contraseñas y 10 códigos por cuenta. Los de la cuenta no se aplican desde una IP en la que el capitán ya ha
+entrado, para que nadie pueda dejarlo fuera a base de fallos. En Ajustes, 5 contraseñas malas cada 15 minutos. Se
+calculan pocas contraseñas a la vez: si llega una avalancha, `503`. El cuerpo de una petición sin sesión no puede pasar
+de 64 KB (`413`); con sesión, 5 MB.
 
 | | |
 |---|---|
-| `GET /auth` | `{ configured, captain }` |
-| `POST /auth/login` | `{ username, password }` → cookie `malkevnia_capitan` (HttpOnly, SameSite=Strict, 30 días) |
+| `GET /auth` | `{ configured, captain, csrf }`; `captain` = `{ username, totp, recovery_left }` |
+| `POST /auth/login` | `{ username, password }` → sesión, o `{ totp_required: true, challenge }` |
+| `POST /auth/login/totp` | `{ challenge, code }` → sesión |
 | `POST /auth/logout` | |
-| `POST /auth/password` | `{ current, password }`; cierra las demás sesiones |
+| `POST /auth/password` | `{ current, password }` (10 caracteres o más); cierra las demás sesiones |
+| `POST /auth/totp/setup` | `{ password }` → `{ secret, uri }` para la app (el panel pinta el QR con `uri`) |
+| `POST /auth/totp/enable` | `{ code }` → `{ recovery_codes }` (10, solo se ven esta vez); cierra las demás sesiones |
+| `POST /auth/totp/disable` | `{ password, code }` (código de la app o de recuperación) |
+| `POST /auth/totp/recovery` | `{ password }` → 10 códigos nuevos; los anteriores dejan de valer |
+| `GET /auth/sessions` | `{ sessions: [{ id, user_agent, mfa, created_at, last_seen_at, current, sender }] }` |
+| `POST /auth/sessions/close-others` | → `{ closed }` |
+| `DELETE /auth/sessions/:id` | Cierra esa sesión (si es la tuya, es cerrar sesión) |
+| `GET /auth/events` | Los 30 últimos intentos: `outcome` es `ok`, `ok_recovery`, `password_ok` (contraseña correcta, pero no pasó del código), `bad_password`, `bad_code` o `blocked` |
 | `GET /admin/stats` | Como `/stats`, con borradores, programadas, comentarios pendientes y `to_review` (fichas por revisar, ver abajo) |
 | `GET /admin/lookup?kind=&q=` | Autocompletado: Open Library (libros, rol), TMDB (pelis, series; necesita `TMDB_API_KEY`), AniList (manga), BoardGameGeek |
 | `GET /admin/items` | Como el público, más `hidden=true` / `hidden=false` y `review=true` (por revisar, ver abajo), y con `notes` y `hidden` en cada item (máx. 500) |
@@ -171,9 +202,15 @@ el panel en `/admin/`; está aquí por si algún script lo necesita.
 | `POST /admin/collections/:id/items` | Un `{ item_id, row, col, placement }` |
 | `DELETE /admin/collections/:id/items/:itemId` | |
 | `GET/POST /admin/posts`, `GET/PATCH/DELETE /admin/posts/:id` | `status`: `draft`, `scheduled` (con `published_at` futura) o `published`. Admite `tags`, `item_ids`, `aliases`, `content_json` (documento de TipTap) |
-| `GET /admin/comments?status=` | `pending`, `visible`, `hidden`, `spam`, con `counts` |
+| `GET /admin/comments?status=&post_id=&sender=` | `status`: `pending`, `visible`, `hidden`, `spam`. Cada comentario trae `spam_reason`, `ip_hash` (huella del remitente, no la IP), `sender_total` y `sender_blocked`; la respuesta, `counts` por estado |
 | `PATCH /admin/comments/:id` | `{ status }` o `{ body }` |
+| `POST /admin/comments/bulk` | `{ ids, status }` o `{ ids, action: "delete" }` (hasta 500) |
 | `POST /admin/comments/:id/reply` | `{ body }`: responde como capitán (y aprueba el original) |
+| `POST /admin/comments/:id/block` | Bloquea a su remitente: lo suyo pendiente pasa a spam, y lo que mande después también |
+| `DELETE /admin/comments/:id` | |
+| `DELETE /admin/comments/spam` | Vacía el spam → `{ count }` |
+| `GET/PUT /admin/comments/filters` | `{ blocklist }` (palabras vetadas, una por línea) y `blocks` (remitentes bloqueados) |
+| `DELETE /admin/comments/blocks/:sender` | Desbloquea (`sender` = el `ip_hash`) |
 | `POST /admin/media?name=` | Cuerpo = la imagen (`Content-Type: image/…`, hasta 15 MB) → `{ url: "/uploads/…" }` |
 
 **Por revisar.** Los importadores (`packages/importadores`) apuntan en `meta.import.match` cómo emparejaron cada

@@ -5,8 +5,9 @@ import node from '@astrojs/node';
 import vue from '@astrojs/vue';
 import modulosEnDesarrollo from './integraciones/modulos-en-desarrollo.mjs';
 
-// En desarrollo, /api/v1 (comentarios) y /admin (panel) se reenvían al catálogo, igual
-// que hará el proxy del servidor en producción.
+// En desarrollo, /api/v1 (comentarios), /admin (panel) y /uploads (imágenes) se reenvían al
+// catálogo, igual que hará el proxy del servidor en producción. Sin changeOrigin: el catálogo tiene
+// que ver el Host de la web (localhost:4321) para aceptar el login y los cambios del panel.
 const { CATALOGO_API_URL } = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
 const catalogo = CATALOGO_API_URL ? new URL(CATALOGO_API_URL).origin : null;
 
@@ -20,7 +21,7 @@ export default defineConfig({
   trailingSlash: 'ignore',
   server: { host: true, port: 4321 },
   vite: catalogo
-    ? { server: { proxy: { '/api/v1': { target: catalogo, changeOrigin: true }, '/admin': { target: catalogo, changeOrigin: true } } } }
+    ? { server: { proxy: Object.fromEntries(['/api/v1', '/admin', '/uploads'].map((ruta) => [ruta, { target: catalogo }])) } }
     : {},
   // Secretos que se leen al arrancar el servidor (nunca se meten en el build).
   // En local salen de .env; en Docker, de las variables del contenedor.

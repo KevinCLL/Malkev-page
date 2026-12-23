@@ -1,11 +1,14 @@
-// Cliente de la API v1 para el panel. La sesión va en una cookie HttpOnly: aquí no se toca ningún token.
-import { reactive } from 'vue'
+// Cliente de la API v1 para el panel. La sesión va en una cookie HttpOnly: aquí no se toca ese token.
+// Lo único que guarda es el token CSRF de la sesión (en memoria), que acompaña a todo lo que no es GET.
+import { reactive, ref } from 'vue'
 
-export const session = reactive({ loaded: false, configured: true, captain: null })
+export const session = reactive({ loaded: false, configured: true, captain: null, csrf: '' })
+// Comentarios por revisar: lo enseña el menú y lo pone al día la cola al moderar.
+export const pendingComments = ref(0)
 
 const BASE = '/api/v1'
 
-async function request(method, url, body) {
+async function request(method, url, body, retried = false) {
   const init = { method, headers: {}, credentials: 'same-origin' }
   if (body instanceof Blob) {
     init.body = body
@@ -14,10 +17,16 @@ async function request(method, url, body) {
     init.body = JSON.stringify(body)
     init.headers['Content-Type'] = 'application/json'
   }
-  const res = await fetch(BASE + url, init)
+  if (method !== 'GET' && session.csrf) init.headers['X-CSRF-Token'] = session.csrf
+  const res = await fetch(BASE + url, init).catch(() => { throw new Error('Sin conexión con el servidor. Prueba otra vez en un momento.') })
   if (res.status === 204) return null
   const data = await res.json().catch(() => ({}))
-  if (res.status === 401 && !url.startsWith('/auth')) session.captain = null
+  if (res.status === 401 && !url.startsWith('/auth/login')) Object.assign(session, { captain: null, csrf: '' })
+  // El token va ligado a la sesión: si se ha entrado otra vez en otra pestaña, se pide el nuevo y se repite una vez.
+  if (res.status === 403 && method !== 'GET' && session.captain && !retried) {
+    await api.auth()
+    if (session.captain) return request(method, url, body, true)
+  }
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`)
   return data
 }
@@ -34,10 +43,24 @@ export const qs = (params = {}) => {
 
 export const api = {
   get: (url) => request('GET', url),
-  auth: async () => Object.assign(session, await request('GET', '/auth'), { loaded: true }),
-  login: async (username, password) => Object.assign(session, await request('POST', '/auth/login', { username, password })),
-  logout: async () => Object.assign(session, await request('POST', '/auth/logout', {})),
+  auth: async () => Object.assign(session, { csrf: '' }, await request('GET', '/auth'), { loaded: true }),
+  // Si la cuenta tiene verificación en dos pasos, devuelve { totp_required, challenge } y aún no hay sesión.
+  login: async (username, password) => {
+    const r = await request('POST', '/auth/login', { username, password })
+    if (!r.totp_required) Object.assign(session, r)
+    return r
+  },
+  loginCode: async (challenge, code) => Object.assign(session, await request('POST', '/auth/login/totp', { challenge, code })),
+  logout: async () => Object.assign(session, await request('POST', '/auth/logout', {}), { csrf: '' }),
   changePassword: (current, password) => request('POST', '/auth/password', { current, password }),
+  totpSetup: (password) => request('POST', '/auth/totp/setup', { password }),
+  totpEnable: (code) => withCaptain(request('POST', '/auth/totp/enable', { code })),
+  totpDisable: (password, code) => withCaptain(request('POST', '/auth/totp/disable', { password, code })),
+  totpRecovery: (password) => withCaptain(request('POST', '/auth/totp/recovery', { password })),
+  sessions: () => request('GET', '/auth/sessions'),
+  closeSession: (id) => request('DELETE', `/auth/sessions/${encodeURIComponent(id)}`),
+  closeOtherSessions: () => request('POST', '/auth/sessions/close-others', {}),
+  loginEvents: () => request('GET', '/auth/events'),
 
   stats: () => request('GET', '/admin/stats'),
   lookup: (kind, q) => request('GET', `/admin/lookup${qs({ kind, q })}`),
@@ -74,10 +97,23 @@ export const api = {
 
   comments: (params) => request('GET', `/admin/comments${qs(params)}`),
   moderate: (id, data) => request('PATCH', `/admin/comments/${id}`, data),
+  moderateMany: (ids, data) => request('POST', '/admin/comments/bulk', { ids, ...data }),
   reply: (id, body) => request('POST', `/admin/comments/${id}/reply`, { body }),
   deleteComment: (id) => request('DELETE', `/admin/comments/${id}`),
+  blockSender: (id) => request('POST', `/admin/comments/${id}/block`, {}),
+  unblockSender: (sender) => request('DELETE', `/admin/comments/blocks/${encodeURIComponent(sender)}`),
+  emptySpam: () => request('DELETE', '/admin/comments/spam'),
+  commentFilters: () => request('GET', '/admin/comments/filters'),
+  saveCommentFilters: (blocklist) => request('PUT', '/admin/comments/filters', { blocklist }),
 
   upload: (file) => request('POST', `/admin/media${qs({ name: file.name })}`, file),
+}
+
+// Las respuestas que cambian la cuenta traen el estado nuevo del capitán (TOTP, códigos que quedan).
+async function withCaptain(promise) {
+  const r = await promise
+  if (r?.captain && session.captain) Object.assign(session.captain, r.captain)
+  return r
 }
 
 export const KINDS = {
@@ -109,6 +145,29 @@ export const STATUS_FOR = {
 export const COLLECTION_KINDS = { kallax: 'Kallax', shelf: 'Estantería', bookcase: 'Librería', list: 'Lista' }
 export const POST_STATUSES = { draft: 'Borrador', scheduled: 'Programada', published: 'Publicada' }
 export const COMMENT_STATUSES = { pending: 'Pendientes', visible: 'Visibles', hidden: 'Ocultos', spam: 'Spam' }
+
+// ¿Están ya los seis números del código de la app? (se aceptan espacios)
+export const isAppCode = (v) => /^\d{6}$/.test(v.replace(/\s/g, ''))
+// plural(1, 'comentario', 'comentarios') → "1 comentario"
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+export const LOGIN_OUTCOMES = {
+  ok: ['Entrada', 'ok'],
+  ok_recovery: ['Entrada con código de recuperación', 'warn'],
+  password_ok: ['Contraseña correcta, pero sin el código', 'warn'],
+  bad_password: ['Contraseña incorrecta', 'bad'],
+  bad_code: ['Código incorrecto', 'bad'],
+  blocked: ['Bloqueado por demasiados fallos', 'bad'],
+}
+
+// "Mozilla/5.0 (X11; Linux x86_64) … Firefox/140.0" → "Firefox · Linux". Solo para reconocer el dispositivo.
+export function deviceName(ua = '') {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : ua ? ua.split(/[ /]/)[0] : 'Desconocido'
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : ''
+  return os ? `${browser} · ${os}` : browser
+}
 
 export const fmtDate = (d, withTime = false) => d
   ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', ...(withTime ? { timeStyle: 'short' } : {}) }).format(new Date(d))
