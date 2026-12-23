@@ -1,0 +1,6 @@
+node_modules/
+# Salidas de las pruebas
+informe/
+resultados/
+informe-lighthouse/
+.lighthouseci/

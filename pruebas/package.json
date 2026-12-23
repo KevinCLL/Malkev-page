@@ -1,0 +1,31 @@
+{
+  "name": "@malkevnia/pruebas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pruebas de la nueva malkevnia.com: extremo a extremo con Playwright, humo WebGL de los módulos, Lighthouse y lint de todo el repo.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "lint": "cd .. && eslint -c pruebas/eslint.config.js --max-warnings=0 .",
+    "tipos": "tsc --noEmit",
+    "e2e": "playwright test --project=e2e",
+    "modulos": "playwright test --project=modulos",
+    "informe": "playwright show-report informe",
+    "lighthouse": "lhci autorun --config=lighthouse/lighthouserc.cjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-vue": "10.13.0",
+    "globals": "17.15.0",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

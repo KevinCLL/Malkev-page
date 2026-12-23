@@ -1,0 +1,88 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import { vigilarConsola } from '../lib/consola';
+import { ENTRADA_TESTIGO, FUENTE, SITIO } from '../lib/entorno';
+
+const cuerpo = 'article.entrada > div.cuerpo';
+
+test.describe('Bitácora', () => {
+  test('la lista agrupa las entradas por año, de la más nueva a la más vieja', async ({ page }) => {
+    const errores = vigilarConsola(page);
+    await page.goto('/bitacora');
+    const entradas = page.locator('main a[href^="/bitacora/"]');
+    expect(await entradas.count()).toBeGreaterThanOrEqual(100);
+    const anyos = (await page.locator('main h2').allTextContents()).filter((t) => /^\d{4}$/.test(t.trim())).map(Number);
+    expect(anyos.length).toBeGreaterThan(5);
+    expect(anyos).toEqual([...anyos].sort((a, b) => b - a));
+    if (FUENTE !== 'json') await expect(page.getByRole('link', { name: ENTRADA_TESTIGO.titulo })).toBeVisible();
+    expect(errores).toEqual([]);
+  });
+
+  test('se abre una entrada desde la lista', async ({ page }) => {
+    const errores = vigilarConsola(page);
+    await page.goto('/bitacora');
+    const enlace = page.locator('main a[href^="/bitacora/"]').nth(1);
+    const titulo = (await enlace.textContent())!.trim();
+    await enlace.click();
+    await expect(page).toHaveURL(/\/bitacora\/[^/]+$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(titulo);
+    await expect(page.locator(cuerpo)).not.toBeEmpty();
+    await page.getByRole('link', { name: '◂ Bitácora' }).click();
+    await expect(page).toHaveURL(/\/bitacora$/);
+    expect(errores).toEqual([]);
+  });
+
+  test('una entrada real con todo su contenido', async ({ page }) => {
+    const errores = vigilarConsola(page);
+    const res = await page.goto('/bitacora/proyecto-arca-trasfondo');
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle('Proyecto Arca — El mundo de Izaro · La Malkevnia');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Proyecto Arca — El mundo de Izaro');
+    expect(await page.locator(`${cuerpo} p`).count()).toBeGreaterThan(20);
+    await expect(page.locator('article.entrada time').first()).toHaveAttribute('datetime', /^2026-05-25T/);
+    expect(errores).toEqual([]);
+  });
+
+  test('la entrada testigo sale de la base de datos, con los enlaces antiguos ya locales', async ({ page }) => {
+    test.skip(FUENTE === 'json', 'Sin base de datos no hay entrada testigo');
+    const errores = vigilarConsola(page);
+    const res = await page.goto(`/bitacora/${ENTRADA_TESTIGO.slug}`);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ENTRADA_TESTIGO.titulo);
+    await expect(page.locator(cuerpo)).toContainText('Si lees esto, la bitácora sale de la base de datos.');
+    // https://malkevnia.com/blog/AAAA/MM/DD/slug/ → /bitacora/slug (localizar() en web/src/lib/bitacora.ts)
+    await expect(page.locator(cuerpo).getByRole('link', { name: 'Enlace antiguo' })).toHaveAttribute('href', '/bitacora/proyecto-arca-trasfondo');
+    if (FUENTE === 'catalogo') {
+      // Con el catálogo detrás, las entradas llevan comentarios (contra /api/v1, en el mismo origen)
+      const comentarios = page.getByRole('region', { name: 'Transmisiones de la tripulación' });
+      await comentarios.scrollIntoViewIfNeeded(); // la isla Vue se hidrata al verse (client:visible)
+      await expect(comentarios.getByText('Aún no hay comentarios.')).toBeVisible();
+    }
+    expect(errores).toEqual([]);
+  });
+
+  test('una entrada que no existe da 404', async ({ page }) => {
+    const res = await page.goto('/bitacora/esta-entrada-no-existe');
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Este sector no aparece en las cartas');
+  });
+});
+
+test.describe('Enlaces de siempre', () => {
+  const redirige = async (request: APIRequestContext, antigua: string, nueva: string) => {
+    const res = await request.get(antigua, { maxRedirects: 0 });
+    expect(res.status(), antigua).toBe(301);
+    expect(new URL(res.headers()['location'], SITIO).pathname, antigua).toBe(nueva);
+  };
+
+  test('las URL de Jekyll redirigen a la bitácora', async ({ request }) => {
+    await redirige(request, '/blog/2026/05/25/proyecto-arca-trasfondo/', '/bitacora/proyecto-arca-trasfondo');
+    await redirige(request, '/blog/2012/07/07/alta-fidelidad-high-fidelity/', '/bitacora/alta-fidelidad-high-fidelity');
+    await redirige(request, '/blog.html', '/bitacora');
+    await redirige(request, '/archivo.html', '/bitacora');
+  });
+
+  test('los enlaces de WordPress (/?p=) llegan a su entrada', async ({ request }) => {
+    // Solo la API del catálogo conoce los alias de WordPress; sin ella se va a la lista.
+    await redirige(request, '/?p=3566', FUENTE === 'catalogo' ? '/bitacora/alta-fidelidad-high-fidelity' : '/bitacora');
+  });
+});
