@@ -9,8 +9,9 @@
  * con récord → iniciales → salón. Guarda capturas del canvas y escribe un resumen JSON
  * (errores de consola, tiempos por fotograma, eventos malkevnia:arcade).
  *
- * Fuentes: si existe RECREATIVAS_FUENTES (carpeta con fonts.css y los .woff2 de Google Fonts),
- * se sirven en local; si no, se usa la fuente de reserva.
+ * Las capturas van a $RECREATIVAS_TRABAJO/capturas/<id>/ (por defecto, <tmp>/recreativas).
+ * Fuentes: si existe $RECREATIVAS_FUENTES (por defecto $RECREATIVAS_TRABAJO/fonts, con fonts.css y
+ * los .woff2 de Google Fonts), se sirven en local; si no, se usa la fuente de reserva.
  */
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -26,8 +27,9 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const id = args.find(a => !a.startsWith('--')) || 'ejemplo';
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-const SCRATCH = '/tmp/claude-0/-home-user-Malkev-page/9c6e4fa5-3c9f-575b-a6ba-58d35ea9220c/scratchpad';
-const base = fs.existsSync(SCRATCH) ? path.join(SCRATCH, 'capturas') : path.join(os.tmpdir(), 'recreativas');
+// carpeta de trabajo de las pruebas (capturas, fuentes y Three.js locales)
+const SCRATCH = process.env.RECREATIVAS_TRABAJO || path.join(os.tmpdir(), 'recreativas');
+const base = path.join(SCRATCH, 'capturas');
 const SALIDA = path.resolve(opt('salida', path.join(base, id)));
 const SEG_AZAR = Number(opt('azar', 25));
 const SEG_PILOTO = Number(opt('piloto', 90));

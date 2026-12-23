@@ -1354,9 +1354,9 @@ export default {
       if (fase === 'atracada') {
         const a = Math.min(1, tFase / 0.3) * (1 - Math.max(0, (tFase - 3.75) / 0.45));
         g.fillStyle = `rgba(7,5,15,${0.7 * a})`;
-        g.fillRect(70, 54, 180, 32 + 15 * nCuenta + 18);
+        g.fillRect(70, 54, 180, 40 + 15 * nCuenta + 18);
         g.strokeStyle = rgba(C.verde, 0.5 * a); g.lineWidth = 1;
-        g.strokeRect(70.5, 54.5, 179, 31 + 15 * nCuenta + 18);
+        g.strokeRect(70.5, 54.5, 179, 39 + 15 * nCuenta + 18);
         api.texto('¡ATRACADA!', ancho / 2, 58, { tam: 28, color: C.verde, alinear: 'center', brillo: 0.8, alfa: a });
         for (let i = 0; i < cuentaDada; i++) {
           const o = cuenta[i], y = 88 + i * 15;
@@ -1430,7 +1430,7 @@ export default {
               montar();
               fundido = 1;
               banner = 2.2;
-              avisar(`Lanzadera de reserva · quedan ${vidas}`, C.lila, 2.2);
+              avisar(`Lanzadera de reserva · ${vidas === 1 ? 'es la última' : 'quedan ' + vidas}`, C.lila, 2.2);
             }
             break;
           case 'final':

@@ -365,7 +365,8 @@ export default {
     // textos del marcador, recalculados solo cuando cambian
     let cPuntos = -1, tPuntos = '', cRecord = -1, tRecord = '', cNivel = -1, tNivel = '', cOrden = -1, tOrden = '';
 
-    const intervalo = () => Math.max(1.1, 4 * Math.pow(0.86, nivel - 1));
+    // 4 s al empezar, ~1 s en el nivel 10 y sigue apretando un poco hasta que no haya quien pueda
+    const intervalo = () => (nivel <= 10 ? 4 * Math.pow(0.86, nivel - 1) : Math.max(0.6, 1.03 - 0.03 * (nivel - 10)));
     const velCinta = () => 150 + 7 * Math.min(12, nivel - 1);
     const panDe = x => Math.max(-0.6, Math.min(0.6, (x - 160) / 200));
     const colorDe = cat => (cat < 5 ? CATEGORIAS[cat].color : cat === COMODIN ? PALETA.blanco : '#d2ae78');
@@ -860,7 +861,7 @@ export default {
         const col = CATEGORIAS[c].color;
         if (activa) { g.fillStyle = col; g.fillRect(x + 6, yy + 3, 7, 6); g.fillStyle = tono(col, 1.4); g.fillRect(x + 6, yy + 3, 7, 1); }
         else { g.fillStyle = '#2b2150'; g.fillRect(x + 6, yy + 3, 7, 6); }
-        api.texto(activa ? CATEGORIAS[c].nombre : 'Clásicos · nivel 4', x + 17, yy + 1, { tam: 12, color: activa ? PALETA.lila : PALETA.borde, max: PANEL_W - 21 });
+        api.texto(activa ? CATEGORIAS[c].nombre : '(nivel 4)', x + 17, yy + 1, { tam: 12, color: activa ? PALETA.lila : '#6b5e9a', max: PANEL_W - 21 });
       }
     }
 

@@ -3,12 +3,15 @@
  * Prueba de la sala 3D (index.html) en Chromium sin ventana.
  *   node pruebas/sala.mjs [--dev] [--movil] [--salida DIR] [--raiz DIR]
  * --dev: usa pruebas/recreativas-dev.js (juegos de ejemplo) en lugar de recreativas.js.
- * Three.js se sirve desde node_modules local (RECREATIVAS_THREE) y las fuentes desde RECREATIVAS_FUENTES.
+ * Las capturas van a $RECREATIVAS_TRABAJO/capturas (por defecto, <tmp>/recreativas).
+ * Three.js se sirve desde $RECREATIVAS_THREE (por defecto $RECREATIVAS_TRABAJO/tools/node_modules/three)
+ * y las fuentes desde $RECREATIVAS_FUENTES (por defecto $RECREATIVAS_TRABAJO/fonts).
  */
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -17,7 +20,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const RAIZ = path.resolve(opt('raiz', path.resolve(AQUI, '..')));
-const SCRATCH = '/tmp/claude-0/-home-user-Malkev-page/9c6e4fa5-3c9f-575b-a6ba-58d35ea9220c/scratchpad';
+const SCRATCH = process.env.RECREATIVAS_TRABAJO || path.join(os.tmpdir(), 'recreativas');
 const DEV = args.includes('--dev'), MOVIL = args.includes('--movil');
 const SALIDA = path.resolve(opt('salida', path.join(SCRATCH, 'capturas', MOVIL ? 'sala-movil' : 'sala')));
 const THREE_DIR = process.env.RECREATIVAS_THREE || path.join(SCRATCH, 'tools/node_modules/three');
