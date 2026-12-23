@@ -1,0 +1,6 @@
+# Copias locales para pruebas (se regeneran con dev/preparar.sh)
+lib/
+node_modules/
+dist/galeria-local.html
+dev/shots/
+dev/wip-*/

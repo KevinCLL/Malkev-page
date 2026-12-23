@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Banco de pruebas · mundos exóticos</title>
+<style>html,body{margin:0;background:#05040b;overflow:hidden}canvas{display:block}</style>
+<script>
+  // Mapa de imports dinámico: con ?tipo=X (y sin solo=0) se carga solo ese tipo.
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const map = { imports: { three: '../lib/three.module.js', 'three/addons/': '../lib/addons/' } };
+    const t = q.get('tipo');
+    if (t && q.get('solo') !== '0') {
+      map.imports[new URL('../tipos/index.js', location.href).href] = new URL('./solo-index.js?tipos=' + encodeURIComponent(t), location.href).href;
+    }
+    const s = document.createElement('script');
+    s.type = 'importmap';
+    s.textContent = JSON.stringify(map);
+    document.currentScript.after(s);
+  })();
+</script>
+</head>
+<body>
+<script type="module">
+// Parámetros (query string):
+//   tipo, seed, detail (alta|media|baja), t (segundos simulados), w, h,
+//   view: front | night | top | side | far   (o cam=x,y,z y light=x,y,z)
+//   dist: distancia de cámara (por defecto según extent), moons=0, lightColor=ffaa66
+//   civ=0..5, lunas=N, temp=°C, lock=1  (overrides de opts)
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+window.__errors = [];
+window.addEventListener('error', e => { window.__errors.push(String(e.message || e)); window.__error = true; });
+try {
+  const mod = await import('../mundos-exoticos.js');
+  const { generatePlanet, planetSpec } = mod;
+  const W = +(q.get('w') || 900), H = +(q.get('h') || 650);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H);
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05040b);
+  // estrellas de fondo deterministas
+  {
+    const N = 2500, pos = new Float32Array(N * 3); let s = 12345;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < N; i++) { const u = r() * 2 - 1, a = r() * 6.283, k = Math.sqrt(1 - u * u); pos.set([k * Math.cos(a) * 400, u * 400, k * Math.sin(a) * 400], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbbb6ff, size: 1.2, sizeAttenuation: false })));
+  }
+  const opts = { detail: q.get('detail') || 'alta' };
+  if (q.get('tipo')) opts.tipo = q.get('tipo');
+  if (q.get('moons') === '0') opts.moons = false;
+  if (q.has('civ')) opts.civilizacion = +q.get('civ');
+  if (q.has('lunas')) opts.lunas = +q.get('lunas');
+  if (q.has('temp')) opts.temperatura = +q.get('temp');
+  if (q.has('lock')) opts.acopladoMarea = q.get('lock') === '1';
+  if (q.has('lightColor')) opts.lightColor = new THREE.Color('#' + q.get('lightColor'));
+  const seed = q.get('seed') || 'malkevnia';
+  const spec = planetSpec(seed, opts);
+  const extent = Math.max(1, spec.visual.extent ?? 1, spec.visual.rings ? (spec.visual.rings.second?.outer ?? spec.visual.rings.outer) * 0.85 : 1);
+  const view = q.get('view') || 'front';
+  const dist = +(q.get('dist') || (view === 'far' ? extent * 7 : extent * 3.3 + 0.6));
+  const views = {
+    front: { cam: [0.15, 0.25, 1], light: [-1.0, 0.35, 0.55] },
+    night: { cam: [0.1, 0.2, 1], light: [1.0, 0.2, -1.4] },
+    top:   { cam: [0.1, 1, 0.45], light: [-1, 0.6, 0.4] },
+    side:  { cam: [1, 0.05, 0.1], light: [0.2, 0.3, 1] },
+    far:   { cam: [0.2, 0.35, 1], light: [-1.0, 0.35, 0.55] },
+  };
+  const V = views[view] || views.front;
+  const cam = q.get('cam') ? q.get('cam').split(',').map(Number) : V.cam;
+  const light = q.get('light') ? q.get('light').split(',').map(Number) : V.light;
+  const camera = new THREE.PerspectiveCamera(40, W / H, 0.01, 2000);
+  camera.position.set(...cam).normalize().multiplyScalar(dist);
+  camera.lookAt(0, 0, 0);
+  const p = generatePlanet(seed, { ...opts, lightDirection: new THREE.Vector3(...light) });
+  scene.add(p.group);
+  const t = +(q.get('t') || 2);
+  const steps = Math.max(1, Math.round(t * 30));
+  const t0 = performance.now();
+  for (let i = 0; i < steps; i++) p.update(t / steps);
+  renderer.render(scene, camera);
+  const gl = renderer.getContext();
+  const err = gl.getError();
+  window.__info = {
+    meta: p.meta, extent, dist, renderMs: Math.round(performance.now() - t0),
+    drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+    programs: renderer.info.programs?.length, glError: err,
+  };
+  // dispose test
+  if (q.get('dispose') === '1') { p.dispose(); window.__info.disposed = true; window.__info.geomsAfter = renderer.info.memory.geometries; }
+  window.__done = true;
+} catch (e) {
+  window.__errors.push(String(e && e.stack || e));
+  window.__error = true;
+}
+</script>
+</body>
+</html>

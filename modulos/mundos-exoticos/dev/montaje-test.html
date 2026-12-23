@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de montaje</title>
+<style>html,body{margin:0;height:100%;background:#123}</style>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/addons/" } }</script>
+</head><body>
+<script type="module">
+import montar from '../montaje.js';
+const log = [];
+window.__log = log;
+addEventListener('malkevnia:mode', e => log.push('mode:' + e.detail.mode));
+addEventListener('malkevnia:scan', e => log.push('scan:' + e.detail.type));
+const M = {
+  suspend() { log.push('suspend'); }, resume() { log.push('resume'); },
+  calidad: () => 'media',
+  bus: { emit(ev, d) { dispatchEvent(new CustomEvent('malkevnia:' + ev, { detail: d })); } },
+  pausa: { seccion(t, n) { log.push('pausa:' + t); } },
+};
+const ext = await montar(M);
+window.__M = M; window.__ext = ext;
+dispatchEvent(new CustomEvent('malkevnia:command', { detail: { name: 'atlas', args: ['k3x9q2', 'cristalino'] } }));
+window.__done = true;
+</script></body></html>

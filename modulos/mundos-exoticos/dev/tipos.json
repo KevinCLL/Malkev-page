@@ -1,0 +1,419 @@
+[
+ {
+  "id": "cristalino",
+  "nombre": "Mundo cristalino",
+  "familia": "mineral",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "A"
+ },
+ {
+  "id": "fracturado",
+  "nombre": "Planeta fracturado",
+  "familia": "mineral",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "A"
+ },
+ {
+  "id": "bifronte",
+  "nombre": "Mundo bifronte",
+  "familia": "mineral",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "A"
+ },
+ {
+  "id": "espejo",
+  "nombre": "Mundo espejo",
+  "familia": "mineral",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "A"
+ },
+ {
+  "id": "geoda",
+  "nombre": "Mundo geoda",
+  "familia": "mineral",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "A"
+ },
+ {
+  "id": "colmena-basaltica",
+  "nombre": "Colmena basáltica",
+  "familia": "mineral",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "A"
+ },
+ {
+  "id": "fungico",
+  "nombre": "Mundo fúngico",
+  "familia": "vida",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "B"
+ },
+ {
+  "id": "vivo",
+  "nombre": "Planeta vivo",
+  "familia": "vida",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "B"
+ },
+ {
+  "id": "megaflora",
+  "nombre": "Mundo de megaflora",
+  "familia": "vida",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "B"
+ },
+ {
+  "id": "coralino",
+  "nombre": "Mundo coralino",
+  "familia": "vida",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "B"
+ },
+ {
+  "id": "capullo",
+  "nombre": "Mundo capullo",
+  "familia": "vida",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "B"
+ },
+ {
+  "id": "islas-flotantes",
+  "nombre": "Islas flotantes",
+  "familia": "vida",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "B"
+ },
+ {
+  "id": "tormentas",
+  "nombre": "Mundo de tormentas eternas",
+  "familia": "clima",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "C"
+ },
+ {
+  "id": "lluvia-diamantes",
+  "nombre": "Gigante de lluvia de diamantes",
+  "familia": "clima",
+  "zonas": [
+   "exterior"
+  ],
+  "worker": "C"
+ },
+ {
+  "id": "ojo-marea",
+  "nombre": "Mundo ojo",
+  "familia": "clima",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "C"
+ },
+ {
+  "id": "aurora",
+  "nombre": "Mundo de auroras",
+  "familia": "clima",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "C"
+ },
+ {
+  "id": "vortices",
+  "nombre": "Gigante de vórtices",
+  "familia": "clima",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "C"
+ },
+ {
+  "id": "enana-marron",
+  "nombre": "Estrella fallida",
+  "familia": "clima",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "C"
+ },
+ {
+  "id": "fantasma",
+  "nombre": "Planeta fantasma",
+  "familia": "cosmico",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "D"
+ },
+ {
+  "id": "caramelo",
+  "nombre": "Mundo caramelo",
+  "familia": "cosmico",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "D"
+ },
+ {
+  "id": "burbujas",
+  "nombre": "Mundo de burbujas",
+  "familia": "cosmico",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "D"
+ },
+ {
+  "id": "grieta",
+  "nombre": "Mundo de la grieta",
+  "familia": "cosmico",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "D"
+ },
+ {
+  "id": "prismatico",
+  "nombre": "Mundo prismático",
+  "familia": "cosmico",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "D"
+ },
+ {
+  "id": "toroidal",
+  "nombre": "Mundo toroidal",
+  "familia": "cosmico",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "D"
+ },
+ {
+  "id": "anular",
+  "nombre": "Mundo anillo",
+  "familia": "artificial",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "E"
+ },
+ {
+  "id": "disco",
+  "nombre": "Mundo disco",
+  "familia": "artificial",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "E"
+ },
+ {
+  "id": "hueco",
+  "nombre": "Mundo hueco",
+  "familia": "artificial",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "E"
+ },
+ {
+  "id": "ecumenopolis",
+  "nombre": "Ecumenópolis",
+  "familia": "artificial",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "E"
+ },
+ {
+  "id": "maquina",
+  "nombre": "Mundo máquina",
+  "familia": "artificial",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "E"
+ },
+ {
+  "id": "jaula-dyson",
+  "nombre": "Jaula de Dyson",
+  "familia": "artificial",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "E"
+ },
+ {
+  "id": "tablero",
+  "nombre": "Mundo tablero",
+  "familia": "ludico",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "F"
+ },
+ {
+  "id": "pixelado",
+  "nombre": "Mundo pixelado",
+  "familia": "ludico",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "F"
+ },
+ {
+  "id": "origami",
+  "nombre": "Mundo papiroflexia",
+  "familia": "ludico",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "F"
+ },
+ {
+  "id": "acuarela",
+  "nombre": "Mundo acuarela",
+  "familia": "ludico",
+  "zonas": [
+   "habitable"
+  ],
+  "worker": "F"
+ },
+ {
+  "id": "vitral",
+  "nombre": "Mundo vitral",
+  "familia": "ludico",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "F"
+ },
+ {
+  "id": "tinta",
+  "nombre": "Mundo de tinta",
+  "familia": "ludico",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "F"
+ },
+ {
+  "id": "cometa",
+  "nombre": "Planeta cometa",
+  "familia": "extremo",
+  "zonas": [
+   "interior"
+  ],
+  "worker": "G"
+ },
+ {
+  "id": "matrioska",
+  "nombre": "Mundo matrioska",
+  "familia": "extremo",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "G"
+ },
+ {
+  "id": "nebular",
+  "nombre": "Mundo nebular",
+  "familia": "extremo",
+  "zonas": [
+   "habitable",
+   "exterior"
+  ],
+  "worker": "G"
+ },
+ {
+  "id": "resonante",
+  "nombre": "Mundo resonante",
+  "familia": "extremo",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "G"
+ },
+ {
+  "id": "ferrofluido",
+  "nombre": "Mundo ferrofluido",
+  "familia": "extremo",
+  "zonas": [
+   "interior",
+   "habitable"
+  ],
+  "worker": "G"
+ },
+ {
+  "id": "cuantico",
+  "nombre": "Mundo cuántico",
+  "familia": "extremo",
+  "zonas": [
+   "interior",
+   "habitable",
+   "exterior"
+  ],
+  "worker": "G"
+ }
+]
