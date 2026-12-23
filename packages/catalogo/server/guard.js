@@ -65,9 +65,11 @@ export function ipKey(ip) {
 
 const buckets = new Map()
 const recent = (key, windowMs) => (buckets.get(key) || []).filter((t) => t > Date.now() - windowMs)
+let pruned = 0
 function prune() {
-  if (buckets.size < 5000) return
-  const cutoff = Date.now() - 3600_000
+  if (buckets.size < 5000 || Date.now() - pruned < 60_000) return // recorrerlos todos en cada petición saldría caro
+  pruned = Date.now()
+  const cutoff = pruned - 3600_000
   for (const [k, v] of buckets) if (v.every((t) => t < cutoff)) buckets.delete(k)
 }
 // Cuenta un intento y dice si ya van demasiados en la ventana.
