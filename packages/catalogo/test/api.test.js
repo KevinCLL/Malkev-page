@@ -6,7 +6,9 @@ import assert from 'node:assert/strict'
 
 const URL_ = process.env.TEST_DATABASE_URL
 const skip = !URL_ && 'Falta TEST_DATABASE_URL'
-let base, server, pool, cookie = '', csrf = ''
+let base, server, pool, cookie = ''
+// Token CSRF de cada sesión, por su cookie: las pruebas que cambian de cookie recuperan también el suyo.
+const csrf = new Map()
 
 before(async () => {
   if (skip) return
@@ -37,7 +39,7 @@ async function call(method, path, body, headers = {}) {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
       // El panel manda el token CSRF de su sesión en todo lo que no es GET.
-      ...(cookie && csrf && method !== 'GET' ? { 'X-CSRF-Token': csrf } : {}),
+      ...(cookie && csrf.has(cookie) && method !== 'GET' ? { 'X-CSRF-Token': csrf.get(cookie) } : {}),
       ...headers,
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -45,7 +47,7 @@ async function call(method, path, body, headers = {}) {
   const set = res.headers.get('set-cookie')
   if (set) cookie = set.split(';')[0]
   const data = res.status === 204 ? null : await res.json()
-  if (data?.csrf) csrf = data.csrf
+  if (data?.csrf) csrf.set(cookie, data.csrf)
   return { status: res.status, data }
 }
 

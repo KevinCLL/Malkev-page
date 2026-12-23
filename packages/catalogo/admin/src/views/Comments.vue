@@ -140,7 +140,7 @@ watch(showFilters, (v) => v && loadFilters())
     </p>
 
     <div v-if="data.comments.length" class="bulk panel">
-      <label class="check"><input type="checkbox" :checked="allSelected" @change="toggleAll" /> {{ selected.size ? `${selected.size} seleccionado(s)` : 'Seleccionar todo' }}</label>
+      <label class="check"><input type="checkbox" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" /> {{ selected.size ? `${selected.size} seleccionado(s)` : 'Seleccionar todo' }}</label>
       <template v-if="selected.size">
         <button v-if="status !== 'visible'" class="btn btn-sm btn-primary" type="button" @click="bulk('visible')"><AppIcon name="check" :size="14" /> Aprobar</button>
         <button v-if="status !== 'hidden'" class="btn btn-sm" type="button" @click="bulk('hidden')"><AppIcon name="eye-off" :size="14" /> Ocultar</button>
