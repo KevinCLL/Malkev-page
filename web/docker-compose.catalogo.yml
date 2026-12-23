@@ -25,20 +25,21 @@ services:
     environment:
       DATABASE_URL: postgres://malkevnia:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@db:5432/malkevnia
       PORT: 4400
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      APP_SECRET: ${APP_SECRET:-}
       UPLOADS_DIR: /data/uploads
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       BGG_TOKEN: ${BGG_TOKEN:-}
       ADMIN_USER: ${ADMIN_USER:-capitan}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      APP_SECRET: ${APP_SECRET:-}
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      # De aquí saca el seed las entradas del blog: la imagen no las lleva dentro
+      POSTS_DIR: /posts
     # El proxy publica /admin y /api/v1 de malkevnia.com hacia aquí (ver DESPLIEGUE.md)
     ports:
       - "127.0.0.1:${CATALOGO_PORT:-4400}:4400"
     volumes:
       - subidas:/data/uploads
-      # Las entradas del blog de Jekyll, para el `npm run seed` de la primera vez (sin esto se las salta)
-      - ../_posts:/_posts:ro
+      - ../_posts:/posts:ro
     networks: [interna]
 
 volumes:
