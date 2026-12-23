@@ -663,8 +663,8 @@ export function crearSala(opciones = {}) {
     const geo = new THREE.PlaneGeometry(2.32, 0.9425);
     const geoMarco = new THREE.BoxGeometry(2.4, 1.02, 0.04);
     disponer.push(texSalon, mat, geo, geoMarco);
-    const placa = new THREE.Mesh(geo, mat); placa.position.set(W - 0.045, 2.45, -0.3); placa.rotation.y = -Math.PI / 2; grupo.add(placa);
-    const marco = fijar(new THREE.Mesh(geoMarco, mats.canto)); marco.position.set(W - 0.02, 2.45, -0.3); marco.rotation.y = -Math.PI / 2; grupo.add(marco);
+    const placa = new THREE.Mesh(geo, mat); placa.position.set(W - 0.045, 2.405, -0.3); placa.rotation.y = -Math.PI / 2; grupo.add(placa);
+    const marco = fijar(new THREE.Mesh(geoMarco, mats.canto)); marco.position.set(W - 0.02, 2.405, -0.3); marco.rotation.y = -Math.PI / 2; grupo.add(marco);
   }
   const refrescarSalon = () => { pintarSalon(lienzoSalon, infos); texSalon.needsUpdate = true; };
   const alRecord = () => refrescarSalon();
@@ -821,17 +821,18 @@ export function crearSala(opciones = {}) {
 
   /**
    * Posición del ojo y punto al que mirar para jugar en esa máquina, según la cámara (fov y aspecto).
-   * `encuadre`: cuánto más alto que la pantalla es lo que se ve (1.32 = la pantalla ocupa ~3/4 de la altura).
-   * `subir`: fracción de la altura visible que se sube la pantalla para dejar sitio abajo a la ayuda.
+   * Con ratón y teclado la pantalla ocupa unas tres cuartas partes de la altura y deja sitio abajo a la ayuda.
+   * `tactil`: aprovecha el móvil hasta el borde; en vertical sube la pantalla para que quepa el mando debajo.
    */
-  function vista(idOMaquina, camara, { encuadre = 1.32, subir = 0.055 } = {}) {
+  function vista(idOMaquina, camara, { tactil = false } = {}) {
     const m = typeof idOMaquina === 'string' ? maquinas.find(q => q.id === idOMaquina) : idOMaquina;
     const c = centroPantalla(m), n = normalPantalla(m);
     const arriba = new THREE.Vector3(0, 1, 0).applyQuaternion(m.pantalla.getWorldQuaternion(new THREE.Quaternion()));
     const fov = THREE.MathUtils.degToRad(camara?.fov || 70), asp = camara?.aspect || 16 / 9;
-    const tv = Math.tan(fov / 2), th = tv * asp;
-    const { ancho: sw, alto: sh } = m.tamPantalla;
-    const d = Math.max((sh * encuadre) / 2 / tv, (sw * encuadre * 1.06) / 2 / th, 0.28);
+    const tv = Math.tan(fov / 2), th = tv * asp, { ancho: sw, alto: sh } = m.tamPantalla;
+    // cuántas veces cabe la pantalla en lo que se ve, a lo ancho y a lo alto, y cuánto se sube
+    const [kx, ky, subir] = !tactil ? [1.4, 1.32, 0.055] : asp < 1 ? [1.05, 1.6, 0.12] : [1.05, 1.06, 0];
+    const d = Math.max((sh * ky) / 2 / tv, (sw * kx) / 2 / th, 0.28);
     const objetivo = c.clone().addScaledVector(arriba, -2 * d * tv * subir);
     return { posicion: objetivo.clone().addScaledVector(n, d), objetivo };
   }

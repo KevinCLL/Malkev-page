@@ -2,6 +2,7 @@
 /**
  * Prueba de la sala 3D (index.html) en Chromium sin ventana.
  *   node pruebas/sala.mjs [--dev] [--movil] [--solo paseo,jugar,extras] [--salida DIR] [--raiz DIR]
+ * --movil [--apaisado]: emula un teléfono, en vertical o en horizontal.
  * --solo: qué partes se prueban (se pueden lanzar a la vez en procesos distintos).
  * --dev: usa pruebas/recreativas-dev.js (juegos de ejemplo) en lugar de recreativas.js.
  * Las capturas van a $RECREATIVAS_TRABAJO/capturas (por defecto, <tmp>/recreativas).
@@ -23,7 +24,7 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
 const RAIZ = path.resolve(opt('raiz', path.resolve(AQUI, '..')));
 const SCRATCH = process.env.RECREATIVAS_TRABAJO || path.join(os.tmpdir(), 'recreativas');
 const DEV = args.includes('--dev'), MOVIL = args.includes('--movil'), PARTES = opt('solo', 'paseo,jugar,extras').split(',');
-const SALIDA = path.resolve(opt('salida', path.join(SCRATCH, 'capturas', MOVIL ? 'sala-movil' : 'sala')));
+const SALIDA = path.resolve(opt('salida', path.join(SCRATCH, 'capturas', MOVIL ? (args.includes('--apaisado') ? 'sala-apaisado' : 'sala-movil') : 'sala')));
 const THREE_DIR = process.env.RECREATIVAS_THREE || path.join(SCRATCH, 'tools/node_modules/three');
 const FUENTES = process.env.RECREATIVAS_FUENTES || path.join(SCRATCH, 'fonts');
 const VECINOS = '/mnt/project-files/modulos';
@@ -45,7 +46,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const ctx = await browser.newContext(MOVIL ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1 });
+const ctx = await browser.newContext(MOVIL ? { ...devices[args.includes('--apaisado') ? 'Pixel 7 landscape' : 'Pixel 7'] } : { viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1 });
 const page = await ctx.newPage();
 const errores = [];
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errores.push(`[${m.type()}] ${m.text()}`); });
@@ -88,7 +89,7 @@ try {
     await page.evaluate(() => { const S = window.__sala, it = S.sala.interacciones[0]; Object.assign(S.jugador, { x: it.x + 0.2, z: it.z + 0.1, yaw: Math.PI / 2 - 0.1, pitch: -0.15 }); });
     await espera(700); await foto('05-cerca');
     info.prompt = await page.evaluate(() => !document.getElementById('prompt').hidden && document.getElementById('prompt').textContent);
-    if (MOVIL) await page.tap('#c', { position: { x: 200, y: 400 } }).catch(() => {}); else await page.keyboard.press('KeyE');
+    if (MOVIL) await page.tap('.cm-btn'); else await page.keyboard.press('KeyE');
     await modo('jugando');
     await espera(300); await foto('06-jugando-titulo');
     if (MOVIL) await page.tap('.rm-mando .start'); else await page.keyboard.press('Enter');

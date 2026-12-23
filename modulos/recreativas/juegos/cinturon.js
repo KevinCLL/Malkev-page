@@ -20,7 +20,7 @@ const W = 320, H = 240, HUD = 31;                 // pantalla y alto del marcado
 // La Malkevnia
 const VEL_NAVE = 134, R_NAVE = 4.2;
 const CADENCIA = 0.15, VEL_LASER = 350;
-const R_ESCUDO = 15, GASTO_ESCUDO = 27, CARGA_ESCUDO = 8;
+const R_ESCUDO = 15, GASTO_ESCUDO = 27, CARGA_ESCUDO = 7, REARME = 45;
 const RADIO_IMAN = 38, VENTANA = 2;               // imán y segundos que dura viva la cadena
 const VIDA_EXTRA = 20000;
 
@@ -29,7 +29,7 @@ const CHICA = 0, MEDIA = 1, GRANDE = 2, METAL = 3;
 const RADIO = [6.8, 12, 20.5, 11.5];
 const GOLPES = [1, 2, 4, 3];
 const PUNTOS = [10, 20, 50, 100];
-const PTS_CRISTAL = 25, PTS_RICO = 100, PTS_COMETA = 100, PTS_DRON = 150, PTS_VETA = 200, PTS_MENA = 2000;
+const PTS_CRISTAL = 10, PTS_RICO = 40, PTS_COMETA = 100, PTS_DRON = 150, PTS_VETA = 200, PTS_MENA = 2000;
 
 const DURACION = 44;                              // segundos de cinturón antes de cada mena madre
 const SECTORES = [
@@ -147,12 +147,12 @@ function matCristal(x, y, z) {
 }
 function matPiedra(x, y, z, t, luz) {
   if (luz) return matCristal(x, y, z);
-  const d = difusa(x, y, z), k = t * (0.17 + 0.95 * d), izaro = Math.max(0, y * 0.95 + z * 0.12);
+  const d = difusa(x, y, z), k = t * (0.27 + 0.86 * d), izaro = Math.max(0, y * 0.95 + z * 0.12);
   return color(196 * k + 46 * izaro + 6, 170 * k + 20 * izaro + 4, 224 * k + 44 * izaro + 16);
 }
 function matMetal(x, y, z, t, luz) {
   const d = difusa(x, y, z), e = Math.pow(Math.max(0, x * REFLEJO[0] + y * REFLEJO[1] + z * REFLEJO[2]), 9);
-  const k = t * (0.2 + 0.72 * d), izaro = Math.max(0, y);
+  const k = t * (0.28 + 0.66 * d), izaro = Math.max(0, y);
   if (luz) return color(214 * k + 90 * e + 20, 138 * k + 60 * e + 8, 84 * k + 40 * e + 10); // óxido
   return color(118 * k + 190 * e + 8, 146 * k + 180 * e + 10, 192 * k + 160 * e + 26 + 30 * izaro);
 }
@@ -161,7 +161,7 @@ function matLejana(x, y, z, t) {
   return color(74 * k + 12, 60 * k + 8, 116 * k + 26);
 }
 function matMena(x, y, z, t) {
-  const d = Math.max(0, x * -0.3 + y * -0.32 + z * 0.9), k = t * (0.1 + 1.0 * d * d);
+  const d = Math.max(0, x * -0.3 + y * -0.32 + z * 0.9), k = t * (0.2 + 0.95 * d * d);
   return color(158 * k + 14, 126 * k + 9, 186 * k + 26);
 }
 const BORDES = {                                   // [borde iluminado, borde en sombra]
@@ -345,7 +345,7 @@ export default {
     'A láser minero · B escudo de plasma',
     'Encadena cristales: más puntos y más láser',
   ],
-  records: [90000, 60000, 38000, 20000, 9000],
+  records: [60000, 40000, 25000, 14000, 6000],
 
   crear(api) {
     const C = api.PALETA, az = api.azar, rgba = api.rgba, limitar = api.limitar, son = api.sonido;
@@ -642,7 +642,7 @@ export default {
     const cola = reserva(40, () => ({ t: 0, tipo: 0, x: 0, y: 0, vx: 0, vy: 0 }));
     const trozos = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, vx: 0, vy: 0, a: 0, om: 0 }));
 
-    const nave = { x: 64, y: 136, vx: 0, vy: 0, ladeo: 0, viva: false, invul: 0, entra: 0, cad: 0, boca: 0, lado: 1, tMuerte: 0 };
+    const nave = { x: 64, y: 136, vx: 0, vy: 0, ladeo: 0, viva: false, invul: 0, entra: 0, cad: 0, boca: 0, quieta: 0, yQuieta: 0, tMuerte: 0 };
     const mena = { v: false, x: 0, y: 0, ang: 0, om: 0, t: 0, fase: 0, tf: 0, tex: 0, n: 0, vivas: 0, tAtaque: 0, tLatido: 0, aviso: 0, luz: 0, tEstallido: 0, vidaMax: 1, vida: 0 };
     const vetas = [];
     for (let i = 0; i < 7; i++) vetas.push({ a: 0, d: 0, vida: 0, max: 1, luz: 0, x: 0, y: 0 });
@@ -658,8 +658,8 @@ export default {
     let guion = 0;                                 // primeros compases de la primera partida, a mano
 
     const dificultad = () => sector - 1 + Math.min(1, tSector / DURACION) * 0.8;
-    const factorVel = () => Math.min(2.1, 1 + 0.13 * dificultad());
-    const ritmo = () => Math.max(0.44, 1.12 - 0.13 * dificultad());
+    const factorVel = () => { const d = dificultad(); return Math.min(2.7, 1 + 0.12 * d + 0.02 * d * d); };
+    const ritmo = () => Math.max(0.34, 1.16 - 0.135 * dificultad());
     const pan = x => limitar((x - 160) / 190, -0.7, 0.7);
 
     /* ---------- efectos */
@@ -693,7 +693,9 @@ export default {
     function sumar(n) {
       api.sumar(n);
       while (api.puntos >= proxVida) {
-        proxVida += VIDA_EXTRA; vidas++;
+        proxVida += VIDA_EXTRA;
+        if (vidas <= 0) continue;                  // perdida la última nave, los puntos sueltos ya no resucitan
+        vidas++;
         if (nave.viva) { letra('¡NAVE EXTRA!', nave.x + 8, nave.y - 24, C.verde, 16, 1.6); onda(nave.x, nave.y, 70, 0.6, C.verde); }
         son.arpegio([72, 76, 79, 84, 88], { paso: 0.09, dur: 0.22, tipo: 'triangle', vol: 0.07 });
       }
@@ -746,11 +748,12 @@ export default {
 
     /* ---------- director: qué trae el cinturón. Cada suceso devuelve los segundos hasta el siguiente */
 
-    const cercaDeNave = r => limitar((nave.viva ? nave.y : 130) + az.entre(-34, 34), HUD + r + 4, H - r - 6);
+    // si la nave lleva un rato quieta, el cinturón le apunta mejor: aparcarse no es una estrategia
+    const cercaDeNave = r => { const d = nave.quieta > 5 ? 7 : 34; return limitar((nave.viva ? nave.y : 130) + az.entre(-d, d), HUD + r + 4, H - r - 6); };
     const SUCESOS = {
       suelta(f) {
         const q = az(), tipo = q < 0.45 ? CHICA : q < 0.88 ? MEDIA : GRANDE, r = RADIO[tipo];
-        nuevaRoca(tipo, W + r + 2, az() < 0.45 ? cercaDeNave(r) : yLibre(r), -az.entre(44, 66) * f * (tipo === GRANDE ? 0.7 : 1), az.entre(-9, 9));
+        nuevaRoca(tipo, W + r + 2, az() < (nave.quieta > 5 ? 0.85 : 0.45) ? cercaDeNave(r) : yLibre(r), -az.entre(44, 66) * f * (tipo === GRANDE ? 0.7 : 1), az.entre(-9, 9));
         return 1.35;
       },
       grupo(f) {
@@ -1043,8 +1046,8 @@ export default {
       const p = (c.rico ? PTS_RICO : PTS_CRISTAL) * mult;
       sumar(p);
       acum += p; tAcum = 0.55;
-      energia = Math.min(100, energia + (c.rico ? 8 : 2.5));
-      if (cadena > 0 && cadena % 25 === 0) { const b = cadena * 20; sumar(b); premiar('¡Cadena de ' + cadena + '! +' + b, 2, C.verde); son.arpegio([81, 84, 88, 93], { paso: 0.06, dur: 0.16, tipo: 'sine', vol: 0.05 }); }
+      energia = Math.min(100, energia + (c.rico ? 6 : 1.5));
+      if (cadena > 0 && cadena % 25 === 0) { const b = cadena * 10; sumar(b); premiar('¡Cadena de ' + cadena + '! +' + b, 2, C.verde); son.arpegio([81, 84, 88, 93], { paso: 0.06, dur: 0.16, tipo: 'sine', vol: 0.05 }); }
       if (c.rico) OP_BRILLO.colores = BR_AMBAR;
       parts.emitir(c.x, c.y, OP_BRILLO);
       OP_BRILLO.colores = BR_CIAN;
@@ -1090,6 +1093,7 @@ export default {
       nave.y = limitar(nave.y, HUD + 9, H - 9);
       nave.ladeo += (iy * 2 - nave.ladeo) * Math.min(1, dt * 11);
       if (nave.invul > 0) nave.invul -= dt;
+      if (Math.abs(nave.y - nave.yQuieta) > 16) { nave.yQuieta = nave.y; nave.quieta = 0; } else nave.quieta += dt;
       if (nave.boca > 0) nave.boca -= dt * 14;
 
       // escudo de plasma
@@ -1103,7 +1107,7 @@ export default {
         if (e.pulsa('b') && !escudo) son.tono({ f: 150, dur: 0.08, tipo: 'triangle', vol: 0.04 });
         escudo = false; tSinEscudo += dt;
         if (tSinEscudo > 0.6) energia = Math.min(100, energia + CARGA_ESCUDO * dt);
-        if (agotado && energia >= 25) { agotado = false; son.tono({ f: 523, dur: 0.1, tipo: 'sine', vol: 0.04 }); }
+        if (agotado && energia >= REARME) { agotado = false; son.tono({ f: 523, dur: 0.1, tipo: 'sine', vol: 0.04 }); }
       }
       // láser
       nave.cad -= dt;
@@ -1127,6 +1131,7 @@ export default {
 
     function ponerNave(primera) {
       nave.x = -14; nave.y = primera ? 130 : limitar(nave.y, HUD + 30, H - 40); nave.vx = 90; nave.vy = 0; nave.ladeo = 0; nave.viva = true; nave.invul = primera ? 1.2 : 2.6; nave.entra = 0.8; nave.cad = 0; nave.boca = 0;
+      if (primera) { nave.quieta = 0; nave.yQuieta = nave.y; }
       energia = 100; escudo = false; agotado = false; tSinEscudo = 0; golpeEscudo = 0;
       if (!primera) letra(vidas === 1 ? 'Última nave' : 'Quedan ' + vidas + ' naves', 60, nave.y - 22, C.lila, 14, 1.5);
     }
@@ -1298,7 +1303,7 @@ export default {
         tCadena -= dt;
         if (tCadena <= 0) { if (mult > 3) { letra('Cadena rota', nave.x, nave.y - 18, C.gris, 14, 0.8); son.arpegio([64, 59], { paso: 0.09, dur: 0.16, tipo: 'sine', vol: 0.04 }); } mult = 1; cadena = 0; tCadena = 0; }
       }
-      if (tAcum > 0) { tAcum -= dt; if (tAcum <= 0) { if (acum >= 100 && nave.viva) letra('+' + acum, nave.x + 4, nave.y - 14, C.cian, 14, 0.7); acum = 0; } }
+      if (tAcum > 0) { tAcum -= dt; if (tAcum <= 0) { if (acum >= 60 && nave.viva) letra('+' + acum, nave.x + 4, nave.y - 14, C.cian, 14, 0.7); acum = 0; } }
     }
 
     /* ---------- música: un colchón suave con arpegios, a base de tonos cortos (al pausar se calla sola) */
@@ -1577,7 +1582,7 @@ export default {
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       }
       dibujarAvisos(g);
-      if (acum >= 50 && tAcum > 0 && nave.viva) api.texto('+' + acum, nave.x + 4, Math.max(HUD + 2, nave.y - 32), { tam: 14, color: mult >= 8 ? C.ambar : C.cian, alinear: 'center', sombra: true });
+      if (acum >= 20 && tAcum > 0 && nave.viva) api.texto('+' + acum, nave.x + 4, Math.max(HUD + 2, nave.y - 32), { tam: 14, color: mult >= 8 ? C.ambar : C.cian, alinear: 'center', sombra: true });
       dibujarLetras(g);
       dibujarHUD(g);
     }
@@ -1678,6 +1683,48 @@ export default {
       return Q;
     }
 
+    /* ================================================================ título */
+
+    // Izaro, algo más apagado bajo los textos de abajo
+    const veloTitulo = api.g.createLinearGradient(0, 160, 0, 226);
+    veloTitulo.addColorStop(0, 'rgba(7,5,15,0)'); veloTitulo.addColorStop(1, 'rgba(7,5,15,0.7)');
+
+    /** Escena en bucle, función solo de t: un trozo de roca, tres pulsos, tres cristales a bordo. */
+    function escenaTitulo(g, t) {
+      const T = t % 9, Y = 173, nx = 62 + 5 * Math.sin(t * 0.5), ny = Y + 1.5 * Math.sin(t * 1.3), R0 = 338, V = 42, T0 = 3.5;
+      const xr = R0 - V * T, choque = i => T0 + i * CADENCIA + (R0 - V * (T0 + i * CADENCIA) - nx - 24) / (VEL_LASER + V);
+      const fin = choque(2), xf = R0 - V * fin, tau = T - fin;
+      if (tau < 0) {
+        roca(g, ATLAS[MEDIA], 1, t * 0.8, xr, Y);
+        g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 3; i++) {
+          const d = T - T0 - i * CADENCIA;
+          if (d < 0) continue;
+          if (d < 0.06) poner(g, fogonazo, nx + 12, ny + 0.6);
+          if (T < choque(i)) poner(g, LASER[0], nx + 12 + d * VEL_LASER, ny + 0.6);
+          else if (T - choque(i) < 0.12) { g.globalAlpha = 1 - (T - choque(i)) / 0.12; roca(g, ATLAS[MEDIA], 1, t * 0.8, xr, Y); g.globalAlpha = 1; }
+        }
+        g.globalCompositeOperation = 'source-over';
+      } else {
+        if (tau < 0.9) for (let i = 0; i < 9; i++) {
+          const a = hash(i * 3.1) * TAU, d = (18 + 34 * hash(i * 7.7)) * (1 - Math.exp(-tau * 3));
+          g.globalAlpha = 1 - tau / 0.9;
+          roca(g, LASCAS[0], i % 3, tau * 7 + i, xf - 24 * tau + Math.cos(a) * d, Y + Math.sin(a) * d * 0.55);
+        }
+        g.globalAlpha = 1;
+        for (let i = 0; i < 3; i++) {
+          const dur = 1.9 + i * 0.32, u = tau / dur, a = i * 2.1 + 0.5;
+          if (u < 1) {
+            const e = u * u * u, s = 1 - Math.exp(-tau * 3), x = xf - 14 * tau + Math.cos(a) * 15 * s, y = Y + Math.sin(a) * 9 * s;
+            const cx = x + (nx + 4 - x) * e, cy = y + (ny - y) * e;
+            g.globalCompositeOperation = 'lighter'; poner(g, brilloCristal[0], cx, cy); g.globalCompositeOperation = 'source-over';
+            poner(g, cristalSpr[0][Math.floor(t * 9 + i * 3) & 7], cx, cy);
+          } else if (tau - dur < 0.7) api.texto(MULTS[i + 1], nx + 2, Y - 21 - (tau - dur) * 8, { tam: 14, color: C.cian, alinear: 'center', alfa: 1 - (tau - dur) / 0.7 });
+        }
+      }
+      dibujarNave(g, nx, ny, Math.cos(t * 1.3) * 0.7, t, 0.6);
+    }
+
     /* ================================================================ ganchos */
 
     return {
@@ -1713,7 +1760,10 @@ export default {
         dibujarCielo(g, 30 + 30 * Math.sin(t * 0.02), 0);
         dibujarFondo(g, t * 34, t);
         dibujarPolvoCercano(g, t * 34);
-        dibujarNave(g, 60 + 12 * Math.sin(t * 0.4), 173 + 4 * Math.sin(t * 0.9), Math.cos(t * 0.9) * 1.4, t, 0.6);
+        g.fillStyle = veloTitulo; g.fillRect(0, 160, W, H - 160);
+        roca(g, ATLAS[GRANDE], 1, t * 0.35, 350 - modulo(t * 11 + 150, 420), 20);
+        roca(g, ATLAS[CHICA], 2, -t * 0.9, 330 - modulo(t * 19, 380), 104);
+        escenaTitulo(g, t);
       },
       pausar() {},
       reanudar() {},
@@ -1724,6 +1774,7 @@ export default {
       _estado() { return { fase, sector, tSector, vidas, mult, cadena, energia, tj, rocas: rocas.n, cristales: cristales.n, pulsos: pulsos.n, orbes: orbes.n, drones: drones.n, cometas: cometas.n, lascas: lascas.n, ondas: ondas.n, letras: letras.n, cola: cola.n, parts: parts.cuantas, mena: mena.v ? mena.fase : -1, menaVida: mena.vida, viva: nave.viva, x: nave.x, y: nave.y }; },
       _sector(n, t = 0) { empezarSector(n); tSector = t; tEvento = 0.5; },
       _suceso(k) { SUCESOS[k](factorVel()); },
+      _ultimaNave() { vidas = 1; nave.invul = 0; perderNave(); },
     };
 
     /** Cada demostración arranca en un momento distinto del viaje, con el cinturón ya en marcha. */

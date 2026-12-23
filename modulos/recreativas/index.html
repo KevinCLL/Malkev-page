@@ -1,3 +1,8 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recreativas de La Malkevnia</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="La sala recreativa de La Malkevnia: seis máquinas originales que se juegan en sus propias pantallas.">
@@ -62,6 +67,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 @media (max-width:640px){#rotulo .nm{font-size:14px}.maquinas{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#fundido,#aviso{transition:none}}
 </style>
+</head>
+<body>
 
 <canvas id="c" aria-label="Sala recreativa en 3D"></canvas>
 <div id="rotulo" class="hud" hidden><div class="eb">Cubierta 1 · La Malkevnia</div><div class="nm">Sala recreativa</div><div class="sb" id="rotuloSub">Seis máquinas · partida gratis</div></div>
@@ -272,7 +279,7 @@ function jugar(m) {
   modo = 'entrando';
   sala.jugar(m);
   musica(true);
-  const v = sala.vista(m, camera);
+  const v = sala.vista(m, camera, { tactil: TOUCH });
   const desde = { p: camera.position.clone(), q: camera.quaternion.clone() };
   anim = { t: 0, dur: 0.75, desde, hasta: { p: v.posicion, q: mirarA(v.posicion, v.objetivo) }, fin: () => {
     modo = 'jugando';
@@ -304,7 +311,7 @@ function salir() {
 function encuadrar() {
   const m = sala.activa;
   if (!m || modo !== 'jugando') return;
-  const v = sala.vista(m, camera);
+  const v = sala.vista(m, camera, { tactil: TOUCH });
   camera.position.copy(v.posicion); camera.lookAt(v.objetivo);
 }
 
@@ -373,3 +380,5 @@ $('entrar').addEventListener('click', async () => {
 $('entrar').focus();
 window.__sala = { sala, camera, renderer, jugador, get modo() { return modo; }, jugar: id => jugar(sala.maquinas.find(m => m.id === id)), salir };
 </script>
+</body>
+</html>

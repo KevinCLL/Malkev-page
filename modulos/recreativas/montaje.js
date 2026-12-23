@@ -124,7 +124,7 @@ export default async function montar(M) {
     bajarMusica(true);
     escuchar(true);
     sala.jugar(m);
-    mover(pose(sala.vista(m, M.camera)), ENTRAR, () => { if (TOUCH) mando.mostrar(m.info); else pintarAyuda(m); });
+    mover(pose(sala.vista(m, M.camera, { tactil: TOUCH })), ENTRAR, () => { if (TOUCH) mando.mostrar(m.info); else pintarAyuda(m); });
     return true;
   }
 
@@ -155,7 +155,7 @@ export default async function montar(M) {
   const alCalidad = e => { const c = e.detail?.calidad; if (c && sala) sala.setCalidad(c); };
   const alRedimensionar = () => {
     if (!jugando || saliendo) return;
-    const p = pose(sala.vista(jugando, M.camera));
+    const p = pose(sala.vista(jugando, M.camera, { tactil: TOUCH }));
     if (anim) anim.hasta = p; else Object.assign(player, p);
   };
   addEventListener('malkevnia:mode', alModo);

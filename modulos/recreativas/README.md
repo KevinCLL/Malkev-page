@@ -1,0 +1,142 @@
+# Recreativas de La Malkevnia
+
+Seis máquinas originales que se juegan de verdad en la sala recreativa de la nave: cada juego pinta en su
+canvas y ese canvas es la pantalla CRT de su mueble. Módulos ES sin compilar, texto en español, sin
+imágenes ni sonidos externos (todo se dibuja y se sintetiza).
+
+| id | Máquina | De qué va | Mandos |
+|---|---|---|---|
+| `cinturon` | Cinturón de Izaro | minería a tiros entre asteroides | palanca · A dispara · B escudo |
+| `kallax` | Orden en la Kallax | puzle de cajas en la estantería | ◀ ▶ mueve · ▲ gira · A suelta · B guarda |
+| `flipper` | Horizonte de Sucesos | pinball alrededor de un agujero negro (pantalla vertical) | ◀ ▶ palas · A lanza · B empujón |
+| `pulsar` | Púlsar | ritmo, con la música generada al vuelo | ◀ ▲ ▼ ▶ notas |
+| `carrera` | Anillo de Opalia | carreras por los anillos de un planeta | ◀ ▶ · A acelera · B turbo |
+| `atraque` | Maniobra de Atraque | pilotar la lanzadera hasta la boca de atraque | ◀ ▶ gira · A propulsor |
+
+Teclado: flechas o WASD, A = Espacio o Z, B = X, START = Intro o P. En el móvil sale un mando en pantalla.
+
+## Qué hay
+
+| Archivo | Para qué |
+|---|---|
+| `recreativas.js` | registro de juegos y API pública (sin Three.js) |
+| `nucleo.js` | pantalla CRT, mando, estados de recreativa, récords y sonido |
+| `juegos/*.js` | un archivo por juego; `_ejemplo.js` es la plantilla comentada |
+| `sala-recreativa.js` | la sala 3D: muebles, pantallas, cámara para jugar |
+| `decorado.js` | carteles de viaje, máquina de refrescos y pinza de peluches |
+| `piezas.js` | texturas y fusión de geometría (la sala entera son unas 66 llamadas de dibujo) |
+| `mando-tactil.js` | cruceta, A, B, START y Salir para el móvil |
+| `montaje.js` | **lo que carga la nave unificada** (`export default async function montar(M)`) |
+| `index.html` | demo suelta: entras en la sala, te acercas y juegas |
+| `banco.html`, `pruebas/` | banco 2D y pruebas automáticas (no van a la web) |
+
+## En la nave unificada
+
+`montaje.js` cumple el contrato de `malkevnia-unificada/CONTRATO.md` y no es crítico para arrancar: si falla,
+la nave se queda con la sala provisional.
+
+- Amuebla `recreativa` con `M.registerModule(…, { replace: true })`. La nave pone paredes, ventanal y luces.
+- Al usar una máquina: `M.suspend()`, `player.seated = true` y la cámara se acerca con `player.x/z/eye/yaw/pitch`.
+  Las teclas van a la máquina hasta que te levantas con Esc; entonces `M.resume()`.
+- Si la nave cambia de modo o te teletransporta, te levanta en el acto.
+- En el móvil apaga `M.movil` mientras juegas. El audio sale por `M.audio` (bus `efectos`) y la música baja.
+- Devuelve `{ sala, jugar(id), salir(), dispose() }`, accesible en `M.extensiones.recreativas`.
+
+Eventos que emite en `window`:
+
+| Evento | Detalle | Cuándo |
+|---|---|---|
+| `malkevnia:arcade` | `{ game, name, score, record }` | al acabar cada partida real, nunca en la demo |
+| `recreativas:record` | `{ id, nombre, puntos, puesto }` | al firmar en el top 5 de una máquina (`puesto` de 0 a 4) |
+| `recreativas:premio` | `{ color, total }` | al sacar un peluche de la pinza |
+
+En `localStorage`: `malkevnia:recreativas:<id>` (cinco mejores de cada máquina) y
+`malkevnia:recreativas:peluches` (los que hay en el sofá).
+
+## Usar los juegos sueltos
+
+```js
+import { listGames, createGame } from './recreativas.js';
+
+listGames();                                  // [{ id, titulo, subtitulo, color, ancho, alto, mando, instrucciones… }]
+const juego = createGame('kallax', canvas);   // también crearJuego()
+juego.setActive(true);                        // alguien se pone a los mandos (dentro de un gesto, para el sonido)
+addEventListener('keydown', e => juego.input(e));
+addEventListener('keyup', e => juego.input(e));
+juego.input({ type: 'down', button: 'a' });   // left, right, up, down, a, b, start
+juego.update(dt);                             // simula y pinta; llámalo en cada fotograma
+juego.dispose();
+```
+
+Opciones del tercer argumento: `escala` (2), `crt` (true: barrido y viñeta en 2D; la sala lo apaga porque lo hace
+el shader), `sonido`, `semilla`, `onEstado(estado, anterior)`, `onFin({ id, titulo, puntos, record })`,
+`onRecord({ id, nombre, puntos, puesto })`. Estados: `atraccion`, `titulo`, `jugando`, `pausa`, `fin`, `iniciales`,
+`salon`. Sin nadie a los mandos la máquina enseña título, récords y una partida jugada por el piloto.
+
+`configurarSonido({ contexto, destino, volumen, silencio })` hace que suene por un AudioContext ajeno.
+
+## Usar la sala 3D
+
+```js
+import { crearSala } from './sala-recreativa.js';   // Three.js 0.160 por import map: "three" y "three/addons/"
+import { JUEGOS } from './recreativas.js';
+
+const sala = crearSala({ juegos: JUEGOS, origen: { x: 0, z: 0 }, casco: true, alUsar: m => jugar(m) });
+scene.add(sala.grupo);
+sala.actualizar(dt, camera);                         // cada fotograma
+```
+
+- `sala.colisiones` (cajas `[x0, z0, x1, z1]`), `sala.interacciones` (máquinas) y `sala.extras` (refrescos y pinza)
+  con `{ x, z, r, label, run }`.
+- `sala.jugar(id)`, `sala.input(evento)`, `sala.soltar()`.
+- `sala.vista(id, camera, { tactil })` → `{ posicion, objetivo }` para poner la cámara delante de la pantalla.
+- `sala.enRayo(ray)` → `{ maquina } | { extra } | null`, para clics.
+- `sala.setCalidad('alta' | 'media' | 'baja')`: ritmo de las pantallas en reposo (20, 15 o 10 por segundo).
+- Opciones: `casco` (paredes, ventanal y puerta propios), `luces`, `giro`, `ancho`, `fondo`, `alto`, `sonido`,
+  `calidad`, `alAviso(texto, { icono, titulo })`.
+
+## Escribir un juego nuevo
+
+Copia `juegos/_ejemplo.js`. Un juego solo describe su partida; del título, la pausa, los récords, las iniciales y
+la pantalla se encarga el núcleo.
+
+```js
+export default {
+  id: 'nuevo', titulo: 'Título', subtitulo: 'Dos o tres palabras', descripcion: 'Una frase',
+  color: '#7fd6ff', colores: ['#7fd6ff', '#b59bff'],      // el mueble, el neón y la marquesina salen de aquí
+  ancho: 320, alto: 240,                                  // 240 × 320 para una pantalla vertical
+  mando: { direcciones: 'cuatro', botones: { a: 'Disparar', b: 'Escudo' } },   // cuatro | horizontal | vertical | ninguna
+  instrucciones: ['◀ ▶ ▲ ▼ mueve', 'A dispara · B escudo'],
+  records: [9000, 7000, 5000, 3000, 1000],                // opcional: las cinco marcas de fábrica
+  crear(api) {
+    return {
+      iniciar() {},                 // empieza una partida (también las de demostración)
+      actualizar(dt) {},            // dt en segundos; lee api.entrada, suma con api.sumar(n), acaba con api.fin()
+      dibujar(g) {},                // contexto 2D en unidades lógicas (320 × 240)
+      piloto(dt) { return {}; },    // opcional: { left, right, up, down, a, b } para la demo
+      fondo(g, t) {},               // opcional: fondo de la pantalla de título
+      pausar() {}, reanudar() {}, terminar() {}, destruir() {},   // opcionales
+    };
+  },
+};
+```
+
+`api` trae `entrada` (`left`, `a`…, `x`, `y`, `pulsa(b)` solo en el fotograma en que se aprieta, `suelta(b)`),
+`puntos`, `sonido` (`tono`, `ruido`, `arpegio`), `azar` con semilla, `texto`, `brillo`, `halo`, `crearParticulas`,
+`crearEstrellas`, `temblor`, `destello` y `PALETA`.
+Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede probar. Después añade el juego a
+`JUEGOS` en `recreativas.js` (la sala tiene seis huecos).
+
+## Pruebas
+
+Necesitan Playwright. `RECREATIVAS_TRABAJO` es una carpeta con `tools/node_modules/three` (0.160.0) y `fonts/`;
+ahí dejan también las capturas.
+
+```sh
+node pruebas/probar.mjs kallax            # un juego: título, partida, piloto, pausa, récords, coste por fotograma
+node pruebas/resistencia.mjs kallax       # ocho minutos con el piloto, al azar y sin tocar nada
+node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras]
+node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar]
+```
+
+`nave.mjs` monta el módulo encima de una copia de la nave sin modificarla.

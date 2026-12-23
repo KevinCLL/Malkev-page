@@ -34,11 +34,11 @@ const CARRIL_X = 225.4, CARRIL_Y = 290;
 const FONDO = 330;             // por debajo, la bola se ha perdido
 
 // agujero negro
-const AGX = 112, AGY = 138, AG_R = 46, AG_CAP = 8.5;
+const AGX = 112, AGY = 138, AG_R = 46, AG_CAP = 8;
 const AG_K = 250000;           // fuerza del pozo
 const AG_GIRO = 110;           // arrastre del disco (px/s²)
 const AG_ROCE = 1.3;           // 1/s dentro del disco: las órbitas lentas acaban cayendo
-const V_CAPTURA = 250;         // px/s: más rápida, la bola pasa de largo
+const V_CAPTURA = 215;         // px/s: más rápida, la bola pasa de largo
 const V_CAPTURA_LISTA = 540;   // con premio esperando, el agujero tiene hambre
 
 // planetas (rebotadores)
@@ -99,10 +99,12 @@ function crearMesa() {
   trazo([MURO, 97, 233, 83], 1, 0.25, 'puerta', T_PUERTA);
   for (const x of GUIAS) trazo([x, GUIA_Y0, x, GUIA_Y1], 1.7, 0.45, 'guia');
   trazo([AN_X, 150, AN_X, YC], 1.5, 0.35, 'anillo');
-  trazo([IZQ, 118, 21, 134, 21, 190, IZQ, 206], 1.25, 0.4, 'estrellas');
-  trazo([216, 178, 201, 196, 201, 200, 216, 214], 1.25, 0.4, 'cuna');
-  const calle = [25, 226, 25, 245, 74.2, 271.4], honda = [42, 214, 42, 240, 62, 250.5], cara = [62, 250.5, 42, 214];
-  trazo(calle, 1.5, 0.3, 'calle'); trazo(espejo(calle), 1.5, 0.3, 'calle');
+  trazo([IZQ, 118, 21, 134, 21, 200, IZQ, 216], 1.25, 0.4, 'estrellas');
+  trazo([216, 178, 201, 196, 201, 204, 216, 219], 1.25, 0.4, 'cuna');
+  // la calle de la izquierda sube un poco más: por ese lado bajan más bolas
+  const calleI = [25, 212, 25, 245, 74.2, 271.4], calleD = [199, 217, 199, 245, 149.8, 271.4];
+  const honda = [42, 214, 42, 240, 62, 250.5], cara = [62, 250.5, 42, 214];
+  trazo(calleI, 1.5, 0.3, 'calle'); trazo(calleD, 1.5, 0.3, 'calle');
   trazo(honda, 2, 0.35, 'honda'); trazo(espejo(honda), 2, 0.35, 'honda');
   trazo(cara, 2, 0.5, 'cara', T_HONDA, 0); trazo(espejo(cara), 2, 0.5, 'cara', T_HONDA, 1);
   const iEstrella = S.length;
@@ -163,7 +165,6 @@ function crearMesa() {
     const rx = b.x - nx * R - f.px, ry = b.y - ny * R - f.py;
     const w = f.w * f.lado;
     const v = rebotar(b, nx, ny, 0.38, 0.06, -w * ry, w * rx);
-    b.enPala = f.a <= A_ARRIBA + 0.02 ? 0.15 : b.enPala;
     if (v > 0 && ev) ev(EV_PALA, id, b, v);
   }
 
@@ -171,7 +172,7 @@ function crearMesa() {
   function avanzar(b, palas, h, masa, ev) {
     let ax = 0, ay = G;
     const hx = AGX - b.x, hy = AGY - b.y, h2 = hx * hx + hy * hy;
-    if (h2 < AG_R * AG_R && b.inmune <= 0) {
+    if (h2 < AG_R * AG_R && b.inmune <= 0 && masa > 0) {
       const d = Math.sqrt(h2) || 1e-6, ux = hx / d, uy = hy / d;
       const a = masa * AG_K * (1 / Math.max(h2, 144) - 1 / (AG_R * AG_R));
       const giro = AG_GIRO * masa * (1 - d / AG_R);
@@ -253,7 +254,7 @@ const nuevaBola = () => ({
   viva: false, x: 0, y: 0, vx: 0, vy: 0,
   carril: false, lista: false, auto: 0,        // en el lanzador
   captura: false, tCap: 0, dCap: 0, ang: 0, rad: 0, extra: 0, // dentro del agujero
-  inmune: 0, enPala: 0, quieta: 0, ancla: 0, ax: 0, ay: 0,
+  inmune: 0, quieta: 0, ancla: 0, ax: 0, ay: 0,
   tAnillo: 0, estrenada: false,
   rastroX: new Float32Array(12), rastroY: new Float32Array(12), rastroN: 0,
 });
@@ -261,11 +262,16 @@ const nuevaBola = () => ({
 /* ------------------------------------------------------------------ reglas */
 
 const BOLAS = 3;
+const BONO_MAX = 40000;        // por bola, antes del multiplicador
+const GOLPES_SECTOR = 30, VUELTAS_SECTOR = 2, T_HORIZONTE = 22;
 const PTS = {
-  planeta: 1000, honda: 250, letra: 1000, letraYa: 250, nave: 15000, estrella: 2500, banco: 15000,
-  molinete: 200, anillo: 10000, captura: 25000, supernova: 60000, calle: 1000, fuga: 2500, tiro: 15000, horizonte: 150000,
+  planeta: 1000, honda: 250, letra: 1000, letraYa: 250, nave: 10000, estrella: 2500, banco: 10000,
+  molinete: 200, anillo: 10000, captura: 15000, supernova: 30000, calle: 1000, fuga: 2500, tiro: 10000, horizonte: 75000,
 };
 const LETRAS = ['N', 'A', 'V', 'E'];
+
+/** Velocidad de salida (px/s). A partir del 30 %, la bola cae tanto más a la izquierda cuanto más se tira: E, V, A, N. */
+const fuerzaLanzador = p => (p < 0.3 ? 338 + 200 * p : Math.sqrt(156000 + (50 + 330 * (p - 0.3)) ** 2) * 1.004);
 
 /** 1234567 → '1.234.567' */
 function miles(n) {
@@ -310,12 +316,12 @@ export default {
 
     let bolaN = 1, fase = 'juego', tFase = 0, finEnviado = false;
     let acum = 0, potencia = 0, tirando = false, tEspera = 0;
-    let tSalva = 0, salvaGastada = false, tilt = false;
+    let tSalva = 0, tilt = false;
     let letras = 0, multi = 1, tiroCarril = -1;
     let estrellas = 0, tReponer = 0;
-    let multibolaLista = false, enMultibola = false, tHorizonte = 0;
-    let masa = 1, capturas = 0, sectores = 0, golpesPlanetas = 0, anillos = 0;
-    let bono = 0, bonoTotal = 0, bonoDado = 0, tSuelta = 0;
+    let multibolaLista = false, enMultibola = false, supernova = false, tHorizonte = 0;
+    let masa = 1, capturas = 0, sectores = 0, golpesPlanetas = 0, anillos = 0, vueltas = 0;
+    let bono = 0, bonoTotal = 0, bonoDado = 0, tSuelta = 0, enJuego = false;
     const empujones = [-9, -9, -9];
     let tMesa = 0, vaivenX = 0, vaivenY = 0, vaivenVX = 0, vaivenVY = 0;
 
@@ -328,6 +334,9 @@ export default {
 
     const factor = () => (tHorizonte > 0 ? 3 : enMultibola ? 2 : 1);
     const pan = x => limitar((x - EJE) / 160, -0.6, 0.6);
+    /** El agujero espera algo: traga aunque la bola llegue rápida. */
+    const hambre = () => multibolaLista || sectores === 15 || (enMultibola && supernova);
+    function avivar() { if (enMultibola && !supernova) { supernova = true; decir('SUPERNOVA', 'OTRA VEZ LISTA', 1.3, C.blanco, 2); } }
     const vivas = () => { let n = 0; for (const b of bolas) if (b.viva) n++; return n; };
 
     function puntuar(n, x, y, color) {
@@ -359,14 +368,14 @@ export default {
       if (!b) return null;
       b.viva = true; b.x = CARRIL_X; b.y = 268; b.vx = 0; b.vy = 0;
       b.carril = true; b.lista = false; b.auto = auto ? 0.75 : 0;
-      b.captura = false; b.extra = 0; b.inmune = 0; b.enPala = 0; b.quieta = 0; b.ancla = 0; b.tAnillo = 0;
+      b.captura = false; b.extra = 0; b.inmune = 0; b.quieta = 0; b.ancla = 0; b.tAnillo = 0;
       b.estrenada = false; b.rastroN = 0;
       return b;
     }
 
     function empezarBola() {
-      fase = 'juego'; tFase = 0; tilt = false; salvaGastada = false; tSalva = 0; tEspera = 0;
-      potencia = 0; tirando = false; bono = 0; anillos = 0; enMultibola = false; tHorizonte = 0;
+      fase = 'juego'; tFase = 0; tilt = false; tSalva = 0; tEspera = 0;
+      potencia = 0; tirando = false; enJuego = false; bono = 0; anillos = 0; enMultibola = false; tHorizonte = 0;
       empujones.fill(-9);
       tiroCarril = az.entero(0, 3);
       ponerEnLanzador(false);
@@ -375,7 +384,7 @@ export default {
     }
 
     function lanzar(b, p) {
-      b.vy = -(255 + 300 * p); b.vx = 0; b.lista = false; b.auto = 0;
+      b.vy = -fuerzaLanzador(p); b.vx = 0; b.lista = false; b.auto = 0;
       tEspera = 0;
       son.ruido({ dur: 0.22, vol: 0.06, filtro: 500, filtro2: 2600, tipo: 'bandpass', q: 0.9, pan: 0.5 });
       son.tono({ f: 130, f2: 260 + 260 * p, dur: 0.16, tipo: 'triangle', vol: 0.07, pan: 0.5 });
@@ -384,17 +393,18 @@ export default {
 
     function capturar(b) {
       capturas++;
-      b.captura = true; b.tCap = 0; b.dCap = enMultibola || tHorizonte > 0 ? 1 : 1.5; b.extra = 0;
+      b.captura = true; b.tCap = 0; b.dCap = enMultibola ? 1 : 1.5; b.extra = 0;
       const dx = b.x - AGX, dy = b.y - AGY;
       b.rad = Math.hypot(dx, dy); b.ang = Math.atan2(dy, dx);
       const premioHorizonte = sectores === 15 && tHorizonte <= 0;
       let p;
-      if (enMultibola || tHorizonte > 0) {
+      if (enMultibola && supernova) {
+        supernova = false;
         p = puntuar(PTS.supernova, AGX, AGY - 26, C.blanco);
         decir('¡SUPERNOVA!', '+' + miles(p), 1.8, C.blanco, 3);
         api.destello(C.rosa, 0.18);
       } else {
-        p = puntuar(PTS.captura + 5000 * Math.min(5, capturas - 1), AGX, AGY - 26, C.rosa);
+        p = puntuar(PTS.captura + 2500 * Math.min(4, capturas - 1), AGX, AGY - 26, C.rosa);
         decir('¡ESPAGUETIZADA!', '+' + miles(p), 1.6, C.rosa, 2);
       }
       bono += 5000;
@@ -416,28 +426,23 @@ export default {
       parts.emitir(b.x, b.y, { n: 16, vel: 110, angulo: Math.PI / 2 - an, apertura: 0.9, vida: 0.5, colores: [C.rosa, C.ambar, C.blanco], tam: 1.8, azar: az });
       son.tono({ f: 90, f2: 340, dur: 0.16, tipo: 'triangle', vol: 0.1 });
       son.ruido({ dur: 0.16, vol: 0.05, filtro: 900 });
-      if (b.extra > 0) {
-        const extra = b.extra; b.extra = 0;
-        if (extra === 2) empezarHorizonte(); else empezarMultibola();
-        const c = bolas.find(q => !q.viva);
-        if (c) {
-          c.viva = true; c.carril = false; c.lista = false; c.auto = 0; c.captura = true; c.tCap = 0; c.dCap = 0.6; c.extra = 0;
-          c.rad = 2; c.ang = 0; c.x = AGX; c.y = AGY; c.vx = c.vy = 0; c.enPala = 0; c.quieta = 0; c.ancla = 0; c.tAnillo = 0; c.estrenada = true; c.rastroN = 0;
-          if (extra === 2) c.extra = -1; // y otra más detrás
-        }
-      } else if (b.extra === -1) {
-        b.extra = 0;
-        const c = bolas.find(q => !q.viva);
-        if (c) {
-          c.viva = true; c.carril = false; c.lista = false; c.auto = 0; c.captura = true; c.tCap = 0; c.dCap = 0.6; c.extra = 0;
-          c.rad = 2; c.ang = 0; c.x = AGX; c.y = AGY; c.vx = c.vy = 0; c.enPala = 0; c.quieta = 0; c.ancla = 0; c.tAnillo = 0; c.estrenada = true; c.rastroN = 0;
-        }
-      }
+      const extra = b.extra; b.extra = 0;
+      if (extra === 2) { empezarHorizonte(); otraBola(1); } else if (extra === 1) { empezarMultibola(); otraBola(0); } else if (extra === -1) otraBola(0);
+    }
+
+    /** El agujero suelta otra bola enseguida (y, si `mas`, una tercera detrás). */
+    function otraBola(mas) {
+      const c = bolas.find(q => !q.viva);
+      if (!c) return;
+      c.viva = true; c.captura = true; c.tCap = 0; c.dCap = 0.6; c.extra = mas ? -1 : 0;
+      c.x = AGX; c.y = AGY; c.vx = c.vy = 0; c.rad = 2; c.ang = 0;
+      c.carril = c.lista = false; c.estrenada = true;
+      c.auto = c.inmune = c.quieta = c.ancla = c.tAnillo = c.rastroN = 0;
     }
 
     function empezarMultibola() {
-      multibolaLista = false; enMultibola = true;
-      tSalva = Math.max(tSalva, 8); salvaGastada = false;
+      multibolaLista = false; enMultibola = true; supernova = true;
+      tSalva = Math.max(tSalva, 8);
       if (tReponer <= 0) tReponer = 1.2;
       decir('¡MULTIBOLA!', 'TODO VALE ×2', 2.2, C.ambar, 4);
       son.arpegio([60, 64, 67, 72, 76, 79], { paso: 0.07, dur: 0.16, tipo: 'triangle', vol: 0.07 });
@@ -445,11 +450,12 @@ export default {
     }
 
     function empezarHorizonte() {
-      sectores = 0; tHorizonte = 30; golpesPlanetas = 0;
-      multibolaLista = false; enMultibola = true;
-      tSalva = 30; salvaGastada = false;
-      if (estrellas && tReponer <= 0) tReponer = 1.2;
+      sectores = 0; golpesPlanetas = 0; vueltas = 0;
       puntuar(PTS.horizonte, AGX, AGY + 30, C.ambar);
+      tHorizonte = T_HORIZONTE;
+      multibolaLista = false; enMultibola = true; supernova = true;
+      tSalva = T_HORIZONTE;
+      if (estrellas && tReponer <= 0) tReponer = 1.2;
       decir('HORIZONTE', 'DE SUCESOS · ×3', 3, C.blanco, 5);
       api.destello(C.violeta, 0.35);
       son.arpegio([48, 55, 60, 64, 67, 72, 76, 79, 84], { paso: 0.08, dur: 0.22, tipo: 'triangle', vol: 0.07 });
@@ -459,8 +465,8 @@ export default {
     function perder(b) {
       b.viva = false;
       const quedan = vivas();
-      if (!tilt && tSalva > 0 && !salvaGastada) {
-        if (tHorizonte <= 0 && !enMultibola) { salvaGastada = true; tSalva = 0; }
+      if (tSalva > 0) {
+        tilt = false; empujones.fill(-9); if (msj.prio === 9) msj.t = msj.d;
         ponerEnLanzador(true);
         decir('¡SALVADA!', 'LA BOLA VUELVE', 1.6, C.verde, 3);
         son.arpegio([67, 72, 79], { paso: 0.07, dur: 0.14, tipo: 'triangle', vol: 0.07 });
@@ -474,7 +480,7 @@ export default {
     function finBola() {
       enMultibola = false; tHorizonte = 0; tSalva = 0; tirando = false; potencia = 0;
       fase = 'bono'; tFase = 0; bonoDado = 0;
-      bonoTotal = tilt ? 0 : bono * multi;
+      bonoTotal = tilt ? 0 : Math.min(BONO_MAX, bono) * multi;
       msj.t = msj.d = 0; cola.prio = -1;
     }
 
@@ -502,7 +508,7 @@ export default {
           b.vx = vx * c - b.vy * s; b.vy = vx * s + b.vy * c;
           puntuar(PTS.planeta, P.x, P.y - 14, COL_PLANETA[id]);
           bono += 250; golpesPlanetas++;
-          if (golpesPlanetas === 20) sector(3, 'ROSA', C.rosa);
+          if (golpesPlanetas === GOLPES_SECTOR) sector(3, 'ROSA', C.rosa);
           const nx = (b.x - P.x) / 14, ny = (b.y - P.y) / 14;
           parts.emitir(P.x + nx * 10, P.y + ny * 10, { n: 7, vel: 80, angulo: Math.atan2(ny, nx), apertura: 1.6, vida: 0.35, color: COL_PLANETA[id], tam: 1.6, azar: az });
           const f = [262, 330, 392][id];
@@ -566,12 +572,12 @@ export default {
       if (letras === 15) {
         letras = 0; letraLuz.fill(1.6);
         multi = Math.min(5, multi + 1);
-        const p = puntuar(PTS.nave * multi, EJE, 44, C.ambar);
+        puntuar(PTS.nave * multi, EJE, 44, C.ambar);
         decir('¡N-A-V-E!', 'BONUS ×' + multi, 2, C.lila, 3);
         son.arpegio([64, 67, 71, 76, 79], { paso: 0.07, dur: 0.18, tipo: 'triangle', vol: 0.07 });
+        son.tono({ f: 1318, dur: 0.3, tipo: 'sine', vol: 0.03, retardo: 0.4 });
         sector(0, 'LILA', C.lila);
         ola(EJE, 57);
-        return p;
       }
     }
 
@@ -580,7 +586,8 @@ export default {
       const p = puntuar(PTS.anillo + 5000 * Math.min(4, anillos - 1), 186, 44, C.cian);
       decir('¡ANILLO!', '+' + miles(p), 1.4, C.cian, 2);
       son.arpegio([67, 71, 74, 79], { paso: 0.05, dur: 0.14, tipo: 'triangle', vol: 0.06 });
-      sector(2, 'CIAN', C.cian);
+      if (++vueltas === VUELTAS_SECTOR) sector(2, 'CIAN', C.cian);
+      avivar();
     }
 
     function empujar() {
@@ -603,7 +610,7 @@ export default {
       son.tono({ f: 85, f2: 55, dur: 0.14, tipo: 'sine', vol: 0.1 });
       const seguidos = empujones.filter(t => tMesa - t < 5).length;
       if (seguidos >= 3) {
-        tilt = true; tSalva = 0; enMultibola = false; tHorizonte = 0; multibolaLista = multibolaLista && true;
+        tilt = true; enMultibola = false; tHorizonte = 0;
         palas[0].sube = palas[1].sube = false;
         for (const b of bolas) if (b.captura) { b.extra = 0; }
         decir('TILT', 'SIN BONUS', 30, C.rojo, 9);
@@ -622,9 +629,8 @@ export default {
       for (const b of bolas) {
         if (!b.viva || b.captura) continue;
         const px = b.x, py = b.y;
-        mesa.avanzar(b, palas, h, tilt ? 0.6 : masa, suceso);
+        mesa.avanzar(b, palas, h, tilt ? 0 : masa, suceso);   // con TILT, el agujero se apaga
         if (b.inmune > 0) b.inmune -= h;
-        if (b.enPala > 0) b.enPala -= h;
         if (b.tAnillo > 0) b.tAnillo -= h;
         if (b.carril) {
           const suelo = CARRIL_Y + potencia * 13 - R;
@@ -636,7 +642,7 @@ export default {
           if (b.y > suelo - 1.5 && Math.abs(b.vy) < 30) b.lista = true;
           if ((b.x - MURO) * -14 + (b.y - 97) * -15.75 > (R + 1.2) * 21.07) {
             b.carril = false;
-            if (!b.estrenada) { b.estrenada = true; if (tSalva <= 0 && !salvaGastada) tSalva = bolaN === 1 ? 14 : 10; }
+            if (!b.estrenada) { b.estrenada = true; if (!enJuego) { enJuego = true; tSalva = bolaN === 1 ? 14 : 10; } }
           }
           continue;
         }
@@ -645,7 +651,7 @@ export default {
           const dx = b.x - AGX, dy = b.y - AGY;
           if (dx * dx + dy * dy < AG_CAP * AG_CAP) {
             const v2 = b.vx * b.vx + b.vy * b.vy;
-            const tope = multibolaLista || sectores === 15 || enMultibola ? V_CAPTURA_LISTA : V_CAPTURA;
+            const tope = hambre() ? V_CAPTURA_LISTA : V_CAPTURA;
             if (v2 < tope * tope) { capturar(b); continue; }
           }
         }
@@ -697,14 +703,14 @@ export default {
       }
     }
 
-    /** Si una bola se queda quieta (o temblando en un sitio) sin estar en una pala levantada, un toquecito. */
+    /** Si una bola se queda en equilibrio sobre un poste (o temblando en un sitio), un toquecito. La que sujeta el jugador con la pala, ni tocarla. */
     function vigilar(b, dt) {
-      const v = Math.hypot(b.vx, b.vy);
-      if (b.enPala > 0 && (palas[0].sube || palas[1].sube)) { b.quieta = 0; b.ancla = 0; b.ax = b.x; b.ay = b.y; return; }
-      if (v < 9) b.quieta += dt; else b.quieta = 0;
+      if (b.y > 236 && palas[b.x < EJE ? 0 : 1].sube) { b.quieta = 0; b.ancla = 0; b.ax = b.x; b.ay = b.y; return; }
+      if (b.vx * b.vx + b.vy * b.vy < 80) b.quieta += dt; else b.quieta = 0;
       if (Math.hypot(b.x - b.ax, b.y - b.ay) > 13) { b.ax = b.x; b.ay = b.y; b.ancla = 0; } else b.ancla += dt;
-      if (b.quieta > 1.6 || b.ancla > 4) {
-        b.quieta = 0; b.ancla = 0;
+      if (b.quieta > 0.6) { b.quieta = 0; b.vx += az.signo() * az.entre(24, 40); liberadas++; }
+      else if (b.ancla > 4) {
+        b.ancla = 0;
         const an = az.entre(-2.4, -0.7);
         b.vx += Math.cos(an) * 120; b.vy += Math.sin(an) * 120;
         liberadas++;
@@ -722,7 +728,7 @@ export default {
     /** Prueba en silencio: ¿qué pasa si la pala `lado` sube dentro de `espera` s? (lado -1: no hacer nada) */
     function predecir(b, lado, espera, hasta) {
       const h = 1 / 240;
-      PB.x = b.x; PB.y = b.y; PB.vx = b.vx; PB.vy = b.vy; PB.inmune = b.inmune; PB.carril = false; PB.enPala = 0;
+      PB.x = b.x; PB.y = b.y; PB.vx = b.vx; PB.vy = b.vy; PB.inmune = b.inmune; PB.carril = false;
       for (let k = 0; k < 2; k++) { const f = PP[k], o = palas[k]; f.a = o.a; f.w = o.w; f.sube = o.sube; f.c = o.c; f.s = o.s; }
       let tocada = false, valor = 0, techo = PB.y, t = 0;
       const ev = (tipo, id, q, v) => {
@@ -741,7 +747,7 @@ export default {
         if (tocada) {
           const dx = PB.x - AGX, dy = PB.y - AGY;
           if (dx * dx + dy * dy < AG_CAP * AG_CAP) {
-            const v = Math.hypot(PB.vx, PB.vy), lista = multibolaLista || sectores === 15 || enMultibola;
+            const v = Math.hypot(PB.vx, PB.vy), lista = hambre();
             if (v < (lista ? V_CAPTURA_LISTA : V_CAPTURA)) { valor += lista ? 26 : 7; break; }
           }
           if (py > MOL_Y && PB.y <= MOL_Y && PB.x > AN_X) { valor += sectores & 4 ? 8 : 12; break; }
@@ -754,11 +760,13 @@ export default {
       return vista;
     }
 
+    // de vez en cuando el piloto se despista (sostiene < 0), y con varias bolas, más
+    const DESPISTE = 0.2, DESPISTE_MULTI = 0.38, DESPISTE_DEMO = 0.03;
     const DEMORAS = [0, 1 / 60, 2 / 60, 4 / 60, 7 / 60, 11 / 60];
     function piloto(dt) {
       Q.left = Q.right = Q.up = Q.down = Q.a = Q.b = false;
       if (fase !== 'juego') return Q;
-      for (let k = 0; k < 2; k++) if (pil.sostiene[k] > 0) { pil.sostiene[k] -= dt; }
+      for (let k = 0; k < 2; k++) pil.sostiene[k] = pil.sostiene[k] > 0 ? Math.max(0, pil.sostiene[k] - dt) : Math.min(0, pil.sostiene[k] + dt);
       pil.descanso -= dt; pil.rota -= dt;
       // lanzador
       let enLanzador = null;
@@ -767,7 +775,7 @@ export default {
         pil.listo += dt;
         if (pil.listo > 0.35) {
           if (potencia < pil.p) Q.a = true;
-          else { Q.a = false; pil.listo = -1; pil.p = az.entre(0.6, 0.92); }
+          else { Q.a = false; pil.listo = -1; pil.p = az.entre(0.42, 0.98); }
         }
       }
       // palas: para cada bola que llega, probar varios instantes y quedarse con el mejor
@@ -779,7 +787,7 @@ export default {
         }
         if (b.y < 228 || b.y > 296 || b.vy < -60) continue;
         const lado = b.x < EJE ? 0 : 1;
-        if (pil.sostiene[lado] > 0 || pil.espera[lado] >= 0) continue;
+        if (pil.sostiene[lado] || pil.espera[lado] >= 0) continue;
         if (palas[lado].a < A_REPOSO - 0.05) continue;
         let mejor = -1e9, cual = -1;
         for (let k = 0; k < DEMORAS.length; k++) {
@@ -788,7 +796,8 @@ export default {
         }
         if (cual === 0) {
           const e = az();
-          pil.espera[lado] = e < 0.52 ? 0 : e < 0.78 ? 1 : e < 0.92 ? 2 : 4;
+          if (e < (api.demo ? DESPISTE_DEMO : enMultibola ? DESPISTE_MULTI : DESPISTE)) pil.sostiene[lado] = -0.4;
+          else pil.espera[lado] = e < 0.45 ? 0 : e < 0.74 ? 1 : e < 0.9 ? 2 : 3;
         } else if (cual < 0 && b.y > 200 && pil.descanso <= 0) {
           const r = predecir(b, -1, 0, 0.5);
           if (r.fuera) { pil.descanso = 4; if (az() < 0.4) Q.b = true; }
@@ -858,7 +867,7 @@ export default {
         for (const b of bolas) { b.viva = false; b.captura = false; b.carril = false; b.extra = 0; b.rastroN = 0; }
         for (const f of palas) { f.a = A_REPOSO; f.w = 0; f.sube = false; f.c = Math.cos(f.a); f.s = Math.sin(f.a); }
         bolaN = 1; finEnviado = false; acum = 0;
-        letras = 0; multi = 1; estrellas = 0; tReponer = 0; multibolaLista = false; masa = 1; capturas = 0; sectores = 0; golpesPlanetas = 0;
+        letras = 0; multi = 1; estrellas = 0; tReponer = 0; multibolaLista = false; masa = 1; capturas = 0; sectores = 0; golpesPlanetas = 0; vueltas = 0;
         tMesa = 0; vaivenX = vaivenY = vaivenVX = vaivenVY = 0; tSuelta = 0; olaT = 9; liberadas = 0; bonoTotal = bonoDado = 0;
         molinete.ang = 0; molinete.w = 0; molinete.resto = 0;
         planetaLuz.fill(0); hondaLuz.fill(0); letraLuz.fill(0); estrellaCae.fill(0);
