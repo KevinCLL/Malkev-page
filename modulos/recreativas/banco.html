@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banco de recreativas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+  :root { --fondo: #07050f; --texto: #e9e2ff; --tenue: #a99cd6; --linea: rgba(170,140,255,.28); --acento: #b59bff; color-scheme: dark; }
+  html, body { margin: 0; background: var(--fondo); color: var(--texto); font: 14px/1.5 ui-monospace, monospace; }
+  main { display: grid; gap: 12px; justify-items: center; padding: 16px; }
+  canvas { display: block; background: #000; border: 1px solid var(--linea); border-radius: 6px; max-width: calc(100vw - 32px); height: auto; image-rendering: auto; }
+  .barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
+  select, button { font: inherit; color: var(--texto); background: #151026; border: 1px solid var(--linea); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); }
+  #estado { color: var(--tenue); min-width: 260px; text-align: center; }
+  p { color: var(--tenue); margin: 0; text-align: center; max-width: 70ch; }
+</style>
+</head>
+<body>
+<main>
+  <div class="barra">
+    <select id="sel" aria-label="Juego"></select>
+    <button id="activo" aria-pressed="false">Jugador: no</button>
+    <button id="sonido" aria-pressed="true">Sonido: sí</button>
+  </div>
+  <canvas id="c"></canvas>
+  <div id="estado">cargando…</div>
+  <p>Pulsa «Jugador» (o cualquier tecla) para ponerte a los mandos. Flechas o WASD mueven, Espacio/Z es A, X es B, Intro es START.</p>
+</main>
+<script type="module">
+import { crearMaquina, cargarFuentes } from './nucleo.js';
+
+const qs = new URLSearchParams(location.search);
+const id = qs.get('juego') || 'ejemplo';
+const manual = qs.has('manual');
+const JUEGOS = (qs.get('lista') || 'cinturon,kallax,flipper,pulsar,carrera,atraque,ejemplo').split(',');
+
+const sel = document.getElementById('sel');
+for (const j of JUEGOS) { const o = document.createElement('option'); o.value = j; o.textContent = j; o.selected = j === id; sel.appendChild(o); }
+sel.onchange = () => { qs.set('juego', sel.value); location.search = qs.toString(); };
+
+const archivo = id === 'ejemplo' ? '_ejemplo' : id;
+const def = (await import(`./juegos/${archivo}.js`)).default;
+await cargarFuentes();
+
+const canvas = document.getElementById('c');
+const eventos = [];
+addEventListener('malkevnia:arcade', e => eventos.push(e.detail));
+const game = crearMaquina(def, canvas, { semilla: Number(qs.get('semilla') || 1234) });
+canvas.style.width = canvas.width + 'px';
+
+const bActivo = document.getElementById('activo'), bSonido = document.getElementById('sonido');
+const ponerActivo = v => { game.setActive(v); bActivo.setAttribute('aria-pressed', String(v)); bActivo.textContent = 'Jugador: ' + (v ? 'sí' : 'no'); };
+bActivo.onclick = () => ponerActivo(!game.active);
+let sonido = true;
+bSonido.onclick = () => { sonido = !sonido; game.setSound(sonido); bSonido.setAttribute('aria-pressed', String(sonido)); bSonido.textContent = 'Sonido: ' + (sonido ? 'sí' : 'no'); };
+
+addEventListener('keydown', e => {
+  if (!game.active && !e.repeat && !manual) ponerActivo(true);
+  if (game.input(e)) e.preventDefault();
+});
+addEventListener('keyup', e => { game.input(e); });
+
+const estado = document.getElementById('estado');
+const pintarEstado = () => { estado.textContent = `${def.titulo} · ${game.state} · ${game.score} puntos${game.error ? ' · AVERÍA: ' + game.error.message : ''}`; };
+
+// paso manual para las pruebas automáticas: __banco.paso(segundos)
+const tiempos = [];
+window.__banco = {
+  game, def, eventos, tiempos,
+  paso(seg = 1, dt = 1 / 60) {
+    const n = Math.round(seg / dt);
+    for (let i = 0; i < n; i++) { const t0 = performance.now(); game.update(dt); tiempos.push(performance.now() - t0); }
+    if (tiempos.length > 20000) tiempos.splice(0, tiempos.length - 20000);
+    pintarEstado();
+    return game.state;
+  },
+  pulsar(boton, seg = 0.1) { game.input({ type: 'down', button: boton }); this.paso(seg); game.input({ type: 'up', button: boton }); this.paso(1 / 60); return game.state; },
+  activo: ponerActivo,
+};
+
+if (!manual) {
+  let prev = performance.now();
+  const bucle = now => { const dt = (now - prev) / 1000; prev = now; game.update(dt); pintarEstado(); requestAnimationFrame(bucle); };
+  requestAnimationFrame(bucle);
+} else { game.update(0); pintarEstado(); }
+window.__listo = true;
+</script>
+</body>
+</html>
