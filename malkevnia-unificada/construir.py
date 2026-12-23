@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Monta la build unificada de La Malkevnia.
+
+  python3 construir.py [--dist DIR] [--publicar]
+
+1. Copia el motor de la nave tal cual desde /mnt/project-files/nave-3d/ (index.html, integracion.js, layout.json).
+2. Copia los ficheros de ejecución de cada módulo de /mnt/project-files/modulos/<m>/ y del universo
+   (/mnt/project-files/universo-3d/), sin demos, capturas ni scripts de generación.
+3. Añade la capa unificada (unificada/) y los datos (datos/).
+4. Inserta en index.html, justo después del importmap, la hoja de estilo común y unificada/previo.js
+   (que prepara datos, audio compartido, enlaces y registra la capa como extra de la nave).
+5. Escribe version.json con la fecha y la versión de origen de cada pieza.
+
+Con --publicar copia además la build a /mnt/project-files/modulos/nave-unificada/ (la recoge la web Astro)
+y la fuente a /mnt/project-files/malkevnia-unificada/.
+No modifica nada en las carpetas de origen.
+"""
+import argparse, hashlib, json, os, re, shutil, sys, time
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+PF = Path('/mnt/project-files')
+NAVE = PF / 'nave-3d'
+UNIVERSO = PF / 'universo-3d'
+MODULOS = PF / 'modulos'
+
+# lo que no viaja en la build: demos, pruebas, capturas, generadores
+EXCLUIR_NOMBRE = re.compile(r'^(demo.*|index\.html|ejemplo.*\.html|.*\.playwright\.js|prueba.*|test.*|.*\.py|.*\.md|.*\.d\.ts|captura.*|.*\.png|.*\.html)$', re.I)
+EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out'}
+PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
+# módulos que viven en otro sitio o que no son de la nave
+NO_COPIAR = {'nave-unificada', 'i18n'}
+
+
+def huella(p: Path) -> str:
+    h = hashlib.sha1()
+    with open(p, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 16), b''):
+            h.update(b)
+    return h.hexdigest()[:10]
+
+
+def copiar_arbol(origen: Path, destino: Path, registro: dict, clave: str):
+    n = 0
+    for raiz, dirs, ficheros in os.walk(origen):
+        dirs[:] = [d for d in dirs if d.lower() not in EXCLUIR_DIR and not d.startswith('.')]
+        for f in ficheros:
+            p = Path(raiz) / f
+            if f.startswith('.') or EXCLUIR_NOMBRE.match(f) or p.suffix.lower() not in PERMITIDAS:
+                continue
+            rel = p.relative_to(origen)
+            d = destino / rel
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, d)
+            n += 1
+    registro[clave] = {'ficheros': n, 'modificado': time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(max((Path(r) / f).stat().st_mtime for r, _, fs in os.walk(destino) for f in fs) if n else 0))}
+    return n
+
+
+def parchear_index(html: str) -> str:
+    """Inserta la capa unificada sin tocar el script de la nave."""
+    marca = '<!-- capa unificada -->'
+    if marca in html:
+        return html
+    m = re.search(r'<script type="importmap">.*?</script>', html, re.S)
+    if not m:
+        sys.exit('index.html de la nave sin importmap: no sé dónde insertar la capa')
+    insercion = (f'\n{marca}\n<link rel="stylesheet" href="unificada/estilo.css">\n'
+                 '<script type="module" src="unificada/previo.js"></script>\n')
+    html = html[:m.end()] + insercion + html[m.end():]
+    # documento completo para servirlo fuera del visor de Artifacts (sin modo quirks)
+    if not re.match(r'\s*<!doctype', html, re.I):
+        cabeza = '<!doctype html>\n<html lang="es">\n'
+        if 'name="viewport"' not in html:
+            html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">', 1)
+        html = cabeza + html + ('\n</html>\n' if '</html>' not in html else '')
+    html = html.replace('<title>La Malkevnia</title>', '<title>La Malkevnia</title>\n<meta name="description" content="La nave de Malkev: recorre a pie sus salas (bitácora, Kallax, biblioteca, cine, ordenador de a bordo) y viaja por su universo.">', 1)
+    return html
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dist', default=str(AQUI / 'dist'))
+    ap.add_argument('--publicar', action='store_true')
+    ap.add_argument('--artefacto', help='copia la build lista para publicarla como Artifact en esta carpeta')
+    a = ap.parse_args()
+    dist = Path(a.dist)
+    if dist.exists():
+        shutil.rmtree(dist)
+    dist.mkdir(parents=True)
+    reg = {'construida': time.strftime('%Y-%m-%dT%H:%M:%S'), 'piezas': {}}
+
+    # 1. motor de la nave
+    for f in ('index.html', 'integracion.js', 'layout.json', 'rooms.json', 'README.md'):
+        if (NAVE / f).exists():
+            shutil.copy2(NAVE / f, dist / ('nave-README.md' if f == 'README.md' else f))
+    reg['piezas']['nave-3d'] = {'index.html': huella(NAVE / 'index.html'), 'integracion.js': huella(NAVE / 'integracion.js')}
+
+    # 2. universo y módulos
+    copiar_arbol(UNIVERSO, dist / 'universo-3d', reg['piezas'], 'universo-3d')
+    for m in sorted(p for p in MODULOS.iterdir() if p.is_dir()):
+        if m.name in NO_COPIAR:
+            continue
+        n = copiar_arbol(m, dist / 'modulos' / m.name, reg['piezas'], m.name)
+        if not n:
+            shutil.rmtree(dist / 'modulos' / m.name, ignore_errors=True)
+            reg['piezas'].pop(m.name, None)
+
+    # 3. capa unificada y datos
+    for carpeta in ('unificada', 'datos'):
+        o = AQUI / carpeta
+        for p in o.rglob('*'):
+            if p.is_dir() or any(x.startswith('prueba') or x in EXCLUIR_DIR for x in p.relative_to(o).parts[:-1]):
+                continue
+            if p.suffix.lower() not in {'.js', '.css', '.json'}:
+                continue
+            d = dist / carpeta / p.relative_to(o)
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, d)
+    if not (dist / 'unificada' / 'estilo.css').exists():
+        (dist / 'unificada' / 'estilo.css').write_text('/* estilo común: pendiente */\n', encoding='utf-8')
+    # filmoteca real: la del hilo del cine (pósters y fotogramas empaquetados en .bin, carga perezosa)
+    (dist / 'datos').mkdir(exist_ok=True)
+    if (dist / 'modulos' / 'sala-cine' / 'filmoteca.js').exists() and (dist / 'modulos' / 'sala-cine' / 'filmoteca').is_dir():
+        puente = ("// Generado por construir.py: filmoteca real de Malkev (la del módulo sala-cine).\n"
+                  "import { FILMOTECA, cargarFilmoteca } from '../modulos/sala-cine/filmoteca.js';\n"
+                  "export { FILMOTECA };\n"
+                  "export const CINE = cargarFilmoteca(new URL('../modulos/sala-cine/filmoteca/', import.meta.url).href);\n")
+    else:
+        puente = '// Generado por construir.py: sin filmoteca real, la sala usa la de ejemplo.\nexport const FILMOTECA = null;\nexport const CINE = null;\n'
+    (dist / 'datos' / 'filmoteca.js').write_text(puente, encoding='utf-8')
+
+    # extensiones cuyo fichero aún no está (otro hilo trabajando): fuera de la lista, sin error en la carga
+    ext = dist / 'unificada' / 'extensiones.js'
+    if ext.exists():
+        lineas = []
+        for ln in ext.read_text(encoding='utf-8').splitlines():
+            m = re.search(r"entrada:\s*'([^']+)'", ln)
+            if m and not ln.strip().startswith('//') and not (dist / 'unificada' / m.group(1)).resolve().exists():
+                print(f'  extensión sin fichero, se omite: {m.group(1)}')
+                ln = '  // (omitida en esta build, falta el fichero) ' + ln.strip()
+            lineas.append(ln)
+        ext.write_text('\n'.join(lineas) + '\n', encoding='utf-8')
+
+    # cadenas compartidas de la web (hilo de i18n), si ya existen
+    i18n = MODULOS / 'i18n'
+    if i18n.is_dir() and any(i18n.glob('*.json')):
+        (dist / 'i18n').mkdir(exist_ok=True)
+        for j in i18n.glob('*.json'):
+            shutil.copy2(j, dist / 'i18n' / j.name)
+        principal = 'es.json' if (dist / 'i18n' / 'es.json').exists() else sorted(p.name for p in (dist / 'i18n').glob('*.json'))[0]
+        with open(dist / 'unificada' / 'previo.js', 'a', encoding='utf-8') as f:
+            f.write(f"window.MALKEVNIA_I18N = 'i18n/{principal}';\n")
+
+    # 4. index.html con la capa
+    idx = dist / 'index.html'
+    idx.write_text(parchear_index(idx.read_text(encoding='utf-8')), encoding='utf-8')
+
+    # 5. versión
+    (dist / 'version.json').write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding='utf-8')
+    total = sum(p.stat().st_size for p in dist.rglob('*') if p.is_file())
+    nfich = sum(1 for p in dist.rglob('*') if p.is_file())
+    print(f'build en {dist}: {nfich} ficheros, {total/1e6:.1f} MB')
+    for k, v in reg['piezas'].items():
+        print(f'  {k}: {v}')
+
+    if a.publicar:
+        destino = MODULOS / 'nave-unificada'
+        if destino.exists():
+            shutil.rmtree(destino)
+        shutil.copytree(dist, destino)
+        fuente = PF / 'malkevnia-unificada'
+        fuente.mkdir(exist_ok=True)
+        for f in ('CONTRATO.md', 'README.md', 'construir.py'):
+            if (AQUI / f).exists():
+                shutil.copy2(AQUI / f, fuente / f)
+        for carpeta in ('unificada', 'datos', 'qa'):
+            if (AQUI / carpeta).exists():
+                if (fuente / carpeta).exists():
+                    shutil.rmtree(fuente / carpeta)
+                shutil.copytree(AQUI / carpeta, fuente / carpeta, ignore=shutil.ignore_patterns('prueba*', 'out', 'node_modules', '*.png'))
+        print(f'publicada en {destino} y fuente en {fuente}')
+
+    if a.artefacto:
+        # el visor de Artifacts envuelve la página en su propio <!doctype><html><head><body>:
+        # se quita la envoltura y la página se llama distinto que la nave sola
+        art = Path(a.artefacto)
+        if art.exists():
+            shutil.rmtree(art)
+        shutil.copytree(dist, art)
+        h = (art / 'index.html').read_text(encoding='utf-8')
+        h = re.sub(r'^\s*<!doctype html>\s*<html[^>]*>\s*', '', h, flags=re.I)
+        h = re.sub(r'\s*</html>\s*$', '\n', h, flags=re.I)
+        h = h.replace('<title>La Malkevnia</title>', '<title>La Malkevnia unificada</title>', 1)
+        (art / 'index.html').write_text(h, encoding='utf-8')
+        print(f'artefacto en {art}')
+
+
+if __name__ == '__main__':
+    main()

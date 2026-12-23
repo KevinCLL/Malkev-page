@@ -1,0 +1,96 @@
+// HUD común de la capa unificada: avisos breves, píldoras de estado, secciones del menú de pausa
+// y barra de progreso de la pantalla de carga. Todo con los tokens de la nave (--panel, --line…).
+
+const CSS = `
+#mk-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:45;display:grid;gap:8px;justify-items:center;pointer-events:none;width:min(520px,calc(100vw - 32px))}
+.mk-toast{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--accent,#b59bff);border-radius:999px;backdrop-filter:blur(6px);font:600 13px var(--f-mono,monospace);letter-spacing:.04em;color:var(--text,#e9e2ff);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;max-width:100%}
+.mk-toast.on{opacity:1;transform:none}
+.mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
+#mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+#mk-pildoras>*{pointer-events:auto}
+.mk-sec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,rgba(170,140,255,.28));display:grid;gap:10px}
+.mk-sec h3{margin:0;font:600 11px var(--f-mono,monospace);letter-spacing:.22em;text-transform:uppercase;color:var(--muted,#a99cd6)}
+#mk-carga{height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
+#mk-carga i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:width .4s}
+#mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
+#mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
+#mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
+#mk-carga-lista li.err::before{content:'✕ ';color:#ff8a9a}
+@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}
+@media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
+`;
+
+export function crearHud() {
+  const st = document.createElement('style'); st.dataset.mk = 'hud'; st.textContent = CSS; document.head.appendChild(st);
+  const toasts = document.createElement('div'); toasts.id = 'mk-toasts'; toasts.setAttribute('aria-live', 'polite'); document.body.appendChild(toasts);
+  const pildoras = document.createElement('div'); pildoras.id = 'mk-pildoras'; document.body.appendChild(pildoras);
+
+  function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
+    const el = document.createElement('div'); el.className = 'mk-toast';
+    if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
+    if (titulo) { const b = document.createElement('b'); b.textContent = titulo; el.appendChild(b); }
+    const s = document.createElement('span'); s.textContent = texto; el.appendChild(s);
+    toasts.appendChild(el);
+    while (toasts.children.length > 3) toasts.firstChild.remove();
+    requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
+    return el;
+  }
+  function pildora(id, nodo) {
+    pildoras.querySelector(`[data-mk="${CSS.escape ? CSS.escape(id) : id}"]`)?.remove();
+    nodo.dataset.mk = id; pildoras.appendChild(nodo);
+    return () => nodo.remove();
+  }
+  // los indicadores no tienen sentido fuera de la nave ni con la pantalla de inicio delante
+  const visible = v => { pildoras.style.display = v ? '' : 'none'; };
+  return { toast, pildora, visible, el: { toasts, pildoras } };
+}
+
+/** Secciones del menú de pausa (debajo del panel de rendimiento). */
+export function crearPausa() {
+  const host = document.getElementById('ajustes') || document.querySelector('#pause .card');
+  return {
+    seccion(titulo, nodo) {
+      if (!host) return () => {};
+      const s = document.createElement('section'); s.className = 'mk-sec';
+      const h = document.createElement('h3'); h.textContent = titulo; s.append(h, nodo);
+      host.appendChild(s);
+      return () => s.remove();
+    },
+  };
+}
+
+/** Barra y lista de sistemas en la pantalla de inicio. Lee el contador de la nave y suma las extensiones. */
+export function crearCarga() {
+  const estado = document.getElementById('loadStatus');
+  const barra = document.createElement('div'); barra.id = 'mk-carga'; barra.innerHTML = '<i></i>';
+  const lista = document.createElement('ul'); lista.id = 'mk-carga-lista'; lista.setAttribute('aria-label', 'Sistemas de a bordo');
+  if (estado) estado.after(barra, lista);
+  const nave = { hechos: 0, total: 12 };
+  const extra = new Map();   // id → { nombre, estado }
+  const pintar = () => {
+    const ex = [...extra.values()];
+    const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;
+    barra.firstChild.style.width = Math.round(100 * hechos / Math.max(1, total)) + '%';
+  };
+  if (estado) {
+    const leer = () => {
+      const m = estado.textContent.match(/(\d+)\s+de\s+(\d+)/);
+      if (m) { nave.hechos = +m[1]; nave.total = +m[2]; }
+      else if (/todos los sistemas|salvo/i.test(estado.textContent)) nave.hechos = nave.total;
+      pintar();
+    };
+    new MutationObserver(leer).observe(estado, { childList: true, characterData: true, subtree: true });
+    leer();
+  }
+  return {
+    paso(id, nombre) { extra.set(id, { nombre, estado: 'cargando' }); const li = document.createElement('li'); li.dataset.id = id; li.textContent = nombre; lista.appendChild(li); pintar(); },
+    estado(id, e) {
+      const x = extra.get(id); if (!x) return; x.estado = e;
+      const li = lista.querySelector(`li[data-id="${id}"]`); if (li) li.className = e === 'listo' ? 'ok' : e === 'error' ? 'err' : '';
+      pintar();
+    },
+    texto(t) { if (estado) estado.textContent = t; },
+    terminar() { nave.hechos = nave.total; pintar(); },
+  };
+}

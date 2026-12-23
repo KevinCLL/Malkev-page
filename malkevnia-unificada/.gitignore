@@ -1,0 +1,7 @@
+dist/
+dist-*/
+artefacto/
+humo/*.png
+humo/*.txt
+qa/out*/
+node_modules/
