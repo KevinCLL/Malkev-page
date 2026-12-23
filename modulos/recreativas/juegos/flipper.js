@@ -101,7 +101,7 @@ function crearMesa() {
   trazo([AN_X, 150, AN_X, YC], 1.5, 0.35, 'anillo');
   trazo([IZQ, 118, 21, 134, 21, 190, IZQ, 206], 1.25, 0.4, 'estrellas');
   trazo([216, 178, 201, 196, 201, 200, 216, 214], 1.25, 0.4, 'cuna');
-  const calle = [25, 226, 25, 245, 66, 267], honda = [42, 214, 42, 240, 62, 250.5], cara = [62, 250.5, 42, 214];
+  const calle = [25, 226, 25, 245, 74.2, 271.4], honda = [42, 214, 42, 240, 62, 250.5], cara = [62, 250.5, 42, 214];
   trazo(calle, 1.5, 0.3, 'calle'); trazo(espejo(calle), 1.5, 0.3, 'calle');
   trazo(honda, 2, 0.35, 'honda'); trazo(espejo(honda), 2, 0.35, 'honda');
   trazo(cara, 2, 0.5, 'cara', T_HONDA, 0); trazo(espejo(cara), 2, 0.5, 'cara', T_HONDA, 1);

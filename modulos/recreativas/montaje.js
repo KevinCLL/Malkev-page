@@ -173,10 +173,11 @@ export default async function montar(M) {
         juegos: JUEGOS, casco: false, luces: false, calidad: calidad(),
         origen: { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, ancho: r.x1 - r.x0, fondo: r.z1 - r.z0, alto: r.height || 3,
         alUsar: entrar,
+        alAviso: (texto, op) => M.hud?.toast?.(texto, op),
       });
       ctx.group.add(sala.grupo);
       sala.colisiones.forEach(c => ctx.addCollider(...c));
-      sala.interacciones.forEach(it => ctx.addInteract(it));
+      for (const it of [...sala.interacciones, ...sala.extras]) ctx.addInteract(it);
       ctx.onFrame((t, dt) => { animar(dt); sala.actualizar(dt, M.camera); });
     },
     unmount() { salir(true); sala?.dispose(); sala = null; },

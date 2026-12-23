@@ -249,10 +249,12 @@ function hornearCielo(d, w, h, E) {
     nr[q] = 9 + 6 * sub + v * 30 + r * 40 + c * 4; ng[q] = 6 + 4 * sub + v * 17 + r * 13 + c * 24; nb[q] = 19 + 14 * sub + v * 60 + r * 34 + c * 36;
   }
   // geometría: esfera de radio R centrada bajo la pantalla, eje inclinado hacia quien mira
-  const R = 256, CX = 268, CY = 452, B = 0.44, ro = -0.2;
+  const R = 256, CX = 268, CY = 452, B = 0.56, ro = -0.2;
   const A = [Math.sin(ro) * Math.cos(B), -Math.cos(ro) * Math.cos(B), Math.sin(B)];
+  // las bandas usan un eje algo más tumbado que los anillos: así el polo queda tras el limbo
+  const BP = -0.12, P3 = [Math.sin(ro) * Math.cos(BP), -Math.cos(ro) * Math.cos(BP), Math.sin(BP)];
   const E1 = [Math.cos(ro), Math.sin(ro), 0];
-  const E2 = [A[1] * E1[2] - A[2] * E1[1], A[2] * E1[0] - A[0] * E1[2], A[0] * E1[1] - A[1] * E1[0]];
+  const E2 = [P3[1] * E1[2] - P3[2] * E1[1], P3[2] * E1[0] - P3[0] * E1[2], P3[0] * E1[1] - P3[1] * E1[0]];
   const L = [-0.62, -0.7, 0.355];
   const GR = 180 / Math.PI;
   for (let py = 0; py < h; py++) {
@@ -268,13 +270,13 @@ function hornearCielo(d, w, h, E) {
       if (r2 < 1) {
         const z = Math.sqrt(1 - r2);
         zEsf = z;
-        const lat = Math.asin(Math.max(-1, Math.min(1, xx * A[0] + yy * A[1] + z * A[2]))) * GR;
+        const lat = Math.asin(Math.max(-1, Math.min(1, xx * P3[0] + yy * P3[1] + z * P3[2]))) * GR;
         const lon = Math.atan2(xx * E2[0] + yy * E2[1] + z * E2[2], xx * E1[0] + yy * E1[1]);
-        const la = lat + (ruido2(lon * 7, lat * 0.25) - 0.5) * 5 + (ruido2(lon * 26, lat * 0.9) - 0.5) * 2;
+        const la = lat * 1.9 - 78 + (ruido2(lon * 9, lat * 0.3) - 0.5) * 6 + (ruido2(lon * 34, lat * 1.1) - 0.5) * 2.6;
         let k = BANDAS.length - 1;
         while (k > 0 && la < BANDAS[k][0]) k--;
         const t0 = TONOS[BANDAS[k][1]], t1 = TONOS[BANDAS[Math.max(0, k - 1)][1]], m = k ? escalon(-0.6, 1.6, la - BANDAS[k][0]) : 1;
-        const sol = xx * L[0] + yy * L[1] + z * L[2], luz = 0.012 + 0.21 * escalon(-0.1, 1.05, sol) * (0.8 + 0.4 * ruido2(lon * 11, lat * 1.7));
+        const sol = xx * L[0] + yy * L[1] + z * L[2], luz = 0.01 + 0.19 * escalon(-0.15, 0.95, sol) * (0.8 + 0.4 * ruido2(lon * 11, lat * 1.7));
         r = 255 * Math.sqrt((t1[0] + (t0[0] - t1[0]) * m) * luz); g = 255 * Math.sqrt((t1[1] + (t0[1] - t1[1]) * m) * luz * 0.86); bl = 255 * Math.sqrt((t1[2] + (t0[2] - t1[2]) * m) * luz * 1.1);
         // atmósfera: el Éter tiñe el limbo de violeta y, a ratos, de verde
         const lim = Math.pow(1 - z, 4) * escalon(-0.25, 0.75, sol), ver = escalon(0.5, 0.75, ruido2(lon * 3.2 + 4, 1.5));
@@ -292,7 +294,7 @@ function hornearCielo(d, w, h, E) {
         al *= fino * grano;
         const s = xx * L[0] + yy * L[1] + zz * L[2], o2 = ra * ra - s * s;
         const sombra = s < 0 && o2 < 1.06 ? 0.12 + 0.88 * escalon(0.9, 1.06, o2) : 1;
-        al *= 0.44 * sombra;
+        al *= 0.36 * sombra;
         r += (206 - r) * al; g += (178 - g) * al; bl += (206 - bl) * al;
       }
       const o = (py * w + px) * 4;
@@ -401,21 +403,32 @@ export default {
     ];
 
     /* ---------- mena madre: una textura por variante, que luego gira */
-    const LADO_MENA = 104, R_MENA = 48;
+    const LADO_MENA = 104, R_MENA = 49, NPERFIL = 96;
+    const perfilMena = [];                         // silueta de cada variante: radio por ángulo
     const texMena = [0, 1, 2].map(k => {
       const c = document.createElement('canvas'), p = LADO_MENA * E;
       c.width = c.height = p;
       const g = c.getContext('2d'), img = g.createImageData(p, p);
-      const m = crearRoca(811 + k * 13, { sub: 3, rug: 0.2, crateres: 9, alarga: 0.12 });
-      rasterizar(new Uint32Array(img.data.buffer), p, 0, 0, p, m, R_MENA * E, giro([0, 0, 1], 0), matMena, BORDES.mena);
+      const m = crearRoca([823, 836, 862][k], { sub: 2, rug: 0.13, crateres: 7, alarga: 0.1 }), px = new Uint32Array(img.data.buffer);
+      rasterizar(px, p, 0, 0, p, m, R_MENA * E, giro([0, 0, 1], 0), matMena, BORDES.mena);
       g.putImageData(img, 0, 0);
+      const perfil = new Float32Array(NPERFIL);
+      for (let i = 0; i < NPERFIL; i++) {
+        const a = i / NPERFIL * TAU, cx = Math.cos(a), cy = Math.sin(a);
+        let r = R_MENA * E;
+        while (r > 0 && !px[Math.floor(p / 2 + cy * r) * p + Math.floor(p / 2 + cx * r)]) r--;
+        perfil[i] = r / E;
+      }
+      perfilMena.push(perfil);
       return c;
     });
+    /** Radio de la mena madre en la dirección `a` (ángulo de la pantalla). */
+    const radioMena = a => perfilMena[mena.tex][modulo(Math.round((a - mena.ang) / TAU * NPERFIL), NPERFIL)];
     const giradaMena = lienzo(LADO_MENA, LADO_MENA);   // la textura ya girada (solo se rehace si cambia el ángulo)
     const sombraMena = sprite(LADO_MENA, LADO_MENA, g => {
-      const gr = g.createRadialGradient(-17, -19, 14, -6, -7, 60);
-      gr.addColorStop(0, 'rgba(8,4,20,0)'); gr.addColorStop(0.55, 'rgba(8,4,20,0.28)'); gr.addColorStop(1, 'rgba(8,4,20,0.8)');
-      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R_MENA + 1, 0, TAU); g.fill();
+      const gr = g.createRadialGradient(-20, -22, 8, -8, -9, 62);
+      gr.addColorStop(0, 'rgba(8,4,20,0)'); gr.addColorStop(0.5, 'rgba(8,4,20,0.22)'); gr.addColorStop(1, 'rgba(8,4,20,0.82)');
+      g.fillStyle = gr; g.fillRect(-LADO_MENA / 2, -LADO_MENA / 2, LADO_MENA, LADO_MENA);
     });
 
     /* ---------- cielo */
@@ -591,6 +604,11 @@ export default {
       gr.addColorStop(0, rgba(C.rosa, 0.5)); gr.addColorStop(0.5, rgba(C.violeta, 0.2)); gr.addColorStop(1, rgba(C.violeta, 0));
       g.fillStyle = gr; g.fillRect(-12, -12, 24, 24);
     });
+    const estelaFina = sprite(14, 14, g => {
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 6.5);
+      gr.addColorStop(0, rgba(C.rosa, 0.55)); gr.addColorStop(0.5, rgba(C.violeta, 0.25)); gr.addColorStop(1, rgba(C.violeta, 0));
+      g.fillStyle = gr; g.fillRect(-7, -7, 14, 14);
+    });
     const aviso = sprite(18, 16, g => {
       g.fillStyle = 'rgba(40,18,10,0.75)'; g.strokeStyle = C.ambar; g.lineWidth = 1.2; g.lineJoin = 'round';
       g.beginPath(); g.moveTo(0, -6.2); g.lineTo(7, 5.8); g.lineTo(-7, 5.8); g.closePath(); g.fill(); g.stroke();
@@ -635,6 +653,7 @@ export default {
     let avance = 0, ritmoFondo = 1, cieloX = 0, finEnviado = false, partidas = 0, demos = 0, ultimoEvento = '', tGolpe = 0, tRotura = 0, paso16 = 0, tPaso = 0;
     const banner = { s: '', s2: '', t: 0, d: 0, c: C.cian };
     const consejo = { s: '', t: 0, d: 0, c: C.lila };
+    const premio = { s: '', t: 0, d: 0, c: C.verde };   // premios de la cadena, bajo el marcador
     const vistos = {};
     let guion = 0;                                 // primeros compases de la primera partida, a mano
 
@@ -649,7 +668,7 @@ export default {
     const OP_POLVO = { n: 10, vel: 55, velMin: 5, angulo: 0, apertura: TAU, vida: 0.6, colores: ['#7a68ac', '#a892dc', '#5c4a8c'], tam: 2, friccion: 2, azar: az };
     const OP_BRILLO = { n: 5, vel: 45, velMin: 10, angulo: 0, apertura: TAU, vida: 0.35, colores: [C.cian, C.blanco], tam: 1.5, friccion: 2, azar: az };
     const OP_BOOM = { n: 60, vel: 120, velMin: 10, angulo: 0, apertura: TAU, vida: 1, colores: [C.rosa, C.ambar, C.blanco, C.lila], tam: 2.5, friccion: 1.4, azar: az };
-    const OP_COLA = { n: 1, vel: 26, velMin: 0, angulo: 0, apertura: TAU, vida: 0.7, colores: [C.rosa, C.violeta, C.blanco], tam: 2, friccion: 1, azar: az };
+    const OP_COLA = { n: 2, vel: 22, velMin: 0, angulo: 0, apertura: TAU, vida: 0.85, colores: [C.rosa, C.violeta, C.blanco], tam: 2, friccion: 1, azar: az };
     const OP_PLASMA = { n: 8, vel: 80, velMin: 30, angulo: 0, apertura: 1.6, vida: 0.35, colores: [C.cian, C.blanco, C.violeta], tam: 1.5, friccion: 2.5, azar: az };
 
     function onda(x, y, v, d, c, r = 3) { const o = ondas.nuevo(); if (o) { o.x = x; o.y = y; o.r = r; o.v = v; o.t = 0; o.d = d; o.c = c; } }
@@ -667,6 +686,7 @@ export default {
       }
     }
     function mostrarBanner(s, s2, c, d) { banner.s = s; banner.s2 = s2; banner.c = c; banner.t = 0; banner.d = d; }
+    function premiar(s, d, c) { premio.s = s; premio.t = 0; premio.d = d; premio.c = c; }
     function decir(s, d, c = C.lila) { consejo.s = s; consejo.t = 0; consejo.d = d; consejo.c = c; }
     function unaVez(k, s, d = 3.2, c = C.lila) { if (!vistos[k]) { vistos[k] = true; decir(s, d, c); } }
 
@@ -794,15 +814,16 @@ export default {
 
     // el arranque de cada partida va a compás, para enseñar el juego sin prisas
     const GUION = [
-      [1.2, () => { for (let i = 0; i < 6; i++) nuevoCristal(W + 8 + i * 15, 128 + Math.sin(i * 0.7) * 12, -50, 0, -50, 0); }],
-      [3.4, () => { nuevaRoca(CHICA, W + 8, 118, -52, 2); }],
-      [4.6, () => { nuevaRoca(CHICA, W + 8, 160, -48, -3); nuevaRoca(CHICA, W + 26, 92, -50, 3); }],
-      [6.6, () => { nuevaRoca(MEDIA, W + 14, 138, -44, 0); }],
-      [8.8, () => { nuevaRoca(CHICA, W + 8, 70, -54, 3); nuevaRoca(CHICA, W + 20, 196, -50, -4); }],
-      [11, () => { nuevaRoca(GRANDE, W + 23, 126, -30, 0); }],
-      [14.5, () => { for (let i = 0; i < 8; i++) nuevoCristal(W + 8 + i * 15, 170 + Math.sin(i * 0.6 + 2) * 22, -50, 0, -50, 0); }],
-      [16.5, () => { SUCESOS.grupo(1); }],
-      [19.5, null],
+      [1.2, () => { for (let i = 0; i < 6; i++) nuevoCristal(W + 8 + i * 15, 130 + Math.sin(i * 0.7) * 9, -50, 0, -50, 0); }],
+      [3.2, () => { nuevaRoca(CHICA, W + 8, 84, -50, 1); }],
+      [4.8, () => { nuevaRoca(CHICA, W + 8, 182, -48, -1); nuevaRoca(CHICA, W + 30, 70, -50, 2); }],
+      [7, () => { nuevaRoca(MEDIA, W + 14, 176, -44, 0); }],
+      [9.4, () => { nuevaRoca(CHICA, W + 8, 64, -54, 1); nuevaRoca(CHICA, W + 20, 206, -50, -1); }],
+      [11.6, () => { nuevaRoca(GRANDE, W + 23, 82, -30, 0); }],
+      [14.6, () => { for (let i = 0; i < 8; i++) nuevoCristal(W + 8 + i * 15, 172 + Math.sin(i * 0.6 + 2) * 20, -50, 0, -50, 0); }],
+      [17, () => { nuevaRoca(CHICA, W + 8, 190, -52, 0); nuevaRoca(MEDIA, W + 24, 208, -52, 0); nuevaRoca(CHICA, W + 46, 72, -54, 0); }],
+      [19.6, () => { nuevaRoca(MEDIA, W + 14, cercaDeNave(12), -44, 0); }],
+      [21.5, null],
     ];
 
     function director(dt) {
@@ -857,7 +878,7 @@ export default {
       const n = Math.min(6, 3 + sector), v = 6 + sector * 2;
       mena.v = true; mena.x = W + 56; mena.y = 134; mena.ang = az() * TAU; mena.om = az.signo() * (0.34 + 0.03 * Math.min(6, sector)); mena.t = 0; mena.fase = 0; mena.tf = 0;
       mena.tex = (sector - 1) % 3; mena.n = n; mena.vivas = n; mena.tAtaque = 2.4; mena.tLatido = 5; mena.aviso = 0; mena.luz = 0; mena.tEstallido = 0; mena.vidaMax = n * v; mena.vida = n * v;
-      for (let i = 0; i < n; i++) { const q = vetas[i]; q.a = (i + az.entre(-0.18, 0.18)) * TAU / n; q.d = az.entre(35, 40); q.max = v; q.vida = v; q.luz = 0; }
+      for (let i = 0; i < n; i++) { const q = vetas[i]; q.a = (i + az.entre(-0.18, 0.18)) * TAU / n; q.d = perfilMena[mena.tex][modulo(Math.round(q.a / TAU * NPERFIL), NPERFIL)] - 5; q.max = v; q.vida = v; q.luz = 0; }
       son.ruido({ dur: 1.8, vol: 0.09, filtro: 260, filtro2: 90 });
     }
 
@@ -1017,13 +1038,13 @@ export default {
 
     const ESCALA = [69, 72, 74, 76, 79, 81, 84, 86];
     function recoger(c) {
-      if (tCadena > 0) { cadena++; if (mult < 8) { mult++; saltoMult = 1; if (mult === 8) { letra('¡CADENA MÁXIMA!', nave.x + 10, nave.y - 30, C.ambar, 16, 1.2); onda(nave.x, nave.y, 60, 0.5, C.ambar); } } } else { cadena = 1; mult = 1; }
+      if (tCadena > 0) { cadena++; if (mult < 8) { mult++; saltoMult = 1; if (mult === 8) { premiar('¡Cadena máxima!', 1.6, C.ambar); onda(nave.x, nave.y, 60, 0.5, C.ambar); } } } else { cadena = 1; mult = 1; }
       tCadena = VENTANA;
       const p = (c.rico ? PTS_RICO : PTS_CRISTAL) * mult;
       sumar(p);
       acum += p; tAcum = 0.55;
       energia = Math.min(100, energia + (c.rico ? 8 : 2.5));
-      if (cadena > 0 && cadena % 25 === 0) { const b = cadena * 20; sumar(b); letra('¡CADENA DE ' + cadena + '! +' + b, 160, 78, C.verde, 16, 1.5); son.arpegio([81, 84, 88, 93], { paso: 0.06, dur: 0.16, tipo: 'sine', vol: 0.05 }); }
+      if (cadena > 0 && cadena % 25 === 0) { const b = cadena * 20; sumar(b); premiar('¡Cadena de ' + cadena + '! +' + b, 2, C.verde); son.arpegio([81, 84, 88, 93], { paso: 0.06, dur: 0.16, tipo: 'sine', vol: 0.05 }); }
       if (c.rico) OP_BRILLO.colores = BR_AMBAR;
       parts.emitir(c.x, c.y, OP_BRILLO);
       OP_BRILLO.colores = BR_CIAN;
@@ -1143,7 +1164,7 @@ export default {
       for (let i = cometas.n - 1; i >= 0; i--) {
         const c = cometas.a[i];
         c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt;
-        OP_COLA.n = az() < 0.5 ? 1 : 2;
+        OP_COLA.n = 2;
         parts.emitir(c.x - c.vx * 0.012, c.y - c.vy * 0.012, OP_COLA);
         if (c.x < -24 || c.y < HUD - 40 || c.y > H + 30) cometas.quita(i);
       }
@@ -1174,13 +1195,13 @@ export default {
       for (let j = cometas.n - 1; j >= 0; j--) { const c = cometas.a[j], dx = c.x - p.x, dy = c.y - p.y; if (dx * dx + dy * dy < 90) { chispas(p); if (--c.vida <= 0) romperCometa(j); return true; } }
       if (mena.v && mena.fase !== 2) {
         for (let j = 0; j < mena.n; j++) { const q = vetas[j]; if (q.vida > 0 && mena.fase === 1) { const dx = q.x - p.x, dy = q.y - p.y; if (dx * dx + dy * dy < 78) { chispas(p); golpearVeta(q, 1); return true; } } }
-        const dx = mena.x - p.x, dy = mena.y - p.y;
-        if (dx * dx + dy * dy < 41 * 41) { chispas(p); if (tGolpe <= 0) { tGolpe = 0.06; son.ruido({ dur: 0.05, vol: 0.025, filtro: 700, pan: 0.4 }); } return true; }
+        const dx = p.x - mena.x, dy = p.y - mena.y, d2 = dx * dx + dy * dy;
+        if (d2 < 2500 && Math.sqrt(d2) < radioMena(Math.atan2(dy, dx)) - 1) { chispas(p); if (tGolpe <= 0) { tGolpe = 0.06; son.ruido({ dur: 0.05, vol: 0.025, filtro: 700, pan: 0.4 }); } return true; }
       }
       return false;
     }
-    function chispas(p) { OP_CHISPA.colores = CH[p.n]; parts.emitir(p.x + 3, p.y, OP_CHISPA); }
-    const CH = COL_LASER.map(c => [c, C.blanco]);
+    const COL_CHISPA = COL_LASER.map(c => [c, C.blanco]);
+    function chispas(p) { OP_CHISPA.colores = COL_CHISPA[p.n]; parts.emitir(p.x + 3, p.y, OP_CHISPA); }
 
     function moverDrones(dt) {
       for (let i = drones.n - 1; i >= 0; i--) {
@@ -1255,7 +1276,7 @@ export default {
         } else if (nave.invul <= 0) { perderNave(); return; }
       }
       if (mena.v && mena.fase !== 2) {
-        const dx = x - mena.x, dy = y - mena.y, q = 41 + R, d = Math.hypot(dx, dy) || 1;
+        const dx = x - mena.x, dy = y - mena.y, d = Math.hypot(dx, dy) || 1, q = radioMena(Math.atan2(dy, dx)) - 2 + R;
         if (d < q) {
           if (escudo) { nave.x = mena.x + dx / d * (q + 1); nave.y = limitar(mena.y + dy / d * (q + 1), HUD + 9, H - 9); nave.vx = dx / d * 170; nave.vy = dy / d * 170; impactoEscudo(mena.x, mena.y, 24); } else if (nave.invul <= 0) perderNave();
         }
@@ -1269,6 +1290,7 @@ export default {
       for (let i = letras.n - 1; i >= 0; i--) { const o = letras.a[i]; o.t += dt; o.y -= 15 * dt * (1 - o.t / o.d); if (o.t >= o.d) letras.quita(i); }
       if (banner.t < banner.d) banner.t += dt;
       if (consejo.t < consejo.d) consejo.t += dt;
+      if (premio.t < premio.d) premio.t += dt;
       if (golpeEscudo > 0) golpeEscudo -= dt * 5;
       if (saltoMult > 0) saltoMult -= dt * 4;
       tGolpe -= dt; tRotura -= dt;
@@ -1364,26 +1386,28 @@ export default {
         const q = giradaMena.g, p = LADO_MENA * E;
         q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, p, p); q.imageSmoothingEnabled = false;
         q.translate(p / 2, p / 2); q.rotate(m.ang); q.drawImage(texMena[m.tex], -p / 2, -p / 2);
+        // la sombra no gira con la roca: el sol siempre queda arriba a la izquierda
+        q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.drawImage(sombraMena.c, 0, 0); q.globalCompositeOperation = 'source-over';
         m.angTex = m.ang; m.texPintada = m.tex;
       }
       poner(g, giradaMena, m.x, m.y);
-      poner(g, sombraMena, m.x, m.y);
       if (m.luz > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * m.luz; poner(g, giradaMena, m.x, m.y); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-      // grietas encendidas: más cuanto menos le queda
-      const roto = 1 - m.vivas / m.n;
-      if (roto > 0 || m.fase === 2) {
-        g.strokeStyle = m.fase === 2 ? C.blanco : C.ambar; g.lineWidth = m.fase === 2 ? 1.4 : 0.8;
-        g.globalAlpha = m.fase === 2 ? 0.6 + 0.4 * Math.sin(t * 40) : 0.5 + 0.2 * Math.sin(t * 5);
+      // el filón corre por dentro: hilos ámbar desde cada veta, que se encienden al romperla
+      for (let q2 = 0; q2 < 2; q2++) {
+        const rota = q2 === 1;
+        g.strokeStyle = rota && m.fase === 2 ? C.blanco : C.ambar; g.lineWidth = rota ? (m.fase === 2 ? 1.5 : 1) : 0.7;
+        g.globalAlpha = !rota ? 0.42 : m.fase === 2 ? 0.65 + 0.35 * Math.sin(t * 40) : 0.75 + 0.2 * Math.sin(t * 5);
         g.beginPath();
         for (let i = 0; i < m.n; i++) {
           const q = vetas[i];
-          if (q.vida > 0) continue;
-          let a = q.a + m.ang, d = q.d - 4;
+          if ((q.vida <= 0) !== rota) continue;
+          let a = q.a + m.ang, d = q.d - 3;
           g.moveTo(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d);
-          for (let k = 1; k < 5; k++) { d -= 7; a += (hash(i * 9 + k + m.tex * 31) - 0.5) * 0.9; g.lineTo(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d); }
+          for (let k = 1; k < 5; k++) { d -= 6.5; a += (hash(i * 9 + k + m.tex * 31) - 0.5) * 0.8; g.lineTo(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d); }
         }
-        g.stroke(); g.globalAlpha = 1;
+        g.stroke();
       }
+      g.globalAlpha = 1;
       for (let i = 0; i < m.n; i++) { const q = vetas[i]; poner(g, veta[q.vida > 0 ? 0 : 1], q.x, q.y); }
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < m.n; i++) {
@@ -1440,8 +1464,8 @@ export default {
       if (p !== cP) { cP = p; sP = api.formato(p); }
       if (r !== cR) { cR = r; sR = 'RÉCORD ' + api.formato(r); }
       if (sector !== cS) { cS = sector; sS = 'SECTOR ' + sector; }
-      g.fillStyle = 'rgba(7,5,15,0.8)'; g.fillRect(0, 0, W, HUD);
-      g.fillStyle = 'rgba(181,155,255,0.35)'; g.fillRect(0, HUD, W, 0.5);
+      g.fillStyle = 'rgba(7,5,15,0.8)'; g.fillRect(-8, -8, W + 16, HUD + 8);
+      g.fillStyle = 'rgba(181,155,255,0.35)'; g.fillRect(-8, HUD, W + 16, 0.5);
       tx(sP, 6, 0, T16, C.blanco);
       tx(sR, W / 2, 0, T16, C.ambar, 'center');
       if (vidas <= 5) for (let i = 0; i < vidas; i++) poner(g, iconoNave, W - 13 - i * 15, 9);
@@ -1469,8 +1493,15 @@ export default {
       g.fillStyle = 'rgba(7,5,15,0.7)'; for (let i = 1; i < 4; i++) g.fillRect(254 + i * 15, 20, 0.5, 5);
     }
 
-    function dibujarTextos(g) {
+    function dibujarLetras(g) {
       for (let i = 0; i < letras.n; i++) { const o = letras.a[i], u = o.t / o.d; api.texto(o.s, o.x, Math.round(o.y), { tam: o.tam, color: o.c, alinear: 'center', alfa: u < 0.6 ? 1 : (1 - u) / 0.4, sombra: true }); }
+      if (premio.t < premio.d) {
+        const u = premio.t / premio.d, k = Math.min(1, premio.t / 0.18);
+        api.texto(premio.s, 6 - 14 * (1 - k), HUD + 3, { tam: 16, color: premio.c, alfa: u < 0.75 ? k : (1 - u) / 0.25, sombra: true });
+      }
+    }
+    /** Banner y consejos: van por detrás de la acción, así nunca tapan una roca ni la nave. */
+    function dibujarCarteles(g) {
       if (consejo.t > 0 && consejo.t < consejo.d) {
         const a = Math.min(1, consejo.t / 0.2, (consejo.d - consejo.t) / 0.4), w = consejo.s.length * 5.6 + 16;
         g.globalAlpha = 0.6 * a; g.fillStyle = C.negro; g.fillRect(W / 2 - w / 2, 200, w, 16); g.globalAlpha = 1;
@@ -1478,7 +1509,7 @@ export default {
       }
       if (banner.t < banner.d) {
         const a = Math.min(1, banner.t / 0.25, (banner.d - banner.t) / 0.45), w = 200 * Math.min(1, banner.t / 0.3);
-        g.globalAlpha = 0.5 * a; g.fillStyle = C.negro; g.fillRect(0, 60, W, 48);
+        g.globalAlpha = 0.5 * a; g.fillStyle = C.negro; g.fillRect(-8, 60, W + 16, 48);
         g.globalAlpha = 0.7 * a; g.fillStyle = banner.c; g.fillRect(W / 2 - w / 2, 60, w, 0.5); g.fillRect(W / 2 - w / 2, 107.5, w, 0.5); g.globalAlpha = 1;
         api.texto(banner.s, W / 2, 60, { tam: 30, color: banner.c, alinear: 'center', brillo: 0.7, alfa: a });
         api.texto(banner.s2, W / 2, 89, { tam: 16, color: C.lila, alinear: 'center', alfa: a });
@@ -1489,6 +1520,7 @@ export default {
       dibujarCielo(g, cieloX, (nave.y - 130) * 0.035);
       dibujarFondo(g, avance, tj);
       dibujarPolvoCercano(g, avance);
+      dibujarCarteles(g);
       dibujarCristales(g);
       if (mena.v) dibujarMena(g, tj);
       for (let i = 0; i < rocas.n; i++) {
@@ -1511,7 +1543,7 @@ export default {
       g.globalCompositeOperation = 'lighter';
       for (let i = 0; i < cometas.n; i++) {
         const c = cometas.a[i];
-        for (let k = 5; k > 0; k--) { g.globalAlpha = 0.75 - k * 0.11; poner(g, estela, c.x - c.vx * k * 0.022, c.y - c.vy * k * 0.022); }
+        for (let k = 11; k > 0; k--) { g.globalAlpha = 0.95 - k * 0.075; poner(g, k > 4 ? estelaFina : estela, c.x - c.vx * k * 0.03, c.y - c.vy * k * 0.03); }
         g.globalAlpha = 1; poner(g, cabezaCometa, c.x, c.y);
       }
       for (let i = 0; i < pulsos.n; i++) { const p = pulsos.a[i]; poner(g, LASER[p.n], p.x, p.y); }
@@ -1525,10 +1557,12 @@ export default {
         if (nave.boca > 0) { g.globalAlpha = Math.min(1, nave.boca); poner(g, fogonazo, nave.x + 12, nave.y + 0.6); }
         if (escudo) { g.globalAlpha = Math.min(1, 0.72 + 0.1 * Math.sin(tj * 20) + 0.3 * Math.max(0, golpeEscudo)) * (energia < 20 && Math.sin(tj * 30) < 0 ? 0.5 : 1); poner(g, burbuja, nave.x, nave.y); }
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-        // anillo fino con lo que le queda a la cadena
+        // bajo la nave, lo que le queda a la cadena
         if (tCadena > 0 && mult > 1) {
-          g.globalAlpha = 0.75; g.strokeStyle = mult >= 8 ? C.ambar : mult >= 4 ? C.violeta : C.cian; g.lineWidth = 1;
-          g.beginPath(); g.arc(nave.x, nave.y, 17.5, -Math.PI / 2, -Math.PI / 2 + TAU * tCadena / VENTANA); g.stroke(); g.globalAlpha = 1;
+          const x = snap(nave.x - 9), y = snap(nave.y + (escudo ? 19 : 10.5));
+          g.globalAlpha = 0.55; g.fillStyle = C.borde; g.fillRect(x, y, 18, 1);
+          g.globalAlpha = 0.95; g.fillStyle = mult >= 8 ? C.ambar : mult >= 4 ? C.violeta : C.cian; g.fillRect(x, y, snap(18 * tCadena / VENTANA), 1);
+          g.globalAlpha = 1;
         }
       } else if (nave.tMuerte < 1.7) {
         g.globalAlpha = Math.min(1, (1.7 - nave.tMuerte) / 0.7);
@@ -1544,8 +1578,8 @@ export default {
       }
       dibujarAvisos(g);
       if (acum >= 50 && tAcum > 0 && nave.viva) api.texto('+' + acum, nave.x + 4, Math.max(HUD + 2, nave.y - 32), { tam: 14, color: mult >= 8 ? C.ambar : C.cian, alinear: 'center', sombra: true });
+      dibujarLetras(g);
       dibujarHUD(g);
-      dibujarTextos(g);
     }
 
     /* ================================================================ piloto automático */
@@ -1652,7 +1686,7 @@ export default {
         parts.vaciar();
         vidas = 3; proxVida = VIDA_EXTRA; sector = 1; fase = 'cinturon'; tFase = 0; tSector = 0; tEvento = 0; tj = 0; guion = 0; ultimoEvento = '';
         mult = 1; cadena = 0; tCadena = 0; acum = 0; tAcum = 0; saltoMult = 0; avance = 0; ritmoFondo = 1; cieloX = 0; finEnviado = false; tGolpe = tRotura = 0; paso16 = 0; tPaso = 0.3;
-        mena.v = false; mena.aviso = 0; banner.t = banner.d = 0; consejo.t = consejo.d = 0;
+        mena.v = false; mena.aviso = 0; banner.t = banner.d = 0; consejo.t = consejo.d = 0; premio.t = premio.d = 0;
         for (const k in vistos) delete vistos[k];
         pil.t = 0; pil.ix = pil.iy = 0; pil.esc = 0; pil.a = false;
         tintarCielo(0);
@@ -1669,7 +1703,7 @@ export default {
         for (let i = 0; i < n; i++) simular(dt / n);
         if (!vistos.basico) {
           if (tj > 2.8 && !vistos.a) unaVez('a', 'Mantén A para disparar el láser', 3);
-          else if (tj > 7 && !vistos.c) unaVez('c', 'Recoge cristales seguidos: sube el ×', 3.4, C.cian);
+          else if (tj > 7 && !vistos.c) unaVez('c', 'Recoge cristales seguidos: puntúan más', 3.4, C.cian);
           else if (tj > 12.5 && !vistos.b) unaVez('b', 'B levanta el escudo de plasma', 3.2);
         }
       },

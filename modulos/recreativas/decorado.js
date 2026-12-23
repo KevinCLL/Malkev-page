@@ -314,8 +314,8 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   pieza(pinza, colorear(new THREE.PlaneGeometry(an - 0.08, an - 0.08), '#5a2358'), matDentro, 0, suelo + 0.002, 0).rotation.x = -Math.PI / 2;
   pieza(pinza, colorear(new THREE.PlaneGeometry(0.19, 0.19), '#05020c'), matDentro, BOCA.x, suelo + 0.004, BOCA.z).rotation.x = -Math.PI / 2;
   for (const [x, z, w, d] of [[BOCA.x + 0.1, BOCA.z, 0.008, 0.2], [BOCA.x, BOCA.z - 0.1, 0.2, 0.008]]) pieza(pinza, new THREE.BoxGeometry(w, 0.13, d), mats.metal, x, suelo + 0.065, z);
-  pieza(pinza, tubo([new THREE.Vector3(-an / 2, techo, an / 2), new THREE.Vector3(an / 2, techo, an / 2), new THREE.Vector3(an / 2, techo, -an / 2), new THREE.Vector3(-an / 2, techo, -an / 2), new THREE.Vector3(-an / 2, techo, an / 2)].map(p => p.multiply(new THREE.Vector3(1.004, 1, 1.004))), 0.007), mats.neones);
-  pinza.children[pinza.children.length - 1].geometry = colorear(pinza.children[pinza.children.length - 1].geometry, '#ff6ad5', 1.6);
+  const e = an / 2 + 0.002, esquinas = [[-e, e], [e, e], [e, -e], [-e, -e], [-e, e]].map(([x, z]) => new THREE.Vector3(x, techo, z));
+  pieza(pinza, colorear(tubo(esquinas, 0.007), '#ff6ad5', 1.6), mats.neones);
   pieza(pinza, colorear(new THREE.PlaneGeometry(1.7, 1.4), '#ff6ab0'), mats.charcos, 0, 0.0065, an / 2 + 0.42).rotation.x = -Math.PI / 2;
 
   // el montón de pulpos
@@ -329,21 +329,23 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
       monton.push({ x, z, y: suelo + capa * 0.085, giro: azar() * TAU, ladeo: (azar() - 0.5) * 0.9, color: Math.floor(azar() * COLORES.length), arriba: capa > 0 });
     }
   }
-  const peluches = new THREE.InstancedMesh(geoPeluche, matDentro, monton.length);
+  const matPeluches = matDentro.clone(); disponer.push(matPeluches);   // aparte: una malla con ejemplares compila otro programa
+  const peluches = new THREE.InstancedMesh(geoPeluche, matPeluches, monton.length);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), UNO = new THREE.Vector3(1, 1, 1), NADA = new THREE.Vector3(0, 0, 0);
   const colocar = (malla, i, p, escala = UNO) => { Q.setFromEuler(E.set(p.ladeo || 0, p.giro || 0, (p.ladeo || 0) * 0.6)); malla.setMatrixAt(i, M4.compose(P.set(p.x, p.y, p.z), Q, escala)); malla.instanceMatrix.needsUpdate = true; };
   monton.forEach((p, i) => { colocar(peluches, i, p); peluches.setColorAt(i, new THREE.Color(COLORES[p.color])); });
   pinza.add(peluches);
 
-  // carro, cable y garra
-  const rail = new THREE.Mesh(unir([new THREE.BoxGeometry(an - 0.08, 0.014, 0.014).translate(0, 0, -0.035), new THREE.BoxGeometry(an - 0.08, 0.014, 0.014).translate(0, 0, 0.035)]), mats.metal);
+  // carro, cable y garra (sin mapa de entorno, un metal de verdad saldría negro: este lleva algo de luz propia)
+  const matGarra = new THREE.MeshStandardMaterial({ color: 0xd6d2ec, roughness: 0.35, metalness: 0.25, emissive: 0x4a4468, emissiveIntensity: 0.9 }); disponer.push(matGarra);
+  const rail = new THREE.Mesh(unir([new THREE.BoxGeometry(an - 0.08, 0.014, 0.014).translate(0, 0, -0.035), new THREE.BoxGeometry(an - 0.08, 0.014, 0.014).translate(0, 0, 0.035)]), matGarra);
   const carro = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.04, 0.09), mats.canto);
-  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 6).translate(0, -0.5, 0), mats.metal);
-  const cabeza = new THREE.Group(), tapa = new THREE.Mesh(unir([new THREE.CylinderGeometry(0.02, 0.032, 0.035, 18), new THREE.CylinderGeometry(0.036, 0.036, 0.012, 18).translate(0, -0.02, 0)]), mats.metal);
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 6).translate(0, -0.5, 0), matGarra);
+  const cabeza = new THREE.Group(), tapa = new THREE.Mesh(unir([new THREE.CylinderGeometry(0.02, 0.032, 0.035, 18), new THREE.CylinderGeometry(0.036, 0.036, 0.012, 18).translate(0, -0.02, 0)]), matGarra);
   cabeza.add(tapa);
   const V = (x, y) => new THREE.Vector3(x, y, 0);
   const geoGarfio = tubo([V(0, 0), V(0.048, -0.045), V(0.05, -0.085), V(0.014, -0.125)], 0.0055, 7), garfios = [];
-  for (let i = 0; i < 3; i++) { const eje = new THREE.Group(); eje.rotation.y = i * TAU / 3 + 0.5; const g = new THREE.Mesh(geoGarfio, mats.metal); g.position.set(0.022, -0.02, 0); eje.add(g); cabeza.add(eje); garfios.push(g); }
+  for (let i = 0; i < 3; i++) { const eje = new THREE.Group(); eje.rotation.y = i * TAU / 3 + 0.5; const g = new THREE.Mesh(geoGarfio, matGarra); g.position.set(0.022, -0.02, 0); eje.add(g); cabeza.add(eje); garfios.push(g); }
   const matCarga = matDentro.clone(); const carga = new THREE.Mesh(geoPeluche, matCarga); carga.visible = false; pinza.add(carga);
   pinza.add(rail, carro, cable, cabeza);
   disponer.push(rail.geometry, carro.geometry, cable.geometry, tapa.geometry, geoGarfio, matCarga, peluches);

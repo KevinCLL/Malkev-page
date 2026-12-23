@@ -33,6 +33,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 #ayuda b,#mandos b{color:var(--text);font-weight:600}
 #mandos{left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font:400 12px var(--f-mono);color:var(--muted);letter-spacing:.03em;line-height:1.7;text-align:center;max-width:calc(100vw - 32px)}
 #mandos .tit{font:400 18px var(--f-retro);letter-spacing:.06em;color:var(--text)}
+#aviso{left:50%;bottom:calc(146px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);z-index:8;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 16px;background:var(--panel);border:1px solid var(--accent);border-radius:18px;font:500 13px/1.5 var(--f-mono);color:var(--text);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transition:opacity .3s,transform .3s}
+#aviso.on{opacity:1;transform:translate(-50%,0)}
+#aviso b{font-family:var(--f-display);letter-spacing:.06em;color:var(--glow);white-space:nowrap}
 #sonido{position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font:600 11px var(--f-mono);letter-spacing:.08em;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
 #sonido:focus-visible,.btn:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
 .touch #ayuda{display:none}
@@ -57,7 +60,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 #estadoCarga{font:500 12px var(--f-mono);letter-spacing:.05em;color:var(--muted);min-height:1.4em}
 #fundido{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:80;transition:opacity .45s}
 @media (max-width:640px){#rotulo .nm{font-size:14px}.maquinas{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){#fundido{transition:none}}
+@media (prefers-reduced-motion:reduce){#fundido,#aviso{transition:none}}
 </style>
 
 <canvas id="c" aria-label="Sala recreativa en 3D"></canvas>
@@ -65,6 +68,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <div id="prompt" class="hud" hidden></div>
 <div id="ayuda" class="hud" hidden><b>WASD</b> andar · <b>arrastrar</b> mirar · <b>←→</b> girar · <b>E</b> o <b>clic</b> en una máquina para jugar</div>
 <div id="mandos" class="hud" hidden></div>
+<div id="aviso" class="hud" role="status"></div>
 <button id="sonido" type="button" hidden>Sonido: sí</button>
 
 <div id="inicio" class="pantalla">
@@ -124,15 +128,24 @@ camera.rotation.order = 'YXZ';
 
 await Promise.race([Promise.all([cargarFuentes(), document.fonts.load('700 40px Orbitron'), document.fonts.load('400 20px "JetBrains Mono"')]).catch(() => {}), esperar(3000)]);
 
-const sala = crearSala({ juegos: JUEGOS, casco: true, calidad: TOUCH ? 'media' : 'alta', alUsar: m => jugar(m) });
+let relojAviso = 0;
+function avisar(texto, { icono = '', titulo = '' } = {}) {
+  const caja = $('aviso'), linea = document.createElement('span');
+  caja.textContent = icono;
+  if (titulo) { const b = document.createElement('b'); b.textContent = titulo; caja.append(b); }
+  linea.textContent = texto; caja.append(linea);
+  caja.classList.add('on');
+  clearTimeout(relojAviso); relojAviso = setTimeout(() => caja.classList.remove('on'), 3800);
+}
+
+const sala = crearSala({ juegos: JUEGOS, casco: true, calidad: TOUCH ? 'media' : 'alta', alUsar: m => jugar(m), alAviso: avisar });
 scene.add(sala.grupo);
 
 /* ---------- jugador ---------- */
 const OJO = 1.62, RADIO = 0.28;
 const jugador = { x: 0, z: 2.7, yaw: 0, pitch: -0.06, paso: 0 };
 const teclas = {};
-let modo = 'inicio', guardado = null, anim = null, cercana = null, mover = { x: 0, y: 0 };
-const pantallas = sala.maquinas.map(m => m.pantalla);
+let modo = 'inicio', guardado = null, anim = null, alcance = null, mover = { x: 0, y: 0 };
 
 function choca(x, z) {
   for (const [x0, z0, x1, z1] of sala.colisiones) if (x > x0 - RADIO && x < x1 + RADIO && z > z0 - RADIO && z < z1 + RADIO) return true;
@@ -187,15 +200,21 @@ const soltarArrastre = e => {
 canvas.addEventListener('pointerup', soltarArrastre);
 canvas.addEventListener('pointercancel', soltarArrastre);
 
-// tocar o hacer clic sobre una máquina cercana para jugar
+// lo que tienes delante: una máquina, la de refrescos o la pinza
+function buscarAlcance() {
+  const m = sala.cercana(jugador.x, jugador.z);
+  if (m) return { id: m.id, texto: `Jugar a «${m.info.titulo}»`, boton: 'Jugar', usar: () => jugar(m) };
+  const e = sala.extraCercano(jugador.x, jugador.z);
+  return e && { id: e.id, texto: e.label, boton: 'Usar', usar: () => e.run() };
+}
+
+// tocar o hacer clic sobre algo cercano para usarlo
 const rayo = new THREE.Raycaster();
 function tocar(x, y) {
   if (modo !== 'andar') return;
   rayo.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: -(y / innerHeight) * 2 + 1 }, camera);
-  rayo.far = 3.2;
-  for (const m of sala.maquinas) {
-    if (rayo.intersectObject(m.grupo, true).length) { jugar(m); return; }
-  }
+  const q = sala.enRayo(rayo.ray, 3.4);
+  if (q?.maquina) jugar(q.maquina); else q?.extra?.run();
 }
 
 /* ---------- controles táctiles (andar) y mando de las máquinas ---------- */
@@ -298,7 +317,7 @@ addEventListener('keydown', e => {
   }
   if (modo !== 'andar') return;
   teclas[e.code] = true;
-  if (e.code === 'KeyE' && cercana) { e.preventDefault(); jugar(cercana); }
+  if (e.code === 'KeyE' && alcance && !e.repeat) { e.preventDefault(); alcance.usar(); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { teclas[e.code] = false; if (modo === 'jugando' || modo === 'entrando') sala.input(e); });
@@ -319,15 +338,15 @@ function bucle() {
   if (modo === 'andar') {
     andar(dt);
     camaraDeJugador();
-    const m = sala.cercana(jugador.x, jugador.z);
-    if (m !== cercana) {
-      cercana = m;
-      if (m) {
+    const q = buscarAlcance();
+    if (q?.id !== alcance?.id) {
+      alcance = q;
+      if (q) {
         $('prompt').innerHTML = TOUCH ? '' : '<kbd>E</kbd>';
-        $('prompt').append(`Jugar a «${m.info.titulo}»`);
-        movil?.setButtons([{ id: 'jugar', label: 'Jugar', onPress: () => cercana && jugar(cercana) }]);
+        $('prompt').append(q.texto);
+        movil?.setButtons([{ id: 'usar', label: q.boton, onPress: () => alcance?.usar() }]);
       } else movil?.setButtons([]);
-      $('prompt').hidden = !m;
+      $('prompt').hidden = !q;
     }
   } else if (anim) {
     anim.t += real;
@@ -352,5 +371,5 @@ $('entrar').addEventListener('click', async () => {
   arrancarAudio();
 });
 $('entrar').focus();
-window.__sala = { sala, camera, jugador, get modo() { return modo; }, jugar: id => jugar(sala.maquinas.find(m => m.id === id)), salir };
+window.__sala = { sala, camera, renderer, jugador, get modo() { return modo; }, jugar: id => jugar(sala.maquinas.find(m => m.id === id)), salir };
 </script>

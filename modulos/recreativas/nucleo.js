@@ -399,7 +399,8 @@ export function frecuencia(nota) {
   return frecuencia(12 * (Number(m[3]) + 1) + base);
 }
 
-function crearSonido() {
+/** Sintetizador de una máquina: tono, ruido y arpegio. Empieza en silencio: `_audible(true)` para que suene. */
+export function crearSonido() {
   let salida = null, audible = false;
   const vivo = () => !!AC && audible && !silencioGlobal && AC.state === 'running';
   const nodo = () => {

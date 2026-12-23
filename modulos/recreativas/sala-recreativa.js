@@ -17,24 +17,14 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { crearMaquina, leerRecords, fichaDe, PALETA, rgba } from './nucleo.js';
+import { crearMaquina, leerRecords, fichaDe, rgba } from './nucleo.js';
+import { lienzo, texturaDe, fijar, fundir, colorear, tubo } from './piezas.js';
+import { crearDecorado } from './decorado.js';
 
 const FUENTE_TITULO = '"Orbitron", "Exo 2", system-ui, sans-serif';
 const FUENTE_RETRO = '"VT323", "JetBrains Mono", ui-monospace, monospace';
 
 /* ------------------------------------------------------------------ texturas de canvas */
-
-function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-
-function texturaDe(canvas, { repetir = false, srgb = true, mip = true } = {}) {
-  const t = new THREE.CanvasTexture(canvas);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  if (repetir) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
-  t.generateMipmaps = mip;
-  t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
-  t.anisotropy = 4;
-  return t;
-}
 
 /** Moqueta de recreativa: fondo casi negro con planetas, anillos, estrellas y zigzags fluorescentes. */
 function pintarMoqueta(azar) {
@@ -95,33 +85,55 @@ function pintarTecho(azar) {
   return c;
 }
 
-/** Fondo del espacio para el ventanal. */
+/** Fondo del espacio para el ventanal: nebulosa en capas, polvo oscuro y estrellas. */
 function pintarEspacio(azar) {
   const c = lienzo(2048, 1024), g = c.getContext('2d');
-  g.fillStyle = '#04030a'; g.fillRect(0, 0, 2048, 1024);
-  const nebula = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
-  for (let i = 0; i < 14; i++) nebula(azar() * 2048, 200 + azar() * 600, 180 + azar() * 380, ['#6a3fb8', '#b03f8f', '#2f5fa8', '#5a2f8f'][i % 4], 0.10 + azar() * 0.12);
-  for (let i = 0; i < 2400; i++) {
+  g.fillStyle = '#04030c'; g.fillRect(0, 0, 2048, 1024);
+  const mancha = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a)); gr.addColorStop(0.5, rgba(col, a * 0.35)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  // la nebulosa cruza el ventanal en diagonal; el polvo la recorta
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 70; i++) { const u = azar(), x = u * 2048, y = 700 - u * 380 + (azar() - 0.5) * 330; mancha(x, y, 70 + azar() * 210, ['#5a2fb0', '#a8327e', '#2c62b8', '#7a3fd0', '#c2506a'][i % 5], 0.10 + azar() * 0.13); }
+  g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 46; i++) { const u = azar(), x = u * 2048, y = 720 - u * 390 + (azar() - 0.5) * 150; mancha(x, y, 40 + azar() * 110, '#04030c', 0.30 + azar() * 0.3); }
+  for (let i = 0; i < 2600; i++) {
     const b = azar();
-    g.fillStyle = b > 0.97 ? '#ffd9a8' : b > 0.9 ? '#bfe6ff' : '#ffffff';
-    g.globalAlpha = 0.25 + azar() * 0.75;
-    const s = b > 0.985 ? 2.2 : b > 0.9 ? 1.4 : 0.9;
+    g.fillStyle = b > 0.97 ? '#ffd9a8' : b > 0.88 ? '#bfe6ff' : '#ffffff';
+    g.globalAlpha = 0.2 + azar() * 0.8;
+    const s = b > 0.985 ? 2.6 : b > 0.9 ? 1.6 : 1;
     g.fillRect(azar() * 2048, azar() * 1024, s, s);
   }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 16; i++) { const x = azar() * 2048, y = azar() * 1024; mancha(x, y, 12 + azar() * 12, i % 3 ? '#cfe6ff' : '#ffd9a8', 0.8); g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 1, 3, 3); }
+  return c;
+}
+
+/** Planeta lejano para el ventanal (esfera con bandas y alguna tormenta). */
+function pintarPlaneta(azar) {
+  const c = lienzo(1024, 512), g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  [[0, '#cfe9ff'], [0.2, '#8fd8d0'], [0.38, '#d8f2dc'], [0.5, '#6fc2b0'], [0.62, '#c9ecd8'], [0.8, '#5aa8a8'], [1, '#2f6a86']].forEach(([p, k]) => gr.addColorStop(p, k));
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 90; i++) {
+    const y = azar() * 512, h = 1.5 + azar() * 11, f = azar() * 6;
+    g.fillStyle = rgba(azar() < 0.55 ? '#ffffff' : '#1f5a70', 0.05 + azar() * 0.13);
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, y + Math.sin(x / 1024 * Math.PI * 4 + f) * 3);
+    for (let x = 1024; x >= 0; x -= 32) g.lineTo(x, y + h + Math.sin(x / 1024 * Math.PI * 4 + f) * 3);
+    g.fill();
+  }
+  for (const [x, y, a, b] of [[300, 330, 58, 20], [760, 190, 34, 12], [560, 372, 20, 8]]) for (let k = 5; k > 0; k--) { g.fillStyle = k % 2 ? '#fff3dc' : '#e08a70'; g.globalAlpha = 0.75; g.beginPath(); g.ellipse(x, y, a * k / 5, b * k / 5, 0.05, 0, Math.PI * 2); g.fill(); }
   g.globalAlpha = 1;
   return c;
 }
 
-/** Planeta lejano para el ventanal (esfera con bandas). */
-function pintarPlaneta(azar) {
-  const c = lienzo(512, 256), g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#f2b7e6'); gr.addColorStop(0.35, '#a874d6'); gr.addColorStop(0.6, '#6f4cc0'); gr.addColorStop(1, '#3a2a7a');
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = rgba(azar() < 0.5 ? '#ffffff' : '#2a1850', 0.05 + azar() * 0.1);
-    const y = azar() * 256, h = 2 + azar() * 10;
-    g.fillRect(0, y, 512, h);
+/** Anillos del planeta: surcos radiales (u = de dentro afuera). */
+function pintarAnillo(azar) {
+  const c = lienzo(512, 4), g = c.getContext('2d');
+  for (let x = 0; x < 512; x++) {
+    const u = x / 512, hueco = (u > 0.42 && u < 0.47) || (u > 0.78 && u < 0.795);
+    const a = hueco ? 0.03 : (0.45 + 0.4 * Math.sin(u * 40) * Math.sin(u * 17) + azar() * 0.2) * Math.min(1, u * 9, (1 - u) * 7);
+    g.fillStyle = rgba(u < 0.45 ? '#ffd9ee' : u < 0.79 ? '#d9c4ff' : '#a9f0dc', Math.max(0, Math.min(1, a)));
+    g.fillRect(x, 0, 1, 4);
   }
   return c;
 }
@@ -255,12 +267,12 @@ function pintarSalon(c, infos) {
   g.textBaseline = 'middle';
   g.font = `700 64px ${FUENTE_TITULO}`; g.textAlign = 'center';
   g.shadowColor = '#ffc27a'; g.shadowBlur = 22; g.fillStyle = '#ffd9a8';
-  g.fillText('SALÓN DE LA FAMA', W / 2, 74);
+  g.fillText('SALÓN DE LA FAMA', W / 2, 66);
   g.shadowBlur = 0;
-  const fila = (H - 150) / Math.max(1, infos.length);
+  const fila = (H - 136) / Math.max(1, infos.length);
   infos.forEach((info, i) => {
     const r = leerRecords(info.id)[0] || { n: '---', p: 0 };
-    const y = 150 + fila * (i + 0.5);
+    const y = 112 + fila * (i + 0.5);
     g.font = `400 ${Math.min(58, fila * 0.72)}px ${FUENTE_RETRO}`;
     g.textAlign = 'left'; g.fillStyle = info.color; g.fillText(info.titulo.toUpperCase(), 48, y, W * 0.55);
     g.textAlign = 'center'; g.fillStyle = '#efe9ff'; g.fillText(r.n, W * 0.71, y);
@@ -280,6 +292,7 @@ uniform float tiempo;
 uniform float encendido;
 uniform float lineas;
 uniform float brillo;
+uniform float reflejo;
 uniform vec2 curva;
 varying vec2 vUv;
 vec2 barril(vec2 uv) { uv = uv * 2.0 - 1.0; vec2 o = abs(uv.yx) / curva; uv = uv + uv * o * o; return uv * 0.5 + 0.5; }
@@ -297,7 +310,7 @@ void main() {
   vec2 e = abs(d) * 2.0;
   float borde = 1.0 - smoothstep(0.95, 1.0, max(e.x, e.y));
   c *= barrido * vin * borde * brillo * encendido * (0.985 + 0.015 * sin(tiempo * 80.0));
-  c += vec3(0.035, 0.03, 0.05) * smoothstep(0.6, 0.0, length(vUv - vec2(0.22, 0.82)));
+  c += vec3(0.035, 0.03, 0.05) * reflejo * smoothstep(0.6, 0.0, length(vUv - vec2(0.22, 0.82)));
   gl_FragColor = vec4(c * m, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -306,7 +319,7 @@ function materialPantalla(textura, lineas) {
   return new THREE.ShaderMaterial({
     uniforms: {
       mapa: { value: textura }, tiempo: { value: 0 }, encendido: { value: 1 },
-      lineas: { value: lineas }, brillo: { value: 1.18 }, curva: { value: new THREE.Vector2(4.4, 4.0) },
+      lineas: { value: lineas }, brillo: { value: 1.18 }, reflejo: { value: 1 }, curva: { value: new THREE.Vector2(4.4, 4.0) },
     },
     vertexShader: VERT, fragmentShader: FRAG,
     extensions: { derivatives: true },
@@ -339,21 +352,17 @@ function crearMueble(info, maquina, mats, azar) {
   const matArte = new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.55, metalness: 0.1 });
   disponer.push(geoLado, artTex, matArte);
   for (const s of [-1, 1]) {
-    const m = new THREE.Mesh(geoLado, [matArte, mats.canto]);
+    const m = fijar(new THREE.Mesh(geoLado, [matArte, mats.canto]));
     m.position.x = s < 0 ? -(INTERIOR / 2) : INTERIOR / 2 + LADO;
     grupo.add(m);
   }
 
   // neón por el canto delantero de los laterales
-  const borde = PERFIL.slice(1, 10).map(([z, y]) => new THREE.Vector3(0, y, z));
-  const camino = new THREE.CurvePath();
-  for (let i = 0; i < borde.length - 1; i++) camino.add(new THREE.LineCurve3(borde[i], borde[i + 1]));
-  const geoNeon = new THREE.TubeGeometry(camino, 90, 0.0065, 6, false);
-  const matNeon = new THREE.MeshBasicMaterial({ color: new THREE.Color(c1).multiplyScalar(1.6), toneMapped: false });
-  disponer.push(geoNeon, matNeon);
-  for (const s of [-1, 1]) { const n = new THREE.Mesh(geoNeon, matNeon); n.position.x = s * (ANCHO / 2 + 0.004); grupo.add(n); }
+  const geoNeon = colorear(tubo(PERFIL.slice(1, 10).map(([z, y]) => new THREE.Vector3(0, y, z)), 0.0065), c1, 1.6);
+  disponer.push(geoNeon);
+  for (const s of [-1, 1]) { const n = fijar(new THREE.Mesh(geoNeon, mats.neones)); n.position.x = s * (ANCHO / 2 + 0.004); grupo.add(n); }
 
-  const caja = (w, h, d, x, y, z, mat) => { const geo = new THREE.BoxGeometry(w, h, d); disponer.push(geo); const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); grupo.add(m); return m; };
+  const caja = (w, h, d, x, y, z, mat) => { const geo = new THREE.BoxGeometry(w, h, d); disponer.push(geo); const m = fijar(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); grupo.add(m); return m; };
 
   // cuerpo inferior con la puerta de monedas
   const frontal = lienzo(256, 320); pintarFrontal(frontal, info);
@@ -362,8 +371,7 @@ function crearMueble(info, maquina, mats, azar) {
   const cuerpo = caja(INTERIOR, 0.84, 0.70, 0, 0.42, -0.05, mats.cuerpo);
   cuerpo.material = [mats.cuerpo, mats.cuerpo, mats.cuerpo, mats.cuerpo, matFrontal, mats.cuerpo];
   // luz de las ranuras
-  const ranura = caja(0.2, 0.012, 0.004, 0, 0.62, 0.302, new THREE.MeshBasicMaterial({ color: 0xffa860, toneMapped: false }));
-  disponer.push(ranura.material);
+  colorear(caja(0.2, 0.012, 0.004, 0, 0.62, 0.302, mats.neones).geometry, 0xffa860);
   // zócalo metálico
   caja(INTERIOR + 0.002, 0.09, 0.012, 0, 0.045, 0.302, mats.metal);
 
@@ -384,7 +392,7 @@ function crearMueble(info, maquina, mats, azar) {
   disponer.push(texPanel, matPanel);
   const geoPanel = new THREE.BoxGeometry(ANCHO - 0.01, 0.06, largo + 0.02);
   disponer.push(geoPanel);
-  const tabla = new THREE.Mesh(geoPanel, [mats.cuerpo, mats.cuerpo, matPanel, mats.cuerpo, mats.metal, mats.cuerpo]);
+  const tabla = fijar(new THREE.Mesh(geoPanel, [mats.cuerpo, mats.cuerpo, matPanel, mats.cuerpo, mats.metal, mats.cuerpo]));
   tabla.position.y = -0.03;
   panel.add(tabla);
   // frontal del panel (hasta el cuerpo)
@@ -400,7 +408,7 @@ function crearMueble(info, maquina, mats, azar) {
   const geoVastago = new THREE.CylinderGeometry(0.006, 0.006, 0.075, 10);
   const geoBola = new THREE.SphereGeometry(0.022, 20, 14);
   disponer.push(geoBase, geoVastago, geoBola);
-  const base = new THREE.Mesh(geoBase, mats.metal); base.position.y = 0.004; palanca.add(base);
+  const base = fijar(new THREE.Mesh(geoBase, mats.metal)); base.position.y = 0.004; palanca.add(base);
   const pivote = new THREE.Group(); palanca.add(pivote);
   const vastago = new THREE.Mesh(geoVastago, mats.metal); vastago.position.y = 0.04; pivote.add(vastago);
   const matBola = new THREE.MeshStandardMaterial({ color: new THREE.Color(c2), roughness: 0.25, metalness: 0.05, emissive: new THREE.Color(c2), emissiveIntensity: 0.15 });
@@ -414,7 +422,7 @@ function crearMueble(info, maquina, mats, azar) {
   disponer.push(geoBoton, geoBotonPeq, geoAro);
   const ponerBoton = (id, u, v, color, peq = false) => {
     const g = new THREE.Group(); g.position.copy(enPanel(u, v)); panel.add(g);
-    if (!peq) { const aro = new THREE.Mesh(geoAro, mats.metal); aro.position.y = 0.003; g.add(aro); }
+    if (!peq) { const aro = fijar(new THREE.Mesh(geoAro, mats.metal)); aro.position.y = 0.003; g.add(aro); }
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.3, emissive: new THREE.Color(color), emissiveIntensity: 0.25 });
     disponer.push(mat);
     const b = new THREE.Mesh(peq ? geoBotonPeq : geoBoton, mat); b.position.y = peq ? 0.006 : 0.012; g.add(b);
@@ -443,10 +451,10 @@ function crearMueble(info, maquina, mats, azar) {
   marco.holes.push(hueco);
   const geoMarco = new THREE.ShapeGeometry(marco, 6);
   disponer.push(geoMarco);
-  const marcoM = new THREE.Mesh(geoMarco, mats.bisel); bisel.add(marcoM);
+  const marcoM = fijar(new THREE.Mesh(geoMarco, mats.bisel)); bisel.add(marcoM);
   // fondo del tubo (por si se ve por los bordes curvos)
-  const geoFondo = new THREE.PlaneGeometry(hw * 2, hh * 2); disponer.push(geoFondo);
-  const fondo = new THREE.Mesh(geoFondo, mats.negro); fondo.position.z = -0.022; bisel.add(fondo);
+  const geoFondo = new THREE.PlaneGeometry(hw * 2 + 0.07, hh * 2 + 0.07); disponer.push(geoFondo);
+  const fondo = fijar(new THREE.Mesh(geoFondo, mats.negro)); fondo.position.z = -0.022; bisel.add(fondo);
 
   const textura = new THREE.CanvasTexture(maquina.canvas);
   textura.colorSpace = THREE.SRGBColorSpace;
@@ -477,10 +485,8 @@ function crearMueble(info, maquina, mats, azar) {
   grupo.add(marquesina);
 
   // reflejo de luz en el suelo
-  const geoCharco = new THREE.PlaneGeometry(1.5, 1.2);
-  const matCharco = new THREE.MeshBasicMaterial({ map: mats.radial, color: new THREE.Color(c1), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  disponer.push(geoCharco, matCharco);
-  const charco = new THREE.Mesh(geoCharco, matCharco);
+  const geoCharco = colorear(new THREE.PlaneGeometry(1.5, 1.2), c1); disponer.push(geoCharco);
+  const charco = fijar(new THREE.Mesh(geoCharco, mats.charcos));
   charco.rotation.x = -Math.PI / 2; charco.position.set(0, 0.006, 0.78);
   grupo.add(charco);
 
@@ -491,7 +497,7 @@ function crearMueble(info, maquina, mats, azar) {
   };
 
   return {
-    grupo, textura, matPantalla, pantalla, bisel, palanca: pivote, botones, charco: matCharco, disponer, redibujar,
+    grupo, textura, matPantalla, pantalla, bisel, palanca: pivote, botones, disponer, redibujar,
     tamPantalla: { ancho: sw, alto: sh },
   };
 }
@@ -509,6 +515,7 @@ function crearMueble(info, maquina, mats, azar) {
  *  calidad     'alta' | 'media' | 'baja' (ritmo de refresco de las pantallas en reposo)
  *  sonido      true: las máquinas suenan cuando juegas
  *  alUsar(maquina)  lo que hace la interacción «Jugar a …» (por defecto, nada: el anfitrión decide)
+ *  alAviso(texto, { icono, titulo })  mensajes de la máquina de refrescos y de la pinza
  *  onEstado(maquina, estado, anterior)
  */
 export function crearSala(opciones = {}) {
@@ -535,13 +542,16 @@ export function crearSala(opciones = {}) {
     metal: new THREE.MeshStandardMaterial({ color: 0x8c86a8, roughness: 0.32, metalness: 0.85 }),
     bisel: new THREE.MeshStandardMaterial({ color: 0x08060f, roughness: 0.62, metalness: 0.05 }),
     negro: new THREE.MeshBasicMaterial({ color: 0x000000 }),
-    radial,
+    // el color va en los vértices: todos los neones de la sala son una sola malla, y los reflejos del suelo, otra
+    neones: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    charcos: new THREE.MeshBasicMaterial({ map: radial, vertexColors: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   };
-  disponer.push(radial, ...Object.values(mats).filter(m => m.isMaterial));
+  disponer.push(radial, ...Object.values(mats));
 
   /* ----- casco: suelo, paredes, techo y ventanal (solo en la demo suelta) */
   const colisionesLocales = [];
   const locales = [];
+  let rotuloPuerta = null;
   if (casco) {
     const texPared = texturaDe(pintarPared(), { repetir: true });
     texPared.repeat.set(ancho / 1.5, alto / 1.5);
@@ -576,18 +586,36 @@ export function crearSala(opciones = {}) {
     const geoEsp = new THREE.PlaneGeometry(90, 45); disponer.push(texEsp, matEsp, geoEsp);
     const esp = new THREE.Mesh(geoEsp, matEsp); esp.position.set(0, 2, -D - 30); grupo.add(esp);
     const texPla = texturaDe(pintarPlaneta(azar));
-    const matPla = new THREE.MeshStandardMaterial({ map: texPla, roughness: 1, emissive: 0x2a1650, emissiveIntensity: 0.25 });
-    const geoPla = new THREE.SphereGeometry(4.2, 48, 32); disponer.push(texPla, matPla, geoPla);
+    const matPla = new THREE.MeshStandardMaterial({ map: texPla, roughness: 1, emissive: 0x16304a, emissiveIntensity: 0.16 });
+    const geoPla = new THREE.SphereGeometry(4.2, 64, 40); disponer.push(texPla, matPla, geoPla);
     const planeta = new THREE.Mesh(geoPla, matPla); planeta.position.set(-7, 3.4, -D - 18); planeta.rotation.z = 0.35; grupo.add(planeta);
-    const geoAnillo = new THREE.RingGeometry(5.4, 8.2, 96); disponer.push(geoAnillo);
-    const matAnillo = new THREE.MeshBasicMaterial({ color: 0xd8b8ff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
-    disponer.push(matAnillo);
+    const geoAnillo = new THREE.RingGeometry(5.3, 9.0, 128, 1), pa = geoAnillo.attributes.position, ua = geoAnillo.attributes.uv;
+    for (let k = 0; k < pa.count; k++) ua.setXY(k, (Math.hypot(pa.getX(k), pa.getY(k)) - 5.3) / 3.7, 0.5);
+    const texAnillo = texturaDe(pintarAnillo(azar));
+    const matAnillo = new THREE.MeshBasicMaterial({ map: texAnillo, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+    disponer.push(geoAnillo, texAnillo, matAnillo);
     const anillo = new THREE.Mesh(geoAnillo, matAnillo); anillo.position.copy(planeta.position); anillo.rotation.set(-1.25, 0.25, 0.35); grupo.add(anillo);
-    const sol = new THREE.DirectionalLight(0xc9b8ff, 1.4); sol.position.set(6, 4, -D - 4); sol.target = planeta; grupo.add(sol, sol.target);
+    // luz casi de lado: deja medio planeta en sombra (y desde ahí fuera no llega a la sala)
+    const sol = new THREE.DirectionalLight(0xfff0e0, 2.4); sol.position.set(11, 9, -D - 13); sol.target = planeta; grupo.add(sol, sol.target);
     locales.push({ planeta, anillo });
-    // colisiones de las paredes (huecos de puerta incluidos)
+    // la puerta del pasillo, cerrada: dos hojas con su franja de luz y el rótulo encima
+    const matPuerta = new THREE.MeshStandardMaterial({ color: 0x3b3263, roughness: 0.42, metalness: 0.55 }); disponer.push(matPuerta);
+    const geoHojaPuerta = new THREE.BoxGeometry(1.48, 2.28, 0.08), geoFranja = colorear(new THREE.BoxGeometry(0.035, 1.6, 0.02), '#ff6ad5', 1.3), geoRebaje = new THREE.BoxGeometry(1.1, 0.5, 0.03);
+    disponer.push(geoHojaPuerta, geoFranja, geoRebaje);
+    for (const s of [-1, 1]) {
+      const hoja = fijar(new THREE.Mesh(geoHojaPuerta, matPuerta)); hoja.position.set(s * 0.75, 1.14, D + 0.12); grupo.add(hoja);
+      const franja = fijar(new THREE.Mesh(geoFranja, mats.neones)); franja.position.set(s * 0.1, 1.15, D + 0.075); grupo.add(franja);
+      for (const y of [0.45, 1.85]) { const r = fijar(new THREE.Mesh(geoRebaje, mats.canto)); r.position.set(s * 0.82, y, D + 0.08); grupo.add(r); }
+    }
+    const geoDintel = colorear(tubo([[-1.49, 0], [-1.49, 2.29], [1.49, 2.29], [1.49, 0]].map(([x, y]) => new THREE.Vector3(x, y, D - 0.01)), 0.014), '#ff6ad5', 1.3); disponer.push(geoDintel);
+    grupo.add(fijar(new THREE.Mesh(geoDintel, mats.neones)));
+    const cRot = lienzo(512, 96), gRot = cRot.getContext('2d'), texRot = texturaDe(cRot), matRot = new THREE.MeshBasicMaterial({ map: texRot, transparent: true, toneMapped: false }), geoRot = new THREE.PlaneGeometry(1.5, 0.28);
+    rotuloPuerta = () => { gRot.clearRect(0, 0, 512, 96); gRot.font = `700 44px ${FUENTE_TITULO}`; gRot.textAlign = 'center'; gRot.textBaseline = 'middle'; gRot.shadowColor = '#7fd6ff'; gRot.shadowBlur = 16; gRot.fillStyle = '#d8f4ff'; gRot.fillText('PASILLO', 256, 50); texRot.needsUpdate = true; };
+    rotuloPuerta(); disponer.push(texRot, matRot, geoRot);
+    const rot = new THREE.Mesh(geoRot, matRot); rot.position.set(0, 2.62, D - 0.02); rot.rotation.y = Math.PI; grupo.add(rot);
+    // colisiones de las paredes y de la puerta cerrada
     colisionesLocales.push([-W - 0.3, -D - 0.3, -W + 0.05, D + 0.3], [W - 0.05, -D - 0.3, W + 0.3, D + 0.3], [-W, -D - 0.3, W, -D + 0.08],
-      [-W, D - 0.05, -1.5, D + 0.3], [1.5, D - 0.05, W, D + 0.3]);
+      [-W, D - 0.05, W, D + 0.3]);
   }
 
   /* ----- moqueta (también en la nave, un pelo por encima del suelo) */
@@ -606,10 +634,8 @@ export function crearSala(opciones = {}) {
   /* ----- tiras de LED en el techo y rodapiés */
   {
     const tira = (largo, x, y, z, ry, color) => {
-      const geo = new THREE.BoxGeometry(largo, 0.025, 0.025);
-      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.5), toneMapped: false });
-      disponer.push(geo, mat);
-      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; grupo.add(m);
+      const geo = colorear(new THREE.BoxGeometry(largo, 0.025, 0.025), color, 1.5); disponer.push(geo);
+      const m = fijar(new THREE.Mesh(geo, mats.neones)); m.position.set(x, y, z); m.rotation.y = ry; grupo.add(m);
     };
     tira(fondo - 0.2, -W + 0.04, alto - 0.06, 0, Math.PI / 2, '#ff6ad5');
     tira(fondo - 0.2, W - 0.04, alto - 0.06, 0, Math.PI / 2, '#7fd6ff');
@@ -624,21 +650,21 @@ export function crearSala(opciones = {}) {
     const mat = new THREE.MeshBasicMaterial({ map: texNeon, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const geo = new THREE.PlaneGeometry(3.6, 1.05);
     disponer.push(texNeon, mat, geo);
-    const neon = new THREE.Mesh(geo, mat); neon.position.set(-W + 0.03, 2.38, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);
+    const neon = new THREE.Mesh(geo, mat); neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);
   }
 
   /* ----- Salón de la fama (pared derecha, sobre las máquinas) */
   const infos = juegos.map(fichaDe);
-  const lienzoSalon = lienzo(1024, 512); pintarSalon(lienzoSalon, infos);
+  const lienzoSalon = lienzo(1280, 520); pintarSalon(lienzoSalon, infos);
   const texSalon = texturaDe(lienzoSalon);
   {
     const mat = new THREE.MeshBasicMaterial({ map: texSalon, toneMapped: false });
     mat.color.setScalar(0.95);
-    const geo = new THREE.PlaneGeometry(2.3, 1.15);
-    const geoMarco = new THREE.BoxGeometry(2.38, 1.23, 0.04);
+    const geo = new THREE.PlaneGeometry(2.32, 0.9425);
+    const geoMarco = new THREE.BoxGeometry(2.4, 1.02, 0.04);
     disponer.push(texSalon, mat, geo, geoMarco);
-    const placa = new THREE.Mesh(geo, mat); placa.position.set(W - 0.045, 2.32, -0.3); placa.rotation.y = -Math.PI / 2; grupo.add(placa);
-    const marco = new THREE.Mesh(geoMarco, mats.canto); marco.position.set(W - 0.02, 2.32, -0.3); marco.rotation.y = -Math.PI / 2; grupo.add(marco);
+    const placa = new THREE.Mesh(geo, mat); placa.position.set(W - 0.045, 2.45, -0.3); placa.rotation.y = -Math.PI / 2; grupo.add(placa);
+    const marco = fijar(new THREE.Mesh(geoMarco, mats.canto)); marco.position.set(W - 0.02, 2.45, -0.3); marco.rotation.y = -Math.PI / 2; grupo.add(marco);
   }
   const refrescarSalon = () => { pintarSalon(lienzoSalon, infos); texSalon.needsUpdate = true; };
   const alRecord = () => refrescarSalon();
@@ -650,7 +676,7 @@ export function crearSala(opciones = {}) {
     const matCojin = new THREE.MeshStandardMaterial({ color: 0x6a3fa6, roughness: 0.95 });
     disponer.push(matSofa, matCojin);
     const z0 = -D + 1.45;
-    const rb = (w, h, d, x, y, z, mat) => { const geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.3); disponer.push(geo); const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); grupo.add(m); return m; };
+    const rb = (w, h, d, x, y, z, mat) => { const geo = new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.3); disponer.push(geo); const m = fijar(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); grupo.add(m); return m; };
     rb(2.3, 0.36, 0.86, 0, 0.18, z0, matSofa);              // base
     rb(2.3, 0.62, 0.22, 0, 0.5, z0 - 0.34, matSofa);         // respaldo (de espaldas al ventanal, mirando a las máquinas)
     rb(0.22, 0.5, 0.86, -1.04, 0.36, z0, matSofa);           // brazos
@@ -669,14 +695,14 @@ export function crearSala(opciones = {}) {
     disponer.push(geoMaceta, geoHoja, geoBaya, matHoja, matBaya);
     for (const sx of [-1, 1]) {
       const px = sx * (W - 0.55), pz = -D + 0.45;
-      const maceta = new THREE.Mesh(geoMaceta, mats.canto); maceta.position.set(px, 0.21, pz); grupo.add(maceta);
+      const maceta = fijar(new THREE.Mesh(geoMaceta, mats.canto)); maceta.position.set(px, 0.21, pz); grupo.add(maceta);
       for (let i = 0; i < 7; i++) {
         const a = (i / 7) * Math.PI * 2, inc = 0.25 + azar() * 0.35;
-        const h = new THREE.Mesh(geoHoja, matHoja);
+        const h = fijar(new THREE.Mesh(geoHoja, matHoja));
         h.position.set(px + Math.cos(a) * 0.08, 0.72, pz + Math.sin(a) * 0.08);
         h.rotation.set(Math.sin(a) * inc, 0, -Math.cos(a) * inc);
         grupo.add(h);
-        const b = new THREE.Mesh(geoBaya, matBaya);
+        const b = fijar(new THREE.Mesh(geoBaya, matBaya));
         b.position.set(px + Math.cos(a) * (0.08 + Math.sin(inc) * 0.36), 0.72 + Math.cos(inc) * 0.36, pz + Math.sin(a) * (0.08 + Math.sin(inc) * 0.36));
         grupo.add(b);
       }
@@ -711,14 +737,20 @@ export function crearSala(opciones = {}) {
     grupo.add(mueble.grupo);
     disponer.push(...mueble.disponer);
     // colisión local del mueble (gira 90°: el ancho va en Z)
-    colisionesLocales.push(izquierda ? [x - 0.42, z - 0.38, x + 0.44, z + 0.38] : [x - 0.44, z - 0.38, x + 0.42, z + 0.38]);
+    const huella = izquierda ? [x - 0.42, z - 0.38, x + 0.44, z + 0.38] : [x - 0.44, z - 0.38, x + 0.42, z + 0.38];
+    colisionesLocales.push(huella);
     const m = {
-      id: ctl.id, info: ctl.info, juego: ctl, indice: i, ...mueble,
+      id: ctl.id, info: ctl.info, juego: ctl, indice: i, huella, ...mueble,
       acumulado: azar() * 0.05, palancaX: 0, palancaY: 0,
       pulsados: new Set(),
     };
     maquinas.push(m);
   });
+
+  /* ----- decorado: carteles, refrescos y pinza; después, una sola malla por material con todo lo que no se mueve */
+  const decorado = crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso: opciones.alAviso || null });
+  colisionesLocales.push(...decorado.colisiones);
+  fundir(grupo, disponer);
 
   /* ----- transformaciones a coordenadas del mundo */
   const tmp = new THREE.Vector3();
@@ -730,6 +762,11 @@ export function crearSala(opciones = {}) {
   const colisiones = colisionesLocales.map(cajaAMundo);
 
   grupo.updateMatrixWorld(true);
+  const cajaAlta = ([x0, z0, x1, z1]) => new THREE.Box3(new THREE.Vector3(x0, origen.y, z0), new THREE.Vector3(x1, origen.y + 1.92, z1));
+  const cajas = [
+    ...maquinas.map(m => ({ maquina: m, caja: cajaAlta(cajaAMundo(m.huella)) })),
+    ...decorado.extras.map((e, i) => ({ extra: null, i, caja: cajaAlta(cajaAMundo(decorado.colisiones[i])) })),
+  ];
   const centroPantalla = m => { m.pantalla.updateMatrixWorld(true); return m.pantalla.getWorldPosition(new THREE.Vector3()); };
   const normalPantalla = m => new THREE.Vector3(0, 0, 1).applyQuaternion(m.pantalla.getWorldQuaternion(new THREE.Quaternion())).normalize();
 
@@ -741,6 +778,10 @@ export function crearSala(opciones = {}) {
       run: () => { alUsar?.(m); },
     };
   });
+  // lo que no es una máquina pero también se usa (la lata, la pinza)
+  const extras = decorado.extras.map(e => { const p = aMundo(e.x, 0, e.z); return { ...e, x: p.x, z: p.z }; });
+  for (const c of cajas) if (c.i !== undefined) c.extra = extras[c.i];
+  const masCercano = (lista, x, z) => { let mejor = null, md = Infinity; for (const it of lista) { const d = Math.hypot(it.x - x, it.z - z); if (d < it.r && d < md) { md = d; mejor = it; } } return mejor; };
 
   /* ----- partida en curso */
   let activa = null;
@@ -797,9 +838,18 @@ export function crearSala(opciones = {}) {
 
   /** La máquina más cercana a (x, z) dentro de su radio de uso, o null. */
   function cercana(x, z) {
-    let mejor = null, md = Infinity;
-    interacciones.forEach((it, i) => { const d = Math.hypot(it.x - x, it.z - z); if (d < it.r && d < md) { md = d; mejor = maquinas[i]; } });
-    return mejor;
+    const it = masCercano(interacciones, x, z);
+    return it ? maquinas.find(m => m.id === it.maquina) : null;
+  }
+  /** La lata o la pinza, si está al alcance: { id, label, run() } o null. */
+  const extraCercano = (x, z) => masCercano(extras, x, z);
+
+  /** Qué hay bajo un rayo del mundo (THREE.Ray): { maquina } | { extra } | null. Para hacer clic o tocar. */
+  function enRayo(rayo, alcance = 4) {
+    let mejor = null, md = alcance;
+    const p = new THREE.Vector3();
+    for (const c of cajas) if (rayo.intersectBox(c.caja, p)) { const d = p.distanceTo(rayo.origin); if (d < md) { md = d; mejor = c; } }
+    return mejor && { maquina: mejor.maquina, extra: mejor.extra };
   }
 
   function animarMandos(m, dt) {
@@ -816,22 +866,41 @@ export function crearSala(opciones = {}) {
     }
   }
 
+  // el centro de cada pantalla en el mundo: solo se recalcula si alguien mueve la sala
+  const matrizVista = new THREE.Matrix4();
+  function centros() {
+    if (matrizVista.equals(grupo.matrixWorld) && maquinas[0]?.centro) return;
+    matrizVista.copy(grupo.matrixWorld);
+    for (const m of maquinas) m.centro = centroPantalla(m);
+  }
+  /** 1 dentro de la sala, 0.5 mirando desde delante de la puerta, 0 si las paredes la tapan. */
+  function presencia(ojo) {
+    const dx = ojo.x - origen.x, dz = ojo.z - origen.z, c = Math.cos(giro), s = Math.sin(giro);
+    const x = Math.abs(dx * c - dz * s), z = dx * s + dz * c;
+    if (x < W + 0.4 && z > -D - 0.4 && z < D + 0.4) return 1;
+    return z >= D && z < D + 5 && x < W + 0.5 ? 0.5 : 0;
+  }
+
   /** Cada fotograma. `camara` sirve para no refrescar las pantallas que no se ven. */
   function actualizar(dt, camara) {
     if (!(dt > 0)) dt = 0;
     dt = Math.min(dt, 0.1);
     t += dt;
-    let cerca = true;
+    let ritmo = 1;
     if (camara) {
-      camara.updateMatrixWorld();
-      pv.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(pv);
-      const ojo = camara.getWorldPosition(tmp);
-      cerca = Math.hypot(ojo.x - origen.x, ojo.z - origen.z) < Math.max(ancho, fondo) * 1.2;
+      ritmo = presencia(camara.getWorldPosition(tmp));
+      if (ritmo) {
+        pv.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse);
+        frustum.setFromProjectionMatrix(pv);
+        centros();
+      }
     }
-    const oculto = typeof document !== 'undefined' && document.hidden;
+    if (typeof document !== 'undefined' && document.hidden) ritmo = 0;
+    if (ritmo) decorado.actualizar(dt);
     for (const m of maquinas) {
-      m.matPantalla.uniforms.tiempo.value = t;
+      const u = m.matPantalla.uniforms, k = m === activa ? 0.15 : 1;
+      u.tiempo.value = t;
+      if (u.reflejo.value !== k) { u.reflejo.value += (k - u.reflejo.value) * Math.min(1, dt * 5); if (Math.abs(k - u.reflejo.value) < 0.004) u.reflejo.value = k; }
       if (m === activa) {
         m.juego.update(dt);
         m.textura.needsUpdate = true;
@@ -839,12 +908,11 @@ export function crearSala(opciones = {}) {
         continue;
       }
       if (m.palancaX || m.palancaY || m.pulsados.size) animarMandos(m, dt);
-      if (!cerca || oculto) continue;
-      if (camara && !frustum.containsPoint(centroPantalla(m))) continue;
-      m.acumulado += dt;
+      if (!ritmo || (camara && !frustum.containsPoint(m.centro))) continue;
+      m.acumulado += dt * ritmo;
       const espera = ESPERA[calidad] || ESPERA.alta;
       if (m.acumulado >= espera) {
-        let pasos = Math.min(3, Math.round(m.acumulado / 0.05) || 1);
+        let pasos = Math.min(3, Math.round(m.acumulado / ritmo / 0.05) || 1);
         while (pasos-- > 0) m.juego.update(0.05);
         m.acumulado = 0;
         m.textura.needsUpdate = true;
@@ -854,20 +922,22 @@ export function crearSala(opciones = {}) {
   }
 
   // repintar textos cuando lleguen las fuentes
-  if (document.fonts?.ready) document.fonts.ready.then(() => { for (const m of maquinas) m.redibujar(); pintarNeon(lienzoNeon); texNeon.needsUpdate = true; refrescarSalon(); }).catch(() => {});
+  if (document.fonts?.ready) document.fonts.ready.then(() => { for (const m of maquinas) m.redibujar(); decorado.redibujar(); rotuloPuerta?.(); pintarNeon(lienzoNeon); texNeon.needsUpdate = true; refrescarSalon(); }).catch(() => {});
 
   function dispose() {
     soltar();
     window.removeEventListener('recreativas:record', alRecord);
     for (const m of maquinas) m.juego.dispose();
+    decorado.dispose();
     for (const d of new Set(disponer)) { try { d.dispose?.(); } catch {} }
     grupo.removeFromParent();
   }
 
   return {
-    grupo, maquinas, colisiones, interacciones,
+    grupo, maquinas, colisiones, interacciones, extras,
     get activa() { return activa; },
-    jugar, soltar, input, vista, cercana, actualizar, dispose,
+    get peluches() { return decorado.peluches; },
+    jugar, soltar, input, vista, cercana, extraCercano, enRayo, actualizar, dispose,
     setCalidad(c) { calidad = c; },
     setSonido(on) { for (const m of maquinas) m.juego.setSound(on); },
     refrescarSalon,
