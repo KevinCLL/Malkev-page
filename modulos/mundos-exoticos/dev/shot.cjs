@@ -58,7 +58,7 @@ const server = http.createServer((req, res) => {
     const bad = (info.errors && info.errors.length) || glsl.length || logs.some(l => l.startsWith('[pageerror]') || l.startsWith('[timeout]'));
     if (bad) failed = true;
     console.log(`\n== ${name}  (${Date.now() - t0} ms) ${bad ? '❌' : '✅'}`);
-    if (m) console.log(`   ${m.nombre} · ${m.tipoNombre} · civ ${m.civilizacion?.nivel} · lunas ${m.lunas.length} · anillos ${m.anillos} · ${m.temperatura}°C · draw ${info.info.drawCalls} · tris ${info.info.triangles} · render ${info.info.renderMs} ms · glError ${info.info.glError}`);
+    if (m) console.log(`   ${m.nombre} · ${m.tipoNombre} · civ ${m.civilizacion?.nivel} · lunas ${m.lunas.length} · anillos ${m.anillos} · ${m.temperatura}°C · draw ${info.info.drawCalls} · tris ${info.info.triangles} · render ${info.info.renderMs} ms · glError ${info.info.glError}${info.info.disposed ? ` · tras dispose quedan ${info.info.geomsAfter} geometrías y ${info.info.texsAfter} texturas (lo normal: las del banco)` : ''}`);
     for (const e of info.errors || []) console.log('   ERROR ' + e);
     for (const l of logs) console.log('   ' + l);
     console.log('   -> ' + path.join(out, name));

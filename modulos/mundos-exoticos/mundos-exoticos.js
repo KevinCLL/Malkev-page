@@ -7,6 +7,8 @@
 //   EXOTIC_TYPES                   -> catálogo { id: { id, nombre, familia, peso } }
 //   PLANET_TYPES                   -> alias de EXOTIC_TYPES
 //   pickExoticType(seed)           -> id del tipo que tocaría a esa semilla
+//   gravedadEn(meta, dir, t?)      -> { g, direccion, zona } gravedad local (para saltar, volar o aterrizar)
+// Además, el handle trae handle.gravedad (capa visible de zonas gravitatorias): mostrar(true|false), zonas, posicion(i).
 // Todo es determinista: la misma semilla (y el mismo opts.tipo) da siempre el mismo mundo.
 
 import * as THREE from 'three';
@@ -192,6 +194,94 @@ const ANOMALIAS_GRAV = [
   'Corredores gravitatorios que unen la superficie con sus lunas; algo los usa.',
 ];
 
+// Zonas gravitatorias: regiones de la superficie donde la gravedad se comporta de otra manera.
+export const CLASES_GRAVEDAD = {
+  densa:     { nombre: 'Zona densa', plural: 'densas', color: 0xff9a5c, sitios: ['Sima', 'Pozo', 'Yunque', 'Cuenca'] },
+  ligera:    { nombre: 'Zona ligera', plural: 'ligeras', color: 0x7fd8ff, sitios: ['Claro', 'Meseta', 'Balcón', 'Colchón'] },
+  invertida: { nombre: 'Gravedad invertida', plural: 'invertidas', color: 0xff7ad9, sitios: ['Techo', 'Envés', 'Cielo bajo', 'Cascada'] },
+  oscilante: { nombre: 'Zona que respira', plural: 'que respiran', color: 0xb59cff, sitios: ['Columpio', 'Pulmón', 'Marea', 'Vaivén'] },
+  remolino:  { nombre: 'Remolino gravitatorio', plural: 'en remolino', color: 0x8ff0c8, sitios: ['Caracola', 'Remolino', 'Rosca', 'Sumidero'] },
+  corredor:  { nombre: 'Corredor a una luna', plural: 'corredores', color: 0xffe08a, sitios: ['Escalera', 'Ascensor', 'Cuerda', 'Puente'] },
+};
+const TEXTO_GRAVEDAD = {
+  densa: ['Todo pesa {x} veces más: cuesta levantar los brazos y las siestas son profundísimas.', 'Las piedras se hunden solas y las conversaciones se vuelven serias.', 'Aquí hasta las sombras parecen apoyarse en el suelo.'],
+  ligera: ['Un salto dura lo que una canción corta.', 'Lanzas un dado y te da tiempo a leer un capítulo antes de saber el resultado.', 'El polvo tarda una tarde entera en volver a posarse.'],
+  invertida: ['La lluvia cae hacia arriba y conviene atarse las botas al suelo.', 'El techo de la tienda de campaña hace de suelo; el café, de problema.', 'Las hojas caen hacia el cielo y forman nubes de otoño.'],
+  oscilante: ['La gravedad sube y baja cada {min} minutos, como si el planeta respirara.', 'Con un poco de ritmo se cruza el valle en tres saltos: hay que salir justo en la bajada.'],
+  remolino: ['Las cosas caen de lado, en espiral; un barquito de papel tarda años en llegar al centro.', 'Los péndulos bailan y las fichas de dominó caen en círculo.'],
+  corredor: ['Una columna de ingravidez une la superficie con {luna}: se sube flotando en {min} minutos.', 'Si te sueltas aquí, acabas en {luna}. Mejor llevar merienda.'],
+};
+function zonasGravitatorias(rng, meta, T) {
+  const base = meta.gravedad;
+  const extra = T.familia === 'extremo' ? 1.5 : 0;
+  const n = Array.isArray(T.zonasGravedad) ? T.zonasGravedad.length : Math.round(Math.min(7, rng.weighted([[0, 7], [2, 18], [3, 30], [4, 25], [5, 13], [6, 7]]) * (1 + extra * 0.2)));
+  const pesos = [['densa', 24], ['ligera', 26], ['invertida', 16], ['oscilante', 14], ['remolino', 12], ['corredor', meta.lunas.length ? 14 : 0]];
+  const zonas = [], dirs = [], lunasUsadas = new Set();
+  for (let i = 0; i < n; i++) {
+    let clase = T.zonasGravedad?.[i] ?? rng.weighted(pesos);
+    let luna = null;
+    if (clase === 'corredor') {
+      const libres = meta.lunas.map((_, k) => k).filter(k => !lunasUsadas.has(k));
+      if (libres.length) { luna = libres[Math.min(libres.length - 1, Math.floor(rng() * Math.min(3, libres.length)))]; lunasUsadas.add(luna); } else clase = 'ligera';
+    }
+    // separadas entre sí para que no se pisen
+    let d = rng.dir(), mejor = -1;
+    for (let k = 0; k < 9; k++) {
+      const c = rng.dir(); c[1] *= 0.85; const m = Math.hypot(...c); const u = c.map(v => v / m);
+      const sep = dirs.length ? Math.min(...dirs.map(o => Math.acos(Math.max(-1, Math.min(1, o[0] * u[0] + o[1] * u[1] + o[2] * u[2]))))) : 3;
+      if (sep > mejor) { mejor = sep; d = u; }
+    }
+    dirs.push(d);
+    const f = { densa: rng.range(1.5, 2.8), ligera: rng.range(0.08, 0.45), invertida: -rng.range(0.1, 0.6), oscilante: 1, remolino: rng.range(0.5, 0.9), corredor: 0.02 }[clase];
+    const min = rng.int(3, 44), C = CLASES_GRAVEDAD[clase];
+    const z = {
+      clase, claseNombre: C.nombre, color: C.color,
+      nombre: clase === 'corredor' ? `${rng.pick(C.sitios)} de ${meta.lunas[luna].nombre}` : `${rng.pick(C.sitios)} de ${makeWord(rng, 2, 2)}`,
+      dir: d.map(v => +v.toFixed(4)), lat: +(Math.asin(d[1]) * 180 / Math.PI).toFixed(1), lon: +(Math.atan2(d[2], d[0]) * 180 / Math.PI).toFixed(1),
+      radioGrados: +(clase === 'corredor' ? rng.range(6, 11) : rng.range(13, 30)).toFixed(1),
+      g: +(base * f).toFixed(2),
+      descripcion: fill(rng.pick(TEXTO_GRAVEDAD[clase]), { x: f.toFixed(1).replace('.', ','), min, luna: luna !== null ? meta.lunas[luna].nombre : '' }),
+    };
+    if (clase === 'oscilante') { z.amplitud = +(base * rng.range(0.3, 0.75)).toFixed(2); z.periodoMin = min; }
+    if (clase === 'remolino') z.giro = rng.sign();
+    if (luna !== null) { z.luna = luna; z.minutos = min; }
+    zonas.push(z);
+  }
+  return zonas;
+}
+function resumenGravedad(zonas) {
+  if (!zonas.length) return 'Gravedad estable y aburrida, gracias a los dioses.';
+  const n = {}; for (const z of zonas) n[z.clase] = (n[z.clase] || 0) + 1;
+  const una = { densa: 'una densa', ligera: 'una ligera', invertida: 'una invertida', oscilante: 'una que respira', remolino: 'un remolino', corredor: 'un corredor a una luna' };
+  const partes = Object.entries(n).map(([k, v]) => v === 1 ? una[k] : k === 'remolino' ? `${v} remolinos` : k === 'corredor' ? `${v} corredores a sus lunas` : `${v} ${CLASES_GRAVEDAD[k].plural}`);
+  const lista = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1] : partes[0];
+  return `${zonas.length} zonas: ${lista}.`;
+}
+/**
+ * Gravedad local. dir = dirección unitaria [x,y,z] o Vector3 en el sistema local del suelo (el de handle.mesh/root, que gira con el día).
+ * t = segundos (para las zonas que respiran). Devuelve { g, lateral:[x,y,z], zona, peso }: g < 0 tira hacia el cielo.
+ */
+export function gravedadEn(meta, dir, t = 0) {
+  const x = dir.x ?? dir[0], y = dir.y ?? dir[1], z = dir.z ?? dir[2], m = Math.hypot(x, y, z) || 1;
+  const n = [x / m, y / m, z / m];
+  let g = meta.gravedad, zona = null, peso = 0; const lateral = [0, 0, 0];
+  for (const Z of meta.zonasGravitatorias || []) {
+    const c = Math.max(-1, Math.min(1, n[0] * Z.dir[0] + n[1] * Z.dir[1] + n[2] * Z.dir[2]));
+    const a = Math.acos(c) / (Z.radioGrados * Math.PI / 180), w = Math.exp(-1.4 * a * a);
+    const gz = Z.clase === 'oscilante' ? Z.g + Z.amplitud * Math.sin(t / (Z.periodoMin * 60) * Math.PI * 2) : Z.g;
+    g += (gz - g) * w;
+    if (Z.clase === 'remolino') { // empuja en círculo alrededor del centro
+      const f = w * Math.min(1, a * 1.5) * meta.gravedad * 0.6 * Z.giro;
+      lateral[0] += (Z.dir[1] * n[2] - Z.dir[2] * n[1]) * f; lateral[1] += (Z.dir[2] * n[0] - Z.dir[0] * n[2]) * f; lateral[2] += (Z.dir[0] * n[1] - Z.dir[1] * n[0]) * f;
+    }
+    if (w > peso) { peso = w; zona = Z; }
+  }
+  return { g: +g.toFixed(3), lateral, zona: peso > 0.2 ? zona : null, peso };
+}
+function etiquetaGravedad(g) {
+  return g < 0.12 ? 'Casi ingrávido' : g < 0.45 ? 'Ligera' : g < 0.8 ? 'Suave' : g < 1.25 ? 'Terrestre' : g < 2 ? 'Intensa' : g < 3.2 ? 'Aplastante' : 'Extrema';
+}
+
 /* ------------------------------------------------------------------ */
 /*  Especificación pura                                                 */
 /* ------------------------------------------------------------------ */
@@ -368,12 +458,17 @@ export function planetSpec(seedIn, opts = {}) {
   lore.push(fill(rng.pick(tm.leyendas?.length && rng.chance(0.6) ? tm.leyendas : LEYENDAS), vars));
   if (rng.chance(0.55)) lore.push(rng.pick(CONSEJOS));
 
+  const rRel = radioKm / 6371, masaTierras = gravedad * rRel * rRel;
   const meta = {
-    seed, nombre, designacion, sector, tipo: tipoId, tipoNombre: T.nombre, familia: T.familia || 'exótico', exotico: true,
-    radioKm, gravedad, temperatura, duracionDia: acopladoMarea ? null : duracionDia, atmosfera, habitabilidad, estado,
-    civilizacion, anomaliaGravitatoria, acopladoMarea,
-    lunas: [], anillos: false, lore: lore.join(' '), loreFrases: lore,
-    extras: tm.extras || {},
+    seed, nombre, designacion, sector, tipo: tipoId, tipoNombre: T.nombre, origen: 'registrado', familia: T.familia || 'cosmico', exotico: true,
+    radioKm, densidad: +(gravedad * 5.514 / rRel).toFixed(2), masaTierras: +masaTierras.toFixed(masaTierras > 50 ? 0 : 2),
+    gravedad, gravedadDesc: etiquetaGravedad(gravedad), velocidadEscape: +(11.19 * Math.sqrt(gravedad * rRel)).toFixed(1),
+    temperatura, duracionDia: acopladoMarea ? null : duracionDia,
+    duracionDiaTexto: acopladoMarea ? 'Eterno (acoplado por marea)' : duracionDia >= 72 ? `${(duracionDia / 24).toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : `${duracionDia.toLocaleString('es-ES')} h`,
+    atmosfera, habitabilidad, estado,
+    civilizacion, anomaliaGravitatoria, zonasGravitatorias: [], acopladoMarea,
+    lunas: [], anillos: false, lore: lore.join(' '), loreFrases: lore, etiquetas: [],
+    extras: tm.extras || {}, contexto: null,
   };
   meta.superficie = normalizarSuperficie(tm.superficie, meta, T, makeRng(seed, 'superficie:' + tipoId));
   if (opts.contexto !== undefined) meta.contexto = opts.contexto;
@@ -418,14 +513,41 @@ export function planetSpec(seedIn, opts = {}) {
     dist += vrng.range(0.35, nLunas > 6 ? 0.6 : 1.0) + r * 2;
     const periodo = +(Math.pow(dist, 1.5) * vrng.range(5, 8)).toFixed(1);
     const mh = vrng();
-    visual.moons.push({
+    const luna = {
       nombre: ln, tipo: lt, radio: r, distancia: +dist.toFixed(2), periodo,
       inclinacion: vrng.range(-0.4, 0.4) * (vrng.chance(0.1) ? 3 : 1), fase: vrng.range(0, Math.PI * 2),
       retro: vrng.chance(0.12), hue: mh, seedOffset: [vrng.range(-50, 50), vrng.range(-50, 50), vrng.range(-50, 50)],
+    };
+    // Rasgos propios (con su rng, para no mover el resto): forma irregular, anillo, compañera, colonia
+    const lr = makeRng(seed, 'luna:' + i);
+    luna.irregular = r < 0.075 && lr.chance(0.7) ? +lr.range(0.16, 0.34).toFixed(2) : 0;
+    luna.anillo = r > 0.085 && lr.chance(0.13) ? { inner: +lr.range(1.45, 1.7).toFixed(2), outer: +lr.range(2.1, 2.7).toFixed(2), hue: lr(), tilt: lr.range(-0.6, 0.6) } : null;
+    luna.companera = !luna.anillo && r > 0.07 && lr.chance(0.1) ? { radio: +(r * lr.range(0.22, 0.4)).toFixed(3), distancia: +(r * lr.range(2.1, 2.9)).toFixed(3), vel: lr.range(0.5, 1.1) * lr.sign() } : null;
+    luna.colonia = civNivel >= 3 && lt !== 'metalica' && lr.chance(civNivel === 3 ? 0.25 : civNivel === 4 ? 0.55 : 0.8) ? civNivel - 2 : 0;
+    visual.moons.push(luna);
+    const rasgos = [];
+    if (luna.irregular) rasgos.push('irregular');
+    if (luna.anillo) rasgos.push('con anillo');
+    if (luna.companera) rasgos.push('con luna propia');
+    if (luna.colonia) rasgos.push('habitada');
+    meta.lunas.push({
+      nombre: ln, tipo: lt, tipoNombre: (LUNA_TIPOS[lt] || { nombre: 'Luna' }).nombre, radioKm: Math.round(radioKm * r),
+      periodoDias: +(periodo * 1.7).toFixed(1), distanciaRadios: +dist.toFixed(2), retrograda: luna.retro, rasgos,
     });
-    meta.lunas.push({ nombre: ln, tipo: lt, tipoNombre: (LUNA_TIPOS[lt] || { nombre: 'Luna' }).nombre, radioKm: Math.round(radioKm * r), periodoDias: +(periodo * 1.7).toFixed(1) });
   }
   visual.tipoId = tipoId;
+
+  meta.zonasGravitatorias = zonasGravitatorias(makeRng(seed, 'gravedad:' + tipoId), meta, T);
+  meta.anomaliaGravitatoria = resumenGravedad(meta.zonasGravitatorias);
+  const E = meta.etiquetas;
+  E.push(T.nombre);
+  if (masaTierras > 2 && masaTierras < 10) E.push('Supertierra');
+  if (masaTierras < 0.05) E.push('Mundo enano');
+  if (acopladoMarea) E.push('Acoplado por marea');
+  if (meta.anillos) E.push('Con anillos');
+  if (nLunas >= 6) E.push('Muchas lunas');
+  if (civNivel >= 2) E.push(`Civilización ${CIVILIZACIONES[civNivel].nombre.toLowerCase()}`);
+  if (meta.zonasGravitatorias.some(z => z.clase === 'invertida')) E.push('Gravedad invertida');
   return { meta, visual };
 }
 
@@ -638,44 +760,95 @@ void main(){
 
 const MOON_FRAG = /* glsl */`
 uniform int uKind;uniform float uHue;uniform vec3 uSeedOffset;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
+uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;uniform float uRadioL;
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${NOISE_GLSL}
+${UTIL_GLSL}
+// cráteres a una escala: hueco hundido con borde levantado (0 = llano)
+float crater(vec3 p,float densidad){
+  vec3 v=voronoi(p);if(v.z>densidad)return 0.0;
+  float r=0.16+0.3*fract(v.z*17.3);float d=v.x/r;
+  return (smoothstep(1.0,0.35,d)*-1.0+exp(-(d-1.05)*(d-1.05)*26.0)*0.55)*r;
+}
 void main(){
-  vec3 n=normalize(vObj);vec3 p=n*2.2+uSeedOffset;
+  vec3 n=normalize(vObj);vec3 p=n*2.2*uFrec+uSeedOffset;
+  float cerca=mxDetalle(n,9.0);
   float h=fbm(p,4)*0.5+0.5;
-  vec3 v=voronoi(p*2.0);float crater=smoothstep(0.25,0.05,v.x)*0.25;
-  vec3 c;vec3 emis=vec3(0.0);float spec=0.0;
-  if(uKind==0){c=mix(vec3(0.22,0.2,0.21),vec3(0.62,0.58,0.56),h)-crater;}
-  else if(uKind==1){c=mix(vec3(0.55,0.68,0.8),vec3(0.95,0.97,1.0),h);c=mix(c,vec3(0.35,0.5,0.7),pow(1.0-abs(snoise(p*3.0)),12.0));spec=0.4;}
-  else if(uKind==2){c=mix(vec3(0.08,0.05,0.05),vec3(0.25,0.2,0.18),h);float r=pow(1.0-abs(snoise(p*2.5)),10.0);emis=vec3(1.0,0.35,0.05)*r*1.4*(0.8+0.2*sin(uTime+h*10.0));}
-  else if(uKind==3){c=hsv2rgb(vec3(fract(uHue+v.z*0.15),0.45,0.75))*(0.6+0.6*smoothstep(0.0,0.6,v.y-v.x));spec=1.0;emis=hsv2rgb(vec3(uHue,0.6,0.5))*smoothstep(0.08,0.0,v.y-v.x)*0.6;}
-  else if(uKind==4){c=hsv2rgb(vec3(0.72+uHue*0.15,0.45,0.25+0.45*h))-crater*0.6;emis=vec3(0.6,0.3,1.0)*pow(1.0-abs(snoise(p*4.0)),16.0)*0.6;}
-  else if(uKind==5){vec3 a=abs(n);float panel=step(0.96,fract(n.x*8.0))+step(0.96,fract(n.y*8.0))+step(0.96,fract(n.z*8.0));c=vec3(0.45,0.47,0.52)*(0.8+0.2*hash13(floor(n*8.0)))-panel*0.15;spec=1.0;emis=vec3(0.4,0.9,1.0)*step(0.985,hash13(floor(n*24.0)))*(0.6+0.4*sin(uTime*3.0+n.x*20.0));emis+=vec3(0.5,0.8,1.0)*smoothstep(0.03,0.0,abs(n.y))*0.8;}
-  else {c=h<0.55?mix(vec3(0.03,0.12,0.3),vec3(0.1,0.35,0.55),h/0.55):mix(vec3(0.3,0.45,0.3),vec3(0.8,0.8,0.75),(h-0.55)/0.45);spec=h<0.55?1.0:0.0;}
-  vec3 N=normalize(vWorldN);vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
-  float d=max(dot(N,L),0.0);
-  vec3 lit=c*(d*1.1*uLightColor+0.02)+uLightColor*pow(max(dot(N,normalize(L+V)),0.0),40.0)*spec*0.4*step(0.0,dot(N,L));
-  lit+=emis*(0.5+0.5*(1.0-d));
+  float rel=h*0.5;float cr=0.0;
+  vec3 c=vec3(0.5);vec3 emis=vec3(0.0);float spec=0.0;float k=0.16;
+  if(uKind==0||uKind==4){cr=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*mxDetalle(n,5.0)+crater(p*4.6+9.1,0.5)*0.28*cerca;rel+=cr;}
+  if(uKind==0){
+    float mar=smoothstep(0.42,0.62,fbm(p*0.6+11.0,3)*0.5+0.5);
+    c=mix(vec3(0.44,0.41,0.39),vec3(0.2,0.19,0.21),mar)*(0.75+0.5*h);c=mix(c,c*vec3(1.12,0.98,0.88),fract(uHue*7.0));
+    c+=vec3(0.2)*smoothstep(0.05,0.2,cr);
+  }else if(uKind==1){
+    float g1=snoise(p*0.85+0.6*snoise(p*0.45)),g2=snoise(p*1.9+5.0+0.4*snoise(p*0.9));
+    float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*mxDetalle(n,5.0);float surco=smoothstep(0.22,0.0,abs(g1))+smoothstep(0.2,0.0,abs(g2))*0.5;
+    c=mix(vec3(0.5,0.62,0.74),vec3(0.86,0.9,0.95),smoothstep(0.3,0.7,h));c=mix(c,mix(vec3(0.3,0.42,0.62),vec3(0.62,0.38,0.3),step(0.6,fract(uHue*3.0))),clamp(grieta,0.0,1.0)*0.75);
+    rel+=crater(p*1.3+2.0,0.28)*0.6-surco*0.1;spec=0.55;k=0.12;
+  }else if(uKind==2){
+    c=mix(vec3(0.05,0.035,0.04),vec3(0.22,0.17,0.15),h);float r=1.0-abs(snoise(p*0.85+snoise(p*0.5)*0.5));float rio=smoothstep(0.9,1.0,r)*smoothstep(0.35,0.6,h+0.1);
+    float caldera=1.0-smoothstep(0.0,0.22,voronoi(p*0.55).x);
+    emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));rel+=crater(p*1.6,0.4)*0.8;
+  }else if(uKind==3){
+    vec3 v=voronoi(p*1.5);float ar=smoothstep(0.0,0.06,v.y-v.x);
+    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);rel=v.z*0.5+(v.x)*0.9;k=0.5;spec=1.3;
+    emis=hsv2rgb(vec3(uHue,0.55,1.0))*(1.0-ar)*0.55;
+  }else if(uKind==4){
+    c=hsv2rgb(vec3(0.72+uHue*0.15,0.42,0.16+0.3*h));float v=smoothstep(0.92,1.0,1.0-abs(snoise(p*1.4+snoise(p*0.6))));
+    emis=hsv2rgb(vec3(0.74+uHue*0.16,0.55,1.0))*v*(0.7+0.3*sin(uTime*0.5+h*8.0));
+  }else if(uKind==5){
+    // luna artificial: placas hexagonales, muelles y luces de trabajo
+    vec3 v=voronoi(n*7.0+uSeedOffset);float jun=smoothstep(0.03,0.08,v.y-v.x);vec3 q=voronoi(n*19.0+uSeedOffset);
+    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.6+0.4*jun)*(0.85+0.15*q.z);rel=v.z*0.1+jun*0.1;k=0.2;spec=1.1;
+    emis=mix(vec3(1.0,0.72,0.38),vec3(0.45,0.85,1.0),step(0.5,fract(uHue*5.0)))*(smoothstep(0.16,0.05,q.x)*step(0.72,q.z)*1.4+(1.0-jun)*step(0.7,v.z)*0.7);
+  }else{
+    float m=h+0.12*snoise(p*3.0)*cerca;float t=smoothstep(0.55,0.57,m);
+    c=mix(mix(vec3(0.02,0.08,0.22),vec3(0.06,0.3,0.42),smoothstep(0.3,0.56,m)),mix(vec3(0.24,0.3,0.16),vec3(0.55,0.5,0.4),smoothstep(0.57,0.8,m)),t);
+    spec=1.2*(1.0-t);rel=t*(m-0.55)*1.5;float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);rel+=nub*0.05;spec*=1.0-nub;
+  }
+  vec3 N0=normalize(vWorldN);vec3 Nv=mxRelieve(normalize(vNormalV),vViewPos/max(uPlaneta.w*uRadioL,1e-6),rel*k,mix(0.25,1.0,cerca));vec3 N=normalize((vec4(Nv,0.0)*viewMatrix).xyz);
+  vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
+  float d0=dot(N0,L);float d=max(dot(N,L),0.0)*smoothstep(-0.05,0.12,d0);
+  // eclipse: el planeta tapa la estrella (penumbra cobriza)
+  vec3 aP=uPlaneta.xyz-vWorldPos;float b=dot(aP,L);float lejos=length(aP-L*b)/uPlaneta.w;
+  float ecl=step(0.0,b)*(1.0-smoothstep(0.86,1.08,lejos));
+  vec3 luz=uLightColor*mix(vec3(1.0),vec3(0.16,0.05,0.03),ecl);
+  vec3 lit=c*(d*1.15*luz+0.012);
+  lit+=luz*pow(max(dot(N,normalize(L+V)),0.0),46.0)*spec*0.45*step(0.0,d0)*(1.0-ecl);
+  // luz que devuelve el planeta sobre la cara que lo mira
+  lit+=c*uBrilloPlaneta*max(dot(N,normalize(aP)),0.0)*0.16;
+  lit+=emis*(0.35+0.65*(1.0-smoothstep(-0.1,0.5,d0)));
+  if(uColonia>0.5){
+    vec3 w=voronoi(n*13.0+uSeedOffset);vec3 z=voronoi(n*31.0+uSeedOffset);
+    float zona=smoothstep(0.1,0.5,snoise(n*1.8+uSeedOffset*0.3)+0.12*uColonia);
+    float lu=smoothstep(0.17,0.04,w.x)*step(0.35,w.z)*1.5+smoothstep(0.2,0.06,z.x)*step(0.55,z.z)*0.8+smoothstep(0.05,0.0,w.y-w.x)*0.25;
+    lit+=uCivColor*lu*zona*(1.0-smoothstep(-0.12,0.16,d0))*mix(0.25,1.7,mxDetalle(n,16.0));
+  }
   gl_FragColor=vec4(lit,1.0);
   #include <colorspace_fragment>
 }`;
 const MOON_KIND = { rocosa: 0, helada: 1, volcanica: 2, cristal: 3, exotica: 4, metalica: 5, oceano: 6 };
 
-// Civilización orbital: satélites parpadeantes
+// Civilización orbital: constelaciones de satélites en planos ordenados, estaciones y tráfico de lanzaderas
 const SAT_VERT = /* glsl */`
-attribute float aPhase;attribute float aSpeed;attribute vec3 aAxis;uniform float uTime;uniform float uSize;varying float vBlink;
-vec3 rot(vec3 v,vec3 k,float a){return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.0-cos(a));}
+attribute vec4 aOrb;attribute vec3 aU;attribute vec3 aV;attribute float aTam;uniform float uTime;uniform float uPx;uniform vec3 uLightDir;varying float vA;varying float vK;
 void main(){
-  vec3 p=rot(position,normalize(aAxis),uTime*aSpeed);
-  vBlink=0.45+0.55*step(0.5,fract(uTime*0.7+aPhase));
+  float a=aOrb.x+uTime*aOrb.y;vec3 p=(aU*cos(a)+aV*sin(a))*aOrb.z;
+  if(aOrb.w>1.5){float s=fract(aOrb.x*0.159+uTime*aOrb.y*0.35);p*=mix(0.985/aOrb.z*1.0,1.0,smoothstep(0.0,0.5,s)*(1.0-smoothstep(0.5,1.0,s)));}
   vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=uSize*(30.0/-mv.z);
+  vK=aOrb.w;vA=aOrb.w>0.5&&aOrb.w<1.5?1.0:0.55+0.45*step(0.35,fract(uTime*0.45+aOrb.x*3.7));
+  gl_PointSize=clamp(aTam*uPx*projectionMatrix[1][1]/-mv.z,1.6,26.0);
   gl_Position=projectionMatrix*mv;
 }`;
 const SAT_FRAG = /* glsl */`
-uniform vec3 uColor;varying float vBlink;
-void main(){vec2 d=gl_PointCoord-0.5;float a=smoothstep(0.5,0.0,length(d));gl_FragColor=vec4(uColor*vBlink*1.5,a);
-#include <colorspace_fragment>
+uniform vec3 uColor;varying float vA;varying float vK;
+void main(){
+  vec2 q=gl_PointCoord-0.5;float d=length(q);float nuc=smoothstep(0.22,0.05,d);float halo=pow(max(1.0-d*2.0,0.0),2.6);
+  float cruz=vK>0.5&&vK<1.5?(smoothstep(0.05,0.0,abs(q.y))*smoothstep(0.5,0.1,abs(q.x))):0.0;
+  float a=(nuc+halo*0.45+cruz*0.9)*vA;if(a<0.01)discard;
+  gl_FragColor=vec4(mix(uColor,vec3(1.0),nuc*0.5)*a*1.5,a);
+  #include <colorspace_fragment>
 }`;
 const HABRING_FRAG = /* glsl */`
 uniform vec3 uColor;uniform float uTime;uniform vec3 uLightDir;uniform vec3 uLightColor;varying vec2 vUv;varying vec3 vWorldN;
@@ -691,9 +864,128 @@ const HABRING_VERT = /* glsl */`
 varying vec2 vUv;varying vec3 vWorldN;
 void main(){vUv=uv;vWorldN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 
+// Capa de sombras: eclipses de las lunas y sombra de los anillos sobre el planeta (oscurece, no ilumina)
+const SOMBRA_FRAG = /* glsl */`
+uniform vec4 uLunas[4];uniform vec3 uLightDir;uniform vec3 uCentro;uniform float uRadio;
+uniform vec4 uAnillo;uniform vec3 uAnilloN;uniform float uAnilloFrec;
+varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
+float h1(float x){return fract(sin(x*127.1)*43758.5453);}
+float vn(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
+void main(){
+  vec3 N=normalize(vWorldN);vec3 L=normalize(uLightDir);float dia=smoothstep(-0.02,0.22,dot(N,L));if(dia<=0.001)discard;
+  float s=0.0;
+  for(int i=0;i<4;i++){
+    if(uLunas[i].w<=0.0)continue;
+    vec3 d=uLunas[i].xyz-vWorldPos;float b=dot(d,L);if(b<=0.0)continue;
+    float e=length(d-L*b),r=uLunas[i].w,pen=r*0.3+b*0.012;
+    s=max(s,1.0-smoothstep(r-pen,r+pen,e));
+  }
+  if(uAnillo.z>0.0){
+    float den=dot(L,uAnilloN);
+    if(abs(den)>0.015){
+      float k=dot(uCentro-vWorldPos,uAnilloN)/den;
+      if(k>0.0){float r=length(vWorldPos+L*k-uCentro)/uRadio;float t=(r-uAnillo.x)/(uAnillo.y-uAnillo.x);
+        if(t>0.0&&t<1.0){float d=vn(t*uAnilloFrec*0.6)*0.65+0.35;s=max(s,d*uAnillo.z*smoothstep(0.0,0.08,t)*smoothstep(1.0,0.9,t)*0.85);}}
+    }
+  }
+  if(s<=0.004)discard;
+  gl_FragColor=vec4(0.012,0.006,0.03,s*dia*0.78);
+  #include <colorspace_fragment>
+}`;
+
+// Capa de gravedad: una malla de meridianos y paralelos que se hunde en las zonas densas y se abomba en las ligeras,
+// con anillos de nivel alrededor de cada zona; partículas que caen, flotan o suben, y corredores a las lunas.
+const GRAV_CAMPO = /* glsl */`
+uniform vec4 uZ[NZ];uniform vec4 uZC[NZ];uniform vec4 uZX[NZ];uniform float uTime;
+float pesoZona(int i,vec3 n){float a=acos(clamp(dot(n,uZ[i].xyz),-1.0,1.0))/uZ[i].w;return exp(-1.4*a*a);}
+float ampZona(int i){return uZC[i].w*((uZX[i].x>0.5&&uZX[i].x<1.5)?0.35+0.65*sin(uTime*0.9+uZX[i].y):1.0);}
+`;
+const GRAV_VERT = /* glsl */`
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
+${GRAV_CAMPO}
+void main(){
+  vec3 n=normalize(position);float f=0.0;
+  for(int i=0;i<NZ;i++){if(uZ[i].w<=0.0)continue;f+=pesoZona(i,n)*ampZona(i);}
+  vObj=n;vec3 p=position*(1.0-clamp(f,-1.4,1.0)*0.04);
+  vWorldN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const GRAV_FRAG = /* glsl */`
+uniform float uVis;varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
+${GRAV_CAMPO}
+float reja(float x,float g){float w=max(fwidth(x),1e-5);if(w>0.45)return 0.0;float d=abs(fract(x-0.5)-0.5)/w;return (1.0-smoothstep(g,g+1.1,d))*(1.0-smoothstep(0.2,0.45,w));}
+void main(){
+  vec3 n=normalize(vObj);vec3 m=n;float pw=0.0,mx=0.0,an=0.0;vec3 tin=vec3(0.0);
+  for(int i=0;i<NZ;i++){
+    if(uZ[i].w<=0.0)continue;
+    float w=pesoZona(i,n);float amp=ampZona(i);
+    m+=(n-uZ[i].xyz)*amp*w*0.55;                       // densas: la malla se aprieta hacia el centro; ligeras: se abre
+    if(uZX[i].x>1.5){float g=w*1.9*uZX[i].z;vec3 k=uZ[i].xyz;m=m*cos(g)+cross(k,m)*sin(g)+k*dot(k,m)*(1.0-cos(g));}
+    tin+=uZC[i].rgb*w;pw+=w;
+    float a=acos(clamp(dot(n,uZ[i].xyz),-1.0,1.0))/uZ[i].w;
+    float an1=reja(a*4.0+uTime*0.22*sign(amp),0.5)*smoothstep(1.35,0.75,a);
+    an=max(an,an1);mx=max(mx,smoothstep(1.4,0.4,a));
+  }
+  m=normalize(m);
+  float lat=asin(clamp(m.y,-1.0,1.0))*(12.0/3.14159265);float lon=atan(m.z,m.x)*(12.0/3.14159265);
+  float ml=fwidth(lon)>1.0?0.0:reja(lon,0.0)*(1.0-smoothstep(0.93,0.985,abs(m.y)));
+  float malla=max(reja(lat,0.0),ml);
+  vec3 base=vec3(0.5,0.42,0.95);vec3 col=mix(base,tin/max(pw,1e-3),mx);
+  vec3 V=normalize(cameraPosition-vWorldPos);float fr=pow(1.0-abs(dot(normalize(vWorldN),V)),3.0);
+  float a=malla*mix(0.2,0.42,mx)+an*0.75+mx*0.07+fr*0.07;
+  gl_FragColor=vec4(col*a*1.2*uVis,1.0);
+  #include <colorspace_fragment>
+}`;
+const GRAV_P_VERT = /* glsl */`
+attribute vec3 aDir;attribute vec4 aRnd;attribute vec4 aCfg;attribute vec3 aColor;
+uniform float uTime;uniform float uPx;uniform float uR0;uniform float uVis;uniform vec3 uLunaL[4];varying vec3 vC;varying float vA;
+void main(){
+  vec3 e=normalize(cross(aDir,abs(aDir.y)>0.92?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0)));vec3 q=cross(aDir,e);
+  float cl=aCfg.x;float rad=aCfg.y;float gir=aCfg.z;
+  float ro=sqrt(aRnd.y);float az=aRnd.z*6.28318;float h=0.0;float vel=0.06+0.05*aRnd.w;float p=fract(uTime*vel+aRnd.x);float a=1.0;float tam=1.0;
+  vec3 pos;
+  if(cl<0.5){h=0.42*(1.0-p*p);ro*=mix(1.0,0.55,p);a=smoothstep(0.0,0.2,p)*smoothstep(1.0,0.85,p);tam=0.8+p*0.7;}
+  else if(cl<1.5){p=fract(uTime*vel*0.35+aRnd.x);h=0.05+0.3*p+0.03*sin(uTime*0.6+aRnd.w*20.0);az+=0.15*sin(uTime*0.23+aRnd.x*9.0);a=smoothstep(0.0,0.25,p)*smoothstep(1.0,0.6,p)*0.85;}
+  else if(cl<2.5){h=0.5*p*p;ro*=mix(0.7,1.05,p);a=smoothstep(0.0,0.12,p)*smoothstep(1.0,0.7,p);}
+  else if(cl<3.5){float w=sin(uTime*0.9+aCfg.w);h=(0.05+0.2*aRnd.x)*(1.15+0.85*w);a=0.75;}
+  else if(cl<4.5){ro=mix(1.05,0.05,p);az=aRnd.z*6.28318+gir*(p*p*9.0+uTime*0.12);h=0.26*(1.0-p)*(1.0-p)+0.015;a=smoothstep(0.0,0.15,p)*smoothstep(1.0,0.9,p);}
+  if(cl<4.5){
+    float an=ro*rad;vec3 d=normalize(aDir*cos(an)+(e*cos(az)+q*sin(az))*sin(an));pos=d*(uR0+h);
+  }else{
+    // corredor: sube en espiral amplia desde la superficie hasta la luna sin atravesar el planeta
+    int li=int(aCfg.w+0.5);vec3 M=li==0?uLunaL[0]:li==1?uLunaL[1]:li==2?uLunaL[2]:uLunaL[3];float dm=length(M);vec3 md=M/max(dm,1e-4);
+    p=fract(uTime*0.05*gir+aRnd.x);float c=clamp(dot(aDir,md),-0.9999,0.9999);float om=acos(c);float so=max(sin(om),1e-3);float sp=smoothstep(0.0,1.0,p);
+    vec3 d=normalize((sin((1.0-sp)*om)*aDir+sin(sp*om)*md)/so+vec3(1e-5));
+    vec3 u=normalize(cross(d,vec3(0.21,0.95,0.17)));vec3 v=cross(d,u);float w=(0.012+0.03*aRnd.y)*(0.5+sin(p*3.14159));float g=aRnd.z*6.28318+p*14.0;
+    pos=d*mix(uR0,dm,p*(0.55+0.45*p))+(u*cos(g)+v*sin(g))*w;a=smoothstep(0.0,0.06,p)*smoothstep(1.0,0.93,p);tam=0.9;
+  }
+  vec4 mv=modelViewMatrix*vec4(pos,1.0);
+  gl_PointSize=clamp(0.013*tam*uPx*projectionMatrix[1][1]/-mv.z,1.3,9.0);vC=aColor;vA=a*uVis;
+  gl_Position=projectionMatrix*mv;
+}`;
+const GRAV_P_FRAG = 'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-0.5);float a=smoothstep(0.5,0.0,d)*vA;if(a<0.01)discard;gl_FragColor=vec4(vC*a*1.7,1.0);\n#include <colorspace_fragment>\n}';
+const LINEA_FRAG = 'uniform vec3 uColor;uniform float uVis;void main(){gl_FragColor=vec4(uColor*uVis,1.0);\n#include <colorspace_fragment>\n}';
+const LINEA_VERT = 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+
 /* ------------------------------------------------------------------ */
 /*  Construcción                                                        */
 /* ------------------------------------------------------------------ */
+
+// Geometría de una luna: esfera, o patata si es pequeña (deformación suave y determinista)
+function geometriaLuna(m, detail) {
+  const g = new THREE.SphereGeometry(m.radio, Math.max(20, Math.round(detail.seg / 2.6)), Math.max(12, Math.round(detail.seg / 5.2)));
+  if (m.irregular) {
+    const p = g.attributes.position, [a, b, c] = m.seedOffset, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).divideScalar(m.radio);
+      const h = Math.sin(v.x * 2.1 + a) * Math.sin(v.y * 1.9 + b) + 0.6 * Math.sin(v.z * 3.3 + c) * Math.sin(v.x * 2.7 - b) + 0.35 * Math.sin(v.y * 5.1 + a) * Math.sin(v.z * 4.7 + b);
+      v.multiplyScalar(m.radio * (1 + m.irregular * h)); v.y *= 1 - m.irregular * 0.7;
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+  }
+  return g;
+}
 
 const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oct: 5, nivel: 'media' }, baja: { seg: 32, oct: 3, nivel: 'baja' } };
 
@@ -792,29 +1084,43 @@ export function generatePlanet(seed, opts = {}) {
     }
   }
 
-  // Civilización orbital (nivel >= 4): satélites y, a veces, un anillo habitado
+  // Civilización orbital (nivel >= 4): constelaciones de satélites, estaciones y, a veces, un anillo habitado
   let habRing = null;
   if (visual.civ >= 4 && !visual.noOrbitalCiv) {
     const crng = makeRng(meta.seed, 'civ');
-    const N = visual.civ === 5 ? 260 : 120;
-    const pos = new Float32Array(N * 3), ph = new Float32Array(N), sp = new Float32Array(N), ax = new Float32Array(N * 3);
+    const bajo = detail.nivel === 'baja' ? 0.5 : 1;
+    const planos = visual.civ === 5 ? 5 : 3, porPlano = Math.round((visual.civ === 5 ? 30 : 20) * bajo), estaciones = visual.civ === 5 ? 7 : 3, naves = Math.round((visual.civ === 5 ? 60 : 22) * bajo);
     const ext = visual.extent ?? 1;
-    for (let i = 0; i < N; i++) {
-      const d = crng.dir(); const r = ext * crng.range(1.15, 1.6);
-      // eje perpendicular a la posición
-      const a = new THREE.Vector3(...crng.dir()).cross(new THREE.Vector3(...d)).normalize();
-      pos.set([d[0] * r, d[1] * r, d[2] * r], i * 3); ax.set([a.x, a.y, a.z], i * 3);
-      ph[i] = crng(); sp[i] = crng.range(0.05, 0.35) * crng.sign();
+    const orb = [], us = [], vs = [], tam = [];
+    const plano = () => { // base ortonormal de un plano orbital inclinado
+      const nrm = new THREE.Vector3(...crng.dir()); nrm.y = Math.abs(nrm.y) + 0.35; nrm.normalize();
+      const u = new THREE.Vector3(1, 0, 0).cross(nrm).normalize(), v = nrm.clone().cross(u); return [u, v];
+    };
+    for (let k = 0; k < planos; k++) {
+      const [u, v] = plano(), r = ext * crng.range(1.16, 1.42), vel = crng.range(0.05, 0.11) * crng.sign(), f0 = crng() * 6.283;
+      for (let i = 0; i < porPlano; i++) { orb.push(f0 + (i / porPlano) * 6.28318, vel, r, 0); us.push(u.x, u.y, u.z); vs.push(v.x, v.y, v.z); tam.push(0.016); }
+    }
+    for (let k = 0; k < estaciones; k++) {
+      const [u, v] = plano(); orb.push(crng() * 6.283, crng.range(0.02, 0.05) * crng.sign(), ext * crng.range(1.2, 1.55), 1); us.push(u.x, u.y, u.z); vs.push(v.x, v.y, v.z); tam.push(crng.range(0.05, 0.085));
+    }
+    for (let k = 0; k < naves; k++) { // lanzaderas que suben y bajan
+      const [u, v] = plano(); orb.push(crng() * 6.283, crng.range(0.12, 0.24) * crng.sign(), ext * crng.range(1.15, 1.5), 2); us.push(u.x, u.y, u.z); vs.push(v.x, v.y, v.z); tam.push(0.011);
     }
     const g = track(new THREE.BufferGeometry());
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-    g.setAttribute('aSpeed', new THREE.BufferAttribute(sp, 1));
-    g.setAttribute('aAxis', new THREE.BufferAttribute(ax, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tam.length * 3), 3));
+    g.setAttribute('aOrb', new THREE.BufferAttribute(new Float32Array(orb), 4));
+    g.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(us), 3));
+    g.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(vs), 3));
+    g.setAttribute('aTam', new THREE.BufferAttribute(new Float32Array(tam), 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ext * 1.7);
+    const uPx = { value: 400 };
     const m = track(new THREE.ShaderMaterial({ vertexShader: SAT_VERT, fragmentShader: SAT_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uTime, uSize: { value: 0.5 }, uColor: { value: new THREE.Color(visual.civColor) } } }));
+      uniforms: { uTime, uPx, uLightDir, uColor: { value: new THREE.Color(visual.civColor) } } }));
     const sats = new THREE.Points(g, m);
     sats.name = 'satelites';
+    sats.renderOrder = 5;
+    const tamLienzo = new THREE.Vector2();
+    sats.onBeforeRender = (r) => { const rt = r.getRenderTarget(); uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tamLienzo).y) * 0.5 * group.scale.x; };
     tilt.add(sats);
     if (crng.chance(visual.civ === 5 ? 0.85 : 0.45)) {
       const rr = (visual.extent ?? 1) * crng.range(1.35, 1.7);
@@ -829,6 +1135,8 @@ export function generatePlanet(seed, opts = {}) {
 
   // Lunas
   const moons = [];
+  const uPlaneta = { value: new THREE.Vector4(0, 0, 0, radius) };
+  const uBrilloPlaneta = { value: new THREE.Color(visual.atmo ? visual.atmo.color : 0x8f86c8).multiplyScalar(0.8) };
   if (opts.moons !== false) {
     for (const m of visual.moons) {
       const pivot = new THREE.Group();
@@ -836,21 +1144,133 @@ export function generatePlanet(seed, opts = {}) {
       const orbit = new THREE.Group();
       orbit.rotation.y = m.fase;
       pivot.add(orbit);
-      const mGeo = track(new THREE.SphereGeometry(m.radio, Math.max(20, detail.seg / 3), Math.max(10, detail.seg / 6)));
-      const mMat = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: {
-        uKind: { value: MOON_KIND[m.tipo] ?? 0 }, uHue: { value: m.hue }, uSeedOffset: { value: new THREE.Vector3(...m.seedOffset) }, uLightDir, uLightColor, uTime } }));
+      const mGeo = track(geometriaLuna(m, detail));
+      const uLuna = {
+        uKind: { value: MOON_KIND[m.tipo] ?? 0 }, uHue: { value: m.hue }, uSeedOffset: { value: new THREE.Vector3(...m.seedOffset) }, uLightDir, uLightColor, uTime,
+        uPlaneta, uBrilloPlaneta, uColonia: { value: m.colonia || 0 }, uCivColor: { value: new THREE.Color(visual.civColor) }, uFrec: { value: m.irregular ? 0.7 : 1 }, uRadioL: { value: m.radio },
+      };
+      const mMat = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: uLuna }));
       const mesh = new THREE.Mesh(mGeo, mMat);
       mesh.name = `luna:${m.nombre}`;
+      mesh.userData.luna = m;
       mesh.position.x = m.distancia;
       orbit.add(mesh);
+      const luna = { orbit, mesh, pivot, m, speed: (Math.PI * 2) / m.periodo * (m.retro ? -1 : 1), companera: null };
+      if (m.anillo && detail.nivel !== 'baja') {
+        const A = m.anillo, ag = track(new THREE.RingGeometry(A.inner * m.radio, A.outer * m.radio, 72, 1));
+        const am = track(new THREE.ShaderMaterial({
+          vertexShader: RING_VERT, fragmentShader: RING_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          uniforms: {
+            uInner: { value: A.inner * m.radio }, uOuter: { value: A.outer * m.radio }, uOpacity: { value: 0.8 }, uColorA: { value: new THREE.Color(hsl(A.hue, 0.35, 0.78)) }, uColorB: { value: new THREE.Color(hsl(A.hue + 0.08, 0.3, 0.45)) },
+            uGlow: { value: 0 }, uTime, uFreq: { value: 14 }, uG: { value: [0.1, 0.4, 0.7, 0.2, 0.9, 0.5] }, uLightDir, uLightColor, uCenter: { value: new THREE.Vector3() }, uRadius: { value: radius * m.radio }, uNormalW: { value: new THREE.Vector3(0, 1, 0) },
+          },
+        }));
+        const am3 = new THREE.Mesh(ag, am);
+        am3.name = 'anillo-luna'; am3.position.x = m.distancia; am3.rotation.x = -Math.PI / 2 + A.tilt; am3.renderOrder = 2;
+        orbit.add(am3); luna.anillo = am3;
+      }
+      if (m.companera) {
+        const cg = track(geometriaLuna({ radio: m.companera.radio, irregular: 0.24, seedOffset: m.seedOffset.map(v => v + 7) }, detail));
+        const cm = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: { ...uLuna, uKind: { value: m.tipo === 'helada' ? 0 : 1 }, uColonia: { value: 0 }, uRadioL: { value: m.companera.radio } } }));
+        const cGrupo = new THREE.Group(); cGrupo.position.x = m.distancia; cGrupo.rotation.x = 0.35;
+        const cMesh = new THREE.Mesh(cg, cm); cMesh.name = 'luna-de-luna'; cMesh.position.x = m.companera.distancia; cGrupo.add(cMesh); orbit.add(cGrupo);
+        luna.companera = { grupo: cGrupo, vel: m.companera.vel };
+      }
       group.add(pivot);
-      moons.push({ orbit, mesh, speed: (Math.PI * 2) / m.periodo * (m.retro ? -1 : 1) });
+      moons.push(luna);
     }
+  }
+
+  // Sombras de lunas y anillos sobre el planeta (solo cuerpos esféricos con atmósfera, salvo que el tipo diga otra cosa)
+  let sombras = null;
+  if (detail.nivel !== 'baja' && (visual.sombras ?? (!!visual.atmo && (visual.extent ?? 1) <= 1.35)) && (moons.length || visual.rings)) {
+    const sg = track(new THREE.SphereGeometry(visual.radioSombras ?? 1.014, 64, 32));
+    const sm = track(new THREE.ShaderMaterial({
+      vertexShader: SPHERE_VERT, fragmentShader: SOMBRA_FRAG, transparent: true, depthWrite: false,
+      uniforms: {
+        uLunas: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uLightDir, uCentro: { value: new THREE.Vector3() }, uRadio: { value: radius },
+        uAnillo: { value: new THREE.Vector4(visual.rings?.inner ?? 0, visual.rings?.outer ?? 0, visual.rings?.opacity ?? 0, 0) }, uAnilloN: { value: new THREE.Vector3(0, 1, 0) }, uAnilloFrec: { value: visual.rings?.freq ?? 40 },
+      },
+    }));
+    const sMesh = new THREE.Mesh(sg, sm);
+    sMesh.name = 'sombras'; sMesh.renderOrder = 1;
+    tilt.add(sMesh);
+    // las cuatro lunas que más sombra pueden dar
+    sombras = { mat: sm, lunas: moons.slice().sort((a, b) => b.m.radio / b.m.distancia - a.m.radio / a.m.distancia).slice(0, 4) };
   }
 
   let time = 0;
   let sunPosition = null;
   const tmpC = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpN = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+
+  /* ---------- capa de zonas gravitatorias (se construye la primera vez que se enseña) ---------- */
+  let capaG = null, gVisible = false, gVis = 0;
+  const zonas = meta.zonasGravitatorias || [];
+  const extG = visual.extent ?? 1;
+  const radioG = visual.radioGravedad ?? (extG <= 1.35 ? Math.max(1.045, Math.min(extG, 1.12) + 0.02) : extG * 0.98);
+  function crearCapaGravedad() {
+    const nz = Math.max(1, zonas.length), uVis = { value: 0 }, uPx = { value: 400 };
+    const gGrupo = new THREE.Group(); gGrupo.name = 'zonas-gravitatorias';
+    const amp = { densa: 1, ligera: -0.75, invertida: -1.35, oscilante: 0.8, remolino: 0.55, corredor: -1 };
+    const vacio = () => new THREE.Vector4(0, 0, 0, 0);
+    const Z = Array.from({ length: nz }, vacio), ZC = Array.from({ length: nz }, vacio), ZX = Array.from({ length: nz }, vacio);
+    zonas.forEach((z, i) => {
+      const c = new THREE.Color(z.color);
+      Z[i].set(...z.dir, z.radioGrados * Math.PI / 180); ZC[i].set(c.r, c.g, c.b, amp[z.clase]);
+      ZX[i].set(z.clase === 'oscilante' ? 1 : z.clase === 'remolino' ? 2 : 0, i * 1.7, z.giro || 1, 0);
+    });
+    const sg = track(new THREE.SphereGeometry(radioG + 0.012, Math.max(64, detail.seg), Math.max(32, detail.seg / 2)));
+    const sm = track(new THREE.ShaderMaterial({ vertexShader: GRAV_VERT, fragmentShader: GRAV_FRAG, defines: { NZ: nz }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uZ: { value: Z }, uZC: { value: ZC }, uZX: { value: ZX }, uTime, uVis } }));
+    const capa = new THREE.Mesh(sg, sm); capa.renderOrder = 6; gGrupo.add(capa);
+    // partículas
+    const uLunaL = { value: Array.from({ length: 4 }, () => new THREE.Vector3(3, 0, 0)) };
+    const corredores = zonas.filter(z => z.clase === 'corredor' && moons[z.luna]).slice(0, 4);
+    const por = { alta: 240, media: 150, baja: 70 }[detail.nivel];
+    const orden = { densa: 0, ligera: 1, invertida: 2, oscilante: 3, remolino: 4, corredor: 5 };
+    const D = [], R = [], C = [], K = [], grng = makeRng(meta.seed, 'gravedad-particulas');
+    zonas.forEach((z, i) => {
+      const li = corredores.indexOf(z); if (z.clase === 'corredor' && li < 0) return;
+      const c = new THREE.Color(z.color), n = z.clase === 'corredor' ? por * 1.6 : por;
+      for (let k = 0; k < n; k++) {
+        D.push(...z.dir); R.push(grng(), grng(), grng(), grng());
+        C.push(orden[z.clase], z.radioGrados * Math.PI / 180, z.clase === 'corredor' ? (k % 5 === 0 ? -1 : 1) : (z.giro || 1), z.clase === 'corredor' ? li : i * 1.7); K.push(c.r, c.g, c.b);
+      }
+    });
+    if (D.length) {
+      const g = track(new THREE.BufferGeometry()), N = D.length / 3;
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      g.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(D), 3)); g.setAttribute('aRnd', new THREE.BufferAttribute(new Float32Array(R), 4));
+      g.setAttribute('aCfg', new THREE.BufferAttribute(new Float32Array(C), 4)); g.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(K), 3));
+      const m = track(new THREE.ShaderMaterial({ vertexShader: GRAV_P_VERT, fragmentShader: GRAV_P_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime, uPx, uR0: { value: Math.min(radioG, 1.05) }, uVis, uLunaL } }));
+      const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 7;
+      const tam = new THREE.Vector2();
+      pts.onBeforeRender = (r) => { const rt = r.getRenderTarget(); uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * group.scale.x; };
+      gGrupo.add(pts);
+    }
+    spinner.add(gGrupo);
+    // órbitas de las lunas
+    const lineas = [];
+    const lm = track(new THREE.ShaderMaterial({ vertexShader: LINEA_VERT, fragmentShader: LINEA_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(0x8f7fe0).multiplyScalar(0.42) }, uVis } }));
+    for (const L of moons) {
+      const g = track(new THREE.BufferGeometry()), n = 160, a = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2; a.set([Math.cos(t) * L.m.distancia, 0, Math.sin(t) * L.m.distancia], k * 3); }
+      g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+      const l = new THREE.LineLoop(g, lm); l.name = 'orbita'; L.pivot.add(l); lineas.push(l);
+    }
+    return { grupo: gGrupo, uVis, uLunaL, corredores, lineas };
+  }
+  const gravedad = {
+    zonas,
+    get visible() { return gVisible; },
+    /** Enseña u oculta la capa (aparece y se va con un fundido). */
+    mostrar(v = true) { gVisible = !!v; if (gVisible && !capaG) capaG = crearCapaGravedad(); return gVisible; },
+    /** Posición en mundo del centro de la zona i, un poco por encima del suelo (para etiquetas). */
+    posicion(i, destino = new THREE.Vector3(), altura = 0.06) {
+      const z = zonas[i]; if (!z) return null;
+      return spinner.localToWorld(destino.set(...z.dir).multiplyScalar(radioG + altura));
+    },
+    en: (dirLocal, t = uTime.value) => gravedadEn(meta, dirLocal, t),
+  };
 
   function setLightDirection(dir) { lightDir.copy(dir).normalize(); }
   function setSunPosition(pos) { sunPosition = pos ? pos.clone() : null; }
@@ -871,9 +1291,32 @@ export function generatePlanet(seed, opts = {}) {
       spinner.rotation.y += visual.spin * dt;
     }
     if (habRing) habRing.rotation.z += dt * 0.02;
-    for (const m of moons) { m.orbit.rotation.y += m.speed * dt; m.mesh.rotation.y += dt * 0.05; }
+    group.getWorldScale(tmpS);
+    uPlaneta.value.set(tmpC.x, tmpC.y, tmpC.z, tmpS.x);
+    for (const m of moons) {
+      m.orbit.rotation.y += m.speed * dt; m.mesh.rotation.y += dt * 0.05;
+      if (m.companera) m.companera.grupo.rotation.y += m.companera.vel * dt;
+      if (m.anillo) {
+        const u = m.anillo.material.uniforms;
+        m.anillo.getWorldPosition(u.uCenter.value); m.anillo.getWorldQuaternion(tmpQ); u.uNormalW.value.set(0, 0, 1).applyQuaternion(tmpQ); u.uRadius.value = tmpS.x * m.m.radio;
+      }
+    }
+    if (sombras) {
+      const u = sombras.mat.uniforms;
+      sombras.lunas.forEach((m, i) => { m.mesh.getWorldPosition(tmpN); u.uLunas.value[i].set(tmpN.x, tmpN.y, tmpN.z, m.m.radio * tmpS.x); });
+      u.uCentro.value.copy(tmpC); u.uRadio.value = tmpS.x;
+      if (ringMeshes.length) { ringMeshes[0].getWorldQuaternion(tmpQ); u.uAnilloN.value.set(0, 0, 1).applyQuaternion(tmpQ); }
+    }
+    if (capaG) {
+      gVis += ((gVisible ? 1 : 0) - gVis) * Math.min(1, dt * 3.5);
+      const v = gVis > 0.004;
+      capaG.grupo.visible = v; for (const l of capaG.lineas) l.visible = v;
+      if (v) {
+        capaG.uVis.value = gVis;
+        capaG.corredores.forEach((z, i) => { moons[z.luna].mesh.getWorldPosition(tmpN); capaG.uLunaL.value[i].copy(spinner.worldToLocal(tmpN)); });
+      }
+    }
     if (ringMats.length) {
-      group.getWorldScale(tmpS);
       ringMats.forEach((rm, i) => {
         rm.uniforms.uCenter.value.copy(tmpC);
         rm.uniforms.uRadius.value = tmpS.x;
@@ -892,7 +1335,10 @@ export function generatePlanet(seed, opts = {}) {
     disposables.length = 0;
   }
 
-  return { group, mesh: mainMesh, meta, update, setLightDirection, setSunPosition, setLightColor, dispose, lightDirection: lightDir, lightColor };
+  return {
+    group, mesh: mainMesh, meta, visual, uniforms: mainMesh.material?.uniforms ?? {}, gravedad, moons: moons.map(m => m.mesh),
+    update, setLightDirection, setSunPosition, setLightColor, dispose, lightDirection: lightDir, lightColor,
+  };
 }
 
 /* ------------------------------------------------------------------ */

@@ -81,9 +81,15 @@ try {
   const p = generatePlanet(seed, { ...opts, lightDirection: new THREE.Vector3(...light) });
   scene.add(p.group);
   const t = +(q.get('t') || 2);
+  if (q.get('grav') === '1') p.gravedad?.mostrar(true); // capa de zonas gravitatorias
   const steps = Math.max(1, Math.round(t * 30));
   const t0 = performance.now();
   for (let i = 0; i < steps; i++) p.update(t / steps);
+  if (q.has('foco')) { // foco=0: primer plano de esa luna
+    const m = p.moons[+q.get('foco')], c = m.getWorldPosition(new THREE.Vector3()), r = m.userData.luna.radio;
+    const L = new THREE.Vector3(...light).normalize(), V2 = new THREE.Vector3(...cam).normalize().add(L.multiplyScalar(0.8)).normalize();
+    camera.near = 0.001; camera.position.copy(c).addScaledVector(V2, r * +(q.get('zoom') || 5)); camera.lookAt(c); camera.updateProjectionMatrix();
+  }
   let pp = null;
   renderer.info.autoReset = false;
   if (q.get('bloom') !== '0') { pp = crearPostpro(renderer, { calidad: opts.detail }); pp.setSize(W, H); pp.render(scene, camera); }
