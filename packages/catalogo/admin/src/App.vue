@@ -33,16 +33,50 @@ onMounted(async () => {
 watch(() => route.fullPath, () => { menuOpen.value = false; refreshBadge() })
 watch(() => session.captain, refreshBadge)
 
-/* Inicio de sesión */
+/* Inicio de sesión: contraseña y, si la cuenta lo tiene activado, el código de la app (o uno de recuperación) */
 const username = ref('capitan')
 const password = ref('')
 const busy = ref(false)
+const challenge = ref(null)
+const code = ref('')
+const useRecovery = ref(false)
+let challengeAt = 0
+const CHALLENGE_MS = 4.5 * 60 * 1000 // el servidor lo da por caducado a los 5 minutos
+
 async function login() {
   busy.value = true
   try {
-    await api.login(username.value, password.value)
+    const r = await api.login(username.value, password.value)
     password.value = ''
+    if (r.totp_required) {
+      challenge.value = r.challenge
+      challengeAt = Date.now()
+      code.value = ''
+      useRecovery.value = false
+    }
   } catch (e) {
+    toast(e.message, 'error')
+  } finally {
+    busy.value = false
+  }
+}
+function restart() {
+  challenge.value = null
+  code.value = ''
+}
+async function verify() {
+  if (Date.now() - challengeAt > CHALLENGE_MS) {
+    restart()
+    return toast('Ha pasado demasiado rato: vuelve a escribir la contraseña.', 'error')
+  }
+  busy.value = true
+  try {
+    await api.loginCode(challenge.value, code.value)
+    const left = session.captain?.recovery_left
+    restart()
+    if (left != null && left <= 3) toast(`Te quedan ${left} códigos de recuperación. Genera otros en Ajustes.`, 'error')
+  } catch (e) {
+    code.value = ''
     toast(e.message, 'error')
   } finally {
     busy.value = false
@@ -60,7 +94,7 @@ async function logout() {
   <main v-if="!session.loaded" class="boot"><p class="readout"><span class="dot-live"></span>Conectando con la consola…</p></main>
 
   <main v-else-if="!session.captain" class="login-wrap">
-    <form class="panel panel-pad login" @submit.prevent="login">
+    <form v-if="!challenge" class="panel panel-pad login" @submit.prevent="login">
       <p class="eyebrow">La Malkevnia</p>
       <h1 class="page-title">Consola del capitán</h1>
       <template v-if="session.configured">
@@ -80,6 +114,38 @@ async function logout() {
         Aún no hay cuenta de capitán. Créala en el servidor con
         <code>npm run capitan</code> (o con <code>ADMIN_PASSWORD</code> en el <code>.env</code>) y recarga.
       </p>
+    </form>
+
+    <form v-else class="panel panel-pad login" @submit.prevent="verify">
+      <p class="eyebrow">Segundo paso</p>
+      <h1 class="page-title">Código de verificación</h1>
+      <p class="muted login-help">
+        <template v-if="!useRecovery">Abre tu app de códigos y escribe los seis números de Malkevnia.</template>
+        <template v-else>Escribe uno de tus códigos de recuperación. Cada uno sirve una sola vez.</template>
+      </p>
+      <label v-if="!useRecovery" class="field">
+        <span class="label">Código</span>
+        <input
+          v-model="code" class="input otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}"
+          maxlength="7" placeholder="000 000" required autofocus
+        />
+      </label>
+      <label v-else class="field">
+        <span class="label">Código de recuperación</span>
+        <input
+          v-model="code" class="input mono" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="xxxx-xxxx-xxxx" required autofocus
+        />
+      </label>
+      <button class="btn btn-primary" :disabled="busy">
+        <AppIcon name="shield" :size="16" /> {{ busy ? 'Comprobando…' : 'Verificar' }}
+      </button>
+      <div class="login-links">
+        <button type="button" class="link-btn" @click="useRecovery = !useRecovery; code = ''">
+          {{ useRecovery ? 'Usar el código de la app' : '¿Sin el móvil? Usa un código de recuperación' }}
+        </button>
+        <button type="button" class="link-btn" @click="restart">Volver</button>
+      </div>
     </form>
   </main>
 
@@ -120,3 +186,36 @@ async function logout() {
     <div v-for="t in toasts" :key="t.id" class="toast" :class="t.type">{{ t.message }}</div>
   </div>
 </template>
+
+<style scoped>
+/* Segundo paso del inicio de sesión */
+.login-help {
+  margin: -8px 0 0;
+}
+.input.otp {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.login-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--lavender);
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.link-btn:hover {
+  color: #fff;
+}
+</style>
