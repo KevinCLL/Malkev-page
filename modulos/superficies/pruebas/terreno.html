@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
+<body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { planetSpec } from '../modulos/planetas-procedurales/planetas.js';
+import { _interno as I } from '../modulos/superficies/superficies.js';
+const q = new URLSearchParams(location.search);
+const seed = q.get('seed') || 'malkevnia', tipo = q.get('tipo') || undefined;
+const spec = planetSpec(seed, tipo ? { tipo } : {});
+const P = I.crearPerfil(spec);
+const t0 = performance.now();
+const campo = I.crearCampo(P);
+console.log('[sp] perfil', P.arq, P.nombre, 'grav', P.gravedad, 'liq', JSON.stringify(P.liquido && {t:P.liquido.tipo,n:P.liquido.nivel}), 'campo ms', (performance.now()-t0).toFixed(0), 'pad', JSON.stringify(campo.pad), 'hmin', campo.hMin.toFixed(1), 'hmax', campo.hMax.toFixed(1));
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const U = I.crearUniformsComunes();
+U.uZenith.value.set(0.12, 0.25, 0.7); U.uHorizon.value.set(0.6, 0.7, 0.9);
+U.uFogDens.value = 0.00015;
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 12000);
+scene.background = new THREE.Color(0.45, 0.55, 0.85);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.position.set(300, 400, -200); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0x8899cc, 0x332211, 0.8));
+U.uSunDir.value.copy(sun.position).normalize();
+const pal = P.pal;
+const uT = {
+  uSea: { value: campo.liquido ? 0 : -1e5 }, uLiqTipo: { value: campo.liquido ? ({agua:1,lava:2,hielo:3,exotico:4})[campo.liquido.tipo] : 0 },
+  uC0: { value: pal.tierra[0] }, uC1: { value: pal.tierra[1] }, uC2: { value: pal.tierra[2] }, uC3: { value: pal.tierra[3] },
+  uRoca: { value: pal.tierra[2].clone().lerp(pal.tierra[3], 0.5).multiplyScalar(0.7) }, uArena: { value: new THREE.Color(0.85, 0.78, 0.6) }, uNieve: { value: pal.hielo },
+  uMar0: { value: pal.mar[0] }, uMar1: { value: pal.mar[1] }, uEmis: { value: pal.emisivo || new THREE.Color(1, 0.4, 0.1) }, uEmisK: { value: 1 }, uBiolum: { value: P.biolum },
+  uHMin: { value: campo.hMin }, uHMax: { value: campo.hMax }, uSnow: { value: campo.nieve }, uArq: { value: campo.arqId }, uRug: { value: P.rug }, uVeg: { value: 1 },
+  uCapA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCapB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uNumCap: { value: 0 },
+};
+const mat = I.crearMaterialTerreno(U, P, campo, uT);
+const ter = I.crearTerreno(campo, mat, { res: 32, minSize: 16, niveles: 9, vista: 7000, maxNodos: 900, presupuesto: 50 });
+scene.add(ter.grupo);
+const cx = +(q.get('x') ?? 0), cz = +(q.get('z') ?? 0), alt = +(q.get('alt') ?? 1.7), yaw = +(q.get('yaw') ?? 0), pitch = +(q.get('pitch') ?? -0.05);
+const gy = campo.suelo(cx, cz);
+camera.position.set(cx, gy + alt, cz); camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
+let frames = 0; const tg = performance.now();
+function loop() {
+  const p = ter.update(camera.position, 200);
+  renderer.render(scene, camera);
+  frames++;
+  if (p === 0 && frames > 3) { window.__info = { generados: ter.generados, visibles: ter.visibles, msGen: Math.round(performance.now() - tg), arq: P.arq, nombre: P.nombre, suelo: gy }; window.__listo = true; return; }
+  requestAnimationFrame(loop);
+}
+loop();
+</script></body></html>

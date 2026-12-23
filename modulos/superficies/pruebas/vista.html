@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
+<body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { planetSpec } from '../modulos/planetas-procedurales/planetas.js';
+import { init } from '../modulos/superficies/superficies.js';
+const q = new URLSearchParams(location.search);
+const num = (k, d) => q.has(k) ? +q.get(k) : d;
+const seed = q.get('seed') || 'malkevnia', tipo = q.get('tipo') || undefined;
+const spec = planetSpec(seed, tipo ? { tipo } : {});
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1000);
+const sup = init(renderer, scene, camera, spec, { calidad: q.get('cal') || 'alta', hora: num('hora', 16.5), debugX: num('x', 0), debugZ: num('z', 0), debugYaw: num('yaw', 0), debugPitch: num('pitch', -0.05), debugAlt: num('alt', 1.7), hud: false, sonido: false });
+window.sup = sup;
+const P = sup.perfil;
+console.log('[sp]', P.arq, P.nombre, '|', P.tipoNombre, '| grav', P.gravedad, '| T', P.temperatura, '| atm', P.densAtmo.toFixed(2), P.atmosferaTxt, '| liq', P.liquido && P.liquido.tipo, '| pad', sup.campo.pad.y.toFixed(1), '| lunas', P.cielo.lunas.length, '| anillos', !!P.cielo.anillos, '| padre', !!(P.esLuna));
+let frames = 0, listo = false;
+sup.ready.then((r) => { listo = true; });
+function loop() {
+  sup.update(1 / 30);
+  frames++;
+  if (listo && frames > 4) { window.__info = { frames, est: sup.estado, gen: sup.debug.terreno.generados, vis: sup.debug.terreno.visibles }; window.__listo = true; return; }
+  requestAnimationFrame(loop);
+}
+loop();
+</script></body></html>
