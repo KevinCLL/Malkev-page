@@ -10,7 +10,7 @@
 import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
-import { crearHud, crearPausa, crearCarga, crearBarraTactil } from './hud.js';
+import { crearHud, crearPausa, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import EXTENSIONES from './extensiones.js';
@@ -239,6 +239,7 @@ export default async function capa(N) {
     pausa.abrir();
   });
   if ($('help') && !N.TOUCH) new MutationObserver(() => { const h = $('help'); if (h.innerHTML && !/Esc/.test(h.textContent)) h.insertAdjacentHTML('beforeend', ' · <b>Esc</b> pausa'); }).observe($('help'), { childList: true });
+  try { const mapa = N.modules?.mapa, salas = M.layout?.rooms || []; if (mapa?.teleportTo && salas.length) crearListaSalas({ mapa, salas, actual: () => N.lastRoom?.id }); } catch (e) { console.warn('lista de salas', e); }
   if (N.TOUCH) {
     const barra = crearBarraTactil({ plano: () => { if (!hayModal()) N.modules?.mapa?.expand?.(); }, menu: () => pausa.abrir() });
     const revisar = () => { barra.mostrar(!!$('start')?.hidden && modos.actual === 'nave'); barra.conPlano(!!N.modules?.mapa && !!$('mini')?.hidden); };

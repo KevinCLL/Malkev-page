@@ -57,6 +57,7 @@ html #fade{z-index:var(--z-fundido)}              /* antes 40: quedaba por debaj
 html.mk-negro #fade{opacity:1!important}          /* universo → museo en un solo fundido (capa.js, descender) */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (max-width:640px){html #pause{background:rgba(6,4,14,.93)}}   /* sin esto, la ficha de la sala asoma detrás del título */
 html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))) max(24px,5vh,calc(12px + env(safe-area-inset-bottom,0px)))}
 /* en pantallas bajas (móvil en horizontal) la tarjeta de inicio y la del panel no caben: que hagan scroll */
 html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
@@ -262,7 +263,7 @@ html .mk-rend button:focus-visible,html .mk-rend input:focus-visible,html .mk-re
 @media (pointer:coarse){
   html .mk-rend .mk-seg button{display:flex;align-items:center;justify-content:center;min-height:var(--toque)}
   html .mk-rend .mk-fila{min-height:var(--toque)}
-  html .mk-rend .mk-fila label{flex:1;align-self:stretch;display:flex;align-items:center}
+  html .mk-rend .mk-fila label{flex:1;align-self:stretch;display:flex;align-items:center;gap:.4em}
   html .mk-rend select{min-height:var(--toque);padding-inline:14px}
   html .mk-rend input[type=range]{height:var(--toque)}
   html .mk-rend input[type=checkbox]{width:22px;height:22px}
@@ -279,6 +280,17 @@ html .mn-eyebrow{color:var(--muted);letter-spacing:.24em}
 html .mn-close:hover,html .mn-close:focus-visible{color:var(--glow)}
 html .mn-close:focus-visible,html .mn-frame:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){html .mn-close{min-height:var(--toque)}}
+/* en pantallas estrechas el casco se queda de referencia y se elige sala en una lista con nombres legibles */
+html .mk-salas{display:none}
+@media (max-width:700px){
+  html .mn--expanded .mn-frame{overflow-y:auto}
+  html .mn--expanded .mn-legend{padding-bottom:10px}
+  html .mn-overlay .mk-salas{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px 20px}
+  html .mk-salas button{min-height:var(--toque);padding:8px 12px;text-align:left;font:600 14px/1.25 var(--f-body);color:var(--text);background:rgba(181,155,255,.07);border:1px solid var(--line);border-radius:12px;-webkit-tap-highlight-color:transparent}
+  html .mk-salas button:active{border-color:var(--accent)}
+  html .mk-salas button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+  html .mk-salas button[aria-current]{border-color:var(--glow);color:var(--glow)}
+}
 
 /* ---------- 9 · Controles móviles (.cm-*) ---------- */
 html .cm-root{z-index:var(--z-tactil)}

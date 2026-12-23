@@ -30,6 +30,10 @@ EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_m
 PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
 # módulos que viven en otro sitio o que no son de la nave
 NO_COPIAR = {'nave-unificada', 'i18n'}
+# arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
+# En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
+PARCHES = []
+MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
 
 def huella(p: Path) -> str:
@@ -138,6 +142,13 @@ def main():
         if not n:
             shutil.rmtree(dist / 'modulos' / m.name, ignore_errors=True)
             reg['piezas'].pop(m.name, None)
+
+    for fich, mal, bien, motivo in PARCHES:
+        f = dist / fich
+        if f.exists() and mal in (t := f.read_text(encoding='utf-8')):
+            f.write_text(t.replace(mal, bien), encoding='utf-8')
+            reg.setdefault('parches', []).append(fich)
+            print(f'  parche en {fich}: {motivo}')
 
     # 3. capa unificada y datos
     for carpeta in ('unificada', 'datos'):
@@ -250,7 +261,13 @@ def main():
         if not re.match(r'\s*<!doctype html>', h, re.I) or 'claude:search' not in h:
             sys.exit('artefacto: index.html no es un documento completo o le falta la descripción')
         (art / 'index.html').write_text(h, encoding='utf-8')
-        print(f'artefacto en {art}')
+        # qué hay que mandar respecto a la última versión publicada
+        ahora = {str(p.relative_to(art)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(art.rglob('*')) if p.is_file()}
+        previo = json.loads((AQUI / MANIFIESTO).read_text(encoding='utf-8'))['ficheros'] if (AQUI / MANIFIESTO).exists() else {}
+        cambian = [k for k, v in ahora.items() if previo.get(k) != v]
+        sobran = [k for k in previo if k not in ahora]
+        (AQUI / 'artefacto-pendiente.json').write_text(json.dumps({'ficheros': ahora, 'cambian': cambian, 'quitar': sobran}, ensure_ascii=False, indent=1), encoding='utf-8')
+        print(f'artefacto en {art}: {len(cambian)} ficheros nuevos o cambiados, {len(sobran)} por quitar (artefacto-pendiente.json)')
 
 
 if __name__ == '__main__':

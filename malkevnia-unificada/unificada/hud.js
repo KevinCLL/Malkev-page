@@ -68,6 +68,25 @@ export function crearBarraTactil({ plano, menu }) {
   return { el: nav, mostrar: v => { nav.hidden = !v; }, conPlano: v => { bp.hidden = !v; bp.style.display = v ? '' : 'none'; } };
 }
 
+/**
+ * Lista de salas debajo del plano ampliado. En una pantalla estrecha el casco entero mide 11 cm y sus rótulos no se
+ * leen ni se aciertan con el dedo; la hoja de estilo (.mk-salas) solo la enseña ahí.
+ */
+export function crearListaSalas({ mapa, salas, actual }) {
+  const nav = document.createElement('nav'); nav.className = 'mk-salas'; nav.setAttribute('aria-label', 'Ir a una sala');
+  const botones = salas.map(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.sala = r.id; b.textContent = r.name;
+    b.addEventListener('click', e => { e.stopPropagation(); mapa.teleportTo(r.id); });
+    nav.appendChild(b); return b;
+  });
+  return mapa.onToggle(abierto => {
+    if (!abierto) return;
+    const marco = document.querySelector('.mn-overlay .mn-frame'); if (marco && !marco.contains(nav)) marco.appendChild(nav);
+    const id = actual();
+    for (const b of botones) { const aqui = b.dataset.sala === id; b.toggleAttribute('aria-current', aqui); b.title = aqui ? 'Estás aquí' : ''; }
+  });
+}
+
 /** Secciones del menú de pausa (debajo del panel de rendimiento). */
 export function crearPausa() {
   const host = document.getElementById('ajustes') || document.querySelector('#pause .card');

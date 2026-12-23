@@ -1,12 +1,13 @@
 // Visita guiada con capturas: recorre la nave con los fotogramas bajo control.
 //
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
-//                        [--salas puente,cine…] [--giros 0,180] [--guion fichero.cjs]
+//                        [--salas puente,cine…] [--giros 0,180] [--guion fichero.cjs] [--sin-captura]
 //
 // SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
 // avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
 // la máquina de pruebas. `--guion` ejecuta un módulo CommonJS `async ({ page, foto, pasos, espera }) => {}`
-// después de embarcar, para comprobar una interacción concreta.
+// después de embarcar, para comprobar una interacción concreta. `--sin-captura` imita a los navegadores y visores
+// que no dejan capturar el ratón.
 const { chromium, devices } = require('playwright');
 const path = require('path'), fs = require('fs');
 const a = process.argv.slice(2);
@@ -41,6 +42,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     const od = window.dispatchEvent.bind(window);
     window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail, (k, v) => (v && typeof v === 'object' && (v.isObject3D || v.isWebGLRenderer || v instanceof Node)) ? '·' : v)); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
   }, preset);
+  if (a.includes('--sin-captura')) await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('no permitido', 'NotAllowedError')); });
   const pasos = n => page.evaluate(n => window.__pasos(n), n);
   const espera = ms => page.waitForTimeout(ms);
   const foto = async nombre => { const f = path.join(out, nombre + '.png'); await page.screenshot({ path: f, timeout: 90000 }); console.log(seg(), 'foto', nombre); return f; };
