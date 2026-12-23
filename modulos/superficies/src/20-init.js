@@ -3,9 +3,9 @@
    init(): monta la superficie en la escena del anfitrión.
    --------------------------------------------------------------------- */
 const CALIDADES = {
-  alta:  { res: 32, minSize: 16, niveles: 9, vista: 7000, maxNodos: 1100, presupuesto: 6, sombras: 2048, sombraExt: 70, bloom: true, pr: 1.6, estrellas: 5200, flora: 1, hierba: 1, fauna: 1, particulas: 1, radioFlora: 520, radioHierba: 70 },
-  media: { res: 24, minSize: 24, niveles: 8, vista: 5000, maxNodos: 700, presupuesto: 4, sombras: 1024, sombraExt: 50, bloom: true, pr: 1.25, estrellas: 3200, flora: 0.7, hierba: 0.55, fauna: 0.75, particulas: 0.6, radioFlora: 380, radioHierba: 48 },
-  baja:  { res: 16, minSize: 32, niveles: 7, vista: 3500, maxNodos: 450, presupuesto: 3, sombras: 0, sombraExt: 40, bloom: false, pr: 1, estrellas: 1800, flora: 0.45, hierba: 0, fauna: 0.5, particulas: 0.3, radioFlora: 260, radioHierba: 0 },
+  alta:  { texturas: 1024, nebulosa: 768, mapa: 256, res: 32, minSize: 16, niveles: 9, vista: 7000, maxNodos: 1100, presupuesto: 6, sombras: 2048, sombraExt: 70, bloom: true, pr: 1.6, estrellas: 5200, flora: 1, hierba: 1, fauna: 1, particulas: 1, radioFlora: 520, radioHierba: 70 },
+  media: { texturas: 1024, nebulosa: 512, mapa: 128, res: 24, minSize: 24, niveles: 8, vista: 5000, maxNodos: 700, presupuesto: 4, sombras: 1024, sombraExt: 50, bloom: true, pr: 1.25, estrellas: 3200, flora: 0.7, hierba: 0.55, fauna: 0.75, particulas: 0.6, radioFlora: 380, radioHierba: 48 },
+  baja:  { texturas: 512, nebulosa: 256, mapa: 64, res: 16, minSize: 32, niveles: 7, vista: 3500, maxNodos: 450, presupuesto: 3, sombras: 0, sombraExt: 40, bloom: false, pr: 1, estrellas: 1800, flora: 0.45, hierba: 0, fauna: 0.5, particulas: 0.3, radioFlora: 260, radioHierba: 0 },
 };
 const esTactil = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches));
 
@@ -15,7 +15,7 @@ export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planet
 export function init(renderer, scene, camera, planeta, opts = {}) {
   if (!renderer || !scene || !camera) throw new Error('superficies.init(renderer, scene, camera, planeta, opciones)');
   const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta');
-  const Q = { ...CALIDADES[calidad] };
+  const Q = { ...CALIDADES[calidad], ...(opts.ajustes || {}) };
   const P = crearPerfil(planeta, opts);
   if (!P) throw new Error('Este destino no tiene superficie en la que aterrizar.');
   const U = crearUniformsComunes();
@@ -23,6 +23,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   U.uCurv.value = 1 / (2 * Rvis);
   U.uViewDist.value = Q.vista;
   const t0 = now();
+  const debug = { libre: null, exposicion: 1 };
   const campo = crearCampo(P);
   const raiz = new THREE.Group(); raiz.name = 'superficies';
   scene.add(raiz);
@@ -47,7 +48,13 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const arena = P.liquido?.tipo === 'agua' || P.liquido?.tipo === 'exotico' ? mixColor(pal.tierra[0], new THREE.Color(0.93, 0.86, 0.68), 0.55) : pal.tierra[0].clone().multiplyScalar(1.1);
   const emis = (pal.emisivo || (P.biolum > 0.3 ? hsl(colorHSL(pal.atmo).h + 0.35, 0.9, 0.6) : hsl(0.78, 0.8, 0.6))).clone();
   const capA = Array.from({ length: 6 }, () => new THREE.Vector4()), capB = Array.from({ length: 6 }, () => new THREE.Vector4());
+  const umbralRoca = { desierto: 0.25, vergel: 0.23, hongos: 0.25, oceano: 0.23, archipielago: 0.23, tundra: 0.19, pantano: 0.34, volcan: 0.20, hielo: 0.26, rocoso: 0.18, cristal: 0.16, nubes: 9 }[P.arq] ?? 0.22;
+  const tex = hornearTexturas(renderer, P, Q);
+  U.uTexN.value = tex.ruido;
+  U.uWind.value.set(campo.viento.x, campo.viento.z);
   const uPerfil = {
+    uTexS: { value: tex.suelo }, uTexR: { value: tex.roca }, uEsc: { value: new THREE.Vector4(1 / tex.tamSuelo, 1 / tex.tamRoca, umbralRoca, { musgo: 0.28, arena: 0.55, nieve: 0.5, nubes: 0.6, placas: 0.35, baldosas: 0.2 }[tex.nombreSuelo] ?? 0.62) },
+    uBosque: { value: P.florCol.hoja[0].clone().lerp(P.florCol.hoja[1], 0.35).multiplyScalar(0.62) }, uLejos: { value: new THREE.Vector2(Q.radioFlora * 0.72, Q.radioFlora * 1.1) },
     uSea: { value: campo.liquido ? 0 : -1e5 }, uLiqTipo: { value: campo.liquido ? ({ agua: 1, lava: 2, hielo: 3, exotico: 4 })[campo.liquido.tipo] || 1 : 0 },
     uC0: { value: pal.tierra[0].clone() }, uC1: { value: pal.tierra[1].clone() }, uC2: { value: pal.tierra[2].clone() }, uC3: { value: pal.tierra[3].clone() },
     uRoca: { value: roca }, uArena: { value: arena }, uNieve: { value: pal.hielo.clone() }, uMar0: { value: pal.mar[0].clone() }, uMar1: { value: pal.mar[1].clone() },
@@ -62,9 +69,10 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const terreno = crearTerreno(campo, matTerreno, { res: Q.res, minSize: Q.minSize, niveles: Q.niveles, vista: Q.vista, maxNodos: Q.maxNodos, presupuesto: Q.presupuesto });
   raiz.add(terreno.grupo);
   if (cuevas) raiz.add(cuevas.grupo);
-  const cielo = crearCielo(P, U, { radio: camera.far * 0.9, estrellas: Q.estrellas, sombras: Q.sombras, sombraExt: Q.sombraExt, px: renderer.getPixelRatio() > 1.2 ? 2.0 : 1.6 });
+  const mapa = crearMapaLocal(campo, Q.mapa);
+  const cielo = crearCielo(P, U, { tex, radio: camera.far * 0.9, estrellas: Q.estrellas, sombras: Q.sombras, sombraExt: Q.sombraExt, px: renderer.getPixelRatio() > 1.2 ? 2.0 : 1.6 });
   raiz.add(cielo.grupo);
-  const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15 });
+  const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh);
   const flora = crearFlora(P, U, campo, Q, cuevas);
   if (flora) raiz.add(flora.grupo);
@@ -88,7 +96,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     renderer.getSize(tam);
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(tam.clone(), 0.55, 0.55, 0.86);
+    bloom = new UnrealBloomPass(tam.clone(), 0.42, 0.6, 1.0);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
@@ -96,7 +104,8 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
 
   /* --- tiempo --- */
   let hora = Number.isFinite(opts.hora) ? opts.hora : 16.6;
-  const escalaTiempo = opts.escalaTiempo ?? (24 / Math.max(P.duracionDia, 0.5)) * (24 / 1500); // un día del planeta ≈ 25 min reales (escalado por su duración)
+  // horas locales por segundo real: un día ≈ 24 min, algo más corto o más largo según lo que dure en el planeta
+  const escalaTiempo = opts.escalaTiempo ?? (24 / 1440) * clamp(Math.pow(24 / P.duracionDia, 0.35), 0.45, 2.2);
   let multTiempo = 1;
   let tiempo = 0;
   let pausado = false, destruido = false;
@@ -107,26 +116,31 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const ready = new Promise((r) => { resolverListo = r; });
   const camPos = V3();
 
-  function update(dtIn) {
+  function update(dtIn, o = {}) {
     if (destruido) return;
     const dt = Math.min(Math.max(dtIn || 0, 0), 0.1);
     if (!pausado) {
       tiempo += dt;
       U.uT.value = tiempo;
-      if (!P.acopladoMarea || P.esLuna) hora = (hora + dt * escalaTiempo * multTiempo / 3600 * 24 * (P.acopladoMarea ? 0.15 : 1)) % 24;
+      if (!P.acopladoMarea || P.esLuna) hora = (hora + dt * escalaTiempo * multTiempo * (P.esLuna ? 0.5 : 1)) % 24;
     }
     // jugador y cámara (o secuencia de aterrizaje)
     const j = jugador.update(pausado ? 0 : dt, estado);
     if (j && j.estado && j.estado !== estado) { estado = j.estado; evento('estado', { estado }); if (estado === 'fin') terminar(); }
+    const L = debug.libre; // cámara libre (pruebas y modo foto)
+    if (L) { camera.position.set(L.x, L.y ?? campo.suelo(L.x, L.z) + L.alt, L.z); camera.rotation.set(L.pitch, L.yaw, 0); camera.updateMatrixWorld(); }
     camPos.copy(camera.position);
     // terreno y cielo
-    const pend = terreno.update(camPos, estado === 'cargando' ? 40 : Q.presupuesto);
+    const cargando = estado === 'cargando';
+    let pend = terreno.update(camPos, cargando ? 34 : Q.presupuesto);
+    pend += mapa.update(camPos, cargando ? 14 : 1.5);
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
     const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, { sombraCueva, onRayo: (k) => audio?.trueno(k) });
-    renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos) ?? 1), damp(2, dt));
+    debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos) ?? 1);
+    renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
-    if (liquido) liquido.update(camPos, ec.dia, cielo.hemi.color);
+    if (liquido) liquido.update(camPos, cielo);
     if (flora) flora.update(camPos, dt, pausado);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec);
@@ -139,7 +153,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
       evento('listo', { ms: Math.round(now() - t0) });
       resolverListo({ ms: Math.round(now() - t0), perfil: P });
     }
-    if (opts.render !== false) render();
+    if (opts.render !== false && o.pintar !== false) render();
   }
 
   function render() {
@@ -161,7 +175,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     destruido = true;
     jugador.dispose(); hud?.dispose(); audio?.dispose();
     terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
-    matTerreno.dispose();
+    matTerreno.dispose(); mapa.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
     composer?.dispose?.(); bloom?.dispose?.();
@@ -174,6 +188,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
+  Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
   const api = {
     ready, update, render, dispose, perfil: P, campo,
     get estado() { return estado; },
@@ -186,9 +201,8 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     alturaEn: (x, z) => campo.suelo(x, z),
     teletransportar: (x, z, yaw) => jugador.teletransportar(x, z, yaw),
     get jugador() { return jugador.estadoPublico(); },
-    bloom: { strength: 0.55, radius: 0.55, threshold: 0.86 },
     calidad,
-    debug: { terreno, cielo, campo, U, jugador, flora, fauna, cuevas, base, P },
+    debug,
   };
   return api;
 }

@@ -268,7 +268,7 @@ function hornearTexturas(renderer, P, Q) {
   };
   const ruido = horno.plana(RUIDO_FRAG, { uSal: sal() }, Math.min(512, T));
   const tSuelo = mat(suelo), tRoca = mat(roca);
-  const agua = P.liquido && P.liquido.tipo !== 'lava' ? horno.plana(MATERIAL_FRAG, { uSal: sal(), uModo: { value: 7 }, uFuerza: { value: 0.09 }, uTam: { value: Math.min(512, T) } }, Math.min(512, T)) : null;
+  const agua = !P.liquido || P.liquido.tipo === 'lava' ? null : P.liquido.tipo === 'hielo' ? mat('hielo') : horno.plana(MATERIAL_FRAG, { uSal: sal(), uModo: { value: 7 }, uFuerza: { value: 0.09 }, uTam: { value: Math.min(512, T) } }, Math.min(512, T));
   // nebulosa: colores por semilla, siempre vivos
   const h = rng.pick([0.74, 0.78, 0.83, 0.62, 0.9, 0.52, 0.02]) + rng.range(-0.03, 0.03);
   const dir = () => V3(rng.range(-1, 1), rng.range(-0.2, 1), rng.range(-1, 1)).normalize();

@@ -325,6 +325,20 @@ function crearPerfil(entrada, opts = {}) {
   const relieve = clamp(sup?.relieve ?? A.relieve * rng.range(0.8, 1.2), 0.05, 1);
   const rug = clamp(sup?.rugosidad ?? A.rug * rng.range(0.85, 1.15), 0.05, 1);
 
+  // Colores de la vegetación: a veces a juego con el suelo, a veces de otro mundo
+  const hT = colorHSL(tierra[1]);
+  const estiloV = rng.weighted([['natural', 4], ['vecino', 2.5], ['opuesto', 1.6], ['raro', 2.4]]);
+  const hV = estiloV === 'natural' ? hT.h + rng.range(-0.03, 0.03) : estiloV === 'vecino' ? hT.h + rng.pick([-0.13, 0.13, -0.18, 0.18]) : estiloV === 'opuesto' ? hT.h + 0.5 + rng.range(-0.06, 0.06) : rng.pick([0.78, 0.86, 0.95, 0.02, 0.5, 0.56, 0.12, 0.33]);
+  const sV = clamp(Math.max(hT.s, 0.32) * rng.range(1.0, 1.35), 0.3, 0.85), lV = clamp(hT.l * rng.range(0.8, 1.15), 0.16, 0.42);
+  const florCol = {
+    estilo: estiloV,
+    hoja: [hsl(hV, sV, lV), hsl(hV + rng.range(-0.07, 0.07), sV * 0.95, lV * 1.3), hsl(hV + rng.pick([-0.12, 0.12, 0.2]), clamp(sV * 1.1, 0, 0.9), lV * 1.15)],
+    tronco: hsl(rng.chance(0.7) ? rng.range(0.03, 0.10) : hV + 0.5, rng.range(0.15, 0.4), rng.range(0.13, 0.34)),
+    flor: [hsl(hV + rng.range(0.3, 0.6), 0.85, 0.6), hsl(hV + rng.range(0.1, 0.9), 0.8, 0.62), hsl(rng(), 0.75, 0.7)],
+    luz: emisivo ? emisivo.clone() : hsl(rng.pick([0.5, 0.46, 0.55, 0.78, 0.86, 0.32, 0.13]) + rng.range(-0.03, 0.03), 0.95, 0.58),
+    luz2: hsl(rng.pick([0.9, 0.62, 0.74, 0.4, 0.08]) + rng.range(-0.03, 0.03), 0.95, 0.6),
+  };
+
   // Latitud del sitio de aterrizaje, día y estaciones
   const latitud = rng.range(-0.95, 0.95) * (cielo.anillos ? 0.6 : 0.8);
   const inclinacion = visual?.tilt ?? rng.range(-0.4, 0.4);
@@ -336,7 +350,7 @@ function crearPerfil(entrada, opts = {}) {
     densAtmo, respirable, habitabilidad: habit,
     duracionDia: clamp(Number(meta.duracionDia ?? datosInfo.duracionDia ?? rng.range(16, 40)) || 24, 2, 24 * 400), acopladoMarea: !!meta.acopladoMarea || esLuna,
     latitud, inclinacion, estacion: rng.range(0, TAU),
-    pal: { tierra, mar, atmo, emisivo, hielo },
+    pal: { tierra, mar, atmo, emisivo, hielo }, florCol,
     liquido, relieve, rug, cielo,
     niebla: { color: sup?.niebla?.color != null ? toColor(sup.niebla.color) : null, densidad: sup?.niebla?.densidad ?? A.niebla ?? 0.25 },
     luzAmbiente: sup?.luzAmbiente != null ? toColor(sup.luzAmbiente) : null,

@@ -79,7 +79,7 @@ const TERRENO_COLOR = /* glsl */`
   float slope=1.0-clamp(wn.y,0.0,1.0);
   float rockK=smoothstep(uEsc.z,uEsc.z+0.15,slope+nB*0.05+(r2.b-0.5)*0.16-(s2.b-0.4)*0.08);
   vec3 land=spTierra(vSpH,vSpBio,nA);
-  float tono=1.0+(s1.a-0.45)*1.15+(s2.a-0.45)*0.75;
+  float tono=1.0+(s1.a-0.45)*1.15+(s2.a-0.45)*(0.25+0.6*uEsc.w);
   land*=max(tono,0.12)*(0.90+0.20*m2.g+0.12*nC);
   vec3 rock=uRoca*max(0.30,1.0+(r1.a-0.45)*1.2+(r2.a-0.45)*1.5)*(0.88+0.24*m2.g);
   rock=mix(rock,rock*land/max(dot(land,vec3(0.333)),0.05)*0.9,0.22);
@@ -88,7 +88,7 @@ const TERRENO_COLOR = /* glsl */`
   spEmisT=vec3(0.0);
   // normales de detalle en el mundo
   vec2 t1=s1.rg*2.0-1.0,t2=(s2.rg*2.0-1.0)*mat2(0.83,0.557,-0.557,0.83);
-  vec3 nS=normalize(wn+vec3(t1.x,0.0,t1.y)*1.0+vec3(t2.x,0.0,t2.y)*0.75);
+  vec3 nS=normalize(wn+vec3(t1.x,0.0,t1.y)*0.95+vec3(t2.x,0.0,t2.y)*uEsc.w);
   vec2 rt=(r1.rg*2.0-1.0)*0.85+(r2.rg*2.0-1.0)*0.9;
   vec3 nR=normalize(wn+mix(vec3(rt.x,rt.y,0.0),vec3(0.0,rt.y,rt.x),wx));
   spNW=normalize(mix(nS,nR,rockK));

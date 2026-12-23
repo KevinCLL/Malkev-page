@@ -15,7 +15,7 @@ page.on('pageerror', (e) => logs.push('[pageerror] ' + e.message + '\n' + (e.sta
 const t0 = Date.now();
 try {
   await page.goto(`http://localhost:${PUERTO}/test/foto.html?${query}`, { waitUntil: 'load' });
-  await page.waitForFunction('window.__pagina === true', null, { timeout: 20000 });
+  for (let i = 0; i < 80 && !(await page.evaluate(() => window.__pagina === true)); i++) { if (logs.some((l) => l.startsWith('[pageerror]'))) throw new Error('la página no arranca'); await new Promise((r) => setTimeout(r, 250)); }
   console.log('carga', JSON.stringify(await page.evaluate(() => window.cargar())));
   for (const [i, v] of vistas.entries()) {
     const r = await page.evaluate((x) => window.vista(x), v);
