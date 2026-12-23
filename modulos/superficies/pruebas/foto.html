@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
+<body><canvas id="c"></canvas><script type="module">
+// Banco de fotos: carga un planeta SIN renderizar y luego hace una foto por vista (rápido con SwiftShader).
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const mod = await import('../modulos/planetas-procedurales/planetas.js');
+const { init, _interno } = await import('../modulos/superficies/superficies.js');
+let spec;
+const seed = q.get('seed') || 'malkevnia', tipo = q.get('tipo') || undefined;
+if (q.get('exo')) { const e = await import('../exo/modulos/mundos-exoticos/mundos-exoticos.bundle.js'); spec = e.planetSpec(seed, q.get('exo') !== '1' ? { tipo: q.get('exo') } : {}); }
+else spec = mod.planetSpec(seed, tipo ? { tipo } : {});
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: q.get('aa') !== '0', preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.info.autoReset = false;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1000);
+const errores = [];
+const sup = init(renderer, scene, camera, spec, { calidad: q.get('cal') || 'alta', hora: +(q.get('hora') ?? 15), render: q.get('bloom') === '0' ? false : undefined, hud: q.get('hud') === '1', sonido: false, prueba: true, foto: true, onEvento: (t, d) => console.log('[sp] ev', t, JSON.stringify(d).slice(0, 200)) });
+window.sup = sup; window.THREE = THREE; window.camera = camera; window.renderer = renderer; window.scene = scene;
+const P = sup.perfil;
+console.log('[sp]', P.arq, P.nombre, '|', P.tipoNombre, '| g', P.gravedad, '| T', P.temperatura, '| atm', P.densAtmo.toFixed(2), '| liq', P.liquido && P.liquido.tipo, '| flora', P.flora.tipos.join(','), P.flora.densidad.toFixed(2), '| rocas', P.rocas.tipos.join(','), '| fauna', P.fauna.tipos.join(','), P.fauna.vida.toFixed(2), '| part', P.particulas.join(','));
+// avanza la simulación sin pintar
+const pintar = sup.render;
+window.pasos = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) sup.update(dt, { pintar: false }); };
+window.cargar = async () => { let listo = false; sup.ready.then(() => { listo = true; }); const t0 = performance.now(); let n = 0; while (!listo && n < 4000) { sup.update(1 / 30, { pintar: false }); n++; if (n % 5 === 0) await new Promise((r) => setTimeout(r)); } return { ms: Math.round(performance.now() - t0), n, listo }; };
+window.vista = async (v) => {
+  if (v.hora != null) sup.setHora(v.hora);
+  if (v.antes) await (0, eval)('(async()=>{' + v.antes + '})()');
+  if (v.libre !== false) sup.debug.libre = { x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, pitch: v.pitch ?? -0.05, alt: v.alt ?? 1.7, y: v.y };
+  else sup.debug.libre = null;
+  const lim = performance.now() + 25000; let k = 0;
+  do { sup.update(v.dt ?? 1 / 30, { pintar: false }); k++; if (k % 8 === 0) await new Promise((r) => setTimeout(r)); } while ((sup.debug.terreno.pendientes > 0 || k < (v.pasos ?? 6)) && performance.now() < lim);
+  if (v.despues) await (0, eval)('(async()=>{' + v.despues + '})()');
+  renderer.info.reset();
+  const t0 = performance.now(); renderer.toneMappingExposure = sup.debug.exposicionObjetivo ?? renderer.toneMappingExposure; pintar(); renderer.getContext().finish();
+  const px = new Uint8Array(4); renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
+  return { k, ms: Math.round(performance.now() - t0), tri: renderer.info.render.triangles, calls: renderer.info.render.calls, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, est: sup.estado, cam: camera.position.toArray().map((x) => +x.toFixed(1)) };
+};
+window.__pagina = true;
+</script></body></html>

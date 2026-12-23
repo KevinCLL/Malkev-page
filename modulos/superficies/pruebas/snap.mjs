@@ -1,7 +1,7 @@
 // node snap.mjs <url> <out.png> [w] [h] [waitExpr] [timeoutMs]
 import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const [url, out, w = 960, h = 540, waitExpr = 'window.__listo === true', tmo = 120000] = process.argv.slice(2);
-const DEPS = '/tmp/claude-0/-home-user/b02df52a-987e-55ba-bddf-ed16dcafcd89/scratchpad/deps/node_modules/three/';
+const DEPS = (process.env.DEPS || new URL('../../../deps/node_modules/three/', import.meta.url).pathname);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });
 await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, async (route) => {

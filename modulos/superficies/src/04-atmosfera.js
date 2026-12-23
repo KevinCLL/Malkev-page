@@ -3,8 +3,10 @@
    Atmósfera compartida: uniforms comunes, color del cielo, perspectiva
    aérea (niebla con altura) y curvatura del planeta. Todos los materiales
    de la escena pasan por `parchear()` para que el horizonte, el cielo y
-   el terreno lejano se fundan con los mismos colores.
+   el terreno lejano se fundan con los mismos colores, y para que la
+   linterna del casco y las luces de plantas y cristales bañen todo.
    --------------------------------------------------------------------- */
+const MAX_PUNTOS = 6;
 function crearUniformsComunes() {
   return {
     uT: { value: 0 },
@@ -17,17 +19,26 @@ function crearUniformsComunes() {
     uFogDens: { value: 0.00012 },
     uFogFall: { value: 0.0015 },
     uFogBase: { value: 0 },
+    uFogCueva: { value: new THREE.Vector4(0, 0, 0, 0) }, // color + densidad del polvo dentro de una cueva
     uViewDist: { value: 6000 },
     uCurv: { value: 1 / (2 * 800000) },
     uNight: { value: 0 },
+    uDia: { value: 1 },
     uWind: { value: new THREE.Vector2(1, 0) },
     uWindK: { value: 0.5 },
+    uPie: { value: V3(0, -1e4, 0) },
     uLampOn: { value: 0 },
     uLampPos: { value: V3() },
     uLampDir: { value: V3(0, 0, -1) },
     uLampCol: { value: new THREE.Color(1, 0.95, 0.85) },
+    uTexN: { value: null },
+    uCloudOff: { value: new THREE.Vector2() },
+    uCloudH: { value: 1500 },
     uCloudCov: { value: 0 },
-    uCloudK: { value: 0 },
+    uSombraNube: { value: 0 },
+    uPtN: { value: 0 },
+    uPtPos: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Vector4(0, -1e5, 0, 1)) },
+    uPtCol: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Color(0, 0, 0)) },
   };
 }
 
@@ -40,6 +51,7 @@ uniform vec3 uSunset;
 uniform float uFogDens;
 uniform float uFogFall;
 uniform float uFogBase;
+uniform vec4 uFogCueva;
 uniform float uViewDist;
 uniform float uNight;
 vec3 spSky(vec3 dir){
@@ -48,7 +60,7 @@ vec3 spSky(vec3 dir){
   vec3 c=mix(uHorizon,uZenith,pow(hz,0.42));
   c=mix(c,uHorizon*0.82,clamp(-h*3.0,0.0,1.0));
   float mu=max(dot(dir,uSunDir),0.0);
-  c+=uSunGlow*(pow(mu,9.0)*0.5+pow(mu,90.0)*1.4);
+  c+=uSunGlow*(pow(mu,5.0)*0.10+pow(mu,36.0)*0.16+pow(mu,420.0)*0.5);
   c+=uSunset*exp(-abs(h)*5.0)*pow(mu*0.5+0.5,3.5);
   return c;
 }
@@ -60,14 +72,64 @@ float spFog(vec3 wp,out vec3 dir){
   float k=dir.y*b;
   float integ=abs(k)<1e-5?d:(1.0-exp(-d*k))/k;
   float oy=cameraPosition.y-uFogBase;
-  float f=1.0-exp(-uFogDens*exp(-oy*b)*integ);
+  float f=1.0-exp(-uFogDens*exp(-clamp(oy*b,-3.0,20.0))*integ);
   f=max(f,smoothstep(uViewDist*0.55,uViewDist*0.98,d));
   return clamp(f,0.0,1.0);
 }
 vec3 spAtmo(vec3 col,vec3 wp){
   vec3 dir;
   float f=spFog(wp,dir);
-  return mix(col,spSky(dir),f);
+  col=mix(col,spSky(dir),f);
+  if(uFogCueva.w>0.0)col=mix(col,uFogCueva.rgb,1.0-exp(-uFogCueva.w*distance(wp,cameraPosition)));
+  return col;
+}
+`;
+
+// Linterna del casco y luces puntuales baratas (plantas luminosas, cristales, balizas de la plataforma).
+const GLSL_LAMPARA = /* glsl */`
+uniform float uLampOn;
+uniform vec3 uLampPos;
+uniform vec3 uLampDir;
+uniform vec3 uLampCol;
+uniform int uPtN;
+uniform vec4 uPtPos[${MAX_PUNTOS}];
+uniform vec3 uPtCol[${MAX_PUNTOS}];
+vec3 spLampara(vec3 wp,vec3 n,vec3 albedo){
+  vec3 s=vec3(0.0);
+  if(uLampOn>0.01){
+    vec3 l=uLampPos-wp;
+    float d=length(l); l/=max(d,1e-3);
+    float ca=dot(-l,uLampDir);
+    float cone=smoothstep(0.80,0.97,ca)*0.85+smoothstep(0.35,0.95,ca)*0.15;
+    float att=1.0/(1.0+0.035*d*d);
+    s+=uLampCol*uLampOn*cone*att*(max(dot(n,l),0.0)*0.85+0.15)*1.7;
+  }
+  for(int i=0;i<${MAX_PUNTOS};i++){
+    if(i>=uPtN)break;
+    vec3 l=uPtPos[i].xyz-wp;
+    float r=uPtPos[i].w;
+    float d2=dot(l,l);
+    float f=clamp(1.0-d2/(r*r),0.0,1.0);
+    if(f>0.0)s+=uPtCol[i]*f*f*(max(dot(n,l*inversesqrt(max(d2,1e-3))),0.0)*0.7+0.3)/(1.0+d2*0.12);
+  }
+  return s*albedo;
+}
+`;
+
+// Sombra de las nubes sobre el paisaje (la misma densidad que se ve en el cielo).
+const GLSL_SOMBRA_NUBE = /* glsl */`
+uniform sampler2D uTexN;
+uniform vec2 uCloudOff;
+uniform float uCloudH;
+uniform float uCloudCov;
+uniform float uSombraNube;
+float spSombraNube(vec3 wp){
+  if(uSombraNube<0.01)return 1.0;
+  vec2 p=(wp.xz-cameraPosition.xz+uSunDir.xz/max(uSunDir.y,0.15)*max(uCloudH-wp.y,60.0))*0.000105+uCloudOff;
+  vec4 a=texture2D(uTexN,p);
+  float n=a.r*0.56+a.g*0.30+texture2D(uTexN,p*4.7+0.31).g*0.14;
+  float th=mix(0.80,0.40,uCloudCov);
+  return 1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube;
 }
 `;
 
@@ -92,13 +154,13 @@ gl_Position=projectionMatrix*mvPosition;
 `;
 
 /**
- * Parchea un material estándar de Three para que use la atmósfera y la curvatura.
- * o.vert / o.frag: { pars, ... } trozos extra; o.mundo: código GLSL que modifica spW (posición mundo) antes de curvar.
+ * Parchea un material de Three para que use la atmósfera, la curvatura y las luces propias.
+ * o = { uniforms, vertPars, vertNormal, vertBegin, mundo, vertFin, fragPars, color, rough, normal, emis, luz, final, sinLampara }
+ * `clave` identifica el programa: tiene que ser única para cada parche distinto.
  */
 function parchear(mat, U, clave, o = {}) {
   mat.fog = false;
-  const prev = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh, r) => {
+  mat.onBeforeCompile = (sh) => {
     for (const k in U) sh.uniforms[k] = U[k];
     if (o.uniforms) for (const k in o.uniforms) sh.uniforms[k] = o.uniforms[k];
     let vs = sh.vertexShader, fs = sh.fragmentShader;
@@ -107,33 +169,34 @@ function parchear(mat, U, clave, o = {}) {
     if (o.vertBegin) vs = vs.replace('#include <begin_vertex>', o.vertBegin);
     if (o.vertNormal) vs = vs.replace('#include <beginnormal_vertex>', o.vertNormal);
     if (o.vertFin) vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + o.vertFin);
-    fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vSpWorld;\nuniform float uT;\n' + GLSL_RUIDO + GLSL_ATMO + (o.fragPars || ''));
+    fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vSpWorld;\nuniform float uT;\nuniform float uDia;\n' + (o.ruido ? GLSL_RUIDO : '') + GLSL_ATMO + GLSL_SOMBRA_NUBE + GLSL_LAMPARA + (o.fragPars || ''));
     if (o.color) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + o.color);
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);
     if (o.emis) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emis);
-    if (o.luz) fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + o.luz);
+    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);reflectedLight.directSpecular*=spSombraNube(vSpWorld);\n' + (o.luz || '');
+    if (!o.sinLampara) luz += '\nreflectedLight.directDiffuse+=spLampara(vSpWorld,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);';
+    fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + luz);
     fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=spAtmo(outgoingLight,vSpWorld);\n#include <opaque_fragment>');
     sh.vertexShader = vs; sh.fragmentShader = fs;
-    if (prev) prev(sh, r);
     mat.userData.shader = sh;
   };
   mat.customProgramCacheKey = () => 'sp-' + clave;
   return mat;
 }
 
-// Linterna del casco calculada a mano (para los shaders propios: cuevas y agua).
-const GLSL_LAMPARA = /* glsl */`
-uniform float uLampOn;
-uniform vec3 uLampPos;
-uniform vec3 uLampDir;
-uniform vec3 uLampCol;
-vec3 spLampara(vec3 wp,vec3 n,vec3 albedo){
-  if(uLampOn<0.01)return vec3(0.0);
-  vec3 l=uLampPos-wp;
-  float d=length(l); l/=max(d,1e-3);
-  float cone=smoothstep(0.82,0.95,dot(-l,uLampDir));
-  float att=1.0/(1.0+0.09*d*d);
-  return albedo*uLampCol*uLampOn*cone*att*max(dot(n,l),0.0)*9.0;
+/** Material de profundidad con la misma deformación de vértices (para que las sombras se animen igual). */
+function profundidad(U, clave, o = {}) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.onBeforeCompile = (sh) => {
+    for (const k in U) sh.uniforms[k] = U[k];
+    if (o.uniforms) for (const k in o.uniforms) sh.uniforms[k] = o.uniforms[k];
+    let vs = sh.vertexShader;
+    vs = vs.replace('#include <common>', '#include <common>\n' + GLSL_CURVA_PARS + (o.vertPars || ''));
+    if (o.vertBegin) vs = vs.replace('#include <begin_vertex>', (o.vertNormal ? 'vec3 objectNormal=normal;\n' : '') + o.vertBegin);
+    vs = vs.replace('#include <project_vertex>', GLSL_PROJECT.replace('SP_WORLD_HOOK', o.mundo || '').replace('spW.y-=dot(spD,spD)*uCurv;', '').replace('vec2 spD=spW.xz-cameraPosition.xz;', ''));
+    sh.vertexShader = vs;
+  };
+  m.customProgramCacheKey = () => 'spd-' + clave;
+  return m;
 }
-`;

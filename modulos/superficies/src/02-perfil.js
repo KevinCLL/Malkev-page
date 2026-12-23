@@ -343,7 +343,7 @@ function crearPerfil(entrada, opts = {}) {
     flora, rocas, fauna, particulas, clima, biolum,
     civilizacion: meta.civilizacion || null,
     etiquetas: meta.etiquetas || [], lore: meta.lore || info?.descripcion || src.descripcion || '',
-    suelo: sup?.suelo || '', sonido: norm(sup?.sonido) || [],
+    suelo: sup?.suelo || '', biomas: sup?.biomas || [], sonido: norm(sup?.sonido) || [], detalle: sup?.detalle || null, familia: meta.familia || '', anomalia: meta.anomaliaGravitatoria || '',
     variante: meta.extras?.Variante || '',
   };
   return P;

@@ -6,123 +6,45 @@
    Faldones en los bordes tapan cualquier grieta residual. La generación
    va repartida entre fotogramas con un presupuesto de milisegundos.
    --------------------------------------------------------------------- */
-const TERRENO_FRAG_PARS = /* glsl */`
-varying float vSpH;
-varying vec3 vSpN;
-varying vec4 vSpBio;
+// Color base de la tierra: lo comparten el terreno y la hierba, para que se fundan.
+const GLSL_TIERRA = /* glsl */`
 uniform float uSea;
 uniform int uLiqTipo;
 uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
-uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1;
-uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
-uniform float uHMin; uniform float uHMax; uniform float uSnow; uniform int uArq; uniform float uRug; uniform float uVeg;
-uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
+uniform float uHMin; uniform float uHMax; uniform float uVeg;
 vec3 spRamp4(vec3 a,vec3 b,vec3 c,vec3 d,float t){
   t=clamp(t,0.0,1.0);
   if(t<0.333)return mix(a,b,t*3.0);
   if(t<0.666)return mix(b,c,(t-0.333)*3.0);
   return mix(c,d,(t-0.666)*3.0);
 }
-vec3 spBumpN(vec3 pos,vec3 N,float h){
-  vec3 dpx=dFdx(pos),dpy=dFdy(pos);
-  float dhx=dFdx(h),dhy=dFdy(h);
-  vec3 r1=cross(dpy,N),r2=cross(N,dpx);
-  float det=dot(dpx,r1);
-  if(abs(det)<1e-7)return N;
-  vec3 g=(dhx*r1+dhy*r2)/det;
-  return normalize(N-g);
+vec3 spTierra(float h,vec4 bio,float nA){
+  float base=uLiqTipo>0?max(uSea,uHMin):uHMin;
+  float t=clamp((h-base)/max(uHMax-base,20.0),0.0,1.0);
+  t=clamp(pow(t,0.8)+nA*0.16+(bio.y-0.5)*0.14,0.0,1.0);
+  vec3 land=spRamp4(uC0,uC1,uC2,uC3,t);
+  return mix(land,mix(uC0,uC1,0.55)*(0.88+0.24*bio.y),clamp((bio.x-0.42)*0.8*uVeg,0.0,0.6));
 }
-float spDetalle;
+`;
+const TERRENO_FRAG_PARS = GLSL_TIERRA + /* glsl */`
+varying float vSpH;
+varying vec3 vSpN;
+varying vec4 vSpBio;
+varying float vSpAO;
+uniform sampler2D uTexS; uniform sampler2D uTexR;
+uniform vec4 uEsc; // repeticiones por metro del suelo y de la roca, umbral de roca, nitidez
+uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1; uniform vec3 uBosque;
+uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
+uniform float uSnow; uniform int uArq; uniform float uRug;
+uniform vec2 uLejos; // distancia a la que las plantas pasan a ser color
+uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
+vec3 spNW;
 float spRoughK;
 vec3 spEmisT;
 `;
 
 const TERRENO_COLOR = /* glsl */`
 {
-  vec2 q=vSpWorld.xz+vec2(0.0);
-  vec3 wn=normalize(vSpN);
-  float camD=distance(cameraPosition,vSpWorld);
-  float nA=fbm2(q*0.0045,3);
-  float nB=sn2(q*0.06);
-  float nC=sn2(q*0.47);
-  float slope=1.0-clamp(wn.y,0.0,1.0);
-  float sea=uLiqTipo>0?uSea:uHMin;
-  float t=clamp((vSpH-max(sea,uHMin))/max(uHMax-max(sea,uHMin),20.0),0.0,1.0);
-  t=clamp(pow(t,0.8)+nA*0.12+(vSpBio.y-0.5)*0.12,0.0,1.0);
-  vec3 land=spRamp4(uC0,uC1,uC2,uC3,t);
-  land=mix(land,mix(uC0,uC1,0.55)*(0.9+0.2*vSpBio.y),clamp((vSpBio.x-0.45)*0.6*uVeg,0.0,0.45));
-  land*=0.86+0.26*(nB*0.5+0.5);
-  float rockK=smoothstep(0.30,0.52,slope+nB*0.07);
-  float strata=sin(vSpH*0.85+nA*6.0+sn2(q*0.02)*3.0)*0.5+0.5;
-  vec3 rock=uRoca*(0.7+0.5*strata)*(0.88+0.24*(nC*0.5+0.5));
-  vec3 col=mix(land,rock,rockK);
-  spRoughK=0.92;
-  spEmisT=vec3(0.0);
-  spDetalle=1.0;
-  // rasgos de cada arquetipo
-  if(uArq==1){ // desierto: rizos de arena y salares
-    float riz=sin(dot(q,vec2(0.83,0.56))*2.6+nB*3.0+nC*0.8)*0.5+0.5;
-    col*=0.93+0.1*riz*(1.0-rockK);
-    float sal=vSpBio.z;
-    float grieta=smoothstep(0.08,0.0,abs(sn2(q*0.35)))*sal;
-    col=mix(col,vec3(0.93,0.9,0.86)*(0.95-grieta*0.4),sal*0.9);
-  } else if(uArq==7){ // volcánico: grietas incandescentes y calor cerca de la lava
-    float cr=1.0-abs(sn2(q*0.05+vec2(sn2(q*0.013))*0.6));
-    float cr2=1.0-abs(sn2(q*0.19+3.7));
-    float g=pow(cr,26.0)*0.9+pow(cr2,40.0)*0.45;
-    g*=(1.0-rockK*0.5);
-    float cerca=uLiqTipo==2?smoothstep(uSea+4.5,uSea+0.2,vSpH):0.0;
-    spEmisT=uEmis*(g*(0.55+0.9*uNight)+cerca*cerca*1.6)*uEmisK;
-    col=mix(col,col*0.45,g);
-    col=mix(col,vec3(0.86,0.78,0.3),smoothstep(0.62,0.9,vSpBio.y*nA+0.5)*0.25); // azufre
-  } else if(uArq==8){ // helado: grietas azules y escarcha
-    float cr=pow(1.0-abs(sn2(q*0.035)),34.0);
-    col=mix(col,uMar1*0.6,cr*0.7);
-    spEmisT=uEmis*cr*0.25*uEmisK;
-    spRoughK=0.35+0.4*(nC*0.5+0.5);
-  } else if(uArq==5){ // tundra: escarcha a manchas
-    col=mix(col,uNieve,smoothstep(0.55,0.85,nA*0.5+0.5+vSpBio.z*0.2)*0.55);
-  } else if(uArq==0||uArq==9){ // rocoso/cristal: polvo claro en lo llano, roca oscura en pendientes
-    col=mix(col,col*1.18,smoothstep(0.2,0.0,slope)*0.4);
-    if(uArq==9){
-      float v=pow(1.0-abs(sn2(q*0.04+vec2(nA))),40.0);
-      spEmisT=uEmis*v*(0.35+0.9*uNight)*uEmisK;
-    }
-  } else if(uArq==4||uArq==10||uArq==2||uArq==3){ // vergel, hongos, islas: praderas de flores
-    float fl=vSpBio.z*(1.0-rockK)*smoothstep(0.55,0.95,nC*0.5+0.5+nB*0.3);
-    col=mix(col,mix(uArena,uEmis,0.5)*1.1,fl*0.25);
-  } else if(uArq==6){ // pantano: musgo húmedo
-    col*=0.8+0.2*(nB*0.5+0.5);
-  } else if(uArq==11){ // mar de nubes
-    col=mix(uC2,uC3,clamp(nA*0.5+0.5+slope,0.0,1.0));
-  }
-  // bioluminiscencia: motas en el suelo de noche
-  if(uBiolum>0.05&&uArq!=11){
-    float m=smoothstep(0.82,0.97,sn2(q*0.9+7.1))*(0.4+vSpBio.x)*(1.0-rockK);
-    spEmisT+=mix(uEmis,uC3,0.3)*m*uBiolum*uNight*0.9;
-  }
-  // playa
-  if(uLiqTipo==1||uLiqTipo==4){
-    float b=1.0-smoothstep(uSea+0.6+nB*0.5,uSea+2.0+nB*1.1,vSpH);
-    col=mix(col,uArena*(0.92+0.14*nC),b*(1.0-rockK*0.7));
-    float mojado=1.0-smoothstep(uSea-0.05,uSea+0.45+0.12*sin(uT*0.8+q.x*0.05),vSpH);
-    col*=1.0-mojado*0.32;
-    spRoughK=mix(spRoughK,0.28,mojado);
-  }
-  // nieve
-  float sn=smoothstep(uSnow-18.0+nA*24.0,uSnow+6.0+nA*24.0,vSpH)*(1.0-smoothstep(0.42,0.68,slope));
-  col=mix(col,uNieve*(0.92+0.1*nC),sn);
-  spRoughK=mix(spRoughK,0.72,sn);
-  // bajo el líquido
-  if((uLiqTipo==1||uLiqTipo==4)&&vSpH<uSea){
-    float dep=uSea-vSpH;
-    float ca=pow(1.0-abs(sn2(q*0.32+vec2(uT*0.18,uT*0.11))),6.0)+pow(1.0-abs(sn2(q*0.5-vec2(uT*0.13,uT*0.2))),8.0);
-    col=mix(col*vec3(0.78,0.92,1.0),uMar1*0.55,1.0-exp(-dep*0.28));
-    col+=uMar1*ca*0.22*exp(-dep*0.22);
-    spRoughK=0.5;
-  }
-  spDetalle=1.0-sn*0.6;
-  diffuseColor.rgb=col;
   // agujeros de las bocas de cueva (solo trozos marcados)
   if(vSpBio.w>0.5){
     vec3 P=vec3(vSpWorld.x,vSpH,vSpWorld.z);
@@ -134,18 +56,121 @@ const TERRENO_COLOR = /* glsl */`
       vec3 c=a+ab*tt;
       float r=uCapA[i].w;
       float suelo=mix(a.y,b.y,tt)-uCapB[i].w;
-      if(distance(P,c)<r&&P.y>suelo+0.15)discard;
+      if(distance(P,c)<r&&P.y>suelo+0.2)discard;
     }
   }
+  vec2 q=vSpWorld.xz;
+  vec3 wn=normalize(vSpN);
+  float camD=distance(cameraPosition,vSpWorld);
+  vec4 m1=texture2D(uTexN,q*0.00113+0.13);
+  vec4 m2=texture2D(uTexN,q*0.0079+0.37);
+  vec4 m3=texture2D(uTexN,q*0.063);
+  float nA=m1.r*2.0-1.0,nB=m2.r*2.0-1.0,nC=m3.a*2.0-1.0;
+  // detalle del suelo a dos escalas (la segunda girada, para que no se note la repetición)
+  vec2 q2=mat2(0.83,-0.557,0.557,0.83)*q;
+  vec4 s1=texture2D(uTexS,q*uEsc.x+nB*0.05);
+  vec4 s2=texture2D(uTexS,q2*uEsc.x*0.143+0.5);
+  // roca proyectada en las paredes
+  vec3 aw=abs(wn);
+  float wx=smoothstep(0.38,0.62,aw.x/(aw.x+aw.z+1e-3));
+  vec2 ux=vec2(vSpWorld.z,vSpH),uz=vec2(vSpWorld.x,vSpH);
+  vec4 r1=mix(texture2D(uTexR,uz*uEsc.y),texture2D(uTexR,ux*uEsc.y+0.41),wx);
+  vec4 r2=mix(texture2D(uTexR,uz*uEsc.y*0.127+0.2),texture2D(uTexR,ux*uEsc.y*0.127+0.7),wx);
+  float slope=1.0-clamp(wn.y,0.0,1.0);
+  float rockK=smoothstep(uEsc.z,uEsc.z+0.15,slope+nB*0.05+(r2.b-0.5)*0.16-(s2.b-0.4)*0.08);
+  vec3 land=spTierra(vSpH,vSpBio,nA);
+  float tono=1.0+(s1.a-0.45)*1.15+(s2.a-0.45)*0.75;
+  land*=max(tono,0.12)*(0.90+0.20*m2.g+0.12*nC);
+  vec3 rock=uRoca*max(0.30,1.0+(r1.a-0.45)*1.2+(r2.a-0.45)*1.5)*(0.88+0.24*m2.g);
+  rock=mix(rock,rock*land/max(dot(land,vec3(0.333)),0.05)*0.9,0.22);
+  vec3 col=mix(land,rock,rockK);
+  spRoughK=0.93;
+  spEmisT=vec3(0.0);
+  // normales de detalle en el mundo
+  vec2 t1=s1.rg*2.0-1.0,t2=(s2.rg*2.0-1.0)*mat2(0.83,0.557,-0.557,0.83);
+  vec3 nS=normalize(wn+vec3(t1.x,0.0,t1.y)*1.0+vec3(t2.x,0.0,t2.y)*0.75);
+  vec2 rt=(r1.rg*2.0-1.0)*0.85+(r2.rg*2.0-1.0)*0.9;
+  vec3 nR=normalize(wn+mix(vec3(rt.x,rt.y,0.0),vec3(0.0,rt.y,rt.x),wx));
+  spNW=normalize(mix(nS,nR,rockK));
+  float cav=mix(mix(0.62,1.08,smoothstep(0.05,0.55,s1.b)),mix(0.55,1.1,smoothstep(0.05,0.6,r1.b)),rockK);
+  // rasgos de cada arquetipo
+  if(uArq==1){ // desierto: salares agrietados
+    float sal=vSpBio.z*(1.0-rockK);
+    col=mix(col,vec3(0.90,0.87,0.83)*(0.92-0.5*smoothstep(0.35,0.95,texture2D(uTexN,q*0.045).b)),sal*0.88);
+  } else if(uArq==7){ // volcánico: grietas incandescentes por zonas y calor cerca de la lava
+    float zona=smoothstep(0.02,0.42,nA+nB*0.35);
+    float g1=smoothstep(0.32,0.95,texture2D(uTexN,q*0.021+vec2(nB*0.05)).b);
+    float g2=smoothstep(0.45,1.0,texture2D(uTexN,q*0.083+0.2).b)*smoothstep(260.0,30.0,camD);
+    float g=max(g1,g2*0.6)*zona*(1.0-rockK*0.7);
+    float cerca=uLiqTipo==2?smoothstep(uSea+5.5,uSea+0.1,vSpH+nB*1.5):0.0;
+    g=max(g,cerca*smoothstep(0.25,0.8,texture2D(uTexN,q*0.055+0.6).b+cerca*0.35));
+    float lat=0.75+0.25*sin(uT*0.9+nC*5.0+nA*9.0);
+    spEmisT=uEmis*g*g*(0.75+0.9*uNight)*uEmisK*lat*mix(0.35,1.0,smoothstep(1800.0,200.0,camD));
+    col=mix(col,col*0.3,g);
+    col=mix(col,vec3(0.72,0.60,0.20)*tono,smoothstep(0.55,0.8,m2.a+nA*0.2)*0.28*(1.0-g)); // azufre
+  } else if(uArq==8){ // helado: vetas azules y reflejos fríos
+    float cr=smoothstep(0.35,1.0,texture2D(uTexN,q*0.017+0.3).b)*(1.0-rockK);
+    col=mix(col,mix(uMar1,uNieve,0.25)*0.62,cr*0.6);
+    spRoughK=mix(0.62,0.30,cr);
+  } else if(uArq==5){ // tundra: escarcha a manchas
+    col=mix(col,uNieve*(0.75+0.5*s1.a),smoothstep(0.52,0.72,m2.g*0.6+m1.r*0.5+vSpBio.z*0.12-(s1.b-0.4)*0.2)*0.8*(1.0-rockK));
+  } else if(uArq==9){ // cristal: vetas luminosas
+    float v=smoothstep(0.4,1.0,texture2D(uTexN,q*0.026+0.7).b);
+    spEmisT=uEmis*v*(0.12+0.75*uNight)*uEmisK*smoothstep(0.35,0.75,m1.g+nB*0.3);
+    spRoughK=mix(0.5,0.25,rockK);
+  } else if(uArq==4||uArq==10||uArq==2||uArq==3){ // vergel, hongos, islas: manchas de flores a lo lejos
+    float fl=vSpBio.z*(1.0-rockK)*smoothstep(0.5,0.75,m3.a+nB*0.2);
+    col=mix(col,mix(uArena,uEmis,0.55)*tono,fl*0.30);
+    col=mix(col,uBosque*(0.55+0.95*m3.g)*(0.8+0.5*m2.a),smoothstep(uLejos.x,uLejos.y,camD)*smoothstep(0.44,0.62,vSpBio.x)*(1.0-rockK)*uVeg*0.72);
+  } else if(uArq==6){ // pantano: charcos y musgo húmedo
+    float ch=smoothstep(0.42,0.22,s1.b*0.5+s2.b*0.5+(vSpH-uSea)*0.10);
+    col*=mix(1.0,0.45,ch); spRoughK=mix(0.9,0.14,ch);
+    spNW=normalize(mix(spNW,wn,ch));
+  } else if(uArq==11){ // mar de nubes
+    col=mix(uC2,uC3,clamp(nA*0.5+0.5+slope,0.0,1.0))*(0.8+0.4*s2.b);
+  }
+  // bioluminiscencia: motas y venas en el suelo de noche, solo cerca
+  if(uBiolum>0.05&&uArq!=11){
+    float m=smoothstep(0.62,0.80,m3.a+0.12*vSpBio.x)*smoothstep(0.45,0.7,s1.b);
+    float ven=smoothstep(0.45,1.0,texture2D(uTexN,q*0.031+0.11).b)*smoothstep(0.42,0.62,vSpBio.x);
+    spEmisT+=mix(uEmis,uC3,0.25)*(m*0.55+ven*0.35)*(1.0-rockK)*uBiolum*uNight*smoothstep(220.0,25.0,camD);
+  }
+  // playa, espuma y arena mojada
+  if(uLiqTipo==1||uLiqTipo==4){
+    float b=1.0-smoothstep(uSea+0.5+nB*0.6,uSea+2.1+nB*1.2,vSpH+(s1.b-0.4)*0.5);
+    col=mix(col,uArena*(0.62+0.85*s1.a),b*(1.0-rockK*0.75));
+    float ola=sin(uT*0.55+q.x*0.035+q.y*0.028+nB*3.0);
+    float linea=uSea+0.10+0.16*ola;
+    float mojado=1.0-smoothstep(linea-0.05,linea+0.40,vSpH);
+    col*=1.0-mojado*0.42;
+    spRoughK=mix(spRoughK,0.18,mojado);
+    spNW=normalize(mix(spNW,wn,mojado*0.6));
+    float esp=smoothstep(0.17,0.0,abs(vSpH-linea))*smoothstep(0.30,0.62,m3.g+0.35*texture2D(uTexN,q*0.21+uT*0.01).a);
+    if(uLiqTipo==1)col=mix(col,vec3(0.95),esp*0.75*(1.0-rockK)*smoothstep(500.0,60.0,camD));
+  }
+  // nieve: se acumula en lo alto y en lo llano, y rellena los huecos de la textura
+  float sn=smoothstep(uSnow-16.0,uSnow+8.0,vSpH+nA*30.0+(s2.b-0.4)*10.0)*(1.0-smoothstep(0.30,0.46,slope+(r2.b-0.5)*0.15));
+  col=mix(col,uNieve*(0.80+0.30*s1.a+0.08*nC),sn);
+  spNW=normalize(mix(spNW,normalize(wn+vec3(t2.x,0.0,t2.y)*0.5),sn*0.8));
+  cav=mix(cav,1.0,sn*0.8);
+  spRoughK=mix(spRoughK,0.62,sn);
+  // bajo el líquido: absorción y cáusticas
+  if((uLiqTipo==1||uLiqTipo==4)&&vSpH<uSea){
+    float dep=uSea-vSpH;
+    float c1=texture2D(uTexN,q*0.11+vec2(uT*0.014,uT*0.009)).b,c2=texture2D(uTexN,q*0.13-vec2(uT*0.011,uT*0.015)+0.4).b;
+    col=mix(col*vec3(0.72,0.90,1.0),mix(uMar1,uMar0,0.35)*0.45,1.0-exp(-dep*0.30));
+    col+=uMar1*smoothstep(0.08,0.55,c1*c2*2.0+min(c1,c2))*1.1*exp(-dep*0.35)*uDia;
+    spRoughK=0.6;
+  }
+  diffuseColor.rgb=max(col,0.0)*cav*mix(0.62,1.0,vSpAO);
 }
 `;
 
 function crearMaterialTerreno(U, P, campo, perfilU) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
-  const u = perfilU;
   parchear(mat, U, 'terreno', {
-    uniforms: u,
-    vertPars: 'attribute vec4 aMorph;\nattribute vec2 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nfloat spK;\n',
+    uniforms: perfilU,
+    vertPars: 'attribute vec4 aMorph;\nattribute vec3 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nvarying float vSpAO;\nfloat spK;\n',
     vertNormal: /* glsl */`
       float spDist=distance(position,cameraPosition);
       spK=clamp((spDist-aLod.x)/max(aLod.y-aLod.x,1e-3),0.0,1.0);
@@ -158,20 +183,12 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
       transformed.y=mix(position.y,aMorph.x,spK);
       vSpH=transformed.y;
       vSpN=objectNormal;
-      vSpBio=aBio;`,
+      vSpBio=aBio;
+      vSpAO=aLod.z;`,
     fragPars: TERRENO_FRAG_PARS,
     color: TERRENO_COLOR,
     rough: 'roughnessFactor=spRoughK;',
-    normal: /* glsl */`
-      {
-        float camD=distance(cameraPosition,vSpWorld);
-        float fade=smoothstep(38.0,5.0,camD)*spDetalle;
-        if(fade>0.01){
-          vec2 q=vSpWorld.xz;
-          float hb=(sn2(q*0.55)*0.6+sn2(q*1.35)*0.25+sn2(q*3.1)*0.08)*uRug*0.09*fade;
-          normal=spBumpN(-vViewPosition,normal,hb);
-        }
-      }`,
+    normal: 'normal=normalize((viewMatrix*vec4(spNW,0.0)).xyz);',
     emis: 'totalEmissiveRadiance+=spEmisT;',
   });
   return mat;
@@ -187,7 +204,7 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
   }
   const nv = n * n, nSk = 4 * res;
   const total = nv + nSk;
-  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), mor = new Float32Array(total * 4), lod = new Float32Array(total * 2), bio = new Float32Array(total * 4);
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), mor = new Float32Array(total * 4), lod = new Float32Array(total * 3), bio = new Float32Array(total * 4);
   const hAt = (i, j) => H[(j + B) * NS + (i + B)];
   let minY = Infinity, maxY = -Infinity;
   const tmpBio = [0, 0, 0, 0];
@@ -215,7 +232,9 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
     mor[k * 4] = mh;
     let mx = (pn[k1 * 3] + pn[k2 * 3]) / 2, my = (pn[k1 * 3 + 1] + pn[k2 * 3 + 1]) / 2, mz = (pn[k1 * 3 + 2] + pn[k2 * 3 + 2]) / 2;
     const ml = Math.hypot(mx, my, mz) || 1; mor[k * 4 + 1] = mx / ml; mor[k * 4 + 2] = my / ml; mor[k * 4 + 3] = mz / ml;
-    lod[k * 2] = mStart; lod[k * 2 + 1] = mEnd;
+    // oclusión por concavidad: los valles y las grietas quedan más oscuros que las crestas
+    const lap = (hAt(i - 2, j) + hAt(i + 2, j) + hAt(i, j - 2) + hAt(i, j + 2)) * 0.25 - y;
+    lod[k * 3] = mStart; lod[k * 3 + 1] = mEnd; lod[k * 3 + 2] = clamp(0.92 - lap / (step * 2) * 0.9, 0, 1);
     if (conBio) campo.bio(x, z, tmpBio);
     bio[k * 4] = tmpBio[0]; bio[k * 4 + 1] = tmpBio[1]; bio[k * 4 + 2] = tmpBio[2]; bio[k * 4 + 3] = tmpBio[3];
   }
@@ -231,7 +250,7 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
     pos[d * 3] = pos[s * 3]; pos[d * 3 + 1] = pos[s * 3 + 1] - sk; pos[d * 3 + 2] = pos[s * 3 + 2];
     for (let c = 0; c < 3; c++) nor[d * 3 + c] = nor[s * 3 + c];
     mor[d * 4] = mor[s * 4] - sk; for (let c = 1; c < 4; c++) mor[d * 4 + c] = mor[s * 4 + c];
-    lod[d * 2] = mStart; lod[d * 2 + 1] = mEnd;
+    lod[d * 3] = mStart; lod[d * 3 + 1] = mEnd; lod[d * 3 + 2] = lod[s * 3 + 2];
     for (let c = 0; c < 4; c++) bio[d * 4 + c] = bio[s * 4 + c];
   }
   const idx = new (total > 65535 ? Uint32Array : Uint16Array)(res * res * 6 + nSk * 6);
@@ -250,7 +269,7 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('aMorph', new THREE.BufferAttribute(mor, 4));
-  g.setAttribute('aLod', new THREE.BufferAttribute(lod, 2));
+  g.setAttribute('aLod', new THREE.BufferAttribute(lod, 3));
   g.setAttribute('aBio', new THREE.BufferAttribute(bio, 4));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, minY - sk, z0), new THREE.Vector3(x0 + size, maxY, z0 + size));
