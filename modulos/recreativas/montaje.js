@@ -1,20 +1,25 @@
 /**
  * Montaje de las recreativas en La Malkevnia (versión unificada, ver CONTRATO.md).
  *
- *   export default async function montar(M) → { dispose() }
+ *   export default async function montar(M) → { sala, jugar(id), salir(), dispose() }
  *
  * - Amuebla la sala `recreativa` con M.registerModule (replace: quita las máquinas provisionales).
  *   La nave pone paredes, suelo, ventanal y luces; aquí van moqueta, neones, sofá, marcador y las
  *   seis máquinas jugables.
  * - Al jugar: M.suspend(), la cámara se acerca a la pantalla (player.eye / yaw / pitch, como la
- *   butaca del cine) y el teclado va a la máquina hasta que pulsas Esc. M.resume() al salir.
+ *   butaca del cine) y el teclado va a la máquina hasta que pulsas Esc. M.resume() al levantarte.
  * - Móvil: apaga M.movil mientras juegas y saca el mando táctil propio (cruceta, A, B, START, Salir).
- * - Audio: el de la nave (M.audio.context() + bus 'efectos'); sin M.audio, el suyo propio.
+ * - Audio: el de la nave (M.audio.context() + bus 'efectos') y la música baja mientras juegas;
+ *   sin M.audio, el suyo propio.
  * - Al acabar cada partida el núcleo emite `malkevnia:arcade` { game, name, score, record }.
+ *
+ * No hace falta para arrancar: si falla, la nave sigue igual con la sala provisional.
  */
-import * as THREE from 'three';
 import { JUEGOS, crearMandoTactil, esTactil, configurarSonido } from './recreativas.js';
 import { crearSala } from './sala-recreativa.js';
+
+const OJO = 1.65;                 // altura de los ojos de la nave (EYE en nave-3d/index.html)
+const ENTRAR = 0.7, SALIR = 0.55; // segundos que tarda la cámara en acercarse y en volver
 
 export default async function montar(M) {
   if (!M?.registerModule) throw new Error('recreativas: la nave no tiene registerModule');
@@ -28,17 +33,23 @@ export default async function montar(M) {
     });
   }
 
-  let sala = null, jugando = null, guardado = null, anim = null, mando = null, ayuda = null, ganancia = null;
+  let sala = null, mando = null, ayuda = null, musica = null;
+  let jugando = null;      // máquina en la que estás sentado (también mientras la cámara se acerca o vuelve)
+  let saliendo = false;    // la cámara está volviendo a tu sitio
+  let guardado = null;     // de dónde venías
+  let anim = null;
 
   const calidad = () => { try { return M.calidad?.() || (TOUCH ? 'media' : 'alta'); } catch { return 'alta'; } };
-  const angulo = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const giroCorto = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   // pose del jugador que mira a la pantalla desde `vista`
   function pose(v) {
     const dx = v.objetivo.x - v.posicion.x, dy = v.objetivo.y - v.posicion.y, dz = v.objetivo.z - v.posicion.z;
     return { x: v.posicion.x, z: v.posicion.z, eye: v.posicion.y, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
   }
+  const poseActual = () => ({ x: player.x, z: player.z, eye: player.eye ?? OJO, yaw: player.yaw, pitch: player.pitch });
 
+  function mover(hasta, dur, fin) { anim = { t: 0, dur, desde: poseActual(), hasta, fin }; }
   function animar(dt) {
     if (!anim) return;
     anim.t = Math.min(1, anim.t + dt / anim.dur);
@@ -47,16 +58,22 @@ export default async function montar(M) {
     player.x = a.x + (b.x - a.x) * k;
     player.z = a.z + (b.z - a.z) * k;
     player.eye = a.eye + (b.eye - a.eye) * k;
-    player.yaw = a.yaw + angulo(b.yaw - a.yaw) * k;
+    player.yaw = a.yaw + giroCorto(b.yaw - a.yaw) * k;
     player.pitch = a.pitch + (b.pitch - a.pitch) * k;
     if (anim.t >= 1) { const f = anim.fin; anim = null; f?.(); }
   }
+
+  /* ----- lo que se ve alrededor de la partida */
+  // el rótulo, el plano, la ayuda y la mirilla de la nave taparían los marcadores de la pantalla
+  const estorbos = () => ['room', 'mini', 'help', 'cross'].map(id => document.getElementById(id)).filter(Boolean);
+  function limpiarHud(on) { for (const el of estorbos()) el.style.visibility = on ? 'hidden' : ''; }
 
   function pintarAyuda(m) {
     if (TOUCH) return;
     if (!ayuda) {
       ayuda = document.createElement('div');
-      ayuda.style.cssText = 'position:fixed;z-index:5;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:none;padding:8px 14px;max-width:calc(100vw - 32px);text-align:center;background:var(--panel,rgba(18,12,36,.74));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:12px;font:400 12px/1.7 var(--f-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--muted,#a99cd6)';
+      ayuda.id = 'recreativas-ayuda';
+      ayuda.style.cssText = 'position:fixed;z-index:var(--z-hud,5);left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:none;box-sizing:border-box;padding:8px 14px;width:max-content;max-width:calc(100vw - 32px);text-align:center;background:var(--panel,rgba(18,12,36,.74));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:12px;font:400 12px/1.7 var(--f-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--muted,#a99cd6)';
       document.body.appendChild(ayuda);
     }
     const b = m.info.mando.botones || {};
@@ -70,68 +87,81 @@ export default async function montar(M) {
     ayuda.hidden = false;
   }
 
-  // teclado: solo mientras juegas, en fase de captura para que la nave no lo vea
-  function tecla(e) {
-    if (!jugando) return;
-    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); e.stopPropagation(); salir(); return; }
-    const usado = sala.input(e);
-    if (usado || e.type === 'keydown') { e.stopPropagation(); }
-    if (usado) e.preventDefault();
-  }
-
   function bajarMusica(on) {
     try {
       const bus = M.audio?.bus?.('musica');
       if (!bus?.gain) return;
-      const ctx = bus.context;
-      if (on) { ganancia = bus.gain.value; bus.gain.setTargetAtTime(ganancia * 0.25, ctx.currentTime, 0.3); }
-      else if (ganancia != null) { bus.gain.setTargetAtTime(ganancia, ctx.currentTime, 0.4); ganancia = null; }
-    } catch {}
+      const ahora = bus.context.currentTime;
+      if (on && musica == null) { musica = bus.gain.value; bus.gain.setTargetAtTime(musica * 0.25, ahora, 0.3); }
+      else if (!on && musica != null) { bus.gain.setTargetAtTime(musica, ahora, 0.4); musica = null; }
+    } catch { /* sin bus de música */ }
   }
 
+  /* ----- teclado: solo mientras estás en una máquina, en fase de captura para que la nave no lo vea.
+           Se queda las teclas hasta que la cámara ha vuelto: player.seated sigue puesto hasta entonces
+           y otras salas (la butaca del cine) lo toman como suyo. */
+  function tecla(e) {
+    if (!jugando) return;
+    e.stopImmediatePropagation();
+    if (saliendo || (e.type === 'keydown' && (e.ctrlKey || e.metaKey || e.altKey))) return;   // los atajos del navegador siguen funcionando
+    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'Backspace')) { e.preventDefault(); salir(); return; }
+    if (sala.input(e)) e.preventDefault();
+  }
+  function escuchar(on) {
+    const f = on ? addEventListener : removeEventListener;
+    f('keydown', tecla, true); f('keyup', tecla, true);
+  }
+
+  /* ----- sentarse y levantarse */
   function entrar(m) {
-    if (jugando || anim || !sala) return;
-    jugando = m;
-    guardado = { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch, eye: player.eye };
+    if (jugando || !sala || !m) return false;
+    jugando = m; saliendo = false;
+    guardado = poseActual();
     M.suspend?.();
     player.seated = true;
-    sala.jugar(m);
+    if (TOUCH) M.movil?.setEnabled?.(false);
+    limpiarHud(true);
     bajarMusica(true);
-    const desde = { x: player.x, z: player.z, eye: player.eye ?? (M.camera?.position.y || 1.6), yaw: player.yaw, pitch: player.pitch };
-    anim = { t: 0, dur: 0.7, desde, hasta: pose(sala.vista(m, M.camera)), fin: () => {
-      if (TOUCH) { M.movil?.setEnabled?.(false); mando.mostrar(m.info); }
-      pintarAyuda(m);
-    } };
-    addEventListener('keydown', tecla, true);
-    addEventListener('keyup', tecla, true);
+    escuchar(true);
+    sala.jugar(m);
+    mover(pose(sala.vista(m, M.camera)), ENTRAR, () => { if (TOUCH) mando.mostrar(m.info); else pintarAyuda(m); });
+    return true;
   }
 
   function salir(inmediato = false) {
-    if (!jugando) return;
-    removeEventListener('keydown', tecla, true);
-    removeEventListener('keyup', tecla, true);
-    sala.soltar();
-    bajarMusica(false);
-    mando?.ocultar();
-    if (ayuda) ayuda.hidden = true;
-    if (TOUCH) M.movil?.setEnabled?.(true);
-    jugando = null;
-    const g = guardado;
-    const terminar = () => { player.seated = false; player.eye = undefined; M.resume?.(); };
-    if (inmediato || !g) { if (g) Object.assign(player, { x: g.x, z: g.z, yaw: g.yaw, pitch: g.pitch }); anim = null; terminar(); return; }
-    const desde = { x: player.x, z: player.z, eye: player.eye, yaw: player.yaw, pitch: player.pitch };
-    anim = { t: 0, dur: 0.55, desde, hasta: { x: g.x, z: g.z, eye: g.eye ?? 1.6, yaw: g.yaw, pitch: g.pitch }, fin: terminar };
+    if (!jugando || (saliendo && !inmediato)) return;
+    if (!saliendo) {
+      saliendo = true;
+      sala.soltar();
+      bajarMusica(false);
+      mando?.ocultar();
+      if (ayuda) ayuda.hidden = true;
+    }
+    const terminar = () => {
+      escuchar(false);
+      jugando = null; saliendo = false; anim = null;
+      player.seated = false; player.eye = undefined;
+      limpiarHud(false);
+      if (TOUCH) M.movil?.setEnabled?.(true);
+      M.resume?.();
+    };
+    if (inmediato) { terminar(); return; }
+    mover(guardado, SALIR, terminar);
   }
 
-  // si la nave cambia de modo (universo, vuelo…) o te teletransporta, te levantas
+  // si la nave cambia de modo (universo, vuelo…) o te teletransporta, te levantas donde estés
   const alModo = e => { if (jugando && e.detail?.mode && e.detail.mode !== 'nave') salir(true); };
   const alTeleport = () => { if (jugando) salir(true); };
-  const alCalidad = e => { const c = e.detail?.calidad || e.detail?.preset; if (c && sala) sala.setCalidad(c); };
-  const alResize = () => { if (jugando && !anim) Object.assign(player, pose(sala.vista(jugando, M.camera))); };
+  const alCalidad = e => { const c = e.detail?.calidad; if (c && sala) sala.setCalidad(c); };
+  const alRedimensionar = () => {
+    if (!jugando || saliendo) return;
+    const p = pose(sala.vista(jugando, M.camera));
+    if (anim) anim.hasta = p; else Object.assign(player, p);
+  };
   addEventListener('malkevnia:mode', alModo);
   addEventListener('malkevnia:teleport', alTeleport);
   addEventListener('malkevnia:quality', alCalidad);
-  addEventListener('resize', alResize);
+  addEventListener('resize', alRedimensionar);
 
   mando = crearMandoTactil({ onInput: evt => sala?.input(evt), onSalir: () => salir(), zIndex: 20 });
 
@@ -142,7 +172,7 @@ export default async function montar(M) {
       sala = crearSala({
         juegos: JUEGOS, casco: false, luces: false, calidad: calidad(),
         origen: { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, ancho: r.x1 - r.x0, fondo: r.z1 - r.z0, alto: r.height || 3,
-        alUsar: m => entrar(m),
+        alUsar: entrar,
       });
       ctx.group.add(sala.grupo);
       sala.colisiones.forEach(c => ctx.addCollider(...c));
@@ -154,17 +184,18 @@ export default async function montar(M) {
 
   return {
     sala,
+    /** Sienta al jugador en una máquina: 'cinturon' | 'kallax' | 'flipper' | 'pulsar' | 'carrera' | 'atraque' */
+    jugar: id => entrar(sala?.maquinas.find(m => m.id === id)),
+    salir: () => salir(),
     dispose() {
       salir(true);
       removeEventListener('malkevnia:mode', alModo);
       removeEventListener('malkevnia:teleport', alTeleport);
       removeEventListener('malkevnia:quality', alCalidad);
-      removeEventListener('resize', alResize);
+      removeEventListener('resize', alRedimensionar);
       mando?.dispose();
       ayuda?.remove();
       handle?.unmount?.();
     },
   };
 }
-
-export { THREE };
