@@ -3,6 +3,7 @@ import { one, many, query, tx } from './db.js'
 import { httpError } from './lib/http.js'
 import { slugify, wordCount, excerpt } from './lib/text.js'
 import { setTags, likeEscape } from './catalog.js'
+import { screenComment } from './guard.js'
 
 export const POST_STATUSES = ['draft', 'scheduled', 'published']
 export const COMMENT_STATUSES = ['pending', 'visible', 'hidden', 'spam']
@@ -156,6 +157,25 @@ export async function deletePost(id) {
 /* ------------------------------------------------------------ comentarios */
 
 const PUBLIC_COMMENT = 'c.id, c.parent_id, c.author, c.website, c.body, c.is_captain, c.created_at'
+// Topes que sobreviven a un reinicio (los de por IP de routes.js viven en memoria).
+const WAITING_PER_SENDER = 10 // comentarios sin aprobar de un mismo remitente en 24 horas
+const PER_POST_PER_HOUR = 30 // comentarios nuevos en una entrada en una hora, de todo el mundo
+
+// Fuera caracteres de control, los de ancho cero que sirven para colar palabras vetadas y los que invierten
+// la dirección del texto (con ellos se disfraza un enlace). Los saltos de línea se respetan.
+const cleanText = (s) => String(s ?? '').normalize('NFC').replace(/\r\n?/g, '\n')
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​⁠﻿‪-‮⁦-⁩]/g, '')
+
+function cleanWebsite(website) {
+  website = cleanText(website).trim()
+  if (!website) return null
+  let url = null
+  try { url = new URL(/^https?:\/\//i.test(website) ? website : `https://${website}`) } catch {}
+  if (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.') || url.username || url.password) {
+    throw httpError(400, 'La web no parece una dirección válida (por ejemplo, https://tu-web.com).')
+  }
+  return url.href.slice(0, 300)
+}
 
 export async function publicComments(slug) {
   const post = await one('SELECT id, allow_comments FROM public_posts WHERE slug = $1', [slug])
@@ -165,29 +185,51 @@ export async function publicComments(slug) {
   return { allow_comments: post.allow_comments, comments }
 }
 
-export async function addComment(slug, { author, email, website, body, parent_id }, { status, ipHash }) {
+export async function addComment(slug, { author, email, website, body, parent_id }, { ipHash }) {
   const post = await one('SELECT id, allow_comments FROM public_posts WHERE slug = $1', [slug])
   if (!post) throw httpError(404, 'Esa entrada no existe.')
   if (!post.allow_comments) throw httpError(403, 'Los comentarios de esta entrada están cerrados.')
-  author = String(author ?? '').trim().slice(0, 80)
-  body = String(body ?? '').trim()
+  author = cleanText(author).replace(/\s+/g, ' ').trim().slice(0, 80)
+  body = cleanText(body).replace(/[ \t]+$/gm, '').replace(/\n{4,}/g, '\n\n\n').trim()
   if (!author) throw httpError(400, 'Dinos cómo te llamas.')
   if (!body) throw httpError(400, 'El comentario está vacío.')
   if (body.length > 5000) throw httpError(400, 'El comentario es demasiado largo (máximo 5000 caracteres).')
-  website = website ? String(website).trim().slice(0, 300) : null
-  if (website && !/^https?:\/\//i.test(website)) website = `https://${website}`
+  website = cleanWebsite(website)
   let parent = null
   if (parent_id) {
-    parent = await one("SELECT id FROM comments WHERE id = $1 AND post_id = $2 AND status = 'visible'", [parent_id, post.id])
+    parent = await one("SELECT id FROM comments WHERE id = $1 AND post_id = $2 AND status = 'visible'", [Number(parent_id) || 0, post.id])
     if (!parent) throw httpError(400, 'El comentario al que respondes no existe.')
   }
+  if (ipHash) {
+    const mine = await one(
+      `SELECT count(*) FILTER (WHERE status IN ('pending', 'spam'))::int AS waiting,
+              coalesce(bool_or(post_id = $2 AND lower(body) = lower($3)), false) AS repeated
+       FROM comments WHERE ip_hash = $1 AND created_at > now() - interval '24 hours'`, [ipHash, post.id, body])
+    if (mine.repeated) throw httpError(409, 'Ese comentario ya está enviado: aparecerá en cuanto el capitán lo revise.')
+    if (mine.waiting >= WAITING_PER_SENDER) {
+      throw httpError(429, 'Tienes varios comentarios esperando revisión. Vuelve cuando el capitán los haya leído.')
+    }
+  }
+  const lastHour = await one(
+    "SELECT count(*)::int AS n FROM comments WHERE post_id = $1 AND NOT is_captain AND created_at > now() - interval '1 hour'", [post.id])
+  if (lastHour.n >= PER_POST_PER_HOUR) throw httpError(429, 'Esta entrada está recibiendo muchos comentarios. Prueba dentro de un rato.')
+
+  let { status, reason } = await screenComment({ author, body, website, ipHash })
+  // El mismo texto largo desde otro remitente en la última semana: huele a campaña de spam.
+  if (status !== 'spam' && body.length >= 80) {
+    const copy = await one(
+      "SELECT 1 AS c FROM comments WHERE lower(body) = lower($1) AND ip_hash IS DISTINCT FROM $2 AND created_at > now() - interval '7 days' LIMIT 1",
+      [body, ipHash ?? null])
+    if (copy) [status, reason] = ['spam', 'mismo texto que otro comentario']
+  }
   return one(
-    `INSERT INTO comments (post_id, parent_id, author, email, website, body, status, ip_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, status, created_at`,
-    [post.id, parent?.id ?? null, author, email ? String(email).slice(0, 200) : null, website, body, status, ipHash])
+    `INSERT INTO comments (post_id, parent_id, author, email, website, body, status, ip_hash, spam_reason)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, status, created_at`,
+    [post.id, parent?.id ?? null, author, email ? cleanText(email).trim().slice(0, 200) || null : null, website, body, status,
+      ipHash ?? null, status === 'spam' ? reason : null])
 }
 
-export async function adminComments({ status, post_id, limit = 50, offset = 0 } = {}) {
+export async function adminComments({ status, post_id, sender, limit = 50, offset = 0 } = {}) {
   const where = []
   const params = []
   const p = (v) => { params.push(v); return `$${params.length}` }
@@ -196,10 +238,15 @@ export async function adminComments({ status, post_id, limit = 50, offset = 0 } 
     where.push(`c.status = ${p(status)}::comment_status`)
   }
   if (post_id) where.push(`c.post_id = ${p(Number(post_id))}`)
+  if (sender) where.push(`c.ip_hash LIKE ${p(`${String(sender).replace(/[^0-9a-f]/g, '')}%`)}`)
   const sql = where.length ? `WHERE ${where.join(' AND ')}` : ''
   const total = (await one(`SELECT count(*)::int AS n FROM comments c ${sql}`, params)).n
   const comments = await many(
-    `SELECT c.*, p.slug AS post_slug, p.title AS post_title FROM comments c JOIN posts p ON p.id = c.post_id ${sql}
+    `SELECT c.*, p.slug AS post_slug, p.title AS post_title,
+            pc.author AS parent_author, left(pc.body, 160) AS parent_body,
+            (SELECT count(*)::int FROM comments s WHERE s.ip_hash = c.ip_hash) AS sender_total,
+            EXISTS (SELECT 1 FROM comment_blocks b WHERE b.ip_hash = c.ip_hash) AS sender_blocked
+     FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments pc ON pc.id = c.parent_id ${sql}
      ORDER BY c.created_at DESC LIMIT ${p(limit)} OFFSET ${p(offset)}`, params)
   const counts = Object.fromEntries((await many('SELECT status, count(*)::int AS n FROM comments GROUP BY status')).map((r) => [r.status, r.n]))
   return { total, comments, counts }
@@ -219,6 +266,16 @@ export async function moderate(id, { status, body }) {
   return row
 }
 
+// Varios a la vez desde la cola: { ids, status } o { ids, action: 'delete' }. Devuelve cuántos ha tocado.
+export async function moderateMany(ids, { status, action } = {}) {
+  ids = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Number.isSafeInteger))]
+  if (!ids.length) throw httpError(400, 'No hay nada seleccionado.')
+  if (ids.length > 500) throw httpError(400, 'Demasiados a la vez (máximo 500).')
+  if (action === 'delete') return (await query('DELETE FROM comments WHERE id = ANY($1::bigint[])', [ids])).rowCount
+  if (!COMMENT_STATUSES.includes(status)) throw httpError(400, 'Estado no válido.')
+  return (await query('UPDATE comments SET status = $2::comment_status WHERE id = ANY($1::bigint[])', [ids, status])).rowCount
+}
+
 export async function captainReply(id, body, author = 'Malkev') {
   const parent = await one('SELECT id, post_id FROM comments WHERE id = $1', [id])
   if (!parent) throw httpError(404, 'Ese comentario no existe.')
@@ -232,6 +289,29 @@ export async function captainReply(id, body, author = 'Malkev') {
 }
 
 export const deleteComment = (id) => query('DELETE FROM comments WHERE id = $1', [id])
+
+// Bloquear al remitente de un comentario: lo que mande a partir de ahora entra como spam, y lo que tenga
+// pendiente pasa a spam. Se identifica por la huella de su IP (no se guarda la IP).
+export async function blockSender(commentId) {
+  const c = await one('SELECT ip_hash, author FROM comments WHERE id = $1', [commentId])
+  if (!c) throw httpError(404, 'Ese comentario no existe.')
+  if (!c.ip_hash) throw httpError(400, 'Ese comentario no tiene remitente que bloquear.')
+  await query('INSERT INTO comment_blocks (ip_hash, note) VALUES ($1, $2) ON CONFLICT (ip_hash) DO NOTHING', [c.ip_hash, c.author.slice(0, 80)])
+  const moved = await query(
+    "UPDATE comments SET status = 'spam', spam_reason = 'remitente bloqueado' WHERE ip_hash = $1 AND status = 'pending'", [c.ip_hash])
+  return { sender: c.ip_hash, moved: moved.rowCount }
+}
+
+export async function unblockSender(sender) {
+  const r = await query('DELETE FROM comment_blocks WHERE ip_hash = $1', [String(sender)])
+  if (!r.rowCount) throw httpError(404, 'Ese remitente no estaba bloqueado.')
+}
+
+export const listBlocks = () => many(
+  `SELECT b.ip_hash, b.note, b.created_at, (SELECT count(*)::int FROM comments c WHERE c.ip_hash = b.ip_hash) AS comments
+   FROM comment_blocks b ORDER BY b.created_at DESC`)
+
+export const emptySpam = async () => (await query("DELETE FROM comments WHERE status = 'spam'")).rowCount
 
 export async function blogStats({ admin = false } = {}) {
   return one(

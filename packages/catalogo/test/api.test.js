@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 
 const URL_ = process.env.TEST_DATABASE_URL
 const skip = !URL_ && 'Falta TEST_DATABASE_URL'
-let base, server, pool, cookie = ''
+let base, server, pool, cookie = '', csrf = ''
 
 before(async () => {
   if (skip) return
@@ -33,12 +33,19 @@ after(async () => {
 async function call(method, path, body, headers = {}) {
   const res = await fetch(base + path, {
     method,
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+      // El panel manda el token CSRF de su sesión en todo lo que no es GET.
+      ...(cookie && csrf && method !== 'GET' ? { 'X-CSRF-Token': csrf } : {}),
+      ...headers,
+    },
     body: body ? JSON.stringify(body) : undefined,
   })
   const set = res.headers.get('set-cookie')
   if (set) cookie = set.split(';')[0]
   const data = res.status === 204 ? null : await res.json()
+  if (data?.csrf) csrf = data.csrf
   return { status: res.status, data }
 }
 

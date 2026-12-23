@@ -1,5 +1,5 @@
-// Protecciones sencillas: cabeceras, CORS de solo lectura, CSRF por origen, límites por IP y tokens
-// firmados para los comentarios.
+// Protecciones sencillas: cabeceras, CORS de solo lectura, CSRF por origen (y Fetch Metadata), límites por IP,
+// tokens firmados para los comentarios y el filtro que decide qué comentario va directo a spam.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { one, query } from './db.js'
 import { httpError } from './lib/http.js'
@@ -29,18 +29,38 @@ export function cors(origins) {
 
 // Lo que cambia cosas en el panel solo se acepta desde el mismo origen (o desde APP_ORIGINS, si el panel
 // se sirve en otro dominio). Detrás del proxy, req.host respeta X-Forwarded-Host gracias a «trust proxy».
+// Además del Origin se mira Sec-Fetch-Site, que los navegadores actuales mandan siempre y no se puede falsear
+// desde una página: si dice que la petición viene de otra web (o de un subdominio), fuera.
 const extraOrigins = new Set(String(process.env.APP_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean))
 export function sameOrigin(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
   const origin = req.headers.origin
+  if (origin && extraOrigins.has(origin)) return next()
+  const site = req.headers['sec-fetch-site']
+  if (site === 'cross-site' || site === 'same-site') return next(httpError(403, 'Petición rechazada: viene de otro sitio.'))
   if (origin) {
     let host = null
     try { host = new URL(origin).host } catch {}
-    if (!extraOrigins.has(origin) && host !== req.host && host !== req.headers.host) {
+    if (host !== req.host && host !== req.headers.host) {
       return next(httpError(403, 'Petición rechazada: viene de otro sitio.'))
     }
   }
   next()
+}
+
+// Clave de una IP para los límites. Una conexión IPv6 de casa suele traer un /64 entero: se agrupa por ese
+// prefijo, o un bot podría estrenar dirección en cada intento. Las IPv4 escritas como IPv6 (::ffff:…) se
+// tratan como IPv4.
+export function ipKey(ip) {
+  ip = String(ip || '').split('%')[0]
+  const v4 = ip.match(/^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/i)
+  if (v4) return v4[1]
+  if (!ip.includes(':')) return ip
+  const [head, tail = ''] = ip.split('::')
+  const h = head ? head.split(':') : []
+  const t = tail ? tail.split(':') : []
+  const groups = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h
+  return `${groups.slice(0, 4).map((g) => (g || '0').toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`
 }
 
 const buckets = new Map()
@@ -68,7 +88,7 @@ export function recordFailure(key, windowMs) {
 export const clearFailures = (key) => buckets.delete(key)
 
 let secret = null
-async function serverSecret() {
+export async function serverSecret() {
   if (secret) return secret
   secret = process.env.APP_SECRET || (await one("SELECT value FROM settings WHERE key = 'secret'"))?.value
   if (!secret) {
@@ -78,7 +98,8 @@ async function serverSecret() {
   return secret
 }
 
-export const ipHash = async (ip) => createHash('sha256').update(`${await serverSecret()}|${ip}`).digest('hex').slice(0, 32)
+// Huella de la IP: sirve para agrupar comentarios del mismo remitente y bloquearlo, sin guardar la IP.
+export const ipHash = async (ip) => createHash('sha256').update(`${await serverSecret()}|${ipKey(ip)}`).digest('hex').slice(0, 32)
 
 // El formulario pide un token al abrir la entrada y lo devuelve con el comentario: un bot que dispare
 // directo contra la API no lo tiene, y obliga a esperar unos segundos. Caduca a las 24 horas.
@@ -103,3 +124,41 @@ export async function checkCommentToken(slug, token) {
 
 // En una bitácora personal un comentario con enlaces es casi siempre spam: se queda como tal para revisar.
 export const looksSpammy = (body) => /https?:\/\/|www\.|\[url=/i.test(body)
+const linkInName = (author) => looksSpammy(author) || /\.(com|net|org|info|biz|xyz|top|ru|shop|online|site)\b/i.test(author)
+
+// Sin mayúsculas ni tildes, para comparar con las palabras vetadas.
+export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+// Palabras vetadas: las escribe el capitán en el panel (una por línea) y se guardan en settings.
+const BLOCKLIST_KEY = 'comment_blocklist'
+let blocklist = { at: 0, words: [] }
+async function blockedWords() {
+  if (Date.now() - blocklist.at < 30_000) return blocklist.words
+  const row = await one('SELECT value FROM settings WHERE key = $1', [BLOCKLIST_KEY])
+  blocklist = { at: Date.now(), words: String(row?.value || '').split('\n').map((w) => fold(w).trim()).filter(Boolean) }
+  return blocklist.words
+}
+export async function getBlocklist() {
+  return String((await one('SELECT value FROM settings WHERE key = $1', [BLOCKLIST_KEY]))?.value || '')
+}
+export async function setBlocklist(text) {
+  const clean = String(text ?? '').split('\n').map((w) => w.trim()).filter(Boolean).slice(0, 500).join('\n')
+  await query(
+    'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+    [BLOCKLIST_KEY, clean])
+  blocklist.at = 0
+  return clean
+}
+
+// Decide cómo entra un comentario nuevo. Al visitante se le contesta lo mismo en los dos casos («pendiente»):
+// el spam no se borra, se queda en su pestaña del panel con el motivo, por si hubiera un falso positivo.
+export async function screenComment({ author, body, website, ipHash: sender }) {
+  const reasons = []
+  if (looksSpammy(body)) reasons.push('lleva enlaces')
+  if (linkInName(author)) reasons.push('el nombre parece una web')
+  const text = fold(`${author}\n${body}\n${website || ''}`)
+  const word = (await blockedWords()).find((w) => text.includes(w))
+  if (word) reasons.push(`palabra vetada «${word}»`)
+  if (sender && (await one('SELECT 1 AS b FROM comment_blocks WHERE ip_hash = $1', [sender]))) reasons.push('remitente bloqueado')
+  return { status: reasons.length ? 'spam' : 'pending', reason: reasons.join(', ') || null }
+}
