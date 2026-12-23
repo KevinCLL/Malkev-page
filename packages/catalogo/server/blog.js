@@ -164,7 +164,7 @@ const PER_POST_PER_HOUR = 30 // comentarios nuevos en una entrada en una hora, d
 // Fuera caracteres de control, los de ancho cero que sirven para colar palabras vetadas y los que invierten
 // la dirección del texto (con ellos se disfraza un enlace). Los saltos de línea se respetan.
 const cleanText = (s) => String(s ?? '').normalize('NFC').replace(/\r\n?/g, '\n')
-  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​⁠﻿‪-‮⁦-⁩]/g, '')
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]/g, '')
 
 function cleanWebsite(website) {
   website = cleanText(website).trim()
@@ -282,7 +282,7 @@ export async function captainReply(id, body, author = 'Malkev') {
   body = String(body ?? '').trim()
   if (!body) throw httpError(400, 'La respuesta está vacía.')
   // Responder a un comentario lo aprueba: no tiene sentido una respuesta visible a algo oculto.
-  await query("UPDATE comments SET status = 'visible' WHERE id = $1 AND status = 'pending'", [id])
+  await query("UPDATE comments SET status = 'visible' WHERE id = $1", [id])
   return one(
     `INSERT INTO comments (post_id, parent_id, author, body, status, is_captain)
      VALUES ($1, $2, $3, $4, 'visible', true) RETURNING *`, [parent.post_id, parent.id, author, body])

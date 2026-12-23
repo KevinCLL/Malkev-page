@@ -12,11 +12,11 @@ import { lookup } from './lookup.js'
 import {
   attachCaptain, requireCaptain, requireCsrf, verifyPassword, needsRehash, hashPassword, dummyHash, setPassword,
   createSession, cookieHeader, hashToken, csrfFor, destroySession, destroyOtherSessions, listSessions, closeSession,
-  hasCaptain, captainInfo, logLogin, loginEvents, loginChallenge, checkLoginChallenge, useSecondFactor,
+  hasCaptain, captainInfo, logLogin, loginEvents, knownSender, loginChallenge, checkLoginChallenge, useSecondFactor,
   startTotpSetup, confirmTotpSetup, newRecoveryCodes, disableTotp,
 } from './auth.js'
 import {
-  sameOrigin, tooMany, isBlocked, recordFailure, clearFailures, commentToken, checkCommentToken, ipHash, ipKey, fold,
+  sameOrigin, tooMany, limited, clearFailures, commentToken, checkCommentToken, ipHash, ipKey, fold,
   getBlocklist, setBlocklist,
 } from './guard.js'
 
@@ -26,17 +26,28 @@ const PENDING_MESSAGE = 'Gracias. Tu comentario aparecerá en cuanto el capitán
 const WINDOW = 15 * 60 * 1000
 const HOUR = 60 * 60 * 1000
 const LIMITS = {
-  passwordPerIp: 8, // contraseñas malas desde una IP (o un /64 de IPv6) en 15 minutos
+  perIp: 8, // contraseñas (o códigos) malos desde una IP, o un /64 de IPv6, en 15 minutos
   passwordPerAccount: 50, // contraseñas malas contra una cuenta en una hora, desde donde sea
-  codePerIp: 8, // códigos malos desde una IP en 15 minutos
-  codePerAccount: 10, // códigos malos contra una cuenta en 15 minutos
-  reauth: 5, // contraseña actual mal escrita en Ajustes (15 minutos)
+  codePerAccount: 10, // códigos malos contra una cuenta en una hora, desde donde sea
+  settings: 5, // contraseña o código mal escritos en Ajustes, en 15 minutos
+  totpSetup: 20, // códigos malos al activar la verificación: quien los manda ya tiene la clave delante
+}
+// Desde una IP por la que esa cuenta ya ha entrado solo cuenta el límite de la IP. Si no, cualquiera podría
+// dejar fuera al capitán fallando adrede una y otra vez.
+async function loginLimits(req, kind, username) {
+  const perIp = [`${kind}:${ipKey(req.ip)}`, LIMITS.perIp, WINDOW]
+  if (await knownSender(req, username)) return [perIp]
+  return [perIp, [`${kind}-account:${fold(username)}`, LIMITS[`${kind}PerAccount`], HOUR]]
 }
 
 export function apiRouter({ uploadsDir }) {
   const api = express.Router()
-  api.use(express.json({ limit: '5mb' }))
   api.use(attachCaptain)
+  // Sin sesión no hace falta mandar nada grande (un comentario son 5000 caracteres); las entradas del panel, sí.
+  const smallBody = express.json({ limit: '64kb' })
+  const largeBody = express.json({ limit: '5mb' })
+  api.use((req, res, next) => (req.captain ? largeBody : smallBody)(req, res, next))
+  api.use((req, res, next) => { req.body ??= {}; next() }) // Express 5 no lo rellena si no llega cuerpo
 
   // Las respuestas públicas se pueden cachear un poco (Astro, CDN); las del panel nunca.
   const cache = (seconds) => (req, res, next) => {
@@ -111,15 +122,16 @@ export function apiRouter({ uploadsDir }) {
     return { configured: true, captain: await captainInfo({ id: user.id, username: user.username, totp: !!user.totp_secret }), csrf: await csrfFor(hashToken(token)) }
   }
 
+  // En Ajustes, con la sesión abierta. Un fallo es un 400 (el 401 es «no hay sesión»).
+  async function inSettings(req, what, message, check, max = LIMITS.settings) {
+    const { result } = await limited([[`${what}:${req.captain.id}`, max, WINDOW]], 'Demasiados intentos. Espera unos minutos.', check)
+    if (!result) throw httpError(400, message)
+    return result
+  }
   // Pide otra vez la contraseña antes de tocar la seguridad de la cuenta (por si alguien se encuentra la sesión abierta).
   async function reauth(req, password) {
-    const key = `reauth:${req.captain.id}`
-    if (isBlocked(key, LIMITS.reauth, WINDOW)) throw httpError(429, 'Demasiados intentos. Espera unos minutos.')
     const user = await one('SELECT password_hash FROM admin_users WHERE id = $1', [req.captain.id])
-    if (!(await verifyPassword(password, user.password_hash))) {
-      recordFailure(key, WINDOW)
-      throw httpError(400, 'La contraseña actual no es correcta.')
-    }
+    await inSettings(req, 'reauth', 'La contraseña actual no es correcta.', () => verifyPassword(password, user.password_hash))
   }
 
   api.get('/auth', async (req, res) => {
@@ -129,20 +141,17 @@ export function apiRouter({ uploadsDir }) {
 
   api.post('/auth/login', async (req, res) => {
     const username = String(req.body.username || 'capitan').trim().slice(0, 80)
-    const ipBucket = `login:${ipKey(req.ip)}`
-    const accountBucket = `login-account:${fold(username)}`
-    const blocked = () => isBlocked(ipBucket, LIMITS.passwordPerIp, WINDOW) || isBlocked(accountBucket, LIMITS.passwordPerAccount, HOUR)
-    if (blocked()) throw httpError(429, 'Demasiados intentos fallidos. Espera unos minutos.')
     const user = await one('SELECT id, username, password_hash, totp_secret FROM admin_users WHERE username = $1', [username])
     // Con usuario inexistente también se calcula un argon2, para que el tiempo de respuesta no lo delate.
-    const valid = (await verifyPassword(req.body.password, user?.password_hash ?? (await dummyHash()))) && !!user
+    const { result: valid, last } = await limited(
+      await loginLimits(req, 'password', username),
+      'Demasiados intentos fallidos. Espera un rato y vuelve a probar.',
+      async () => (await verifyPassword(req.body.password, user?.password_hash ?? (await dummyHash()))) && !!user)
     if (!valid) {
-      recordFailure(ipBucket, WINDOW)
-      recordFailure(accountBucket, HOUR)
-      await logLogin(req, { userId: user?.id, username, outcome: blocked() ? 'blocked' : 'bad_password' })
+      await logLogin(req, { userId: user?.id, username, outcome: last ? 'blocked' : 'bad_password' })
       throw httpError(401, 'Usuario o contraseña incorrectos.')
     }
-    clearFailures(ipBucket)
+    clearFailures(`password:${ipKey(req.ip)}`)
     // Las contraseñas de antes (scrypt) o con parámetros viejos se rehacen ahora que tenemos la buena.
     if (needsRehash(user.password_hash)) {
       await query('UPDATE admin_users SET password_hash = $2 WHERE id = $1', [user.id, await hashPassword(req.body.password)])
@@ -159,19 +168,17 @@ export function apiRouter({ uploadsDir }) {
   // Segundo paso: { challenge, code } con el código de la app o uno de recuperación.
   api.post('/auth/login/totp', async (req, res) => {
     const userId = await checkLoginChallenge(req.body.challenge)
-    const ipBucket = `code:${ipKey(req.ip)}`
-    const accountBucket = `code-account:${userId}`
-    const blocked = () => isBlocked(ipBucket, LIMITS.codePerIp, WINDOW) || isBlocked(accountBucket, LIMITS.codePerAccount, WINDOW)
-    if (blocked()) throw httpError(429, 'Demasiados códigos incorrectos. Espera unos minutos y vuelve a empezar.')
     const user = await one('SELECT id, username, totp_secret FROM admin_users WHERE id = $1', [userId])
-    const how = user && (await useSecondFactor(user.id, req.body.code))
+    if (!user) throw httpError(401, 'El inicio de sesión ha caducado: vuelve a escribir la contraseña.')
+    const { result: how, last } = await limited(
+      await loginLimits(req, 'code', user.username),
+      'Demasiados códigos incorrectos. Espera un rato y vuelve a empezar.',
+      () => useSecondFactor(user.id, req.body.code))
     if (!how) {
-      recordFailure(ipBucket, WINDOW)
-      recordFailure(accountBucket, WINDOW)
-      await logLogin(req, { userId: user?.id, username: user?.username, outcome: blocked() ? 'blocked' : 'bad_code' })
+      await logLogin(req, { userId: user.id, username: user.username, outcome: last ? 'blocked' : 'bad_code' })
       throw httpError(401, 'Código incorrecto o ya usado.')
     }
-    clearFailures(ipBucket)
+    clearFailures(`code:${ipKey(req.ip)}`)
     const body = await openSession(req, res, user, { mfa: true })
     await logLogin(req, { userId: user.id, username: user.username, outcome: how === 'recovery' ? 'ok_recovery' : 'ok' })
     res.json(body)
@@ -200,13 +207,9 @@ export function apiRouter({ uploadsDir }) {
     res.json(await startTotpSetup(req.captain.id, req.captain.username))
   })
   account.post('/totp/enable', async (req, res) => {
-    const key = `totp-setup:${req.captain.id}`
-    if (isBlocked(key, LIMITS.codePerAccount, WINDOW)) throw httpError(429, 'Demasiados códigos incorrectos. Espera unos minutos.')
-    const codes = await confirmTotpSetup(req.captain.id, req.body.code)
-    if (!codes) {
-      recordFailure(key, WINDOW)
-      throw httpError(400, 'Ese código no coincide. Comprueba que la hora del móvil esté bien y prueba con el siguiente.')
-    }
+    const codes = await inSettings(req, 'totp-enable',
+      'Ese código no coincide. Comprueba que la hora del móvil esté bien y prueba con el siguiente.',
+      () => confirmTotpSetup(req.captain.id, req.body.code), LIMITS.totpSetup)
     // Las sesiones abiertas solo con contraseña se cierran; esta queda como verificada.
     await destroyOtherSessions(req)
     await query('UPDATE admin_sessions SET mfa = true WHERE token_hash = $1', [req.sessionHash])
@@ -214,12 +217,7 @@ export function apiRouter({ uploadsDir }) {
   })
   account.post('/totp/disable', async (req, res) => {
     await reauth(req, req.body.password)
-    const key = `code-account:${req.captain.id}`
-    if (isBlocked(key, LIMITS.codePerAccount, WINDOW)) throw httpError(429, 'Demasiados códigos incorrectos. Espera unos minutos.')
-    if (!(await useSecondFactor(req.captain.id, req.body.code))) {
-      recordFailure(key, WINDOW)
-      throw httpError(400, 'Ese código no es correcto (o ya se usó).')
-    }
+    await inSettings(req, 'totp-disable', 'Ese código no es correcto (o ya se usó).', () => useSecondFactor(req.captain.id, req.body.code))
     await disableTotp(req.captain.id)
     res.json({ captain: await captainInfo({ ...req.captain, totp: false }) })
   })

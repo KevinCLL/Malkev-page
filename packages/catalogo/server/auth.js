@@ -40,8 +40,9 @@ async function gated(fn) {
   }
 }
 
-// Ninguna contraseña válida pasa de 200 caracteres; el recorte evita gastar CPU en cuerpos enormes.
-const plain = (password) => String(password ?? '').slice(0, 1024)
+// Ninguna contraseña válida pasa de 200 caracteres; el recorte evita gastar CPU en cuerpos enormes. NFKC: que
+// «capitán» sea la misma contraseña en todos los teclados (hay dos formas de guardar una tilde).
+const plain = (password) => String(password ?? '').slice(0, 1024).normalize('NFKC')
 
 export const hashPassword = (password) => gated(() => argon2.hash(plain(password), ARGON2))
 
@@ -215,8 +216,17 @@ export async function logLogin(req, { userId = null, username = '', outcome }) {
   await query(
     'INSERT INTO admin_login_events (user_id, username, outcome, ip_hash, user_agent) VALUES ($1, $2, $3, $4, $5)',
     [userId, String(username || '').slice(0, 80), outcome, await ipHash(req.ip), String(req.headers['user-agent'] || '').slice(0, 200)])
-  if (Math.random() < 0.02) await query("DELETE FROM admin_login_events WHERE created_at < now() - interval '90 days'")
+  if (Math.random() < 0.02) await pruneLoginEvents()
 }
+// 90 días; y de los fallos, solo los últimos 5000, para que un ataque largo no llene el disco.
+export const pruneLoginEvents = () => query(
+  `DELETE FROM admin_login_events WHERE created_at < now() - interval '90 days'
+   OR (outcome IN ('bad_password', 'bad_code', 'blocked') AND id <= (SELECT max(id) - 5000 FROM admin_login_events))`)
+
+// ¿Ha entrado bien esta cuenta desde esta IP en los últimos 90 días?
+export const knownSender = async (req, username) => !!(await one(
+  "SELECT 1 AS ok FROM admin_login_events WHERE username = $1 AND ip_hash = $2 AND outcome IN ('ok', 'ok_recovery') LIMIT 1",
+  [username, await ipHash(req.ip)]))
 
 export const loginEvents = async (limit = 30) => (await many(
   `SELECT id, username, outcome, ip_hash, user_agent, created_at FROM admin_login_events
@@ -247,15 +257,13 @@ export async function checkLoginChallenge(challenge) {
 // APP_SECRET. Son aleatorios y de un solo uso, y quien leyera la base de datos ya tendría la clave TOTP.
 const recoveryHash = (code) => createHash('sha256').update(`recovery|${normalizeRecoveryCode(code)}`).digest('hex')
 
-export async function newRecoveryCodes(userId) {
+async function replaceRecoveryCodes(client, userId) {
   const codes = Array.from({ length: 10 }, newRecoveryCode)
-  const hashes = codes.map(recoveryHash)
-  await tx(async (client) => {
-    await client.query('DELETE FROM admin_recovery_codes WHERE user_id = $1', [userId])
-    await client.query('INSERT INTO admin_recovery_codes (user_id, code_hash) SELECT $1, unnest($2::text[])', [userId, hashes])
-  })
+  await client.query('DELETE FROM admin_recovery_codes WHERE user_id = $1', [userId])
+  await client.query('INSERT INTO admin_recovery_codes (user_id, code_hash) SELECT $1, unnest($2::text[])', [userId, codes.map(recoveryHash)])
   return codes
 }
+export const newRecoveryCodes = (userId) => tx((client) => replaceRecoveryCodes(client, userId))
 
 export const recoveryLeft = async (userId) =>
   (await one('SELECT count(*)::int AS n FROM admin_recovery_codes WHERE user_id = $1 AND used_at IS NULL', [userId])).n
@@ -273,8 +281,11 @@ export async function confirmTotpSetup(userId, code) {
   if (!user?.totp_pending) throw httpError(400, 'Primero genera la clave nueva.')
   const step = matchTotp(user.totp_pending, code)
   if (step === null) return null
-  await query('UPDATE admin_users SET totp_secret = totp_pending, totp_pending = NULL, totp_last_step = $2 WHERE id = $1', [userId, step])
-  return newRecoveryCodes(userId)
+  // Todo o nada: que no quede activada sin haber dado los códigos de recuperación.
+  return tx(async (client) => {
+    await client.query('UPDATE admin_users SET totp_secret = $2, totp_pending = NULL, totp_last_step = $3 WHERE id = $1', [userId, user.totp_pending, step])
+    return replaceRecoveryCodes(client, userId)
+  })
 }
 
 // Comprueba (y gasta) un código: el de la app o uno de recuperación. Devuelve 'totp', 'recovery' o null.

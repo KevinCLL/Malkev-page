@@ -23,6 +23,7 @@ export function pgMessage(err) {
     case '23514': return [400, `Algún dato no es válido (${err.constraint || 'restricción'}).`]
     case '22P02': return [400, `Valor no válido: ${err.message}`]
     case '22001': return [400, 'Algún texto es demasiado largo.']
+    case '22021': return [400, 'Algún texto lleva caracteres que no valen.']
     case '22003': return [400, 'Algún número se sale de rango.']
     default: return null
   }

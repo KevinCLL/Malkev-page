@@ -79,11 +79,33 @@ export function tooMany(key, max, windowMs) {
   buckets.set(key, hits)
   return blocked
 }
-// Para los inicios de sesión solo cuentan los fallos: mirar sin apuntar, y apuntar al fallar.
-export const isBlocked = (key, max, windowMs) => recent(key, windowMs).length >= max
-export function recordFailure(key, windowMs) {
+// Para lo que se puede adivinar probando (contraseñas y códigos). Solo cuentan los fallos.
+//   limits = [[clave, máximo, ventana en ms], …]; check() comprueba y devuelve algo falso si no era bueno.
+// El intento se apunta ANTES de comprobarlo y se perdona después si acierta (o si no se ha podido comprobar).
+// Al revés, cien peticiones a la vez pasarían todas mientras la primera aún se está comprobando.
+export async function limited(limits, message, check) {
   prune()
-  buckets.set(key, [...recent(key, windowMs), Date.now()])
+  const full = () => limits.some(([key, max, windowMs]) => recent(key, windowMs).length >= max)
+  if (full()) throw httpError(429, message)
+  const at = Date.now()
+  for (const [key, , windowMs] of limits) buckets.set(key, [...recent(key, windowMs), at])
+  const last = full() // si falla, este era el último intento
+  const forgive = () => {
+    for (const [key] of limits) {
+      const hits = buckets.get(key) || []
+      const i = hits.indexOf(at)
+      if (i >= 0) buckets.set(key, hits.toSpliced(i, 1))
+    }
+  }
+  let result
+  try {
+    result = await check()
+  } catch (err) {
+    forgive()
+    throw err
+  }
+  if (result) forgive()
+  return { result, last }
 }
 export const clearFailures = (key) => buckets.delete(key)
 
@@ -126,8 +148,8 @@ export async function checkCommentToken(slug, token) {
 export const looksSpammy = (body) => /https?:\/\/|www\.|\[url=/i.test(body)
 const linkInName = (author) => looksSpammy(author) || /\.(com|net|org|info|biz|xyz|top|ru|shop|online|site)\b/i.test(author)
 
-// Sin mayúsculas ni tildes, para comparar con las palabras vetadas.
-export const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+// Para comparar textos: sin mayúsculas, tildes, letras decorativas (ｃａｓｉｎｏ, 𝐜𝐚𝐬𝐢𝐧𝐨) ni caracteres invisibles.
+export const fold = (s) => String(s ?? '').normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').toLowerCase()
 
 // Palabras vetadas: las escribe el capitán en el panel (una por línea) y se guardan en settings.
 const BLOCKLIST_KEY = 'comment_blocklist'

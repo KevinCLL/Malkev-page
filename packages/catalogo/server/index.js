@@ -8,7 +8,7 @@ import { pool } from './db.js'
 import { apiRouter } from './routes.js'
 import { securityHeaders, cors } from './guard.js'
 import { pgMessage } from './lib/http.js'
-import { hasCaptain, upsertCaptain } from './auth.js'
+import { dummyHash, hasCaptain, upsertCaptain } from './auth.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEV = process.argv.includes('--dev')
@@ -69,13 +69,19 @@ export async function createApp({ dev = false } = {}) {
   }
   app.get('/', (req, res) => res.redirect('/admin/'))
 
-  // Errores: los nuestros llevan status; los de PostgreSQL se traducen; el resto es 500.
+  // Errores: los nuestros llevan status; los de PostgreSQL y los del cuerpo de la petición se traducen; el resto es 500.
+  const BODY_ERRORS = {
+    'entity.too.large': 'Lo que has mandado es demasiado grande.',
+    'entity.parse.failed': 'El cuerpo de la petición no es un JSON válido.',
+  }
   app.use((err, req, res, next) => {
     const pg = pgMessage(err)
     const status = err.status || err.statusCode || (pg ? pg[0] : 500)
-    if (status >= 500) console.error(err)
-    res.status(status).json({ error: pg ? pg[1] : status >= 500 && !err.status ? 'Algo ha fallado en el servidor.' : err.message })
+    if (status >= 500 && status !== 503) console.error(err)
+    const message = pg?.[1] ?? BODY_ERRORS[err.type] ?? (status >= 500 && !err.status ? 'Algo ha fallado en el servidor.' : err.message)
+    res.status(status).json({ error: message })
   })
+  dummyHash().catch(() => {}) // que el primer intento con un usuario inventado no tarde más que los demás
   return app
 }
 

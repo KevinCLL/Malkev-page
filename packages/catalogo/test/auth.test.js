@@ -2,8 +2,9 @@
 //   TEST_DATABASE_URL=postgres://malkevnia:malkevnia@localhost:5432/malkevnia_test npm test
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { randomBytes, scryptSync } from 'node:crypto'
-import { skip, startCatalog, browser, PASSWORD } from './helpers.js'
+import { skip, startCatalog, browser, DB_URL, PASSWORD } from './helpers.js'
 import { fromBase32, hotp } from '../server/totp.js'
 
 let ctx
@@ -249,4 +250,86 @@ test('una sesión caduca a los 7 días sin usarse', { skip }, async () => {
   await ctx.pool.query("UPDATE admin_sessions SET last_seen_at = now() - interval '8 days'")
   assert.equal((await b.get('/auth')).data.captain, null)
   assert.equal((await b.get('/admin/stats')).status, 401)
+})
+
+const tally = (responses) => responses.reduce((n, r) => ({ ...n, [r.status]: (n[r.status] || 0) + 1 }), {})
+
+test('una ráfaga a la vez no se salta los límites', { skip }, async () => {
+  const wrong = await Promise.all(Array.from({ length: 30 }, () => browser(ctx.base, { ip: '198.18.0.1' }).login('no-es-esta-contraseña')))
+  assert.deepEqual(tally(wrong), { 401: 8, 429: 22 }, 'contraseñas: solo se comprueban 8')
+
+  // Alguien que ya tiene la contraseña prueba códigos desde muchas IPs a la vez.
+  const { upsertCaptain } = await import('../server/auth.js')
+  const pass = 'grumete-de-guardia-2026'
+  await upsertCaptain('grumete', pass)
+  const own = browser(ctx.base, { ip: '198.18.0.2' })
+  await own.login(pass, 'grumete')
+  const { secret } = (await own.post('/auth/totp/setup', { password: pass })).data
+  const now = Math.floor(Date.now() / 30000)
+  assert.equal((await own.post('/auth/totp/enable', { code: hotp(fromBase32(secret), now) })).status, 200)
+  const good = new Set(Array.from({ length: 6 }, (_, i) => hotp(fromBase32(secret), now - 2 + i)))
+  const bad = Array.from({ length: 200 }, (_, i) => String(100000 + i)).filter((c) => !good.has(c))
+  const { challenge } = (await browser(ctx.base, { ip: '198.18.0.3' }).login(pass, 'grumete')).data
+  const codes = await Promise.all(bad.map((code, i) => browser(ctx.base, { ip: `198.18.1.${i}` }).post('/auth/login/totp', { challenge, code })))
+  assert.deepEqual(tally(codes), { 401: 10, 429: bad.length - 10 }, 'códigos: solo se comprueban 10')
+})
+
+test('los fallos de otros no dejan fuera al capitán donde ya ha entrado', { skip }, async () => {
+  const { upsertCaptain } = await import('../server/auth.js')
+  const pass = 'piloto-de-guardia-2026'
+  await upsertCaptain('piloto', pass)
+  const home = '198.18.2.1'
+  assert.equal((await browser(ctx.base, { ip: home }).login(pass, 'piloto')).status, 200)
+  for (let batch = 0; batch < 2; batch++) {
+    await Promise.all(Array.from({ length: 25 }, (_, i) => browser(ctx.base, { ip: `198.18.3.${batch * 25 + i}` }).login('mal', 'piloto')))
+  }
+  assert.equal((await browser(ctx.base, { ip: '198.18.4.1' }).login(pass, 'piloto')).status, 429, 'desde un sitio nuevo toca esperar')
+  assert.equal((await browser(ctx.base, { ip: home }).login(pass, 'piloto')).status, 200, 'desde casa se entra')
+  for (let i = 0; i < 8; i++) await browser(ctx.base, { ip: home }).login('mal', 'piloto')
+  assert.equal((await browser(ctx.base, { ip: home }).login(pass, 'piloto')).status, 429, 'pero el límite de esa IP sigue')
+})
+
+test('las tildes valen igual se escriban como se escriban (NFC o NFD)', { skip }, async () => {
+  const { upsertCaptain } = await import('../server/auth.js')
+  await upsertCaptain('acentos', 'próxima estación: Andrómeda'.normalize('NFC'))
+  assert.equal((await browser(ctx.base, { ip: '198.18.5.1' }).login('próxima estación: Andrómeda'.normalize('NFD'), 'acentos')).status, 200)
+})
+
+test('peticiones raras: sin cuerpo, rotas, con bytes nulos o enormes', { skip }, async () => {
+  const raw = (body, headers = { 'Content-Type': 'application/json' }) =>
+    fetch(`${ctx.base}/auth/login`, { method: 'POST', headers: { 'X-Forwarded-For': '198.18.6.1', ...headers }, body })
+  assert.equal((await raw(undefined, {})).status, 401, 'sin cuerpo es una contraseña vacía')
+  const broken = await raw('{"username":')
+  assert.equal(broken.status, 400)
+  assert.match((await broken.json()).error, /JSON/)
+  assert.equal((await raw(JSON.stringify({ username: 'a\u0000b', password: 'x' }))).status, 400)
+  const huge = await raw(JSON.stringify({ username: 'a'.repeat(200_000), password: 'x' }))
+  assert.equal(huge.status, 413, 'sin sesión no se leen cuerpos grandes')
+  assert.match((await huge.json()).error, /grande/)
+})
+
+test('npm run capitan sin terminal: cambia la contraseña, cierra las sesiones y quita la verificación en dos pasos', { skip }, async () => {
+  const run = (args, env = {}) => new Promise((resolve) => {
+    const child = execFile(process.execPath, ['scripts/capitan.js', ...args],
+      { cwd: new URL('..', import.meta.url), env: { ...process.env, DATABASE_URL: DB_URL, ...env } },
+      (err, stdout, stderr) => resolve({ code: err?.code ?? 0, out: stdout + stderr }))
+    child.stdin.end()
+  })
+  const pass = 'contramaestre-de-guardia-2026'
+  assert.match((await run(['contramaestre'], { ADMIN_PASSWORD: pass })).out, /ya puedes entrar en \/admin como «contramaestre»/)
+  const b = browser(ctx.base, { ip: '198.18.7.1' })
+  assert.equal((await b.login(pass, 'contramaestre')).status, 200)
+  const { secret } = (await b.post('/auth/totp/setup', { password: pass })).data
+  assert.equal((await b.post('/auth/totp/enable', { code: hotp(fromBase32(secret), Math.floor(Date.now() / 30000)) })).status, 200)
+
+  assert.equal((await run(['contramaestre', '--sin-2fa'])).code, 0)
+  assert.equal((await b.get('/auth')).data.captain, null, 'las sesiones se cierran')
+  const again = browser(ctx.base, { ip: '198.18.7.1' })
+  assert.equal((await again.login(pass, 'contramaestre')).data.captain.totp, false, 'y se entra solo con la contraseña')
+  assert.match((await run(['contramaestre', '--cerrar-sesiones'])).out, /^1 sesión/m)
+  assert.equal((await again.get('/auth')).data.captain, null)
+  const weak = await run(['contramaestre'], { ADMIN_PASSWORD: 'corta' })
+  assert.equal(weak.code, 1)
+  assert.match(weak.out, /al menos 10 caracteres/)
+  assert.equal((await run(['nadie', '--sin-2fa'])).code, 1)
 })

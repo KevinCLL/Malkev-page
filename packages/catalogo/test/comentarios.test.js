@@ -201,3 +201,27 @@ test('moderar pide sesión y el token CSRF', { skip }, async () => {
   assert.equal((await captain.patch(`/admin/comments/${r.data.id}`, { status: 'visible' }, { 'X-CSRF-Token': 'no' })).status, 403)
   assert.equal((await captain.patch(`/admin/comments/${r.data.id}`, { status: 'visible' })).status, 200)
 })
+
+test('responder a algo apartado (spam u oculto) lo aprueba: no queda una respuesta a algo que nadie ve', { skip }, async () => {
+  for (const [i, status] of ['spam', 'hidden', 'pending'].entries()) {
+    const { id } = (await send(`203.0.113.${240 + i}`, { body: `Mensaje que acaba en ${status}` })).data
+    await captain.patch(`/admin/comments/${id}`, { status })
+    assert.equal((await captain.post(`/admin/comments/${id}/reply`, { body: 'Gracias por pasar.' })).status, 201)
+    const list = (await browser(ctx.base).get(`/posts/${SLUG}/comments`)).data.comments
+    assert.ok(list.some((c) => c.id === id), status)
+    assert.ok(list.some((c) => c.parent_id === id && c.is_captain), status)
+  }
+})
+
+test('las palabras vetadas no se esquivan con letras raras ni caracteres invisibles; los emojis se respetan', { skip }, async () => {
+  await captain.put('/admin/comments/filters', { blocklist: 'casino' })
+  const tricks = ['Prueba el ｃａｓｉｎｏ nuevo', 'Prueba el ca\u200Bsino nuevo', 'Prueba el ca\u200Dsino nuevo', 'Prueba el 𝐜𝐚𝐬𝐢𝐧𝐨 nuevo']
+  for (const [i, body] of tricks.entries()) {
+    const { id } = (await send(`203.0.113.${250 + i}`, { body })).data
+    assert.equal((await find('spam', id))?.spam_reason, 'palabra vetada «casino»', JSON.stringify(body))
+  }
+  const crew = 'Saludos de la tripulación 👩\u200D🚀 👨\u200D👩\u200D👧'
+  const { id } = (await send('203.0.113.249', { body: crew })).data
+  assert.equal((await find('pending', id)).body, crew)
+  await captain.put('/admin/comments/filters', { blocklist: '' })
+})

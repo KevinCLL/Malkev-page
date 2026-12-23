@@ -10,7 +10,7 @@ ALTER TABLE admin_users
   ADD COLUMN totp_last_step      bigint,        -- último paso de 30 s usado: cada código vale una vez
   ADD COLUMN password_changed_at timestamptz NOT NULL DEFAULT now();
 
--- Códigos de recuperación de un solo uso (por si se pierde el móvil). Se guarda su HMAC, nunca el código.
+-- Códigos de recuperación de un solo uso (por si se pierde el móvil). Se guarda su sha256, nunca el código.
 CREATE TABLE admin_recovery_codes (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id    bigint NOT NULL REFERENCES admin_users (id) ON DELETE CASCADE,
