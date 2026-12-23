@@ -268,7 +268,11 @@ $('sonido').addEventListener('click', () => {
   configurarSonido({ silencio: !sonidoOn });
   try { ambiente?.setMuted?.(!sonidoOn); } catch {}
 });
-const musica = baja => { try { if (ambiente && volMusica != null) ambiente.setVolume('musica', baja ? volMusica * 0.25 : volMusica); } catch {} };
+// los juegos con música propia (Púlsar) callan la de la nave; los demás la dejan de fondo
+function musica(m) {
+  const nivel = !m ? 1 : m.info.musica ? 0 : 0.25;
+  try { if (ambiente?.duck) ambiente.duck('musica', nivel); else if (ambiente && volMusica != null) ambiente.setVolume('musica', volMusica * nivel); } catch {}
+}
 
 /* ---------- entrar y salir de una máquina ---------- */
 function textoMandos(m) {
@@ -287,7 +291,7 @@ function jugar(m) {
   guardado = { x: jugador.x, z: jugador.z, yaw: jugador.yaw, pitch: jugador.pitch };
   modo = 'entrando';
   sala.jugar(m);
-  musica(true);
+  musica(m);
   const v = sala.vista(m, camera, { tactil: TOUCH });
   const desde = { p: camera.position.clone(), q: camera.quaternion.clone() };
   anim = { t: 0, dur: 0.75, desde, hasta: { p: v.posicion, q: mirarA(v.posicion, v.objetivo) }, fin: () => {
@@ -304,7 +308,7 @@ function jugar(m) {
 function salir() {
   if (modo !== 'jugando' && modo !== 'entrando') return;
   sala.soltar();
-  musica(false);
+  musica(null);
   mando.ocultar();
   movil?.setEnabled(true);
   $('mandos').hidden = true;

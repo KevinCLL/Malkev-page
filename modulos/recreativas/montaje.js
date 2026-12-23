@@ -12,6 +12,8 @@
  * - Audio: el de la nave (M.audio.context() + bus 'efectos') y la música baja mientras juegas;
  *   sin M.audio, el suyo propio.
  * - Al acabar cada partida el núcleo emite `malkevnia:arcade` { game, name, score, record }.
+ * - Enlace directo: `#recreativas` lleva a la sala y `#recreativas-<id>` te sienta en esa máquina
+ *   (la capa unificada lo convierte en el evento `malkevnia:destino`).
  *
  * No hace falta para arrancar: si falla, la nave sigue igual con la sala provisional.
  */
@@ -33,7 +35,7 @@ export default async function montar(M) {
     });
   }
 
-  let sala = null, mando = null, ayuda = null, musica = null;
+  let sala = null, mando = null, ayuda = null, musica = null, encender = null;
   let jugando = null;      // máquina en la que estás sentado (también mientras la cámara se acerca o vuelve)
   let saliendo = false;    // la cámara está volviendo a tu sitio
   let guardado = null;     // de dónde venías
@@ -64,8 +66,8 @@ export default async function montar(M) {
   }
 
   /* ----- lo que se ve alrededor de la partida */
-  // el rótulo, el plano, la ayuda y la mirilla de la nave taparían los marcadores de la pantalla
-  const estorbos = () => ['room', 'mini', 'help', 'cross'].map(id => document.getElementById(id)).filter(Boolean);
+  // el rótulo, el plano, la ayuda, la mirilla y los botones de la nave taparían los marcadores o el mando
+  const estorbos = () => ['room', 'mini', 'help', 'cross', 'mk-barra', 'mk-pildoras'].map(id => document.getElementById(id)).filter(Boolean);
   function limpiarHud(on) { for (const el of estorbos()) el.style.visibility = on ? 'hidden' : ''; }
 
   function pintarAyuda(m) {
@@ -87,7 +89,10 @@ export default async function montar(M) {
     ayuda.hidden = false;
   }
 
-  function bajarMusica(on) {
+  function bajarMusica(m) {
+    const on = !!m;
+    // los juegos con música propia (Púlsar) callan la de la nave; los demás la dejan de fondo
+    if (typeof M.audio?.duck === 'function') { M.audio.duck('musica', on ? (m.info.musica ? 0 : 0.25) : 1); return; }
     try {
       const bus = M.audio?.bus?.('musica');
       if (!bus?.gain) return;
@@ -122,7 +127,7 @@ export default async function montar(M) {
     player.seated = true;
     if (TOUCH) M.movil?.setEnabled?.(false);
     limpiarHud(true);
-    bajarMusica(true);
+    bajarMusica(m);
     escuchar(true);
     sala.jugar(m);
     mover(pose(sala.vista(m, M.camera, { tactil: TOUCH })), ENTRAR, () => { if (TOUCH) mando.mostrar(m.info); else pintarAyuda(m); });
@@ -134,7 +139,7 @@ export default async function montar(M) {
     if (!saliendo) {
       saliendo = true;
       sala.soltar();
-      bajarMusica(false);
+      bajarMusica(null);
       mando?.ocultar();
       if (ayuda) ayuda.hidden = true;
     }
@@ -150,6 +155,28 @@ export default async function montar(M) {
     mover(guardado, SALIR, terminar);
   }
 
+  /** Te lleva a la sala desde cualquier punto de la nave y, si `id` es una máquina, te sienta en ella. */
+  function llevar(id) {
+    const m = sala?.maquinas.find(q => q.id === id);
+    if (!m) { if (sala) (M.irASala || M.goRoom)?.('recreativa'); return false; }
+    if (jugando === m && !saliendo) return true;
+    if (jugando) salir(true);
+    const it = sala.interacciones.find(q => q.maquina === m.id);
+    if (Math.hypot(player.x - it.x, player.z - it.z) < 2.5) return entrar(m);
+    const c = sala.centroPantalla(m), yaw = Math.atan2(it.x - c.x, it.z - c.z);
+    const ir = () => { M.teleport?.(it.x, it.z, yaw); player.pitch = -0.1; entrar(m); };
+    if (M.fadeTo) M.fadeTo(ir); else ir();
+    return true;
+  }
+
+  // enlaces directos (#recreativas, #recreativas-kallax): si embarcaste antes de que esto cargara, el aviso ya pasó
+  const alDestino = e => { if (e.detail?.modo === 'recreativas') llevar(e.detail.id); };
+  function destinoPerdido() {
+    if (!document.getElementById('start')?.hidden) return;
+    const h = location.hash.replace(/^#/, ''), corto = /^recreativas(?:-(\w+))?$/.exec(h), q = new URLSearchParams(h || location.search);
+    if (corto || q.get('modo') === 'recreativas') llevar(corto ? corto[1] : q.get('id'));
+  }
+
   // si la nave cambia de modo (universo, vuelo…) o te teletransporta, te levantas donde estés
   const alModo = e => { if (jugando && e.detail?.mode && e.detail.mode !== 'nave') salir(true); };
   const alTeleport = () => { if (jugando) salir(true); };
@@ -162,6 +189,7 @@ export default async function montar(M) {
   addEventListener('malkevnia:mode', alModo);
   addEventListener('malkevnia:teleport', alTeleport);
   addEventListener('malkevnia:quality', alCalidad);
+  addEventListener('malkevnia:destino', alDestino);
   addEventListener('resize', alRedimensionar);
 
   mando = crearMandoTactil({ onInput: evt => sala?.input(evt), onSalir: () => salir(), zIndex: 20 });
@@ -183,18 +211,22 @@ export default async function montar(M) {
     },
     unmount() { salir(true); sala?.dispose(); sala = null; },
   }, { replace: true });
+  encender = M.atenuar?.('recreativa', 0.55) || null;   // a media luz mandan los neones y las pantallas
+  destinoPerdido();
 
   return {
     sala,
     /** Sienta al jugador en una máquina: 'cinturon' | 'kallax' | 'flipper' | 'pulsar' | 'carrera' | 'atraque' */
-    jugar: id => entrar(sala?.maquinas.find(m => m.id === id)),
+    jugar: id => llevar(id),
     salir: () => salir(),
     dispose() {
       salir(true);
       removeEventListener('malkevnia:mode', alModo);
       removeEventListener('malkevnia:teleport', alTeleport);
       removeEventListener('malkevnia:quality', alCalidad);
+      removeEventListener('malkevnia:destino', alDestino);
       removeEventListener('resize', alRedimensionar);
+      encender?.();
       mando?.dispose();
       ayuda?.remove();
       handle?.unmount?.();

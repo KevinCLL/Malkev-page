@@ -34,6 +34,7 @@ const SALTO = 0.35;            // s: si el audio se adelanta más, hubo un paró
 const EST_INICIAL = 100;
 const EST_PREMIO = 20;         // al superar una canción
 const EST_FALLO = 3.8;         // lo que gasta un fallo suelto…
+const VOL_MUSICA = 0.42;        // nivel general de la música (picos en torno a 0,17)
 const EST_RACHA = 2.7;         // …y s que tarda en volver a costar eso: una mala racha no te hunde de golpe
 const EST_VACIO = 0.08;        // pulsar sin ningún pulso cerca
 const ESPERA = 25;             // s sin tocar nada en la selección antes de empezar por su cuenta
@@ -95,11 +96,11 @@ const CANCIONES = [
     nombre: 'Órbita lenta', bpm: 90, estrellas: 1, nivel: 'Fácil', lema: 'Para entrar en calor, sin prisa',
     color: '#b59bff', nebulosa: ['#5b3fc0', '#b59bff', '#3a2d66', '#ffc27a'], viaje: 1.5, swing: 0.16,
     timbre: {
-      bombo: { f0: 112, f1: 46, dur: 0.24, v: 0.15 }, bombeo: 0.3,
-      caja: { f: 1500, q: 0.6, dur: 0.12, v: 0.05, tono: 185 }, hat: { f: 6500, v: 0.02 },
-      bajo: { tipo: 'triangle', corte: 420, sube: 260, v: 0.12 },
-      pad: { tipo: 'triangle', corte: 1200, v: 0.016, det: 6 },
-      arpa: { tipo: 'sine', corte: 3400, v: 0.026, dur: 0.34 },
+      bombo: { f0: 116, f1: 51, dur: 0.42, v: 0.17 }, bombeo: 0.3,
+      caja: { f: 1500, q: 0.6, dur: 0.28, v: 0.085, tono: 185 }, hat: { f: 6500, v: 0.055 },
+      bajo: { tipo: 'triangle', corte: 420, sube: 260, v: 0.078 },
+      pad: { tipo: 'triangle', corte: 1200, v: 0.0115, det: 6 },
+      arpa: { tipo: 'sine', corte: 3400, v: 0.05, dur: 0.36 },
       guia: { a: 'sine', b: 'sine', rel: 2, vb: 0.32, v: 0.08, dec: 1.0, corte: 4500 },
       eco: { pasos: 3, re: 0.34, v: 0.3 },
     },
@@ -136,11 +137,11 @@ const CANCIONES = [
     nombre: 'Marea de Thalassa', bpm: 105, estrellas: 2, nivel: 'Media', lema: 'Olas a contratiempo y haces largos',
     color: '#7fd6ff', nebulosa: ['#2a5fb8', '#7fd6ff', '#5b3fc0', '#8affc1'], viaje: 1.3, swing: 0,
     timbre: {
-      bombo: { f0: 125, f1: 48, dur: 0.26, v: 0.15 }, bombeo: 0.42,
-      caja: { f: 1900, q: 0.5, dur: 0.19, v: 0.05, tono: 180 }, hat: { f: 7500, v: 0.017 },
-      bajo: { tipo: 'sawtooth', corte: 300, sube: 700, v: 0.062 },
-      pad: { tipo: 'sawtooth', corte: 850, v: 0.0095, det: 8 },
-      arpa: { tipo: 'square', corte: 1700, v: 0.011, dur: 0.15 },
+      bombo: { f0: 128, f1: 50, dur: 0.42, v: 0.15 }, bombeo: 0.42,
+      caja: { f: 1900, q: 0.5, dur: 0.36, v: 0.095, tono: 180 }, hat: { f: 7500, v: 0.05 },
+      bajo: { tipo: 'sawtooth', corte: 300, sube: 700, v: 0.068 },
+      pad: { tipo: 'sawtooth', corte: 850, v: 0.0125, det: 8 },
+      arpa: { tipo: 'square', corte: 1700, v: 0.027, dur: 0.17 },
       guia: { a: 'triangle', b: 'sine', rel: 2, vb: 0.3, v: 0.078, dec: 0.75, corte: 5000 },
       eco: { pasos: 3, re: 0.4, v: 0.34 },
     },
@@ -177,12 +178,12 @@ const CANCIONES = [
     nombre: 'Viento solar', bpm: 124, estrellas: 3, nivel: 'Difícil', lema: 'Remolinos rápidos y diagonales',
     color: '#ffc27a', nebulosa: ['#b83f8f', '#ffc27a', '#5b3fc0', '#ff6ad5'], viaje: 1.15, swing: 0,
     timbre: {
-      bombo: { f0: 140, f1: 50, dur: 0.2, v: 0.15 }, bombeo: 0.5,
-      caja: { f: 2100, q: 0.6, dur: 0.15, v: 0.055, tono: 0 }, hat: { f: 8000, v: 0.016 },
-      bajo: { tipo: 'sawtooth', corte: 340, sube: 1000, v: 0.06 },
-      pad: { tipo: 'sawtooth', corte: 1000, v: 0.009, det: 9 },
-      arpa: { tipo: 'sawtooth', corte: 2200, v: 0.01, dur: 0.11 },
-      guia: { a: 'sawtooth', b: 'square', rel: 1.004, vb: 0.6, v: 0.034, dec: 0.45, corte: 3000 },
+      bombo: { f0: 144, f1: 52, dur: 0.34, v: 0.15 }, bombeo: 0.5,
+      caja: { f: 2100, q: 0.6, dur: 0.3, v: 0.1, tono: 0 }, hat: { f: 8000, v: 0.046 },
+      bajo: { tipo: 'sawtooth', corte: 340, sube: 1000, v: 0.066 },
+      pad: { tipo: 'sawtooth', corte: 1000, v: 0.0125, det: 9 },
+      arpa: { tipo: 'sawtooth', corte: 2200, v: 0.032, dur: 0.17 },
+      guia: { a: 'sawtooth', b: 'square', rel: 1.004, vb: 0.6, v: 0.056, dec: 0.45, corte: 3000 },
       eco: { pasos: 3, re: 0.38, v: 0.32 },
     },
     baterias: {
@@ -329,6 +330,8 @@ function crearSinte(ctx, destino, hz, can, d16, volumen) {
     if (desde != null) src.start(t0, desde); else src.start(t0);
     src.stop(t1);
   }
+  /** Ganancia de una voz, muda desde que nace: si no, su primera muestra podría sonar a 1 (un «clic»). */
+  function callada() { const g = ctx.createGain(); g.gain.value = 0; return g; }
   function osc(tipo, f, det = 0) {
     const o = ctx.createOscillator();
     o.type = tipo; o.frequency.value = f; if (det) o.detune.value = det;
@@ -336,7 +339,7 @@ function crearSinte(ctx, destino, hz, can, d16, volumen) {
   }
   /** Envolvente percusiva: sube en `ataque` y cae en `dur`. */
   function golpe(t, pico, dur, dest, ataque = 0.003) {
-    const g = ctx.createGain();
+    const g = callada();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, pico), t + ataque);
     g.gain.exponentialRampToValueAtTime(0.0001, t + ataque + dur);
@@ -369,9 +372,9 @@ function crearSinte(ctx, destino, hz, can, d16, volumen) {
       const K = T.caja;
       siseo(t, K.v * 1.5 * v, 0.02, fCaja, 0.001); siseo(t + 0.014, K.v * 1.5 * v, 0.02, fCaja, 0.001); siseo(t + 0.028, K.v * 2.3 * v, K.dur, fCaja, 0.001);
     },
-    hat(t, v, abierto) { siseo(t, T.hat.v * v * (abierto ? 1.2 : 1), abierto ? 0.16 : 0.035, fHat, 0.001); },
+    hat(t, v, abierto) { siseo(t, T.hat.v * v * (abierto ? 1.2 : 1), abierto ? 0.26 : 0.07, fHat, 0.001); },
     bajo(t, nota, dur, v) {
-      const B = T.bajo, o = osc(B.tipo, hz(nota)), g = ctx.createGain();
+      const B = T.bajo, o = osc(B.tipo, hz(nota)), g = callada();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(B.v * v, t + 0.01);
       g.gain.setTargetAtTime(B.v * v * 0.6, t + 0.02, 0.12);
@@ -381,7 +384,7 @@ function crearSinte(ctx, destino, hz, can, d16, volumen) {
       g.connect(fBajo); o.connect(g); lanzar(o, t, t + dur + 0.12, g);
     },
     acorde(t, notas, dur, v) {
-      const g = ctx.createGain(), P = T.pad;
+      const g = callada(), P = T.pad;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(P.v * v, t + Math.min(0.35, dur * 0.3));
       g.gain.setTargetAtTime(0.0001, t + dur - 0.05, 0.16);
@@ -394,7 +397,7 @@ function crearSinte(ctx, destino, hz, can, d16, volumen) {
     arpa(t, nota, v) { const A = T.arpa, o = osc(A.tipo, hz(nota)), g = golpe(t, A.v * v, A.dur, fArpa, 0.004); o.connect(g); lanzar(o, t, t + A.dur + 0.05, g); },
     guia(t, nota, dur, v, larga) {
       const A = T.guia, f = hz(nota), pico = A.v * v;
-      const o1 = osc(A.a, f), o2 = osc(A.b, f * A.rel), g2 = ctx.createGain(), g = ctx.createGain();
+      const o1 = osc(A.a, f), o2 = osc(A.b, f * A.rel), g2 = ctx.createGain(), g = callada();
       g2.gain.value = A.vb;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(pico, t + 0.008);
@@ -416,7 +419,7 @@ function crearSinte(ctx, destino, hz, can, d16, volumen) {
     tic(t, fuerte) { const o = osc('sine', fuerte ? 1480 : 990), g = golpe(t, 0.05, 0.06, tapa); o.connect(g); lanzar(o, t, t + 0.1, g); },
     /** Ruido que sube y anuncia la sección siguiente. */
     barrido(t, dur) {
-      const f = ctx.createBiquadFilter(), g = ctx.createGain(), s = ctx.createBufferSource();
+      const f = ctx.createBiquadFilter(), g = callada(), s = ctx.createBufferSource();
       f.type = 'bandpass'; f.Q.value = 1.4;
       f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(5200, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.026, t + dur * 0.95); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.05);

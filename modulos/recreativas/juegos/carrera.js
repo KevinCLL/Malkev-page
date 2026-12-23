@@ -116,9 +116,9 @@ const CARTELES = [
   ['MALKEVNIA', '#b59bff'], ['OPALIA 3 km', '#7fd6ff'], ['SIN PRISA', '#ff6ad5'], ['IZARO 12 km', '#ffc27a'],
   ['CAFÉ A BORDO', '#8affc1'], ['CONTROL 1 km', '#dcd0ff'], ['CONTROL 500 m', '#dcd0ff'],
 ];
-const NIEBLA = [0, 0.1, 0.22, 0.38, 0.56, 0.74];   // mezcla con la bruma por niveles de distancia
+const NIEBLA = [0, 0.13, 0.3, 0.5, 0.72];          // mezcla con la bruma por niveles de distancia
 const NIVEL_NIEBLA = new Uint8Array(NV + 1);
-for (let n = 0; n <= NV; n++) NIVEL_NIEBLA[n] = n < 8 ? 0 : n < 16 ? 1 : n < 28 ? 2 : n < 46 ? 3 : n < 76 ? 4 : 5;
+for (let n = 0; n <= NV; n++) NIVEL_NIEBLA[n] = n < 9 ? 0 : n < 20 ? 1 : n < 38 ? 2 : n < 70 ? 3 : 4;
 const NF = NIEBLA.length;
 
 /* ============================================================ utilidades */
@@ -274,20 +274,34 @@ function pintarModelo(g, F, o) {
   g.restore();
 }
 
+/** La nave del jugador: cuerpo en cuña, dos góndolas unidas por el ala y un alerón con la luz verde. */
 function modeloNave() {
   const m = modelo();
   for (const l of [-1, 1]) {
-    m.cara([[l * 0.45, 0.82, 0.5], [l * 1.05, 0.74, 0.4], [l * 1.05, 0.66, 2.0], [l * 0.4, 0.76, 2.9]], '#6b5ab4');
-    m.loft([[0, poli(8, 0.42, 0.38, l * 1.3, 0.62, 0.39)], [0.5, poli(8, 0.5, 0.46, l * 1.3, 0.64, 0.39)], [2.2, poli(8, 0.4, 0.36, l * 1.26, 0.6, 0.39)], [4.0, poli(8, 0.07, 0.07, l * 1.1, 0.5, 0.39)]], '#9a8ae0', { tapa: '#1d1540' });
-    m.cara(poli(10, 0.3, 0.27, l * 1.3, 0.62).map(q => [q[0], q[1], -0.03]), '#c9ffe6', { em: 1, gl: 1, s: -0.5 });
-    m.cara([[l * 1.34, 1.02, 0.1], [l * 1.72, 1.78, -0.2], [l * 1.72, 1.78, 0.28], [l * 1.36, 1.04, 1.5]], '#d8ccff');
-    m.cara([[l * 1.6, 1.52, -0.12], [l * 1.72, 1.78, -0.22], [l * 1.72, 1.78, 0.28], [l * 1.6, 1.52, 0.52]], '#8affc1', { em: 1, s: -0.1 });
+    // ala en flecha: cara de arriba y borde trasero
+    m.cara([[l * 0.5, 0.8, 0.35], [l * 1.2, 0.72, 0.25], [l * 1.2, 0.62, 1.9], [l * 0.42, 0.74, 3.1]], '#7f6cd0');
+    m.cara([[l * 0.5, 0.8, 0.35], [l * 1.2, 0.72, 0.25], [l * 1.2, 0.56, 0.25], [l * 0.5, 0.58, 0.35]], '#4a3c86');
+    // góndola
+    const gx = 1.28 * l;
+    m.loft([[0, poli(8, 0.33, 0.3, gx, 0.6, 0.39)], [0.45, poli(8, 0.4, 0.37, gx, 0.62, 0.39)], [2.0, poli(8, 0.33, 0.3, gx, 0.59, 0.39)], [3.7, poli(8, 0.06, 0.06, l * 1.16, 0.5, 0.39)]], '#a797ea', { tapa: '#1a1336' });
+    m.cara(poli(10, 0.235, 0.215, gx, 0.6).map(q => [q[0], q[1], -0.03]), '#8affc1', { em: 1, gl: 1, s: -0.5 });
+    m.cara(poli(8, 0.13, 0.12, gx, 0.6).map(q => [q[0], q[1], -0.05]), '#ffffff', { em: 1, s: -0.7 });
+    // deriva, inclinada hacia fuera
+    m.cara([[l * 1.3, 0.92, 0.15], [l * 1.52, 1.62, -0.25], [l * 1.52, 1.62, 0.2], [l * 1.32, 0.92, 1.35]], '#e6dcff');
+    m.cara([[l * 1.46, 1.42, -0.14], [l * 1.52, 1.62, -0.27], [l * 1.52, 1.62, 0.2], [l * 1.46, 1.42, 0.5]], '#8affc1', { em: 1, s: -0.1 });
   }
-  m.loft([[0.2, hexa(0.62, 0.42, 0.72, 1.06)], [1.2, hexa(0.76, 0.4, 0.76, 1.2)], [2.7, hexa(0.55, 0.42, 0.68, 1.0)], [4.8, hexa(0.12, 0.5, 0.56, 0.64)]], '#cbbdf6', { tapa: '#4a3c86' });
-  m.loft([[1.0, hexa(0.2, 1.1, 1.16, 1.24)], [1.6, hexa(0.38, 1.05, 1.2, 1.5)], [2.5, hexa(0.3, 0.98, 1.05, 1.24)], [3.2, hexa(0.08, 0.9, 0.92, 0.95)]], '#3b6fae');
-  m.cara([[-0.09, 1.09, 0.2], [0.09, 1.09, 0.2], [0.09, 1.24, 1.05], [-0.09, 1.24, 1.05]], '#8affc1', { em: 1, gl: 1, s: -0.4 });
-  m.placa(-0.46, -0.14, 0.7, 0.82, 0.16, '#ff6ad5', { em: 1, gl: 1 });
-  m.placa(0.14, 0.46, 0.7, 0.82, 0.16, '#ff6ad5', { em: 1, gl: 1 });
+  // cuerpo
+  m.loft([[0.15, hexa(0.66, 0.4, 0.66, 0.98)], [1.1, hexa(0.8, 0.38, 0.7, 1.14)], [2.8, hexa(0.52, 0.42, 0.64, 0.96)], [5.0, hexa(0.1, 0.5, 0.55, 0.61)]], '#d6caff', { tapa: '#3a2d66' });
+  // cabina de cristal
+  m.loft([[1.0, hexa(0.2, 1.06, 1.12, 1.2)], [1.6, hexa(0.37, 1.02, 1.16, 1.46)], [2.5, hexa(0.29, 0.94, 1.02, 1.2)], [3.3, hexa(0.07, 0.86, 0.89, 0.92)]], '#4f9ad6');
+  m.cara([[-0.14, 1.36, 1.35], [0.14, 1.36, 1.35], [0.2, 1.47, 1.6], [-0.2, 1.47, 1.6]], '#c9f1ff', { em: 1, s: -0.5 });
+  // alerón de lado a lado
+  m.cara([[-1.38, 1.1, 0.0], [1.38, 1.1, 0.0], [1.3, 1.18, 0.5], [-1.3, 1.18, 0.5]], '#b7a8f2', { s: -0.5 });
+  m.cara([[-1.38, 1.02, -0.02], [1.38, 1.02, -0.02], [1.38, 1.1, 0.0], [-1.38, 1.1, 0.0]], '#8affc1', { em: 1, gl: 1, s: -0.9 });
+  // pilotos traseros y difusor
+  m.placa(-0.44, -0.12, 0.7, 0.8, 0.1, '#ff6ad5', { em: 1, gl: 1 });
+  m.placa(0.12, 0.44, 0.7, 0.8, 0.1, '#ff6ad5', { em: 1, gl: 1 });
+  m.placa(-0.3, 0.3, 0.46, 0.56, 0.1, '#140e2c');
   return m.F;
 }
 
@@ -398,8 +412,8 @@ function hornearCristales(T, E, v) {
     [[-1.1, 0.5, 4.2, -0.9], [0.9, 0.44, 3.2, 0.6], [0, 0.56, 5.2, 0], [-1.9, 0.3, 1.8, -0.5]],
   ][v];
   return hornear(6.4, 9.6, 3.2, 9.2, 13 * E, 4, (g, p) => {
-    const gr = g.createRadialGradient(0, -3, 0, 0, -3, 4.6);
-    gr.addColorStop(0, css(C[1], 0.32)); gr.addColorStop(1, css(C[1], 0));
+    const gr = g.createRadialGradient(0, -2.9, 0, 0, -2.9, 3.1);
+    gr.addColorStop(0, css(C[1], 0.34)); gr.addColorStop(1, css(C[1], 0));
     g.fillStyle = gr; g.fillRect(-3.2, -9.2, 6.4, 9.6);
     for (const [x, w, h, inc] of grupos) cristal2D(g, x, w, h, inc, C, 1 / p);
   });
@@ -476,12 +490,11 @@ function hornearPuerta(E) {
     trazar(g, [[-X - 1.4, -7.1], [-X - 0.6, -9.6], [X + 0.6, -9.6], [X + 1.4, -7.1]]);
     g.fillStyle = '#1a1338'; g.fill(); g.strokeStyle = '#a693ee'; g.lineWidth = px * 1.4; g.stroke();
     for (let k = 0; k < 8; k++) for (const l of [-1, 1]) {
-      g.fillStyle = (k + (l > 0 ? 1 : 0)) % 2 ? '#8affc1' : '#f6f2ff';
-      const x = l * (X + 0.5 - (k >> 1) * 0.62) - 0.31, y = -9.2 + (k & 1) * 0.62;
-      g.fillRect(x, y + ((k >> 1) & 1) * 0.62 * 0, 0.62, 0.62);
+      g.fillStyle = ((k >> 1) + (k & 1)) % 2 ? '#8affc1' : '#f6f2ff';
+      g.fillRect(l * (X + 0.4 - (k >> 1) * 0.6) - 0.3, -9.0 + (k & 1) * 0.6, 0.6, 0.6);
     }
     g.shadowColor = '#8affc1'; g.shadowBlur = 0.5 * p; g.fillStyle = '#8affc1'; g.fillRect(-X - 0.6, -7.2, X * 2 + 1.2, 0.16); g.shadowBlur = 0;
-    rotulo(g, p, ax, ay, 'PUNTO DE CONTROL', 0, -8.3, 2.15, '#ffffff', 0.5);
+    rotulo(g, p, ax, ay, 'PUNTO DE CONTROL', 0, -8.35, 1.85, '#ffffff', 0.5);
   });
 }
 
@@ -785,7 +798,8 @@ function recursos(E) {
   const filos = ['rgba(181,155,255,0.75)', 'rgba(127,214,255,0.7)', 'rgba(220,208,255,0.7)', 'rgba(138,255,193,0.7)', 'rgba(127,214,255,0.8)', 'rgba(255,138,224,0.8)', 'rgba(255,194,122,0.8)', 'rgba(255,138,224,0.8)', 'rgba(127,214,255,0.8)'];
   A.coche = TIPOS.map((t, i) => perezoso(() => {
     const F = i < 4 ? modeloCarguero(i) : i < 6 ? modeloFurgon(i - 4) : modeloRival(i - 6), alto = i < 4 ? 5.6 : i < 6 ? 3.6 : 2.8;
-    return [-2, -1, 0, 1, 2].map(k => hornear(5.6, alto, 2.8, alto - 0.5, 17 * E, 5, (g, p) => {
+    const ancho = i < 4 ? 8.4 : 6.4;
+    return [-2, -1, 0, 1, 2].map(k => hornear(ancho, alto, ancho / 2, alto - 0.5, 17 * E, 5, (g, p) => {
       g.fillStyle = 'rgba(181,155,255,0.16)'; g.beginPath(); g.ellipse(0, 0, t.hw * RW * 1.25, 0.34, 0, 0, TAU); g.fill();
       pintarModelo(g, F, { ppm: p, gui: k * 0.15, filo: filos[i], grosor: 2.4 });
     }));
@@ -806,14 +820,14 @@ function recursos(E) {
     const b = rgbDe(T.bruma), k = NIEBLA[f], m = (h, x = k) => mez(rgbDe(h), b, x);
     A.color.push({
       // todo opaco menos los velos: rellenar sin mezclar cuesta la tercera parte
-      polvo: css(m(T.polvo[0])), velo: css(rgbDe(T.surcos[0]), [0.2, 0.18, 0.13, 0.07, 0, 0][f]),
-      surco: css(mez(m(T.polvo[0]), m(T.surcos[0]), [0.42, 0.38, 0.34, 0.3, 0.26, 0.2][f])),
-      surco2: css(mez(m(T.polvo[0]), m(T.surcos[1]), [0.7, 0.65, 0.6, 0.5, 0.4, 0.3][f])),
-      via: css(m(T.via[0], k * 0.7)), via2: css(mez(m(T.via[0], k * 0.7), m(T.via[1], k * 0.7), [1, 0.9, 0.65, 0.3, 0, 0][f])),
-      junta: css(mez(m(T.via[1], k * 0.7), rgbDe(T.marca), [0.3, 0.26, 0.2, 0.12, 0, 0][f])),
+      polvo: css(m(T.polvo[0])), velo: css(rgbDe(T.surcos[0]), [0.2, 0.17, 0.1, 0, 0][f]),
+      surco: css(mez(m(T.polvo[0]), m(T.surcos[0]), [0.42, 0.37, 0.32, 0.26, 0.2][f])),
+      surco2: css(mez(m(T.polvo[0]), m(T.surcos[1]), [0.7, 0.64, 0.55, 0.42, 0.3][f])),
+      via: css(m(T.via[0], k * 0.7)), via2: css(mez(m(T.via[0], k * 0.7), m(T.via[1], k * 0.7), [1, 0.85, 0.45, 0, 0][f])),
+      junta: css(mez(m(T.via[1], k * 0.7), rgbDe(T.marca), [0.32, 0.27, 0.17, 0, 0][f])),
       marca: css(mez(rgbDe(T.marca), rgbDe(T.via[0]), 0.35 + k * 0.4)),
-      borde: css(mez(rgbDe(T.borde), [255, 255, 255], 0.3)), halo: css(rgbDe(T.borde), [0.3, 0.3, 0.28, 0.26, 0.24, 0.2][f]),
-      canto: css(mez(m(T.polvo[0]), rgbDe(T.borde), [0.2, 0.19, 0.18, 0.17, 0.16, 0.14][f])),
+      borde: css(mez(rgbDe(T.borde), [255, 255, 255], 0.3)), halo: css(rgbDe(T.borde), [0.3, 0.29, 0.27, 0.24, 0.2][f]),
+      canto: css(mez(m(T.polvo[0]), rgbDe(T.borde), [0.2, 0.19, 0.17, 0.15, 0.13][f])),
     });
   }
   ALMACEN.set(E, A);
@@ -855,7 +869,7 @@ export default {
     const nz = new Float32Array(NV + 1), nwx = new Float32Array(NV + 1), nwy = new Float32Array(NV + 1), nm = new Float32Array(NV + 1);
     const ns = new Float32Array(NV + 1), nX = new Float32Array(NV + 1), nY = new Float32Array(NV + 1), nYp = new Float32Array(NV + 1), nW = new Float32Array(NV + 1);
     const nTope = new Float32Array(NV + 1), nTopeP = new Float32Array(NV + 1), nGr = new Uint8Array(NV + 1);
-    const NR = 34;                                                  // tramos cercanos con franjas
+    const NR = 38;                                                  // tramos cercanos con franjas
     const fv = new Uint8Array(NV + 1), f1 = new Float32Array(NV + 1), f2 = new Float32Array(NV + 1), fx = new Float32Array(NV + 1), fw = new Float32Array(NV + 1);
     const p1 = new Float32Array(NV + 1), p2 = new Float32Array(NV + 1);
     let i0 = 0;                                                     // tramo donde cae el plano cercano
@@ -954,7 +968,7 @@ export default {
       }
       for (let r = 0; r < tP.m; r++) {
         const c = COL[tP.g[r]];
-        if (tP.g[r] % NF === NF - 1) continue;                    // tan lejos ya no se distinguen
+        if (tP.g[r] % NF > 3) continue;                           // tan lejos ya no se distinguen
         g.beginPath();
         for (let l = -1; l < 2; l += 2) { franja(g, tP, r, l * 1.5, l * 1.72); franja(g, tP, r, l * 2.5, l * 3.3); franja(g, tP, r, l * 5.4, l * 6); franja(g, tP, r, l * 9, l * 12); }
         g.fillStyle = c.surco; g.fill();
@@ -979,7 +993,7 @@ export default {
       }
       g.fill();
       // calzada: canto iluminado, firme, franjas y juntas luminosas
-      for (let r = 0; r < tV.m; r++) { g.beginPath(); franja(g, tV, r, -1.22, 1.22); g.fillStyle = COL[tV.g[r]].canto; g.fill(); }
+      for (let r = 0; r < tV.m; r++) { if (tV.g[r] % NF > 2) continue; g.beginPath(); franja(g, tV, r, -1.22, 1.22); g.fillStyle = COL[tV.g[r]].canto; g.fill(); }
       for (let r = 0; r < tV.m; r++) { g.beginPath(); franja(g, tV, r, -1.02, 1.02); g.fillStyle = COL[tV.g[r]].via; g.fill(); }
       for (let i = 0; i < NR;) {
         const gr = nGr[i], j = i;
@@ -992,6 +1006,7 @@ export default {
       }
       // líneas de carril y bordes
       for (let r = 0; r < tV.m; r++) {
+        if (tV.g[r] % NF > 2) continue;
         g.beginPath(); franja(g, tV, r, -0.985, -0.955); franja(g, tV, r, 0.955, 0.985);
         g.fillStyle = COL[tV.g[r]].marca; g.fill();
       }
@@ -1009,8 +1024,10 @@ export default {
       // barandillas de luz: resplandor, núcleo y postes
       for (let r = tV.m - 1; r >= 0; r--) {
         const c = COL[tV.g[r]];
-        g.beginPath(); cinta(g, tV, r, -1.03, 0.1, 1.15, 1.2); cinta(g, tV, r, 1.03, 0.1, 1.15, 1.2);
-        g.fillStyle = c.halo; g.fill();
+        if (tV.g[r] % NF < 4) {
+          g.beginPath(); cinta(g, tV, r, -1.03, 0.1, 1.15, 1.2); cinta(g, tV, r, 1.03, 0.1, 1.15, 1.2);
+          g.fillStyle = c.halo; g.fill();
+        }
         g.beginPath(); cinta(g, tV, r, -1.03, 0.5, 0.74, 0.6); cinta(g, tV, r, 1.03, 0.5, 0.74, 0.6);
         g.fillStyle = c.borde; g.fill();
       }
@@ -1608,7 +1625,7 @@ export default {
       if (!apagada) { g.fillStyle = turbo ? 'rgba(127,214,255,0.28)' : 'rgba(138,255,193,0.22)'; g.beginPath(); g.ellipse(X, Y, e * 1.35, e * 0.18, 0, 0, TAU); g.fill(); }
       // estela de los dos propulsores
       const a = k * 0.12, ca = Math.cos(a), sa = Math.sin(a);
-      const nx = 1.3 * ca, ny1 = 1.3 * sa;
+      const nx = 1.28 * ca, ny1 = 1.28 * sa;
       g.imageSmoothingEnabled = false;
       const w = S.w[0] * e, hh = S.h[0] * e;
       g.drawImage(S.n[0], X - S.ax * e, y0 - S.ay * e, w, hh);

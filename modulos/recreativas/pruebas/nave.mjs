@@ -6,6 +6,7 @@
  * modulos/recreativas/ y la línea de `recreativas` de unificada/extensiones.js se activa al vuelo.
  * --sin: carga la nave sin las recreativas (para comparar errores y rendimiento).
  * --dev: usa pruebas/recreativas-dev.js (juegos de ejemplo) en lugar de recreativas.js.
+ * --enlace: solo prueba el enlace directo #recreativas-<juego> (te lleva y te sienta) y jugar(id) desde lejos.
  */
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -20,7 +21,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url)), MODULO = path.resolve
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const NAVE = path.resolve(opt('nave', '/mnt/project-files/modulos/nave-unificada'));
-const MOVIL = args.includes('--movil'), SIN = args.includes('--sin'), DEV = args.includes('--dev'), JUEGO = opt('juego', 'kallax');
+const MOVIL = args.includes('--movil'), SIN = args.includes('--sin'), DEV = args.includes('--dev'), ENLACE = args.includes('--enlace'), JUEGO = opt('juego', 'kallax');
 const TRABAJO = process.env.RECREATIVAS_TRABAJO || path.join(os.tmpdir(), 'recreativas');
 const SALIDA = path.resolve(opt('salida', path.join(TRABAJO, 'capturas', MOVIL ? 'nave-movil' : 'nave')));
 const THREE_DIR = process.env.RECREATIVAS_THREE || path.join(TRABAJO, 'tools/node_modules/three');
@@ -68,12 +69,24 @@ const espera = ms => page.waitForTimeout(ms);
 const fotogramas = n => page.evaluate(n => new Promise(r => { const f = () => { if (n-- <= 0) r(); else requestAnimationFrame(f); }; f(); }), n);
 const info = {};
 try {
-  await page.goto(base, { timeout: 60000 });
+  await page.goto(base + (ENLACE ? '#recreativas-' + JUEGO : ''), { timeout: 60000 });
   await page.waitForFunction(() => window.Malkevnia?.unificada, null, { timeout: 90000 });
   if (!SIN) await page.waitForFunction(() => window.Malkevnia?.extensiones?.recreativas, null, { timeout: 90000 });
   info.carga = reloj();
   await page.waitForFunction(() => { const b = document.getElementById('go'); return b && !b.disabled; }, null, { timeout: 90000 });
   await page.evaluate(() => document.getElementById('go').click());
+  if (ENLACE) {
+    const sentado = id => page.waitForFunction(id => window.Malkevnia.player.seated && window.Malkevnia.extensiones.recreativas.sala.activa?.id === id, id, { timeout: 60000 });
+    const donde = () => page.evaluate(() => { const M = window.Malkevnia, p = M.player; return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), sala: M.extensiones.recreativas.sala.activa?.id ?? null, seated: !!p.seated, factor: M.luces?.find(l => l.sala === 'recreativa' && l.tipo === 'techo')?.factor }; });
+    info.boton = await page.evaluate(() => document.getElementById('go').textContent);
+    await sentado(JUEGO); await fotogramas(26); await foto('08-enlace'); info.enlace = await donde();
+    await page.keyboard.press('Escape'); await fotogramas(24); info.dePie = await donde();
+    await page.evaluate(() => window.Malkevnia.teleport(60, 12, 0)); await fotogramas(3);
+    await page.evaluate(() => window.Malkevnia.extensiones.recreativas.jugar('atraque'));
+    await sentado('atraque'); await fotogramas(26); await foto('09-desde-lejos'); info.lejos = await donde();
+    await page.keyboard.press('Escape'); await fotogramas(24); info.dePie2 = await donde();
+    throw Object.assign(new Error('fin'), { fin: true });
+  }
   await page.evaluate(() => { const M = window.Malkevnia; window.__ev = []; for (const k of ['use', 'arcade', 'pause', 'mode']) M.bus?.on(k, d => window.__ev.push([k, d])); M.teleport(16.5, 8, 0); });
   await fotogramas(12); await foto('01-desde-la-puerta');
   info.llamadas = await page.evaluate(() => { const r = window.Malkevnia.renderer.info; return { llamadas: r.render.calls, triangulos: r.render.triangles, texturas: r.memory.textures, geometrias: r.memory.geometries }; });
@@ -110,6 +123,6 @@ try {
     info.eventos = await page.evaluate(() => window.__ev);
   }
   info.fps = await page.evaluate(async () => { const t = performance.now(); let n = 0; await new Promise(r => { const f = () => { n++; if (performance.now() - t < 3000) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); }); return +(n / ((performance.now() - t) / 1000)).toFixed(1); });
-} catch (e) { info.fallo = String(e.stack || e).slice(0, 900); await foto('99-fallo').catch(() => {}); }
+} catch (e) { if (!e.fin) info.fallo = String(e.stack || e).slice(0, 900); if (!e.fin) await foto('99-fallo').catch(() => {}); }
 await browser.close(); server.close();
 console.log(JSON.stringify({ info, errores: [...new Set(errores)].slice(0, 25), salida: SALIDA, total: reloj() }, null, 2));

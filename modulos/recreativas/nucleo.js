@@ -585,6 +585,7 @@ export function fichaDe(def) {
     mando: { direcciones: 'cuatro', botones: { a: 'Acción' }, ...(def.mando || {}) },
     instrucciones: def.instrucciones || [],
     records: def.records || null,
+    musica: !!def.musica,   // trae su propia música: quien lo aloje debe callar la suya
   };
 }
 
