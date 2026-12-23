@@ -1,0 +1,73 @@
+// Visita guiada con capturas: recorre la nave con los fotogramas bajo control.
+//
+//   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
+//                        [--salas puente,cine…] [--giros 0,180] [--guion fichero.cjs]
+//
+// SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
+// avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
+// la máquina de pruebas. `--guion` ejecuta un módulo CommonJS `async ({ page, foto, pasos, espera }) => {}`
+// después de embarcar, para comprobar una interacción concreta.
+const { chromium, devices } = require('playwright');
+const path = require('path'), fs = require('fs');
+const a = process.argv.slice(2);
+const op = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : (a[i + 1] ?? true); };
+const url = a.find(x => /^https?:/.test(x)) || 'http://localhost:8810/index.html';
+const out = path.resolve(op('out', path.join(__dirname, 'visita')));
+const preset = op('preset', 'alto'), movil = a.includes('--movil');
+const ancho = +op('ancho', 1280), alto = +op('alto', 720);
+const salas = op('salas', null), giros = String(op('giros', '0')).split(',').map(Number), guion = op('guion', null);
+fs.mkdirSync(out, { recursive: true });
+const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext(movil ? { ...devices['Pixel 7'], deviceScaleFactor: 1.5, locale: 'es-ES' } : { viewport: { width: ancho, height: alto }, deviceScaleFactor: 1, locale: 'es-ES' });
+  const page = await ctx.newPage();
+  const logs = new Map();
+  const apunta = t => logs.set(t, (logs.get(t) || 0) + 1);
+  page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message|GPU stall/.test(m.text())) apunta(m.type() + ': ' + m.text().slice(0, 400)); });
+  page.on('pageerror', e => apunta('excepción: ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
+  page.on('response', r => { if (r.status() >= 400) apunta('http ' + r.status() + ' ' + r.url()); });
+  await page.addInitScript(p => {
+    try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: p, dinamica: false })); } catch { /* sin almacenamiento */ }
+    // cola de fotogramas: nadie pinta hasta que se piden pasos
+    const cola = new Map(); let id = 0, libre = false;
+    const nativo = window.requestAnimationFrame.bind(window), cancela = window.cancelAnimationFrame.bind(window);
+    window.requestAnimationFrame = f => { if (libre) return nativo(f); cola.set(++id, f); return -id; };
+    window.cancelAnimationFrame = i => { if (i < 0) cola.delete(-i); else cancela(i); };
+    window.__pasos = async n => { for (let k = 0; k < n; k++) { const l = [...cola.values()]; cola.clear(); for (const f of l) try { f(performance.now()); } catch (e) { console.error('fotograma: ' + (e?.stack || e)); } await new Promise(r => setTimeout(r, 0)); } return cola.size; };
+    window.__libre = v => { libre = v; if (v) { const l = [...cola.values()]; cola.clear(); for (const f of l) nativo(f); } };
+    window.__ev = [];
+    const od = window.dispatchEvent.bind(window);
+    window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail, (k, v) => (v && typeof v === 'object' && (v.isObject3D || v.isWebGLRenderer || v instanceof Node)) ? '·' : v)); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
+  }, preset);
+  const pasos = n => page.evaluate(n => window.__pasos(n), n);
+  const espera = ms => page.waitForTimeout(ms);
+  const foto = async nombre => { const f = path.join(out, nombre + '.png'); await page.screenshot({ path: f, timeout: 90000 }); console.log(seg(), 'foto', nombre); return f; };
+
+  await page.goto(url, { waitUntil: 'load', timeout: 90000 });
+  // la carga necesita algún fotograma suelto (módulos que esperan a rAF)
+  for (let i = 0; i < 120; i++) { if (await page.evaluate(() => window.__ev.some(e => e[0] === 'loaded') || (!window.MALKEVNIA_EXTRA && window.Malkevnia?.loaded))) break; await pasos(1); await espera(250); }
+  console.log(seg(), 'cargada', JSON.stringify(await page.evaluate(() => ({ fallos: window.Malkevnia?.failed, estado: document.getElementById('loadStatus')?.textContent, lista: [...document.querySelectorAll('#mk-carga-lista li')].map(l => (l.className || 'cargando') + ':' + l.textContent) }))));
+  await pasos(2); await foto('00-inicio');
+  await page.click('#go'); await pasos(2); await espera(300);
+  await page.evaluate(() => { const f = document.getElementById('fade'); if (f) f.style.transition = 'none'; });
+
+  // cuenta un fotograma completo de la nave (con composer, render.calls solo guarda el último pase)
+  const info = () => page.evaluate(async () => { const r = window.Malkevnia.renderer.info, auto = r.autoReset; r.autoReset = false; r.reset(); await window.__pasos(1); r.autoReset = auto; return { llamadas: r.render.calls, triangulos: r.render.triangles, geometrias: r.memory.geometries, texturas: r.memory.textures, programas: r.programs?.length }; });
+  if (guion) await require(path.resolve(guion))({ page, foto, pasos, espera, info, seg, movil });
+  else {
+    const lista = await page.evaluate(s => (window.Malkevnia.layout?.rooms || []).filter(r => !s || s.split(',').includes(r.id)).map(r => [r.id, r.spawn]), salas);
+    for (const [id, sp] of lista) for (const g of giros) {
+      await page.evaluate(([x, z, yaw]) => { const M = window.Malkevnia; M.teleport(x, z, yaw); M.player.pitch = 0; }, [sp.x, sp.z, sp.yaw + g * Math.PI / 180]);
+      await pasos(4); await espera(150);
+      const i = await info();
+      await foto(`sala-${id}${g ? '-' + g : ''}`);
+      console.log('   ', id, g, JSON.stringify(i), await page.evaluate(() => document.getElementById('prompt')?.hidden === false ? document.getElementById('prompt').textContent.trim() : '—'));
+    }
+  }
+  console.log('eventos', (await page.evaluate(() => window.__ev.map(e => e[0]))).join(','));
+  console.log(`AVISOS (${logs.size}):`); for (const [t, n] of logs) console.log(`  ×${n} ${t}`);
+  await browser.close();
+  console.log(seg(), 'fin');
+})().catch(e => { console.error('ERROR', e); process.exit(1); });

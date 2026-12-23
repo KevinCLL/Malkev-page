@@ -4,13 +4,17 @@
 //   #modo=vuelo                     toma los mandos (vuelo libre)
 //   #museo=<id>                     baja al museo de un planeta (verdanza, carmesi, thalassa, gelida, izaro, nix-aurea, lumen)
 //   #plano                          abre el plano de la nave
-// También vale como ?sala=… en la query, y en forma corta: #puente, #universo-izaro, #museo-verdanza, #plano.
+//   #modo=sistema[&semilla=<texto>] cartografía estelar (la abre su extensión); igual para los demás modos de EXTRA
+// También vale como ?sala=… en la query, y en forma corta: #puente, #universo-izaro, #museo-verdanza, #sistema-<semilla>, #plano.
 // Dentro de la web (iframe del mismo origen) la nave avisa al padre con
 // postMessage { fuente: 'malkevnia', evento, detalle } y acepta { fuente: 'malkevnia-web', orden: 'sala', id }.
 
 const SALAS = ['pasillo', 'maquinas', 'recreativa', 'proyeccion', 'bitacora', 'camarote', 'juegos', 'biblioteca', 'ordenador', 'esclusa', 'puente'];
 const ALIAS = { cine: 'proyeccion', kallax: 'juegos', libreria: 'biblioteca', libros: 'biblioteca', blog: 'bitacora', 'sala-de-juegos': 'juegos', 'sala-recreativa': 'recreativa', 'sala-de-proyeccion': 'proyeccion', 'sala-de-maquinas': 'maquinas', motor: 'maquinas', consola: 'ordenador', terminal: 'ordenador', capitan: 'camarote', 'camarote-del-capitan': 'camarote', airlock: 'esclusa', compuerta: 'esclusa' };
 const NOMBRES = { pasillo: 'Pasillo central', maquinas: 'Sala de máquinas', recreativa: 'Sala recreativa', proyeccion: 'Sala de proyección', bitacora: 'Bitácora', juegos: 'Sala de juegos', biblioteca: 'Biblioteca', ordenador: 'Ordenador de a bordo', camarote: 'Camarote del capitán', esclusa: 'Esclusa', puente: 'Puente de mando' };
+
+// Modos que abren las extensiones: la capa solo pone el rótulo y emite `destino` { modo, id } al embarcar.
+const EXTRA = { sistema: 'Cartografía estelar', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas' };
 
 // Forma corta, sin «=» (la única que deja pasar el visor de Artifacts): #puente, #biblioteca, #universo,
 // #universo-izaro, #vuelo, #museo-verdanza, #plano.
@@ -21,6 +25,8 @@ function corto(hash) {
   if (n === 'universo' || n === 'vuelo') return 'modo=' + n;
   if (n.startsWith('universo-')) return 'modo=universo&planeta=' + n.slice(9);
   if (n.startsWith('museo-')) return 'museo=' + n.slice(6);
+  const m = /^([a-z]+)(?:-(.+))?$/.exec(n);
+  if (m && EXTRA[m[1]]) return 'modo=' + m[1] + (m[2] ? '&id=' + encodeURIComponent(m[2]) : '');
   return 'sala=' + n;
 }
 
@@ -31,7 +37,8 @@ export function leerDestino(loc = location) {
   let sala = get('sala'); if (sala) sala = ALIAS[sala] || sala;
   const d = {
     sala: SALAS.includes(sala) ? sala : null,
-    modo: ['universo', 'vuelo'].includes(get('modo')) ? get('modo') : null,
+    modo: ['universo', 'vuelo', ...Object.keys(EXTRA)].includes(get('modo')) ? get('modo') : null,
+    id: get('id') ?? get('semilla'),
     planeta: get('planeta'),
     museo: get('museo'),
     plano: h.has('plano') || p.has('plano'),
@@ -46,6 +53,7 @@ export function rotuloDestino(d, planetas) {
   if (d.museo) { const p = planetas?.porId?.(d.museo); return p ? `Museo de ${p.nombre} · ${p.hobby}` : 'Un museo de superficie'; }
   if (d.modo === 'universo') return 'Viaje por el universo';
   if (d.modo === 'vuelo') return 'Vuelo libre';
+  if (EXTRA[d.modo]) return EXTRA[d.modo];
   if (d.plano) return 'Plano de la nave';
   return null;
 }

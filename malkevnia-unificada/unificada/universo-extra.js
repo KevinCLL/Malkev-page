@@ -1,5 +1,6 @@
 // Añadidos al viaje por el universo (universo-3d) sin tocar su código:
-// - emite `planet` al llegar a un planeta y `jump` al saltar entre dos;
+// - emite `planet` al llegar a un planeta y `jump` al saltar entre dos (con sus eventos propios si la versión
+//   del universo los trae, `u.on('planet' | 'jump')`; si no, mirando su ficha);
 // - pone en la ficha del planeta el botón «Descender a …» que lleva a su museo (planetas-hobby).
 
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^el\s+/, '').trim();
@@ -11,7 +12,7 @@ const CSS = `.mk-descender{margin-top:14px;justify-self:start;font:700 12px var(
 
 export function vigilarUniverso({ bus, planetas, descender }) {
   if (!document.querySelector('style[data-mk="uni"]')) { const st = document.createElement('style'); st.dataset.mk = 'uni'; st.textContent = CSS; document.head.appendChild(st); }
-  let obsCuerpo = null, obsCard = null, actual = null;
+  let obsCuerpo = null, obsCard = null, actual = null, nativo = false, quitar = [];
 
   const enganchar = root => {
     const card = root.querySelector('[data-k="card"]'), nombre = root.querySelector('[data-k="nombre"]'), tipo = root.querySelector('[data-k="tipo"]');
@@ -23,9 +24,9 @@ export function vigilarUniverso({ bus, planetas, descender }) {
       const id = ID_POR_NOMBRE[norm(nombre.textContent)] || null;
       if (!visible || !id) return;
       if (id !== actual) {
-        if (actual) bus.emit('jump', { from: actual, to: id });
+        if (actual && !nativo) bus.emit('jump', { from: actual, to: id });
         actual = id;
-        bus.emit('planet', { id, name: nombre.textContent, type: tipo?.textContent || '', system: 'malkevnia' });
+        if (!nativo) bus.emit('planet', { id, name: nombre.textContent, type: tipo?.textContent || '', system: 'malkevnia' });
       }
       const p = planetas.deUniverso(id);
       btn.hidden = !p || !descender;
@@ -37,7 +38,20 @@ export function vigilarUniverso({ bus, planetas, descender }) {
     leer();
   };
 
+  bus.on('modeready', d => {
+    const u = d?.mode === 'universo' ? d.instancia : null;
+    if (typeof u?.on !== 'function') return;
+    // si la nave ya reenvía los eventos del universo al bus, no se duplican
+    if (u.reenviado) { nativo = true; return; }
+    try {
+      quitar.push(u.on('jump', e => bus.emit('jump', { from: e?.from ?? null, to: e?.to ?? null })));
+      quitar.push(u.on('planet', e => bus.emit('planet', { id: e?.id, name: e?.name || e?.id, type: e?.type || '', system: e?.system || 'malkevnia' })));
+      nativo = true;
+    } catch (e) { console.warn('eventos del universo', e); }
+  });
+
   bus.on('mode', d => {
+    if (d?.mode !== 'universo') { quitar.forEach(f => { try { f?.(); } catch { /* ya no está */ } }); quitar = []; nativo = false; }
     if (d?.mode !== 'universo') { obsCuerpo?.disconnect(); obsCard?.disconnect(); obsCuerpo = obsCard = null; actual = null; return; }
     const buscar = () => { const r = document.querySelector('#uniWrap .uv-root'); if (r) { obsCuerpo?.disconnect(); enganchar(r); return true; } return false; };
     if (!buscar()) { obsCuerpo = new MutationObserver(() => buscar()); obsCuerpo.observe(document.body, { childList: true, subtree: true }); }

@@ -1,7 +1,9 @@
 dist/
-dist-*/
+dist*/
 artefacto/
 humo/*.png
 humo/*.txt
+humo/visita-*/
+humo/visita/
 qa/out*/
 node_modules/

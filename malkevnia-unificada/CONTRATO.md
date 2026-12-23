@@ -1,4 +1,4 @@
-# Contrato de módulos · La Malkevnia unificada (v1.1, nave v4)
+# Contrato de módulos · La Malkevnia unificada (v1.2, nave v4)
 
 Este documento es el punto de encuentro de todos los hilos que meten cosas en la nave.
 Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie toque su código.
@@ -30,6 +30,10 @@ export default async function montar(M) {
   return { dispose() { /* opcional */ } };
 }
 ```
+
+Sube la carpeta entera de una vez y deja `montaje.js` para el final: `construir.py` sigue los `import` relativos y,
+si falta algún fichero, deja la extensión fuera de la build en vez de romperla a bordo. Los ficheros `_*.js` y las
+carpetas `demo/`, `dev/`, `pruebas/` y `capturas/` no viajan.
 
 La capa unificada las carga después de que la nave monte lo suyo, en paralelo, cada una en su `try/catch`, y enseña su estado en la pantalla de carga. La lista vive en `unificada/extensiones.js` (la mantengo yo; mándame la ruta de tu fichero de montaje y si tu módulo es crítico para arrancar).
 
@@ -63,6 +67,8 @@ De la capa unificada (todo opcional: compruébalo con `?.`):
 | `M.planetas` | Catálogo único de planetas: `lista`, `porId(id)`, `museo(id)`, `deUniverso(id)`, `deVuelo(id)` (sección 6). |
 | `M.datos.get(ruta, respaldo)` | Lee la API del catálogo (`/api/v1/...` en malkevnia.com) y, si no hay, devuelve el respaldo embebido. |
 | `M.movil` | Controles táctiles (`setButtons`, `setEnabled`) o `null` en escritorio. |
+| `M.atenuar(sala, factor, { tipo = 'techo' }) → restaurar()` | Baja (o sube) las luces de una sala sin pisarse con otros módulos: multiplica la intensidad y el panel de las entradas de `M.luces` de esa sala. El multiplicador vigente queda en `entrada.factor`; quien recalcule intensidades (iluminación) debe multiplicar por él. Emite `lights`. |
+| `M.pausa.abrir()` | Abre el menú de pausa (en móvil lo abre el botón de arriba a la derecha). |
 | `M.modos.actual`, `M.modos.id`, `M.modos.entrar(id, opciones) → Promise`, `M.modos.instancia` | Modos a pantalla completa (sección 5). `instancia` es lo que devolvió el `crear` del modo activo (o la instancia del universo / vuelo cuando la nave la expone). |
 | `M.modal` | Solo lectura: `true` si hay algo encima de la nave (modo a pantalla completa, panel, pausa, pantalla de inicio, lector de la bitácora, Kallax, librería, butaca, plano ampliado o cualquier `[aria-modal="true"]` visible). Para no abrir lo tuyo encima. |
 | `M.captures` (alias `M.capturas`) | Capturas de teclado de la nave: `M.captures.push(e => …)`; la primera que devuelve `true` se queda la tecla. |
@@ -103,6 +109,9 @@ Nombres acordados con el hilo de Logros (son los oficiales). Quien no pueda emit
 | `cat` / `crew` | tripulación | `{ room }` / `{ id, name }` |
 | `modeready` | quien abre el modo (capa unificada en `M.modos.entrar`; nave en universo, vuelo y superficie) | `{ mode, id, instancia }` cuando la escena del modo ya existe; `instancia` trae al menos `scene`, `camera`, `renderer` si las tiene (vuelo libre: también `ship`). Para colgar cosas de un modo sin tocar su código (fenómenos, civilizaciones). |
 | `phenomenon` | fenómenos | `{ type: 'asteroides'\|'cometa'\|'nebulosa'\|'pulsar'\|'erupcion'\|'tormenta'\|'chatarra', phase: 'start'\|'enter'\|'exit'\|'hit'\|'end', name }` |
+| `sleep` | camarote | `{ phase: 'start'\|'dream'\|'wake', dream: id\|null }` (el capitán se acuesta, sueña y despierta; la capa baja el ambiente mientras duerme) |
+| `lights` | capa unificada (`M.atenuar`) | `{ sala, factor }` |
+| `destino` | capa unificada | `{ modo, id }` al embarcar con un enlace a un modo de extensión (`#sistema-…`, `#paseo`, `#superficie-…`); la extensión de ese modo lo abre |
 | `vr` | vr | `{ active }` |
 | `visitor` / `mj` | multijugador | `{ count }` / `{ estado, aBordo }` |
 
@@ -134,6 +143,11 @@ Si lo haces a mano:
 - Al salir: liberar renderer y contexto WebGL, emitir `mode` con `mode: 'nave'`, y la nave recupera bucle, audio de la sala y controles.
 - Botón «⟵ Volver a la nave» arriba a la derecha y tecla Esc, siempre.
 - Calidad: lee `M.calidad()` y respétala (`'baja'` = sin bloom ni antialias, pixel ratio ≤ 1).
+- Rendimiento: si tu instancia expone `scene`, `camera`, `renderer` y `composer` (y `bloom`, si hay), la capa le aplica
+  el modo rendimiento mientras dure (resolución dinámica y preset) y al volver lo devuelve a la nave. Si llevas tu
+  propia resolución adaptativa, pon `rendimientoPropio: true` en la instancia.
+- Enlace directo: los modos conocidos (`sistema`, `paseo`, `superficie`, `orbitas`, `recreativas`) se abren con
+  `#<modo>` o `#<modo>-<id>`. La capa pone el rótulo en la pantalla de inicio y emite `destino` al embarcar.
 
 ## 6. Planetas: un solo catálogo
 

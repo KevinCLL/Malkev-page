@@ -16,6 +16,12 @@ const CSS = `
 #mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
 #mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
 #mk-carga-lista li.err::before{content:'✕ ';color:#ff8a9a}
+#mk-barra{position:fixed;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;pointer-events:none}
+#mk-barra[hidden]{display:none}
+#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,rgba(170,140,255,.28));background:var(--panel,rgba(18,12,36,.72));color:var(--text,#e9e2ff);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
+#mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
+#mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
+#mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}
 @media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
 `;
@@ -44,6 +50,22 @@ export function crearHud() {
   // los indicadores no tienen sentido fuera de la nave ni con la pantalla de inicio delante
   const visible = v => { pildoras.style.display = v ? '' : 'none'; };
   return { toast, pildora, visible, el: { toasts, pildoras } };
+}
+
+/** Botones de arriba a la derecha en pantallas táctiles: sin teclado no hay M ni Esc para el plano y la pausa. */
+export function crearBarraTactil({ plano, menu }) {
+  const nav = document.createElement('div'); nav.id = 'mk-barra'; nav.hidden = true;
+  const boton = (k, rotulo, dibujo, fn) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-label', rotulo); b.title = rotulo;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${dibujo}</svg>`;
+    b.addEventListener('click', e => { e.stopPropagation(); fn(); });
+    nav.appendChild(b); return b;
+  };
+  // plano: casco de la nave con sus compartimentos; menú: tres mandos deslizantes
+  const bp = boton('plano', 'Plano de la nave', '<path d="M3 6.5h12.5L21.5 12l-6 5.500H3z"/><path d="M8 6.500v4M13 6.500v4M8 17.500v-4M13 17.500v-4M3 12h11.500"/>', plano);
+  boton('menu', 'Pausa y ajustes', '<path d="M4 7h9M18 7h2M4 12h2M11 12h9M4 17h7M16 17h4"/><circle cx="15.500" cy="7" r="2"/><circle cx="8.500" cy="12" r="2"/><circle cx="13.500" cy="17" r="2"/>', menu);
+  document.body.appendChild(nav);
+  return { el: nav, mostrar: v => { nav.hidden = !v; }, conPlano: v => { bp.hidden = !v; bp.style.display = v ? '' : 'none'; } };
 }
 
 /** Secciones del menú de pausa (debajo del panel de rendimiento). */

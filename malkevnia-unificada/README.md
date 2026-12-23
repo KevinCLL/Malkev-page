@@ -7,7 +7,8 @@ lanzadera. Todo comparte un Three.js, un bucle de render, un interruptor de soni
 de carga.
 
 - Build lista para servir: `/mnt/project-files/modulos/nave-unificada/` (entrada `index.html`).
-- Fuente: `/mnt/project-files/malkevnia-unificada/` (este README, `CONTRATO.md`, `construir.py`, `unificada/`, `datos/`, `qa/`).
+- Fuente: rama `claude/project-thread-by5xvo` de `KevinCLL/Malkev-page`, carpeta `malkevnia-unificada/`, con copia en
+  `/mnt/project-files/malkevnia-unificada/` (este README, `CONTRATO.md`, `construir.py`, `unificada/`, `datos/`, `qa/`, `humo/`).
 - Contrato para los módulos: [`CONTRATO.md`](CONTRATO.md).
 
 ## Capas
@@ -44,11 +45,11 @@ cada módulo siguen evolucionando en su hilo y la versión unificada se rehace c
 | `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA` y lee el destino del enlace. |
 | `capa.js` | La capa en sí: API pública ampliada, HUD, pausa, carga, audio, calidad, modos a pantalla completa (`M.modos.entrar`), enlaces, puente con la web y cargador de extensiones. Con la nave v4 no imita eventos: la nave ya emite todos los del contrato. |
 | `audio.js` | Un solo interruptor de sonido para todo: el botón «Sonido» de la nave suspende o reanuda cada `AudioContext` de la página (universo, vuelo, cine…). Añade a audio-nave los ambientes `espacio`, `paseo`, `vuelo` y `sup-<museo>`, y vuelve al ambiente de la sala al regresar a la nave. |
-| `hud.js` | Avisos (`M.hud.toast`), píldoras de estado, sección propia en la pausa (`M.pausa.seccion`) y la barra de carga con la lista de sistemas. |
+| `hud.js` | Avisos (`M.hud.toast`), píldoras de estado, sección propia en la pausa (`M.pausa.seccion`), la barra de carga con la lista de sistemas y, en pantallas táctiles, los botones de plano y pausa (sin teclado no hay M ni Esc). |
 | `enlaces.js` | Enlaces profundos (`#sala=`, `#modo=universo&planeta=`, `#modo=vuelo`, `#museo=`, `#plano`) y puente `postMessage` con la web cuando la nave va en un iframe del mismo origen. |
 | `planetas.js` | Catálogo único de planetas: enlaza los ids del universo, del vuelo libre y de los museos de aficiones. |
 | `universo-extra.js` | En el universo emite `planet` y `jump` y pone en la ficha del planeta el botón «Descender a …», que lleva a su museo. |
-| `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, multijugador y los que vienen). Si falta el fichero de uno, la build lo deja comentado. |
+| `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, tripulación, multijugador y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
 | `multijugador.js` | Tripulación en línea, detrás de un interruptor (desactivada por defecto). |
 | `estilo.css` | Tokens y componentes comunes (púrpura, calma, sci-fi) para que todos los paneles se vean de la misma familia. |
 
@@ -57,6 +58,7 @@ cada módulo siguen evolucionando en su hilo y la versión unificada se rehace c
 ```sh
 python3 construir.py              # monta dist/ desde /mnt/project-files (nave-3d, universo-3d, modulos/*)
 python3 construir.py --publicar   # y además la copia a modulos/nave-unificada/ y la fuente a malkevnia-unificada/
+python3 construir.py --artefacto artefacto/   # y además la copia preparada para publicarla como Artifact
 cd dist && python3 -m http.server 8810   # probar en http://localhost:8810/
 ```
 
@@ -84,6 +86,7 @@ estaba al salir.
 ## Pruebas
 
 - `node humo/humo.cjs http://localhost:8810/index.html`: carga, sistemas en línea, eventos, recorrido por todas las salas, universo ida y vuelta, contextos WebGL.
+- `node humo/visita.cjs http://localhost:8810/index.html --preset alto`: visita guiada con capturas de cada sala a la calidad que se pida. Avanza los fotogramas a mano, así que en una máquina sin GPU las capturas salen con la calidad de un equipo real. Con `--guion humo/guiones/<x>.cjs` comprueba una interacción concreta (descenso a un museo, tripulación, móvil).
 - `node qa/qa.mjs http://localhost:8810/index.html`: QA completa en escritorio y en móvil (Pixel 7, iPhone 14), con capturas y un informe.
 
 Se prueban con Chromium sin GPU (SwiftShader), así que los tiempos y los FPS son peores que en un equipo real.

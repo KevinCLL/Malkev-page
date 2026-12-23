@@ -54,6 +54,7 @@ html #uniWrap{z-index:var(--z-modo)}
 html #pause,html #panel{z-index:var(--z-panel)}   /* antes 20: empataban con los controles táctiles */
 html #start{z-index:var(--z-carga)}
 html #fade{z-index:var(--z-fundido)}              /* antes 40: quedaba por debajo de fichas y lectores */
+html.mk-negro #fade{opacity:1!important}          /* universo → museo en un solo fundido (capa.js, descender) */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))) max(24px,5vh,calc(12px + env(safe-area-inset-bottom,0px)))}
@@ -66,10 +67,11 @@ html #mini:has(> .mapa){background:none;border:0;padding:0!important;border-radi
 html #mini .mn{pointer-events:auto}               /* #mini es .hud (pointer-events:none) y la versión vieja del plano no lo reactivaba */
 
 @media (pointer:coarse){
-  /* los botones de controles-moviles ocupan la esquina inferior derecha: Sonido sube arriba a la derecha
-     y, si el plano compacto está visible (tabletas), el plano baja un hueco */
-  html #sound{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto;min-height:var(--toque)}
-  html #mini{top:calc(66px + env(safe-area-inset-top,0px))}
+  /* los botones de controles-moviles ocupan la esquina inferior derecha: Sonido va a la izquierda, bajo el nombre
+     de la sala, y arriba a la derecha quedan los botones de plano y pausa (#mk-barra, hud.js); si el plano compacto
+     está visible (tabletas), baja un hueco */
+  html #sound{min-height:var(--toque)}
+  html #mini{top:calc(72px + env(safe-area-inset-top,0px))}
   html #panel .btn,html #pause .btn{min-height:var(--toque)}
 }
 @media (pointer:coarse) and (max-width:640px){

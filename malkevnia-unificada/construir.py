@@ -25,8 +25,8 @@ UNIVERSO = PF / 'universo-3d'
 MODULOS = PF / 'modulos'
 
 # lo que no viaja en la build: demos, pruebas, capturas, generadores
-EXCLUIR_NOMBRE = re.compile(r'^(demo.*|index\.html|ejemplo.*\.html|.*\.playwright\.js|prueba.*|test.*|.*\.py|.*\.md|.*\.d\.ts|captura.*|.*\.png|.*\.html)$', re.I)
-EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out'}
+EXCLUIR_NOMBRE = re.compile(r'^(_.*|demo.*|index\.html|ejemplo.*\.html|.*\.playwright\.js|prueba.*|test.*|.*\.py|.*\.md|.*\.d\.ts|captura.*|.*\.png|.*\.html)$', re.I)
+EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out', 'dev', 'trabajo'}
 PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
 # módulos que viven en otro sitio o que no son de la nave
 NO_COPIAR = {'nave-unificada', 'i18n'}
@@ -55,6 +55,39 @@ def copiar_arbol(origen: Path, destino: Path, registro: dict, clave: str):
             n += 1
     registro[clave] = {'ficheros': n, 'modificado': time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(max((Path(r) / f).stat().st_mtime for r, _, fs in os.walk(destino) for f in fs) if n else 0))}
     return n
+
+
+RELATIVA = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|new\s+URL\(\s*)(['"])(\.{1,2}/[^'"$]+)\1""")
+
+
+def importaciones_rotas(entrada: Path, vistas=None) -> list:
+    """Sigue los import relativos (estáticos, dinámicos y new URL(…, import.meta.url)) desde un fichero y
+    devuelve los que apuntan a algo que no está en la build. Un módulo a medio subir se queda fuera entero,
+    en vez de romperse a bordo."""
+    vistas = set() if vistas is None else vistas
+    entrada = entrada.resolve()
+    if entrada in vistas:
+        return []
+    vistas.add(entrada)
+    if not entrada.exists():
+        return [entrada]
+    if entrada.suffix not in {'.js', '.mjs'}:
+        return []
+    texto = re.sub(r'/\*.*?\*/', '', entrada.read_text(encoding='utf-8', errors='replace'), flags=re.S)
+    texto = re.sub(r'^\s*//.*$', '', texto, flags=re.M)
+    rotas = []
+    for m in RELATIVA.finditer(texto):
+        rel = m.group(2).split('?')[0].split('#')[0]
+        destino = (entrada.parent / rel).resolve()
+        if rel.endswith('/') or destino.is_dir():
+            if not destino.is_dir():
+                rotas.append(destino)
+            continue
+        if destino.suffix in {'.js', '.mjs'}:
+            rotas += importaciones_rotas(destino, vistas)
+        elif not destino.exists():
+            rotas.append(destino)
+    return rotas
 
 
 def parchear_index(html: str) -> str:
@@ -130,17 +163,37 @@ def main():
         puente = '// Generado por construir.py: sin filmoteca real, la sala usa la de ejemplo.\nexport const FILMOTECA = null;\nexport const CINE = null;\n'
     (dist / 'datos' / 'filmoteca.js').write_text(puente, encoding='utf-8')
 
-    # extensiones cuyo fichero aún no está (otro hilo trabajando): fuera de la lista, sin error en la carga
+    # extensiones sin fichero o a medio subir (otro hilo trabajando): fuera de la lista, sin error en la carga
     ext = dist / 'unificada' / 'extensiones.js'
+    reg['extensiones'], reg['omitidas'] = [], {}
     if ext.exists():
         lineas = []
         for ln in ext.read_text(encoding='utf-8').splitlines():
             m = re.search(r"entrada:\s*'([^']+)'", ln)
-            if m and not ln.strip().startswith('//') and not (dist / 'unificada' / m.group(1)).resolve().exists():
-                print(f'  extensión sin fichero, se omite: {m.group(1)}')
-                ln = '  // (omitida en esta build, falta el fichero) ' + ln.strip()
+            if m and not ln.strip().startswith('//'):
+                nombre = re.search(r"id:\s*'([^']+)'", ln).group(1)
+                # `requiere`: ficheros que el módulo carga con rutas calculadas y que el rastreo no puede ver
+                req = re.search(r'requiere:\s*\[([^\]]*)\]', ln)
+                pedidos = [m.group(1)] + (re.findall(r"'([^']+)'", req.group(1)) if req else [])
+                rotas = []
+                for r in pedidos:
+                    rotas += importaciones_rotas(dist / 'unificada' / r)
+                if rotas:
+                    falta = sorted({str(r.relative_to(dist.resolve())) if r.is_relative_to(dist.resolve()) else str(r) for r in rotas})
+                    print(f'  extensión omitida: {nombre} (falta {", ".join(falta[:4])}{"…" if len(falta) > 4 else ""})')
+                    reg['omitidas'][nombre] = falta
+                    ln = '  // (omitida en esta build, falta algún fichero) ' + ln.strip()
+                else:
+                    reg['extensiones'].append(nombre)
             lineas.append(ln)
         ext.write_text('\n'.join(lineas) + '\n', encoding='utf-8')
+        # lo de una extensión omitida no viaja, salvo que otro módulo lo use
+        for nombre in reg['omitidas']:
+            carpeta = dist / 'modulos' / nombre
+            if carpeta.is_dir() and not any(re.search(rf'(modulos|\.\.)/{re.escape(nombre)}/', re.sub(r'^\s*//.*$', '', f.read_text(encoding='utf-8', errors='replace'), flags=re.M))
+                                            for f in dist.rglob('*.js') if carpeta not in f.parents):
+                shutil.rmtree(carpeta)
+                reg['piezas'].pop(nombre, None)
 
     # cadenas compartidas de la web (hilo de i18n), si ya existen
     i18n = MODULOS / 'i18n'
@@ -174,24 +227,28 @@ def main():
         for f in ('CONTRATO.md', 'README.md', 'construir.py'):
             if (AQUI / f).exists():
                 shutil.copy2(AQUI / f, fuente / f)
-        for carpeta in ('unificada', 'datos', 'qa'):
+        for carpeta in ('unificada', 'datos', 'qa', 'humo'):
             if (AQUI / carpeta).exists():
                 if (fuente / carpeta).exists():
                     shutil.rmtree(fuente / carpeta)
-                shutil.copytree(AQUI / carpeta, fuente / carpeta, ignore=shutil.ignore_patterns('prueba*', 'out', 'node_modules', '*.png'))
+                shutil.copytree(AQUI / carpeta, fuente / carpeta, ignore=shutil.ignore_patterns('prueba*', 'out*', 'visita-*', 'node_modules', '*.png', '*.txt'))
         print(f'publicada en {destino} y fuente en {fuente}')
 
     if a.artefacto:
-        # el visor de Artifacts envuelve la página en su propio <!doctype><html><head><body>:
-        # se quita la envoltura y la página se llama distinto que la nave sola
+        # se publica como documento completo; la página se llama distinto que la nave sola y lleva la
+        # descripción con la que claude.ai la encuentra y la resume (claude:search)
         art = Path(a.artefacto)
         if art.exists():
             shutil.rmtree(art)
         shutil.copytree(dist, art)
         h = (art / 'index.html').read_text(encoding='utf-8')
-        h = re.sub(r'^\s*<!doctype html>\s*<html[^>]*>\s*', '', h, flags=re.I)
-        h = re.sub(r'\s*</html>\s*$', '\n', h, flags=re.I)
-        h = h.replace('<title>La Malkevnia</title>', '<title>La Malkevnia unificada</title>', 1)
+        buscar = ('Nave espacial en 3D y en primera persona, en español. Se recorre a pie (puente, bitácora, sala de juegos con '
+                  'las Kallax, biblioteca, cine, recreativa, máquinas, camarote y esclusa) y desde el puente se viaja por siete '
+                  'mundos, se pilota en vuelo libre, se exploran sistemas estelares y se baja a los museos de cada afición.')
+        assert len(buscar) < 600
+        h = h.replace('<title>La Malkevnia</title>', f'<title>La Malkevnia unificada</title>\n<meta name="claude:search" content="{buscar}">', 1)
+        if not re.match(r'\s*<!doctype html>', h, re.I) or 'claude:search' not in h:
+            sys.exit('artefacto: index.html no es un documento completo o le falta la descripción')
         (art / 'index.html').write_text(h, encoding='utf-8')
         print(f'artefacto en {art}')
 

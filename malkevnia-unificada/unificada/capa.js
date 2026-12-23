@@ -10,12 +10,12 @@
 import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
-import { crearHud, crearPausa, crearCarga } from './hud.js';
+import { crearHud, crearPausa, crearCarga, crearBarraTactil } from './hud.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -64,6 +64,57 @@ export default async function capa(N) {
   };
   try { RP?.onChange?.(ev => { if (ev?.tipo === 'preset') bus.emit('quality', { preset: presetActual(), calidad: calidad() }); }); } catch { /* sin rendimiento */ }
 
+  // El gestor de rendimiento sigue a un solo renderer: el que pinta. Si un modo a pantalla completa enseña su
+  // { renderer, scene, composer } y no trae resolución adaptativa propia (rendimientoPropio: true, como el
+  // universo y las superficies), se le pasa a él mientras dure; al volver a bordo, otra vez a la nave.
+  const CON_GESTOR_PROPIO = new Set(['universo', 'superficie']);
+  let gestorFuera = false;
+  bus.on('modeready', d => {
+    const i = d?.instancia;
+    if (!RP?.applyPreset || !i || i.rendimientoPropio || CON_GESTOR_PROPIO.has(d.mode)) return;
+    if (!i.renderer || i.renderer === M.renderer || !i.scene || !i.composer) return;
+    try { RP.applyPreset(i.renderer, i.scene, 'auto', { composer: i.composer, bloom: i.bloom, overrides: { sombras: false } }); RP.autoTune(i.renderer, 60); gestorFuera = true; }
+    catch (e) { console.warn('rendimiento en', d.mode, e); }
+  });
+  bus.on('mode', d => {
+    if (!gestorFuera || (d?.mode || 'nave') !== 'nave') return;
+    gestorFuera = false;
+    try { RP.applyPreset(M.renderer, M.scene, 'auto', { composer: M.composer, bloom: M.bloom, overrides: { sombras: !!M.sombras } }); RP.autoTune(M.renderer, 60); }
+    catch (e) { console.warn('rendimiento de vuelta a la nave', e); }
+  });
+
+  /* ---------- luces: atenuar una sala sin pisarse entre módulos ---------- */
+  // M.atenuar('camarote', .35) → restaurar(). Trabaja por cocientes sobre la intensidad actual y deja el
+  // multiplicador vigente en entrada.factor, para que la capa de iluminación lo respete si recalcula.
+  const peticionesLuz = new Map();   // entrada de M.luces → Set de { factor }
+  const ajustarLuz = (e, f) => {
+    const antes = e.factor ?? 1; if (Math.abs(f - antes) < 1e-4) return;
+    if (e.luz) e.luz.intensity *= f / antes;
+    e.panel?.material?.color?.multiplyScalar(f / antes);
+    e.factor = f;
+  };
+  const atenuar = (sala, factor = 1, { tipo = 'techo' } = {}) => {
+    const pet = { factor: Math.min(4, Math.max(.002, Number(factor) || 0)) };   // nunca 0: hay que poder deshacerlo
+    const ent = (M.luces || []).filter(e => e.sala === sala && (!tipo || e.tipo === tipo));
+    const producto = e => [...peticionesLuz.get(e)].reduce((f, p) => f * p.factor, 1);
+    for (const e of ent) { if (!peticionesLuz.has(e)) peticionesLuz.set(e, new Set()); peticionesLuz.get(e).add(pet); ajustarLuz(e, producto(e)); }
+    bus.emit('lights', { sala, factor: ent[0]?.factor ?? 1 });
+    let hecho = false;
+    return () => {
+      if (hecho) return; hecho = true;
+      for (const e of ent) { peticionesLuz.get(e)?.delete(pet); ajustarLuz(e, producto(e)); }
+      bus.emit('lights', { sala, factor: ent[0]?.factor ?? 1 });
+    };
+  };
+
+  // mientras el capitán duerme en su camarote, la nave baja la voz
+  let durmiendo = false;
+  bus.on('sleep', d => {
+    const ahora = d?.phase === 'start' || d?.phase === 'dream';
+    if (ahora === durmiendo) return; durmiendo = ahora;
+    for (const c of ['ambiente', 'efectos']) audio.duck(c, ahora ? .3 : 1);
+  });
+
   /* ---------- datos (API del catálogo en malkevnia.com, o respaldo embebido) ---------- */
   const q = new URLSearchParams(location.search);
   const apiBase = q.get('api') || (location.protocol.startsWith('http') && mismoOrigenPadre() ? '/api/v1' : null);
@@ -83,17 +134,27 @@ export default async function capa(N) {
   if (window.MALKEVNIA_I18N) fetch(new URL(window.MALKEVNIA_I18N, document.baseURI)).then(r => r.ok ? r.json() : null).then(j => { if (j) cadenas = j[i18n.idioma] || j.strings || j; }).catch(() => {});
 
   /* ---------- descender a un museo (lanzadera de la nave) ---------- */
-  const descender = async museo => {
+  const bajar = async museo => {
     if (N.modules?.lanzadera?.descend) return N.modules.lanzadera.descend(museo);
-    // la lanzadera de la nave abre un panel con un botón por planeta: lo usamos tal cual
-    const salir = document.querySelector('#uniWrap [data-k="exit"]');
-    if (salir) { salir.click(); await new Promise(r => { const off = bus.on('mode', d => { if (d?.mode === 'nave') { off(); r(); } }); setTimeout(r, 4000); }); await new Promise(r => setTimeout(r, 700)); }
+    // nave antigua: la lanzadera abre un panel con un botón por planeta, lo usamos tal cual
     const it = N.interact?.find(i => /lanzadera/i.test(typeof i.label === 'string' ? i.label : ''));
     if (!it) return M.showPanel('Lanzadera', 'Lanzadera no disponible', 'El módulo de descenso no está a bordo en esta versión.');
     it.run();
     const p = planetas.porId(museo);
     const b = [...document.querySelectorAll('#pBtns .extra button')].find(x => p && x.textContent.trim().toLowerCase().startsWith(p.nombre.toLowerCase()));
     b?.click();
+  };
+  // Desde el universo hay que cerrarlo antes (si no, su escena seguiría viva debajo del museo). Se mantiene la
+  // pantalla en negro para que sea un solo viaje, sin asomarse al puente entre medias.
+  const descender = async museo => {
+    const salir = modos.actual === 'universo' ? document.querySelector('#uniWrap [data-k="exit"]') : null;
+    if (!salir) return bajar(museo);
+    const raiz = document.documentElement; raiz.classList.add('mk-negro');
+    try {
+      const enNave = new Promise(r => { const off = bus.on('mode', d => { if (d?.mode === 'nave') { off(); r(); } }); setTimeout(r, 4000); });
+      salir.click(); await enNave;
+      await bajar(museo);
+    } finally { setTimeout(() => raiz.classList.remove('mk-negro'), 80); }
   };
 
   /* ---------- modos a pantalla completa (para los módulos nuevos: paseo, superficies…) ---------- */
@@ -161,6 +222,31 @@ export default async function capa(N) {
     || !!M.player?.seated || !!N.modules?.mapa?.isExpanded?.()
     || [...document.querySelectorAll('[aria-modal="true"]')].some(visible);
 
+  /* ---------- pausa y plano sin teclado ---------- */
+  // en el móvil no hay Esc ni M (y la nave esconde el plano en pantallas estrechas): dos botones arriba a la derecha
+  pausa.abrir = () => {
+    if (hayModal() || !$('pause')) return;
+    M.suspend?.(); window.__cm?.setEnabled?.(false);
+    $('pause').hidden = false; bus.emit('pause', { paused: true });
+    const off = bus.on('pause', d => { if (d?.paused) return; off(); window.__cm?.setEnabled?.(true); M.resume?.(); });
+  };
+  // en ordenador la pausa llega al soltar el ratón (Esc con el puntero capturado). Si el navegador o el visor no
+  // dejan capturarlo (modo «arrastra para mirar»), Esc no hacía nada: aquí abre la pausa igualmente
+  let tModal = 0;
+  setInterval(() => { if (hayModal()) tModal = performance.now(); }, 200);
+  addEventListener('keydown', e => {
+    if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450) return;
+    pausa.abrir();
+  });
+  if ($('help') && !N.TOUCH) new MutationObserver(() => { const h = $('help'); if (h.innerHTML && !/Esc/.test(h.textContent)) h.insertAdjacentHTML('beforeend', ' · <b>Esc</b> pausa'); }).observe($('help'), { childList: true });
+  if (N.TOUCH) {
+    const barra = crearBarraTactil({ plano: () => { if (!hayModal()) N.modules?.mapa?.expand?.(); }, menu: () => pausa.abrir() });
+    const revisar = () => { barra.mostrar(!!$('start')?.hidden && modos.actual === 'nave'); barra.conPlano(!!N.modules?.mapa && !!$('mini')?.hidden); };
+    bus.on('start', () => setTimeout(revisar, 0)); bus.on('mode', revisar); addEventListener('resize', revisar); revisar();
+    const ayuda = [...document.querySelectorAll('#ctrls dt')].find(d => /plano/i.test(d.textContent));
+    if (ayuda) { ayuda.textContent = 'Arriba a la derecha'; ayuda.nextElementSibling.textContent = 'Plano (toca una sala para ir), pausa y ajustes'; }
+  }
+
   /* ---------- amplía la API pública ---------- */
   const ampliar = (obj, extra) => {
     for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(extra))) {
@@ -173,7 +259,7 @@ export default async function capa(N) {
   const PROPIOS_NAVE = { movil: 1, captures: 1, fadeTo: 1 };
   ampliar(M, {
     unificada: VERSION, bus, hud: { toast: hud.toast, pildora: hud.pildora }, pausa, audio, calidad, planetas, datos, i18n, modos,
-    descender, irASala: id => N.goRoom?.(id),
+    descender, atenuar, irASala: id => N.goRoom?.(id),
     get movil() { return window.__cm || N.modules?.controles || null; },
     get capturas() { return N.captures; },
     get captures() { return N.captures; },
@@ -232,6 +318,7 @@ export default async function capa(N) {
       else if (destino.modo === 'vuelo') N.interact?.find(i => /vuelo libre/i.test(typeof i.label === 'string' ? i.label : ''))?.run();
       else if (destino.museo) descender(planetas.porId(destino.museo)?.museo || destino.museo);
       else if (destino.plano) N.modules?.mapa?.expand?.();
+      else if (destino.modo) bus.emit('destino', { modo: destino.modo, id: destino.id });   // lo atiende la extensión de ese modo
     } catch (e) { console.warn('destino', e); }
   };
   if (!destino.vacio) { if ($('start')?.hidden) cumplir(); else bus.once('start', cumplir); }

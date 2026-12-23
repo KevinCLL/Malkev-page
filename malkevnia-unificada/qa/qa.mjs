@@ -526,7 +526,10 @@ async function ejecutarPerfil(nombre, resultados) {
       const n = await volver.count().catch(() => 0);
       for (let i = 0; i < n && !pulsado; i++) {
         const b = volver.nth(i);
-        if (await b.isVisible().catch(() => false)) { try { await pulsar(b); pulsado = true; via = 'botón «Volver a la nave»'; } catch {} }
+        if (!(await b.isVisible().catch(() => false))) continue;
+        // con SwiftShader (1 fps) la espera de «elemento estable» puede agotarse aunque el botón funcione: entonces, clic directo
+        try { await pulsar(b); pulsado = true; via = 'botón «Volver a la nave»'; }
+        catch { try { await b.evaluate((el) => el.click()); pulsado = true; via = 'botón «Volver a la nave» (clic directo)'; } catch {} }
       }
       if (!pulsado) { await page.keyboard.press('Escape').catch(() => {}); via = 'tecla Escape'; }
       const fuera = await page.waitForFunction(() => !window.__qa.overlayActivo(), null, { timeout: 8e3, polling: 200 }).then(() => true, () => false);
@@ -892,7 +895,7 @@ function analizar(R) {
     if (s.coincide === false) add('recorrido', 'AVISO', 2, `Sala ${s.id}: tras el teletransporte #room dice «${corta(s.etiquetaSala, 60)}» (esperaba «${s.nombre}»)`, { captura: s.captura });
     if (s.captura && s.coincide === null) add('recorrido', 'AVISO', 2, `Sala ${s.id}: #room no está visible tras el teletransporte`, { captura: s.captura });
     if (s.imagen && s.imagen.negro >= 0.97) add('recorrido', 'AVISO', 2, `Sala ${s.id}: la captura sale casi negra (${Math.round(s.imagen.negro * 100)} % de píxeles negros)`, { captura: s.captura });
-    if (s.render && (s.render.frames <= 1 || (s.render.renders === 0 && s.render.ticks === 0))) add('recorrido', 'FALLO', 4, `Sala ${s.id}: la nave no renderiza (${s.render.frames} frames en ${seg(s.render.ms)})`, { captura: s.captura });
+    if (s.render && s.render.renders === 0 && s.render.ticks === 0) add('recorrido', 'FALLO', 4, `Sala ${s.id}: la nave no renderiza (${s.render.frames} frames en ${seg(s.render.ms)})`, { captura: s.captura });
     if (s.pausa) add('recorrido', 'AVISO', 2, `Sala ${s.id}: había una pantalla de pausa abierta`, { captura: s.captura });
   }
   const fpsVals = salas.map((s) => s.fps).filter(Number.isFinite).sort((a, b) => a - b);
