@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
-import { api, session, fmtDate, deviceName, plural, LOGIN_OUTCOMES } from '../api.js'
+import { api, session, fmtDate, deviceName, plural, isAppCode, LOGIN_OUTCOMES } from '../api.js'
 import { toast } from '../toast.js'
 import AppIcon from '../components/AppIcon.vue'
 import QrCode from '../components/QrCode.vue'
@@ -48,13 +48,14 @@ const startSetup = () => run(async () => {
   reset('scan')
 })
 const confirmSetup = () => run(async () => {
-  const r = await api.totpEnable(twoCode.value)
+  const r = await api.totpEnable(twoCode.value).catch((e) => { twoCode.value = ''; throw e })
   codes.value = r.recovery_codes
   setup.value = null
   reset('codes')
   toast('Verificación en dos pasos activada. Las demás sesiones se han cerrado.')
   loadSessions()
 })
+watch(twoCode, (v) => { if (step.value === 'scan' && isAppCode(v) && !working.value) confirmSetup() })
 const regenerate = () => run(async () => {
   const r = await api.totpRecovery(twoPass.value)
   codes.value = r.recovery_codes
@@ -67,8 +68,12 @@ const disable = () => run(async () => {
   toast('Verificación en dos pasos desactivada.')
 })
 
-// Los códigos no se vuelven a ver: que no se pierdan por cambiar de pantalla sin querer.
-onBeforeRouteLeave(() => step.value !== 'codes' || !session.captain || confirm('¿Has guardado los códigos de recuperación? No se vuelven a ver.'))
+// Los códigos no se vuelven a ver: que no se pierdan por cambiar de pantalla o cerrar la pestaña sin querer.
+const unsaved = () => step.value === 'codes' && !!session.captain
+const onUnload = (e) => { if (unsaved()) e.preventDefault() }
+onMounted(() => addEventListener('beforeunload', onUnload))
+onBeforeUnmount(() => removeEventListener('beforeunload', onUnload))
+onBeforeRouteLeave(() => !unsaved() || confirm('¿Has guardado los códigos de recuperación? No se vuelven a ver.'))
 
 const copy = (text, what = 'Copiado.') => navigator.clipboard.writeText(text).then(() => toast(what), () => toast('No se ha podido copiar.', 'error'))
 function download() {
@@ -220,7 +225,7 @@ onMounted(() => { loadSessions(); loadEvents() })
           <button class="btn btn-primary" :disabled="busy"><AppIcon name="lock" :size="15" /> Cambiar</button>
         </form>
 
-        <section class="panel panel-pad">
+        <section class="panel panel-pad stack last">
           <h2 class="section-title">API pública</h2>
           <p class="muted">Lo que lee la web (Astro, la nave 3D…). Solo lectura, sin sesión; lo oculto y las notas privadas no salen.</p>
           <ul class="links mono">
@@ -247,7 +252,7 @@ onMounted(() => { loadSessions(); loadEvents() })
               <div>
                 <p class="name-row">
                   <strong>{{ deviceName(s.user_agent) }}</strong>
-                  <span v-if="s.current" class="pill pill-ok">este dispositivo</span>
+                  <span v-if="s.current" class="pill pill-ok">esta sesión</span>
                   <span v-if="s.mfa" class="pill" title="Se abrió con el código de la app">con código</span>
                 </p>
                 <p class="muted small">Desde {{ fmtDate(s.created_at, true) }} · última vez {{ fmtDate(s.last_seen_at, true) }}<template v-if="s.sender"> · <span class="mono">#{{ s.sender }}</span></template></p>
@@ -301,6 +306,15 @@ onMounted(() => { loadSessions(); loadEvents() })
   gap: 16px;
   align-content: start;
 }
+/* En una sola columna, lo de la cuenta va seguido y la API al final. */
+@media (max-width: 760px) {
+  .col {
+    display: contents;
+  }
+  .last {
+    order: 1;
+  }
+}
 .stack {
   display: grid;
   gap: 12px;
@@ -321,6 +335,9 @@ onMounted(() => { loadSessions(); loadEvents() })
   gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
+}
+.stack > .section-title {
+  margin: 0;
 }
 .title-row .section-title {
   margin: 0;

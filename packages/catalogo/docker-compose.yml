@@ -32,6 +32,11 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       BGG_TOKEN: ${BGG_TOKEN:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      APP_ORIGINS: ${APP_ORIGINS:-}
+      ADMIN_USER: ${ADMIN_USER:-capitan}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      APP_SECRET: ${APP_SECRET:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     ports:
       - "127.0.0.1:4400:4400"
     volumes:

@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, session, pendingComments, plural } from './api.js'
+import { api, session, pendingComments, plural, isAppCode } from './api.js'
 import { toasts, toast } from './toast.js'
 import AppIcon from './components/AppIcon.vue'
 import StarField from './components/StarField.vue'
@@ -66,7 +66,7 @@ function restart() {
 }
 // El cursor va solo al campo del código, y el código se manda en cuanto están los seis números.
 watch([challenge, useRecovery], () => challenge.value && nextTick(() => codeInput.value?.focus()))
-watch(code, (v) => { if (!useRecovery.value && /^\d{6}$/.test(v.replace(/\s/g, ''))) verify() })
+watch(code, (v) => { if (!useRecovery.value && isAppCode(v)) verify() })
 async function verify() {
   if (busy.value) return
   if (Date.now() - challengeAt > CHALLENGE_MS) {

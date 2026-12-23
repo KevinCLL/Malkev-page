@@ -125,7 +125,7 @@ export const ipHash = async (ip) => createHash('sha256').update(`${await serverS
 
 // El formulario pide un token al abrir la entrada y lo devuelve con el comentario: un bot que dispare
 // directo contra la API no lo tiene, y obliga a esperar unos segundos. Caduca a las 24 horas.
-const MIN_AGE_MS = Number(process.env.COMMENT_MIN_AGE_MS ?? 3000)
+const MIN_AGE_MS = Number(process.env.COMMENT_MIN_AGE_MS || 3000)
 const MAX_AGE_MS = 24 * 3600 * 1000
 const sign = async (slug, ts) => createHmac('sha256', await serverSecret()).update(`${slug}|${ts}`).digest('hex').slice(0, 40)
 

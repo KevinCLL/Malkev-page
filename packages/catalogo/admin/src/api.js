@@ -18,7 +18,7 @@ async function request(method, url, body, retried = false) {
     init.headers['Content-Type'] = 'application/json'
   }
   if (method !== 'GET' && session.csrf) init.headers['X-CSRF-Token'] = session.csrf
-  const res = await fetch(BASE + url, init)
+  const res = await fetch(BASE + url, init).catch(() => { throw new Error('Sin conexión con el servidor. Prueba otra vez en un momento.') })
   if (res.status === 204) return null
   const data = await res.json().catch(() => ({}))
   if (res.status === 401 && !url.startsWith('/auth/login')) Object.assign(session, { captain: null, csrf: '' })
@@ -146,6 +146,8 @@ export const COLLECTION_KINDS = { kallax: 'Kallax', shelf: 'Estantería', bookca
 export const POST_STATUSES = { draft: 'Borrador', scheduled: 'Programada', published: 'Publicada' }
 export const COMMENT_STATUSES = { pending: 'Pendientes', visible: 'Visibles', hidden: 'Ocultos', spam: 'Spam' }
 
+// ¿Están ya los seis números del código de la app? (se aceptan espacios)
+export const isAppCode = (v) => /^\d{6}$/.test(v.replace(/\s/g, ''))
 // plural(1, 'comentario', 'comentarios') → "1 comentario"
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 

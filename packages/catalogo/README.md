@@ -50,7 +50,8 @@ generada.
 ### La cuenta del capitán
 
 Hay una sola. Se crea con `ADMIN_PASSWORD` en el `.env` la primera vez que arranca el servidor, o en cualquier momento
-con `npm run capitan` (también sirve para cambiar la contraseña si se olvida). Desde el panel, en Ajustes.
+con `npm run capitan` (también sirve para cambiar la contraseña si se olvida; la pregunta siempre, sin mostrarla). Desde
+el panel, en Ajustes. `ADMIN_PASSWORD` solo cuenta mientras no haya cuenta: cambiarla después no hace nada.
 
 - La contraseña necesita 10 caracteres o más (mejor una frase) y se guarda con **argon2id**. Las de antes (scrypt) se
   rehacen solas al entrar.
@@ -60,8 +61,9 @@ con `npm run capitan` (también sirve para cambiar la contraseña si se olvida).
 - La sesión es una cookie HttpOnly y SameSite=Strict (`Secure` por HTTPS) que caduca a los 30 días, o a los 7 sin usarla.
   Cada cambio lleva además un token CSRF. En Ajustes se ven las sesiones abiertas (y se cierran) y los últimos intentos
   de entrar.
-- Tras 8 contraseñas o códigos malos en 15 minutos desde una IP (50 contraseñas en una hora, o 10 códigos, contra la
-  cuenta), toca esperar. No hace falta correo ni ningún servicio de fuera.
+- Tras 8 contraseñas o códigos malos en 15 minutos desde una IP, toca esperar. Contra la cuenta, sumando todas las IP,
+  el tope es de 50 contraseñas y 10 códigos por hora, pero ese no cuenta desde donde ya hayas entrado: nadie puede
+  dejarte fuera a base de fallos. No hace falta correo ni ningún servicio de fuera.
 - Llave de emergencia, desde el servidor: `npm run capitan -- --sin-2fa` quita la verificación en dos pasos (móvil y
   códigos perdidos) y `npm run capitan -- --cerrar-sesiones` cierra todas las sesiones.
 

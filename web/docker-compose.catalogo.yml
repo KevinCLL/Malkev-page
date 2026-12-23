@@ -30,6 +30,8 @@ services:
       BGG_TOKEN: ${BGG_TOKEN:-}
       ADMIN_USER: ${ADMIN_USER:-capitan}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      APP_SECRET: ${APP_SECRET:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
     # El proxy publica /admin y /api/v1 de malkevnia.com hacia aquí (ver DESPLIEGUE.md)
     ports:
       - "127.0.0.1:${CATALOGO_PORT:-4400}:4400"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 
 /**
  * Comentarios de una entrada, contra la API del catálogo (/api/v1, mismo origen:
@@ -23,10 +23,13 @@ const estado = ref<'cargando' | 'listo' | 'error'>('cargando');
 const abiertos = ref(true);
 const lista = ref<Comentario[]>([]);
 const token = ref('');
+let tokenDesde = 0;
 const autor = ref('');
 const texto = ref('');
 const web = ref('');
 const trampa = ref('');
+const campoNombre = ref<HTMLInputElement | null>(null);
+const campoTexto = ref<HTMLTextAreaElement | null>(null);
 const respondiendoA = ref<Comentario | null>(null);
 const enviando = ref(false);
 const aviso = ref<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
@@ -57,11 +60,20 @@ async function cargar() {
     const d = await r.json();
     lista.value = d.comments ?? [];
     token.value = d.token ?? '';
+    tokenDesde = Date.now();
     abiertos.value = d.allow_comments !== false;
     estado.value = 'listo';
   } catch {
-    estado.value = 'error';
+    if (estado.value === 'cargando') estado.value = 'error';
   }
+}
+
+/** El formulario está debajo de todos los comentarios: responder lleva hasta él. */
+async function responder(c: Comentario) {
+  respondiendoA.value = c;
+  aviso.value = null;
+  await nextTick();
+  (autor.value.trim() ? campoTexto : campoNombre).value?.focus();
 }
 
 async function enviar() {
@@ -69,6 +81,12 @@ async function enviar() {
   enviando.value = true;
   aviso.value = null;
   try {
+    // El token caduca a las 24 horas y no vale hasta pasados 3 segundos: con la página abierta desde ayer se pide
+    // otro antes de enviar, en vez de hacer recargar y perder lo escrito.
+    if (Date.now() - tokenDesde > 20 * 3600_000) {
+      await cargar();
+      await new Promise((listo) => setTimeout(listo, 3500));
+    }
     const r = await fetch(base, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -80,6 +98,8 @@ async function enviar() {
         token: token.value,
         url_trampa: trampa.value,
       }),
+    }).catch(() => {
+      throw new Error('No hay conexión con la nave. Prueba otra vez en un momento.');
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error ?? 'No se ha podido enviar el comentario.');
@@ -113,7 +133,7 @@ onMounted(cargar);
               <time :datetime="c.created_at">{{ fmt.format(new Date(c.created_at)) }}</time>
             </header>
             <p class="cuerpo">{{ c.body }}</p>
-            <button v-if="abiertos" type="button" class="responder" @click="respondiendoA = c">Responder</button>
+            <button v-if="abiertos" type="button" class="responder" @click="responder(c)">Responder</button>
           </article>
           <ol v-if="respuestas(c.id).length" class="hilo respuestas">
             <li v-for="r in respuestas(c.id)" :key="r.id">
@@ -136,14 +156,15 @@ onMounted(cargar);
           Respondiendo a <strong>{{ respondiendoA.author }}</strong>
           <button type="button" @click="respondiendoA = null">cancelar</button>
         </p>
-        <label><span>Nombre</span><input v-model="autor" required maxlength="80" autocomplete="name" /></label>
+        <label><span>Nombre</span><input ref="campoNombre" v-model="autor" required maxlength="80" autocomplete="name" /></label>
         <label><span>Web <span class="tenue">(opcional)</span></span><input v-model="web" type="url" maxlength="200" autocomplete="url" /></label>
         <label class="trampa" aria-hidden="true">No rellenar<input v-model="trampa" tabindex="-1" autocomplete="off" /></label>
-        <label><span>Comentario</span><textarea v-model="texto" required maxlength="5000" rows="4"></textarea></label>
+        <label><span>Comentario</span><textarea ref="campoTexto" v-model="texto" required maxlength="5000" rows="4"></textarea></label>
         <div class="acciones">
           <button type="submit" :disabled="enviando">{{ enviando ? 'Transmitiendo…' : 'Enviar' }}</button>
-          <p v-if="aviso" :class="['aviso', aviso.tipo]" role="status">{{ aviso.texto }}</p>
+          <p :class="['aviso', aviso?.tipo]" role="status">{{ aviso?.texto }}</p>
         </div>
+        <p class="nota">El capitán lo lee antes de publicarlo. Tu IP no se guarda: solo una huella, para frenar el spam.</p>
       </form>
       <p v-else class="tenue">Los comentarios de esta entrada están cerrados.</p>
     </template>
@@ -162,9 +183,12 @@ onMounted(cargar);
 .cuerpo { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
 button { font: 600 13px var(--f-body); cursor: pointer; border-radius: 8px; }
 .responder, .respondiendo button { background: none; border: 0; color: var(--accent); padding: 0; }
+.respondiendo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 0; }
+.respondiendo button { margin-left: 6px; }
 .formulario { display: grid; gap: 12px; padding: 16px; margin-top: 20px; }
 label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
-input, textarea { font: 15px var(--f-body); color: var(--text); background: rgba(7, 5, 15, 0.6); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+/* 16 px: con menos, el iPhone amplía la página al tocar un campo. */
+input, textarea { font: 16px var(--f-body); color: var(--text); background: rgba(7, 5, 15, 0.6); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 textarea { resize: vertical; }
 .trampa { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -173,4 +197,5 @@ textarea { resize: vertical; }
 .aviso { margin: 0; font-size: 14px; }
 .aviso.ok { color: #9ff0c4; }
 .aviso.error { color: #ffb3c1; }
+.nota { margin: 0; font-size: 13px; color: var(--muted); }
 </style>

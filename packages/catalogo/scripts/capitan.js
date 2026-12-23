@@ -38,7 +38,7 @@ try {
   } else if (flags.has('--cerrar-sesiones')) {
     const user = await findUser()
     const r = await query('DELETE FROM admin_sessions WHERE user_id = $1', [user.id])
-    console.log(`${r.rowCount} sesión(es) cerrada(s).`)
+    console.log(r.rowCount === 1 ? '1 sesión cerrada.' : `${r.rowCount} sesiones cerradas.`)
   } else {
     // Con un terminal delante se pregunta siempre: dentro del contenedor ADMIN_PASSWORD está puesta (es la inicial
     // del .env) y usarla sin avisar devolvería la cuenta a una contraseña vieja.

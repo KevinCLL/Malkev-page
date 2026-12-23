@@ -166,8 +166,11 @@ responde `{ totp_required: true, challenge }` y la sesión se abre con `POST /au
 `challenge` dura 5 minutos. La cookie es `malkevnia_capitan` (`__Host-malkevnia_capitan` con `Secure` por HTTPS),
 HttpOnly y SameSite=Strict, y caduca a los 30 días o a los 7 sin usarla. La contraseña se guarda con argon2id.
 
-**Límites** (solo cuentan los fallos; pasados, `429`): 8 contraseñas malas cada 15 minutos por IP y 50 a la hora por
-cuenta; 8 códigos malos cada 15 minutos por IP y 10 por cuenta; 5 contraseñas malas al confirmar cambios de seguridad.
+**Límites** (solo cuentan los fallos; pasados, `429`): 8 contraseñas malas y 8 códigos malos cada 15 minutos por IP, y a la
+hora, 50 contraseñas y 10 códigos por cuenta. Los de la cuenta no se aplican desde una IP en la que el capitán ya ha
+entrado, para que nadie pueda dejarlo fuera a base de fallos. En Ajustes, 5 contraseñas malas cada 15 minutos. Se
+calculan pocas contraseñas a la vez: si llega una avalancha, `503`. El cuerpo de una petición sin sesión no puede pasar
+de 64 KB (`413`); con sesión, 5 MB.
 
 | | |
 |---|---|
@@ -183,7 +186,7 @@ cuenta; 8 códigos malos cada 15 minutos por IP y 10 por cuenta; 5 contraseñas 
 | `GET /auth/sessions` | `{ sessions: [{ id, user_agent, mfa, created_at, last_seen_at, current, sender }] }` |
 | `POST /auth/sessions/close-others` | → `{ closed }` |
 | `DELETE /auth/sessions/:id` | Cierra esa sesión (si es la tuya, es cerrar sesión) |
-| `GET /auth/events` | Los 30 últimos intentos: `outcome` es `ok`, `ok_recovery`, `password_ok` (falta el código), `bad_password`, `bad_code` o `blocked` |
+| `GET /auth/events` | Los 30 últimos intentos: `outcome` es `ok`, `ok_recovery`, `password_ok` (contraseña correcta, pero no pasó del código), `bad_password`, `bad_code` o `blocked` |
 | `GET /admin/stats` | Como `/stats`, con borradores, programadas, comentarios pendientes y `to_review` (fichas por revisar, ver abajo) |
 | `GET /admin/lookup?kind=&q=` | Autocompletado: Open Library (libros, rol), TMDB (pelis, series; necesita `TMDB_API_KEY`), AniList (manga), BoardGameGeek |
 | `GET /admin/items` | Como el público, más `hidden=true` / `hidden=false` y `review=true` (por revisar, ver abajo), y con `notes` y `hidden` en cada item (máx. 500) |
