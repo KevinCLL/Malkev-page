@@ -14,9 +14,13 @@ const selected = ref(new Set())
 const replying = ref(null)
 const replyText = ref('')
 
+let turn = 0
 const load = async () => {
+  const mine = ++turn
   try {
-    data.value = await api.comments({ status: status.value, sender: sender.value, limit: LIMIT, offset: offset.value })
+    const page = await api.comments({ status: status.value, sender: sender.value, limit: LIMIT, offset: offset.value })
+    if (mine !== turn) return // llega tarde: ya se ha pedido otra pestaña
+    data.value = page
     pendingComments.value = data.value.counts.pending || 0
     selected.value = new Set([...selected.value].filter((id) => data.value.comments.some((c) => c.id === id)))
     // Al moderar toda la última página, se pasa a la anterior en vez de enseñar una vacía.
@@ -81,10 +85,14 @@ const hue = (hash) => parseInt((hash || '0').slice(0, 6), 16) % 360
 
 /* Filtros antispam */
 const showFilters = ref(false)
-const blocklist = ref('')
+const blocklist = ref(null) // null: aún no ha llegado
 const blocks = ref([])
 async function loadFilters() {
-  try { ({ blocklist: blocklist.value, blocks: blocks.value } = await api.commentFilters()) } catch (e) { toast(e.message, 'error') }
+  try {
+    const filters = await api.commentFilters()
+    blocks.value = filters.blocks
+    blocklist.value ??= filters.blocklist // sin pisar lo que se esté escribiendo
+  } catch (e) { toast(e.message, 'error') }
 }
 async function saveFilters() {
   try { ({ blocklist: blocklist.value, blocks: blocks.value } = await api.saveCommentFilters(blocklist.value)); toast('Palabras vetadas guardadas.') } catch (e) { toast(e.message, 'error') }
@@ -114,8 +122,8 @@ watch(showFilters, (v) => v && loadFilters())
       <form class="stack" @submit.prevent="saveFilters">
         <h2 class="section-title">Palabras vetadas</h2>
         <p class="hint">Una por línea. Si un comentario (o su nombre o su web) contiene alguna, va a spam. No distingue mayúsculas ni tildes.</p>
-        <textarea v-model="blocklist" class="textarea mono" rows="6" placeholder="casino&#10;préstamos rápidos" />
-        <div><button class="btn btn-sm btn-primary">Guardar</button></div>
+        <textarea v-model="blocklist" class="textarea mono" rows="6" placeholder="casino&#10;préstamos rápidos" :disabled="blocklist === null" />
+        <div><button class="btn btn-sm btn-primary" :disabled="blocklist === null">Guardar</button></div>
       </form>
       <div class="stack">
         <h2 class="section-title">Remitentes bloqueados</h2>
