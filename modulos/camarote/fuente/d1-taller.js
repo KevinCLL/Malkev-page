@@ -147,6 +147,8 @@ function golpe(o, ax, ay, az, dx, dy, dz) {
   return t0;
 }
 
+const agotar = (gen) => { let r; do r = gen.next(); while (!r.done); return r.value; };
+
 class Taller {
   constructor(R) {
     this.R = R; this.lotes = new Map(); this.ocl = []; this.luces = []; this.sombras = []; this.pila = [new THREE.Matrix4()]; this.sueltas = [];
@@ -208,9 +210,11 @@ class Taller {
     for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, a = i * 2.399963, r = Math.sqrt(u); this.hemi.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - u)]); }
   }
   // Calcula aLuz y aSomb para una geometría en coordenadas de la sala.
-  hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014 } = {}) {
+  // Es un generador: cada `yield` deja respirar al navegador (la sala se hornea durante la carga).
+  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {
     const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, luz = new Float32Array(n * 4), somb = new Float32Array(n * 2), L = this.limites, AOD = 0.95, cerca = [], cache = new Map();
     for (let i = 0; i < n; i++) {
+      if (i % tanda === tanda - 1) yield;
       const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), x0 = P.getX(i), y0 = P.getY(i), z0 = P.getZ(i);
       const clave = ((x0 * 500) | 0) + ',' + ((y0 * 500) | 0) + ',' + ((z0 * 500) | 0) + ',' + ((nx * 9) | 0) + ',' + ((ny * 9) | 0) + ',' + ((nz * 9) | 0), ya = cache.get(clave);
       if (ya !== undefined) { for (let k = 0; k < 4; k++) luz[i * 4 + k] = luz[ya * 4 + k]; somb[i * 2] = somb[ya * 2]; somb[i * 2 + 1] = somb[ya * 2 + 1]; continue; }
@@ -268,13 +272,13 @@ class Taller {
       somb[i * 2] = ao;
       // luz de techo: panel de 1,2 × 1,2 m
       let v = 0; if (this.techo) { const T = this.techo; for (const q of T.M) if (this.libre(x, y, z, q[0], q[1], q[2], T.ocl)) v++; v /= T.M.length; } else v = ao;
-      somb[i * 2 + 1] = v * (0.35 + 0.65 * ao);
+      somb[i * 2 + 1] = L && ny < -0.9 && y0 > L.y1 - 0.01 ? 0.16 : v * (0.35 + 0.65 * ao);
     }
     geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 4)); geo.setAttribute('aSomb', new THREE.BufferAttribute(somb, 2));
     return geo;
   }
   // Un rebote: toma muestras de las superficies ya horneadas y las usa como emisores difusos cercanos.
-  rebote(geos, { muestras = 260, fuerza = 1, alcance = 2.6 } = {}) {
+  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {
     const E = [];
     let total = 0; for (const g of geos) total += g.attributes.position.count;
     const salto = Math.max(1, Math.floor(total / muestras)); let k = 0;
@@ -283,6 +287,7 @@ class Taller {
     for (const g of geos) {
       const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, s = g.attributes.aSomb, cache = new Map();
       for (let i = 0; i < p.count; i++) {
+        if (i % 1500 === 1499) yield;
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), ao = s.getX(i);
         const clave = ((x * 60) | 0) + ',' + ((y * 60) | 0) + ',' + ((z * 60) | 0) + ',' + ((nx * 4) | 0) + ',' + ((ny * 4) | 0) + ',' + ((nz * 4) | 0); let r = cache.get(clave);
         if (!r) {

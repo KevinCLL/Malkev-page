@@ -230,16 +230,25 @@ function pintarCorcho(c) {
 }
 function pintarAlfombra(c) {
   const g = c.getContext('2d'), w = c.width, h = c.height, cx = w / 2, cy = h / 2, R = rng(9);
-  g.fillStyle = '#2a1d48'; g.fillRect(0, 0, w, h);
-  const anillos = [[0.5, '#3a2864'], [0.47, '#5a3f93'], [0.44, '#2e2050'], [0.36, '#4a3480'], [0.33, '#7a5fc0'], [0.315, '#3a2864'], [0.2, '#5a4196'], [0.12, '#2e2050']];
-  for (const [r, col] of anillos) { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, r * w, 0, TAU); g.fill(); }
-  // estrella de ocho puntas en el centro y puntos en el anillo
-  g.save(); g.translate(cx, cy); g.fillStyle = '#c9b2ff';
-  g.beginPath(); for (let i = 0; i < 16; i++) { const rr = (i % 2 ? 0.045 : 0.11) * w, a = (i / 16) * TAU; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill();
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; g.beginPath(); g.arc(Math.cos(a) * 0.4 * w, Math.sin(a) * 0.4 * w, 0.012 * w, 0, TAU); g.fillStyle = i % 2 ? '#e0a8ff' : '#9b7bff'; g.fill(); }
+  const disco = (r, col) => { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, r * w, 0, TAU); g.fill(); };
+  g.fillStyle = '#4b3358'; g.fillRect(0, 0, w, h);
+  [[0.5, '#5d3f6b'], [0.478, '#d9c7b0'], [0.468, '#6e4a7c'], [0.43, '#52375f'], [0.352, '#d9c7b0'], [0.345, '#8a5f86'], [0.3, '#5d3f6b'], [0.292, '#c9925a'], [0.284, '#5d3f6b'], [0.165, '#d9c7b0'], [0.158, '#7b5480']].forEach(([r, col]) => disco(r, col));
+  g.save(); g.translate(cx, cy);
+  // estrella central, pétalos y cenefa de fases lunares
+  const estrella = (n, r0, r1, col, giro = 0) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const rr = (i % 2 ? r1 : r0) * w, a = (i / (n * 2)) * TAU + giro; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); };
+  estrella(8, 0.14, 0.05, '#e9dcc8'); estrella(8, 0.075, 0.03, '#c9925a', TAU / 16);
+  g.fillStyle = '#4b3358'; g.beginPath(); g.arc(0, 0, 0.018 * w, 0, TAU); g.fill();
+  for (let i = 0; i < 16; i++) { g.save(); g.rotate((i / 16) * TAU); g.fillStyle = i % 2 ? '#e0cdb4' : '#b98a5c'; g.beginPath(); g.moveTo(0.18 * w, 0); g.quadraticCurveTo(0.225 * w, 0.028 * w, 0.272 * w, 0); g.quadraticCurveTo(0.225 * w, -0.028 * w, 0.18 * w, 0); g.fill(); g.restore(); }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU, x = Math.cos(a) * 0.391 * w, y = Math.sin(a) * 0.391 * w, r = 0.021 * w, f = i / 16;
+    g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#ead9bf'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+    g.fillStyle = '#4a3157'; g.beginPath(); g.arc((f - 0.5) * r * 3.4, 0, r * 1.02, 0, TAU); if (f > 0.03) { g.save(); g.beginPath(); g.arc(0, 0, r * 1.03, 0, TAU); g.clip(); g.beginPath(); g.arc((f - 0.5) * r * 4.2, 0, r * 1.05, 0, TAU); g.fill(); g.restore(); }
+    g.restore();
+  }
   g.restore();
-  // pelo: ruido fino
-  for (let i = 0; i < 26000; i++) { const x = R() * w, y = R() * h; g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.05)'; g.fillRect(x, y, 1.5, 1.5); }
+  // pelo tejido en espiral y ruido fino
+  g.strokeStyle = 'rgba(20,8,30,.12)'; g.lineWidth = 1.2; for (let r = 3; r < w * 0.5; r += 4) { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); }
+  for (let i = 0; i < 42000; i++) { const x = R() * w, y = R() * h; g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.13)' : 'rgba(255,245,230,.08)'; g.fillRect(x, y, 1.6, 1.6); }
 }
 function pintarPanelPared(c, e) {
   // panel de pared al estilo de la nave (para la demo, sin la nave alrededor)

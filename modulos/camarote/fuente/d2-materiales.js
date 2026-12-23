@@ -4,7 +4,7 @@
    ------------------------------------------------------------------------------------------------ */
 function pintarTarima(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(77), filas = 12, fh = h / filas;
-  const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#6b452f', '#714a33', '#62402c'][i], oscuro: '#2f1a10', claro: '#9a6a4a', seed: 40 + i, vetas: 90 }); return c; });
+  const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
   a.fillStyle = '#b0b0b0'; a.fillRect(0, 0, w, h);
   for (let f = 0; f < filas; f++) {
     const y = f * fh, corte = R() * w * 0.6; let x = corte - w; const cortes = [];
@@ -17,7 +17,7 @@ function pintarTarima(col, alt) {
       for (const dx of [0, -w]) {
         const X0 = Math.max(0, x0 + dx), X1 = Math.min(w, x1 + dx); if (X1 <= X0) continue;
         g.drawImage(v, (sx + X0 - dx - x0) % (w * 0.5), sy, Math.min(X1 - X0, w * 0.5), fh, X0, y, X1 - X0, fh);
-        g.fillStyle = t < 0.5 ? `rgba(20,8,4,${0.05 + t * 0.4})` : `rgba(255,205,160,${(t - 0.5) * 0.16})`; g.fillRect(X0, y, X1 - X0, fh);
+        g.fillStyle = t < 0.5 ? `rgba(16,8,4,${0.04 + t * 0.3})` : `rgba(255,215,170,${(t - 0.5) * 0.1})`; g.fillRect(X0, y, X1 - X0, fh);
         const l = 150 + t * 40; a.fillStyle = `rgb(${l},${l},${l})`; a.fillRect(X0, y, X1 - X0, fh);
       }
     }
@@ -86,10 +86,10 @@ function crearMateriales(U, { calidad, renderer }) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
     if (env && refl) { m.envMap = env; m.envMapIntensity = refl; }
     if (brillos && alta) m.defines.BRILLOS = 1; if (vaiven) m.defines.VAIVEN = 1;
-    m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; M[nombre] = m; return m;
+    m.userData.brillos = brillos; m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; M[nombre] = m; return m;
   };
   const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cv(512, 512, pintarMadera, { base: '#7a4f38', oscuro: '#3a2014', claro: '#ab7a58', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
+  const cm = cv(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
   std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
   const ct = lienzo(tx(1024), tx(1024)), at = lienzo(ct.width, ct.height); pintarTarima(ct, at);
   std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });

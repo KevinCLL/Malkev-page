@@ -131,6 +131,7 @@ void main() {
   col += uTint * (0.02 + 0.22 * fres);
   col += vec3(0.8, 0.74, 1.0) * smoothstep(0.1, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.38)) * 0.03;
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -141,7 +142,7 @@ void main() {
 class Manta {
   constructor(o) {
     const { nx, nz, x0, x1, z0, z1, y } = o;
-    Object.assign(this, { nx, nz, iter: o.iter || 6, colchon: o.colchon, almohada: o.almohada, paredZ: o.paredZ, paredX: o.paredX });
+    Object.assign(this, { nx, nz, iter: o.iter || 6, colchon: o.colchon, almohada: o.almohada, paredZ: o.paredZ, paredX: o.paredX, paredX1: o.paredX1 ?? 1e9 });
     const N = nx * nz; this.N = N;
     this.p = new Float32Array(N * 3); this.q = new Float32Array(N * 3);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -157,6 +158,8 @@ class Manta {
       if (i < nx - 2) add(id(i, j), id(i + 2, j), 0.16);
       if (j < nz - 2) add(id(i, j), id(i, j + 2), 0.16);
     }
+    // un poco más de tela que de cama: al posarse salen arrugas naturales
+    if (o.holgura) { const h = o.holgura, q = o.R || Math.random; for (let c = 0; c < L.length; c++) L[c] *= h; for (let k = 0; k < N; k++) p[k * 3 + 1] += (q() - 0.35) * 0.07 + 0.035 * Math.sin(p[k * 3] * 7 + p[k * 3 + 2] * 4.3); this.q.set(p); }
     this.ca = new Int32Array(A); this.cl = new Float32Array(L); this.cs = new Float32Array(S);
     const geo = new THREE.BufferGeometry();
     const pos = new THREE.BufferAttribute(this.p, 3); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
@@ -218,7 +221,7 @@ class Manta {
       const i = k * 3; let x = p[i], y = p[i + 1], z = p[i + 2];
       if (y < 0.006) { y = 0.006; q[i] = lerp(q[i], x, 0.5); q[i + 2] = lerp(q[i + 2], z, 0.5); }
       if (z < this.paredZ + 0.012) z = this.paredZ + 0.012;
-      if (x < this.paredX + 0.012) x = this.paredX + 0.012;
+      if (x < this.paredX + 0.012) x = this.paredX + 0.012; else if (x > this.paredX1) x = this.paredX1;
       if (x > B.x0 - th && x < B.x1 + th && z > B.z0 - th && z < B.z1 + th && y < B.y1 + th) {
         const dTop = B.y1 + th - y, dX0 = x - (B.x0 - th), dX1 = B.x1 + th - x, dZ0 = z - (B.z0 - th), dZ1 = B.z1 + th - z;
         const m = Math.min(dTop, dX0, dX1, dZ0, dZ1);
@@ -400,6 +403,7 @@ const CSS = `
 .cmr-sub{margin:0 0 10px;color:#cfc3ee;font-size:15px}
 .cmr-datos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .cmr-datos span{font:600 12px "JetBrains Mono",monospace;padding:4px 8px;border-radius:999px;background:rgba(155,123,255,.16);border:1px solid rgba(155,123,255,.3);color:#e9e0ff}
+.cmr-mini{font-size:12.5px!important;opacity:.7}
 .cmr-txt{margin:8px 0 0;color:#d8cff2;font-size:14.5px;line-height:1.5}
 .cmr-img{display:block;width:100%;border-radius:8px;margin:10px 0 4px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 .cmr-posits{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -413,9 +417,13 @@ const CSS = `
 .cmr-aviso.cmr-on{opacity:1;transform:translate(-50%,0)}
 .cmr-pista{position:absolute;left:50%;top:max(16px,3vh);transform:translateX(-50%);z-index:50;background:rgba(16,10,32,.82);border:1px solid rgba(190,160,255,.3);border-radius:999px;padding:8px 16px;font-size:14px;color:#e6dcff;opacity:0;transition:opacity .3s;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
 .cmr-pista.cmr-on{opacity:1}
+.cmr-pista button{pointer-events:auto;cursor:pointer;margin:-4px -10px -4px 12px;padding:6px 14px;min-height:32px;border-radius:999px;border:1px solid rgba(190,160,255,.55);background:rgba(155,123,255,.28);color:#fff;font:600 13px "Exo 2",sans-serif}
+.cmr-pista button:hover,.cmr-pista button:focus-visible{background:rgba(155,123,255,.5);outline:none}
+.cmr-ui [inert]{pointer-events:none}
 .cmr-pildora{position:absolute;left:max(16px,2vw);bottom:calc(150px + env(safe-area-inset-bottom));z-index:46;background:rgba(16,10,32,.85);border:1px solid rgba(224,168,255,.45);color:#f3e6ff;border-radius:999px;padding:6px 12px;font:600 13px "Exo 2",sans-serif;opacity:0;transition:opacity .5s}
 .cmr-pildora.cmr-on{opacity:1}
-.cmr-sueno{position:absolute;inset:0;z-index:80;pointer-events:none;opacity:0;transition:opacity 1.3s ease;background:#000}
+.cmr-sueno,.cmr-parpados{font-family:"Exo 2",system-ui,sans-serif}
+.cmr-sueno{position:fixed;inset:0;z-index:80;cursor:pointer;pointer-events:none;opacity:0;transition:opacity 1.3s ease;background:#000}
 .cmr-sueno.cmr-on{opacity:1;pointer-events:auto}
 .cmr-sueno canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
 .cmr-sueno.cmr-viendo canvas{opacity:1}
@@ -423,8 +431,10 @@ const CSS = `
 .cmr-sueno-txt p{margin:.6em 0;font:300 italic clamp(18px,2.6vw,28px)/1.45 "Exo 2",sans-serif;color:#f1e9ff;text-shadow:0 0 24px rgba(180,140,255,.6);opacity:0;transform:translateY(6px);transition:opacity 1.6s ease,transform 1.6s ease}
 .cmr-sueno-txt p.cmr-on{opacity:1;transform:none}
 .cmr-sueno-saltar{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);font:500 13px "Exo 2",sans-serif;color:rgba(230,220,255,.55);letter-spacing:.04em;white-space:nowrap}
-.cmr-parpados{position:absolute;inset:0;z-index:79;pointer-events:none;opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:backdrop-filter 2.6s ease,-webkit-backdrop-filter 2.6s ease}
+.cmr-parpados{position:fixed;inset:0;z-index:79;overflow:hidden;pointer-events:none;opacity:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:backdrop-filter 2.6s ease,-webkit-backdrop-filter 2.6s ease}
 .cmr-parpados.cmr-on{opacity:1}
+.cmr-parpados.cmr-medio i:first-child{transform:translateY(-52%)}.cmr-parpados.cmr-medio i:last-child{transform:translateY(52%)}.cmr-parpados.cmr-medio i{transition-duration:.9s}
+.cmr-parpados.cmr-cerrando{backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}.cmr-parpados.cmr-cerrando i:first-child,.cmr-parpados.cmr-cerrando i:last-child{transform:none}
 .cmr-parpados i{position:absolute;left:-5%;right:-5%;height:52%;background:#000;transition:transform 2.2s cubic-bezier(.6,0,.2,1)}
 .cmr-parpados i:first-child{top:0;border-radius:0 0 50% 50%/0 0 30% 30%;transform:translateY(-102%)}
 .cmr-parpados i:last-child{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0;transform:translateY(102%)}
