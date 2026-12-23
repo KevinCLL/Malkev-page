@@ -1,0 +1,79 @@
+# Pruebas de la nueva malkevnia.com
+
+Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo lanzarlo en tu ordenador.
+
+| Parte | Qué mira | Cómo se lanza |
+| --- | --- | --- |
+| Lint y tipos | Fallos probables en todo el JavaScript, TypeScript y Vue del repo | `npm run lint` y `npm run tipos` |
+| Unitarias | Las pruebas de cada paquete de `packages/` | `npm test` en el paquete |
+| Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas y consola del capitán | `npm run e2e` |
+| Módulos 3D | Cada módulo de `web/modulos/` arranca, dibuja y no da errores en la consola | `npm run modulos` |
+| Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
+| Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
+| Web actual | malkevnia.com (Jekyll) sale idéntica y no publica nada de lo nuevo | solo en el CI |
+
+Todo se lanza desde esta carpeta (`pruebas/`), salvo las unitarias.
+
+## Preparar
+
+Hace falta Node 22 o posterior, y Docker para PostgreSQL y las pruebas de despliegue.
+
+```bash
+cd web && npm ci && npm run build && cd ..
+cd packages/catalogo && npm ci && npm run build && cd ../..
+cd pruebas && npm ci && npx playwright install chromium
+```
+
+Las pruebas usan la web ya construida: si cambias algo en `web/` o en el panel del catálogo, repite su `npm run build`.
+
+## Extremo a extremo
+
+Necesitan dos bases de datos **de usar y tirar**: las pruebas escriben en ellas.
+
+```bash
+docker run -d --name malkevnia-pruebas-db -p 127.0.0.1:5499:5432 -e POSTGRES_PASSWORD=pruebas postgres:17-alpine
+docker exec malkevnia-pruebas-db createdb -U postgres web
+docker exec malkevnia-pruebas-db createdb -U postgres catalogo
+
+export DATABASE_URL=postgres://postgres:pruebas@127.0.0.1:5499/web
+export CATALOGO_DATABASE_URL=postgres://postgres:pruebas@127.0.0.1:5499/catalogo
+npm run e2e                     # la web lee de su PostgreSQL
+FUENTE=catalogo npm run e2e     # la web lee del catálogo, como irá en producción
+
+docker rm -f malkevnia-pruebas-db
+```
+
+Playwright arranca y para los servidores él solo. Delante pone `lib/proxy.mjs`, que reparte `/admin` y `/api/v1` igual
+que el Caddy del servidor. Al empezar se publica una entrada testigo: si aparece en la bitácora, la web está leyendo
+de verdad de la base de datos y no de su copia de reserva.
+
+`npm run informe` abre el último informe, con capturas de lo que falle.
+
+## Módulos 3D
+
+```bash
+FUENTE=json npm run modulos                    # todos
+FUENTE=json npm run modulos -- -g nave-3d      # solo uno
+```
+
+No hay que apuntarlos en ninguna lista: se prueba cada carpeta de `web/modulos/`, con la página que monta su sala o,
+si no la monta ninguna, con su `demo.html`. Van sin tarjeta gráfica (WebGL por software), así que esto no mide el
+rendimiento; solo que el módulo arranca, dibuja, no pierde el contexto y no escribe errores. El informe lleva una
+captura de cada uno.
+
+## Lighthouse
+
+`npm run lighthouse` usa el Chrome que tengas instalado. Los límites están en `lighthouse/lighthouserc.cjs` y el
+informe queda en `informe-lighthouse/`.
+
+## Docker
+
+`npm run docker` construye las imágenes y levanta tres despliegues a la vez: la web con su PostgreSQL, la web con el
+catálogo y el multijugador. Usa nombres, puertos (del 4390 al 4393) y volúmenes propios, y al acabar borra solo los
+suyos, así que se puede lanzar en el servidor sin tocar lo que esté publicado.
+
+## Si falla en un PR
+
+Entra en el trabajo que sale en rojo. Los informes con capturas están en la página de la ejecución, abajo del todo, en
+«Artifacts». Si lo que falla es «Web actual (Jekyll) sin cambios», casi siempre es una carpeta nueva en la raíz del
+repo: añádela a `exclude` en `_config.yml` para que no se publique en malkevnia.com.

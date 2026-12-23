@@ -20,12 +20,13 @@ module.exports = {
     },
     assert: {
       assertions: {
-        'categories:performance': nota(0.85),
+        'categories:performance': nota(0.9),
         'categories:accessibility': nota(0.95),
         'categories:best-practices': nota(0.95),
         'categories:seo': nota(0.95),
 
-        'largest-contentful-paint': comoMucho(3000),
+        // Hasta aquí Google los considera buenos
+        'largest-contentful-paint': comoMucho(2500),
         'cumulative-layout-shift': comoMucho(0.1),
         'total-blocking-time': comoMucho(200),
 
