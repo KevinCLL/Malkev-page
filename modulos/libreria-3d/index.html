@@ -379,7 +379,7 @@ $('buscar').addEventListener('input', e => { filtro.texto = e.target.value.trim(
 $('buscar').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const primero = lib.coincidencias()[0];
-  if (primero) { e.target.blur(); lib.abrir(primero.id); }
+  if (primero) lib.abrir(primero.id); // el foco pasa a la ficha y al cerrarla vuelve aquí
 });
 aplicar();
 

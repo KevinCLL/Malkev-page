@@ -25,6 +25,7 @@ const Z_FRENTE = M.fondo / 2 - 0.004;             // canto delantero de las bald
 const DENSIDAD = 2000;                            // píxeles de lomo por metro (estanterías); opción densidadLomos
 const DENSIDAD_MANO = 4000;                       // píxeles de lomo por metro (libro en la mano)
 const PAGINA_LOMOS = { w: 2048, hMax: 4096, hueco: 6 };
+const LUZ = 2.6;                                  // foco propio sobre las estanterías (opción luces)
 const SALIDA_HOVER = 0.045, SALIDA_FILTRO = 0.026, SALIDA_PASO = 0.17;
 
 const EJE_X = new THREE.Vector3(1, 0, 0), EJE_Y = new THREE.Vector3(0, 1, 0);
@@ -359,23 +360,26 @@ const CSS = `
 .lib3d-ficha .eti{font:600 10px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#a99cd6}
 .lib3d-ficha h3{margin:6px 0 4px;font:600 19px/1.2 'Exo 2',system-ui,sans-serif;text-wrap:balance;overflow-wrap:anywhere}
 .lib3d-ficha .ori{font-size:13px;color:#a99cd6;margin:0 0 4px;overflow-wrap:anywhere}
-.lib3d-ficha .aut{font-size:14px;color:#d8ccff;margin:0}
+.lib3d-ficha .aut{font-size:14px;color:#d8ccff;margin:0 0 9px}
 .lib3d-ficha .pill{display:inline-flex;align-items:center;gap:6px;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;padding:5px 9px;border-radius:99px;border:1px solid currentColor;letter-spacing:.06em}
 .lib3d-ficha .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .lib3d-ficha dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:13px}
 .lib3d-ficha dt{color:#a99cd6}.lib3d-ficha dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.lib3d-ficha .acc{display:flex;gap:8px;flex-wrap:wrap}
-.lib3d-ficha .nav{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid rgba(170,140,255,.18);padding-top:12px}
-.lib3d-ficha .pista{font:400 11px/1.3 'JetBrains Mono',ui-monospace,monospace;color:#a99cd6;text-align:center}
-.lib3d-ficha a,.lib3d-ficha button{font:600 12px/1 'Exo 2',system-ui,sans-serif;color:#ece4ff;background:rgba(181,155,255,.12);border:1px solid rgba(181,155,255,.35);
- border-radius:8px;padding:8px 12px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.lib3d-ficha .nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 8px;align-items:center}
+.lib3d-ficha .nav a{grid-column:1/-1;order:-1;justify-self:start}
+.lib3d-ficha .nav [data-accion="siguiente"]{grid-column:3}
+.lib3d-ficha .pista{margin:9px 0 0;font-size:12px;line-height:1.35;color:#a99cd6;text-wrap:balance}
+.lib3d-ficha a,.lib3d-ficha button{box-sizing:border-box;font:600 12px/1 'Exo 2',system-ui,sans-serif;color:#ece4ff;background:rgba(181,155,255,.12);border:1px solid rgba(181,155,255,.35);
+ border-radius:8px;padding:9px 12px;cursor:pointer;text-decoration:none;white-space:nowrap;justify-content:center;text-align:center}
 .lib3d-ficha a:hover,.lib3d-ficha button:hover{background:rgba(181,155,255,.24)}
+.lib3d-ficha button:disabled{opacity:.38;pointer-events:none;box-shadow:none}
 .lib3d-ficha :focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
 .lib3d-ficha .tecla{display:none}
 @media (hover:hover){.lib3d-ficha .tecla{display:inline}}
 .lib3d-ficha .x{position:absolute;top:10px;right:10px;padding:6px 9px}
 @media (max-width:640px){.lib3d-ficha{top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:none;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:50%;padding:14px;gap:10px;animation:none}
- .lib3d-ficha .cab{grid-template-columns:72px minmax(0,1fr)}.lib3d-ficha .por{width:72px}.lib3d-ficha .pista{font-size:10px}.lib3d-ficha a,.lib3d-ficha button{padding:8px 10px}}
+ .lib3d-ficha .cab{grid-template-columns:72px minmax(0,1fr)}.lib3d-ficha .por{width:72px}.lib3d-ficha .largo{display:none}
+ .lib3d-ficha .nav a{grid-column:2;order:0;justify-self:stretch}.lib3d-ficha .nav button{min-width:44px}.lib3d-ficha a,.lib3d-ficha button{padding:12px 10px}.lib3d-ficha .x{width:44px;height:44px;padding:0;top:4px;right:4px}}
 @media (prefers-reduced-motion:reduce){.lib3d-ficha{animation:none}}
 `;
 
@@ -614,7 +618,7 @@ export function crearLibreria(op = {}) {
   const ocluyentes = [];
   const geoCaja = D(new THREE.BoxGeometry(1, 1, 1));
   const texFondo = D(texturaFondo());
-  const matMadera = D(new THREE.MeshStandardMaterial({ color: '#35295c', roughness: 0.46, metalness: 0.15 }));
+  const matMadera = D(new THREE.MeshStandardMaterial({ color: '#35295c', roughness: 0.68, metalness: 0.08 }));
   const matFondo = D(new THREE.MeshStandardMaterial({ color: '#4a3a7d', map: texFondo, emissive: '#7a5cd6', emissiveMap: texFondo, emissiveIntensity: 0.42, roughness: 0.85, metalness: 0 }));
   const matBorde = D(new THREE.MeshStandardMaterial({ color: '#43356f', roughness: 0.34, metalness: 0.42 }));
   const matLed = D(new THREE.MeshStandardMaterial({ color: '#cbb6ff', emissive: '#a98bff', emissiveIntensity: 1.5 }));
@@ -839,8 +843,9 @@ export function crearLibreria(op = {}) {
   // ───────── luz propia ─────────
   const luces = [];
   if (op.luces !== false) {
-    const l = new THREE.PointLight('#b9a2ff', 2.2, Math.max(4, anchoTotal * 1.6), 1.4);
-    l.position.set(0, M.alto * 0.7, 0.95); group.add(l); luces.push(l);
+    const l = new THREE.PointLight('#c3b0ff', LUZ, Math.max(4.5, anchoTotal * 1.8), 1.3);
+    l.position.set(0, M.alto + 0.4, 0.85); // por encima de la cabeza: no quema el libro que tienes en la mano
+    group.add(l); luces.push(l);
   }
 
   // ───────── atlas de lomos (páginas de canvas) ─────────
@@ -987,10 +992,10 @@ export function crearLibreria(op = {}) {
   // ───────── libro en la mano ─────────
   const manos = [];
   const matsManoBase = () => ({
-    portada: D(new THREE.MeshStandardMaterial({ roughness: 0.48, metalness: 0, emissive: '#ffffff', emissiveIntensity: 0.62 })),
-    contra: D(new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.45 })),
-    lomo: D(new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.45 })),
-    cantos: D(new THREE.MeshStandardMaterial({ roughness: 0.9, emissive: '#ffffff', emissiveIntensity: 0.25 })),
+    portada: D(new THREE.MeshStandardMaterial({ color: '#8c8c8c', roughness: 0.5, metalness: 0, emissive: '#ffffff', emissiveIntensity: 0.7 })),
+    contra: D(new THREE.MeshStandardMaterial({ color: '#9a9a9a', roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.52 })),
+    lomo: D(new THREE.MeshStandardMaterial({ color: '#9a9a9a', roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.5 })),
+    cantos: D(new THREE.MeshStandardMaterial({ color: '#a8a8a8', roughness: 0.9, emissive: '#ffffff', emissiveIntensity: 0.28 })),
   });
   function crearMano() {
     const mats = matsManoBase();
@@ -1053,14 +1058,19 @@ export function crearLibreria(op = {}) {
     ficha.setAttribute('aria-live', 'polite'); ficha.setAttribute('aria-labelledby', idTitulo); ficha.tabIndex = -1;
     if (cont !== document.body && getComputedStyle(cont).position === 'static') cont.style.position = 'relative';
     cont.appendChild(ficha);
+    // En el móvil, el mismo toque que saca un libro acaba en un clic sobre la ficha recién abierta bajo el dedo:
+    // solo cuentan los clics que empezaron dentro de la ficha (y los de teclado, con detail 0).
+    ficha.addEventListener('pointerdown', () => { fichaPulsada = true; }, true);
     ficha.addEventListener('click', e => {
+      if (e.detail && !fichaPulsada) { e.preventDefault(); e.stopPropagation(); return; }
+      fichaPulsada = false;
       const a = e.target.closest('[data-accion]')?.dataset.accion;
       if (a === 'cerrar') cerrar(); else if (a === 'anterior') siguiente(-1); else if (a === 'siguiente') siguiente(1);
     });
     for (const ev of ['pointerdown', 'pointerup', 'wheel']) ficha.addEventListener(ev, e => e.stopPropagation());
   }
   const pintarPortadaFicha = lienzo => ficha?.querySelector('canvas.por')?.getContext('2d').drawImage(lienzo, 0, 0);
-  let focoPrevio = null;
+  let focoPrevio = null, fichaPulsada = false;
   function pintarFicha(n) {
     if (!ficha) return;
     const r = piezas[n].r, l = r.libro;
@@ -1071,7 +1081,6 @@ export function crearLibreria(op = {}) {
     if (l.anio) filas.push(['Año', esc(l.anio)]);
     if (l.paginas) filas.push(['Páginas', Number(l.paginas).toLocaleString('es')]);
     if (l.capitulosLeidos) filas.push(['Capítulos leídos', esc(l.capitulosLeidos) + (l.capitulos ? ` de ${esc(l.capitulos)}` : '')]);
-    if (l.origen) filas.push(['Origen', esc(l.origen[0].toUpperCase() + l.origen.slice(1))]);
     if (l.nota) filas.push(['Mi nota', `${esc(l.nota)} / 10`]);
     const enlaces = [];
     if (l.goodreads) enlaces.push(`<a href="https://www.goodreads.com/book/show/${encodeURIComponent(l.goodreads)}" target="_blank" rel="noopener">Ver en Goodreads</a>`);
@@ -1080,20 +1089,27 @@ export function crearLibreria(op = {}) {
     ficha.innerHTML = `
       <button class="x" data-accion="cerrar" aria-label="Devolver el libro a la estantería">✕</button>
       <div class="cab"><canvas class="por" width="400" height="600" role="img" aria-label="Portada de ${esc(l.titulo)}"></canvas>
-        <div><div class="eti">${l.tipo === 'manga' ? 'Manga' : 'Libro'}</div><h3 id="${idTitulo}">${esc(l.titulo)}</h3>
+        <div><div class="eti">${l.tipo === 'manga' ? esc(l.origen || 'manga') : 'Libro'}</div><h3 id="${idTitulo}">${esc(l.titulo)}</h3>
         ${l.tituloOriginal && sinTildes(l.tituloOriginal) !== sinTildes(l.titulo) ? `<p class="ori" lang="${lang}">${esc(l.tituloOriginal)}</p>` : ''}
-        <p class="aut">${esc(l.autor)}</p></div></div>
-      <div><span class="pill" style="color:${est.c}">${esc(est.txt)}</span></div>
+        <p class="aut">${esc(l.autor)}</p>
+        <span class="pill" style="color:${est.c}">${esc(est.txt)}</span>
+        <p class="pista">Toca el libro para girarlo<span class="tecla"> (F)</span></p></div></div>
       ${filas.length ? `<dl>${filas.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}
-      ${enlaces.length ? `<div class="acc">${enlaces.join('')}</div>` : ''}
-      <div class="nav"><button data-accion="anterior" aria-label="Libro anterior">‹ Anterior</button>
-        <span class="pista">Toca el libro para girarlo<span class="tecla"> (F)</span></span>
-        <button data-accion="siguiente" aria-label="Libro siguiente">Siguiente ›</button></div>`;
+      <div class="nav"><button data-accion="anterior" aria-label="Libro anterior">‹<span class="largo"> Anterior</span></button>
+        ${enlaces.join('')}
+        <button data-accion="siguiente" aria-label="Libro siguiente"><span class="largo">Siguiente </span>›</button></div>`;
     const m = manos.find(x => x.fase && x.n === n); if (m) pintarPortadaFicha(m.lienzos.portada);
+    ajustarNav();
     // el foco entra en la ficha (o sigue en el mismo botón al pasar de libro) y vuelve a donde estaba al cerrarla
-    if (ficha.hidden) focoPrevio = foco && foco !== document.body ? foco : null;
+    if (ficha.hidden) { focoPrevio = foco && foco !== document.body ? foco : null; fichaPulsada = false; }
     ficha.hidden = false;
     (botonFoco ? ficha.querySelector(`[data-accion="${botonFoco}"]`) : ficha).focus({ preventScroll: true });
+  }
+
+  // con un solo libro en el filtro no hay anterior ni siguiente
+  function ajustarNav() {
+    const lista = vecinos(), solo = !lista.length || (lista.length === 1 && lista[0] === abiertoN);
+    for (const b of ficha.querySelectorAll('.nav button')) b.disabled = solo;
   }
 
   // ───────── abrir / cerrar ─────────
@@ -1127,7 +1143,8 @@ export function crearLibreria(op = {}) {
     if (soloMano) { punteroDentro = false; ponerHover(-1); if (dom) dom.style.cursor = ''; }
     if (ficha && !ficha.hidden) {
       ficha.hidden = true;
-      if (focoPrevio?.isConnected && !ES_CAMPO.test(focoPrevio.tagName)) focoPrevio.focus({ preventScroll: true });
+      // (en una pantalla táctil no se devuelve a un campo de texto, que volvería a sacar el teclado)
+      if (focoPrevio?.isConnected && !(ES_CAMPO.test(focoPrevio.tagName) && matchMedia('(hover: none)').matches)) focoPrevio.focus({ preventScroll: true });
       focoPrevio = null;
     }
     if (habia) op.onSelect?.(null);
@@ -1157,11 +1174,13 @@ export function crearLibreria(op = {}) {
       salidaObj[k] = (k === hoverN ? SALIDA_HOVER : 0) + (ok && activo && piezas[k].tipo !== 'tumbado' ? SALIDA_FILTRO : 0);
       activos.add(k);
     }
+    if (ficha && !ficha.hidden) ajustarNav();
     return n;
   }
+  const vecinos = () => filtroActivo() ? ordenVisual.filter(k => coincide(piezas[k].r.libro)) : ordenVisual; // por donde pasan ← y →
   const coincidencias = () => ordenVisual.filter(k => coincide(piezas[k].r.libro)).map(k => piezas[k].r.libro);
   function siguiente(delta = 1) {
-    const lista = filtroActivo() ? ordenVisual.filter(k => coincide(piezas[k].r.libro)) : ordenVisual;
+    const lista = vecinos();
     if (!lista.length) return null;
     let pos = lista.indexOf(abiertoN);
     if (pos < 0) pos = delta > 0 ? -1 : 0;
@@ -1393,7 +1412,7 @@ export function crearLibreria(op = {}) {
       if (m.marca.visible) colocarMarca(m);
     }
     for (const g of giratorios) g.rotation.y += dt * 0.35;
-    for (const [i, l] of luces.entries()) l.intensity = 2.2 + Math.sin(uTiempo.value * 0.6 + i) * 0.1;
+    for (const [i, l] of luces.entries()) l.intensity += (LUZ * (abiertoN >= 0 ? 0.55 : 1) + Math.sin(uTiempo.value * 0.6 + i) * 0.08 - l.intensity) * damp(4, dt);
   }
 
   function dispose() {

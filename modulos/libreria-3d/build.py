@@ -33,7 +33,7 @@ def fetch(ix):
     if os.path.exists(p) and os.path.getsize(p) > 0: return p
     for u in urls(items[ix]):
         try:
-            req = urllib.request.Request(u, headers={'User-Agent': 'malkevnia-builder'})
+            req = urllib.request.Request(u, headers={'User-Agent': 'cover-sheet-builder/1.0'})
             data = urllib.request.urlopen(req, timeout=30).read()
             Image.open(io.BytesIO(data)).verify()
             open(p, 'wb').write(data); return p
