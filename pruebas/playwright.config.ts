@@ -107,7 +107,7 @@ export default defineConfig({
       testDir: 'modulos',
       // SwiftShader ya usa todos los núcleos: de una en una. En el CI se reparten entre máquinas con --shard.
       workers: 1,
-      timeout: 120_000,
+      timeout: 180_000,
       use: {
         ...devices['Desktop Chrome'],
         // Más pequeño = menos píxeles que pintar por software. Sin traza ni captura automática: grabar una

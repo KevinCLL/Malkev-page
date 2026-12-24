@@ -11,6 +11,9 @@ interface Sondas {
   contextos: string[];
   fotogramas: number;
   perdidos: number;
+  /** Lo más que ha tardado en llegar un fotograma, en ms, y cuándo llegó el último. */
+  paron: number;
+  ultimo: number;
   /** Fotogramas que quedan por muestrear; al pedir una muestra se pone a un número y baja sola. */
   muestras: number;
   colores: number;
@@ -32,10 +35,15 @@ declare global {
 /** Fotogramas que tiene que pintar una escena para darla por arrancada, y cuánto se deja correr después. */
 const FOTOGRAMAS = 10;
 const CORRER_MS = 4_000;
+/**
+ * Lo más que puede tardar un fotograma. Sin GPU, al embarcar se compilan de golpe los shaders de media nave,
+ * y una máquina lenta del CI pasa más de 20 s en ese fotograma: va despacio, no está parada.
+ */
+const FOTOGRAMA_MS = 45_000;
 
 export async function ponerSondas(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, muestras: 0, colores: 0, mensajes: [] });
+    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, paron: 0, ultimo: 0, muestras: 0, colores: 0, mensajes: [] });
     const vistos = new Set<HTMLCanvasElement>();
     // Contextos que el propio módulo suelta con WEBGL_lose_context (p. ej. rendimiento.js al
     // sondear la GPU con un canvas temporal): eso no es un fallo.
@@ -98,6 +106,9 @@ export async function ponerSondas(page: Page): Promise<void> {
 
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => raf((t) => {
+      const ahora = performance.now();
+      if (humo.ultimo) humo.paron = Math.max(humo.paron, ahora - humo.ultimo);
+      humo.ultimo = ahora;
       humo.fotogramas++;
       cb(t);
       if (humo.muestras > 0) {
@@ -141,16 +152,23 @@ export async function esperarArranque(escena: Frame, fallos: Fallos): Promise<vo
     .catch((e: Error) => {
       throw new Error([e.message, ...fallos.peticiones, ...fallos.consola].join('\n'));
     });
+  await escena.evaluate(() => { window.__humo.paron = 0; });
 }
 
 /** Deja correr la escena un rato (hay errores que salen al animar), mira lo que hay pintado y devuelve el recuento. */
-export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sondas, 'muestras' | 'mensajes'>> {
+export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sondas, 'ultimo' | 'muestras' | 'mensajes'>> {
   await page.waitForTimeout(CORRER_MS);
-  await escena.evaluate(() => { window.__humo.muestras = 12; });
-  await expect.poll(() => escena.evaluate(() => window.__humo.muestras), { message: 'deja de pintar', timeout: 30_000 }).toBe(0);
+  let quedan = 12;
+  await escena.evaluate((n) => { window.__humo.muestras = n; }, quedan);
+  while (quedan > 0) {
+    const antes = quedan;
+    await expect
+      .poll(async () => (quedan = await escena.evaluate(() => window.__humo.muestras)), { message: 'deja de pintar', timeout: FOTOGRAMA_MS })
+      .toBeLessThan(antes);
+  }
   return escena.evaluate(() => {
-    const { contextos, fotogramas, perdidos, colores } = window.__humo;
-    return { contextos, fotogramas, perdidos, colores };
+    const { contextos, fotogramas, perdidos, paron, colores } = window.__humo;
+    return { contextos, fotogramas, perdidos, paron, colores };
   });
 }
 

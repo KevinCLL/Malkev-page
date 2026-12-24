@@ -45,6 +45,7 @@ for (const { modulo, sala, url } of casos()) {
     info.annotations.push(
       { type: 'contextos', description: humo.contextos.length ? [...new Set(humo.contextos)].join(', ') : 'ninguno' },
       { type: 'fotogramas', description: String(humo.fotogramas) },
+      { type: 'parón más largo', description: `${(humo.paron / 1000).toFixed(1)} s` },
       { type: 'colores', description: String(humo.colores) },
     );
     await capturar(page, escena, info);
