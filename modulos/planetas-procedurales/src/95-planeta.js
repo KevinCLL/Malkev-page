@@ -4,21 +4,30 @@
 
 /** Superficie de revolución sobre un eje curvo: `pts` = [{ p, r }] con el centro y el radio de cada anillo. */
 function tubo(pts, lados = 40) {
-  const n = pts.length, pos = new Float32Array(n * (lados + 1) * 3), au = new Float32Array(n * (lados + 1) * 2), idx = [];
+  const n = pts.length, pos = new Float32Array(n * (lados + 1) * 3), au = new Float32Array(n * (lados + 1) * 2), idx = new (n * (lados + 1) > 65535 ? Uint32Array : Uint16Array)((n - 1) * lados * 6);
   const T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), ref = new THREE.Vector3(0.13, 1, 0.07).normalize();
-  for (let i = 0; i < n; i++) {
+  for (let i = 0, a = 0, b = 0, q = 0; i < n; i++) {
+    const { p, r } = pts[i];
     T.copy(pts[Math.min(n - 1, i + 1)].p).sub(pts[Math.max(0, i - 1)].p).normalize();
     A.crossVectors(T, Math.abs(T.dot(ref)) > 0.95 ? B.set(1, 0, 0) : ref).normalize(); B.crossVectors(T, A);
     for (let j = 0; j <= lados; j++) {
-      const a = (j / lados) * Math.PI * 2, c = Math.cos(a) * pts[i].r, s = Math.sin(a) * pts[i].r, k = i * (lados + 1) + j, p = pts[i].p;
-      pos.set([p.x + A.x * c + B.x * s, p.y + A.y * c + B.y * s, p.z + A.z * c + B.z * s], k * 3);
-      au.set([i / (n - 1), a], k * 2);
-      if (i < n - 1 && j < lados) idx.push(k, k + 1, k + lados + 1, k + 1, k + lados + 2, k + lados + 1);
+      const g = (j / lados) * Math.PI * 2, c = Math.cos(g) * r, s = Math.sin(g) * r, k = i * (lados + 1) + j;
+      pos[a++] = p.x + A.x * c + B.x * s; pos[a++] = p.y + A.y * c + B.y * s; pos[a++] = p.z + A.z * c + B.z * s;
+      au[b++] = i / (n - 1); au[b++] = g;
+      if (i < n - 1 && j < lados) { idx[q++] = k; idx[q++] = k + 1; idx[q++] = k + lados + 1; idx[q++] = k + 1; idx[q++] = k + lados + 2; idx[q++] = k + lados + 1; }
     }
   }
+  // Lo mismo que computeVertexNormals, diez veces más rápido
+  const nor = new Float32Array(pos.length);
+  for (let q = 0; q < idx.length; q += 3) {
+    const a = idx[q] * 3, b = idx[q + 1] * 3, c = idx[q + 2] * 3;
+    const cx = pos[c] - pos[b], cy = pos[c + 1] - pos[b + 1], cz = pos[c + 2] - pos[b + 2], ax = pos[a] - pos[b], ay = pos[a + 1] - pos[b + 1], az = pos[a + 2] - pos[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    nor[a] += x; nor[a + 1] += y; nor[a + 2] += z; nor[b] += x; nor[b + 1] += y; nor[b + 2] += z; nor[c] += x; nor[c + 1] += y; nor[c + 2] += z;
+  }
+  for (let k = 0; k < nor.length; k += 3) { const e = 1 / (Math.sqrt(nor[k] * nor[k] + nor[k + 1] * nor[k + 1] + nor[k + 2] * nor[k + 2]) || 1); nor[k] *= e; nor[k + 1] *= e; nor[k + 2] *= e; }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.BufferAttribute(au, 2)); g.setIndex(idx);
-  g.computeVertexNormals();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.BufferAttribute(au, 2)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   // la costura comparte normal
   const N = g.attributes.normal;
   for (let i = 0; i < n; i++) {

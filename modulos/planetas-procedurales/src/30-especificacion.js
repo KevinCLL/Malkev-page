@@ -190,7 +190,7 @@ function describe(tipo, variante) {
   return /mercurio|obsidiana|ámbar/.test(tipo) ? `${tipo}, ${resto}` : `${tipo} con ${resto}`;
 }
 
-const textoDia = (h) => (h >= 72 ? `${(h / 24).toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : `${h.toLocaleString('es-ES')} h`);
+const textoDia = (h) => (h >= 72 ? `${num(h / 24, 1)} días` : `${num(h, 3)} h`);
 
 function claseTamano(radioKm, gas) {
   if (gas) return radioKm > 90000 ? 'Supergigante' : radioKm > 40000 ? 'Gigante' : radioKm > 23000 ? 'Gigante menor' : 'Subneptuno';

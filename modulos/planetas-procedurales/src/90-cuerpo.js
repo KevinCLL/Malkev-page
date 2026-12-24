@@ -235,7 +235,7 @@ class Cuerpo {
     const comunes = { ...com, uExpo: U(v.expo ?? 1.25), uListo: this.uListo, uRadG: U(radio), ...uAn, uAire, uOcaso, uCielo, uCompa, uCompaCol };
 
     // Superficie
-    const geo = guarda(new THREE.SphereGeometry(radio, seg, Math.max(12, Math.round(seg / 2))));
+    const geo = guarda(esfera(radio, seg, Math.max(12, Math.round(seg / 2))));
     let mat;
     if (gas) {
       const G = v.gasP;
@@ -296,7 +296,7 @@ class Cuerpo {
           uNubP: U(new THREE.Vector4(N.opac ?? 0.95, N.relieve ?? 1.4, N.viento ?? 0.016, N.opacCir ?? 0.8)), ...(this.rayos ? this.rayos.u : {}),
         },
       }));
-      this.nubes = new THREE.Mesh(guarda(new THREE.SphereGeometry(1 + (N.alt ?? 0.01), seg, Math.round(seg / 2))), mn);
+      this.nubes = new THREE.Mesh(guarda(esfera(1 + (N.alt ?? 0.01), seg, Math.round(seg / 2))), mn);
       this.nubes.name = 'nubes'; this.nubes.renderOrder = 1; this.nubes.rotation.y = malla.rotation.y;
       if (v.achatado) this.nubes.scale.y = 1 - v.achatado;
       marco.add(this.nubes);
@@ -315,7 +315,7 @@ class Cuerpo {
           uCapa: U(lista4((A.capas ?? []).map((c) => [c.h, c.w, c.i, c.noche ? 1 : 0]), 4)), uCapaC: U(listaC((A.capas ?? []).map((c) => c.color), 4)), uCapaN: U(Math.min(4, A.capas?.length ?? 0)),
         },
       }));
-      this.aire = new THREE.Mesh(guarda(new THREE.SphereGeometry(Ra, Math.max(48, seg >> 1), Math.max(24, seg >> 2))), ma);
+      this.aire = new THREE.Mesh(guarda(esfera(Ra, Math.max(48, seg >> 1), Math.max(24, seg >> 2))), ma);
       this.aire.name = 'atmosfera'; this.aire.renderOrder = 3;
       this.aire.scale.setScalar(radio);
       if (v.achatado) this.aire.scale.y *= 1 - v.achatado;
@@ -397,7 +397,7 @@ class Cuerpo {
   aurora(a) {
     // Casquete de aire sobre el polo; el sombreador recorre el rayo por dentro
     const q = this.q.parti, seg = q > 0.4 ? 64 : 40;
-    const g = this.guarda(new THREE.SphereGeometry(1 + a.alto, seg, seg >> 1, 0, Math.PI * 2, 0, Math.min(Math.PI, a.colat + a.onda * 1.7 + 0.16 + Math.acos(1 / (1 + a.alto)))));
+    const g = this.guarda(esfera(1 + a.alto, seg, seg >> 1, Math.min(Math.PI, a.colat + a.onda * 1.7 + 0.16 + Math.acos(1 / (1 + a.alto)))));
     const m = this.guarda(new THREE.ShaderMaterial({
       vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.FrontSide, ...SUMA, defines: { PASOS: q > 0.9 ? 16 : q > 0.4 ? 11 : 7 },
       uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int) },

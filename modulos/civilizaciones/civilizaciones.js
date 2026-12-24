@@ -1073,6 +1073,20 @@ function mergeParts(parts) {
   out.computeBoundingSphere();
   return out;
 }
+// Muchas piezas salen siempre iguales (una estación «rueda» es la misma en todas partes) y montarlas era la mayor parte de lo que
+// tardaba en aparecer una civilización. Se montan una vez; cada copia es una geometría suya, con su sitio en la tarjeta, sobre los mismos números.
+const PLANTILLAS = new Map();
+function copiaDe(clave, monta) {
+  let p = PLANTILLAS.get(clave);
+  if (!p) PLANTILLAS.set(clave, p = monta());
+  const g = new THREE.BufferGeometry();
+  if (p.index) g.setIndex(new THREE.BufferAttribute(p.index.array, 1));
+  for (const k in p.attributes) g.setAttribute(k, new THREE.BufferAttribute(p.attributes[k].array, p.attributes[k].itemSize));
+  if (!p.boundingSphere) p.computeBoundingSphere();
+  g.boundingSphere = p.boundingSphere.clone();
+  if (p.parameters) g.parameters = { ...p.parameters };
+  return g;
+}
 const M = () => new THREE.Matrix4();
 const mT = (x, y, z) => M().makeTranslation(x, y, z);
 const mRX = (a) => M().makeRotationX(a);
@@ -1080,8 +1094,14 @@ const mRZ = (a) => M().makeRotationZ(a);
 const mRY = (a) => M().makeRotationY(a);
 const mul = (...ms) => ms.reduce((acc, m) => acc.multiply(m), M());
 
-// Estación de tamaño ~1 (se escala después). Varios arquetipos.
+// Estación de tamaño ~1 (se escala después). Varios arquetipos: la colmena y el cristal salen de su semilla; el resto son siempre iguales
+// (la aguja, según cuántos discos lleva).
 function stationGeometry(kind, rng) {
+  if (kind === 'colmena' || kind === 'cristal') return montaEstacion(kind, rng);
+  const n = kind === 'aguja' ? rng.int(3, 6) : 0;
+  return copiaDe(`estacion:${kind}:${n}`, () => montaEstacion(kind, null, n));
+}
+function montaEstacion(kind, rng, n) {
   const P = [];
   const add = (geo, tint = 0, m = null) => P.push({ geo, tint, m });
   switch (kind) {
@@ -1097,7 +1117,6 @@ function stationGeometry(kind, rng) {
     }
     case 'aguja': {
       add(new THREE.CylinderGeometry(0.08, 0.08, 2.0, 12));
-      const n = rng.int(3, 6);
       for (let i = 0; i < n; i++) {
         const y = -0.8 + (1.6 * i) / (n - 1);
         add(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 16), 0, mT(0, y, 0));
@@ -1117,7 +1136,7 @@ function stationGeometry(kind, rng) {
       break;
     }
     case 'colmena': {
-      const n = rng.int(9, 15);
+      n = rng.int(9, 15);
       for (let i = 0; i < n; i++) {
         const r = rng.range(0.12, 0.3);
         const d = rng.range(0, 0.55);
@@ -1128,7 +1147,7 @@ function stationGeometry(kind, rng) {
       break;
     }
     case 'cristal': {
-      const n = rng.int(5, 9);
+      n = rng.int(5, 9);
       for (let i = 0; i < n; i++) {
         const h = rng.range(0.5, 1.4);
         add(new THREE.OctahedronGeometry(1, 0), i % 3 === 0 ? 1 : 0,
@@ -1151,7 +1170,7 @@ function glowLineGeometry(segments) {
   // segments: [[x1,y1,z1,x2,y2,z2,rnd,u1,u2], ...]
   const pos = new Float32Array(segments.length * 6), rnd = new Float32Array(segments.length * 2), uu = new Float32Array(segments.length * 2);
   segments.forEach((s, i) => {
-    pos.set(s.slice(0, 6), i * 6);
+    for (let k = 0; k < 6; k++) pos[i * 6 + k] = s[k];
     rnd[i * 2] = rnd[i * 2 + 1] = s[6];
     uu[i * 2] = s[7] ?? 0; uu[i * 2 + 1] = s[8] ?? 0;
   });
@@ -1165,11 +1184,11 @@ function glowLineGeometry(segments) {
 function circleSegments(r, inc, node, n, rnd = 0) {
   const segs = [];
   const v = new THREE.Vector3(), w = new THREE.Vector3();
-  const e = new THREE.Euler(inc, node, 0, 'YXZ');
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(inc, node, 0, 'YXZ'));
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-    v.set(Math.cos(a0) * r, 0, Math.sin(a0) * r).applyEuler(e);
-    w.set(Math.cos(a1) * r, 0, Math.sin(a1) * r).applyEuler(e);
+    v.set(Math.cos(a0) * r, 0, Math.sin(a0) * r).applyQuaternion(q);
+    w.set(Math.cos(a1) * r, 0, Math.sin(a1) * r).applyQuaternion(q);
     segs.push([v.x, v.y, v.z, w.x, w.y, w.z, rnd, i / n, (i + 1) / n]);
   }
   return segs;
@@ -1180,6 +1199,18 @@ function circleSegments(r, inc, node, n, rnd = 0) {
 /* ------------------------------------------------------------------ */
 
 const DEFAULT_LIGHT = new THREE.Vector3(1, 0.3, 0.3).normalize();
+
+/**
+ * Suelta un material, salvo que sea el último que usa su programa en alguno de los renderers que lo han dibujado: three borraría
+ * el programa con él, y el siguiente planeta habitado tendría que compilarlos todos otra vez (de 6 a 12, con su tirón).
+ * El que se queda guarda solo el programa; hay uno por clase, así que no crecen.
+ */
+function sueltaMaterial(m, renderers) {
+  let ultimo = false;
+  for (const R of renderers) for (const p of R.properties?.get(m)?.programs?.values() ?? []) if (p.usedTimes < 2) ultimo = true;
+  if (!ultimo) { m.dispose(); return; }
+  for (const u in m.uniforms) if (m.uniforms[u].value?.isTexture) m.uniforms[u] = { value: null };
+}
 
 /**
  * Crea una civilización renderizable.
@@ -1219,6 +1250,8 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
   let lightDir = DEFAULT_LIGHT.clone();
   const planetC = new THREE.Vector3(); let planetR = 1;
   const parts = {}; // referencias para setNivel
+  const renderers = new Set(); // los que la han dibujado
+  const apunta = (renderer) => { renderers.add(renderer); };
   let time = 0;
 
   function commonUniforms(extra = {}) {
@@ -1265,7 +1298,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       // planetas.js v3 presta su mapa de relieve: las luces caen siempre en tierra firme
       const mapa = !!(pu.uRelieve && pu.uNiveles && pu.uListo);
       if (mapa) Object.assign(u, { uRelieve: pu.uRelieve, uNiveles: pu.uNiveles, uListo: pu.uListo, uForma: pu.uForma ?? { value: new THREE.Vector4() } });
-      const geo = track(new THREE.SphereGeometry(1.0025, segW, Math.round(segW / 2)));
+      const geo = track(copiaDe(`superficie:${segW}`, () => new THREE.SphereGeometry(1.0025, segW, Math.round(segW / 2))));
       const mat = track(new THREE.ShaderMaterial({
         vertexShader: OVERLAY_VERT, fragmentShader: OVERLAY_FRAG, uniforms: u, defines: mapa ? { MAPA: 1 } : {},
         transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.NormalBlending,
@@ -1280,7 +1313,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
 
     // Halo de bruma (contaminación) en el limbo
     {
-      const geo = track(new THREE.SphereGeometry(1.045, 48, 24));
+      const geo = track(copiaDe('bruma', () => new THREE.SphereGeometry(1.045, 48, 24)));
       const mat = track(new THREE.ShaderMaterial({
         vertexShader: HAZE_VERT, fragmentShader: HAZE_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         uniforms: { uColor: { value: C(hazeHex) }, uStrength: { value: 0 }, uLightW: { value: lightDir } },
@@ -1314,17 +1347,19 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     }
   }
 
+  // Lo que hay en órbita, por partes y en este orden. Todas tiran del mismo azar: para construir una hay que haber hecho las anteriores.
   function buildOrbital(planet, orbit, surf) {
     const r = makeRng(meta.seed, 'civ-orbital');
     const Q = meta.cantidades;
 
     // --- Satélites ---
-    {
+    const satelites = () => {
       const n = Math.round(Q.satelites * qMul);
       const orb = new Float32Array(n * 4), misc = new Float32Array(n * 4);
       const shells = [[1.08, 1.2, 4], [1.25, 1.6, 2], [2.0, 2.15, 1], [1.12, 1.4, 1.5]];
+      const pesos = shells.map((s, k) => [k, s[2]]);
       for (let i = 0; i < n; i++) {
-        const sh = r.weighted(shells.map((s, k) => [k, s[2]]));
+        const sh = r.weighted(pesos);
         const [a, b] = shells[sh];
         const rad = r.range(a, b);
         const inc = sh === 2 ? r.range(-0.04, 0.04) : r.chance(0.3) ? r.range(1.2, 1.7) : r.range(-0.9, 0.9);
@@ -1343,10 +1378,10 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       pts.frustumCulled = false;
       orbit.add(pts);
       parts.sats = { pts, u };
-    }
+    };
 
     // --- Estaciones ---
-    {
+    const estaciones = () => {
       const kinds = meta.estacionTipo ? [meta.estacionTipo, meta.estacionTipo, 'rueda', 'esfera'] : ['rueda', 'aguja', 'doble', 'esfera', 'rueda', 'aguja'];
       const mat = hullMat(r.pick([0xb8b4c8, 0xc9c2b4, 0xa9b3c9, 0xd0c8d8]), r.pick([0x24305e, 0x3a2a66, 0x1e3f55]), colA);
       parts.hullMats = [mat];
@@ -1369,10 +1404,10 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
         list.push({ pivot, arm, mesh, speed: 0.55 / Math.pow(rad, 1.5), spin: r.range(0.1, 0.5) * (r.chance(0.5) ? 1 : -1), tumble: new THREE.Vector3(r.range(-0.4, 0.4), r.range(-0.4, 0.4), r.range(-0.4, 0.4)) });
       }
       parts.stations = list;
-    }
+    };
 
     // --- Carriles de tráfico (líneas tenues) + naves ---
-    {
+    const trafico = () => {
       const lanes = [];
       const nOrb = 5 + r.int(0, 3);
       for (let i = 0; i < nOrb; i++) lanes.push({ type: 0, p1: r.range(1.12, 2.1), p2: r.range(-0.8, 0.8), p3: r.range(0, Math.PI * 2) });
@@ -1380,10 +1415,11 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       for (let i = 0; i < 3; i++) lanes.push({ type: 2, p1: r.range(1.6, 2.2), p2: r.range(-0.5, 0.5), p3: r.range(0, Math.PI * 2) });
       for (let i = 0; i < 2; i++) lanes.push({ type: 3, p1: r.range(1.3, 1.8), p2: r.range(-0.4, 0.4), p3: r.range(0, Math.PI * 2) });
       const nShips = Math.round(Q.naves * qMul);
+      const pesos = lanes.map((l, k) => [k, l.type === 0 ? 3 : l.type === 3 ? 1.2 : 1.5]);
       const TR = 5; // puntos por nave (cabeza + estela)
       const laneA = new Float32Array(nShips * TR * 4), shipA = new Float32Array(nShips * TR * 4), trailA = new Float32Array(nShips * TR);
       for (let i = 0; i < nShips; i++) {
-        const lane = lanes[r.weighted(lanes.map((l, k) => [k, l.type === 0 ? 3 : l.type === 3 ? 1.2 : 1.5]))];
+        const lane = lanes[r.weighted(pesos)];
         const speed = lane.type === 0 ? r.range(0.02, 0.05) * (r.chance(0.5) ? 1 : -1) : lane.type === 1 ? r.range(0.04, 0.08) : lane.type === 2 ? r.range(0.025, 0.05) : r.range(0.03, 0.06);
         const phase = r(), size = r.range(0.01, 0.018) * (r.chance(0.08) ? 1.8 : 1), rank = r();
         for (let k = 0; k < TR; k++) {
@@ -1413,10 +1449,10 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       lines.name = 'civ:carriles';
       orbit.add(lines);
       parts.traffic = { pts, u, lines, lm, gatePos };
-    }
+    };
 
     // --- Ascensores espaciales + anillo orbital (giran con la superficie) ---
-    {
+    const ascensores = () => {
       const ringR = 1.24, top = 2.35;
       const n = Q.ascensores;
       const lons = [];
@@ -1447,7 +1483,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
         m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), m.position.clone().normalize());
         m.name = 'civ:contrapeso';
         surf.add(m);
-        const b = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.03, 0.02, 12)), mat);
+        const b = new THREE.Mesh(track(copiaDe('base-ascensor', () => new THREE.CylinderGeometry(0.018, 0.03, 0.02, 12))), mat);
         b.position.set(Math.cos(lon) * 1.0, 0, -Math.sin(lon) * 1.0);
         b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.position.clone().normalize());
         surf.add(b);
@@ -1469,17 +1505,17 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
 
       // anillo orbital
       const halfH = 0.016;
-      const rg = track(new THREE.CylinderGeometry(ringR, ringR, halfH * 2, 360, 1, true));
+      const rg = track(copiaDe('anillo-orbital', () => new THREE.CylinderGeometry(ringR, ringR, halfH * 2, 360, 1, true)));
       const ru = commonUniforms({ uHull: { value: C(0xb9b3cc) }, uWin: { value: colA }, uGlow: { value: colB }, uBuild: { value: 0 }, uHalfH: { value: halfH } });
       const rm = track(new THREE.ShaderMaterial({ vertexShader: RING_VERT, fragmentShader: RING_FRAG, uniforms: ru, side: THREE.DoubleSide }));
       const ring = new THREE.Mesh(rg, rm);
       ring.name = 'civ:anillo-orbital';
       surf.add(ring);
       parts.ring = { ring, u: ru };
-    }
+    };
 
     // --- Colonias en las lunas ---
-    {
+    const colonias = () => {
       const moons = [];
       planet.group.traverse((o) => { if (o.isMesh && /^luna:/.test(o.name)) moons.push(o); });
       parts.colonies = [];
@@ -1503,7 +1539,8 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
         mm.add(pts);
         parts.colonies.push({ pts, u });
       });
-    }
+    };
+    return [satelites, estaciones, trafico, ascensores, colonias];
   }
 
   function buildMega(planet, orbit, surf) {
@@ -1512,10 +1549,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     const has = (k) => meta.mega.includes(k);
 
     if (has('celosia')) {
-      const ico = new THREE.IcosahedronGeometry(1.62, 2);
-      const edges = new THREE.EdgesGeometry(ico, 1);
-      ico.dispose();
-      const p = edges.attributes.position.array;
+      const p = copiaDe('celosia', () => new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.62, 2), 1)).attributes.position.array;
       const segs = [];
       for (let i = 0; i < p.length; i += 6) {
         const mid = new THREE.Vector3(p[i] + p[i + 3], p[i + 1] + p[i + 4], p[i + 2] + p[i + 5]).normalize();
@@ -1523,7 +1557,6 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
         const rnd = clamp01(Math.abs(mid.y) / 1.62 * 0.92 + r() * 0.08);
         segs.push([p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], rnd, mid.y * 2, mid.y * 2]);
       }
-      edges.dispose();
       const g = track(glowLineGeometry(segs));
       const m = glowMat(colB, 0.32, 2);
       const lines = new THREE.LineSegments(g, m);
@@ -1533,7 +1566,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     }
     if (has('anilloMundo')) {
       const R = 2.45, halfH = 0.07;
-      const g = track(new THREE.CylinderGeometry(R, R, halfH * 2, 512, 1, true));
+      const g = track(copiaDe('mundo-anillo', () => new THREE.CylinderGeometry(R, R, halfH * 2, 512, 1, true)));
       const u = commonUniforms({
         uHull: { value: C(0x8f8aa3) }, uWin: { value: colA }, uBuild: { value: 0 }, uHalfH: { value: halfH },
         uLand: { value: C(r.pick([0x4f8a4a, 0x6a5a9a, 0x7f9a5a])) }, uSea: { value: C(0x1d3e66) },
@@ -1549,12 +1582,12 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     }
     if (has('cilindros')) {
       const n = 14 + r.int(0, 10);
-      const geo = track(mergeParts([
+      const geo = track(copiaDe('cilindro-oneill', () => mergeParts([
         { geo: new THREE.CylinderGeometry(0.05, 0.05, 0.32, 16, 1, false), tint: 0 },
         { geo: new THREE.BoxGeometry(0.3, 0.004, 0.06), tint: 1, m: mul(mT(0, 0, 0.09)) },
         { geo: new THREE.BoxGeometry(0.3, 0.004, 0.06), tint: 1, m: mul(mT(0, 0, -0.09)) },
         { geo: new THREE.SphereGeometry(0.012, 6, 4), tint: 2, m: mT(0, 0.17, 0) },
-      ]));
+      ])));
       const mat = hullMat(0xcfc8dc, 0x5468b0, colA, 320, 0.82);
       const inst = new THREE.InstancedMesh(geo, mat, n);
       const holder = new THREE.Group();
@@ -1579,7 +1612,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     }
     if (has('faros')) {
       const holder = new THREE.Group();
-      const geo = track(new THREE.CylinderGeometry(0.004, 0.045, 1.1, 24, 1, true));
+      const geo = track(copiaDe('faro', () => new THREE.CylinderGeometry(0.004, 0.045, 1.1, 24, 1, true)));
       const mat = track(new THREE.ShaderMaterial({
         vertexShader: PORTAL_VERT,
         fragmentShader: /* glsl */`uniform vec3 uCol;uniform float uTime,uOn;varying vec2 vUv;
@@ -1596,7 +1629,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       const dn = new THREE.Mesh(geo, mat); dn.position.y = -1.0 - 0.55; dn.rotation.x = Math.PI;
       // anillos de anclaje en los polos
       const hm = parts.hullMats[0];
-      const t1 = new THREE.Mesh(track(mergeParts([{ geo: new THREE.TorusGeometry(0.12, 0.015, 6, 32), tint: 0, m: mRX(Math.PI / 2) }, { geo: new THREE.SphereGeometry(0.02, 6, 4), tint: 2 }])), hm);
+      const t1 = new THREE.Mesh(track(copiaDe('anclaje-faro', () => mergeParts([{ geo: new THREE.TorusGeometry(0.12, 0.015, 6, 32), tint: 0, m: mRX(Math.PI / 2) }, { geo: new THREE.SphereGeometry(0.02, 6, 4), tint: 2 }]))), hm);
       t1.position.y = 1.03; const t2 = t1.clone(); t2.position.y = -1.03;
       holder.add(up, dn, t1, t2);
       holder.name = 'civ:faros-polares';
@@ -1610,11 +1643,11 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       const R = 0.55;
       const hm = hullMat(0x9d97b5, 0x3a2a66, colB, 40);
       parts.hullMats.push(hm);
-      const ringG = track(mergeParts([
+      const ringG = track(copiaDe('puerta', () => mergeParts([
         { geo: new THREE.TorusGeometry(R, 0.05, 12, 96), tint: 0 },
         ...Array.from({ length: 8 }, (_, i) => ({ geo: new THREE.BoxGeometry(0.09, 0.14, 0.12), tint: 0, m: mul(mRZ((i / 8) * Math.PI * 2), mT(R, 0, 0)) })),
         ...Array.from({ length: 8 }, (_, i) => ({ geo: new THREE.SphereGeometry(0.018, 6, 4), tint: 2, m: mul(mRZ((i / 8 + 1 / 16) * Math.PI * 2), mT(R + 0.05, 0, 0)) })),
-      ]));
+      ])));
       const ring = new THREE.Mesh(ringG, hm);
       const pg = track(new THREE.PlaneGeometry(R * 2, R * 2));
       const pm = track(new THREE.ShaderMaterial({
@@ -1704,16 +1737,30 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     const pu = planet.uniforms || planet.mesh?.material?.uniforms;
     const prevCity = pu?.uCity ? pu.uCity.value : null;
     if (pu?.uCity && !meta.superficiePropia) pu.uCity.value = 0;
-    attached = { planet, surf, orbit, prevCity, pu };
+    for (const k in parts) delete parts[k];
+    attached = { planet, surf, orbit, prevCity, pu, scene: attachOpts.scene || findRoot(planet.group), orbital: buildOrbital(planet, orbit, surf), hechas: 0, mega: false, dyson: false };
     buildSurface(planet, surf);
-    buildOrbital(planet, orbit, surf);
-    buildMega(planet, orbit, surf);
-    const scene = attachOpts.scene || findRoot(planet.group);
-    buildDyson(scene);
     for (const u of lightU) u.value = lightDir;
     apply();
     update(0);
+    vigila();
     return api;
+  }
+
+  /**
+   * Construye lo que piden estos rasgos y aún no está. Casi todas las civilizaciones se quedan sin satélites o sin megaestructuras:
+   * montarlas igualmente, escondidas, era lo que más tardaba, y obligaba a compilar sombreadores que no se iban a ver.
+   */
+  function levanta(R) {
+    const A = attached;
+    if (!A) return false;
+    const mega = R.mega > 0 || R.puerta > 0 || R.haces > 0;
+    const hasta = mega || R.colonias > 0 ? 5 : R.ascensores > 0 || R.anillo > 0 ? 4 : R.trafico > 0 ? 3 : R.estaciones > 0 ? 2 : R.satelites > 0 ? 1 : 0;
+    let nuevo = false;
+    while (A.hechas < hasta) { A.orbital[A.hechas++](); nuevo = true; }
+    if (mega && !A.mega) { A.mega = nuevo = true; buildMega(A.planet, A.orbit, A.surf); }
+    if (R.dyson > 0 && !A.dyson) { A.dyson = nuevo = true; buildDyson(A.scene); }
+    return nuevo;
   }
 
   function findRoot(o) { let p = o; while (p.parent) p = p.parent; return p; }
@@ -1728,9 +1775,10 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     attached = null;
   }
 
-  /** Aplica nivel/estado a todos los uniforms y visibilidades (sin crear nada). */
+  /** Aplica nivel/estado a todos los uniforms y visibilidades, y construye lo que se vea por primera vez. */
   function apply() {
     const R = rasgosPara(nivel, estado, meta);
+    const nuevo = levanta(R);
     const dead = estado === 'extinta';
     for (const u of deadU) u.value = dead ? 1 : 0;
     // superficie
@@ -1786,9 +1834,18 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     if (parts.gate) { parts.gate.holder.visible = R.puerta > 0.001; parts.gate.holder.scale.setScalar(Math.max(0.001, R.puerta)); parts.gate.pu.uOn.value = dead ? 0 : R.puerta; }
     if (parts.beams) { parts.beams.u.uBuild.value = R.haces; parts.beams.lines.visible = R.haces > 0.001 && !dead; }
     if (parts.dyson) { parts.dyson.u.uFrac.value = R.dyson; parts.dyson.pts.visible = R.dyson > 0.001; }
+    if (nuevo) { update(0); vigila(); } // lo nuevo aún no sabe dónde está el planeta ni qué hora es
   }
 
-  /** Cambia el nivel (0..3, decimal). Barato: no crea geometría. Devuelve el meta actualizado. */
+  function vigila() { for (const g of [attached.surf, attached.orbit, parts.dyson?.holder]) g?.traverse((o) => { if (o.material) o.onBeforeRender = apunta; }); }
+
+  /**
+   * Construye ya, escondido, todo lo que se verá al subir hasta ese nivel, para poder compilarlo antes (renderer.compileAsync).
+   * Sin llamarla también funciona: cada cosa se construye la primera vez que el nivel la enseña.
+   */
+  function anticipar(n = 3) { if (levanta(rasgosPara(n, estado, meta))) { apply(); update(0); vigila(); } return api; }
+
+  /** Cambia el nivel (0..3, decimal). Devuelve el meta actualizado. */
   function setNivel(n) {
     nivel = Math.max(0, Math.min(3, +n || 0));
     describir(meta, nivel, estado);
@@ -1844,7 +1901,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
 
   function dispose() {
     detach();
-    for (const d of disposables) d.dispose?.();
+    for (const d of disposables) if (d.isMaterial) sueltaMaterial(d, renderers); else d.dispose?.();
     disposables.length = 0;
   }
 
@@ -1852,7 +1909,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     meta,
     get nivel() { return nivel; },
     get estado() { return estado; },
-    attach, detach, setNivel, setEstado, setResolution, update, dispose,
+    attach, detach, anticipar, setNivel, setEstado, setResolution, update, dispose,
     parts,
   };
   return api;

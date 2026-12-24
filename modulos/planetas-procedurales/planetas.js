@@ -1082,7 +1082,9 @@ const RASGOS = {
 
 /* ---------- Frases calculadas con los datos de cada planeta ---------- */
 
-const num = (x, dec = 0) => x.toLocaleString('es-ES', { maximumFractionDigits: dec });
+// Un formateador por cada número de decimales: toLocaleString crea uno nuevo en cada llamada, y era media ficha
+const FORMATOS = {};
+const num = (x, dec = 0) => (FORMATOS[dec] ??= new Intl.NumberFormat('es-ES', { maximumFractionDigits: dec })).format(x);
 const grados = (t) => `${t < 0 ? '−' : ''}${num(Math.abs(t))}\u00a0°C`;
 const FIRMES = new Set(['rocoso', 'desertico', 'tundra', 'volcanico', 'helado', 'hierro', 'oro', 'cobre', 'diamante', 'obsidiana', 'sal', 'azufre', 'malaquita', 'ambar', 'amatista', 'opalo', 'bismuto', 'marmol']);
 /** [peso, frase]. La función devuelve algo falso si no viene a cuento. Pesan menos las que valen para casi cualquier mundo. d: lo que recibe redacta(). */
@@ -1930,7 +1932,7 @@ function describe(tipo, variante) {
   return /mercurio|obsidiana|ámbar/.test(tipo) ? `${tipo}, ${resto}` : `${tipo} con ${resto}`;
 }
 
-const textoDia = (h) => (h >= 72 ? `${(h / 24).toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : `${h.toLocaleString('es-ES')} h`);
+const textoDia = (h) => (h >= 72 ? `${num(h / 24, 1)} días` : `${num(h, 3)} h`);
 
 function claseTamano(radioKm, gas) {
   if (gas) return radioKm > 90000 ? 'Supergigante' : radioKm > 40000 ? 'Gigante' : radioKm > 23000 ? 'Gigante menor' : 'Subneptuno';
@@ -3555,7 +3557,6 @@ class Horno {
     this.ultimo = 0;
     this.seguido = false; // ¿el paso anterior dejó trabajo para este fotograma?
     this.lecturas = [];
-    this.jubilados = new Map(); // un material de cada clase, para que three no borre su programa
     this.aviso = null; // la GPU avisa aquí de que ha acabado el paso anterior
     this.retraso = 0;
     this.flotante = !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
@@ -3592,16 +3593,15 @@ class Horno {
   }
 
   /**
-   * Suelta un material, pero guarda uno de cada clase: al soltar el último, three borra el programa y el siguiente
-   * planeta parecido tendría que compilarlo otra vez, con tirón.
+   * Suelta un material, salvo que sea el último que usa su programa: three lo borraría con él, y el siguiente planeta parecido
+   * tendría que compilarlo otra vez, con tirón. Ese se queda, sin sus texturas; hay uno por programa, así que no crecen.
    */
   jubila(m) {
-    const usado = (x) => !!x && (this.r.properties.get(x).programs?.size ?? 0) > 0;
-    const k = `${JSON.stringify(m.defines ?? {})}|${m.side}|${m.fragmentShader?.length}|${m.vertexShader?.length}`, v = this.jubilados.get(k);
-    if (!m.isShaderMaterial || !usado(m) || usado(v)) { m.dispose(); return; }
-    v?.dispose();
-    this.jubilados.set(k, m);
-    for (const u in m.uniforms) if (m.uniforms[u].value?.isTexture) m.uniforms[u] = { value: null };
+    const programas = m.isShaderMaterial ? this.r.properties.get(m).programs : null;
+    let ultimo = false;
+    for (const p of programas?.values() ?? []) if (p.usedTimes < 2) ultimo = true;
+    if (!ultimo) { m.dispose(); return; }
+    for (const u in m.uniforms) { const v = m.uniforms[u].value; if (v?.isTexture || v?.[0]?.isTexture) m.uniforms[u] = { value: null }; }
   }
 
   // Guarda y repone el estado del renderer alrededor de un trabajo
@@ -3765,20 +3765,39 @@ class Horno {
   }
 }
 
-function percentiles(datos, S, flota, oceano) {
-  const k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M;
-  const val = new Float32Array(N * 6), peso = new Float32Array(N * 6);
-  for (let f = 0; f < 6; f++) {
-    for (let i = 0; i < N; i++) {
-      const c = (i % M) * k, l = Math.floor(i / M) * k, a = datos[(f * S * S + l * S + c) * 4 + 3];
-      val[f * N + i] = flota ? a : (a / 255 - 0.5) * 3.2;
-      const x = (c + 0.5) / S * 2 - 1, y = (l + 0.5) / S * 2 - 1;
-      peso[f * N + i] = Math.pow(1 + x * x + y * y, -1.5);
-    }
+// Lo que pesa cada muestra de una cara: las de las esquinas del cubo cubren menos superficie. Es igual en las seis.
+const PESOS = new Map();
+function pesosDe(S, k, M) {
+  let P = PESOS.get(S);
+  if (!P) {
+    P = new Float32Array(M * M);
+    for (let l = 0; l < M; l++) for (let c = 0; c < M; c++) { const x = (c * k + 0.5) / S * 2 - 1, y = (l * k + 0.5) / S * 2 - 1; P[l * M + c] = Math.pow(1 + x * x + y * y, -1.5); }
+    PESOS.set(S, P);
   }
-  const idx = Array.from(val.keys()).sort((a, b) => val[a] - val[b]);
-  let total = 0; for (const p of peso) total += p;
-  const q = (f) => { let s = 0; for (const i of idx) { s += peso[i]; if (s >= f * total) return val[i]; } return val[idx[idx.length - 1]]; };
+  return P;
+}
+
+function percentiles(datos, S, flota, oceano) {
+  const k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M, total6 = N * 6, P = pesosDe(S, k, M);
+  const val = new Float32Array(total6), bits = new Uint32Array(val.buffer), clave = new Uint32Array(total6);
+  let orden = new Uint16Array(total6), otro = new Uint16Array(total6);
+  for (let f = 0, i = 0; f < 6; f++) for (let l = 0; l < M; l++) for (let c = 0; c < M; c++, i++) {
+    const a = datos[(f * S * S + l * k * S + c * k) * 4 + 3];
+    val[i] = (flota ? a : (a / 255 - 0.5) * 3.2) + 0;
+    clave[i] = bits[i] >>> 31 ? ~bits[i] : bits[i] | 0x80000000; // los bits de un decimal, puestos para que se ordenen como enteros
+    orden[i] = i;
+  }
+  // Son 24.576 alturas de una vez en el hilo de la página. Repartirlas en casillas, once bits cada vez, cuesta diez veces menos
+  // que un sort con función de comparar, y deja el mismo orden.
+  for (let d = 0; d < 33; d += 11) {
+    const casilla = new Uint32Array(2049);
+    for (let i = 0; i < total6; i++) casilla[((clave[i] >>> d) & 2047) + 1]++;
+    for (let i = 1; i < 2048; i++) casilla[i] += casilla[i - 1];
+    for (let n = 0; n < total6; n++) { const i = orden[n]; otro[casilla[(clave[i] >>> d) & 2047]++] = i; }
+    [orden, otro] = [otro, orden];
+  }
+  let total = 0; for (let i = 0; i < total6; i++) total += P[i % N];
+  const q = (f) => { let s = 0; for (let n = 0; n < total6; n++) { const i = orden[n]; s += P[i % N]; if (s >= f * total) return val[i]; } return val[orden[total6 - 1]]; };
   return new THREE.Vector4(q(0.03), q(0.5), q(0.97), oceano > 0 ? q(Math.min(0.995, oceano)) : -9);
 }
 
@@ -4553,6 +4572,66 @@ void main(){
 }`;
 
 /* ================================================================== */
+/*  Esferas                                                             */
+/* ================================================================== */
+// Las mismas de THREE.SphereGeometry, punto por punto, pero sin volver a calcular lo que no cambia: un planeta con
+// nubes, aire y lunas lleva una docena, y construirlas era casi todo lo que tardaba en crearse.
+// Los índices, las normales y las uv se comparten entre esferas iguales, así que nadie debe escribir en ellos.
+
+const PLANTILLAS = new Map();
+
+function plantilla(w, h, theta) {
+  const k = `${w}|${h}|${theta}`;
+  let p = PLANTILLAS.get(k);
+  if (p) return p;
+  const n = (w + 1) * (h + 1), entera = theta >= Math.PI;
+  p = { n, entera, cp: new Float64Array(w + 1), sp: new Float64Array(w + 1), ct: new Float64Array(h + 1), st: new Float64Array(h + 1), unidad: null };
+  for (let i = 0; i <= w; i++) { p.cp[i] = Math.cos((i / w) * Math.PI * 2); p.sp[i] = Math.sin((i / w) * Math.PI * 2); }
+  for (let j = 0; j <= h; j++) { p.ct[j] = Math.cos((j / h) * theta); p.st[j] = Math.sin((j / h) * theta); }
+  p.normal = new Float32Array(n * 3); p.uv = new Float32Array(n * 2);
+  p.indice = new (n > 65535 ? Uint32Array : Uint16Array)(((h - 1) * 2 + (entera ? 0 : 1)) * w * 3);
+  let a = 0, b = 0;
+  for (let j = 0; j <= h; j++) {
+    const du = j === 0 ? 0.5 / w : j === h && entera ? -0.5 / w : 0;
+    for (let i = 0; i <= w; i++) {
+      p.normal[a++] = -p.cp[i] * p.st[j]; p.normal[a++] = p.ct[j]; p.normal[a++] = p.sp[i] * p.st[j];
+      p.uv[b++] = i / w + du; p.uv[b++] = 1 - j / h;
+    }
+  }
+  a = 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const q = j * (w + 1) + i, r = q + w + 1;
+    if (j !== 0) { p.indice[a++] = q + 1; p.indice[a++] = q; p.indice[a++] = r + 1; }
+    if (j !== h - 1 || !entera) { p.indice[a++] = q; p.indice[a++] = r; p.indice[a++] = r + 1; }
+  }
+  // Las auroras traen cada una su ángulo: no se guardan
+  if (entera) PLANTILLAS.set(k, p);
+  return p;
+}
+
+/** Como `new THREE.SphereGeometry(radio, w, h, 0, 2π, 0, theta)`. */
+function esfera(radio, w, h, theta = Math.PI) {
+  const p = plantilla(w, h, theta), { cp, sp, ct, st } = p;
+  let pos = radio === 1 ? p.unidad : null;
+  if (!pos) {
+    pos = new Float32Array(p.n * 3);
+    for (let j = 0, a = 0; j <= h; j++) {
+      const s = st[j], y = radio * ct[j];
+      for (let i = 0; i <= w; i++) { pos[a++] = -radio * cp[i] * s; pos[a++] = y; pos[a++] = radio * sp[i] * s; }
+    }
+    if (radio === 1) p.unidad = pos;
+  }
+  const g = new THREE.SphereGeometry(radio, 3, 2); // la más pequeña, para que siga siendo una SphereGeometry; ahora se cambia por dentro
+  Object.assign(g.parameters, { widthSegments: w, heightSegments: h, thetaLength: theta });
+  g.setIndex(new THREE.BufferAttribute(p.indice, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
+  if (p.entera) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radio);
+  return g;
+}
+
+/* ================================================================== */
 /*  Cuerpos: del aspecto (datos) a mallas, mapas y efectos              */
 /* ================================================================== */
 
@@ -4789,7 +4868,7 @@ class Cuerpo {
     const comunes = { ...com, uExpo: U(v.expo ?? 1.25), uListo: this.uListo, uRadG: U(radio), ...uAn, uAire, uOcaso, uCielo, uCompa, uCompaCol };
 
     // Superficie
-    const geo = guarda(new THREE.SphereGeometry(radio, seg, Math.max(12, Math.round(seg / 2))));
+    const geo = guarda(esfera(radio, seg, Math.max(12, Math.round(seg / 2))));
     let mat;
     if (gas) {
       const G = v.gasP;
@@ -4850,7 +4929,7 @@ class Cuerpo {
           uNubP: U(new THREE.Vector4(N.opac ?? 0.95, N.relieve ?? 1.4, N.viento ?? 0.016, N.opacCir ?? 0.8)), ...(this.rayos ? this.rayos.u : {}),
         },
       }));
-      this.nubes = new THREE.Mesh(guarda(new THREE.SphereGeometry(1 + (N.alt ?? 0.01), seg, Math.round(seg / 2))), mn);
+      this.nubes = new THREE.Mesh(guarda(esfera(1 + (N.alt ?? 0.01), seg, Math.round(seg / 2))), mn);
       this.nubes.name = 'nubes'; this.nubes.renderOrder = 1; this.nubes.rotation.y = malla.rotation.y;
       if (v.achatado) this.nubes.scale.y = 1 - v.achatado;
       marco.add(this.nubes);
@@ -4869,7 +4948,7 @@ class Cuerpo {
           uCapa: U(lista4((A.capas ?? []).map((c) => [c.h, c.w, c.i, c.noche ? 1 : 0]), 4)), uCapaC: U(listaC((A.capas ?? []).map((c) => c.color), 4)), uCapaN: U(Math.min(4, A.capas?.length ?? 0)),
         },
       }));
-      this.aire = new THREE.Mesh(guarda(new THREE.SphereGeometry(Ra, Math.max(48, seg >> 1), Math.max(24, seg >> 2))), ma);
+      this.aire = new THREE.Mesh(guarda(esfera(Ra, Math.max(48, seg >> 1), Math.max(24, seg >> 2))), ma);
       this.aire.name = 'atmosfera'; this.aire.renderOrder = 3;
       this.aire.scale.setScalar(radio);
       if (v.achatado) this.aire.scale.y *= 1 - v.achatado;
@@ -4951,7 +5030,7 @@ class Cuerpo {
   aurora(a) {
     // Casquete de aire sobre el polo; el sombreador recorre el rayo por dentro
     const q = this.q.parti, seg = q > 0.4 ? 64 : 40;
-    const g = this.guarda(new THREE.SphereGeometry(1 + a.alto, seg, seg >> 1, 0, Math.PI * 2, 0, Math.min(Math.PI, a.colat + a.onda * 1.7 + 0.16 + Math.acos(1 / (1 + a.alto)))));
+    const g = this.guarda(esfera(1 + a.alto, seg, seg >> 1, Math.min(Math.PI, a.colat + a.onda * 1.7 + 0.16 + Math.acos(1 / (1 + a.alto)))));
     const m = this.guarda(new THREE.ShaderMaterial({
       vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.FrontSide, ...SUMA, defines: { PASOS: q > 0.9 ? 16 : q > 0.4 ? 11 : 7 },
       uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int) },
@@ -5059,21 +5138,30 @@ function extincion(hex) {
 
 /** Superficie de revolución sobre un eje curvo: `pts` = [{ p, r }] con el centro y el radio de cada anillo. */
 function tubo(pts, lados = 40) {
-  const n = pts.length, pos = new Float32Array(n * (lados + 1) * 3), au = new Float32Array(n * (lados + 1) * 2), idx = [];
+  const n = pts.length, pos = new Float32Array(n * (lados + 1) * 3), au = new Float32Array(n * (lados + 1) * 2), idx = new (n * (lados + 1) > 65535 ? Uint32Array : Uint16Array)((n - 1) * lados * 6);
   const T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), ref = new THREE.Vector3(0.13, 1, 0.07).normalize();
-  for (let i = 0; i < n; i++) {
+  for (let i = 0, a = 0, b = 0, q = 0; i < n; i++) {
+    const { p, r } = pts[i];
     T.copy(pts[Math.min(n - 1, i + 1)].p).sub(pts[Math.max(0, i - 1)].p).normalize();
     A.crossVectors(T, Math.abs(T.dot(ref)) > 0.95 ? B.set(1, 0, 0) : ref).normalize(); B.crossVectors(T, A);
     for (let j = 0; j <= lados; j++) {
-      const a = (j / lados) * Math.PI * 2, c = Math.cos(a) * pts[i].r, s = Math.sin(a) * pts[i].r, k = i * (lados + 1) + j, p = pts[i].p;
-      pos.set([p.x + A.x * c + B.x * s, p.y + A.y * c + B.y * s, p.z + A.z * c + B.z * s], k * 3);
-      au.set([i / (n - 1), a], k * 2);
-      if (i < n - 1 && j < lados) idx.push(k, k + 1, k + lados + 1, k + 1, k + lados + 2, k + lados + 1);
+      const g = (j / lados) * Math.PI * 2, c = Math.cos(g) * r, s = Math.sin(g) * r, k = i * (lados + 1) + j;
+      pos[a++] = p.x + A.x * c + B.x * s; pos[a++] = p.y + A.y * c + B.y * s; pos[a++] = p.z + A.z * c + B.z * s;
+      au[b++] = i / (n - 1); au[b++] = g;
+      if (i < n - 1 && j < lados) { idx[q++] = k; idx[q++] = k + 1; idx[q++] = k + lados + 1; idx[q++] = k + 1; idx[q++] = k + lados + 2; idx[q++] = k + lados + 1; }
     }
   }
+  // Lo mismo que computeVertexNormals, diez veces más rápido
+  const nor = new Float32Array(pos.length);
+  for (let q = 0; q < idx.length; q += 3) {
+    const a = idx[q] * 3, b = idx[q + 1] * 3, c = idx[q + 2] * 3;
+    const cx = pos[c] - pos[b], cy = pos[c + 1] - pos[b + 1], cz = pos[c + 2] - pos[b + 2], ax = pos[a] - pos[b], ay = pos[a + 1] - pos[b + 1], az = pos[a + 2] - pos[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    nor[a] += x; nor[a + 1] += y; nor[a + 2] += z; nor[b] += x; nor[b + 1] += y; nor[b + 2] += z; nor[c] += x; nor[c + 1] += y; nor[c + 2] += z;
+  }
+  for (let k = 0; k < nor.length; k += 3) { const e = 1 / (Math.sqrt(nor[k] * nor[k] + nor[k + 1] * nor[k + 1] + nor[k + 2] * nor[k + 2]) || 1); nor[k] *= e; nor[k + 1] *= e; nor[k + 2] *= e; }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.BufferAttribute(au, 2)); g.setIndex(idx);
-  g.computeVertexNormals();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.BufferAttribute(au, 2)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   // la costura comparte normal
   const N = g.attributes.normal;
   for (let i = 0; i < n; i++) {

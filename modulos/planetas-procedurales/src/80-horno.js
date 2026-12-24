@@ -36,7 +36,6 @@ class Horno {
     this.ultimo = 0;
     this.seguido = false; // ¿el paso anterior dejó trabajo para este fotograma?
     this.lecturas = [];
-    this.jubilados = new Map(); // un material de cada clase, para que three no borre su programa
     this.aviso = null; // la GPU avisa aquí de que ha acabado el paso anterior
     this.retraso = 0;
     this.flotante = !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
@@ -73,16 +72,15 @@ class Horno {
   }
 
   /**
-   * Suelta un material, pero guarda uno de cada clase: al soltar el último, three borra el programa y el siguiente
-   * planeta parecido tendría que compilarlo otra vez, con tirón.
+   * Suelta un material, salvo que sea el último que usa su programa: three lo borraría con él, y el siguiente planeta parecido
+   * tendría que compilarlo otra vez, con tirón. Ese se queda, sin sus texturas; hay uno por programa, así que no crecen.
    */
   jubila(m) {
-    const usado = (x) => !!x && (this.r.properties.get(x).programs?.size ?? 0) > 0;
-    const k = `${JSON.stringify(m.defines ?? {})}|${m.side}|${m.fragmentShader?.length}|${m.vertexShader?.length}`, v = this.jubilados.get(k);
-    if (!m.isShaderMaterial || !usado(m) || usado(v)) { m.dispose(); return; }
-    v?.dispose();
-    this.jubilados.set(k, m);
-    for (const u in m.uniforms) if (m.uniforms[u].value?.isTexture) m.uniforms[u] = { value: null };
+    const programas = m.isShaderMaterial ? this.r.properties.get(m).programs : null;
+    let ultimo = false;
+    for (const p of programas?.values() ?? []) if (p.usedTimes < 2) ultimo = true;
+    if (!ultimo) { m.dispose(); return; }
+    for (const u in m.uniforms) { const v = m.uniforms[u].value; if (v?.isTexture || v?.[0]?.isTexture) m.uniforms[u] = { value: null }; }
   }
 
   // Guarda y repone el estado del renderer alrededor de un trabajo
@@ -246,20 +244,39 @@ class Horno {
   }
 }
 
-function percentiles(datos, S, flota, oceano) {
-  const k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M;
-  const val = new Float32Array(N * 6), peso = new Float32Array(N * 6);
-  for (let f = 0; f < 6; f++) {
-    for (let i = 0; i < N; i++) {
-      const c = (i % M) * k, l = Math.floor(i / M) * k, a = datos[(f * S * S + l * S + c) * 4 + 3];
-      val[f * N + i] = flota ? a : (a / 255 - 0.5) * 3.2;
-      const x = (c + 0.5) / S * 2 - 1, y = (l + 0.5) / S * 2 - 1;
-      peso[f * N + i] = Math.pow(1 + x * x + y * y, -1.5);
-    }
+// Lo que pesa cada muestra de una cara: las de las esquinas del cubo cubren menos superficie. Es igual en las seis.
+const PESOS = new Map();
+function pesosDe(S, k, M) {
+  let P = PESOS.get(S);
+  if (!P) {
+    P = new Float32Array(M * M);
+    for (let l = 0; l < M; l++) for (let c = 0; c < M; c++) { const x = (c * k + 0.5) / S * 2 - 1, y = (l * k + 0.5) / S * 2 - 1; P[l * M + c] = Math.pow(1 + x * x + y * y, -1.5); }
+    PESOS.set(S, P);
   }
-  const idx = Array.from(val.keys()).sort((a, b) => val[a] - val[b]);
-  let total = 0; for (const p of peso) total += p;
-  const q = (f) => { let s = 0; for (const i of idx) { s += peso[i]; if (s >= f * total) return val[i]; } return val[idx[idx.length - 1]]; };
+  return P;
+}
+
+function percentiles(datos, S, flota, oceano) {
+  const k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M, total6 = N * 6, P = pesosDe(S, k, M);
+  const val = new Float32Array(total6), bits = new Uint32Array(val.buffer), clave = new Uint32Array(total6);
+  let orden = new Uint16Array(total6), otro = new Uint16Array(total6);
+  for (let f = 0, i = 0; f < 6; f++) for (let l = 0; l < M; l++) for (let c = 0; c < M; c++, i++) {
+    const a = datos[(f * S * S + l * k * S + c * k) * 4 + 3];
+    val[i] = (flota ? a : (a / 255 - 0.5) * 3.2) + 0;
+    clave[i] = bits[i] >>> 31 ? ~bits[i] : bits[i] | 0x80000000; // los bits de un decimal, puestos para que se ordenen como enteros
+    orden[i] = i;
+  }
+  // Son 24.576 alturas de una vez en el hilo de la página. Repartirlas en casillas, once bits cada vez, cuesta diez veces menos
+  // que un sort con función de comparar, y deja el mismo orden.
+  for (let d = 0; d < 33; d += 11) {
+    const casilla = new Uint32Array(2049);
+    for (let i = 0; i < total6; i++) casilla[((clave[i] >>> d) & 2047) + 1]++;
+    for (let i = 1; i < 2048; i++) casilla[i] += casilla[i - 1];
+    for (let n = 0; n < total6; n++) { const i = orden[n]; otro[casilla[(clave[i] >>> d) & 2047]++] = i; }
+    [orden, otro] = [otro, orden];
+  }
+  let total = 0; for (let i = 0; i < total6; i++) total += P[i % N];
+  const q = (f) => { let s = 0; for (let n = 0; n < total6; n++) { const i = orden[n]; s += P[i % N]; if (s >= f * total) return val[i]; } return val[orden[total6 - 1]]; };
   return new THREE.Vector4(q(0.03), q(0.5), q(0.97), oceano > 0 ? q(Math.min(0.995, oceano)) : -9);
 }
 

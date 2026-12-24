@@ -704,7 +704,9 @@ const RASGOS = {
 
 /* ---------- Frases calculadas con los datos de cada planeta ---------- */
 
-const num = (x, dec = 0) => x.toLocaleString('es-ES', { maximumFractionDigits: dec });
+// Un formateador por cada número de decimales: toLocaleString crea uno nuevo en cada llamada, y era media ficha
+const FORMATOS = {};
+const num = (x, dec = 0) => (FORMATOS[dec] ??= new Intl.NumberFormat('es-ES', { maximumFractionDigits: dec })).format(x);
 const grados = (t) => `${t < 0 ? '−' : ''}${num(Math.abs(t))}\u00a0°C`;
 const FIRMES = new Set(['rocoso', 'desertico', 'tundra', 'volcanico', 'helado', 'hierro', 'oro', 'cobre', 'diamante', 'obsidiana', 'sal', 'azufre', 'malaquita', 'ambar', 'amatista', 'opalo', 'bismuto', 'marmol']);
 /** [peso, frase]. La función devuelve algo falso si no viene a cuento. Pesan menos las que valen para casi cualquier mundo. d: lo que recibe redacta(). */
