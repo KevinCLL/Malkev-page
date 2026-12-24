@@ -1,0 +1,25 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco · sonido del traje</title></head><body><button id="oir">Oír</button><pre id="s"></pre>
+<script type="module">
+// Rinde fuera de línea cada situación del traje y mide nivel (dBFS), pico y NaN. «Oír» la reproduce de verdad.
+import { createAudio } from '/modulos/paseo-espacial/sonido.js';
+const GUION = [ // [nombre, segundos, estado, avisos]
+  ['vaciando la esclusa', 5, u => ({ pressure: 1 - Math.min(1, u * 1.1), exertion: 0.2 }), ['cerrojo']],
+  ['compuerta', 2.5, () => ({ pressure: 0 }), ['escotilla']],
+  ['flotando', 5, () => ({ pressure: 0, exertion: 0.1 }), []],
+  ['propulsores', 3, u => ({ pressure: 0, thrust: u < 0.8 ? 1 : 0, exertion: 0.6 }), []],
+  ['soldando', 4, () => ({ pressure: 0, welding: 0.75, exertion: 0.3 }), []],
+  ['recogiendo cable', 3, () => ({ pressure: 0, reeling: 1 }), []],
+  ['cable tenso', 3, () => ({ pressure: 0, tension: 0.95 }), []],
+  ['avisos', 7, () => ({ pressure: 0 }), ['radio', 'agarre', 'golpe', 'alarma', 'completado', 'ok', 'error']],
+];
+const HZ = 44100, PASO = 1 / 50, total = GUION.reduce((a, g) => a + g[1], 0);
+const ac = new OfflineAudioContext(1, Math.ceil(total * HZ), HZ), audio = createAudio({ context: ac, destination: ac.destination, opts: { musica: new URLSearchParams(location.search).has('musica') } });
+let t0 = 0; const tramos = GUION.map(([n, d, f, avisos]) => { const a = { n, a: t0, b: t0 + d, f, avisos }; t0 += d; return a; });
+for (let k = 1, t = PASO; t < total - PASO; t = ++k * PASO) { const tt = t; ac.suspend(tt).then(() => { const g = tramos.find(g => tt < g.b), u = (tt - g.a) / (g.b - g.a); audio.update(PASO, { thrust: 0, exertion: 0.2, oxygen: 1, pressure: 0, welding: 0, reeling: 0, tension: 0, ...g.f(u) }); g.avisos.forEach((c, i) => { const q = g.a + 0.1 + i; if (tt >= q && tt - PASO < q) audio.cue(c); }); ac.resume(); }); }
+const buf = await ac.startRendering(), d = buf.getChannelData(0), out = [];
+const db = x => (x > 0 ? (20 * Math.log10(x)).toFixed(1) : '-inf');
+for (const g of tramos) { const paso = g.avisos.length > 1 ? 1 : g.b - g.a; for (let a = g.a, i = 0; a < g.b - 0.01; a += paso, i++) { let s = 0, p = 0, nan = 0, cz = 0; const i0 = Math.floor(a * HZ), i1 = Math.floor((a + paso) * HZ); for (let k = i0; k < i1; k++) { const x = d[k]; if (x !== x) nan++; s += x * x; p = Math.max(p, Math.abs(x)); if (k > i0 && (x > 0) !== (d[k - 1] > 0)) cz++; } out.push(`${(g.n + (paso < g.b - g.a ? ' · ' + g.avisos[i] : '')).padEnd(24)} rms ${db(Math.sqrt(s / (i1 - i0))).padStart(6)}  pico ${db(p).padStart(6)}  brillo ${Math.round(cz / 2 / paso)} Hz${nan ? '  NaN ' + nan : ''}`); } }
+document.getElementById('s').textContent = window.__informe = out.join('\n'); window.__muestras = d;
+document.getElementById('oir').onclick = () => { const c = new AudioContext(), s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(); };
+window.__listo = true;
+</script></body></html>

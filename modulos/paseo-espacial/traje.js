@@ -63,12 +63,12 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const pul = (k, extra) => ({ onPress: () => { toque[k] = true; extra?.(); }, onRelease: () => { toque[k] = false; } });
   const botones = () => [
     { id: 'pe-usar', label: 'Usar', ...pul('usa', () => { pulsado = true; }) }, { id: 'pe-agarrar', label: 'Agarrar', onPress: () => asidero(), onRelease() {} }, { id: 'pe-subir', label: 'Subir', ...pul('sube') }, { id: 'pe-bajar', label: 'Bajar', ...pul('baja') },
-    { id: 'pe-frenar', label: 'Frenar', ...pul('frena') }, { id: 'pe-cable', label: 'Cable', ...pul('cable') }, { id: 'pe-camara', label: 'Cámara', onPress: () => eva.setView(state.view === 'casco' ? 'exterior' : 'casco'), onRelease() {} },
+    { id: 'pe-frenar', label: 'Frenar', ...pul('frena') }, { id: 'pe-cable', label: 'Cable', ...pul('cable') },
   ];
   const oyentesTactil = { onMove: (x, y) => { toque.mx = x; toque.my = y; }, onLook: (dy, dp) => { mirada.dx -= dy / sens; mirada.dy -= dp / sens; } };
   if (opts.movil !== false) {
     if (opts.movil && typeof opts.movil === 'object' && opts.movil.setButtons) { movil = opts.movil; movil.setButtons(botones()); }
-    else if (esTactil) import(new URL('../controles-moviles/controles-moviles.js', import.meta.url).href).then(m => { if (disposed) return; movil = m.init(dom, { ...oyentesTactil, buttons: botones(), zIndex: 20 }); movilPropio = true; }).catch(() => { input.touch = false; });
+    else if (esTactil) import(new URL('../controles-moviles/controles-moviles.js', import.meta.url).href).then(m => { if (disposed) return; movil = m.init(dom, { ...oyentesTactil, buttons: botones(), zIndex: 20 }); movilPropio = true; document.querySelector('.cm-btn[data-id="pe-usar"]')?.closest('.cm-root')?.classList.add('pe-cm'); }).catch(() => { input.touch = false; });
   }
 
   function leerEntrada(dt) {

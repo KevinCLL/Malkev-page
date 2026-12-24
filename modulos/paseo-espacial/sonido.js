@@ -4,7 +4,7 @@
 //   audio.update(dt, { thrust, exertion, oxygen, pressure (1 aire … 0 vacío), welding, reeling, tension })
 //   audio.cue('radio'|'clic'|'agarre'|'golpe'|'alarma'|'completado'|'cerrojo'|'escotilla'|'error'|'ok', { gain, fuerza })
 //   audio.resume() (tras un gesto) · audio.setMuted(b) · audio.dispose()
-// opts: { volumen (≤ 0,6; 0,5 por defecto), muted }
+// opts: { volumen (≤ 0,6; 0,5 por defecto), muted, musica (acordes lentos de fondo; por defecto solo si el sonido es propio: en la nave la pone audio-nave) }
 // Capas continuas creadas UNA vez (respiración, ventilador, propulsores, soldadura, motor del cable, crujido del cable,
 // silbido de la esclusa y ambiente con aire); en cada frame solo se modulan parámetros. Lo exterior pasa por un bus
 // cuyo paso bajo y ganancia dependen de la presión: en el vacío solo se oye lo que llega a través del traje.
@@ -65,7 +65,7 @@ export function createAudio({ context = null, destination = null, opts = {} } = 
     G.master = gainN(0);
     G.comp = ctx.createDynamicsCompressor();
     G.comp.threshold.value = -20; G.comp.knee.value = 14; G.comp.ratio.value = 3; G.comp.attack.value = 0.012; G.comp.release.value = 0.3;
-    chain(G.master, G.comp, out);
+    G.post = gainN(1.9); chain(G.master, G.comp, G.post, out);
 
     // bus del casco: resonancia corta del casco + paso bajo
     G.suit = gainN(1);
@@ -150,8 +150,32 @@ export function createAudio({ context = null, destination = null, opts = {} } = 
     G.humO = osc('sine', 50); G.humO2 = osc('sine', 100.4);
     chain(G.humO, gainN(0.010), G.ambG); chain(G.humO2, gainN(0.005), G.ambG);
 
+    if (opts.musica ?? own) musica();
     G.master.gain.setTargetAtTime(muted ? 0 : vol, now(), 0.6);
     applyPressure(prev.pressure, true);
+  }
+
+  // ---------------------------------------------------------------- música: acordes que respiran y alguna campana lejana, con mucha sala
+  const ACORDES = [[73.42, 110, 185, 277.18, 329.63], [61.74, 92.5, 146.83, 220, 329.63], [49, 73.42, 123.47, 185, 277.18], [55, 82.41, 123.47, 185, 293.66]];   // re maj9 · si m11 · sol maj7 · la 6sus
+  const CAMPANAS = [587.33, 659.25, 739.99, 880, 1108.73, 1174.66];
+  function musica() {
+    const sr = ctx.sampleRate, n = Math.floor(sr * 4.5), ir = ctx.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { const u = i / n, a = 0.55 * Math.exp(-u * 3.2) + 0.03; y += ((Math.random() * 2 - 1) - y) * a; d[i] = y * Math.exp(-u * 5.2) * Math.min(1, i / (sr * 0.02)); } }
+    G.sala = ctx.createConvolver(); G.sala.buffer = ir; G.mus = gainN(0); G.musLP = filt('lowpass', 1500, 0.4);
+    G.musLP.connect(G.sala); chain(G.musLP, gainN(0.35), G.mus); G.sala.connect(G.mus); G.mus.connect(G.master);
+    G.mus.gain.setTargetAtTime(0.62, now(), 3); st.mus = { t: now() + 0.5, k: 0, camp: now() + 14 };
+  }
+  function tocar() {
+    const m = st.mus, t = now(); if (!m) return;
+    if (t > m.t - 1) {
+      const t0 = Math.max(t, m.t), dur = 17; m.t = t0 + dur - 5;
+      ACORDES[m.k++ % ACORDES.length].forEach((f, i) => { for (const [tipo, des, g] of [['sine', -3, 0.030], ['triangle', 4, 0.011]]) {
+        const o = ctx.createOscillator(), e = ctx.createGain(), pk = g * (i === 0 ? 1.25 : 1) * (0.85 + Math.random() * 0.3); o.type = tipo; o.frequency.value = f; o.detune.value = des + Math.random() * 2;
+        e.gain.setValueAtTime(0.0001, t0); e.gain.linearRampToValueAtTime(pk, t0 + 5 + i * 0.5); e.gain.setValueAtTime(pk, t0 + dur - 6); e.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(e); e.connect(G.musLP); o.start(t0); o.stop(t0 + dur + 0.1); o.onended = () => { o.disconnect(); e.disconnect(); };
+      } });
+    }
+    if (t > m.camp) { m.camp = t + 7 + Math.random() * 11; const f = CAMPANAS[Math.floor(Math.random() * CAMPANAS.length)]; tone(f, t + 0.02, 3.4, { gain: 0.012, attack: 0.02, dest: G.musLP }); tone(f * 2.001, t + 0.02, 1.8, { gain: 0.003, attack: 0.02, dest: G.musLP }); }
   }
 
   function applyPressure(p, instant) {
@@ -199,7 +223,7 @@ export function createAudio({ context = null, destination = null, opts = {} } = 
     const t = now();
     dt = Math.max(1e-3, Math.min(0.1, dt || 1 / 60));
 
-    breathe(exertion, oxygen);
+    breathe(exertion, oxygen); tocar();
     target(G.fanO.frequency, 'fanF', 96 + 12 * exertion, 1.5, 0.01);
 
     // propulsores

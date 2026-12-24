@@ -4,7 +4,7 @@
 //   hud.update(dt, { eva: eva.state, tasks, camera, markers, ubicacion })
 //   hud.message(texto, { de, ms }) · hud.toast(texto) · hud.toggleHelp() · hud.setHelp(b)
 //   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.dispose()
-// opts: { onRequestLock(), touch: 'auto' | true | false, ubicacion }
+// opts: { onRequestLock(), onToggle('asistencia' | 'linterna' | 'camara'), touch: 'auto' | true | false, ubicacion }
 // Todo el DOM cuelga de un solo nodo .pe-root (prefijo pe-) con su <style> dentro. Sin requestAnimationFrame propio:
 // lo que se anima en JS avanza en update(dt); lo demás son transiciones CSS.
 
@@ -81,10 +81,14 @@ const CSS = `
 .pe-exit:hover{background:rgba(130,90,230,.36);border-color:rgba(196,172,255,.4);box-shadow:0 0 26px rgba(150,110,255,.35)}
 .pe-exit:focus-visible,.pe-tasks-h:focus-visible,.pe-help-x:focus-visible,.pe-lockc:focus-visible{outline:1px solid var(--pe-cyan);outline-offset:3px}
 .pe-modes{position:absolute;top:calc(var(--pe-t) + 52px);right:var(--pe-r);display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding-right:4px}
-.pe-chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--pe-data);font-size:10px;letter-spacing:.12em;color:rgba(190,180,220,.72);white-space:nowrap;transition:color .3s,opacity .3s}
+.pe-tog,.pe-est{display:contents}
+.pe-chip{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;gap:8px;font-family:var(--pe-data);font-size:10px;letter-spacing:.12em;color:rgba(190,180,220,.72);white-space:nowrap;transition:color .3s,opacity .3s}
 .pe-chip i{order:3;width:7px;height:7px;border-radius:50%;border:1px solid currentColor;transition:background .3s,box-shadow .3s}
 .pe-chip kbd,.pe-guia kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:4px;border:1px solid rgba(196,172,255,.38);background:rgba(16,9,34,.45);font:500 10px/1 var(--pe-data);letter-spacing:0;color:var(--pe-ink)}
+.pe-chip em{font-style:normal}
 .pe-touch .pe-chip kbd{display:none}
+.pe-root:not(.pe-touch) .pe-solo-t{display:none}
+.pe-est .pe-chip{cursor:inherit}
 .pe-chip.pe-on{color:var(--pe-ink)}
 .pe-chip.pe-on i{background:var(--pe-lilac);border-color:var(--pe-lilac);box-shadow:0 0 8px var(--pe-lilac)}
 .pe-chip.pe-cy.pe-on i{background:var(--pe-cyan);border-color:var(--pe-cyan);box-shadow:0 0 8px var(--pe-cyan)}
@@ -370,6 +374,78 @@ const CSS = `
 .pe-short .pe-help h2{font-size:15px;margin-bottom:10px}
 .pe-short .pe-help dl{gap:4px 12px}
 .pe-short .pe-help dd{font-size:12.5px}
+/* ---------- táctil: racimo para el pulgar derecho, píldoras arriba y sitio para las dos manos ---------- */
+.pe-cm{--cm-color:rgba(196,172,255,.42);--cm-fill:rgba(20,12,44,.34)}
+.pe-cm .cm-knob{background:radial-gradient(circle at 35% 30%,#efe9ff,var(--accent,#b59bff) 58%,#5d44b8);box-shadow:0 0 16px rgba(150,110,255,.45)}
+.pe-cm .cm-btns{display:grid;grid-template-areas:"cable subir" "frenar bajar" "agarrar usar";gap:9px 10px;align-items:end;justify-items:end;
+  right:calc(env(safe-area-inset-right,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+.pe-cm .cm-btn{display:grid;place-items:center;align-content:center;gap:4px;width:62px;min-width:0;height:52px;padding:0;border-radius:17px;border:1px solid rgba(196,172,255,.32);
+  background:linear-gradient(180deg,rgba(30,18,64,.66),rgba(11,6,28,.62));color:#e9e2ff;font:500 9px/1 var(--f-mono,"JetBrains Mono",ui-monospace,Menlo,monospace);letter-spacing:.05em;
+  -webkit-backdrop-filter:none;backdrop-filter:none;transition:background .15s,border-color .3s,box-shadow .3s}
+.pe-cm .cm-btn::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--pe-ic) center/contain no-repeat;mask:var(--pe-ic) center/contain no-repeat}
+.pe-cm .cm-btn[data-id="pe-usar"]{grid-area:usar;width:74px;height:74px;border-radius:50%;font-size:10px;border-color:rgba(196,172,255,.55);--pe-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.6 6.4a4.2 4.2 0 0 0-5.4 5.4L3.8 17.2a2 2 0 0 0 3 3l5.4-5.4a4.2 4.2 0 0 0 5.4-5.4l-2.7 2.7-2.6-.6-.6-2.6z'/%3E%3C/svg%3E")}
+.pe-cm .cm-btn[data-id="pe-usar"]::before{width:26px;height:26px}
+.pe-cm .cm-btn[data-id="pe-agarrar"]{grid-area:agarrar;--pe-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h4M17 7h4M5 7v6a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4V7'/%3E%3C/svg%3E")}
+.pe-cm .cm-btn[data-id="pe-subir"]{grid-area:subir;--pe-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E")}
+.pe-cm .cm-btn[data-id="pe-bajar"]{grid-area:bajar;--pe-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v15M5.5 12.5 12 19l6.5-6.5'/%3E%3C/svg%3E")}
+.pe-cm .cm-btn[data-id="pe-frenar"]{grid-area:frenar;--pe-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.3 3.5h7.4l4.8 4.8v7.4l-4.8 4.8H8.3l-4.8-4.8V8.3zM8.5 12h7'/%3E%3C/svg%3E")}
+.pe-cm .cm-btn[data-id="pe-cable"]{grid-area:cable;--pe-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3.5h5a4.5 4.5 0 0 1 4.500 4.500v8a4.500 4.500 0 0 1-9 0v-5M9.500 11 6.500 5.500'/%3E%3C/svg%3E")}
+.pe-cm .cm-btn.pe-lista{border-color:var(--glow,#7fd6ff);box-shadow:0 0 22px rgba(127,214,255,.38),inset 0 0 14px rgba(127,214,255,.16)}
+.pe-cm .cm-btn.down{background:linear-gradient(180deg,rgba(181,155,255,.86),rgba(130,96,224,.82));color:#160c33;border-color:transparent}
+.pe-cm.pe-cm-off{opacity:0;visibility:hidden}
+
+.pe-touch .pe-tog .pe-chip{position:relative;gap:7px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--pe-edge);background:rgba(16,9,34,.60);color:var(--pe-dim)}
+.pe-touch .pe-tog .pe-chip::after{content:"";position:absolute;inset:-6px -3px}
+.pe-touch .pe-tog .pe-chip.pe-on{color:var(--pe-ink);border-color:rgba(196,172,255,.36)}
+.pe-touch .pe-tog .pe-chip:active{background:rgba(130,90,230,.40)}
+.pe-touch .pe-tog [data-k="mCam"]:not(.pe-ext) i{background:none;border-color:currentColor;box-shadow:none}
+.pe-touch.pe-narrow .pe-chip em,.pe-touch.pe-short .pe-chip em{display:none}
+.pe-touch .pe-guia{left:calc(var(--pe-l) + 4px);right:auto;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 154px);transform:none;flex-direction:column;align-items:flex-start;gap:3px;max-width:205px;padding:4px 10px;font-size:12px}
+.pe-touch .pe-guia.pe-gone{transform:translateY(8px)}
+/* la lista de tareas se despliega sobre su botón, centrada entre las dos manos */
+.pe-touch .pe-tasks{left:50%;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);transform:translateX(-50%);width:246px;padding:0 4px}
+.pe-touch .pe-tasks::after{display:none}
+.pe-touch .pe-tasks-h{min-height:40px}
+.pe-touch .pe-tasks ol{position:absolute;left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 28px));bottom:calc(100% + 6px);padding:12px 14px;border-radius:14px;max-height:44vh;overflow:auto;
+  background:linear-gradient(180deg,rgba(24,14,52,.94),rgba(11,6,28,.92));border:1px solid var(--pe-edge);z-index:3}
+.pe-touch .pe-tasks.pe-closed ol{padding-top:0;padding-bottom:0;border-color:transparent;pointer-events:none}
+.pe-touch.pe-narrow .pe-title,.pe-touch.pe-short .pe-title{display:none}
+/* vertical */
+.pe-touch.pe-narrow .pe-panel{top:calc(var(--pe-t) + 46px)}
+.pe-touch.pe-narrow .pe-modes{top:calc(var(--pe-t) + 191px);left:0;right:0;display:block;padding:0}
+.pe-touch.pe-narrow .pe-tog{display:flex;justify-content:center;gap:6px}
+.pe-touch.pe-narrow .pe-est{display:flex;justify-content:flex-end;align-items:center;gap:12px;height:40px;margin:6px calc(var(--pe-r) + 2px) 0 0}
+.pe-root.pe-touch.pe-narrow .pe-tasks{display:block;top:calc(var(--pe-t) + 229px);bottom:auto;left:calc(var(--pe-l) - 4px);transform:none;width:214px;min-width:0;padding:0 4px}
+.pe-root.pe-touch.pe-narrow .pe-tasks ol{left:0;transform:none;top:calc(100% + 4px);bottom:auto}
+.pe-touch.pe-narrow .pe-top{top:calc(var(--pe-t) + 274px)}
+.pe-touch.pe-narrow .pe-prompt{top:calc(50% + 26px)}
+.pe-touch.pe-narrow .pe-sub{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 226px);left:var(--pe-l);right:var(--pe-r);justify-content:center}
+.pe-touch.pe-narrow .pe-sub-in{align-items:center}
+.pe-touch.pe-narrow .pe-sub-t{text-align:center}
+/* apaisado */
+.pe-touch.pe-short .pe-modes{top:var(--pe-t);left:0;right:0;align-items:center;gap:7px;padding:0}
+.pe-touch.pe-short .pe-tog{display:flex;gap:6px}
+.pe-touch.pe-short .pe-est{display:flex;gap:14px}
+.pe-touch.pe-short .pe-life,.pe-touch.pe-short .pe-nav{top:calc(var(--pe-t) + 38px)}
+.pe-touch.pe-short .pe-top{top:calc(var(--pe-t) + 60px)}
+.pe-touch.pe-short .pe-sub{bottom:calc(env(safe-area-inset-bottom,0px) + 50px);width:min(500px,calc(100% - 2 * 184px))}
+.pe-touch.pe-short .pe-prompt{top:calc(50% + 30px)}
+.pe-touch.pe-short .pe-att{width:34px;height:34px}
+.pe-touch.pe-short .pe-nav .pe-o2-s{gap:1px}
+.pe-touch.pe-short .pe-nav .pe-o2-s .pe-lbl{display:none}
+@media (max-width:720px){.pe-touch.pe-short .pe-tog{gap:4px}.pe-touch.pe-short .pe-tog .pe-chip{padding:0 8px;letter-spacing:.03em}}
+@media (max-height:372px){.pe-touch.pe-short .pe-tens{display:none}}
+@media (max-height:500px){.pe-cm .cm-btns{gap:8px 9px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}.pe-cm .cm-btn{height:48px}.pe-cm .cm-btn[data-id="pe-usar"]{width:70px;height:70px}}
+/* acción y radio, más ceñidas */
+.pe-touch .pe-prompt{width:max-content;padding:4px 16px 4px 4px;gap:10px}
+.pe-touch .pe-prompt-t{white-space:nowrap;font-size:13.5px}
+.pe-touch .pe-cap{height:34px;border-radius:17px}
+.pe-touch.pe-narrow .pe-sub-in,.pe-touch.pe-short .pe-sub-in{padding:5px 14px 6px;gap:4px}
+@media (max-height:740px){.pe-touch.pe-narrow .pe-prompt{top:calc(50% + 18px)}.pe-touch.pe-narrow .pe-sub-t{font-size:13px}.pe-touch.pe-narrow .pe-sub{bottom:calc(env(safe-area-inset-bottom,0px) + 218px)}}
+/* tableta */
+.pe-touch.pe-mid .pe-tog,.pe-touch:not(.pe-mid):not(.pe-narrow):not(.pe-short) .pe-tog{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.pe-touch:not(.pe-narrow):not(.pe-short) .pe-sub{bottom:calc(env(safe-area-inset-bottom,0px) + 62px)}
+.pe-touch:not(.pe-narrow):not(.pe-short) .pe-prompt{bottom:auto;top:calc(50% + 44px)}
 /* encendido del visor */
 @keyframes pe-enc{0%{opacity:0}9%{opacity:.75}14%{opacity:.08}24%{opacity:.8}30%{opacity:.35}46%,100%{opacity:1}}
 .pe-boot .pe-brand,.pe-boot .pe-modes,.pe-boot .pe-panel,.pe-boot .pe-tasks{animation:pe-enc 1.5s linear both}
@@ -386,7 +462,7 @@ const HELP_KB = [
 ];
 const HELP_TOUCH = [
   ['Joystick', 'Desplazarse'], ['Arrastrar', 'Mirar alrededor'], ['Subir Bajar', 'Subir · bajar'], ['Usar', 'Mantener: usar, soldar'],
-  ['Agarrar', 'Agarrar o soltar un asidero'], ['Frenar', 'Frenar'], ['Cable', 'Mantener: recoger cable'], ['Cámara', 'Casco o exterior'],
+  ['Agarrar', 'Agarrar o soltar un asidero'], ['Frenar', 'Frenar'], ['Cable', 'Mantener: recoger cable'], ['Asistencia', 'Vuelo asistido, sí o no'], ['Linterna', 'Encender o apagar'], ['Cámara', 'Casco o exterior'],
 ];
 
 function helpHTML() {
@@ -431,14 +507,18 @@ const HTML = `
   </header>
   <button class="pe-exit pe-glass" type="button" data-k="exit" title="Volver a la nave (Esc)">⟵ Volver a la nave</button>
   <div class="pe-modes" data-k="modes">
-    <span class="pe-chip" data-k="mAssist"><i></i><kbd>T</kbd>ASISTENCIA</span>
-    <span class="pe-chip" data-k="mLamp"><i></i><kbd>L</kbd>LINTERNA</span>
-    <span class="pe-chip pe-on" data-k="mCam"><i></i><kbd>V</kbd><span>CÁMARA · CASCO</span></span>
+    <div class="pe-tog">
+    <button class="pe-chip" type="button" tabindex="-1" data-k="mAssist"><i></i><kbd>T</kbd>ASISTENCIA</button>
+    <button class="pe-chip" type="button" tabindex="-1" data-k="mLamp"><i></i><kbd>L</kbd>LINTERNA</button>
+    <button class="pe-chip pe-on" type="button" tabindex="-1" data-k="mCam"><i></i><kbd>V</kbd><span>CÁMARA<em data-k="mCamV"> · CASCO</em></span></button>
+    <button class="pe-chip pe-solo-t" type="button" tabindex="-1" data-k="mHelp">AYUDA</button>
+    </div><div class="pe-est">
     <span class="pe-chip pe-cy pe-on" data-k="mVis" hidden><i></i>FILTRO DE SOLDADURA</span>
     <span class="pe-chip pe-cy pe-on" data-k="mGrab" hidden><i></i>AGARRADO</span>
     <span class="pe-chip pe-cy pe-on" data-k="mBrake" hidden><i></i>FRENANDO</span>
     <span class="pe-chip pe-cy pe-on" data-k="mReel" hidden><i></i>RECOGIENDO CABLE</span>
     <span class="pe-chip pe-on" data-k="mCarry" hidden><i></i><span></span></span>
+    </div>
   </div>
 
   <section class="pe-panel pe-proy pe-izq pe-life" aria-label="Soporte vital">
@@ -647,6 +727,10 @@ export function createHUD({ container, opts = {} } = {}) {
   const onLockClick = e => { e.stopPropagation(); opts.onRequestLock?.(); };
   N.lockc.addEventListener('click', onLockClick);
   if (!opts.onRequestLock) N.lock.classList.add('pe-pass');
+  // conmutadores (en táctil son la única forma de encender la linterna o quitar la asistencia)
+  const togs = [[N.mAssist, 'asistencia'], [N.mLamp, 'linterna'], [N.mCam, 'camara'], [N.mHelp, 'ayuda']];
+  const onTog = e => { const t = togs.find(([n]) => n === e.currentTarget); e.currentTarget.blur(); if (!t) return; if (t[1] === 'ayuda') toggleHelp(); else opts.onToggle?.(t[1]); };
+  for (const [n] of togs) n.addEventListener('click', onTog);
 
   // ---------------- tareas
   let tasksSig = '';
@@ -828,11 +912,12 @@ export function createHUD({ container, opts = {} } = {}) {
   }
 
   // ---------------- acción contextual
-  let lastPromptKey = null;
+  let lastPromptKey = null, bUsar = null;
   function updatePrompt(pr) {
     const on = !!(pr && pr.texto);
     setC(N.prompt, 'pe-gone', !on);
     setC(N.ret, 'pe-act', on);
+    if (touch) { if (!bUsar?.isConnected) bUsar = document.querySelector('.pe-cm .cm-btn[data-id="pe-usar"]'); if (bUsar) setC(bUsar, 'pe-lista', on); }
     if (!on) return;
     const key = pr.texto + '|' + (pr.tecla || '') + '|' + touch;
     if (key !== lastPromptKey) {
@@ -876,6 +961,7 @@ export function createHUD({ container, opts = {} } = {}) {
     helpOn = !!b;
     N.help.classList.toggle('pe-gone', !helpOn);
     N.help.setAttribute('aria-hidden', String(!helpOn));
+    if (touch) document.querySelector('.cm-root.pe-cm')?.classList.toggle('pe-cm-off', helpOn);
     updLock();
   }
   function toggleHelp() { setHelp(!helpOn); return helpOn; }
@@ -972,7 +1058,7 @@ export function createHUD({ container, opts = {} } = {}) {
     // modos
     setC(N.mAssist, 'pe-on', eva.assist !== false);
     setC(N.mLamp, 'pe-on', !!eva.lamp);
-    setT(N.mCam.lastChild, eva.view === 'exterior' ? 'CÁMARA · EXTERIOR' : 'CÁMARA · CASCO');
+    setT(N.mCamV, eva.view === 'exterior' ? ' · EXTERIOR' : ' · CASCO'); setC(N.mCam, 'pe-ext', eva.view === 'exterior');
     setH(N.mGrab, !eva.grab);
     setH(N.mBrake, !eva.braking);
     setH(N.mReel, !eva.reeling);
@@ -1053,6 +1139,7 @@ export function createHUD({ container, opts = {} } = {}) {
     N.tasksH.removeEventListener('click', onTasksClick);
     N.helpx.removeEventListener('click', onHelpX);
     N.lockc.removeEventListener('click', onLockClick);
+    for (const [n] of togs) n.removeEventListener('click', onTog);
     for (const t of timers) clearTimeout(t); timers.clear();
     if (fadeResolve) { fadeResolve(); fadeResolve = null; }
     exitFns.clear(); marks.clear(); queue.length = 0; toasts.length = 0; cur = null;

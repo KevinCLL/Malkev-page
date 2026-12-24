@@ -74,8 +74,8 @@ class Paseo {
     this.eva.teleport(h.inside.clone(), h.center.clone());
     this.listo = false;
     this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad, listo: () => this.listo } });
-    this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch: !!this.eva.input?.touch } });
-    this.audio = createAudio({ context: opts.audio?.context, destination: opts.audio?.destination, opts: {} });
+    this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch: !!this.eva.input?.touch, onToggle: k => this._conmutar(k) } });
+    this.audio = createAudio({ context: opts.audio?.context, destination: opts.audio?.destination, opts: { muted: opts.audio?.muted, musica: opts.audio?.musica } });
     this.ready = this.env.ready.catch(() => false).then(v => { this.listo = true; return v; });
 
     // ---------- avisos entre piezas
@@ -90,7 +90,7 @@ class Paseo {
     offs.push(this.eva.on('limite', () => this.audio.cue('alarma')));
     offs.push(this.eva.on('cable', d => { this.audio.cue('clic'); if (this.tasks.phase === 'fuera') this.hud.message(d?.enganchado ? 'Cable de seguridad enganchado a la anilla.' : 'Cable de seguridad suelto.', { de: 'Traje', ms: 3200 }); }));
     offs.push(this.eva.on('sinAsidero', () => this.hud.message('No hay ningún asidero al alcance. Acércate a una barra amarilla.', { de: 'Traje', ms: 3200 })));
-    offs.push(this.eva.on('sinPropulsor', () => this.hud.message('Propulsor agotado. Muévete por los asideros o recoge el cable con R.', { de: 'Traje' })));
+    offs.push(this.eva.on('sinPropulsor', () => this.hud.message('Propulsor agotado. Muévete por los asideros o recoge el cable con ' + (this.eva.input?.touch ? '«Cable».' : 'R.'), { de: 'Traje' })));
     offs.push(this.eva.on('oxigenoBajo', () => { this.audio.cue('alarma'); this.hud.message('Oxígeno por debajo del 15 %. Vuelve a la esclusa.', { de: 'Traje' }); }));
     this.hud.onExit(() => this.salir());
 
@@ -111,8 +111,15 @@ class Paseo {
     this.tasks.startExit();
   }
 
+  /** Conmutadores del visor (con ratón o con el dedo; en teclado los lleva traje.js). */
+  _conmutar(k) {
+    const e = this.eva, s = e.state;
+    if (k === 'linterna') e.setLamp(!s.lamp); else if (k === 'camara') e.setView(s.view === 'casco' ? 'exterior' : 'casco'); else s.assist = !s.assist;
+    this.audio.cue('clic');
+  }
+
   _capturado() { return document.pointerLockElement === this.renderer.domElement; }
-  capturar() { if (!this.eva.input?.touch) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); }
+  capturar() { this.audio.resume?.(); if (!this.eva.input?.touch) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); }
 
   /** Vuelta rápida (botón «Volver a la nave» o Esc): cierra, presuriza y avisa. */
   salir() { if (!this.terminado) this.tasks.requestReturn(); }
