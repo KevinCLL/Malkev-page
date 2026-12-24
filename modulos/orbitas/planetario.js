@@ -12,7 +12,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { Holograma, COLOR, rgb } from './holograma.js';
+import { Holograma, COLOR, RUIDO_BASE, rgb } from './holograma.js';
 import { NIVELES_TIEMPO, diasDesdeFecha, fechaDesdeDias, textoDuracion, TAU, clamp, makeRng, norm, sub } from './orbitas.js';
 
 const UA_KM = 149597870.7, MASA_TIERRA = 3.0034896149157645e-6;
@@ -60,7 +60,7 @@ function enPuente(padre, sim, { radio = 0.72, inclinacion = 0.34, calidad = 'med
   const rejilla = holo.crearRejilla(1, 0.42); rejilla.scale.setScalar(radio * 1.12); giro.add(rejilla);
   // Haz del proyector y motas de polvo que flotan en él. El clamp hace falta: con multimuestreo vU.y pasa de 1 en el borde y pow de un negativo es NaN en Windows
   const cono = new THREE.CylinderGeometry(radio * 1.1, radio * 0.42, 0.62, 48, 1, true); cono.translate(0, -0.33, 0);
-  const haz = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
+  const haz = new THREE.ShaderMaterial({ name: 'orbitas:haz', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'uniform float uT; varying vec2 vU; void main(){ float r=.75+.25*sin(vU.x*188.5+uT*.4)*sin(vU.x*69.1-uT*.23), k=pow(clamp(1.-vU.y,0.,1.),1.6)*r; gl_FragColor=vec4(vec3(.42,.3,1.)*k*.2,1.); \n#include <colorspace_fragment>\n }' });
   const rng = makeRng('polvo'), n = calidad === 'baja' ? 60 : 160, pos = new Float32Array(3 * n), motas = [];
@@ -155,7 +155,7 @@ const CSS = `
 .mkor .mo{position:absolute;z-index:4;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));display:flex;background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:3px}.mkor .mo button{border-color:transparent;padding:8px 13px}
 .mkor .vi{left:50%;top:calc(18px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:10px 18px;border-radius:16px;min-width:300px;text-align:center;font-size:13.5px}
 .mkor .vi b{color:var(--am);font-weight:600}.mkor .vi .ba{height:3px;border-radius:9px;background:rgba(255,194,122,.18);margin-top:8px;overflow:hidden}.mkor .vi .ba i{display:block;height:100%;background:var(--am);transform-origin:0 50%}
-.mkor .cl{left:max(20px,env(safe-area-inset-left,0px));top:calc(112px + env(safe-area-inset-top,0px));width:268px;padding:12px}.mkor .cl canvas{width:100%;aspect-ratio:1;border-radius:9px;display:block}.mkor .cl p{margin:10px 2px;font-size:13px;color:var(--mu)}.mkor .cl b{display:block;color:var(--tx);font:600 14.5px/1.3 var(--fb)}.mkor .cl button{width:100%}.mkor.mirando .ls,.mkor.mirando .fi,.mkor.mirando .vi{display:none!important}
+.mkor .cl{left:max(20px,env(safe-area-inset-left,0px));top:calc(112px + env(safe-area-inset-top,0px));width:min(268px,calc(100vh - 306px));padding:12px}.mkor .cl canvas{width:100%;aspect-ratio:1;border-radius:9px;display:block}.mkor .cl p{margin:10px 2px;font-size:13px;color:var(--mu)}.mkor .cl b{display:block;color:var(--tx);font:600 14.5px/1.3 var(--fb)}.mkor .cl button{width:100%}.mkor.mirando .ls,.mkor.mirando .fi,.mkor.mirando .vi{display:none!important}
 .mkor .ns{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}.mkor .ns span{position:absolute;left:0;top:0;white-space:nowrap;font:500 12px/1 var(--fb);letter-spacing:.02em;color:#cfc3f5;text-shadow:0 0 5px #05030c,0 0 2px #05030c,0 0 10px #05030c;will-change:transform;transition:opacity .25s;opacity:0}
 .mkor .ns .es{color:#ffe2b8;font-weight:600;font-size:13px}.mkor .ns .lu{font-size:11px;color:#a99cd6}.mkor .ns .na{color:var(--am);font-weight:600}.mkor .ns .de{color:var(--me);font-weight:600}.mkor .ns .el{color:var(--gl);font-weight:600}.mkor .ns .lg{color:var(--gl);font:600 11px var(--fm)}
 .mkor .to{position:absolute;z-index:8;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:9px 18px;font-size:13.5px;opacity:0;transition:.35s;pointer-events:none;text-align:center;max-width:calc(100vw - 32px)}.mkor .to.on{opacity:1;transform:translate(-50%,0)}
@@ -625,9 +625,9 @@ function haloRedondo(pase, corte = 2.3) {
 
 /** Cielo profundo: nebulosa tenue y estrellas. */
 function crearFondo() {
-  const g = new THREE.Group(), u = { uT: { value: 0 } }, esf = new THREE.SphereGeometry(900, 40, 24), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uT; varying vec3 vP; float h(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); } float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
-      float f(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*n(p); p=p*2.1+4.; a*=.5; } return s; }
+  const g = new THREE.Group(), u = { uT: { value: 0 } }, esf = new THREE.SphereGeometry(900, 40, 24), m = new THREE.ShaderMaterial({ name: 'orbitas:cielo', side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform float uT; varying vec3 vP; ${RUIDO_BASE}
+      float f(vec3 p){ float a=.5,s=0.; for(int i=uCero;i<4;i++){ s+=a*ruido(p); p=p*2.1+4.; a*=.5; } return s; }
       void main(){ float a=f(vP*2.2+3.),b=f(vP*3.1+a*1.6+9.),t=vP.y*.8+vP.x*.35-.1*a,k=exp(-6.*t*t); vec3 c=mix(vec3(.012,.007,.03),vec3(.085,.04,.19),k*smoothstep(.3,.8,b)); c+=vec3(.02,.06,.09)*smoothstep(.55,.85,a)*k; gl_FragColor=vec4(c,1.); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` });
   const cielo = new THREE.Mesh(esf, m); cielo.renderOrder = -10; cielo.frustumCulled = false; g.add(cielo);
   const rng = makeRng('fondo'), n = 2600, p = new Float32Array(3 * n), c = new Float32Array(3 * n), tonos = [0xffffff, 0xcfe0ff, 0xffe4c4, 0xd8c8ff];

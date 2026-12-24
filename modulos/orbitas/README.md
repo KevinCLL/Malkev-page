@@ -50,6 +50,7 @@ Unidades: UA, días y masas solares. Ejes de la escena: Y arriba, órbitas cerca
 | `pos(id)`, `vel(id)`, `stateAt(t)`, `elementos(id)`, `orbitaRelativa(id, n)` | `id` puede ser `'nave'`. |
 | `orientacion(id)`, `geografia(id, dir)`, `direccionDe(id, lat, lon)` | Rotación propia y coordenadas de la superficie. |
 | `planificar(destino, { modo: 'directo' \| 'balistico' \| 'auto', g })` | Devuelve un plan (`resumen, salida, llegada, duracion, dvTotalKmS, maniobras, prediccion`) o `{ error }` con el motivo en español. |
+| `planificarPorPartes(destino, op)`, `proximosEclipsesPorPartes(op)` | Lo mismo, como generadores: cada `next()` calcula un par de milisegundos y el último trae el resultado en `value`. Úsalos con la imagen en marcha. Las versiones de una vez pueden tardar 0,2 s. |
 | `ejecutar(plan)`, `cancelarPlan()`, `colocarNave(op)`, `predict(nave, dias)` | |
 | `eclipses(t)`, `proximosEclipses({ desde, hasta, max, cuerpo, tipos, porPareja })`, `eclipseDesdeLugar(e, lat, lon)`, `cieloEclipse(e, lat, lon)` | |
 | `lagrange(a, b)`, `mareas(id)`, `iluminacion(id)`, `sombras()`, `estabilidad()` | |
@@ -76,6 +77,19 @@ Teclas: espacio pausa, `,` y `.` cambian el ritmo, `R` invierte el tiempo, Esc c
 `montaje.js` sigue `malkevnia-unificada/CONTRATO.md`. Un solo `sim` para el puente y la pantalla completa, así que el
 viaje que empieza en una se ve terminar en la otra. Deja `M.orbitas = { sim, abrir(cuerpo?), cerrar(), maqueta }`.
 Necesita `../sistemas-estelares/generador.js`.
+
+## Si tocas el dibujo
+
+- **Direct3D rompe píxeles que el navegador de pruebas perdona.** `pow` de una base negativa (basta el redondeo de
+  `1.-dot(N,V)` o un `varying` en el borde de un triángulo) y `atan(0,0)` dan NaN, y el resplandor los convierte en
+  cuadrados negros. Las bases van con `clamp` y cada sombreador acaba en `FIN`, que quita lo que se escape. Se
+  comprueba con `/mnt/project-files/herramientas/estricto/`, en una ventana de ancho y alto impares.
+- **Los bucles de ruido empiezan en `uCero`**, un uniform que siempre vale 0. Si empezaran en `0`, el compilador de
+  Direct3D copiaría el ruido entero en cada vuelta: el planeta más lento tardaba 1,26 s en compilar y ahora 0,22.
+- **El tamaño del lienzo se cambia al empezar el fotograma**, no en `resize`: cambiarlo después de pintar lo deja en
+  negro hasta el siguiente.
+- **Lo que tarda va por partes** (`aLoLargo` en `planetario.js`): eclipses, rutas y el trazo de la ruta se calculan
+  unos milisegundos en cada fotograma.
 
 ## Pruebas
 

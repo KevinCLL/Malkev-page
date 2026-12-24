@@ -21,12 +21,13 @@ export const COLOR = { orbita: 0x8f78e8, luna: 0x7f74b8, estrella: 0xffd9a0, com
 
 // uCero vale siempre 0. Un bucle que empieza en un uniform no lo despliega el compilador de Direct3D, que si no
 // copia el ruido entero en cada octava y tarda medio segundo por planeta la primera vez que se carga la nave.
-const RUIDO = /* glsl */`
+export const RUIDO_BASE = /* glsl */`
 uniform int uCero;
 // Ruido de valor. Las ocho esquinas de la celda se sortean de cuatro en cuatro: la tercera parte de instrucciones
 float ruido(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
   vec4 X=fract((i.x+vec4(0,1,0,1))*.1031), Y=fract((i.y+vec4(0,0,1,1))*.103), S=X+Y, Q=2.*X*Y+33.33*S; vec2 Z=fract((i.z+vec2(0,1))*.0973), z=Z*(Z+33.33);
-  vec4 a=Q+z.x, b=Q+z.y, h=mix(fract((S+2.*a)*(Z.x+a)),fract((S+2.*b)*(Z.y+b)),f.z); vec2 c=mix(h.xz,h.yw,f.x); return mix(c.x,c.y,f.y); }
+  vec4 a=Q+z.x, b=Q+z.y, h=mix(fract((S+2.*a)*(Z.x+a)),fract((S+2.*b)*(Z.y+b)),f.z); vec2 c=mix(h.xz,h.yw,f.x); return mix(c.x,c.y,f.y); }`;
+const RUIDO = /* glsl */`${RUIDO_BASE}
 float fbm(vec3 p){ float a=.5,s=0.; for(int i=uCero;i<OCTAVAS;i++){ s+=a*ruido(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
 // Direct3D da NaN donde el navegador de pruebas perdona: pow de una base negativa (basta el redondeo de 1.-dot),
 // atan(0,0). Un solo píxel así, repartido por el resplandor, son cuadrados negros o la pantalla entera en negro.
@@ -172,6 +173,8 @@ void main(){ float r=length(vU), x=(r-uDentro)/(1.-uDentro); if(x<0.||x>1.) disc
 const VERT_PLANO = /* glsl */`varying vec2 vU; void main(){ vU=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
 const aditivo = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+// Con nombre, para saber de quién son en las listas de sombreadores de la nave
+const NOMBRES = new Map([[FRAG_PLANETA, 'planeta'], [FRAG_ANILLO, 'anillo'], [FRAG_ESTRELLA, 'estrella'], [FRAG_CORONA, 'corona'], [FRAG_AGUJERO, 'agujero'], [FRAG_REJILLA, 'rejilla'], [FRAG_FRESNEL, 'esfera'], [FRAG_ANCHA, 'zona']]);
 const rgb = (h) => new THREE.Color(h);
 const V = () => new THREE.Vector3();
 
@@ -219,7 +222,7 @@ class Cinta {
     for (const k of ['position', 'ant', 'sig']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(6 * n), 3).setUsage(THREE.DynamicDrawUsage));
     for (let i = 0; i < n; i++) { dato.set([-1, i / (cerrada ? n : n - 1), 1, i / (cerrada ? n : n - 1)], 4 * i); const a = 2 * i, b = 2 * ((i + 1) % n); if (i < n - 1 || cerrada) idx.push(a, a + 1, b, b, a + 1, b + 1); }
     g.setAttribute('dato', new THREE.BufferAttribute(dato, 2)); g.setIndex(idx);
-    this.mat = new THREE.ShaderMaterial({ ...aditivo, side: THREE.DoubleSide, vertexShader: VERT_CINTA, fragmentShader: FRAG_CINTA, uniforms: { uColor: { value: rgb(color) }, uAlfa: { value: alfa }, uAncho: { value: ancho }, uRes: { value: new THREE.Vector2(1000, 800) }, uFase: { value: -1 }, uMin: { value: minimo }, uTrazos: { value: trazos }, uT: { value: 0 }, uHasta: { value: -1 } } });
+    this.mat = new THREE.ShaderMaterial({ ...aditivo, name: 'orbitas:cinta', side: THREE.DoubleSide, vertexShader: VERT_CINTA, fragmentShader: FRAG_CINTA, uniforms: { uColor: { value: rgb(color) }, uAlfa: { value: alfa }, uAncho: { value: ancho }, uRes: { value: new THREE.Vector2(1000, 800) }, uFase: { value: -1 }, uMin: { value: minimo }, uTrazos: { value: trazos }, uT: { value: 0 }, uHasta: { value: -1 } } });
     this.malla = new THREE.Mesh(g, this.mat); this.malla.frustumCulled = false; this.malla.renderOrder = 2;
     this.malla.onBeforeRender = (r) => r.getDrawingBufferSize(this.mat.uniforms.uRes.value);
     this.puntos = new Float32Array(3 * n);
@@ -267,7 +270,7 @@ export class Holograma {
   }
 
   _r(x) { this._res.push(x); return x; }
-  _mat(o) { return this._r(new THREE.ShaderMaterial(o)); }
+  _mat(o) { return this._r(new THREE.ShaderMaterial({ name: `orbitas:${NOMBRES.get(o.fragmentShader) ?? 'marca'}`, ...o })); }
 
   _crear() {
     const { sim } = this, g = this.raiz, geoP = this._r(new THREE.SphereGeometry(1, this.puente ? 28 : 56, this.puente ? 20 : 40)), geoL = this._r(new THREE.SphereGeometry(1, 22, 16));
