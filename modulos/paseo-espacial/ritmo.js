@@ -20,6 +20,13 @@ export async function compilarSinParar(renderer, parejas, { rt = null, limite = 
   }
 }
 
+/** Densidad de píxeles del lienzo: una pantalla pequeña y densa (un móvil) admite más detalle con el mismo gasto. Si el equipo no llega, ya bajará crearRitmo. */
+export function densidad(calidad, ancho, alto) {
+  if (calidad === 'baja') return 1;
+  const alta = calidad === 'alta', cabe = Math.sqrt((alta ? 3.4e6 : 1.7e6) / Math.max(1, ancho * alto));
+  return Math.min(globalThis.devicePixelRatio || 1, Math.max(alta ? 1.5 : 1.25, Math.min(2, cabe)));
+}
+
 // Peldaños de cada calidad: [escala de la resolución interna, muestras de MSAA]
 const PELDANOS = {
   alta: [[1, 4], [0.86, 4], [0.86, 2], [0.74, 2], [0.62, 2], [0.54, 0]],

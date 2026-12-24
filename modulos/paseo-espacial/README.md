@@ -26,7 +26,8 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 | `entorno.js` | `createEnvironment(...)`: sol, destello, reflejos, adaptación del ojo y postproceso |
 | `cielo.js` | Vía Láctea, nebulosas, estrellas y la luna Ápside: se hornean una vez en un cubemap |
 | `planeta.js` | Thalassa vista desde la órbita: nubes, islas, mar y atmósfera, horneadas una vez en texturas |
-| `ritmo.js` | Fluidez: compilar sombreadores sin congelar la página (`compilarSinParar`) y resolución interna que se adapta (`crearRitmo`) |
+| `revelado.js` | Último paso de la imagen (`Revelado`): suma el resplandor, pasa a color de pantalla y suaviza los bordes del casco sin tocar las estrellas; `sinResolver` pinta varias escenas con un solo resuelto de MSAA |
+| `ritmo.js` | Fluidez: compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`) y resolución interna que se adapta (`crearRitmo`) |
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
 

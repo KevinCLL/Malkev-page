@@ -122,7 +122,7 @@ body.mirando .pantalla { opacity: 0; pointer-events: none; }
 <script type="module">
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
-const canvas = $('escena'), capa = $('capa'), estado = $('estado');
+const capa = $('capa'), estado = $('estado'); let canvas = $('escena');
 const tactil = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
 const params = new URLSearchParams(location.search);
 const recuerda = { lee: k => { try { return localStorage.getItem('malkevnia.paseo.' + k); } catch { return null; } }, pon: (k, v) => { try { localStorage.setItem('malkevnia.paseo.' + k, v); } catch { /* sin almacenamiento */ } } };
@@ -138,13 +138,16 @@ catch (e) { estado.textContent = 'No se pudo cargar la escena 3D. Recarga la pá
 const layout = await fetch(RAIZ + 'nave-3d/layout.json').then(r => (r.ok ? r.json() : null)).catch(() => null) || P.LAYOUT_POR_DEFECTO;
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad === 'baja', powerPreference: 'high-performance' }); }
-catch (e) { estado.textContent = 'Este navegador no tiene WebGL 2 disponible, y la escena lo necesita.'; $('barra').hidden = true; throw e; }
+function encender() {
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad === 'baja', powerPreference: 'high-performance' }); }   // en media y alta el suavizado va en el postproceso
+  catch (e) { estado.textContent = 'Este navegador no tiene WebGL 2 disponible, y la escena lo necesita.'; $('barra').hidden = true; throw e; }
+}
+encender();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 6000);
 let mirador = null, paseo = null, mirando = false;
 const encuadre = () => (mirando ? [0, 0] : innerWidth <= 760 || innerWidth < innerHeight ? [0, 0.50] : innerHeight < 480 ? [0.44, 0] : [0.30, 0]);
 function ajustar() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, calidad === 'alta' ? 1.5 : calidad === 'media' ? 1.25 : 1)); renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setPixelRatio(P.densidad(calidad, innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); mirador?.setEncuadre(...encuadre());
 }
 ajustar(); addEventListener('resize', ajustar);
@@ -158,16 +161,22 @@ function abrirMirador() {
 }
 abrirMirador();
 const reloj = new THREE.Clock();
-renderer.setAnimationLoop(() => {
+function fotograma() {
   const dt = reloj.getDelta();
   if (paseo) paseo.update(dt); else if (mirador) { mirador.update(dt); $('barra').style.setProperty('--k', mirador.env.avance.toFixed(3)); }
-});
+}
+renderer.setAnimationLoop(fotograma);
 
 function marcarCalidad() { for (const q of ['alta', 'media', 'baja']) $('q-' + q).setAttribute('aria-pressed', String(q === calidad)); }
 marcarCalidad();
 for (const q of ['alta', 'media', 'baja']) $('q-' + q).addEventListener('click', () => {
-  if (q === calidad) return; calidad = q; marcarCalidad(); recuerda.pon('calidad', q);
-  mirador?.dispose(); ajustar(); abrirMirador();
+  if (q === calidad) return; const otro = (q === 'baja') !== (calidad === 'baja'); calidad = q; marcarCalidad(); recuerda.pon('calidad', q);
+  mirador?.dispose(); mirador = null; $('salir').disabled = true;
+  if (otro) {   // el suavizado del lienzo se elige al crearlo: «Baja» necesita uno distinto
+    renderer.setAnimationLoop(null); P.liberarCompartido(renderer); renderer.dispose(); renderer.forceContextLoss();
+    const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c; encender(); renderer.setAnimationLoop(fotograma);
+  }
+  ajustar(); abrirMirador();
 });
 function marcarSonido() { $('s-si').setAttribute('aria-pressed', String(sonido)); $('s-no').setAttribute('aria-pressed', String(!sonido)); }
 marcarSonido();
@@ -201,7 +210,7 @@ function volver(r, t0) {
 }
 $('salir').addEventListener('click', salir);
 $('otra').addEventListener('click', salir);
-window.__demo = { salir, get paseo() { return paseo; }, get mirador() { return mirador; }, renderer, camera };
+window.__demo = { salir, get paseo() { return paseo; }, get mirador() { return mirador; }, get renderer() { return renderer; }, camera };
 window.__listo = true;
 </script>
 </body>

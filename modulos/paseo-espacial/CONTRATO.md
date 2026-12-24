@@ -14,7 +14,8 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 | `sonido.js` | Sonido procedural del traje (Web Audio) | hud |
 | `entorno.js` | Cielo (universo-3d), planeta de fondo, sol, destello, IBL, postproceso | orquestador |
 | `paseo-espacial.js` | `init / update / dispose`, re-exporta `buildHull` | orquestador |
-| `ritmo.js` | `compilarSinParar(renderer, [[escena, cámara]…], { rt })` y `crearRitmo(calidad, { ocupado, fijo })` | orquestador |
+| `revelado.js` | `new Revelado(bloom)` (pase final), `haloRedondo(bloom)` y `sinResolver(renderer, pintar)` | orquestador |
+| `ritmo.js` | `compilarSinParar(renderer, [[escena, cámara, destino?]…], { rt })`, `densidad(calidad, ancho, alto)` y `crearRitmo(calidad, { ocupado, fijo })` | orquestador |
 | `montaje.js` | Montaje en la nave (sala `esclusa` y modo `paseo`) | orquestador |
 
 Banco de pruebas: `pruebas/banco.js` + `pruebas/banco.html` (renderer, luces parecidas a las finales, cámara orbital, bucle).
