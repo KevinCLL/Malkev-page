@@ -5,7 +5,7 @@ const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const p
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const cx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr, hasTouch: !!+mob, isMobile: !!+mob });
   const pg = await cx.newPage(); const errs = [];
-  await pg.route(/fonts\.g(oogleapis|static)\.com/, (r) => r.abort());
+  if (!process.env.FONTS) await pg.route(/fonts\.g(oogleapis|static)\.com/, (r) => r.abort());
   pg.on('console', (m) => { const t = m.text(); if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader|software WebGL|ERR_FAILED|GPU stalls|CONTEXT_LOST/i.test(t)) errs.push(m.type() + ': ' + t.slice(0, 1800)); });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').slice(0, 600)));
   const shot = (n) => pg.screenshot({ path: path.join(__dirname, 'shots', n + '.png') });
