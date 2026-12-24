@@ -192,9 +192,9 @@ function crearMateriales(P, U, uPerfil, mapa) {
     return guardar(m);
   }
   function cristal(e, rad) {
-    const u = comunes(e, rad, false); const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.0, side: THREE.DoubleSide });
-    parchear(m, U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + GLSL_ESPEJO,
-      color: 'float cg=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z,vSpLoc.y*0.6)*0.35+vSpH0).a;float cv=texture2D(uTexN,vSpLoc.xy*0.6+vSpLoc.zz*0.31).b;\ndiffuseColor.rgb*=uTinte*(0.55+0.7*cg)*(0.85+0.3*vSpH0);',
+    const u = { ...comunes(e, rad, false), uVeta: { value: Math.min(1, 4.5 / Math.max(1, e.talla || 1)) } }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.0, side: THREE.DoubleSide }); // uVeta: vetas proporcionadas al tamaño, que en los cristales grandes se veían como grano
+    parchear(m, U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + GLSL_ESPEJO + 'uniform float uVeta;\n',
+      color: 'float cg=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z,vSpLoc.y*0.6)*0.35*uVeta+vSpH0).a;float cv=mix(0.3,texture2D(uTexN,(vSpLoc.xy*0.6+vSpLoc.zz*0.31)*uVeta).b,mix(0.5,1.0,uVeta));\ndiffuseColor.rgb*=uTinte*(0.55+0.7*cg)*(0.85+0.3*vSpH0);',
       rough: 'roughnessFactor=0.08+0.25*cg;',
       final: /* glsl */`
         vec3 cN=inverseTransformDirection(normal,viewMatrix); vec3 cV=normalize(vSpWorld-cameraPosition);

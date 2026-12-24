@@ -763,7 +763,7 @@ function crearCampo(P) {
         h += Math.pow(N.ridged(X / 320, Z / 320, 4, 2, 0.5, 3), 3.5) * 32 * R;
         h += Math.pow(N.ridged(X / montEsc, Z / montEsc, 5), 2.4) * montAmp * 0.6 * smooth(0.0, 0.6, C);
         const grieta = Math.abs(N.n2(X / 140, Z / 140));
-        h -= smooth(0.15, 0.03, grieta) * 5 * smooth(-0.2, 0.3, C); // más ancha que las celdas de la malla: si no, el borde sale en dientes de sierra
+        h -= smooth(0.26, 0.02, grieta) * 4.2 * smooth(-0.2, 0.3, C); // más ancha que las celdas de la malla: si no, el borde sale en dientes de sierra
         if (craterDens) h += crater(x, z, 420, 28, 5);
         h += det * 0.5;
         break;
@@ -3455,9 +3455,9 @@ function crearMateriales(P, U, uPerfil, mapa) {
     return guardar(m);
   }
   function cristal(e, rad) {
-    const u = comunes(e, rad, false); const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.0, side: THREE.DoubleSide });
-    parchear(m, U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + GLSL_ESPEJO,
-      color: 'float cg=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z,vSpLoc.y*0.6)*0.35+vSpH0).a;float cv=texture2D(uTexN,vSpLoc.xy*0.6+vSpLoc.zz*0.31).b;\ndiffuseColor.rgb*=uTinte*(0.55+0.7*cg)*(0.85+0.3*vSpH0);',
+    const u = { ...comunes(e, rad, false), uVeta: { value: Math.min(1, 4.5 / Math.max(1, e.talla || 1)) } }; const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.0, side: THREE.DoubleSide }); // uVeta: vetas proporcionadas al tamaño, que en los cristales grandes se veían como grano
+    parchear(m, U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + GLSL_ESPEJO + 'uniform float uVeta;\n',
+      color: 'float cg=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z,vSpLoc.y*0.6)*0.35*uVeta+vSpH0).a;float cv=mix(0.3,texture2D(uTexN,(vSpLoc.xy*0.6+vSpLoc.zz*0.31)*uVeta).b,mix(0.5,1.0,uVeta));\ndiffuseColor.rgb*=uTinte*(0.55+0.7*cg)*(0.85+0.3*vSpH0);',
       rough: 'roughnessFactor=0.08+0.25*cg;',
       final: /* glsl */`
         vec3 cN=inverseTransformDirection(normal,viewMatrix); vec3 cV=normalize(vSpWorld-cameraPosition);
@@ -5445,8 +5445,10 @@ const CSS_HUD = `
 .sp-cab h2{margin:0;font:700 19px/1.15 var(--sp-d);letter-spacing:.06em;color:#fff}
 .sp-cab p{margin:5px 0 0;font:500 12px/1.55 var(--sp-m);color:var(--sp-ap)}
 .sp-cab p b{font-weight:600;color:var(--text,#e9e2ff)}
-.sp-bru{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(380px,44vw);height:46px;background:linear-gradient(180deg,rgba(10,6,24,.52),rgba(10,6,24,.34));-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
-.sp-bru canvas{width:100%;height:100%;display:block}
+.sp-bru{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(380px,44vw);height:46px}
+.sp-bru::before{content:"";position:absolute;inset:-22px -34px;background:radial-gradient(50% 50% at 50% 46%,rgba(10,6,24,.62),rgba(10,6,24,.40) 45%,rgba(10,6,24,0) 100%)}
+.sp-bru canvas{position:relative;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(10,5,25,.5);transition:transform .15s,background .15s}
 .sp-mira.sp-on{transform:scale(1.5);background:var(--sp-gl)}
 .sp-marco{position:absolute;left:0;top:0;opacity:0;transition:opacity .18s;will-change:transform}
@@ -5534,7 +5536,7 @@ function crearHUD(lienzo, P, opts) {
       brujula(e, c.campo, c.base); barra.style.transform = `scaleX(${e.combustible.toFixed(3)})`; prop.style.opacity = e.combustible < 0.99 ? 1 : 0; clase(raton, 'sp-on', !conRaton && !tactil && (!arrastra || tAyuda > 0));
       const o = j.escaneo?.o || j.mira, cerca = j.cercaNave; const cam = c.camara; let ver = false;
       if (o && !cerca && cam && o.dist < (o.tipo === 'fauna' ? 90 : 26)) { _p.set(o.ref?.x ?? o.x, o.ref?.y ?? o.y, o.ref?.z ?? o.z).project(cam); if (_p.z < 1) { ver = true; const W = raiz.clientWidth, H = raiz.clientHeight, s = clamp(o.alto / Math.max(1, o.dist) * H * 0.55 / Math.tan(cam.fov * Math.PI / 360) * 0.5, 34, H * 0.42), x = (_p.x * 0.5 + 0.5) * W, y = (0.5 - _p.y * 0.5) * H; marco.style.width = marco.style.height = s.toFixed(0) + 'px'; marco.style.transform = `translate(${(x - s / 2).toFixed(1)}px,${(y - s / 2).toFixed(1)}px)`; const ya = j.descubiertos.has(o.clave), txt = j.escaneo ? 'Escaneando…' : ya ? o.nombre : 'Sin catalogar'; texto(rot, txt); marco.style.opacity = j.escaneo ? 1 : ya ? 0.35 : 0.8; } }
-      if (!ver) marco.style.opacity = 0; clase(mira, 'sp-on', ver || cerca); const pt = cerca ? 'Subir a La Malkevnia' : ver && !j.escaneo && !j.descubiertos.has(o.clave) ? 'Escanear' : ''; if (pt !== ultimo.pt) { ultimo.pt = pt; if (pt) prompt.innerHTML = tactil ? `Usar: ${pt.toLowerCase()}` : `<kbd>E</kbd>${pt}`; clase(prompt, 'sp-on', !!pt); }
+      if (!ver) marco.style.opacity = 0; clase(mira, 'sp-on', ver || cerca); const pt = cerca ? 'Subir a La Malkevnia' : ver && !j.escaneo && !j.descubiertos.has(o.clave) ? 'Escanear' : ''; if (pt !== ultimo.pt) { ultimo.pt = pt; if (pt) prompt.innerHTML = tactil ? `Usar: ${pt[0].toLowerCase()}${pt.slice(1)}` : `<kbd>E</kbd>${pt}`; clase(prompt, 'sp-on', !!pt); }
     },
     dispose() { raiz.remove(); },
   };

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Superficies a pie</title>
+<meta name="claude:search" content="Juego en 3D y en primera persona: se elige un planeta, La Malkevnia aterriza y se recorre andando. Hay 17 destinos con foto, y cualquier palabra sirve de semilla para otro planeta, con 74 tipos distintos. Cada mundo tiene su gravedad, su clima, su fauna y sus cuevas. Se juega con teclado y ratón o con los dedos.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07050f">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@600;700;800&display=swap">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+:root{
+  --f-display:Orbitron,"Exo 2",system-ui,sans-serif; --f-body:"Exo 2",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+  --void:#07050f; --text:#e9e2ff; --muted:#b9add9; --accent:#b59bff; --glow:#7fd6ff; --line:rgba(170,140,255,.28); --panel:rgba(18,12,36,.72);
+  --mi:max(clamp(16px,3.4vw,56px),env(safe-area-inset-left)); --md:max(clamp(16px,3.4vw,56px),env(safe-area-inset-right));
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--void);color:var(--text);font:400 16px/1.5 var(--f-body);-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+[hidden]{display:none!important}
+
+/* el planeta de verdad, debajo de todo */
+#escena{position:fixed;inset:0;background:var(--void);overflow:hidden}
+#escena canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+
+/* la portada */
+#portada{position:fixed;inset:0;z-index:100;overflow:hidden auto;background:var(--void);transition:opacity .6s,visibility 0s}
+#portada.fuera{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .6s,visibility 0s .6s}
+#fotos{position:fixed;inset:0;overflow:hidden}
+#fotos>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.035);transition:opacity .7s ease,transform 7s cubic-bezier(.16,.8,.3,1)}
+#fotos>.ve{opacity:1;transform:none}
+#portada.bajando #fotos>.ve{transform:scale(1.16);transition:opacity .7s ease,transform 24s cubic-bezier(.2,.5,.4,1)}
+#fotos::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(7,5,15,.94) 0,rgba(7,5,15,.80) 24%,rgba(7,5,15,.42) 48%,rgba(7,5,15,0) 72%),linear-gradient(to bottom,rgba(7,5,15,.62) 0,rgba(7,5,15,0) 20%)}
+.marco{position:relative;min-height:100%;display:flex;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom))}
+.alto{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 var(--md) 0 var(--mi);transition:opacity .4s}
+h1{margin:0;font:600 clamp(15px,1.5vw,20px)/1.3 var(--f-display);letter-spacing:.02em;text-shadow:0 1px 14px rgba(7,5,15,.9)}
+.boton{min-height:44px;white-space:nowrap;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font:500 15px var(--f-body);transition:background .2s,border-color .2s}
+.boton:hover{background:rgba(60,42,110,.82);border-color:var(--accent)}
+.bajo{margin-top:auto;padding-top:26vh;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"info info" "bajar ajustes" "aviso aviso" "tira tira"}
+.info{grid-area:info;min-width:0;padding:0 var(--md) 0 var(--mi)}
+h2{margin:0;max-width:16ch;font:700 clamp(34px,6.6vw,96px)/1.02 var(--f-display);letter-spacing:-.01em;text-wrap:balance;text-shadow:0 2px 34px rgba(7,5,15,.75);overflow-wrap:anywhere}
+#frase{margin:.7em 0 0;max-width:54ch;min-height:1.5em;font-size:clamp(16px,1.35vw,20px);text-wrap:pretty;text-shadow:0 1px 12px rgba(7,5,15,.9)}
+dl{display:flex;flex-wrap:wrap;gap:8px 30px;margin:16px 0 0}
+dl div{min-width:0}
+dt{font-size:13px;color:var(--muted)}
+dd{margin:0;font:500 15px/1.45 var(--f-mono);font-variant-numeric:tabular-nums}
+.cambia{transition:opacity .22s}
+.mudando .cambia{opacity:0}
+
+.mandos{grid-area:bajar;display:flex;align-items:center;margin-top:22px;padding-left:var(--mi);min-height:54px}
+.ajustes{grid-area:ajustes;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:22px;padding:0 var(--md) 0 12px;transition:opacity .4s}
+#bajar{position:relative;overflow:hidden;min-height:54px;min-width:190px;padding:0 30px;border:0;border-radius:999px;background:var(--accent);color:#120a26;font:700 15px var(--f-display);letter-spacing:.03em;box-shadow:0 8px 34px rgba(150,110,255,.35);transition:background .2s,box-shadow .2s}
+#bajar:hover{background:#c9b7ff;box-shadow:0 10px 44px rgba(160,120,255,.55)}
+#bajar[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.campo{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.campo>span{font-size:14px;color:var(--muted)}
+select{height:42px;min-width:0;max-width:100%;border:0;border-radius:10px;background:transparent;font:500 15px var(--f-body)}
+select option,select optgroup{background:#120c24;color:var(--text)}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+label.campo{cursor:pointer}
+#semillas{display:flex;align-items:center;gap:8px;margin-left:auto}
+#semilla{width:15ch;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:rgba(8,5,18,.72);font:500 16px var(--f-mono)}
+#semilla::placeholder{color:var(--muted);opacity:1}
+#semillas .campo{padding:0 6px 0 8px}
+#tipo{width:18ch}
+
+/* la carga ocupa el sitio de los mandos: el nombre del mundo no se mueve */
+#carga{grid-column:1/-1;gap:18px;padding-right:var(--md)}
+#carga div{flex:0 1 420px;min-width:0}
+#carga p{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font:500 15px var(--f-mono)}
+#carga i{display:block;height:4px;border-radius:2px;background:rgba(181,155,255,.24);overflow:hidden}
+#carga i::after{content:"";display:block;height:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent),var(--glow));transition:transform .3s}
+.bajando .alto,.bajando #tira,.bajando .ajustes{opacity:0;pointer-events:none}
+#aviso{grid-area:aviso;margin:12px 0 0;padding:0 var(--md) 0 var(--mi);min-height:1.5em;font-size:15px;color:var(--glow)}
+
+#tira{grid-area:tira;min-width:0;list-style:none;display:flex;gap:10px;margin:4px 0 0;padding:8px var(--md) 10px var(--mi);overflow-x:auto;overscroll-behavior-x:contain;scroll-padding:0 var(--mi);scrollbar-width:thin;scrollbar-color:rgba(181,155,255,.45) transparent;transition:opacity .4s}
+#tira li{flex:0 0 auto}
+#tira button{display:block;width:148px;padding:0;border:0;border-radius:11px;background:none;text-align:left}
+#tira img{display:block;width:148px;height:83px;object-fit:cover;border-radius:10px;border:1px solid var(--line);opacity:.78;transition:opacity .2s,border-color .2s,box-shadow .2s}
+#tira span{display:block;margin-top:6px;font-size:14px;line-height:1.25;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tira button:hover img{opacity:1}
+#tira [aria-current=true] img{opacity:1;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 6px 26px rgba(150,110,255,.45)}
+#tira [aria-current=true] span{color:var(--text)}
+
+#fundido{position:fixed;inset:0;z-index:110;background:#05030c;opacity:0;pointer-events:none;transition:opacity .45s}
+#fundido.ve{opacity:1}
+
+@media (max-width:1240px){#semillas{margin-left:0}}
+/* en el móvil manda la tira: los ajustes van detrás */
+@media (max-width:760px),(max-height:560px){
+  .bajo{grid-template-columns:minmax(0,1fr);grid-template-areas:"info" "bajar" "aviso" "tira" "ajustes"}
+  .ajustes{margin-top:12px;padding-left:var(--mi)}
+  #carga{grid-column:auto}
+}
+@media (max-width:640px){
+  .bajo{padding-top:clamp(64px,100vh - 560px,34vh)}
+  .alto .boton{padding:0 12px;font-size:14px}
+  dl{gap:8px 22px}
+  .mandos{padding-right:var(--md)} #bajar{flex:1}
+  .ajustes>.campo{flex:1 1 auto}
+  #semillas{display:grid;grid-template-columns:1fr auto;width:100%}
+  #semilla,#tipo{width:100%}
+  #carga{flex-wrap:wrap} #carga div{flex:1 1 100%}
+}
+@media (max-height:560px){
+  #fotos::after{background:linear-gradient(to right,rgba(7,5,15,.80) 0,rgba(7,5,15,.62) 40%,rgba(7,5,15,.10) 78%),linear-gradient(to top,rgba(7,5,15,.90) 0,rgba(7,5,15,.55) 34%,rgba(7,5,15,0) 66%)}
+  .marco{padding-top:max(10px,env(safe-area-inset-top))}
+  .bajo{padding-top:6px}
+  h2{font-size:clamp(28px,5vw,44px)}
+  #frase{margin-top:.3em} dl{margin-top:6px} .mandos{margin-top:12px} #aviso{margin-top:2px;min-height:0}
+  #tira button,#tira img{width:112px} #tira img{height:63px} #tira span{margin-top:4px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01s!important} #fotos>*,#portada.bajando #fotos>.ve{transform:none}}
+</style>
+</head>
+<body>
+<div id="escena"></div>
+
+<main id="portada">
+  <div id="fotos" aria-hidden="true"></div>
+  <div class="marco">
+    <header class="alto">
+      <h1>¿Adónde bajamos?</h1>
+      <button class="boton" id="pantalla" type="button" hidden>Pantalla completa</button>
+    </header>
+    <div class="bajo">
+      <section class="info" aria-live="polite">
+        <h2 id="nombre" class="cambia">Vergel</h2>
+        <p id="frase" class="cambia">Pradera naranja, un lago violeta y manadas que te miran antes de huir.</p>
+        <dl id="datos" class="cambia"></dl>
+      </section>
+      <div class="mandos" id="mandos"><button id="bajar" type="button">Bajar a pie</button></div>
+      <div class="mandos" id="carga" role="status" hidden>
+        <div><p><span id="paso">Leyendo la superficie</span><span id="tanto">0 %</span></p><i id="barra"></i></div>
+        <button class="boton" id="cancelar" type="button">Cancelar</button>
+      </div>
+      <div class="ajustes" id="ajustes">
+        <label class="campo"><span>Calidad</span>
+          <select id="calidad"><option value="">Automática</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select>
+        </label>
+        <label class="campo"><input type="checkbox" id="sonido" checked>Sonido&nbsp;</label>
+        <form id="semillas" autocomplete="off">
+          <input id="semilla" name="semilla" type="text" maxlength="40" placeholder="Otra semilla" aria-label="Semilla del planeta" spellcheck="false" autocapitalize="off" enterkeyhint="go">
+          <button class="boton" type="submit">Buscar</button>
+          <div class="campo"><select id="tipo" name="tipo" aria-label="Tipo de planeta"><option value="">Cualquier tipo</option></select></div>
+          <button class="boton" id="azar" type="button">Al azar</button>
+        </form>
+      </div>
+      <p id="aviso" role="status"></p>
+      <ul id="tira" aria-label="Destinos"></ul>
+    </div>
+  </div>
+</main>
+<div id="fundido"></div>
+
+<script type="module">
+/* Los datos salen del propio generador (datos.mjs), para que la portada esté entera antes de cargar nada. */
+const DESTINOS = [
+  { id: 'vergel--rocio', nombre: 'Vergel', frase: 'Pradera naranja, un lago violeta y manadas que te miran antes de huir.', g: 1.21, t: 25, dia: 37, fauna: 'manadas, aves, colosos', cuevas: 'setas y geoda' },
+  { id: 'pantanoso--micelio', nombre: 'Selva de setas', frase: 'Un bosque de setas gigantes que se enciende al caer la noche.', g: 0.74, t: 18, dia: 28, fauna: 'medusas, manadas, aves', cuevas: 'setas y gruta', hora: 20, cambios: { tipoNombre: 'Selva de setas', superficie: { arq: 'hongos' } } },
+  { id: 'desertico--oasis', nombre: 'Mar de dunas', frase: 'Arena violeta hasta el horizonte y un arco de anillos encima.', g: 0.96, t: 39, dia: 53, fauna: 'reptiles, manadas, aves', cuevas: 'geoda y gruta' },
+  { id: 'archipielago--atolon', nombre: 'Archipiélago', frase: 'Islas con playa, arrecifes y leviatanes que saltan del agua.', g: 1.45, t: 22, dia: 30, fauna: 'leviatanes, aves, manadas', cuevas: 'setas y gruta' },
+  { id: 'volcanico--tizon', nombre: 'Volcanes', frase: 'Ríos de lava entre rocas negras. El traje aguanta.', g: 0.91, t: 441, dia: 11, fauna: 'reptiles', cuevas: 'lava y geoda' },
+  { id: 'helado--ventisquero', nombre: 'Glaciar', frase: 'Auroras sobre el hielo. Con 0,34 g, un salto dura varios segundos.', g: 0.34, t: -93, dia: 69, fauna: 'reptiles', cuevas: 'hielo y geoda', hora: 20 },
+  { id: 'tundra--pino', nombre: 'Tundra', frase: 'Nieve, coníferas y un lago helado sobre el que se puede andar.', g: 0.69, t: -15, dia: 31, fauna: 'manadas, aves, reptiles', cuevas: 'hielo y geoda' },
+  { id: 'gaseoso--gigante', nombre: 'Gigante gaseoso', frase: 'El gigante no tiene suelo. Se baja a su luna, con el planeta llenando el cielo.', g: 0.46, t: -170, dia: 14, fauna: 'reptiles', cuevas: 'hielo y geoda' },
+  { id: 'diamante--prisma', nombre: 'Mundo de diamante', frase: 'Colinas de diamante macizo bajo un arco de anillos.', g: 0.83, t: 215, dia: 34, cuevas: 'dos geodas' },
+  { id: 'oro--tesoro', nombre: 'Mundo de oro', frase: 'Colinas de oro macizo y, debajo, dos minas.', g: 1.47, t: 108, dia: 20, cuevas: 'dos minas' },
+  { id: 'mercurio--luna-roja', nombre: 'Mar de mercurio', frase: 'Islas que flotan sobre un mar de metal líquido.', g: 1.12, t: 67, dia: 12, cuevas: 'dos minas' },
+  { id: 'ecumenopolis--malkevnia', nombre: 'Ciudad sin fin', frase: 'Un planeta entero de rascacielos. Las fábricas llevan siglos calladas.', g: 0.95, t: 17, dia: 40, fauna: 'manadas, aves' },
+  { id: 'tablero--malkevnia', nombre: 'Tablero', frase: 'Un ajedrez hasta el horizonte, con las piezas puestas.', g: 1.07, t: 21, dia: 22 },
+  { id: 'cristalino--malkevnia', nombre: 'Mundo de cristal', frase: 'Agujas de cristal más altas que la nave, y geodas bajo tierra.', g: 1.06, t: -82, dia: 68, cuevas: 'dos geodas' },
+  { id: 'tinta--malkevnia', nombre: 'Tinta china', frase: 'Un paisaje pintado con pincel: papel, trazos y un solo rojo.', g: 0.51, t: -4, dia: 37, fauna: 'bandadas, leviatanes' },
+  { id: 'maquina--laton', nombre: 'Planeta máquina', frase: 'Suelo de latón y engranajes del tamaño de un edificio.', g: 0.61, t: 46, dia: 46, fauna: 'reptiles, aves' },
+  { id: 'pixelado--malkevnia', nombre: 'Bloques', frase: 'Colinas, árboles y orillas: aquí todo son cubos.', g: 0.77, t: 15, dia: 20, fauna: 'reptiles, aves' },
+];
+const FAMILIAS = { pastadores: 'manadas', voladores: 'aves', reptantes: 'reptiles', flotantes: 'medusas', medusas: 'medusas', gigantes: 'colosos', marinos: 'leviatanes', bandadas: 'bandadas', robots: 'robots' };
+const PALABRAS = 'ámbar bruma cobre deriva eco farol grieta hilo isla junco kilim linterna marea niebla ocaso pluma quilla raíz sal trébol umbral vela yunque zafiro brasa cometa duna espiga faro nudo'.split(' ');
+
+const $ = (id) => document.getElementById(id);
+const E = { portada: $('portada'), fotos: $('fotos'), nombre: $('nombre'), frase: $('frase'), datos: $('datos'), bajar: $('bajar'), mandos: $('mandos'), carga: $('carga'), paso: $('paso'), tanto: $('tanto'), barra: $('barra'), aviso: $('aviso'), tira: $('tira'), escena: $('escena'), fundido: $('fundido'), semilla: $('semilla'), tipo: $('tipo'), calidad: $('calidad'), sonido: $('sonido') };
+const num = (v, d = 0) => Number(v).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const guardado = { leer(k) { try { return localStorage.getItem('superficies.' + k); } catch { return null; } }, poner(k, v) { try { localStorage.setItem('superficies.' + k, v); } catch { /* sin almacén: se pierde al cerrar */ } } };
+/** Las semillas viajan en la dirección: solo letras sin tilde, cifras y guiones. */
+const limpia = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+let actual = null, turno = 0, ocupado = false, vista = null, cancelado = false;
+
+/* ---------- los módulos, en segundo plano ---------- */
+let modulos = null;
+const cargarModulos = () => (modulos ??= Promise.all([
+  import('./superficies/superficies.js'), import('./planetas-procedurales/planetas.js'), import('./mundos-exoticos/mundos-exoticos.js'), import('./controles-moviles/controles-moviles.js'),
+]).then(([sup, pla, exo, controles]) => ({ sup, pla, exo, controles })).catch((e) => { modulos = null; throw e; }));
+
+async function planetaDe(m) {
+  const { pla, exo } = await cargarModulos(); const [t, s] = m.id.includes('--') ? m.id.split('--') : [null, m.id];
+  const p = t && exo.EXOTIC_TYPES[t] ? exo.planetSpec(s, { tipo: t }) : t && pla.PLANET_TYPES[t] ? pla.planetSpec(s, { tipo: t }) : pla.planetSpec(s);
+  return m.cambios ? { ...p, ...m.cambios, superficie: { ...(p.superficie || {}), ...m.cambios.superficie } } : p;
+}
+
+/* ---------- elegir ---------- */
+function poner(capa) { // funde con lo que hubiera
+  E.fotos.append(capa); capa.getBoundingClientRect(); const viejas = [...E.fotos.children].filter((n) => n !== capa); requestAnimationFrame(() => { capa.classList.add('ve'); for (const v of viejas) v.classList.remove('ve'); });
+  setTimeout(() => { for (const v of viejas) v.remove(); }, 900);
+}
+function dato(nombre, valor) { if (valor == null || valor === '') return; const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = nombre; v.textContent = valor; d.append(t, v); E.datos.append(d); }
+function escribir(m) {
+  E.nombre.textContent = m.nombre; E.frase.textContent = m.frase; E.datos.replaceChildren();
+  dato('Gravedad', num(m.g, 2) + ' g'); dato('Temperatura', num(m.t) + ' °C'); dato('Día', num(m.dia) + ' h'); dato('Fauna', m.fauna || 'ninguna'); dato('Cuevas', m.cuevas);
+}
+async function elegir(m, { foco = false, direccion = true } = {}) {
+  const mio = ++turno; if (actual === m) return; actual = m; E.aviso.textContent = '';
+  let marcado = null; for (const b of E.tira.querySelectorAll('button')) { const si = b.dataset.id === m.id; b.setAttribute('aria-current', si); if (si) marcado = b; }
+  if (marcado) { marcado.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); if (foco) marcado.focus({ preventScroll: true }); }
+  if (direccion) try { history.replaceState(null, '', '#' + m.id); } catch { /* sin dirección propia */ }
+  E.portada.classList.add('mudando');
+  let capa = m.capa; if (!capa) { capa = new Image(); capa.alt = ''; capa.src = `fotos/${m.id}.webp`; try { await capa.decode(); } catch { /* sin foto se ve el fondo */ } }
+  await espera(m.capa ? 160 : 60); if (mio !== turno) return;
+  escribir(m); E.portada.classList.remove('mudando'); poner(capa);
+  const i = DESTINOS.indexOf(m); if (i >= 0) for (const k of [i + 1, i - 1]) { const v = DESTINOS[(k + DESTINOS.length) % DESTINOS.length]; new Image().src = `fotos/${v.id}.webp`; }
+}
+const mover = (d) => { const i = DESTINOS.indexOf(actual); elegir(DESTINOS[(i < 0 ? 0 : i + d + DESTINOS.length) % DESTINOS.length], { foco: true }); };
+
+/* ---------- cualquier otra semilla ---------- */
+async function buscar(id) {
+  const fijo = DESTINOS.find((d) => d.id === id); if (fijo) return elegir(fijo); const mio = ++turno; E.aviso.textContent = 'Buscando el planeta…';
+  try {
+    const { sup } = await cargarModulos(); if (mio !== turno) return; const P = sup.perfilSuperficie(await planetaDe({ id })); if (mio !== turno) return;
+    if (!P) { E.aviso.textContent = 'Ese planeta no tiene dónde posarse. Prueba con otra semilla.'; return; }
+    const lore = (P.lore || '').split(/(?<=[.!?])\s+/).filter((f) => f && !/^Catalogad|^Descubiert|^Registrad/.test(f)); let frase = ''; for (const f of lore) { if (frase && (frase + ' ' + f).length > 150) break; frase = (frase + ' ' + f).trim(); }
+    actual = null; await elegir({ id, nombre: P.nombre, frase: `${P.tipoNombre}. ${frase}`.trim(), g: P.gravedad, t: Math.round(P.temperatura), dia: P.duracionDia, fauna: [...new Set((P.fauna?.tipos || []).map((f) => FAMILIAS[f] || f))].filter((f) => f !== 'ninguna').slice(0, 3).join(', '), capa: boceto(P) });
+  } catch (e) { console.warn('[demo]', e); if (mio === turno) E.aviso.textContent = 'No se pudo leer ese planeta. Prueba con otra semilla.'; }
+}
+$('semillas').addEventListener('submit', (e) => { e.preventDefault(); const s = limpia(E.semilla.value) || limpia(PALABRAS[Math.floor(Math.random() * PALABRAS.length)]); E.semilla.value = s; buscar(E.tipo.value ? `${E.tipo.value}--${s}` : s); });
+E.tipo.addEventListener('change', () => { if (limpia(E.semilla.value)) $('semillas').requestSubmit(); });
+$('azar').addEventListener('click', async () => {
+  let tipos = [...E.tipo.querySelectorAll('option')].map((o) => o.value).filter(Boolean); if (!tipos.length) { E.aviso.textContent = 'Buscando el planeta…'; try { await cargarModulos(); await ponerTipos(); } catch { E.aviso.textContent = 'No se pudo cargar el generador. Comprueba la conexión.'; return; } tipos = [...E.tipo.querySelectorAll('option')].map((o) => o.value).filter(Boolean); }
+  const s = `${limpia(PALABRAS[Math.floor(Math.random() * PALABRAS.length)])}-${Math.floor(Math.random() * 900 + 100)}`, t = tipos[Math.floor(Math.random() * tipos.length)]; E.semilla.value = s; E.tipo.value = t; buscar(`${t}--${s}`);
+});
+async function ponerTipos() {
+  if (E.tipo.options.length > 1) return; const { pla, exo } = await cargarModulos(); if (E.tipo.options.length > 1) return;
+  for (const [rotulo, tipos] of [['Planetas', pla.PLANET_TYPES], ['Mundos exóticos', exo.EXOTIC_TYPES]]) { const g = document.createElement('optgroup'); g.label = rotulo; for (const [k, v] of Object.entries(tipos).sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, 'es'))) { const o = document.createElement('option'); o.value = k; o.textContent = v.nombre; g.append(o); } E.tipo.append(g); }
+}
+
+/** Boceto del horizonte con los colores reales del planeta, para las semillas que no tienen foto. */
+function boceto(P) {
+  const c = document.createElement('canvas'), W = (c.width = 1280), H = (c.height = 720), g = c.getContext('2d'); let s = 7; for (const ch of P.seed + P.tipoCrudo) s = (s * 31 + ch.charCodeAt(0)) >>> 0; const az = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const T = P.pal.tierra, atmo = P.cielo.atmo || P.pal.atmo, negro = T[0].clone().setRGB(0.012, 0.007, 0.03), fino = Math.min(1, Math.max(0, P.densAtmo ?? 0.5)); const hex = (k) => '#' + k.getHexString(), mez = (a, b, t) => a.clone().lerp(b, t);
+  const alto = P.cielo.dia ? P.cielo.dia : mez(negro, atmo, 0.08 + 0.34 * fino), bajo = P.cielo.horizonte ? P.cielo.horizonte : mez(negro, atmo, 0.42 + 0.58 * fino), yH = H * 0.46;
+  let d = g.createLinearGradient(0, 0, 0, yH); d.addColorStop(0, hex(mez(alto, negro, 0.5))); d.addColorStop(1, hex(bajo)); g.fillStyle = d; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#fff'; for (let k = 0; k < 260 * (1.15 - fino); k++) { g.globalAlpha = az() * 0.8; g.fillRect(az() * W, az() * yH * 0.8, 1.6, 1.6); } g.globalAlpha = 1;
+  if (P.cielo.anillos) { const A = P.cielo.anillos; g.save(); g.translate(W * 0.62, yH * 1.5); g.rotate(-0.34); for (let k = 0; k < 26; k++) { const col = mez(mez(atmo, T[3], 0.5), T[2], (k % 7) / 7); g.strokeStyle = hex(col); g.globalAlpha = (A.opacity ?? 0.6) * (0.14 + 0.34 * az()); g.lineWidth = 2 + az() * 7; g.beginPath(); g.ellipse(0, 0, W * 0.40 + k * 8, H * 0.80 + k * 10, 0, Math.PI, Math.PI * 2); g.stroke(); } g.restore(); g.globalAlpha = 1; }
+  const xs = W * (0.6 + az() * 0.28), ys = yH * (0.5 + az() * 0.25), rs = 20 * (P.cielo.estrella?.tam || 1); d = g.createRadialGradient(xs, ys, 0, xs, ys, W * 0.5); for (const [t, a] of [[0, 1], [rs / (W * 0.5), 0.98], [rs * 1.18 / (W * 0.5), 0.4], [0.16, 0.17], [0.4, 0.05], [1, 0]]) d.addColorStop(t, `rgba(255,244,230,${a})`); g.fillStyle = d; g.fillRect(0, 0, W, H);
+  const mar = P.liquido ? { lava: '#ff7a2a', hielo: '#bfe4f4' }[P.liquido.tipo] || hex(mez(P.pal.mar[1], bajo, 0.25)) : null, bruto = 0.55 + 0.75 * (P.relieve ?? 0.5);
+  const sierra = (n) => { let v = Array.from({ length: 5 }, az), amp = 0.5; while (v.length < n) { const q = []; for (let i = 0; i < v.length - 1; i++) q.push(v[i], (v[i] + v[i + 1]) / 2 + (az() - 0.5) * amp); q.push(v[v.length - 1]); v = q; amp *= 0.52; } return v; }; // perfil de monte por punto medio
+  for (let k = 0; k < 6; k++) {
+    const t = k / 5, y0 = yH + (H - yH) * t * t * 0.8, A = (150 - 95 * t) * bruto, v = sierra(260), lejos = 0.86 * (1 - t) * (0.45 + 0.55 * fino), base = mez(T[[2, 1, 2, 1, 3, 1][k]], T[2], 0.25), cima = mez(base, T[3], 0.45), cuerpo = mez(mez(base, negro, 0.10 + 0.42 * t), bajo, lejos);
+    g.beginPath(); g.moveTo(0, H); v.forEach((h, i) => g.lineTo(i / (v.length - 1) * W, y0 - (h - 0.4) * A)); g.lineTo(W, H); g.closePath(); d = g.createLinearGradient(0, y0 - A * 0.7, 0, y0 + A * 1.3 + 40); d.addColorStop(0, hex(mez(cima, bajo, lejos * 0.8))); d.addColorStop(0.45, hex(cuerpo)); d.addColorStop(1, hex(mez(mez(cuerpo, negro, 0.35), bajo, lejos * 0.7))); g.fillStyle = d; g.fill();
+    if (mar && k === 2) { d = g.createLinearGradient(0, y0 + 8, 0, H); d.addColorStop(0, hex(bajo)); d.addColorStop(0.12, mar); d.addColorStop(1, hex(mez(P.pal.mar[0], negro, 0.3))); if (P.liquido.tipo === 'lava') { d = mar; } g.fillStyle = d; g.fillRect(0, y0 + 8, W, H); g.globalAlpha = 0.3; g.fillStyle = '#fff6e8'; for (let q = 0; q < 90; q++) { const y = y0 + 12 + az() * az() * 120; g.fillRect(xs + (az() - 0.5) * (120 + (y - y0) * 3), y, 14 + az() * 60, 1.4); } g.globalAlpha = 1; }
+  }
+  return c;
+}
+
+/* ---------- bajar ---------- */
+const CANCELAR = Symbol('cancelar');
+async function bajar() {
+  if (ocupado || !actual || E.bajar.getAttribute('aria-disabled') === 'true') return; ocupado = true; cancelado = false; const m = actual; E.aviso.textContent = '';
+  E.portada.classList.add('bajando'); E.mandos.hidden = true; E.carga.hidden = false; E.barra.style.setProperty('--k', 0); E.paso.textContent = 'Preparando el descenso'; E.tanto.textContent = '0 %'; $('cancelar').focus({ preventScroll: true });
+  const avance = (k, texto) => { if (cancelado) throw CANCELAR; E.barra.style.setProperty('--k', k.toFixed(3)); E.paso.textContent = texto; E.tanto.textContent = Math.round(k * 100) + ' %'; };
+  const volver = async (texto) => { E.portada.classList.remove('bajando', 'fuera'); E.carga.hidden = true; E.mandos.hidden = false; E.aviso.textContent = texto || ''; ocupado = false; E.bajar.focus({ preventScroll: true }); };
+  const recoger = () => { try { vista?.dispose(); } catch (e) { console.warn('[demo]', e); } vista = null; E.escena.replaceChildren(); };
+  let lienzo = null, dentro = false, van = 0, total = 0;
+  const salir = async (texto) => { if (!dentro) return; dentro = false; E.fundido.classList.add('ve'); await espera(480); recoger(); await volver(texto); E.fundido.classList.remove('ve'); };
+  try {
+    const { sup, controles } = await cargarModulos(); avance(0.01, 'Leyendo la superficie'); const planeta = await planetaDe(m); lienzo = document.createElement('canvas'); lienzo.tabIndex = 0; lienzo.setAttribute('aria-label', `Superficie de ${m.nombre}`); E.escena.replaceChildren(lienzo);
+    vista = await sup.explorar(lienzo, planeta, {
+      contenedor: E.escena, controles, calidad: E.calidad.value || undefined, hora: m.hora, sonido: E.sonido.checked, botonVolver: true, onCarga: avance,
+      onEvento: (t, d) => { if (t === 'descubrimiento') { van = d.van; total = d.total; } },
+      onReturn: () => salir(van ? `De vuelta. Has catalogado ${van} de las ${total} especies y hallazgos de este mundo.` : ''),
+      onError: (e) => { console.warn('[demo]', e); if (dentro) salir('El navegador ha cerrado el 3D. Vuelve a bajar con una calidad más baja.'); },
+    });
+    if (cancelado) throw CANCELAR; E.fundido.classList.add('ve'); await espera(460); dentro = true; vista.start(); E.portada.classList.add('fuera'); lienzo.focus({ preventScroll: true }); await espera(120); E.fundido.classList.remove('ve');
+  } catch (e) {
+    recoger(); if (e !== CANCELAR) console.warn('[demo]', e);
+    await volver(e === CANCELAR ? 'Descenso cancelado. El planeta seguirá ahí.' : 'No se pudo aterrizar. Comprueba la conexión y vuelve a intentarlo.');
+  }
+}
+E.bajar.addEventListener('click', bajar); $('cancelar').addEventListener('click', () => { cancelado = true; E.paso.textContent = 'Cancelando'; });
+
+/* ---------- la tira, las teclas y los ajustes ---------- */
+for (const m of DESTINOS) {
+  const li = document.createElement('li'), b = document.createElement('button'), i = new Image(148, 83), s = document.createElement('span'); b.type = 'button'; b.dataset.id = m.id; i.src = `fotos/${m.id}-mini.webp`; i.alt = ''; i.decoding = 'async'; s.textContent = m.nombre; b.append(i, s); b.addEventListener('click', () => elegir(m)); b.addEventListener('dblclick', bajar); li.append(b); E.tira.append(li);
+}
+E.tira.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && E.tira.scrollWidth > E.tira.clientWidth) { E.tira.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+addEventListener('keydown', (e) => {
+  if (ocupado) { if (e.key === 'Escape' && !E.carga.hidden) $('cancelar').click(); return; } if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); mover(e.key === 'ArrowRight' ? 1 : -1); } else if (e.key === 'Enter' && (e.target === document.body || e.target.closest('#tira'))) { e.preventDefault(); bajar(); }
+});
+E.calidad.value = ['alta', 'media', 'baja'].includes(guardado.leer('calidad')) ? guardado.leer('calidad') : ''; E.calidad.addEventListener('change', () => guardado.poner('calidad', E.calidad.value));
+E.sonido.checked = guardado.leer('sonido') !== 'no'; E.sonido.addEventListener('change', () => guardado.poner('sonido', E.sonido.checked ? 'si' : 'no'));
+if (document.fullscreenEnabled) { const p = $('pantalla'); p.hidden = false; p.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { p.hidden = true; })); document.addEventListener('fullscreenchange', () => { p.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa'; }); }
+
+const idHash = () => { try { return decodeURIComponent(location.hash.slice(1)).replace(/[^a-zA-Z0-9-]/g, ''); } catch { return ''; } };
+addEventListener('hashchange', () => { const h = idHash(); if (h && h !== actual?.id && !ocupado) buscar(h); });
+const arranque = window.claude?.hot?.data?.id || idHash(); try { window.claude?.hot?.snapshot(() => ({ id: actual?.id })); } catch { /* fuera del visor */ }
+const primero = DESTINOS.find((d) => d.id === arranque); if (primero || !arranque) elegir(primero || DESTINOS[0], { direccion: !!primero }); else { elegir(DESTINOS[0], { direccion: false }); buscar(arranque).then(() => { const [t, s] = arranque.split('--'); if (s) { E.semilla.value = s; ponerTipos().then(() => { E.tipo.value = t; }); } else E.semilla.value = t; }); }
+
+const gl = document.createElement('canvas').getContext('webgl2');
+if (!gl) { E.bajar.setAttribute('aria-disabled', 'true'); E.aviso.textContent = 'Este navegador no puede con el 3D. Prueba con otro, o activa la aceleración por hardware en sus ajustes.'; }
+else { gl.getExtension('WEBGL_lose_context')?.loseContext(); const prisa = window.requestIdleCallback || ((f) => setTimeout(f, 600)); prisa(() => ponerTipos().catch(() => { /* se vuelve a intentar al bajar */ })); }
+</script>
+</body>
+</html>

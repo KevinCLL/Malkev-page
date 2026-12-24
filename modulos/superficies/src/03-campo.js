@@ -104,7 +104,7 @@ function crearCampo(P) {
         h += Math.pow(N.ridged(X / 320, Z / 320, 4, 2, 0.5, 3), 3.5) * 32 * R;
         h += Math.pow(N.ridged(X / montEsc, Z / montEsc, 5), 2.4) * montAmp * 0.6 * smooth(0.0, 0.6, C);
         const grieta = Math.abs(N.n2(X / 140, Z / 140));
-        h -= smooth(0.15, 0.03, grieta) * 5 * smooth(-0.2, 0.3, C); // más ancha que las celdas de la malla: si no, el borde sale en dientes de sierra
+        h -= smooth(0.26, 0.02, grieta) * 4.2 * smooth(-0.2, 0.3, C); // más ancha que las celdas de la malla: si no, el borde sale en dientes de sierra
         if (craterDens) h += crater(x, z, 420, 28, 5);
         h += det * 0.5;
         break;
