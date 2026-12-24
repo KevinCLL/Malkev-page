@@ -227,7 +227,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     if (!travel) progress();
   }
   function progress() {
-    const s = stopList[waiting] || FIRST, j = s.job, w = Math.round(100 * (s.ready ? 1 : j ? 1 - (2 * j.submit.length + [...j.mats].filter((m) => compiling.has(m)).length + j.draw.length) / j.total : 0));
+    const s = stopList[waiting] || FIRST, j = s.job, w = Math.round(100 * (s.ready ? 1 : j ? 1 - (2 * j.submit.length + j.link.length + j.draw.length) / j.total : 0));
     if (waiting != null) { el.warpS.textContent = `Cartografiando ${nameOf(s)} · ${w} %`; el.lbar.style.width = w + '%'; }
     if (el.go?.disabled) { el.bar.style.width = w + '%'; el.status.textContent = `Cartografiando ${nameOf(s)}…`; }
   }
@@ -616,19 +616,16 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   if (!withIntro) { root.classList.add('uv-loading', 'uv-plot'); el.warp.classList.add('uv-on'); warpShown = true; el.warpK.textContent = 'TRAZANDO RUMBO'; el.warpTo.textContent = 'Preparando la nave'; }
   const gl = renderer.getContext(), pause = (ms = 0) => new Promise((r) => setTimeout(r, ms));
   const nap = (ms) => new Promise((ok) => { const wake = () => { clearTimeout(t); nudge = null; ok(); }, t = setTimeout(wake, ms); nudge = wake; });   // a new order cuts it short
-  // plenty of processors: once the first world is ready, the programs of all the others are launched, and they are ready long before the first landing.
+  // plenty of processors: as soon as the first picture has its programs, all the others are launched, and they are ready long before the first landing.
   // If not, world by world, so that the picture does not have to fight for them.
   const EAGER = renderer.extensions.has('KHR_parallel_shader_compile') && (navigator.hardwareConcurrency || 4) >= 8;
   const partsOf = (object) => { const list = []; object.traverse((o) => { if (o.material && o.geometry) list.push(o); }); return list; };
-  // The first use of a program makes the page wait until the driver has finished with everything it has been given, not only with that one:
-  // nothing is drawn for the first time while anything is still compiling.
-  const compiling = new Set(); let launchedAt = 0, settledAt = 0;
   // Launches the programs of these meshes and returns their materials. A program depends on where it will be drawn (tone mapping, colour space) and on how many lights
   // there are the first time: none for our own materials, which are drawn alone then.
   function launchPrograms(meshes, target, lit = null) {
     if (lit) seatLights();
     renderer.setRenderTarget(target);
-    try { const mats = [...renderer.compile({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, camera, lit)]; for (const m of mats) compiling.add(m); launchedAt = performance.now(); return mats; }
+    try { return [...renderer.compile({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, camera, lit)]; }
     catch (e) { console.warn('universo: compile', e); return []; } finally { renderer.setRenderTarget(null); }
   }
   // Asking whether a program is ready is a round trip to the graphics process, which may be busy: one at a time and with pauses.
@@ -642,13 +639,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     }
     return true;
   }
-  // is everything compiled? (a driver that never answers is given up on after twenty seconds)
-  function settled() {
-    if (!compiling.size) return true;
-    for (const m of compiling) { if (!linked(m) && performance.now() - launchedAt < 20000) return false; compiling.delete(m); }
-    if (performance.now() - launchedAt < 1200) settledAt = performance.now();
-    return true;
-  }
+  async function whenLinked(mats, ms) { const until = performance.now() + ms; for (const m of mats) for (let t = 10; !disposed && !linked(m) && performance.now() < until; t = Math.min(60, t * 1.5)) await pause(t); }
   // resolves when the card has done all it has been asked for so far
   const cardDone = () => new Promise((ok) => {
     const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + 3000; gl.flush();
@@ -673,14 +664,14 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
       s.starCol.set(p.info?.estrella?.color ?? 0xffffff);
       s.ctx = { camera, sunDir: s.sunDir, renderer, scene };
       const parts = partsOf(p.object);
-      s.job = { submit: parts.slice(), mats: new Set(), draw: parts, cam: null, total: parts.length * 4 };
+      s.job = { submit: parts.slice(), link: [], draw: parts, cam: null, at: 0, total: parts.length * 4 };
       s.p = p; refreshStops(); buildRoute(); markRoute();
     } catch (e) { console.error(s.id, e); }
     if (!s.p) s.told.ok(false);
   }
   function submit(s, all) {
     const j = s.job;
-    while (j?.submit.length) { for (const m of launchPrograms([j.submit.shift()], composer.renderTarget2)) j.mats.add(m); if (!all) break; }
+    while (j?.submit.length) { for (const m of launchPrograms([j.submit.shift()], composer.renderTarget2)) if (!j.link.includes(m)) j.link.push(m); j.at = performance.now(); if (!all) break; }
   }
   // who gets the next bit of work
   function pick() {
@@ -695,8 +686,8 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   async function advance(s) {
     const j = s.job, seen = running && drawable, hurry = s === stopList[waiting] || s === wanted;
     if (j.submit.length) { submit(s); if (seen) await nap(hurry ? 0 : 60); }
-    else if (!settled()) await nap(50);
-    else if (seen && performance.now() - settledAt < 250) await nap(60);                    // fresh from the compiler: the driver goes on with its own part for a moment, and drawing now would have to wait for it
+    else if (j.link.length) { if (linked(j.link[0]) || performance.now() - j.at > 20000) { j.link.shift(); if (!j.link.length && performance.now() - j.at < 1200) j.at = performance.now(); } else await nap(50); }
+    else if (seen && performance.now() - j.at < 250) await nap(60);                         // fresh from the compiler: the driver goes on with its own part for a moment, and drawing now would have to wait for it
     else {
       if (!j.cam) {
         j.cam = new THREE.PerspectiveCamera(55, 16 / 9, camera.near, camera.far); j.cam.position.copy(arrivalPos(s)); j.cam.lookAt(s.pos); j.cam.updateMatrixWorld(); s.p.object.updateMatrixWorld(true);
@@ -712,25 +703,25 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   const complete = (async () => {
     // all that the first picture needs is launched together, and so is the world that will be flown to first
     const flat = new THREE.PlaneGeometry(2, 2), pane = (m) => new THREE.Mesh(flat, m), alone = [...partsOf(sky.group), dust, tunnel], to = composer.renderTarget2;
-    launchPrograms([...partsOf(sky.nebulaScene()), ...bloom.materials.map(pane)], to); launchPrograms([pane(lens.material)], null); launchPrograms(alone, to);
+    const base = [...launchPrograms(partsOf(sky.nebulaScene()), to), ...launchPrograms(bloom.materials.map(pane), to), ...launchPrograms([pane(lens.material)], null), ...launchPrograms(alone, to)];
     mark('lanzado'); await build(FIRST); submit(FIRST, true); if (disposed) return;
     mark('destino'); const makeShip = await files.ship; if (disposed) return;
     try {
       shipApi = makeShip(THREE); const light = shipLight();
       sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; if (o.material?.isMeshStandardMaterial) { o.material.envMap = light; o.material.envMapIntensity = 0.75; } });
-      scene.add(shipApi.object); launchPrograms(partsOf(shipApi.object), to, scene);
+      scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene));
     } catch (e) { console.error('ship', e); }
     mark('nave');
     // the others are built while the driver compiles; one that arrives late takes its place in the route then
     let spare = false; const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (spare && !travel) submit(s, true); await pause(); } builtOk(); })();
-    await Promise.race([rest, pause(1500)]); for (let t = 10; !disposed && !settled(); t = Math.min(60, t * 1.5)) await pause(t);
-    if (disposed) return;
-    mark('compilado'); sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
+    await Promise.all([Promise.race([rest, pause(1500)]), whenLinked(base, 15000)]); if (disposed) return;
+    mark('compilado'); if (EAGER) { spare = true; for (const s of stopList) submit(s, true); }
+    sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
     mark('cielo'); drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose(); mark('primer dibujo');
-    if (!running) while (!disposed && FIRST.job && !FIRST.ready) await advance(FIRST);       // behind a curtain, the trip starts with the jump
+    // behind a curtain, the first world is worth a moment more: the trip starts with the jump
+    if (!running && FIRST.job) for (const until = performance.now() + 800; !disposed && !FIRST.ready && (!FIRST.job.link.length || performance.now() < until);) await advance(FIRST);
     root.classList.remove('uv-loading'); layout(); mark('listo'); readyOk();
     for (;;) {
-      if (EAGER && !spare && (FIRST.ready || !FIRST.p)) { spare = true; for (const s of stopList) submit(s, true); }
       if (el.go?.disabled && (FIRST.p ? FIRST.ready : stopList.some((s) => s.ready))) openIntro();
       if (disposed) return;
       const s = pick();
