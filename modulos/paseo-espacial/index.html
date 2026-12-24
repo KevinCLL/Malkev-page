@@ -121,10 +121,12 @@ const params = new URLSearchParams(location.search);
 const recuerda = { lee: () => { try { return localStorage.getItem('malkevnia.paseo.calidad'); } catch { return null; } }, pon: v => { try { localStorage.setItem('malkevnia.paseo.calidad', v); } catch { /* sin almacenamiento */ } } };
 let calidad = params.get('calidad') || recuerda.lee() || (tactil ? 'media' : 'alta');
 
+// la misma página vale en la raíz del artefacto y dentro de modulos/paseo-espacial/
+const RAIZ = new URL(/\/modulos\/paseo-espacial\/[^/]*$/.test(location.pathname) ? '../../' : './', location.href).href;
 let P;
-try { P = await import('./modulos/paseo-espacial/paseo-espacial.js'); }
+try { P = await import(RAIZ + 'modulos/paseo-espacial/paseo-espacial.js'); }
 catch (e) { estado.textContent = 'No se pudo cargar la escena 3D. Recarga la página para intentarlo de nuevo.'; throw e; }
-const layout = await fetch('./nave-3d/layout.json').then(r => (r.ok ? r.json() : null)).catch(() => null) || P.LAYOUT_POR_DEFECTO;
+const layout = await fetch(RAIZ + 'nave-3d/layout.json').then(r => (r.ok ? r.json() : null)).catch(() => null) || P.LAYOUT_POR_DEFECTO;
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad === 'baja', powerPreference: 'high-performance' }); }

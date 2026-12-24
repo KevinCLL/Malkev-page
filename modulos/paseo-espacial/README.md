@@ -6,7 +6,7 @@ Sales de la nave por la esclusa con el traje puesto, flotas en gravedad cero con
 - **Traje**: propulsores con inercia y combustible, freno, asistencia (estabilizador), cable de 90 m con física que se apoya en el casco, asideros para trepar a mano, linterna del casco, vista desde el casco o desde fuera.
 - **Tareas**: soldar tres fisuras y cambiar el módulo de sensores MS-4 del mástil dorsal; ciclo completo de la esclusa (despresurizar, salir, volver, presurizar).
 - **HUD del casco** en español: oxígeno, propulsor, cable, velocidad, distancia a la esclusa, tareas, avisos y radio del ordenador.
-- **Entorno**: el cielo del viaje por el universo (`universo-3d`), Thalassa ocupando medio cielo bajo la nave, sol con destello que el casco tapa, reflejos del cielo en el casco y postproceso (bloom + ACES).
+- **Entorno**: cielo casi negro con la Vía Láctea y cinco nebulosas, Thalassa ocupando medio cielo bajo la nave con nubes, islas y tormentas de noche, sol con destello que el casco tapa, reflejos del cielo en el casco y un ojo que se adapta a la luz.
 
 Demo: ver el enlace del Artifact en el hilo «Exterior de la nave y paseo espacial» (fuente: `index.html` del banco; la misma página sirve en local).
 
@@ -21,11 +21,14 @@ Demo: ver el enlace del Artifact en el hilo «Exterior de la nave y paseo espaci
 | `tareas.js` | `createTasks(...)`: ciclo de la esclusa y reparaciones |
 | `hud.js` | `createHUD(...)`: HUD del casco |
 | `sonido.js` | `createAudio(...)`: sonido procedural del traje |
-| `entorno.js` | `createEnvironment(...)`: cielo, planeta, sol, destello, reflejos, postproceso |
+| `guante.js` | Los guantes, modelados de una pieza (superficie implícita) en dos posturas: `puno` y `suelta` |
+| `entorno.js` | `createEnvironment(...)`: sol, destello, reflejos, adaptación del ojo y postproceso |
+| `cielo.js` | Vía Láctea, nebulosas, estrellas y la luna Ápside: se hornean una vez en un cubemap |
+| `planeta.js` | Thalassa vista desde la órbita: nubes, islas, mar y atmósfera, horneadas una vez en texturas |
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
 
-Dependencias: three **0.160.0** por importmap (`three` y `three/addons/`, como el resto de la nave). Opcionales, con alternativa propia si no cargan: `../../universo-3d/universo.js` y `../../universo-3d/planets/<id>.js` (cielo y planeta) y `../controles-moviles/controles-moviles.js` (táctil). Es la misma estructura de carpetas que la build de la nave (`modulos/…` y `universo-3d/…` en la raíz).
+Dependencias: three **0.160.0** por importmap (`three` y `three/addons/`, como el resto de la nave). Opcionales, con alternativa propia si no cargan: `../controles-moviles/controles-moviles.js` (táctil) y, solo si se pide otro planeta con `planeta`, `../../universo-3d/planets/<id>.js`. Es la misma estructura de carpetas que la build de la nave (`modulos/…` y `universo-3d/…` en la raíz).
 
 ```html
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -46,8 +49,9 @@ const paseo = init(renderer, scene, camera, {
   audio: { context, destination },   // audio compartido de la nave (si no, crea el suyo tras un gesto)
   render: true,           // false: update() simula pero no pinta (pintas tú)
   cable: 90, oxigeno: 1200, // metros de cable y segundos de oxígeno
+  resolucion: { cielo: 1024, planeta: 4096 },   // tamaño de lo horneado (por defecto, según la calidad)
 });
-await paseo.ready;        // opcional: cielo y planeta cargados
+await paseo.ready;        // opcional: cielo y planeta horneados (la compuerta no se abre antes; paseo.env.avance va de 0 a 1)
 // cada frame:
 update(dt);               // o paseo.update(dt)
 // al terminar:
