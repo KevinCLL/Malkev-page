@@ -18,15 +18,20 @@ por la sima se puede caer y volver a salir volando. La brújula marca la más ce
 **Sonido** sintetizado, sin ficheros: viento, lluvia, orilla, pisadas según el suelo, truenos que llegan más tarde cuanto
 más lejos cae el rayo y una voz para cada especie.
 
+**Demo:** <https://claude.ai/artifact/DoLzgKD3Zv7by6Y7B5TSUV> (artefacto privado): 17 destinos con foto, cualquier semilla y los 74 tipos de
+planeta. Un enlace como `#tundra--pino` abre ese mundo.
+
 ## Ficheros
 
 | Fichero | Qué es |
 |---|---|
 | `superficies.js` | El módulo, en un solo fichero ES. **Generado**: no se edita, se construye con `./build.sh`. |
 | `montaje.js` | Extensión para la nave unificada (`export default montar(M)`). |
+| `fotos/` | Fotos de los destinos de la lanzadera, hechas dentro del propio juego: una por mundo para la carga y `destinos.webp`, la lámina de miniaturas. |
 | `src/` | Las piezas del módulo, en orden. Es lo que se edita. |
 | `build.sh` | Une `src/` en `superficies.js`. `./build.sh nave <ship.js>` vuelve a copiar la nave por fuera desde `universo-3d`. |
 | `pruebas/` | Fotos automáticas, recorrido completo y comprobación de fugas. No viaja con la nave. |
+| `demo/` | La página de la demo (solo en la rama del repositorio). `demo/empaquetar.sh <carpeta>` la junta con los módulos, lista para publicar; `demo/fotos.py` saca las fotos. |
 
 Depende solo de Three.js 0.160.0 con el importmap de siempre (`three` y `three/addons/`). `montaje.js` usa además
 `../controles-moviles/` y `../planetas-procedurales/`.
@@ -100,6 +105,7 @@ node pruebas/fugas.mjs "seed=malkevnia&tipo=vergel"   # abrir, pintar, cerrar y 
 node pruebas/fauna.mjs "seed=malkevnia&tipo=vergel"   # dos minutos de vida animal: nadie se mete en el agua ni gira a saltos, y reaccionan
 node pruebas/cueva.mjs "seed=rocio&tipo=vergel"      # entrar andando, llegar al fondo, salir por la boca, caer por la sima y salir volando
 node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin tarjeta y mira que suene, no sature y se calle
+node pruebas/demo.mjs <carpeta de capturas> todo        # la demo entera: elegir, semillas, bajar, cancelar, volver, móvil
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -113,5 +119,8 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
 - Una cueva es un campo de distancias en una rejilla: la malla y las colisiones salen de él. Lo que se ponga dentro va en `amueblar()`; si estorba el paso, añadirlo a `solidos`.
 - En lo hondo de una cueva (`cuevas.hondo`) no se pinta nada de fuera ni se rehacen las sombras. Lo nuevo que se añada al paisaje tiene que entrar en esa lista de `update()`.
 - El suelo de las cuevas queda siempre por encima del nivel del mar, porque el agua es un plano infinito y se colaría dentro. En mundos llanos se levanta un cerro para que quepan (`campo.lomas`).
+- Un `pow(dot, 420)` con un vector que mida 1,05 da un brillo infinito, y el halo deja la pantalla entera en negro. Todo brillo lleva tope: `clamp(dot, 0, 1)` y el color final entre 0 y 48.
+- Una pieza más estrecha que una celda de la malla (una grieta, un borde) sale en dientes de sierra. Mínimo, dos o tres celdas.
+- La plataforma tiene que quedar siempre por encima del líquido, hielo incluido: si no, no se puede volver a la nave.
 - En GLSL, `pow()` con base negativa da NaN y el bloom lo convierte en cuadros negros: siempre con `max(…, 0.0)`.
 - Cada material pasa por `parchear()`; la clave tiene que ser distinta para cada parche distinto o Three reutiliza el programa equivocado.
