@@ -456,8 +456,9 @@ class Cuerpo {
 
   dispose() {
     this.muerto = true;
+    const H = this.mapas.horno;
     this.mapas.dispose();
-    for (const c of this.cosas) c.dispose?.();
+    for (const c of this.cosas) if (H && c.isMaterial) H.jubila(c); else c.dispose?.();
     this.cosas.length = 0;
   }
 }

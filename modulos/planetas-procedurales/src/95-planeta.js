@@ -274,8 +274,9 @@ function monta(spec, opts) {
   function dispose() {
     group.removeFromParent();
     for (const c of companeros) c.ext?.dispose?.();
+    const H = primario.mapas.horno;
     for (const b of cuerpos) b.dispose();
-    for (const d of sueltos) d.dispose();
+    for (const d of sueltos) if (H && d.isMaterial) H.jubila(d); else d.dispose();
     sueltos.length = 0;
   }
 

@@ -33,6 +33,7 @@ class Horno {
     this.ultimo = 0;
     this.seguido = false; // ¿el paso anterior dejó trabajo para este fotograma?
     this.lecturas = [];
+    this.jubilados = new Map(); // un material de cada clase, para que three no borre su programa
     this.aviso = null; // la GPU avisa aquí de que ha acabado el paso anterior
     this.retraso = 0;
     this.flotante = !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
@@ -65,6 +66,19 @@ class Horno {
       anisotropy: Math.min(4, this.r.capabilities.getMaxAnisotropy?.() ?? 1),
     });
     return rt;
+  }
+
+  /**
+   * Suelta un material, pero guarda uno de cada clase: al soltar el último, three borra el programa y el siguiente
+   * planeta parecido tendría que compilarlo otra vez, con tirón.
+   */
+  jubila(m) {
+    const usado = (x) => !!x && (this.r.properties.get(x).programs?.size ?? 0) > 0;
+    const k = `${JSON.stringify(m.defines ?? {})}|${m.side}|${m.fragmentShader?.length}|${m.vertexShader?.length}`, v = this.jubilados.get(k);
+    if (!m.isShaderMaterial || !usado(m) || usado(v)) { m.dispose(); return; }
+    v?.dispose();
+    this.jubilados.set(k, m);
+    for (const u in m.uniforms) if (m.uniforms[u].value?.isTexture) m.uniforms[u] = { value: null };
   }
 
   // Guarda y repone el estado del renderer alrededor de un trabajo
