@@ -16,26 +16,31 @@ Ficheros (mantener la estructura relativa; se cargan desde la carpeta de `univer
 ## API
 
 ```js
-import { createUniverse, createSkybox, ROUTE_IDS } from './universo-3d/universo.js';
+import { createUniverse, preload, createSkybox, ROUTE_IDS } from './universo-3d/universo.js';
+
+preload();              // opcional: pide la nave y los siete mundos (solo los ficheros) en un rato tranquilo, antes de abrir nada
 
 const u = createUniverse({
   canvas,               // <canvas> obligatorio; se dimensiona según su caja CSS (ResizeObserver propio). Sin CSS se fija al 100 % del container
   container,            // donde se monta la interfaz (por defecto canvas.parentElement); se pone position:relative si era static
   onExit: () => {...},  // si se pasa: botón «Volver a la nave», y Esc también lo llama
   intro: false,         // pantalla de título «Encender motores» (por defecto true solo si no hay onExit)
+  first: 'izaro',       // opcional: el mundo al que se va a volar primero. Se prepara antes que los demás y el salto sale nada más abrir.
+                        // Por defecto, el que diga la dirección (#izaro, #modo=universo&planeta=izaro…) o Thalassa
   baseUrl,              // opcional: carpeta de ship.js y planets/ (por defecto la del módulo)
   adaptive: true,       // calidad adaptativa propia; pon false si un gestor de rendimiento externo controla el renderer
   quality,              // opcional: 'baja' | 'media' | 'alta', escalón de calidad con el que empieza. Por defecto, el que funcionó la última vez
                         // en este equipo o, si no hay, lo que diga window.Malkevnia.calidad()
   onEvent,              // opcional: (tipo, detalle) => {} para 'jump' y 'planet'
 });
-await u.ready;          // la vista del espacio profundo (nave y cielo) ya se dibuja sin tirones: es el momento de quitar el fundido a negro
-u.start();              // muestra la interfaz y arranca render, teclado y ajuste de tamaño (se puede llamar antes de ready)
-                        // Sin intro, mientras se compilan los mundos se ve la nave en marcha con «Trazando rumbo» y su barra
-await u.complete;       // opcional: los 7 mundos compilados y subidos. goToPlanet() y launch() ya lo esperan solos
-u.goToPlanet('izaro');  // salta a un mundo (id o número en ROUTE_IDS); { instant: true } teletransporta.
+await u.ready;          // la nave y el cielo se dibujan ya sin tirones y, casi siempre, el primer mundo está listo: es el momento de quitar
+                        // el fundido a negro. Los otros mundos siguen preparándose por detrás, trozo a trozo y nunca en pleno vuelo
+u.start();              // muestra la interfaz y arranca render, teclado y ajuste de tamaño (mejor después de ready: antes solo se ve el título)
+await u.complete;       // opcional: los siete mundos listos. No hace falta esperarlo para volar
+u.goToPlanet('izaro');  // salta a un mundo (id o número en ROUTE_IDS). Si aún no está listo, pasa delante de los demás y se ve «Trazando rumbo»
+                        // hasta que lo esté; entonces el salto sale solo. { instant: true } teletransporta, también en cuanto se pueda.
                         // Si hay un salto en marcha, el destino queda en cola y se vuela al llegar.
-                        // Promesa: true si se acepta la orden, false si ese mundo no existe
+                        // Promesa: true si se acepta la orden (o, con instant, al aparecer allí), false si ese mundo no existe
 u.launch();             // empieza el recorrido desde el espacio profundo (como el botón de la intro)
 u.stop();               // para el render, quita los oyentes globales, oculta la interfaz, calla el sonido y sale de su pantalla completa
 u.dispose();            // libera la GPU, el contexto WebGL y el DOM. Para volver a abrirlo hace falta un <canvas> nuevo
@@ -62,6 +67,14 @@ Pases y luces de otros módulos:
 - Un pase propio va justo antes del último, que se llama `OutputPass` como el de three (ahí la imagen sigue siendo HDR lineal):
   `composer.insertPass(pase, composer.passes.findIndex((p) => p.constructor.name === 'OutputPass'))`.
 - La escena reserva sitio para **una** luz puntual ajena: al añadirla no se recompila ningún material de la nave.
+
+Cómo carga (para que ni se congele la página ni haya tirones en vuelo):
+- Todos los sombreadores se compilan antes de usarse, en los hilos del controlador gráfico, y cada pieza se dibuja una vez en una imagen de 64×36
+  antes de que nadie la vea. Durante un salto no se prepara nada: como mucho, dentro del túnel se deja algún sombreador compilando.
+- Con ocho procesadores o más, los de todos los mundos se lanzan en cuanto la primera imagen tiene los suyos; con menos, mundo a mundo.
+- `performance.getEntriesByType('mark')` guarda cuándo pasa cada cosa: `universo:lanzado`, `destino`, `nave`, `compilado`, `cielo`, `primer dibujo` y `listo`.
+- Quien añada materiales a la escena después de `ready` debe compilarlos con el destino puesto, porque aquí se pinta en el del posproceso:
+  `renderer.setRenderTarget(u.composer.renderTarget2); renderer.compile(objeto, u.camera, u.scene); renderer.setRenderTarget(null);`
 
 Comportamiento incorporado:
 - **Calidad adaptativa**: escalera de niveles (primero quita el multimuestreo, luego baja la resolución hasta 0,6). Solo baja si sirve de algo,

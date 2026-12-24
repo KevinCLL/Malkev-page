@@ -27,8 +27,19 @@ export default function create(THREE, { sunDir, renderer }) {
 - Scale: rocky planets radius 60 (giants up to ~150). Camera near=0.5, far=80000. Camera may come as close as 1.4*radius, so detail must hold up close (per-fragment noise, high-res spheres OK, e.g. 256x128).
 - Transparent shells (atmosphere, clouds): depthWrite:false, sensible blending (additive or normal), correct side. Watch out for sorting with the ship (a small opaque mesh in front).
 - Performance: must run ~60fps on a decent laptop GPU at 1080p. fbm up to ~6-8 octaves OK. Keep update() cheap; main sets object.visible=false when far.
-- Creation time < ~1.5 s.
+- Creation time < ~0.1 s: it happens while the ship is loading or at rest, and the page stands still meanwhile.
+- Everything that will ever be drawn must hang from `object` when create() returns (invisible is fine). The loader compiles the program of each mesh and draws it once on a
+  64×36 stamp before anyone sees it; a material created later would freeze a frame in full view.
+- Transparent + DoubleSide needs `forceSinglePass: true` unless the back faces really have to be drawn first: otherwise three draws the mesh twice in every frame.
 - Spanish text with proper accents (UTF-8).
+
+## Windows (Chrome translates GLSL to Direct3D there: what is instant on Linux can take ten seconds to compile, or paint black squares)
+- The compiler copies a function at every place where it is called and unrolls every loop whose length it knows. Call the noise from ONE place, inside a loop that starts at
+  `uniform int uCero` (always 0), with the inputs of each turn chosen by the index. Two medium loops compile faster than a huge one that carries a dozen variables.
+- `pow(x, y)` with x a hair below zero is NaN there, and one NaN pixel becomes a black square after the bloom: clamp the base, also when it comes from a varying (multisampling
+  extrapolates varyings a little past the edge of the triangle). Same with sqrt, acos, asin, log and normalize of a null vector.
+- Inside those loops read textures with textureLod: a derivative in a loop whose length is not known does not compile.
+- Measure with pruebas/win.mjs (a real Windows: .github/workflows/universo-windows.yml) and check the arithmetic with pruebas/e1.js (the strict mode of /mnt/project-files/herramientas/estricto/).
 
 ## Testing (WebGL works headless via SwiftShader; slow but fine)
 A static server is already running at http://localhost:8765 serving the workspace.
