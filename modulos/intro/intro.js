@@ -19,11 +19,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { crearPartitura, TIEMPOS, TIEMPOS_CORTOS } from './partitura.js';
 
 export { loadingScreen, crearCarga, conCarga } from './carga.js';
+export { preferenciaIntro, setPreferenciaIntro, introVista, marcarIntroVista, olvidarIntroVista, introEnURL, debeVerseIntro } from './preferencias.js';
 export { TIEMPOS, TIEMPOS_CORTOS };
 export const DURACION = TIEMPOS.duracion;
 
 const SOL = new THREE.Vector3(-0.42, 0.22, -1).normalize();   // hacia la estrella (delante, a la izquierda, un poco arriba)
-const CLAVE_PREF = 'malkevnia.intro.v1';
 
 // ============================================================ textos (todos pasan por i18n si existe)
 const TEXTOS = {
@@ -772,6 +772,7 @@ const CSS = `
 .mki-ui{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(calc((var(--mki-banda) - 36px) / 2),calc(14px + env(safe-area-inset-bottom,0px)));
   display:flex;gap:8px;pointer-events:none;opacity:0;transition:opacity .8s ease}
 .mki-ui.mki-on{opacity:1;pointer-events:auto}
+.mki.mki-quieto .mki-ui.mki-on:not(:focus-within){opacity:.34}
 .mki-btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;
   font:600 12px/1 var(--mki-mono);letter-spacing:.08em;color:#e9e2ff;background:rgba(18,12,36,.55);border:1px solid rgba(181,155,255,.3);
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .25s,border-color .25s,color .25s}
@@ -873,23 +874,6 @@ function detectarCalidad(pedida) {
   return 'alta';
 }
 
-// ============================================================ preferencias (ver la intro siempre / la primera vez / nunca)
-const leerPref = () => { try { return JSON.parse(localStorage.getItem(CLAVE_PREF) || '{}'); } catch { return {}; } };
-const guardarPref = (p) => { try { localStorage.setItem(CLAVE_PREF, JSON.stringify(p)); } catch { /* sin almacenamiento */ } };
-/** 'siempre' | 'primera' | 'nunca' (por defecto 'primera') */
-export function preferenciaIntro() { return leerPref().modo || 'primera'; }
-export function setPreferenciaIntro(modo) { const p = leerPref(); p.modo = ['siempre', 'primera', 'nunca'].includes(modo) ? modo : 'primera'; guardarPref(p); }
-export function introVista() { return !!leerPref().vista; }
-export function marcarIntroVista() { const p = leerPref(); p.vista = new Date().toISOString(); guardarPref(p); }
-/** ¿Toca reproducirla? Respeta ?intro=1 / ?intro=0 en la URL y la preferencia guardada. */
-export function debeVerseIntro() {
-  try { const q = new URLSearchParams(location.search).get('intro'); if (q === '1') return true; if (q === '0') return false; } catch { /* nada */ }
-  const modo = preferenciaIntro();
-  if (modo === 'nunca') return false;
-  if (modo === 'siempre') return true;
-  return !introVista();
-}
-
 // ============================================================ playIntro
 /**
  * playIntro(canvas, opciones) → controlador
@@ -898,7 +882,9 @@ export function debeVerseIntro() {
  *  onProgress(p, texto)     progreso de la preparación (0..1). onStart(), onCue(nombre)
  *  container                dónde va la capa de textos y botones (por defecto canvas.parentElement)
  *  autoplay = true          false: prepara y espera a start() (llámalo dentro de un clic para que suene)
- *  audio = true             false sin música; { context, destino } para usar el audio compartido de la nave
+ *  audio = true             false sin música; { context, destino, volumen } para usar el audio compartido de la nave; o una función
+ *                           (async) que devuelve una de esas cosas: se llama al arrancar, por si el contexto compartido nace con ese clic
+ *  sonido                   interruptor externo para el botón «Sonido»: { on, alternar(), alCambiar(fn) → quitar() }
  *  calidad = 'auto'         'alta' | 'media' | 'baja' (la nave unificada: M.calidad())
  *  nave                     URL de ship.js o función createShip(THREE). Por defecto ../../universo-3d/ship.js
  *  colorFundido = '#07050f' color del fundido final (el del puente)  ·  fundidoSalida = 1100 (ms)
@@ -939,8 +925,8 @@ export function playIntro(canvas, opciones = {}) {
   let renderer = null, propio = false, composer = null, rayos = null, cine = null, bloom = null;
   let escena = null, camara = null, fondo = null, camFondo = null, cielo = null, nebulosa = null, polvo = null, nave = null, sol = null, entorno = null, texNubes = null;
   let capa = null, musica = null, coreo = null, ro = null;
-  let raf = 0, tAnterior = 0, T = 0, pausado = false, saliendo = false, enSalto = false, ultimoCue = '';
-  let escalaRes = 1, muestrasFrame = 0, sumaFrame = 0;
+  let raf = 0, tAnterior = 0, T = 0, pausado = false, saliendo = false, enSalto = false, ultimoCue = '', terminado = false;
+  let escalaRes = 1, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
   const estadoRenderer = {};
   const vPos = new THREE.Vector3(), vObj = new THREE.Vector3(), vTmp = new THREE.Vector3(), vMotor = new THREE.Vector3(0, 0, 6.2), eNave = new THREE.Euler();
 
@@ -951,6 +937,12 @@ export function playIntro(canvas, opciones = {}) {
   const botonSaltar = capa.$('saltar');
   const pintaSonido = () => {
     if (!botonSonido) return;
+    if (o.sonido) {   // manda el interruptor de fuera (la nave unificada tiene uno solo para todo)
+      const on = !!o.sonido.on;
+      botonSonido.textContent = txt(on ? 'intro.sonido.si' : 'intro.sonido.no');
+      botonSonido.setAttribute('aria-pressed', String(on));
+      return;
+    }
     const suena = musica && !musica.muted && musica.running;
     botonSonido.textContent = !musica ? txt('intro.sonido.no') : (!musica.running ? txt('intro.sonido.activar') : (musica.muted ? txt('intro.sonido.no') : txt('intro.sonido.si')));
     botonSonido.setAttribute('aria-pressed', String(!!suena));
@@ -958,16 +950,35 @@ export function playIntro(canvas, opciones = {}) {
     botonSonido.hidden = o.audio === false;
   };
   botonSonido?.addEventListener('click', () => {
+    if (o.sonido) { o.sonido.alternar?.(); pintaSonido(); return; }
     if (!musica) return;
     if (!musica.running) { musica.unlock().then((ok) => { if (ok) { musica.setMuted(false); musica.start(T); } pintaSonido(); }); return; }
     musica.setMuted(!musica.muted); pintaSonido();
   });
   botonSaltar?.addEventListener('click', () => api.skip());
 
+  // Música: con el contexto propio se crea al preparar; con `audio` como función, al arrancar (y entra a tiempo aunque llegue tarde).
+  async function ponerMusica() {
+    if (musica || o.audio === false) return;
+    let cfg = o.audio;
+    if (typeof cfg === 'function') { try { cfg = await cfg(); } catch (e) { console.warn('[intro] audio', e); cfg = null; } }
+    if (!cfg || musica || terminado || saliendo) return;
+    if (cfg === true) cfg = {};
+    try { musica = crearPartitura({ context: cfg.context || cfg.contexto, destino: cfg.destino || cfg.destination, volumen: cfg.volumen, corta: reducido }); }
+    catch (e) { console.warn('[intro] sin música', e); musica = null; }
+  }
+
+  // Mientras se ve, ninguna otra parte de la página se entera de las teclas (se escucha en la fase de captura).
   const teclas = (ev) => {
-    if (estado !== 'reproduciendo' || ev.repeat) return;
-    if (ev.key === 'Escape' || ev.key === 'Enter' || (ev.key === ' ' && !(ev.target instanceof HTMLButtonElement))) { ev.preventDefault(); api.skip(); }
+    if (estado !== 'reproduciendo' && estado !== 'saliendo') return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    ev.stopImmediatePropagation();
+    const enBoton = ev.target instanceof HTMLButtonElement && capa.raiz.contains(ev.target);
+    if (ev.repeat || !o.saltar || estado !== 'reproduciendo') return;
+    if (ev.key === 'Escape' || (!enBoton && (ev.key === 'Enter' || ev.key === ' '))) { ev.preventDefault(); api.skip(); }
   };
+  // botones y puntero se apartan si no se toca nada
+  const mueve = () => { tMueve = T; capa.raiz.classList.remove('mki-quieto'); canvas.style.cursor = ''; };
   const visibilidad = () => {
     if (estado !== 'reproduciendo') return;
     if (document.hidden) { pausado = true; musica?.pause(); }
@@ -1018,7 +1029,7 @@ export function playIntro(canvas, opciones = {}) {
         renderer = o.renderer; propio = false;
         Object.assign(estadoRenderer, { tm: renderer.toneMapping, exp: renderer.toneMappingExposure, cs: renderer.outputColorSpace, pr: renderer.getPixelRatio(), auto: renderer.autoClear, size: renderer.getSize(new THREE.Vector2()) });
       } else {
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance', alpha: false, stencil: false });
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false });
         propio = true;
       }
     } catch (e) {
@@ -1078,6 +1089,8 @@ export function playIntro(canvas, opciones = {}) {
 
     // posproceso
     composer = new EffectComposer(renderer);
+    // con el posproceso, el antialias del lienzo no cuenta: se pide en los búferes (solo si la pantalla no es ya densa)
+    if (Q.aa && calidad === 'alta' && (window.devicePixelRatio || 1) < 1.5) composer.renderTarget1.samples = composer.renderTarget2.samples = 4;
     composer.addPass(new RenderPass(fondo, camFondo));
     const principal = new RenderPass(escena, camara);
     principal.clear = false; principal.clearDepth = true;
@@ -1095,16 +1108,24 @@ export function playIntro(canvas, opciones = {}) {
 
     progreso(0.8, 'Compilando sombreadores…');
     actualizar(0, 0);
-    try { if (renderer.compileAsync) { await renderer.compileAsync(escena, camara); await renderer.compileAsync(fondo, camFondo); } } catch { /* compila al pintar */ }
-    composer.render();
-    await esperaFrame();
-
-    if (o.audio !== false) {
-      try {
-        const cfg = typeof o.audio === 'object' ? o.audio : {};
-        musica = crearPartitura({ context: cfg.context || cfg.contexto, destino: cfg.destino || cfg.destination, corta: reducido });
-      } catch (e) { console.warn('[intro] sin música', e); musica = null; }
+    try {
+      // el programa depende de a dónde se pinte: aquí, al búfer lineal del posproceso (no a la pantalla)
+      renderer.setRenderTarget(composer.readBuffer);
+      const espera = renderer.compileAsync ? [renderer.compileAsync(escena, camara), renderer.compileAsync(fondo, camFondo)] : [renderer.compile(escena, camara), renderer.compile(fondo, camFondo)];
+      renderer.setRenderTarget(null);
+      await Promise.race([Promise.all(espera), new Promise((r) => setTimeout(r, 8000))]);
+    } catch { renderer.setRenderTarget(null); /* compila al pintar */ }
+    // ensayo: se pintan los planos principales para que geometrías y texturas estén ya en la tarjeta gráfica
+    const ensayo = reducido ? [0] : [13.8, 23, 33.6, 0];
+    for (let i = 0; i < ensayo.length; i++) {
+      progreso(0.88 + 0.1 * i / ensayo.length, 'Ensayando el plano…');
+      if (terminado) return 'ok';
+      actualizar(ensayo[i], 0);
+      composer.render();
+      await esperaFrame();
     }
+
+    if (typeof o.audio !== 'function') await ponerMusica();
     pintaSonido();
     progreso(1, 'Lista');
     return 'ok';
@@ -1185,10 +1206,12 @@ export function playIntro(canvas, opciones = {}) {
   // ---- bucle
   function bucle(ahora) {
     raf = requestAnimationFrame(bucle);
-    const dt = Math.min(0.1, Math.max(0, (ahora - tAnterior) / 1000));
+    // El tiempo es el del reloj, para no separarse de la música. Un parón muy largo (equipo ocupado) se recorta y se recoloca la música.
+    const real = Math.max(0, (ahora - tAnterior) / 1000), dt = Math.min(0.1, real);
     tAnterior = ahora;
     if (pausado) return;
-    T += dt;
+    T += Math.min(real, 2);
+    if (real > 2 && musica?.running && !saliendo) musica.start(T);
     // resolución dinámica: si va justo, baja; si sobra, sube
     sumaFrame += dt; muestrasFrame++;
     if (muestrasFrame >= 45) {
@@ -1200,6 +1223,7 @@ export function playIntro(canvas, opciones = {}) {
       sumaFrame = 0; muestrasFrame = 0;
     }
     if (capa.raiz.classList.contains('mki-instante')) capa.raiz.classList.remove('mki-instante');
+    if (T - tMueve > 2.8 && T > 4.5 && !capa.raiz.classList.contains('mki-quieto')) { capa.raiz.classList.add('mki-quieto'); canvas.style.cursor = 'none'; }
     actualizar(T, dt);
     pintaTextos(T);
     composer.render(dt);
@@ -1219,13 +1243,20 @@ export function playIntro(canvas, opciones = {}) {
     setTimeout(terminar, dur * 1000 + 60);
   }
 
-  let terminado = false;
+  function soltarEscuchas() {
+    removeEventListener('keydown', teclas, true);
+    removeEventListener('pointermove', mueve); removeEventListener('pointerdown', mueve);
+    document.removeEventListener('visibilitychange', visibilidad);
+    canvas.style.cursor = '';
+    try { offSonido?.(); } catch { /* nada */ }
+    offSonido = null;
+  }
+
   async function terminar() {
     if (terminado) return;
     terminado = true;
     cancelAnimationFrame(raf); raf = 0;
-    removeEventListener('keydown', teclas);
-    document.removeEventListener('visibilitychange', visibilidad);
+    soltarEscuchas();
     ro?.disconnect();
     liberarGPU();
     capa.raiz.remove();
@@ -1265,7 +1296,7 @@ export function playIntro(canvas, opciones = {}) {
       T = (performance.now() - t0) / 1000;
       const t = T * (TIEMPOS_CORTOS.duracion / TT.duracion) * (TT === TIEMPOS_CORTOS ? 1 : TT.duracion / TIEMPOS_CORTOS.duracion);
       pintaTextos(t);
-      capa.fundido.style.opacity = String(1 - suave(0, 1.2, T));
+      if (!saliendo) capa.fundido.style.opacity = String(1 - suave(0, 1.2, T));
       if (!saliendo && T >= TT.fundido[0]) salir(false);
       raf = requestAnimationFrame(paso);
     };
@@ -1275,19 +1306,21 @@ export function playIntro(canvas, opciones = {}) {
   function arrancar() {
     if (estado !== 'lista') { pedirInicio = true; return; }
     estado = 'reproduciendo';
-    addEventListener('keydown', teclas);
+    T = 0; tAnterior = performance.now(); tMueve = 0;
+    addEventListener('keydown', teclas, true);
+    addEventListener('pointermove', mueve); addEventListener('pointerdown', mueve);
     document.addEventListener('visibilitychange', visibilidad);
     capa.montar(false);
     try { o.onStart?.(); } catch (e) { console.error(e); }
+    if (musica) musica.start(0);
+    else ponerMusica().then(() => { if (musica && estado === 'reproduciendo') { if (!pausado) musica.start(T); pintaSonido(); } });
+    try { offSonido = o.sonido?.alCambiar?.(pintaSonido) || null; } catch { /* sin avisos */ }
+    pintaSonido();
+    setTimeout(pintaSonido, 350);
+    setTimeout(pintaSonido, 1200);
     if (modoSinWebGL) { capa.fundido.style.opacity = '1'; sinWebGL(); return; }
     capa.fundido.style.transition = 'opacity .5s ease';
     requestAnimationFrame(() => { capa.fundido.style.opacity = '0'; });
-    if (musica) {
-      musica.start(0);
-      setTimeout(pintaSonido, 350);
-      setTimeout(pintaSonido, 1200);
-    }
-    T = 0; tAnterior = performance.now();
     raf = requestAnimationFrame(bucle);
   }
 
@@ -1300,6 +1333,7 @@ export function playIntro(canvas, opciones = {}) {
     if (pedirSalto) { salir(true); return; }
     if (o.autoplay || pedirInicio) arrancar();
   }).catch((e) => {
+    if (terminado) return;   // la han descartado a media preparación
     console.error('[intro] no se pudo preparar', e);
     rechazarListo(e);
     estado = 'error';
@@ -1346,8 +1380,7 @@ export function playIntro(canvas, opciones = {}) {
       if (terminado) return;
       terminado = true;
       cancelAnimationFrame(raf);
-      removeEventListener('keydown', teclas);
-      document.removeEventListener('visibilitychange', visibilidad);
+      soltarEscuchas();
       ro?.disconnect();
       liberarGPU();
       capa.raiz.remove(); capa.fundido.remove();

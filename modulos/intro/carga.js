@@ -54,6 +54,16 @@ const ESTILO = `
 .mkc-boton:hover{box-shadow:0 0 40px rgba(181,155,255,.8)}
 .mkc-boton:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:3px}
 @keyframes mkc-aparece{from{opacity:0;transform:translateY(6px)}}
+.mkc-enlace{justify-self:start;margin:-2px 0 0 -10px;padding:10px;font:500 12px/1.2 var(--mkc-mono);letter-spacing:.04em;color:var(--mkc-tenue);background:none;border:0;border-radius:8px;
+  cursor:pointer;text-decoration:underline;text-decoration-color:rgba(181,155,255,.4);text-underline-offset:4px}
+.mkc-enlace:hover{color:#ece6ff;text-decoration-color:currentColor}
+.mkc-enlace:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:0}
+.mkc.mkc-indet .mkc-pct{display:none}
+.mkc.mkc-indet .mkc-barra i{transform:none!important;width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
+.mkc.mkc-indet .mkc-barra b{display:none}
+@keyframes mkc-vaiven{from{left:-6%}to{left:72%}}
+.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end both}
+@keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.mkc-barra b,.mkc-pasos li[data-e="cargando"] i{animation:none}.mkc{transition-duration:1ms}}
 `;
 
@@ -131,14 +141,16 @@ function cieloEstrellado(canvas) {
 
 /**
  * loadingScreen(container = document.body, opciones)
- * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto) }
+ * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto),
+ *             indeterminada (sin porcentaje: la barra va y viene hasta que llegue un progreso), retardo (ms: no se ve si se quita antes) }
  * Devuelve el controlador (métodos en inglés y en español, son los mismos).
  */
 export function loadingScreen(container = document.body, opciones = {}) {
   ponEstilo();
   const t = typeof opciones.t === 'function' ? opciones.t : (k, d) => (window.Malkevnia?.i18n?.t?.(k, d) ?? d);
   const raiz = document.createElement('div');
-  raiz.className = 'mkc';
+  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.retardo ? ' mkc-tarde' : '');
+  if (opciones.retardo) raiz.style.setProperty('--mkc-retardo', `${opciones.retardo}ms`);
   raiz.setAttribute('role', 'dialog');
   raiz.setAttribute('aria-label', t('carga.aria', 'Cargando La Malkevnia'));
   if (opciones.zIndex != null) raiz.style.setProperty('--mkc-z', String(opciones.zIndex));
@@ -209,7 +221,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
     el: raiz,
     get progress() { return objetivo; },
     /** p en 0..1; texto opcional para la línea de estado */
-    setProgress(p, texto) { manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
+    setProgress(p, texto) { raiz.classList.remove('mkc-indet'); manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
     setLabel(texto) { estadoEl.textContent = String(texto ?? ''); return api; },
     setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); return api; },
     /** Registra un sistema que se está cargando (se ve como una pastilla con su estado). */
@@ -281,6 +293,14 @@ export function loadingScreen(container = document.body, opciones = {}) {
         boton.addEventListener('click', ir);
       });
     },
+    /** Un enlace discreto debajo de todo («Entrar sin cinemática», «Cancelar»…). Devuelve quitar(). */
+    addLink(texto, fn) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mkc-enlace'; b.textContent = texto;
+      b.addEventListener('click', () => fn?.());
+      $('.mkc-caja').appendChild(b);
+      return () => b.remove();
+    },
     /** Funde y quita la pantalla. Resuelve cuando ya no se ve. */
     hide({ duracion = 700, quitar = true } = {}) {
       if (!raiz.isConnected) return Promise.resolve();
@@ -305,6 +325,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
   api.seguir = api.track;
   api.gestor = api.attachManager;
   api.esperarInicio = api.waitForStart;
+  api.enlace = api.addLink;
   api.terminar = (o) => api.hide(o);
   api.mostrar = api.show;
   api.destruir = api.dispose;
