@@ -475,12 +475,12 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
       hito('presurizada', T.cerrar + T.pres, () => {
         setPresion(P_ATM); room?.setState?.('presurizada');
         try { eva.refill(); } catch (e) { /* */ }
-        cue('ok'); decir('Esclusa presurizada. Bienvenido a bordo, capitán.', 'Puente');
+        cue('ok'); decir('Esclusa presurizada. Ya puedes quitarte el casco, capitán.', 'Puente');
         terminar(false);
       });
     }
   }
-  let tareasAviso = -1;
+  let tareasAviso = -1, saludada = false;
 
   // ---------- interacción ----------
   function fijarPrompt(texto, progreso) { P.texto = texto; P.progreso = progreso; tasks.prompt = P; }
@@ -491,6 +491,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     if (tareasAviso > 0) { tareasAviso -= dt; if (tareasAviso <= 0) decir(modTarea ? `Tienes ${NUM[fisuras.length] || fisuras.length} fisuras que soldar y el módulo de sensores MS-4 que cambiar. Te las marco en el visor.` : 'Tienes fisuras que soldar. Te las marco en el visor.', 'Puente', 7000); }
     const st = eva.state, pos = st.position, aim = eva.aim, O = aim.origin, D = aim.direction;
     if (!st.inside) fuera = true;
+    if (!saludada && hull.anchors.libelula && pos.distanceToSquared(hull.anchors.libelula) < 60) { saludada = true; decir('Esa es la Libélula. Arranca al segundo intento: el primero es un saludo.', 'Puente', 7000); }
     tasks.prompt = null;
     const usar = !!eva.input?.useHeld;
     let mejor = null, mejorD = 1e9, cerca = null;

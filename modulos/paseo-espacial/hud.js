@@ -522,7 +522,7 @@ const HTML = `
     <button class="pe-chip pe-solo-t" type="button" tabindex="-1" data-k="mHelp">AYUDA</button>
     </div><div class="pe-est">
     <span class="pe-chip pe-cy pe-on" data-k="mVis" hidden><i></i>FILTRO DE SOLDADURA</span>
-    <span class="pe-chip pe-cy pe-on" data-k="mGrab" hidden><i></i>AGARRADO</span>
+    <span class="pe-chip pe-cy pe-on" data-k="mGrab" hidden><i></i>AGARRE</span>
     <span class="pe-chip pe-cy pe-on" data-k="mBrake" hidden><i></i>FRENANDO</span>
     <span class="pe-chip pe-cy pe-on" data-k="mReel" hidden><i></i>RECOGIENDO CABLE</span>
     <span class="pe-chip pe-on" data-k="mCarry" hidden><i></i><span></span></span>
@@ -1117,7 +1117,7 @@ export function createHUD({ container, opts = {} } = {}) {
     const lowO2 = warnState.oxigeno ? o2 < 0.27 : o2 < 0.25;
     const critO2 = o2 < 0.15;
     setWarn('oxigeno', lowO2 && phase !== 'fin', critO2 ? 'Reserva de oxígeno' : 'Oxígeno bajo',
-      critO2 ? `quedan ${mmss(eva.oxygenTime ?? 0)} · regresa a la esclusa ahora` : `quedan ${mmss(eva.oxygenTime ?? 0)} · vuelve a la esclusa con calma`, critO2);
+      critO2 ? `quedan ${mmss(eva.oxygenTime ?? 0)} · toca entrar` : `quedan ${mmss(eva.oxygenTime ?? 0)} · vuelve a la esclusa con calma`, critO2);
     const noFuel = warnState.propulsor ? fuel < 0.01 : fuel <= 0.002;
     setWarn('propulsor', noFuel && outside, 'Sin propulsor', `avanza por los asideros (${kF}) o recoge el cable (${kR})`, false);
 

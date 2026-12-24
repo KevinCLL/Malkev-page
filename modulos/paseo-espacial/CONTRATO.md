@@ -6,6 +6,7 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 | Fichero | Pieza | Dueño |
 |---|---|---|
 | `casco.js` | Casco exterior generado desde `layout.json` (`buildHull`, `buildHatchDoor`) | casco |
+| `libelula.js` | `ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x, y, z, panza })` → `{ alas, rotulos(R, tinta), centro, focos, dispose() }`: la lanzadera; suma su chapa, luces y sólido a los del casco; solo la usa `casco.js` | casco |
 | `pintura.js` | `prepararPintura({ paleta, dibujar }, calidad)`: acabados, luces, rótulos y dibujo de una pintura del hangar; solo lo usa `casco.js` | casco |
 | `traje.js` | Traje: entrada, física 0 g con inercia, propulsores, asideros, cable, cámara, astronauta, linterna | traje |
 | `astronauta.js` | Piezas del traje compartidas: `TRAMOS`, `piezasTraje(calidad, { celda })`, `materialVisor()`, `trajeDePie(calidad)` → `{ geo, geoVisor, alto }`, `guantesSueltos(calidad)`, `cascoSuelto(calidad)`; las usan `traje.js` y `esclusa.js` | traje |
@@ -49,7 +50,7 @@ Capturas: `node snap.js <url> <png> [--until "window.__listo"] [--eval "..."] [-
 
 ```js
 export function buildHull(layout, opts = {}) → hull
-// opts: { calidad = 'alta', ventanas = 'interior' | 'brillo' | 'ninguna', pintura?: { paleta, dibujar? } }   // paleta de un casco:* de logros y su dibujarCasco
+// opts: { calidad = 'alta', ventanas = 'interior' | 'brillo' | 'ninguna', pintura?: { paleta, dibujar? }, sol?: Vector3 }   // paleta de un casco:* de logros y su dibujarCasco; sol: hacia dónde está (por defecto SUN_DIR), para la sombra de la panza en 'baja'
 export function buildHatchDoor(hatch, opts = {}) → { object, setOpen(t), dispose() }   // la hoja de la compuerta (se ve por dentro y por fuera); el casco la usa y la nave también
 ```
 
@@ -67,9 +68,10 @@ export function buildHatchDoor(hatch, opts = {}) → { object, setOpen(t), dispo
 | `anchors.locker` | `{ position, normal }` taquilla de repuestos en el casco junto a la compuerta (cara frontal) |
 | `anchors.sensor` | `{ position, normal, up }` zócalo del módulo de sensores en el mástil dorsal; el módulo (0,5 × 0,35 × 0,35 m) apoya su cara trasera en `position` y mira hacia `normal` |
 | `anchors.welds` | `[{ id, position, normal, tangent, length, zona }]` tres puntos para fisuras (`zona` en español: «Flanco de estribor, junto a la esclusa»…), en chapa lisa y a ≤ 1,5 m de un asidero |
+| `anchors.libelula` | `Vector3` con el centro de la lanzadera Libélula, colgada bajo la panza a la altura del puente |
 | `anchors.vistas` | `[{ id, nombre, position, target }]` miradores bonitos (popa, proa, dorsal, lejos…) |
 | `setHatch(t)` | 0 cerrada … 1 abierta (anima la hoja; cambia el `sdf`) |
-| `update(dt, t, camera)` | Luces de navegación, estrobos, antena que sigue algo, parpadeo de ventanas |
+| `update(dt, t, camera)` | Luces de navegación (roja en babor y verde en estribor, fijas; blancas en la deriva y la quilla, con doble destello alterno; violeta en la sonda del morro), antena que sigue algo, parpadeo de ventanas |
 | `dispose()` | |
 
 ## 4. `traje.js`

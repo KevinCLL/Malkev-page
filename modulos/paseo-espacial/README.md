@@ -2,7 +2,7 @@
 
 Sales de la nave por la esclusa con el traje puesto, flotas en gravedad cero con un propulsor de mochila (con inercia de verdad), un cable de seguridad y los asideros del casco, reparas lo que ha dejado un enjambre de micrometeoritos y vuelves a bordo.
 
-- **Casco exterior completo y coherente con el interior**: se genera entero desde `nave-3d/layout.json` (ventanas con la sala real detrás, claraboya del puente, compuerta de la esclusa, motores alineados con la sala de máquinas, nombre y matrícula). Por fuera es la misma nave que la de la cinemática y el viaje (morro largo y afilado con sonda, anillo, aletas) y lleva la pintura equipada en el hangar.
+- **Casco exterior completo y coherente con el interior**: se genera entero desde `nave-3d/layout.json` (ventanas con la sala real detrás, claraboya del puente, compuerta de la esclusa, motores alineados con la sala de máquinas, nombre y matrícula). Por fuera es la misma nave que la de la cinemática y el viaje (morro largo y afilado con sonda, aro de salto, deriva de popa, aletas) y lleva la pintura equipada en el hangar. Bajo la panza, a la altura del puente, cuelga la lanzadera Libélula, y los flancos llevan filas de luces de trabajo. Nombres, balizas y rótulos siguen la biblia de la nave (`/mnt/project-files/lore/`).
 - **Traje**: propulsores con inercia y combustible, freno, asistencia (estabilizador), cable de 90 m con física que se apoya en el casco, asideros para trepar a mano, linterna del casco, vista desde el casco o desde fuera.
 - **Tareas**: soldar tres fisuras y cambiar el módulo de sensores MS-4 del mástil dorsal; ciclo completo de la esclusa (despresurizar, salir, volver, presurizar).
 - **HUD del casco** en español: oxígeno, propulsor, cable, velocidad, distancia a la esclusa, tareas, avisos y radio del ordenador.
@@ -16,6 +16,7 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 |---|---|
 | `paseo-espacial.js` | Punto de entrada: `init / update / dispose`, `crearMirador`, re-exporta `buildHull` y compañía |
 | `casco.js` | `buildHull(layout)` y `buildHatchDoor(hatch)`: el exterior de la nave |
+| `libelula.js` | `ponLibelula(...)`: la lanzadera colgada bajo la panza; la llama `casco.js` y suma su chapa a la misma malla |
 | `pintura.js` | `prepararPintura(...)`: pone en ese casco una pintura del hangar (colores, luces, rótulos y dibujo) |
 | `traje.js` | `createEVA(...)`: entrada, física 0 g, propulsores, asideros, cable, cámara, astronauta |
 | `astronauta.js` | Las piezas del traje: `piezasTraje`, `trajeDePie` (los de la taquilla), `cascoSuelto`, `guantesSueltos` |
@@ -77,7 +78,7 @@ import { buildHull } from './modulos/paseo-espacial/casco.js';
 const casco = buildHull(layout, { calidad: 'media', ventanas: 'interior' });   // 'interior' | 'brillo' | 'ninguna'
 scene.add(casco.object);          // en coordenadas de la nave: metros, +X proa, +Y arriba, +Z estribor, cubierta en y = 0
 // cada frame (luces de navegación, antena, motores): casco.update(dt, t, camera)
-// casco.bounds (Box3), casco.dims, casco.sdf(p) (distancia al casco), casco.anchors (compuerta, sensores…), casco.dispose()
+// casco.bounds (Box3), casco.dims, casco.sdf(p) (distancia al casco), casco.anchors (compuerta, sensores, Libélula…), casco.dispose()
 ```
 
 #### Pinturas
