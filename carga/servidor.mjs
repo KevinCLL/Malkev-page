@@ -2,6 +2,7 @@
 //
 //   node carga/servidor.mjs <carpeta de la nave> <puerto> [--encima <carpeta>]… [--gzip]
 //
+// Con varias carpetas por encima manda la última: «a» y luego «b» es la nave, con lo de «a» encima y lo de «b» encima de todo.
 // Contesta como la web (web/src/pages/modulos): ETag, 304 y «no-cache». `--gzip` comprime los ficheros de texto.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 export function servir(nave, puerto, { encima = [], gzip = false } = {}) {
-  const capas = [...encima, nave].map((d) => path.resolve(d)), memo = new Map();
+  const capas = [nave, ...encima].reverse().map((d) => path.resolve(d)), memo = new Map();
   const buscar = (ruta) => {
     for (const d of capas) {
       const f = path.join(d, ruta);

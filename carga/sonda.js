@@ -16,8 +16,13 @@
     if (d > 30) S.caras.push([Math.round(t), Math.round(d), clase, quien()]);
     return x;
   };
-  const { linkProgram, getProgramParameter } = P;
-  P.linkProgram = function (p) { S.enlaces.push(Math.round(performance.now())); return linkProgram.call(this, p); };
+  const { linkProgram, getProgramParameter, attachShader, shaderSource, bindAttribLocation } = P;
+  P.linkProgram = function (p) { S.enlaces.push(Math.round(performance.now())); const x = piezas.get(p); if (x) textos.push([this, Math.round(performance.now()), ...x.s.map((h) => letra.get(h)), x.fijos]); return linkProgram.call(this, p); };
+  // los textos de cada programa: medir.mjs los guarda con --textos
+  const textos = (window.__textos = []), letra = new WeakMap(), piezas = new WeakMap(), de = (p) => piezas.get(p) || piezas.set(p, { s: [], fijos: [] }).get(p);
+  P.shaderSource = function (h, t) { letra.set(h, t); return shaderSource.call(this, h, t); };
+  P.attachShader = function (p, h) { de(p).s.push(h); return attachShader.call(this, p, h); };
+  P.bindAttribLocation = function (p, i, n) { de(p).fijos.push([i, n]); return bindAttribLocation.call(this, p, i, n); };
   // la primera vez que Three pide los uniformes de un programa es su primer uso, y ahí la página espera a la cola entera
   const usados = new WeakSet();
   P.getProgramParameter = function (p, q) {

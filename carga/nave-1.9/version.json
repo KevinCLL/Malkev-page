@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T18:02:27",
+ "construida": "2026-12-24T18:19:57",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,7 +7,7 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-12-24T17:55:43"
+   "modificado": "2026-12-24T18:10:37"
   },
   "audio-nave": {
    "ficheros": 1,
@@ -87,7 +87,7 @@
   },
   "recreativas": {
    "ficheros": 13,
-   "modificado": "2026-12-24T03:44:03"
+   "modificado": "2026-12-24T18:08:08"
   },
   "rendimiento": {
    "ficheros": 1,
@@ -95,7 +95,7 @@
   },
   "sala-cine": {
    "ficheros": 160,
-   "modificado": "2026-11-06T21:32:05"
+   "modificado": "2026-12-24T18:08:08"
   },
   "sala-maquinas": {
    "ficheros": 16,
@@ -107,7 +107,7 @@
   },
   "superficies": {
    "ficheros": 3,
-   "modificado": "2026-12-24T17:39:24"
+   "modificado": "2026-12-24T18:18:08"
   },
   "tripulacion": {
    "ficheros": 7,
@@ -130,11 +130,8 @@
   "modulos/kallax-3d/kallax-3d.js",
   "modulos/kallax-3d/kallax-3d.js",
   "integracion.js",
-  "modulos/recreativas/sala-recreativa.js",
   "universo-3d/universo.js",
   "modulos/libreria-3d/libreria-3d.js",
-  "modulos/sala-cine/sala-cine.js",
-  "modulos/sala-cine/sala-cine.js",
   "index.html",
   "index.html",
   "index.html",
@@ -171,6 +168,6 @@
   "logros"
  ],
  "omitidas": {},
- "canon": "canon: 138 cambios hechos en 38 ficheros, 19 ya estaban, 0 saltados",
+ "canon": "canon: 137 cambios hechos en 37 ficheros, 20 ya estaban, 0 saltados",
  "precargas": 185
 }

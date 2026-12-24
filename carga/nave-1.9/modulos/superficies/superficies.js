@@ -1583,17 +1583,17 @@ function crearSombraRelieve(campo, U, n = 192, paso = 16) {
       for (let j = 0; j < n; j++) { const o = i * di + j * dj, w = j + salto; if (!a || w < 0 || w > n - 2) { S[o] = -1e4; continue; } const o0 = u + w * dj, o1 = o0 + dj, x = Math.max(alt[o0], S[o0]), y = Math.max(alt[o1], S[o1]); S[o] = x + (y - x) * f - baja; } }
     for (let i = 0; i < n * n; i++) datos[i * 2 + canal] = THREE.DataUtils.toHalfFloat(clamp(S[i] - y0, -9000, 9000)); tex.needsUpdate = true; luces[canal].copy(luz);
   }
-  /** c: centro del cuadro; luz: dirección hacia el sol o la luna. */
-  function update(c, luz, dt) {
+  /** c: centro del cuadro; luz: dirección hacia el sol o la luna. Con `ms`, el primer cuadro se hace por partes: devuelve 1 mientras no esté. */
+  function update(c, luz, dt, ms = Infinity) {
     const ni = Math.round(c.x / paso) - n / 2, nj = Math.round(c.z / paso) - n / 2, lejos = alt ? Math.max(Math.abs(ni - ci), Math.abs(nj - cj)) : 1e9, giro = 1 - luz.dot(luces[v]); lleva += dt;
     if (lejos > n / 4 || giro > 6e-4) { // al llegar a otro sitio, o si han cambiado la hora (más de dos grados de golpe): entero y ya
-      if (lejos > 0) { const o = { ci: ni, cj: nj, j: 0, H: new Float32Array(n * n) }; alturas(o, Infinity); poner(o); } barrer(luz, v); k = 1; lleva = 0;
+      if (lejos > 0) { if (obra?.ci !== ni || obra.cj !== nj) obra = { ci: ni, cj: nj, j: 0, H: new Float32Array(n * n) }; if (!alturas(obra, now() + ms)) return 1; poner(obra); } barrer(luz, v); k = 1; lleva = 0;
     } else {
       if (!obra && lejos > 9) obra = { ci: ni, cj: nj, j: 0, H: new Float32Array(n * n) }; const lista = obra && (obra.j >= n || alturas(obra, now() + 0.6)); k = Math.min(1, k + dt / dur);
       if (k >= 1 && lista) { poner(obra); barrer(luces[v], v ^= 1); } // el mismo sol en el cuadro nuevo: no se nota el cambio
       else if (k >= 1 && giro > 5e-6) { barrer(luz, v ^= 1); dur = clamp(lleva, 0.05, 3); lleva = 0; k = 0; } // un paso más
     }
-    U.uSombraRelP.value.set((ci + (n - 1) / 2) * paso, (cj + (n - 1) / 2) * paso, 1 / (n * paso), v ? k : 1 - k);
+    U.uSombraRelP.value.set((ci + (n - 1) / 2) * paso, (cj + (n - 1) / 2) * paso, 1 / (n * paso), v ? k : 1 - k); return 0;
   }
   return { update, dispose() { tex.dispose(); U.uSombraRel.value = null; } };
 }
@@ -3613,7 +3613,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
 }
 
 /* --- reparto por casillas --- */
-function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
+function* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const grupo = new THREE.Group(); grupo.name = 'sp-flora';
   const rng = makeRng(P.seed, 'flora');
   const { lista: especies, C } = crearEspecies(P, rng);
@@ -3628,7 +3628,7 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const lotes = []; // uno por especie·variante·nivel
   for (const [id, c] of Object.entries(CAPAS)) { c.id = id; c.sal = { x: 11, g: 22, m: 33, c: 44 }[id]; c.esp = []; c.casillas = new Map(); c.cola = []; c.listas = 0; }
   const libre = P.estilo === 'tablero' ? 1 : 0;
-  especies.forEach((e, i) => {
+  for (const [i, e] of especies.entries()) {
     e.i = i; const c = CAPAS[e.capa]; const corto = e.capa === 'c' || e.capa === 'm'; const mat = mats.para(e, c.radio, corto && !['roca', 'cristal', 'obra', 'hueso', 'plano', 'metal', 'marmol'].includes(e.mat));
     const D0 = clamp(e.talla * 5.2, 11, 150) * lerp(0.6, 1, K); e.d0 = D0; e.d1 = D0 * 3.4; e.niveles = c.radio > e.d1 * 1.02 ? 3 : c.radio > D0 * 1.02 ? 2 : 1;
     e.lotes = [];
@@ -3640,8 +3640,8 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
       }
       e.lotes.push(lod);
     }
-    c.esp.push(e);
-  });
+    c.esp.push(e); yield;
+  }
   function crecer(L, cap) {
     const viejo = L.mesh; const m = new THREE.InstancedMesh(L.geo, L.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (viejo) { m.instanceMatrix.array.set(viejo.instanceMatrix.array.subarray(0, L.n * 16)); grupo.remove(viejo); viejo.dispose(); }
@@ -5384,7 +5384,7 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
   }
 
   /* ---------- el campo de distancias y su rejilla ---------- */
-  function construir(pl, k) {
+  function* construir(pl, k) {
     const r = makeRng(P.seed, 'dentro' + k), tema = temaDe(r), A = pl.salas[0], vox = { alta: 0.5, media: 0.62, baja: 0.85 }[Q.nivelCueva] || 0.55, amp = { hielo: 0.75, lava: 0.65, gruta: 1.15, setas: 1.1, geoda: 0.95 }[tema];
     const conLago = tema !== 'lava' && (tema === 'hielo' || (P.temperatura > -20 && P.temperatura < 110)) && P.estilo !== 'metal'; const pr = Math.min(A.rx, A.rz) * r.range(0.40, 0.52), pa = Math.atan2(A.s, A.c) + r.range(1.9, 4.3), poza = conLago || tema === 'lava' ? { x: A.x + Math.cos(pa) * A.rx * 0.36, z: A.z + Math.sin(pa) * A.rz * 0.36, r: pr, y: A.f - 0.22, lava: tema === 'lava' } : null;
     let sima = null; { const xs = A.x + (poza ? (poza.x - A.x) * 0.8 : r.range(-2, 2)), zs = A.z + (poza ? (poza.z - A.z) * 0.8 : r.range(-2, 2)), h = campo.altura(xs, zs), alto = A.cy + A.ry; if (h - alto < 17 && Math.hypot(xs - pl.x0, zs - pl.z0) > 14) sima = { x: xs, z: zs, r: r.range(1.7, 2.4), y0: A.cy, y1: h + 2.5, h }; }
@@ -5407,7 +5407,7 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
     // por bloques: los que quedan lejos de todo hueco son roca maciza, y en los demás solo cuentan los tramos que llegan hasta ellos
     const nT = pl.tramos.length, W = 14, T = new Float64Array(nT * W), cerca = new Int32Array(nT), enC = new Float64Array(nT); pl.tramos.forEach((t, i) => { const ux = t.bx - t.ax, uy = t.by - t.ay, uz = t.bz - t.az, uf = t.fb - t.fa, l2 = ux * ux + uy * uy + uz * uz; T.set([t.ax, t.ay, t.az, ux, uy, uz, l2, t.ra, t.rb - t.ra, t.fa, uf, ux * ux + uf * uf + uz * uz, rb * (1 + Math.abs(t.rb - t.ra) / Math.sqrt(l2))], i * W); });
     const nS = pl.salas.length, SL = new Float64Array(nS * 4);
-    for (let kz = 0; kz < nz; kz += B) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
+    for (let kz = 0; kz < nz; kz += B, yield) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
       const cx = x0 + (kx + B / 2) * vox, cy = y0 + (ky + B / 2) * vox, cz = z0 + (kz + B / 2) * vox; if (hueco(cx, cy, cz) < -rb - Qm) continue; const X = Math.min(nx, kx + B), Y = Math.min(ny, ky + B), Z = Math.min(nz, kz + B);
       let alMenos = -1e3, n = 0; for (let i = 0, p = 0; i < nT; i++, p += W) { const ax = cx - T[p], ay = cy - T[p + 1], az = cz - T[p + 2], h = clamp((ax * T[p + 3] + ay * T[p + 4] + az * T[p + 5]) / T[p + 6], 0, 1), ex = ax - T[p + 3] * h, ey = ay - T[p + 4] * h, ez = az - T[p + 5] * h; enC[i] = T[p + 7] + T[p + 8] * h - Math.sqrt(ex * ex + ey * ey + ez * ez); alMenos = Math.max(alMenos, enC[i] - T[p + 12]); } for (let i = 0; i < nT; i++) if (enC[i] + T[i * W + 12] > alMenos - 3) cerca[n++] = i * W;
       for (let c = kz; c < Z; c++) for (let a = kx; a < X; a++) {
@@ -5434,17 +5434,17 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
   }
 
   /** Redes de superficie: un vértice por celda cortada, un cuadrado por arista que cambia de signo. */
-  function mallar(c) {
+  function* mallar(c) {
     const { F, nx, ny, nz, x0, y0, z0, vox, pl } = c, id = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], sob = []; const S = nx * ny;
     const lado = (o) => (F[o] > 0 ? 1 : 0) + (F[o + nx] > 0 ? 1 : 0) + (F[o + S] > 0 ? 1 : 0) + (F[o + S + nx] > 0 ? 1 : 0); // cuántas de las cuatro esquinas de ese lado están en el aire
-    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0, o = k * S + j * nx, der = lado(o); i < nx - 1; i++, o++) {
+    for (let k = 0; k < nz - 1; k++, yield) for (let j = 0; j < ny - 1; j++) for (let i = 0, o = k * S + j * nx, der = lado(o); i < nx - 1; i++, o++) {
       const izq = der; der = lado(o + 1); if (izq + der === 0 || izq + der === 8) continue; const v = [F[o], F[o + 1], F[o + nx], F[o + nx + 1], F[o + S], F[o + S + 1], F[o + S + nx], F[o + S + nx + 1]]; let X = 0, Y = 0, Z = 0, n = 0;
       const ar = (a, b, ax, ay, az, bx, by, bz) => { if ((v[a] > 0) === (v[b] > 0)) return; const t = v[a] / (v[a] - v[b]); X += ax + (bx - ax) * t; Y += ay + (by - ay) * t; Z += az + (bz - az) * t; n++; };
       ar(0, 1, 0, 0, 0, 1, 0, 0); ar(2, 3, 0, 1, 0, 1, 1, 0); ar(4, 5, 0, 0, 1, 1, 0, 1); ar(6, 7, 0, 1, 1, 1, 1, 1); ar(0, 2, 0, 0, 0, 0, 1, 0); ar(1, 3, 1, 0, 0, 1, 1, 0); ar(4, 6, 0, 0, 1, 0, 1, 1); ar(5, 7, 1, 0, 1, 1, 1, 1); ar(0, 4, 0, 0, 0, 0, 0, 1); ar(1, 5, 1, 0, 0, 1, 0, 1); ar(2, 6, 0, 1, 0, 0, 1, 1); ar(3, 7, 1, 1, 0, 1, 1, 1);
       const x = x0 + (i + X / n) * vox, y = y0 + (j + Y / n) * vox, z = z0 + (k + Z / n) * vox; id[o] = pos.length / 3; pos.push(x, y, z); const u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; let s = -5; if (u < 6) s = y - campo.altura(x + pl.dx * (cel + 0.4), z + pl.dz * (cel + 0.4)); else if (c.sima && y > c.sima.y0 + 2 && Math.hypot(x - c.sima.x, z - c.sima.z) < c.sima.r + 3) s = y - campo.altura(x, z) - 0.02; sob.push(u < -3.2 ? 5 : s);
     }
     const cara = (a, b, d, e, inv) => { const A = id[a], B = id[b], C = id[d], D = id[e]; if (A < 0 || B < 0 || C < 0 || D < 0) return; if (Math.min(sob[A], sob[B], sob[C], sob[D]) > 0.05) return; if (inv) idx.push(A, C, B, A, D, C); else idx.push(A, B, C, A, C, D); };
-    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = k * S + j * nx + i, a = F[o] > 0; if (a !== F[o + 1] > 0) cara(o - nx - S, o - S, o, o - nx, a); if (a !== F[o + nx] > 0) cara(o - 1 - S, o - 1, o, o - S, a); if (a !== F[o + S] > 0) cara(o - 1 - nx, o - nx, o, o - 1, a); }
+    for (let k = 1; k < nz - 1; k++, yield) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = k * S + j * nx + i, a = F[o] > 0; if (a !== F[o + 1] > 0) cara(o - nx - S, o - S, o, o - nx, a); if (a !== F[o + nx] > 0) cara(o - 1 - S, o - 1, o, o - S, a); if (a !== F[o + S] > 0) cara(o - 1 - nx, o - nx, o, o - 1, a); }
     return { pos: new Float32Array(pos), idx, sob };
   }
 
@@ -5539,8 +5539,8 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
     return { u, pared: pared(u), cosas: cosas(u), espejo: c.espejoOk ? (() => { const v = { ...u, uVuelta: { value: new THREE.Vector2(c.poza.y, 1) } }; return { pared: pared(v), cosas: cosas(v) }; })() : null };
   }
   function* levantar(pl, k) {
-    let t = now(); const c = construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
-    const g = mallar(c), nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
+    let t = now(); const c = yield* construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
+    const g = yield* mallar(c); yield; const nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
     tEsp.mallar += now() - t; yield; t = now(); const A = amueblar(c, g, nor, K); yield; for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } yield; for (let i = 0; i < nv; i += 3000) { hornear(c, g.pos, nor, i, Math.min(nv, i + 3000), A.luces, luz); yield; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aCue', new THREE.BufferAttribute(cue, 4)); geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); geo.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(g.idx), 1) : new THREE.BufferAttribute(new Uint16Array(g.idx), 1)); geo.computeBoundingSphere(); geos.push(geo);
     const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.52); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t; yield;
@@ -5687,6 +5687,8 @@ function esperarProgramas(renderer, mats, vivo, alAvanzar) {
   const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
+/** Suelta la página para que pinte y atienda, y sigue enseguida: con setTimeout, el navegador añade 4 ms a cada vuelta, y en una carga son cuarenta. */
+const respiro = () => new Promise((r) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); r(); }; port2.postMessage(0); });
 /** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página: así la pantalla de carga puede pintarse entre un encargo y otro. */
 async function despejar(renderer, vivo) {
   const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), limite = now() + 4000; gl.flush();
@@ -5763,7 +5765,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   raiz.add(cielo.grupo); yield;
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh); yield;
-  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
+  const flora = yield* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
   if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); } yield;
   const hierba = crearHierba(P, U, Q, uPerfil, mapa, campo);
   if (hierba) raiz.add(hierba.grupo); yield;
@@ -5802,7 +5804,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   let multTiempo = 1;
   let tiempo = 0;
   let pausado = false, destruido = false, terminado = false;
-  let estado = 'cargando';
+  let estado = 'cargando', lento = false; // lento: el equipo no daría abasto a hacer durante la bajada el terreno de la llegada, y se hace antes de abrir
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
@@ -5829,18 +5831,19 @@ function* montar(renderer, scene, camera, planeta, opts) {
     const cargando = estado === 'cargando';
     const enCurso = !cargando && !L && jugador.enSecuencia(); // aterrizaje o despegue: el detalle, alrededor de la plataforma
     const sitio = (cargando || enCurso) && !L && !jugador.directo ? jugador.sitio : null; // al bajar, lo que rodea a la plataforma se va haciendo por el camino: para abrir basta con lo que se ve desde arriba
-    const t1 = now(), resto = (ms) => (cargando || enCurso ? ms : Math.max(0.4, Math.min(ms, Q.presupuesto - now() + t1))); // andando, el terreno, el mapa y las plantas se reparten un solo presupuesto: si no, coincidían los tres y ese fotograma se notaba
-    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.1) : Q.presupuesto * (terreno.pendientes > 16 ? 1 : 0.5), sitio);
-    if (cargando && sitio && pend === 0 && terreno.faltan(sitio) * terreno.coste > 900) pend = 1; // en un equipo lento no daría tiempo durante la bajada
-    pend += mapa.update(sitio || camPos, cargando ? 14 : resto(1.5));
+    const t1 = now(), resto = (ms) => (enCurso ? ms : cargando ? Math.max(1, 24 - now() + t1) : Math.max(0.4, Math.min(ms, Q.presupuesto - now() + t1))); // el terreno, el mapa y las plantas se reparten un solo presupuesto: si no, coincidían los tres y ese fotograma se notaba
+    let pend = terreno.update(camPos, cargando ? 24 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.1) : Q.presupuesto * (terreno.pendientes > 16 ? 1 : 0.5), cargando && !lento ? null : sitio);
+    pend += mapa.update(sitio || camPos, resto(1.5));
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
-    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt);
+    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); pend += sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt, cargando ? resto() : Infinity);
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos, ec) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : resto(2.2), sitio);
+    if (flora) pend += flora.update(camPos, dt, pausado, enCurso ? 5 : resto(2.2), sitio);
+    if (cargando && sitio && !pend && (lento = terreno.faltan(sitio) * terreno.coste > 900)) pend = 1;
+    if (cargando && pend && o.pintar === false) return; // cargando sin pintar, lo demás solo hace falta una vez, al final
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
@@ -5971,15 +5974,15 @@ export async function explorar(canvas, planeta, opts = {}) {
   let sup = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
   const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
-  const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; };
+  const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; }; let lleva = 0; const avisar = (k, texto) => opts.onCarga?.(lleva = Math.max(lleva, k), texto); // la barra nunca va hacia atrás
   try {
-    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
-    if (P) await calentarHorno(renderer, P, sigue, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
-    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now();
-    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!sigue()) return null; t = now(); } }
-    sup.adelantar(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
-    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
-    if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada'); }); if (!sigue()) return null; opts.onCarga?.(1, 'Listo');
+    avisar(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
+    if (P) await calentarHorno(renderer, P, sigue, (k) => avisar(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
+    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
+    while (!sup) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { avisar(0.45 - 0.37 * Math.exp((t0 - now()) / 600), 'Leyendo la superficie'); await respiro(); if (!sigue()) return null; t = now(); } }
+    sup.adelantar(); await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
+    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
+    if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) avisar(0.78 + 0.22 * k, 'Preparando la entrada'); }); if (!sigue()) return null; avisar(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
   let ant = 0, tanda = [], suma = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;

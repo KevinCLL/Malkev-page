@@ -586,6 +586,27 @@ const fetchFiles = (baseUrl) => { const base = baseUrl ? new URL(baseUrl, locati
 /** Fetches the ship and the seven worlds without building anything, for a host with a quiet moment before the trip. */
 export const preload = ({ baseUrl } = {}) => Promise.all(Object.values(fetchFiles(baseUrl))).then(() => {});
 
+// The light of the nebula on the ship's metals and clearcoat: a lilac source above, a cyan one to the right and a rose one below, over a violet dome. It is computed here in the
+// layout that three uses for blurred reflections (CubeUV): asking its PMREMGenerator means compiling three programs, and waiting for them, in the middle of the loading.
+// One row per step of roughness: size of the tile, where it goes, how much is left of the dome's gradient, and strength and tightness of each source, fitted to what three gives.
+const LIGHT_STEPS = [[32, 0, 0, 0.988, 0.991, 16.7, 0.984, 24.3, 0.983, 20.6], [16, 0, 64, 0.986, 0.943, 15.89, 0.907, 22.47, 0.94, 19.61], [16, 48, 64, 0.974, 0.825, 13.91, 0.698, 17.43, 0.766, 16.14],
+  [16, 96, 64, 0.934, 0.597, 10.13, 0.456, 11.44, 0.58, 11.81], [16, 144, 64, 0.843, 0.349, 6.025, 0.253, 6.588, 0.345, 7.694], [16, 192, 64, 0.811, 0.26, 4.612, 0.189, 4.893, 0.244, 5.495],
+  [16, 240, 64, 0.769, 0.197, 3.611, 0.149, 3.669, 0.179, 4.191], [16, 288, 64, 0.73, 0.171, 3.063, 0.127, 3.083, 0.146, 3.425]];
+function shipLight() {
+  const W = 336, H = 128, px = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat, one = half(1);
+  const src = [[-0.5, 0.65, 0.4], [0.8, 0.1, -0.5], [0.1, -0.7, 0.6]].map((v) => new THREE.Vector3(...v).normalize()), col = [[1.275, 1.054, 2.295], [0.22, 0.935, 1.155], [0.5, 0.175, 0.325]];
+  const mid = [0.09, 0.056, 0.1975], tilt = [0.06, 0.044, 0.1225], d = new THREE.Vector3();
+  for (const [n, x0, y0, g, ...k] of LIGHT_STEPS) for (let f = 0; f < 6; f++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = (2 * i + 1 - n) / (n - 2), v = (2 * j + 1 - n) / (n - 2);                // each face carries a border of one texel, for the interpolation
+    if (f === 0) d.set(1, v, u); else if (f === 1) d.set(-u, 1, -v); else if (f === 2) d.set(-u, v, 1); else if (f === 3) d.set(-1, v, -u); else if (f === 4) d.set(-u, -1, v); else d.set(u, v, -1);
+    d.normalize(); const at = ((y0 + (f > 2 ? n : 0) + j) * W + x0 + (f % 3) * n + i) * 4, e = src.map((l, q) => k[q * 2] * Math.exp(k[q * 2 + 1] * (d.dot(l) - 1)));
+    for (let c = 0; c < 3; c++) px[at + c] = half(mid[c] + tilt[c] * g * d.y + e[0] * col[0][c] + e[1] * col[1][c] + e[2] * col[2][c]);
+    px[at + 3] = one;
+  }
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.HalfFloatType, THREE.CubeUVReflectionMapping, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter);
+  t.needsUpdate = true; return t;
+}
+
 /**
  * createUniverse({ canvas, container, onExit, intro, first, baseUrl, adaptive, onEvent })
  *  canvas    – <canvas> to render into (required). Sized from its own client box (ResizeObserver).
@@ -717,20 +738,6 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
 
   // every frame starts from the same pair of buffers, whatever extra passes other modules insert (an odd number of swaps would alternate them)
   const draw = (dt) => { composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; composer.render(dt); };
-
-  // image-based light for the ship's metals and clearcoat: soft lilac, cyan and rose sources over a violet dome
-  let envRT = null;
-  function buildEnv() {
-    const pm = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 32, 16);
-    const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, vertexShader: DIR_VERT,
-      fragmentShader: `varying vec3 vDir; float lobe(vec3 d, vec3 l, float k){ return pow(max(dot(d, normalize(l)), 0.0), k); }
-        void main(){ vec3 d = normalize(vDir); vec3 c = mix(vec3(0.03, 0.012, 0.075), vec3(0.15, 0.10, 0.32), d.y*0.5 + 0.5);
-          c += vec3(0.75, 0.62, 1.35)*lobe(d, vec3(-0.5, 0.65, 0.4), 16.0)*1.7 + vec3(0.2, 0.85, 1.05)*lobe(d, vec3(0.8, 0.1, -0.5), 24.0)*1.1 + vec3(1.0, 0.35, 0.65)*lobe(d, vec3(0.1, -0.7, 0.6), 20.0)*0.5;
-          gl_FragColor = vec4(c, 1.0); }` });
-    s.add(new THREE.Mesh(geo, mat));
-    const old = envRT; envRT = pm.fromScene(s, 0.02); old?.dispose(); pm.dispose(); geo.dispose(); mat.dispose();
-    shipApi?.object.traverse((o) => { if (o.material?.isMeshStandardMaterial) { o.material.envMap = envRT.texture; o.material.envMapIntensity = 0.75; } });
-  }
 
   // ---------- route
   const gate = () => { let ok; const when = new Promise((r) => { ok = r; }); return { when, ok }; };
@@ -1177,8 +1184,8 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   const ro = new ResizeObserver(resize);
   document.fonts?.ready.then(() => { if (!disposed) layout(); });
 
-  // the GPU can drop the context (driver reset, phone in the background): three restores its state, baked textures are ours to redo
-  const onRestored = () => { try { sky.bake(renderer); buildEnv(); } catch (e) { console.warn('universo: contexto recuperado a medias', e); } };
+  // the GPU can drop the context (driver reset, phone in the background): three restores its state, the baked nebula is ours to redo
+  const onRestored = () => { try { sky.bake(renderer); } catch (e) { console.warn('universo: contexto recuperado a medias', e); } };
   canvas.addEventListener('webglcontextrestored', onRestored);
 
   // ---------- loading. Whatever would stop the page is done beforehand and in pieces: shaders compile in the driver's own threads, and each piece of a world is drawn once,
@@ -1281,7 +1288,11 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     const base = [...launchPrograms(partsOf(sky.nebulaScene()), to), ...launchPrograms(bloom.materials.map(pane), to), ...launchPrograms([pane(lens.material)], null), ...launchPrograms(alone, to)];
     mark('lanzado'); await build(FIRST); submit(FIRST, true); if (disposed) return;
     mark('destino'); const makeShip = await files.ship; if (disposed) return;
-    try { shipApi = makeShip(THREE); sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene)); } catch (e) { console.error('ship', e); }
+    try {
+      shipApi = makeShip(THREE); const light = shipLight();
+      sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; if (o.material?.isMeshStandardMaterial) { o.material.envMap = light; o.material.envMapIntensity = 0.75; } });
+      scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene));
+    } catch (e) { console.error('ship', e); }
     mark('nave');
     // the others are built while the driver compiles; one that arrives late takes its place in the route then
     let spare = false; const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (spare && !travel) submit(s, true); await pause(); } builtOk(); })();
@@ -1358,7 +1369,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
       });
       texs.forEach((t) => t.dispose());
       try { shipApi?.object.userData.dispose?.(); } catch (e) { /* already gone */ }
-      sky.dispose(); envRT?.dispose(); composer.passes.forEach((p) => p.dispose?.()); composer.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      sky.dispose(); composer.passes.forEach((p) => p.dispose?.()); composer.dispose(); renderer.dispose(); renderer.forceContextLoss();
       root.remove();
     },
     /** Fly (warp) to a world by id ('izaro') or by its number in ROUTE_IDS. The jump leaves as soon as that world is ready; an order given during a warp is flown on arrival.

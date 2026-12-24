@@ -1,17 +1,18 @@
 // Mide la carga de la nave con y sin unos cambios, uno detrás de otro en la misma máquina.
 //
 //   node carga/medir.mjs --nave <carpeta> --caso antes --caso despues=carga/parche [--veces 2] [--visitas 2] [--nivel ultra]
-//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo | --punto]
+//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo | --punto] [--textos]
 //
 // En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás. Con --mudo no se dibuja nada, solo se compila y se mandan datos; con
 // --punto se dibuja todo, pero recortado a un píxel: cada sombreador se estrena de verdad y casi no cuesta.
 //
-// Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual). Cada vez empieza con el perfil del
+// Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual; varias se juntan con +, y manda la última). Cada vez empieza con el perfil del
 // navegador vacío; las visitas siguientes lo reutilizan. En Linux hay que abrir el navegador con la compilación en paralelo, que
 // allí viene apagada: si no, la nave no pregunta por los sombreadores y no se parece a Windows.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { servir } from './servidor.mjs';
@@ -22,7 +23,7 @@ const lista = (v) => (v ?? '').split(',').filter(Boolean);
 const { values: op } = parseArgs({
   options: {
     nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '2' }, visitas: { type: 'string', default: '2' }, nivel: { type: 'string', default: 'ultra' },
-    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false },
+    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, textos: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false },
   },
 });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
@@ -52,7 +53,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
     await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);
     // three sale de una copia local si se le da: sin red, o para que la descarga no cuente
     if (op.three) await p.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => r.fulfill({ path: path.join(op.three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
-    const etiqueta = `${caso.nombre} · vez ${vez} · visita ${visita}`;
+    const etiqueta = `${caso.nombre} · vez ${vez} · visita ${visita}`, libres = [], reloj = setInterval(() => libres.push(os.freemem()), 250);
     try {
       await p.goto(`http://localhost:${caso.puerto}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120_000 });
       await p.waitForFunction(() => window.__sonda.h.loaded, null, { timeout: 400_000 });
@@ -78,13 +79,17 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       if (res && res !== '{}') console.log('   preparación  ' + res.slice(0, 1800));
       console.log('   página parada  ' + par.map(([t, d]) => `${d} ms a los ${s(t)}`).join(' · '));
       console.log('   ya a bordo, parones de más de 60 ms  ' + (tras.map(([t, d]) => `${d} ms a los ${s(t - aBordo)}`).join(' · ') || 'ninguno'));
+      // si se compilan antes de tiempo en un Worker (unificada/precalentar.js), cuántos llevaba hechos cuando la nave empezó a pedir los suyos
+      const pre = await p.evaluate(() => window.MALKEVNIA_PRECALOR?.notas ?? null); if (pre) console.log('   por adelantado  ' + pre.map((n) => JSON.stringify(n)).join(' · '));
+      console.log(`   memoria libre  ${(Math.min(...libres) / 2 ** 30).toFixed(1)} GB como poco, de ${(os.totalmem() / 2 ** 30).toFixed(0)}`);
+      if (op.textos && vez === 1 && visita === 1) fs.writeFileSync(path.join(salida, `textos-${caso.nombre}.json.gz`), zlib.gzipSync(await p.evaluate(() => { const g = [...new Set(window.__textos.map((x) => x[0]))]; return JSON.stringify(window.__textos.map(([c, ...x]) => [g.indexOf(c), ...x])); })));
       if (errores.length) console.log('   ERRORES  ' + [...new Set(errores)].slice(0, 6).join(' | '));
       fs.writeFileSync(path.join(salida, `${caso.nombre}-${vez}-${visita}.json`), JSON.stringify(r));
       for (const id of lista_(op.viajes)) await viajar(p, id, caso, vez, visita);
     } catch (e) {
       console.log(`\n── ${etiqueta}: FALLO ${e.message.split('\n')[0]} ${errores.slice(0, 3).join(' | ')}`);
     }
-    await c.close();
+    clearInterval(reloj); await c.close();
     // lo que Chrome se guarda de los sombreadores para la próxima visita; por encima de unos 6 MB olvida los que hace más que no se usan
     const g = guardado(perfil), f = filas.findLast((x) => !x.viaje); if (g) { console.log(`   guardado para la próxima visita  ${g.carpetas ? g.carpetas.join(' · ') : `${g.programas} programas, ${g.MB} MB`}`); if (f && g.programas) Object.assign(f, { guardados: g.programas, 'guardados MB': g.MB }); }
   }
