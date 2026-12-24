@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { embarcar, pedirViaje, volver } from '../fluidez/comun.mjs';
+import { embarcar, pedirViaje, sinCandado, volver } from '../fluidez/comun.mjs';
 
 /*
  * Un solo píxel roto (NaN) que entre en el resplandor sale en pantalla como un cuadrado negro enorme. Solo pasa en una tarjeta
@@ -24,6 +24,7 @@ test.describe.configure({ timeout: 300_000 }); // cuatro viajes con todos sus so
 for (const viajes of VIAJES) {
   test(`ningún sombreador se libra de la red contra píxeles rotos: ${viajes.join(', ')}`, async ({ page }) => {
     test.skip(process.platform === 'win32', 'Mira el texto de los sombreadores, que es el mismo en todos los sistemas.');
+    await page.addInitScript(sinCandado);
     await page.addInitScript(() => {
       // Con «bajo», que es lo que la nave elige aquí, no hay ni resplandor ni posproceso.
       localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: 'alto' }));

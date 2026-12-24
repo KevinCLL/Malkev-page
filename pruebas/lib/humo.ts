@@ -1,4 +1,5 @@
 import { expect, type Frame, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { sinCandado } from '../fluidez/comun.mjs';
 import { vigilarConsola } from './consola';
 
 /*
@@ -51,6 +52,8 @@ export const VACIO = 4;
 const FOTOGRAMA_MS = 45_000;
 
 export async function ponerSondas(page: Page): Promise<void> {
+  // Con el ratón capturado, Chromium sin ventana inventa miles de movimientos por segundo: cada sala tardaba casi el doble.
+  await page.addInitScript(sinCandado);
   await page.addInitScript(() => {
     const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, paron: 0, ultimo: 0, muestras: 0, colores: 0, compilando: 0, sombreador: '', listos: [], mensajes: [] });
     const vistos = new Set<HTMLCanvasElement>();
