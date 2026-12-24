@@ -1,3 +1,8 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cinemática de La Malkevnia</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,6 +15,7 @@
   --text:#e9e2ff; --muted:#a99cd6; --accent:#b59bff; --glow:#7fd6ff;
   --f-display:"Orbitron","Exo 2",system-ui,sans-serif; --f-body:"Exo 2",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
 }
+*,*::before,*::after{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--text);font-family:var(--f-body)}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #puente{z-index:0}
@@ -20,13 +26,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #sala .eb{font:600 10px/1.4 var(--f-mono);letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
 #sala .nm{font:700 17px/1.2 var(--f-display);letter-spacing:.04em;margin-top:3px}
 #sala .sb{font:400 13px/1.4 var(--f-body);color:var(--muted);margin-top:2px}
-#fin{left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);width:min(560px,calc(100% - 32px));pointer-events:auto;
+#fin{left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100% - 32px));pointer-events:auto;
   padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);display:grid;gap:12px}
-#fin.on{transform:translate(-50%,0)}
 #fin .eb{font:600 10px/1.4 var(--f-mono);letter-spacing:.26em;color:var(--glow);text-transform:uppercase}
 #fin p{margin:0;font:400 15px/1.55 var(--f-body);color:#d8cff5;text-wrap:pretty}
 #fin .fila{display:flex;flex-wrap:wrap;gap:8px}
-.btn{font:700 12px/1 var(--f-display);letter-spacing:.14em;color:var(--void);background:var(--accent);border:0;border-radius:999px;padding:12px 18px;cursor:pointer;box-shadow:0 0 22px rgba(181,155,255,.45)}
+.btn{font:700 12px/1 var(--f-display);letter-spacing:.1em;color:var(--void);background:var(--accent);border:0;border-radius:999px;padding:12px 15px;cursor:pointer;box-shadow:0 0 22px rgba(181,155,255,.45)}
 .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
 .btn:hover{filter:brightness(1.08)}
 .btn:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
@@ -34,12 +39,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 @media (max-width:520px){#sala{min-width:0}#sala .nm{font-size:15px}#fin p{font-size:14px}}
 @media (prefers-reduced-motion:reduce){.hud{transition:none}}
 </style>
-
+</head>
+<body>
 <canvas id="puente" aria-hidden="true"></canvas>
 <div id="sala" class="hud" aria-live="polite"><div class="eb">Compartimento</div><div class="nm">Puente de mando</div><div class="sb">Rumbo y navegación</div></div>
 <section id="fin" class="hud" aria-label="Fin de la cinemática">
   <div class="eb">Fin de la cinemática</div>
-  <p>Aquí la nave unificada te deja en el puente con los mandos. Este puente es una maqueta para enseñar el relevo: en la nave de verdad la cinemática se dispara al pulsar EMBARCAR.</p>
+  <p>Este puente es una maqueta para enseñar el relevo. En la nave, la cinemática empieza al pulsar EMBARCAR y te deja aquí con los mandos.</p>
   <div class="fila">
     <button class="btn" id="otraVez" type="button">VER OTRA VEZ</button>
     <button class="btn ghost" id="corta" type="button">VERSIÓN CORTA</button>
@@ -112,59 +118,73 @@ async function crearPuente(canvas) {
   const cielo = crearCielo(escena, { radio: 1400, estrellas: 14000, sol: { dir: [-0.42, 0.22, -1], color: 0xffe2b0, intensidad: 0.72 } });
 
   const tex = (w, h, dibuja) => { const c = document.createElement('canvas'); c.width = w; c.height = h; dibuja(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const suelo = tex(512, 512, (g, w, h) => { g.fillStyle = '#161026'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(181,155,255,.16)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); } });
-  suelo.wrapS = suelo.wrapT = THREE.RepeatWrapping; suelo.repeat.set(7, 6);
+  const suelo = tex(512, 512, (g, w, h) => {
+    g.fillStyle = '#1b1433'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = `rgba(150,120,255,${0.02 + 0.05 * ((i * 7 + j * 13) % 5) / 5})`; g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); }
+    g.strokeStyle = 'rgba(181,155,255,.2)'; g.lineWidth = 2;
+    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
+  });
+  suelo.wrapS = suelo.wrapT = THREE.RepeatWrapping; suelo.repeat.set(4, 3.5);
   const M = {
-    suelo: new THREE.MeshStandardMaterial({ map: suelo, roughness: 0.45, metalness: 0.5 }),
-    casco: new THREE.MeshStandardMaterial({ color: 0x2a2046, roughness: 0.5, metalness: 0.55 }),
-    oscuro: new THREE.MeshStandardMaterial({ color: 0x120c22, roughness: 0.55, metalness: 0.45 }),
-    tela: new THREE.MeshStandardMaterial({ color: 0x3b2b66, roughness: 0.85, metalness: 0.05 }),
+    suelo: new THREE.MeshStandardMaterial({ map: suelo, roughness: 0.42, metalness: 0.12 }),
+    casco: new THREE.MeshStandardMaterial({ color: 0x6d4f86, roughness: 0.7, metalness: 0.05 }),
+    oscuro: new THREE.MeshStandardMaterial({ color: 0x3f2b52, roughness: 0.7, metalness: 0.05 }),
   };
   const brillo = (c, i = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), toneMapped: true });
   const caja = (w, h, d, x, y, z, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y + h / 2, z); escena.add(me); return me; };
   // sala: suelo, techo, paredes laterales y ventanal de proa (z = −5)
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), M.suelo); pl.rotation.x = -Math.PI / 2; pl.position.z = 0; escena.add(pl);
-  caja(14, 0.3, 12, 0, 3.2, 0, M.casco);
-  caja(0.3, 3.5, 12, -6.2, 0, 0, M.casco); caja(0.3, 3.5, 12, 6.2, 0, 0, M.casco);
-  caja(12.6, 0.9, 0.5, 0, 0, -5.2, M.casco);            // antepecho
-  caja(12.6, 0.45, 0.5, 0, 2.85, -5.2, M.casco);        // dintel
-  for (const x of [-6, -3, 0, 3, 6]) caja(x === 0 ? 0.08 : 0.16, 1.95, 0.2, x, 0.9, -5.15, M.oscuro);   // parteluces
-  for (const x of [-6, 6]) caja(0.5, 3.4, 0.6, x, 0, -5.1, M.casco);
-  // tiras de luz en el antepecho y el techo
-  caja(12.4, 0.025, 0.04, 0, 0.88, -4.94, brillo(0xb59bff, 2.2));
-  caja(0.05, 0.03, 11, -5.9, 3.12, 0, brillo(0x7fd6ff, 1.6)); caja(0.05, 0.03, 11, 5.9, 3.12, 0, brillo(0x7fd6ff, 1.6));
-  // consola curva con pantallas
-  const colores = [0x7fd6ff, 0xb59bff, 0x6affc8, 0xb59bff, 0x7fd6ff];
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 2.1, z = -3.7 + Math.abs(i) * 0.35;
-    const c = caja(1.8, 0.8, 0.9, x, 0, z, M.oscuro); c.rotation.y = -i * 0.16;
-    const pan = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.42), brillo(colores[i + 2], 0.85));
-    pan.position.set(x, 0.98, z + 0.12); pan.rotation.set(-0.7, -i * 0.16, 0, 'YXZ'); escena.add(pan);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(13, 12), M.suelo); pl.rotation.x = -Math.PI / 2; escena.add(pl);
+  caja(13, 0.3, 12, 0, 3.15, 0, M.oscuro);
+  for (const z of [-3.6, -1.2, 1.2, 3.6]) caja(12.2, 0.12, 0.22, 0, 3.04, z, M.casco);                    // costillas del techo
+  for (const s of [-1, 1]) {
+    caja(0.3, 3.4, 12, s * 6.2, 0, 0, M.casco); caja(0.12, 1.1, 11, s * 6.0, 0, 0, M.oscuro);
+    caja(0.05, 0.03, 10.6, s * 5.92, 1.14, 0, brillo(0xb59bff, 1.6)); caja(0.05, 0.04, 10.6, s * 5.98, 2.98, 0, brillo(0x7fd6ff, 1.8));
+    caja(0.5, 3.3, 0.6, s * 6, 0, -5.1, M.casco);
   }
-  // sillón del capitán
-  caja(0.9, 0.48, 0.9, 0, 0, 0.9, M.tela); caja(0.9, 0.95, 0.16, 0, 0.45, 1.3, M.tela);
+  caja(12.6, 0.86, 0.5, 0, 0, -5.2, M.casco);            // antepecho
+  caja(12.6, 0.5, 0.5, 0, 2.72, -5.2, M.casco);          // dintel
+  for (const x of [-3.1, 0, 3.1]) caja(0.1, 1.95, 0.18, x, 0.85, -5.15, M.oscuro);   // parteluces
+  caja(12.2, 0.025, 0.04, 0, 0.87, -4.94, brillo(0xb59bff, 2.2)); caja(12.2, 0.03, 0.04, 0, 2.7, -4.94, brillo(0x7fd6ff, 1.5));
+  // consola curva con pantallas
+  const pantalla = (color, k) => tex(320, 96, (g, w, h) => {
+    g.fillStyle = '#0a0718'; g.fillRect(0, 0, w, h); g.strokeStyle = g.fillStyle = color; g.globalAlpha = 0.22; g.lineWidth = 1;
+    for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(i * w / 8, 0); g.lineTo(i * w / 8, h); g.stroke(); }
+    g.globalAlpha = 1; g.lineWidth = 2.5; g.beginPath();
+    for (let x = 0; x <= 200; x += 4) g[x ? 'lineTo' : 'moveTo'](12 + x, 52 + Math.sin(x * 0.06 + k) * 18 * Math.sin(x * 0.017 + k * 2)); g.stroke();
+    for (let i = 0; i < 7; i++) { const l = 14 + ((i * 37 + k * 23) % 60); g.globalAlpha = 0.85; g.fillRect(228, 14 + i * 10, l, 5); }
+    g.globalAlpha = 0.9; g.font = '600 11px "JetBrains Mono",monospace'; g.fillText(['RUMBO', 'MOTORES', 'NAVEGACIÓN', 'SENSORES', 'SOPORTE'][k], 12, 18);
+  });
+  ['#7fd6ff', '#b59bff', '#6affc8', '#b59bff', '#7fd6ff'].forEach((c, k) => {
+    const i = k - 2, x = i * 2.1, z = -3.7 + Math.abs(i) * 0.35;
+    caja(1.8, 0.8, 0.9, x, 0, z, M.oscuro).rotation.y = -i * 0.16;
+    const pan = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 0.48), new THREE.MeshBasicMaterial({ map: pantalla(c, k) }));
+    pan.position.set(x, 0.99, z + 0.12); pan.rotation.set(-0.62, -i * 0.16, 0, 'YXZ'); escena.add(pan);
+  });
   // mesa holográfica de navegación
-  const hx = -3.4, hz = -0.6;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 0.9, 40), M.casco); base.position.set(hx, 0.45, hz); escena.add(base);
-  const tapa = new THREE.Mesh(new THREE.CircleGeometry(0.86, 48), brillo(0x2a5aa0, 0.9)); tapa.rotation.x = -Math.PI / 2; tapa.position.set(hx, 0.905, hz); escena.add(tapa);
-  const holo = new THREE.Group(); holo.position.set(hx, 1.5, hz); escena.add(holo);
-  const hm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9fe0ff).multiplyScalar(1.4), wireframe: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
-  holo.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 2), hm));
-  const anillo = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.006, 6, 80), hm); anillo.rotation.x = Math.PI / 2.3; holo.add(anillo);
-  const sat = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), brillo(0xffc27a, 2)); holo.add(sat);
-  // luces
-  escena.add(new THREE.HemisphereLight(0x8a74ff, 0x1a0b2a, 0.7));
-  const sol = new THREE.DirectionalLight(0xfff0e2, 1.6); sol.position.set(-0.42, 0.22, -1).multiplyScalar(20); escena.add(sol);
-  for (const [x, z, c] of [[-4, -3.5, 0x7fd6ff], [4, -3.5, 0xb59bff], [hx, hz, 0x7fd6ff]]) { const p = new THREE.PointLight(c, 6, 7, 2); p.position.set(x, 1.6, z); escena.add(p); }
+  const hx = -2.7, hz = -1.1;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.95, 0.8, 48), M.casco); base.position.set(hx, 0.4, hz); escena.add(base);
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.018, 8, 80), brillo(0x7fd6ff, 1.8)); aro.rotation.x = Math.PI / 2; aro.position.set(hx, 0.81, hz); escena.add(aro);
+  const tapa = new THREE.Mesh(new THREE.CircleGeometry(0.78, 48), brillo(0x16264d, 1)); tapa.rotation.x = -Math.PI / 2; tapa.position.set(hx, 0.808, hz); escena.add(tapa);
+  const holo = new THREE.Group(); holo.position.set(hx, 1.45, hz); escena.add(holo);
+  const hm = (o) => new THREE.MeshBasicMaterial({ color: new THREE.Color(0x8fb8ff), wireframe: true, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+  holo.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 3), hm(0.22)));
+  holo.add(new THREE.Mesh(new THREE.SphereGeometry(0.285, 32, 20), new THREE.MeshBasicMaterial({ color: 0x3a2aa0, transparent: true, opacity: 0.55, depthWrite: false })));
+  const anillo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.005, 6, 90), hm(0.9)); anillo.material.wireframe = false; anillo.rotation.x = Math.PI / 2.3; holo.add(anillo);
+  const sat = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), brillo(0xffc27a, 2)); holo.add(sat);
+  // luces y reflejos del propio cielo
+  escena.add(new THREE.HemisphereLight(0xd6bcff, 0x74488c, 2.1));
+  const sol = new THREE.DirectionalLight(0xffe6d0, 1.4); sol.position.set(-0.42, 0.32, -1).multiplyScalar(20); escena.add(sol);
+  for (const [x, y, z, c, i] of [[-4.4, 1.9, -2.6, 0x7fd6ff, 5], [4.4, 1.9, -2.6, 0xd3a4ff, 6], [0, 1.9, 1.5, 0xc79cff, 6], [hx, 1.5, hz, 0x7fb0ff, 4]]) { const p = new THREE.PointLight(c, i, 9, 2); p.position.set(x, y, z); escena.add(p); }
 
   const tam = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(w, h, false); camara.aspect = w / h; camara.fov = w / h < 1 ? 80 : 64; camara.updateProjectionMatrix(); };
   addEventListener('resize', tam); tam();
   let raf = 0, t0 = performance.now();
   const objetivo = new THREE.Vector3();
   const pinta = (ahora) => {
-    const t = (ahora - t0) / 1000;
-    camara.position.set(Math.sin(t * 0.21) * 0.08, 1.62 + Math.sin(t * 0.9) * 0.012, 2.6);
-    objetivo.set(-0.6 + Math.sin(t * 0.13) * 0.35, 1.75 + Math.sin(t * 0.17) * 0.08, -6);
+    const t = Math.max(0, (ahora - t0) / 1000);
+    const baja = Math.pow(1 - Math.min(1, t / 3.2), 3);   // el mismo aterrizaje que en la nave: del techo a los ojos del capitán
+    camara.position.set(Math.sin(t * 0.21) * 0.08, 1.65 + baja * 0.95 + Math.sin(t * 0.9) * 0.012, 2.6);
+    objetivo.set(-0.5 + Math.sin(t * 0.13) * 0.35, 1.7 - baja * 2.6 + Math.sin(t * 0.17) * 0.08, -6);
     camara.lookAt(objetivo);
     holo.rotation.y = t * 0.3; holo.position.y = 1.5 + Math.sin(t * 1.3) * 0.04;
     sat.position.set(Math.cos(t * 0.9) * 0.58, Math.sin(t * 0.9) * 0.22, Math.sin(t * 0.9) * 0.58);
@@ -174,8 +194,10 @@ async function crearPuente(canvas) {
   const bucle = (ahora) => { raf = requestAnimationFrame(bucle); pinta(ahora); };
   return {
     // pinta un primer fotograma (para que el fundido destape algo) y sigue en bucle
-    arrancar() { cancelAnimationFrame(raf); pinta(performance.now()); return new Promise((r) => requestAnimationFrame(() => { raf = requestAnimationFrame(bucle); r(); })); },
+    arrancar() { cancelAnimationFrame(raf); t0 = performance.now(); pinta(t0); return new Promise((r) => requestAnimationFrame(() => { t0 = performance.now() + 250; raf = requestAnimationFrame(bucle); r(); })); },
     parar() { cancelAnimationFrame(raf); raf = 0; },
   };
 }
 </script>
+</body>
+</html>
