@@ -112,6 +112,17 @@ try {
     await fotogramas(14); await foto('06-jugando');
     info.jugando = await page.evaluate(() => { const S = window.Malkevnia.extensiones.recreativas.sala; return { estado: S.activa?.juego.state, puntos: S.activa?.juego.score, error: String(S.activa?.juego.error || '') }; });
     info.ms = await page.evaluate(async () => { const g = window.Malkevnia.extensiones.recreativas.sala.activa.juego; const t = performance.now(); for (let i = 0; i < 60; i++) g.update(1 / 60); return +((performance.now() - t) / 60).toFixed(2); });
+    // el botón «Sonido» de la nave manda también sobre las máquinas (se mide la salida del bus compartido)
+    info.sonido = await page.evaluate(async () => {
+      const M = window.Malkevnia, ctx = M.audio?.context?.(), bus = M.audio?.bus?.('efectos'), g = M.extensiones.recreativas.sala.activa.juego;
+      if (!ctx || !bus) return 'sin audio';
+      const an = ctx.createAnalyser(); bus.connect(an); const b = new Float32Array(an.fftSize);
+      const pico = async () => { let m = 0; for (let i = 0; i < 12; i++) { g._depurar.api.sonido.tono({ f: 440, dur: 0.3, vol: 0.2 }); await new Promise(r => setTimeout(r, 40)); an.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)); } return +m.toFixed(4); };
+      const boton = document.getElementById('sound'), antes = boton.textContent, conSonido = await pico();
+      boton.click(); await new Promise(r => setTimeout(r, 900)); const sinSonido = await pico();
+      boton.click(); await new Promise(r => setTimeout(r, 500));
+      return { boton: antes, estado: ctx.state, conSonido, sinSonido, despues: boton.textContent, vuelve: await pico() };
+    });
     // teclas raras: no deben levantarte ni llegar a la nave
     if (!MOVIL) { await page.keyboard.press('KeyM'); await page.keyboard.press('Tab'); await page.keyboard.press('KeyW'); await fotogramas(2); info.sigueSentado = await page.evaluate(() => window.Malkevnia.player.seated); }
     if (MOVIL) await page.locator('.rm-mando .salir').first().dispatchEvent('pointerdown', { pointerId: 8, isPrimary: true, pointerType: 'touch' }).catch(e => { info.salirTactil = String(e).slice(0, 200); });

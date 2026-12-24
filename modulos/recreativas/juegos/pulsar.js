@@ -28,13 +28,13 @@ const W_ARCO = 0.285;          // semiancho angular de un pulso (rad)
 // Ventanas de acierto (s)
 const V_PERF = 0.045, V_BIEN = 0.09, V_JUSTO = 0.14;
 const ADELANTO = 0.2;          // s de música programada por delante
+const VOL_MUSICA = 0.42;       // nivel general de la música (picos en torno a 0,15)
 const SALTO = 0.35;            // s: si el audio se adelanta más, hubo un parón y toca resincronizar
 
 // Estabilidad del púlsar (0-100)
 const EST_INICIAL = 100;
 const EST_PREMIO = 20;         // al superar una canción
 const EST_FALLO = 3.8;         // lo que gasta un fallo suelto…
-const VOL_MUSICA = 0.42;        // nivel general de la música (picos en torno a 0,17)
 const EST_RACHA = 2.7;         // …y s que tarda en volver a costar eso: una mala racha no te hunde de golpe
 const EST_VACIO = 0.08;        // pulsar sin ningún pulso cerca
 const ESPERA = 25;             // s sin tocar nada en la selección antes de empezar por su cuenta
@@ -60,12 +60,12 @@ const ACORDES = {
   // Órbita lenta (fa mayor)
   Fmaj9: { bajo: 41, pad: [57, 60, 64, 67], guia: [69, 72, 76, 79] },
   Am7: { bajo: 45, pad: [55, 60, 64, 69], guia: [67, 72, 76, 81] },
-  Dm9: { bajo: 38, pad: [53, 57, 60, 64], guia: [69, 74, 77, 81] },
-  Bbmaj7: { bajo: 46, pad: [53, 57, 62, 65], guia: [70, 74, 77, 81] },
-  Gm9: { bajo: 43, pad: [53, 58, 62, 69], guia: [70, 74, 77, 79] },
+  Dm9: { bajo: 38, pad: [53, 57, 60, 62], guia: [69, 74, 77, 81] },
+  Bbmaj7: { bajo: 46, pad: [53, 58, 62, 65], guia: [70, 74, 77, 81] },
+  Gm9: { bajo: 43, pad: [53, 58, 62, 67], guia: [70, 74, 77, 79] },
   C9: { bajo: 36, pad: [55, 58, 62, 65], guia: [67, 72, 74, 79] },
   // Marea de Thalassa (mi menor)
-  Em9: { bajo: 40, pad: [55, 59, 62, 66], guia: [71, 74, 76, 79] },
+  Em9: { bajo: 40, pad: [52, 55, 59, 62], guia: [71, 74, 76, 79] },
   Cmaj7: { bajo: 36, pad: [52, 55, 59, 64], guia: [67, 71, 76, 79] },
   G: { bajo: 43, pad: [55, 59, 62, 67], guia: [67, 71, 74, 79] },
   D: { bajo: 38, pad: [54, 57, 62, 66], guia: [66, 69, 74, 78] },
@@ -73,7 +73,7 @@ const ACORDES = {
   Bm7: { bajo: 47, pad: [54, 57, 62, 66], guia: [69, 71, 74, 78] },
   // Viento solar (si menor)
   Bm: { bajo: 35, pad: [54, 57, 62, 66], guia: [71, 74, 78, 81] },
-  Gmaj7: { bajo: 43, pad: [55, 59, 62, 66], guia: [71, 74, 79, 83] },
+  Gmaj7: { bajo: 43, pad: [55, 59, 62, 66], guia: [71, 74, 78, 83] },
   Dadd: { bajo: 38, pad: [57, 62, 66, 69], guia: [69, 74, 78, 81] },
   A: { bajo: 45, pad: [52, 57, 61, 64], guia: [69, 73, 76, 81] },
   Em7: { bajo: 40, pad: [55, 59, 62, 67], guia: [71, 74, 76, 79] },
@@ -97,7 +97,7 @@ const CANCIONES = [
     color: '#b59bff', nebulosa: ['#5b3fc0', '#b59bff', '#3a2d66', '#ffc27a'], viaje: 1.5, swing: 0.16,
     timbre: {
       bombo: { f0: 116, f1: 51, dur: 0.42, v: 0.17 }, bombeo: 0.3,
-      caja: { f: 1500, q: 0.6, dur: 0.28, v: 0.085, tono: 185 }, hat: { f: 6500, v: 0.055 },
+      caja: { f: 1500, q: 0.6, dur: 0.28, v: 0.105, tono: 185 }, hat: { f: 6500, v: 0.055 },
       bajo: { tipo: 'triangle', corte: 420, sube: 260, v: 0.078 },
       pad: { tipo: 'triangle', corte: 1200, v: 0.0115, det: 6 },
       arpa: { tipo: 'sine', corte: 3400, v: 0.05, dur: 0.36 },
@@ -859,7 +859,7 @@ export default {
         if (!ctx || !sal) return;
         tr.lat = latencia(ctx);
         tr.origen = ctx.currentTime - tr.lat - desde;
-        tr.si = crearSinte(ctx, sal, hz, c, tr.d16, volumen);
+        tr.si = crearSinte(ctx, sal, hz, c, tr.d16, volumen * VOL_MUSICA);
         tr.audio = true;
         const primero = desde + tr.lat + 0.04;
         tr.paso = Math.ceil(primero / tr.d16);
@@ -978,7 +978,7 @@ export default {
       onda(true, d, R, R + 15 - j * 3, j ? COL[d] : C.blanco, 3 - j * 0.6, 0.3);
       juicio(d, J.txt, J.color, '+' + pts + (j ? (err < 0 ? ' pronto' : ' tarde') : ''));
       if (tr.si) tr.si.seguir(true);
-      S.ruido({ dur: 0.03, vol: 0.035, filtro: 5200, tipo: 'highpass' });
+      S.ruido({ dur: 0.03, vol: 0.025, filtro: 5200, tipo: 'highpass' });
       if (j < 2) S.tono({ f: hz(x.tono + 12), dur: 0.1, tipo: 'sine', vol: j ? 0.016 : 0.03 });
     }
 

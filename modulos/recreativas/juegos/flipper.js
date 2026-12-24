@@ -269,10 +269,19 @@ const PTS = {
   molinete: 200, anillo: 10000, captura: 15000, supernova: 30000, calle: 1000, fuga: 2500, tiro: 10000, horizonte: 75000,
 };
 const LETRAS = ['N', 'A', 'V', 'E'];
-const P_LETRA = [0.94, 0.78, 0.65, 0.58];   // fuerza del lanzador que suele llevar a cada letra
+const P_LETRA = [0.912, 0.765, 0.625, 0.485], P_MARGEN = 0.045;   // fuerza que lleva a cada letra (y cuánto se puede fallar)
 
-/** Velocidad de salida (px/s). A partir del 30 %, la bola cae tanto más a la izquierda cuanto más se tira: E, V, A, N. */
-const fuerzaLanzador = p => (p < 0.3 ? 338 + 200 * p : Math.sqrt(156000 + (50 + 330 * (p - 0.3)) ** 2) * 1.004);
+/**
+ * Del indicador de fuerza a la velocidad de salida (px/s), por tramos: [fuerza, velocidad, …]. Con menos del 30 % la bola
+ * no sale del carril; de ahí en adelante, cuanto más se tira, más a la izquierda cae: E, V, A, N. Los tramos casi llanos
+ * son la ventana de cada letra, unos 90 ms para soltar a tiempo.
+ */
+const TIRO = [0, 338.0, 0.3, 399.7, 0.42, 417.7, 0.44, 419.0, 0.53, 422.4, 0.58, 428.0, 0.67, 431.6, 0.72, 445.4, 0.81, 451.1, 0.87, 473.9, 0.955, 476.2, 1, 486.7];
+function fuerzaLanzador(p) {
+  let i = 2;
+  while (i < TIRO.length - 2 && p > TIRO[i]) i += 2;
+  return TIRO[i - 1] + (TIRO[i + 1] - TIRO[i - 1]) * (p - TIRO[i - 2]) / (TIRO[i] - TIRO[i - 2]);
+}
 
 /** 1234567 → '1.234.567' */
 function miles(n) {
@@ -300,7 +309,7 @@ export default {
   instrucciones: [
     '◀ ▶ mueven las palas',
     'Mantén A y suelta para lanzar',
-    'B empuja la mesa: sin abusar o TILT',
+    'B empuja la mesa; si abusas, TILT',
   ],
   records: [2500000, 1500000, 900000, 500000, 300000],
 
@@ -462,7 +471,7 @@ export default {
       tSalva = T_HORIZONTE;
       if (estrellas && tReponer <= 0) tReponer = 1.2;
       decir('HORIZONTE', 'DE SUCESOS · ×3', 3, C.blanco, 5);
-      api.destello(C.violeta, 0.35);
+      api.destello(C.violeta, 0.24);
       son.arpegio([48, 55, 60, 64, 67, 72, 76, 79, 84], { paso: 0.08, dur: 0.22, tipo: 'triangle', vol: 0.07 });
       ola(AGX, AGY);
     }
@@ -778,10 +787,11 @@ export default {
       let enLanzador = null;
       for (const b of bolas) if (b.viva && b.carril && b.lista && !b.auto) enLanzador = b;
       if (enLanzador) {
+        if (potencia === 0) pil.p = limitar((tiroCarril < 0 ? 0.7 : P_LETRA[tiroCarril]) + az.entre(-1, 1) * az.entre(0, 0.16), 0.4, 0.98);
         pil.listo += dt;
         if (pil.listo > 0.35) {
           if (potencia < pil.p) Q.a = true;
-          else { Q.a = false; pil.listo = -1; pil.p = az.entre(0.42, 0.98); }
+          else { Q.a = false; pil.listo = -1; }
         }
       }
       // palas: para cada bola que llega, probar varios instantes y quedarse con el mejor
@@ -876,7 +886,7 @@ export default {
       return luz.push(L) - 1;
     }
     const pintaGlifos = (texto, k, color) => (c, on) => {
-      c.fillStyle = on ? '#ffffff' : tono(color, 0.5);
+      c.fillStyle = on ? '#ffffff' : tono(color, 0.62);
       const w = texto.length * 5 * k + (texto.length - 1) * k;
       for (let i = 0; i < texto.length; i++) glifo(c, texto[i], -w / 2 + i * 6 * k, -2.5 * k, k);
     };
@@ -983,7 +993,7 @@ export default {
       m.fillStyle = gr; m.beginPath(); m.arc(AGX, AGY, 34, 0, TAU); m.fill();
 
       // carril de lanzamiento y calle del anillo, un tono aparte
-      m.fillStyle = 'rgba(8,4,22,0.5)'; m.fillRect(MURO, 84, DER - MURO, alto);
+      m.fillStyle = 'rgba(8,4,22,0.5)'; m.beginPath(); m.moveTo(MURO, 97); m.lineTo(DER, 84); m.lineTo(DER, alto); m.lineTo(MURO, alto); m.fill();
       gr = m.createLinearGradient(0, 84, 0, 178);
       gr.addColorStop(0, 'rgba(127,214,255,0.02)'); gr.addColorStop(0.5, 'rgba(127,214,255,0.12)'); gr.addColorStop(1, 'rgba(127,214,255,0.02)');
       m.fillStyle = gr; m.fillRect(AN_X, 84, MURO - AN_X, 94);
@@ -1025,8 +1035,7 @@ export default {
       for (const t of mesa.trazos) {
         const col = { muro: C.violeta, guia: '#8e7ae0', estrellas: '#b06f52', cuna: C.cian, calle: C.violeta, honda: '#a04a9c', cara: C.rosa }[t.estilo];
         if (!col) continue;                              // las dianas, la compuerta y el anillo se pintan aparte
-        const flojo = t.estilo === 'honda' || t.estilo === 'guia' || t.estilo === 'estrellas';
-        neon(m, c => linea(c, t.p), col, t.r * 2 * (t.estilo === 'honda' ? 0.6 : 1), flojo ? 0.62 : 1);
+        neon(m, c => linea(c, t.p), col, t.r * 2 * (t.estilo === 'honda' ? 0.6 : 1), { honda: 0.62, estrellas: 0.62, guia: 0.42 }[t.estilo] || 1);
       }
       neon(m, c => { c.moveTo(AN_X, 150); c.lineTo(AN_X, YC); c.arc(AN_CX, YC, AN_R, 0, AN_FIN, true); }, C.cian, 3);
       m.fillStyle = C.cian; m.beginPath(); m.arc(POSTE_AN.x, POSTE_AN.y, POSTE_AN.r, 0, TAU); m.fill();
@@ -1054,8 +1063,8 @@ export default {
         fa.fillStyle = gr; fa.beginPath(); linea(fa, q); fa.closePath(); fa.fill();
         neon(fa, c => linea(c, q.slice(0, 6)), C.violeta, 1.2, 0.7);
       }
-      const gr = fa.createLinearGradient(0, 300, 0, 320); gr.addColorStop(0, 'rgba(255,107,129,0)'); gr.addColorStop(1, 'rgba(255,107,129,0.2)');
-      fa.fillStyle = gr; fa.fillRect(60, 300, 104, 20);
+      const gr = fa.createRadialGradient(0, 0, 0, 0, 0, 52); gr.addColorStop(0, 'rgba(255,107,129,0.3)'); gr.addColorStop(0.5, 'rgba(255,107,129,0.12)'); gr.addColorStop(1, 'rgba(255,107,129,0)');
+      fa.translate(EJE, 321); fa.scale(1, 0.42); fa.fillStyle = gr; fa.fillRect(-52, -52, 104, 104);
     }
 
     /* ---------- planetas */
@@ -1376,14 +1385,14 @@ export default {
 
       // agujero negro
       const f = Math.floor(faseDisco) % N_DISCO, q = DR * 2 * E;
+      if (!tilt && (hambre() || tHorizonte > 0)) {
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 7);
+        g.drawImage(api.halo(sectores === 15 || tHorizonte > 0 ? C.blanco : multibolaLista ? C.ambar : C.rosa, 44), AGX - 44, AGY - 44, 88, 88);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      }
       if (tilt) g.globalAlpha = 0.35;
       g.drawImage(lDisco, (f % 8) * q, Math.floor(f / 8) * q, q, q, AGX - DR, AGY - DR, DR * 2, DR * 2);
       g.globalAlpha = 1;
-      if (!tilt && hambre()) {
-        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.22 + 0.2 * Math.sin(t * 7);
-        g.drawImage(api.halo(sectores === 15 ? C.blanco : multibolaLista ? C.ambar : C.rosa, 32), AGX - 32, AGY - 32, 64, 64);
-        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-      }
 
       // insertos encendidos
       for (let i = 0; i < luz.length; i++) if (LUZ[i] > 0.03) { const L = luz[i]; g.globalAlpha = Math.min(1, LUZ[i]); g.drawImage(L.c, L.x - L.medio, L.y - L.medio, L.medio * 2, L.medio * 2); }
@@ -1452,7 +1461,11 @@ export default {
       if (potencia > 0) {
         g.fillStyle = 'rgba(7,5,15,0.9)'; g.fillRect(233, 190, 7, 102);
         for (let k = 0; k < 20; k++) { g.fillStyle = k / 20 < potencia ? (k < 8 ? C.verde : k < 14 ? C.ambar : C.rosa) : 'rgba(181,155,255,0.18)'; g.fillRect(234, 286 - k * 5, 5, 3.5); }
-        if (tiroCarril >= 0) { const y = 289.5 - 100 * P_LETRA[tiroCarril]; g.fillStyle = C.blanco; g.beginPath(); g.moveTo(228, y - 3.5); g.lineTo(233, y); g.lineTo(228, y + 3.5); g.closePath(); g.fill(); }
+        if (tiroCarril >= 0) {
+          const y = 289.5 - 100 * P_LETRA[tiroCarril], z = 100 * P_MARGEN;
+          g.fillStyle = C.blanco; g.beginPath(); g.moveTo(227, y - 3.5); g.lineTo(232, y); g.lineTo(227, y + 3.5); g.closePath(); g.fill();
+          g.strokeStyle = C.blanco; g.lineWidth = 1; g.strokeRect(233.5, y - z, 6, 2 * z);
+        }
       }
       if (tilt) { g.fillStyle = 'rgba(7,5,15,0.35)'; g.fillRect(-4, 0, ancho + 8, alto + 4); if (activa) g.drawImage(lDmd, DMD_X, DMD_Y, DMD_W, DMD_H); }
       for (const p of flot) if (p.v) { const k = p.t / p.d; O14.color = p.c; O14.alfa = k < 0.6 ? 1 : (1 - k) / 0.4; api.texto(p.s, p.x, p.y - 15 * k * (2 - k), O14); }
@@ -1490,6 +1503,10 @@ export default {
         for (let k = 0; k < 3; k++) mesa.ponerEstrella(k, true);
         for (const f of flot) f.v = false;
         msj.t = msj.d = 0; msj.prio = 0; cola.prio = -1;
+        if (api.demo) {                                  // la demostración arranca con la mesa a medias: en 25 s se ve lo mejor
+          letras = 5; estrellas = 7; multibolaLista = true; sectores = 2;
+          for (let k = 0; k < 3; k++) mesa.ponerEstrella(k, false);
+        }
         parts.vaciar();
         pil.p = 0.75; pil.listo = 0; pil.sostiene.fill(0); pil.espera.fill(-1); pil.descanso = 0; pil.rota = 0;
         empezarBola();

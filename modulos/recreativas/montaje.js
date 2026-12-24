@@ -28,11 +28,16 @@ export default async function montar(M) {
   const TOUCH = M.TOUCH ?? esTactil();
   const player = M.player;
 
+  let sordo = null;
   if (M.audio?.context) {
     configurarSonido({
-      contexto: () => { try { return M.audio.context(); } catch { return null; } },
+      // sin audio-nave a bordo, uno propio (la nave lo registra y lo calla con su botón)
+      contexto: () => { try { return M.audio.context() || (window.AudioNave ? null : new (window.AudioContext || window.webkitAudioContext)()); } catch { return null; } },
       destino: () => { try { return M.audio.bus?.('efectos') || null; } catch { return null; } },
+      silencio: M.audio.on === false,
     });
+    // el bus compartido cuelga detrás del volumen general de audio-nave: «Sonido: no» hay que aplicarlo aquí
+    sordo = M.audio.onChange?.(on => configurarSonido({ silencio: !on }));
   }
 
   let sala = null, mando = null, ayuda = null, musica = null, encender = null;
@@ -67,7 +72,7 @@ export default async function montar(M) {
 
   /* ----- lo que se ve alrededor de la partida */
   // el rótulo, el plano, la ayuda, la mirilla y los botones de la nave taparían los marcadores o el mando
-  const estorbos = () => ['room', 'mini', 'help', 'cross', 'mk-barra', 'mk-pildoras'].map(id => document.getElementById(id)).filter(Boolean);
+  const estorbos = () => ['room', 'mini', 'help', 'cross', 'mk-barra', 'mk-pildoras', TOUCH && 'sound'].filter(Boolean).map(id => document.getElementById(id)).filter(Boolean);
   function limpiarHud(on) { for (const el of estorbos()) el.style.visibility = on ? 'hidden' : ''; }
 
   function pintarAyuda(m) {
@@ -75,7 +80,7 @@ export default async function montar(M) {
     if (!ayuda) {
       ayuda = document.createElement('div');
       ayuda.id = 'recreativas-ayuda';
-      ayuda.style.cssText = 'position:fixed;z-index:var(--z-hud,5);left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:none;box-sizing:border-box;padding:8px 14px;width:max-content;max-width:calc(100vw - 32px);text-align:center;background:var(--panel,rgba(18,12,36,.74));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:12px;font:400 12px/1.7 var(--f-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--muted,#a99cd6)';
+      ayuda.style.cssText = 'position:fixed;z-index:var(--z-hud,5);left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);pointer-events:none;box-sizing:border-box;padding:8px 14px;width:max-content;max-width:calc(100vw - 280px);text-align:center;background:var(--panel,rgba(18,12,36,.74));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:12px;font:400 12px/1.7 var(--f-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--muted,#a99cd6)';
       document.body.appendChild(ayuda);
     }
     const b = m.info.mando.botones || {};
@@ -227,6 +232,7 @@ export default async function montar(M) {
       removeEventListener('malkevnia:destino', alDestino);
       removeEventListener('resize', alRedimensionar);
       encender?.();
+      sordo?.();
       mando?.dispose();
       ayuda?.remove();
       handle?.unmount?.();

@@ -68,7 +68,7 @@ const TEMAS = [
     cielo: ['#12081f', '#3a1540', '#a04862', '#ffb870'], neb: ['#ff9a62', '#ffd9a0'], bruma: '#e58a62',
     polvo: ['#2a1430', '#38203e'], surcos: ['#a8606a', '#170a1d'], via: ['#150b20', '#241531'],
     borde: '#ffc27a', marca: '#ffe9d2', cristal: ['#7a3560', '#f09a7a', '#fff0d8'],
-    planeta: { x: 8, y: 36, R: 88, giro: -0.12, luz: [0.42, 0.86, -0.28], col: [1.35, 0.95, 0.7], amb: [0.13, 0.05, 0.13], rim: [1, 0.72, 0.4], q: 0.17, r0: 1.3, r1: 2.0, aro: ['#ffc27a', '#ffe9c8', '#ff9a8a'], alfa: 0.7, sol: [46, -46] },
+    planeta: { x: 8, y: 36, R: 88, giro: -0.12, luz: [0.42, 0.86, -0.28], col: [1.35, 0.95, 0.7], amb: [0.13, 0.05, 0.13], rim: [1, 0.72, 0.4], q: 0.17, r0: 1.3, r1: 2.0, aro: ['#ffc27a', '#ffe9c8', '#ff9a8a'], alfa: 0.7, sol: [58, -65] },
     escena: { cristal: 0.05, roca: 0.07 },
   },
   {
@@ -76,7 +76,7 @@ const TEMAS = [
     cielo: ['#020308', '#050716', '#0a1030', '#2b3a7e'], neb: ['#8ea2ff', '#ffd9c0'], bruma: '#26336f',
     polvo: ['#04050f', '#070919'], surcos: ['#26356f', '#02030a'], via: ['#0a0b1c', '#151833'],
     borde: '#7fd6ff', marca: '#dfe8ff', cristal: ['#1f2f78', '#6f8cf0', '#e4ecff'],
-    planeta: { x: 88, y: -46, R: 43, giro: -0.5, luz: [0.86, 0.4, -0.1], col: [1.05, 1.1, 1.3], amb: [0.03, 0.04, 0.1], rim: [0.5, 0.7, 1], q: 0.12, r0: 1.4, r1: 2.5, aro: ['#7fd6ff', '#dfe8ff', '#b59bff'], alfa: 0.7 },
+    planeta: { x: 88, y: -40, R: 43, giro: -0.5, luz: [0.86, 0.4, -0.1], col: [1.05, 1.1, 1.3], amb: [0.03, 0.04, 0.1], rim: [0.5, 0.7, 1], q: 0.12, r0: 1.4, r1: 2.5, aro: ['#7fd6ff', '#dfe8ff', '#b59bff'], alfa: 0.7 },
     escena: { cristal: 0, roca: 0.02, aros: true },
   },
   {
@@ -84,7 +84,7 @@ const TEMAS = [
     cielo: ['#04070e', '#07181d', '#103d3c', '#4fc090'], neb: ['#2fae8a', '#b8ffcf'], bruma: '#3f9f80',
     polvo: ['#0c1c26', '#122a33'], surcos: ['#35806e', '#050e14'], via: ['#0a0f1c', '#141d30'],
     borde: '#dcd0ff', marca: '#d8ffe9', cristal: ['#1b6a58', '#62e0a8', '#e6fff2'],
-    planeta: { x: -66, y: -26, R: 62, giro: 0.28, luz: [0.66, 0.45, 0.55], col: [0.85, 1.15, 0.95], amb: [0.04, 0.11, 0.1], rim: [0.45, 1, 0.7], q: 0.22, r0: 1.32, r1: 2.2, aro: ['#8affc1', '#e6fff2', '#7fd6ff'], alfa: 0.75 },
+    planeta: { x: -78, y: -18, R: 60, giro: 0.28, luz: [0.66, 0.45, 0.55], col: [0.85, 1.15, 0.95], amb: [0.04, 0.11, 0.1], rim: [0.45, 1, 0.7], q: 0.22, r0: 1.32, r1: 2.2, aro: ['#8affc1', '#e6fff2', '#7fd6ff'], alfa: 0.75 },
     escena: { cristal: 0.2, roca: 0.02 },
   },
   {
@@ -92,7 +92,7 @@ const TEMAS = [
     cielo: ['#0a0414', '#1d0830', '#571a5e', '#d8579f'], neb: ['#c33aa8', '#ff9ad9'], bruma: '#b0468c',
     polvo: ['#22102f', '#2f1840'], surcos: ['#8e3f86', '#12071a'], via: ['#120a1f', '#211433'],
     borde: '#ff6ad5', marca: '#ffe0f5', cristal: ['#6a2470', '#e06ac8', '#ffe6f8'],
-    planeta: { x: 52, y: -50, R: 46, giro: 0.22, luz: [-0.5, 0.7, 0.45], col: [1.2, 0.95, 1.1], amb: [0.12, 0.04, 0.12], rim: [1, 0.5, 0.85], q: 0.18, r0: 1.36, r1: 2.3, aro: ['#ff9ad9', '#ffe0f5', '#ffc27a'], alfa: 0.75 },
+    planeta: { x: 58, y: -42, R: 45, giro: 0.22, luz: [-0.5, 0.7, 0.45], col: [1.2, 0.95, 1.1], amb: [0.12, 0.04, 0.12], rim: [1, 0.5, 0.85], q: 0.18, r0: 1.36, r1: 2.3, aro: ['#ff9ad9', '#ffe0f5', '#ffc27a'], alfa: 0.75 },
     escena: { cristal: 0.04, roca: 0.15 },
   },
 ];
@@ -542,7 +542,7 @@ const PINTAR_CIELO = [
   },
   // alba: el sol asoma tras Opalia y enciende unas nubes de polvo
   (x, y, k, c) => {
-    const n = fbm(x / 74, y / 6.5, 4), dx = (x - 306) / 1.7, dy = y - 94, d = Math.sqrt(dx * dx + dy * dy);
+    const n = fbm(x / 74, y / 6.5, 4), dx = (x - 326) / 1.7, dy = y - 107, d = Math.sqrt(dx * dx + dy * dy);
     const b = suave(0.5, 0.75, n) * suave(0.25, 0.8, k) * 0.55;
     c[0] += 150 * b; c[1] += 74 * b; c[2] += 46 * b;
     const s = Math.exp(-d / 30) * 0.8;
@@ -1245,9 +1245,10 @@ export default {
     for (let i = 0; i < 8; i++) TX.push({ on: false, s: '', x: 0, y: 0, t: 0, c: C.blanco, tam: 16 });
 
     function flotar(s, px, py, c, tam = 16) {
+      const m = s.length * tam * 0.2 + 4;
       let o = TX[0];
       for (const q of TX) { if (!q.on) { o = q; break; } if (q.t > o.t) o = q; }
-      o.on = true; o.s = s; o.x = limitar(px, 26, ancho - 26); o.y = py; o.t = 0; o.c = c; o.tam = tam;
+      o.on = true; o.s = s; o.x = limitar(px, m, ancho - m); o.y = py; o.t = 0; o.c = c; o.tam = tam;
     }
 
     /* ---------- tráfico */
@@ -1333,7 +1334,7 @@ export default {
       son.tono({ f: 520 * Math.pow(2, Math.min(racha, 12) / 12), f2: 780 * Math.pow(2, Math.min(racha, 12) / 12), dur: 0.12, tipo: 'sine', vol: 0.05, pan: lado * 0.5 });
       if (racha % 5 === 0) {
         extra += 500;
-        flotar(`¡${racha} LIMPIOS! +500`, ancho / 2, 138, C.ambar);
+        flotar(`¡${racha} LIMPIOS! +500`, ancho / 2 + lado * 92, 178, C.ambar, 14);
         son.arpegio([76, 79, 83], { paso: 0.06, dur: 0.14, tipo: 'sine', vol: 0.05 });
       }
     }
@@ -1693,36 +1694,40 @@ export default {
 
     /* ---------- marcador: el fondo y los rótulos fijos van en un lienzo que solo se rehace si cambian */
     const lMarc = lienzo(ancho * E, 52 * E);
-    let marcSector = -1, marcRecord = -1, marcT = 0;
-    const O = { tam: 16, color: C.blanco, alinear: 'left', sombra: false, brillo: 0 };
+    let marcSector = -1, marcRecord = -1, marcT = 0, marcPoca = false;
+    const O = { tam: 16, color: C.blanco, alinear: 'left', sombra: true, brillo: 0 };
     function tx(s, px, py, tam, color, alinear) { O.tam = tam; O.color = color; O.alinear = alinear; api.texto(s, px, py, O); }
 
-    function rehacerMarcador(rec) {
+    function rehacerMarcador(rec, poca) {
       const g = lMarc.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 52 * E);
-      marcSector = sector; marcRecord = rec; marcT = api.t;
+      marcSector = sector; marcRecord = rec; marcT = api.t; marcPoca = poca;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, lMarc.width, lMarc.height);
       gr.addColorStop(0, 'rgba(7,5,15,0.86)'); gr.addColorStop(0.55, 'rgba(7,5,15,0.55)'); gr.addColorStop(1, 'rgba(7,5,15,0)');
       g.fillStyle = gr; g.fillRect(0, 0, lMarc.width, lMarc.height);
       g.setTransform(E, 0, 0, E, 0, 0);
       g.textBaseline = 'top';
-      const pon = (s, px, py, tam, color, al) => { g.font = `${tam}px ${api.FUENTE}`; g.textAlign = al; g.fillStyle = color; g.fillText(s, px, py); };
+      const pon = (s, px, py, tam, color, al) => {
+        g.font = `${tam}px ${api.FUENTE}`; g.textAlign = al;
+        g.shadowColor = 'rgba(5,3,12,0.95)'; g.shadowBlur = 3 * E; g.fillStyle = color; g.fillText(s, px, py); g.fillText(s, px, py);
+        g.shadowBlur = 0; g.fillText(s, px, py);
+      };
       pon('RÉCORD ' + api.formato(rec), 6, 18, 14, C.ambar, 'left');
       pon('SECTOR ' + sector, ancho - 6, 1, 18, C.lila, 'right');
-      pon('ENERGÍA', ancho / 2, 27, 12, C.gris, 'center');
+      if (!poca) pon('ENERGÍA', ancho / 2, 27, 12, C.lila, 'center');      // con decimales, el número ocupa su sitio
       g.fillStyle = 'rgba(220,208,255,0.28)'; g.fillRect(112, 42, 96, 1);
       g.fillStyle = C.blanco; g.fillRect(208, 39, 1, 5); g.fillStyle = C.verde; g.fillRect(209, 39, 4, 3);
     }
 
     function dibujarMarcador(g, t) {
-      const rec = Math.max(api.record, api.puntos);
-      if (sector !== marcSector || (rec !== marcRecord && (t - marcT > 0.25 || t < marcT || fase === 'fin' || rec < marcRecord))) rehacerMarcador(rec);
+      const rec = Math.max(api.record, api.puntos), poca = energia < 10;
+      if (sector !== marcSector || poca !== marcPoca || (rec !== marcRecord && (t - marcT > 0.25 || t < marcT || fase === 'fin' || rec < marcRecord))) rehacerMarcador(rec, poca);
       g.drawImage(lMarc, 0, 0, ancho, 52);
       tx(api.formato(api.puntos), 6, 1, 18, C.blanco, 'left');
       tx(Math.round(v * 3.6) + ' km/h', ancho - 6, 18, 14, impulso > 0 ? C.cian : Math.abs(x) > 1.06 ? C.rosa : C.verde, 'right');
-      // energía: grande en el centro; en rojo y latiendo cuando queda poca
-      const poca = energia < 10 && fase === 'carrera', late = poca ? Math.max(0, 1 - (energia % 1 < 0.5 ? 0.5 - energia % 1 : 1.5 - energia % 1) * 2) : 0;
-      const s = energia < 10 ? (Math.ceil(energia * 10) / 10).toFixed(1).replace('.', ',') : String(Math.ceil(energia));
-      api.texto(s, ancho / 2, poca ? -3 - late * 2 : -2, { tam: poca ? 34 + late * 5 : 32, color: energia < 10 ? C.rojo : energia < 18 ? C.ambar : C.blanco, alinear: 'center', brillo: poca ? 0.7 : 0 });
+      // energía: grande en el centro; en rojo, con décimas y latiendo cuando queda poca
+      const f = energia % 1, late = poca && fase === 'carrera' ? Math.max(0, 1 - (f < 0.5 ? 0.5 - f : 1.5 - f) * 2) : 0;
+      if (poca) api.texto((Math.ceil(energia * 10) / 10).toFixed(1).replace('.', ','), ancho / 2, 1 - late * 2, { tam: 34 + late * 5, color: C.rojo, alinear: 'center', brillo: 0.7, sombra: true });
+      else tx(String(Math.ceil(energia)), ancho / 2, -2, 32, energia < 18 ? C.ambar : C.blanco, 'center');
       // cuánto falta para el siguiente control
       const p = limitar(1 - (zPuerta - z) / (LARGO_SECTOR * SEG), 0, 1), x0 = 112, w = 96;
       g.fillStyle = C.verde; g.fillRect(x0, 42, w * p, 1);
@@ -1745,7 +1750,7 @@ export default {
         const a = Math.min(1, tFase / 0.25);
         api.texto('SIN ENERGÍA', ancho / 2, 50, { tam: 30, color: C.rojo, alinear: 'center', brillo: 0.8, alfa: a });
         const km = ((z) / 1000).toFixed(1).replace('.', ',');
-        api.texto(`${km} km · ${adelantos} adelantos · sector ${sector}`, ancho / 2, 146, { tam: 16, color: C.lila, alinear: 'center', alfa: Math.min(1, tFase / 0.5), sombra: true });
+        api.texto(`${km} km · ${adelantos} adelantos · sector ${sector}`, ancho / 2, 150, { tam: 14, color: C.lila, alinear: 'center', alfa: Math.min(1, tFase / 0.5), sombra: true });
       } else if (quieta > 1.6) {
         if (Math.sin(t * 6) > -0.4) api.texto('PULSA A PARA ACELERAR', ancho / 2, 126, { tam: 18, color: C.verde, alinear: 'center', sombra: true });
       }
@@ -1794,7 +1799,7 @@ export default {
       g.imageSmoothingEnabled = true;
       g.drawImage(lVelo, 0, 0, ancho, alto);
       g.imageSmoothingEnabled = false;
-      const u = 0.36 + 0.2 * Math.sin(t * 0.5), q = punto(VF, 13.5, u);
+      const u = 0.46 + 0.16 * Math.sin(t * 0.5), q = punto(VF, 13.5, u);
       dibujarNave(g, q.x, q.y, q.e, Math.cos(t * 0.5) * 0.5, 0.15, true, false, t, false);
     }
 

@@ -357,6 +357,7 @@ let volumenGlobal = 0.45, silencioGlobal = false, contextoExterno = null, destin
  * Configura el sonido de todas las máquinas. Llamar antes de la primera pulsación si quieres
  * compartir un AudioContext o mandar la salida a otro nodo.
  * { contexto: AudioContext | () => AudioContext, destino: AudioNode | () => AudioNode, volumen: 0..1, silencio: bool }
+ * Si `contexto()` devuelve null la máquina calla y vuelve a preguntar en la siguiente pulsación.
  * (En la nave: contexto: () => M.audio.context(), destino: () => M.audio.bus('efectos').)
  */
 export function configurarSonido({ contexto, destino, volumen, silencio } = {}) {
@@ -372,7 +373,7 @@ export function asegurarAudio() {
     if (!AC) {
       const ext = typeof contextoExterno === 'function' ? contextoExterno() : contextoExterno;
       const C = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-      if (!ext && !C) return null;
+      if (contextoExterno ? !ext : !C) return null;   // el anfitrión aún no tiene audio: se reintenta en la próxima pulsación
       AC = ext || new C();
       maestro = AC.createGain();
       maestro.gain.value = silencioGlobal ? 0 : volumenGlobal;
