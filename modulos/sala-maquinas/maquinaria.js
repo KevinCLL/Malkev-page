@@ -386,7 +386,7 @@ export function* prepararRotulos(calidad) {
   yield* pintarAtlas(c); if (comunes.atlas) return;
   const t = comunes.atlas = new THREE.CanvasTexture(c), F = document.fonts, letras = ['700 40px "Orbitron"', '600 20px "JetBrains Mono"', '600 20px "Exo 2"']; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
   // si las letras de la nave aún no habían llegado, se pintan otra vez con las buenas
-  if (F?.load && !letras.every(f => F.check(f, 'ÁÉáé₂'))) Promise.all(letras.map(f => F.load(f, 'ÁÉáé₂'))).then(() => { if (comunes.atlas === t) return porPartes(pintarAtlas(c)).then(() => { t.needsUpdate = true; }); }).catch(() => {});
+  if (F?.load && !letras.every(f => F.check(f, 'ÁÉáé'))) Promise.all(letras.map(f => F.load(f, 'ÁÉáé'))).then(() => { if (comunes.atlas === t) return porPartes(pintarAtlas(c)).then(() => { t.needsUpdate = true; }); }).catch(() => {});
 }
 function tomar(calidad) {
   if (comunes.usos++ === 0) { deGolpe(prepararRotulos(calidad)); comunes.ruido = texturaRuido(); }

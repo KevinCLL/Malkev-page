@@ -57,6 +57,12 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.smq-aviso,.smq-aviso.saliendo{animation:none}}
 `;
 
+// Flechas de giro dibujadas. Las letras de la nave no traen esos signos: el navegador se los pediría al sistema, y en Windows la página
+// se para hasta que contesta.
+const giro = (izquierda = false) => `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${izquierda ? ' style="transform:scaleX(-1)"' : ''}><path d="M19.6 14.4A8 8 0 1 1 18 6.7l2.4 2.5M20.6 3.4v5.8h-5.8"/></svg>`;
+
+const LETRAS = ['700 17px Orbitron', '400 13px "Exo 2"', '500 13px "JetBrains Mono"', '600 13px "JetBrains Mono"'];      // las de los paneles
+
 const COLOR_TIPO = { info: 'var(--smq-acento)', aviso: 'var(--smq-aviso)', critico: 'var(--smq-critico)', ok: 'var(--smq-ok)' };
 
 export function crearInterfaz({ contenedor = document.body, tactil = false } = {}) {
@@ -148,9 +154,9 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     n.innerHTML = `<div class="smq-eb">${sub || 'Válvula'}</div><h2 class="smq-tit"></h2>
       <div class="smq-fila"><div class="smq-medidor"><i></i><b hidden></b></div><div class="smq-valor">0 %</div></div>
       <div class="smq-efecto"></div>
-      <div class="smq-fila"><button class="smq-btn smq-gira" data-d="-1" aria-label="Cerrar la válvula">⟲ Cerrar${kbd('A')}</button>
+      <div class="smq-fila"><button class="smq-btn smq-gira" data-d="-1" aria-label="Cerrar la válvula">${giro(true)}Cerrar${kbd('A')}</button>
         <button class="smq-btn prim" data-s aria-label="Soltar el volante">Soltar${kbd('E')}</button>
-        <button class="smq-btn smq-gira" data-d="1" aria-label="Abrir la válvula">Abrir ⟳${kbd('D')}</button></div>
+        <button class="smq-btn smq-gira" data-d="1" aria-label="Abrir la válvula">Abrir${giro()}${kbd('D')}</button></div>
       <p class="smq-txt">${tactil ? 'Mantén pulsado Cerrar o Abrir para girar el volante.' : 'Mantén A o D, usa la rueda o arrastra con el ratón para girar. Con Mayús giras más fino.'}</p>`;
     n.querySelector('.smq-tit').textContent = titulo;
     n.querySelector('.smq-efecto').textContent = efecto || '';
@@ -242,9 +248,14 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
   }
 
   // El primer panel cuesta mucho más que los siguientes: el navegador prepara entonces sus estilos y sus letras. Se ensaya uno de cada,
-  // invisible (así tampoco se lleva el foco), mientras la nave carga.
+  // invisible (así tampoco se lleva el foco), mientras la nave carga. Sin las letras de la nave habría que pedirle otras al sistema, que es
+  // otra espera: si no han llegado, se ensaya cuando lleguen.
   function ensayar() {
-    if (modo) return;
+    const F = document.fonts, faltan = F?.load ? LETRAS.filter(l => !F.check(l)) : [];
+    if (faltan.length) Promise.all(faltan.map(l => F.load(l))).then(ensayo, () => {}); else ensayo();
+  }
+  function ensayo() {
+    if (modo || !raiz.isConnected) return;
     raiz.style.visibility = 'hidden';
     try {
       abrirValvula({ titulo: 'Válvula de refrigerante', efecto: 'Enfría el núcleo y sube la presión · 6,8 MK · 8,8 MPa', objetivo: 0.5 }); void modo.nodo.offsetHeight;

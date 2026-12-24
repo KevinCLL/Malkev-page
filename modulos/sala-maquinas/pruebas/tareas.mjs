@@ -6,6 +6,7 @@
 // --linea: además, cada tantos milisegundos, cuánto trabajó la página y para quién
 // --hasta: la fase del arranque en la que se para (al final si no se dice); «sombreadores» se salta la vuelta por las salas, que es casi todo dibujar
 // --de: enseña además, tarea a tarea, lo que pasa dentro de los ficheros cuya ruta lleva ese texto
+// --hilos: cuándo nace cada hilo auxiliar, cuándo contesta por primera vez y cuándo por última, y de qué fichero es; y las marcas (performance.mark) de la página
 // --lento: lo que tarda en ponerse el hilo de fuera.js, para ver qué hace la sala en una máquina ahogada
 // Dibuja recortado a un píxel, para que pintar por software no tape lo demás, y con la compilación en paralelo encendida, como en Windows.
 import http from 'node:http';
@@ -34,6 +35,16 @@ await page.addInitScript(({ nivel, windows }) => {
   P.disable = function (q) { if (q !== TIJERA) disable.call(this, q); }; P.scissor = () => {};
   for (const L of [HTMLCanvasElement, window.OffscreenCanvas]) { const g = L.prototype.getContext; L.prototype.getContext = function (...x) { const c = g.apply(this, x); if (c instanceof WebGL2RenderingContext && !vistos.has(c)) { vistos.add(c); enable.call(c, TIJERA); scissor.call(c, 0, 0, 1, 1); } return c; }; }
 }, { nivel: op('nivel', 'ultra'), windows: WINDOWS });
+if (a.includes('--hilos')) await page.addInitScript(() => {
+  const l = window.__hilos = [], ya = () => performance.now(), Nativo = window.Worker;
+  window.Worker = class extends Nativo {
+    constructor(...x) {
+      super(...x); const pila = (new Error().stack || '').split('\n').slice(2), q = this.__q = { de: (pila.find(f => !/three@/.test(f)) || '').trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, ''), nace: ya(), enviados: 0, recibidos: 0, primero: 0, ultimo: 0 }; l.push(q);
+      this.addEventListener('message', () => { q.recibidos++; q.primero ||= ya(); q.ultimo = ya(); });
+    }
+    postMessage(...x) { if (this.__q) this.__q.enviados++; return super.postMessage(...x); }
+  };
+});
 if (op('lento', '')) await page.addInitScript(ms => { const { postMessage } = Worker.prototype; Worker.prototype.postMessage = function (m, ...x) { if (m?.tarea) setTimeout(() => postMessage.call(this, m, ...x), ms); else postMessage.call(this, m, ...x); }; }, +op('lento', ''));
 
 const cdp = await nav.newBrowserCDPSession(), ev = [];
@@ -41,7 +52,7 @@ cdp.on('Tracing.dataCollected', d => { for (const e of d.value) if (e.name === '
 await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing', '__metadata'] } });
 await page.goto(`http://127.0.0.1:${S.address().port}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120000 });
 const hasta = op('hasta', 'lista'); await page.waitForFunction(h => window.Malkevnia?.diagnostico?.arranque?.some(f => f.fase.trim() === h), hasta, { timeout: 600000, polling: 200 });
-const res = await page.evaluate(() => { return { arranque: window.Malkevnia.diagnostico?.arranque, version: window.Malkevnia.unificada, lista: performance.now(), adelanto: window.Malkevnia.adelanto?.res?.tandas }; });
+const res = await page.evaluate(() => { return { arranque: window.Malkevnia.diagnostico?.arranque, version: window.Malkevnia.unificada, lista: performance.now(), adelanto: window.Malkevnia.adelanto?.res?.tandas, hilos: window.__hilos || [], marcas: performance.getEntriesByType('mark').map(m => [m.name, m.startTime]) }; });
 const fin = new Promise(ok => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await fin; await nav.close(); S.close();
 
 /* ---------- a quién pertenece cada muestra ---------- */
@@ -89,3 +100,5 @@ console.log('\nEN LAS TAREAS LARGAS, POR MÓDULO\n' + top(enTotal, 24).map(([k, 
 console.log('\nFASES\n' + (res.arranque || []).sort((x, y) => x.desde - y.desde).map(f => `${(f.desde / 1000).toFixed(2).padStart(7)} s  ${f.fase}${f.ms ? ` · ${f.ms} ms` : ''}`).join('\n'));
 console.log('\nTANDAS DE SOMBREADORES\n' + (res.adelanto || []).map(t => `  ${t.id}: ${t.programas} programas, ${t.imagenes} imágenes, ${t.ms} ms`).join('\n'));
 if (fallos.length) console.log('\nERRORES\n' + [...new Set(fallos)].join('\n'));
+if (res.hilos.length) { console.log('\nHILOS AUXILIARES\n     nace  contesta   acaba  encargos'); const g = t => (t ? (t / 1000).toFixed(2) + ' s' : '—').padStart(9); for (const q of res.hilos) console.log(`${g(q.nace)}${g(q.primero)}${g(q.ultimo)}   ${String(q.recibidos).padStart(3)}/${q.enviados}   ${q.de}`); }
+if (a.includes('--hilos')) for (const [n, t] of res.marcas) console.log(`${(t / 1000).toFixed(2).padStart(7)} s  · ${n}`);
