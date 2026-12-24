@@ -25,10 +25,14 @@ const u = createUniverse({
   intro: false,         // pantalla de título «Encender motores» (por defecto true solo si no hay onExit)
   baseUrl,              // opcional: carpeta de ship.js y planets/ (por defecto la del módulo)
   adaptive: true,       // calidad adaptativa propia; pon false si un gestor de rendimiento externo controla el renderer
+  quality,              // opcional: 'baja' | 'media' | 'alta', escalón de calidad con el que empieza. Por defecto, el que funcionó la última vez
+                        // en este equipo o, si no hay, lo que diga window.Malkevnia.calidad()
   onEvent,              // opcional: (tipo, detalle) => {} para 'jump' y 'planet'
 });
-await u.ready;          // mundos y nave creados, shaders compilados y texturas subidas: el primer salto no da tirones
+await u.ready;          // la vista del espacio profundo (nave y cielo) ya se dibuja sin tirones: es el momento de quitar el fundido a negro
 u.start();              // muestra la interfaz y arranca render, teclado y ajuste de tamaño (se puede llamar antes de ready)
+                        // Sin intro, mientras se compilan los mundos se ve la nave en marcha con «Trazando rumbo» y su barra
+await u.complete;       // opcional: los 7 mundos compilados y subidos. goToPlanet() y launch() ya lo esperan solos
 u.goToPlanet('izaro');  // salta a un mundo (id o número en ROUTE_IDS); { instant: true } teletransporta.
                         // Si hay un salto en marcha, el destino queda en cola y se vuela al llegar.
                         // Promesa: true si se acepta la orden, false si ese mundo no existe
@@ -39,7 +43,11 @@ u.planets();            // [{ id, nombre, tipo, info }]
 u.current;              // posición del mundo actual en planets(), −1 en el espacio profundo
 u.renderContext();      // { renderer, scene, camera, composer, bloom } para el módulo de rendimiento
 u.setPixelRatio(1);     // fija la resolución y apaga la adaptativa; sin número, la devuelve
-u.scene; u.camera; u.renderer;   // getters de solo lectura (para colgar capas como el clima espacial)
+// Getters de solo lectura para colgar capas en vuelo (clima espacial…):
+u.scene; u.camera; u.renderer; u.composer; u.bloom;
+u.ship;                 // Object3D de la nave (proa en −Z, 12,4 u de largo) o null mientras carga
+u.sol();                // { direccion, color } de la estrella del sistema, al día en cada frame
+u.enSalto;              // true mientras vuela por el hiperespacio
 
 // Eventos: al empezar un salto y al llegar a un mundo. on() devuelve la función para dejar de escuchar
 const off = u.on('jump',   ({ from, to }) => {});                 // from = id o null (desde el espacio profundo)
@@ -50,9 +58,14 @@ u.on('planet', ({ id, name, type, system }) => {});               // system = no
 Mientras está parado no escucha teclado ni ratón y no renderiza. Tiene su propio WebGLRenderer sobre el canvas: usa un canvas
 distinto del de la nave y llama a `stop()` (y `dispose()`) al volver al puente; no conviene tener dos bucles de render a la vez.
 
+Pases y luces de otros módulos:
+- Un pase propio va justo antes del último, que se llama `OutputPass` como el de three (ahí la imagen sigue siendo HDR lineal):
+  `composer.insertPass(pase, composer.passes.findIndex((p) => p.constructor.name === 'OutputPass'))`.
+- La escena reserva sitio para **una** luz puntual ajena: al añadirla no se recompila ningún material de la nave.
+
 Comportamiento incorporado:
 - **Calidad adaptativa**: escalera de niveles (primero quita el multimuestreo, luego baja la resolución hasta 0,6). Solo baja si sirve de algo,
-  recupera en cuanto sobra margen y no insiste con pantallas limitadas a 30 Hz.
+  recupera en cuanto sobra margen y no insiste con pantallas limitadas a 30 Hz. Al salir recuerda el nivel del equipo (localStorage).
 - **Rutas seguras**: `planWarpPath(S, A, to, from)` (exportada, pura) se aleja del mundo de salida y rodea el de llegada, sus anillos
   y el disco del agujero negro (probada con 5 600 rutas aleatorias).
 - **Nave**: va sujeta a la cámara y solo su giro se retrasa un poco, así que ninguna velocidad la deja atrás. Se inclina en las curvas y

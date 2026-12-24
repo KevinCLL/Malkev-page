@@ -7,10 +7,11 @@
  *  intro     – show the title/loading screen with "Encender motores" (default: true when no onExit).
  *  baseUrl   – where planets/ and ship.js live (default: folder of this module).
  *  adaptive  – own adaptive resolution (default true); false if an external performance manager drives the renderer.
+ *  quality   – where the adaptive quality starts: 'baja', 'media' or 'alta' (default: what worked last time on this device, else what the ship says).
  *  onEvent   – (type, detail) => {} for 'jump' and 'planet'.
  * See README.md for the returned API.
  */
-export function createUniverse({ canvas, container, onExit, intro, baseUrl, adaptive = true, onEvent } = {}) {
+export function createUniverse({ canvas, container, onExit, intro, baseUrl, adaptive = true, quality, onEvent } = {}) {
   if (!canvas) throw new Error('createUniverse: falta canvas');
   container = container || canvas.parentElement || document.body;
   const base = baseUrl ? new URL(baseUrl, location.href) : BASE;
@@ -58,6 +59,10 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
   // ambient: nebula light from one side, light thrown back by the nearest world from the other (its direction follows the world)
   const ambient = new THREE.HemisphereLight(0x7a6cff, 0x1a0b2a, 0.35);
   scene.add(sunLight, sunLight.target, ambient);
+  // a dark point light keeps the seat warm: modules that join later (space weather) bring one, and a different number of lights would recompile every lit material
+  const spareLight = new THREE.PointLight(0xffffff, 0, 1); let kids = -1;
+  scene.add(spareLight);
+  const seatLights = () => { kids = scene.children.length; let n = 0; scene.traverse((o) => { if (o.isPointLight && o !== spareLight && !o.userData.uv) n++; }); spareLight.visible = !n; };
 
   const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   const sky = buildSky({ starCount: 26000, dpr: DPR, renderer, bakeSize: coarse || Math.max(W, H) * DPR < 1100 ? 512 : 1024, halo: 0.12 });
@@ -118,9 +123,12 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new GlowPass(0.42, 0.85);
   composer.addPass(bloom);
-  const lens = new LensPass(bloom);
+  const lens = new OutputPass(bloom);
   lens.uniforms.uAspect.value = W / H;
   composer.addPass(lens);
+
+  // every frame starts from the same pair of buffers, whatever extra passes other modules insert (an odd number of swaps would alternate them)
+  const draw = (dt) => { composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; composer.render(dt); };
 
   // image-based light for the ship's metals and clearcoat: soft lilac, cyan and rose sources over a violet dome
   let envRT = null;
@@ -161,7 +169,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
   let loaded = false, introUp = withIntro, running = false, disposed = false;
   let current = -1, travel = null, pending = null, warp = 0, cruise = 0, tunnelI = 0, flash = 0;
   let T = 0, timeScale = 1, arrivedAt = 0, lastInteract = -999, lastInput = 0, autoPilot = false, audio = null, soundOn = false;
-  let shiftX = 0, shiftY = 0, viewShift = 0, holeI = 1, warpShown = false, cardShown = false, warpTextAt = 0, audioAt = -1, learned = false;
+  let drift = 0, shiftX = 0, shiftY = 0, viewShift = 0, holeI = 1, warpShown = false, cardShown = false, warpTextAt = 0, audioAt = -1, learned = false;
   const clock = new THREE.Clock();
   const UP = new THREE.Vector3(0, 1, 0), tmpM = new THREE.Matrix4(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), tmpQ = new THREE.Quaternion();
   const tmpV = new THREE.Vector3(), tmpAhead = new THREE.Vector3(), eul = new THREE.Euler();
@@ -317,7 +325,17 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     if (rt.samples !== msaa) { rt.samples = msaa; rt.dispose(); }
     setPR(p);
   }
-  buildLadder(); setLevel(0);
+  buildLadder();
+  const MEMORY = 'malkevnia.universo.calidad';
+  function firstLevel() {
+    let want = null;
+    try { const m = JSON.parse(localStorage.getItem(MEMORY)); if (m?.p > 0) want = m; } catch (e) { /* no storage here */ }
+    if (quality || !want) { let q = quality; try { q = q || window.Malkevnia?.calidad?.(); } catch (e) { /* no ship around */ } want = q === 'baja' ? { p: Math.min(1, prMax * 0.75), m: 0 } : q === 'media' ? { p: Math.min(1.25, prMax), m: 0 } : null; }
+    if (!want) return 0;
+    const i = lad.findIndex(([p, m]) => p <= want.p * 1.02 && m <= want.m); return i < 0 ? lad.length - 1 : i;
+  }
+  const rememberLevel = () => { if (!adaptiveOn || !loaded || T < 25) return; const [p, m] = lad[Math.max(0, lv - 1)]; try { localStorage.setItem(MEMORY, JSON.stringify({ p, m })); } catch (e) { /* no storage here */ } };   // one step better than it ended: a slow moment must not mark the device for good
+  setLevel(adaptive ? firstLevel() : 0);
   function adapt(raw) {
     if (!loaded || document.hidden || (raw > 0.25 && ++ad.hitch < 3)) { ad.n = ad.sum = 0; ad.skip = 3; return; }   // a lone hitch (tab switch, shader compile) says nothing
     if (raw <= 0.25) ad.hitch = 0;
@@ -391,7 +409,8 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
       }
     } else {
       warp *= Math.exp(-dt * 4);
-      cruise += (0.06 - cruise) * damp(1.5, dt);
+      cruise += ((current < 0 ? 0.22 : 0.06) - cruise) * damp(1.5, dt);
+      if (current < 0 && !REDUCED) { const k = Math.max(0, 1 - drift / 1100) * 24 * dt; drift += k; camera.getWorldDirection(forward); camera.position.addScaledVector(forward, k); }   // under way even before the first jump
       if (controls.enabled) { controls.autoRotate = !REDUCED && T - lastInteract > 6; controls.update(dt); }
       if (autoPilot && loaded && !introUp && (current < 0 || T - arrivedAt > 22)) step1(1);
     }
@@ -399,7 +418,8 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     tunnelI += (inTunnel - tunnelI) * damp(inTunnel > tunnelI ? 5 : 9, dt);
     tunnel.visible = tunnelI > 0.004;
     if (tunnel.visible) { tunnel.position.copy(camera.position); tunnelU.uI.value = tunnelI * 0.72; tunnelU.uT.value += dt * (0.5 + cruise); }
-    const warpOn = !!travel && warp > 0.25 * (REDUCED ? 0.35 : 1);
+    if (scene.children.length !== kids) seatLights();
+    const warpOn = travel ? warp > 0.25 * (REDUCED ? 0.35 : 1) : !loaded && !introUp;
     if (warpOn !== warpShown) { el.warp.classList.toggle('uv-on', warpOn); warpShown = warpOn; }
     const quick = settle ? 1 : 0; settle = false;
 
@@ -477,7 +497,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     if (!running) return;
     const raw = clock.getDelta();
     step(Math.min(raw, 0.05) * timeScale);
-    composer.render(raw);
+    draw(raw);
     if (adaptiveOn) adapt(raw);
   }
 
@@ -545,22 +565,41 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
   const onRestored = () => { try { sky.bake(renderer); buildEnv(); } catch (e) { console.warn('universo: contexto recuperado a medias', e); } };
   canvas.addEventListener('webglcontextrestored', onRestored);
 
-  // ---------- loading: modules download in parallel and are built one by one so the page keeps breathing
+  // ---------- loading, in two stages. `ready`: the view from deep space (ship, sky) can be drawn without a hitch. `complete`: the seven worlds too.
+  // In between, an embedded universe already shows the ship under way while the navigation computer plots the course; orders wait for `complete`.
   camera.position.set(-2600, 700, 3800);
   camera.lookAt(ROUTE[0].pos);
   lastCam.copy(camera.position);
+  if (!withIntro) { root.classList.add('uv-loading'); el.warpK.textContent = 'TRAZANDO RUMBO'; el.warpTo.textContent = 'Preparando el salto'; }
   const pause = (ms = 0) => new Promise((r) => setTimeout(r, ms));
-  const say = (msg) => { if (el.status) el.status.textContent = msg; };
-  const ready = (async () => {
-    const total = ROUTE.length + 2; let done = 0;
-    const tick = () => { done++; if (el.bar) el.bar.style.width = (done / total * 100) + '%'; };
+  const say = (msg) => { if (el.status) el.status.textContent = msg; else el.warpS.textContent = msg; };
+  // Starts compiling everything under `what` and resolves when it can be drawn without blocking. Shaders depend on the target they are drawn
+  // into (tone mapping, colour space), so the composer's buffer is bound meanwhile.
+  const whenCompiled = (what, ms = 20000) => new Promise((ok) => {
+    let mats = null; seatLights();
+    renderer.setRenderTarget(composer.renderTarget2);
+    try { mats = renderer.compile(what, camera, scene); } catch (e) { console.warn('universo: compile', e); }
+    renderer.setRenderTarget(null);
+    const until = performance.now() + ms;
+    (function look() {
+      if (disposed || !mats || performance.now() > until) return ok();
+      for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); }
+      if (mats.size) setTimeout(look, 12); else ok();
+    })();
+  });
+  let readyOk; const ready = new Promise((r) => { readyOk = r; });
+  const complete = (async () => {
+    const total = 1 + ROUTE.length * 2; let done = 0;
+    const tick = () => { done++; const w = (done / total * 100) + '%'; el.lbar.style.width = w; if (el.bar) el.bar.style.width = w; };
     const get = (path) => import(new URL(path, base).href).then((m) => m.default, (e) => { console.error(path, e); return null; });
     const files = { ship: get('ship.js') }; for (const s of ROUTE) files[s.id] = get('planets/' + s.id + '.js');
+    say('Preparando la nave…');
     const makeShip = await files.ship; if (disposed) return;
-    try { shipApi = makeShip(THREE); buildEnv(); scene.add(shipApi.object); } catch (e) { console.error('ship', e); }
-    tick();
+    try { shipApi = makeShip(THREE); shipApi.object.traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); } catch (e) { console.error('ship', e); }
+    await whenCompiled(scene, 8000); if (disposed) return;
+    if (!running) { step(0); draw(0); }                        // first frame behind the scenes: uploads the ship and compiles the post-processing
+    tick(); readyOk();
     for (const s of ROUTE) {
-      say('Cartografiando ' + s.id + '…');
       const make = await files[s.id]; await pause(); if (disposed) return;
       try {
         const p = make(THREE, { sunDir: s.sunDir.clone(), renderer });
@@ -572,37 +611,29 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
       } catch (e) { console.error(s.id, e); }
       tick();
     }
-    say('Compilando la luz de siete soles…');
-    await warmUp(); if (disposed) return;
-    tick(); buildRoute(); loaded = true;
-    say(stopList.length + ' mundos cartografiados. Todo listo, capitán.');
-    if (el.go) {
-      el.go.disabled = false;
-      el.go.onclick = () => { if (!audio) toggleSound(); launch(); };
-      if (running && (document.activeElement === document.body || !document.activeElement)) el.go.focus({ preventScroll: true });
-    }
-  })();
-  // Shaders depend on the target they are drawn into (tone mapping, colour space), so compile with the composer's buffer bound;
-  // then draw each world once at postage-stamp size: uploads its textures and geometry, so no arrival stutters.
-  async function warmUp() {
-    try {
-      renderer.setRenderTarget(composer.readBuffer);
-      const compiled = renderer.compileAsync(scene, camera);
-      renderer.setRenderTarget(null);
-      await Promise.race([compiled, pause(20000)]);
-    } catch (e) { console.warn('universo: compile', e); renderer.setRenderTarget(null); }
+    // all the shaders compile at once in the driver's own threads; then each world is drawn once at postage-stamp size, which uploads its textures and geometry: no arrival stutters
+    const jobs = stopList.map((s) => whenCompiled(s.p.object));
     const stamp = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType, samples: composer.renderTarget2.samples }), cam = camera.clone();
-    for (const s of stopList) {
-      await pause(); if (disposed) break;
-      if (travel?.to === s || stopList[current] === s) continue;
+    for (const [i, s] of stopList.entries()) {
+      say(`Cartografiando ${nameOf(s)} · ${i + 1} de ${stopList.length}`);
+      await jobs[i]; await pause(); if (disposed) break;
       cam.position.copy(arrivalPos(s)); cam.lookAt(s.pos); cam.updateMatrixWorld();
       s.p.object.visible = true;
       try { s.p.update(0.016, T, { ...s.ctx, camera: cam }); renderer.setRenderTarget(stamp); renderer.render(scene, cam); } catch (e) { console.error(s.id, e); }
       renderer.setRenderTarget(null);
       s.p.object.visible = false;
+      tick();
     }
-    stamp.dispose();
-  }
+    stamp.dispose(); if (disposed) return;
+    buildRoute(); loaded = true;
+    say(stopList.length + ' mundos cartografiados. Todo listo, capitán.');
+    root.classList.remove('uv-loading'); el.warpK.textContent = 'SALTO HIPERESPACIAL'; layout();
+    if (el.go) {
+      el.go.disabled = false;
+      el.go.onclick = () => { if (!audio) toggleSound(); launch(); };
+      if (running && (document.activeElement === document.body || !document.activeElement)) el.go.focus({ preventScroll: true });
+    }
+  })().catch((e) => console.error('universo', e)).finally(() => readyOk());
   function hideIntro() {
     introUp = false; lastInput = T;
     el.hud.classList.remove('uv-off');
@@ -616,7 +647,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
 
   // ---------- public API
   const api = {
-    ready,
+    ready, complete,
     start() {
       if (running || disposed) return;
       running = true; root.hidden = false; clock.getDelta();
@@ -631,6 +662,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     },
     stop() {
       if (!running) return;
+      rememberLevel();
       running = false;
       renderer.setAnimationLoop(null);
       removeEventListener('keydown', onKey);
@@ -662,7 +694,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     /** Fly (warp) to a world by id ('izaro') or by its number in ROUTE_IDS. `{ instant: true }` teleports. Waits for loading; an order given during a warp is flown on arrival.
      *  Resolves true when the order is accepted, false if that world does not exist. */
     async goToPlanet(idOrIndex, { instant = false } = {}) {
-      await ready; if (disposed) return false;
+      await complete; if (disposed) return false;
       const id = typeof idOrIndex === 'number' ? ROUTE_IDS[idOrIndex] : String(idOrIndex).toLowerCase(), i = stopList.findIndex((s) => s.id === id);
       if (i < 0) { console.warn('universo: mundo desconocido', idOrIndex); return false; }
       hideIntro();
@@ -670,7 +702,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
       return true;
     },
     /** Starts the tour (same as pressing "Encender motores"). */
-    async launch() { await ready; if (!disposed) launch(); },
+    async launch() { await complete; if (!disposed) launch(); },
     planets: () => stopList.map((s) => ({ id: s.id, nombre: s.p.info?.nombre, tipo: s.p.info?.tipo, info: s.p.info })),
     isRunning: () => running,
     /** For an external performance manager: { renderer, scene, camera, composer, bloom }. Pass adaptive:false to turn ours off. */
@@ -680,13 +712,19 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     get scene() { return scene; },
     get camera() { return camera; },
     get renderer() { return renderer; },
+    /** For modules that hang things on the flight (space weather…): the ship, the star of the system, the pass chain and whether a warp is on. */
+    get ship() { return shipApi?.object ?? null; },
+    get composer() { return composer; },
+    get bloom() { return bloom; },
+    sol: () => ({ direccion: lightDir, color: lightCol }),
+    get enSalto() { return !!travel && travel.t > travel.turn; },
     /** Subscribe to 'planet' ({ id, name, type, system }, on arrival) or 'jump' ({ from, to }, when a warp starts). Returns an unsubscribe fn. */
     on(type, fn) { (listeners[type] || (listeners[type] = new Set())).add(fn); return () => listeners[type].delete(fn); },
     off(type, fn) { listeners[type]?.delete(fn); },
     get current() { return current; },
     // test hooks: deterministic stepping without the clock
     set _timeScale(v) { timeScale = +v || 1; },
-    _step(dt = 1 / 60, draw = false) { step(dt); if (draw) composer.render(dt); },
+    _step(dt = 1 / 60, paint = false) { step(dt); if (paint) draw(dt); },
     _state: () => ({ T, W, H, pr, current, pending, travel: travel && { i: travel.i, t: travel.t, turn: travel.turn, dur: travel.dur }, warp, cruise, tunnelI, viewShift, sun: lens.uniforms.uSun.value.toArray(), exposure: renderer.toneMappingExposure, ship: shipApi?.object, adaptive: { ...ad, lv, lad } }),
     _adapt: adapt,
   };

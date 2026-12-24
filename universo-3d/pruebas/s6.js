@@ -1,7 +1,7 @@
 // layouts of the HUD in page and embed mode at several sizes: overlap report + pictures
 module.exports = async ({ pg, shot, steps, st, open, log, args }) => {
   const embed = args[5] === 'embed.html', sizes = (args[6] || '1440x900,1100x700,844x390,390x844,360x640').split(','), id = args[7] || 'brasa';
-  await open(); if (embed) { await pg.evaluate(() => window.__open()); } else { await pg.evaluate(() => window.__u.ready); }
+  await open(); if (embed) { await pg.evaluate(async () => { await window.__open(); await window.__u.complete; }); } else { await pg.evaluate(() => window.__u.complete); }
   await pg.evaluate(() => window.__u.renderer.setAnimationLoop(null)); await pg.evaluate((id) => window.__u.goToPlanet(id, { instant: true }), id); await pg.waitForTimeout(1400);
   for (const s of sizes) {
     const [w, h] = s.split('x').map(Number); await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(250); await steps(60, 1 / 30, true); await pg.waitForTimeout(900); await steps(1, 1 / 60, true);

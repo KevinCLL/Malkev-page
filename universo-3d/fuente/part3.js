@@ -80,6 +80,10 @@ const CSS = `
 .uv-phone .uv-card p,.uv-land .uv-card p{font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
 .uv-open.uv-phone .uv-card p,.uv-open.uv-land .uv-card p{-webkit-line-clamp:unset;margin:0 0 12px}
 .uv-phone:not(.uv-open) .uv-card dl,.uv-phone:not(.uv-open) .uv-star,.uv-land:not(.uv-open) .uv-card dl,.uv-land:not(.uv-open) .uv-star{display:none}
+.uv-warp .uv-bar{display:none;width:200px;margin:14px auto 0}
+.uv-loading .uv-warp .uv-bar{display:block}
+.uv-loading .uv-hint,.uv-loading .uv-route{opacity:0;visibility:hidden}
+.uv-loading .uv-dock button:is([data-k="prev"],[data-k="next"],[data-k="auto"],[data-k="ship"]){opacity:.35;pointer-events:none}
 .uv-hint-up .uv-hint{bottom:calc(36px + var(--uv-dock-h) + var(--uv-b))}
 .uv-learned .uv-hint{opacity:0}
 .uv-idle .uv-route:not(:focus-within),.uv-idle .uv-dock:not(:focus-within),.uv-idle .uv-hint{opacity:0}
@@ -104,7 +108,7 @@ const HUD_HTML = (withExit, withIntro) => `
     <div class="uv-tipo" data-k="tipo"></div><h1 data-k="nombre"></h1><p data-k="desc"></p><dl data-k="datos"></dl>
     <div class="uv-star" data-k="star"><i></i><span></span></div>
   </section>
-  <div class="uv-warp" data-k="warp"><div class="uv-k">SALTO HIPERESPACIAL</div><div class="uv-d" data-k="warpTo"></div><div class="uv-s" data-k="warpS"></div></div>
+  <div class="uv-warp" data-k="warp"><div class="uv-k" data-k="warpK">SALTO HIPERESPACIAL</div><div class="uv-d" data-k="warpTo"></div><div class="uv-s" data-k="warpS"></div><div class="uv-bar"><i data-k="lbar"></i></div></div>
   <div class="uv-dock uv-glass" role="toolbar" aria-label="Controles de vuelo" data-k="dock">
     ${withExit ? btn('exit', 'Volver a la nave', 'Volver a la nave (Esc)', 'Volver a la nave') : ''}
     ${btn('prev', 'Anterior', 'Mundo anterior (←)', 'Mundo anterior')}

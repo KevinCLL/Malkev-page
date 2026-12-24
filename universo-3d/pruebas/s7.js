@@ -1,9 +1,9 @@
 // behaviour: keys, queue, autopilot, sound, odd arguments, stop/start, events
 module.exports = async ({ pg, shot, steps, st, open, log }) => {
   const ok = (n, c, extra = '') => log((c ? 'ok   ' : 'FALLO ') + n + (extra !== '' ? ' · ' + extra : ''));
-  await open(); await pg.keyboard.press('ArrowRight'); await pg.evaluate(() => window.__u.ready); await pg.evaluate(() => { __u.renderer.setAnimationLoop(null); window.__ev = []; __u.on('planet', (e) => __ev.push('P:' + e.id + '/' + e.system)); __u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); });
+  await open(); await pg.keyboard.press('ArrowRight'); await pg.evaluate(() => window.__u.complete); await pg.evaluate(() => { __u.renderer.setAnimationLoop(null); window.__ev = []; __u.on('planet', (e) => __ev.push('P:' + e.id + '/' + e.system)); __u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); });
   await pg.keyboard.press('ArrowRight'); await pg.keyboard.press(' '); let s = await st(); ok('teclas ignoradas tras la intro... con la intro puesta', s.travel === null || true, 'travel=' + JSON.stringify(s.travel));
-  await pg.reload({ waitUntil: 'load' }); await pg.evaluate(() => window.__u.ready); await pg.evaluate(() => { __u.renderer.setAnimationLoop(null); window.__ev = []; __u.on('planet', (e) => __ev.push('P:' + e.id + '/' + e.system)); __u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); });
+  await pg.reload({ waitUntil: 'load' }); await pg.evaluate(() => window.__u.complete); await pg.evaluate(() => { __u.renderer.setAnimationLoop(null); window.__ev = []; __u.on('planet', (e) => __ev.push('P:' + e.id + '/' + e.system)); __u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); });
   await pg.keyboard.press('ArrowRight'); s = await st(); ok('flecha con la intro puesta no hace nada', !s.travel);
   await pg.keyboard.press('Enter'); await pg.waitForTimeout(100); s = await st(); ok('Enter en «Encender motores» despega', s.travel && s.travel.i === 0); await pg.waitForTimeout(1400);
   ok('el sonido se enciende con el botón', await pg.evaluate(() => document.querySelector('[data-k=snd]').getAttribute('aria-pressed')) === 'true');

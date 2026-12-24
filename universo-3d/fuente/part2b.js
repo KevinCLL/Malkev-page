@@ -61,8 +61,9 @@ class GlowPass extends Pass {
   dispose() { this.mips.forEach((m) => m.dispose()); this.first.dispose(); this.down.dispose(); this.up.dispose(); }
 }
 
-// Lens + bloom + tone mapping in a single full-screen pass, straight to the canvas.
-class LensPass extends Pass {
+// Lens + bloom + tone mapping in a single full-screen pass, straight to the canvas. Named like three's last pass on purpose: modules that
+// add their own effects look for an "OutputPass" and insert themselves before it, where the image is still linear HDR.
+class OutputPass extends Pass {
   constructor(glow) {
     super();
     this.glow = glow;

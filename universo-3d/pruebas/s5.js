@@ -2,7 +2,7 @@
 module.exports = async ({ pg, shot, steps, st, open, log, args }) => {
   const [id, list, ele, dist, tag] = [args[6] || 'thalassa', (args[7] || '8,14,18,30').split(',').map(Number), +(args[8] || 0), +(args[9] || 0), args[10] || 'sun'];
   const ids = ['thalassa', 'verdalia', 'brasa', 'gelida', 'opalia', 'izaro', 'abismo'], suns = [[0.85, 0.22, 0.48], [-0.6, 0.3, 0.75], [0.3, 0.15, -1.0], [-0.9, 0.35, -0.2], [0.7, -0.2, 0.7], [1.0, 0.18, 0.15], [0, 1, 0]];
-  await open(); await pg.evaluate(() => window.__u.ready); await pg.evaluate(() => window.__u.renderer.setAnimationLoop(null));
+  await open(); await pg.evaluate(() => window.__u.complete); await pg.evaluate(() => window.__u.renderer.setAnimationLoop(null));
   await pg.evaluate((id) => window.__u.goToPlanet(id, { instant: true }), id); await pg.waitForTimeout(1400);
   const i = ids.indexOf(id);
   for (const a of list) {

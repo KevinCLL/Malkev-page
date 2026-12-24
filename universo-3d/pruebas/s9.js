@@ -1,6 +1,6 @@
 // adaptive controller against simulated GPUs
 module.exports = async ({ pg, open, log }) => {
-  await open(); await pg.evaluate(() => window.__u.ready);
+  await open(); await pg.evaluate(() => window.__u.complete);
   const r = await pg.evaluate(() => { const u = window.__u; u.renderer.setAnimationLoop(null); const out = {}, real = performance.now.bind(performance); let now = real(); performance.now = () => now;
     const run = (name, cost, secs) => { u.setPixelRatio(); const s0 = u._state().adaptive; const hist = []; let changes = 0, last = 0, bad = 0, t = 0; now += 200000;
       while (t < secs) { const { lv, lad } = u._state().adaptive, [p, m] = lad[lv]; const dt = cost(p, m, t); t += dt; now += dt * 1000; u._adapt(dt); const l2 = u._state().adaptive.lv; if (l2 !== last) { changes++; hist.push(t.toFixed(1) + 's:' + l2); last = l2; } if (dt > 1 / 40) bad += dt; }

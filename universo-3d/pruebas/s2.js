@@ -1,6 +1,6 @@
 // Full tour, deterministic: launch, all 7 warps, ship position on every step, screenshots on demand
 module.exports = async ({ pg, shot, steps, st, open, log, args }) => {
-  await open(); await pg.evaluate(() => window.__u.ready);
+  await open(); await pg.evaluate(() => window.__u.complete);
   await pg.evaluate(() => { const u = window.__u; u.renderer.setAnimationLoop(null); window.__ev = []; u.on('planet', (e) => __ev.push('P:' + e.id)); u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); return u.launch(); });
   await pg.waitForTimeout(1500);
   const r = await pg.evaluate(async () => {
