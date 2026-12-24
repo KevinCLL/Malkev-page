@@ -8,8 +8,16 @@ import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockR
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
 
+/** La pintura equipada en el hangar (módulo de logros): la nave de fuera es la misma que la del viaje y el vuelo libre. */
+async function pinturaDelHangar(M) {
+  const u = M.logros?.hangar?.equipped?.('casco'); if (!u?.paleta || u.id === 'casco:perla') return undefined;
+  let dibujar;   // el dibujo es opcional: sin ese fichero la nave solo cambia de colores (la ruta va partida para que la construcción no lo exija)
+  if (u.paleta.motivo) try { ({ dibujarCasco: dibujar } = await import(/* @vite-ignore */ new URL(['..', 'logros', 'pintura.js'].join('/'), import.meta.url).href)); } catch (e) { console.warn('[paseo] sin el dibujo de la pintura', e?.message || e); }
+  return { paleta: u.paleta, dibujar };
+}
+
 /** Renderer, escena y cámara propios sobre `canvas` (o uno nuevo dentro de `container`). Devuelve { paseo, start, stop, dispose }. */
-export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, onReturn }) {
+export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, pintura, onReturn }) {
   const q = calidad || (esTactil() ? 'media' : 'alta');
   const propio = !canvas;
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
@@ -28,7 +36,7 @@ export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_P
     if (audio?.context instanceof (window.AudioContext || Object)) au = { context: audio.context, destination: audio.destination };
     else if (typeof audio?.context === 'function') au = { context: audio.context(), destination: audio.bus?.('efectos') };
   } catch { au = undefined; }
-  const paseo = init(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, onReturn });
+  const paseo = init(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, pintura, onReturn });
   const reloj = new THREE.Clock();
   addEventListener('resize', ajustar);
   let vivo = true;
@@ -81,8 +89,8 @@ export default async function montar(M) {
         // El botón «⟵ Volver a la nave» y Esc los pone el HUD del traje (regreso por la esclusa).
         await M.modos.entrar('paseo', {
           ambiente: 'paseo', lienzo: true, botonSalir: false, salirConEsc: false,
-          crear: ({ canvas, contenedor, salir, calidad: q, audio }) =>
-            crearModo({ container: contenedor, canvas, calidad: q || calidad(), audio: audio || M.audio, layout, onReturn: r => salir(r) }),
+          crear: async ({ canvas, contenedor, salir, calidad: q, audio }) =>
+            crearModo({ container: contenedor, canvas, calidad: q || calidad(), audio: audio || M.audio, layout, pintura: await pinturaDelHangar(M), onReturn: r => salir(r) }),
         });
       } else {
         await aMano();
@@ -107,7 +115,7 @@ export default async function montar(M) {
     document.body.appendChild(wrap);
     let fin; const terminado = new Promise(r => { fin = r; });
     let modo;
-    try { modo = crearModo({ container: wrap, calidad: calidad(), audio: M.audio, layout, onReturn: r => fin(r) }); modo.start(); }
+    try { modo = crearModo({ container: wrap, calidad: calidad(), audio: M.audio, layout, pintura: await pinturaDelHangar(M), onReturn: r => fin(r) }); modo.start(); }
     catch (e) { wrap.remove(); restaurar(); await fundido(0); throw e; }
     await esperar(150); await fundido(0);
     const r = await terminado;

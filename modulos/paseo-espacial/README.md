@@ -2,7 +2,7 @@
 
 Sales de la nave por la esclusa con el traje puesto, flotas en gravedad cero con un propulsor de mochila (con inercia de verdad), un cable de seguridad y los asideros del casco, reparas lo que ha dejado un enjambre de micrometeoritos y vuelves a bordo.
 
-- **Casco exterior completo y coherente con el interior**: se genera entero desde `nave-3d/layout.json` (ventanas con la sala real detrás, claraboya del puente, compuerta de la esclusa, motores alineados con la sala de máquinas, nombre y matrícula).
+- **Casco exterior completo y coherente con el interior**: se genera entero desde `nave-3d/layout.json` (ventanas con la sala real detrás, claraboya del puente, compuerta de la esclusa, motores alineados con la sala de máquinas, nombre y matrícula). Por fuera es la misma nave que la de la cinemática y el viaje (morro largo y afilado con sonda, anillo, aletas) y lleva la pintura equipada en el hangar.
 - **Traje**: propulsores con inercia y combustible, freno, asistencia (estabilizador), cable de 90 m con física que se apoya en el casco, asideros para trepar a mano, linterna del casco, vista desde el casco o desde fuera.
 - **Tareas**: soldar tres fisuras y cambiar el módulo de sensores MS-4 del mástil dorsal; ciclo completo de la esclusa (despresurizar, salir, volver, presurizar).
 - **HUD del casco** en español: oxígeno, propulsor, cable, velocidad, distancia a la esclusa, tareas, avisos y radio del ordenador.
@@ -16,6 +16,7 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 |---|---|
 | `paseo-espacial.js` | Punto de entrada: `init / update / dispose`, `crearMirador`, re-exporta `buildHull` y compañía |
 | `casco.js` | `buildHull(layout)` y `buildHatchDoor(hatch)`: el exterior de la nave |
+| `pintura.js` | `prepararPintura(...)`: pone en ese casco una pintura del hangar (colores, luces, rótulos y dibujo) |
 | `traje.js` | `createEVA(...)`: entrada, física 0 g, propulsores, asideros, cable, cámara, astronauta |
 | `astronauta.js` | Las piezas del traje: `piezasTraje`, `trajeDePie` (los de la taquilla), `cascoSuelto`, `guantesSueltos` |
 | `esclusa.js` | `buildAirlockRoom(layout)`: la esclusa por dentro (para el paseo y para la nave) |
@@ -31,7 +32,7 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
 
-Dependencias: three **0.160.0** por importmap (`three` y `three/addons/`, como el resto de la nave). Opcionales, con alternativa propia si no cargan: `../controles-moviles/controles-moviles.js` (táctil) y, solo si se pide otro planeta con `planeta`, `../../universo-3d/planets/<id>.js`. Es la misma estructura de carpetas que la build de la nave (`modulos/…` y `universo-3d/…` en la raíz).
+Dependencias: three **0.160.0** por importmap (`three` y `three/addons/`, como el resto de la nave). Opcionales, con alternativa propia si no cargan: `../controles-moviles/controles-moviles.js` (táctil), `../logros/pintura.js` (el dibujo de la pintura, solo en la nave) y, solo si se pide otro planeta con `planeta`, `../../universo-3d/planets/<id>.js`. Es la misma estructura de carpetas que la build de la nave (`modulos/…` y `universo-3d/…` en la raíz).
 
 ```html
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -55,6 +56,7 @@ const paseo = init(renderer, scene, camera, {
   cable: 90, oxigeno: 1200, // metros de cable y segundos de oxígeno
   resolucion: { cielo: 1024, planeta: 4096 },   // tamaño de lo horneado (por defecto, según la calidad)
   adaptar: true,          // false: resolución interna fija (capturas y pruebas)
+  pintura: { paleta, dibujar },   // pintura del casco (si falta, la de fábrica); ver «Pinturas»
 });
 await paseo.compilado;    // opcional: sombreadores listos (hasta entonces update() no pinta y el visor está en negro con «Preparando el traje…»)
 await paseo.ready;        // opcional: además, cielo y planeta horneados (la compuerta no se abre antes; paseo.env.avance va de 0 a 1)
@@ -78,6 +80,18 @@ scene.add(casco.object);          // en coordenadas de la nave: metros, +X proa,
 // casco.bounds (Box3), casco.dims, casco.sdf(p) (distancia al casco), casco.anchors (compuerta, sensores…), casco.dispose()
 ```
 
+#### Pinturas
+
+`buildHull`, `init` y `crearMirador` aceptan `pintura: { paleta, dibujar }`: `paleta` es la de un desbloqueable `casco:*` del módulo de logros y `dibujar`, la función `dibujarCasco` de `modulos/logros/pintura.js`. Sin `dibujar` cambian los colores y las luces, pero no hay dibujo.
+
+```js
+import { dibujarCasco } from './modulos/logros/pintura.js';
+const { paleta } = M.logros.hangar.equipped('casco');
+const casco = buildHull(layout, { pintura: { paleta, dibujar: dibujarCasco } });
+```
+
+El dibujo se proyecta de proa a popa y del lomo a la quilla solo sobre la chapa clara, y se aclara detrás de «LA MALKEVNIA» para que el nombre se lea. Para verlas: `pruebas/paseo.html?pintura=nebulosa` (o `astrolabio`, `bigotes`, `neon`, `cobre`, `aurora`, `faro`, `leyenda`, `eclipse`).
+
 Para usarlo como nave pequeña en otra escena (por ejemplo con la proa hacia −Z y 12,4 unidades de largo, como `universo-3d/ship.js`):
 
 ```js
@@ -96,6 +110,7 @@ Necesita luz (un sol direccional) y, para que el casco brille como aquí, `scene
 const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: false, encuadre: [.3, 0] });
 // cada frame: m.update(dt)   ·   m.setInteractivo(true) para girarla con el ratón o el dedo   ·   m.dispose()
 // encuadre / m.setEncuadre(x, y): deja la nave a un lado para que quepa texto (fracción de media pantalla)
+// angulo: desde dónde empieza la cámara, en radianes desde la proa (por defecto, tres cuartos de frente)   ·   pintura: como en buildHull
 ```
 
 Lo que se hornea (cielo y planeta) y las texturas de chapa se comparten por renderer: el mirador y el paseo sobre el mismo renderer no lo repiten. Si vas a tirar ese renderer, llama antes a `liberarCompartido(renderer)`: para el horneado y suelta las texturas.
@@ -108,6 +123,7 @@ Lo que se hornea (cielo y planeta) y las texturas de chapa se comparten por rend
 - Abre el modo `'paseo'` con `M.modos.entrar('paseo', { ambiente: 'paseo', crear, botonSalir: false, salirConEsc: false })`: la capa hace el fundido, para la nave y la devuelve al salir; el botón «⟵ Volver a la nave» y Esc los pone el HUD del traje, que vuelve por la esclusa. Sin capa unificada hace lo mismo a mano (como el universo).
 - `montar(M)` devuelve `{ entrar(), dispose() }`: `entrar()` abre el paseo desde cualquier sitio (por ejemplo un comando del ordenador). También entra con el evento `malkevnia:destino` (`{ modo: 'paseo' }`) y con el enlace `#paseo`.
 - El modo usa su propio renderer mientras dura y lo suelta entero al volver.
+- La pintura del casco se lee de `M.logros.hangar.equipped('casco')` al salir: si se cambia en el hangar, la siguiente salida ya la lleva. Sin el módulo de logros, o con la de fábrica, no se carga nada más.
 
 ## Controles
 

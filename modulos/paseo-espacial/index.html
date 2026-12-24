@@ -154,7 +154,7 @@ ajustar(); addEventListener('resize', ajustar);
 
 function abrirMirador() {
   canvas.classList.remove('lista');
-  const m = mirador = P.crearMirador(renderer, new THREE.Scene(), camera, { layout, calidad, resolucion, adaptar, interactivo: mirando, encuadre: encuadre(), t0: 8 });
+  const m = mirador = P.crearMirador(renderer, new THREE.Scene(), camera, { layout, calidad, resolucion, adaptar, interactivo: mirando, encuadre: encuadre(), t0: +(params.get('t0') ?? 8) });
   $('carga').classList.remove('fuera');
   m.compilado.then(() => { if (m === mirador) canvas.classList.add('lista'); });
   m.ready.then(() => { if (m === mirador) { $('carga').classList.add('fuera'); $('salir').disabled = false; } });

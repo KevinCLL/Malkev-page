@@ -6,6 +6,7 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 | Fichero | Pieza | Dueño |
 |---|---|---|
 | `casco.js` | Casco exterior generado desde `layout.json` (`buildHull`, `buildHatchDoor`) | casco |
+| `pintura.js` | `prepararPintura({ paleta, dibujar }, calidad)`: acabados, luces, rótulos y dibujo de una pintura del hangar; solo lo usa `casco.js` | casco |
 | `traje.js` | Traje: entrada, física 0 g con inercia, propulsores, asideros, cable, cámara, astronauta, linterna | traje |
 | `astronauta.js` | Piezas del traje compartidas: `TRAMOS`, `piezasTraje(calidad, { celda })`, `materialVisor()`, `trajeDePie(calidad)` → `{ geo, geoVisor, alto }`, `guantesSueltos(calidad)`, `cascoSuelto(calidad)`; las usan `traje.js` y `esclusa.js` | traje |
 | `esclusa.js` | Sala de la esclusa por dentro (`buildAirlockRoom`), compartida por el paseo y la nave | tareas |
@@ -48,7 +49,7 @@ Capturas: `node snap.js <url> <png> [--until "window.__listo"] [--eval "..."] [-
 
 ```js
 export function buildHull(layout, opts = {}) → hull
-// opts: { calidad = 'alta', ventanas = 'interior' | 'brillo' | 'ninguna' }
+// opts: { calidad = 'alta', ventanas = 'interior' | 'brillo' | 'ninguna', pintura?: { paleta, dibujar? } }   // paleta de un casco:* de logros y su dibujarCasco
 export function buildHatchDoor(hatch, opts = {}) → { object, setOpen(t), dispose() }   // la hoja de la compuerta (se ve por dentro y por fuera); el casco la usa y la nave también
 ```
 

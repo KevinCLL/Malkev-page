@@ -1,8 +1,9 @@
 // casco.js · Exterior de «La Malkevnia» generado a partir de layout.json (proa +X, arriba +Y, estribor +Z, metros).
-//   buildHull(layout, { calidad, ventanas }) → { object, bounds, dims, sdf, normal, rails, anchors, setHatch, update, dispose }
+//   buildHull(layout, { calidad, ventanas, pintura }) → { object, bounds, dims, sdf, normal, rails, anchors, setHatch, update, dispose }
 //   buildHatchDoor(hatch, opts)              → { object, setOpen(t), dispose() }
 // Todo sale del plano: flancos a ras de los muros interiores, ventanas y claraboya con la sala de verdad detrás, compuerta de la esclusa…
 import * as THREE from 'three';
+import { prepararPintura } from './pintura.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -31,6 +32,8 @@ export const MAT = {
   tela: { c: lin('#d9d5e0'), r: 0.78, m: 0, e: 6 },
   telaGris: { c: lin('#6d6980'), r: 0.8, m: 0, e: 6 },
 };
+
+const ACABADOS = MAT;
 
 // ======================================================================================
 // Geometría: un solo «taller» que acumula piezas con su acabado por vértice (una malla, una llamada de dibujo)
@@ -241,6 +244,9 @@ const GLSL_CHAPA = /* glsl */`
   void chapa(inout vec3 col, inout float rug, inout float met, inout vec2 gr, inout float ao){
     float est = vEst.x, sem = vEst.y; vec2 p = vSuv, w = max(fwidth(p), vec2(1e-4));
     if (est < .5) { float m = rui(p * 2.3 + sem); rug = clamp(rug + (m - .5) * .1, .04, 1.); col *= .95 + .1 * m; return; }
+    #ifdef CON_MOTIVO
+      if (vPin.y >= 0. && est < 1.5) col = texture2D(tMotivo, vPin).rgb * .9;
+    #endif
     if (est < 2.5) { // placas: rejilla de 3 × 1,5 m alineada con las losetas del interior, con subdivisiones al azar
       vec2 c = est < 1.5 ? vec2(3., 1.5) : vec2(1.5, .75);
       float fila = floor(p.y / c.y); p.x += floor(h21(vec2(fila, sem)) * 4.) * c.x * .25;
@@ -293,16 +299,23 @@ const GLSL_CHAPA = /* glsl */`
     col *= (1. + .5 * l) * (1. - .6 * l2); gr.x += sign(fract(p.x / .16) - .5) * smoothstep(.04, .01, s) * .3 * clamp(1.4 - w.x / .03, 0., 1.); rug += l * .1;
   }`;
 
-export function materialChapa(calidad) {
+export function materialChapa(calidad, motivo = null) {
   const p = { color: 0xffffff, roughness: 1, metalness: 1 };
   const m = calidad === 'alta' ? new THREE.MeshPhysicalMaterial({ ...p, clearcoat: 0.32, clearcoatRoughness: 0.28 }) : new THREE.MeshStandardMaterial(p);
-  const simple = calidad === 'baja';
+  const simple = calidad === 'baja'; if (motivo) m.defines = { ...m.defines, CON_MOTIVO: '' };
   m.onBeforeCompile = sh => {
+    if (motivo) sh.uniforms.tMotivo = { value: motivo };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      #ifdef CON_MOTIVO
+        attribute vec2 aPin; varying vec2 vPin;
+      #endif
       attribute vec2 aSuv; attribute vec4 aCol, aDat; varying vec2 vSuv; varying vec4 vColR; varying float vAo; flat varying vec3 vEst;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vSuv = aSuv; vColR = aCol; vAo = aDat.x; vEst = aDat.yzw;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vSuv = aSuv; vColR = aCol; vAo = aDat.x; vEst = aDat.yzw;\n #ifdef CON_MOTIVO\n vPin = aPin;\n #endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${simple ? '#define CHAPA_SIMPLE' : ''}
+      #ifdef CON_MOTIVO
+        varying vec2 vPin; uniform sampler2D tMotivo;
+      #endif
       varying vec2 vSuv; varying vec4 vColR; varying float vAo; flat varying vec3 vEst;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_CHAPA}`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb = vColR.rgb; float gRug = vColR.a, gMet = vEst.z, gAo = vAo; vec2 gGr = vec2(0.); chapa(diffuseColor.rgb, gRug, gMet, gGr, gAo); diffuseColor.rgb *= mix(.8, 1., gAo);')
@@ -313,7 +326,7 @@ export function materialChapa(calidad) {
           float barniz = (1. - .85 * step(.5, gMet)) * step(vEst.x, 5.5); clearcoatSpecularIndirect *= gAo * barniz; clearcoatSpecularDirect *= barniz;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'mkv-chapa-5-' + calidad;
+  m.customProgramCacheKey = () => 'mkv-chapa-5-' + calidad + (motivo ? '-motivo' : '');
   return m;
 }
 
@@ -579,6 +592,7 @@ export function buildHatchDoor(hatch, opts = {}) {
 // ======================================================================================
 export function buildHull(layout, opts = {}) {
   const calidad = opts.calidad || 'alta', modoV = opts.ventanas || 'interior', baja = calidad === 'baja', alta = calidad === 'alta';
+  const pin = opts.pintura?.paleta ? prepararPintura(opts.pintura, calidad) : null, MAT = pin ? pin.acabados(ACABADOS) : ACABADOS, tono = pin ? pin.tono : h => h;   // la pintura elegida en el hangar
   const P = leerPlano(layout), { L, W, H } = P, zc = W / 2, hw = W / 2, h = P.compuerta, hx = h.x, sk = P.claraboya || { x0: P.puente.x0 + 2.5, x1: P.puente.x1 - 2, z0: zc - 3.5, z1: zc + 3.5, y: H };
   const paso = alta ? 0.75 : baja ? 2.2 : 1.2, seg = alta ? 1 : baja ? 0.45 : 0.7, sg = n => Math.max(6, Math.round(n * seg));
   const T = new Taller(), al = rng(4711), rnd = (a, b) => a + (b - a) * al();
@@ -586,7 +600,7 @@ export function buildHull(layout, opts = {}) {
   const object = new THREE.Group(); object.name = 'La Malkevnia · casco';
 
   // ---------- ayudas de luces y cristales ----------
-  const luzQ = (a, b, c, d, col, k = 1, modo = 0) => { const q = lin(col); for (const p of [a, b, c, d]) { E.p.push(p.x, p.y, p.z); E.c.push(q[0] * k, q[1] * k, q[2] * k, modo); } E.i.push(E.nv, E.nv + 1, E.nv + 2, E.nv, E.nv + 2, E.nv + 3); E.nv += 4; };
+  const luzQ = (a, b, c, d, col, k = 1, modo = 0) => { const q = lin(tono(col)); for (const p of [a, b, c, d]) { E.p.push(p.x, p.y, p.z); E.c.push(q[0] * k, q[1] * k, q[2] * k, modo); } E.i.push(E.nv, E.nv + 1, E.nv + 2, E.nv, E.nv + 2, E.nv + 3); E.nv += 4; };
   const luzL = (a, b, ancho, n, col, k, modo) => { const d = V().subVectors(b, a).normalize(), w = V().crossVectors(n, d).normalize().multiplyScalar(ancho / 2), o = n.clone().multiplyScalar(0.012); luzQ(a.clone().add(w).add(o), a.clone().sub(w).add(o), b.clone().sub(w).add(o), b.clone().add(w).add(o), col, k, modo); };
   const cristal = (pts, n, sala) => {
     const r = P.salas.find(s => s.id === sala) || P.puente, c = lin(r.color ?? COLOR_SALA[sala] ?? 0xb48cff);
@@ -599,7 +613,7 @@ export function buildHull(layout, opts = {}) {
 
   // ---------- 1. cuerpo principal ----------
   const xP0 = sk.x0 - 5, xP1 = sk.x0 - 0.8, xF = L - 2.6, yT = H + 1.9, yS = H + 0.55, yI = -0.55, yB = -2.3, yR = sk.y + 0.72, canto = 0.16;
-  T.usa(MAT.perla, 1);
+  T.usa(MAT.perla, 1); const nPiel = T.nv;   // de aquí a nPielFin, la chapa clara que lleva el dibujo de la pintura
   const main = cuerpo([
     [-5.2, 3.9, hw - 6, hw - 3.4, 2.9, -0.2, hw - 6, -1.5], [0, yT, hw - 3.8, hw, yS, yI, hw - 3.5, yB], [xP0, yT, hw - 3.8, hw, yS, yI, hw - 3.5, yB],
     [xP1, yR, hw - 2.4, hw, yS, yI, hw - 3.5, yB], [xF, yR - 0.04, hw - 2.4, hw, yS, yI, hw - 3.5, yB], [L, H + 0.62, hw - 2.9, hw - 0.9, H + 0.45, -0.5, hw - 3.9, -2.2],
@@ -647,11 +661,24 @@ export function buildHull(layout, opts = {}) {
   // ---------- 2. proa: visera y morro ----------
   T.usa(MAT.perla, 31);
   cuerpo([[L - 0.35, H + 0.62, hw - 2.9, hw - 0.9, H + 0.45, H + 0.02, hw - 1.3, H - 0.12], [L + 1.6, H + 0.4, hw - 4.2, hw - 2.1, H + 0.27, H, hw - 2.8, H - 0.1], [L + 2.9, H + 0.17, hw - 6.6, hw - 5.2, H + 0.1, H - 0.02, hw - 5.7, H - 0.07]], { canto: 0.05, sem: 31, tapas: [false, true], mats: { 4: MAT.grafito } });
-  cuerpo([[L - 0.35, 0.64, hw - 1.6, hw - 0.9, 0.3, -0.5, hw - 3.9, -2.2], [L + 3.4, 0.24, hw - 3.4, hw - 2.5, -0.06, -0.74, hw - 5.2, -2.1], [L + 6.8, -0.24, hw - 6.3, hw - 5.4, -0.5, -0.98, hw - 7.6, -1.9], [L + 9.1, -0.68, 2.7, 3.3, -0.86, -1.18, 2.2, -1.68], [L + 9.8, -0.92, 1.5, 1.95, -1.02, -1.2, 1.3, -1.44]], { canto: 0.1, sem: 41, tapas: [false, true], mats: { 3: MAT.grafito, 4: MAT.grafito, 5: MAT.grafito } });
+  // morro largo y afilado, como el de la nave de la cinemática y del viaje por el universo; la cubierta baja para no tapar el ventanal
+  const nMorro = T.nv, mo = cuerpo([[L - 0.35, 0.64, hw - 1.6, hw - 0.9, 0.3, -0.5, hw - 3.9, -2.2], [L + 4, 0.38, hw - 2.7, hw - 1.7, 0.03, -0.66, hw - 4.9, -2.16], [L + 8.3, 0.05, hw - 4.5, hw - 3.4, -0.26, -0.84, hw - 6.3, -2.05], [L + 12.4, -0.31, 5.25, 6.25, -0.56, -1.01, 4.1, -1.92],
+    [L + 15.8, -0.62, 3.25, 4.05, -0.82, -1.15, 2.55, -1.78], [L + 18.5, -0.88, 1.6, 2.1, -1.02, -1.26, 1.3, -1.65], [L + 20.1, -1.05, 0.66, 0.9, -1.13, -1.32, 0.55, -1.54], [L + 20.7, -1.13, 0.3, 0.42, -1.17, -1.34, 0.26, -1.46]], { canto: 0.1, sem: 41, tapas: [false, true], mats: { 3: MAT.grafito, 4: MAT.grafito, 5: MAT.grafito } }), nMorroFin = T.nv;
+  { // cresta central, registros, toberas de maniobra y las líneas de luz de los costados, que siguen hasta la punta
+    T.usa(MAT.grafito, 42); const cr = [[L + 0.4, 0.55], [L + 4, 0.5], [L + 8.3, 0.4], [L + 12.4, 0.26]], yt = x => mo.sec(x)[1];
+    for (let k = 0; k < cr.length - 1; k++) { const [x0, a0] = cr[k], [x1, a1] = cr[k + 1], y0 = yt(x0) + 0.05, y1 = yt(x1) + 0.05; T.cuad(V(x0, y0, zc + a0), V(x1, y1, zc + a1), V(x1, y1, zc - a1), V(x0, y0, zc - a0), { nu: 4, est: 2 }); for (const s of [-1, 1]) { const p = [V(x0, y0 - 0.07, zc + s * a0), V(x1, y1 - 0.07, zc + s * a1), V(x1, y1, zc + s * a1), V(x0, y0, zc + s * a0)]; s > 0 ? T.cuad(...p) : T.cuad(p[1], p[0], p[3], p[2]); luzL(V(x0, y0, zc + s * (a0 + 0.1)), V(x1, y1, zc + s * (a1 + 0.1)), 0.03, EY, '#8a5cff', 1.3); } }
+    for (const s of [-1, 1]) {
+      const xs = [L - 0.2, L + 4, L + 8.3, L + 12.4, L + 15.8, L + 18.5]; for (let k = 0; k < xs.length - 1; k++) { const q = x => { const S = mo.sec(x); return V(x, S[4] - 0.2 * (S[4] - S[5]), zc + s * (S[3] + 0.004)); }, p0 = q(xs[k]), p1 = q(xs[k + 1]), n = V(p0.z === p1.z ? 0 : Math.abs(p1.z - p0.z), 0, s * (p1.x - p0.x)).normalize(); luzL(p0, p1, 0.045, n, '#7a4bff', 2); }
+      T.usa(MAT.lavanda, 43); T.caja(L + 6.2, yt(L + 6.2) + 0.02, zc + s * 3.9, 0.9, 0.05, 0.6, 0.02); T.usa(MAT.grafitoLiso, 43); T.caja(L + 4.2, yt(L + 4.2) + 0.03, zc + s * 6.2, 0.42, 0.06, 0.42, 0.02); T.caja(L + 9.6, yt(L + 9.6) + 0.02, zc + s * 2.3, 0.55, 0.05, 0.3, 0.02);
+      { const x = L + 11, S = mo.sec(x), y = S[1] + 0.06, z = zc + s * (S[2] - 0.75); T.usa(MAT.lavanda, 44); T.caja(x, y, z, 0.42, 0.16, 0.3, 0.06); T.usa(MAT.negro, 44); for (const [a, b] of [[1, 0], [-1, 0], [0, 1]]) T.cil(V(x + a * 0.4, y + 0.03, z + s * b * 0.28), V(x + a * 0.55, y + 0.05, z + s * b * 0.43), 0.05, 0.09, 10); }
+    }
+  }
   { // sonda de proa y corona de sensores
-    const y = -1.18; T.usa(MAT.metal, 2); T.cil(V(L + 9.7, y, zc), V(L + 11.4, y, zc), 0.12, 0.07, 12); T.cil(V(L + 11.4, y, zc), V(L + 15.2, y, zc), 0.035, 0.02, 8); T.usa(MAT.oro, 3); T.bola(V(L + 11.4, y, zc), 0.15, 14, 8);
-    T.usa(MAT.negro, 4); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const q = 0.7 + k * 1.05; T.caja(L + 8.2 - k * 0.62, lerp(-0.5, -0.18, k / 3), zc + s * q, 0.26, 0.06, 0.3, 0.03); }
-    solido(caja6(L + 9, y - 0.15, zc - 0.15, L + 15.2, y + 0.15, zc + 0.15), (x, yy2, z) => Math.max(Math.hypot(yy2 - y, z - zc) - 0.12, L + 9 - x, x - L - 15.2));
+    const y = -1.29, xs = L + 20.4; T.usa(MAT.metal, 2); T.cil(V(xs, y, zc), V(xs + 1.9, y, zc), 0.12, 0.07, 12); T.cil(V(xs + 1.9, y, zc), V(xs + 6.2, y, zc), 0.035, 0.02, 8); T.usa(MAT.oro, 3); T.bola(V(xs + 1.9, y, zc), 0.15, 14, 8);
+    const xc = L + 14.2, S = mo.sec(xc), za = S[2], zb = S[3];   // aro de sensores alrededor del morro, uno de cada tres violeta
+    for (let k = -3; k <= 3; k++) { T.usa(k % 3 ? MAT.negro : MAT.violeta, 4); T.caja(xc, S[1] + 0.02, zc + za * k / 3.3, 0.34, 0.06, za * 0.1, 0.03); }
+    for (const s of [-1, 1]) { T.usa(MAT.negro, 4); T.caja(xc, (S[4] + S[5]) / 2, zc + s * (zb - 0.02), 0.34, (S[4] - S[5]) * 0.3, 0.06, 0.03); }
+    solido(caja6(xs - 0.5, y - 0.15, zc - 0.15, xs + 6.2, y + 0.15, zc + 0.15), (x, yy2, z) => Math.max(Math.hypot(yy2 - y, z - zc) - 0.12, xs - 0.5 - x, x - xs - 6.2));
   }
 
   // ---------- 3. lomo: cubierta de grafito, espina, equipos ----------
@@ -660,6 +687,7 @@ export function buildHull(layout, opts = {}) {
   const xE1 = xP0 - 6.2;
   T.usa(MAT.perla, 61);
   cuerpo([[4.4, yT + 0.4, 0.7, 1.3, yT + 0.25, yT - 0.1, 1.3, yT - 0.2], [7.6, yT + 1.65, 1.5, 2.65, yT + 0.85, yT - 0.1, 2.65, yT - 0.2], [xE1 - 6, yT + 1.65, 1.5, 2.65, yT + 0.85, yT - 0.1, 2.65, yT - 0.2], [xE1, yT + 0.55, 0.8, 1.6, yT + 0.32, yT - 0.1, 1.6, yT - 0.2]], { canto: 0.07, sem: 61, tapas: [true, true] });
+  const nPielFin = T.nv;
   const yD = yT + 0.2, yE = yT + 1.65; // cubierta de grafito · cima de la espina
   solido(caja6(8, yT, zc - 5.3, xE1 - 6, yD + 0.42, zc + 5.3), (x, y, z) => { const s = Math.abs(z - zc); return Math.max(y - yD - 0.36, 3 - s, s - 4.9, 8.4 - x, x - xE1 + 6.6, yT - y); });
   for (const s of [-1, 1]) { // conductos y cajas a los lados de la espina
@@ -736,10 +764,10 @@ export function buildHull(layout, opts = {}) {
     for (let k = 0; k <= m; k++) { const t = 1 - k / m; ext.push([xb - e.l * t * 0.98, fr(t) + 0.06]); inn.push([xb - e.l * (1 - t) * 0.98, fr(1 - t)]); }
     T.usa(MAT.tobera, 106); T.torno(ext, ye, e.z, n, { rRef: e.R * 0.7, suave: 0.6 }); T.usa(MAT.negro, 107); T.torno(inn, ye, e.z, n, { suave: 0.6 });
     T.usa(MAT.metal, 108); T.torno([[xb - e.l * 0.98, e.R], [xb - e.l * 0.98 - 0.05, e.R + 0.05], [xb - e.l * 0.98 + 0.12, e.R + 0.13], [xb - e.l * 0.98 + 0.2, e.R + 0.05]], ye, e.z, n); for (const q of [0.35, 0.62]) { const r = fr(q) + 0.05, x = xb - e.l * q; T.torno([[x - 0.06, r], [x - 0.05, r + 0.09], [x + 0.05, r + 0.09], [x + 0.06, r]], ye, e.z, n); }
-    const cN = lin('#8d5bff'), cB = lin('#cfe0ff'), nn = sg(40); // brillo interior
+    const cN = lin(tono('#8d5bff')), cB = lin(tono('#cfe0ff')), cG = pin ? cB.map(v => v * 1.25 / Math.max(...cB)) : [0.72, 0.66, 1.25], nn = sg(40); // brillo interior
     for (let j = 0; j < 7; j++) { const t0 = j / 7 * 0.82, t1 = (j + 1) / 7 * 0.82; for (let k = 0; k < nn; k++) { const a0 = k / nn * TAU, a1 = (k + 1) / nn * TAU, p = (t, a) => { const r = fr(t) - 0.015; return V(xb - e.l * t * 0.98, ye + Math.cos(a) * r, e.z + Math.sin(a) * r); }, q = t => { const f = Math.pow(1 - t / 0.82, 2.2); return [0, 1, 2].map(i => (cN[i] * 0.9 + cB[i] * 0.9 * f * f) * f * 1.25); };
       const pts = [p(t0, a0), p(t0, a1), p(t1, a1), p(t1, a0)], cs = [q(t0), q(t0), q(t1), q(t1)]; pts.forEach((v, i) => { E.p.push(v.x, v.y, v.z); E.c.push(...cs[i], 1); }); E.i.push(E.nv, E.nv + 1, E.nv + 2, E.nv, E.nv + 2, E.nv + 3); E.nv += 4; } }
-    for (let k = 0; k < nn; k++) { const a0 = k / nn * TAU, a1 = (k + 1) / nn * TAU, x = xb - 0.05; [[x, ye, e.z], [x, ye + Math.cos(a1) * e.g, e.z + Math.sin(a1) * e.g], [x, ye + Math.cos(a0) * e.g, e.z + Math.sin(a0) * e.g]].forEach((v, i) => { E.p.push(...v); const f = i ? 1.3 : 3.2; E.c.push(0.72 * f, 0.66 * f, 1.25 * f, 1); }); E.i.push(E.nv, E.nv + 1, E.nv + 2); E.nv += 3; }
+    for (let k = 0; k < nn; k++) { const a0 = k / nn * TAU, a1 = (k + 1) / nn * TAU, x = xb - 0.05; [[x, ye, e.z], [x, ye + Math.cos(a1) * e.g, e.z + Math.sin(a1) * e.g], [x, ye + Math.cos(a0) * e.g, e.z + Math.sin(a0) * e.g]].forEach((v, i) => { E.p.push(...v); const f = i ? 1.3 : 3.2; E.c.push(cG[0] * f, cG[1] * f, cG[2] * f, 1); }); E.i.push(E.nv, E.nv + 1, E.nv + 2); E.nv += 3; }
     const x1 = xb - e.l; solido(caja6(x1, ye - e.R - 0.1, e.z - e.R - 0.1, x0, ye + e.R + 0.1, e.z + e.R + 0.1), (x, y, z) => { const r = Math.hypot(y - ye, z - e.z), t = clamp((xb - x) / e.l, 0, 1), R = x > e.x - 0.4 ? e.r + 0.05 : x > xb ? lerp(e.g + 0.45, e.r * 0.84, (x - xb) / (e.x - 0.4 - xb)) : fr(t) + 0.1; return Math.max((r - R) * 0.86, x1 - x, x - x0); });
   }
   for (const s of [-1, 1]) { // depósitos esféricos con aislante dorado y tuberías
@@ -802,7 +830,7 @@ export function buildHull(layout, opts = {}) {
     s > 0 ? T.cuad(q(-1.68, 1), q(1.68, 1), q(1.68, -1), q(-1.68, -1), { nu: 3, nw: 2 }) : T.cuad(q(1.68, 1), q(-1.68, 1), q(-1.68, -1), q(1.68, -1), { nu: 3, nw: 2 });
     T.usa(MAT.metal, 147); T.caja(...o.clone().addScaledVector(D, -l * 0.34).toArray(), 1.6, 0.035, 0.05, 0.015, ej);
   }
-  halos.push({ p: V(xF - 1.2, H + 0.2, W + 0.12), c: '#39ff9a', k: 1.5, r: 0.5 }, { p: V(xF - 1.2, H + 0.2, -0.12), c: '#ff3a2e', k: 1.8, r: 0.5 }, { p: V(24, yE + 0.2, zc), c: '#ff4a3a', k: 3, r: 1, modo: 2, fase: 0.45 }, { p: V(30, yB - 1.3, zc), c: '#ff4a3a', k: 3, r: 1, modo: 2, fase: 0.95 }, { p: V(L + 15.2, -1.18, zc), c: '#cfe6ff', k: 1.6, r: 0.4, modo: 2, fase: 0.7 });
+  halos.push({ p: V(xF - 1.2, H + 0.2, W + 0.12), c: '#39ff9a', k: 1.5, r: 0.5 }, { p: V(xF - 1.2, H + 0.2, -0.12), c: '#ff3a2e', k: 1.8, r: 0.5 }, { p: V(24, yE + 0.2, zc), c: '#ff4a3a', k: 3, r: 1, modo: 2, fase: 0.45 }, { p: V(30, yB - 1.3, zc), c: '#ff4a3a', k: 3, r: 1, modo: 2, fase: 0.95 }, { p: V(L + 26.6, -1.29, zc), c: '#cfe6ff', k: 1.6, r: 0.4, modo: 2, fase: 0.7 });
   for (const [a, b, c] of [[xF - 1.2, H + 0.2, W], [xF - 1.2, H + 0.2, 0]]) { T.usa(MAT.metal, 143); T.caja(a, b, c, 0.14, 0.07, 0.09, 0.02); }
 
   // ---------- 8. esclusa: túnel, marco, foco, anilla del cable y taquilla ----------
@@ -863,11 +891,11 @@ export function buildHull(layout, opts = {}) {
 
   // ---------- 10. rótulos ----------
   const letras = [['LA MALKEVNIA', 92, 0.46], ['MKV-01', 64, 0.5], ['MKV-01 · EXPLORACIÓN PROFUNDA', 34, 0.42], ['ESCLUSA 01', 48, 0.46], ['SALIDA EXTERIOR', 34, 0.42], ['PELIGRO · VACÍO', 34, 0.46], ['ANILLA DE ANCLAJE', 28, 0.42], ['TAQUILLA DE REPUESTOS', 28, 0.42], ['NO PISAR', 34, 0.46], ['CLARABOYA DEL PUENTE', 28, 0.4], ['MÓDULO DE SENSORES MS-4', 28, 0.4], ['ANILLO DE SALTO', 48, 0.44], ['RCS', 34, 0.46], ['ESTRIBOR', 34, 0.42], ['BABOR', 34, 0.42], ['BODEGA', 48, 0.44], ['→', 48, 0.5], ['▲', 48, 0.46], ['01', 92, 0.56]].map(([t, px, g]) => ({ t, px, g }));
-  const atlas = atlasRotulos(letras), R = new Rotulos(atlas), tinta = '#3d2b78', gris = '#4a4658', izq = V(-1, 0, 0), up = EY, mz = V(0, 0, -1);
+  const atlas = atlasRotulos(letras), R = new Rotulos(atlas), tinta = pin ? pin.rotulo : '#3d2b78', gris = pin ? pin.gris : '#4a4658', izq = V(-1, 0, 0), up = EY, mz = V(0, 0, -1);
   const libreE = [vE.filter(v => v.x1 < hx).reduce((m, v) => Math.max(m, v.x1), 20) + 0.7, hx - 5.2], anchoN = (t, h2) => { const q = atlas.pos.get(t); return q ? (q.w - 2 * q.ox) * h2 : 1; }, hN = Math.min(1.3, (libreE[1] - libreE[0]) / anchoN('LA MALKEVNIA', 1)), xNe = (libreE[0] + libreE[1]) / 2;
   R.texto('LA MALKEVNIA', V(xNe, 1.78, W), EX, up, hN, tinta); R.texto('MKV-01 · EXPLORACIÓN PROFUNDA', V(xNe, 0.72, W), EX, up, 0.25, gris);
   const xN = vB.some(v => v.x0 < 44 && v.x1 > 30) ? 47 : 37; R.texto('LA MALKEVNIA', V(xN, 1.78, 0), izq, up, 1.5, tinta); R.texto('MKV-01 · EXPLORACIÓN PROFUNDA', V(xN, 0.72, 0), izq, up, 0.3, gris);
-  for (const [z, U, x] of [[W, EX, 15.5], [0, izq, 25.2]]) for (const [d, w, c] of [[0, 0.95, '#5a34b0'], [1.5, 0.42, '#5a34b0'], [2.25, 0.13, '#b89cf0']]) { const q = (u, w2) => V(x, 0, z).addScaledVector(U, u + d).addScaledVector(up, w2); R.cuatro(q(-w / 2 - 0.55, yBanda + 0.04), q(w / 2 - 0.55, yBanda + 0.04), q(w / 2 + 0.95, yS - canto), q(-w / 2 + 0.95, yS - canto), c); }
+  for (const [z, U, x] of [[W, EX, 15.5], [0, izq, 25.2]]) for (const [d, w, c] of [[0, 0.95, tono('#5a34b0')], [1.5, 0.42, tono('#5a34b0')], [2.25, 0.13, tono('#b89cf0')]]) { const q = (u, w2) => V(x, 0, z).addScaledVector(U, u + d).addScaledVector(up, w2); R.cuatro(q(-w / 2 - 0.55, yBanda + 0.04), q(w / 2 - 0.55, yBanda + 0.04), q(w / 2 + 0.95, yS - canto), q(-w / 2 + 0.95, yS - canto), c); }
   for (const [x, y, z, w, h2] of [[6, 1.7, W, 0.5, 0.4], [9.4, 2.4, W, 0.35, 0.25], [11.8, 1.15, W, 0.42, 0.3], [22.2, 1.2, W, 0.45, 0.35], [53.6, 1.9, W, 0.4, 0.5], [6.4, 1.5, 0, 0.5, 0.4], [10.8, 2.2, 0, 0.35, 0.3], [22, 1.2, 0, 0.45, 0.35], [29.4, 1.9, 0, 0.4, 0.5], [52.8, 1.6, 0, 0.5, 0.42]]) R.panel(V(x, y, z), z ? EX : izq, up, w, h2, gris, 0.75);
   R.texto('ESTRIBOR', V(21.4, 2.5, W), EX, up, 0.16, gris, 0.8); R.texto('BABOR', V(24, 2.5, 0), izq, up, 0.16, gris, 0.8);
   R.texto('ESCLUSA 01', V(xa - 1.15, 2.62, W), EX, up, 0.2, tinta); R.texto('SALIDA EXTERIOR', V(xa - 1.15, 2.4, W), EX, up, 0.1, gris); R.texto('▲', V(xa - 1.72, 2.1, W), EX, up, 0.16, '#a8461c'); R.texto('PELIGRO · VACÍO', V(xa - 0.98, 2.1, W), EX, up, 0.085, '#a8461c'); R.texto('ANILLA DE ANCLAJE', V(tether.x + 0.72, tether.y + 0.32, W), EX, up, 0.055, gris);
@@ -885,7 +913,19 @@ export function buildHull(layout, opts = {}) {
 
   // ---------- mallas ----------
   const uT = { value: 0 }, uMotor = { value: 1 }, uCam = { value: V(L, 10, W + 40) }, uMesa = { value: V(P.puente.x0 + 3.4, 0, zc) };
-  const mChapa = materialChapa(calidad), casco = new THREE.Mesh(T.geometria(), mChapa); casco.name = 'chapa'; casco.castShadow = casco.receiveShadow = true; object.add(casco);
+  const mChapa = materialChapa(calidad), gCasco = T.geometria(); let mCasco = mChapa;
+  if (pin?.motivo) { // el dibujo de la pintura envuelve el casco: u de proa a popa y v del lomo a la quilla, repartido por el contorno de cada cuaderna
+    const xp = L + 20.7, lu = xp + 5.2, A = new Float32Array(T.nv * 2), clara = MAT.perla.c[0];
+    const cuaderna = (x, morro) => { const S = morro ? mo.sec(x) : main.sec(Math.min(x, L)), hombro = Math.hypot(S[3] - S[2], S[1] - S[4]); return { a: S[2], w: S[3], yS: S[4], hombro, total: S[2] + hombro + S[4] - S[5] + Math.hypot(S[3] - S[6], S[5] - S[7]) + S[6] }; };
+    for (let i = 0; i < T.nv; i++) {
+      if (i < nPiel || i >= nPielFin || T.d[i * 4 + 1] !== 1 || T.c[i * 4] !== clara) { A[i * 2 + 1] = -1; continue; }
+      const x = T.p[i * 3], dz = Math.abs(T.p[i * 3 + 2] - zc), c = cuaderna(x, i >= nMorro && i < nMorroFin), lado = Math.abs(T.n[i * 3 + 2]) > 0.9;
+      A[i * 2] = (xp - x) / lu; A[i * 2 + 1] = (lado ? c.a + c.hombro + c.yS - T.p[i * 3 + 1] : dz <= c.a ? dz : c.a + (dz - c.a) / Math.max(c.w - c.a, 0.01) * c.hombro) / c.total;
+    }
+    const c = cuaderna(30, false), enV = y => (c.a + c.hombro + c.yS - y) / c.total, hueco = (x, h2) => { const m = anchoN('LA MALKEVNIA', h2) / 2 + 0.7; return [(xp - x - m) / lu, (xp - x + m) / lu, enV(1.78 + h2 / 2 + 0.3), enV(0.42)]; };
+    gCasco.setAttribute('aPin', new THREE.BufferAttribute(A, 2)); mCasco = materialChapa(calidad, pin.textura([hueco(xNe, hN), hueco(xN, 1.5)]));
+  }
+  const casco = new THREE.Mesh(gCasco, mCasco); casco.name = 'chapa'; casco.castShadow = casco.receiveShadow = true; object.add(casco);
   const plato = new THREE.Mesh(TD.geometria(), mChapa); plato.castShadow = plato.receiveShadow = true; plato.position.set(dx, py, zc); plato.rotation.order = 'YZX'; object.add(plato); disco = plato;
   const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.Float32BufferAttribute(E.p, 3)); gE.setAttribute('aC', new THREE.Float32BufferAttribute(E.c, 4)); gE.setIndex(E.i); const mE = materialLuz({ uT, uMotor }), luces = new THREE.Mesh(gE, mE); luces.name = 'luces'; object.add(luces);
   let vidrio = null, mV = null;
@@ -931,7 +971,7 @@ export function buildHull(layout, opts = {}) {
     update(dt, t) { uT.value = t % 3600; disco.rotation.set(0, t * 0.021 + 0.6, 0.62 + Math.sin(t * 0.05) * 0.22); },
     dispose() {
       if (disposed) return; disposed = true; object.parent?.remove(object); puerta.dispose();
-      for (const o of [casco, plato, luces, vidrio, rot, hal]) if (o) { o.geometry.dispose(); } for (const m of [mChapa, mE, mV, rot.material, hal.material]) m?.dispose(); atlas.tex.dispose(); foco.dispose?.();
+      for (const o of [casco, plato, luces, vidrio, rot, hal]) if (o) { o.geometry.dispose(); } for (const m of [mChapa, mCasco, mE, mV, rot.material, hal.material]) m?.dispose(); pin?.dispose(); atlas.tex.dispose(); foco.dispose?.();
     },
   };
   hull.update(0, 0);
