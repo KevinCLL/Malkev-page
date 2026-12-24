@@ -16,7 +16,7 @@
 const MARGEN = .4;          // lo que puede sobresalir una raíz de su sala (marcos, zócalos)
 const PREAVISO = 3.4;       // m: se enciende antes de que la puerta empiece a abrirse (a 2,6 m)
 const RENDIJA = .012;       // m: a partir de aquí la puerta cuenta como abierta
-const MOVILES = new Set(['tripulacion']);
+const MOVILES = new Set(['tripulacion', 'cuerpo-fps:cuerpo']);
 
 export function crearVisibilidad({ M }) {
   const { THREE: T, scene, player } = M;
@@ -75,8 +75,10 @@ export function crearVisibilidad({ M }) {
   };
   const mallasDe = raiz => { const l = []; raiz.traverse(o => { if (dibujable(o)) l.push(o); }); return l; };
 
-  const apagar = o => { if (o.layers.mask !== 0) { mascaras.set(o, o.layers.mask); o.layers.mask = 0; } };
-  const encender = o => { if (o.layers.mask === 0 && mascaras.has(o)) { o.layers.mask = mascaras.get(o); mascaras.delete(o); } };
+  // Otro módulo puede activar una capa en una malla apagada (la iluminación marca así lo opaco): esa capa se suma a
+  // las que tenía y vuelve con ella, en vez de dejar la malla a medias.
+  const apagar = o => { if (o.layers.mask !== 0) { mascaras.set(o, (mascaras.get(o) || 0) | o.layers.mask); o.layers.mask = 0; } };
+  const encender = o => { const m = mascaras.get(o); if (m !== undefined) { o.layers.mask |= m; mascaras.delete(o); } };
 
   const clasificar = raiz => {
     if (raiz.isLight || raiz.isCamera || Math.abs(raiz.userData.s) === 1) return { fija: true };

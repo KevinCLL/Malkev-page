@@ -131,8 +131,11 @@ html .vl-card{border-radius:14px}
 html .vl-pause{background:radial-gradient(ellipse at 50% 40%,rgba(60,36,120,.42),rgba(7,5,15,.86) 70%)}
 html .vl-touch .vl-tb{font-family:var(--f-mono);background:rgba(18,12,36,.6);border-color:rgba(181,155,255,.5)}
 html .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
+/* la nave estira todos los canvas de #uniWrap al 100 %: el del radar se comía un tercio de la pantalla y tapaba el velocímetro */
+html #uniWrap .vl-radar canvas{width:150px;height:150px}
 @media (max-width:720px){
   html .vl-tl{max-width:calc(100% - 238px)}       /* .vl-tr mide 190 px: sin tope, los dos paneles de arriba se pisaban */
+  html #uniWrap .vl-radar canvas{width:110px;height:110px}
 }
 @media (pointer:coarse){
   html .vl-btn{display:inline-flex;align-items:center;min-height:var(--toque)}
@@ -145,7 +148,7 @@ html .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
   html .vl-radar{right:auto;left:max(16px,env(safe-area-inset-left,0px))}
 }
 @media (pointer:coarse) and (max-height:500px){
-  html .vl-radar canvas{width:96px;height:96px}
+  html #uniWrap .vl-radar canvas{width:96px;height:96px}
 }
 @media (pointer:coarse) and (max-width:720px){
   /* velocímetro compacto a la izquierda, radar encima y los avisos (aterrizar, saltar) por encima de todo */
@@ -154,9 +157,17 @@ html .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
   html .vl-spd{min-width:64px}
   html .vl-spd .vl-big{font-size:24px}
   html .vl-radar{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
-  html .vl-radar canvas{width:84px;height:84px}
+  html #uniWrap .vl-radar canvas{width:84px;height:84px}
   html .vl-prompts{bottom:calc(216px + env(safe-area-inset-bottom,0px))}
 }
+
+/* ---------- 3b · Fenómenos espaciales (.fx-*), dentro del vuelo libre y del universo ---------- */
+html .fx-hud{--fx-info:var(--accent);--fx-bg:var(--panel);--fx-borde:var(--line);font-family:var(--f-body);color:var(--text)}
+html .fx-aviso,html .fx-panel{border-radius:14px}
+html .fx-tit,html .fx-ph,html .fx-is,html .fx-ml,html .fx-cta{font-family:var(--f-mono)}
+html .fx-tit,html .fx-ph{letter-spacing:.22em}
+/* los avisos van arriba en el centro; si la pantalla no da para los tres paneles en fila, bajan una */
+@media (max-width:1120px){html #uniWrap{--fx-top:calc(104px + env(safe-area-inset-top,0px))}}
 
 /* ---------- 4 · Kallax 3D (.kx-*) ---------- */
 html .kx-ui{font-family:var(--f-body);color:var(--text)}

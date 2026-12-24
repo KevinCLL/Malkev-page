@@ -1,7 +1,7 @@
 // Visita guiada con capturas: recorre la nave con los fotogramas bajo control.
 //
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
-//                        [--salas puente,cine…] [--giros 0,180] [--guion fichero.cjs] [--sin-captura]
+//                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
 //
 // SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
 // avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
@@ -16,7 +16,7 @@ const url = a.find(x => /^https?:/.test(x)) || 'http://localhost:8810/index.html
 const out = path.resolve(op('out', path.join(__dirname, 'visita')));
 const preset = op('preset', 'alto'), movil = a.includes('--movil');
 const ancho = +op('ancho', 1280), alto = +op('alto', 720);
-const salas = op('salas', null), giros = String(op('giros', '0')).split(',').map(Number), guion = op('guion', null);
+const salas = op('salas', null), giros = String(op('giros', '0')).split(',').map(Number), guion = op('guion', null), nf = +op('fotogramas', 4);
 fs.mkdirSync(out, { recursive: true });
 const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
 
@@ -62,7 +62,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     const lista = await page.evaluate(s => (window.Malkevnia.layout?.rooms || []).filter(r => !s || s.split(',').includes(r.id)).map(r => [r.id, r.spawn]), salas);
     for (const [id, sp] of lista) for (const g of giros) {
       await page.evaluate(([x, z, yaw]) => { const M = window.Malkevnia; M.teleport(x, z, yaw); M.player.pitch = 0; }, [sp.x, sp.z, sp.yaw + g * Math.PI / 180]);
-      await pasos(4); await espera(150);
+      await pasos(nf); await espera(150);
       const i = await info();
       await foto(`sala-${id}${g ? '-' + g : ''}`);
       console.log('   ', id, g, JSON.stringify(i), await page.evaluate(() => document.getElementById('prompt')?.hidden === false ? document.getElementById('prompt').textContent.trim() : '—'));

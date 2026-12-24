@@ -4,6 +4,7 @@
 // Para añadir un módulo de otro hilo: su carpeta va a modulos/<nombre>/ (construir.py la copia) y su
 // entrada queda aquí. construir.py sigue sus import: si falta algún fichero (módulo a medio subir), deja la
 // entrada comentada en la build. `requiere` lista lo que se carga con rutas calculadas, que no puede rastrear.
+// `espera`: milisegundos antes de darla por perdida (15000 si no se dice nada).
 const extensiones = [
   // exploración
   { id: 'civilizaciones', nombre: 'Civilizaciones', entrada: '../modulos/civilizaciones/montaje.js' },
@@ -14,7 +15,7 @@ const extensiones = [
   { id: 'paseo-espacial', nombre: 'Paseo espacial', entrada: '../modulos/paseo-espacial/montaje.js' },
   // a bordo
   { id: 'libreria-3d', nombre: 'Biblioteca', entrada: '../modulos/libreria-3d/montaje.js' },
-  { id: 'iluminacion', nombre: 'Iluminación', entrada: '../modulos/iluminacion/montaje.js' },
+  { id: 'iluminacion', nombre: 'Iluminación', entrada: '../modulos/iluminacion/montaje.js', espera: 40000 },
   { id: 'camarote', nombre: 'Camarote del capitán', entrada: '../modulos/camarote/montaje.js' },
   { id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' },
   { id: 'orbitas', nombre: 'Planetario', entrada: '../modulos/orbitas/montaje.js' },

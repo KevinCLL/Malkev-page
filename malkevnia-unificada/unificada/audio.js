@@ -12,6 +12,7 @@ const Nativo = window.AudioContext || window.webkitAudioContext;
 const contextos = new Set();
 let principal = null;              // el contexto de audio-nave
 let sonidoOn = false;              // lo que dice el botón «Sonido» de la nave
+let salidaExterna = null;          // por aquí pasan todos los M.audio.bus(): es lo que calla «Sonido: no»
 const oyentes = new Set();
 
 export function instalarRegistro() {
@@ -40,6 +41,7 @@ function aplicar() {
     if (esPrincipal(ctx) || ctx.state === 'closed') continue;
     (sonidoOn ? ctx.resume() : ctx.suspend()).catch(() => {});
   }
+  if (salidaExterna) salidaExterna.gain.setTargetAtTime(sonidoOn ? 1 : 0, salidaExterna.context.currentTime, .03);
   for (const f of oyentes) try { f(sonidoOn); } catch (e) { console.warn(e); }
   dispatchEvent(new CustomEvent('malkevnia:audio', { detail: { muted: !sonidoOn } }));
 }
@@ -80,8 +82,9 @@ export function crearAudio(A, { salaActual }) {
     /** GainNode al que conectar fuentes nuevas. capa: 'efectos' | 'musica' | 'ambiente' (todas pasan por el silencio global). */
     bus(capa = 'efectos') {
       const ctx = contexto(); if (!ctx) return null;
-      if (!externo) { externo = {}; }
-      if (!externo[capa]) { const g = ctx.createGain(); g.gain.value = capa === 'musica' ? 0.6 : 0.8; g.connect(A.getAnalyser()); externo[capa] = g; }
+      // audio-nave se silencia en su volumen general, que va antes del analizador: lo que entra aquí necesita el suyo
+      if (!salidaExterna || salidaExterna.context !== ctx) { externo = {}; salidaExterna = ctx.createGain(); salidaExterna.gain.value = sonidoOn ? 1 : 0; salidaExterna.connect(A.getAnalyser()); }
+      if (!externo[capa]) { const g = ctx.createGain(); g.gain.value = capa === 'musica' ? 0.6 : 0.8; g.connect(salidaExterna); externo[capa] = g; }
       return externo[capa];
     },
     beep: k => { try { A.beep?.(k); } catch { /* sin audio todavía */ } },

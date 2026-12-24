@@ -27,11 +27,13 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
 
   // 1. shaders. El programa depende de a dónde se pinte: con postproceso, a un búfer lineal; sin él, a la pantalla
   const conPost = () => !!M.composer && RP?.ajustes?.()?.postproceso !== false;
+  // Para elegir la variante basta un búfer de 4 × 4 del mismo tipo: pedir el del postproceso reservaría su memoria
+  const bufer = new M.THREE.WebGLRenderTarget(4, 4, { type: M.THREE.HalfFloatType });
   const compilar = async (post, limite = 12000) => {
     const destino = renderer.getRenderTarget(); let espera;
     // sin KHR_parallel_shader_compile (Firefox) no hay forma de preguntar si ya está: se compila y se deja un margen
     const paralelo = renderer.compileAsync && renderer.extensions?.has?.('KHR_parallel_shader_compile');
-    try { renderer.setRenderTarget(post ? (M.composer?.renderTarget1 || null) : null); espera = paralelo ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), new Promise(r => setTimeout(r, 900))); }
+    try { renderer.setRenderTarget(post ? bufer : null); espera = paralelo ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), new Promise(r => setTimeout(r, 900))); }
     catch (e) { console.warn('preparar: shaders', e); } finally { renderer.setRenderTarget(destino); }
     if (limite) await Promise.race([Promise.resolve(espera).catch(() => {}), new Promise(r => setTimeout(r, limite))]);
   };
@@ -55,6 +57,7 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
   // 3. la otra variante de los shaders: si la calidad automática enciende o apaga el postproceso a media visita, el
   //    cambio no recompila nada. Solo con la pantalla de inicio delante, que es cuando sobra tiempo.
   if (M.composer && !jugando()) { const p = conPost(); await compilar(!p); await compilar(p, 0); }
+  bufer.dispose();
   res.programas = (renderer.info.programs?.length || 0) - antes;
   res.ms = Math.round(performance.now() - t0);
   return res;

@@ -17,7 +17,7 @@ import { crearVisibilidad } from './visibilidad.js';
 import { preparar } from './preparar.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
