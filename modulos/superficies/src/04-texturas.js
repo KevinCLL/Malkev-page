@@ -10,7 +10,7 @@
    un minuto. Por eso cada material es un programa aparte (MODO se decide al
    compilar), la altura se calcula una sola vez por píxel y el relieve sale
    en una segunda pasada, y los bucles empiezan en uCero, que siempre vale 0
-   pero el compilador no lo sabe. `pruebas/fxc.sh` mide lo que tarda cada uno.
+   pero el compilador no lo sabe. `pruebas/direct3d/` mide lo que tarda cada uno.
    --------------------------------------------------------------------- */
 const HORNO_VERT = 'in vec3 position;\nout vec2 vUv;\nvoid main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,0.0,1.0);}';
 const GLSL_TILE = /* glsl */`

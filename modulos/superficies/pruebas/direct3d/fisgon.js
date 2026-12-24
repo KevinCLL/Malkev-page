@@ -1,0 +1,14 @@
+// Se inyecta en la página: guarda la fuente de cada programa y simula KHR_parallel_shader_compile con los ms que tarda el compilador de Windows (window.__ms: huella → ms).
+// Cuenta como parón toda consulta que obligue a esperar a un programa que aún no ha terminado.
+(() => { const G = WebGL2RenderingContext.prototype, src = new WeakMap(), sh = new WeakMap(), P = new WeakMap(); window.__prog = []; window.__fase = 'carga'; window.__paron = [];
+  const huella = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  const o = {}; for (const k of ['shaderSource', 'attachShader', 'linkProgram', 'useProgram', 'getProgramParameter', 'getExtension', 'getSupportedExtensions', 'getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation', 'getProgramInfoLog', 'getShaderInfoLog']) o[k] = G[k];
+  G.shaderSource = function (s, t) { src.set(s, t); return o.shaderSource.call(this, s, t); }; G.attachShader = function (p, s) { const l = sh.get(p) || []; l.push(s); sh.set(p, l); return o.attachShader.call(this, p, s); };
+  const T = window.__ms || {}; const cola = []; // cuatro hilos de compilación, como mucho
+  G.linkProgram = function (p) { const [v, f] = sh.get(p).map((s) => src.get(s)); const t = performance.now(); const hv = huella(v), hf = huella(f); const ms = (T[hv] || 0) + (T[hf] || 0); while (cola.length < 4) cola.push(0); const k = cola.indexOf(Math.min(...cola)); const fin = Math.max(t, cola[k]) + ms; cola[k] = fin;
+    const q = { v, f, hv, hf, ms, t, fin, fase: window.__fase, espera: null }; P.set(p, q); window.__prog.push(q); return o.linkProgram.call(this, p); };
+  const mira = (p, que) => { const q = P.get(p); if (!q || q.espera !== null) return; const t = performance.now(); q.espera = Math.max(0, q.fin - t); q.usoFase = window.__fase; if (q.espera > 1) { window.__paron.push({ ms: Math.round(q.espera), que, fase: window.__fase, n: window.__prog.indexOf(q) }); if (window.__parar) { while (performance.now() < q.fin); } else { const d = q.espera; q.fin = t; void d; } } };
+  G.getProgramParameter = function (p, k) { if (k === 0x91B1) return performance.now() >= (P.get(p)?.fin ?? 0); mira(p, 'estado'); return o.getProgramParameter.call(this, p, k); };
+  for (const k of ['useProgram', 'getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation', 'getProgramInfoLog']) G[k] = function (p, ...a) { if (p) mira(p, k); return o[k].call(this, p, ...a); };
+  G.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : o.getExtension.call(this, n); }; G.getSupportedExtensions = function () { return [...(o.getSupportedExtensions.call(this) || []), 'KHR_parallel_shader_compile']; };
+})();

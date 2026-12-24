@@ -45,12 +45,14 @@ vista.start();   // stop() para pausar el bucle, dispose() para cerrar y liberar
 ```
 
 `explorar` crea el renderer, el bucle, la carga con progreso y la resolución adaptable (`rendimientoPropio: true`).
-Para meterlo en una escena que ya existe:
+Con `explorar` la página no se para mientras carga: el montaje va por pasos y los sombreadores se compilan todos a la vez,
+en paralelo, mientras sale el terreno. Para meterlo en una escena que ya existe:
 
 ```js
 import { init } from './superficies.js';
 const sup = init(renderer, scene, camera, planeta, { onReturn });
 await sup.ready;              // hay que seguir llamando a update() mientras carga
+await sup.precalentar(k => {}); // compila todo y sube las texturas antes de enseñar nada; k va de 0 a 1
 sup.update(dt);               // mueve y pinta (render: false para pintar tú)
 sup.dispose();                // devuelve renderer, escena y cámara como estaban
 ```
@@ -106,11 +108,17 @@ node pruebas/fauna.mjs "seed=malkevnia&tipo=vergel"   # dos minutos de vida anim
 node pruebas/cueva.mjs "seed=rocio&tipo=vergel"      # entrar andando, llegar al fondo, salir por la boca, caer por la sima y salir volando
 node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin tarjeta y mira que suene, no sature y se calle
 node pruebas/demo.mjs <carpeta de capturas> todo        # la demo entera: elegir, semillas, bajar, cancelar, volver, móvil
+node pruebas/direct3d/ronda.mjs /tmp/r "seed=rocio&tipo=vergel&cal=media"   # qué sombreadores se compilan, cuándo, y si alguno para la página
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
 ## Trampas conocidas
 
+- En Windows, Chrome traduce los sombreadores a Direct3D, y ese compilador copia dentro cada llamada a función y despliega cada bucle. El horno de texturas, que era un
+  solo programa con los 14 suelos y cinco llamadas a la altura, tardaba más de un minuto con la página parada. Ahora hay un programa por suelo (`#define MODO`), la altura
+  se calcula una vez por píxel y el relieve sale en otra pasada, con los bucles empezando en `uCero`. En Linux no se nota nada: hay que medirlo con `pruebas/direct3d/`.
+- Un programa que se pide por primera vez al pintar para la página. `adelantar()` los lanza todos juntos, incluidos los de sombra y los del postproceso; si se añade un
+  objeto a la escena después de `init()`, su material no estará compilado. `pruebas/direct3d/ronda.mjs` avisa de los que lleguen tarde.
 - La misma semilla da otro mundo si no se dice el tipo: los enlaces de la lanzadera llevan `tipo--semilla` (`#superficie-desertico--oasis`).
 - Lluvia, nieve y arena tienen que ser más claras que el horizonte: del mismo color no se ven.
 - Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo.
