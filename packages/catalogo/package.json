@@ -19,7 +19,7 @@
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "dependencies": {
-    "argon2": "0.45.1",
+    "argon2": "0.45.3",
     "express": "^5.1.0",
     "marked": "^16.0.0",
     "pg": "^8.16.0"
