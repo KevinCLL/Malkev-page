@@ -1131,7 +1131,7 @@ function parchear(mat, U, clave, o = {}) {
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);
     if (o.emis) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emis);
-    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);reflectedLight.directSpecular=min(reflectedLight.directSpecular*spSombraNube(vSpWorld),vec3(12.0));\n' + (o.luz || '');
+    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);{ vec3 es=reflectedLight.directSpecular*spSombraNube(vSpWorld); reflectedLight.directSpecular=es/(1.0+max(es.r,max(es.g,es.b))*0.11); }\n' + (o.luz || '');
     if (!o.sinLampara) luz += '\nreflectedLight.directDiffuse+=spLampara(vSpWorld,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);';
     fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + luz);
     fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=clamp(spAtmo(outgoingLight,vSpWorld),0.0,48.0);\n#include <opaque_fragment>');
@@ -1596,8 +1596,8 @@ const ESTILO_GLSL = {
     float hh=spH2(im+7.0),aw=fwidth(p.x)+fwidth(p.y); float vd=smoothstep(0.05,0.09+aw,d2-d1); vec3 cc=0.5+0.5*cos(6.2831*(hh*0.85+m1.r*0.6+vec3(0.0,0.33,0.67))); cc=mix(cc,spRamp4(uC0,uC1,uC2,uC3,hh)*1.6,0.45); cc*=0.75+0.5*m3.g;
     col=mix(vec3(0.018,0.016,0.022),cc*0.62,vd); spEmisT+=cc*vd*(0.05+0.42*uNight)*(0.6+0.4*sin(uT*0.4+hh*40.0)); spRoughK=mix(0.7,0.07,vd); spRefK=0.40*vd; spNW=normalize(mix(wn,normalize(wn+vec3(hh-0.5,0.0,fract(hh*7.0)-0.5)*0.25),vd)); cav=1.0; }`,
   tinta: /* glsl */`
-  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float dir=dot(q,normalize(wn.xz+1e-3).yx*vec2(1.0,-1.0)); float tr=sin(dir*4.6+nC*2.4+nB*3.0)*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
-    float tr2=smoothstep(som*1.15,som*1.15-0.25,tr)*step(0.12,som); float man=smoothstep(0.56,0.72,m1.r*0.55+m2.g*0.5+slope*0.4); vec3 pap=vec3(0.86,0.84,0.77)*(0.94+0.08*m3.g+0.03*nC); float tin=clamp(max(cont*0.42*smoothstep(700.0,60.0,camD),mix(som*0.55,tr2*0.72,smoothstep(130.0,30.0,camD)))+man*0.30+smoothstep(0.35,0.8,slope)*0.35,0.0,0.96);
+  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float an=atan(wn.z,wn.x)*1.27324,i0=floor(an)*0.785398,i1=i0+0.785398,ond=nC*2.4+nB*3.0; float fq=max(length(dFdx(q)),length(dFdy(q)))*0.73; float tr=mix(sin(dot(q,vec2(-sin(i0),cos(i0)))*4.6+ond),sin(dot(q,vec2(-sin(i1),cos(i1)))*4.6+ond),smoothstep(0.35,0.65,fract(an)))*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
+    float tr2=smoothstep(som*1.15,som*1.15-0.25,tr)*step(0.12,som); float man=smoothstep(0.56,0.72,m1.r*0.55+m2.g*0.5+slope*0.4); vec3 pap=vec3(0.86,0.84,0.77)*(0.94+0.08*m3.g+0.03*nC); float tin=clamp(max(cont*0.42*smoothstep(700.0,60.0,camD),mix(som*0.55,tr2*0.72,smoothstep(0.42,0.16,fq)*smoothstep(170.0,50.0,camD)))+man*0.30+smoothstep(0.35,0.8,slope)*0.35,0.0,0.96);
     col=mix(pap,vec3(0.020,0.020,0.030),tin); spNW=wn; spRoughK=0.95; cav=1.0; }`,
   acuarela: /* glsl */`
   { float w=m1.r*0.55+m2.g*0.35+vSpH*0.0035+(s2.b-0.4)*0.06; float e=w*7.0,fe=fract(e),ce=floor(e); vec3 a=mix(spRamp4(uC0,uC1,uC2,uC3,fract(ce*0.381)),spRamp4(uC0,uC1,uC2,uC3,fract(ce*0.381+0.381)),smoothstep(0.80,1.0,fe)); float filo=smoothstep(0.72,0.93,fe)*smoothstep(1.0,0.95,fe);
