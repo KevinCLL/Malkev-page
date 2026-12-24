@@ -2,6 +2,7 @@
 // createEVA({ scene, camera, dom, container, hull, opts }) → eva (ver CONTRATO.md §4)
 import * as THREE from 'three';
 import { Taller, materialChapa, MAT } from './casco.js';
+import { guante } from './guante.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -14,11 +15,10 @@ const F = {
   acel: 1.15, vMax: 5.5, freno: 1.9, minutosPropulsor: 3.2, // m/s², m/s, m/s², min a plena potencia
   amortSin: 3.0, amortLat: 1.6,                             // asistencia: frena la deriva sin entrada y la lateral
   radio: 0.42, rebote: 0.18, roce: 0.12,
-  alcance: 1.35, brazo: 0.58, paso: 1.15, empuje: 1.6,      // asideros
+  alcance: 1.35, brazo: 0.47, baja: 0.13, paso: 1.15, empuje: 1.6,      // asideros
   recoger: 1.7, ojo: V(0, 0.3, -0.05),
 };
 const NC = 56; // nudos del cable
-const SILICONA = { ...MAT.telaGris, c: MAT.lavanda.c.map ? MAT.lavanda.c.map(v => v * 0.62) : MAT.lavanda.c, r: 0.72, m: 0, e: 6 }; // yemas de los guantes
 
 export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const calidad = opts.calidad || 'alta', baja = calidad === 'baja';
@@ -110,7 +110,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const enRail = (r, s, out, tan) => { s = clamp(s, 0, r.l); let i = 0; while (i < r.s.length - 2 && s > r.s[i + 1]) i++; const t = (s - r.s[i]) / Math.max(1e-6, r.s[i + 1] - r.s[i]); out.lerpVectors(r.p[i], r.p[i + 1], t); if (tan) tan.subVectors(r.p[i + 1], r.p[i]).normalize(); return out; };
   const cercano = (r, p) => { let mejor = 1e9, s = 0; const a = V(), b = V(); for (let i = 0; i < r.p.length - 1; i++) { a.subVectors(r.p[i + 1], r.p[i]); const l2 = a.lengthSq(), t = clamp(b.subVectors(p, r.p[i]).dot(a) / l2, 0, 1), d = b.addScaledVector(a, -t).length(); if (d < mejor) { mejor = d; s = r.s[i] + t * Math.sqrt(l2); } } return { d: mejor, s }; };
   for (const a of red) for (const b of red) if (a !== b) for (const s of [0, b.l]) { const c = cercano(a, enRail(b, s, V())); if (c.d < 0.5) { a.cruces.push({ s: c.s, r: b, so: s }); b.cruces.push({ s, r: a, so: c.s }); } }
-  const ag = { r: null, s: 0, v: 0, n: V(0, 0, 1), manos: [{ s: 0, d: 0, t: 1, p: V() }, { s: 0, d: 0, t: 1, p: V() }], vista: 0, espera: 0 };
+  const ag = { r: null, s: 0, v: 0, n: V(0, 0, 1), manos: [{ s: 0, d: 0, t: 1, p: V() }, { s: 0, d: 0, t: 1, p: V() }], vista: 0, lado: 1, sentido: 1, espera: 0 };
   const t1 = V(), t2 = V(), t3 = V(), p1 = V(), p2 = V(), n1 = V();
   function asidero() {
     if (!enabled) return; if (ag.r) return soltar();
@@ -132,9 +132,10 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     ag.s += ag.v * dt * (0.72 + 0.28 * Math.abs(Math.sin(ag.s * 5.2))); if (ag.s < 0 || ag.s > ag.r.l) { ag.s = clamp(ag.s, 0, ag.r.l); ag.v = 0; }
     enRail(ag.r, ag.s, p1, t2); hull.normal(p2.copy(p1).addScaledVector(ag.n, 0.05), n1); ag.n.lerp(n1, amort(0.22, dt)).normalize();
     // manos alternas, un poco por delante hacia donde miras
-    f1.set(0, 0, -1).applyQuaternion(q); ag.vista += (clamp(f1.dot(t2) * 0.34, -0.3, 0.3) - ag.vista) * amort(0.3, dt);
-    for (let i = 0; i < 2; i++) { const h = ag.manos[i], ideal = clamp(ag.s + ag.vista + (i ? 0.17 : -0.17) + ag.v * 0.12, 0, ag.r.l), otra = ag.manos[1 - i]; if (h.t >= 1 && otra.t >= 0.6 && Math.abs(ideal - h.d) > 0.26) { h.de = h.p.clone(); h.d = clamp(ideal + Math.sign(ag.v) * 0.12, 0, ag.r.l); h.t = 0; } if (h.t < 1) { h.t = Math.min(1, h.t + dt / 0.24); enRail(ag.r, h.d, p2); h.p.lerpVectors(h.de || h.p, p2, suave(h.t)).addScaledVector(ag.n, Math.sin(h.t * Math.PI) * 0.09); } else enRail(ag.r, h.d, h.p); }
-    state.grab.point.copy(p1); t3.copy(p1).addScaledVector(ag.n, F.brazo); const k = 26, c = 9.5; t3.sub(pos).multiplyScalar(k).addScaledVector(vel, -c); vel.addScaledVector(t3, dt); vel.addScaledVector(t2, 0);
+    f1.set(0, 0, -1).applyQuaternion(q); u1.set(1, 0, 0).applyQuaternion(q); const fre = f1.dot(t2), der = u1.dot(t2); if (Math.abs(der) > 0.2) ag.sentido = Math.sign(der);
+    ag.lado += (ag.sentido * (1 - 0.8 * fre * fre) - ag.lado) * amort(0.25, dt); ag.vista += (clamp(fre * 0.60, -0.54, 0.54) - ag.vista) * amort(0.3, dt);
+    for (let i = 0; i < 2; i++) { const h = ag.manos[i], ideal = clamp(ag.s + ag.vista + (i ? 0.17 : -0.17) * ag.lado + ag.v * 0.12, 0, ag.r.l), otra = ag.manos[1 - i]; if (h.t >= 1 && otra.t >= 0.6 && Math.abs(ideal - h.d) > 0.26) { h.de = h.p.clone(); h.d = clamp(ideal + Math.sign(ag.v) * 0.12, 0, ag.r.l); h.t = 0; } if (h.t < 1) { h.t = Math.min(1, h.t + dt / 0.24); enRail(ag.r, h.d, p2); h.p.lerpVectors(h.de || h.p, p2, suave(h.t)).addScaledVector(ag.n, Math.sin(h.t * Math.PI) * 0.09); } else enRail(ag.r, h.d, h.p); }
+    state.grab.point.copy(p1); t3.copy(p1).addScaledVector(ag.n, F.brazo).addScaledVector(u1.set(0, 1, 0).applyQuaternion(q), -F.baja); const k = 26, c = 9.5; t3.sub(pos).multiplyScalar(k).addScaledVector(vel, -c); vel.addScaledVector(t3, dt); vel.addScaledVector(t2, 0);
     if (input.move.y > 0.5) soltar(true);
   }
 
@@ -219,7 +220,23 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   }
 
   // ======================================================================== astronauta
-  const mTraje = materialChapa(calidad), invisible = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), astro = new THREE.Group(); astro.name = 'astronauta'; scene.add(astro);
+  // el casco iluminado por el sol devuelve luz al traje: sin ese rebote, el lado que mira a la nave quedaría negro
+  const uReb = { value: new THREE.Color(0, 0, 0) }, uRebDir = { value: V(0, 0, -1) }, SOL = (opts.sunDir ? opts.sunDir.clone() : V(0.4, 0.6, 0.7)).normalize(), nReb = V(), pReb = V(); let reb = 0;
+  const conRebote = m => {
+    const base = m.onBeforeCompile, clave = m.customProgramCacheKey();
+    m.onBeforeCompile = sh => { base(sh); sh.uniforms.uReb = uReb; sh.uniforms.uRebDir = uRebDir; sh.fragmentShader = 'uniform vec3 uReb, uRebDir;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (1. - .7 * gMet) * uReb * pow(.5 + .5 * dot(normal, uRebDir), 1.6) * gAo;'); };
+    m.customProgramCacheKey = () => clave + '-rebote'; return m;
+  };
+  function rebotar(dt) {
+    const d = hull.sdf(pos); let k = 0;
+    if (isFinite(d) && d < 6 && !state.inside) {
+      hull.normal(pos, nReb); const cos = nReb.dot(SOL);
+      if (cos > 0.02) { let sol = 1, t = 0.3; pReb.copy(pos).addScaledVector(nReb, 0.12 - d); for (let i = 0; i < 9 && t < 26; i++) { const s = hull.sdf(p2.copy(pReb).addScaledVector(SOL, t)); if (s < 0.05) { sol = 0; break; } t += Math.max(0.35, s); } k = 0.48 * cos * sol * Math.exp(-Math.max(0, d - 0.5) / 2.4); }
+      uRebDir.value.copy(nReb).negate().transformDirection(camera.matrixWorldInverse);
+    }
+    reb += (k - reb) * amort(0.4, dt); uReb.value.setRGB(reb, reb * 0.965, reb * 0.95);
+  }
+  const mTraje = conRebote(materialChapa(calidad)), invisible = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), astro = new THREE.Group(); astro.name = 'astronauta'; scene.add(astro);
   const mVisor = new THREE.MeshPhysicalMaterial({ color: 0xc58a4a, metalness: 1, roughness: 0.07, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.7, iridescenceIOR: 1.6 });
   const mLuzCasco = new THREE.MeshBasicMaterial({ color: 0x3a3a44, toneMapped: false }), mTestigo = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 1.6, 1.9), toneMapped: false });
   const geos = [], partes = [];
@@ -250,25 +267,30 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     T.usa(MAT.tela, l * 40); torneado(T, [[-l - 0.01, r1 * 0.9], [-l * 0.86, r1], [-l * 0.45, (r0 + r1) / 2 * 1.04], [-l * 0.12, r0], [0.02, r0 * 0.93], [r0 * 0.7, r0 * 0.55], [r0 * 0.93, 0.004]], S - 6, 1, 1, 0, 0, 0);
     T.usa(MAT.telaGris, 2); for (let k = 0; k < 3; k++) { const y = -l + 0.012 + k * 0.022; torneado(T, [[y - 0.011, r1 * 0.96], [y, r1 * 1.1], [y + 0.011, r1 * 0.96]], S - 8, 1, 1, 0, 0, 0); }
     if (franja) { T.usa(MAT.violeta, 3); const y = -l * 0.42, r = (r0 + r1) / 2 * 1.05; torneado(T, [[y - 0.02, r], [y - 0.02, r + 0.004], [y + 0.02, r + 0.004], [y + 0.02, r]], S - 6, 1, 1, 0, 0, 0); }
-    if (dedos) { T.usa(MAT.metal, 4); torneado(T, [[-l - 0.012, r1 * 0.95], [-l - 0.012, r1 * 1.12], [-l + 0.012, r1 * 1.12], [-l + 0.012, r1 * 0.95]], S - 6, 1, 1, 0, 0, 0); }
+    if (dedos) { T.usa(MAT.telaGris, 3); T.bola(V(0, -l + 0.004, 0), r1 * 1.0, 18, 12); T.usa(MAT.metal, 4); torneado(T, [[-l - 0.012, r1 * 0.95], [-l - 0.012, r1 * 1.12], [-l + 0.012, r1 * 1.12], [-l + 0.012, r1 * 0.95]], S - 6, 1, 1, 0, 0, 0); }
   };
   const LB = 0.31, LA = 0.29, LM = 0.42, LP = 0.41, lados = [-1, 1].map(s => {
     const br = pieza(tramo(0.082, 0.068, LB, true), astro, false), an = pieza(tramo(0.068, 0.054, LA, false, true), astro, false);
-    const mano = pieza(T => { // guante en postura de agarre: la barra pasa por el origen, a lo largo de X
-      T.usa(MAT.tela, 5); T.caja(0, 0.056, 0.012, 0.05, 0.042, 0.023, 0.016); T.cil(V(0, 0.088, 0.012), V(0, 0.138, 0.014), 0.04, 0.05, 18);
-      T.usa(MAT.telaGris, 6); for (const y of [0.1, 0.118]) torneado(T, [[y - 0.007, 0.044], [y, 0.0505], [y + 0.007, 0.047]], 18, 1, 1, 0, 0, 0.013);
-      T.usa(MAT.violeta, 6); torneado(T, [[0.128, 0.05], [0.128, 0.054], [0.14, 0.054], [0.14, 0.05]], 18, 1, 1, 0, 0, 0.013);
-      T.usa(MAT.perlaLisa, 7); T.caja(0, 0.062, 0.037, 0.036, 0.026, 0.004, 0.003);
-      const dedo = (a, b, c, d, r) => { T.usa(MAT.tela, 8); T.tubo([a, a.clone().lerp(b, 0.5), b], r * 1.08, 10); T.bola(a, r * 1.12, 10, 8); T.usa(MAT.telaGris, 9); T.bola(b, r * 1.17, 10, 8); T.usa(SILICONA, 10); T.tubo([b, c, d], r, 10); T.bola(d, r, 10, 8); T.bola(c, r * 1.03, 10, 8); };
-      for (let d = 0; d < 4; d++) { const x = -0.0375 + d * 0.025, k = d === 0 || d === 3 ? 0.92 : 1; dedo(V(x, 0.022, 0.029), V(x, -0.02 * k, 0.028), V(x, -0.036 * k, -0.004), V(x, -0.017, -0.034), 0.0112); }
-      dedo(V(-s * 0.05, 0.058, 0.002), V(-s * 0.06, 0.024, -0.022), V(-s * 0.046, 0.002, -0.036), V(-s * 0.02, -0.008, -0.043), 0.0128);
-    }, astro, false);
+    const guanteEn = pose => T => { // guante: ver guante.js (la barra pasa por el origen, a lo largo de X)
+      T.suma(guante(pose, s, { celda: baja ? 0.0042 : calidad === 'media' ? 0.0034 : 0.0027 }));
+      T.usa(MAT.metal, 6); torneado(T, [[0.129, 0.045], [0.129, 0.0525], [0.143, 0.0525], [0.143, 0.045]], S, 1, 1, 0, 0, 0.0128); T.usa(MAT.violeta, 6); torneado(T, [[0.133, 0.0515], [0.133, 0.0538], [0.139, 0.0538], [0.139, 0.0515]], S, 1, 1, 0, 0, 0.0128);
+    };
+    const mano = pieza(guanteEn('puno'), astro, false), gPuno = mano.geometry, Tm = new Taller(); guanteEn('suelta')(Tm); const gSuelta = Tm.geometria(); geos.push(gSuelta);
     const mu = pieza(tramo(0.112, 0.09, LM, true)), pi = pieza(T => { tramo(0.092, 0.07, LP, false)(T); T.usa(MAT.grafitoLiso, 8); T.caja(0, -LP - 0.055, -0.045, 0.062, 0.05, 0.135, 0.025); T.usa(MAT.perlaLisa, 8); T.caja(0, -LP - 0.02, -0.03, 0.066, 0.04, 0.1, 0.025); });
-    return { s, br, an, mano, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() };
+    return { s, br, an, mano, gPuno, gSuelta, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() };
   });
   // herramienta (mano derecha) y objeto que se lleva (mano izquierda)
-  const soldador = pieza(T => { T.usa(MAT.grafitoLiso, 1); T.cil(V(0, 0, 0.07), V(0, 0, -0.16), 0.024, 0.022, 14); T.caja(0, -0.005, 0.03, 0.03, 0.045, 0.055, 0.012); T.usa(MAT.asidero, 2); T.cil(V(0, 0, -0.1), V(0, 0, -0.125), 0.029, 0.029, 16); T.usa(MAT.metal, 3); T.cil(V(0, 0, -0.16), V(0, 0, -0.25), 0.017, 0.012, 12); T.cil(V(0, 0, -0.25), V(0, 0, -0.3), 0.007, 0.0035, 8); T.usa(MAT.perlaLisa, 4); T.caja(0, 0.034, 0.0, 0.017, 0.014, 0.06, 0.008); T.usa(MAT.telaGris, 5); T.tubo([V(0, -0.02, 0.085), V(0.02, -0.08, 0.16), V(0.06, -0.2, 0.22), V(0.06, -0.36, 0.26)], 0.011, 7); }, astro, false);
-  soldador.visible = false; const toolTip = new THREE.Object3D(); toolTip.position.set(0, 0, -0.302); soldador.add(toolTip);
+  const ASA = V(0, 0.96, -0.28).normalize(), PUNTA = V(0, 0.088, -0.286);   // eje de la empuñadura y punta del electrodo
+  const soldador = pieza(T => { // pistola de soldar: se empuña con el pulgar arriba y apunta hacia delante
+    const h = k => ASA.clone().multiplyScalar(k), z = (a, b, r0, r1, l = 18) => T.cil(V(0, 0.088, a), V(0, 0.088, b), r0, r1, l);
+    T.usa(MAT.grafitoLiso, 1); T.cil(h(-0.066), h(0.064), 0.0165, 0.0180, 18); T.usa(MAT.perlaLisa, 1); T.cil(h(-0.082), h(-0.064), 0.0200, 0.0215, 18); T.usa(MAT.asidero, 2); T.cil(h(-0.0655), h(-0.0615), 0.0225, 0.0225, 18);
+    T.usa(MAT.perlaLisa, 3); T.caja(0, 0.088, -0.018, 0.0235, 0.0265, 0.078, 0.011); T.usa(MAT.violeta, 3); for (const s of [-1, 1]) T.caja(s * 0.0236, 0.094, -0.022, 0.0012, 0.005, 0.052, 0.001); T.usa(MAT.grafitoLiso, 4); T.caja(0, 0.1165, -0.03, 0.009, 0.004, 0.045, 0.002); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) T.caja(s * 0.0236, 0.078, 0.018 + k * 0.011, 0.0012, 0.008, 0.0028, 0.001);
+    T.usa(MAT.grafitoLiso, 5); z(-0.094, -0.124, 0.0235, 0.0205); z(0.058, 0.074, 0.0205, 0.0165); T.usa(MAT.asidero, 5); z(-0.124, -0.134, 0.0222, 0.0222, 22); T.usa(MAT.metal, 6); z(-0.134, -0.212, 0.0135, 0.0108); T.usa(MAT.tobera, 6); z(-0.206, -0.246, 0.0135, 0.0096); T.usa(MAT.metal, 7); z(-0.244, -0.286, 0.0030, 0.0012, 8);
+    T.usa(MAT.asidero, 8); T.caja(0, 0.043, -0.040, 0.0055, 0.016, 0.0045, 0.003); T.usa(MAT.metal, 8); T.tubo([V(0, 0.064, -0.078), V(0, 0.030, -0.088), V(0, -0.030, -0.066), h(-0.074)], 0.0042, 8);
+    T.usa(MAT.telaGris, 9); T.tubo([h(-0.082), V(0.012, -0.13, 0.055), V(0.05, -0.19, 0.13), V(0.10, -0.27, 0.22), V(0.12, -0.36, 0.30)], 0.0085, 10);
+  }, astro, false);
+  const gPant = new THREE.BoxGeometry(0.022, 0.013, 0.002); geos.push(gPant); const pantalla = new THREE.Mesh(gPant, mTestigo); pantalla.position.set(0, 0.088, 0.0745); soldador.add(pantalla);
+  soldador.visible = false; const toolTip = new THREE.Object3D(); toolTip.position.copy(PUNTA); soldador.add(toolTip);
   const llevar = new THREE.Object3D(); astro.add(llevar); let llevado = null, herramienta = null, mezclaH = 0, mezclaL = 0;
   // linterna: un solo foco siempre presente (intensidad 0 apagada) para no recompilar materiales
   const linterna = new THREE.SpotLight(0xfff0dc, 0, 34, 0.5, 0.65, 1.5); linterna.position.copy(F.ojo).add(V(0.17, 0.12, -0.12)); linterna.target.position.set(0.05, 0.0, -8); astro.add(linterna, linterna.target);
@@ -289,21 +311,25 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
       ex.set(1, 0, 0); ey.set(0, 1, 0); let cruza = false;
       // si la barra queda al otro lado del cuerpo, esa mano no se cruza por delante de la cara: agarra solo la cercana
       if (ag.r) { w1.copy(ag.manos[i].p).sub(pos).applyQuaternion(qInv); cruza = w1.x * L.s < (L.cruza ? -0.06 : -0.16); } L.cruza = cruza;
-      if (ag.r && !cruza && !(L.s > 0 && herramienta) && !(L.s < 0 && llevado)) { agarra = true; L.meta.copy(ag.manos[i].p).sub(pos).applyQuaternion(qInv); enRail(ag.r, ag.s, w1, ex); ex.applyQuaternion(qInv); if (ex.x < 0) ex.negate(); ey.copy(ag.n).applyQuaternion(qInv); }
-      else if (L.s > 0 && mezclaH > 0.02) { L.meta.lerp(w1.set(0.2 + 0.004 * Math.sin(t * 1.3), 0.1 + 0.005 * Math.sin(t * 0.9), -0.4), suave(mezclaH)); ex.set(0, 0.25, -1).normalize(); ey.set(0.35, -0.9, 0.2).normalize(); }
-      else if (L.s < 0 && mezclaL > 0.02) { L.meta.lerp(w1.set(-0.3, 0.0, -0.42), suave(mezclaL)); ex.set(0.2, 0, -1).normalize(); ey.set(-0.8, 0.5, 0.2).normalize(); }
-      else { ex.set(0.25 * L.s, 0, -1).normalize(); ey.set(L.s * 0.45, 0.8, 0.25).normalize(); }
+      if (ag.r && !cruza && !(L.s > 0 && herramienta) && !(L.s < 0 && llevado)) { // por encima de la barra: el dorso queda arriba o hacia fuera
+        agarra = true; L.meta.copy(ag.manos[i].p).sub(pos).applyQuaternion(qInv); enRail(ag.r, ag.manos[i].d, w1, ex); ex.applyQuaternion(qInv); ey.copy(ag.n).applyQuaternion(qInv); ez.crossVectors(ex, ey); if (ez.y + ez.x * L.s * 0.6 < 0) ex.negate();
+      }
+      else if (L.s > 0 && mezclaH > 0.02) { L.meta.lerp(w1.set(0.165 + 0.004 * Math.sin(t * 1.3), 0.055 + 0.005 * Math.sin(t * 0.9), -0.43), suave(mezclaH)); ex.copy(ASA).applyQuaternion(soldador.quaternion); ey.set(0.20, -0.16, 1).applyQuaternion(soldador.quaternion); }
+      else if (L.s < 0 && mezclaL > 0.02) { L.meta.lerp(w1.set(-0.17, 0, 0.225).applyQuaternion(llevar.quaternion).add(llevar.position), suave(mezclaL)); ex.set(0, -1, 0).applyQuaternion(llevar.quaternion); ey.set(-0.12, 0.05, 1).applyQuaternion(llevar.quaternion); } // coge el asa izquierda del módulo
+      else if (prop > 0.05) { ex.set(0, L.s, 0); ey.set(0.12 * L.s, 0, 1); }                                   // a los mandos de la mochila, pulgar arriba
+      else { ey.set(0.12 * L.s, 0.32, 1); ez.set(0.75 * L.s, 0.66, 0); ex.crossVectors(ey, ez); }                  // en reposo: dedos hacia delante, dorso arriba y afuera
+      { const g = agarra || (L.s > 0 ? mezclaH : mezclaL) > 0.25 || prop > 0.05 ? L.gPuno : L.gSuelta; if (L.mano.geometry !== g) L.mano.geometry = g; }
       L.ahora.lerp(L.meta, agarra ? amort(0.05, dt) : k);
-      ez.crossVectors(ex, ey).normalize(); ey.crossVectors(ez, ex).normalize(); Mq.makeBasis(ex, ey, ez); L.qm.setFromRotationMatrix(Mq); L.qa.slerp(L.qm, agarra ? amort(0.06, dt) : k); L.mano.quaternion.copy(L.qa);
+      ex.normalize(); ez.crossVectors(ex, ey).normalize(); ey.crossVectors(ez, ex).normalize(); Mq.makeBasis(ex, ey, ez); L.qm.setFromRotationMatrix(Mq); L.qa.slerp(L.qm, agarra ? amort(0.06, dt) : k); L.mano.quaternion.copy(L.qa);
       w1.set(0, 0.13, 0.012).applyQuaternion(L.qa).add(L.ahora); polo.set(L.s * 0.55, -0.75, 0.35); dosHuesos(L.hombro, w1, LB, LA, polo, L.codo); L.mano.position.copy(w1).sub(ey.set(0, 0.13, 0.012).applyQuaternion(L.qa)); tender(L.br, L.hombro, L.codo); tender(L.an, L.codo, w1);
       // piernas: flotan con las rodillas dobladas y se retrasan al acelerar
       const pl = 0.42 + 0.07 * Math.sin(t * 0.43 + i * 1.7) - state.thrust.z * 0.16, ab2 = 0.09 * L.s; L.mu.position.copy(L.cadera); L.mu.rotation.set(pl, 0, ab2); w1.set(0, -LM, 0).applyEuler(L.mu.rotation).add(L.cadera); L.pi.position.copy(w1); L.pi.rotation.set(pl - 0.95 - 0.08 * Math.sin(t * 0.5 + i), 0, ab2);
     }
-    const D = lados[1]; soldador.visible = mezclaH > 0.05 && !!(herramienta || mezclaH > 0.3); soldador.position.copy(D.ahora).add(w1.set(0, 0.0, -0.05)); soldador.quaternion.setFromUnitVectors(ez.set(0, 0, -1), ey.set(-0.16, 0.2, -1).normalize());
-    llevar.position.set(-0.2, 0.02 - 0.25 * (1 - suave(mezclaL)), -0.66); llevar.rotation.set(0.12, 0.35, 0.04 * Math.sin(t * 0.6));
+    const D = lados[1]; soldador.visible = mezclaH > 0.05 && !!(herramienta || mezclaH > 0.3); soldador.position.copy(D.ahora); soldador.quaternion.setFromUnitVectors(ez.set(0, 0, -1), ey.set(-0.215, 0.20, -0.95).normalize());
+    llevar.position.set(-0.31, -0.10 - 0.25 * (1 - suave(mezclaL)), -0.68); llevar.rotation.set(0.14, 0.32, 0.04 * Math.sin(t * 0.6));
     // en primera persona el cuerpo solo proyecta sombra; brazos visibles si hacen algo
     const p1a = primera > 0.72; if (p1a !== posar.antes) { posar.antes = p1a; for (const m of partes) { m.userData.mat ||= m.material; m.material = p1a ? invisible : m.userData.mat; } }
-    const verIzq = !p1a || (ag.r && !lados[0].cruza) || mezclaL > 0.05, verDer = !p1a || (ag.r && !lados[1].cruza) || mezclaH > 0.05; for (const L of lados) { const v = L.s < 0 ? verIzq : verDer, mt = v ? mTraje : invisible; L.br.material = L.an.material = L.mano.material = mt; }
+    const verIzq = !p1a || (ag.r && !lados[0].cruza) || mezclaL > 0.05, verDer = !p1a || (ag.r && !lados[1].cruza) || mezclaH > 0.05; for (const L of lados) { const v = L.s < 0 ? verIzq : verDer, mt = v ? mTraje : invisible; L.br.material = p1a ? invisible : mt; L.an.material = L.mano.material = mt; }
   }
 
   // ======================================================================== chorros de gas de la mochila
@@ -341,7 +367,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   }
 
   const eva = {
-    state, input, aim, toolTip, object: astro,
+    state, input, aim, toolTip, object: astro, _lados: lados, _ag: ag,
     get enabled() { return enabled; }, get exertion() { return esfuerzo; }, get turning() { return giro; },
     setEnabled(b) { enabled = !!b; if (!enabled && ag.r) soltar(); },
     setView(v) { state.view = v === 'exterior' ? 'exterior' : 'casco'; },
@@ -355,7 +381,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     grab: asidero, release: () => soltar(false), attachTether: enganchar,
     on(n, f) { (ev[n] ||= []).push(f); return () => { const i = ev[n].indexOf(f); if (i >= 0) ev[n].splice(i, 1); }; },
     update(dt) {
-      if (disposed) return; dt = clamp(dt, 0, 0.05); tiempo += dt; leerEntrada(dt); girar(dt); mover(dt); simularCable(dt); anotar(dt); mirarCamara(dt); posar(dt); soplar(dt); dibujarCable();
+      if (disposed) return; dt = clamp(dt, 0, 0.05); tiempo += dt; leerEntrada(dt); girar(dt); mover(dt); simularCable(dt); anotar(dt); mirarCamara(dt); rebotar(dt); posar(dt); soplar(dt); dibujarCable();
     },
     dispose() {
       if (disposed) return; disposed = true;

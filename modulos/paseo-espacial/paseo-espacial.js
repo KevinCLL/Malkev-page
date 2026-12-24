@@ -68,7 +68,7 @@ class Paseo {
     scene.add(this.room.object);
     this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion });
     this.eva = createEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
-      opts: { tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
+      opts: { sunDir: opts.sunDir || SUN_DIR, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
     this.eva.teleport(h.inside.clone(), h.center.clone());
     this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad } });
@@ -81,7 +81,7 @@ class Paseo {
     offs.push(this.tasks.on('mensaje', m => this.hud.message(m.texto, { de: m.de, ms: m.ms })));
     offs.push(this.tasks.on('sonido', s => this.audio.cue(s.nombre)));
     offs.push(this.tasks.on('tarea', d => { this.hud.toast(`Hecho: ${d.titulo}`); this.audio.cue('completado'); opts.onTarea?.(d); }));
-    offs.push(this.tasks.on('fase', d => opts.onFase?.(d.phase)));
+    offs.push(this.tasks.on('fase', d => { if (d.phase === 'exterior') this.hud.guia(16000); opts.onFase?.(d.phase); }));
     offs.push(this.tasks.on('regreso', r => this._regreso(r)));
     offs.push(this.eva.on('bump', d => { if ((d?.fuerza ?? 0.3) > 0.12) this.audio.cue('golpe'); }));
     offs.push(this.eva.on('grab', () => this.audio.cue('agarre')));
@@ -135,9 +135,10 @@ class Paseo {
     room.update?.(dt, this.t);
     hull.update?.(dt, this.t, camera);
     const s = eva.state;
-    env.update(dt, this.t, { dentro: s.inside && s.view === 'casco', visor: (tasks.arc || 0) > 0.05 && s.view === 'casco' ? 1 : 0 });
+    const visor = (tasks.arc || 0) > 0.05 && s.view === 'casco' ? 1 : 0;
+    env.update(dt, this.t, { dentro: s.inside && s.view === 'casco', visor });
     const ubicacion = env.planetInfo?.nombre ? `Órbita alta de ${env.planetInfo.nombre}` : 'Órbita alta';
-    hud.update(dt, { eva: s, tasks, camera, markers: tasks.markers, ubicacion });
+    hud.update(dt, { eva: s, tasks, camera, markers: tasks.markers, ubicacion, visor });
     const empuje = Math.min(1, s.thrust ? s.thrust.length() : 0);
     audio.update(dt, {
       thrust: empuje, exertion: Math.min(1, empuje * 0.6 + (s.grab ? 0.35 : 0) + (tasks.arc || 0) * 0.3),

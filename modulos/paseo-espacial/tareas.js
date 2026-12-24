@@ -588,7 +588,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     if (eva.toolTip) eva.toolTip.getWorldPosition(arcoA); else arcoA.copy(eva.aim.origin).addScaledVector(eva.aim.direction, 0.6);
     const fl = 0.55 + 0.45 * Math.abs(Math.sin(t * 61) * Math.sin(t * 23.7 + 1.3)) + (rnd() < 0.08 ? 0.3 : 0);
     tasks.arc = Math.min(1, fl);
-    arcoLuz.position.copy(arcoB).addScaledVector(arcoN, 0.26); arcoLuz.intensity = 0.25 + 0.75 * fl;
+    arcoLuz.position.copy(arcoB).addScaledVector(arcoN, 0.38); arcoLuz.intensity = 0.22 + 0.55 * fl;
     // línea del arco (zigzag que cambia cada fotograma)
     v1.subVectors(arcoB, arcoA); const L = v1.length(); v1.normalize();
     v2.crossVectors(v1, arcoN); if (v2.lengthSq() < 1e-4) v2.set(1, 0, 0); v2.normalize(); v3.crossVectors(v1, v2);

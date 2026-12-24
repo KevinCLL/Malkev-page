@@ -130,6 +130,8 @@ export class Taller {
       u += l * uEsc;
     }
   }
+  // añade una malla ya hecha con los mismos atributos (guante.js)
+  suma({ p, n, s, c, d, i }) { const b = this.nv, mete = (a, l) => { for (let k = 0; k < l.length; k++) a.push(l[k]); }; mete(this.p, p); mete(this.n, n); mete(this.s, s); mete(this.c, c); mete(this.d, d); for (let k = 0; k < i.length; k++) this.i.push(i[k] + b); this.nv += p.length / 3; }
   geometria() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));

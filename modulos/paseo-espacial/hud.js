@@ -3,7 +3,7 @@
 //   const hud = createHUD({ container, opts })
 //   hud.update(dt, { eva: eva.state, tasks, camera, markers, ubicacion })
 //   hud.message(texto, { de, ms }) · hud.toast(texto) · hud.toggleHelp() · hud.setHelp(b)
-//   hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.dispose()
+//   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.dispose()
 // opts: { onRequestLock(), touch: 'auto' | true | false, ubicacion }
 // Todo el DOM cuelga de un solo nodo .pe-root (prefijo pe-) con su <style> dentro. Sin requestAnimationFrame propio:
 // lo que se anima en JS avanza en update(dt); lo demás son transiciones CSS.
@@ -36,7 +36,7 @@ const C_LILAC = [185, 156, 255], C_CYAN = [127, 227, 255], C_AMBER = [255, 194, 
 
 const CSS = `
 .pe-root{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Jura","Segoe UI",system-ui,sans-serif;color:var(--pe-ink);-webkit-font-smoothing:antialiased;line-height:1.25;text-rendering:optimizeLegibility;
-  --pe-ink:#efe9ff;--pe-dim:#b2a7d3;--pe-mute:rgba(178,167,211,.66);--pe-lilac:#b99cff;--pe-cyan:#7fe3ff;--pe-amber:#ffc27a;--pe-rose:#ff6ad5;--pe-violet:#7a4fd0;
+  --pe-ink:#efe9ff;--pe-dim:#cbc1e8;--pe-mute:rgba(203,193,232,.80);--pe-lilac:#b99cff;--pe-cyan:#7fe3ff;--pe-amber:#ffc27a;--pe-rose:#ff6ad5;--pe-violet:#7a4fd0;
   --pe-edge:rgba(196,172,255,.17);--pe-display:"Michroma","Eurostile","Segoe UI",system-ui,sans-serif;--pe-data:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
   --pe-t:calc(16px + env(safe-area-inset-top,0px));--pe-b:calc(16px + env(safe-area-inset-bottom,0px));
   --pe-l:max(20px,calc(env(safe-area-inset-left,0px) + 12px));--pe-r:max(20px,calc(env(safe-area-inset-right,0px) + 12px))}
@@ -49,15 +49,22 @@ const CSS = `
 /* visera */
 .pe-frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform}
 .pe-vig{position:absolute;inset:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 58%,rgba(8,4,20,.20) 82%,rgba(6,3,16,.38) 100%)}
+.pe-flt{position:absolute;inset:0;will-change:transform;text-shadow:0 0 9px rgba(170,140,255,.30),0 1px 2px rgba(4,2,12,.8)}
 .pe-marks{position:absolute;inset:0}
 
-/* vidrio */
-.pe-glass{background:linear-gradient(180deg,rgba(32,20,64,.52),rgba(14,8,32,.44));border:1px solid var(--pe-edge);border-radius:14px;
-  -webkit-backdrop-filter:blur(12px) saturate(1.25);backdrop-filter:blur(12px) saturate(1.25);box-shadow:0 10px 32px rgba(4,2,12,.28),inset 0 1px 0 rgba(255,255,255,.05)}
-.pe-lbl{font-family:var(--pe-data);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--pe-dim);white-space:nowrap}
-.pe-val{font-family:var(--pe-data);font-size:12.5px;color:var(--pe-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* vidrio: sin desenfoque de fondo (sobre WebGL se repinta en cada fotograma) */
+.pe-glass{background:linear-gradient(180deg,rgba(20,12,44,.66),rgba(9,5,24,.60));border:1px solid var(--pe-edge);border-radius:14px;box-shadow:0 0 22px rgba(120,90,220,.10)}
+/* proyección en el visor: sin caja; una veladura de borde difuso para leer sobre el casco blanco y dos trazos en la esquina */
+.pe-proy::before,.pe-vel::before{content:"";position:absolute;inset:6px 8px;z-index:-1;pointer-events:none;border-radius:26px;background:rgba(7,3,18,.72);box-shadow:0 0 38px 22px rgba(7,3,18,.72)}
+.pe-proy::after{content:"";position:absolute;top:-4px;bottom:-4px;width:18px;border:1px solid rgba(206,186,255,.62);pointer-events:none;
+  -webkit-mask:linear-gradient(180deg,#000 0,#000 8px,transparent 34px,transparent calc(100% - 34px),#000 calc(100% - 8px));mask:linear-gradient(180deg,#000 0,#000 8px,transparent 34px,transparent calc(100% - 34px),#000 calc(100% - 8px))}
+.pe-vel::before{inset:12px 22px;border-radius:20px;background:rgba(7,3,18,.62);box-shadow:0 0 28px 16px rgba(7,3,18,.62)}
+.pe-izq::after{left:-2px;border-right:0;border-radius:14px 0 0 14px}
+.pe-der::after{right:-2px;border-left:0;border-radius:0 14px 14px 0}
+.pe-lbl{font-family:var(--pe-data);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--pe-dim);white-space:nowrap}
+.pe-val{font-family:var(--pe-data);font-size:13px;color:var(--pe-ink);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .pe-mute{font-family:var(--pe-data);font-size:10px;color:var(--pe-mute);letter-spacing:.04em;white-space:nowrap}
-.pe-h{margin:0 0 9px;font-family:var(--pe-data);font-weight:400;font-size:9px;letter-spacing:.3em;color:var(--pe-lilac);text-transform:uppercase;opacity:.9;display:flex;align-items:center;gap:8px}
+.pe-h{margin:0 0 9px;font-family:var(--pe-data);font-weight:400;font-size:9.5px;letter-spacing:.24em;color:#cdb9ff;text-transform:uppercase;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .pe-h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(185,156,255,.35),transparent)}
 
 /* cabecera */
@@ -65,7 +72,7 @@ const CSS = `
 .pe-title{font-family:var(--pe-display);font-size:11.5px;letter-spacing:.3em;line-height:1.5;text-shadow:0 0 18px rgba(185,156,255,.55),0 1px 6px rgba(4,2,12,.7)}
 .pe-title b{font-weight:400}
 .pe-title em{font-style:normal;color:var(--pe-dim)}
-.pe-title .pe-sep{color:var(--pe-lilac);margin:0 .35em 0 .1em}
+.pe-title .pe-sep{color:var(--pe-lilac);margin:0 .7em 0 .4em}
 .pe-loc{font-family:var(--pe-data);font-size:11px;color:var(--pe-dim);letter-spacing:.06em;text-shadow:0 1px 6px rgba(4,2,12,.8)}
 .pe-clock{font-family:var(--pe-data);font-size:11px;letter-spacing:.06em;color:var(--pe-mute);display:flex;gap:10px;text-shadow:0 1px 6px rgba(4,2,12,.8)}
 .pe-clock b{font-weight:500;color:var(--pe-cyan);font-variant-numeric:tabular-nums}
@@ -73,19 +80,19 @@ const CSS = `
   padding:9px 16px;border-radius:999px;color:var(--pe-ink);white-space:nowrap;transition:background .25s,box-shadow .25s,border-color .25s}
 .pe-exit:hover{background:rgba(130,90,230,.36);border-color:rgba(196,172,255,.4);box-shadow:0 0 26px rgba(150,110,255,.35)}
 .pe-exit:focus-visible,.pe-tasks-h:focus-visible,.pe-help-x:focus-visible,.pe-lockc:focus-visible{outline:1px solid var(--pe-cyan);outline-offset:3px}
-.pe-modes{position:absolute;top:calc(var(--pe-t) + 50px);right:var(--pe-r);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:300px}
-.pe-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 8px;border-radius:999px;border:1px solid rgba(196,172,255,.13);background:rgba(16,9,34,.42);
-  font-family:var(--pe-data);font-size:9.5px;letter-spacing:.14em;color:var(--pe-mute);white-space:nowrap;transition:color .3s,border-color .3s,background .3s,opacity .3s}
-.pe-chip i{width:6px;height:6px;border-radius:50%;border:1px solid currentColor;transition:background .3s,box-shadow .3s}
-.pe-chip.pe-on{color:var(--pe-ink);border-color:rgba(196,172,255,.3)}
+.pe-modes{position:absolute;top:calc(var(--pe-t) + 52px);right:var(--pe-r);display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding-right:4px}
+.pe-chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--pe-data);font-size:10px;letter-spacing:.12em;color:rgba(190,180,220,.72);white-space:nowrap;transition:color .3s,opacity .3s}
+.pe-chip i{order:3;width:7px;height:7px;border-radius:50%;border:1px solid currentColor;transition:background .3s,box-shadow .3s}
+.pe-chip kbd,.pe-guia kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:4px;border:1px solid rgba(196,172,255,.38);background:rgba(16,9,34,.45);font:500 10px/1 var(--pe-data);letter-spacing:0;color:var(--pe-ink)}
+.pe-touch .pe-chip kbd{display:none}
+.pe-chip.pe-on{color:var(--pe-ink)}
 .pe-chip.pe-on i{background:var(--pe-lilac);border-color:var(--pe-lilac);box-shadow:0 0 8px var(--pe-lilac)}
 .pe-chip.pe-cy.pe-on i{background:var(--pe-cyan);border-color:var(--pe-cyan);box-shadow:0 0 8px var(--pe-cyan)}
-.pe-chip.pe-cy.pe-on{border-color:rgba(127,227,255,.35);background:rgba(20,40,60,.4)}
 
 /* paneles laterales */
-.pe-panel{position:absolute;padding:12px 14px 12px;width:214px}
-.pe-life{left:var(--pe-l);top:50%;transform:translateY(-50%)}
-.pe-nav{right:var(--pe-r);top:50%;transform:translateY(-50%)}
+.pe-panel{position:absolute;padding:12px 16px 13px;width:226px}
+.pe-life{left:calc(var(--pe-l) + 10px);top:48%;transform:translateY(-50%) perspective(900px) rotateY(15deg);transform-origin:0 50%}
+.pe-nav{right:calc(var(--pe-r) + 10px);top:48%;transform:translateY(-50%) perspective(900px) rotateY(-15deg);transform-origin:100% 50%}
 .pe-o2{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .pe-gauge{position:relative;width:78px;height:78px;flex:none;--o2:#b99cff;--o2b:#7fe3ff}
 .pe-gauge svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -93,7 +100,7 @@ const CSS = `
 .pe-arc-v{fill:none;stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--o2))}
 .pe-arc-tick{stroke:rgba(214,200,255,.32);stroke-width:1}
 .pe-gauge-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:2px}
-.pe-gauge-c b{font-family:var(--pe-data);font-weight:500;font-size:19px;color:var(--pe-ink);font-variant-numeric:tabular-nums;line-height:1;text-shadow:0 0 12px var(--o2)}
+.pe-gauge-c b{font-family:var(--pe-data);font-weight:500;font-size:19px;color:var(--pe-ink);font-variant-numeric:tabular-nums;line-height:1;text-shadow:-.6px 0 0 rgba(255,106,213,.35),.6px 0 0 rgba(127,227,255,.35),0 0 12px var(--o2)}
 .pe-gauge-c small{font-family:var(--pe-data);font-size:9px;color:var(--pe-mute);margin-top:3px;letter-spacing:.12em}
 .pe-o2-s{display:flex;flex-direction:column;gap:3px;min-width:0}
 .pe-o2-s .pe-val{font-size:17px;color:var(--o2c,var(--pe-ink));transition:color .6s}
@@ -120,7 +127,7 @@ const CSS = `
 .pe-tens::after{content:"";position:absolute;top:0;bottom:0;left:88%;width:1px;background:rgba(255,194,122,.55)}
 
 /* arriba al centro: ciclo de la esclusa, avisos y notas */
-.pe-top{position:absolute;left:50%;top:calc(var(--pe-t) + 58px);transform:translateX(-50%);width:min(480px,calc(100% - 2 * 250px));min-width:280px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pe-top{position:absolute;left:50%;top:calc(var(--pe-t) + 40px);transform:translateX(-50%);width:min(440px,calc(100% - 2 * 280px));min-width:280px;display:flex;flex-direction:column;align-items:center;gap:8px}
 .pe-cycle{width:100%;padding:12px 16px 13px;text-align:left;transition:opacity .6s,transform .6s}
 .pe-cycle.pe-gone{opacity:0;transform:translateY(-8px)}
 .pe-cycle-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
@@ -137,10 +144,10 @@ const CSS = `
 @keyframes pe-flow{from{background-position:40px 0}to{background-position:0 0}}
 .pe-warns{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
 .pe-warn-b{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 12px;border-radius:12px;font-size:13px;font-weight:600;letter-spacing:.02em;max-width:100%;
-  color:#ffe8cc;background:linear-gradient(180deg,rgba(70,40,20,.55),rgba(40,20,14,.48));border:1px solid rgba(255,194,122,.32);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  color:#ffe8cc;background:linear-gradient(180deg,rgba(60,34,18,.72),rgba(32,16,12,.66));border:1px solid rgba(255,194,122,.32);
   box-shadow:0 0 24px rgba(255,170,90,.12);transition:opacity .5s,transform .5s}
 .pe-warn-b i{width:8px;height:8px;flex:none;border-radius:50%;background:var(--pe-amber);box-shadow:0 0 10px var(--pe-amber);animation:pe-breath 2.4s ease-in-out infinite}
-.pe-warn-b.pe-crit{color:#ffe1f6;background:linear-gradient(180deg,rgba(70,18,58,.58),rgba(40,10,36,.5));border-color:rgba(255,106,213,.38);box-shadow:0 0 26px rgba(255,106,213,.16)}
+.pe-warn-b.pe-crit{color:#ffe1f6;background:linear-gradient(180deg,rgba(62,16,52,.74),rgba(34,8,32,.68));border-color:rgba(255,106,213,.38);box-shadow:0 0 26px rgba(255,106,213,.16)}
 .pe-warn-b.pe-crit i{background:var(--pe-rose);box-shadow:0 0 12px var(--pe-rose)}
 .pe-warn-b small{font-family:var(--pe-data);font-weight:400;font-size:11px;color:rgba(255,232,210,.72);letter-spacing:.02em}
 .pe-warn-b.pe-crit small{color:rgba(255,220,245,.75)}
@@ -151,7 +158,7 @@ const CSS = `
 .pe-toast::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--pe-cyan);box-shadow:0 0 8px var(--pe-cyan);margin-right:9px;vertical-align:1px}
 
 /* tareas */
-.pe-tasks{position:absolute;left:var(--pe-l);bottom:var(--pe-b);width:min(320px,calc(100% - 40px));padding:4px 6px 6px}
+.pe-tasks{position:absolute;left:calc(var(--pe-l) + 6px);bottom:calc(var(--pe-b) + 4px);width:min(300px,calc(100% - 40px));padding:4px 6px 6px;transform:perspective(900px) rotateY(9deg);transform-origin:0 100%}
 .pe-tasks-h{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:8px 8px 7px;cursor:pointer;border-radius:10px}
 .pe-tasks-h:hover{background:rgba(185,156,255,.08)}
 .pe-tasks-h .pe-h{margin:0;flex:1}
@@ -173,16 +180,16 @@ const CSS = `
 .pe-task .pe-tp .pe-bar i{background:linear-gradient(90deg,var(--pe-violet),var(--pe-cyan))}
 
 /* subtítulos de radio y acción contextual */
-.pe-sub{position:absolute;left:50%;bottom:calc(var(--pe-b) + 112px);transform:translateX(-50%);width:min(600px,calc(100% - 2 * 360px));min-width:300px;display:flex;justify-content:center;transition:opacity .5s,transform .5s}
+.pe-sub{position:absolute;left:50%;bottom:calc(var(--pe-b) + 104px);transform:translateX(-50%);width:min(600px,calc(100% - 2 * 360px));min-width:300px;display:flex;justify-content:center;transition:opacity .5s,transform .5s}
 .pe-sub.pe-gone{opacity:0;transform:translate(-50%,6px)}
 .pe-sub-in{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 18px 11px;border-radius:14px;max-width:100%;
-  background:linear-gradient(180deg,rgba(16,9,34,.58),rgba(10,6,24,.5));border:1px solid rgba(196,172,255,.12);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);contain:layout paint}
+  position:relative;z-index:0}
 .pe-sub-de{font-family:var(--pe-data);font-size:9.5px;letter-spacing:.28em;color:var(--pe-lilac);display:flex;align-items:center;gap:7px}
 .pe-sub-de::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 .pe-sub-de.pe-c{color:var(--pe-cyan)}
 .pe-sub-t{margin:0;font-size:15.5px;font-weight:500;line-height:1.42;text-align:center;color:var(--pe-ink);text-wrap:balance}
 .pe-sub-t span+span{color:transparent}
-.pe-prompt{position:absolute;left:50%;bottom:calc(var(--pe-b) + 46px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:7px 18px 7px 7px;border-radius:999px;max-width:calc(100% - 32px);
+.pe-prompt{position:absolute;left:50%;bottom:calc(var(--pe-b) + 40px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:7px 18px 7px 7px;border-radius:999px;max-width:calc(100% - 32px);
   transition:opacity .3s,transform .3s}
 .pe-prompt.pe-gone{opacity:0;transform:translate(-50%,8px)}
 .pe-cap{position:relative;flex:none;min-width:42px;height:42px;padding:0 8px;border-radius:21px;display:grid;place-items:center;font-family:var(--pe-data);font-weight:500;font-size:16px;color:var(--pe-ink);
@@ -191,6 +198,12 @@ const CSS = `
 .pe-ring{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);overflow:visible}
 .pe-ring circle{fill:none;stroke:var(--pe-cyan);stroke-width:2.2;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--pe-cyan))}
 .pe-prompt-t{font-size:14.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.pe-guia{position:absolute;left:50%;bottom:calc(var(--pe-b) + 4px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px 18px;width:max-content;max-width:calc(100% - 2 * 340px);padding:6px 26px;
+  font-size:12.5px;font-weight:500;color:#d9d1f2;z-index:0;transition:opacity .6s,transform .6s}
+.pe-guia.pe-gone{opacity:0;transform:translate(-50%,8px)}
+.pe-guia span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pe-guia kbd:last-of-type{margin-right:3px}
 
 /* retícula */
 .pe-ret{position:absolute;left:50%;top:50%;width:0;height:0}
@@ -208,12 +221,14 @@ const CSS = `
 .pe-mk-d{position:absolute;left:-6px;top:-6px;width:12px;height:12px;transform:rotate(45deg);border:1.5px solid var(--mk);background:rgba(16,9,34,.35);box-shadow:0 0 10px var(--mk),inset 0 0 4px var(--mk)}
 .pe-mk-d::after{content:"";position:absolute;inset:3px;background:var(--mk);opacity:.85}
 .pe-mk-l{position:absolute;left:0;top:11px;transform:translateX(-50%);font-family:var(--pe-data);font-size:11px;letter-spacing:.04em;white-space:nowrap;color:var(--pe-ink);
-  padding:2px 7px;border-radius:6px;background:rgba(12,7,28,.5);text-shadow:0 1px 4px rgba(4,2,12,.9)}
+  padding:2px 7px;border-radius:6px;background:rgba(9,5,22,.62);transition:opacity .35s}
 .pe-mk-l em{font-style:normal;color:var(--mk)}
 .pe-mk-a{position:absolute;left:-7px;top:-7px;width:14px;height:14px;display:none}
 .pe-mk-a::before{content:"";position:absolute;left:1px;top:2px;width:9px;height:9px;border-top:2px solid var(--mk);border-right:2px solid var(--mk);transform:rotate(45deg);filter:drop-shadow(0 0 4px var(--mk))}
 .pe-mk.pe-off .pe-mk-d{transform:rotate(45deg) scale(.7);opacity:.7}
 .pe-mk.pe-off .pe-mk-a{display:block}
+.pe-mk.pe-lej .pe-mk-l{opacity:0}
+.pe-mk.pe-tras{opacity:.22}
 .pe-mk.pe-act .pe-mk-d{animation:pe-pulse 2.4s ease-in-out infinite}
 .pe-mk.pe-done{opacity:.28}
 .pe-mk.pe-done .pe-mk-d::after{opacity:0}
@@ -221,7 +236,7 @@ const CSS = `
 @keyframes pe-pulse{0%,100%{box-shadow:0 0 8px var(--mk),inset 0 0 4px var(--mk)}50%{box-shadow:0 0 18px var(--mk),0 0 2px var(--mk),inset 0 0 6px var(--mk)}}
 
 /* aviso de control (puntero) */
-.pe-lock{position:absolute;inset:0;z-index:42;display:grid;place-items:center;pointer-events:none;transition:opacity .4s}
+.pe-lock{position:absolute;inset:0;z-index:42;display:grid;place-items:end center;padding-bottom:26vh;pointer-events:none;transition:opacity .4s}
 .pe-lock.pe-gone{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s linear .4s}
 .pe-lockc{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:16px 24px 16px 18px;border-radius:18px;cursor:pointer;max-width:calc(100% - 32px);
   background:linear-gradient(180deg,rgba(40,24,84,.62),rgba(18,10,40,.56));border:1px solid rgba(196,172,255,.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
@@ -262,6 +277,11 @@ const CSS = `
 
 /* ---------- pantallas medianas y móviles ---------- */
 .pe-root.pe-mid .pe-sub{width:min(560px,calc(100% - 2 * 250px))}
+.pe-root.pe-mid .pe-panel{width:206px;padding:10px 13px 11px}
+.pe-root.pe-mid .pe-guia{max-width:calc(100% - 2 * 325px);gap:4px 12px;font-size:12px}
+.pe-root.pe-bajo .pe-life{top:39%}
+.pe-root.pe-bajo .pe-nav{top:52%}
+.pe-root.pe-bajo .pe-sub{bottom:calc(var(--pe-b) + 92px)}
 .pe-root.pe-narrow{--pe-l:max(14px,calc(env(safe-area-inset-left,0px) + 8px));--pe-r:max(14px,calc(env(safe-area-inset-right,0px) + 8px));--pe-t:calc(12px + env(safe-area-inset-top,0px))}
 .pe-narrow .pe-brand{max-width:calc(100% - 150px);gap:3px}
 .pe-narrow .pe-title{font-size:9.5px;letter-spacing:.24em;line-height:1.55}
@@ -269,7 +289,9 @@ const CSS = `
 .pe-narrow .pe-title em{display:block;font-size:8.5px;letter-spacing:.2em}
 .pe-narrow .pe-loc,.pe-narrow .pe-clock{font-size:10px}
 .pe-narrow .pe-exit{font-size:12px;padding:8px 12px}
-.pe-narrow .pe-panel{top:calc(var(--pe-t) + 84px);transform:none;width:calc(50% - var(--pe-l) - 4px);padding:9px 10px 10px}
+.pe-narrow .pe-panel{top:calc(var(--pe-t) + 84px);transform:none;width:calc(50% - var(--pe-l) - 8px);padding:7px 9px 8px}
+.pe-narrow .pe-life{left:var(--pe-l)}.pe-narrow .pe-nav{right:var(--pe-r)}
+.pe-narrow .pe-proy::before{inset:4px;border-radius:16px;box-shadow:0 0 16px 8px rgba(7,3,18,.72)}
 .pe-narrow .pe-h{font-size:8px;letter-spacing:.22em;margin-bottom:6px}
 .pe-narrow .pe-gauge{width:56px;height:56px}
 .pe-narrow .pe-gauge-c b{font-size:14px}
@@ -284,9 +306,10 @@ const CSS = `
 .pe-narrow .pe-att{width:44px;height:44px}
 .pe-narrow .pe-att-w{gap:8px;margin-bottom:5px}
 .pe-narrow .pe-hide-n{display:none}
-.pe-narrow .pe-modes{top:calc(var(--pe-t) + 252px);left:var(--pe-l);right:var(--pe-r);max-width:none;justify-content:center;gap:5px}
-.pe-narrow .pe-chip{font-size:8.5px;padding:3px 7px 3px 6px;letter-spacing:.1em}
-.pe-narrow .pe-top{top:calc(var(--pe-t) + 284px);width:calc(100% - 28px);min-width:0}
+.pe-narrow .pe-modes{top:calc(var(--pe-t) + 246px);left:var(--pe-l);right:var(--pe-r);flex-flow:row wrap;justify-content:center;gap:5px 14px;padding:0}
+.pe-narrow .pe-chip{font-size:9px;letter-spacing:.08em;gap:6px}
+.pe-narrow .pe-guia{bottom:auto;top:calc(50% + 178px);max-width:calc(100% - 40px);font-size:12px}
+.pe-narrow .pe-top{top:calc(var(--pe-t) + 276px);width:calc(100% - 28px);min-width:0}
 .pe-narrow .pe-tasks{bottom:auto;top:calc(var(--pe-t) + 252px);display:none}
 .pe-narrow .pe-cycle-v b{font-size:19px}
 .pe-narrow .pe-prompt{bottom:auto;top:calc(50% + 40px)}
@@ -304,13 +327,16 @@ const CSS = `
 .pe-root.pe-narrow.pe-tall .pe-tasks{display:block;top:auto;bottom:calc(var(--pe-b) + 4px);left:50%;transform:translateX(-50%);width:min(250px,calc(100% - 2 * 120px));min-width:150px;padding:2px 4px 4px}
 .pe-narrow.pe-tall .pe-tasks-h{padding:7px 6px 6px}
 .pe-narrow.pe-tall .pe-tasks ol{position:absolute;left:0;right:auto;width:min(300px,calc(100vw - 28px));bottom:calc(100% + 6px);padding:10px 12px;border-radius:14px;
-  background:linear-gradient(180deg,rgba(32,20,64,.78),rgba(14,8,32,.72));border:1px solid var(--pe-edge);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  background:linear-gradient(180deg,rgba(24,14,52,.90),rgba(11,6,28,.88));border:1px solid var(--pe-edge)}
 .pe-root.pe-short{--pe-t:calc(10px + env(safe-area-inset-top,0px));--pe-b:calc(10px + env(safe-area-inset-bottom,0px))}
-.pe-short .pe-title{font-size:9.5px}
+.pe-short .pe-title{font-size:9.5px;letter-spacing:.22em}
 .pe-short .pe-brand{gap:2px}
 .pe-short .pe-loc,.pe-short .pe-clock{font-size:10px}
 .pe-short .pe-exit{font-size:12px;padding:7px 13px}
-.pe-short .pe-panel{top:calc(var(--pe-t) + 64px);transform:none;width:184px;padding:8px 10px 9px}
+.pe-short .pe-panel{top:calc(var(--pe-t) + 62px);width:190px;padding:7px 11px 8px}
+.pe-short .pe-life{left:calc(var(--pe-l) + 2px);transform:perspective(900px) rotateY(11deg);transform-origin:0 0}
+.pe-short .pe-nav{right:calc(var(--pe-r) + 2px);transform:perspective(900px) rotateY(-11deg);transform-origin:100% 0;top:calc(var(--pe-t) + 104px)}
+.pe-short .pe-proy::before{inset:4px;border-radius:18px;box-shadow:0 0 22px 12px rgba(7,3,18,.72)}
 .pe-short .pe-h{font-size:8px;margin-bottom:5px}
 .pe-short .pe-gauge{width:52px;height:52px}
 .pe-short .pe-gauge-c b{font-size:13px}
@@ -324,24 +350,30 @@ const CSS = `
 .pe-short .pe-att{width:40px;height:40px}
 .pe-short .pe-att-w{margin-bottom:4px}
 .pe-short .pe-hide-n{display:none}
-.pe-short .pe-modes{top:calc(var(--pe-t) + 40px)}
-.pe-short .pe-chip{font-size:8.5px;padding:3px 7px 3px 6px}
-.pe-short .pe-top{top:calc(var(--pe-t) + 48px);width:min(420px,calc(100% - 2 * 214px));min-width:240px}
+.pe-short .pe-modes{top:calc(var(--pe-t) + 42px);gap:4px}
+.pe-short .pe-chip{font-size:9px;letter-spacing:.08em}
+.pe-short .pe-chip kbd{height:14px;min-width:14px;font-size:9px}
+.pe-short .pe-guia{max-width:calc(100% - 2 * 215px);font-size:11.5px;gap:3px 12px;padding:4px 18px}
+.pe-short .pe-top{top:calc(var(--pe-t) + 34px);width:min(380px,calc(100% - 2 * 226px));min-width:240px}
 .pe-short .pe-cycle{padding:8px 12px 9px}
 .pe-short .pe-cycle-v{margin:2px 0 5px}
 .pe-short .pe-cycle-v b{font-size:17px}
-.pe-short .pe-tasks{width:184px;bottom:auto;top:calc(var(--pe-t) + 228px);padding:2px 4px 3px}
+.pe-short .pe-tasks{width:216px;left:var(--pe-l);bottom:var(--pe-b);padding:2px 4px 3px}
 .pe-short .pe-tasks-h{padding:6px 6px 5px}
 .pe-short .pe-task{font-size:12px}
 .pe-short .pe-task .pe-td{display:none}
 .pe-short .pe-prompt{bottom:auto;top:calc(50% + 34px)}
-.pe-short .pe-sub{bottom:var(--pe-b);width:min(500px,calc(100% - 2 * 200px));min-width:260px}
+.pe-short .pe-sub{bottom:calc(var(--pe-b) + 26px);width:min(500px,calc(100% - 2 * 200px));min-width:260px}
 .pe-short .pe-sub-in{padding:7px 14px 8px}
 .pe-short .pe-sub-t{font-size:13.5px}
 .pe-short .pe-help-in{padding:16px 20px 12px}
 .pe-short .pe-help h2{font-size:15px;margin-bottom:10px}
 .pe-short .pe-help dl{gap:4px 12px}
 .pe-short .pe-help dd{font-size:12.5px}
+/* encendido del visor */
+@keyframes pe-enc{0%{opacity:0}9%{opacity:.75}14%{opacity:.08}24%{opacity:.8}30%{opacity:.35}46%,100%{opacity:1}}
+.pe-boot .pe-brand,.pe-boot .pe-modes,.pe-boot .pe-panel,.pe-boot .pe-tasks{animation:pe-enc 1.5s linear both}
+.pe-boot .pe-life{animation-delay:.35s}.pe-boot .pe-nav{animation-delay:.6s}.pe-boot .pe-tasks{animation-delay:.85s}.pe-boot .pe-modes{animation-delay:1s}
 @media (prefers-reduced-motion:reduce){.pe-root *{animation:none!important;transition-duration:.01s!important}}
 `;
 
@@ -376,14 +408,14 @@ const HTML = `
   <svg class="pe-frame" data-k="frame" aria-hidden="true" focusable="false">
     <defs>
       <filter id="pe-fb-$ID" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
-      <filter id="pe-fs-$ID" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>
+      <filter id="pe-fs-$ID" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
       <filter id="pe-fw-$ID" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>
       <linearGradient id="pe-gs-$ID" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8e0ff" stop-opacity="0"/><stop offset=".5" stop-color="#e8e0ff" stop-opacity=".22"/><stop offset="1" stop-color="#e8e0ff" stop-opacity="0"/></linearGradient>
       <linearGradient id="pe-gr-$ID" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cbb8ff" stop-opacity=".30"/><stop offset=".5" stop-color="#9a80e0" stop-opacity=".10"/><stop offset="1" stop-color="#cbb8ff" stop-opacity=".22"/></linearGradient>
     </defs>
     <path data-k="vout" fill="rgba(5,2,13,.62)" fill-rule="evenodd" filter="url(#pe-fb-$ID)"/>
-    <path data-k="vglow" fill="none" stroke="rgba(120,90,220,.10)" stroke-width="18" filter="url(#pe-fs-$ID)"/>
-    <path data-k="vrim" fill="none" stroke="url(#pe-gr-$ID)" stroke-width="1.3"/>
+    <path data-k="vglow" fill="none" stroke="rgba(120,90,220,.10)" stroke-width="22" filter="url(#pe-fb-$ID)"/>
+    <path data-k="vrim" fill="none" stroke="url(#pe-gr-$ID)" stroke-width="5" filter="url(#pe-fs-$ID)"/>
     <g data-k="vrefl" filter="url(#pe-fs-$ID)"></g>
     <ellipse data-k="vsheen" fill="rgba(220,210,255,.035)" filter="url(#pe-fw-$ID)"/>
   </svg>
@@ -391,23 +423,25 @@ const HTML = `
   <div class="pe-marks" data-k="marks" aria-hidden="true"></div>
   <div class="pe-ret" data-k="ret" aria-hidden="true"><b></b><i></i></div>
 
+  <div class="pe-flt" data-k="flt">
   <header class="pe-brand">
-    <div class="pe-title"><b>LA MALKEVNIA</b><span class="pe-sep">·</span><em>ACTIVIDAD EXTRAVEHICULAR</em></div>
+    <div class="pe-title"><b>LA MALKEVNIA</b><span class="pe-sep">·</span><em>PASEO ESPACIAL</em></div>
     <div class="pe-loc" data-k="loc"></div>
     <div class="pe-clock"><b data-k="clock">T+00:00</b><span data-k="phase"></span></div>
   </header>
   <button class="pe-exit pe-glass" type="button" data-k="exit" title="Volver a la nave (Esc)">⟵ Volver a la nave</button>
   <div class="pe-modes" data-k="modes">
-    <span class="pe-chip" data-k="mAssist"><i></i>ASISTENCIA</span>
-    <span class="pe-chip" data-k="mLamp"><i></i>LINTERNA</span>
-    <span class="pe-chip pe-on" data-k="mCam"><i></i><span>CÁMARA · CASCO</span></span>
+    <span class="pe-chip" data-k="mAssist"><i></i><kbd>T</kbd>ASISTENCIA</span>
+    <span class="pe-chip" data-k="mLamp"><i></i><kbd>L</kbd>LINTERNA</span>
+    <span class="pe-chip pe-on" data-k="mCam"><i></i><kbd>V</kbd><span>CÁMARA · CASCO</span></span>
+    <span class="pe-chip pe-cy pe-on" data-k="mVis" hidden><i></i>FILTRO DE SOLDADURA</span>
     <span class="pe-chip pe-cy pe-on" data-k="mGrab" hidden><i></i>AGARRADO</span>
     <span class="pe-chip pe-cy pe-on" data-k="mBrake" hidden><i></i>FRENANDO</span>
     <span class="pe-chip pe-cy pe-on" data-k="mReel" hidden><i></i>RECOGIENDO CABLE</span>
     <span class="pe-chip pe-on" data-k="mCarry" hidden><i></i><span></span></span>
   </div>
 
-  <section class="pe-panel pe-glass pe-life" aria-label="Soporte vital">
+  <section class="pe-panel pe-proy pe-izq pe-life" aria-label="Soporte vital">
     <h3 class="pe-h">Soporte vital</h3>
     <div class="pe-o2">
       <div class="pe-gauge" data-k="gauge">
@@ -426,10 +460,10 @@ const HTML = `
       </div>
     </div>
     <div class="pe-row"><span class="pe-lbl">Propulsor</span><span class="pe-bar" data-k="fuelbar"><i data-k="fuelb"></i></span><span class="pe-val" data-k="fuel">100 %</span></div>
-    <div class="pe-row"><span class="pe-lbl">Presión del traje</span><span class="pe-val"><span class="pe-ok"></span><span data-k="suit">29,6 kPa</span></span></div>
+    <div class="pe-row"><span class="pe-lbl">Presión<span class="pe-hide-n"> traje</span></span><span class="pe-val"><span class="pe-ok"></span><span data-k="suit">29,6 kPa</span></span></div>
   </section>
 
-  <section class="pe-panel pe-glass pe-nav" aria-label="Navegación">
+  <section class="pe-panel pe-proy pe-der pe-nav" aria-label="Navegación">
     <h3 class="pe-h">Navegación</h3>
     <div class="pe-att-w">
       <svg class="pe-att" viewBox="-32 -32 64 64" aria-hidden="true" focusable="false">
@@ -449,8 +483,8 @@ const HTML = `
         <span class="pe-mute" data-k="attR">alabeo 0°</span>
       </div>
     </div>
-    <div class="pe-row"><span class="pe-lbl">Velocidad relativa</span><span class="pe-val" data-k="vel">0,00 m/s</span></div>
-    <div class="pe-row"><span class="pe-lbl"><span class="pe-hide-n">Distancia a la </span>esclusa</span><span class="pe-val" data-k="dist">0,0 m</span></div>
+    <div class="pe-row"><span class="pe-lbl">Velocidad</span><span class="pe-val" data-k="vel">0,00 m/s</span></div>
+    <div class="pe-row"><span class="pe-lbl"><span class="pe-hide-n">A la </span>esclusa</span><span class="pe-val" data-k="dist">0,0 m</span></div>
     <div class="pe-row"><span class="pe-lbl">Cable</span><span class="pe-val" data-k="cable">0 / 90 m</span></div>
     <div class="pe-tens" data-k="tensw"><i data-k="tens"></i></div>
   </section>
@@ -465,17 +499,19 @@ const HTML = `
     <div class="pe-toasts" data-k="toasts"></div>
   </div>
 
-  <section class="pe-tasks pe-glass" data-k="tasks">
+  <section class="pe-tasks pe-proy pe-izq" data-k="tasks">
     <button class="pe-tasks-h" type="button" data-k="tasksH" aria-expanded="true" aria-controls="pe-tl-$ID">
       <span class="pe-chev"></span><h3 class="pe-h">Mantenimiento del casco</h3><span class="pe-tasks-n" data-k="tasksN">0/0</span>
     </button>
     <ol id="pe-tl-$ID" data-k="tasksL"></ol>
   </section>
 
-  <div class="pe-sub pe-gone" data-k="sub" aria-hidden="true"><div class="pe-sub-in"><span class="pe-sub-de" data-k="subDe"></span><p class="pe-sub-t"><span data-k="subA"></span><span data-k="subB"></span></p></div></div>
+  <div class="pe-sub pe-gone" data-k="sub" aria-hidden="true"><div class="pe-sub-in pe-vel"><span class="pe-sub-de" data-k="subDe"></span><p class="pe-sub-t"><span data-k="subA"></span><span data-k="subB"></span></p></div></div>
   <div class="pe-prompt pe-glass pe-gone" data-k="prompt" aria-hidden="true">
     <span class="pe-cap" data-k="cap"><svg class="pe-ring" data-k="ring" viewBox="0 0 52 52" hidden><circle data-k="ringC" cx="26" cy="26" r="24" transform="rotate(-90 26 26)"/></svg><span data-k="capT">E</span></span>
     <span class="pe-prompt-t" data-k="promptT"></span>
+  </div>
+  <div class="pe-guia pe-vel pe-gone" data-k="guia" aria-hidden="true"></div>
   </div>
   <div class="pe-sr" role="status" aria-live="polite" data-k="sr"></div>
   <div class="pe-sr" role="alert" data-k="srAlert"></div>
@@ -562,8 +598,8 @@ export function createHUD({ container, opts = {} } = {}) {
     N.vglow.setAttribute('d', superellipse(cx, cy, a - 6, b - 6, n));
     const P = Math.PI;
     const arcs = [
-      [0.955, 1.07 * P, 1.36 * P, 2.0, 1], [0.935, 1.11 * P, 1.30 * P, 1.0, .7],
-      [0.965, 0.08 * P, 0.30 * P, 1.4, .55], [0.95, 1.66 * P, 1.80 * P, 1.0, .45],
+      [0.955, 1.07 * P, 1.36 * P, 9, .8],
+      [0.965, 0.08 * P, 0.30 * P, 7, .5], [0.95, 1.66 * P, 1.80 * P, 5, .4],
     ];
     N.vrefl.innerHTML = arcs.map(([k, t0, t1, sw, op]) =>
       `<path d="${superellipse(cx, cy, a * k, b * k, n, t0, t1, 40, false)}" fill="none" stroke="url(#pe-gs-${id})" stroke-width="${narrow ? sw * 0.8 : sw}" stroke-linecap="round" opacity="${op}"/>`).join('');
@@ -578,6 +614,7 @@ export function createHUD({ container, opts = {} } = {}) {
     root.classList.toggle('pe-tall', narrow && H >= 560);
     root.classList.toggle('pe-short', short);
     root.classList.toggle('pe-mid', !narrow && !short && W < 1100);
+    root.classList.toggle('pe-bajo', !narrow && !short && H < 690);
     root.classList.toggle('pe-touch', touch);
   }
   let narrowDefaultApplied = false;
@@ -585,7 +622,7 @@ export function createHUD({ container, opts = {} } = {}) {
     const w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;
     if (w === W && h === H && N.frame.getAttribute('viewBox')) return;
     W = w; H = h; layoutClasses(); buildVisor();
-    if (!narrowDefaultApplied && (W < 640 || H < 500)) { narrowDefaultApplied = true; setTasksOpen(false); }
+    if (!narrowDefaultApplied && (W < 640 || H < 600)) { narrowDefaultApplied = true; setTasksOpen(false); }
   }
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
   ro?.observe(container);
@@ -648,13 +685,21 @@ export function createHUD({ container, opts = {} } = {}) {
   }
   function updateMarkers(list, camera, from, activeIds) {
     const seen = new Set();
+    // lo que toca ahora: la tarea en curso o, si no hay, la pendiente más cercana
+    let sig = null, sd = 1e9;
+    for (const m of list || []) {
+      if (!m?.position || m.done || (m.kind || 'tarea') === 'taquilla') continue;
+      const esc = m.kind === 'esclusa'; if (esc && !activeIds.has(m.id)) continue;
+      const d = Math.hypot(m.position.x - from.x, m.position.y - from.y, m.position.z - from.z) * (activeIds.has(m.id) ? 0.01 : 1);
+      if (d < sd) { sd = d; sig = m.id; }
+    }
     if (camera && list?.length) {
       camera.updateMatrixWorld?.();
       const me = camera.matrixWorldInverse.elements, pe = camera.projectionMatrix.elements;
       const cw = W / 2, ch = H / 2;
       const small = W < 640 || H < 500;
-      const mx = small ? 58 : 76, myT = small ? 70 : 86, myB = small ? 64 : 80;
-      const hx = cw - mx, hyT = ch - myT, hyB = ch - myB;
+      const hx = cw - (small ? 30 : 40), hyT = ch - (small ? 40 : 50), hyB = ch - (small ? 34 : 44);          // borde de la vista
+      const ex = Math.max(60, W < 640 ? cw - 40 : H < 500 ? cw - 230 : Math.min(cw - 285, ch * 1.35)), ey = Math.max(50, W < 640 ? ch * 0.44 : ch - (small ? 62 : 128));   // elipse de las flechas, por dentro de los paneles
       for (const m of list) {
         if (!m || !m.position) continue;
         seen.add(m.id);
@@ -675,13 +720,15 @@ export function createHUD({ container, opts = {} } = {}) {
         } else { sx = qx; sy = -qy; if (Math.abs(sx) + Math.abs(sy) < 1e-6) sy = 1; off = true; }
         if (off) {
           const hy = sy < 0 ? hyT : hyB;
-          const k = Math.min(hx / Math.max(Math.abs(sx), 1e-6), hy / Math.max(Math.abs(sy), 1e-6));
           ang = Math.atan2(sy, sx);
-          sx *= k; sy *= k;
+          sx = Math.cos(ang) * ex; sy = Math.sin(ang) * ey; void hy;
         }
         const x = Math.round(cw + sx), y = Math.round(ch + sy);
         setS(el, 'transform', `translate3d(${x}px,${y}px,0)`);
         setC(el, 'pe-off', off);
+        const cerca = Math.hypot(sx / cw, sy / ch) < (small ? 0.55 : 0.42);
+        setC(el, 'pe-lej', off ? m.id !== sig : !(cerca || m.id === sig));                                       // rótulo solo donde miras o de lo que toca
+        setC(el, 'pe-tras', !off && W >= 640 && Math.abs(sx) > cw - 262 && Math.abs(sy) < 118);                   // detrás de un panel
         if (off) setS(el._arr, 'transform', `rotate(${Math.round(ang * 180 / Math.PI)}deg) translateX(14px)`);
         setC(el, 'pe-done', !!m.done);
         setC(el, 'pe-act', !m.done && activeIds.has(m.id));
@@ -701,10 +748,11 @@ export function createHUD({ container, opts = {} } = {}) {
   function message(texto, { de = 'Ordenador', ms } = {}) {
     if (disposed || !texto) return;
     if (queue.length > 4) queue.shift();
-    queue.push({ texto: String(texto), de: String(de || ''), ms: ms ?? Math.min(9000, 2400 + texto.length * 42) });
+    queue.push({ texto: String(texto), de: String(de || ''), ms: ms ?? Math.min(9000, 2200 + texto.length * 40), t: reloj });
     if (!cur) nextMessage();
   }
   function nextMessage() {
+    while (queue.length > 1 && reloj - queue[0].t > 6) queue.shift();   // lo que ya pasó no se cuenta tarde
     cur = queue.shift() || null;
     if (!cur) { setC(N.sub, 'pe-gone', true); return; }
     cur.shown = 0; cur.hold = 0; cur.out = 0;
@@ -714,16 +762,19 @@ export function createHUD({ container, opts = {} } = {}) {
     setC(N.sub, 'pe-gone', false);
     N.sr.textContent = `${cur.de}: ${cur.texto}`;
   }
+  let reloj = 0;
+  const reduce = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function tickMessage(dt) {
+    reloj += dt;
     if (!cur) return;
     if (cur.shown < cur.texto.length) {
-      const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      cur.shown = reduce ? cur.texto.length : Math.min(cur.texto.length, cur.shown + dt * TYPE_CPS);
+      cur.shown = reduce ? cur.texto.length : Math.min(cur.texto.length, cur.shown + dt * TYPE_CPS * (queue.length ? 1.6 : 1));
       const n = Math.floor(cur.shown);
       setT(N.subA, cur.texto.slice(0, n)); setT(N.subB, cur.texto.slice(n));
       return;
     }
-    if (cur.hold < cur.ms / 1000) { cur.hold += dt; return; }
+    const tope = queue.length ? Math.min(cur.ms / 1000, 0.8 + cur.texto.length * 0.02) : cur.ms / 1000;   // con cola, lo justo para leerlo
+    if (cur.hold < tope) { cur.hold += dt; return; }
     if (!cur.out) { setC(N.sub, 'pe-gone', true); }
     cur.out += dt;
     if (cur.out > 0.55) nextMessage();
@@ -805,6 +856,17 @@ export function createHUD({ container, opts = {} } = {}) {
     if (p != null) setA(N.ringC, 'stroke-dashoffset', (RING_C * (1 - p)).toFixed(1));
   }
 
+  // ---------------- guía de controles (una tira discreta al salir)
+  let guiaT = 0;
+  function guia(ms = 14000) {
+    const k = (t, d) => `<span>${t.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${d}</span>`;
+    N.guia.innerHTML = touch
+      ? '<span>Pulgar izquierdo: moverte</span><span>Arrastra a la derecha: mirar</span>'
+      : k('W A S D', 'moverte') + k('Espacio', 'subir') + k('Mayús', 'bajar') + k('X', 'frenar') + k('F', 'asideros') + k('R', 'recoger cable') + k('H', 'ayuda');
+    guiaT = Math.max(0, ms / 1000);
+    setC(N.guia, 'pe-gone', guiaT <= 0);
+  }
+
   // ---------------- ayuda y aviso de control
   function updLock() {
     const show = !locked && !touch && !helpOn;
@@ -841,7 +903,7 @@ export function createHUD({ container, opts = {} } = {}) {
 
   // ---------------- update
   const fromV = { x: 0, y: 0, z: 0 };
-  let attReady = false;
+  let attReady = false, qAnt = null, inX = 0, inY = 0;
   function update(dt = 0, data = {}) {
     if (disposed) return;
     dt = Math.max(0, Math.min(0.25, dt || 0));
@@ -919,6 +981,22 @@ export function createHUD({ container, opts = {} } = {}) {
     if (carry) setT(N.mCarry.lastChild, carry === 'modulo-viejo' ? 'CARGA · MÓDULO VIEJO' : carry === 'modulo-nuevo' ? 'CARGA · MÓDULO NUEVO' : 'CARGA');
     setC(N.ret, 'pe-ext', eva.view === 'exterior');
 
+    setH(N.mVis, !((data.visor || 0) > 0.3));
+    if (guiaT > 0) { guiaT -= dt; if (guiaT <= 0) setC(N.guia, 'pe-gone', true); }
+
+    // la proyección llega un poco tarde cuando giras la cabeza
+    if (q && !reduce && dt > 0) {
+      if (qAnt) {
+        const { x, y, z, w } = q, a = qAnt;   // conj(qAnt) · q en ejes de la vista
+        let dx = a.w * x - a.x * w - a.y * z + a.z * y, dy = a.w * y + a.x * z - a.y * w - a.z * x, dw = a.w * w + a.x * x + a.y * y + a.z * z;
+        if (dw < 0) { dx = -dx; dy = -dy; }
+        const k = 1 - Math.exp(-dt * 7), g = 2 * 9 / dt, lim = (v, m) => Math.max(-m, Math.min(m, v));
+        inX += (lim(dy * g, 16) - inX) * k; inY += (lim(dx * g, 11) - inY) * k;
+        setS(N.flt, 'transform', `translate3d(${inX.toFixed(1)}px,${inY.toFixed(1)}px,0)`);
+      } else qAnt = { x: 0, y: 0, z: 0, w: 1 };
+      qAnt.x = q.x; qAnt.y = q.y; qAnt.z = q.z; qAnt.w = q.w;
+    }
+
     // ciclo de la esclusa
     const cyc = phase === 'despresurizando' || phase === 'presurizando';
     setC(N.cycle, 'pe-gone', !cyc);
@@ -982,10 +1060,11 @@ export function createHUD({ container, opts = {} } = {}) {
   }
 
   layoutClasses(); buildVisor(); setLocked(true);
-  if (W < 640 || H < 500) { narrowDefaultApplied = true; setTasksOpen(false); }
+  root.classList.add('pe-boot'); { const t = setTimeout(() => { timers.delete(t); root.classList.remove('pe-boot'); }, 3200); timers.add(t); }
+  if (W < 640 || H < 600) { narrowDefaultApplied = true; setTasksOpen(false); }
 
   return {
-    root, update, message, toast, toggleHelp, setHelp, onExit, setLocked, setVisible, fade, dispose,
+    root, update, message, toast, guia, toggleHelp, setHelp, onExit, setLocked, setVisible, fade, dispose,
     get helpVisible() { return helpOn; },
     get visible() { return visible; },
     setTouch(b) { touch = !!b; layoutClasses(); updLock(); lastPromptKey = null; },

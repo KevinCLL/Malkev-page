@@ -1,0 +1,18 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco · guantes y herramienta</title>
+<style>html,body{margin:0;height:100%;background:#0a0812;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><script type="module">
+// Guantes sueltos con luz de sol y relleno, sin nave ni cielo: carga en un par de segundos. ?vista=0..3
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Taller, materialChapa, MAT } from '../casco.js';
+import { guante } from '../guante.js';
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setPixelRatio(devicePixelRatio); R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
+const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 10); s.background = new THREE.Color(0x15121f); s.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment()).texture; s.environmentIntensity = .25;
+const sol = new THREE.DirectionalLight(0xfff4e6, 3); sol.position.set(1.2, 2, 1.6); sol.castShadow = true; sol.shadow.camera.left = sol.shadow.camera.bottom = -.4; sol.shadow.camera.right = sol.shadow.camera.top = .4; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .001; s.add(sol, new THREE.HemisphereLight(0x7fa0cc, 0x4a4468, .4));
+const mat = materialChapa('alta'), t0 = performance.now();
+const poner = (pose, lado, x, ry, barra) => { const T = new Taller(); T.suma(guante(pose, lado)); if (barra) { T.usa(MAT.asidero, 2); T.cil(new THREE.Vector3(-.09, 0, 0), new THREE.Vector3(.09, 0, 0), .0165, .0165, 24); } const m = new THREE.Mesh(T.geometria(), mat); m.position.set(x, -.03, 0); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; s.add(m); return m; };
+poner('puno', 1, -.27, 0, true); poner('puno', 1, -.09, Math.PI, true); poner('suelta', 1, .09, .7); poner('suelta', -1, .27, Math.PI - .4);
+console.log('mallas', (performance.now() - t0).toFixed(0), 'ms');
+window.ver = (x, y, z, tx = 0, ty = 0, tz = 0, f = 30) => { cam.position.set(x, y, z); cam.fov = f; cam.updateProjectionMatrix(); cam.lookAt(tx, ty, tz); R.render(s, cam); };
+ver(0, .12, .95); window.__listo = true;
+</script></body></html>
