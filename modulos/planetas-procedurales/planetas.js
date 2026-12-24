@@ -3508,8 +3508,7 @@ float chap(float X,float h,float c){
 }
 // Sombra del propio planeta: el rayo de sol pasa si su punto más bajo queda por encima del suelo
 float sombraP(float X,float h,float c){
-  if(c>=0.0)return 1.0;
-  return smoothstep(-0.5,1.1,sqrt(max(1.0-c*c,0.0))*(X+h)-X);
+  return smoothstep(-0.5,1.1,c>=0.0?h+0.5*c*c*X:sqrt(max(1.0-c*c,0.0))*(X+h)-X);
 }
 void main(){
   vec3 ro=vCam,rd=normalize(vP-vCam),L=normalize(vLuz);
