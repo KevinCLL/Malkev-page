@@ -155,16 +155,16 @@ class Horno {
 
   /** Percentiles de altura de un mapa de relieve pequeño, ponderados por la superficie real. */
   calibra(rt, oceano) {
-    const S = rt.width, gl = this.r.getContext(), N = S * S;
+    const S = rt.width, gl = this.r.getContext(), k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M;
     const val = new Float32Array(N * 6), peso = new Float32Array(N * 6);
-    const buf = this.flotante ? new Float32Array(N * 4) : new Uint8Array(N * 4);
+    const buf = this.flotante ? new Float32Array(S * S * 4) : new Uint8Array(S * S * 4);
     for (let f = 0; f < 6; f++) {
       this.r.setRenderTarget(rt, f);
       gl.readPixels(0, 0, S, S, gl.RGBA, this.flotante ? gl.FLOAT : gl.UNSIGNED_BYTE, buf);
       for (let i = 0; i < N; i++) {
-        const a = buf[i * 4 + 3];
+        const c = (i % M) * k, l = Math.floor(i / M) * k, a = buf[(l * S + c) * 4 + 3];
         val[f * N + i] = this.flotante ? a : (a / 255 - 0.5) * 3.2;
-        const x = ((i % S) + 0.5) / S * 2 - 1, y = (Math.floor(i / S) + 0.5) / S * 2 - 1;
+        const x = (c + 0.5) / S * 2 - 1, y = (l + 0.5) / S * 2 - 1;
         peso[f * N + i] = Math.pow(1 + x * x + y * y, -1.5);
       }
     }

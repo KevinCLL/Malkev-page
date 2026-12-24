@@ -50,6 +50,11 @@ window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0
       const dd = it.dist ?? (M ? Math.max(d, 2.35 * Math.max(...M.companeros.map((k) => k.distancia + k.escala))) : d);
       const e = p.encuadre?.();
       if (e && !it.dist) { const D = e.radio / Math.sin((it.fov ?? fov) * Math.PI / 360) * 1.12; cam.position.set(...c).setLength(D).add(e.centro); cam.lookAt(e.centro); } else { cam.position.set(...c).setLength(dd); cam.lookAt(0, 0, 0); }
+      let civ = null;
+      if (it.civ != null) {
+        const C = (window.CIV ??= await import('../../civilizaciones/civilizaciones.js'));
+        civ = C.createCivilization(it.seed, p.meta, { ...(it.civ === true ? {} : { nivel: it.civ, estado: 'viva' }), star: false }); civ.attach(p, { scene }); civ.setResolution(ch); civ.update(0);
+      }
       const th = performance.now();
       if (p.preparar) p.preparar(r, { cara: it.cara ?? cara, sincrono: true });
       it.horno = Math.round(performance.now() - th);

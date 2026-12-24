@@ -253,7 +253,7 @@ class Cuerpo {
         vertexShader: PANT_VERT, fragmentShader: SUPERFICIE_FRAG, defines: { ...defs },
         uniforms: {
           ...comunes, uRelieve: U(null), uColor: U(null), uNubes: U(null), uColMedio: U(cm),
-          uRel: U(new THREE.Vector4(v.bump, -9, 64, 0)), uForma: U(new THREE.Vector4(v.forma ?? 0, 0, 2, 0)),
+          uRel: U(new THREE.Vector4(v.bump, -9, 64, 0)), uNiveles: U(new THREE.Vector4(-1, 0, 1, -9)), uForma: U(new THREE.Vector4(v.forma ?? 0, 0, 2, 0)),
           uEmis: U(C3(v.emisor?.color ?? 0xff5a14)), uEmis2: U(caliente(v.emisor?.color ?? 0xff5a14)), uEmisP: U(new THREE.Vector2(v.emisor?.int ?? 1.6, v.emisor?.blanco ?? 1.2)),
           uCiuB: U(C3(v.ciudadB ?? 0xcfe0ff)), uMetal: U(V4(M?.a)), uMetal2: U(V4(M?.b)),
           uCloudRel: U(0), uNubS: U(new THREE.Vector2(v.nubes ? (v.nubes.sombra ?? 0.62) : 0, v.nubes?.alt ?? 0.01)),
@@ -377,6 +377,7 @@ class Cuerpo {
     const u = this.mat.uniforms;
     if (!u.uRel) return;
     u.uRel.value.y = niv.w; u.uRel.value.w = niv.y;
+    u.uNiveles.value.copy(niv);
     if (u.uForma) u.uForma.value.y = niv.y;
   }
 

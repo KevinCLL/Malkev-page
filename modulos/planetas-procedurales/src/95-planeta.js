@@ -38,7 +38,8 @@ function envuelveExterno(h) {
 /**
  * Genera un planeta completo a partir de una semilla.
  * opts: { radius=1, detail='alta'|'media'|'baja', lightDirection, lightColor, moons=true, resolucion,
- *         tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias=true }
+ *         tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias=true,
+ *         alcance=4.4 (en radios: hasta dónde pueden llegar lunas y compañeros) }
  */
 export function generatePlanet(seedIn, opts = {}) {
   const seed = normalizeSeed(seedIn);

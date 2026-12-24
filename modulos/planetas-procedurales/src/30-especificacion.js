@@ -37,13 +37,17 @@ function companionTipo(arng, tipo, gas) {
   return { tipo: arng.weighted(pool.map(([k, t]) => [k, t.peso ?? 1])), rel: 'libre' };
 }
 
+/** Alcance por defecto, en radios: nada de lo que acompaña al planeta (lunas, compañeros) se aleja más. */
+const ALCANCE = 4.4;
+
 function buildMultiple(modo, ctx) {
-  const { seed, tipo, gas, radioKm, masaTierras, arng, opts, nombre } = ctx;
+  const { seed, tipo, gas, radioKm, masaTierras, arng, opts, nombre, alcance } = ctx;
+  const apretado = modo === 'triple' && alcance < 9;
   const nComp = modo === 'roseta' || modo === 'triple' ? 2 : 1;
   const comps = [];
   for (let i = 0; i < nComp; i++) {
     const { tipo: ct, rel } = companionTipo(arng, tipo, gas);
-    const rr = modo === 'roseta' ? arng.range(0.82, 1.0) : modo === 'contacto' ? arng.range(0.5, 0.95) : i === 0 ? arng.range(0.4, 1.0) : arng.range(0.25, 0.7);
+    const rr = modo === 'roseta' ? arng.range(0.82, 1.0) : modo === 'contacto' ? arng.range(0.5, 0.95) : i === 0 ? arng.range(0.4, apretado ? 0.58 : 1.0) : arng.range(0.25, apretado ? 0.34 : 0.7);
     const cseed = `${seed}-${String.fromCharCode(98 + i)}`;
     const copts = { tipo: ct, radioKm: Math.round(radioKm * rr), lunas: 0, _companero: true, acopladoMarea: true, contexto: opts.contexto ?? null };
     if (Number.isFinite(opts.temperatura)) copts.temperatura = opts.temperatura;
@@ -64,6 +68,15 @@ function buildMultiple(modo, ctx) {
     geo = [{ distancia: d1, angulo: 0, orbita: 'interna' }, { distancia: d1 * arng.range(1.9, 2.4) + comps[1].escala, angulo: arng.range(0, Math.PI * 2), orbita: 'externa' }];
   } else {
     geo = [{ distancia: (1 + c0.escala) * arng.range(1.7, 3.0), angulo: 0, orbita: 'interna' }];
+  }
+  // Que quepa en el hueco disponible sin que los mundos se toquen
+  if (modo === 'triple') {
+    const s1 = c0.escala, s2 = comps[1].escala;
+    geo[1].distancia = Math.min(geo[1].distancia, Math.max(alcance - s2, (1 + s1) * 1.35 + s1 + s2 + 0.3));
+    geo[0].distancia = Math.min(geo[0].distancia, Math.max((1 + s1) * 1.35, geo[1].distancia - s1 - s2 - 0.3));
+  } else if (modo !== 'contacto') {
+    const s = Math.max(...comps.map((c) => c.escala));
+    for (const g of geo) g.distancia = Math.min(g.distancia, Math.max((1 + s) * 1.35, alcance - s));
   }
   comps.forEach((c, i) => Object.assign(c, geo[i]));
 
@@ -136,7 +149,7 @@ function moonSpec(rng, planetName, i, giant) {
 
 /**
  * Especificación de un planeta sin crear nada en GPU.
- * opts: { tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias }
+ * opts: { tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias, alcance=4.4 }
  */
 export function planetSpec(seedIn, opts = {}) {
   const seed = normalizeSeed(seedIn);
@@ -181,6 +194,7 @@ export function planetSpec(seedIn, opts = {}) {
   visual.rot0 = makeRng(seed, 'rot')() * Math.PI * 2;
 
   // Anomalías (flujo aleatorio propio)
+  const alcance = opts.alcance > 1.5 ? +opts.alcance : ALCANCE;
   const anomalias = [];
   let multiple = null;
   let loreVars = {};
@@ -192,7 +206,7 @@ export function planetSpec(seedIn, opts = {}) {
       const forzado = ['contacto', 'roseta', 'triple', 'binario'].includes(opts.multiple) ? opts.multiple : null;
       const modo = forzado ?? (opts.multiple === true ? arng.weighted([['binario', 5], ['triple', 3], ['roseta', 2], ['contacto', 2]]) : roll < 0.02 ? 'contacto' : roll < 0.04 ? 'roseta' : roll < 0.07 ? 'triple' : roll < 0.18 ? 'binario' : null);
       if (modo) {
-        multiple = buildMultiple(modo, { seed, tipo, gas, radioKm, masaTierras: masaRaw, arng, opts, nombre });
+        multiple = buildMultiple(modo, { seed, tipo, gas, radioKm, masaTierras: masaRaw, arng, opts, nombre, alcance });
         loreVars = multiple.vars;
         anomalias.push(anom(modo, loreVars));
         if (multiple.visual.puente) anomalias.push(anom('puente', loreVars));
@@ -203,7 +217,7 @@ export function planetSpec(seedIn, opts = {}) {
     const tailChance = tipo === 'jupiter_caliente' ? 0.6 : tipo === 'magma' ? 0.35 : tipo === 'volcanico' ? 0.12 : temperatura > 450 ? 0.2 : 0;
     if (arng.chance(tailChance)) {
       const tc = arng.pick([0xffb347, 0xff7fbf, 0x9fd8ff, visual.atm.color]);
-      visual.cola = { color: tc, longitud: arng.range(4, 9), cantidad: arng.int(1000, 1700) };
+      visual.cola = { color: tc, longitud: Math.min(arng.range(4, 9), Math.max(3.5, alcance)), cantidad: arng.int(1000, 1700) };
       anomalias.push(anom('cola'));
     }
     if (visual.anillos.length && arng.chance(0.06)) {
@@ -242,6 +256,11 @@ export function planetSpec(seedIn, opts = {}) {
   if (visual.forma) anomalias.push(anom('informe'));
   if (acopladoMarea) visual.spin = 0;
   if (multiple) nLunas = Math.min(nLunas, 2);
+  // Sitio para las lunas: por fuera de los anillos y de los compañeros, y dentro del alcance
+  let dist = visual.anillos.length ? Math.max(...visual.anillos.map((r) => r.outer)) + 0.35 : 1.75;
+  if (multiple) dist = Math.max(dist, ...multiple.visual.companeros.map((c) => c.distancia + c.escala)) + 0.9;
+  const hueco = alcance - dist;
+  nLunas = hueco < 0.12 ? 0 : Math.min(nLunas, Math.max(1, Math.floor(hueco / 0.30)));
   compat(visual);
 
   const lunas = [];
@@ -297,15 +316,17 @@ export function planetSpec(seedIn, opts = {}) {
     lunas: [], anillos: visual.anillos.length > 0, auroras: !!visual.auroras, tormentasElectricas: !!visual.rayos,
     anomalias, sistemaMultiple: multiple ? multiple.meta : null,
     etiquetas, lore: lore.join(' '), loreFrases: lore,
-    contexto: opts.contexto ?? null, civilizacion: opts.civilizacion ?? null,
+    contexto: opts.contexto ?? null,
+    // Un mundo ciudad ya trae sus luces: el módulo de civilizaciones pone lo demás (órbita, nombre, historia)
+    civilizacion: opts.civilizacion ?? (tipo === 'ciudad' ? { nivel: 4, nombre: null, superficiePropia: true } : null),
   };
   if (multiple) visual.multiple = multiple.visual;
 
   // Lunas: órbitas en radios del planeta (planeta = 1); con compañeros, por fuera de ellos
-  let dist = visual.anillos.length ? Math.max(...visual.anillos.map((r) => r.outer)) + 0.35 : 1.75;
-  if (multiple) dist = Math.max(dist, ...multiple.visual.companeros.map((c) => c.distancia + c.escala)) + 0.9;
-  visual.moons = lunas.map((m) => {
-    dist += vrng.range(0.45, 0.85) + m.radio * 2;
+  const base = dist, saltos = lunas.map((m) => (dist += vrng.range(0.45, 0.85) + m.radio * 2));
+  const prieto = saltos.length ? Math.min(1, (hueco - lunas[lunas.length - 1].radio) / (dist - base)) : 1;
+  visual.moons = lunas.map((m, i) => {
+    dist = base + (saltos[i] - base) * Math.max(0.1, prieto);
     m.distancia = +dist.toFixed(2);
     m.periodo = +(Math.pow(dist, 1.5) * vrng.range(9, 14)).toFixed(1); // segundos de animación por vuelta
     const mr = Math.round(radioKm * m.radio);
