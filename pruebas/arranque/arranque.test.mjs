@@ -25,7 +25,7 @@ async function arrancar(...args) {
     cierre.then((codigo) => { throw new Error(`se ha cerrado sin arrancar (código ${codigo}):\n${salida}`); }),
   ]);
   console.log(salida);
-  return { cuenta, cerrar: () => { p.send('cerrar'); return cierre; } };
+  return { cuenta, cerrar: () => { if (p.connected) p.send('cerrar'); return cierre; } };
 }
 
 /** Si alguien contesta en esa dirección y ese puerto. */
@@ -103,18 +103,21 @@ describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
     assert.equal((await pedir('/bitacora/avila-y-el-nandu')).status, 200);
   });
 
-  it('con Ctrl+C se cierra sola y tampoco deja nada', async () => {
-    await copia.cerrar();
-    const consola = abrirEnConsola([join(RAIZ, 'probar', 'arrancar.mjs'), '--sin-navegador', '--puerto', '4470', '--datos', DATOS]);
-    let lista = false;
-    for (let i = 0; i < 240 && !lista; i++) { lista = (await pedir('/api/salud').catch(() => null))?.ok; if (!lista) await esperar(500); }
-    assert.ok(lista, `no arranca:\n${consola.dicho.join('\n')}`);
-    const codigo = await consola.ctrlC();
-    assert.equal(codigo, 0, `no se cierra bien:\n${consola.dicho.join('\n')}`);
-    assert.equal(existsSync(join(DATOS, 'postgres', 'postmaster.pid')), false, 'PostgreSQL sigue en marcha');
-    await assert.rejects(pedir('/'), 'el puerto sigue ocupado');
-    copia = await arrancar();
-  });
+  for (const clic of process.platform === 'win32' ? [false, true] : [false]) {
+    it(`con Ctrl+C se cierra sola y tampoco deja nada${clic ? ', aunque alguien haya hecho clic dentro de su consola' : ''}`, async () => {
+      await copia.cerrar();
+      const consola = abrirEnConsola([join(RAIZ, 'probar', 'arrancar.mjs'), '--sin-navegador', '--puerto', '4470', '--datos', DATOS], { clic });
+      let lista = false;
+      for (let i = 0; i < 240 && !lista; i++) { lista = (await pedir('/api/salud').catch(() => null))?.ok; if (!lista) await esperar(500); }
+      assert.ok(lista, `no arranca:\n${consola.dicho.join('\n')}`);
+      const codigo = await consola.ctrlC(), dicho = consola.dicho.join('\n');
+      assert.equal(codigo, 0, `no se cierra bien:\n${dicho}`);
+      if (clic) assert.match(dicho, /^seleccionando [1-9]/m, 'el clic no ha tenido efecto, así que esto no prueba nada');
+      assert.equal(existsSync(join(DATOS, 'postgres', 'postmaster.pid')), false, 'PostgreSQL sigue en marcha');
+      await assert.rejects(pedir('/'), 'el puerto sigue ocupado');
+      copia = await arrancar();
+    });
+  }
 
   it('con --de-cero vuelve a estar como el primer día', async () => {
     await copia.cerrar();

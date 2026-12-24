@@ -107,6 +107,11 @@ Apunta cada fotograma que llega tarde, también los de unas centésimas de segun
 al final los agrupa por causa: la pieza que se entretuvo, una puerta, un sombreador nuevo, la tarjeta. «El paso tiembla» es
 cuánto varía lo que se avanza de un fotograma al siguiente andando en línea recta; por debajo del 5 % no se nota.
 
+De cada parón de más de 50 ms dice además qué función se llevó el tiempo y qué sombreadores se estrenaron en ese fotograma, con un
+`*` en los que se compilaron ahí mismo. Los parones «libres» son de la tarjeta: suele estar terminando de preparar un sombreador
+que se dibuja por primera vez, aunque se compilara antes. El perfil entero queda en un `.cpuprofile`, que se abre en Chrome
+(Rendimiento). Apuntarlo frena un poco la página; con `--sin-perfil` se mide sin él.
+
 ## Cuadros negros
 
 ```bash

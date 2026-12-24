@@ -66,13 +66,17 @@ export function piloto() {
   const enPuerta = (x, z) => (puertas ??= M().layout.doors.map((d) => ({ cx: d.x + d.width / 2, cz: d.z + d.depth / 2, x: d.width < d.depth ? d.width / 2 + 0.5 : 0.95, z: d.width < d.depth ? 0.95 : d.depth / 2 + 0.5 }))).some((d) => Math.abs(x - d.cx) <= d.x && Math.abs(z - d.cz) <= d.z);
   const libre = (x, z) => enPuerta(x, z) || (!window.__nave.hits(x, z) && !window.__nave.hits(x + 0.12, z) && !window.__nave.hits(x - 0.12, z) && !window.__nave.hits(x, z + 0.12) && !window.__nave.hits(x, z - 0.12));
   const recto = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 0.1); for (let i = 1; i <= n; i++) if (!libre(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false; return true; };
-  /** El camino más corto, o null. Va hasta el punto alcanzable más cercano al pedido. */
-  function camino(x0, z0, x1, z1) {
+  /** El camino más corto, o null. Va hasta el punto alcanzable más cercano al pedido. Lo busca a ratos cortos, para no salir en la medida. */
+  async function camino(x0, z0, x1, z1) {
+    let desde = performance.now(), rato = 3;
+    const cansa = () => performance.now() - desde > rato;
+    const respirar = async () => { await cadaCuadro(() => true); desde = performance.now(); rato = Math.max(3, (P.cuadros.at(-1)[0] - P.cuadros.at(-2)[0]) * 0.15); };
     const W = 280, H = 100, k = (i, j) => j * W + i, coste = new Float32Array(W * H).fill(Infinity), de = new Int32Array(W * H).fill(-1), visto = new Uint8Array(W * H), ok = new Int8Array(W * H).fill(-1);
     const cabe = (i, j) => { const q = k(i, j); if (ok[q] < 0) ok[q] = libre(i * PASO, j * PASO) ? 1 : 0; return ok[q] === 1; };
     const s = [Math.round(x0 / PASO), Math.round(z0 / PASO)], h = (i, j) => Math.hypot(i * PASO - x1, j * PASO - z1);
     const cola = [[h(...s), ...s]]; coste[k(...s)] = 0; let mejor = s, dm = h(...s);
     while (cola.length) {
+      if (cansa()) await respirar();
       let b = 0; for (let i = 1; i < cola.length; i++) if (cola[i][0] < cola[b][0]) b = i;
       const [, i, j] = cola.splice(b, 1)[0], q = k(i, j); if (visto[q]) continue; visto[q] = 1;
       const d = h(i, j); if (d < dm) { dm = d; mejor = [i, j]; } if (d < PASO * 0.8) break;
@@ -83,7 +87,7 @@ export function piloto() {
     }
     const l = []; for (let q = k(...mejor); q >= 0; q = de[q]) l.unshift([(q % W) * PASO, Math.floor(q / W) * PASO]);
     if (l.length < 2) return null;
-    const r = [l[0]]; let i = 0; while (i < l.length - 1) { let j = l.length - 1; while (j > i + 1 && !recto(l[i], l[j])) j--; r.push(l[j]); i = j; }
+    const r = [l[0]]; let i = 0; while (i < l.length - 1) { let j = l.length - 1; while (j > i + 1 && !recto(l[i], l[j])) { j--; if (cansa()) await respirar(); } r.push(l[j]); i = j; }
     return r;
   }
   P.camino = camino;
@@ -94,18 +98,20 @@ export function piloto() {
   const girar = (hacia, arriba, dt) => { const j = M().player, d = vuelta(hacia - j.yaw); vel += (Math.max(-2.6, Math.min(2.6, d * 5)) - vel) * Math.min(1, dt * 9); j.yaw += vel * dt; j.pitch += (arriba - j.pitch) * Math.min(1, dt * 2.5); return Math.abs(d); };
   /** Anda hasta ahí. Devuelve si ha llegado. */
   P.ir = async (x, z, { correr = false, tope = 120_000 } = {}) => {
-    const j = M().player; let ruta = camino(j.x, j.z, x, z), i = 1, t0 = performance.now(), previo = 0, quieto = 0, ux = j.x, uz = j.z, intentos = 0, llego = false, pulsada = 0;
+    const j = M().player; let ruta = await camino(j.x, j.z, x, z), i = 1, t0 = performance.now(), previo = 0, quieto = 0, ux = j.x, uz = j.z, intentos = 0, llego = false, pulsada = 0, buscando = false;
     if (!ruta) return false;
     if (correr) tecla('ShiftLeft');
     await cadaCuadro((t) => {
       const dt = previo ? Math.min(0.1, (t - previo) / 1000) : 0.016; previo = t;
+      if (!ruta) return true;
+      if (buscando) return;
       while (i < ruta.length - 1 && Math.hypot(ruta[i][0] - j.x, ruta[i][1] - j.z) < 0.45) i++;
       const fin = ruta[ruta.length - 1]; if (Math.hypot(fin[0] - j.x, fin[1] - j.z) < 0.35) { llego = true; return true; }
       if (performance.now() - t0 > tope) return true;
       const e = girar(Math.atan2(-(ruta[i][0] - j.x), -(ruta[i][1] - j.z)), Math.sin(t / 1700) * 0.12, dt), anda = e < 0.7;
       // cada tanto otra vez: si la ventana pierde el foco, la nave suelta las teclas
       if (anda !== !!pulsada || (anda && t - pulsada > 250)) { tecla('KeyW', anda); pulsada = anda ? t : 0; }
-      if (Math.hypot(j.x - ux, j.z - uz) > 0.15) { ux = j.x; uz = j.z; quieto = t; } else if (quieto && t - quieto > 2500) { quieto = t; if (++intentos > 3) return true; const r = camino(j.x, j.z, x, z); if (!r) return true; ruta = r; i = 1; } else quieto ||= t;
+      if (Math.hypot(j.x - ux, j.z - uz) > 0.15) { ux = j.x; uz = j.z; quieto = t; } else if (quieto && t - quieto > 2500) { quieto = t; if (++intentos > 3) return true; tecla('KeyW', false); pulsada = 0; buscando = true; camino(j.x, j.z, x, z).then((r) => { ruta = r; i = 1; buscando = false; }); } else quieto ||= t;
     });
     tecla('KeyW', false); if (correr) tecla('ShiftLeft', false);
     return llego;
