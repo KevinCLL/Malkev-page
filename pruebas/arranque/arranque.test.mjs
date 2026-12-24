@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
@@ -25,6 +26,13 @@ async function arrancar(...args) {
   return { cuenta, cerrar: () => { p.send('cerrar'); return cierre; } };
 }
 
+/** Si alguien contesta en esa dirección y ese puerto. */
+const contesta = (host, port) => new Promise((bien) => {
+  const s = connect({ host, port, timeout: 5000 });
+  const acabar = (si) => { s.destroy(); bien(si); };
+  s.on('connect', () => acabar(true)).on('error', () => acabar(false)).on('timeout', () => acabar(false));
+});
+
 const pedir = (ruta, opciones) => fetch(SITIO + ruta, { redirect: 'manual', signal: AbortSignal.timeout(15_000), ...opciones });
 
 describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
@@ -40,6 +48,15 @@ describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
       assert.equal((await pedir(ruta)).status, 200, ruta);
     }
     assert.equal((await (await pedir('/api/salud')).json()).catalogo, 'ok');
+  });
+
+  it('solo se ve desde este ordenador', async (t) => {
+    const { puertos } = copia.cuenta;
+    assert.equal(puertos.length, 4, 'web con su proxy, catálogo y PostgreSQL');
+    for (const puerto of puertos) assert.equal(await contesta('127.0.0.1', puerto), true, `nadie en el puerto ${puerto}`);
+    const enLaRed = Object.values(networkInterfaces()).flat().filter((i) => !i.internal && i.family === 'IPv4').map((i) => i.address);
+    if (!enLaRed.length) return t.skip('este ordenador no está en ninguna red');
+    for (const ip of enLaRed) for (const puerto of puertos) assert.equal(await contesta(ip, puerto), false, `${ip}:${puerto} se ve desde la red`);
   });
 
   it('trae la bitácora, la colección y las Kallax', async () => {

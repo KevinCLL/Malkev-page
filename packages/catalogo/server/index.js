@@ -98,7 +98,11 @@ if (isMain(import.meta.url)) {
     }
   }
   const app = await createApp({ dev: DEV })
-  const server = app.listen(PORT, () => console.log(`Catálogo de Malkevnia en http://localhost:${PORT}  (panel: /admin, API: /api/v1)`))
+  // Sin HOST escucha en todas las direcciones, que es lo que necesita dentro de un contenedor.
+  const server = app.listen(PORT, process.env.HOST || undefined, (err) => {
+    if (err) throw err // p. ej. el puerto ya está ocupado
+    console.log(`Catálogo de Malkevnia en http://localhost:${PORT}  (panel: /admin, API: /api/v1)`)
+  })
   const stop = () => server.close(() => pool.end().then(() => process.exit(0)))
   process.on('SIGTERM', stop)
   process.on('SIGINT', stop)

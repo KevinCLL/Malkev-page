@@ -119,18 +119,18 @@ async function instalar(carpeta) {
   writeFileSync(selloDe(carpeta), huellaDe(carpeta));
 }
 
-function masReciente(ruta) {
+/** Nombre, tamaño y fecha de cada fichero: basta para saber si ha cambiado algo, también si se ha quitado. */
+function ficheros(ruta) {
   const st = statSync(ruta);
-  if (!st.isDirectory()) return st.mtimeMs;
-  return Math.max(st.mtimeMs, ...readdirSync(ruta).map((f) => masReciente(join(ruta, f))));
+  return st.isDirectory() ? readdirSync(ruta).map((f) => ficheros(join(ruta, f))).join('') : `${ruta} ${st.size} ${st.mtimeMs}\n`;
 }
-/** `npm run build`, solo si se ha tocado algo desde la última vez. */
+/** `npm run build`, solo si ha cambiado algo desde la última vez. */
 async function construir(carpeta, fuentes) {
   const sello = join(carpeta, 'dist', '.probar');
-  const cambios = Math.max(...fuentes.map((f) => masReciente(join(carpeta, f))));
-  if (existsSync(sello) && statSync(sello).mtimeMs > cambios) return;
+  const estado = () => createHash('sha256').update(fuentes.map((f) => ficheros(join(carpeta, f))).join('')).digest('hex');
+  if (existsSync(sello) && readFileSync(sello, 'utf8') === estado()) return;
   await npm(`construir-${relative(RAIZ, carpeta).replace(/\W+/g, '-')}`, 'run build', carpeta);
-  writeFileSync(sello, '');
+  writeFileSync(sello, estado()); // después de construir: la propia build deja las imágenes en public/
 }
 
 let postgres = null; // { pg_ctl, carpeta } mientras esté en marcha
@@ -230,7 +230,8 @@ async function arrancar() {
 
   const url = await paso('Base de datos', baseDeDatos);
   const [puertoWeb, puertoCatalogo] = [await puertoLibre(), await puertoLibre()];
-  const entorno = { ...process.env, NODE_ENV: 'production', TZ: 'Europe/Madrid' };
+  // Todo escucha solo en este ordenador: la contraseña del capitán está a la vista de cualquiera en este fichero.
+  const entorno = { ...process.env, NODE_ENV: 'production', TZ: 'Europe/Madrid', HOST: '127.0.0.1' };
   const entornoCatalogo = {
     ...entorno, DATABASE_URL: url, PORT: puertoCatalogo, UPLOADS_DIR: join(DATOS, 'subidas'),
     ADMIN_USER: CAPITAN.usuario, ADMIN_PASSWORD: CAPITAN.clave,
@@ -248,7 +249,7 @@ async function arrancar() {
     const [web, catalogo] = [`http://127.0.0.1:${puertoWeb}`, `http://127.0.0.1:${puertoCatalogo}`];
     servidor('catalogo', ['server/index.js'], CATALOGO, entornoCatalogo);
     servidor('web', ['dist/server/entry.mjs'], WEB, {
-      ...entorno, HOST: '127.0.0.1', PORT: puertoWeb, DATABASE_URL: '', CATALOGO_API_URL: `${catalogo}/api/v1`,
+      ...entorno, PORT: puertoWeb, DATABASE_URL: '', CATALOGO_API_URL: `${catalogo}/api/v1`,
     });
     await Promise.all([hastaQueResponda(`${catalogo}/api/v1`), hastaQueResponda(`${web}/api/salud`)]);
     // Delante, el mismo reparto que hará el Caddy del servidor (ver web/DESPLIEGUE.md).
@@ -268,7 +269,8 @@ async function arrancar() {
   Lo que escribas se guarda en ${DATOS}
   Para cerrarla, pulsa Ctrl+C.
 `);
-  process.send?.({ sitio, ...CAPITAN });
+  const puertos = [puerto, puertoWeb, puertoCatalogo, ...(postgres ? [Number(new URL(url).port)] : [])];
+  process.send?.({ sitio, puertos, ...CAPITAN });
   abrirNavegador(sitio);
 }
 
