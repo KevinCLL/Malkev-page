@@ -89,7 +89,7 @@ vec3 solAlto(float mu){ return exp(-BX*.46*masa(max(mu + .035, 0.)))*smoothstep(
 
 const FRAG = /* glsl */`
 precision highp float;
-uniform sampler2D tN, tG, tD; uniform vec3 uS, uC, uE1, uE2, uE3, uSol; uniform vec4 uMapa; uniform float uD, uGiro, uT, uLuz; varying vec3 vD;
+uniform sampler2D tN, tG, tD; uniform vec3 uS, uC, uE1, uE2, uE3, uSol; uniform vec4 uMapa; uniform float uD, uGiro, uT, uLuz, uVer; varying vec3 vD;
 #define PI 3.14159265
 ${GLSL_ATMOSFERA}
 float azar1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
@@ -105,7 +105,7 @@ void main(){
   float mie = .0596831*(1. - .62*.62)/pow(1. + .62*.62 - 1.24*cosf, 1.5)*4.;
   // coordenadas de mapa también fuera del limbo, para que las derivadas de la textura no salten en el borde
   vec2 ll = lonlat(n), uv = aUV(ll);
-  vec4 N = texture2D(tN, uv), G = texture2D(tG, uv);
+  vec4 N = texture2D(tN, uv)*uVer, G = mix(vec4(.22, 0., .5, .45), texture2D(tG, uv), uVer);   // sin hornear: océano limpio; las nubes y las islas aparecen después
   vec2 k = ll*vec2(1., 1.02); vec4 D1 = texture2D(tD, k*7.), D2 = texture2D(tD, k*31. + .37);
   float det = D1.r*.55 + D2.r*.45;
   if (toca) {
@@ -113,7 +113,7 @@ void main(){
     // hacia el sol: pendiente de las nubes y sombra que arrojan
     vec3 st = normalize(uS - n*mu); float lejos = .0016*sqrt(max(1. - mu*mu, 0.))/max(mu, .075);
     vec2 u1 = aUV(lonlat(normalize(n + st*.0011))), u2 = aUV(lonlat(normalize(n + st*lejos*.5))), u3 = aUV(lonlat(normalize(n + st*lejos)));
-    float m1 = texture2D(tN, u1).r, m2 = texture2D(tN, u2).r, m3 = texture2D(tN, u3).r;
+    float m1 = texture2D(tN, u1).r*uVer, m2 = texture2D(tN, u2).r*uVer, m3 = texture2D(tN, u3).r*uVer;
     float det2 = texture2D(tD, k*31. + .37 + (u1 - uv)*30.).r;
     float som = clamp(max(cubre(m2, .52), cubre(m3, .52)*.85), 0., 1.);
     float pend = (N.r - m1)*3.0 + (det - (D1.r*.55 + det2*.45))*.42;
@@ -169,12 +169,13 @@ export function crearPlaneta(renderer, scene, { calidad = 'alta', sunDir, sol = 
   const W = lado || (calidad === 'alta' ? 4096 : calidad === 'media' ? 3072 : 2048), H = Math.round(W * (FRANJA.f1 - FRANJA.f0) / (FRANJA.l1 - FRANJA.l0) / 4) * 4;
   const mapas = compartido(renderer, 'thalassa-' + W, () => {
     const rt = (w, h, wrap) => { const t = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, wrapS: wrap, wrapT: wrap === THREE.RepeatWrapping ? wrap : THREE.ClampToEdgeWrapping }); t.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
-    const m = { N: rt(W, H, THREE.MirroredRepeatWrapping), G: rt(W / 2, H / 2, THREE.MirroredRepeatWrapping), D: rt(1024, 1024, THREE.RepeatWrapping), vivo: true };
+    const m = { N: rt(W, H, THREE.MirroredRepeatWrapping), G: rt(W / 2, H / 2, THREE.MirroredRepeatWrapping), D: rt(1024, 1024, THREE.RepeatWrapping), vivo: true, avance: 0 };
     const mat = (f, w, h) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT_PLANO, fragmentShader: RUIDO + PUNTO + f, uniforms: { uR: { value: horno.ruido }, uTam: { value: new THREE.Vector2(w, h) }, uMapa: { value: new THREE.Vector4(FRANJA.l0, FRANJA.l1, FRANJA.f0, FRANJA.f1) } } });
     m.listo = (async () => {
-      for (const [t, f, ts] of [[m.D, GLSL_DETALLE, 512], [m.G, GLSL_SUELO, 512], [m.N, GLSL_NUBES, calidad === 'alta' ? 512 : 384]]) { const M = mat(f, t.width, t.height); const ok = await horno.cocer(t, M, { tesela: ts, vivo: () => m.vivo }); M.dispose(); if (!ok) return false; }
+      for (const [t, f, ts, a, b] of [[m.D, GLSL_DETALLE, 512, 0, 0.05], [m.G, GLSL_SUELO, 512, 0.05, 0.30], [m.N, GLSL_NUBES, calidad === 'alta' ? 512 : 384, 0.30, 1]]) { const M = mat(f, t.width, t.height); const ok = await horno.cocer(t, M, { tesela: ts, vivo: () => m.vivo, avance: k => { m.avance = a + (b - a) * k; } }); M.dispose(); if (!ok) return false; }
       return true;
     })();
+    m.listo.then(ok => { m.completo = ok; });
     m.dispose = () => { m.vivo = false; m.N.dispose(); m.G.dispose(); m.D.dispose(); };
     return m;
   });
@@ -187,19 +188,19 @@ export function crearPlaneta(renderer, scene, { calidad = 'alta', sunDir, sol = 
     vertexShader: 'varying vec3 vD; void main(){ vec4 w = modelMatrix*vec4(position, 0.); vD = w.xyz; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position, 1.); }', fragmentShader: FRAG,
     side: THREE.BackSide, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
     uniforms: { tN: { value: mapas.N.texture }, tG: { value: mapas.G.texture }, tD: { value: mapas.D.texture }, uS: { value: sunDir.clone().normalize() }, uC: { value: C }, uE1: { value: E1 }, uE2: { value: E2 }, uE3: { value: E3 },
-      uSol: { value: sol.clone() }, uMapa: { value: new THREE.Vector4(FRANJA.l0, FRANJA.l1, FRANJA.f0, FRANJA.f1) }, uD: { value: D }, uGiro: { value: 0 }, uT: { value: 0 }, uLuz: { value: 1 } },
+      uSol: { value: sol.clone() }, uMapa: { value: new THREE.Vector4(FRANJA.l0, FRANJA.l1, FRANJA.f0, FRANJA.f1) }, uD: { value: D }, uGiro: { value: 0 }, uT: { value: 0 }, uLuz: { value: 1 }, uVer: { value: mapas.completo ? 1 : 0 } },
   });
   const object = new THREE.Mesh(g, mat); object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), C); object.frustumCulled = false; object.name = 'thalassa'; object.renderOrder = -5; scene.add(object);
   const v = new THREE.Vector3(), rad = THREE.MathUtils.degToRad(giro);
   return {
-    object, radius: 1, dir: C, radioAngular, mapas, listo: mapas.listo,
+    object, radius: 1, dir: C, radioAngular, mapas, listo: mapas.listo, get avance() { return mapas.avance; },
     info: { nombre: 'Thalassa', tipo: 'Mundo oceánico', estrella: { nombre: 'Anfitrite', color: 0xfff2e2 }, lunas: ['Ápside'] },
     /** Cuánta luz manda el planeta desde la dirección `d` (0 noche o cielo, 1 día pleno): para la adaptación del ojo. */
     luzHacia(d) {
       const b = d.dot(C) * D, r2 = D * D - b * b; if (b <= 0 || r2 > 1.02) return 0;
       v.copy(d).multiplyScalar(b - Math.sqrt(Math.max(0, 1 - r2))).addScaledVector(C, -D).normalize(); return Math.min(1, Math.max(0, v.dot(mat.uniforms.uS.value) * 1.9 + 0.04));
     },
-    update(dt, t) { mat.uniforms.uGiro.value = t * rad; mat.uniforms.uT.value = t % 3600; },
+    update(dt, t) { if (mapas.completo && mat.uniforms.uVer.value < 1) mat.uniforms.uVer.value = Math.min(1, mat.uniforms.uVer.value + dt / 2.4); mat.uniforms.uGiro.value = t * rad; mat.uniforms.uT.value = t % 3600; },
     dispose() { scene.remove(object); g.dispose(); mat.dispose(); },
   };
 }

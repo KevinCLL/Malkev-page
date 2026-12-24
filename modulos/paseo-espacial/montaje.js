@@ -75,7 +75,7 @@ export default async function montar(M) {
         // La capa unificada hace el fundido, para la nave, pone el ambiente y nos devuelve a la esclusa.
         // El botón «⟵ Volver a la nave» y Esc los pone el HUD del traje (regreso por la esclusa).
         await M.modos.entrar('paseo', {
-          ambiente: 'paseo', lienzo: true, botonSalir: false, salirConEsc: false, botones: [],
+          ambiente: 'paseo', lienzo: true, botonSalir: false, salirConEsc: false,
           crear: ({ canvas, contenedor, salir, calidad: q, audio }) =>
             crearModo({ container: contenedor, canvas, calidad: q || calidad(), audio: audio || M.audio, layout, onReturn: r => salir(r) }),
         });

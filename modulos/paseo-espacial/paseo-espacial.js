@@ -71,10 +71,11 @@ class Paseo {
       opts: { sunDir: opts.sunDir || SUN_DIR, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
     this.eva.teleport(h.inside.clone(), h.center.clone());
-    this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad } });
+    this.listo = false;
+    this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad, listo: () => this.listo } });
     this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch: !!this.eva.input?.touch } });
     this.audio = createAudio({ context: opts.audio?.context, destination: opts.audio?.destination, opts: {} });
-    this.ready = this.env.ready.catch(() => false);
+    this.ready = this.env.ready.catch(() => false).then(v => { this.listo = true; return v; });
 
     // ---------- avisos entre piezas
     const offs = this._offs = [];
@@ -180,7 +181,8 @@ export function dispose() { actual?.dispose(); actual = null; }
 
 /**
  * Mirador: la nave vista desde fuera, sin traje (pantalla de título, cinemáticas, «ver el exterior»).
- * crearMirador(renderer, scene, camera, { layout, calidad, planeta, interactivo }) → { ready, update(dt), setInteractivo(b), dispose() }
+ * crearMirador(renderer, scene, camera, { layout, calidad, planeta, interactivo, encuadre }) → { ready, update(dt), setInteractivo(b), setEncuadre(x, y), dispose() }
+ * encuadre [x, y]: hacia dónde se aparta la nave del centro de la pantalla (−1…1), para dejar sitio a un panel.
  * Sin interacción, la cámara orbita despacio alrededor de la nave; con `interactivo` se maneja con el ratón o el dedo.
  */
 export function crearMirador(renderer, scene, camera, opts = {}) {
@@ -198,7 +200,7 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion });
   const c = hull.bounds.getCenter(new THREE.Vector3());
   const L = hull.dims?.L || layout.ship.width;
-  let t = opts.t0 ?? 0, controls = null, disposed = false;
+  let t = opts.t0 ?? 0, controls = null, disposed = false; const enc = { x: opts.encuadre?.[0] || 0, y: opts.encuadre?.[1] || 0, mx: opts.encuadre?.[0] || 0, my: opts.encuadre?.[1] || 0 };
   function setInteractivo(b) {
     if (b && !controls) {
       controls = new OrbitControls(camera, renderer.domElement);
@@ -212,15 +214,17 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
     hull, env, ready: env.ready.catch(() => false),
     get interactivo() { return !!controls; },
     setInteractivo,
+    setEncuadre(x = 0, y = 0) { enc.mx = x; enc.my = y; },
     update(dt = 1 / 60) {
       if (disposed) return;
       dt = Math.min(Math.max(dt, 0), 0.05); t += dt;
       if (controls) controls.update();
       else {
-        const a = 2.2 + t * 0.045, R = L * (1.05 + 0.18 * Math.sin(t * 0.07)), y = 14 + 12 * Math.sin(t * 0.05 + 1);
+        const a = 2.2 + t * 0.045, ale = Math.max(1, 0.95 / camera.aspect), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
         camera.position.set(c.x + Math.cos(a) * R, c.y + y, c.z + Math.sin(a) * R);
         camera.lookAt(c.x + Math.cos(t * 0.03) * 6, c.y - 2, c.z);
       }
+      { const k = 1 - Math.exp(-dt * 2.2); enc.x += (enc.mx - enc.x) * k; enc.y += (enc.my - enc.y) * k; const f = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); camera.rotateY(Math.atan(f * camera.aspect * enc.x)); camera.rotateX(-Math.atan(f * enc.y)); }
       hull.update?.(dt, t, camera);
       env.update(dt, t);
       if (opts.render !== false) env.render();

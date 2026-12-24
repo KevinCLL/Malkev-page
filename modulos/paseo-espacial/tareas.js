@@ -442,6 +442,8 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
   // ---------- fases ----------
   function hito(nombre, cuando, fn) { if (ciclo.t >= cuando && !ciclo.hitos.has(nombre)) { ciclo.hitos.add(nombre); fn(); } }
   function actualizarCiclo(dt) {
+    // la compuerta no se abre hasta que el cielo y el planeta estén listos: la esclusa aguanta con las bombas en marcha
+    if (ciclo.tipo === 'salida' && ciclo.t < T.despres && ciclo.t + dt >= T.despres && opts.listo && !opts.listo()) dt = 0;
     ciclo.t += dt; const t = ciclo.t;
     if (ciclo.tipo === 'salida') {
       const x = t / T.despres;

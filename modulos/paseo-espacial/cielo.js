@@ -169,16 +169,16 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
   const group = new THREE.Group(); group.name = 'cielo'; const baja = calidad === 'baja';
   const horno = compartido(renderer, 'horno', () => crearHorno(renderer));
   const L = lado || (calidad === 'alta' ? 1024 : calidad === 'media' ? 768 : 512);
-  const mapa = compartido(renderer, 'cielo-' + L, () => { const h = { vivo: true }; Object.assign(h, hornearCielo(renderer, horno, L, () => h.vivo)); h.dispose = () => { h.vivo = false; h.rt.dispose(); }; return h; });
-  const uLuz = { value: 1 }, uT = { value: 0 }, uPx = { value: renderer.getPixelRatio() };
+  const mapa = compartido(renderer, 'cielo-' + L, () => { const h = { vivo: true, avance: 0 }; Object.assign(h, hornearCielo(renderer, horno, L, () => h.vivo, k => { h.avance = k; })); h.listo.then(ok => { h.completo = ok; }); h.dispose = () => { h.vivo = false; h.rt.dispose(); }; return h; });
+  const uLuz = { value: 1 }, uVer = { value: mapa.completo ? 1 : 0 }, uT = { value: 0 }, uPx = { value: renderer.getPixelRatio() };
 
   // bóveda
   const gB = new THREE.SphereGeometry(1000, 32, 16);
   const mB = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz },
+    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz, uVer },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-    fragmentShader: `uniform samplerCube tC; uniform float uLuz; varying vec3 vD;
-      void main(){ vec3 c = textureCube(tC, normalize(vD)).rgb; c *= c; c *= uLuz;
+    fragmentShader: `uniform samplerCube tC; uniform float uLuz, uVer; varying vec3 vD;
+      void main(){ vec3 c = textureCube(tC, normalize(vD)).rgb; c *= c; c *= uLuz*uVer;
         c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)*.0016; gl_FragColor = vec4(max(c, 0.), 1.);${SALIDA} }`,
   });
   const boveda = new THREE.Mesh(gB, mB); boveda.renderOrder = -10; boveda.frustumCulled = false; group.add(boveda);
@@ -227,9 +227,11 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
 
   scene.add(group);
   return {
-    object: group, luna, dirLuna: dirL, sol: disco, listo: mapa.listo, ruido: horno.ruido, horno,
+    object: group, luna, dirLuna: dirL, sol: disco, listo: mapa.listo, get avance() { return mapa.avance; }, ruido: horno.ruido, horno,
     setLuz(k) { uLuz.value = k; }, get luz() { return uLuz.value; },
-    update(t, cam) { uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900); if (cam) group.position.copy(cam.position); },
+    /** Mientras se hornea solo hay estrellas; la Vía Láctea y las nebulosas aparecen poco a poco cuando están enteras. */
+    update(t, cam) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
+      uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900); if (cam) group.position.copy(cam.position); },
     dispose() { scene.remove(group); for (const x of [gB, mB, gE, mE, gS, mS, gL, mL]) x.dispose(); },
   };
 }

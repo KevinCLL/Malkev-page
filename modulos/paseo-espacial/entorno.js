@@ -201,6 +201,8 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   return {
     ready, bgScene, skyScene, bgCamera, sun, hemi, sunDir, composer, bloom,
     get planetInfo() { return planetInfo; },
+    /** Cuánto falta de hornear (0–1), para una barra de carga. */
+    get avance() { return planet && planet.avance !== undefined ? sky.avance * 0.35 + planet.avance * 0.65 : sky.avance; },
     /** extra.dentro: la cámara está en la esclusa (el ojo se adapta a las luces de la sala). extra.visor (0–1): el visor se oscurece con el arco de soldar. */
     update(dt, tt, extra = {}) {
       t = tt ?? (t + dt);
