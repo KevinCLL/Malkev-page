@@ -1,0 +1,27 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banco · modo paseo</title>
+<style>html,body{margin:0;height:100%;background:#05030c;overflow:hidden}#caja{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body>
+<div id="caja"><canvas id="c"></canvas></div>
+<script type="module">
+// El paseo tal como lo abre la nave (crearModo), con el tiempo a mano. ?base=/ruta/al/modulo/ &calidad=
+import * as THREE from 'three';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+const Q = new URLSearchParams(location.search); window.THREE = THREE; window.reg = [];
+const br = UnrealBloomPass.prototype.render; UnrealBloomPass.prototype.render = function (r, w, rb, ...a) { if (window.__hdr) window.__hdr(r, rb); return br.call(this, r, w, rb, ...a); };
+const base = Q.get('base') || '/nave-17/modulos/paseo-espacial/', M = await import(base + 'montaje.js');
+window.ir = async () => { const t0 = performance.now(); window.modo = M.crearModo({ container: document.getElementById('caja'), canvas: document.getElementById('c'), calidad: Q.get('calidad') || 'alta', audio: null, onReturn: r => reg.push('REGRESO ' + JSON.stringify(r)) }); window.p = modo.paseo; const t1 = performance.now(); await p.compilado; const t2 = performance.now(); return { crear: Math.round(t1 - t0), compilar: Math.round(t2 - t1) }; };
+const tecla = window.tecla = (c, b) => dispatchEvent(new KeyboardEvent(b ? 'keydown' : 'keyup', { code: c, bubbles: true }));
+window.V = (x, y, z) => new THREE.Vector3(x, y, z);
+/** Avanza sin pintar y pinta el último. */
+window.sim = (seg, teclas = [], hz = 60) => { teclas.forEach(k => tecla(k, true)); const n = Math.round(seg * hz); p.opts.render = false; for (let i = 0; i < n; i++) p.update(1 / hz); teclas.forEach(k => tecla(k, false)); p.opts.render = true; return st(); };
+window.foto = (n = 1) => { for (let i = 0; i < n; i++) p.update(1 / 600); };
+window.st = () => { const s = p.eva.state; return `${p.tasks.phase} · pos ${s.position.toArray().map(v => v.toFixed(2))} · ${p.tasks.list.map(x => x.id + ':' + x.estado).join(' ')}`; };
+window.pon = (pos, mirar) => { p.eva.teleport(pos.clone(), mirar.clone()); sim(0.3); };
+window.vuela = (dest, max = 40, radio = 0.5) => { const s = p.eva.state, d = new THREE.Vector3(); let n = 0; p.opts.render = false; while (n < max * 60) { d.subVectors(dest, s.position); const L = d.length(); if (L < radio) break; p.eva.lookAt(dest); tecla('KeyW', s.speed < Math.min(3, L * 0.6)); tecla('KeyX', s.speed > Math.min(3.4, L * 0.75)); p.update(1 / 60); n++; } tecla('KeyW', false); p.opts.render = true; sim(1.5, ['KeyX']); return (n / 60).toFixed(1) + ' s'; };
+/** Destino HDR que entra en el resplandor: máximo, dónde, NaN, infinitos, por encima de 12 y negativos. */
+window.pico = (quieto = false) => { let q; window.__hdr = (r, rt) => { const W = rt.width, H = rt.height, buf = new Uint16Array(W * H * 4), hf = THREE.DataUtils.fromHalfFloat, lim = THREE.DataUtils.toHalfFloat(12); r.readRenderTargetPixels(rt, 0, 0, W, H, buf); let m = 0, k = 0, nan = 0, inf = 0, s = 0, neg = 0, kn = -1, kg = -1;
+    for (let i = 0; i < W * H; i++) { let alto = 0; for (let c = 0; c < 3; c++) { const u = buf[i * 4 + c]; if ((u & 0x7c00) === 0x7c00) { if (u & 0x3ff) nan++; else inf++; kn = i; continue; } if (u > 0x9000 && u < 0xfc00) { neg++; kg = i; } if (u < 0x8000 && u > alto) alto = u; } if (alto > lim) s++; if (alto > m) { m = alto; k = i; } }
+    q = { max: +hf(m).toFixed(1), x: k % W, y: H - 1 - Math.floor(k / W), nan, inf, sobre: s, neg, ...(kn >= 0 ? { malo: [kn % W, H - 1 - Math.floor(kn / W)] } : {}), ...(kg >= 0 ? { negEn: [kg % W, H - 1 - Math.floor(kg / W)] } : {}), W, H }; }; if (quieto) p.env.render(); else p.update(1 / 600); window.__hdr = null; return q; };
+window.sinHud = (b = true) => { const r = document.querySelector('.pe-root'); if (r) r.style.opacity = b ? 0 : 1; };
+window.__pagina = true; if (!Q.has('manual')) { console.log(JSON.stringify(await window.ir())); await p.ready; window.__listo = true; }
+</script></body></html>

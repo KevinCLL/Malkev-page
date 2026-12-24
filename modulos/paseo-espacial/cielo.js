@@ -7,33 +7,44 @@ import { compilarSinParar } from './ritmo.js';
 // ============================================================ ruido en textura 3D (R, G, B: ruido de valor; A: celdas de Worley invertidas)
 const NR = 64;
 function azar(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function texturaRuido() {
+let datosRuido = null;   // se calculan una vez por página; cada renderer solo los sube a su textura
+function calculaRuido() {
   const r = azar(20261223), n = NR, d = new Uint16Array(n * n * n * 4), hf = THREE.DataUtils.toHalfFloat;
   const tabla = new Uint16Array(1024); for (let i = 0; i < 1024; i++) tabla[i] = hf(i / 1023);
   const C = 9, cel = new Float32Array(C * C * C * 3); for (let i = 0; i < cel.length; i++) cel[i] = r();
-  for (let z = 0, o = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
-    d[o] = tabla[(r() * 1024) | 0]; d[o + 1] = tabla[(r() * 1024) | 0]; d[o + 2] = tabla[(r() * 1024) | 0];
-    const px = x / n * C, py = y / n * C, pz = z / n * C, ix = px | 0, iy = py | 0, iz = pz | 0; let m = 9;
-    for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
-      const k = (((iz + c + C) % C) * C + ((iy + b + C) % C)) * C + ((ix + a + C) % C), dx = ix + a + cel[k * 3] - px, dy = iy + b + cel[k * 3 + 1] - py, dz = iz + c + cel[k * 3 + 2] - pz, e = dx * dx + dy * dy + dz * dz;
-      if (e < m) m = e;
+  for (let o = 0; o < d.length; o += 4) { d[o] = tabla[(r() * 1024) | 0]; d[o + 1] = tabla[(r() * 1024) | 0]; d[o + 2] = tabla[(r() * 1024) | 0]; }
+  // Worley por celdas: los 27 puntos vecinos se juntan una vez por celda y no una por vóxel
+  const X = new Float64Array(27), Y = new Float64Array(27), Z = new Float64Array(27), yz = new Float64Array(27), ini = i => Math.ceil(i * n / C);
+  for (let iz = 0; iz < C; iz++) for (let iy = 0; iy < C; iy++) for (let ix = 0; ix < C; ix++) {
+    let j = 0;
+    for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++, j++) { const k = ((((iz + c + C) % C) * C + ((iy + b + C) % C)) * C + ((ix + a + C) % C)) * 3; X[j] = ix + a + cel[k]; Y[j] = iy + b + cel[k + 1]; Z[j] = iz + c + cel[k + 2]; }
+    for (let z = ini(iz); z < ini(iz + 1); z++) for (let y = ini(iy); y < ini(iy + 1); y++) {
+      const py = y / n * C, pz = z / n * C; for (j = 0; j < 27; j++) { const dy = Y[j] - py, dz = Z[j] - pz; yz[j] = dy * dy + dz * dz; }
+      for (let x = ini(ix); x < ini(ix + 1); x++) {
+        const px = x / n * C, d0 = X[13] - px; let m = d0 * d0 + yz[13]; for (j = 0; j < 27; j++) if (yz[j] < m) { const dx = X[j] - px, e = dx * dx + yz[j]; if (e < m) m = e; }
+        d[((z * n + y) * n + x) * 4 + 3] = tabla[Math.max(0, Math.min(1023, ((1 - Math.sqrt(m)) * 1023) | 0))];
+      }
     }
-    d[o + 3] = tabla[Math.max(0, Math.min(1023, ((1 - Math.sqrt(m)) * 1023) | 0))];
   }
-  const t = new THREE.Data3DTexture(d, n, n, n);
+  return d;
+}
+function texturaRuido() {
+  const n = NR, t = new THREE.Data3DTexture(datosRuido ||= calculaRuido(), n, n, n);
   t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 4; t.needsUpdate = true;
   return t;
 }
 
+// `uCero` vale siempre 0. Un bucle que empieza en él no se puede desplegar, y Direct3D (Windows) tarda segundos en compilar los que despliega.
+// Dentro de un bucle así las texturas se leen con textureLod; esta no tiene más niveles, y el resultado es el mismo.
 export const RUIDO = /* glsl */`
 precision highp sampler3D;
-uniform sampler3D uR;
-vec4 R4(vec3 p){ vec3 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return texture(uR, (i + f + .5)/${NR}.); }
+uniform sampler3D uR; uniform int uCero;
+vec4 R4(vec3 p){ vec3 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return textureLod(uR, (i + f + .5)/${NR}., 0.); }
 float R1(vec3 p){ return R4(p).x; }
-float celdas(vec3 p){ return texture(uR, p/9.).a; }
+float celdas(vec3 p){ return textureLod(uR, p/9., 0.).a; }
 const mat3 MR = mat3(.00,.80,.60, -.80,.36,-.48, -.60,-.48,.64);
-float fbm(vec3 p, int n){ float s = 0., a = .5, t = 0.; for (int i = 0; i < n; i++){ s += a*R1(p); t += a; p = MR*p*2.03 + 7.1; a *= .52; } return s/t; }
-float crestas(vec3 p, int n){ float s = 0., a = .5, t = 0., w = 1.; for (int i = 0; i < n; i++){ float r = 1. - abs(2.*R1(p) - 1.); r = r*r*r; s += a*r*w; t += a; w = clamp(r*1.7, .15, 1.); p = MR*p*2.07 + 3.7; a *= .55; } return s/t; }
+float fbm(vec3 p, int n){ float s = 0., a = .5, t = 0.; for (int i = uCero; i < n; i++){ s += a*R1(p); t += a; p = MR*p*2.03 + 7.1; a *= .52; } return s/t; }
+float crestas(vec3 p, int n){ float s = 0., a = .5, t = 0., w = 1.; for (int i = uCero; i < n; i++){ float r = 1. - abs(2.*R1(p) - 1.); r = r*r*r; s += a*r*w; t += a; w = clamp(r*1.7, .15, 1.); p = MR*p*2.07 + 3.7; a *= .55; } return s/t; }
 `;
 
 // ============================================================ horno: pinta sombreadores caros en texturas, tesela a tesela, dejando respirar a la GPU
@@ -127,12 +138,14 @@ vec3 cielo(vec3 d){
   vec3 ext = exp(-pol*vec3(2.5, 3.0, 3.35)), col = via*luz*.088*ext;
   col += (motas(d, uFina, min(.55, luz*.62)) + motas(d.zxy, uFina*.47, min(.20, luz*.13))*1.1)*mix(via, vec3(1.), .35)*ext*.13;
   col += vec3(.60, .20, .42)*.035*banda*smoothstep(.62, .85, fbm(q*4.3 + 77., 5))*exp(-pol*1.4);     // regiones de hidrógeno repartidas por el disco
-  // nebulosas (dirección, radio en radianes, semilla, colores: gas exterior, gas interior, filamentos)
-  col += nebulosa(d, normalize(vec3( .50,  .33, -.80)), .46, 11.3, vec3(.20, .085, .42), vec3(.62, .20, .46), vec3(.98, .70, .62), .30);
-  col += nebulosa(d, normalize(vec3(-.74,  .50, -.44)), .30, 47.1, vec3(.055, .13, .34), vec3(.17, .40, .56), vec3(.62, .82, .98), .24);
-  col += nebulosa(d, normalize(vec3(-.42,  .82,  .39)), .27, 83.7, vec3(.17, .07, .36), vec3(.46, .17, .52), vec3(.70, .62, 1.), .20);
-  col += nebulosa(d, normalize(vec3( .96,  .10, -.28)), .21, 19.9, vec3(.24, .07, .22), vec3(.66, .27, .30), vec3(1., .78, .56), .20);
-  col += nebulosa(d, normalize(vec3(-.95, -.02,  .30)), .24, 65.2, vec3(.07, .09, .30), vec3(.30, .22, .62), vec3(.74, .72, 1.), .16);
+  // nebulosas: dirección, radio en radianes, semilla y colores (gas exterior, gas interior, filamentos). En bucle, para que Direct3D no copie cinco veces la función
+  for (int i = uCero; i < 5; i++){ vec3 c, cA, cB, cC; float rad, sem, f;
+    if (i == 0)      { c = vec3( .50,  .33, -.80); rad = .46; sem = 11.3; cA = vec3(.20, .085, .42);  cB = vec3(.62, .20, .46); cC = vec3(.98, .70, .62); f = .30; }
+    else if (i == 1) { c = vec3(-.74,  .50, -.44); rad = .30; sem = 47.1; cA = vec3(.055, .13, .34);  cB = vec3(.17, .40, .56); cC = vec3(.62, .82, .98); f = .24; }
+    else if (i == 2) { c = vec3(-.42,  .82,  .39); rad = .27; sem = 83.7; cA = vec3(.17, .07, .36);   cB = vec3(.46, .17, .52); cC = vec3(.70, .62, 1.); f = .20; }
+    else if (i == 3) { c = vec3( .96,  .10, -.28); rad = .21; sem = 19.9; cA = vec3(.24, .07, .22);   cB = vec3(.66, .27, .30); cC = vec3(1., .78, .56); f = .20; }
+    else             { c = vec3(-.95, -.02,  .30); rad = .24; sem = 65.2; cA = vec3(.07, .09, .30);   cB = vec3(.30, .22, .62); cC = vec3(.74, .72, 1.); f = .16; }
+    col += nebulosa(d, normalize(c), rad, sem, cA, cB, cC, f); }
   // cirro galáctico: velo violeta apenas visible que une el conjunto
   float velo = pow(fbm(q*.8 + w*2. + 55., 7), 3.2);
   col += vec3(.095, .055, .19)*velo*(.18 + .7*ancho);
@@ -224,7 +237,7 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
     uniforms: { uR: { value: horno.ruido }, uS: { value: sunDir.clone() } },
     vertexShader: 'varying vec3 vN; void main(){ vN = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: RUIDO + `uniform vec3 uS; varying vec3 vN;
-      float alto(vec3 n){ float h = fbm(n*3. + 5., 5)*.55; for (int i = 0; i < 3; i++){ float k = 2.2*pow(2.3, float(i)); float c = celdas(n*k + float(i)*3.7); h += (smoothstep(.60, .74, c)*.25 - smoothstep(.70, .95, c)*.62)/(1. + float(i)*.9); } return h; }
+      float alto(vec3 n){ float h = fbm(n*3. + 5., 5)*.55; for (int i = uCero; i < 3; i++){ float k = 2.2*pow(2.3, float(i)); float c = celdas(n*k + float(i)*3.7); h += (smoothstep(.60, .74, c)*.25 - smoothstep(.70, .95, c)*.62)/(1. + float(i)*.9); } return h; }
       void main(){ vec3 n = normalize(vN), a = normalize(cross(n, vec3(.3, 1., .2))), b = cross(n, a); float e = .012, h = alto(n);
         vec3 m = normalize(n - (a*(alto(n + a*e) - h) + b*(alto(n + b*e) - h))/e*.085);
         float l = max(dot(m, uS), 0.)*smoothstep(-.05, .12, dot(n, uS)); float al = .30 + .22*fbm(n*2.2 + 9., 5) - .15*smoothstep(.5, .7, fbm(n*1.4 + 2., 4));

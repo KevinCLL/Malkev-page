@@ -6,13 +6,17 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 /**
  * Pide de una vez todos los programas de [[escena, cámara], …] y espera, sin bloquear, a que el controlador los termine.
  * `rt` es donde se van a pintar (en un destino la salida es lineal; en el lienzo lleva tono y sRGB: son programas distintos); una pareja puede traer el suyo de tercero.
+ * De cuarto, la escena de la que salen las luces y los reflejos, cuando lo que se compila es un objeto suelto que irá en ella.
  * Como `renderer.compileAsync`, pero vale para varias escenas y no falla si un material se libera mientras compila.
  */
 export async function compilarSinParar(renderer, parejas, { rt = null, limite = 15000, vivo = () => true } = {}) {
-  const rt0 = renderer.getRenderTarget();
-  for (const [escena, camara, destino = rt] of parejas) { renderer.setRenderTarget(destino); try { renderer.compile(escena, camara); } catch (e) { console.warn('[paseo] compilar', e); } }
+  const rt0 = renderer.getRenderTarget(), pedidos = new Set();
+  for (const [escena, camara, destino = rt, luces = null] of parejas) {
+    renderer.setRenderTarget(destino);
+    try { for (const m of renderer.compile(escena, camara, luces)) for (const p of renderer.properties.get(m).programs?.values() ?? []) pedidos.add(p); } catch (e) { console.warn('compilar', e); }
+  }
   renderer.setRenderTarget(rt0);
-  const fin = performance.now() + limite; let faltan = renderer.info.programs.slice();
+  const fin = performance.now() + limite; let faltan = [...pedidos];   // solo los de estas escenas: el horno del cielo va por su cuenta y puede tardar segundos
   for (;;) {
     faltan = faltan.filter(p => renderer.info.programs.includes(p) && !p.isReady());
     if (!faltan.length || !vivo() || performance.now() > fin) return;
