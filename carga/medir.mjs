@@ -98,8 +98,10 @@ async function viajar(p, id, caso, vez, visita) {
     const listo = await p.evaluate(() => window.__sonda.h.modeready[0]);
     await p.waitForTimeout(3500);
     const r = await p.evaluate(() => ({ ...window.__sonda })), par = paradas(r.latidos, t0, listo + 3500, 60);
-    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))) });
-    console.log(`   ─ ${id}: ${s(listo - t0)} s hasta que se abre · parones ${par.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'ninguno'}`);
+    // lo que se compila con el viaje ya abierto es un tirón a la vista de todos
+    const antes = r.enlaces.filter((t) => t >= t0 && t <= listo).length, tarde = r.enlaces.filter((t) => t > listo).length, vistos = paradas(r.latidos, listo + 50, listo + 3500, 60);
+    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), 'peor ya abierto': s(Math.max(0, ...vistos.map(([, d]) => d))), 'compila antes': antes, 'compila después': tarde });
+    console.log(`   ─ ${id}: ${s(listo - t0)} s hasta que se abre · ${antes} programas antes y ${tarde} después · parones ${par.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'ninguno'}`);
     console.log('       las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, d, k, w]) => `${d} ms a los ${s(t - t0)} ${k} ${w}`).join(' | '));
     for (let i = 0; i < 4 && (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')); i++) {
       await p.evaluate(() => { const M = window.Malkevnia; if (M.modos.actual === 'superficie' && M.superficies?.abierta) return M.superficies.cerrar(); (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click(); });
