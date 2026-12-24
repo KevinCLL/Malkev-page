@@ -263,7 +263,7 @@ export function conectar(apiCompleta) {
   api = apiCompleta || api;
   enganchar();
   if (activa && !activa.terminada) {      // se embarcó antes de que llegara la extensión: la capa aún no sabe que hay una cinemática
-    intenta(() => api.setMode?.('intro', 'intro'));
+    if (api.modos?.actual !== 'intro') intenta(() => api.setMode?.('intro', 'intro'));
     pararNave();
   }
 }

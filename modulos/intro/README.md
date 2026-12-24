@@ -1,0 +1,124 @@
+# Cinemática de arranque y pantalla de carga · La Malkevnia
+
+Dos piezas que se pueden usar juntas o por separado:
+
+- **Cinemática** (`intro.js`): unos 37 s en Three.js. La cámara flota en una nebulosa frente a una estrella, La Malkevnia
+  sale de la niebla y pasa por encima, aparece el logo con el golpe de la banda sonora, la cámara alcanza la nave, sobrevuela
+  el anillo y entra por la cúpula del puente. Se puede saltar en cualquier momento.
+- **Pantalla de carga** (`carga.js`): sin Three.js ni dependencias. Envuelve la carga de cualquier módulo.
+
+Las dos comparten el estilo de la nave (Orbitron, Exo 2, JetBrains Mono, púrpuras) y están en español.
+
+| Fichero | Qué es |
+|---|---|
+| `montaje.js` | Extensión para la nave unificada (`export default async function montar(M)`) |
+| `apertura.js` | Engancha la cinemática a EMBARCAR y aterriza en el puente. Ligero, sin Three.js |
+| `intro.js` | La cinemática: `playIntro`, `prepararIntro`, `crearCielo` |
+| `partitura.js` | Banda sonora procedural (Web Audio) y tabla de tiempos |
+| `carga.js` | `loadingScreen`, `crearCarga`, `conCarga` |
+| `preferencias.js` | Cuándo se ve (siempre, la primera vez, nunca) |
+| `index.html` | Demo suelta: carga → cinemática → un puente de muestra |
+
+Necesita `universo-3d/ship.js` (el exterior de la nave). Si no lo encuentra, usa una nave de reserva más sencilla.
+
+## En la nave unificada
+
+Extensión, en `unificada/extensiones.js` (mejor la primera de la lista):
+
+```js
+{ id: 'intro', nombre: 'Cinemática de arranque', entrada: '../modulos/intro/montaje.js', requiere: ['../universo-3d/ship.js'] },
+```
+
+Y una línea al final de `unificada/previo.js`, para que salga aunque se embarque a los dos segundos de abrir la página:
+
+```js
+import('../modulos/intro/apertura.js').catch(() => {});
+```
+
+Sin esa línea funciona igual, pero solo si se embarca después de que la extensión se haya montado. No es crítica para
+arrancar: si algo falla, EMBARCAR entra en el puente como siempre.
+
+Qué pasa al pulsar EMBARCAR:
+
+1. `malkevnia:start` → el lienzo de la cinemática (z 30) tapa el puente dentro del mismo clic. La nave se para
+   (`M.suspend()`, `M.setAway(true)`), suelta el ratón y emite `mode` con `mode: 'intro'`.
+2. Si la nave o la cinemática aún están cargando, sale la pantalla de carga (z 90) con el progreso real, y un enlace
+   «Entrar sin cinemática».
+3. La música entra en `M.audio.bus('musica')`; el ambiente de la nave queda en silencio con `duck`. El botón «Sonido» de la
+   cinemática es el mismo interruptor que el de la nave.
+4. Al acabar o saltar (botón, Esc, Intro o espacio), la nave se enciende debajo del fundido, emite `mode: 'nave'` y la cámara
+   baja de la claraboya a los ojos del capitán en unos 3 s. El HUD aparece poco a poco.
+
+Además, `montaje.js`:
+
+- enseña la pantalla de carga mientras se abren el universo, el vuelo libre, la lanzadera o cualquier modo de
+  `M.modos.entrar` (de `mode` a `modeready`; si tarda menos de 0,4 s no llega a verse);
+- añade «Cinemática de arranque» al menú de pausa: cuándo verla y un botón para repetirla (al acabar se vuelve al mismo sitio);
+- guarda los avisos (`M.hud.toast`) que lleguen durante la cinemática y los enseña al aterrizar.
+
+Desde otros módulos: `M.extensiones.intro.ver()` la repite.
+
+### Cuándo sale
+
+Por defecto, **solo la primera vez** en cada navegador (`localStorage`, clave `malkevnia.intro.v1`). No sale con enlaces
+directos (`#biblioteca`, `#modo=universo`…) ni en realidad virtual. La URL manda sobre lo guardado:
+
+- `?intro=0` no la enseña (para pruebas automáticas);
+- `?intro=1`, `#intro` o `#modo=intro` la enseñan siempre.
+
+## API
+
+```js
+import { playIntro, prepararIntro } from './modulos/intro/intro.js';
+
+const intro = playIntro(canvas, { onFinished: ({ saltada }) => mostrarElPuente() });
+```
+
+`onFinished` se llama con la pantalla tapada por el fundido; si devuelve una promesa, se espera a que se cumpla antes de
+destaparla. `prepararIntro` es lo mismo sin arrancar: carga todo y espera a `intro.start()`.
+
+Opciones principales: `container`, `audio` (`true`, `false`, `{ context, destino, volumen }` o una función que lo devuelve al
+arrancar), `sonido` (interruptor externo), `calidad` (`'alta' | 'media' | 'baja' | 'auto'`), `nave` (URL de `ship.js` o función
+`createShip`), `saltar`, `colorFundido`, `fundidoSalida`, `movimientoReducido`, `textos`, `i18n`, `zIndex`, `renderer`,
+`onProgress(p, texto)`, `onStart`, `onCue(nombre)`.
+
+Controlador: `ready`, `finished` (promesas), `state`, `time`, `duration`, `calidad`, `start()`, `skip()`, `pause()`,
+`resume()`, `setMuted(bool)`, `seek(segundos)` y `dispose()`.
+
+```js
+import { loadingScreen, crearCarga, conCarga } from './modulos/intro/carga.js';
+
+const carga = loadingScreen(document.body, { titulo: 'Sala de proyección' });
+carga.setProgress(0.4, 'Cargando carteles…');
+await carga.hide();
+
+const sala = await conCarga(() => import('./sala-cine.js'), { titulo: 'Sala de proyección' });   // lo hace todo
+
+const c = crearCarga({ titulo: 'La Malkevnia' });     // contrato de la nave unificada
+c.paso('cine', 'Sala de proyección'); c.estado('cine', 'listo'); await c.terminar();
+```
+
+Más: `track(promesas)`, `attachManager(THREE.LoadingManager)`, `waitForStart({ texto, onStart })` (botón de entrada, sirve de
+gesto para el audio), `addLink(texto, fn)`, y las opciones `indeterminada`, `retardo`, `frases`, `pasos` y `zIndex`.
+
+## Línea de tiempo
+
+Los tiempos están en `partitura.js` (`TIEMPOS`) y los usan la imagen y la música.
+
+| Segundo | Imagen | Música |
+|---|---|---|
+| 0 – 14 | Nebulosa y estrella, dos textos | Re menor, campanas |
+| 14,3 | La nave pasa por encima | Motor con efecto Doppler |
+| 16 – 20 | La cámara la sigue, tercer texto | Subida |
+| 20,6 – 27,6 | Logo «La Malkevnia» y malkevnia.com | Golpe, Re mayor |
+| 30 – 34 | Sobrevuelo del anillo, «Bienvenido a bordo, capitán.» | Re maj9 |
+| 34 – 37,4 | Entrada por la cúpula y fundido | Soplido y zumbido del puente |
+
+Con «reducir movimiento» activado en el sistema sale una versión corta de 14 s, con la cámara casi quieta.
+
+## Rendimiento
+
+- `alta`: bloom, rayos de luz y antialias; `media`: resolución y nubes reducidas; `baja`: sin bloom ni rayos. En la nave
+  manda `M.calidad()`. En todas, la resolución baja sola si los fotogramas tardan demasiado.
+- Todo se compila y se ensaya antes de empezar, así que no hay tirones a mitad de plano.
+- Al terminar libera su contexto WebGL, geometrías y texturas. Sin WebGL sale una versión solo con textos.
