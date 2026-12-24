@@ -120,7 +120,7 @@ void main(){
     float luz=smoothstep(-0.10,0.45,ndl)*0.95+0.025;
     vec3 c=pc*luz*uSunCol*1.15;
     c+=uPadreEmis*(1.0-smoothstep(-0.2,0.2,ndl))*(0.4+0.6*bnd)*(0.5+a2.g);
-    float fres=pow(1.0-abs(dot(n,-d)),3.0);
+    float fres=pow(max(1.0-abs(dot(n,-d)),0.0),3.0);
     c+=uPadreAtmo*fres*smoothstep(-0.3,0.4,ndl)*0.8;
     if(uRingOn>0.5){ // sombra de los anillos sobre el gigante
       float den=dot(uSunDir,uRingN);

@@ -9,8 +9,12 @@ const CALIDADES = {
 };
 const esTactil = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches));
 
-/** UnrealBloomPass de r160 corta la gaussiana en 1σ y deja un cuadrado alrededor de cada brillo: pesos para un halo redondo. */
+/**
+ * UnrealBloomPass de r160 corta la gaussiana en 1σ y deja un cuadrado alrededor de cada brillo: pesos para un halo redondo.
+ * Además, un solo píxel roto (NaN o infinito) se convierte en un cuadrado negro de media pantalla al pasar por el desenfoque: aquí no entra ninguno.
+ */
 function haloRedondo(pase, corte = 2.3) {
+  const f = pase.materialHighPassFilter; if (f) f.fragmentShader = f.fragmentShader.replace('texture2D( tDiffuse, vUv )', 'min( max( texture2D( tDiffuse, vUv ), vec4( 0.0 ) ), vec4( 256.0 ) )');
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
   return pase;
 }

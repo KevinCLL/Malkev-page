@@ -87,7 +87,7 @@ vec2 alt(vec2 uv){
     vec3 a=tW(q,8.0,0.95),b=tW(uv,34.0,0.95);
     float e=smoothstep(0.0,0.16,a.y-a.x);
     float po=1.0-domo(b,0.12,0.22,0.55);
-    float rg=pow(1.0-abs(tF(q,9.0,5)),2.0);
+    float rg=pow(max(1.0-abs(tF(q,9.0,5)),0.0),2.0);
     return vec2(e*(0.26+0.22*a.z)+rg*0.26+po*0.14+gr*0.06,(0.24+0.2*rg+0.16*gr+0.16*a.z)*mix(0.45,1.0,e));
 #elif MODO==5 // regolito con microcráteres
     float h=f1*0.3+gr*0.08,t=0.42+0.16*f1+0.12*(gr-0.5);
@@ -102,7 +102,7 @@ vec2 alt(vec2 uv){
     return vec2(h+p*0.12+0.18,t+p*(fract(c.z*17.0)-0.5)*0.3);
 #elif MODO==6 // roca fracturada con estratos
     vec2 q=uv+vec2(tF(uv,3.0,4),tF(uv+0.5,3.0,4))*0.06;
-    float r=pow(1.0-abs(tF(q,4.0,6)),2.2);
+    float r=pow(max(1.0-abs(tF(q,4.0,6)),0.0),2.2);
     float st=tF2(vec2(uv.x,uv.y+tF(uv,2.0,3)*0.05),vec2(2.0,13.0),4)*0.5+0.5;
     vec3 a=tW(vec2(q.x,q.y),6.0,0.95),b=tW(q+0.3,17.0,0.95);
     float e=smoothstep(0.0,0.07,a.y-a.x),e2=smoothstep(0.0,0.09,b.y-b.x);
@@ -202,7 +202,7 @@ void main(){
   c*=1.0-polvo*0.86;
   // dos nebulosas sueltas, con filamentos
   float r1=max(dot(d,uNubeA)+w.y*0.42,0.0),r2=max(dot(d,uNubeB)+w.z*0.42,0.0);
-  float fil=pow(1.0-abs(f3(d*5.2+w*3.0+71.0,6)*2.0-1.0),3.0);
+  float fil=pow(max(1.0-abs(f3(d*5.2+w*3.0+71.0,6)*2.0-1.0),0.0),3.0);
   c+=uNc[3]*smoothstep(0.80,1.05,r1)*(0.25+1.3*fil)*0.75;
   c+=uNc[4]*smoothstep(0.86,1.08,r2)*(0.25+1.3*fil)*0.7;
   // polvo de estrellas sin resolver

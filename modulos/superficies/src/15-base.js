@@ -82,7 +82,7 @@ function crearBase(P, U, campo, opts, uPerfil, Q) {
   const giro = (x, z) => V3(x, 0, z).applyAxisAngle(V3(0, 1, 0), rumbo), pA = giro(2.35, -1.5); uC.uAsc.value.set(pA.x, 0, pA.z);
 
   /* --- haz de luz para encontrar la plataforma desde lejos --- */
-  const matH = guardar(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: acento }, uK: { value: 0 } }, vertexShader: 'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vF=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}', fragmentShader: 'varying vec2 vU;varying float vF;uniform vec3 uCol;uniform float uK;void main(){gl_FragColor=vec4(uCol*pow(1.0-vU.y,1.6)*smoothstep(0.0,0.9,vF)*uK,1.0);}' }));
+  const matH = guardar(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: acento }, uK: { value: 0 } }, vertexShader: 'varying vec2 vU;varying float vF;void main(){vU=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vF=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}', fragmentShader: 'varying vec2 vU;varying float vF;uniform vec3 uCol;uniform float uK;void main(){gl_FragColor=vec4(uCol*pow(clamp(1.0-vU.y,0.0,1.0),1.6)*smoothstep(0.0,0.9,min(vF,1.0))*uK,1.0);}' }));
   const haz = new THREE.Mesh(guardar(new THREE.CylinderGeometry(1.2, 1.2, 1100, 20, 1, true).translate(0, 550, 0)), matH); haz.position.y = yD + 3.4; haz.renderOrder = 7; haz.frustumCulled = false; grupo.add(haz);
 
   /* --- polvareda del aterrizaje --- */

@@ -62,7 +62,7 @@ void main(){
     float nieve=smoothstep(0.44,0.66,m.r*0.8+m.g*0.25+(b.b-0.4)*0.25);
     vec3 base=mix(mix(uMar0,uMar1,0.75)*(0.45+1.1*b.a*a.a*1.6),vec3(0.86,0.91,1.0)*(0.75+0.4*a.a),nieve*0.85);
     vec3 R=reflect(-V,normalize(mix(n,vec3(0.0,1.0,0.0),0.45))); R.y=abs(R.y)+0.01;
-    float fres=0.03+0.62*pow(1.0-max(dot(n,V),0.0),5.0);
+    float fres=0.03+0.62*pow(1.0-clamp(dot(n,V),0.0,1.0),5.0);
     float s=spSombraNube(vW);
     col=base*(uSunCol*max(dot(n,uSunDir),0.0)*uDia*s+uAmb*0.9+vec3(0.55,0.60,1.0)*uLuna*max(dot(n,uLunaDir),0.0)*0.32)+spSky(normalize(R))*fres*(1.0-nieve*0.75);
     col+=uSunCol*pow(max(dot(R,uSunDir),0.0),260.0)*5.0*(1.0-nieve)*uDia*s;
@@ -75,7 +75,7 @@ void main(){
     float calma=smoothstep(0.0,2.5,prof)*0.75+0.25;
     vec2 t=(v1*0.62+v2*0.55*(0.35+0.65*cer)+v3*0.42*cer)*calma*0.62;
     vec3 n=normalize(vec3(t.x,1.0,t.y));
-    float ndv=max(dot(n,V),0.0);
+    float ndv=clamp(dot(n,V),0.0,1.0);
     float fres=0.02+0.98*pow(1.0-ndv,5.0);
     vec3 R=reflect(-V,n); R.y=abs(R.y)+0.015; R=normalize(R);
     float s=spSombraNube(vW);
