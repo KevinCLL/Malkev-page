@@ -3188,8 +3188,7 @@ vec3 vel(vec3 n){
 #endif
   return v+e;
 }
-void main(){
-  vec3 n=normalize(dirCubo(uCara,vUv));
+vec4 pinta(vec3 n){
   vec3 m=n;
   for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
   float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,6)*0.30*uTur.z;
@@ -3243,8 +3242,19 @@ void main(){
     c=mix(c,vec3(0.92,0.95,1.0),k);al=max(al,k);
   }
   c=mix(c,uGas[4],uGa2.w*0.5);
-  gl_FragColor=vec4(sqrt(clamp(c,0.0,1.0)),sat(al*0.62+torm*0.0+0.0)+0.0);
-  gl_FragColor.a=clamp(0.15+0.7*al-0.35*torm,0.0,1.0);
+  return vec4(clamp(c,0.0,1.0),clamp(0.15+0.7*al-0.35*torm,0.0,1.0));
+}
+void main(){
+  vec4 s=vec4(0.0);
+  if(uTam>300.0)s=pinta(normalize(dirCubo(uCara,vUv)));
+  else{
+    // en los mapas pequeños los filamentos caben en menos de un téxel: con una sola muestra salían granulados
+    for(int k=0;k<4;k++){
+      vec2 o=k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);
+      s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)))*0.25;
+    }
+  }
+  gl_FragColor=vec4(sqrt(s.rgb),s.a);
 }`;
 
 const NUBES_FRAG = /* glsl */`
@@ -3357,6 +3367,7 @@ const hornoDe = (renderer) => {
 const NIVELES = [64, 128, 256, 512, 1024, 2048];
 const MINIMO = 200 * 200;
 const COSTE = { relieve: 3.2, color: 1.2, gas: 2.6, nubes: 1.6 };
+const coste = (tipo, cara) => (COSTE[tipo] || 1) * (tipo === 'gas' && cara <= 256 ? 4 : 1); // el gas en pequeño lleva cuatro muestras por téxel
 
 class Horno {
   constructor(renderer) {
@@ -3502,7 +3513,7 @@ class Horno {
   // Pinta la siguiente franja del trabajo; devuelve lo que ha costado
   avanza(t, tope, ya = false) {
     if (t.cancelado) return 0;
-    const P = t.pases[t.i], S = P.destino.width, peso = COSTE[P.tipo] || 1;
+    const P = t.pases[t.i], S = P.destino.width, peso = coste(P.tipo, S);
     const m = this.molde(P), u = m.mat.uniforms;
     if (t.f === 0 && t.y === 0) P.antes?.();
     for (const k in P.params) u[k].value = P.params[k];
@@ -3641,7 +3652,7 @@ class Mapas {
     H.mapas.add(this);
     cara = Math.min(cara, this.tope);
     if (this.trabajo) { if (cara <= this.pidiendo || !this.actual) return; this.cancela(); }
-    if (!this.actual && cara > 128) cara = 128; // primero algo rápido que enseñar
+    if (!this.actual) cara = Math.min(cara, H.presupuesto > 4e5 ? 256 : 128); // primero algo rápido que enseñar, más fino si el equipo ya ha demostrado que puede
     if (this.actual && cara <= this.cara) {
       // si lleva mucho rato viéndose pequeño, libera memoria
       if (cara * 4 <= this.cara && this.cara > 256) { if (++this.chico < 600) return; } else { this.chico = 0; return; }
