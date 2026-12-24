@@ -174,7 +174,7 @@ export function crearVisor(raiz, opciones = {}) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uFuerza: { value: 1 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: `uniform vec3 uColor;uniform float uFuerza;varying vec2 vUv;void main(){vec2 p=vUv-0.5;float d=length(p)*2.0;if(d>1.0)discard;
-      float disco=smoothstep(0.066,0.054,d);float halo=pow(1.0-d,3.6)*0.34+exp(-d*13.0)*0.9;
+      float disco=smoothstep(0.066,0.054,d);float halo=pow(max(1.0-d,0.0),3.6)*0.34+exp(-d*13.0)*0.9;
       gl_FragColor=vec4((mix(uColor,vec3(1.0),0.75)*disco*6.0+uColor*halo)*uFuerza,1.0);}`,
   }));
   const sol = new THREE.Mesh(guardarFondo(new THREE.PlaneGeometry(1, 1)), solMat);

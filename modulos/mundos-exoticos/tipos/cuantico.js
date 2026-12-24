@@ -74,7 +74,7 @@ varying vec4 vC;varying float vB;void main(){float d=length(gl_PointCoord-0.5);i
 const L_VERT = /* glsl */`
 uniform float uNit;uniform float uOrb;uniform float uO1;uniform float uO2;uniform float uTime;attribute float aE;varying vec3 vN;varying vec3 vV;varying float vY;varying float vE;varying float vR;
 #ORB
-vec3 forma(vec3 n,float o){float y=abs(orb(n,o));float r=1.42*pow(y+1e-4,0.62)*(1.0-0.55*uNit);r*=1.0+0.012*sin(uTime*0.9+n.y*6.0);return n*r*aE;}
+vec3 forma(vec3 n,float o){float y=abs(orb(n,o));float r=1.42*pow(max(y+1e-4,0.0),0.62)*(1.0-0.55*uNit);r*=1.0+0.012*sin(uTime*0.9+n.y*6.0);return n*r*aE;}
 void main(){vE=aE;vec3 n=normalize(position);float o=uOrb<0.5?uO1:uO2;vec3 t=normalize(cross(n,abs(n.y)>0.9?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0))),b=cross(n,t);vec3 p=forma(n,o),p1=forma(normalize(n+t*0.02),o)-p,p2=forma(normalize(n+b*0.02),o)-p;vR=length(p);vY=orb(n,o);vN=mat3(modelViewMatrix)*(cross(p1,p2)*sign(dot(cross(p1,p2),n)+1e-9));vec4 mv=modelViewMatrix*vec4(p,1.0);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
 const L_FRAG = /* glsl */`
 uniform vec3 uT1;uniform vec3 uT2;uniform float uNit;uniform float uTime;varying vec3 vN;varying vec3 vV;varying float vY;varying float vE;varying float vR;
@@ -88,7 +88,7 @@ vec3 hilo(float s){vec3 a=(uCen[0].xyz+uCen[1].xyz)*0.5,b=(uCen[2].xyz+uCen[3].x
 void main(){float s=position.x;vec3 p=hilo(s),t=hilo(s+0.01)-hilo(s-0.01);float R=length(modelMatrix[0].xyz);vec4 w=modelMatrix*vec4(p,1.0);vec3 T=normalize(mat3(modelMatrix)*t),V=cameraPosition-w.xyz;float di=length(V);vec3 l=normalize(cross(T,V)+1e-5);float an=0.0060*R;float px=di/(projectionMatrix[1][1]*430.0);vR=min(1.0,an/(px*0.62));an=max(an,px*0.62);w.xyz+=l*position.y*an;vS=vec2(s,position.y);vF=aH.w;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const H_FRAG = /* glsl */`
 uniform vec3 uT1;uniform vec3 uT2;uniform float uTime;uniform float uNit;uniform float uOnda;varying vec2 vS;varying float vR;varying float vF;
-void main(){float x=clamp(vS.y,-1.0,1.0);float m=abs(vS.x-0.5)*2.0;float a=exp(-x*x*3.2)*vR;float pu=0.0;for(int i=0;i<2;i++){float q=fract(uTime*0.11+vF+float(i)*0.5)*1.15;pu+=exp(-pow((m-q)/0.055,2.0))*smoothstep(1.15,0.85,q);}float fl=uOnda>0.001?exp(-pow((m-uOnda*1.3)/0.10,2.0))*2.2:0.0;vec3 c=mix(uT1,uT2,smoothstep(0.15,0.85,vS.x));
+void main(){float x=clamp(vS.y,-1.0,1.0);float m=abs(vS.x-0.5)*2.0;float a=exp(-x*x*3.2)*vR;float pu=0.0;for(int i=0;i<2;i++){float q=fract(uTime*0.11+vF+float(i)*0.5)*1.15;pu+=exp(-pow(abs((m-q)/0.055),2.0))*smoothstep(1.15,0.85,q);}float fl=uOnda>0.001?exp(-pow(abs((m-uOnda*1.3)/0.10),2.0))*2.2:0.0;vec3 c=mix(uT1,uT2,smoothstep(0.15,0.85,vS.x));
   gl_FragColor=vec4(mix(c,vec3(1.0),clamp(0.22*pu,0.0,0.35))*a*(0.26+0.08*sin(vS.x*40.0-uTime*1.2)+1.25*pu+fl),1.0);
   #include <colorspace_fragment>
 }`;

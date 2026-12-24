@@ -229,7 +229,7 @@ vec3 skyEnv(vec3 R,vec3 L){
   float n=snoise(R*1.6+uSeed*0.05)*0.5+0.5;
   float n2=snoise(R*4.1-uSeed*0.03)*0.5+0.5;
   vec3 c=mix(uSkyB,uSkyA,smoothstep(0.3,0.8,n))*(0.02+0.42*n*n*n)*(0.6+0.8*n2);
-  c+=uLightColor*(pow(s,8.0)*0.08+pow(s,60.0)*0.5+pow(s,900.0)*4.0);
+  c+=uLightColor*(pow(max(s,0.0),8.0)*0.08+pow(max(s,0.0),60.0)*0.5+pow(max(s,0.0),900.0)*4.0);
   return c;
 }
 void main(){
@@ -273,16 +273,16 @@ void main(){
 
   // luz transmitida: las facetas de cara al sol se encienden por dentro
   vec3 trans=body*(0.04+1.0*ndl)*day;
-  trans+=mix(body,uLight,0.55)*pow(ndl,5.0)*0.45*day;
+  trans+=mix(body,uLight,0.55)*pow(max(ndl,0.0),5.0)*0.45*day;
   trans+=mix(body,uLight,0.4)*inner*0.10*day*(0.25+ndl);
   trans*=uLightColor*(1.0-0.9*uDark);
 
   // reflejo del cielo (cada faceta, un color) y destello del sol
   vec3 R=reflect(-V,N);
   float F0=mix(0.05,0.10,uDark);
-  float F=F0+(1.0-F0)*pow(1.0-NdV,5.0);
+  float F=F0+(1.0-F0)*pow(max(1.0-NdV,0.0),5.0);
   vec3 fl=film(id*2.7+NdV*1.3+veil*0.6);
-  vec3 env=skyEnv(R,L)*mix(vec3(1.0),fl*1.5,uIrid);
+  vec3 env=skyEnv(R,L)*max(mix(vec3(1.0),fl*1.5,uIrid),0.0);
   float up=smoothstep(-0.1,0.25,dot(R,Ns));
   env=mix(body*0.25*day,env,up);
   vec3 refl=env*(F*1.1+0.05+0.35*uDark)*mix(0.45,1.0,day);
@@ -290,7 +290,7 @@ void main(){
   vec3 tg=normalize(cross(N,Ns+vec3(0.0,0.001,0.0)));
   float nh=max(dot(N,H),0.0);
   float nhR=max(dot(normalize(N+tg*uFire),H),0.0),nhB=max(dot(normalize(N-tg*uFire),H),0.0);
-  vec3 lobe=vec3(pow(nhR,180.0),pow(nh,180.0),pow(nhB,180.0))*1.5+vec3(pow(nhR,30.0),pow(nh,30.0),pow(nhB,30.0))*0.10;
+  vec3 lobe=vec3(pow(max(nhR,0.0),180.0),pow(max(nh,0.0),180.0),pow(max(nhB,0.0),180.0))*1.5+vec3(pow(max(nhR,0.0),30.0),pow(max(nh,0.0),30.0),pow(max(nhB,0.0),30.0))*0.10;
   vec3 flash=mix(vec3(1.0),uLight*1.3,0.35)*uLightColor*lobe*mix(vec3(1.0),fl*1.4,0.6*uIrid)*step(0.0,NdL)*day;
   vec3 gc=floor(n*380.0);vec3 gn=normalize(Ns+(hash33(gc)-0.5)*1.2);
   float glint=pow(max(dot(reflect(-L,gn),V),0.0),40.0)*step(0.94,hash13(gc+7.0))*day*1.4;
@@ -409,7 +409,7 @@ vec3 skyEnv(vec3 R,vec3 L){
   float s=max(dot(R,L),0.0);
   float n=snoise(R*1.6+uSeed*0.05)*0.5+0.5;
   vec3 c=mix(uSkyB,uSkyA,smoothstep(0.3,0.8,n))*(0.06+0.32*n*n);
-  c+=uLightColor*(pow(s,8.0)*0.08+pow(s,60.0)*0.5+pow(s,900.0)*4.0);
+  c+=uLightColor*(pow(max(s,0.0),8.0)*0.08+pow(max(s,0.0),60.0)*0.5+pow(max(s,0.0),900.0)*4.0);
   return c;
 }
 void main(){
@@ -424,20 +424,20 @@ void main(){
   float edgeV=smoothstep(0.86,0.99,e)*step(vLoc.y,0.755);
   float tipLine=smoothstep(0.03,0.0,abs(vLoc.y-0.76));
   float ndl=max(NdL,0.0);
-  vec3 diff=(body*(0.10+0.95*ndl)+mix(body,uLight,0.5)*pow(ndl,4.0)*0.4)*lit*uLightColor*(1.0-0.85*uDark);
+  vec3 diff=(body*(0.10+0.95*ndl)+mix(body,uLight,0.5)*pow(max(ndl,0.0),4.0)*0.4)*lit*uLightColor*(1.0-0.85*uDark);
   diff+=body*0.10*lit*uLightColor*(1.0-uDark);
   vec3 R=reflect(-V,N);
-  float F=0.08+0.92*pow(1.0-NdV,4.0);
+  float F=0.08+0.92*pow(max(1.0-NdV,0.0),4.0);
   vec3 fl=film(vSeed*3.1+NdV*1.2+y*0.4);
-  vec3 env=skyEnv(R,L)*mix(vec3(1.0),fl*1.4,uIrid);
+  vec3 env=skyEnv(R,L)*max(mix(vec3(1.0),fl*1.4,uIrid),0.0);
   vec3 refl=env*(F*1.2+0.12+0.25*uDark)*mix(0.35,1.0,lit);
   vec3 H=normalize(L+V);float nh=max(dot(N,H),0.0);
-  vec3 spec=uLightColor*(pow(nh,90.0)*2.4+pow(nh,14.0)*0.15)*lit*step(0.0,NdL)*mix(vec3(1.0),fl*1.3,0.5*uIrid);
+  vec3 spec=uLightColor*(pow(max(nh,0.0),90.0)*2.4+pow(max(nh,0.0),14.0)*0.15)*lit*step(0.0,NdL)*mix(vec3(1.0),fl*1.3,0.5*uIrid);
   float night=1.0-lit;
   float pulse=0.7+0.3*sin(uTime*0.5+vSeed*40.0);
-  vec3 emis=uGlow*(0.04+pow(y,2.0))*(0.22+1.0*night)*pulse*uGlowK;
+  vec3 emis=uGlow*(0.04+pow(abs(y),2.0))*(0.22+1.0*night)*pulse*uGlowK;
   emis+=mix(uGlow,uEdge,0.5)*(edgeV+tipLine)*(0.25+0.9*night)*0.8*uGlowK;
-  emis+=uGlow*pow(1.0-NdV,3.0)*0.45*uGlowK;
+  emis+=uGlow*pow(max(1.0-NdV,0.0),3.0)*0.45*uGlowK;
   // torres habitadas: ventanas en franjas
   float inhab=step(vSeed,0.08*uCiv)*step(1.5,uCiv);
   float win=step(0.55,fract(vLoc.y*46.0))*step(0.35,fract(a*2.0+0.25))*step(vLoc.y,0.72)*step(0.04,vLoc.y);

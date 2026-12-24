@@ -158,7 +158,7 @@ const LEYENDAS = [
   'Las lecturas muestran estructuras geométricas en {lugar}; el ordenador las clasifica como «probablemente nada (seguramente algo)».',
   'Aquí se proyectó una película al aire libre hace siglos; la pantalla aún sigue en pie en {lugar}.',
   'Nadie ha aterrizado todavía. Quizá sea mejor así.',
-  'Los gatos de la tripulación se sientan frente a la ventana cada vez que pasamos cerca, y no se mueven hasta que se pierde de vista.',
+  'Sputnik se sienta frente a la ventana cada vez que pasamos cerca, y no se mueve hasta que se pierde de vista.',
   'En {lugar} hay una puerta sin pared. Nadie se ha atrevido a llamar.',
   'Dicen que si miras {lugar} durante mucho tiempo, {lugar} también te mira a ti, con cariño.',
 ];
@@ -407,7 +407,7 @@ export function planetSpec(seedIn, opts = {}) {
   const rng = makeRng(seed, 'meta:' + tipoId);
 
   const nombre = makePlanetName(rng, T.epitetos);
-  const designacion = `MKX-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f', 'g', 'ω', 'Δ'])}`;
+  const designacion = `MKX-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f'])}`;
   const sector = `${makeWord(rng, 2, 2)}-${rng.int(1, 40)}`;
   const base = {
     seed, nombre, tipo: tipoId, makeWord: (a, b) => makeWord(rng, a, b), col, hsl,
@@ -649,7 +649,7 @@ void main(){
 export const LIGHT_GLSL = /* glsl */`
 float lambertTerm(vec3 Nw,vec3 Lw){float d=dot(normalize(Nw),normalize(Lw));return max(d,0.0);}
 float nightTerm(vec3 Nw,vec3 Lw){return 1.0-smoothstep(-0.12,0.12,dot(normalize(Nw),normalize(Lw)));}
-float fresnelTerm(vec3 Nw,vec3 Vw,float p){return pow(1.0-max(dot(normalize(Nw),normalize(Vw)),0.0),p);}
+float fresnelTerm(vec3 Nw,vec3 Vw,float p){return pow(max(1.0-max(dot(normalize(Nw),normalize(Vw)),0.0),0.0),p);}
 `;
 
 // Utilidades opcionales (no necesitan nada antes). Nombres con prefijo mx para no chocar con los de cada tipo.
@@ -753,7 +753,7 @@ void main(){
   float shadow=(disc>0.0&&b<0.0)?smoothstep(0.0,uRadius*uRadius*0.08,disc):0.0;
   float lit=0.35+0.65*abs(dot(normalize(uNormalW),L));
   c*=lit*(1.0-0.85*shadow)*uLightColor;
-  if(uGlow>0.0){float ang=atan(vLocal.y,vLocal.x);c+=uColorA*0.6*pow(vn(t*uFreq*0.5+ang*3.0-uTime*0.3),3.0);}
+  if(uGlow>0.0){float ang=atan(vLocal.y,vLocal.x);c+=uColorA*0.6*pow(max(vn(t*uFreq*0.5+ang*3.0-uTime*0.3),0.0),3.0);}
   gl_FragColor=vec4(c,a);
   #include <colorspace_fragment>
 }`;
@@ -942,7 +942,7 @@ void main(){
   float ml=fwidth(lon)>1.0?0.0:reja(lon,0.0)*(1.0-smoothstep(0.93,0.985,abs(m.y)));
   float malla=max(reja(lat,0.0),ml);
   vec3 base=vec3(0.5,0.42,0.95);vec3 col=mix(base,tin/max(pw,1e-3),mx);
-  vec3 V=normalize(cameraPosition-vWorldPos);float fr=pow(1.0-abs(dot(normalize(vWorldN),V)),3.0);
+  vec3 V=normalize(cameraPosition-vWorldPos);float fr=pow(max(1.0-abs(dot(normalize(vWorldN),V)),0.0),3.0);
   float a=malla*mix(0.2,0.42,mx)+an*0.75+mx*0.07+fr*0.07;
   gl_FragColor=vec4(col*a*1.2*uVis,1.0);
   #include <colorspace_fragment>
@@ -1005,6 +1005,11 @@ const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oc
  * @param {string|number} seed
  * @param {{radius?:number, detail?:'alta'|'media'|'baja', lightDirection?:THREE.Vector3, moons?:boolean, tipo?:string}} [opts]
  */
+// Red de seguridad de todos los materiales: un solo píxel infinito o NaN se convierte en una mancha enorme al pasar por el bloom.
+const SALIDA = /#include <colorspace_fragment>/, GUARDIA = `{vec4 q=gl_FragColor;if(any(isnan(q))||any(isinf(q)))q=vec4(0.0);q=vec4(max(q.rgb,0.0),clamp(q.a,0.0,1.0));gl_FragColor=vec4(q.rgb*min(1.0,12.0/max(max(q.r,max(q.g,q.b)),1e-3)),q.a);}
+  #include <colorspace_fragment>`;
+const asegura = (m) => { if (m && m.isShaderMaterial && !m.userData.seguro) { m.userData.seguro = true; m.fragmentShader = m.fragmentShader.replace(SALIDA, GUARDIA); } return m; };
+
 export function generatePlanet(seed, opts = {}) {
   const { meta, visual } = planetSpec(seed, opts);
   const T = BY_ID[meta.tipo];
@@ -1012,7 +1017,7 @@ export function generatePlanet(seed, opts = {}) {
   const radius = opts.radius ?? 1;
   const lightDir = (opts.lightDirection ? opts.lightDirection.clone() : new THREE.Vector3(1, 0.3, 0.3)).normalize();
   const disposables = [];
-  const track = (o) => { if (o && o.dispose) disposables.push(o); return o; };
+  const track = (o) => { if (o && o.dispose) disposables.push(o); return asegura(o); };
   const uTime = { value: 0 };
   const uLightDir = { value: lightDir };
   const lightColor = new THREE.Color(opts.lightColor ?? 0xffffff);
@@ -1338,6 +1343,7 @@ export function generatePlanet(seed, opts = {}) {
     if (built.update) built.update(dt, time);
   }
   update(0);
+  group.traverse(o => [].concat(o.material || []).forEach(asegura)); // los que no pasaron por track
 
   function dispose() {
     group.removeFromParent();

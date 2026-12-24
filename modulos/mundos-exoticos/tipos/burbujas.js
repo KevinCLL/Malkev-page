@@ -222,7 +222,7 @@ export default {
       vec3 spaceEnv(vec3 R){
         float neb=fbm(R*2.2+uSeed*0.1,3)*0.5+0.5;
         float st=step(0.985,hash13(floor(R*90.0)));
-        return uSky*(0.03+0.5*pow(neb,3.0))+vec3(st*0.6);
+        return uSky*(0.03+0.5*pow(max(neb,0.0),3.0))+vec3(st*0.6);
       }
       void main(){
         vec3 n=normalize(vObj);
@@ -257,21 +257,21 @@ export default {
         float NH=max(dot(N,H),0.0);
         float ndv=max(dot(N,V),0.0);
         float F0=uVar>1.5&&uVar<2.5?0.75:0.02;
-        float fres=F0+(1.0-F0)*pow(1.0-ndv,5.0);
+        float fres=F0+(1.0-F0)*pow(max(1.0-ndv,0.0),5.0);
         // cielo reflejado (gradiente) y sol
         vec3 R=reflect(-V,N);
         float up=dot(R,n);
         vec3 env=mix(uSky*0.25,uSky,smoothstep(-0.2,0.6,up))*smoothstep(-0.3,0.4,nl0);
-        if(uVar>1.5&&uVar<2.5){env=spaceEnv(R)+uSky*0.35*smoothstep(-0.2,0.6,nl0)*pow(1.0-ndv,1.5);}
-        float spec=pow(NH,uVar>1.5&&uVar<2.5?400.0:220.0)*4.0+pow(NH,40.0)*0.25;
+        if(uVar>1.5&&uVar<2.5){env=spaceEnv(R)+uSky*0.35*smoothstep(-0.2,0.6,nl0)*pow(max(1.0-ndv,0.0),1.5);}
+        float spec=pow(max(NH,0.0),uVar>1.5&&uVar<2.5?400.0:220.0)*4.0+pow(max(NH,0.0),40.0)*0.25;
         vec3 col;
         if(uVar>1.5&&uVar<2.5){ // mercurio: espejo
           col=albedo*diff*0.12*uLightColor+env*fres*uTint*1.5+uLightColor*spec*step(0.0,NL)*1.6;
           float rip=sin(length(n.xz-vec2(0.3,-0.2))*80.0-uTime*0.8)*0.5+0.5;
-          col+=uTint*uLightColor*pow(NH,30.0)*rip*0.25;
+          col+=uTint*uLightColor*pow(max(NH,0.0),30.0)*rip*0.25;
         }else{
           col=albedo*(diff*0.85+0.04)*uLightColor+env*fres*0.8*(1.0-isl)+uLightColor*spec*step(0.0,NL)*(1.0-isl)*(uVar>2.5?0.6:1.0);
-          if(uVar>0.5&&uVar<1.5){col+=film(ndv,350.0+250.0*swirl)*uLightColor*pow(NH,12.0)*0.35*(1.0-foam);}
+          if(uVar>0.5&&uVar<1.5){col+=film(ndv,350.0+250.0*swirl)*uLightColor*pow(max(NH,0.0),12.0)*0.35*(1.0-foam);}
           if(uVar>2.5){col+=uTint*uLightColor*smoothstep(-0.25,0.05,nl0)*smoothstep(0.35,0.0,nl0)*0.35;}
         }
         // cáusticas de las gotas grandes: luz enfocada en el centro y sombra suave alrededor
@@ -283,7 +283,7 @@ export default {
           if(al>0.0){
             float perp=length(D-L*al);
             float r=b.w;
-            lens+=exp(-pow(perp/(r*0.28),2.0))*1.6;
+            lens+=exp(-pow(abs(perp/(r*0.28)),2.0))*1.6;
             shade*=1.0-0.35*smoothstep(r*0.25,r*0.8,perp)*(1.0-smoothstep(r*0.85,r*1.05,perp));
           }
         }
@@ -298,7 +298,7 @@ export default {
         }
         // noche: plancton luminoso (agua), espuma tenue (jabón), ciudades-balsa
         float night=1.0-smoothstep(-0.12,0.12,nl0);
-        if(uVar<0.5){float cur=1.0-abs(snoise(n*3.5+uSeed.yzx+vec3(0.0,uTime*0.01,0.0)));float pl=pow(cur,16.0)*smoothstep(0.15,0.75,snoise(n*1.6+uSeed))*(0.6+0.4*snoise(n*30.0+uSeed));col+=uGlow*pl*night*0.55;}
+        if(uVar<0.5){float cur=1.0-abs(snoise(n*3.5+uSeed.yzx+vec3(0.0,uTime*0.01,0.0)));float pl=pow(max(cur,0.0),16.0)*smoothstep(0.15,0.75,snoise(n*1.6+uSeed))*(0.6+0.4*snoise(n*30.0+uSeed));col+=uGlow*pl*night*0.55;}
         if(uVar>0.5&&uVar<1.5){col+=uGlow*foam*night*0.25;}
         if(uVar>2.5){col+=uGlow*pow(max(swirl,0.0),2.0)*night*0.18;}
         if(uCiv>0.5){col+=uCivColor*civLights(n,uCiv,uSeed)*night*1.2;}
@@ -369,8 +369,8 @@ export default {
         }
         float s=max(dot(R,L),0.0);
         float neb=snoise(R*2.2+vPh*0.0)*0.5+0.5;
-        vec3 dome=uSky*(uVar>1.5&&uVar<2.5?0.05+0.45*pow(neb,2.5)+0.2*pow(s,3.0):0.03*(0.5+0.5*R.y));
-        return uLightColor*(pow(s,900.0)*14.0+pow(s,30.0)*0.12)+dome;
+        vec3 dome=uSky*(uVar>1.5&&uVar<2.5?0.05+0.45*pow(max(neb,0.0),2.5)+0.2*pow(max(s,0.0),3.0):0.03*(0.5+0.5*R.y));
+        return uLightColor*(pow(max(s,0.0),900.0)*14.0+pow(max(s,0.0),30.0)*0.12)+dome;
       }
       vec3 film(float c,float d){
         vec3 ph=2.0*3.14159*(2.0*1.33*d*c)/vec3(650.0,520.0,440.0);
@@ -392,11 +392,11 @@ export default {
         vec3 col;float a;
         if(uVar>1.5&&uVar<2.5){
           // mercurio: espejo opaco
-          float F=0.7+0.3*pow(1.0-ndv,5.0);
+          float F=0.7+0.3*pow(max(1.0-ndv,0.0),5.0);
           col=refl*uTint*F*1.25*sh+uLightColor*spec*3.0*sh+uTint*0.02;
           a=1.0;
         }else{
-          float F=0.02+0.98*pow(1.0-ndv,5.0);
+          float F=0.02+0.98*pow(max(1.0-ndv,0.0),5.0);
           // rayo refractado: imagen invertida del entorno y cáusticas en la pared del fondo
           vec3 Rt=refract(-V,N,1.0/1.33);
           vec3 Rout=normalize(Rt-N*0.9);
@@ -414,7 +414,7 @@ export default {
           }else if(uVar<1.5){
             float d=380.0+300.0*snoise(loc*1.6+vPh*5.0+vec3(0.0,uTime*0.05,0.0))-160.0*loc.y;
             vec3 fc=film(ndv,d);
-            float rim=pow(1.0-ndv,1.6);
+            float rim=pow(max(1.0-ndv,0.0),1.6);
             col=fc*(0.02+refl*1.1+rim*0.55*lit)*uLightColor*(0.25+0.75*lit)+uLightColor*spec*4.0*sh;
             col+=trans*0.03;
             a=clamp(rim*0.16+0.015,0.0,1.0);
@@ -431,7 +431,7 @@ export default {
         if(uCiv>1.5&&vPh.z>0.5){
           vec3 loc=normalize(vLoc);
           float core=pow(max(dot(-normalize(V),-loc)*0.5+0.5,0.0),1.0);
-          float g=pow(ndv,3.0);
+          float g=pow(max(ndv,0.0),3.0);
           float sp=step(0.75,fract(sin(dot(floor(loc*9.0),vec3(12.9898,78.233,37.719)))*43758.5453));
           col+=uCivColor*(g*0.55+g*sp*0.8)*(0.35+0.2*uCiv)*(0.6+0.4*sin(uTime*0.8+vPh.x*9.0));
           a=max(a,g*0.5);

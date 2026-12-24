@@ -253,7 +253,7 @@ void main(){
   col+=uCivColor*city*1.7;
   // neblina del aire atrapado (rasante)
   float g=1.0-abs(dot(V,N));
-  col=mix(col,uHaze*lc2*(day*0.85+0.02),pow(g,3.0)*0.45*(1.0-bare));
+  col=mix(col,uHaze*lc2*(day*0.85+0.02),pow(max(g,0.0),3.0)*0.45*(1.0-bare));
   // borde junto a los muros: penumbra suave
   col*=0.78+0.22*smoothstep(1.0,0.82,abs(yv));
   gl_FragColor=vec4(col,1.0);
@@ -358,8 +358,8 @@ void main(){
   vec3 V=normalize(cameraPosition-vWorldPos);
   float mu=max(dot(normalize(vWorldN),V),0.0);
   float gr=fbm(n*7.0+vec3(0.0,uTime*0.04,0.0),3)*0.5+0.5;
-  vec3 c=uStarColor*(0.7+0.5*gr)*(0.6+0.4*pow(mu,0.6));
-  c=mix(c,vec3(1.0),0.45*pow(mu,1.5));
+  vec3 c=uStarColor*(0.7+0.5*gr)*(0.6+0.4*pow(max(mu,0.0),0.6));
+  c=mix(c,vec3(1.0),0.45*pow(max(mu,0.0),1.5));
   gl_FragColor=vec4(c*1.25,1.0);
   #include <colorspace_fragment>
 }`;
@@ -375,7 +375,7 @@ void main(){
   float u=fract((phi-uSqPhase)/uSqP+0.5)-0.5;
   float day=smoothstep(uDuty*0.5-0.06,uDuty*0.5+0.06,abs(u));
   float yv=abs(vObj.y)/(uW*0.5);
-  float a=(pow(g,2.5)*0.75+0.08)*(0.25+0.75*day)*smoothstep(1.0,0.7,yv);
+  float a=(pow(max(g,0.0),2.5)*0.75+0.08)*(0.25+0.75*day)*smoothstep(1.0,0.7,yv);
   gl_FragColor=vec4(uHaze*uStarColor*a*0.6,1.0);
   #include <colorspace_fragment>
 }`;
@@ -396,7 +396,7 @@ void main(){
   if(d>1.0)discard;
   float a=atan(vUv.y,vUv.x);
   float rays=0.75+0.25*sin(a*6.0+uTime*0.05)*sin(a*11.0-uTime*0.03);
-  float g=pow(1.0-d,2.6)*0.55*rays+exp(-d*d/(uCore*uCore))*0.9+pow(1.0-d,8.0)*0.4;
+  float g=pow(max(1.0-d,0.0),2.6)*0.55*rays+exp(-d*d/(uCore*uCore))*0.9+pow(max(1.0-d,0.0),8.0)*0.4;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
   #include <colorspace_fragment>
 }`;

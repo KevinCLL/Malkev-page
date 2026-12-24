@@ -54,7 +54,7 @@ uniform vec3 uPan;uniform vec3 uPan2;uniform vec3 uMet;varying vec4 vD;varying v
 #RUIDO
 #UTIL
 void main(){
-  vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;float az=vD.x;float ed=clamp(vQ.x,0.0,1.0);float pa=paso(vO,L);vec3 R=reflect(-V,N);float mu=max(dot(N,V),0.0);float F=pow(1.0-mu,5.0);vec3 r;
+  vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;float az=vD.x;float ed=clamp(vQ.x,0.0,1.0);float pa=paso(vO,L);vec3 R=reflect(-V,N);float mu=max(dot(N,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);vec3 r;
   float an=1.0/6.0;float ani=fract(ed*5.0);float w=max(fwidth(ed)*5.0,1e-4);float li=smoothstep(0.09+w,0.09,min(ani,1.0-ani))*clamp(0.35/w,0.0,1.0);
   if(vQ.y>0.5){ // cara de fuera: célula solar, hojalata dorada o espejo
     vec3 c=mix(uPan,uPan2,az*0.8+0.2*step(0.5,fract(ed*2.5)));vec3 e=entorno(R,L);
@@ -96,7 +96,7 @@ void main(){
   #ifdef VIEJO
     float ox=smoothstep(-0.25,0.4,snoise(vO*8.0));c=mix(c,vec3(0.26,0.13,0.08),ox*0.75);
   #endif
-  vec3 r=c*(entorno(R,L)*0.85*(0.15+0.85*pa)+uLightColor*max(dot(N,L),0.0)*pa*0.50+0.022+nu);r=mix(r,entorno(R,L)*pa,pow(1.0-mu,5.0)*0.5);
+  vec3 r=c*(entorno(R,L)*0.85*(0.15+0.85*pa)+uLightColor*max(dot(N,L),0.0)*pa*0.50+0.022+nu);r=mix(r,entorno(R,L)*pa,pow(max(1.0-mu,0.0),5.0)*0.5);
   #ifdef VIGA
     float u=vS.x*0.62;float z=abs(fract(u)-0.5)*2.0;float de=mxDetalle(vec3(u,0.0,0.0),1.1);float ba=max(smoothstep(0.20,0.12,abs(z-(vS.y+0.5))),smoothstep(0.30,0.35,abs(vS.y)));float hu=(1.0-ba)*(1.0-step(0.5,vS.z))*de;
     r=mix(r,c*0.05*(0.3+pa)+uNuc*uNucI*0.16,hu*0.85);float id=floor(u)+floor(vA*900.0)*31.0;
@@ -131,7 +131,7 @@ void main(){vec3 n=normalize(vObj),V=normalize(vCo-vObj);float mu=max(dot(n,V),0
   #ifdef VIEJO
     float co=smoothstep(-0.15,0.35,g+0.4*w);c=mix(c*1.1,vec3(0.10,0.04,0.035),co*0.85);
   #endif
-  gl_FragColor=vec4(max(c*I*(0.55+1.35*uNucI)+uNuc*pow(1.0-mu,3.0)*0.7*uNucI,0.0),1.0);
+  gl_FragColor=vec4(max(c*I*(0.55+1.35*uNucI)+uNuc*pow(max(1.0-mu,0.0),3.0)*0.7*uNucI,0.0),1.0);
   #include <colorspace_fragment>
 }`;
 const COR_VERT = /* glsl */`uniform float uRn;varying vec2 vU;void main(){vU=position.xy;vec4 c=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);float e=length(modelMatrix[0].xyz);c.xy+=position.xy*uRn*2.5*e;gl_Position=projectionMatrix*c;}`;
@@ -163,7 +163,7 @@ void main(){
   float so=(tapa(Q)*2.0+tapa(Q+e1*0.018)+tapa(Q-e1*0.018)+tapa(Q+e2*0.018)+tapa(Q-e2*0.018))/6.0;float dia=smoothstep(-0.06,0.24,dot(n,L));vec3 lu=uLightColor*max(ndl,0.0)*mix(1.45,0.34,so);
   float nu=smoothstep(0.08,0.46,fbm(n*2.6+0.4*w+vec3(uTime*0.012,uSem,0.0),4)+0.08*sin(n.y*9.0));c=mix(c,uNub*0.86,nu*0.88);lu=mix(lu,uLightColor*max(dot(n,L),0.0)*mix(1.12,0.36,so),nu);
   vec3 r=c*(lu+uLuz*0.075+0.020);float esp=pow(max(dot(reflect(-V,n),L),0.0),60.0)*(1.0-ti)*(1.0-nu)*(1.0-so);r+=uLightColor*esp*0.8;
-  float ci=civLights(n,uCiv,vec3(uSem))*ti*(1.0-nu*0.8);r+=uCivColor*ci*(1.0-0.92*dia)*1.4;float mu=max(dot(n,V),0.0);r+=mix(vec3(0.24,0.42,0.85),uLuz,0.25)*pow(1.0-mu,2.6)*(0.10+0.85*dia*(1.0-0.4*so));
+  float ci=civLights(n,uCiv,vec3(uSem))*ti*(1.0-nu*0.8);r+=uCivColor*ci*(1.0-0.92*dia)*1.4;float mu=max(dot(n,V),0.0);r+=mix(vec3(0.24,0.42,0.85),uLuz,0.25)*pow(max(1.0-mu,0.0),2.6)*(0.10+0.85*dia*(1.0-0.4*so));
   gl_FragColor=vec4(max(r,0.0),1.0);
   #include <colorspace_fragment>
 }`;
@@ -207,7 +207,7 @@ void main(){
   vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;vec3 R=reflect(-V,N);float pa=paso(vO,L);vec3 q=vP/TAM;float hx=max(abs(q.x),max(abs(q.x*0.5+q.z*0.8660254),abs(q.x*0.5-q.z*0.8660254)));float mu=max(dot(N,V),0.0);vec3 nu=nucleo(vO,N,R);vec3 r;
   float re=max(max(smoothstep(0.10,0.05,abs(fract(hx*4.0)-0.5)),smoothstep(0.06,0.02,abs(q.z))),0.0)*mxDetalle(q,6.0);float bo=smoothstep(0.76,0.82,hx);float inn=step(vP.y,0.0);
   if(inn>0.5){vec3 c=mix(uPan,uPan2,vA)*2.2+0.10;r=c*(nu*1.05+uLightColor*max(dot(N,L),0.0)*pa*0.7+0.02);r=mix(r,uMet*(nu+0.02),re*0.45);r+=uNuc*uNucI*pow(max(dot(R,normalize(-vO)),0.0),12.0)*0.35;}
-  else{r=mix(uPan,uPan2,vA)*(uLightColor*max(dot(N,L),0.0)*pa*0.85+0.03)+entorno(R,L)*(0.13+0.7*pow(1.0-mu,5.0))*(0.3+0.7*pa);r=mix(r,uMet*(entorno(R,L)*0.8*pa+uLightColor*max(dot(N,L),0.0)*pa*0.4+0.03),max(re*0.6,step(0.10,vP.y/TAM)));
+  else{r=mix(uPan,uPan2,vA)*(uLightColor*max(dot(N,L),0.0)*pa*0.85+0.03)+entorno(R,L)*(0.13+0.7*pow(max(1.0-mu,0.0),5.0))*(0.3+0.7*pa);r=mix(r,uMet*(entorno(R,L)*0.8*pa+uLightColor*max(dot(N,L),0.0)*pa*0.4+0.03),max(re*0.6,step(0.10,vP.y/TAM)));
     float on=step(1.0-0.17*uCiv,fract(vA*13.7));r+=uCivColor*on*smoothstep(0.17,0.10,length(q.xz-vec2(0.42,0.0)))*(0.6+0.8*step(0.5,fract(uTime*0.5+vA*9.0)));}
   r+=uLuz*bo*(0.35+0.65*(0.5+0.5*sin(uTime*0.6+vA*40.0)));gl_FragColor=vec4(max(r,0.0),1.0);
   #include <colorspace_fragment>

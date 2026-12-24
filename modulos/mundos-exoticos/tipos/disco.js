@@ -402,7 +402,7 @@ void main(){
   float th=atan(vObj.z,vObj.x);
   float s1=snoise(vec3(th*80.0,vU*6.0-uTime*uFallSpeed*3.0,5.0))*0.5+0.5;
   float s2=snoise(vec3(th*26.0,vU*2.2-uTime*uFallSpeed*1.4,8.0))*0.5+0.5;
-  float a=vSea*smoothstep(0.0,0.03,vU)*(1.0-smoothstep(0.25,0.95,vU));
+  float a=clamp(vSea,0.0,1.0)*smoothstep(0.0,0.03,vU)*(1.0-smoothstep(0.25,0.95,vU));
   a*=smoothstep(0.38,0.72,s1*0.5+s2*0.5+0.1-vU*0.2);
   vec3 c=mix(uFall,uMist,smoothstep(0.2,0.9,vU));
   vec3 N=normalize(vWorldN);vec3 L=normalize(uLightDir);
@@ -515,7 +515,7 @@ void main(){
   vec3 N=normalize(vWorldN+0.35*vec3(snoise(vObj*14.0),snoise(vObj*14.0+3.0),snoise(vObj*14.0+7.0)));
   vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
   float ndl=max(dot(N,L),0.0);
-  float rimL=pow(1.0-max(dot(normalize(vWorldN),V),0.0),3.0);
+  float rimL=pow(max(1.0-max(dot(normalize(vWorldN),V),0.0),0.0),3.0);
   vec3 col=rock*(ndl*uLightColor*1.15+0.04)+rock*uLightColor*rimL*0.35;
   float vein=smoothstep(0.035,0.0,abs(snoise(vObj*3.5+uSeedD.zxy)))*uVetasK;
   float night=1.0-smoothstep(-0.1,0.3,dot(normalize(vWorldN),L));
@@ -560,7 +560,7 @@ void main(){
   vec3 c=uBase*(0.8+0.4*vRnd);
   float sp=pow(max(dot(N,normalize(L+V)),0.0),40.0)*uSpec;
   vec3 col=c*(ndl*uLightColor+0.03)+uLightColor*sp*0.5;
-  float g=pow(vTip,2.5)*uGlow*(0.6+0.4*sin(uTime*0.9+vRnd*30.0));
+  float g=pow(max(vTip,0.0),2.5)*uGlow*(0.6+0.4*sin(uTime*0.9+vRnd*30.0));
   col+=uTipC*g;
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
@@ -658,7 +658,7 @@ void main(){
 uniform vec3 uColor;uniform float uStrength;varying vec2 vUv;
 void main(){
   float d=length(vUv);if(d>1.0)discard;
-  float g=pow(1.0-d,3.0)*0.6+exp(-d*d*40.0)*0.8;
+  float g=pow(max(1.0-d,0.0),3.0)*0.6+exp(-d*d*40.0)*0.8;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
   #include <colorspace_fragment>
 }`;

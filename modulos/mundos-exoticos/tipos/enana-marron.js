@@ -103,7 +103,7 @@ void main(){
   // óvalos: las bandas se enroscan alrededor de cada tormenta
   for(int i=0;i<NT;i++){
     vec3 k=uTor[i].xyz;float r=abs(uTor[i].w);float d=acos(clamp(dot(q,k),-1.0,1.0))/r;
-    if(d<2.4){q=gira(q,k,sign(uTor[i].w)*3.4*exp(-d*d*1.3)+0.05*uTime*sign(uTor[i].w)*exp(-d*d*3.0));ojo=max(ojo,exp(-pow((d-0.62)*3.2,2.0))-0.8*exp(-d*d*9.0));}
+    if(d<2.4){q=gira(q,k,sign(uTor[i].w)*3.4*exp(-d*d*1.3)+0.05*uTime*sign(uTor[i].w)*exp(-d*d*3.0));ojo=max(ojo,exp(-pow(abs((d-0.62)*3.2),2.0))-0.8*exp(-d*d*9.0));}
   }
   float lat=q.y;float gi=0.42*sin(uTime*0.011+lat*7.0)+0.22*sin(lat*17.0+2.0);float cs=cos(gi),sn=sin(gi);
   q=vec3(q.x*cs-q.z*sn,q.y,q.x*sn+q.z*cs);
@@ -131,7 +131,7 @@ void main(){
   techo+=(uC1*0.16+uC0)*uLightColor*max(dot(N,L),0.0)*0.55;   // la estrella vecina apenas la toca
   e=mix(e,techo,nub*0.9);e+=mix(uC2,uC3,0.35)*canto*0.30*uBri;
   // limbo oscurecido y enrojecido
-  float mu=max(dot(N,V),0.0);e*=mix(0.30,1.0,pow(mu,0.55));e+=uC1*pow(1.0-mu,3.0)*0.42*uBri;
+  float mu=max(dot(N,V),0.0);e*=mix(0.30,1.0,pow(max(mu,0.0),0.55));e+=uC1*pow(max(1.0-mu,0.0),3.0)*0.42*uBri;
   // auroras alrededor de los polos magnéticos
   float am=acos(clamp(abs(dot(n,uMag)),0.0,1.0));
   if(am<0.72){

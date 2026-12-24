@@ -94,7 +94,7 @@ export default {
         descripcion: [
           'En {nombre} llueven diamantes: nacen del metano a miles de kilómetros de profundidad y caen despacio, titilando, hacia un océano que nadie ha visto.',
           'Visto desde órbita, {nombre} parece un joyero entreabierto: bandas de terciopelo azul y, entre ellas, destellos que se encienden y se apagan.',
-          'Los meteorólogos de a bordo han dejado de dar el parte de {nombre}: siempre dice lo mismo, «chubascos de diamante con intervalos de más diamante».',
+          'El ordenador de a bordo ha dejado de dar el parte de {nombre}: siempre dice lo mismo, «chubascos de diamante con intervalos de más diamante».',
           'Cada destello de su atmósfera es una piedra preciosa en caída libre. El ordenador las contó durante una semana y luego pidió vacaciones.',
           'En {lugar} los diamantes caen tan despacio que dan tiempo a pedir un deseo por cada uno. Hay quien ha pedido tantos que ya no se acuerda.',
           'Sus anillos y sus nubes centellean como si alguien hubiera volcado una caja de purpurina sobre un mapa estelar.',
@@ -103,7 +103,7 @@ export default {
         lugares: ['la Banda de Terciopelo', 'el Pozo de los Quilates', 'la Mancha Oscura', 'el Velo de Metano', 'la Cascada Lenta', 'el Mirador del Joyero', 'el Mar Profundo de Carbono'],
         leyendas: [
           'Dicen que en el fondo de {lugar} hay un océano de diamante líquido donde flotan icebergs de diamante sólido. Nadie ha bajado a comprobarlo, por si acaso es verdad.',
-          'Un tripulante perdió una ficha de un juego de mesa al asomarse a {lugar}; hoy, según la leyenda, es la gema más grande del planeta.',
+          'Una visita perdió una ficha de un juego de mesa al asomarse a {lugar}; hoy, según la leyenda, es la gema más grande del planeta.',
           'Los viejos mapas marcan {lugar} con una nota: «aquí caen deseos». Alguien añadió debajo, a lápiz: «y algún paraguas».',
           'Hay quien asegura que una nave pirata de cuento se quedó a vivir en {lugar} para siempre, porque no supo elegir con qué diamante quedarse.',
           'Según una vieja novela de aventuras que circula por la nave, el primer joyero del universo aprendió el oficio mirando llover sobre {lugar}.',
@@ -244,7 +244,7 @@ void main(){
   float wrap=smoothstep(-0.25,0.9,ndl);
   vec3 lit=col*(lam*0.85+wrap*0.2)*uLightColor*1.15;
   // velo de metano en el limbo
-  float fr=pow(1.0-mu,2.5);
+  float fr=pow(max(1.0-mu,0.0),2.5);
   lit+=uHaze*fr*smoothstep(-0.3,0.6,ndl)*uLightColor*0.45;
   // brillo suave de la neblina de diamante
   vec3 H=normalize(L+V);
@@ -339,7 +339,7 @@ void main(){
   vec3 fire=hsv(fract(aRnd.w*3.7+uTime*0.02),0.5,1.0);
   vCol=mix(uGlint,fire,uFire*step(0.72,aRnd.w))*mix(vec3(1.0),uLightColor,lit);
   vCol=mix(mix(uHaze,uGlint,0.5),vCol,lit);
-  gl_PointSize=uSize*(0.55+pow(aRnd.z,3.0)*2.4)*(0.7+0.9*tw)*(22.0/-mv.z);
+  gl_PointSize=uSize*(0.55+pow(max(aRnd.z,0.0),3.0)*2.4)*(0.7+0.9*tw)*(22.0/-mv.z);
   gl_Position=projectionMatrix*mv;
 }`,
       fragmentShader: SPARK_FRAG,
@@ -381,7 +381,7 @@ uniform vec3 uGlint;uniform vec3 uHaze;uniform float uFire;
 varying float vB;varying vec3 vCol;
 vec3 hsv(float h,float s,float v){vec3 p=abs(fract(vec3(h)+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return v*mix(vec3(1.0),clamp(p-1.0,0.0,1.0),s);}
 void main(){
-  float a=uTime*0.12/pow(aRnd.y,1.5);
+  float a=uTime*0.12/pow(max(aRnd.y,0.0),1.5);
   float c=cos(a),s=sin(a);
   vec3 p=vec3(c*position.x-s*position.y,s*position.x+c*position.y,position.z);
   vec4 w=modelMatrix*vec4(p,1.0);

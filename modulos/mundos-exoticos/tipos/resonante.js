@@ -58,7 +58,7 @@ void main(){
     // arena: dunas finas donde nada tiembla, sobre una placa pulida
     float w=uAncho*(1.0+1.4*uAgita);float x=dn/w;float d=exp(-x*x);vec3 gh=-2.0*x/w*d*sign(f)*gt/max(ga,1e-3);float fi=mxDetalle(n,170.0);vec3 cel=floor(n*430.0);float gr=mix(0.5,hash13(cel),fi);float ri=snoise(n*30.0+uSem)*mxDetalle(n,30.0);
     float mo=smoothstep(0.92,1.45,abs(f))*(1.0-uAgita);float cub=smoothstep(0.20,0.46,d+(gr-0.5)*0.60+0.09*ri+0.22*uAgita*(gr-0.35)+mo*0.62);cub=max(cub,step(0.988-0.05*uAgita,gr)*fi*0.85);
-    vec3 Ns=normalize(n-gh*0.0135+0.16*fi*(hash33(cel)-0.5)+0.05*ri*uOla);vec3 Np=normalize(n-gt*0.012*b);vec3 R=reflect(-V,Np);float F=pow(1.0-max(dot(Np,V),0.0),5.0);
+    vec3 Ns=normalize(n-gh*0.0135+0.16*fi*(hash33(cel)-0.5)+0.05*ri*uOla);vec3 Np=normalize(n-gt*0.012*b);vec3 R=reflect(-V,Np);float F=pow(max(1.0-max(dot(Np,V),0.0),0.0),5.0);
     float an=0.5+0.5*sin(length(cross(n,uOla))*210.0);an=mix(0.5,an,mxDetalle(n,80.0));vec3 pl=uC*(uLightColor*max(dot(Np,L),0.0)*dia*0.75+0.05)+entorno(normalize(R+0.05*(an-0.5)*uOla),L)*(mix(uC*2.6+0.05,vec3(1.0),F))*0.62*lum;pl*=1.0-0.55*smoothstep(3.2,1.0,x)*(1.0-cub);
     vec3 ar=mix(uA*0.82,uB,smoothstep(0.25,0.95,d)+0.35*(gr-0.5));float nd=max(dot(Ns,L),0.0);vec3 sa=ar*(uLightColor*(nd*0.80+0.06)*dia+0.030);sa+=uLightColor*step(0.965,gr)*fi*pow(max(dot(reflect(-V,Ns),L),0.0),6.0)*0.9*dia;
     r=mix(pl,sa,clamp(cub,0.0,1.0));glow+=uLuz*(hilo*(0.30+1.25*pul)+d*0.05*(0.4+pul))*(1.0-dia);
@@ -67,27 +67,27 @@ void main(){
     float o=cos(t*uW);vec3 T=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0)),B=cross(n,T);vec3 mi=vec3(snoise(n*15.0+vec3(t*0.5,0.0,uSem)),snoise(n*15.0+vec3(3.7,t*0.45,uSem)),snoise(n*15.0+vec3(uSem,8.1,t*0.4)))*mxDetalle(n,15.0);
     vec3 N=normalize(n-gt*0.024*o+0.030*mi);vec3 pf=normalize(n-(N-n)*0.45-V*0.045);vec3 q=curva(pf,T,B);vec2 pr=uCur*vec2(2.3+1.0*o,-1.5+0.9*cos(t*uW*0.618+2.0));vec2 ca2;
     for(int i=0;i<2;i++){float d=i==0?pr.x:pr.y;float J=(1.0-d*q.x)*(1.0-d*q.y)-d*d*q.z*q.z;ca2[i]=0.20/(abs(J)+0.13);}float ca=ca2.x*ca2.x*0.80+ca2.y*ca2.y*0.45;float ho=smoothstep(-1.2,1.2,f*o);
-    vec3 fo=mix(uC*1.15,uB,0.06+0.60*ho);fo=mix(fo,uB*1.1,0.22*smoothstep(0.30,0.0,dn));float F=0.03+0.97*pow(1.0-max(dot(N,V),0.0),5.0);vec3 R=reflect(-V,N);r=fo*(uLightColor*(max(dot(N,L),0.0)*0.80+0.06)*dia+0.035)+mix(uA,vec3(1.0),0.22)*uLightColor*min(ca,1.9)*0.46*dia*clamp(ra+0.15,0.0,1.0);
+    vec3 fo=mix(uC*1.15,uB,0.06+0.60*ho);fo=mix(fo,uB*1.1,0.22*smoothstep(0.30,0.0,dn));float F=0.03+0.97*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);vec3 R=reflect(-V,N);r=fo*(uLightColor*(max(dot(N,L),0.0)*0.80+0.06)*dia+0.035)+mix(uA,vec3(1.0),0.22)*uLightColor*min(ca,1.9)*0.46*dia*clamp(ra+0.15,0.0,1.0);
     float sss=pow(clamp(dot(N,L)*0.5+0.5,0.0,1.0),3.0)*smoothstep(0.5,1.3,f*o);r+=uA*uLightColor*sss*0.22*dia;r=mix(r,entorno(R,L)*lum,F*0.85);r+=uLightColor*pow(max(dot(R,L),0.0),260.0)*2.6*dia;
     glow+=uLuz*(hilo*(0.16+0.70*pul)+min(ca,1.6)*0.20)*(1.0-dia)*(1.0-F*0.6);
   #elif VAR==2
     // cristal: cada vientre de la onda es una lente tallada; los nudos son la junta
-    float af=abs(f);float s=f>0.0?1.0:0.0;vec3 cen=floor(gt*0.0);float al=sqrt(af+0.02);vec3 N=normalize(n-gt*sign(f)*0.050/(al+0.22)*(1.0+0.35*b));vec3 R=reflect(-V,N),Q=refract(-V,N,0.70);float mu=max(dot(N,V),0.0);float F=0.05+0.95*pow(1.0-mu,5.0);
-    vec3 c=mix(uB,uA,s);c=mix(c,c*c*0.7,smoothstep(0.9,0.1,af));vec3 q=n+Q*0.42;vec4 h=campo(normalize(q));float ju2=exp(-pow(abs(h.w)/sqrt(dot(h.xyz,h.xyz)+5.0)/0.030,2.0));float cap=0.5+0.5*sin(h.w*7.0+dot(q,uOla)*5.0);vec3 v=voronoi(q*7.0+uSem);float cr=smoothstep(0.05,0.0,v.y-v.x)*0.55+step(0.90,v.z)*smoothstep(0.28,0.0,v.x)*0.8;
+    float af=abs(f);float s=f>0.0?1.0:0.0;vec3 cen=floor(gt*0.0);float al=sqrt(af+0.02);vec3 N=normalize(n-gt*sign(f)*0.050/(al+0.22)*(1.0+0.35*b));vec3 R=reflect(-V,N),Q=refract(-V,N,0.70);float mu=max(dot(N,V),0.0);float F=0.05+0.95*pow(max(1.0-mu,0.0),5.0);
+    vec3 c=mix(uB,uA,s);c=mix(c,c*c*0.7,smoothstep(0.9,0.1,af));vec3 q=n+Q*0.42;vec4 h=campo(normalize(q));float ju2=exp(-pow(abs(abs(h.w)/sqrt(dot(h.xyz,h.xyz)+5.0)/0.030),2.0));float cap=0.5+0.5*sin(h.w*7.0+dot(q,uOla)*5.0);vec3 v=voronoi(q*7.0+uSem);float cr=smoothstep(0.05,0.0,v.y-v.x)*0.55+step(0.90,v.z)*smoothstep(0.28,0.0,v.x)*0.8;
     vec3 tr=c*(0.10+0.55*cap*cap)*(uLightColor*(0.25+0.75*max(dot(-Q,-L)*0.5+0.5,0.0))*(0.18+0.82*dia)+0.03)+uC*0.35*lum;tr+=c*uLightColor*cr*0.45*lum;tr=mix(tr,tr*0.35+uLuz*0.05,ju2*0.55);
     float ir=mu*3.4+af*1.1;vec3 iri=0.5+0.5*cos(6.2831853*(ir+vec3(0.0,0.33,0.67)));r=tr*0.88;r=mix(r,entorno(R,L)*1.2*lum,F*0.8)+entorno(R,L)*0.16*lum*mix(vec3(1.0),iri,0.55);r+=uLightColor*pow(max(dot(R,L),0.0),160.0)*2.2*dia;
     float ju=smoothstep(0.020,0.010,dn);r=mix(r,mix(uC,uLuz,0.25)*(entorno(reflect(-V,n),L)*0.9*lum+0.03),ju*0.9);glow+=mix(c,uLuz,0.35)*(hilo*(0.45+1.4*pul)*mix(1.0,0.30,dia))+c*cap*cap*0.12*(1.0-dia)+uLuz*ju2*0.10*(1.0-dia);
   #elif VAR==3
     // cuerdas de luz: curvas de nivel de la onda, cada una con su color y su pulso
-    vec3 N=normalize(n-gt*0.020*b);vec3 R=reflect(-V,N);float F=0.04+0.96*pow(1.0-max(dot(N,V),0.0),5.0);r=uC*(uLightColor*max(dot(N,L),0.0)*dia*0.9+0.10)+entorno(R,L)*(0.16+0.6*F)*lum;
+    vec3 N=normalize(n-gt*0.020*b);vec3 R=reflect(-V,N);float F=0.04+0.96*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);r=uC*(uLightColor*max(dot(N,L),0.0)*dia*0.9+0.10)+entorno(R,L)*(0.16+0.6*F)*lum;
     float lv=f*4.0+0.35*sin(t*0.4+dot(n,uOla)*3.0);float il=floor(lv+0.5);float dl=abs(lv-il)/(4.0*sqrt(ga2+3.0));float wl=max(0.0058,pix*0.75);float y=dl/wl;float li=exp(-y*y)*min(1.0,0.0058/wl*1.4);float ha=exp(-dl/0.016)*0.13;float ph=t*(0.9+0.16*il)+dot(n,uOla)*(7.0+il)+il*2.4;float pp=0.5+0.5*sin(ph);pp*=pp*pp;
     vec3 co=mix(uA,uB,0.5+0.5*sin(il*1.25+0.6));co=mix(co,uLuz,il==0.0?0.75:0.10);float ap=(li*(0.34+1.55*pp)+ha*(0.4+pp))*smoothstep(3.4,0.6,abs(il))*(il==0.0?1.35:1.0);glow+=co*ap*mix(1.0,0.62,dia);glow+=mix(uB,uA,smoothstep(-1.0,1.0,f))*0.030;
   #else
     // vinilo: surcos, bandas entre canciones, etiqueta en cada polo y el reflejo en abanico de los discos
     float th=acos(clamp(n.y,-1.0,1.0));float s=min(th,3.14159265-th);float cara=step(1.5707963,th);vec3 T=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0));vec3 B=cross(n,T);float az=atan(n.z,n.x);
     float x=(s-0.47)/1.10;float pi2=x*6.0;float fp=fract(pi2);float hue=max(smoothstep(0.040,0.020,min(fp,1.0-fp)),smoothstep(0.012,-0.004,x));float fr=210.0;float de=mxDetalle(n,fr*0.20);float su=0.5+0.5*cos(s*fr*2.0+f*2.2);su=mix(0.55,su,de);
-    vec3 H=normalize(L+V);float tH=dot(T,H);float ab=max(1.0-tH*tH,0.0);float ani=pow(ab,46.0)*smoothstep(-0.05,0.35,ra)*smoothstep(0.0,0.25,dot(n,V));float ani2=pow(ab,9.0)*smoothstep(-0.05,0.35,ra);vec3 iri=0.5+0.5*cos(6.2831853*(dot(B,H)*1.9+vec3(0.0,0.33,0.67)));
-    float F=pow(1.0-max(dot(n,V),0.0),5.0);r=uC*(uLightColor*max(ra,0.0)*0.55+0.05)*(0.75+0.45*su);r+=uLightColor*(ani*mix(vec3(0.75),iri,0.50)*0.62+ani2*0.085)*(0.50+0.50*su)*(1.0+0.42*f)*(1.0-0.75*hue);r+=entorno(reflect(-V,n),L)*(0.05+0.55*F+0.22*hue)*lum;
+    vec3 H=normalize(L+V);float tH=dot(T,H);float ab=max(1.0-tH*tH,0.0);float ani=pow(max(ab,0.0),46.0)*smoothstep(-0.05,0.35,ra)*smoothstep(0.0,0.25,dot(n,V));float ani2=pow(max(ab,0.0),9.0)*smoothstep(-0.05,0.35,ra);vec3 iri=0.5+0.5*cos(6.2831853*(dot(B,H)*1.9+vec3(0.0,0.33,0.67)));
+    float F=pow(max(1.0-max(dot(n,V),0.0),0.0),5.0);r=uC*(uLightColor*max(ra,0.0)*0.55+0.05)*(0.75+0.45*su);r+=uLightColor*(ani*mix(vec3(0.75),iri,0.50)*0.62+ani2*0.085)*(0.50+0.50*su)*(1.0+0.42*f)*(1.0-0.75*hue);r+=entorno(reflect(-V,n),L)*(0.05+0.55*F+0.22*hue)*lum;
     float dz=mod(uAguja.y-az,6.2831853);float su0=exp(-abs(th-uAguja.x)/0.0045)+0.35*exp(-abs(th-uAguja.x)/0.016);glow+=uLuz*su0*exp(-dz*1.15)*1.7;glow+=uLuz*hilo*(0.05+0.24*pul)*(1.0-dia)*(1.0-hue);
     float et=smoothstep(0.418,0.412,s);if(et>0.0){vec3 ca=cara>0.5?uB:uA,cb=cara>0.5?uA:uB;float q=s/0.415;float pe=q-(0.40+0.075*cos(az*8.0));vec3 e=mix(ca,cb,smoothstep(0.012,-0.012,pe)*0.92);e=mix(e,ca,smoothstep(0.012,-0.012,q-(0.24+0.03*cos(az*8.0+3.14159)))*0.9);
       for(int i=0;i<3;i++){float ri=0.60+0.12*float(i);float dr=abs(q-ri);float ce=floor(az*(9.0+6.0*float(i)));float le=step(0.32,hash13(vec3(ce,float(i),uSem+cara)))*step(abs(az+(i==1?1.2:-0.4)),1.25-0.25*float(i));float fz=fract(az*(9.0+6.0*float(i)));e=mix(e,cb,le*smoothstep(0.030,0.020,dr)*smoothstep(0.02,0.10,fz)*smoothstep(0.98,0.88,fz)*0.9);}

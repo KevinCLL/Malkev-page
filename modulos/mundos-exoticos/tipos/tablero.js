@@ -446,7 +446,7 @@ void main(){
   float sh=(disc>0.0&&b<0.0)?1.0-smoothstep(0.0,uRad*uRad*0.06,disc):1.0;
   float dif=max(dot(N,L),0.0)*sh;
   vec3 H=normalize(L+V);float sp=pow(max(dot(N,H),0.0),70.0)*0.7*step(0.0,dot(N,L))*sh;
-  float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+  float rim=pow(max(1.0-max(dot(N,V),0.0),0.0),3.0);
   vec3 lit=col*(dif*uLightColor*1.05+uAmb+0.04)+sp*uLightColor+uBody*rim*0.12*sh;
   gl_FragColor=vec4(lit,1.0);
   #include <colorspace_fragment>

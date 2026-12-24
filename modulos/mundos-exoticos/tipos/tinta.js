@@ -254,7 +254,7 @@ void main(){
       vec2 q=vec2(abs(abs(u.x)-0.075)-0.036,abs(u.y-(y0-0.13))-0.062);luz=max(luz,step(max(q.x,q.y),0.0));}
     d=min(d,max(abs(u.x)-0.014,max(1.2-u.y,u.y-1.52)));rojo=step(0.5,fract(az*3.0));
   }else if(t<2.5){ // aves en un trazo
-    d=1.0;for(int k=0;k<5;k++){float f=float(k);vec2 c=vec2(-0.55+0.29*f,0.70+0.30*sin(f*2.1+az));float s=0.115+0.05*fract(az*(f+1.3));vec2 q=(u-c)/s;q.y-=0.30*sin(uTime*1.1+f*1.7+az)*abs(q.x);float al=abs(q.y-0.55*pow(abs(q.x)+0.001,0.62)+0.25*q.x*q.x)-0.13*(1.0-abs(q.x)*0.86);d=min(d,max(al,abs(q.x)-1.12)*s);}
+    d=1.0;for(int k=0;k<5;k++){float f=float(k);vec2 c=vec2(-0.55+0.29*f,0.70+0.30*sin(f*2.1+az));float s=0.115+0.05*fract(az*(f+1.3));vec2 q=(u-c)/s;q.y-=0.30*sin(uTime*1.1+f*1.7+az)*abs(q.x);float al=abs(q.y-0.55*pow(max(abs(q.x)+0.001,0.0),0.62)+0.25*q.x*q.x)-0.13*(1.0-abs(q.x)*0.86);d=min(d,max(al,abs(q.x)-1.12)*s);}
   }else{ // carpa vista desde arriba
     vec2 q=vec2(u.x,u.y-0.75);q.y+=0.10*sin(q.x*3.2-uTime*1.6+az)*(0.65-q.x*0.5);float an=0.155*sqrt(max(1.0-cu((q.x-0.16)/0.56),0.0));d=q.x>-0.42?abs(q.y)-an:1.0;
     float co=max(abs(abs(q.y)-0.10*smoothstep(-0.34,-0.72,q.x))-0.055*smoothstep(-0.80,-0.50,q.x),max(q.x+0.30,-0.76-q.x));d=min(d,co);vec2 al=vec2(q.x-0.22,abs(q.y)-0.17);d=min(d,length(al*vec2(1.0,1.7)+vec2(al.y*0.6,0.0))-0.095);

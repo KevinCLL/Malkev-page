@@ -299,8 +299,8 @@ void main(){
     float lado=porBorde>0.5?sign(gMit-dot(qh,gDir)):sign(gRad.x*qh.y-gRad.y*qh.x);
     if(porBorde>0.5&&dot(H.xyz,vec3(1.0,1.7,0.6))<dot(H2.xyz,vec3(1.0,1.7,0.6)))s=-s;
     float w=T.w/VIA;c=mix(vec3(0.055,0.055,0.065),uTecho[3]*0.5,smoothstep(0.75,0.95,w));
-    float f=fract(s*26.0-lado*uTime*0.16+barrio);float tren=exp(-pow((f-0.5)*5.0,2.0));float coche=mix(0.5,0.35+0.65*step(0.45,h2(vec2(floor(s*210.0-lado*uTime*1.3),lado+5.0))),lodF);
-    float carril=exp(-pow((w-0.42)*3.4,2.0));
+    float f=fract(s*26.0-lado*uTime*0.16+barrio);float tren=exp(-pow(abs((f-0.5)*5.0),2.0));float coche=mix(0.5,0.35+0.65*step(0.45,h2(vec2(floor(s*210.0-lado*uTime*1.3),lado+5.0))),lodF);
+    float carril=exp(-pow(abs((w-0.42)*3.4),2.0));
     e=mix(uVia,luzB,0.5+0.5*lado)*carril*(0.3+1.9*tren*coche*uTraf)*min(1.0,uVida*1.1)*(0.35+brv);
     e+=uVia*0.4*smoothstep(0.78,0.95,w)*uVida*brv;
     e*=1.0-0.75*nat;
@@ -366,8 +366,8 @@ void main(){
   c=c*1.65/(1.0+1.2*max(c.r,max(c.g,c.b)));
   vec3 lit=c*(dl*som*1.5*uLightColor+uCielo*0.085*dia+0.005);
   vec3 F=mix(vec3(0.05),c*1.6+0.05,met);
-  lit+=uLightColor*som*step(0.0,ndl)*F*(pow(nh,mix(24.0,160.0,gl))*gl*(clase>4.5&&clase<5.5?9.0:2.6));
-  float fr=pow(1.0-max(dot(N,V),0.0),4.0);lit+=uCielo*dia*fr*gl*0.09;
+  lit+=uLightColor*som*step(0.0,ndl)*F*(pow(max(nh,0.0),mix(24.0,160.0,gl))*gl*(clase>4.5&&clase<5.5?9.0:2.6));
+  float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),4.0);lit+=uCielo*dia*fr*gl*0.09;
   // noche: la ciudad enciende las luces desde el atardecer
   float noche=1.0-smoothstep(-0.10,0.24,ndl);
   // resplandor general de los barrios vivos (luz que rebota en calles y bruma)
@@ -454,14 +454,14 @@ void main(){
   vec3 N=normalize(vN);vec3 V=normalize(vCam-vP);vec3 L=normalize(vL);
   float sol=solEn(vP,L);float bl=dot(vB,L);float noche=1.0-smoothstep(-0.12,0.24,bl);float dia=smoothstep(-0.12,0.25,bl);
   vec3 luz=vD.y<0.5?mix(uLuz[0],uLuz[1],vD.y*2.0):mix(uLuz[1],uLuz[2],vD.y*2.0-1.0);
-  float fr=pow(1.0-max(dot(N,V),0.0),2.5);
+  float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),2.5);
   float gx=vU.x*1.0;float gy=vU.y*4.0;vec2 fw=vec2(fwidth(gx),fwidth(gy));
   float marco=max(smoothstep(0.08+fw.x,0.08,min(fract(gx),1.0-fract(gx))),smoothstep(0.08+fw.y,0.08,min(fract(gy),1.0-fract(gy))))*(1.0-smoothstep(0.3,1.0,max(fw.x,fw.y)));
   vec3 jard=mix(uPlanta1,uPlanta0,h2(floor(vec2(vU.x*3.0,vU.y*9.0))+vD.x*99.0));
   vec3 c=jard*(max(dot(vB,L),0.0)*0.8*sol*uLightColor+0.02)*(1.0-fr*0.7);
   c=mix(c,vec3(0.7,0.72,0.74)*(max(dot(N,L),0.0)*sol*uLightColor+0.03),marco*0.8);
   c+=uCielo*fr*(0.35*dia+0.03)+uLightColor*sol*pow(max(dot(reflect(-V,N),L),0.0),70.0)*1.3;
-  c+=mix(mix(luz,uLuz[0],0.6),jard*2.2,0.4)*uVida*noche*(0.16+0.5*pow(1.0-fr,2.0)+0.35*(1.0-vU.y))*(0.9+0.1*sin(uTime*0.4+vD.x*50.0))*(1.0-marco*0.7);
+  c+=mix(mix(luz,uLuz[0],0.6),jard*2.2,0.4)*uVida*noche*(0.16+0.5*pow(abs(1.0-fr),2.0)+0.35*(1.0-vU.y))*(0.9+0.1*sin(uTime*0.4+vD.x*50.0))*(1.0-marco*0.7);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`;
@@ -519,7 +519,7 @@ void main(){
   vec3 N=normalize(vN);vec3 L=normalize(vL);float sol=solEn(vP,L);float y=vU.y;
   vec3 c=uCol*(max(dot(N,L),0.0)*sol*uLightColor+0.1);
   float s1=fract(y*3.0-uTime*0.05+vId),s2=fract(y*2.0+uTime*0.04+vId*3.0);
-  float cab=exp(-pow((s1-0.5)*22.0,2.0))+exp(-pow((s2-0.5)*16.0,2.0));
+  float cab=exp(-pow(abs((s1-0.5)*22.0),2.0))+exp(-pow(abs((s2-0.5)*16.0),2.0));
   float tr=smoothstep(0.02,0.16,y)*smoothstep(1.0,0.96,y);
   c+=mix(uLuz[0],uLuz[2],0.5)*(0.3+2.1*cab)*uVida*tr;
   gl_FragColor=vec4(c,1.0);

@@ -394,8 +394,8 @@ vec3 universo(vec3 ro,vec3 rd){
   float cor=exp(-im*im/0.16);
   vec3 gas=mix(uN1,uN3,smoothstep(0.05,0.65,w.z));
   vec3 c=uN0*(0.4+0.8*d);
-  c+=gas*pow(d,1.7)*(uNebK*0.42+0.62*cor);
-  c+=uN2*(pow(f1,7.0)*d*0.55+pow(d,6.0)*0.45)*(uNebK*0.42+0.8*cor);
+  c+=gas*pow(max(d,0.0),1.7)*(uNebK*0.42+0.62*cor);
+  c+=uN2*(pow(max(f1,0.0),7.0)*d*0.55+pow(max(d,0.0),6.0)*0.45)*(uNebK*0.42+0.8*cor);
   float polvo=smoothstep(0.35,0.95,1.0-abs(snoise(p*0.95+w*1.7-9.0)))*smoothstep(0.95,0.25,a+0.35);
   c*=1.0-0.82*polvo;
   float vela=(1.0-0.55*polvo)*(1.0-0.3*d);
@@ -423,7 +423,7 @@ vec3 universo(vec3 ro,vec3 rd){
     float ban=snoise(vec3(lat*5.0,lat*2.0,1.0)+snoise(pn*3.0+uSeed)*0.35+uSeed.zxy)*0.5+0.5;
     float l=smoothstep(-0.12,0.9,dot(pn,uQl));
     vec3 cp=mix(uQA*0.7,uQB,ban)*(l*0.95+0.035);
-    float f=pow(1.0-max(dot(pn,-rd),0.0),3.0);
+    float f=pow(max(1.0-max(dot(pn,-rd),0.0),0.0),3.0);
     cp+=uQB*f*(0.25+0.9*l);
     if(uQanillo>0.5&&ta>tq){c=mix(c,an,aa);aa=0.0;}
     c=mix(c,cp,mask);
@@ -456,7 +456,7 @@ vec3 dentro(vec3 p0,vec3 rd,vec3 n,vec2 us,vec3 L,float pul){
     #ifdef TELA
     return c+uG*roca*(0.16+0.75*s*s)*pul+mix(uG,vec3(1.0),0.4)*cal*cal*cal*0.55*pul;
     #endif
-    float ven=pow(1.0-abs(snoise(np*24.0-uSeed+vec3(0.0,s*3.0-uTime*0.05,0.0))),7.0);
+    float ven=pow(max(1.0-abs(snoise(np*24.0-uSeed+vec3(0.0,s*3.0-uTime*0.05,0.0))),0.0),7.0);
     c+=uG*roca*(0.25+1.6*s)*pul;
     c+=mix(uG,vec3(1.0),0.6*cal*cal)*(cal*cal*1.5*estr+ven*(0.08+s*s)*0.6)*pul;
     return c;
@@ -687,7 +687,7 @@ void main(){
   float r=max(dot(N,normalize(vLu.xyz)),0.0);
   c+=(a*0.9+0.08)*uG*(r*1.5+0.12)*vLu.w;
   c+=uG*(1.0-vTapa)*smoothstep(0.1,-0.9,vLoc.y)*0.35*vLu.w;
-  c+=mix(uG,uLightColor,0.5)*pow(1.0-max(dot(N,V),0.0),3.0)*0.12*(dia+vLu.w*0.4);
+  c+=mix(uG,uLightColor,0.5)*pow(max(1.0-max(dot(N,V),0.0),0.0),3.0)*0.12*(dia+vLu.w*0.4);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`,
@@ -775,10 +775,10 @@ uniform vec3 uG;uniform float uTime;varying vec3 vD;varying vec3 vW;varying vec3
 ${ctx.NOISE_GLSL}
 void main(){
   float a=snoise(vec3(vD.x*7.0,vD.y*0.6-uTime*0.05,uTime*0.06))*0.5+0.5,b=snoise(vec3(vD.x*31.0,vD.y*0.8-uTime*0.09,3.0+uTime*0.04))*0.5+0.5;
-  float h=vD.y,k=pow(1.0-h,2.3)*(0.12+1.1*a*a*(0.35+0.65*b))*vD.z;
+  float h=clamp(vD.y,0.0,1.0),k=pow(max(1.0-h,0.0),2.3)*(0.12+1.1*a*a*(0.35+0.65*b))*clamp(vD.z,0.0,1.0);
   // de frente (mirando por la ventana) casi desaparece; de perfil, en el limbo, se enciende
   float per=1.0-abs(dot(normalize(vW-vCc),normalize(cameraPosition-vW)));
-  gl_FragColor=vec4(mix(uG,vec3(1.0),0.3*pow(1.0-h,6.0))*k*(0.05+0.62*per*per),1.0);
+  gl_FragColor=vec4(mix(uG,vec3(1.0),0.3*pow(max(1.0-h,0.0),6.0))*k*(0.05+0.62*per*per),1.0);
   #include <colorspace_fragment>
 }`,
         uniforms: { uG, uTime: ctx.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -805,7 +805,7 @@ void main(){
 attribute vec3 aDer;attribute vec4 aDat;uniform float uTime;uniform float uAlto;varying float vA;
 void main(){
   float l=fract(uTime*aDat.y+aDat.x),s=l*l*(3.0-2.0*l);
-  float r=aDat.w>0.5?mix(1.16,0.9,l*l):0.94+0.42*pow(l,0.85);
+  float r=aDat.w>0.5?mix(1.16,0.9,l*l):0.94+0.42*pow(max(l,0.0),0.85);
   vec3 b=normalize(position),t=normalize(cross(b,vec3(0.3,0.9,0.2)));
   vec3 p=normalize(b+aDer*s+t*0.012*sin(uTime*0.4+aDat.x*30.0))*r;
   vA=sin(3.14159*l)*(0.75+0.25*sin(uTime*1.3+aDat.x*50.0));
@@ -903,7 +903,7 @@ void main(){
   vec3 N=normalize(vN),V=normalize(vC-vP);float nv=max(dot(N,V),0.0);
   // hebras retorcidas y un pulso tranquilo que recorre el hilo
   float he=0.5+0.5*sin(vD.z*420.0+atan(N.y,N.x)*2.0);he=mix(0.75,he,smoothstep(0.004,0.0015,length(fwidth(vP))));
-  float pu=0.85+0.3*exp(-pow((fract(vD.z*0.6+vD.w-uTime*0.05)-0.5)*6.0,2.0));
+  float pu=0.85+0.3*exp(-pow(abs((fract(vD.z*0.6+vD.w-uTime*0.05)-0.5)*6.0),2.0));
   vec3 c=mix(uG*(0.5+0.5*uG),mix(uG,vec3(1.0),0.78),smoothstep(0.2,0.9,nv)*(0.5+0.5*he))*(0.7+0.5*he)*(0.5+1.2*nv*nv)*pu*1.5;
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
@@ -1101,7 +1101,7 @@ void main(){
 }`,
           fragmentShader: /* glsl */`
 uniform vec3 uCivColor;varying vec2 vH;varying float vNo;
-void main(){float b=1.0-abs(vH.y);gl_FragColor=vec4(uCivColor*pow(1.0-vH.x,1.6)*b*b*(0.12+0.5*vNo),1.0);
+void main(){float b=1.0-abs(vH.y);gl_FragColor=vec4(uCivColor*pow(max(1.0-vH.x,0.0),1.6)*b*b*(0.12+0.5*vNo),1.0);
 #include <colorspace_fragment>
 }`, uniforms: { ...comunes, uCivColor: surfMat.uniforms.uCivColor }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
         hm.name = 'haces'; hm.renderOrder = 5; hm.frustumCulled = false; root.add(hm);

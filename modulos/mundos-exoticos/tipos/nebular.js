@@ -153,7 +153,7 @@ vec4 campo(vec3 p){
       vec4 P=uCol[i];vec4 Q=uColB[i]; // P: pie xyz, w radio · Q: punta xyz, w grosor de punta
       vec3 ax=Q.xyz-P.xyz;float h=clamp(dot(p-P.xyz,ax)/dot(ax,ax),0.0,1.0);
       vec3 c=P.xyz+ax*h;c.xz+=0.10*vec2(sin(h*5.0+P.x*9.0),cos(h*4.0+P.z*9.0))*h;
-      float ra=mix(P.w,Q.w,pow(h,0.55))*(0.86+0.30*sin(h*8.0+P.w*40.0)*(1.0-0.4*h))+0.09*exp(-pow((h-0.93)*9.0,2.0));
+      float ra=mix(P.w,Q.w,pow(max(h,0.0),0.55))*(0.86+0.30*sin(h*8.0+P.w*40.0)*(1.0-0.4*h))+0.09*exp(-pow(abs((h-0.93)*9.0),2.0));
       float k=1.0-length(p-c)/ra;
       if(k>mejor){mejor=k;al=h;}
     }
@@ -366,7 +366,7 @@ void main(){
   vec3 amb=mix(uGB,uGA,0.5+0.5*N.y)*0.10+uGA*0.05;
   vec3 col=alb*(uLightColor*nl*0.95+li*0.42+amb);
   col+=uLightColor*pow(max(dot(Nb,normalize(L+V)),0.0),70.0)*agua*0.5*dia+re*0.45;
-  float fr=pow(1.0-max(dot(N,V),0.0),3.0);col+=mix(uGA,uGC,0.25)*fr*(0.32+0.25*dia);
+  float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),3.0);col+=mix(uGA,uGC,0.25)*fr*(0.32+0.25*dia);
   float noche=1.0-smoothstep(-0.05,0.2,dot(N,L));
   col+=uCivColor*ciudad(n,uCiv,uSeed,fp)*ti*(1.0-cl*0.6)*noche*1.5;
   gl_FragColor=vec4(col,1.0);

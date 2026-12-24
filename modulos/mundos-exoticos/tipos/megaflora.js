@@ -50,7 +50,7 @@ export default {
       'Un bosque que cubre continentes enteros y respira tan hondo que las nubes se mecen al compás.',
       'Desde órbita, {nombre} parece un planeta con pelusa: millones de copas apretadas y, aquí y allá, gigantes que pinchan las nubes.',
       'Dicen que un árbol de {lugar} es tan viejo que recuerda cuando el sol era más joven. No lo cuenta mucho; es de pocas palabras y muchos anillos.',
-      'Las semillas de {nombre} viajan en paracaídas del tamaño de una tienda de campaña. Algunas llegan a la órbita y la tripulación las devuelve con cariño.',
+      'Las semillas de {nombre} viajan en paracaídas del tamaño de una tienda de campaña. Algunas llegan a la órbita y Pulcro las devuelve con cariño.',
       'El viento entre las copas suena como una biblioteca pasando páginas a la vez.',
     ];
     if (V.id === 'violeta') desc.push('El follaje de {nombre} es violeta y, de noche, sus frutos se encienden como farolillos azules colgados por alguien con mucha paciencia.');
@@ -64,7 +64,7 @@ export default {
       'Los exploradores juran que una copa de {lugar} sobresale tanto que allí arriba ya no hay aire, solo silencio y una vista que no cabe en ninguna foto.',
       'Una antigua historia cuenta que un árbol perdió una partida de ajedrez contra el viento, y desde entonces crece un poco torcido, por si acaso.',
       'En {lugar} hay un columpio colgado de una rama a dos kilómetros de altura. Nadie sabe quién lo colgó. Nadie se ha atrevido a probarlo. Todos quieren.',
-      'Los pilotos de La Malkevnia evitan rozar las copas: una vez una nave se quedó enganchada tres días y volvió con nidos en los alerones.',
+      'El piloto automático de La Malkevnia evita rozar las copas: una vez una nave se quedó enganchada tres días y volvió con nidos en los alerones.',
     ];
     const civFrases = [
       'Sus ciudades cuelgan de las copas como farolillos, unidas por puentes de lianas que se mecen con el viento.',
@@ -405,7 +405,7 @@ export default {
       void main(){
         vec3 N = normalize(vN); vec3 L = normalize(uLightDir); vec3 V = normalize(cameraPosition - vWP);
         float ndl = dot(N, L);
-        vec3 sunC = uLightColor * vSun * mix(vec3(1.0, 0.5, 0.32), vec3(1.0), smoothstep(-0.25, 0.3, vElev));
+        vec3 sunC = uLightColor * clamp(vSun, 0.0, 1.0) * mix(vec3(1.0, 0.5, 0.32), vec3(1.0), smoothstep(-0.25, 0.3, vElev));
         float night = nightTerm(vUp, L);
         vec3 col; vec3 emis = vec3(0.0);
         if (vKind < 0.5) {

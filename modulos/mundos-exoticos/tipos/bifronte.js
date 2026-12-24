@@ -62,7 +62,7 @@ void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
   float big=fbm(n*1.8+uSeed,4)*0.5+0.5;
   vec3 q=n+0.08*vec3(snoise(n*3.0+uSeed),snoise(n*3.0+uSeed+7.0),snoise(n*3.0-uSeed));
   float d=sin(dot(q,normalize(vec3(0.6,0.25,0.76)))*95.0+fbm(n*2.5+uSeed,3)*6.0);
-  float dune=pow(0.5+0.5*d,1.6);
+  float dune=pow(max(0.5+0.5*d,0.0),1.6);
   float mesa=smoothstep(0.66,0.70,big);
   float salt=smoothstep(0.34,0.3,big);
   col=mix(uB0,uB1,dune*0.7+big*0.3);
@@ -111,7 +111,7 @@ void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
   float facet=smoothstep(0.0,0.35,vc.y-vc.x);
   float vein=smoothstep(0.9,0.98,ridged(n*4.0-uSeed,3));
   col=mix(uB0,uB1,m*0.5+vc.z*0.25)*(0.8+0.2*facet);
-  emis=uB2*star*tw*1.1+uB1*vein*0.5+uB1*pow(m,3.0)*0.25;
+  emis=uB2*star*tw*1.1+uB1*vein*0.5+uB1*pow(max(m,0.0),3.0)*0.25;
   spec=0.5;h=m*0.5+facet*0.3;
 }`,
   'primavera-otono': /* glsl */`

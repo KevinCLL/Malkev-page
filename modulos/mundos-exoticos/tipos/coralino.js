@@ -156,8 +156,8 @@ export default {
         vec3 w = vec3(snoise(p * 1.2), snoise(p * 1.2 + vec3(3.3, 7.1, 1.7)), snoise(p * 1.2 + vec3(6.2, 2.4, 8.8)));
         float h = fbm(p * 1.1 + w * 0.5, OCT2) * 0.5 + 0.5 + 0.03 * snoise(n * 40.0 + w * 2.0);
         // cadenas de arrecife: crestas largas que suben el fondo hasta la plataforma
-        float ridge = pow(1.0 - abs(snoise(n * 1.9 + w * 0.7 + uSeed * 0.2)), 6.0);
-        float ridge2 = pow(1.0 - abs(snoise(n * 4.3 - w * 0.9 + 7.0)), 10.0);
+        float ridge = pow(max(1.0 - abs(snoise(n * 1.9 + w * 0.7 + uSeed * 0.2)),0.0), 6.0);
+        float ridge2 = pow(max(1.0 - abs(snoise(n * 4.3 - w * 0.9 + 7.0)),0.0), 10.0);
         h += ridge * 0.11 + ridge2 * 0.05 * smoothstep(0.35, 0.6, h);
         // atolones: anillos de arena con laguna, elevan el fondo a su alrededor
         float ringLand = 0.0, lagoon = 0.0;
@@ -182,7 +182,7 @@ export default {
         vec3 vc = voronoi(n * 24.0 + w * 1.5);
         float lace = 1.0 - abs(snoise(n * 70.0 + w * 3.0));
         float lace2 = 1.0 - abs(snoise(n * 150.0 - w * 4.0));
-        float frac = pow(lace, 5.0) * 0.8 + pow(lace2, 7.0) * 0.5;
+        float frac = pow(max(lace,0.0), 5.0) * 0.8 + pow(max(lace2,0.0), 7.0) * 0.5;
         float brain = 0.5 + 0.5 * sin(snoise(n * 55.0 + w * 2.0) * 9.0);
         vec3 cc = coralCol(vc.z);
         vec3 cc2 = coralCol(fract(vc.z * 7.31));
@@ -443,9 +443,10 @@ export default {
       void main(){
         vec3 g = mix(uGlow, uGlow2, vJ.w);
         float night = 1.0 - vSun;
+        float t = clamp(vT, 0.0, 1.0);
         float beads = 0.6 + 0.4 * sin(vT * 40.0 - uTime * 2.0 + vJ.y);
         vec3 col = uBell * 0.5 * vSun * uLightColor + g * (0.3 + 1.2 * night) * beads;
-        float a = (1.0 - vT) * (0.45 + 0.3 * night);
+        float a = (1.0 - t) * (0.45 + 0.3 * clamp(night, 0.0, 1.0));
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }`;

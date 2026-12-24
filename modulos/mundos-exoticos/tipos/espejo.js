@@ -65,7 +65,7 @@ export default {
         leyendas: [
           'Dicen que en {lugar} el reflejo va un segundo por detrás de la realidad, y que los más rápidos pueden ver lo que acaban de hacer.',
           'Una vieja historia cuenta que un caballero perdió aquí su armadura y que el planeta, por cortesía, se la sigue puliendo.',
-          'Los gatos de la tripulación se pasan horas mirando el planeta; el ordenador sospecha que ven algo que nosotros no.',
+          'Sputnik se pasa horas mirando el planeta; el ordenador sospecha que ve algo que nosotros no.',
           'En {lugar} hay un remolino que gira al revés que todos los demás. Nadie sabe si es un error o una opinión.',
           'Se cuenta que quien mira {lugar} al amanecer ve su reflejo con el peinado que siempre quiso.',
         ],
@@ -157,11 +157,11 @@ vec3 sky(vec3 R,vec3 L){
   c+=uNeb0*smoothstep(0.42,0.85,n1)*0.55;
   c+=uNeb1*smoothstep(0.55,0.9,n2)*0.35*n1;
   c+=uNeb2*band*0.6;
-  c+=mix(uNeb2,uLightColor,0.6)*pow(0.5+0.5*dot(R,L),3.0)*0.18;
+  c+=mix(uNeb2,uLightColor,0.6)*pow(max(0.5+0.5*dot(R,L),0.0),3.0)*0.18;
   vec3 cell=floor(R*130.0);vec3 st=hash33(cell);
   float star=smoothstep(0.35,0.0,length(fract(R*130.0)-st))*step(0.86,st.x);
   c+=vec3(0.9,0.88,1.0)*star*(0.5+band*1.5);
-  c+=uLightColor*(pow(s,2200.0)*40.0+pow(s,300.0)*3.0+pow(s,24.0)*0.35+pow(s,4.0)*0.06);
+  c+=uLightColor*(pow(max(s,0.0),2200.0)*40.0+pow(max(s,0.0),300.0)*3.0+pow(max(s,0.0),24.0)*0.35+pow(max(s,0.0),4.0)*0.06);
   return c;
 }
 vec3 film(float x){return 0.5+0.5*cos(6.28318*(x+vec3(0.0,0.33,0.67)));}
@@ -203,7 +203,7 @@ void main(){
   vec3 R=reflect(-V,N);
   vec3 F0=uF0;
   if(uIrid>0.5)F0=mix(F0,film(0.15+NdV*0.9+fbm(n*3.0+uSeed,2)*0.4)*0.9,0.75);
-  vec3 F=F0+(1.0-F0)*pow(1.0-NdV,5.0);
+  vec3 F=F0+(1.0-F0)*pow(max(1.0-NdV,0.0),5.0);
   float dayG=smoothstep(-0.2,0.15,dot(Ng,L));
   vec3 env=sky(R,L);
   // el propio planeta tapa el sol en su cara nocturna

@@ -72,10 +72,10 @@ void main(){
       vec4 h0=hueso(n);vec4 h1=hueso(normalize(n+L*0.016));float ner=h0.y,cos1=h0.z;float hue=ner*(1.0-cos1);hue=smoothstep(0.35,0.85,hue);
       float pen=(h0.x-h1.x)*4.2*mxDetalle(n,14.0);float lat=0.5+0.5*sin(t*0.7+h0.w*6.0);float lat2=lat*lat;vec3 c=mix(uA,uB,ner*0.55);c=mix(c,uC,hue*0.80);c*=0.72+0.36*h0.x;
       float ndl=clamp(dot(n,L)+pen,0.0,1.25);vec3 R=reflect(-V,normalize(n-L*pen*0.35));float mu=max(dot(n,V),0.0);
-      r=c*(uLightColor*(ndl*dia*0.74+0.10*smoothstep(-0.35,0.35,ra))+0.028)+entorno(R,L)*(0.05+0.22*pow(1.0-mu,4.0))*lum+uLightColor*pow(max(dot(R,L),0.0),30.0)*0.26*dia*(1.0-hue);
+      r=c*(uLightColor*(ndl*dia*0.74+0.10*smoothstep(-0.35,0.35,ra))+0.028)+entorno(R,L)*(0.05+0.22*pow(max(1.0-mu,0.0),4.0))*lum+uLightColor*pow(max(dot(R,L),0.0),30.0)*0.26*dia*(1.0-hue);
       glow+=uLuz*hue*(0.26+0.62*lat2)*(1.0-0.60*dia);glow+=mix(uLuz,vec3(1.0),0.35)*hue*hue*lat2*lat2*0.35;glow+=uLuz*ner*cos1*0.045*(1.0-dia);
     #elif VAR==4
-      float mu=max(dot(N,V),0.0);float F=pow(1.0-mu,5.0);float tam=smoothstep(0.378,0.372,abs(vObj.y));
+      float mu=max(dot(N,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);float tam=smoothstep(0.378,0.372,abs(vObj.y));
       // tambor: latón torneado con un surco por lengüeta
       float su=vObj.y*uFilas+0.5*uFilas;float ds=abs(fract(su)-0.5)/uFilas;float gu=mxLinea(ds-0.5/uFilas,0.0011);float br=0.5+0.5*sin(vObj.y*900.0);br=mix(0.5,br,mxDetalle(vObj,300.0));float veta=0.5+0.5*sin(atan(vObj.z,vObj.x)*9.0+sin(vObj.y*14.0)*1.5);
       vec3 Rt=reflect(-V,normalize(N+B*(br-0.5)*0.10));vec3 ta=uA*(entorno(Rt,L)*(0.78+0.20*br)*lum+uLightColor*max(dot(N,L),0.0)*dia*0.34+0.022)*(0.93+0.07*veta);ta+=uA*uLightColor*pow(max(dot(normalize(vec3(Rt.x,Rt.y*0.35,Rt.z)),normalize(vec3(L.x,L.y*0.35,L.z))),0.0),24.0)*0.45*dia;ta*=1.0-0.55*gu;ta=mix(ta,entorno(Rt,L)*lum*0.8,F*0.6);
@@ -88,7 +88,7 @@ void main(){
     #else
       vec2 q;vec3 id;vec3 pl=placas(n,3.0,0.44,q,id);float px=mxDetalle(n,pl.z*1.6);float az=pl.y;float az2=hash13(id+uSem+4.7);
       float jun=smoothstep(0.013,0.006,pl.x);float bis=smoothstep(0.006,0.020,pl.x);
-      vec3 incl=T*(az-0.5)*0.30+B*(az2-0.5)*0.30;vec3 Np=normalize(n+incl*(VAR==2?0.45:1.0));vec3 R=reflect(-V,Np);float mu=max(dot(Np,V),0.0);float F=pow(1.0-mu,5.0);
+      vec3 incl=T*(az-0.5)*0.30+B*(az2-0.5)*0.30;vec3 Np=normalize(n+incl*(VAR==2?0.45:1.0));vec3 R=reflect(-V,Np);float mu=max(dot(Np,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);
       float cep=0.5+0.5*sin((az2>0.5?q.x:q.y)*260.0/pl.z+az*20.0)*mxDetalle(n,150.0);                                    // cepillado
       vec3 cc=mix(uA,uB,step(0.55,az)*0.8+0.2*az2);cc=mix(cc,uC,step(0.84,az2)*0.75);
       #if VAR==2
@@ -141,12 +141,12 @@ void main(){
     N=normalize(N+0.085*vec3(sin(vP.y*21.0+vP.x*13.0+sin(vP.z*17.0)),sin(vP.z*19.0+vP.y*15.0),sin(vP.x*23.0-vP.y*17.0)));cep=0.5;
   #endif
   vec3 R=reflect(-V,N);float mu=max(dot(N,V),0.0);vec3 c=vCol.rgb;
-  vec3 r=c*(entorno(R,L)*(0.85+0.18*cep)*lum+uLightColor*max(dot(N,L),0.0)*som*0.34+0.020)+c*uLightColor*pow(max(dot(R,L),0.0),22.0)*0.45*som;r=mix(r,entorno(R,L)*lum*0.8,pow(1.0-mu,5.0)*0.6);r+=vCol.a*mix(uLuz,c,0.35);
+  vec3 r=c*(entorno(R,L)*(0.85+0.18*cep)*lum+uLightColor*max(dot(N,L),0.0)*som*0.34+0.020)+c*uLightColor*pow(max(dot(R,L),0.0),22.0)*0.45*som;r=mix(r,entorno(R,L)*lum*0.8,pow(max(1.0-mu,0.0),5.0)*0.6);r+=vCol.a*mix(uLuz,c,0.35);
   #ifdef HUESO
-    r=c*(uLightColor*(max(dot(N,L),0.0)*0.62*som+0.05*som)+0.035)+uLightColor*pow(max(dot(R,L),0.0),16.0)*0.16*som+vec3(0.10,0.09,0.16)*pow(1.0-mu,3.0)*lum;r+=vCol.a*mix(uLuz,c,0.35);
+    r=c*(uLightColor*(max(dot(N,L),0.0)*0.62*som+0.05*som)+0.035)+uLightColor*pow(max(dot(R,L),0.0),16.0)*0.16*som+vec3(0.10,0.09,0.16)*pow(max(1.0-mu,0.0),3.0)*lum;r+=vCol.a*mix(uLuz,c,0.35);
   #endif
   #ifdef RUBI
-    r=c*(uLightColor*max(dot(N,L),0.0)*0.5*som+0.10+0.55*pow(mu,2.0))+uLightColor*pow(max(dot(R,L),0.0),60.0)*1.2*som;
+    r=c*(uLightColor*max(dot(N,L),0.0)*0.5*som+0.10+0.55*pow(abs(mu),2.0))+uLightColor*pow(max(dot(R,L),0.0),60.0)*1.2*som;
   #endif
   gl_FragColor=vec4(r,1.0);
   #include <colorspace_fragment>

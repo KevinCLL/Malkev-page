@@ -393,7 +393,7 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   if(pared)amb+=0.10*(1.0-(r-ri)/(R-ri));
   vec3 lz=uLightColor*sol*1.08+uCorL*(cor*cae*1.1+amb);
   vec3 col=alb*(lz+vec3(0.012,0.012,0.02));
-  if(h.w<0.5){float fr=pow(1.0-max(-dot(d,rd),0.0),3.0);col+=uAire[m]*fr*(uLightColor*0.55*smoothstep(-0.25,0.5,dot(d,L))*mix(1.0,vis,step(0.01,uGeo[k].w))+uCorL*uGeo[k].w*1.6)*(1.0-metal*0.7);}
+  if(h.w<0.5){float fr=pow(max(1.0-max(-dot(d,rd),0.0),0.0),3.0);col+=uAire[m]*fr*(uLightColor*0.55*smoothstep(-0.25,0.5,dot(d,L))*mix(1.0,vis,step(0.01,uGeo[k].w))+uCorL*uGeo[k].w*1.6)*(1.0-metal*0.7);}
   // reflejos: del sol y del corazón (los marcos y el agua)
   vec3 H=normalize(L-rd);float es=pow(max(dot(N,H),0.0),mix(48.0,90.0,metal));
   vec3 tn=mix(vec3(1.0),alb*1.7,step(3.5,uW[m].x)*step(uW[m].x,4.5));

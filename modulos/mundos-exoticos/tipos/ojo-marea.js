@@ -100,7 +100,7 @@ export default {
           'Aquí nadie pregunta la hora: basta con mirar dónde está el sol, que lleva siglos clavado en el mismo punto del cielo.',
           'El viento sopla siempre desde la noche hacia el día, ordenado como un pasillo de biblioteca, y peina el planeta en líneas radiales.',
           'La esclerótica de {nombre} es un glaciar del tamaño de un hemisferio; en {lugar} brilla tenue, como una lámpara olvidada en el cuarto de al lado.',
-          'En {lugar} el sol se queda eternamente a punto de ponerse. Los fotógrafos de la tripulación lo consideran el paraíso.',
+          'En {lugar} el sol se queda eternamente a punto de ponerse. Quien viaja con cámara lo considera el paraíso.',
         ],
         lugares: ['la Pupila', 'el Anillo Crepuscular', 'la Ceja de Hielo', 'el Collar de Ríos', 'la Orilla del Atardecer', 'el Glaciar de la Medianoche', 'el Mirador del Párpado'],
         leyendas: [
@@ -184,7 +184,7 @@ void main(){
   float zH=smoothstep(uRi-0.06,uRi+0.06,r);
   float zS=smoothstep(uRh-0.015,uRh+0.07,r);
   float lb=(r-uRh+0.03)/0.06;float zL=exp(-lb*lb);
-  float coll=exp(-pow((r-uRp*1.9)/(uRp*0.22),2.0))*smoothstep(0.35,0.7,fib2+cren*0.3); // collarete
+  float coll=exp(-pow(abs((r-uRp*1.9)/(uRp*0.22)),2.0))*smoothstep(0.35,0.7,fib2+cren*0.3); // collarete
   vec3 col;float water=0.0;vec3 emis=vec3(0.0);
   // iris interior (abrasado)
   vec3 inner=mix(uIn0,uIn1,smoothstep(0.25,0.85,fib2*0.7+fib*0.35));
@@ -237,7 +237,7 @@ void main(){
   float sp=pow(max(dot(Nw,Hh),0.0),70.0)*water*step(0.0,ndl);
   float spw=pow(max(dot(Nw,Hh),0.0),12.0)*water*step(0.0,ndl);
   lit+=uLightColor*(sp*1.4+spw*0.12);
-  float fr=pow(1.0-max(dot(Nw,V),0.0),3.0);
+  float fr=pow(max(1.0-max(dot(Nw,V),0.0),0.0),3.0);
   lit+=uIr1*0.0+uIce0*fr*0.05*wrap*uLightColor;
   float night=nightTerm(Nw,L);
   // la esclerótica brilla tenue de noche (escarcha luminosa)
@@ -281,7 +281,7 @@ void main(){
   vec2 yz=q.yz;float l=length(yz);vec2 dir=l>1e-5?yz/l:vec2(1.0,0.0);
   float spokes=fbm(vec3(dir*7.0,rho*2.6-uTime*0.012)+uSeed,4)*0.5+0.5;
   float puff=fbm(q*5.5+uSeed*1.3,4)*0.5+0.5;
-  float ring=exp(-pow((rho-uRp*1.55)/(uRp*0.55),2.0));
+  float ring=exp(-pow(abs((rho-uRp*1.55)/(uRp*0.55)),2.0));
   float outer=smoothstep(uRp*2.2,uRp*3.2,rho)*(1.0-smoothstep(1.2,uRh+0.1,rho));
   float d=ring*(spokes*0.9+puff*0.5)+outer*smoothstep(0.55,0.8,puff*0.6+spokes*0.5)*0.8;
   float a=smoothstep(0.35,0.85,d)*uAmt;

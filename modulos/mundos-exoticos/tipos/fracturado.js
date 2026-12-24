@@ -329,7 +329,7 @@ void main(){
       col*=1.0-0.6*vEdge;
       float lava=crack+smoothstep(0.80,0.95,ridged(n*7.0-uSeed,3))*0.6;
       emis+=uHot*lava*uHeat*(0.45+0.75*night)*(0.7+0.3*sin(uTime*0.6+det*30.0));
-      emis+=uHot*pow(vEdge,1.6)*uHeat*1.2;
+      emis+=uHot*pow(max(vEdge,0.0),1.6)*uHeat*1.2;
       emis+=uHot*smoothstep(0.62,0.9,det)*sea*uHeat*0.35;
     }else if(uMode<1.5){
       // antiguo: mares helados y escarcha
@@ -346,7 +346,7 @@ void main(){
       col=mix(col,uAcc*0.75,sea*0.9);
       col*=1.0-0.35*crack;
       spec=sea*0.55;
-      emis+=uHot*pow(vEdge,2.5)*uHeat*0.6;
+      emis+=uHot*pow(max(vEdge,0.0),2.5)*uHeat*0.6;
     }
     // ciudades
     float city=civLights(n,uCiv,uSeed*0.3)*(1.0-sea*0.8);
@@ -513,13 +513,13 @@ void main(){
   }else if(uMode<1.5){
     float veins=smoothstep(0.07,0.0,vc.y-vc.x);
     float lam=max(dot(N,L),0.0);
-    col=uC0*(0.3+lam*1.2)*uLightColor+uC1*pow(fl,3.0)*0.35+uC2*veins*(0.55+0.45*sin(uTime*0.4+vc.z*20.0));
-    col+=uC2*pow(fr,3.0)*0.35;
+    col=uC0*(0.3+lam*1.2)*uLightColor+uC1*pow(max(fl,0.0),3.0)*0.35+uC2*veins*(0.55+0.45*sin(uTime*0.4+vc.z*20.0));
+    col+=uC2*pow(max(fr,0.0),3.0)*0.35;
   }else{
     vec3 an=abs(n);
     float hexg=smoothstep(0.06,0.0,abs(fract(vc.z*7.0+fl*0.3)-0.5)*0.0+ (vc.y-vc.x));
     col=mix(uC0,uC1,fl)*(0.9+0.5*fr)+uC2*hexg*0.6*(0.6+0.4*sin(uTime*0.8+vc.z*30.0));
-    col+=uC2*pow(fr,2.0)*0.5;
+    col+=uC2*pow(abs(fr),2.0)*0.5;
   }
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
@@ -682,7 +682,7 @@ void main(){vec3 N=normalize(vN);vec3 L=normalize(uLightDir);vec3 V=normalize(ca
 float y=clamp(vY,0.0,1.0);vec3 c=mix(uA*0.5,uB,y)*(0.25+0.9*max(dot(N,L),0.0))*uLightColor;
 c+=uB*(0.25+0.9*y*y)*(0.8+0.2*sin(uTime*0.7+vWP.x*20.0));
 c+=uLightColor*pow(max(dot(reflect(-L,N),V),0.0),60.0)*1.5;
-c+=uB*pow(1.0-max(dot(N,V),0.0),3.0)*0.5;
+c+=uB*pow(max(1.0-max(dot(N,V),0.0),0.0),3.0)*0.5;
 gl_FragColor=vec4(c,1.0);
 #include <colorspace_fragment>
 }`,

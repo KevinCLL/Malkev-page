@@ -137,7 +137,7 @@ void main(){
   #endif
   c*=1.0+0.13*gr*d1+(vCara.x-0.5)*0.12;
   // pliegues: distancia a cada arista en radios; monte = canto claro y gastado, valle = sombra
-  vec3 e=vBar;vec3 mo=clamp(-vPl*2.2,0.0,1.0),va=clamp(vPl*2.0,0.0,1.0);
+  vec3 e=clamp(vBar,0.0,1.0);vec3 mo=clamp(-vPl*2.2,0.0,1.0),va=clamp(vPl*2.0,0.0,1.0);
   float px=max(fwidth(vBar.x),max(fwidth(vBar.y),fwidth(vBar.z)));float an=max(0.0042,px*0.8);
   vec3 li=smoothstep(vec3(an*2.0),vec3(0.0),e);float canto=max(li.x*mo.x,max(li.y*mo.y,li.z*mo.z));
   vec3 so=exp(-e*26.0)*va;float valle=max(so.x,max(so.y,so.z));float junta=max(li.x*va.x,max(li.y*va.y,li.z*va.z));

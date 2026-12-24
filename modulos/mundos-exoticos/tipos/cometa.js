@@ -353,7 +353,7 @@ export default {
               float r=length(pc);
               vec3 dj=normalize(pc-vec3(0.45*(r-1.0)*(r-1.0)+0.15*(r-1.0),0.0,0.0));
               float jn=vnoise(dj*uComa.w+vec3(uSeedF*0.13,uSeedF*0.29,uTime*0.025));
-              float jets=pow(jn,5.0)*smoothstep(0.35,-0.3,dj.x)*exp(-(r-1.0)/0.55)*(0.75+0.25*sin(r*9.0-uTime*0.9+jn*6.0));
+              float jets=pow(max(jn,0.0),5.0)*smoothstep(0.35,-0.3,dj.x)*exp(-(r-1.0)/0.55)*(0.75+0.25*sin(r*9.0-uTime*0.9+jn*6.0));
               col+=mix(uComaCol,vec3(1.0),0.35)*jets*I*uComa.y*9.0;
               float limb=exp(-max(b-1.0,0.0)/0.07)*smoothstep(0.8,1.0,b);
               col+=uComaCol*limb*uComa.z*(0.3+0.7*smoothstep(0.4,-0.7,pc.x/max(length(pc),1e-3)));
@@ -375,7 +375,7 @@ export default {
               float s=sg*d/w;
               float lon=smoothstep(0.7,2.0,x)*(1.0-smoothstep(uLen*0.5,uLen,x));
               float colLen=min(1.7725*w/sqrt(a),uLen*0.7);
-              float fil=0.15+2.4*pow(vnoise(vec3(s*2.6+17.0,x*0.22-uTime*0.09,uSeedF*0.37)),3.5)+0.9*pow(vnoise(vec3(s*6.5+5.0,x*0.5-uTime*0.12,uSeedF)),3.0);
+              float fil=0.15+2.4*pow(max(vnoise(vec3(s*2.6+17.0,x*0.22-uTime*0.09,uSeedF*0.37)),0.0),3.5)+0.9*pow(max(vnoise(vec3(s*6.5+5.0,x*0.5-uTime*0.12,uSeedF)),0.0),3.0);
               float knots=0.72+0.75*smoothstep(0.5,0.92,vnoise(vec3(x*0.42-uTime*0.2,4.0,uSeedF)));
               float k=uIon.z*lon*exp(-s*s)*fil*knots*colLen*(uIon.x*uIon.x)/(w*w);
               col+=uIonCol*k+vec3(0.85,0.92,1.0)*k*k*0.1;

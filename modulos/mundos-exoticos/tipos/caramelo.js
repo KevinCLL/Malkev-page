@@ -370,15 +370,15 @@ export default {
         vec3 H=normalize(L+V);
         float NH=max(dot(N,H),0.0);
         float shin=mix(uShin,24.0,ice);
-        float spec=pow(NH,shin)*mix(uSpecI,0.35,ice)*step(0.0,NL);
-        float sheen=pow(NH,max(shin*0.08,3.0))*0.12*diff;
-        float fres=pow(1.0-max(dot(N,V),0.0),5.0);
+        float spec=pow(max(NH,0.0),shin)*mix(uSpecI,0.35,ice)*step(0.0,NL);
+        float sheen=pow(max(NH,0.0),max(shin*0.08,3.0))*0.12*diff;
+        float fres=pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);
         vec3 lit=base*mix(diff,wrap,0.55)*uLightColor;
         // caramelo translúcido: el terminador se tiñe de color saturado
         vec3 sat=base*base*1.6;
         lit+=sat*uSSS*smoothstep(-0.35,0.05,NL)*smoothstep(0.4,0.0,NL)*uLightColor*0.55*(1.0-ice);
         // azúcar que centellea
-        float gl=step(0.985,hash13(floor(n*420.0+uSeed)))*pow(NH,8.0)*diff;
+        float gl=step(0.985,hash13(floor(n*420.0+uSeed)))*pow(max(NH,0.0),8.0)*diff;
         lit+=uLightColor*(spec+sheen)+uLightColor*gl*(uGlitter+ice*0.8)*1.4;
         lit+=fres*vec3(0.32,0.28,0.42)*0.35*(0.25+0.75*diff);
         lit+=base*0.03;
@@ -497,8 +497,8 @@ export default {
           vec3 q=p*uScale+uSeed+vec3(uTime*0.004,0.0,-uTime*0.002);
           q+=vec3(snoise(p*1.7+uSeed),snoise(p*1.7+uSeed.yzx+4.0),snoise(p*1.7+uSeed.zxy+8.0))*0.55;
           vec3 v1=voronoi(q);
-          float h=1.0-pow(min(v1.x*1.15,1.0),2.0);
-          if(oct>1){vec3 v2=voronoi(q*2.3+7.3);h=h*0.6+(1.0-pow(min(v2.x*1.15,1.0),2.0))*0.4;}
+          float h=1.0-pow(abs(min(v1.x*1.15,1.0)),2.0);
+          if(oct>1){vec3 v2=voronoi(q*2.3+7.3);h=h*0.6+(1.0-pow(abs(min(v2.x*1.15,1.0)),2.0))*0.4;}
           return h;
         }`;
       const CL_VERT = /* glsl */`
@@ -539,7 +539,7 @@ export default {
           vec3 c=mix(mix(uC0,uC1,smoothstep(0.38,0.48,k)),uC2,smoothstep(0.64,0.74,k));
           vec3 col=c*wrap*ao*uLightColor;
           // translucidez del azúcar hilado: bordes encendidos y contraluz
-          float rim=pow(1.0-max(dot(n,V),0.0),2.2);
+          float rim=pow(max(1.0-max(dot(n,V),0.0),0.0),2.2);
           col+=mix(c,vec3(1.0),0.4)*uLightColor*rim*smoothstep(-0.2,0.5,nl0)*0.5;
           col+=c*uLightColor*pow(max(dot(-V,L),0.0),4.0)*rim*1.2;
           col+=uLightColor*step(0.992,hash13(floor(n*380.0)))*pow(max(dot(N,normalize(L+V)),0.0),12.0)*smoothstep(0.0,0.3,nl0)*1.2;
@@ -589,7 +589,7 @@ export default {
           float d=max(dot(N,L),0.0);
           vec3 H=normalize(L+V);
           float spec=pow(max(dot(N,H),0.0),90.0)*step(0.0,dot(N,L));
-          float fres=pow(1.0-ndv,2.5);
+          float fres=pow(max(1.0-ndv,0.0),2.5);
           float back=pow(max(dot(-V,L),0.0),2.0);
           vec3 c=uCol*(0.35+0.65*d)*uLightColor*0.8+uLightColor*spec*1.2;
           c+=uCol*uLightColor*back*0.5;

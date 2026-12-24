@@ -46,14 +46,14 @@ void main(){
   #else
     vec3 N=n;
   #endif
-  float mu=clamp(dot(N,V),0.0,1.0);float F=0.04+0.96*pow(1.0-mu,5.0);float ra=dot(n,L);float dia=smoothstep(-0.20,0.30,ra);
+  float mu=clamp(dot(N,V),0.0,1.0);float F=0.04+0.96*pow(max(1.0-mu,0.0),5.0);float ra=dot(n,L);float dia=smoothstep(-0.20,0.30,ra);
   #if VAR==0
     // pompa: la cara de delante y, a través, la de atrás
     float tt=-2.0*dot(n,rd);vec3 nb=normalize(n+rd*max(tt,0.0));
     float g1=uG.x+uG.y*(-n.y)+uG.z*(remolino(n*1.5+uOff,t)*0.62+0.30*snoise(vec3(n.x*2.0,n.y*5.0+t*2.0,n.z*2.0)+uOff));
     float g2=uG.x+uG.y*(-nb.y)+uG.z*remolino(nb*1.5+uOff,t)*0.8;
     vec3 f1=pelicula(g1,mu,1.33),f2=pelicula(g2,mu,1.33);vec3 R1=reflect(rd,n),R2=reflect(rd,-nb);
-    float bo=pow(1.0-mu,2.6);vec3 am=mix(uBrillo,vec3(1.0),0.6)*(0.10+0.20*smoothstep(-0.7,0.8,ra));
+    float bo=pow(max(1.0-mu,0.0),2.6);vec3 am=mix(uBrillo,vec3(1.0),0.6)*(0.10+0.20*smoothstep(-0.7,0.8,ra));
     col=f1*(cielo(R1,L)*(0.26+1.0*bo)+am*(0.17+2.3*bo))+f2*(cielo(R2,L)*(0.18+0.6*bo)+am*(0.09+1.0*bo))*0.8;
     col+=uLightColor*(smoothstep(0.990,0.9985,dot(R1,L))*1.6+smoothstep(0.986,0.997,dot(R2,L))*0.7); // los dos soles: el de fuera y el del revés
     al=clamp(0.03+bo*0.40+dot(col,vec3(0.13)),0.0,0.85);
@@ -65,8 +65,8 @@ void main(){
     vec3 cu=mix(uBase,uTono,0.5+0.5*w)*(0.86+0.14*lam);vec3 iri=mix(vec3(dot(f,vec3(0.33))),f,0.80);float di=clamp(dot(Nr,L)*0.75+0.25,0.0,1.0)*dia;
     float cl=smoothstep(0.35,0.8,dot(uBase,vec3(0.33)));                       // el claro es pastel; el oscuro, encendido
     col=mix(cu*(0.30+0.95*iri),cu*(0.62+0.62*iri),cl)*uLightColor*di*0.80;
-    vec3 R=reflect(rd,Nr);col+=mix(iri,vec3(1.0),0.25)*cielo(R,L)*(0.10+0.55*F)*(0.35+0.65*dia);float sp=max(dot(R,L),0.0);col+=uLightColor*mix(vec3(1.0),iri*1.4,0.5)*(pow(sp,14.0)*0.24+pow(sp,120.0)*0.7)*dia;
-    col+=cu*iri*uBrillo*(0.045+0.16*pow(1.0-mu,2.0))*(1.0-0.7*dia);
+    vec3 R=reflect(rd,Nr);col+=mix(iri,vec3(1.0),0.25)*cielo(R,L)*(0.10+0.55*F)*(0.35+0.65*dia);float sp=max(dot(R,L),0.0);col+=uLightColor*mix(vec3(1.0),iri*1.4,0.5)*(pow(max(sp,0.0),14.0)*0.24+pow(max(sp,0.0),120.0)*0.7)*dia;
+    col+=cu*iri*uBrillo*(0.045+0.16*pow(abs(1.0-mu),2.0))*(1.0-0.7*dia);
   #elif VAR==2
     // ópalo: lascas de color a varias profundidades, que se encienden según cómo les dé la luz
     vec3 d=refract(rd,n,1.0/1.45);vec3 fu=vec3(0.0);float ba=dot(uBase,vec3(0.33));vec3 H=normalize(L+V);
@@ -76,15 +76,15 @@ void main(){
       fu+=c*en*bo*gr*(0.55+0.85*smoothstep(0.3,0.9,gd+0.5))/(1.0+0.35*kk);}
     float le=0.5+0.5*snoise(n*1.6+uOff);float tr=clamp(dot(n,L)*0.6+0.4,0.0,1.0);vec3 cu=mix(uBase,uTono,le);
     col=cu*uLightColor*(tr*tr*0.62)+fu*uLightColor*(0.10+0.80*dia)*mix(1.0,0.55,ba)+fu*uBrillo*0.12*(1.0-dia)+cu*0.030;
-    vec3 R=reflect(rd,n);col+=cielo(R,L)*(0.05+0.8*F);col+=uLightColor*pow(max(dot(R,L),0.0),220.0)*1.3;col+=uTono*uLightColor*pow(1.0-mu,3.0)*0.26*smoothstep(-0.6,0.4,ra);
+    vec3 R=reflect(rd,n);col+=cielo(R,L)*(0.05+0.8*F);col+=uLightColor*pow(max(dot(R,L),0.0),220.0)*1.3;col+=uTono*uLightColor*pow(max(1.0-mu,0.0),3.0)*0.26*smoothstep(-0.6,0.4,ra);
   #elif VAR==3
     // aceite: agua negra que hace de espejo, con la mancha estirándose encima
     float w=remolino(n*1.25+uOff,t*1.3),w3=remolino(n.zxy*2.3+uOff+w*0.35,t);float ma=smoothstep(-0.75,0.10,w+0.45*w3);float g=ma*(uG.x+uG.z*(0.5+0.5*w3)*(0.55+0.45*w)+uG.y);
     float o1=snoise(n*26.0+vec3(uTime*0.12,0.0,0.0)),o2=snoise(n*9.0-vec3(0.0,uTime*0.08,0.0));float de=mxDetalle(n,26.0);vec3 Nr=normalize(n+0.010*de*vec3(o1,-o1,o2)+0.016*vec3(o2,o1*de,-o2));
-    float mr=clamp(dot(Nr,V),0.0,1.0);vec3 f=pelicula(g,mr,1.42);f=mix(vec3(dot(f,vec3(0.3333))),f,1.08);f=max(f,0.0);vec3 R=reflect(rd,Nr);float Fr=0.04+0.96*pow(1.0-mr,5.0);
+    float mr=clamp(dot(Nr,V),0.0,1.0);vec3 f=pelicula(g,mr,1.42);f=mix(vec3(dot(f,vec3(0.3333))),f,1.08);f=max(f,0.0);vec3 R=reflect(rd,Nr);float Fr=0.04+0.96*pow(max(1.0-mr,0.0),5.0);
     vec3 en=min(cielo(R,L),4.0)+uBrillo*0.05;float li=smoothstep(-0.35,0.55,ra);
-    col=uBase*0.5+uTono*0.05*dia+en*Fr*0.8+f*f*ma*(en*1.05+uLightColor*li*0.30+uBrillo*0.040);float sp=max(dot(R,L),0.0);col+=uLightColor*(pow(sp,60.0)*0.35+smoothstep(0.9965,0.9992,sp)*2.2)*mix(vec3(1.0),f*1.6,ma*0.6);
-    col+=f*ma*pow(1.0-mu,3.0)*0.30*(0.35+0.65*li);
+    col=uBase*0.5+uTono*0.05*dia+en*Fr*0.8+f*f*ma*(en*1.05+uLightColor*li*0.30+uBrillo*0.040);float sp=max(dot(R,L),0.0);col+=uLightColor*(pow(max(sp,0.0),60.0)*0.35+smoothstep(0.9965,0.9992,sp)*2.2)*mix(vec3(1.0),f*1.6,ma*0.6);
+    col+=f*ma*pow(max(1.0-mu,0.0),3.0)*0.30*(0.35+0.65*li);
   #else
     // prisma: cada color se dobla distinto al entrar; dentro, espejos en simetría de icosaedro
     vec3 su=vec3(0.0);
@@ -92,7 +92,7 @@ void main(){
       float fa=0.5+0.5*sin(dot(q,vec3(9.0,13.0,7.0))+float(k)*0.55);float ch=pow(clamp(0.5+0.5*dot(r,L),0.0,1.0),5.0);vec3 ci=cielo(normalize(r+dq*0.35),L)+vec3(0.05,0.045,0.07);
       float x=ci[k]*(0.55+0.7*fa)+ch*(0.16+0.42*fa)*uLightColor[k]+smoothstep(0.93,0.985,dot(normalize(q+0.2*dq),normalize(vec3(0.32,0.18,0.93))))*0.55*(0.25+0.75*ch);if(k==0)su.r=x;else if(k==1)su.g=x;else su.b=x;}
     vec3 R=reflect(rd,N);    su=min(su,1.25);su=su*su*1.75+su*0.24;col=mix(uBase,vec3(1.0),0.35)*su*0.85+cielo(R,L)*(0.10+0.9*F)+uLightColor*smoothstep(0.955,0.9995,dot(R,L))*0.75;
-    vec3 ar=pelicula(uG.x+260.0*(0.5+0.5*dot(N,vec3(0.6,0.5,0.3)))+120.0*mu,mu,1.4);col+=ar*(0.05+0.30*pow(1.0-mu,2.0))*(0.35+0.65*dia);
+    vec3 ar=pelicula(uG.x+260.0*(0.5+0.5*dot(N,vec3(0.6,0.5,0.3)))+120.0*mu,mu,1.4);col+=ar*(0.05+0.30*pow(abs(1.0-mu),2.0))*(0.35+0.65*dia);
   #endif
   #if VAR==1 || VAR==2 || VAR==3
     if(uCiv>0.5)col+=uCivColor*civLights(n,uCiv,uOff)*(1.0-dia)*(VAR==3?0.30:0.50);
@@ -112,8 +112,8 @@ const POMPA_FRAG = /* glsl */`
 uniform vec3 uBrillo;uniform vec3 uCivColor;varying vec3 vN;varying vec3 vW;varying float vS;varying float vLuz;
 #PELI
 void main(){
-  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);float mu=clamp(dot(N,V),0.0,1.0);float bo=pow(1.0-mu,2.2);vec3 f=pelicula(240.0+420.0*fract(vS*7.0)-150.0*N.y+90.0*sin(N.x*3.0+uTime*0.3+vS*30.0),mu,1.33);
-  vec3 R=reflect(-V,N);vec3 c=f*(cielo(R,L)*(0.35+bo)+uBrillo*(0.05+0.55*bo));c+=uLightColor*smoothstep(0.975,0.996,dot(R,L))*1.3;float lu=pow(mu,3.0);c+=uCivColor*vLuz*(lu*0.35+smoothstep(0.90,0.985,mu)*1.4);
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);float mu=clamp(dot(N,V),0.0,1.0);float bo=pow(max(1.0-mu,0.0),2.2);vec3 f=pelicula(240.0+420.0*fract(vS*7.0)-150.0*N.y+90.0*sin(N.x*3.0+uTime*0.3+vS*30.0),mu,1.33);
+  vec3 R=reflect(-V,N);vec3 c=f*(cielo(R,L)*(0.35+bo)+uBrillo*(0.05+0.55*bo));c+=uLightColor*smoothstep(0.975,0.996,dot(R,L))*1.3;float lu=pow(max(mu,0.0),3.0);c+=uCivColor*vLuz*(lu*0.35+smoothstep(0.90,0.985,mu)*1.4);
   gl_FragColor=vec4(c,clamp(0.05+0.45*bo+0.25*vLuz*lu,0.0,0.9));
   #include <colorspace_fragment>
 }`;
@@ -157,8 +157,8 @@ uniform vec3 uLightColor;uniform float uTime;uniform float uRayo;varying vec2 vC
 void main(){
   float t=clamp(vC.x,0.0,1.0),e=clamp(vC.y,-1.0,1.0);vec3 c;float a;
   if(uRayo<0.5){float x=e*0.5+0.5;vec3 h=clamp(abs(fract(vec3(x*0.80)+vec3(0.0,0.6667,0.3333))*6.0-3.0)-1.0,0.0,1.0);h=mix(vec3(dot(h,vec3(0.3333))),h,0.92);
-    float ra=0.72+0.18*sin(x*47.0+uTime*0.13)+0.10*sin(x*113.0-uTime*0.21);a=smoothstep(0.0,0.10,x)*smoothstep(1.0,0.90,x)*pow(1.0-t,1.7)*smoothstep(0.0,0.06,t)*ra*0.85;c=h*(1.0+0.6*(1.0-t));}
-  else{a=smoothstep(1.0,0.2,abs(e))*pow(1.0-t,1.3)*0.55;c=vec3(1.0);}
+    float ra=0.72+0.18*sin(x*47.0+uTime*0.13)+0.10*sin(x*113.0-uTime*0.21);a=smoothstep(0.0,0.10,x)*smoothstep(1.0,0.90,x)*pow(max(1.0-t,0.0),1.7)*smoothstep(0.0,0.06,t)*ra*0.85;c=h*(1.0+0.6*(1.0-t));}
+  else{a=smoothstep(1.0,0.2,abs(e))*pow(max(1.0-t,0.0),1.3)*0.55;c=vec3(1.0);}
   gl_FragColor=vec4(c*uLightColor*a*vF,1.0);
   #include <colorspace_fragment>
 }`;

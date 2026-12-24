@@ -335,8 +335,8 @@ void main(){
   vec3 V=normalize(cameraPosition-vWorldPos);
   float mu=max(dot(normalize(vWorldN),V),0.0);
   float g=fbm(n*6.0+vec3(0.0,uTime*0.05,0.0),3)*0.5+0.5;
-  vec3 c=uSunCol*(0.75+0.45*g)*(0.6+0.4*pow(mu,0.5));
-  c=mix(c,vec3(1.0),0.4*pow(mu,1.5));
+  vec3 c=uSunCol*(0.75+0.45*g)*(0.6+0.4*pow(max(mu,0.0),0.5));
+  c=mix(c,vec3(1.0),0.4*pow(max(mu,0.0),1.5));
   if(uBif>0.5){c*=0.25+0.75*smoothstep(-0.2,0.2,dot(n,uSunDir));}
   gl_FragColor=vec4(c*1.2,1.0);
   #include <colorspace_fragment>
@@ -359,7 +359,7 @@ void main(){
 uniform vec3 uColor;uniform float uStrength;uniform float uCore;varying vec2 vUv;
 void main(){
   float d=length(vUv);if(d>1.0)discard;
-  float g=pow(1.0-d,2.4)*0.5+exp(-d*d/(uCore*uCore))*0.8;
+  float g=pow(max(1.0-d,0.0),2.4)*0.5+exp(-d*d/(uCore*uCore))*0.8;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
   #include <colorspace_fragment>
 }`;
@@ -388,7 +388,7 @@ void main(){
   vec3 V=normalize(cameraPosition-vWP);
   float facing=pow(abs(dot(normalize(vWN),V)),1.4);
   float rays=0.7+0.3*sin(vAng*7.0+uTime*0.15)*sin(vAng*13.0-uTime*0.1);
-  float a=pow(1.0-vV,1.8)*facing*rays*smoothstep(0.0,0.06,vV);
+  float a=pow(max(1.0-vV,0.0),1.8)*facing*rays*smoothstep(0.0,0.06,vV);
   gl_FragColor=vec4(uColor*a*uStrength,1.0);
   #include <colorspace_fragment>
 }`;

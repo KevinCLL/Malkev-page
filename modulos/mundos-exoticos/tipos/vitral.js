@@ -89,7 +89,7 @@ void dibujo(vec3 n,float fp,out float d,out float id,out float t){
   }else{ // rosetón
     float ro=1.5707963-af;float q=(th/6.2831853+0.5)*uR;float se=6.2831853/uR*sin(ro);float x=(fract(q)-0.5)*se;float k=floor(q);d=0.7108-ro;
     if(ro<0.085){float a=(th/6.2831853+0.5)*uPt;d=min(d,0.085-ro);d=min(d,abs(ro-0.035));if(ro>0.035)d=min(d,abs(sin((fract(a)-0.5)*6.2831853/uPt))*ro);id=ro<0.035?0.95:h2(vec2(floor(a),2.0));t=ro<0.035?0.5:0.24;}
-    else if(ro<0.50){float u=(ro-0.085)/0.415;float hw=se*0.43*pow(sin(3.14159*pow(u,0.72)),0.75);d=min(d,min(ro-0.085,0.50-ro));float e=abs(x)-hw;d=min(d,abs(e));if(e<0.0){d=min(d,abs(ro-0.30));id=h2(vec2(k,ro<0.30?1.0:2.0));t=ro<0.30?0.24:0.02+0.10*mod(k,2.0);}else{float q2=floor(q+0.5);id=h2(vec2(q2,7.0));t=0.60;}}
+    else if(ro<0.50){float u=(ro-0.085)/0.415;float hw=se*0.43*pow(max(sin(3.14159*pow(max(u,0.0),0.72)),0.0),0.75);d=min(d,min(ro-0.085,0.50-ro));float e=abs(x)-hw;d=min(d,abs(e));if(e<0.0){d=min(d,abs(ro-0.30));id=h2(vec2(k,ro<0.30?1.0:2.0));t=ro<0.30?0.24:0.02+0.10*mod(k,2.0);}else{float q2=floor(q+0.5);id=h2(vec2(q2,7.0));t=0.60;}}
     else{float r=length(vec2(x,ro-0.605));float Rc=min(se*0.42,0.088);d=min(d,min(ro-0.50,abs(r-Rc)));if(r<Rc){float a=atan(ro-0.605,x);float f=Rc*(0.52+0.22*cos(a*3.0-1.57));d=min(d,abs(r-f)*0.9);id=h2(vec2(k,r<f?1.0:2.0));t=r<f?0.46:0.84;}else{float x2=(fract(q+0.5)-0.5)*se;id=h2(vec2(floor(q+0.5),ro>0.605?4.0:5.0));t=0.04;d=min(d,abs(x2)+0.002);}}
   }
 }

@@ -341,15 +341,15 @@ vec3 liquido(vec3 p,vec3 L,vec3 V,float orilla){
   vec3 w=q*16.0+uSeed;float o=snoise(w+vec3(uTime*0.05,0.0,uTime*0.03));float o2=snoise(w*2.6-uTime*0.07);
   vec3 Nr=normalize(N+0.05*vec3(o,o2,-o));float pr=clamp(orilla*1.1+0.16*o,0.0,1.0);vec3 c=mix(uL0,uL1,smoothstep(0.02,0.8,pr));
   float ola=sin((orilla*9.0-uTime*0.45)+o*1.7)*0.5+0.5;float esp=smoothstep(0.80,0.97,orilla+0.07*o2)+smoothstep(0.5,0.9,orilla)*smoothstep(0.8,1.0,ola)*0.55;
-  vec3 R=reflect(-V,Nr);float F=0.03+0.97*pow(1.0-max(dot(N,V),0.0),5.0);
+  vec3 R=reflect(-V,Nr);float F=0.03+0.97*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);
   vec3 r=c*(0.02+0.85*max(dot(Nr,L),0.0))*uLightColor+vec3(0.8,0.86,0.86)*esp*(0.02+0.62*ndl)*uLightColor;
   r+=uLightColor*(pow(max(dot(R,L),0.0),160.0)*1.3+pow(max(dot(R,L),0.0),18.0)*0.12)*smoothstep(0.0,0.1,nl)+mix(uL1,vec3(1.0),0.4)*F*0.35*smoothstep(-0.2,0.3,nl)*uLightColor;
   return r+uGlow*noche*(esp*0.5+smoothstep(0.35,1.0,orilla)*0.10)*(0.6+0.4*o2);
   #elif LIQ==4
   // plasma manso: filamentos que se peinan solos
   vec3 w=q*6.0+uSeed+vec3(uTime*0.03,uTime*0.02,0.0);float k=snoise(w*0.7);float a=1.0-abs(snoise(w+0.7*k));float b=1.0-abs(snoise(w*2.3+k-uTime*0.05));
-  float f=pow(a,5.0)+0.55*pow(b,7.0);vec3 c=mix(uL0,uL1,0.25+0.6*a*a);
-  return c*(0.4+0.5*orilla)+mix(uL1,vec3(1.0,0.86,1.0),0.3+0.4*pow(b,9.0))*f*(1.15+0.4*noche);
+  float f=pow(max(a,0.0),5.0)+0.55*pow(max(b,0.0),7.0);vec3 c=mix(uL0,uL1,0.25+0.6*a*a);
+  return c*(0.4+0.5*orilla)+mix(uL1,vec3(1.0,0.86,1.0),0.3+0.4*pow(max(b,0.0),9.0))*f*(1.15+0.4*noche);
   #else
   // leche de luz
   vec3 w=q*4.5+uSeed+vec3(0.0,uTime*0.012,0.0);float a=snoise(w+0.9*snoise(w*0.8))*0.5+0.5;vec3 c=mix(uL0,uL1,0.3+0.6*a+0.2*orilla);
@@ -364,7 +364,7 @@ ${COMUN}
 void main(){
   vec3 L=normalize(vLo),V=normalize(vCo-vObj),c=vC.xyz;
   vec3 N=normalize(cross(dFdx(vRel)*64.0,dFdy(vRel)*64.0));if(dot(N,V)<0.0)N=-N;
-  float r=length(vObj),H=vQ.x,Hn=vQ.y,zona=vQ.z,ra=vQ.w,s=(floor(vW.y*2048.0)+0.5)/2048.0,otro=vC.w;
+  float r=length(vObj),H=vQ.x,Hn=vQ.y,zona=vQ.z,ra=clamp(vQ.w,0.0,1.0),s=(floor(vW.y*2048.0)+0.5)/2048.0,otro=vC.w;
   float costado=1.0-step(0.5,zona),plana=step(2.5,zona);           // costado de la columna · tapa (de borde para dentro)
   float s2=h1(s*13.7),s3=h1(s*29.3);
   float nl=dot(c,L),noche=1.0-smoothstep(-0.14,0.16,nl);
@@ -381,7 +381,7 @@ void main(){
   float abre=smoothstep(0.0,1.3*uCel,H-Hn);
   float sube=max(r-uMar,0.0);
   float luzL=costado*(exp(-sube/(0.014+0.03*valle+0.008*abre))*(0.75+0.5*valle)+0.32*valle*exp(-sube/0.075));
-  luzL+=(1.0-costado)*(0.16*exp(-max(H-uMar,0.0)/0.035)*pow(ra,5.0)*(0.5+valle));
+  luzL+=(1.0-costado)*(0.16*exp(-max(H-uMar,0.0)/0.035)*pow(max(ra,0.0),5.0)*(0.5+valle));
   vec3 u=vObj;
   vec3 col;float esp=0.1,bri=14.0,trans=0.0;vec3 emis=vec3(0.0);
   float n1=snoise(u*9.0+uSeed+s*3.0);
@@ -433,15 +433,15 @@ void main(){
   // obsidiana: vidrio negro con ondas de fractura y reflejo del cielo
   vec3 fr=vec3(sin(dot(u,vec3(61.0,23.0,47.0))+n1*4.0+s*30.0),sin(dot(u,vec3(-31.0,57.0,19.0))+n1*5.0),n1)*0.07;N=normalize(N+fr*(0.4+0.6*costado));
   col=mix(uA,uB,s2*0.7);esp=1.1;bri=190.0;
-  vec3 Rb=reflect(-V,N);float Fb=0.07+0.93*pow(1.0-max(dot(N,V),0.0),5.0);float cb=snoise(Rb*1.9+uSeed)*0.5+0.5;float cb2=snoise(Rb*4.3-uSeed)*0.5+0.5;
-  emis+=mix(uC,uL1,cb2*0.5)*pow(cb,2.5)*(Fb*1.3+0.12)*(0.35+0.65*(1.0-noche))*uLightColor*ao;
+  vec3 Rb=reflect(-V,N);float Fb=0.07+0.93*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);float cb=snoise(Rb*1.9+uSeed)*0.5+0.5;float cb2=snoise(Rb*4.3-uSeed)*0.5+0.5;
+  emis+=mix(uC,uL1,cb2*0.5)*pow(max(cb,0.0),2.5)*(Fb*1.3+0.12)*(0.35+0.65*(1.0-noche))*uLightColor*ao;
   ndl=max(dot(N,L),0.0)*planeta*sombra;
   #endif
   // costados y tapas iluminados
   float env=max(dot(N,L)*0.5+0.5,0.0)*planeta;
   vec3 lit=col*(ndl*0.95+trans*0.30*env*env+0.05*planeta)*uLightColor*mix(0.55,1.0,ao)*ao;
   lit+=col*0.022*ao;
-  vec3 Hh=normalize(L+V);float F=0.35+0.65*pow(1.0-max(dot(V,Hh),0.0),4.0);
+  vec3 Hh=normalize(L+V);float F=0.35+0.65*pow(max(1.0-max(dot(V,Hh),0.0),0.0),4.0);
   lit+=uLightColor*esp*F*pow(max(dot(N,Hh),0.0),bri)*planeta*sombra*ao*(MAT==4?2.0:1.0);
   // rebote del líquido
   #if LIQ==3

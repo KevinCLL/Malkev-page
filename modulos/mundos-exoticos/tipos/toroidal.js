@@ -69,7 +69,7 @@ void main(){
     float g=glas(p),g2=glas(p+Lt/lt*0.02);float miga=snoise(p*26.0)*mxDetalle(p,26.0);float banda=smoothstep(0.62,0.95,qx)*smoothstep(0.20,0.05,abs(p.y+0.02));
     vec3 masa=mix(uP[0],uP[1],0.5+0.35*snoise(p*3.0+uOff)+0.15*miga);masa=mix(masa,uP[2],banda*0.85);masa*=0.92+0.10*miga;vec3 gl=mix(uP[3],uP[4],0.35+0.45*snoise(p*2.2+uOff+4.0)*0.5+0.12*snoise(vec3(p.x*7.0,p.y*3.0,p.z*7.0)));
     vec3 c=mix(masa,gl,g);float bor=g*(1.0-g)*4.0;c*=1.0-0.30*bor;float lam=clamp(ndl+(g-g2)*0.55*lt,0.0,1.0);r=c*(sol*lam*som*0.80+uLightColor*reb*c+uCielo*0.030+0.014)*ao;
-    vec3 nb=normalize(n+0.05*vec3(snoise(p*5.0+uOff),snoise(p*5.0+7.0),snoise(p*5.0+13.0)));float sp=max(dot(nb,H),0.0);r+=g*sol*(pow(sp,130.0)*0.95+pow(sp,16.0)*0.13)*dia;r+=c*uLightColor*pow(1.0-mu,3.0)*0.20*smoothstep(-0.4,0.3,ndl)*som;ti=1.0-g*0.6;
+    vec3 nb=normalize(n+0.05*vec3(snoise(p*5.0+uOff),snoise(p*5.0+7.0),snoise(p*5.0+13.0)));float sp=max(dot(nb,H),0.0);r+=g*sol*(pow(max(sp,0.0),130.0)*0.95+pow(max(sp,0.0),16.0)*0.13)*dia;r+=c*uLightColor*pow(max(1.0-mu,0.0),3.0)*0.20*smoothstep(-0.4,0.3,ndl)*som;ti=1.0-g*0.6;
   #else
     float h=altura(p,OCT);float hl=altura(p+Lt/lt*0.016,OCT-1);float px=mxDetalle(p,30.0);float det=snoise(p*17.0+uOff)*mxDetalle(p,17.0);
     float ti0=smoothstep(-0.006,0.006,h);ti=ti0;float frio=dentro*0.30+0.06*det;vec3 mar=mix(uP[0],uP[1],smoothstep(-0.34,0.0,h));vec3 c;float em=0.0;vec3 emc=vec3(0.0);float brillo=1.0;
@@ -80,7 +80,7 @@ void main(){
     #elif VAR==2
       vec3 vo=voronoi(p*5.5+uOff+0.25*snoise(p*4.0));float gr=mxLinea((vo.y-vo.x),0.035);mar=mix(mar,uP[2],0.35+0.35*vo.z);mar=mix(mar,uP[0]*0.75,gr*(1.0-ti0));emc=uLuzV*gr*(1.0-ti0);em=0.42;brillo=0.55;tie=mix(tie,uP[4],smoothstep(0.12,0.42,h+0.06*det));tie=mix(tie,uP[5],smoothstep(0.35,0.62,h+0.10*det)*0.8);tie=mix(tie,uP[6],smoothstep(0.58,0.72,h));
     #elif VAR==4
-      float t=uTime*0.05;vec3 q=p*4.2+uOff+0.5*vec3(snoise(p*2.0+t),snoise(p*2.0+7.0-t),0.0);float cos1=1.0-abs(snoise(q+vec3(0.0,t,0.0))),cos2=1.0-abs(snoise(q*2.3-vec3(t,0.0,0.0)));float cal=clamp(pow(cos1,3.0)*0.75+pow(cos2,5.0)*0.45,0.0,1.0);
+      float t=uTime*0.05;vec3 q=p*4.2+uOff+0.5*vec3(snoise(p*2.0+t),snoise(p*2.0+7.0-t),0.0);float cos1=1.0-abs(snoise(q+vec3(0.0,t,0.0))),cos2=1.0-abs(snoise(q*2.3-vec3(t,0.0,0.0)));float cal=clamp(pow(max(cos1,0.0),3.0)*0.75+pow(max(cos2,0.0),5.0)*0.45,0.0,1.0);
       mar=uP[2]*0.5*(1.0-cal);float hon=smoothstep(0.05,-0.12,h);emc=mix(uP[0]*0.55,uP[1],cal*cal)*(0.10+2.1*cal*cal)*(1.0-ti0)*(0.65+0.35*hon);em=1.0;tie=mix(tie,uP[4],smoothstep(0.06,0.40,h+0.10*det));tie=mix(tie,uP[5],smoothstep(0.35,0.60,h+0.12*det));tie=mix(tie,uP[6],smoothstep(0.62,0.80,h)*0.6);
       float gt=mxLinea(snoise(p*3.3+uOff+3.0)*0.5+0.06*det,0.012)*smoothstep(0.30,0.02,h)*ti0;emc+=mix(uP[0],uP[1],0.4)*gt*1.5;emc+=uP[0]*exp(-max(h,0.0)*26.0)*ti0*0.55;brillo=0.12;
     #else
@@ -96,7 +96,7 @@ void main(){
     #endif
     float sn=1.0-0.55*nub;r=c*(sol*lam*som*0.82*sn+uLightColor*reb*mix(vec3(1.0),uP[3],0.5)*sn+uCielo*0.032+0.010)*ao;
     r+=emc*em*(VAR==4?1.0:mix(1.0,0.10,dia));
-    float sp=max(dot(n,H),0.0);r+=(1.0-ti0)*sol*brillo*(pow(sp,190.0)*1.5+pow(sp,22.0)*0.13)*dia*sn;r+=(1.0-ti0)*uCielo*uLightColor*pow(1.0-mu,4.0)*0.35*brillo*dia;
+    float sp=max(dot(n,H),0.0);r+=(1.0-ti0)*sol*brillo*(pow(max(sp,0.0),190.0)*1.5+pow(max(sp,0.0),22.0)*0.13)*dia*sn;r+=(1.0-ti0)*uCielo*uLightColor*pow(max(1.0-mu,0.0),4.0)*0.35*brillo*dia;
   #endif
   if(uCiv>0.5)r+=uCivColor*civLights(p*1.25,min(uCiv,3.4),uOff)*ti*(1.0-dia)*0.9*smoothstep(0.30-0.13*uCiv,0.75-0.13*uCiv,snoise(p*1.9+uOff+30.0));
   gl_FragColor=vec4(max(r,0.0),1.0);

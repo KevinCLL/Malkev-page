@@ -123,7 +123,7 @@ export default {
           'El interior está forrado de cristales de ' + nombreC + ' del tamaño de cordilleras. El eco de un estornudo tarda diez minutos en marcharse.',
           'Es un mundo tímido: feo por fuera a propósito, para que solo se queden los curiosos.',
           'Desde {lugar} se ve la luz subir por las paredes de roca y teñir las nubes bajas, como si el planeta tuviera una lamparita de noche.',
-          'Los geólogos lo llaman «el cofre». Los gatos de la tripulación, a juzgar por cómo lo miran, lo llaman «caja», que es un elogio mayor.',
+          'Los geólogos lo llaman «el cofre». Sputnik, a juzgar por cómo lo mira, lo llama «caja», que es un elogio mayor.',
         ],
         lugares: cortado
           ? ['el Borde Pulido', 'la Cavidad Mayor', 'la Banda Blanca', 'el Jardín de Puntas', 'la Cornisa de Ágata', 'el Balcón del Corte', 'los Anillos Viejos']
@@ -406,7 +406,7 @@ uniform vec4 uP1;uniform vec4 uP2;uniform vec3 uCen;uniform vec4 uCav[${NCAV}];u
 uniform float uCiv;uniform vec3 uCivColor;uniform float uLumbre;
 varying vec3 vObj;varying vec3 vLo;varying vec3 vCo;
 float corte(vec3 p){return min(dot(p,uP1.xyz)-uP1.w,dot(p,uP2.xyz)-uP2.w);}
-float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(s,-0.125)*uRc;}
+float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(max(s,1e-6),-0.125)*uRc;}
 // ¿le llega el sol a un punto de la cavidad? sale por el hueco del corte o choca con la pared
 float solDentro(vec3 p,vec3 L){
   vec3 q=p-uCen;float b=dot(q,L);float t=-b+sqrt(max(b*b-dot(q,q)+uRc*uRc*1.05,0.0));
@@ -475,13 +475,13 @@ void main(){
   float ao=mix(1.0,0.32+0.68*smoothstep(0.35,1.05,x),smoothstep(0.0,0.03,d));
   vec3 lit=col*(ndl*sombra*1.3*uLightColor+0.026*ao)*mix(1.0,ao,0.5);
   // brillo raso en el borde del día (roca seca)
-  lit+=col*uLightColor*pow(1.0-max(dot(Nr,V),0.0),4.0)*smoothstep(-0.05,0.3,sl)*0.35;
+  lit+=col*uLightColor*pow(max(1.0-max(dot(Nr,V),0.0),0.0),4.0)*smoothstep(-0.05,0.3,sl)*0.35;
   // drusa del fondo y luz que sube por las paredes
   float noche=1.0-smoothstep(-0.18,0.2,sl);
   float onda=0.72+0.28*snoise(u*2.6+vec3(0.0,uTime*0.05,0.0)+uSeed.yzx);
   vec3 emis=vec3(0.0);
   #ifndef BAJA
-  vec3 vd=voronoi(u*42.0);float gema=pow(1.0-clamp(vd.x,0.0,1.0),3.0);
+  vec3 vd=voronoi(u*42.0);float gema=pow(max(1.0-clamp(vd.x,0.0,1.0),0.0),3.0);
   #else
   vec3 vd=vec3(0.4,0.6,0.5);float gema=0.35;
   #endif
@@ -548,6 +548,7 @@ ${ctx.NOISE_GLSL}
 ${COMUN}
 varying vec3 vPl;varying vec3 vCl;varying vec4 vI;varying vec3 vGi;varying float vY;varying vec3 vRel; // vI: azar, (profundidad, eje, semiancho) del cañón
 void main(){
+  float alt=clamp(vY,0.0,1.0); // el MSAA extrapola fuera de las agujas finas
   #ifdef CORTADO
   if(corte(vObj)>0.0)discard;
   #endif
@@ -570,7 +571,7 @@ void main(){
   if(seccion){N=(dot(vObj,uP1.xyz)-uP1.w<dot(vObj,uP2.xyz)-uP2.w)?uP1.xyz:uP2.xyz;}
   float ndl=max(dot(N,L),0.0),ndv=max(dot(N,V),0.0);
   // color: lechoso en la raíz, saturado en el cuerpo, claro en la punta
-  vec3 cu=mix(uC0,uC1,smoothstep(0.05,0.65,vY));cu=mix(cu,uC2,smoothstep(0.55,1.0,vY)*0.55+0.12*h1(s*7.0));
+  vec3 cu=mix(uC0,uC1,smoothstep(0.05,0.65,alt));cu=mix(cu,uC2,smoothstep(0.55,1.0,alt)*0.55+0.12*h1(s*7.0));
   // facetas del fondo vistas a través (cruce con las seis caras en el espacio del prisma)
   float fac=0.5,ar=0.0;
   #ifdef ALTA
@@ -580,18 +581,18 @@ void main(){
    fac=h1(s*31.0+id*7.7);ar=smoothstep(0.16,0.0,t2-t1);}
   #endif
   vec3 dentro=cu*(0.3+0.95*fac)+uC2*ar*0.22;
-  float raiz=mix(0.2,1.0,smoothstep(0.0,0.7,vY));   // abajo, entre los vecinos, llega poca luz
+  float raiz=mix(0.2,1.0,smoothstep(0.0,0.7,alt));   // abajo, entre los vecinos, llega poca luz
   vec3 col=dentro*(0.05+(0.16+0.95*ndl)*sol*0.92)*uLightColor*raiz;
   // reflejo: un entorno oscuro con vetas del propio color y el sol
-  vec3 R=reflect(-V,N);float F=0.05+0.95*pow(1.0-ndv,5.0);
+  vec3 R=reflect(-V,N);float F=0.05+0.95*pow(max(1.0-ndv,0.0),5.0);
   float er=snoise(R*2.3+s*3.0)*0.5+0.5;
   vec3 env=mix(uC0*0.35,uC2*0.9,er*er*er)*(0.35+0.65*sol)+uLightColor*pow(max(dot(R,L),0.0),42.0)*sol*2.6;
   col+=env*(F*0.9+0.06)*raiz;
   col+=uLightColor*mix(vec3(1.0),uC2,0.4)*pow(max(dot(N,normalize(L+V)),0.0),64.0)*sol*0.9;
   // luz propia: sube desde la raíz y se queda en las aristas y la punta
   float late=0.82+0.18*sin(uTime*0.45+s*39.0);
-  vec3 emis=uGlow*(exp(-vY*3.4)*0.62+0.09+0.45*pow(1.0-ndv,2.6))*(0.42+0.7*noche)*late*(0.55+0.75*fac);
-  emis+=mix(uGlow,uC2,0.6)*(ar*0.3+smoothstep(0.86,1.0,vY)*0.5)*(0.35+0.75*noche)*late;
+  vec3 emis=uGlow*(exp(-alt*3.4)*0.62+0.09+0.45*pow(max(1.0-ndv,0.0),2.6))*(0.42+0.7*noche)*late*(0.55+0.75*fac);
+  emis+=mix(uGlow,uC2,0.6)*(ar*0.3+smoothstep(0.86,1.0,alt)*0.5)*(0.35+0.75*noche)*late;
   #ifdef CORTADO
   // la lumbre del centro de la cavidad
   {vec3 q=uCen-vObj;float l2=dot(q,q);vec3 Lc=normalize(q);
@@ -602,8 +603,8 @@ void main(){
   // ventanas en los cristales habitados
   if(uCiv>1.5){
     float hab=step(h1(s*13.7),0.05+0.055*uCiv);
-    float a=atan(vPl.z,vPl.x)*2.8648;float fila=vY*26.0;
-    float ven=step(0.5,fract(fila))*step(0.42,fract(a))*step(vY,0.72)*step(0.08,vY)*step(0.35,hash13(vec3(floor(fila),floor(a),s*50.0)));
+    float a=atan(vPl.z,vPl.x)*2.8648;float fila=alt*26.0;
+    float ven=step(0.5,fract(fila))*step(0.42,fract(a))*step(alt,0.72)*step(0.08,alt)*step(0.35,hash13(vec3(floor(fila),floor(a),s*50.0)));
     emis+=uCivColor*ven*hab*(0.35+1.3*noche);
   }
   gl_FragColor=vec4(col+emis,1.0);
@@ -729,8 +730,8 @@ void main(){
   lit+=col*tr*0.16*smoothstep(-0.7,0.5,dot(N,L))*uLightColor;
   // pulido: brillo del sol ancho y nítido, y un barrido de cielo
   vec3 Np=normalize(N+0.012*vec3(snoise(p*3.0),snoise(p*3.0+7.0),0.0));
-  vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=min(0.04+0.96*pow(1.0-max(dot(N,V),0.0),5.0),0.3);
-  lit+=uLightColor*(pow(nh,9000.0)*3.0+pow(nh,420.0)*0.16+pow(nh,30.0)*0.035)*smoothstep(0.0,0.25,dot(N,L));
+  vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=min(0.04+0.96*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0),0.3);
+  lit+=uLightColor*(pow(max(nh,0.0),9000.0)*3.0+pow(max(nh,0.0),420.0)*0.16+pow(max(nh,0.0),30.0)*0.035)*smoothstep(0.0,0.25,dot(N,L));
   float ci=snoise(R*1.5+uSeed*0.1)*0.5+0.5;
   lit+=mix(uC2,vec3(1.0),0.5)*F*(0.12+0.8*ci*ci)*(0.25+0.75*smoothstep(-0.4,0.4,dot(N,L)));
   // contraluz: la lámpara de la cavidad se filtra por las bandas más claras
@@ -749,7 +750,7 @@ void main(){
       float nk=floor(120.0+90.0*fi);float al=an/6.28318*nk;float lon=6.28318*mix(0.95,0.45,sk)/nk;
       float dd=length(vec2((fract(al)-0.5)*lon,(sc-sk)*gr*0.8));float rr=max(0.0052,px1);
       cal+=(1.0-smoothstep(rr*0.45,rr*1.25,dd))*min(1.0,0.0052/rr*1.2)*step(0.22,h1(floor(al)+fi*7.0))*step(fi+0.5,uCiv*1.4);
-      cal+=exp(-pow((sc-sk)*gr/0.016,2.0))*0.04*step(fi+0.5,uCiv*1.4);}
+      cal+=exp(-pow(abs((sc-sk)*gr/0.016),2.0))*0.04*step(fi+0.5,uCiv*1.4);}
     float pueblo=smoothstep(0.7,0.98,s0)*step(0.55,hash13(floor(p*95.0)))*smoothstep(1.03,0.95,s0);
     float av=(1.0-smoothstep(0.004,0.004+fwidth(an)*ro*1.5,abs(fract(an*1.2732+0.13*snoise(p*2.0))-0.5)*ro*0.785))*step(2.5,uCiv)*step(0.1,s0)*step(0.4,fract(ro*60.0));
     float k=uCiv<1.5?pueblo*0.25*reg:(cal*1.7+pueblo*0.6+av*0.5)*reg;
@@ -785,7 +786,7 @@ void main(){
         vertexShader: /* glsl */`
 ${LOCAL}
 uniform vec3 uCen;uniform vec4 uCav[${NCAV}];uniform float uRc;
-float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(s,-0.125)*uRc;}
+float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(max(s,1e-6),-0.125)*uRc;}
 void main(){vec3 u=normalize(position);vObj=uCen+u*cav(u)*1.012;aLocal();gl_Position=projectionMatrix*modelViewMatrix*vec4(vObj,1.0);}`,
         fragmentShader: /* glsl */`
 ${ctx.NOISE_GLSL}
@@ -798,7 +799,7 @@ void main(){
   vec3 cu=mix(uC0*0.7,uC1,0.15+0.6*vd.z);
   vec3 col=cu*(0.05+0.8*max(dot(N,L),0.0)*sol)*uLightColor;
   col+=uLightColor*pow(max(dot(reflect(-L,N),V),0.0),30.0)*sol*0.8;
-  float gema=pow(1.0-clamp(vd.x*1.2,0.0,1.0),2.0);
+  float gema=pow(abs(1.0-clamp(vd.x*1.2,0.0,1.0)),2.0);
   vec3 emis=uGlow*(0.10+0.5*gema*vd.z)*(0.6+0.5*(1.0-sol))*(0.85+0.15*sin(uTime*0.4+vd.z*30.0));
   gl_FragColor=vec4(col+emis,1.0);
   #include <colorspace_fragment>
@@ -828,7 +829,7 @@ void main(){
         vertexShader: 'varying vec2 vQ;void main(){vQ=position.xy;vec4 m=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);m.xy+=position.xy*0.36*length(modelMatrix[0].xyz);m.z+=0.05*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*m;}',
         fragmentShader: /* glsl */`
 uniform vec3 uGlow;uniform float uTime;varying vec2 vQ;
-void main(){float d=length(vQ);if(d>1.0)discard;float a=pow(1.0-d,3.0)*0.42+exp(-d*d*90.0)*0.5;gl_FragColor=vec4(uGlow*a*(0.92+0.08*sin(uTime*0.7)),1.0);
+void main(){float d=length(vQ);if(d>1.0)discard;float a=pow(max(1.0-d,0.0),3.0)*0.42+exp(-d*d*90.0)*0.5;gl_FragColor=vec4(uGlow*a*(0.92+0.08*sin(uTime*0.7)),1.0);
   #include <colorspace_fragment>
 }` })));
       halo.renderOrder = 4; halo.frustumCulled = false;

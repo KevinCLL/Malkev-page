@@ -120,7 +120,7 @@ export default {
         'Dicen que en {lugar} se oyen pasos sobre un suelo que no existe; si los sigues, te llevan siempre de vuelta a la nave.',
         'Una vieja sonda juró haber aterrizado aquí. Sus registros solo muestran niebla, una partida de solitario a medias y la palabra «hola».',
         'Cada vez que el planeta reaparece, las estrellas de su anillo cambian de sitio, como si alguien reordenara las fichas de un tablero en silencio.',
-        'Los niños de la tripulación juran que, si apagas todas las luces, desde {lugar} alguien saluda con una linterna.',
+        'Tuerca jura que, si apagas todas las luces, desde {lugar} alguien saluda con una linterna.',
         'Hay quien cree que es un planeta normal que se quedó dormido y soñó que era transparente.',
       ],
       civFrases: [
@@ -252,13 +252,13 @@ export default {
         }else if(uMode<1.5){
           // velos: filamentos finos en una cáscara
           float n=snoise(q*uFreq+uSeed);
-          float fil=pow(1.0-abs(n),uSharp);
+          float fil=pow(max(1.0-abs(n),0.0),uSharp);
           float n2=snoise(q*uFreq*0.45+uSeed.zxy)*0.5+0.5;
           d=fil*(0.25+n2)*smoothstep(0.2,0.7,r)*smoothstep(1.0,0.86,r)*1.9;
         }else{
           // núcleo: una nebulosa central con hebras
           float n=snoise(q*uFreq+uSeed)*0.65+snoise(q*uFreq*2.1+uSeed.yzx)*0.35;
-          float hebras=pow(1.0-abs(snoise(q*uFreq*1.6+uSeed.zxy)),5.0);
+          float hebras=pow(max(1.0-abs(snoise(q*uFreq*1.6+uSeed.zxy)),0.0),5.0);
           d=smoothstep(-0.2,0.6,n)*exp(-r*r*2.6)*(0.45+hebras)*1.5;
         }
         return d;
@@ -290,9 +290,9 @@ export default {
         acc*=dt*uDens;
         vec3 col=acc*(0.55+0.35*sunSide+0.9*fwd)+acc*uLightColor*0.25*sunSide;
         // borde de Fresnel: emisivo propio + brillo de la estrella al rozar el limbo
-        float rim=pow(edge,uRimPow);
+        float rim=pow(max(edge,0.0),uRimPow);
         col+=uRim*rim*uRimI*(0.55+0.45*sunSide+1.3*fwd);
-        col+=uLightColor*pow(edge,uRimPow*2.2)*sunSide*0.45;
+        col+=uLightColor*pow(max(edge,0.0),uRimPow*2.2)*sunSide*0.45;
         // faroles de fuego fatuo (civilización)
         if(uCiv>0.5){
           float cl=civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(snoise(n*58.0+uSeed),0.0),1.3));
@@ -303,7 +303,7 @@ export default {
         float a=uAlpha*(0.55+0.45*rim);
         if(uEclipse>0.5){
           // eclipse: disco negro que tapa las estrellas, con un limbo finísimo
-          col=acc*0.04+uRim*pow(edge,9.0)*1.6*(0.5+0.5*sunSide+1.5*fwd);
+          col=acc*0.04+uRim*pow(max(edge,0.0),9.0)*1.6*(0.5+0.5*sunSide+1.5*fwd);
           if(uCiv>0.5){col+=uCivColor*civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(snoise(n*58.0+uSeed),0.0),1.3))*1.2*(0.4+0.6*nightTerm(N,L));}
           a=1.0;
         }else{
@@ -368,11 +368,11 @@ export default {
         vec2 o2=off.xy/max(length(off.xy),1e-5);
         float sunSide=0.5+0.5*dot(o2,Lv.xy);
         float back=max(dot(normalize(Cc),Lv),0.0);
-        float fwdk=pow(back,2.0);
+        float fwdk=pow(abs(back),2.0);
         // anillo de Einstein
         float w=max(uRingW,px*1.5);
         float ringN=0.5+0.5*snoise(vec3(cos(ang)*2.2,sin(ang)*2.2,uTime*0.03)+uSeed);
-        float ring=exp(-pow((b-uRingR)/w,2.0))*(0.08+1.25*pow(ringN,2.2));
+        float ring=exp(-pow(abs((b-uRingR)/w),2.0))*(0.08+1.25*pow(max(ringN,0.0),2.2));
         // arcos tangenciales (galaxias lejanas estiradas por la lente)
         float arcs=0.0;
         {
@@ -388,7 +388,7 @@ export default {
             float du=abs(u-0.5)/len;
             float aw=max(0.004+0.007*h1,px*1.2);
             float tw=0.65+0.35*sin(uTime*(0.3+h2)+h1*40.0);
-            arcs=smoothstep(1.0,0.2,du)*exp(-pow((b-ar)/aw,2.0))*tw*(0.5+0.5*h3/uArcP);
+            arcs=smoothstep(1.0,0.2,du)*exp(-pow(abs((b-ar)/aw),2.0))*tw*(0.5+0.5*h3/uArcP);
           }
         }
         // destellos puntuales en tres filas
@@ -420,7 +420,7 @@ export default {
         // corona y resplandor
         float s1=snoise(vec3(cos(ang)*3.0,sin(ang)*3.0,uTime*0.02)+uSeed*2.0);
         float s2=snoise(vec3(cos(ang)*9.0,sin(ang)*9.0,uTime*0.03)+uSeed*3.0);
-        float streak=pow(0.5+0.5*s1,2.0)*0.7+pow(0.5+0.5*s2,4.0)*0.8;
+        float streak=pow(abs(0.5+0.5*s1),2.0)*0.7+pow(max(0.5+0.5*s2,0.0),4.0)*0.8;
         float x=max(b-1.0,0.0);
         float cor=exp(-x*uCoronaFall)*(0.25+streak);
         float glow=exp(-x*9.0);

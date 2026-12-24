@@ -86,12 +86,12 @@ const FLUID_GLSL = /* glsl */`
 uniform vec3 uBase;uniform vec3 uF0;uniform float uFilm;uniform vec3 uAur;uniform vec3 uAur2;
 vec3 envMap(vec3 R,vec3 L,float lit){
   float sd=max(dot(R,L),0.0);
-  vec3 sun=uLightColor*(pow(sd,900.0)*260.0+pow(sd,110.0)*11.0+pow(sd,16.0)*0.5)*lit;
+  vec3 sun=uLightColor*(pow(max(sd,0.0),900.0)*260.0+pow(max(sd,0.0),110.0)*11.0+pow(max(sd,0.0),16.0)*0.5)*lit;
   // cielo: banda de nebulosa violeta y turquesa, como el que se ve desde la nave
-  float band=exp(-pow(dot(R,normalize(vec3(0.35,1.0,0.25)))*2.2,2.0));
+  float band=exp(-pow(abs(dot(R,normalize(vec3(0.35,1.0,0.25)))*2.2),2.0));
   float wv=0.5+0.5*sin(R.x*3.1+R.z*2.3+sin(R.y*4.0+R.x*1.7));
   vec3 sky=vec3(0.05,0.036,0.1)+mix(vec3(0.95,0.26,1.35),vec3(0.16,0.9,1.15),wv)*band*1.5;
-  sky+=vec3(0.32,0.18,0.6)*pow(1.0-abs(R.y),3.0);
+  sky+=vec3(0.32,0.18,0.6)*pow(max(1.0-abs(R.y),0.0),3.0);
   // un gran difusor de luz sobre el hombro del sol: dibuja la forma de cada púa y de cada onda
   float dif=dot(R,normalize(L+vec3(0.15,0.95,0.1)));
   sky+=vec3(2.6,2.35,3.1)*smoothstep(0.7,0.9,dif)*(0.15+0.85*lit);
@@ -102,9 +102,9 @@ vec3 envMap(vec3 R,vec3 L,float lit){
 vec3 shadeFluid(vec3 N,vec3 V,vec3 L,float lit,float film){
   float NV=max(dot(N,V),0.0);
   vec3 R=reflect(-V,N);
-  vec3 F=uF0+(1.0-uF0)*pow(1.0-NV,5.0);
+  vec3 F=uF0+(1.0-uF0)*pow(max(1.0-NV,0.0),5.0);
   vec3 irid=0.5+0.5*cos(6.2831*(film*(1.3+0.7*NV)+vec3(0.0,0.33,0.67)));
-  F*=mix(vec3(1.0),irid*1.5,uFilm*(0.35+0.65*pow(1.0-NV,1.5)));
+  F*=mix(vec3(1.0),irid*1.5,uFilm*(0.35+0.65*pow(max(1.0-NV,0.0),1.5)));
   vec3 col=envMap(R,L,lit)*F;
   col+=uBase*(0.25+0.75*max(dot(N,L),0.0)*lit)*uLightColor;
   return col;
@@ -279,10 +279,10 @@ export default {
           vec3 col=shadeFluid(Nf,V,L,lit,film);
           // halo de aurora reflejado y óvalo auroral alrededor de los polos magnéticos
           float c=abs(dot(n,uMagAxis));
-          float oval=exp(-pow((c-0.955)/0.02,2.0));
+          float oval=exp(-pow(abs((c-0.955)/0.02),2.0));
           float night=nightTerm(N,L);
           col+=mix(uAur,uAur2,0.5+0.5*sin(uTime*0.2+n.x*8.0))*oval*(0.12+0.55*night);
-          col+=uAur*smoothstep(0.86,0.99,c)*pow(1.0-max(dot(Nf,V),0.0),3.0)*0.35*(0.3+0.7*night);
+          col+=uAur*smoothstep(0.86,0.99,c)*pow(max(1.0-max(dot(Nf,V),0.0),0.0),3.0)*0.35*(0.3+0.7*night);
           // tierra
           if(land>0.0){
             float g=fbm(n*9.0+uSeedOff,3)*0.5+0.5;
@@ -419,7 +419,7 @@ export default {
         float vn(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
         void main(){
           float a=vUv.x*6.2831853;
-          float rays=pow(vn(vUv.x*70.0+uTime*0.6),2.0)*0.7+pow(vn(vUv.x*23.0-uTime*0.25),3.0)*0.8;
+          float rays=pow(abs(vn(vUv.x*70.0+uTime*0.6)),2.0)*0.7+pow(max(vn(vUv.x*23.0-uTime*0.25),0.0),3.0)*0.8;
           float fold=0.6+0.4*sin(a*5.0+uTime*0.15);
           float v=vUv.y;
           float k=smoothstep(0.0,0.18,v)*(1.0-smoothstep(0.35,1.0,v))*rays*fold;

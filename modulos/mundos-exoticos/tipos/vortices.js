@@ -154,7 +154,7 @@ export default {
           'Las corrientes de {nombre} se deslizan unas contra otras y, donde se rozan, dejan collares de remolinos como quien garabatea mientras habla por teléfono.',
           'Mirado un rato, {nombre} funciona como una película lenta: los vórtices se enrollan, se pasan los colores y nunca repiten el dibujo.',
           'Desde órbita parece que alguien removió el planeta con una cuchara y se marchó antes de probarlo.',
-          'Los meteorólogos de a bordo intentaron numerar los remolinos de {lugar}; cuando iban por el treinta, los primeros ya se habían mudado.',
+          'El ordenador de a bordo intentó numerar los remolinos de {lugar}; cuando iba por el treinta, los primeros ya se habían mudado.',
           'Cada banda de {nombre} viaja a su propia velocidad, así que aquí adelantar por la derecha es cuestión de latitud.',
           'En {lugar} dos corrientes llevan siglos dándose la mano: la espiral que forman cabe en un póster, pero el póster tendría que ser del tamaño de un continente.',
         ],
@@ -274,7 +274,7 @@ vec2 polo(vec2 P,float sg,vec4 X,inout float ojo,inout float jet){
   float rr=length(q);float la=atan(q.y,q.x);
   float a=mod(la,s)-0.5*s;            // esquinas en a=0 de cada sector desplazado medio lado
   float b=0.5*s-abs(a);               // ángulo hasta la normal del lado más cercano
-  float H=rr*pow(pow(cos(b),16.0)+pow(max(cos(s-b),0.0),16.0),1.0/16.0);
+  float H=rr*pow(max(pow(max(cos(b),0.0),16.0)+pow(max(cos(s-b),0.0),16.0),0.0),1.0/16.0);
   float x=rr/X.x;
   float win=smoothstep(0.18,0.62,x)*(1.0-smoothstep(1.35,2.05,x));
   float rf=mix(rr,H*1.035,win)+0.016*brazo*cos(3.0*la);
@@ -300,7 +300,7 @@ vec2 cadena(vec2 P,int j,inout float ojo,inout float muro){
     e=giro(e,C.z*(0.9+0.6*h2)*f*(1.0+0.10*sin(uTime*0.09+h*20.0)));
     P=vec2(P.x+(e.x/0.86-d.x)/cl,lat+e.y);
     ojo=max(ojo,smoothstep(0.03,0.0,q)*step(0.35,h));
-    muro=max(muro,exp(-pow((sqrt(q)-0.24)*9.0,2.0)));
+    muro=max(muro,exp(-pow(abs((sqrt(q)-0.24)*9.0),2.0)));
   }
   P.y-=sign(C.z)*C.y*0.30*sin(TAU*u)*on*smoothstep(0.3,1.0,q);
   return P;
@@ -378,7 +378,7 @@ void main(){
   // costura entre corrientes: fina, clara por un lado y oscura por el otro
   float an=sqrt(1.9e-4+fw*fw*0.6),kf=0.0138/an;
   float cost=exp(-dB*dB/(an*an))*kf;
-  c=mix(c,uChorro,cost*0.30*smoothstep(-an*0.4,an*0.4,dB));c*=1.0-0.32*kf*exp(-pow((dB+0.012)/an,2.0));
+  c=mix(c,uChorro,cost*0.30*smoothstep(-an*0.4,an*0.4,dB));c*=1.0-0.32*kf*exp(-pow(abs((dB+0.012)/an),2.0));
   // hebras claras: solo donde la veta se afila
   float heb=smoothstep(0.80,0.98,vn1(P.y*61.0+w.x*1.5+B.y))*(1.0-smoothstep(0.25,0.7,fw*61.0));
   c=mix(c,mix(cB,uChorro,0.5),heb*0.45*B.w);
@@ -501,7 +501,7 @@ void main(){vec3 up=aD(position.x,position.y+position.z*uTime);float f=abs(fract
             fragmentShader: /* glsl */`
 uniform float uTime;uniform vec3 uCivCol;varying float vU;varying float vK;
 void main(){float a=fract(vU*0.5-uTime*0.11),b=fract(-vU*0.5-uTime*0.09+0.3);
-  float k=0.16+0.9*exp(-pow((a-0.5)*16.0,2.0))+0.7*exp(-pow((b-0.5)*18.0,2.0));gl_FragColor=vec4(uCivCol*k*vK,1.0);
+  float k=0.16+0.9*exp(-pow(abs((a-0.5)*16.0),2.0))+0.7*exp(-pow(abs((b-0.5)*18.0),2.0));gl_FragColor=vec4(uCivCol*k*vK,1.0);
   #include <colorspace_fragment>
 }`,
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -547,7 +547,7 @@ uniform vec3 uCivCol;varying vec3 vQ;varying float vK;
 void main(){
   float x=vQ.x,y=vQ.y;vec3 c;
   if(vQ.z<0.5){
-    float nuc=exp(-x*x*60.0)*(1.0-y)*(1.0-y)*1.5+exp(-x*x*7.0)*pow(1.0-y,3.0)*0.35;
+    float nuc=exp(-x*x*60.0)*(1.0-y)*(1.0-y)*1.5+exp(-x*x*7.0)*pow(max(1.0-y,0.0),3.0)*0.35;
     float base=exp(-(x*x*9.0+y*y*160.0))*2.2;
     c=mix(uCivCol,vec3(1.0),0.35*exp(-x*x*40.0))*(nuc+base);
   }else c=uCivCol*exp(-x*x*4.5)*(1.0-y)*(1.0-y)*0.42*smoothstep(1.0,0.75,abs(x));
@@ -574,7 +574,7 @@ void main(){
   float junta=smoothstep(0.03,0.0,abs(fract(vP.x*16.0)-0.5));
   vec3 c=vec3(0.13,0.125,0.16)*(d*uLightColor+0.06)*(1.0-0.5*junta)+uCivCol*ve*0.9;
   float bor=smoothstep(0.42,0.5,max(abs(vP.y)/vS.y,abs(vP.z)/vS.z));
-  c+=uLuz*bor*(0.07+1.0*exp(-pow((fract(vP.x*0.9-uTime*0.06)-0.5)*7.0,2.0)));
+  c+=uLuz*bor*(0.07+1.0*exp(-pow(abs((fract(vP.x*0.9-uTime*0.06)-0.5)*7.0),2.0)));
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`,

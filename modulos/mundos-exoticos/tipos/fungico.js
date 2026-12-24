@@ -58,7 +58,7 @@ export default {
     const desc = [
       'Bajo un cielo de color uva, {nombre} late despacio: una red de micelio del tamaño de un continente que se enciende como una ciudad cuando cae la noche.',
       'Las setas de {lugar} son tan altas que tienen clima propio: llueve debajo del sombrero y hace sol encima.',
-      'Cada noche {nombre} brilla en tonos que no salen en ninguna caja de rotuladores. Los científicos de a bordo dicen «bioluminiscencia»; los niños, que el planeta sueña en voz alta.',
+      'Cada noche {nombre} brilla en tonos que no salen en ninguna caja de rotuladores. El ordenador de a bordo dice «bioluminiscencia»; Tuerca, que el planeta sueña en voz alta.',
       'Un mundo húmedo y silencioso donde todo está conectado por hilos: si pisas una seta en {lugar}, otra estornuda en las antípodas.',
       'Desde órbita parece un plano de metro dibujado con tiza luminosa: las líneas de micelio unen anillos de hadas como si fueran estaciones.',
       'El suelo de {nombre} es blando como una alfombra de terciopelo y cruje un poco al pisarlo, como las páginas de un libro viejo.',

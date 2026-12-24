@@ -115,7 +115,7 @@ export default {
       '{nombre} respira. Una vez cada pocos segundos el horizonte sube un palmo y vuelve a bajar, como un gato dormido al sol.',
       'No es que haya vida en {nombre}: es que {nombre} está vivo, y te ha visto llegar.',
       'La piel de {nombre} es suave como la de un melocotón y sigue tibia toda la noche. En {lugar} se oye un corazón del tamaño de una montaña, despacito.',
-      'Cuando la nave pasa por delante, la pupila se ensancha. El ordenador de a bordo lo llama «fototropismo»; la tripulación, «caerle bien a alguien».',
+      'Cuando la nave pasa por delante, la pupila se ensancha. El ordenador de a bordo lo llama «fototropismo»; Tuerca, «caerle bien a alguien».',
       'En {lugar} hay pecas luminosas que se encienden cuando el planeta está contento. Casi siempre están encendidas.',
       'Los mapas de {nombre} incluyen una cordillera de pestañas, dos mofletes y una nota al margen: «por favor, limpiarse los pies antes de aterrizar».',
       'Los geólogos se rindieron pronto con {nombre} y mandaron a un pediatra, a un filósofo y a alguien que sabe silbar.',
@@ -165,7 +165,7 @@ export default {
           'Dicen que si le cuentas un secreto en {lugar}, el planeta lo guarda; y que si es gracioso, esa noche hay un temblor muy pequeño, de risa contenida.',
           'Cuenta la bitácora que una vez estornudó, y que por eso hay una piedra en órbita donde antes no había ninguna.',
           'Hay quien le ha echado un concurso de miradas a {nombre}. El récord está en once horas; ganó el planeta, y luego pidió la revancha con un parpadeo.',
-          'La tripulación le proyectó una película en la niebla de {lugar}. Solo parpadeó en los créditos.',
+          'Alguien le proyectó una película en la niebla de {lugar}. Solo parpadeó en los créditos.',
           'En {lugar} alguien dejó abierto un libro del tamaño de un campo de fútbol; cada mañana aparece una página más adelante.',
         ],
         civFrases: [
@@ -362,10 +362,10 @@ export default {
         float pelusa = 0.8 + 0.4 * snoise(n * 60.0) * mxDetalle(n, 60.0);
         vec3 col = alb * (d0 * 0.60 + d1 * d1 * 0.40) * ao * uLightColor * 1.22;
         col += uSub * mix(vec3(1.0), alb, 0.5) * max(d2 * d2 - d0 * 0.85, 0.0) * 0.50 * ao * uLightColor;    // luz bajo la piel
-        float borde = pow(1.0 - nv, 2.6);
+        float borde = pow(max(1.0 - nv,0.0), 2.6);
         col += mix(alb, vec3(1.0), 0.35) * borde * d1 * 0.36 * pelusa * ao * uLightColor;                    // pelusa de melocotón
         float detras = pow(max(dot(-V, L), 0.0), 3.0);
-        col += uSub * (pow(1.0 - nv, 2.2) * smoothstep(-0.7, 0.05, ndg) * (1.0 - smoothstep(0.1, 0.75, ndg)) * 0.5 + pow(1.0 - nv, 1.7) * detras * smoothstep(-0.9, -0.1, ndg) * 1.5) * uLightColor;
+        col += uSub * (pow(max(1.0 - nv,0.0), 2.2) * smoothstep(-0.7, 0.05, ndg) * (1.0 - smoothstep(0.1, 0.75, ndg)) * 0.5 + pow(max(1.0 - nv,0.0), 1.7) * detras * smoothstep(-0.9, -0.1, ndg) * 1.5) * uLightColor;
         vec3 H = normalize(L + V);
         col += uLightColor * pow(max(dot(N, H), 0.0), 18.0) * 0.07 * smoothstep(0.0, 0.2, ndl) * ao;
         col += alb * vec3(0.026, 0.021, 0.044) * ao;
@@ -486,7 +486,7 @@ export default {
           float cs = cos(ps), sn = sin(ps), gy = mix(K.z, K.y, smoothstep(-0.3, 0.3, sn));
           float ga = 1.0 / sqrt(cs * cs / (K.x * K.x) + sn * sn / (gy * gy));
           float ai = atan(b * sin(ga), d + b * cos(ga));
-          float al = ai + (K.w - ai) * pow(w, 1.3);
+          float al = ai + (K.w - ai) * pow(max(w,0.0), 1.3);
           float sa = sin(al), ca = cos(al);
           float R = d * ca + sqrt(max(b * b - d * d * sa * sa, 0.0));
           float k = uSuave[i].x, h = max(k - abs(R - 1.0), 0.0) / k;
@@ -517,7 +517,7 @@ export default {
         float bo = sg > 0.0 ? b.x : b.y, fin = sg * 1.5;
         float an = min(t / 0.24, 1.0) * 1.5707963, u = max(t - 0.24, 0.0) / 0.76;
         float fi = bo + sg * GR * 0.85 * (1.0 - cos(an));
-        fi += (fin - fi) * pow(u, 1.35);
+        fi += (fin - fi) * pow(max(u,0.0), 1.35);
         float r = 0.985 + (GR + 0.015) * sin(an), db = abs(fi - bo);
         r += (sg > 0.0 ? 0.028 : 0.006) * exp(-(db - 0.34) * (db - 0.34) / 0.05);
         float yz = sqrt(max(1.0 - x * x, 0.0));
@@ -544,7 +544,7 @@ export default {
           #ifdef SUENO
             for (int k = 0; k < 3; k++) {
               float f = float(k) * 2.1 + float(i) * 1.3; vec3 c = normalize(vec3(sin(uTime * 0.21 + f) * 0.7, 0.22 + 0.42 * sin(uTime * 0.27 + f * 1.7), 1.0));
-              float e = max(dot(normalize(p), c), 0.0); sue += pow(e, 46.0) * (0.55 + 0.45 * sin(uTime * 0.5 + f * 3.0));
+              float e = max(dot(normalize(p), c), 0.0); sue += pow(max(e,0.0), 46.0) * (0.55 + 0.45 * sin(uTime * 0.5 + f * 3.0));
             }
           #endif
           float ab = clamp((O.z + O.w) * 0.8, 0.0, 1.0);
@@ -650,7 +650,7 @@ export default {
             float b2 = smoothstep(0.066, 0.046, length(nv - vec2(-hx * 0.62, -0.27)));
             float b3 = smoothstep(0.034, 0.020, length(nv - vec2(hx * 1.55, 0.06)));
             col += mix(mix(vec3(1.0), uLightColor, 0.6), mix(uGlowA, vec3(1.0), 0.5), noche) * (b1 * (0.70 + 0.9 * nv.y) + b2 * 0.42 + b3 * 0.34) * vs * mix(1.0, 0.48, noche);
-            float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+            float fr = pow(max(1.0 - clamp(dot(N, V), 0.0, 1.0),0.0), 4.0);
             col += mix(uGlowA, vec3(1.0), 0.4) * fr * (0.05 + 0.35 * dia * uLightColor) * vs;
             col += (uLightColor * (0.1 + 0.6 * sol) + vI1 * 0.3 * noche) * gau((dl - 0.055) / 0.020) * 0.55 * smoothstep(1.0, 0.75, abs(o.x) / vFo.x);
             gl_FragColor = vec4(col, 1.0);
@@ -742,8 +742,8 @@ export default {
         vec3 alb = mix(mix(uP1, uP0, 0.25), mix(uSub, uP2, 0.35), clamp(smoothstep(0.1, 0.9, vT) * vTo.y + max(vTo.y - 1.0, 0.0), 0.0, 1.0));
         float d = max((ndl + 0.5) / 1.5, 0.0);
         vec3 col = alb * (d * d * 0.85 + 0.22) * uLightColor * (0.12 + 0.88 * sr) + alb * vec3(0.026, 0.021, 0.044);
-        col += mix(uSub, alb, 0.4) * pow(1.0 - nv, 2.0) * 0.42 * sr * uLightColor;                          // se transparenta por el borde
-        col += uSub * pow(max(dot(-V, L), 0.0), 3.0) * pow(1.0 - nv, 1.2) * 0.9 * uLightColor;
+        col += mix(uSub, alb, 0.4) * pow(abs(1.0 - nv), 2.0) * 0.42 * sr * uLightColor;                          // se transparenta por el borde
+        col += uSub * pow(max(dot(-V, L), 0.0), 3.0) * pow(max(1.0 - nv,0.0), 1.2) * 0.9 * uLightColor;
         float pu = 0.75 + 0.25 * sin(uTime * 0.8 + vRaiz.x * 9.0 + vRaiz.y * 7.0);
         col += g * smoothstep(PUNTA, 1.0, vT) * (0.22 + 1.15 * (1.0 - sr)) * pu * LUZ;
         gl_FragColor = vec4(col, 1.0);
@@ -822,7 +822,7 @@ export default {
       uniform vec3 uCivColor; varying vec2 vA;
       void main(){
         float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
-        float a = smoothstep(0.42, 0.16, d) * 1.5 + pow(1.0 - d, 2.4) * 0.55;
+        float a = smoothstep(0.42, 0.16, d) * 1.5 + pow(max(1.0 - d,0.0), 2.4) * 0.55;
         gl_FragColor = vec4(mix(uCivColor, vec3(1.0, 0.95, 0.85), smoothstep(0.35, 0.0, d) * 0.5) * a * vA.x, 1.0);
         #include <colorspace_fragment>
       }`;
@@ -988,7 +988,7 @@ export default {
             void main(){
               vec2 q = vUv * 2.0 - 1.0; float r = length(q); if (uHecho < 1.0) discard;
               float ban = smoothstep(0.10, 0.0, abs(q.x + q.y * 0.55 + 0.30)) * 0.5 + smoothstep(0.035, 0.0, abs(q.x + q.y * 0.55 + 0.08)) * 0.35;
-              vec3 col = uLightColor * ban * 0.10 * smoothstep(1.0, 0.8, r) + mix(uGlowB, vec3(1.0), 0.5) * pow(r, 6.0) * 0.16;
+              vec3 col = uLightColor * ban * 0.10 * smoothstep(1.0, 0.8, r) + mix(uGlowB, vec3(1.0), 0.5) * pow(max(r,0.0), 6.0) * 0.16;
               gl_FragColor = vec4(col, 1.0);
               #include <colorspace_fragment>
             }` });

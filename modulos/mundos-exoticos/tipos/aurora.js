@@ -313,7 +313,7 @@ void main(){
   vec3 w=deforma(p);
   float h=fbm(p+w*0.4,OCT);
   float tierra=smoothstep(uMar-0.012,uMar+0.018,h);
-  float costa=exp(-pow((h-uMar)/0.05,2.0));
+  float costa=exp(-pow(abs((h-uMar)/0.05),2.0));
   // banquisa: placas con grietas; cada placa está o no según la latitud y el ruido
   vec3 v=voronoi(n*uPlaca+w*0.55+uSeed);
   float bd=v.y-v.x;
@@ -379,7 +379,7 @@ void main(){
   c+=alb*uC2*smoothstep(-0.2,0.6,ndl0)*0.10*uLightColor;
   vec3 H=normalize(L+V);
   float nh=max(dot(mix(N,Nw,0.75),H),0.0);
-  c+=uLightColor*(pow(nh,360.0)*0.9+pow(nh,60.0)*0.07)*brillante*step(0.0,ndl0);
+  c+=uLightColor*(pow(max(nh,0.0),360.0)*0.9+pow(max(nh,0.0),60.0)*0.07)*brillante*step(0.0,ndl0);
 
   // la aurora ilumina el suelo (de noche es casi la única luz) y se cuela por las grietas del hielo
   float dia=smoothstep(-0.12,0.35,ndl0);
@@ -390,14 +390,14 @@ void main(){
   c+=(la*0.5+mix(uR1,uR2,0.5)*(0.10+0.10*w.y))*rendija*(0.9-0.75*dia);
   c+=mix(uR2,uR1,0.3)*aura*0.035*(1.0-dia);
   c+=alb*uR2*0.03*(1.0-dia);
-  float fr=pow(1.0-mu,3.0);
+  float fr=pow(max(1.0-mu,0.0),3.0);
   c+=uR2*fr*(0.04+0.08*dia)*0.6;
 
   // pueblos de costa y de grieta, faroles y las carreteras que rodean cada corona
   if(uCiv>0.5){
     float noche=nightTerm(Nw,L);
     float reg=smoothstep(0.74-uCiv*0.075,0.86-uCiv*0.07,snoise(n*2.3+uSeed*0.3)*0.5+0.5);
-    float franja=max(exp(-pow((h-uMar-0.03)/0.045,2.0))*(1.0-0.6*uLineas),aura*0.8);
+    float franja=max(exp(-pow(abs((h-uMar-0.03)/0.045),2.0))*(1.0-0.6*uLineas),aura*0.8);
     vec3 vc=voronoi(n*46.0+uSeed*2.0);
     float dc=mxDetalle(n,46.0);
     float puntos=mix(0.13,smoothstep(0.34,0.06,vc.x)*step(0.62-uCiv*0.09,vc.z),dc);
@@ -551,7 +551,7 @@ void main(){
   vec3 a=position.z<0.5?uN:uS;
   vec3 e1=normalize(cross(vec3(0.31,0.0,0.95),a)),e2=cross(a,e1);
   float q=fract(aR.x+uTime*aR.y);
-  float r=mix(2.35,1.03,1.0-pow(1.0-q,1.7));
+  float r=mix(2.35,1.03,1.0-pow(max(1.0-q,0.0),1.7));
   float st=min(sqrt(r)*sin(position.y),0.99),ct=sqrt(1.0-st*st);
   float ph=position.x+0.15*sin(uTime*0.2+position.x*5.0);
   vec4 mv=modelViewMatrix*vec4((a*ct+(e1*cos(ph)+e2*sin(ph))*st)*r,1.0);
@@ -627,7 +627,7 @@ void main(){
   float cu=smoothstep(0.10+w,0.05,abs(fract(x)-0.5))*(1.0-smoothstep(0.35,0.9,w))+0.25*smoothstep(0.35,0.9,w);
   float id=floor(x);
   float pul=pow(0.5+0.5*sin(uTime*(0.7+0.35*fract(id*0.618))+id*2.1+vF*20.0),6.0);
-  float sube=exp(-pow((fract(uTime*0.12+fract(id*0.37)+vF)-vUv.y)*7.0,2.0));
+  float sube=exp(-pow(abs((fract(uTime*0.12+fract(id*0.37)+vF)-vUv.y)*7.0),2.0));
   vec3 c=mix(uA,uB,vUv.y)*(cu*(0.55+1.1*pul+1.4*sube)+0.05);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
@@ -669,7 +669,7 @@ void main(){
   float d=max(dot(normalize(vN),normalize(uLightDir)),0.0);
   float s=vUv.x*48.0;float vent=step(0.55,fract(s))*step(0.3,fract(vUv.y*4.0));
   vec3 c=vec3(0.30,0.26,0.34)*(d*uLightColor*0.8+0.06)+uCivCol*vent*0.9;
-  c+=uLuz*exp(-pow((fract(vUv.x*3.0-uTime*0.04)-0.5)*9.0,2.0))*1.3;
+  c+=uLuz*exp(-pow(abs((fract(vUv.x*3.0-uTime*0.04)-0.5)*9.0),2.0))*1.3;
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`,
@@ -679,7 +679,7 @@ void main(){
           vertexShader: /* glsl */`attribute float aS;varying float vY;varying float vS;void main(){vY=uv.y;vS=aS;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
           fragmentShader: /* glsl */`
 uniform float uTime;uniform vec3 uA;uniform vec3 uB;varying float vY;varying float vS;
-void main(){float p=exp(-pow((fract(uTime*0.09+vS*7.13)-vY)*6.0,2.0));vec3 c=mix(uA,uB,vY)*(0.16+0.9*p);gl_FragColor=vec4(c,1.0);
+void main(){float p=exp(-pow(abs((fract(uTime*0.09+vS*7.13)-vY)*6.0),2.0));vec3 c=mix(uA,uB,vY)*(0.16+0.9*p);gl_FragColor=vec4(c,1.0);
 #include <colorspace_fragment>
 }`,
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

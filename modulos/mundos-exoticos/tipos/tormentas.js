@@ -147,7 +147,7 @@ export default {
         ],
         lugares: ['el Ojo Quieto', 'la Pared del Huracán', 'los Yunques de Plata', 'el Mar de Granizo', 'la Espiral de Medianoche', 'el Pasillo de los Truenos', 'las Torres Pararrayos'],
         leyendas: [
-          'En {lugar} cae un rayo cada noche en el mismo sitio y a la misma hora; la tripulación ha empezado a ponerle la mesa.',
+          'En {lugar} cae un rayo cada noche en el mismo sitio y a la misma hora; en el pueblo de al lado han empezado a ponerle la mesa.',
           'Dicen que en el centro de {lugar} hay un faro que nadie construyó, y que los relámpagos lo encienden por turnos.',
           'Una partida de cartas se juega en {lugar} desde hace mil años; el trueno marca el final de cada turno y nadie se atreve a hacer trampas.',
           'Los pilotos aseguran que, si sobrevuelas {lugar} con la radio encendida, los truenos llevan el compás de tu canción favorita.',
@@ -368,7 +368,7 @@ void main(){
   float term=exp(-ndl0*ndl0/0.02);
   col+=uHaze*term*0.12*hi*uLightColor;
   col+=alb*0.012;
-  float fr=pow(1.0-mu,3.0);
+  float fr=pow(max(1.0-mu,0.0),3.0);
   col+=uHaze*fr*smoothstep(-0.25,0.6,ndl0)*uLightColor*0.3;
   float night=nightTerm(Nw,L);
 

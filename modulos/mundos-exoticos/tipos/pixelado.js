@@ -492,7 +492,7 @@ const PX_AURORA_FRAG = /* glsl */`
 uniform vec3 uLightDir;uniform float uTime;uniform vec3 uA;uniform vec3 uB;varying vec3 vA;varying vec3 vRad;
 float pxh(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 void main(){
-  float fr=floor(uTime*5.0);vec2 g=vec2(floor(vA.x),floor(vA.y*7.0));
+  float fr=floor(uTime*5.0);vec2 g=vec2(floor(vA.x),clamp(floor(vA.y*7.0),0.0,6.0));
   float on=0.5+0.5*sin(g.x*0.35+fr*0.16)*sin(g.x*0.13-fr*0.09);
   float k=on*(1.0-(g.y+0.5)/7.0);k=floor(k*4.0+0.5*pxh(vec3(g,fr)))/4.0*step(0.12,on);
   float noche=1.0-smoothstep(-0.15,0.3,dot(normalize(vRad),normalize(uLightDir)));
