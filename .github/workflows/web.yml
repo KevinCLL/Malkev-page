@@ -42,7 +42,7 @@ jobs:
           comprobar /bitacora/proyecto-arca-trasfondo 200
           comprobar /bitacora/no-existe 404
           comprobar /blog/2026/05/25/proyecto-arca-trasfondo/ 301
-          comprobar /modulos/nave-3d/index.html 200
+          comprobar /modulos/nave-unificada/index.html 200
           comprobar /modulos/../package.json 404
           comprobar /assets/img/Malkevnia.png 200
           comprobar /feed.xml 200

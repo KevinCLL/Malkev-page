@@ -25,35 +25,37 @@ docker compose exec web node scripts/seed.mjs   # carga la bitácora en la BDD
 
 ## Salas y rutas
 
-Cada sala monta, por orden: la **nave unificada** abierta en esa sala (cuando exista
-`modulos/nave-unificada/`), o su **módulo suelto**, o un marcador "Sala en obras".
+Casi todas las salas son sitios de la **nave unificada** (`modulos/nave-unificada/`): su página
+la abre a pantalla completa, directamente en esa sala. Lo que aún no está dentro de la nave se
+monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "Sala en obras".
 
-| Ruta | Sala | En la nave unificada | Módulo suelto (carpeta · página) |
-| --- | --- | --- | --- |
-| `/` | Puente de mando (portada) | | página Astro |
-| `/nave` | Paseo por la nave en 3D | inicio | `nave-3d` · `index.html` |
-| `/bitacora`, `/bitacora/<slug>` | Bitácora del capitán | | páginas Astro (API del catálogo, PostgreSQL o `bitacora/posts.json`) |
-| `/sala-de-juegos` | Las Kallax con los juegos de mesa | `#sala=juegos` | `kallax-3d` · `index.html` |
-| `/sala-recreativa` | Máquinas recreativas | `#sala=recreativa` | — (solo dentro de la nave) |
-| `/sala-de-proyeccion` | Filmoteca | `#sala=proyeccion` | `sala-cine` · `index.html` |
-| `/biblioteca` | Libros y manga | `#sala=biblioteca` | `libreria-3d` · `index.html` |
-| `/ordenador` | Ordenador de a bordo | `#sala=ordenador` | `ordenador-abordo` · `ordenador-de-a-bordo.html` (sin nada, terminal Vue mínima) |
-| `/plano` | Plano de la nave | `#plano` | `mapa-nave` · `demo.html` |
-| `/rumbo` | El universo de La Malkevnia | `#modo=universo` | `universo-3d` · `index.html` |
-| `/vuelo-libre` | Pilotar la nave | `#modo=vuelo` | `vuelo-libre` · `index.html` |
-| `/planetas` | Planetas procedurales | | `planetas-procedurales` · `demo.html` |
-| `/museos` | Museos de los hobbies | | `planetas-hobby` · `index.html` |
-| `/sala-de-maquinas` | Rendimiento y diagnóstico | `#sala=maquinas` | `rendimiento` · `demo/index.html` |
-| `/consola` | Panel de administración (`/admin` del catálogo) | | — |
+| Ruta | Sala | Qué se monta |
+| --- | --- | --- |
+| `/` | Puente de mando (portada) | página Astro |
+| `/nave` | Paseo por la nave en 3D | nave, desde el puente |
+| `/bitacora`, `/bitacora/<slug>` | Bitácora del capitán | páginas Astro (API del catálogo, PostgreSQL o `bitacora/posts.json`) |
+| `/sala-de-juegos` | Las Kallax con los juegos de mesa | nave `#sala=juegos` |
+| `/sala-recreativa` | Máquinas recreativas | nave `#sala=recreativa` |
+| `/sala-de-proyeccion` | Filmoteca | nave `#sala=proyeccion` |
+| `/biblioteca` | Libros y manga | nave `#sala=biblioteca` |
+| `/ordenador` | Ordenador de a bordo | nave `#sala=ordenador` (sin nave, una terminal Vue mínima) |
+| `/camarote` | Camarote del capitán | nave `#sala=camarote` |
+| `/plano` | Plano de la nave | nave `#plano` |
+| `/rumbo` | El universo de La Malkevnia | nave `#modo=universo` |
+| `/vuelo-libre` | Pilotar la nave | nave `#modo=vuelo` |
+| `/cartografia` | Otros sistemas estelares | nave `#modo=sistema` |
+| `/planetas` | Planetas procedurales | módulo `planetas-procedurales` · `demo.html` |
+| `/museos` | Museos de los hobbies | módulo `planetas-hobby` · `index.html` |
+| `/sala-de-maquinas` | Reactor y soporte vital | nave `#sala=maquinas` |
+| `/esclusa` | Compuerta al exterior | nave `#sala=esclusa` |
+| `/consola` | Panel de administración (`/admin` del catálogo) | — |
 
-Con la nave unificada, un fragmento en la URL de la web pasa tal cual a la nave
-(`/nave#museo=thalassa`), y cuando el visitante camina a otra sala la nave avisa por
-`postMessage` (`{ fuente: 'malkevnia', evento: 'room', detalle: { id } }`) y la URL y el
-título de la web cambian a esa sala. Si un módulo navega a una página de la web, esa
-página sale del iframe; para incrustarla a propósito, añade `?embebido` a su URL.
-
-Los módulos que solo son librerías (`audio-nave`, `controles-moviles`, `multijugador`,
-`civilizaciones`, `sistemas-estelares`) no tienen sala propia: los usan la nave y el universo.
+Un fragmento en la URL de la web pasa tal cual a la nave (`/nave#museo=thalassa`). La nave avisa
+por `postMessage` de por dónde va el visitante (`{ fuente: 'malkevnia', evento, detalle }`, con los
+eventos `room` y `mode`) y la URL y el título de la web le siguen: al recargar o compartir la
+dirección se abre en el mismo sitio. Los sitios sin ruta propia quedan como `/nave#sala=pasillo` o
+`/nave#museo=thalassa`. Si un módulo navega a una página de la web, esa página sale del iframe;
+para incrustarla a propósito, añade `?embebido` a su URL.
 
 El registro está en [`src/lib/salas.ts`](src/lib/salas.ts) (sin dependencias, se puede
 importar desde las pruebas). Cada ruta tiene su página en `src/pages/<ruta>.astro`.
@@ -63,26 +65,24 @@ Rutas extra: `/feed.xml` (RSS), `/sitemap.xml`, `/api/salud` (salud para Docker:
 
 ## Módulos
 
-Los demás hilos del proyecto construyen cada sala como un **módulo**: una carpeta
-`/mnt/project-files/modulos/<nombre>/` con su página de entrada y sus ficheros, sin
-build. Para traerlos:
+Los demás hilos del proyecto construyen cada pieza en 3D como un **módulo**: una carpeta
+`/mnt/project-files/modulos/<nombre>/` con su página y sus ficheros, sin build. El hilo "Unificar
+todos los módulos en la nave" los junta en `nave-unificada`. Para traer la última versión:
 
 ```bash
-npm run modulos:sync     # espejo de /mnt/project-files/modulos/*, nave-3d y universo-3d en web/modulos/
+npm run modulos:sync     # /mnt/project-files/modulos → web/modulos
 ```
 
-La copia deja fuera capturas de pantalla y scripts de generación (`.py`, `.rb`).
+Copia solo lo que piden las salas del registro (la nave unificada y los módulos sueltos) y las
+entradas de `bitacora/posts.json`, que leen las páginas Astro. Quita lo que ya no usa ninguna sala
+y deja fuera capturas, pruebas y scripts de generación.
 
-> **Ojo con el tamaño del repo.** Cada sincronización entra en el historial de git, y
-> algunos módulos traen datos binarios grandes (la filmoteca de `sala-cine` son ~26 MB de
-> `.bin` que se regeneran enteros). Sincroniza cuando haga falta, no en cada cambio, y
-> fusiona este trabajo en `master` con **squash** para que solo quede la última copia. Se sirven en
-`/modulos/<nombre>/…` con ETag (el navegador revalida y recibe 304 si no han cambiado).
-La carpeta y la página de cada sala están en `src/lib/salas.ts` (`modulo` y `entrada`):
-léelas del README de cada módulo. Las rutas relativas entre módulos que asumen la
-estructura de la carpeta del proyecto (`nave-3d/modulos/audio-nave/…`,
-`nave-3d/universo-3d/…`) se resuelven solas.
-Los módulos de solo datos (como `bitacora/posts.json`) los leen las páginas Astro.
+Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 304 si no han cambiado.
+
+> **Ojo con el tamaño del repo.** La nave son unos 38 MB, casi todo láminas de portadas, y cada
+> versión nueva de una lámina se queda en el historial de git. Sincroniza cuando haya algo que
+> enseñar, no en cada cambio, y fusiona este trabajo en `master` con **squash** para que solo quede
+> la última copia.
 
 ## Seguridad
 
