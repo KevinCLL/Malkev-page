@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [cruce, esperas, exoticos, negros-ahora]
+        parte: [nave, cruce]
     defaults:
       run:
         shell: bash

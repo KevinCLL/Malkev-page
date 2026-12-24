@@ -1,4 +1,4 @@
-// node nave.cjs consola|enlace|cruce: prueba en la nave unificada real (PUERTO=8932): consola del puente, abrir, recargar, Esc x2, volver, enlace profundo; con `cruce`, además, ida y vuelta por el agujero de gusano de Ítaca
+// node nave.cjs consola|enlace|cruce: prueba en la nave unificada real (PUERTO=8932): consola del puente, abrir, recargar, Esc x2, volver, enlace profundo; con `cruce`, además, dos agujeros de gusano seguidos desde Ítaca, y cuánto se para la página (SEG=3: cuánto se mira antes y después)
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const T3 = path.join(__dirname, 'node_modules/three');
 const modo = process.argv[2] || 'consola';
@@ -26,12 +26,17 @@ const modo = process.argv[2] || 'consola';
   await page.waitForSelector('.mkv-carto canvas', { timeout: 60000 }); await page.waitForTimeout(3000);
   console.log(T(), 'abierto', JSON.stringify(await page.evaluate(() => ({ seed: Malkevnia.sistemasEstelares.visor?.sistema?.spec.seed, modo: Malkevnia.modos?.actual, ev: __ev.filter((e) => e[0].startsWith('mode')), frames: Malkevnia.renderer.info.render.frame, botones: document.querySelectorAll('.mk-salir').length, exit: !document.querySelector('.mkv-carto [data-act="exit"]').hidden }))));
   if (modo === 'cruce') for (let k = 0; k < 2; k++) {
-    const r = await page.evaluate(async () => {
-      const v = Malkevnia.sistemasEstelares.visor, pausa = (n) => new Promise((r) => setTimeout(r, n)), t0 = performance.now(), de = v.sistema.spec.seed; while (v.root.classList.contains('saltando') || !v.sistema.time) await pausa(20); await pausa(1500);
+    const r = await page.evaluate(async (seg) => {
+      const v = Malkevnia.sistemasEstelares.visor, pausa = (n) => new Promise((r) => setTimeout(r, n)), de = v.sistema.spec.seed; while (v.root.classList.contains('saltando') || !v.sistema.time) await pausa(20); await pausa(seg * 1000);
+      // lo que la página pasa parada, y lo que se tarda entre una imagen y la siguiente
+      const paros = [], fotos = []; let vivo = true, ult = performance.now(), foto = ult; const c = new MessageChannel(); c.port1.onmessage = () => { const t = performance.now(); if (t - ult > 40) paros.push([ult, t - ult]); ult = t; if (vivo) c.port2.postMessage(0); }; c.port2.postMessage(0);
+      const raf = (t) => { if (t - foto > 60) fotos.push([foto, t - foto]); foto = t; if (vivo) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+      const lista = (l, a, b) => l.filter(([t, d]) => t + d > a && t < b).map(([t, d]) => `${Math.round(d)}@${Math.round(t - a)}`).join(' ') || 'nada', dice = (a, b) => `página parada: ${lista(paros, a, b)} · entre imágenes: ${lista(fotos, a, b)}`;
       const t1 = performance.now(); if (!v.cruzar()) return `${de} no tiene agujero de gusano`; while (v.sistema.spec.seed === de) { await pausa(5); if (performance.now() - t1 > 60000) return 'no llega'; }
       const t2 = performance.now(); while (v.root.classList.contains('velando')) { await pausa(5); if (performance.now() - t2 > 60000) return 'el velo no se quita'; }
-      return `de ${de} a ${v.sistema.spec.seed} (${v.sistema.spec.nombre}): cae ${Math.round(t2 - t1)} ms, el velo ${Math.round(performance.now() - t2)}`;
-    }); console.log(T(), 'cruce', r); await page.waitForTimeout(3000); await page.screenshot({ path: `nave-cruce-${k}.png`, timeout: 60000 }).catch(() => {});
+      const t3 = performance.now(); await pausa(seg * 1000); vivo = false;
+      return `de ${de} a ${v.sistema.spec.seed} (${v.sistema.spec.nombre})\n      cae ${Math.round(t2 - t1)} ms · ${dice(t1, t2)}\n      el velo, ${Math.round(t3 - t2)} · ${dice(t2, t3)}\n      después · ${dice(t3, t3 + seg * 1000)}`;
+    }, +(process.env.SEG || 3)); console.log(T(), 'cruce', r); if (process.env.FOTO !== '0') await page.screenshot({ path: `nave-cruce-${k}.png`, timeout: 60000 }).catch(() => {});
   }
   // Puede quedar trabajo de arranque de la nave: se mira hasta que lleve un segundo quieta
   let f1 = -1, f2 = await page.evaluate(() => Malkevnia.renderer.info.render.frame), v = 0;

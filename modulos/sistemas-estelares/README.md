@@ -156,7 +156,7 @@ Teclas: espacio pausa, N siguiente sistema, V vista general, Esc cierra lo que h
 - El movimiento sale de la marca de tiempo de cada fotograma, no de `performance.now()`: esa baila unos milisegundos y se nota como un temblor.
 - Si el equipo va justo, el visor quita primero el antialias, después baja la resolución (hasta la mitad) y por último apaga el bloom. Decide por el fotograma mediano de cada 1,6 s, así que un tirón suelto no cuenta, y vuelve a subir si después va sobrado.
 - Lo más caro: un agujero negro o una nebulosa a pantalla completa.
-- Para comparar: en una máquina Windows de cuatro hilos y sin tarjeta gráfica (24 de diciembre de 2026), entrar tarda entre 2 y 3 s, viajar entre 1 y 2, volver a un sistema ya visto 0,4 y salir de un agujero de gusano 0,3.
+- Para comparar: en una máquina Windows de cuatro hilos y sin tarjeta gráfica (24 de diciembre de 2026), entrar tarda entre 2 y 3 s, viajar entre 1 y 2, volver a un sistema ya visto 0,4 y salir de un agujero de gusano entre 0,3 y 0,9. Al cruzarlo, la página se para 0,2 s como mucho: es lo que cuesta montar el otro sistema, nada más pulsar.
 
 ### Trampas
 

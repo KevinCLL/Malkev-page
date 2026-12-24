@@ -4,7 +4,7 @@ Guiones de Playwright con Chromium. No viajan a la build de la nave (`construir.
 
 Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (la 0.160.0) y `modulos/sistemas-estelares`, `modulos/planetas-procedurales` y `modulos/mundos-exoticos` dentro (copias o enlaces). Servirla en el puerto 8931 (`node servidor.cjs 8931`), y una copia de la build de la nave en el 8933 (`PUERTO=8933 node nave.cjs consola`).
 
-`test.html?nave=1` carga cada sistema como la nave, dentro del propio fotograma; sin eso, como la página suelta, un momento después. Los guiones que miden el cruce de un agujero de gusano ya lo llevan. Con `PUERTO=8932` delante, casi todos miran en otro puerto: sirve para comparar dos carpetas de trabajo.
+`test.html?nave=1` carga cada sistema como la nave, dentro del propio fotograma; sin eso, como la página suelta, un momento después. Los guiones que miden el cruce de un agujero de gusano ya lo llevan. Con `PUERTO=8932` delante, casi todos miran en otro puerto: sirve para comparar dos carpetas de trabajo. Con `PARALELO=1`, el navegador de aquí compila los sombreadores en segundo plano, como en Windows; sin eso, `isReady()` dice siempre que sí.
 
 | Guion | Qué comprueba |
 |---|---|
@@ -13,7 +13,7 @@ Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (l
 | `saltos.cjs` | Cuánto tarda cada salto, si se sueltan geometrías y texturas, saltos pisados y cierre a media carga. |
 | `cruza.cjs` | Cruzar el agujero de gusano, volver atrás y la hoja de destinos. |
 | `movil.cjs 390 780 mo gargantua` | Interfaz en el móvil (`844 390` para tumbado). |
-| `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
+| `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos, con lo que se para la página en cada uno. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
 | `lista.cjs 1280x760 1 L1` | Abre «Destinos», pulsa uno y mira cómo llega: si la estrella sigue detrás en las llegadas a contraluz y si se suelta al tocar. |
 | `monta.mjs s 1500` | Pide la ficha de todos los planetas de 1.500 sistemas con los mundos exóticos registrados y dice qué tipos fallan (unos segundos, sin navegador). |
 | `llegadas.cjs 1280 720 s 100` | Simula las llegadas sin pintarlas y dice en cuáles se cruza algo por delante o la cámara se mete en un cuerpo. Sin prefijo ni número, los veinte destinos. `SEG=40` alarga cada una y `EXO=1` registra los mundos exóticos. |
@@ -87,6 +87,7 @@ Lo anterior imita los tiempos, pero no enseña lo que hace Chrome por dentro. Pa
 |---|---|
 | `esperas`, `exoticos` | `espera.cjs`, alternando las dos versiones cuatro veces; la segunda, con los mundos exóticos. |
 | `cruce` | Entrar en Ítaca y cruzar su agujero de gusano, con `espera.cjs` y con `traza.cjs`, antes y ahora. |
+| `nave` | Lo mismo dentro de la nave entera (`nave.cjs cruce`): la construida, tal cual y con la cartografía de esta carpeta. |
 | `traza-ahora`, `traza-exo-ahora` | `traza.cjs`: qué tiene parado a cada hilo del navegador, con la hora desde que se levanta la cortina, y qué compila Direct3D y dónde. |
 | `perfil-ahora` | `espera.cjs` con el perfil de JavaScript de cada parón. |
 | `negros-ahora` | `pixeles.cjs` sin simular nada: los píxeles imposibles que salen de verdad. |
