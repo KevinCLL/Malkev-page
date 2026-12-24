@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sala de pruebas VR</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Sala de pruebas a pantalla completa: lienzo 3D con la tarjeta de embarque encima. Un único look oscuro de cabina. */
+:root{
+  --void:#07050f; --hull:#151026; --panel:rgba(18,12,36,.78); --line:rgba(170,140,255,.28);
+  --text:#e9e2ff; --muted:#a99cd6; --accent:#b59bff; --glow:#7fd6ff; --warn:#ff8fb1;
+  --f-display:"Orbitron","Exo 2",system-ui,sans-serif; --f-body:"Exo 2",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--text);font-family:var(--f-body)}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;pointer-events:none;z-index:5}
+#room{top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
+#room .eb,.eb{font:600 10px var(--f-mono);letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+#room .nm{font:700 16px var(--f-display);letter-spacing:.04em;margin-top:3px}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(233,226,255,.8);box-shadow:0 0 8px var(--accent)}
+#prompt{left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 16px;background:var(--panel);border:1px solid var(--accent);border-radius:999px;font:600 13px var(--f-mono);letter-spacing:.05em;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+#prompt kbd{display:inline-block;border:1px solid var(--accent);border-radius:4px;padding:0 6px;margin-right:8px;color:var(--glow);font:inherit}
+#help{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));font:400 11px var(--f-mono);color:var(--muted);letter-spacing:.03em;line-height:1.7;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-width:calc(100vw - 150px)}
+#help b{color:var(--text);font-weight:600}
+#vrBtn{pointer-events:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.btn{pointer-events:auto;font:700 13px var(--f-display);letter-spacing:.12em;color:var(--void);background:var(--accent);border:0;border-radius:999px;padding:13px 22px;cursor:pointer;box-shadow:0 0 22px rgba(181,155,255,.45);white-space:nowrap}
+.btn:hover{background:#cbbcff}
+.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
+.btn.ghost:hover{border-color:var(--accent);background:rgba(181,155,255,.1)}
+.btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+.screen{position:fixed;inset:0;z-index:20;overflow-y:auto;padding-block:max(24px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:radial-gradient(ellipse at 30% 30%,rgba(44,27,92,.72),rgba(7,5,15,.93) 72%);backdrop-filter:blur(9px);display:grid;place-items:start center}
+.card{width:100%;max-width:980px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;margin-block:auto}
+@media (max-width:820px){.card{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:16px;align-content:start;min-width:0}
+h1{font:700 clamp(30px,6vw,52px)/1.02 var(--f-display);letter-spacing:.05em;margin:0;text-wrap:balance;background:linear-gradient(180deg,#fff,#b9a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin:0;font-size:16px;line-height:1.55;color:var(--muted);max-width:60ch}
+.estado{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(18,12,36,.55);font:400 13px/1.5 var(--f-body);color:var(--text)}
+.estado i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%;background:var(--muted);box-shadow:0 0 10px currentColor}
+.estado[data-ok="si"] i{background:var(--glow);color:var(--glow)} .estado[data-ok="no"] i{background:var(--warn);color:var(--warn)}
+.estado b{font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.box{border:1px solid var(--line);border-radius:14px;background:rgba(18,12,36,.62);padding:16px;display:grid;gap:12px;min-width:0}
+.box h2{margin:0;font:700 13px var(--f-display);letter-spacing:.16em;text-transform:uppercase;color:var(--text)}
+.ajuste{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;align-items:center}
+.ajuste>span{font:500 13px var(--f-body);color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:600 11.5px var(--f-mono);letter-spacing:.03em;color:var(--text);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:999px;padding:7px 11px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:rgba(181,155,255,.24);border-color:var(--accent);color:#fff}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font:400 12.5px/1.45 var(--f-mono)}
+dt{color:var(--glow)} dd{margin:0;color:var(--text)}
+.nota{font:400 12px/1.5 var(--f-body);color:var(--muted);margin:0}
+#panel .pc{width:100%;max-width:560px;margin-block:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;display:grid;gap:14px}
+#panel h2{font:700 22px var(--f-display);letter-spacing:.04em;margin:0;text-wrap:balance}
+#panel p{margin:0;font-size:15.5px;line-height:1.6;color:var(--muted);white-space:pre-line;max-height:52vh;overflow:auto}
+#toast{left:50%;top:calc(18px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:9px 16px;background:var(--panel);border:1px solid var(--line);border-radius:999px;font:500 13px var(--f-mono);color:var(--text);white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+.touch #help,.touch #cross{display:none}
+@media (max-width:640px){#help{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<canvas id="c"></canvas>
+<div id="room" class="hud" hidden><div class="eb">Cubierta 0 · Holodeck</div><div class="nm">Sala de pruebas VR</div></div>
+<div id="cross" class="hud" hidden></div>
+<div id="prompt" class="hud" hidden></div>
+<div id="toast" class="hud" hidden></div>
+<div id="help" class="hud" hidden><b>WASD</b> andar · <b>Ratón</b> mirar · <b>Clic</b> usar lo que apuntas · <b>E</b> usar lo cercano · <b>Esc</b> menú</div>
+<button id="vrBtn" class="hud btn" hidden>MENÚ VR</button>
+
+<div id="start" class="screen">
+  <div class="card">
+    <div class="col">
+      <div class="eb">La Malkevnia · Módulo de realidad virtual</div>
+      <h1>SALA DE PRUEBAS VR</h1>
+      <p class="lead">Una cubierta holográfica para probar el modo de realidad virtual antes de llevarlo a la nave: andar con el stick o a saltos, girar por pasos, apuntar con el rayo, coger cosas y leer terminales, con la viñeta de confort y el modo sentado.</p>
+      <div class="estado" id="estado" data-ok=""><i></i><div id="estadoTxt">Buscando un casco de realidad virtual…</div></div>
+      <div class="row">
+        <button class="btn" id="bXR" disabled>ENTRAR EN VR</button>
+        <button class="btn ghost" id="bCarton">VISOR DE CARTÓN</button>
+        <button class="btn ghost" id="bEmu">PROBAR CON EL EMULADOR</button>
+        <button class="btn ghost" id="bPantalla">EXPLORAR EN PANTALLA</button>
+      </div>
+      <p class="nota" id="notaEmu">El emulador simula unas Meta Quest 3 con ratón y teclado: sirve para ver cómo se comporta todo sin gafas.</p>
+      <div class="box">
+        <h2>Controles en VR</h2>
+        <dl id="ctrls">
+          <dt>Stick izquierdo</dt><dd>Andar</dd>
+          <dt>Stick derecho</dt><dd>A los lados, girar · hacia delante, apuntar el salto y soltar</dd>
+          <dt>Gatillo</dt><dd>Usar lo que apuntas con el rayo (o lo que tienes cerca)</dd>
+          <dt>Rombo azul</dt><dd>Marca algo que se usa de cerca: apúntale y te lleva a su lado</dd>
+          <dt>Agarre</dt><dd>Coger y soltar objetos</dd>
+          <dt>A / X</dt><dd>Usar lo cercano, como la E de la nave · cerrar paneles</dd>
+          <dt>B / Y</dt><dd>Ajustes de confort y lista de sitios a los que ir</dd>
+          <dt>Con las manos</dt><dd>Pellizca para usar · mantén el pellizco apuntando al suelo para saltar · mírate la muñeca izquierda, como un reloj, para girar y abrir ajustes</dd>
+          <dt>Visor de cartón</dt><dd>Mira fijo para usar algo o para saltar a un punto del suelo · tocar la pantalla lo hace al momento</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="col">
+      <div class="box" id="ajustes">
+        <h2>Confort</h2>
+      </div>
+      <div class="box" id="ajustesCarton">
+        <h2>Visor de cartón</h2>
+        <p class="nota">Mete el móvil en un visor tipo Google Cardboard. Si ves doble, cambia la distancia entre lentes. Dentro, mira hacia tus pies para abrir los ajustes o salir.</p>
+      </div>
+      <p class="nota">Los ajustes se guardan en este navegador y también se cambian dentro de la realidad virtual con B / Y.</p>
+    </div>
+  </div>
+</div>
+
+<div id="panel" class="screen" hidden>
+  <div class="pc"><div class="eb" id="pEb">Terminal</div><h2 id="pTitle"></h2><p id="pText"></p><div class="row" id="pBtns"></div><div class="row"><button class="btn" id="pClose">CERRAR</button></div></div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { init, soporte, OPCIONES, ETIQUETAS, GRUPOS, esMovil } from './vr.js';
+
+const $ = id => document.getElementById(id);
+await Promise.race([Promise.all(['700 40px Orbitron', '400 30px "Exo 2"', '600 30px "JetBrains Mono"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+const TOUCH = esMovil();
+if (TOUCH) document.documentElement.classList.add('touch');
+
+/* ---------- Render ---------- */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.5 : 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05030c);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 2000);
+camera.rotation.order = 'YXZ';
+
+/* ---------- Plano de la sala (metros, convenciones de la nave) ---------- */
+const W = 12, D = 10, H = 3, EYE = 1.65, RAD = 0.28;
+const REACTOR = { x: 10.1, z: 6.7, r: 0.55 };
+const colliders = [];   // [x0, z0, x1, z1]
+const dentroRect = (x, z, [x0, z0, x1, z1], m) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m;
+const wall = (x, z) => x < 0.04 || x > W - 0.04 || z < 0.04 || z > D - 0.04 || Math.hypot(x - REACTOR.x, z - REACTOR.z) < REACTOR.r + 0.05;
+const collide = (x, z) => {
+  if (x < RAD || x > W - RAD || z < RAD || z > D - RAD) return true;
+  if (Math.hypot(x - REACTOR.x, z - REACTOR.z) < REACTOR.r + RAD) return true;
+  for (const c of colliders) {
+    const qx = Math.max(c[0], Math.min(x, c[2])), qz = Math.max(c[1], Math.min(z, c[3]));
+    if ((qx - x) ** 2 + (qz - z) ** 2 < RAD * RAD) return true;
+  }
+  return false;
+};
+
+/* ---------- Texturas procedurales ---------- */
+function tex(w, h, draw, rep = [1, 1]) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 8;
+  return t;
+}
+const suelo = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#2a2348'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#120d22'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+  g.fillStyle = 'rgba(255,255,255,.025)'; g.fillRect(8, 8, w / 2 - 12, h / 2 - 12); g.fillRect(w / 2 + 4, h / 2 + 4, w / 2 - 12, h / 2 - 12);
+}, [W / 1.5, D / 1.5]);
+const sueloEm = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#6b4fd8'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+  g.fillStyle = '#8a74ff'; for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }
+}, [W / 1.5, D / 1.5]);
+const pared = tex(256, 512, (g, w, h) => {
+  g.fillStyle = '#4a3f74'; g.fillRect(0, 0, w, h);
+  const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, 'rgba(255,255,255,.05)'); grd.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#221a3e'; g.lineWidth = 4; [[6, 6, w - 12, 150], [6, 166, w - 12, 210], [6, 386, w - 12, 120]].forEach(r => g.strokeRect(...r));
+  g.fillStyle = '#6a5ca0'; g.fillRect(16, 180, w - 32, 6);
+  g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(16, 196, w - 32, 150); g.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i < 6; i++) g.fillRect(34, 410 + i * 14, w - 68, 5);
+}, [W / 1.5, 1]);
+const paredEm = tex(256, 512, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4fd8'; g.fillRect(0, 378, w, 3); }, [W / 1.5, 1]);
+function cartel(w, h, draw) { const t = tex(w, h, draw); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); return t; }
+
+/* ---------- Sala ---------- */
+// reflejos: un entorno pequeño con las franjas de luz de la cubierta y el resplandor del ventanal
+{
+  const e = new THREE.Scene(), luzE = (c, i, w, h, x, y, z, ry = 0, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); e.add(m); };
+  e.add(new THREE.Mesh(new THREE.BoxGeometry(12, 6, 10), new THREE.MeshBasicMaterial({ color: 0x1b1434, side: THREE.BackSide })));
+  for (const z of [-2.5, 0, 2.5]) luzE(0xc9b6ff, 9, 10, .35, 0, 2.9, z, 0, Math.PI / 2);
+  luzE(0x5a7fd0, 1.6, 9, 2.4, 0, .4, -4.9); luzE(0x2a1f4c, 1, 12, 10, 0, -2.9, 0, 0, Math.PI / 2);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(e, .03).texture; pm.dispose();
+}
+const M = {
+  pared: new THREE.MeshStandardMaterial({ map: pared, emissiveMap: paredEm, emissive: 0xffffff, emissiveIntensity: .75, roughness: .62, metalness: .25 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0x8d82b8, roughness: .34, metalness: .75 }),
+  oscuro: new THREE.MeshStandardMaterial({ color: 0x3b3260, roughness: .46, metalness: .55 }),
+};
+const glow = (c, i = 1.4) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), toneMapped: false });
+const sueloMat = new THREE.MeshStandardMaterial({ map: suelo, emissiveMap: sueloEm, emissive: new THREE.Color(0xb59bff), emissiveIntensity: .42, roughness: .38, metalness: .35 });
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), sueloMat); fl.rotation.x = -Math.PI / 2; fl.position.set(W / 2, 0, D / 2); scene.add(fl);
+const techo = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#352c58'; g.fillRect(0, 0, w, h); g.strokeStyle = '#17112c'; g.lineWidth = 5; g.strokeRect(2, 2, w - 4, h - 4);
+  g.fillStyle = 'rgba(0,0,0,.22)'; for (let i = 0; i < 9; i++) g.fillRect(26, 34 + i * 22, w - 52, 9);
+}, [W / 1.5, D / 1.5]), roughness: .8, metalness: .15 })); techo.rotation.x = Math.PI / 2; techo.position.set(W / 2, H, D / 2); scene.add(techo);
+for (const z of [2.5, 5, 7.5]) { const s = new THREE.Mesh(new THREE.BoxGeometry(W - 2, .03, .12), glow(0xb59bff, 1.1)); s.position.set(W / 2, H - .02, z); scene.add(s); }
+function muro(w, h, x, y, z, ry, rep = w / 1.5) {
+  const m = M.pared.clone(); m.map = pared.clone(); m.map.repeat.set(rep, h / H); m.map.needsUpdate = true; m.emissiveMap = paredEm.clone(); m.emissiveMap.repeat.set(rep, h / H); m.emissiveMap.needsUpdate = true;
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; scene.add(p); return p;
+}
+// pared norte con ventanal (x 1,5–10,5, y 0,55–2,65)
+const VX0 = 1.5, VX1 = 10.5, VY0 = .55, VY1 = 2.65;
+muro(VX0, H, VX0 / 2, H / 2, 0, 0); muro(W - VX1, H, (W + VX1) / 2, H / 2, 0, 0);
+muro(VX1 - VX0, VY0, W / 2, VY0 / 2, 0, 0, 6); muro(VX1 - VX0, H - VY1, W / 2, (H + VY1) / 2, 0, 0, 6);
+muro(W, H, W / 2, H / 2, D, Math.PI); muro(D, H, 0, H / 2, D / 2, Math.PI / 2, D / 1.5); muro(D, H, W, H / 2, D / 2, -Math.PI / 2, D / 1.5);
+for (const [w, h, x, y] of [[VX1 - VX0, .06, W / 2, VY0], [VX1 - VX0, .06, W / 2, VY1], [.06, VY1 - VY0, VX0, (VY0 + VY1) / 2], [.06, VY1 - VY0, VX1, (VY0 + VY1) / 2], [.05, VY1 - VY0, W / 2, (VY0 + VY1) / 2]]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .08), glow(0x9b7bff, 1.2)); b.position.set(x, y, .02); scene.add(b);
+}
+const vidrio = new THREE.Mesh(new THREE.PlaneGeometry(VX1 - VX0, VY1 - VY0), new THREE.MeshBasicMaterial({ color: 0x7fd6ff, transparent: true, opacity: .045, depthWrite: false }));
+vidrio.position.set(W / 2, (VY0 + VY1) / 2, .01); scene.add(vidrio);
+// rótulo sobre el ventanal
+const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(4.2, .32), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, map: cartel(1024, 78, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.fillStyle = '#d8ccff'; g.font = '700 34px Orbitron, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '4px'; g.fillText('LA MALKEVNIA · CUBIERTA DE PRUEBAS VR', w / 2, h / 2 + 2, w - 24);
+}) }));
+rotulo.position.set(W / 2, 2.83, .03); scene.add(rotulo);
+
+/* ---------- Espacio exterior ---------- */
+{
+  const n = 2600, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection(); if (v.z > 0.2) v.z = -v.z;
+    v.multiplyScalar(700 + Math.random() * 200); pos.set([v.x + W / 2, v.y, v.z], i * 3);
+    c.setHSL(.68 + Math.random() * .12, .5, .7 + Math.random() * .3); col.set([c.r, c.g, c.b], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, toneMapped: false })));
+}
+{   // nebulosa tenue de fondo
+  const nb = tex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#04030a'; g.fillRect(0, 0, w, h); let s = 7; const az = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 46; i++) {
+      const x = az() * w, y = h * (.5 + (az() - .5) * (.3 + az() * .45)), r = 30 + az() * 130, c = [[96, 40, 190], [30, 60, 170], [150, 40, 150], [70, 40, 170]][Math.floor(x / w * 7) % 4], gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${c},.13)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; for (const o of [-w, 0, w]) { g.save(); g.translate(o, 0); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
+    }
+  });
+  const cielo = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 32), new THREE.MeshBasicMaterial({ map: nb, side: THREE.BackSide, toneMapped: false, depthWrite: false })); cielo.rotation.y = 2.1; cielo.renderOrder = -10; scene.add(cielo);
+}
+const planeta = new THREE.Mesh(new THREE.SphereGeometry(70, 96, 64), new THREE.ShaderMaterial({
+  uniforms: { t: { value: 0 }, sol: { value: new THREE.Vector3(.75, .35, .55).normalize() } },
+  vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform float t; uniform vec3 sol; varying vec3 vN; varying vec3 vP;
+    float h(float n){ return fract(sin(n) * 43758.5453); }
+    float ruido(vec3 x){ vec3 p = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f); float n = p.x + p.y * 57.0 + 113.0 * p.z;
+      return mix(mix(mix(h(n), h(n + 1.0), f.x), mix(h(n + 57.0), h(n + 58.0), f.x), f.y), mix(mix(h(n + 113.0), h(n + 114.0), f.x), mix(h(n + 170.0), h(n + 171.0), f.x), f.y), f.z); }
+    void main(){ vec3 p = normalize(vP); float lat = p.y * 6.0 + ruido(p * 4.0 + t * .02) * 1.6 + ruido(p * 13.0) * .35;
+      vec3 a = vec3(.42, .33, .78), b = vec3(.2, .62, .74), c = vec3(.86, .76, 1.0);
+      vec3 col = mix(a, b, .5 + .5 * sin(lat)); col = mix(col, c, smoothstep(.75, 1.0, sin(lat * 2.3 + 1.0)) * .35);
+      float luz = clamp(dot(vN, sol), 0.0, 1.0); col *= .08 + 1.1 * luz;
+      float borde = pow(1.0 - abs(dot(vN, vec3(0.0, 0.0, 1.0))), 3.0); col += vec3(.45, .4, 1.0) * borde * .35 * (.3 + luz);
+      gl_FragColor = vec4(col, 1.0); }`,
+}));
+planeta.position.set(W / 2 + 60, 55, -420); planeta.rotation.z = .35; scene.add(planeta);
+const anilloP = new THREE.Mesh(new THREE.RingGeometry(92, 128, 128), new THREE.MeshBasicMaterial({ color: 0xb59bff, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+anilloP.position.copy(planeta.position); anilloP.rotation.set(1.25, .2, .35); scene.add(anilloP);
+
+/* ---------- Luces ---------- */
+scene.add(new THREE.HemisphereLight(0xb9a9ff, 0x3a2c62, .85));
+const sol = new THREE.DirectionalLight(0xffe2c0, .55); sol.position.set(W / 2 + 4, 8, -10); sol.target.position.set(W / 2, 0, 5); scene.add(sol, sol.target);
+const lucesTecho = [[3.2, 5.2], [8.8, 5.2]].map(([x, z]) => { const l = new THREE.PointLight(0xc4b0ff, 8, 0, 1.6); l.position.set(x, H - .35, z); scene.add(l); return l; });
+const COLORES_LUZ = [[0xb59bff, 'lavanda'], [0xffb36b, 'ámbar'], [0x7fd6ff, 'cian']];
+let luzActual = 0;
+function ponerLuz(i) {
+  luzActual = i; const c = new THREE.Color(COLORES_LUZ[i][0]);
+  for (const l of lucesTecho) l.color.copy(c);
+  sueloMat.emissive.copy(c);
+  aviso(`Luz ${COLORES_LUZ[i][1]}`);
+}
+
+/* ---------- Objetos interactivos ---------- */
+const interactables = [];
+const anim = [];
+const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
+const hoverEscala = obj => on => { obj.userData.hover = on; };
+anim.push(dt => { for (const it of interactables) { const o = it.object; if (!o || it.grab) continue; const s = o.userData.escala0 ?? (o.userData.escala0 = o.scale.x); const obj = o.userData.hover ? s * 1.12 : s; o.scale.setScalar(THREE.MathUtils.lerp(o.scale.x, obj, Math.min(1, dt * 12))); } });
+
+// 1 · Consola de luces
+{
+  const cx = 2.6, cz = 2.2;
+  box(1.4, .9, .55, cx, .45, cz, M.oscuro);
+  const tapa = box(1.42, .06, .62, cx, .95, cz - .02, M.metal); tapa.rotation.x = -.42;
+  colliders.push([cx - .74, cz - .32, cx + .74, cz + .32]);
+  const pant = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .3), new THREE.MeshBasicMaterial({ toneMapped: false, map: cartel(512, 140, (g, w, h) => {
+    g.fillStyle = '#120c26'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7fd6ff'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#7fd6ff'; g.font = '600 40px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LUCES DE CUBIERTA', w / 2, h / 2);
+  }) }));
+  pant.position.set(cx, 1.36, cz - .26); pant.rotation.x = -.1; scene.add(pant);
+  const soporteP = box(.08, .4, .04, cx, 1.12, cz - .27, M.metal);
+  COLORES_LUZ.forEach(([c, nombre], i) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .045, 32), glow(c, 1.25));
+    b.position.set(cx - .42 + i * .42, .99, cz + .02); b.rotation.x = -.42;
+    scene.add(b);
+    interactables.push({ object: b, label: `Luz ${nombre}`, run: () => ponerLuz(i), onHover: hoverEscala(b) });
+  });
+}
+// 2 · Mesa de resonancia con orbes
+const orbes = [];
+{
+  const cx = 6.2, cz = 3.4;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.02, .7, 48), M.oscuro); base.position.set(cx, .35, cz); scene.add(base);
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(.92, .02, 8, 96), glow(0x7fd6ff, 1.2)); aro.rotation.x = Math.PI / 2; aro.position.set(cx, .71, cz); scene.add(aro);
+  colliders.push([cx - .85, cz - .85, cx + .85, cz + .85]);
+  [['grave', 196, 0x9b7bff], ['medio', 247, 0x7fd6ff], ['agudo', 294, 0xff8fd6]].forEach(([nombre, f, c], i) => {
+    const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .55, roughness: .15, metalness: .1, transparent: true, opacity: .92 });
+    const o = new THREE.Mesh(new THREE.OctahedronGeometry(.16, 0), m);
+    o.position.set(cx - .6 + i * .6, 1.42 + (i === 1 ? .1 : 0), cz); scene.add(o);
+    const orbe = { o, m, f, pulso: 0, y0: o.position.y, giro: 0 };
+    orbes.push(orbe);
+    interactables.push({ object: o, label: `Orbe ${nombre}`, run: () => { orbe.pulso = 1; orbe.giro = 6; campana(f); }, onHover: hoverEscala(o) });
+  });
+  anim.push((dt, t) => { for (const [i, b] of orbes.entries()) {
+    b.pulso = Math.max(0, b.pulso - dt * .9); b.giro = Math.max(0, b.giro - dt * 4);
+    b.o.rotation.y += dt * (.5 + b.giro); b.o.position.y = b.y0 + Math.sin(t * 1.3 + i) * .03;
+    b.m.emissiveIntensity = .55 + b.pulso * 2.2;
+  } });
+}
+// 3 · Cubo de carga (se coge)
+const cubo = { obj: null, vel: new THREE.Vector3(), agarrado: false, enPantalla: false };
+const PX = 8.3, PZ = 8.3, PEDESTAL = [PX - .25, PZ - .25, PX + .25, PZ + .25], PED_H = 1.0, MEDIO = .14;
+{
+  box(.5, PED_H, .5, PX, PED_H / 2, PZ, M.metal);
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(.22, .012, 8, 48), glow(0xffb36b, 1.2)); aro.rotation.x = Math.PI / 2; aro.position.set(PX, PED_H + .005, PZ); scene.add(aro);
+  colliders.push(PEDESTAL);
+  const caja = cartel(256, 256, (g, w, h) => {
+    g.fillStyle = '#3a2470'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffb36b'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.strokeStyle = 'rgba(255,179,107,.4)'; g.lineWidth = 4; g.beginPath(); g.moveTo(20, 20); g.lineTo(w - 20, h - 20); g.moveTo(w - 20, 20); g.lineTo(20, h - 20); g.stroke();
+    g.fillStyle = '#ffe2c0'; g.font = '700 46px Orbitron, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MK-01', w / 2, h / 2);
+  });
+  const c = new THREE.Mesh(new THREE.BoxGeometry(MEDIO * 2, MEDIO * 2, MEDIO * 2), new THREE.MeshStandardMaterial({ map: caja, roughness: .55, metalness: .2, emissive: 0x2a1450, emissiveIntensity: .4 }));
+  c.position.set(PX, PED_H + MEDIO, PZ); scene.add(c); cubo.obj = c;
+  interactables.push({
+    object: c, label: 'Cubo de carga · agárralo', grab: true,
+    onGrab: () => { cubo.agarrado = true; cubo.vel.set(0, 0, 0); },
+    onRelease: (obj, vel) => { cubo.agarrado = false; cubo.vel.copy(vel).clampLength(0, 8); },
+    run: () => {},   // sin gesto de agarre (visor de cartón): no hace nada
+  });
+}
+function reiniciarCubo() { cubo.obj.position.set(PX, PED_H + MEDIO, PZ); cubo.obj.rotation.set(0, 0, 0); cubo.vel.set(0, 0, 0); }
+anim.push(dt => {
+  const c = cubo.obj; if (cubo.agarrado || cubo.enPantalla) return;
+  cubo.vel.y -= 9.8 * dt; c.position.addScaledVector(cubo.vel, dt);
+  let suelo = MEDIO;
+  if (dentroRect(c.position.x, c.position.z, PEDESTAL, 0)) suelo = PED_H + MEDIO;
+  if (c.position.y < suelo) {
+    c.position.y = suelo;
+    if (Math.abs(cubo.vel.y) > 1) campana(110, .05); cubo.vel.y *= -.32; cubo.vel.x *= .7; cubo.vel.z *= .7;
+    if (Math.abs(cubo.vel.y) < .25) cubo.vel.y = 0;
+    const ang = c.rotation.y; c.rotation.set(0, ang, 0);
+  }
+  for (const [eje, max] of [['x', W], ['z', D]]) { if (c.position[eje] < MEDIO) { c.position[eje] = MEDIO; cubo.vel[eje] *= -.4; } if (c.position[eje] > max - MEDIO) { c.position[eje] = max - MEDIO; cubo.vel[eje] *= -.4; } }
+  if (c.position.y > H - MEDIO) { c.position.y = H - MEDIO; cubo.vel.y = -Math.abs(cubo.vel.y) * .3; }
+  if (!Number.isFinite(c.position.x) || c.position.y < -2) reiniciarCubo();
+});
+// 4 · Terminal de la bitácora (interacción por cercanía, como la E de la nave)
+{
+  box(.7, 1.0, 1.2, 11.6, .5, 3, M.oscuro);
+  colliders.push([11.2, 2.35, 12, 3.65]);
+  const pant = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7), new THREE.MeshBasicMaterial({ toneMapped: false, map: cartel(512, 330, (g, w, h) => {
+    g.fillStyle = '#0d0a1c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#6affc8'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#6affc8'; g.font = '600 30px "JetBrains Mono", monospace'; g.fillText('BITÁCORA · PRUEBAS', 26, 54);
+    g.font = '400 22px "JetBrains Mono", monospace'; g.fillStyle = 'rgba(106,255,200,.75)';
+    ['> entrada 0001', '> primer vuelo virtual', '> estado: estable', '> acércate y pulsa A'].forEach((l, i) => g.fillText(l, 26, 110 + i * 46));
+  }) }));
+  pant.position.set(11.95, 1.55, 3); pant.rotation.y = -Math.PI / 2; scene.add(pant);
+  interactables.push({ x: 10.9, z: 3, r: 1.8, label: 'Leer la bitácora de pruebas', run: () => mostrarPanel('Bitácora de pruebas', 'Entrada 0001 · Primer vuelo virtual', BITACORA) });
+}
+// 5 · Núcleo holográfico (de suelo a techo: no se puede saltar dentro)
+const nucleo = new THREE.Group(); scene.add(nucleo); nucleo.position.set(REACTOR.x, 0, REACTOR.z);
+{
+  let ritmo = 1, destello = 0;
+  const color = c => { col.material.color.set(c).multiplyScalar(1.4); luz.color.set(c); };
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(REACTOR.r * .55, REACTOR.r * .55, H, 32, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9b7bff).multiplyScalar(1.4), transparent: true, opacity: .55, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
+  col.position.y = H / 2; nucleo.add(col);
+  const funda = new THREE.Mesh(new THREE.CylinderGeometry(REACTOR.r, REACTOR.r, H, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fd6ff, transparent: true, opacity: .1, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
+  funda.position.y = H / 2; nucleo.add(funda);
+  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(REACTOR.r * .95, .018, 8, 64), glow(0x7fd6ff, 1.3)); r.rotation.x = Math.PI / 2; r.position.y = .4 + i * .7; r.userData.f = i; nucleo.add(r); }
+  const luz = new THREE.PointLight(0x9b7bff, 5, 0, 1.8); luz.position.y = 1.5; nucleo.add(luz);
+  const mandosNucleo = [
+    { label: 'Luz violeta', run: () => color(0x9b7bff) }, { label: 'Luz cian', run: () => color(0x7fd6ff) }, { label: 'Luz ámbar', run: () => color(0xffb36b) },
+    { label: 'Lanzar un pulso', run: () => { destello = 1; campana(147, .12); } }, { label: 'Más deprisa', run: () => { ritmo = Math.min(4, ritmo * 1.5); } }, { label: 'Más despacio', run: () => { ritmo = Math.max(.25, ritmo / 1.5); } },
+  ];
+  interactables.push({ object: funda, label: 'Núcleo holográfico', run: () => mostrarPanel('Sala de pruebas', 'Núcleo holográfico', 'Una columna de luz de suelo a techo. Sirve para comprobar que el salto no deja aterrizar dentro de los objetos altos ni atravesar paredes: si apuntas aquí, el marcador se pone rosa.\n\nTambién tiene mandos, como los del ordenador de a bordo.', mandosNucleo) });
+  let fase = 0;
+  anim.push(dt => {
+    fase += dt * .25 * ritmo; destello = Math.max(0, destello - dt * .8);
+    col.material.opacity = .55 + destello * .4; luz.intensity = 5 + destello * 22;
+    for (const r of nucleo.children) if (r.userData.f !== undefined) r.position.y = .3 + ((fase + r.userData.f * .25) % 1) * (H - .6);
+  });
+}
+// 6 · Mesa con el planeta de bolsillo
+{
+  const cx = 2.8, cz = 6.8;
+  box(1.5, .05, .85, cx, .74, cz, M.metal);
+  for (const [dx, dz] of [[-.65, -.35], [.65, -.35], [-.65, .35], [.65, .35]]) box(.05, .72, .05, cx + dx, .36, cz + dz, M.oscuro);
+  colliders.push([cx - .78, cz - .45, cx + .78, cz + .45]);
+  const mini = new THREE.Mesh(new THREE.SphereGeometry(.12, 48, 32), planeta.material);
+  mini.position.set(cx, 1.0, cz); scene.add(mini);
+  const aro = new THREE.Mesh(new THREE.RingGeometry(.16, .22, 64), anilloP.material); aro.rotation.set(1.25, .2, .35); mini.add(aro);
+  const pie = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, .05, 32), glow(0x7fd6ff, 1)); pie.position.set(cx, .79, cz); scene.add(pie);
+  let rapido = 0;
+  anim.push(dt => { rapido = Math.max(0, rapido - dt * .3); mini.rotation.y += dt * (.4 + rapido * 4); });
+  interactables.push({ object: mini, label: 'Planeta de bolsillo', onHover: hoverEscala(mini), run: () => { rapido = 1; mostrarPanel('Planetario de mesa', 'Planeta de bolsillo', 'Un gigante gaseoso del tamaño de una naranja, copia del que ves por el ventanal. En la nave, aquí irán los planetas de cada afición: acércate, apunta y pulsa el gatillo para abrir su ficha.'); } });
+}
+// 7 · Panel de confort en la pared oeste
+{
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .95), new THREE.MeshBasicMaterial({ toneMapped: false, map: cartel(600, 380, (g, w, h) => {
+    g.fillStyle = '#120c26'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7fd6ff'; g.lineWidth = 5; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#a99cd6'; g.font = '600 22px "JetBrains Mono", monospace'; g.fillText('REALIDAD VIRTUAL', 36, 64);
+    g.fillStyle = '#e9e2ff'; g.font = '700 46px Orbitron, sans-serif'; g.fillText('Confort', 36, 128);
+    g.fillStyle = '#cfc4f2'; g.font = '400 25px "Exo 2", sans-serif';
+    ['Viñeta al moverte, giro por pasos,', 'modo sentado y stick para andar.', 'Apunta aquí y pulsa el gatillo,', 'o pulsa B / Y en cualquier momento.'].forEach((l, i) => g.fillText(l, 36, 192 + i * 40));
+  }) }));
+  p.position.set(.03, 1.55, 4.6); p.rotation.y = Math.PI / 2; scene.add(p);
+  interactables.push({ object: p, label: 'Ajustes de confort', run: () => { if (vr.presenting) vr.openMenu(); else abrirInicio(); } });
+}
+// 8 · Cartel de controles en la pared sur (detrás del punto de salida)
+{
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.55), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, map: cartel(1024, 496, (g, w, h) => {
+    g.fillStyle = 'rgba(18,12,36,.94)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(181,155,255,.6)'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#e9e2ff'; g.font = '700 40px Orbitron, sans-serif'; g.fillText('CONTROLES', 44, 76);
+    const filas = [['Stick izquierdo', 'andar'], ['Stick derecho', 'girar · hacia delante, saltar'], ['Gatillo', 'usar lo que apuntas'], ['Agarre', 'coger y soltar'], ['A / X', 'usar lo cercano · cerrar'], ['B / Y', 'ajustes de confort'], ['Manos', 'pellizca · mantén para saltar · mira tu muñeca']];
+    filas.forEach(([k, v], i) => { g.font = '600 26px "JetBrains Mono", monospace'; g.fillStyle = '#7fd6ff'; g.fillText(k, 44, 138 + i * 50); g.fillStyle = '#e9e2ff'; g.font = '400 27px "Exo 2", sans-serif'; g.fillText(v, 330, 138 + i * 50); });
+  }) }));
+  p.position.set(W / 2, 1.55, D - .03); p.rotation.y = Math.PI; scene.add(p);
+}
+// 9 · Butaca frente al ventanal (altura de ojos forzada, como las de la sala de cine)
+const BUTACA = { x: 8.7, z: 1.95, ojos: 1.18 };
+{
+  const g = new THREE.Group(); g.position.set(BUTACA.x, 0, BUTACA.z); scene.add(g);
+  const piel = new THREE.MeshStandardMaterial({ color: 0x8a6fc4, roughness: .7, metalness: .02 }), ribete = glow(0xb59bff, 1.05);
+  const bloqueR = (w, h, d, x, y, z, m, rx = 0) => {   // caja con cantos redondeados
+    const r = Math.min(w, h, d) * .32, f = new THREE.Shape(), a = w / 2 - r, b = h / 2 - r;
+    f.moveTo(-a, -h / 2); f.lineTo(a, -h / 2); f.absarc(a, -b, r, -Math.PI / 2, 0); f.lineTo(w / 2, b); f.absarc(a, b, r, 0, Math.PI / 2); f.lineTo(-a, h / 2); f.absarc(-a, b, r, Math.PI / 2, Math.PI); f.lineTo(-w / 2, -b); f.absarc(-a, -b, r, Math.PI, Math.PI * 1.5);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: d - 2 * r * .6, bevelEnabled: true, bevelThickness: r * .6, bevelSize: r * .5, bevelSegments: 4, curveSegments: 6 }); geo.translate(0, 0, -(d - 2 * r * .6) / 2);
+    const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.x = rx; g.add(k); return k;
+  };
+  const pie = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, .3, 24), M.metal); pie.position.y = .16; g.add(pie);
+  const plato = new THREE.Mesh(new THREE.CylinderGeometry(.34, .37, .04, 40), M.oscuro); plato.position.y = .02; g.add(plato);
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(.355, .008, 8, 60), ribete); aro.rotation.x = Math.PI / 2; aro.position.y = .045; g.add(aro);
+  bloqueR(.6, .17, .58, 0, .4, -.02, piel);                       // asiento
+  bloqueR(.6, .74, .15, 0, .84, .31, piel, .16);                  // respaldo
+  bloqueR(.4, .2, .12, 0, 1.24, .39, piel, .16);                  // reposacabezas
+  for (const s of [-1, 1]) { bloqueR(.11, .1, .54, s * .36, .6, 0, M.oscuro); const l = new THREE.Mesh(new THREE.BoxGeometry(.012, .012, .5), ribete); l.position.set(s * .36, .668, 0); g.add(l); bloqueR(.05, .2, .1, s * .36, .47, .1, M.metal); }
+  colliders.push([BUTACA.x - .42, BUTACA.z - .3, BUTACA.x + .42, BUTACA.z + .45]);
+  interactables.push({ x: BUTACA.x, z: BUTACA.z, y: .95, r: 1.6, get label() { return player.seated ? 'Levantarse' : 'Sentarse a mirar el planeta'; }, run: () => player.seated ? levantarse() : sentarse() });
+}
+function sentarse() { Object.assign(player, { seated: true, eye: BUTACA.ojos, x: BUTACA.x, z: BUTACA.z - .02, yaw: .1 }); aviso('Muévete para levantarte'); }
+function levantarse() { if (!player.seated) return; Object.assign(player, { seated: false, eye: EYE, x: BUTACA.x - 1, z: BUTACA.z }); }
+// 10 · Puntos de salto en el suelo (decoración)
+for (const [x, z] of [[6, 8.4], [8.4, 4.8], [3.4, 4.4], [9.4, 2.4]]) {
+  const r = new THREE.Mesh(new THREE.RingGeometry(.32, .36, 64), glow(0x7fd6ff, .9)); r.rotation.x = -Math.PI / 2; r.position.set(x, .006, z); scene.add(r);
+}
+
+const BITACORA = `Día 1 en la cubierta de pruebas. Hoy la nave se ha visto por primera vez con unas gafas puestas: el puente a un metro y sesenta y cinco de altura, el ventanal a la izquierda y el planeta de las bandas lavanda girando despacio, como siempre.
+
+Primer paseo con el stick: suave, sin tirones, y la viñeta cerrándose un poco en los bordes para que el estómago no proteste. Si alguien se marea, que use el salto: se apunta con el stick derecho, sale un arco de puntos y basta con soltar.
+
+El núcleo holográfico no deja aterrizar dentro (el marcador se vuelve rosa) y las paredes cortan el arco. El cubo de carga se puede coger con el agarre y lanzar; vuelve a su pedestal si se pierde.
+
+Pendiente para la nave de verdad: que cada consola tenga su versión para el casco, que el universo se pueda recorrer con las gafas puestas y que el ordenador de a bordo tenga teclado virtual. Fin de la entrada.`;
+
+/* ---------- Sonido (solo en esta demo; en la nave se usa M.audio) ---------- */
+let ac = null;
+function audio() { if (!ac) { try { ac = new AudioContext(); } catch { ac = null; } } if (ac?.state === 'suspended') ac.resume(); return ac; }
+function tono(f, dur = .12, vol = .05, tipo = 'sine', fin = null) {
+  const a = ac; if (!a || a.state !== 'running') return;
+  const o = a.createOscillator(), g = a.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, a.currentTime);
+  if (fin) o.frequency.exponentialRampToValueAtTime(fin, a.currentTime + dur);
+  g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur + .02);
+}
+function campana(f, vol = .09) { tono(f, 1.6, vol, 'sine'); tono(f * 2.01, 1.1, vol * .35, 'sine'); tono(f * 3.03, .6, vol * .15, 'triangle'); }
+const SFX = { hover: () => tono(1400, .03, .012), click: () => tono(880, .06, .04, 'triangle'), abrir: () => tono(520, .14, .04, 'sine', 780), cerrar: () => tono(700, .12, .035, 'sine', 420),
+  usar: () => tono(660, .08, .04, 'triangle'), coger: () => tono(300, .1, .05, 'square', 420), soltar: () => tono(380, .1, .04, 'square', 260), salto: () => tono(220, .25, .05, 'sawtooth', 880), giro: () => tono(500, .04, .015), error: () => tono(180, .16, .05, 'square') };
+
+/* ---------- Jugador en pantalla ---------- */
+const player = { x: 6, z: 8.4, yaw: 0, pitch: 0, eye: EYE, seated: false };
+const keys = {};
+let modoPantalla = false, locked = false;
+
+/* ---------- Módulo VR ---------- */
+const vr = init(renderer, scene, camera, {
+  interactables, player, collide, wall,
+  floor: (x, z) => x > .3 && x < W - .3 && z > .3 && z < D - .3,
+  eyeHeight: EYE, wallHeight: H,
+  ojos: () => player.seated ? player.eye : null,          // en la butaca los ojos van a su altura
+  puedeMoverse: () => !player.seated,
+  destinos: [
+    { id: 'salida', label: 'Punto de salida', x: 6, z: 8.4, yaw: 0 }, { id: 'ventanal', label: 'Ventanal', x: 5.4, z: 1.1, yaw: -.35 },
+    { id: 'luces', label: 'Consola de luces', x: 2.6, z: 3.2, yaw: 0 }, { id: 'orbes', label: 'Mesa de resonancia', x: 6.2, z: 5.1, yaw: 0 },
+    { id: 'bitacora', label: 'Bitácora', x: 10.3, z: 3, yaw: -Math.PI / 2 }, { id: 'cubo', label: 'Cubo de carga', x: 7.4, z: 7.5, yaw: -2.3 },
+    { id: 'planetario', label: 'Planetario de mesa', x: 2.8, z: 8, yaw: 0 }, { id: 'butaca', label: 'Butaca', run: () => sentarse() },
+  ],
+  sonido: t => SFX[t]?.(),
+});
+vr.on('block', () => levantarse());                          // empujar el stick o apuntar un salto levanta de la butaca
+vr.on('teleport', () => { if (player.seated) { player.seated = false; player.eye = EYE; } });
+vr.on('enter', ({ modo }) => {
+  for (const id of ['start', 'panel', 'room', 'cross', 'prompt', 'help', 'vrBtn', 'toast']) $(id).hidden = true;
+  if (locked) document.exitPointerLock();
+  vr.toast(modo === 'carton' ? 'Visor de cartón' : 'Sala de pruebas VR', 'La Malkevnia', 3200);
+});
+vr.on('exit', async () => {
+  if (emu) { emu.dispose(); emu = null; vr.dynamicResolution = true; }
+  modoPantalla = false; abrirInicio();
+});
+vr.on('change', s => pintarAjustes(s));
+
+function mostrarPanel(eb, titulo, texto, botones = []) {
+  if (vr.presenting) { vr.showPanel(eb, titulo, texto, { buttons: botones }); return; }
+  $('pBtns').replaceChildren(...botones.map(b => { const n = document.createElement('button'); n.type = 'button'; n.className = 'btn ghost'; n.textContent = b.label; n.addEventListener('click', () => { SFX.click(); b.run(); }); return n; })); $('pBtns').hidden = !botones.length;
+  $('pEb').textContent = eb; $('pTitle').textContent = titulo; $('pText').textContent = texto;
+  $('panel').hidden = false; if (locked) document.exitPointerLock(); $('pClose').focus(); SFX.abrir();
+}
+$('pClose').addEventListener('click', () => { $('panel').hidden = true; SFX.cerrar(); if (modoPantalla) lock(); });
+let avisoT = 0;
+function aviso(txt) { if (vr.presenting) { vr.toast(txt, 'Sala de pruebas', 1800); return; } $('toast').textContent = txt; $('toast').hidden = false; avisoT = 1.8; }
+
+/* ---------- Ajustes (tarjeta de inicio) ---------- */
+for (const [caja, claves] of [[$('ajustes'), GRUPOS.xr], [$('ajustesCarton'), GRUPOS.carton]]) for (const k of claves) {
+  const fila = document.createElement('div'); fila.className = 'ajuste';
+  const lab = document.createElement('span'); lab.textContent = ETIQUETAS[k]; lab.id = 'lab-' + k;
+  const seg = document.createElement('div'); seg.className = 'seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-labelledby', lab.id);
+  for (const [v, txt] of OPCIONES[k]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.dataset.k = k; b.dataset.v = v; b.id = `aj-${k}-${v}`;
+    b.addEventListener('click', () => { audio(); vr.set({ [k]: v }); SFX.click(); });
+    seg.appendChild(b);
+  }
+  fila.append(lab, seg); caja.appendChild(fila);
+}
+function pintarAjustes(s = vr.settings) { for (const b of document.querySelectorAll('.seg button[data-k]')) b.setAttribute('aria-pressed', String(s[b.dataset.k] === b.dataset.v)); }
+pintarAjustes();
+
+/* ---------- Botones de entrada ---------- */
+let emu = null, sop = null;
+const estado = (ok, html) => { $('estado').dataset.ok = ok; $('estadoTxt').innerHTML = html; };
+soporte().then(s => {
+  sop = s;
+  const movil = s.movil && TOUCH;
+  if (s.xr) {
+    $('bXR').disabled = false;
+    estado('si', movil ? '<b>Este dispositivo puede entrar en VR.</b> Si es un móvil, mételo en un visor tipo Cardboard y pulsa Entrar en VR. Si la imagen no encaja con tus lentes, usa Visor de cartón.' : '<b>Casco detectado.</b> Ponte las gafas y pulsa Entrar en VR.');
+  } else {   // el botón principal pasa a ser lo que sí se puede hacer aquí
+    $('bXR').disabled = true; $('bXR').classList.add('ghost'); $(movil ? 'bCarton' : 'bEmu').classList.remove('ghost');
+    estado('no', `<b>Sin casco aquí.</b> ${s.texto} ${movil ? 'Puedes probarlo con un visor de cartón.' : 'Puedes probarlo con el emulador.'}`);
+  }
+  if (movil) { $('bEmu').hidden = true; $('notaEmu').textContent = 'El visor de cartón parte la pantalla en dos y usa el giroscopio. El emulador de casco necesita ratón y teclado: ábrelo en un ordenador.'; }
+});
+$('bXR').addEventListener('click', async () => {
+  audio();
+  try { await vr.enter('xr'); } catch (e) { estado('no', `<b>No se pudo entrar en VR.</b> ${e?.message || e}`); }
+});
+$('bCarton').addEventListener('click', async () => { audio(); $('start').hidden = true; try { await vr.enter('carton'); } catch (e) { console.error(e); abrirInicio(); } });
+$('bEmu').addEventListener('click', async () => {
+  audio();
+  const b = $('bEmu'); b.disabled = true; b.textContent = 'CARGANDO EMULADOR…';
+  try {
+    const { activarEmulador } = await import('./emulador.js');
+    emu = await activarEmulador({ estereo: new URLSearchParams(location.search).has('estereo'), distancia: () => vr.gazeDistance() });
+    vr.dynamicResolution = false;   // aquí manda la potencia del ordenador, no la del casco
+    await vr.enter('xr');
+  } catch (e) {
+    console.error(e); emu?.dispose(); emu = null;
+    estado('no', `<b>El emulador no ha arrancado.</b> ${e?.message || e}`);
+  } finally { b.disabled = false; b.textContent = 'PROBAR CON EL EMULADOR'; }
+});
+$('bPantalla').addEventListener('click', () => { audio(); empezarPantalla(); });
+$('vrBtn').addEventListener('click', () => abrirInicio());
+function abrirInicio() {
+  $('start').hidden = false; $('panel').hidden = true;
+  for (const id of ['room', 'cross', 'prompt', 'help', 'vrBtn']) $(id).hidden = true;
+  if (locked) document.exitPointerLock();
+  modoPantalla = false; ctlMovil?.setEnabled(false);
+}
+function empezarPantalla() {
+  $('start').hidden = true; modoPantalla = true;
+  for (const id of ['room', 'cross', 'help', 'vrBtn']) $(id).hidden = false;
+  ctlMovil?.setEnabled(true);
+  lock();
+}
+
+/* ---------- Controles en pantalla (ratón y teclado, o táctil) ---------- */
+addEventListener('keydown', e => {
+  if (vr.presenting) return;
+  keys[e.code] = true;
+  if (!$('panel').hidden) { if (e.code === 'Escape' || e.code === 'KeyE') { $('panel').hidden = true; if (modoPantalla) lock(); } return; }
+  if (!modoPantalla) return;
+  if (e.code === 'KeyE') usarCerca();
+  else if (player.seated && /^(Key[WASD]|Arrow)/.test(e.code)) levantarse();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function lock() { if (TOUCH || locked) return; try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch { /* sin pointer lock: arrastrar */ } }
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
+document.addEventListener('mousemove', e => {
+  if (!modoPantalla || vr.presenting || !$('panel').hidden) return;
+  if (locked) look(e.movementX, e.movementY, .0022); else if (e.buttons & 1 && e.target === canvas) look(e.movementX, e.movementY, .004);
+});
+function look(dx, dy, k) { player.yaw -= dx * k; player.pitch = THREE.MathUtils.clamp(player.pitch - dy * k, -1.45, 1.45); }
+canvas.addEventListener('click', () => { if (!modoPantalla || vr.presenting) return; if (!locked && !TOUCH) { lock(); return; } usarCentro(); });
+const rc = new THREE.Raycaster();
+function apuntadoCentro() {
+  rc.setFromCamera({ x: 0, y: 0 }, camera); rc.far = 6;
+  const objs = interactables.filter(i => i.object).map(i => i.object);
+  const h = rc.intersectObjects(objs, true)[0]; if (!h) return null;
+  let o = h.object; let it = null; while (o && !(it = interactables.find(i => i.object === o))) o = o.parent; return it;
+}
+function usarCentro() {
+  if (cubo.enPantalla) { soltarCuboPantalla(); return; }
+  const it = apuntadoCentro();
+  if (it?.grab) { cubo.enPantalla = true; SFX.coger(); return; }
+  if (it) { SFX.usar(); it.run?.({ via: 'pantalla' }); return; }
+  usarCerca();
+}
+function usarCerca() { const it = cercano(); if (it) { SFX.usar(); it.run?.({ via: 'cerca' }); } }
+function cercano() { let best = null, bd = 1e9; for (const it of interactables) { if (it.x === undefined) continue; const d = Math.hypot(player.x - it.x, player.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } } return best; }
+function soltarCuboPantalla() { cubo.enPantalla = false; cubo.vel.set(-Math.sin(player.yaw) * 1.5, 1, -Math.cos(player.yaw) * 1.5); SFX.soltar(); }
+let ctlMovil = null, movJoy = { x: 0, y: 0 };
+if (TOUCH) {
+  import('./controles-moviles.js').catch(() => import('../controles-moviles/controles-moviles.js')).then(({ init: initCtl }) => {
+    ctlMovil = initCtl(canvas, {
+      onMove: (x, y) => { movJoy.x = x; movJoy.y = y; },
+      onLook: (dYaw, dPitch) => { player.yaw += dYaw; player.pitch = THREE.MathUtils.clamp(player.pitch + dPitch, -1.45, 1.45); },
+      onTap: () => usarCentro(),
+      buttons: [{ id: 'usar', label: 'Usar', onPress: () => usarCentro() }],
+    });
+    ctlMovil.setEnabled(modoPantalla);
+  }).catch(() => { /* sin controles táctiles: el visor de cartón sigue funcionando */ });
+}
+
+/* ---------- Bucle (setAnimationLoop: el mismo para pantalla y para el casco) ---------- */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .1), t = clock.elapsedTime;
+  if (!vr.presenting && modoPantalla && $('panel').hidden) {
+    let f = 0, s = 0;
+    if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
+    if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
+    f += movJoy.y; s += movJoy.x;
+    const len = Math.hypot(f, s);
+    if (len > 0 && player.seated) { if (TOUCH) levantarse(); }
+    else if (len > 0) {
+      if (len > 1) { f /= len; s /= len; }
+      const sp = (keys.ShiftLeft || keys.ShiftRight ? 5.5 : 3.2) * dt, sn = Math.sin(player.yaw), cs = Math.cos(player.yaw);
+      const mx = (-sn * f + cs * s) * sp, mz = (-cs * f - sn * s) * sp;
+      const stuck = collide(player.x, player.z);
+      if (stuck || !collide(player.x + mx, player.z)) player.x += mx;
+      if (stuck || !collide(player.x, player.z + mz)) player.z += mz;
+    }
+  }
+  vr.update(dt);
+  for (const a of anim) a(dt, t);
+  planeta.rotation.y = t * .01; planeta.material.uniforms.t.value = t;
+  if (!vr.presenting) {
+    camera.position.set(player.x, player.eye, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+    if (cubo.enPantalla) { const c = cubo.obj; c.position.set(player.x - Math.sin(player.yaw) * .75, player.eye - .32, player.z - Math.cos(player.yaw) * .75); c.rotation.set(0, player.yaw, 0); cubo.vel.set(0, 0, 0); }
+    // aviso en pantalla
+    const pr = $('prompt');
+    if (modoPantalla && $('panel').hidden) {
+      const ap = TOUCH ? null : apuntadoCentro(), ce = cercano();
+      if (cubo.enPantalla) { pr.hidden = false; pr.innerHTML = '<kbd>Clic</kbd>Soltar el cubo'; }
+      else if (ap) { pr.hidden = false; pr.innerHTML = `<kbd>Clic</kbd>${ap.label}`; }
+      else if (ce) { pr.hidden = false; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + ce.label; }
+      else pr.hidden = true;
+    } else pr.hidden = true;
+  }
+  if (avisoT > 0) { avisoT -= dt; if (avisoT <= 0) $('toast').hidden = true; }
+  vr.render(scene, camera);
+});
+// con el casco puesto el tamaño lo pone la sesión: se ajusta al salir
+function ajustarTamano() { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener('resize', ajustarTamano);
+
+// para las pruebas automáticas
+window.__demo = { vr, player, scene, camera, renderer, interactables, cubo, orbes, get luz() { return luzActual; }, get emu() { return emu; } };
+</script>
