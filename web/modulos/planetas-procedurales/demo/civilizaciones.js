@@ -445,7 +445,12 @@ function describir(meta, nivel, estado) {
 /*  GLSL compartido                                                    */
 /* ------------------------------------------------------------------ */
 
+// `uCero` no lo pone nadie desde JS: vale siempre 0. Direct3D (Chrome y Edge en Windows) despliega los bucles de vueltas
+// conocidas y copia cada función en cada llamada; si el bucle empieza en un uniform, no puede, y compila mucho antes.
+// Ojo también con pow(): en Windows, con la base negativa, aunque sea por un redondeo de -0,0000001, da NaN, y el resplandor
+// convierte ese píxel en un cuadrado negro. Las bases van siempre con max(…,0.0).
 const NOISE_GLSL = /* glsl */`
+uniform int uCero;
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 permute(vec4 x){return mod289(((x*34.0)+10.0)*x);}
@@ -491,7 +496,7 @@ float snoise(vec3 v){
 }
 float fbm(vec3 p,int oct){
   float a=0.5,s=0.0,n=0.0;
-  for(int i=0;i<8;i++){
+  for(int i=uCero;i<8;i++){
     if(i>=oct)break;
     s+=a*snoise(p);n+=a;p=p*2.03+vec3(1.7,9.2,4.1);a*=0.5;
   }
@@ -503,7 +508,7 @@ vec3 hash33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);
 vec3 worley(vec3 p){
   vec3 i=floor(p),f=fract(p);
   float F1=8.0,F2=8.0,id=0.0;
-  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  for(int z=uCero-1;z<=1;z++)for(int y=uCero-1;y<=1;y++)for(int x=uCero-1;x<=1;x++){
     vec3 g=vec3(float(x),float(y),float(z));
     vec3 o=hash33(i+g);
     vec3 r=g+o-f;
@@ -580,7 +585,7 @@ float lineAA(float d,float w){
 vec4 worleyR(vec3 n,float K,vec3 off,out float id2){
   vec3 p=n*K;vec3 q=p+off;vec3 i=floor(q);
   float F1=1e9,F2=1e9,i1=0.0,i2=0.0;vec3 c1=p,c2=p;
-  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  for(int z=uCero-1;z<=1;z++)for(int y=uCero-1;y<=1;y++)for(int x=uCero-1;x<=1;x++){
     vec3 g=i+vec3(float(x),float(y),float(z));
     vec3 fp=normalize(g+hash33(g)-off)*K;
     vec3 r=fp-p;float d=dot(r,r);
@@ -624,22 +629,33 @@ void main(){
   float day=smoothstep(-0.12,0.25,ndl);
   float lit=0.25+0.85*max(ndl,0.0);
 
+  // Todos los ruidos se piden en un solo bucle, y las dos mallas de ciudades en otro (ver uCero)
+  vec4 S=vec4(0.0);   // motas (solo con mapa), densidad, grano y grano fino
+#ifdef MAPA
+  for(int k=uCero;k<4;k++){
+#else
+  for(int k=uCero+1;k<4;k++){
+#endif
+    float e=k==0?190.0:k==1?2.3:k==2?96.0:260.0;
+    S=vec4(S.yzw,fbm(n*e+(k==0?uCivOff.zyx:k==3?uCivOff.yzx:uCivOff),k==1?3:1));
+  }
+  vec4 W1=vec4(0.0),W2=vec4(0.0);float idB=0.0,idT=0.0;   // grandes ciudades y pueblos
+  for(int k=uCero;k<2;k++){W1=W2;idB=idT;W2=worleyR(n,k==0?5.5:17.0,k==0?uCivOff:uCivOff.zxy,idT);}
+
   // Densidad de población: costas y llanuras, nunca cumbres
-  float dn=fbm(n*2.3+uCivOff,3)*0.5+0.5;
+  float dn=S.y*0.5+0.5;
   float dens=smoothstep(0.36,0.7,dn+coast*0.22-max(elev-0.4,0.0)*0.9)*land;
   dens=max(dens,uEcu*land*0.85);
 
-  float grain=smoothstep(-0.35,0.75,snoise(n*96.0+uCivOff));
-  float grain2=smoothstep(-0.2,0.8,snoise(n*260.0+uCivOff.yzx));
+  float grain=smoothstep(-0.35,0.75,S.z);
+  float grain2=smoothstep(-0.2,0.8,S.w);
 
   // Grandes ciudades y autopistas entre ellas
-  float idB;vec4 W1=worleyR(n,5.5,uCivOff,idB);
   float on1=step(0.22,W1.z)*smoothstep(0.08,0.35,dens);
   float rBig=mix(0.05,0.3,W1.z*W1.z)*(0.4+0.6*dens);
   float big=on1*exp(-W1.x/rBig*2.0)*smoothstep(rBig*2.0,0.0,W1.x);
   float hw=lineAA(W1.w,0.010)*on1*step(0.22,idB)*smoothstep(0.12,0.45,dens);
   // Pueblos y carreteras locales
-  float idT;vec4 W2=worleyR(n,17.0,uCivOff.zxy,idT);
   float on2=step(0.45,W2.z)*smoothstep(0.25,0.6,dens);
   float rTown=mix(0.05,0.14,W2.z)*(0.5+0.5*dens);
   float town=on2*smoothstep(rTown,0.0,W2.x);
@@ -663,7 +679,7 @@ void main(){
 #ifdef MAPA
   // miles de puntos pequeños con el centro casi blanco, en vez de una mancha de color
   float pxN=length(fwidth(n));
-  float mota=smoothstep(0.15,0.85,snoise(n*190.0+uCivOff.zyx));mota=mix(0.32,mota,smoothstep(0.010,0.003,pxN));
+  float mota=smoothstep(0.15,0.85,S.x);mota=mix(0.32,mota,smoothstep(0.010,0.003,pxN));
   float foco=cityM*(0.05+1.55*mota*(0.35+0.65*grain)+0.35*cityM*grain);
   lights+=mix(cA,vec3(1.0,0.93,0.84),smoothstep(0.35,1.5,foco)*0.75)*foco*uCity;
 #else
@@ -695,7 +711,7 @@ void main(){
     vec3 glass=vec3(0.35,0.85,0.8)*(0.35+lit);
     acc=vec4(glass*crater*0.75,crater*0.75)+acc*(1.0-crater*0.75);
     float hc=hash13(floor(n*70.0));
-    float ember=clamp(cityM,0.0,1.0)*step(0.9,hc)*(0.4+0.6*sin(uTime*1.7+hc*40.0));
+    float ember=clamp(cityM,0.0,1.0)*step(0.9,hc)*max(0.4+0.6*sin(uTime*1.7+hc*40.0),0.0);   // apagadas, no en negativo: una luz negativa mancha el HDR
     lights+=vec3(1.0,0.35,0.12)*ember*uRuin*0.9+vec3(0.3,0.9,0.85)*crater*0.08;
   }
   float haze=uHaze*(0.12+0.3*dens+0.15*smoothstep(0.3,0.9,dn))*day;
@@ -716,7 +732,7 @@ varying vec3 vNormalV;varying vec3 vViewPos;
 void main(){
   vec3 N=normalize(vNormalV);vec3 V=normalize(-vViewPos);
   vec3 L=normalize((viewMatrix*vec4(uLightW,0.0)).xyz);
-  float rim=pow(1.0-abs(dot(N,V)),2.5);
+  float rim=pow(max(1.0-abs(dot(N,V)),0.0),2.5);   // el max no sobra: ver NOISE_GLSL
   float sun=smoothstep(-0.3,0.6,dot(N,L));
   gl_FragColor=vec4(uColor*rim*sun*uStrength,1.0);
   #include <colorspace_fragment>
@@ -935,7 +951,7 @@ varying float vRnd;varying float vU;
 void main(){
   if(vRnd>uBuild)discard;
   if(uDead>0.5&&fract(vRnd*91.7)<0.45)discard;
-  float p=uPulse>0.0?(0.35+0.65*pow(0.5+0.5*sin(vU*30.0-uTime*uPulse),6.0)):1.0;
+  float p=uPulse>0.0?(0.35+0.65*pow(max(0.5+0.5*sin(vU*30.0-uTime*uPulse),0.0),6.0)):1.0;
   vec3 c=uCol*uOpacity*p*(uDead>0.5?0.08:1.0);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
@@ -947,7 +963,7 @@ const PORTAL_FRAG = /* glsl */`
 uniform float uTime,uOn;uniform vec3 uColA,uColB;varying vec2 vUv;
 void main(){
   vec2 c=vUv-0.5;float r=length(c)*2.0;if(r>1.0)discard;
-  float a=atan(c.y,c.x);
+  float a=r>0.0?atan(c.y,c.x):0.0;   // en el centro justo, atan(0,0) no es un número en Windows
   float sw=sin(a*5.0+r*14.0-uTime*2.2)*0.5+0.5;
   float sw2=sin(a*3.0-r*9.0+uTime*1.3)*0.5+0.5;
   vec3 col=mix(uColA,uColB,sw*0.7+sw2*0.3);
@@ -1571,7 +1587,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       const mat = track(new THREE.ShaderMaterial({
         vertexShader: PORTAL_VERT,
         fragmentShader: /* glsl */`uniform vec3 uCol;uniform float uTime,uOn;varying vec2 vUv;
-          void main(){float f=pow(1.0-vUv.y,2.2)*(0.55+0.45*sin(vUv.y*40.0-uTime*6.0));
+          void main(){float f=pow(max(1.0-vUv.y,0.0),2.2)*(0.55+0.45*sin(vUv.y*40.0-uTime*6.0));
           gl_FragColor=vec4(uCol*f*uOn*0.55,1.0);
           #include <colorspace_fragment>
           }`,
