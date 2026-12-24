@@ -53,7 +53,11 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 | `planetas.js` | Catálogo único de planetas: enlaza los ids del universo, del vuelo libre y de los museos de aficiones. |
 | `universo-extra.js` | En el universo emite `planet` y `jump` y pone en la ficha del planeta el botón «Descender a …», que lleva a su museo. |
 | `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, biblioteca, tripulación y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
-| `arranque.js` | El telón: no se dibuja nada hasta que están todos los módulos; entonces compila los shaders una sola vez, sube las texturas, rehace la luz rebotada con todo montado, dibuja cada sala una vez a escondidas y toma las fotos de los reflejos. Espera a que la tarjeta gráfica acabe de verdad antes de dar la nave por lista. Quien pulsa EMBARCAR antes de tiempo ve lo que falta y entra solo (30 s como mucho). |
+| `arranque.js` | El telón y el orden del arranque: no se dibuja nada hasta que están todos los módulos y todos los sombreadores; mientras, se calcula la luz rebotada, se manda la geometría y se generan las texturas de paredes y suelos. Después se estrena cada pieza y se hacen las fotos de los reflejos. Quien pulsa EMBARCAR antes de tiempo ve lo que falta y entra solo (30 s como mucho). |
+| `adelanto.js` | Pide los sombreadores y manda las imágenes de cada módulo en cuanto se monta, para que la tarjeta trabaje a la vez que el procesador, y aplaza lo que necesitaría estrenar alguno (reflejos PMREM, nebulosa del cielo). Regla de oro del arranque: nadie usa un programa hasta que la cola está vacía, porque el primero que lo hace para la página hasta que acaban todos. |
+| `estreno.js` | Cada pieza dibujada una vez en un papel de 64×36, con su material y con los de los pases de profundidad, y las fotos de los reflejos sin pintar la nave alrededor. Quita los tirones de la primera visita a cada sala. |
+| `listos.js` | Preguntar si un sombreador está listo nunca para la página: Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta. |
+| `ensayo.js` | `M.ensayar(viaje)`: lo mismo para un viaje con escena y dibujante propios, detrás del fundido. Lo usan los museos. |
 | `calidad.js` | Qué nivel de calidad le toca a cada equipo. Si se reconoce la tarjeta, empieza en el suyo y no mide; si no, mide una vez, con la tarjeta caliente. A bordo solo se mueve la resolución: el nivel cambia en la visita siguiente, salvo que no llegue ni a 26 fotogramas por segundo. Lo recuerda por tarjeta y por pantalla (`localStorage`, `malkevnia.equipo.v2`). |
 | `diagnostico.js` | `M.diagnostico`: cuánto duró cada parte del arranque (`arranque`) y cada fotograma de más de 100 ms, con la sala, lo que se compiló o subió en él y la función que lo causó (`tirones`). `Malkevnia.diagnostico.resumen()` en la consola lo escribe todo. |
 | `horno.js`, `horno/` | La luz del camarote ya calculada, por calidad. Cada pieza se reconoce por sus vértices: si el módulo cambia una, solo esa se vuelve a calcular a bordo. Se regenera con `node humo/hornear.cjs http://localhost:8810/index.html` y después hay que reconstruir. |
@@ -106,7 +110,7 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   cierra al llegar a unos 7 GB). Opciones: `--movil` (con `--ancho 750 --alto 340`, en horizontal), `--salas`, `--giros`,
   `--hash modo=vuelo` (enlace directo), `--medir` (hace también el paseo a escondidas y la medida de antes de embarcar, que por
   software se saltan: así la encuentra quien tiene tarjeta gráfica), `--con-intro` y `--pila "texto"` (de dónde sale un aviso de
-  consola), `--antes humo/sondas/gl-arranque.js` (apunta cada shader que se compila) y `--preset auto --gpu "NVIDIA GeForce RTX 3090"`
+  consola), `--antes humo/sondas/gl-arranque.js` (apunta cada shader que se compila) y `--preset auto --gpu "NVIDIA GeForce RTX 4080"`
   (como si hubiera esa tarjeta). La cinemática se quita con `?intro=0`, que ya va puesto.
 - `--guion humo/guiones/<x>.cjs` comprueba una cosa concreta e imprime «ok» o «FALLO»: `funcional` (pausa, Esc, ajustes), `modos`
   (`MODO=superficie|atlas|paseo|universo|sistema|orbitas|vuelo`), `museos`, `intro`, `avisos` (móvil), `camarote`, `biblioteca`,
@@ -116,6 +120,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   `--medir` debe salir 0), `horneados` (si la luz se rehace durante el paseo), `visibilidad` (compara píxel a píxel la criba con la
   nave entera, `PARTE=0/4`), `visibilidad-detalle` (qué pieza falta en una mirada), `memoria`, `memoria-dentro`, `subidas`, `ram`,
   `diario` (lo que ha apuntado `M.diagnostico`).
+- Qué para la página al arrancar (esperas a la tarjeta, texturas, estrenos): `node humo/esperas.cjs URL --nivel ultra`. Para preguntar algo
+  suelto a la nave ya abierta: `node humo/pregunta.cjs URL fichero.js`.
 - El arranque: `node humo/perfil-arranque.cjs URL --nivel ultra` dice en qué se va el procesador hasta poder embarcar,
   `node humo/quien-llama.cjs <función>` quién pide lo que tarda, y `node humo/traza-arranque.cjs URL [--tarjeta]` lo mismo con lo del navegador.
 - `humo/cola.sh lista.txt` pasa una lista de pruebas de dos en dos. Con tres navegadores a la vez se acaba la memoria.

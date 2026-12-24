@@ -66,22 +66,6 @@ PARCHES = [
      "neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);\n"
      "    const tabla = new THREE.Mesh(new THREE.BoxGeometry(0.024, 1.1, 3.72), new THREE.MeshStandardMaterial({ color: 0x140a26, roughness: 0.55, metalness: 0.3 })); tabla.position.set(-W + 0.013, 2.43, -0.3); grupo.add(tabla); disponer.push(tabla.geometry, tabla.material);",
      'las luces y la rejilla de la pared se veían a través del cartel de neón: lleva un panel oscuro detrás'),
-    # El camarote hornea su luz vértice a vértice: unos 5 s de procesador en cada visita para sacar siempre lo mismo. Se guarda ya
-    # hecha (unificada/horno/, con humo/hornear.cjs) y aquí solo se lee; si una pieza ha cambiado, esa se vuelve a calcular.
-    ('modulos/camarote/montaje.js', "  const raiz = new THREE.Group(); raiz.name = 'camarote:raiz';",
-     "  const horno = window.MALKEVNIA_HORNO; await horno?.traer?.('camarote', M.calidad?.() || (M.TOUCH ? 'media' : 'alta'));\n  const raiz = new THREE.Group(); raiz.name = 'camarote:raiz';",
-     'trae la luz ya horneada antes de empezar a construir la sala'),
-    ('modulos/camarote/camarote.js', "*hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {",
-     "*hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {\n    const hecho = globalThis.MALKEVNIA_HORNO?.leer?.('camarote', geo); if (hecho) { geo.setAttribute('aLuz', new THREE.BufferAttribute(hecho.luz, 4)); geo.setAttribute('aSomb', new THREE.BufferAttribute(hecho.somb, 2)); geo.userData.hecha = true; return geo; }",
-     'y cada pieza que no ha cambiado se la salta'),
-    ('modulos/camarote/camarote.js', "*rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {",
-     "*rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {\n    const faltan = geos.filter((g) => !g.userData.hecha); if (!faltan.length) return;",
-     'el rebote, igual'),
-    ('modulos/camarote/camarote.js', "const area = fuerza * 0.32;\n    for (const g of geos) {", "const area = fuerza * 0.32;\n    for (const g of faltan) {",
-     'solo para las que faltan'),
-    ('modulos/camarote/camarote.js', "    // manchas de contacto\n    { const c = lienzo(64, 64);",
-     "    globalThis.MALKEVNIA_HORNO?.guardar?.('camarote', geos);\n    // manchas de contacto\n    { const c = lienzo(64, 64);",
-     'y al hornear de verdad deja tomar nota (humo/hornear.cjs)'),
     # La luz rebotada y las fotos de los reflejos se hacían dos veces antes de embarcar: al montar la iluminación, con la nave a
     # medias, y otra vez con todo puesto (arranque.js). Las de la primera vuelta se quedaban además en la cola, sin dueño.
     ('modulos/iluminacion/montaje.js', "sala: salaActual(), hornear: true,", "sala: salaActual(), hornear: false,",
@@ -97,24 +81,106 @@ PARCHES = [
     ('modulos/iluminacion/montaje.js', "mostrarTodo: si => { if (si) M.visibilidad?.pausar?.(); else M.visibilidad?.reanudar?.(); },",
      "mostrarTodo: (si, p) => { const v = M.visibilidad; if (!v) return; if (si) p ? v.fotografiar(...p) : v.pausar(); else v.fotografiando ? v.fotografiar() : v.reanudar(); },",
      'lo decide la visibilidad por salas'),
+    # Con el telón echado no hay nada que esperar: los sombreadores se piden según llegan los módulos (unificada/adelanto.js).
+    ('modulos/iluminacion/montaje.js', "await Promise.race([p.preparar(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});", "if (!M.adelanto) await Promise.race([p.preparar(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});",
+     'la iluminación no espera a la tarjeta al montarse: la nave se prepara toda a la vez'),
+    ('modulos/iluminacion/montaje.js', "get activa() { return !!montada; }, materiales,", "get activa() { return !!montada; }, materiales,\n    /** Viste lo que se acabe de montar. */\n    revisar() { if (montada) { montada.traje.revisar(); montada.pipeline.motor.escanear(); } },",
+     'y viste lo recién montado cuando se lo piden'),
+    # Sombreadores que no cuelgan de ninguna pieza de la escena: se enseñan para poder pedirlos a la vez que los demás.
+    ('modulos/iluminacion/sondas.js', "    pasar, estructura: est,", "    pasar, estructura: est, internos: [mRad, mInt],", 'los del rebote de la luz'),
+    ('modulos/iluminacion/reflejos.js', "    repartir, pedir, avanzar, espejo,", "    repartir, pedir, avanzar, espejo, internos: [mPre],", 'el del filtro de los reflejos'),
+    ('universo-3d/universo.js', "  let asked = !!renderer;\n  nebula.onBeforeRender = (r) => {",
+     "  let asked = !!renderer;\n  nebula.userData.hornear = (r, ya) => { if (ya && asked) return; asked ||= !!ya; bake(r); };\n  nebula.onBeforeRender = (r) => {",
+     'y el de la nebulosa del cielo, que se calcula una vez y se tira'),
+    # Las texturas de la obra (chapa, pintura, suelo…) se generan fuera del hilo principal, pero de una en una: en «ultra» son catorce
+    # segundos, y si la nave embarca antes llegan ya a bordo, cada una con su tirón y con las paredes lisas mientras tanto. Entre varios.
+    ('modulos/iluminacion/texturas.js', "let worker = null, workerFallo = false, siguienteId = 1;",
+     "let worker = null, workerFallo = false, siguienteId = 1;\nconst corro = [], CUANTOS = Math.max(1, Math.min(6, (globalThis.navigator?.hardwareConcurrency || 4) - 2));", 'varias a la vez, según los núcleos'),
+    ('modulos/iluminacion/texturas.js', "  if (worker || workerFallo) return worker;", "  if (workerFallo) return null;\n  if (corro.length >= CUANTOS) return corro.reduce((a, b) => (b.carga < a.carga ? b : a));", 'a quien menos tenga por delante'),
+    ('modulos/iluminacion/texturas.js', "pendientes.delete(e.data.id); e.data.error ?", "pendientes.delete(e.data.id); pz.libre(); if (!pendientes.size) setTimeout(() => { if (!pendientes.size) cerrarWorker(); }, 5000); e.data.error ?", 'y al acabar se despiden'),
+    ('modulos/iluminacion/texturas.js', "try { worker.terminate(); } catch (_) {} worker = null; };\n  } catch (_) {", "for (const w of corro.splice(0)) w.terminate(); worker = null; };\n    worker.carga = 0; corro.push(worker);\n  } catch (_) {", 'si uno falla, se hace aquí'),
+    ('modulos/iluminacion/texturas.js', "    pendientes.set(id, { si, no, reintentar: local });", "    w.carga += W * H; pendientes.set(id, { si, no, reintentar: local, libre() { w.carga -= W * H; } });", 'lo que le queda a cada uno'),
+    ('modulos/iluminacion/texturas.js', "  if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }", "  for (const w of corro.splice(0)) { try { w.terminate(); } catch (_) {} }\n  worker = null;", 'y se cierran todos'),
     # Medir un texto a cada medio píxel de tamaño costaba un segundo entero con 300 libros: la anchura es proporcional al tamaño.
     ('modulos/libreria-3d/libreria-3d.js', "const medir = (s, size) => { ctx.font = `${peso} ${size}px ${fam}`; return ctx.measureText(s).width; };",
      "const anchos = new Map(), medir = (s, size) => { let a = anchos.get(s); if (a === undefined) { ctx.font = `${peso} 64px ${fam}`; anchos.set(s, a = ctx.measureText(s).width / 64); } return a * size; };",
      'cada título se mide una vez y no una por tamaño'),
     ('modulos/iluminacion/nave.js', "materiales.cristal({ tipo: 'ventana' })", "materiales.cristal({ tipo: 'ventana', roughness: .22 })",
      'el reflejo de la sala en los ventanales salía como una lluvia de rombos blancos (los píxeles de la foto): ahora es un brillo suave'),
-    ('modulos/vuelo-libre/vuelo-libre.js', "export async function createFlight({ canvas, onExit, ...rest } = {}) { return init(canvas, { onExit, ...rest }); }",
-     """export async function createFlight({ canvas, onExit, ...rest } = {}) {
-  const v = init(canvas, { onExit, ...rest }), r = v.renderer, t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-  try {
-    r.setRenderTarget(t); r.compile(v.scene, v.camera); r.setRenderTarget(null);
-    for (const fin = performance.now() + 15000; performance.now() < fin && r.info.programs.some(p => !p.isReady());) await new Promise(ok => setTimeout(ok, 12));
-  } catch (e) { console.warn('vuelo: compilar', e); } finally { r.setRenderTarget(null); t.dispose(); }
-  return v;
-}""",
-     'los sombreadores del vuelo se compilan en paralelo con el fundido delante: congelaban dos segundos el primer fotograma'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
      'dentro de la web el catálogo cambia y ese total era fijo'),
+    # Los carteles del cine: a cada película se le pintaba un cartel inventado mientras llegaba el suyo (medio segundo en la primera visita).
+    ('modulos/sala-cine/sala-cine.js', "const c = canvas(512, 768); const film = films[i]; drawPoster(c, film); const t = ctex(c);",
+     "const c = canvas(512, 768); const film = films[i]; if (film.poster) { const g = c.getContext('2d'); g.fillStyle = '#0d0818'; g.fillRect(0, 0, 512, 768); } else drawPoster(c, film); const t = ctex(c);",
+     'quien tiene cartel lo espera en oscuro'),
+    ('modulos/sala-cine/sala-cine.js', "}).catch(() => { /* sin CORS o sin red: se queda el póster generado */ });", "}).catch(() => { drawPoster(c, film); t.needsUpdate = true; });",
+     'y el inventado se pinta solo si el suyo no llega'),
+    # Los viajes se preparan mientras la nave se oscurece, en vez de esperar antes los 0,6 s del fundido (unificada/fundido.js).
+    ('index.html', """  $('fade').style.opacity = 1; await new Promise(r => setTimeout(r, 600));
+  inUniverse = true;""",
+     """  const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();
+  inUniverse = true;""",
+     'el universo se prepara mientras la nave se oscurece'),
+    ('index.html', """const wrap = document.createElement('div'); wrap.id = 'uniWrap'; const c = document.createElement('canvas'); wrap.appendChild(c); document.body.appendChild(wrap);
+  const exit = async () => {
+    $('fade').style.opacity = 1; await new Promise(r => setTimeout(r, 600));""",
+     """const wrap = document.createElement('div'); wrap.id = 'uniWrap'; wrap.style.opacity = 0; const c = document.createElement('canvas'); wrap.appendChild(c); document.body.appendChild(wrap);
+  const exit = async () => {
+    await window.MALKEVNIA_FUNDIDO.aNegro();""",
+     'lo mismo'),
+    ('index.html', "await uni.ready; emit('modeready', { mode: 'universo'",
+     "await uni.ready; await luz.negro; wrap.style.opacity = ''; emit('modeready', { mode: 'universo'",
+     'lo mismo'),
+    ('integracion.js', """      $('fade').style.opacity = 1; await wait(600);
+      if (document.pointerLockElement) document.exitPointerLock();
+      N.setAway(true); cm()?.setEnabled(false); mode('superficie', id);
+      const wrap = document.createElement('div'); wrap.id = 'surf';""",
+     """      const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();
+      if (document.pointerLockElement) document.exitPointerLock();
+      N.setAway(true); cm()?.setEnabled(false); mode('superficie', id);
+      const wrap = document.createElement('div'); wrap.id = 'surf'; wrap.style.opacity = 0;""",
+     'los museos, igual'),
+    ('integracion.js', """txt.append(b, h.texto); } });
+      } catch (e)""",
+     """txt.append(b, h.texto); } });
+        await window.Malkevnia.ensayar?.(ctrl); await luz.negro; wrap.style.opacity = '';
+      } catch (e)""",
+     'el museo se dibuja una vez entero detrás del fundido (unificada/ensayo.js): congelaba 0,7 s el primer fotograma'),
+    ('integracion.js', """        $('fade').style.opacity = 1; await wait(600);
+        try { ctrl.dispose(); } catch {}""",
+     """        await window.MALKEVNIA_FUNDIDO.aNegro();
+        try { ctrl.dispose(); } catch {}""",
+     'lo mismo'),
+    ('integracion.js', """      $('fade').style.opacity = 1; await wait(600);
+      if (document.pointerLockElement) document.exitPointerLock();
+      N.setAway(true); cm()?.setEnabled(false); window.AudioNave?.setMuted(true); mode('vuelo');
+      const wrap = document.createElement('div'); wrap.id = 'uniWrap';""",
+     """      const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();
+      if (document.pointerLockElement) document.exitPointerLock();
+      N.setAway(true); cm()?.setEnabled(false); window.AudioNave?.setMuted(true); mode('vuelo');
+      const wrap = document.createElement('div'); wrap.id = 'uniWrap'; wrap.style.opacity = 0;""",
+     'el vuelo, igual'),
+    ('integracion.js', """        $('fade').style.opacity = 1; await wait(600);
+        try { v?.stop?.(); v?.dispose?.(); } catch {}""",
+     """        await window.MALKEVNIA_FUNDIDO.aNegro();
+        try { v?.stop?.(); v?.dispose?.(); } catch {}""",
+     'lo mismo'),
+    ('integracion.js', "        emit('modeready', { mode: 'vuelo', id: null, instancia: v });",
+     """        await luz.negro; wrap.style.opacity = '';
+        emit('modeready', { mode: 'vuelo', id: null, instancia: v });""",
+     'lo mismo'),
+    ('integracion.js', """        v.start();
+      } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false;""",
+     """        v.start(); await Promise.race([v.preparado, wait(9000)]);
+      } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false;""",
+     'y no se aclara hasta que los fenómenos y los módulos que se suman al vuelo han llegado'),
+    ('integracion.js', "onExit: () => leave(), calidad: N.TOUCH ? 'media' : 'alta',", "onExit: () => leave(), calidad: window.Malkevnia.calidad?.() || (N.TOUCH ? 'media' : 'alta'),",
+     'el vuelo se abre con la calidad de la nave: salía siempre en alta'),
+    ('integracion.js', "id, { calidad: N.TOUCH ? 'media' : 'alta', onHito:", "id, { calidad: window.Malkevnia.calidad?.() || (N.TOUCH ? 'media' : 'alta'), onHito:",
+     'y los museos'),
+    ('modulos/intro/montaje.js', 'indeterminada: true, retardo: 400 });',
+     'indeterminada: true, retardo: 900 });',
+     'el modo empieza ahora medio segundo antes: con 0,4 s asomaba en viajes que se abren enseguida'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 

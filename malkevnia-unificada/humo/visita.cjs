@@ -3,7 +3,7 @@
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
 //                        [--preset auto --gpu "Intel UHD Graphics" --equipo bajo] [--con-intro]     (--movil con --ancho 750 --alto 340: en horizontal)
-//                        [--hash modo=vuelo]  abre con ese enlace directo
+//                        [--hash modo=vuelo]  abre con ese enlace directo      [--limpia]  las fotos sin letreros, para comparar dos versiones
 //                        [--antes fichero.js]  lo mete en la página antes que nada (humo/sondas/)
 //                        [--pila "texto"]  imprime la pila de los avisos de consola que lo contengan
 //                        [--medir]  con el nivel fijo, hace también el paseo a escondidas de antes de embarcar, que por
@@ -36,7 +36,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message|GPU stall/.test(m.text())) apunta(m.type() + ': ' + m.text().slice(0, 400)); });
   page.on('pageerror', e => apunta('excepción: ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
   page.on('response', r => { if (r.status() >= 400) apunta('http ' + r.status() + ' ' + r.url()); });
-  // --preset auto: como un visitante cualquiera. --gpu "NVIDIA GeForce RTX 3090" hace creer que hay esa tarjeta; --equipo alto, que en la
+  // --preset auto: como un visitante cualquiera. --gpu "NVIDIA GeForce RTX 4080" hace creer que hay esa tarjeta; --equipo alto, que en la
   // última visita aguantó ese nivel
   await page.addInitScript(([p, equipo, medir, gpu]) => {
     window.MALKEVNIA_DEPURAR = true;                               // que three avise de un sombreador que no compile
@@ -79,6 +79,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   console.log(seg(), 'preparada', JSON.stringify(await page.evaluate(() => window.Malkevnia?.preparada)));
   await pasos(3); await page.evaluate(() => { document.getElementById('c').style.transition = 'none'; }); await foto('00-inicio');
   await page.click('#go'); await pasos(2); await espera(300);
+  if (a.includes('--limpia')) await page.addStyleTag({ content: 'body > *:not(canvas):not(#uniWrap):not(#surf):not(.mk-modo){visibility:hidden!important} body > *:not(canvas) *{visibility:hidden!important} #uniWrap canvas,#surf canvas,.mk-modo canvas{visibility:visible!important}' });
   await page.evaluate(() => { const f = document.getElementById('fade'); if (f) f.style.transition = 'none'; });
 
   // cuenta un fotograma completo de la nave (con composer, render.calls solo guarda el último pase)

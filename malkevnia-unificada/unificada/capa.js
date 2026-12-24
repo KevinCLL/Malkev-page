@@ -17,11 +17,14 @@ import { vigilarUniverso } from './universo-extra.js';
 import { amueblar, fundirEstructura } from './retoques.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
+import { crearAdelanto } from './adelanto.js';
+import { ensayar } from './ensayo.js';
 import { vigilar, timon, recordado, anotar, topeDe } from './calidad.js';
 import { crearDiagnostico, empieza, acaba } from './diagnostico.js';
+import { oscurecer, aNegro } from './fundido.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -142,9 +145,10 @@ export default async function capa(N) {
     };
   };
 
-  // mientras el capitán duerme en su camarote, la nave baja la voz
+  // mientras el capitán duerme en su camarote, la nave baja la voz; y mientras sueña, el sueño tapa la pantalla: no se dibuja
   let durmiendo = false;
   bus.on('sleep', d => {
+    elTelon()?.retener(d?.phase === 'dream');
     const ahora = d?.phase === 'start' || d?.phase === 'dream';
     if (ahora === durmiendo) return; durmiendo = ahora;
     for (const c of ['ambiente', 'efectos']) audio.duck(c, ahora ? .3 : 1);
@@ -198,11 +202,10 @@ export default async function capa(N) {
   // Devuelve una promesa que se resuelve al volver a la nave. La nave deja de renderizar mientras tanto.
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const ponerModo = (m, id) => { const f = N.mode || N.setMode || M.setMode; if (typeof f === 'function') f(m, id); else bus.emit('mode', { mode: m, id, prev: modos.actual }); };
-  const fundido = async v => { const f = $('fade'); if (f) { f.style.opacity = v; await wait(600); } };
+  const aclarar = async () => { const f = $('fade'); if (f) { f.style.opacity = 0; await wait(600); } };
   modos.entrar = (id, op = {}) => new Promise(async (resolver, rechazar) => {
     if (modos.actual !== 'nave') return rechazar(new Error('ya hay un modo abierto: ' + modos.actual));
-    const sala = N.lastRoom?.id;
-    await fundido(1);
+    const sala = N.lastRoom?.id, luz = await oscurecer();
     if (document.pointerLockElement) document.exitPointerLock();
     N.setAway?.(true); M.movil?.setEnabled?.(!!op.botones); if (op.botones) M.movil?.setButtons?.(op.botones);
     const muteAntes = (() => { try { return AudioNave.getState().muted; } catch { return true; } })();
@@ -210,7 +213,7 @@ export default async function capa(N) {
     try { ponerModo(id, op.idDestino ?? null); } finally { enlaceModo = null; }
     if (op.ambiente) setTimeout(() => audio.ambiente(op.ambiente), 60);
     const wrap = document.createElement('div'); wrap.className = 'mk-modo'; wrap.dataset.modo = id;
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000;opacity:0';   // hasta que esté todo negro
     // lienzo: false si el módulo crea su propio canvas dentro de `contenedor`
     const canvas = op.lienzo === false ? null : document.createElement('canvas');
     if (canvas) { canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; wrap.appendChild(canvas); }
@@ -220,14 +223,14 @@ export default async function capa(N) {
     const salir = async () => {
       if (fuera) return; fuera = true;
       removeEventListener('keydown', onKey, true);
-      await fundido(1);
+      await aNegro();
       try { inst?.stop?.(); } catch (e) { console.warn(e); }
       try { await inst?.dispose?.(); } catch (e) { console.warn(e); }
       wrap.remove(); N.setAway?.(false);
       M.movil?.setButtons?.([{ id: 'act', label: 'Usar', onPress: () => N.useNearest?.() }]); M.movil?.setEnabled?.(true);
       try { if (!muteAntes) AudioNave.setMuted(false); } catch { /* sin audio */ }
       ponerModo('nave', N.lastRoom?.id ?? sala);   // el modo puede haber dejado al capitán en otra sala (el paseo vuelve por la esclusa)
-      await fundido(0); N.lock?.();
+      await aclarar(); N.lock?.();
       resolver();
     };
     addEventListener('keydown', onKey, true);
@@ -238,15 +241,16 @@ export default async function capa(N) {
     }
     try {
       inst = await op.crear({ canvas, contenedor: wrap, salir, calidad: calidad(), audio, THREE: M.THREE });
+      await luz.negro; wrap.style.opacity = '';
       inst?.start?.();
       bus.emit('modeready', { mode: id, id: op.idDestino ?? null, instancia: inst || null });
     } catch (e) {
       console.warn('modo', id, e); fuera = true; removeEventListener('keydown', onKey, true);
       wrap.remove(); N.setAway?.(false); M.movil?.setEnabled?.(true); ponerModo('nave', sala);
-      await fundido(0); M.showPanel('Sistemas', 'No se pudo abrir', 'Este módulo no ha respondido. Inténtalo más tarde.');
+      await aclarar(); M.showPanel('Sistemas', 'No se pudo abrir', 'Este módulo no ha respondido. Inténtalo más tarde.');
       return rechazar(e);
     }
-    await fundido(0);
+    await aclarar();
   });
 
   /* ---------- ¿hay otra interfaz encima de la nave? ---------- */
@@ -314,7 +318,7 @@ export default async function capa(N) {
   const PROPIOS_NAVE = { movil: 1, captures: 1, fadeTo: 1 };
   ampliar(M, {
     unificada: VERSION, bus, hud: { toast: hud.toast, pildora: hud.pildora }, pausa, audio, calidad, planetas, datos, i18n, modos,
-    diagnostico: crearDiagnostico({ M, sala: () => N.lastRoom?.id || null, modo: () => modos.actual }), descender, atenuar, visibilidad, irASala: id => N.goRoom?.(id),
+    diagnostico: crearDiagnostico({ M, sala: () => N.lastRoom?.id || null, modo: () => modos.actual }), descender, ensayar, atenuar, visibilidad, irASala: id => N.goRoom?.(id),
     get movil() { return window.__cm || N.modules?.controles || null; },
     get capturas() { return N.captures; },
     get captures() { return N.captures; },
@@ -399,13 +403,17 @@ export default async function capa(N) {
       if (typeof fn !== 'function') throw new Error('sin función de montaje');
       const h = await fn(MN, N);
       (M.extensiones ||= {})[ext.id] = h || true;
-      ok.push(ext.id); carga.estado(ext.id, 'listo');
+      ok.push(ext.id); carga.estado(ext.id, 'listo'); M.adelanto?.alMontar(ext.id);
     } catch (e) { console.warn('extensión', ext.id, e); fallos.push(ext.id); carga.estado(ext.id, 'error'); }
     acaba('  ' + ext.id);
   };
   // no bloquea el arranque de la nave: las extensiones se montan en paralelo y avisan al terminar
+  // La iluminación va la primera: en cuanto viste los materiales de la nave, la tarjeta gráfica ya puede ir preparando sombreadores
+  // mientras se montan los demás (adelanto.js)
+  const telon = elTelon(); if (telon && !telon.abierto) M.adelanto = crearAdelanto(M, { pintar: () => telon.pintar() });
+  const luces = EXTENSIONES.filter(e => e.id === 'iluminacion'), resto = EXTENSIONES.filter(e => e.id !== 'iluminacion');
   empieza('módulos');
-  Promise.allSettled(EXTENSIONES.map(cargar)).then(() => {
+  Promise.allSettled(luces.map(cargar)).then(() => Promise.allSettled(resto.map(cargar))).then(() => {
     const todos = [...new Set([...(M.failed || []), ...fallos])];
     const listo = todos.length ? `Sistemas en línea, salvo: ${todos.join(', ')}` : 'Todos los sistemas en línea';
     acaba('módulos'); carga.terminar();
@@ -417,7 +425,7 @@ export default async function capa(N) {
     const jugando = () => !!$('start')?.hidden;
     const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
     const avisarNivel = (nivel, enMarcha) => hud.toast(enMarcha ? `Ajustando la nave a calidad «${nivel}»…` : `Calidad «${nivel}», lista`, { ms: 2600 });
-    M.preparada = preparar({ M, RP, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
+    M.preparada = preparar({ M, RP, adelanto: M.adelanto || null, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
       try { gobernar(jugando); } catch (e) { console.warn('resolución a bordo', e); }
       elTelon()?.abrir(); elEmbarque()?.terminar();
       return r;

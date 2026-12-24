@@ -1,4 +1,4 @@
-# Contrato de módulos · La Malkevnia unificada (v1.8, nave v4)
+# Contrato de módulos · La Malkevnia unificada (v1.9, nave v4)
 
 Este documento es el punto de encuentro de todos los hilos que meten cosas en la nave.
 Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie toque su código.

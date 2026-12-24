@@ -6,7 +6,7 @@ const almacen = new Map();
 Object.assign(globalThis, { localStorage: { getItem: k => almacen.get(k) ?? null, setItem: (k, v) => void almacen.set(k, v) }, innerWidth: 3440, innerHeight: 1440, devicePixelRatio: 1, document: { hidden: false } });
 const { vigilar, recordado, anotar, enAuto, techo, pantalla, NIVELES, timon, escalaInicial, topeDe } = await import('../unificada/calidad.js');
 
-const RTX = { gpu: 'NVIDIA GeForce RTX 3090', motivo: 'GPU dedicada de gama alta', recomendado: 'ultra' };
+const RTX = { gpu: 'NVIDIA GeForce RTX 4080', motivo: 'GPU dedicada de gama alta', recomendado: 'ultra' };
 const RARA = { gpu: 'desconocida', motivo: 'El navegador oculta la GPU', recomendado: 'medio' };
 /** Una visita de `seg` segundos a `fps` y con esa resolución. Devuelve lo que queda apuntado para la próxima. */
 function visita(t, { info = RTX, nivel, escala = 1, fps = 60, seg = 60, minima = .6, prefs = { preset: 'auto' }, aBordo = () => true, pausado = false }) {

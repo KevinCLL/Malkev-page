@@ -56,6 +56,7 @@ html #uniWrap{z-index:var(--z-modo)}
 html #pause,html #panel{z-index:var(--z-panel)}   /* antes 20: empataban con los controles táctiles */
 html #start{z-index:var(--z-carga)}
 html #fade{z-index:var(--z-fundido)}              /* antes 40: quedaba por debajo de fichas y lectores */
+html #fade[style*="opacity: 1"]{transition-duration:.35s}   /* a negro, deprisa: al otro lado hay un viaje esperando (fundido.js) */
 html.mk-negro #fade{opacity:1!important}          /* universo → museo en un solo fundido (capa.js, descender) */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
