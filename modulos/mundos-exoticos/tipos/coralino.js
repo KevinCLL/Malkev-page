@@ -153,11 +153,15 @@ export default {
       void main(){
         vec3 n = normalize(vObj);
         vec3 p = n * 1.4 + uSeed;
-        vec3 w = vec3(snoise(p * 1.2), snoise(p * 1.2 + vec3(3.3, 7.1, 1.7)), snoise(p * 1.2 + vec3(6.2, 2.4, 8.8)));
-        float h = fbm(p * 1.1 + w * 0.5, OCT2) * 0.5 + 0.5 + 0.03 * snoise(n * 40.0 + w * 2.0);
+        vec3 w = vec3(0.0), ola = vec3(0.0); // todos los ruidos en un solo bucle: Direct3D copia snoise en cada sitio donde se llama
+        ${ctx.ruidosGLSL([['w.x', 'p*1.2'], ['w.y', 'p*1.2+vec3(3.3,7.1,1.7)'], ['w.z', 'p*1.2+vec3(6.2,2.4,8.8)'], ['fondo', 'p*1.1+w*0.5', 'OCT2'], ['grano', 'n*40.0+w*2.0'],
+          ['cresta1', 'n*1.9+w*0.7+uSeed*0.2'], ['cresta2', 'n*4.3-w*0.9+7.0'], ['punto1', 'n*70.0+w*3.0'], ['punto2', 'n*150.0-w*4.0'], ['surco', 'n*55.0+w*2.0'],
+          ['cubre', 'n*8.0-w*2.0'], ['verde', 'n*60.0'], ['ola.x', 'n*90.0+uTime*0.2'], ['ola.y', 'n*90.0+4.0-uTime*0.2'], ['ola.z', 'n*90.0+8.0'], ['deriva', 'n*10.0+w*2.0+uTime*0.01']])}
+        ${ctx.celdasGLSL([['vc', 'n*24.0+w*1.5'], ['cv', 'n*150.0+vec3(0.0,uTime*0.12,uTime*0.07)+w']])}
+        float h = fondo * 0.5 + 0.5 + 0.03 * grano;
         // cadenas de arrecife: crestas largas que suben el fondo hasta la plataforma
-        float ridge = pow(max(1.0 - abs(snoise(n * 1.9 + w * 0.7 + uSeed * 0.2)),0.0), 6.0);
-        float ridge2 = pow(max(1.0 - abs(snoise(n * 4.3 - w * 0.9 + 7.0)),0.0), 10.0);
+        float ridge = pow(max(1.0 - abs(cresta1),0.0), 6.0);
+        float ridge2 = pow(max(1.0 - abs(cresta2),0.0), 10.0);
         h += ridge * 0.11 + ridge2 * 0.05 * smoothstep(0.35, 0.6, h);
         // atolones: anillos de arena con laguna, elevan el fondo a su alrededor
         float ringLand = 0.0, lagoon = 0.0;
@@ -165,10 +169,11 @@ export default {
           vec4 A = uAt[i];
           if (A.w < 0.0) continue;
           float d = acos(clamp(dot(n, A.xyz), -1.0, 1.0));
-          float r = A.w * (1.0 + 0.14 * snoise(n * 11.0 + float(i) * 3.1));
+          float r = 0.0, hueco = 0.0;
+          for (int j = uMxCero; j < 2; j++) { float q = snoise(j == 0 ? n * 11.0 + float(i) * 3.1 : n * 30.0 + float(i)); if (j == 0) r = A.w * (1.0 + 0.14 * q); else hueco = q; }
           h = max(h, mix(h, uShelf + 0.03, smoothstep(r * 1.7, r * 1.08, d)));
           float band = abs(d - r) / (r * 0.12);
-          float gaps = smoothstep(0.2, 0.55, snoise(n * 30.0 + float(i)) * 0.5 + 0.65);
+          float gaps = smoothstep(0.2, 0.55, hueco * 0.5 + 0.65);
           ringLand = max(ringLand, smoothstep(1.0, 0.4, band) * gaps);
           lagoon = max(lagoon, smoothstep(r * 0.95, r * 0.7, d));
         }
@@ -179,31 +184,29 @@ export default {
         float water = 1.0 - landM;
 
         // coral fractal: especies por celdas, encaje de ruido crestado dentro
-        vec3 vc = voronoi(n * 24.0 + w * 1.5);
-        float lace = 1.0 - abs(snoise(n * 70.0 + w * 3.0));
-        float lace2 = 1.0 - abs(snoise(n * 150.0 - w * 4.0));
-        float frac = pow(max(lace,0.0), 5.0) * 0.8 + pow(max(lace2,0.0), 7.0) * 0.5;
-        float brain = 0.5 + 0.5 * sin(snoise(n * 55.0 + w * 2.0) * 9.0);
+        float lace = 1.0 - abs(punto1);
+        float lace2 = 1.0 - abs(punto2);
+        float encaje = pow(max(lace,0.0), 5.0) * 0.8 + pow(max(lace2,0.0), 7.0) * 0.5;
+        float brain = 0.5 + 0.5 * sin(surco * 9.0);
         vec3 cc = coralCol(vc.z);
         vec3 cc2 = coralCol(fract(vc.z * 7.31));
-        float coverN = snoise(n * 8.0 - w * 2.0) * 0.5 + 0.5;
+        float coverN = cubre * 0.5 + 0.5;
         float cover = smoothstep(0.42, 0.62, coverN + crest * 0.25) * shallow * (1.0 - lagoon * 0.7);
-        vec3 coral = mix(cc, cc2, step(0.55, fract(vc.z * 3.7)) * 0.6) * (0.6 + 0.55 * mix(frac, brain, step(0.5, fract(vc.z * 5.3))));
+        vec3 coral = mix(cc, cc2, step(0.55, fract(vc.z * 3.7)) * 0.6) * (0.6 + 0.55 * mix(encaje, brain, step(0.5, fract(vc.z * 5.3))));
         coral *= 0.8 + 0.3 * smoothstep(0.0, 0.2, vc.y - vc.x);
 
         // agua: color por profundidad; en lo somero se ve el fondo casi sin filtrar
         float deepT = smoothstep(uShelf - 0.05, uShelf - 0.3, h);
         vec3 deep = mix(uDeep1, uDeep0, deepT);
-        vec3 sandW = mix(uShal, uSand, 0.22 + 0.25 * crest) * (0.9 + 0.15 * frac);
+        vec3 sandW = mix(uShal, uSand, 0.22 + 0.25 * crest) * (0.9 + 0.15 * encaje);
         vec3 bottom = mix(sandW, coral, cover * (0.75 + 0.25 * crest));
         vec3 col0 = mix(deep, bottom, shallow);
         col0 = mix(col0, mix(uShal * 1.1, uSand, 0.3), lagoon * (1.0 - cover) * water * 0.6);
         float drop = smoothstep(uShelf - 0.09, uShelf - 0.04, h) * (1.0 - shallow);    // talud: azul intenso
         col0 = mix(col0, mix(deep, uShal, 0.45), drop * 0.7);
-        vec3 cv = voronoi(n * 150.0 + vec3(0.0, uTime * 0.12, uTime * 0.07) + w);
         float caus = smoothstep(0.1, 0.0, cv.y - cv.x) * shallow * water * (1.0 - cover * 0.7);
         // tierra: arena y palmeras en islas y anillos
-        float veg = smoothstep(0.35, 0.7, snoise(n * 60.0) * 0.5 + 0.5) * smoothstep(uShelf + 0.17, uShelf + 0.21, h + ringLand * 0.03);
+        float veg = smoothstep(0.35, 0.7, verde * 0.5 + 0.5) * smoothstep(uShelf + 0.17, uShelf + 0.21, h + ringLand * 0.03);
         vec3 landC = mix(uSand, uLand, veg * 0.85);
         vec3 alb = mix(col0, landC, landM);
 
@@ -216,7 +219,7 @@ export default {
         vec3 col = alb * (diff * uLightColor * 1.12 + vec3(0.01, 0.014, 0.022));
         col += uLightColor * caus * 0.2 * diff;
         // superficie del agua: olas suaves, brillo y reflejo del cielo
-        vec3 wn = normalize(Nw + 0.05 * vec3(snoise(n * 90.0 + uTime * 0.2), snoise(n * 90.0 + 4.0 - uTime * 0.2), snoise(n * 90.0 + 8.0)) * water);
+        vec3 wn = normalize(Nw + 0.05 * ola * water);
         vec3 H = normalize(L + Vv);
         float sp = pow(max(dot(wn, H), 0.0), 160.0) * 0.7 + pow(max(dot(Nw, H), 0.0), 20.0) * 0.05;
         col += water * sp * uLightColor * step(0.0, ndl);
@@ -224,9 +227,9 @@ export default {
         // los mares someros brillan con luz propia (más fuerte de noche)
         float pulse = 0.65 + 0.35 * sin(uTime * 0.6 + vc.z * 12.0 + h * 20.0);
         col += uShal * shallow * water * 0.06;
-        col += uBio * shallow * water * night * (0.06 + 0.42 * cover * (0.4 + 0.6 * frac)) * pulse;
+        col += uBio * shallow * water * night * (0.06 + 0.42 * cover * (0.4 + 0.6 * encaje)) * pulse;
         col += uBio * drop * night * 0.25 * water;                                   // borde del arrecife
-        float plank = smoothstep(0.93, 1.0, 1.0 - abs(snoise(n * 10.0 + w * 2.0 + uTime * 0.01))) * (1.0 - shallow) * water;
+        float plank = smoothstep(0.93, 1.0, 1.0 - abs(deriva)) * (1.0 - shallow) * water;
         col += uBio * plank * night * 0.16;
         if (uCiv > 0.5) {
           float c = civLights(n, uCiv, uSeed * 0.05);
