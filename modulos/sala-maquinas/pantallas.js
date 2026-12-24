@@ -34,7 +34,8 @@ export function consejos(e, sim, NOMBRES) {
   return out;
 }
 
-export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
+// Generador: cada pantalla se dibuja aparte, porque medir y pintar sus textos lleva unos milisegundos.
+export function* crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
   const { ui, crearHolo } = P;
   const piezas = [];
   const raiz = C.raiz;
@@ -117,7 +118,7 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     }
   }
   const A = C.anclas;
-  const pPrincipal = anadir({ ancho: A.principal.ancho, alto: A.principal.alto, color: PALETA.cian, marco: true, emisor: false }, principal, { cada: 0.4, clave: () => [e.nivel, e.historial.indice, modoTexto(), pct(e.enParada ? 1 - e.scram * 0.98 : e.estabilidad), UNIDADES.temperatura(e.temperatura), UNIDADES.potencia(e.potencia), UNIDADES.caudal(e.caudal), UNIDADES.presion(e.presion), pct(e.refrigerante), pct(e.contencion), pct(e.demanda), ...ultimosConsejos.slice(0, 3).map(c => c.texto)].join('|'), pos: A.principal.pos, rotY: A.principal.rotY });
+  const pPrincipal = anadir({ ancho: A.principal.ancho, alto: A.principal.alto, color: PALETA.cian, marco: true, emisor: false }, principal, { cada: 0.4, clave: () => [e.nivel, e.historial.indice, modoTexto(), pct(e.enParada ? 1 - e.scram * 0.98 : e.estabilidad), UNIDADES.temperatura(e.temperatura), UNIDADES.potencia(e.potencia), UNIDADES.caudal(e.caudal), UNIDADES.presion(e.presion), pct(e.refrigerante), pct(e.contencion), pct(e.demanda), ...ultimosConsejos.slice(0, 3).map(c => c.texto)].join('|'), pos: A.principal.pos, rotY: A.principal.rotY }); yield;
 
   /* ---------- banda que gira alrededor del collarín superior ---------- */
   const textoBanda = () => {
@@ -138,7 +139,7 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     g.fillStyle = 'rgba(181,155,255,.75)'; g.fillRect(0, 6, w, 2); g.fillRect(0, h - 8, w, 2);
   }
   const pBanda = anadir({ ancho: A.banda.radio * Math.PI * 2, alto: A.banda.alto, color: PALETA.lavanda, cilindro: { radio: A.banda.radio, arco: Math.PI * 2 }, marco: false, emisor: false }, banda,
-    { cada: 1, clave: () => textoBanda().join(), pos: A.banda.pos });
+    { cada: 1, clave: () => textoBanda().join(), pos: A.banda.pos }); yield;
 
   /* ---------- estaciones ---------- */
   function refrigerante(g, w, h) {
@@ -191,9 +192,9 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     if (fuga) return { texto: 'Hay una fuga: el nivel bajará', color: PALETA.ambar };
     return { texto: 'Circuito en equilibrio', color: PALETA.turquesa };
   }
-  if (A.refrigerante) anadir({ ancho: A.refrigerante.ancho, alto: A.refrigerante.alto, color: PALETA.cian }, refrigerante, { cada: 0.4, clave: () => [UNIDADES.caudal(e.caudal), UNIDADES.presion(e.presion), pct(e.refrigerante), consejoEstacion('refrigerante').texto].join('|'), pos: A.refrigerante.pos, rotY: A.refrigerante.rotY || 0, padre: A.refrigerante.padre || raiz });
-  if (A.inyector) anadir({ ancho: A.inyector.ancho, alto: A.inyector.alto, color: PALETA.magenta }, inyector, { cada: 0.4, clave: () => [UNIDADES.potencia(e.potencia), pct(e.potencia), pct(e.demanda), consejoEstacion('inyector').texto].join('|'), pos: A.inyector.pos, rotY: A.inyector.rotY || 0, padre: A.inyector.padre || raiz });
-  const pCampo = !A.contencion ? null : anadir({ ancho: A.contencion.ancho, alto: A.contencion.alto, color: PALETA.lavanda }, contencion, { cada: 0.12, clave: () => [pct(e.contencion), !!e.enParada, ...e.anillos.map(a => (a.desalineacion > 0 ? 's' : 'f') + Math.round(a.fase * 300))].join('|'), pos: A.contencion.pos, rotY: A.contencion.rotY || 0, padre: A.contencion.padre || raiz });
+  if (A.refrigerante) yield anadir({ ancho: A.refrigerante.ancho, alto: A.refrigerante.alto, color: PALETA.cian }, refrigerante, { cada: 0.4, clave: () => [UNIDADES.caudal(e.caudal), UNIDADES.presion(e.presion), pct(e.refrigerante), consejoEstacion('refrigerante').texto].join('|'), pos: A.refrigerante.pos, rotY: A.refrigerante.rotY || 0, padre: A.refrigerante.padre || raiz });
+  if (A.inyector) yield anadir({ ancho: A.inyector.ancho, alto: A.inyector.alto, color: PALETA.magenta }, inyector, { cada: 0.4, clave: () => [UNIDADES.potencia(e.potencia), pct(e.potencia), pct(e.demanda), consejoEstacion('inyector').texto].join('|'), pos: A.inyector.pos, rotY: A.inyector.rotY || 0, padre: A.inyector.padre || raiz });
+  const pCampo = !A.contencion ? null : anadir({ ancho: A.contencion.ancho, alto: A.contencion.alto, color: PALETA.lavanda }, contencion, { cada: 0.12, clave: () => [pct(e.contencion), !!e.enParada, ...e.anillos.map(a => (a.desalineacion > 0 ? 's' : 'f') + Math.round(a.fase * 300))].join('|'), pos: A.contencion.pos, rotY: A.contencion.rotY || 0, padre: A.contencion.padre || raiz }); yield;
 
   /* ---------- pantallas embutidas en la consola ---------- */
   const ranura = {
@@ -241,9 +242,9 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     () => String(e.historial.indice),
     () => e.mensajes.map(m => m.tipo + m.texto).join('|'),
   ];
-  (C.consola?.ranuras || []).slice(0, 4).forEach((r, i) => {
-    anadir({ ancho: r.ancho, alto: r.alto, pxPorMetro: 620, color: PALETA.lavanda, marco: false, emisor: false }, orden[i], { cada: 0.5, clave: claves[i], pos: r.pos, quat: r.quat, padre: C.consola.group });
-  });
+  for (const [i, r] of (C.consola?.ranuras || []).slice(0, 4).entries()) {
+    yield anadir({ ancho: r.ancho, alto: r.alto, pxPorMetro: 620, color: PALETA.lavanda, marco: false, emisor: false }, orden[i], { cada: 0.5, clave: claves[i], pos: r.pos, quat: r.quat, padre: C.consola.group });
+  }
 
   /* ---------- balizas: señalan dónde está cada avería ---------- */
   const balizas = {};
@@ -262,6 +263,7 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
   }
   crearBaliza('sobrecalentamiento', 'llave', 'BOMBA P-1', PALETA.ambar, C.bombaPos.clone().setY(1.95));
   crearBaliza('contencion', 'plasma', 'CALIBRAR CAMPO', PALETA.ambar, C.consolaContencionPos.clone().setY(2.25));
+  yield;
   for (const k in C.juntas) crearBaliza(k, 'gota', 'FUGA ' + NOMBRES.juntas[k].match(/R-\d/)[0], PALETA.cian, C.juntas[k].pos.clone().setY(Math.min(2.45, C.juntas[k].pos.y + 0.55)));
 
   /* ---------- API ---------- */

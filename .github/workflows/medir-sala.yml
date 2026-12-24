@@ -1,0 +1,47 @@
+# Mide en Windows cuánto tarda en cargar la nave con la sala de máquinas de antes y con la de esta rama, con el Chrome de la máquina y el
+# Direct3D que no necesita tarjeta gráfica. Solo corre en la rama de la sala, y solo si cambia este fichero o la ronda de medidas.
+name: Medir la sala de máquinas
+on:
+  push:
+    branches: [claude/project-thread-lz7nq4]
+    paths: ['.github/workflows/medir-sala.yml', 'modulos/sala-maquinas/pruebas/ronda.sh']
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [1, 2]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      # la nave 1.8 construida está en la rama de las pruebas; los ficheros que cambian en la 1.9, en la del hilo que mide la carga
+      - uses: actions/checkout@v7
+        with:
+          ref: ed348872027370ca4becae2ca363e459ef0b6ea4
+          path: nave
+          sparse-checkout: web/modulos
+      - uses: actions/checkout@v7
+        with:
+          ref: bd92e571d39c2b32c1900e630cd837db41cd7219
+          path: nave19
+          sparse-checkout: carga
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --prefix modulos/sala-maquinas playwright@1.63.0 three@0.160.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: bash modulos/sala-maquinas/pruebas/ronda.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: sala-${{ matrix.maquina }}
+          path: medidas
+          retention-days: 14

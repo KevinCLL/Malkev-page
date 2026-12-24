@@ -20,9 +20,9 @@ En la nave suelta: `import('./modulos/sala-maquinas/montaje.js').then(m => m.def
 ## Usarla en otra escena
 
 ```js
-import { init } from './sala-maquinas.js';
+import { initPorPartes } from './sala-maquinas.js';
 
-const sala = init(scene, { x0: 1.5, x1: 10.5, z0: 1.5, z1: 22.5 }, { renderer, camera });
+const sala = await initPorPartes(scene, { x0: 1.5, x1: 10.5, z0: 1.5, z1: 22.5 }, { renderer, camera });
 await sala.lista;                           // han llegado las texturas y el detalle que calcula el otro hilo
 sala.estrenar(() => composer.render());     // la dibuja entera una vez, para que no dé tirones después
 for (const [x0, z0, x1, z1] of sala.colliders) { /* cajas para no atravesar nada */ }
@@ -36,7 +36,10 @@ sala.dispose();                             // lo libera todo
 El segundo argumento es el rectángulo de la sala o `{ origen: { x, y, z }, rotacionY }` (giros de 90°). La distribución
 está pensada para 9 × 21 × 3 m, con la puerta en el centro del lado largo de estribor. Las unidades son metros.
 
-### Opciones de `init`
+`initPorPartes` suelta la página cada 10 ms, para que la pantalla de carga siga moviéndose. `init`, con los mismos argumentos,
+construye la sala de una vez y la devuelve en el acto: unas décimas de segundo con la página parada.
+
+### Opciones
 
 | Opción | Qué hace |
 |---|---|
@@ -113,7 +116,11 @@ parada de emergencia.
 - Las fugas, chispas, arcos y balizas empiezan escondidos. Mientras carga se dejan a la vista, y cada pieza se esconde
   sola en cuanto se ha dibujado una vez: así ninguna avería se prepara en mitad del paseo ni sale en las fotos de reflejo.
 - El ruido de las texturas, los niveles de detalle y los ruidos del sonido se calculan en otro hilo (`fuera.js`). Si el
-  navegador no deja abrirlo, se calculan en el principal con el mismo código y el mismo resultado.
+  navegador no deja abrirlo, o si en ocho segundos no contesta, los calcula la página, de uno en uno, con el mismo código y
+  el mismo resultado.
+- La sala se construye en unos doscientos trozos de pocos milisegundos. Una pieza que tarde más de 10 ms se escribe como
+  generador (`function*`, con un `yield` entre faena y faena); `porPartes` y `deGolpe`, en `comun.js`, lo recorren.
+  `pruebas/pasos.mjs` dice qué trozos se pasan.
 - Los hologramas se vuelven a dibujar solo si ha cambiado lo que enseñan, y nunca dos en el mismo fotograma.
 - Los materiales llevan `userData.ilumTipo = 'propio'` para que la iluminación no les cambie la textura.
 - Todo lo sólido de la sala comparte dos programas de sombreado, uno opaco y otro transparente (`acabados.js`). En Windows,
@@ -142,4 +149,6 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/guion-fuentes.cjs`, `pruebas/guion-programas.cjs` | Los sombreadores que prepara la nave entera, módulo a módulo, y su código para medirlos con el compilador de Direct3D. |
 | `pruebas/resplandor.mjs` | Qué hace el resplandor de la nave con un solo píxel roto. |
 | `pruebas/antes-despues.mjs`, `pruebas/igualdad.mjs` | Dos versiones de la sala frente a frente: imágenes, texturas y mallas. |
-| `pruebas/carga.mjs`, `pruebas/perfil.mjs` | Lo que tarda en construirse y en qué se va un momento concreto. |
+| `pruebas/pasos.mjs`, `pruebas/frio.mjs` | Cuánto dura cada trozo de la construcción, y dos versiones construidas en frío, una frente a otra. |
+| `pruebas/carga.mjs`, `pruebas/perfil.mjs` | En qué se va el tiempo al construirla y en un momento concreto. |
+| `pruebas/carga-ab.mjs`, `pruebas/tareas.mjs` | La carga de la nave entera con dos versiones de un módulo, y de quién es cada parón de la página. |

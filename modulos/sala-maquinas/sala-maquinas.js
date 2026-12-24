@@ -10,25 +10,31 @@
 //
 // API completa en README.md. La nave usa montaje.js, que envuelve todo esto.
 import * as THREE from 'three';
-import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar } from './comun.js';
+import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar, deGolpe, porPartes, tirarMoldes } from './comun.js';
 import { ponerEntorno } from './acabados.js';
 import { crearSimulacion, NOMBRES, UNIDADES } from './simulacion.js';
-import { crearReactor } from './reactor.js';
+import { reactorPorPartes } from './reactor.js';
 import * as P from './paneles.js';
 import { crearSonidos } from './audio.js';
 import { crearInterfaz } from './interfaz.js';
 import { crearPantallas } from './pantallas.js';
 import { construir } from './distribucion.js';
-import { crearDetalle } from './detalle.js';
+import { crearDetalle, encargarNiveles } from './detalle.js';
 import { alDia } from './fuera.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
 const MEDIDAS = { ancho: 9, fondo: 21, alto: 3 };    // la sala para la que está pensada la distribución
 const ALCANCE = 2.7;                                  // metros desde la cámara para apuntar a un control
 const OJOS = 1.65;
 
-export function init(scene, roomTransform = {}, opts = {}) {
+/** Construye la sala de una vez: unas décimas de segundo con la página parada. */
+export const init = (scene, roomTransform, opts) => deGolpe(levantar(scene, roomTransform, opts));
+/** Lo mismo, soltando la página cada pocos milisegundos para que la pantalla de carga siga viva. Devuelve una promesa. Las piezas van
+    apareciendo: si la escena ya se está dibujando, pásale un `parent` suelto y cuélgalo al terminar. */
+export const initPorPartes = (scene, roomTransform, opts) => porPartes(levantar(scene, roomTransform, opts));
+
+function* levantar(scene, roomTransform = {}, opts = {}) {
   /* ---------- sala y transformaciones ---------- */
   const S = leerSala(roomTransform);
   // `base` está siempre en la escena y lleva la luz: apagar una luz recompila todos los materiales de la nave.
@@ -105,15 +111,16 @@ export function init(scene, roomTransform = {}, opts = {}) {
   const factor = f => { const v = typeof f === 'function' ? f() : f; return Number.isFinite(v) ? Math.max(0, v) : 1; };
 
   /* ---------- reactor, luz y resto de la sala ---------- */
-  const reactor = registrar(crearReactor({ entorno, calidad, radioPozo: 1.6, profundidadPozo: 4.5 }));
-  raiz.add(reactor.group);
+  yield;
+  const reactor = registrar(yield* reactorPorPartes({ entorno, calidad, radioPozo: 1.6, profundidadPozo: 4.5 }));
+  raiz.add(reactor.group); encargarNiveles(reactor.group); yield;
   let luz = null;
   if (opts.luzReactor !== false) { luz = new THREE.PointLight(0x9b7bff, 14, 0, 1.6); luz.position.set(0, 1.5, 0); base.add(luz); }
   raiz.updateMatrixWorld(true);
-  const C = construir({ raiz, reactor, e, sim, vis, entorno, calidad, registrar, actualizar, colision, colisionCirculo });
-  raiz.updateMatrixWorld(true);
+  const C = yield* construir({ raiz, reactor, e, sim, vis, entorno, calidad, registrar, actualizar, colision, colisionCirculo }); tirarMoldes();
+  yield; raiz.updateMatrixWorld(true);
   const detalle = registrar(crearDetalle(raiz, { calidad }));      // lo que está lejos se dibuja con menos triángulos
-  const pantallas = crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES });
+  yield; const pantallas = yield* crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }); yield;
   sanear(base);                    // ningún píxel imposible llega al resplandor de la nave
   // Lo que empieza escondido (fugas, chispas, arcos, balizas…) se dibujaría por primera vez en mitad de una avería, y ahí es cuando la
   // tarjeta gráfica termina de preparar su sombreador y sube su textura: un tirón. Se deja a la vista para que el anfitrión lo
@@ -128,6 +135,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
   });
   for (const o of porEstrenar.keys()) o.visible = true;
   const esconder = () => { for (const o of porEstrenar.keys()) { o.visible = false; o.traverse(q => { if (q.material && Object.hasOwn(q, 'onAfterRender')) delete q.onAfterRender; }); } porEstrenar.clear(); };
+  yield;
   const interfaz = opts.ui === false || !conDom ? null : crearInterfaz({ contenedor: opts.contenedor || document.body, tactil });
   const conUi = () => interfaz && !renderer?.xr?.isPresenting;      // dentro de las gafas no hay HTML
 

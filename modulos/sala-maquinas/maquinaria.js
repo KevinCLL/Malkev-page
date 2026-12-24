@@ -8,7 +8,7 @@
 // Todas las fábricas devuelven { group, update(dt, t, params), setCalidad(c), dispose(), colision: [x0, z0, x1, z1], conexiones… }.
 // Origen en el suelo y frente a +Z, salvo crearSoporteValvula (origen en el centro del cuerpo).
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar, Lista, indice, deGolpe, porPartes, pedirMolde, devolverMolde } from './comun.js';
 import { opaco, transparente } from './acabados.js';
 import { encargar } from './fuera.js';
 
@@ -87,10 +87,11 @@ function torno(perfil, seg = 32, { b = .004, suave = 35, facetas = false, giro =
   for (let k = 1; k < m; k++) union(S[k - 1], S[k], true, true);
   if (cerrado) union(S[m - 1], S[0], true, true); else filas.push([S[m - 1].r1, S[m - 1].y1, S[m - 1].dy, -S[m - 1].dr]);
   const lleno = Math.abs(arco - TAU) < 1e-6, cols = [], p = [], n = [], i = [];
-  if (facetas) for (let c = 0; c < seg; c++) { const a0 = giro + arco * c / seg, a1 = giro + arco * (c + 1) / seg; cols.push([a0, (a0 + a1) / 2], [a1, (a0 + a1) / 2]); }
-  else for (let c = 0; c < (lleno ? seg : seg + 1); c++) { const a = giro + arco * c / seg; cols.push([a, a]); }
+  const columna = (a, an) => cols.push({ c: Math.cos(a), s: Math.sin(a), nc: Math.cos(an), ns: Math.sin(an) });
+  if (facetas) for (let c = 0; c < seg; c++) { const a0 = giro + arco * c / seg, a1 = giro + arco * (c + 1) / seg; columna(a0, (a0 + a1) / 2); columna(a1, (a0 + a1) / 2); }
+  else for (let c = 0; c < (lleno ? seg : seg + 1); c++) { const a = giro + arco * c / seg; columna(a, a); }
   const C = cols.length;
-  for (const [r, y, nr, ny] of filas) for (const [a, an] of cols) { p.push(r * Math.cos(a), y, r * Math.sin(a)); n.push(nr * Math.cos(an), ny, nr * Math.sin(an)); }
+  for (const [r, y, nr, ny] of filas) for (let c = 0; c < C; c++) { const q = cols[c]; p.push(r * q.c, y, r * q.s); n.push(nr * q.nc, ny, nr * q.ns); }
   for (let f = 0; f < filas.length - 1; f++) for (let c = 0; c < seg; c++) {
     const c0 = facetas ? c * 2 : c, c1 = facetas ? c * 2 + 1 : (c + 1) % C, a = f * C + c0, e = f * C + c1, d = a + C, g = e + C;
     i.push(a, e, g, a, g, d);
@@ -187,7 +188,12 @@ const toro = (R, r, seg = 40, sec = 10, op = {}) => torno(Array.from({ length: s
 const esfera = (r, seg = 32, op = {}) => { const m = Math.max(6, seg >> 1), a0 = op.a0 ?? -PI / 2, a1 = op.a1 ?? PI / 2; return torno(Array.from({ length: m + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / m; return [Math.max(0, r * Math.cos(a)), r * Math.sin(a)]; }), seg, { suave: 60 }); };
 const disco = (r, seg = 32, r0 = 0) => torno([[r, 0], [r0, 0]], seg);                         // mira a +Y
 const cilindro = (r, h, seg = 24, b = .003) => torno([[0, 0], [r, 0], [r, h], [0, h]], seg, { b });
-const perno = (r = .009, h = .008) => torno([[r, 0], [r, h], [0, h]], 6, { b: r * .22, facetas: true });
+const pernosHechos = new Map();                                                                  // hay cientos y son de una docena de medidas
+function perno(r = .009, h = .008) {
+  const id = r + '|' + h; let g = pernosHechos.get(id);
+  if (!g) pernosHechos.set(id, g = torno([[r, 0], [r, h], [0, h]], 6, { b: r * .22, facetas: true }));
+  return g;
+}
 // Plano de 1 × 1 vértices que mira a +Z (para calcos)
 const plano = (w, h) => ({ p: [-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], i: [0, 1, 2, 0, 2, 3], u: [0, 0, 1, 0, 1, 1, 0, 1] });
 // Trozo de cilindro (eje Y) que mira a +Z, de anillo plano y de esfera: para rótulos curvos
@@ -235,51 +241,62 @@ function matriz(pos, rot, esc) {
 const EJE_X = [0, 0, -PI / 2], EJE_Z = [PI / 2, 0, 0];               // llevan el eje Y de un torno a +X o a +Z
 
 class Obra {
-  constructor() { this.m = new THREE.Matrix4(); this.S = { p: [], n: [], c: [], m: [], l: [], i: [] }; this.C = { p: [], n: [], u: [], c: [], m: [], i: [] }; }
+  constructor() {
+    const F = n => new Lista(Float32Array, n), B = n => new Lista(Uint8Array, n), I = n => new Lista(Uint32Array, n); this.m = new THREE.Matrix4();
+    this.S = { p: F(24576), n: F(24576), c: B(32768), m: B(32768), l: F(8192), i: I(49152) }; this.C = { p: F(768), n: F(768), u: F(512), c: B(1024), m: B(1024), e: B(256), i: I(1536) };
+  }
+  vaciar() { this.m = new THREE.Matrix4(); for (const l of [this.S, this.C]) for (const k in l) l[k].n = 0; return this; }
   // trabaja dentro de un marco local
   con(pos, rot, fn, esc) { const ant = this.m; this.m = ant.clone().multiply(matriz(pos, rot, esc)); fn(); this.m = ant; }
+  // lo mismo con una faena larga, que es un generador y se puede partir
+  *partes(pos, rot, faena) { const ant = this.m; this.m = ant.clone().multiply(matriz(pos, rot)); yield* faena(); this.m = ant; }
   // marco con +Y local hacia dir
   hacia(pos, dir, fn) { this.con(pos, new THREE.Quaternion().setFromUnitVectors(_arriba, dir.clone().normalize()), fn); }
   // sólido
   s(g, pin, pos, rot, esc, largo = 0) {
-    const M = _m.multiplyMatrices(this.m, matriz(pos, rot, esc)), e = M.elements, S = this.S, base = S.p.length / 3, { p, n, i } = g;
+    const M = _m.multiplyMatrices(this.m, matriz(pos, rot, esc)), e = M.elements, S = this.S, base = S.p.n / 3, { p, n, i } = g, nv = p.length / 3;
     const o = _nm.getNormalMatrix(M).elements, espejo = M.determinant() < 0;
     const r = pin.c >> 16, v = (pin.c >> 8) & 255, a = pin.c & 255, oc = 255 * (pin.ao ?? 1), rg = pin.r * 255, mt = pin.m * 255, kv = typeof pin.k === 'function' ? pin.k : null, f = clamp01(pin.f || 0) * 255;
-    for (let j = 0; j < p.length; j += 3) {
+    const g3 = pin.g || null, varios = Array.isArray(largo), ocB = b8(oc), rgB = b8(rg), mtB = b8(mt), fB = b8(f), kB = kv ? 0 : b8(pin.k || 0);
+    let q = S.p.sitio(p.length), w = S.c.sitio(nv * 4), l = S.l.sitio(nv), k = S.i.sitio(i.length); S.n.sitio(p.length); S.m.sitio(nv * 4);
+    const P = S.p.d, N = S.n.d, T = S.c.d, Q = S.m.d, R = S.l.d, I = S.i.d;
+    for (let j = 0; j < p.length; j += 3, q += 3, w += 4) {
       const x = p[j], y = p[j + 1], z = p[j + 2], nx = n[j], ny = n[j + 1], nz = n[j + 2];
-      S.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      P[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
       const A = o[0] * nx + o[3] * ny + o[6] * nz, B = o[1] * nx + o[4] * ny + o[7] * nz, C = o[2] * nx + o[5] * ny + o[8] * nz, L = Math.hypot(A, B, C) || 1;
-      S.n.push(A / L, B / L, C / L);
-      const t = pin.g ? pin.g(x, y, z, nx, ny, nz) : 1;
-      S.c.push(r * t, v * t, a * t, oc); S.m.push(rg, mt, kv ? kv(x, y, z) : pin.k || 0, f); S.l.push(Array.isArray(largo) ? largo[j / 3] ?? largo[largo.length - 1] : largo);
+      N[q] = A / L; N[q + 1] = B / L; N[q + 2] = C / L;
+      const t = g3 ? g3(x, y, z, nx, ny, nz) : 1;
+      T[w] = b8(r * t); T[w + 1] = b8(v * t); T[w + 2] = b8(a * t); T[w + 3] = ocB; Q[w] = rgB; Q[w + 1] = mtB; Q[w + 2] = kv ? b8(kv(x, y, z)) : kB; Q[w + 3] = fB;
+      R[l++] = varios ? largo[j / 3] ?? largo[largo.length - 1] : largo;
     }
-    for (let j = 0; j < i.length; j += 3) S.i.push(base + i[j], base + i[j + (espejo ? 2 : 1)], base + i[j + (espejo ? 1 : 2)]);
+    const i1 = espejo ? 2 : 1, i2 = espejo ? 1 : 2;
+    for (let j = 0; j < i.length; j += 3) { I[k++] = base + i[j]; I[k++] = base + i[j + i1]; I[k++] = base + i[j + i2]; }
     return this;
   }
   // calco del atlas (w o h en metros; el otro sale de la proporción), mancha de luz (suma) o vidrio (geo sin uv)
   c(nombre, pos, rot, { w, h, geo = null, tinte = 0xffffff, alfa = 1, brillo = 0, suma = false, k = 0, rug = .55, espec = 1 } = {}) {
     const R = RECT[nombre];
     if (!geo) { if (!w && !h) h = .05; w ??= h * R.w / R.h; h ??= w * R.h / R.w; geo = plano(w, h); }
-    const M = _m.multiplyMatrices(this.m, matriz(pos, rot)), e = M.elements, o = _nm.getNormalMatrix(M).elements, C = this.C, base = C.p.length / 3, { p, n, i, u } = geo;
-    for (let j = 0, q = 0; j < p.length; j += 3, q += 2) {
+    const M = _m.multiplyMatrices(this.m, matriz(pos, rot)), e = M.elements, o = _nm.getNormalMatrix(M).elements, C = this.C, base = C.p.n / 3, { p, n, i, u } = geo, nv = p.length / 3;
+    let a = C.p.sitio(p.length), b = C.u.sitio(nv * 2), d = C.c.sitio(nv * 4), g = C.e.sitio(nv), f = C.i.sitio(i.length); C.n.sitio(p.length); C.m.sitio(nv * 4);
+    const P = C.p.d, N = C.n.d, U = C.u.d, T = C.c.d, Q = C.m.d, E = C.e.d, I = C.i.d;
+    for (let j = 0, q = 0; j < p.length; j += 3, q += 2, a += 3, d += 4) {
       const x = p[j], y = p[j + 1], z = p[j + 2], nx = n[j], ny = n[j + 1], nz = n[j + 2];
-      C.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      P[a] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[a + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[a + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
       const A = o[0] * nx + o[3] * ny + o[6] * nz, B = o[1] * nx + o[4] * ny + o[7] * nz, D = o[2] * nx + o[5] * ny + o[8] * nz, L = Math.hypot(A, B, D) || 1;
-      C.n.push(A / L, B / L, D / L);
-      C.u.push((R.x + (u ? u[q] : .5) * R.w) / ATLAS.w, 1 - (R.y + (1 - (u ? u[q + 1] : .5)) * R.h) / ATLAS.h);
-      C.c.push(tinte >> 16, (tinte >> 8) & 255, tinte & 255, 255 * alfa); C.m.push(brillo * 64, suma ? 255 : 0, k, 255 * rug);
-      (C.e ||= []).push(255 * espec);
+      N[a] = A / L; N[a + 1] = B / L; N[a + 2] = D / L;
+      U[b++] = (R.x + (u ? u[q] : .5) * R.w) / ATLAS.w; U[b++] = 1 - (R.y + (1 - (u ? u[q + 1] : .5)) * R.h) / ATLAS.h;
+      T[d] = tinte >> 16; T[d + 1] = (tinte >> 8) & 255; T[d + 2] = tinte & 255; T[d + 3] = b8(255 * alfa); Q[d] = b8(brillo * 64); Q[d + 1] = suma ? 255 : 0; Q[d + 2] = b8(k); Q[d + 3] = b8(255 * rug);
+      E[g++] = b8(255 * espec);
     }
-    for (const j of i) C.i.push(base + j);
+    for (const j of i) I[f++] = base + j;
     return this;
   }
   vidrio(geo, pos, rot, op = {}) { return this.c('blanco', pos, rot, { geo, suma: true, rug: .05, tinte: 0x9fb4ff, brillo: .012, ...op }); }
   sombra(w, h, x = 0, z = 0, alfa = .8) { return this.c('sombra', [x, .003, z], [-PI / 2, 0, 0], { w, h, tinte: 0, alfa, rug: 1, espec: 0 }); }
   mancha(nombre, pos, rot, w, h, tinte, brillo, k = 0) { return this.c(nombre, pos, rot, { w, h, tinte, brillo, k, suma: true, espec: 0, rug: 1 }); }
 }
-const b8 = (a, n) => new THREE.BufferAttribute(new Uint8Array(a.map(x => (x < 0 ? 0 : x > 255 ? 255 : x + .5))), n, true);
-const f32 = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-const indices = (a, nv) => new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(a) : new Uint16Array(a), 1);
+const b8 = x => (x < 0 ? 0 : x > 255 ? 255 : x + .5);                  // lo que se guarda en un byte: redondeado y sin dar la vuelta
 
 /* =====================================================================================
    Atlas de rótulos (tinta blanca que se tiñe por vértice, salvo los que ya llevan color)
@@ -356,21 +373,23 @@ const RECT = (() => {
 
 /* ---------- Recursos comunes a todas las piezas, con recuento de usos ---------- */
 const comunes = { usos: 0, atlas: null, ruido: null };
-function pintarAtlas(c) {
+function* pintarAtlas(c) {
   const g = c.getContext('2d'), e = c.width / ATLAS.w;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
   g.fillStyle = 'rgba(255,255,255,.0045)'; g.fillRect(0, 0, c.width, c.height);      // 1/255 de alfa: el blanco no se pierde al filtrar y los bordes no se oscurecen
-  for (const k in CALCOS) { const { x, y, w, h } = RECT[k]; g.save(); g.setTransform(e, 0, 0, e, x * e, y * e); g.beginPath(); g.rect(0, 0, w, h); g.clip(); CALCOS[k][2](g, w, h); g.restore(); }
+  for (const k in CALCOS) { const { x, y, w, h } = RECT[k]; g.save(); g.setTransform(e, 0, 0, e, x * e, y * e); g.beginPath(); g.rect(0, 0, w, h); g.clip(); CALCOS[k][2](g, w, h); g.restore(); yield; }
+}
+// Los rótulos son unos sesenta textos y dibujos: quien construye por partes los pide aparte, antes que ninguna pieza
+export function* prepararRotulos(calidad) {
+  if (comunes.atlas) return;
+  const e = calidad === 'baja' ? .5 : 1, c = document.createElement('canvas'); c.width = ATLAS.w * e; c.height = ATLAS.h * e;
+  yield* pintarAtlas(c); if (comunes.atlas) return;
+  const t = comunes.atlas = new THREE.CanvasTexture(c), F = document.fonts, letras = ['700 40px "Orbitron"', '600 20px "JetBrains Mono"', '600 20px "Exo 2"']; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
+  // si las letras de la nave aún no habían llegado, se pintan otra vez con las buenas
+  if (F?.load && !letras.every(f => F.check(f, 'ÁÉáé₂'))) Promise.all(letras.map(f => F.load(f, 'ÁÉáé₂'))).then(() => { if (comunes.atlas === t) return porPartes(pintarAtlas(c)).then(() => { t.needsUpdate = true; }); }).catch(() => {});
 }
 function tomar(calidad) {
-  if (comunes.usos++ === 0) {
-    const e = calidad === 'baja' ? .5 : 1, c = document.createElement('canvas'); c.width = ATLAS.w * e; c.height = ATLAS.h * e;
-    pintarAtlas(c);
-    const t = comunes.atlas = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
-    // si las letras de la nave aún no habían llegado, el atlas se repinta una vez
-    document.fonts?.load && Promise.all(['700 40px "Orbitron"', '600 20px "JetBrains Mono"', '600 20px "Exo 2"'].map(f => document.fonts.load(f, 'ÁÉáé₂'))).then(() => { if (comunes.atlas === t) { pintarAtlas(c); t.needsUpdate = true; } }).catch(() => {});
-    comunes.ruido = texturaRuido();
-  }
+  if (comunes.usos++ === 0) { deGolpe(prepararRotulos(calidad)); comunes.ruido = texturaRuido(); }
   return comunes;
 }
 function soltar() { if (--comunes.usos <= 0) { comunes.usos = 0; comunes.atlas?.dispose(); comunes.ruido?.dispose(); comunes.atlas = comunes.ruido = null; } }
@@ -387,11 +406,12 @@ function texturaRuido() {
    ===================================================================================== */
 // Geometría de las piezas repetidas (misma forma y calidad): se construye una vez y se comparte
 const hechas = new Map();
-function geometrias({ S, C }, largo) {
-  const r = {};
-  if (S.i.length) { const g = r.solido = new THREE.BufferGeometry(); g.setAttribute('position', f32(S.p, 3)); g.setAttribute('normal', f32(S.n, 3)); g.setAttribute('aCol', b8(S.c, 4)); g.setAttribute('aMat', b8(S.m, 4)); if (largo) g.setAttribute('aLargo', f32(S.l, 1)); g.setIndex(indices(S.i, S.p.length / 3)); }
-  if (C.i.length) { const g = r.calco = new THREE.BufferGeometry(); g.setAttribute('position', f32(C.p, 3)); g.setAttribute('normal', f32(C.n, 3)); g.setAttribute('uv', f32(C.u, 2)); g.setAttribute('aCol', b8(C.c, 4)); g.setAttribute('aMat', b8(C.m, 4)); g.setAttribute('aEsp', b8(C.e, 1)); g.setIndex(indices(C.i, C.p.length / 3)); }
-  return r;
+function geometrias(o, largo) {
+  const { S, C } = o;
+  const r = {}, at = (l, n) => new THREE.BufferAttribute(l.justa(), n, l.d.constructor === Uint8Array);
+  if (S.i.n) { const g = r.solido = new THREE.BufferGeometry(); g.setAttribute('position', at(S.p, 3)); g.setAttribute('normal', at(S.n, 3)); g.setAttribute('aCol', at(S.c, 4)); g.setAttribute('aMat', at(S.m, 4)); if (largo) g.setAttribute('aLargo', at(S.l, 1)); g.setIndex(indice(S.i, S.p.n / 3)); }
+  if (C.i.n) { const g = r.calco = new THREE.BufferGeometry(); g.setAttribute('position', at(C.p, 3)); g.setAttribute('normal', at(C.n, 3)); g.setAttribute('uv', at(C.u, 2)); g.setAttribute('aCol', at(C.c, 4)); g.setAttribute('aMat', at(C.m, 4)); g.setAttribute('aEsp', at(C.e, 1)); g.setIndex(indice(C.i, C.p.n / 3)); }
+  devolverMolde(o); return r;
 }
 // Taller: uniformes, materiales y montaje de una pieza
 function taller(nombre, { entorno = null, calidad = 'alta', largo = false } = {}) {
@@ -409,9 +429,10 @@ function taller(nombre, { entorno = null, calidad = 'alta', largo = false } = {}
     // sube una obra a la GPU: una malla opaca y, si hay, otra de calcos y vidrios
     montar(o, padre = group) { colgar(geometrias(o, largo), padre); },
     // igual, pero construye solo la primera vez; devuelve los datos que devolviera construir(o)
-    pieza(clave, construir, padre = group) {
+    pieza(clave, construir, padre) { return deGolpe(this.piezaPorPartes(clave, construir, padre)); },
+    *piezaPorPartes(clave, construir, padre = group) {
       const id = [nombre, calidad, ...clave].join('|'); let h = hechas.get(id);
-      if (!h) { const o = new Obra(), datos = construir(o), g = geometrias(o, largo); for (const n in g) g[n].userData.compartido = true; h = { id, g, datos, usos: 0 }; hechas.set(id, h); }
+      if (!h) { const o = pedirMolde(Obra), r = construir(o), datos = r?.next ? yield* r : r, g = geometrias(o, largo); for (const n in g) g[n].userData.compartido = true; h = { id, g, datos, usos: 0 }; hechas.set(id, h); }
       h.usos++; usadas.push(h); colgar(h.g, padre); return h.datos;
     },
     luz(i, c, k) { U.smqLuz.value[i].set(c.r * k, c.g * k, c.b * k); },
@@ -474,7 +495,7 @@ export function crearSoporteValvula({ radio = .08, entorno = null, calidad = 'al
    Bomba de refrigerante
    ===================================================================================== */
 export function crearBomba({ entorno = null, calidad = 'alta' } = {}) {
-  const k = taller('bomba', { entorno, calidad }), o = new Obra(), sg = k.seg;
+  const k = taller('bomba', { entorno, calidad }), o = pedirMolde(Obra), sg = k.seg;
   const cuerpo = new THREE.Group(); k.group.add(cuerpo);             // lo que vibra; la bancada y las bridas no se mueven
   const bx = -.13, by = .53, zb = .04, ESP = .24;                    // eje del rodete y cara trasera de la voluta
   // bancada con patas de goma, vigas y bandeja
@@ -560,7 +581,7 @@ export function crearBomba({ entorno = null, calidad = 'alta' } = {}) {
 
   // rodete: disco, siete álabes curvados hacia atrás, cubo y una marca que deja ver el giro
   const rod = new THREE.Group(); rod.position.set(bx, by, zb + .062); cuerpo.add(rod);
-  const p = new Obra(), al = [], be = [];
+  const p = pedirMolde(Obra), al = [], be = [];
   p.s(torno([[0, 0], [.186, 0], [.186, .009], [0, .009]], sg(48), { b: .002 }), { ...PIN.acero, r: .22 }, [0, 0, 0], EJE_Z);
   p.s(torno([[.052, .009], [.050, .05], [.036, .072], [.012, .084], [0, .085]], sg(28), { suave: 60 }), PIN.cromo, null, EJE_Z);
   p.s(perno(.014, .012), PIN.laton, [0, 0, .083], EJE_Z);
@@ -596,7 +617,7 @@ export function crearBomba({ entorno = null, calidad = 'alta' } = {}) {
 const GLSL_CALOR = /* glsl */`
 vec3 calor(float h){ h = clamp(h, 0., 1.); vec3 a = vec3(.02, .46, 1.), b = vec3(.16, .66, .95), m = vec3(.80, .36, .52), c = vec3(1., .36, .05), d = vec3(1., .62, .20); return h < .28 ? mix(a, b, h / .28) : h < .46 ? mix(b, m, (h - .28) / .18) : h < .64 ? mix(m, c, (h - .46) / .18) : mix(c, d, (h - .64) / .36); }`;
 export function crearIntercambiador({ largo = 3.2, radio = .42, entorno = null, calidad = 'alta' } = {}) {
-  const k = taller('intercambiador', { entorno, calidad }), o = new Obra(), sg = k.seg, R = radio, yc = .86, X = largo / 2;
+  const k = taller('intercambiador', { entorno, calidad }), o = pedirMolde(Obra), sg = k.seg, R = radio, yc = .86, X = largo / 2;
   const xa = X - .36, tramo = (xa * 2 - .16) / 3;                    // las cámaras de los extremos miden 0,36
   o.sombra(largo + .3, R * 2 + .55, 0, 0, .8);
   // bancada
@@ -686,7 +707,7 @@ function girarParche(g) {
    Esfera de deuterio
    ===================================================================================== */
 export function crearEsferaCombustible({ radio = .55, entorno = null, calidad = 'alta' } = {}) {
-  const k = taller('esfera', { entorno, calidad }), o = new Obra(), sg = k.seg, R = radio, yc = R + .42;
+  const k = taller('esfera', { entorno, calidad }), o = pedirMolde(Obra), sg = k.seg, R = radio, yc = R + .42;
   o.sombra(R * 3, R * 3, 0, 0, .8);
   const HIELO = { c: 0xb4acd6, r: .46, m: .16 };
   o.con([0, yc, 0], null, () => {
@@ -748,7 +769,7 @@ export function crearEsferaCombustible({ radio = .55, entorno = null, calidad = 
 function crearArcos(pares, { copias = 3, tramos = 14, ancho = .009, amplitud = .18 } = {}) {
   const p = [], b = [], u = [], i = [];
   pares.forEach(([A, B], n) => { for (let c = 0; c < copias; c++) { const s = n * 3.7 + c * 1.93 + 1; for (let j = 0; j <= tramos; j++) { for (const l of [-1, 1]) { p.push(A.x, A.y, A.z); b.push(B.x, B.y, B.z); u.push(j / tramos, l, s); } if (j) { const q = p.length / 3 - 4; i.push(q, q + 1, q + 3, q, q + 3, q + 2); } } } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', f32(p, 3)); g.setAttribute('aB', f32(b, 3)); g.setAttribute('aU', f32(u, 3)); g.setIndex(i);
+  const f32 = a => new THREE.Float32BufferAttribute(a, 3), g = new THREE.BufferGeometry(); g.setAttribute('position', f32(p)); g.setAttribute('aB', f32(b)); g.setAttribute('aU', f32(u)); g.setIndex(i);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { smqT: { value: 0 }, smqI: { value: 0 }, smqAncho: { value: ancho }, smqAmp: { value: amplitud } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: /* glsl */`attribute vec3 aB, aU; uniform float smqT, smqI, smqAncho, smqAmp; varying float vL, vB;
@@ -767,10 +788,11 @@ void main(){
   return { mesh: m, update(t, i) { m.visible = i > .02; m.material.uniforms.smqT.value = t % 600; m.material.uniforms.smqI.value = i; } };
 }
 
-export function crearBancoCondensadores({ ancho = 1.6, alto = 2.2, fondo = .6, entorno = null, calidad = 'alta' } = {}) {
+export const crearBancoCondensadores = op => deGolpe(condensadoresPorPartes(op));
+export function* condensadoresPorPartes({ ancho = 1.6, alto = 2.2, fondo = .6, entorno = null, calidad = 'alta' } = {}) {
   const k = taller('condensadores', { entorno, calidad }), sg = k.seg, W = ancho / 2, D = fondo / 2, H = alto;
   const y0 = .17, y1 = H - .33, ym = (y0 + y1) / 2;                  // interior visible
-  const cima = k.pieza([ancho, alto, fondo], o => {                   // devuelve los bornes de las ocho bobinas
+  const cima = yield* k.piezaPorPartes([ancho, alto, fondo], function* (o) {                   // devuelve los bornes de las ocho bobinas
   o.sombra(ancho + .3, fondo + .3, 0, .04, .8);
   // armazón
   o.s(caja(ancho - .03, .12, fondo - .06, .006), PIN.oscuro, [0, .06, 0]);
@@ -792,6 +814,7 @@ export function crearBancoCondensadores({ ancho = 1.6, alto = 2.2, fondo = .6, e
   o.s(caja(.07, y1 - y0 + .02, .05, .01), PIN.casco, [0, ym, D - .025]); o.s(caja(.03, y1 - y0, fondo - .1, .004), PIN.cascoOsc, [0, ym, -.02]);
   for (const s of [-1, 1]) { o.s(caja(W - .08, .028, fondo - .12, .005), { ...PIN.cristal, c: 0x1a1236 }, [s * W * .5, ym, -.02]); o.s(caja(W - .10, .006, .008, .002), lampara(0xffffff, 2), [s * W * .5, ym, D - .078]); o.s(caja(W - .10, .008, .02, .002), lampara(0xffffff, 2), [s * W * .5, y1 - .004, D - .1]); }
   for (let j = 0; j < 22; j++) o.s(caja(.040, .05, .012, .003), PIN.negro, [-W + .11 + j * (ancho - .22) / 21, .062, D - .028], [.35, 0, 0]);
+  yield;
   // bobinas: núcleo que luce entre espiras de cobre, aisladores y borne esférico
   const hb = (y1 - y0) / 2 - .20, rb = .118, xs = [W * .5 - .185, W * .5 + .185], cima = [];
   const vueltas = calidad === 'baja' ? 9 : 12, he = []; for (let j = 0; j <= vueltas * sg(18); j++) { const a = j / sg(18) * TAU; he.push(V3(Math.cos(a) * rb, .05 + (hb - .10) * j / (vueltas * sg(18)), Math.sin(a) * rb)); }
@@ -809,6 +832,7 @@ export function crearBancoCondensadores({ ancho = 1.6, alto = 2.2, fondo = .6, e
     });
     cima.push(V3(s * xb, yb + hb + .095, -.04));
   }
+  yield;
   // columna de carga al fondo de cada cuerpo y embarrado
   for (const s of [-1, 1]) {
     o.s(caja(.085, y1 - y0 - .16, .02, .006), PIN.negro, [s * W * .5, ym, -D + .04]);
@@ -863,10 +887,11 @@ function superficie(f, nu, nv, signo = 1) {
   }
   return orientar({ p, n, i });
 }
-export function crearTobera({ radio = 1, entorno = null, calidad = 'alta' } = {}) {
-  const k = taller('tobera', { entorno, calidad }), sg = k.seg, R = radio, yc = 1.5, Ri = R * .93, Re = R * 1.06;
-  k.pieza(['aro', radio], o => {
-  o.con([0, yc, 0], null, () => {
+export const crearTobera = op => deGolpe(toberaPorPartes(op));
+export function* toberaPorPartes({ radio = 1, entorno = null, calidad = 'alta' } = {}) {
+  const k = taller('tobera', { entorno, calidad }), sg = k.seg, R = radio, yc = 1.5, Ri = R * .93, Re = R * 1.06; yield;
+  yield* k.piezaPorPartes(['aro', radio], function* (o) {
+  yield* o.partes([0, yc, 0], null, function* () {
     // placa atornillada al mamparo
     const q = R * 1.2, c = R * .46, oct = [[-q, -q + c], [-q + c, -q], [q - c, -q], [q, -q + c], [q, q - c], [q - c, q], [-q + c, q], [-q, q - c]];
     o.s(extruir(oct, .03, { b: .008, huecos: [circulo(Ri * 1.01, sg(72))] }), PIN.cascoOsc);
@@ -879,6 +904,7 @@ export function crearTobera({ radio = 1, entorno = null, calidad = 'alta' } = {}
       o.s(caja(.02, .05, .012, .003), lampara(0xffffff, 3), [Re + .19, 0, .127]);
     });
     for (let j = 0; j < 4; j++) o.con(null, [0, 0, j * PI / 2], () => pernos(o, [[q - .05, -.42, .03], [q - .05, 0, .03], [q - .05, .42, .03]], .014, .012, PIN.acero, EJE_Z));
+    yield;
     // aro: cuerpo, labio pulido, doble fila de pernos y segmentos
     o.s(torno([[Ri, .02], [Re, .02], [Re, .27], [Re - .025, .315], [Ri + .055, .315]], sg(96), { b: .010 }), PIN.casco, null, EJE_Z);
     const lab = [[Ri + .062, .305]]; for (let j = 0; j <= 10; j++) { const a = j / 10 * PI; lab.push([Ri + .030 + .030 * Math.cos(a), .315 + .034 * Math.sin(a)]); } 
@@ -887,6 +913,7 @@ export function crearTobera({ radio = 1, entorno = null, calidad = 'alta' } = {}
     for (let j = 0; j < 48; j++) { const a = (j + .5) / 48 * TAU; o.s(perno(.0095, .008), PIN.aceroOsc, [Math.cos(a) * (Re - .034), Math.sin(a) * (Re - .034), .315], EJE_Z); }
     for (let j = 0; j < 16; j++) o.con(null, [0, 0, (j + .5) / 16 * TAU], () => { o.s(caja(.03, .20, .075, .008), PIN.cascoClaro, [Re + .012, 0, .235]); pernos(o, [[Re + .027, -.07, .235], [Re + .027, .07, .235]], .010, .008, PIN.acero, [0, 0, -PI / 2]); });
     for (let j = 0; j < 3; j++) { const a = PI / 2 - j * TAU / 3; o.c('grados', [0, 0, .3175], null, { geo: anilloPlano(Ri + .064, Ri + .094, a + PI / 3, a - PI / 3, sg(36)), tinte: PALETA.texto, alfa: .85 }); }
+    yield;
     // garganta: tira de ignición (canal 1) y anillo de toberines
     o.s(torno([[Ri - .001, .092], [Ri - .006, .088], [Ri - .006, .078], [Ri - .001, .074]], sg(96), { b: .001 }), lampara(0xffffff, 1), null, EJE_Z);
     o.s(torno([[Ri + .002, .10], [Ri + .002, .02]], sg(96)), PIN.oscuro, null, EJE_Z);
@@ -903,7 +930,9 @@ export function crearTobera({ radio = 1, entorno = null, calidad = 'alta' } = {}
     o.mancha('halo', [0, 0, .004], null, R * 3.7, R * 3.3, 0xffffff, .30, 4);
   });
   o.mancha('halo', [0, .006, .75], [-PI / 2, 0, 0], R * 2.8, 1.5, 0xffffff, .22, 4);
+  yield;
   });
+  yield;
 
   // fondo: garganta profunda calculada por píxel (rayo contra cilindro), con dos coronas de álabes a distinta profundidad
   const u = { smqP: { value: 0 }, smqG: { value: 0 }, smqT: { value: 0 }, smqR: { value: Ri } };
@@ -937,14 +966,15 @@ void main(){
   hondo.position.set(0, yc, .016); k.group.add(hondo);
 
   // rotor: álabes torcidos, cubo y ojiva con espiral
-  const rot = new THREE.Group(); rot.position.set(0, yc, 0); k.group.add(rot);
-  k.pieza(['rotor', radio], p => {
+  const rot = new THREE.Group(); rot.position.set(0, yc, 0); k.group.add(rot); yield;
+  yield* k.piezaPorPartes(['rotor', radio], function* (p) {
   const N = 18, r0 = R * .205, r1 = R * .905;
   const seccion = cara => (a, v) => { const r = r0 + (r1 - r0) * a, w = v - .5, be = 1.12 - .50 * Math.pow(a, .8), cu = R * (.095 + .125 * a), gr = R * (.011 * (1 - a) + .0045) * (1 - 4 * w * w) * cara, com = R * .022 * (1 - 4 * w * w);
     const ta = w * cu * Math.cos(be) + (gr + com) * -Math.sin(be) + R * .085 * a * a, ax = -w * cu * Math.sin(be) + (gr + com) * Math.cos(be), th = ta / r; return [r * Math.cos(th), r * Math.sin(th), .165 + ax]; };
   const n1 = calidad === 'baja' ? 6 : 10, haz2 = superficie(seccion(1), n1, 6, 1), env = superficie(seccion(-1), n1, 6, -1);
   const ACERO = { c: 0x8a82b4, r: .25, m: .96, g: (x, y, z) => .62 + .38 * clamp01((z - .10) / .12), k: (x, y, z) => (z < .125 ? 5 : 0) };
   for (let j = 0; j < N; j++) { const g = [0, 0, j / N * TAU]; p.s(haz2, ACERO, null, g); p.s(env, ACERO, null, g); }
+  yield;
   p.s(torno([[0, .06], [r0 * 1.02, .06], [r0 * 1.04, .23], [r0 * .98, .245]], sg(48), { b: .006 }), PIN.aceroOsc, null, EJE_Z);
   const oji = u => [r0 * .98 * Math.sqrt(Math.max(0, 1 - Math.pow(u, 1.9))), .245 + R * .17 * u], per = []; for (let j = 0; j <= 14; j++) per.push(oji(j / 14));
   p.s(torno(per, sg(48), { suave: 60 }), { c: 0x2c2352, r: .2, m: .7 }, null, EJE_Z);
@@ -1006,7 +1036,9 @@ function mandos(o, sg, rnd) {
   };
   return m;
 }
-export function crearConsola({ ancho = 4.4, fondo = 1.0, plana = true, entorno = null, calidad = 'alta' } = {}) {
+// de golpe o por partes (generador; ver comun.js)
+export const crearConsola = op => deGolpe(consolaPorPartes(op));
+export function consolaPorPartes({ ancho = 4.4, fondo = 1.0, plana = true, entorno = null, calidad = 'alta' } = {}) {
   return (plana ? consolaPrincipal : consolaPequena)({ ancho, fondo, entorno, calidad });
 }
 
@@ -1025,8 +1057,8 @@ function animarConsola(k) {
 }
 const _c2 = new THREE.Color(), _c3 = new THREE.Color();
 
-function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
-  const k = taller('consola', { entorno, calidad, largo: true }), o = new Obra(), sg = k.seg, rnd = azar(41), m = mandos(o, sg, rnd);
+function* consolaPrincipal({ ancho, fondo, entorno, calidad }) {
+  const k = taller('consola', { entorno, calidad, largo: true }), o = pedirMolde(Obra), sg = k.seg, rnd = azar(41), m = mandos(o, sg, rnd);
   const W = ancho / 2, D = fondo / 2, e = ancho / 4.4, YT = 1.05, zc = D - .44, zf = zc / 2 - D / 2;      // canto de la franja plana y su centro
   const a = { y: 1.004, z: zc }, b = { y: .862, z: D - .03 }, alfa = Math.atan2(a.y - b.y, b.z - a.z), L = Math.hypot(a.y - b.y, b.z - a.z);
   o.sombra(ancho + .25, fondo + .3, 0, -.03, .85);
@@ -1040,6 +1072,7 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
     pernos(o, [[x + s * .003, .71, -D + .11], [x + s * .003, .71, -D + .37], [x + s * .003, .33, -D + .11], [x + s * .003, .33, -D + .37]], .008, .006, PIN.aceroOsc, [0, 0, -s * PI / 2]);
     o.c('codigo', [x + s * .0045, .64, -D + .24], [0, q, 0], { h: .03, tinte: PALETA.tenue });
   }
+  yield;
   // pedestal con zócalo, seis registros y emblema
   const zp = zc + .035;
   o.s(caja(ancho - .16, .085, D + zp - .06, .006), PIN.goma, [0, .043, (zp - .06 - D) / 2]);
@@ -1054,12 +1087,14 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
     pernos(o, [[x - wp / 2 + .03, .74, zp - .001], [x + wp / 2 - .03, .74, zp - .001], [x - wp / 2 + .03, .13, zp - .001], [x + wp / 2 - .03, .13, zp - .001]], .009, .006, PIN.aceroOsc, EJE_Z);
   }
   o.c('malkevnia', [0, .485, zp + .0004], null, { h: .082, tinte: PALETA.texto, brillo: .22 }); o.c('maquinas', [0, .415, zp + .0004], null, { h: .026, tinte: PALETA.tenue, brillo: .10 });
+  yield;
   // vientre bajo la superficie inclinada, ménsulas y luz indirecta
   o.s(caja(ancho - .11, .022, .40, .005), PIN.oscuro, [0, .806, zc + .235], [.10, 0, 0]);
   for (let j = 1; j < np; j++) if (j !== 3) o.s(extruir([[zp - .02, .46], [zp + .012, .46], [D - .06, .775], [D - .06, .80], [zp - .02, .82]], .022, { b: .004 }), PIN.casco, [-W + .065 + wp * j + .011, 0, 0], [0, -PI / 2, 0]);
   o.s(caja(ancho - .2, .008, .022, .002), lampara(0xffffff, 1), [0, .790, zc + .17]);
   o.mancha('rampa', [0, .50, zp + .0008], null, ancho - .14, .56, 0xffffff, .62, 3); o.mancha('halo', [0, .006, D + .12], [-PI / 2, 0, 0], ancho * 1.12, 1.25, 0xffffff, .26, 3);
 
+  yield;
   // franja trasera plana (tapa a y = 1,05) con la placa térmica del gato en el centro
   const gx = .50, gz = .205, wl = W - .055 - gx - .02;
   for (const s of [-1, 1]) {
@@ -1074,6 +1109,7 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
   o.c('termica', [.035, YT - .0225, zc + .0012], null, { h: .021, tinte: PALETA.ambar, brillo: .40 }); o.c('huella', [-.125, YT - .0225, zc + .0012], null, { h: .028, tinte: PALETA.ambar, brillo: .45 });
   o.s(caja(ancho - .13, .030, .016, .004), PIN.casco, [0, YT + .012, -D + .010]); o.s(caja(ancho - .2, .005, .006, .001), lampara(0xffffff, 1), [0, YT + .020, -D + .0195]);
 
+  yield;
   // a los lados: intercomunicador, taza, cuaderno y flexo
   o.con([-W + .40, YT, zf - .06], [0, .10, 0], () => {
     o.s(caja(.46, .115, .24, .014), PIN.casco, [0, .0575, 0]); o.s(caja(.43, .086, .008, .003), PIN.oscuro, [0, .060, .119]);
@@ -1082,6 +1118,7 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
     o.s(torno([[.019, 0], [.019, .014], [.016, .017], [0, .017]], 20, { b: .002 }), PIN.acero, [.16, .062, .122], EJE_Z); o.c('mensajes', [.055, .080, .1235], null, { h: .013, tinte: PALETA.tenue, brillo: .2 });
     o.s(barrer(camino([V3(.19, .11, -.05), V3(.19, .20, -.05), V3(.13, .27, .06)], .07, 7), .0045, 8), PIN.aceroOsc); o.s(barrer([V3(.135, .264, .052), V3(.112, .290, .090)], .011, 12), PIN.negro);
   });
+  yield;
   o.con([-.92, YT, zf + .03], null, () => {
     o.s(cilindro(.052, .005, 28, .002), PIN.goma);
     o.s(torno([[0, .005], [.033, .005], [.038, .012], [.040, .092], [.0375, .094], [.0355, .092], [.034, .022], [0, .020]], sg(30), { b: .002, suave: 30 }), { ...PIN.ceramica, c: 0x8d78d8, r: .35 });
@@ -1089,28 +1126,33 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
     o.c('huella', [0, 0, 0], [0, .15, 0], { geo: (() => { const g = parche(.0403, .030, .030, 6); for (let j = 1; j < g.p.length; j += 3) g.p[j] += .052; return g; })(), tinte: PALETA.texto });
   });
   o.con([-1.28, YT, zf + .02], [0, .28, 0], () => { o.s(caja(.17, .012, .23, .003), { c: 0x4b2d7a, r: .8, m: 0 }, [0, .006, 0]); o.s(caja(.164, .008, .224, .001), { c: 0xcfc6e6, r: .9, m: 0 }, [.002, .008, 0]); o.s(caja(.17, .003, .23, .001), { c: 0x5b3a8f, r: .7, m: 0 }, [0, .0145, 0]); o.s(caja(.006, .0035, .23, .001), PIN.ambar, [.062, .0150, 0]); o.s(barrer([V3(-.05, .0205, .09), V3(.045, .0205, -.07)], .0042, 8), PIN.laton); });
+  yield;
   o.con([1.42, YT, zf - .10], [0, -.35, 0], () => {
     o.s(torno([[0, 0], [.062, 0], [.062, .010], [.050, .018], [0, .018]], sg(30), { b: .003 }), PIN.cascoClaro);
     o.s(barrer(camino([V3(0, .016, 0), V3(0, .15, -.02), V3(.02, .28, .04), V3(.02, .27, .17)], .11, 8), .0065, 9), PIN.laton);
     o.con([.02, .262, .185], [1.05, 0, 0], () => { o.s(torno([[.052, -.05], [.046, -.020], [.022, .018], [.012, .030], [0, .032]], sg(28), { suave: 60 }), PIN.cascoClaro); o.s(torno([[.046, -.046], [0, -.046]], 24), { c: 0xffd9a8, r: .5, m: 0, k: 6 }, null, [0, 0, 0]); o.s(torno([[0, -.047], [.044, -.047]], 24), { c: 0xffd9a8, r: .5, m: 0, k: 6 }); });
   });
   o.mancha('halo', [1.42, YT + .0012, zf + .02], [-PI / 2, 0, 0], .74, .44, 0xffc890, .55);
+  yield;
   // maceta con una suculenta
   o.con([.80, YT, zf - .10], null, () => {
     o.s(torno([[0, 0], [.036, 0], [.046, .062], [.042, .064], [.040, .054], [0, .054]], sg(26), { b: .003 }), { ...PIN.ceramica, c: 0xb8a8e0 });
     for (let c = 0; c < 3; c++) for (let j = 0, n = 9 - c * 2; j < n; j++) { const g = j / n * TAU + c * .4, inc = .5 + c * .42; o.s(barrer([V3(0, .052, 0), V3(Math.cos(g) * .026 * (1.4 - inc * .5), .062 + inc * .020, Math.sin(g) * .026 * (1.4 - inc * .5)), V3(Math.cos(g) * .062 * (1.35 - inc * .6), .066 + inc * .048, Math.sin(g) * .062 * (1.35 - inc * .6))], u => .0085 * (1 - u * .85) + .0012, 7), { c: c === 2 ? 0x8fd0b0 : 0x5f9f8c, r: .55, m: 0 }); }
   });
 
+  yield;
   // superficie inclinada
   const ranuras = []; let puntoTurno = null;
-  o.con([0, (a.y + b.y) / 2, (a.z + b.z) / 2], [alfa, 0, 0], () => {
+  yield* o.partes([0, (a.y + b.y) / 2, (a.z + b.z) / 2], [alfa, 0, 0], function* () {
     o.s(caja(ancho - .11, .05, L, .006), PIN.negro, [0, -.0265, 0]);
     const zona = (x0, x1, pin) => { m.placa((x0 + x1) / 2 * e, 0, (x1 - x0) * e, L - .024, pin); return (x0 + x1) / 2 * e; };
     let x = zona(-2.125, -1.625);                                   // teclado izquierdo
     m.rotulo('auxiliar', x - .122, -.186, .0175); m.rotulo('vital', x + .122, -.186, .0175);
-    m.teclado(x - .122, -.045, 4, 5, .056, .048, .043, .034); m.teclado(x + .122, -.045, 4, 5, .056, .048, .043, .034);
+    m.teclado(x - .122, -.045, 4, 5, .056, .048, .043, .034); yield; m.teclado(x + .122, -.045, 4, 5, .056, .048, .043, .034); yield;
     for (let j = 0; j < 9; j++) m.interruptor(x + (j - 4) * .053, .150, rnd() > .35);
+    yield;
     x = zona(-1.615, -.995); ranuras.push(m.pantalla(x, -.018, .55, .265, 'sistemas', 7));
+    yield;
     x = zona(-.985, -.715, PIN.casco);                              // botón grande de turno y arranque
     m.rotulo('turno', x, -.172, .021, PALETA.turquesa, .35); m.rotulo('arranque', x, .160, .0165, PALETA.tenue, .15);
     o.s(torno([[.112, 0], [.112, .006], [.104, .012], [.092, .012], [.090, .004]], sg(48), { b: .002 }), PIN.acero, [x, .008, -.010]);
@@ -1119,19 +1161,23 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
     o.s(torno([[.072, .004], [.072, .022], [.066, .028]], sg(44), { b: .003 }), PIN.aceroOsc, [x, .008, -.010]);
     o.s(torno([[.066, .026], [.060, .031], [.035, .034], [0, .035]], sg(44), { suave: 60 }), lampara(0xffffff, 5, 0, { r: .22, g: (px, py, pz) => .60 + .22 * Math.hypot(px, pz) / .066 }), [x, .008, -.010]);
     o.c('guardia', [x, .0438, -.010], [-PI / 2, 0, 0], { h: .017, tinte: 0x12303a }); puntoTurno = m.punto(x, .040, -.010);
-    x = zona(-.705, -.135); ranuras.push(m.pantalla(x, -.018, .50, .265, 'guardia', 6));
+    yield;
+    x = zona(-.705, -.135); ranuras.push(m.pantalla(x, -.018, .50, .265, 'guardia', 6)); yield;
     x = zona(-.125, .305);                                          // deslizadores motorizados y vúmetros
     m.rotulo('campo', x - .10, -.186, .0175); m.rotulo('inyeccion', x + .11, -.186, .0175);
     for (let j = 0; j < 5; j++) { const q = x + (j - 2) * .080; m.vumetro(q + .010, -.115, j); m.deslizador(q + .010, .040, j + 1, .165); m.tecla(q + .004, .160, .040, .022, [PALETA.cian, PALETA.cian, PALETA.cian, PALETA.magenta, PALETA.magenta][j]); }
-    x = zona(.315, .935); ranuras.push(m.pantalla(x, -.018, .55, .265, 'historico', 7));
+    yield;
+    x = zona(.315, .935); ranuras.push(m.pantalla(x, -.018, .55, .265, 'historico', 7)); yield;
     x = zona(.945, 1.175);                                          // mandos giratorios
     for (let j = 0; j < 6; j++) m.mando(x + (j % 2 ? .056 : -.056), -.120 + Math.floor(j / 2) * .110, .021, [.35, .6, .8, .45, .25, .7][j], j < 2 ? PALETA.cian : j < 4 ? PALETA.lavanda : PALETA.ambar);
-    x = zona(1.185, 1.740); ranuras.push(m.pantalla(x, -.018, .50, .265, 'mensajes', 6));
+    yield;
+    x = zona(1.185, 1.740); ranuras.push(m.pantalla(x, -.018, .50, .265, 'mensajes', 6)); yield;
     zona(1.750, 2.125);
   });
   // canto acolchado con filo luminoso
   o.s(cilindro(.026, ancho - .112, 18, .004), { ...PIN.goma, c: 0x2a2145, r: .7 }, [-W + .056, .849, D - .026], EJE_X);
   o.s(caja(ancho - .12, .050, .030, .008), PIN.casco, [0, .815, D - .035]); o.s(caja(ancho - .16, .007, .008, .002), lampara(0xffffff, 1), [0, .815, D - .0195]);
+  yield;
   // torreta del regulador: chapa libre para la palanca, mirando al operador
   const px = 1.935 * e, pz = D + .002;
   o.s(caja(.355, .43, .27, .020), PIN.casco, [px, 1.005, pz - .135]); o.s(caja(.320, .385, .010, .006), PIN.oscuro, [px, 1.005, pz + .002]);
@@ -1139,15 +1185,15 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
   o.c('regulador', [px, 1.172, pz + .0082], null, { h: .026, tinte: PALETA.turquesa, brillo: .40 }); o.c('auto', [px - .124, 1.110, pz + .0082], null, { h: .014, tinte: PALETA.tenue, brillo: .2 }); o.c('manual', [px - .124, .862, pz + .0082], null, { h: .014, tinte: PALETA.tenue, brillo: .2 });
   for (let j = 0; j < 6; j++) o.s(caja(.014, .022, .006, .002), lampara(j < 3 ? PALETA.turquesa : PALETA.lavanda, 12, .55 + j * .06), [px + .128, .905 + j * .034, pz + .009]);
   for (let j = 0; j < 6; j++) o.s(caja(.030, .006, .20, .002), PIN.negro, [px - .11 + j * .044, 1.2205, pz - .135]);
-  k.montar(o);
+  yield; k.montar(o); yield;
   k.U.smqEje.value.set(0, -Math.sin(alfa), Math.cos(alfa)).multiplyScalar(.115);
   return k.fin({
     colision: [-W, -D, W, D], ranuras, camaGato: V3(0, YT, zf), puntoTurno, puntoRegulador: V3(px, .985, pz + .0122), update: animarConsola(k),
   });
 }
 
-function consolaPequena({ ancho, fondo, entorno, calidad }) {
-  const k = taller('consola-campo', { entorno, calidad, largo: true }), o = new Obra(), sg = k.seg, rnd = azar(77), m = mandos(o, sg, rnd), W = ancho / 2, D = fondo / 2;
+function* consolaPequena({ ancho, fondo, entorno, calidad }) {
+  const k = taller('consola-campo', { entorno, calidad, largo: true }), o = pedirMolde(Obra), sg = k.seg, rnd = azar(77), m = mandos(o, sg, rnd), W = ancho / 2, D = fondo / 2;
   const a = { y: 1.10, z: -D + .03 }, b = { y: .885, z: D - .02 }, alfa = Math.atan2(a.y - b.y, b.z - a.z), L = Math.hypot(a.y - b.y, b.z - a.z);
   o.sombra(ancho * .95, fondo * 1.15, 0, 0, .85);
   // base, columna y cables
@@ -1157,28 +1203,32 @@ function consolaPequena({ ancho, fondo, entorno, calidad }) {
   for (const s of [-1, 1]) { o.s(extruir(col.map(([z, y]) => [z * .72, .06 + y * .86]), .016, { b: .005, suave: 45 }), PIN.cascoOsc, [s > 0 ? ancho * .20 + .012 : -ancho * .20 + .004, 0, 0], [0, -PI / 2, 0]); o.s(caja(.010, .40, .010, .003), lampara(0xffffff, 1), [s * ancho * .165, .33, .133], [0, 0, 0]); }
   o.s(caja(ancho * .27, .30, .014, .006), PIN.cascoOsc, [0, .30, .129]); for (let j = 0; j < 7; j++) o.s(caja(ancho * .20, .010, .012, .003), PIN.negro, [0, .21 + j * .024, .137], [.4, 0, 0]); o.c('codigo', [0, .415, .1365], null, { h: .022, tinte: PALETA.tenue });
   for (const [x, r, c] of [[-.07, .016, 0x5b3fa8], [0, .020, 0x15101f], [.07, .014, 0x15101f]]) o.s(barrer(camino([V3(x, .74, -.20), V3(x * 1.2, .62, -.30), V3(x * 1.6, .12, -.29), V3(x * 1.8, .02, -.33)], .14, 7), r, 9), { ...PIN.goma, c, r: .65 });
+  yield;
   // cabezal
   let puntoFijar = null;
-  o.con([0, (a.y + b.y) / 2, (a.z + b.z) / 2], [alfa, 0, 0], () => {
+  yield* o.partes([0, (a.y + b.y) / 2, (a.z + b.z) / 2], [alfa, 0, 0], function* () {
     o.s(extruir(rect(ancho - .03, L + .03, .05), .075, { b: .014 }), PIN.cascoOsc, [0, -.078, 0], [-PI / 2, 0, 0]);
     for (const s of [-1, 1]) { o.s(caja(.030, .095, L + .05, .010), PIN.casco, [s * (W - .015), -.030, 0]); o.s(caja(.006, .008, L - .10, .002), lampara(0xffffff, 1), [s * (W + .0005), -.010, 0]); }
     o.s(caja(ancho - .07, .012, L - .030, .004), PIN.oscuro, [0, .001, 0]);
     // visera trasera con luz
     o.s(caja(ancho - .06, .045, .045, .010), PIN.casco, [0, .020, -L / 2 + .010]); o.s(caja(ancho - .16, .006, .005, .001), lampara(0xffffff, 1), [0, .016, -L / 2 + .0345]);
     m.placa(0, -.055, .50, L - .20, PIN.cascoOsc); for (const s of [-1, 1]) m.placa(s * (W - .185), -.055, .285, L - .20, PIN.cascoOsc); m.placa(0, L / 2 - .070, ancho - .09, .105, PIN.casco);
+    yield;
     // instrumento central: los tres anillos del campo
     m.rotulo('calibra', 0, -L / 2 + .068, .020, PALETA.texto, .25);
     const z0 = -.040;
     o.s(torno([[.196, 0], [.196, .008], [.186, .014], [.180, .010], [.180, .002]], sg(64), { b: .002 }), PIN.acero, [0, .008, z0]); o.s(disco(.181, sg(56)), PIN.cristal, [0, .0105, z0]);
     for (const [r, n] of [[.160, 48], [.122, 36], [.084, 24]]) for (let j = 0; j < n; j++) { const g = j / n * TAU; if (j % (n / 12) === 0) o.s(caja(.0030, .003, .020, .001), lampara(PALETA.texto, 2), [Math.sin(g) * r, .0125, z0 + Math.cos(g) * r], [0, g, 0]); else o.s(caja(TAU * r / n * .62, .003, .0075, .001), lampara(0xffffff, 7), [Math.sin(g) * r, .0122, z0 + Math.cos(g) * r], [0, g, 0]); }
     o.s(torno([[.044, 0], [.044, .006], [.034, .012], [0, .013]], sg(32), { b: .002, suave: 40 }), lampara(PALETA.magenta, 2, 0, { r: .2, g: (x, y, z) => 1 - .45 * Math.hypot(x, z) / .044 }), [0, .010, z0]);
+    yield;
     // teclas a los lados, tres mandos y el botón de fijar
     for (const s of [-1, 1]) { m.teclado(s * (W - .185), -.120, 4, 4, .060, .048, .046, .034); for (let j = 0; j < 4; j++) m.vumetro(s * (W - .185) + (j - 1.5) * .060, .060, j + (s > 0 ? 6 : 1), 10); }
-    m.rotulo('anillos', -.18, L / 2 - .110, .0145, PALETA.texto, .15);
+    yield; m.rotulo('anillos', -.18, L / 2 - .110, .0145, PALETA.texto, .15);
     for (let j = 0; j < 3; j++) m.mando(-.18 + (j - 1) * .145, L / 2 - .062, .022, .3 + j * .2, PALETA.cian);
     const xf = W - .175; o.s(torno([[.050, 0], [.050, .007], [.040, .010], [.038, .003]], sg(36), { b: .002 }), PIN.acero, [xf, .008, L / 2 - .070]); o.s(torno([[.036, .003], [.036, .018], [.030, .022], [0, .024]], sg(32), { b: .003, suave: 30 }), lampara(0xffffff, 7, 0, { r: .22, g: () => .8 }), [xf, .008, L / 2 - .070]);
     m.rotulo('fijar', xf - .085, L / 2 - .070, .020, PALETA.texto, .25); puntoFijar = m.punto(xf, .03, L / 2 - .070);
   });
+  yield;
   // asas a los lados
   for (const s of [-1, 1]) o.s(barrer(camino([V3(s * (W - .02), .955, .23), V3(s * (W + .045), .965, .22), V3(s * (W + .045), 1.055, -.05), V3(s * (W - .02), 1.065, -.06)], .035, 6), .011, 10), PIN.acero);
   o.mancha('halo', [0, .042, .16], [-PI / 2, 0, 0], .8, .5, 0xffffff, .22, 3); o.mancha('halo', [0, .006, .25], [-PI / 2, 0, 0], ancho * 1.5, 1.1, 0xffffff, .20, 3);
@@ -1189,8 +1239,9 @@ function consolaPequena({ ancho, fondo, entorno, calidad }) {
 /* =====================================================================================
    Bandeja de cables
    ===================================================================================== */
-export function crearBandejaCables(puntos, { ancho = .3, techo = 3, entorno = null, calidad = 'alta' } = {}) {
-  const k = taller('bandeja', { entorno, calidad, largo: true }), o = new Obra(), W = ancho / 2, rnd = azar(19), n = puntos.length - 1, T = [], N = [], B = [];
+export const crearBandejaCables = (puntos, op) => deGolpe(bandejaPorPartes(puntos, op));
+export function* bandejaPorPartes(puntos, { ancho = .3, techo = 3, entorno = null, calidad = 'alta' } = {}) {
+  const k = taller('bandeja', { entorno, calidad, largo: true }), o = pedirMolde(Obra), W = ancho / 2, rnd = azar(19), n = puntos.length - 1, T = [], N = [], B = [];
   for (let j = 0; j < n; j++) {                                      // marco por tramo: Z a lo largo, Y hacia los cables
     T.push(puntos[j + 1].clone().sub(puntos[j]).normalize());
     N.push(j ? N[j - 1].clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(T[j - 1], T[j])) : Math.abs(T[0].y) > .9 ? V3(0, 0, 1) : V3(0, 1, 0));
@@ -1216,7 +1267,8 @@ export function crearBandejaCables(puntos, { ancho = .3, techo = 3, entorno = nu
   }
   // mazos: goma negra y violeta, y dos cables de datos con pulsos
   const cables = [[-.40, .0165, 0x17111f], [-.24, .014, 0x5a3da6], [-.10, .017, 0x1b1426], [.03, .010, PALETA.cian], [.10, .013, 0x6a49bd], [.23, .0165, 0x17111f], [.35, .009, PALETA.magenta], [.42, .012, 0x3a2f60], [-.32, .010, 0x7a5fd0], [-.02, .012, 0x120d1c], [.16, .010, 0x241b3c]];
-  cables.forEach(([fx, r, c], id) => {
+  for (const [id, [fx, r, c]] of cables.entries()) {
+    if (id % 3 === 0) yield;
     const alto = id > 7 ? .030 : r - .008, datos = c === PALETA.cian || c === PALETA.magenta, base = puntos.map((P, j) => {
       const x = fx * ancho, u = Math.max(0, j - 1), v = Math.min(n - 1, j), c1 = B[u].clone().add(B[v]).multiplyScalar(x / (1 + B[u].dot(B[v])));
       return P.clone().add(c1).addScaledVector(N[v], alto);
@@ -1225,8 +1277,8 @@ export function crearBandejaCables(puntos, { ancho = .3, techo = 3, entorno = nu
     const cam = camino(fino, .10, 3), sec = calidad === 'baja' ? 5 : 7, lar = [];
     if (datos) { let l = 10; cam.forEach((P, j) => { if (j) l += P.distanceTo(cam[j - 1]); for (let q = 0; q < sec; q++) lar.push(l); }); }
     o.s(barrer(cam, r, sec, { tapas: false }), { c, r: datos ? .35 : .62, m: 0 }, null, null, 1, datos ? lar : 0);
-  });
-  k.montar(o);
+  }
+  yield; k.montar(o);
   let ac = 1;
   return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { k.reloj(t); ac = suavizar(ac, clamp01(actividad), dt, .5); k.U.smqActividad.value = ac; } });
 }
@@ -1299,7 +1351,7 @@ export function crearArmario({ ancho = .8, alto = 2, fondo = .5, tipo = 'electri
    Rejilla del suelo: pletinas y, por los huecos, un falso foso con tubos y luz (paralaje por píxel)
    ===================================================================================== */
 export function crearRejilla({ ancho = 1.2, largo = 2.4, entorno = null, calidad = 'alta' } = {}) {
-  const k = taller('rejilla', { entorno, calidad }), o = new Obra(), W = ancho / 2, L = largo / 2, n = Math.max(1, Math.round(largo / 1.35));
+  const k = taller('rejilla', { entorno, calidad }), o = pedirMolde(Obra), W = ancho / 2, L = largo / 2, n = Math.max(1, Math.round(largo / 1.35));
   const U = { smqTR: { value: 0 }, smqAR: { value: 1 }, smqTam: { value: new THREE.Vector2(ancho, largo) } };
   const mat = opaco('rejilla', { entorno, textura: k.ruido, u: U, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const placa = new THREE.Mesh(new THREE.PlaneGeometry(ancho - .06, largo - .06).rotateX(-PI / 2), mat); placa.position.y = .004; k.group.add(placa);

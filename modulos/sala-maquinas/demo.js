@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { init } from './sala-maquinas.js';
+import { initPorPartes } from './sala-maquinas.js';
 
 const $ = id => document.getElementById(id);
 const S = 1.5, ALTO = 3, ALTO_PUERTA = 2.3, OJOS = 1.65, RADIO = 0.32, COLS = 45, FILAS = 16;     // la rejilla de la nave
@@ -71,7 +71,7 @@ export async function arrancar(paso) {
 
   paso('Montando el reactor…', .7);
   await new Promise(r => setTimeout(r, 30));
-  const sala = init(scene, SALA, {
+  const sala = await initPorPartes(scene, SALA, {
     renderer, camera, tactil: TACTIL, calidad: () => nivel,
     suspend: () => { modal = true; for (const k in teclas) teclas[k] = false; }, resume: () => { modal = false; },
   });
