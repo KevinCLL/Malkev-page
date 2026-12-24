@@ -169,7 +169,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
       } catch (e) { console.warn('[paseo] no se pudo cargar el planeta ' + planetaId + '; uso Thalassa', e); planet = crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }); planetInfo = planet.info; }
     }
     await Promise.all([sky.listo, planet?.listo]);
-    await compilado; if (vivo) rehacerReflejos();
+    await compilado; if (vivo) { sky.enciende(); rehacerReflejos(); }
     return true;
   })();
 

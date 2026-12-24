@@ -249,6 +249,8 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
   return {
     object: group, luna, dirLuna: dirL, sol: disco, listo: mapa.listo, get avance() { return mapa.avance; }, ruido: horno.ruido, horno,
     setLuz(k) { uLuz.value = k; }, get luz() { return uLuz.value; },
+    /** Enseña ya la Vía Láctea y las nebulosas, sin esperar a que aparezcan poco a poco (si están horneadas). */
+    enciende() { if (mapa.completo) uVer.value = 1; return uVer.value === 1; },
     /** Mientras se hornea solo hay estrellas; la Vía Láctea y las nebulosas aparecen poco a poco cuando están enteras. */
     update(t, cam, escala = 1) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
       uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900) * escala; if (cam) group.position.copy(cam.position); },

@@ -231,7 +231,9 @@ class Cuerpo {
 // ======================================================================================
 // Materiales
 // ======================================================================================
+// Los ruidos de cada estilo salen de un solo bucle: con una llamada por ruido, Direct3D (Windows) copiaba la función 18 veces y tardaba más de un segundo.
 const GLSL_CHAPA = /* glsl */`
+  uniform int uCero;   // siempre 0: el compilador no lo sabe y no despliega el bucle
   float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float rui(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1.)), f.x), f.y); }
   float cob(float d, float hw, float w){ return clamp((hw - d) / w + .5, 0., 1.) * min(1., 2.6 * hw / w); }
@@ -244,7 +246,22 @@ const GLSL_CHAPA = /* glsl */`
   }
   void chapa(inout vec3 col, inout float rug, inout float met, inout vec2 gr, inout float ao){
     float est = vEst.x, sem = vEst.y; vec2 p = vSuv, w = max(fwidth(p), vec2(1e-4));
-    if (est < .5) { float m = rui(p * 2.3 + sem); rug = clamp(rug + (m - .5) * .1, .04, 1.); col *= .95 + .1 * m; return; }
+    vec3 rA = vec3(0.), rB = vec3(0.); bool tela = est > 5.5, arruga = tela || (est > 3.5 && est < 4.5);   // con arrugas: el punto y sus dos vecinos, en dos octavas
+    vec2 rq = tela ? p * vec2(11., 7.) + sem * 3.7 : p * 2.6 + sem; float re = tela ? .06 : .03, rf = tela ? 2.9 : 2.7;
+    #ifdef CHAPA_SIMPLE
+      int rn = est < .5 ? 1 : est < 2.5 ? 2 : est < 3.5 ? 1 : arruga ? 6 : 0;
+    #else
+      int rn = est < .5 ? 1 : est < 2.5 ? 4 : est < 3.5 ? 1 : arruga ? 6 : 0;
+    #endif
+    for (int i = uCero; i < rn; i++) {
+      vec2 x; vec3 k = vec3(equal(ivec3(i > 2 ? i - 3 : i), ivec3(0, 1, 2)));
+      if (arruga) x = (rq + k.yz * re) * (i > 2 ? rf : 1.);
+      else if (est < .5) x = p * 2.3 + sem;
+      else if (est > 2.5) x = vec2(p.x * 1.2, p.y * .12) + sem;
+      else x = i == 0 ? p * .31 + sem : i == 1 ? p * vec2(1.1, 2.3) + sem * 3. : i == 2 ? p * 34. : p * 13. + 9.;
+      float r = rui(x); if (i < 3) rA += k * r; else rB += k * r;
+    }
+    if (est < .5) { float m = rA.x; rug = clamp(rug + (m - .5) * .1, .04, 1.); col *= .95 + .1 * m; return; }
     #ifdef CON_MOTIVO
       if (vPin.y >= 0. && est < 1.5) col = texture2D(tMotivo, vPin).rgb * .9;
     #endif
@@ -273,10 +290,10 @@ const GLSL_CHAPA = /* glsl */`
           col *= 1. - .22 * rv; gr -= normalize(q + 1e-5) * smoothstep(.004, .0085, rr) * smoothstep(.014, .009, rr) * .5 * clamp(1.4 - ww / .008, 0., 1.);
         }
       #endif
-      float m = rui(vSuv * .31 + sem) * .4 + rui(vSuv * vec2(1.1, 2.3) + sem * 3.) * .6;
+      float m = rA.x * .4 + rA.y * .6;
       col *= mix(vec3(.935, .925, .955), vec3(1.02, 1.015, 1.), smoothstep(.2, .75, m)); rug = clamp(rug + (m - .5) * .16, .05, 1.);
       #ifndef CHAPA_SIMPLE
-        float pic = rui(vSuv * 34.) * rui(vSuv * 13. + 9.); col *= 1. - .16 * smoothstep(.62, .85, pic) * clamp(1.2 - max(w.x, w.y) / .03, 0., 1.); // micrometeoritos
+        float pic = rA.z * rB.x; col *= 1. - .16 * smoothstep(.62, .85, pic) * clamp(1.2 - max(w.x, w.y) / .03, 0., 1.); // micrometeoritos
       #endif
       col *= 1. - .66 * l; ao *= 1. - .45 * l; rug = mix(rug, .85, l); met *= 1. - l;
       return;
@@ -284,16 +301,16 @@ const GLSL_CHAPA = /* glsl */`
     if (est < 3.5) { // canales de refrigeración
       float s = p.y / .085, fd = clamp(1.4 - w.y / .05, 0., 1.); gr.y += cos(s * 6.2832) * .5 * fd; col *= 1. - .25 * fd * (.5 - .5 * sin(s * 6.2832));
       float r = abs(fract(p.x / .62) - .5) * .62; float l = cob(r, .012, w.x); col *= 1. - .5 * l;
-      float q = rui(vec2(p.x * 1.2, p.y * .12) + sem); col *= mix(vec3(.75, .72, .9), vec3(1.15, 1.02, .85), q); rug += (q - .5) * .15; return;
+      float q = rA.x; col *= mix(vec3(.75, .72, .9), vec3(1.15, 1.02, .85), q); rug += (q - .5) * .15; return;
     }
     if (est < 4.5) { // aislante multicapa arrugado
-      vec2 q = p * 2.6 + sem; float e = .03, a = rui(q) + .5 * rui(q * 2.7), fd = clamp(1.5 - max(w.x, w.y) / .12, 0., 1.);
-      gr += vec2(rui(q + vec2(e, 0.)) + .5 * rui((q + vec2(e, 0.)) * 2.7) - a, rui(q + vec2(0., e)) + .5 * rui((q + vec2(0., e)) * 2.7) - a) / e * .33 * fd;
+      vec3 v = rA + .5 * rB; float a = v.x, fd = clamp(1.5 - max(w.x, w.y) / .12, 0., 1.);
+      gr += (v.yz - a) / re * .33 * fd;
       vec2 c = abs(fract(p / vec2(.8, .6)) - .5) * vec2(.8, .6); float l = max(cob(.4 - c.x, .008, w.x), cob(.3 - c.y, .008, w.y)); col *= (1. - .5 * l) * (.82 + .3 * a); rug = clamp(rug + (a - .7) * .2 + .1 * (1. - fd), .12, 1.); return;
     }
     if (est > 5.5) { // tela del traje: arrugas, costuras y trama fina
-      vec2 q = p * vec2(11., 7.) + sem * 3.7; float e = .06, a = rui(q) + .45 * rui(q * 2.9), fd = clamp(1.4 - max(w.x, w.y) / .03, 0., 1.);
-      gr += vec2(rui(q + vec2(e, 0.)) + .45 * rui((q + vec2(e, 0.)) * 2.9) - a, rui(q + vec2(0., e)) + .45 * rui((q + vec2(0., e)) * 2.9) - a) / e * .16 * fd;
+      vec3 v = rA + .45 * rB; float a = v.x, fd = clamp(1.4 - max(w.x, w.y) / .03, 0., 1.);
+      gr += (v.yz - a) / re * .16 * fd;
       col *= .86 + .2 * a; vec2 t = sin(p * 1400.) * clamp(1.2 - w / .0022, 0., 1.); col *= 1. + .05 * (t.x + t.y); return;
     }
     float s = abs(fract(p.x / .16) - .5) * .16; float l = cob(s, .012, w.x), s2 = abs(fract(p.y / 1.5) - .5) * 1.5, l2 = cob(.75 - s2, .02, w.y); // radiador
@@ -331,7 +348,7 @@ export function materialChapa(calidad, motivo = null) {
         #endif`);
     if (simple) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vSol;'));   // sin mapa de sombras, la de la panza va por vértice
   };
-  m.customProgramCacheKey = () => 'mkv-chapa-7-' + calidad + (motivo ? '-motivo' : '');
+  m.customProgramCacheKey = () => 'mkv-chapa-8-' + calidad + (motivo ? '-motivo' : '');
   return m;
 }
 

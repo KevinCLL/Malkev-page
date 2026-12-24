@@ -532,6 +532,8 @@ const CSS = `
 .vl-touch{position:absolute;inset:0;pointer-events:none;display:none}
 .vl-touch .vl-tb{position:absolute;pointer-events:auto;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font:600 11px "JetBrains Mono",monospace;letter-spacing:.06em;background:rgba(16,10,34,.6);border:1px solid rgba(170,140,255,.5);color:#e9e2ff;touch-action:none}
 .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
+.vl-tierra .vl-help{display:none}
+@media (max-width:1130px){.vl-help{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:720px){.vl-help{display:none}.vl-radar canvas{width:110px;height:110px}.vl-tr{width:190px}.vl-tl{min-width:0}.vl-bc{gap:12px;padding:8px 12px}.vl-bar{width:84px}}
 @media (prefers-reduced-motion:reduce){.vl-flash,.vl-toast,.vl-cine{transition:none}}
 `;
@@ -671,14 +673,14 @@ export function init(canvasOrOpts, maybeOpts = {}) {
   const planets = planetDefs.map((d, i) => buildPlanet(d, i, quality, esferas));
   planets.forEach(p => scene.add(p.group));
   // una sola lámpara, que va al museo del planeta más cercano: con una por planeta, cada píxel de la nave calculaba ocho
-  const lampara = new THREE.PointLight(0xffffff, 600, 120, 2); scene.add(lampara);
+  const lampara = new THREE.PointLight(0xffffff, 4200, 160, 2); scene.add(lampara);   // a un lado y en alto: encima de la pista, la nave la atravesaba al despegar y el casco se quemaba
   // luz de reserva para los destellos de otros módulos (fenómenos): añadir una luz a mitad del vuelo obliga a recompilar todos los materiales
   const luzLibre = new THREE.PointLight(0xffffff, 0, 100, 2); luzLibre.name = 'fenomenos-luz'; scene.add(luzLibre);
 
   /* --- nave --- */
   const S = buildShip();
   const ship = new THREE.Group(); const shipVis = new THREE.Group(); shipVis.add(S.group); ship.add(shipVis); scene.add(ship);
-  const engineLight = new THREE.PointLight(0x9c7bff, 40, 30, 2); engineLight.position.set(0, 0, 5); ship.add(engineLight);
+  const engineLight = new THREE.PointLight(0x9c7bff, 40, 30, 2); engineLight.position.set(0, .3, 6.8); ship.add(engineLight);   // en la estela: pegada a la tobera quemaba el casco
 
   /* --- túnel de salto --- */
   const tunnelMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, transparent: true, depthWrite: false, ...SUMA, side: THREE.BackSide,
@@ -705,6 +707,7 @@ void main(){
   const dustPos = new Float32Array(DUST * 6), dustCol = new Float32Array(DUST * 6);
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dustPos, 3).setUsage(THREE.DynamicDrawUsage)); dg.setAttribute('color', new THREE.BufferAttribute(dustCol, 3).setUsage(THREE.DynamicDrawUsage));
   const dustMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, ...SUMA, depthWrite: false });
+  dustMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= clamp(vColor, 0., 1.);'); };   // el multimuestreo lee el color fuera de la línea y podía salir negativo
   const dust = new THREE.LineSegments(dg, dustMat); dust.frustumCulled = false; scene.add(dust);
 
   /* --- estela de partículas --- */
@@ -949,7 +952,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     }
   }
   function showLanded(p) {
-    const c = H.k.land; setK('ln', p.def.nombre); setK('lm', (p.def.museo || 'Museo') + ' · ' + (p.def.tema || ''));
+    H.root.classList.add('vl-tierra'); const c = H.k.land; setK('ln', p.def.nombre); setK('lm', (p.def.museo || 'Museo') + ' · ' + (p.def.tema || ''));
     setK('ld', p.def.descripcion || ''); c.style.display = 'block';
     setTimeout(() => c.querySelector('[data-a="visit"]').focus({ preventScroll: true }), 50);
   }
@@ -960,7 +963,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   }
   function takeoff() {
     if (st.state !== 'aterrizado') return;
-    const p = st.landed; H.k.land.style.display = 'none';
+    const p = st.landed; H.k.land.style.display = 'none'; H.root.classList.remove('vl-tierra');
     const n = siteNormal(p); const f = V(0, 0, -1).applyQuaternion(ship.quaternion);
     st.state = 'despegue'; st.seq = { t: 0, p, n, f, P0: ship.position.clone() };
     toast('Despegando de ' + p.def.nombre, 2); opts.onTakeoff?.(p.def);
@@ -1114,7 +1117,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     ralenti += ((luzT ? .25 : .08) - ralenti) * damp(3, dt); const pw = ralenti + st.llama * .9 * luzT + st.boost * .9 + wv * 1.2;
     S.flameMat.uniforms.uTime.value = t; S.flameMat.uniforms.uPower.value = clamp(pw, 0, 1.6);
     S.flames.forEach((f, i) => { f.scale.z = .25 + pw * 1.1 + Math.sin(t * 40 + i) * .04; });
-    engineLight.intensity = 8 + pw * 22;
+    engineLight.intensity = 12 + pw * 32;
     S.heatMat.uniforms.uTime.value = t;
     // sol
     _v.copy(SUN_POS).sub(ship.position).normalize(); sunLight.position.copy(ship.position).addScaledVector(_v, 100); sunLight.target.position.copy(ship.position);
@@ -1129,7 +1132,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       mu.beacon.visible = (t + p.R) % 1.6 < .9;
       mu.detalle.visible = cd < p.R * 12;   // más lejos mide menos de cinco píxeles
     }
-    if (lampara.userData.p !== cerca.p || cerca.alt < cerca.p.R) { const m = cerca.p.museum; lampara.userData.p = cerca.p; m.updateWorldMatrix(true, false); lampara.position.set(0, m.userData.padH + 10, 0).applyMatrix4(m.matrixWorld); lampara.color.copy(m.userData.luz); }
+    if (lampara.userData.p !== cerca.p || cerca.alt < cerca.p.R) { const m = cerca.p.museum; lampara.userData.p = cerca.p; m.updateWorldMatrix(true, false); lampara.position.set(-18, m.userData.padH + 20, 15).applyMatrix4(m.matrixWorld); lampara.color.copy(m.userData.luz); }
     // polvo espacial
     const v = st.vel, spd = v.length(); const streak = clamp(.012 + spd / 1400 * .05 + Math.max(st.warpVis, 0) * .08, 0, .2);
     const cp = camera.position, half = BOX / 2; brilloPolvo += (luzT - brilloPolvo) * damp(2, dt);
@@ -1262,9 +1265,12 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const suelto = objeto !== scene && !objeto.parent, rt0 = renderer.getRenderTarget(); if (suelto) scene.add(objeto);
     try { renderer.setRenderTarget(mini); renderer.render(scene, ojo); } finally { renderer.setRenderTarget(rt0); if (suelto) scene.remove(objeto); for (const [o, v, f, m] of antes) { o.visible = v; o.frustumCulled = f; o.layers.mask = m; } }
   }
-  const seguir = () => vivo;
+  const seguir = () => vivo, encargos = new Set();
   /** Para lo que añadan otros módulos (fenómenos): se compila sin parar el juego y se estrena, y ya puede salir en escena sin tirón. */
-  async function preparar(objeto) { await compilarSinParar(renderer, [[objeto, camera, , scene]], { rt: composer.readBuffer, vivo: seguir }); if (vivo) { estrena(objeto); await cielo.horno.turno(); } }
+  function preparar(objeto) {
+    const p = (async () => { await compilarSinParar(renderer, [[objeto, camera, , scene]], { rt: composer.readBuffer, vivo: seguir }); if (vivo) { estrena(objeto); await cielo.horno.turno(); } })().catch(e => console.warn('vuelo: preparar', e)).finally(() => encargos.delete(p));
+    encargos.add(p); return p;
+  }
   async function prepararTodo() {
     const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
     aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
@@ -1274,10 +1280,10 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     await cielo.horno.turno(); if (!vivo) return;
     estrena(scene); await cielo.horno.turno(); if (!vivo) return;
     await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
-    cielo.update(9, null, esc); cielo.update(0, null, esc);
+    cielo.enciende();
     listo = true; update(0); await cielo.horno.turno();
   }
-  const preparado = prepararTodo().catch(e => { console.warn('vuelo: preparar', e); listo = true; });
+  let preparado = prepararTodo().catch(e => { console.warn('vuelo: preparar', e); listo = true; });
 
   /* --- bucle --- */
   let raf = 0, last = 0;
@@ -1304,11 +1310,13 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   const api = {
     get state() { return st.state; }, get enSalto() { return st.state === 'salto'; },
     get ship() { return ship; }, scene, camera, renderer, composer, bloom, planets: planets.map(p => p.def),
-    sol: { posicion: SUN_POS, radio: SUN_R }, rendimientoPropio: true, preparado, preparar, get escalaImagen() { return esc; },
+    sol: { posicion: SUN_POS, radio: SUN_R }, rendimientoPropio: true, preparar, get escalaImagen() { return esc; },
+    /** Se cumple cuando se puede enseñar. Tras start(), también con lo que otros módulos hayan metido en la escena. */
+    get preparado() { return preparado; },
     start() {
       st.running = true; ensureAudio(); audio?.ac.resume(); if (!raf) { last = 0; raf = requestAnimationFrame(frame); } toast('Control manual · buen viaje, capitán', 2.4);
       // lo que otros módulos hayan metido en la escena mientras tanto se compila también antes de volver a pintar
-      if (listo) { listo = false; compilarSinParar(renderer, [[scene, camera]], { rt: composer.readBuffer, vivo: seguir }).then(() => { listo = true; last = 0; }); }
+      if (listo) { listo = false; preparado = Promise.all([...encargos, compilarSinParar(renderer, [[scene, camera]], { rt: composer.readBuffer, vivo: seguir })]).then(() => { listo = true; last = 0; }); }
       return api;
     },
     stop() { cancelAnimationFrame(raf); raf = 0; audio?.ac.suspend?.(); return api; },
