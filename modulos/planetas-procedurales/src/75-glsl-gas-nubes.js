@@ -115,15 +115,14 @@ vec4 pinta(vec3 n){
   return vec4(clamp(c,0.0,1.0),clamp(0.15+0.7*al-0.35*torm,0.0,1.0));
 }
 void main(){
+  // en los mapas pequeños los filamentos caben en menos de un téxel: con una sola muestra salían granulados
+  int N=uTam>300.0?1:4;
   vec4 s=vec4(0.0);
-  if(uTam>300.0)s=pinta(normalize(dirCubo(uCara,vUv)));
-  else{
-    // en los mapas pequeños los filamentos caben en menos de un téxel: con una sola muestra salían granulados
-    for(int k=0;k<4;k++){
-      vec2 o=k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);
-      s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)))*0.25;
-    }
+  for(int k=uCero;k<N;k++){
+    vec2 o=N==1?vec2(0.0):k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);
+    s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)));
   }
+  s/=float(N);
   gl_FragColor=vec4(sqrt(s.rgb),s.a);
 }`;
 

@@ -297,10 +297,12 @@ void main(){
   vec3 n=normalize(dirCubo(uCara,vUv));
   vec3 t1,t2;base2(n,t1,t2);
   float e=max(1.7/uTam,0.0012);
-  float H[3];
-  for(int k=0;k<3;k++){
-    vec3 m=n;if(k==1)m=normalize(n+t1*e);if(k==2)m=normalize(n+t2*e);
-    H[k]=altura(m);
+  float h0=0.0;vec3 g=vec3(0.0);
+  for(int k=uCero;k<3;k++){
+    vec3 t=k==0?vec3(0.0):k==1?t1:t2;
+    float h=altura(k==0?n:normalize(n+t*e));
+    if(k==0)h0=h;
+    g+=(h-h0)*t;
   }
-  gl_FragColor=vec4(((H[1]-H[0])*t1+(H[2]-H[0])*t2)/e,H[0]);
+  gl_FragColor=vec4(g/e,h0);
 }`;

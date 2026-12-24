@@ -48,7 +48,7 @@ class Horno {
     const clave = pase.tipo + '|' + Object.keys(defs).sort().map((k) => `${k}=${defs[k]}`).join(',') + '|' + (pase.variante || '');
     let m = this.moldes.get(clave);
     if (!m) {
-      const uniforms = { uCara: { value: 0 }, uTam: { value: 64 } };
+      const uniforms = { uCara: { value: 0 }, uTam: { value: 64 }, uCero: { value: 0 } };
       for (const k in pase.params) uniforms[k] = { value: pase.params[k] };
       m = {
         clave, listo: false, espera: null,

@@ -183,6 +183,9 @@ vec3 rotEje(vec3 v,vec3 e,float a){float c=cos(a),s=sin(a);return v*c+cross(e,v)
 
 const CUBO_GLSL = /* glsl */`
 uniform int uCara;uniform float uTam;varying vec2 vUv;
+// Siempre vale 0. En Windows los sombreadores pasan por Direct3D, que copia el cuerpo de un bucle tantas veces como
+// vueltas sabe que da: un planeta tardaba hasta 16 s en compilar. Si el bucle empieza aquí, no lo sabe y lo mete una vez.
+uniform int uCero;
 vec3 dirCubo(int f,vec2 p){
   if(f==0)return vec3(1.0,-p.y,-p.x);
   if(f==1)return vec3(-1.0,-p.y,p.x);
