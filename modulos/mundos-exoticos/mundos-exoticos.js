@@ -770,29 +770,37 @@ float crater(vec3 p,float densidad){
   float r=0.16+0.3*fract(v.z*17.3);float d=v.x/r;
   return (smoothstep(1.0,0.35,d)*-1.0+exp(-(d-1.05)*(d-1.05)*26.0)*0.55)*r*smoothstep(0.0,0.14,v.y-v.x);
 }
+// altura del suelo según la clase de luna. aux: x = ruido base, y = cráter, zw = distancia a las dos familias de grietas
+float suelo(vec3 n,vec2 d,out vec4 aux){
+  vec3 p=n*2.2*uFrec+uSeedOffset;float h=fbm(p,4)*0.5+0.5;aux=vec4(h,0.0,0.0,0.0);float r=h*0.5;
+  if(uKind==0||uKind==4){aux.y=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*d.x+crater(p*4.6+9.1,0.5)*0.28*d.y;r+=aux.y;}
+  else if(uKind==1){float g1=snoise(p*0.85+0.6*snoise(p*0.45)),g2=snoise(p*1.9+5.0+0.4*snoise(p*0.9));aux.zw=vec2(g1,g2);r+=crater(p*1.3+2.0,0.28)*0.6-(smoothstep(0.24,0.0,abs(g1))+smoothstep(0.22,0.0,abs(g2))*0.5*d.x)*0.10;}
+  else if(uKind==2)r+=crater(p*1.6,0.4)*0.8;
+  else if(uKind==6){float m=h+0.12*snoise(p*3.0)*d.y;aux.y=m;r=smoothstep(0.55,0.57,m)*(m-0.55)*1.5;}
+  else r=0.0;
+  return r;
+}
 void main(){
   vec3 n=normalize(vObj);vec3 p=n*2.2*uFrec+uSeedOffset;
-  float cerca=mxDetalle(n,9.0);
-  float h=fbm(p,4)*0.5+0.5;
-  float rel=h*0.5;float cr=0.0;vec3 faceta=vec3(0.0);
+  float cerca=mxDetalle(n,9.0);vec2 det=vec2(mxDetalle(n,5.0),cerca);vec4 ax,ax2;
+  float rel=suelo(n,det,ax);float h=ax.x,cr=ax.y;vec3 faceta=vec3(0.0);
   vec3 c=vec3(0.5);vec3 emis=vec3(0.0);float spec=0.0;float k=0.16;
-  if(uKind==0||uKind==4){cr=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*mxDetalle(n,5.0)+crater(p*4.6+9.1,0.5)*0.28*cerca;rel+=cr;}
   if(uKind==0){
     float mar=smoothstep(0.42,0.62,fbm(p*0.6+11.0,3)*0.5+0.5);
     c=mix(vec3(0.44,0.41,0.39),vec3(0.2,0.19,0.21),mar)*(0.75+0.5*h);c=mix(c,c*vec3(1.12,0.98,0.88),fract(uHue*7.0));
     c+=vec3(0.2)*smoothstep(0.05,0.2,cr);
   }else if(uKind==1){
-    float g1=snoise(p*0.85+0.6*snoise(p*0.45)),g2=snoise(p*1.9+5.0+0.4*snoise(p*0.9));
-    float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*mxDetalle(n,5.0);float surco=smoothstep(0.22,0.0,abs(g1))+smoothstep(0.2,0.0,abs(g2))*0.5;
+    float g1=ax.z,g2=ax.w;
+    float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*det.x;
     c=mix(vec3(0.5,0.62,0.74),vec3(0.86,0.9,0.95),smoothstep(0.3,0.7,h));c=mix(c,mix(vec3(0.3,0.42,0.62),vec3(0.62,0.38,0.3),step(0.6,fract(uHue*3.0))),clamp(grieta,0.0,1.0)*0.75);
-    rel+=crater(p*1.3+2.0,0.28)*0.6-surco*0.1;spec=0.55;k=0.12;
+    spec=0.55;k=0.11;
   }else if(uKind==2){
     c=mix(vec3(0.05,0.035,0.04),vec3(0.22,0.17,0.15),h);float r=1.0-abs(snoise(p*0.85+snoise(p*0.5)*0.5));float rio=smoothstep(0.9,1.0,r)*smoothstep(0.35,0.6,h+0.1);
     float caldera=1.0-smoothstep(0.0,0.22,voronoi(p*0.55).x);
-    emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));rel+=crater(p*1.6,0.4)*0.8;
-  }else if(uKind==3){
+    emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));
+  }else if(uKind==3){ // cristal: cada celda es una faceta con su propia inclinación
     vec3 v=voronoi(p*1.5);float ar=smoothstep(0.0,0.06,v.y-v.x);
-    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);rel=0.0;faceta=(hash33(vec3(v.z*91.7,v.z*37.1,v.z*13.3))-0.5)*0.95;spec=1.5;
+    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);faceta=(hash33(vec3(v.z*91.7,v.z*37.1,v.z*13.3))-0.5)*0.95;spec=1.5;
     emis=hsv2rgb(vec3(uHue,0.55,1.0))*(1.0-ar)*0.55;
   }else if(uKind==4){
     c=hsv2rgb(vec3(0.72+uHue*0.15,0.42,0.16+0.3*h));float v=smoothstep(0.92,1.0,1.0-abs(snoise(p*1.4+snoise(p*0.6))));
@@ -800,16 +808,19 @@ void main(){
   }else if(uKind==5){
     // luna artificial: placas hexagonales, muelles y luces de trabajo
     vec3 v=voronoi(n*7.0+uSeedOffset);float jun=smoothstep(0.03,0.08,v.y-v.x);vec3 q=voronoi(n*19.0+uSeedOffset);
-    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.6+0.4*jun)*(0.85+0.15*q.z);rel=jun*(0.10+0.12*v.z)*mxDetalle(n,22.0);k=0.2;faceta=(hash33(vec3(v.z*51.7,v.z*77.1,v.z*23.3))-0.5)*0.16;spec=1.1;
+    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.45+0.55*jun)*(0.85+0.15*q.z);faceta=(hash33(vec3(v.z*51.7,v.z*77.1,v.z*23.3))-0.5)*0.16;spec=1.1;
     emis=mix(vec3(1.0,0.72,0.38),vec3(0.45,0.85,1.0),step(0.5,fract(uHue*5.0)))*(smoothstep(0.16,0.05,q.x)*step(0.72,q.z)*1.4+(1.0-jun)*step(0.7,v.z)*0.7);
   }else{
-    float m=h+0.12*snoise(p*3.0)*cerca;float t=smoothstep(0.55,0.57,m);
+    float m=ax.y;float t=smoothstep(0.55,0.57,m);
     c=mix(mix(vec3(0.02,0.08,0.22),vec3(0.06,0.3,0.42),smoothstep(0.3,0.56,m)),mix(vec3(0.24,0.3,0.16),vec3(0.55,0.5,0.4),smoothstep(0.57,0.8,m)),t);
-    spec=1.2*(1.0-t);rel=t*(m-0.55)*1.5;float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);rel+=nub*0.05;spec*=1.0-nub;
+    spec=1.2*(1.0-t);float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);k*=1.0-0.8*nub;spec*=1.0-nub;
   }
-  vec3 N0=normalize(vWorldN);vec3 Nv=mxRelieve(normalize(vNormalV),vViewPos/max(uPlaneta.w*uRadioL,1e-6),rel*k,mix(0.25,1.0,cerca));vec3 N=normalize((vec4(Nv,0.0)*viewMatrix).xyz+mat3(modelMatrix)*faceta/max(length(modelMatrix[0].xyz),1e-6));
+  // relieve: se compara la altura con la de un punto un poco más hacia la luz (sin derivadas, que dejan bloques)
+  vec3 N0=normalize(vWorldN);vec3 Lo=normalize(transpose(mat3(modelMatrix))*uLightDir);float paso=max(0.012,length(fwidth(n))*1.2);
+  float pen=uKind==3||uKind==5?0.0:clamp((rel-suelo(normalize(n+Lo*paso),det,ax2))/paso*k,-0.7,0.7);
+  vec3 N=normalize(N0+normalize(uLightDir)*pen*0.8+mat3(modelMatrix)*faceta/max(length(modelMatrix[0].xyz),1e-6));
   vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
-  float d0=dot(N0,L);float d=max(dot(N,L),0.0)*smoothstep(-0.05,0.12,d0);
+  float d0=dot(N0,L);float d=clamp(uKind==3||uKind==5?dot(N,L):d0+pen,0.0,1.2)*smoothstep(-0.05,0.12,d0);
   // eclipse: el planeta tapa la estrella (penumbra cobriza)
   vec3 aP=uPlaneta.xyz-vWorldPos;float b=dot(aP,L);float lejos=length(aP-L*b)/uPlaneta.w;
   float ecl=step(0.0,b)*(1.0-smoothstep(0.86,1.08,lejos));
