@@ -36,6 +36,15 @@ export default function create(THREE, { sunDir }) {
     for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*snoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
     return s;
   }
+  // fbm con dos niveles de detalle: x = octavas que miden >~2 px (color), y = >~6 px (relieve por
+  // derivadas de pantalla: lo más fino que eso se vuelve bloques de 2x2 píxeles en el terminador)
+  vec2 fbmLL(vec3 p, float lodA, float lodB){
+    float a=0.5; vec2 s=vec2(0.0);
+    for(int i=0;i<8;i++){ float fi=float(i); if(fi>=lodA) break;
+      float n=a*snoise(p); s+=n*clamp(vec2(lodA,lodB)-fi,0.0,1.0);
+      p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
+    return s;
+  }
   float ridged(vec3 p, int oct){
     float a=0.5, s=0.0, w=1.0;
     for(int i=0;i<6;i++){ if(i>=oct) break; float n=1.0-abs(snoise(p)); n*=n; n*=w; w=clamp(n*1.6,0.0,1.0); s+=a*n; p=p*2.1+vec3(3.3,1.1,7.7); a*=0.5; }
@@ -98,33 +107,38 @@ export default function create(THREE, { sunDir }) {
         float det=dot(sx,r1);
         float dBs=dFdx(h), dBt=dFdy(h);
         vec3 g=sign(det)*(dBs*r1+dBt*r2);
-        return normalize(abs(det)*N-g);
+        vec3 n = abs(det)*N-g;
+        return dot(n,n)>1e-24 ? normalize(n) : N;       // derivadas degeneradas (limbo) -> sin NaN
       }
       void main(){
         vec3 p = normalize(vObj);           // esfera unidad, marco del planeta
         vec3 V = normalize(cameraPosition - vWorld);
         vec3 Ng = normalize(vN);
         vec3 L = normalize(uSun);
-        float camDist = length(cameraPosition - vWorld);
-        float px = camDist * 0.0012;         // tamaño aprox. de píxel en unidades de mundo
+        // huella real del píxel (sirve a cualquier resolución; constante en cada cuadro 2x2,
+        // así que las ramas que dependen de ella no rompen las derivadas)
+        float fpu = max(length(fwidth(p)), 1e-6);   // esfera unidad
+        float px = fpu * uR * 0.7;                  // ~unidades de mundo por píxel
         float lat = p.y;
 
         // ----- relieve global
         vec3 q = p*2.1;
-        vec3 warp = vec3(fbm(q+vec3(0.0,3.1,0.0),4), fbm(q+vec3(5.2,1.3,0.0),4), fbm(q+vec3(2.2,0.0,7.7),4));
-        float h = fbm(q + warp*0.55, 7);                 // [-1,1] aprox
+        int wOct = fpu < 0.005 ? 4 : 3;
+        vec3 warp = vec3(fbm(q+vec3(0.0,3.1,0.0),wOct), fbm(q+vec3(5.2,1.3,0.0),wOct), fbm(q+vec3(2.2,0.0,7.7),wOct));
+        vec2 hh = fbmLL(q + warp*0.55, clamp(log2(0.333/fpu)+1.0, 3.0, 7.0), clamp(log2(0.111/fpu)+1.0, 1.0, 7.0));
+        float h = hh.x;                                  // [-1,1] aprox (color, costas)
         float sea = smoothstep(-0.10, -0.16, h);         // mares de metano helado
         float coast = smoothstep(-0.06,-0.13,h) - sea;
-        float polar = smoothstep(0.62, 0.80, abs(lat) + fbm(p*6.0,3)*0.08);
+        float polar = smoothstep(0.62, 0.80, abs(lat) + fbm(p*6.0,2)*0.08);
 
         // ----- glaciares: bandas de flujo
         vec3 fq = p*vec3(3.0,14.0,3.0) + warp*1.8;
         float flow = snoise(fq)*0.5+0.5;
 
         // ----- red de grietas (dos escalas + micro)
-        vec3 cw = p*7.0 + warp*0.9 + vec3(fbm(p*18.0,3))*0.25;
+        vec3 cw = p*7.0 + warp*0.9 + vec3(fbm(p*18.0,2))*0.25;
         float e1 = cellEdge(cw);
-        float crackField = smoothstep(-0.05, 0.35, fbm(p*3.3+vec3(9.0),3)) * (1.0-sea) * (1.0-polar*0.7);
+        float crackField = smoothstep(-0.05, 0.35, fbm(p*3.3+vec3(9.0),2)) * (1.0-sea) * (1.0-polar*0.7);
         float w1 = 0.055 + 0.03*snoise(p*30.0);
         float f1 = fwidth(e1);
         float c1 = (1.0-smoothstep(0.0, w1+f1, e1)) * (w1/(w1+f1)) * crackField;
@@ -140,7 +154,7 @@ export default function create(THREE, { sunDir }) {
           c3 = (1.0-smoothstep(0.0,0.09+f3,e3)) * (0.09/(0.09+f3)) * microFade * (1.0-sea) * 0.8;
         }
         // grandes cañones (chasmata) visibles desde lejos
-        float eB = cellEdge(p*2.6 + warp*0.6 + vec3(fbm(p*9.0,3))*0.12);
+        float eB = cellEdge(p*2.6 + warp*0.6 + vec3(fbm(p*9.0,2))*0.12);
         float fB = fwidth(eB);
         float chasma = (1.0-smoothstep(0.0, 0.035+fB, eB)) * (0.035/(0.035+fB)) * (1.0-sea);
         float halo = (1.0-smoothstep(0.0, 0.22, eB)) * (1.0-sea) * (1.0-polar*0.5);
@@ -150,8 +164,10 @@ export default function create(THREE, { sunDir }) {
         float sast = 0.0;
         if(microFade>0.0) sast = snoise(p*vec3(220.0,60.0,220.0)+warp*4.0)*microFade;
 
-        // ----- altura para bump (en unidades de mundo)
-        float hb = h*1.6 + flow*0.25 - crack*0.9 - halo*0.6 - chasma*1.2 - c3*0.35 + sast*0.06 - sea*0.4;
+        // ----- altura para bump (en unidades de mundo): solo lo que se resuelve en varios píxeles
+        float crackB = smoothstep(0.007, 0.003, fpu);    // grietas finas: relieve solo de cerca
+        float hb = hh.y*1.6 + flow*0.25 - (max(c1, c2*0.85)*0.9 + c3*0.35*0.5)*crackB - chasma*1.6*smoothstep(0.012,0.006,fpu)
+                 - halo*0.6 + sast*0.06 - sea*0.4;
         vec3 N = perturb(vWorld, Ng, hb*mix(0.22, 0.03, sea)*smoothstep(1.2,0.25,px));
 
         // ----- materiales
@@ -189,26 +205,28 @@ export default function create(THREE, { sunDir }) {
         col += uSunCol * spec * 0.25 * (1.0-sea);
 
         // ----- mares de metano helado: vidrio profundo
-        if(sea > 0.0){
+        if(sea > 0.0 && term > 0.001){
           vec3 refr = refract(-V, Ng, 0.76);
           vec3 inner = p + refr*0.012;
           float layers = fbm(inner*14.0 + warp, 4);
-          float bubbles = smoothstep(0.55,0.9, snoise(inner*90.0)*0.5+0.5);
+          float bubbles = fpu < 0.006 ? smoothstep(0.55,0.9, snoise(inner*90.0)*0.5+0.5)*smoothstep(0.006,0.0025,fpu) : 0.0;
           float fissure = 1.0 - smoothstep(0.0, 0.04, cellEdge(inner*12.0 + warp));
           vec3 deep = mix(vec3(0.004,0.02,0.06), vec3(0.02,0.13,0.24), layers*0.5+0.5);
           deep += vec3(0.15,0.5,0.75)*fissure*0.22 + vec3(0.5,0.8,1.0)*bubbles*0.08;
           float sssSea = smoothstep(-0.2, 0.7, ndlG);
-          vec3 seaCol = deep * uSunCol * (0.15 + 0.9*sssSea);
+          vec3 seaCol = deep * uSunCol * (0.04 + 1.0*sssSea);
           float fres = 0.04 + 0.96*pow(1.0-max(dot(Ng,V),0.0), 5.0);
           vec3 sky = mix(vec3(0.02,0.03,0.08), vec3(0.35,0.65,0.85), pow(1.0-max(dot(Ng,V),0.0),2.0)) * term;
           vec3 Ns = normalize(mix(Ng, N, 0.25));
           float glint = pow(max(dot(Ns,H),0.0), 900.0) * 40.0 + pow(max(dot(Ns,H),0.0), 120.0)*0.8;
           seaCol = mix(seaCol, sky, fres*0.5) + uSunCol*glint*term;
           col = mix(col, seaCol, sea);
+        } else if(sea > 0.0){
+          col = mix(col, vec3(0.0004,0.002,0.006), sea);   // de noche: vidrio negro
         }
 
-        // ----- destellos de cristales de hielo (glitter)
-        {
+        // ----- destellos de cristales de hielo (glitter): solo con sol
+        if(term > 0.001){
           float lvl = clamp(floor(log2(max(px,0.002)*3.0)), -6.0, 4.0);
           float cs = exp2(lvl);                     // tamaño de celda ~ 3 px
           vec3 wp = p*uR/cs;
@@ -226,14 +244,15 @@ export default function create(THREE, { sunDir }) {
         // ----- lado nocturno: luz de auroras sobre el hielo + luz cenicienta
         vec3 tp = vec3(p.x*cos(uSpin)+p.z*sin(uSpin), p.y, -p.x*sin(uSpin)+p.z*cos(uSpin));
         float alat = abs(tp.y);
-        float ang = atan(tp.z, tp.x);
+        float ang = atan(tp.z, tp.x + 1e-9);   // atan(0,0) no definido en el polo
         float band = exp(-pow((alat-0.935)/0.045, 2.0));
         band *= 0.55 + 0.45*sin(ang*5.0 + uTime*0.25 + sign(tp.y)*2.0);
         band *= 0.7 + 0.3*sin(uTime*0.9 + ang*13.0);
         float night = 1.0 - smoothstep(-0.25, 0.1, ndlG);
         vec3 auroraGlow = mix(vec3(0.05,0.9,0.4), vec3(0.45,0.25,1.0), 0.5+0.5*sin(ang*2.0+uTime*0.1));
-        col += auroraGlow * band * 0.11 * (0.3+0.7*night) * (0.6+0.4*snowMask);
-        col += vec3(0.0025,0.003,0.008) * night * (0.4+0.6*alb.b);  // luz estelar/lunas
+        float broad = exp(-pow((alat-0.93)/0.11, 2.0));          // resplandor difuso del óvalo auroral
+        col += auroraGlow * (band*0.11 + broad*0.022) * (0.25+0.75*night) * (0.45+0.55*snowMask) * (1.0-sea*0.6);
+        col += vec3(0.0060,0.0072,0.0175) * night * alb * (1.0-sea*0.85);  // luz estelar/lunas sobre el hielo (tono lavanda)
 
         // ----- bruma atmosférica (Rayleigh) en el limbo
         float mu = max(dot(Ng,V),0.0);
@@ -346,9 +365,14 @@ export default function create(THREE, { sunDir }) {
         float vn(float x){ float i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(h11(i),h11(i+1.0),f); }
         void main(){
           float u = vUv.x, v = vUv.y, t = uTime;
-          // rayos verticales finos (estrías)
-          float rays = vn(u*260.0 + t*0.7)*0.55 + vn(u*640.0 - t*1.6)*0.30 + vn(u*1500.0 + t*2.5)*0.15;
-          rays = pow(rays, 2.2)*2.2 + 0.12;
+          // rayos verticales finos (estrías). Cada escala se sustituye por su media cuando un rayo
+          // mide menos de ~2 px: a distancia la cortina se ve sedosa en vez de una corona de púas.
+          float fu = fwidth(u);
+          float r1 = mix(0.5, vn(u*260.0 + t*0.7), smoothstep(0.5, 0.2, fu*260.0));
+          float r2 = mix(0.5, vn(u*640.0 - t*1.6), smoothstep(0.5, 0.2, fu*640.0));
+          float r3 = mix(0.5, vn(u*1500.0 + t*2.5), smoothstep(0.5, 0.2, fu*1500.0));
+          float rays = r1*0.55 + r2*0.30 + r3*0.15;
+          rays = pow(rays, 1.8)*2.0 + 0.16;
           // paquetes de brillo que viajan por la cortina
           float pulse = 0.25 + 0.75*smoothstep(0.25, 0.9, 0.5+0.5*sin(u*6.2831853*5.0 - t*0.35 + uSeed) * (0.6+0.4*vn(u*18.0 + t*0.25)) + 0.25*vn(u*40.0 - t*0.5));
           // perfil vertical: borde inferior nítido, desvanecimiento hacia arriba
@@ -366,14 +390,14 @@ export default function create(THREE, { sunDir }) {
           // borde inferior con un toque rosado intenso (emisión de N2)
           col = mix(col, vec3(1.0,0.35,0.7), (1.0-smoothstep(0.0,0.05,v))*0.6);
           // brillo extra cuando la lámina se ve de canto
-          vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+          vec3 cr = cross(dFdx(vWorld), dFdy(vWorld));
           vec3 V = normalize(cameraPosition - vWorld);
-          float facing = abs(dot(n, V));
+          float facing = abs(dot(cr, V)) / max(length(cr), 1e-12);   // sin NaN si la lámina se ve de canto exacto
           float edge = clamp(1.0/(facing*1.4 + 0.35), 0.6, 2.6);
           // más visibles en la noche
           vec3 C = vCenter;
           float sd = dot(normalize(vWorld - C), normalize(uSun));
-          float night = mix(1.0, 0.38, smoothstep(-0.25, 0.45, sd));
+          float night = mix(1.0, 0.10, smoothstep(-0.2, 0.3, sd));     // de día el cielo las apaga
           float I = rays * pulse * prof * edge * night * uGain;
           gl_FragColor = vec4(col*I, 1.0);
         }`,
@@ -482,7 +506,7 @@ export default function create(THREE, { sunDir }) {
         vec3 perturb(vec3 P, vec3 N, float h){
           vec3 sx=dFdx(P), sy=dFdy(P); vec3 r1=cross(sy,N), r2=cross(N,sx);
           float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);
-          return normalize(abs(det)*N-g);
+          vec3 nb=abs(det)*N-g; return dot(nb,nb)>1e-24?normalize(nb):N;
         }
         void main(){
           vec3 p = normalize(vObj) + uSeed;

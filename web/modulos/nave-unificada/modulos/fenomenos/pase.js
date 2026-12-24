@@ -93,6 +93,10 @@ export function crearPaseEfectos(fen) {
     u.uOndaT.value = e.onda.t; u.uOndaI.value = e.onda.intensidad;
     renderOriginal(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
   };
+  // sin nada que pintar, el composer se salta el pase entero (los efectos ya están al día: update corre antes o durante el render de la escena)
+  const hay = () => { const e = ef(); return e.destello.intensidad > 0.001 || e.tinte.intensidad > 0.001 || e.vineta.intensidad > 0.001 || e.interferencia > 0.001 || e.aberracion > 0.001 || (e.onda.intensidad > 0.001 && e.onda.t < 3); };
+  let encendido = true;
+  Object.defineProperty(pase, 'enabled', { configurable: true, get: () => encendido && hay(), set: (v) => { encendido = !!v; } });
   const disposeOriginal = pase.dispose?.bind(pase);
   pase.dispose = () => { fen.hud?.usarPase(false); disposeOriginal?.(); };
   return pase;

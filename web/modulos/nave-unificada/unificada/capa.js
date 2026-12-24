@@ -11,13 +11,13 @@ import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
 import { crearHud, crearPausa, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
-import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre } from './enlaces.js';
+import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import { crearVisibilidad } from './visibilidad.js';
-import { preparar } from './preparar.js';
+import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -42,11 +42,19 @@ export default async function capa(N) {
   /* ---------- HUD, pausa y carga ---------- */
   const hud = crearHud();
   const pausa = crearPausa();
-  const carga = crearCarga();
+  const carga = crearCarga({ alAvanzar: f => elEmbarque()?.avance(f) });
 
   /* ---------- modos ---------- */
   const modos = { actual: 'nave', id: null, instancia: null };
-  bus.on('mode', d => { const prev = modos.actual; modos.actual = d?.mode || 'nave'; modos.id = d?.id ?? null; if (d && d.prev === undefined) d.prev = prev; if (modos.actual === 'nave') modos.instancia = null; hud.visible(modos.actual === 'nave'); });
+  let enlaceModo = null;   // enlace del modo que se está abriendo con modos.entrar
+  bus.on('mode', d => {
+    const prev = modos.actual; modos.actual = d?.mode || 'nave'; modos.id = d?.id ?? null;
+    if (d && d.prev === undefined) d.prev = prev;
+    // el enlace que vuelve a este mismo sitio: la web lo pone en la barra de direcciones (los museos y las superficies a pie comparten modo)
+    if (d && d.enlace === undefined) d.enlace = modos.actual === 'nave' || modos.actual === 'intro' ? null : enlaceModo || enlaceDe(modos.actual, modos.id);
+    if (modos.actual === 'nave') modos.instancia = null;
+    hud.visible(modos.actual === 'nave');
+  });
   bus.on('modeready', d => { if (d?.mode === modos.actual) modos.instancia = d.instancia ?? null; });
 
   /* ---------- audio compartido ---------- */
@@ -56,6 +64,9 @@ export default async function capa(N) {
   /* ---------- calidad (modo rendimiento) ---------- */
   let RP = null;
   try { RP = await import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href); } catch { RP = null; }
+  // la resolución dinámica no opina mientras se cargan módulos: sus tirones no dicen nada del equipo (arranque.js)
+  let afinador = null;
+  try { afinador = afinar(RP, M.renderer, { pausado: true }); } catch (e) { console.warn('resolución dinámica', e); }
   const presetActual = () => { try { return RP?.ajustes?.()?.preset || RP?.ajustes?.()?.nombre || null; } catch { return null; } };
   const calidad = () => {
     const p = String(presetActual() || '').toLowerCase();
@@ -81,7 +92,7 @@ export default async function capa(N) {
   bus.on('mode', d => {
     if (!gestorFuera || (d?.mode || 'nave') !== 'nave') return;
     gestorFuera = false;
-    try { RP.applyPreset(M.renderer, M.scene, 'auto', { composer: M.composer, bloom: M.bloom, overrides: { sombras: !!M.sombras } }); RP.autoTune(M.renderer, 60); }
+    try { RP.applyPreset(M.renderer, M.scene, 'auto', { composer: M.composer, bloom: M.bloom, overrides: { sombras: !!M.sombras } }); afinador = afinar(RP, M.renderer); }
     catch (e) { console.warn('rendimiento de vuelta a la nave', e); }
   });
 
@@ -130,10 +141,8 @@ export default async function capa(N) {
     },
   };
 
-  /* ---------- i18n (JSON compartido del hilo de la web, cuando exista) ---------- */
-  let cadenas = null;
-  const i18n = { idioma: document.documentElement.lang || 'es', t: (clave, porDefecto = clave, vars = {}) => String((cadenas && cadenas[clave]) || porDefecto).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '') };
-  if (window.MALKEVNIA_I18N) fetch(new URL(window.MALKEVNIA_I18N, document.baseURI)).then(r => r.ok ? r.json() : null).then(j => { if (j) cadenas = j[i18n.idioma] || j.strings || j; }).catch(() => {});
+  /* ---------- textos: la nave habla español; los módulos piden sus cadenas por aquí ---------- */
+  const i18n = { idioma: 'es', t: (clave, porDefecto = clave, vars = {}) => String(porDefecto).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '') };
 
   /* ---------- descender a un museo (lanzadera de la nave) ---------- */
   const bajar = async museo => {
@@ -175,7 +184,8 @@ export default async function capa(N) {
     if (document.pointerLockElement) document.exitPointerLock();
     N.setAway?.(true); M.movil?.setEnabled?.(!!op.botones); if (op.botones) M.movil?.setButtons?.(op.botones);
     const muteAntes = (() => { try { return AudioNave.getState().muted; } catch { return true; } })();
-    ponerModo(id, op.idDestino ?? null);
+    enlaceModo = op.enlace || '#' + id + (op.idDestino ? '-' + encodeURIComponent(op.idDestino) : '');
+    try { ponerModo(id, op.idDestino ?? null); } finally { enlaceModo = null; }
     if (op.ambiente) setTimeout(() => audio.ambiente(op.ambiente), 60);
     const wrap = document.createElement('div'); wrap.className = 'mk-modo'; wrap.dataset.modo = id;
     wrap.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000';
@@ -361,11 +371,16 @@ export default async function capa(N) {
     carga.terminar();
     carga.texto(listo);
     bus.emit('loaded', { ok, fallos: todos, version: VERSION });
-    // con todo montado, se adelanta el trabajo de la tarjeta gráfica mientras se lee la pantalla de inicio
-    M.preparada = preparar({
-      M, RP, jugando: () => !!$('start')?.hidden,
-      alAvanzar: f => { if (!$('start')?.hidden) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); },
-    }).catch(e => { console.warn('preparar', e); carga.texto(listo); return null; });
+    // con todo montado se compila, se sube y se mide una sola vez; después se levanta el telón
+    const jugando = () => !!$('start')?.hidden;
+    const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
+    M.preparada = preparar({ M, RP, jugando, alAvanzar: avanzar }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
+      const soltar = () => setTimeout(() => { afinador?.pausar?.(false); afinador?.reiniciar?.(); }, 1500);
+      try { if (modos.actual === 'nave') afinador = afinar(RP, M.renderer, { pausado: true }); } catch { /* sin rendimiento */ }
+      if (jugando()) soltar(); else bus.once('start', soltar);
+      elTelon()?.abrir(); elEmbarque()?.terminar();
+      return r;
+    });
   });
 
   console.info(`[Malkevnia] capa unificada ${VERSION} · ${EXTENSIONES.length} extensiones`);

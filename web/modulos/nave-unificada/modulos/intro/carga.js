@@ -1,0 +1,358 @@
+// carga.js · Pantalla de carga de La Malkevnia
+// Sin Three.js ni dependencias: se puede enseñar antes de que llegue nada pesado.
+//
+//   import { loadingScreen, crearCarga } from './modulos/intro/carga.js';
+//   const carga = loadingScreen(document.body, { titulo: 'Sala de proyección' });
+//   carga.setProgress(0.4, 'Cargando carteles…');
+//   await carga.hide();
+//
+// También cumple el contrato de la nave unificada (CONTRATO.md, sección 7):
+//   crearCarga({ titulo }) → { paso(id, texto), estado(id, 'cargando'|'listo'|'error'), progreso(0..1), terminar() → Promise }
+// Ver README.md para la API completa.
+
+const ESTILO = `
+.mkc{position:fixed;inset:0;z-index:var(--mkc-z,90);display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse 120% 90% at 50% 58%,#1d1240 0%,#0d0820 46%,#07050f 78%);
+  color:#ece6ff;font-family:"Exo 2",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  opacity:1;transition:opacity var(--mkc-fade,700ms) ease;
+  --mkc-lila:#b59bff;--mkc-cian:#7fd6ff;--mkc-rosa:#ff7ab8;--mkc-tenue:#a99cd6;--mkc-linea:rgba(181,155,255,.22);
+  --mkc-display:"Orbitron","Exo 2",system-ui,sans-serif;--mkc-mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+.mkc.mkc-dentro{position:absolute}
+.mkc.mkc-fuera{opacity:0;pointer-events:none}
+.mkc *{box-sizing:border-box}
+.mkc [hidden]{display:none!important}
+.mkc-estrellas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.mkc-caja{position:relative;width:min(560px,100%);display:grid;gap:16px;text-align:left}
+.mkc-eb{font:600 11px/1.4 var(--mkc-mono);letter-spacing:.3em;text-transform:uppercase;color:var(--mkc-tenue)}
+.mkc-titulo{margin:0;font:700 clamp(26px,6vw,44px)/1.08 var(--mkc-display);letter-spacing:.05em;text-wrap:balance;
+  background:linear-gradient(180deg,#fff 10%,#b9a6ff 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mkc-barra{position:relative;height:3px;border-radius:3px;background:rgba(181,155,255,.14);overflow:hidden}
+.mkc-barra i{position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;transform:scaleX(0);
+  background:linear-gradient(90deg,var(--mkc-lila),var(--mkc-cian));box-shadow:0 0 14px var(--mkc-lila)}
+.mkc-barra b{position:absolute;top:0;bottom:0;width:22%;left:-22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+  animation:mkc-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes mkc-brillo{to{left:100%}}
+.mkc-fila{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font:500 12px/1.5 var(--mkc-mono);letter-spacing:.04em}
+.mkc-estado{color:#d9d0f5;min-height:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkc-pct{color:var(--mkc-cian);font-variant-numeric:tabular-nums;flex:none}
+.mkc-frase{font:300 italic 14px/1.5 "Exo 2",system-ui,sans-serif;color:var(--mkc-tenue);min-height:1.5em;transition:opacity .5s ease}
+.mkc-frase.mkc-oculta{opacity:0}
+.mkc-pasos{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:hidden}
+.mkc-pasos li{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 8px;border:1px solid var(--mkc-linea);border-radius:999px;
+  font:500 11px/1.3 var(--mkc-mono);letter-spacing:.03em;color:var(--mkc-tenue);background:rgba(18,12,36,.55);transition:color .3s,border-color .3s}
+.mkc-pasos li i{width:7px;height:7px;border-radius:50%;background:rgba(169,156,214,.45);flex:none}
+.mkc-pasos li[data-e="cargando"]{color:#e3dbff;border-color:rgba(181,155,255,.45)}
+.mkc-pasos li[data-e="cargando"] i{background:var(--mkc-lila);box-shadow:0 0 8px var(--mkc-lila);animation:mkc-latido 1.1s ease-in-out infinite}
+.mkc-pasos li[data-e="listo"]{color:#d6f4ff}
+.mkc-pasos li[data-e="listo"] i{background:var(--mkc-cian);box-shadow:0 0 6px var(--mkc-cian)}
+.mkc-pasos li[data-e="error"]{color:#ffd0e6;border-color:rgba(255,122,184,.45)}
+.mkc-pasos li[data-e="error"] i{background:var(--mkc-rosa);box-shadow:0 0 6px var(--mkc-rosa)}
+@keyframes mkc-latido{50%{opacity:.35}}
+.mkc-boton{justify-self:start;margin-top:6px;font:700 14px/1 var(--mkc-display);letter-spacing:.16em;color:#07050f;background:var(--mkc-lila);
+  border:0;border-radius:999px;padding:15px 28px;cursor:pointer;box-shadow:0 0 26px rgba(181,155,255,.55);animation:mkc-aparece .6s ease both}
+.mkc-boton:hover{box-shadow:0 0 40px rgba(181,155,255,.8)}
+.mkc-boton:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:3px}
+@keyframes mkc-aparece{from{opacity:0;transform:translateY(6px)}}
+.mkc-enlace{justify-self:start;margin:-2px 0 0 -10px;padding:10px;font:500 12px/1.2 var(--mkc-mono);letter-spacing:.04em;color:var(--mkc-tenue);background:none;border:0;border-radius:8px;
+  cursor:pointer;text-decoration:underline;text-decoration-color:rgba(181,155,255,.4);text-underline-offset:4px}
+.mkc-enlace:hover{color:#ece6ff;text-decoration-color:currentColor}
+.mkc-enlace:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:0}
+.mkc.mkc-indet .mkc-pct{display:none}
+.mkc.mkc-indet .mkc-barra i{transform:none!important;width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
+.mkc.mkc-indet .mkc-barra b{display:none}
+@keyframes mkc-vaiven{from{left:-6%}to{left:72%}}
+.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end both}
+@keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.mkc-barra b,.mkc-pasos li[data-e="cargando"] i{animation:none}.mkc{transition-duration:1ms}}
+`;
+
+const FRASES = [
+  'Presurizando la cubierta…',
+  'Alineando el anillo habitacional…',
+  'Calibrando el sensor de proa…',
+  'Calentando los motores de plasma…',
+  'Ordenando las Kallax…',
+  'Rebobinando la sala de proyección…',
+  'Desempolvando la biblioteca…',
+  'Afinando la radio de a bordo…',
+  'Trazando la carta estelar…',
+  'Regando las plantas del invernadero…',
+];
+
+const ESTADOS = new Set(['pendiente', 'cargando', 'listo', 'error']);
+const NBSP = ' ';
+
+function ponEstilo() {
+  if (document.querySelector('style[data-mkc]')) return;
+  const s = document.createElement('style');
+  s.dataset.mkc = '1';
+  s.textContent = ESTILO;
+  document.head.appendChild(s);
+}
+
+function reducido() {
+  try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
+// Fondo de estrellas en un canvas 2D (barato: ~150 puntos, 30 fps, se para al ocultar la pestaña).
+function cieloEstrellado(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { parar() {} };
+  const N = 150;
+  const est = Array.from({ length: N }, () => ({
+    x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random(),
+    f: Math.random() * 6.28, c: Math.random(),
+  }));
+  let raf = 0, ult = 0, vivo = true;
+  const quieto = reducido();
+  const dibuja = (ms) => {
+    if (!vivo) return;
+    raf = requestAnimationFrame(dibuja);
+    if (ms - ult < 33 && !quieto) return;
+    const dt = Math.min(0.1, (ms - ult) / 1000 || 0.016);
+    ult = ms;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
+    if (!w || !h) return;
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h * 0.56, esc = Math.max(w, h) * 0.6;
+    for (const s of est) {
+      if (!quieto) {
+        s.z -= dt * 0.035;
+        if (s.z < 0.05) { s.z = 1; s.x = Math.random() * 2 - 1; s.y = Math.random() * 2 - 1; }
+      }
+      const px = cx + (s.x / s.z) * esc * 0.35, py = cy + (s.y / s.z) * esc * 0.35;
+      if (px < -4 || py < -4 || px > w + 4 || py > h + 4) { s.z = 1; continue; }
+      const b = Math.min(1, (1 - s.z) * 1.4) * (0.65 + 0.35 * Math.sin(ms * 0.002 + s.f));
+      const r = 0.4 + (1 - s.z) * 1.3;
+      ctx.fillStyle = s.c < 0.2 ? `rgba(127,214,255,${b})` : s.c < 0.45 ? `rgba(196,176,255,${b})` : `rgba(240,236,255,${b})`;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill();
+    }
+    if (quieto) { vivo = false; cancelAnimationFrame(raf); }
+  };
+  raf = requestAnimationFrame(dibuja);
+  const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); } else if (vivo) { ult = 0; raf = requestAnimationFrame(dibuja); } };
+  document.addEventListener('visibilitychange', vis);
+  return { parar() { vivo = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); } };
+}
+
+/**
+ * loadingScreen(container = document.body, opciones)
+ * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto),
+ *             indeterminada (sin porcentaje: la barra va y viene hasta que llegue un progreso), retardo (ms: no se ve si se quita antes) }
+ * Devuelve el controlador (métodos en inglés y en español, son los mismos).
+ */
+export function loadingScreen(container = document.body, opciones = {}) {
+  ponEstilo();
+  const t = typeof opciones.t === 'function' ? opciones.t : (k, d) => (window.Malkevnia?.i18n?.t?.(k, d) ?? d);
+  const raiz = document.createElement('div');
+  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.retardo ? ' mkc-tarde' : '');
+  if (opciones.retardo) raiz.style.setProperty('--mkc-retardo', `${opciones.retardo}ms`);
+  raiz.setAttribute('role', 'dialog');
+  raiz.setAttribute('aria-label', t('carga.aria', 'Cargando La Malkevnia'));
+  if (opciones.zIndex != null) raiz.style.setProperty('--mkc-z', String(opciones.zIndex));
+  const dentro = container && container !== document.body;
+  if (dentro) {
+    raiz.classList.add('mkc-dentro');
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+  }
+  raiz.innerHTML = `
+    <canvas class="mkc-estrellas" aria-hidden="true"></canvas>
+    <div class="mkc-caja">
+      <div class="mkc-eb"></div>
+      <h1 class="mkc-titulo"></h1>
+      <div class="mkc-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b></div>
+      <div class="mkc-fila"><span class="mkc-estado" aria-live="polite"></span><span class="mkc-pct">0${NBSP}%</span></div>
+      <ol class="mkc-pasos" hidden></ol>
+      <div class="mkc-frase" aria-hidden="true"></div>
+      <button type="button" class="mkc-boton" hidden></button>
+    </div>`;
+  const $ = (s) => raiz.querySelector(s);
+  const barra = $('.mkc-barra'), relleno = $('.mkc-barra i'), pct = $('.mkc-pct'), estadoEl = $('.mkc-estado');
+  const fraseEl = $('.mkc-frase'), lista = $('.mkc-pasos'), boton = $('.mkc-boton');
+  $('.mkc-eb').textContent = opciones.antetitulo ?? t('carga.antetitulo', 'La Malkevnia · Sistemas de a bordo');
+  $('.mkc-titulo').textContent = opciones.titulo ?? t('carga.titulo', 'Encendiendo la nave');
+  estadoEl.textContent = opciones.texto ?? t('carga.texto', 'Preparando los sistemas…');
+  (container || document.body).appendChild(raiz);
+  const cielo = cieloEstrellado($('.mkc-estrellas'));
+
+  // ---- frases que rotan mientras carga
+  const frases = opciones.frases === false ? [] : (Array.isArray(opciones.frases) ? opciones.frases : FRASES);
+  let fraseI = Math.floor(Math.random() * Math.max(1, frases.length)), fraseTimer = 0;
+  const siguienteFrase = () => {
+    if (!frases.length) return;
+    fraseEl.classList.add('mkc-oculta');
+    setTimeout(() => { fraseI = (fraseI + 1) % frases.length; fraseEl.textContent = frases[fraseI]; fraseEl.classList.remove('mkc-oculta'); }, 450);
+  };
+  if (frases.length) { fraseEl.textContent = frases[fraseI]; fraseTimer = setInterval(siguienteFrase, 2600); }
+
+  // ---- progreso (manual o calculado con los pasos), animado y sin retroceder
+  const pasos = new Map();
+  let manual = null, objetivo = 0, mostrado = 0, raf = 0, ultimo = 0, vivo = true;
+  const deLosPasos = () => {
+    if (!pasos.size) return 0;
+    let s = 0;
+    for (const p of pasos.values()) s += p.e === 'listo' || p.e === 'error' ? 1 : p.e === 'cargando' ? 0.4 : 0;
+    return s / pasos.size;
+  };
+  const recalcula = () => {
+    const v = manual != null ? manual : deLosPasos();
+    objetivo = Math.max(objetivo, Math.min(1, Math.max(0, v)));
+    if (!raf && vivo) { ultimo = performance.now(); raf = requestAnimationFrame(anima); }
+  };
+  const pinta = () => {
+    relleno.style.transform = `scaleX(${mostrado.toFixed(4)})`;
+    const n = Math.round(mostrado * 100);
+    pct.textContent = `${n}${NBSP}%`;
+    barra.setAttribute('aria-valuenow', String(n));
+  };
+  function anima(ms) {
+    const dt = Math.min(0.1, (ms - ultimo) / 1000); ultimo = ms;
+    mostrado += (objetivo - mostrado) * (1 - Math.exp(-dt * (reducido() ? 60 : 7)));
+    if (Math.abs(objetivo - mostrado) < 0.0015) mostrado = objetivo;
+    pinta();
+    raf = mostrado === objetivo ? 0 : requestAnimationFrame(anima);
+  }
+
+  const api = {
+    el: raiz,
+    get progress() { return objetivo; },
+    /** p en 0..1; texto opcional para la línea de estado */
+    setProgress(p, texto) { raiz.classList.remove('mkc-indet'); manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
+    setLabel(texto) { estadoEl.textContent = String(texto ?? ''); return api; },
+    setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); return api; },
+    /** Registra un sistema que se está cargando (se ve como una pastilla con su estado). */
+    paso(id, texto) {
+      id = String(id);
+      let p = pasos.get(id);
+      if (!p) {
+        const li = document.createElement('li');
+        li.innerHTML = '<i></i><span></span>';
+        li.dataset.e = 'pendiente';
+        lista.appendChild(li);
+        lista.hidden = opciones.pasos === false;
+        p = { li, e: 'pendiente' };
+        pasos.set(id, p);
+      }
+      p.li.querySelector('span').textContent = texto ?? id;
+      p.texto = texto ?? id;
+      recalcula();
+      return api;
+    },
+    /** estado: 'cargando' | 'listo' | 'error' (o 'pendiente') */
+    estado(id, estado) {
+      id = String(id);
+      if (!pasos.has(id)) api.paso(id, id);
+      const p = pasos.get(id);
+      p.e = ESTADOS.has(estado) ? estado : 'cargando';
+      p.li.dataset.e = p.e;
+      p.li.title = p.e === 'error' ? t('carga.error', 'No ha arrancado; la nave sigue sin él') : '';
+      if (p.e === 'cargando') api.setLabel(`${p.texto}…`);
+      if (p.e === 'error') api.setLabel(`${p.texto}: ${t('carga.fallo', 'con fallos')}`);
+      recalcula();
+      return api;
+    },
+    /** Sigue promesas: track(promesa) o track([{ id, texto, promesa }, …]). Resuelve con Promise.allSettled. */
+    track(tareas, texto) {
+      const arr = Array.isArray(tareas) ? tareas : [{ promesa: tareas, texto }];
+      return Promise.allSettled(arr.map((x, i) => {
+        const tarea = x && typeof x.then === 'function' ? { promesa: x } : x;
+        const id = tarea.id ?? `tarea-${pasos.size + i}`;
+        api.paso(id, tarea.texto ?? texto ?? id);
+        api.estado(id, 'cargando');
+        return Promise.resolve(tarea.promesa).then(
+          (v) => { api.estado(id, 'listo'); return v; },
+          (e) => { api.estado(id, 'error'); throw e; });
+      }));
+    },
+    /** Engancha un THREE.LoadingManager (o cualquier objeto con onProgress/onLoad). */
+    attachManager(gestor) {
+      if (!gestor) return api;
+      const prev = gestor.onProgress;
+      gestor.onProgress = (url, cargados, total) => { api.setProgress(total ? cargados / total : 0); prev?.(url, cargados, total); };
+      return api;
+    },
+    /** Enseña un botón y espera a que lo pulsen (sirve como gesto de usuario para el audio). onStart se llama dentro del clic. */
+    waitForStart({ texto, label, onStart } = {}) {
+      boton.textContent = texto ?? label ?? t('carga.embarcar', 'Embarcar');
+      boton.hidden = false;
+      fraseEl.hidden = true;
+      api.setProgress(1, t('carga.lista', 'Todo listo. La nave te espera.'));
+      setTimeout(() => boton.focus({ preventScroll: true }), 50);
+      return new Promise((resolve) => {
+        const ir = (ev) => {
+          ev?.preventDefault?.();
+          boton.removeEventListener('click', ir);
+          boton.disabled = true;
+          try { onStart?.(); } catch (e) { console.error(e); }
+          resolve();
+        };
+        boton.addEventListener('click', ir);
+      });
+    },
+    /** Un enlace discreto debajo de todo («Entrar sin cinemática», «Cancelar»…). Devuelve quitar(). */
+    addLink(texto, fn) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mkc-enlace'; b.textContent = texto;
+      b.addEventListener('click', () => fn?.());
+      $('.mkc-caja').appendChild(b);
+      return () => b.remove();
+    },
+    /** Funde y quita la pantalla. Resuelve cuando ya no se ve. */
+    hide({ duracion = 700, quitar = true } = {}) {
+      if (!raiz.isConnected) return Promise.resolve();
+      objetivo = Math.max(objetivo, manual != null ? manual : deLosPasos());
+      raiz.style.setProperty('--mkc-fade', `${duracion}ms`);
+      raiz.classList.add('mkc-fuera');
+      return new Promise((resolve) => setTimeout(() => { if (quitar) api.dispose(); resolve(); }, reducido() ? 0 : duracion));
+    },
+    show() { raiz.classList.remove('mkc-fuera'); if (!raiz.isConnected) (container || document.body).appendChild(raiz); return api; },
+    dispose() {
+      vivo = false;
+      cancelAnimationFrame(raf); raf = 0;
+      clearInterval(fraseTimer);
+      cielo.parar();
+      raiz.remove();
+    },
+  };
+  // nombres del contrato de la nave unificada y alias en español
+  api.progreso = (p, texto) => api.setProgress(p, texto);
+  api.texto = api.setLabel;
+  api.titulo = api.setTitle;
+  api.seguir = api.track;
+  api.gestor = api.attachManager;
+  api.esperarInicio = api.waitForStart;
+  api.enlace = api.addLink;
+  api.terminar = (o) => api.hide(o);
+  api.mostrar = api.show;
+  api.destruir = api.dispose;
+  pinta();
+  return api;
+}
+
+/** Contrato de la nave unificada: crearCarga({ titulo, contenedor, … }) */
+export function crearCarga(opciones = {}) {
+  return loadingScreen(opciones.contenedor || document.body, opciones);
+}
+
+/**
+ * Envuelve la carga de cualquier módulo: enseña la pantalla, ejecuta fn(carga) y la quita al acabar.
+ *   const sala = await conCarga(() => import('./sala-cine/sala-cine.js'), { titulo: 'Sala de proyección' });
+ */
+export async function conCarga(fn, opciones = {}) {
+  const carga = loadingScreen(opciones.contenedor || document.body, opciones);
+  try {
+    const r = await fn(carga);
+    carga.setProgress(1);
+    await carga.hide();
+    return r;
+  } catch (e) {
+    carga.setLabel(opciones.textoError ?? 'No se ha podido cargar. Prueba a recargar la página.');
+    throw e;
+  }
+}
+
+export default loadingScreen;

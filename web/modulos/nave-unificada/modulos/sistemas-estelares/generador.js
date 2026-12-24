@@ -183,6 +183,15 @@ export function blackbodyHex(T) {
   return (c(r) << 16) | (c(g) << 8) | c(b);
 }
 
+// Color con el que se pinta cada estrella. El cuerpo negro a secas deja beis a las frías;
+// en foto (y con el ojo acostumbrado a la oscuridad) se ven naranjas y rojas: se satura según baja T.
+export function colorEstrella(T, clase) {
+  const h = blackbodyHex(T), aLin = (v) => Math.pow(v / 255, 2.2), aSrgb = (v) => Math.round(255 * Math.pow(clamp(v, 0, 1), 1 / 2.2));
+  const f = clamp((6900 - T) / 3500, 0, 1), g = 1 + f * (GIGANTES.has(clase) ? 1.55 : 1.05);
+  const c = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => Math.pow(aLin(v), g)), m = Math.max(...c);
+  return (aSrgb(c[0] / m) << 16) | (aSrgb(c[1] / m) << 8) | aSrgb(c[2] / m);
+}
+
 const STAR_COLOR_OVERRIDE = {
   'enana-marron': 0xb0406a, 'estrella-violeta': 0xb47cff, 'agujero-negro': 0x000000,
   'estrella-quark': 0xd8c8ff, neutrones: 0xcfe0ff, pulsar: 0xc8dcff, magnetar: 0xd9c8ff, 'wolf-rayet': 0x9fb4ff,
@@ -229,7 +238,7 @@ function makeStar(rng, clase, id, sysName) {
   const temperaturaK = Math.round(lerp(C.T) * rng.range(0.97, 1.03));
   const radioSol = llerp(C.R) * rng.range(0.92, 1.08);
   let luminosidadSol = llerp(C.L) * rng.range(0.85, 1.15);
-  const color = STAR_COLOR_OVERRIDE[clase] ?? blackbodyHex(temperaturaK);
+  const color = STAR_COLOR_OVERRIDE[clase] ?? colorEstrella(temperaturaK, clase);
   const actividad = clase === 'M' ? rng.range(0.6, 1) : clase === 'protoestrella' ? rng.range(0.5, 0.9)
     : isCompact(clase) ? rng.range(0.2, 0.6) : rng.range(0.1, 0.55);
   const rotacionPeriodo = clase === 'pulsar' ? rng.range(0.12, 0.7) : clase === 'magnetar' ? rng.range(2, 5)
@@ -257,6 +266,8 @@ function makeStar(rng, clase, id, sysName) {
     star.flags.discoAcrecion = rng.chance(0.85) ? { interior: star.radio * 2.6, exterior: star.radio * rng.range(7, 11), color: 0xffb070 } : null;
     star.flags.jets = !!star.flags.discoAcrecion && rng.chance(0.55);
     star.luminosidadSol = star.flags.discoAcrecion ? sig(rng.logRange(50, 5e3)) : 0;
+    if (star.flags.discoAcrecion) star.flags.discoAcrecion.temperatura = Math.round(makeRng(star.seed, 'disco').logRange(5200, 13000));
+    else star.descripcion = 'Desnudo, sin disco: solo se le nota porque dobla las estrellas que tiene detrás.';
   }
   if (clase === 'protoestrella') star.flags.discoAcrecion = { interior: star.radio * 1.6, exterior: star.radio * 4.5, color: 0xff9a60 };
   return star;
@@ -495,6 +506,34 @@ function assignCivilizations(rng, planetas, ctx) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Entorno galáctico: en qué barrio de la galaxia cae el sistema       */
+/* ------------------------------------------------------------------ */
+// Decide el cielo que se ve de fondo (cielo.js). Lleva su propio generador, así que
+// añadirlo no cambia nada más de cada semilla.
+
+export const ENTORNOS = {
+  disco: { nombre: 'Disco galáctico', descripcion: 'La galaxia cruza el cielo de lado a lado, partida por sus carriles de polvo.' },
+  brazo: { nombre: 'Brazo espiral', descripcion: 'La calle mayor de la galaxia: nubes encendidas y estrellas jóvenes por todas partes.' },
+  nucleo: { nombre: 'Cerca del centro galáctico', descripcion: 'El cielo es dorado: millones de soles viejos apretados detrás de cortinas de polvo.' },
+  halo: { nombre: 'Halo galáctico', descripcion: 'Muy lejos de todo. Casi no hay estrellas, pero la galaxia entera cabe en la ventana.' },
+  'cumulo-globular': { nombre: 'Cúmulo globular', descripcion: 'Cientos de miles de soles viejos en el mismo barrio. Aquí la noche nunca es del todo oscura.' },
+  vivero: { nombre: 'Vivero estelar', descripcion: 'Dentro de una nube donde nacen estrellas: gas encendido y columnas de polvo.' },
+  'cumulo-abierto': { nombre: 'Cúmulo abierto', descripcion: 'Un puñado de hermanas azules que todavía viajan juntas, envueltas en polvo que les devuelve la luz.' },
+  'nube-oscura': { nombre: 'Nube oscura', descripcion: 'Una nube de polvo tapa media galaxia. El negro más negro que hay ahí fuera.' },
+};
+
+export function elegirEntorno(seed, estrellas = []) {
+  const rng = makeRng(seed, 'entorno');
+  const hay = (...cs) => estrellas.some((s) => cs.includes(s.clase));
+  const pesos = hay('protoestrella') ? [['vivero', 8], ['nube-oscura', 2]]
+    : hay('O', 'wolf-rayet', 'supergigante-azul') ? [['vivero', 4], ['brazo', 4], ['cumulo-abierto', 2]]
+    : hay('B', 'A') ? [['brazo', 4], ['disco', 4], ['cumulo-abierto', 2.5], ['nucleo', 1], ['nube-oscura', 1]]
+    : [['disco', 8], ['brazo', 4], ['nucleo', 3.5], ['halo', 3.5], ['cumulo-globular', 2.5], ['nube-oscura', 1.8], ['vivero', 1], ['cumulo-abierto', 0.7]];
+  const tipo = rng.weighted(pesos);
+  return { tipo, ...ENTORNOS[tipo] };
+}
+
+/* ------------------------------------------------------------------ */
 /*  Sistema completo                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -554,7 +593,7 @@ export function systemSpec(seedIn) {
     const acc = newStar(accClass);
     acc.flags.discoAcrecion = { interior: acc.radio * (acc.clase === 'agujero-negro' ? 2.6 : 2.2), exterior: acc.radio * (acc.clase === 'agujero-negro' ? 9 : 14), color: acc.clase === 'enana-blanca' ? 0xbfd0ff : 0xffc080 };
     acc.flags.jets = acc.clase !== 'enana-blanca' && rng.chance(0.7);
-    if (acc.clase === 'agujero-negro') acc.luminosidadSol = sig(rng.logRange(50, 5e3));
+    if (acc.clase === 'agujero-negro') { acc.luminosidadSol = sig(rng.logRange(50, 5e3)); acc.flags.discoAcrecion.temperatura = Math.round(makeRng(acc.seed, 'disco').logRange(5200, 13000)); }
     const q = donor.masaSol / acc.masaSol;
     const rl = eggletonRL(q);
     const aUA = Math.max((donor.radioSol * 0.00465) / rl, 0.02);
@@ -659,7 +698,7 @@ export function systemSpec(seedIn) {
   // --- Anomalías (lo fantasioso) ---
   const arng = makeRng(seed, 'anomalias');
   const anomalias = [];
-  if (arng.chance(0.09)) anomalias.push({ id: 'agujero-de-gusano', tipo: 'agujero-de-gusano', nombre: 'Agujero de gusano', descripcion: 'Una esfera que refleja estrellas que no son de aquí. Las sondas que entran vuelven… a veces.', distanciaEscena: r2(rootExtent(root) * arng.range(0.65, 0.9)), fase: r2(arng.range(0, 6.28), 3) });
+  if (arng.chance(0.09)) anomalias.push({ id: 'agujero-de-gusano', tipo: 'agujero-de-gusano', nombre: 'Agujero de gusano', destino: makeWord(makeRng(seed, 'gusano'), 2, 3).toLowerCase(), descripcion: 'Una esfera que enseña estrellas que no son de aquí: es el cielo del otro lado. Las sondas que entran vuelven… a veces.', distanciaEscena: r2(rootExtent(root) * arng.range(0.65, 0.9)), fase: r2(arng.range(0, 6.28), 3) });
   const candidatoDesint = planetas.find((p) => p.zona === 'infierno' && !esGaseoso(p.tipo));
   if (candidatoDesint && arng.chance(0.4)) {
     candidatoDesint.anomalia = 'desintegrandose';
@@ -685,7 +724,7 @@ export function systemSpec(seedIn) {
     estrellas, jerarquia: serializeNode(root), planetas, cinturones, cometas, anomalias, gravedad,
     zonaHabitable: hz, lineaHieloUA: root.lineaHieloUA ?? null,
     civilizacion: { nivelMax: ctx.civilizacionMax, planetaPrincipal: ctx.civilizacionPrincipal },
-    totalLunas, nebulosa: rng.pick(NEBULA_TINTS), extensionEscena: r2(rootExtent(root)),
+    totalLunas, entorno: elegirEntorno(seed, estrellas), nebulosa: rng.pick(NEBULA_TINTS), extensionEscena: r2(rootExtent(root)),
     notaCapitan: rng.pick(NOTAS_CAPITAN), etiquetas: tags,
   };
   // Referencias internas (no serializables) para el constructor de escena
@@ -884,4 +923,13 @@ export function keplerPosition(o, tDias, out) {
   const cn = Math.cos(o.nodo), sn = Math.sin(o.nodo);
   out.x = px * cn - pz * sn; out.z = px * sn + pz * cn; out.y = py;
   return out;
+}
+
+/** Anomalía excéntrica (0..2π) en ese día: por dónde va el cuerpo en su elipse. La usa la estela de las órbitas. */
+export function anomaliaExcentrica(o, tDias) {
+  const e = o.eEscena != null ? o.eEscena : o.e, DOS = Math.PI * 2;
+  let M = (o.fase + (DOS * tDias) / (o.periodoVisualDias || o.periodoDias)) % DOS; if (M < 0) M += DOS;
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 6; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E < 0 ? E + DOS : E % DOS;
 }

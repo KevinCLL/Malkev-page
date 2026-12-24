@@ -14,10 +14,10 @@ const s = buscarSala(Astro.props.slug);
 const m = montaje(s);
 
 // Para la nave unificada: sitio de la nave (como en `nave`: "sala=juegos", "modo=universo"…) → ruta
-// y título de la web. Lo que no tiene ruta propia (el pasillo, el puente, un museo…) es /nave.
+// y título de la web. Lo que no tiene ruta propia (el pasillo, un museo…) es /nave, que abre en el puente.
 const pagina = (x: typeof s) => ({ ruta: x.ruta, titulo: `${x.nombre} · La Malkevnia` });
-const paginas = Object.fromEntries(salas.filter((x) => x.nave).map((x) => [x.nave, pagina(x)]));
 const nave = pagina(buscarSala('nave'));
+const paginas = { 'sala=puente': nave, ...Object.fromEntries(salas.filter((x) => x.nave).map((x) => [x.nave, pagina(x)])) };
 const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
 ---
 {m ? (
@@ -26,7 +26,7 @@ const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
     <iframe class:list={['modulo', { suelto: !m.unificada }]} src={m.src} title={s.nombre} autofocus allow="fullscreen; autoplay; gamepad; gyroscope; accelerometer; clipboard-write"></iframe>
     {m.unificada && <a class="volver panel" href="/">◂ Puente</a>}
     {m.unificada && (
-      <script is:inline define:vars={{ paginas, nave, base }}>
+      <script is:inline define:vars={{ paginas, nave, base, propio: s.nave }}>
         const marco = document.querySelector('iframe.modulo');
         // Enlace profundo: /nave#museo=thalassa abre la nave justo ahí, también si ya se estaba en /nave.
         if (location.hash.length > 1) marco.src = base + location.hash;
@@ -34,25 +34,29 @@ const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
 
         // La nave avisa de por dónde va el visitante y la dirección y el título le siguen: si la
         // recarga o la comparte, se abre en el mismo sitio.
-        const seguir = (sitio) => {
-          const p = paginas[sitio] ?? { ruta: `${nave.ruta}#${sitio}`, titulo: nave.titulo };
-          history.replaceState(null, '', p.ruta);
+        const entrada = location.href;
+        const seguir = (sitio, enlace = paginas[sitio] ? '' : `#${sitio}`) => {
+          if (sitio === propio && location.href === entrada) return; // ha llegado a lo que pedía la dirección
+          const p = paginas[sitio] ?? nave;
+          history.replaceState(null, '', p.ruta + enlace);
           document.title = p.titulo;
         };
         let aBordo = false; // antes de embarcar la nave ya está en marcha, con el visitante en el puente
+        let sala = 'puente'; // la última que ha pisado: a ella se vuelve de cada viaje
         addEventListener('message', ({ origin, source, data }) => {
           if (origin !== location.origin || source !== marco.contentWindow || data?.fuente !== 'malkevnia') return;
           const { evento, detalle } = data;
+          if (evento === 'room') sala = detalle.id;
           if (evento === 'start') {
             aBordo = true;
             document.querySelector('.volver').hidden = true; // a bordo, la vuelta a la web está en la pausa
           }
-          if (!aBordo || !detalle) return;
-          if (evento === 'room') seguir(`sala=${detalle.id}`);
-          if (evento !== 'mode') return;
-          if (detalle.mode === 'superficie') seguir(`museo=${detalle.id}`);
-          else if (detalle.mode !== 'nave') seguir(`modo=${detalle.mode}`);
-          else if (detalle.id) seguir(`sala=${detalle.id}`);
+          if (!aBordo) return;
+          if (evento === 'room' || (evento === 'mode' && detalle.mode === 'nave')) return seguir(`sala=${sala}`);
+          if (evento !== 'mode' || !detalle.enlace) return; // sin enlace no es un sitio: es la cinemática
+          const { mode, id, enlace } = detalle; // el enlace vuelve a ese mismo mundo
+          if (enlace.startsWith('#museo=')) seguir(enlace.slice(1));
+          else seguir(`modo=${mode}`, id ? enlace : undefined);
         });
       </script>
     )}

@@ -10,10 +10,12 @@
 //   lensUniformsFrom(lenses, camera, uniforms) -> rellena uLenses/uCount/uAspect
 //   STAR_CLASSES                  -> lista de clases soportadas
 //
-// Orden de render usado (transparentes): nebulosa 1, disco emisivo 2,
-// corona/halo 3, arco de lente 4, protuberancias/líneas 5, disco de polvo 6, chorros/haces 7.
+// Orden de render usado (transparentes): nebulosa 1, disco emisivo 2, corona/halo 3, destello 4,
+// protuberancias/líneas 5, disco de polvo 6, agujero negro 7 (captura lo ya pintado y lo dobla), chorros/haces 8.
 
 import * as THREE from 'three';
+import { crearAgujeroNegro } from './curvatura.js';
+import { crearNebulosa } from './nebulosa.js';
 
 /* ------------------------------------------------------------------ */
 /*  Aleatoriedad determinista                                          */
@@ -85,8 +87,8 @@ const CLASES = {
   'M':                { tipo: 'normal', modo: 0, T: 3200,  R: 2,    L: 0.02, I: 1.3, celda: 30, contraste: 0.6, halo: 2.6, rayos: 0.6, picos: 0.0, prom: 0xff5a3a, flareK: 3.0 },
   'estrella-violeta': { tipo: 'normal', modo: 2, T: 9000,  R: 3.5,  L: 5,    I: 1.35, celda: 2,  contraste: 1.0, halo: 3.4, rayos: 1.0, picos: 0.05, prom: 0xd070ff, flareK: 1.0, colorFijo: 0xb46bff },
   'enana-marron':     { tipo: 'normal', modo: 3, T: 1300,  R: 1.6,  L: 3e-5, I: 0.85, celda: 15, contraste: 1.0, halo: 1.9, rayos: 0.15, picos: 0.0, prom: 0xff3a6a, flareK: 0.4, colorFijo: 0x8a2a4e },
-  'gigante-roja':     { tipo: 'gigante', modo: 1, T: 3600, R: 14,   L: 400,  I: 1.25, celda: 2.6, contraste: 0.9, halo: 2.0, rayos: 0.35, picos: 0.0, prom: 0xff5530, flareK: 0.3 },
-  'supergigante-roja':{ tipo: 'gigante', modo: 1, T: 3400, R: 19,   L: 1e5,  I: 1.35, celda: 2.0, contraste: 1.0, halo: 2.1, rayos: 0.3, picos: 0.0, prom: 0xff4a28, flareK: 0.3 },
+  'gigante-roja':     { tipo: 'gigante', modo: 1, T: 3600, R: 14,   L: 400,  I: 1.05, celda: 2.6, contraste: 0.9, halo: 2.0, rayos: 0.35, picos: 0.0, prom: 0xff5530, flareK: 0.3 },
+  'supergigante-roja':{ tipo: 'gigante', modo: 1, T: 3400, R: 19,   L: 1e5,  I: 1.1, celda: 2.0, contraste: 1.0, halo: 2.1, rayos: 0.3, picos: 0.0, prom: 0xff4a28, flareK: 0.3 },
   'supergigante-azul':{ tipo: 'normal', modo: 0, T: 22000, R: 11,   L: 3e5,  I: 2.0, celda: 34, contraste: 0.45, halo: 4.6, rayos: 1.1, picos: 1.0, prom: 0x9fb8ff, flareK: 0.5 },
   'wolf-rayet':       { tipo: 'normal', modo: 0, T: 70000, R: 2.5,  L: 2e5,  I: 2.2, celda: 30, contraste: 0.4, halo: 5.0, rayos: 1.2, picos: 0.5, prom: 0xa98bff, flareK: 0.5, colorFijo: 0x9db0ff },
   'enana-blanca':     { tipo: 'compacta', modo: 5, T: 25000, R: 0.5, L: 0.01, I: 2.5, halo: 16, picos: 0.6, color2: 0xcfe0ff },
@@ -101,9 +103,9 @@ const CLASES = {
 export const STAR_CLASSES = Object.keys(CLASES);
 
 const DETALLE = {
-  alta:  { seg: 96, oct: 5, worley: true,  pasos: 44, prom: 6, discoSeg: 192, tubo: 64 },
-  media: { seg: 64, oct: 4, worley: true,  pasos: 30, prom: 4, discoSeg: 128, tubo: 40 },
-  baja:  { seg: 40, oct: 3, worley: false, pasos: 18, prom: 2, discoSeg: 96,  tubo: 24 },
+  alta:  { seg: 96, oct: 5, worley: true,  prom: 6, discoSeg: 192, tubo: 64 },
+  media: { seg: 64, oct: 4, worley: true,  prom: 4, discoSeg: 128, tubo: 40 },
+  baja:  { seg: 40, oct: 3, worley: false, prom: 2, discoSeg: 96,  tubo: 24 },
 };
 
 /* ------------------------------------------------------------------ */
@@ -237,23 +239,27 @@ void main(){
   float pen = smoothstep(0.24, 0.31, sp * latm) * uSpots;
   float umb = smoothstep(0.34, 0.40, sp * latm) * uSpots;
   float fac = smoothstep(0.1, 0.5, sup) * pow(1.0 - mu, 1.5) * (0.25 + 0.7 * uActivity) * (1.0 - pen);
-  float ld = 1.0 - 0.62 * (1.0 - pow(mu, 0.8));
-  vec3 base = mix(uCool, uHot, clamp(b * ld * 0.95, 0.0, 1.0));
-  c = base * b * ld;
-  c = mix(c, uCool * 0.3 * ld, pen * 0.65);
+  float ld = 1.0 - 0.58 * (1.0 - pow(mu, 0.75));
+  float x = clamp((b - 0.42) * 1.55, 0.0, 1.0) * (0.45 + 0.55 * ld);
+  vec3 base = mix(uCool, uHot, smoothstep(0.0, 0.92, x));                      // canales anaranjados, gránulos claros
+  c = base * (0.42 + 1.05 * x) * ld;
+  c = mix(c, uCool * 0.30 * ld, pen * 0.65);
   c = mix(c, uCool * 0.04, umb);
   c += uHot * fac * 0.7;
 #elif MODE == 1
-  // --- Gigante roja: pocas celdas convectivas enormes, bajo contraste
-  float warp = fbm(p * 1.6 + uSeed + vec3(t * 0.008));
-  vec2 w = worley(p * uCellScale + uSeed + warp * 0.7, t * 0.04);
-  float cell = smoothstep(0.0, 0.75, w.y - w.x);
-  float small = fbm(p * 6.0 + vec3(t * 0.02));
-  float b = 0.55 + 0.45 * cell * uContrast + 0.14 * small;
-  float sp = smoothstep(0.25, 0.45, fbm(p * 1.2 + uSeed * 2.0 + vec3(t * 0.002))) * uSpots;
-  b *= 1.0 - 0.45 * sp;
-  float ld = 1.0 - 0.78 * (1.0 - pow(mu, 0.55));
-  c = mix(uCool, uHot, clamp(b * ld, 0.0, 1.0)) * b * ld;
+  // --- Gigante roja: pocas celdas convectivas enormes (como Betelgeuse), brasas claras y canales oscuros
+  float warp = fbm(p * 1.4 + uSeed + vec3(t * 0.008));
+  vec2 w = worley(p * uCellScale + uSeed + warp * 0.9, t * 0.04);
+  float cell = smoothstep(0.02, 0.70, w.y - w.x);
+  float small = fbm(p * 5.5 + warp + vec3(t * 0.02)), fino = fbm(p * 15.0 + small * 1.5 - vec3(t * 0.03));
+  float b = 0.30 + 0.62 * cell * uContrast + 0.26 * small + 0.12 * fino;
+  float sp = smoothstep(0.18, 0.45, fbm(p * 1.1 + uSeed * 2.0 + vec3(t * 0.002)));
+  b *= 1.0 - (0.30 + 0.25 * uSpots) * sp;
+  float ld = 1.0 - 0.52 * (1.0 - pow(mu, 0.55));
+  float x = clamp(b * (0.55 + 0.45 * ld), 0.0, 1.15);
+  c = mix(uCool * 0.62, uHot, smoothstep(0.02, 0.85, x)) * (0.34 + 0.90 * x) * ld;
+  c += uCool * 0.55 * pow(1.0 - mu, 4.0);                                      // atmósfera hinchada: el borde brilla en rojo en vez de recortarse
+  c += uHot * vec3(1.0, 1.35, 1.5) * pow(max(x - 0.55, 0.0), 2.0) * 1.6;      // las cimas de las celdas, casi amarillas
 #elif MODE == 2
   // --- Estrella violeta (ficticia): auroras arremolinadas lentas
   float tt = t * 0.035;
@@ -357,6 +363,23 @@ void main(){
   }
   c *= uIntensity * (1.0 + uFlare) * uPulse * fade;
   gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+/* ---------------- Destello (deslumbramiento de lejos) ---------------- */
+
+const FRAG_DESTELLO = /* glsl */`
+uniform vec3 uColor; uniform float uNuc, uFuerza, uPulse;
+varying vec2 vUv;
+void main(){
+  vec2 p = vUv * 2.0 - 1.0; float r = length(p);
+  if (r > 1.0) discard;
+  float x = r / uNuc, borde = (1.0 - r) * (1.0 - r);
+  float I = 1.0 / (1.0 + x * x * 0.9) + 0.09 / (1.0 + x * 0.55);
+  // seis agujas muy tenues, como las del diafragma de una cámara
+  float a = atan(p.y, p.x), aguja = pow(abs(cos(a * 3.0)), 90.0) / (1.0 + x * 0.5) * 0.16;
+  vec3 c = mix(uColor, vec3(1.0), 0.55 / (1.0 + x * x * 0.35));
+  gl_FragColor = vec4(c * (I + aguja) * borde * uFuerza * uPulse, 1.0);
 }
 `;
 
@@ -480,117 +503,6 @@ void main(){
 }
 `;
 
-/* ---------------- Arco de lente del agujero negro (billboard) ---------------- */
-
-const FRAG_ARCO = /* glsl */`
-uniform float uTime, uScale, uIncl, uIntensity, uR0, uArc;
-uniform vec2 uUp, uSide;
-uniform vec3 uHot, uMid, uOuterCol, uSeed;
-varying vec2 vUv;
-${GLSL_RUIDO}
-void main(){
-  vec2 p = (vUv * 2.0 - 1.0) * uScale;     // en radios del horizonte
-  float r = length(p);
-  if (r < 0.98) discard;
-  vec2 dir = p / r;
-  float y = dot(dir, uUp), xs = dot(dir, uSide);
-  float edge = 1.0 - uIncl;                 // 1 = disco de canto
-  // anillo de fotones: fino y muy brillante
-  float ring = exp(-pow((r - 1.06) / 0.022, 2.0)) * 0.9 + exp(-pow((r - 1.08) / 0.1, 2.0)) * 0.2;
-  // imagen lensada de la cara lejana del disco, curvada sobre el horizonte
-  float w = mix(0.22, 1.5, edge);
-  float r0 = uR0;
-  float band = smoothstep(r0 - 0.03, r0 + 0.05, r) * (1.0 - smoothstep(r0 + w * 0.25, r0 + w, r));
-  float bandB = smoothstep(r0 - 0.04, r0 + 0.02, r) * (1.0 - smoothstep(r0 + 0.06, r0 + 0.06 + w * 0.22, r));
-  float top = smoothstep(-0.35, 0.55, y);
-  float bot = smoothstep(0.25, -0.6, y);
-  float img = band * mix(1.0, top, edge) + bandB * bot * edge * 0.8;
-  float a = atan(dir.y, dir.x);
-  float n = fbm(vec3(cos(a) * 2.5, sin(a) * 2.5, r * 3.0 - uTime * 0.25) + uSeed);
-  float dop = clamp(1.0 + 0.85 * xs * edge, 0.15, 2.2);
-  float heat = 1.0 - smoothstep(r0, r0 + w, r);
-  vec3 c = mix(uOuterCol, uMid, smoothstep(0.0, 0.5, heat));
-  c = mix(c, uHot, smoothstep(0.5, 1.0, heat));
-  c = mix(c, c * vec3(0.75, 0.9, 1.3), clamp(xs * edge, 0.0, 1.0));
-  vec3 outc = c * img * (0.55 + 0.6 * n) * dop * dop * 0.6 * uArc + mix(uHot, vec3(1.0), 0.4) * ring * (0.8 + 0.4 * dop);
-  outc *= 1.0 - smoothstep(0.75 * uScale, uScale, r);
-  gl_FragColor = vec4(outc * uIntensity, 1.0);
-}
-`;
-
-/* ---------------- Nebulosas (raymarching en esfera) ---------------- */
-
-const VERT_NEBULOSA = /* glsl */`
-varying vec3 vObj;
-void main(){
-  vObj = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`;
-
-const FRAG_NEBULOSA = /* glsl */`
-uniform vec3 uCamObj, uColA, uColB, uColC, uSeed;
-uniform float uRadius, uTime, uIntensity, uShape, uExpand;
-varying vec3 vObj;
-${GLSL_RUIDO}
-vec3 emision(vec3 p){
-  float r = length(p);
-  vec3 n = p / max(r, 1e-4);
-#if NEB == 0
-  // nebulosa planetaria: cáscara (anillo / reloj de arena), relleno OIII, anillo ecuatorial
-  float cy = abs(n.y);
-  float nz = fbm(p * 3.2 + uSeed);
-  float Rs = 0.3 + uShape * 0.42 * pow(cy, 2.2) + 0.05 * nz;
-  float shell = exp(-pow((r - Rs) / (0.045 + 0.04 * cy), 2.0));
-  float fill = (1.0 - smoothstep(0.0, Rs, r)) * 0.45 + smoothstep(Rs * 0.3, Rs, r) * (1.0 - smoothstep(Rs * 0.9, Rs, r)) * 0.35;
-  float ring = exp(-pow((length(p.xz) - 0.3) / 0.045, 2.0) - pow(p.y / 0.06, 2.0)) * (0.55 + 0.6 * nz) * (1.0 - uShape * 0.4);
-  float halo = exp(-pow((r - 0.72) / 0.13, 2.0)) * 0.1 * (0.5 + nz);
-  float k = smoothstep(0.45, 0.8, snoise(p * 13.0 + uSeed)) * shell;
-  return uColA * fill * (0.9 + 1.2 * max(nz + 0.3, 0.0)) + uColB * (shell * (0.35 + 0.8 * max(nz + 0.2, 0.0)) + halo * 0.6) + uColC * (ring * 1.0 + k * 1.2);
-#elif NEB == 1
-  // viento de Wolf-Rayet: cáscaras grumosas que se expanden
-  vec3 e = vec3(0.0);
-  for (int i = 0; i < 3; i++) {
-    float ph = fract(uTime * uExpand + float(i) / 3.0);
-    float Rk = 0.12 + 0.82 * ph;
-    float fade = sin(3.14159 * ph);
-    float cl = fbm(p / Rk * 2.6 + uSeed + float(i) * 7.3);
-    float clump = smoothstep(0.0, 0.5, cl);
-    float sh = exp(-pow((r - Rk) / (0.025 + 0.05 * ph), 2.0));
-    e += mix(uColA, uColB, ph) * sh * clump * fade * 1.6;
-  }
-  e += uColC * exp(-r * 7.0) * 0.5;
-  return e;
-#else
-  // remanente de supernova: filamentos en cáscara y niebla sincrotrón interior
-  float f = pow(1.0 - abs(snoise(p * 2.6 + uSeed)), 14.0);
-  float f2 = pow(1.0 - abs(snoise(p * 5.5 + uSeed * 1.3)), 16.0);
-  float shell = smoothstep(0.55, 0.85, r) * (1.0 - smoothstep(0.88, 1.0, r));
-  vec3 e = (uColA * f * 1.6 + uColB * f2 * 1.0) * shell * 1.5;
-  e += uColC * exp(-r * r * 6.0) * 0.45 * (0.6 + 0.6 * smoothstep(-0.4, 0.6, fbm(p * 3.0 + vec3(uTime * 0.02))));
-  return e;
-#endif
-}
-void main(){
-  vec3 ro = uCamObj / uRadius;
-  vec3 rd = normalize(vObj / uRadius - ro);
-  float b = dot(ro, rd), c = dot(ro, ro) - 1.0;
-  float h = b * b - c;
-  if (h <= 0.0) discard;
-  h = sqrt(h);
-  float t0 = max(-b - h, 0.0), t1 = -b + h;
-  if (t1 <= 0.0) discard;
-  float dt = (t1 - t0) / float(STEPS);
-  float j = hash12(gl_FragCoord.xy);
-  vec3 acc = vec3(0.0);
-  for (int i = 0; i < STEPS; i++) {
-    vec3 p = ro + rd * (t0 + dt * (float(i) + j));
-    acc += emision(p);
-  }
-  gl_FragColor = vec4(acc * dt * uIntensity, 1.0);
-}
-`;
-
 /* ------------------------------------------------------------------ */
 /*  Lente gravitatoria (post-proceso)                                   */
 /* ------------------------------------------------------------------ */
@@ -614,7 +526,7 @@ export const LensingShader = {
     varying vec2 vUv;
     void main(){
       vec2 total = vec2(0.0);
-      float shade = 1.0;
+      float shade = 1.0, limpia = 0.0;
       for (int i = 0; i < 8; i++) {
         if (i >= uCount) break;
         vec4 L = uLenses[i];
@@ -624,6 +536,8 @@ export const LensingShader = {
         vec2 d = vUv - L.xy;
         d.x *= uAspect;                       // a unidades de altura
         float r = length(d);
+        // fuerza >= 1,5: agujero negro ya trazado en la escena; aquí solo se limpia la neblina del bloom dentro de la sombra
+        if (L.w > 1.4) { limpia = max(limpia, smoothstep(rE * 0.99, rE * 0.84, r)); continue; }
         // lente puntual: desplazamiento ~ rE²/r, suavizado en el centro
         float soft = rE * 0.18;
         float k = rE * rE / (r * r + soft * soft);
@@ -645,7 +559,8 @@ export const LensingShader = {
       total.x /= uAspect;
       vec2 suv = vUv - total;
       vec4 c = texture2D(tDiffuse, clamp(suv, vec2(0.001), vec2(0.999)));
-      gl_FragColor = vec4(c.rgb * shade, c.a);
+      float lum = max(c.r, max(c.g, c.b));
+      gl_FragColor = vec4(c.rgb * shade * mix(1.0, smoothstep(0.06, 0.55, lum), limpia), c.a);
     }
   `,
 };
@@ -756,8 +671,11 @@ export function createStar(star = {}, opts = {}) {
   else if (star.color !== undefined) base = col(star.color);
   else base = kelvinToColor(star.temperaturaK || C.T || 5800);
   const tK = star.temperaturaK || C.T || 5800;
-  const hot = base.clone().lerp(new THREE.Color(1, 1, 1), tK < 4200 ? 0.15 : tK < 6500 ? 0.3 : 0.4);
-  const cool = base.clone().multiply(new THREE.Color(1.0, 0.6, 0.3));
+  const fria = THREE.MathUtils.clamp((6300 - tK) / 2900, 0, 1);
+  const hot = base.clone().lerp(new THREE.Color(1, 1, 1), THREE.MathUtils.lerp(0.4, C.tipo === 'gigante' ? 0.06 : 0.12, fria));
+  const calida = THREE.MathUtils.smoothstep(tK, 7200, 11000);      // por encima de ~10.000 K la superficie ya no tira a dorado: azul
+  const cool = base.clone().multiply(new THREE.Color(1.0, 0.52, 0.20).lerp(new THREE.Color(0.42, 0.60, 1.0), calida)).multiply(new THREE.Color(1, 1 - 0.35 * fria, 1 - 0.4 * fria));
+  if (tK > 5000 && tK < 7200 && C.modo === 0) hot.lerp(new THREE.Color(1.0, 0.86, 0.58), 0.45);
   if (clase === 'estrella-violeta') { hot.set(0xff6ad8); cool.set(0x3a0d7a); }
   if (clase === 'enana-marron') { hot.set(0xff4d6d); cool.set(0x2a0818); }
 
@@ -793,7 +711,7 @@ export function createStar(star = {}, opts = {}) {
     const mat = T(new THREE.ShaderMaterial({
       defines,
       uniforms: {
-        uTime: tiempo, uIntensity: { value: C.I }, uSpots: { value: flags.manchas ? 0.55 + 0.45 * act : 0 },
+        uTime: tiempo, uIntensity: { value: C.I }, uSpots: { value: flags.manchas && tK < 8500 ? 0.55 + 0.45 * act : 0 },
         uActivity: { value: act }, uCellScale: { value: C.celda || 6 }, uContrast: { value: C.contraste ?? 1 },
         uFlare: flare, uFlareDir: flareDir, uColor: { value: base }, uHot: { value: hot }, uCool: { value: cool },
         uSeed: { value: seedVec(rng).multiplyScalar(0.1) },
@@ -804,10 +722,13 @@ export function createStar(star = {}, opts = {}) {
     foto = new THREE.Mesh(T(new THREE.SphereGeometry(R, segs, Math.round(segs * 0.6))), mat);
     foto.name = 'fotosfera';
     spin.add(foto);
+    // De cerca se ve la superficie (como con filtro solar); de lejos la estrella quema la foto
+    const I0 = C.I * (tK > 8500 && C.modo === 0 ? 1.7 : 1), tope = C.tipo === 'compacta' ? 3 : clase === 'enana-marron' ? 0.6 : C.tipo === 'gigante' ? 2.6 : THREE.MathUtils.clamp(7 + 1.6 * logL, 4, 13);
+    updaters.push((dt, ctx) => { mat.uniforms.uIntensity.value = I0 * (1 + tope * THREE.MathUtils.smoothstep(ctx.dist / R, 9, 46)); });
   }
 
   /* ---------- Corona / halo ---------- */
-  function corona({ size, intensity = 1, halo = 0.6, falloff = 4, rays = 0.6, rayFreq = 2.5, spikes = 0, color = base, coreColor = hot, dust = 0, rainbow = 0, edge = 0.55, order = 3, usePulse = false, useFlare = true }) {
+  function corona({ size, intensity = 1, halo = 0.6, falloff = 4, rays = 0.6, rayFreq = 2.5, spikes = 0, color = base, coreColor = hot, dust = 0, rainbow = 0, edge = 0.55, order = 3, usePulse = false, useFlare = true, lejos = 1.15 }) {
     const mat = T(aditivo({
       defines: { OCT: Math.min(det.oct, 4) },
       uniforms: {
@@ -824,7 +745,29 @@ export function createStar(star = {}, opts = {}) {
     m.name = 'corona';
     group.add(m);
     billboards.push({ mesh: m, offset: 0 });
+    // metidos dentro del halo no se ve más brillo, se ve menos: si no, cerca de una supergigante todo sale blanco
+    updaters.push((dt, ctx) => { mat.uniforms.uIntensity.value = intensity * THREE.MathUtils.lerp(0.10, 1, THREE.MathUtils.smoothstep(ctx.dist, R * 1.3, Math.max(size * lejos, R * 2.6))); });
     glowRadius = Math.max(glowRadius, size * 0.75);
+    return m;
+  }
+
+  /* ---------- Destello: el deslumbramiento de lejos (no baja de un tamaño mínimo en pantalla) ---------- */
+  function destello({ ang, fuerza, color = base, desde = 7, hasta = 34 }) {
+    const mat = T(aditivo({
+      uniforms: { uColor: { value: color.clone() }, uNuc: { value: 0.1 }, uFuerza: { value: 0 }, uPulse: pulse },
+      vertexShader: VERT_COMUN, fragmentShader: FRAG_DESTELLO,
+    }));
+    const m = new THREE.Mesh(T(new THREE.PlaneGeometry(2, 2)), mat);
+    m.renderOrder = 4; m.name = 'destello';
+    group.add(m);
+    billboards.push({ mesh: m, offset: 0 });
+    updaters.push((dt, ctx) => {
+      const tam = Math.max(R * 5, ctx.dist * ang);
+      m.scale.setScalar(tam);
+      mat.uniforms.uNuc.value = Math.max(R / tam, 0.02);
+      mat.uniforms.uFuerza.value = fuerza * THREE.MathUtils.smoothstep(ctx.dist / R, desde, hasta) * (1 + flare.value * 0.5);
+      m.visible = mat.uniforms.uFuerza.value > 0.002;
+    });
     return m;
   }
 
@@ -937,7 +880,7 @@ export function createStar(star = {}, opts = {}) {
   }
 
   /* ---------- Chorros bipolares ---------- */
-  function chorros({ length, base: rb, tip, colA, colB, knots = 0, knotFreq = 6, speed = 1, intensity = 1.5, flicker = 0.1, parent = tilt, order = 7 }) {
+  function chorros({ length, base: rb, tip, colA, colB, knots = 0, knotFreq = 6, speed = 1, intensity = 1.5, flicker = 0.1, parent = tilt, order = 8 }) {
     const meshes = [];
     for (const s of [1, -1]) {
       const g = new THREE.CylinderGeometry(tip, rb, length, 24, 1, true);
@@ -966,33 +909,11 @@ export function createStar(star = {}, opts = {}) {
   function nebulosa(tipo) {
     const id = tipo === 'planetaria' ? 0 : tipo === 'wolf-rayet' ? 1 : 2;
     const radius = (id === 0 ? rng.range(80, 130) : id === 1 ? rng.range(40, 65) : rng.range(55, 85)) * escalaNeb;
-    const cols = [
-      [0x2fd6c8, 0xd23f9a, 0xff8a7a],   // planetaria: OIII turquesa, Hα/NII magenta
-      [0x7a8bff, 0xff4f8a, 0xb6a0ff],   // Wolf-Rayet: azul violeta -> rosa
-      [0xff5050, 0x3fe0b0, 0x7fa8ff],   // remanente: Hα rojo, OIII verde, sincrotrón azul
-    ][id];
-    const mat = T(aditivo({
-      defines: { NEB: id, STEPS: det.pasos, OCT: Math.max(2, det.oct - 2) },
-      side: THREE.BackSide,
-      uniforms: {
-        uCamObj: { value: new THREE.Vector3() }, uRadius: { value: radius }, uTime: tiempo,
-        uIntensity: { value: id === 0 ? 0.8 : id === 1 ? 0.8 : 0.7 }, uShape: { value: rng.range(0.0, 1.0) },
-        uExpand: { value: 1 / rng.range(90, 150) },
-        uColA: { value: col(cols[0]) }, uColB: { value: col(cols[1]) }, uColC: { value: col(cols[2]) },
-        uSeed: { value: seedVec(rng).multiplyScalar(0.1) },
-      },
-      vertexShader: VERT_NEBULOSA, fragmentShader: FRAG_NEBULOSA,
-    }));
-    const m = new THREE.Mesh(T(new THREE.SphereGeometry(radius, 32, 20)), mat);
-    m.rotation.set(rng.range(-0.6, 0.6), rng.range(0, 6.28), rng.range(-0.6, 0.6));
-    m.renderOrder = 1;
-    m.name = 'nebulosa-' + tipo;
-    group.add(m);
+    const n = T(crearNebulosa({ tipo, radio: radius, rng, calidad: opts.detail || 'media', fuerza: id === 0 ? 1.0 : id === 1 ? 1.1 : 1.0 }));
+    n.mesh.rotation.set(rng.range(-0.6, 0.6), rng.range(0, 6.28), rng.range(-0.6, 0.6));
+    group.add(n.mesh);
     nebulaRadius = radius;
     glowRadius = Math.max(glowRadius, radius);
-    updaters.push((dt, ctx) => {
-      mat.uniforms.uCamObj.value.copy(ctx.camWorld).applyMatrix4(_mInv.copy(m.matrixWorld).invert());
-    });
   }
 
   /* ================== Montaje por tipo de objeto ================== */
@@ -1016,7 +937,7 @@ export function createStar(star = {}, opts = {}) {
     }
     if (giant) {
       // atmósfera exterior extendida, difusa y translúcida
-      corona({ size: R * 3.0, intensity: 0.35, halo: 0.25, falloff: 2.2, rays: 0.0, dust: 0.8, edge: 0.15, color: cool.clone().lerp(base, 0.4), coreColor: base, useFlare: false });
+      corona({ size: R * 3.0, intensity: 0.35, halo: 0.25, falloff: 2.2, rays: 0.0, dust: 0.8, edge: 0.15, color: cool.clone().lerp(base, 0.4), coreColor: base, useFlare: false, lejos: 2.3 });
       const P = rng.range(25, 45), A = 0.018;
       updaters.push(() => { spin.scale.setScalar(1 + A * Math.sin(tReal * 2 * Math.PI / P)); });
     }
@@ -1024,6 +945,7 @@ export function createStar(star = {}, opts = {}) {
       // envoltura de polvo tenue
       corona({ size: R * 9, intensity: 0.22, halo: 0.6, falloff: 0.6, rays: 0.15, rayFreq: 1.4, dust: 0.9, edge: 0.2, color: col(0xa0503a), coreColor: col(0xff9050), order: 2 });
     }
+    if (clase !== 'enana-marron') destello({ ang: THREE.MathUtils.clamp(0.075 + 0.014 * logL, 0.045, 0.17), fuerza: THREE.MathUtils.clamp(1.5 + 0.22 * logL, 0.9, 2.6) * (giant ? 0.55 : 1), desde: giant ? 4 : 7, hasta: giant ? 16 : 34 });
     if (clase !== 'enana-marron' && det.prom > 0 && !giant) {
       const n = Math.round(det.prom * (0.25 + act * 0.75) * (clase === 'M' ? 1.3 : 1));
       if (n > 0) protuberancias(Math.min(n, det.prom + 1), C.prom);
@@ -1044,6 +966,7 @@ export function createStar(star = {}, opts = {}) {
     });
     // núcleo puntual muy brillante (para que el bloom lo convierta en un alfiler de luz)
     corona({ size: R * 3, intensity: 0.7, halo: 0.25, falloff: 5.0, rays: 0, spikes: 0, color: c2, coreColor: new THREE.Color(1, 1, 1), edge: 0.2, order: 4, usePulse: true });
+    destello({ ang: clase === 'enana-blanca' ? 0.05 : 0.065, fuerza: 1.4, color: c2, desde: 12, hasta: 70 });
     if (clase === 'neutrones' || clase === 'pulsar' || clase === 'magnetar') {
       lens = { radius: Math.max(R * 4, 1.0), strength: clase === 'magnetar' ? 0.4 : 0.35 };
     } else if (clase === 'enana-blanca') {
@@ -1119,48 +1042,17 @@ export function createStar(star = {}, opts = {}) {
   }
 
   if (C.tipo === 'agujero') {
-    // Horizonte de sucesos: esfera negra que tapa la cara lejana del disco
-    const hor = new THREE.Mesh(T(new THREE.SphereGeometry(R, 48, 32)), T(new THREE.MeshBasicMaterial({ color: 0x000000 })));
-    hor.name = 'horizonte';
-    group.add(hor);
-    lens = { radius: R * 2.6, strength: 1.0 };
-    const d = flags.discoAcrecion || { interior: R * 2.4, exterior: R * 9, color: 0x9a5cff };
-    const inner = Math.max(d.interior ?? R * 2.4, R * 1.3), outer = Math.max(d.exterior ?? R * 9, inner * 1.5);
-    disco({ interior: inner, exterior: outer, color: d.color ?? 0x9a5cff, beta: 0.5, spin: 1.1, intensity: 1.0 });
-    // Arco lensado + anillo de fotones (billboard ligeramente adelantado)
-    const scale = 4.2;
-    const arcMat = T(aditivo({
-      defines: { OCT: 3 },
-      uniforms: {
-        uTime: tiempo, uScale: { value: scale }, uIncl: { value: 0 }, uIntensity: { value: 0.9 }, uR0: { value: 1.16 }, uArc: { value: opts.arcoLente === false ? 0 : 1 },
-        uUp: { value: new THREE.Vector2(0, 1) }, uSide: { value: new THREE.Vector2(1, 0) },
-        uHot: { value: col(0xfff4e6) }, uMid: { value: col(0xff9a3c) }, uOuterCol: { value: col(d.color ?? 0x9a5cff) },
-        uSeed: { value: seedVec(rng).multiplyScalar(0.05) },
-      },
-      vertexShader: VERT_COMUN, fragmentShader: FRAG_ARCO,
+    // Sombra, anillo de fotones, disco y lente salen de trazar la luz píxel a píxel (curvatura.js)
+    const d = flags.discoAcrecion === undefined ? { interior: R * 3, exterior: R * 9 } : flags.discoAcrecion;
+    const inner = d ? Math.max(d.interior ?? R * 3, R * 2.8) : 0, outer = d ? Math.max(d.exterior ?? R * 9, inner * 1.6) : 0;
+    const bh = T(crearAgujeroNegro({
+      R, interior: inner, exterior: outer, disco: !!d, temperatura: d?.temperatura ?? 7000, sentido: rng.chance(0.5) ? 1 : -1,
+      calidad: opts.detail || 'media', semilla: rng.range(0, 90), tiempo, cielo: opts.cielo || null,
     }));
-    const arc = new THREE.Mesh(T(new THREE.PlaneGeometry(R * scale * 2, R * scale * 2)), arcMat);
-    arc.renderOrder = 4;
-    arc.name = 'arco-lente';
-    group.add(arc);
-    billboards.push({ mesh: arc, offset: R * 1.25 });
-    // halo tenue del disco
-    corona({ size: outer * 1.3, intensity: 0.12, halo: 0.5, falloff: 0.5, rays: 0, color: col(d.color ?? 0x9a5cff), coreColor: col(0xffb070), edge: 0.2, order: 2, useFlare: false });
-    updaters.push((dt, ctx) => {
-      const n = _n.set(0, 1, 0).applyQuaternion(tilt.quaternion);
-      const tc = ctx.toCamDir;
-      const cosI = tc.dot(n);
-      arcMat.uniforms.uIncl.value = Math.abs(cosI);
-      const h = _h.copy(tc).addScaledVector(n, -cosI);
-      if (h.lengthSq() > 1e-6) {
-        h.normalize();
-        const far = _v.copy(h).negate().applyQuaternion(ctx.camLocalQInv);
-        arcMat.uniforms.uUp.value.set(far.x, far.y).normalize();
-        const app = _v2.crossVectors(h, n).applyQuaternion(ctx.camLocalQInv);
-        arcMat.uniforms.uSide.value.set(app.x, app.y).normalize();
-      }
-    });
-    if (flags.jets) chorros({ length: outer * 2.4, base: R * 0.35, tip: outer * 0.05, colA: 0xcfe0ff, colB: 0x8a5cff, knots: 0.5, knotFreq: 5, speed: 2.5, intensity: 0.3, flicker: 0.15 });
+    tilt.add(bh.mesh, bh.ocultador);
+    lens = { radius: bh.radioSombra, strength: 2 };
+    glowRadius = Math.max(glowRadius, outer);
+    if (flags.jets) chorros({ length: outer * 2.6, base: R * 0.32, tip: outer * 0.055, colA: 0xcfe0ff, colB: 0x7a6cff, knots: 0.5, knotFreq: 5, speed: 2.5, intensity: 0.32, flicker: 0.15, order: 8 });
   }
 
   // Disco y chorros de objetos que no son agujero negro
@@ -1235,10 +1127,9 @@ export function createStar(star = {}, opts = {}) {
     recursos.length = 0;
   }
 
-  return { group, update, dispose, glowRadius, lens, nebulaRadius, coreRadius: R, clase };
+  // eje: el de giro y de los discos (para encuadrarlos)
+  return { group, update, dispose, glowRadius, lens, nebulaRadius, coreRadius: R, clase, eje: new THREE.Vector3(0, 1, 0).applyQuaternion(tilt.quaternion) };
 }
 
 const _q = new THREE.Quaternion();
-const _n = new THREE.Vector3();
-const _h = new THREE.Vector3();
 const _mInv = new THREE.Matrix4();

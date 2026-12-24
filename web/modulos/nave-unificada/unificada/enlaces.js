@@ -14,19 +14,21 @@ const ALIAS = { cine: 'proyeccion', kallax: 'juegos', libreria: 'biblioteca', li
 const NOMBRES = { pasillo: 'Pasillo central', maquinas: 'Sala de máquinas', recreativa: 'Sala recreativa', proyeccion: 'Sala de proyección', bitacora: 'Bitácora', juegos: 'Sala de juegos', biblioteca: 'Biblioteca', ordenador: 'Ordenador de a bordo', camarote: 'Camarote del capitán', esclusa: 'Esclusa', puente: 'Puente de mando' };
 
 // Modos que abren las extensiones: la capa solo pone el rótulo y emite `destino` { modo, id } al embarcar.
-const EXTRA = { sistema: 'Cartografía estelar', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas' };
+const EXTRA = { sistema: 'Cartografía estelar', atlas: 'Atlas de mundos exóticos', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas' };
 
 // Forma corta, sin «=» (la única que deja pasar el visor de Artifacts): #puente, #biblioteca, #universo,
 // #universo-izaro, #vuelo, #museo-verdanza, #plano.
 function corto(hash) {
-  const n = hash.replace(/^#/, '').trim().toLowerCase();
-  if (!n || /[=&?/]/.test(n)) return null;
+  let crudo = hash.replace(/^#/, '').trim();
+  if (!crudo || /[=&?/]/.test(crudo)) return null;
+  try { crudo = decodeURIComponent(crudo); } catch { /* un % suelto */ }
+  const n = crudo.toLowerCase();
   if (n === 'plano') return 'plano';
   if (n === 'universo' || n === 'vuelo') return 'modo=' + n;
   if (n.startsWith('universo-')) return 'modo=universo&planeta=' + n.slice(9);
   if (n.startsWith('museo-')) return 'museo=' + n.slice(6);
   const m = /^([a-z]+)(?:-(.+))?$/.exec(n);
-  if (m && EXTRA[m[1]]) return 'modo=' + m[1] + (m[2] ? '&id=' + encodeURIComponent(m[2]) : '');
+  if (m && EXTRA[m[1]]) return 'modo=' + m[1] + (m[2] ? '&id=' + encodeURIComponent(crudo.slice(m[1].length + 1)) : '');   // la semilla distingue mayúsculas
   return 'sala=' + n;
 }
 
@@ -56,6 +58,13 @@ export function rotuloDestino(d, planetas) {
   if (EXTRA[d.modo]) return EXTRA[d.modo];
   if (d.plano) return 'Plano de la nave';
   return null;
+}
+
+/** Enlace que abre un modo de la nave base (los de modos.entrar traen el suyo: #<modo>-<id>). */
+export function enlaceDe(modo, id) {
+  if (modo === 'universo') return '#modo=universo' + (id ? '&planeta=' + encodeURIComponent(id) : '');
+  if (modo === 'superficie') return id ? '#museo=' + encodeURIComponent(id) : null;
+  return '#modo=' + modo;
 }
 
 export function mismoOrigenPadre() {

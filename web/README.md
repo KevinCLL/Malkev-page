@@ -44,6 +44,9 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/rumbo` | El universo de La Malkevnia | nave `#modo=universo` |
 | `/vuelo-libre` | Pilotar la nave | nave `#modo=vuelo` |
 | `/cartografia` | Otros sistemas estelares | nave `#modo=sistema` |
+| `/atlas` | Mundos exóticos, uno a uno | nave `#modo=atlas` |
+| `/superficies` | Otros mundos, a pie | nave `#modo=superficie` |
+| `/paseo-espacial` | Fuera de la nave, con el traje | nave `#modo=paseo` |
 | `/planetas` | Planetas procedurales | módulo `planetas-procedurales` · `demo.html` |
 | `/museos` | Museos de los hobbies | módulo `planetas-hobby` · `index.html` |
 | `/sala-de-maquinas` | Reactor y soporte vital | nave `#sala=maquinas` |
@@ -54,9 +57,10 @@ Un fragmento en la URL de la web pasa tal cual a la nave: `/nave#museo=thalassa`
 museo y `/sala-recreativa#recreativas-flipper` sienta al visitante en esa máquina. La nave avisa
 por `postMessage` de por dónde va el visitante (`{ fuente: 'malkevnia', evento, detalle }`, con los
 eventos `room` y `mode`) y la URL y el título de la web le siguen: al recargar o compartir la
-dirección se abre en el mismo sitio. Los sitios sin ruta propia quedan como `/nave#sala=pasillo` o
-`/nave#museo=thalassa`. Si un módulo navega a una página de la web, esa página sale del iframe;
-para incrustarla a propósito, añade `?embebido` a su URL.
+dirección se abre en el mismo sitio. En los modos a pantalla completa, `detalle.enlace` es el
+fragmento que vuelve a ese mundo (`/superficies#superficie-brasa`). Los sitios sin ruta propia
+quedan como `/nave#sala=pasillo` o `/nave#museo=thalassa`. Si un módulo navega a una página de la
+web, esa página sale del iframe; para incrustarla a propósito, añade `?embebido` a su URL.
 
 El registro está en [`src/lib/salas.ts`](src/lib/salas.ts) (sin dependencias, se puede
 importar desde las pruebas). Cada ruta tiene su página en `src/pages/<ruta>.astro`.

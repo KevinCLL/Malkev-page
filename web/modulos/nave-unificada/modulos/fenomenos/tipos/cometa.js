@@ -225,7 +225,7 @@ export default {
         halo.poner(0, O, 330 * U, 0xeafff6, base * (0.16 + 0.55 * util.suave(900 * U, 3200 * U, d)));
 
         const dc = cruzar || d < 2600 * U ? densidadCola() * sale : 0; cola += (dc - cola) * util.amortiguar(2, dt);
-        const dentro = cola > 0.22; if (dentro !== estado.dentro) { estado.dentro = dentro; ctx.emitir(dentro ? 'entrar' : 'salir'); if (dentro && !avisado) { avisado = true; ctx.avisar('Atravesando la cola del cometa', 'info', { clave: 'cola' }); } }
+        const dentro = cola > 0.22; if (dentro !== estado.dentro) { estado.dentro = dentro; ctx.emitir(dentro ? 'entrar' : 'salir'); if (dentro && !avisado) { avisado = true; ctx.sonido('cometa', { intensidad: 0.9 }); ctx.avisar('Atravesando la cola del cometa', 'info', { clave: 'cola' }); } }
         if (estado.fase === 'aviso' && t > p.aviso) { ctx.fase('activo'); }
         if (!pasado && t > T[1] * 0.7 && d > dAnt) { pasado = true; ctx.quitarAviso('paso'); ctx.sonido('roce', { intensidad: util.clamp(420 * U / d, 0.25, 1), pan: ctx.pan(C) }); ctx.emitir('paso', { distancia: d, punto: C.clone() }); ctx.sacudir(0.14, 1.2); } dAnt = d;
         if (estado.fase === 'activo' && t > T[3] && (cola < 0.12 || t > T[3] + 8)) this.terminar();
@@ -239,7 +239,7 @@ export default {
           sigHielo = ahora + rnd.rango(0.35, 1.1) / (0.4 + cola); rnd.esfera(tmp2).multiplyScalar(0.8).add(tmp.copy(nave.velocidad).sub(hielo.flujo).normalize()).multiplyScalar(nave.radio * 2).add(nave.posicion);
           if (rnd() < 0.45) ctx.impacto({ punto: tmp2, intensidad: 0.05 + 0.10 * rnd(), color: 0xc8f4ff, material: 'hielo', sacudida: false }); else ctx.escudo.impacto(tmp2, rnd() < 0.5 ? 0xffe6c0 : 0xa8ecff, 0.07 + 0.12 * rnd());
         }
-        ctx.escudo.carga(0x9fe8ff, cola * 0.07); ctx.tinte(0x9fd8ff, 0.05 * cola * p.intensidad); ctx.sonido('cometa', { nivel: util.clamp(cerca * 0.45 + cola * 0.5, 0, 1), pan: ctx.pan(C) });
+        ctx.escudo.carga(0x9fe8ff, cola * 0.07); ctx.tinte(0x9fd8ff, 0.05 * cola * p.intensidad); ctx.sonido('viento', { nivel: util.clamp(cerca * 0.35 + cola * 0.35, 0, 1), tono: 0.6 }); ctx.sonido('hielo', { nivel: util.clamp(cola * 1.1, 0, 1) });
         ctx.medidor('cola', cola > 0.03 ? cola : null, { etiqueta: 'Polvo de hielo', color: '#a8ecff' });
 
         estado.intensidad = Math.max(cola, cerca * 0.7, 0.08 * sale); estado.distancia = d; estado.texto = (estado.dentro ? 'Cola · núcleo a ' : 'A ') + util.enKm(d, U);

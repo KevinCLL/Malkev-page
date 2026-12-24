@@ -7,7 +7,7 @@
 //   Las comillas dentro de una traducción van como “estas”.
 // - Quien sube a bordo es el capitán de guardia: se le tutea y, si hace falta un título, «capitán». El capitán de
 //   verdad es Malkev, siempre por su nombre. Solo él cuenta como tripulación; los demás son equipo (y un polizón).
-// - El canon manda: /mnt/project-files/lore/. Nave, Kallax, bitácora y mundos salen de los módulos reales.
+// - El canon manda (biblia de lore). Nave, Kallax, bitácora y mundos salen de los módulos reales.
 // - De la bitácora solo se citan entradas publicadas y amables. Números de cuatro cifras, sin punto (4212).
 
 export const DIALOGOS = {
@@ -80,6 +80,19 @@ export const DIALOGOS = {
       '*Ronronea tan fuerte que tapa el zumbido del reactor.*',
       'Mrr. «Detrás de las orejas no llegas: llevo casco. La barbilla, sí.»',
       'Prrr. «Esto no significa que la nave sea tuya. Pero sigue.»',
+    ],
+    // tras acariciarlo, a veces acompaña al jugador un rato
+    seguir: [
+      '*Levanta la cola y echa a andar detrás de ti.*',
+      'Mrrp. «Te acompaño. Pero que conste que yo ya iba para allá.»',
+      'Miau. «Abre tú las puertas, capitán, que a mí me pesa el casco.»',
+      'Mrrau. «Ronda de inspección. Tú delante, por si anda Pulcro aspirando.»',
+      'Prrr. «No te sigo. Casualmente vamos al mismo sitio.»',
+    ],
+    seguirFin: [
+      'Mrrp. «Hasta aquí la ronda. Me reclama la consola del reactor.»',
+      '*Se sienta, bosteza y da el paseo por terminado.* Mrr.',
+      'Miau. «Muy bien, capitán. Ya sabes andar solo. Yo tengo una siesta.»',
     ],
     salas: {
       juegos: [

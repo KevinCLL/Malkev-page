@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import * as N from './nucleo.js';
 import { crearEscudo, medirNave } from './escudo.js';
 import { crearHUD } from './hud.js';
-import { crearAudio } from './audio.js';
+import { crearAudio, SOSTENIDOS } from './audio.js';
 
 export const VERSION = '1.0.0';
 
@@ -90,7 +90,7 @@ export function init(scene, camera, opts = {}) {
     cuaternion: new THREE.Quaternion(), rapidez: 0, radio: opts.radioNave ?? Math.max(radios.x, radios.y, radios.z) * 0.85,
     radios, centro: centroLocal, objeto: naveObj, salto: false, hiperespacio: false,
   };
-  const prevPos = V3(); let primerFrame = true;
+  const prevPos = V3(); let primerFrame = true, ultimoCuadro = -Infinity;
   const _a = V3(), _b = V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4();
 
   function leerNave(dt, posArg) {
@@ -113,7 +113,7 @@ export function init(scene, camera, opts = {}) {
       else nave.velocidad.lerp(_b.copy(d).divideScalar(dt), N.amortiguar(10, dt));
     }
     nave.rapidez = nave.velocidad.length();
-    nave.hiperespacio = nave.rapidez > (opts.velocidadHiperespacio ?? 2500 * U);
+    nave.hiperespacio = !!opts.hiperespacio?.() || nave.rapidez > (opts.velocidadHiperespacio ?? 2500 * U);
     prevPos.copy(nave.posicion);
   }
 
@@ -134,9 +134,14 @@ export function init(scene, camera, opts = {}) {
   /* ---------------- sol */
   const sol = { direccion: V3(0.5, 0.25, 0.83).normalize(), color: new THREE.Color(1, 0.92, 0.82), posicion: null, radio: null };
   const solFn = typeof opts.sol === 'function' ? opts.sol : null;
+  let luzSol = null, buscaSol = 0;
   function leerSol() {
     const s = solFn ? solFn() : opts.sol;
-    if (!s) return;
+    if (!s) {   // sin opts.sol, la estrella es la luz direccional más fuerte de la escena
+      if (--buscaSol < 0) { buscaSol = 240; let m = 0; luzSol = null; scene.traverse((o) => { if (o.isDirectionalLight && o.visible && o.intensity > m) { m = o.intensity; luzSol = o; } }); }
+      if (luzSol) { luzSol.getWorldPosition(_a).sub(luzSol.target.getWorldPosition(_b)); if (_a.lengthSq() > 1e-8) sol.direccion.copy(_a).normalize(); sol.color.copy(luzSol.color); }
+      return;
+    }
     if (s.isVector3 || Array.isArray(s)) { aV3(s, sol.direccion).normalize(); return; }
     if (s.posicion) { sol.posicion = aV3(s.posicion, sol.posicion || V3()); sol.direccion.copy(sol.posicion).sub(nave.posicion).normalize(); }
     else if (s.direccion) aV3(s.direccion, sol.direccion).normalize();
@@ -209,10 +214,16 @@ export function init(scene, camera, opts = {}) {
   function emitir(ev) {
     for (const cb of oyentes) { try { cb(ev); } catch (e) { console.error('fenomenos: oyente', e); } }
   }
+  const sostenidos = new Map();
   function sonar(nombre, params = {}) {
-    const ev = { tipo: 'sonido', nombre, ...params };
     if (audio) { try { audio.reproducir(nombre, params); } catch (e) { console.warn('fenomenos: audio', e); } }
-    emitir(ev);
+    if (!SOSTENIDOS.has(nombre)) { emitir({ tipo: 'sonido', nombre, ...params }); return; }
+    // los sostenidos se piden en cada fotograma: el evento sale al empezar, cuatro veces por segundo mientras duran y al apagarse
+    const k = nombre + ':' + (params.clave ?? ''), u = sostenidos.get(k), nivel = N.clamp(params.nivel ?? params.intensidad ?? 0.5, 0, 1), suena = nivel > 0.001;
+    if (!suena && u == null) return;
+    if (suena && u != null && tiempo - u < 0.25) return;
+    if (suena) sostenidos.set(k, tiempo); else sostenidos.delete(k);
+    emitir({ tipo: 'sonido', nombre, sostenido: true, ...params, nivel });
   }
   function panDe(punto) {
     camera.getWorldPosition(_a); const d = _b.copy(punto).sub(_a).normalize();
@@ -330,6 +341,7 @@ export function init(scene, camera, opts = {}) {
     for (const k of reg.avisos) if (!k.endsWith('#s')) hud?.quitarAviso(k, true);
     for (const k of reg.medidores) hud?.medidor(k, null);
     audio?.soltar?.(reg.h.id);
+    for (const k of [...sostenidos.keys()]) if (k.endsWith(':' + reg.h.id)) { sostenidos.delete(k); emitir({ tipo: 'sonido', nombre: k.split(':')[0], sostenido: true, nivel: 0, fenomeno: reg.h.tipo, clave: reg.h.id }); }
     reg.h._vivo = false;
     emitir({ tipo: 'fin', fenomeno: reg.h.tipo, id: reg.h.id, motivo });
   }
@@ -347,6 +359,7 @@ export function init(scene, camera, opts = {}) {
     const def = cargados.get(tipo);
     const crear = (d) => {
       if (disposed || h._pendienteFin) { h._vivo = false; return h; }
+      if (performance.now() - ultimoCuadro > 250) { leerNave(0); leerSol(); }   // aún sin fotogramas (o parados hace rato): la nave, donde esté ahora
       try { crearInstancia(h, d, params); } catch (e) { console.error('fenomenos: error al crear', tipo, e); h._vivo = false; emitir({ tipo: 'error', fenomeno: tipo, id: h.id, error: String(e?.message || e) }); }
       return h;
     };
@@ -356,19 +369,25 @@ export function init(scene, camera, opts = {}) {
   }
 
   /* ---------------- director de clima (fenómenos al azar) */
-  const clima = { activo: false, tipos: IDS.slice(), pausa: [18, 40], intensidad: [0.5, 0.9], siguiente: 0, actual: null, ultimo: null };
+  const clima = { activo: false, tipos: IDS.slice(), pausa: [18, 40], intensidad: [0.5, 0.9], puede: null, siguiente: 0, actual: null, ultimo: null };
   function configurarClima(on = true, o = {}) {
     if (typeof on === 'object') { o = on; on = o.activo ?? true; }
     clima.activo = !!on;
     if (o.tipos) clima.tipos = o.tipos.filter((t) => IDS.includes(t));
     if (o.pausa) clima.pausa = o.pausa;
     if (o.intensidad) clima.intensidad = o.intensidad;
+    if (o.puede !== undefined) clima.puede = o.puede;      // () => boolean: si devuelve false no se lanza nada y lo que haya se despide
     clima.siguiente = tiempo + (o.primero ?? N.lerp(clima.pausa[0], clima.pausa[1], Math.random()) * 0.4);
   }
   function pasoClima() {
     if (!clima.activo || nave.hiperespacio) return;
+    if (clima.puede && !clima.puede()) {
+      if (clima.actual?.vivo && clima.actual.estado.fase !== 'disipando') clima.actual.terminar();
+      clima.siguiente = Math.max(clima.siguiente, tiempo + 8); return;
+    }
     if (clima.actual && clima.actual.vivo) return;
     if (clima.actual && !clima.actual.vivo) { clima.actual = null; clima.siguiente = tiempo + N.lerp(clima.pausa[0], clima.pausa[1], Math.random()); return; }
+    if (activos.length) { clima.siguiente = Math.max(clima.siguiente, tiempo + 6); return; }   // hay algo lanzado a mano: se espera
     if (tiempo < clima.siguiente) return;
     const opciones = clima.tipos.filter((t) => t !== clima.ultimo);
     const tipo = opciones[Math.floor(Math.random() * opciones.length)] || clima.tipos[0];
@@ -423,7 +442,7 @@ export function init(scene, camera, opts = {}) {
   const tinteAcum = new THREE.Color(), cargaAcum = new THREE.Color();
   function update(dt = 1 / 60, posNave) {
     if (disposed) return;
-    dt = N.clamp(dt || 0, 0, 0.1);
+    dt = N.clamp(dt || 0, 0, 0.1); ultimoCuadro = performance.now();
     leerNave(dt, posNave);
     if (pausado) { hud?.update(0, efectos); return; }
     tiempo += dt;

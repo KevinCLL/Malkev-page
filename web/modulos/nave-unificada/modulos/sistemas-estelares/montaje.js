@@ -36,6 +36,7 @@ export default async function montar(M) {
 
   // Lo que ven los demás módulos en `modeready` (fenómenos, civilizaciones…) y en M.modos.instancia
   const instancia = {
+    rendimientoPropio: true,   // el visor ya baja y sube su resolución solo
     get scene() { return visor?.scene ?? null; },
     get camera() { return visor?.camera ?? null; },
     get renderer() { return visor?.renderer ?? null; },
@@ -48,7 +49,7 @@ export default async function montar(M) {
 
   function abrir(semilla) {
     const s = limpia(semilla);
-    if (visor) { if (s) visor.cargar(s); return abierto ?? Promise.resolve(); }
+    if (visor) { if (s && s !== visor.sistema?.spec.seed) visor.cargar(s); return abierto ?? Promise.resolve(); }
     if (abierto) return abierto;   // ya entrando (fundido en curso)
     const fin = () => { visor?.dispose(); visor = null; salirModo = null; };
 
@@ -104,13 +105,21 @@ export default async function montar(M) {
   });
 
   /* ---------- Enlace profundo: #modo=sistema&semilla=… o, en corto, #sistema y #sistema-<semilla> ---------- */
-  let offEnlace = null;
+  // La capa unificada emite `destino` { modo, id } al embarcar. Sin ella, se lee el enlace aquí mismo.
+  let offEnlace = null, atendido = false, semillaEnlace;
+  const offDestino = M?.bus?.on?.('destino', (e) => {
+    const d = e?.detail ?? e ?? {};
+    if (d.modo !== MODO) return;
+    atendido = true;
+    const s = limpia(d.id);   // la capa pasa el enlace corto a minúsculas; la semilla tal y como se escribió es la buena
+    abrir(s && semillaEnlace && semillaEnlace.toLowerCase() === s.toLowerCase() ? semillaEnlace : s);
+  });
   try {
     const h = decodeURIComponent(location.hash.replace(/^#/, ''));
     const q = new URLSearchParams(h), corto = /^sistema(?:-(.+))?$/i.exec(h.trim());
     if (q.get('modo') === MODO || corto) {
-      const s = corto ? corto[1] : q.get('semilla') || q.get('id') || undefined;
-      const ir = () => setTimeout(() => abrir(s), 400);
+      const s = semillaEnlace = limpia(corto ? corto[1] : q.get('semilla') || q.get('id'));
+      const ir = () => setTimeout(() => { if (!atendido) abrir(s); }, 700);
       if (M?.bus?.once) offEnlace = M.bus.once('start', ir);
       else { addEventListener('malkevnia:start', ir, { once: true }); offEnlace = () => removeEventListener('malkevnia:start', ir); }
     }
@@ -131,6 +140,7 @@ export default async function montar(M) {
     dispose() {
       if (typeof offComando === 'function') offComando();
       if (typeof offEnlace === 'function') offEnlace();
+      if (typeof offDestino === 'function') offDestino();
       consola?.quitar();
       cerrar();
       if (M && M.sistemasEstelares === api) delete M.sistemasEstelares;

@@ -26,6 +26,8 @@ export default async function montar(M, opciones = {}) {
     grid: M.grid, tile: T, colliders,
     calidad: M.calidad?.() || 'alta',
     bocadillos: 'mundo',
+    medirApoyo: crearMedidor(M),
+    salaVisible: id => { const v = M.visibilidad; return v?.ve ? v.ve(id) : true; },
     onEvento: emitir,
     ...opciones,
   });
@@ -67,7 +69,7 @@ export default async function montar(M, opciones = {}) {
     });
   };
   revisarCama();
-  const alCargar = () => revisarCama();
+  const alCargar = () => { revisarCama(); crew.reconstruir(); };   // las salas ya tienen sus muebles definitivos
   addEventListener('malkevnia:loaded', alCargar);
   addEventListener('malkevnia:modules', alCargar);
   let tCama = 0, vigilaCama = 60;
@@ -76,9 +78,16 @@ export default async function montar(M, opciones = {}) {
   // y abre también las que tienen un personaje cerca (sin tocar su estado: lo recalcula cada frame).
   const puertas = buscarPuertas(M, T);
 
+  // la cámara dice a quién se ve y qué tamaño necesitan los bocadillos; en VR basta con la posición de la cabeza
+  const cabeza = M.camera?.position?.clone?.() || null, extra = { camara: null, observador: null, escala: 1, ocupado: false };
+  let tOcupado = 0;
   const off = M.onFrame((t, dt) => {
     if (!crew) return;
-    crew.update(dt, embarcado ? M.player : null, { observador: M.camera?.position || null });
+    const vr = !!M.renderer?.xr?.isPresenting;
+    extra.camara = vr ? null : M.camera || null; extra.escala = M.renderer?.getPixelRatio?.() || 1;
+    extra.observador = vr && cabeza ? M.camera.getWorldPosition(cabeza) : null;
+    if ((tOcupado -= dt) <= 0) { tOcupado = .4; extra.ocupado = !!(M.player?.seated || M.modal); }   // sentado, jugando o leyendo: no se le interrumpe
+    crew.update(dt, embarcado ? M.player : null, extra);
     if (vigilaCama > 0 && (tCama += dt) > 1) { tCama = 0; vigilaCama -= 1; revisarCama(); }
     for (const d of puertas) {
       const cerca = crew.isNear(d.cx, d.cz, 2.3);
@@ -113,6 +122,37 @@ export default async function montar(M, opciones = {}) {
       try { if (M.tripulacion === publico) delete M.tripulacion; } catch {}
       crew.dispose();
     },
+  };
+}
+
+// Altura del mueble que hay de verdad en (x, z), o 0 si no hay donde tumbarse. Las salas cambian de muebles según los
+// módulos que lleguen, y Sputnik duerme encima. Mira también las piezas de las salas que la capa tiene apagadas.
+function crearMedidor(M) {
+  const T3 = M.THREE; if (!T3?.Raycaster) return undefined;
+  const ray = new T3.Raycaster(), abajo = new T3.Vector3(0, -1, 0), desde = new T3.Vector3(), esfera = new T3.Sphere();
+  const firme = o => [].concat(o.material || []).some(m => m.visible !== false && m.blending !== T3.AdditiveBlending && !(m.transparent && m.opacity < .9));
+  return (x, z) => {
+    const cerca = [];
+    const mirar = o => {
+      if (!o.visible || o.userData.movil || o.name === 'tripulacion') return;
+      if (o.isMesh && o.geometry && firme(o)) {
+        if (o.isInstancedMesh) cerca.push(o);
+        else {
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          esfera.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          if (Math.hypot(esfera.center.x - x, esfera.center.z - z) < esfera.radius + .3) cerca.push(o);
+        }
+      }
+      for (const h of o.children) mirar(h);
+    };
+    M.scene.updateMatrixWorld();
+    for (const o of M.scene.children) mirar(o);
+    const alturas = [[0, 0], [.14, 0], [-.14, 0], [0, .14], [0, -.14]].map(([dx, dz]) => {
+      ray.set(desde.set(x + dx, 1.7, z + dz), abajo);
+      const toques = []; for (const o of cerca) { try { o.raycast(ray, toques); } catch {} }
+      return toques.reduce((y, t) => Math.max(y, t.point.y), 0);
+    });
+    return alturas.filter(y => Math.abs(y - alturas[0]) < .07).length >= 4 ? alturas[0] : 0;   // solo si es llano
   };
 }
 

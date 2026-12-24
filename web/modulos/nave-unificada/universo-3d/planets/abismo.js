@@ -1,8 +1,9 @@
 // EL ABISMO — agujero negro supermasivo (gran final del viaje).
-// Volumen raymarcheado con geodésicas de Schwarzschild aproximadas:
-// horizonte negro, anillo de fotones, disco de acreción grueso y turbulento
-// con gradiente de temperatura, beaming Doppler relativista, imagen lensada
-// del disco por encima y por debajo, fondo estelar lensado y chorros polares.
+// Volumen raymarcheado con geodésicas de Schwarzschild (a = -1.5·h²·x/r⁵, integración Verlet):
+// sombra exacta (b < 3√3/2), anillo de fotones nítido, disco de acreción fino con estrías keplerianas,
+// factor de corrimiento relativista exacto g = √(1-1.5/r)/(1-Ωλ) (Doppler + gravitatorio, λ conservado),
+// imágenes lensadas del disco por encima y por debajo, chorros polares y el cielo del viaje lensado
+// (réplica de la nebulosa de universo.js para que el paso al cielo real sea continuo).
 //
 // Unidades internas del shader: 1 = radio de Schwarzschild (rs = 40 unidades de mundo).
 
@@ -26,11 +27,21 @@ export default function create(THREE /* , { sunDir, renderer } */) {
     uniform float uTime;
     uniform float uRs;
     uniform float uRp;
-    uniform mat4 projectionMatrix;
+    uniform float uExpo;
+    uniform float uPx;
+    uniform vec3 uSkyA;
+    uniform vec3 uSkyB;
+    uniform vec3 uSkyC;
     varying vec3 vWorld;
     varying vec3 vCenter;
 
-    // ---------- ruido ----------
+    const float BC = 2.5980762;     // parámetro de impacto crítico (sombra)
+    const float ROUT = 12.8;        // más allá no hay disco: se termina el trazado
+    const float SKY0 = 13.0;        // cielo lensado propio (opaco) hasta aquí...
+    const float SKY1 = 33.0;        // ...y fundido con el cielo real hasta aquí (< borde del proxy)
+    const int MAXS = 110;
+
+    // ---------------------------------------------------------------- ruido (disco, chorros, estrellas)
     float hash13(vec3 p) {
       p = fract(p * 0.1031);
       p += dot(p, p.zyx + 31.32);
@@ -51,229 +62,336 @@ export default function create(THREE /* , { sunDir, renderer } */) {
       return mix(mix(mix(a,b,f.x), mix(c,d,f.x), f.y),
                  mix(mix(e,g,f.x), mix(h,k,f.x), f.y), f.z);
     }
-    float fbm4(vec3 p) {
-      float s = 0.0, a = 0.5;
-      for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
-      return s / 0.9375;
-    }
-    float fbm3(vec3 p) {
-      float s = 0.0, a = 0.5;
-      for (int i = 0; i < 3; i++) { s += a * vnoise(p); p = p * 2.07 + vec3(5.3, 1.1, 7.7); a *= 0.5; }
-      return s / 0.875;
-    }
-
-    // ---------- paleta de temperatura (violeta frío -> blanco-azul caliente) ----------
-    vec3 palette(float x) {
-      vec3 c0 = vec3(0.22, 0.04, 0.42);   // violeta
-      vec3 c1 = vec3(0.85, 0.12, 0.55);   // magenta
-      vec3 c2 = vec3(1.00, 0.36, 0.10);   // naranja
-      vec3 c3 = vec3(1.00, 0.70, 0.30);   // oro
-      vec3 c4 = vec3(1.00, 0.93, 0.80);   // blanco cálido
-      vec3 c5 = vec3(0.72, 0.85, 1.15);   // blanco-azul
-      x = clamp(x, 0.0, 1.25);
-      if (x < 0.25) return mix(c0, c1, x / 0.25);
-      if (x < 0.45) return mix(c1, c2, (x - 0.25) / 0.20);
-      if (x < 0.65) return mix(c2, c3, (x - 0.45) / 0.20);
-      if (x < 0.85) return mix(c3, c4, (x - 0.65) / 0.20);
-      return mix(c4, c5, (x - 0.85) / 0.40);
-    }
-
-    // ---------- disco de acreción ----------
-    // Capa de turbulencia que gira kepleriana; dos capas desfasadas en el tiempo
-    // para evitar el enrollamiento infinito de la cizalla.
-    float diskLayer(float phi, float lr, float yn, float tl, float seed) {
-      float om = 1.5 * exp(-1.5 * lr);          // ~ r^-1.5
-      float ph = phi - om * tl;
-      vec3 q = vec3(cos(ph) * 2.4, sin(ph) * 2.4, lr * 7.5 + yn * 0.35) + seed;
-      float n = fbm3(q);
-      // carriles finos y brillantes
-      float lanes = vnoise(vec3(cos(ph) * 1.2 + seed, sin(ph) * 1.2, lr * 34.0));
-      return n * (0.45 + 1.1 * lanes * lanes);
-    }
-
-    void diskSample(vec3 p, vec3 dir, float dt, inout vec3 col, inout float T, float t) {
-      float rho = length(p.xz);
-      if (rho < 2.2 || rho > 12.5) return;
-      float H = 0.045 * rho + 0.05;
-      float yn = p.y / H;
-      if (abs(yn) > 2.6) return;
-      float prof = smoothstep(2.35, 3.4, rho) * (1.0 - smoothstep(7.0, 12.0, rho));
-      if (prof <= 0.0 || prof * exp(-yn * yn / 1.96) < 0.004) return;
-
-      float phi = atan(p.z, p.x);
-      float lr = log(rho);
-      const float P = 16.0;
-      float f = fract(t / P);
-      float w = 1.0 - abs(2.0 * f - 1.0);
-      float nA = diskLayer(phi, lr, yn, f * P, 0.0);
-      float nB = diskLayer(phi, lr, yn, fract(t / P + 0.5) * P, 13.7);
-      float n = mix(nB, nA, w);
-
-      // grosor turbulento
-      float Hn = 0.6 + 0.8 * n;
-      float vert = exp(-yn * yn / (Hn * Hn));
-      float dens = prof * vert * pow(smoothstep(0.12, 0.95, n), 1.5) * 9.0;
-      if (dens < 1e-4) return;
-
-      // relatividad: Doppler + corrimiento gravitacional
-      float beta = min(sqrt(0.5 / max(rho - 1.0, 0.3)), 0.62);
-      vec3 vdir = normalize(vec3(-p.z, 0.0, p.x));          // giro antihorario visto desde +y
-      float cosT = dot(vdir, -dir);                         // hacia el observador
-      float gam = inversesqrt(1.0 - beta * beta);
-      float D = 1.0 / (gam * (1.0 - beta * cosT));
-      float g = sqrt(max(1.0 - 1.0 / length(p), 0.05));
-      float shift = D * g;
-
-      float temp = pow(2.7 / rho, 0.8) * shift;
-      float I = min(3.0 * pow(temp, 3.0) * pow(shift, 0.8), 4.0) + 0.15 * prof;
-      // núcleos calientes en las crestas de turbulencia
-      I *= 0.6 + 0.8 * smoothstep(0.45, 0.85, n);
-      vec3 em = palette(temp) * I;
-
-      float a = dens * dt;
-      col += T * em * a;
-      T *= exp(-a * 1.35);
-    }
-
-    // ---------- chorros relativistas ----------
-    vec3 jetSample(vec3 p, float t) {
-      float y = abs(p.y);
-      if (y < 1.2 || y > 31.0) return vec3(0.0);
-      float rho = length(p.xz);
-      float w = 0.18 + 0.075 * y;
-      float q = rho / w;
-      if (q > 3.0) return vec3(0.0);
-      float core = exp(-q * q * 2.2);
-      float sheath = exp(-q * q * 0.6) * 0.35;
-      float n = vnoise(vec3(p.x * 0.9, y * 0.45 - t * 2.6, p.z * 0.9));
-      float knots = 0.45 + 0.9 * n * n;
-      float fade = smoothstep(1.2, 4.0, y) * (1.0 - smoothstep(18.0, 31.0, y)) / (1.0 + 0.05 * y);
-      return (vec3(0.45, 0.55, 1.6) * core + vec3(0.55, 0.22, 1.0) * sheath * 0.6) * knots * fade * 0.11;
-    }
-
-    // ---------- fondo procedural (estrellas + nebulosa violeta) ----------
-    vec3 background(vec3 d) {
-      vec3 c = vec3(0.0006, 0.0003, 0.0026);
-      float neb = fbm3(d * 2.6 + vec3(3.0, 1.0, 7.0));
-      float neb2 = fbm3(d * 6.0 + vec3(neb * 2.0));
-      c += vec3(0.035, 0.010, 0.075) * pow(neb, 3.0) * 2.2;
-      c += vec3(0.010, 0.012, 0.050) * pow(neb2, 4.0) * 2.0;
-      for (int l = 0; l < 2; l++) {
-        float S = l == 0 ? 90.0 : 210.0;
-        vec3 gp = d * S;
-        vec3 id = floor(gp);
-        vec3 fp = fract(gp) - 0.5;
-        float h = hash13(id + float(l) * 17.0);
-        if (h > (l == 0 ? 0.90 : 0.86)) {
-          vec3 o = (vec3(hash13(id + 1.3), hash13(id + 2.7), hash13(id + 5.1)) - 0.5) * 0.6;
-          float dist = length(fp - o);
-          float br = (l == 0 ? 2.6 : 0.9) * pow(hash13(id + 9.9), 3.0) + 0.15;
-          float tint = hash13(id + 4.4);
-          vec3 sc = mix(vec3(1.0, 0.75, 0.55), vec3(0.65, 0.75, 1.0), tint);
-          c += sc * br * smoothstep(0.16, 0.0, dist);
-        }
+    // fbm con LOD: lod = ciclos por píxel de la octava base; las octavas sub-píxel tienden a la media
+    float fbm4L(vec3 p, float lod) {
+      float s = 0.0, a = 0.5, w = 0.0;
+      for (int i = 0; i < 4; i++) {
+        float k = 1.0 - smoothstep(0.3, 0.8, lod);
+        s += a * mix(0.5, vnoise(p), k); w += a;
+        p = p * 2.02 + vec3(1.7, 9.2, 3.1); a *= 0.5; lod *= 2.02;
       }
+      return s / w;
+    }
+    float fbm5L(vec3 p, float lod) {
+      float s = 0.0, a = 0.5, w = 0.0;
+      for (int i = 0; i < 5; i++) {
+        float k = 1.0 - smoothstep(0.3, 0.8, lod);
+        s += a * mix(0.5, vnoise(p), k); w += a;
+        p = p * 2.02 + vec3(5.3, 1.1, 7.7); a *= 0.55; lod *= 2.02;
+      }
+      return s / w;
+    }
+
+    // ---------------------------------------------------------------- réplica del cielo de universo.js
+    // (misma función de nebulosa y misma paleta: con desviación pequeña coincide con el cielo real de detrás)
+    float hsx(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123); }
+    float noise3s(vec3 x) {
+      vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      float a = hsx(i), b = hsx(i + vec3(1,0,0)), c = hsx(i + vec3(0,1,0)), d = hsx(i + vec3(1,1,0));
+      float e = hsx(i + vec3(0,0,1)), g = hsx(i + vec3(1,0,1)), h = hsx(i + vec3(0,1,1)), k = hsx(i + vec3(1,1,1));
+      return mix(mix(mix(a,b,f.x), mix(c,d,f.x), f.y), mix(mix(e,g,f.x), mix(h,k,f.x), f.y), f.z);
+    }
+    float fbms(vec3 p) { float s = 0., a = .5; for (int i = 0; i < 6; i++) { s += a * noise3s(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= .5; } return s; }
+    vec3 skyNebula(vec3 d) {
+      vec3 gN = normalize(vec3(0.25, 1.0, 0.35));
+      float sb = dot(d, gN) * 3.2;
+      float band = exp(-sb * sb);
+      vec3 q = d * 2.2;
+      float w = fbms(q + vec3(0., 0., uTime * 0.002));
+      vec3 r = q + 1.8 * vec3(fbms(q + w + 3.1), fbms(q + w + 7.7), fbms(q + w + 1.3));
+      float n = fbms(r);
+      float n2 = fbms(r * 2.7 + 11.0);
+      float dust = smoothstep(0.42, 0.75, fbms(d * 6.0 + r * 0.6));
+      vec3 col = mix(uSkyA, uSkyB, smoothstep(0.35, 0.75, n));
+      col = mix(col, uSkyC, smoothstep(0.55, 0.85, n2) * 0.7);
+      float dens = pow(smoothstep(0.3, 0.9, n), 1.6) * (0.25 + 1.2 * band);
+      vec3 neb = col * dens * 0.55;
+      neb += vec3(1.0, 0.82, 0.95) * pow(band, 6.0) * n2 * n2 * 0.35;
+      neb *= 1.0 - dust * 0.75 * band;
+      neb += vec3(0.03, 0.015, 0.06) * (0.6 + 0.4 * n);
+      return neb;
+    }
+    // estrellas con la misma estadística que los puntos de universo.js (~26 000; 55 % en una banda galáctica gaussiana;
+    // brillo f = 0,2·u^-0,55 y tamaño (2,1 + 0,55·f)·px): rejilla 2D sobre las caras de un cubo,
+    // vecindario 2×2 para que ninguna estrella se recorte y densidad independiente de la resolución
+    vec3 faceDir(float face, vec2 uv) {
+      if (face < 0.5) return vec3(1.0, uv);
+      if (face < 1.5) return vec3(-1.0, uv);
+      if (face < 2.5) return vec3(uv.x, 1.0, uv.y);
+      if (face < 3.5) return vec3(uv.x, -1.0, uv.y);
+      if (face < 4.5) return vec3(uv, 1.0);
+      return vec3(uv, -1.0);
+    }
+    vec3 starLayer(vec3 d, float N, float prob0, float band, float pixA, float seed) {
+      vec3 ad = abs(d);
+      vec2 uv; float face;
+      if (ad.x >= ad.y && ad.x >= ad.z) { uv = d.yz / ad.x; face = d.x > 0.0 ? 0.0 : 1.0; }
+      else if (ad.y >= ad.z) { uv = d.xz / ad.y; face = d.y > 0.0 ? 2.0 : 3.0; }
+      else { uv = d.xy / ad.z; face = d.z > 0.0 ? 4.0 : 5.0; }
+      float J = 1.0 + dot(uv, uv);
+      vec2 g = uv * N;
+      float pixC = pixA * N * pow(J, 0.75);          // celdas por píxel
+      vec2 base = floor(g - 0.5);
+      vec3 gN = normalize(vec3(0.25, 1.0, 0.35));
+      vec3 c = vec3(0.0);
+      for (int k = 0; k < 4; k++) {
+        vec2 id = base + vec2(mod(float(k), 2.0), floor(float(k) * 0.5));
+        vec3 key = vec3(id, face * 7.31 + seed);
+        vec2 sp = id + vec2(hash13(key + 1.3), hash13(key + 2.7));
+        float pr = prob0 * pow(J, -1.5);
+        if (band > 0.0) {
+          float s = abs(dot(normalize(faceDir(face, sp / N)), gN));
+          pr *= 8.58 * exp(-57.8 * s * s);
+        }
+        if (hash13(key) > pr) continue;
+        float f = min(3.4, 0.2 * pow(1.0005 - hash13(key + 7.7), -0.55)) * (band > 0.0 ? 0.8 : 1.1);
+        float sig = max(0.42, 0.1976 * (2.1 + 0.55 * min(2.4, f)) * uPx) * pixC;
+        vec2 e = (g - sp) / sig;
+        float a = exp(-0.5 * dot(e, e));
+        float ct = hash13(key + 4.4);
+        vec3 sc = ct < 0.12 ? vec3(0.62, 0.74, 1.0) : ct < 0.42 ? vec3(0.82, 0.88, 1.0) : ct < 0.68 ? vec3(1.0, 0.98, 0.95) : ct < 0.85 ? vec3(1.0, 0.9, 0.74) : ct < 0.94 ? vec3(1.0, 0.76, 0.54) : vec3(0.93, 0.74, 1.0);
+        float ph = hash13(key + 9.1) * 100.0;
+        float tw = 0.88 + 0.12 * sin(uTime * (0.8 + fract(ph) * 1.8) + ph);
+        c += sc * f * tw * a;
+      }
+      return c * (1.0 - smoothstep(0.45, 0.9, pixC));   // celda menor que un píxel: la capa se apaga
+    }
+    vec3 skyStars(vec3 d, float pixA) {
+      vec3 gN = normalize(vec3(0.25, 1.0, 0.35));
+      vec3 c = starLayer(d, 120.0, 0.062, 0.0, pixA, 0.0);                  // población uniforme (47 %)
+      if (abs(dot(d, gN)) < 0.26) c += starLayer(d, 170.0, 0.039, 1.0, pixA, 31.0);   // banda (53 %)
       return c;
+    }
+
+    // ---------------------------------------------------------------- disco de acreción
+    // paleta de temperatura observada: índigo -> violeta -> rosa -> ámbar -> oro -> champán -> blanco
+    vec3 diskPal(float x) {
+      vec3 c0 = vec3(0.10, 0.035, 0.32);
+      vec3 c1 = vec3(0.40, 0.10, 0.85);
+      vec3 c2 = vec3(0.90, 0.22, 0.62);
+      vec3 c3 = vec3(1.00, 0.46, 0.20);
+      vec3 c4 = vec3(1.00, 0.70, 0.32);
+      vec3 c5 = vec3(1.00, 0.88, 0.66);
+      vec3 c6 = vec3(0.98, 0.96, 1.00);
+      x = clamp(x, 0.0, 2.0);
+      if (x < 0.32) return mix(c0, c1, x / 0.32);
+      if (x < 0.50) return mix(c1, c2, (x - 0.32) / 0.18);
+      if (x < 0.66) return mix(c2, c3, (x - 0.50) / 0.16);
+      if (x < 0.85) return mix(c3, c4, (x - 0.66) / 0.19);
+      if (x < 1.10) return mix(c4, c5, (x - 0.85) / 0.25);
+      return mix(c5, c6, clamp((x - 1.10) / 0.5, 0.0, 1.0));
+    }
+    // una capa de turbulencia advectada con rotación kepleriana
+    vec2 diskLayer(float phi, float lr, float tl, float seed, float lod) {
+      float om = 1.25 * exp(-1.5 * lr);                 // Ω ∝ r^-1.5 (rad/s visuales)
+      float ph = phi - om * tl;
+      vec2 cs = vec2(cos(ph), sin(ph));
+      float n1 = fbm4L(vec3(cs * 2.2, lr * 5.0) + seed, lod * 0.114);          // grumos / brazos cizallados
+      float n2 = fbm5L(vec3(cs * 0.85, lr * 44.0) + vec3(seed * 1.7, 3.1, 0.0), lod); // estrías finas
+      return vec2(n1, n2);
+    }
+    // emisión (función fuente HDR) y profundidad óptica vertical en el punto P del plano medio
+    vec4 diskEval(vec3 P, float fp, float lam, vec3 u) {
+      float rho = length(P.xz);
+      float env = smoothstep(2.45, 3.15, rho) * (1.0 - smoothstep(7.0, 12.4, rho));
+      if (env <= 0.001) return vec4(0.0);
+      float phi = atan(P.z, P.x);
+      float lr = log(rho);
+      // huella del píxel a lo largo del radio (elipse estirada 1/μ en la dirección de la vista proyectada)
+      float mu2 = max(u.y * u.y, 0.004);
+      float uxl = length(u.xz);
+      float cps = uxl > 1e-4 ? dot(P.xz / rho, u.xz / uxl) : 0.0;
+      float lod = fp * 44.0 / rho * sqrt(1.0 + (1.0 / mu2 - 1.0) * cps * cps);
+      // dos capas desfasadas para no enrollar la cizalla sin fin (mezcla que conserva la varianza)
+      const float PER = 22.0;
+      float f = fract(uTime / PER);
+      float wA = 1.0 - abs(2.0 * f - 1.0);
+      vec2 nA = diskLayer(phi, lr, f * PER, 0.0, lod);
+      vec2 nB = diskLayer(phi, lr, fract(uTime / PER + 0.5) * PER, 17.3, lod);
+      vec2 n = 0.5 + (mix(nB, nA, wA) - 0.5) * inversesqrt(wA * wA + (1.0 - wA) * (1.0 - wA));
+      float cl = smoothstep(0.2, 0.8, n.x);
+      float fil = smoothstep(0.5, 0.8, n.y);
+      float lane = smoothstep(0.42, 0.2, n.y);
+      float dens = env * (0.3 + 1.2 * cl) * (1.0 - 0.8 * lane);
+      // temperatura emitida y corrimiento relativista exacto (órbita circular, λ = L_z/E conservado)
+      float rr = max(rho, 2.7);
+      float x = pow(3.3 / rr, 0.8);
+      float Om = sqrt(0.5 / (rr * rr * rr));
+      float gg = sqrt(1.0 - 1.5 / rr);                 // gravitatorio + Doppler transverso
+      float gd = 1.0 / max(1.0 - Om * lam, 0.25);      // Doppler longitudinal
+      float xo = x * pow(gg * gd, 0.9) * (0.85 + 0.35 * fil);
+      // beaming suavizado (g^2.2) para que el lado que se acerca sea filamentos calientes, no una mancha blanca
+      float I = 0.75 * pow(x, 1.6) * pow(gd, 2.2) * gg * (0.5 + 0.7 * cl) * (0.75 + 1.8 * fil * fil) * (1.0 - 0.6 * lane);
+      I = I / (1.0 + 0.15 * I);
+      // brillo violeta no beamed (el lado que se aleja se lee violeta en vez de negro)
+      vec3 glow = vec3(0.30, 0.10, 0.62) * (0.18 * x) * (0.4 + 0.8 * cl);
+      return vec4(diskPal(xo) * I + glow, 2.6 * dens * min(1.0, 3.6 / rho));
+    }
+
+    // ---------------------------------------------------------------- chorros (integral de línea analítica)
+    float erfA(float x) { return tanh(clamp(1.2027606 * x, -9.0, 9.0)); }   // tanh(>~44) da NaN en algunos drivers
+    vec3 jetSeg(vec3 P0, vec3 u, float Ls) {
+      vec2 pxz = P0.xz, uxz = u.xz;
+      float A = dot(uxz, uxz);
+      float B = dot(pxz, uxz);
+      float C = dot(pxz, pxz);
+      float sS = A > 1e-5 ? -B / A : 0.5 * Ls;
+      float sc = clamp(sS, 0.0, Ls);
+      float ys = P0.y + u.y * sc;
+      float yc = abs(ys);
+      if (yc < 1.3 || yc > 34.0) return vec3(0.0);
+      float w = 0.2 + 0.11 * yc;
+      float rmin2 = A > 1e-5 ? max(C - B * B / A, 0.0) : C;
+      if (rmin2 > 9.0 * w * w) return vec3(0.0);
+      // integral de línea de dos gaussianas (vaina ancha + espina estrecha) a lo largo del segmento
+      float li;
+      if (A > 1e-5) {
+        float ra = sqrt(A);
+        float k1 = ra / w, k2 = ra / (0.3 * w);
+        li = exp(-rmin2 / (w * w)) * (0.8862269 / k1) * (erfA((Ls - sS) * k1) - erfA(-sS * k1))
+           + 1.6 * exp(-rmin2 / (0.09 * w * w)) * (0.8862269 / k2) * (erfA((Ls - sS) * k2) - erfA(-sS * k2));
+      } else {
+        li = (exp(-C / (w * w)) + 1.6 * exp(-C / (0.09 * w * w))) * Ls;
+      }
+      li *= (0.3 / w) * (0.3 / w);     // emisividad ∝ 1/w²: brillante en la base, se apaga al abrirse
+      float fade = smoothstep(1.3, 3.0, yc) * (1.0 - smoothstep(5.0, 21.0, yc));
+      float kn = vnoise(vec3(yc * 0.55 - uTime * 2.2, sign(ys) * 5.3, 0.0));
+      float knots = 0.35 + 1.1 * kn * kn;
+      // Doppler suave del chorro (β≈0.5): el que se acerca brilla más
+      float cosT = -sign(ys) * u.y;
+      float D = 1.0 / (1.1547 * (1.0 - 0.35 * cosT));
+      float axial = 1.0 - 0.85 * smoothstep(0.55, 0.92, abs(u.y));
+      return vec3(0.55, 0.42, 1.35) * (li * fade * knots * D * D * 0.35 * axial);
     }
 
     float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
     void main() {
-      vec3 C = vCenter;
-      vec3 ro = (cameraPosition - C) / uRs;
+      vec3 ro = (cameraPosition - vCenter) / uRs;
       vec3 rd = normalize(vWorld - cameraPosition);
-      float t = uTime;
+      float pixA = max(length(fwidth(rd)) * 0.7071, 1e-6);   // radianes por píxel (antes de cualquier rama)
+      float dith = ign(gl_FragCoord.xy);
 
+      float dCam = length(ro);
+      vec3 Lv = cross(ro, rd);
+      float b = length(Lv);          // parámetro de impacto (conservado)
+      float h2 = b * b;
+      float lam = Lv.y;              // L_z/E respecto al eje de giro del disco (-y)
+
+      // entrada en el proxy si la cámara está fuera
       vec3 p = ro;
-      float b0 = dot(ro, rd);
+      float S = 0.0;
       float c0 = dot(ro, ro) - uRp * uRp;
+      float bd = dot(ro, rd);
       if (c0 > 0.0) {
-        float disc = b0 * b0 - c0;
-        if (disc < 0.0) discard;
-        float te = -b0 - sqrt(disc);
-        if (te < 0.0) discard;
-        p = ro + rd * te;
+        float disc = bd * bd - c0;
+        if (disc <= 0.0 || bd >= 0.0) discard;
+        S = -bd - sqrt(disc);
+        p = ro + rd * S;
       }
-      vec3 v = rd;
-      vec3 hv = cross(p, v);
-      float h2 = dot(hv, hv);
-      float bImp = sqrt(h2);
+      bool inward = dot(p, rd) < 0.0;
+      bool captured = inward && b < BC;     // sombra exacta
 
-      vec3 col = vec3(0.0);
+      vec3 colH = vec3(0.0);   // luz del agujero (disco, anillo) — escalada por la exposición
+      vec3 colJ = vec3(0.0);   // chorros
+      vec3 colS = vec3(0.0);   // cielo lensado
       float T = 1.0;
-      bool captured = false;
-      bool hit = false;
-      vec3 hitP = p;
-      float jit = ign(gl_FragCoord.xy + vec2(fract(t * 7.13) * 61.0, 0.0));
+      vec3 v = rd;
+      bool ringEnd = false;
 
-      for (int i = 0; i < 140; i++) {
+      if (b < SKY1) {
         float r = length(p);
-        if (r < 1.0) { captured = true; break; }
-        float rv = dot(p, v);
-        if (rv > 0.0 && (r > 13.5 || r > uRp)) break;
-        if (T < 0.01) break;
+        vec3 acc = -1.5 * h2 * p / (r * r * r * r * r);
+        for (int i = 0; i < MAXS; i++) {
+          r = length(p);
+          float rv = dot(p, v);
+          if (rv > 0.0 && r > ROUT) break;              // escapa: ya no hay nada delante
+          if (captured && r < 2.4) break;               // sólo queda el horizonte
+          if (T < 0.003) break;
+          if (r < 1.05) { if (!captured) ringEnd = true; break; }   // guarda numérica
+          if (i == MAXS - 1) { ringEnd = !captured; break; }        // órbitas casi críticas: anillo
+          // paso espacial adaptativo: grande lejos, fino junto a la esfera de fotones
+          float ds = r > ROUT ? 0.2 * r : clamp(0.085 * r * (0.55 + 0.45 * smoothstep(1.6, 4.0, r)), 0.04, 1.2);
+          if (i == 0) ds *= 0.35 + 0.65 * dith;
+          float dt = ds / length(v);
+          // Verlet (kick-drift-kick)
+          vec3 vh = v + acc * (0.5 * dt);
+          vec3 pn = p + vh * dt;
+          float rn = max(length(pn), 0.5);
+          vec3 accn = -1.5 * h2 * pn / (rn * rn * rn * rn * rn);
+          vec3 vn = vh + accn * (0.5 * dt);
 
-        float dt = 0.09 * r;
-        float rho = length(p.xz);
-        if (rho < 13.0) {
-          float H = 0.045 * rho + 0.05;
-          float ds = abs(p.y) - 2.4 * H;
-          dt = min(dt, max(ds, 0.38 * H));
-        }
-        dt = max(dt, 0.025);
-        if (i == 0) dt *= 0.2 + jit;
-
-        vec3 dn = normalize(v);
-        float T0 = T;
-        diskSample(p, dn, dt, col, T, t);
-        col += T * jetSample(p, t) * dt;
-        if (!hit && T < 0.5) { hit = true; hitP = p; }
-
-        // geodésica: a = -1.5 h^2 x / r^5  (integración semi-implícita)
-        float r2 = r * r;
-        vec3 acc = -1.5 * h2 * p / (r2 * r2 * r);
-        v += acc * dt;
-        p += v * dt;
-      }
-
-      if (!captured && T > 0.01) {
-        vec3 dirOut = normalize(v);
-        // chorros más allá del radio de seguimiento: tramo recto
-        float r = length(p);
-        if (r < uRp) {
-          float bq = dot(p, dirOut);
-          float cq = dot(p, p) - uRp * uRp;
-          float tex = -bq + sqrt(max(bq * bq - cq, 0.0));
-          float st = tex / 12.0;
-          vec3 q = p + dirOut * st * jit;
-          for (int k = 0; k < 12; k++) {
-            col += T * jetSample(q, t) * st;
-            q += dirOut * st;
+          // disco: lámina de semiespesor H, solape analítico del segmento con la lámina
+          float rhoM = length(0.5 * (p.xz + pn.xz));
+          if (rhoM < 13.2 && rhoM > 1.8) {
+            float H = 0.025 + 0.016 * rhoM;
+            float y0 = p.y, y1 = pn.y;
+            if (min(y0, y1) < H && max(y0, y1) > -H) {
+              float dy = y1 - y0;
+              float s0 = 0.0, s1 = 1.0;
+              if (abs(dy) > 1e-6) {
+                float sa = (-H - y0) / dy, sb = (H - y0) / dy;
+                s0 = clamp(min(sa, sb), 0.0, 1.0); s1 = clamp(max(sa, sb), 0.0, 1.0);
+              }
+              float ell = (s1 - s0) * ds;
+              if (ell > 1e-5) {
+                float sm = 0.5 * (s0 + s1);
+                vec3 P = mix(p, pn, sm);
+                vec4 de = diskEval(P, pixA * (S + ds * sm), lam, (pn - p) / ds);
+                if (de.w > 0.0) {
+                  float al = 1.0 - exp(-de.w * ell / (2.0 * H) * min(1.0, abs(pn.y - p.y) / ds * 5.0));
+                  colH += T * de.rgb * al;
+                  T *= 1.0 - al;
+                }
+              }
+            }
           }
+          // chorros a lo largo del segmento
+          colJ += T * jetSeg(p, (pn - p) / ds, ds);
+
+          S += ds;
+          p = pn; v = vn; acc = accn;
         }
-        // anillo de fotones (rayos que rozan la esfera de fotones b ~ 3√3/2)
-        float bc = 2.598;
-        float ringX = max(bImp - bc, 0.0);
-        float ring = exp(-ringX * 10.0) * 1.8 + exp(-ringX * 3.0) * 0.12;
-        col += T * vec3(1.0, 0.72, 0.42) * ring;
-
-        // fondo lensado, se desvanece hacia el borde del proxy
-        float bgA = 1.0 - smoothstep(7.0, 19.0, bImp);
-        col += T * background(dirOut) * bgA;
-        T *= 1.0 - bgA;
       }
+
       if (captured) {
-        if (!hit) { hit = true; hitP = p; }
         T = 0.0;
+      } else if (ringEnd) {
+        colH += T * vec3(1.0, 0.80, 0.56) * 1.05;
+        T = 0.0;
+      } else {
+        // dirección final + resto analítico de la desviación (campo débil) desde el último punto
+        vec3 dir = normalize(v);
+        float r = length(p);
+        float bq = length(cross(p, dir));
+        float rem = bq > 1e-4 ? (1.0 - dot(p, dir) / r) / bq : 0.0;
+        vec3 nrm = dot(p, dir) * dir - p;
+        float nl = length(nrm);
+        vec3 dirOut = nl > 1e-6 ? normalize(dir * cos(rem) + (nrm / nl) * sin(rem)) : dir;
+        // chorros más allá del radio de trazado
+        colJ += T * jetSeg(p, dir, 45.0);
+        // anillo de fotones: rayos que rozan la esfera de fotones (ancho ~1-2 px a cualquier distancia)
+        if (inward) {
+          float xr = max(b - BC, 0.0);
+          float rw = max(0.012, 1.1 * dCam * pixA);
+          float ring = exp(-xr / rw) + 0.10 * exp(-xr / (5.0 * rw + 0.05));
+          float asym = clamp(1.0 + 0.55 * lam / BC, 0.35, 1.7);
+          colH += T * vec3(1.0, 0.80, 0.56) * ring * asym * 1.05;
+        }
+        // cielo lensado (réplica), fundido con el cielo real a medida que la desviación se hace pequeña
+        float wSky = 1.0 - smoothstep(SKY0, SKY1, b);
+        if (wSky > 0.0 && T > 0.002) {
+          colS = T * wSky * (skyNebula(dirOut) + skyStars(dirOut, pixA));
+        }
+        T *= 1.0 - wSky;
       }
 
-      if (hit) {
-        vec4 cp = projectionMatrix * viewMatrix * vec4(C + hitP * uRs, 1.0);
-        gl_FragDepth = clamp(cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0);
-      } else {
-        gl_FragDepth = gl_FragCoord.z;
-      }
-      gl_FragColor = vec4(col, 1.0 - T);
+      // chorros con saturación suave (mirando a lo largo del eje no tapan la sombra)
+      colJ = colJ / (1.0 + dot(colJ, vec3(0.3, 0.5, 0.2)) * 1.2);
+      vec3 col = (colH + colJ) * uExpo + colS;
+      if (!(col.r + col.g + col.b < 1e5)) col = vec3(0.0);                      // guarda anti-NaN/Inf
+      col = max(col, 0.0) * (1.0 + (dith - 0.5) * 0.05) + (dith - 0.5) * 0.0004;   // tramado anti-bandas
+      gl_FragColor = vec4(max(col, 0.0), clamp(1.0 - T, 0.0, 1.0));
     }
   `;
 
@@ -281,6 +399,12 @@ export default function create(THREE /* , { sunDir, renderer } */) {
     uTime: { value: 0 },
     uRs: { value: RS },
     uRp: { value: RP },
+    uExpo: { value: 1 },
+    uPx: { value: 1 },
+    // paleta del cielo de esta parada en universo.js (ROUTE_DEF abismo.sky): el cielo lensado la replica
+    uSkyA: { value: new THREE.Color(0x40136e) },
+    uSkyB: { value: new THREE.Color(0xb0502a) },
+    uSkyC: { value: new THREE.Color(0x7a2cff) },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -295,13 +419,15 @@ export default function create(THREE /* , { sunDir, renderer } */) {
     blending: THREE.NormalBlending,
   });
 
-  const proxy = new THREE.Mesh(new THREE.SphereGeometry(RS * RP, 48, 24), mat);
+  const proxy = new THREE.Mesh(new THREE.SphereGeometry(RS * RP, 64, 32), mat);
   proxy.frustumCulled = false;
-  proxy.renderOrder = 10;
+  proxy.renderOrder = -1;   // antes que el polvo y los brillos aditivos de la nave (que quedan delante)
 
   const object = new THREE.Group();
   object.name = 'abismo';
   object.add(proxy);
+
+  const tmpC = new THREE.Vector3();
 
   return {
     object,
@@ -324,8 +450,17 @@ export default function create(THREE /* , { sunDir, renderer } */) {
       ],
       estrella: { nombre: '—', color: 0xffb070 },
     },
-    update(dt, t) {
+    update(dt, t, ctx) {
       uniforms.uTime.value = t;
+      const cam = ctx && ctx.camera;
+      if (cam) {
+        object.getWorldPosition(tmpC);
+        const d = cam.position.distanceTo(tmpC) / RS;
+        // de cerca el disco llena la vista: se baja un poco su emisión (además de la exposición de main)
+        uniforms.uExpo.value = 0.8 + 0.2 * THREE.MathUtils.smoothstep(d, 10.5, 24);
+      }
+      const r = ctx && ctx.renderer;
+      if (r && r.getPixelRatio) uniforms.uPx.value = r.getPixelRatio();
     },
   };
 }

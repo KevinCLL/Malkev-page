@@ -56,6 +56,7 @@ export const PUNTOS = [
   // Sala recreativa
   { id: 'ventana-recreativa', sala: 'recreativa', en: ['cx', 0, 'z0', .6], mira: ['cx', 0, 'z0', -2], tipo: 'actividad', variante: 'ventana', para: ['gato'] },
   { id: 'sofa', sala: 'recreativa', en: ['cx', -.4, 'z1', -1.25], y: .45, desde: ['cx', -.4, 'z1', -2.25], mira: ['cx', -.4, 'z0', 2], tipo: 'descanso', para: ['gato'], peso: 2, texto: 'durmiendo en el sofá' },
+  { id: 'sofa-ventanal', sala: 'recreativa', en: ['cx', -.47, 'z0', 1.5], y: .49, desde: ['cx', -.47, 'z0', 2.5], mira: ['cx', -.47, 'z1', 0], tipo: 'descanso', para: ['gato'], peso: 2, texto: 'durmiendo en el sofá' },
   { id: 'arcade-oeste', sala: 'recreativa', en: ['x0', 1.5, 'z0', 3.2], mira: ['x0', .5, 'z0', 3.2], tipo: 'actividad', variante: 'reparar', para: ['tuerca'] },
   { id: 'arcade-este', sala: 'recreativa', en: ['x1', -1.5, 'z0', 1.6], mira: ['x1', -.5, 'z0', 1.6], tipo: 'actividad', variante: 'reparar', para: ['tuerca'] },
   // Sala de proyección
@@ -95,6 +96,12 @@ const TEXTO_ACTIVIDAD = {
   ventana: 'mirando por la ventana', lavarse: 'intentando lavarse (con casco)', barrer: 'barriendo polvo de estrellas',
   reparar: 'reparando algo', escanear: 'escaneando sistemas', carta: 'consultando la carta estelar', 'señalar': 'señalando el rumbo',
   leer: 'leyendo', archivar: 'ordenando el archivo',
+};
+// metros a los que aparece «Hablar con…» / «Acariciar a…»
+const RADIO_USO = { gato: 1.8, resto: 2.1 };
+const RUMBO_A = {
+  maquinas: 'a la sala de máquinas', recreativa: 'a la recreativa', proyeccion: 'a la sala de proyección', bitacora: 'a la bitácora', juegos: 'a la sala de juegos',
+  biblioteca: 'a la biblioteca', ordenador: 'al ordenador de a bordo', camarote: 'al camarote', esclusa: 'a la esclusa', puente: 'al puente', pasillo: 'al pasillo',
 };
 const TEXTO_DESCANSO = { gato: 'durmiendo', pulcro: 'cargando la batería', tuerca: 'en reposo', vega: 'en espera', ada: 'en espera' };
 
@@ -213,6 +220,15 @@ class Navegacion {
     }
     return null;
   }
+  // un sitio libre cerca de (x, z), en la misma sala y en línea recta
+  puntoCerca(idSala, x, z, r, min = .9, max = 3) {
+    const s = this.sala(idSala); if (!s) return null;
+    for (let k = 0; k < 24; k++) {
+      const a = azar(0, TAU), d = azar(min, max), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+      if (px > s.x0 + .3 && px < s.x1 - .3 && pz > s.z0 + .3 && pz < s.z1 - .3 && this.libreEn(px, pz, r + .05) && this.tramoLibre(x, z, px, pz, r)) return { x: px, z: pz };
+    }
+    return this.puntoAleatorio(idSala, r);
+  }
   // A* en 8 direcciones sin cortar esquinas; coste extra cerca de paredes para ir por el centro
   buscar(ax, az, bx, bz, r) {
     const a = this.masCercano(ax, az, r, 1.2), b = this.masCercano(bx, bz, r, 1.2);
@@ -261,7 +277,7 @@ class Navegacion {
       for (let m = pts.length - 1; m > k + 1; m--) if (this.tramoLibre(pts[k].x, pts[k].z, pts[m].x, pts[m].z, r * .92)) { j = m; break; }
       out.push(pts[j]); k = j;
     }
-    out.shift();
+    if (Math.hypot(a.x - ax, a.z - az) < .03) out.shift();
     return out;
   }
 }
@@ -282,17 +298,15 @@ class Bocadillo {
     this.ctx = this.canvas.getContext('2d');
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter;
-    this.mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, depthTest: true, toneMapped: false, opacity: 0 });
+    this.mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 });
     this.sprite = new THREE.Sprite(this.mat);
     this.sprite.center.set(.5, 0); this.sprite.renderOrder = 30; this.sprite.visible = false;
     this.sprite.userData.tripulacion = true;
-    this.estado = 'oculto'; this.t = 0; this.visible = true;
+    this.estado = 'oculto'; this.t = 0; this.visible = true; this.altoPanel = .6;
     this.setModo(modo);
   }
   setModo(modo) {
-    this.modo = modo;
-    this.mat.sizeAttenuation = modo !== 'pantalla'; this.mat.needsUpdate = true;
-    this.base = modo === 'pantalla' ? .16 : 1.15;   // ancho en metros (mundo) o fracción de la pantalla (pantalla)
+    this.modo = modo; this.base = 1.15;   // ancho en metros si nadie da otro (ver medirBocadillo)
   }
   // texto con *acciones* en cursiva → palabras con estilo
   mostrar(texto, { compacto = false, duracion = null } = {}) {
@@ -336,12 +350,13 @@ class Bocadillo {
     const bw = Math.min(Wc - 8 * k, Math.max(this.compacto ? 90 * k : 220 * k, anchoMax + pad * 2));
     const bh = cab + n * lh + pad * 2 - (this.compacto ? 6 * k : 0);
     const x = (Wc - bw) / 2, y = Hc - cola - bh - 2 * k;
+    this.altoPanel = (Hc - y) / Hc;   // parte del sprite que ocupa el dibujo (nace abajo)
     // panel
     ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 16 * k);
     ctx.moveTo(Wc / 2 - 12 * k, y + bh); ctx.lineTo(Wc / 2, y + bh + cola); ctx.lineTo(Wc / 2 + 12 * k, y + bh);
-    ctx.fillStyle = 'rgba(13, 9, 30, 0.88)'; ctx.fill();
+    ctx.fillStyle = 'rgba(13, 9, 30, 0.95)'; ctx.fill();
     ctx.strokeStyle = this.color; ctx.globalAlpha = .9; ctx.lineWidth = 2.5 * k; ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(13, 9, 30, 0.88)'; ctx.fillRect(Wc / 2 - 10.5 * k, y + bh - 3 * k, 21 * k, 4 * k);   // tapa la línea del borde donde nace la cola
+    ctx.fillStyle = 'rgba(13, 9, 30, 0.95)'; ctx.fillRect(Wc / 2 - 10.5 * k, y + bh - 3 * k, 21 * k, 4 * k);   // tapa la línea del borde donde nace la cola
     // cabecera
     let cy = y + pad;
     if (!this.compacto) {
@@ -366,7 +381,7 @@ class Bocadillo {
     }
     this.tex.needsUpdate = true;
   }
-  update(dt) {
+  update(dt, ancho = 0) {
     if (this.estado === 'oculto') return;
     this.t += dt;
     let op = 1, esc = 1;
@@ -378,9 +393,9 @@ class Bocadillo {
     else if (this.estado === 'saliendo') { op = 1 - this.t / .35; if (op <= 0) { this.estado = 'oculto'; this.sprite.visible = false; return; } }
     this.dibujar();
     this.mat.opacity = op * this.op;
-    const w = this.base * esc; this.sprite.scale.set(w, w * this.Hc / this.Wc, 1);
+    const w = (ancho || this.base) * esc; this.sprite.scale.set(w, w * this.Hc / this.Wc, 1);
   }
-  op = 1;
+  op = 0;
   dispose() { this.tex.dispose(); this.mat.dispose(); this.sprite.removeFromParent(); }
 }
 
@@ -451,7 +466,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   };
   const D = o.dialogos || {}, PAREJAS = o.parejas || [];
   const nav = new Navegacion(layout, { grid: o.grid, tile: o.tile, colliders: o.colliders });
-  const raiz = new THREE.Group(); raiz.name = 'tripulacion'; raiz.userData.module = true; scene.add(raiz);
+  const raiz = new THREE.Group(); raiz.name = 'tripulacion'; raiz.userData.module = raiz.userData.movil = true; scene.add(raiz);
   const geoSombra = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const matSombra = new THREE.MeshBasicMaterial({ map: sombraCompartida(), transparent: true, depthWrite: false, toneMapped: false });
   let voces = o.audio?.context ? new Voces(o.audio) : null;
@@ -465,7 +480,14 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   // puntos de interés validados contra el plano
   const puntos = [];
   // un sitio elevado solo vale si hay un mueble debajo (si no se pasan colliders, se da por bueno)
-  const tieneSoporte = p => !(o.colliders?.length > 0) || o.colliders.some(c => c && !c.tripulacion && p.x >= Math.min(c[0], c[2]) - .06 && p.x <= Math.max(c[0], c[2]) + .06 && p.z >= Math.min(c[1], c[3]) - .06 && p.z <= Math.max(c[1], c[3]) + .06);
+  const hayMueble = p => !(o.colliders?.length > 0) || o.colliders.some(c => c && !c.tripulacion && p.x >= Math.min(c[0], c[2]) - .06 && p.x <= Math.max(c[0], c[2]) + .06 && p.z >= Math.min(c[1], c[3]) - .06 && p.z <= Math.max(c[1], c[3]) + .06);
+  // y si la escena se puede medir (o.medirApoyo), se tumba a la altura del mueble que haya de verdad: otros módulos los cambian
+  const tieneSoporte = p => {
+    if (!hayMueble(p)) return false;
+    const y = o.medirApoyo?.(p.x, p.z); if (y === undefined) return true;
+    if (!(y > .2 && y < 1.4)) return false;
+    p.y = y; return true;
+  };
   const resolver = (s, v) => Array.isArray(v) && v.length === 4 && typeof v[0] === 'string' ? [s[v[0]] + v[1], s[v[2]] + v[3]] : v;
   for (const p0 of o.puntos) {
     const p = { ...p0, ocupadoPor: null };
@@ -475,8 +497,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     if (s) { if (p.desde) p.desde = resolver(s, p.desde); if (p.mira) p.mira = resolver(s, p.mira); }
     if (p.y > 0 && p.desde) {
       const ap = nav.masCercano(p.desde[0], p.desde[1], .3, .7);
-      if (!ap) continue;
-      p.ax = ap.x; p.az = ap.z; p.soporte = tieneSoporte(p); puntos.push(p);
+      p.ax = ap ? ap.x : p.desde[0]; p.az = ap ? ap.z : p.desde[1]; p.soporte = !!ap && tieneSoporte(p); puntos.push(p);
       continue;
     }
     const q = nav.masCercano(p.x, p.z, .32, .9);
@@ -487,8 +508,8 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   const agentes = [];
   let reloj = 0, ultimaPareja = -100;
   const parejaHecha = new Map();
-  const jug = { x: 0, z: 0, y: 1.6, yaw: 0, v: 0, hay: false, sala: null, px: null, pz: null };
-  const obs = { x: 0, z: 0, hay: false };
+  const jug = { x: 0, z: 0, y: 1.6, yaw: 0, v: 0, hay: false, ocupado: false, px: null, pz: null };
+  const obs = { x: 0, y: 1.6, z: 0, hay: false, dentro: false, cam: null, cx: 0, cz: 0, pitch: 0, escala: 1 };   // quien mira (la cámara)
   const tmp = new THREE.Vector3();
 
   function crearAgente(def) {
@@ -512,9 +533,9 @@ export function crearTripulacion(scene, layout, opciones = {}) {
       sala: null, previo: null, atiende: null, pareja: null, salto: null, girarA: null,
       ultimoEncuentro: -100, ultimoCerca: -100, ultimaCarrera: -100, ultimoZzz: -100, tSoliloquio: azar(18, 40),
       bloqueo: 0, refPos: { x: 0, z: 0, t: 0 }, bolsas: {}, iConv: 0, caricias: 0, encontrado: false, losT: 0, los: false, d: 99,
-      hablaHasta: 0, siguienteCharla: 0, fallos: 0,
+      hablaHasta: 0, siguienteCharla: 0, fallos: 0, tReplan: -100, ultimaCharla: -100, visto: true, tVisto: 0, dtOculto: 0,
     };
-    a.interaccion = { x: 0, z: 0, r: def.id === 'gato' ? 1.5 : 1.7, label: `${def.verbo || 'Hablar con'} ${def.nombre}`, module: true, tripulante: def.id, run: () => hablar(def.id) };
+    a.interaccion = { x: 0, z: 0, r: RADIO_USO[def.modelo] || RADIO_USO.resto, label: `${def.verbo || 'Hablar con'} ${def.nombre}`, module: true, tripulante: def.id, run: () => hablar(def.id) };
     return a;
   }
 
@@ -535,7 +556,39 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     return lista[bolsa.pop()];
   }
   function fraseSala(a) { const l = a.D.salas?.[a.sala]; return l?.length && Math.random() < .45 ? elegir(l) : null; }
-  function visibleParaObs(a) { return !obs.hay || Math.hypot(obs.x - a.x, obs.z - a.z) < o.radioBocadillos; }
+  function visibleParaObs(a) { return !obs.hay || enPlano() || (a.visto && Math.hypot(obs.x - a.x, obs.z - a.z) < o.radioBocadillos); }
+  const enPlano = () => o.bocadillos === 'pantalla';   // vista de plano: todos a la vista, bocadillos de tamaño fijo en pantalla
+  // ¿Lo ve el observador? Tras los muros no se dibuja ni se anima: solo sigue con su camino. Desde fuera de la nave se ven todos.
+  function comprobarVista(a) {
+    if (!obs.dentro) { a.visto = true; return; }
+    if (o.salaVisible && !o.salaVisible(a.sala)) { a.visto = false; return; }   // tras una puerta cerrada
+    const dx = a.x - obs.x, dz = a.z - obs.z, d = Math.hypot(dx, dz), lx = -dz / (d || 1) * .7, lz = dx / (d || 1) * .7;
+    if (d < 2.5 || nav.vista(obs.x, obs.z, a.x, a.z) || nav.vista(obs.x, obs.z, a.x + lx, a.z + lz) || nav.vista(obs.x, obs.z, a.x - lx, a.z - lz)) a.tVisto = reloj;
+    a.visto = reloj - a.tVisto < .4;
+  }
+  // Tamaño y altura del bocadillo para que se lea: de cerca ocupa siempre lo mismo en pantalla (≈290 px, más si la nave
+  // baja la resolución), de lejos mengua a medias, y se recoloca para no salirse por arriba ni quedar bajo el aviso de la E.
+  const medida = { y: 0, ancho: 0 };
+  function medirBocadillo(a) {
+    const alto = a.modelo.altura || 1, techo = a.y + (a.modo === 'descanso' && alto < .7 ? alto * .8 : alto), cam = obs.cam;
+    const d = obs.hay ? Math.max(.5, Math.hypot(a.x - obs.x, a.z - obs.z)) : 2.6;
+    if (!cam) { medida.y = Math.max(techo + .2, a.y + (alto < .7 ? .95 : 0)); medida.ancho = 1.15 * sujetar(d / 2.6, .62, 1.25); return medida; }
+    const t = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1), hp = globalThis.innerHeight || 720;
+    const px = Math.min(290 / sujetar(obs.escala, .66, 1), hp * cam.aspect * .6);
+    if (enPlano()) {
+      const d3 = Math.hypot(a.x - obs.cx, techo - obs.y, a.z - obs.cz);
+      medida.ancho = px * .9 * (a.boc.compacto ? .8 : 1) * 2 * t * d3 / hp; medida.y = techo + .1 + medida.ancho * .03;
+      return medida;
+    }
+    const dEf = d < 2.6 ? d : 2.6 + (d - 2.6) * .5;
+    const ancho = sujetar(px * 2 * t * dEf / hp, .5, 2.4) * (a.boc.compacto ? .8 : 1), h = ancho * .5 * a.boc.altoPanel;
+    const abajo = obs.pitch - Math.atan(t * .62), arriba = obs.pitch + Math.atan(t * .94);
+    let y = techo + .08 + ancho * .05;
+    if (abajo > -1.4) y = Math.max(y, Math.min(obs.y + d * Math.tan(abajo), techo + 1));
+    if (arriba < 1.4) y = Math.min(y, Math.max(obs.y + d * Math.tan(arriba) - h, techo));
+    medida.y = y; medida.ancho = ancho;
+    return medida;
+  }
   function decir(a, texto, op = {}) {
     if (!texto) return 0;
     a.boc.visible = visibleParaObs(a);
@@ -545,7 +598,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     if (!op.compacto && a.boc.visible) {
       try { o.onHablar?.({ id: a.id, nombre: a.nombre, rol: a.def.rol, color: a.color }, texto); } catch {}
       if (voces) {
-        const d = jug.hay ? Math.hypot(jug.x - a.x, jug.z - a.z) : obs.hay ? Math.hypot(obs.x - a.x, obs.z - a.z) : 6;
+        const d = jug.hay ? Math.hypot(jug.x - a.x, jug.z - a.z) : obs.hay && !(enPlano() && obs.x === obs.cx) ? Math.hypot(obs.x - a.x, obs.z - a.z) : 6;
         const ang = jug.hay ? Math.atan2(a.x - jug.x, a.z - jug.z) : 0;
         // yaw de la nave: 0 mira a −Z; derecha = (cos yaw, −sin yaw)
         const pan = jug.hay ? Math.sin(difAng(Math.atan2(-Math.sin(jug.yaw), -Math.cos(jug.yaw)), ang)) * .8 : 0;
@@ -560,6 +613,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   function irA(a, x, z, objetivo, { correr = false } = {}) {
     const ruta = nav.buscar(a.x, a.z, x, z, a.radio);
     if (!ruta || !ruta.length) return false;
+    if (a.objetivo?.punto !== objetivo?.punto) liberarPunto(a);
     a.ruta = ruta; a.iRuta = 0; a.objetivo = objetivo; a.correr = correr;
     a.modo = 'ir'; a.bloqueo = 0; a.refPos = { x: a.x, z: a.z, t: reloj };
     if (objetivo?.punto) objetivo.punto.ocupadoPor = a.id;
@@ -567,13 +621,13 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     return true;
   }
   function elegirSala(a) {
-    const pares = Object.entries(a.def.salas || {}).filter(([id]) => nav.sala(id));
+    const pares = Object.entries(a.def.salas || {}).filter(([id]) => nav.sala(id)).map(([id, p]) => [id, id === a.sala ? p * 1.8 : p]);
     return elegirPeso(pares.length ? pares : nav.salas.map(s => [s.id, 1]));
   }
   function elegirPunto(a, tipo) {
     const lista = puntos.filter(p => p.tipo === tipo && (!(p.y > 0) || p.soporte) && (!p.para || p.para.includes(a.id) || p.para.includes(a.def.modelo)) && (!p.ocupadoPor || p.ocupadoPor === a.id) && p !== a.ultimoPunto);
     if (!lista.length) return null;
-    return elegirPeso(lista.map(p => [p, (p.peso || 1) * (a.def.salas?.[p.sala] ? 1 + a.def.salas[p.sala] * .3 : .6)]));
+    return elegirPeso(lista.map(p => [p, (p.peso || 1) * (a.def.salas?.[p.sala] ? 1 + a.def.salas[p.sala] * .3 : .6) * (p.sala === a.sala ? 2.2 : 1)]));
   }
 
   function pensar(a) {
@@ -587,7 +641,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     }
     if (accion === 'barrer') {
       const sala = elegirSala(a), q = nav.puntoAleatorio(sala, a.radio);
-      if (q && irA(a, q.x, q.z, { tipo: 'barrer', sala, quedan: Math.floor(azar(3, 6)) })) return;
+      if (q && irA(a, q.x, q.z, { tipo: 'barrer', sala, quedan: Math.floor(azar(6, 12)) })) return;
     }
     if (accion === 'quieto') { estado(a, 'reposo'); a.modo = 'quieto'; a.tModo = azar(2.5, 6); return; }
     const sala = elegirSala(a), q = nav.puntoAleatorio(sala, a.radio);
@@ -597,9 +651,10 @@ export function crearTripulacion(scene, layout, opciones = {}) {
 
   function llegar(a) {
     const ob = a.objetivo; a.ruta = null; a.vel = 0;
+    if (a.modo === 'seguir') return;
     if (!ob) { pensar(a); return; }
     if (ob.tipo === 'barrer') {
-      estado(a, 'actividad', 'barrer'); a.modo = 'actividad'; a.tModo = azar(1.6, 3.4);
+      estado(a, 'actividad', 'barrer'); a.modo = 'actividad'; a.tModo = azar(1.2, 3);
       return;
     }
     if (ob.tipo === 'paseo') { estado(a, 'reposo'); a.modo = 'quieto'; a.tModo = azar(2, 5); a.objetivo = null; return; }
@@ -612,7 +667,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     const ob = a.objetivo, p = ob?.punto;
     a.ultimoPunto = p;
     if (ob?.tipo === 'descanso') { estado(a, 'descanso'); a.modo = 'descanso'; a.tModo = a.id === 'gato' ? azar(45, 110) : azar(20, 45); }
-    else { estado(a, 'actividad', ob?.variante); a.modo = 'actividad'; a.tModo = azar(9, 22); }
+    else { estado(a, 'actividad', ob?.variante); a.modo = 'actividad'; a.tModo = azar(12, 28); }
   }
   // saltos del gato a sitios elevados
   function subir(a, p) {
@@ -633,13 +688,26 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     estado(a, 'reposo');
   }
 
+  // el gato, si le has hecho caso, te acompaña un rato (y corre si te alejas)
+  function seguir(a) {
+    if (a.percha) { a.previo = null; a.atiende = null; bajar(a, () => seguir(a)); return; }
+    liberarPunto(a); a.previo = null; a.atiende = null; a.objetivo = null; a.ruta = null;
+    a.modo = 'seguir'; a.tModo = azar(28, 50); a.tRuta = 0; a.vel = 0; a.bloqueo = 0;
+    decir(a, frase(a, 'seguir'));
+  }
+  function replanificar(a) {
+    if (a.modo === 'seguir') { a.ruta = null; a.tRuta = .15; return; }
+    const fin = a.ruta?.[a.ruta.length - 1];
+    if (!fin || !irA(a, fin.x, fin.z, a.objetivo, { correr: a.correr })) pensar(a);
+  }
+
   /* ---------- encuentros con el jugador ---------- */
   function guardarContexto(a) {
     if (a.previo) return;
     a.previo = { modo: a.modo, objetivo: a.objetivo, estado: a.estado, variante: a.variante, tModo: a.tModo };
   }
   function reanudar(a) {
-    const p = a.previo; a.previo = null; a.atiende = null; a.boc.op = 1;
+    const p = a.previo; a.previo = null; a.atiende = null;
     if (!p) { pensar(a); return; }
     if (p.modo === 'ir' && p.objetivo) {
       const ob = p.objetivo, pt = ob.punto;
@@ -672,11 +740,12 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   }
   function terminarAtencion(a) {
     if (a.atiende?.hablado && Math.random() < .7) decir(a, frase(a, 'despedida'));
-    a.ultimoEncuentro = reloj;
+    a.ultimoEncuentro = reloj; a.quiereSeguir = false;
     reanudar(a);
   }
   function hablar(id) {
     const a = agentes.find(x => x.id === id); if (!a || a.modo === 'saltar') return;
+    a.ultimaCharla = reloj;
     emitir('crew', { id: a.id, name: a.nombre });
     if (a.id === 'gato' || a.def.modelo === 'gato') emitir('cat', { room: a.sala, accion: 'acariciar' });
     const dormido = a.modo === 'descanso';
@@ -684,6 +753,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     a.atiende.hablado = true; a.atiende.fuera = 0; a.siguienteCharla = reloj + azar(12, 16);
     if (a.def.modelo === 'gato' && (dormido || a.caricias++ % 2 === 0) && a.D.caricia?.length) {
       gesto(a, 'alegria'); decir(a, frase(a, 'caricia'));
+      a.quiereSeguir = !!a.D.seguir?.length && (a.previo?.modo === 'seguir' || Math.random() < .7);
     } else {
       const lista = a.D.conversacion || [];
       const t = lista.length ? lista[a.iConv++ % lista.length] : frase(a, 'charla');
@@ -698,12 +768,12 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     for (const a of [par.a, par.b]) if (a.modo === 'pareja') { a.pareja = null; reanudar(a); }
   }
   function intentarParejas() {
-    if (reloj - ultimaPareja < 35 || !PAREJAS.length) return;
+    if (reloj - ultimaPareja < 35 || !PAREJAS.length || jug.ocupado) return;
     const libres = agentes.filter(a => ['ir', 'quieto', 'actividad'].includes(a.modo) && !a.percha);
     for (let i = 0; i < libres.length; i++) for (let j = i + 1; j < libres.length; j++) {
       const a = libres[i], b = libres[j];
       if (Math.hypot(a.x - b.x, a.z - b.z) > 1.9 || !nav.vista(a.x, a.z, b.x, b.z)) continue;
-      if (obs.hay && Math.hypot(obs.x - a.x, obs.z - a.z) > 12) continue;
+      if (obs.hay && !enPlano() && Math.hypot(obs.x - a.x, obs.z - a.z) > 12) continue;
       const opciones = PAREJAS.filter(p => (p.a === a.id && p.b === b.id) || (p.a === b.id && p.b === a.id));
       if (!opciones.length || Math.random() < .4) continue;
       const clave = [a.id, b.id].sort().join('+'), hechas = parejaHecha.get(clave) || { t: -999, usados: [] };
@@ -731,24 +801,26 @@ export function crearTripulacion(scene, layout, opciones = {}) {
 
   /* ---------- movimiento ---------- */
   function obstaculoDelante(a, fx, fz) {
-    let factor = 1, lado = 0, quien = null;
+    let factor = 1, lado = -1, quien = null, rumbo = 0, dist = 1, suma = 0;
     const mirar = (ox, oz, or, ref) => {
       const rx = ox - a.x, rz = oz - a.z, along = rx * fx + rz * fz;
       if (along <= 0) return;
       const lat = rx * fz - rz * fx, rs = a.radio + or;
       if (Math.abs(lat) > rs + .05 || along > rs + .45 + a.vel * .7) return;
       const f = sujetar((along - rs) / .45, 0, 1);
-      if (f < factor) { factor = f; lado = lat > 0 ? -1 : 1; quien = ref; }
+      // casi de frente, cada uno se aparta a su derecha: así no hacen los dos el mismo quiebro
+      if (f < factor) { factor = f; lado = lat < -.12 ? 1 : -1; quien = ref; rumbo = Math.atan2(rx, rz); dist = Math.hypot(rx, rz); suma = rs; }
     };
     if (jug.hay) mirar(jug.x, jug.z, .32, 'jugador');
     for (const b of agentes) if (b !== a && Math.abs(b.y - a.y) < .5) mirar(b.x, b.z, b.radio, b);
-    return { factor, lado, quien };
+    return { factor, lado, quien, rumbo, dist, suma };
   }
   function moverPorRuta(a, dt) {
     const p = a.ruta[a.iRuta];
     const ultimo = a.iRuta === a.ruta.length - 1;
     const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz);
-    if (d < (ultimo ? .1 : .3)) {
+    // recorta la esquina solo si desde aquí ya se ve libre el tramo siguiente; si no, en las puertas se quedaba contra la jamba
+    if (d < .1 || (!ultimo && d < .35 && nav.tramoLibre(a.x, a.z, a.ruta[a.iRuta + 1].x, a.ruta[a.iRuta + 1].z, a.radio * .9))) {
       a.iRuta++;
       if (a.iRuta >= a.ruta.length) { a.vel = 0; llegar(a); return; }
       return;
@@ -756,30 +828,42 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     const deseado = Math.atan2(dx, dz), err = difAng(a.yaw, deseado);
     const giro = a.def.modelo === 'pulcro' ? 5 : a.def.modelo === 'gato' ? 5.5 : 3.6;
     a.yaw += sujetar(err, -giro * dt, giro * dt);
-    const vmax = a.correr ? a.vCorrer : a.vAndar;
+    const barre = a.objetivo?.tipo === 'barrer' && a.sala === a.objetivo.sala;   // Pulcro barre también mientras avanza
+    if (barre && a.modo === 'ir') estado(a, 'actividad', 'barrer');
+    const vmax = a.correr ? a.vCorrer * (a.modo === 'seguir' ? sujetar(a.d / 3, 1, 1.45) : 1) : a.vAndar * (barre ? .6 : 1);
     let vObj = Math.abs(err) > 1.1 ? 0 : vmax * Math.cos(Math.min(Math.abs(err), 1.1)) * (ultimo ? sujetar(d / .6, .25, 1) : 1);
     const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
     const obst = obstaculoDelante(a, fx, fz);
     if (obst.factor < 1) {
       vObj *= obst.factor;
       if (obst.factor < .25) a.bloqueo += dt; else a.bloqueo = Math.max(0, a.bloqueo - dt);
-      // tras un momento esperando, rodea el obstáculo por un lado
-      if (a.bloqueo > (obst.quien === 'jugador' ? 1.4 : .7) && !a.desvio) {
-        const ang = a.yaw + obst.lado * 1.05, px = a.x + Math.sin(ang) * .75, pz = a.z + Math.cos(ang) * .75;
-        if (nav.tramoLibre(a.x, a.z, px, pz, a.radio * .9)) { a.ruta.splice(a.iRuta, 0, { x: px, z: pz }); a.desvio = true; a.bloqueo = 0; }
+      // tras un momento esperando, rodea el obstáculo: sale por el ángulo que justo lo libra (90° si ya están pegados)
+      if (a.bloqueo > (obst.quien === 'jugador' ? 1.2 : .45 + a.turno * .2) && !a.desvio) {
+        const abre = Math.asin(sujetar((obst.suma + .1) / Math.max(obst.dist, .05), 0, 1)) + .14, L = Math.max(.7, obst.suma + .2);
+        for (const lado of [obst.lado, -obst.lado]) {
+          const ang = obst.rumbo + lado * abre, px = a.x + Math.sin(ang) * L, pz = a.z + Math.cos(ang) * L;
+          if (nav.tramoLibre(a.x, a.z, px, pz, a.radio * .9)) { a.ruta.splice(a.iRuta, 0, { x: px, z: pz }); a.desvio = true; a.bloqueo = 0; break; }
+        }
       }
-      if (a.bloqueo > 3.5) { a.bloqueo = 0; a.desvio = false; const ob = a.objetivo; const fin = a.ruta[a.ruta.length - 1]; if (!irA(a, fin.x, fin.z, ob, { correr: a.correr })) pensar(a); }
-      if (obst.quien === 'jugador' && a.bloqueo > 1 && reloj - a.ultimoCerca > 25 && jug.hay && visibleParaObs(a)) { a.ultimoCerca = reloj; decir(a, frase(a, 'cerca')); }
+      // alguien ocupa justo el sitio al que iba: se da por llegado o cambia de idea
+      if (a.bloqueo > 1.6 && ultimo && d < 1.2) { a.bloqueo = 0; a.desvio = false; if (a.objetivo?.punto) { liberarPunto(a); pensar(a); } else llegar(a); return; }
+      if (a.bloqueo > 3.5) { a.bloqueo = 0; a.desvio = false; replanificar(a); if (!a.ruta) return; }
+      if (obst.quien === 'jugador' && a.modo === 'ir' && a.bloqueo > 1 && reloj - a.ultimoCerca > 25 && jug.hay && visibleParaObs(a)) { a.ultimoCerca = reloj; decir(a, frase(a, 'cerca')); }
     } else { a.bloqueo = 0; a.desvio = false; }
     a.vel += (vObj - a.vel) * Math.min(1, dt * 5);
-    const nx = a.x + fx * a.vel * dt, nz = a.z + fz * a.vel * dt;
-    if (nav.libreEn(nx, nz, a.radio * .55) || !nav.libreEn(a.x, a.z, a.radio * .55)) { a.x = nx; a.z = nz; }
-    else { a.vel = 0; const fin = a.ruta[a.ruta.length - 1]; if (!irA(a, fin.x, fin.z, a.objetivo, { correr: a.correr })) pensar(a); }
+    const nx = a.x + fx * a.vel * dt, nz = a.z + fz * a.vel * dt, rm = a.radio * .55;
+    if (nav.libreEn(nx, nz, rm) || !nav.libreEn(a.x, a.z, rm)) { a.x = nx; a.z = nz; }
+    else if (nav.libreEn(nx, a.z, rm)) a.x = nx;   // desliza a lo largo del muro
+    else if (nav.libreEn(a.x, nz, rm)) a.z = nz;
+    else {
+      a.vel = 0;
+      if (reloj - a.tReplan > .8) { a.tReplan = reloj; replanificar(a); }
+    }
     // atascado: sin avanzar en 4 s → nueva ruta u otro plan
     if (reloj - a.refPos.t > 4) {
       if (Math.hypot(a.x - a.refPos.x, a.z - a.refPos.z) < .25 && a.modo === 'ir') {
         a.fallos++; liberarPunto(a);
-        if (a.fallos > 2) { a.fallos = 0; pensar(a); } else { const fin = a.ruta?.[a.ruta.length - 1]; if (!fin || !irA(a, fin.x, fin.z, a.objetivo, { correr: a.correr })) pensar(a); }
+        if (a.fallos > 2) { a.fallos = 0; const q = nav.masCercano(a.x, a.z, a.radio, 1); if (q) { a.x = q.x; a.z = q.z; } pensar(a); } else replanificar(a);
       } else a.fallos = 0;
       a.refPos = { x: a.x, z: a.z, t: reloj };
     }
@@ -797,7 +881,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     if (a.losT <= 0) { a.losT = .25; a.los = jug.hay && a.d < 8 && nav.vista(a.x, a.z, jug.x, jug.z); }
   }
   function reaccionar(a) {
-    if (!jug.hay || a.modo === 'saltar') return;
+    if (!jug.hay || jug.ocupado || a.modo === 'saltar' || a.modo === 'seguir') return;
     const R = a.def.reaccion || 2.6;
     // pasa corriendo cerca
     if (jug.v > 4.6 && a.d < 3.2 && a.los && reloj - a.ultimaCarrera > 20) {
@@ -849,7 +933,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
         a.tModo -= dt;
         if (a.tModo <= 0) {
           if (a.objetivo?.tipo === 'barrer' && --a.objetivo.quedan > 0) {
-            const q = nav.puntoAleatorio(a.objetivo.sala, a.radio);
+            const q = nav.puntoCerca(a.objetivo.sala, a.x, a.z, a.radio);
             if (q && irA(a, q.x, q.z, a.objetivo)) break;
           }
           liberarPunto(a); a.objetivo = null;
@@ -871,6 +955,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
         tmp.set(jug.x, jug.y, jug.z); a.modelo.mirar(tmp);
         const objetivo = Math.atan2(jug.x - a.x, jug.z - a.z), err = Math.abs(difAng(a.yaw, objetivo));
         if (err > .9 || a.girando) { a.girando = girarHacia(a, objetivo, dt, 2.6) > .15; estado(a, a.girando && !a.percha ? 'andar' : 'reposo'); }
+        if (a.quiereSeguir && jug.hay && a.d > 2.4 && a.los) { a.quiereSeguir = false; seguir(a); break; }
         if (!jug.hay || a.d > 4.6 || !a.los) at.fuera += dt; else at.fuera = 0;
         if (at.fuera > 1.2) { terminarAtencion(a); break; }
         if (a.d < .85 && reloj - a.ultimoCerca > 16) {
@@ -878,16 +963,36 @@ export function crearTripulacion(scene, layout, opciones = {}) {
           gesto(a, a.def.modelo === 'gato' ? 'alegria' : a.def.modelo === 'vega' || a.def.modelo === 'ada' ? 'susto' : 'duda');
           decir(a, frase(a, 'cerca')); a.siguienteCharla = reloj + azar(8, 12);
         }
-        if (reloj > a.siguienteCharla && at.frases < 3 && !a.boc.activo) {
+        if (reloj > a.siguienteCharla && at.frases < 3 && !a.boc.activo && !jug.ocupado) {
           at.frases++; a.siguienteCharla = reloj + azar(9, 14);
           decir(a, fraseSala(a) || frase(a, 'charla'));
+        }
+        break;
+      }
+      case 'seguir': {
+        a.tModo -= dt; a.tRuta -= dt;
+        if (!jug.hay || a.tModo <= 0 || a.d > 16) {
+          a.ultimoEncuentro = reloj; a.ruta = null; a.modo = 'pensar';
+          if (jug.hay && a.d < 5) decir(a, frase(a, 'seguirFin'));
+          pensar(a); break;
+        }
+        const lejos = a.d > (a.ruta ? 1.3 : 1.9);   // con margen: no arranca por un paso corto
+        if (lejos && a.tRuta <= 0) {
+          a.tRuta = .45; const q = nav.buscar(a.x, a.z, jug.x, jug.z, a.radio);
+          if (q?.length) { a.ruta = q; a.iRuta = 0; a.desvio = false; a.correr = a.d > 3 || jug.v > 1.6; }
+        } else if (!lejos) a.ruta = null;
+        if (a.ruta) { estado(a, a.correr ? 'correr' : 'andar'); moverPorRuta(a, dt); a.modelo.mirar(null); }
+        else {
+          a.vel = 0; tmp.set(jug.x, jug.y, jug.z); a.modelo.mirar(tmp);
+          const rumbo = Math.atan2(jug.x - a.x, jug.z - a.z), err = Math.abs(difAng(a.yaw, rumbo));
+          if (err > .9 || a.girando) { a.girando = girarHacia(a, rumbo, dt, 2.6) > .15; estado(a, a.girando ? 'andar' : 'reposo'); } else estado(a, 'reposo');
         }
         break;
       }
       case 'pareja': break;
     }
     if (a.modo === 'pareja' && a.girarA != null) girarHacia(a, a.girarA, dt, 2.6);
-    if (a.modo !== 'atender' && a.modo !== 'pareja') a.modelo.mirar(null);
+    if (a.modo !== 'atender' && a.modo !== 'pareja' && a.modo !== 'seguir') a.modelo.mirar(null);
 
     // separación suave entre tripulantes que se solapan
     for (const b of agentes) {
@@ -895,13 +1000,17 @@ export function crearTripulacion(scene, layout, opciones = {}) {
       const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), m = a.radio + b.radio;
       if (d > 0 && d < m) { const k = (m - d) * .5 * Math.min(1, dt * 6) / d, nx = a.x + dx * k, nz = a.z + dz * k; if (nav.libreEn(nx, nz, a.radio * .5)) { a.x = nx; a.z = nz; } }
     }
+    if (jug.hay && !a.percha && a.modo !== 'saltar' && a.sombra) {
+      const m = a.radio + .28;
+      if (a.d > .01 && a.d < m) { const k = (m - a.d) * Math.min(1, dt * 9) / a.d, nx = a.x + (a.x - jug.x) * k, nz = a.z + (a.z - jug.z) * k; if (nav.libreEn(nx, nz, a.radio * .5)) { a.x = nx; a.z = nz; } }
+    }
     // soliloquios y onomatopeyas mientras alguien mira
-    if (!a.boc.activo && a.modo !== 'atender' && a.modo !== 'pareja' && (!obs.hay || Math.hypot(obs.x - a.x, obs.z - a.z) < 9)) {
+    if (!a.boc.activo && !jug.ocupado && a.modo !== 'atender' && a.modo !== 'pareja' && (!obs.hay || enPlano() || Math.hypot(obs.x - a.x, obs.z - a.z) < 9)) {
       a.tSoliloquio -= dt;
       if (a.tSoliloquio <= 0) {
         a.tSoliloquio = azar(28, 60);
         if (a.modo === 'descanso') { if (a.def.modelo === 'gato') decir(a, 'Zzz…', { compacto: true, duracion: 2.6 }); }
-        else if (a.modo === 'actividad' && a.variante === 'barrer' && Math.random() < .5) decir(a, '♪ ♫', { compacto: true, duracion: 2.2 });
+        else if (a.estado === 'actividad' && a.variante === 'barrer' && Math.random() < .5) decir(a, '♪ ♫', { compacto: true, duracion: 2.2 });
         else if (a.modo === 'actividad' && a.variante === 'reparar' && Math.random() < .5) decir(a, '*clonc, clonc*', { compacto: true, duracion: 2.2 });
         else decir(a, fraseSala(a) || frase(a, 'charla'));
       }
@@ -911,22 +1020,38 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     // transformar y animar
     a.modelo.root.position.set(a.x, a.y, a.z);
     a.modelo.root.rotation.y = a.yaw;
-    const girando = a.modo === 'girar' || (a.modo === 'atender' && a.girando);
-    try { a.modelo.update(dt, { t: reloj, velocidad: a.modo === 'saltar' ? a.vCorrer : girando ? Math.max(a.vel, .35) : a.vel, hablando: reloj < a.hablaHasta }); }
-    catch (e) { console.warn('tripulación:', a.id, e); }
+    const girando = a.modo === 'girar' || ((a.modo === 'atender' || a.modo === 'seguir') && a.girando && a.vel < .05);
+    comprobarVista(a);
+    a.modelo.root.visible = a.visto; if (a.sombra) a.sombra.visible = a.visto;
+    a.dtOculto += dt;
+    if (a.visto || a.dtOculto > .2) {   // fuera de la vista basta con un repaso de vez en cuando
+      try { a.modelo.update(a.visto ? Math.min(.1, a.dtOculto) : .1, { t: reloj, velocidad: a.modo === 'saltar' ? a.vCorrer : girando ? Math.max(a.vel, .35) : a.vel, hablando: reloj < a.hablaHasta }); }
+      catch (e) { console.warn('tripulación:', a.id, e); }
+      a.dtOculto = 0;
+    }
     if (a.sombra) {
       const suelo = a.salto ? Math.max(0, Math.min(a.salto.y0, a.salto.y1)) + (a.salto.y1 > a.salto.y0 ? (a.salto.y1 - a.salto.y0) * Math.max(0, Math.min(1, a.salto.t / a.salto.dur)) ** 3 : 0) : a.y;
       a.sombra.position.set(a.x, suelo + .006, a.z);
       a.sombra.material.opacity = 1;
     }
     // bocadillo e interacción
-    const yb = a.y + Math.max((a.modelo.altura || 1) + .22, a.def.modelo === 'gato' ? .95 : 0);
-    a.boc.sprite.position.set(a.x, yb + Math.sin(reloj * 1.3 + a.yaw) * .015, a.z);
-    a.boc.visible = visibleParaObs(a); a.boc.sprite.visible = a.boc.activo && a.boc.visible;
-    a.boc.update(dt);
+    a.boc.visible = visibleParaObs(a);
+    a.boc.op += ((a.boc.visible ? 1 : 0) - a.boc.op) * Math.min(1, dt * 12);
+    a.boc.sprite.visible = a.boc.activo && a.boc.op > .02;
+    if (a.boc.activo) {
+      const m = medirBocadillo(a);
+      a.boc.sprite.position.set(a.x, m.y + Math.sin(reloj * 1.3 + a.x) * .01, a.z);
+      a.boc.update(dt, m.ancho);
+    }
     const it = a.interaccion;
     it.x = a.x; it.z = a.z;
-    it.r = a.modo === 'saltar' ? 0 : a.def.modelo === 'gato' ? 1.5 : 1.7;
+    it.r = a.modo === 'saltar' ? 0 : RADIO_USO[a.def.modelo] || RADIO_USO.resto;
+    // La nave da la E a la interacción más cercana. Si el jugador lo mira de frente, manda él (el gato dormido sobre
+    // la consola no pierde contra el panel de la propia consola); tras hablarle, cede el sitio unos segundos.
+    if (it.r && jug.hay && a.los && a.d < it.r + .5 && reloj - a.ultimaCharla > 12) {
+      const cos = ((a.x - jug.x) * -Math.sin(jug.yaw) + (a.z - jug.z) * -Math.cos(jug.yaw)) / (a.d || 1);
+      if (cos > Math.cos(Math.atan2(a.radio + .12, Math.max(.4, a.d)) + .05)) { it.x = jug.x + (a.x - jug.x) * .06; it.z = jug.z + (a.z - jug.z) * .06; }
+    }
     const dormido = a.modo === 'descanso';
     it.label = a.def.modelo === 'gato' ? `Acariciar a ${a.nombre}${dormido ? ' (está dormido)' : ''}` : `${dormido ? 'Despertar a' : 'Hablar con'} ${a.nombre}`;
   }
@@ -934,8 +1059,8 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   /* ---------- arranque ---------- */
   for (const def of o.reparto) {
     const a = crearAgente(def); if (!a) continue;
-    agentes.push(a);
-    const p = puntos.find(q => q.id === def.inicio);
+    a.turno = agentes.length % 3; agentes.push(a);
+    const p = puntos.find(q => q.id === def.inicio && (!(q.y > 0) || q.soporte));
     if (p) {
       if (p.y > 0) { colocar(a, p.x, p.z, p.y); a.percha = p; a.yaw = p.mira ? Math.atan2(p.mira[0] - p.x, p.mira[1] - p.z) : 0; }
       else colocar(a, p.x, p.z);
@@ -943,7 +1068,7 @@ export function crearTripulacion(scene, layout, opciones = {}) {
       if (p.tipo === 'descanso') { estado(a, 'descanso'); a.modo = 'descanso'; a.tModo = azar(60, 120); }
       else { estado(a, 'actividad', p.variante); a.modo = 'actividad'; a.tModo = azar(6, 16); }
     } else {
-      const sala = nav.sala(def.inicio) ? def.inicio : elegirSala(a);
+      const sala = nav.sala(def.inicio)?.id || puntos.find(q => q.id === def.inicio)?.sala || elegirSala(a);
       const q = nav.puntoAleatorio(sala, a.radio) || nav.puntoAleatorio(nav.salas[0]?.id, a.radio) || { x: 0, z: 0 };
       colocar(a, q.x, q.z); estado(a, 'reposo'); a.modo = 'quieto'; a.tModo = azar(1, 4);
     }
@@ -971,8 +1096,15 @@ export function crearTripulacion(scene, layout, opciones = {}) {
         jug.px = jugador.x; jug.pz = jugador.z;
         jug.x = jugador.x; jug.z = jugador.z; jug.y = jugador.isVector3 ? jugador.y : (y > .5 ? y : 1.6); jug.yaw = jugador.yaw || 0; jug.hay = true;
       } else { jug.hay = false; jug.px = null; jug.v = 0; }
-      const ob = extra.observador === undefined ? (jug.hay ? jug : null) : extra.observador;
-      obs.hay = !!ob; if (ob) { obs.x = ob.x; obs.z = ob.z; }
+      jug.ocupado = !!extra.ocupado;
+      // quien mira: la cámara si se pasa (da también tamaño y altura a los bocadillos), si no el observador, si no el jugador
+      const cam = extra.camara || null; let ob = extra.observador === undefined ? (jug.hay ? jug : null) : extra.observador;
+      obs.cam = cam?.isPerspectiveCamera ? cam : null; obs.escala = extra.escala || 1; obs.pitch = 0;
+      if (cam) {
+        cam.getWorldPosition(tmp); obs.cx = tmp.x; obs.y = tmp.y; obs.cz = tmp.z; if (!extra.observador) { obs.x = tmp.x; obs.z = tmp.z; } else { obs.x = ob.x; obs.z = ob.z; }
+        cam.getWorldDirection(tmp); obs.pitch = Math.asin(sujetar(tmp.y, -1, 1)); ob = obs;
+      } else if (ob) { obs.x = ob.x; obs.z = ob.z; obs.y = ob.y > .5 ? ob.y : 1.6; }
+      obs.hay = !!ob; obs.dentro = obs.hay && !enPlano() && obs.y > -.5 && obs.y < 3.2 && nav.sueloEn(obs.x, obs.z);
       // los muebles de otros módulos llegan tarde: rehacer la rejilla si cambian
       if ((tFirma -= dt) <= 0) { tFirma = 1; const f = firmaColliders(); if (f !== ultimaFirma) { ultimaFirma = f; nav.setColliders(o.colliders); revisarPerchas(); } }
       for (const a of agentes) if (a.pareja) actualizarPareja(a.pareja, dt / 2);
@@ -984,12 +1116,13 @@ export function crearTripulacion(scene, layout, opciones = {}) {
     isNear(x, z, r = 2.4) { return agentes.some(a => Math.hypot(a.x - x, a.z - z) < r); },
     cercano(x, z, r = 2) { let best = null, bd = r; for (const a of agentes) { const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; best = a; } } return best ? api.personajes.find(p => p.id === best.id) : null; },
     estado() { return agentes.map(a => ({ id: a.id, nombre: a.nombre, rol: a.def.rol, sala: a.sala, salaNombre: nav.sala(a.sala)?.name || '', actividad: describir(a), x: a.x, z: a.z })); },
-    setBocadillos(modo) { for (const a of agentes) a.boc.setModo(modo); },
+    bocadillosVisibles() { return agentes.filter(a => a.boc.activo && a.boc.sprite.visible).map(a => a.boc.sprite); },
+    setBocadillos(modo) { o.bocadillos = modo; for (const a of agentes) a.boc.setModo(modo); },
     setPunto,
     puntos,
     setAudio(cfg) { voces?.dispose(); voces = cfg?.context ? new Voces(cfg) : null; },
     setColliders(lista) { o.colliders = lista; ultimaFirma = firmaColliders(); nav.setColliders(lista); },
-    reconstruir() { nav.setColliders(o.colliders); },
+    reconstruir() { nav.setColliders(o.colliders); ultimaFirma = firmaColliders(); revisarPerchas(); },
     llevar(id, x, z) { const a = agentes.find(q => q.id === id); if (!a) return false; if (a.percha) { a.percha = null; a.y = 0; } liberarPunto(a); a.previo = null; return irA(a, x, z, { tipo: 'paseo' }); },
     dispose() {
       for (const a of agentes) { try { a.modelo.dispose(); } catch {} a.boc.dispose(); a.sombra?.removeFromParent(); }
@@ -999,16 +1132,16 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   };
   function revisarPerchas() {
     for (const p of puntos) if (p.y > 0) {
-      p.soporte = tieneSoporte(p);
       const ap = p.desde && nav.masCercano(p.desde[0], p.desde[1], .3, .7); if (ap) { p.ax = ap.x; p.az = ap.z; }
+      p.soporte = !!ap && tieneSoporte(p);
     }
-    for (const a of agentes) if (a.percha && !a.percha.soporte && a.modo !== 'saltar') bajar(a);
+    for (const a of agentes) if (a.percha && a.modo !== 'saltar') { if (a.percha.soporte) a.y = a.percha.y; else bajar(a); }
   }
   function setPunto(id, datos = {}) {
     let p = puntos.find(q => q.id === id);
     if (!p) { p = { id, tipo: 'descanso', ocupadoPor: null }; puntos.push(p); }
     Object.assign(p, datos);
-    if (p.y > 0 && p.desde) { const ap = nav.masCercano(p.desde[0], p.desde[1], .3, .9) || { x: p.desde[0], z: p.desde[1] }; p.ax = ap.x; p.az = ap.z; p.soporte = true; }
+    if (p.y > 0 && p.desde) { const ap = nav.masCercano(p.desde[0], p.desde[1], .3, .9) || { x: p.desde[0], z: p.desde[1] }; p.ax = ap.x; p.az = ap.z; p.soporte = true; const y = o.medirApoyo?.(p.x, p.z); if (y > .2 && y < 1.4) p.y = y; }
     if (datos.mira === undefined && p.y > 0 && p.desde) p.mira = [p.x + (p.desde[0] - p.x) * 3, p.z + (p.desde[1] - p.z) * 3];
     for (const a of agentes) if (a.percha === p && a.modo !== 'saltar') { a.x = p.x; a.z = p.z; a.y = p.y; }
     return p;
@@ -1016,10 +1149,11 @@ export function crearTripulacion(scene, layout, opciones = {}) {
   function describir(a) {
     switch (a.modo) {
       case 'atender': return 'hablando contigo';
+      case 'seguir': return 'siguiéndote';
       case 'pareja': { const otro = a.pareja?.a === a ? a.pareja?.b : a.pareja?.a; return otro ? `charlando con ${otro.nombre}` : 'charlando'; }
       case 'descanso': return a.objetivo?.punto?.texto || TEXTO_DESCANSO[a.def.modelo] || 'descansando';
       case 'actividad': return a.objetivo?.punto?.texto || TEXTO_ACTIVIDAD[a.variante] || 'trabajando';
-      case 'ir': { const s = a.objetivo?.punto?.sala || a.objetivo?.sala; return a.correr ? 'corriendo' : s && s !== a.sala ? `de camino a ${nav.sala(s)?.name || s}` : 'paseando'; }
+      case 'ir': { const s = a.objetivo?.punto?.sala || a.objetivo?.sala; if (a.objetivo?.tipo === 'barrer' && s === a.sala) return TEXTO_ACTIVIDAD.barrer; return a.correr ? 'corriendo' : s && s !== a.sala ? `de camino ${RUMBO_A[s] || 'a ' + (nav.sala(s)?.name || s)}` : 'paseando'; }
       case 'saltar': return 'saltando';
       default: return 'mirando alrededor';
     }

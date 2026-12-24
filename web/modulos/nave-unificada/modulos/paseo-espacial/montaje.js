@@ -1,0 +1,130 @@
+// Montaje del paseo espacial en la nave (contrato de malkevnia-unificada: export default async function montar(M)).
+// 1) Amuebla la sala `esclusa` (trajes, panel de presión, compuerta) con M.registerModule('esclusa', …, { replace: true }).
+// 2) «Ponerse el traje» o la compuerta abren el modo a pantalla completa 'paseo' (M.modos.entrar si existe; si no, a mano).
+// 3) Al volver, el capitán sigue en la esclusa.
+import * as THREE from 'three';
+import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido } from './paseo-espacial.js';
+
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
+
+/** Renderer, escena y cámara propios sobre `canvas` (o uno nuevo dentro de `container`). Devuelve { paseo, start, stop, dispose }. */
+export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, onReturn }) {
+  const q = calidad || (esTactil() ? 'media' : 'alta');
+  const propio = !canvas;
+  const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
+  if (propio) container.appendChild(c);
+  const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: q === 'baja', powerPreference: 'high-performance' });   // en media y alta el suavizado va en el postproceso
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'alta' ? 1.5 : q === 'media' ? 1.25 : 1));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 6000);
+  const ajustar = () => {
+    const w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  };
+  ajustar();
+  // audio compartido de la nave: acepta { context, destination } o la API M.audio (context(), bus())
+  let au;
+  try {
+    if (audio?.context instanceof (window.AudioContext || Object)) au = { context: audio.context, destination: audio.destination };
+    else if (typeof audio?.context === 'function') au = { context: audio.context(), destination: audio.bus?.('efectos') };
+  } catch { au = undefined; }
+  const paseo = init(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, onReturn });
+  const reloj = new THREE.Clock();
+  addEventListener('resize', ajustar);
+  let vivo = true;
+  return {
+    paseo, renderer,
+    start() { reloj.getDelta(); renderer.setAnimationLoop(() => paseo.update(reloj.getDelta())); },
+    stop() { renderer.setAnimationLoop(null); },
+    dispose() {
+      if (!vivo) return; vivo = false;
+      removeEventListener('resize', ajustar);
+      renderer.setAnimationLoop(null);
+      paseo.dispose(); liberarCompartido(renderer);   // corta el horneado del cielo si aún seguía
+      renderer.dispose(); renderer.forceContextLoss();
+      if (propio) c.remove();
+    },
+  };
+}
+
+export default async function montar(M) {
+  const layout = M.layout || window.Malkevnia?.layout || LAYOUT_POR_DEFECTO;
+  const hatch = (layout.hatches || [])[0] || LAYOUT_POR_DEFECTO.hatches[0];
+  const calidad = () => M.calidad?.() || (esTactil() ? 'media' : 'alta');
+  let sala = null, hoja = null, activo = false;
+
+  const handle = await M.registerModule(hatch.room || 'esclusa', {
+    mount(ctx) {
+      sala = buildAirlockRoom(layout, { paredes: false, luces: false, calidad: calidad() });
+      hoja = buildHatchDoor(hatch, { calidad: calidad() });
+      hoja.object.position.z = hatch.z + 0.02;   // en la nave no se ve el grueso del casco: la hoja asoma por dentro de la pared
+      ctx.group.add(sala.object, hoja.object);
+      for (const c of sala.colliders || []) ctx.addCollider(...c);
+      const p = sala.interactPoint || new THREE.Vector3(hatch.x - 2.5, 0, hatch.z - 1.5);
+      ctx.addInteract({ x: p.x, z: p.z, r: 1.6, label: 'Ponerse el traje · paseo espacial', run: entrar });
+      ctx.addInteract({ x: hatch.x, z: hatch.z - 1.2, r: 1.5, label: 'Compuerta exterior · salir al espacio', run: entrar });
+    },
+    update(t, dt) { sala?.update?.(dt, t); },
+    unmount() { sala?.dispose(); hoja?.dispose(); sala = hoja = null; },
+  }, { replace: true });
+
+  // enlace directo (#paseo): la capa avisa al embarcar; si embarcaste antes de que esto cargara, el aviso ya pasó
+  const llevar = () => { const p = puntoDeRegreso(layout); M.teleport?.(p.x, p.z, p.yaw); entrar(); };
+  const alDestino = e => { if (e.detail?.modo === 'paseo') llevar(); };
+  addEventListener('malkevnia:destino', alDestino);
+
+  async function entrar() {
+    if (activo) return; activo = true;
+    try {
+      if (M.modos?.entrar) {
+        // La capa unificada hace el fundido, para la nave, pone el ambiente y nos devuelve a la esclusa.
+        // El botón «⟵ Volver a la nave» y Esc los pone el HUD del traje (regreso por la esclusa).
+        await M.modos.entrar('paseo', {
+          ambiente: 'paseo', lienzo: true, botonSalir: false, salirConEsc: false,
+          crear: ({ canvas, contenedor, salir, calidad: q, audio }) =>
+            crearModo({ container: contenedor, canvas, calidad: q || calidad(), audio: audio || M.audio, layout, onReturn: r => salir(r) }),
+        });
+      } else {
+        await aMano();
+      }
+    } catch (e) {
+      console.error('[paseo]', e);
+      M.showPanel?.('Esclusa', 'Compuerta bloqueada', 'El ciclo de la esclusa no ha respondido. Inténtalo de nuevo en un momento.');
+    } finally { activo = false; }
+  }
+
+  // Sin capa unificada: lo mismo que hacen el universo y el vuelo libre en la nave.
+  async function aMano() {
+    const fade = document.getElementById('fade');
+    const fundido = async v => { if (fade) { fade.style.opacity = v; await esperar(650); } };
+    await fundido(1);
+    if (document.pointerLockElement) document.exitPointerLock();
+    M.suspend?.(); M.movil?.setEnabled?.(false);
+    M.setMode ? M.setMode('paseo', 'esclusa') : dispatchEvent(new CustomEvent('malkevnia:mode', { detail: { mode: 'paseo', id: 'esclusa' } }));
+    M.audio?.ambiente?.('paseo');
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000;overflow:hidden';
+    document.body.appendChild(wrap);
+    let fin; const terminado = new Promise(r => { fin = r; });
+    let modo;
+    try { modo = crearModo({ container: wrap, calidad: calidad(), audio: M.audio, layout, onReturn: r => fin(r) }); modo.start(); }
+    catch (e) { wrap.remove(); restaurar(); await fundido(0); throw e; }
+    await esperar(150); await fundido(0);
+    const r = await terminado;
+    await fundido(1);
+    modo.dispose(); wrap.remove();
+    restaurar();
+    const p = Number.isFinite(r?.x) ? r : puntoDeRegreso(layout);
+    M.teleport?.(p.x, p.z, p.yaw); if (M.player) M.player.pitch = 0;
+    await fundido(0);
+    function restaurar() {
+      M.movil?.setEnabled?.(true);
+      M.setMode ? M.setMode('nave', 'esclusa') : dispatchEvent(new CustomEvent('malkevnia:mode', { detail: { mode: 'nave', id: 'esclusa', prev: 'paseo' } }));
+      M.audio?.ambiente?.('esclusa'); M.resume?.();
+    }
+  }
+
+  if (document.getElementById('start')?.hidden && (/^#?paseo$/i.test(location.hash) || /[#?&]modo=paseo\b/.test(location.hash + location.search))) llevar();
+  return { entrar, dispose() { removeEventListener('malkevnia:destino', alDestino); handle?.unmount?.(); } };
+}

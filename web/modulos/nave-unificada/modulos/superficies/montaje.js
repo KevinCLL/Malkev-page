@@ -1,0 +1,163 @@
+// montaje.js · Extensión para La Malkevnia unificada: superficies planetarias a pie.
+// Sigue /mnt/project-files/malkevnia-unificada/CONTRATO.md (secciones 2, 4, 5 y 6).
+//
+//   - Modo a pantalla completa `superficie` con M.modos.entrar: aterrizaje en La Malkevnia, paseo a pie y despegue.
+//   - Se llega desde: la lanzadera del puente (sección «Explorar a pie»), el planeta de proa (al escanearlo),
+//     el viaje por el universo, el vuelo libre (al aterrizar), la cartografía estelar y el atlas de mundos exóticos
+//     (un botón «Bajar a pie» en la ficha de cada planeta), el ordenador (orden `superficie <semilla>`) y el
+//     enlace directo #superficie o #superficie-<semilla>.
+//   - Emite `land` { id, name, type, system, seed } al aterrizar y `landmark` { planet, id, name } al catalogar un hito.
+//
+// Qué deja en M:  M.superficies = { bajar(planeta, opciones) → Promise (se resuelve de vuelta en la nave), destinos(),
+//                                   puedeBajar(planeta), perfil(planeta), cerrar(), abierta, instancia }
+// `planeta` puede ser: { meta, visual } o meta de planetas-procedurales y mundos-exoticos, un planeta del vuelo libre o
+// del universo, un id canónico de M.planetas, o una semilla.
+
+import { explorar, perfilSuperficie } from './superficies.js';
+import * as controles from '../controles-moviles/controles-moviles.js';
+
+const MODO = 'superficie';
+const COMANDOS = new Set(['superficie', 'superficies', 'bajar', 'aterrizar', 'explorar']);
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Los mundos del viaje por el universo, tal y como se ven desde el espacio (id de universo-3d).
+const UNIVERSO = {
+  thalassa: { nombre: 'Thalassa', tipoNombre: 'Mundo oceánico', gravedad: 0.94, temperatura: 22, duracionDia: 31.2, radioKm: 7100, lunas: [{ nombre: 'Ápside', periodoDias: 18 }], superficie: { arq: 'archipielago', suelo: 'arena de coral', paleta: [0xf0dcc0, 0x2f8f74, 0x1f5a52, 0x6a5a70], liquido: { tipo: 'agua', color: 0x18a8c0, nivel: 0.62 }, flora: ['palmeras', 'coral', 'helechos', 'flores', 'hierba'], rocas: ['rocas', 'arcos', 'cantos'], fauna: ['marinos', 'voladores', 'medusas', 'pastadores'], particulas: ['luciernagas'], cielo: { dia: 0x3f7fe0, horizonte: 0xf0d8f0 }, vida: 0.9, relieve: 0.5, rugosidad: 0.45, emisivo: { color: 0x3fe8ff, intensidad: 0.7 } } },
+  verdalia: { nombre: 'Verdalia', tipoNombre: 'Mundo vivo, planeta jardín', gravedad: 0.94, temperatura: 19, duracionDia: 31.2, radioKm: 6900, atmosfera: 'nitrógeno, oxígeno y neón', superficie: { arq: 'vergel', suelo: 'hierba magenta', paleta: [0xf0d0c8, 0xa8458c, 0x5a2f86, 0xd8b8e8], liquido: { tipo: 'agua', color: 0x48b8c0, nivel: 0.36 }, flora: ['arboles', 'hierba', 'flores', 'helechos', 'zarcillos', 'arbustos'], rocas: ['rocas', 'cantos', 'arcos'], fauna: ['pastadores', 'voladores', 'gigantes', 'flotantes'], particulas: ['polen', 'luciernagas'], cielo: { dia: 0x8a70e8, horizonte: 0xffd0a8 }, vida: 1, relieve: 0.6, rugosidad: 0.4, emisivo: { color: 0xff7ae8, intensidad: 0.8 } } },
+  brasa: { nombre: 'Brasa Menor', tipoNombre: 'Mundo volcánico de lava', gravedad: 0.83, temperatura: 420, duracionDia: 61, radioKm: 5400, atmosfera: 'dióxido de azufre y ceniza', superficie: { arq: 'volcan', suelo: 'basalto', paleta: [0x120c0c, 0x241a1a, 0x3a2c2a, 0x5c4640], liquido: { tipo: 'lava', color: 0xff7a20, nivel: 0.24 }, flora: ['ninguna'], rocas: ['columnas', 'agujas', 'rocas', 'cantos'], fauna: ['reptantes'], particulas: ['brasas', 'ceniza'], clima: ['rayos'], cielo: { dia: 0x8a4a28, horizonte: 0xffa050 }, vida: 0.1, relieve: 0.85, rugosidad: 0.7, emisivo: { color: 0xff6a18, intensidad: 1 } } },
+  gelida: { nombre: 'Gélida', tipoNombre: 'Mundo helado con auroras', gravedad: 0.82, temperatura: -188, duracionDia: 31.2, radioKm: 6200, auroras: true, atmosfera: 'nitrógeno y neón, tenue', lunas: [{ nombre: 'Nívea', periodoDias: 12 }, { nombre: 'Escarcha', periodoDias: 30 }], superficie: { arq: 'hielo', suelo: 'hielo azul', paleta: [0x9fd8f0, 0xc8e8f8, 0xe4f2fc, 0xffffff], liquido: { tipo: 'hielo', color: 0x2a88b0, nivel: 0.3 }, flora: ['ninguna'], rocas: ['agujas', 'cristales', 'bloques'], fauna: ['reptantes', 'flotantes'], particulas: ['nieve'], clima: ['auroras', 'ventisca'], vida: 0.15, relieve: 0.55, rugosidad: 0.4 } },
+  opalia: { nombre: 'Opalia', tipoNombre: 'Mundo geoda cristalino', gravedad: 0.84, temperatura: -71, duracionDia: 31.2, radioKm: 6000, superficie: { arq: 'cristal', suelo: 'obsidiana y ópalo', paleta: [0x1c1430, 0x4a2f78, 0x8a5ac0, 0xd8c8f8], flora: ['cristales', 'liquenes'], rocas: ['cristales', 'agujas', 'arcos', 'rocas'], fauna: ['flotantes', 'medusas'], particulas: ['chispas'], clima: ['auroras'], cielo: { dia: 0x5a48c8, horizonte: 0xc0a8ff }, vida: 0.3, relieve: 0.65, rugosidad: 0.5, emisivo: { color: 0x8a5cff, intensidad: 0.9 } } },
+  izaro: { nombre: 'Izaro', tipo: 'gas', tipoNombre: 'Gigante gaseoso anillado', gravedad: 2.1, temperatura: -110, duracionDia: 10.2, radioKm: 65000, anillos: true, colores: [0x5a3a90, 0x8a68c0, 0xc8a8e0, 0xf0e0d0, 0xa880c8, 0xfff0e0], atmosfera: '#c8a8f0' },
+};
+const COLOR_ESTRELLA = { thalassa: 0xfff2e2, verdalia: 0xffd98a, brasa: 0xff8a4a, gelida: 0xdbe8ff, opalia: 0xcfdcff, izaro: 0xfff0dd };
+
+// Mundos que ofrece la lanzadera. `exo`: tipo de mundos-exoticos (si ese módulo no está a bordo, no salen).
+const DESTINOS = [
+  { nombre: 'Vergel', nota: 'bosques, lagos y manadas', tipo: 'vergel', semilla: 'malkevnia' },
+  { nombre: 'Selva de setas', nota: 'brilla de noche', tipo: 'pantanoso', semilla: 'micelio', cambios: { tipoNombre: 'Selva de setas', superficie: { arq: 'hongos' } } },
+  { nombre: 'Mar de dunas', nota: 'arena y mesetas', tipo: 'desertico', semilla: 'duna' },
+  { nombre: 'Archipiélago', nota: 'playas y arrecifes', tipo: 'archipielago', semilla: 'atolon' },
+  { nombre: 'Volcanes', nota: 'ríos de lava', tipo: 'volcanico', semilla: 'brasa' },
+  { nombre: 'Glaciar', nota: 'hielo y auroras', tipo: 'helado', semilla: 'escarcha' },
+  { nombre: 'Tundra', nota: 'nieve y coníferas', tipo: 'tundra', semilla: 'norte' },
+  { nombre: 'Gigante gaseoso', nota: 'su luna mayor', tipo: 'gaseoso', semilla: 'coloso' },
+  { nombre: 'Ciudad sin fin', nota: 'planeta entero de rascacielos', exo: 'ecumenopolis', semilla: 'malkevnia' },
+  { nombre: 'Tablero', nota: 'ajedrez a escala de planeta', exo: 'tablero', semilla: 'malkevnia' },
+  { nombre: 'Mundo de cristal', nota: 'agujas y destellos', exo: 'cristalino', semilla: 'malkevnia' },
+  { nombre: 'Tinta china', nota: 'un cuadro que se pisa', exo: 'tinta', semilla: 'malkevnia' },
+  { nombre: 'Planeta máquina', nota: 'engranajes y latón', exo: 'maquina', semilla: 'malkevnia' },
+  { nombre: 'Bloques', nota: 'todo son cubos', exo: 'pixelado', semilla: 'malkevnia' },
+];
+
+const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px solid var(--line,rgba(170,140,255,.28))}
+.sp-lanz h3{margin:0 0 4px;font:700 15px var(--f-display,sans-serif);letter-spacing:.05em;color:var(--text,#e9e2ff)}
+.sp-lanz p{margin:0 0 12px;font:400 14px/1.45 var(--f-body,sans-serif);color:var(--muted,#a99cd6)}
+.sp-lanz .sp-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+.sp-lanz .sp-rej button{display:block;width:100%;text-align:left;padding:10px 13px;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:rgba(181,155,255,.07);color:var(--text,#e9e2ff);font:600 13px var(--f-mono,monospace);cursor:pointer}
+.sp-lanz .sp-rej button:hover{border-color:var(--accent,#b59bff);background:rgba(181,155,255,.16)}
+.sp-lanz .sp-rej button:focus-visible,.sp-lanz input:focus-visible,.sp-bajar:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
+.sp-lanz .sp-rej small{display:block;margin-top:3px;font:400 12px var(--f-body,sans-serif);color:var(--muted,#a99cd6)}
+.sp-lanz form{display:flex;gap:8px;margin-top:10px}
+.sp-lanz input{flex:1;min-width:0;padding:10px 13px;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:rgba(8,5,18,.55);color:var(--text,#e9e2ff);font:500 13px var(--f-mono,monospace)}
+.sp-bajar{font:700 12px var(--f-display,sans-serif);letter-spacing:.08em;color:var(--void,#07050f);background:var(--accent,#b59bff);border:0;border-radius:999px;padding:11px 18px;cursor:pointer}
+.sp-bajar:hover{background:#c7b4ff}
+.sp-carga{position:fixed;inset:0;z-index:81;display:grid;place-content:center;justify-items:center;gap:10px;background:#05030c;color:var(--text,#e9e2ff);text-align:center;transition:opacity .5s}
+.sp-carga b{font:700 clamp(20px,3.2vw,34px) var(--f-display,sans-serif);letter-spacing:.06em}
+.sp-carga span{font:500 13px var(--f-mono,monospace);color:var(--muted,#a99cd6)}
+.sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
+.sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .25s}
+@media (pointer:coarse){.sp-lanz .sp-rej button,.sp-bajar,.sp-lanz input{min-height:44px}}`;
+
+export default async function montar(M) {
+  let instancia = null, abierta = null, salirModo = null; const offs = [];
+  const st = document.createElement('style'); st.dataset.sp = 'montaje'; st.textContent = CSS; document.head.appendChild(st);
+  const escuchar = (ev, fn) => { const f = (e) => { try { fn(e?.detail ?? {}); } catch (x) { console.warn('[superficies]', ev, x); } }; addEventListener('malkevnia:' + ev, f); offs.push(() => removeEventListener('malkevnia:' + ev, f)); };
+  const emitir = (ev, d) => (M.bus?.emit ? M.bus.emit(ev, d) : dispatchEvent(new CustomEvent('malkevnia:' + ev, { detail: d })));
+  const generador = () => import('../planetas-procedurales/planetas.js');
+
+  /* ---------- de qué planeta se trata ---------- */
+  async function resolver(p) {
+    if (p && typeof p === 'object') { if (p.exo) return M.exoticos?.planetSpec ? M.exoticos.planetSpec(p.semilla || 'malkevnia', { tipo: p.exo }) : null; if (p.semilla && p.tipo && !p.nombreSuperficie && !p.meta && !p.colores) { const e = (await generador()).planetSpec(p.semilla, { tipo: p.tipo }); return p.cambios ? { ...e, meta: { ...e.meta, ...p.cambios } } : e; } return p; }
+    const id = String(p ?? '').trim(); if (!id) return resolver(DESTINOS[Math.floor(Math.random() * DESTINOS.length)]) || resolver('malkevnia');
+    const canon = M.planetas?.porId?.(id) || M.planetas?.deUniverso?.(id); const u = UNIVERSO[canon?.universo || id]; if (u) return { seed: canon?.universo || id, ...u, contexto: { colorEstrella: COLOR_ESTRELLA[canon?.universo || id] } };
+    const [t, s] = id.split('--'); if (M.exoticos?.EXOTIC_TYPES?.[t]) return M.exoticos.planetSpec(s || t, { tipo: t }); return (await generador()).planetSpec(id);
+  }
+  const puedeBajar = (p) => { try { return !!perfilSuperficie(p); } catch { return false; } };
+
+  /* ---------- salir de donde estemos (universo, vuelo, cartografía, atlas) sin asomarse al puente ---------- */
+  async function salirDeOtroModo() {
+    const m = M.modos?.actual; if (!m || m === 'nave') return () => {};
+    document.documentElement.classList.add('mk-negro'); const listo = () => setTimeout(() => document.documentElement.classList.remove('mk-negro'), 120);
+    const enNave = new Promise((r) => { const f = (e) => { if (e.detail?.mode === 'nave') { removeEventListener('malkevnia:mode', f); r(); } }; addEventListener('malkevnia:mode', f); setTimeout(r, 5000); });
+    if (m === 'universo') document.querySelector('#uniWrap [data-k="exit"]')?.click(); else if (m === 'vuelo') document.querySelector('#uniWrap [data-a="exit"]')?.click(); else if (m === 'sistema') M.sistemasEstelares?.cerrar?.(); else if (m === 'atlas') M.exoticos?.cerrar?.(); else document.querySelector('.mk-modo .mk-salir')?.click();
+    await enNave; await espera(700); return listo;
+  }
+
+  /* ---------- bajar ---------- */
+  function bajar(destino, op = {}) {
+    if (abierta) return abierta;
+    abierta = (async () => {
+      const planeta = await resolver(destino); const perfil = planeta && perfilSuperficie(planeta); if (!perfil) { M.showPanel?.('Lanzadera', 'Aquí no hay dónde posarse', 'Ese destino no tiene superficie en la que aterrizar. Prueba con otro mundo.'); return; }
+      const panel = document.getElementById('panel'); if (panel && !panel.hidden) document.getElementById('pClose')?.click();
+      const velo = document.createElement('div'); velo.className = 'sp-carga'; velo.style.opacity = 0; velo.setAttribute('role', 'status'); velo.innerHTML = '<b></b><span></span><i></i>'; velo.querySelector('b').textContent = perfil.nombre; velo.querySelector('span').textContent = perfil.tipoNombre; document.body.appendChild(velo); requestAnimationFrame(() => { velo.style.opacity = 1; });
+      const quitarVelo = () => { velo.style.opacity = 0; setTimeout(() => velo.remove(), 550); };
+      try {
+        const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS, id = op.id || perfil.seed; const base = A && (A.espacio || A.puente);
+        if (base && !A['sup-' + id]) A['sup-' + id] = { ...base, name: 'Superficie · ' + perfil.nombre, mood: 'Al aire libre', engine: 0, air: 0.12, airCutoff: 900, music: 0.55, reverb: 0.85, texture: null, events: {} };
+        const crear = async ({ canvas, contenedor, salir, calidad }) => {
+          salirModo = salir; listo();
+          instancia = await explorar(canvas, planeta, {
+            calidad: calidad ?? M.calidad?.() ?? 'alta', contenedor, controles, zTactil: 32, hora: op.hora, estrella: op.estrella,
+            audio: M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos') } : null,
+            onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
+            onReturn: () => salir(), onError: (e) => { console.warn('[superficies]', e); salir(); },
+            onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if (t === 'descubrimiento' && d.hito) emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
+          });
+          quitarVelo(); return instancia;
+        };
+        if (M.modos?.entrar) await M.modos.entrar(MODO, { idDestino: id, lienzo: true, crear });
+        else await aMano(crear);
+      } catch (e) { console.warn('[superficies]', e); velo.remove(); document.documentElement.classList.remove('mk-negro'); if (!M.modos?.entrar) M.showPanel?.('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta. Inténtalo más tarde.'); }
+      finally { velo.remove(); instancia = null; salirModo = null; }
+    })().finally(() => { abierta = null; });
+    return abierta;
+  }
+  async function aMano(crear) { // nave sin la capa unificada
+    const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000'; const c = document.createElement('canvas'); c.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; w.appendChild(c); document.body.appendChild(w); M.suspend?.(); M.movil?.setEnabled?.(false); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))(MODO, null);
+    let fin; const vuelta = new Promise((r) => { fin = r; }); const tecla = (e) => { if (e.code === 'Escape') fin(); }; addEventListener('keydown', tecla); let i = null;
+    try { i = await crear({ canvas: c, contenedor: w, salir: fin, calidad: M.calidad?.() }); i.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
+  }
+
+  /* ---------- la lanzadera del puente y el planeta de proa ---------- */
+  const boton = (txt, fn, clase = 'sp-bajar') => { const b = document.createElement('button'); b.type = 'button'; b.className = clase; b.textContent = txt; b.dataset.superficies = '1'; b.onclick = (e) => { e.stopPropagation(); fn(); }; return b; };
+  function seccionLanzadera() {
+    const d = document.createElement('div'); d.className = 'extra sp-lanz'; d.innerHTML = '<h3>Explorar a pie</h3><p>Aterriza con La Malkevnia y baja a caminar. Cada mundo tiene su gravedad, su cielo y su fauna.</p><div class="sp-rej"></div><form><input type="text" aria-label="Semilla del planeta" placeholder="Escribe una semilla y descubre qué hay" maxlength="60"></form>';
+    const r = d.querySelector('.sp-rej'); const poner = (n, nota, dest, op) => { const b = boton(n, () => bajar(dest, op), ''); const s = document.createElement('small'); s.textContent = nota; b.appendChild(s); r.appendChild(b); };
+    const proa = M.modules?.planetaProa?.meta; if (proa && puedeBajar(proa)) poner(proa.nombre || 'Planeta de proa', 'el planeta que se ve por el ventanal', { meta: proa, visual: M.modules.planetaProa.visual }, { sistema: 'proa' });
+    for (const x of DESTINOS) if (!x.exo || M.exoticos?.EXOTIC_TYPES?.[x.exo]) poner(x.nombre, x.nota, x);
+    const f = d.querySelector('form'), i = d.querySelector('input'); f.appendChild(boton('Bajar', () => { if (i.value.trim()) bajar(i.value.trim()); })); f.onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) bajar(i.value.trim()); }; i.addEventListener('keydown', (e) => e.stopPropagation()); return d;
+  }
+  const colgar = (re, hacer) => { const it = (M.interact || []).find((q) => re.test(typeof q.label === 'string' ? q.label : '')); if (!it) return false; const run = it.run; it.run = (...a) => { const r = run(...a); try { hacer(); } catch (e) { console.warn('[superficies]', e); } return r; }; offs.push(() => { it.run = run; }); return true; };
+  const enPanel = (nodo) => { const c = document.getElementById('pBtns'); if (c && !document.getElementById('panel')?.hidden) { const cierre = document.getElementById('pClose'); if (cierre?.parentElement === c) c.insertBefore(nodo, cierre); else c.appendChild(nodo); } };
+  const lanz = colgar(/lanzadera/i, () => enPanel(seccionLanzadera()));
+  colgar(/escanear el planeta/i, () => { const p = M.modules?.planetaProa; if (p?.meta && puedeBajar(p.meta)) { const b = boton('Bajar a pie', () => bajar({ meta: p.meta, visual: p.visual }, { sistema: 'proa' })); b.classList.add('extra'); enPanel(b); } });
+  if (!lanz && M.rooms?.puente && M.addInteract) { const b = M.rooms.puente; M.addInteract({ x: b.cx + 1.2, z: b.z0 + 1.7, r: 2, label: 'Lanzadera · explorar a pie', run: () => { M.showPanel('Lanzadera', 'Elige destino', '', seccionLanzadera()); } }); }
+
+  /* ---------- botones en las fichas de los demás mapas ---------- */
+  let vigia = null; const vigilar = (fn) => { vigia?.disconnect(); let pend = false; const f = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; try { fn(); } catch { /* la ficha ya no está */ } }); }; vigia = new MutationObserver(f); vigia.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); f(); };
+  let ultimoVuelo = null; escuchar('land', (d) => { if (M.modos?.actual === 'vuelo') ultimoVuelo = d; });
+  const nombrePlano = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^el\s+/, '').trim();
+  escuchar('mode', (d) => { vigia?.disconnect(); vigia = null; if (d.mode === 'nave' || d.mode === MODO) return;
+    if (d.mode === 'universo') vigilar(() => { const c = document.querySelector('#uniWrap [data-k="card"]'), n = nombrePlano(c?.querySelector('[data-k="nombre"]')?.textContent); if (!c) return; const id = Object.keys(UNIVERSO).find((k) => nombrePlano(UNIVERSO[k].nombre) === n) || null; let b = c.querySelector('[data-superficies]'); if (!id) { b?.remove(); return; } if (!b) { b = boton('', () => {}); b.style.cssText = 'margin-top:10px;justify-self:start'; c.appendChild(b); } if (b.dataset.id !== id) { b.dataset.id = id; b.textContent = `Bajar a pie a ${UNIVERSO[id].nombre}`; b.onclick = () => bajar(id, { sistema: 'universo' }); } });
+    else if (d.mode === 'vuelo') vigilar(() => { const c = document.querySelector('#uniWrap .vl-card[data-k="land"]'), b = c?.querySelector('.vl-btns'); if (!b || getComputedStyle(c).display === 'none' || !ultimoVuelo || b.querySelector('[data-superficies]')) return; b.appendChild(boton('Bajar a pie', async () => { const V = await import('../vuelo-libre/vuelo-libre.js').catch(() => null); const p = V?.PLANETAS_POR_DEFECTO?.find((q) => q.id === ultimoVuelo.id); bajar(p || ultimoVuelo.id, { id: ultimoVuelo.id, sistema: 'vuelo-libre' }); }, 'vl-btn')); });
+    else if (d.mode === 'sistema') vigilar(() => { const s = M.modos?.instancia?.sistema || M.sistemasEstelares?.instancia?.sistema; const h = [...document.querySelectorAll('.mkv-carto .panel.open h2, .mkv-carto .panel h2')].find((x) => x.closest('.panel')?.querySelector('.desig')); const p = h && s?.spec?.planetas?.find((q) => q.nombre === h.textContent); const f = h?.closest('.panel'); if (!p?.meta || !f || f.querySelector('[data-superficies]') || !puedeBajar(p.meta)) return; const b = boton('Bajar a pie', () => bajar({ meta: p.meta, visual: p.visual }, { sistema: s.spec.nombre || 'cartografía' })); b.style.marginTop = '12px'; f.appendChild(b); });
+    else if (d.mode === 'atlas') vigilar(() => { const b = document.querySelector('.mx-bajar'), m = M.exoticos?.visor?.meta; if (!b || b.dataset.superficies || !m) return; b.dataset.superficies = '1'; b.hidden = false; b.addEventListener('click', () => { const q = M.exoticos?.visor?.meta; if (q) bajar(q, { sistema: 'atlas' }); }); });
+  });
+
+  /* ---------- ordenador y enlaces directos ---------- */
+  escuchar('command', ({ name, args }) => { if (!COMANDOS.has(nombrePlano(name))) return; const s = (Array.isArray(args) ? args.join(' ') : String(args ?? '')).trim(); bajar(s || DESTINOS[0]); });
+  escuchar('destino', ({ modo, id }) => { if (modo === MODO) bajar(id || DESTINOS[0]); });
+
+  M.superficies = { bajar, puedeBajar, perfil: (p) => perfilSuperficie(p), destinos: () => DESTINOS.filter((x) => !x.exo || M.exoticos?.EXOTIC_TYPES?.[x.exo]), cerrar: () => salirModo?.(), get abierta() { return !!instancia; }, get instancia() { return instancia; } };
+  return { dispose() { salirModo?.(); vigia?.disconnect(); for (const f of offs) f(); st.remove(); delete M.superficies; } };
+}
