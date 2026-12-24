@@ -313,7 +313,7 @@ if (document.fullscreenEnabled) { const p = $('pantalla'); p.hidden = false; p.a
 
 const idHash = () => { try { return decodeURIComponent(location.hash.slice(1)).replace(/[^a-zA-Z0-9-]/g, ''); } catch { return ''; } };
 addEventListener('hashchange', () => { const h = idHash(); if (h && h !== actual?.id && !ocupado) buscar(h); });
-const arranque = window.claude?.hot?.data?.id || idHash(); try { window.claude?.hot?.snapshot(() => ({ id: actual?.id })); } catch { /* fuera del visor */ }
+const arranque = idHash();
 const primero = DESTINOS.find((d) => d.id === arranque); if (primero || !arranque) elegir(primero || DESTINOS[0], { direccion: !!primero }); else { elegir(DESTINOS[0], { direccion: false }); buscar(arranque).then(() => { const [t, s] = arranque.split('--'); if (s) { E.semilla.value = s; ponerTipos().then(() => { E.tipo.value = t; }); } else E.semilla.value = t; }); }
 
 const gl = document.createElement('canvas').getContext('webgl2');

@@ -854,7 +854,7 @@ function crearCampo(P) {
   const margenPad = liq?.tipo === 'lava' ? 7 : 2.6;
   const islaExtra = hayLiq && liq.tipo !== 'hielo' && padY < margenPad ? margenPad - padY + 0.4 : 0;
   if (arq === 'nubes') padY = 0;
-  else padY = Math.max(padY, hayLiq && liq.tipo !== 'hielo' ? margenPad : -1e9);
+  else padY = Math.max(padY, !hayLiq ? -1e9 : liq.tipo === 'hielo' ? 0.35 : margenPad); // también sobre el hielo: si quedaba debajo, no se podía volver a subir a la nave
   // promedio de la zona para que la plataforma no quede en un pozo ni en un pico
   if (arq !== 'nubes') {
     let acc = 0, n = 0;
