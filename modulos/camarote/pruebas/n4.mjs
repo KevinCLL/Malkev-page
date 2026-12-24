@@ -1,0 +1,10 @@
+// El gato en la litera: solo tripulación y camarote en la nave unificada
+import { abrirNave, S } from './nave.mjs';
+const N = await abrirNave({ raiz: process.env.NAVE || S + '/n18', pagina: 'index.html?intro=0', preset: 'bajo', w: 960, h: 540, solo: ['tripulacion', 'camarote'] }); const { ev, pasos, foto, ir } = N; for (let i = 0; i < 900 && !(await N.ev(() => window.Malkevnia.diagnostico?.arranque?.some((a) => a.fase === 'lista'))); i++) { await N.pasos(1); await N.p.waitForTimeout(100); } await N.embarcar();
+const hasta = async (f, n = 900, k = 20) => { for (let i = 0; i < n; i += k) { if (await ev(f)) return i; await pasos(k, false); } return -1; };
+await ir(48, 8.2, 0, -0.12, 2); console.log('montado', await hasta(() => !!window.Malkevnia.extensiones.camarote?.camarote?.montado && !!window.Malkevnia.scene.getObjectByName('camarote:raiz')?.parent)); await pasos(30, false);
+console.log(N.seg(), await ev(() => { const c = window.Malkevnia.extensiones.tripulacion.crew, p = c.puntos.find((q) => q.id === 'litera'); c.reconstruir(); return JSON.stringify({ gente: c.personajes.map((a) => [a.id, a.sala, a.actividad]), litera: p && { x: p.x, y: p.y, z: p.z, soporte: p.soporte, ax: p.ax, az: p.az, peso: p.peso } }); }));
+await ev(() => { const c = window.Malkevnia.extensiones.tripulacion.crew; for (const p of c.puntos) if (p.id === 'litera') p.peso = 5000; else if (p.para?.includes('gato')) p.para = ['nadie']; c.llevar('gato', 48.6, 5.2); });
+await ir(62, 15, 0, 0, 1); console.log(N.seg(), 'en la litera tras', await hasta(() => { const c = window.Malkevnia.extensiones.tripulacion.crew, g = c.personajes.find((a) => /litera/.test(a.actividad) && a.y > 0.3); return !!g; }, 9000, 60), await ev(() => JSON.stringify(window.Malkevnia.extensiones.tripulacion.crew.personajes.map((a) => [a.id, +a.x.toFixed(2), +a.y.toFixed(3), +a.z.toFixed(2), a.actividad]))));
+await pasos(60, false); await ir(48.75, 4.35, -0.28, -0.62, 3); await foto('n4-gato'); await ir(48.2, 4.9, -0.2, -0.42, 3); await foto('n4-gato2');
+console.log(await ev(() => document.getElementById('prompt').innerText)); await N.fin();

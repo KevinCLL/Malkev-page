@@ -55,7 +55,7 @@ ojo de buey en −Z. Se adapta al tamaño: por debajo de 6 m de fondo u 8 de anc
 | opción | qué hace |
 |---|---|
 | `shell` | `true` (por defecto) pone puerta y panel de techo propios. En la nave, `false`. |
-| `camera`, `renderer` | La cámara que se mueve al dormir, sentarse o leer; el renderer se usa para los reflejos. |
+| `camera`, `renderer` | La cámara que se mueve al dormir, sentarse o leer; el renderer sube a la tarjeta la portada de lo que estás mirando, antes de que lo cojas. |
 | `ordenador` | `{ init, datos, ROOMS }` del módulo `ordenador-abordo`. |
 | `layout` | `layout.json` de la nave, para dibujar el plano enmarcado. |
 | `audio` | Objeto o función que devuelve `{ context, destino, musica }`. Sin esto no suena. |
@@ -98,6 +98,38 @@ No hay día ni noche a bordo: despertar es solo «unas horas después».
 
 Unas 34 llamadas de dibujo y 155 000 triángulos en calidad alta, sin luces ni sombras en tiempo real. La manta deja de
 calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
+
+**Al cargar**
+
+- **Reflejos sin foto previa.** El brillo de la madera, el latón y el cristal sale de diez luces fijas que calcula el propio
+  sombreador (`cmrReflejo`, en `d1-taller.js`): diez en alta, seis en media y ninguna en baja. Antes salía de una foto de la sala
+  preparada con `PMREMGenerator`, y eso para la página hasta que la tarjeta compila todo lo que tenga en cola.
+- **La manta ya viene caída.** `a2-poso.js` guarda cómo queda sobre la cama. Si cambias la cama, los cojines o la manta, hay que
+  generarlo otra vez con `pruebas/poso.mjs`; si no, la manta sale con la forma de antes.
+- **La luz calculada se puede traer hecha.** Si existe `window.MALKEVNIA_HORNO` (`traer`, `leer` y `guardar`), se lee de ahí. En la nave
+  la prepara `humo/hornear.cjs`. Si una pieza ha cambiado, se calcula aquí esa y solo esa.
+- **Cada textura se pinta una vez.** Los lienzos de los que se leen píxeles se crean con `willReadFrequently`.
+- **El cielo del ojo de buey** pide sus ruidos en bucles que empiezan en `uCero`, un uniform que siempre vale 0. El compilador de Windows
+  copia el ruido en cada vuelta de un bucle que sabe contar, y ese sombreador tardaba casi un segundo él solo. No los escribas con un 0.
+
+**Mientras juegas**
+
+- La portada grande de un libro o una caja se pinta y se sube a la tarjeta en dos fotogramas distintos, mientras lo miras. Se guardan
+  las cuatro últimas (dos en calidad media y baja).
+- La manta no pasa de 5 ms por fotograma: si el equipo no llega, la tela va más despacio, pero no hay saltos.
+- Con el sueño a pantalla completa, los párpados desaparecen y la manta se para.
+
+## Píxeles rotos
+
+Un solo píxel que no es un número (`NaN`) llega al resplandor y se convierte en un cuadrado negro. El navegador de pruebas no lo
+enseña, porque dibuja por software y perdona cuentas que una tarjeta de verdad no. Al tocar un sombreador de esta sala:
+
+- `pow`, `sqrt`, `log` y `normalize` nunca reciben un negativo ni un vector cero: `max(…, 0.0)` o `cmrNormal`.
+- `smoothstep(a, b, x)` siempre con `a < b`. Al revés es `1.0 - smoothstep(b, a, x)`.
+- Los `varying` que se leen en el borde de una pieza son `centroid`, y lo que sale por pantalla pasa por `cmrLimpio`.
+
+`pruebas/t-hdr.mjs [calidad] [ancho] [alto]` imita las cuentas de una tarjeta, recorre 117 vistas de la sala y dice qué pieza da un
+píxel roto. Tiene que acabar en `RESUMEN {}`.
 
 La fuente por piezas (datos, cuadros, taller de luz, muebles, interacción) está en la rama `claude/project-thread-b94bnb`,
 carpeta `modulos/camarote/fuente/`; `montar.sh` las une en `camarote.js`.

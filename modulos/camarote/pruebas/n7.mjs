@@ -1,0 +1,14 @@
+// Quién da un fotograma largo y en qué función: perfila un paseo por el pasillo y el camarote.   node n7.mjs [preset] [raiz] [umbral ms]
+import { abrirNave, S } from './nave.mjs';
+const [,, preset = 'alto', raiz = S + '/n18', umbral = '9'] = process.argv;
+const N = await abrirNave({ raiz, preset, w: 256, h: 144, pagina: 'index.html?intro=0', extra: () => { window.MALKEVNIA_MEDIR = true; } }); const { ev, pasos, ir, p, ctx } = N;
+for (let i = 0; i < 600 && !(await ev(() => window.Malkevnia.diagnostico?.arranque?.some((a) => a.fase === 'lista'))); i++) { await pasos(1); await p.waitForTimeout(100); }
+await N.embarcar(); console.log(N.seg(), 'a bordo'); await pasos(10, false);
+const c = await ctx.newCDPSession(p); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 250 }); await c.send('Profiler.start');
+await ir(48, 11.6, 0, 0, 2); await pasos(60, false); await ir(48, 8.2, 0, -0.12, 0); await pasos(60, false); await ir(48.3, 4.9, 0.05, -0.42, 0); await pasos(120, false); await ir(48, 7.6, 0, 0, 0); await ev(() => window.Malkevnia.extensiones.camarote.camarote.interact('interruptor')); await pasos(150, false); await ir(48, 12.5, Math.PI, 0, 0); await pasos(120, false);
+const { profile: P } = await c.send('Profiler.stop'); const n = new Map(P.nodes.map((x) => [x.id, x])), padre = new Map(); for (const x of P.nodes) for (const h of x.children || []) padre.set(h, x.id);
+const nom = (id) => { const q = n.get(id).callFrame; return `${q.functionName || '·'} ${q.url.split('/').slice(-2).join('/')}:${q.lineNumber + 1}`; };
+const cima = new Map(), raizDe = (id) => { if (cima.has(id)) return cima.get(id); const L = []; let k = id; while (k) { L.push(k); k = padre.get(k); } L.reverse(); let r = null; const j = L.findIndex((x) => /unificada\/diagnostico|integracion|index\.html/.test(n.get(x).callFrame.url)); for (const x of L) if (/\/modulos\//.test(n.get(x).callFrame.url) || /unificada\/(?!diagnostico)/.test(n.get(x).callFrame.url)) { r = x; break; } cima.set(id, r); return r; };
+let t = P.startTime, act = null; const G = []; P.samples.forEach((id, i) => { const d = P.timeDeltas[i] / 1000; t += P.timeDeltas[i]; const r = raizDe(id), k = r && nom(r); if (!act || act.k !== k) { act = { k, t: (t - P.startTime) / 1000, ms: 0, f: new Map() }; G.push(act); } act.ms += d; let x = id; const vistos = new Set(); while (x) { const m = nom(x); if (!vistos.has(m)) { vistos.add(m); act.f.set(m, (act.f.get(m) || 0) + d); } x = padre.get(x); } });
+console.log('tramos de más de', umbral, 'ms'); for (const g of G.filter((q) => q.k && q.ms > +umbral).sort((a, b) => b.ms - a.ms).slice(0, 14)) { console.log(g.t.toFixed(0) + ' ms', g.ms.toFixed(1), 'ms', g.k); for (const [k, v] of [...g.f].filter(([k]) => !/root|program|idle|evaluate|__pasos|UtilityScript/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 9)) console.log('      ', v.toFixed(1), k); }
+await N.fin();

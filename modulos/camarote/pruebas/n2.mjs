@@ -1,7 +1,7 @@
 // Funcional dentro de la nave unificada: dormir con E, terminal, plano a medias, pausa
-import { abrirNave } from './nave.mjs';
-const N = await abrirNave({ solo: ['camarote'], preset: 'bajo', w: 640, h: 360 }); const { ev, pasos, foto, ir, p } = N;
-await N.embarcar();
+import { abrirNave, S } from './nave.mjs';
+const N = await abrirNave({ raiz: process.env.NAVE || S + '/n18', pagina: 'index.html?intro=0', solo: ['camarote'], preset: 'bajo', w: 640, h: 360 }); const { ev, pasos, foto, ir, p } = N;
+for (let i = 0; i < 900 && !(await N.ev(() => window.Malkevnia.diagnostico?.arranque?.some((a) => a.fase === 'lista'))); i++) { await N.pasos(1); await N.p.waitForTimeout(100); } await N.embarcar();
 const est = () => ev(() => { const M = window.Malkevnia, C = M.extensiones.camarote.camarote; return JSON.stringify({ modo: C.modo, sent: M.player.seated, x: +M.player.x.toFixed(2), z: +M.player.z.toFixed(2), ojo: M.player.eye, aviso: document.getElementById('prompt').hidden ? null : document.getElementById('prompt').textContent, sala: M.lastRoom?.id, pausa: !document.getElementById('pause').hidden, hud: document.getElementById('room').style.visibility, luz: +M.luces.find(l => l.sala === 'camarote').luz.intensity.toFixed(2) }); });
 const hasta = async (f, n = 900) => { for (let i = 0; i < n; i += 15) { if (await ev(f)) return i; await pasos(15); } return -1; };
 // ¿está montado ya? (la carga no espera más de 12 s)

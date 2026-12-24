@@ -1,8 +1,9 @@
 // La nave unificada con todas las extensiones.  node n3.mjs <preset> <prefijo> <pc|movil> <vistas|siesta>
 import { abrirNave, S } from './nave.mjs';
 const [,, preset = 'medio', pre = 'n3', donde = 'pc', parte = 'vistas'] = process.argv, movil = donde === 'movil';
-const N = await abrirNave({ raiz: S + '/unif2', preset, movil, w: +(process.argv[6] || 800), h: Math.round(+(process.argv[6] || 800) * 9 / 16) }); const { ev, pasos, foto, ir } = N;
-await N.embarcar();
+const N = await abrirNave({ raiz: process.env.NAVE || S + '/n18', preset, movil, pagina: 'index.html?intro=0', w: +(process.argv[6] || 800), h: Math.round(+(process.argv[6] || 800) * 9 / 16) }); const { ev, pasos, foto, ir } = N;
+for (let i = 0; i < 900 && !(await ev(() => window.Malkevnia.diagnostico?.arranque?.some((a) => a.fase === 'lista'))); i++) { await pasos(1); await N.p.waitForTimeout(100); }   // desde la 1.7 la nave prepara las salas antes de dejar embarcar
+console.log(N.seg(), 'lista'); await N.embarcar();
 const est = () => ev(() => { const M = window.Malkevnia, C = M.extensiones.camarote?.camarote, pr = document.getElementById('prompt'); return JSON.stringify({ modo: C?.modo, montado: C?.montado, x: +M.player.x.toFixed(2), z: +M.player.z.toFixed(2), ojo: M.player.eye, aviso: pr.hidden ? null : pr.textContent, sala: M.lastRoom?.id }); });
 const hasta = async (f, n = 900) => { for (let i = 0; i < n; i += 12) { if (await ev(f)) return i; await pasos(12, false); } return -1; };
 await ir(48, 8.2, 0, -0.12, 2);

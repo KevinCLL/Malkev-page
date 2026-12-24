@@ -4,6 +4,8 @@
    cristal y lo prolonga hacia fuera: estrellas lejanas por dirección, capas de estrellas cercanas que pasan
    (más rápido cuanto más cerca) y, de vez en cuando, un planeta que cruza despacio. No necesita un hueco
    en la pared ni casillas de ventana.
+   Los bucles empiezan en uCero, que siempre vale 0: el compilador de Windows (Direct3D) copia el ruido en cada vuelta de los bucles
+   que sabe contar, y así tardaba casi un segundo solo con este sombreador. Con esto y los ruidos pedidos en bucle, menos de un tercio.
    ------------------------------------------------------------------------------------------------ */
 const OJO_VERT = /* glsl */`
 varying vec3 vWorld;
@@ -15,6 +17,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const OJO_FRAG = /* glsl */`
+uniform int uCero;
 uniform float uTime, uRadius, uBright, uSpeed;
 uniform vec3 uCenter, uRight, uUp, uNormal, uFlow, uTint;
 uniform vec3 uPlanetDir, uPlanetCol, uSun;
@@ -30,7 +33,7 @@ float vnoise(vec3 x) {
   return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = uCero; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 vec3 starCol(float t) { return mix(vec3(1.0, 0.8, 0.66), vec3(0.74, 0.82, 1.0), t); }
 
 float pix;      // radianes por píxel: ninguna estrella baja de un píxel, así no parpadean al moverse
@@ -43,7 +46,7 @@ vec3 farStars(vec3 d) {
   else uv = d.xy / a.z + vec2(sign(d.z) * 13.0, 3.0);
   float via = galaxia(d), denso = exp(-via * via * 9.0);
   vec3 col = vec3(0.0);
-  for (int k = 0; k < 3; k++) {
+  for (int k = uCero; k < 3; k++) {
     float dens = k == 0 ? 40.0 : (k == 1 ? 105.0 : 210.0), corte = k == 0 ? 0.88 : (k == 1 ? mix(0.94, 0.86, denso) : mix(0.985, 0.86, denso));
     vec2 g = uv * dens; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
     float n = h21(id + float(k) * 31.7);
@@ -60,7 +63,8 @@ vec3 nebula(vec3 d) {
   float via = galaxia(d); vec3 c = vec3(0.0020, 0.0013, 0.0068);
 #ifdef NEBULOSA
   vec3 q = d * 2.2 + vec3(3.1, 7.7, uTime * 0.0012);
-  float n = fbm(q), m = fbm(q * 2.1 + n * 1.6 + 5.0), banda = exp(-via * via * 11.0), polvo = smoothstep(0.42, 0.64, fbm(q * 1.9 + 21.0)) * exp(-via * via * 46.0);
+  float n = 0.0, m = 0.0, w = 0.0; for (int k = uCero; k < 3; k++) { float s = fbm(k == 0 ? q : k == 1 ? q * 2.1 + n * 1.6 + 5.0 : q * 1.9 + 21.0); if (k == 0) n = s; else if (k == 1) m = s; else w = s; }
+  float banda = exp(-via * via * 11.0), polvo = smoothstep(0.42, 0.64, w) * exp(-via * via * 46.0);
   c += banda * (0.12 + 1.25 * m * m) * mix(vec3(0.085, 0.03, 0.14), vec3(0.036, 0.052, 0.15), n) * (1.0 - 0.82 * polvo);
   c += pow(smoothstep(0.47, 0.84, n), 1.6) * vec3(0.20, 0.018, 0.15) * (0.3 + banda);
   c += pow(smoothstep(0.50, 0.86, m), 1.4) * vec3(0.006, 0.075, 0.105) * (0.4 + 0.6 * banda);
@@ -73,7 +77,7 @@ vec3 nebula(vec3 d) {
 vec3 nearStars(vec3 ro, vec3 rd, float dn) {
   vec3 col = vec3(0.0);
   vec2 flow = vec2(dot(uFlow, uRight), dot(uFlow, uUp)), fl = normalize(flow + vec2(1e-5, 0.0)), fn = vec2(-fl.y, fl.x);
-  for (int i = 0; i < CAPAS; i++) {
+  for (int i = uCero; i < CAPAS; i++) {
     float fi = float(i), depth = 7.0 * pow(1.85, fi), t = depth / dn, cell = depth * 0.2;
     vec3 P = ro + rd * t - uCenter;
     vec2 uv = vec2(dot(P, uRight), dot(P, uUp)), g = vec2((dot(uv, fl) - uTime * uSpeed) / (cell * 1.6), dot(uv, fn) / cell + fi * 3.7), id = floor(g), q = fract(g) - 0.5;
@@ -110,8 +114,9 @@ vec3 planeta(vec3 d, inout float occl) {
   if (l < 1.0) {
     vec3 n = vec3(p, sqrt(1.0 - l * l));
     float diff = clamp(dot(n, L), 0.0, 1.0);
-    float bands = 0.5 + 0.5 * sin(n.y * 17.0 + fbm(n * vec3(2.4, 7.0, 2.4) + 2.0) * 6.0);
-    vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * fbm(n * 9.0));
+    float ondas = 0.0, grano = 0.0; for (int k = uCero; k < 2; k++) { float s = fbm(k == 0 ? n * vec3(2.4, 7.0, 2.4) + 2.0 : n * 9.0); if (k == 0) ondas = s; else grano = s; }
+    float bands = 0.5 + 0.5 * sin(n.y * 17.0 + ondas * 6.0);
+    vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * grano);
     col = surf * (0.006 + diff * 0.62) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.4;
     if (uRing > 0.5) { vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2); if (pr.y < 0.0) col += ringCol; }
     occl = 1.0 - smoothstep(0.96, 1.0, l);
