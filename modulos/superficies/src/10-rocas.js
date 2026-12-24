@@ -49,6 +49,7 @@ function columnas(M, r, C, d, g) {
 }
 function arco(M, r, C, d, g) {
   const L = g.luz, H = g.alto, f1 = r() * 9, N = d === 0 ? 26 : d === 1 ? 14 : 8, pts = []; for (let k = 0; k <= N; k++) { const t = k / N, a = Math.PI * t; pts.push(V3(-Math.cos(a) * L * (1 + 0.08 * Math.sin(a * 3 + f1)), Math.pow(Math.sin(a), 0.72) * H - 1.4 * (1 - Math.sin(a)), Math.sin(a * 2 + f1) * L * 0.10)); }
+  for (const q of [0.24, 0.52]) { const a = pts[0], b = pts[pts.length - 1]; pts.unshift(V3(a.x, -1.4 - L * q, a.z)); pts.push(V3(b.x, -1.4 - L * q, b.z)); } // las patas siguen bajo tierra: en una ladera, la de abajo no se queda en el aire
   M.tubo(pts, (t) => H * g.grosor * (1.55 - 1.0 * Math.sin(t * Math.PI) + 0.14 * Math.sin(t * 23 + f1) + 0.09 * Math.sin(t * 51)), d === 0 ? 14 : d === 1 ? 9 : 6, (t, u) => gris(0.84 + 0.16 * Math.sin(t * 28 + u * 3 + f1)), { secc: (a, t) => 1 + 0.16 * Math.sin(a * 2 + t * 5 + f1) + 0.07 * Math.sin(a * 5 + t * 17) });
 }
 

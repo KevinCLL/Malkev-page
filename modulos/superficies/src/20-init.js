@@ -85,7 +85,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   raiz.add(cielo.grupo);
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh);
-  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil);
+  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
   if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
   const hierba = crearHierba(P, U, Q, uPerfil, mapa);
   if (hierba) raiz.add(hierba.grupo);

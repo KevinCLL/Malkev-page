@@ -48,7 +48,7 @@ const DESTINOS = [
   { nombre: 'Tablero', nota: 'ajedrez a escala de planeta', exo: 'tablero', semilla: 'malkevnia' },
   { nombre: 'Mundo de cristal', nota: 'agujas y destellos', exo: 'cristalino', semilla: 'malkevnia' },
   { nombre: 'Tinta china', nota: 'un cuadro que se pisa', exo: 'tinta', semilla: 'malkevnia' },
-  { nombre: 'Planeta máquina', nota: 'engranajes y latón', exo: 'maquina', semilla: 'malkevnia' },
+  { nombre: 'Planeta máquina', nota: 'engranajes y latón', exo: 'maquina', semilla: 'laton' },
   { nombre: 'Bloques', nota: 'todo son cubos', exo: 'pixelado', semilla: 'malkevnia' },
 ];
 

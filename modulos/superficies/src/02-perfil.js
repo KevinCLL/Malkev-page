@@ -68,10 +68,10 @@ const PISTAS_TIPO = {
   cuantico: { arq: 'cristal', suelo: 'cristal cuántico', paleta: [0x081828, 0x105868, 0x40c8c0, 0xd8fff8], flora: ['cristales', 'globos'], rocas: ['cristales', 'cupulas', 'monolitos', 'islas'], relieve: 0.5, rugosidad: 0.3, particulas: ['chispas', 'luciernagas'], clima: ['auroras'], fauna: ['pastadores', 'medusas'], biomas: ['campo de probabilidades'] },
 };
 
-function arqPorPalabras(texto) {
+function arqPorPalabras(texto, veto) {
   const t = sinNorm(texto);
   if (!t.trim()) return null;
-  for (const [re, a] of PALABRAS_ARQ) if (re.test(t)) return a;
+  for (const [re, a] of PALABRAS_ARQ) if (!veto?.includes(a) && re.test(t)) return a;
   return null;
 }
 
@@ -175,7 +175,10 @@ function crearPerfil(entrada, opts = {}) {
   let origen = TIPO_NUCLEO[tipoCrudo] ? 'nucleo' : TIPO_VUELO[tipoCrudo] ? 'vuelo' : 'otro';
   if (sup) origen = 'registrado';
   if (sup?.arq) arq = sup.arq;
-  else if (!arq || sup) arq = arqPorPalabras([sup?.suelo, ...(sup?.biomas || []), sup?.plataforma].filter(Boolean).join(' ')) || arq || arqPorPalabras(textoTipo) || null;
+  else if (!arq || sup) { // si el mundo se declara caminable, ni «gigante», ni «nube» ni «abismo» en sus textos lo convierten en gaseoso
+    const veto = sup?.caminable === true ? ['gas', 'ninguno'] : null; arq = arqPorPalabras([sup?.suelo, ...(sup?.biomas || []), sup?.plataforma].filter(Boolean).join(' '), veto) || arq || arqPorPalabras(textoTipo, veto) || null;
+    if (!arq && veto && veto.includes(arqPorPalabras(textoTipo))) arq = PISTAS_TIPO[tipoCrudo]?.arq || 'hongos';
+  }
   if (!arq && visual?.type != null) arq = ['rocoso', 'desierto', 'oceano', 'vergel', 'volcan', 'hielo', 'gas'][visual.type] || null;
   if (!arq) arq = rng.weighted([['vergel', 3], ['rocoso', 2], ['desierto', 2], ['oceano', 1.5], ['tundra', 1.5], ['hielo', 1.5], ['volcan', 1], ['pantano', 1], ['archipielago', 1], ['hongos', 0.8], ['cristal', 0.8]]);
   if (arq === 'ninguno') return null; // agujeros negros, estrellas...
@@ -337,6 +340,7 @@ function crearPerfil(entrada, opts = {}) {
   if (sup?.flora && flora.tipos.length && !flora.densidad) flora.densidad = 0.7;
   if (esLuna) { flora.tipos = arqSup === 'volcan' ? [] : ['liquenes']; flora.densidad = 0.08; }
   const rocas = { tipos: norm(sup?.rocas) || A.rocas.slice(), densidad: A.rocaDens * (0.7 + (sup?.rugosidad ?? 0.5) * 0.6) };
+  if (ESTILO_TIPO[tipoCrudo] === 'maquina') for (const k of ['antenas', 'engranajes']) if (!rocas.tipos.includes(k)) rocas.tipos.unshift(k); // un planeta máquina sin engranajes no se entiende
   const fauna = { tipos: norm(sup?.fauna) || A.fauna.slice(), vida: vidaF };
   if (fauna.tipos.includes('ninguna')) { fauna.tipos = []; fauna.vida = 0; }
   const particulas = norm(sup?.particulas) || A.part.slice();

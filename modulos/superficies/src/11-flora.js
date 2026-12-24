@@ -71,7 +71,7 @@ const CATALOGO = {
   pinaculos(r, C, P) { const g = { alto: r.range(8, 20) }; return [{ nombre: 'Chimenea de hadas', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => pinaculo(M, q, C, d, g), var: 4, capa: 'x', dens: 1.6, pend: 0.6, alt: [0, 1e4], esc: [0.5, 1.8], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.13, h: g.alto * 0.9 }], hundir: 0.8, grumo: true }]; },
   cristalesroca(r, C, P) { const mk = (alto, capa, dens, n, var_) => { const g = { alto, n: r.int(8, 14), grosor: r.range(0.07, 0.13), lados: r.pick([4, 5, 6, 6]), abre: r.range(0.7, 1.2), brillo: 0.22 + 0.4 * P.biolum }; return { nombre: n, clase: 'Mineral', mat: 'cristal', hacer: (M, q, d) => cristalRoca(M, q, C, d, g), var: var_, capa, dens, pend: 0.9, alt: [-3, 1e4], esc: [0.5, 1.8], talla: alto, alinea: 0.35, col: [{ t: 'cil', r: alto * 0.17, h: alto * 0.8 }], luz: 0.8, hundir: alto * 0.04, grumo: capa === 'x' }; }; return [mk(r.range(3, 6), 'g', 12, 'Drusa', 4), mk(r.range(18, 42), 'x', 1.0, 'Catedral de cristal', 3)]; },
   columnas(r, C, P) { const g = { alto: r.range(5, 13), a: r.range(0.45, 0.9), n: 4 }; return [{ nombre: 'Columnas de basalto', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => columnas(M, q, C, d, g), var: 3, capa: 'g', dens: 3.4, pend: 0.6, alt: [-3, 1e4], esc: [0.6, 1.8], talla: g.alto, col: [{ t: 'cil', r: g.a * 5, h: g.alto * 0.45 }], hundir: 0.4, grumo: true }]; },
-  arcos(r, C, P) { const g = { luz: r.range(9, 20), alto: r.range(9, 20), grosor: r.range(0.10, 0.17) }; return [{ nombre: 'Arco natural', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => arco(M, q, C, d, g), var: 3, capa: 'x', dens: 0.5, pend: 0.42, alt: [-2, 1e4], esc: [0.6, 2.4], talla: g.alto, col: [{ t: 'cil', x: -g.luz, z: 0, r: g.alto * g.grosor * 1.6, h: g.alto * 0.6 }, { t: 'cil', x: g.luz, z: 0, r: g.alto * g.grosor * 1.6, h: g.alto * 0.6 }], hundir: 1.2 }]; },
+  arcos(r, C, P) { const g = { luz: r.range(9, 20), alto: r.range(9, 20), grosor: r.range(0.10, 0.17) }; return [{ nombre: 'Arco natural', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => arco(M, q, C, d, g), var: 3, capa: 'x', dens: 0.5, pend: 0.42, alt: [-2, 1e4], esc: [0.6, 2.4], talla: g.alto, col: [-1, 1].map((k) => ({ t: 'cil', x: k * g.luz, y: -g.luz * 0.5, z: 0, r: g.alto * g.grosor * 1.6, h: g.alto * 0.6 + g.luz * 0.5 })), hundir: 1.2 }]; },
   ruinas(r, C, P) { const g = { alto: r.range(5, 9), R: r.range(7, 12), cols: r.int(7, 12) }; return [{ nombre: 'Templo en ruinas', clase: 'Ruina', mat: 'roca', hacer: (M, q, d) => ruina(M, q, C, d, g), var: 3, capa: 'x', dens: 0.28, pend: 0.24, alt: [0.6, 1e4], esc: [0.8, 1.5], talla: g.alto * 1.4, col: [{ t: 'disco', r: g.R * 1.28, y: 0.4, h: 2 }, ...Array.from({ length: g.cols }, (_, k) => ({ t: 'cil', x: Math.cos(k / g.cols * TAU) * g.R, z: Math.sin(k / g.cols * TAU) * g.R, r: g.alto * 0.09, h: g.alto * 0.6 })), { t: 'cil', r: g.R * 0.3, h: g.alto * 0.25 }], hundir: 0.3, luz: 0.9, hito: true }]; },
   obeliscos(r, C, P) { const g = { alto: r.range(10, 26) }; return [{ nombre: 'Obelisco', clase: 'Ruina', mat: 'roca', hacer: (M, q, d) => obelisco(M, q, C, d, g), var: 3, capa: 'x', dens: 0.35, pend: 0.35, alt: [0.6, 1e4], esc: [0.7, 1.5], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.11, h: g.alto }], hundir: 0.6, luz: 0.7, hito: true }]; },
   estatuas(r, C, P) { if (P.estilo === 'tablero') return ['peon', 'torre', 'alfil', 'reina', 'rey'].flatMap((pz, k) => [0, 1].map((neg) => { const alto = { peon: 13, torre: 16, alfil: 19, reina: 24, rey: 26 }[pz]; return { nombre: { peon: 'Peón', torre: 'Torre', alfil: 'Alfil', reina: 'Reina', rey: 'Rey' }[pz] + (neg ? ' negro' : ' blanco'), clase: 'Pieza', mat: 'marmol', tinte: neg ? new THREE.Color(0.05, 0.05, 0.07) : new THREE.Color(0.92, 0.89, 0.82), hacer: (M, q, d) => estatua(M, q, C, d, { alto, pose: 'ajedrez', pieza: pz }), var: 1, capa: 'x', dens: pz === 'peon' ? 1.4 : 0.42, pend: 2, alt: [-50, 1e4], esc: [1, 1], talla: alto, rejilla: 24, col: [{ t: 'cil', r: alto * 0.2, h: alto * 0.8 }], hito: pz === 'rey' }; })); const pose = r.pick(['ofrenda', 'cabeza', 'alzada']), g = { alto: r.range(9, 22), pose }; return [{ nombre: pose === 'cabeza' ? 'Cabeza vigilante' : 'Coloso con esfera', clase: 'Ruina', mat: 'roca', hacer: (M, q, d) => estatua(M, q, C, d, g), var: 2, capa: 'x', dens: 0.24, pend: 0.3, alt: [0.6, 1e4], esc: [0.7, 1.6], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.24, h: g.alto * 0.8 }], hundir: 0.5, luz: 0.8, hito: true }]; },
@@ -135,7 +135,7 @@ const PARS_OBJ_V = 'attribute vec4 aDat;\nvarying vec4 vSpDat;\nvarying vec3 vSp
 const PARS_OBJ_F = 'varying vec4 vSpDat;\nvarying vec3 vSpLoc;\nvarying vec3 vSpLN;\nvarying float vSpH0;\nvarying float vSpAlt;\nuniform vec3 uTinte;\n';
 const VERT_OBJ = 'vec3 transformed=vec3(position);\nvSpDat=aDat;vSpLoc=position;vSpLN=normal;';
 
-function crearMateriales(P, U, uPerfil) {
+function crearMateriales(P, U, uPerfil, mapa) {
   const suelo = P.pal.tierra[1].clone().multiplyScalar(0.35);
   const comunes = (e, rad, corto) => ({ uRad: { value: new THREE.Vector2(rad, corto ? 1 : 0) }, uFlex: { value: e.flex || 0 }, uTinte: { value: e.tinte || new THREE.Color(1, 1, 1) }, uSueloRef: { value: suelo }, uSnow: uPerfil.uSnow, uNieve: uPerfil.uNieve });
   const todos = [];
@@ -186,7 +186,8 @@ function crearMateriales(P, U, uPerfil) {
     const hueso = e.mat === 'hueso'; const u = { ...comunes(e, rad, false), uTexR: uPerfil.uTexR, uEscR: { value: uPerfil.uEsc.value.y }, uRoca: hueso ? { value: new THREE.Color(1, 1, 1) } : uPerfil.uRoca, uC0: uPerfil.uC0, uC1: uPerfil.uC1, uTapa: { value: hueso ? 0.25 : ({ vergel: 0.85, hongos: 0.85, pantano: 0.9, tundra: 0.6, oceano: 0.7, archipielago: 0.7, desierto: 0.55 })[P.arq] ?? 0.3 } };
     if (!hueso) { const c = uPerfil.uRoca.value.clone(), l = lumi(c); u.uRoca = { value: c.multiplyScalar(Math.max(1.35, 0.17 / Math.max(l, 0.01))) }; }
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-    parchear(m, U, 'roca', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + 'uniform sampler2D uTexR;uniform float uEscR;uniform vec3 uRoca;uniform vec3 uC0;uniform vec3 uC1;uniform float uTapa;uniform float uSnow;uniform vec3 uNieve;\nvec3 spNR;\n', color: ROCA_COLOR, normal: 'normal=normalize((viewMatrix*vec4(spNR,0.0)).xyz);', emis: 'totalEmissiveRadiance+=vColor*vSpDat.y*(0.35+0.9*uNight);' });
+    if (mapa) Object.assign(u, mapa.uniforms); // cerca, la tierra de la base sigue el suelo de verdad y no la altura del centro de la pieza
+    parchear(m, U, mapa ? 'rocaM' : 'roca', { uniforms: u, vertPars: (mapa ? GLSL_MAPA : '') + PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA + (mapa ? '{ float spB=spMapaBorde(spW.xz); if(spB>0.0){ float spS=spMapa(spW.xz).x; if(spS>-9e3)vSpAlt=mix(vSpAlt,spW.y-spS,spB); } }\n' : ''), fragPars: PARS_OBJ_F + 'uniform sampler2D uTexR;uniform float uEscR;uniform vec3 uRoca;uniform vec3 uC0;uniform vec3 uC1;uniform float uTapa;uniform float uSnow;uniform vec3 uNieve;\nvec3 spNR;\n', color: ROCA_COLOR, normal: 'normal=normalize((viewMatrix*vec4(spNR,0.0)).xyz);', emis: 'totalEmissiveRadiance+=vColor*vSpDat.y*(0.35+0.9*uNight);' });
     m.userData.prof = guardar(profundidad(U, 'roca', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA }));
     return guardar(m);
   }
@@ -241,11 +242,11 @@ function crearMateriales(P, U, uPerfil) {
 }
 
 /* --- reparto por casillas --- */
-function crearFlora(P, U, campo, Q, cuevas, uPerfil) {
+function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const grupo = new THREE.Group(); grupo.name = 'sp-flora';
   const rng = makeRng(P.seed, 'flora');
   const { lista: especies, C } = crearEspecies(P, rng);
-  const mats = crearMateriales(P, U, uPerfil);
+  const mats = crearMateriales(P, U, uPerfil, Q.nivelCueva === 'baja' ? null : mapa);
   const K = Q.flora;
   const CAPAS = {
     x: { lado: 128, radio: Math.min(P.estilo === 'ciudad' ? 2600 : 2200, Q.vista * 0.42), k: 1 },
