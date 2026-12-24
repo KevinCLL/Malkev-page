@@ -17,6 +17,9 @@ interface Sondas {
   /** Fotogramas que quedan por muestrear; al pedir una muestra se pone a un número y baja sola. */
   muestras: number;
   colores: number;
+  /** Lo más que se ha quedado parada la página esperando a que se compilara un sombreador, en ms, y cuál era. */
+  compilando: number;
+  sombreador: string;
   /** Modos de la nave (universo, superficie…) cuya escena ya está en marcha. */
   listos: string[];
   mensajes: Mensaje[];
@@ -45,7 +48,7 @@ const FOTOGRAMA_MS = 45_000;
 
 export async function ponerSondas(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, paron: 0, ultimo: 0, muestras: 0, colores: 0, listos: [], mensajes: [] });
+    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, paron: 0, ultimo: 0, muestras: 0, colores: 0, compilando: 0, sombreador: '', listos: [], mensajes: [] });
     const vistos = new Set<HTMLCanvasElement>();
     // Contextos que el propio módulo suelta con WEBGL_lose_context (p. ej. rendimiento.js al
     // sondear la GPU con un canvas temporal): eso no es un fallo.
@@ -80,6 +83,25 @@ export async function ponerSondas(page: Page): Promise<void> {
         }
         return ext;
       } as typeof proto.getExtension;
+    }
+
+    // Three.js pregunta por el resultado antes de usar un programa, y hasta que no está compilado el navegador no contesta.
+    for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      for (const pregunta of ['getProgramInfoLog', 'getProgramParameter'] as const) {
+        const original = proto[pregunta] as (p: WebGLProgram, ...resto: unknown[]) => unknown;
+        (proto as unknown as Record<string, unknown>)[pregunta] = function (this: WebGLRenderingContext, programa: WebGLProgram, ...resto: unknown[]) {
+          const antes = performance.now();
+          const respuesta = original.call(this, programa, ...resto);
+          const ms = performance.now() - antes;
+          if (ms > humo.compilando) {
+            humo.compilando = ms;
+            const fuente = this.getShaderSource(this.getAttachedShaders(programa)!.at(-1)!) ?? '';
+            humo.sombreador = [/#define SHADER_NAME (\S+)/, /#define SHADER_TYPE (\S+)/].map((r) => r.exec(fuente)?.[1]).filter(Boolean).join(' ')
+              + ` · ${[...new Set([...fuente.matchAll(/\bu[A-Z]\w*/g)].map((m) => m[0]))].slice(0, 6).join(' ')}`;
+          }
+          return respuesta;
+        };
+      }
     }
 
     // El lienzo que se está viendo: el que queda encima en el centro de la pantalla (el universo y
@@ -170,8 +192,8 @@ export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sonda
       .toBeLessThan(antes);
   }
   return escena.evaluate(() => {
-    const { contextos, fotogramas, perdidos, paron, colores } = window.__humo;
-    return { contextos, fotogramas, perdidos, paron, colores };
+    const { contextos, fotogramas, perdidos, paron, colores, compilando, sombreador } = window.__humo;
+    return { contextos, fotogramas, perdidos, paron, colores, compilando, sombreador };
   });
 }
 

@@ -267,6 +267,44 @@ jobs:
           destination: ./_sitio_pr
       - run: node pr/pruebas/jekyll/comparar.mjs base pr _sitio_base _sitio_pr
 
+  # EXPERIMENTO, se quita en cuanto dé los datos: cuánto tarda Direct3D en compilar los sombreadores de la nave
+  experimento:
+    name: Experimento Direct3D · ${{ matrix.que }}
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [banco, superficies, viajes, humo-1, humo-2, humo-3]
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 40
+    env:
+      FUENTE: json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: false
+      - if: matrix.que == 'banco'
+        run: node fluidez/banco.mjs d3d11-warp
+        working-directory: pruebas
+      - if: matrix.que == 'superficies' || matrix.que == 'viajes'
+        working-directory: pruebas
+        run: |
+          (cd ../web && HOST=127.0.0.1 PORT=4650 NODE_ENV=production TZ=Europe/Madrid node dist/server/entry.mjs > "$RUNNER_TEMP/web.log" 2>&1) &
+          sleep 4
+          node fluidez/sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp ${{ matrix.que == 'superficies' && '/superficies /nave' || '/vuelo-libre /paseo-espacial /cartografia /planetario /atlas /rumbo /planetas /museos' }}
+      - if: startsWith(matrix.que, 'humo')
+        working-directory: pruebas
+        run: |
+          q=${{ matrix.que }}
+          npm run modulos -- --shard=${q#humo-}/3
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && startsWith(matrix.que, 'humo') }}
+        with:
+          name: experimento-${{ matrix.que }}
+          path: pruebas/informe
+          retention-days: 3
+
   # Un solo resultado que mirar (y que exigir para fusionar, si se protege la rama)
   todo:
     name: Todo en verde

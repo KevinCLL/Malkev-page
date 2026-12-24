@@ -47,6 +47,7 @@ for (const { modulo, sala, url } of casos()) {
       { type: 'fotogramas', description: String(humo.fotogramas) },
       { type: 'parón más largo', description: `${(humo.paron / 1000).toFixed(1)} s` },
       { type: 'colores', description: String(humo.colores) },
+      { type: 'sombreador más lento', description: `${(humo.compilando / 1000).toFixed(1)} s · ${humo.sombreador}` },
     );
     await capturar(page, escena, info);
 

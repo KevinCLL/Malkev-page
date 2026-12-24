@@ -15,6 +15,7 @@ import {
  */
 
 const CI = !!process.env.CI;
+const WINDOWS = process.platform === 'win32';
 
 if (!existsSync(join(DIR_WEB, 'dist', 'server', 'entry.mjs'))) {
   throw new Error('Falta la build de la web: ejecuta `npm ci && npm run build` en web/ antes de las pruebas.');
@@ -115,9 +116,11 @@ export default defineConfig({
         viewport: { width: 960, height: 540 },
         trace: 'off',
         screenshot: 'off',
+        // WebGL por software, como en un servidor sin GPU: SwiftShader y, en Windows, WARP, que pasa por el mismo Direct3D
+        // que las tarjetas de verdad.
+        channel: WINDOWS ? 'chrome' : undefined,
         launchOptions: {
-          // WebGL por software (SwiftShader vía ANGLE), como en un servidor sin GPU.
-          args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+          args: [`--use-angle=${WINDOWS ? 'd3d11-warp' : 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
         },
       },
     },
