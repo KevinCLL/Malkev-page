@@ -562,26 +562,32 @@ void main(){
 
 /* ---------- Penachos de géiseres y volcanes ---------- */
 
+// Tipos: 0 géiser y 2 columna de un volcán (láminas que miran a la cámara); 1 paraguas (una cúpula de verdad, que se ve bien desde cualquier lado)
 const PENACHO_VERT = /* glsl */`
 attribute vec4 aDir;attribute vec4 aP;  // dirección + semilla; alto, ancho, tipo, fase
 uniform vec3 uLightDir;
-varying vec2 vQ;varying vec4 vP;varying float vL;varying float vC;varying float vFw;
+varying vec2 vQ;varying vec4 vP;varying float vL;varying float vC;varying float vFw;varying vec3 vNp;varying vec3 vVp;
 void main(){
   vec3 d=normalize(aDir.xyz);
   vec3 W0=(modelMatrix*vec4(d*0.996,1.0)).xyz;vec3 N=normalize(mat3(modelMatrix)*d);
   float s=length(modelMatrix[0].xyz);
   vec3 V=normalize(cameraPosition-W0);
   vec3 S=cross(N,V);float sl=length(S);S/=max(sl,1e-3);
-  vec3 p=W0+(N*position.y*aP.x+S*position.x*aP.y)*s;
-  vQ=position.xy;vP=vec4(aDir.w,aP.z,aP.w,0.0);
   vec3 L=normalize(uLightDir);
   vL=smoothstep(-0.32,0.12,dot(N,L));vC=smoothstep(0.12,0.55,sl);
   vFw=pow(max(dot(-V,L),0.0),4.0);
+  vec3 p;vNp=N;
+  if(aP.z>0.5&&aP.z<1.5){
+    // lo que sube y cae forma una parábola: position.x es la vuelta y position.y la distancia al centro
+    float r=position.y;vec3 T=normalize(cross(N,abs(N.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0))),R=T*cos(position.x)+cross(N,T)*sin(position.x);
+    float rs=r*aP.y;p=W0+(N*((1.0-r*r)*aP.x-0.5*rs*rs)+R*rs)*s;vNp=normalize(N+R*(2.0*r*aP.x/aP.y));vC=mix(0.30,1.0,smoothstep(0.55,1.0,sl));
+  }else p=W0+(N*position.y*aP.x+S*position.x*aP.y)*s;
+  vQ=position.xy;vP=vec4(aDir.w,aP.z,aP.w,0.0);vVp=cameraPosition-p;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);
 }`;
 const PENACHO_FRAG = /* glsl */`
 uniform float uTime;uniform vec3 uCol;uniform vec3 uLightColor;uniform float uInt;
-varying vec2 vQ;varying vec4 vP;varying float vL;varying float vC;varying float vFw;
+varying vec2 vQ;varying vec4 vP;varying float vL;varying float vC;varying float vFw;varying vec3 vNp;varying vec3 vVp;
 ${RUIDO_LIGERO}
 void main(){
   float x=vQ.x,y=vQ.y,i;float t=uTime*0.35+vP.z*9.0;
@@ -590,14 +596,15 @@ void main(){
     float w=0.05+0.62*pow(y,1.35);
     float n=vn(vec3(x*7.0/w*0.3,y*6.0-t*2.2,vP.x*50.0))*0.6+vn(vec3(x*20.0,y*15.0-t*4.0,vP.x*31.0))*0.4;
     i=exp(-pow(x/w,2.0)*2.4)*pow(1.0-y,1.5)*smoothstep(0.0,0.03,y)*(0.45+1.0*n);
+  }else if(vP.y<1.5){
+    // Paraguas: una cáscara fina de polvo. Brilla donde se mira de canto y se deshace antes de tocar el suelo
+    float f=abs(dot(normalize(vNp),normalize(vVp)));vec2 c=vec2(cos(x),sin(x));
+    float n=vn(vec3(c*4.5,y*2.6-t*1.5+vP.x*50.0))*0.6+vn(vec3(c*11.0,y*5.0-t*2.4+vP.x*31.0))*0.4;
+    i=0.17*smoothstep(0.0,0.42,f)/(f+0.22)*(0.35+1.25*n)*smoothstep(1.0,0.50,y)*(0.45+0.55*smoothstep(0.0,0.45,y));
   }else{
-    // Penacho en paraguas: sube, se frena y cae
-    float col=exp(-pow(x/0.07,2.0))*(1.0-smoothstep(0.55,0.95,y));
-    float r=length(vec2(x*0.95,y*1.02));
-    float n=vn(vec3(atan(x,y)*7.0,r*5.0-t*1.5,vP.x*50.0));
-    float cu=smoothstep(0.55,0.86,r)*smoothstep(1.0,0.9,r);
-    float re=smoothstep(1.0,0.2,r)*0.32;
-    i=(col*0.55+cu*0.75+re)*(0.55+0.8*n)*smoothstep(0.0,0.05,y+0.02);
+    // Columna: el chorro que alimenta el paraguas
+    float w=0.10+0.20*y,n=vn(vec3(x*9.0,y*7.0-t*3.0,vP.x*50.0));
+    i=0.55*exp(-pow(x/w,2.0)*2.0)*smoothstep(0.0,0.10,y)*smoothstep(1.0,0.45,y)*(0.5+0.9*n);
   }
   i*=vC*uInt*(vL*(0.55+3.0*vFw)+0.015);
   gl_FragColor=vec4(linearToOutputTexel(vec4(min(uCol*uLightColor*i,vec3(1.0)),1.0)).rgb,1.0);
@@ -614,7 +621,8 @@ const CORRIENTE_FRAG = /* glsl */`
 uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightColor;uniform float uTime;
 uniform vec4 uFlu;      // intensidad, velocidad, filamentos, dureza del borde
 uniform vec4 uPer;      // entrada (inicio, fin), caída, corte final
-varying vec3 vN;varying vec3 vW;varying vec2 vU;
+uniform float uSuelo;   // 1: el gas nace del planeta (centro en el origen, radio 1) y se funde con él
+varying vec3 vN;varying vec3 vW;varying vec2 vU;varying vec3 vO;
 ${RUIDO_LIGERO}
 void main(){
   float f=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
@@ -624,7 +632,7 @@ void main(){
   a=mix(0.5,smoothstep(0.22,0.78,a),uFlu.z);
   float p=smoothstep(uPer.x,uPer.y,u)*exp(-max(u-uPer.y,0.0)*uPer.z)*smoothstep(1.0,uPer.w,u);
   vec3 col=mix(uColA,uColB,smoothstep(0.0,0.9,u));
-  float i=pow(f,uFlu.w)*p*(0.35+1.3*a)*uFlu.x;
+  float i=pow(f,uFlu.w)*p*(0.35+1.3*a)*uFlu.x*mix(1.0,smoothstep(1.0,1.24,length(vO)),uSuelo);
   gl_FragColor=vec4(linearToOutputTexel(vec4(col*uLightColor*i,1.0)).rgb,1.0);
 }`;
 // Cinturón de nubes que comparten dos mundos en contacto

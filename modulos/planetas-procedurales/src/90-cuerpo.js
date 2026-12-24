@@ -397,8 +397,15 @@ class Cuerpo {
   penachos(lista, color) {
     const n = lista.length, pos = [], dir = [], par = [], idx = [];
     lista.forEach((e, i) => {
-      for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos.push(x, y, 0); dir.push(...e.dir, e.sem ?? i * 0.37); par.push(e.alto, e.ancho, e.tipo ?? 0, (i * 0.618) % 1); }
-      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+      const pon = (x, y, tipo, ancho = e.ancho) => { pos.push(x, y, 0); dir.push(...e.dir, e.sem ?? i * 0.37); par.push(e.alto, ancho, tipo, (i * 0.618) % 1); };
+      let k = pos.length / 3;
+      for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) pon(x, y, e.tipo ? 2 : 0, e.tipo ? e.ancho * 0.5 : e.ancho);
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      if (!e.tipo) return;
+      // la cúpula del paraguas
+      const VU = 40, AN = 12; k += 4;
+      for (let a = 0; a <= AN; a++) for (let b = 0; b <= VU; b++) pon((b / VU) * Math.PI * 2, a / AN, 1);
+      for (let a = 0; a < AN; a++) for (let b = 0; b < VU; b++) { const q = k + a * (VU + 1) + b; idx.push(q, q + 1, q + VU + 1, q + 1, q + VU + 2, q + VU + 1); }
     });
     const g = this.guarda(new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDir', new THREE.Float32BufferAttribute(dir, 4)); g.setAttribute('aP', new THREE.Float32BufferAttribute(par, 4)); g.setIndex(idx);
