@@ -1,23 +1,22 @@
 # Mundos exóticos · La Malkevnia
 
-Cuarenta y dos tipos de mundos fantasiosos para el universo de La Malkevnia, generados a partir de una semilla: planetas de cristal, mundos rotos con el núcleo al aire, planetas vivos que te miran, ecumenópolis, mundos-tablero con lunas que son dados, ferrofluido que se eriza, anillos-mundo con su propio sol… La misma semilla da siempre el mismo mundo, con su nombre, su lore, sus datos, su civilización, sus lunas y sus pistas para bajar a pie.
+Tipos de mundos fantasiosos para el universo de La Malkevnia, generados a partir de una semilla (la lista completa, en `TIPOS.md`): planetas de cristal, mundos rotos con el núcleo al aire, planetas vivos que te miran, ecumenópolis, mundos-tablero con lunas que son dados, ferrofluido que se eriza, anillos-mundo con su propio sol… La misma semilla da siempre el mismo mundo, con su nombre, su lore, sus datos, su civilización, sus lunas y sus pistas para bajar a pie.
 
 Usa **la misma API que `modulos/planetas-procedurales/planetas.js`**, así que se puede enchufar donde ya se use aquel generador. Solo depende de `three` (probado con **three@0.160.0**, el mismo que usa toda la nave).
 
 | Archivo | Qué es |
 |---|---|
-| `mundos-exoticos.js` | Núcleo: semilla, nombres, lore, datos, civilización, gravedad, lunas, anillos, atmósfera, satélites, registro de tipos. |
-| `tipos/<id>.js` | Un archivo por tipo (shaders GLSL y geometría propia). `tipos/index.js` los registra. |
-| `mundos-exoticos.bundle.js` | **Todo en un solo módulo ES** (núcleo + 42 tipos). Generado por `build.py`; misma API. |
-| `visor.js` | Visor reutilizable «Cartografía de lo imposible» (ficha, navegación, catálogo, luz). |
-| `galeria.html` | Galería suelta con el visor. Semilla en el hash. |
+| `mundos-exoticos.js` | **El generador en un solo módulo ES**: núcleo (semilla, nombres, lore, civilización, gravedad, lunas, anillos, atmósfera) y todos los tipos. |
+| `visor.js` | El atlas «Cartografía de lo imposible»: viaje entre mundos, ficha, catálogo, campo gravitatorio, visita a las lunas. |
+| `postpro.js` | Render HDR con brillo y compresión de altas luces que usa el visor. |
+| `escaparate.js`, `miniaturas.webp` | Semillas escogidas de cada tipo y sus miniaturas para el catálogo. |
+| `index.html` | La galería suelta con el visor. |
 | `montaje.js` | Extensión para La Malkevnia unificada (`export default async function montar(M)`). |
-| `TIPOS.md` | Catálogo de los 42 tipos con familia, zonas, peso y descripción (generado). |
+| `TIPOS.md` | Catálogo de tipos con familia, zonas, peso y descripción (generado). |
 | `CONTRATO-TIPOS.md` | Cómo se escribe un tipo nuevo. |
-| `build.py` | Regenera el bundle, `dist/galeria-artifact.html` (galería en un único HTML) y `TIPOS.md`. |
-| `dev/` | Banco de pruebas (capturas headless, comprobación de specs). No hace falta para usar el módulo. |
+| `dev/fuente/` | Las fuentes: núcleo sin empaquetar, un archivo por tipo, `build.py` y el banco de pruebas. No hace falta para usar el módulo. En la rama `claude/project-thread-tu2fb7` esas fuentes están en la raíz del módulo. |
 
-Para abrir la galería en local hay que servir la carpeta (`npx serve .` o `python -m http.server`) porque los módulos ES no cargan desde `file://`. Enlaces directos: `galeria.html#k3x9q2` (la semilla decide el tipo) o `galeria.html#cristalino--k3x9q2` (tipo forzado).
+Para abrir la galería en local hay que servir la carpeta (`npx serve .` o `python -m http.server`) porque los módulos ES no cargan desde `file://`. Enlaces directos: `index.html#k3x9q2` (la semilla decide el tipo), `#cristalino` o `#cristalino--k3x9q2` (tipo y semilla), y `--c4--l3` al final para imponer civilización y lunas.
 
 ## Carga
 
@@ -30,7 +29,7 @@ Para abrir la galería en local hay que servir la carpeta (`npx serve .` o `pyth
 </script>
 <script type="module">
   import * as THREE from 'three';
-  import { generatePlanet, planetSpec, randomSeed, EXOTIC_TYPES } from './mundos-exoticos.bundle.js'; // o './mundos-exoticos.js'
+  import { generatePlanet, planetSpec, randomSeed, EXOTIC_TYPES } from './mundos-exoticos.js';
 </script>
 ```
 
@@ -52,6 +51,8 @@ Crea el mundo en Three.js. Devuelve el mismo handle que el generador base, más 
 | `setSunPosition(vec3 \| null)` | Alternativa: posición de la estrella; `update()` recalcula la dirección cada frame. |
 | `setLightColor(color)` | Color de la estrella (`THREE.Color`, hex o CSS). Tiñe toda la luz directa; lo emisivo (lava, ciudades, bioluminiscencia) no cambia. |
 | `lightDirection`, `lightColor` | El `Vector3` y el `Color` compartidos por todos los shaders (se pueden mutar). |
+| `gravedad` | Las zonas gravitatorias: `zonas` (las de `meta.zonasGravitatorias`), `mostrar(sí)` enseña la rejilla deformada con sus anillos, partículas y corredores, `posicion(i, vec3)` da el punto de una zona y `en(dirección, t)` la gravedad en g en esa dirección. |
+| `moons` | Las mallas de las lunas, con sus datos en `userData.luna`. |
 | `dispose()` | Lo saca de la escena y libera geometrías, materiales y texturas. |
 
 `opts`:
@@ -142,7 +143,7 @@ Para que cualquier semilla del universo pueda caer en un mundo exótico sin eleg
 
 ```js
 import { registerPlanetTypes } from '../planetas-procedurales/planetas.js';
-import { REGISTRO_EXOTICOS } from '../mundos-exoticos/mundos-exoticos.bundle.js';
+import { REGISTRO_EXOTICOS } from '../mundos-exoticos/mundos-exoticos.js';
 registerPlanetTypes(REGISTRO_EXOTICOS);
 // o, con otra proporción: registrarEn(registerPlanetTypes, { pesoTotal: 30 })
 ```
@@ -153,35 +154,40 @@ registerPlanetTypes(REGISTRO_EXOTICOS);
 
 `montaje.js` sigue `/mnt/project-files/malkevnia-unificada/CONTRATO.md`:
 
-- Publica la API en `M.exoticos` (todo lo de arriba, más `abrir({ semilla, tipo })`, `cerrar()` y `abierto`).
-- Registra los tipos en planetas.js v2 si encuentra `M.planetasProcedurales.registerPlanetTypes` o `globalThis.PlanetasProcedurales.registerPlanetTypes` (al montar o tras `malkevnia:modules` / `malkevnia:loaded`).
-- Modo a pantalla completa **`cartografia`**: el atlas de mundos exóticos con renderer propio que se libera al salir (`dispose` + `forceContextLoss`). Al entrar: `M.suspend()`, emite `malkevnia:mode` `{ mode: 'cartografia' }` y `M.audio.ambiente('espacio')`; botón «⟵ Volver a la nave» y Esc para salir, que emite `{ mode: 'nave' }` y llama a `M.resume()`. Respeta `M.calidad()`.
-- Se abre con los comandos del ordenador de a bordo `atlas`, `cartografia` o `exoticos` (admiten semilla y tipo: `atlas k3x9q2 cristalino`) y desde una entrada del menú de pausa.
-- Cada mundo mostrado emite `malkevnia:scan` `{ seed, name, type, exotico: true }`.
+- **Universo**: registra los tipos en `../planetas-procedurales/planetas.js`. Desde ese momento salen mundos exóticos en la cartografía estelar y en cualquier sitio que use ese generador, siempre con las mallas ligeras.
+- **Atlas**: modo a pantalla completa `atlas` con `M.modos.entrar`. El visor trae su botón de volver, su Esc (primero cierra lo que haya abierto y después sale) y su resolución adaptable (`rendimientoPropio: true`). Al salir libera el contexto WebGL.
+- **Puente**: la consola delantera de babor gana tres mundos holográficos y la interacción «Atlas de mundos exóticos». No añade colisiones.
+- Otras entradas: órdenes `atlas`, `exoticos` y `mundos` del ordenador (admiten tipo y semilla: `atlas coralino a1`), botón en el menú de pausa y enlace directo `#atlas` o `#atlas-coralino--a1`.
+- Deja en `M.exoticos` toda la API de arriba, más `abrir({ clave } | { tipo, semilla })` (promesa que se cumple al volver), `cerrar()`, `abierto` y `visor`.
 
 ## El visor y la galería
 
 ```js
 import { crearVisor } from './visor.js';
-const visor = crearVisor(document.body, { hash: true });  // o { modo: 'nave', alCerrar, calidad, semilla, tipo, onMundo }
-visor.mostrar('k3x9q2', 'cristalino'); visor.siguiente(1); visor.dispose();
+const visor = crearVisor(document.body, { hash: true });  // o { modo: 'nave', alCerrar, calidad, tipo, semilla, onMundo, alBajar }
+visor.irA({ tipo: 'cristalino', seed: 'k3x9q2' }); visor.siguiente(1); visor.otra(1); visor.azar();
+visor.campoGravitatorio(true); visor.enfocarLuna(0); visor.civilizacion(4); visor.dispose();
 ```
 
-Ficha de exploración con datos, civilización, zonas gravitatorias, lunas, datos propios del tipo, pistas de superficie y bitácora; navegación anterior/siguiente (reproducible: la siguiente de una semilla es siempre la misma), semilla editable y copiable, filtro por familia o tipo, modo «recorrer todos los tipos» con la misma semilla, catálogo, hora y color de la estrella. Teclas: ← → para navegar, R al azar, Esc.
+Se viaja de un mundo a otro con un salto, se cambia su civilización, sus lunas, el paso del tiempo y su estrella, se enseña el campo gravitatorio con el nombre de cada zona, se visita cada luna y se guardan mundos en «Tu atlas» (en el navegador). El catálogo tiene buscador, y cualquier palabra es una semilla. Si se pasa `alBajar(meta)`, la ficha enseña «Bajar a pie». Teclas: ← → otro tipo, ↑ ↓ otra versión, R al azar, G campo gravitatorio, C contemplar, F guardar, Z volver atrás, espacio pausa, Esc.
+
+Los colores y las letras salen de las variables de la nave (`--accent`, `--glow`, `--f-display`…) y, fuera de ella, de los mismos valores por defecto.
 
 ## Rendimiento
 
-Todo es procedural (sin texturas descargadas). Un mundo a pantalla completa en `'alta'` es lo más caro; para muchos a la vez usa `'baja'` y `moons: false` en los lejanos y crea el detalle alto solo al acercarte. Los elementos repetidos (cristales, setas, árboles, islas, fragmentos, satélites) son `InstancedMesh` o `Points` y su número baja con `detail`.
+Todo es procedural (sin texturas descargadas). Un mundo en `'alta'` tiene entre 20 000 y 300 000 triángulos; en `'baja'`, entre 1 000 y 40 000, y de lejos se ve casi igual. Para muchos a la vez usa `'baja'` (es lo que hace `REGISTRO_EXOTICOS` cuando le piden `'media'`) y `moons: false` en los lejanos. Los elementos repetidos (cristales, setas, árboles, islas, fragmentos, satélites) son `InstancedMesh` o `Points` y su número baja con `detail`.
 
 ## Añadir un tipo
 
-Lee `CONTRATO-TIPOS.md`: un archivo `tipos/<id>.js` con un único `export default { id, nombre, familia, zonas, peso, spec(rng, base), build(visual, ctx) }`, sin imports. Añádelo a `tipos/index.js` y ejecuta `python3 build.py`.
+Lee `CONTRATO-TIPOS.md`: un archivo `tipos/<id>.js` con un único `export default { id, nombre, familia, zonas, peso, spec(rng, base), build(visual, ctx) }`, sin imports. Añádelo a `dev/tipos.json`, escoge unas semillas en `dev/escaparate.json` y ejecuta `node dev/miniaturas.cjs --solo <id>` y `python3 build.py` (que regenera `tipos/index.js`).
 
 ## Pruebas
 
 ```bash
 node dev/specs.mjs 500            # contrato y determinismo de 500 semillas, sin GPU
 node dev/shot.cjs --tipo vivo --seeds a1,b2 --views front,night,far --out /tmp/capturas   # capturas en Chromium headless
+node dev/hoja.cjs --tipos fam:vida --seeds a1,b2 --views front,night                      # hoja de contacto
+node dev/visor-test.cjs --w 390 --h 844 --tactil --pasos "quieto; foto inicio"            # la galería entera
 ```
 
 `dev/shot.cjs` y `dev/specs.mjs` necesitan `three` en `lib/three.module.js` (y `node_modules/three` apuntando a él), además de Playwright para las capturas.

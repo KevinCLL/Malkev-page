@@ -57,7 +57,6 @@ export default async function montar(M) {
       const { crearVisor } = await import('./visor.js');
       visor = crearVisor(contenedor, {
         modo: 'nave', calidad, ...(destino || {}), alCerrar: () => salirModo?.(),
-        onMundo: (m) => emitir('scan', { seed: m.seed, name: m.nombre, type: m.tipo, exotico: true }),
       });
       await visor.listo?.catch?.(() => {}); // el fundido se abre con el mundo ya puesto
     };
@@ -151,7 +150,7 @@ async function montarConsola(M, abrir) {
   const cosas = [], t3 = (o) => (cosas.push(o), o);
   const luz = (color, opacity) => t3(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   const holo = new THREE.Group(), tiovivo = new THREE.Group();
-  holo.add(tiovivo);
+  holo.add(tiovivo); tiovivo.scale.setScalar(1.35);
   const malla = (g, m, ...hijos) => { const o = new THREE.Mesh(t3(g), m); if (hijos.length) o.add(...hijos); return o; };
   const cristal = malla(new THREE.IcosahedronGeometry(0.1, 0), luz(0xb59bff, 0.34), new THREE.LineSegments(t3(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.1, 0))), t3(new THREE.LineBasicMaterial({ color: 0xe2d6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))));
   const rosca = malla(new THREE.TorusGeometry(0.078, 0.034, 14, 36), luz(0x7fd6ff, 0.42), malla(new THREE.SphereGeometry(0.016, 12, 8), luz(0xfff0c8, 1)));

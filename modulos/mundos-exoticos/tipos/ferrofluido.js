@@ -90,8 +90,11 @@ vec3 envMap(vec3 R,vec3 L,float lit){
   // cielo: banda de nebulosa violeta y turquesa, como el que se ve desde la nave
   float band=exp(-pow(dot(R,normalize(vec3(0.35,1.0,0.25)))*2.2,2.0));
   float wv=0.5+0.5*sin(R.x*3.1+R.z*2.3+sin(R.y*4.0+R.x*1.7));
-  vec3 sky=vec3(0.012,0.009,0.026)+mix(vec3(0.16,0.06,0.24),vec3(0.04,0.15,0.19),wv)*band*0.9;
-  sky+=vec3(0.05,0.03,0.09)*pow(1.0-abs(R.y),4.0);
+  vec3 sky=vec3(0.05,0.036,0.1)+mix(vec3(0.95,0.26,1.35),vec3(0.16,0.9,1.15),wv)*band*1.5;
+  sky+=vec3(0.32,0.18,0.6)*pow(1.0-abs(R.y),3.0);
+  // un gran difusor de luz sobre el hombro del sol: dibuja la forma de cada púa y de cada onda
+  float dif=dot(R,normalize(L+vec3(0.15,0.95,0.1)));
+  sky+=vec3(2.6,2.35,3.1)*smoothstep(0.7,0.9,dif)*(0.15+0.85*lit);
   vec3 cell=floor(R*70.0);
   float st=step(0.986,hash13(cell))*smoothstep(0.42,0.0,length(fract(R*70.0)-0.5));
   return sky+sun+vec3(0.9,0.88,1.0)*st*0.9;
@@ -125,9 +128,9 @@ export default {
     const V = rng.weighted(VARIANTES.map(v => [v, v.peso]));
     const P = paleta(rng, rng.pick(V.paletas));
     const pattern = rng.int(0, 2);
-    const tiltM = rng.range(0.12, 0.6), azM = rng.range(0, Math.PI * 2);
+    const tiltM = rng.range(0.55, 1.25), azM = rng.range(0, Math.PI * 2);
     const magAxis = [Math.sin(tiltM) * Math.cos(azM), Math.cos(tiltM), Math.sin(tiltM) * Math.sin(azM)];
-    const capLo = rng.range(0.5, 0.66);
+    const capLo = rng.range(0.3, 0.52);
     const anomalies = [];
     const nAn = rng.int(1, 3);
     for (let i = 0; i < 3; i++) {
@@ -135,7 +138,7 @@ export default {
       for (let k = 0; k < 8 && Math.abs(d[0] * magAxis[0] + d[1] * magAxis[1] + d[2] * magAxis[2]) > capLo - 0.1; k++) d = rng.dir();
       anomalies.push([...d, i < nAn ? rng.range(0.75, 1) : 0]);
     }
-    const spikeH = rng.range(0.1, 0.15);
+    const spikeH = rng.range(0.12, 0.19);
     const land = rng.range(0.0, 0.18);
     const temperatura = Math.round(rng.range(-40, 60));
     const campo = Math.round(rng.range(18, 95));

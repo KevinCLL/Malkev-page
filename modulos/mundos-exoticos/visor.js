@@ -384,7 +384,7 @@ export function crearVisor(raiz, opciones = {}) {
   let quietoDesde = 0;         // para retomar el giro lento
   const centroViejo = new THREE.Vector3(), objetivo = new THREE.Vector3(), brazo = new THREE.Vector3();
   const desfase = { x: 0, y: 0, ox: 0, oy: 0 };
-  let compacto = false, fraccion = 0.7, minLibre = 600;
+  let compacto = false, apaisado = false, fraccion = 0.7, minLibre = 600;
 
   function zonaLibre() {
     const b = caja.getBoundingClientRect(), W = b.width, H = b.height;
@@ -392,7 +392,10 @@ export function crearVisor(raiz, opciones = {}) {
     if (caja.classList.contains('mx-limpio')) return r;
     const de = (sel) => { const e = $(sel); if (!e) return null; const q = e.getBoundingClientRect(); return q.width && q.height ? q : null; };
     const ficha = de('.mx-ficha'), lab = de('.mx-lab'), cons = de('.mx-consola'), tit = de('.mx-titulo');
-    if (compacto) {
+    if (apaisado) {
+      r.x0 = W * 0.26; if (caja.dataset.panel) r.x1 = (ficha || lab)?.left - b.left || W; else r.x1 = W * 0.86;
+      if (cons) r.y1 = cons.top - b.top;
+    } else if (compacto) {
       if (tit) r.y0 = Math.min(H * 0.4, tit.bottom - b.top - 6);
       r.y1 = Math.min(...[ficha, lab, cons].filter(Boolean).map(q => q.top - b.top), H);
     } else {
@@ -407,6 +410,7 @@ export function crearVisor(raiz, opciones = {}) {
     const z = zonaLibre(), w = Math.max(80, z.x1 - z.x0), h = Math.max(80, z.y1 - z.y0);
     minLibre = Math.min(w, h * 1.02); fraccion = compacto ? 0.8 : caja.classList.contains('mx-limpio') ? 0.62 : 0.74;
     caja.style.setProperty('--mx-pie', `${Math.round(z.H - ($('.mx-consola').getBoundingClientRect().top - caja.getBoundingClientRect().top)) + 12}px`);
+    caja.style.setProperty('--mx-cx', `${Math.round((z.x0 + z.x1) / 2)}px`); caja.style.setProperty('--mx-cw', `${Math.round(w - 24)}px`);
     desfase.x = Math.round(z.W / 2 - (z.x0 + z.x1) / 2); desfase.y = Math.round(z.H / 2 - (z.y0 + z.y1) / 2);
     if (brusco) { desfase.ox = desfase.x; desfase.oy = desfase.y; }
     const R = radioFoco();
@@ -772,7 +776,8 @@ export function crearVisor(raiz, opciones = {}) {
   /* ---------- Tamaño y resolución adaptable ---------- */
   function redimensionar() {
     const W = caja.clientWidth || innerWidth, H = caja.clientHeight || innerHeight;
-    const antes = compacto; compacto = W < 1020 || H < 560;
+    const antes = compacto; compacto = W < 1120 || H < 560;
+    apaisado = compacto && W > H * 1.45; caja.classList.toggle('mx-apaisado', apaisado); // teléfono tumbado o ventana baja: el título y los paneles van a los lados
     caja.classList.toggle('mx-compacto', compacto); if (antes && !compacto) delete caja.dataset.panel;
     renderer.setPixelRatio(pr); renderer.setSize(W, H, false); pp.setSize(W * pr, H * pr); uPx.value = pr;
     camera.aspect = W / H; encuadrar(true); if (mundo && !Number.isNaN(distObjetivo)) camera.position.setLength(distObjetivo);
@@ -1060,7 +1065,7 @@ const CSS = `
 .mx-crear-c { grid-template-columns: minmax(0, 300px); }
 .mx-nada { color: var(--mx-tenue); }
 
-.mx-aviso { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--mx-ar) + 18px); max-width: min(520px, calc(100% - 32px)); background: var(--mx-solido); border: 1px solid var(--mx-linea2); border-radius: 10px; padding: 9px 16px; font-size: 14px; text-align: center; z-index: 8; animation: mx-aparece 0.25s; }
+.mx-aviso { position: absolute; left: var(--mx-cx, 50%); transform: translateX(-50%); top: calc(var(--mx-ar) + 18px); width: max-content; max-width: min(460px, var(--mx-cw, 80%)); text-wrap: balance; background: var(--mx-solido); border: 1px solid var(--mx-linea2); border-radius: 10px; padding: 9px 16px; font-size: 14px; text-align: center; z-index: 8; animation: mx-aparece 0.25s; }
 
 /* contemplar: solo el mundo y su nombre */
 .mx-limpio .mx-lab, .mx-limpio .mx-ficha, .mx-limpio .mx-consola, .mx-limpio .mx-cima, .mx-limpio .mx-desplegar, .mx-limpio .mx-desig { display: none !important; }
@@ -1074,7 +1079,7 @@ const CSS = `
 .mx-compacto .mx-ancha { display: none !important; }
 .mx-compacto .mx-marca-n { display: none; }
 .mx-compacto .mx-titulo { top: calc(var(--mx-ar) + 14px); width: auto; right: var(--mx-de); }
-.mx-compacto.mx-en-nave .mx-titulo { top: calc(var(--mx-ar) + 62px); }
+.mx-compacto.mx-en-nave .mx-titulo { top: calc(var(--mx-ar) + 64px); }
 .mx-compacto .mx-nombre { font-size: clamp(1.45rem, 6.2vw, 2rem); margin-bottom: 4px !important; }
 .mx-compacto .mx-variante { font-size: 1.14rem; }
 .mx-compacto .mx-desig { display: none; }
@@ -1083,15 +1088,20 @@ const CSS = `
 .mx-compacto .mx-cat-abrir { width: auto !important; }
 .mx-compacto .mx-ir { display: none; }
 .mx-compacto .mx-pestanas { display: contents; }
-.mx-compacto .mx-aviso { top: auto; bottom: var(--mx-pie, 150px); width: max-content; }
+.mx-compacto .mx-aviso { top: auto; bottom: var(--mx-pie, 150px); }
 .mx-compacto .mx-consola > button, .mx-compacto .mx-pestanas button { padding: 0 2px; min-height: 44px; font-size: 13.5px; }
 .mx-compacto .mx-pestanas button[aria-expanded=true] { background: rgba(181, 155, 255, 0.24); border-color: var(--mx-linea2); }
 .mx-compacto .mx-lab, .mx-compacto .mx-ficha { display: none; top: auto; left: var(--mx-iz); right: var(--mx-de); margin-inline: auto; width: auto; max-width: 620px; bottom: calc(var(--mx-ab) + var(--mx-m) + 128px); max-height: min(46%, 420px); background: var(--mx-solido); }
 .mx-compacto[data-panel=lab] .mx-lab { display: block; }
 .mx-compacto[data-panel=ficha] .mx-ficha { display: flex; }
 .mx-compacto .mx-marca span { max-width: 180px; }
+.mx-apaisado .mx-titulo { right: auto; width: 34%; }
+.mx-apaisado .mx-lab, .mx-apaisado .mx-ficha { left: auto; margin: 0; width: min(340px, 44%); top: calc(var(--mx-ar) + var(--mx-m)); bottom: var(--mx-pie, 90px); max-height: none; }
+.mx-apaisado .mx-aviso { max-width: min(420px, 60%); }
+@media (max-height: 520px) { .mx-apaisado .mx-consola { max-width: none; grid-template-columns: minmax(0, 2.2fr) repeat(4, minmax(0, 1fr)); } .mx-apaisado .mx-rumbo { grid-column: auto; } .mx-apaisado .mx-consola > button, .mx-apaisado .mx-pestanas button { min-height: 48px; } }
 @media (max-width: 520px) { .mx-tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .mx-crear-c { grid-template-columns: minmax(0, 1fr); } .mx-tipos b { font-size: 0.86rem; } .mx-tipos button > :not(.mx-mini) { padding: 0 11px; } }
 @media (max-width: 360px) { .mx-compacto .mx-consola > button, .mx-compacto .mx-pestanas button { font-size: 13px; } }
 @media (max-height: 760px) { .mx-visor:not(.mx-compacto) .mx-nombre { font-size: 1.9rem; } .mx-visor:not(.mx-compacto) .mx-titulo { top: calc(var(--mx-ar) + 50px); } .mx-visor:not(.mx-compacto) .mx-lab { max-height: calc(100% - 262px); } }
+.mx-en-nave:not(.mx-compacto) .mx-titulo { top: calc(var(--mx-ar) + 74px) !important; }
 @media (prefers-reduced-motion: reduce) { .mx-visor *, .mx-visor *::before, .mx-visor *::after { animation: none !important; transition-duration: 0.01s !important; } .mx-escena { transition-duration: 0.26s !important; } }
 `;

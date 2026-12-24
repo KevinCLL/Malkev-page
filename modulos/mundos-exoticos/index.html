@@ -29,7 +29,7 @@ html, body { margin: 0; height: 100%; background: #07050f; color: #e9e2ff; overf
 const arranque = document.getElementById('arranque');
 try {
   const { crearVisor } = await import('./visor.js');
-  crearVisor(document.body, { hash: true });
+  globalThis.visor = crearVisor(document.body, { hash: true });
   arranque.remove();
 } catch (e) {
   console.error(e);
