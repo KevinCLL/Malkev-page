@@ -2,7 +2,7 @@
 const { chromium } = require('/opt/node22/lib/node_modules/playwright'); const path = require('path');
 (async () => {
   const [sc, w = 1280, h = 720, dpr = 1, mob = 0, page = 'local.html'] = process.argv.slice(2);
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.PAR ? ['--enable-angle-features=enableParallelCompileAndLink'] : [])] });   // PAR=1: programs compile in other threads and say when they are ready, as on Windows
   const cx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr, hasTouch: !!+mob, isMobile: !!+mob });
   const pg = await cx.newPage(); const errs = [];
   if (!process.env.FONTS) await pg.route(/fonts\.g(oogleapis|static)\.com/, (r) => r.abort());

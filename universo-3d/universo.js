@@ -585,6 +585,27 @@ const fetchFiles = (baseUrl) => { const base = baseUrl ? new URL(baseUrl, locati
 /** Fetches the ship and the seven worlds without building anything, for a host with a quiet moment before the trip. */
 export const preload = ({ baseUrl } = {}) => Promise.all(Object.values(fetchFiles(baseUrl))).then(() => {});
 
+// The light of the nebula on the ship's metals and clearcoat: a lilac source above, a cyan one to the right and a rose one below, over a violet dome. It is computed here in the
+// layout that three uses for blurred reflections (CubeUV): asking its PMREMGenerator means compiling three programs, and waiting for them, in the middle of the loading.
+// One row per step of roughness: size of the tile, where it goes, how much is left of the dome's gradient, and strength and tightness of each source, fitted to what three gives.
+const LIGHT_STEPS = [[32, 0, 0, 0.988, 0.991, 16.7, 0.984, 24.3, 0.983, 20.6], [16, 0, 64, 0.986, 0.943, 15.89, 0.907, 22.47, 0.94, 19.61], [16, 48, 64, 0.974, 0.825, 13.91, 0.698, 17.43, 0.766, 16.14],
+  [16, 96, 64, 0.934, 0.597, 10.13, 0.456, 11.44, 0.58, 11.81], [16, 144, 64, 0.843, 0.349, 6.025, 0.253, 6.588, 0.345, 7.694], [16, 192, 64, 0.811, 0.26, 4.612, 0.189, 4.893, 0.244, 5.495],
+  [16, 240, 64, 0.769, 0.197, 3.611, 0.149, 3.669, 0.179, 4.191], [16, 288, 64, 0.73, 0.171, 3.063, 0.127, 3.083, 0.146, 3.425]];
+function shipLight() {
+  const W = 336, H = 128, px = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat, one = half(1);
+  const src = [[-0.5, 0.65, 0.4], [0.8, 0.1, -0.5], [0.1, -0.7, 0.6]].map((v) => new THREE.Vector3(...v).normalize()), col = [[1.275, 1.054, 2.295], [0.22, 0.935, 1.155], [0.5, 0.175, 0.325]];
+  const mid = [0.09, 0.056, 0.1975], tilt = [0.06, 0.044, 0.1225], d = new THREE.Vector3();
+  for (const [n, x0, y0, g, ...k] of LIGHT_STEPS) for (let f = 0; f < 6; f++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = (2 * i + 1 - n) / (n - 2), v = (2 * j + 1 - n) / (n - 2);                // each face carries a border of one texel, for the interpolation
+    if (f === 0) d.set(1, v, u); else if (f === 1) d.set(-u, 1, -v); else if (f === 2) d.set(-u, v, 1); else if (f === 3) d.set(-1, v, -u); else if (f === 4) d.set(-u, -1, v); else d.set(u, v, -1);
+    d.normalize(); const at = ((y0 + (f > 2 ? n : 0) + j) * W + x0 + (f % 3) * n + i) * 4, e = src.map((l, q) => k[q * 2] * Math.exp(k[q * 2 + 1] * (d.dot(l) - 1)));
+    for (let c = 0; c < 3; c++) px[at + c] = half(mid[c] + tilt[c] * g * d.y + e[0] * col[0][c] + e[1] * col[1][c] + e[2] * col[2][c]);
+    px[at + 3] = one;
+  }
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.HalfFloatType, THREE.CubeUVReflectionMapping, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter);
+  t.needsUpdate = true; return t;
+}
+
 /**
  * createUniverse({ canvas, container, onExit, intro, first, baseUrl, adaptive, onEvent })
  *  canvas    – <canvas> to render into (required). Sized from its own client box (ResizeObserver).
@@ -717,20 +738,6 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   // every frame starts from the same pair of buffers, whatever extra passes other modules insert (an odd number of swaps would alternate them)
   const draw = (dt) => { composer.readBuffer = composer.renderTarget2; composer.writeBuffer = composer.renderTarget1; composer.render(dt); };
 
-  // image-based light for the ship's metals and clearcoat: soft lilac, cyan and rose sources over a violet dome
-  let envRT = null;
-  function buildEnv() {
-    const pm = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 32, 16);
-    const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, vertexShader: DIR_VERT,
-      fragmentShader: `varying vec3 vDir; float lobe(vec3 d, vec3 l, float k){ return pow(max(dot(d, normalize(l)), 0.0), k); }
-        void main(){ vec3 d = normalize(vDir); vec3 c = mix(vec3(0.03, 0.012, 0.075), vec3(0.15, 0.10, 0.32), d.y*0.5 + 0.5);
-          c += vec3(0.75, 0.62, 1.35)*lobe(d, vec3(-0.5, 0.65, 0.4), 16.0)*1.7 + vec3(0.2, 0.85, 1.05)*lobe(d, vec3(0.8, 0.1, -0.5), 24.0)*1.1 + vec3(1.0, 0.35, 0.65)*lobe(d, vec3(0.1, -0.7, 0.6), 20.0)*0.5;
-          gl_FragColor = vec4(c, 1.0); }` });
-    s.add(new THREE.Mesh(geo, mat));
-    const old = envRT; envRT = pm.fromScene(s, 0.02); old?.dispose(); pm.dispose(); geo.dispose(); mat.dispose();
-    shipApi?.object.traverse((o) => { if (o.material?.isMeshStandardMaterial) { o.material.envMap = envRT.texture; o.material.envMapIntensity = 0.75; } });
-  }
-
   // ---------- route
   const gate = () => { let ok; const when = new Promise((r) => { ok = r; }); return { when, ok }; };
   const ROUTE = ROUTE_DEF.map((d, i) => ({
@@ -801,7 +808,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     if (!travel) progress();
   }
   function progress() {
-    const s = stopList[waiting] || FIRST, j = s.job, w = Math.round(100 * (s.ready ? 1 : j ? 1 - (2 * j.submit.length + j.link.length + j.draw.length) / j.total : 0));
+    const s = stopList[waiting] || FIRST, j = s.job, w = Math.round(100 * (s.ready ? 1 : j ? 1 - (2 * j.submit.length + [...j.mats].filter((m) => compiling.has(m)).length + j.draw.length) / j.total : 0));
     if (waiting != null) { el.warpS.textContent = `Cartografiando ${nameOf(s)} · ${w} %`; el.lbar.style.width = w + '%'; }
     if (el.go?.disabled) { el.bar.style.width = w + '%'; el.status.textContent = `Cartografiando ${nameOf(s)}…`; }
   }
@@ -1176,8 +1183,8 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   const ro = new ResizeObserver(resize);
   document.fonts?.ready.then(() => { if (!disposed) layout(); });
 
-  // the GPU can drop the context (driver reset, phone in the background): three restores its state, baked textures are ours to redo
-  const onRestored = () => { try { sky.bake(renderer); buildEnv(); } catch (e) { console.warn('universo: contexto recuperado a medias', e); } };
+  // the GPU can drop the context (driver reset, phone in the background): three restores its state, the baked nebula is ours to redo
+  const onRestored = () => { try { sky.bake(renderer); } catch (e) { console.warn('universo: contexto recuperado a medias', e); } };
   canvas.addEventListener('webglcontextrestored', onRestored);
 
   // ---------- loading. Whatever would stop the page is done beforehand and in pieces: shaders compile in the driver's own threads, and each piece of a world is drawn once,
@@ -1190,16 +1197,19 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   if (!withIntro) { root.classList.add('uv-loading', 'uv-plot'); el.warp.classList.add('uv-on'); warpShown = true; el.warpK.textContent = 'TRAZANDO RUMBO'; el.warpTo.textContent = 'Preparando la nave'; }
   const gl = renderer.getContext(), pause = (ms = 0) => new Promise((r) => setTimeout(r, ms));
   const nap = (ms) => new Promise((ok) => { const wake = () => { clearTimeout(t); nudge = null; ok(); }, t = setTimeout(wake, ms); nudge = wake; });   // a new order cuts it short
-  // plenty of processors: as soon as the first picture has its programs, all the others are launched, and they are ready long before the first landing.
+  // plenty of processors: once the first world is ready, the programs of all the others are launched, and they are ready long before the first landing.
   // If not, world by world, so that the picture does not have to fight for them.
   const EAGER = renderer.extensions.has('KHR_parallel_shader_compile') && (navigator.hardwareConcurrency || 4) >= 8;
   const partsOf = (object) => { const list = []; object.traverse((o) => { if (o.material && o.geometry) list.push(o); }); return list; };
+  // The first use of a program makes the page wait until the driver has finished with everything it has been given, not only with that one:
+  // nothing is drawn for the first time while anything is still compiling.
+  const compiling = new Set(); let launchedAt = 0, settledAt = 0;
   // Launches the programs of these meshes and returns their materials. A program depends on where it will be drawn (tone mapping, colour space) and on how many lights
   // there are the first time: none for our own materials, which are drawn alone then.
   function launchPrograms(meshes, target, lit = null) {
     if (lit) seatLights();
     renderer.setRenderTarget(target);
-    try { return [...renderer.compile({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, camera, lit)]; }
+    try { const mats = [...renderer.compile({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, camera, lit)]; for (const m of mats) compiling.add(m); launchedAt = performance.now(); return mats; }
     catch (e) { console.warn('universo: compile', e); return []; } finally { renderer.setRenderTarget(null); }
   }
   // Asking whether a program is ready is a round trip to the graphics process, which may be busy: one at a time and with pauses.
@@ -1213,7 +1223,13 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     }
     return true;
   }
-  async function whenLinked(mats, ms) { const until = performance.now() + ms; for (const m of mats) for (let t = 10; !disposed && !linked(m) && performance.now() < until; t = Math.min(60, t * 1.5)) await pause(t); }
+  // is everything compiled? (a driver that never answers is given up on after twenty seconds)
+  function settled() {
+    if (!compiling.size) return true;
+    for (const m of compiling) { if (!linked(m) && performance.now() - launchedAt < 20000) return false; compiling.delete(m); }
+    if (performance.now() - launchedAt < 1200) settledAt = performance.now();
+    return true;
+  }
   // resolves when the card has done all it has been asked for so far
   const cardDone = () => new Promise((ok) => {
     const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + 3000; gl.flush();
@@ -1238,14 +1254,14 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
       s.starCol.set(p.info?.estrella?.color ?? 0xffffff);
       s.ctx = { camera, sunDir: s.sunDir, renderer, scene };
       const parts = partsOf(p.object);
-      s.job = { submit: parts.slice(), link: [], draw: parts, cam: null, at: 0, total: parts.length * 4 };
+      s.job = { submit: parts.slice(), mats: new Set(), draw: parts, cam: null, total: parts.length * 4 };
       s.p = p; refreshStops(); buildRoute(); markRoute();
     } catch (e) { console.error(s.id, e); }
     if (!s.p) s.told.ok(false);
   }
   function submit(s, all) {
     const j = s.job;
-    while (j?.submit.length) { for (const m of launchPrograms([j.submit.shift()], composer.renderTarget2)) if (!j.link.includes(m)) j.link.push(m); j.at = performance.now(); if (!all) break; }
+    while (j?.submit.length) { for (const m of launchPrograms([j.submit.shift()], composer.renderTarget2)) j.mats.add(m); if (!all) break; }
   }
   // who gets the next bit of work
   function pick() {
@@ -1260,8 +1276,8 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   async function advance(s) {
     const j = s.job, seen = running && drawable, hurry = s === stopList[waiting] || s === wanted;
     if (j.submit.length) { submit(s); if (seen) await nap(hurry ? 0 : 60); }
-    else if (j.link.length) { if (linked(j.link[0]) || performance.now() - j.at > 20000) { j.link.shift(); if (!j.link.length && performance.now() - j.at < 1200) j.at = performance.now(); } else await nap(50); }
-    else if (seen && performance.now() - j.at < 250) await nap(60);                         // fresh from the compiler: the driver goes on with its own part for a moment, and drawing now would have to wait for it
+    else if (!settled()) await nap(50);
+    else if (seen && performance.now() - settledAt < 250) await nap(60);                    // fresh from the compiler: the driver goes on with its own part for a moment, and drawing now would have to wait for it
     else {
       if (!j.cam) {
         j.cam = new THREE.PerspectiveCamera(55, 16 / 9, camera.near, camera.far); j.cam.position.copy(arrivalPos(s)); j.cam.lookAt(s.pos); j.cam.updateMatrixWorld(); s.p.object.updateMatrixWorld(true);
@@ -1277,21 +1293,25 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   const complete = (async () => {
     // all that the first picture needs is launched together, and so is the world that will be flown to first
     const flat = new THREE.PlaneGeometry(2, 2), pane = (m) => new THREE.Mesh(flat, m), alone = [...partsOf(sky.group), dust, tunnel], to = composer.renderTarget2;
-    const base = [...launchPrograms(partsOf(sky.nebulaScene()), to), ...launchPrograms(bloom.materials.map(pane), to), ...launchPrograms([pane(lens.material)], null), ...launchPrograms(alone, to)];
+    launchPrograms([...partsOf(sky.nebulaScene()), ...bloom.materials.map(pane)], to); launchPrograms([pane(lens.material)], null); launchPrograms(alone, to);
     mark('lanzado'); await build(FIRST); submit(FIRST, true); if (disposed) return;
     mark('destino'); const makeShip = await files.ship; if (disposed) return;
-    try { shipApi = makeShip(THREE); sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene)); } catch (e) { console.error('ship', e); }
+    try {
+      shipApi = makeShip(THREE); const light = shipLight();
+      sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; if (o.material?.isMeshStandardMaterial) { o.material.envMap = light; o.material.envMapIntensity = 0.75; } });
+      scene.add(shipApi.object); launchPrograms(partsOf(shipApi.object), to, scene);
+    } catch (e) { console.error('ship', e); }
     mark('nave');
     // the others are built while the driver compiles; one that arrives late takes its place in the route then
     let spare = false; const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (spare && !travel) submit(s, true); await pause(); } builtOk(); })();
-    await Promise.all([Promise.race([rest, pause(1500)]), whenLinked(base, 15000)]); if (disposed) return;
-    mark('compilado'); if (EAGER) { spare = true; for (const s of stopList) submit(s, true); }
-    sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
+    await Promise.race([rest, pause(1500)]); for (let t = 10; !disposed && !settled(); t = Math.min(60, t * 1.5)) await pause(t);
+    if (disposed) return;
+    mark('compilado'); sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
     mark('cielo'); drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose(); mark('primer dibujo');
-    // behind a curtain, the first world is worth a moment more: the trip starts with the jump
-    if (!running && FIRST.job) for (const until = performance.now() + 800; !disposed && !FIRST.ready && (!FIRST.job.link.length || performance.now() < until);) await advance(FIRST);
+    if (!running) while (!disposed && FIRST.job && !FIRST.ready) await advance(FIRST);       // behind a curtain, the trip starts with the jump
     root.classList.remove('uv-loading'); layout(); mark('listo'); readyOk();
     for (;;) {
+      if (EAGER && !spare && (FIRST.ready || !FIRST.p)) { spare = true; for (const s of stopList) submit(s, true); }
       if (el.go?.disabled && (FIRST.p ? FIRST.ready : stopList.some((s) => s.ready))) openIntro();
       if (disposed) return;
       const s = pick();
@@ -1357,7 +1377,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
       });
       texs.forEach((t) => t.dispose());
       try { shipApi?.object.userData.dispose?.(); } catch (e) { /* already gone */ }
-      sky.dispose(); envRT?.dispose(); composer.passes.forEach((p) => p.dispose?.()); composer.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      sky.dispose(); composer.passes.forEach((p) => p.dispose?.()); composer.dispose(); renderer.dispose(); renderer.forceContextLoss();
       root.remove();
     },
     /** Fly (warp) to a world by id ('izaro') or by its number in ROUTE_IDS. The jump leaves as soon as that world is ready; an order given during a warp is flown on arrival.
