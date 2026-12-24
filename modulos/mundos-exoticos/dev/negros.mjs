@@ -1,13 +1,13 @@
 // node dev/negros.mjs [--parte 1/2] [--w 321 --h 201] [--calidad media] [--rompe] · Recorre el atlas entero, tipo a tipo, con el navegador portándose como una tarjeta de verdad
-// (tarjeta.js) y mira todos los fotogramas, también los de los viajes: antes del resplandor no puede haber ni un píxel roto (NaN o infinito), y en la imagen final, ningún
+// (tarjeta.js; en Windows no se imita nada: es Direct3D) y mira todos los fotogramas, también los de los viajes: antes del resplandor no puede haber ni un píxel roto (NaN o infinito), y en la imagen final, ningún
 // cuadrado negro. Con ancho y alto impares, para que haya un píxel justo en el centro. --rompe pone un píxel roto a propósito, para ver que la prueba lo ve.
-import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
-const require = createRequire(import.meta.url), { chromium } = require('playwright'), val = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url'; import { abrirNavegador, REAL } from './navegador.mjs';
+const val = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp' }, [parte, partes] = val('--parte', '1/1').split('/').map(Number), t0 = Date.now();
 const srv = http.createServer((q, r) => { const f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
-await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +val('--w', 321), height: +val('--h', 201) } }), errores = new Set();
+await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const b = await abrirNavegador(), p = await b.newPage({ viewport: { width: +val('--w', 321), height: +val('--h', 201) } }), errores = new Set();
 await p.route(/googleapis|gstatic/, (r) => r.abort()); p.on('pageerror', (e) => errores.add(e.message)); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ERR_FAILED|GPU stall|software WebGL|KHR_parallel/.test(m.text())) errores.add(m.text().slice(0, 400)); });
-await p.addInitScript({ path: path.join(RAIZ, 'dev/tarjeta.js') }); await p.addInitScript(() => { window.__tarjeta.estricto = true; });
+await p.addInitScript({ path: path.join(RAIZ, 'dev/tarjeta.js') }); await p.addInitScript((real) => { window.__tarjeta.estricto = !real; }, REAL);
 await p.goto(`http://127.0.0.1:${srv.address().port}/dev/galeria-dev.html?calidad=${val('--calidad', 'media')}&paso=0.12#espejo--a1`); await p.waitForFunction(() => window.visor?.renderer, null, { timeout: 60000 });
 await p.evaluate(() => {
   const v = window.visor, pp = v.postpro, pinta = pp.render, gl = v.renderer.getContext(), O = (window.__o = { cuadros: 0, rotos: 0, negros: 0, casos: [] }); let hdr = null, sal = null;

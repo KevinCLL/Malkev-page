@@ -1,0 +1,31 @@
+# El atlas de mundos exóticos en un Windows de verdad: el Chrome de la máquina, su compilador de sombreadores y un Direct3D que no necesita tarjeta gráfica.
+# Qué se mide en cada parte: modulos/mundos-exoticos/dev/windows.sh. Solo corre en esta rama, y solo al tocar ese guion o este fichero. No publica nada.
+name: Atlas en Windows
+on:
+  push:
+    branches: [claude/project-thread-tu2fb7]
+    paths: ['modulos/mundos-exoticos/dev/windows.sh', '.github/workflows/atlas-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-windows
+  cancel-in-progress: true
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [saltos, detalle-ahora, detalle-antes, negros-1, negros-2, negros-3, rotos-1, rotos-2, rotos-3]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: modulos/mundos-exoticos
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bash modulos/mundos-exoticos/dev/windows.sh ${{ matrix.parte }}
