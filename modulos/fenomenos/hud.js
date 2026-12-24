@@ -47,13 +47,13 @@ const CSS = `
 @keyframes fx-tiembla2{0%{transform:translate(var(--fx-dx,0px),var(--fx-dy,0px))}100%{transform:translate(calc(0px - var(--fx-dx,0px)),0)}}
 @media (max-width:640px),(max-height:480px){.fx-aviso:not(:last-child){display:none}}
 @media (max-width:640px){.fx-panel{top:var(--fx-panel-top,auto);bottom:var(--fx-panel-bottom,calc(150px + env(safe-area-inset-bottom,0px)));width:min(200px,46vw)}.fx-msg{font-size:13px}}
-.fx-hud[data-modo="vuelo"]{--fx-x:calc(50% + 19px);--fx-ancho:min(460px,calc(100% - 590px))}
+.fx-hud[data-modo="vuelo"]{--fx-x:calc(50% + 19px);--fx-top:calc(14px + env(safe-area-inset-top,0px));--fx-ancho:min(460px,calc(100% - 590px));--fx-panel-top:clamp(146px,34%,calc(100% - 384px))}
 .fx-hud[data-modo="universo"]{--fx-panel-top:calc(74px + env(safe-area-inset-top,0px));--fx-panel-right:auto;--fx-panel-left:max(18px,env(safe-area-inset-left,0px))}
 @media (max-width:880px){
-  .fx-hud[data-modo="vuelo"]{--fx-x:50%;--fx-ancho:min(420px,calc(100% - 32px));--fx-top:calc(156px + env(safe-area-inset-top,0px));--fx-panel-top:calc(234px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto}
+  .fx-hud[data-modo="vuelo"]{--fx-x:50%;--fx-ancho:min(420px,calc(100% - 32px));--fx-top:calc(236px + env(safe-area-inset-top,0px));--fx-panel-top:calc(156px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto;--fx-panel-right:auto;--fx-panel-left:max(16px,env(safe-area-inset-left,0px))}
   .fx-hud[data-modo="universo"]{--fx-top:calc(146px + env(safe-area-inset-top,0px));--fx-panel-top:calc(66px + env(safe-area-inset-top,0px));--fx-panel-bottom:auto}
-  .fx-hud[data-modo="universo"] .fx-ph,.fx-hud[data-modo="universo"] .fx-med{display:none}
-  .fx-hud[data-modo="universo"] .fx-panel{width:min(250px,66vw);padding-top:2px}}
+  .fx-hud[data-modo] .fx-ph,.fx-hud[data-modo] .fx-med{display:none}
+  .fx-hud[data-modo] .fx-panel{width:min(250px,66vw);padding-top:2px}}
 @media (max-height:480px){
   .fx-hud[data-modo="vuelo"]{--fx-x:calc(50% + 19px);--fx-top:calc(14px + env(safe-area-inset-top,0px));--fx-ancho:max(230px,calc(100% - 590px));--fx-panel-top:calc(100px + env(safe-area-inset-top,0px));--fx-panel-right:auto;--fx-panel-left:max(16px,env(safe-area-inset-left,0px))}
   .fx-hud[data-modo="universo"]{--fx-top:calc(88px + env(safe-area-inset-top,0px));--fx-ancho:min(380px,calc(100% - 390px));--fx-x:calc(100% - 16px - min(190px,50% - 195px));--fx-panel-top:calc(14px + env(safe-area-inset-top,0px));--fx-panel-left:auto;--fx-panel-right:max(16px,env(safe-area-inset-right,0px))}
