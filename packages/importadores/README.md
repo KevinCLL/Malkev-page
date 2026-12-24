@@ -1,7 +1,7 @@
 # Importadores de la filmoteca y la biblioteca
 
 Pasan las pelis, series, libros y manga de Malkev al catálogo de Malkevnia (PostgreSQL, ver
-`packages/catalogo/db/migrations/001_esquema.sql` en la rama `claude/bdd-admin-…`), completando los
+`packages/catalogo/db/migrations/001_esquema.sql`), completando los
 datos con **TMDB** (pelis y series) y **Open Library** (libros). El manga ya trae sus datos de AniList.
 
 Node 22 o superior, sin dependencias: no hace falta `npm install`.
@@ -9,7 +9,7 @@ Node 22 o superior, sin dependencias: no hace falta `npm install`.
 ```bash
 cd packages/importadores
 cp .env.example .env            # y pon tu TMDB_API_KEY
-node bin/importar.js --coleccion ../../poc/coleccion.json
+npm run importar -- --coleccion ../catalogo/seed/coleccion.json
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f salida/catalogo.sql
 ```
 
@@ -17,14 +17,14 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f salida/catalogo.sql
 
 | Opción | Qué lee | De dónde sale |
 |---|---|---|
-| `--coleccion poc/coleccion.json` | Todo lo que ya importó la POC (643 pelis, 189 series, 127 libros, 100 mangas) | `npm run coleccion:export` en `poc/` |
+| `--coleccion ../catalogo/seed/coleccion.json` | Todo lo que ya importó la POC (643 pelis, 189 series, 127 libros, 100 mangas) | Viene con el catálogo, en `packages/catalogo/seed/` |
 | `--filmaffinity 700344` | Valoraciones de Filmaffinity, descargándolas | Tu id de usuario. Filmaffinity suele responder 403 a los scripts. |
 | `--filmaffinity carpeta/` | Las mismas páginas guardadas con Ctrl+S | `https://www.filmaffinity.com/es/userratings.php?user_id=ID&p=1&orderby=4&chv=list` (y p=2, 3…) |
 | `--goodreads export.csv` | Biblioteca de Goodreads | *My Books → Import and export → Export library* |
 | `--anilist Malkev` | Lista de manga, manhwa, manhua y novela ligera | API pública de AniList |
 | `--csv mio.csv [--tipo libro]` | Lo que no está en ninguna web (DVD, la estantería física…) | Una hoja de cálculo exportada a CSV |
 
-Las fuentes se combinan: `--coleccion poc/coleccion.json --goodreads export.csv --csv dvds.csv`. Las fichas
+Las fuentes se combinan: `--coleccion ../catalogo/seed/coleccion.json --goodreads export.csv --csv dvds.csv`. Las fichas
 repetidas (mismo id de Filmaffinity, Goodreads, AniList, TMDB, Open Library o ISBN, o mismo título y año)
 se juntan en una.
 

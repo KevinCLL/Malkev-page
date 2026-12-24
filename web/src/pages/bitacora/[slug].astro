@@ -1,10 +1,15 @@
 ---
 import Nave from '../../layouts/Nave.astro';
 import Comentarios from '../../components/Comentarios.vue';
-import { hayCatalogo, leerEntrada } from '../../lib/bitacora';
+import { hayCatalogo, leerEntrada, resolverUrlAntigua } from '../../lib/bitacora';
 
-const e = await leerEntrada(Astro.params.slug!);
-if (!e) return Astro.rewrite('/404');
+const slug = Astro.params.slug!;
+const e = await leerEntrada(slug);
+if (!e) {
+  // Puede que el capitán le haya cambiado la dirección: el catálogo recuerda las anteriores.
+  const actual = await resolverUrlAntigua(`/bitacora/${slug}/`);
+  return actual && actual !== slug ? Astro.redirect(`/bitacora/${encodeURIComponent(actual)}`, 301) : Astro.rewrite('/404');
+}
 // La portada de los posts antiguos es la primera imagen de su texto: así no sale dos veces.
 const portada = e.portada && !e.html?.includes(e.portada) ? e.portada : null;
 const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Europe/Madrid' });
