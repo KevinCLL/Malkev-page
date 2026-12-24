@@ -1,5 +1,5 @@
-// En desarrollo, enlaza ../assets (imágenes, audio y PDF de la web Jekyll) en public/assets
-// para que los posts antiguos vean sus imágenes. En Docker se copian directamente.
+// Enlaza ../assets (imágenes, audio y PDF de la web Jekyll) en public/assets para que los posts
+// antiguos los encuentren, con `npm run dev` y con `npm run build`. En Docker ya vienen copiados.
 import { existsSync, symlinkSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 

@@ -66,9 +66,6 @@ curl -s http://127.0.0.1:4400/api/v1 | head -c 200
 En este modo no hace falta el `seed.mjs` de la web. Para no repetir los `-f`, pon en `.env`:
 `COMPOSE_FILE=docker-compose.yml:docker-compose.catalogo.yml`.
 
-La web guarda durante un minuto lo que lee del catálogo: si abres la bitácora antes del `seed`,
-las entradas tardan ese minuto en aparecer.
-
 ## 4. Publica con el proxy inverso
 
 Elige el bloque según lo que encontraste en el paso 0.
