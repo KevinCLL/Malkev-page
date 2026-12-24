@@ -106,7 +106,7 @@ const PERFIL_BASE = {
   bloom: { intensidad: 0.38, umbral: 0.9, rodilla: 0.6, radio: 0.75 },
   bruma: { densidad: 0.018, color: [0.020, 0.012, 0.045], cielo: 7 },
   ao: { intensidad: 1.0, radio: 0.8 },
-  aire: { densidad: 0.045, haz: 1.0 },      // niebla que hace visibles los haces
+  aire: { densidad: 0.020, haz: 1.3, sol: 1.0 },      // niebla que hace visibles los haces de las lámparas y del sol
   gi: 1.25,                                  // fuerza de la luz rebotada
   gradacion: 'purpura-chill',
 };
@@ -115,9 +115,9 @@ const P = (o) => ({ ...PERFIL_BASE, ...o, bloom: { ...PERFIL_BASE.bloom, ...(o.b
 /** Perfiles de las salas de La Malkevnia (ids de layout.json). Editables en pipeline.perfiles. */
 export const PERFILES_SALA = {
   defecto: P({}),
-  puente: P({ exposicion: 1.12, gi: 1.5, aire: { densidad: 0.013, haz: 1 }, bloom: { intensidad: 0.36, radio: 0.8 }, bruma: { densidad: 0.014, color: [0.016, 0.016, 0.040] } }),
+  puente: P({ exposicion: 1.12, gi: 1.5, aire: { densidad: 0.008, haz: 1, sol: 0.9 }, bloom: { intensidad: 0.36, radio: 0.8 }, bruma: { densidad: 0.014, color: [0.016, 0.016, 0.040] } }),
   pasillo: P({ bloom: { intensidad: 0.45, radio: 0.7 }, bruma: { densidad: 0.02 } }),
-  maquinas: P({ exposicion: 1.05, gradacion: 'reactor', aire: { densidad: 0.05, haz: 1 }, bloom: { intensidad: 0.62, umbral: 0.8, radio: 0.85 }, bruma: { densidad: 0.03, color: [0.030, 0.012, 0.070] } }),
+  maquinas: P({ exposicion: 1.05, gradacion: 'reactor', aire: { densidad: 0.032, haz: 1 }, bloom: { intensidad: 0.62, umbral: 0.8, radio: 0.85 }, bruma: { densidad: 0.03, color: [0.030, 0.012, 0.070] } }),
   recreativa: P({ gradacion: 'nebulosa', bloom: { intensidad: 0.55, radio: 0.8 }, bruma: { densidad: 0.022, color: [0.040, 0.010, 0.050] } }),
   proyeccion: P({ exposicion: 0.92, gradacion: 'cine', bloom: { intensidad: 0.30 }, bruma: { densidad: 0.012 } }),
   bitacora: P({ gradacion: 'ambar', bloom: { intensidad: 0.36 }, bruma: { densidad: 0.016, color: [0.040, 0.022, 0.030] } }),
@@ -261,6 +261,27 @@ void main() {
 	gl_FragColor = vec4( clamp( c, 0.0, 1.0 ), 1.0 );
 }`;
 
+// Bordes: en HDR el promedio del MSAA se hace antes del tono y los filos de lo que brilla siguen dentados.
+// Un FXAA sobre la imagen ya terminada los deja limpios (sólo toca donde hay contraste).
+const FRAG_BORDES = /* glsl */`
+uniform sampler2D tColor; uniform vec2 uPx;
+varying vec2 vUv;
+float luma( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
+void main() {
+	vec3 m = texture2D( tColor, vUv ).rgb;
+	float a = luma( texture2D( tColor, vUv + vec2( -1.0, -1.0 ) * uPx ).rgb ), b = luma( texture2D( tColor, vUv + vec2( 1.0, -1.0 ) * uPx ).rgb );
+	float c = luma( texture2D( tColor, vUv + vec2( -1.0, 1.0 ) * uPx ).rgb ), d = luma( texture2D( tColor, vUv + vec2( 1.0, 1.0 ) * uPx ).rgb ), l = luma( m );
+	float mn = min( l, min( min( a, b ), min( c, d ) ) ), mx = max( l, max( max( a, b ), max( c, d ) ) );
+	vec2 dir = vec2( - ( ( a + b ) - ( c + d ) ), ( a + c ) - ( b + d ) );
+	float red = max( ( a + b + c + d ) * 0.03125, 0.0078125 );
+	dir = clamp( dir / ( min( abs( dir.x ), abs( dir.y ) ) + red ), - 8.0, 8.0 ) * uPx;
+	vec3 r1 = 0.5 * ( texture2D( tColor, vUv - dir * 0.16667 ).rgb + texture2D( tColor, vUv + dir * 0.16667 ).rgb );
+	vec3 r2 = r1 * 0.5 + 0.25 * ( texture2D( tColor, vUv - dir * 0.5 ).rgb + texture2D( tColor, vUv + dir * 0.5 ).rgb );
+	float l2 = luma( r2 );
+	vec3 r = l2 < mn || l2 > mx ? r1 : r2;
+	gl_FragColor = vec4( mx - mn < max( 0.035, mx * 0.12 ) ? m : r, 1.0 );
+}`;
+
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
 /* ------------------------------------------------------------------ */
@@ -270,6 +291,22 @@ function balanceBlanco(temp, tinte, out = new THREE.Vector3()) {
   out.set(1 + 0.16 * temp + 0.05 * tinte, 1 - 0.12 * tinte, 1 - 0.16 * temp + 0.05 * tinte);
   const l = out.x * 0.2126 + out.y * 0.7152 + out.z * 0.0722;
   return out.multiplyScalar(1 / l);
+}
+const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * Bajo y medio pintan directamente en pantalla y no tienen pase final: su gradación es una recta por canal
+ * (color * gana + sube), la que pasa por dos grises (0.04 y 0.45) después de las mismas cuentas que hace ese pase.
+ */
+const _bal = new THREE.Vector3(), _gris = [[0, 0, 0], [0, 0, 0]];
+export function rectaDeColor(g, gana, sube) {
+  balanceBlanco(g.temperatura, g.tinte, _bal);
+  for (let k = 0; k < 2; k++) {
+    const x = k ? 0.45 : 0.04, c = _gris[k];
+    for (let i = 0; i < 3; i++) { let v = x * Math.pow(_bal.getComponent(i), 0.45); v = Math.pow(Math.max(0, v * g.gain[i] + g.lift[i] * (1 - v)), 1 / Math.max(0.01, g.gamma[i])); c[i] = Math.max((v - 0.26) * g.contraste + 0.26, v * 0.6); }
+    const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, s = 1 - suave(0, 0.55, l), h = suave(0.4, 1, l);
+    for (let i = 0; i < 3; i++) c[i] += g.sombras[i] * s + g.luces[i] * h;
+  }
+  for (let i = 0; i < 3; i++) { const m = (_gris[1][i] - _gris[0][i]) / 0.41; gana.setComponent(i, m); sube.setComponent(i, _gris[0][i] - 0.04 * m); }
 }
 const lerp = (a, b, k) => a + (b - a) * k;
 function mezclarPerfil(dst, src, k) {
@@ -320,7 +357,7 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
   let aire = null;           // { pasar(camera, opciones) → Texture, soltar(), dispose() }
 
   /* --- objetivos de render (se crean bajo demanda) --- */
-  const rt = { hdr: null, comp: null, mips: [] };
+  const rt = { hdr: null, comp: null, ldr: null, mips: [] };
   const rtOpts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false };
 
   /* --- materiales de los pases --- */
@@ -337,8 +374,9 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
     uVineta: { value: 0 }, uColorVineta: { value: new THREE.Vector3() }, uGrano: { value: 0 }, uAberracion: { value: 0 },
     uGradacion: { value: 1 }, uAspecto: { value: 1 }, uRes: { value: new THREE.Vector2() }, uTiempo: { value: 0 }, uVista: { value: 0 },
   });
+  const mBordes = mat(FRAG_BORDES, { tColor: { value: null }, uPx: { value: new THREE.Vector2() } });
   const mCopia = mat(/* glsl */`uniform sampler2D tColor; uniform int uModo; varying vec2 vUv;
-    void main(){ vec4 c = texture2D( tColor, vUv ); if ( uModo == 1 ) c.rgb = c.rrr; if ( uModo == 3 ) c.rgb = vec3( 1.0 - clamp( c.g / 25.0, 0.0, 1.0 ) ); if ( uModo == 2 ) c.rgb = c.rgb / ( 1.0 + c.rgb ); gl_FragColor = vec4( c.rgb, 1.0 ); }`, { tColor: { value: null }, uModo: { value: 0 } });
+    void main(){ vec4 c = texture2D( tColor, vUv ); if ( uModo == 1 ) c.rgb = c.rrr; if ( uModo == 3 ) c.rgb = vec3( 1.0 - clamp( c.g / 25.0, 0.0, 1.0 ) ); if ( uModo == 4 ) c.rgb *= 4.0; if ( uModo == 2 || uModo == 4 ) c.rgb = pow( c.rgb / ( 1.0 + c.rgb ), vec3( 0.4545 ) ); gl_FragColor = vec4( c.rgb, 1.0 ); }`, { tColor: { value: null }, uModo: { value: 0 } });
 
   function liberar(k) { if (rt[k]) { rt[k].dispose(); rt[k] = null; } }
   function asegurarObjetivos() {
@@ -349,13 +387,14 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
       liberar('hdr'); rt.hdr = new THREE.WebGLRenderTarget(w, h, { ...rtOpts, depthBuffer: true, samples: muestras });
       rt.hdr.texture.name = 'ilum.hdr'; estado.muestras = muestras;
     }
-    if (w !== estado.ancho || h !== estado.alto) { estado.ancho = w; estado.alto = h; if (rt.comp) rt.comp.setSize(w, h); for (const m of rt.mips) m.dispose(); rt.mips.length = 0; }
+    if (w !== estado.ancho || h !== estado.alto) { estado.ancho = w; estado.alto = h; if (rt.comp) rt.comp.setSize(w, h); if (rt.ldr) rt.ldr.setSize(w, h); for (const m of rt.mips) m.dispose(); rt.mips.length = 0; }
     const conAire = aire && r.volumetricos === 'completo';
     if (conAire && !rt.comp) { rt.comp = new THREE.WebGLRenderTarget(w, h, rtOpts); rt.comp.texture.name = 'ilum.comp'; } else if (!conAire && rt.comp) { liberar('comp'); aire?.soltar(); }
     if (r.bloom && !rt.mips.length) {
       let mw = w, mh = h;
       for (let i = 0; i < 6; i++) { mw = Math.max(1, Math.ceil(mw / 2)); mh = Math.max(1, Math.ceil(mh / 2)); const m = new THREE.WebGLRenderTarget(mw, mh, rtOpts); m.texture.name = 'ilum.bloom' + i; rt.mips.push(m); if (mw <= 2 && mh <= 2) break; }
     } else if (!r.bloom && rt.mips.length) { for (const m of rt.mips) m.dispose(); rt.mips.length = 0; }
+    if (r.bordes && !rt.ldr) { rt.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); rt.ldr.texture.name = 'ilum.ldr'; } else if (!r.bordes && rt.ldr) liberar('ldr');
     return conAire;
   }
 
@@ -392,7 +431,8 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
     u.uGrano.value = r.grano ? g.grano : 0;
     u.uAberracion.value = r.aberracion ? Math.max(g.aberracion, 0.35) : 0;
     u.uAspecto.value = estado.ancho / Math.max(1, estado.alto); u.uRes.value.set(estado.ancho, estado.alto); u.uTiempo.value = estado.tiempo % 60;
-    quad.material = mFinal; renderer.setRenderTarget(estado.destino); quad.render(renderer);
+    quad.material = mFinal; renderer.setRenderTarget(rt.ldr || estado.destino); quad.render(renderer);
+    if (rt.ldr) { mBordes.uniforms.tColor.value = rt.ldr.texture; mBordes.uniforms.uPx.value.set(1 / estado.ancho, 1 / estado.alto); quad.material = mBordes; renderer.setRenderTarget(estado.destino); quad.render(renderer); }
   }
   function ver(tex, modo) { mCopia.uniforms.tColor.value = tex; mCopia.uniforms.uModo.value = modo; quad.material = mCopia; renderer.setRenderTarget(estado.destino); quad.render(renderer); }
 
@@ -409,7 +449,7 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
       for (const s of sistemas) s.antesDeRender?.(renderer, scene, camera, api, { hdr, xr });
       renderer.autoClear = true;
       if (!hdr) {
-        // la exposición de cada sala también vale sin postproceso; la gradación, no
+        // la exposición de cada sala también vale sin postproceso; la gradación la ponen los materiales (rectaDeColor)
         renderer.toneMappingExposure = estado.exposicionBase * actual.exposicion;
         renderer.setRenderTarget(xr ? prevRT : estado.destino);
         renderer.render(scene, camera);
@@ -418,14 +458,14 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
       const conAire = asegurarObjetivos();
       renderer.setRenderTarget(rt.hdr); renderer.render(scene, camera);
       let fuente = rt.hdr.texture, tAire = null;
-      if (conAire && (tAire = aire.pasar(camera, { pasos: r.pasosVolumen, densidad: actual.aire.densidad * (r.fuerzaAire ?? 1), haz: actual.aire.haz, tiempo: estado.tiempo }))) {
+      if (conAire && (tAire = aire.pasar(camera, { pasos: r.pasosVolumen, densidad: actual.aire.densidad * (r.fuerzaAire ?? 1), haz: actual.aire.haz, sol: actual.aire.sol, tiempo: estado.tiempo }))) {
         mComp.uniforms.tColor.value = fuente; mComp.uniforms.tAire.value = tAire; mComp.uniforms.uAire.value = 1;
         quad.material = mComp; renderer.setRenderTarget(rt.comp); quad.render(renderer); fuente = rt.comp.texture;
       }
       const texBloom = r.bloom && rt.mips.length ? pasarBloom(fuente) : null;
       const v = estado.vista !== 'final' && opts.vistas?.(estado.vista);
       if (estado.vista === 'bloom' && texBloom) ver(texBloom, 2);
-      else if (estado.vista === 'aire' && tAire) ver(tAire, 2);
+      else if (estado.vista === 'aire' && tAire) ver(tAire, 4);
       else if (v) ver(v.tex, v.modo ?? 0);
       else salida(fuente, texBloom);
     } finally {
@@ -441,7 +481,7 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
   }
   function aplicarNivel() {
     estado.r = { ...RASGOS[estado.n], ...estado.overrides }; U.uNivel.value = estado.n;
-    if (!estado.r.hdr) { liberar('hdr'); liberar('comp'); for (const m of rt.mips) m.dispose(); rt.mips.length = 0; estado.ancho = 0; aire?.soltar(); }
+    if (!estado.r.hdr) { liberar('hdr'); liberar('comp'); liberar('ldr'); for (const m of rt.mips) m.dispose(); rt.mips.length = 0; estado.ancho = 0; aire?.soltar(); }
     for (const s of sistemas) { try { s.setNivel?.(estado.n, estado.r); } catch (e) { console.warn('[iluminación]', e); } }
   }
   aplicarNivel();
@@ -492,7 +532,7 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
     dispose() {
       for (const s of sistemas) { try { s.dispose?.(); } catch (e) { console.warn(e); } } sistemas.clear();
       liberar('hdr'); liberar('comp'); for (const m of rt.mips) m.dispose(); rt.mips.length = 0;
-      aire?.dispose?.(); aire = null; for (const m of [mComp, mBaja, mSube, mFinal, mCopia]) m.dispose(); quad.dispose();
+      aire?.dispose?.(); aire = null; for (const m of [mComp, mBaja, mSube, mFinal, mBordes, mCopia]) m.dispose(); quad.dispose();
     },
   };
   return api;

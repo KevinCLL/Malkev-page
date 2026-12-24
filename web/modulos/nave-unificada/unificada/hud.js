@@ -1,4 +1,4 @@
-// HUD común de la capa unificada: avisos breves, píldoras de estado, secciones del menú de pausa
+// HUD común de la capa unificada: avisos breves, píldoras de estado (el menú de pausa está en pausa.js)
 // y barra de progreso de la pantalla de carga. Todo con los tokens de la nave (--panel, --line…).
 
 const CSS = `
@@ -8,8 +8,6 @@ const CSS = `
 .mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
 #mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
 #mk-pildoras>*{pointer-events:auto}
-.mk-sec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,rgba(170,140,255,.28));display:grid;gap:10px}
-.mk-sec h3{margin:0;font:600 11px var(--f-mono,monospace);letter-spacing:.22em;text-transform:uppercase;color:var(--muted,#a99cd6)}
 #mk-carga{height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
 #mk-carga i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:width .4s}
 #mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
@@ -85,20 +83,6 @@ export function crearListaSalas({ mapa, salas, actual }) {
     const id = actual();
     for (const b of botones) { const aqui = b.dataset.sala === id; b.toggleAttribute('aria-current', aqui); b.title = aqui ? 'Estás aquí' : ''; }
   });
-}
-
-/** Secciones del menú de pausa (debajo del panel de rendimiento). */
-export function crearPausa() {
-  const host = document.getElementById('ajustes') || document.querySelector('#pause .card');
-  return {
-    seccion(titulo, nodo) {
-      if (!host) return () => {};
-      const s = document.createElement('section'); s.className = 'mk-sec';
-      const h = document.createElement('h3'); h.textContent = titulo; s.append(h, nodo);
-      host.appendChild(s);
-      return () => s.remove();
-    },
-  };
 }
 
 /**

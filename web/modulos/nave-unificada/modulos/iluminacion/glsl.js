@@ -12,7 +12,7 @@ precision highp sampler2DArray;
 precision highp sampler3D;
 uniform sampler2D uLuz;          // datos de luces, salas y sondas de reflejo (una fila cada una)
 uniform sampler2DArray uVis;     // plano: sala, sonda y visibilidad de cada luz
-uniform sampler3D uGI;           // luz rebotada: armónicos L1 de R, G, B y validez
+uniform sampler3D uGI;           // luz rebotada: armónicos L1 de R, G, B, validez y versión compacta (luminancia L1, color)
 uniform vec4 uPlano;             // 1/ancho, 1/fondo, altura de techo, medio grosor de muro
 uniform vec4 uRejilla;           // columnas, filas, alturas de sonda, intensidad del rebote
 uniform vec4 uTamVis;            // ancho, fondo (texeles), fila de salas, fila de sondas
@@ -82,13 +82,22 @@ bool ilumLuz( const in int i, const in int sala, const in vec3 P, const in vec3 
 // Luz rebotada: armónicos L1 (media y primer momento de la radiancia) interpolados entre sondas válidas.
 float ilumGISH( const in vec3 q, out vec4 R, out vec4 G, out vec4 B ) {
 	vec2 uv = q.xz * uPlano.xy;
-	float ny = uRejilla.z, h = clamp( q.y / uPlano.z * ny - 0.5, 0.0, ny - 1.0 ) + 0.5, k = 1.0 / ( 4.0 * ny );
+	float ny = uRejilla.z, h = clamp( q.y / uPlano.z * ny - 0.5, 0.0, ny - 1.0 ) + 0.5, k = 1.0 / ( 6.0 * ny );
 	float v = textureLod( uGI, vec3( uv, ( 3.0 * ny + h ) * k ), 0.0 ).r;
 	if ( v < 0.004 ) { R = vec4( 0.0 ); G = R; B = R; return 0.0; }
 	R = textureLod( uGI, vec3( uv, h * k ), 0.0 ) / v;
 	G = textureLod( uGI, vec3( uv, ( ny + h ) * k ), 0.0 ) / v;
 	B = textureLod( uGI, vec3( uv, ( 2.0 * ny + h ) * k ), 0.0 ) / v;
 	return v;
+}
+// Lo mismo en dos lecturas, para los niveles bajo y medio: la dirección sale de la luminancia y el color va aparte.
+float ilumGIC( const in vec3 q, out vec4 L, out vec3 C ) {
+	vec2 uv = q.xz * uPlano.xy;
+	float ny = uRejilla.z, h = clamp( q.y / uPlano.z * ny - 0.5, 0.0, ny - 1.0 ) + 0.5, k = 1.0 / ( 6.0 * ny );
+	vec4 c = textureLod( uGI, vec3( uv, ( 5.0 * ny + h ) * k ), 0.0 );
+	if ( c.a < 0.004 ) { L = vec4( 0.0 ); C = vec3( 0.0 ); return 0.0; }
+	L = textureLod( uGI, vec3( uv, ( 4.0 * ny + h ) * k ), 0.0 ) / c.a; C = c.rgb / c.a;
+	return c.a;
 }
 // Reconstrucción no lineal (Hazel, Geomerics): irradiancia/π que nunca se hace negativa ni pierde contraste.
 float ilumGeo( const in vec4 s, const in vec3 n ) {
@@ -187,15 +196,18 @@ float ilumSombraSol( const in vec3 P, const in vec3 N, const in float ruido ) {
 	float dl = 1.0 - clamp( dot( N, uSolDir ), 0.0, 1.0 );
 	vec3 q = ( uHuecoMat[ 4 ] * vec4( P + N * ( 0.015 + 0.05 * dl ), 1.0 ) ).xyz * 0.5 + 0.5;
 	if ( q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0 || q.z >= 1.0 ) return 0.0;
-	float n = max( 6.0, uSombPar.x * 0.75 ), giro = ruido * 6.2831853, s = 0.0, m = 0.0;
+	float n = clamp( uSombPar.x * 1.5, 8.0, 28.0 ), giro = ruido * 6.2831853, s = 0.0, m = 0.0;
 	vec2 esc = vec2( 1.0 / par.z, 1.0 / par.x );                    // metros → uv
-	for ( int i = 0; i < 6; i ++ ) {
-		float z = ilumProf( 4, q.xy + ilumVogel( i, 6.0, giro ) * esc * 0.16 );
+	for ( int i = 0; i < 8; i ++ ) {
+		float z = ilumProf( 4, q.xy + ilumVogel( i, 8.0, giro ) * esc * 0.17 );
 		if ( z < q.z - 0.0008 ) { s += z; m += 1.0; }
 	}
-	float pen = m < 0.5 ? 0.02 : clamp( ( q.z - s / m ) * par.y * 0.022, 0.015, 0.16 );
+	// casi todo el suelo está a pleno sol o en plena sombra: sólo el borde merece todas las muestras
+	if ( m < 0.5 ) return 1.0;
+	if ( m > 7.5 ) return 0.0;
+	float pen = clamp( ( q.z - s / m ) * par.y * 0.022, 0.015, 0.16 );
 	float luz = 0.0;
-	for ( int i = 0; i < 18; i ++ ) {
+	for ( int i = 0; i < 28; i ++ ) {
 		if ( float( i ) >= n ) break;
 		luz += step( q.z - 0.0008, ilumProf( 4, q.xy + ilumVogel( i, n, giro ) * esc * pen ) );
 	}

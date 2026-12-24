@@ -532,13 +532,27 @@ float pxSize(float worldSize,vec4 mv){
 
 const OVERLAY_VERT = /* glsl */`
 varying vec3 vObj;varying vec3 vNormalV;
+#ifdef MAPA
+precision highp samplerCube;
+uniform samplerCube uRelieve;uniform vec4 uForma;
+#endif
 void main(){
   vObj=normalize(position);
   vNormalV=normalize(normalMatrix*normal);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+  vec3 p=position;
+#ifdef MAPA
+  // mundos sin redondear: la capa sigue la forma del planeta
+  if(uForma.x>0.0)p*=1.0+uForma.x*uForma.w*(textureLod(uRelieve,vObj,uForma.z).a-uForma.y);
+#endif
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
 }`;
 
 const OVERLAY_FRAG = /* glsl */`
+#ifdef MAPA
+// planetas.js v3: el relieve viene horneado en un mapa cúbico (a = altura, rgb = pendiente)
+precision highp samplerCube;
+uniform samplerCube uRelieve;uniform vec4 uNiveles;uniform float uListo;
+#endif
 uniform float uHasTerrain;uniform vec3 uSeedOffset;uniform float uFreq;uniform float uWarp;uniform float uSea;uniform int uOctaves;
 uniform vec3 uCivOff;uniform vec3 uLightW;uniform float uTime;
 uniform float uFire,uCity,uRoad,uFarm,uHaze,uEcu,uRuin,uBright,uMulti;
@@ -578,6 +592,15 @@ void main(){
   if(uFire+uCity+uRoad+uFarm+uHaze+uEcu+uRuin<0.001)discard;
   vec3 n=normalize(vObj);
   float land=1.0,coast=0.0,elev=0.3;
+#ifdef MAPA
+  if(uListo<0.02)discard;
+  vec4 R=texture(uRelieve,n);
+  if(uNiveles.w>-8.0){
+    float al=(R.a-uNiveles.w)/max(uNiveles.z-uNiveles.w,0.03);
+    land=smoothstep(0.0,0.02,al);elev=al*0.55;coast=1.0-smoothstep(0.0,0.14,elev);
+  }else elev=0.12+0.4*clamp((R.a-uNiveles.x)/max(uNiveles.z-uNiveles.x,0.03),0.0,1.0);
+  land*=1.0-0.85*smoothstep(2.5,7.0,length(R.rgb));   // en las laderas empinadas no construye nadie
+#else
   if(uHasTerrain>0.5){
     float h=heightAt(n,uOctaves);
     if(uSea>0.0){land=smoothstep(uSea,uSea+0.006,h);elev=h-uSea;coast=1.0-smoothstep(0.0,0.12,elev);}
@@ -587,6 +610,7 @@ void main(){
     float h=fbm(n*1.8+uCivOff*0.7,4)*0.5+0.5;
     land=smoothstep(0.47,0.49,h);elev=h-0.48;coast=1.0-smoothstep(0.0,0.1,elev);
   }
+#endif
   // Mar abierto sin arcologías ni bruma: no hay nada que pintar (ahorra todo el Worley)
   if(land<0.001&&uEcu<0.001&&uHaze<0.001)discard;
   vec3 L=normalize((viewMatrix*vec4(uLightW,0.0)).xyz);
@@ -632,10 +656,22 @@ void main(){
   vec3 cA=mix(uCol1,uCol2,uMulti*step(0.5,fract(W1.z*7.3)));
   vec3 lights=vec3(0.0);
   lights+=vec3(1.0,0.5,0.18)*fire*uFire*0.9;
+#ifdef MAPA
+  // miles de puntos pequeños con el centro casi blanco, en vez de una mancha de color
+  float pxN=length(fwidth(n));
+  float mota=smoothstep(0.15,0.85,snoise(n*190.0+uCivOff.zyx));mota=mix(0.32,mota,smoothstep(0.010,0.003,pxN));
+  float foco=cityM*(0.05+1.55*mota*(0.35+0.65*grain)+0.35*cityM*grain);
+  lights+=mix(cA,vec3(1.0,0.93,0.84),smoothstep(0.35,1.5,foco)*0.75)*foco*uCity;
+#else
   lights+=cA*cityM*(0.2+1.25*grain*(0.45+0.55*grain2))*uCity;
+#endif
   lights+=mix(uCol2,uCol1,0.4)*roads*uRoad*0.85;
   lights+=mix(uCol1,uCol2,0.35)*ecu*uEcu*0.7;
+#ifdef MAPA
+  lights+=cA*(big*0.10+smoothstep(0.35,0.95,dens)*0.004)*(uCity+uEcu);
+#else
   lights+=cA*(big*0.18+smoothstep(0.35,0.95,dens)*0.025)*(uCity+uEcu); // resplandor del cielo
+#endif
   lights*=uBright;
 
   // Día: campos, manchas urbanas, ruinas, bruma (composición "over" premultiplicada)
@@ -1210,9 +1246,12 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
         uBright: { value: meta.cultura.brillo }, uMulti: { value: meta.cultura.id === 'artistica' ? 1 : 0 },
         uCol1: { value: colA }, uCol2: { value: colB }, uHazeCol: { value: C(hazeHex) }, uUrbanCol: { value: C(0x6d6880) },
       });
+      // planetas.js v3 presta su mapa de relieve: las luces caen siempre en tierra firme
+      const mapa = !!(pu.uRelieve && pu.uNiveles && pu.uListo);
+      if (mapa) Object.assign(u, { uRelieve: pu.uRelieve, uNiveles: pu.uNiveles, uListo: pu.uListo, uForma: pu.uForma ?? { value: new THREE.Vector4() } });
       const geo = track(new THREE.SphereGeometry(1.0025, segW, Math.round(segW / 2)));
       const mat = track(new THREE.ShaderMaterial({
-        vertexShader: OVERLAY_VERT, fragmentShader: OVERLAY_FRAG, uniforms: u,
+        vertexShader: OVERLAY_VERT, fragmentShader: OVERLAY_FRAG, uniforms: u, defines: mapa ? { MAPA: 1 } : {},
         transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.NormalBlending,
       }));
       mat.extensions = { derivatives: true };
@@ -1648,7 +1687,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     // apagamos las luces de ciudad del propio shader del planeta: ahora mandan las nuestras
     const pu = planet.uniforms || planet.mesh?.material?.uniforms;
     const prevCity = pu?.uCity ? pu.uCity.value : null;
-    if (pu?.uCity) pu.uCity.value = 0;
+    if (pu?.uCity && !meta.superficiePropia) pu.uCity.value = 0;
     attached = { planet, surf, orbit, prevCity, pu };
     buildSurface(planet, surf);
     buildOrbital(planet, orbit, surf);

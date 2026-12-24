@@ -65,7 +65,7 @@ export default async function montar(M, N = {}, opciones = {}) {
   const cosas = M.interact || window.__nave?.interact || [];
   let foco = null, etiqueta = '', gestoFoco = null;
   // las cajas y los libros vienen flotando: basta una mano para llamarlos
-  const gestoDe = txt => { const g = Cuerpo.gestoPara(txt); return g !== 'coger' ? g : /\blata\b/i.test(txt) ? 'pulsar' : 'atraer'; };
+  const gestoDe = txt => { const g = Cuerpo.gestoPara(txt); return g !== 'coger' ? g : /\blata\b|cabecera/i.test(txt) ? 'pulsar' : 'atraer'; };
   function mirarFoco(p) {
     let d = 1e9; foco = null;
     for (const it of cosas) { const q = Math.hypot(p.x - it.x, p.z - it.z); if (q < it.r && q < d) { d = q; foco = it; } }
@@ -99,6 +99,7 @@ export default async function montar(M, N = {}, opciones = {}) {
     if (modo !== 'nave' || (uso && foco === uso)) return;       // el vestidor lanza su propio gesto
     const txt = limpio(d?.label), g = gestoDe(txt);
     if (/sentar.*consola/i.test(txt)) consola = [...document.querySelectorAll('.mode-hint')].find(e => /rdenes/.test(e.textContent)) || null;
+    if (/\bsorbo\b/i.test(txt) && tomarCafe()) return;
     if (g === 'acariciar') acariciar(objetivoDe(g)); else if (g) cuerpo.playGesture(g, { objetivo: objetivoDe(g) });
   });
 
@@ -141,7 +142,9 @@ export default async function montar(M, N = {}, opciones = {}) {
   /* ---------- cajas y libros: flotan sobre la palma ---------- */
   // La Kallax y la librería llevan el objeto hasta delante de la cámara. Aquí solo se averigua cuál es: el que se acerca.
   let sigue = null;
-  const abierto = { juego: () => !!M.modules?.kallax?.isOpen, libro: () => !!M.modules?.libreria?.abierto };
+  const abierto = { juego: () => !!M.modules?.kallax?.isOpen, libro: () => !!M.modules?.libreria?.abierto, taza: () => !!taza()?.sorbo };
+  const taza = () => M.extensiones?.camarote?.camarote?._interno?.taza;   // la del camarote: viene sola hasta la boca
+  function tomarCafe() { const t = taza(); if (!t?.malla) return false; sigue = { clase: 'taza', antes: null, t: 0 }; cuerpo.presentar(t.malla, { hueco: 0.012 }); return true; }
   const _p = new THREE.Vector3(), _s = new THREE.Vector3();
   const lejania = n => n.getWorldPosition(_p).distanceTo(M.camera.position);
   function soltar() { sigue = null; if (cuerpo.presentando) cuerpo.presentar(null); if (cuerpo.sujetando) cuerpo.sujetar(null); }
@@ -161,6 +164,11 @@ export default async function montar(M, N = {}, opciones = {}) {
   function seguirObjeto(dt) {
     if (!sigue) return;
     if (!abierto[sigue.clase]()) return soltar();
+    if (sigue.clase === 'taza') {                                // junto a la boca la palma se aparta, que taparía el café
+      const t = taza().malla, cerca = lejania(t) < 0.55;
+      if (cerca === !!cuerpo.presentando) cuerpo.presentar(cerca ? null : t, { hueco: 0.012 });
+      return;
+    }
     if (!sigue.antes || (sigue.t += dt) < 0.22) return;
     let mejor = null, nota = 0.05;
     for (const [n, a] of sigue.antes) { const cerca = a.d - lejania(n); if (n.parent && n.visible && cerca * a.r > nota * 0.15 && cerca > 0.05) { nota = cerca * a.r / 0.15; mejor = n; } }
@@ -325,7 +333,7 @@ export default async function montar(M, N = {}, opciones = {}) {
     const listo = mirarFoco(p);
     mirarPuertas(p);
     vestidor?.update(dt, foco === uso);
-    cuerpo.update(dt, { moving: !!p.moving, seated: !!p.seated, interacting: p.seated || cuerpo.relojAbierto ? null : listo, lowered: !embarcado || !!consola });
+    cuerpo.update(dt, { moving: !!p.moving, seated: !!p.seated, interacting: p.seated || cuerpo.relojAbierto ? null : listo, lowered: !embarcado || !!consola || sigue?.clase === 'taza' || cam.position.y > OJOS + 0.2 });   // al bajar del techo tras la cinemática, las manos suben al llegar
   }));
 
   // para los demás módulos: gestos, espejos (crearEspejo) y figuras (crearFigura)

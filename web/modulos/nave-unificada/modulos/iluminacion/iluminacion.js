@@ -13,14 +13,14 @@
 //
 // Funciona en cualquier escena de Three.js r160; si se le da el plano de la nave (ver nave.js) la luz respeta
 // además muros, puertas y ventanas. La API completa está en README.md.
-import { crearPostproceso, GRADACIONES, PERFILES_SALA, NEUTRO, resolverGradacion } from './postproceso.js';
+import { crearPostproceso, GRADACIONES, PERFILES_SALA, NEUTRO, resolverGradacion, rectaDeColor } from './postproceso.js';
 import { crearMotor, crearPlano, planoGenerico } from './motor.js';
 import { materiales, RECETAS } from './materiales.js';
 import { crearAire, holograma, polvo, volumetricos } from './volumetricos.js';
 import { NIVELES, RASGOS, nivel, nombreNivel, rasgos } from './niveles.js';
 import { U, CAPAS, parchear, quitarParche, tieneParche, asegurarPosMundo, cadaMaterial, esPBR } from './parches.js';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.2.0';
 
 const motores = new Map();          // escena → pipeline
 let ultima = null;
@@ -40,7 +40,7 @@ let ultima = null;
  *                     motor, hornear, nivel, rasgos, perfiles, perfilActual, dispose }
  */
 export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {}) {
-  let motor = null, dt = 1 / 60;
+  let motor = null, dt = 1 / 60, ras = {};
   const vistas = v => {
     if (!motor) return null;
     if (v === 'ao') return motor.pantalla.ao && { tex: motor.pantalla.ao, modo: 1 };
@@ -53,13 +53,14 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
   materiales.setNivel(p.nivel);
   motor = crearMotor(renderer, scene, camera, opts);
   p.registrar({
-    setNivel(n, r) { motor.setNivel(n, r); materiales.setNivel(n); },
+    setNivel(n, r) { ras = r; motor.setNivel(n, r); materiales.setNivel(n); },
     actualizar(t, d) { dt = d; materiales.actualizar(t); },
     antesDeRender(_r, _s, cam, _p, modo) {
       const q = p.perfilActual;
       if (Math.abs(motor.intensidadGI - q.gi) > 0.001) motor.intensidadGI = q.gi;
       motor.antesDeRender(cam, dt, modo);
       motor.U.uPantPar.value.w = Math.min(1, q.ao.intensidad);
+      if (!modo.hdr) rectaDeColor(ras.gradacion === false ? NEUTRO : q.grad, motor.U.uTonoGana.value, motor.U.uTonoSube.value);
     },
     dispose() { motor.dispose(); },
   });
@@ -69,13 +70,12 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
   p.hornear = o => motor.hornear(o);
   /** Compila en segundo plano los shaders del nivel actual, para que el primer frame no dé un tirón. */
   p.preparar = async () => {
-    if (!renderer.compileAsync) return;
-    const rt = renderer.getRenderTarget(), exp = renderer.toneMapping;
-    const con = async destino => { renderer.setRenderTarget(destino); const pr = renderer.compileAsync(scene, camera); renderer.setRenderTarget(rt); await pr; };
-    try {
-      if (!p.rasgos.hdr) await con(null);                                         // directo a pantalla, con el ACES de Three
-      if (p.rasgos.hdr || p.rasgos.sondasReflejo) await con(p.objetivoHDR());     // HDR, fotos de reflejo y espejo: lineal
-    } finally { renderer.toneMapping = exp; }
+    // una sola variante de cada material: HDR lineal en alto y ultra (también fotos y espejo), la de pantalla en bajo y medio
+    const rt = renderer.getRenderTarget();
+    renderer.setRenderTarget(p.rasgos.hdr ? p.objetivoHDR() : null);
+    try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(rt); }
+    // (compileAsync de Three avisa por consola si falta la extensión y falla si entretanto se libera un material)
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) await new Promise(r => { const mirar = () => (renderer.info.programs.every(q => q.isReady()) ? r() : setTimeout(mirar, 12)); mirar(); });
   };
   const cerrar = p.dispose;
   p.dispose = () => { cerrar(); if (motores.get(scene) === p) motores.delete(scene); if (ultima === p) ultima = null; };

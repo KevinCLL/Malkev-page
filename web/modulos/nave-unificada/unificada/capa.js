@@ -10,14 +10,15 @@
 import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
-import { crearHud, crearPausa, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
+import { crearHud, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
+import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.5.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -53,8 +54,9 @@ export default async function capa(N) {
     // el enlace que vuelve a este mismo sitio: la web lo pone en la barra de direcciones (los museos y las superficies a pie comparten modo)
     if (d && d.enlace === undefined) d.enlace = modos.actual === 'nave' || modos.actual === 'intro' ? null : enlaceModo || enlaceDe(modos.actual, modos.id);
     if (modos.actual === 'nave') modos.instancia = null;
-    hud.visible(modos.actual === 'nave');
+    hud.visible(modos.actual === 'nave' && !!$('start')?.hidden);
   });
+  hud.visible(!!$('start')?.hidden); bus.once('start', () => setTimeout(() => hud.visible(modos.actual === 'nave'), 0));   // tras la portada
   bus.on('modeready', d => { if (d?.mode === modos.actual) modos.instancia = d.instancia ?? null; });
 
   /* ---------- audio compartido ---------- */
@@ -204,7 +206,7 @@ export default async function capa(N) {
       wrap.remove(); N.setAway?.(false);
       M.movil?.setButtons?.([{ id: 'act', label: 'Usar', onPress: () => N.useNearest?.() }]); M.movil?.setEnabled?.(true);
       try { if (!muteAntes) AudioNave.setMuted(false); } catch { /* sin audio */ }
-      ponerModo('nave', sala);
+      ponerModo('nave', N.lastRoom?.id ?? sala);   // el modo puede haber dejado al capitán en otra sala (el paseo vuelve por la esclusa)
       await fundido(0); N.lock?.();
       resolver();
     };
@@ -229,7 +231,8 @@ export default async function capa(N) {
 
   /* ---------- ¿hay otra interfaz encima de la nave? ---------- */
   const visible = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
-  const hayModal = () => modos.actual !== 'nave' || visible($('panel')) || visible($('pause')) || visible($('start'))
+  const escribiendo = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };   // la consola del ordenador, por ejemplo
+  const hayModal = () => modos.actual !== 'nave' || escribiendo() || visible($('panel')) || visible($('pause')) || visible($('start'))
     || !!N.modules?.bitacora?.reader?.isOpen || !!N.modules?.kallax?.isOpen || !!N.modules?.libreria?.abierto
     || !!M.player?.seated || !!N.modules?.mapa?.isExpanded?.()
     || [...document.querySelectorAll('[aria-modal="true"]')].some(visible);
@@ -250,8 +253,18 @@ export default async function capa(N) {
     if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450) return;
     pausa.abrir();
   });
+  // la E que te sienta a la consola pone el foco en su línea de órdenes, y esa misma «e» acababa escrita allí
+  addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey && document.activeElement !== e.target && escribiendo()) e.preventDefault(); });
   if ($('help') && !N.TOUCH) new MutationObserver(() => { const h = $('help'); if (h.innerHTML && !/Esc/.test(h.textContent)) h.insertAdjacentHTML('beforeend', ' · <b>Esc</b> pausa'); }).observe($('help'), { childList: true });
   try { const mapa = N.modules?.mapa, salas = M.layout?.rooms || []; if (mapa?.teleportTo && salas.length) crearListaSalas({ mapa, salas, actual: () => N.lastRoom?.id }); } catch (e) { console.warn('lista de salas', e); }
+  if (N.modules?.mapa?.expand) pausa.seccion('Plano de la nave', botonPlano({ pausa, mapa: N.modules.mapa }));
+  pausa.seccion('Sonido', ajustesSonido({ audio, boton: $('sound') }));
+  pausa.alAbrir(() => { const r = N.lastRoom; pausa.sitio(r ? [r.name, r.sub].filter(Boolean).join(' · ') : ''); });
+  // la barra de ayuda acompaña al principio y luego se retira; los mandos quedan en Pausa · Controles
+  if ($('help') && !N.TOUCH) {
+    let t = 0, visto = false; const ver = s => { $('help').classList.remove('mk-fuera'); clearTimeout(t); t = setTimeout(() => { visto = true; $('help').classList.add('mk-fuera'); }, s * 1000); };
+    bus.once('start', () => ver(40)); bus.on('mode', d => { if (d?.mode === 'nave') ver(visto ? 8 : 40); }); bus.on('pause', d => { if (d && !d.paused) ver(visto ? 8 : 40); });
+  }
   if (N.TOUCH) {
     const barra = crearBarraTactil({ plano: () => { if (!hayModal()) N.modules?.mapa?.expand?.(); }, menu: () => pausa.abrir() });
     const revisar = () => { barra.mostrar(!!$('start')?.hidden && modos.actual === 'nave'); barra.conPlano(!!N.modules?.mapa && !!$('mini')?.hidden); };
@@ -371,6 +384,8 @@ export default async function capa(N) {
     carga.terminar();
     carga.texto(listo);
     bus.emit('loaded', { ok, fallos: todos, version: VERSION });
+    const extra = N.TOUCH ? [] : [ok.includes('logros') && ['L', 'Logros y misiones'], ok.includes('cuerpo-fps') && ['H', 'Mirar el reloj'], ok.includes('cuerpo-fps') && ['G', 'Saludar']].filter(Boolean);
+    pausa.seccion('Controles', listaControles({ extra }));
     // con todo montado se compila, se sube y se mide una sola vez; después se levanta el telón
     const jugando = () => !!$('start')?.hidden;
     const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };

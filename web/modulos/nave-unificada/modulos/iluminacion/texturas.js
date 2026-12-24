@@ -641,7 +641,13 @@ function nucleo() {
     generar(tipo, W, H, p = {}) {
       const g = G[tipo];
       if (!g) throw new Error('tipo de textura desconocido: ' + tipo);
-      return g(W, H, p);
+      const r = g(W, H, p);
+      if (!p.paquete) return r;
+      // dos texturas en vez de tres: a = albedo + desgaste, b = normal.xy + rugosidad + oclusión
+      // (el metal no hace falta: es el del material más el que asoma con el desgaste)
+      const a = r.color, b = new Uint8Array(W * H * 4), n = r.normal, o = r.orm;
+      for (let k = 0; k < b.length; k += 4) { a[k + 3] = o[k + 3]; b[k] = n[k]; b[k + 1] = n[k + 1]; b[k + 2] = o[k + 1]; b[k + 3] = o[k]; }
+      return { W, H, a, b, emisivo: r.emisivo || null };
     },
     tipos: Object.keys(G),
   };
@@ -688,7 +694,7 @@ function obtenerWorker() {
   try {
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') throw 0;
     const codigo = `const N=(${nucleo.toString()})();
-self.onmessage=e=>{const{id,tipo,W,H,p}=e.data;try{const r=N.generar(tipo,W,H,p);const t=[];for(const k of['color','normal','orm','emisivo','datos'])if(r[k])t.push(r[k].buffer);self.postMessage({id,r},t);}catch(err){self.postMessage({id,error:String(err&&err.message||err)});}};`;
+self.onmessage=e=>{const{id,tipo,W,H,p}=e.data;try{const r=N.generar(tipo,W,H,p);const t=[];for(const k of['color','normal','orm','emisivo','datos','a','b'])if(r[k])t.push(r[k].buffer);self.postMessage({id,r},t);}catch(err){self.postMessage({id,error:String(err&&err.message||err)});}};`;
     const url = URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' }));
     worker = new Worker(url);
     URL.revokeObjectURL(url);
@@ -732,6 +738,14 @@ function dataTex(datos, W, H, srgb, anis) {
 /** Filtrado anisótropo por resolución (más caro cuanto más alto el nivel). */
 export const anisotropiaPara = res => (res <= 256 ? 2 : res <= 512 ? 4 : res <= 1024 ? 8 : 16);
 
+/** Texturas empaquetadas de un tipo: { a: albedo + desgaste, b: normal.xy + rugosidad + oclusión, emisivo? }. */
+export function aPaquete(r, nombre = '', { simple = false } = {}) {
+  // en el nivel bajo sólo hay una textura: la oclusión se mete en el color
+  if (simple) for (let i = 0; i < r.a.length; i += 4) { const o = Math.pow(r.b[i + 3] / 255, .6); r.a[i] *= o; r.a[i + 1] *= o; r.a[i + 2] *= o; }
+  const anis = Math.min(anisotropiaPara(Math.max(r.W, r.H)), 8), t = { a: dataTex(r.a, r.W, r.H, true, anis), b: simple ? null : dataTex(r.b, r.W, r.H, false, anis), emisivo: r.emisivo ? dataTex(r.emisivo, r.W, r.H, true, anis) : null };
+  for (const k in t) if (t[k]) t[k].name = `ilum:${nombre}:${k}`;
+  return t;
+}
 /** Convierte el resultado del generador en texturas: { color, normal, orm, emisivo? } (+ dispose()). */
 export function aTexturas(r, nombre = '') {
   const anis = anisotropiaPara(Math.max(r.W, r.H));

@@ -16,9 +16,10 @@ import { createHUD } from './hud.js';
 import { createAudio } from './sonido.js';
 import { createEnvironment, SUN_DIR } from './entorno.js';
 import { liberarCompartido } from './cielo.js';
+import { densidad } from './ritmo.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-export { buildHull, buildHatchDoor, buildAirlockRoom, SUN_DIR, liberarCompartido };
+export { buildHull, buildHatchDoor, buildAirlockRoom, SUN_DIR, liberarCompartido, densidad };
 
 /** Plano de la nave por defecto (copia del layout.json de 67,5 m del hilo de la nave, sin spawns). */
 export const LAYOUT_POR_DEFECTO = {"units":"metros","tile":1.5,"ship":{"x":0,"z":0,"width":67.5,"depth":24.0,"height":3.0,"doorHeight":2.3},"rooms":[{"id":"pasillo","name":"Pasillo central","x":10.5,"z":10.5,"width":43.5,"depth":3.0},{"id":"maquinas","name":"Sala de máquinas","x":1.5,"z":1.5,"width":9.0,"depth":21.0},{"id":"recreativa","name":"Sala recreativa","x":12.0,"z":1.5,"width":9.0,"depth":7.5},{"id":"proyeccion","name":"Sala de proyección","x":22.5,"z":1.5,"width":9.0,"depth":7.5},{"id":"bitacora","name":"Bitácora","x":33.0,"z":1.5,"width":9.0,"depth":7.5},{"id":"juegos","name":"Sala de juegos","x":12.0,"z":15.0,"width":9.0,"depth":7.5},{"id":"biblioteca","name":"Biblioteca","x":22.5,"z":15.0,"width":9.0,"depth":7.5},{"id":"ordenador","name":"Ordenador de a bordo","x":33.0,"z":15.0,"width":9.0,"depth":7.5},{"id":"camarote","name":"Camarote del capitán","x":43.5,"z":1.5,"width":9.0,"depth":7.5},{"id":"esclusa","name":"Esclusa","x":43.5,"z":15.0,"width":9.0,"depth":7.5},{"id":"puente","name":"Puente de mando","x":54.0,"z":1.5,"width":12.0,"depth":21.0}],"doors":[{"between":["maquinas","pasillo"],"x":10.5,"z":10.5,"width":1.5,"depth":3.0},{"between":["pasillo","puente"],"x":52.5,"z":10.5,"width":1.5,"depth":3.0},{"between":["recreativa","pasillo"],"x":15.0,"z":9.0,"width":3.0,"depth":1.5},{"between":["proyeccion","pasillo"],"x":25.5,"z":9.0,"width":3.0,"depth":1.5},{"between":["bitacora","pasillo"],"x":36.0,"z":9.0,"width":3.0,"depth":1.5},{"between":["pasillo","juegos"],"x":15.0,"z":13.5,"width":3.0,"depth":1.5},{"between":["pasillo","biblioteca"],"x":25.5,"z":13.5,"width":3.0,"depth":1.5},{"between":["pasillo","ordenador"],"x":36.0,"z":13.5,"width":3.0,"depth":1.5},{"between":["camarote","pasillo"],"x":46.5,"z":9.0,"width":3.0,"depth":1.5},{"between":["pasillo","esclusa"],"x":46.5,"z":13.5,"width":3.0,"depth":1.5}],"windowList":[{"room":"puente","cara":"+x","x0":66.0,"x1":67.5,"z0":1.5,"z1":22.5,"y0":0.8,"y1":2.65},{"room":"puente","cara":"-z","x0":55.5,"x1":64.5,"z0":0.0,"z1":1.5,"y0":0.8,"y1":2.65},{"room":"puente","cara":"+z","x0":55.5,"x1":64.5,"z0":22.5,"z1":24.0,"y0":0.8,"y1":2.65},{"room":"recreativa","cara":"-z","x0":13.5,"x1":19.5,"z0":0.0,"z1":1.5,"y0":0.8,"y1":2.65},{"room":"biblioteca","cara":"+z","x0":24.0,"x1":30.0,"z0":22.5,"z1":24.0,"y0":0.8,"y1":2.65}],"skylight":{"room":"puente","x0":56.5,"x1":64.0,"z0":8.5,"z1":15.5,"y":3.0},"hatches":[{"room":"esclusa","x":48.0,"z":22.5,"facing":"+z","width":2.0,"height":2.3}]};
@@ -67,7 +68,7 @@ class Paseo {
     scene.add(this.hull.object);
     this.room = buildAirlockRoom(this.layout, { paredes: true, luces: true, calidad: this.calidad });
     scene.add(this.room.object);
-    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion });
+    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar });
     this.eva = createEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
       opts: { sunDir: opts.sunDir || SUN_DIR, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
@@ -76,7 +77,10 @@ class Paseo {
     this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad, listo: () => this.listo } });
     this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch: !!this.eva.input?.touch, onToggle: k => this._conmutar(k) } });
     this.audio = createAudio({ context: opts.audio?.context, destination: opts.audio?.destination, opts: { muted: opts.audio?.muted, musica: opts.audio?.musica } });
-    this.ready = this.env.ready.catch(() => false).then(v => { this.listo = true; return v; });
+    // los sombreadores se preparan sin congelar la página; mientras, el visor está en negro
+    this._puede = false; this.hud.espera('Preparando el traje…');
+    this.compilado = this.env.compilar().then(() => { if (this.disposed) return; this._puede = true; this.hud.espera(null); });
+    this.ready = Promise.all([this.env.ready.catch(() => false), this.compilado]).then(([v]) => { this.listo = true; return v; });
 
     // ---------- avisos entre piezas
     const offs = this._offs = [];
@@ -100,7 +104,7 @@ class Paseo {
       if (e.code === 'KeyH' && !e.repeat) { this.hud.toggleHelp(); }
       else if (e.code === 'Escape' && !this._capturado()) { this.salir(); }
     };
-    this._onLock = () => this.hud.setLocked(this._capturado() || !!this.eva.input?.touch);
+    this._onLock = () => this.hud.setLocked(this._capturado() || !!this.eva.input?.touch || !!this._libre);
     this._onGesture = () => { this.audio.resume?.(); };
     addEventListener('keydown', this._onKey);
     document.addEventListener('pointerlockchange', this._onLock);
@@ -119,7 +123,20 @@ class Paseo {
   }
 
   _capturado() { return document.pointerLockElement === this.renderer.domElement; }
-  capturar() { this.audio.resume?.(); if (!this.eva.input?.touch) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); }
+  /** Captura el ratón (llámalo desde un clic). Si el navegador o el visor no lo permiten, se mira arrastrando. */
+  capturar() {
+    this.audio.resume?.(); if (this.eva.input?.touch || this._capturado()) return;
+    const lienzo = this.renderer.domElement; let visto = false;
+    const suelta = () => document.removeEventListener('pointerlockerror', falla);
+    const falla = e => {
+      suelta(); if (visto || this.disposed || this._capturado()) return; visto = true;
+      this._fallos = (this._fallos || 0) + 1;   // el primero puede ser solo que acabas de soltarlo con Esc
+      if (this._fallos > 1 || !lienzo.requestPointerLock || /sandbox|allow-pointer-lock|not supported/i.test(e?.message || '')) { this._libre = true; this._onLock(); this.hud.toast('Mantén pulsado y arrastra para mirar', { ms: 5000 }); }
+    };
+    if (!lienzo.requestPointerLock) return falla();
+    document.addEventListener('pointerlockerror', falla);
+    try { const p = lienzo.requestPointerLock(); if (p?.then) p.then(() => { suelta(); this._fallos = 0; this._libre = false; }, falla); else setTimeout(suelta, 2500); } catch (e) { falla(e); }
+  }
 
   /** Vuelta rápida (botón «Volver a la nave» o Esc): cierra, presuriza y avisa. */
   salir() { if (!this.terminado) this.tasks.requestReturn(); }
@@ -136,7 +153,7 @@ class Paseo {
   }
 
   update(dt = 1 / 60) {
-    if (this.disposed) return;
+    if (this.disposed || !this._puede) return;
     dt = Math.min(Math.max(dt, 0), 0.05); this.t += dt;
     const { eva, tasks, hull, room, env, hud, audio, camera } = this;
     eva.update(dt);
@@ -189,7 +206,7 @@ export function dispose() { actual?.dispose(); actual = null; }
 
 /**
  * Mirador: la nave vista desde fuera, sin traje (pantalla de título, cinemáticas, «ver el exterior»).
- * crearMirador(renderer, scene, camera, { layout, calidad, planeta, interactivo, encuadre }) → { ready, update(dt), setInteractivo(b), setEncuadre(x, y), dispose() }
+ * crearMirador(renderer, scene, camera, { layout, calidad, planeta, interactivo, encuadre }) → { compilado, ready, update(dt), setInteractivo(b), setEncuadre(x, y), dispose() }
  * encuadre [x, y]: hacia dónde se aparta la nave del centro de la pantalla (−1…1), para dejar sitio a un panel.
  * Sin interacción, la cámara orbita despacio alrededor de la nave; con `interactivo` se maneja con el ratón o el dedo.
  */
@@ -205,7 +222,8 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   camera.fov = 50; camera.near = 0.1; camera.far = 6000; camera.updateProjectionMatrix();
   const hull = buildHull(layout, { calidad, ventanas: 'interior' });
   scene.add(hull.object);
-  const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion });
+  const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion, adaptar: opts.adaptar });
+  let puede = false; const compilado = env.compilar().then(() => { puede = !disposed; });
   const c = hull.bounds.getCenter(new THREE.Vector3());
   const L = hull.dims?.L || layout.ship.width;
   let t = opts.t0 ?? 0, controls = null, disposed = false; const enc = { x: opts.encuadre?.[0] || 0, y: opts.encuadre?.[1] || 0, mx: opts.encuadre?.[0] || 0, my: opts.encuadre?.[1] || 0 };
@@ -219,16 +237,16 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   }
   setInteractivo(!!opts.interactivo);
   return {
-    hull, env, ready: env.ready.catch(() => false),
+    hull, env, compilado, ready: Promise.all([env.ready.catch(() => false), compilado]).then(([v]) => v),
     get interactivo() { return !!controls; },
     setInteractivo,
     setEncuadre(x = 0, y = 0) { enc.mx = x; enc.my = y; },
     update(dt = 1 / 60) {
-      if (disposed) return;
+      if (disposed || !puede) return;
       dt = Math.min(Math.max(dt, 0), 0.05); t += dt;
       if (controls) controls.update();
       else {
-        const a = 2.2 + t * 0.045, ale = Math.max(1, 0.95 / camera.aspect), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
+        const a = 2.2 + t * 0.045, ale = Math.max(1, 1.5 * Math.sqrt(0.9 / camera.aspect)), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
         camera.position.set(c.x + Math.cos(a) * R, c.y + y, c.z + Math.sin(a) * R);
         camera.lookAt(c.x + Math.cos(t * 0.03) * 6, c.y - 2, c.z);
       }

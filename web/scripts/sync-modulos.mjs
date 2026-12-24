@@ -18,8 +18,8 @@ if (!existsSync(origen)) {
   process.exit(1);
 }
 
-/** Lo que no hace falta para servir un módulo: capturas, pruebas, trabajo a medias y scripts de generación. */
-const SOBRA = /(^|[\\/])(\.[^\\/]+|capturas|pruebas|dev|__pycache__|node_modules)([\\/]|$)|captura[^\\/]*\.(png|jpe?g|webp)$|\.(py|rb|pyc|tgz|zip)$/i;
+/** Lo que no hace falta para servir un módulo: capturas, pruebas, versiones anteriores (_algo) y scripts de generación. */
+const SOBRA = /(^|[\\/])([._][^\\/]+|capturas|pruebas|dev|node_modules)([\\/]|$)|captura[^\\/]*\.(png|jpe?g|webp)$|\.(py|rb|pyc|tgz|zip)$/i;
 const todo = (f) => !SOBRA.test(f);
 
 /** Carpetas que no monta ninguna sala pero leen las páginas Astro, y qué ficheros usan de ellas. */

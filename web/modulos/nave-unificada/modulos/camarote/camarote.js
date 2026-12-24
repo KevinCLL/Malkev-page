@@ -28,7 +28,7 @@ const FONT_H = 'Caveat, "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'
    - Pelis y series: datos/importacion-ejemplo/fichas.json (sus notas de 10).
    ------------------------------------------------------------------------------------------------ */
 export const FAVORITOS = [
-  { id: 'invariantes', tipo: 'libro', titulo: 'Invariantes', autor: 'Dr. Kevin Caracuel Llabrés', nota: 10, estado: 'Leído', color: '#17121f', paginas: 219 },
+  { id: 'invariantes', tipo: 'libro', titulo: 'Invariantes', autor: 'Dr. Kevin Caracuel Llabrés', estado: 'Lo escribió el capitán', color: '#17121f', paginas: 219 },
   { id: 'ultima-respuesta', tipo: 'libro', titulo: 'La última respuesta', autor: 'Isaac Asimov', anio: 1980, nota: 10, estado: 'Leído', color: '#1d1626' },
   { id: 'ultima-humanidad', tipo: 'libro', titulo: 'La última y la primera humanidad', autor: 'Olaf Stapledon', anio: 1930, nota: 8, estado: 'Leído', color: '#b76fb1' },
   { id: 'monster', tipo: 'manga', titulo: 'Monster', original: 'MONSTER', autor: 'Naoki Urasawa', anio: 1994, capitulos: 162, estado: 'Leído entero', color: '#465e96', tomos: 3 },
@@ -369,14 +369,14 @@ function pintarGelida(c) {
   estrellas(g, w, h, 260, R, hz * 0.8);
   // auroras: cortinas de líneas verticales a lo largo de curvas suaves
   g.globalCompositeOperation = 'lighter';
-  const cortinas = [['#5effc4', 0.22, 0.9], ['#a98cff', 0.3, 0.7], ['#62d6ff', 0.4, 0.55]];
+  const cortinas = [['#4dffb8', 0.34, 1], ['#b07dff', 0.27, 0.85], ['#54e0ff', 0.45, 0.8], ['#4dffb8', 0.5, 0.7]];
   for (const [col, y0, a] of cortinas) {
     const ph = R() * TAU, k = 1 + R() * 1.5;
     for (let x = 0; x < w; x += 2) {
       const yb = h * y0 + Math.sin((x / w) * TAU * k + ph) * h * 0.06 + Math.sin((x / w) * TAU * 3.3 + ph) * h * 0.015;
-      const alto = h * (0.12 + 0.08 * Math.sin((x / w) * 9 + ph));
+      const alto = h * (0.2 + 0.09 * Math.sin((x / w) * 9 + ph)), rayo = 0.72 + 0.28 * Math.sin(x * 0.21 + Math.sin(x * 0.043 + ph) * 5);
       const gv = g.createLinearGradient(0, yb - alto, 0, yb);
-      gv.addColorStop(0, rgba(col, 0)); gv.addColorStop(0.75, rgba(col, 0.1 * a)); gv.addColorStop(1, rgba(col, 0.32 * a));
+      gv.addColorStop(0, rgba(col, 0)); gv.addColorStop(0.6, rgba(col, 0.2 * a * rayo)); gv.addColorStop(0.92, rgba(col, 0.62 * a * rayo)); gv.addColorStop(1, rgba(col, 0));
       g.fillStyle = gv; g.fillRect(x, yb - alto, 2, alto);
     }
   }
@@ -390,11 +390,11 @@ function pintarGelida(c) {
     g.strokeStyle = rgba(luzc, 0.55); g.lineWidth = 1.5;
     for (const [px, py] of picos) { g.beginPath(); g.moveTo(px, py); g.lineTo(px - 14 - R() * 20, py + 26 + R() * 30); g.stroke(); }
   }
-  gr = g.createLinearGradient(0, hz + 12, 0, h); gr.addColorStop(0, '#9fbbe0'); gr.addColorStop(1, '#3f5a86');
+  gr = g.createLinearGradient(0, hz + 12, 0, h); gr.addColorStop(0, '#6f8dbb'); gr.addColorStop(1, '#26395c');
   g.fillStyle = gr; g.fillRect(0, hz + 14, w, h - hz - 14);
   for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.25})`; g.fillRect(R() * w, hz + 14 + R() * (h - hz), 10 + R() * 50, 1); }
   // reflejo verde de la aurora sobre la nieve
-  gr = g.createLinearGradient(0, hz + 14, 0, h); gr.addColorStop(0, 'rgba(94,255,196,.18)'); gr.addColorStop(1, 'rgba(94,255,196,0)');
+  gr = g.createLinearGradient(0, hz + 14, 0, h); gr.addColorStop(0, 'rgba(77,255,184,.42)'); gr.addColorStop(1, 'rgba(77,255,184,.05)');
   g.fillStyle = gr; g.fillRect(0, hz + 14, w, h - hz - 14);
   trama(g, w, h, 0.045);
 }
@@ -420,7 +420,10 @@ function pintarRuta(c) {
   pts.forEach(([x, y, [nombre, col]], i) => {
     const r = i === pts.length - 1 ? 15 : 9 + (i % 3) * 3;
     const gp = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r); gp.addColorStop(0, '#fff'); gp.addColorStop(0.35, col); gp.addColorStop(1, mixHex(col, '#000000', 0.6));
-    if (i === pts.length - 1) { g.strokeStyle = 'rgba(255,190,120,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, r * 2, r * 0.6, -0.3, 0, TAU); g.stroke(); g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    if (i === pts.length - 1) {      // El Abismo: sombra negra, anillo de fotones y disco visto casi de canto
+      g.save(); g.translate(x, y); g.rotate(-0.24); const R0 = r * 1.05; let q = g.createRadialGradient(0, 0, R0, 0, 0, R0 * 3.4); q.addColorStop(0, 'rgba(255,170,90,.55)'); q.addColorStop(0.35, 'rgba(255,110,70,.16)'); q.addColorStop(1, 'rgba(255,90,60,0)'); g.fillStyle = q; g.fillRect(-R0 * 4, -R0 * 4, R0 * 8, R0 * 8);
+      const disco = (a0, a1) => { for (const [k, gr2, c2] of [[2.6, 1.5, 'rgba(200,80,50,.7)'], [2.15, 2.4, 'rgba(255,140,70,.9)'], [1.7, 2.4, 'rgba(255,225,170,1)']]) { g.strokeStyle = c2; g.lineWidth = gr2; g.beginPath(); g.ellipse(0, 0, R0 * k, R0 * k * 0.2, 0, a0, a1); g.stroke(); } };
+      disco(Math.PI, TAU); g.fillStyle = '#000'; g.beginPath(); g.arc(0, 0, R0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,214,150,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R0 * 1.08, 0, TAU); g.stroke(); disco(0, Math.PI); g.restore(); }
     else { g.fillStyle = gp; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
     if (i < pts.length - 1) { g.strokeStyle = rgba(col, 0.4); g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, r * 2.3, r * 0.8, -0.35, 0, TAU); g.stroke(); }
     // el nombre lleva un halo del color del fondo: la línea de ruta no lo cruza
@@ -591,6 +594,24 @@ function atlasCaja(item, { esc: E = 1 } = {}) {
   return c;
 }
 
+// Sputnik, el gato de a bordo, con su traje: la foto enmarcada de la balda
+function pintarSputnik(c) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(64), cx = w * 0.5, cy = h * 0.56, r = h * 0.3;
+  const gr = g.createRadialGradient(cx, cy, r * 0.4, cx, cy, w * 0.75); gr.addColorStop(0, '#5a3f96'); gr.addColorStop(0.6, '#2c1c57'); gr.addColorStop(1, '#130c2b'); g.fillStyle = gr; g.fillRect(0, 0, w, h); estrellas(g, w, h, 70, R, h * 0.8);
+  // traje
+  g.fillStyle = '#7565b8'; g.beginPath(); g.ellipse(cx, h * 1.12, r * 1.45, r * 0.95, 0, 0, TAU); g.fill(); g.fillStyle = '#8d7ecb'; g.beginPath(); g.ellipse(cx, cy + r * 0.93, r * 0.98, r * 0.24, 0, 0, TAU); g.fill(); g.fillStyle = '#503f97'; g.beginPath(); g.ellipse(cx, cy + r * 0.9, r * 0.8, r * 0.14, 0, 0, TAU); g.fill();
+  g.fillStyle = '#b85a8d'; g.beginPath(); g.arc(cx + r * 0.62, h * 0.95, r * 0.13, 0, TAU); g.fill();
+  // orejas y cabeza
+  for (const s of [-1, 1]) { g.fillStyle = '#a79a96'; g.beginPath(); g.moveTo(cx + s * r * 0.95, cy - r * 0.25); g.quadraticCurveTo(cx + s * r * 1.02, cy - r * 1.2, cx + s * r * 0.8, cy - r * 1.24); g.quadraticCurveTo(cx + s * r * 0.45, cy - r * 1.05, cx + s * r * 0.2, cy - r * 0.8); g.closePath(); g.fill(); g.fillStyle = '#a86a86'; g.beginPath(); g.moveTo(cx + s * r * 0.82, cy - r * 0.5); g.quadraticCurveTo(cx + s * r * 0.88, cy - r * 1.0, cx + s * r * 0.76, cy - r * 1.04); g.quadraticCurveTo(cx + s * r * 0.55, cy - r * 0.92, cx + s * r * 0.42, cy - r * 0.74); g.closePath(); g.fill(); }
+  const gc = g.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.1, cx, cy, r * 1.1); gc.addColorStop(0, '#c2b5ae'); gc.addColorStop(1, '#8d7f80'); g.fillStyle = gc; g.beginPath(); g.ellipse(cx, cy, r * 1.04, r * 0.88, 0, 0, TAU); g.fill();
+  // cara
+  for (const s of [-1, 1]) { g.fillStyle = '#1c1428'; g.beginPath(); g.ellipse(cx + s * r * 0.42, cy - r * 0.02, r * 0.15, r * 0.2, 0, 0, TAU); g.fill(); g.fillStyle = '#e8e0f0'; g.beginPath(); g.arc(cx + s * r * 0.42 - r * 0.05, cy - r * 0.1, r * 0.055, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,140,180,.35)'; g.beginPath(); g.ellipse(cx + s * r * 0.68, cy + r * 0.3, r * 0.16, r * 0.09, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(120,100,120,.6)'; g.lineWidth = Math.max(1, r * 0.018); for (const k of [-0.05, 0.08, 0.2]) { g.beginPath(); g.moveTo(cx + s * r * 0.5, cy + r * (0.3 + k * 0.4)); g.lineTo(cx + s * r * 1.22, cy + r * (0.22 + k)); g.stroke(); } }
+  g.fillStyle = '#b85f7d'; g.beginPath(); g.moveTo(cx - r * 0.085, cy + r * 0.2); g.lineTo(cx + r * 0.085, cy + r * 0.2); g.lineTo(cx, cy + r * 0.3); g.closePath(); g.fill(); g.strokeStyle = '#6b4a5e'; g.lineWidth = Math.max(1.2, r * 0.03); for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * r * 0.11, cy + r * 0.32, r * 0.11, s > 0 ? 0.3 : 0.2, s > 0 ? Math.PI - 0.2 : Math.PI - 0.3); g.stroke(); }
+  // brillo del casco
+  g.strokeStyle = 'rgba(170,160,215,.4)'; g.lineWidth = r * 0.05; g.beginPath(); g.arc(cx, cy - r * 0.05, r * 1.42, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(210,205,240,.4)'; g.lineWidth = r * 0.09; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy - r * 0.05, r * 1.28, -2.5, -1.95); g.stroke();
+  g.fillStyle = 'rgba(255,190,120,.08)'; g.fillRect(0, 0, w, h);
+}
+
 /* ------------------------------------------------------------------------------------------------
    Ojo de buey: una ventana falsa con parallax real. Calcula el rayo desde la cámara hasta cada píxel del
    cristal y lo prolonga hacia fuera: estrellas lejanas por dirección, capas de estrellas cercanas que pasan
@@ -625,56 +646,57 @@ float vnoise(vec3 x) {
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 vec3 starCol(float t) { return mix(vec3(1.0, 0.8, 0.66), vec3(0.74, 0.82, 1.0), t); }
 
+float pix;      // radianes por píxel: ninguna estrella baja de un píxel, así no parpadean al moverse
+float galaxia(vec3 d) { return dot(d, uUp) * 0.9 - dot(d, uRight) * 0.44 + 0.03; }
+
 vec3 farStars(vec3 d) {
   vec3 a = abs(d); vec2 uv;
   if (a.x > a.y && a.x > a.z) uv = d.yz / a.x + vec2(sign(d.x) * 7.0, 0.0);
   else if (a.y > a.z) uv = d.xz / a.y + vec2(0.0, sign(d.y) * 7.0);
   else uv = d.xy / a.z + vec2(sign(d.z) * 13.0, 3.0);
+  float via = galaxia(d), denso = exp(-via * via * 9.0);
   vec3 col = vec3(0.0);
-  for (int k = 0; k < 2; k++) {
-    float dens = k == 0 ? 55.0 : 150.0;
+  for (int k = 0; k < 3; k++) {
+    float dens = k == 0 ? 40.0 : (k == 1 ? 105.0 : 210.0), corte = k == 0 ? 0.88 : (k == 1 ? mix(0.94, 0.86, denso) : mix(0.985, 0.86, denso));
     vec2 g = uv * dens; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
     float n = h21(id + float(k) * 31.7);
-    if (n > (k == 0 ? 0.84 : 0.9)) {
-      vec2 o = (h22(id) - 0.5) * 0.7; float r = length(f - o);
-      float b = pow(fract(n * 13.7), 3.0) * (k == 0 ? 1.7 : 0.75);
-      float tw = 0.78 + 0.22 * sin(uTime * (1.0 + n * 3.0) + n * 40.0);
-      col += starCol(fract(n * 7.3)) * b * tw * smoothstep(k == 0 ? 0.1 : 0.14, 0.0, r);
+    if (n > corte) {
+      float w = max(k == 0 ? 0.05 : 0.075, pix * dens * 0.8), r = length(f - (h22(id) - 0.5) * 0.86), m = fract(n * 113.7);
+      float b = k == 0 ? 0.25 + 2.3 * m * m * m : (k == 1 ? 0.12 + 0.6 * m * m : 0.05 + 0.2 * m);
+      col += starCol(fract(n * 57.3)) * b * (0.84 + 0.16 * sin(uTime * (0.8 + m * 2.0) + n * 40.0)) * smoothstep(w, 0.0, r);
     }
   }
   return col;
 }
+// Vía Láctea con sus vetas de polvo, un velo magenta y otro verdeazulado; el resto, negro de verdad
 vec3 nebula(vec3 d) {
+  float via = galaxia(d); vec3 c = vec3(0.0020, 0.0013, 0.0068);
 #ifdef NEBULOSA
-  float n = fbm(d * 2.1 + vec3(0.0, 0.0, uTime * 0.0015));
-  float m = fbm(d * 4.3 + 5.0);
-  vec3 c = mix(vec3(0.17, 0.06, 0.32), vec3(0.04, 0.16, 0.3), m);
-  return c * smoothstep(0.42, 0.86, n) * 0.6 + vec3(0.012, 0.008, 0.03);
+  vec3 q = d * 2.2 + vec3(3.1, 7.7, uTime * 0.0012);
+  float n = fbm(q), m = fbm(q * 2.1 + n * 1.6 + 5.0), banda = exp(-via * via * 11.0), polvo = smoothstep(0.42, 0.64, fbm(q * 1.9 + 21.0)) * exp(-via * via * 46.0);
+  c += banda * (0.12 + 1.25 * m * m) * mix(vec3(0.085, 0.03, 0.14), vec3(0.036, 0.052, 0.15), n) * (1.0 - 0.82 * polvo);
+  c += pow(smoothstep(0.47, 0.84, n), 1.6) * vec3(0.20, 0.018, 0.15) * (0.3 + banda);
+  c += pow(smoothstep(0.50, 0.86, m), 1.4) * vec3(0.006, 0.075, 0.105) * (0.4 + 0.6 * banda);
 #else
-  return vec3(0.014, 0.01, 0.035);
+  c += exp(-via * via * 11.0) * vec3(0.026, 0.012, 0.05);
 #endif
+  return c;
 }
+// Estrellas cercanas: un punto que deja una estela fina hacia atrás. Van en capas y pasan más rápido cuanto más cerca
 vec3 nearStars(vec3 ro, vec3 rd, float dn) {
   vec3 col = vec3(0.0);
-  vec2 flow = vec2(dot(uFlow, uRight), dot(uFlow, uUp));
-  vec2 fl = normalize(flow + vec2(1e-5, 0.0));
+  vec2 flow = vec2(dot(uFlow, uRight), dot(uFlow, uUp)), fl = normalize(flow + vec2(1e-5, 0.0)), fn = vec2(-fl.y, fl.x);
   for (int i = 0; i < CAPAS; i++) {
-    float fi = float(i);
-    float depth = 2.2 * pow(2.05, fi);
-    float t = depth / dn;
-    vec3 P = ro + rd * t;
-    vec2 uv = vec2(dot(P - uCenter, uRight), dot(P - uCenter, uUp));
-    uv -= flow * uTime * uSpeed;
-    float cell = depth * 0.5;
-    vec2 g = uv / cell; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+    float fi = float(i), depth = 7.0 * pow(1.85, fi), t = depth / dn, cell = depth * 0.2;
+    vec3 P = ro + rd * t - uCenter;
+    vec2 uv = vec2(dot(P, uRight), dot(P, uUp)), g = vec2((dot(uv, fl) - uTime * uSpeed) / (cell * 1.6), dot(uv, fn) / cell + fi * 3.7), id = floor(g), q = fract(g) - 0.5;
     float n = h21(id + fi * 13.1);
     if (n > 0.7) {
-      vec2 q = f - (h22(id + 3.7) - 0.5) * 0.6;
-      float streak = clamp(uSpeed * 0.5 / cell, 0.0, 0.32);
-      float along = max(abs(dot(q, fl)) - streak, 0.0), across = dot(q, vec2(-fl.y, fl.x));
-      float r = length(vec2(along, across));
-      float b = (0.55 + 1.5 * pow(fract(n * 9.1), 2.0)) / (1.0 + fi * 0.3) / (1.0 + streak * 4.0);
-      col += starCol(fract(n * 5.3)) * b * smoothstep(0.05, 0.0, r);
+      float m = fract(n * 91.7), ancho = max(0.0075, pix * t / cell * 0.8), cola = clamp(uSpeed * (0.25 + 0.3 * m) / cell, 0.02, 0.5);
+      q -= (h22(id + 3.7) - 0.5) * vec2(0.26, 0.8); q.x *= 1.6;
+      float largo = q.x > 0.0 ? smoothstep(ancho, 0.0, q.x) : pow(clamp(1.0 + q.x / cola, 0.0, 1.0), 2.4) * 0.6;
+      float halo = exp(-dot(q, q) / (ancho * ancho * 3.0));
+      col += starCol(fract(n * 53.3)) * (0.35 + 1.5 * m * m) / (1.0 + fi * 0.3) * (largo * smoothstep(ancho, 0.0, abs(q.y)) + halo * 0.8);
     }
   }
   return col;
@@ -694,24 +716,24 @@ vec3 planeta(vec3 d, inout float occl) {
     vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2);
     float rl = length(pr);
     ringMask = smoothstep(1.35, 1.45, rl) * smoothstep(2.25, 2.1, rl) * (0.55 + 0.45 * sin(rl * 22.0));
-    ringCol = mix(uPlanetCol, vec3(1.0, 0.92, 0.85), 0.5) * ringMask * 0.55;
+    ringCol = mix(uPlanetCol, vec3(1.0, 0.86, 0.72), 0.35) * ringMask * 0.26;
     bool delante = pr.y < 0.0;
     if (!delante || l > 1.0) col += ringCol;
   }
   if (l < 1.0) {
     vec3 n = vec3(p, sqrt(1.0 - l * l));
     float diff = clamp(dot(n, L), 0.0, 1.0);
-    float bands = 0.5 + 0.5 * sin(n.y * 16.0 + fbm(n * 3.0 + 2.0) * 5.0);
-    vec3 surf = mix(uPlanetCol * 0.5, uPlanetCol * 1.15, bands);
-    col = surf * (0.02 + diff * 1.05) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.7;
+    float bands = 0.5 + 0.5 * sin(n.y * 17.0 + fbm(n * vec3(2.4, 7.0, 2.4) + 2.0) * 6.0);
+    vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * fbm(n * 9.0));
+    col = surf * (0.006 + diff * 0.62) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.4;
     if (uRing > 0.5) { vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2); if (pr.y < 0.0) col += ringCol; }
     occl = smoothstep(1.0, 0.96, l);
   }
-  col += uPlanetCol * 0.22 * smoothstep(1.22, 1.0, l) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
+  col += uPlanetCol * 0.12 * smoothstep(1.16, 1.0, l) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
   return col * uPlanetVis;
 }
 void main() {
-  vec3 rd = normalize(vWorld - cameraPosition);
+  vec3 rd = normalize(vWorld - cameraPosition); pix = max(length(dFdx(rd)), length(dFdy(rd)));
   float dn = max(dot(rd, -uNormal), 0.06);
   float occl = 0.0;
   vec3 pl = planeta(rd, occl);
@@ -720,8 +742,8 @@ void main() {
   float rr = length(vLocal) / uRadius;
   col *= mix(0.4, 1.0, smoothstep(1.0, 0.7, rr)) * uBright;
   float fres = pow(1.0 - clamp(dot(-rd, uNormal), 0.0, 1.0), 4.0);
-  col += uTint * (0.02 + 0.22 * fres);
-  col += vec3(0.8, 0.74, 1.0) * smoothstep(0.1, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.38)) * 0.03;
+  col += uTint * (0.004 + 0.2 * fres);
+  col += vec3(0.8, 0.74, 1.0) * smoothstep(0.09, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.52)) * 0.011;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -1059,6 +1081,7 @@ const CSS = `
    El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote.
    ------------------------------------------------------------------------------------------------ */
 const G_TIRAS = 0, G_CALIDA = 1, G_FLEXO = 2, G_OJO = 3;
+const codo = (v) => (v <= 0.9 ? v : 0.9 + 1.1 * (1 - Math.exp(-(v - 0.9) / 1.1)));      // junto a una lámpara la luz no pasa de 2: si no, se quema
 
 function crearUniformes() {
   const v = (n) => Array.from({ length: n }, () => new THREE.Vector3());
@@ -1318,7 +1341,7 @@ class Taller {
           E[l.g] += e / M.length;
         }
       }
-      for (let k = 0; k < 4; k++) luz[i * 4 + k] = E[k] + relleno * this.tono[k] * ao;
+      for (let k = 0; k < 4; k++) luz[i * 4 + k] = codo(E[k]) + relleno * this.tono[k] * ao;
       somb[i * 2] = ao;
       // luz de techo: panel de 1,2 × 1,2 m
       let v = 0; if (this.techo) { const T = this.techo; for (const q of T.M) if (this.libre(x, y, z, q[0], q[1], q[2], T.ocl)) v++; v /= T.M.length; } else v = ao;
@@ -1422,9 +1445,19 @@ function pintarEstuco(c) {
   g.fillStyle = '#d9d6e2'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 260; i++) {
     const x = R() * w, y = R() * h, r = 12 + R() * 60, v = R() < 0.5;
-    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx + r < 0 || x + dx - r > w || y + dy + r < 0 || y + dy - r > h) continue; const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, v ? 'rgba(255,255,255,.05)' : 'rgba(30,20,60,.05)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx + r < 0 || x + dx - r > w || y + dy + r < 0 || y + dy - r > h) continue; const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, v ? 'rgba(255,255,255,.016)' : 'rgba(30,20,60,.018)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }
   }
   for (let i = 0; i < w * h / 14; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.045)' : 'rgba(255,255,255,.06)'; g.fillRect(R() * w, R() * h, 1.4, 1.4); }
+}
+// Opalia en miniatura: bandas de gigante gaseoso que encajan consigo mismas al dar la vuelta
+function pintarOpalia(c) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const k = new THREE.Color(x); return [k.r, k.g, k.b].map((v) => Math.pow(v, 1 / 2.2) * 255); });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = (x / w) * TAU, v = y / h, o = 0.02 * Math.sin(a * 3 + v * 22) + 0.012 * Math.sin(a * 7 - v * 41) + 0.007 * Math.sin(a * 13 + v * 70), q = ((v + o) * 11 + 40) % tonos.length, i = Math.floor(q), f = smooth((q - i) * 1.6 - 0.3), A = tonos[i], B = tonos[(i + 1) % tonos.length];
+    const m = Math.exp(-Math.pow((((x / w + 0.5) % 1) - 0.62) / 0.045, 2) - Math.pow((v - 0.63) / 0.05, 2)), k = (y * w + x) * 4;
+    for (let j = 0; j < 3; j++) d[k + j] = lerp(lerp(A[j], B[j], clamp(f)), [255, 150, 190][j], m * 0.75); d[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
 }
 function alturasPixel(n, f) {
   const c = lienzo(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
@@ -1489,6 +1522,7 @@ function crearMateriales(U, { calidad, renderer }) {
   std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
+  { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
   return {
     M, texturas, reflejos, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
@@ -1513,14 +1547,14 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const LV = [1.056, 1.09, 1.15, 1.25, 1.4], techoV = [yT - 0.06, yT - 0.16, yT - 0.32, yT - 0.55];
   // muro a lo largo de un eje: `u` es el eje horizontal (0 = x, 2 = z), `f` la cota fija y `s` hacia dónde mira
   const muro = (u, f, s, a, b, { alto = yT, desde = 0, led = true } = {}) => {
-    const U = rango(a, b, 0.24), o = u === 0 ? 2 : 0, cj = (h0, h1, grueso, mat, op) => { const X = [0, 0], F = s > 0 ? [f - 0.02, f - 0.02 + grueso] : [f + 0.02 - grueso, f + 0.02]; X[0] = a; X[1] = b; return u === 0 ? T.caja(mat, X, [h0, h1], F, { ocl: false, ...op }) : T.caja(mat, F, [h0, h1], X, { ocl: false, ...op }); };
+    const U = rango(a, b, calidad === 'baja' ? 0.24 : 0.15), o = u === 0 ? 2 : 0, cj = (h0, h1, grueso, mat, op) => { const X = [0, 0], F = s > 0 ? [f - 0.02, f - 0.02 + grueso] : [f + 0.02 - grueso, f + 0.02]; X[0] = a; X[1] = b; return u === 0 ? T.caja(mat, X, [h0, h1], F, { ocl: false, ...op }) : T.caja(mat, F, [h0, h1], X, { ocl: false, ...op }); };
     if (desde <= 0) {
       cj(0, 0.09, 0.045, M.madera, { color: NOGAL_OSC, r: 0.006, paso: 0.5 });
       T.pon(M.liston, geoRejilla(U, rango(0.09, 1.02, 0.16), f + s * 0.012, u, 1, s), {}, { uv: (x, y) => [x / 0.4, y] });
       cj(1.02, 1.05, 0.062, M.madera, { r: 0.008, paso: 0.4 });
       if (led) { const e = s > 0 ? [f, f + 0.014] : [f - 0.014, f]; u === 0 ? T.caja(M.neonTiras, [a + 0.02, b - 0.02], [1.05, 1.074], e, { ocl: false, r: 0, paso: 9 }) : T.caja(M.neonTiras, e, [1.05, 1.074], [a + 0.02, b - 0.02], { ocl: false, r: 0, paso: 9 }); const q = f + s * 0.05; T.tira(G_TIRAS, u === 0 ? [a, 1.07, q] : [q, 1.07, a], u === 0 ? [b, 1.07, q] : [q, 1.07, b], 0.085, { alcance: 1.5 }); }
     }
-    T.pon(M.pared, geoRejilla(U, rango(Math.max(desde, 1.05), alto, 0.2, [...LV, ...techoV]), f, u, 1, s, { esc: 1.7 }), {}, { color: VIOLETA_PARED });
+    T.pon(M.pared, geoRejilla(U, rango(Math.max(desde, 1.05), alto, calidad === 'baja' ? 0.2 : 0.13, [...LV, ...techoV]), f, u, 1, s, { esc: 1.7 }), {}, { color: VIOLETA_PARED });
   };
   muro(0, zB + 0.02, 1, xL, -A); muro(0, zB + 0.02, 1, A, xR);
   muro(2, xL + 0.02, 1, zB, zF); muro(2, xR - 0.02, -1, zB, zF);
@@ -1553,7 +1587,8 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     const p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i) / 0.62, p.getY(i) / 0.31); n.setXYZ(i, 0, 0, 1); }
     T.pon(M.capitone, g, {}, { color: 0x6a4d9e });
     // aro, tubo hasta el cristal y tornillos
-    T.pon(M.metal, geoTorno([[0.715, -0.005], [0.705, 0.03], [0.67, 0.05], [0.6, 0.044], [0.568, 0.02], [0.556, -0.01], [0.556, -0.1], [0.556, -0.22]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0xa79bc6 });
+    T.pon(M.metal, geoTorno([[0.715, -0.005], [0.705, 0.03], [0.67, 0.05], [0.6, 0.044], [0.568, 0.02], [0.558, -0.004]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x8f84b0 });
+    T.pon(M.mate, geoTorno([[0.558, -0.004], [0.556, -0.03], [0.556, -0.1], [0.556, -0.16], [0.556, -0.215]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x3a3056 });
     T.pon(M.metal, new THREE.TorusGeometry(0.578, 0.011, 10, 80), { x: ojo.x, y: ojo.y, z: zP + 0.036 }, { color: LATON });
     for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; T.pon(M.metal, new THREE.CylinderGeometry(0.0125, 0.0145, 0.014, 6), { x: ojo.x + Math.cos(a) * 0.65, y: ojo.y + Math.sin(a) * 0.65, z: zP + 0.053, rx: Math.PI / 2, orden: 'XYZ' }, { color: LATON }); }
     T.disco(G_OJO, [ojo.x, ojo.y, zP + 0.02], [0, 0, 1], 0.5, 1.15, { alcance: 5 });
@@ -1600,11 +1635,12 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
       return [x * rx, y * ry + arruga * ry * 1.6, z * rz];
     }, { uv: (u, v) => [u * 4, v * 3], invertir: true });
     T.pon(mat, g, { x: cx, y: cy, z: cz, ...t }, { color });
+    if (!hueco2) for (const s of [-1, 1]) { const b = new THREE.SphereGeometry(0.0125, 14, 8); b.scale(1, 0.5, 1); b.translate(0, s * ry * 0.985, 0); T.pon(M.tejido, b, { x: cx, y: cy, z: cz, ...t }, { color: new THREE.Color(color).multiplyScalar(0.62) }); }
   };
   const almo = { cx: -0.73, cy: 0.635, cz: zB + 0.92, rx: 0.215, ry: 0.085, rz: 0.36 };
   almohada(almo.cx, almo.cy, almo.cz, almo.rx, almo.ry, almo.rz, 0.45, M.sabana, 0xf1eafa, { rz: 0.1, ry: 0.04 });
   almohada(-0.72, 0.745, zP + 0.16, 0.2, 0.075, 0.2, 0, M.tejido, OCRE, { rx: 1.2, ry: 0.35, rz: 0.1 });
-  almohada(-0.28, 0.73, zP + 0.13, 0.18, 0.07, 0.18, 0, M.tejido, 0x3f8f8b, { rx: 1.28, ry: -0.18, rz: -0.12 });
+  almohada(0.74, 0.755, zP + 0.15, 0.18, 0.07, 0.18, 0, M.tejido, 0x3f8f8b, { rx: 1.22, ry: -0.3, rz: -0.12 });
   T.ocluye(-0.73, 0.63, zB + 0.92, 0.17, 0.05, 0.3);
   // cortinas recogidas a los lados
   for (const s of [-1, 1]) {
@@ -1614,8 +1650,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     }, { uv: (u, v) => [u * 6, v * 10], invertir: s > 0 });
     T.pon(M.tejido, g, {}, { color: CIRUELA });
     T.pon(M.metal, new THREE.TorusGeometry(0.055, 0.007, 8, 26), { x: s * 1.148, y: 1.18, z: zA - 0.215, rx: Math.PI / 2, s: [1, 0.72, 1] }, { color: LATON });
-    T.ocluye(s * 1.12, 1.4, zA - 0.215, 0.07, 0.7, 0.03);
-  }
+      }
   T.pon(M.metal, geoTubo([[-1.2, 2.13, zA - 0.215], [0, 2.13, zA - 0.215], [1.2, 2.13, zA - 0.215]], 0.008, { seg: 6, lados: 8 }), {}, { color: LATON });
   // aplique de lectura
   P.aplique = [-1.1, 1.36, zB + 0.62];
@@ -1713,8 +1748,8 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   for (const x of [ax0, ax1 - 0.024]) T.caja(M.madera, [x, x + 0.024], [b1, b2 - 0.026], bz, { paso: 0.12, color: NOGAL_CLARO, veta: 1 });
   T.pon(M.pared, geoRejilla(rango(ax0, ax1, 0.11), rango(b1, b2 - 0.026, 0.09), zB + 0.029, 0, 1, 1, { esc: 1.7 }), {}, { color: 0x3a2a5e });
   T.caja(M.madera, [ax0, ax1], [b2 - 0.052, b2 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
-  T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b2 - 0.04, b2 - 0.026], [zB + 0.262, zB + 0.286], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.7, 1.15, 0.66) });
-  T.tira(G_CALIDA, [ax0 + 0.05, b2 - 0.05, zB + 0.255], [ax1 - 0.05, b2 - 0.05, zB + 0.255], 0.26, { alcance: 1.7, n: [0, -0.9, -0.42] });
+  T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b2 - 0.04, b2 - 0.026], [zB + 0.274, zB + 0.292], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.7, 1.15, 0.66) });
+  T.tira(G_CALIDA, [ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.21, { alcance: 1.7, n: [0, -0.88, -0.47] });
   T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b1 - 0.04, b1 - 0.026], [zB + 0.25, zB + 0.274], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.0, 0.56) });
   T.caja(M.madera, [ax0, ax1], [b1 - 0.052, b1 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
   T.tira(G_CALIDA, [ax0 + 0.05, b1 - 0.05, zB + 0.25], [ax1 - 0.05, b1 - 0.05, zB + 0.25], 0.17, { alcance: 1.7, n: [0, -0.92, -0.3] });
@@ -1742,13 +1777,45 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   T.en({ x: P.maqueta[0], y: yA, z: P.maqueta[2], ry: 0.35 }, () => {
     T.pon(M.madera, new THREE.CylinderGeometry(0.075, 0.085, 0.02, 32), { y: 0.01 }, { color: NOGAL_OSC }); T.pon(M.metal, new THREE.CylinderGeometry(0.003, 0.003, 0.13, 8), { y: 0.085 }, { color: LATON });
     T.en({ y: 0.17, rz: 0.08 }, () => {
-      const casco = geoTorno([[0.001, -0.17], [0.012, -0.165], [0.026, -0.14], [0.033, -0.08], [0.036, 0], [0.034, 0.06], [0.024, 0.115], [0.011, 0.15], [0.001, 0.16]], 24); T.pon(M.satin, casco, { rz: -Math.PI / 2, s: [0.72, 1, 1.35] }, { color: 0xd9d2ea });
+      const casco = geoTorno([[0.001, -0.17], [0.012, -0.165], [0.026, -0.14], [0.033, -0.08], [0.036, 0], [0.034, 0.06], [0.024, 0.115], [0.011, 0.15], [0.001, 0.16]], 24); T.pon(M.satin, casco, { rz: -Math.PI / 2, s: [0.72, 1, 1.35] }, { color: 0x8d83ab });
       T.pon(M.satin, geoCaja(0.15, 0.012, 0.17, { r: 0.005, paso: 1 }), { x: -0.05, y: -0.004 }, { color: 0x6b5aa5 }); T.pon(M.satin, geoCaja(0.07, 0.03, 0.045, { r: 0.012, seg: 2, paso: 1 }), { x: 0.035, y: 0.026 }, { color: 0x4a3f78 });
-      for (const s of [-1, 1]) { T.pon(M.satin, geoTorno([[0.001, -0.075], [0.011, -0.07], [0.016, -0.03], [0.0155, 0.05], [0.012, 0.07], [0.001, 0.07]], 18), { x: -0.08, y: -0.004, z: s * 0.09, rz: -Math.PI / 2 }, { color: 0xb9add6 }); T.pon(M.neonFijo, new THREE.CylinderGeometry(0.0095, 0.0095, 0.003, 16), { x: -0.157, y: -0.004, z: s * 0.09, rz: Math.PI / 2, orden: 'XYZ' }, { color: new THREE.Color(0.8, 0.45, 2.2) }); }
+      for (const s of [-1, 1]) { T.pon(M.satin, geoTorno([[0.001, -0.075], [0.011, -0.07], [0.016, -0.03], [0.0155, 0.05], [0.012, 0.07], [0.001, 0.07]], 18), { x: -0.08, y: -0.004, z: s * 0.09, rz: -Math.PI / 2 }, { color: 0x74699a }); T.pon(M.neonFijo, new THREE.CylinderGeometry(0.0095, 0.0095, 0.003, 16), { x: -0.157, y: -0.004, z: s * 0.09, rz: Math.PI / 2, orden: 'XYZ' }, { color: new THREE.Color(0.8, 0.45, 2.2) }); }
       for (let i = 0; i < 7; i++) for (const s of [-1, 1]) T.pon(M.neonFijo, new THREE.SphereGeometry(0.0019, 6, 4), { x: -0.06 + i * 0.022, y: 0.004, z: s * 0.0475 }, { color: new THREE.Color(1.9, 1.5, 1.0) });
     });
     T.mancha(0, 0.001, 0, 0.13, 0.13, 0.6);
   });
+
+  // Opalia en miniatura (la superficie gira sola), una foto enmarcada, el cubilete y sus dados
+  P.opalia = [ax0 + aAncho * 0.385, b1 + 0.142, zB + 0.158];
+  if (aAncho > 1.5) {
+    const [x, y, z] = P.opalia, eje = 0.38;
+    T.pon(M.madera, geoTorno([[0.001, 0], [0.052, 0], [0.054, 0.006], [0.05, 0.016], [0.03, 0.02], [0.001, 0.021]], 32), { x, y: b1, z }, { color: NOGAL_OSC });
+    T.pon(M.metal, geoTubo([[x, b1 + 0.02, z], [x + 0.004, b1 + 0.045, z], [x + 0.026, y - 0.062, z]], 0.0028, { seg: 8, lados: 6 }), {}, { color: LATON });
+    T.pon(M.opalia, new THREE.SphereGeometry(0.066, 40, 26), { x, y, z, rz: eje }, { color: 0xffffff });
+    for (const s of [1, -1]) T.pon(M.satin, geoParam(56, 3, (u, v) => { const r = lerp(0.086, 0.118, v); return [Math.cos(u * TAU) * r, s * 0.0008, Math.sin(u * TAU) * r]; }, { invertir: s < 0 }), { x, y, z, rz: eje }, { color: 0xc9a8cf });
+    T.pon(M.satin, new THREE.TorusGeometry(0.103, 0.0022, 6, 60), { x, y, z, rz: eje, rx: Math.PI / 2, orden: 'ZYX' }, { color: 0x6d5488 });
+    T.ocluye(x, y, z, 0.045, 0.045, 0.045); T.mancha(x, b1 + 0.0008, z, 0.075, 0.075, 0.6);
+    P.foto = { x: ax0 + aAncho * 0.725, y: b1 + 0.088, z: zB + 0.13, w: 0.17, h: 0.128, rx: -0.16, ry: -0.2 };
+    T.en({ x: P.foto.x, y: P.foto.y, z: P.foto.z, rx: P.foto.rx, ry: P.foto.ry }, () => {
+      const { w, h } = P.foto, g = 0.013; for (const [X, Y] of [[[-w / 2 - g, w / 2 + g], [h / 2, h / 2 + g]], [[-w / 2 - g, w / 2 + g], [-h / 2 - g, -h / 2]], [[-w / 2 - g, -w / 2], [-h / 2, h / 2]], [[w / 2, w / 2 + g], [-h / 2, h / 2]]]) T.caja(M.metal, X, Y, [-0.006, 0.01], { color: LATON, r: 0.003, paso: 1, ocl: false });
+      T.caja(M.mate, [-w / 2 - 0.004, w / 2 + 0.004], [-h / 2 - 0.004, h / 2 + 0.004], [-0.009, -0.001], { color: 0x241a33, r: 0.001, paso: 1 }); T.caja(M.mate, [-0.02, 0.02], [-h / 2 - 0.01, h * 0.2], [-0.05, -0.046], { color: 0x241a33, r: 0.001, paso: 1, ocl: false });
+    });
+    T.mancha(P.foto.x, b1 + 0.0008, P.foto.z, 0.13, 0.05, 0.5);
+    const cx = ax0 + aAncho * 0.875, cz = zB + 0.15;
+    T.pon(M.tejido, geoTorno([[0.001, 0.006], [0.031, 0.006], [0.036, 0.085], [0.04, 0.089], [0.0425, 0.086], [0.037, 0.0], [0.001, 0]].reverse(), 28), { x: cx, y: b1, z: cz }, { color: 0x7a3f33 });
+    for (const y of [0.012, 0.076]) T.pon(M.metal, new THREE.TorusGeometry(0.0385 + y * 0.045, 0.0014, 6, 34), { x: cx, y: b1 + y, z: cz, rx: Math.PI / 2 }, { color: LATON });
+    T.ocluye(cx, b1 + 0.045, cz, 0.026, 0.042, 0.026); T.mancha(cx, b1 + 0.0008, cz, 0.066, 0.066, 0.6);
+    const pieza = (g, X, Y, Z, col, t = {}) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); T.pon(M.satin, g, { x: X, y: b1 + Y, z: Z, ...t }, { color: col }); T.mancha(X, b1 + 0.0009, Z, 0.02, 0.02, 0.5); };
+    pieza(new THREE.OctahedronGeometry(0.0145), cx - 0.068, 0.0086, cz + 0.055, 0xe0a24a, { rx: 0.955, ry: 0.5 }); pieza(new THREE.DodecahedronGeometry(0.0125), cx - 0.035, 0.0099, cz + 0.082, 0x49b59f, { rx: 0.55, ry: 0.9 }); pieza(new THREE.BoxGeometry(0.0165, 0.0165, 0.0165), cx + 0.012, 0.0083, cz + 0.088, 0xd05c86, { ry: 0.6 }); pieza(new THREE.TetrahedronGeometry(0.0135), cx + 0.052, 0.0046, cz + 0.066, 0x8d6be0, { rx: -0.615, rz: 0.785, orden: 'XZY' });
+  }
+  {
+    const x = ax0 + aAncho * 0.6, y = 2.17, z = zB + 0.055, r = 0.165, q = 0.128, dx = 0.078, xi = (r * r - q * q + dx * dx) / (2 * dx), yi = Math.sqrt(r * r - xi * xi), a = Math.atan2(yi, xi), b = Math.atan2(yi, xi - dx), pts = [], tilt = -0.42;
+    for (let i = 0; i <= 40; i++) { const t = lerp(a, TAU - a, i / 40); pts.push([Math.cos(t) * r, Math.sin(t) * r]); } for (let i = 1; i < 30; i++) { const t = lerp(TAU - b, b, i / 30); pts.push([dx + Math.cos(t) * q, Math.sin(t) * q]); }
+    const P3 = pts.map(([u, v]) => [x + u * Math.cos(tilt) - v * Math.sin(tilt), y + u * Math.sin(tilt) + v * Math.cos(tilt), z]);
+    T.pon(M.neonFijo, geoTubo([...P3, P3[0]], 0.0068, { seg: 150, lados: 8 }), {}, { color: new THREE.Color(1.55, 1.05, 2.3) });
+    for (const k of [4, 20, 36]) T.pon(M.metal, new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), { x: P3[k][0], y: P3[k][1], z: zB + 0.036, rx: Math.PI / 2, orden: 'XYZ' }, { color: ACERO });
+    T.punto(G_OJO, [x - 0.07, y, z + 0.03], 0.085, { r: 0.13, alcance: 2.4, muestras: 7 }); P.luna = [x, y, z];
+  }
 
   /* ---- plantas ---- */
   const hojaG = (l, a, caida, seg = 7) => { const g = new THREE.PlaneGeometry(a, l, 4, seg); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) / l + 0.5, x = p.getX(i); p.setXYZ(i, x, (v) * l * (1 - caida * v * 0.25), -caida * l * v * v * 0.55 - Math.abs(x) * 0.28 + Math.sin(v * 9 + x * 20) * 0.004); } g.computeVertexNormals(); return g; };
@@ -1827,25 +1894,48 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     for (const z of [c0 + 0.2, c1 - 0.2]) { T.caja(M.metal, [bx0 - 0.012, bx0 + 0.006], [0.03, 0.5], [z - 0.022, z + 0.022], { color: LATON, r: 0.003, ocl: false, paso: 1 }); T.caja(M.metal, [bx0 - 0.026, bx0 - 0.01], [0.37, 0.44], [z - 0.03, z + 0.03], { color: LATON, r: 0.005, ocl: false, paso: 1 }); }
     for (const z of [c0, c1]) for (const y of [0.05, 0.48]) T.pon(M.metal, geoCaja(0.05, 0.05, 0.05, { r: 0.012, seg: 2, paso: 1 }), { x: bx0 + 0.016, y, z: z + (z === c0 ? 0.016 : -0.016) }, { color: LATON });
     colisiona(bx0 - 0.02, c0, bx1, c1); P.baul = { x: (bx0 + bx1) / 2, y: 0.5, z: (c0 + c1) / 2, x0: bx0 };
-    // percha con la gorra
-    const px = -hueco - 0.42; T.caja(M.madera, [px - 0.26, px + 0.26], [1.66, 1.75], [zF - 0.045, zF - 0.02], { r: 0.01, ocl: false, color: NOGAL_CLARO });
-    for (const s of [-0.17, 0.17]) { T.pon(M.metal, geoTubo([[px + s, 1.71, zF - 0.045], [px + s, 1.69, zF - 0.11], [px + s, 1.73, zF - 0.125]], 0.0075, { seg: 10 }), {}, { color: LATON }); T.pon(M.metal, new THREE.SphereGeometry(0.012, 10, 8), { x: px + s, y: 1.735, z: zF - 0.126 }, { color: LATON }); }
-    T.en({ x: px + 0.17, y: 1.72, z: zF - 0.1, rx: -1.18, orden: 'XYZ' }, () => {
-      T.pon(M.tejido, geoTorno([[0.105, 0], [0.108, 0.035], [0.135, 0.075], [0.132, 0.092], [0.09, 0.1], [0.001, 0.096]], 34), {}, { color: 0x2d2560 });
-      T.pon(M.satin, new THREE.CylinderGeometry(0.1085, 0.1065, 0.03, 34, 1, true), { y: 0.017 }, { color: 0x15112b }); T.pon(M.metal, new THREE.TorusGeometry(0.1088, 0.0022, 6, 40), { y: 0.034, rx: Math.PI / 2 }, { color: LATON });
-      T.pon(M.satin, geoParam(18, 5, (u, v) => { const a = lerp(-0.95, 0.95, u), r = 0.105 + v * 0.052 * Math.cos(a * 1.35); return [Math.sin(a) * r, 0.004 - v * 0.018, Math.cos(a) * r]; }, { invertir: false }), {}, { color: 0x0e0b18 });
-      T.pon(M.metal, new THREE.OctahedronGeometry(0.013, 0), { y: 0.062, z: 0.123, s: [1, 1.2, 0.5] }, { color: LATON });
-    });
-    P.gorra = [px + 0.17, 1.72, zF - 0.14];
+    // luz de armario: baña las puertas de arriba abajo
+    T.caja(M.metal, [xi, xi + 0.1], [2.586, 2.602], [z0 + 0.08, z1 - 0.08], { color: LATON, r: 0.004, ocl: false, paso: 0.4 }); T.caja(M.neonCalida, [xi + 0.078, xi + 0.092], [2.578, 2.587], [z0 + 0.12, z1 - 0.12], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.02, 0.6) });
+    T.tira(G_CALIDA, [xi + 0.12, 2.56, z0 + 0.12], [xi + 0.12, 2.56, z1 - 0.12], 0.24, { alcance: 3.2, n: [-0.3, -0.95, 0] });
+    // percha con repisa: la gorra de plato arriba y la bufanda en un gancho
+    const px = -hueco - 0.6; T.caja(M.madera, [px - 0.27, px + 0.27], [1.6, 1.69], [zF - 0.045, zF - 0.02], { r: 0.01, ocl: false, color: NOGAL_CLARO }); T.caja(M.madera, [px - 0.27, px + 0.27], [1.735, 1.755], [zF - 0.27, zF - 0.02], { r: 0.006, color: NOGAL_CLARO, paso: 0.12 });
+    for (const s of [-0.2, 0.2]) T.caja(M.madera, [px + s - 0.01, px + s + 0.01], [1.66, 1.736], [zF - 0.2, zF - 0.02], { r: 0.004, ocl: false, color: NOGAL_OSC, paso: 0.2 });
+    for (const s of [-0.12, 0.12]) { T.pon(M.metal, geoTubo([[px + s, 1.645, zF - 0.045], [px + s, 1.62, zF - 0.1], [px + s, 1.655, zF - 0.118]], 0.0075, { seg: 10 }), {}, { color: LATON }); T.pon(M.metal, new THREE.SphereGeometry(0.012, 10, 8), { x: px + s, y: 1.66, z: zF - 0.119 }, { color: LATON }); }
+    T.en({ x: px + 0.02, y: 1.756, z: zF - 0.145, ry: Math.PI - 0.32 }, () => {
+      T.pon(M.satin, new THREE.CylinderGeometry(0.1, 0.099, 0.036, 40, 1, true), { y: 0.018 }, { color: 0x1c1638 });
+      T.pon(M.tejido, geoTorno([[0.099, 0.034], [0.106, 0.05], [0.137, 0.082], [0.1395, 0.091], [0.128, 0.101], [0.08, 0.107], [0.001, 0.109]], 40), { rx: -0.09 }, { color: 0xd9cfe9 });
+      T.pon(M.metal, new THREE.TorusGeometry(0.139, 0.0024, 6, 48), { y: 0.0895, z: -0.008, rx: Math.PI / 2 - 0.09 }, { color: LATON }); for (const y of [0.034, 0.029]) T.pon(M.metal, new THREE.TorusGeometry(0.1008, 0.0022, 6, 44), { y, rx: Math.PI / 2 }, { color: LATON });
+      for (const s of [1, -1]) T.pon(M.satin, geoParam(24, 6, (u, v) => { const a = lerp(-1.02, 1.02, u), r = 0.0985 + v * 0.056 * Math.cos(a * 1.3); return [Math.sin(a) * r, 0.012 - v * 0.024 - (s < 0 ? 0.0022 : 0), Math.cos(a) * r]; }, { invertir: s < 0 }), {}, { color: 0x120d24 });
+      T.pon(M.metal, new THREE.OctahedronGeometry(0.0165, 0), { y: 0.066, z: 0.128, s: [1, 1.25, 0.42] }, { color: 0xffc873 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) T.pon(M.metal, new THREE.SphereGeometry(0.005 - i * 0.0008, 8, 6), { x: s * (0.018 + i * 0.0105), y: 0.063 + i * 0.0035, z: 0.1265 - i * 0.0035, s: [1.7, 0.8, 0.6] }, { color: LATON });
+      T.ocluye(0, 0.055, 0, 0.07, 0.045, 0.07);
+    }); T.mancha(px + 0.02, 1.7565, zF - 0.145, 0.15, 0.13, 0.6);
+    // bufanda: dos cabos de punto colgados del gancho
+    for (const [k, largo, dz, dxb] of [[0, 0.62, 0.028, 0.02], [1, 0.47, 0.008, -0.035]]) T.pon(M.manta, geoParam(16, 26, (u, v) => { const a = lerp(0.028, 0.076, smooth(v * 2.6)), on = Math.sin(u * Math.PI * 5 + k) * lerp(0.011, 0.006, v); return [px - 0.12 + dxb * smooth(v * 2) + (u - 0.5) * 2 * a, 1.672 - v * largo - 0.012 * Math.pow(Math.abs(u - 0.5) * 2, 2) * (1 - v), zF - 0.108 + dz * -1 * smooth(v * 3 + 0.2) + on + 0.05 * smooth(v * 1.2)]; }, { uv: (u, v) => [u * 0.36, v * largo / 0.46], invertir: true }), {}, { color: k ? 0xd9a7a0 : 0xffc9b4 });
+    // telescopio de latón apuntando al ojo de buey
+    if (W >= 8.6) {
+      const tx = xR - 0.86, tz = zF - 0.92, ry = Math.atan2(-tx, zB - tz), yA2 = 1.18; P.catalejo = [tx, 1.36, tz];
+      T.en({ x: tx, z: tz, ry }, () => {
+        for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.52, pie = [Math.cos(a) * 0.36, 0.02, Math.sin(a) * 0.36], arr = [Math.cos(a) * 0.045, yA2, Math.sin(a) * 0.045], med = arr.map((v, j) => lerp(v, pie[j], 0.52)); T.pon(M.madera, geoTubo([arr, med], 0.0155, { seg: 3, lados: 8 }), {}, { color: NOGAL_CLARO }); T.pon(M.madera, geoTubo([med, pie], 0.0115, { seg: 3, lados: 8 }), {}, { color: NOGAL_CLARO }); T.pon(M.metal, new THREE.SphereGeometry(0.019, 12, 8), { x: med[0], y: med[1], z: med[2] }, { color: LATON }); T.pon(M.metal, new THREE.SphereGeometry(0.0155, 10, 8), { x: pie[0], y: 0.026, z: pie[2] }, { color: LATON }); T.pon(M.metal, geoTubo([med, [0, med[1] - 0.02, 0]], 0.0035, { seg: 2, lados: 5 }), {}, { color: LATON }); T.mancha(pie[0], 0.0135, pie[2], 0.05, 0.05, 0.6); }
+        T.pon(M.metal, geoTorno([[0.001, -0.02], [0.05, -0.02], [0.056, 0], [0.05, 0.02], [0.024, 0.03], [0.02, 0.1], [0.001, 0.104]], 26), { y: yA2 }, { color: LATON }); for (const s of [-1, 1]) T.caja(M.metal, [s * 0.056 - 0.006, s * 0.056 + 0.006], [yA2 + 0.07, yA2 + 0.2], [-0.02, 0.02], { color: LATON, r: 0.004, ocl: false, paso: 1 }); T.caja(M.metal, [-0.06, 0.06], [yA2 + 0.066, yA2 + 0.08], [-0.02, 0.02], { color: LATON, r: 0.004, ocl: false, paso: 1 });
+        T.en({ y: yA2 + 0.185, rx: 0.055 }, () => {
+          const g = (perfil, mat, col) => T.pon(mat, geoTorno(perfil, 30), { rx: Math.PI / 2 }, { color: col });
+          g([[0.046, -0.3], [0.046, -0.1], [0.046, 0.1], [0.046, 0.3]], M.satin, 0x4a2d5e); g([[0.0475, 0.3], [0.05, 0.302], [0.057, 0.33], [0.058, 0.47], [0.055, 0.474], [0.052, 0.47], [0.05, 0.35], [0.001, 0.35]], M.metal, LATON); for (const z of [-0.3, 0, 0.28]) g([[0.0462, z - 0.014], [0.0495, z - 0.012], [0.0495, z + 0.012], [0.0462, z + 0.014]], M.metal, LATON);
+          g([[0.001, -0.47], [0.02, -0.47], [0.023, -0.464], [0.023, -0.43], [0.018, -0.425], [0.018, -0.34], [0.03, -0.335], [0.0465, -0.312]], M.metal, LATON); T.pon(M.metal, new THREE.CylinderGeometry(0.011, 0.011, 0.075, 14), { y: -0.03, z: -0.375, rz: Math.PI / 2, orden: 'XYZ' }, { color: ACERO }); T.pon(M.metal, new THREE.CylinderGeometry(0.0085, 0.0085, 0.2, 12), { y: 0.066, z: -0.16, rx: Math.PI / 2 }, { color: LATON }); for (const z of [-0.22, -0.1]) T.pon(M.metal, new THREE.CylinderGeometry(0.003, 0.003, 0.03, 8), { y: 0.052, z }, { color: LATON });
+          T.ocluye(0, 0, 0.04, 0.035, 0.035, 0.38);
+        });
+      });
+      colisiona(tx - 0.26, tz - 0.26, tx + 0.26, tz + 0.26);
+    }
+    P.gorra = [px + 0.02, 1.81, zF - 0.16]; P.bufanda = [px - 0.12, 1.36, zF - 0.1];
   }
   // apliques de pared a los lados de la puerta: bañan la pared hacia arriba y hacia abajo
   P.paredes = [];
   for (const s of [-1, 1]) {
-    const x = s * (hueco + 0.4), y = 2.12, z = zF - 0.1;
+    const x = s * (hueco + 0.2), y = 2.14, z = zF - 0.1;
     T.caja(M.metal, [x - 0.018, x + 0.018], [y - 0.05, y + 0.05], [zF - 0.055, zF - 0.02], { color: LATON, r: 0.006, seg: 2, ocl: false, paso: 1 });
     T.pon(M.metal, geoTorno([[0.047, -0.11], [0.05, -0.108], [0.05, 0.108], [0.047, 0.11], [0.044, 0.108], [0.044, -0.108], [0.047, -0.11]], 28), { x, y, z }, { color: LATON });
     for (const k of [-1, 1]) T.pon(M.neonCalida, new THREE.CircleGeometry(0.044, 22), { x, y: y + k * 0.095, z, rx: k > 0 ? -Math.PI / 2 : Math.PI / 2 }, { color: new THREE.Color(2.2, 1.5, 0.85) });
-    T.punto(G_CALIDA, [x, y + 0.13, z], 0.36, { r: 0.035, n: [0, 1, 0], cono: [0.75, 0.05], alcance: 2.6 }); T.punto(G_CALIDA, [x, y - 0.13, z], 0.95, { r: 0.035, n: [0, -1, -0.12], cono: [0.72, -0.02], alcance: 5 });
+    T.punto(G_CALIDA, [x, y + 0.14, z - 0.03], 0.42, { r: 0.05, n: [0, 1, -0.1], cono: [0.85, -0.35], alcance: 3 }); T.punto(G_CALIDA, [x, y - 0.14, z - 0.03], 1.25, { r: 0.05, n: [0, -1, -0.2], cono: [0.85, -0.45], alcance: 5.6 });
     P.paredes.push([x, y, z]);
   }
   // interruptor junto a la puerta
@@ -1874,7 +1964,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
       T.pon(M.metal, geoTubo([[0, h / 2 + 0.05, 0.0], [0, h / 2 + 0.12, 0.05], [0, h / 2 + 0.115, 0.13]], 0.005, { seg: 10, lados: 6 }), {}, { color: LATON });
       T.pon(M.metal, new THREE.CylinderGeometry(0.0125, 0.0125, Math.min(0.42, w * 0.4), 14), { y: h / 2 + 0.115, z: 0.135, rz: Math.PI / 2, orden: 'XYZ' }, { color: LATON });
       T.caja(M.neonCalida, [-Math.min(0.2, w * 0.19), Math.min(0.2, w * 0.19)], [h / 2 + 0.1, h / 2 + 0.104], [0.13, 0.14], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.9, 1.35, 0.8) });
-      T.tira(G_CALIDA, [-Math.min(0.2, w * 0.19), h / 2 + 0.09, 0.15], [Math.min(0.2, w * 0.19), h / 2 + 0.09, 0.15], 0.5, { alcance: 2.6, n: [0, -0.92, -0.4] });
+      T.tira(G_CALIDA, [-Math.min(0.2, w * 0.19), h / 2 + 0.09, 0.15], [Math.min(0.2, w * 0.19), h / 2 + 0.1, 0.17], 0.36, { alcance: 2.8, n: [0, -0.92, -0.4] });
     });
     const m = T.base.clone().multiply(matriz({ x: base[0], y, z: base[1], ry: yaw }));
     cuadros.push({ id, titulo, sub, texto, w, h, m, centro: new THREE.Vector3(0, 0, 0.03).applyMatrix4(m), normal: new THREE.Vector3(0, 0, 1).transformDirection(m) });
@@ -1998,7 +2088,7 @@ function lienzoFavorito(it, n, esc) { return esCaja(it) ? atlasCaja(it, { esc })
 
 // Coloca todo en las dos baldas. Devuelve [{ it, n, f, m (matriz), geo:[…] }]
 function colocarFavoritos({ zB, b1, b2, ax0, ax1 }) {
-  const out = [], frente = zB + 0.268, por = (id) => FAVORITOS.find((f) => f.id === id);
+  const out = [], frente = zB + 0.238, por = (id) => FAVORITOS.find((f) => f.id === id);
   const pon = (it, n, f, x, y, z, o = {}) => out.push({ it, n, f, m: matriz({ x, y, z, ...o }) });
   let x = ax0 + 0.024 + 0.055;                              // tras el sujetalibros
   const fila = [['clan-malkavian', 1], ['invariantes', 1], ['ultima-respuesta', 1], ['ultima-humanidad', 1], ['monster', 1], ['monster', 2], ['monster', 3], ['20th-century-boys', 1], ['20th-century-boys', 2], ['20th-century-boys', 3], ['dragon-ball', 1], ['dragon-ball', 2]];
@@ -2115,6 +2205,7 @@ function colocarPapeles({ T, M, S, atlas, layout, concha }) {
     g.attributes.uv.array.forEach((v, j, a) => { a[j] = j % 2 ? lerp(v0, v1, v) : lerp(u0, u1, v); });
     const b = S.P.baul; T.pon(M.papel, g, arriba ? { x: b.x + (i === 4 ? -0.08 : 0.07), y: 0.5015, z: b.z + (i === 4 ? -0.1 : 0.12), rx: -Math.PI / 2, rz: 1.2 + i, orden: 'YXZ', ry: -Math.PI / 2 } : { x: b.x0 - 0.0015, y: [0.24, 0.17, 0.27, 0.16][i], z: b.z + [-0.17, 0.0, 0.13, -0.04][i] + (i === 3 ? 0.27 : 0), ry: -Math.PI / 2, rz: [0.2, -0.3, 0.1, 0.4][i], orden: 'YXZ' });
   });
+  if (S.P.foto) { const f = S.P.foto, r = atlas.pon(230, 173, pintarSputnik); T.pon(M.papel, geoLamina(f.w, f.h, atlas.uv(r), { seg: 3, z: 0.0025 }), { x: f.x, y: f.y, z: f.z, rx: f.rx, ry: f.ry }); }
   if (concha) { const r = atlas.pon(640, 74, pintarRotulo); T.pon(M.papel, geoLamina(2.1, 0.225, atlas.uv(r), { seg: 12, segV: 2 }), { x: 0, y: 2.53, z: S.zF - 0.0765, ry: Math.PI }); }
 }
 
@@ -2169,11 +2260,11 @@ class Interfaz {
 /* ------------------------------------------------------------------------------------------------
    init(escena, sitio, opciones) → camarote
    ------------------------------------------------------------------------------------------------ */
-const COLOR_LUZ = [[0.66, 0.33, 1.0], [1.0, 0.69, 0.4], [1.0, 0.82, 0.6], [0.55, 0.62, 1.0]];
+const COLOR_LUZ = [[0.70, 0.40, 1.0], [1.0, 0.69, 0.4], [1.0, 0.82, 0.6], [0.55, 0.62, 1.0]];
 // Tres ambientes de luz. `techo` es el factor de la luz de techo de la sala (la pone la nave).
 export const LUCES = [
-  { id: 'penumbra', nombre: 'Penumbra', niveles: [1.15, 2.1, 1.3, 1.7], techo: 0.2 },
-  { id: 'lectura', nombre: 'Luz de lectura', niveles: [0.7, 3.5, 1.6, 1.5], techo: 0.75 },
+  { id: 'penumbra', nombre: 'Penumbra', niveles: [1.45, 2.45, 1.3, 1.9], techo: 0.12 },
+  { id: 'lectura', nombre: 'Luz de lectura', niveles: [0.9, 3.9, 1.6, 1.7], techo: 0.75 },
   { id: 'estrellas', nombre: 'Solo las estrellas', niveles: [0.16, 0.05, 0, 2.6], techo: 0 },
 ];
 const PLANETAS = [[[0.35, 0.62, 1.0], 0.2, 0], [[1.0, 0.55, 0.34], 0.13, 0], [[0.78, 0.56, 1.0], 0.26, 1], [[0.62, 0.9, 1.0], 0.16, 0], [[1.0, 0.78, 0.46], 0.22, 1], [[0.5, 0.95, 0.68], 0.12, 0]];
@@ -2199,7 +2290,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   const U = crearUniformes(), objetivos = [], tirar = [];
   let mat, M, T, S, papel, atlasFav, favs = [], manta, ojos = [], taza, dado, vapor, polvo, pantalla, term = null, texTerm = null, mano = null, mallas = [], geoFav = null, posFav = null;
   let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, ultimoSueno = null, descansos = 0;
-  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 };
+  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
   const colliders = [];
 
@@ -2270,7 +2361,12 @@ export function init(escena, sitio = {}, opciones = {}) {
       taza = { g, malla, cafe, nivel: 0.9, calor: 1, base: g.position.clone(), vapor, vapor2, hervor: 0 }; }
     { const g = vestir(dd.geo, [0.4, 0.4, 0.6, 0.2], [0.9, 0.5]), malla = new THREE.Mesh(g, M.ceramica); malla.onBeforeRender = alPintar; const y = S.P.dado[1] + 0.0191 + 0.001; malla.position.set(S.P.dado[0], y, S.P.dado[2]); malla.quaternion.copy(dd.giro(20)).premultiply(q1.setFromAxisAngle(UP, 0.7)); grupo.add(malla); dado = { malla, giro: dd.giro, y, t: -1, valor: 20 }; bañarDado(); }
     if (calidad !== 'baja') { polvo = crearPolvo(calidad === 'alta' ? 150 : 70, [S.xL + 0.3, S.xR - 0.3, 0.2, 2.6, S.zB + 0.4, S.zF - 0.3], new THREE.Vector3(0, 1.3, S.zB + 0.9)); grupo.add(polvo); }
-    if (o.shell) { const g = new THREE.BoxGeometry(1.2, 0.04, 1.2), m = new THREE.MeshBasicMaterial({ color: 0xcbb2ff, toneMapped: false }); M.panel = m; const p = new THREE.Mesh(g, m); p.position.y = H - 0.02; grupo.add(p); }
+    if (o.shell) {      // panel de techo propio, con la misma rejilla que los de la nave
+      const c = lienzo(256, 128), g = c.getContext('2d'); g.fillStyle = '#0c0818'; g.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 8; i++) { const x = (i % 4) * 64 + 5, y = (i >> 2) * 64 + 5, d = g.createRadialGradient(x + 27, y + 27, 6, x + 27, y + 27, 44); d.addColorStop(0, '#ffffff'); d.addColorStop(1, '#a99bd0'); g.fillStyle = d; g.fillRect(x, y, 54, 54); }
+      M.panel = new THREE.MeshBasicMaterial({ map: textura(c), color: 0xcbb2ff, toneMapped: false }); const p = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.05).rotateX(Math.PI / 2), M.panel); p.position.y = H - 0.035; grupo.add(p);
+      M.panelMarco = new THREE.MeshBasicMaterial({ color: 0x120c22 }); const marco = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.03, 1.15), M.panelMarco); marco.position.y = H - 0.017; grupo.add(marco);
+    }
     for (const [x0, z0, x1, z1] of S.col) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { v1.set(x, 0, z).applyMatrix4(aMundo); a = Math.min(a, v1.x); b = Math.min(b, v1.z); c = Math.max(c, v1.x); d = Math.max(d, v1.z); } colliders.push([a, b, c, d]); }
     U.uSalaC.value.set(0, H / 2, 0); U.uSalaH.value.set(W / 2 + 0.1, H / 2 + 0.2, D / 2 + 0.02);
     definirObjetivos(); iluminar(0, true); grupo.traverse((n) => { n.userData.sala = 'camarote'; }); T = Object.assign(T, { lotes: null });
@@ -2283,7 +2379,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function alPintar(renderer, _e, camara) {
     const f = renderer.info.render.frame; if (camUlt === camara && cuadroUlt === f) return; camUlt = camara; cuadroUlt = f;
     U.uVistaSala.value.multiplyMatrices(aLocal, camara.matrixWorld);
-    const P = S.P, ps = [P.aplique, P.pie || P.aplique, P.flexo, [0, 1.37, S.zP + 0.12]], I = [0.32, 0.75, 0.5, 0.4];
+    const P = S.P, ps = [P.aplique, P.pie || P.aplique, P.flexo, [0, 1.37, S.zP - 0.3]], I = [0.32, 0.75, 0.5, 0.34];
     for (let i = 0; i < 4; i++) { const g = i < 2 ? 1 : i; U.uEspPos.value[i].set(...ps[i]).applyMatrix4(aMundo).applyMatrix4(camara.matrixWorldInverse); U.uEspCol.value[i].copy(U.uLuzCol.value[g]).multiplyScalar(I[i]); }
   }
   function iluminar(cual, ya = false) {
@@ -2297,14 +2393,14 @@ export function init(escena, sitio = {}, opciones = {}) {
       const am = g === 3 ? lerp(1, amortigua, 0.25) : amortigua, meta = L.niveles[g] * am * (g === 2 && !flexoOn ? 0 : 1); nivel[g] += (meta - nivel[g]) * k;
       const c = U.uLuzCol.value[g].copy(colores[g]); if (g === 3 && planeta.vis > 0) c.lerp(planeta.col, 0.62 * planeta.vis).multiplyScalar(1 + 1.5 * planeta.vis); c.multiplyScalar(nivel[g]);
     }
-    const a = nivel[0] / 1.15; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.1)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
-    U.uAmb.value = 0.8 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
+    const a = nivel[0] / 1.45; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.45)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
+    U.uAmb.value = 0.95 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
     const techo = L.techo * lerp(0.1, 1, amortigua), fin = L.techo * lerp(0.1, 1, amortiguaObj); if (Math.abs(techo - techoUlt) > 0.03 || (Math.abs(techo - fin) < 0.004 && Math.abs(techoUlt - fin) > 0.0041)) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
   }
 
   /* ================================================================ ojo de buey: planetas que pasan */
   function pasoCielo(dt) {
-    for (const m of ojos) m.uniforms.uTime.value = t;
+    for (const m of ojos) m.uniforms.uTime.value = t; opalia.v += (0.012 - opalia.v) * (1 - Math.exp(-dt * 0.55)); if (M.opalia.map) M.opalia.map.offset.x = (M.opalia.map.offset.x - opalia.v * dt + 1) % 1;
     if (planeta.t < 0) { planeta.sig -= dt; if (planeta.sig <= 0) { planeta.cfg = PLANETAS[Math.floor(Math.random() * PLANETAS.length)]; planeta.t = 0; planeta.dur = o.quieto ? 90 : 46; planeta.alto = -0.02 + Math.random() * 0.26; planeta.col.set(...planeta.cfg[0]); for (const m of ojos) { m.uniforms.uPlanetCol.value.copy(planeta.col); m.uniforms.uPlanetR.value = planeta.cfg[1]; m.uniforms.uRing.value = planeta.cfg[2]; } } return; }
     planeta.t += dt; const u = planeta.t / planeta.dur; if (u >= 1) { planeta.t = -1; planeta.sig = 50 + Math.random() * 60; planeta.vis = 0; for (const m of ojos) m.uniforms.uPlanetVis.value = 0; return; }
     const az = lerp(1.25, -1.25, u); planeta.vis = smooth(u / 0.16) * smooth((1 - u) / 0.16);
@@ -2409,7 +2505,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   let entrada = null;
   function abrirTerminal() {
     const O = o.ordenador, datos = O.datos || O.data || {}, planetas = [['thalassa', 'Thalassa'], ['verdalia', 'Verdalia'], ['brasa', 'Brasa Menor'], ['gelida', 'Gélida'], ['opalia', 'Opalia'], ['izaro', 'Izaro'], ['abismo', 'El Abismo']].map(([id, name]) => ({ id, name, sub: 'destino de la ruta de navegación' }));
-    const salir = (fn) => { cerrar(); if (fn) pendiente = fn; }; let pendiente = null; terminalPendiente = () => { const f = pendiente; pendiente = null; f?.(); };
+    const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
       onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
@@ -2424,7 +2520,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     });
     const viejo = texTerm; texTerm = mat.T(term.canvas, { aniso: 8 }); M.pantalla.map = texTerm; M.pantalla.needsUpdate = true; viejo?.dispose(); term.blur?.();
   }
-  let terminalPendiente = null, termSucia = false;
+  let termSucia = false;
   const salasTerminal = (O) => { const b = (O.ROOMS || O.salas || null); if (!b) return undefined; return b.some((r) => r.id === 'camarote') ? b : [...b, { id: 'camarote', name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['cama', 'litera', 'dormitorio', 'habitacion'] }]; };
   function usarTerminal() {
     if (!term) { ui.aviso('La terminal está en reposo.', { icono: '💤' }); return; }
@@ -2439,7 +2535,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     if (modo === 'tumbado') return levantarse(); if (modo === 'durmiendo') { saltar = true; return true; }
     const era = modo; ui.pista(null); ui.cerrarFicha(); modo = 'volviendo';
     if (era === 'terminal') { term.blur?.(); entrada?.blur(); }
-    correr((function* () { if (mano) yield* soltar(); yield* volver(era === 'ficha' && !conViaje ? 0.12 : era === 'ojo' ? 1.2 : 0.8); conViaje = false; seguir(); if (era === 'terminal') { const f = terminalPendiente; f?.(); } })()); return true;
+    correr((function* () { if (mano) yield* soltar(); yield* volver(era === 'ficha' && !conViaje ? 0.12 : era === 'ojo' ? 1.2 : 0.8); conViaje = false; seguir(); })()); return true;
   }
   let conViaje = false;
 
@@ -2462,7 +2558,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     ui.verFicha(fichaFavorito(it) + `<p class="cmr-txt cmr-mini">${o.tactil ? 'Desliza' : 'Arrastra'} para darle la vuelta${o.tactil ? '' : ' · E o Esc para dejarlo'}</p>`, acc); if (k.evento) emitir('item', { kind: k.evento, id: it.id, title: it.titulo });
     mandoCamara.p = o.camera?.position.clone() ?? new THREE.Vector3(); mandoCamara.yaw = jugador?.yaw ?? 0; mandoCamara.pitch = jugador?.pitch ?? 0; mandoCamara.roll = 0; mandoCamara.libre = null;
   }
-  let destino = null;
+  let destino = null;      // adónde ir, o qué hacer, en cuanto la vista vuelva a su sitio
   function pasoMano(dt) {
     const m = mano, c = o.camera; if (!m || !c) return; m.u += (m.meta - m.u) * (dt ? 1 - Math.exp(-dt * (o.quieto ? 30 : 6.5)) : 0); if (Math.abs(m.meta - m.u) < 0.002) m.u = m.meta;
     const f = m.f.f, caja = esCaja(m.f.it), tomo = esTomo(m.f.it), alto = caja ? f.d : f.h, ancho = caja ? f.w : f.d, F = campo(), est = estrecho(), D0 = 0.36, vis = est ? 0.36 : 0.62, k = Math.min(D0 * F.v * 2 * vis / alto, D0 * F.h * 2 * (est ? 0.62 : 0.4) / ancho), e = smooth(m.u);
@@ -2534,8 +2630,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     add('interruptor', cubo(P.interruptor, 0.09, 0.1, 0.06), () => `Cambiar la luz · ${LUCES[(ambiente + 1) % LUCES.length].nombre}`, () => { const l = iluminar((ambiente + 1) % LUCES.length); son()?.clic(); ui.aviso(l.nombre, { icono: '💡', ms: 1800 }); }, { fino: 1 });
     const regar = (n) => () => { aire.v = 5; son()?.gotas(); ui.aviso(n === 'm' ? 'La monstera, regada. Ha sacado una hoja nueva.' : 'El potus, regado. Sigue empeñado en llegar al suelo.', { icono: '🌿' }); };
     if (P.monstera) add('monstera', [S.xL + 0.05, S.xL + 0.95, 0.05, 1.5, S.zB + 0.05, S.zB + 1.0], 'Regar la monstera', regar('m'), { peso: 0.1 }); add('potus', cubo([P.potus[0], P.potus[1] + 0.01, P.potus[2]], 0.12, 0.13), 'Regar el potus', regar('p'));
-    if (P.butaca) add('butaca', cubo([P.butaca[0], 0.5, P.butaca[2]], 0.44, 0.45), 'Sentarse a leer', sentarse); if (P.gorra) add('gorra', cubo([P.gorra[0], P.gorra[1], P.gorra[2]], 0.17, 0.16, 0.14), 'La gorra del capitán', () => ui.aviso('La gorra se queda en la percha: aquí dentro no hay que mandar nada.', { icono: '🧢' }));
-    add('maqueta', cubo(P.maqueta, 0.19, 0.17, 0.15), 'Mirar la maqueta', () => ui.aviso('La Malkevnia a escala 1:200. La de verdad mide 67,5 metros.', { icono: '🚀' })); add('amatista', cubo([S.ax0 + S.aAncho * 0.52, S.yA + 0.08, S.zB + 0.23], 0.1, 0.1), 'Mirar la amatista', () => ui.aviso('Amatista de Opalia. Brilla sola cuando apagas la luz.', { icono: '💜' }));
+    if (P.butaca) add('butaca', cubo([P.butaca[0], 0.5, P.butaca[2]], 0.44, 0.45), 'Sentarse a leer', sentarse); if (P.gorra) add('gorra', cubo([P.gorra[0], P.gorra[1], P.gorra[2]], 0.17, 0.16, 0.14), 'La gorra del capitán', () => ui.aviso('La gorra se queda en la repisa: aquí dentro no hay que mandar nada.', { icono: '🧢' })); if (P.catalejo) add('telescopio', cubo(P.catalejo, 0.3, 0.2, 0.3), 'Mirar por el telescopio', () => ui.aviso('Apunta al ojo de buey. Con la nave en marcha, todo sale movido.', { icono: '🔭' }));
+    add('maqueta', cubo(P.maqueta, 0.19, 0.17, 0.15), 'Mirar la maqueta', () => ui.aviso('La Malkevnia a escala 1:200. La de verdad mide 67,5 metros.', { icono: '🚀' })); if (P.foto) { add('opalia', cubo(P.opalia, 0.12, 0.09, 0.12), 'Girar Opalia', () => { opalia.v = Math.min(1.6, opalia.v + 0.55); son()?.roce(); }, { fino: 1 }); add('foto', cubo([P.foto.x, P.foto.y, P.foto.z], 0.1, 0.08, 0.04), 'Mirar la foto', () => ui.aviso('Sputnik en su primer viaje. Desde entonces media litera es suya.', { icono: '🐈' }), { fino: 1 }); } add('amatista', cubo([S.ax0 + S.aAncho * 0.52, S.yA + 0.08, S.zB + 0.23], 0.1, 0.1), 'Mirar la amatista', () => ui.aviso('Amatista de Opalia. Brilla sola cuando apagas la luz.', { icono: '💜' }));
     if (P.baul) add('baul', [P.baul.x0 - 0.02, S.xR, 0, 0.52, P.baul.z - 0.52, P.baul.z + 0.52], 'Baúl de viaje', () => ui.aviso('Una pegatina por cada planeta visitado. Aún queda sitio en la tapa.', { icono: '🧳' })); if (S.amplia) add('armario', [S.xL, S.xL + 0.6, 0.05, 2.6, S.zF - 3.35, S.zF - 0.62], 'Abrir el armario', () => { son()?.puerta(); ui.aviso('Doce uniformes iguales. Una decisión menos cada vez que te levantas.', { icono: '👔' }); });
     add('libro', cubo([-1.1, 0.7, S.zB + 0.62], 0.1, 0.05, 0.13), 'El libro de cabecera', () => ui.aviso('El marcapáginas lleva semanas en la misma página. Siempre te duermes antes.', { icono: '📖' }), { fino: 1 });
     for (const q of S.cuadros) { const m = Math.abs(q.normal.x) > 0.5; add('cuadro:' + q.id, [q.centro.x - (m ? 0.06 : q.w / 2), q.centro.x + (m ? 0.06 : q.w / 2), q.centro.y - q.h / 2, q.centro.y + q.h / 2, q.centro.z - (m ? q.w / 2 : 0.06), q.centro.z + (m ? q.w / 2 : 0.06)], `Mirar «${q.titulo}»`, () => mirarCuadro(q), { alcance: 3 }); }
@@ -2574,14 +2670,14 @@ export function init(escena, sitio = {}, opciones = {}) {
     const px = jugador?.x ?? o.camera?.position.x ?? s.x, pz = jugador?.z ?? o.camera?.position.z ?? s.z; v1.set(px, 0, pz).applyMatrix4(aLocal); const lx = v1.x, lz = v1.z;
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
-    if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
+    if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; if (typeof d === 'function') d(); else { emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
     if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); pasoManta(dt, lx, lz);
     actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : '';
   }
   function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.luzHorneada && M[k].userData.brillos) { if (c === 'baja') delete M[k].defines.BRILLOS; else M[k].defines.BRILLOS = 1; M[k].needsUpdate = true; } }
   function dispose() {
     if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
-    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
+    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
   }
 
   /* ================================================================ fuentes y arranque */

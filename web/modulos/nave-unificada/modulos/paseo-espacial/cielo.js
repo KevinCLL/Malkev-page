@@ -2,6 +2,7 @@
 // Todo procedural. Lo caro (nebulosas y galaxia) se hornea una vez en un mapa cúbico, por teselas y sin bloquear la página;
 // después el cielo entero cuesta una lectura de textura por píxel.
 import * as THREE from 'three';
+import { compilarSinParar } from './ritmo.js';
 
 // ============================================================ ruido en textura 3D (R, G, B: ruido de valor; A: celdas de Worley invertidas)
 const NR = 64;
@@ -60,6 +61,7 @@ export function crearHorno(renderer) {
     ruido, turno,
     /** Hornea `mat` en `rt` (todas las caras si es cúbico). Con `vivo()` falso se abandona. */
     async cocer(rt, mat, { caras = 1, tesela = 512, vivo = () => true, avance } = {}) {
+      malla.material = mat; await compilarSinParar(renderer, [[escena, cam]], { rt, vivo });   // estos programas son los más largos: que no paren la página
       const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0;
       for (let c = 0; c < caras; c++) {
         if (mat.uniforms.uCara) mat.uniforms.uCara.value = c;
@@ -134,7 +136,8 @@ vec3 cielo(vec3 d){
   // cirro galáctico: velo violeta apenas visible que une el conjunto
   float velo = pow(fbm(q*.8 + w*2. + 55., 7), 3.2);
   col += vec3(.095, .055, .19)*velo*(.18 + .7*ancho);
-  return max(col, 0.) + vec3(.0011, .0009, .0019);
+  col = max(col, 0.); col = max(mix(vec3(dot(col, vec3(.30, .55, .15))), col, 1.34), 0.);   // un punto más de color
+  return col + vec3(.0011, .0009, .0019);
 }`;
 
 function hornearCielo(renderer, horno, lado, vivo, avance) {
@@ -157,15 +160,19 @@ export function compartido(renderer, clave, crear) {
 }
 export function liberarCompartido(renderer) { const m = almacen.get(renderer); if (!m) return; for (const v of m.values()) v.dispose?.(); almacen.delete(renderer); }
 
+// se suma a la imagen sin tocar su alfa
+const SUMA = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+
 const SALIDA = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
 
 /**
- * crearCielo(renderer, scene, { calidad, sunDir, sol }) → { object, listo (Promise), update(t, camera), setLuz(k), dispose }
+ * crearCielo(renderer, scene, { calidad, sunDir, sol, alfa }) → { object, listo (Promise), update(t, camera), setLuz(k), dispose }
+ * `alfa` es la marca que deja el cielo en la imagen (0: el suavizado de bordes no lo toca).
  * `setLuz` es la adaptación del ojo: con el planeta o el casco al sol delante, el fondo se apaga; mirando a la oscuridad, se abre.
  */
-export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(1, 0.965, 0.915), lado } = {}) {
+export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(1, 0.965, 0.915), lado, alfa = 1 } = {}) {
   const group = new THREE.Group(); group.name = 'cielo'; const baja = calidad === 'baja';
   const horno = compartido(renderer, 'horno', () => crearHorno(renderer));
   const L = lado || (calidad === 'alta' ? 1024 : calidad === 'media' ? 768 : 512);
@@ -175,11 +182,11 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
   // bóveda
   const gB = new THREE.SphereGeometry(1000, 32, 16);
   const mB = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz, uVer },
+    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz, uVer, uAlfa: { value: alfa } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-    fragmentShader: `uniform samplerCube tC; uniform float uLuz, uVer; varying vec3 vD;
+    fragmentShader: `uniform samplerCube tC; uniform float uLuz, uVer, uAlfa; varying vec3 vD;
       void main(){ vec3 c = textureCube(tC, normalize(vD)).rgb; c *= c; c *= uLuz*uVer;
-        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)*.0016; gl_FragColor = vec4(max(c, 0.), 1.);${SALIDA} }`,
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)*.0016; gl_FragColor = vec4(max(c, 0.), uAlfa);${SALIDA} }`,
   });
   const boveda = new THREE.Mesh(gB, mB); boveda.renderOrder = -10; boveda.frustumCulled = false; group.add(boveda);
 
@@ -194,7 +201,7 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
   }
   const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gE.setAttribute('color', new THREE.BufferAttribute(col, 3)); gE.setAttribute('tam', new THREE.BufferAttribute(tam, 1));
   const mE = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, vertexColors: true, uniforms: { uPx, uLuz },
+    depthTest: false, depthWrite: false, transparent: true, ...SUMA, vertexColors: true, uniforms: { uPx, uLuz },
     vertexShader: 'attribute float tam; uniform float uPx, uLuz; varying vec3 vC; varying float vG; void main(){ vC = color*(.35 + .65*min(uLuz, 1.)); vG = tam; gl_PointSize = max(tam*uPx, 1.6); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: `varying vec3 vC; varying float vG;
       void main(){ vec2 p = gl_PointCoord*2. - 1.; float q = dot(p, p); if (q > 1.) discard;
@@ -204,7 +211,7 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
 
   // sol: disco pequeño y cegador, sin rayos de dibujo (el destello de la lente va aparte)
   const gS = new THREE.PlaneGeometry(1, 1), mS = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: sol.clone() } },
+    depthTest: false, depthWrite: false, transparent: true, ...SUMA, uniforms: { uCol: { value: sol.clone() } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv*2. - 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: `uniform vec3 uCol; varying vec2 vU; void main(){ float r = length(vU); if (r > 1.) discard;
       float n = 1. - smoothstep(.030, .036, r); vec3 c = mix(uCol, vec3(1.), .5)*n*42. + uCol*(exp(-r*26.)*2.2 + exp(-r*8.)*.16*(1. - r)); gl_FragColor = vec4(c, 1.);${SALIDA} }`,
@@ -230,8 +237,8 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
     object: group, luna, dirLuna: dirL, sol: disco, listo: mapa.listo, get avance() { return mapa.avance; }, ruido: horno.ruido, horno,
     setLuz(k) { uLuz.value = k; }, get luz() { return uLuz.value; },
     /** Mientras se hornea solo hay estrellas; la Vía Láctea y las nebulosas aparecen poco a poco cuando están enteras. */
-    update(t, cam) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
-      uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900); if (cam) group.position.copy(cam.position); },
+    update(t, cam, escala = 1) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
+      uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900) * escala; if (cam) group.position.copy(cam.position); },
     dispose() { scene.remove(group); for (const x of [gB, mB, gE, mE, gS, mS, gL, mL]) x.dispose(); },
   };
 }

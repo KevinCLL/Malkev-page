@@ -23,9 +23,9 @@ export function crearAire(renderer, motor) {
   let a = null, b = null, w = 0, h = 0;
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { ...U, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uTan: { value: new THREE.Vector2() }, uMundo: { value: new THREE.Matrix4() }, uPasos: { value: 20 }, uDensidad: { value: 0.03 }, uTiempo: { value: 0 }, uHaz: { value: 1 } },
+    uniforms: { ...U, tProf: { value: null }, uCam: { value: new THREE.Vector4() }, uTan: { value: new THREE.Vector2() }, uMundo: { value: new THREE.Matrix4() }, uPasos: { value: 20 }, uDensidad: { value: 0.03 }, uTiempo: { value: 0 }, uHaz: { value: 1 }, uHazSol: { value: 1 } },
     fragmentShader: COMUN + SOMBRAS + RUIDO + /* glsl */`
-uniform highp sampler2D tProf; uniform vec4 uCam; uniform vec2 uTan; uniform mat4 uMundo; uniform int uPasos; uniform float uDensidad; uniform float uTiempo; uniform float uHaz;
+uniform highp sampler2D tProf; uniform vec4 uCam; uniform vec2 uTan; uniform mat4 uMundo; uniform int uPasos; uniform float uDensidad; uniform float uTiempo; uniform float uHaz; uniform float uHazSol;
 varying vec2 vUv;
 float fase( const in float c, const in float g ) { float g2 = g * g; return 0.0795775 * ( 1.0 - g2 ) / pow( 1.0 + g2 - 2.0 * g * c, 1.5 ); }
 float cruda( const in int hu, const in vec3 P ) {
@@ -58,7 +58,7 @@ void main() {
 		}
 		if ( uSol.w > 0.0 && cab.y > 0.0 ) {
 			float s = int( uSombPar.w ) - 2 == sala ? cruda( 4, P ) : ilumSolPlano( q );
-			if ( s > 0.0 ) li += uSol.rgb * s * fase( dot( dir, uSolDir ), 0.62 ) * 1.6;
+			if ( s > 0.0 ) li += uSol.rgb * s * fase( dot( dir, uSolDir ), 0.42 ) * uHazSol;
 		}
 		float den = uDensidad * ( 0.55 + 0.9 * vRuido( P * 1.3 + vec3( uTiempo * 0.05, uTiempo * -0.02, uTiempo * 0.035 ) ) ), op = den * dt * l;
 		suma += T * li * op; T *= exp( - op * 0.6 );
@@ -85,12 +85,12 @@ void main() {
   }
   return {
     /** Recorre el aire y devuelve la textura (rgb = luz dispersada, a = transmitancia) a la resolución de la profundidad. */
-    pasar(camera, { pasos = 20, densidad = .03, tiempo = 0, haz = 1 } = {}) {
+    pasar(camera, { pasos = 20, densidad = .03, tiempo = 0, haz = 1, sol = 1 } = {}) {
       const p = motor.pantalla; if (!p.profundidad || densidad <= 0) return null;
       medir(p.ancho, p.alto);
       const u = m.uniforms, e = camera.projectionMatrix.elements, rt = renderer.getRenderTarget(), auto = renderer.autoClear;
       u.tProf.value = p.profundidad; u.uCam.value.set(camera.near, camera.far, 0, 0); u.uTan.value.set(1 / e[0], 1 / e[5]); u.uMundo.value.copy(camera.matrixWorld);
-      u.uPasos.value = pasos; u.uDensidad.value = densidad; u.uTiempo.value = tiempo; u.uHaz.value = haz;
+      u.uPasos.value = pasos; u.uDensidad.value = densidad; u.uTiempo.value = tiempo; u.uHaz.value = haz; u.uHazSol.value = sol;
       renderer.autoClear = false;
       quad.material = m; renderer.setRenderTarget(a); quad.render(renderer);
       suave.uniforms.tA.value = a.texture; suave.uniforms.tProf.value = p.profundidad; quad.material = suave; renderer.setRenderTarget(b); quad.render(renderer);

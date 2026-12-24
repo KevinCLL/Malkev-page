@@ -150,6 +150,15 @@ export const salas: Sala[] = [
     icono: '✺',
   },
   {
+    slug: 'planetario',
+    ruta: '/planetario',
+    nombre: 'Planetario',
+    cubierta: 'Exterior',
+    resumen: 'El sistema de la nave en órbita de verdad: viajes, eclipses y el tiempo a tu ritmo.',
+    nave: 'modo=orbitas',
+    icono: '⊚',
+  },
+  {
     slug: 'atlas',
     ruta: '/atlas',
     nombre: 'Atlas de mundos exóticos',
