@@ -1,21 +1,17 @@
 /**
  * Registro de las salas de La Malkevnia.
  *
- * Cada sala tiene su ruta y, opcionalmente, el nombre del módulo que la llena.
- * Un módulo es una carpeta en `modulos/<nombre>/` que hacen los demás hilos del proyecto
- * (la nave 3D, la Kallax 3D, la sala de cine…). Si su página de `entrada` existe, la sala
- * la monta a pantalla completa; si no, enseña un marcador con lo que va a haber ahí.
- * Cada carpeta trae un README que dice cuál es su página: ponla en `entrada`.
+ * Cada sala tiene su ruta y dice qué se monta en ella a pantalla completa:
  *
- * Nave unificada: cuando exista `modulos/nave-unificada/index.html` (hilo de integración),
- * las salas con `nave` la montan a ella, abierta directamente en su sitio con el fragmento
- * de URL que entiende (`#sala=juegos`, `#modo=universo`…). Si no existe, cada sala usa
- * su módulo suelto.
+ * - `nave`: la sala vive dentro de la nave unificada (`modulos/nave-unificada/`), que se abre
+ *   directamente en su sitio con el fragmento de URL que entiende (`#sala=juegos`,
+ *   `#modo=universo`…). Con ese mismo dato, la dirección de la web cambia cuando el visitante
+ *   camina a otra sala.
+ * - `modulo`: lo que aún no está en la nave, una carpeta de `modulos/` con su página de `entrada`.
  *
- * Para traer módulos nuevos: `npm run modulos:sync` (copia /mnt/project-files/modulos/*,
- * nave-3d y universo-3d). Los módulos que solo son librerías JS (audio-nave,
- * controles-moviles, multijugador, civilizaciones, sistemas-estelares…) no tienen sala
- * propia: los integran nave-3d y universo-3d.
+ * Una sala sin nada que montar enseña un marcador con lo que va a haber ahí.
+ *
+ * `npm run modulos:sync` trae a `modulos/` justo lo que piden las salas de este registro.
  */
 export interface Sala {
   slug: string;
@@ -23,7 +19,7 @@ export interface Sala {
   nombre: string;
   cubierta: string; // "cubierta" de la nave, para el plano
   resumen: string;
-  /** Carpeta del módulo dentro de `modulos/`. */
+  /** Carpeta del módulo suelto dentro de `modulos/`. */
   modulo?: string;
   /** Página del módulo que se monta (relativa a su carpeta). Por defecto `index.html`. */
   entrada?: string;
@@ -50,7 +46,6 @@ export const salas: Sala[] = [
     nombre: 'Paseo por la nave',
     cubierta: 'Toda la nave',
     resumen: 'La Malkevnia en 3D: camina por el pasillo central y entra en cada sala.',
-    modulo: 'nave-3d',
     nave: '',
     icono: '⬡',
   },
@@ -69,7 +64,6 @@ export const salas: Sala[] = [
     nombre: 'Sala de juegos',
     cubierta: 'Cubierta 2',
     resumen: 'Las Kallax con los juegos de mesa. Coge una caja y ábrela.',
-    modulo: 'kallax-3d',
     nave: 'sala=juegos',
     icono: '▦',
   },
@@ -88,7 +82,6 @@ export const salas: Sala[] = [
     nombre: 'Sala de proyección',
     cubierta: 'Cubierta 2',
     resumen: 'La filmoteca: pantalla, butacas y cartelera.',
-    modulo: 'sala-cine',
     nave: 'sala=proyeccion',
     icono: '▶',
   },
@@ -98,7 +91,6 @@ export const salas: Sala[] = [
     nombre: 'Biblioteca',
     cubierta: 'Cubierta 3',
     resumen: 'Libros y mangas con sus lomos de verdad.',
-    modulo: 'libreria-3d',
     nave: 'sala=biblioteca',
     icono: '▤',
   },
@@ -108,10 +100,17 @@ export const salas: Sala[] = [
     nombre: 'Ordenador de a bordo',
     cubierta: 'Cubierta 1',
     resumen: 'Terminal de comandos: ir a una sala, buscar, leer la bitácora.',
-    modulo: 'ordenador-abordo',
-    entrada: 'ordenador-de-a-bordo.html',
     nave: 'sala=ordenador',
     icono: '⌨',
+  },
+  {
+    slug: 'camarote',
+    ruta: '/camarote',
+    nombre: 'Camarote del capitán',
+    cubierta: 'Cubierta 1',
+    resumen: 'Donde duerme el capitán.',
+    nave: 'sala=camarote',
+    icono: '☾',
   },
   {
     slug: 'plano',
@@ -119,8 +118,6 @@ export const salas: Sala[] = [
     nombre: 'Plano de la nave',
     cubierta: 'Todas',
     resumen: 'Dónde estás y a dónde puedes teletransportarte.',
-    modulo: 'mapa-nave',
-    entrada: 'demo.html',
     nave: 'plano',
     icono: '⌗',
   },
@@ -130,7 +127,6 @@ export const salas: Sala[] = [
     nombre: 'Trazar rumbo',
     cubierta: 'Exterior',
     resumen: 'Sal de la nave y recorre el universo de La Malkevnia.',
-    modulo: 'universo-3d',
     nave: 'modo=universo',
     icono: '✦',
   },
@@ -140,9 +136,17 @@ export const salas: Sala[] = [
     nombre: 'Vuelo libre',
     cubierta: 'Exterior',
     resumen: 'Toma los mandos: pilota La Malkevnia y aterriza en planetas.',
-    modulo: 'vuelo-libre',
     nave: 'modo=vuelo',
     icono: '➶',
+  },
+  {
+    slug: 'cartografia',
+    ruta: '/cartografia',
+    nombre: 'Cartografía estelar',
+    cubierta: 'Exterior',
+    resumen: 'Otros sistemas: estrellas binarias, púlsares, agujeros negros y sus planetas.',
+    nave: 'modo=sistema',
+    icono: '✺',
   },
   {
     slug: 'planetas',
@@ -168,11 +172,18 @@ export const salas: Sala[] = [
     ruta: '/sala-de-maquinas',
     nombre: 'Sala de máquinas',
     cubierta: 'Cubierta 4',
-    resumen: 'Estado del reactor: rendimiento, calidad gráfica y diagnóstico.',
-    modulo: 'rendimiento',
-    entrada: 'demo/index.html',
+    resumen: 'El reactor y el soporte vital de la nave.',
     nave: 'sala=maquinas',
     icono: '⚙',
+  },
+  {
+    slug: 'esclusa',
+    ruta: '/esclusa',
+    nombre: 'Esclusa',
+    cubierta: 'Cubierta 1',
+    resumen: 'La compuerta al exterior y los trajes espaciales.',
+    nave: 'sala=esclusa',
+    icono: '⊖',
   },
   {
     slug: 'consola',

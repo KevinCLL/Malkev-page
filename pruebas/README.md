@@ -7,7 +7,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Lint y tipos | Fallos probables en todo el JavaScript, TypeScript y Vue del repo | `npm run lint` y `npm run tipos` |
 | Unitarias | Las pruebas de cada paquete de `packages/` | `npm test` en el paquete |
 | Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas y consola del capitán | `npm run e2e` |
-| Módulos 3D | Cada módulo de `web/modulos/` arranca, dibuja y no da errores en la consola | `npm run modulos` |
+| Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala | `npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
 | Web actual | malkevnia.com (Jekyll) sale idéntica y no publica nada de lo nuevo | solo en el CI |
@@ -49,17 +49,20 @@ la bitácora, la web está leyendo de verdad de la base de datos y no de su copi
 
 `npm run informe` abre el último informe, con capturas de lo que falle.
 
-## Módulos 3D
+## Nave y módulos 3D
 
 ```bash
-FUENTE=json npm run modulos                    # todos
-FUENTE=json npm run modulos -- -g nave-3d      # solo uno
+FUENTE=json npm run modulos                    # todas las salas
+FUENTE=json npm run modulos -- -g biblioteca   # solo una
 ```
 
-No hay que apuntarlos en ninguna lista: se prueba cada carpeta de `web/modulos/`, con la página que monta su sala o,
-si no la monta ninguna, con su `demo.html`. Van sin tarjeta gráfica (WebGL por software), así que esto no mide el
-rendimiento; solo que el módulo arranca, dibuja, no pierde el contexto y no escribe errores. El informe lleva una
-captura de cada uno.
+Se entra como el visitante: por la ruta de cada sala (`/biblioteca`, `/rumbo`…), con lo que monta dentro de su iframe.
+En las de la nave unificada se pulsa EMBARCAR y hay que aparecer donde dice la ruta: en esa sala, en el universo, a los
+mandos o con el plano abierto. No hay que apuntar nada en ninguna lista: las salas salen de `web/src/lib/salas.ts`, y
+si llega a `web/modulos/` un módulo que no monta ninguna, se prueba con su `demo.html`.
+
+Van sin tarjeta gráfica (WebGL por software), así que esto no mide el rendimiento; solo que la escena arranca, dibuja,
+no pierde el contexto y no escribe errores. El informe lleva una captura de cada una.
 
 ## Lighthouse
 

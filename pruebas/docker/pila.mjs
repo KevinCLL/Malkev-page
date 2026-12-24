@@ -81,7 +81,7 @@ const RUTAS = [
   ['/bitacora/no-existe', 404],
   ['/blog/2026/05/25/proyecto-arca-trasfondo/', 301],
   ['/feed.xml', 200],
-  ['/modulos/nave-3d/index.html', 200],
+  ['/modulos/nave-unificada/index.html', 200],
   ['/assets/img/Malkevnia.png', 200],
 ];
 
@@ -93,7 +93,7 @@ export function rutasDeLaWeb(prueba, web) {
   }
   prueba('no se puede salir de la carpeta de módulos', async () => {
     // Codificados, porque fetch resuelve los «..» antes de pedirlos.
-    for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2fpackage.json', '/modulos/nave-3d/%2e%2e%2f%2e%2e%2fpackage.json']) {
+    for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2fpackage.json', '/modulos/nave-unificada/%2e%2e%2f%2e%2e%2fpackage.json']) {
       assert.notEqual((await pedir(web + ruta)).status, 200, ruta);
     }
   });

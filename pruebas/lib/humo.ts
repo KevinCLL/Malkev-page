@@ -119,19 +119,18 @@ export interface Fallos {
   peticiones: string[];
 }
 
-/** Apunta lo que falle mientras carga y corre la página (iframes incluidos), menos lo tolerado. */
-export function vigilarFallos(page: Page, tolerados: RegExp[]): Fallos {
-  const tolerado = (texto: string) => tolerados.some((patron) => patron.test(texto));
+/** Apunta lo que falle mientras carga y corre la página, iframes incluidos. */
+export function vigilarFallos(page: Page): Fallos {
   const peticiones: string[] = [];
   page.on('response', (r) => {
-    if (r.status() >= 400 && !tolerado(r.url())) peticiones.push(`${r.status()} ${r.url()}`);
+    if (r.status() >= 400) peticiones.push(`${r.status()} ${r.url()}`);
   });
   page.on('requestfailed', (r) => {
     const motivo = r.failure()?.errorText ?? '';
     // ERR_ABORTED: la página canceló la petición (o ya salió como 4xx arriba)
-    if (motivo !== 'net::ERR_ABORTED' && !tolerado(r.url())) peticiones.push(`${motivo} ${r.url()}`);
+    if (motivo !== 'net::ERR_ABORTED') peticiones.push(`${motivo} ${r.url()}`);
   });
-  return { consola: vigilarConsola(page, { ignorar: tolerados }), peticiones };
+  return { consola: vigilarConsola(page), peticiones };
 }
 
 /** Espera a que la escena esté pintando. Si no llega, el error enseña por qué: lo que haya fallado hasta entonces. */

@@ -41,8 +41,13 @@ for (const s of salas.filter((x) => x.slug !== 'puente' && !(x.slug === 'consola
   });
 }
 
+test('no falta en web/modulos/ nada de lo que montan las salas', () => {
+  const vacias = salas.filter((s) => (s.nave !== undefined || s.modulo) && !montajeEsperado(s)).map((s) => s.slug);
+  expect(vacias, 'salas en obras porque no está su módulo: npm run modulos:sync').toEqual([]);
+});
+
 test('los módulos no dejan salir de su carpeta', async ({ request }) => {
-  for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2f..%2fpackage.json', '/modulos/nave-3d/%2e%2e/%2e%2e/package.json']) {
+  for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2f..%2fpackage.json', '/modulos/nave-unificada/%2e%2e/%2e%2e/package.json']) {
     const res = await request.get(ruta);
     expect(res.status(), ruta).toBe(404);
     expect(await res.text(), ruta).not.toContain('"dependencies"');

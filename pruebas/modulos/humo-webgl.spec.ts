@@ -10,24 +10,11 @@ import { casos, salas, type Sala } from '../lib/salas';
  *
  * Se entra por donde entra el visitante: por la ruta de cada sala que lo monta (web/src/lib/salas.ts),
  * con el módulo dentro de su iframe. Si no lo monta ninguna, se abre su demo (index.html, demo.html o
- * demo/index.html), y los que solo son librerías se saltan. Los módulos nuevos que lleguen con
+ * demo/index.html), y los que no tienen página se saltan. Los módulos nuevos que lleguen con
  * `npm run modulos:sync` entran solos en la prueba.
  *
  * Las salas de la nave unificada, además, embarcan y tienen que acabar donde dice su ruta.
  */
-
-/**
- * Errores conocidos que se aceptan, por módulo y con su motivo. Cada uno es una deuda:
- * en cuanto se arregle en el módulo, se quita de aquí.
- */
-const TOLERADOS: Record<string, { patron: RegExp; motivo: string }[]> = {
-  bitacora: [
-    {
-      patron: /\/modulos\/bitacora\/demo\/assets\/manifest\.json/,
-      motivo: 'La demo sondea un manifest opcional de imágenes que no existe (si falta, usa las de malkevnia.com). Pendiente en el hilo de la bitácora.',
-    },
-  ],
-};
 
 test.beforeEach(({ page }) => ponerSondas(page));
 
@@ -45,10 +32,8 @@ test('Chromium tiene WebGL por software (SwiftShader)', async ({ page }, info) =
 
 for (const { modulo, sala, url } of casos()) {
   test(`${modulo}${url ? ` · ${url}` : ''}`, async ({ page }, info) => {
-    test.skip(!url, 'Solo es una librería (sin página propia): la prueban los módulos que la usan.');
-    const tolerados = TOLERADOS[modulo] ?? [];
-    for (const t of tolerados) info.annotations.push({ type: 'tolerado', description: t.motivo });
-    const fallos = vigilarFallos(page, tolerados.map((t) => t.patron));
+    test.skip(!url, 'No tiene página propia (es una librería o solo datos): la prueba quien la usa.');
+    const fallos = vigilarFallos(page);
 
     const res = await page.goto(url!, { waitUntil: 'load' });
     expect(res?.status(), url!).toBe(200);
@@ -81,7 +66,7 @@ async function marcoDe(page: Page): Promise<Frame> {
 
 /**
  * Pulsa EMBARCAR en la nave unificada y comprueba que el visitante acaba donde dice la ruta por la que
- * ha entrado. Se mira lo que la nave le cuenta a la web (postMessage), que es de lo que vive Sala.astro.
+ * ha entrado, según lo que la nave le cuenta a la web (postMessage), y que la dirección y el título le siguen.
  */
 async function embarcar(page: Page, nave: Frame, sala: Sala): Promise<void> {
   await nave.getByRole('button', { name: /^EMBARCAR/ }).click({ timeout: 60_000 });
@@ -91,18 +76,15 @@ async function embarcar(page: Page, nave: Frame, sala: Sala): Promise<void> {
   // La nave sigue adelante aunque un módulo no se deje montar: aquí sí cuenta como fallo.
   await expect.poll(() => ultimo('loaded'), { ...esperar, message: 'la nave no termina de cargar' }).toMatchObject({ fallos: [] });
 
-  const [, tipo, id] = /^(sala|modo)=([^&]+)/.exec(sala.nave!) ?? [];
-  if (tipo === 'sala') {
-    await expect.poll(() => ultimo('room'), { ...esperar, message: `no aparece en la sala «${id}»` }).toMatchObject({ id });
-    await expect(page).toHaveURL(sala.ruta);
-  } else if (tipo === 'modo') {
-    await expect.poll(() => ultimo('mode'), { ...esperar, message: `no se abre el modo «${id}»` }).toMatchObject({ mode: id });
-  } else if (sala.nave === 'plano') {
-    // El plano se abre solo; al tocar una estancia lleva hasta ella, y la URL y el título de la web van detrás.
-    const biblioteca = salas.find((s) => s.nave === 'sala=biblioteca')!;
-    await nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }).click({ timeout: 45_000 });
-    await expect.poll(() => ultimo('room'), { ...esperar, message: 'el plano no lleva a la biblioteca' }).toMatchObject({ id: 'biblioteca' });
-    await expect(page).toHaveURL(biblioteca.ruta);
-    await expect(page).toHaveTitle(`${biblioteca.nombre} · La Malkevnia`);
+  let destino = sala;
+  if (sala.nave === 'plano') {
+    // El plano se abre solo, y al tocar una estancia lleva hasta ella.
+    destino = salas.find((s) => s.nave === 'sala=biblioteca')!;
+    await nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }).click(esperar);
   }
+  const [, tipo, id] = /^(sala|modo)=([^&]+)/.exec(destino.nave!) ?? [];
+  if (tipo === 'sala') await expect.poll(() => ultimo('room'), { ...esperar, message: `no aparece en «${id}»` }).toMatchObject({ id });
+  if (tipo === 'modo') await expect.poll(() => ultimo('mode'), { ...esperar, message: `no se abre «${id}»` }).toMatchObject({ mode: id });
+  await expect(page).toHaveURL(destino.ruta);
+  await expect(page).toHaveTitle(`${destino.nombre} · La Malkevnia`);
 }
