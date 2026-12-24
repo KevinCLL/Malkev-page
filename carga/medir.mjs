@@ -87,6 +87,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       console.log('   ya a bordo, parones de más de 60 ms  ' + (tras.map(([t, d]) => `${d} ms a los ${s(t - aBordo)}`).join(' · ') || 'ninguno'));
       // si se compilan antes de tiempo en un Worker (unificada/precalentar.js), cuántos llevaba hechos cuando la nave empezó a pedir los suyos
       const pre = await p.evaluate(() => window.MALKEVNIA_PRECALOR?.notas ?? null); if (pre) console.log('   por adelantado  ' + pre.map((n) => JSON.stringify(n)).join(' · '));
+      const letras = await p.evaluate(() => window.MALKEVNIA_LETRAS?.then((x) => x && Math.round(x))); if (letras) console.log(`   letras del sistema  ${letras} ms en otro hilo`);
       console.log(`   memoria libre  ${(Math.min(...libres) / 2 ** 30).toFixed(1)} GB como poco, de ${(os.totalmem() / 2 ** 30).toFixed(0)}`);
       if (op.textos && vez === 1 && visita === 1) fs.writeFileSync(path.join(salida, `textos-${caso.nombre}.json.gz`), zlib.gzipSync(await p.evaluate(() => { const g = [...new Set(window.__textos.map((x) => x[0]))]; return JSON.stringify(window.__textos.map(([c, ...x]) => [g.indexOf(c), ...x])); })));
       if (grabado) console.log('   tareas largas\n' + explicar(grabado, r.tareas, { minimo: Number(op.perfil) || 100, hasta: lista }).map((x) => '      ' + x).join('\n'));

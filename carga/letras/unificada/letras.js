@@ -1,0 +1,36 @@
+// Las letras del ordenador se piden en otro hilo y antes que los sombreadores.
+//
+// La primera vez que se pinta con una letra del sistema (Georgia, Consolas…) o con un signo que no está en las nuestras (★, ₂, japonés), Chrome
+// se la pide a otro proceso y la página espera parada a que conteste. En Windows, con todos los núcleos compilando sombreadores, contestaba
+// en 0,5 a 2,5 s cada vez. Lo que se pide una vez queda para toda la página, así que se piden aquí, nada más abrirla.
+//
+// Son las que usan los módulos al montarse. Si falta alguna no se rompe nada: solo espera como antes.
+const SISTEMA = 'system-ui, sans-serif', MONO = 'ui-monospace, monospace', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…';
+const LETRAS = [
+  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, '₂世紀少年ドラゴンボール'], ['italic 300', `"Segoe UI", ${SISTEMA}`, ''], ['700', 'sans-serif', ''],
+  ['400 500 600', `ui-monospace, Consolas, monospace`, '−→✦₂★◀▶▲▼'], ['400', '"IBM Plex Mono", "Cascadia Mono", Consolas, monospace', '◆▸╔╦╗═║╠╣╩╚╝'], ['400 600', `"DejaVu Sans Mono", ${MONO}`, '₂'],
+  ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', 'Ω'], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
+  ['500 600', 'Inter, "DejaVu Sans", sans-serif', ''], ['700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', 'マンガ만화漫画'],
+];
+
+function pedir(letras, latino) {
+  const g = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true }), t = performance.now();
+  for (const [pesos, familias, signos] of letras) {
+    const [, italica, lista] = pesos.match(/^(italic )?(.*)$/);
+    for (const peso of lista.split(' ')) { g.font = `${italica || ''}${peso} 20px ${familias}`; g.measureText(latino + signos); }
+  }
+  return performance.now() - t;
+}
+
+/** Pide todas las letras en otro hilo; se cumple con los ms que ha tardado, o con null si no se puede. */
+export function pedirLetras() {
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return Promise.resolve(null);
+  return new Promise(listo => {
+    const fin = v => { hilo?.terminate(); listo(v); };
+    let hilo = null;
+    try {
+      const url = URL.createObjectURL(new Blob([`postMessage((${pedir})(${JSON.stringify(LETRAS)},${JSON.stringify(LATINO)}))`], { type: 'text/javascript' }));
+      hilo = new Worker(url); hilo.onmessage = e => { URL.revokeObjectURL(url); fin(e.data); }; hilo.onerror = e => { e.preventDefault?.(); fin(null); };
+    } catch { fin(null); }
+  });
+}
