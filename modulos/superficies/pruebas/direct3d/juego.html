@@ -3,7 +3,7 @@
 <div id="caja"><canvas id="c"></canvas></div><script type="module">
 const q = new URLSearchParams(location.search); const S = await import(q.get('mod') || '../../modulos/superficies/superficies.js'); const pl = await import('../../modulos/planetas-procedurales/planetas.js'); const ex = q.get('exo') ? await import('../../exo/modulos/mundos-exoticos/mundos-exoticos.js').catch(() => import('../../demo/mundos-exoticos/mundos-exoticos.js')) : null;
 const planeta = ex ? ex.planetSpec(q.get('seed'), { tipo: q.get('exo') }) : pl.planetSpec(q.get('seed'), { tipo: q.get('tipo') });
-window.S = S; window.ir = async () => { const pasos = []; let ult = performance.now(), peor = 0; const lat = setInterval(() => { const t = performance.now(); peor = Math.max(peor, t - ult - 20); ult = t; }, 20);
+window.S = S; window.ir = async () => { const pasos = []; let ult = performance.now(), peor = 0; const paros = []; const lat = setInterval(() => { const t = performance.now(), p = t - ult - 20; if (p > 50) paros.push([Math.round(p), (window.__fase || '').replace('carga: ', ''), pasos.at(-1)?.[1]]); peor = Math.max(peor, p); ult = t; }, 20);
   window.juego = await S.explorar(document.getElementById('c'), planeta, { calidad: q.get('cal') || 'media', contenedor: document.getElementById('caja'), sonido: false, hora: +(q.get('hora') || 16), onCarga: (k, t) => { window.__fase = 'carga: ' + t; pasos.push([Math.round(performance.now()), +k.toFixed(3), t]); } });
-  clearInterval(lat); window.sup = window.juego.superficie; return { peor: Math.round(peor), avisos: pasos.length, fin: pasos.at(-1) }; }; window.__pagina = true;
+  clearInterval(lat); window.sup = window.juego.superficie; return { peor: Math.round(peor), paros: paros.sort((a, b) => b[0] - a[0]).slice(0, 8), avisos: pasos.length, fin: pasos.at(-1) }; }; window.__pagina = true;
 </script>

@@ -5592,6 +5592,13 @@ function esperarProgramas(renderer, mats, vivo, alAvanzar) {
   const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
+/** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página: así la pantalla de carga puede pintarse entre un encargo y otro. */
+async function despejar(renderer, vivo) {
+  const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), limite = now() + 4000; gl.flush();
+  do await new Promise((r) => setTimeout(r, 4)); while (f && vivo() && now() < limite && !gl.isContextLost() && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED);
+  if (f) gl.deleteSync(f);
+}
+
 /** Perfil del planeta sin montar nada (para fichas, listados o comprobar si se puede aterrizar). */
 export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planeta, opts); }
 
@@ -5798,14 +5805,33 @@ function* montar(renderer, scene, camera, planeta, opts) {
     if (destruido || opts.render === false) return new Set(); const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; raiz.add(suelo); // al principio aún no hay ningún trozo de terreno
     try { return lanzarProgramas(renderer, scene, camera, composer, matProf); } catch (e) { console.warn('superficies: compilación previa', e); return new Set(); } finally { raiz.remove(suelo); }
   }
+  /**
+   * Pinta un objeto de cada programa en un cuadro de 4×4, de pocos en pocos. La tarjeta no termina de preparar un programa hasta que lo dibuja, así que lo que vive
+   * escondido (cuevas, lluvia, rayos, la sombra de un animal) daría un tirón el día que saliera. Las capas esconden el resto sin tocar las luces.
+   */
+  async function estrenar(alAvanzar) {
+    const uno = new Map(), todos = [], id = (m) => renderer.properties.get(m).currentProgram?.id ?? '-';
+    scene.traverse((o) => { if (!o.isLight && o.material && o.geometry) { todos.push(o); if (!Array.isArray(o.material)) { const k = id(o.material) + (o.castShadow ? ':' + (o.customDepthMaterial ? id(o.customDepthMaterial) : 's') : ''); if (!uno.has(k)) uno.set(k, o); } } });
+    const L = [...uno.values()], vista = new THREE.Vector4(), sombra = renderer.shadowMap.autoUpdate, destino = composer ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.readBuffer.samples }) : null;
+    for (let i = 0; i < L.length; i += 3) {
+      const toca = new Set(L.slice(i, i + 3)), antes = []; if (destruido) break;
+      const pon = (o, k, v) => { if (o[k] !== v) { antes.push([o, k, o[k]]); o[k] = v; } };
+      for (const o of todos) if (!toca.has(o)) pon(o.layers, 'mask', 0); else { pon(o, 'frustumCulled', false); if (o.isInstancedMesh && !o.count) pon(o, 'count', 1); for (let q = o; q; q = q.parent) pon(q, 'visible', true); }
+      renderer.shadowMap.autoUpdate = true; renderer.setRenderTarget(destino); if (!destino) { renderer.getViewport(vista); renderer.setViewport(0, 0, 4, 4); }
+      try { renderer.render(scene, camera); } finally { renderer.setRenderTarget(null); if (!destino) renderer.setViewport(vista); renderer.shadowMap.autoUpdate = sombra; for (const [o, k, v] of antes.reverse()) o[k] = v; }
+      await despejar(renderer, () => !destruido); alAvanzar?.(Math.min(1, (i + 3) / L.length));
+    }
+    destino?.dispose();
+  }
   /** Deja compilados los sombreadores y subidas las texturas antes de enseñar nada: sin tirones al empezar. `alAvanzar(0..1)` */
   async function precalentar(alAvanzar) {
     if (destruido || opts.render === false) return;
-    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(k * 0.7)); if (destruido) return;
+    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(k * 0.5)); if (destruido) return;
+    await estrenar((k) => alAvanzar?.(0.5 + 0.35 * k)); if (destruido) return;
     const p0 = camera.position.clone(), r0 = camera.rotation.clone(); let n = 0;
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
       if (destruido) return; const x = Math.sin(a) * 30, z = Math.cos(a) * 30; camera.position.set(x, (P.arq === 'nubes' ? base.yD : campo.altura(x, z)) + 3, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); if (flora) { flora.refrescar(); flora.update(camera.position, 0, true, 0); }
-      render(); alAvanzar?.(0.7 + 0.1 * ++n); await new Promise((r) => setTimeout(r));
+      render(); await despejar(renderer, () => !destruido); alAvanzar?.(0.85 + 0.05 * ++n);
     }
     camera.position.copy(p0); camera.rotation.copy(r0); camera.updateMatrixWorld(); flora?.refrescar();
   }
