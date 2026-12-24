@@ -1,0 +1,16 @@
+// La demo dentro de un marco con sandbox (como la ve quien abre el artefacto): sin captura del ratón, se mira arrastrando
+import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import http from 'http'; import fs from 'fs'; import path from 'path';
+const S = '/tmp/claude-0/-home-user/7c7aa494-2287-57f4-9c60-65f56fc7648b/scratchpad', tipos = { '.html': 'text/html', '.js': 'text/javascript' };
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/marco') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="border:0;width:100vw;height:100vh"></iframe>'); } fs.readFile(path.join(S, 'demo-pub', u), (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': tipos[path.extname(u)] || 'application/octet-stream', 'access-control-allow-origin': '*' }); r.end(d); } }); }).listen(0);
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 640, height: 400 } })).newPage(), av = [];
+p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver|GPU stall|fallback|KHR_parallel/.test(m.text())) av.push(m.text().slice(0, 300)); }); p.on('pageerror', (e) => av.push('excepción ' + e.message));
+await p.route('**://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => { const u = new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', ''); r.fulfill({ path: path.join(S, 'cdn/three', u), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
+await p.route('**://fonts.g*/**', (r) => r.abort());
+await p.goto(`http://localhost:${srv.address().port}/marco`); const f = p.frames()[1] || await new Promise((ok) => p.once('framenavigated', ok)); await f.waitForFunction(() => !document.getElementById('entrar').disabled, null, { timeout: 90000 });
+const est = () => f.evaluate(() => ({ yaw: +demo.jugador.yaw.toFixed(2), x: +demo.jugador.x.toFixed(2), z: +demo.jugador.z.toFixed(2), modo: demo.cam.modo, lock: !!document.pointerLockElement, pausa: !document.getElementById('pausa').hidden, uso: document.getElementById('usar').hidden ? null : document.getElementById('usar').innerText.replace(/\n/g, ' ') }));
+await f.click('#entrar'); await p.waitForTimeout(2500); console.log('dentro', JSON.stringify(await est()), await f.evaluate(() => document.getElementById('pista').textContent)); await p.screenshot({ path: S + '/shots/marco.png' });
+await p.mouse.move(400, 200); await p.mouse.down(); await p.mouse.move(300, 200, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(600); console.log('arrastrar 100 px', JSON.stringify(await est()));
+await p.keyboard.down('w'); await p.waitForTimeout(2500); await p.keyboard.up('w'); console.log('andar', JSON.stringify(await est()));
+await f.evaluate(() => Object.assign(demo.jugador, { x: -0.4, z: -1.05, yaw: 0.35, pitch: -0.45 })); await p.waitForTimeout(900); console.log('litera', JSON.stringify(await est())); await f.click('#usar'); await p.waitForTimeout(900); console.log('clic en Dormir', JSON.stringify(await est()));
+console.log('avisos', av); await b.close(); srv.close();

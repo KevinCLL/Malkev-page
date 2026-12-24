@@ -182,10 +182,11 @@ const cam = init(escena, { width: ANCHO, depth: FONDO }, {
 /* ---------- ratón y teclado ---------- */
 async function capturar() {
   if (tactil || arrastre || !jugando || pausado || document.pointerLockElement) return;
-  try { await lienzo.requestPointerLock(); } catch { if (!huboCaptura) arrastre = true; }
+  try { await lienzo.requestPointerLock(); } catch { sinCaptura(); }
 }
 let huboCaptura = false;
-document.addEventListener('pointerlockerror', () => { if (!huboCaptura) arrastre = true; });
+const sinCaptura = () => { if (huboCaptura || arrastre) return; arrastre = true; if (jugando) pista('Mantén pulsado el ratón y arrastra para mirar', 9); };
+document.addEventListener('pointerlockerror', sinCaptura);
 document.addEventListener('pointerlockchange', () => {
   const l = document.pointerLockElement === lienzo; if (l) huboCaptura = true;
   if (preso && !l && jugando && !suspendido) { if (cam.durmiendo) cam.despertar(); else if (cam.ocupado) cam.interact(); else pausar(true); }
@@ -237,9 +238,9 @@ $('sSonido').addEventListener('click', (e) => { const v = e.target.dataset.v; if
 let elegida = leer('calidad', '') !== '', pistaT = 0;
 const pista = (t, s = 7) => { $('pista').textContent = t; $('pista').classList.add('on'); pistaT = s; };
 $('entrar').addEventListener('click', async () => {
-  if (jugando) return; encenderAudio(); $('negro').classList.add('on'); if (!tactil) lienzo.requestPointerLock?.()?.catch?.(() => { if (!huboCaptura) arrastre = true; });
+  if (jugando) return; encenderAudio(); $('negro').classList.add('on'); if (!tactil) lienzo.requestPointerLock?.()?.catch?.(sinCaptura);
   await new Promise((r) => setTimeout(r, quieto ? 0 : 460)); jugando = true; $('inicio').classList.add('fuera'); setTimeout(() => { $('inicio').hidden = true; }, 700); $('hud').hidden = false; palanca.hidden = !tactil; lienzo.focus();
-  requestAnimationFrame(() => $('negro').classList.remove('on')); pista('Acércate a la litera para dormir');
+  requestAnimationFrame(() => $('negro').classList.remove('on')); pista(arrastre ? 'Mantén pulsado el ratón y arrastra para mirar' : 'Acércate a la litera para dormir', arrastre ? 9 : 7);
 });
 
 /* ---------- bucle ---------- */
