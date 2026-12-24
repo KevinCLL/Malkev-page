@@ -81,7 +81,8 @@ npm run modulos:sync     # /mnt/project-files/modulos → web/modulos
 
 Copia solo lo que piden las salas del registro (la nave unificada y los módulos sueltos) y las
 entradas de `bitacora/posts.json`, que leen las páginas Astro. Quita lo que ya no usa ninguna sala
-y deja fuera capturas, pruebas y scripts de generación.
+y deja fuera capturas, pruebas y scripts de generación. A los módulos sueltos les pone los nombres y
+los textos de la biblia de lore (`/mnt/project-files/lore/`); a la nave se los pone su construcción.
 
 Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 304 si no han cambiado.
 

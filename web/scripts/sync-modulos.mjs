@@ -5,7 +5,8 @@
 // Qué hace falta sale del registro de salas: la nave unificada y los módulos sueltos que aún no están
 // en ella. Los demás no se traen: la build de la nave ya lleva dentro los que usa y aquí solo serían
 // decenas de MB repetidos.
-import { cp, readdir, rename, rm, stat } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { cp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { NAVE_UNIFICADA, salas } from '../src/lib/salas.ts';
@@ -72,6 +73,24 @@ for (const [nombre, sirve] of quiero) {
   await rm(a, { recursive: true, force: true });
   await rename(nuevo, a);
   console.log(`[modulos] ${nombre}`);
+}
+
+// Los nombres y los textos del canon (la biblia de lore): a la nave se los pone su construcción y a los
+// módulos sueltos, esto. Si falta algo, el módulo se queda con los suyos y la orden no falla.
+const canon = join(origen, '..', 'lore', 'aplicar.py');
+const sueltos = salas.filter((s) => s.nave === undefined && s.modulo).map((s) => s.modulo);
+const { status } = spawnSync('python3', [canon, join(destino, '..'), '--solo', sueltos.join()], { stdio: 'inherit' });
+if (status !== 0) console.warn(`[modulos] ${sueltos.join(' y ')}: sin los textos del canon (${canon})`);
+
+// Sus enlaces a malkevnia.com van a esta misma web, también en local y en preproducción (como en src/lib/bitacora.ts).
+for (const nombre of sueltos.filter((n) => existsSync(join(destino, n)))) {
+  for (const f of await readdir(join(destino, nombre), { recursive: true })) {
+    if (!/\.(js|html)$/.test(f)) continue;
+    const ruta = join(destino, nombre, f);
+    const texto = await readFile(ruta, 'utf8');
+    const local = texto.replaceAll('https://malkevnia.com/', '/');
+    if (local !== texto) await writeFile(ruta, local);
+  }
 }
 
 // Lo que ya no pide ninguna sala desaparece de la web.
