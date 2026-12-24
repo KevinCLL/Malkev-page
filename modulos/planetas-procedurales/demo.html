@@ -6,6 +6,8 @@
 <meta name="claude:search" content="Visor 3D de planetas inventados. Cada planeta sale de una semilla y tiene su nombre, su leyenda, sus lunas y sus rarezas: dobles, triples, ciudades enteras, mundos de oro o de ópalo. Se viaja de uno a otro, se busca en un catálogo con miniaturas y se puede bajar a caminar. Estética de nave espacial tranquila, en morados. También: generador de planetas procedurales, explorador espacial.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07050f">
+<!-- «Explorar a pie» abre el módulo de superficies en esta misma página. Si aquí se pone la dirección de la nave, enlaza a ella. -->
+<meta name="suelo" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -22,10 +24,10 @@ h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
 #lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab;transition:opacity .35s}
 #lienzo:active{cursor:grabbing}
 #lienzo.apunta{cursor:pointer}
-button,input{font:500 12.5px/1 var(--f-mono);letter-spacing:.03em;color:var(--text)}
-button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:11px 15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-tap-highlight-color:transparent;transition:border-color .2s,background .2s}
-button:hover{border-color:var(--accent)}
-:is(button,input,.cuerpo):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,.boton,input{font:500 12.5px/1 var(--f-mono);letter-spacing:.03em;color:var(--text)}
+button,.boton{cursor:pointer;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:11px 15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-tap-highlight-color:transparent;transition:border-color .2s,background .2s}
+button:hover,.boton:hover{border-color:var(--accent)}
+:is(button,.boton,input,.cuerpo):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.principal{background:var(--accent);border-color:var(--accent);color:var(--void);box-shadow:0 0 18px rgba(181,155,255,.35)}
 button.principal:hover{background:var(--accent-claro);border-color:var(--accent-claro)}
 button[aria-pressed=true]{background:rgba(181,155,255,.18);border-color:var(--accent);color:var(--glow)}
@@ -155,7 +157,7 @@ button:disabled{opacity:.4;cursor:default}
   .viajando .ficha{transform:translateY(14px)}
   .abajo{left:var(--izq);bottom:auto;top:calc(var(--sup) + 24px)}
   .acciones{flex-wrap:nowrap}
-  .acciones button{padding:11px 14px}
+  .acciones :is(button,.boton){padding:11px 14px}
   .acciones span{display:none}
   #noche::after{content:"Noche"}#pie::after{content:"A pie"}#ocultar::after{content:"Ocultar"}#ocultar.ver::after{content:"Mostrar"}
   .filtro{position:fixed;left:var(--izq);bottom:calc(var(--barra) + 114px)}
@@ -475,7 +477,7 @@ function llega(N) {
   mando.minDistance = ultimoEncuadre.radio * 0.3; mando.maxDistance = distancia * 6;
   viaje = { fase: 'llegada', t: 0 };
   if (quieto) { lienzo.style.opacity = 1; viaje.t = 9; }
-  pintaFicha(); $('#pie').hidden = N.gas;
+  pintaFicha(); $('#pie').hidden = N.gas; if (NAVE) $('#pie').href = `${NAVE}${N.meta.tipo}--${N.semilla}`;
   apuntaVisto(N.semilla);
   callaHash = true; location.hash = N.semilla; setTimeout(() => { callaHash = false; }, 60);
   setTimeout(() => $('#carga').classList.add('fuera'), 60);
@@ -652,6 +654,8 @@ $('#filtro button').onclick = () => ponFiltro(null);
 /*  Explorar a pie                                                      */
 /* ------------------------------------------------------------------ */
 let paseando = null;
+const NAVE = $('meta[name=suelo]')?.content;
+if (NAVE) { const a = document.createElement('a'); Object.assign(a, { id: 'pie', className: 'boton', target: '_blank', rel: 'noopener', title: 'Aterriza en este mundo con la Libélula, dentro de la nave' }); a.innerHTML = '<span>Explorar a pie</span>'; $('#pie').replaceWith(a); }
 async function aPie() {
   if (!P || P.gas || viaje || paseando) return;
   const capa = $('#paseo'), { meta, visual, estrella } = P; paseando = {};
@@ -776,7 +780,7 @@ const siguiente = () => { if (puesto < historial.length - 1) return viajar(histo
 const anterior = () => { if (puesto > 0) viajar(historial[puesto - 1], { sitio: puesto - 1 }); };
 function conSemilla(f) { f.onsubmit = (e) => { e.preventDefault(); const i = $('input', f), s = normalizeSeed(i.value); if (!i.value.trim() || !s) return i.focus(); i.blur(); i.value = ''; viajar(s); }; }
 $$('.arriba form').forEach(conSemilla);
-$('#siguiente').onclick = siguiente; $('#anterior').onclick = anterior; $('#abreCatalogo').onclick = abreCatalogo; $('#noche').onclick = () => cambiaNoche(); $('#pie').onclick = aPie;
+$('#siguiente').onclick = siguiente; $('#anterior').onclick = anterior; $('#abreCatalogo').onclick = abreCatalogo; $('#noche').onclick = () => cambiaNoche(); if (!NAVE) $('#pie').onclick = aPie;
 function limpia(v = !document.body.classList.contains('limpia')) { document.body.classList.toggle('limpia', v); const b = $('#ocultar'); b.setAttribute('aria-pressed', String(v)); b.firstChild.textContent = v ? 'Mostrar textos' : 'Ocultar textos'; b.setAttribute('aria-label', b.textContent); b.classList.toggle('ver', v); if (P && !viaje && !enfoque) enfoca(null); }
 $('#ocultar').onclick = () => limpia();
 addEventListener('keydown', (e) => {
