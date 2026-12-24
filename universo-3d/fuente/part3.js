@@ -82,7 +82,7 @@ const CSS = `
 .uv-open.uv-phone .uv-card p,.uv-open.uv-land .uv-card p{-webkit-line-clamp:unset;margin:0 0 12px}
 .uv-phone:not(.uv-open) .uv-card dl,.uv-phone:not(.uv-open) .uv-star,.uv-land:not(.uv-open) .uv-card dl,.uv-land:not(.uv-open) .uv-star{display:none}
 .uv-warp .uv-bar{display:none;width:200px;margin:14px auto 0}
-.uv-loading .uv-warp .uv-bar{display:block}
+.uv-plot .uv-warp .uv-bar{display:block}
 .uv-loading .uv-hint,.uv-loading .uv-route{opacity:0;visibility:hidden}
 .uv-loading .uv-dock button:is([data-k="prev"],[data-k="next"],[data-k="auto"],[data-k="ship"]){opacity:.35;pointer-events:none}
 .uv-hint-up .uv-hint{bottom:calc(36px + var(--uv-dock-h) + var(--uv-b))}

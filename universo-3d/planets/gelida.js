@@ -420,7 +420,7 @@ export default function create(THREE, { sunDir }) {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
+      side: THREE.DoubleSide, forceSinglePass: true,
     });
     const m = new THREE.Mesh(curtainGeo, mat);
     m.frustumCulled = false;

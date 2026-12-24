@@ -59,6 +59,7 @@ class GlowPass extends Pass {
     this.quad = new FullScreenQuad(this.first);
   }
   get texture() { return this.mips[0].texture; }
+  get materials() { return [this.first, this.down, this.up]; }
   setSize(w, h) { for (const m of this.mips) { w = Math.max(2, Math.round(w / 2)); h = Math.max(2, Math.round(h / 2)); m.setSize(w, h); } }
   render(renderer, writeBuffer, readBuffer) {
     const auto = renderer.autoClear, { mips, quad, first, down, up } = this;

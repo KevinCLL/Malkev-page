@@ -556,7 +556,7 @@ export default function createShip(THREE) {
         uTime: { value: 0 }, uSpeed: { value: 0 }, uIntensity: { value: 1 }, uEnd: { value: 1 }, uSeed: { value: rnd() * 10 },
         uCore: { value: new THREE.Color(1, 1, 1) }, uEdge: { value: new THREE.Color(0.5, 0.2, 1) },
       },
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
     });
     const m = new THREE.Mesh(g, mat); m.renderOrder = 10; m.frustumCulled = false;
     m.userData = { radius, layer };

@@ -55,35 +55,41 @@ const SKY_OUT = `
         #include <tonemapping_fragment>
         #include <colorspace_fragment>`;
 
-function bakeNebula(renderer, size) {
-  const hf = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
-  const rt = new THREE.WebGLCubeRenderTarget(size, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const bakeScene = new THREE.Scene();
+// `scene` holds the only program it needs, so whoever is in no hurry can have it compiled before asking for the bake.
+function nebulaOven() {
+  const scene = new THREE.Scene();
   const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false, vertexShader: DIR_VERT,
     fragmentShader: NOISE + NEBULA_FIELDS + 'varying vec3 vDir; void main(){ gl_FragColor = nebulaFields(normalize(vDir)); }' });
   const geo = new THREE.SphereGeometry(10, 32, 16);
-  bakeScene.add(new THREE.Mesh(geo, mat));
-  const prevAutoClear = renderer.autoClear; renderer.autoClear = true;
-  new THREE.CubeCamera(0.1, 100, rt).update(renderer, bakeScene);
-  renderer.autoClear = prevAutoClear;
-  geo.dispose(); mat.dispose();
-  return rt;
+  scene.add(new THREE.Mesh(geo, mat));
+  return { scene, dispose() { geo.dispose(); mat.dispose(); },
+    bake(renderer, size) {
+      const hf = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+      const rt = new THREE.WebGLCubeRenderTarget(size, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+      const prevAutoClear = renderer.autoClear; renderer.autoClear = true;
+      new THREE.CubeCamera(0.1, 100, rt).update(renderer, scene);
+      renderer.autoClear = prevAutoClear;
+      return rt;
+    } };
 }
 
 // Builds a group of radius ~1500 meant to be drawn "at infinity" (no depth test/write, negative renderOrder,
 // opaque queue so it is always drawn before the host's own geometry). Returns uniforms to drive it.
-function buildSky({ starCount = 26000, dpr = 0, renderer = null, bakeSize = 512, halo = 1 } = {}) {
+// The nebula is baked at once if there is a renderer, after the first frame if there isn't, and only when asked with `manual`.
+function buildSky({ starCount = 26000, dpr = 0, renderer = null, manual = false, bakeSize = 512, halo = 1 } = {}) {
   const group = new THREE.Group();
   const rnd = seeded(20261106);
   const u = {
     uTime: { value: 0 }, uWarp: { value: 0 }, uPx: { value: dpr || 1 }, uDim: { value: 0 }, tNeb: { value: null },
     uA: { value: new THREE.Color(0x5a2bd0) }, uB: { value: new THREE.Color(0x1fb6c9) }, uC: { value: new THREE.Color(0xff4fa8) },
   };
-  let cube = null, dead = false;
+  let cube = null, dead = false, oven = null;
+  const nebulaScene = () => (oven || (oven = nebulaOven())).scene;
   function bake(r) {
     if (dead) return;
-    const old = cube;
-    try { cube = bakeNebula(r, bakeSize); u.tNeb.value = cube.texture; old?.dispose(); } catch (e) { console.warn('universo: no se pudo precalcular la nebulosa', e); }
+    const old = cube; nebulaScene();
+    try { cube = oven.bake(r, bakeSize); u.tNeb.value = cube.texture; old?.dispose(); } catch (e) { console.warn('universo: no se pudo precalcular la nebulosa', e); }
+    oven.dispose(); oven = null;
   }
   const nebula = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: DIR_VERT,
@@ -92,7 +98,7 @@ function buildSky({ starCount = 26000, dpr = 0, renderer = null, bakeSize = 512,
   }));
   nebula.renderOrder = -10; nebula.frustumCulled = false;
   if (renderer) bake(renderer);
-  let asked = !!renderer;
+  let asked = !!renderer || manual;
   nebula.onBeforeRender = (r) => {
     if (!dpr) u.uPx.value = r.getPixelRatio();                               // stars keep their size at any resolution
     if (!asked) { asked = true; queueMicrotask(() => bake(r)); }            // no renderer given: bake right after the first frame
@@ -185,12 +191,12 @@ function buildSky({ starCount = 26000, dpr = 0, renderer = null, bakeSize = 512,
 
   const dirTmp = new THREE.Vector3();
   return {
-    group, u, starU, glare, bake,
+    group, u, starU, glare, bake, nebulaScene,
     setPalette(a, b, c) { u.uA.value.copy(a); u.uB.value.copy(b); u.uC.value.copy(c); },
     setStar(dir, color, intensity = 1) { dirTmp.copy(dir).normalize(); glare.position.copy(dirTmp).multiplyScalar(1000); starU.uColor.value.copy(color); starU.uI.value = intensity; glare.visible = intensity > 0.002; },
     faceCamera(q) { glare.quaternion.copy(q); },
     fixPx(v) { dpr = v; if (v) u.uPx.value = v; },
-    dispose() { dead = true; group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); cube?.dispose(); },
+    dispose() { dead = true; oven?.dispose(); group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); cube?.dispose(); },
   };
 }
 

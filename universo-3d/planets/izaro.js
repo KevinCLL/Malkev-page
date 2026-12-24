@@ -439,7 +439,7 @@ export default function create(THREE, { sunDir, renderer }) {
         E+=alb*a*vec3(0.010,0.008,0.016);
         gl_FragColor=vec4(E,a);
       }`,
-    side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
     blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor

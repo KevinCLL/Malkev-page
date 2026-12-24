@@ -671,7 +671,7 @@ export default function create(THREE, { sunDir }) {
   const ringUniforms = { uSun, uSunCol, uR, uTime };
   const ringMat = new THREE.ShaderMaterial({
     uniforms: ringUniforms,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: /* glsl */`
       varying vec3 vLocal; varying vec3 vWorld; varying vec3 vCenter;
       void main(){ vCenter = (modelMatrix*vec4(0.0,0.0,0.0,1.0)).xyz; vLocal = position; vec4 w = modelMatrix*vec4(position,1.0); vWorld = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,

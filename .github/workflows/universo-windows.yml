@@ -1,0 +1,38 @@
+# El viaje por los siete mundos en un Windows de verdad: el Chrome instalado, su traductor de sombreadores y el compilador de Direct3D, sin tarjeta gráfica.
+# Solo mide cuánto tarda cada etapa y cuánto se para la página. No publica nada.
+name: Universo en Windows
+
+on:
+  push:
+    branches: [claude/project-thread-l07gln]
+    paths: ['universo-3d/**', '.github/workflows/universo-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: universo-windows
+  cancel-in-progress: true
+
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 40
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Montar la página de pruebas, con la versión de ahora y la que lleva la nave 1.8
+        run: |
+          mkdir -p sitio/antes && cp -r universo-3d/*.js universo-3d/planets universo-3d/pruebas/embed.html universo-3d/pruebas/win.mjs sitio/
+          git archive e120155 universo-3d | tar -x -C sitio/antes --strip-components=1 && cp universo-3d/pruebas/embed.html sitio/antes/
+          cd sitio && npm init -y > /dev/null && npm i --no-audit --no-fund three@0.160.0 playwright-core@1.63.0
+      - name: Medir
+        run: cd sitio && node win.mjs $(cat ../universo-3d/pruebas/casos-windows.txt)

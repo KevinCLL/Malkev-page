@@ -513,7 +513,7 @@ export default function create(THREE, { sunDir }) {
         if(any(isnan(col))) col = vec3(0.);
         gl_FragColor = vec4(min(col, vec3(14.)), 1.);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
   });
   const dust = new THREE.Mesh(ringGeo, dustMat);
   beltGroup.add(dust);
