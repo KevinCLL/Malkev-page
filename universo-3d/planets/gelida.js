@@ -7,7 +7,10 @@ export default function create(THREE, { sunDir }) {
   const sun = sunDir.clone().normalize();
 
   // ---------------------------------------------------------------- GLSL común
+  // Direct3D (Chrome en Windows) copia el cuerpo de una función en cada sitio donde se llama, y el ruido y las celdas son largos: aquí cada sombreador los llama
+  // una sola vez, dentro de un bucle que recorre todos los puntos que necesita. Los bucles empiezan en uCero, un uniforme que siempre vale 0, para que no los despliegue.
   const NOISE = /* glsl */`
+  uniform int uCero;
   vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
   vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
   vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
@@ -31,25 +34,8 @@ export default function create(THREE, { sunDir }) {
     vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
     return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
   }
-  float fbm(vec3 p, int oct){
-    float a=0.5, s=0.0;
-    for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*snoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
-    return s;
-  }
-  // fbm con dos niveles de detalle: x = octavas que miden >~2 px (color), y = >~6 px (relieve por
-  // derivadas de pantalla: lo más fino que eso se vuelve bloques de 2x2 píxeles en el terminador)
-  vec2 fbmLL(vec3 p, float lodA, float lodB){
-    float a=0.5; vec2 s=vec2(0.0);
-    for(int i=0;i<8;i++){ float fi=float(i); if(fi>=lodA) break;
-      float n=a*snoise(p); s+=n*clamp(vec2(lodA,lodB)-fi,0.0,1.0);
-      p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
-    return s;
-  }
-  float ridged(vec3 p, int oct){
-    float a=0.5, s=0.0, w=1.0;
-    for(int i=0;i<6;i++){ if(i>=oct) break; float n=1.0-abs(snoise(p)); n*=n; n*=w; w=clamp(n*1.6,0.0,1.0); s+=a*n; p=p*2.1+vec3(3.3,1.1,7.7); a*=0.5; }
-    return s;
-  }
+  vec3 uno3(int i){ return vec3(i==0,i==1,i==2); }
+  vec4 uno4(int i){ return vec4(i==0,i==1,i==2,i==3); }
   vec3 hash33(vec3 p){
     p=fract(p*vec3(0.1031,0.1030,0.0973));
     p+=dot(p,p.yxz+33.33);
@@ -59,8 +45,8 @@ export default function create(THREE, { sunDir }) {
   // Voronoi F2-F1: distancia al borde de celda (grietas)
   float cellEdge(vec3 p){
     vec3 i=floor(p), f=fract(p); float d1=8.0, d2=8.0;
-    for(int z=-1;z<=1;z++) for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-      vec3 g=vec3(float(x),float(y),float(z));
+    for(int k=uCero;k<27;k++){
+      vec3 g=vec3(float(k%3),float(k/3%3),float(k/9))-1.0;
       vec3 r=g+hash33(i+g)-f; float d=dot(r,r);
       if(d<d1){d2=d1;d1=d;} else if(d<d2){d2=d;}
     }
@@ -110,6 +96,16 @@ export default function create(THREE, { sunDir }) {
         vec3 n = abs(det)*N-g;
         return dot(n,n)>1e-24 ? normalize(n) : N;       // derivadas degeneradas (limbo) -> sin NaN
       }
+      // ruidos sueltos: desplazamiento y escala del punto, y peso (los de dos o tres octavas llevan una fila por octava)
+      const vec4 PT[15] = vec4[15](
+        vec4(0.0,0.0,0.0,6.0), vec4(1.7,9.2,3.1,12.18),              // borde de los casquetes
+        vec4(0.0,0.0,0.0,18.0), vec4(1.7,9.2,3.1,36.54),             // quiebro de las grietas
+        vec4(9.0,9.0,9.0,3.3), vec4(19.97,27.47,21.37,6.699),        // dónde hay grietas
+        vec4(3.0,3.0,3.0,9.0), vec4(7.79,15.29,9.19,18.27),          // dónde hay grietas finas
+        vec4(0.0,0.0,0.0,9.0), vec4(1.7,9.2,3.1,18.27),              // quiebro de los cañones
+        vec4(0.0,0.0,0.0,20.0), vec4(1.7,9.2,3.1,40.6), vec4(5.151,27.876,9.393,82.418),   // nieve
+        vec4(0.0,0.0,0.0,30.0), vec4(0.0,0.0,0.0,60.0));             // ancho de las grietas · quiebro de las finas
+      const float PESO[15] = float[15](0.5,0.25, 0.5,0.25, 0.5,0.25, 0.5,0.25, 0.5,0.25, 0.5,0.25,0.125, 1.0,1.0);
       void main(){
         vec3 p = normalize(vObj);           // esfera unidad, marco del planeta
         vec3 V = normalize(cameraPosition - vWorld);
@@ -120,49 +116,73 @@ export default function create(THREE, { sunDir }) {
         float fpu = max(length(fwidth(p)), 1e-6);   // esfera unidad
         float px = fpu * uR * 0.7;                  // ~unidades de mundo por píxel
         float lat = p.y;
+        float ndlG = dot(Ng, L);
+        float term = smoothstep(-0.08, 0.25, ndlG);          // terminador suave
+        float microFade = 1.0 - smoothstep(0.08, 0.35, px);
+
+        // ----- todos los ruidos
+        // 0-11 deformación (3 componentes, 3 o 4 octavas) · 12-18 relieve (7) · 19-33 sueltos (PT) · 34 flujo de los glaciares · 35 hielo azul · 36 sastrugi
+        // 37-41, solo en los mares al sol: capas del hielo profundo (4 octavas) y burbujas
+        vec3 q = p*2.1, warp = vec3(0.0), x = q; vec4 nA = vec4(0.0), nB = vec4(0.0), nC = vec4(0.0); float layers = 0.0, am = 0.5;
+        // el relieve, con dos niveles de detalle: x = octavas que miden >~2 px (color), y = >~6 px (relieve por
+        // derivadas de pantalla: lo más fino que eso se vuelve bloques de 2x2 píxeles en el terminador)
+        vec2 hh = vec2(0.0), lod = vec2(clamp(log2(0.333/fpu)+1.0, 3.0, 7.0), clamp(log2(0.111/fpu)+1.0, 1.0, 7.0));
+        int wOct = fpu < 0.005 ? 4 : 3;
+        vec3 inner = p + refract(-V, Ng, 0.76)*0.012;        // hielo profundo de los mares, visto por refracción
+        bool mar = false;
+        for(int i=uCero;i<42;i++){
+          if(i<12 ? i%4>=wOct : i<19 ? float(i-12)>=lod.x : i==36 ? microFade<=0.0 : i>36 && (!mar || i==41 && fpu>=0.006)) continue;
+          int j = i-19;
+          if(i<12){ if(i%4==0){ x = q + (i==0?vec3(0.0,3.1,0.0):i==4?vec3(5.2,1.3,0.0):vec3(2.2,0.0,7.7)); am = 0.5; } }
+          else if(i==12){ x = q + warp*0.55; am = 0.5; }
+          else if(i<19) ;
+          else if(i<34){ x = p*PT[j].w + PT[j].xyz; if(i==19) mar = hh.x < -0.10 && term > 0.001; }
+          else if(i<37) x = i==34 ? p*vec3(3.0,14.0,3.0) + warp*1.8 : i==35 ? p*11.0 + warp : p*vec3(220.0,60.0,220.0) + warp*4.0;
+          else if(i==37){ x = inner*14.0 + warp; am = 0.5; }
+          else if(i==41) x = inner*90.0;
+          float v = snoise(x);
+          if(i<12) warp += am*v*uno3(i/4);
+          else if(i<19) hh += am*v*clamp(lod-float(i-12), 0.0, 1.0);
+          else if(i<34){ v *= PESO[j]; int d = j<10 ? j/2 : j<13 ? 5 : j-7; if(d<4) nA += v*uno4(d); else nB += v*uno4(d-4); }
+          else if(i<37) nC += v*uno4(i-34);
+          else if(i<41) layers += am*v;
+          else nC.w = v;
+          x = x*2.03 + vec3(1.7,9.2,3.1); am *= 0.5;
+        }
+
+        // ----- todas las celdas (distancia al borde): 0 grietas · 1 grietas finas · 2 microgrietas · 3 cañones · 4 fisuras de los mares
+        vec4 ce = vec4(0.0); float eF = 0.0;
+        for(int i=uCero;i<5;i++){
+          if(i==2 && microFade<=0.0 || i==4 && !mar) continue;
+          float e = cellEdge(i==0 ? p*7.0 + warp*0.9 + nA.y*0.25 : i==1 ? p*26.0 + warp*2.0 + nB.w*0.18 : i==2 ? p*95.0 + warp*3.0
+                             : i==3 ? p*2.6 + warp*0.6 + nB.x*0.12 : inner*12.0 + warp);
+          if(i<4) ce += e*uno4(i); else eF = e;
+        }
+        vec4 fce = fwidth(ce);
 
         // ----- relieve global
-        vec3 q = p*2.1;
-        int wOct = fpu < 0.005 ? 4 : 3;
-        vec3 warp = vec3(fbm(q+vec3(0.0,3.1,0.0),wOct), fbm(q+vec3(5.2,1.3,0.0),wOct), fbm(q+vec3(2.2,0.0,7.7),wOct));
-        vec2 hh = fbmLL(q + warp*0.55, clamp(log2(0.333/fpu)+1.0, 3.0, 7.0), clamp(log2(0.111/fpu)+1.0, 1.0, 7.0));
         float h = hh.x;                                  // [-1,1] aprox (color, costas)
         float sea = smoothstep(-0.10, -0.16, h);         // mares de metano helado
         float coast = smoothstep(-0.06,-0.13,h) - sea;
-        float polar = smoothstep(0.62, 0.80, abs(lat) + fbm(p*6.0,2)*0.08);
+        float polar = smoothstep(0.62, 0.80, abs(lat) + nA.x*0.08);
 
         // ----- glaciares: bandas de flujo
-        vec3 fq = p*vec3(3.0,14.0,3.0) + warp*1.8;
-        float flow = snoise(fq)*0.5+0.5;
+        float flow = nC.x*0.5+0.5;
 
         // ----- red de grietas (dos escalas + micro)
-        vec3 cw = p*7.0 + warp*0.9 + vec3(fbm(p*18.0,2))*0.25;
-        float e1 = cellEdge(cw);
-        float crackField = smoothstep(-0.05, 0.35, fbm(p*3.3+vec3(9.0),2)) * (1.0-sea) * (1.0-polar*0.7);
-        float w1 = 0.055 + 0.03*snoise(p*30.0);
-        float f1 = fwidth(e1);
-        float c1 = (1.0-smoothstep(0.0, w1+f1, e1)) * (w1/(w1+f1)) * crackField;
-        vec3 cw2 = p*26.0 + warp*2.0 + vec3(snoise(p*60.0))*0.18;
-        float e2 = cellEdge(cw2);
-        float f2 = fwidth(e2);
-        float c2 = (1.0-smoothstep(0.0, 0.07+f2, e2)) * (0.07/(0.07+f2)) * crackField * smoothstep(0.1,0.7,fbm(p*9.0+3.0,2)+0.5);
-        float microFade = 1.0 - smoothstep(0.08, 0.35, px);
-        float c3 = 0.0;
-        if(microFade>0.0){
-          float e3 = cellEdge(p*95.0 + warp*3.0);
-          float f3 = fwidth(e3);
-          c3 = (1.0-smoothstep(0.0,0.09+f3,e3)) * (0.09/(0.09+f3)) * microFade * (1.0-sea) * 0.8;
-        }
+        float crackField = smoothstep(-0.05, 0.35, nA.z) * (1.0-sea) * (1.0-polar*0.7);
+        float w1 = 0.055 + 0.03*nB.z;
+        float c1 = (1.0-smoothstep(0.0, w1+fce.x, ce.x)) * (w1/(w1+fce.x)) * crackField;
+        float c2 = (1.0-smoothstep(0.0, 0.07+fce.y, ce.y)) * (0.07/(0.07+fce.y)) * crackField * smoothstep(0.1,0.7,nA.w+0.5);
+        float c3 = microFade>0.0 ? (1.0-smoothstep(0.0,0.09+fce.z,ce.z)) * (0.09/(0.09+fce.z)) * microFade * (1.0-sea) * 0.8 : 0.0;
         // grandes cañones (chasmata) visibles desde lejos
-        float eB = cellEdge(p*2.6 + warp*0.6 + vec3(fbm(p*9.0,2))*0.12);
-        float fB = fwidth(eB);
+        float eB = ce.w, fB = fce.w;
         float chasma = (1.0-smoothstep(0.0, 0.035+fB, eB)) * (0.035/(0.035+fB)) * (1.0-sea);
         float halo = (1.0-smoothstep(0.0, 0.22, eB)) * (1.0-sea) * (1.0-polar*0.5);
         float crack = clamp(max(max(c1, c2*0.85), chasma) + c3*0.5, 0.0, 1.0);
 
         // ----- sastrugi / dunas de nieve (detalle cercano)
-        float sast = 0.0;
-        if(microFade>0.0) sast = snoise(p*vec3(220.0,60.0,220.0)+warp*4.0)*microFade;
+        float sast = nC.z*microFade;
 
         // ----- altura para bump (en unidades de mundo): solo lo que se resuelve en varios píxeles
         float crackB = smoothstep(0.007, 0.003, fpu);    // grietas finas: relieve solo de cerca
@@ -176,8 +196,8 @@ export default function create(THREE, { sunDir }) {
         vec3 snow = vec3(0.86,0.90,0.95);
         vec3 blueIce = vec3(0.28,0.62,0.85);
         vec3 alb = mix(iceA, iceB, flow);
-        alb = mix(alb, blueIce, smoothstep(0.25,0.75, snoise(p*11.0+warp)*0.5+0.5)*0.35*(1.0-polar));
-        float snowMask = clamp(smoothstep(0.18,0.5,h + fbm(p*20.0,3)*0.15) + polar, 0.0, 1.0);
+        alb = mix(alb, blueIce, smoothstep(0.25,0.75, nC.y*0.5+0.5)*0.35*(1.0-polar));
+        float snowMask = clamp(smoothstep(0.18,0.5,h + nB.y*0.15) + polar, 0.0, 1.0);
         alb = mix(alb, snow, snowMask);
         alb = mix(alb, vec3(0.72,0.86,0.94), coast*0.8);   // escarcha en la orilla
         vec3 crackCol = vec3(0.0,0.42,0.62);
@@ -186,8 +206,6 @@ export default function create(THREE, { sunDir }) {
 
         // ----- iluminación
         float ndl = dot(N, L);
-        float ndlG = dot(Ng, L);
-        float term = smoothstep(-0.08, 0.25, ndlG);          // terminador suave
         float diff = max(ndl,0.0) * smoothstep(-0.05,0.12,ndlG);
         // dispersión subsuperficial: luz que atraviesa el hielo
         float sssWrap = smoothstep(-0.25, 0.6, ndlG);
@@ -205,12 +223,9 @@ export default function create(THREE, { sunDir }) {
         col += uSunCol * spec * 0.25 * (1.0-sea);
 
         // ----- mares de metano helado: vidrio profundo
-        if(sea > 0.0 && term > 0.001){
-          vec3 refr = refract(-V, Ng, 0.76);
-          vec3 inner = p + refr*0.012;
-          float layers = fbm(inner*14.0 + warp, 4);
-          float bubbles = fpu < 0.006 ? smoothstep(0.55,0.9, snoise(inner*90.0)*0.5+0.5)*smoothstep(0.006,0.0025,fpu) : 0.0;
-          float fissure = 1.0 - smoothstep(0.0, 0.04, cellEdge(inner*12.0 + warp));
+        if(mar){
+          float bubbles = fpu < 0.006 ? smoothstep(0.55,0.9, nC.w*0.5+0.5)*smoothstep(0.006,0.0025,fpu) : 0.0;
+          float fissure = 1.0 - smoothstep(0.0, 0.04, eF);
           vec3 deep = mix(vec3(0.004,0.02,0.06), vec3(0.02,0.13,0.24), layers*0.5+0.5);
           deep += vec3(0.15,0.5,0.75)*fissure*0.22 + vec3(0.5,0.8,1.0)*bubbles*0.08;
           float sssSea = smoothstep(-0.2, 0.7, ndlG);
@@ -511,13 +526,20 @@ export default function create(THREE, { sunDir }) {
         }
         void main(){
           vec3 p = normalize(vObj) + uSeed;
-          float base = fbm(p*3.0, 6);
+          // 0-5 color de base (6 octavas) · y con vetas (uStyle 0), 6-8 su quiebro y 9-10 las dos vetas
+          float base = 0.0, qb = 0.0, am = 0.5; vec2 vt = vec2(0.0); vec3 x = p*3.0; int fin = uStyle < 0.5 ? 11 : 6;
+          for(int i=uCero;i<fin;i++){
+            if(i==6){ x = p*4.0; am = 0.5; } else if(i==9) x = p*vec3(2.0,6.0,2.0) + qb; else if(i==10) x = p*vec3(7.0,3.0,5.0) + 3.0;
+            float v = snoise(x);
+            if(i<6) base += am*v; else if(i<9) qb += am*v; else if(i==9) vt.x = v; else vt.y = v;
+            x = x*2.03 + vec3(1.7,9.2,3.1); am *= 0.5;
+          }
           vec3 alb = mix(uA, uB, smoothstep(-0.4,0.5,base));
           float hgt = base*0.3;
           if(uStyle < 0.5){
             // lineae tipo Europa
-            float l1 = 1.0 - smoothstep(0.0, 0.06, abs(snoise(p*vec3(2.0,6.0,2.0)+fbm(p*4.0,3))));
-            float l2 = 1.0 - smoothstep(0.0, 0.04, abs(snoise(p*vec3(7.0,3.0,5.0)+3.0)));
+            float l1 = 1.0 - smoothstep(0.0, 0.06, abs(vt.x));
+            float l2 = 1.0 - smoothstep(0.0, 0.04, abs(vt.y));
             float lin = max(l1, l2*0.8);
             alb = mix(alb, vec3(0.45,0.30,0.32), lin*0.6);
             hgt += lin*0.15;
