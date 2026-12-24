@@ -36,6 +36,7 @@ uniform vec4 uEsc; // repeticiones por metro del suelo y de la roca, umbral de r
 uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1; uniform vec3 uBosque;
 uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
 uniform float uSnow; uniform float uNieveOn; uniform int uArq; uniform float uRug;
+uniform float uMojado; uniform float uLluvia;
 uniform vec2 uLejos; // distancia a la que las plantas pasan a ser color
 uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
 vec3 spNW;
@@ -229,13 +230,17 @@ const TERRENO_COLOR = /* glsl */`
     col+=uMar1*smoothstep(0.08,0.55,c1*c2*2.0+min(c1,c2))*1.1*exp(-dep*0.35)*uDia;
     spRoughK=0.6;
   }
+  if(uMojado>0.01&&vSpH>uSea-0.02){ // lluvia: todo más oscuro y con charcos en lo llano
+    float ex=uMojado*(1.0-step(0.5,vSpBio.w)); float hu=smoothstep(0.55,0.68,texture2D(uTexN,q*0.021+0.37).r*0.75+texture2D(uTexN,q*0.11).a*0.3); float ch=hu*smoothstep(0.93,0.985,wn.y)*smoothstep(0.35,0.95,ex)*(1.0-sn);
+    col*=1.0-0.34*ex*(1.0-sn); spRoughK=mix(spRoughK,min(spRoughK,0.48),ex*(1.0-sn)); if(ch>0.01){ vec2 on=texture2D(uTexN,q*1.3+vec2(uT*0.7,-uT*0.5)).ga-0.5; spNW=normalize(mix(spNW,vec3(on.x*0.10*uLluvia,1.0,on.y*0.10*uLluvia),ch*0.96)); col*=1.0-0.45*ch; spRoughK=mix(spRoughK,0.05,ch); spRefK=max(spRefK,ch*0.95); }
+  }
   diffuseColor.rgb=max(col,0.0)*cav*mix(0.62,1.0,vSpAO);
 }
 `;
 
 function crearMaterialTerreno(U, P, campo, perfilU) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
-  const refl = REFLEJO_ARQ[P.arq] || 0, conEspejo = !!P.estilo || refl > 0;
+  const refl = REFLEJO_ARQ[P.arq] || 0, conEspejo = !!P.estilo || refl > 0 || tiemposDe(P, campo).has('lluvia') || tiemposDe(P, campo).has('tormenta');
   parchear(mat, U, 'terreno-' + (P.estilo || P.arq), {
     uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) } },
     vertPars: 'attribute vec4 aMorph;\nattribute vec3 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nvarying float vSpAO;\nfloat spK;\n',

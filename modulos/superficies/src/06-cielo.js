@@ -40,6 +40,7 @@ uniform float uCirro;
 uniform float uAurora;
 uniform vec3 uAuroraCol;
 uniform float uFlash;
+uniform float uVelo;
 uniform vec2 uFlashDir;
 uniform float uRingOn;
 uniform vec3 uRingC;
@@ -211,6 +212,7 @@ void main(){
       col=mix(col,cc,dens*smoothstep(0.0,0.06,d.y)*0.96);
     }
   }
+  if(uVelo>0.001)col=mix(col,spSky(d),1.0-exp(-uVelo/max(d.y,0.02))); // niebla, nieve o arena entre el suelo y el cielo
   col+=vec3(0.55,0.62,1.0)*uFlash*0.12*sobre;
   gl_FragColor=vec4(max(col,0.0),1.0);
   #include <tonemapping_fragment>
@@ -320,7 +322,7 @@ function crearCielo(P, U, cfg) {
     uDensVis: { value: clamp(P.densAtmo, 0, 1) }, uStarK: { value: 0 },
     uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() }, uCamY: { value: 0 },
     uCirro: { value: clamp(P.densAtmo * 0.8, 0, 0.6) * rng.range(0.3, 1) },
-    uAurora: { value: 0 }, uAuroraCol: { value: P.cielo.colorAurora.clone() }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector2() },
+    uAurora: { value: 0 }, uAuroraCol: { value: P.cielo.colorAurora.clone() }, uFlash: { value: 0 }, uVelo: { value: 0 }, uFlashDir: { value: new THREE.Vector2() },
     uRingOn: { value: 0 }, uRingC: { value: V3() }, uRingN: { value: V3(0, 1, 0) }, uRingIn: { value: 1.3 }, uRingOut: { value: 2.3 }, uRingOp: { value: 0.7 },
     uRingA: { value: new THREE.Color() }, uRingB: { value: new THREE.Color() }, uRingFreq: { value: 60 },
     uPadreOn: { value: padre ? 1 : 0 }, uPadreC: { value: V3(0, 0, -5) }, uPadreAxis: { value: V3(0, 1, 0) }, uPadreCols: { value: padreCols },
@@ -425,7 +427,7 @@ function crearCielo(P, U, cfg) {
   const dirNoche = luzGal.clone();
   const colNoche = new THREE.Color(0.55, 0.60, 1.0);
 
-  const _sd = V3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = V3(), _up = V3(), _c = V3(), _luz = V3();
+  const _sd = V3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = V3(), _up = V3(), _c = V3(), _luz = V3(), _gr = new THREE.Color();
   const estado = { dia: 1, elev: 0, eclipse: 0, flash: 0, crep: 0, siguienteRayo: 4 + rng() * 10, exposicion: 1 };
   function direccionCuerpo(H, decl, out) {
     // H: ángulo horario (0 = mediodía). Sur en el meridiano: M = (0, cos lat, sin lat)
@@ -464,13 +466,16 @@ function crearCielo(P, U, cfg) {
     hor.lerp(puesta.clone().multiplyScalar(0.75), crep * 0.55 * visDens);
     zen.lerp(hsl(0.75, 0.55, 0.16), crep * 0.30 * visDens);
     if (niebla) hor.lerp(niebla.clone().multiplyScalar(lerp(0.12, 0.85, dia)), 0.45 * clamp(P.niebla.densidad, 0, 1));
-    U.uSunset.value.copy(puesta).multiplyScalar(crep * 0.7 * visDens);
+    const gr = extra.gris || 0, ti = extra.tinte?.k || 0, velo = (1 - 0.80 * gr) * (1 - 0.72 * ti); // cielo cubierto y polvo en el aire
+    if (gr > 0) { const l = hor.r * 0.3 + hor.g * 0.5 + hor.b * 0.2; _gr.setRGB(l * 0.74, l * 0.77, l * 0.86); hor.lerp(_gr, gr * 0.62); zen.lerp(_gr.multiplyScalar(0.55), gr * 0.88); hor.multiplyScalar(1 - 0.46 * gr * gr); zen.multiplyScalar(1 - 0.5 * gr * gr); }
+    if (ti > 0) { _gr.copy(extra.tinte.c).multiplyScalar(lerp(0.022, 0.74, dia)); hor.lerp(_gr, ti * 0.94); zen.lerp(_gr.multiplyScalar(0.9), ti * 0.86); }
+    U.uSunset.value.copy(puesta).multiplyScalar(crep * 0.7 * visDens * velo);
     // color del sol que llega al suelo (enrojece cerca del horizonte si hay atmósfera)
     const trans = mixColor(puesta, blanco, smooth(-0.02, 0.32, e));
     const solCol = est.clone().multiply(mixColor(blanco, trans, visDens));
-    u.uSunCol.value.copy(solCol).multiplyScalar(1 - ecl);
-    U.uSunGlow.value.copy(solCol).multiplyScalar((0.10 + 0.62 * visDens) * smooth(-0.2, 0.05, e) * (1 - ecl));
-    U.uSunCol.value.copy(solCol);
+    u.uSunCol.value.copy(solCol).multiplyScalar((1 - ecl) * velo * velo);
+    U.uSunGlow.value.copy(solCol).multiplyScalar((0.10 + 0.62 * visDens) * smooth(-0.2, 0.05, e) * (1 - ecl) * velo);
+    U.uSunCol.value.copy(solCol).multiplyScalar(velo);
     // luces: de día el sol, de noche la luna (la misma luz con sombras cambia de dueño cuando está apagada)
     const kSol = smooth(-0.04, 0.12, e) * (1 - ecl);
     let kNoche = 0;
@@ -482,11 +487,11 @@ function crearCielo(P, U, cfg) {
       dirNoche.y = Math.max(dirNoche.y, 0.22); dirNoche.normalize();
       _luz.copy(dirNoche);
       sol.color.copy(colNoche).lerp(padre ? padre.atmo : atmo, 0.28);
-      sol.intensity = kNoche;
+      sol.intensity = kNoche * velo;
     } else {
       _luz.copy(_sd); _luz.y = Math.max(_luz.y, 0.035);
       sol.color.copy(solCol);
-      sol.intensity = 3.3 * kSol;
+      sol.intensity = 3.3 * kSol * velo;
     }
     hemi.color.copy(zen).lerp(hor, 0.55).multiplyScalar(1.25);
     if (P.luzAmbiente) hemi.color.lerp(P.luzAmbiente, 0.4 * dia);
@@ -508,28 +513,31 @@ function crearCielo(P, U, cfg) {
     U.uFogDens.value = (0.00003 + 0.00019 * dens * base * (0.5 + P.niebla.densidad)) * (1 + crep * 0.7 + (1 - dia) * 0.2) * clima;
     U.uFogFall.value = P.arq === 'pantano' ? 0.02 : P.arq === 'nubes' ? 0.004 : 0.0035;
     U.uFogBase.value = extra.nivel ?? 0;
+    if (extra.bruma?.k > 0.001) { const b = extra.bruma; U.uFogFall.value = lerp(U.uFogFall.value, b.caida, b.k); U.uFogDens.value += b.k / b.vis; U.uFogBase.value += b.suelo * b.k; u.uVelo.value = b.k / b.vis / b.caida * Math.exp(-Math.max(0, cam.y - b.suelo) * b.caida); } else u.uVelo.value = 0;
     // estrellas: de noche, o siempre si casi no hay atmósfera
     const noche = 1 - smooth(0.0, 0.5, dia * visDens + 0.03);
     u.uStarK.value = P.cielo.estrellasDeDia ? Math.max(noche, lerp(1, 0.4, dia * Math.max(visDens, 0.35))) : noche * (1 - crep * 0.3);
     u.uNebK.value = P.cielo.estrellasDeDia ? lerp(0.62, 0.16, dia) : noche * 0.62 * (1 - crep * 0.5);
+    { const tapa2 = (1 - 0.97 * Math.max(gr, ti)) ** 2 * Math.exp(-u.uVelo.value); u.uStarK.value *= tapa2; u.uNebK.value *= tapa2; }
     // nubes (con la posición del jugador, para que se queden en su sitio al andar)
     nubeBase.x += dt * 0.0032 * (0.4 + U.uWindK.value) * U.uWind.value.x; nubeBase.y += dt * 0.0032 * (0.4 + U.uWindK.value) * U.uWind.value.y;
     U.uCloudOff.value.set(nubeBase.x + cam.x * NUBE_K, nubeBase.y + cam.z * NUBE_K);
     U.uCloudCov.value = clamp(P.cielo.nubes + (extra.nubes ?? 0), 0, 0.95);
     U.uSombraNube.value = P.cielo.nubes > 0.04 ? 0.68 * smooth(0.05, 0.25, e) : 0;
     u.uCamY.value = cam.y;
-    u.uCloudLit.value.copy(P.cielo.colorNubes).multiply(solCol).multiplyScalar(lerp(0.015, 0.82, dia));
-    u.uCloudShade.value.copy(P.cielo.colorNubes).multiply(hor).multiplyScalar(lerp(0.35, 0.72, dia));
+    u.uCloudLit.value.copy(P.cielo.colorNubes).multiply(solCol).multiplyScalar(lerp(0.015, 0.82, dia) * lerp(1, 0.30, gr) * lerp(1, 0.5, ti));
+    u.uCloudShade.value.copy(P.cielo.colorNubes).multiply(hor).multiplyScalar(lerp(0.35, 0.72, dia) * lerp(1, 0.72, gr));
     // auroras de noche
     u.uAurora.value = P.cielo.auroras * U.uNight.value * (0.65 + 0.35 * Math.sin(U.uT.value * 0.13));
     // relámpagos
     estado.flash = Math.max(0, estado.flash - dt * 5);
-    if (P.cielo.rayos > 0 && dt > 0) {
+    const kRayos = Math.max(P.cielo.rayos * 0.35, extra.rayos || 0);
+    if (kRayos > 0.02 && dt > 0) {
       estado.siguienteRayo -= dt;
-      if (estado.siguienteRayo < 0) { estado.siguienteRayo = (3 + rng() * 14) / P.cielo.rayos; extra.onRayo?.(relampago()); }
+      if (estado.siguienteRayo < 0) { estado.siguienteRayo = (3 + rng() * 14) / kRayos; extra.onRayo?.(relampago()); }
       else if (estado.flash > 0.4 && rng() < 0.15) estado.flash *= 0.5;
     }
-    u.uFlash.value = estado.flash * (P.cielo.nubes > 0.2 ? 1 : 0.3);
+    u.uFlash.value = estado.flash * (U.uCloudCov.value > 0.2 ? 1 : 0.3);
     if (estado.flash > 0) hemi.intensity += estado.flash * 1.6;
     // lunas: giran con el cielo
     const rot = (hora / 24) * TAU;

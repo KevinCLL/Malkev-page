@@ -26,6 +26,8 @@ function crearUniformsComunes() {
     uDia: { value: 1 },
     uWind: { value: new THREE.Vector2(1, 0) },
     uWindK: { value: 0.5 },
+    uMojado: { value: 0 }, // suelo mojado por la lluvia
+    uLluvia: { value: 0 },
     uPie: { value: V3(0, -1e4, 0) },
     uLampOn: { value: 0 },
     uLampPos: { value: V3() },

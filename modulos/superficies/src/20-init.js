@@ -91,7 +91,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   if (hierba) raiz.add(hierba.grupo);
   const fauna = crearFauna(P, U, campo, Q, flora);
   if (fauna) raiz.add(fauna.grupo);
-  const clima = crearParticulas(P, U, campo, Q);
+  const clima = crearParticulas(P, U, campo, Q, mapa);
   if (clima) raiz.add(clima.grupo);
   const base = crearBase(P, U, campo, opts, uPerfil);
   raiz.add(base.grupo);
@@ -129,6 +129,9 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
   const camPos = V3();
+  const extraC = clima ? clima.extra : { nubes: 0 }; extraC.onRayo = (k) => { clima?.rayo(k, camPos); audio?.trueno(k); };
+  const extraCielo = (s) => { extraC.sombraCueva = s; return extraC; };
+  if (clima) clima.avisar = (a) => { if (estado === 'a-pie') hud?.aviso(a.texto, 'clima'); evento('clima', a); };
 
   function update(dtIn, o = {}) {
     if (destruido) return;
@@ -151,7 +154,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     let pend = terreno.update(camPos, cargando ? 34 : enCurso ? Q.presupuesto * 1.5 : Q.presupuesto);
     pend += mapa.update(camPos, cargando ? 14 : 1.5);
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
-    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, { sombraCueva, niebla: clima?.niebla?.(), nubes: clima?.nubes?.(), onRayo: (k) => { clima?.rayo?.(k, camPos); audio?.trueno(k); } });
+    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva));
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
@@ -159,11 +162,12 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (liquido) liquido.update(camPos, cielo);
     if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : 2.2, enCurso ? jugador.sitio : null);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
-    if (clima) clima.update(camPos, pausado ? 0 : dt, ec);
+    if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
+    if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
     if (cuevas) cuevas.update(camPos, dt);
     base.update(pausado ? 0 : dt, camPos, ec);
     if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
-    if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado });
+    if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado, clima: clima?.estado, fauna });
     if (estado === 'cargando' && pend === 0 && faseCarga === 0 && !L) faseCarga = 1;
     else if (estado === 'cargando' && pend === 0) {
       estado = jugador.empezar();
@@ -228,6 +232,8 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     get estado() { return estado; },
     get hora() { return hora; },
     setHora(h) { hora = ((Number(h) % 24) + 24) % 24; },
+    /** Tiempo que hace: uno de `sup.climas` ('calma', 'lluvia', 'tormenta'…) o null para dejarlo a su aire. */
+    setClima(t, ya = false) { clima?.fijar(t, ya); }, get climas() { return clima ? clima.tiempos : ['calma']; }, get clima() { return clima ? clima.estado : null; },
     setVelocidadTiempo(k) { multTiempo = clamp(Number(k) || 1, 0, 600); },
     pausar(v = true) { pausado = !!v; jugador.pausar(pausado); hud?.pausa(pausado); },
     get pausado() { return pausado; },
