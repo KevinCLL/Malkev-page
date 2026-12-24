@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logros de La Malkevnia</title>
+<meta name="claude:search" content="Demo del sistema de logros y misiones de La Malkevnia, una nave espacial en 3D. Un simulador manda los eventos de a bordo y van saltando avisos, medallas, pinturas del casco y temas de color. Tiene tablero holográfico, diario de viaje con semillas, hangar y piloto automático. Tablero de trofeos, colección de insignias, achievements.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07050f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Orbitron:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--void:#07050f;--hull:#151026;--panel:rgba(18,12,36,.72);--panel-denso:rgba(18,12,36,.92);--line:rgba(170,140,255,.28);--line-suave:rgba(170,140,255,.16);--text:#e9e2ff;--muted:#a99cd6;--accent:#b59bff;--accent-suave:rgba(181,155,255,.14);--accent-claro:#c7b4ff;--glow:#7fd6ff;--sombra:0 18px 50px rgba(4,2,12,.55);
+  --f-display:'Orbitron','Exo 2',system-ui,sans-serif;--f-body:'Exo 2',system-ui,sans-serif;--f-mono:'JetBrains Mono',ui-monospace,monospace;--consola:404px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--void);color:var(--text);font:500 15px/1.5 var(--f-body);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0}
+#lienzo{position:fixed;inset:0;background:radial-gradient(circle at 34% 58%,var(--hull),var(--void) 62%)}
+#escena{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;opacity:0;transition:opacity .9s ease}
+.con-escena #escena{opacity:1}
+#plan-b{position:absolute;inset:0 var(--consola) 0 0;display:grid;place-items:center;padding:8vw}#plan-b svg{width:min(720px,100%);height:auto}
+#plan-b[hidden]{display:none}
+
+#proa{position:fixed;left:20px;top:18px;width:min(340px,calc(100vw - 32px));display:grid;gap:10px;z-index:5}
+.placa{padding:14px 16px 15px;border:1px solid var(--line);border-radius:12px;background:var(--panel);backdrop-filter:blur(10px)}
+.placa .nave{font:600 12px/1.3 var(--f-mono);color:var(--muted)}
+h1{font:700 25px/1.12 var(--f-display);letter-spacing:.01em;margin:3px 0 10px;text-wrap:balance}
+.rango{font:700 15px/1.25 var(--f-display);color:var(--glow)}
+.barra{height:4px;border-radius:3px;background:var(--line-suave);overflow:hidden;margin:8px 0}
+.barra i,#avance{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--glow));transform:scaleX(0);transform-origin:left;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.cuenta,.destellos{font-size:13.5px;line-height:1.4;color:var(--muted)}
+#rastreo .lg-rastreo{width:100%;max-width:none}
+/* la vitrina ya enseña el rango y la misión: la ficha se aparta para dejarla ver */
+@media (min-width:900px){#proa{transition:opacity .4s,visibility .4s}.en-vitrina #proa{opacity:0;visibility:hidden}}
+
+#mandos{position:fixed;left:20px;right:calc(var(--consola) + 20px);bottom:18px;z-index:5;display:grid;gap:12px;justify-items:start}
+#botones{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);font:600 13.5px/1.2 var(--f-body);white-space:nowrap;transition:border-color .2s,background .2s}
+.btn:hover{border-color:var(--accent);background:var(--accent-suave)}
+.btn.fuerte{background:var(--accent);border-color:var(--accent);color:var(--void);font-weight:700}
+.btn.fuerte:hover{background:var(--accent-claro)}
+.btn kbd{font:600 11px/1 var(--f-mono);border:1px solid currentColor;border-radius:5px;padding:3px 6px;margin-left:8px;opacity:.75}
+@media (pointer:coarse){.btn kbd{display:none}}
+#muestras{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:4px 8px;border-radius:14px;background:var(--panel);border:1px solid var(--line-suave);backdrop-filter:blur(10px)}
+#muestras>div{display:flex;gap:4px;align-items:center}
+.muestra{position:relative;width:52px;height:40px;padding:3px;border-radius:10px;border:1px solid transparent;background:transparent;display:grid;place-items:center;transition:border-color .2s,background .2s}
+.muestra svg{width:46px;height:auto;display:block}
+.muestra:hover{background:var(--accent-suave)}
+.muestra.puesta{border-color:var(--glow);background:var(--accent-suave)}
+.muestra.cerrada svg{filter:grayscale(1) brightness(.8) contrast(.8);opacity:.5}
+#temas .muestra{width:36px}
+#temas i{width:22px;height:22px;border-radius:50%;background:conic-gradient(from 210deg,var(--a) 0 50%,var(--b) 0 78%,var(--c) 0);border:1px solid rgba(255,255,255,.22)}
+#temas .cerrada i{filter:grayscale(1) brightness(.7);opacity:.6}
+
+#consola{position:fixed;right:0;top:0;bottom:0;width:var(--consola);z-index:4;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--panel-denso);border-left:1px solid var(--line)}
+#consola header{padding:18px 20px 14px;border-bottom:1px solid var(--line-suave);display:grid;gap:12px}
+h2{font:700 17px/1.2 var(--f-display)}
+#consola header p{font-size:14px;color:var(--muted);line-height:1.45;margin-top:4px;text-wrap:pretty}
+.vuelo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#piloto{position:relative;overflow:hidden}
+#avance{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--void);opacity:.55}
+#grupos{overflow-y:auto;padding:4px 20px 18px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#grupos section{padding-top:16px}
+h3{display:flex;align-items:center;gap:8px;font:600 14px/1.2 var(--f-body);color:var(--accent-claro);margin-bottom:9px}
+h3 svg,#registro svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.acciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.accion{text-align:left;min-height:52px;padding:8px 11px 9px;border-radius:10px;border:1px solid var(--line-suave);background:rgba(255,255,255,.025);display:grid;align-content:center;gap:1px;transition:border-color .2s,background .2s}
+.accion:hover{border-color:var(--accent);background:var(--accent-suave)}
+.accion b{font:600 13.5px/1.25 var(--f-body)}
+.accion span{font-size:13px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.accion.va{animation:va .9s ease-out}
+@keyframes va{0%{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow),0 0 22px var(--accent-suave);background:var(--accent-suave)}}
+#consola footer{border-top:1px solid var(--line-suave);padding:12px 20px 14px;display:grid;gap:10px}
+#registro{list-style:none;height:138px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;font:500 12.5px/1.35 var(--f-mono)}
+#registro li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);flex:none}
+#registro b{font-weight:600;color:var(--text)}
+#registro .logro,#registro .mision{display:flex;align-items:center;gap:6px;color:var(--glow);font-family:var(--f-body);font-weight:600;font-size:13.5px}
+#registro .logro span,#registro .mision span{overflow:hidden;text-overflow:ellipsis}
+.pie{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+#cero{border:0;background:none;padding:10px 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);flex:none}
+#cero:hover{color:var(--text)}#cero[data-seguro="1"]{color:#ff9fb4}
+
+@media (min-width:900px) and (max-width:1420px){#muestras{display:grid;gap:2px;justify-items:start}}
+@media (min-width:900px) and (max-width:1180px){#cascos .muestra{width:44px}.muestra svg{width:38px}:root{--consola:340px}#proa{width:290px}}
+@media (min-width:900px) and (max-height:760px){#registro{height:92px}.placa .cuenta{display:none}}
+@media (max-width:899px){
+  body{overflow:auto;overflow-x:clip}html,body{height:auto}
+  :root{--consola:0px}
+  /* la nave se queda arriba mientras se recorre el simulador, y los avisos salen encima de ella */
+  #lienzo{position:sticky;inset:0 auto auto 0;height:40svh;min-height:270px;z-index:6;border-bottom:1px solid var(--line)}
+  html .lg-avisos{top:calc(10px + env(safe-area-inset-top,0px))}
+  #proa,#mandos,#consola{position:static;width:auto}
+  #proa{padding:14px 16px 0}.placa{backdrop-filter:none}h1{font-size:23px}
+  #mandos{padding:14px 16px 0;gap:14px}
+  #muestras{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px;width:calc(100% + 32px);border:0;border-radius:0;background:none;backdrop-filter:none}#muestras>div{flex:none}
+  .muestra{height:44px}#temas .muestra{width:44px}
+  .btn{min-height:44px}
+  #consola{display:block;background:none;border:0;border-top:1px solid var(--line-suave);margin-top:18px}
+  #consola header{padding:18px 16px 14px}#grupos{overflow:visible;padding:0 16px 14px}#consola footer{padding:14px 16px 28px}
+  .accion{min-height:56px}
+}
+@media (max-width:899px) and (max-height:520px){#lienzo{position:relative;height:78svh}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="lienzo"><canvas id="escena" role="img" aria-label="La Malkevnia en su plataforma, con la pintura equipada. Arrastra para girarla."></canvas><div id="plan-b" hidden></div></div>
+<main>
+  <div id="proa">
+    <div class="placa" id="ficha">
+      <p class="nave">La Malkevnia</p>
+      <h1>Logros y misiones</h1>
+      <p class="rango">Capitán en prácticas</p>
+      <div class="barra"><i></i></div>
+      <p class="cuenta"></p>
+      <p class="destellos"></p>
+    </div>
+    <div id="rastreo"></div>
+  </div>
+  <div id="mandos">
+    <div id="muestras"><div id="cascos" role="group" aria-label="Pinturas del casco"></div><div id="temas" role="group" aria-label="Temas del HUD"></div></div>
+    <div id="botones">
+      <button type="button" class="btn fuerte" id="abrir">Abrir el tablero<kbd>L</kbd></button>
+      <button type="button" class="btn" id="diario">Diario</button>
+      <button type="button" class="btn" id="hangar">Hangar</button>
+      <button type="button" class="btn" id="vista" aria-pressed="false">Ver la vitrina</button>
+      <button type="button" class="btn" id="sonido" aria-pressed="true">Sonido: sí</button>
+    </div>
+  </div>
+  <section id="consola" aria-labelledby="t-sim">
+    <header>
+      <div><h2 id="t-sim">Simulador de a bordo</h2><p>Cada botón manda el mismo evento que mandaría la nave. El piloto hace la travesía por ti y estrena lo que consigue.</p></div>
+      <div class="vuelo"><button type="button" class="btn fuerte" id="piloto" aria-pressed="false"><span>Poner el piloto</span><i id="avance"></i></button><button type="button" class="btn" id="todo">Completarlo todo</button></div>
+    </header>
+    <div id="grupos" tabindex="-1"></div>
+    <footer>
+      <ul id="registro" aria-label="Últimos eventos"></ul>
+      <div class="pie"><span>Semillas y marcas de muestra.</span><button type="button" id="cero">Empezar de cero</button></div>
+    </footer>
+  </section>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

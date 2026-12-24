@@ -16,7 +16,7 @@ Logros, misiones por pasos, diario de navegación con semillas, pinturas del cas
 | `pintura.js` | Las diez pinturas del casco (SVG, textura y repintado de una nave 3D ya montada) |
 | `maqueta.js` | Maqueta 3D de La Malkevnia, unos 12.000 triángulos |
 | `vitrina.js` | Vitrina de pared: una medalla por logro, rango, misión en curso y maqueta |
-| `index.html` | Demo con simulador de eventos (no entra en la build) |
+| `index.html`, `demo.js`, `demo-escena.js` | Demo con simulador de eventos y hangar 3D (no entran en la build) |
 
 ## En la nave
 
@@ -47,7 +47,8 @@ import { createLogros } from './logros.js';
 import { contenido } from './logros-malkevnia.js';
 
 const logros = createLogros({ ...contenido(), aplicarHud: true });   // sin `modulos`: todo el contenido
-const tablero = logros.board(document.body, { tecla: 'KeyL' });
+const tablero = logros.board(document.body, { tecla: 'KeyL' });   // `tecla` es la que se enseña y la que cierra
+addEventListener('keydown', (e) => { if (e.code === 'KeyL' && !tablero.isOpen) tablero.open(); });
 logros.tracker(document.querySelector('#hud'), { onClick: () => tablero.open('misiones') });
 
 logros.onUnlock((logro) => console.log(logro.nombre, logro.recompensas));

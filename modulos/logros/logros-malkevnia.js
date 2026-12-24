@@ -12,15 +12,16 @@ import { mezclar } from './pintura.js';
 
 /* ── lugares ── */
 export const SALAS = ['puente', 'bitacora', 'juegos', 'recreativa', 'proyeccion', 'biblioteca', 'ordenador', 'maquinas', 'camarote', 'esclusa', 'pasillo'];
-/** Los siete mundos con nombre: id canónico, id en la ruta del universo y tono del orbe en el diario. */
+/** Los siete mundos con museo y, al lado, la parada de la ruta del universo que les toca (a veces es otro cuerpo del mismo
+ *  sistema: Verdalia es luna de Verdanza). `tono` es el color del orbe en el diario. */
 export const MUNDOS = [
   { id: 'thalassa', nombre: 'Thalassa', universo: 'thalassa', tono: 205 },
-  { id: 'verdanza', nombre: 'Verdanza', universo: 'verdalia', tono: 128 },
-  { id: 'carmesi', nombre: 'Carmesí', universo: 'brasa', tono: 14 },
+  { id: 'verdanza', nombre: 'Verdanza', universo: 'verdalia', parada: 'Verdalia', tono: 128 },
+  { id: 'carmesi', nombre: 'Carmesí', universo: 'brasa', parada: 'Brasa Menor', tono: 14 },
   { id: 'gelida', nombre: 'Gélida', universo: 'gelida', tono: 195 },
-  { id: 'nix-aurea', nombre: 'Nix Áurea', universo: 'opalia', tono: 300 },
+  { id: 'nix-aurea', nombre: 'Nix Áurea', universo: 'opalia', parada: 'Opalia', tono: 300 },
   { id: 'izaro', nombre: 'Izaro', universo: 'izaro', tono: 36, anillos: true },
-  { id: 'lumen', nombre: 'Lumen', universo: 'abismo', tono: 265 },
+  { id: 'lumen', nombre: 'Lumen', universo: 'abismo', parada: 'El Abismo', tono: 265 },
 ];
 /** Órdenes que salen en la ayuda de MALK-OS, y las que no. */
 export const ORDENES = ['ayuda', 'salas', 'ir', 'donde', 'buscar', 'juegos', 'sugerir', 'bitacora', 'leer', 'abrir', 'estado', 'rumbo', 'fecha', 'tripulacion', 'tirar', 'tema', 'historial', 'limpiar', 'reiniciar', 'eco', 'acerca'];
@@ -263,7 +264,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   const rangos = RANGOS.map((r) => ({ ...r, min: Math.round((r.min * k) / 10) * 10 }));
 
   const info = {};
-  for (const m of mundos) for (const id of new Set([m.id, m.universo, m.vuelo].filter(Boolean))) info[id] ??= { nombre: m.nombre, tono: m.tono ?? null, anillos: !!m.anillos };
+  for (const k of ['id', 'universo', 'vuelo']) for (const m of mundos) if (m[k]) info[m[k]] ??= { nombre: (k === 'universo' && m.parada) || m.nombre, tono: m.tono ?? null, anillos: !!m.anillos };
 
   return {
     logros, misiones, desbloqueables, categorias: CATEGORIAS, rangos, planetas: info,

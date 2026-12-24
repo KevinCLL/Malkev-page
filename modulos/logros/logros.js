@@ -846,7 +846,7 @@ export function createLogros(opciones = {}) {
       const e = a.entrada; const det = [tipoNombre(e.tipo), e.semilla != null ? `${T('diario.semilla').toLowerCase()} ${e.semilla}` : ''].filter(Boolean).join(' · ');
       return { tipo: 'diario', icono: e.clase === 'sistema' ? 'estrella' : e.semilla != null && !e.id ? 'semilla' : 'planeta', color: `hsl(${tono(e)} 80% 72%)`, eyebrow: T('aviso.diario'), titulo: T('aviso.diario.titulo', { nombre: e.nombre }), texto: det, abrir: () => tableroActivo?.ask('diario', e.k) };
     }
-    if (a.tipo === 'varios') { const n = a.items.length; if (!n) return null; return { tipo: 'varios', icono: 'trofeo', eyebrow: T('aviso.varios'), titulo: Tn('nuevos', n), texto: a.items.slice(0, 4).map((x) => x.item.nombre).join(' · ') + (n > 4 ? '…' : ''), abrir: () => tableroActivo?.ask('logros') }; }
+    if (a.tipo === 'varios' && a.items) { const n = a.items.length; if (!n) return null; return { tipo: 'varios', icono: 'trofeo', eyebrow: T('aviso.varios'), titulo: Tn('nuevos', n), texto: a.items.slice(0, 4).map((x) => x.item.nombre).join(' · ') + (n > 4 ? '…' : ''), abrir: () => tableroActivo?.ask('logros') }; }
     if (a.titulo) return { tipo: a.tipo || 'info', icono: a.icono || 'chispa', color: a.color, eyebrow: a.eyebrow || '', titulo: a.titulo, texto: a.texto || '', extra: a.extra || '', ms: a.ms, abrir: a.abrir };
     return null;
   }
