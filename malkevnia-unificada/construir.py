@@ -66,47 +66,14 @@ PARCHES = [
      "neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);\n"
      "    const tabla = new THREE.Mesh(new THREE.BoxGeometry(0.024, 1.1, 3.72), new THREE.MeshStandardMaterial({ color: 0x140a26, roughness: 0.55, metalness: 0.3 })); tabla.position.set(-W + 0.013, 2.43, -0.3); grupo.add(tabla); disponer.push(tabla.geometry, tabla.material);",
      'las luces y la rejilla de la pared se veían a través del cartel de neón: lleva un panel oscuro detrás'),
-    # La luz rebotada y las fotos de los reflejos se hacían dos veces antes de embarcar: al montar la iluminación, con la nave a
-    # medias, y otra vez con todo puesto (arranque.js). Las de la primera vuelta se quedaban además en la cola, sin dueño.
-    ('modulos/iluminacion/montaje.js', "sala: salaActual(), hornear: true,", "sala: salaActual(), hornear: false,",
-     'la luz se hornea una sola vez, con la nave completa'),
-    ('modulos/iluminacion/reflejos.js', "    sondas = [];\n    for (const s of plano.salas) {", "    sondas = []; cola = []; enCurso = null; cara = 0;\n    for (const s of plano.salas) {",
-     'al repartir de nuevo se olvidan las fotos pedidas antes'),
-    ('modulos/iluminacion/reflejos.js', "enCurso = null; U.uReflPar.value.z = 1; }", "enCurso = null; U.uReflPar.value.z = 1; break; }",
-     'cada foto se dibuja con lo que se ve desde ella, así que no se mezclan dos en un fotograma'),
-    ('modulos/iluminacion/reflejos.js', "get pendientes() { return cola.length + (enCurso ? 1 : 0); },", "get pendientes() { return cola.length + (enCurso ? 1 : 0); }, get siguiente() { return enCurso || cola[0] || null; },",
-     'para saber desde dónde es la próxima'),
-    ('modulos/iluminacion/motor.js', "if (reflejos.pendientes) { o.mostrarTodo?.(true); try {", "if (reflejos.pendientes) { const q = reflejos.siguiente; o.mostrarTodo?.(true, q && [q.x + plano.origen[0], q.z + plano.origen[2]]); try {",
-     'y dibujar solo su sala, no la nave entera seis veces'),
-    ('modulos/iluminacion/montaje.js', "mostrarTodo: si => { if (si) M.visibilidad?.pausar?.(); else M.visibilidad?.reanudar?.(); },",
-     "mostrarTodo: (si, p) => { const v = M.visibilidad; if (!v) return; if (si) p ? v.fotografiar(...p) : v.pausar(); else v.fotografiando ? v.fotografiar() : v.reanudar(); },",
-     'lo decide la visibilidad por salas'),
-    # Con el telón echado no hay nada que esperar: los sombreadores se piden según llegan los módulos (unificada/adelanto.js).
-    ('modulos/iluminacion/montaje.js', "await Promise.race([p.preparar(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});", "if (!M.adelanto) await Promise.race([p.preparar(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});",
-     'la iluminación no espera a la tarjeta al montarse: la nave se prepara toda a la vez'),
-    ('modulos/iluminacion/montaje.js', "get activa() { return !!montada; }, materiales,", "get activa() { return !!montada; }, materiales,\n    /** Viste lo que se acabe de montar. */\n    revisar() { if (montada) { montada.traje.revisar(); montada.pipeline.motor.escanear(); } },",
-     'y viste lo recién montado cuando se lo piden'),
-    # Sombreadores que no cuelgan de ninguna pieza de la escena: se enseñan para poder pedirlos a la vez que los demás.
-    ('modulos/iluminacion/sondas.js', "    pasar, estructura: est,", "    pasar, estructura: est, internos: [mRad, mInt],", 'los del rebote de la luz'),
-    ('modulos/iluminacion/reflejos.js', "    repartir, pedir, avanzar, espejo,", "    repartir, pedir, avanzar, espejo, internos: [mPre],", 'el del filtro de los reflejos'),
-    ('universo-3d/universo.js', "  let asked = !!renderer;\n  nebula.onBeforeRender = (r) => {",
-     "  let asked = !!renderer;\n  nebula.userData.hornear = (r, ya) => { if (ya && asked) return; asked ||= !!ya; bake(r); };\n  nebula.onBeforeRender = (r) => {",
-     'y el de la nebulosa del cielo, que se calcula una vez y se tira'),
-    # Las texturas de la obra (chapa, pintura, suelo…) se generan fuera del hilo principal, pero de una en una: en «ultra» son catorce
-    # segundos, y si la nave embarca antes llegan ya a bordo, cada una con su tirón y con las paredes lisas mientras tanto. Entre varios.
-    ('modulos/iluminacion/texturas.js', "let worker = null, workerFallo = false, siguienteId = 1;",
-     "let worker = null, workerFallo = false, siguienteId = 1;\nconst corro = [], CUANTOS = Math.max(1, Math.min(6, (globalThis.navigator?.hardwareConcurrency || 4) - 2));", 'varias a la vez, según los núcleos'),
-    ('modulos/iluminacion/texturas.js', "  if (worker || workerFallo) return worker;", "  if (workerFallo) return null;\n  if (corro.length >= CUANTOS) return corro.reduce((a, b) => (b.carga < a.carga ? b : a));", 'a quien menos tenga por delante'),
-    ('modulos/iluminacion/texturas.js', "pendientes.delete(e.data.id); e.data.error ?", "pendientes.delete(e.data.id); pz.libre(); if (!pendientes.size) setTimeout(() => { if (!pendientes.size) cerrarWorker(); }, 5000); e.data.error ?", 'y al acabar se despiden'),
-    ('modulos/iluminacion/texturas.js', "try { worker.terminate(); } catch (_) {} worker = null; };\n  } catch (_) {", "for (const w of corro.splice(0)) w.terminate(); worker = null; };\n    worker.carga = 0; corro.push(worker);\n  } catch (_) {", 'si uno falla, se hace aquí'),
-    ('modulos/iluminacion/texturas.js', "    pendientes.set(id, { si, no, reintentar: local });", "    w.carga += W * H; pendientes.set(id, { si, no, reintentar: local, libre() { w.carga -= W * H; } });", 'lo que le queda a cada uno'),
-    ('modulos/iluminacion/texturas.js', "  if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }", "  for (const w of corro.splice(0)) { try { w.terminate(); } catch (_) {} }\n  worker = null;", 'y se cierran todos'),
+    # La nebulosa del cielo se calcula con un sombreador que no cuelga de ninguna pieza: se enseña para poder pedirlo con los demás.
+    ('universo-3d/universo.js', "  let asked = !!renderer || manual;\n  nebula.onBeforeRender = (r) => {",
+     "  let asked = !!renderer || manual;\n  nebula.userData.hornear = (r, ya) => { if (ya && asked) return; asked ||= !!ya; bake(r); };\n  nebula.onBeforeRender = (r) => {",
+     'la nebulosa del cielo se calcula cuando su sombreador está listo, y una sola vez'),
     # Medir un texto a cada medio píxel de tamaño costaba un segundo entero con 300 libros: la anchura es proporcional al tamaño.
     ('modulos/libreria-3d/libreria-3d.js', "const medir = (s, size) => { ctx.font = `${peso} ${size}px ${fam}`; return ctx.measureText(s).width; };",
      "const anchos = new Map(), medir = (s, size) => { let a = anchos.get(s); if (a === undefined) { ctx.font = `${peso} 64px ${fam}`; anchos.set(s, a = ctx.measureText(s).width / 64); } return a * size; };",
      'cada título se mide una vez y no una por tamaño'),
-    ('modulos/iluminacion/nave.js', "materiales.cristal({ tipo: 'ventana' })", "materiales.cristal({ tipo: 'ventana', roughness: .22 })",
-     'el reflejo de la sala en los ventanales salía como una lluvia de rombos blancos (los píxeles de la foto): ahora es un brillo suave'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
      'dentro de la web el catálogo cambia y ese total era fijo'),
     # Los carteles del cine: a cada película se le pintaba un cartel inventado mientras llegaba el suyo (medio segundo en la primera visita).
@@ -128,6 +95,10 @@ PARCHES = [
   const exit = async () => {
     await window.MALKEVNIA_FUNDIDO.aNegro();""",
      'lo mismo'),
+    ('index.html', "try { mod = await import('./universo-3d/universo.js'); }", "try { mod = await import('./universo-3d/universo.js'); mod.preload?.(); }",
+     'la nave pequeña y los siete mundos viajan durante el fundido (lo pide el hilo del universo)'),
+    ('index.html', "onExit: exit, intro: false });", "onExit: exit, intro: false, first: planetId || undefined });",
+     'y se prepara primero el mundo al que se va'),
     ('index.html', "await uni.ready; emit('modeready', { mode: 'universo'",
      "await uni.ready; await luz.negro; wrap.style.opacity = ''; emit('modeready', { mode: 'universo'",
      'lo mismo'),
@@ -329,6 +300,7 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
     ext = (dist / 'unificada' / 'extensiones.js').read_text(encoding='utf-8')
     entradas = [os.path.normpath(os.path.join('unificada', e)) for ln in ext.splitlines() if not ln.strip().startswith('//') for e in re.findall(r"entrada:\s*'([^']+)'", ln)]
     seguir(entradas, True)
+    seguir(['unificada/horno/luz.js'], True)          # la luz rebotada y las fotos de los reflejos, ya hechas
     lineas = ''.join(f'<link rel="modulepreload" href="{r}"{" fetchpriority=" + chr(34) + "low" + chr(34) if baja else ""}>\n' for r, baja in orden)
     html = html[:m.end()] + '\n<!-- módulos del arranque, pedidos de golpe (construir.py) -->\n' + lineas.rstrip('\n') + html[m.end():]
     idx.write_text(html, encoding='utf-8')

@@ -49,6 +49,8 @@ export function crearHorno() {
       return { luz, somb };
     },
     guardar(modulo, geos) { if (anotando) notas.set(modulo, cerrar(geos)); else cajas.set(modulo, []); },    // ya no hace falta: se suelta la memoria
+    /** Lo que un módulo guarda entero en un fichero suyo (unificada/horno/<nombre>.js), o null si no está. */
+    entero: nombre => (anotando ? null : import(new URL(`./horno/${nombre}.js`, import.meta.url).href).then(m => m.default, () => null)),
     nota: modulo => notas.get(modulo), piezas: cuenta,
   };
 }

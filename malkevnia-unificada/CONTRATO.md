@@ -72,7 +72,10 @@ De la capa unificada (todo opcional: compruébalo con `?.`):
 | `M.muebles` | Los muebles que pone la capa en juegos, biblioteca, ordenador, bitácora y puente (`retoques.js`). Si tu módulo trae el suyo, quítalos de ahí en vez de taparlos. |
 | `M.preparada` | Promesa: cuando se cumple, los shaders y las texturas de todas las salas ya están en la tarjeta gráfica. Lo que montes antes de que terminen las extensiones entra en esa preparación, aunque esté con `visible = false`; lo que crees después dará un tirón la primera vez que se vea. |
 | `M.pausa.abrir()` | Abre el menú de pausa (en móvil lo abre el botón de arriba a la derecha). |
-| `M.modos.actual`, `M.modos.id`, `M.modos.entrar(id, opciones) → Promise`, `M.modos.instancia` | Modos a pantalla completa (sección 5). `instancia` es lo que devolvió el `crear` del modo activo (o la instancia del universo / vuelo cuando la nave la expone). |
+| `M.modos.actual`, `M.modos.id`, `M.modos.entrar(id, opciones) → Promise`, `M.modos.salir()`, `M.modos.instancia` | Modos a pantalla completa (sección 5). `salir` solo existe mientras hay uno abierto con `entrar`. `instancia` es lo que devolvió el `crear` del modo activo (o la instancia del universo / vuelo cuando la nave la expone). |
+| `M.ensayar({ renderer, scene \| superficie, update(dt) }) → Promise` | Para un modo con dibujante propio: compila todo a la vez, dibuja una vez también lo que la cámara aún no mira y espera a la tarjeta. Llámalo detrás del fundido, antes de `start()` (`ensayo.js`). |
+| `M.ir(enlace) → Promise` | Va a un sitio esté como esté la nave: `'sala=juegos'`, `'modo=universo&planeta=izaro'`, `'museo=thalassa'`, `'plano'`. Sale del viaje abierto y cierra lo que haya encima; antes de embarcar cambia el destino del botón. La usa la web para no recargar la nave. |
+| `M.dormir(si)` | La nave deja de pedir fotogramas y de sonar, con `document.hidden` en `true`: para tu módulo es lo mismo que cambiar de pestaña. |
 | `M.modal` | Solo lectura: `true` si hay algo encima de la nave (modo a pantalla completa, panel, pausa, pantalla de inicio, lector de la bitácora, Kallax, librería, butaca, plano ampliado o cualquier `[aria-modal="true"]` visible). Para no abrir lo tuyo encima. |
 | `M.captures` (alias `M.capturas`) | Capturas de teclado de la nave: `M.captures.push(e => …)`; la primera que devuelve `true` se queda la tecla. |
 | `M.i18n.t(clave, porDefecto, vars)` | Devuelve el texto por defecto con sus `{variables}` puestas. Se conserva por los módulos que ya lo usan. |
@@ -137,6 +140,9 @@ await M.modos.entrar('paseo', {
 });   // se resuelve cuando el capitán vuelve a la nave (Esc, «⟵ Volver a la nave» o tu salir())
 ```
 
+Tu `crear` empieza en cuanto la nave se está apagando, no cuando ya está en negro, y lo tuyo no se ve hasta que lo está. Si el capitán
+se arrepiente mientras cargas, se llama a tu `stop()` y tu `dispose()` en cuanto `crear` termina.
+
 La capa hace el fundido, para el render de la nave, suelta el ratón, cambia el audio, pone el botón y Esc,
 emite `mode` (a través de la nave) y `modeready`, y al salir libera tu modo y devuelve al capitán a su sala.
 
@@ -186,8 +192,9 @@ la capa unificada la usa en lugar de la suya.
 - **`userData` con texturas.** `Material.clone()` pasa `userData` por JSON, y una textura se serializa entera.
 - **Escribir en la consola del ordenador** cuenta como modal (`M.modal`): las letras son suyas, no atajos.
 - **Letras en un canvas.** Espera a `document.fonts.load('600 20px "Exo 2"')` antes de pintar, o saldrán con la letra del sistema.
-- **El primer fotograma de un modo.** Pide los shaders de golpe (`renderer.compile`) y espera a que `renderer.info.programs` estén todos
-  `isReady()` antes de dibujar: si no, la página se congela hasta que acaba el último. Hazlo con el fundido delante.
+- **El primer fotograma de un modo.** Pide los sombreadores de golpe (`renderer.compile`), con el destino en el que vas a pintar puesto antes
+  (`setRenderTarget(composer.readBuffer)`), y no dibujes con ninguno hasta que todos digan `isReady()`: el primero que se usa para la página
+  hasta que la tarjeta vacía la cola entera. Hazlo con el fundido delante, o deja que lo haga `M.ensayar`.
 - **Windows (Direct3D) despliega los bucles cortos.** `for (int k = 0; k < 3; k++)` alrededor de una función larga la compila tres veces: un
   horno de texturas tardaba un minuto. Con `uniform int uCero;` sin darle valor y `for (int k = uCero; k < 3; k++)` no puede.
 - **Medir la tarjeta gráfica engaña.** Si va sobrada baja de velocidad y tarda lo mismo haciendo menos. No elijas calidad por los ms: usa
