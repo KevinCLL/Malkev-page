@@ -6,7 +6,7 @@ import { materiales } from './materiales.js';
 import { mediaTextura } from './sondas.js';
 import { quitarParche, tieneParche } from './parches.js';
 
-export const SOL_NAVE = { dir: new THREE.Vector3(0.85, 0.22, 0.48), color: 0xffe9d2, intensidad: 5.5 };
+export const SOL_NAVE = { dir: new THREE.Vector3(0.85, 0.22, 0.48), color: 0xffe9d2, intensidad: 4.4 };
 // qué receta le toca a cada material compartido de la nave (M.materiales)
 const VESTUARIO = { wall: 'pared', floor: 'suelo', ceil: 'techo', metal: 'cepillado', dark: 'pintura', fabric: 'terciopelo', wood: 'lacado', kallax: 'laminado' };
 const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
@@ -52,7 +52,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitar(m)); return; }
     if (!m.isMeshStandardMaterial || obra.has(m) || m.userData.ilumTipo || m.userData.ilumIgnorar || m.userData.ilumCristal || Object.values(mats).includes(m)) return;
     const antes = { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness };
-    const conMapa = m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.vertexColors;
+    const conMapa = m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.vertexColors || m.roughness < .15;
     if (!m.map && !m.transparent) { const l = luma(m.color); if (l < .03) m.color.lerp(new THREE.Color(.034, .028, .055), Math.min(1, (.03 - l) / .03 * .8)); }
     if (!conMapa && !m.transparent && !m.isMeshPhysicalMaterial) {
       if (m.metalness >= .45) materiales.texturizar(m, 'cepillado', { normal: .7 });
@@ -63,9 +63,25 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   }
   function quitar(m) { quitarParche(m, 'mapeo'); delete m.userData.ilumTipo; delete m.userData.ilumOpc; }
 
+  // superficies que en la nave son un color plano y piden más: huecos de puerta, consolas del puente y visores
+  const luminosos = [], porClave = new Map(), S = M.tile || 1.5;
+  function encender(o) {
+    const m = o.material, g = o.geometry?.parameters; if (!g || !m.isMeshBasicMaterial || m.map || m.transparent || vistos.has(o)) return; vistos.add(o);
+    const cerca = (a, b, e = .03) => Math.abs(a - b) < e; let nuevo = null;
+    const de = (clave, hacer, hdr, sdr) => { let q = porClave.get(clave); if (!q) { q = hacer(); porClave.set(clave, q); if (hdr) luminosos.push({ m: q, hdr, sdr }); } return q; };
+    if (o.geometry.type === 'BoxGeometry') {
+      const eje = cerca(g.width, S + .02, .015) ? 'x' : cerca(g.depth, S + .02, .015) ? 'z' : null, fino = eje === 'x' ? g.depth : g.width;
+      if (eje && (cerca(fino, .06, .01) && g.height > 2 || cerca(g.height, .06, .01) && fino >= S * .9)) nuevo = de(`marco|${eje}|${m.color.getHexString()}`, () => materiales.marcoLuz({ color: m.color, eje, fondo: S + .02 }), 3.2, 1.5);
+    } else if (o.geometry.type === 'PlaneGeometry' && cerca(g.width, 1.7) && cerca(g.height, .45)) {
+      nuevo = de('inst|' + o.id, () => materiales.instrumentos({ color: m.color, proporcion: g.width / g.height, semilla: (o.id * .37) % 1 }), 3.4, 1.7);
+    } else if (o.geometry.type === 'SphereGeometry' && cerca(g.radius, .14, .01) && cerca(o.scale.y, .72, .02)) nuevo = de('visor', () => materiales.visor());
+    if (nuevo) { o.material = nuevo; deshacer.push(() => { o.material = m; }); }
+  }
+
   function revisar() {
     scene.traverse(o => {
       if (!o.isMesh) return;
+      encender(o);
       if (o.material === mats.glass) { o.material = vidrio; o.renderOrder = o.renderOrder || 2; deshacer.push(() => { o.material = mats.glass; }); }
       if (o.material === mats.floor && !suelos.includes(o)) suelos.push(o);
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) detallar(m);
@@ -79,7 +95,8 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     sinRebote: o => obra.has(o.material),
     /** Albedos de la obra para el rebote de luz. */
     estructura() {
-      const a = m => { const f = 1 - .75 * m.metalness; return [m.color.r * f, m.color.g * f, m.color.b * f]; };
+      // algo menos saturados que lo que se ve: con varios rebotes el violeta se multiplicaría por sí mismo y todo acabaría azul
+      const a = m => { const f = 1 - .75 * m.metalness, l = luma(m.color), q = k => (k + (l - k) * .4) * f; return [q(m.color.r), q(m.color.g), q(m.color.b)]; };
       const w = mats.wall, k = 12 * .012 * w.emissiveIntensity;       // la franja ocupa 18 mm de los 25 cm de su vóxel
       return { muro: a(w), suelo: a(mats.floor), techo: a(mats.ceil), franja: { y0: .7, y1: .88, color: [.42 * k, .31 * k, .85 * k] } };
     },
@@ -87,11 +104,12 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     actualizar(hdr) {
       for (const p of paneles) {
         const l = p.e.luz, r = Math.max(0, l.intensity / p.base) * (l.visible ? 1 : 0);
-        p.m.emissive.copy(col.copy(l.color)); p.m.emissiveIntensity = (hdr ? 5.5 : 2.2) * r;
+        p.m.emissive.copy(col.copy(l.color)); p.m.emissiveIntensity = (hdr ? 3.8 : 2) * r;
       }
+      for (const q of luminosos) q.m.emissiveIntensity = hdr ? q.hdr : q.sdr;
     },
     revisar,
-    deshacer() { for (const f of deshacer.splice(0).reverse()) { try { f(); } catch (e) { console.warn('[iluminación] deshacer', e); } } vidrio.dispose(); },
+    deshacer() { for (const f of deshacer.splice(0).reverse()) { try { f(); } catch (e) { console.warn('[iluminación] deshacer', e); } } for (const q of porClave.values()) q.dispose(); vidrio.dispose(); },
   };
 }
 export { mediaTextura };

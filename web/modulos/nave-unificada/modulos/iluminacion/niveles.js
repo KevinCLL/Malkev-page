@@ -34,6 +34,7 @@ export const nombreNivel = t => NIVELES[nivel(t)];
  *  sondasReflejo  fotos de cada sala para los reflejos; carasPorFrame = ritmo al hacerlas
  *  reflejoPlano   escala del reflejo del suelo (0 = sólo fotos)
  *  ao             oclusión ambiental GTAO; gbuffer = resolución de la profundidad previa
+ *  bordes         alisado final de los filos brillantes (FXAA sobre la imagen terminada)
  *  volumetricos   'no' | 'simple' (halos analíticos) | 'completo' (haces con visibilidad y sombra); pasosVolumen
  */
 export const RASGOS = [
@@ -52,13 +53,13 @@ export const RASGOS = [
   { // 2 · alto
     hdr: true, bloom: true, ao: true, ssr: false, reflejoPlano: 0.5, sondasReflejo: true, carasPorFrame: 1,
     sombras: true, lucesSombra: 2, tamSombra: 1024, muestrasSombra: 14, sombraSol: [2048, 768],
-    volumetricos: 'completo', pasosVolumen: 20, resTextura: 1024, grano: true, aberracion: false, gbuffer: 0.5, msaa: 4,
+    volumetricos: 'completo', pasosVolumen: 20, resTextura: 1024, grano: true, aberracion: false, bordes: true, gbuffer: 0.5, msaa: 4,
     brilloHDR: 2.2, msHorneado: 4,
   },
   { // 3 · ultra
     hdr: true, bloom: true, ao: true, ssr: true, reflejoPlano: 0.75, sondasReflejo: true, carasPorFrame: 2,
     sombras: true, lucesSombra: 4, tamSombra: 1536, muestrasSombra: 22, sombraSol: [4096, 1536],
-    volumetricos: 'completo', pasosVolumen: 36, resTextura: 2048, grano: true, aberracion: true, gbuffer: 0.5, msaa: 4,
+    volumetricos: 'completo', pasosVolumen: 36, resTextura: 2048, grano: true, aberracion: true, bordes: true, gbuffer: 0.5, msaa: 4,
     brilloHDR: 2.2, msHorneado: 5,
   },
 ];

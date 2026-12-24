@@ -3,7 +3,7 @@
 // 2) «Ponerse el traje» o la compuerta abren el modo a pantalla completa 'paseo' (M.modos.entrar si existe; si no, a mano).
 // 3) Al volver, el capitán sigue en la esclusa.
 import * as THREE from 'three';
-import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido } from './paseo-espacial.js';
+import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido, densidad } from './paseo-espacial.js';
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
@@ -15,12 +15,11 @@ export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_P
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
   if (propio) container.appendChild(c);
   const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: q === 'baja', powerPreference: 'high-performance' });   // en media y alta el suavizado va en el postproceso
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'alta' ? 1.5 : q === 'media' ? 1.25 : 1));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 6000);
   const ajustar = () => {
     const w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setPixelRatio(densidad(q, w, h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   ajustar();
   // audio compartido de la nave: acepta { context, destination } o la API M.audio (context(), bus())

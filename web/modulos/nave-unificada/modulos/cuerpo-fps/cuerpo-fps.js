@@ -907,6 +907,7 @@ const LISTO = {
 // palma izquierda hacia arriba, bajo un objeto que flota; la posición la pone presentar() en cada fotograma
 const OFRECER_DEDOS = V(0.2, 0.06, -1).normalize();
 const CODO_VOLANTE = V(0.31, -0.44, -0.12);           // dónde queda el codo derecho al sujetar una rueda (espacio de la cámara)
+const CODO_PALMA = V(-0.25, -0.47, -0.2);             // y el izquierdo con la palma en alto, a la altura de los ojos
 const OFRECER_I = espejo(P(0, 0, 0, [-0.2, 0.06, -1], [0.16, 1, 0.24], 'ofrecer', 0));
 // el reloj se mira con la izquierda: antebrazo cruzado, esfera hacia los ojos
 const RELOJ_I = (() => { const p = new Pose(); p.p.set(0.004, -0.148, -0.330); orientar(_v3.set(0.93, 0.08, -0.36), _v4.set(0.05, -0.5, -0.86), p.q); p.c.set(FORMAS.reloj); p.flex = 0.05; return p; })();
@@ -1489,10 +1490,10 @@ export async function crearEspejo(opts = {}) {
 export function gestoPara(etiqueta = '') {
   const t = String(etiqueta || '').toLowerCase();
   if (!t || /^apunta/.test(t)) return null;
-  if (/sentar|levantar|butaca|tumbar|litera|dormir|descansar/.test(t)) return null;
+  if (/sentar|levantar|butaca|tumbar|litera|dormir|descansar|^(mirar|asomarse)\b/.test(t)) return null;
   if (/acariciar/.test(t)) return 'acariciar';
   if (/saludar|hola|hablar|despertar|charlar/.test(t)) return 'saludar';
-  if (/puerta|escotilla|esclusa|compuerta/.test(t)) return 'puerta';
+  if (/puerta|escotilla|esclusa|compuerta|armario|\bmanta\b/.test(t)) return 'puerta';
   if (/\bgirar\b|v[aá]lvula|volante|\bjunta\b|tuerca/.test(t)) return 'girar';
   if (/mandos|consola|terminal|pulsar|bot[oó]n|panel|pantalla|mesa|escanear|rumbo|acceder|reactor|palanca/.test(t)) return 'pulsar';
   if (/\b(coger|sacar|recoger|tomar|agarrar)\b|\bcaja\b|\blibro\b|\bmanga\b/.test(t)) return 'coger';
@@ -1789,9 +1790,11 @@ export function init(camera, scene, opts = {}) {
         br.ante.quaternion.premultiply(_q3.setFromUnitVectors(D0, D1));
         br.mano.quaternion.copy(_q3.copy(br.ante.quaternion).invert()).multiply(pose.q);
       }
-      if (i === 0 && wp > 1e-3) {      // al volante, el antebrazo sale siempre del mismo codo
-        const D0 = _v1.set(0, 0, 1).applyQuaternion(br.ante.quaternion), D1 = _v2.copy(CODO_VOLANTE).sub(br.ante.position).normalize();
-        br.ante.quaternion.premultiply(_q3.setFromUnitVectors(D0, D1).slerp(_q1.identity(), 1 - wp));
+      // al volante, el antebrazo sale siempre del mismo codo; con la palma, solo cuando sube y si no pasaría por delante de los ojos
+      const wc = i === 0 ? wp : wp * smooth(clamp((br.ante.position.y + 0.18) / 0.15, 0, 1));
+      if (wc > 1e-3) {
+        const D0 = _v1.set(0, 0, 1).applyQuaternion(br.ante.quaternion), D1 = _v2.copy(i === 0 ? CODO_VOLANTE : CODO_PALMA).sub(br.ante.position).normalize();
+        br.ante.quaternion.premultiply(_q3.setFromUnitVectors(D0, D1).slerp(_q1.identity(), 1 - wc));
         br.mano.quaternion.copy(_q3.copy(br.ante.quaternion).invert()).multiply(pose.q);
       }
       aplicarDedos(br, pose.c);

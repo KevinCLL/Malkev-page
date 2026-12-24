@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T07:08:15",
+ "construida": "2026-12-24T07:40:15",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -19,11 +19,11 @@
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-24T04:29:13"
+   "modificado": "2026-12-24T07:20:44"
   },
   "civilizaciones": {
    "ficheros": 2,
-   "modificado": "2026-11-06T21:20:05"
+   "modificado": "2026-12-24T07:22:53"
   },
   "controles-moviles": {
    "ficheros": 1,
@@ -31,7 +31,7 @@
   },
   "cuerpo-fps": {
    "ficheros": 3,
-   "modificado": "2026-12-24T04:34:17"
+   "modificado": "2026-12-24T07:15:06"
   },
   "fenomenos": {
    "ficheros": 19,
@@ -39,11 +39,11 @@
   },
   "iluminacion": {
    "ficheros": 17,
-   "modificado": "2026-12-24T03:46:43"
+   "modificado": "2026-12-24T07:26:13"
   },
   "intro": {
    "ficheros": 6,
-   "modificado": "2026-12-24T04:26:36"
+   "modificado": "2026-12-24T07:08:59"
   },
   "kallax-3d": {
    "ficheros": 2,
@@ -53,6 +53,10 @@
    "ficheros": 23,
    "modificado": "2026-12-23T21:20:11"
   },
+  "logros": {
+   "ficheros": 6,
+   "modificado": "2026-12-24T07:31:43"
+  },
   "mapa-nave": {
    "ficheros": 1,
    "modificado": "2026-11-06T21:05:37"
@@ -61,13 +65,17 @@
    "ficheros": 6,
    "modificado": "2026-12-24T04:24:03"
   },
+  "orbitas": {
+   "ficheros": 12,
+   "modificado": "2026-12-24T07:23:01"
+  },
   "ordenador-abordo": {
    "ficheros": 2,
-   "modificado": "2026-11-06T20:54:51"
+   "modificado": "2026-12-24T07:23:25"
   },
   "paseo-espacial": {
-   "ficheros": 13,
-   "modificado": "2026-12-24T07:06:28"
+   "ficheros": 15,
+   "modificado": "2026-12-24T07:37:55"
   },
   "planetas-hobby": {
    "ficheros": 1,
@@ -75,7 +83,7 @@
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-11-06T21:01:43"
+   "modificado": "2026-12-24T07:28:10"
   },
   "recreativas": {
    "ficheros": 13,
@@ -122,16 +130,11 @@
   "iluminacion",
   "camarote",
   "sala-maquinas",
+  "orbitas",
   "recreativas",
   "tripulacion",
-  "cuerpo-fps"
+  "cuerpo-fps",
+  "logros"
  ],
- "omitidas": {
-  "orbitas": [
-   "modulos/orbitas/montaje.js"
-  ],
-  "logros": [
-   "modulos/logros/montaje.js"
-  ]
- }
+ "omitidas": {}
 }

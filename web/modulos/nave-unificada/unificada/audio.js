@@ -74,6 +74,11 @@ function prepararAmbientes(A) {
 export function crearAudio(A, { salaActual }) {
   prepararAmbientes(A);
   let externo = null;  // bus para módulos nuevos, entra justo antes de la salida de audio-nave
+  // volumen elegido por el capitán (menú de pausa), por capas; «ambiente» lleva también los motores
+  const CAPAS = { master: ['master'], musica: ['musica'], ambiente: ['ambiente', 'motores'], efectos: ['efectos'] }, CLAVE = 'malkevnia.volumen';
+  const vol = (() => { try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch { return {}; } })(), fabrica = {};
+  for (const c of Object.keys(CAPAS)) { fabrica[c] = (() => { try { return A.getVolume(CAPAS[c][0]); } catch { return .7; } })() || .7; if (vol[c] != null) for (const l of CAPAS[c]) try { A.setVolume(l, vol[c]); } catch { /* capa desconocida */ } }
+  const nivel = c => { const f = k => { const v = vol[k] ?? fabrica[k]; return (v * v) / (fabrica[k] * fabrica[k]); }; return (c === 'musica' ? .6 : .8) * f(CAPAS[c] ? c : 'efectos') * f('master'); };   // misma curva que audio-nave
   const contexto = () => { try { return A.getAnalyser()?.context || null; } catch { return null; } };
   const api = {
     get on() { return sonidoOn; },
@@ -84,8 +89,19 @@ export function crearAudio(A, { salaActual }) {
       const ctx = contexto(); if (!ctx) return null;
       // audio-nave se silencia en su volumen general, que va antes del analizador: lo que entra aquí necesita el suyo
       if (!salidaExterna || salidaExterna.context !== ctx) { externo = {}; salidaExterna = ctx.createGain(); salidaExterna.gain.value = sonidoOn ? 1 : 0; salidaExterna.connect(A.getAnalyser()); }
-      if (!externo[capa]) { const g = ctx.createGain(); g.gain.value = capa === 'musica' ? 0.6 : 0.8; g.connect(salidaExterna); externo[capa] = g; }
+      if (!externo[capa]) { const g = ctx.createGain(); g.gain.value = nivel(capa); g.connect(salidaExterna); externo[capa] = g; }
       return externo[capa];
+    },
+    /** Volumen de una capa, 0..1: 'master' | 'musica' | 'ambiente' | 'efectos'. Sin valor, lo lee. Se recuerda entre visitas. */
+    volumen(capa, valor) {
+      if (!CAPAS[capa]) return undefined;
+      if (valor !== undefined) {
+        vol[capa] = Math.min(1, Math.max(0, +valor || 0));
+        for (const l of CAPAS[capa]) try { A.setVolume(l, vol[capa]); } catch { /* sin audio */ }
+        for (const c in externo || {}) externo[c].gain.setTargetAtTime(nivel(c), externo[c].context.currentTime, .05);
+        try { localStorage.setItem(CLAVE, JSON.stringify(vol)); } catch { /* sin almacenamiento */ }
+      }
+      return vol[capa] ?? fabrica[capa];
     },
     beep: k => { try { A.beep?.(k); } catch { /* sin audio todavía */ } },
     /** Compuerta de la esclusa ('out' al salir al casco, 'in' al volver); devuelve su duración en segundos. */

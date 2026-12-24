@@ -60,7 +60,8 @@ export function resumenMaterial(m) {
   const k = m.userData?.ilumMedia; if (k) { r *= k; g *= k; b *= k; }
   if (m.isMeshBasicMaterial) { const f = m.map ? 0.25 : 1; return { r: 0, g: 0, b: 0, er: r * f, eg: g * f, eb: b * f }; }
   const met = m.metalness ?? 0, f = 1 - 0.75 * met;            // un metal también devuelve luz, aunque sea reflejada
-  const e = m.emissive, i = m.emissiveIntensity ?? 1, te = m.emissiveMap ? mediaTextura(m.emissiveMap) : [1, 1, 1];
+  // ilumEmision: brillo medio de un material que dibuja lo que emite (marcos de luz, pantallas)
+  const e = m.emissive, i = m.userData?.ilumEmision ?? m.emissiveIntensity ?? 1, te = m.emissiveMap ? mediaTextura(m.emissiveMap) : [1, 1, 1];
   return { r: Math.min(.9, r * f), g: Math.min(.9, g * f), b: Math.min(.9, b * f), er: e ? e.r * i * te[0] : 0, eg: e ? e.g * i * te[1] : 0, eb: e ? e.b * i * te[2] : 0 };
 }
 
@@ -220,7 +221,7 @@ export function crearSondas(renderer, scene, plano, uniformes, { NY = 3, NR = 12
 
   let tPos = null, tAlb = null, tEmi = null, tInd = null, rtRad = null, nSondas = 0, infoSondas = [], tramosSala = new Map();
   const gi = [0, 1].map(() => {
-    const t = new THREE.WebGL3DRenderTarget(COLS, ROWS, NY * 4);
+    const t = new THREE.WebGL3DRenderTarget(COLS, ROWS, NY * 6);
     t.texture.type = THREE.HalfFloatType; t.texture.format = THREE.RGBAFormat;
     t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter; t.texture.generateMipmaps = false;
     t.texture.wrapS = t.texture.wrapT = t.texture.wrapR = THREE.ClampToEdgeWrapping;
@@ -388,8 +389,9 @@ void main() {
 			for ( int k = 0; k < 256; k ++ ) {
 				if ( k >= uNR ) break;
 				int i = idx + k;
-				float l = texelFetch( tRad, ivec2( i % ${ANCHO_RAYOS}, i / ${ANCHO_RAYOS} ), 0 )[ canal ];
-				sh += l * vec4( 1.0, texelFetch( tDirs, ivec2( k, 0 ), 0 ).xyz );
+				vec3 l = texelFetch( tRad, ivec2( i % ${ANCHO_RAYOS}, i / ${ANCHO_RAYOS} ), 0 ).rgb;
+				if ( canal == 5 ) sh += vec4( l, 1.0 );
+				else sh += ( canal == 4 ? dot( l, vec3( 0.2126, 0.7152, 0.0722 ) ) : l[ canal ] ) * vec4( 1.0, texelFetch( tDirs, ivec2( k, 0 ), 0 ).xyz );
 			}
 			sh *= v / float( uNR );
 		}
@@ -416,7 +418,7 @@ void main() {
     const otra = 1 - act;
     mInt.uniforms.uGI.value = gi[act].texture; mInt.uniforms.uMezcla.value = mezcla;
     quad.material = mInt;
-    for (let c = 0; c < NY * 4; c++) { mInt.uniforms.uCorte.value = c; renderer.setRenderTarget(gi[otra], c); quad.render(renderer); }
+    for (let c = 0; c < NY * 6; c++) { mInt.uniforms.uCorte.value = c; renderer.setRenderTarget(gi[otra], c); quad.render(renderer); }
     act = otra; pases++;
     uniformes.uGI.value = gi[act].texture;
     renderer.setRenderTarget(rt); renderer.autoClear = auto;

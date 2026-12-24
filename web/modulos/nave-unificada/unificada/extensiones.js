@@ -19,10 +19,10 @@ const extensiones = [
   { id: 'iluminacion', nombre: 'Iluminación', entrada: '../modulos/iluminacion/montaje.js', espera: 40000 },
   { id: 'camarote', nombre: 'Camarote del capitán', entrada: '../modulos/camarote/montaje.js' },
   { id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'orbitas', nombre: 'Planetario', entrada: '../modulos/orbitas/montaje.js' },
+  { id: 'orbitas', nombre: 'Planetario', entrada: '../modulos/orbitas/montaje.js' },
   { id: 'recreativas', nombre: 'Recreativas', entrada: '../modulos/recreativas/montaje.js' },
   { id: 'tripulacion', nombre: 'Tripulación', entrada: '../modulos/tripulacion/montaje.js' },
   { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
+  { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
 ];
 export default extensiones;

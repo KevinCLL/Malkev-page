@@ -15,13 +15,25 @@ const VERT = 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 const COLS_ATLAS = 6, TW = 192, TH = 128, RUG = [0.06, 0.2, 0.4, 0.65, 1.0];
 
 export function crearReflejos(renderer, scene, plano, luces, U) {
-  let sondas = [], atlas = null, cubo = null, cubeCam = null, cola = [], enCurso = null, cara = 0, activo = false;
+  let directo = false, sondas = [], atlas = null, cubo = null, cubeCam = null, cola = [], enCurso = null, cara = 0, activo = false;
   const quad = new FullScreenQuad(null);
   const mPre = new THREE.ShaderMaterial({
     vertexShader: VERT, depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { tCubo: { value: null }, uEsq: { value: new THREE.Vector2() }, uLado: { value: 128 }, uRug: { value: 0 }, uModo: { value: 0 } },
+    uniforms: { tCubo: { value: null }, uDecod: { value: 0 }, uEsq: { value: new THREE.Vector2() }, uLado: { value: 128 }, uRug: { value: 0 }, uModo: { value: 0 } },
     fragmentShader: OCTA + /* glsl */`
-uniform samplerCube tCubo; uniform vec2 uEsq; uniform float uLado; uniform float uRug; uniform int uModo;
+uniform samplerCube tCubo; uniform float uDecod; uniform vec2 uEsq;
+// En los niveles sin HDR las fotos se pintan con la misma salida que la pantalla (ACES y sRGB), para no compilar cada
+// material dos veces; aquí se deshace para volver a tener luz lineal.
+vec3 lee( const in vec3 d, const in float lod ) {
+	vec3 y = textureLod( tCubo, d, lod ).rgb;
+	if ( uDecod <= 0.0 ) return y;
+	const mat3 entra = mat3( vec3( 0.643038, 0.059269, 0.005962 ), vec3( 0.311187, 0.931436, 0.063929 ), vec3( 0.045775, 0.009295, 0.930118 ) );
+	const mat3 sale = mat3( vec3( 1.764741, -0.147028, -0.036337 ), vec3( -0.675778, 1.160252, -0.162436 ), vec3( -0.088963, -0.013224, 1.198773 ) );
+	y = clamp( y, 0.0, 0.997 ); y = mix( y / 12.92, pow( ( y + 0.055 ) / 1.055, vec3( 2.4 ) ), step( 0.04045, y ) );
+	y = min( entra * y, vec3( 0.995 ) );
+	vec3 a = 1.0 - 0.983729 * y, b = 0.0245786 - 0.432951 * y, c = - 0.000090537 - 0.238081 * y;
+	return max( 0.6 * ( sale * ( ( - b + sqrt( max( b * b - 4.0 * a * c, vec3( 0.0 ) ) ) ) / ( 2.0 * a ) ) ), vec3( 0.0 ) ) / uDecod;
+} uniform float uLado; uniform float uRug; uniform int uModo;
 vec2 vuelta( vec2 u ) {
 	if ( u.x < 0.0 || u.x > 1.0 ) { u.x = u.x < 0.0 ? - u.x : 2.0 - u.x; u.y = 1.0 - u.y; }
 	if ( u.y < 0.0 || u.y > 1.0 ) { u.y = u.y < 0.0 ? - u.y : 2.0 - u.y; u.x = 1.0 - u.x; }
@@ -31,11 +43,11 @@ float inv( uint b ) { b = ( b << 16u ) | ( b >> 16u ); b = ( ( b & 0x55555555u )
 void main() {
 	if ( uModo == 1 ) {                                   // radiancia media de la foto (para reescalar)
 		vec3 s = vec3( 0.0 );
-		for ( int i = 0; i < 64; i ++ ) { float y = 1.0 - ( 2.0 * float( i ) + 1.0 ) / 64.0, r = sqrt( 1.0 - y * y ), a = float( i ) * 2.399963; s += min( textureLod( tCubo, vec3( cos( a ) * r, y, sin( a ) * r ), 4.0 ).rgb, vec3( 30.0 ) ); }
+		for ( int i = 0; i < 64; i ++ ) { float y = 1.0 - ( 2.0 * float( i ) + 1.0 ) / 64.0, r = sqrt( 1.0 - y * y ), a = float( i ) * 2.399963; s += min( lee( vec3( cos( a ) * r, y, sin( a ) * r ), 4.0 ), vec3( 30.0 ) ); }
 		gl_FragColor = vec4( s / 64.0, 1.0 ); return;
 	}
 	vec3 N = ilumDesOcta( vuelta( ( gl_FragCoord.xy - uEsq - 1.0 ) / ( uLado - 2.0 ) ) );
-	if ( uRug < 0.1 ) { gl_FragColor = vec4( min( textureLod( tCubo, N, 0.0 ).rgb, vec3( 60.0 ) ), 1.0 ); return; }
+	if ( uRug < 0.1 ) { gl_FragColor = vec4( min( lee( N, 0.0 ), vec3( 60.0 ) ), 1.0 ); return; }
 	vec3 T = normalize( abs( N.y ) < 0.99 ? cross( vec3( 0.0, 1.0, 0.0 ), N ) : vec3( 1.0, 0.0, 0.0 ) ), B = cross( N, T );
 	float a = uRug * uRug, a2 = a * a, w = 0.0; vec3 s = vec3( 0.0 );
 	const uint NM = 48u;
@@ -47,7 +59,7 @@ void main() {
 		if ( nl > 0.0 ) {
 			float d = ( c * c ) * ( a2 - 1.0 ) + 1.0, D = a2 / ( 3.14159265 * d * d ), pdf = D * 0.25 + 0.0001;
 			float lod = 0.5 * log2( ( 1.0 / ( float( NM ) * pdf ) ) / ( 12.5663706 / ( 6.0 * 128.0 * 128.0 ) ) ) + 1.0;
-			s += min( textureLod( tCubo, L, max( lod, 0.0 ) ).rgb, vec3( 30.0 ) ) * nl; w += nl;
+			s += min( lee( L, max( lod, 0.0 ) ), vec3( 30.0 ) ) * nl; w += nl;
 		}
 	}
 	gl_FragColor = vec4( s / max( w, 0.001 ), 1.0 );
@@ -104,6 +116,8 @@ void main() {
       cubeCam.layers.enable(CAPAS.VOLUMEN);
     }
     const rt = renderer.getRenderTarget(), auto = renderer.autoClear, pase = U.uMotor.value.y, pl = U.uPlanarPar.value.x;
+    // Three elige la salida del shader por estas dos marcas: con ellas usa la misma que en pantalla
+    cubo.isXRRenderTarget = directo; cubo.texture.colorSpace = directo ? renderer.outputColorSpace : THREE.NoColorSpace; mPre.uniforms.uDecod.value = directo ? renderer.toneMappingExposure : 0;
     renderer.autoClear = true; U.uMotor.value.y = 1; U.uPlanarPar.value.x = 0;
     try {
       for (let c = 0; c < caras; c++) {
@@ -165,6 +179,8 @@ void main() {
     apagarEspejo() { U.uPlanarPar.value.x = 0; if (rtPlano) { rtPlano.dispose(); rtPlano = null; } },
     get sondas() { return sondas; }, get pendientes() { return cola.length + (enCurso ? 1 : 0); }, get atlas() { return atlas; }, get plano() { return rtPlano; },
     set activo(v) { activo = v; U.uReflPar.value.w = v ? 1 : 0; }, get activo() { return activo; },
+    /** true: las fotos se pintan con la salida de pantalla (niveles sin HDR), así no se compila una variante más de cada material. */
+    set directo(v) { if (v !== directo) { directo = v; if (enCurso) { cola.unshift(enCurso); enCurso = null; } } }, get directo() { return directo; },
     dispose() { atlas?.dispose(); cubo?.dispose(); rtPlano?.dispose(); mPre.dispose(); quad.dispose(); atlas = cubo = rtPlano = null; cola = []; enCurso = null; },
   };
 }

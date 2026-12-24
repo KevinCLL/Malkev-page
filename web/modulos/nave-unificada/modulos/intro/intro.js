@@ -16,6 +16,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { crearPartitura, TIEMPOS, TIEMPOS_CORTOS } from './partitura.js';
 
 export { loadingScreen, crearCarga, conCarga } from './carga.js';
@@ -225,6 +226,7 @@ export function crearCielo(scene, opciones = {}) {
   const radio = opciones.radio ?? 1500;
   const cielo = construirCielo({ estrellas: opciones.estrellas ?? 12000, dpr: Math.min(window.devicePixelRatio || 1, 2), paleta: opciones.paleta });
   cielo.grupo.scale.setScalar(radio / 1500);
+  cielo.grupo.traverse((o) => { if (o.material) o.material.depthTest = true; });   // que lo tapen las paredes y el techo
   if (opciones.sol) cielo.setSol(new THREE.Vector3(...opciones.sol.dir), opciones.sol.color, opciones.sol.intensidad ?? 1);
   scene.add(cielo.grupo);
   const q = new THREE.Quaternion();
@@ -508,6 +510,20 @@ class PasoRayos extends Pass {
   dispose() { this.rt.dispose(); this.rtOcl.dispose(); this.mat.dispose(); this.matOcl.dispose(); this.quad.dispose(); }
 }
 
+// El desenfoque de UnrealBloomPass corta la campana de Gauss muy pronto y los puntos brillantes (las estrellas) salen con
+// un halo cuadrado. Con la campana más estrecha dentro del mismo núcleo, el halo queda redondo.
+function redondearBloom(bloom) {
+  for (const m of bloom.separableBlurMaterials || []) {
+    const c = m.uniforms.gaussianCoefficients?.value, n = c?.length;
+    if (!n) continue;
+    const suma = (v) => v.reduce((s, x, i) => s + x * (i ? 2 : 1), 0);
+    const antes = suma(c), sigma = n / 2.3;
+    const nuevo = c.map((_, i) => Math.exp(-0.5 * (i * i) / (sigma * sigma)));
+    const k = antes / suma(nuevo);
+    m.uniforms.gaussianCoefficients.value = nuevo.map((x) => x * k);
+  }
+}
+
 function pasoCine(rayos) {
   const paso = new ShaderPass({
     uniforms: {
@@ -740,7 +756,7 @@ const CSS = `
   background:radial-gradient(closest-side,rgba(7,5,15,.55),rgba(7,5,15,.28) 55%,transparent);pointer-events:none}
 .mki-tarjeta.mki-izq{left:max(6vw,24px);transform:translate(0,10px);text-align:left;width:min(560px,80vw)}
 .mki-tarjeta.mki-izq.mki-on{transform:translate(0,0)}
-.mki-eb{font:500 11px/1.4 var(--mki-mono);letter-spacing:.34em;text-transform:uppercase;color:var(--mki-tenue);margin-bottom:14px;text-shadow:0 0 12px rgba(7,5,15,.9)}
+.mki-eb{font:500 11px/1.4 var(--mki-mono);letter-spacing:.34em;text-transform:uppercase;color:#d9cffa;margin-bottom:14px;text-shadow:0 0 3px rgba(7,5,15,.95),0 0 12px rgba(7,5,15,.9);text-wrap:balance}
 .mki-tarjeta p{margin:0;font:300 clamp(19px,2.35vw,32px)/1.38 var(--mki-body);letter-spacing:.02em;text-wrap:balance;
   text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 26px rgba(7,5,15,.9),0 0 46px rgba(110,70,230,.25)}
 .mki-logo{position:absolute;left:50%;top:calc(var(--mki-banda) + 13vh);transform:translateX(-50%);width:min(1200px,94vw);text-align:center;
@@ -749,8 +765,8 @@ const CSS = `
 .mki-logo::before{content:"";position:absolute;inset:-12% -6%;z-index:-1;pointer-events:none;
   background:radial-gradient(closest-side,rgba(7,5,15,.5),rgba(7,5,15,.22) 60%,transparent)}
 .mki-logo.mki-sale{opacity:0;filter:blur(6px)}
-.mki-logo-eb{font:500 clamp(10px,1vw,12px)/1 var(--mki-mono);letter-spacing:.5em;text-transform:uppercase;color:#d2c8f2;opacity:0;
-  transition:opacity 1.2s ease 1.6s;margin-bottom:clamp(14px,2vh,22px);text-shadow:0 0 14px rgba(7,5,15,.9)}
+.mki-logo-eb{font:500 clamp(10px,1vw,12px)/1 var(--mki-mono);letter-spacing:.5em;text-transform:uppercase;color:#efe8ff;opacity:0;
+  transition:opacity 1.2s ease 1.6s;margin-bottom:clamp(14px,2vh,22px);text-shadow:0 0 3px rgba(7,5,15,.95),0 0 12px rgba(7,5,15,.85)}
 .mki-logo.mki-on .mki-logo-eb{opacity:1}
 .mki-nombre{position:relative;margin:0;font:700 clamp(25px,6.4vw,100px)/1.05 var(--mki-display);letter-spacing:.5em;white-space:nowrap;
   margin-right:-.18em;transition:letter-spacing 5.5s cubic-bezier(.12,.7,.2,1)}
@@ -768,7 +784,7 @@ const CSS = `
 .mki-logo.mki-on .mki-logo-pie{opacity:1}
 .mki-logo-pie i{height:1px;width:min(120px,14vw);background:linear-gradient(90deg,transparent,rgba(127,214,255,.7))}
 .mki-logo-pie i:last-child{transform:scaleX(-1)}
-.mki-logo-pie span{font:500 clamp(13px,1.45vw,19px)/1 var(--mki-mono);letter-spacing:.42em;margin-right:-.42em;color:#bdeeff;text-shadow:0 0 14px rgba(127,214,255,.75),0 0 2px rgba(7,5,15,.9)}
+.mki-logo-pie span{font:500 clamp(13px,1.45vw,19px)/1 var(--mki-mono);letter-spacing:.42em;margin-right:-.42em;color:#e2f7ff;text-shadow:0 0 3px rgba(7,5,15,.95),0 0 10px rgba(7,5,15,.8),0 0 18px rgba(127,214,255,.7)}
 .mki-ui{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(calc((var(--mki-banda) - 36px) / 2),calc(14px + env(safe-area-inset-bottom,0px)));
   display:flex;gap:8px;pointer-events:none;opacity:0;transition:opacity .8s ease}
 .mki-ui.mki-on{opacity:1;pointer-events:auto}
@@ -785,7 +801,8 @@ const CSS = `
 .mki-fundido{position:fixed;inset:0;z-index:var(--mki-zf,80);pointer-events:none;opacity:1;background:var(--mki-color,#07050f)}
 .mki-instante,.mki-instante *{transition:none!important;animation-duration:1ms!important;animation-delay:0s!important}
 @media (max-width:640px){.mki-tarjeta.mki-izq{left:50%;transform:translate(-50%,10px);text-align:center;width:88vw}.mki-tarjeta.mki-izq.mki-on{transform:translate(-50%,0)}
-  .mki-tarjeta{bottom:calc(var(--mki-banda) + 76px)}.mki-logo-eb{letter-spacing:.3em}}
+  .mki-tarjeta{bottom:calc(var(--mki-banda) + 76px)}.mki-logo-eb{letter-spacing:.3em}
+  .mki-nombre{font-size:8vw;letter-spacing:.32em}.mki-logo.mki-on .mki-nombre{letter-spacing:.16em}}
 @media (prefers-reduced-motion:reduce){.mki-tarjeta,.mki-logo,.mki-nombre{transition-duration:.6s}.mki-nombre .mki-l{filter:none;transform:none}}
 `;
 
@@ -857,10 +874,12 @@ function crearCapa(contenedor, txt, { saltar, zIndex, color, tactil, corta }) {
 }
 
 // ============================================================ calidad
+// dpr: densidad máxima · min: densidad mínima (en alta se pinta algo más grande y se reduce: los bordes brillantes salen limpios)
+// pixeles: tope de superficie, para monitores 4K
 const CALIDADES = {
-  alta: { dpr: 2, bloom: true, rayos: 40, escalaRayos: 0.5, nubes: 1, polvo: 1600, estrellas: 22000, aa: true, entorno: true, grano: 0.014 },
-  media: { dpr: 1.5, bloom: true, rayos: 28, escalaRayos: 0.4, nubes: 0.72, polvo: 1100, estrellas: 14000, aa: true, entorno: true, grano: 0.012 },
-  baja: { dpr: 1, bloom: false, rayos: 0, escalaRayos: 0.33, nubes: 0.5, polvo: 600, estrellas: 8000, aa: false, entorno: false, grano: 0 },
+  alta: { dpr: 2, min: 1.4, pixeles: 3.7e6, bloom: true, rayos: 40, escalaRayos: 0.5, nubes: 1, polvo: 1600, estrellas: 22000, aa: true, entorno: true, grano: 0.014 },
+  media: { dpr: 1.5, min: 1, pixeles: 2.1e6, bloom: true, rayos: 28, escalaRayos: 0.4, nubes: 0.72, polvo: 1100, estrellas: 14000, aa: true, entorno: true, grano: 0.012 },
+  baja: { dpr: 1, min: 1, pixeles: 1.1e6, bloom: false, rayos: 0, escalaRayos: 0.33, nubes: 0.5, polvo: 600, estrellas: 8000, aa: false, entorno: false, grano: 0 },
 };
 function detectarCalidad(pedida) {
   if (CALIDADES[pedida]) return pedida;
@@ -892,6 +911,7 @@ function detectarCalidad(pedida) {
  *  movimientoReducido       por defecto según prefers-reduced-motion (versión corta y quieta)
  *  i18n                     { t(clave, porDefecto, vars) } (por defecto window.Malkevnia?.i18n)
  *  zIndex = 30              capa de los modos a pantalla completa (contrato de la nave)
+ *  escala                   fija la escala de resolución (0,5 a 1) y quita el ajuste automático (capturas)
  *  renderer                 WebGLRenderer a compartir (no se libera al salir). Sin él, crea uno propio y lo libera.
  */
 export function playIntro(canvas, opciones = {}) {
@@ -922,11 +942,11 @@ export function playIntro(canvas, opciones = {}) {
   const progreso = (p, t) => { try { o.onProgress?.(p, t); } catch (e) { console.error(e); } };
 
   // ---- estado de la escena
-  let renderer = null, propio = false, composer = null, rayos = null, cine = null, bloom = null;
+  let renderer = null, propio = false, composer = null, rayos = null, cine = null, bloom = null, fxaa = null;
   let escena = null, camara = null, fondo = null, camFondo = null, cielo = null, nebulosa = null, polvo = null, nave = null, sol = null, entorno = null, texNubes = null;
   let capa = null, musica = null, coreo = null, ro = null;
   let raf = 0, tAnterior = 0, T = 0, pausado = false, saliendo = false, enSalto = false, ultimoCue = '', terminado = false;
-  let escalaRes = 1, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
+  let escalaRes = 1, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
   const estadoRenderer = {};
   const vPos = new THREE.Vector3(), vObj = new THREE.Vector3(), vTmp = new THREE.Vector3(), vMotor = new THREE.Vector3(0, 0, 6.2), eNave = new THREE.Euler();
 
@@ -991,10 +1011,11 @@ export function playIntro(canvas, opciones = {}) {
     const h = Math.max(1, canvas.clientHeight || contenedor.clientHeight || innerHeight);
     return { w, h };
   }
+  const densidad = (w, h) => Math.min(Math.max(window.devicePixelRatio || 1, Q.min), Q.dpr, Math.sqrt(Q.pixeles / (w * h)));
   function redimensionar() {
     const { w, h } = medir();
     if (renderer) {
-      const dpr = Math.min(window.devicePixelRatio || 1, Q.dpr) * escalaRes;
+      const dpr = densidad(w, h) * escalaRes;
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       composer?.setPixelRatio(dpr);
@@ -1003,11 +1024,29 @@ export function playIntro(canvas, opciones = {}) {
       if (rayos) rayos.u.uAspect.value = w / h;
       if (polvo) polvo.u.uPx.value = dpr;
       bloom?.resolution?.set(w, h);
+      fxaa?.uniforms.resolution.value.set(1 / (w * dpr), 1 / (h * dpr));
     }
     if (camara) camara.aspect = w / h;
     const ratio = w / h;
     const banda = ratio > 1.15 ? Math.min(h * 0.11, Math.max(0, (h - w / 2.39) / 2)) : 0;
     capa.raiz.style.setProperty('--mki-banda', `${Math.round(banda)}px`);
+  }
+  // Cronometra un plano pesado ya compilado (readPixels espera a la tarjeta gráfica) y, si no llega a 60 fps, empieza con menos
+  // resolución. Así no se ven tirones mientras el ajuste continuo del bucle encuentra su sitio.
+  function ajustarResolucion() {
+    if (o.escala) { escalaRes = o.escala; redimensionar(); return; }
+    try {
+      const gl = renderer.getContext(), px = new Uint8Array(4);
+      let ms = Infinity;
+      for (let i = 0; i < 3 && (i < 2 || ms < 60); i++) {
+        const t0 = performance.now();
+        composer.render();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        ms = Math.min(ms, performance.now() - t0);
+      }
+      costePlano = ms;
+      if (ms > 12) { escalaRes = clamp(Math.sqrt(12 / ms), 0.5, 1); redimensionar(); }
+    } catch { /* se queda a resolución completa */ }
   }
   // FOV vertical que mantiene el encuadre horizontal en pantallas estrechas
   const fovPara = (vfov, aspecto) => {
@@ -1063,8 +1102,8 @@ export function playIntro(canvas, opciones = {}) {
     // luces: la estrella, el relleno de la nebulosa y un contraluz violeta
     sol = new THREE.DirectionalLight(0xfff0e2, 3.0);
     escena.add(sol, sol.target);
-    escena.add(new THREE.HemisphereLight(0x8a74ff, 0x2a0f3a, 0.55));
-    const contra = new THREE.DirectionalLight(0x8a5cff, 0.9);
+    escena.add(new THREE.HemisphereLight(0x8a74ff, 0x2a0f3a, Q.entorno ? 0.55 : 1.7));   // en baja no hay mapa de entorno: más relleno
+    const contra = new THREE.DirectionalLight(0x8a5cff, Q.entorno ? 0.9 : 1.8);
     contra.position.set(0.7, -0.35, 0.6);
     escena.add(contra);
 
@@ -1089,19 +1128,19 @@ export function playIntro(canvas, opciones = {}) {
 
     // posproceso
     composer = new EffectComposer(renderer);
-    // con el posproceso, el antialias del lienzo no cuenta: se pide en los búferes (solo si la pantalla no es ya densa)
-    if (Q.aa && calidad === 'alta' && (window.devicePixelRatio || 1) < 1.5) composer.renderTarget1.samples = composer.renderTarget2.samples = 4;
     composer.addPass(new RenderPass(fondo, camFondo));
     const principal = new RenderPass(escena, camara);
     principal.clear = false; principal.clearDepth = true;
     composer.addPass(principal);
     rayos = new PasoRayos({ muestras: Q.rayos, escala: Q.escalaRayos });
     composer.addPass(rayos);
-    if (Q.bloom) { bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.52, 0.55, 0.86); composer.addPass(bloom); }
+    if (Q.bloom) { bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.52, 0.55, 0.86); redondearBloom(bloom); composer.addPass(bloom); }
     cine = pasoCine(rayos);
     cine.uniforms.uGrain.value = Q.grano;
     composer.addPass(cine);
     composer.addPass(new OutputPass());
+    // antialias al final, ya con el color de pantalla: con luces tan intensas, el multimuestreo del lienzo no alisa los bordes
+    if (Q.aa && densidad(w, h) < 1.45) { fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa); }
     redimensionar();
     ro = new ResizeObserver(() => redimensionar());
     ro.observe(canvas);
@@ -1122,6 +1161,7 @@ export function playIntro(canvas, opciones = {}) {
       if (terminado) return 'ok';
       actualizar(ensayo[i], 0);
       composer.render();
+      if (i === ensayo.length - 2 || ensayo.length === 1) ajustarResolucion();
       await esperaFrame();
     }
 
@@ -1143,6 +1183,14 @@ export function playIntro(canvas, opciones = {}) {
     try { nave.update(dt, t, { speed: pot }); } catch (e) { console.error('[intro] nave', e); nave.update = () => {}; }
     // cámara
     coreo.camara(tc, vPos, vObj);
+    if (camara.aspect < 1) {   // en vertical, la nave se acerca al centro mientras está el logo
+      const w = 0.5 * (1 - camara.aspect) * 2 * suave(19, 22, tc) * (1 - suave(27, 30, tc));
+      if (w > 0) {
+        const d = vObj.distanceTo(vPos);
+        vTmp.copy(nave.object.position).sub(vPos).normalize().multiplyScalar(d).add(vPos);
+        vObj.x += (vTmp.x - vObj.x) * w; vObj.z += (vTmp.z - vObj.z) * w;
+      }
+    }
     camara.position.copy(vPos);
     camara.up.set(0, 1, 0);
     camara.lookAt(vObj);
@@ -1214,7 +1262,7 @@ export function playIntro(canvas, opciones = {}) {
     if (real > 2 && musica?.running && !saliendo) musica.start(T);
     // resolución dinámica: si va justo, baja; si sobra, sube
     sumaFrame += dt; muestrasFrame++;
-    if (muestrasFrame >= 45) {
+    if (muestrasFrame >= 45 && !o.escala) {
       const media = sumaFrame / muestrasFrame;
       const antes = escalaRes;
       if (media > 0.027 && escalaRes > 0.55) escalaRes = Math.max(0.55, escalaRes * 0.85);
@@ -1347,6 +1395,8 @@ export function playIntro(canvas, opciones = {}) {
     get time() { return T; },
     get duration() { return TT.duracion; },
     get calidad() { return calidad; },
+    /** Para medir: escala de resolución actual y milisegundos del plano de prueba. */
+    get resolucion() { return { escala: escalaRes, plano: costePlano, densidad: renderer?.getPixelRatio() ?? 0 }; },
     /** Empieza la reproducción (si autoplay era false). Llamarlo dentro de un clic desbloquea el audio. */
     start() { if (musica && estado === 'lista') musica.unlock(); arrancar(); return api; },
     /** Salta al fundido final (como el botón «Saltar intro»). */

@@ -6,7 +6,7 @@
 // llamar a dispose() todo queda como estaba.
 import * as THREE from 'three';
 import { crearPlano, planoGenerico } from './plano.js';
-import { crearLuces, FILA_SALAS, FILA_SONDAS } from './luces.js';
+import { crearLuces, FILA_SALAS, FILA_SONDAS, MAX_LUCES } from './luces.js';
 import { crearSondas } from './sondas.js';
 import { crearSombras } from './sombras.js';
 import { crearPantalla } from './pantalla.js';
@@ -90,6 +90,24 @@ const LUZ = /* glsl */`
 			float iAlfaC = material.clearcoatRoughness * material.clearcoatRoughness;
 		#endif
 	#endif
+	// Las lámparas de techo ya salen dibujadas en las fotos de reflejo y en el espejo del suelo: en lo pulido no se les
+	// suma además el brillo calculado, que las pintaría como un disco.
+	// En un cristal pasa lo mismo con cualquier bombilla: la foto ya la trae.
+	float iMate = 1.0, iMateC = 1.0, iFino = 1.0;
+	#ifdef STANDARD
+		if ( uReflPar.z > 0.5 && uReflPar.w > 0.5 && uMotor.y < 0.5 && iSala > 0 ) {
+			iMate = smoothstep( 0.10, 0.42, material.roughness ); iFino = smoothstep( 0.05, 0.20, material.roughness );
+			#ifdef USE_CLEARCOAT
+				iMateC = smoothstep( 0.10, 0.42, material.clearcoatRoughness );
+			#endif
+			#ifdef ILUM_PLANAR
+				if ( uPlanarPar.x > 0.5 && iNg.y > 0.9 ) iMate *= smoothstep( 0.45, 0.8, material.roughness );
+			#endif
+		}
+		#ifdef ILUM_HOJA
+			iMate = 0.0; iFino = 0.0;
+		#endif
+	#endif
 	// Las sombras se calculan antes, una por hueco: así no hay bucles anidados (Windows los compila fatal) y se
 	// pueden promediar entre píxeles vecinos.
 	#ifdef ILUM_SOMBRAS
@@ -125,11 +143,11 @@ const LUZ = /* glsl */`
 			// luz con tamaño: el brillo se calcula hacia el punto de la lámpara más cercano al reflejo (Karis)
 			vec3 iPr = dot( iD0, iRv ) * iRv - iD0; vec3 iLs = normalize( iD0 + iPr * saturate( iEx.y / max( length( iPr ), 0.0001 ) ) );
 			float iAn = iAlfa / saturate( iAlfa + iEx.y / ( 3.0 * iDist ) );
-			reflectedLight.directSpecular += saturate( dot( geometryNormal, iLs ) ) * iC * ( iEx.z * uAmbGI.w * iAn * iAn ) * BRDF_GGX( iLs, geometryViewDir, geometryNormal, material );
+			reflectedLight.directSpecular += saturate( dot( geometryNormal, iLs ) ) * iC * ( ( iEx.z < 0.0 ? - iEx.z * iMate : iEx.z * iFino ) * uAmbGI.w * iAn * iAn ) * BRDF_GGX( iLs, geometryViewDir, geometryNormal, material );
 			#ifdef USE_CLEARCOAT
 				iPr = dot( iD0, iRc ) * iRc - iD0; iLs = normalize( iD0 + iPr * saturate( iEx.y / max( length( iPr ), 0.0001 ) ) );
 				iAn = iAlfaC / saturate( iAlfaC + iEx.y / ( 3.0 * iDist ) );
-				clearcoatSpecularDirect += saturate( dot( geometryClearcoatNormal, iLs ) ) * iC * ( iEx.z * uAmbGI.w * iAn * iAn ) * BRDF_GGX_Clearcoat( iLs, geometryViewDir, geometryClearcoatNormal, material );
+				clearcoatSpecularDirect += saturate( dot( geometryClearcoatNormal, iLs ) ) * iC * ( ( iEx.z < 0.0 ? - iEx.z * iMateC : iEx.z ) * uAmbGI.w * iAn * iAn ) * BRDF_GGX_Clearcoat( iLs, geometryViewDir, geometryClearcoatNormal, material );
 			#endif
 		#else
 			RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -160,7 +178,7 @@ const LUZ = /* glsl */`
 			float h = textureLod( uPlanar, u, 3.5 ).a * 4.0, dr = h / max( iD.y, 0.12 ), dv = length( vViewPosition );
 			float r = iAlfa * 1.15 * dr / ( dr + dv ) * uPlanarPar.y, lod = max( log2( max( r, 0.5 ) ) - 0.6, 0.0 );
 			vec2 px = r * 0.75 / vec2( textureSize( uPlanar, 0 ) );
-			for ( int i = 0; i < 5; i ++ ) iPlanar += min( textureLod( uPlanar, u + ilumVogel( i, 5.0, iRuido * 6.2831853 ) * px, lod ).rgb, vec3( 12.0 ) );
+			for ( int i = 0; i < 5; i ++ ) iPlanar += min( textureLod( uPlanar, u + ilumVogel( i, 5.0, iRuido * 1.3 ) * px, lod ).rgb, vec3( 12.0 ) );
 			iPlanar *= 0.2; iPlanarW = 1.0 - smoothstep( 0.5, 0.8, material.roughness );
 		}
 		iPlanar = max( ilumQuad( iPlanar ), vec3( 0.0 ) );
@@ -199,9 +217,128 @@ const LUZ = /* glsl */`
 #endif
 `;
 
+/* --- niveles bajo y medio: la misma luz con menos cuentas --- */
+// Las luces llegan en uniformes y cada casilla del plano sabe cuáles son las suyas (ver luces.js), el brillo es la
+// aproximación de GGX para móviles (Karis, Lazarov) y el rebote sale de dos lecturas en vez de cuatro.
+const PARS_RAPIDO = /* glsl */`
+uniform vec4 uRapidas[ MAX_LUCES_R * 3 ];   // por luz: posición y alcance · color y caída · código, coseno exterior, 1/(interior − exterior), dirección
+uniform sampler2D uCeldas;       // las cuatro luces de cada casilla (la primera lleva en el bit alto si entra el sol)
+uniform vec4 uLucesFuera;        // las de fuera de la nave
+uniform vec3 uTonoGana; uniform vec3 uTonoSube;   // gradación de la sala: color * gana + sube
+float ilumBrillo( const in vec3 n, const in vec3 v, const in vec3 l, const in float alfa, const in float ancho ) {
+	vec3 h = normalize( l + v ); float nh = saturate( dot( n, h ) ), lh = dot( l, h ), al = min( 1.0, alfa + ancho ), a2 = al * al, t = nh * nh * ( a2 - 1.0 ) + 1.0, k = alfa / al;
+	return min( k * k * a2 / ( t * t * max( lh * lh, 0.1 ) ), 64.0 );
+}
+vec3 ilumDirR( const in float c ) { int i = int( c ); return ilumDesOcta( vec2( float( i >> 12 ), float( i & 4095 ) ) / 4095.0 ); }
+`.replace('MAX_LUCES_R', String(MAX_LUCES));
+const LUZ_RAPIDA = /* glsl */`
+#if defined( RE_Direct )
+	vec3 iP = vIlumPosMundo, iN = inverseTransformDirection( geometryNormal, viewMatrix );
+	#ifdef ILUM_SOMBRAS
+		vec3 iNg = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
+	#else
+		vec3 iNg = iN;
+	#endif
+	vec3 iQ = iP - uOrigen + iNg * 0.2, iV = inverseTransformDirection( geometryViewDir, viewMatrix );
+	int iSala = ilumSala( iQ );
+	vec4 iCel = iSala > 0 ? texelFetch( uCeldas, ivec2( iQ.xz * uPlano.xy * uRejilla.xy ), 0 ) * 255.0 + 0.5 : uLucesFuera + 0.5;
+	bool iConSol = iSala == 0 ? uMotor.w > 0.0 : iCel.x > 128.0;
+	if ( iCel.x > 128.0 ) iCel.x -= 128.0;
+	float iRuido = 0.5, iLum = 0.0; vec3 iDif = vec3( 0.0 );
+	#ifdef STANDARD
+		vec3 iEsp = vec3( 0.0 ); float iAlfa = material.roughness * material.roughness, iMate = 1.0, iFino = 1.0;
+		#ifdef ILUM_FOTOS
+			if ( uReflPar.z > 0.5 && uReflPar.w > 0.5 && uMotor.y < 0.5 && iSala > 0 ) { iMate = smoothstep( 0.10, 0.42, material.roughness ); iFino = smoothstep( 0.05, 0.20, material.roughness ); }
+		#endif
+		#ifdef ILUM_HOJA
+			iMate = 0.0; iFino = 0.0;
+		#endif
+	#endif
+	#ifdef ILUM_SOMBRAS
+		iRuido = ilumIGN( gl_FragCoord.xy );
+		float iSomb = 1.0; int iHL = int( uHuecoLuz.x );
+		if ( uMotor.y < 0.5 && uSombPar.w > 0.5 && iSala > 0 && iHL >= 0 ) {
+			vec3 d = uRapidas[ iHL * 3 ].xyz - iP; float l = length( d );
+			if ( l < uRapidas[ iHL * 3 ].w && dot( iNg, d ) > - 0.1 * l && ( ( int( uRapidas[ iHL * 3 + 2 ].x ) >> 2 ) & 31 ) == iSala ) iSomb = mix( 1.0, ilumSombra( 0, iP, iNg, d / l, 0.32, iRuido ), texelFetch( uLuz, ivec2( 4, iHL ), 0 ).w );
+		}
+		iSomb = clamp( ilumQuad( iSomb ), 0.0, 1.0 );
+	#endif
+	for ( int k = 0; k < ILUM_LUCES; k ++ ) {
+		int i = int( iCel[ k ] ) - 1;
+		if ( i < 0 ) break;
+		vec4 a = uRapidas[ i * 3 ], e = uRapidas[ i * 3 + 2 ];
+		int m = int( e.x ), tipo = m & 3, sl = ( m >> 2 ) & 31;
+		vec3 d = a.xyz - iP, L; float d2 = dot( d, d ), v = d2 / ( a.w * a.w ), r = inversesqrt( max( d2, 0.0225 ) );
+		if ( tipo == 2 ) { L = - ilumDirR( e.w ); v = 1.0; }
+		else { if ( v >= 1.0 ) continue; L = d * r; v = 1.0 - v * v; v *= v; }
+		float nl = dot( iN, L ); if ( nl <= 0.0 ) continue;
+		vec4 b = uRapidas[ i * 3 + 1 ];
+		v *= nl; if ( tipo != 2 ) v *= pow( r, b.w );
+		if ( tipo == 3 ) v *= max( 0.0, 0.34 + 0.74 * L.y );
+		else if ( tipo == 1 ) { float q = saturate( ( - dot( L, ilumDirR( e.w ) ) - e.y ) * e.z ); v *= q * q * ( 3.0 - 2.0 * q ); }
+		if ( sl != iSala ) { int capa = ( m >> 7 ) & 63; if ( capa == 0 ) continue; v *= ilumVis( float( capa - 1 ), iQ ) * ilumPuertas( iSala, sl, iP - uOrigen, a.xyz - uOrigen ); }
+		#ifdef ILUM_SOMBRAS
+			if ( ( m >> 13 ) == 1 ) v *= iSomb;
+		#endif
+		vec3 c = b.rgb * v; iDif += c;
+		#ifdef STANDARD
+			iEsp += c * ( ( tipo == 3 ? iMate : iFino ) * ilumBrillo( iN, iV, L, iAlfa, ( tipo == 3 ? 0.17 : 0.023 ) * r ) );
+		#endif
+	}
+	if ( iConSol && uSol.w > 0.0 ) {
+		float nl = dot( iN, uSolDir );
+		if ( nl > 0.0 ) {
+			if ( iSala > 0 ) nl *= ilumSolPlano( iP - uOrigen + iNg * 0.04 );
+			vec3 c = uSol.rgb * nl; iDif += c;
+			#ifdef STANDARD
+				iEsp += c * ilumBrillo( iN, iV, uSolDir, iAlfa, 0.01 );
+			#endif
+		}
+	}
+	reflectedLight.directDiffuse += iDif * BRDF_Lambert( material.diffuseColor );
+	#ifdef STANDARD
+		reflectedLight.directSpecular += iEsp * material.specularColor * ( 0.0795775 * uAmbGI.w / ( material.roughness + 0.5 ) );
+	#endif
+	vec3 iRad = vec3( 0.0 );
+	bool iConGI = false;
+	#if defined( RE_IndirectDiffuse )
+	if ( iSala > 0 && uRejilla.w > 0.0 ) {
+		vec4 iS; vec3 iC;
+		if ( ilumGIC( iQ, iS, iC ) > 0.0 ) {
+			iConGI = true;
+			vec3 iE = iC * ( ilumGeo( iS, iN ) / max( iS.x, 0.000001 ) * uRejilla.w ) + uAmbGI.rgb;
+			irradiance = vec3( 0.0 );
+			#ifdef STANDARD
+				iLum = iS.x * uRejilla.w;
+				iblIrradiance += PI * iE;
+				vec3 iD = normalize( mix( reflect( - iV, iN ), iN, iAlfa * 0.5 ) );
+				iRad = iC * ( max( 1.0 + ( 3.0 - 1.8 * material.roughness ) * dot( iS.yzw, iD ) / max( iS.x, 0.000001 ), 0.08 ) * uRejilla.w ) + uAmbGI.rgb;
+				#ifdef ILUM_FOTOS
+					iRad = ilumReflejo( iP - uOrigen + iNg * 0.03, iSala, iD, material.roughness, iRad, iLum, iRuido );
+				#endif
+				radiance += iRad;
+				#ifdef USE_CLEARCOAT
+					clearcoatRadiance += iRad;
+				#endif
+			#else
+				irradiance += PI * iE;
+			#endif
+		}
+	}
+	#ifdef STANDARD
+		if ( ! iConGI ) radiance += irradiance * 0.3;
+	#endif
+	#endif
+#endif
+`;
+
 // Tras <aomap_fragment>: oclusión sólo sobre la luz indirecta (con el color del rebote múltiple, Jimenez).
 const OCLUSION = /* glsl */`
-#if defined( RE_Direct )
+#if defined( RE_Direct ) && defined( ILUM_RAPIDO )
+	#ifdef ILUM_ORM
+		reflectedLight.indirectDiffuse *= ilumOcl; reflectedLight.indirectSpecular *= ilumOcl;
+	#endif
+#elif defined( RE_Direct )
 	{
 		float ao = 1.0;
 		#ifdef ILUM_ORM
@@ -230,14 +367,21 @@ const OCLUSION = /* glsl */`
 const PARS_BASICO = /* glsl */`
 uniform vec4 uMotor;
 vec3 ilumFiel( vec3 y ) {
-	y = min( y, vec3( 0.94 ) );
+	const mat3 entra = mat3( vec3( 0.643038, 0.059269, 0.005962 ), vec3( 0.311187, 0.931436, 0.063929 ), vec3( 0.045775, 0.009295, 0.930118 ) );
+	const mat3 sale = mat3( vec3( 1.764741, -0.147028, -0.036337 ), vec3( -0.675778, 1.160252, -0.162436 ), vec3( -0.088963, -0.013224, 1.198773 ) );
+	y = min( entra * min( y, vec3( 0.94 ) ), vec3( 0.97 ) );
 	vec3 a = 1.0 - 0.983729 * y, b = 0.0245786 - 0.432951 * y, c = - 0.000090537 - 0.238081 * y;
-	return 0.6 * ( - b + sqrt( max( b * b - 4.0 * a * c, vec3( 0.0 ) ) ) ) / ( 2.0 * a );
+	return max( 0.6 * ( sale * ( ( - b + sqrt( max( b * b - 4.0 * a * c, vec3( 0.0 ) ) ) ) / ( 2.0 * a ) ) ), vec3( 0.0 ) );
 }`;
 const BASICO = /* glsl */`
 	if ( uMotor.z > 1.0 ) {
 		#ifdef ILUM_FIEL
 			outgoingLight = ilumFiel( outgoingLight );
+			#ifdef ILUM_VELO
+				// un panel semitransparente se mezcla como en pantalla y no en luz lineal, que lo volvería casi opaco
+				float iA = saturate( diffuseColor.a ), iB = 1.0 - pow( 1.0 - iA, 1.4 );
+				outgoingLight *= pow( iA, 1.4 ) / max( iB, 0.0001 ); diffuseColor.a = iB;
+			#endif
 		#else
 			float iM = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) );
 			outgoingLight = pow( outgoingLight / max( iM, 0.0001 ), vec3( 1.4 ) ) * iM * uMotor.z;
@@ -268,6 +412,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   const luces = crearLuces(scene, plano);
   const v3d = negro3D(), v2d = negro2D(), NY = 3;
   const U = {
+    uRapidas: { value: luces.rapidas }, uCeldas: { value: luces.texCeldas }, uLucesFuera: { value: luces.fuera },
     uLuz: { value: luces.tex }, uVis: { value: plano.tex }, uGI: { value: v3d },
     uPlano: { value: new THREE.Vector4(1 / plano.ancho, 1 / plano.fondo, plano.H, plano.generico ? 0 : plano.S / 2) },
     uRejilla: { value: new THREE.Vector4(plano.COLS, plano.ROWS, NY, 0) },
@@ -279,7 +424,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     uHuecoMat: { value: Array.from({ length: 5 }, () => new THREE.Matrix4()) }, uHuecoRect: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, uHuecoPar: { value: Array.from({ length: 5 }, () => new THREE.Vector4(1, 1, 1, 1)) }, uHuecoLuz: { value: new THREE.Vector4(-1, -1, -1, -1) },
     uMotor: { value: new THREE.Vector4(2, 0, 1, 0) }, uPant: { value: v2d }, uPantPar: { value: new THREE.Vector4(1, 1, 0, 1) }, uAmbGI: { value: new THREE.Vector4(0.0035, 0.0025, 0.0075, 1) },
     uPlanar: { value: v2d }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarPar: { value: new THREE.Vector4(0, 1, 1, 0) },
-    uEmisionGI: { value: 1 },
+    uEmisionGI: { value: 1 }, uTonoGana: { value: new THREE.Vector3(1, 1, 1) }, uTonoSube: { value: new THREE.Vector3() },
   };
   const solDir = (o.sol?.dir || new THREE.Vector3(0.85, 0.22, 0.48)).clone().normalize();
   const conSol = !!o.sol && o.sol.intensidad !== 0;
@@ -318,23 +463,29 @@ export function crearMotor(renderer, scene, camera, o = {}) {
       const espejo = !!m.userData.ilumEspejo;
       parchear(m, 'motor', (shader) => {
         parche.call(m, shader);
-        const def = (est.familia === 'b' ? '' : '#define ILUM_SOMBRAS\n') + (espejo && est.familia !== 'b' ? '#define ILUM_PLANAR\n' : '');
+        // familias: b (bajo), m (medio) y s (alto y ultra)
+        const f = est.familia, def = f === 'b' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 3\n' : f === 'm' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 4\n#define ILUM_SOMBRAS\n#define ILUM_FOTOS\n' : '#define ILUM_SOMBRAS\n' + (espejo ? '#define ILUM_PLANAR\n' : '');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <lights_pars_begin>', def + PARS + (est.familia === 'b' ? '' : SOMBRAS) + '#include <lights_pars_begin>')
-          .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LUZ)
+          .replace('#include <lights_pars_begin>', def + PARS + (f === 's' ? '' : PARS_RAPIDO) + (f === 'b' ? '' : SOMBRAS) + '#include <lights_pars_begin>')
+          .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + (f === 's' ? LUZ : LUZ_RAPIDA))
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + OCLUSION)
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
 	#if defined( RE_Direct ) && defined( OPAQUE )
 		if ( uMotor.y > 1.5 ) gl_FragColor.a = clamp( ( vIlumPosMundo.y - uOrigen.y ) * 0.25, 0.02, 1.0 );
 	#endif`);
-      }, () => 'motor:' + est.familia + (espejo ? 'e' : ''));
+        // la gradación de la sala en una sola cuenta (en alto la hace el pase final). Sólo si se pinta en pantalla (sRGB)
+        if (f !== 's') shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+	#if defined( RE_Direct ) && defined( OPAQUE )
+		if ( uMotor.y < 0.5 && linearToOutputTexel( vec4( 0.5 ) ).r > 0.6 ) gl_FragColor.rgb = gl_FragColor.rgb * uTonoGana + uTonoSube;
+	#endif`);
+      }, () => 'motor:' + est.familia + (espejo && est.familia === 's' ? 'e' : ''));
     } else if (esBrillo(m)) {
       materiales.add(m);
-      const fiel = esFiel(m);
+      const fiel = esFiel(m), velo = fiel && m.transparent && m.blending === THREE.NormalBlending && !m.premultipliedAlpha;
       parchear(m, 'motor', shader => {
         shader.uniforms.uMotor = U.uMotor;
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + (fiel ? '\n#define ILUM_FIEL' : '') + PARS_BASICO).replace('#include <opaque_fragment>', BASICO);
-      }, fiel ? 'fiel' : 'brillo');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + (fiel ? '\n#define ILUM_FIEL' : '') + (velo ? '\n#define ILUM_VELO' : '') + PARS_BASICO).replace('#include <opaque_fragment>', BASICO);
+      }, velo ? 'velo' : fiel ? 'fiel' : 'brillo');
     }
   }
 
@@ -366,7 +517,8 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   /* --- calidad --- */
   function setNivel(n, r) {
     est.n = n; est.r = r; U.uMotor.value.x = n;
-    const fam = r.sombras ? 's' : 'b';
+    const fam = n >= 2 ? 's' : r.sombras || r.sondasReflejo ? 'm' : 'b';
+    luces.conCeldas = fam !== 's';
     if (fam !== est.familia) { est.familia = fam; for (const m of materiales) m.needsUpdate = true; }
     luces.maxPorSala = [5, 8, 12, 16][n];
     if (r.sombras) {
@@ -375,6 +527,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     } else sombras.activo = false;
     if (!r.ao) pantalla.apagar();
     if (!r.reflejoPlano) reflejos.apagarEspejo();
+    reflejos.directo = !r.hdr;
     const antes = reflejos.activo; reflejos.activo = !!r.sondasReflejo;
     if (reflejos.activo && !antes && sondas.listo) prepararReflejos();
     est.gi = [0.25, 0.1, 1 / 30, 0][n];
@@ -409,7 +562,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     // muebles nuevos (un módulo que se acaba de montar): se rehace el rebote cuando dejan de llegar
     if (est.nuevos > 2 && !sondas.horneando && est.t - est.tNuevo > 1.5 && est.t - est.tHorno > 12) hornear();
     o.puertas?.(plano.puertas);
-    for (const p of plano.puertas) if (Math.abs((p._v ?? -1) - p.abierta) > .02) { p._v = p.abierta; luces.cambiadas.add(p.s1); luces.cambiadas.add(p.s2); }
+    for (const p of plano.puertas) if (Math.abs((p._v ?? -1) - p.abierta) > .02) { p._v = p.abierta; for (const s of [p.s1, p.s2]) { luces.cambiadas.add(s); luces.sucias.add(s); } }
     luces.actualizar({ maxVis: est.cuadro < 5 ? 99 : 2 });
     U.uMotor.value.z = hdr ? (est.r.brilloHDR ?? 2.2) : 1;
     U.uMotor.value.w = conSol && scene.userData.ilumSolExterior !== false && ![...luces.entradas.keys()].some(l => l.isDirectionalLight && l.visible) ? 1 : 0;
@@ -426,7 +579,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
       if (reflejos.pendientes) { o.mostrarTodo?.(true); try { reflejos.avanzar(est.r.carasPorFrame ?? 1); } finally { o.mostrarTodo?.(false); } }
     }
     if (!xr) {
-      if (est.r.reflejoPlano && est.familia !== 'b' && ESPEJO.size) reflejos.espejo(cam, [...ESPEJO], est.r.reflejoPlano, plano.origen[1]);
+      if (est.r.reflejoPlano && est.familia === 's' && ESPEJO.size) reflejos.espejo(cam, [...ESPEJO], est.r.reflejoPlano, plano.origen[1]);
       renderer.getDrawingBufferSize(tam);
       if (est.r.ao) { pantalla.pasar(cam, tam.x, tam.y, { factor: est.r.gbuffer || .5, radio: est.r.radioAO ?? .8, cortes: est.n >= 3 ? 3 : 2, pasos: est.n >= 3 ? 6 : 4 }); U.uPantPar.value.w = est.r.fuerzaAO ?? 1; }
     } else { U.uPantPar.value.z = 0; U.uPlanarPar.value.x = 0; }

@@ -21,6 +21,17 @@ export function crearLuces(scene, plano) {
   const tex = new THREE.DataTexture(d, COLS_TEX, filas, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   tex.userData = { rendimiento: { ignorar: true } };
+  // Copia compacta para los niveles bajo y medio: tres vec4 por luz en uniformes (leer una textura de coma flotante por
+  // cada luz y píxel es lo más caro en una gráfica modesta) y las cuatro luces que más pintan en cada casilla.
+  const rapidas = new Float32Array(MAX_LUCES * 12), nCeldas = plano.COLS * plano.ROWS, celdas = new Uint8Array(nCeldas * 4), fuera = new THREE.Vector4();
+  const texCeldas = new THREE.DataTexture(celdas, plano.COLS, plano.ROWS, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texCeldas.minFilter = texCeldas.magFilter = THREE.NearestFilter; texCeldas.generateMipmaps = false; texCeldas.needsUpdate = true; texCeldas.userData = { rendimiento: { ignorar: true } };
+  const salasDe = Array.from({ length: nCeldas }, (_, c) => {            // salas que pisan cada casilla
+    const cx = c % plano.COLS, cz = (c / plano.COLS) | 0, t = plano.W / plano.COLS, r = [];
+    for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) { const s = plano.mapa[(cz * t + j) * plano.W + cx * t + i]; if (s && !r.includes(s)) r.push(s); }
+    return r;
+  });
+  const sucias = new Set(); let conCeldas = false, espera = 0;
   const poner = (x, fila, a, b, c, e) => { const k = (fila * COLS_TEX + x) * 4; d[k] = a; d[k + 1] = b; d[k + 2] = c; d[k + 3] = e; };
 
   // tabla puerta → sala cuya fila lleva su abertura (la usa el reiluminado de sondas)
@@ -53,6 +64,7 @@ export function crearLuces(scene, plano) {
     e.luz.layers.mask = e.capas; entradas.delete(e.luz); huecos[e.i] = null;
     if (e.capa >= 0) capasVis[e.capa] = null;
     for (let x = 0; x < COLS_TEX; x++) poner(x, e.i, 0, 0, 0, 0);
+    marcar(e);
   }
 
   /** Busca luces nuevas en la escena y suelta las que ya no están. `extra` = M.luces de la nave. */
@@ -67,7 +79,7 @@ export function crearLuces(scene, plano) {
     return entradas.size;
   }
 
-  function marcar(e) { cambiadas.add(e.sala); if (e.llega) for (let i = 1; i < e.llega.length; i++) if (e.llega[i] > .03) cambiadas.add(i); }
+  function marcar(e) { sucias.add(e.sala); if (e.llega) for (let i = 1; i < e.llega.length; i++) if (e.llega[i] > .03) sucias.add(i); cambiadas.add(e.sala); if (e.llega) for (let i = 1; i < e.llega.length; i++) if (e.llega[i] > .03) cambiadas.add(i); }
   const visibleDeVerdad = o => { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === scene) return true; } return false; };
 
   /** Copia el estado de las luces y arma la lista de cada sala. Devuelve cuánto ha cambiado la luz (0..1). */
@@ -105,8 +117,15 @@ export function crearLuces(scene, plano) {
       poner(2, e.i, e.dir.x, e.dir.y, e.dir.z, e.tipo);
       const cosI = l.isSpotLight ? Math.cos(l.angle * (1 - l.penumbra)) : 1, cosE = l.isSpotLight ? Math.cos(l.angle) : 0;
       poner(3, e.i, cosI, cosE, e.sala && e.capa >= 0 ? e.capa : -1, e.sala);
-      poner(4, e.i, e.hueco, e.radio, e.espec, e.fSombra);
+      poner(4, e.i, e.hueco, e.radio, e.techo ? -e.espec : e.espec, e.fSombra);     // brillo negativo: la lámpara se ve (ver motor.js)
+      if (conCeldas) {
+        const k = e.i * 12; rapidas[k] = _p.x; rapidas[k + 1] = _p.y; rapidas[k + 2] = _p.z; rapidas[k + 3] = alc;
+        rapidas[k + 4] = r; rapidas[k + 5] = g; rapidas[k + 6] = b; rapidas[k + 7] = decay;
+        rapidas[k + 8] = e.tipo | (e.sala << 2) | ((e.sala && e.capa >= 0 ? e.capa + 1 : 0) << 7) | ((e.hueco + 1) << 13);
+        rapidas[k + 9] = cosE; rapidas[k + 10] = 1 / Math.max(cosI - cosE, .001); rapidas[k + 11] = empaquetar(e.dir);
+      }
     }
+    if (conCeldas && sucias.size && --espera <= 0) { espera = 12; repartirCeldas(); }
     // puertas y listas por sala
     for (const s of plano.salas) {
       const i = s ? s.i : 0; if (i >= MAX_SALAS) break;
@@ -133,12 +152,48 @@ export function crearLuces(scene, plano) {
     return cambio;
   }
 
+  // dirección en 24 bits (octaedro), que un float de 32 guarda exacta
+  function empaquetar(v) {
+    const m = Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z) || 1; let x = v.x / m, z = v.z / m;
+    if (v.y < 0) { const a = x; x = (1 - Math.abs(z)) * (a >= 0 ? 1 : -1); z = (1 - Math.abs(a)) * (z >= 0 ? 1 : -1); }
+    return Math.round((x * .5 + .5) * 4095) * 4096 + Math.round((z * .5 + .5) * 4095);
+  }
+  /** Elige las cuatro luces que más se notan en cada casilla de las salas que han cambiado. Donde dos se relevan pintan lo mismo, así que no se ve el corte. */
+  function repartirCeldas() {
+    const S = plano.S, vivas = []; for (const e of entradas.values()) if (e.activa) vivas.push(e);
+    const mejor = [0, 0, 0, 0], peso = [0, 0, 0, 0];
+    const meter = (i, w) => { if (w <= peso[3]) return; let k = 3; while (k > 0 && w > peso[k - 1]) { peso[k] = peso[k - 1]; mejor[k] = mejor[k - 1]; k--; } peso[k] = w; mejor[k] = i + 1; };
+    for (let c = 0; c < nCeldas; c++) {
+      const ss = salasDe[c]; if (!ss.length || !ss.some(s => sucias.has(s))) continue;
+      const x = (c % plano.COLS + .5) * S + plano.origen[0], z = (((c / plano.COLS) | 0) + .5) * S + plano.origen[2];
+      mejor.fill(0); peso.fill(0);
+      for (const e of vivas) {
+        if (e.tipo === TIPO.direccional || !e.sala) continue;
+        const d2 = (e.pos.x - x) ** 2 + (e.pos.z - z) ** 2, a2 = e.alcance * e.alcance; if (d2 >= a2) continue;
+        let v = 0;
+        for (const s of ss) {
+          if (s === e.sala) { v = 1; break; }
+          const l = e.llega ? e.llega[s] : 0; if (l < .03) continue;
+          v = Math.max(v, l * (plano.salas[s].puerta ? plano.salas[s].puerta.abierta : 1) * (plano.salas[e.sala]?.puerta ? plano.salas[e.sala].puerta.abierta : 1));
+        }
+        if (v < .01) continue;
+        const f = 1 - (d2 / a2) ** 2; meter(e.i, e.lum * v * f * f / Math.pow(d2 + 1, (e.luz.decay ?? 2) / 2));
+      }
+      const sol = ss.some(s => plano.salas[s].sol) ? 128 : 0;
+      for (let k = 0; k < 4; k++) celdas[c * 4 + k] = mejor[k] | (k ? 0 : sol);
+    }
+    mejor.fill(0); peso.fill(0); for (const e of vivas) if (!e.sala) meter(e.i, e.lum); fuera.set(...mejor);
+    sucias.clear(); texCeldas.needsUpdate = true;
+  }
+
   return {
-    tex, entradas, adoptar, soltar, escanear, actualizar, poner, cambiadas,
+    tex, entradas, rapidas, texCeldas, fuera, sucias,
+    /** Mantiene al día la copia compacta (sólo la leen los niveles bajo y medio). */
+    set conCeldas(v) { if (v && !conCeldas) { for (const s of plano.salas) sucias.add(s ? s.i : 0); espera = 0; } conCeldas = v; }, get conCeldas() { return conCeldas; }, adoptar, soltar, escanear, actualizar, poner, cambiadas,
     get lista() { return [...entradas.values()]; },
     set maxPorSala(n) { maxPorSala = n; }, get maxPorSala() { return maxPorSala; },
     /** ¿Quedan mapas de visibilidad por calcular? */
     pendientes() { let n = 0; for (const e of entradas.values()) if (e.capa >= 0 && e.activa && e.visPos.x > 1e8) n++; return n; },
-    dispose() { for (const e of [...entradas.values()]) soltar(e); tex.dispose(); },
+    dispose() { for (const e of [...entradas.values()]) soltar(e); tex.dispose(); texCeldas.dispose(); },
   };
 }
