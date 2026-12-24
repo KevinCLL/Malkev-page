@@ -106,7 +106,13 @@ async function embarcar(page: Page, nave: Frame, sala: Sala): Promise<void> {
   }
   const [, tipo, id] = /^(sala|modo)=([^&]+)/.exec(destino.nave!) ?? [];
   if (tipo === 'sala') await expect.poll(() => ultimo('room'), { ...esperar, message: `no aparece en «${id}»` }).toMatchObject({ id });
-  if (tipo === 'modo') await expect.poll(() => ultimo('mode'), { ...esperar, message: `no se abre «${id}»` }).toMatchObject({ mode: id });
+  if (tipo === 'modo') {
+    await expect.poll(() => ultimo('mode'), { ...esperar, message: `no se abre «${id}»` }).toMatchObject({ mode: id });
+    // La nave lo anuncia antes de cargarlo, y mientras tanto el lienzo sigue vacío detrás de la pantalla de carga.
+    await expect
+      .poll(() => nave.evaluate(() => window.__humo.listos), { timeout: 90_000, message: `«${id}» no termina de cargar` })
+      .toContain(id);
+  }
   await expect(page).toHaveURL(destino.ruta);
   await expect(page).toHaveTitle(`${destino.nombre} · La Malkevnia`);
 }

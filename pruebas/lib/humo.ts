@@ -17,6 +17,8 @@ interface Sondas {
   /** Fotogramas que quedan por muestrear; al pedir una muestra se pone a un número y baja sola. */
   muestras: number;
   colores: number;
+  /** Modos de la nave (universo, superficie…) cuya escena ya está en marcha. */
+  listos: string[];
   mensajes: Mensaje[];
 }
 
@@ -43,7 +45,7 @@ const FOTOGRAMA_MS = 45_000;
 
 export async function ponerSondas(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, paron: 0, ultimo: 0, muestras: 0, colores: 0, mensajes: [] });
+    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, paron: 0, ultimo: 0, muestras: 0, colores: 0, listos: [], mensajes: [] });
     const vistos = new Set<HTMLCanvasElement>();
     // Contextos que el propio módulo suelta con WEBGL_lose_context (p. ej. rendimiento.js al
     // sondear la GPU con un canvas temporal): eso no es un fallo.
@@ -117,6 +119,7 @@ export async function ponerSondas(page: Page): Promise<void> {
       }
     });
 
+    window.addEventListener('malkevnia:modeready', (e) => humo.listos.push((e as CustomEvent<{ mode: string }>).detail.mode));
     window.addEventListener('message', (e: MessageEvent) => {
       if (e.origin === location.origin && e.data?.fuente === 'malkevnia') humo.mensajes.push({ evento: e.data.evento, detalle: e.data.detalle });
     });
@@ -156,7 +159,7 @@ export async function esperarArranque(escena: Frame, fallos: Fallos): Promise<vo
 }
 
 /** Deja correr la escena un rato (hay errores que salen al animar), mira lo que hay pintado y devuelve el recuento. */
-export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sondas, 'ultimo' | 'muestras' | 'mensajes'>> {
+export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sondas, 'ultimo' | 'muestras' | 'listos' | 'mensajes'>> {
   await page.waitForTimeout(CORRER_MS);
   let quedan = 12;
   await escena.evaluate((n) => { window.__humo.muestras = n; }, quedan);
