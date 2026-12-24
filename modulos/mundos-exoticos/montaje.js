@@ -1,104 +1,179 @@
-// montaje.js · Extensión de los mundos exóticos para La Malkevnia unificada
-// Contrato: /mnt/project-files/malkevnia-unificada/CONTRATO.md  (export default async function montar(M))
+// montaje.js · Extensión para La Malkevnia unificada: mundos exóticos
+// Sigue /mnt/project-files/malkevnia-unificada/CONTRATO.md (secciones 2, 4 y 5).
 //
-// Qué hace al montarse:
-//   1. Publica la API en M.exoticos (generatePlanet, planetSpec, EXOTIC_TYPES, REGISTRO_EXOTICOS… + abrir/cerrar).
-//   2. Si el generador de planetas v2 está disponible (M.planetasProcedurales.registerPlanetTypes o
-//      globalThis.PlanetasProcedurales.registerPlanetTypes), registra los tipos exóticos para que cualquier
-//      semilla del universo pueda caer en uno (~35 % del total).
-//   3. Añade el modo a pantalla completa «cartografia» (atlas de mundos exóticos) con su propio renderer,
-//      que se libera al salir. Se abre con M.exoticos.abrir({ semilla, tipo }) o con los comandos del
-//      ordenador de a bordo: atlas, cartografia, exoticos (admite una semilla: «atlas k3x9q2»).
-// No crea AudioContext ni captura teclas mientras el modo está cerrado.
+//   1. Registra los tipos exóticos en planetas-procedurales/planetas.js: desde ese momento cualquier semilla
+//      del universo (cartografía estelar incluida) puede caer en uno de ellos (~35 % de los planetas).
+//   2. Modo a pantalla completa «atlas» con M.modos.entrar: la capa hace el fundido, para la nave, cambia el
+//      audio a 'espacio' y emite `mode` y `modeready`. El visor trae su propio botón de volver, su Esc (primero
+//      cierra lo que haya abierto y después sale) y su resolución adaptable (rendimientoPropio).
+//   3. Consola en el puente: la delantera de babor (x1 − 2,3 · cz − 4,4) gana un tiovivo de mundos
+//      holográficos y una interacción. No añade colisiones. Si el sitio está ocupado, busca otro o no se pone.
+//   4. Órdenes del ordenador (atlas, exoticos, mundos + semilla o tipo), botón en el menú de pausa y enlace
+//      directo #atlas o #atlas-<tipo>--<semilla>.
+//
+// Qué deja en M:  M.exoticos = { …API del módulo, abrir({ clave | tipo, semilla }) → Promise, cerrar(), abierto, visor }
+// No crea AudioContext ni escucha teclas mientras el atlas está cerrado. El visor solo se descarga al abrirlo.
 
 import * as API from './mundos-exoticos.js';
-import { crearVisor } from './visor.js';
 
-const COMANDOS = new Set(['atlas', 'cartografia', 'cartografía', 'exoticos', 'exóticos', 'mundos']);
+const MODO = 'atlas';
+const COMANDOS = new Set(['atlas', 'exoticos', 'exóticos', 'mundos']);
 
 export default async function montar(M) {
-  let visor = null;
-  let previo = null;
+  let visor = null;          // el visor vivo, mientras dura el modo
+  let abierto = null;        // promesa del modo en curso (se resuelve al volver a la nave)
+  let salirModo = null;
   const offs = [];
-
-  function emitir(evento, detalle) {
-    if (M.bus?.emit) M.bus.emit(evento, detalle);
-    else window.dispatchEvent(new CustomEvent('malkevnia:' + evento, { detail: detalle }));
-  }
-
-  function abrir({ semilla, tipo } = {}) {
-    if (visor) { if (semilla) visor.mostrar(semilla, tipo); return visor; }
-    previo = M.modos?.actual ?? 'nave';
-    M.suspend?.();
-    M.movil?.setEnabled?.(false);
-    emitir('mode', { mode: 'cartografia', id: semilla || null, prev: previo });
-    M.audio?.ambiente?.('espacio');
-    visor = crearVisor(document.body, {
-      modo: 'nave',
-      calidad: M.calidad?.() || 'alta',
-      semilla: semilla || API.randomSeed(),
-      tipo: tipo || undefined,
-      alCerrar: cerrar,
-      onMundo: (meta) => emitir('scan', { seed: meta.seed, name: meta.nombre, type: meta.tipo, exotico: true }),
-    });
-    return visor;
-  }
-
-  function cerrar() {
-    if (!visor) return;
-    visor.dispose();
-    visor = null;
-    emitir('mode', { mode: 'nave', id: null, prev: 'cartografia' });
-    M.movil?.setEnabled?.(true);
-    M.resume?.();
-  }
-
-  // 1. API pública
-  M.exoticos = { ...API, abrir, cerrar, get abierto() { return !!visor; } };
-
-  // 2. Registro en el generador de planetas (si ya existe o cuando aparezca)
-  let registrado = false;
-  function intentarRegistro() {
-    if (registrado) return true;
-    const reg = M.planetasProcedurales?.registerPlanetTypes || globalThis.PlanetasProcedurales?.registerPlanetTypes;
-    if (typeof reg !== 'function') return false;
-    try { reg(API.REGISTRO_EXOTICOS); registrado = true; } catch (e) { console.warn('[mundos-exoticos] no se pudo registrar en planetas.js:', e); }
-    return registrado;
-  }
-  if (!intentarRegistro()) {
-    for (const ev of ['modules', 'loaded']) {
-      const fn = () => intentarRegistro();
-      window.addEventListener('malkevnia:' + ev, fn);
-      offs.push(() => window.removeEventListener('malkevnia:' + ev, fn));
-    }
-  }
-
-  // 3. Comandos del ordenador de a bordo
-  const alComando = (e) => {
-    const { name, args } = e.detail || {};
-    if (!name || !COMANDOS.has(String(name).toLowerCase())) return;
-    const a = Array.isArray(args) ? args : String(args || '').split(/\s+/).filter(Boolean);
-    const sem = a[0];
-    const tipo = a.find(x => API.EXOTIC_TYPES[x]);
-    abrir({ semilla: sem && !API.EXOTIC_TYPES[sem] ? sem : undefined, tipo });
+  const escuchar = (ev, fn, una = false) => {
+    const f = (e) => fn(e?.detail ?? {});
+    window.addEventListener('malkevnia:' + ev, f, { once: una });
+    offs.push(() => window.removeEventListener('malkevnia:' + ev, f));
   };
-  window.addEventListener('malkevnia:command', alComando);
-  offs.push(() => window.removeEventListener('malkevnia:command', alComando));
+  const emitir = (ev, d) => { if (M.bus?.emit) M.bus.emit(ev, d); else window.dispatchEvent(new CustomEvent('malkevnia:' + ev, { detail: d })); };
 
-  // Ajustes en el menú de pausa: acceso directo al atlas
+  /* ---------- 1 · Los tipos exóticos, en el generador de planetas ---------- */
+  try {
+    const P = M.planetasProcedurales?.registerPlanetTypes ? M.planetasProcedurales : await import('../planetas-procedurales/planetas.js');
+    P.registerPlanetTypes(API.REGISTRO_EXOTICOS);
+  } catch (e) { console.warn('[mundos-exoticos] los planetas del universo seguirán siendo los de siempre:', e?.message || e); }
+
+  /* ---------- 2 · El atlas ---------- */
+  // Acepta una clave («coralino--a1», «malkev», «coralino») o { tipo, semilla }.
+  function leer({ clave, tipo, semilla, seed } = {}) {
+    let s = semilla ?? seed ?? null, t = tipo ?? null;
+    if (clave) {
+      const partes = String(clave).trim().split('--');
+      if (API.EXOTIC_TYPES[partes[0].toLowerCase()]) { t = partes.shift().toLowerCase(); s = partes[0] ?? null; } else s = partes[0];
+    }
+    if (t && !API.EXOTIC_TYPES[t]) t = null;
+    return s || t ? { tipo: t || undefined, seed: s || undefined } : null;
+  }
+
+  function abrir(op = {}) {
+    const destino = leer(typeof op === 'string' ? { clave: op } : op);
+    if (visor) { if (destino) visor.irA({ ...destino, seed: destino.seed || API.randomSeed() }); return abierto; }
+    if (abierto) return abierto; // ya entrando (fundido en curso)
+    const crear = async (contenedor, calidad) => {
+      const { crearVisor } = await import('./visor.js');
+      visor = crearVisor(contenedor, {
+        modo: 'nave', calidad, ...(destino || {}), alCerrar: () => salirModo?.(),
+        onMundo: (m) => emitir('scan', { seed: m.seed, name: m.nombre, type: m.tipo, exotico: true }),
+      });
+      await visor.listo?.catch?.(() => {}); // el fundido se abre con el mundo ya puesto
+    };
+    const fin = () => { visor?.dispose(); visor = null; salirModo = null; };
+
+    if (M.modos?.entrar) {
+      abierto = Promise.resolve(M.modos.entrar(MODO, {
+        ambiente: 'espacio', lienzo: false, botonSalir: false, salirConEsc: false, idDestino: typeof op === 'string' ? op : op.clave ?? null,
+        crear: async ({ contenedor, salir, calidad }) => {
+          let saliendo = false;
+          salirModo = () => { if (!saliendo) { saliendo = true; salir(); } };
+          await crear(contenedor, calidad ?? M.calidad?.() ?? 'alta');
+          return { rendimientoPropio: true, visor, dispose: fin };
+        },
+      })).catch((e) => { console.warn('[mundos-exoticos]', e); }).finally(() => { fin(); abierto = null; });
+      return abierto;
+    }
+
+    // A mano: nave sin capa unificada
+    const capa = document.createElement('div');
+    capa.style.cssText = 'position:fixed;inset:0;z-index:30;background:#07050f';
+    document.body.appendChild(capa);
+    M.suspend?.(); M.movil?.setEnabled?.(false);
+    if (M.setMode) M.setMode(MODO, null); else emitir('mode', { mode: MODO, id: null, prev: 'nave' });
+    M.audio?.ambiente?.('espacio');
+    abierto = new Promise((resolver) => {
+      salirModo = () => {
+        fin(); capa.remove(); abierto = null;
+        if (M.setMode) M.setMode('nave', M.lastRoom?.id ?? null); else emitir('mode', { mode: 'nave', id: null, prev: MODO });
+        M.movil?.setEnabled?.(true); M.resume?.(); resolver();
+      };
+    });
+    crear(capa, M.calidad?.() ?? 'alta').catch((e) => { console.warn('[mundos-exoticos]', e); salirModo?.(); });
+    return abierto;
+  }
+  const cerrar = () => salirModo?.();
+
+  /* ---------- 4 · Órdenes, menú de pausa y enlace directo ---------- */
+  escuchar('command', ({ name, args }) => {
+    if (!COMANDOS.has(String(name ?? '').toLowerCase())) return;
+    const a = (Array.isArray(args) ? args : String(args ?? '').split(/\s+/)).filter(Boolean);
+    const tipo = a.find((x) => API.EXOTIC_TYPES[x]), resto = a.filter((x) => x !== tipo).join('-');
+    abrir(tipo ? { tipo, semilla: resto || undefined } : resto ? { clave: resto } : {});
+  });
+  escuchar('destino', ({ modo, id }) => { if (modo === MODO) abrir(id ? { clave: id } : {}); });
+  try { // en corto, sin «=», que es lo que deja pasar el visor de Artifacts
+    const m = /^atlas(?:-(.+))?$/i.exec(decodeURIComponent(location.hash.replace(/^#/, '')).trim());
+    if (m) escuchar('start', () => setTimeout(() => abrir(m[1] ? { clave: m[1] } : {}), 500), true);
+  } catch { /* hash ilegible: sin enlace */ }
   if (M.pausa?.seccion) {
     const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = 'Abrir el atlas de mundos exóticos';
-    b.addEventListener('click', () => abrir());
-    M.pausa.seccion('Cartografía de lo imposible', b);
+    b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Abrir el atlas';
+    b.addEventListener('click', () => { const p = document.getElementById('pause'); if (p && !p.hidden) { p.hidden = true; emitir('pause', { paused: false }); } abrir(); });
+    M.pausa.seccion('Atlas de mundos exóticos', b);
   }
+
+  /* ---------- 3 · Consola del puente ---------- */
+  let consola = null;
+  try { consola = await montarConsola(M, () => abrir()); } catch (e) { console.warn('[mundos-exoticos] consola del puente:', e); }
+
+  const { ...api } = API;
+  M.exoticos = Object.defineProperties({ ...api, abrir, cerrar, consola }, {
+    abierto: { get: () => !!visor, enumerable: true }, visor: { get: () => visor, enumerable: true },
+  });
+  const mia = M.exoticos;
 
   return {
     dispose() {
-      cerrar();
+      cerrar(); consola?.quitar();
       for (const f of offs) f();
-      if (M.exoticos?.abrir === abrir) delete M.exoticos;
+      if (M.exoticos === mia) delete M.exoticos;
     },
   };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Consola del puente: tres mundos imposibles en un tiovivo de luz     */
+/* ------------------------------------------------------------------ */
+async function montarConsola(M, abrir) {
+  const THREE = M.THREE, r = M.rooms?.puente;
+  if (!THREE || !r || typeof M.registerModule !== 'function') return null;
+  const ocupado = (x, z) => (globalThis.__nave?.interact || []).some((it) => Math.hypot(it.x - x, it.z - z) < Math.max(1.6, (it.r || 1.5) * 0.85));
+  const cz = r.cz ?? (r.z0 + r.z1) / 2, cx = r.cx ?? (r.x0 + r.x1) / 2;
+  const h = [
+    { x: r.x1 - 2.3, z: cz - 4.4, usar: { x: r.x1 - 3.2, z: cz - 4.4 }, y: 1.62 },
+    { x: r.x1 - 1.95, z: cz - 2.2, usar: { x: r.x1 - 2.9, z: cz - 2.2 }, y: 1.62 },
+    { x: cx + 1.5, z: r.z0 + 0.9, usar: { x: cx + 1.5, z: r.z0 + 1.9 }, y: 1.35 },
+  ].find((p) => !ocupado(p.usar.x, p.usar.z));
+  if (!h) return null;
+
+  const cosas = [], t3 = (o) => (cosas.push(o), o);
+  const luz = (color, opacity) => t3(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const holo = new THREE.Group(), tiovivo = new THREE.Group();
+  holo.add(tiovivo);
+  const malla = (g, m, ...hijos) => { const o = new THREE.Mesh(t3(g), m); if (hijos.length) o.add(...hijos); return o; };
+  const cristal = malla(new THREE.IcosahedronGeometry(0.1, 0), luz(0xb59bff, 0.34), new THREE.LineSegments(t3(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.1, 0))), t3(new THREE.LineBasicMaterial({ color: 0xe2d6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))));
+  const rosca = malla(new THREE.TorusGeometry(0.078, 0.034, 14, 36), luz(0x7fd6ff, 0.42), malla(new THREE.SphereGeometry(0.016, 12, 8), luz(0xfff0c8, 1)));
+  rosca.rotation.x = 1.1;
+  const disco = malla(new THREE.CylinderGeometry(0.105, 0.03, 0.05, 28), luz(0xff9fe0, 0.4), malla(new THREE.ConeGeometry(0.03, 0.05, 10), luz(0xffd9f2, 0.7)));
+  disco.children[0].position.y = 0.05;
+  const mundos = [cristal, rosca, disco];
+  mundos.forEach((m, i) => { const a = i / 3 * Math.PI * 2; m.userData.a = a; tiovivo.add(m); m.position.set(Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); });
+  const orbita = malla(new THREE.TorusGeometry(0.3, 0.0035, 4, 72), luz(0xb69cff, 0.4)); orbita.rotation.x = Math.PI / 2; tiovivo.add(orbita);
+  const haz = malla(new THREE.ConeGeometry(0.42, 0.55, 32, 1, true), luz(0x9b7bff, 0.06)); haz.position.y = -0.32; haz.rotation.x = Math.PI; holo.add(haz);
+
+  const reg = await M.registerModule('puente', {
+    mount(ctx) {
+      holo.position.set(h.x, h.y, h.z);
+      ctx.group.add(holo);
+      ctx.addInteract({ x: h.usar.x, z: h.usar.z, r: 1.45, label: 'Atlas de mundos exóticos', run: abrir });
+      ctx.onFrame((t) => {
+        tiovivo.rotation.y = t * 0.22;
+        cristal.rotation.y = t * 0.7; rosca.rotation.z = t * 0.5; disco.rotation.y = -t * 0.4;
+        for (const m of mundos) m.position.y = Math.sin(t * 1.2 + m.userData.a) * 0.025;
+      });
+    },
+  }, { replace: false });
+  return { x: h.usar.x, z: h.usar.z, quitar() { reg?.unmount?.(); holo.removeFromParent(); for (const o of cosas) o.dispose(); } };
 }

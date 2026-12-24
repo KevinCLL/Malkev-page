@@ -1355,7 +1355,9 @@ export function registroExoticos(pesoTotal = 54) {
       nombre: t.nombre, familia: t.familia || 'cosmico', zonas: t.zonas || ['habitable'], exotico: true,
       peso: +(((t.peso ?? 10) * pesoTotal) / SUMA_PESOS).toFixed(3),
     }])),
-    planetSpec, generatePlanet,
+    planetSpec,
+    // en un sistema se ven muchos planetas a la vez y casi todos pequeños: el nivel medio usa las mallas ligeras
+    generatePlanet: (seed, opts = {}) => generatePlanet(seed, { ...opts, detail: opts.detail === 'alta' ? 'alta' : 'baja' }),
   };
 }
 export const REGISTRO_EXOTICOS = registroExoticos(54);

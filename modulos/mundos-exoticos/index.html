@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartografía de lo imposible</title>
+<meta name="claude:search" content="Atlas interactivo en 3D de mundos imposibles para La Malkevnia: planetas de cristal, vivos, huecos, planos, de juego y de física imposible, todos generados a partir de una semilla. Se viaja de uno a otro, se cambia su civilización y sus lunas, se enseña su campo gravitatorio, se visita cada luna y se guardan los favoritos. Módulo Three.js con catálogo por familias.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" data-mx-fuentes="1" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; background: #07050f; color: #e9e2ff; overflow: hidden; }
+#arranque { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; font: 300 18px/1.5 "Exo 2", system-ui, sans-serif; color: #b3a8dc; }
+#arranque b { display: block; font: 500 clamp(22px, 4vw, 34px)/1.2 "Orbitron", "Exo 2", system-ui, sans-serif; color: #e9e2ff; margin-bottom: 8px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<p id="arranque"><b>Cartografía de lo imposible</b><span>Calculando el rumbo hacia el primer mundo…</span></p>
+<noscript><p style="padding:24px">La cartografía necesita JavaScript y WebGL para dibujar los mundos.</p></noscript>
+<!-- Un mundo concreto en el hash: #semilla, #tipo o #tipo--semilla (por ejemplo, #cristalino--k3x9q2). -->
+<script type="module">
+const arranque = document.getElementById('arranque');
+try {
+  const { crearVisor } = await import('./visor.js');
+  crearVisor(document.body, { hash: true });
+  arranque.remove();
+} catch (e) {
+  console.error(e);
+  arranque.lastElementChild.textContent = 'No se han podido cargar los gráficos 3D. Recarga la página o prueba con otro navegador.';
+}
+</script>
+</body>
+</html>

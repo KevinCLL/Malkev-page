@@ -235,7 +235,7 @@ export default {
       g.setIndex(idx);
       return track(g);
     }
-    const RS = baja ? 5 : media ? 7 : 9, LV = baja ? 1 : 2;
+    let RS = baja ? 5 : media ? 7 : 9, LV = baja ? 1 : 2;
     // tronco con raíces abiertas y curva suave; devuelve el punto superior
     function trunkPts(h, bendX, bendZ, segs, wob = 0) {
       const pts = [];
@@ -366,6 +366,8 @@ export default {
       trees.push({ d, H: rng.range(0.035, 0.1), colossal: false });
     }
     const models = [model(V.id, false), model(V.id, false), model(V.id, true)];
+    RS = 4; LV = 1; // los pequeños, con un modelo ligero
+    models.push(model(V.id, false), model(V.id, true));
     const treeVert = /* glsl */`
       attribute float aKind; attribute vec4 aVar;
       uniform float uTime; uniform vec3 uLightDir;
@@ -440,8 +442,8 @@ export default {
         uGlow: { value: new THREE.Color(V.glow) }, uFruit: { value: V.id === 'violeta' ? 1 : V.id === 'cerezos' ? 0.25 : 0 }, uStrand: { value: 1 },
       },
     }));
-    const byModel = [[], [], []];
-    trees.forEach((t, i) => byModel[i % 3].push(t));
+    const byModel = [[], [], [], [], []];
+    trees.forEach((t, i) => byModel[t.colossal ? i % 3 : 3 + i % 2].push(t));
     const crowns = []; // copas colosales: sombras y faroles
     byModel.forEach((list, mi) => {
       if (!list.length) return;

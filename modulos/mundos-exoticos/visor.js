@@ -405,7 +405,8 @@ export function crearVisor(raiz, opciones = {}) {
   /** Recalcula dónde cae el mundo en la pantalla (paneles abiertos o cerrados). brusco = sin transición. */
   function encuadrar(brusco = false) {
     const z = zonaLibre(), w = Math.max(80, z.x1 - z.x0), h = Math.max(80, z.y1 - z.y0);
-    minLibre = Math.min(w, h * 1.02); fraccion = compacto ? 0.86 : caja.classList.contains('mx-limpio') ? 0.62 : 0.74;
+    minLibre = Math.min(w, h * 1.02); fraccion = compacto ? 0.8 : caja.classList.contains('mx-limpio') ? 0.62 : 0.74;
+    caja.style.setProperty('--mx-pie', `${Math.round(z.H - ($('.mx-consola').getBoundingClientRect().top - caja.getBoundingClientRect().top)) + 12}px`);
     desfase.x = Math.round(z.W / 2 - (z.x0 + z.x1) / 2); desfase.y = Math.round(z.H / 2 - (z.y0 + z.y1) / 2);
     if (brusco) { desfase.ox = desfase.x; desfase.oy = desfase.y; }
     const R = radioFoco();
@@ -562,7 +563,7 @@ export function crearVisor(raiz, opciones = {}) {
     const v = meta.extras?.Variante || meta.extras?.variante;
     $('.mx-ojal').textContent = FAMILIAS[t.familia] || 'Exótico';
     $('.mx-nombre').textContent = meta.nombre;
-    $('.mx-variante').textContent = v ? `${meta.tipoNombre}, ${v.charAt(0).toLowerCase()}${v.slice(1)}` : meta.tipoNombre;
+    $('.mx-variante').textContent = [meta.tipoNombre, ...(v ? String(v).split(' · ').map(p => p.charAt(0).toLowerCase() + p.slice(1)) : [])].join(', ');
     $('.mx-desig').textContent = `${meta.designacion}, sector ${meta.sector}`;
     if (opciones.titulo !== false && !enNave) document.title = `${meta.nombre} · Cartografía de lo imposible`;
   }
@@ -737,7 +738,7 @@ export function crearVisor(raiz, opciones = {}) {
   });
   on($('.mx-bajar'), 'click', () => opciones.alBajar?.(mundo.meta, { ...est }));
   if (enNave) on($('.mx-volver'), 'click', () => opciones.alCerrar?.());
-  on(window, 'keydown', (e) => {
+  const tecla = (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -752,7 +753,11 @@ export function crearVisor(raiz, opciones = {}) {
     else if (k === 'r') azar(); else if (k === 'g') ponerCampo(!campo); else if (k === 'c') contemplar(!caja.classList.contains('mx-limpio'));
     else if (k === 'z') atras(); else if (k === 'f') guardar();
     else if (k === ' ' && !e.target.closest?.('button')) { e.preventDefault(); ponerVel(vel ? 0 : 1); }
-  });
+  };
+  if (enNave) {
+    on(window, 'keydown', (e) => { if (!caja.contains(e.target)) { tecla(e); e.stopImmediatePropagation(); } }, true);
+    on(caja, 'keydown', (e) => { tecla(e); e.stopPropagation(); });
+  } else on(window, 'keydown', tecla);
   // flechas dentro de los grupos de opciones
   $$('[role=radiogroup]').forEach(g => on(g, 'keydown', (e) => {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
@@ -1078,7 +1083,8 @@ const CSS = `
 .mx-compacto .mx-cat-abrir { width: auto !important; }
 .mx-compacto .mx-ir { display: none; }
 .mx-compacto .mx-pestanas { display: contents; }
-.mx-compacto .mx-consola > button, .mx-compacto .mx-pestanas button { padding: 0 4px; min-height: 44px; font-size: 14px; }
+.mx-compacto .mx-aviso { top: auto; bottom: var(--mx-pie, 150px); width: max-content; }
+.mx-compacto .mx-consola > button, .mx-compacto .mx-pestanas button { padding: 0 2px; min-height: 44px; font-size: 13.5px; }
 .mx-compacto .mx-pestanas button[aria-expanded=true] { background: rgba(181, 155, 255, 0.24); border-color: var(--mx-linea2); }
 .mx-compacto .mx-lab, .mx-compacto .mx-ficha { display: none; top: auto; left: var(--mx-iz); right: var(--mx-de); margin-inline: auto; width: auto; max-width: 620px; bottom: calc(var(--mx-ab) + var(--mx-m) + 128px); max-height: min(46%, 420px); background: var(--mx-solido); }
 .mx-compacto[data-panel=lab] .mx-lab { display: block; }

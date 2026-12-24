@@ -1,27 +1,55 @@
 #!/usr/bin/env python3
-"""Empaqueta los mundos exóticos.
+"""Prepara los mundos exóticos para la nave, la web y el Artifact.
 
-Genera, a partir de mundos-exoticos.js + tipos/*.js + visor.js:
-  - mundos-exoticos.bundle.js   un solo módulo ES (misma API que mundos-exoticos.js; solo importa 'three')
-  - dist/galeria-artifact.html  la galería en un único HTML (para publicarla como Artifact)
+  python3 build.py                 regenera tipos/index.js, escaparate.js, TIPOS.md y dist/modulo/
+  python3 build.py --publicar DIR  además copia dist/modulo/ a DIR (montaje.js, el último) y las fuentes a DIR/dev/fuente/
 
-Uso: python3 build.py   (desde esta carpeta)
+dist/modulo/ es lo que se sirve: mundos-exoticos.js en un solo archivo (núcleo + tipos), el visor, el posproceso, las
+miniaturas, la galería (index.html) y el montaje de la nave. Solo depende de three@0.160.0, que llega por import map.
+Las miniaturas se dibujan aparte con dev/miniaturas.cjs; las semillas de escaparate están en dev/escaparate.json.
 """
+import argparse
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0'
+SALIDA = ROOT / 'dist' / 'modulo'
+COPIAR = ['visor.js', 'postpro.js', 'escaparate.js', 'miniaturas.webp', 'index.html', 'README.md', 'TIPOS.md', 'CONTRATO-TIPOS.md', 'montaje.js']
+FUENTES = ['mundos-exoticos.js', 'tipos', 'build.py', '.gitignore', 'dev/BRIEF.md', 'dev/tipos.json', 'dev/escaparate.json', 'dev/miniaturas.json', 'dev/miniaturas-ajustes.json']
 
 
-def tipos_en_orden():
-    idx = (ROOT / 'tipos' / 'index.js').read_text(encoding='utf-8')
-    ids = re.findall(r"^import\s+\w+\s+from\s+'\./([a-z0-9-]+)\.js';", idx, re.M)
-    if not ids:
-        sys.exit('tipos/index.js sin imports')
-    return ids
+def var(tid):
+    return 't_' + tid.replace('-', '_')
+
+
+def terminados():
+    ids = [t['id'] for t in json.loads((ROOT / 'dev' / 'tipos.json').read_text(encoding='utf-8'))]
+    return [i for i in ids if (ROOT / 'tipos' / f'{i}.js').exists() and 'PROVISIONAL' not in (ROOT / 'tipos' / f'{i}.js').read_text(encoding='utf-8')]
+
+
+def escribir_indice(ids):
+    (ROOT / 'tipos' / 'index.js').write_text(
+        '// Registro de tipos de mundos exóticos. Un archivo por tipo en esta carpeta.\n'
+        '// GENERADO por build.py con los tipos terminados (los que no llevan la marca PROVISIONAL).\n'
+        + ''.join(f"import {var(i)} from './{i}.js';\n" for i in ids)
+        + '\nexport const TIPOS = [\n' + ''.join(f'  {var(i)},\n' for i in ids) + '];\n', encoding='utf-8')
+
+
+def escribir_escaparate(ids):
+    semillas = json.loads((ROOT / 'dev' / 'escaparate.json').read_text(encoding='utf-8'))
+    minis = json.loads((ROOT / 'dev' / 'miniaturas.json').read_text(encoding='utf-8'))
+    faltan = [i for i in ids if i not in minis['orden']]
+    if faltan:
+        print('aviso: sin miniatura:', ', '.join(faltan), '(node dev/miniaturas.cjs)')
+    filas = ',\n'.join(f"  {json.dumps(i)}: {json.dumps(semillas.get(i, ['a1', 'b2', 'c3']))}" for i in ids)
+    (ROOT / 'escaparate.js').write_text(
+        '// escaparate.js · Semillas escogidas a mano para enseñar cada tipo, y dónde está cada miniatura del catálogo.\n'
+        '// GENERADO por build.py a partir de dev/escaparate.json y dev/miniaturas.json.\n\n'
+        f'export const ESCAPARATE = {{\n{filas},\n}};\n\nexport const MINIATURAS = {json.dumps(minis, ensure_ascii=False)};\n', encoding='utf-8')
 
 
 def envolver_tipo(tid):
@@ -33,90 +61,66 @@ def envolver_tipo(tid):
         sys.exit(f'{tid}.js debe tener exactamente un "export default" al inicio de línea (tiene {n})')
     if re.search(r'^export\s+(?!default)', src, re.M):
         sys.exit(f'{tid}.js tiene exports con nombre: el contrato solo admite export default')
-    cuerpo = re.sub(r'^export default\b', 'return', src, count=1, flags=re.M)
-    var = 't_' + tid.replace('-', '_')
-    return var, f'/* ---- tipo: {tid} ---- */\nconst {var} = (() => {{\n{cuerpo}\n}})();\n'
+    return f'/* ---- tipo: {tid} ---- */\nconst {var(tid)} = (() => {{\n' + re.sub(r'^export default\b', 'return', src, count=1, flags=re.M) + '\n})();\n'
 
 
-def nucleo():
-    src = (ROOT / 'mundos-exoticos.js').read_text(encoding='utf-8')
-    src2 = src.replace("import * as THREE from 'three';\n", '', 1)
-    src2 = src2.replace("import { TIPOS } from './tipos/index.js';\n", '', 1)
-    if src2.count('import ') and re.search(r"^import\s", src2, re.M):
+def empaquetar(ids):
+    core = (ROOT / 'mundos-exoticos.js').read_text(encoding='utf-8')
+    for linea in ("import * as THREE from 'three';\n", "import { TIPOS } from './tipos/index.js';\n"):
+        if linea not in core:
+            sys.exit('el núcleo ha cambiado sus imports: revisa build.py')
+        core = core.replace(linea, '', 1)
+    if re.search(r'^import\s', core, re.M):
         sys.exit('el núcleo tiene imports inesperados')
-    exports = re.findall(r'^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)', src2, re.M)
-    return src2, exports
+    return ('// mundos-exoticos.js · Mundos exóticos de La Malkevnia en un solo módulo ES. Solo depende de three (r160).\n'
+            f'// GENERADO por build.py: no editar a mano (las fuentes están en dev/fuente/). {len(ids)} tipos: {", ".join(ids)}\n'
+            "import * as THREE from 'three';\n\n" + '\n'.join(envolver_tipo(i) for i in ids)
+            + f'\nconst TIPOS = [{", ".join(var(i) for i in ids)}];\n\n' + core)
 
 
-def visor():
-    src = (ROOT / 'visor.js').read_text(encoding='utf-8')
-    src = re.sub(r"^import .*?;\n", '', src, flags=re.M)
-    src = src.replace('export function crearVisor', 'function crearVisor', 1)
-    return src
+def node(*args):
+    r = subprocess.run(['node', *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout, r.stderr
 
 
 def main():
-    ids = tipos_en_orden()
-    partes, vars_ = [], []
-    for tid in ids:
-        v, code = envolver_tipo(tid)
-        vars_.append(v)
-        partes.append(code)
-    tipos_js = '\n'.join(partes) + f'\nconst TIPOS = [{", ".join(vars_)}];\n'
-    core, exports = nucleo()
-
-    cabecera = ('// mundos-exoticos.bundle.js · GENERADO por build.py: no editar a mano.\n'
-                '// Mundos exóticos de La Malkevnia en un solo módulo ES. Solo depende de \'three\' (r160).\n'
-                f'// {len(ids)} tipos: {", ".join(ids)}\n')
-    bundle = cabecera + "import * as THREE from 'three';\n\n" + tipos_js + '\n' + core
-    (ROOT / 'mundos-exoticos.bundle.js').write_text(bundle, encoding='utf-8')
-
-    # Artifact: todo en un único <script type="module"> sin exports
-    core_sin_export = re.sub(r'^export\s+(?=(?:async\s+)?(?:function|const|let|class)\s)', '', core, flags=re.M)
-    api = 'const API = { ' + ', '.join(exports) + ' };\n'
-    modulo = ("import * as THREE from 'three';\n"
-              "import { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n"
-              + tipos_js + '\n' + core_sin_export + '\n' + api
-              + 'const crearVisor = (() => {\n' + visor() + '\nreturn crearVisor;\n})();\n'
-              + 'globalThis.MundosExoticos = API;\n'
-              + "crearVisor(document.body, { hash: true });\n")
-    if '</script' in modulo:
-        sys.exit('el código contiene "</script": no se puede incrustar')
-    pagina = f'''<title>Cartografía de lo imposible</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Sora:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" data-mx-fuentes="1">
-<style>:root {{ color-scheme: dark; }} html, body {{ height: 100%; background: #07060d; color: #ece8ff; }} body {{ overflow: hidden; }}</style>
-<script type="importmap">
-{json.dumps({"imports": {"three": f"{CDN}/build/three.module.js", "three/addons/": f"{CDN}/examples/jsm/"}}, indent=1)}
-</script>
-<noscript><p style="padding:24px">La cartografía necesita JavaScript y WebGL para dibujar los mundos.</p></noscript>
-<script type="module">
-{modulo}
-</script>
-'''
-    (ROOT / 'dist').mkdir(exist_ok=True)
-    (ROOT / 'dist' / 'galeria-artifact.html').write_text(pagina, encoding='utf-8')
-    # Variante local para pruebas (three desde lib/)
-    local = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
-             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-             + pagina.replace(f'{CDN}/build/three.module.js', '../lib/three.module.js').replace(f'{CDN}/examples/jsm/', '../lib/addons/')
-             + '</html>')
-    (ROOT / 'dist' / 'galeria-local.html').write_text(local, encoding='utf-8')
-    # Catálogo de tipos (necesita node y node_modules/three -> lib/three.module.js)
-    import subprocess
-    try:
-        cat = subprocess.run(['node', str(ROOT / 'dev' / 'catalogo.mjs')], cwd=ROOT, capture_output=True, text=True, timeout=120)
-        if cat.returncode == 0:
-            (ROOT / 'TIPOS.md').write_text(cat.stdout, encoding='utf-8')
-        else:
-            print('aviso: no se pudo generar TIPOS.md:', cat.stderr.strip()[:400])
-    except (OSError, subprocess.TimeoutExpired) as e:
-        print('aviso: no se pudo generar TIPOS.md:', e)
-    kb = lambda p: f'{(ROOT / p).stat().st_size / 1024:.0f} KB'
-    print(f'{len(ids)} tipos · bundle {kb("mundos-exoticos.bundle.js")} · artifact {kb("dist/galeria-artifact.html")}')
-    print('exports:', ', '.join(exports))
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--publicar', metavar='DIR')
+    a = ap.parse_args()
+    ids = terminados()
+    escribir_indice(ids)
+    escribir_escaparate(ids)
+    cod, txt, err = node('dev/catalogo.mjs')
+    if cod == 0:
+        (ROOT / 'TIPOS.md').write_text(txt, encoding='utf-8')
+    else:
+        print('aviso: no se pudo generar TIPOS.md:', err.strip()[:400])
+    shutil.rmtree(SALIDA, ignore_errors=True)
+    SALIDA.mkdir(parents=True)
+    (SALIDA / 'mundos-exoticos.js').write_text(empaquetar(ids), encoding='utf-8')
+    for f in COPIAR:
+        shutil.copyfile(ROOT / f, SALIDA / f)
+    for f in SALIDA.glob('*.js'):  # que todo se pueda leer antes de mandarlo a ningún sitio
+        cod, _, err = node('--check', str(f))
+        if cod:
+            sys.exit(f'{f.name} no se puede leer:\n{err[:800]}')
+    print(f'{len(ids)} tipos · mundos-exoticos.js {(SALIDA / "mundos-exoticos.js").stat().st_size / 1024:.0f} KB · dist/modulo {sum(f.stat().st_size for f in SALIDA.iterdir()) / 1024:.0f} KB')
+    if a.publicar:
+        dest = Path(a.publicar)
+        fuente = dest / 'dev' / 'fuente'
+        fuente.mkdir(parents=True, exist_ok=True)
+        for f in FUENTES + [str(p.relative_to(ROOT)) for p in (ROOT / 'dev').iterdir() if p.suffix in {'.cjs', '.mjs', '.html', '.sh', '.js'}]:
+            o, d = ROOT / f, fuente / f
+            d.parent.mkdir(parents=True, exist_ok=True)
+            if o.is_dir():
+                d.mkdir(exist_ok=True)
+                for h in o.iterdir():
+                    shutil.copyfile(h, d / h.name)
+            else:
+                shutil.copyfile(o, d)
+        for f in ['mundos-exoticos.js'] + COPIAR:  # montaje.js va el último: hasta entonces la nave no ve el módulo
+            shutil.copyfile(SALIDA / f, dest / f)
+        print('copiado a', dest)
 
 
 if __name__ == '__main__':
