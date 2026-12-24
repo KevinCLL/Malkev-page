@@ -77,10 +77,11 @@ export default function create(THREE, { sunDir }) {
   // rampa de cuerpo negro (HDR lineal). Luma > 0.85 (umbral del bloom) a partir de T≈0.55.
   vec3 lavaCol(float T){
     T=clamp(T,0.0,1.2);
-    vec3 c=mix(vec3(0.0), vec3(0.45,0.02,0.005), smoothstep(0.0,0.22,T));
-    c=mix(c, vec3(1.7,0.26,0.02), smoothstep(0.18,0.5,T));
-    c=mix(c, vec3(3.2,1.1,0.14), smoothstep(0.45,0.8,T));
-    c=mix(c, vec3(5.5,3.8,1.6), smoothstep(0.8,1.1,T));
+    vec4 k=clamp((T-vec4(0.0,0.18,0.45,0.8))/vec4(0.22,0.32,0.35,0.3),0.0,1.0); k*=k*(3.0-2.0*k);   // los cuatro tramos a la vez
+    vec3 c=vec3(0.45,0.02,0.005)*k.x;
+    c+=(vec3(1.7,0.26,0.02)-c)*k.y;
+    c+=(vec3(3.2,1.1,0.14)-c)*k.z;
+    c+=(vec3(5.5,3.8,1.6)-c)*k.w;
     return c;
   }
   float gauss(float x, float c, float w){ float u=(x-c)/w; return exp(-u*u); }
