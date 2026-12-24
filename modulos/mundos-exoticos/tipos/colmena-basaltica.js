@@ -42,11 +42,12 @@ function hacerRuido(r) { // ruido de gradiente 3D (−1..1)
 }
 
 // Poliedro de Goldberg (clase I) de frecuencia n: 10·n²+2 celdas. Devuelve centros, esquinas y vecinas ordenadas.
-function goldberg(n) {
+function* goldberg(n) {
   const t = (1 + Math.sqrt(5)) / 2, V = [], T = [], mapa = new Map();
   const B = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
   const F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
   for (let c = 0; c < 60; c += 3) {
+    if (c % 15 === 12) yield 'panal';
     const a = F[c], b = F[c + 1], d = F[c + 2], fila = [];
     for (let i = 0; i <= n; i++) {
       fila.push([]);
@@ -65,16 +66,19 @@ function goldberg(n) {
       if (j < n - i - 1) T.push([fila[i + 1][j], fila[i + 1][j + 1], fila[i][j + 1]]);
     }
   }
-  const sig = V.map(() => new Map());
+  yield 'panal'; const sig = V.map(() => new Map());
   for (const [a, b, c] of T) { sig[a].set(b, c); sig[b].set(c, a); sig[c].set(a, b); }
   const centro = (a, b, c) => { const x = V[a][0] + V[b][0] + V[c][0], y = V[a][1] + V[b][1] + V[c][1], z = V[a][2] + V[b][2] + V[c][2], l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
-  return V.map((c, i) => {
+  yield 'panal'; const celdas = [];
+  for (const [i, c] of V.entries()) {
+    if (i % 500 === 499) yield 'panal';
     const m = sig[i], ve = []; let v = m.keys().next().value;
     for (let k = 0; k < m.size; k++) { ve.push(v); v = m.get(v); }
     // la esquina j cae entre las vecinas j y j+1; el lado entre las esquinas j y j+1 da a la vecina j+1
     const esq = ve.map((w, j) => centro(i, w, ve[(j + 1) % ve.length]));
-    return { c, esq, vec: ve.map((_, j) => ve[(j + 1) % ve.length]) };
-  });
+    celdas.push({ c, esq, vec: ve.map((_, j) => ve[(j + 1) % ve.length]) });
+  }
+  return celdas;
 }
 
 export default {
@@ -198,7 +202,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track } = ctx;
     const nivel = ctx.detail.nivel, alta = nivel === 'alta', baja = nivel === 'baja';
     const C = (h) => new THREE.Color(h);
@@ -206,11 +210,13 @@ export default {
 
     /* ================= celdas y alturas (CPU) ================= */
     const n = Math.min(v.frec, alta ? (panal ? 18 : 20) : baja ? 11 : 15);
-    const G = goldberg(n), N = G.length, cel = 1.107 / n; // cel = distancia entre centros
+    const G = yield* goldberg(n), N = G.length, cel = 1.107 / n; // cel = distancia entre centros
     const n3 = hacerRuido(azar(v.semilla)), rT = azar(v.semilla + 3), rC = azar(v.semilla + 11);
     const torres = Array.from({ length: v.torres }, (_, i) => { const u = rT() * 1.7 - 0.85, a = rT() * 6.28318, s = Math.sqrt(1 - u * u); return { c: [s * Math.cos(a), u, s * Math.sin(a)], r: 0.16 + 0.22 * rT(), h: v.torreH * (0.55 + 0.45 * rT()) }; });
     const H = new Float64Array(N), az = G.map(() => [rC(), rC(), rC(), rC(), rC(), rC()]);
+    yield 'alturas';
     for (let i = 0; i < N; i++) {
+      if (i % 300 === 299) yield 'alturas';
       const [x, y, z] = G[i].c;
       let h = n3(x * 1.6, y * 1.6, z * 1.6) * 0.75 + n3(x * 3.4 + 7, y * 3.4, z * 3.4) * 0.4 + n3(x * 7.5, y * 7.5 + 7, z * 7.5) * 0.18;
       h = Math.sign(h) * Math.pow(Math.abs(h), 0.85) * v.amp * 1.7 + (az[i][0] - 0.5) * v.amp * 0.55 * v.jitter;
@@ -488,7 +494,7 @@ void main(){
   gl_FragColor=vec4(lit+emis,1.0);
   #include <colorspace_fragment>
 }` }));
-    const gCol = instancias(baja ? plantilla([[0, 1, 0], [1, 2, 1]], 2) : alta ? plantilla([[0, 1, 0], [1, 2, 1], [2, 3, 2], [3, 4, 3]], 4) : plantilla([[0, 1, 0], [1, 2, 1], ...(panal ? [[3, 4, 3]] : [])], panal ? 4 : 2), iCol);
+    yield 'columnas'; const gCol = instancias(baja ? plantilla([[0, 1, 0], [1, 2, 1]], 2) : alta ? plantilla([[0, 1, 0], [1, 2, 1], [2, 3, 2], [3, 4, 3]], 4) : plantilla([[0, 1, 0], [1, 2, 1], ...(panal ? [[3, 4, 3]] : [])], panal ? 4 : 2), iCol);
     const columnas = new THREE.Mesh(gCol, mCol);
     columnas.name = 'columnas'; columnas.frustumCulled = false;
 
@@ -504,7 +510,7 @@ void main(){
     root.name = 'colmena-basaltica';
     root.add(columnas);
     if (iLiq.length) { const charcas = new THREE.Mesh(instancias(plantilla([], 1), iLiq), mLiq); charcas.name = 'charcas'; charcas.frustumCulled = false; root.add(charcas); }
-    const fondo = new THREE.Mesh(track(new THREE.IcosahedronGeometry(uMar - 0.0025, alta ? 24 : baja ? 8 : 14)), track(new THREE.ShaderMaterial({ uniforms: U, defines,
+    yield 'fondo'; const fondo = new THREE.Mesh(track(yield* ctx.icoesfera(uMar - 0.0025, alta ? 24 : baja ? 8 : 14)), track(new THREE.ShaderMaterial({ uniforms: U, defines,
       vertexShader: /* glsl */`
 uniform vec3 uLightDir;varying vec3 vObj;varying vec3 vRel;varying vec3 vLo;varying vec3 vCo;varying vec4 vQ;varying vec4 vW;varying vec4 vC;
 void main(){vObj=position;vRel=position;vQ=vec4(0.0);vW=vec4(0.0);vC=vec4(0.0);

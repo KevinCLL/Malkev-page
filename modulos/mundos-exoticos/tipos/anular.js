@@ -165,7 +165,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const track = ctx.track;
     const D = ctx.detail;
@@ -452,7 +452,7 @@ void main(){
     /* ---------------- construcción de un anillo ---------------- */
     const rings = [];
     let mainMesh = null;
-    const makeRing = (P, parent, idx) => {
+    const makeRing = function* (P, parent, idx) {
       const g = new THREE.Group();
       g.name = 'anillo-' + idx;
       parent.add(g);
@@ -463,7 +463,7 @@ void main(){
       const gapS = P.gap ? P.gap.start : 0, gapL = P.gap ? P.gap.len : 0;
       const seed = new THREE.Vector3(...v.seedOff).addScalar(idx * 17.3);
       const uSqPhase = { value: 0 };
-      // suelo interior
+      yield 'aro'; // suelo interior
       const fGeo = track(new THREE.CylinderGeometry(P.R, P.R, P.W, radSeg, 1, true));
       const fMat = matSphere(FLOOR_FRAG, {
         uStarPos, uStarColor, uSqPhase, uSqP: { value: Math.PI * 2 / P.nSq }, uDuty: { value: P.duty }, uSqOn: { value: 1 },
@@ -493,7 +493,7 @@ void main(){
       }));
       hull.name = 'casco';
       spinG.add(hull);
-      // muros del borde (anillos planos a ambos lados)
+      yield 'aro'; // muros del borde (anillos planos a ambos lados)
       const wallTop = P.R - P.wallH;
       const wMat = matSphere(WALL_FRAG, {
         uHull: { value: C(v.casco) }, uR: { value: P.R }, uWallTop: { value: wallTop }, uStarColor, uCiv, uCivColor, uGapS: { value: gapS }, uGapL: { value: gapL },
@@ -506,7 +506,7 @@ void main(){
         wall.name = 'muro';
         spinG.add(wall);
       }
-      // pantallas de sombra
+      yield 'aro'; // pantallas de sombra
       const sqH = P.W * (P.sqR / P.R) * 1.25;
       const sGeo = track(new THREE.CylinderGeometry(P.sqR, P.sqR, sqH, low ? 64 : 160, 1, true));
       const sq = new THREE.Mesh(sGeo, matSphere(SQ_FRAG, {
@@ -531,6 +531,7 @@ void main(){
         const ribs = track(new THREE.InstancedMesh(bGeo, skMat, nRib * 3));
         const dmy = new THREE.Object3D();
         let k = 0;
+        yield 'aro';
         for (let i = 0; i < nRib; i++) {
           const ph = gapS + (i + 0.5) / nRib * gapL;
           const along = (i % 4 === 0);
@@ -556,13 +557,13 @@ void main(){
       return g;
     };
 
-    makeRing({ R: v.R, W: v.W, wallH: v.wallH, nSq: v.nSq, duty: v.duty, sqR: v.sqR, speed: v.speed, sqSpeed: v.sqSpeed, gap: v.gap }, incl, 0);
+    yield* makeRing({ R: v.R, W: v.W, wallH: v.wallH, nSq: v.nSq, duty: v.duty, sqR: v.sqR, speed: v.speed, sqSpeed: v.sqSpeed, gap: v.gap }, incl, 0);
     if (v.ring2) {
       const r2 = v.ring2;
       const holder = new THREE.Group();
       holder.rotation.set(r2.incl, r2.az, 0, 'YXZ');
       incl.add(holder);
-      makeRing({ R: r2.R, W: r2.W, wallH: r2.W * 0.2, nSq: r2.nSq, duty: r2.duty, sqR: v.sqR * 0.72, speed: r2.speed, sqSpeed: r2.sqSpeed, gap: null }, holder, 1);
+      yield* makeRing({ R: r2.R, W: r2.W, wallH: r2.W * 0.2, nSq: r2.nSq, duty: r2.duty, sqR: v.sqR * 0.72, speed: r2.speed, sqSpeed: r2.sqSpeed, gap: null }, holder, 1);
     }
 
     /* ---------------- estrella central ---------------- */

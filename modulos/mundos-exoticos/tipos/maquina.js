@@ -254,7 +254,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), fixed = new THREE.Group(), mult = [1, 0.6, 0.35][N], P = v.pal, k = v.k;
     const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#METAL', METAL).replace('#RUNA', RUNA);
     const Y = new THREE.Vector3(0, 1, 0), V3 = () => new THREE.Vector3(...rng.dir()), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
@@ -267,7 +267,7 @@ export default {
     };
     // casco: esfera con las ventanas hundidas (o el tambor de la caja de música)
     const geo = track(new THREE.SphereGeometry(1, Math.round(detail.seg * (ven.length ? 1.6 : 1.1)), Math.round(detail.seg * (ven.length ? 0.8 : 0.55)))), pos = geo.attributes.position, nor = geo.attributes.normal, t = new THREE.Vector3(), paso = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-    if (ven.length || k === 4) { for (let i = 0; i < pos.count; i++) { t.fromBufferAttribute(pos, i); for (const [d, h] of ven) { const s = t.dot(d); if (s > h) { t.addScaledVector(d, h - s - 0.055 * paso(h, h + 0.014, s)); nor.setXYZ(i, d.x, d.y, d.z); } } if (k === 4) { const y = Math.abs(t.y), w = 1 - paso(0.36, 0.385, y), l = Math.max(Math.hypot(t.x, t.z), 1e-5), f = 1 + w * (0.90 / l - 1); t.x *= f; t.z *= f; if (w > 0.5) nor.setXYZ(i, t.x / 0.9, 0, t.z / 0.9); } pos.setXYZ(i, t.x, t.y, t.z); } }
+    if (ven.length || k === 4) { for (let i = 0; i < pos.count; i++) { if (i % 3000 === 2999) yield 'casco'; t.fromBufferAttribute(pos, i); for (const [d, h] of ven) { const s = t.dot(d); if (s > h) { t.addScaledVector(d, h - s - 0.055 * paso(h, h + 0.014, s)); nor.setXYZ(i, d.x, d.y, d.z); } } if (k === 4) { const y = Math.abs(t.y), w = 1 - paso(0.36, 0.385, y), l = Math.max(Math.hypot(t.x, t.z), 1e-5), f = 1 + w * (0.90 / l - 1); t.x *= f; t.z *= f; if (w > 0.5) nor.setXYZ(i, t.x / 0.9, 0, t.z / 0.9); } pos.setXYZ(i, t.x, t.y, t.z); } }
     const mesh = new THREE.Mesh(geo, track(new THREE.ShaderMaterial({ vertexShader: C_VERT, fragmentShader: inc(C_FRAG), defines: { VAR: k }, uniforms: U }))); mesh.name = 'casco'; root.add(mesh);
 
     // L = [matriz, [giro, vel, órbita, velÓrbita], [radio, amplitud, frecuencia, fase], color, luz]
@@ -277,7 +277,7 @@ export default {
     };
     const met = P.m.map(C), marco = (d, h) => M.clone().compose(d.clone().multiplyScalar(h), Q.setFromUnitVectors(Y, d), S.set(1, 1, 1));
 
-    // 1 · ventanas de relojería: trenes de engranajes calculados
+    yield 'relojería'; // 1 · ventanas de relojería: trenes de engranajes calculados
     const m0 = 0.0062, porN = new Map(), rubi = [], aros = [], ejes = [];
     for (const [d, h] of ven) {
       const rho = Math.sqrt(1 - h * h) - 0.03, base = marco(d, h - 0.055), tren = [], w1 = 0.35 * rng.sign(); aros.push([marco(d, h - 0.004).scale(new THREE.Vector3(rho + 0.03, rho + 0.03, rho + 0.03)), quieto, quieto, met[0]]);
@@ -291,7 +291,7 @@ export default {
       }
       tren.forEach((g, i) => { const mm = base.clone().multiply(new THREE.Matrix4().makeTranslation(g.x, g.y, g.z)); if (!porN.has(g.N)) porN.set(g.N, []); porN.get(g.N).push([mm, [-g.fi, -g.w, 0, 0], quieto, met[(i + (g.y > 0.03 ? 1 : 0)) % 4]]); const e = Math.min(0.016, g.r * 0.2); rubi.push([mm.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.010, 0)).scale(new THREE.Vector3(e, e * 0.7, e)), quieto, quieto, C(0xff2a4a)]); });
     }
-    for (const [NN, L] of porN) piezas(engranaje(THREE, NN, NN * m0, m0 * 1.35, 0.016, NN > 26 ? 5 : 4), L, 'engranajes');
+    for (const [NN, L] of porN) { yield 'engranajes'; piezas(engranaje(THREE, NN, NN * m0, m0 * 1.35, 0.016, NN > 26 ? 5 : 4), L, 'engranajes'); }
     if (rubi.length) piezas(new THREE.SphereGeometry(1, 10, 6), rubi, 'rubies', root, { RUBI: 1 });
     for (const [d, r] of iris) if (k < 3) aros.push([marco(d, Math.sqrt(1 - r * r) + 0.004).scale(new THREE.Vector3(r * 0.97, r * 0.97, r * 0.97)), quieto, quieto, met[k === 2 ? 2 : 0]]);
     if (aros.length) piezas(new THREE.TorusGeometry(1, 0.045, N ? 6 : 8, N ? 40 : 64).rotateX(Math.PI / 2), aros, 'biseles');
@@ -299,8 +299,8 @@ export default {
     // 2 · engranaje planetario en el ecuador: el planeta es el sol del engranaje
     if (v.corona) {
       const Ns = 96, Np = 12, Nr = 120, Rs = 1.035, mo = Rs / Ns, Rp = mo * Np, Rr = Rs + 2 * Rp, n = v.planetas, wc = 0.055 * v.sentido, dt = mo * 1.35, I = new THREE.Matrix4(), th = 0.085;
-      piezas(cuerpo(THREE).corona(dentado(Ns, Rs, dt), circulo(Ns * 6, 0.95), th).fin(), [[I, quieto, quieto, met[0]]], 'rueda-sol');
-      piezas(cuerpo(THREE).corona(circulo(Nr * 6, Rr + 0.050), dentado(Nr, Rr, dt, true), th).fin(), [[I, [-(Np - 2) * Math.PI / Nr, -wc * (1 + Ns / Nr), 0, 0], quieto, met[1]]], 'corona');
+      yield 'piezas'; piezas(cuerpo(THREE).corona(dentado(Ns, Rs, dt), circulo(Ns * 6, 0.95), th).fin(), [[I, quieto, quieto, met[0]]], 'rueda-sol');
+      yield 'piezas'; piezas(cuerpo(THREE).corona(circulo(Nr * 6, Rr + 0.050), dentado(Nr, Rr, dt, true), th).fin(), [[I, [-(Np - 2) * Math.PI / Nr, -wc * (1 + Ns / Nr), 0, 0], quieto, met[1]]], 'corona');
       // cada satélite: gira sobre sí y da la vuelta; las fases salen de exigir diente contra hueco con las dos ruedas
       const sat = Array.from({ length: n }, (_, i) => { const al = i / n * 6.2831853, fi = al * (1 + Ns / Np) + Math.PI - Math.PI / Np; return [I, [-(fi - al), -(wc * Ns / Np), -al, -wc], [Rs + Rp, 0, 0, 0], met[(i % 2) + 2]]; });
       const g = cuerpo(THREE), f = dentado(Np, Rp, dt); g.corona(f, circulo(f.length, Rp * 0.42), th * 0.9).corona(circulo(16, Rp * 0.34), circulo(16, Rp * 0.10), th * 1.25); for (let i = 0; i < 3; i++) g.caja(Rp * 0.25, Rp * 0.5, -th * 0.3, th * 0.3, -Rp * 0.09, Rp * 0.09, i * 2.0944); piezas(g.fin(), sat, 'satelites');
@@ -309,7 +309,7 @@ export default {
     // 3 · pistones
     if (v.pistones) {
       const L = [], cam = [], n = Math.round(v.pistones * mult); for (let i = 0; i < n; i++) { const d = V3(); if (Math.abs(d.y) < 0.14 && v.corona || sit.some(([o, a]) => o.angleTo(d) < a + 0.07)) continue; const e = rng.range(0.7, 1.35), m = marco(d, 0.985).scale(new THREE.Vector3(e, 1, e)); cam.push([m, quieto, quieto, met[rng.int(1, 2)]]); L.push([m, quieto, [0, rng.range(0.04, 0.10), rng.range(0.5, 1.3), rng() * 6.283], met[rng.pick([0, 3])]]); }
-      piezas(cuerpo(THREE).corona(circulo(14, 0.026), circulo(14, 0.0165), 0.045, 0.012).fin(), cam, 'camisas'); piezas(cuerpo(THREE).corona(circulo(12, 0.0155), circulo(12, 0.001), 0.07, 0.0).fin(), L, 'pistones');
+      yield 'piezas'; piezas(cuerpo(THREE).corona(circulo(14, 0.026), circulo(14, 0.0165), 0.045, 0.012).fin(), cam, 'camisas'); piezas(cuerpo(THREE).corona(circulo(12, 0.0155), circulo(12, 0.001), 0.07, 0.0).fin(), L, 'pistones');
     }
     // 4 · aros de runas
     const giran = [];
@@ -323,7 +323,7 @@ export default {
     if (k === 4) {
       const F = [34, 34, 24][N]; U.uFilas.value = (F - 1) / 0.65; const th0 = 1.15, L = [], filas = [], yF = (j) => -0.325 + 0.65 * j / (F - 1), I = new THREE.Matrix4();
       for (let j = 0; j < F; j++) { const n = rng.int(5, 11), l = []; for (let i = 0; i < n; i++) { const a = rng.int(0, 63) / 64 * 6.2831853; l.push(a); L.push([new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * 0.905, yF(j), Math.sin(a) * 0.905), new THREE.Quaternion().setFromUnitVectors(Y, new THREE.Vector3(Math.cos(a), 0, Math.sin(a))), new THREE.Vector3(1, 1, 1)), quieto, quieto, met[1]]); } filas.push(l); }
-      piezas(cuerpo(THREE).corona(circulo(7, 0.0075), circulo(7, 0.0005), 0.055, 0.02).fin(), L, 'puas');
+      yield 'piezas'; piezas(cuerpo(THREE).corona(circulo(7, 0.0075), circulo(7, 0.0005), 0.055, 0.02).fin(), L, 'puas');
       // peine: cada lengüeta sale de la barra y llega a rozar las púas; aM.y la dobla
       const rad = new THREE.Vector3(Math.cos(th0), 0, Math.sin(th0)), tan = new THREE.Vector3(Math.sin(th0), 0, -Math.cos(th0)), e = tan.clone().multiplyScalar(0.93).addScaledVector(rad, 0.37).normalize(), punta = rad.clone().multiplyScalar(0.956), nn = new THREE.Vector3().crossVectors(Y, e).normalize(); if (nn.dot(rad) < 0) nn.negate();
       const len = [], anc = 0.65 / (F - 1) * 0.36; for (let j = 0; j < F; j++) { const l = 0.34 - 0.14 * j / F, m = new THREE.Matrix4().makeBasis(e, nn, new THREE.Vector3(0, 1, 0)); m.setPosition(punta.clone().add(new THREE.Vector3(0, yF(j), 0))); m.scale(new THREE.Vector3(l / 0.34, 1, 1)); len.push([m, quieto, quieto, met[1].clone().lerp(C(0xffffff), 0.2), 0]); }
@@ -331,7 +331,7 @@ export default {
       const barra = new THREE.Matrix4().makeBasis(e, nn, new THREE.Vector3(0, 1, 0)); barra.setPosition(punta); piezas(cuerpo(THREE).caja(0.185, 0.40, -0.030, 0.012, -0.37, 0.37).caja(0.30, 0.52, -0.060, -0.022, -0.40, 0.40).fin(), [[barra, quieto, quieto, met[0]]], 'barra', fixed, { CHAPA: 1 });
       const tornillos = []; for (let i = 0; i < 5; i++) { const p = punta.clone().addScaledVector(e, 0.31).addScaledVector(nn, 0.014).add(new THREE.Vector3(0, -0.28 + i * 0.14, 0)); tornillos.push([new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(Y, nn), new THREE.Vector3(1, 1, 1)), quieto, quieto, met[2]]); } piezas(cuerpo(THREE).corona(circulo(12, 0.020), circulo(12, 0.001), 0.012).fin(), tornillos, 'tornillos', fixed);
       const ll = cuerpo(THREE); ll.corona(circulo(12, 0.032), circulo(12, 0.001), 0.30, 1.10); for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832, f = (g, r, z) => [s * 0.115 + Math.cos(g) * r * 1.05, 1.31 + Math.sin(g) * r, z]; for (const z of [0.016, -0.016]) ll.quad(f(a, 0.105, z), f(b, 0.105, z), f(b, 0.050, z), f(a, 0.050, z)); ll.quad(f(a, 0.105, -0.016), f(b, 0.105, -0.016), f(b, 0.105, 0.016), f(a, 0.105, 0.016)).quad(f(a, 0.050, 0.016), f(b, 0.050, 0.016), f(b, 0.050, -0.016), f(a, 0.050, -0.016)); }
-      piezas(ll.fin(), [[I, [0, -0.35, 0, 0], quieto, met[0]]], 'llave', fixed, { CHAPA: 1 }); piezas(new THREE.TorusGeometry(0.925, 0.022, 8, N ? 60 : 110).rotateX(Math.PI / 2), [0.372, -0.372].map(y => [new THREE.Matrix4().makeTranslation(0, y, 0), quieto, quieto, met[0]]), 'cercos');
+      yield 'piezas'; piezas(ll.fin(), [[I, [0, -0.35, 0, 0], quieto, met[0]]], 'llave', fixed, { CHAPA: 1 }); piezas(new THREE.TorusGeometry(0.925, 0.022, 8, N ? 60 : 110).rotateX(Math.PI / 2), [0.372, -0.372].map(y => [new THREE.Matrix4().makeTranslation(0, y, 0), quieto, quieto, met[0]]), 'cercos');
       // notas: una chispa sale de cada lengüeta al sonar
       const ng = track(new THREE.BufferGeometry()), np = new Float32Array(F * 3), ne = new Float32Array(F * 2); ng.setAttribute('position', new THREE.BufferAttribute(np, 3)); ng.setAttribute('aE', new THREE.BufferAttribute(ne, 2)); const tam = new THREE.Vector2(), pts = new THREE.Points(ng, track(new THREE.ShaderMaterial({ vertexShader: NOTA_VERT, fragmentShader: NOTA_FRAG, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
       pts.onBeforeRender = (r) => { const rt = r.getRenderTarget(); U.uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; pts.name = 'notas'; pts.frustumCulled = false; pts.renderOrder = 4; fixed.add(pts);

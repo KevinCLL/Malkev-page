@@ -127,7 +127,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx;
     const V = v.V;
     const baja = detail.nivel === 'baja', media = detail.nivel === 'media';
@@ -365,9 +365,10 @@ export default {
       const d = rng.chance(0.9) ? near(g, 0.5 * Math.sqrt(rng())) : new THREE.Vector3(...rng.dir());
       trees.push({ d, H: rng.range(0.035, 0.1), colossal: false });
     }
-    const models = [model(V.id, false), model(V.id, false), model(V.id, true)];
+    const models = []; for (const caido of [false, false, true]) { yield 'árboles'; models.push(model(V.id, caido)); }
     RS = 4; LV = 1; // los pequeños, con un modelo ligero
-    models.push(model(V.id, false), model(V.id, true));
+    for (const caido of [false, true]) { yield 'árboles'; models.push(model(V.id, caido)); }
+    yield 'árboles';
     const treeVert = /* glsl */`
       attribute float aKind; attribute vec4 aVar;
       uniform float uTime; uniform vec3 uLightDir;

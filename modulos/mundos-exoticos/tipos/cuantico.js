@@ -158,7 +158,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), k = v.k, V = VARS[k], par = k === 3, NE = par ? 4 : V.n;
     const E = Array.from({ length: NE }, (_, i) => ESTADOS[v.est[i % V.n]]), U = {
       uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uSem: { value: v.sem }, uK: { value: k === 2 || par ? v.K * 1.9 : v.K }, uKh: { value: k === 2 || par ? 66 : 46 }, uNit: { value: 0 }, uBlur: { value: 0.05 }, uOnda: { value: 0 }, uHalo: { value: [1, 1, 0.55, 0.8][k] }, uRc: { value: V.rc }, uPx: { value: 400 }, uOrb: { value: 0 }, uO1: { value: v.orb[0] }, uO2: { value: v.orb[1] },
@@ -172,7 +172,7 @@ export default {
     // nube de probabilidad: puntos sorteados según |ψ|² en dos orbitales
     {
       const n = Math.round([9000, 5000, 1800][N] * [0.7, 0.75, 1.3, 0.8][k]), p = new Float32Array(n * 3), b = new Float32Array(n * 4), r = new Float32Array(n * 4), d = new THREE.Vector3(), r0 = k === 2 ? 0.62 : 0.96, sor = (o) => { for (let t = 0; t < 60; t++) { d.set(...rng.dir()); const y = orbJS(d, o); if (rng() < y * y) { const a = Math.abs(y), ra = r0 + (k === 2 ? 0.92 : 0.50) * Math.pow(a, 0.8) * (0.62 + 0.38 * (rng() + rng() - 1)) - (1 - a) * 0.05 * rng(); return [d.x * ra, d.y * ra, d.z * ra, Math.sign(y) || 1]; } } return [0, r0, 0, 1]; };
-      for (let i = 0; i < n; i++) { const A = sor(v.orb[0]), B = sor(v.orb[1]); p.set(A.slice(0, 3), i * 3); b.set(B, i * 4); r.set([rng(), rng(), rng(), A[3]], i * 4); }
+      for (let i = 0; i < n; i++) { if (i % 500 === 499) yield 'nube'; const A = sor(v.orb[0]), B = sor(v.orb[1]); p.set(A.slice(0, 3), i * 3); b.set(B, i * 4); r.set([rng(), rng(), rng(), A[3]], i * 4); }
       const g = track(new THREE.BufferGeometry()), tam = new THREE.Vector2(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aB', new THREE.BufferAttribute(b, 4)); g.setAttribute('aR', new THREE.BufferAttribute(r, 4));
       const o = new THREE.Points(g, mat(N_VERT, N_FRAG, suma)); o.onBeforeRender = (rr) => { const rt = rr.getRenderTarget(); U.uPx.value = (rt ? rt.height : rr.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; o.name = 'nube'; o.frustumCulled = false; o.renderOrder = 3; root.add(o);
     }

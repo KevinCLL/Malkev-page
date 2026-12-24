@@ -57,7 +57,7 @@ const pxCuantil = (arr, q) => { const s = Float32Array.from(arr).sort(); return 
 // caras: 0 +X, 1 −X, 2 +Y, 3 −Y, 4 +Z, 5 −Z. (e1, e2, centro) es siempre una base a derechas.
 const PX_CARA = [(u, v) => [1, v, -u], (u, v) => [-1, v, u], (u, v) => [u, 1, -v], (u, v) => [u, -1, v], (u, v) => [u, v, 1], (u, v) => [-u, v, -1]];
 const PX_INV = [(p) => [-p[2], p[1]], (p) => [p[2], p[1]], (p) => [p[0], -p[2]], (p) => [p[0], p[2]], (p) => [p[0], p[1]], (p) => [-p[0], p[1]]];
-function pxRejilla(N) {
+function* pxRejilla(N) {
   const NC = 6 * N * N, W = (s) => (s >= 1 ? 1 : s <= -1 ? -1 : Math.tan(s * Math.PI / 4));
   const wc = Array.from({ length: N }, (_, i) => W(-1 + (2 * i + 1) / N)), we = Array.from({ length: N + 1 }, (_, i) => W(-1 + 2 * i / N));
   const cen = new Array(NC), esq = new Array(6 * (N + 1) * (N + 1)), vec = new Int32Array(NC * 4);
@@ -65,6 +65,7 @@ function pxRejilla(N) {
   for (let f = 0; f < 6; f++) {
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) esq[(f * (N + 1) + j) * (N + 1) + i] = pxNorm(PX_CARA[f](we[i], we[j]));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cen[id(f, i, j)] = pxNorm(PX_CARA[f](wc[i], wc[j]));
+    if (f & 1) yield 'rejilla';
   }
   const idx = (w) => (w > 1 - 1e-7 ? N - 1 : w < -1 + 1e-7 ? 0 : Math.max(0, Math.min(N - 1, Math.round((Math.atan(w) * 4 / Math.PI + 1) * N / 2 - 0.5))));
   const cruza = (f, i, j, k) => { // casilla al otro lado de la arista k (0 −u, 1 +u, 2 −v, 3 +v) de una cara
@@ -80,6 +81,7 @@ function pxRejilla(N) {
     vec[c + 1] = i < N - 1 ? id(f, i + 1, j) : cruza(f, i, j, 1);
     vec[c + 2] = j > 0 ? id(f, i, j - 1) : cruza(f, i, j, 2);
     vec[c + 3] = j < N - 1 ? id(f, i, j + 1) : cruza(f, i, j, 3);
+    if ((c & 16383) === 16380) yield 'rejilla';
   }
   // esquinas de cada casilla en orden (u0v0, u1v0, u1v1, u0v1)
   const esqDe = (c, q) => { const f = Math.floor(c / (N * N)), r = c - f * N * N, i = r % N, j = (r - i) / N; const di = q === 1 || q === 2 ? 1 : 0, dj = q >= 2 ? 1 : 0; return esq[(f * (N + 1) + j + dj) * (N + 1) + i + di]; };
@@ -266,7 +268,7 @@ function pxMallar(THREE, capas, o = {}) {
   return G;
 }
 // Malla de una rejilla de columnas (terreno o nubes): tapas y paredes donde el vecino es más bajo.
-function pxMallaRejilla(THREE, G, nivel, o) {
+function* pxMallaRejilla(THREE, G, nivel, o) {
   const { NC, cen, vec, esqDe, diag } = G;
   let nq = 0;
   for (let c = 0; c < NC; c++) { if (nivel[c] <= o.suelo) continue; nq++; for (let k = 0; k < 4; k++) if (nivel[vec[c * 4 + k]] < nivel[c] - 1e-3) nq++; }
@@ -286,6 +288,7 @@ function pxMallaRejilla(THREE, G, nivel, o) {
   const EV = [[0, 2], [1, 2], [1, 3], [0, 3]]; // vecinos que tocan cada esquina
   const UT = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]];
   for (let c = 0; c < NC; c++) {
+    if ((c & 511) === 511) yield 'malla';
     const l = nivel[c]; if (l <= o.suelo) continue;
     const K = [esqDe(c, 0), esqDe(c, 1), esqDe(c, 2), esqDe(c, 3)], r = o.radio(l), hz = Math.floor(pxHash(c, 3, 5, 11) * 127) * 2 + G.par(c);
     const alta = (n) => (n >= 0 && nivel[n] > l + 0.3 ? 1 : 0);
@@ -658,18 +661,18 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx, T = ctx.track, nivel = ctx.detail.nivel, baja = nivel === 'baja', media = nivel === 'media';
     const s = v.sn, R = pxRng(s ^ 0x51ed), civ = v.civ | 0, V = v.variante, pal = v.pal;
     const cripta = V === 'Cripta', neon = V === 'Noche de neón', des = V === 'Desierto de cartucho', hielo = V === 'Último nivel', av = V === 'Aventura';
-    const N = Math.round(v.res * (baja ? 0.5 : media ? 0.75 : 1)), G = pxRejilla(N), { NC, cen, vec, esqDe, celda, ij, id } = G;
+    const N = Math.round(v.res * (baja ? 0.5 : media ? 0.75 : 1)), G = yield* pxRejilla(N), { NC, cen, vec, esqDe, celda, ij, id } = G;
     const q4 = Math.PI / 2 / N, hs = q4 * 0.86, escH = N / 40; // escH: alturas en bloques según el tamaño de bloque
     const R0 = 0.985 - hs, radio = (l) => R0 + l * hs, vx = 0.5 * Math.PI / 2 / 40 * (baja ? 1.15 : 1); // vx: lado de un vóxel de objeto
     const C = (h) => new THREE.Color(h), M = PXM, NAGUA = 0.55;
 
     /* ---------- 1. terreno: nivel y material de cada casilla ---------- */
     const niv = new Float32Array(NC), mat = new Uint8Array(NC), lado = new Uint8Array(NC), ocup = new Uint8Array(NC), luz = new Float32Array(NC), alzado = new Float32Array(NC);
-    const F = (f, sal, o) => { const a = new Float32Array(NC); for (let c = 0; c < NC; c++) a[c] = pxFbm(cen[c], f, s + sal, o); return a; };
+    const F = function* (f, sal, o) { const a = new Float32Array(NC); for (let c = 0; c < NC; c++) { a[c] = pxFbm(cen[c], f, s + sal, o); if ((c & 511) === 511) yield 'ruido'; } return a; };
     const obj = {}, pon = (k, it) => { (obj[k] = obj[k] || []).push(it); };
     const vecinos = (c) => [vec[c * 4], vec[c * 4 + 1], vec[c * 4 + 2], vec[c * 4 + 3]];
     const az = (c, k) => pxHash(c, k, 17, s);
@@ -683,11 +686,12 @@ export default {
     const altoM = Math.max(2, v.alto * escH);
 
     if (av || hielo || neon) {
-      const E1 = F(v.estilo === 'archipiélago' || v.estilo === 'canales' ? 2.1 : 1.35, 0, 4), E2 = F(3.6, 9, 2), Mt = F(1.9, 31, 3), Rio = F(1.7, 77, 3);
+      const E1 = yield* F(v.estilo === 'archipiélago' || v.estilo === 'canales' ? 2.1 : 1.35, 0, 4), E2 = yield* F(3.6, 9, 2), Mt = yield* F(1.9, 31, 3), Rio = yield* F(1.7, 77, 3);
       const E = E1.map((x, c) => 0.76 * x + 0.24 * E2[c]), q0 = pxCuantil(E, v.mar), qm = pxCuantil(E, 0.995);
       const mm = Mt.map((x) => 1 - Math.abs(2 * x - 1)), m0 = pxCuantil(mm, neon ? 0.72 : 0.7), m1 = pxCuantil(mm, 0.975);
       const suaves = v.estilo === 'mesetas' || v.estilo === 'terrazas' ? 3.6 : neon ? 1.2 : 2.4;
       for (let c = 0; c < NC; c++) {
+        if ((c & 511) === 511) yield 'casillas';
         const t = (E[c] - q0) / (qm - q0);
         if (t < 0) { poner(c, NAGUA, M.AGUA, M.AGUA); continue; }
         const mo = pxPaso(mm[c], m0, m1) * pxPaso(t, 0.08, 0.38);
@@ -697,8 +701,9 @@ export default {
         if (hielo && l >= 2 && az(c, 40) < 0.02 && mo > 0.2) l += 2 + Math.round(az(c, 41) * 2 * escH);
         poner(c, l, M.HIERBA, M.TIERRA);
       }
-      const nieve = 1 + Math.max(3, Math.round(altoM * 0.72 + 1)), Lago = hielo ? F(2.6, 44, 2) : null, qL = hielo ? pxCuantil(Lago, 0.86) : 0;
+      const nieve = 1 + Math.max(3, Math.round(altoM * 0.72 + 1)), Lago = hielo ? yield* F(2.6, 44, 2) : null, qL = hielo ? pxCuantil(Lago, 0.86) : 0;
       for (let c = 0; c < NC; c++) {
+        if ((c & 511) === 511) yield 'casillas';
         if (esAgua(c)) continue;
         const l = niv[c], vs = vecinos(c), junto = vs.some(esAgua), baj = Math.max(...vs.map((n) => l - niv[n])), arr = Math.max(...vs.map((n) => niv[n] - l));
         if (neon) { mat[c] = M.PISO; lado[c] = M.PISO; continue; }
@@ -708,8 +713,9 @@ export default {
         else if (junto && l <= 1 && az(c, 4) < 0.75) { mat[c] = M.ARENA; lado[c] = M.TIERRA; }
       }
       if (hielo) { // banquisa: placas flotantes separadas por grietas de agua
-        const P = Array.from({ length: Math.round(95 * escH * escH) }, () => R.dir()), xs = F(2.2, 90, 2), qx = pxCuantil(xs, v.estilo === 'banquisa' ? 0.3 : 0.55);
+        const P = Array.from({ length: Math.round(95 * escH * escH) }, () => R.dir()), xs = yield* F(2.2, 90, 2), qx = pxCuantil(xs, v.estilo === 'banquisa' ? 0.3 : 0.55);
         for (let c = 0; c < NC; c++) {
+          if ((c & 511) === 511) yield 'casillas';
           if (mat[c] !== M.AGUA) continue;
           let d1 = 9, d2 = 9, k1 = 0; const p = cen[c];
           for (let i = 0; i < P.length; i++) { const d = 1 - (p[0] * P[i][0] + p[1] * P[i][1] + p[2] * P[i][2]); if (d < d1) { d2 = d1; d1 = d; k1 = i; } else if (d < d2) d2 = d; }
@@ -717,8 +723,9 @@ export default {
         }
       }
     } else if (des) {
-      const w1 = F(1.6, 3, 2), E = F(1.5, 0, 3), Me = F(1.9, 21, 3), xs = F(4.5, 60, 2), ej = R.dir(), qA = pxCuantil(E, 0.05), qMe = pxCuantil(Me, v.estilo === 'cañones' ? 0.66 : 0.86), qMx = pxCuantil(Me, 0.985);
+      const w1 = yield* F(1.6, 3, 2), E = yield* F(1.5, 0, 3), Me = yield* F(1.9, 21, 3), xs = yield* F(4.5, 60, 2), ej = R.dir(), qA = pxCuantil(E, 0.05), qMe = pxCuantil(Me, v.estilo === 'cañones' ? 0.66 : 0.86), qMx = pxCuantil(Me, 0.985);
       for (let c = 0; c < NC; c++) {
+        if ((c & 511) === 511) yield 'casillas';
         const p = cen[c], du = 0.5 + 0.5 * Math.sin(pxDot(p, ej) * 15 + w1[c] * 13 + xs[c] * 2.2);
         if (E[c] < qA) { poner(c, NAGUA, M.AGUA, M.AGUA); continue; }
         let l = 1 + Math.floor(Math.pow(du, 1.3) * (v.estilo === 'dunas' ? 3.4 : 2.1) * Math.max(0.7, escH) + E[c] * 0.6), m = M.ARENA, ld = M.ARENA;
@@ -735,12 +742,13 @@ export default {
         rect(c, h, (n, x, y) => { const d = Math.max(Math.abs(x), Math.abs(y)); if (d > h) return; const l = b + (h - d); poner(n, d === h ? b : l, d === 0 ? M.ORO : d === h ? M.CAMINO : M.ESTRATO, M.ESTRATO); ocup[n] = 1; });
       }
     } else { // cripta: salas de Voronoi con muros almenados, puertas y fosas
-      const nS = Math.round((v.estilo === 'laberinto' ? 95 : v.estilo === 'fosas' ? 46 : 58) * Math.min(1, 0.25 + escH * 0.8)), ce = [], xs = F(3.4, 5, 2);
+      const nS = Math.round((v.estilo === 'laberinto' ? 95 : v.estilo === 'fosas' ? 46 : 58) * Math.min(1, 0.25 + escH * 0.8)), ce = [], xs = yield* F(3.4, 5, 2);
       for (let t = 0; ce.length < nS && t < nS * 40; t++) { const p = R.dir(); if (ce.every((o) => pxDot(o.p, p) < Math.cos(1.45 / Math.sqrt(nS)))) ce.push({ p, tipo: 0 }); }
       ce.forEach((o, i) => { const h = pxHash(i, 3, 3, s); o.tipo = h < (v.estilo === 'fosas' ? 0.42 : 0.2) ? 1 : h < 0.55 ? 2 : h < 0.66 ? 3 : h < 0.82 ? 4 : 5; o.h = pxHash(i, 7, 1, s); });
       const an = Math.max((baja ? 0.8 : 1.25) * q4, 0.045), puertas = new Set(), sala = new Int16Array(NC), bor = new Float32Array(NC), d0 = new Float32Array(NC);
       const hM = Math.max(2, Math.round(2.6 * Math.max(0.8, escH)));
       for (let c = 0; c < NC; c++) {
+        if ((c & 511) === 511) yield 'casillas';
         const p = cen[c], a = [9, 9, 0, 0];
         for (let i = 0; i < ce.length; i++) { const d = Math.sqrt(Math.max(0, 2 - 2 * pxDot(p, ce[i].p))) * (0.94 + 0.12 * xs[c]); if (d < a[0]) { a[1] = a[0]; a[3] = a[2]; a[0] = d; a[2] = i; } else if (d < a[1]) { a[1] = d; a[3] = i; } }
         sala[c] = a[2]; bor[c] = a[1] - a[0]; d0[c] = a[0];
@@ -751,6 +759,7 @@ export default {
         if (puerta) puertas.add(c);
       }
       for (let c = 0; c < NC; c++) {
+        if ((c & 511) === 511) yield 'casillas';
         if (ocup[c]) continue;
         const o = ce[sala[c]], [, i, j] = ij(c), dentro = bor[c] > an + q4 * 2.2;
         if (o.tipo === 1 && bor[c] > an + q4 * 1.6) { poner(c, 0.35, M.LAVA, M.ROCA); ocup[c] = 1; }
@@ -766,6 +775,7 @@ export default {
     }
 
     /* ---------- 2. civilización: ruinas, pueblos, castillos, caminos y farolas ---------- */
+    yield '2';
     const llano = (c, m) => !esAgua(c) && !ocup[c] && margen(c, m) && niv[c] <= 3;
     const aplana = (c, r, m) => { const l = Math.max(1, Math.round(niv[c])); rect(c, r, (n, a, b) => { niv[n] = l; mat[n] = m(a, b); lado[n] = neon ? M.PISO : cripta ? M.ROCA : hielo ? M.ROCA : des ? M.ESTRATO : M.TIERRA; ocup[n] = 1; }); };
     const suelo = neon ? M.PISO : hielo ? M.NIEVE : des ? M.ARENA : cripta ? M.LOSA : M.HIERBA;
@@ -798,33 +808,35 @@ export default {
     });
     if (civ >= 3 && !cripta && pueblos.length > 1) { // caminos entre pueblos (Dijkstra por cubos) y puentes sobre el agua
       const costo = (a, b) => (esAgua(b) ? 5 : 1) + 3 * Math.abs(Math.max(1, niv[a]) - Math.max(1, niv[b])) + (mat[b] === M.CAMINO ? -0.5 : 0);
-      const ruta = (a, b) => {
+      const ruta = function* (a, b) {
         const d = new Map([[a, 0]]), pr = new Map(), cub = [[a]];
-        for (let k = 0; k < cub.length && k < 240; k++) for (const c of cub[k] || []) {
+        for (let k = 0; k < cub.length && k < 240; k++) for (const c of (k % 12 === 11 && (yield 'caminos'), cub[k] || [])) {
           if (Math.floor(d.get(c)) !== k) continue; if (c === b) { const o = []; for (let x = b; x !== undefined; x = pr.get(x)) o.push(x); return o; }
           for (const n of vecinos(c)) { if (ocup[n] && mat[n] !== M.CAMINO && n !== b) continue; const w = d.get(c) + costo(c, n); if (w < (d.get(n) ?? 1e9)) { d.set(n, w); pr.set(n, c); (cub[Math.floor(w)] = cub[Math.floor(w)] || []).push(n); } }
         }
         return null;
       };
       const hechas = new Set();
-      pueblos.forEach((a) => {
-        const prox = pueblos.filter((b) => b !== a).sort((x, y) => pxDot(cen[y], cen[a]) - pxDot(cen[x], cen[a])).slice(0, civ >= 4 ? 2 : 1);
+      for (const a of pueblos) {
+        yield 'caminos'; const prox = pueblos.filter((b) => b !== a).sort((x, y) => pxDot(cen[y], cen[a]) - pxDot(cen[x], cen[a])).slice(0, civ >= 4 ? 2 : 1);
         for (const b of prox) {
           const k = Math.min(a, b) + ':' + Math.max(a, b); if (hechas.has(k)) continue; hechas.add(k);
-          const r = ruta(a, b); if (!r) continue;
+          const r = yield* ruta(a, b); if (!r) continue;
           r.forEach((c, i) => {
             if (esAgua(c)) { poner(c, 1, M.MADERA, M.MADERA); ocup[c] = 1; } else if (mat[c] !== M.PISO || neon) { if (!ocup[c]) { mat[c] = M.CAMINO; ocup[c] = 1; } }
             if (i % 5 === 2) { const l = vecinos(c).find((n) => !ocup[n] && !esAgua(n) && niv[n] === niv[c]); if (l !== undefined) { pon('farol', { c: l, az: az(l, 25) }); ocup[l] = 1; lamp.push(l); } }
           });
         }
-      });
+      }
     }
     const fuentes = lamp.concat((obj.antorcha || []).map((o) => o.c));
     if (fuentes.length) { const dl = Math.max(2, Math.round((cripta ? 4 : 3.4) * escH)); for (const [c, k] of cerca(fuentes, dl, cripta ? (n, de) => niv[n] <= niv[de] + 0.6 : null)) luz[c] = Math.max(luz[c], (cripta ? 0.95 : 0.85) * Math.pow(1 - k / (dl + 1), 0.8)); }
 
     /* ---------- 3. naturaleza ---------- */
-    const pasoN = baja ? 0.42 : media ? 0.7 : 1, libre = (c) => !ocup[c] && !esAgua(c), B = F(2.7, 55, 3), qB = pxCuantil(B, 1 - v.bosque);
+    yield '3';
+    const pasoN = baja ? 0.42 : media ? 0.7 : 1, libre = (c) => !ocup[c] && !esAgua(c), B = yield* F(2.7, 55, 3), qB = pxCuantil(B, 1 - v.bosque);
     for (let c = 0; c < NC; c++) {
+      if ((c & 511) === 511) yield 'casillas';
       if (!libre(c)) continue; const a = az(c, 30), vs = vecinos(c), pegado = vs.some((n) => ocup[n] === 4), l = niv[c];
       if (av && mat[c] === M.HIERBA) {
         if (!pegado && a < (B[c] > qB ? 0.5 : 0.03) * pasoN && l < 5) { pon(l >= 3 || B[c] > qB + 0.06 ? 'pino' : 'arbol', { c, az: az(c, 31), rot: R.int(0, 3), tin: pxHash(Math.floor(B[c] * 40), 1, 1, s) < 0.3 ? 1 : 0, esc: 0.9 + 0.25 * az(c, 32) }); ocup[c] = 4; alzado[c] = 2; }
@@ -844,26 +856,27 @@ export default {
     for (const c of elegir(baja ? 6 : 16, (x) => libre(x) && niv[x] <= 4, 0.25)) { pon('bicho', { c, az: R(), rot: R.int(0, 3), esc: 0.72 }); ocup[c] = 4; }
 
     /* ---------- 4. texturas de datos y materiales ---------- */
+    yield '4';
     const rgba = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, 255];
     const rt = new Uint8Array(4 * 32 * 4); PX_RAMPAS.forEach((r, m) => r.forEach((k, i) => rt.set(rgba(pal.c[k]), (m * 4 + i) * 4)));
     const tex = (d, w, h, srgb) => { const t = T(new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.UnsignedByteType)); t.magFilter = t.minFilter = THREE.NearestFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
     const tRampas = tex(rt, 4, 32, true);
     let lmax = 0; const at = new Uint8Array(NC * 4);
-    for (let c = 0; c < NC; c++) { const [f, i, j] = ij(c), o = (j * 6 * N + f * N + i) * 4, g = niv[c] + alzado[c] * (0.5 * Math.PI / 80) / hs * 1.6; at[o] = Math.round(niv[c] * 4); at[o + 1] = Math.round(g * 4); at[o + 3] = 255; if (g > lmax) lmax = g; }
+    for (let c = 0; c < NC; c++) { if ((c & 2047) === 2047) yield 'alturas'; const [f, i, j] = ij(c), o = (j * 6 * N + f * N + i) * 4, g = niv[c] + alzado[c] * (0.5 * Math.PI / 80) / hs * 1.6; at[o] = Math.round(niv[c] * 4); at[o + 1] = Math.round(g * 4); at[o + 3] = 255; if (g > lmax) lmax = g; }
     const tAlt = tex(at, 6 * N, N, false);
     // nubes: su propia rejilla, más gruesa
     const Nc = Math.max(12, Math.round(N * 0.8)), Rn = Math.min(1.15, radio(1 + altoM * 0.55) + hs * 1.6), hayN = v.nubosidad > 0.01;
     let gNube = null, tNube = tAlt;
     if (hayN) {
-      const Gn = pxRejilla(Nc), nn = new Float32Array(Gn.NC), a = new Float32Array(Gn.NC);
-      for (let c = 0; c < Gn.NC; c++) { const p = Gn.cen[c]; a[c] = 0.62 * pxFbm([p[0], p[1] * 1.7, p[2]], 3.3, s + 200, 2) + 0.38 * pxFbm(p, 7.5, s + 230, 1); }
-      const q0 = pxCuantil(a, 1 - v.nubosidad), nt = new Uint8Array(Gn.NC * 4);
+      yield 'nubes'; const Gn = yield* pxRejilla(Nc), nn = new Float32Array(Gn.NC), a = new Float32Array(Gn.NC);
+      for (let c = 0; c < Gn.NC; c++) { if ((c & 511) === 511) yield 'nubes'; const p = Gn.cen[c]; a[c] = 0.62 * pxFbm([p[0], p[1] * 1.7, p[2]], 3.3, s + 200, 2) + 0.38 * pxFbm(p, 7.5, s + 230, 1); }
+      yield 'nubes'; const q0 = pxCuantil(a, 1 - v.nubosidad), nt = new Uint8Array(Gn.NC * 4);
       for (let c = 0; c < Gn.NC; c++) nn[c] = a[c] > q0 ? 1 : 0;
-      for (let k = 1; k < 3; k++) { const m = nn.slice(); for (let c = 0; c < Gn.NC; c++) if (m[c] === k && [0, 1, 2, 3].every((e) => m[Gn.vec[c * 4 + e]] >= k)) nn[c] = k + 1; } // cojines: más altas hacia el centro
+      for (let k = 1; k < 3; k++) { yield 'nubes'; const m = nn.slice(); for (let c = 0; c < Gn.NC; c++) if (m[c] === k && [0, 1, 2, 3].every((e) => m[Gn.vec[c * 4 + e]] >= k)) nn[c] = k + 1; } // cojines: más altas hacia el centro
       for (let c = 0; c < Gn.NC; c++) { const [f, i, j] = Gn.ij(c); nt[(j * 6 * Nc + f * Nc + i) * 4] = nn[c] > 0 ? 255 : 0; }
       tNube = tex(nt, 6 * Nc, Nc, false);
       const hn = Math.PI / 2 / Nc * 0.62, mm = new Uint8Array(Gn.NC).fill(neon ? M.LUNA : M.NUBE);
-      gNube = T(pxMallaRejilla(THREE, Gn, nn, { suelo: 0, radio: (l) => Rn + l * hn, mat: mm, lado: mm }));
+      gNube = T(yield* pxMallaRejilla(THREE, Gn, nn, { suelo: 0, radio: (l) => Rn + l * hn, mat: mm, lado: mm }));
     }
     const uGiroN = { value: new THREE.Vector2(1, 0) };
     const U = {
@@ -876,12 +889,14 @@ export default {
     const root = new THREE.Group(), fixed = new THREE.Group();
 
     /* ---------- 5. terreno y nubes ---------- */
-    const gT = T(pxMallaRejilla(THREE, G, niv, { suelo: -1, radio, mat, lado, luz: Uint8Array.from(luz, (x) => Math.round(Math.min(1, x) * 255)) }));
+    yield '5';
+    const gT = T(yield* pxMallaRejilla(THREE, G, niv, { suelo: -1, radio, mat, lado, luz: Uint8Array.from(luz, (x) => Math.round(Math.min(1, x) * 255)) }));
     const suelos = new THREE.Mesh(gT, material(Object.assign({ PASOS: pasos }, conN))); suelos.name = 'bloques'; root.add(suelos);
     let nubes = null;
     if (hayN) { nubes = new THREE.Mesh(gNube, material({ TX: '4.0' })); nubes.material.side = THREE.DoubleSide; nubes.name = 'nubes'; root.add(nubes); }
 
     /* ---------- 6. objetos de vóxeles instanciados ---------- */
+    yield '6';
     const mObj = {}; const matObj = (anim, extra = {}) => { const k = anim + JSON.stringify(extra); return (mObj[k] = mObj[k] || material(Object.assign({ TX: '4.0', OBJ: 1, ANIM: anim, PASOS: extra.LUNA ? 0 : baja ? 0 : Math.min(8, pasos) }, extra.LUNA ? {} : conN, extra))); };
     const mx = new THREE.Matrix4(), rx = new THREE.Matrix4(), vX = new THREE.Vector3(), vY = new THREE.Vector3(), vZ = new THREE.Vector3();
     const marco = (c, rot, r, e, ex = 1, ey = 1) => { // base local de la casilla: x = +u, y = arriba
@@ -902,6 +917,7 @@ export default {
     if (media) for (const k of ['arbol', 'pino', 'pinoN']) if (obj[k]) { obj[k + '~'] = obj[k].filter((_, i) => i % 3); obj[k] = obj[k].filter((_, i) => i % 3 === 0); }
     const especial = { rascacielos: () => PX_MOD.rascacielos(12), rascacielosA: () => PX_MOD.rascacielos(19), rascacielosB: () => PX_MOD.rascacielos(7), castilloA: () => PX_MOD.castillo(6) };
     for (const [k, lista] of Object.entries(obj)) {
+      yield 'objetos';
       if (k === 'barra') {
         const e = q4 * 0.78; const g = pxMallar(THREE, pxCapas('n')); g.attributes.aInf.array.forEach((_, i, a) => { if (i % 4 < 2) a[i] = M.BARRA; });
         inst(g, matObj(3), lista, k, root, (it) => marco(it.c, 0, radio(niv[it.c]), e, 1, hs / e)); continue;
@@ -911,7 +927,7 @@ export default {
       inst(pxMallar(THREE, capas), matObj(k === 'bicho' ? 2 : 0, k === 'antorcha' || k === 'farol' ? { BRILLA: 1 } : {}), lista, k, root,
         (it) => marco(it.c, it.rot || 0, radio(niv[it.c]) - (it.hund || 0) * hs, vx * (it.esc || 1) * ench * (k === 'seta' || k === 'antorcha' ? 1.15 : 1)));
     }
-    // monedas en arco sobre el terreno
+    yield 'monedas'; // monedas en arco sobre el terreno
     {
       const lista = [], nA = Math.round(v.monedas * (baja ? 1 : 1.8)), Rb = pxRng(s ^ 0xc01);
       for (let a = 0; a < nA; a++) {
@@ -925,6 +941,7 @@ export default {
     }
 
     /* ---------- 7. arcoíris por escalones y auroras por franjas ---------- */
+    yield '7';
     if (v.arco) {
       const Ra = pxRng(s ^ 0xa4c0), ps = [], ab = [], ix = [], cel2 = vx * (baja ? 2 : 1.15), nB = 7, r1 = Math.round((baja ? 9 : 16)), r0 = r1 - nB * (baja ? 1 : 1); let n = 0;
       for (let k = 0; k < (baja ? 1 : 2); k++) {
@@ -957,6 +974,7 @@ export default {
       m.renderOrder = 4; m.name = 'aurora'; root.add(m);
     }
 
+    yield '8';
     /* ---------- 8. cielo propio: lunas, anillo de bloques, tráfico y barra de energía ---------- */
     const lunas = [], naves = [];
     for (const L of v.lunasV) {
@@ -971,7 +989,7 @@ export default {
       m.name = 'luna-pixel'; orb.add(m); lunas.push({ orb, m, L, giro: L.fase });
     }
     if (v.anilloB) {
-      const A = v.anilloB, Ra = pxRng(s ^ 0xbeef), n = baja ? 110 : media ? 220 : 360, li = [];
+      yield 'anillo'; const A = v.anilloB, Ra = pxRng(s ^ 0xbeef), n = baja ? 110 : media ? 220 : 360, li = [];
       for (let i = 0; i < n; i++) { const a = Ra() * Math.PI * 2, u = Ra(), r = A.r0 + (A.r1 - A.r0) * (Math.floor(u * 3) + Ra() * 0.62 + 0.1) / 3; li.push({ a, r, y: Ra.range(-0.012, 0.012), e: Ra.range(0.014, 0.034), az: Ra() }); }
       const g = pxMallar(THREE, pxCapas(A.monedas ? 'G' : cripta || neon ? 'O' : 'K'), { cy: 0.5, abajo: 1 }), gr = new THREE.Group(); gr.rotation.set(A.incl, 0, A.giro); fixed.add(gr);
       const im = inst(g, matObj(0, A.monedas ? { LUNA: 1, BRILLA: 1 } : { LUNA: 1 }), li, 'anillo-de-bloques', gr, (it) => { mx.makeRotationY(-it.a); mx.scale(vZ.set(it.e, it.e, it.e)); mx.setPosition(Math.cos(it.a) * it.r, it.y, Math.sin(it.a) * it.r); return mx; });
@@ -980,6 +998,7 @@ export default {
     if (civ >= 4) { // islas flotantes, globos y cohetes de bloques
       const Rc = pxRng(s ^ 0x7a7a), quien = [['isla', civ === 5 ? 5 : 3, 0.0062, 1.26, 1.36], ['globo', civ === 5 ? 9 : 5, 0.0085, 1.2, 1.3], ['cohete', civ === 5 ? 7 : 4, 0.0075, 1.3, 1.5]];
       for (const [k, n, e, a, b] of quien) {
+        yield 'naves';
         const gr = new THREE.Group(); gr.rotation.set(Rc.range(-0.4, 0.4), 0, Rc.range(-0.4, 0.4)); fixed.add(gr); const li = [];
         for (let i = 0; i < (baja ? Math.ceil(n / 3) : n); i++) { const d = Rc.dir(); d[1] *= 0.75; li.push({ d: pxNorm(d), r: Rc.range(a, b), az: Rc(), tin: Rc.int(0, 1), e: e * Rc.range(0.85, 1.25) }); }
         inst(pxMallar(THREE, PX_MOD[k](), { cy: 3, abajo: 1 }), matObj(0), li, k, gr, (it) => {

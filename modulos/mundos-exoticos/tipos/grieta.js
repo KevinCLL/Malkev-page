@@ -242,7 +242,7 @@ export default {
     return { meta, visual };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const nivel = ctx.detail.nivel, alta = nivel === 'alta', baja = nivel === 'baja';
     const por = (a, m, b) => (alta ? a : baja ? b : m);
@@ -603,10 +603,11 @@ void main(){
       },
     }));
     // esfera con el «ecuador» sobre la grieta y más anillos cerca de ella, para que el borde levantado tenga malla
-    const malla = (() => {
+    const malla = yield* (function* () {
       const nu = por(288, 168, 76), nv = por(120, 70, 34), p0 = S[0], pos = [], idx = [];
       const P = new V3();
       for (let j = 0; j <= nv; j++) {
+        if (j % 16 === 15) yield 'malla';
         const s = j / nv * 2 - 1, vv = (Math.PI / 2) * (0.42 * s + 0.58 * s * s * s);
         for (let i = 0; i <= nu; i++) { const u = (i / nu * 2 - 1) * Math.PI; enSenda({ ...p0, off: 0 }, u, vv, P); pos.push(P.x, P.y, P.z); }
       }
@@ -642,8 +643,9 @@ void main(){
       const d0 = dist(n), dx = dist(tC.copy(n).addScaledVector(tA, e).normalize()) - d0, dy = dist(tC.copy(n).addScaledVector(tB, e).normalize()) - d0;
       return out.copy(tA).multiplyScalar(dx).addScaledVector(tB, dy).normalize();
     };
-    const recorrido = (cb, paso) => { // recorre los dos bordes de todas las sendas
+    const recorrido = function* (cb, paso) { // recorre los dos bordes de todas las sendas
       for (const p of S) {
+        yield 'bordes';
         if (p.tap > 1.5) { const n = Math.max(6, Math.round(6.283 * p.W / paso)); for (let i = 0; i < n; i++) { const a = (i + rng.range(-0.3, 0.3)) / n * 6.283 - Math.PI, l = anchoJ(p, 0, 1, a); cb(p, Math.cos(a) * l, centro(p, 0) + Math.sin(a) * l, p.W); } continue; }
         for (let u = p.ua + paso * rng(); u < p.ub; u += paso * rng.range(0.7, 1.3)) { if (Math.abs(p.off) > 1 && Math.abs(u - p.off) > 3.2) continue; if (Math.abs(p.off) < 1 && Math.abs(u) > 3.2) continue; for (const sg of [-1, 1]) cb(p, u + rng.range(-0.3, 0.3) * paso, centro(p, u) + sg * anchoJ(p, u, sg), ancho(p, u)); }
       }
@@ -711,7 +713,7 @@ void main(){
         m.instanceMatrix.needsUpdate = true;
       };
       const losas = [];
-      recorrido((p, u, vv, w) => {
+      yield* recorrido((p, u, vv, w) => {
         if (w < 0.02 || losas.length >= por(420, 220, 70)) return;
         enSenda(p, u, vv, n);
         const d = dist(n); if (d < -0.006 || d > 0.03) return;
@@ -727,7 +729,7 @@ void main(){
         afuera(n, out);
         losas.push({ m: M4.clone(), mov: [rng.range(0, 40), 0, 0, 0], luz: [-out.x - n.x * 0.25, -out.y - n.y * 0.25, -out.z - n.z * 0.25, rng.range(0.8, 1.15)] });
       }, por(0.036, 0.055, 0.13));
-      montar(bloque(6, 0.34, 0.75), losas.filter((_, i) => i % 2), 'losas');
+      yield 'losas'; montar(bloque(6, 0.34, 0.75), losas.filter((_, i) => i % 2), 'losas');
       montar(bloque(5, 0.42, 0.9), losas.filter((_, i) => !(i % 2)), 'losas');
       // islotes grandes (pocos, hacia los bordes para no tapar la ventana) y esquirlas pequeñas
       const islas = [], esq = [];
@@ -744,7 +746,7 @@ void main(){
         const f = Math.exp(-h / 0.16);
         (isla ? islas : esq).push({ m: M4.clone(), mov: [rng.range(0, 40), isla ? rng.range(0.12, 0.3) : rng.range(0.08, 0.35) * rng.sign(), rng.range(0.004, 0.012), isla ? rng.range(0.06, 0.18) : 2], luz: [-n.x, -n.y, -n.z, f * 0.95] });
       }
-      montar(bloque(8, 0.3, 1.3), islas.filter((_, i) => i % 2), 'islotes');
+      yield 'islotes'; montar(bloque(8, 0.3, 1.3), islas.filter((_, i) => i % 2), 'islotes');
       montar(bloque(7, 0.24, 1.0), islas.filter((_, i) => !(i % 2)), 'islotes');
       montar(bloque(4, 0.5, 0.9), esq, 'esquirlas');
     }
@@ -765,6 +767,7 @@ void main(){
       };
       const paso = por(0.022, 0.04, 0.09);
       for (const p of S) {
+        yield 'bordes';
         if (p.tap > 1.5) { tira((s) => { const a = s * 6.28318 - Math.PI, l = anchoJ(p, 0, 1, a); return { dir: enSenda(p, Math.cos(a) * l, centro(p, 0) + Math.sin(a) * l), w: p.W, t: s * 6.283 * p.W }; }, Math.ceil(6.283 * p.W / paso)); continue; }
         const ua = Math.max(p.ua, p.off - Math.PI), ub = Math.min(p.ub, p.off + Math.PI);
         if (ub - ua < 0.1) continue;
@@ -800,6 +803,7 @@ void main(){
     {
       const N = por(620, 320, 90), pos = new Float32Array(N * 3), aux = new Float32Array(N * 3), d = new Float32Array(N * 4), n = new V3();
       for (let i = 0; i < N; i++) {
+        if (i % 150 === 149) yield 'motas';
         const cae = rng.chance(0.35);
         azar(cae ? rng.range(1.1, 2.1) : Math.sqrt(rng()), n);
         pos.set([n.x, n.y, n.z], i * 3); afuera(n, tC.set(0, 0, 0)); const f = cae ? -0.16 : rng.range(-0.05, 0.05);
@@ -1073,7 +1077,7 @@ void main(){
       }
       // faros con dos haces que giran sin prisa
       const nF = [0, 0, 2, 5, 7, 9][civ], faros = [];
-      recorrido((p, u, vv, w) => { if (w > 0.05) { enSenda(p, u, vv, n); if (dist(n) > -0.004) { afuera(n, out); faros.push({ n: n.clone().addScaledVector(out, 0.03).normalize(), x: rng() - Math.max(0, -aFrente(n).z) }); } } }, 0.1);
+      yield* recorrido((p, u, vv, w) => { if (w > 0.05) { enSenda(p, u, vv, n); if (dist(n) > -0.004) { afuera(n, out); faros.push({ n: n.clone().addScaledVector(out, 0.03).normalize(), x: rng() - Math.max(0, -aFrente(n).z) }); } } }, 0.1);
       faros.sort((a, b) => b.x - a.x);
       const eleg = []; for (const f of faros) { if (eleg.length >= nF) break; if (eleg.every(o => o.n.distanceTo(f.n) > 0.3)) eleg.push(f); }
       if (eleg.length) {

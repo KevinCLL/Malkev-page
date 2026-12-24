@@ -58,18 +58,19 @@ const MUNDOS = [
 
 /* ---------- Cubo de ruido (una vez por página) ---------- */
 let CUBO = null;
-function cuboRuido() {
+function* cuboRuido() {
   if (CUBO) return CUBO;
   const N = 64, T = N * N * N;
   let s = 0x3c6ef372;
   const r = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
   const suma = new Float32Array(T);
-  const octava = (f, amp, cresta) => { // ruido de valor que se repite cada N texeles
+  const octava = function* (f, amp, cresta) { // ruido de valor que se repite cada N texeles
     const L = new Float32Array(f * f * f); for (let i = 0; i < L.length; i++) L[i] = r();
     const i0 = new Int32Array(N), i1 = new Int32Array(N), w = new Float32Array(N);
     for (let i = 0; i < N; i++) { const x = (i / N) * f, a = Math.floor(x), t = x - a; i0[i] = a % f; i1[i] = (a + 1) % f; w[i] = t * t * t * (t * (t * 6 - 15) + 10); }
     let o = 0;
     for (let z = 0; z < N; z++) {
+      if ((z & 7) === 0) yield 'cubo';
       const z0 = i0[z] * f * f, z1 = i1[z] * f * f, wz = w[z];
       for (let y = 0; y < N; y++) {
         const y0 = i0[y] * f, y1 = i1[y] * f, wy = w[y];
@@ -84,17 +85,18 @@ function cuboRuido() {
     }
   };
   const datos = new Uint8Array(T * 4);
-  const vuelca = (canal, exp = 1) => {
+  const vuelca = function* (canal, exp = 1) {
     let mn = 1e9, mx = -1e9; for (let i = 0; i < T; i++) { const v = suma[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
-    const k = 1 / (mx - mn); for (let i = 0; i < T; i++) { const v = (suma[i] - mn) * k; datos[i * 4 + canal] = Math.round(255 * (exp === 1 ? v : Math.pow(v, exp))); suma[i] = 0; }
+    yield 'cubo'; const k = 1 / (mx - mn); for (let i = 0; i < T; i++) { if ((i & 65535) === 65535) yield 'cubo'; const v = (suma[i] - mn) * k; datos[i * 4 + canal] = Math.round(255 * (exp === 1 ? v : Math.pow(v, exp))); suma[i] = 0; }
   };
-  octava(4, 0.5); octava(8, 0.27); octava(16, 0.15); octava(32, 0.08); vuelca(0);              // R: nubes
-  octava(5, 0.5, true); octava(10, 0.3, true); octava(20, 0.16, true); vuelca(1, 1.4);          // G: hebras
-  octava(9, 0.5); octava(18, 0.3); octava(32, 0.2); vuelca(2);                                  // B: detalle
+  yield* octava(4, 0.5); yield* octava(8, 0.27); yield* octava(16, 0.15); yield* octava(32, 0.08); yield* vuelca(0);              // R: nubes
+  yield* octava(5, 0.5, true); yield* octava(10, 0.3, true); yield* octava(20, 0.16, true); yield* vuelca(1, 1.4);          // G: hebras
+  yield* octava(9, 0.5); yield* octava(18, 0.3); yield* octava(32, 0.2); yield* vuelca(2);                                  // B: detalle
   { // A: burbujas (distancia al punto más cercano)
     const f = 6, P = new Float32Array(f * f * f * 3); for (let i = 0; i < P.length; i++) P[i] = r();
     let o = 0;
     for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o++) {
+      if ((o & 4095) === 4095) yield 'cubo';
       const X = x / N * f, Y = y / N * f, Z = z / N * f, cx = Math.floor(X), cy = Math.floor(Y), cz = Math.floor(Z); let m = 9;
       for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         const q = (((cz + k + f) % f) * f * f + ((cy + j + f) % f) * f + ((cx + i + f) % f)) * 3;
@@ -102,7 +104,7 @@ function cuboRuido() {
       }
       suma[o] = 1 - Math.sqrt(m);
     }
-    vuelca(3);
+    yield* vuelca(3);
   }
   CUBO = { N, datos };
   return CUBO;
@@ -504,12 +506,12 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) {
     const { THREE, track } = ctx;
     const nivel = ctx.detail.nivel, low = nivel === 'baja';
     const C = (h) => new THREE.Color(h);
     const NS = low ? 2 : 3;
-    const { N, datos } = cuboRuido();
+    const { N, datos } = yield* cuboRuido(); yield 'cubo listo';
     const vol = track(new THREE.Data3DTexture(datos, N, N, N));
     vol.format = THREE.RGBAFormat; vol.type = THREE.UnsignedByteType; vol.minFilter = vol.magFilter = THREE.LinearFilter;
     vol.wrapS = vol.wrapT = vol.wrapR = THREE.RepeatWrapping; vol.unpackAlignment = 1; vol.needsUpdate = true;
@@ -539,6 +541,7 @@ export default {
     const planeta = new THREE.Mesh(track(new THREE.SphereGeometry(1, ctx.detail.seg, ctx.detail.seg / 2)), mat);
     planeta.name = 'superficie';
 
+    yield 'nebulosa';
     /* ---------- nebulosa ---------- */
     const fixed = new THREE.Group(); fixed.name = 'nebulosa';
     const incl = new THREE.Group(); incl.rotation.set(v.inclina[0], 0, v.inclina[1]); fixed.add(incl);

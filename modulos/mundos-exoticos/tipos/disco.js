@@ -186,7 +186,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const track = ctx.track;
     const D = ctx.detail;
@@ -313,8 +313,8 @@ void main(){
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
 }`;
-    const topGeo = track(new THREE.RingGeometry(0.0005, v.Rd, NS, NR));
-    topGeo.rotateX(-Math.PI / 2);
+    yield 'tapa'; const topGeo = track(new THREE.RingGeometry(0.0005, v.Rd, NS, NR));
+    yield 'tapa'; topGeo.rotateX(-Math.PI / 2); yield 'tapa';
     const topMat = track(new THREE.ShaderMaterial({
       vertexShader: TOP_VERT, fragmentShader: TOP_FRAG,
       uniforms: {
@@ -466,6 +466,7 @@ void main(){
       const n = nivel === 'alta' ? 1600 : nivel === 'media' ? 900 : 280;
       const pos = new Float32Array(n * 3), dd = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
+        if (i % 500 === 499) yield 'cascada';
         const th = r() * Math.PI * 2;
         pos.set([Math.cos(th) * v.Rd, -v.rimH - v.fallLen * 0.6, Math.sin(th) * v.Rd], i * 3);
         dd.set([th, r(), r()], i * 3);

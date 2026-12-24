@@ -142,7 +142,7 @@ export default {
     return { meta, visual };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) {
     const { THREE } = ctx;
     const nivel = ctx.detail.nivel;
     const seg = ctx.detail.seg;
@@ -325,7 +325,7 @@ export default {
 
     // ---------- Gotas (InstancedMesh animado en el vertex shader) ----------
     const det = nivel === 'alta' ? 3 : nivel === 'media' ? 2 : 1;
-    const dGeo = ctx.track(new THREE.IcosahedronGeometry(1, det));
+    const dGeo = ctx.track(yield* ctx.icoesfera(1, det));
     const aOrb = new Float32Array(NB * 4), aPh = new Float32Array(NB * 3);
     const DROP_VERT = /* glsl */`
       uniform float uTime;

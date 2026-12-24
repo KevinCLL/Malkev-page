@@ -296,7 +296,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), P = v.pal, k = v.k, ab = k === 2, V3 = () => new THREE.Vector3(...rng.dir());
     const inc = (s) => s.replace('#LUZ', LUZ).replace('#GIRA', GIRA).replace('#OLA', OLA).replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL);
     const U = {
@@ -325,11 +325,11 @@ export default {
       const o = new THREE.Mesh(ig, mat(ENJ_VERT, ENJ_FRAG, {}, { TAM: T.toFixed(4) })); o.name = 'enjambre'; o.frustumCulled = false; root.add(o);
       for (let i = 0; i < [70, 45, 24][N]; i++) { const p = V3().multiplyScalar(rng.range(0.72, 1.32)), b = p.clone().addScaledVector(V3(), 0.7).normalize().multiplyScalar(rng.range(0.72, 1.32)); punto(p, b, 1, rng(), rng.range(0.012, 0.04), 0.011); }
     } else {
-      const { celdas, nodos, aristas } = goldberg(THREE, Math.max(4, v.f - (N === 2 ? 2 : 0))), eje = V3(), o1 = V3(), o2 = V3(), f1 = rng() * 6, ru = (p) => 0.5 * Math.sin(p.dot(o1) * 4.3 + f1) + 0.5 * Math.sin(p.dot(o2) * 6.1 + f1 * 2), campo = (p) => p.dot(eje) + 0.16 * ru(p), corte = k === 1 ? rng.range(-0.08, 0.22) : 0.58, centros = Array.from({ length: k === 3 ? 7 : 6 }, V3), rc = 1.35 / v.f;
-      const hay = (p) => k === 1 ? campo(p) < corte + 0.42 : ab ? campo(p) < corte : true; // ¿hay celosía aquí?
+      yield 'celosía'; const { celdas, nodos, aristas } = goldberg(THREE, Math.max(4, v.f - (N === 2 ? 2 : 0))), eje = V3(), o1 = V3(), o2 = V3(), f1 = rng() * 6, ru = (p) => 0.5 * Math.sin(p.dot(o1) * 4.3 + f1) + 0.5 * Math.sin(p.dot(o2) * 6.1 + f1 * 2), campo = (p) => p.dot(eje) + 0.16 * ru(p), corte = k === 1 ? rng.range(-0.08, 0.22) : 0.58, centros = Array.from({ length: k === 3 ? 7 : 6 }, V3), rc = 1.35 / v.f;
+      yield 'celosía'; const hay = (p) => k === 1 ? campo(p) < corte + 0.42 : ab ? campo(p) < corte : true; // ¿hay celosía aquí?
       for (const q of celdas) { q.pent = q.n.length === 5; const x = campo(q.c); q.on = k === 0 ? !q.pent && rng() < v.cub : k === 1 ? x < corte + rng.range(-0.06, 0.05) : ab ? x < corte - 0.12 && rng() < 0.36 : k === 3 ? centros.some(c => c.angleTo(q.c) < rc * 1.1) : !q.pent && centros.some(c => c.angleTo(q.c) < rc * 0.95); q.az = rng(); q.suelto = ab && x > corte - 0.25 && x < corte + 0.30 && rng.chance(0.55) ? rng.range(0.03, 0.34) : 0; if (q.suelto) q.on = true; }
 
-      // vigas y nodos
+      yield 'vigas'; // vigas y nodos
       const vigas = [], tn = new THREE.Vector3(), an = 0.030 * 5.5 / v.f, vis = new Set(), arN = nodos.map(() => []);
       for (const e of aristas) { const A = nodos[e.a], B = nodos[e.b], m = A.clone().add(B).multiplyScalar(0.5), h = hay(m.clone().normalize()), su = ab && !h && campo(m) < corte + 0.30 && rng.chance(0.4) ? rng.range(0.02, 0.30) : 0; if (!h && !su || ab && h && rng.chance(0.05)) continue; const d = B.clone().sub(A), l = d.length(); d.normalize(); const u = m.clone().normalize(); u.addScaledVector(d, -u.dot(d)).normalize(); vigas.push([M4(d, u, tn.clone().crossVectors(d, u), m, new THREE.Vector3(l * 0.985, an, an * 0.62)), [rng(), 0, su, 0]]); if (!su) { vis.add(e.a); vis.add(e.b); arN[e.a].push(e.b); arN[e.b].push(e.a); } }
       piezas(new THREE.BoxGeometry(1, 1, 1), vigas, 'vigas', mat(MET_VERT, MET_FRAG, {}, { VIGA: 1, ...viejo }));
@@ -338,7 +338,9 @@ export default {
 
       // paneles con la forma exacta de cada celda y haces de luz por los huecos
       const g = { p: [], n: [], c: [], e: [], d: [], q: [] }, hz = { p: [], n: [], c: [], d: [], r: [] }, mete = (o, p, n, c, resto) => { o.p.push(p.x, p.y, p.z); o.n.push(n.x, n.y, n.z); o.c.push(c.x, c.y, c.z); for (const [kk, val] of resto) o[kk].push(...val); };
-      for (const q of celdas) {
+      yield 'paneles';
+      for (const [w, q] of celdas.entries()) {
+        if (w % 60 === 59) yield 'paneles';
         const c = q.c, K = q.n.length, pl = q.n.map(i => nodos[i].clone().addScaledVector(c, -nodos[i].dot(c))), en = (i, s, h) => pl[(i + K) % K].clone().multiplyScalar(s).addScaledVector(c, h);
         if (q.on) {
           const e = tn.clone().crossVectors(c, U.uOla.value).normalize().toArray(), tipo = rng() < (k === 3 ? 0.5 : 0.10) ? 1 : 0, D = [q.az, ab ? rng.range(-0.5, 0.5) * rng() : k === 4 || k === 3 ? rng.range(-0.12, 0.12) : 0, q.suelto, tipo], s = 0.90, h1 = 1.0 + an * 0.62, h0 = h1 - 0.012, R = (ed, cara) => [['e', e], ['d', D], ['q', [ed, cara]]], ab2 = c.clone().negate();
@@ -371,9 +373,9 @@ export default {
       if (ab) {
         const g2 = cuerpo(THREE); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + (i % 2) * 0.3, r = 0.8 + 0.35 * (i % 3), y = 0.25 + 0.3 * (i % 2), p = (d, s, h) => [Math.cos(a) * d - Math.sin(a) * s, h, Math.sin(a) * d + Math.cos(a) * s]; g2.tri(p(0, 0, 0), p(r * 0.55, 0.26, y), p(r * 0.6, 0, y * 0.75)).tri(p(0, 0, 0), p(r * 0.6, 0, y * 0.75), p(r * 0.55, -0.26, y)).tri(p(r * 0.6, 0, y * 0.75), p(r * 0.55, 0.26, y), p(r, 0, y * 0.5)).tri(p(r * 0.6, 0, y * 0.75), p(r, 0, y * 0.5), p(r * 0.55, -0.26, y)); }
         const L = [], ver = [C(0x3c7a34), C(0x5a9a3c), C(0x2c6a48), C(0x86a844)], flo = [C(0xffb0d0), C(0xfff0c8), C(0xc8a0ff)], mata = (p, e) => { const n = p.clone().normalize().addScaledVector(V3(), 0.5).normalize(), [x, z] = tan(n), f = rng.chance(0.14), c = f ? rng.pick(flo) : rng.pick(ver).clone().multiplyScalar(rng.range(0.7, 1.15)); e *= f ? 0.7 : 1; L.push([M4(x, n, z, p, new THREE.Vector3(e, e, e)), [c.r, c.g, c.b, rng()]]); };
-        for (let i = 0; i < [44, 30, 16][N] && vivos.length; i++) { let a = rng.pick(vivos); const pasos = rng.int(3, 8); for (let s = 0; s < pasos; s++) { const v2 = arN[a]; if (!v2.length) break; const b = rng.pick(v2), A = nodos[a], B = nodos[b], n = N === 2 ? 3 : 5; for (let j = 0; j < n; j++) mata(A.clone().lerp(B, j / n).multiplyScalar(1.012).addScaledVector(V3(), 0.010), rng.range(0.018, 0.036) * (1 - s / pasos * 0.4)); a = b; } }
+        for (let i = 0; i < [44, 30, 16][N] && vivos.length; i++) { if (i % 12 === 11) yield 'hiedra'; let a = rng.pick(vivos); const pasos = rng.int(3, 8); for (let s = 0; s < pasos; s++) { const v2 = arN[a]; if (!v2.length) break; const b = rng.pick(v2), A = nodos[a], B = nodos[b], n = N === 2 ? 3 : 5; for (let j = 0; j < n; j++) mata(A.clone().lerp(B, j / n).multiplyScalar(1.012).addScaledVector(V3(), 0.010), rng.range(0.018, 0.036) * (1 - s / pasos * 0.4)); a = b; } }
         for (let i = 0; i < [16, 10, 6][N] && vivos.length; i++) { const p = nodos[rng.pick(vivos)].clone(), d = p.clone().addScaledVector(V3(), 0.8).normalize(); for (let j = 0; j < 9; j++) { mata(p, 0.030 * (1 - j / 11)); d.addScaledVector(V3(), 0.35).normalize(); p.addScaledVector(d, 0.026); } } // zarcillos sueltos
-        piezas(g2.fin(), L, 'hiedra', mat(HOJ_VERT, HOJ_FRAG, { side: THREE.DoubleSide }));
+        yield 'hiedra'; piezas(g2.fin(), L, 'hiedra', mat(HOJ_VERT, HOJ_FRAG, { side: THREE.DoubleSide }));
         for (let i = 0; i < [60, 36, 18][N] && vivos.length; i++) { const p = nodos[rng.pick(vivos)]; punto(p.clone().multiplyScalar(rng.range(1.0, 1.05)), p.clone().addScaledVector(V3(), 0.25).multiplyScalar(1.06), 1, rng(), rng.range(0.006, 0.014), 0.008); }
       }
     }

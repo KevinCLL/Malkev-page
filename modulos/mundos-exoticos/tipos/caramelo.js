@@ -208,7 +208,7 @@ export default {
     return { meta, visual };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const nivel = ctx.detail.nivel;
     const seg = ctx.detail.seg;
@@ -448,7 +448,7 @@ export default {
       const tmpC = new THREE.Color();
       let placed = 0, tries = 0;
       while (placed < N && tries < N * 30) {
-        tries++;
+        if (++tries % 400 === 0) yield 'fideos';
         const d = rng.dir();
         const onIce = v.icing && icingD(d[0], d[1], d[2]) < -0.004;
         let near = 0;

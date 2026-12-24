@@ -60,7 +60,7 @@ function tbFrame(c, hint) {
 
 /* ---------------- rejillas sobre la esfera ---------------- */
 // Hexagonal: dual de una icosfera geodésica (10f²+2 casillas: hexágonos y 12 pentágonos).
-function tbHexGrid(f) {
+function* tbHexGrid(f) {
   const g0 = (1 + Math.sqrt(5)) / 2;
   const V0 = [[-1, g0, 0], [1, g0, 0], [-1, -g0, 0], [1, -g0, 0], [0, -1, g0], [0, 1, g0], [0, -1, -g0], [0, 1, -g0], [g0, 0, -1], [g0, 0, 1], [-g0, 0, -1], [-g0, 0, 1]];
   const F0 = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
@@ -82,6 +82,7 @@ function tbHexGrid(f) {
   };
   const tris = [];
   for (const [a, b, c] of F0) {
+    if ((tris.length / (f * f)) % 5 === 4) yield 'rejilla';
     const ab = edge(a, b), ac = edge(a, c), cb = edge(c, b);
     const g = [];
     for (let i = 0; i <= f; i++) {
@@ -98,11 +99,11 @@ function tbHexGrid(f) {
       if (j < f - i - 1) tris.push([g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]]);
     }
   }
-  const vt = P.map(() => []);
+  yield 'rejilla'; const vt = P.map(() => []);
   const cent = tris.map((tr, ti) => { tr.forEach(v => vt[v].push(ti)); return tbNorm(tbAdd(tbAdd(P[tr[0]], P[tr[1]]), P[tr[2]])); });
-  const nb = P.map(() => new Set());
+  yield 'rejilla'; const nb = P.map(() => new Set());
   for (const [a, b, c] of tris) { nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
-  // grafo de esquinas (para caminos sobre las aristas): dos triángulos que comparten arista
+  yield 'rejilla'; // grafo de esquinas (para caminos sobre las aristas): dos triángulos que comparten arista
   const em = new Map(), cadj = tris.map(() => []);
   tris.forEach((tr, ti) => {
     for (let e = 0; e < 3; e++) {
@@ -111,7 +112,7 @@ function tbHexGrid(f) {
       if (o === undefined) em.set(k, ti); else { cadj[ti].push(o); cadj[o].push(ti); }
     }
   });
-  const tiles = P.map((c, i) => {
+  yield 'rejilla'; const tiles = P.map((c, i) => {
     const [e1, e2] = tbFrame(c);
     const ks = vt[i].map(ti => ({ ti, a: Math.atan2(tbDot(cent[ti], e2), tbDot(cent[ti], e1)) })).sort((p, q) => p.a - q.a);
     return { c, k: ks.map(o => cent[o.ti]), ki: ks.map(o => o.ti), nb: [...nb[i]] };
@@ -119,7 +120,7 @@ function tbHexGrid(f) {
   return { tiles, corners: cent, cornerTiles: tris, cornerAdj: cadj };
 }
 // Cuadrada: esfera cubificada (6 caras de N×N casillas, con deformación tangente para igualar tamaños).
-function tbSquareGrid(N) {
+function* tbSquareGrid(N) {
   const map = (f, u, v) => f === 0 ? [1, v, -u] : f === 1 ? [-1, v, u] : f === 2 ? [u, 1, -v] : f === 3 ? [u, -1, v] : f === 4 ? [u, v, 1] : [-u, v, -1];
   const W = (s) => (s >= 1 ? 1 : s <= -1 ? -1 : Math.tan(s * Math.PI / 4));
   const tiles = [];
@@ -130,17 +131,19 @@ function tbSquareGrid(N) {
     const c = tbNorm(map(f, W((u0 + u1) / 2), W((v0 + v1) / 2)));
     const Lt = (x) => (x >= 1 ? N : x <= -1 ? -1 : Math.round((x + 1) * N / 2 - 0.5));
     tiles.push({ c, k, nb: [], par: (Lt(cc[0]) + Lt(cc[1]) + Lt(cc[2]) + (f === 2 || f === 3 ? 1 : 0)) & 1 });
+    if (tiles.length % 400 === 0) yield 'rejilla';
   }
-  const ek = new Map();
+  yield 'rejilla'; const ek = new Map();
   const key = (p) => p.map(x => Math.round(x * 1e6)).join(',');
-  tiles.forEach((t, ti) => {
+  for (const [ti, t] of tiles.entries()) {
+    if (ti % 400 === 399) yield 'rejilla';
     for (let e = 0; e < 4; e++) {
       const a = key(t.k[e]), b = key(t.k[(e + 1) % 4]);
       const kk = a < b ? a + '|' + b : b + '|' + a;
       const o = ek.get(kk);
       if (o === undefined) ek.set(kk, ti); else { t.nb.push(o); tiles[o].nb.push(ti); }
     }
-  });
+  }
   return { tiles, corners: null };
 }
 
@@ -696,7 +699,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const low = ctx.detail.nivel === 'baja';
     const mid = ctx.detail.nivel === 'media';
@@ -708,8 +711,8 @@ export default {
     const T = ctx.track;
 
     /* ---------- 1. Rejilla y clasificación de casillas ---------- */
-    const G = v.hex ? tbHexGrid(v.res) : tbSquareGrid(v.res);
-    const tiles = G.tiles;
+    const G = v.hex ? yield* tbHexGrid(v.res) : yield* tbSquareGrid(v.res);
+    yield 'rejilla'; const tiles = G.tiles;
     const NT = tiles.length;
     let tsz = 0;
     for (const t of tiles) { let s = 0; for (const k of t.k) s += Math.acos(Math.min(1, tbDot(k, t.c))); t.r = s / t.k.length; tsz += t.r; }
@@ -763,17 +766,17 @@ export default {
       }
       return z;
     };
-    const all = tiles.map((_, i) => i);
+    yield 'casillas'; const all = tiles.map((_, i) => i);
     const elev = tiles.map(t => tbFbm(t.c, 1.7, S, 4));
     // densidad de civilización por casilla (coherente con casas y calles iluminadas)
-    const civN = tiles.map(t => tbFbm(t.c, 2.4, S + 77, 3));
+    yield 'casillas'; const civN = tiles.map(t => tbFbm(t.c, 2.4, S + 77, 3));
     const civQ = [1, 0.97, 0.88, 0.76, 0.66, 0.56][civ];
     const civT = rankThreshold(civN, civQ);
     const civD = civN.map(x => (civ >= 2 ? Math.max(0, Math.min(1, (x - civT) / 0.05)) : 0));
     const glowC = C(v.civColor);
     const setEmit = (t, c, k) => { t.emit = [c.r * k, c.g * k, c.b * k]; };
 
-    let track = [];
+    yield 'casillas'; let track = [];
     const houses = [], towers = [], pawns = [], cubes = [], crystals = [], cards = [], trees = [], peaks = [], discs = [], torches = [], chests = [], roads = [];
 
     if (V === 'Territorios') {
@@ -865,7 +868,7 @@ export default {
       });
     }
 
-    // Camino de colores (Carrera siempre, Territorios/Ajedrezado no, Mazmorra no)
+    yield 'camino'; // Camino de colores (Carrera siempre, Territorios/Ajedrezado no, Mazmorra no)
     if (V === 'Carrera') {
       const tr = tbRng(S ^ 0x4567);
       const ax = tr.dir();
@@ -908,6 +911,7 @@ export default {
       });
     }
 
+    yield 'geometría';
     /* ---------- 2. Geometría de casillas ---------- */
     const pos = [], nor = [], acol = [], ainfo = [], aloc = [], aemit = [], idx = [];
     let vc = 0;
@@ -920,7 +924,9 @@ export default {
       return vc++;
     };
     const IN = low ? 0.93 : 0.86, OUT = 0.935, BEV = low ? 0 : 0.18;
+    let turno = 0;
     for (const t of tiles) {
+      if (++turno % 80 === 0) yield 'geometría';
       const h = t.h * tsz, bev = BEV * Math.min(t.h, 0.3) * tsz;
       const topR = 1 + h, botR = 0.996;
       const [e1, e2] = tbFrame(t.c, t.hint || (v.hex ? null : tbAdd(t.k[1], t.k[0], -1)));
@@ -948,15 +954,15 @@ export default {
         idx.push(v0, v3, v2, v0, v2, v1);
       }
     }
-    const tg = T(new THREE.BufferGeometry());
-    tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    yield 'mallas'; const tg = T(new THREE.BufferGeometry());
+    yield 'mallas'; tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     tg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    tg.setAttribute('aColor', new THREE.Float32BufferAttribute(acol, 3));
-    tg.setAttribute('aInfo', new THREE.Float32BufferAttribute(ainfo, 4));
+    yield 'mallas'; tg.setAttribute('aColor', new THREE.Float32BufferAttribute(acol, 3));
+    yield 'mallas'; tg.setAttribute('aInfo', new THREE.Float32BufferAttribute(ainfo, 4));
     tg.setAttribute('aLocal', new THREE.Float32BufferAttribute(aloc, 3));
-    tg.setAttribute('aEmit', new THREE.Float32BufferAttribute(aemit, 3));
-    tg.setIndex(idx);
-    tg.computeBoundingSphere();
+    yield 'mallas'; tg.setAttribute('aEmit', new THREE.Float32BufferAttribute(aemit, 3));
+    yield 'mallas'; tg.setIndex(idx);
+    yield 'mallas'; tg.computeBoundingSphere(); yield 'mallas';
     const amb = C(P.atmo).multiplyScalar(0.07);
     const lavaC = C(P.lava ?? 0xff5a1f);
     const frag = TB_TILE_FRAG.replace('#MANCHAS', () => ctx.ruidosGLSL(TB_RUIDOS)).replace('#NOISE', ctx.NOISE_GLSL).replace('#LIGHT', ctx.LIGHT_GLSL).replace('#SDF', TB_SDF);
@@ -974,6 +980,7 @@ export default {
     }));
     root.add(new THREE.Mesh(baseGeo, baseMat));
 
+    yield 'fichas';
     /* ---------- 3. Fichas ---------- */
     const keep = low ? 0.4 : mid ? 0.75 : 1; // fracción de fichas según detalle
     const kept = (i, salt) => tbHash(i, salt, 99, S) < keep;
@@ -1055,7 +1062,7 @@ export default {
         if (t.kind === 13 && Math.abs(d) < 0.3 && tbHash(i, 42, 4, S) < 0.2 && kept(i, 7)) { const n = 1 + Math.floor(tbHash(i, 43, 4, S) * 3); for (let j = 0; j < n; j++) discs.push({ t: i, z: j, col: tbHash(i, 44, 4, S) < 0.5 ? P.pa : P.pb }); }
       });
     }
-    // cristales fosforescentes (todas las variantes): de noche brillan
+    yield 'fichas'; // cristales fosforescentes (todas las variantes): de noche brillan
     const crystalCol = V === 'Mazmorra' ? P.torch : V === 'Ajedrezado' ? 0xbfe6ff : 0xa8ffcf;
     for (const i of freeTiles) { if (tbHash(i, 51, 4, S) < (V === 'Mazmorra' ? 0.05 : 0.025) && kept(i, 8)) crystals.push({ t: i, x: -0.3, y: 0.3, col: crystalCol }); }
     // civilización: casas (ordenadas dentro de la casilla) y torres
@@ -1096,29 +1103,29 @@ export default {
       ae.needsUpdate = true;
     }
 
-    const segs = low ? 6 : 12;
+    yield 'fichas'; const segs = low ? 6 : 12;
     const pawnH = tsz * (V === 'Ajedrezado' ? 1.05 : v.hex ? 1.3 : 1.0);
     const hs = tsz * (v.hex ? 0.34 : 0.27);
-    addInst(tbPawnGeo(THREE, segs), tokenMat(0, { gloss: 0.55 }), pawns, (p) => { const t = tiles[p.t]; place(offs(t, p.x ?? 0, p.y ?? 0), topOf(t), t.rnd * 6.28, pawnH * (p.s ?? 1)); }, 'peones');
+    yield 'fichas'; addInst(tbPawnGeo(THREE, segs), tokenMat(0, { gloss: 0.55 }), pawns, (p) => { const t = tiles[p.t]; place(offs(t, p.x ?? 0, p.y ?? 0), topOf(t), t.rnd * 6.28, pawnH * (p.s ?? 1)); }, 'peones');
     const cube = tsz * (v.hex ? 0.26 : 0.2);
-    addInst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), tokenMat(1, { gloss: 0.12 }), cubes, (p, i) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), t.rnd * 6 + i, cube); }, 'cubos');
-    addInst(new THREE.OctahedronGeometry(0.5, 0).scale(0.7, 1.25, 0.7).translate(0, 0.62, 0), tokenMat(8), crystals, (p) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), t.rnd * 6, tsz * 0.3); }, 'cristales');
-    if (trees.length) addInst(tbMerge(THREE, [new THREE.ConeGeometry(0.32, 0.78, low ? 5 : 7).translate(0, 0.6, 0), new THREE.CylinderGeometry(0.07, 0.08, 0.24, 5).translate(0, 0.12, 0)]), tokenMat(3), trees, (p) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), p.s * 9, tsz * 0.42 * p.s); }, 'arboles');
-    addInst(new THREE.ConeGeometry(0.5, 1, 5, 1).translate(0, 0.5, 0), tokenMat(4), peaks, (p, i) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t) - tsz * 0.02, t.rnd * 6 + i, tsz * 1.25 * p.s, tsz * 0.7 * p.s, tsz * 1.25 * p.s); }, 'montanas');
-    addInst(new THREE.CylinderGeometry(0.5, 0.5, 0.2, low ? 10 : 20).translate(0, 0.1, 0), tokenMat(6, { gloss: 0.6 }), discs, (p) => { const t = tiles[p.t]; place(t.c, topOf(t) + p.z * tsz * 0.13, 0, tsz * 0.95, tsz * 0.65, tsz * 0.95); }, 'discos');
-    addInst(new THREE.BoxGeometry(0.62, 0.012, 0.88).translate(0, 0.006, 0), tokenMat(9, { accent: v.cardRing ? v.cardRing.back : 0x8e2a3a }), cards, (p) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t) + p.z * tsz * 0.012, p.yaw, tsz * 0.9); }, 'cartas');
-    addInst(tbHouseGeo(THREE), tokenMat(2), houses, (p) => {
+    yield 'fichas'; addInst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), tokenMat(1, { gloss: 0.12 }), cubes, (p, i) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), t.rnd * 6 + i, cube); }, 'cubos');
+    yield 'fichas'; addInst(new THREE.OctahedronGeometry(0.5, 0).scale(0.7, 1.25, 0.7).translate(0, 0.62, 0), tokenMat(8), crystals, (p) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), t.rnd * 6, tsz * 0.3); }, 'cristales');
+    yield 'fichas'; if (trees.length) addInst(tbMerge(THREE, [new THREE.ConeGeometry(0.32, 0.78, low ? 5 : 7).translate(0, 0.6, 0), new THREE.CylinderGeometry(0.07, 0.08, 0.24, 5).translate(0, 0.12, 0)]), tokenMat(3), trees, (p) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), p.s * 9, tsz * 0.42 * p.s); }, 'arboles');
+    yield 'fichas'; addInst(new THREE.ConeGeometry(0.5, 1, 5, 1).translate(0, 0.5, 0), tokenMat(4), peaks, (p, i) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t) - tsz * 0.02, t.rnd * 6 + i, tsz * 1.25 * p.s, tsz * 0.7 * p.s, tsz * 1.25 * p.s); }, 'montanas');
+    yield 'fichas'; addInst(new THREE.CylinderGeometry(0.5, 0.5, 0.2, low ? 10 : 20).translate(0, 0.1, 0), tokenMat(6, { gloss: 0.6 }), discs, (p) => { const t = tiles[p.t]; place(t.c, topOf(t) + p.z * tsz * 0.13, 0, tsz * 0.95, tsz * 0.65, tsz * 0.95); }, 'discos');
+    yield 'fichas'; addInst(new THREE.BoxGeometry(0.62, 0.012, 0.88).translate(0, 0.006, 0), tokenMat(9, { accent: v.cardRing ? v.cardRing.back : 0x8e2a3a }), cards, (p) => { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t) + p.z * tsz * 0.012, p.yaw, tsz * 0.9); }, 'cartas');
+    yield 'fichas'; addInst(tbHouseGeo(THREE), tokenMat(2), houses, (p) => {
       if (p.corner !== undefined) {
         const c = G.corners[p.corner]; const top = Math.max(...G.cornerTiles[p.corner].map(ti => topOf(tiles[ti])));
         place(c, top, tbHash(p.corner, 1, 1, S) * 6.28, hs * 0.95 * p.s);
       } else { const t = tiles[p.t]; place(offs(t, p.x, p.y), topOf(t), t.rnd * 6.28 + p.x * 3, hs * 0.85, hs * 0.85 * (p.tall ? 1.7 : 1), hs * 0.85); }
     }, 'casas');
-    addInst(tbTowerGeo(THREE, segs), tokenMat(7, { gloss: 0.5 }), towers, (p) => { const t = tiles[p.t]; place(offs(t, 0.08, 0.05), topOf(t), 0, tsz * 0.62 * p.s, tsz * 0.95 * p.s, tsz * 0.62 * p.s); }, 'torres');
-    addInst(tbMerge(THREE, [new THREE.CylinderGeometry(0.06, 0.08, 0.62, 5).translate(0, 0.31, 0), new THREE.ConeGeometry(0.14, 0.42, 6).translate(0, 0.84, 0), new THREE.SphereGeometry(0.13, 6, 4).translate(0, 0.7, 0)]), tokenMat(5, { glow: P.torch ?? 0xffa040 }), torches, (p) => {
+    yield 'fichas'; addInst(tbTowerGeo(THREE, segs), tokenMat(7, { gloss: 0.5 }), towers, (p) => { const t = tiles[p.t]; place(offs(t, 0.08, 0.05), topOf(t), 0, tsz * 0.62 * p.s, tsz * 0.95 * p.s, tsz * 0.62 * p.s); }, 'torres');
+    yield 'fichas'; addInst(tbMerge(THREE, [new THREE.CylinderGeometry(0.06, 0.08, 0.62, 5).translate(0, 0.31, 0), new THREE.ConeGeometry(0.14, 0.42, 6).translate(0, 0.84, 0), new THREE.SphereGeometry(0.13, 6, 4).translate(0, 0.7, 0)]), tokenMat(5, { glow: P.torch ?? 0xffa040 }), torches, (p) => {
       const t = tiles[p.t]; const dir = tbNorm(tbAdd(t.c, tbAdd(p.toward, t.c, -1), 0.45));
       place(dir, topOf(t), 0, tsz * 0.6);
     }, 'antorchas');
-    addInst(new THREE.BoxGeometry(1, 0.7, 0.65).translate(0, 0.35, 0), tokenMat(10, { accent: 0xe8c050, gloss: 0.5 }), chests, (p) => { const t = tiles[p.t]; place(t.c, topOf(t), t.rnd * 6.28, tsz * 0.45); }, 'cofres');
+    yield 'fichas'; addInst(new THREE.BoxGeometry(1, 0.7, 0.65).translate(0, 0.35, 0), tokenMat(10, { accent: 0xe8c050, gloss: 0.5 }), chests, (p) => { const t = tiles[p.t]; place(t.c, topOf(t), t.rnd * 6.28, tsz * 0.45); }, 'cofres');
     if (roads.length) {
       const roadMat = tokenMat(11, { gloss: 0.4 });
       addInst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), roadMat, roads, (p) => {
@@ -1159,6 +1166,7 @@ export default {
       }
     }
 
+    yield 'dados';
     /* ---------- 4. Lunas-dado ---------- */
     const dieObjs = [];
     const dieGeo6 = T(tbRoundedCube(THREE, low ? 4 : 8, 9));

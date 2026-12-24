@@ -171,7 +171,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const rng = ctx.rng;
     const nivel = ctx.detail.nivel;
@@ -217,6 +217,7 @@ export default {
         let i = map.get(k); if (i === undefined) { i = verts.length; verts.push(q); map.set(k, i); } return i;
       };
       for (const [a, b, c] of F0) {
+        if (faces.length % (f * f * 4) === f * f * 3) yield 'malla';
         const A = V0[a], B = V0[b], Cc = V0[c], idx = [];
         for (let i = 0; i <= f; i++) { idx[i] = []; for (let j = 0; j <= f - i; j++) idx[i][j] = addV([0, 1, 2].map(k => A[k] + (B[k] - A[k]) * i / f + (Cc[k] - A[k]) * j / f)); }
         for (let i = 0; i < f; i++) for (let j = 0; j < f - i; j++) {
@@ -226,6 +227,7 @@ export default {
       }
     }
 
+    yield 'reparto';
     // ---------- reparto en fragmentos (Voronoi esférico con bordes ruidosos) ----------
     const nF = v.nFrag;
     let cen = [];
@@ -237,10 +239,11 @@ export default {
         return c.clone().add(push.multiplyScalar(0.15)).normalize();
       });
     }
-    const fc = faces.map(([a, b, c]) => { const x = verts[a][0] + verts[b][0] + verts[c][0], y = verts[a][1] + verts[b][1] + verts[c][1], z = verts[a][2] + verts[b][2] + verts[c][2]; const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; });
+    yield 'reparto'; const fc = faces.map(([a, b, c]) => { const x = verts[a][0] + verts[b][0] + verts[c][0], y = verts[a][1] + verts[b][1] + verts[c][1], z = verts[a][2] + verts[b][2] + verts[c][2]; const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; });
     const assign = new Int32Array(faces.length);
     const nAmp = 0.16, nSc = 2.6;
     for (let i = 0; i < faces.length; i++) {
+      if (i % 400 === 399) yield 'reparto';
       const [x, y, z] = fc[i];
       const nz = vn(x * nSc + 3.1, y * nSc + 1.7, z * nSc + 5.3) * nAmp + vn(x * nSc * 3 + 9, y * nSc * 3, z * nSc * 3 + 2) * nAmp * 0.35;
       let best = 0, bd = 1e9;
@@ -251,9 +254,9 @@ export default {
       assign[i] = best;
     }
     // aristas -> caras
-    const edgeMap = new Map();
+    yield 'aristas'; const edgeMap = new Map();
     const ek = (a, b) => (a < b ? a * 1048576 + b : b * 1048576 + a);
-    faces.forEach((fa, i) => { for (let e = 0; e < 3; e++) { const k = ek(fa[e], fa[(e + 1) % 3]); const l = edgeMap.get(k); if (l) l.push(i); else edgeMap.set(k, [i]); } });
+    for (const [i, fa] of faces.entries()) { if (i % 1500 === 1499) yield 'aristas'; for (let e = 0; e < 3; e++) { const k = ek(fa[e], fa[(e + 1) % 3]); const l = edgeMap.get(k); if (l) l.push(i); else edgeMap.set(k, [i]); } }
     // suavizar las líneas de rotura (sin escalones de la malla): Laplaciano solo sobre las aristas frontera
     {
       const nbr = new Map();
@@ -276,7 +279,7 @@ export default {
         for (const [vi, q] of np) verts[vi] = q;
       }
     }
-    // fragmentos que faltan (salieron despedidos): quedan agujeros
+    yield 'aristas'; // fragmentos que faltan (salieron despedidos): quedan agujeros
     const missing = new Set();
     for (let m = 0; m < v.missing && nF > 7; m++) missing.add(Math.floor(rng() * nF));
 
@@ -393,6 +396,7 @@ void main(){
     };
     const fragMat = ctx.track(new THREE.ShaderMaterial({ vertexShader: FRAG_VERT, fragmentShader: FRAG_FRAG, uniforms: uFrag }));
 
+    yield 'fragmentos';
     // ---------- construir cada fragmento ----------
     const rIn = v.rIn, rows = nivel === 'alta' ? 4 : nivel === 'media' ? 3 : 2;
     const riOf = (vi) => rIn * (1 + (hashI(vi * 3 + 1) - 0.5) * 0.05);
@@ -422,7 +426,7 @@ void main(){
           }
         }
       }
-      const push = (p, nrm, k, t, e) => { pos.push(p[0], p[1], p[2]); ori.push(p[0], p[1], p[2]); nor.push(nrm[0], nrm[1], nrm[2]); kind.push(k); tp.push(t); edg.push(e); };
+      yield 'fragmentos'; const push = (p, nrm, k, t, e) => { pos.push(p[0], p[1], p[2]); ori.push(p[0], p[1], p[2]); nor.push(nrm[0], nrm[1], nrm[2]); kind.push(k); tp.push(t); edg.push(e); };
       const triF = (a, b, c, hint, k, ta, tb, tc, ea, eb, ec) => {
         const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
         let nx = ab[1] * ac[2] - ab[2] * ac[1], ny = ab[2] * ac[0] - ab[0] * ac[2], nz = ab[0] * ac[1] - ab[1] * ac[0];
@@ -447,7 +451,7 @@ void main(){
         const oi = ccw ? [[Ai, A, ea], [Ci, Cc, ec], [Bi, B, eb]] : [[Ai, A, ea], [Bi, B, eb], [Ci, Cc, ec]];
         for (const [p, d, e] of oi) push(p, [-d[0], -d[1], -d[2]], 1, 1, e);
       }
-      // paredes de rotura, en filas con algo de irregularidad
+      yield 'fragmentos'; // paredes de rotura, en filas con algo de irregularidad
       const wp = (vi, k) => {
         const t = k / rows, r = 1 + (riOf(vi) - 1) * t, d = verts[vi];
         const p = [d[0] * r, d[1] * r, d[2] * r];
@@ -465,7 +469,7 @@ void main(){
           triF(a0, b1, a1, hint, 2, t0, t1, t1, 0, 0, 0);
         }
       }
-      // centroide y geometría local
+      yield 'fragmentos'; // centroide y geometría local
       let sx = 0, sy = 0, sz = 0;
       for (const i of myFaces) { sx += fc[i][0]; sy += fc[i][1]; sz += fc[i][2]; }
       const dir = new THREE.Vector3(sx, sy, sz).normalize();
@@ -492,6 +496,7 @@ void main(){
     const byFi = new Map(frags.map(F => [F.fi, F]));
     const biggest = frags.reduce((a, b) => (b.size > a.size ? b : a), frags[0]);
 
+    yield 'núcleo';
     // ---------- núcleo ----------
     const coreSeg = nivel === 'alta' ? 64 : nivel === 'media' ? 40 : 20;
     const coreGeo = ctx.track(new THREE.SphereGeometry(v.coreR, coreSeg, coreSeg / 2));
@@ -555,6 +560,7 @@ void main(){float r=length(vUv);float a=exp(-r*r*5.0)*0.9+exp(-r*3.2)*0.35;a*=sm
     halo.frustumCulled = false;
     root.add(halo);
 
+    yield 'rocas';
     // ---------- rocas instanciadas (escombros y cinturón) ----------
     const rockGeo = (() => {
       const g = new THREE.IcosahedronGeometry(1, 0);
@@ -603,11 +609,12 @@ void main(){
     };
     const rockMat = ctx.track(new THREE.ShaderMaterial({ vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, uniforms: uRockU }));
 
-    const makeRocks = (count, place) => {
+    const makeRocks = function* (count, place) {
       const im = new THREE.InstancedMesh(rockGeo, rockMat, count);
       const hot = new Float32Array(count), sd = new Float32Array(count);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
       for (let i = 0; i < count; i++) {
+        if (i % 300 === 299) yield 'rocas';
         const sc = place(p, i);
         e.set(rng() * 6.28, rng() * 6.28, rng() * 6.28); q.setFromEuler(e);
         s.set(sc * rng.range(0.7, 1.3), sc * rng.range(0.6, 1.2), sc * rng.range(0.7, 1.3));
@@ -626,7 +633,7 @@ void main(){
       return im;
     };
     const nBelt = nivel === 'alta' ? 1400 : nivel === 'media' ? 700 : 180;
-    const belt = makeRocks(nBelt, (p, i) => {
+    const belt = yield* makeRocks(nBelt, (p, i) => {
       const a = rng() * Math.PI * 2;
       const r = v.beltIn + (v.beltOut - v.beltIn) * Math.pow(rng(), 0.8);
       const y = (rng() + rng() + rng() - 1.5) * 0.06 * (1 + (r - v.beltIn));
@@ -639,7 +646,7 @@ void main(){
     beltG.add(belt);
     fixed.add(beltG);
     const nGap = nivel === 'alta' ? 260 : nivel === 'media' ? 140 : 40;
-    const gaps = makeRocks(nGap, (p) => {
+    yield 'rocas'; const gaps = yield* makeRocks(nGap, (p) => {
       const d = new THREE.Vector3(...rng.dir());
       const r = rng.range(v.coreR * 1.2, 1.15 + v.sep);
       p.copy(d).multiplyScalar(r);
@@ -648,6 +655,7 @@ void main(){
     gaps.name = 'escombros';
     root.add(gaps);
 
+    yield 'cristales';
     // ---------- cristales del núcleo (antiguo) ----------
     let crystals = null;
     if (mode === 1) {

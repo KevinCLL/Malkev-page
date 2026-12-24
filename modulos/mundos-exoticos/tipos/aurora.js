@@ -200,7 +200,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const nivel = ctx.detail.nivel, baja = nivel === 'baja', alta = nivel === 'alta';
     const seg = ctx.detail.seg;
@@ -426,7 +426,8 @@ void main(){
     const filas = alta ? 9 : baja ? 3 : 6;
     const pos = [], idx = [];
     let nv = 0;
-    K.forEach((c, i) => {
+    for (const [i, c] of K.entries()) {
+      yield 'cortinas';
       const largo = Math.abs(c.vueltas) * Math.sin(Math.min(1.57, c.th0 + c.dth * 0.55));
       const cols = Math.round((alta ? 620 : baja ? 150 : 320) * Math.min(2.2, 0.55 + largo));
       for (let a = 0; a <= cols; a++) for (let b = 0; b <= filas; b++) pos.push(i, a / cols, b / filas);
@@ -435,7 +436,8 @@ void main(){
         idx.push(q, r, q + 1, q + 1, r, r + 1);
       }
       nv += (cols + 1) * (filas + 1);
-    });
+    }
+    yield 'cortinas';
     const cg = ctx.track(new THREE.BufferGeometry());
     cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     cg.setIndex(idx);

@@ -266,7 +266,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), fixed = new THREE.Group(), mult = [1, 0.6, 0.35][N], P = v.pal;
     if (ctx.tilt) ctx.tilt.rotation.x = v.inclinacion;
     const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#TORO', ctx.CERO_GLSL + TORO).replace('#ALTURA', ALTURA).replace('#NUBE', NUBE).replace('#LAZO', LAZO);
@@ -274,10 +274,10 @@ export default {
       uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uP: { value: P.p.map(C) }, uCielo: { value: C(P.a) }, uCalido: { value: C(P.w) }, uNubeC: { value: C(P.nu) }, uLuzV: { value: C(P.l) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ },
       uOff: { value: new THREE.Vector3(...v.off) }, uFrec: { value: v.frec }, uMar: { value: v.mar }, uRel: { value: v.rel }, uFuerza: { value: v.k === 5 ? 0.28 : v.k === 4 ? 0.55 : 0.72 }, uNoche: { value: v.k === 4 ? 0.16 : v.k === 3 ? 0.08 : 0.025 }, uHaz: { value: v.haz }, uLo: { value: new THREE.Vector3(1, 0, 0) }, uRoca: { value: C(P.p[5]).lerp(C(0xb0a8b8), 0.5) }, uPx: { value: 400 },
     };
-    const D = { VAR: v.k, NIVEL: N, OCT: [6, 5, 4][N], SOMBRA: [14, 10, 7][N], CUBRE: v.cubre.toFixed(3) }, toro = (r, a, b) => track(new THREE.TorusGeometry(RM, r, b, a).rotateX(Math.PI / 2));
-    const mesh = new THREE.Mesh(toro(RN, [260, 180, 100][N], [110, 76, 44][N]), track(new THREE.ShaderMaterial({ vertexShader: inc(S_VERT), fragmentShader: inc(S_FRAG), defines: D, uniforms: U }))); mesh.name = 'superficie'; root.add(mesh);
-    if (v.k !== 5) { const nu = new THREE.Mesh(toro(RN + 0.02 + v.rel * 0.45, [160, 110, 64][N], [64, 44, 28][N]), track(new THREE.ShaderMaterial({ vertexShader: N_VERT, fragmentShader: inc(N_FRAG), defines: D, uniforms: U, transparent: true, depthWrite: false }))); nu.name = 'nubes'; nu.renderOrder = 2; root.add(nu); }
-    const at = new THREE.Mesh(toro(RN + 0.15, 96, 40), track(new THREE.ShaderMaterial({ vertexShader: N_VERT, fragmentShader: inc(A_FRAG), defines: { ...D, PASOS: [22, 16, 10][N] }, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); at.name = 'atmosfera'; at.renderOrder = 3; fixed.add(at);
+    const D = { VAR: v.k, NIVEL: N, OCT: [6, 5, 4][N], SOMBRA: [14, 10, 7][N], CUBRE: v.cubre.toFixed(3) }, toro = function* (r, a, b) { yield 'toro'; const g = track(new THREE.TorusGeometry(RM, r, b, a)); yield 'toro'; return g.rotateX(Math.PI / 2); };
+    const mesh = new THREE.Mesh(yield* toro(RN, [260, 180, 100][N], [110, 76, 44][N]), track(new THREE.ShaderMaterial({ vertexShader: inc(S_VERT), fragmentShader: inc(S_FRAG), defines: D, uniforms: U }))); mesh.name = 'superficie'; root.add(mesh);
+    if (v.k !== 5) { const nu = new THREE.Mesh(yield* toro(RN + 0.02 + v.rel * 0.45, [160, 110, 64][N], [64, 44, 28][N]), track(new THREE.ShaderMaterial({ vertexShader: N_VERT, fragmentShader: inc(N_FRAG), defines: D, uniforms: U, transparent: true, depthWrite: false }))); nu.name = 'nubes'; nu.renderOrder = 2; root.add(nu); }
+    const at = new THREE.Mesh(yield* toro(RN + 0.15, 96, 40), track(new THREE.ShaderMaterial({ vertexShader: N_VERT, fragmentShader: inc(A_FRAG), defines: { ...D, PASOS: [22, 16, 10][N] }, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); at.name = 'atmosfera'; at.renderOrder = 3; fixed.add(at);
     if (v.haz) { const h = new THREE.Mesh(track(new THREE.PlaneGeometry(2, 2, 1, 1)), track(new THREE.ShaderMaterial({ vertexShader: H_VERT, fragmentShader: inc(H_FRAG), uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }))); h.name = 'haz'; h.renderOrder = 1; h.frustumCulled = false; fixed.add(h); }
 
     // lunitas que pasan por el agujero

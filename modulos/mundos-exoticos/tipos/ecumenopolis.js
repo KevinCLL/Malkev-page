@@ -689,7 +689,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track } = ctx, base = Math.floor(ctx.rng() * 4294967296);
     let R = azar(base);
     const nivel = ctx.detail.nivel, alta = nivel === 'alta', baja = nivel === 'baja';
@@ -705,6 +705,7 @@ export default {
     while (hubs.length < v.nDist) hubs.push(new THREE.Vector3(...R.dir()));
     const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
     for (let it = 0; it < 26; it++) for (let i = nA; i < hubs.length; i++) {
+      if (i === nA && it % 8 === 7) yield 'distritos';
       tmp.set(0, 0, 0);
       for (let j = 0; j < hubs.length; j++) if (j !== i) { tmp2.copy(hubs[i]).sub(hubs[j]); const d = tmp2.lengthSq(); if (d < 1.2) tmp.addScaledVector(tmp2, 1 / (d * d + 0.01)); }
       hubs[i].addScaledVector(tmp, 0.0028).normalize();
@@ -765,8 +766,9 @@ export default {
     const pesosM = claves.map((k) => [k, R.range(0.3, 1.5)]);
     const sombras = [], p = new THREE.Vector3(), mat = new THREE.Matrix4(), X = new THREE.Vector3(), Z = new THREE.Vector3(), Y = new THREE.Vector3();
     const total = H.reduce((s, h) => s + h.fuerza * h.radio, 0);
-    H.forEach((h, i) => {
-      const n = Math.round(nT * h.fuerza * h.radio / total * (v.trazado === 'mestizo' ? R.range(0.6, 1.4) : 1));
+    yield 'torres';
+    for (const [i, h] of H.entries()) {
+      yield 'torres'; const n = Math.round(nT * h.fuerza * h.radio / total * (v.trazado === 'mestizo' ? R.range(0.6, 1.4) : 1));
       for (let k = 0; k < n; k++) {
         const arteria = k % 4 === 3;
         let x, y, cerca;
@@ -792,7 +794,8 @@ export default {
         grupos[mod].push({ m, d: [R(), R.chance(0.7) ? h.luz : R(), lit, 0] });
         if (alt > 0.035) sombras.push([p.x, p.y, p.z, alt, an, R()]);
       }
-    });
+    }
+    yield 'torres';
     const uTorre = { ...LU, uTecho, uLuz, uCielo, uPlanta0, uPlanta1, uVida, uSueno };
     const instancias = (geo, lista, material, nombre) => {
       if (!lista.length) return null;
@@ -803,7 +806,7 @@ export default {
       return M;
     };
     const matTorre = track(new THREE.ShaderMaterial({ vertexShader: TORRE_VERT, fragmentShader: TORRE_FRAG, uniforms: { ...uTorre, uRejilla: { value: new THREE.Vector2(3, 16) } } }));
-    for (const k of claves) instancias(torno(THREE, TORRES[k].p, TORRES[k].lados, true), grupos[k], matTorre, `torres-${k}`);
+    for (const k of claves) { yield 'torres'; instancias(torno(THREE, TORRES[k].p, TORRES[k].lados, true), grupos[k], matTorre, `torres-${k}`); }
 
     R = azar(base + 202);
     // arcologías: unas pocas, enormes, en el corazón de los centros más importantes
@@ -817,7 +820,7 @@ export default {
     }
     instancias(torno(THREE, perfilArcologia(v.arco), alta ? 28 : baja ? 10 : 18, false), arcos, track(new THREE.ShaderMaterial({ vertexShader: TORRE_VERT, fragmentShader: TORRE_FRAG, uniforms: { ...uTorre, uRejilla: { value: new THREE.Vector2(alta ? 1.5 : baja ? 4 : 2.4, 15) } } })), 'arcologias');
 
-    // cúpulas-jardín
+    yield 'cúpulas'; // cúpulas-jardín
     const nC = Math.round((alta ? 260 : baja ? 26 : 110) * v.cupulas), cup = [];
     for (let k = 0, g = 0; k < nC && g < nC * 5; g++) {
       const i = R.int(0, H.length - 1), h = H[i], r = h.near * 0.62 * Math.sqrt(R()), a = R() * TAU, x = Math.cos(a) * r, y = Math.sin(a) * r, s = R.range(0.011, 0.02) * (R.chance(0.14) ? 2.1 : 1);
@@ -835,7 +838,7 @@ export default {
       instancias(g, cup, track(new THREE.ShaderMaterial({ vertexShader: TORRE_VERT, fragmentShader: CUPULA_FRAG, uniforms: { ...LU, uLuz, uCielo, uPlanta0, uPlanta1, uVida } })), 'cupulas');
     }
 
-    // sombras proyectadas de torres, arcologías y cúpulas
+    yield 'sombras'; // sombras proyectadas de torres, arcologías y cúpulas
     if (!baja && sombras.length) {
       sombras.sort((a, b) => b[3] - a[3]); const S = sombras.slice(0, alta ? 1600 : 500), g = track(new THREE.InstancedBufferGeometry()), aS = [], aB = [];
       const q = new THREE.PlaneGeometry(1, 1, 1, 3); g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setIndex(q.index);
@@ -853,17 +856,17 @@ export default {
     const A = v.anillo, modo = v.orbita, hayAnillo = civ >= 4 && modo !== 'estaciones', rA = A.r;
     const semi = 0.24, enArco = (a) => modo !== 'arcos' || Math.abs((((a - f0) / TAU * nA + 0.5) % 1 + 1) % 1 - 0.5) < semi - 0.01;
     if (modo === 'arcos') uCasco.uArco.value.set(nA, semi, f0 / TAU);
-    const aro = (r, w, th, roto, arco = true) => { // sección rectangular: cara interior con jardines, cantos con luz
+    const aro = function* (r, w, th, roto, arco = true) { // sección rectangular: cara interior con jardines, cantos con luz
       const s = alta ? 220 : baja ? 72 : 130, u = 540 / s;
       const g = torno(THREE, [[r - th, -w, 1], [r - th * 0.2, -w * 1.02, 2], [r, -w, 0], [r, -w * 0.3, 1], [r + th * 0.8, -w * 0.24, 0], [r + th * 0.8, w * 0.24, 1], [r, w * 0.3, 0], [r, w, 2], [r - th * 0.2, w * 1.02, 1], [r - th, w, 3], [r - th, -w, 3]], s, false);
-      const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * u, U.getY(i) / w * 0.5 + 0.5);
-      const mt = casco(9, roto); if (!arco) mt.uniforms.uArco = { value: new THREE.Vector3() }; if (modo === 'arcos') mt.side = THREE.DoubleSide;
+      yield 'aro'; const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * u, U.getY(i) / w * 0.5 + 0.5);
+      yield 'aro'; const mt = casco(9, roto); if (!arco) mt.uniforms.uArco = { value: new THREE.Vector3() }; if (modo === 'arcos') mt.side = THREE.DoubleSide;
       const m = new THREE.Mesh(track(g), mt); m.name = 'anillo-orbital'; root.add(m); return m;
     };
     const cruz = [R.range(0.9, 1.35) * R.sign(), R.range(-0.4, 0.4)];
-    if (hayAnillo) { aro(rA, A.ancho, 0.013, A.roto); if (A.doble) aro(rA + 0.11, A.ancho * 0.45, 0.008, A.roto);
-      if (modo === 'cruzados') { const m = aro(Math.max(1.25, rA - 0.11), A.ancho * 0.6, 0.009, A.roto, false); m.rotation.set(cruz[0], 0, cruz[1]); } }
-    const ascensores = [];
+    if (hayAnillo) { yield 'aros'; yield* aro(rA, A.ancho, 0.013, A.roto); yield 'aros'; if (A.doble) yield* aro(rA + 0.11, A.ancho * 0.45, 0.008, A.roto);
+      if (modo === 'cruzados') { yield 'aros'; const m = yield* aro(Math.max(1.25, rA - 0.11), A.ancho * 0.6, 0.009, A.roto, false); m.rotation.set(cruz[0], 0, cruz[1]); } }
+    yield 'ascensores'; const ascensores = [];
     for (let i = 0; i < nA; i++) {
       if (civ < 3) break;
       const d = H[i].d, alto = (hayAnillo ? rA : (H[i].cima = R.range(1.26, 1.44))) - 0.99; Y.copy(d); X.set(0, 1, 0); Z.crossVectors(X, Y);

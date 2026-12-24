@@ -158,7 +158,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE } = ctx;
     const rng = ctx.rng;
     const nivel = ctx.detail.nivel;
@@ -345,8 +345,8 @@ void main(){
       uCiv: { value: v.civ }, uCivColor: { value: C(v.civColor) },
       uClD: { value: clD }, uClR: { value: clR }, uNCl: { value: clusters.length }, uFire: { value: v.variante === 'diamante' ? 0.09 : v.dark ? 0.05 : 0.025 },
     };
-    const icoDetail = nivel === 'alta' ? 48 : nivel === 'media' ? 26 : 12;
-    const geo = ctx.track(new THREE.IcosahedronGeometry(1, icoDetail));
+    yield 'superficie'; const icoDetail = nivel === 'alta' ? 48 : nivel === 'media' ? 26 : 12;
+    const geo = ctx.track(yield* ctx.icoesfera(1, icoDetail));
     const mat = ctx.track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniSurf }));
     const surf = new THREE.Mesh(geo, mat);
     surf.name = 'superficie-cristal';
@@ -354,6 +354,7 @@ void main(){
     const root = new THREE.Group();
     root.add(surf);
 
+    yield 'drusas';
     // ---------- Drusas de prismas hexagonales ----------
     const prismGeo = (() => {
       const pos = [], nor = [], up = [];
@@ -450,6 +451,7 @@ void main(){
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     const tmp = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
+      if (i % 250 === 249) yield 'drusas';
       let d, axis, len;
       if (rng() < 0.12) { // agujas sueltas
         d = new THREE.Vector3(...rng.dir());

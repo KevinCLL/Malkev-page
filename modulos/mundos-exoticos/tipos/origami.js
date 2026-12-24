@@ -309,7 +309,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h);
     const N = { alta: 0, media: 1, baja: 2 }[detail.nivel];
     const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#PAPEL', PAPEL);
@@ -318,22 +318,26 @@ export default {
     const arista = 1.05 / (D + 1);
 
     // 1 · icosfera soldada, con los vértices un poco movidos para que ninguna faceta sea igual
-    const ico = new THREE.IcosahedronGeometry(1, D), ip = ico.attributes.position, nF = ip.count / 3;
+    const ico = yield* ctx.icoesfera(1, D), ip = ico.attributes.position, nF = ip.count / 3;
     const mapa = new Map(), P = [], idx = new Uint32Array(nF * 3), t = new THREE.Vector3();
     for (let i = 0; i < ip.count; i++) {
+      if (i % 1200 === 1199) yield 'malla';
       t.fromBufferAttribute(ip, i).normalize(); const k = `${Math.round(t.x * 2e3)},${Math.round(t.y * 2e3)},${Math.round(t.z * 2e3)}`;
       let j = mapa.get(k); if (j === undefined) { j = P.length; mapa.set(k, j); P.push(t.clone()); } idx[i] = j;
     }
     ico.dispose();
     const alturas = new Float32Array(P.length);
-    const dirs = P.map((p, i) => {
+    const dirs = [];
+    for (const [i, p] of P.entries()) {
+      if (i % 150 === 149) yield 'relieve';
       const q = new THREE.Vector3(val(p.x * 91 + 3, p.y * 91, p.z * 91), val(p.x * 83, p.y * 83 + 7, p.z * 83), val(p.x * 77, p.y * 77, p.z * 77 + 11));
       const n = p.clone().addScaledVector(q, arista * 0.3).normalize();
       const e = v.esc, a = val(n.x * e + 5, n.y * e, n.z * e) * 0.62 + val(n.x * e * 2.1, n.y * e * 2.1 + 3, n.z * e * 2.1) * 0.3 + val(n.x * e * 4.4, n.y * e * 4.4, n.z * e * 4.4 + 9) * 0.14;
       const cres = 1 - Math.abs(val(n.x * e * 1.7 + 20, n.y * e * 1.7, n.z * e * 1.7)) * 1.6;
       alturas[i] = a - v.mar + Math.max(0, cres) * 0.32 * (a > v.mar - 0.05 ? 1 : 0);
-      return n;
-    });
+      dirs.push(n);
+    }
+    yield 'relieve';
     const pos = dirs.map((n, i) => {
       const h = alturas[i]; const z = val(n.x * 21, n.y * 21, n.z * 21);
       const r = h < 0 ? 0.985 + z * 0.004 : 0.99 + Math.pow(Math.min(h, 1.1), 1.15) * v.alt * 1.35 + z * arista * 0.13 * v.pliegue * Math.min(1, h * 6 + 0.2);
@@ -341,19 +345,20 @@ export default {
     });
 
     // 2 · caras: normal, vecinos por arista (monte o valle) y color de papel
-    const norm = [], cen = [], a = new THREE.Vector3(), b = new THREE.Vector3(), aristas = new Map(), K = P.length;
+    yield 'caras'; const norm = [], cen = [], a = new THREE.Vector3(), b = new THREE.Vector3(), aristas = new Map(), K = P.length;
     for (let f = 0; f < nF; f++) {
+      if (f % 400 === 399) yield 'caras';
       const [i, j, k] = [idx[f * 3], idx[f * 3 + 1], idx[f * 3 + 2]];
       a.subVectors(pos[j], pos[i]); b.subVectors(pos[k], pos[i]); norm.push(new THREE.Vector3().crossVectors(a, b).normalize());
       cen.push(pos[i].clone().add(pos[j]).add(pos[k]).divideScalar(3));
       [[j, k], [k, i], [i, j]].forEach(([x, y], e) => { const key = Math.min(x, y) * K + Math.max(x, y); const o = aristas.get(key); if (o) o.push(f, e); else aristas.set(key, [f, e]); });
     }
-    const pl = new Float32Array(nF * 3);
+    yield 'pliegues'; const pl = new Float32Array(nF * 3);
     for (const o of aristas.values()) {
       if (o.length < 4) continue; const [f, e, g, h] = o, s = norm[f].dot(a.subVectors(cen[g], cen[f]).normalize());
       const ang = Math.min(1, norm[f].angleTo(norm[g]) * 1.6) * (s > 0 ? 1 : -1); pl[f * 3 + e] = ang; pl[g * 3 + h] = ang;
     }
-    const col = v.pal.map(C), extra = [C(v.oro)], tmp = new THREE.Color();
+    yield 'pliegues'; const col = v.pal.map(C), extra = [C(v.oro)], tmp = new THREE.Color();
     const nv = nF * 3, A = { position: new Float32Array(nv * 3), uv: new Float32Array(nv * 2), aCol: new Float32Array(nv * 3), aBar: new Float32Array(nv * 3), aPl: new Float32Array(nv * 3), aCara: new Float32Array(nv * 4), aMar: new Float32Array(nv) };
     const marV = new Float32Array(K).fill(1), tipos = new Uint8Array(nF), sitios = { mar: [], tierra: [], alto: [] };
     for (let f = 0; f < nF; f++) {
@@ -365,6 +370,7 @@ export default {
     const u = new THREE.Vector3(), w = new THREE.Vector3(), nh = new THREE.Vector3(); let hojaAct = -1;
     const civN = [0, 0.012, 0.045, 0.12, 0.2, 0.3][v.civ];
     for (let f = 0; f < nF; f++) {
+      if (f % 300 === 299) yield 'hojas';
       const hoja = Math.floor(f / porHoja);
       if (hoja !== hojaAct) { // ejes de la hoja: un mismo papel cubre toda la cara del icosaedro
         hojaAct = hoja; const i0 = P[idx[hoja * porHoja * 3]]; nh.set(0, 0, 0); for (let q = 0; q < porHoja; q += 3) nh.add(P[idx[(hoja * porHoja + q) * 3]]); nh.normalize();
@@ -384,7 +390,7 @@ export default {
       }
     }
     const geo = track(new THREE.BufferGeometry()); for (const [k, arr] of Object.entries(A)) geo.setAttribute(k, new THREE.BufferAttribute(arr, arr.length / nv));
-    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    yield 'normales'; geo.computeVertexNormals(); yield 'normales'; geo.computeBoundingSphere();
     const comunes = { uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uTime: ctx.uTime, uCivColor: { value: C(v.civColor) } };
     const mat = track(new THREE.ShaderMaterial({ vertexShader: SUELO_VERT, fragmentShader: inc(SUELO_FRAG), defines: { PAPEL: v.p, FIBRA: N < 2 ? 1 : 0 }, uniforms: { ...comunes, uOro: { value: C(v.oro) }, uCiv: { value: v.civ }, uOla: { value: new THREE.Vector3(...v.ola) } } }));
     const suelo = new THREE.Mesh(geo, mat); root.add(suelo);
@@ -403,7 +409,7 @@ export default {
     const pinta = (cc, i, c, luz = 0) => cc.set([c.r, c.g, c.b, luz], i * 4);
     const mult = [1, 0.7, 0.4][N];
     const nG = v.bandadas * [9, 7, 4][N];
-    figura(GRULLA, nG, { GRULLA: 1 }, 'grullas', (im, cc, g) => {
+    yield 'figuras'; figura(GRULLA, nG, { GRULLA: 1 }, 'grullas', (im, cc, g) => {
       const E = new Float32Array(nG * 3), I0 = new Float32Array(nG * 3), F = new Float32Array(nG * 4), por = nG / v.bandadas; M.identity();
       for (let bnd = 0; bnd < v.bandadas; bnd++) {
         const eje = new THREE.Vector3(...rng.dir()); eje.y += 0.4; eje.normalize(); const ini = new THREE.Vector3(...rng.dir()); ini.addScaledVector(eje, -ini.dot(eje)).normalize();
@@ -418,18 +424,18 @@ export default {
     });
     const elige = (l, n) => Array.from({ length: Math.min(n, l.length) }, () => l[Math.floor(rng() * l.length)]);
     const barcos = elige(sitios.mar.filter(f => marV[idx[f * 3]] && marV[idx[f * 3 + 1]]), Math.round((v.civ >= 2 ? 26 : 13) * mult));
-    figura(BARCO, barcos.length, { BALANCEO: 1 }, 'barcos', (im, cc) => barcos.forEach((f, i) => { plantar(im, i, f, rng.range(0.055, 0.085), 0.02, 1); pinta(cc, i, rng.pick([col[4], col[1], C(v.oro)]), v.civ >= 2 ? 0.35 : 0); }));
+    yield 'figuras'; figura(BARCO, barcos.length, { BALANCEO: 1 }, 'barcos', (im, cc) => barcos.forEach((f, i) => { plantar(im, i, f, rng.range(0.055, 0.085), 0.02, 1); pinta(cc, i, rng.pick([col[4], col[1], C(v.oro)]), v.civ >= 2 ? 0.35 : 0); }));
     const pinos = elige(sitios.tierra, Math.round(150 * mult));
-    figura(PINO, pinos.length, {}, 'pinos', (im, cc) => pinos.forEach((f, i) => { plantar(im, i, f, rng.range(0.03, 0.055), 0.12); pinta(cc, i, col[rng.chance(0.75) ? 3 : 2].clone().offsetHSL(rng.range(-0.03, 0.03), 0, rng.range(-0.04, 0.07))); }));
+    yield 'figuras'; figura(PINO, pinos.length, {}, 'pinos', (im, cc) => pinos.forEach((f, i) => { plantar(im, i, f, rng.range(0.03, 0.055), 0.12); pinta(cc, i, col[rng.chance(0.75) ? 3 : 2].clone().offsetHSL(rng.range(-0.03, 0.03), 0, rng.range(-0.04, 0.07))); }));
     const flores = elige(sitios.tierra, Math.round(46 * mult));
-    figura(FLOR, flores.length, {}, 'flores', (im, cc) => flores.forEach((f, i) => { plantar(im, i, f, rng.range(0.045, 0.075), 0.02); pinta(cc, i, rng.pick([C(v.oro), col[4], col[1], C(ctx.hsl(v.grullaHue, 0.7, 0.68))])); }));
+    yield 'figuras'; figura(FLOR, flores.length, {}, 'flores', (im, cc) => flores.forEach((f, i) => { plantar(im, i, f, rng.range(0.045, 0.075), 0.02); pinta(cc, i, rng.pick([C(v.oro), col[4], col[1], C(ctx.hsl(v.grullaHue, 0.7, 0.68))])); }));
     const casas = v.civ >= 1 ? elige(sitios.tierra.concat(sitios.tierra, sitios.alto), Math.round([0, 6, 34, 80, 120, 170][v.civ] * mult)) : [];
-    figura(CASA, casas.length, {}, 'casas', (im, cc) => casas.forEach((f, i) => { plantar(im, i, f, rng.range(0.032, 0.06), 0.12, 1); pinta(cc, i, rng.pick([col[4], col[1], C(v.oro)]), v.civ === 1 ? 0 : rng.range(0.5, 1)); }));
+    yield 'figuras'; figura(CASA, casas.length, {}, 'casas', (im, cc) => casas.forEach((f, i) => { plantar(im, i, f, rng.range(0.032, 0.06), 0.12, 1); pinta(cc, i, rng.pick([col[4], col[1], C(v.oro)]), v.civ === 1 ? 0 : rng.range(0.5, 1)); }));
     // nubes de papel recortado
     const oct = track(new THREE.IcosahedronGeometry(1, 0)), lista = []; { const o = oct.attributes.position; for (const [x, y, z, s] of [[0, 0, 0, 0.5], [0.52, -0.06, 0.05, 0.36], [-0.5, -0.08, -0.04, 0.38], [0.1, 0.14, -0.2, 0.34]]) for (let i = 0; i < o.count; i++) lista.push(o.getX(i) * s + x, Math.max(-0.16, o.getY(i) * s * 0.72 + y), o.getZ(i) * s + z); }
     const nN = Math.round(v.nubes * (N === 2 ? 0.6 : 1));
-    figura(lista, nN, {}, 'nubes', (im, cc) => { for (let i = 0; i < nN; i++) { const d = rng.dir(); d[1] *= 0.75; pp.set(...d).normalize(); Q.setFromUnitVectors(Y, pp); Q2.setFromAxisAngle(Y, rng() * 6.283); Q.multiply(Q2); S.setScalar(rng.range(0.1, 0.17)); M.compose(pp.multiplyScalar(rng.range(1.2, 1.27)), Q, S); im.setMatrixAt(i, M); pinta(cc, i, col[4]); } });
-    // farolillos que suben al cielo
+    yield 'figuras'; figura(lista, nN, {}, 'nubes', (im, cc) => { for (let i = 0; i < nN; i++) { const d = rng.dir(); d[1] *= 0.75; pp.set(...d).normalize(); Q.setFromUnitVectors(Y, pp); Q2.setFromAxisAngle(Y, rng() * 6.283); Q.multiply(Q2); S.setScalar(rng.range(0.1, 0.17)); M.compose(pp.multiplyScalar(rng.range(1.2, 1.27)), Q, S); im.setMatrixAt(i, M); pinta(cc, i, col[4]); } });
+    yield 'farolillos'; // farolillos que suben al cielo
     const nL = Math.round([0, 0, 24, 90, 150, 240][v.civ] * mult);
     if (nL) {
       const pf = new Float32Array(nL * 3), df = new Float32Array(nL * 4), focos = elige(sitios.tierra.length ? sitios.tierra : sitios.alto, 9);

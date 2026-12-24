@@ -1031,7 +1031,7 @@ const LINEA_VERT = 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec
 
 // Geometría de una luna: esfera, o patata si es pequeña (deformación suave y determinista)
 function geometriaLuna(m, detail) {
-  const g = new THREE.SphereGeometry(m.radio, Math.max(20, Math.round(detail.seg / 2.6)), Math.max(12, Math.round(detail.seg / 5.2)));
+  const g = new Esfera(m.radio, Math.max(20, Math.round(detail.seg / 2.6)), Math.max(12, Math.round(detail.seg / 5.2)));
   if (m.irregular) {
     const p = g.attributes.position, [a, b, c] = m.seedOffset, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
@@ -1043,6 +1043,99 @@ function geometriaLuna(m, detail) {
     g.computeVertexNormals();
   }
   return g;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Geometrías: las de three, número a número, hechas sin listas intermedias */
+/* ------------------------------------------------------------------ */
+// Las de three guardan cada número en una lista que luego copian; la primera vez que se usan, una esfera de 128×64 para la página más de 10 ms.
+const indice = (n, k) => (n > 65535 ? new Uint32Array(k) : new Uint16Array(k));
+class Esfera extends THREE.BufferGeometry {
+  constructor(r = 1, w = 32, h = 16, p0 = 0, pl = Math.PI * 2, t0 = 0, tl = Math.PI) {
+    super(); this.type = 'SphereGeometry'; this.parameters = { radius: r, widthSegments: w, heightSegments: h, phiStart: p0, phiLength: pl, thetaStart: t0, thetaLength: tl };
+    w = Math.max(3, Math.floor(w)); h = Math.max(2, Math.floor(h));
+    const fin = Math.min(t0 + tl, Math.PI), n = (w + 1) * (h + 1), arriba = t0 > 0, abajo = fin < Math.PI, co = new Float64Array(w + 1), se = new Float64Array(w + 1);
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2), X = indice(n, 6 * w * h - (arriba ? 0 : 3 * w) - (abajo ? 0 : 3 * w)); let k = 0, q = 0;
+    for (let i = 0; i <= w; i++) { const u = p0 + (i / w) * pl; co[i] = -r * Math.cos(u); se[i] = r * Math.sin(u); }
+    for (let j = 0; j <= h; j++) {
+      const v = j / h, s = Math.sin(t0 + v * tl), y = r * Math.cos(t0 + v * tl), polo = j === 0 && t0 === 0 ? 0.5 / w : j === h && fin === Math.PI ? -0.5 / w : 0;
+      for (let i = 0; i <= w; i++, k++) {
+        const x = co[i] * s, z = se[i] * s, l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1), a = k * 3;
+        P[a] = x; P[a + 1] = y; P[a + 2] = z; N[a] = x * l; N[a + 1] = y * l; N[a + 2] = z * l; T[k * 2] = i / w + polo; T[k * 2 + 1] = 1 - v;
+        if (i === w || j === h) continue;
+        const b = k, c = k + w + 1; if (j || arriba) { X[q++] = b + 1; X[q++] = b; X[q++] = c + 1; } if (j !== h - 1 || abajo) { X[q++] = b; X[q++] = c; X[q++] = c + 1; }
+      }
+    }
+    this.setIndex(new THREE.BufferAttribute(X, 1)); this.setAttribute('position', new THREE.BufferAttribute(P, 3)); this.setAttribute('normal', new THREE.BufferAttribute(N, 3)); this.setAttribute('uv', new THREE.BufferAttribute(T, 2));
+  }
+}
+class Toro extends THREE.BufferGeometry {
+  constructor(r = 1, t = 0.4, m = 12, n = 48, arco = Math.PI * 2) {
+    super(); this.type = 'TorusGeometry'; this.parameters = { radius: r, tube: t, radialSegments: m, tubularSegments: n, arc: arco }; m = Math.floor(m); n = Math.floor(n);
+    const nv = (m + 1) * (n + 1), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), T = new Float32Array(nv * 2), X = indice(nv, 6 * m * n), co = new Float64Array(n + 1), se = new Float64Array(n + 1); let k = 0, q = 0;
+    for (let i = 0; i <= n; i++) { const u = (i / n) * arco; co[i] = Math.cos(u); se[i] = Math.sin(u); }
+    for (let j = 0; j <= m; j++) {
+      const v = (j / m) * Math.PI * 2, g = r + t * Math.cos(v), z = t * Math.sin(v);
+      for (let i = 0; i <= n; i++, k++) {
+        const x = g * co[i], y = g * se[i], nx = x - r * co[i], ny = y - r * se[i], l = 1 / (Math.sqrt(nx * nx + ny * ny + z * z) || 1), a = k * 3;
+        P[a] = x; P[a + 1] = y; P[a + 2] = z; N[a] = nx * l; N[a + 1] = ny * l; N[a + 2] = z * l; T[k * 2] = i / n; T[k * 2 + 1] = j / m;
+        if (i && j) { const b = k - n - 1; X[q++] = k - 1; X[q++] = b - 1; X[q++] = k; X[q++] = b - 1; X[q++] = b; X[q++] = k; }
+      }
+    }
+    this.setIndex(new THREE.BufferAttribute(X, 1)); this.setAttribute('position', new THREE.BufferAttribute(P, 3)); this.setAttribute('normal', new THREE.BufferAttribute(N, 3)); this.setAttribute('uv', new THREE.BufferAttribute(T, 2));
+  }
+}
+class Corona extends THREE.BufferGeometry {
+  constructor(r0 = 0.5, r1 = 1, n = 32, m = 1, t0 = 0, tl = Math.PI * 2) {
+    super(); this.type = 'RingGeometry'; this.parameters = { innerRadius: r0, outerRadius: r1, thetaSegments: n, phiSegments: m, thetaStart: t0, thetaLength: tl }; n = Math.max(3, n); m = Math.max(1, m);
+    if (n % 1 || m % 1) return new THREE.RingGeometry(r0, r1, n, m, t0, tl);
+    const nv = (m + 1) * (n + 1), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), T = new Float32Array(nv * 2), X = indice(nv, 6 * m * n), paso = (r1 - r0) / m; let k = 0, q = 0, r = r0;
+    for (let j = 0; j <= m; j++, r += paso) for (let i = 0; i <= n; i++, k++) {
+      const s = t0 + i / n * tl, x = r * Math.cos(s), y = r * Math.sin(s); P[k * 3] = x; P[k * 3 + 1] = y; N[k * 3 + 2] = 1; T[k * 2] = (x / r1 + 1) / 2; T[k * 2 + 1] = (y / r1 + 1) / 2;
+      if (i < n && j < m) { const b = k + n + 1; X[q++] = k; X[q++] = b; X[q++] = k + 1; X[q++] = b; X[q++] = b + 1; X[q++] = k + 1; }
+    }
+    this.setIndex(new THREE.BufferAttribute(X, 1)); this.setAttribute('position', new THREE.BufferAttribute(P, 3)); this.setAttribute('normal', new THREE.BufferAttribute(N, 3)); this.setAttribute('uv', new THREE.BufferAttribute(T, 2));
+  }
+}
+/** El THREE que reciben los tipos: el de siempre, con la esfera, el toro y la corona de aquí. */
+export const TRES = Object.freeze({ ...THREE, SphereGeometry: Esfera, TorusGeometry: Toro, RingGeometry: Corona });
+
+/** THREE.IcosahedronGeometry(r, d), número a número y sin uv, por pasos: `yield* ctx.icoesfera(r, d)`. Unas siete veces más rápida (con d = 48 son 860.000 números). */
+export function* icoesfera(r, d) {
+  const t = (1 + Math.sqrt(5)) / 2, V = [-1, t, 0, 1, t, 0, -1, -t, 0, 1, -t, 0, 0, -1, t, 0, 1, t, 0, -1, -t, 0, 1, -t, t, 0, -1, t, 0, 1, -t, 0, -1, -t, 0, 1];
+  const I = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
+  const n = d + 1, P = new Float32Array(180 * n * n), N = new Float32Array(P.length), fila = [], W = new Float64Array(3 * (n + 1) * (n + 2) / 2); let o = 0;
+  for (let i = 0, k = 0; i <= n; i++) { fila.push(k); k += n - i + 1; }
+  const pon = (i, j) => {
+    const w = (fila[i] + j) * 3; P[o] = W[w]; P[o + 1] = W[w + 1]; P[o + 2] = W[w + 2]; // la normal sale de la posición ya redondeada, como en three
+    const X = P[o], Y = P[o + 1], Z = P[o + 2], l = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1);
+    N[o] = X * l; N[o + 1] = Y * l; N[o + 2] = Z * l; o += 3;
+  };
+  for (let c = 0; c < 60; c += 3) {
+    if (c && c % 15 === 0 && d > 20) yield 'icoesfera';
+    const A = I[c] * 3, B = I[c + 1] * 3, C = I[c + 2] * 3;
+    for (let i = 0; i <= n; i++) for (let j = 0, f = n - i, s = i / n; j <= f; j++) {
+      let x = V[A] + (V[C] - V[A]) * s, y = V[A + 1] + (V[C + 1] - V[A + 1]) * s, z = V[A + 2] + (V[C + 2] - V[A + 2]) * s;
+      if (f) { const q = j / f; x += (V[B] + (V[C] - V[B]) * s - x) * q; y += (V[B + 1] + (V[C + 1] - V[B + 1]) * s - y) * q; z += (V[B + 2] + (V[C + 2] - V[B + 2]) * s - z) * q; }
+      const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1), w = (fila[i] + j) * 3; W[w] = x * l * r; W[w + 1] = y * l * r; W[w + 2] = z * l * r;
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < 2 * (n - i) - 1; j++) { const k = j >> 1, m = j & 1; pon(i, k + 1); pon(i + 1, k + m); if (m) pon(i + 1, k); else pon(i, k); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g;
+}
+
+/** computeVertexNormals de una malla con índice, por pasos y con los mismos números: `yield* ctx.normales(geo)`. */
+export function* normales(g) {
+  const p = g.attributes.position.array, ix = g.index.array, n = new Float32Array(p.length);
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, bx = p[b], by = p[b + 1], bz = p[b + 2];
+    const cx = p[c] - bx, cy = p[c + 1] - by, cz = p[c + 2] - bz, ax = p[a] - bx, ay = p[a + 1] - by, az = p[a + 2] - bz;
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z;
+    if (i % 45000 === 44997) yield 'normales';
+  }
+  for (let i = 0; i < n.length; i += 3) { const x = n[i], y = n[i + 1], z = n[i + 2], l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); n[i] = x * l; n[i + 1] = y * l; n[i + 2] = z * l; }
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); yield 'normales'; return g;
 }
 
 const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oct: 5, nivel: 'media' }, baja: { seg: 32, oct: 3, nivel: 'baja' } };
@@ -1103,8 +1196,8 @@ function* montar(seed, opts) {
   tilt.add(spinner);
 
   const ctx = {
-    THREE, NOISE_GLSL, CERO_GLSL, ruidosGLSL, celdasGLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, lightDir, lightColor, uTime, uLightDir, uLightColor, detail, track,
-    UTIL_GLSL, rng: makeRng(meta.seed, 'build:' + meta.tipo), col, hsl, meta, radius, tilt, group,
+    THREE: TRES, NOISE_GLSL, CERO_GLSL, ruidosGLSL, celdasGLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, lightDir, lightColor, uTime, uLightDir, uLightColor, detail, track,
+    UTIL_GLSL, icoesfera, normales, rng: makeRng(meta.seed, 'build:' + meta.tipo), col, hsl, meta, radius, tilt, group,
   };
   const hecho = T.build(visual, ctx), built = (typeof hecho?.next === 'function' ? yield* hecho : hecho) || {}; yield;
   const root = built.root || new THREE.Group();
@@ -1116,7 +1209,7 @@ function* montar(seed, opts) {
   // Atmósfera
   if (visual.atmo) {
     const shell = visual.atmo.shell ?? 1.12;
-    const aGeo = track(new THREE.SphereGeometry(shell, Math.max(48, detail.seg / 1.4), Math.max(24, detail.seg / 2.8)));
+    const aGeo = track(new Esfera(shell, Math.max(48, detail.seg / 1.4), Math.max(24, detail.seg / 2.8)));
     const cAtmo = new THREE.Color(visual.atmo.color);
     // color del terminador: el del tipo o el mismo tono llevado hacia el atardecer
     const cWarm = visual.atmo.warm !== undefined ? new THREE.Color(visual.atmo.warm) : cAtmo.clone().lerp(new THREE.Color(1.0, 0.42, 0.22), 0.55);
@@ -1148,7 +1241,7 @@ function* montar(seed, opts) {
     const parts = [{ inner: R.inner, outer: R.outer, g: R.g }];
     if (R.second) parts.push({ inner: R.second.inner, outer: R.second.outer, g: R.g.map(x => (x * 7.3) % 1) });
     for (const P of parts) {
-      const rGeo = track(new THREE.RingGeometry(P.inner, P.outer, 192, 1));
+      const rGeo = track(new Corona(P.inner, P.outer, 192, 1));
       const m = track(new THREE.ShaderMaterial({
         vertexShader: RING_VERT, fragmentShader: RING_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
         uniforms: {
@@ -1207,7 +1300,7 @@ function* montar(seed, opts) {
     tilt.add(sats);
     if (crng.chance(visual.civ === 5 ? 0.85 : 0.45)) {
       const rr = (visual.extent ?? 1) * crng.range(1.35, 1.7);
-      const hg = track(new THREE.TorusGeometry(rr, 0.012, 6, 256));
+      const hg = track(new Toro(rr, 0.012, 6, 256));
       const hm = track(new THREE.ShaderMaterial({ vertexShader: HABRING_VERT, fragmentShader: HABRING_FRAG, uniforms: { uTime, uLightDir, uLightColor, uColor: { value: new THREE.Color(visual.civColor) } } }));
       habRing = new THREE.Mesh(hg, hm);
       habRing.name = 'anillo-habitado';
@@ -1267,7 +1360,7 @@ function* montar(seed, opts) {
   // Sombras de lunas y anillos sobre el planeta (solo cuerpos esféricos con atmósfera, salvo que el tipo diga otra cosa)
   let sombras = null;
   if (detail.nivel !== 'baja' && (visual.sombras ?? (!!visual.atmo && (visual.extent ?? 1) <= 1.35)) && (moons.length || visual.rings)) {
-    const sg = track(new THREE.SphereGeometry(visual.radioSombras ?? 1.014, 64, 32));
+    const sg = track(new Esfera(visual.radioSombras ?? 1.014, 64, 32));
     const sm = track(new THREE.ShaderMaterial({
       vertexShader: SPHERE_VERT, fragmentShader: SOMBRA_FRAG, transparent: true, depthWrite: false,
       uniforms: {
@@ -1302,7 +1395,7 @@ function* montar(seed, opts) {
       Z[i].set(...z.dir, z.radioGrados * Math.PI / 180); ZC[i].set(c.r, c.g, c.b, amp[z.clase]);
       ZX[i].set(z.clase === 'oscilante' ? 1 : z.clase === 'remolino' ? 2 : 0, i * 1.7, z.giro || 1, 0);
     });
-    const sg = track(new THREE.SphereGeometry(radioG + 0.012, Math.max(64, detail.seg), Math.max(32, detail.seg / 2)));
+    const sg = track(new Esfera(radioG + 0.012, Math.max(64, detail.seg), Math.max(32, detail.seg / 2)));
     const sm = track(new THREE.ShaderMaterial({ vertexShader: GRAV_VERT, fragmentShader: GRAV_FRAG, defines: { NZ: nz }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uZ: { value: Z }, uZC: { value: ZC }, uZX: { value: ZX }, uTime, uVis } }));
     const capa = new THREE.Mesh(sg, sm); capa.renderOrder = 6; gGrupo.add(capa);
     // partículas

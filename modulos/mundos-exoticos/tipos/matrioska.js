@@ -158,18 +158,20 @@ function mascara(M) {
   return (x, y, z, lat, lon) => smin(base(x, y, z, lat, lon), Math.acos(Math.max(-1, Math.min(1, x * bx + y * by + z * bz))) - br, 0.04);
 }
 
-function texturaMascaras(THREE, track, masks, W, H) {
+function* texturaMascaras(THREE, track, masks, W, H) {
   const half = THREE.DataUtils.toHalfFloat;
   const data = new Uint16Array(W * H * 4).fill(half(1));
   const cl = new Float64Array(W), sl = new Float64Array(W), lo = new Float64Array(W);
   for (let i = 0; i < W; i++) { lo[i] = ((i + 0.5) / W - 0.5) * Math.PI * 2; cl[i] = Math.cos(lo[i]); sl[i] = Math.sin(lo[i]); }
-  masks.forEach((M, c) => {
+  for (const [c, M] of masks.entries()) {
     const f = mascara(M);
     for (let j = 0; j < H; j++) {
+      if ((j & 15) === 0) yield 'aberturas';
       const lat = ((j + 0.5) / H - 0.5) * Math.PI, cs = Math.cos(lat), y = Math.sin(lat);
       for (let i = 0; i < W; i++) data[(j * W + i) * 4 + c] = half(Math.max(-1, Math.min(1, f(cs * cl[i], y, cs * sl[i], lat, lo[i]))));
     }
-  });
+  }
+  yield 'aberturas';
   const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
   t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
   t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
@@ -713,7 +715,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) {
     const { THREE, track } = ctx;
     const nivel = ctx.detail.nivel, low = nivel === 'baja';
     const C = (h) => new THREE.Color(h);
@@ -721,7 +723,7 @@ export default {
     let P = v.piezas;
     if (low && P.length === 4) P = [P[0], P[1], P[3]];
     const NP = P.length, NM = v.mundos.length;
-    const sdf = texturaMascaras(THREE, track, v.masks, low ? 256 : 512, low ? 128 : 256);
+    const sdf = yield* texturaMascaras(THREE, track, v.masks, low ? 256 : 512, low ? 128 : 256);
     const uP = {
       uSdf: { value: sdf },
       uRot: { value: P.map(() => new THREE.Matrix3()) },
@@ -751,7 +753,7 @@ export default {
       },
       transparent: true, premultipliedAlpha: true, depthWrite: true,
     }));
-    const mesh = new THREE.Mesh(geo, mat);
+    yield 'cuerpo'; const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'superficie';
     const root = mesh;
 

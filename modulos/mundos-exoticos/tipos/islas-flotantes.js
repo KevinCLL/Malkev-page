@@ -334,7 +334,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], mult = [1, 0.6, 0.3][N], root = new THREE.Group(), P = v.pal;
     const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#NUBES', NUBES).replace('#MECE', MECE);
     const Y = new THREE.Vector3(0, 1, 0), V3 = () => new THREE.Vector3(...rng.dir()), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), NS = [14, 12, 8][N];
@@ -348,7 +348,7 @@ export default {
     if (N < 2) { const ve = new THREE.Mesh(track(new THREE.SphereGeometry(1.075, 72, 40)), track(new THREE.ShaderMaterial({ vertexShader: ctx.SPHERE_VERT, fragmentShader: inc(VELO_FRAG), uniforms: U, transparent: true, depthWrite: false }))); ve.name = 'jirones'; ve.renderOrder = 3; root.add(ve); }
 
     // 2 · archipiélago
-    const formas = [0, 1, 2].map(() => crearIsla(THREE, rng, [28, 20, 14][N], [8, 6, 4][N], [8, 6, 5][N])), formitas = [0, 1].map(() => crearIsla(THREE, rng, N ? 7 : 9, 2, 4)), islas = [];
+    const formas = [], formitas = [], islas = []; for (let i = 0; i < 3; i++) { yield 'islas'; formas.push(crearIsla(THREE, rng, [28, 20, 14][N], [8, 6, 4][N], [8, 6, 5][N])); } yield 'islas'; for (let i = 0; i < 2; i++) formitas.push(crearIsla(THREE, rng, N ? 7 : 9, 2, 4));
     const pon = (d, h, s, ys, f, ch) => { const q = new THREE.Quaternion().setFromUnitVectors(Y, d).multiply(new THREE.Quaternion().setFromAxisAngle(Y, rng() * 6.283)); islas.push({ d, h, s, ys, f, ch, q, pos: d.clone().multiplyScalar(h), fase: rng() * 6.283, sem: rng() }); };
     const cabe = (d, s, sep, h) => islas.every(o => Math.abs(o.h - h) > 0.09 && o.s < 0.05 || o.d.angleTo(d) > (o.s + s) * sep);
     for (let i = 0, t = 0; i < v.gigantes && t < 90; t++) { const d = V3(); d.y *= 0.8; d.normalize(); const s = i === 0 ? rng.range(0.30, 0.36) : rng.range(0.2, 0.29); if (cabe(d, s, 1.7, 0)) { pon(d, 1.05 + s * rng.range(0.58, 0.74), s, rng.range(0.56, 0.70), i % 3, 0); i++; } }
@@ -357,7 +357,7 @@ export default {
     for (let i = 0, t = 0; i < v.pequenas * Math.max(mult, 0.5) && t < 900; t++) { const o = islas[Math.floor(rng() * grandes)], d = rng.chance(0.8) ? o.d.clone().addScaledVector(V3(), o.s * rng.range(1.2, 2.4)).normalize() : V3(), s = rng.range(0.018, 0.05), h = rng.range(1.06, 1.28); if (cabe(d, s, 1.1, h)) { pon(d, h, s, rng.range(0.9, 1.4), rng.int(0, 1), 1); i++; } }
     const chinas = Math.round(150 * mult); for (let i = 0; i < chinas; i++) { const o = islas[Math.floor(rng() * grandes)], d = o.d.clone().addScaledVector(V3(), o.s * rng.range(0.7, 1.7)).normalize(); pon(d, o.h + rng.range(-0.5, 0.35) * o.s, rng.range(0.004, 0.012), rng.range(0.7, 1.2), rng.int(0, 1), 1); }
     const local = (o, x, y, z) => new THREE.Vector3(x * o.s, y * o.s * o.ys, z * o.s).applyQuaternion(o.q).add(o.pos), forma = (o) => (o.ch ? formitas : formas)[o.f];
-    const matI = track(new THREE.ShaderMaterial({ vertexShader: inc(ISLA_VERT), fragmentShader: inc(ISLA_FRAG), defines: v.k === 2 ? { BRILLA: 1 } : {}, uniforms: U }));
+    yield 'islas'; const matI = track(new THREE.ShaderMaterial({ vertexShader: inc(ISLA_VERT), fragmentShader: inc(ISLA_FRAG), defines: v.k === 2 ? { BRILLA: 1 } : {}, uniforms: U }));
     for (const ch of [0, 1]) (ch ? formitas : formas).forEach((fo, f) => {
       const L = islas.filter(o => o.ch === ch && o.f === f); if (!L.length) { track(fo.g); return; }
       const im = track(new THREE.InstancedMesh(track(fo.g), matI, L.length)), a = new Float32Array(L.length * 4), b = new Float32Array(L.length * 2);
@@ -373,17 +373,17 @@ export default {
     };
     const sitio = (o, rmax = 0.84) => { const f = forma(o); for (let t = 0; t < 8; t++) { const a = rng() * 6.283, r = Math.sqrt(rng()) * rmax * f.borde(a), x = Math.cos(a) * r, z = Math.sin(a) * r; if (f.agua(x, z) < 0.01 && f.alto(x, z) < 0.22) return [x, z]; } return null; };
     const conSuelo = islas.filter(o => o.s > 0.015), ico = new THREE.IcosahedronGeometry(1, 0), arb = [], cols = P.a.map(C);
-    for (const o of conSuelo) { const bosque = rng.range(0.35, 1); for (let i = 0, n = Math.round((o.s > 0.18 ? 900 : 1500) * o.s * o.s * bosque * mult + (o.s > 0.03 ? 2 : 0.6)); i < n; i++) { const s = sitio(o); if (!s) continue; const c = rng.pick(cols).clone().offsetHSL(rng.range(-0.015, 0.015), 0, rng.range(-0.05, 0.05)); arb.push([o, s[0], s[1], Math.min(rng.range(0.016, 0.032), o.s * 0.42), v.arbol === 'cipres' ? rng.range(1.7, 2.5) : v.arbol === 'cristal' ? rng.range(1, 2.4) : rng.range(0.85, 1.25), c, rng()]); } }
+    for (const [q, o] of conSuelo.entries()) { if (q % 6 === 5) yield 'arboleda'; const bosque = rng.range(0.35, 1); for (let i = 0, n = Math.round((o.s > 0.18 ? 900 : 1500) * o.s * o.s * bosque * mult + (o.s > 0.03 ? 2 : 0.6)); i < n; i++) { const s = sitio(o); if (!s) continue; const c = rng.pick(cols).clone().offsetHSL(rng.range(-0.015, 0.015), 0, rng.range(-0.05, 0.05)); arb.push([o, s[0], s[1], Math.min(rng.range(0.016, 0.032), o.s * 0.42), v.arbol === 'cipres' ? rng.range(1.7, 2.5) : v.arbol === 'cristal' ? rng.range(1, 2.4) : rng.range(0.85, 1.25), c, rng()]); } }
     const ga = pieza(THREE);
     if (v.arbol === 'cristal') { ga.tubo(5, 0.16, 0.24, 0, 0.7, 0).tubo(5, 0.24, 0, 0.7, 1.15, 0); for (const [x, z, h] of [[0.26, 0.1, 0.6], [-0.2, 0.2, 0.45]]) for (let i = 0; i < 4; i++) { const a = i * 1.5708, b = a + 1.5708, f = (g, r) => [x + Math.cos(g) * r, 0, z + Math.sin(g) * r]; ga.tri(f(a, 0.11), [x * 1.5, h, z * 1.5], f(b, 0.11), 0); } }
     else if (v.arbol === 'cipres') ga.tubo(3, 0.05, 0.04, 0, 0.25, 1).bola(ico, 0, 0.62, 0, 0.24, 0.5, 0.24, 0);
     else { ga.tubo(3, 0.075, 0.05, 0, 0.5, 1).bola(ico, 0, 0.78, 0, 0.42, 0.36, 0.42, 0); if (N < 2) ga.bola(ico, 0.26, 0.62, 0.12, 0.27, 0.22, 0.27, 0); }
-    posar(ga.fin(), arb, 'arboles', v.arbol === 'cristal' ? { CRISTAL: 1 } : { VIENTO: 1 }, 0.05); ico.dispose();
+    yield 'posar'; posar(ga.fin(), arb, 'arboles', v.arbol === 'cristal' ? { CRISTAL: 1 } : { VIENTO: 1 }, 0.05); ico.dispose();
 
     // ruinas: corros de columnas, algunas rotas
     const pilares = [], piedra = C(P.r2).lerp(C(0xffffff), 0.35);
     if (v.k === 3 || v.civ === 1) for (const o of islas.slice(0, grandes)) if (rng.chance(o.s > 0.18 ? 1 : 0.5)) for (let c = 0, nc = o.s > 0.18 ? 3 : 1; c < nc; c++) { const s = sitio(o, 0.6); if (!s) continue; const n = rng.int(5, 9), r = rng.range(0.018, 0.03) / o.s; for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = s[0] + Math.cos(a) * r, z = s[1] + Math.sin(a) * r; if (Math.hypot(x, z) < 0.86) pilares.push([o, x, z, rng.range(0.016, 0.019), rng.chance(0.35) ? rng.range(0.25, 0.6) : 1.25, piedra, 0]); } }
-    posar(pieza(THREE).tubo(6, 0.17, 0.13, 0, 0.92, 0).caja(-0.2, 0.2, 0.92, 1.0, -0.2, 0.2, 0).fin(), pilares, 'columnas', {}, 0.05);
+    yield 'posar'; posar(pieza(THREE).tubo(6, 0.17, 0.13, 0, 0.92, 0).caja(-0.2, 0.2, 0.92, 1.0, -0.2, 0.2, 0).fin(), pilares, 'columnas', {}, 0.05);
 
     // vecinos: casas, molinos, puentes, barcos y luces
     const luces = [], LI = [], LG = [], luz = (p, o, g) => { luces.push(p.x, p.y, p.z); LI.push(o ? o.d.x : 0, o ? o.d.y : 0, o ? o.d.z : 0, o ? o.fase : 0); LG.push(...g); };

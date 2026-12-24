@@ -197,7 +197,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track } = ctx;
     const nivel = ctx.detail.nivel, alta = nivel === 'alta', baja = nivel === 'baja';
     const C = (h) => new THREE.Color(h);
@@ -318,6 +318,7 @@ export default {
             if (id === undefined) { id = nuevo(A[0] * k + Bb[0] * i + D[0] * j, A[1] * k + Bb[1] * i + D[1] * j, A[2] * k + Bb[2] * i + D[2] * j); mapa.set(key, id); }
             fila[i].push(id);
           }
+          if (i & 1) yield 'corteza';
         }
         for (let i = 0; i < f; i++) for (let j = 0; j < f - i; j++) {
           T.push(fila[i][j], fila[i + 1][j], fila[i][j + 1]);
@@ -330,7 +331,7 @@ export default {
         lado /= 2;
         const med = new Map(), clave = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a);
         const mitad = (a, b) => { const k = clave(a, b); if (!med.has(k)) med.set(k, nuevo(dir[a * 3] + dir[b * 3], dir[a * 3 + 1] + dir[b * 3 + 1], dir[a * 3 + 2] + dir[b * 3 + 2], nv === niveles - 1 ? lado * 0.42 : 0)); };
-        const n0 = T.length;
+        const n0 = T.length; let hechos = 0;
         for (let i = 0; i < n0; i += 3) {
           let marca = false;
           for (let q = 0; q < 3 && !marca; q++) {
@@ -339,7 +340,9 @@ export default {
           }
           if (marca && cortado) { const a = T[i] * 3; if (fCorte(dir[a], dir[a + 1], dir[a + 2]) > 0.25) marca = false; }
           if (marca) { mitad(T[i], T[i + 1]); mitad(T[i + 1], T[i + 2]); mitad(T[i + 2], T[i]); }
+          if (med.size > hechos + 90) { hechos = med.size; yield 'refinado'; }
         }
+        yield 'refinado';
         const T2 = [];
         for (let i = 0; i < n0; i += 3) {
           const a = T[i], b = T[i + 1], c = T[i + 2], x = med.get(clave(a, b)), y = med.get(clave(b, c)), z = med.get(clave(c, a));
@@ -352,8 +355,9 @@ export default {
           else if (Y) T2.push(a, b, y, a, y, c);
           else if (Z) T2.push(a, b, z, z, b, c);
           else T2.push(a, b, c);
+          if (i % 9000 === 8997) yield 'triángulos';
         }
-        T = T2;
+        T = T2; yield 'triángulos';
       }
       if (cortado) { // fuera los triángulos que caen enteros en la parte que falta
         const T2 = [];
@@ -361,8 +365,9 @@ export default {
           let dentro = false;
           for (let q = 0; q < 3; q++) { const a = T[i + q], r = dat[a * 7]; if (fCorte(dir[a * 3] * r, dir[a * 3 + 1] * r, dir[a * 3 + 2] * r) < 0.02) dentro = true; }
           if (dentro) T2.push(T[i], T[i + 1], T[i + 2]);
+          if (i % 24000 === 23997) yield 'corte';
         }
-        T = T2;
+        T = T2; yield 'corte';
       }
     }
     const nV = dir.length / 3;
@@ -372,13 +377,15 @@ export default {
       pos[i * 3] = dir[i * 3] * r; pos[i * 3 + 1] = dir[i * 3 + 1] * r; pos[i * 3 + 2] = dir[i * 3 + 2] * r;
       aA[i * 3] = dat[i * 7 + 1]; aA[i * 3 + 1] = Math.min(2, dat[i * 7 + 2]); aA[i * 3 + 2] = dat[i * 7 + 3];
       aG[i * 3] = dat[i * 7 + 4]; aG[i * 3 + 1] = dat[i * 7 + 5]; aG[i * 3 + 2] = dat[i * 7 + 6];
+      if (i % 12000 === 11999) yield 'vértices';
     }
+    yield 'vértices';
     const gRoca = track(new THREE.BufferGeometry());
     gRoca.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     gRoca.setAttribute('aA', new THREE.BufferAttribute(aA, 3));
     gRoca.setAttribute('aG', new THREE.BufferAttribute(aG, 3));
     gRoca.setIndex(new THREE.BufferAttribute(nV > 65535 ? new Uint32Array(T) : new Uint16Array(T), 1));
-    gRoca.computeVertexNormals();
+    yield* ctx.normales(gRoca);
 
     /* ================= uniforms y GLSL común ================= */
     const U = {
@@ -614,7 +621,7 @@ void main(){
 }`,
     }));
 
-    const rCri = azar(v.semilla + 101);
+    yield 'materiales'; const rCri = azar(v.semilla + 101);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Qy = new THREE.Quaternion(), E = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), eje = new THREE.Vector3(), po = new THREE.Vector3();
     const inst = [];
     const planta = (x, y, z, ax, ay, az, len, rad, extra) => inst.push([x, y, z, ax, ay, az, len, rad, ...extra]);
@@ -636,7 +643,9 @@ void main(){
       const cand = [];
       for (let i = 0; i < nV; i++) if (dat[i * 7 + 1] > 0.03 && dat[i * 7 + 2] / dat[i * 7 + 3] < 0.93) cand.push(i);
       const n = Math.min(cand.length, alta ? 3000 : baja ? 420 : 1000);
+      yield 'sitios';
       for (let k = 0; k < n; k++) {
+        if (k % 700 === 699) yield 'sitios';
         const j = k + Math.floor(rCri() * (cand.length - k)); const i = cand[j]; cand[j] = cand[k];
         const a = i * 7, r = dat[a], d = dat[a + 1], e = dat[a + 2], W = dat[a + 3], xx = e / W, g = [dat[a + 4], dat[a + 5], dat[a + 6]];
         const x = dir[i * 3], y = dir[i * 3 + 1], z = dir[i * 3 + 2];
@@ -649,18 +658,20 @@ void main(){
         planta(x * (r - 0.006), y * (r - 0.006), z * (r - 0.006), ax, ay, az, len, Math.max(0.0042, len * (0.13 + 0.09 * rCri())), [d, e, W, g[0], g[1], g[2]]);
       }
     }
-    const cristales = new THREE.InstancedMesh(gPrisma, mCristal, inst.length);
+    yield 'cristales'; const cristales = new THREE.InstancedMesh(gPrisma, mCristal, inst.length);
     const aI = new Float32Array(inst.length * 4), aGi = new Float32Array(inst.length * 3);
-    inst.forEach((q, i) => {
+    for (let i = 0; i < inst.length; i++) {
+      const q = inst[i]; if (i % 800 === 799) yield 'cristales';
       eje.set(q[3], q[4], q[5]).normalize(); Q.setFromUnitVectors(Y, eje); Qy.setFromAxisAngle(Y, rCri() * 6.28318); Q.multiply(Qy);
       M.compose(po.set(q[0], q[1], q[2]), Q, E.set(q[7], q[6], q[7])); cristales.setMatrixAt(i, M);
       aI[i * 4] = (Math.floor(rCri() * 2048) + 0.5) / 2048; aI[i * 4 + 1] = q[8]; aI[i * 4 + 2] = q[9]; aI[i * 4 + 3] = q[10]; aGi[i * 3] = q[11]; aGi[i * 3 + 1] = q[12]; aGi[i * 3 + 2] = q[13];
-    });
+    }
     gPrisma.setAttribute('aI', new THREE.InstancedBufferAttribute(aI, 4));
     gPrisma.setAttribute('aGi', new THREE.InstancedBufferAttribute(aGi, 3));
     cristales.name = 'cristales'; cristales.frustumCulled = false; track(cristales);
 
     /* ================= tapa de ágata y pared de la cavidad ================= */
+    yield 'tapa';
     const cuerpo = new THREE.Group();
     cuerpo.add(roca, cristales);
     if (cortado) {
@@ -763,10 +774,11 @@ void main(){
 }`,
       }));
       const nT = alta ? 288 : baja ? 72 : 160;
-      const tapa = (pl) => { // corona plana entre la corteza real y el hueco de la cavidad
+      const tapa = function* (pl) { // corona plana entre la corteza real y el hueco de la cavidad
         const n = new THREE.Vector3(pl[0], pl[1], pl[2]), e1 = new THREE.Vector3(0, 1, 0).cross(n).normalize(), e2 = n.clone().cross(e1);
         const h = pl[3] - n.dot(po.set(...CEN)), c0 = new THREE.Vector3(...CEN).addScaledVector(n, h), vs = [], ix = [], d = new THREE.Vector3(), u = new THREE.Vector3();
         for (let i = 0; i <= nT; i++) {
+          if (i % 48 === 47) yield 'tapa';
           const a = i / nT * Math.PI * 2; d.copy(e1).multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a));
           const b = c0.dot(d), cc = c0.lengthSq(); let R = 1, ro = 1;
           for (let k = 0; k < 6; k++) { ro = -b + Math.sqrt(Math.max(b * b - cc + R * R, 0)); u.copy(c0).addScaledVector(d, ro).normalize(); R = campo(u.x, u.y, u.z).r; }
@@ -780,10 +792,10 @@ void main(){
         g.setAttribute('position', new THREE.Float32BufferAttribute(vs, 3)); g.setIndex(ix);
         return g;
       };
-      const pon = (pl, otro) => { const m = new THREE.Mesh(tapa(pl), mTapa(pl, otro)); m.name = 'tapa-de-agata'; cuerpo.add(m); };
-      pon(p1, p2); if (v.modo === 'gajo') pon(p2, p1);
+      const pon = function* (pl, otro) { const m = new THREE.Mesh(yield* tapa(pl), mTapa(pl, otro)); m.name = 'tapa-de-agata'; cuerpo.add(m); };
+      yield* pon(p1, p2); if (v.modo === 'gajo') yield* pon(p2, p1);
 
-      const pared = new THREE.Mesh(track(new THREE.IcosahedronGeometry(1, alta ? 26 : baja ? 8 : 16)), track(new THREE.ShaderMaterial({
+      yield 'pared'; const pared = new THREE.Mesh(track(yield* ctx.icoesfera(1, alta ? 26 : baja ? 8 : 16)), track(new THREE.ShaderMaterial({
         uniforms: U, defines, side: THREE.BackSide,
         vertexShader: /* glsl */`
 ${LOCAL}
@@ -812,6 +824,7 @@ void main(){
     }
 
     /* ================= extras: corazón, motas de luz, puentes ================= */
+    yield 'extras';
     let corazon = null;
     if (v.corazon) {
       corazon = new THREE.Group(); corazon.position.set(...CEN);
@@ -873,6 +886,7 @@ void main(){float d=length(gl_PointCoord-0.5)*2.0;float a=exp(-d*d*4.0)*max(vK,0
       motas.name = 'motas'; motas.renderOrder = 4; motas.frustumCulled = false;
       cuerpo.add(motas);
     }
+    yield 'puentes';
     if (civ >= 2) { // puentes de borde a borde (cañones) o teleféricos de luz (cavidad)
       const rP = azar(v.semilla + 307), lista = [], q1 = new THREE.Vector3(), q2 = new THREE.Vector3();
       const cuantos = [0, 0, 9, 24, 44, 70][civ];

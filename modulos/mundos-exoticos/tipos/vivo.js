@@ -198,7 +198,7 @@ export default {
     };
   },
 
-  build(v, ctx) {
+  *build(v, ctx) { // los yield reparten la construcción en trozos cortos (generatePlanetPorPasos)
     const { THREE, track, rng, detail } = ctx;
     const baja = detail.nivel === 'baja', media = detail.nivel === 'media';
     const P = v.pal, NE = v.ojos.length, civ = v.civ | 0;
@@ -761,6 +761,7 @@ export default {
     }
     const dirCara = (yaw, pitch) => new V3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     const arr = (x) => [x.x, x.y, x.z];
+    yield 'cara';
     if (v.ap === 'antenas') {
       const L0 = rng.range(0.42, 0.56), yw = rng.range(0.3, 0.5);
       tentaculos([-1, 1].map(s => {
@@ -939,11 +940,11 @@ export default {
             ${PUNTO_FIN}
           }`, FAROL_FRAG, [['position', e, 3], ['aS', s, 4]], 'barcas');
       }
-      if (civ >= 4) gafas();
+      if (civ >= 4) { yield 'gafas'; yield* gafas(); yield 'gafas'; }
     }
 
     // Gafas orbitales (o un móvil de cuna si duerme). En el nivel 4 están a medio construir.
-    function gafas() {
+    function* gafas() {
       const matS = (extra = {}, { fs, ...o } = {}) => track(new THREE.ShaderMaterial({
         uniforms: { ...U, uHecho: { value: civ >= 5 ? 1.01 : 0.62 }, ...extra }, side: THREE.DoubleSide, ...o,
         vertexShader: /* glsl */`
@@ -991,7 +992,7 @@ export default {
             }` });
           const m = poner(new THREE.Mesh(cero(new THREE.CircleGeometry(R, baja ? 32 : 64), arr(cs[i])), lente), fixed, 'lente'); m.renderOrder = 6;
         });
-        // puente, patillas o cadenita de luces
+        yield 'gafas'; // puente, patillas o cadenita de luces
         const curva = (pts, r) => poner(new THREE.Mesh(cero(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), baja ? 14 : 34, r, 6), [0, 0, 0]), mm), fixed, 'montura');
         if (sel.length > 1) {
           const R0 = sel[0].a * 1.16;
