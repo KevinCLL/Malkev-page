@@ -1,6 +1,6 @@
 // rotos.mjs "<query>"… : busca píxeles rotos (NaN, infinitos, negativos o disparados) antes del resplandor, con el navegador portándose como una tarjeta de verdad (tarjeta.js).
 // Recorre el descenso, muchas miradas al azar (la nave, el campo, la orilla, animales, cuevas, desde lo alto, hacia el sol) con todas las horas y climas, y el despegue.
-// N = miradas por mundo (100) · ANCHO y ALTO (480×270) · SEMILLA del azar (1) · DEPS y PUERTO, como en las demás
+// N = miradas por mundo (100) · BAJADA = 4, cuartos de fotograma por segundo de la bajada: 4 son 16 fotogramas por segundo, 15 son 60 · ANCHO y ALTO (480×270) · SEMILLA del azar (1) · DEPS y PUERTO, como en las demás
 import { createRequire } from 'node:module'; import fs from 'node:fs'; const require = createRequire(import.meta.url); const { chromium } = require('playwright'); const E = process.env, DEPS = E.DEPS, AQUI = new URL('.', import.meta.url).pathname, N = +(E.N || 100);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let mal = 0;
 for (const query of process.argv.slice(2)) {
@@ -26,7 +26,7 @@ for (const query of process.argv.slice(2)) {
     };
   }, +(E.SEMILLA || 1));
   if (E.FIJA) { await page.evaluate((f) => window.mirada(f), JSON.parse(E.FIJA)); } else {
-    for (let i = 0; i < 40 && (await page.evaluate(() => window.pasos(12, 1 / 15, 4, 'descenso'))) !== 'a-pie'; i++); await page.evaluate(() => window.pasos(20, 1 / 15, 10, 'llegada'));
+    const F = +(E.BAJADA || 4); for (let i = 0; i < 60 && (await page.evaluate((F) => window.pasos(12 * F, 1 / F / 4, 1, 'descenso'), F)) !== 'a-pie'; i++); await page.evaluate(() => window.pasos(20, 1 / 15, 10, 'llegada'));
     for (let i = 0; i < N; i++) await page.evaluate(() => window.mirada()); await page.evaluate(() => { window.sup.debug.libre = null; window.sup.setClima('calma', true); window.sup.teletransportar(8, 8, 0); window.sup.volver(); }); for (let i = 0; i < 14; i++) await page.evaluate(() => window.pasos(12, 1 / 15, 4, 'despegue'));
   }
   const [M, V] = await page.evaluate(() => [window.__malas, window.__vistas]); mal += M.length; console.log(`== ${query}: ${M.length} miradas con píxeles rotos de ${V} · ${Math.round((Date.now() - t0) / 1000)} s`); const Q = new Map();
