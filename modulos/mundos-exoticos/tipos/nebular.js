@@ -146,24 +146,24 @@ vec4 campo(vec3 p){
   #elif VAR==2
     // pilares de polvo que suben desde abajo, deshilachados por la luz de las estrellas
     vec4 a=V(p*uA.x+de);
-    vec4 b=V(MG*p*uA.x*2.3+a.xyz*0.25+de);
-    vec4 e=V(vec3(p.x*1.25,p.y*0.42,p.z*1.25)+a.xyz*0.10+de);
-    float mejor=-1.0,al=0.0;
+    float env=suelo*smoothstep(uRN,uRN-0.95,r+(a.x-0.45)*1.4)*(0.08+0.92*smoothstep(0.75,-0.75,p.z*uBoca.z+0.15*p.x));
+    float mejor=-9.0,al=0.0;
     for(int i=0;i<NP2;i++){
       vec4 P=uCol[i];vec4 Q=uColB[i]; // P: pie xyz, w radio · Q: punta xyz, w grosor de punta
       vec3 ax=Q.xyz-P.xyz;float h=clamp(dot(p-P.xyz,ax)/dot(ax,ax),0.0,1.0);
-      vec3 c=P.xyz+ax*h;c.xz+=0.10*vec2(sin(h*5.0+P.x*9.0),cos(h*4.0+P.z*9.0))*h;
+      vec3 c=P.xyz+ax*h,z=p-c;float lim=max(P.w,Q.w)*2.5+0.30;if(dot(z,z)>lim*lim)continue; // lejos de este pilar: ni se calcula
+      c.xz+=0.10*vec2(sin(h*5.0+P.x*9.0),cos(h*4.0+P.z*9.0))*h;
       float ra=mix(P.w,Q.w,pow(max(h,0.0),0.55))*(0.86+0.30*sin(h*8.0+P.w*40.0)*(1.0-0.4*h))+0.09*exp(-pow(abs((h-0.93)*9.0),2.0));
       float k=1.0-length(p-c)/ra;
       if(k>mejor){mejor=k;al=h;}
     }
-    mejor+=((e.x-0.5)*2.3+(b.x-0.5)*1.25+(a.x-0.5)*0.9)*smoothstep(-1.6,-0.3,mejor);
+    if(mejor<-1.25&&env<0.01)return vec4(0.0);
+    vec4 b=V(MG*p*uA.x*2.3+a.xyz*0.25+de);
+    if(mejor>-1.25){vec4 e=V(vec3(p.x*1.25,p.y*0.42,p.z*1.25)+a.xyz*0.10+de);mejor+=((e.x-0.5)*2.3+(b.x-0.5)*1.25+(a.x-0.5)*0.9)*smoothstep(-1.6,-0.3,mejor);}
     float fin=smoothstep(uRN,uRN-0.55,r+(a.x-0.5)*0.5);
     float po=smoothstep(0.0,0.22,mejor)*suelo*fin;
     float piel=smoothstep(-0.42,-0.02,mejor)*smoothstep(0.30,0.02,mejor)*suelo*fin; // gas que se evapora en la piel del pilar
-    float env=suelo*smoothstep(uRN,uRN-0.95,r+(a.x-0.45)*1.4);
-    float telon=smoothstep(0.75,-0.75,p.z*uBoca.z+0.15*p.x);
-    float gas=(pow(smoothstep(0.34,0.84,a.x*0.5+b.x*0.35+b.y*0.15),1.4)*1.2+0.10)*env*(0.08+0.92*telon);
+    float gas=(pow(smoothstep(0.34,0.84,a.x*0.5+b.x*0.35+b.y*0.15),1.4)*1.2+0.10)*env;
     return vec4(gas*(1.0-po)+piel*(0.06+0.45*al),po*2.0,clamp(0.45+0.6*(b.x-0.5)-0.35*p.y,0.0,1.0),piel*(0.10+0.9*al*al));
   #elif VAR==3
     // anillo: tres cabos de gas trenzados alrededor del planeta
@@ -225,7 +225,7 @@ void main(){
   float dt=(t1-t0)/float(PASOS);
   #endif
   float ji=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
-  float T=1.0;vec3 C=vec3(0.0);float ant=0.0;
+  float T=1.0;vec3 C=vec3(0.0);float ant=0.0,so=0.7;
   for(int i=0;i<PASOS;i++){
     float t=t0+(float(i)+0.1+0.8*ji)*dt;
     #if VAR==1
@@ -235,17 +235,17 @@ void main(){
     vec4 g=campo(p);
     #if VAR==2
     // al entrar en un pilar se afina el punto de entrada: superficie limpia, sin tramado
-    if(g.y>0.5&&ant<0.5){float u=t-dt,w=t;for(int k=0;k<4;k++){float m=(u+w)*0.5;if(campo(ro+rd*m).y>0.5)w=m;else u=m;}p=ro+rd*w;g=campo(p);g.y=2.0;ant=2.0;}else ant=g.y;
+    if(g.y>0.5&&ant<0.5){float u=t-dt,w=t;for(int k=0;k<3;k++){float m=(u+w)*0.5;if(campo(ro+rd*m).y>0.5)w=m;else u=m;}p=ro+rd*w;g=campo(p);g.y=2.0;ant=2.0;}else ant=g.y;
     #endif
     if(g.x+g.y<0.004)continue;
     // luz de las estrellas jóvenes (la más cercana da la dirección para el sombreado)
     vec3 li=vec3(0.0);vec3 dir=vec3(0.0);
     for(int j=0;j<NS;j++){vec3 d=uSt[j].xyz-p;float q=dot(d,d);float k=uSt[j].w/(0.035+q);li+=uStC[j]*k;dir+=d*k/(0.05+sqrt(q));}
     #ifdef SOMBRA
-    dir=normalize(dir+vL*0.15);vec4 h=campo(p+dir*0.085);
-    float so=exp(-(h.x*0.9+h.y*2.2));float canto=clamp((g.x+g.y)-(h.x+h.y),0.0,1.0);
+    float canto=0.0; // donde el gas apenas pesa se reutiliza la última sombra
+    if((g.x*1.2+g.y*8.5)*dt*T*uK.y>0.012){vec4 h=campo(p+normalize(dir+vL*0.15)*0.085);so=exp(-(h.x*0.9+h.y*2.2));canto=clamp((g.x+g.y)-(h.x+h.y),0.0,1.0);}
     #else
-    float so=0.6,canto=0.3;
+    float canto=0.3;so=0.6;
     #endif
     vec3 gas=mix(uGA,uGB,g.z);
     float ce=clamp(dot(li,vec3(0.10)),0.0,1.0);gas=mix(gas,uGC,ce*0.8);
@@ -256,7 +256,7 @@ void main(){
     float ex=g.x*1.2+g.y*8.5;ex*=uK.y;
     float a=1.0-exp(-ex*dt);
     C+=T*em*a/max(ex,1e-3)*2.7;T*=1.0-a;
-    if(T<0.03)break;
+    if(T<0.04)break;
   }
   if(T>0.997)discard;
   C=C/(1.0+max(C.r,max(C.g,C.b))*0.22);

@@ -121,6 +121,11 @@ try {
     if (r.total.nan || r.total.inf || r.total.neg || r.total.max > 40) window.__errors.push('hdr ' + JSON.stringify(r));
   }
   // dispose test
+  if (q.has('coste')) { // coste=6: mediana en ms de dibujar un fotograma entero (se espera a la GPU leyendo un píxel)
+    const n = +q.get('coste') || 6, px = new Uint8Array(4), T = [];
+    for (let i = 0; i <= n; i++) { const a = performance.now(); p.update(1 / 60); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i) T.push(performance.now() - a); }
+    window.__info.coste = +T.sort((x, y) => x - y)[n >> 1].toFixed(1);
+  }
   if (q.get('dispose') === '1') { p.dispose(); window.__info.disposed = true; window.__info.geomsAfter = renderer.info.memory.geometries; window.__info.texsAfter = renderer.info.memory.textures; }
   window.__done = true;
 } catch (e) {

@@ -129,7 +129,7 @@ export default {
         leyendas: [
           'Dicen que quien se pierde en {lugar} llega a casa por los dos caminos.',
           'Una vez alguien lo midió con cuidado. El planeta se lo tomó como algo personal durante un siglo.',
-          'En {lugar} hay una puerta que solo se abre si no estás seguro de querer entrar.',
+          'En {lugar} hay una puerta que solo se abre a quien no sabe si quiere entrar.',
           'Cuentan que las versiones se dejan notas en la nevera, y que casi siempre se contestan.',
           'Si pides un deseo aquí, se cumple y no se cumple. Lo raro es que compensa.',
         ],

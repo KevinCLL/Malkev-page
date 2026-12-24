@@ -1,6 +1,6 @@
 # Mundos exóticos · La Malkevnia
 
-Tipos de mundos fantasiosos para el universo de La Malkevnia, generados a partir de una semilla (la lista completa, en `TIPOS.md`): planetas de cristal, mundos rotos con el núcleo al aire, planetas vivos que te miran, ecumenópolis, mundos-tablero con lunas que son dados, ferrofluido que se eriza, anillos-mundo con su propio sol… La misma semilla da siempre el mismo mundo, con su nombre, su lore, sus datos, su civilización, sus lunas y sus pistas para bajar a pie.
+Cuarenta y dos tipos de mundos fantasiosos, en siete familias, para el universo de La Malkevnia, generados a partir de una semilla (la lista completa, en `TIPOS.md`): planetas de cristal, mundos rotos con el núcleo al aire, planetas vivos que te miran, ecumenópolis, mundos-tablero con lunas que son dados, ferrofluido que se eriza, anillos-mundo con su propio sol… La misma semilla da siempre el mismo mundo, con su nombre, su lore, sus datos, su civilización, sus lunas y sus pistas para bajar a pie.
 
 Usa **la misma API que `modulos/planetas-procedurales/planetas.js`**, así que se puede enchufar donde ya se use aquel generador. Solo depende de `three` (probado con **three@0.160.0**, el mismo que usa toda la nave).
 
@@ -81,7 +81,7 @@ Lo mismo sin tocar la GPU (≈ 0,2 ms por mundo). Sirve para mapas estelares, li
 
 ```js
 {
-  seed: 'k3x9q2', nombre: 'Rurphaz', designacion: 'MKX-8337Δ', sector: 'Sahosk-8',
+  seed: 'k3x9q2', nombre: 'Rurphaz', designacion: 'MKX-8337d', sector: 'Sahosk-8',
   tipo: 'cristalino', tipoNombre: 'Mundo cristalino', familia: 'mineral', exotico: true,
   radioKm: 8659, gravedad: 0.96, temperatura: 15, duracionDia: 19,   // duracionDia = null si acopladoMarea
   atmosfera: 'tenue y seca, con destellos en suspensión', habitabilidad: 5, estado: 'Observado desde órbita',
@@ -137,7 +137,7 @@ La gravedad está en `meta.gravedad` (g) y la temperatura en `meta.temperatura` 
 - `NOISE_GLSL`, `SPHERE_VERT`, `LIGHT_GLSL`, `CITY_GLSL`: trozos de GLSL compartidos (ruido simplex, fbm, ridged, voronoi, luces de ciudad).
 - `REGISTRO_EXOTICOS`, `registroExoticos(pesoTotal)`, `registrarEn(registerPlanetTypes, { pesoTotal })`: ver la sección siguiente.
 
-## Enchufarlo al generador de planetas (planetas.js v2)
+## Enchufarlo al generador de planetas (planetas.js v2 y v3)
 
 Para que cualquier semilla del universo pueda caer en un mundo exótico sin elegirlo a mano:
 
@@ -148,7 +148,7 @@ registerPlanetTypes(REGISTRO_EXOTICOS);
 // o, con otra proporción: registrarEn(registerPlanetTypes, { pesoTotal: 30 })
 ```
 
-`REGISTRO_EXOTICOS = { origen, tipos: { id: { nombre, peso, zonas, familia, exotico } }, planetSpec, generatePlanet }`. Los pesos suman 54, que con los 13 tipos del núcleo sumando 100 dejan los exóticos en un ~35 % del total. Cuando sale uno exótico, planetas.js delega en `planetSpec`/`generatePlanet` de este módulo con `opts.tipo` (y `temperatura`, `lunas`, `acopladoMarea`, `contexto`, `civilizacion` si su sistema los decide). Ninguna clave choca con las del núcleo.
+`REGISTRO_EXOTICOS = { origen, tipos: { id: { nombre, peso, zonas, familia, exotico } }, planetSpec, generatePlanet }`. Los pesos suman 54 y los del núcleo 100, así que uno de cada tres mundos sale exótico. Cuando sale uno exótico, planetas.js delega en `planetSpec`/`generatePlanet` de este módulo con `opts.tipo` (y `temperatura`, `lunas`, `acopladoMarea`, `contexto`, `civilizacion` si su sistema los decide). Ninguna clave choca con las del núcleo.
 
 ## En la nave unificada
 

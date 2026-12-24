@@ -167,7 +167,7 @@ export default {
         'Su superficie refleja las estrellas tan bien que los navegantes se orientan mirando hacia abajo.',
         'Una película finísima tiñe el océano de arcoíris cuando el sol lo roza; el resto del tiempo es negro, muy negro, elegantemente negro.',
         'En {lugar} el campo es tan intenso que las espinas forman anillos que se alejan despacio, como ondas en un estanque que no termina de congelarse.',
-        'Los imanes de la nave se ponen de punta cada vez que pasamos cerca; el cocinero ha perdido ya tres cucharas.',
+        'Los imanes de la nave se ponen de punta cada vez que pasamos cerca; en la cocina faltan ya tres cucharas.',
       ],
       lugares: ['el Polo Erizado', 'la Corona Norte', 'el Mar de Azabache', 'el Archipiélago de Magnetita', 'la Anomalía de los Cien Anillos', 'el Estrecho Espejo', 'la Bahía de las Agujas'],
       leyendas: [
