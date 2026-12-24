@@ -73,7 +73,7 @@ Un Item más:
 `{ "collections": [{ id, slug, name, kind, description, room, rows, cols, position, item_count, updated_at }] }`
 
 `kind` de colección: `kallax`, `shelf` (estantería), `bookcase` (librería), `list`. `room` es la estancia de la nave
-(`sala-recreativa`, `proyeccion`, `biblioteca`…).
+(`sala-de-juegos`, `sala-recreativa`, `proyeccion`, `biblioteca`…).
 
 Las que crea el seed: `kallax-1`, `kallax-2` (las Kallax reales, hueco a hueco), `filmoteca`, `biblioteca`, `lista-de-deseos`.
 
@@ -118,7 +118,7 @@ programadas aparecen solas cuando llega su hora.
 `{ "years": [{ "year": 2026, "posts": 12 }, …] }`
 
 ### `GET /posts/resolve?path=…`
-Convierte una URL antigua (de Jekyll o de WordPress, como `/?p=1038/`) en la entrada:
+Convierte una URL antigua (de Jekyll, de WordPress, como `/?p=1038/`, o `/bitacora/<slug>/` de antes de cambiarle el slug) en la entrada:
 `{ "slug", "path", "redirect": true }`. Si `redirect` es `true`, hay que redirigir (301) a `path`. Recuerda codificar
 la ruta: `path=%2F%3Fp%3D1038%2F`.
 
@@ -201,7 +201,7 @@ de 64 KB (`413`); con sesión, 5 MB.
 | `PUT /admin/collections/:id/items` | `{ items: [{ item_id, position, row, col, placement, note }] }` sustituye el contenido |
 | `POST /admin/collections/:id/items` | Un `{ item_id, row, col, placement }` |
 | `DELETE /admin/collections/:id/items/:itemId` | |
-| `GET/POST /admin/posts`, `GET/PATCH/DELETE /admin/posts/:id` | `status`: `draft`, `scheduled` (con `published_at` futura) o `published`. Admite `tags`, `item_ids`, `aliases`, `content_json` (documento de TipTap) |
+| `GET/POST /admin/posts`, `GET/PATCH/DELETE /admin/posts/:id` | `status`: `draft`, `scheduled` (con `published_at` futura) o `published`; con fecha futura queda `scheduled` aunque se pida `published`. Admite `tags`, `item_ids`, `aliases`, `content_json` (documento de TipTap). Al cambiar el `slug` de una entrada que ya está en la web, su dirección anterior (`/bitacora/<slug>/`) se añade a `aliases` |
 | `GET /admin/comments?status=&post_id=&sender=` | `status`: `pending`, `visible`, `hidden`, `spam`. Cada comentario trae `spam_reason`, `ip_hash` (huella del remitente, no la IP), `sender_total` y `sender_blocked`; la respuesta, `counts` por estado |
 | `PATCH /admin/comments/:id` | `{ status }` o `{ body }` |
 | `POST /admin/comments/bulk` | `{ ids, status }` o `{ ids, action: "delete" }` (hasta 500) |

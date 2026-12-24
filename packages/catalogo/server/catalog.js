@@ -269,11 +269,18 @@ export async function rateItem(id, { score, review = '' }) {
 }
 
 export async function deleteRating(itemId, ratingId) {
-  await query('DELETE FROM item_ratings WHERE id = $1 AND item_id = $2', [ratingId, itemId])
-  // La nota actual pasa a ser la última que quede.
-  await query(
-    `UPDATE items SET rating = (SELECT score FROM item_ratings WHERE item_id = $1 ORDER BY rated_at DESC, id DESC LIMIT 1)
-     WHERE id = $1`, [itemId])
+  await tx(async (client) => {
+    const cur = (await client.query('SELECT rating FROM items WHERE id = $1 FOR UPDATE', [itemId])).rows[0]
+    if (!cur) throw httpError(404, 'No encuentro eso en el catálogo.')
+    await client.query('DELETE FROM item_ratings WHERE id = $1 AND item_id = $2', [ratingId, itemId])
+    // La nota actual pasa a ser la última que quede.
+    const left = (await client.query(
+      'SELECT score, (SELECT max(id) FROM item_ratings) AS top FROM item_ratings WHERE item_id = $1 ORDER BY rated_at DESC, id DESC LIMIT 1', [itemId])).rows[0]
+    if ((left?.score ?? null) === cur.rating) return
+    await client.query('UPDATE items SET rating = $2 WHERE id = $1', [itemId, left?.score ?? null])
+    // El trigger apunta cada cambio de nota con la fecha de hoy, pero aquí no hay nota nueva: vuelve la de antes.
+    if (left) await client.query('DELETE FROM item_ratings WHERE item_id = $1 AND id > $2', [itemId, left.top])
+  })
 }
 
 /* ------------------------------------------------------------- etiquetas */

@@ -18,7 +18,7 @@ const fileInput = ref(null)
 const linkOpen = ref(false)
 const linkHref = ref('')
 const linkInput = ref(null)
-const uploading = ref(false)
+const uploading = ref(0)
 const words = ref(0)
 
 function countWords(ed) {
@@ -27,28 +27,31 @@ function countWords(ed) {
 
 async function uploadAndInsert(files, pos = null) {
   const images = [...files].filter((f) => f.type.startsWith('image/'))
-  if (!images.length) return false
-  uploading.value = true
-  try {
-    for (const file of images) {
-      const { url } = await api.upload(file)  // POST /api/v1/admin/media
-      const chain = editor.value.chain().focus()
-      if (pos !== null) chain.insertContentAt(pos, { type: 'image', attrs: { src: url, alt: '' } }).run()
-      else chain.setImage({ src: url, alt: '' }).run()
+  uploading.value += images.length
+  const nodes = []
+  for (const file of images) {
+    try {
+      const { url } = await api.upload(file) // POST /api/v1/admin/media
+      nodes.push({ type: 'image', attrs: { src: url, alt: '' } })
+    } catch (e) {
+      toast(images.length > 1 ? `${file.name}: ${e.message}` : e.message, 'error')
+    } finally {
+      uploading.value--
     }
-  } catch (e) {
-    toast(e.message, 'error')
-  } finally {
-    uploading.value = false
   }
-  return true
+  const ed = editor.value
+  if (!nodes.length || !ed || ed.isDestroyed) return
+  // Todas juntas y detrás de lo seleccionado: una imagen recién puesta se queda seleccionada, y la siguiente la
+  // sustituiría.
+  const at = Math.min(pos ?? ed.state.selection.to, ed.state.doc.content.size)
+  ed.chain().focus().insertContentAt(at, nodes).run()
 }
 
 const editor = useEditor({
   content: props.modelValue,
   extensions: [
     StarterKit.configure({
-      heading: { levels: [2, 3] },
+      heading: { levels: [2, 3, 4] }, // el 4 no tiene botón, pero hay entradas antiguas que lo usan
       link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: null } },
     }),
     Image.configure({ HTMLAttributes: { loading: 'lazy' } }),
@@ -162,7 +165,7 @@ const groups = [
         </button>
       </div>
       <span class="status readout">
-        <template v-if="uploading">Subiendo imagen…</template>
+        <template v-if="uploading">Subiendo {{ uploading > 1 ? `${uploading} imágenes` : 'imagen' }}…</template>
         <template v-else>{{ words }} palabras</template>
       </span>
     </div>

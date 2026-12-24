@@ -142,6 +142,8 @@ export const STATUS_FOR = {
   videogame: ['owned', 'wishlist', 'playing', 'paused', 'done', 'dropped'],
 }
 
+// Salas de la nave que enseñan cosas del catálogo.
+export const ROOMS = { 'sala-de-juegos': 'Sala de juegos', 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proyección', biblioteca: 'Biblioteca' }
 export const COLLECTION_KINDS = { kallax: 'Kallax', shelf: 'Estantería', bookcase: 'Librería', list: 'Lista' }
 export const POST_STATUSES = { draft: 'Borrador', scheduled: 'Programada', published: 'Publicada' }
 export const COMMENT_STATUSES = { pending: 'Pendientes', visible: 'Visibles', hidden: 'Ocultos', spam: 'Spam' }

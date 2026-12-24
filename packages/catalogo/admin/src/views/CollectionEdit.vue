@@ -3,8 +3,9 @@
 // de lo que contiene, que se reordena arrastrando. Los cambios de orden y huecos se guardan juntos.
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, COLLECTION_KINDS, KINDS } from '../api.js'
+import { api, COLLECTION_KINDS, KINDS, ROOMS } from '../api.js'
 import { toast } from '../toast.js'
+import { warnUnsaved } from '../unsaved.js'
 import Cover from '../components/Cover.vue'
 import ItemPicker from '../components/ItemPicker.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -14,59 +15,81 @@ const router = useRouter()
 const col = ref(null)
 const form = reactive({})
 const rows = ref([])
-const dirty = ref(false)
 const cell = ref(null) // hueco seleccionado {row, col}
 const q = ref('')
 
+/* Datos por un lado y contenido (orden y huecos) por otro, pero se guardan con el mismo botón. */
+const snapshot = (list) => JSON.stringify(list.map((r) => [r.id, r.slot]))
+const savedForm = ref('{}')
+const savedRows = ref('[]')
+const formDirty = computed(() => JSON.stringify(form) !== savedForm.value)
+const rowsDirty = computed(() => snapshot(rows.value) !== savedRows.value)
+const dirty = computed(() => formDirty.value || rowsDirty.value)
+const saving = ref(false)
+const leave = warnUnsaved(() => dirty.value)
+
 async function load() {
   try {
-    col.value = await api.collection(props.id)
+    const { items, ...data } = await api.collection(props.id)
+    col.value = data
     Object.assign(form, {
-      name: col.value.name, slug: col.value.slug, kind: col.value.kind, room: col.value.room || '', description: col.value.description,
-      rows: col.value.rows ?? '', cols: col.value.cols ?? '', is_public: col.value.is_public, position: col.value.position,
+      name: data.name, slug: data.slug, kind: data.kind, room: data.room || '', description: data.description,
+      rows: data.rows ?? '', cols: data.cols ?? '', is_public: data.is_public, position: data.position,
     })
-    rows.value = col.value.items.map((it) => ({ ...it, slot: { ...it.slot } }))
-    dirty.value = false
+    savedForm.value = JSON.stringify(form)
+    rows.value = items.map((it) => ({ ...it, slot: { ...it.slot } }))
+    savedRows.value = snapshot(rows.value)
   } catch (e) { toast(e.message, 'error') }
 }
 onMounted(load)
 
-async function saveMeta() {
-  try { await api.updateCollection(props.id, form); toast('Colección guardada.'); await load() } catch (e) { toast(e.message, 'error') }
-}
-async function saveItems() {
+async function save() {
+  if (saving.value || !dirty.value) return
+  saving.value = true
+  const sent = [JSON.stringify(form), snapshot(rows.value)]
   try {
-    await api.setCollectionItems(props.id, rows.value.map((r, i) => ({ item_id: r.id, position: i, row: r.slot.row, col: r.slot.col, placement: r.slot.placement, note: r.slot.note })))
-    toast('Orden y huecos guardados.')
-    await load()
-  } catch (e) { toast(e.message, 'error') }
+    if (formDirty.value) await api.updateCollection(props.id, form)
+    savedForm.value = sent[0]
+    if (sent[1] !== savedRows.value) {
+      await api.setCollectionItems(props.id, rows.value.map((r, i) => ({ item_id: r.id, position: i, row: r.slot.row, col: r.slot.col, placement: r.slot.placement, note: r.slot.note })))
+      savedRows.value = sent[1]
+    }
+    toast('Colección guardada.')
+    // Vuelve a leerla para enseñarla ordenada por huecos, salvo que ya haya cambios nuevos.
+    if (!dirty.value) await load()
+  } catch (e) { toast(e.message, 'error') } finally { saving.value = false }
 }
 async function remove() {
   if (!confirm(`¿Borrar la colección «${form.name}»? Las cosas siguen en el catálogo.`)) return
-  try { await api.deleteCollection(props.id); router.push('/colecciones') } catch (e) { toast(e.message, 'error') }
+  try {
+    await api.deleteCollection(props.id)
+    await leave(() => router.push('/colecciones'))
+  } catch (e) { toast(e.message, 'error') }
 }
 
 function add(item) {
-  rows.value.push({ ...item, slot: { row: cell.value?.row ?? null, col: cell.value?.col ?? null, placement: '', note: '' } })
-  dirty.value = true
+  rows.value.push({ ...item, slot: { row: cell.value?.row || null, col: cell.value?.col || null, placement: '', note: '' } })
 }
-function drop(i) { rows.value.splice(i, 1); dirty.value = true }
+function drop(i) { rows.value.splice(i, 1) }
 
-/* Arrastrar para reordenar */
+/* Reordenar: arrastrando, o con las flechas (que saltan a la siguiente que se ve, no a la que tape el filtro). */
 const dragging = ref(null)
-function onDragStart(i) { dragging.value = i }
-function onDrop(i) {
-  if (dragging.value === null || dragging.value === i) return
-  const [moved] = rows.value.splice(dragging.value, 1)
-  rows.value.splice(i, 0, moved)
-  dragging.value = null
-  dirty.value = true
+function moveTo(from, to) {
+  const [moved] = rows.value.splice(from, 1)
+  rows.value.splice(to, 0, moved)
 }
-const move = (i, d) => {
-  const j = i + d
-  if (j < 0 || j >= rows.value.length) return
-  ;[rows.value[i], rows.value[j]] = [rows.value[j], rows.value[i]]
-  dirty.value = true
+function onDragStart(e, i) {
+  dragging.value = i
+  e.dataTransfer.effectAllowed = 'move'
+  e.dataTransfer.setData('text/plain', rows.value[i].title) // Firefox no arrastra nada sin datos
+}
+function onDrop(i) {
+  if (dragging.value !== null && dragging.value !== i) moveTo(dragging.value, i)
+  dragging.value = null
+}
+function move(i, d) {
+  const next = visible.value[visible.value.findIndex((v) => v.i === i) + d]
+  if (next) moveTo(i, next.i)
 }
 
 /* Vista del mueble */
@@ -99,7 +122,6 @@ const visible = computed(() => {
 function pickCell(r, c) {
   cell.value = cell.value?.row === r && cell.value?.col === c ? null : { row: r, col: c }
 }
-const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proyección', biblioteca: 'Biblioteca' }
 </script>
 
 <template>
@@ -113,7 +135,7 @@ const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proye
       </div>
       <div class="actions">
         <button class="btn btn-danger" @click="remove"><AppIcon name="trash" :size="16" /> Borrar</button>
-        <button class="btn btn-primary" :disabled="!dirty" @click="saveItems"><AppIcon name="save" :size="16" /> {{ dirty ? 'Guardar cambios' : 'Sin cambios' }}</button>
+        <button class="btn btn-primary" :disabled="!dirty || saving" @click="save"><AppIcon name="save" :size="16" /> {{ dirty ? 'Guardar cambios' : 'Sin cambios' }}</button>
       </div>
     </header>
 
@@ -145,7 +167,7 @@ const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proye
           <p class="readout" style="margin: 0 0 8px">{{ visible.length }} {{ cell ? (cell.row ? `en el hueco ${cell.row}·${cell.col}` : 'sin hueco') : 'en total' }}</p>
           <ol class="list">
             <li v-for="{ r, i } in visible.slice(0, 400)" :key="r.id" draggable="true" :class="{ dragging: dragging === i }"
-              @dragstart="onDragStart(i)" @dragover.prevent @drop="onDrop(i)">
+              @dragstart="onDragStart($event, i)" @dragend="dragging = null" @dragover.prevent @drop.prevent="onDrop(i)">
               <span class="grip" title="Arrastra para mover">⋮⋮</span>
               <Cover :item="r" :size="28" />
               <div class="who">
@@ -153,8 +175,8 @@ const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proye
                 <small class="muted">{{ KINDS[r.kind].one }}<template v-if="r.slot.placement"> · {{ r.slot.placement }}</template></small>
               </div>
               <template v-if="hasGrid">
-                <input v-model.number="r.slot.row" class="input tiny" type="number" min="1" :max="col.rows" placeholder="fila" @input="dirty = true" />
-                <input v-model.number="r.slot.col" class="input tiny" type="number" min="1" :max="col.cols" placeholder="col" @input="dirty = true" />
+                <input v-model.number="r.slot.row" class="input tiny" type="number" min="1" :max="col.rows" placeholder="fila" :aria-label="`Fila de ${r.title}`" />
+                <input v-model.number="r.slot.col" class="input tiny" type="number" min="1" :max="col.cols" placeholder="col" :aria-label="`Columna de ${r.title}`" />
               </template>
               <span class="ops">
                 <button type="button" class="btn btn-icon btn-ghost btn-sm" aria-label="Subir" @click="move(i, -1)">↑</button>
@@ -169,7 +191,7 @@ const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proye
       </div>
 
       <aside>
-        <form class="panel panel-pad" style="display: grid; gap: 12px" @submit.prevent="saveMeta">
+        <form class="panel panel-pad" style="display: grid; gap: 12px" @submit.prevent="save">
           <h2 class="section-title">Datos</h2>
           <label class="field"><span>Nombre</span><input v-model="form.name" class="input" required /></label>
           <label class="field"><span>Slug (URL)</span><input v-model="form.slug" class="input mono" /></label>
@@ -182,7 +204,7 @@ const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proye
           <label class="field"><span>Descripción</span><textarea v-model="form.description" class="textarea" rows="3" /></label>
           <label class="field"><span>Orden entre colecciones</span><input v-model="form.position" class="input" type="number" /></label>
           <label class="check"><input v-model="form.is_public" type="checkbox" /> Visible en la web</label>
-          <button class="btn"><AppIcon name="save" :size="15" /> Guardar datos</button>
+          <button class="btn" :disabled="!dirty || saving"><AppIcon name="save" :size="15" /> Guardar cambios</button>
           <p v-if="Object.keys(col.layout || {}).length" class="hint">Esta colección guarda además la colocación detallada (pilas, cajas de pie, decoración) en <code>layout</code>, que usa la Kallax 3D.</p>
         </form>
       </aside>
@@ -294,5 +316,21 @@ const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proye
 .ops {
   display: flex;
   gap: 2px;
+}
+@media (max-width: 700px) {
+  .kallax {
+    gap: 4px;
+    padding: 6px;
+  }
+  /* El título en una línea; debajo, el hueco y los botones. */
+  .list li {
+    flex-wrap: wrap;
+  }
+  .who {
+    flex: 1 1 calc(100% - 80px);
+  }
+  .ops {
+    margin-left: auto;
+  }
 }
 </style>

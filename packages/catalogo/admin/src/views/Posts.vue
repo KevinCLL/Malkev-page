@@ -48,7 +48,7 @@ const pillClass = (s) => ({ published: 'pill-ok', scheduled: 'pill-warn' })[s] |
           <tr v-for="p in data.posts" :key="p.id">
             <td>
               <RouterLink :to="`/bitacora/${p.id}`" class="row-title">{{ p.title }}</RouterLink>
-              <div class="muted" style="font-size: 12px">{{ p.path }}<template v-if="p.tags.length"> · {{ p.tags.map((t) => t.name).join(', ') }}</template></div>
+              <div class="muted" style="font-size: 12px">/bitacora/{{ p.slug }}<template v-if="p.tags.length"> · {{ p.tags.map((t) => t.name).join(', ') }}</template></div>
             </td>
             <td><span class="pill" :class="pillClass(p.status)">{{ POST_STATUSES[p.status] }}</span></td>
             <td class="muted" style="white-space: nowrap">{{ fmtDate(p.published_at) }}</td>

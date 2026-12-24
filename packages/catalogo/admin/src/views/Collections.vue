@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, COLLECTION_KINDS, fmtDate } from '../api.js'
+import { api, COLLECTION_KINDS, ROOMS, fmtDate } from '../api.js'
 import { toast } from '../toast.js'
 import AppIcon from '../components/AppIcon.vue'
 
@@ -19,7 +19,6 @@ async function create() {
     router.push(`/colecciones/${c.id}`)
   } catch (e) { toast(e.message, 'error') }
 }
-const ROOMS = { 'sala-recreativa': 'Sala recreativa', proyeccion: 'Sala de proyección', biblioteca: 'Biblioteca' }
 </script>
 
 <template>

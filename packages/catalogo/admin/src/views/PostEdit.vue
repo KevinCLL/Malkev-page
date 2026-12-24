@@ -2,9 +2,11 @@
 // Editor de entradas: TipTap sin interfaz prestada (la barra es nuestra), imágenes arrastrando o
 // pegando, borradores, programar la publicación y enlazar cosas del catálogo.
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { api, POST_STATUSES, KINDS, fmtDate } from '../api.js'
 import { toast } from '../toast.js'
+import { warnUnsaved } from '../unsaved.js'
+import { replaceInPlace } from '../view.js'
 import RichEditor from '../components/RichEditor.vue'
 import TagInput from '../components/TagInput.vue'
 import ItemPicker from '../components/ItemPicker.vue'
@@ -22,8 +24,14 @@ const contentJson = ref(null)
 const items = ref([])
 const post = ref(null)
 const saving = ref(false)
-const dirty = ref(false)
 let loaded = false
+
+// Cada cambio suma uno; hay algo sin guardar mientras no coincida con lo que había al guardar por última vez.
+const edits = ref(0)
+const savedEdits = ref(0)
+const dirty = computed(() => edits.value !== savedEdits.value)
+const markDirty = () => { if (loaded) edits.value++ }
+const leave = warnUnsaved(() => dirty.value)
 
 // <input type="datetime-local"> trabaja en hora local sin zona.
 const toLocal = (d) => {
@@ -32,49 +40,70 @@ const toLocal = (d) => {
   return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
-function fill(p) {
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+// Pasa al formulario lo que hay en el servidor. Al guardar, `sent` es lo que se mandó: lo que se haya cambiado
+// mientras tanto no se pisa y sigue sin guardar.
+function fill(p, sent = null) {
   post.value = p
-  Object.assign(form, {
+  const fresh = {
     title: p.title, slug: p.slug, description: p.description, content_html: p.content_html, cover_url: p.cover_url || '',
     category: p.category, status: p.status, published_at: toLocal(p.published_at), allow_comments: p.allow_comments,
     tags: p.tags.map((t) => t.name), aliases: p.aliases || [],
-  })
-  items.value = p.items
-  setTimeout(() => { dirty.value = false; loaded = true }, 0)
+  }
+  for (const [key, value] of Object.entries(fresh)) if (!sent || same(form[key], sent.form[key])) form[key] = value
+  if (!sent || same(items.value, sent.items)) items.value = p.items
 }
 
 onMounted(async () => {
   if (isNew.value) { loaded = true; return }
-  try { fill(await api.post(props.id)) } catch (e) { toast(e.message, 'error') }
+  try {
+    fill(await api.post(props.id))
+    setTimeout(() => { loaded = true }, 0)
+  } catch (e) { toast(e.message, 'error') }
 })
 
-const markDirty = () => { if (loaded) dirty.value = true }
+const inFuture = () => !!form.published_at && new Date(form.published_at) > new Date()
 
-async function save(status) {
-  if (status) form.status = status
+function outcome(now, before) {
+  if (now.status === 'scheduled') return `Programada: sale sola el ${fmtDate(now.published_at, true)}.`
+  if (now.status === 'published') return before === 'published' ? 'Cambios guardados: ya se ven en la web.' : 'Publicada: ya se ve en la web.'
+  if (before === 'published') return 'Guardada como borrador: ya no se ve en la web.'
+  return before === 'scheduled' ? 'Guardada como borrador: ya no saldrá sola.' : 'Borrador guardado.'
+}
+
+async function save(status = form.status) {
+  if (saving.value) return // dos Ctrl+S seguidos en una entrada nueva crearían dos
   saving.value = true
+  const upTo = edits.value
+  const sent = JSON.parse(JSON.stringify({ form, items: items.value }))
+  const before = post.value?.status
   try {
     const body = {
-      ...form,
+      ...sent.form,
+      status,
       published_at: form.published_at ? new Date(form.published_at).toISOString() : null,
       content_json: contentJson.value,
       item_ids: items.value.map((i) => i.id),
     }
-    if (isNew.value) {
-      const created = await api.createPost(body)
-      dirty.value = false
-      toast(created.status === 'published' ? 'Publicada.' : 'Borrador guardado.')
-      router.replace(`/bitacora/${created.id}`)
-    } else {
-      fill(await api.updatePost(props.id, body))
-      toast(form.status === 'published' ? 'Guardada y publicada.' : form.status === 'scheduled' ? 'Programada.' : 'Borrador guardado.')
-    }
+    const saved = isNew.value ? await api.createPost(body) : await api.updatePost(props.id, body)
+    fill(saved, sent)
+    savedEdits.value = upTo
+    toast(outcome(saved, before))
+    if (isNew.value) await leave(() => replaceInPlace(router, `/bitacora/${saved.id}`))
   } catch (e) { toast(e.message, 'error') } finally { saving.value = false }
+}
+function publishNow() {
+  form.published_at = ''
+  return save('published')
 }
 
 async function remove() {
   if (!confirm(`¿Borrar «${form.title}» con sus comentarios? No se puede deshacer.`)) return
-  try { await api.deletePost(props.id); dirty.value = false; router.push('/bitacora') } catch (e) { toast(e.message, 'error') }
+  try {
+    await api.deletePost(props.id)
+    await leave(() => router.push('/bitacora'))
+  } catch (e) { toast(e.message, 'error') }
 }
 
 async function uploadCover(e) {
@@ -84,12 +113,10 @@ async function uploadCover(e) {
   e.target.value = ''
 }
 
-// Ctrl+S guarda; avisar antes de salir con cambios sin guardar.
-const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save() } }
-const onUnload = (e) => { if (dirty.value) { e.preventDefault(); e.returnValue = '' } }
-onMounted(() => { addEventListener('keydown', onKey); addEventListener('beforeunload', onUnload) })
-onBeforeUnmount(() => { removeEventListener('keydown', onKey); removeEventListener('beforeunload', onUnload) })
-onBeforeRouteLeave(() => !dirty.value || confirm('Hay cambios sin guardar. ¿Salir igualmente?'))
+// Ctrl+S guarda.
+const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save() } }
+onMounted(() => addEventListener('keydown', onKey))
+onBeforeUnmount(() => removeEventListener('keydown', onKey))
 
 const aliasText = computed({
   get: () => form.aliases.join('\n'),
@@ -104,14 +131,23 @@ const aliasText = computed({
       <div>
         <p class="eyebrow">{{ isNew ? 'Nueva entrada' : POST_STATUSES[post?.status] }}<template v-if="dirty"> · sin guardar</template></p>
         <h1 class="page-title">{{ form.title || 'Sin título' }}</h1>
-        <p v-if="post" class="readout">{{ post.path ? `${post.path} · ` : '' }}editada {{ fmtDate(post.updated_at, true) }}</p>
+        <p v-if="post" class="readout">
+          <template v-if="post.status === 'published'"><a :href="`/bitacora/${post.slug}`" target="_blank">ver en la web</a> · </template>editada {{ fmtDate(post.updated_at, true) }}
+        </p>
       </div>
       <div class="actions">
         <button v-if="!isNew" class="btn btn-danger" @click="remove"><AppIcon name="trash" :size="16" /></button>
-        <button class="btn" :disabled="saving" @click="save('draft')"><AppIcon name="save" :size="16" /> Guardar borrador</button>
-        <button class="btn btn-primary" :disabled="saving" @click="save(form.published_at && new Date(form.published_at) > new Date() ? 'scheduled' : 'published')">
-          <AppIcon name="sparkle" :size="16" /> {{ form.published_at && new Date(form.published_at) > new Date() ? 'Programar' : 'Publicar' }}
-        </button>
+        <template v-if="isNew || post?.status === 'draft'">
+          <button class="btn" :disabled="saving" @click="save('draft')"><AppIcon name="save" :size="16" /> Guardar borrador</button>
+          <button class="btn btn-primary" :disabled="saving" @click="save(inFuture() ? 'scheduled' : 'published')">
+            <AppIcon name="sparkle" :size="16" /> {{ inFuture() ? 'Programar' : 'Publicar' }}
+          </button>
+        </template>
+        <!-- Ya publicada o programada: guardar no cambia si se ve o no. Para retirarla está «Estado». -->
+        <template v-else-if="post">
+          <button v-if="post.status === 'scheduled'" class="btn" :disabled="saving" @click="publishNow"><AppIcon name="sparkle" :size="16" /> Publicar ya</button>
+          <button class="btn btn-primary" :disabled="saving" @click="save()"><AppIcon name="save" :size="16" /> Guardar cambios</button>
+        </template>
       </div>
     </header>
 
@@ -132,7 +168,7 @@ const aliasText = computed({
             <select v-model="form.status" class="select" @change="markDirty"><option v-for="(l, k) in POST_STATUSES" :key="k" :value="k">{{ l }}</option></select>
           </label>
           <label class="field"><span>Fecha y hora</span><input v-model="form.published_at" class="input" type="datetime-local" @input="markDirty" /></label>
-          <p class="hint">Con fecha futura, «Publicar» la deja programada y sale sola a esa hora.</p>
+          <p class="hint">Con fecha futura queda programada y sale sola a esa hora. Para retirarla de la web, vuelve a ponerla en borrador.</p>
           <label class="check"><input v-model="form.allow_comments" type="checkbox" @change="markDirty" /> Admitir comentarios</label>
         </section>
 

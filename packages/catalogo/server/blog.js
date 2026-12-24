@@ -11,7 +11,10 @@ export const COMMENT_STATUSES = ['pending', 'visible', 'hidden', 'spam']
 const TAGS = `COALESCE((SELECT json_agg(json_build_object('slug', t.slug, 'name', t.name) ORDER BY t.name)
   FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.post_id = p.id), '[]'::json)`
 const COMMENTS = `(SELECT count(*)::int FROM comments c WHERE c.post_id = p.id AND c.status = 'visible')`
-const SUMMARY = `p.id, p.slug, p.title, p.description, p.cover_url, p.category, p.status, p.published_at, p.updated_at,
+// Lo que manda es la fecha, igual que en public_posts: una programada a la que ya le llegó la hora está publicada,
+// y una con fecha futura todavía no ha salido.
+const STATUS = `(CASE WHEN p.status = 'draft' THEN 'draft' WHEN p.published_at > now() THEN 'scheduled' ELSE 'published' END)::post_status`
+const SUMMARY = `p.id, p.slug, p.title, p.description, p.cover_url, p.category, ${STATUS} AS status, p.published_at, p.updated_at,
   p.word_count, GREATEST(1, ceil(p.word_count / 200.0))::int AS reading_minutes, ${TAGS} AS tags, ${COMMENTS} AS comment_count`
 // Ruta pública: la de Jekyll si la tiene; si no, /blog/AAAA/MM/DD/slug/ con la fecha de Madrid.
 const PATH = `COALESCE(p.legacy_path, '/blog/' || to_char(p.published_at AT TIME ZONE 'Europe/Madrid', 'YYYY/MM/DD') || '/' || p.slug || '/')`
@@ -23,7 +26,7 @@ export async function listPosts(f = {}, { admin = false } = {}) {
   const p = (v) => { params.push(v); return `$${params.length}` }
   if (admin && f.status) {
     if (!POST_STATUSES.includes(f.status)) throw httpError(400, 'Estado no válido.')
-    where.push(`p.status = ${p(f.status)}::post_status`)
+    where.push(`${STATUS} = ${p(f.status)}::post_status`)
   }
   if (f.tag) where.push(`EXISTS (SELECT 1 FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE pt.post_id = p.id AND t.slug = ${p(f.tag)})`)
   if (f.category) where.push(`p.category = ${p(f.category)}`)
@@ -109,13 +112,11 @@ export async function savePost(id, body) {
     if ('aliases' in body) data.aliases = (body.aliases || []).map(String).filter(Boolean)
     const status = body.status ?? cur?.status ?? 'draft'
     if (!POST_STATUSES.includes(status)) throw httpError(400, 'Estado no válido.')
-    data.status = status
     let publishedAt = 'published_at' in body ? (body.published_at ? new Date(body.published_at) : null) : cur?.published_at ?? null
     if (publishedAt && Number.isNaN(publishedAt.getTime())) throw httpError(400, 'Fecha de publicación no válida.')
     if (status === 'published' && !publishedAt) publishedAt = new Date()
     if (status === 'scheduled' && !publishedAt) throw httpError(400, 'Para programarla hace falta fecha y hora.')
-    // Programada para una hora que ya pasó = publicada (si no, el panel la enseñaría "programada" para siempre).
-    if (status === 'scheduled' && publishedAt <= new Date()) data.status = 'published'
+    data.status = status === 'draft' ? 'draft' : publishedAt > new Date() ? 'scheduled' : 'published'
     data.published_at = publishedAt
     if (body.slug || !cur) {
       const base = slugify(body.slug || data.title, 120)
@@ -126,6 +127,12 @@ export async function savePost(id, body) {
         slug = `${base}-${i}`
       }
       data.slug = slug
+    }
+    // Si ya estaba en la web y cambia de dirección, la vieja redirige a la nueva.
+    if (cur && data.slug && data.slug !== cur.slug && cur.status !== 'draft') {
+      const own = `/bitacora/${data.slug}/`
+      const old = `/bitacora/${cur.slug}/`
+      data.aliases = [...(data.aliases ?? cur.aliases).filter((a) => a !== own && a !== old), old]
     }
     const keys = Object.keys(data)
     const vals = keys.map((k) => data[k])
@@ -317,7 +324,7 @@ export async function blogStats({ admin = false } = {}) {
   return one(
     `SELECT (SELECT count(*)::int FROM public_posts) AS published,
             ${admin ? `(SELECT count(*)::int FROM posts WHERE status = 'draft') AS drafts,
-            (SELECT count(*)::int FROM posts WHERE status = 'scheduled' AND published_at > now()) AS scheduled,
+            (SELECT count(*)::int FROM posts WHERE status <> 'draft' AND published_at > now()) AS scheduled,
             (SELECT count(*)::int FROM comments WHERE status = 'pending') AS pending_comments,` : ''}
             (SELECT count(*)::int FROM comments c JOIN public_posts p ON p.id = c.post_id WHERE c.status = 'visible') AS comments`)
 }

@@ -125,6 +125,56 @@ test('bitácora: borrador, publicación, URL antigua y comentarios moderados', {
   assert.equal(list.data.comments[0].email, undefined, 'el correo nunca sale')
 })
 
+test('quitar una nota devuelve la anterior sin apuntarla otra vez', { skip }, async () => {
+  const { data: { id } } = await call('POST', '/admin/items', { kind: 'film', title: 'Arrival' })
+  await call('POST', `/admin/items/${id}/ratings`, { score: 7, review: 'Primera vez' })
+  // La primera nota es de hace un año: al volver tiene que conservar su fecha.
+  await pool.query("UPDATE item_ratings SET rated_at = now() - interval '1 year' WHERE item_id = $1", [id])
+  const second = await call('POST', `/admin/items/${id}/ratings`, { score: 9, review: 'Repetida' })
+  const [last, first] = second.data.ratings
+  assert.equal(second.data.rating, 9)
+
+  const back = (await call('DELETE', `/admin/items/${id}/ratings/${last.id}`)).data
+  assert.equal(back.rating, 7)
+  assert.deepEqual(back.ratings, [first], 'el historial se queda solo con la primera, con su fecha y su reseña')
+
+  const none = (await call('DELETE', `/admin/items/${id}/ratings/${first.id}`)).data
+  assert.equal(none.rating, null)
+  assert.deepEqual(none.ratings, [])
+})
+
+test('publicar con fecha futura es programar, y una programada a la que le llega la hora está publicada', { skip }, async () => {
+  const mañana = new Date(Date.now() + 86400000).toISOString()
+  const { data: post } = await call('POST', '/admin/posts', { title: 'Mañana sale', content_html: '<p>x</p>', status: 'published', published_at: mañana })
+  assert.equal(post.status, 'scheduled')
+  assert.equal((await call('GET', '/posts/manana-sale')).status, 404)
+  const ids = async (status) => (await call('GET', `/admin/posts?status=${status}&limit=100`)).data.posts.map((p) => p.id)
+  assert.ok((await ids('scheduled')).includes(post.id))
+  assert.ok(!(await ids('published')).includes(post.id))
+
+  await pool.query("UPDATE posts SET published_at = now() - interval '1 minute' WHERE id = $1", [post.id])
+  assert.equal((await call('GET', `/admin/posts/${post.id}`)).data.status, 'published', 'llegó su hora')
+  assert.ok((await ids('published')).includes(post.id))
+  assert.ok(!(await ids('scheduled')).includes(post.id))
+  assert.equal((await call('GET', '/posts/manana-sale')).status, 200)
+})
+
+test('al cambiar el slug de una entrada publicada, la dirección vieja lleva a la nueva', { skip }, async () => {
+  const { data: post } = await call('POST', '/admin/posts', { title: 'Rumbo viejo', content_html: '<p>x</p>', status: 'published' })
+  const resolver = (path) => call('GET', `/posts/resolve?path=${encodeURIComponent(path)}`)
+  const uno = (await call('PATCH', `/admin/posts/${post.id}`, { slug: 'rumbo-nuevo' })).data
+  assert.deepEqual(uno.aliases, ['/bitacora/rumbo-viejo/'])
+  assert.equal((await resolver('/bitacora/rumbo-viejo')).data.slug, 'rumbo-nuevo')
+
+  // Si vuelve a llamarse como antes, no se redirige a sí misma.
+  const dos = (await call('PATCH', `/admin/posts/${post.id}`, { slug: 'rumbo-viejo' })).data
+  assert.deepEqual(dos.aliases, ['/bitacora/rumbo-nuevo/'])
+
+  // Un borrador no ha tenido dirección en la web: no deja rastro.
+  const { data: borrador } = await call('POST', '/admin/posts', { title: 'Sin salir' })
+  assert.deepEqual((await call('PATCH', `/admin/posts/${borrador.id}`, { slug: 'aun-sin-salir' })).data.aliases, [])
+})
+
 test('cambios en bloque, comodines de búsqueda y programadas pasadas', { skip }, async () => {
   const a = await call('POST', '/admin/items', { kind: 'boardgame', title: 'Azul' })
   const b = await call('POST', '/admin/items', { kind: 'boardgame', title: '100% Orange Juice' })

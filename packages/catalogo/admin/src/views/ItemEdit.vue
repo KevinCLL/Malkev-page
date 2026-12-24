@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, KINDS, STATUSES, STATUS_FOR, fmtDate } from '../api.js'
 import { toast } from '../toast.js'
 import { reviewOf, reviewedMark } from '../review.js'
+import { warnUnsaved } from '../unsaved.js'
 import Cover from '../components/Cover.vue'
 import TagInput from '../components/TagInput.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -39,7 +40,16 @@ function fill(it) {
   extJson.value = JSON.stringify(it.external_ids, null, 2)
   metaJson.value = JSON.stringify(it.meta, null, 2)
   if (!lq.value && reviewOf(it)) lq.value = it.title
+  saved.value = snapshot()
 }
+// Las notas y las colecciones se guardan al momento: ponen al día la ficha sin tocar lo que haya a medio escribir.
+const refresh = (it) => { item.value = it }
+
+/* ---------- Cambios sin guardar ---------- */
+const snapshot = () => JSON.stringify([form, extJson.value, metaJson.value])
+const saved = ref(snapshot())
+const dirty = computed(() => snapshot() !== saved.value)
+const leave = warnUnsaved(() => dirty.value || review.value.trim() !== '')
 
 onMounted(async () => {
   try {
@@ -57,15 +67,20 @@ function parseJson(text, name) {
 }
 
 async function save(done = 'Guardado.') {
+  if (saving.value) return
   saving.value = true
+  const sent = snapshot()
   try {
     const body = { ...form, external_ids: parseJson(extJson.value, 'Identificadores'), meta: parseJson(metaJson.value, 'Datos extra') }
     if (isNew.value) {
       const created = await api.createItem({ ...body, rating: pendingRating.value === '' ? null : Number(pendingRating.value) })
       toast('Añadido al catálogo.')
-      router.replace(`/catalogo/${created.id}`)
+      await leave(() => router.replace(`/catalogo/${created.id}`))
     } else {
-      fill(await api.updateItem(props.id, body))
+      const it = await api.updateItem(props.id, body)
+      // Si se ha seguido escribiendo mientras se guardaba, eso no se pisa: queda pendiente.
+      if (snapshot() === sent) fill(it)
+      else { refresh(it); saved.value = sent }
       toast(done)
     }
   } catch (e) { toast(e.message, 'error') } finally { saving.value = false }
@@ -73,7 +88,11 @@ async function save(done = 'Guardado.') {
 
 async function remove() {
   if (!confirm(`¿Borrar «${form.title}» del catálogo? También sale de todas las colecciones.`)) return
-  try { await api.deleteItem(props.id); toast('Borrado.'); router.push('/catalogo') } catch (e) { toast(e.message, 'error') }
+  try {
+    await api.deleteItem(props.id)
+    toast('Borrado.')
+    await leave(() => router.push('/catalogo'))
+  } catch (e) { toast(e.message, 'error') }
 }
 
 /* ---------- Por revisar (lo que dejó el importador) ---------- */
@@ -121,16 +140,19 @@ const lookupSource = computed(() => ({
 const pendingRating = ref('')
 const score = ref(7)
 const review = ref('')
+const rating = ref(false)
 async function rate() {
+  if (rating.value) return
+  rating.value = true
   try {
-    fill(await api.rate(props.id, Number(score.value), review.value))
+    refresh(await api.rate(props.id, Number(score.value), review.value))
     review.value = ''
     toast('Nota apuntada.')
-  } catch (e) { toast(e.message, 'error') }
+  } catch (e) { toast(e.message, 'error') } finally { rating.value = false }
 }
 async function dropRating(r) {
   if (!confirm('¿Quitar esta nota del historial?')) return
-  try { fill(await api.deleteRating(props.id, r.id)) } catch (e) { toast(e.message, 'error') }
+  try { refresh(await api.deleteRating(props.id, r.id)) } catch (e) { toast(e.message, 'error') }
 }
 
 /* ---------- Colecciones ---------- */
@@ -138,14 +160,14 @@ async function addToCollection() {
   if (!addTo.value) return
   try {
     await api.placeItem(addTo.value, { item_id: Number(props.id) })
-    fill(await api.item(props.id))
+    refresh(await api.item(props.id))
     addTo.value = ''
     toast('Colocado.')
   } catch (e) { toast(e.message, 'error') }
 }
 async function removeFrom(c) {
   const col = allCollections.value.find((x) => x.slug === c.slug)
-  try { await api.unplaceItem(col.id, props.id); fill(await api.item(props.id)) } catch (e) { toast(e.message, 'error') }
+  try { await api.unplaceItem(col.id, props.id); refresh(await api.item(props.id)) } catch (e) { toast(e.message, 'error') }
 }
 const statusOptions = computed(() => {
   const preferred = STATUS_FOR[form.kind] || Object.keys(STATUSES)
@@ -161,7 +183,7 @@ const publicUrl = computed(() => item.value && `/api/v1/items/${item.value.kind}
       <div>
         <p class="eyebrow">{{ KINDS[form.kind]?.one }}</p>
         <h1 class="page-title">{{ isNew ? 'Añadir al catálogo' : form.title || 'Sin título' }}</h1>
-        <p v-if="item" class="readout">Actualizado {{ fmtDate(item.updated_at, true) }} · <a :href="publicUrl" target="_blank">ver en la API</a></p>
+        <p v-if="item" class="readout">Actualizado {{ fmtDate(item.updated_at, true) }} · <a :href="publicUrl" target="_blank">ver en la API</a><template v-if="dirty"> · sin guardar</template></p>
       </div>
       <div class="actions">
         <button v-if="!isNew" type="button" class="btn btn-danger" @click="remove"><AppIcon name="trash" :size="16" /> Borrar</button>
@@ -277,7 +299,7 @@ const publicUrl = computed(() => item.value && `/api/v1/items/${item.value.kind}
               <span class="mono">{{ score }}</span>
             </div>
             <textarea v-model="review" class="textarea" rows="2" placeholder="Reseña corta (opcional)" />
-            <button type="button" class="btn btn-sm" @click="rate"><AppIcon name="star" :size="14" /> Apuntar nota</button>
+            <button type="button" class="btn btn-sm" :disabled="rating" @click="rate"><AppIcon name="star" :size="14" /> Apuntar nota</button>
             <ul v-if="item?.ratings.length" class="history">
               <li v-for="r in item.ratings" :key="r.id">
                 <span class="mono">{{ r.score }}</span>

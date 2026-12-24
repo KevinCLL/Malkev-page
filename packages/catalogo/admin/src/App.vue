@@ -3,10 +3,12 @@ import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, session, pendingComments, plural, isAppCode } from './api.js'
 import { toasts, toast } from './toast.js'
+import { useViewKey } from './view.js'
 import AppIcon from './components/AppIcon.vue'
 import StarField from './components/StarField.vue'
 
 const route = useRoute()
+const viewKey = useViewKey()
 const menuOpen = ref(false)
 
 const links = [
@@ -185,7 +187,7 @@ async function logout() {
       </div>
     </aside>
     <section class="main">
-      <RouterView :key="route.path" />
+      <RouterView :key="viewKey" />
     </section>
   </div>
 

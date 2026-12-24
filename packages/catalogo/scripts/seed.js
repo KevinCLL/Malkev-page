@@ -237,7 +237,7 @@ async function seedKallax(client, slugFor) {
     const { layout, placed } = await placeFurniture(client, f, slugFor)
     const col = (await client.query(
       `INSERT INTO collections (slug, name, kind, room, rows, cols, layout, position, description)
-       VALUES ($1, $2, 'kallax', 'sala-recreativa', $3, $4, $5, $6, $7)
+       VALUES ($1, $2, 'kallax', 'sala-de-juegos', $3, $4, $5, $6, $7)
        ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, rows = EXCLUDED.rows, cols = EXCLUDED.cols, layout = EXCLUDED.layout
        RETURNING id`,
       [slug, f.name, f.rows, f.cols, layout, i, 'Leída de las fotos del 8 de octubre de 2026, cubo a cubo.'],
