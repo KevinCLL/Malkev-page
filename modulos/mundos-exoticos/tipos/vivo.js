@@ -54,8 +54,8 @@ export default {
     const VA = rng.weighted(VARIANTES.map(x => [x, x.peso]));
     let P = rng.weighted(PALETAS.map(x => [x, x.peso]));
     const t0 = base.temperatura;
-    if (t0 != null && t0 < -25 && rng.chance(0.6)) P = PALETAS.find(p => p.id === rng.pick(['cielo', 'indigo', 'lavanda']));
-    if (t0 != null && t0 > 45 && rng.chance(0.6)) P = PALETAS.find(p => p.id === rng.pick(['mandarina', 'coral', 'crema']));
+    if (t0 != null && t0 < -25 && rng.chance(0.6)) { const id = rng.pick(['cielo', 'indigo', 'lavanda']); P = PALETAS.find(p => p.id === id); } // la tirada va fuera: dentro del find saldría otra por paleta
+    if (t0 != null && t0 > 45 && rng.chance(0.6)) { const id = rng.pick(['mandarina', 'coral', 'crema']); P = PALETAS.find(p => p.id === id); } // la tirada va fuera: dentro del find saldría otra por paleta
     const irisId = rng.pick(P.iris);
     const ap = rng.weighted({
       ciclope: [['terciopelo', 26], ['cilios', 24], ['ajolote', 18], ['antenas', 16], ['flequillo', 16]],

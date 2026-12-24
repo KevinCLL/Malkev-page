@@ -40,6 +40,22 @@ try {
     (dist[T] ??= new Set()).add(m.lore.slice(0, 400));
   }
   const ms = (performance.now() - t0) / (2 * n);
+  // Con opciones: cada tipo a todas las temperaturas que le puede pedir un sistema estelar, con lunas, marea y civilización impuestas
+  const TEMP = [-260, -190, -120, -70, -40, -26, -15, 0, 12, 25, 38, 46, 60, 95, 160, 320, 650, 1400, 3000], porTipo = Math.max(6, Math.ceil(n / 8));
+  let conOpciones = 0;
+  for (const tipo of Object.keys(EXOTIC_TYPES)) for (let i = 0; i < porTipo; i++) for (const [j, temperatura] of TEMP.entries()) {
+    const k = i * TEMP.length + j, opts = { tipo, temperatura, ...(k % 3 === 0 && { lunas: k % 13 }), ...(k % 4 === 1 && { acopladoMarea: k % 8 === 1 }), ...(k % 5 === 2 && { civilizacion: k % 2 ? k % 6 : { nivel: k % 6 } }) };
+    const pista = `${tipo} con ${JSON.stringify({ ...opts, tipo: undefined })}`; let a;
+    try { a = planetSpec('t' + i.toString(36), opts); } catch (e) { fallos.add(`${tipo} a ${temperatura} °C (semilla t${i.toString(36)}): ${e.message}`); continue; }
+    conOpciones++;
+    const m = a.meta;
+    if (JSON.stringify(a) !== JSON.stringify(planetSpec('t' + i.toString(36), opts))) fallos.add(`${pista}: no determinista`);
+    if (m.temperatura !== temperatura) fallos.add(`${pista}: sale con ${m.temperatura} °C`);
+    if (opts.lunas != null && m.lunas.length !== opts.lunas) fallos.add(`${pista}: sale con ${m.lunas.length} lunas`);
+    for (const [q, v] of Object.entries(m)) if (typeof v === 'number' && !Number.isFinite(v)) fallos.add(`${pista}: meta.${q} no es finito`);
+    if (/undefined|NaN|\[object|\{\w+\}/.test(m.lore + JSON.stringify(m.extras) + m.atmosfera)) fallos.add(`${pista}: texto con hueco sin rellenar`);
+    const roto = JSON.stringify(a.visual, (q, v) => typeof v === 'number' && !Number.isFinite(v) ? '¡roto!' : v)?.includes('¡roto!'); if (roto) fallos.add(`${pista}: visual con un número roto`);
+  }
   if (ms > 1.5) avisos.add(`spec() lento: ${ms.toFixed(2)} ms`);
   // Textos: se mira directamente lo que devuelve cada tipo
   const lista = (await import(pathToFileURL(solo.length ? path.join(tmp, 'tipos/index.mjs') : path.join(ROOT, 'tipos/index.js')))).TIPOS;
@@ -62,7 +78,7 @@ try {
     const nv = Object.keys(variantes[T.id] || {}).length;
     if (cuenta[T.id] > 30 && nv < 2) avisos.add(`${T.id}: solo ${nv} variante(s)`);
   }
-  console.log(`specs: ${n} · ${ms.toFixed(3)} ms/spec`);
+  console.log(`specs: ${n} · ${ms.toFixed(3)} ms/spec · ${conOpciones} más con temperatura, lunas, marea y civilización impuestas`);
   if (!solo.length) console.log('reparto:', Object.entries(cuenta).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(', '));
   for (const t of solo) console.log(`variantes de ${t}:`, Object.entries(variantes[t] || {}).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(' · '));
   console.log('ejemplos de nombres:', Array.from({ length: 12 }, (_, i) => planetSpec('n' + i, solo.length ? { tipo: solo[0] } : {}).meta.nombre).join(' · '));
