@@ -172,6 +172,8 @@ export function crearVisibilidad({ M }) {
     /** Enciende la nave entera hasta que se llame a reanudar() tantas veces como a pausar(). */
     pausar() { pausada++; paso(0); },
     reanudar() { pausada = Math.max(0, pausada - 1); paso(0); },
+    /** Decide ya qué se ve desde donde está el jugador, sin esperar al siguiente fotograma. */
+    colocar() { paso(0); },
     /** Un módulo ha cambiado muchas piezas de golpe y no quiere esperar al repaso de cada 2 s. */
     actualizar() { repartir(); paso(0); },
     resumen() { const o = {}; for (const e of raices.values()) { const k = e.sala || (e.movil ? 'móviles' : 'siempre'); (o[k] ||= { raices: 0, mallas: 0 }); o[k].raices++; o[k].mallas += e.mallas?.length || 0; } return o; },

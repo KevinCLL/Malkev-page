@@ -1,9 +1,9 @@
 // audio.js · efectos de sonido procedurales de los fenómenos (Web Audio, sin ficheros)
 // crearAudio({ context, destino, volumen }) — en la nave unificada pasa M.audio.context() y M.audio.bus('efectos').
 // Sonidos puntuales: impacto, roce, rayo, descarga, pulso, rugido, llamarada, alarma, baliza, crujido, cometa.
-// Sonidos sostenidos (se mantienen mientras se llamen; nivel 0 los apaga): viento, zumbido, geiger, plasma.
+// Sonidos sostenidos (se mantienen mientras se llamen en cada fotograma; nivel 0 los apaga): viento, zumbido, geiger, plasma, hielo.
 
-const SOSTENIDOS = new Set(['viento', 'zumbido', 'geiger', 'plasma']);
+export const SOSTENIDOS = new Set(['viento', 'zumbido', 'geiger', 'plasma', 'hielo']);
 
 export function crearAudio(o = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -32,6 +32,12 @@ export function crearAudio(o = {}) {
   function osc(tipo, f, t0, dur, dest) { const x = ac.createOscillator(); x.type = tipo; x.frequency.setValueAtTime(f, t0); x.connect(dest); x.start(t0); x.stop(t0 + dur + 0.05); return x; }
   function filtro(tipo, f, q = 1, dest) { const x = ac.createBiquadFilter(); x.type = tipo; x.frequency.value = f; x.Q.value = q; x.connect(dest); return x; }
   function gan(dest, v = 0) { const g = ac.createGain(); g.gain.value = v; g.connect(dest); return g; }
+
+  /** Un cristal de hielo: parcial agudo con su quinta desafinada y caída larga. */
+  function cristal(t, pico, base = 2600) {
+    const f = base * Math.pow(2, Math.floor(Math.random() * 6) / 6 + (Math.random() - 0.5) * 0.02), d = 0.35 + Math.random() * 0.7, g = gan(panner(Math.random() * 1.8 - 0.9));
+    env(g, t, 0.002, pico, d); osc('sine', f, t, d, g); const g2 = gan(g, 0.35); osc('sine', f * 1.513, t, d * 0.6, g2);
+  }
 
   let ultimoImpacto = 0, impactosSeg = 0;
   const PUNTUALES = {
@@ -100,23 +106,23 @@ export function crearAudio(o = {}) {
       notas.forEach((f, k) => { const g = gan(master); env(g, t + k * paso, 0.012, nivel === 'peligro' ? 0.09 : 0.07, 0.28); osc('triangle', f, t + k * paso, 0.4, g); const g2 = gan(master); env(g2, t + k * paso, 0.012, 0.025, 0.4); osc('sine', f * 2, t + k * paso, 0.5, g2); });
     },
     baliza() {
-      const t = T(); [0, 0.38].forEach((d, k) => { const g = gan(master); env(g, t + d, 0.004, 0.08 / (k + 1), 0.9); osc('sine', 1318.5, t + d, 1.0, g); });
+      const t = T(); [0, 0.38].forEach((d, k) => { const g = gan(master); env(g, t + d, 0.004, 0.12 / (k + 1), 0.9); osc('sine', 1318.5, t + d, 1.0, g); });
     },
     crujido({ intensidad = 0.5, pan = 0 }) {
       const t = T(), I = Math.min(1, intensidad), d = 0.8 + Math.random() * 0.9; const out = panner(pan);
-      const g = gan(out); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * I, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      const g = gan(out); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * I, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
       const f = filtro('bandpass', 700, 9, g); const o = osc('sawtooth', 48 + Math.random() * 20, t, d, f);
       for (let k = 0; k < 6; k++) o.frequency.linearRampToValueAtTime(40 + Math.random() * 45, t + (k + 1) * d / 6);
       f.frequency.linearRampToValueAtTime(400 + Math.random() * 900, t + d);
     },
-    cometa({ intensidad = 0.5 }) {
+    cometa({ intensidad = 0.5 }) {   // racimo de cristales que cae en cascada
       const t = T(), I = Math.min(1, intensidad);
-      for (let k = 0; k < 14; k++) { const tk = t + Math.random() * 1.6; const g = gan(panner(Math.random() * 2 - 1)); env(g, tk, 0.002, 0.03 * I, 0.5 + Math.random() * 0.6); osc('sine', 2200 + Math.random() * 3200, tk, 1.2, g); }
-      PUNTUALES.roce({ intensidad: I * 0.8, pan: 0.4 });
+      for (let k = 0; k < 14; k++) cristal(t + Math.pow(Math.random(), 0.7) * 1.6, 0.04 * I, 3000 - k * 90);
     },
   };
 
   /* --- voces sostenidas */
+  const VOLUMEN = { geiger: 1, zumbido: 0.24, plasma: 0.32, viento: 0.55, hielo: 0.3 };
   const voces = new Map(); // clave → { nombre, g, nodos, nivel, objetivo, visto, extra }
   function crearVoz(nombre) {
     const g = gan(master, 0); const v = { nombre, g, nodos: [], nivel: 0, objetivo: 0, visto: T(), tGeiger: 0 };
@@ -127,11 +133,11 @@ export function crearAudio(o = {}) {
       const lfo = ac.createOscillator(); lfo.frequency.value = 0.07; const lg = ac.createGain(); lg.gain.value = 260; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
       v.nodos.push(s, s2, lfo); v.filtro = f;
     } else if (nombre === 'zumbido') {
-      const f = filtro('lowpass', 600, 2, g);
+      const gt = gan(g, 1), f = filtro('lowpass', 600, 2, gt);   // el trémolo multiplica: va en su propia ganancia, antes del nivel
       const o1 = ac.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 55; o1.connect(f); o1.start();
       const o2 = ac.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 110.7; const g2 = gan(f, 0.5); o2.connect(g2); o2.start();
-      const trem = ac.createOscillator(); trem.frequency.value = 7.3; const tg = ac.createGain(); tg.gain.value = 0.35; trem.connect(tg); tg.connect(g.gain); trem.start();
-      const s = ac.createBufferSource(); s.buffer = blanco; s.loop = true; const fs = filtro('bandpass', 3200, 1.5, g); const gs = ac.createGain(); gs.gain.value = 0.25; s.connect(gs); gs.connect(fs); s.start();
+      const trem = ac.createOscillator(); trem.frequency.value = 7.3; const tg = ac.createGain(); tg.gain.value = 0.35; trem.connect(tg); tg.connect(gt.gain); trem.start();
+      const s = ac.createBufferSource(); s.buffer = blanco; s.loop = true; const fs = filtro('bandpass', 3200, 1.5, gt); const gs = ac.createGain(); gs.gain.value = 0.25; s.connect(gs); gs.connect(fs); s.start();
       v.nodos.push(o1, o2, trem, s);
     } else if (nombre === 'plasma') {
       const f = filtro('bandpass', 260, 1.2, g); const s = ac.createBufferSource(); s.buffer = marron; s.loop = true; s.connect(f); s.start();
@@ -140,6 +146,10 @@ export function crearAudio(o = {}) {
       v.nodos.push(s, o, lfo);
     } else if (nombre === 'geiger') {
       v.salida = g; // los clics se programan en update
+    } else if (nombre === 'hielo') {   // siseo fino de polvo; los cristales se programan en update
+      const s = ac.createBufferSource(); s.buffer = rosa; s.loop = true; const f = filtro('bandpass', 3600, 0.8, g); const gs = gan(f, 0.55); s.connect(gs); s.start();
+      const lfo = ac.createOscillator(); lfo.frequency.value = 0.31; const lg = ac.createGain(); lg.gain.value = 1100; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+      v.nodos.push(s, lfo);
     }
     return v;
   }
@@ -156,23 +166,31 @@ export function crearAudio(o = {}) {
     for (const [k, v] of voces) {
       if (t - v.visto > 1.2) v.objetivo = 0;
       v.nivel += (v.objetivo - v.nivel) * (1 - Math.exp(-dt * 2.5));
-      const vol = v.nombre === 'geiger' ? 1 : v.nombre === 'zumbido' ? 0.16 : v.nombre === 'plasma' ? 0.32 : 0.28;
+      const vol = VOLUMEN[v.nombre] ?? 0.3;
       v.g.gain.setTargetAtTime(v.nivel * vol, t, 0.08);
       if (v.nombre === 'geiger' && v.nivel > 0.01) {
         v.tGeiger -= dt;
         while (v.tGeiger <= 0) { const rate = 2 + v.nivel * 70; v.tGeiger += -Math.log(1 - Math.random()) / rate;
           const tk = t + Math.max(0, v.tGeiger) * 0.2; const g = gan(v.g); env(g, tk, 0.0005, 0.22, 0.012); const s = ac.createBufferSource(); s.buffer = blanco; const f = filtro('highpass', 3000, 0.7, g); s.connect(f); s.start(tk, Math.random()); s.stop(tk + 0.03); }
       }
+      if (v.nombre === 'hielo' && v.nivel > 0.02) {
+        v.tGeiger -= dt;
+        while (v.tGeiger <= 0) { v.tGeiger += -Math.log(1 - Math.random()) / (1 + v.nivel * 7); cristal(t + Math.random() * 0.05, 0.03 * v.nivel); }
+      }
       if (v.objetivo === 0 && v.nivel < 0.002) { for (const n of v.nodos) { try { n.stop(); } catch { } } v.g.disconnect(); voces.delete(k); }
     }
   }
 
+  const marcas = new Map();
   return {
     context: ac,
     reproducir(nombre, p = {}) {
       if (ac.state === 'suspended' && propio) ac.resume().catch(() => { });
       if (SOSTENIDOS.has(nombre)) return sostener(nombre, p);
-      const f = PUNTUALES[nombre]; if (f) f(p);
+      const f = PUNTUALES[nombre]; if (!f) return;
+      const t = T(), m = marcas.get(nombre) || marcas.set(nombre, { t: -9, n: 0 }).get(nombre);   // un puntual pedido en cada fotograma no debe apilar cientos de nodos
+      if (t - m.t > 1) { m.t = t; m.n = 0; } if (++m.n > 12) return;
+      f(p);
     },
     soltar(clave) { for (const [k, v] of voces) if (k.endsWith(':' + clave)) v.objetivo = 0; },
     update,

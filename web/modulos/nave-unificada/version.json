@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T04:04:21",
+ "construida": "2026-12-24T07:08:15",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,7 +7,7 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-11-06T20:38:59"
+   "modificado": "2026-12-24T04:26:04"
   },
   "audio-nave": {
    "ficheros": 1,
@@ -17,6 +17,10 @@
    "ficheros": 2,
    "modificado": "2026-11-06T21:29:08"
   },
+  "camarote": {
+   "ficheros": 2,
+   "modificado": "2026-12-24T04:29:13"
+  },
   "civilizaciones": {
    "ficheros": 2,
    "modificado": "2026-11-06T21:20:05"
@@ -25,13 +29,21 @@
    "ficheros": 1,
    "modificado": "2026-11-06T20:53:43"
   },
+  "cuerpo-fps": {
+   "ficheros": 3,
+   "modificado": "2026-12-24T04:34:17"
+  },
   "fenomenos": {
    "ficheros": 19,
-   "modificado": "2026-12-24T04:00:58"
+   "modificado": "2026-12-24T04:29:15"
   },
   "iluminacion": {
    "ficheros": 17,
    "modificado": "2026-12-24T03:46:43"
+  },
+  "intro": {
+   "ficheros": 6,
+   "modificado": "2026-12-24T04:26:36"
   },
   "kallax-3d": {
    "ficheros": 2,
@@ -45,9 +57,17 @@
    "ficheros": 1,
    "modificado": "2026-11-06T21:05:37"
   },
+  "mundos-exoticos": {
+   "ficheros": 6,
+   "modificado": "2026-12-24T04:24:03"
+  },
   "ordenador-abordo": {
    "ficheros": 2,
    "modificado": "2026-11-06T20:54:51"
+  },
+  "paseo-espacial": {
+   "ficheros": 13,
+   "modificado": "2026-12-24T07:06:28"
   },
   "planetas-hobby": {
    "ficheros": 1,
@@ -69,13 +89,21 @@
    "ficheros": 160,
    "modificado": "2026-11-06T21:32:05"
   },
+  "sala-maquinas": {
+   "ficheros": 14,
+   "modificado": "2026-12-24T04:19:22"
+  },
   "sistemas-estelares": {
-   "ficheros": 5,
-   "modificado": "2026-12-23T20:40:58"
+   "ficheros": 12,
+   "modificado": "2026-12-24T04:34:35"
+  },
+  "superficies": {
+   "ficheros": 2,
+   "modificado": "2026-12-24T04:33:08"
   },
   "tripulacion": {
    "ficheros": 7,
-   "modificado": "2026-12-23T21:08:23"
+   "modificado": "2026-12-24T04:18:35"
   },
   "vuelo-libre": {
    "ficheros": 1,
@@ -83,41 +111,27 @@
   }
  },
  "extensiones": [
+  "intro",
   "civilizaciones",
   "sistemas-estelares",
+  "mundos-exoticos",
   "fenomenos",
+  "superficies",
+  "paseo-espacial",
   "libreria-3d",
   "iluminacion",
+  "camarote",
+  "sala-maquinas",
   "recreativas",
-  "tripulacion"
+  "tripulacion",
+  "cuerpo-fps"
  ],
  "omitidas": {
-  "mundos-exoticos": [
-   "modulos/mundos-exoticos/montaje.js"
-  ],
-  "superficies": [
-   "modulos/superficies/montaje.js"
-  ],
-  "paseo-espacial": [
-   "modulos/paseo-espacial/montaje.js"
-  ],
-  "camarote": [
-   "modulos/camarote/montaje.js"
-  ],
-  "sala-maquinas": [
-   "modulos/sala-maquinas/montaje.js"
-  ],
   "orbitas": [
    "modulos/orbitas/montaje.js"
   ],
-  "cuerpo-fps": [
-   "modulos/cuerpo-fps/montaje.js"
-  ],
   "logros": [
    "modulos/logros/montaje.js"
-  ],
-  "vr": [
-   "modulos/vr/montaje.js"
   ]
  }
 }

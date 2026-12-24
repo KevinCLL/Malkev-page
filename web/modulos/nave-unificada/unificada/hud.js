@@ -101,18 +101,23 @@ export function crearPausa() {
   };
 }
 
-/** Barra y lista de sistemas en la pantalla de inicio. Lee el contador de la nave y suma las extensiones. */
-export function crearCarga() {
+/**
+ * Barra y lista de sistemas en la pantalla de inicio. Lee el contador de la nave y suma las extensiones; la segunda
+ * mitad de la barra es la preparación de las salas. `alAvanzar(0..1)` recibe el total.
+ */
+export function crearCarga({ alAvanzar = () => {} } = {}) {
   const estado = document.getElementById('loadStatus');
   const barra = document.createElement('div'); barra.id = 'mk-carga'; barra.innerHTML = '<i></i>';
   const lista = document.createElement('ul'); lista.id = 'mk-carga-lista'; lista.setAttribute('aria-label', 'Sistemas de a bordo');
   if (estado) estado.after(barra, lista);
   const nave = { hechos: 0, total: 12 };
   const extra = new Map();   // id → { nombre, estado }
+  let listas = 0;            // 0..1: salas preparadas, la segunda mitad de la barra
   const pintar = () => {
     const ex = [...extra.values()];
     const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;
-    barra.firstChild.style.width = Math.round(100 * hechos / Math.max(1, total)) + '%';
+    const f = Math.min(1, .5 * hechos / Math.max(1, total) + .5 * listas);
+    barra.firstChild.style.width = Math.round(100 * f) + '%'; alAvanzar(f);
   };
   if (estado) {
     const leer = () => {
@@ -132,6 +137,7 @@ export function crearCarga() {
       pintar();
     },
     texto(t) { if (estado) estado.textContent = t; },
+    preparacion(f) { listas = f; pintar(); },
     terminar() { nave.hechos = nave.total; pintar(); },
   };
 }

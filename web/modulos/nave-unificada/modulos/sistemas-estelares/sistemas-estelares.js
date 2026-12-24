@@ -2,6 +2,9 @@
 // Depende de 'three' (probado con three@0.160.0) y de los módulos hermanos:
 //   ./generador.js                          datos puros (systemSpec)
 //   ./estrellas.js                          cuerpos estelares y lente gravitatoria
+//   ./curvatura.js                          agujeros negros y de gusano (trazado de rayos)
+//   ./cielo.js                              fondo: galaxia, nebulosas y estrellas lejanas
+//   ./cometas.js · ./rocas.js               colas continuas y asteroides en 3D
 //   ../planetas-procedurales/planetas.js    cuerpos planetarios
 //
 // API (ver README.md):
@@ -11,12 +14,16 @@
 //   LensingShader, lensUniformsFrom          -> reexportados de estrellas.js para el pase de lente
 
 import * as THREE from 'three';
-import { systemSpec, keplerPosition, lagrangeOfPair, makeRng, escalaEscena, esGaseoso, periodDays } from './generador.js';
+import { systemSpec, keplerPosition, anomaliaExcentrica, lagrangeOfPair, makeRng, escalaEscena, esGaseoso, periodDays } from './generador.js';
 import { createStar, LensingShader, lensUniformsFrom } from './estrellas.js';
+import { crearAgujeroDeGusano } from './curvatura.js';
+import { createBackdrop } from './cielo.js';
+import { crearCometa, crearCola } from './cometas.js';
+import { crearRocas } from './rocas.js';
 import * as PL from '../planetas-procedurales/planetas.js';
 
-export { systemSpec as generateSystem, systemSpec, LensingShader, lensUniformsFrom };
-export { STAR_CLASSES, ARQUITECTURAS, keplerPosition, escalaEscena } from './generador.js';
+export { systemSpec as generateSystem, systemSpec, LensingShader, lensUniformsFrom, createBackdrop };
+export { STAR_CLASSES, ARQUITECTURAS, ENTORNOS, keplerPosition, escalaEscena } from './generador.js';
 
 /* ------------------------------------------------------------------ */
 /*  GLSL comunes                                                        */
@@ -35,12 +42,14 @@ float fbm3(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a 
 // Puntos con tamaño en píxeles atenuado por distancia (uPx = altura_px / (2 tan(fov/2)))
 const GLOW_POINTS_VERT = /* glsl */`
 attribute float aSize; attribute vec3 aColor; attribute float aPhase;
-uniform float uPx; uniform float uTime;
+uniform float uPx; uniform float uTime; uniform float uMax; uniform float uFino;
 varying vec3 vColor; varying float vPhase;
 void main(){
-  vColor = aColor; vPhase = aPhase;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = clamp(aSize * uPx / max(-mv.z, 0.001), 1.5, 96.0);
+  float s = aSize * uPx / max(-mv.z, 0.001);
+  // granos finos (polvo, meteoroides): de cerca se desvanecen en vez de volverse bolas borrosas
+  vColor = aColor * mix(1.0, 1.0 - smoothstep(uMax * 2.5, uMax * 9.0, s), uFino); vPhase = aPhase;
+  gl_PointSize = clamp(s, 1.5, uMax);
   gl_Position = projectionMatrix * mv;
 }`;
 const GLOW_POINTS_FRAG = /* glsl */`
@@ -60,10 +69,10 @@ void main(){
   gl_FragColor = vec4(vColor * a * blink * uOpacity, a * blink * uOpacity);
 }`;
 
-function glowPointsMaterial({ blink = 0, opacity = 1, shape = 0 } = {}) {
+function glowPointsMaterial({ blink = 0, opacity = 1, shape = 0, max = 96, fino = false } = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: GLOW_POINTS_VERT, fragmentShader: GLOW_POINTS_FRAG,
-    uniforms: { uPx: { value: 600 }, uTime: { value: 0 }, uBlink: { value: blink }, uOpacity: { value: opacity }, uShape: { value: shape } },
+    uniforms: { uPx: { value: 600 }, uTime: { value: 0 }, uBlink: { value: blink }, uOpacity: { value: opacity }, uShape: { value: shape }, uMax: { value: max }, uFino: { value: fino ? 1 : 0 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
@@ -107,57 +116,6 @@ void main(){
   float a = (1.0 - r2) * uOpacity;
   gl_FragColor = vec4(c * a, a);
 }`;
-
-/* ---- Cola de cometa / planeta que se desintegra ---- */
-const TAIL_VERT = /* glsl */`
-attribute float aT; attribute vec3 aRand; attribute float aKind;
-uniform vec3 uHead; uniform vec3 uAway; uniform vec3 uVel; uniform float uLen; uniform float uReal; uniform float uPx; uniform float uSpread;
-varying float vT; varying float vKind;
-void main(){
-  float t = fract(aT + uReal * (0.05 + aKind * 0.02));
-  vT = t; vKind = aKind;
-  vec3 dir = aKind < 0.5 ? uAway : normalize(uAway - uVel * 0.55 * t);
-  vec3 p = uHead + dir * t * uLen * (aKind < 0.5 ? 1.0 : 0.75) + aRand * uSpread * (0.15 + t * (aKind < 0.5 ? 0.35 : 1.2)) * uLen * 0.12;
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = clamp((1.0 - t * 0.6) * 2.4 * uPx / max(-mv.z, 0.001), 1.0, 22.0);
-  gl_Position = projectionMatrix * mv;
-}`;
-const TAIL_FRAG = /* glsl */`
-uniform vec3 uIon; uniform vec3 uDust; uniform float uOpacity;
-varying float vT; varying float vKind;
-void main(){
-  vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q);
-  if (r > 1.0) discard;
-  float a = exp(-r * 3.0) * pow(1.0 - vT, 1.6) * uOpacity * 0.55;
-  vec3 c = vKind < 0.5 ? uIon : uDust;
-  gl_FragColor = vec4(c * a, a);
-}`;
-
-function makeTail(nIon, nDust, ion, dust, rng) {
-  const n = nIon + nDust;
-  const g = new THREE.BufferGeometry();
-  const T = new Float32Array(n), R = new Float32Array(n * 3), K = new Float32Array(n), P = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    T[i] = rng(); K[i] = i < nIon ? 0 : 1;
-    const u = rng() * 2 - 1, th = rng() * Math.PI * 2, rr = Math.sqrt(1 - u * u) * Math.pow(rng(), 0.5);
-    R[i * 3] = Math.cos(th) * rr; R[i * 3 + 1] = u * Math.pow(rng(), 0.5); R[i * 3 + 2] = Math.sin(th) * rr;
-  }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1));
-  g.setAttribute('aRand', new THREE.Float32BufferAttribute(R, 3));
-  g.setAttribute('aKind', new THREE.Float32BufferAttribute(K, 1));
-  const m = new THREE.ShaderMaterial({
-    vertexShader: TAIL_VERT, fragmentShader: TAIL_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: {
-      uHead: { value: new THREE.Vector3() }, uAway: { value: new THREE.Vector3(1, 0, 0) }, uVel: { value: new THREE.Vector3(0, 0, 1) },
-      uLen: { value: 10 }, uReal: { value: 0 }, uPx: { value: 600 }, uSpread: { value: 1 },
-      uIon: { value: new THREE.Color(ion) }, uDust: { value: new THREE.Color(dust) }, uOpacity: { value: 1 },
-    },
-  });
-  const p = new THREE.Points(g, m);
-  p.frustumCulled = false;
-  return p;
-}
 
 /* ---- Luces de ciudades (civilización visible) ---- */
 const CITY_VERT = /* glsl */`
@@ -228,44 +186,16 @@ void main(){
   gl_FragColor = vec4(c * a, a);
 }`;
 
-/* ---- Agujero de gusano ---- */
+/* ---- Superficies de cristal (lóbulos de Roche, esferas de Hill) ---- */
 const WORM_VERT = /* glsl */`varying vec3 vN; varying vec3 vV; varying vec3 vP;
 void main(){ vP = position; vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`;
-const WORM_FRAG = /* glsl */`
-uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-${HASH_GLSL}
-void main(){
-  float f = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
-  vec3 p = normalize(vP);
-  float ang = atan(p.z, p.x);
-  float sw = fbm3(vec3(ang * 2.0 + f * 6.0 - uTime * 0.4, f * 5.0, uTime * 0.05));
-  float stars = step(0.985, hash13(floor(vec3(ang * 40.0 + uTime * 0.6 * f, f * 60.0, 3.0))));
-  vec3 inner = mix(vec3(0.05, 0.02, 0.12), vec3(0.3, 0.5, 1.0), pow(f, 6.0)) + stars * vec3(1.0, 0.9, 1.0) * f;
-  vec3 rim = mix(vec3(0.75, 0.35, 1.0), vec3(0.3, 0.9, 1.0), sw) * pow(1.0 - f, 2.5) * 3.0;
-  gl_FragColor = vec4(inner + rim * (0.6 + sw), 1.0);
-}`;
-
-/* ---- Fondo: nebulosa ---- */
-const NEB_VERT = /* glsl */`varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
-const NEB_FRAG = /* glsl */`
-uniform vec3 uTint; uniform vec3 uTint2; uniform float uSeed; varying vec3 vD;
-${HASH_GLSL}
-void main(){
-  vec3 d = normalize(vD);
-  float band = exp(-pow(dot(d, normalize(vec3(0.3, 1.0, 0.2))) * 3.2, 2.0));
-  float n = fbm3(d * 2.4 + uSeed); float m = fbm3(d * 5.5 - uSeed * 0.7);
-  float neb = smoothstep(0.42, 0.85, n) * (0.5 + m);
-  float dust = smoothstep(0.55, 0.75, fbm3(d * 9.0 + 3.0));
-  vec3 c = uTint * neb * 0.32 + uTint2 * band * 0.10 * (0.6 + m) - dust * band * 0.05;
-  c += vec3(0.012, 0.008, 0.03);
-  gl_FragColor = vec4(max(c, 0.0), 1.0);
-}`;
 
 /* ------------------------------------------------------------------ */
 /*  Utilidades                                                          */
 /* ------------------------------------------------------------------ */
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = v3(0, 1, 0);
 const _k = { x: 0, y: 0, z: 0 };
 
 function ellipsePoints(orbita, segments = 256) {
@@ -283,10 +213,22 @@ function ellipsePoints(orbita, segments = 256) {
   return pts;
 }
 
-function lineLoop(points, color, opacity) {
-  const g = new THREE.BufferGeometry().setFromPoints(points);
-  const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
-  return new THREE.LineLoop(g, m);
+// Órbita con estela: brilla justo por detrás del cuerpo y se apaga a lo largo de la vuelta, así se ve hacia dónde va
+// sin llenar el cielo de rayas. uE: por dónde va (anomalía excéntrica). uAtenua: lo baja el visor al acercarse a algo.
+const ORBITA_VERT = /* glsl */`attribute float aE; varying float vE; varying float vD; void main(){ vE = aE; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const ORBITA_FRAG = /* glsl */`uniform vec3 uColor; uniform float uOpac, uE, uAtenua; varying float vE; varying float vD;
+void main(){
+  float d = fract((uE - vE) / 6.2831853), a = uOpac * (0.20 + 1.15 * pow(1.0 - d, 3.0)) * uAtenua * smoothstep(0.4, 5.0, vD);
+  gl_FragColor = vec4(uColor * a, a);
+}`;
+function lineaOrbita(orbita, color, opacidad, atenua, escala = 1, seg = 256) {
+  const pts = ellipsePoints(orbita, seg); pts.push(pts[0].clone());
+  const g = new THREE.BufferGeometry().setFromPoints(escala === 1 ? pts : pts.map((p) => p.multiplyScalar(escala)));
+  const e = new Float32Array(seg + 1); for (let i = 0; i <= seg; i++) e[i] = (i / seg) * Math.PI * 2;
+  g.setAttribute('aE', new THREE.BufferAttribute(e, 1));
+  const l = new THREE.Line(g, new THREE.ShaderMaterial({ vertexShader: ORBITA_VERT, fragmentShader: ORBITA_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(color) }, uOpac: { value: opacidad }, uE: { value: 0 }, uAtenua: atenua } }));
+  l.userData.avanza = (t) => { l.material.uniforms.uE.value = anomaliaExcentrica(orbita, t); };
+  return l;
 }
 
 function circlePoints(r, n = 160) {
@@ -411,54 +353,13 @@ function massStreamPath(mu, L1x, stopR) {
 function luminosityWeight(L) { return Math.max(0.02, Math.log10(1 + L * 10)); }
 
 /* ------------------------------------------------------------------ */
-/*  Fondo                                                               */
-/* ------------------------------------------------------------------ */
-
-export function createBackdrop(specOrOpts = {}, opts = {}) {
-  const tint = new THREE.Color(specOrOpts.nebulosa ?? 0x5a3aa8);
-  const tint2 = tint.clone().offsetHSL(0.12, -0.1, 0.1);
-  const seed = makeRng(specOrOpts.seed ?? 'malkevnia', 'fondo');
-  const R = opts.radius ?? 9000;
-  const group = new THREE.Group();
-  group.name = 'fondo-estelar';
-  const neb = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 24), new THREE.ShaderMaterial({
-    vertexShader: NEB_VERT, fragmentShader: NEB_FRAG, side: THREE.BackSide, depthWrite: false,
-    uniforms: { uTint: { value: tint }, uTint2: { value: tint2 }, uSeed: { value: seed() * 100 } },
-  }));
-  neb.renderOrder = -10; neb.frustumCulled = false;
-  group.add(neb);
-  const N = opts.stars ?? 7000;
-  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N);
-  const c = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    let u = seed() * 2 - 1; const th = seed() * Math.PI * 2;
-    if (i % 3 === 0) u *= 0.25; // densidad extra en la banda galáctica
-    const r = Math.sqrt(1 - u * u);
-    const d = new THREE.Vector3(Math.cos(th) * r, u, Math.sin(th) * r).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.35);
-    pos.set([d.x * R * 0.92, d.y * R * 0.92, d.z * R * 0.92], i * 3);
-    const t = seed();
-    c.setHSL(t < 0.5 ? 0.62 + seed() * 0.15 : t < 0.8 ? 0.1 : 0.78, 0.4 + seed() * 0.4, 0.75 + seed() * 0.2);
-    const b = Math.pow(seed(), 3) * 1.4 + 0.3;
-    col.set([c.r * b, c.g * b, c.b * b], i * 3);
-    size[i] = (0.6 + Math.pow(seed(), 6) * 2.6) * R * 0.0016;
-  }
-  const stars = glowPoints(pos, col, size, { opacity: 1 });
-  stars.renderOrder = -9;
-  group.add(stars);
-  return {
-    group,
-    update(camera, pxScale) { if (camera) group.position.copy(camera.position); if (pxScale) stars.material.uniforms.uPx.value = pxScale; },
-    dispose() { group.removeFromParent(); neb.geometry.dispose(); neb.material.dispose(); stars.geometry.dispose(); stars.material.dispose(); },
-  };
-}
-
-/* ------------------------------------------------------------------ */
 /*  Constructor de escena                                               */
 /* ------------------------------------------------------------------ */
 
 /**
  * @param {string|object} seedOrSpec  semilla o spec ya generado con generateSystem()
- * @param {{detail?:'alta'|'media'|'baja', timeScale?:number, backdrop?:boolean, lights?:boolean, planetDetail?:string}} [opts]
+ * @param {{detail?:'alta'|'media'|'baja', timeScale?:number, lights?:boolean, planetDetail?:string, cielo?:{value:THREE.Texture}}} [opts]
+ *   cielo: uniform con el cubo del fondo (createBackdrop().textura); los agujeros negros lo doblan también fuera de pantalla
  */
 export function buildSystem(seedOrSpec, opts = {}) {
   const spec = typeof seedOrSpec === 'object' && seedOrSpec?.estrellas ? seedOrSpec : systemSpec(seedOrSpec);
@@ -467,6 +368,10 @@ export function buildSystem(seedOrSpec, opts = {}) {
   const detail = opts.detail ?? 'media';
   const planetDetail = opts.planetDetail ?? (spec.planetas.length > 14 ? 'baja' : detail);
   const rng = makeRng(spec.seed, 'escena');
+  const cielo = opts.cielo || { value: null };
+  const tiempoReal = { value: 0 };
+  const atenua = { value: 1 };            // brillo de las órbitas (setAtenuacion)
+  const orbitas = [];                     // líneas con estela que avanzan con el tiempo
 
   const group = new THREE.Group();
   group.name = `sistema:${spec.seed}`;
@@ -533,7 +438,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Estrellas ---------------- */
   const stars = [];
   for (const s of spec.estrellas) {
-    const h = createStar(s, { detail, escalaNebulosa: opts.escalaNebulosa ?? 0.6 });
+    const h = createStar(s, { detail, escalaNebulosa: opts.escalaNebulosa ?? 0.6, cielo });
     h.group.name = `estrella:${s.id}`;
     group.add(h.group);
     let light = null;
@@ -546,7 +451,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const node = starNode.get(s.id);
     stars.push({ star: s, handle: h, node, light });
     const disco = s.flags.discoAcrecion ? s.flags.discoAcrecion.exterior : 0;
-    const b = { id: s.id, tipo: 'estrella', nombre: s.nombre, subtitulo: s.claseNombre, radio: Math.max(s.radio, h.coreRadius ?? 0), position: v3(), datos: s, object3D: h.group,
+    const b = { id: s.id, tipo: 'estrella', nombre: s.nombre, subtitulo: s.claseNombre, radio: Math.max(s.radio, h.coreRadius ?? 0), radioVista: s.clase === 'agujero-negro' ? h.lens.radius * 1.75 : undefined, position: v3(), datos: s, object3D: h.group,
       encuadre: Math.max(s.radio * 7, disco * 2.4, 5) + 6 };
     bodies.push(b);
     updaters.push(() => { h.group.position.copy(node._pos); b.position.copy(node._pos); });
@@ -557,10 +462,9 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Órbitas de las estrellas ---------------- */
   for (const n of nodes) {
     if (n.tipo !== 'par') continue;
-    const pts = ellipsePoints({ ...n.orbita, eEscena: n.orbita.e });
-    const fa = n.b.M / n.M, fb = n.a.M / n.M;
-    const la = lineLoop(pts.map((p) => p.clone().multiplyScalar(-fa)), 0xffd9a0, 0.22);
-    const lb = lineLoop(pts.map((p) => p.clone().multiplyScalar(fb)), 0xffd9a0, 0.22);
+    const orb = { ...n.orbita, eEscena: n.orbita.eEscena ?? n.orbita.e }, fa = n.b.M / n.M, fb = n.a.M / n.M;
+    const la = lineaOrbita(orb, 0xffd9a0, 0.34, atenua, -fa), lb = lineaOrbita(orb, 0xffd9a0, 0.34, atenua, fb);
+    orbitas.push(la, lb);
     const g = new THREE.Group(); g.add(la, lb); trackObj(g);
     layers.orbitas.add(g);
     updaters.push(() => g.position.copy(n._pos));
@@ -708,8 +612,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
     planets.push(entry);
 
     // Órbita
-    const orbitLine = lineLoop(ellipsePoints(p.orbita), p.zona === 'habitable' ? 0x6ff0c0 : p.civilizacion && !p.civilizacion.extinta ? 0xffd27a : 0xa48cff, p.zona === 'habitable' ? 0.42 : 0.26);
-    trackObj(orbitLine); layers.orbitas.add(orbitLine);
+    const orbitLine = lineaOrbita(p.orbita, p.zona === 'habitable' ? 0x6ff0c0 : p.civilizacion && !p.civilizacion.extinta ? 0xffd27a : 0xa48cff, p.zona === 'habitable' ? 0.46 : 0.36, atenua);
+    trackObj(orbitLine); layers.orbitas.add(orbitLine); orbitas.push(orbitLine);
     entry.orbitLine = orbitLine;
 
     // Lunas menores (instanciadas)
@@ -764,10 +668,9 @@ export function buildSystem(seedOrSpec, opts = {}) {
 
     // Planeta desintegrándose: cola de roca evaporada
     if (p.anomalia === 'desintegrandose') {
-      const tail = makeTail(0, 900, 0xffa060, 0xffb070, makeRng(p.planetSeed, 'cola'));
-      track(tail.geometry); track(tail.material); pxMaterials.push(tail.material);
-      group.add(tail);
-      entry.tails.push({ points: tail, len: 30, spread: 0.7 });
+      const tail = track(crearCola({ tipo: 'roca', color: 0xffa868, color2: 0x9a4a2c, semilla: makeRng(p.planetSeed, 'cola')() * 40, curva: 0.75, ancho0: p.radio * 1.15, ancho1: 0.16, segmentos: 56 }));
+      group.add(tail.mesh);
+      entry.tails.push({ cola: tail, len: 30 });
     }
 
     // Civilización visible: la del módulo de civilizaciones si nos lo pasan (opts.crearCivilizacion),
@@ -880,7 +783,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const drng = makeRng(spec.seed, 'dyson-' + target.id);
     const R = target.radio * (civ.nivel >= 5 ? 2.4 : 2.0) + 0.8;
     const g = new THREE.Group(); g.userData.capa = 'civilizacion';
-    const panelMat = track(new THREE.MeshStandardMaterial({ color: 0x241f38, metalness: 0.85, roughness: 0.28, emissive: 0x7a4dff, emissiveIntensity: 0.22, side: THREE.DoubleSide }));
+    const panelMat = track(new THREE.MeshStandardMaterial({ color: 0xa59fc4, metalness: 0.35, roughness: 0.42, emissive: 0x4a34c8, emissiveIntensity: 0.10, side: THREE.DoubleSide }));
     // Enjambre: anillos inclinados de paneles hexagonales
     const nRings = civ.nivel >= 5 ? 5 : drng.int(3, 6), perRing = 90;
     const im = new THREE.InstancedMesh(track(new THREE.CircleGeometry(1, 6)), panelMat, nRings * perRing);
@@ -905,7 +808,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     }
     trackObj(g);
     layers.civilizacion.add(g);
-    dysons.push({ star: target, group: g, im, node: starNode.get(target.id) });
+    dysons.push({ star: target, group: g, im, node: starNode.get(target.id), R: R * (civ.nivel >= 5 ? 1.55 : 1.3) });
   }
   function updateDysons(dt) {
     for (const d of dysons) {
@@ -957,7 +860,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
           #define NR ${R.length}
           attribute float aRoute; attribute float aPh; attribute float aSp; attribute vec3 aOff;
           uniform vec3 uA[NR]; uniform vec3 uB[NR]; uniform vec3 uC[NR]; uniform float uReal; uniform float uPx;
-          varying float vT; varying float vDir;
+          varying float vT; varying float vDir; varying float vCerca;
           void main(){
             int r = int(aRoute + 0.5);
             float t = fract(aPh + uReal * aSp);
@@ -965,15 +868,16 @@ export function buildSystem(seedOrSpec, opts = {}) {
             vec3 p = mix(mix(a, c, t), mix(c, b, t), t) + aOff * sin(t * 3.14159) * 1.4;
             vT = t; vDir = sign(aSp);
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
-            gl_PointSize = clamp(0.5 * uPx / max(-mv.z, 0.001), 1.5, 7.0);
+            float s = 0.16 * uPx / max(-mv.z, 0.001); vCerca = 1.0 - smoothstep(6.0, 22.0, s);
+            gl_PointSize = clamp(s, 1.4, 2.6);
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */`
-          varying float vT; varying float vDir;
+          varying float vT; varying float vDir; varying float vCerca;
           void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard;
             float fade = smoothstep(0.0, 0.08, vT) * smoothstep(1.0, 0.92, vT);
             vec3 c = vDir > 0.0 ? vec3(1.0, 0.82, 0.5) : vec3(0.55, 0.85, 1.0);
-            float a = exp(-r * 3.0) * fade; gl_FragColor = vec4(c * a * 1.6, a); }`,
+            float a = exp(-r * 2.0) * fade * vCerca * 0.62; gl_FragColor = vec4(c * a, a); }`,
       });
       const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.userData.capa = 'civilizacion';
       track(g); track(mat); pxMaterials.push(mat);
@@ -1042,12 +946,16 @@ export function buildSystem(seedOrSpec, opts = {}) {
       uniforms: { uTime: { value: 0 }, uPx: { value: 600 }, uColorA: { value: new THREE.Color(cols[0]) }, uColorB: { value: new THREE.Color(cols[1]) }, uOpacity: { value: c.tipo === 'hielo' ? 0.55 : 0.85 }, uCrystal: { value: c.tipo === 'cristal' ? 1 : 0 }, uReal: { value: 0 } },
     });
     const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
-    track(geo); track(mat); pxMaterials.push(mat); simTimeUniforms.push(mat.uniforms.uTime); realTimeUniforms.push(mat.uniforms.uReal);
+    track(geo); track(mat); pxMaterials.push(mat); realTimeUniforms.push(mat.uniforms.uReal);
     g.add(pts);
     trackObj(g);
     layers.cinturones.add(g);
-    belts.push({ c, g, node });
-    bodies.push({ id: c.id, tipo: 'cinturon', nombre: c.tipoNombre, subtitulo: `${c.interiorUA}–${c.exteriorUA} UA`, radio: 0, position: v3(), datos: c, ancla: (out) => out.copy(node._pos).add(v3((lo + hi) / 2, 0, 0)) });
+    const rocas = isDisk ? null : track(crearRocas({ datos: { aR, aPh, aW, aY, aS, aT }, tipo: c.tipo, semilla: spec.seed + c.id, max: detail === 'baja' ? 120 : detail === 'media' ? 300 : 420, detalle: detail === 'baja' ? 2 : 3, alcance: 24 }));
+    if (rocas) g.add(rocas.group);
+    belts.push({ c, g, node, rocas, uT: mat.uniforms.uTime, fases: { attr: geo.attributes.aPhase, aPh, aW, base: 0 } });
+    bodies.push({ id: c.id, tipo: 'cinturon', nombre: c.tipoNombre, subtitulo: `${c.interiorUA}–${c.exteriorUA} UA`, radio: 0, radioVista: rocas ? rocas.radioMayor : 0, position: v3(), datos: c,
+      encuadre: rocas ? rocas.radioMayor * 4.2 + 2.2 : undefined, rasante: !!rocas,
+      ancla: (out) => (rocas ? rocas.posMayor(state.t, out).add(node._pos) : out.copy(node._pos).add(v3((lo + hi) / 2, 0, 0))) });
   }
 
   /* ---------------- Troyanos y puntos de Lagrange de planetas ---------------- */
@@ -1079,23 +987,34 @@ export function buildSystem(seedOrSpec, opts = {}) {
         pos.push(Math.cos(ang) * r, (trng() - 0.5) * d * 0.03, Math.sin(ang) * r);
         const b = 0.35 + trng() * 0.35; col.push(0.75 * b, 0.65 * b, 0.6 * b); size.push(0.12 + Math.pow(trng(), 4) * 0.25);
       }
-      swarm = glowPoints(pos, col, size, { opacity: 0.8 });
+      swarm = glowPoints(pos, col, size, { opacity: 0.8, max: 4.5, fino: true });
       trackObj(swarm); pxMaterials.push(swarm.material);
       const sg = new THREE.Group(); sg.add(swarm); layers.cinturones.add(sg);
       swarm.userData.holder = sg;
+      // De cerca, rocas de verdad (quietas en el marco que gira con el planeta)
+      const dt = { aR: new Float32Array(N), aPh: new Float32Array(N), aW: new Float32Array(N), aY: new Float32Array(N), aS: new Float32Array(N), aT: new Float32Array(N) };
+      for (let i = 0; i < N; i++) { dt.aR[i] = Math.hypot(pos[i * 3], pos[i * 3 + 2]); dt.aPh[i] = Math.atan2(pos[i * 3 + 2], pos[i * 3]); dt.aY[i] = pos[i * 3 + 1]; dt.aS[i] = size[i]; dt.aT[i] = (i * 0.618034) % 1; }
+      const rocas = track(crearRocas({ datos: dt, tipo: 'asteroides', semilla: e.p.planetSeed + '-tr', max: detail === 'baja' ? 60 : 150, detalle: detail === 'baja' ? 2 : 3, alcance: 22 }));
+      sg.add(rocas.group); swarm.userData.rocas = rocas;
     }
     trojans.push({ e, frame: zf, marks, swarm });
   }
   const _ang = v3();
-  function updateTrojans() {
+  function updateTrojans(dt, camera) {
     for (const tj of trojans) {
       const host = tj.e.host._pos;
       _ang.copy(tj.e.h.group.position).sub(host);
       const ang = Math.atan2(-_ang.z, _ang.x);
       tj.frame.position.copy(host); tj.frame.rotation.y = ang;
       tj.frame.updateMatrixWorld(true);
-      for (const m of tj.marks) m.position.copy(m.local).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(host);
-      if (tj.swarm) { const hg = tj.swarm.userData.holder; hg.position.copy(host); hg.rotation.y = ang; }
+      for (const m of tj.marks) m.position.copy(m.local).applyAxisAngle(UP, ang).add(host);
+      if (tj.swarm) {
+        const hg = tj.swarm.userData.holder; hg.position.copy(host); hg.rotation.y = ang;
+        if (camera && visible.cinturones) {
+          const aLocal = (v) => v.sub(host).applyAxisAngle(UP, -ang);
+          tj.swarm.userData.rocas.update(0, state.real, dt, aLocal(_tmp.copy(_camL)), aLocal(lightCenter(tj.e.host, _luzL)), (tj.luz ??= lightColor(tj.e.host)));
+        }
+      }
     }
   }
 
@@ -1104,14 +1023,11 @@ export function buildSystem(seedOrSpec, opts = {}) {
   for (const c of spec.cometas) {
     const node = nodeById.get(c.alrededorDe);
     const crng = makeRng(spec.seed, c.id);
-    const head = glowPoints([0, 0, 0], [1.4, 1.6, 2.0], [0.45], { opacity: 1 });
-    trackObj(head); pxMaterials.push(head.material);
-    const tail = makeTail(500, 700, 0x7ab8ff, 0xfff0d8, crng);
-    trackObj(tail); pxMaterials.push(tail.material);
-    const orbitLine = lineLoop(ellipsePoints(c.orbita), 0x7ab8ff, 0.12);
-    trackObj(orbitLine); layers.orbitas.add(orbitLine);
-    group.add(head, tail);
-    const b = { id: c.id, tipo: 'cometa', nombre: c.nombre, subtitulo: `Cometa · e = ${c.orbita.e}`, radio: 0.5, position: v3(), datos: c, object3D: head };
+    const com = track(crearCometa({ semilla: crng() * 60, rng: crng }));
+    const orbitLine = lineaOrbita(c.orbita, 0x7ab8ff, 0.20, atenua, 1, 360);
+    trackObj(orbitLine); layers.orbitas.add(orbitLine); orbitas.push(orbitLine);
+    group.add(com.group);
+    const b = { id: c.id, tipo: 'cometa', nombre: c.nombre, subtitulo: `Cometa · e = ${c.orbita.e}`, radio: 0.5, position: v3(), datos: c, object3D: com.cabeza, encuadre: 15 };
     bodies.push(b);
     // Corriente de meteoroides: polvo que el cometa ha ido soltando a lo largo de su órbita
     const NS = detail === 'baja' ? 350 : 800;
@@ -1124,26 +1040,30 @@ export function buildSystem(seedOrSpec, opts = {}) {
       const k = 0.25 + crng() * 0.35; sc.push(0.75 * k, 0.8 * k, 1.0 * k);
       ss.push(0.1 + Math.pow(crng(), 5) * 0.3);
     }
-    const stream = glowPoints(sp, sc, ss, { opacity: 0.85 });
+    const stream = glowPoints(sp, sc, ss, { opacity: 0.85, max: 3.2, fino: true });
     trackObj(stream); pxMaterials.push(stream.material);
     stream.userData.params = params;
     const sg = new THREE.Group(); sg.add(stream); layers.cinturones.add(sg);
-    comets.push({ c, node, head, tail, orbitLine, body: b, prev: v3(), stream, streamGroup: sg });
+    comets.push({ c, node, com, orbitLine, body: b, stream, streamGroup: sg });
   }
 
   /* ---------------- Anomalías ---------------- */
   const anomalies = [];
   for (const a of spec.anomalias) {
     if (a.tipo === 'agujero-de-gusano') {
+      // Al otro lado se ve el cielo de verdad del sistema al que lleva (a.destino)
       const R = 3.2;
-      const m = new THREE.Mesh(track(new THREE.SphereGeometry(R, 64, 32)), track(new THREE.ShaderMaterial({ vertexShader: WORM_VERT, fragmentShader: WORM_FRAG, uniforms: { uTime: { value: 0 } } })));
-      realTimeUniforms.push(m.material.uniforms.uTime);
-      const halo = glowPoints([0, 0, 0], [0.8, 0.5, 1.6], [R * 5], { opacity: 0.6 });
-      trackObj(halo); pxMaterials.push(halo.material);
-      const g = new THREE.Group(); g.add(m, halo);
+      let destino = null; try { destino = systemSpec(a.destino || spec.seed + '-gusano'); } catch (e) { /* sin destino: se ve oscuro */ }
+      const otro = destino ? track(createBackdrop(destino, { stars: detail === 'baja' ? 1800 : 3600, resolucion: 512, estrellasEnCubo: true })) : null;
+      const uOtro = { value: null };
+      const ag = track(crearAgujeroDeGusano({ R, calidad: detail, tiempo: tiempoReal, cielo, otroCielo: uOtro }));
+      const pintar = ag.mesh.onBeforeRender;
+      if (otro) ag.mesh.userData.sombreadores = otro.sombreadores;
+      ag.mesh.onBeforeRender = (renderer, ...r) => { if (otro && !uOtro.value && otro.hornear(renderer, 1)) uOtro.value = otro.textura; pintar(renderer, ...r); };
+      const g = new THREE.Group(); g.add(ag.mesh, ag.ocultador);
       g.position.set(Math.cos(a.fase) * a.distanciaEscena, a.distanciaEscena * 0.06, Math.sin(a.fase) * a.distanciaEscena);
       group.add(g);
-      const b = { id: a.id, tipo: 'anomalia', nombre: a.nombre, subtitulo: 'Anomalía', radio: R, position: g.position.clone(), datos: a, object3D: g, lens: { radius: R * 2.2, strength: 0.75 } };
+      const b = { id: a.id, tipo: 'anomalia', nombre: a.nombre, subtitulo: 'Anomalía', radio: R, position: g.position.clone(), datos: a, object3D: g, encuadre: R * 4.6, destino };
       bodies.push(b); anomalies.push({ a, g, b });
     } else if (a.tipo === 'baliza-antigua') {
       const core = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.5)), track(new THREE.MeshStandardMaterial({ color: 0x8a80a0, metalness: 0.9, roughness: 0.2, emissive: 0x40ffd0, emissiveIntensity: 0.5 })));
@@ -1155,6 +1075,41 @@ export function buildSystem(seedOrSpec, opts = {}) {
       const b = { id: a.id, tipo: 'anomalia', nombre: a.nombre, subtitulo: 'Señal desconocida', radio: 0.6, position: g.position.clone(), datos: a, object3D: g };
       bodies.push(b); anomalies.push({ a, g, b, core, pulse });
     }
+  }
+
+  /* ---------------- Encuadres: desde dónde luce más cada cuerpo ---------------- */
+  // b.vista(out, actual) escribe la dirección (unitaria) desde el cuerpo hacia la cámara. `actual`: la dirección que
+  // lleva ahora la cámara, para no dar la vuelta entera si el otro lado vale igual.
+  const _lv = v3(), _ld = v3();
+  function vistaConLuz(b, nodo, out, actual, abre, sube) {
+    lightCenter(nodo, _lv).sub(b.position); if (_lv.lengthSq() < 1e-6) _lv.set(1, 0, 0); _lv.y = 0; _lv.normalize();
+    _ld.crossVectors(UP, _lv).normalize(); if (actual && _ld.dot(actual) < 0) _ld.negate();
+    return out.copy(_lv).multiplyScalar(Math.cos(abre)).addScaledVector(_ld, Math.sin(abre)).addScaledVector(UP, sube).normalize();
+  }
+  for (const b of bodies) {
+    if (b.tipo === 'planeta') { const n = planets.find((e) => e.body === b).host; b.vista = (o, a) => vistaConLuz(b, n, o, a, 1.0, 0.24); }
+    else if (b.tipo === 'cometa') { const n = comets.find((c) => c.body === b).node; b.vista = (o, a) => vistaConLuz(b, n, o, a, 1.38, 0.34); }
+    else if (b.tipo === 'cinturon' && b.rasante) { const n = belts.find((x) => x.c === b.datos).node; b.vista = (o, a) => vistaConLuz(b, n, o, a, 1.05, 0.10); }
+    else if (b.tipo === 'estrella') {
+      const eje = stars.find((x) => x.star === b.datos)?.handle.eje, alto = b.datos.clase === 'agujero-negro' ? 0.15 : b.datos.clase === 'protoestrella' ? 0.42 : null;
+      if (eje && alto !== null) b.vista = (o, a) => { o.copy(a || UP).addScaledVector(eje, -o.dot(eje)); if (o.lengthSq() < 1e-4) o.set(1, 0, 0).addScaledVector(eje, -eje.x); return o.normalize().addScaledVector(eje, alto).normalize(); };
+    }
+  }
+  // La imagen de portada del sistema: lo más llamativo que tiene
+  function portada() {
+    const est = (f) => stars.find((x) => f(x.star, x.handle)), pl = (f) => planets.filter((e) => f(e.p)).sort((a, b) => b.p.radio - a.p.radio)[0];
+    const an = anomalies.find((x) => x.a.tipo === 'agujero-de-gusano'); if (an) return { id: an.b.id };
+    const bh = est((s) => s.clase === 'agujero-negro' && s.flags.discoAcrecion) || est((s) => s.clase === 'agujero-negro'); if (bh) return { id: bh.star.id };
+    const proto = est((s) => s.clase === 'protoestrella'); if (proto) return { id: proto.star.id, dist: proto.star.radio * 14 + 14 };
+    const dy = pl((p) => p.civilizacion && !p.civilizacion.extinta && p.civilizacion.nivel >= 4); if (dy) return dysons[0] ? { id: dysons[0].star.id, dist: dysons[0].R * 3.1 } : { id: dy.p.id };
+    const neb = est((s, h) => h.nebulaRadius > 0); if (neb) return { id: neb.star.id, dist: neb.handle.nebulaRadius * 2.15 };
+    const comp = est((s) => ['pulsar', 'magnetar', 'estrella-quark', 'neutrones'].includes(s.clase)); if (comp) return { id: comp.star.id };
+    const cerca = (e) => ({ id: e.p.id, dist: e.p.radio * (e.p.anomalia === 'anillo-gigante' ? 11 : 6) + 1.5 });
+    const sup = est((s) => /^supergigante/.test(s.clase)); if (sup) return { id: sup.star.id };
+    const roto = pl((p) => p.anomalia === 'desintegrandose'); if (roto) return { id: roto.p.id };
+    const gig = est((s) => /gigante|wolf|violeta/.test(s.clase)); if (gig) return { id: gig.star.id };
+    const e = pl((p) => p.anomalia) || pl((p) => p.civilizacion && !p.civilizacion.extinta && p.civilizacion.nivel >= 2) || pl(() => true);
+    return e ? cerca(e) : { id: stars[0].star.id };
   }
 
   /* ---------------- Visibilidad de capas ---------------- */
@@ -1175,7 +1130,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
   applyVisibility();
 
   /* ---------------- Bucle ---------------- */
-  const _lc = v3(), _tmp = v3(), _wp = v3();
+  const _lc = v3(), _tmp = v3(), _wp = v3(), _fuera = v3(), _vel = v3(), _camL = v3(), _luzL = v3();
+  const _inv = new THREE.Matrix4();
   const _orbTmp = {};
   let pxScale = 600;
   const lenses = [];
@@ -1218,12 +1174,10 @@ export function buildSystem(seedOrSpec, opts = {}) {
       for (const sp of e.spinners) sp.obj.rotation.y += sp.w * spinDt;
       e.civExterna?.update?.(dt);
       for (const tl of e.tails) {
-        const u = tl.points.material.uniforms;
-        u.uHead.value.copy(e.h.group.position);
-        u.uAway.value.copy(e.h.group.position).sub(e.lightPos).normalize();
+        _fuera.copy(e.h.group.position).sub(e.lightPos).normalize();
         keplerPosition(e.p.orbita, t + e.p.orbita.periodoDias * 0.01, _k);
-        u.uVel.value.set(_k.x, _k.y, _k.z).add(e.host._pos).sub(e.h.group.position).normalize();
-        u.uLen.value = tl.len * (e.p.radio + 0.5); u.uReal.value = state.real; u.uSpread.value = tl.spread;
+        _vel.set(_k.x, _k.y, _k.z).add(e.host._pos).sub(e.h.group.position).normalize();
+        tl.cola.poner({ cabeza: e.h.group.position, fuera: _fuera, vel: _vel, largo: tl.len * (e.p.radio + 0.5), opacidad: 0.8, real: state.real });
       }
     }
 
@@ -1231,20 +1185,16 @@ export function buildSystem(seedOrSpec, opts = {}) {
     for (const c of comets) {
       orbitPos(c.c.id, c.c.orbita, t, _k);
       const pos = _tmp.set(_k.x, _k.y, _k.z).add(c.node._pos);
-      c.head.position.copy(pos);
       c.orbitLine.position.copy(c.node._pos);
       c.body.position.copy(pos);
       lightCenter(c.node, _lc);
       const dist = pos.distanceTo(_lc);
-      const u = c.tail.material.uniforms;
-      u.uHead.value.copy(pos);
-      u.uAway.value.copy(pos).sub(_lc).normalize();
+      _fuera.copy(pos).sub(_lc).normalize();
       keplerPosition(c.c.orbita, t + c.c.orbita.periodoDias * 0.002, _k);
-      u.uVel.value.set(_k.x, _k.y, _k.z).add(c.node._pos).sub(pos).normalize();
+      _vel.set(_k.x, _k.y, _k.z).add(c.node._pos).sub(pos).normalize();
       const Lroot = Math.max(root.L, 0.05);
-      u.uLen.value = THREE.MathUtils.clamp(900 * Math.sqrt(Lroot) / (dist + 20), 2, 70);
-      u.uOpacity.value = THREE.MathUtils.clamp(60 / (dist + 10), 0.15, 1.2);
-      u.uReal.value = state.real;
+      c.com.poner({ cabeza: pos, fuera: _fuera, vel: _vel, dt, real: state.real,
+        largo: THREE.MathUtils.clamp(900 * Math.sqrt(Lroot) / (dist + 20), 3, 70), actividad: THREE.MathUtils.clamp(80 / (dist + 10), 0.42, 1.25) });
       // Meteoroides: misma órbita, desfasados en anomalía media
       c.streamGroup.position.copy(c.node._pos);
       const P = c.stream.geometry.attributes.position.array, prm = c.stream.userData.params, o = c.c.orbita;
@@ -1260,14 +1210,23 @@ export function buildSystem(seedOrSpec, opts = {}) {
     }
 
     updateDysons(dt);
-    updateTrojans();
+    if (camera) { camera.getWorldPosition(_wp); _camL.copy(_wp).applyMatrix4(_inv.copy(group.matrixWorld).invert()); }
+    updateTrojans(dt, camera);
     updateTraffic();
-    for (const b of belts) b.g.position.copy(b.node._pos);
+    if (visible.orbitas) for (const o of orbitas) o.userData.avanza(t);
+    for (const b of belts) {
+      b.g.position.copy(b.node._pos);
+      const f = b.fases;                      // cada mucho tiempo simulado se rehacen las fases en doble precisión
+      if (Math.abs(t - f.base) > 20000) { const A = f.attr.array; for (let i = 0; i < A.length; i++) A[i] = (f.aPh[i] + t * f.aW[i]) % (Math.PI * 2); f.attr.needsUpdate = true; f.base = t; }
+      b.uT.value = t - f.base;
+      if (b.rocas && camera && visible.cinturones) { lightCenter(b.node, _luzL).sub(b.node._pos); b.rocas.update(t, state.real, dt, _tmp.copy(_camL).sub(b.node._pos), _luzL, (b.luz ??= lightColor(b.node))); }
+    }
     for (const b of bodies) if (b.ancla) b.ancla(b.position);
     for (const an of anomalies) {
-      an.g.rotation.y += dt * 0.1;
+      if (an.core) an.g.rotation.y += dt * 0.1;
       if (an.pulse) { const ph = (state.real % 7.3) / 7.3; an.pulse.material.uniforms.uOpacity.value = Math.max(0, 1 - ph * 3) * 1.5 + 0.08; }
     }
+    tiempoReal.value = state.real;
     for (const u of realTimeUniforms) u.value = state.real;
     for (const u of simTimeUniforms) u.value = t;
     for (const m of pxMaterials) m.uniforms.uPx.value = pxScale;
@@ -1297,7 +1256,10 @@ export function buildSystem(seedOrSpec, opts = {}) {
   update(0);
 
   return {
-    group, spec, bodies, lenses, layers, state,
+    group, spec, bodies, lenses, layers, state, cielo, portada,
+    /** 0..1: baja el brillo de las órbitas (al acercarse a un cuerpo estorban) */
+    setAtenuacion(k) { atenua.value = k; },
+    setCielo(textura) { cielo.value = textura; },
     update, setTime, setTimeScale, setPaused, setVisible, visible, setViewportHeight, getBody, dispose,
     get time() { return state.t; }, set time(v) { state.t = v; },
     get timeScale() { return state.timeScale; },

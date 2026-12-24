@@ -1,19 +1,20 @@
 // visor.js · Cartografía estelar: visor a pantalla completa de un sistema procedural
 // Monta su propia interfaz (ficha del sistema, ficha del cuerpo, tiempo, capas, mapa,
-// nombres flotantes) y su propio renderer dentro de un contenedor. Al cerrarlo libera
-// el contexto WebGL. Lo usan demo.html (página suelta) y montaje.js (nave unificada).
+// nombres flotantes, destinos recomendados) y su propio renderer dentro de un contenedor. Al cerrarlo
+// libera el contexto WebGL. Lo usan index.html (página suelta) y montaje.js (nave unificada).
 //
-//   const visor = crearVisor({ contenedor, semilla, usarHash, calidad, alSalir });
-//   visor.cargar('otra-semilla'); visor.stop(); visor.start(); visor.dispose();
+//   const visor = crearVisor({ contenedor, semilla, usarHash, calidad, alSalir, crearCivilizacion });
+//   visor.cargar('otra-semilla', { id: 'A', dist: 30 }); visor.enfocar('A-c'); visor.vistaGeneral();
+//   visor.stop(); visor.start(); visor.dispose();
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildSystem, generateSystem, createBackdrop, LensingShader, lensUniformsFrom } from './sistemas-estelares.js';
+import { Resplandor } from './resplandor.js';
 
 /* ------------------------------------------------------------------ */
 /*  Estilos (con prefijo .mkv-carto para no pisar a nadie)             */
@@ -21,101 +22,159 @@ import { buildSystem, generateSystem, createBackdrop, LensingShader, lensUniform
 // Layout: lienzo a pantalla completa. Arriba: marca + semilla. Izquierda: ficha del sistema.
 // Derecha: ficha del cuerpo seleccionado. Abajo: tiempo + capas. Esquina inferior derecha: mapa.
 const CSS = `
-.mkv-carto{--void:#07051a;--hull:rgba(20,14,44,.74);--hull-strong:rgba(26,18,58,.92);--line:rgba(176,156,255,.22);--line-strong:rgba(182,156,255,.55);
-  --ink:#ece8ff;--muted:#a59cd3;--violet:#b69cff;--glow:#e4d6ff;--teal:#6ff0c0;--gold:#ffd27a;--rose:#ff8aa8;
-  --font-ui:"Chakra Petch",ui-monospace,"Segoe UI",system-ui,sans-serif;--font-lore:"Spectral",Georgia,"Times New Roman",serif;
-  position:absolute;inset:0;overflow:hidden;background:var(--void);color:var(--ink);font-family:var(--font-ui);-webkit-font-smoothing:antialiased;color-scheme:dark;z-index:30}
+/* Mismos tokens que la nave (unificada/estilo.css). Con :where valen de reserva: si la página ya los trae, mandan los suyos. */
+:where(:root){--void:#07050f;--panel:rgba(18,12,36,.72);--panel-denso:rgba(18,12,36,.9);--line:rgba(170,140,255,.28);--text:#e9e2ff;--muted:#a99cd6;--accent:#b59bff;--accent-claro:#c7b4ff;--accent-suave:rgba(181,155,255,.14);--glow:#7fd6ff;
+  --f-display:"Orbitron","Exo 2",system-ui,sans-serif;--f-body:"Exo 2",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+.mkv-carto{--line-strong:rgba(181,155,255,.55);--claro:#d9ccff;--teal:#6ff0c0;--gold:#ffd27a;--rose:#ff8aa8;--cab:56px;--barra:64px;--mapa:218px;
+  position:absolute;inset:0;overflow:hidden;background:var(--void);color:var(--text);font-family:var(--f-body);-webkit-font-smoothing:antialiased;color-scheme:dark;z-index:30}
 .mkv-carto *,.mkv-carto *::before,.mkv-carto *::after{box-sizing:border-box}
-.mkv-carto canvas.mkv-c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.mkv-carto canvas.mkv-c.jump{animation:mkvjump .7s ease}
-@keyframes mkvjump{0%{filter:none}35%{filter:brightness(2.4) blur(3px)}100%{filter:none}}
-.mkv-carto button,.mkv-carto input{font:500 13px/1 var(--font-ui);color:var(--ink)}
-.mkv-carto button{cursor:pointer;background:var(--hull);border:1px solid var(--line);border-radius:4px;padding:8px 11px;letter-spacing:.05em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.mkv-carto button:hover{border-color:var(--violet)}
-.mkv-carto button:focus-visible,.mkv-carto input:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
-.mkv-carto button.primary{background:rgba(150,118,255,.3);border-color:var(--line-strong);color:#fff}
-.mkv-carto button[aria-pressed="true"]{background:rgba(150,118,255,.34);border-color:var(--line-strong);color:#fff}
+.mkv-carto canvas.mkv-c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;transition:opacity .9s ease}
+/* Salto a otro sistema: la imagen se apaga mientras se preparan los sombreadores y vuelve cuando el cielo está listo */
+.mkv-carto.saltando canvas.mkv-c{opacity:0;transition-duration:.24s}
+.mkv-carto.saltando .labels{opacity:0}
+.mkv-carto button,.mkv-carto input{font:600 12px/1 var(--f-mono);color:var(--text)}
+.mkv-carto button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 14px;letter-spacing:.03em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.mkv-carto button:hover{border-color:var(--accent)}
+.mkv-carto button:focus-visible,.mkv-carto input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mkv-carto button.primary{background:var(--accent);border-color:var(--accent);color:var(--void);box-shadow:0 0 18px rgba(181,155,255,.35)}
+.mkv-carto button.primary:hover{background:var(--accent-claro);border-color:var(--accent-claro)}
+.mkv-carto button[aria-pressed="true"]{background:rgba(181,155,255,.18);border-color:var(--accent);color:var(--glow)}
 .mkv-carto .top{position:absolute;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;
   padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));pointer-events:none;z-index:5}
 .mkv-carto .top>*{pointer-events:auto}
-.mkv-carto .brand{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
-.mkv-carto .brand b{color:var(--violet);font-weight:600}
+.mkv-carto .brand{font:500 11.5px/1.2 var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.mkv-carto .brand b{color:var(--accent);font-weight:700}
 .mkv-carto .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mkv-carto .seed{display:flex}
-.mkv-carto .seed input{width:9.5em;background:var(--hull);border:1px solid var(--line);border-right:0;border-radius:4px 0 0 4px;padding:8px 10px;letter-spacing:.08em}
-.mkv-carto .seed button{border-radius:0 4px 4px 0}
-.mkv-carto .panel{position:absolute;z-index:4;background:var(--hull);border:1px solid var(--line);border-radius:8px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.mkv-carto .sys{left:max(16px,env(safe-area-inset-left,0px));top:64px;width:320px;max-height:calc(100% - 64px - 92px);overflow:auto;padding:14px 14px 10px}
-.mkv-carto .sys h1{font-size:22px;font-weight:600;margin:0 0 2px;letter-spacing:.02em;color:#fff}
-.mkv-carto .desig{font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.mkv-carto .seed input{width:9.5em;background:var(--panel);border:1px solid var(--line);border-right:0;border-radius:999px 0 0 999px;padding:9px 8px 9px 14px;letter-spacing:.03em}
+.mkv-carto .seed button{border-radius:0 999px 999px 0}
+.mkv-carto .panel{position:absolute;z-index:4;background:var(--panel-denso);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.mkv-carto .sys{left:max(16px,env(safe-area-inset-left,0px));top:var(--cab);width:clamp(232px,23vw,320px);max-height:calc(100% - var(--cab) - var(--barra) - 4px);overflow:auto;padding:14px 14px 10px;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent}
+.mkv-carto .sys h1{font:700 18px/1.25 var(--f-display);margin:4px 0 2px;letter-spacing:.04em;color:#fff}
+.mkv-carto .desig{font:500 10.5px/1.45 var(--f-mono);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
 .mkv-carto .tags{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
-.mkv-carto .tag{font-size:11px;padding:3px 7px;border-radius:99px;border:1px solid var(--line);color:var(--glow);background:rgba(150,118,255,.12)}
+.mkv-carto .tag{font-size:11px;padding:3px 7px;border-radius:99px;border:1px solid var(--line);color:var(--claro);background:rgba(150,118,255,.12)}
 .mkv-carto .tag.civ{border-color:rgba(255,210,122,.45);color:var(--gold);background:rgba(255,210,122,.08)}
 .mkv-carto .tag.anom{border-color:rgba(255,138,168,.45);color:var(--rose);background:rgba(255,138,168,.08)}
-.mkv-carto .nota{font-family:var(--font-lore);font-style:italic;color:var(--muted);font-size:14px;line-height:1.45;margin:6px 0 10px}
+.mkv-carto .nota{font-style:italic;color:var(--muted);font-size:13.5px;line-height:1.5;margin:6px 0 10px}
 .mkv-carto .sec{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;list-style:none}
 .mkv-carto .list{list-style:none;margin:0;padding:0}
-.mkv-carto .list li button{width:100%;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:1px solid transparent;padding:6px 6px;border-radius:5px;backdrop-filter:none;-webkit-backdrop-filter:none}
-.mkv-carto .list li button:hover,.mkv-carto .list li button[aria-current="true"]{background:rgba(150,118,255,.14);border-color:var(--line)}
+.mkv-carto .list li button{width:100%;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:1px solid transparent;padding:6px 8px;border-radius:9px;font:400 13px/1.2 var(--f-body);letter-spacing:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.mkv-carto .list li button:hover,.mkv-carto .list li button[aria-current="true"]{background:var(--accent-suave);border-color:var(--line)}
 .mkv-carto .dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .mkv-carto .li-main{flex:1;min-width:0}
-.mkv-carto .li-name{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkv-carto .li-name{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkv-carto .li-sub{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkv-carto .li-badge{font-size:10px;color:var(--gold)}
-.mkv-carto .info{right:max(16px,env(safe-area-inset-right,0px));top:64px;width:330px;max-height:calc(100% - 64px - 92px - 250px);overflow:auto;padding:14px;display:none}
+.mkv-carto .info{right:max(16px,env(safe-area-inset-right,0px));top:var(--cab);width:clamp(250px,25vw,330px);max-height:calc(100% - var(--cab) - var(--barra) - var(--mapa) - 14px);overflow:auto;padding:14px;display:none;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent}
+.mkv-carto .info button.primary{width:100%;margin-top:6px;padding:11px;white-space:normal;line-height:1.3}
 .mkv-carto .info.open{display:block}
-.mkv-carto .info h2{margin:0;font-size:19px;color:#fff;font-weight:600}
-.mkv-carto .info .close{float:right;padding:4px 8px;margin:-4px -4px 0 8px}
+.mkv-carto .info h2{margin:3px 0 0;font:700 16px/1.3 var(--f-display);letter-spacing:.04em;color:#fff}
+.mkv-carto .info .close{float:right;padding:6px 9px;margin:-4px -4px 0 8px}
 .mkv-carto .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;margin:10px 0}
 .mkv-carto .kv dt{color:var(--muted)}
 .mkv-carto .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-.mkv-carto .lore{font-family:var(--font-lore);font-size:14.5px;line-height:1.5;color:#ddd6ff;margin:8px 0}
+.mkv-carto .lore{font-size:14px;line-height:1.55;color:var(--claro);margin:8px 0}
 .mkv-carto .callout{border-left:2px solid var(--gold);padding:6px 10px;margin:10px 0;background:rgba(255,210,122,.06);font-size:13px;line-height:1.45}
 .mkv-carto .callout.g{border-color:var(--teal);background:rgba(111,240,192,.06)}
 .mkv-carto .callout.r{border-color:var(--rose);background:rgba(255,138,168,.06)}
 .mkv-carto .bottom{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;
   padding:8px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
 .mkv-carto .bottom>*{pointer-events:auto}
-.mkv-carto .time{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--hull);border:1px solid var(--line);border-radius:8px;padding:6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.mkv-carto .time{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.mkv-carto .speeds{display:flex;gap:4px}
 .mkv-carto .time button{padding:7px 9px;backdrop-filter:none;-webkit-backdrop-filter:none}
-.mkv-carto .clock{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--glow);padding:0 8px;min-width:11em}
+.mkv-carto .clock{font:500 12px/1 var(--f-mono);color:var(--claro);padding:0 10px;min-width:11em}
 .mkv-carto .layers{display:flex;gap:6px;flex-wrap:wrap}
 .mkv-carto .layers button{font-size:12px;padding:7px 9px}
-.mkv-carto .mapWrap{right:max(16px,env(safe-area-inset-right,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));width:230px;height:230px;padding:0;overflow:hidden}
+.mkv-carto .mapWrap{right:max(16px,env(safe-area-inset-right,0px));bottom:calc(var(--barra) + 2px);width:var(--mapa);height:var(--mapa);padding:0;overflow:hidden}
 .mkv-carto .map{width:100%;height:100%;display:block;cursor:crosshair}
 .mkv-carto .maplabel{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);pointer-events:none}
-.mkv-carto .labels{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
-.mkv-carto .lbl{position:absolute;left:0;top:0;will-change:transform;font-size:11.5px;letter-spacing:.06em;color:var(--glow);white-space:nowrap;text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:auto;cursor:pointer;padding:2px 4px;opacity:.88}
+.mkv-carto .mapa-f{display:none}
+.mkv-carto .labels{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;transition:opacity .5s}
+.mkv-carto .lbl{position:absolute;left:0;top:0;will-change:transform;font-size:11.5px;letter-spacing:.06em;color:var(--claro);white-space:nowrap;text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:auto;cursor:pointer;padding:2px 4px;opacity:.88}
 .mkv-carto .lbl:hover{opacity:1;color:#fff}
 .mkv-carto .lbl.estrella{color:#ffe7c0;font-weight:600}
 .mkv-carto .lbl.lagrange{color:var(--gold);font-size:10.5px}
 .mkv-carto .lbl.cometa{color:#a8d4ff}
 .mkv-carto .lbl.anomalia{color:var(--rose)}
 .mkv-carto .lbl.cinturon{color:#cbbfe8;font-size:10.5px;opacity:.7}
-.mkv-carto .toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:var(--hull-strong);border:1px solid var(--line-strong);padding:8px 14px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+.mkv-carto .toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:var(--panel-denso);border:1px solid var(--line-strong);padding:8px 14px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
 .mkv-carto .toast.on{opacity:1}
-.mkv-carto .help{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:11px;color:var(--muted);z-index:3;pointer-events:none;letter-spacing:.08em;text-align:center;white-space:nowrap}
+.mkv-carto .help{position:absolute;left:50%;bottom:calc(var(--barra) + 8px);transform:translateX(-50%);font-size:12px;color:var(--claro);z-index:3;pointer-events:none;letter-spacing:.06em;text-align:center;line-height:1.6;text-shadow:0 0 6px #000,0 0 2px #000;animation:mkvayuda 11s ease forwards}
+@keyframes mkvayuda{0%,8%{opacity:0}14%,82%{opacity:.9}100%{opacity:0;visibility:hidden}}
 .mkv-carto .loading{position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:var(--void);font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);transition:opacity .6s}
-.mkv-carto .loading.hide{opacity:0;pointer-events:none}
-.mkv-carto .toggleSys{display:none}
+.mkv-carto .loading.hide{opacity:0;pointer-events:none;background:transparent}
+.mkv-carto.saltando .loading.hide{opacity:1;transition:opacity .4s .8s}
+.mkv-carto .toggleSys,.mkv-carto .capasBtn{display:none}
+.mkv-carto .derecha{display:flex;gap:6px;align-items:center}
+.mkv-carto .entorno{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 8px}
+.mkv-carto .entorno b{color:var(--claro);font-weight:500}
+/* Destinos: hoja con las paradas que merecen la pena */
+.mkv-carto .destinos{position:absolute;inset:0;z-index:8;display:none;place-items:center;padding:calc(var(--cab) + 4px) 16px calc(var(--barra) + 4px);background:rgba(5,3,18,.55)}
+.mkv-carto .destinos.on{display:grid}
+.mkv-carto .hoja{width:min(1060px,100%);max-height:100%;overflow:auto;background:rgb(12,8,27);border:1px solid var(--line-strong);border-radius:16px;padding:18px 18px 20px;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent}
+.mkv-carto .hoja header{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}
+.mkv-carto .hoja h2{margin:0;font:700 18px/1.2 var(--f-display);letter-spacing:.05em;color:#fff}
+.mkv-carto .hoja header p{margin:0;flex:1;color:var(--muted);font-size:13px;line-height:1.45}
+.mkv-carto .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));gap:12px}
+.mkv-carto button.dest{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;padding:0;overflow:hidden;border-radius:9px;background:rgba(26,18,58,.6);backdrop-filter:none;-webkit-backdrop-filter:none;letter-spacing:0}
+.mkv-carto button.dest img{display:block;flex:0 0 auto;width:100%;aspect-ratio:8/5;object-fit:cover;background:#05030f}
+.mkv-carto button.dest span{display:block;padding:0 11px}
+.mkv-carto button.dest .t{font:600 14px/1.3 var(--f-body);color:#fff;margin:9px 0 4px}
+.mkv-carto button.dest .d{font:400 12.5px/1.45 var(--f-body);color:var(--muted);padding-bottom:11px}
+.mkv-carto button.dest[aria-current="true"]{border-color:var(--gold)}
+.mkv-carto .velo{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff 0%,#e4d6ff 40%,#8a6bff 100%)}
+@media (max-width: 1360px){
+  /* Las capas se recogen en un botón para que la barra quepa en una fila */
+  .mkv-carto .capasBtn{display:inline-block}
+  .mkv-carto .derecha{position:relative}
+  .mkv-carto .layers{display:none;position:absolute;right:0;bottom:calc(100% + 8px);flex-direction:column;align-items:stretch;width:max-content;background:var(--panel-denso);border:1px solid var(--line-strong);border-radius:14px;padding:8px}
+  .mkv-carto .layers.on{display:flex}
+  .mkv-carto .layers button{text-align:left}
+}
+@media (max-width: 1100px){ .mkv-carto{--mapa:168px} .mkv-carto .brand{font-size:11px;letter-spacing:.14em} .mkv-carto .seed input{width:7.5em} .mkv-carto .copy{display:none} .mkv-carto .clock{min-width:8.5em} }
+@media (max-height: 640px){ .mkv-carto{--mapa:140px} }
 @media (max-width: 760px){
-  .mkv-carto .sys{top:auto;bottom:calc(112px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:40vh;display:none}
+  .mkv-carto{--mapa:104px}
+  .mkv-carto .sys{top:auto;bottom:calc(var(--barra) + 4px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;max-height:42vh;display:none}
   .mkv-carto .sys.open{display:block}
   .mkv-carto .toggleSys{display:inline-block}
-  .mkv-carto .info{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(112px + env(safe-area-inset-bottom,0px));max-height:40vh}
-  .mkv-carto .mapWrap{width:112px;height:112px;top:calc(100px + env(safe-area-inset-top,0px));bottom:auto;right:max(12px,env(safe-area-inset-right,0px))}
-  .mkv-carto .brand,.mkv-carto .help,.mkv-carto .copy,.mkv-carto .wide{display:none}
-  .mkv-carto .seed input{width:6.5em}
-  .mkv-carto .bottom{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px}
+  .mkv-carto .info{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(var(--barra) + 4px);max-height:42vh}
+  .mkv-carto .mapWrap{top:calc(var(--cab) + 2px);bottom:auto;right:max(12px,env(safe-area-inset-right,0px))}
+  .mkv-carto .brand,.mkv-carto .wide{display:none}
+  .mkv-carto .top{gap:6px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+  .mkv-carto .controls{gap:6px;width:100%}
+  .mkv-carto .seed{flex:1 1 72px;min-width:0}
+  .mkv-carto .controls>button{padding:9px 11px}
+  .mkv-carto .seed input{width:100%;min-width:0}
+  .mkv-carto .help{width:calc(100% - 32px);bottom:calc(var(--barra) + 14px)}
+  .mkv-carto .bottom{flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+  .mkv-carto .time{flex:0 1 auto;min-width:0;flex-wrap:nowrap;gap:4px;padding:4px}
   .mkv-carto .time>*{flex:0 0 auto}
-  .mkv-carto .speeds{order:3}
-  .mkv-carto .time,.mkv-carto .layers{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .mkv-carto .time::-webkit-scrollbar,.mkv-carto .layers::-webkit-scrollbar{display:none}
-  .mkv-carto .speeds{display:flex;gap:6px}
-  .mkv-carto .clock{min-width:0;white-space:nowrap;font-size:11.5px}
-  .mkv-carto .time button,.mkv-carto .layers button{padding:7px 8px;font-size:11.5px;white-space:nowrap;flex:0 0 auto}
+  .mkv-carto .speeds button{display:none}
+  .mkv-carto .speeds button[aria-pressed="true"]{display:inline-block}
+  .mkv-carto .seed button,.mkv-carto .clock,.mkv-carto .mapa-t{display:none}
+  .mkv-carto .mapa-f{display:inline}
+  .mkv-carto .mapWrap{height:calc(var(--mapa) + 15px)}
+  .mkv-carto .map{height:var(--mapa)}
+  .mkv-carto .maplabel{left:0;right:0;top:auto;bottom:6px;text-align:center;letter-spacing:.02em;text-transform:none;color:var(--claro)}
+  .mkv-carto .seed input{border-right:1px solid var(--line);border-radius:999px}
+  .mkv-carto .time button,.mkv-carto .derecha>button{padding:9px 9px;font-size:12px;white-space:nowrap}
+  .mkv-carto .hoja{padding:14px 12px}
+  .mkv-carto .hoja header{flex-wrap:wrap;gap:4px 12px}
+  .mkv-carto .rejilla{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:9px}
 }
-@media (prefers-reduced-motion: reduce){ .mkv-carto canvas.mkv-c.jump{animation:none} }
+/* Móvil tumbado: la ficha ocupa el sitio del mapa mientras está abierta */
+@media (max-height: 480px) and (min-width: 761px){
+  .mkv-carto{--mapa:112px}
+  .mkv-carto .speeds button{display:none}
+  .mkv-carto .speeds button[aria-pressed="true"]{display:inline-block}
+  .mkv-carto .help{display:none}
+  .mkv-carto .info{max-height:calc(100% - var(--cab) - var(--barra) - 4px)}
+  .mkv-carto .info.open~.mapWrap{display:none}
+  .mkv-carto .destinos{padding:8px 16px}
+}
 `;
 
 const HTML = `
@@ -126,22 +185,26 @@ const HTML = `
   <div class="brand">La <b>Malkevnia</b> · Cartografía estelar</div>
   <div class="controls">
     <button class="toggleSys" aria-expanded="false">Sistema</button>
-    <div class="seed"><input aria-label="Semilla del sistema" spellcheck="false" autocomplete="off"><button data-act="go">Ir</button></div>
+    <button class="primary" data-act="destinos" aria-expanded="false">Destinos</button>
+    <div class="seed"><input aria-label="Semilla del sistema" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go"><button data-act="go">Ir</button></div>
     <button class="copy" data-act="copy" title="Copiar enlace a este sistema">Copiar</button>
-    <button class="primary" data-act="next">Siguiente<span class="wide"> sistema</span> ›</button>
+    <button data-act="next" title="Saltar a un sistema al azar (N)">Al azar<span class="wide"> ›</span></button>
     <button data-act="exit" hidden>⟵ Volver a la nave</button>
   </div>
 </header>
 <aside class="panel sys" aria-label="Sistema"></aside>
 <aside class="panel info" aria-live="polite"></aside>
-<div class="panel mapWrap"><span class="maplabel">Mapa</span><canvas class="map" aria-label="Mapa del sistema visto desde arriba"></canvas></div>
-<div class="help">Arrastra para girar · rueda o pellizco para acercarte · clic en un nombre para seguirlo · espacio pausa</div>
+<div class="panel mapWrap"><span class="maplabel"><span class="mapa-t">Mapa</span><span class="mapa-f"></span></span><canvas class="map" aria-label="Mapa del sistema visto desde arriba"></canvas></div>
+<div class="help">Arrastra para girar, acércate con la rueda o pellizcando y pulsa un nombre para seguirlo</div>
 <footer class="bottom">
   <div class="time" role="group" aria-label="Tiempo">
     <button data-act="pause" aria-pressed="false" title="Pausa (espacio)">❚❚</button>
     <span class="speeds"></span>
     <span class="clock">Día 0</span>
   </div>
+  <div class="derecha">
+  <button data-act="general" title="Ver el sistema entero (V)">Vista general</button>
+  <button class="capasBtn" data-act="capas" aria-expanded="false">Capas</button>
   <div class="layers" role="group" aria-label="Capas">
     <button data-layer="orbitas" aria-pressed="true">Órbitas</button>
     <button data-layer="zonas" aria-pressed="false">Gravedad y zonas</button>
@@ -149,15 +212,18 @@ const HTML = `
     <button data-layer="cinturones" aria-pressed="true">Cinturones</button>
     <button data-layer="etiquetas" aria-pressed="true">Nombres</button>
   </div>
+  </div>
 </footer>
+<div class="destinos" role="dialog" aria-modal="true" aria-label="Destinos"><div class="hoja"></div></div>
+<div class="velo"></div>
 <div class="toast"></div>`;
 
 function ensureStyles() {
   if (document.getElementById('mkv-carto-css')) return;
   const st = document.createElement('style'); st.id = 'mkv-carto-css'; st.textContent = CSS; document.head.appendChild(st);
-  if (!document.querySelector('link[data-mkv-fonts]')) {
+  if (!document.querySelector('link[data-mkv-fonts],link[href*="Orbitron"]')) {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.mkvFonts = '1';
-    l.href = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Spectral:ital,wght@0,400;1,400&display=swap';
+    l.href = 'https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@500;600&display=swap';
     document.head.appendChild(l);
   }
 }
@@ -168,13 +234,16 @@ function ensureStyles() {
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const fmt = (x, d = 2) => (Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-2 && x !== 0)) ? x.toExponential(1).replace('e+', '·10^').replace('e-', '·10^-') : (+(+x).toFixed(d)).toLocaleString('es-ES');
 const fmtDias = (d) => d < 2 ? `${fmt(d * 24, 1)} h` : d < 800 ? `${fmt(d, 1)} días` : `${fmt(d / 365.25, 1)} años`;
+const minus = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PLANET_DOT = { rocoso: '#b9a894', desertico: '#e0b070', oceanico: '#4ea0ff', vergel: '#6fd08a', volcanico: '#ff6a3a', helado: '#bfe4ff', gaseoso: '#e0b0ff', jupiter_caliente: '#ff9a6a', gigante_helado: '#7ac8ff', mini_neptuno: '#8ab8ff', archipielago: '#4ec8d8', pantanoso: '#8aa060', tundra: '#cfd8e8' };
-const SPEEDS = [[0.25, '¼ d/s'], [2, '2 d/s'], [10, '10 d/s'], [60, '2 m/s'], [365, '1 a/s'], [3650, '10 a/s']];
+const SPEEDS = [[0.25, '¼ d/s'], [2, '2 d/s'], [10, '10 d/s'], [60, '2 meses/s'], [365, '1 año/s'], [3650, '10 años/s']];
 function randomSeed() { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.getRandomValues(new Uint32Array(7)); for (const v of b) s += c[v % c.length]; return s; }
 
 /**
- * @param {{contenedor?:HTMLElement, semilla?:string, usarHash?:boolean, calidad?:'alta'|'media'|'baja', alSalir?:Function, alCargar?:Function}} opts
+ * @param {{contenedor?:HTMLElement, semilla?:string, usarHash?:boolean, calidad?:'alta'|'media'|'baja', alSalir?:Function, alCargar?:Function, crearCivilizacion?:Function, resolucionFija?:boolean}} opts
+ *   crearCivilizacion: (semilla, meta, { star }) => objeto con attach(planeta, { scene }), update(dt) y dispose() (módulo de civilizaciones)
+ *   resolucionFija: no baja la resolución aunque el equipo vaya justo (para capturas)
  */
 export function crearVisor(opts = {}) {
   ensureStyles();
@@ -189,7 +258,7 @@ export function crearVisor(opts = {}) {
 
   /* ---------- Render ---------- */
   const canvas = $('canvas.mkv-c');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja', powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // el compositor pinta aparte: el antialias del lienzo no haría nada
   renderer.setPixelRatio(calidad === 'baja' ? 1 : Math.min(devicePixelRatio, calidad === 'media' ? 1.25 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -198,24 +267,32 @@ export function crearVisor(opts = {}) {
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = 0.07; controls.zoomSpeed = 1.1; controls.rotateSpeed = 0.6;
   // Orden: escena → bloom → lente gravitatoria → salida (con la lente antes, el bloom rellena de gris la sombra del agujero negro)
-  const composer = new EffectComposer(renderer);
+  // Antialias solo donde se pinta la escena (renderTarget1); el segundo destino es para los efectos
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: calidad === 'baja' ? 0 : 4 }));
+  composer.renderTarget2.samples = 0; composer.renderTarget2.depthBuffer = false;
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = calidad === 'baja' ? null : new UnrealBloomPass(new THREE.Vector2(256, 256), 0.8, 0.45, 0.8);
+  const bloom = calidad === 'baja' ? null : new Resplandor({ fuerza: 0.95, umbral: 0.85, niveles: 6 });
   if (bloom) composer.addPass(bloom);
   const lensPass = new ShaderPass(LensingShader);
   composer.addPass(lensPass);
   composer.addPass(new OutputPass());
 
-  let sys = null, backdrop = null, focus = null, labels = [], showLabels = true, flight = null, speedIdx = 1, disposed = false;
+  const cielo = { value: null };          // cubo del fondo: lo comparten los agujeros negros y de gusano
+  let sys = null, backdrop = null, focus = null, labels = [], showLabels = true, flight = null, speedIdx = 1, disposed = false, cruzando = null;
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const prevFocusPos = new THREE.Vector3();
   const detail = calidad === 'alta' ? 'media' : 'baja';
 
   /* ---------- Tiempo ---------- */
   const speedsEl = $('.speeds');
+  function ponVelocidad(i) {
+    speedIdx = i; sys?.setTimeScale(SPEEDS[i][0]); if (sys?.state.paused) togglePause();
+    [...speedsEl.children].forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
+  }
   SPEEDS.forEach(([v, l], i) => {
     const b = document.createElement('button'); b.textContent = l; b.title = `${v} días por segundo`;
     b.setAttribute('aria-pressed', String(i === speedIdx));
-    b.onclick = () => { speedIdx = i; sys?.setTimeScale(v); if (sys?.state.paused) togglePause(); [...speedsEl.children].forEach((c, k) => c.setAttribute('aria-pressed', String(k === i))); };
+    b.onclick = () => ponVelocidad(i === speedIdx && !sys?.state.paused && matchMedia('(max-width: 760px), (max-height: 480px)').matches ? (i + 1) % SPEEDS.length : i);
     speedsEl.appendChild(b);
   });
   const pauseBtn = $('[data-act="pause"]');
@@ -236,9 +313,32 @@ export function crearVisor(opts = {}) {
   $('[data-act="go"]').onclick = () => go(seedInput.value.trim());
   seedInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { go(seedInput.value.trim()); seedInput.blur(); } else if (e.key === 'Escape') { seedInput.value = sys?.spec.seed ?? ''; seedInput.blur(); } e.stopPropagation(); });
   $('[data-act="next"]').onclick = () => go(randomSeed());
+  $('[data-act="general"]').onclick = () => vistaGeneral();
+  const capasBtn = $('[data-act="capas"]'), capasEl = $('.layers');
+  const abreCapas = (on) => { capasEl.classList.toggle('on', on); capasBtn.setAttribute('aria-expanded', String(on)); capasBtn.setAttribute('aria-pressed', String(on)); };
+  capasBtn.onclick = () => abreCapas(!capasEl.classList.contains('on'));
+
+  /* ---------- Destinos ---------- */
+  const destBtn = $('[data-act="destinos"]'), destEl = $('.destinos'), hoja = $('.hoja');
+  let destinos = null;
+  async function abreDestinos(on) {
+    destEl.classList.toggle('on', on); destBtn.setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    try { destinos ??= (await import('./destinos.js')).DESTINOS; } catch (e) { destinos = []; }
+    hoja.innerHTML = `<header><h2>Destinos</h2><p>Sistemas que merecen la parada. Todos salen de su semilla, igual que los que te toquen al azar.</p><button aria-label="Cerrar destinos">✕</button></header>
+      <div class="rejilla">${destinos.map((d, i) => `<button class="dest" data-i="${i}" ${d.semilla === sys?.spec.seed ? 'aria-current="true"' : ''}>${d.mini ? `<img alt="" src="${d.mini}">` : ''}<span class="t">${esc(d.titulo)}</span><span class="d">${esc(d.texto)}</span></button>`).join('')}</div>`;
+    hoja.querySelector('header button').onclick = () => abreDestinos(false);
+    hoja.querySelectorAll('.dest').forEach((b) => b.onclick = () => { const d = destinos[+b.dataset.i]; abreDestinos(false); if (d.semilla === sys?.spec.seed) llegar(d.llegada); else { proxima = { semilla: d.semilla, llegada: d.llegada }; go(d.semilla); } });
+    hoja.querySelector('.dest[aria-current]')?.focus?.({ preventScroll: true });
+  }
+  destBtn.onclick = () => abreDestinos(!destEl.classList.contains('on'));
+  destEl.addEventListener('click', (e) => { if (e.target === destEl) abreDestinos(false); });
+  let proxima = null;          // cómo llegar al siguiente sistema (lo ponen los destinos y el agujero de gusano)
+  // Dentro de un marco de otra web (el visor de Artifacts) la dirección de la página no lleva a ningún sitio: se copia la semilla
+  let enlazable = !!opts.usarHash; try { if (window.top !== window) enlazable = enlazable && window.top.location.origin === location.origin; } catch { enlazable = false; }
+  if (!enlazable) $('[data-act="copy"]').title = 'Copiar la semilla de este sistema para volver a él';
   $('[data-act="copy"]').onclick = async () => {
-    const text = opts.usarHash ? location.href : sys.spec.seed;
-    try { await navigator.clipboard.writeText(text); toast(opts.usarHash ? 'Enlace copiado' : `Semilla copiada: ${sys.spec.seed}`); } catch { toast(`Semilla: ${sys.spec.seed}`); }
+    try { await navigator.clipboard.writeText(enlazable ? location.href : sys.spec.seed); toast(enlazable ? 'Enlace copiado' : `Semilla copiada: ${sys.spec.seed}`); } catch { toast(`Semilla: ${sys.spec.seed}`); }
   };
   const exitBtn = $('[data-act="exit"]');
   if (opts.alSalir) { exitBtn.hidden = false; exitBtn.onclick = () => opts.alSalir(); }
@@ -251,23 +351,26 @@ export function crearVisor(opts = {}) {
     if (!root.isConnected || e.target.tagName === 'INPUT') return;
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
     else if (e.key === 'n' || e.key === 'N') $('[data-act="next"]').click();
+    else if (e.key === 'v' || e.key === 'V') vistaGeneral();
     else if (e.key === 'Escape') {
-      if ($('.info').classList.contains('open')) { closeInfo(); setFocus(null); }
+      if (destEl.classList.contains('on')) abreDestinos(false);
+      else if (capasEl.classList.contains('on')) abreCapas(false);
+      else if ($('.info').classList.contains('open')) { closeInfo(); vistaGeneral(); }
       else if (opts.alSalir) opts.alSalir();
     }
   };
   addEventListener('keydown', onKey);
 
   /* ---------- Carga ---------- */
-  function cargar(seed) {
-    canvas.classList.remove('jump'); void canvas.offsetWidth; canvas.classList.add('jump');
+  function cargar(seed, llegada) {
     if (sys) { sys.dispose(); sys = null; }
     if (backdrop) { backdrop.dispose(); backdrop = null; }
     const spec = generateSystem(seed || 'malkevnia');
-    sys = buildSystem(spec, { detail, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio() });
+    sys = buildSystem(spec, { detail, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
     scene.add(sys.group);
     backdrop = createBackdrop(spec, { stars: calidad === 'baja' ? 3500 : 7000 });
     scene.add(backdrop.group);
+    cielo.value = backdrop.textura;
     root.querySelectorAll('[data-layer]').forEach((b) => { const k = b.dataset.layer; if (k !== 'etiquetas') sys.setVisible({ [k]: b.getAttribute('aria-pressed') === 'true' }); });
     pauseBtn.setAttribute('aria-pressed', 'false'); pauseBtn.textContent = '❚❚';
     seedInput.value = spec.seed;
@@ -275,18 +378,46 @@ export function crearVisor(opts = {}) {
     renderSystemPanel(spec);
     buildLabels();
     closeInfo();
-    focus = null; flight = null;
-    const ext = sys.extension;
-    if (ext > 700) {
-      const a = sys.getBody('A');
-      focus = a; prevFocusPos.copy(a.position);
-      controls.target.copy(a.position); camera.position.copy(a.position).add(new THREE.Vector3(0, 90, 220));
-    } else { controls.target.set(0, 0, 0); camera.position.set(0, ext * 0.55, ext * 1.05); }
-    controls.maxDistance = Math.max(ext * 4, 400);
-    controls.minDistance = 0.6;
-    $('.loading').classList.add('hide');
+    focus = null; flight = null; cruzando = null;
+    controls.maxDistance = Math.max(sys.extension * 4, 400);
+    if (proxima?.semilla === spec.seed) llegada ??= proxima.llegada;
+    proxima = null;
+    camera.position.set(0, sys.extension * 0.4, sys.extension); controls.target.set(0, 0, 0);
+    llegar(llegada);
+    preparar();
     opts.alCargar?.(spec);
     return spec;
+  }
+
+  // Los sombreadores se compilan en segundo plano antes de pintar el primer fotograma, y ya no se sueltan al cambiar
+  // de sistema: ni tirón al llegar ni vuelta a compilar en el siguiente salto.
+  let listo = false, turno = 0, saltoDesde = 0, programas = 0;
+  const guardados = new WeakSet();
+  // Three borra un programa cuando se suelta el último material que lo usa: el primero de cada clase no se suelta
+  function guardaProgramas(...raices) {
+    if (renderer.info.programs.length === programas && !raices.length) return;
+    for (const r of raices.length ? raices : [scene]) r.traverse((o) => {
+      for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+        let nuevo = false; renderer.properties.get(m).programs?.forEach((p) => { if (!guardados.has(p)) { guardados.add(p); nuevo = true; } });
+        if (nuevo) m.dispose = () => {};
+      }
+    });
+    programas = renderer.info.programs.length;
+  }
+  function preparar() {
+    const mio = ++turno; listo = false; saltoDesde = performance.now(); root.classList.add('saltando');
+    const lista = [[scene, camera]];
+    scene.traverse((o) => { const f = o.userData.sombreadores; if (f) lista.push(...f(renderer)); });
+    const antes = renderer.getRenderTarget();
+    renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
+    for (const [e, c] of lista) renderer.compile(e, c);
+    renderer.setRenderTarget(antes); guardaProgramas(...lista.map(([e]) => e));
+    const mira = () => {
+      if (disposed || mio !== turno) return;
+      if (performance.now() - saltoDesde < 12000 && !renderer.info.programs.every((p) => p.isReady())) { setTimeout(mira, 20); return; }
+      listo = true; clock.getDelta();
+    };
+    mira();
   }
 
   function renderSystemPanel(spec) {
@@ -300,9 +431,10 @@ export function crearVisor(opts = {}) {
     el.innerHTML = `
       <div class="desig">${esc(spec.designacion)} · ${esc(spec.arquitecturaNombre)}</div>
       <h1>${esc(spec.nombre)}</h1>
-      <div class="tags">${spec.etiquetas.map((t) => `<span class="tag ${/[Cc]ivilizaci/.test(t) ? 'civ' : spec.anomalias.some((a) => a.nombre === t) ? 'anom' : ''}">${esc(t)}</span>`).join('')}
+      <div class="tags">${spec.etiquetas.filter((t) => t !== spec.arquitecturaNombre).map((t) => `<span class="tag ${/[Cc]ivilizaci/.test(t) ? 'civ' : spec.anomalias.some((a) => a.nombre === t) ? 'anom' : ''}">${esc(t)}</span>`).join('')}
         <span class="tag">${spec.planetas.length} ${spec.planetas.length === 1 ? 'planeta' : 'planetas'}</span><span class="tag">${spec.totalLunas} ${spec.totalLunas === 1 ? 'luna' : 'lunas'}</span></div>
       <p class="nota">«${esc(spec.notaCapitan)}»</p>
+      ${spec.entorno ? `<p class="entorno"><b>${esc(spec.entorno.nombre)}.</b> ${esc(spec.entorno.descripcion)}</p>` : ''}
       <div class="sec">Estrellas</div><ul class="list">${stars}</ul>
       <div class="sec">Planetas</div><ul class="list">${planets || '<li class="li-sub" style="padding:6px">Ningún planeta. Solo polvo y silencio.</li>'}</ul>
       ${spec.cinturones.length ? `<div class="sec">Cinturones</div><ul class="list">${spec.cinturones.map((c) => `<li><button data-focus="${c.id}"><span class="dot" style="color:#a898c8;background:#a898c8;border-radius:2px"></span><span class="li-main"><span class="li-name">${esc(c.tipoNombre)}</span><span class="li-sub">${fmt(c.interiorUA)}–${fmt(c.exteriorUA)} UA</span></span></button></li>`).join('')}</ul>` : ''}
@@ -368,45 +500,93 @@ export function crearVisor(opts = {}) {
       html += `<dl class="kv"><dt>Órbita</dt><dd>${fmt(d.orbita.aUA)} UA · e ${d.orbita.e}</dd><dt>Periodo</dt><dd>${fmtDias(d.orbita.periodoDias)}</dd></dl><p class="lore">La cola siempre apunta lejos de la luz: azul la de iones, recta; blanca la de polvo, curvada hacia atrás. Detrás deja una corriente de meteoroides: si un planeta la cruza, lluvia de estrellas.</p>`;
     } else {
       html += `<p class="lore">${esc(d.descripcion || '')}</p>`;
+      if (b.destino) html += `<button class="primary" data-cruzar>Cruzar a ${esc(b.destino.nombre)}</button><div class="callout g">Lo que se ve dentro es el cielo de ${esc(b.destino.nombre)}: ${esc(minus(b.destino.entorno?.nombre))}.</div>`;
       if (d.huecosKirkwood?.length) html += `<div class="callout g">${d.huecosKirkwood.length} ${d.huecosKirkwood.length === 1 ? 'hueco' : 'huecos'} de Kirkwood por resonancia con ${esc(sys.spec.planetas.find((p) => p.id === d.resonanteCon)?.nombre || 'el gigante')}.</div>`;
     }
     info.innerHTML = html;
     info.querySelector('.close').onclick = () => { closeInfo(); };
+    const cr = info.querySelector('[data-cruzar]'); if (cr) cr.onclick = () => cruzar(b);
     info.classList.add('open');
     if (innerWidth < 760) { sysPanel.classList.remove('open'); toggleSys.setAttribute('aria-expanded', 'false'); }
     updateViewOffset();
   }
 
   /* ---------- Cámara que sigue ---------- */
-  function setFocus(b) {
+  const _dir = new THREE.Vector3(), _fin = new THREE.Vector3();
+  const distDe = (b) => b.encuadre ?? (b.tipo === 'cinturon' ? Math.max(80, (b.datos?.exteriorEscena || 0) * 1.6) : b.tipo === 'lagrange' ? 25 : Math.max(b.alcance || b.radio || 1, 0.6) * 4.5 + 3);
+  function dirActual(out) { out.copy(camera.position).sub(controls.target); return out.lengthSq() < 1e-6 ? out.set(0, 0.4, 1).normalize() : out.normalize(); }
+  // En pantallas anchas los cuerpos caben con holgura; en vertical hay que alejarse para que no se salgan
+  const holgura = () => { const a = (root.clientWidth || innerWidth) / (root.clientHeight || innerHeight); return a < 1 ? 1 / Math.max(a, 0.5) * 0.8 : 1; };
+  function setFocus(b, o = {}) {
     focus = b;
+    controls.autoRotate = false;
     if (!b) return;
     prevFocusPos.copy(b.position);
-    const r = Math.max(b.alcance || b.radio || 1, 0.6);
-    const dist = b.encuadre ?? (b.tipo === 'cinturon' ? Math.max(80, (b.datos?.exteriorEscena || 0) * 1.6) : b.tipo === 'lagrange' ? 25 : r * 4.5 + 3);
-    const dir = camera.position.clone().sub(controls.target).normalize();
-    if (dir.lengthSq() < 0.5) dir.set(0, 0.4, 1).normalize();
-    dir.y = Math.max(dir.y, 0.22); dir.normalize();
-    flight = { t: 0, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), dir, dist };
+    controls.minDistance = Math.max(0.12, (b.radioVista || b.radio || 0.3) * 1.15);
+    const dir = dirActual(new THREE.Vector3());
+    if (b.vista) b.vista(dir, _dir.copy(dir)); else { dir.y = Math.max(dir.y, 0.22); dir.normalize(); }
+    flight = { t: 0, dur: o.dur ?? 1.4, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), tgt: null, dir, dist: (o.dist ?? distDe(b)) * holgura() };
+  }
+  // Llegada a un sistema: directo a lo más llamativo, acercándose despacio
+  function llegar(l) {
+    const P = l || sys.portada(), b = sys.getBody(P.id) || sys.bodies[0];
+    setFocus(b, { dist: P.dist, dur: quieto ? 0 : 3.2 }); velocidadComoda(b);
+    const f = flight; f.fromTgt.copy(b.position); f.fromPos.copy(b.position).addScaledVector(f.dir, f.dist * (quieto ? 1 : 1.9)); f.suave = true;
+    camera.position.copy(f.fromPos); controls.target.copy(b.position);
+    controls.autoRotate = !quieto; controls.autoRotateSpeed = 0.22;
+    root.querySelectorAll('.sys [data-focus]').forEach((x) => x.toggleAttribute('aria-current', x.dataset.focus === b.id));
+  }
+  // Al llegar, el reloj va al paso que pide el sitio: una binaria de tres días a 2 d/s marea
+  function velocidadComoda(b) {
+    const par = b.tipo === 'estrella' ? findPair(sys.spec.jerarquia, b.id) : null;
+    const o = par?.orbita ?? (b.tipo === 'planeta' ? b.datos.orbita : null), P = o ? o.periodoVisualDias ?? o.periodoDias : 1e3;
+    ponVelocidad(P < 36 ? 0 : 1);
+  }
+  function vistaGeneral() {
+    if (!sys || cruzando) return;
+    closeInfo(); focus = null; controls.autoRotate = false; controls.minDistance = 0.6;
+    const ext = sys.extension, lejos = ext > 700, c = lejos ? sys.getBody('A').position.clone() : new THREE.Vector3();
+    flight = { t: 0, dur: 1.8, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), tgt: c, dir: new THREE.Vector3(0, 0.52, 1).normalize(), dist: (lejos ? 260 : ext * 1.2) * holgura() };
+  }
+  // Agujero de gusano: la nave se deja caer dentro y sale en el sistema del otro lado
+  function cruzar(b) {
+    if (cruzando || !b?.destino) return;
+    closeInfo(); setFocus(b); flight = null; controls.enabled = false; controls.minDistance = 0;
+    cruzando = { t: 0, b, de: camera.position.clone(), semilla: b.destino.seed };
   }
   function updateCamera(dt) {
     if (focus) {
-      const delta = focus.position.clone().sub(prevFocusPos);
+      const delta = _fin.copy(focus.position).sub(prevFocusPos);
       camera.position.add(delta); controls.target.add(delta);
       if (flight) { flight.fromPos.add(delta); flight.fromTgt.add(delta); }
+      if (cruzando) cruzando.de.add(delta);
       prevFocusPos.copy(focus.position);
     }
+    if (cruzando) {
+      const c = cruzando; c.t = Math.min(1, c.t + dt / 2.4);
+      camera.position.lerpVectors(c.de, c.b.position, 1 - Math.pow(1 - c.t * c.t * c.t, 1.15));
+      velo.style.opacity = String(Math.max(0, (c.t - 0.86) / 0.14));
+      if (c.t >= 1) {
+        const s = c.semilla; cruzando = null; controls.enabled = true;
+        go(s); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0';
+      }
+      return;
+    }
     if (flight) {
-      flight.t = Math.min(1, flight.t + dt / 1.4);
-      const k = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - Math.pow(-2 * flight.t + 2, 3) / 2;
-      const tgt = focus ? focus.position : flight.fromTgt;
-      const endPos = tgt.clone().addScaledVector(flight.dir, flight.dist);
+      flight.t = flight.dur > 0 ? Math.min(1, flight.t + dt / flight.dur) : 1;
+      const k = flight.suave ? 1 - Math.pow(1 - flight.t, 3) : flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - Math.pow(-2 * flight.t + 2, 3) / 2;
+      const tgt = flight.tgt || (focus ? focus.position : flight.fromTgt);
+      _fin.copy(tgt).addScaledVector(flight.dir, flight.dist);
       controls.target.lerpVectors(flight.fromTgt, tgt, k);
-      camera.position.lerpVectors(flight.fromPos, endPos, k);
+      camera.position.lerpVectors(flight.fromPos, _fin, k);
       if (flight.t >= 1) flight = null;
     }
+    // Cerca de un cuerpo las órbitas son rayas que estorban: se apagan casi del todo
+    if (sys) { const ext = Math.min(sys.extension, 700); sys.setAtenuacion(0.12 + 0.88 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), ext * 0.10, ext * 0.62)); }
   }
-  canvas.addEventListener('pointerdown', () => { flight = null; });
+  const velo = $('.velo');
+  const suelta = () => { flight = null; controls.autoRotate = false; };
+  canvas.addEventListener('pointerdown', suelta); canvas.addEventListener('wheel', suelta, { passive: true });
 
   /* ---------- Etiquetas ---------- */
   const labelsEl = $('.labels');
@@ -439,11 +619,11 @@ export function crearVisor(opts = {}) {
         const dist = _p.distanceTo(camera.position);
         _p.project(camera);
         if (_p.z > 1 || _p.z < -1 || Math.abs(_p.x) > 1.1 || Math.abs(_p.y) > 1.1) show = false;
-        const pr = (b.radio || 0.3) / dist * h;
+        const pr = (b.radioVista || b.radio || 0.3) / dist * h;
         if (b.tipo === 'planeta' && pr < 0.25 && dist > 600) show = false;
         if ((b.tipo === 'lagrange' || b.tipo === 'cinturon') && dist > 900) show = false;
         if (show) {
-          const off = Math.min(Math.max(pr * 1.2, 8), 60);
+          const off = Math.min(Math.max(pr * 1.12 + 6, 9), h * 0.42);
           const x = (_p.x * 0.5 + 0.5) * w, y = (-_p.y * 0.5 + 0.5) * h + off;
           // Si choca con un nombre más importante ya colocado, se esconde
           const x0 = x - L.w / 2, x1 = x + L.w / 2, y0 = y, y1 = y + 16;
@@ -508,7 +688,7 @@ export function crearVisor(opts = {}) {
   });
 
   /* ---------- Bucle ---------- */
-  const clockEl = $('.clock');
+  const clockEl = $('.clock'), fechaEl = $('.mapa-f');
   const clockText = (t) => { const y = Math.floor(t / 365.25), d = Math.floor(t - y * 365.25); return `Año ${y.toLocaleString('es-ES')} · día ${d}`; };
   function resize() {
     const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
@@ -518,28 +698,49 @@ export function crearVisor(opts = {}) {
     sys?.setViewportHeight(h * renderer.getPixelRatio());
     lensPass.uniforms.uAspect.value = w / h;
   }
-  const ro = new ResizeObserver(resize); ro.observe(root);
+  const cabEl = $('.top'), barraEl = $('.bottom');
+  const mide = () => { root.style.setProperty('--cab', `${cabEl.offsetHeight}px`); root.style.setProperty('--barra', `${barraEl.offsetHeight}px`); };
+  const ro = new ResizeObserver(() => { mide(); resize(); }); ro.observe(root);
+  const roBarras = new ResizeObserver(mide); roBarras.observe(cabEl); roBarras.observe(barraEl);
   const clock = new THREE.Clock();
   let mapT = 0, corriendo = false;
+  // Si el equipo va justo se baja la resolución poco a poco (los agujeros negros y las nebulosas llenan la pantalla de cuentas)
+  const prBase = renderer.getPixelRatio();
+  let escala = 1, media = 16, tMedida = 0, subidas = 0, parones = 0;
+  function ajustaResolucion(bruto) {
+    if (opts.resolucionFija) return;
+    if (bruto <= 0.4) parones = 0; else if (++parones < 3) return; else bruto = 0.4;   // un parón suelto no cuenta; varios seguidos, sí
+    media += (bruto * 1000 - media) * 0.06; tMedida += bruto;
+    if (tMedida < 1.6) return;
+    tMedida = 0;
+    if (media > 33 && composer.renderTarget1.samples > 0) { composer.renderTarget1.samples = 0; composer.renderTarget1.dispose(); media = 20; return; }   // lo primero, el antialias
+    const nueva = media > 33 && escala > 0.5 ? Math.max(0.5, escala * (media > 60 ? 0.7 : 0.84)) : media < 14 && escala < 1 && subidas < 3 ? (subidas++, Math.min(1, escala * 1.15)) : escala;
+    if (media > 45 && escala <= 0.5 && bloom?.enabled) bloom.enabled = false;            // ya no hay más que bajar: fuera el resplandor
+    if (nueva !== escala) { escala = nueva; renderer.setPixelRatio(prBase * escala); composer.setPixelRatio(prBase * escala); resize(); media = 20; }
+  }
   const frame = () => {
-    if (disposed || !sys) return;
-    const dt = Math.min(clock.getDelta(), 0.1);
+    if (disposed || !sys || !listo) return;
+    const bruto = clock.getDelta(), dt = Math.min(bruto, 0.1);
+    ajustaResolucion(bruto);
     sys.update(dt, camera);
     updateCamera(dt);
-    controls.update();
+    if (!cruzando) controls.update();
     backdrop.update(camera, renderer.getPixelRatio() * (root.clientHeight || innerHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
-    lensUniformsFrom(sys.lenses, camera, lensPass.uniforms);
-    composer.render();
+    lensUniformsFrom(sys.lenses, camera, lensPass.uniforms); lensPass.enabled = lensPass.uniforms.uCount.value > 0;
+    composer.readBuffer = composer.renderTarget1; composer.writeBuffer = composer.renderTarget2;
+    composer.render(); guardaProgramas();
+    if (saltoDesde && (backdrop.completo || performance.now() - saltoDesde > 6000) && performance.now() - saltoDesde > 280) { saltoDesde = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); }
     updateLabels();
-    if ((mapT += dt) > 0.1) { mapT = 0; drawMap(); clockEl.textContent = clockText(sys.time); }
+    if ((mapT += dt) > 0.1) { mapT = 0; drawMap(); clockEl.textContent = fechaEl.textContent = clockText(sys.time); }
   };
   // start()/stop(): para el bucle sin soltar nada (la capa unificada los llama al pausar)
   const start = () => { if (disposed || corriendo) return; corriendo = true; clock.getDelta(); renderer.setAnimationLoop(frame); };
   const stop = () => { corriendo = false; renderer.setAnimationLoop(null); };
   start();
 
-  resize();
-  cargar(opts.semilla || (opts.usarHash && decodeURIComponent(location.hash.slice(1))) || 'malkevnia');
+  mide(); resize();
+  const delHash = opts.usarHash ? decodeURIComponent(location.hash.slice(1)) : '';
+  cargar(opts.semilla || delHash || opts.portada?.semilla || 'malkevnia', !opts.semilla && !delHash ? opts.portada?.llegada : undefined);
 
   function dispose() {
     if (disposed) return;
@@ -547,7 +748,7 @@ export function crearVisor(opts = {}) {
     renderer.setAnimationLoop(null);
     removeEventListener('keydown', onKey);
     if (opts.usarHash) removeEventListener('hashchange', onHash);
-    ro.disconnect();
+    ro.disconnect(); roBarras.disconnect();
     sys?.dispose(); backdrop?.dispose();
     controls.dispose();
     composer.passes.forEach((p) => p.dispose?.());
@@ -559,6 +760,9 @@ export function crearVisor(opts = {}) {
   return {
     cargar, dispose, start, stop, root, renderer, scene, camera,
     get sistema() { return sys; },
-    enfocar(id) { const b = sys?.getBody(id); if (b) { setFocus(b); openInfo(b); } return !!b; },
+    enfocar(id, o) { const b = sys?.getBody(id); if (b) { setFocus(b, o); openInfo(b); } return !!b; },
+    vistaGeneral, destinos: () => abreDestinos(true),
+    /** Entra por el agujero de gusano del sistema, si lo hay */
+    cruzar() { const b = sys?.bodies.find((x) => x.destino); if (b) cruzar(b); return !!b; },
   };
 }

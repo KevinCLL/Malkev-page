@@ -1,0 +1,203 @@
+// Arranque: el telón, la preparación de las salas y la elección de la calidad.
+//
+// La nave empezaba a pintar en cuanto arrancaba, con los módulos todavía llegando. Cada módulo trae luces y
+// materiales, y cada cambio obligaba a la tarjeta gráfica a compilar otra vez casi toda la nave detrás de la
+// pantalla de inicio (187 programas compilados para usar 77). Ahora:
+//
+//   1. con el telón echado no se dibuja nada hasta que todos los módulos están en su sitio;
+//   2. se compilan los shaders una sola vez, se suben las texturas y se dibuja cada sala una vez a escondidas, que
+//      es lo que quita los tirones de la primera visita;
+//   3. se mide cuánto tarda la tarjeta gráfica en las vistas más pesadas y se elige con eso la calidad, antes de
+//      embarcar. Durante la visita solo se mueve la resolución: cambiar de nivel recompila la nave y se nota;
+//   4. se levanta el telón. Quien pulse EMBARCAR antes de tiempo entra solo en cuanto esté lista.
+
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const NIVELES = ['bajo', 'medio', 'alto', 'ultra'];
+const CLAVE = 'malkevnia.equipo.v1';     // { gpu, nivel, ms }: lo que se midió la última vez en este equipo
+const HOLGURA = 11.5;                    // ms de tarjeta gráfica por fotograma: deja sitio para llegar a 60 por segundo
+const recordado = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || null; } catch { return null; } };
+const enAuto = RP => { const p = RP?.preferencias?.() || {}; return (!p.preset || p.preset === 'auto') && p.dinamica !== false; };
+
+/* ---------- 1 · el telón ---------- */
+let telon = null;
+export const elTelon = () => telon;
+
+/** Se llama en cuanto existe la nave y antes de su primer fotograma (previo.js). */
+export function echarTelon(M) {
+  const raiz = document.documentElement, ponerEnNave = M.setRender;
+  if (!ponerEnNave) return null;
+  let propio = null, abierto = false, retenido = false, tiempo = 0, RP = null;
+  import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).then(m => {
+    RP = m;
+    // en este equipo ya se midió: se empieza directamente en el nivel que aguantó
+    const r = recordado(); if (r && enAuto(RP) && !abierto && NIVELES.includes(r.nivel) && RP.detect(M.renderer).gpu === r.gpu && RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel);
+  }, () => {});
+  const pintar = (dt = 1 / 60, t = tiempo) => {
+    if (propio) { try { propio(dt, t); return; } catch (e) { console.error('setRender', e); propio = null; } }
+    const c = M.composer;
+    if (RP) RP.render(M.renderer, M.scene, M.camera, c); else if (c) c.render(); else M.renderer.render(M.scene, M.camera);
+  };
+  M.setRender = fn => { propio = typeof fn === 'function' ? fn : null; };
+  ponerEnNave((dt, t) => { tiempo = t; if (abierto && !retenido) pintar(dt, t); });
+  raiz.classList.add('mk-telon');
+  const abrir = () => { if (abierto) return; abierto = true; clearTimeout(seguro); requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('mk-telon'))); };
+  const seguro = setTimeout(abrir, 90000);                       // si la capa no llegara a cargar
+  addEventListener('malkevnia:start', abrir, { once: true });
+  return telon = { pintar, abrir, get abierto() { return abierto; }, retener(v) { retenido = !!v; } };
+}
+
+/* ---------- 2 · EMBARCAR antes de tiempo ---------- */
+let embarque = null;
+export const elEmbarque = () => embarque;
+
+/** Quien pulsa antes de que la nave esté lista no entra a trompicones: el botón cuenta lo que falta y luego embarca solo. */
+export function vigilarEmbarque(boton, { tope = 30000 } = {}) {
+  if (!boton) return null;
+  let lista = false, pedido = 0, f = 0, rotulo = '';
+  const pintar = () => { boton.textContent = `Preparando la nave · ${Math.round(f * 100)} %`; };
+  const alPulsar = e => {
+    if (lista || e.target?.closest?.('#go') !== boton) return;
+    e.stopPropagation(); e.preventDefault();
+    if (pedido) return;
+    pedido = setTimeout(terminar, tope); rotulo = boton.textContent; boton.setAttribute('aria-busy', 'true'); pintar();
+  };
+  const terminar = () => {
+    if (lista) return; lista = true; document.removeEventListener('click', alPulsar, true);
+    if (!pedido) return;
+    clearTimeout(pedido); boton.textContent = rotulo; boton.removeAttribute('aria-busy'); boton.click();
+  };
+  document.addEventListener('click', alPulsar, true);
+  return embarque = { avance(v) { f = v; if (pedido && !lista) pintar(); }, terminar, get lista() { return lista; } };
+}
+
+/* ---------- 3 · preparación ---------- */
+const TURNO = { inicio: 14, jugando: 3 };   // ms por turno: con la pantalla de inicio delante y ya a bordo
+
+const texturasDe = escena => {
+  const l = new Set();
+  const mete = t => { if (t?.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture) l.add(t); };
+  escena.traverse(o => {
+    for (const m of [].concat(o.material || [])) {
+      for (const k in m) mete(m[k]);
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) { if (Array.isArray(u?.value)) u.value.forEach(mete); else mete(u?.value); }
+    }
+  });
+  return [...l];
+};
+const cargada = t => { const i = t.image; if (!i || t.version === 0) return false; if (i.complete === false) return false; return Array.isArray(i) ? i.every(x => x && x.complete !== false) : (i.width ?? i.videoWidth ?? 1) > 0; };
+
+export async function preparar({ M, RP, jugando = () => false, alAvanzar = () => {} }) {
+  const { renderer, scene, camera, player } = M, gl = renderer.getContext(), T = M.THREE;
+  const t0 = performance.now(), res = { nivel: null, ms: 0, programas: 0, texturas: 0, medidas: [] };
+  const equipo = RP?.detect?.(renderer) || {};
+  const respiro = () => espera(jugando() ? 60 : 0);
+  const luz = () => M.extensiones?.iluminacion?.pipeline || null;
+  const nivelActual = () => RP?.ajustes?.()?.nombre || 'medio';
+
+  /* --- shaders: el programa depende de a dónde se pinte (búfer lineal con postproceso, pantalla sin él) --- */
+  async function compilar() {
+    const dibujos = setInterval(() => { const l = renderer.info.programs || []; if (l.length) alAvanzar(.7 * l.filter(p => !p.isReady || p.isReady()).length / l.length); }, 250);
+    try {
+      const il = luz(); let promesa;
+      if (il?.preparar) promesa = il.preparar();
+      else {
+        const conPost = !!M.composer && RP?.ajustes?.()?.postproceso !== false, destino = renderer.getRenderTarget();
+        const bufer = conPost ? new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }) : null;   // basta uno mínimo del mismo tipo
+        try { renderer.setRenderTarget(bufer); promesa = renderer.compileAsync ? renderer.compileAsync(scene, camera) : void renderer.compile(scene, camera); }
+        finally { renderer.setRenderTarget(destino); bufer?.dispose(); }
+      }
+      await Promise.race([Promise.resolve(promesa), espera(60000)]);
+    } catch (e) { console.warn('preparar: shaders', e); } finally { clearInterval(dibujos); }
+  }
+
+  /* --- texturas: se decodifican fuera del hilo principal y se suben unas pocas por turno --- */
+  async function subirTexturas(desde, hasta) {
+    const todas = texturasDe(scene).filter(cargada);
+    await Promise.race([Promise.allSettled(todas.map(t => (t.image instanceof HTMLImageElement && t.image.decode ? t.image.decode() : null))), espera(6000)]);
+    for (let i = 0; i < todas.length;) {
+      const t1 = performance.now(), tope = jugando() ? TURNO.jugando : TURNO.inicio;
+      do { try { renderer.initTexture(todas[i]); res.texturas++; } catch { /* textura rara: ya la subirá Three */ } i++; } while (i < todas.length && performance.now() - t1 < tope);
+      alAvanzar(desde + (hasta - desde) * i / todas.length);
+      await respiro();
+    }
+  }
+
+  /* --- dibujar desde otro sitio sin que nadie se entere: todo pasa dentro de una misma tarea --- */
+  const desde = (p, fn) => {
+    const j = { x: player.x, z: player.z }, pos = camera.position.clone(), rot = camera.rotation.clone();
+    try {
+      player.x = p.x; player.z = p.z; camera.position.set(p.x, 1.65, p.z); camera.rotation.set(0, p.yaw, 0); camera.updateMatrixWorld();
+      M.visibilidad?.colocar?.(); fn();
+    } finally { player.x = j.x; player.z = j.z; camera.position.copy(pos); camera.rotation.copy(rot); camera.updateMatrixWorld(); M.visibilidad?.colocar?.(); }
+  };
+  const salas = M.layout?.rooms || [];
+  const vistas = salas.flatMap(r => r.spawn ? [{ sala: r.id, x: r.spawn.x, z: r.spawn.z, yaw: r.spawn.yaw }, { sala: r.id, x: r.spawn.x, z: r.spawn.z, yaw: r.spawn.yaw + Math.PI }] : []);
+  async function pasearASolas(de, a) {
+    const il = luz(); il?.set?.({ carasPorFrame: 6 });       // las fotos de reflejo, de paso: una sala por fotograma
+    try {
+      const quedan = () => il?.motor?.reflejos?.pendientes || 0;
+      for (let i = 0; !jugando() && (i < vistas.length || (quedan() && i < 90)); i++) {
+        const v = vistas[i % vistas.length]; if (v) desde(v, () => telon.pintar()); else telon.pintar();
+        alAvanzar(de + (a - de) * Math.min(1, i / vistas.length));
+        await respiro();
+      }
+    } finally { il?.set?.({ carasPorFrame: null }); }
+  }
+
+  /* --- cuánto tarda de verdad la tarjeta gráfica --- */
+  const acabe = () => new Promise(ok => {
+    const s = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return ok(); gl.flush(); const t1 = performance.now();
+    const mira = () => { const e = gl.clientWaitSync(s, 0, 0); if (e === gl.TIMEOUT_EXPIRED && performance.now() - t1 < 4000) return void setTimeout(mira, 0); gl.deleteSync(s); ok(); };
+    setTimeout(mira, 0);
+  });
+  async function medir() {
+    // las tres vistas que más cuestan: el puente con sus ventanales, el pasillo entero y una sala llena
+    const p = M.rooms?.pasillo, sitios = [vistas.find(v => v.sala === 'puente'), p && { x: p.x0 + 6, z: p.cz, yaw: -Math.PI / 2 }, vistas.find(v => v.sala === 'recreativa')].filter(Boolean);
+    let peor = 0;
+    for (const s of sitios) {
+      desde(s, () => { telon.pintar(); telon.pintar(); }); await acabe();
+      let n = 3, ms = 0;
+      for (let v = 0; v < 2; v++) { const t1 = performance.now(); desde(s, () => { for (let k = 0; k < n; k++) telon.pintar(); }); await acabe(); ms = (performance.now() - t1) / n; if (ms > 8) break; n = 12; }
+      peor = Math.max(peor, ms); if (jugando()) break;
+    }
+    return peor;
+  }
+
+  await compilar();
+  await subirTexturas(.7, .85);
+  // en un equipo que dibuja por software cada fotograma cuesta segundos y ya va en «bajo»: no hay nada que medir
+  if (!jugando() && telon && (!equipo.software || window.MALKEVNIA_MEDIR)) {
+    telon.retener(true);
+    try {
+      await pasearASolas(.85, .95);
+      // calidad: solo si el visitante la tiene en Auto; si ha elegido una a mano, se respeta
+      for (let intento = 0; enAuto(RP) && !jugando() && intento < 3; intento++) {
+        const nivel = nivelActual(), i = NIVELES.indexOf(nivel), escala = RP.escala?.() ?? 1, minima = RP.ajustes()?.escalaMin ?? .6;
+        const ms = (await medir()) / (escala * escala); if (jugando()) break;      // referido a la resolución completa
+        res.medidas.push({ nivel, ms: +ms.toFixed(2) });
+        const cabe = Math.sqrt(HOLGURA / Math.max(ms, .1));
+        const cambiar = async n => { RP.applyPreset(null, null, n); await compilar(); await subirTexturas(.7, .9); await pasearASolas(.9, .95); };
+        if (cabe < Math.max(.78, minima) && i > 0) { await cambiar(NIVELES[i - 1]); continue; }
+        // una tarjeta que el navegador no identifica empieza en medio: si va muy sobrada, sube a alto
+        if (nivel === 'medio' && !equipo.movil && ms < 3.2 && !res.medidas.some(m => m.nivel === 'alto')) { await cambiar('alto'); continue; }
+        RP.setEscala?.(Math.min(1, Math.max(minima, cabe))); break;
+      }
+      const final = res.medidas.at(-1);
+      if (final) try { localStorage.setItem(CLAVE, JSON.stringify({ gpu: equipo.gpu, nivel: nivelActual(), ms: final.ms })); } catch { /* sin almacenamiento */ }
+    } catch (e) { console.warn('preparar: medida', e); } finally { telon.retener(false); }
+  }
+  res.nivel = nivelActual(); res.programas = renderer.info.programs?.length || 0; res.ms = Math.round(performance.now() - t0);
+  alAvanzar(1);
+  return res;
+}
+
+/**
+ * Resolución dinámica durante la visita, con el nivel ya elegido como techo. No cuenta mientras se prepara la nave ni
+ * en los primeros instantes a bordo: los fotogramas de esos momentos no dicen nada del equipo.
+ */
+export function afinar(RP, renderer, { pausado = false } = {}) {
+  if (!RP?.autoTune) return null;
+  const c = RP.autoTune(renderer, 60, { techo: RP.ajustes?.()?.nombre || 'ultra' });
+  c?.pausar?.(pausado);
+  return c;
+}

@@ -6,23 +6,23 @@
 // entrada comentada en la build. `requiere` lista lo que se carga con rutas calculadas, que no puede rastrear.
 // `espera`: milisegundos antes de darla por perdida (15000 si no se dice nada).
 const extensiones = [
+  { id: 'intro', nombre: 'Cinemática de arranque', entrada: '../modulos/intro/montaje.js', requiere: ['../universo-3d/ship.js'] },
   // exploración
   { id: 'civilizaciones', nombre: 'Civilizaciones', entrada: '../modulos/civilizaciones/montaje.js' },
   { id: 'sistemas-estelares', nombre: 'Cartografía estelar', entrada: '../modulos/sistemas-estelares/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'mundos-exoticos', nombre: 'Mundos exóticos', entrada: '../modulos/mundos-exoticos/montaje.js' },
+  { id: 'mundos-exoticos', nombre: 'Mundos exóticos', entrada: '../modulos/mundos-exoticos/montaje.js' },
   { id: 'fenomenos', nombre: 'Fenómenos espaciales', entrada: '../modulos/fenomenos/montaje.js', requiere: ['../modulos/fenomenos/tipos/asteroides.js', '../modulos/fenomenos/tipos/cometa.js', '../modulos/fenomenos/tipos/nebulosa.js', '../modulos/fenomenos/tipos/pulsar.js', '../modulos/fenomenos/tipos/erupcion.js', '../modulos/fenomenos/tipos/tormenta.js', '../modulos/fenomenos/tipos/chatarra.js'] },
-  // (omitida en esta build, falta algún fichero) { id: 'superficies', nombre: 'Superficies a pie', entrada: '../modulos/superficies/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'paseo-espacial', nombre: 'Paseo espacial', entrada: '../modulos/paseo-espacial/montaje.js' },
+  { id: 'superficies', nombre: 'Superficies a pie', entrada: '../modulos/superficies/montaje.js' },
+  { id: 'paseo-espacial', nombre: 'Paseo espacial', entrada: '../modulos/paseo-espacial/montaje.js' },
   // a bordo
   { id: 'libreria-3d', nombre: 'Biblioteca', entrada: '../modulos/libreria-3d/montaje.js' },
   { id: 'iluminacion', nombre: 'Iluminación', entrada: '../modulos/iluminacion/montaje.js', espera: 40000 },
-  // (omitida en esta build, falta algún fichero) { id: 'camarote', nombre: 'Camarote del capitán', entrada: '../modulos/camarote/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' },
+  { id: 'camarote', nombre: 'Camarote del capitán', entrada: '../modulos/camarote/montaje.js' },
+  { id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' },
   // (omitida en esta build, falta algún fichero) { id: 'orbitas', nombre: 'Planetario', entrada: '../modulos/orbitas/montaje.js' },
   { id: 'recreativas', nombre: 'Recreativas', entrada: '../modulos/recreativas/montaje.js' },
   { id: 'tripulacion', nombre: 'Tripulación', entrada: '../modulos/tripulacion/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
+  { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
   // (omitida en esta build, falta algún fichero) { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
-  // (omitida en esta build, falta algún fichero) { id: 'vr', nombre: 'Realidad virtual', entrada: '../modulos/vr/montaje.js' },
 ];
 export default extensiones;

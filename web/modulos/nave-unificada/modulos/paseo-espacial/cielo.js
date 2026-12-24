@@ -1,0 +1,237 @@
+// cielo.js · El espacio alrededor de La Malkevnia: casi negro, Vía Láctea con polvo, nebulosas, pocas estrellas, sol y la luna Ápside.
+// Todo procedural. Lo caro (nebulosas y galaxia) se hornea una vez en un mapa cúbico, por teselas y sin bloquear la página;
+// después el cielo entero cuesta una lectura de textura por píxel.
+import * as THREE from 'three';
+
+// ============================================================ ruido en textura 3D (R, G, B: ruido de valor; A: celdas de Worley invertidas)
+const NR = 64;
+function azar(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function texturaRuido() {
+  const r = azar(20261223), n = NR, d = new Uint16Array(n * n * n * 4), hf = THREE.DataUtils.toHalfFloat;
+  const tabla = new Uint16Array(1024); for (let i = 0; i < 1024; i++) tabla[i] = hf(i / 1023);
+  const C = 9, cel = new Float32Array(C * C * C * 3); for (let i = 0; i < cel.length; i++) cel[i] = r();
+  for (let z = 0, o = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
+    d[o] = tabla[(r() * 1024) | 0]; d[o + 1] = tabla[(r() * 1024) | 0]; d[o + 2] = tabla[(r() * 1024) | 0];
+    const px = x / n * C, py = y / n * C, pz = z / n * C, ix = px | 0, iy = py | 0, iz = pz | 0; let m = 9;
+    for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
+      const k = (((iz + c + C) % C) * C + ((iy + b + C) % C)) * C + ((ix + a + C) % C), dx = ix + a + cel[k * 3] - px, dy = iy + b + cel[k * 3 + 1] - py, dz = iz + c + cel[k * 3 + 2] - pz, e = dx * dx + dy * dy + dz * dz;
+      if (e < m) m = e;
+    }
+    d[o + 3] = tabla[Math.max(0, Math.min(1023, ((1 - Math.sqrt(m)) * 1023) | 0))];
+  }
+  const t = new THREE.Data3DTexture(d, n, n, n);
+  t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 4; t.needsUpdate = true;
+  return t;
+}
+
+export const RUIDO = /* glsl */`
+precision highp sampler3D;
+uniform sampler3D uR;
+vec4 R4(vec3 p){ vec3 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return texture(uR, (i + f + .5)/${NR}.); }
+float R1(vec3 p){ return R4(p).x; }
+float celdas(vec3 p){ return texture(uR, p/9.).a; }
+const mat3 MR = mat3(.00,.80,.60, -.80,.36,-.48, -.60,-.48,.64);
+float fbm(vec3 p, int n){ float s = 0., a = .5, t = 0.; for (int i = 0; i < n; i++){ s += a*R1(p); t += a; p = MR*p*2.03 + 7.1; a *= .52; } return s/t; }
+float crestas(vec3 p, int n){ float s = 0., a = .5, t = 0., w = 1.; for (int i = 0; i < n; i++){ float r = 1. - abs(2.*R1(p) - 1.); r = r*r*r; s += a*r*w; t += a; w = clamp(r*1.7, .15, 1.); p = MR*p*2.07 + 3.7; a *= .55; } return s/t; }
+`;
+
+// ============================================================ horno: pinta sombreadores caros en texturas, tesela a tesela, dejando respirar a la GPU
+export function crearHorno(renderer) {
+  const gl = renderer.getContext(), escena = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const malla = new THREE.Mesh(g); malla.frustumCulled = false; escena.add(malla);
+  const ruido = texturaRuido();
+  function pinta(rt, cara, mat, x, y, w, h) {
+    const rt0 = renderer.getRenderTarget(), ac = renderer.autoClear, sm = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled;
+    renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
+    rt.scissorTest = true; rt.scissor.set(x, y, w, h); malla.material = mat;
+    renderer.setRenderTarget(rt, cara); renderer.render(escena, cam);
+    rt.scissorTest = false; renderer.setRenderTarget(rt0); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm; renderer.xr.enabled = xr;
+  }
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  /** Espera a que la GPU termine lo pedido sin bloquear el hilo. */
+  async function turno() {
+    if (!gl.fenceSync) return espera(0);
+    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    for (let i = 0; i < 4000; i++) { await espera(i < 4 ? 0 : 4); const e = gl.clientWaitSync(s, 0, 0); if (e !== gl.TIMEOUT_EXPIRED) break; }
+    gl.deleteSync(s);
+  }
+  return {
+    ruido, turno,
+    /** Hornea `mat` en `rt` (todas las caras si es cúbico). Con `vivo()` falso se abandona. */
+    async cocer(rt, mat, { caras = 1, tesela = 512, vivo = () => true, avance } = {}) {
+      const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0;
+      for (let c = 0; c < caras; c++) {
+        if (mat.uniforms.uCara) mat.uniforms.uCara.value = c;
+        for (let y = 0; y < H; y += tesela) for (let x = 0; x < W; x += tesela) {
+          if (!vivo()) return false;
+          pinta(rt, caras > 1 ? c : 0, mat, x, y, Math.min(tesela, W - x), Math.min(tesela, H - y)); await turno(); avance?.(++k / n);
+        }
+      }
+      if (rt.texture.generateMipmaps) { gl.activeTexture(gl.TEXTURE0); const props = renderer.properties.get(rt.texture), tipo = caras > 1 ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D; if (props.__webglTexture) { renderer.state.bindTexture(tipo, props.__webglTexture); gl.generateMipmap(tipo); renderer.state.unbindTexture(); } }
+      return true;
+    },
+    dispose() { g.dispose(); ruido.dispose(); },
+  };
+}
+
+const VERT_PLANO = 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }';
+const CARA = /* glsl */`
+uniform int uCara; uniform vec2 uTam;
+vec3 direccion(){ vec2 c = gl_FragCoord.xy/uTam*2. - 1.;
+  if (uCara == 0) return normalize(vec3(1., -c.y, -c.x)); if (uCara == 1) return normalize(vec3(-1., -c.y, c.x));
+  if (uCara == 2) return normalize(vec3(c.x, 1., c.y)); if (uCara == 3) return normalize(vec3(c.x, -1., -c.y));
+  if (uCara == 4) return normalize(vec3(c.x, -c.y, 1.)); return normalize(vec3(-c.x, -c.y, -1.)); }`;
+
+// Normal del plano galáctico (la misma que universo-3d, para que el cielo cuadre con el de las ventanas) y centro de la galaxia.
+export const GAL_N = new THREE.Vector3(0.25, 1, 0.35).normalize();
+export const GAL_C = new THREE.Vector3(-0.35, 0.42, -0.85).addScaledVector(GAL_N, -new THREE.Vector3(-0.35, 0.42, -0.85).dot(GAL_N)).normalize();
+
+const GLSL_CIELO = /* glsl */`
+uniform vec3 uGN, uGC; uniform float uFina;
+// una nebulosa de emisión: envoltura irregular, gas ondulado, filamentos, cavidad con cúmulo y polvo oscuro delante
+vec3 nebulosa(vec3 d, vec3 c, float rad, float sem, vec3 cA, vec3 cB, vec3 cC, float fuerza){
+  float ang = acos(clamp(dot(d, c), -1., 1.))/rad; if (ang > 1.75) return vec3(0.);
+  vec3 p = d*(2.1/rad) + sem;
+  vec3 w = R4(p*.75).xyz - .5; w += .55*(R4(p*1.7 + w*1.5 + 4.).xyz - .5); w += .28*(R4(p*3.9 + w*1.8 + 9.).xyz - .5);
+  float env = smoothstep(1.22, .05, ang + w.x*.95);
+  float gas = fbm(p*1.25 + w*1.9, 7), fil = crestas(p*1.7 + w*2.2 + 21., 6), fino = crestas(p*4.6 + w*3.1 + 2., 5);
+  float cav = smoothstep(.02, .42, ang + w.y*.55);
+  float den = env*pow(smoothstep(.28, .92, gas), 1.55)*(.35 + .65*cav);
+  float bor = env*fil*(.35 + .65*smoothstep(.2, .6, gas));
+  float pol = smoothstep(.47, .80, fbm(p*1.05 + w*2.4 + 40., 7)*.8 + .28*fino)*smoothstep(1.5, .5, ang);
+  vec3 col = mix(cA, cB, smoothstep(.30, .72, gas + (.45 - ang)*.45 + w.z*.35));
+  vec3 e = col*(den*1.15 + bor*.62) + cC*(bor*fino*1.5 + den*fil*.65)*smoothstep(1.15, .15, ang);
+  e += mix(cC, vec3(1.), .4)*exp(-ang*ang*11.)*.10*(1. + w.x);
+  return e*exp(-pol*vec3(2.0, 2.5, 3.1))*fuerza;
+}
+// polvo de estrellas: motas de un téxel, más apretadas donde hay más luz
+float motas(vec3 d, float esc, float dens){ vec3 x = d*esc, i = floor(x), f = x - i; vec3 h = fract(sin(vec3(dot(i, vec3(127.1, 311.7, 74.7)), dot(i, vec3(269.5, 183.3, 246.1)), dot(i, vec3(113.5, 271.9, 124.6))))*43758.5453);
+  float k = fract(h.x*17.3 + h.y*7.1); return step(1. - dens, k)*exp(-dot(f - .25 - h*.5, f - .25 - h*.5)*11.)*(.25 + 3.2*pow(h.z, 7.)); }
+vec3 cielo(vec3 d){
+  float z = dot(d, uGN), cg = dot(d, uGC);
+  vec3 q = d*3.1; vec3 w = R4(q*.9).xyz - .5; w += .5*(R4(q*2.1 + w).xyz - .5);
+  float ond = z + w.x*.055;
+  float bulbo = exp(-pow(acos(clamp(cg, -1., 1.))*1.55, 2.));
+  float banda = exp(-pow(ond*(5.2 - 2.1*bulbo + w.y*1.5), 2.)), ancho = exp(-pow(ond*2.3, 2.));
+  float nubes = fbm(q*1.7 + w*1.6, 7), grano = fbm(d*62., 3);
+  float luz = banda*(.35 + 1.25*pow(nubes, 1.6))*(.42 + 1.9*bulbo) + ancho*.085*(.5 + nubes);
+  luz *= .78 + .44*grano;
+  // gran grieta: polvo pegado al plano, con jirones que suben
+  float gri = fbm(q*2.0 + w*2.6 + 31., 8), jir = crestas(q*2.6 + w*2.2 + 13., 6);
+  float pol = smoothstep(.40, .66, gri*.82 + jir*.22 + .10*bulbo)*exp(-pow((ond + .018 + w.z*.03)*(9.5 - 3.*bulbo), 2.));
+  pol += .35*smoothstep(.5, .75, gri)*exp(-pow(ond*5., 2.));
+  vec3 via = mix(vec3(.50, .56, .86), vec3(.99, .84, .78), smoothstep(.04, .75, bulbo + .25*nubes*banda));
+  vec3 ext = exp(-pol*vec3(2.5, 3.0, 3.35)), col = via*luz*.088*ext;
+  col += (motas(d, uFina, min(.55, luz*.62)) + motas(d.zxy, uFina*.47, min(.20, luz*.13))*1.1)*mix(via, vec3(1.), .35)*ext*.13;
+  col += vec3(.60, .20, .42)*.035*banda*smoothstep(.62, .85, fbm(q*4.3 + 77., 5))*exp(-pol*1.4);     // regiones de hidrógeno repartidas por el disco
+  // nebulosas (dirección, radio en radianes, semilla, colores: gas exterior, gas interior, filamentos)
+  col += nebulosa(d, normalize(vec3( .50,  .33, -.80)), .46, 11.3, vec3(.20, .085, .42), vec3(.62, .20, .46), vec3(.98, .70, .62), .30);
+  col += nebulosa(d, normalize(vec3(-.74,  .50, -.44)), .30, 47.1, vec3(.055, .13, .34), vec3(.17, .40, .56), vec3(.62, .82, .98), .24);
+  col += nebulosa(d, normalize(vec3(-.42,  .82,  .39)), .27, 83.7, vec3(.17, .07, .36), vec3(.46, .17, .52), vec3(.70, .62, 1.), .20);
+  col += nebulosa(d, normalize(vec3( .96,  .10, -.28)), .21, 19.9, vec3(.24, .07, .22), vec3(.66, .27, .30), vec3(1., .78, .56), .20);
+  col += nebulosa(d, normalize(vec3(-.95, -.02,  .30)), .24, 65.2, vec3(.07, .09, .30), vec3(.30, .22, .62), vec3(.74, .72, 1.), .16);
+  // cirro galáctico: velo violeta apenas visible que une el conjunto
+  float velo = pow(fbm(q*.8 + w*2. + 55., 7), 3.2);
+  col += vec3(.095, .055, .19)*velo*(.18 + .7*ancho);
+  return max(col, 0.) + vec3(.0011, .0009, .0019);
+}`;
+
+function hornearCielo(renderer, horno, lado, vivo, avance) {
+  const rt = new THREE.WebGLCubeRenderTarget(lado, { type: THREE.UnsignedByteType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  const mat = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT_PLANO,
+    uniforms: { uR: { value: horno.ruido }, uCara: { value: 0 }, uTam: { value: new THREE.Vector2(lado, lado) }, uGN: { value: GAL_N }, uGC: { value: GAL_C }, uFina: { value: lado * 0.42 } },
+    // raíz cuadrada + tramado: 8 bits bastan para degradados casi negros
+    fragmentShader: RUIDO + CARA + GLSL_CIELO + 'void main(){ vec3 c = sqrt(cielo(direccion())); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.; gl_FragColor = vec4(c, 1.); }',
+  });
+  return { rt, listo: horno.cocer(rt, mat, { caras: 6, tesela: lado > 512 ? 256 : 128, vivo, avance }).then(ok => { mat.dispose(); return ok; }) };
+}
+
+// ============================================================ texturas compartidas por renderer (mirador y paseo usan las mismas)
+const almacen = new WeakMap();
+export function compartido(renderer, clave, crear) {
+  let m = almacen.get(renderer); if (!m) almacen.set(renderer, m = new Map());
+  if (!m.has(clave)) m.set(clave, crear());
+  return m.get(clave);
+}
+export function liberarCompartido(renderer) { const m = almacen.get(renderer); if (!m) return; for (const v of m.values()) v.dispose?.(); almacen.delete(renderer); }
+
+const SALIDA = `
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>`;
+
+/**
+ * crearCielo(renderer, scene, { calidad, sunDir, sol }) → { object, listo (Promise), update(t, camera), setLuz(k), dispose }
+ * `setLuz` es la adaptación del ojo: con el planeta o el casco al sol delante, el fondo se apaga; mirando a la oscuridad, se abre.
+ */
+export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(1, 0.965, 0.915), lado } = {}) {
+  const group = new THREE.Group(); group.name = 'cielo'; const baja = calidad === 'baja';
+  const horno = compartido(renderer, 'horno', () => crearHorno(renderer));
+  const L = lado || (calidad === 'alta' ? 1024 : calidad === 'media' ? 768 : 512);
+  const mapa = compartido(renderer, 'cielo-' + L, () => { const h = { vivo: true, avance: 0 }; Object.assign(h, hornearCielo(renderer, horno, L, () => h.vivo, k => { h.avance = k; })); h.listo.then(ok => { h.completo = ok; }); h.dispose = () => { h.vivo = false; h.rt.dispose(); }; return h; });
+  const uLuz = { value: 1 }, uVer = { value: mapa.completo ? 1 : 0 }, uT = { value: 0 }, uPx = { value: renderer.getPixelRatio() };
+
+  // bóveda
+  const gB = new THREE.SphereGeometry(1000, 32, 16);
+  const mB = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz, uVer },
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: `uniform samplerCube tC; uniform float uLuz, uVer; varying vec3 vD;
+      void main(){ vec3 c = textureCube(tC, normalize(vD)).rgb; c *= c; c *= uLuz*uVer;
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)*.0016; gl_FragColor = vec4(max(c, 0.), 1.);${SALIDA} }`,
+  });
+  const boveda = new THREE.Mesh(gB, mB); boveda.renderOrder = -10; boveda.frustumCulled = false; group.add(boveda);
+
+  // estrellas: pocas y nítidas, con ley de potencias en el brillo, color por temperatura y más densidad en la banda
+  const N = baja ? 1500 : 2600, r = azar(771), pos = new Float32Array(N * 3), col = new Float32Array(N * 3), tam = new Float32Array(N), v = new THREE.Vector3();
+  const TEMP = [[.66, .76, 1], [.84, .90, 1], [1, .97, .93], [1, .88, .70], [1, .74, .52]], CU = [.16, .48, .74, .92, 1];
+  for (let i = 0; i < N; i++) {
+    do v.set(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1); while (v.lengthSq() > 1 || v.lengthSq() < .01); v.normalize();
+    if (r() < .5) { const h = v.dot(GAL_N); v.addScaledVector(GAL_N, -h).normalize().addScaledVector(GAL_N, (r() + r() + r() - 1.5) * .34).normalize(); }
+    const c = TEMP[CU.findIndex(k => r() <= k)] || TEMP[2], m = Math.min(1, .055 * Math.pow(1 - r() * .9985, -.52)), f = m < .5 ? m * .95 : .5 + (m - .5) * .62; // brillo de 0,05 a 0,8: por debajo del umbral del resplandor
+    pos.set([v.x * 950, v.y * 950, v.z * 950], i * 3); col.set([c[0] * f, c[1] * f, c[2] * f], i * 3); tam[i] = 1.7 + 2.0 * m + (m > .82 ? 9 * (m - .72) / .28 : 0);
+  }
+  const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gE.setAttribute('color', new THREE.BufferAttribute(col, 3)); gE.setAttribute('tam', new THREE.BufferAttribute(tam, 1));
+  const mE = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, vertexColors: true, uniforms: { uPx, uLuz },
+    vertexShader: 'attribute float tam; uniform float uPx, uLuz; varying vec3 vC; varying float vG; void main(){ vC = color*(.35 + .65*min(uLuz, 1.)); vG = tam; gl_PointSize = max(tam*uPx, 1.6); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: `varying vec3 vC; varying float vG;
+      void main(){ vec2 p = gl_PointCoord*2. - 1.; float q = dot(p, p); if (q > 1.) discard;
+        float a = vG > 5. ? exp(-q*42.) + exp(-sqrt(q)*7.)*.10*(1. - q) : exp(-q*3.4); gl_FragColor = vec4(vC*a, 1.);${SALIDA} }`,
+  });
+  const estrellas = new THREE.Points(gE, mE); estrellas.renderOrder = -9; estrellas.frustumCulled = false; group.add(estrellas);
+
+  // sol: disco pequeño y cegador, sin rayos de dibujo (el destello de la lente va aparte)
+  const gS = new THREE.PlaneGeometry(1, 1), mS = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: sol.clone() } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv*2. - 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uCol; varying vec2 vU; void main(){ float r = length(vU); if (r > 1.) discard;
+      float n = 1. - smoothstep(.030, .036, r); vec3 c = mix(uCol, vec3(1.), .5)*n*42. + uCol*(exp(-r*26.)*2.2 + exp(-r*8.)*.16*(1. - r)); gl_FragColor = vec4(c, 1.);${SALIDA} }`,
+  });
+  const disco = new THREE.Mesh(gS, mS); disco.position.copy(sunDir).multiplyScalar(900); disco.lookAt(0, 0, 0); disco.scale.setScalar(900 * .30); disco.renderOrder = -8; disco.frustumCulled = false; group.add(disco);
+
+  // Ápside, la luna lila de Thalassa: media luna sobre el horizonte de estribor
+  const dirL = new THREE.Vector3(-.60, .23, .77).normalize(), gL = new THREE.SphereGeometry(17, 48, 32);
+  const mL = new THREE.ShaderMaterial({
+    uniforms: { uR: { value: horno.ruido }, uS: { value: sunDir.clone() } },
+    vertexShader: 'varying vec3 vN; void main(){ vN = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: RUIDO + `uniform vec3 uS; varying vec3 vN;
+      float alto(vec3 n){ float h = fbm(n*3. + 5., 5)*.55; for (int i = 0; i < 3; i++){ float k = 2.2*pow(2.3, float(i)); float c = celdas(n*k + float(i)*3.7); h += (smoothstep(.60, .74, c)*.25 - smoothstep(.70, .95, c)*.62)/(1. + float(i)*.9); } return h; }
+      void main(){ vec3 n = normalize(vN), a = normalize(cross(n, vec3(.3, 1., .2))), b = cross(n, a); float e = .012, h = alto(n);
+        vec3 m = normalize(n - (a*(alto(n + a*e) - h) + b*(alto(n + b*e) - h))/e*.085);
+        float l = max(dot(m, uS), 0.)*smoothstep(-.05, .12, dot(n, uS)); float al = .30 + .22*fbm(n*2.2 + 9., 5) - .15*smoothstep(.5, .7, fbm(n*1.4 + 2., 4));
+        gl_FragColor = vec4(vec3(.86, .80, 1.)*al*(l*.95 + .006), 1.);${SALIDA} }`,
+  });
+  const luna = new THREE.Mesh(gL, mL); luna.position.copy(dirL).multiplyScalar(800); luna.renderOrder = -7; group.add(luna);
+
+  scene.add(group);
+  return {
+    object: group, luna, dirLuna: dirL, sol: disco, listo: mapa.listo, get avance() { return mapa.avance; }, ruido: horno.ruido, horno,
+    setLuz(k) { uLuz.value = k; }, get luz() { return uLuz.value; },
+    /** Mientras se hornea solo hay estrellas; la Vía Láctea y las nebulosas aparecen poco a poco cuando están enteras. */
+    update(t, cam) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
+      uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900); if (cam) group.position.copy(cam.position); },
+    dispose() { scene.remove(group); for (const x of [gB, mB, gE, mE, gS, mS, gL, mL]) x.dispose(); },
+  };
+}

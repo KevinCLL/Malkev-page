@@ -103,18 +103,26 @@ export default function create(THREE, { sunDir, renderer }) {
   try { ringTex.anisotropy = renderer ? renderer.capabilities.getMaxAnisotropy() : 1; } catch (e) { }
   ringTex.needsUpdate = true;
 
-  // ---------- jerarquía e inclinación axial (~20°) ----------
+  // ---------- jerarquía e inclinación axial, pensada para la vista de llegada ----------
+  // main llega a Izaro desde VIEW0 (ROUTE_DEF izaro.view). Los anillos se abren ~13° hacia esa
+  // cámara y el polo se inclina hacia el sol lo justo para que la estrella quede ~22° sobre el
+  // plano de anillos: cara iluminada a la vista, sombra de los anillos sobre el hemisferio sur.
   const object = new THREE.Group();
   object.name = 'Izaro';
   const tilt = new THREE.Group();
   object.add(tilt);
   const Y = new THREE.Vector3(0, 1, 0);
-  const h = new THREE.Vector3(sun.x, 0, sun.z); if (h.lengthSq() < 1e-6) h.set(1, 0, 0); h.normalize();
-  h.applyAxisAngle(Y, 0.5);
-  const tiltAxis = new THREE.Vector3().crossVectors(Y, h).normalize();
-  tilt.quaternion.setFromAxisAngle(tiltAxis, 0.35);
+  const VIEW0 = new THREE.Vector3(-0.2, 0.32, 1.0).normalize();
+  const scrX = new THREE.Vector3().crossVectors(Y, VIEW0).normalize();   // derecha en pantalla
+  const scrU = new THREE.Vector3().crossVectors(VIEW0, scrX).normalize(); // arriba en pantalla
+  const E_OPEN = 13 * Math.PI / 180, B_SUN = 22 * Math.PI / 180;
+  const sU = sun.dot(scrU), sX = sun.dot(scrX), sV = sun.dot(VIEW0);
+  const kk = (Math.sin(B_SUN) - Math.sin(E_OPEN) * sV) / (Math.cos(E_OPEN) * Math.max(Math.hypot(sU, sX), 1e-4));
+  const lean = Math.min(0.6, Math.max(-0.6, Math.atan2(sX, sU) - Math.acos(Math.min(1, Math.max(-1, kk)))));
+  const ringN = scrU.clone().multiplyScalar(Math.cos(lean)).addScaledVector(scrX, Math.sin(lean))
+    .multiplyScalar(Math.cos(E_OPEN)).addScaledVector(VIEW0, Math.sin(E_OPEN)).normalize();
+  tilt.quaternion.setFromUnitVectors(Y, ringN);
   tilt.updateMatrixWorld(true);
-  const ringN = Y.clone().applyQuaternion(tilt.quaternion).normalize();
 
   // ---------- GLSL común ----------
   const NOISE = /* glsl */`
@@ -144,6 +152,8 @@ export default function create(THREE, { sunDir, renderer }) {
   float fbm3(vec3 p){float s=0.0,a=0.5;for(int i=0;i<3;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return s;}
   float fbm4(vec3 p){float s=0.0,a=0.5;for(int i=0;i<4;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return s;}
   float fbm6(vec3 p){float s=0.0,a=0.5;for(int i=0;i<6;i++){s+=a*snoise(p);p=p*2.02+vec3(4.1,2.7,7.3);a*=0.5;}return s;}
+  // fbm6 con nivel de detalle: lod = octavas útiles (las que miden > ~2 px); la última se funde.
+  float fbm6L(vec3 p,float lod){float s=0.0,a=0.5;for(int i=0;i<6;i++){float fi=float(i);if(fi>=lod)break;s+=a*snoise(p)*min(lod-fi,1.0);p=p*2.02+vec3(4.1,2.7,7.3);a*=0.5;}return s;}
   float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
   vec3 hash33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
   vec2 worley(vec3 p){vec3 ip=floor(p),fp=fract(p);float d1=8.0;float id=0.0;
@@ -156,14 +166,30 @@ export default function create(THREE, { sunDir, renderer }) {
 
   // ---------- PLANETA ----------
   const NV = 8;
-  // vórtices: lat, lon0, sx, sy
-  const vortDefs = [
-    [-0.62, 2.1, 0.075, 0.05], [-0.60, 2.65, 0.06, 0.042], [-0.665, -1.4, 0.085, 0.055], [0.335, 1.5, 0.055, 0.036],
-    [0.46, -0.6, 0.095, 0.05], [0.75, 3.0, 0.065, 0.042], [-0.135, -2.4, 0.05, 0.034], [0.93, 0.2, 0.075, 0.05]
-  ];
-  const storm0 = [-0.384, 0.8, 0.36, 0.21];
   const om = (lat) => 0.010 * Math.cos(lat * 8.0) + 0.004 * Math.cos(lat * 15.0 + 0.7);
   const wrapPi = (x) => x - 2 * Math.PI * Math.floor((x + Math.PI) / (2 * Math.PI));
+  const SPIN_W = 0.012;   // rad/s de rotación propia (reloj local: solo corre mientras Izaro es visible)
+  // Gran tormenta rosa: hemisferio norte (libre de anillos y de su sombra vista desde VIEW0),
+  // colocada en la cara iluminada ~33° desde el meridiano central hacia el sol en el instante
+  // de llegada (el viaje warp dura ~9 s con el planeta ya visible).
+  const STORM_LAT = 0.40, SPIN_ARR = 9.0, STORM_LAM = 0.58;
+  const stormLon = (() => {
+    const vp = VIEW0.clone().addScaledVector(ringN, -VIEW0.dot(ringN)).normalize();
+    const wd = sun.clone().addScaledVector(ringN, -sun.dot(ringN));
+    wd.addScaledVector(vp, -wd.dot(vp));
+    if (wd.lengthSq() < 1e-8) wd.crossVectors(ringN, vp);
+    wd.normalize();
+    const d = vp.multiplyScalar(Math.cos(STORM_LAM)).addScaledVector(wd, Math.sin(STORM_LAM))
+      .multiplyScalar(Math.cos(STORM_LAT)).addScaledVector(ringN, Math.sin(STORM_LAT));
+    d.applyQuaternion(tilt.quaternion.clone().invert());
+    return wrapPi(Math.atan2(d.z, d.x) + (SPIN_W + om(STORM_LAT)) * SPIN_ARR);
+  })();
+  // vórtices: lat, lon0 (relativa a la gran tormenta), sx, sy
+  const vortDefs = [
+    [-0.62, 1.3, 0.075, 0.05], [-0.60, 1.85, 0.06, 0.042], [-0.665, -2.2, 0.085, 0.055], [0.335, 0.72, 0.055, 0.036],
+    [0.46, -1.4, 0.095, 0.05], [0.75, 2.2, 0.065, 0.042], [-0.135, -3.2, 0.05, 0.034], [0.93, -0.6, 0.075, 0.05]
+  ].map(v => [v[0], wrapPi(v[1] + stormLon), v[2], v[3]]);
+  const storm0 = [STORM_LAT, stormLon, 0.36, 0.21];
 
   const planetUniforms = {
     uTime: { value: 0 }, uR: { value: R }, uIn: { value: RIN }, uOut: { value: ROUT },
@@ -199,8 +225,8 @@ export default function create(THREE, { sunDir, renderer }) {
   }
   // globals for storm local frame
   float gSr, gSth;
-  vec4 clouds(vec2 ll0, float ph, out float nOut){
-    vec2 ll=ll0; float ms; ll=vwarp(ll,uStorm,3.4,0.07,ph,ms);
+  vec4 clouds(vec2 ll0, float ph, float lod, out float nOut){
+    vec2 ll=ll0; float ms; ll=vwarp(ll,uStorm,3.4,0.028,ph,ms);   // giro lento: las dos fases del fundido se parecen (sin doble imagen)
     float mv=0.0, omv=0.0, vidx=0.0;
     for(int i=0;i<${NV};i++){ float mi; float sg=mod(float(i),2.0)<0.5?1.0:-1.0;
       ll=vwarp(ll,uVort[i],2.2*sg,0.08*sg,ph,mi);
@@ -210,7 +236,7 @@ export default function create(THREE, { sunDir, renderer }) {
     vec3 p=vec3(cos(la)*cos(lonS),sin(la)*2.4,cos(la)*sin(lonS));
     vec2 wq=vec2(fbm4(p*1.7),fbm4(p*1.7+vec3(5.2,1.3,2.8)));
     vec3 pw=p*3.3+vec3(wq.x,wq.y*0.3,wq.y)*2.2;
-    float n=fbm6(pw);
+    float n=fbm6L(pw,lod);
     nOut=n;
     float latW=la+n*0.05+wq.x*0.065;
     vec3 c=pal(latW);
@@ -243,19 +269,24 @@ export default function create(THREE, { sunDir, renderer }) {
   }
   void main(){
     vec3 dir=normalize(vLocal);
-    float lat=asin(clamp(dir.y,-1.0,1.0)); float lon=atan(dir.z,dir.x);
+    float lat=asin(clamp(dir.y,-1.0,1.0)); float lon=atan(dir.z,dir.x+1e-9); // +1e-9: atan(0,0) no definido en los polos
+    // huella del píxel en la esfera unidad -> octavas visibles (menos aliasing y menos coste a distancia)
+    float px=max(length(fwidth(dir)),1e-6);
+    float lod=clamp(log2(0.09/px)+1.0,2.0,6.0);
     // storm local frame (unwarped)
-    { float dl=wrapPi(lon-uStorm.y); vec2 q=vec2(dl*cos(lat)/uStorm.z,(lat-uStorm.x)/uStorm.w); gSr=length(q); gSth=atan(q.y,q.x); }
+    { float dl=wrapPi(lon-uStorm.y); vec2 q=vec2(dl*cos(lat)/uStorm.z,(lat-uStorm.x)/uStorm.w); gSr=length(q); gSth=atan(q.y,q.x+1e-9); }
     const float T=26.0;
     float f0=fract(uTime/T), f1=fract(uTime/T+0.5);
     float w=abs(f0-0.5)*2.0;
     float n0,n1;
-    vec4 c0=clouds(vec2(lat,lon),(f0-0.5)*T,n0);
-    vec4 c1=clouds(vec2(lat,lon),(f1-0.5)*T,n1);
+    vec4 c0=clouds(vec2(lat,lon),(f0-0.5)*T,lod,n0);
+    vec4 c1=clouds(vec2(lat,lon),(f1-0.5)*T,lod,n1);
     vec3 alb=mix(c0.rgb,c1.rgb,w); float n=mix(n0,n1,w);
-    // fine detail (static, close-up)
-    float det=snoise(dir*vec3(70.0,190.0,70.0))*0.5+snoise(dir*vec3(150.0,420.0,150.0))*0.25;
-    alb*=1.0+det*0.06;
+    // fine detail (static, close-up only: a distancia es sub-píxel y solo parpadea)
+    if(px<0.0035){
+      float det=snoise(dir*vec3(70.0,190.0,70.0))*0.5+snoise(dir*vec3(150.0,420.0,150.0))*0.25*smoothstep(0.0018,0.0009,px);
+      alb*=1.0+det*0.06*smoothstep(0.0035,0.0018,px);
+    }
     // polar hexagon (north) + south polar vortex
     float colat=PI*0.5-lat;
     if(colat<0.75){
@@ -420,7 +451,7 @@ export default function create(THREE, { sunDir, renderer }) {
       return (bowl*0.8+rim)*step(1.0-dens,fract(w.y*13.7)); }
     vec3 bumpN(vec3 pos,vec3 n,float h){ vec3 dpx=dFdx(pos),dpy=dFdy(pos); vec3 r1=cross(dpy,n),r2=cross(n,dpx);
       float det=dot(dpx,r1); vec2 dh=vec2(dFdx(h),dFdy(h)); vec3 grad=sign(det)*(dh.x*r1+dh.y*r2);
-      return normalize(abs(det)*n-grad); }
+      vec3 nb=abs(det)*n-grad; return dot(nb,nb)>1e-24?normalize(nb):n; }
   `;
   const moonMain = /* glsl */`
     void main(){
@@ -521,37 +552,35 @@ export default function create(THREE, { sunDir, renderer }) {
 
   // ---------- estado ----------
   const _o = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Vector3();
+  let spin = 0; // reloj local de rotación (determinista en la llegada, independiente de t global)
   function placeMoons(t) {
-    for (const m of moons) {
-      const a = m.def.phase + t * m.def.speed;
+    for (let i = 0; i < moons.length; i++) {
+      const m = moons[i], a = m.def.phase + t * m.def.speed;
       m.mesh.position.set(Math.cos(a) * m.def.orbit, Math.sin(a) * Math.sin(m.def.inc) * m.def.orbit, Math.sin(a) * m.def.orbit);
       m.mesh.rotation.set(0, -a, 0);
+      // centro de la luna relativo al planeta (orientación de mundo): el objeto solo se traslada
+      _m.copy(m.mesh.position).applyQuaternion(tilt.quaternion);
+      m.mat.uniforms.uC.value.copy(_m);
+      planetUniforms.uMoon.value[i].set(_m.x, _m.y, _m.z, m.def.r);
     }
   }
   placeMoons(5);
   object.updateMatrixWorld(true);
 
   function update(dt, t, ctx) {
+    spin += dt;
     planetUniforms.uTime.value = t;
-    planet.rotation.y += dt * 0.012;
+    planet.rotation.y = spin * SPIN_W;
     placeMoons(t);
-    object.updateMatrixWorld(true);
     object.getWorldPosition(_o);
     if (ctx && ctx.camera) { ctx.camera.getWorldPosition(_c); planetUniforms.uCam.value.copy(_c).sub(_o); }
     if (ctx && ctx.sunDir) planetUniforms.uSun.value.copy(ctx.sunDir).normalize();
-    planetUniforms.uRingN.value.copy(Y).applyQuaternion(tilt.quaternion);
-    for (let i = 0; i < 3; i++) {
-      const m = moons[i];
-      m.mesh.getWorldPosition(_m).sub(_o);
-      m.mat.uniforms.uC.value.copy(_m);
-      planetUniforms.uMoon.value[i].set(_m.x, _m.y, _m.z, m.def.r);
-    }
-    // vortices drift with their jet (mesh frame)
+    // los vórtices derivan con su corriente en chorro (marco de la malla)
     for (let i = 0; i < NV; i++) {
       const v = vortDefs[i];
-      planetUniforms.uVort.value[i].set(v[0], wrapPi(v[1] - om(v[0]) * t), v[2], v[3]);
+      planetUniforms.uVort.value[i].set(v[0], wrapPi(v[1] - om(v[0]) * spin), v[2], v[3]);
     }
-    planetUniforms.uStorm.value.set(storm0[0], wrapPi(storm0[1] - om(storm0[0]) * t), storm0[2], storm0[3]);
+    planetUniforms.uStorm.value.set(storm0[0], wrapPi(storm0[1] - om(storm0[0]) * spin), storm0[2], storm0[3]);
   }
 
   return {
