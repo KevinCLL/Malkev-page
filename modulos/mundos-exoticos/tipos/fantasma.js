@@ -239,7 +239,8 @@ export default {
         float r=length(p);
         vec3 q=p;
         q.xz=rot2(uTime*uSpinIn+uTwist*(1.0-r))*q.xz;
-        float d;
+        float d;vec3 u=vec3(0.0);int nu=uMode<0.5?1:uMode<1.5?2:3;
+        for(int j=uMxCero;j<nu;j++){float x=snoise(q*uFreq*(j==0?1.0:nu==2?0.45:j==1?2.1:1.6)+(j==0?uSeed:j==1&&nu==3?uSeed.yzx:uSeed.zxy));if(j==0)u.x=x;else if(j==1)u.y=x;else u.z=x;}
         if(uMode<0.5){
           // espiral: un disco con brazos, como una galaxia dormida dentro
           float rr=length(q.xz)+0.001;
@@ -247,18 +248,17 @@ export default {
           float arms=pow(0.5+0.5*cos(uArms*th-uWind*log(rr)),3.0);
           float th2=0.04+0.13*rr;
           float disc=exp(-(q.y*q.y)/(th2*th2));
-          float n=snoise(q*uFreq+uSeed)*0.5+0.5;
+          float n=u.x*0.5+0.5;
           d=disc*(0.12+arms)*(0.35+0.9*n)*smoothstep(1.0,0.5,rr)*1.4+exp(-r*r*26.0)*2.2;
         }else if(uMode<1.5){
           // velos: filamentos finos en una cáscara
-          float n=snoise(q*uFreq+uSeed);
-          float fil=pow(max(1.0-abs(n),0.0),uSharp);
-          float n2=snoise(q*uFreq*0.45+uSeed.zxy)*0.5+0.5;
+          float fil=pow(max(1.0-abs(u.x),0.0),uSharp);
+          float n2=u.y*0.5+0.5;
           d=fil*(0.25+n2)*smoothstep(0.2,0.7,r)*smoothstep(1.0,0.86,r)*1.9;
         }else{
           // núcleo: una nebulosa central con hebras
-          float n=snoise(q*uFreq+uSeed)*0.65+snoise(q*uFreq*2.1+uSeed.yzx)*0.35;
-          float hebras=pow(max(1.0-abs(snoise(q*uFreq*1.6+uSeed.zxy)),0.0),5.0);
+          float n=u.x*0.65+u.y*0.35;
+          float hebras=pow(max(1.0-abs(u.z),0.0),5.0);
           d=smoothstep(-0.2,0.6,n)*exp(-r*r*2.6)*(0.45+hebras)*1.5;
         }
         return d;
@@ -272,7 +272,10 @@ export default {
         float edge=1.0-ndv;
         float sunSide=smoothstep(-0.25,0.85,dot(N,L));
         float fwd=pow(max(dot(-V,L),0.0),3.0);
-        float pres=0.6+0.4*smoothstep(-0.5,0.6,snoise(n*1.3+uSeed+vec3(0.0,uTime*0.015,0.0)));
+        vec3 ru=vec3(0.0); // x, cómo va y viene; con civilización, y: motas de los faroles; z: su parpadeo
+        for(int j=uMxCero;j<3;j++){if(j>0&&uCiv<=0.5)break;float x=snoise(j==0?n*1.3+uSeed+vec3(0.0,uTime*0.015,0.0):n*(j==1?58.0:9.0)+uSeed);if(j==0)ru.x=x;else if(j==1)ru.y=x;else ru.z=x;}
+        float faros=0.0;if(uCiv>0.5)faros=civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(ru.y,0.0),1.3));
+        float pres=0.6+0.4*smoothstep(-0.5,0.6,ru.x);
         float fade=uFade*pres;
         // interior: raymarching dentro de la esfera (espacio objeto)
         vec3 ro=vObj;vec3 rd=normalize(vObj-vCamObj);
@@ -282,7 +285,7 @@ export default {
         float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
         float t=dt*jit;
         vec3 acc=vec3(0.0);
-        for(int i=0;i<STEPS;i++){
+        for(int i=uMxCero;i<STEPS;i++){
           vec3 p=ro+rd*t;
           acc+=mix(uColA,uColB,smoothstep(0.15,0.95,length(p)))*dens(p);
           t+=dt;
@@ -295,16 +298,15 @@ export default {
         col+=uLightColor*pow(max(edge,0.0),uRimPow*2.2)*sunSide*0.45;
         // faroles de fuego fatuo (civilización)
         if(uCiv>0.5){
-          float cl=civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(snoise(n*58.0+uSeed),0.0),1.3));
-          float flick=0.65+0.35*sin(uTime*0.9+snoise(n*9.0+uSeed)*6.0);
-          col+=uCivColor*cl*flick*(0.22+0.78*nightTerm(N,L))*1.5;
+          float flick=0.65+0.35*sin(uTime*0.9+ru.z*6.0);
+          col+=uCivColor*faros*flick*(0.22+0.78*nightTerm(N,L))*1.5;
         }
         if(uStars>0.0){col+=mix(uArcCol,vec3(1.0),0.4)*lensStars()*uStars*0.9;}
         float a=uAlpha*(0.55+0.45*rim);
         if(uEclipse>0.5){
           // eclipse: disco negro que tapa las estrellas, con un limbo finísimo
           col=acc*0.04+uRim*pow(max(edge,0.0),9.0)*1.6*(0.5+0.5*sunSide+1.5*fwd);
-          if(uCiv>0.5){col+=uCivColor*civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(snoise(n*58.0+uSeed),0.0),1.3))*1.2*(0.4+0.6*nightTerm(N,L));}
+          if(uCiv>0.5){col+=uCivColor*faros*1.2*(0.4+0.6*nightTerm(N,L));}
           a=1.0;
         }else{
           col*=fade;

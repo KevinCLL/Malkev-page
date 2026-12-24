@@ -180,25 +180,27 @@ export default {
       void main(){
         vec3 n = normalize(vObj);
         vec3 p = n * 1.7 + uSeed;
-        vec3 w = vec3(snoise(p * 1.3), snoise(p * 1.3 + vec3(5.2, 1.3, 2.8)), snoise(p * 1.3 + vec3(9.1, 4.7, 7.3)));
-        float h = fbm(p * 1.6 + w * 0.5, OCT) * 0.5 + 0.5;
-        float reg = smoothstep(0.45, 0.62, fbm(p * 0.9 - w * 0.35 + 11.0, 3) * 0.5 + 0.5);   // bosques
-        float dens = smoothstep(0.35, 0.75, snoise(p * 0.8 + w * 0.4 + 4.0) * 0.5 + 0.5);   // densidad del micelio
+        vec3 w = vec3(0.0);
+        // h: altura; reg: bosques; dens: densidad del micelio; hy: hifas; dots: puntos de los anillos; capsN: sombreros; mu: musgo; gm: mezcla del brillo
+        ${ctx.ruidosGLSL([['w.x', 'p*1.3'], ['w.y', 'p*1.3+vec3(5.2,1.3,2.8)'], ['w.z', 'p*1.3+vec3(9.1,4.7,7.3)'], ['h', 'p*1.6+w*0.5', 'OCT'], ['reg', 'p*0.9-w*0.35+11.0', 3], ['dens', 'p*0.8+w*0.4+4.0'],
+    ['hy', 'n*15.0+w*1.5+uSeed'], ['dots', 'n*72.0+uSeed'], ['capsN', 'n*36.0+w*2.0'], ['mu', 'n*4.5-w+3.0'], ['gm', 'n*1.4+uSeed*0.21']])}
+        h = h * 0.5 + 0.5;
+        reg = smoothstep(0.45, 0.62, reg * 0.5 + 0.5);
+        dens = smoothstep(0.35, 0.75, dens * 0.5 + 0.5);
 
         // micelio fractal: aristas de voronoi (ramas) a dos escalas + hifas finas
         vec3 q = n * 3.4 + w * 0.22 + uSeed * 0.37;
-        vec3 v1 = voronoi(q);
+        ${ctx.celdasGLSL([['v1', 'q'], ['v2', 'q*2.9+3.7+w*0.3']])}
         float vein1 = lineAA(v1.y - v1.x, 0.02) * (0.35 + 0.65 * smoothstep(0.1, 0.6, dens + 0.25 * reg));
-        vec3 v2 = voronoi(q * 2.9 + 3.7 + w * 0.3);
         float vein2 = lineAA(v2.y - v2.x, 0.04) * dens;
-        float hy = 1.0 - abs(snoise(n * 15.0 + w * 1.5 + uSeed));
+        hy = 1.0 - abs(hy);
         float hyph = smoothstep(0.94, 0.99, hy) * dens * 0.6;
         float node = smoothstep(0.08, 0.0, v1.x) * step(0.5, v1.z);
         float myc = clamp(vein1 * (0.65 + 0.35 * dens) + vein2 * 0.7 + hyph + node, 0.0, 1.5) * uMyc;
 
         // anillos de hadas
         float ring = 0.0, inner = 0.0;
-        for (int i = 0; i < 8; i++) {
+        for (int i = uMxCero; i < 8; i++) {
           vec4 R = uRings[i];
           if (R.w < 0.0) continue;
           float d = acos(clamp(dot(n, R.xyz), -1.0, 1.0));
@@ -207,20 +209,19 @@ export default {
           inner += smoothstep(rr, rr * 0.5, d);
         }
         inner = clamp(inner, 0.0, 1.0);
-        float dots = smoothstep(0.0, 0.5, snoise(n * 72.0 + uSeed));
+        dots = smoothstep(0.0, 0.5, dots);
         float ringGlow = ring * (0.3 + 0.7 * dots) * uRingAmt;
 
         // alfombra de sombreros diminutos en los bosques, musgo y claros polvorientos
-        float capsN = snoise(n * 36.0 + w * 2.0);
         float carpet = smoothstep(0.15, 0.6, capsN) * reg;
-        float moss = smoothstep(0.05, 0.55, snoise(n * 4.5 - w + 3.0)) * (1.0 - reg * 0.6);
+        float moss = smoothstep(0.05, 0.55, mu) * (1.0 - reg * 0.6);
 
         vec3 alb = mix(uG0, uG1, smoothstep(0.2, 0.62, h));
         alb = mix(alb, uG2, smoothstep(0.55, 0.85, h) * 0.85);
         alb = mix(alb, uMoss, moss * 0.6);
         alb = mix(alb, mix(uCap2, uCap, smoothstep(0.45, 0.9, capsN)) * 0.75, carpet * 0.45);
         alb = mix(alb, uMoss * 0.7, inner * 0.4);
-        float glowMix = smoothstep(0.25, 0.85, snoise(n * 1.4 + uSeed * 0.21) * 0.5 + 0.5);
+        float glowMix = smoothstep(0.25, 0.85, gm * 0.5 + 0.5);
         vec3 glowCol = mix(uGlowA, uGlowB, glowMix * 0.7 + node * 0.4);
         alb = mix(alb, mix(uG2 * 1.4 + 0.05, glowCol, 0.35), clamp(vein1 + node, 0.0, 1.0) * 0.3 * uMyc);
         alb = mix(alb, uCap * 0.9, ring * dots * 0.6);

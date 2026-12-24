@@ -248,35 +248,38 @@ float luz(vec3 p,vec3 D,float m,float pen){
   for(int j=0;j<NP;j++){
     vec3 o=p-uCen[j].xyz;float R=0.5*(uGeo[j].x+uGeo[j].y);
     float b=dot(o,D),q=b*b-dot(o,o)+R*R;if(q<=0.0)continue;q=sqrt(q);
-    float a=-b-q;
-    if(a>0.002&&a<m){float e=0.01+pen*a;v*=1.0-smoothstep(-e,e,sdk(j,(o+D*a)/R));}
-    a=-b+q;
-    if(a>0.002&&a<m){float e=0.01+pen*a;v*=1.0-smoothstep(-e,e,sdk(j,(o+D*a)/R));}
+    for(int c=uMxCero;c<2;c++){float a=c==0?-b-q:-b+q;if(a>0.002&&a<m){float e=0.01+pen*a;v*=1.0-smoothstep(-e,e,sdk(j,(o+D*a)/R));}}
     if(v<0.01)break;
   }
   return v;
 }
-void mundo(int m,vec3 q,float lod,out vec3 alb,out vec3 g,out float esp,out vec3 emi){
+// (pv, pn: celdas y ruido de las ciudades, que se piden aquí para no repetir esas funciones)
+void mundo(int m,vec3 q,float lod,vec3 pv,vec3 pn,out vec3 alb,out vec3 g,out float esp,out vec3 emi,out vec3 vc,out float nc){
   vec4 W=uW[m];vec3 c0=uPal[m*4],c1=uPal[m*4+1],c2=uPal[m*4+2],c3=uPal[m*4+3];
   vec3 se=vec3(W.w,W.w*0.7+3.1,-W.w*0.6);int K=int(W.x+0.5);
   vec4 f=fbmG(q*W.y+se);float h=f.w*0.5+0.5;
-  vec3 vo=voronoi(q*W.z+se.zxy+vec3(f.w,-f.w,f.w*0.6)*(K==1?0.1:0.45));float bo=vo.y-vo.x;
-  float fino=snoise(q*W.y*7.0+se.yzx);
+  vec3 vo=vec3(0.0);vc=vec3(1.0);nc=0.0;float fino=0.0,otro=0.0;
+  for(int j=uMxCero;j<2;j++){if(j==1&&uCiv<0.5)break;vec3 v=voronoi(j==0?q*W.z+se.zxy+vec3(f.w,-f.w,f.w*0.6)*(K==1?0.1:0.45):pv);if(j==0)vo=v;else vc=v;}
+  for(int j=uMxCero;j<3;j++){
+    if(j==1&&K>1)continue;if(j==2&&uCiv<0.5)break;
+    float r=snoise(j==0?q*W.y*7.0+se.yzx:j==2?pn:K==0?q*W.y*vec3(0.8,1.7,0.8)+se.yzx+f.w*0.9+vec3(uTime*0.012,0.0,0.0):q*W.y*1.7+se.yxz);
+    if(j==0)fino=r;else if(j==1)otro=r;else nc=r;
+  }
+  float bo=vo.y-vo.x;vec3 id=hash33(vo.z*(K==2?vec3(97.0,31.0,13.0):vec3(71.0)))-0.5;
   g=f.xyz*0.035;esp=0.0;emi=vec3(0.0);
   if(K==0){ // océano con islas y nubes
     float ti=smoothstep(0.545,0.557,h);
     vec3 mar=mix(c1,c0,smoothstep(0.54,0.36,h))+c1*0.45*smoothstep(0.50,0.545,h);
     alb=mix(mar,mix(c2,c3,smoothstep(0.56,0.66,h+0.05*fino)),ti);
     g*=ti*2.0;esp=0.9*(1.0-ti);
-    float nu=snoise(q*W.y*vec3(0.8,1.7,0.8)+se.yzx+f.w*0.9+vec3(uTime*0.012,0.0,0.0))+0.42*fino+0.25*f.w;
+    float nu=otro+0.42*fino+0.25*f.w;
     float cl=smoothstep(0.22,0.85,nu);alb=mix(alb,vec3(0.7,0.72,0.78),cl*0.85);esp*=1.0-cl;g*=1.0-cl;
   }else if(K==1){ // bosque de copas redondas y ríos
     float copa=1.0-smoothstep(0.0,0.62,vo.x);
     alb=mix(c0,c1,clamp(h*1.7-0.45+0.35*(vo.z-0.5),0.0,1.0))*(0.42+0.9*mix(0.5,copa,lod));
-    alb=mix(alb,c2*(0.5+0.7*copa),smoothstep(0.15,0.4,snoise(q*W.y*1.7+se.yxz))*step(0.7,vo.z)*0.8*lod);
+    alb=mix(alb,c2*(0.5+0.7*copa),smoothstep(0.15,0.4,otro)*step(0.7,vo.z)*0.8*lod);
     float rio=smoothstep(0.016,0.006,abs(h-0.47));alb=mix(alb,c3*0.55,rio);esp=rio*0.8;g*=(1.0-rio)*1.6;
   }else if(K==2){ // cristal facetado
-    vec3 id=hash33(vec3(vo.z*97.0,vo.z*31.0,vo.z*13.0))-0.5;
     float n=0.5+id.x;
     alb=mix(c0,mix(c1,c2,n),(0.35+0.65*smoothstep(0.0,0.25,bo))*(0.4+0.6*h));
     g=id*1.1;esp=1.8;emi=c3*smoothstep(0.045,0.0,bo)*0.3;
@@ -297,7 +300,7 @@ void mundo(int m,vec3 q,float lod,out vec3 alb,out vec3 g,out float esp,out vec3
     alb=mix(c0,c1,smoothstep(0.32,0.62,h*0.75+0.28*vo.z+0.06*fino));
     float gr=smoothstep(0.05,0.012,bo);float fi=smoothstep(0.9,0.99,1.0-abs(fino))*smoothstep(0.45,0.6,h);
     alb+=c1*0.18*smoothstep(0.14,0.05,bo);alb=mix(alb,c2,gr*0.85+fi*0.35*lod);
-    esp=1.2*(1.0-gr);g=g*1.4+(hash33(vec3(vo.z*71.0))-0.5)*0.12;
+    esp=1.2*(1.0-gr);g=g*1.4+id*0.12;
   }else{ // dunas peinadas y oasis
     float s=fract(dot(q,vec3(4.0,9.0,3.0))*1.5+f.w*1.5+0.05*fino);float on=s<0.72?s/0.72:(1.0-s)/0.28;
     alb=mix(c0,mix(c1,c2,smoothstep(0.42,0.68,h)),0.3+0.7*mix(0.5,on,lod));
@@ -306,12 +309,11 @@ void mundo(int m,vec3 q,float lod,out vec3 alb,out vec3 g,out float esp,out vec3
   }
 }
 // ciudades: núcleos con trama de calles, halo y carreteras; nada de confeti. fp = tamaño del píxel en radianes
-float ciudad(vec3 n,float nv,vec3 se,float fp){
+float ciudad(vec3 n,float nv,vec3 se,float fp,vec3 p,vec3 v,float ru){
   if(nv<0.5)return 0.0;
-  vec3 p=n*(nv<2.5?6.5:5.5)+se;vec3 v=voronoi(p);
   float hay=step(nv<1.5?0.8:nv<2.5?0.6:nv<3.5?0.42:nv<4.5?0.25:0.1,fract(v.z*17.31));
   float tam=mix(0.13,0.30,fract(v.z*7.77))*(nv<1.5?0.7:nv<2.5?0.8:nv<4.5?1.0:1.25);
-  float d=v.x/tam+0.4*snoise(n*13.0+se.zxy);
+  float d=v.x/tam+0.4*ru;
   vec3 g=n*78.0,c=floor(g),l=fract(g)-0.5;float h=hash13(c+se);
   float pt=step(0.22+0.55*smoothstep(0.1,1.1,d),h)*smoothstep(0.52,0.12,length(l));
   pt=mix(0.16,pt,1.0-smoothstep(0.4,1.2,fp*78.0));
@@ -321,7 +323,7 @@ float ciudad(vec3 n,float nv,vec3 se,float fp){
 }
 vec3 nucleo(vec3 p,vec3 rd){
   vec3 n=normalize(p-uCor.xyz);float mu=max(-dot(n,rd),0.0);
-  vec4 g=snG(n*3.6+vec3(0.0,uTime*0.06,0.0));vec4 g2=snG(n*8.0+g.xyz*0.12-vec3(uTime*0.04,0.0,0.0));
+  vec4 g=vec4(0.0),g2=g;for(int j=uMxCero;j<2;j++){g2=snG(j==0?n*3.6+vec3(0.0,uTime*0.06,0.0):n*8.0+g.xyz*0.12-vec3(uTime*0.04,0.0,0.0));if(j==0)g=g2;}
   float w=0.5+0.5*(g.w*0.6+g2.w*0.4);
   vec3 c=mix(uCorB,uCorA,smoothstep(0.25,0.75,w))*(0.9+0.75*w);
   c=mix(c,vec3(1.0),0.18*mu*mu*w);
@@ -333,16 +335,18 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   if(h.w>2.5)return nucleo(p,rd);
   int k=int(h.z+0.5);int m=int(uCen[k].w+0.5);
   vec3 o=p-uCen[k].xyz;float r=length(o);vec3 d=o/r;vec3 q=uRot[k]*d;
-  float R=uGeo[k].x,ri=uGeo[k].y,fw=uGeo[k].z;float s=sdk(k,d);
+  float R=uGeo[k].x,ri=uGeo[k].y,fw=uGeo[k].z;float s=0.0;
   bool pared=h.w>1.5,dentro=h.w>0.5&&!pared;
-  vec3 gs=vec3(0.0);
-  if(pared||s<fw*1.4){
-    vec3 t1=normalize(cross(d,abs(d.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));vec3 t2=cross(d,t1);
-    const float e=0.014;
-    gs=t1*(sdk(k,d+t1*e)-sdk(k,d-t1*e))+t2*(sdk(k,d+t2*e)-sdk(k,d-t2*e));gs/=max(length(gs),1e-4);
+  // vuelta −1: la distancia al borde; las otras cuatro, hacia dónde cae
+  vec3 gs=vec3(0.0),t1=normalize(cross(d,abs(d.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0))),t2=cross(d,t1);vec4 dg=vec4(0.0);
+  for(int j=uMxCero-1;j<4;j++){
+    vec3 a=j<0?vec3(0.0):(j<2?t1:t2)*((j&1)==0?0.014:-0.014);float v=sdk(k,d+a);
+    if(j<0){s=v;if(!pared&&s>=fw*1.4)break;}else if(j==0)dg.x=v;else if(j==1)dg.y=v;else if(j==2)dg.z=v;else dg.w=v;
   }
+  if(pared||s<fw*1.4){gs=t1*(dg.x-dg.y)+t2*(dg.z-dg.w);gs/=max(length(gs),1e-4);}
   float fp=pxg*h.x/max(R*max(-dot(d,rd),0.25),0.05);
-  vec3 alb,g,emi;float esp;mundo(m,q,1.0-smoothstep(0.35,1.0,fp*uW[m].z),alb,g,esp,emi);
+  vec3 qc=q*(0.45+0.55*R),sc=uSeed+float(m)*7.0,pc=qc*(uCiv<2.5?6.5:5.5)+sc,vc;float nc;
+  vec3 alb,g,emi;float esp;mundo(m,q,1.0-smoothstep(0.35,1.0,fp*uW[m].z),pc,qc*13.0+sc.zxy,alb,g,esp,emi,vc,nc);
   vec3 go=g*uRot[k];vec3 roca=uRoca[m];
   vec3 N;float metal=0.0;
   if(pared){
@@ -383,12 +387,15 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   }
   // luz del sol a través de los huecos y luz del corazón
   float nl=dot(N,L);float sol=0.0;
-  float vis=0.0;if(dot(h.w<0.5?d:N,L)>-0.05)vis=luz(p+N*0.004,L,9.0,0.03);
-  sol=max(nl,0.0)*vis;
   vec3 C=uCor.xyz-p;float dc=length(C);C/=dc;
   float cae=0.62/(0.34+dc*dc*0.9);
-  float cor=0.0;
-  if(h.w>0.5)cor=luz(p+N*0.004,C,dc-uCor.w,0.075)*(pared?0.30+0.55*max(dot(N,C),0.0):max(dot(N,C),0.0));
+  float vis=0.0,cor=0.0;
+  for(int j=uMxCero;j<2;j++){
+    if(j==0?dot(h.w<0.5?d:N,L)<=-0.05:h.w<=0.5)continue;
+    float v=luz(p+N*0.004,j==0?L:C,j==0?9.0:dc-uCor.w,j==0?0.03:0.075);
+    if(j==0)vis=v;else cor=v*(pared?0.30+0.55*max(dot(N,C),0.0):max(dot(N,C),0.0));
+  }
+  sol=max(nl,0.0)*vis;
   float amb=uGeo[k].w*(h.w<0.5?1.0:0.8);
   if(pared)amb+=0.10*(1.0-(r-ri)/(R-ri));
   vec3 lz=uLightColor*sol*1.08+uCorL*(cor*cae*1.1+amb);
@@ -410,7 +417,7 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   if(uCiv>0.5&&h.w<1.5){
     float noche=dentro?0.75:1.0-smoothstep(0.02,0.3,sol);
     float tierra=uW[m].x<0.5?1.0-min(esp*1.1,1.0):1.0;
-    float lu=ciudad(q*(0.45+0.55*R),uCiv,uSeed+float(m)*7.0,fp)*tierra*(1.0-metal);
+    float lu=ciudad(qc,uCiv,sc,fp,pc,vc,nc)*tierra*(1.0-metal);
     vec3 cg=q*R*(uCiv>2.5?34.0:22.0);vec3 ce=floor(cg);vec3 lo=fract(cg)-0.5;
     float fa=smoothstep(0.34,0.05,length(lo))*step(uCiv>3.5?0.25:uCiv>2.5?0.45:0.7,hash13(ce+uSeed))*smoothstep(fw*0.6,fw*1.2,s)*smoothstep(fw*4.0,fw*1.6,s);
     if(uCiv<1.5)fa*=0.25;
@@ -436,14 +443,14 @@ void main(){
     float d2=b*b-c+r*r;bool ci=d2>0.0;d2=ci?sqrt(d2):0.0;
     float t1=ci?-b-d2:t3,t2=-b+d2;
     float w0=px*max(t0,0.0)/max(D,0.05),w3=px*t3/max(D,0.05);
-    float s0=sdk(k,(o+rd*t0)/R),s1=sdk(k,(o+rd*t1)/(ci?r:R));
-    float a0=smoothstep(-w0,w0,s0);
-    cand(t0,a0,fk,0.0);
-    if(a0<0.99){float a1=smoothstep(-w0,w0,s1);cand(mix(t0,t1,clamp(-s0/max(s1-s0,1e-4),0.02,1.0)),a1,fk,2.0);}
-    if(ci){
-      float s2=sdk(k,(o+rd*t2)/r);float a2=smoothstep(-w3,w3,s2);
-      cand(t2,a2,fk,1.0);
-      if(a2<0.99){float s3=sdk(k,(o+rd*t3)/R);cand(mix(t2,t3,clamp(-s2/max(s3-s2,1e-4),0.02,1.0)),smoothstep(-w3,w3,s3),fk,2.0);}
+    // cortes: 0, cara de fuera; 1, su pared; 2, cara de dentro; 3, su pared (las paredes, solo si la cara está abierta ahí)
+    float sa=0.0,aa=0.0,ta=0.0;
+    for(int c=uMxCero;c<4;c++){
+      if(c>1&&!ci)break;bool pa=(c&1)==1;if(pa&&aa>=0.99)continue;
+      float t=c==0?t0:c==1?t1:c==2?t2:t3,w=c<2?w0:w3;
+      float sn=sdk(k,(o+rd*t)/(ci&&(c==1||c==2)?r:R)),an=smoothstep(-w,w,sn);
+      cand(pa?mix(ta,t,clamp(-sa/max(sn-sa,1e-4),0.02,1.0)):t,an,fk,pa?2.0:c==0?0.0:1.0);
+      sa=sn;aa=an;ta=t;
     }
   }
   vec3 oc=ro-uCor.xyz;float bc=dot(oc,rd),b2=max(dot(oc,oc)-bc*bc,0.0);

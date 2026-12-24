@@ -465,7 +465,7 @@ void main(){
   float alto=C.x*(0.62+0.5*vnp(u*11.0+uTime*0.02,uTime*0.05+vI,11.0)+0.18*vnp(u*37.0-uTime*0.04,uTime*0.08,37.0));
   float hh=vv*alto;
   vec3 up=n+eq*abre*(0.4+2.0*hh);
-  vec3 T=normalize(n2-n);
+  vec3 T=normalize(n2-n+vec3(0.0,1e-7,0.0));
   vec3 q=n*(1.012+hh)+eq*abre*hh*(0.4+hh);
   vNV=abs(dot(normalize(cross(T,up)),normalize(uCamO-q)));
   vU=u;vV=vv;vI=float(i);vS=s;

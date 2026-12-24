@@ -73,20 +73,7 @@ function ruidoTex(THREE, track) {
 
 const VNOISE = /* glsl */`
 float vnoise(vec3 x){vec3 p=floor(x);vec3 f=fract(x);f=f*f*(3.0-2.0*f);
-  vec2 uv=(p.xy+vec2(37.0,17.0)*p.z)+f.xy;vec2 rg=texture2D(uNoise,(uv+0.5)/256.0).xy;return mix(rg.x,rg.y,f.z);}
-`;
-
-// Relieve por diferencias finitas en espacio objeto (necesita float hb(vec3) y uniform mat3 uRot objeto→mundo).
-// El gradiente no depende de la base tangente elegida, así que no hay costuras.
-const BUMP_OBJ = /* glsl */`
-vec3 bumpObj(vec3 n,vec3 Nw,float k){
-  vec3 t1=normalize(cross(n,abs(n.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
-  vec3 t2=cross(n,t1);
-  float e=0.006;float h0=hb(n);
-  vec3 g=(t1*(hb(normalize(n+t1*e))-h0)+t2*(hb(normalize(n+t2*e))-h0))/e;
-  vec3 gw=uRot*g;gw-=Nw*dot(gw,Nw);
-  return normalize(Nw-k*gw);
-}
+  vec2 uv=(p.xy+vec2(37.0,17.0)*p.z)+f.xy;vec2 rg=textureLod(uNoise,(uv+0.5)/256.0,0.0).xy;return mix(rg.x,rg.y,f.z);}
 `;
 
 const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -229,8 +216,6 @@ export default {
         uniform float uMolten;uniform float uCrack;uniform float uFrostAmt;uniform float uBump;
         varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
         ${ctx.NOISE_GLSL}${ctx.LIGHT_GLSL}${ctx.CITY_GLSL}
-        float hb(vec3 n){vec3 p=n*2.0+uSeedOff;return fbm(p,3)*0.6+fbm(p*4.3+2.0,2)*0.3;}
-        ${BUMP_OBJ}
         void main(){
           vec3 n=normalize(vObj);
           vec3 N=normalize(vWorldN);
@@ -238,11 +223,21 @@ export default {
           vec3 V=normalize(cameraPosition-vWorldPos);
           float mu=dot(N,L);
           vec3 p=n*2.0+uSeedOff;
-          float h=fbm(p,${oct})*0.5+0.5;
-          float rg=ridged(p*2.4+4.7,${Math.max(2, oct - 2)});
-          // celdas de convección que derivan muy despacio
           vec3 q=n*6.5+uSeedOff.zxy*0.21;
-          vec3 w=vec3(snoise(q*0.33+vec3(0.0,uTime*0.01,0.0)),snoise(q*0.33+vec3(5.2,1.3,-uTime*0.01)),snoise(q*0.33+vec3(2.7,9.1,3.3)));
+          // relieve por diferencias finitas en espacio objeto; el gradiente no depende de la base elegida, así que no hay costuras
+          vec3 t1=normalize(cross(n,abs(n.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0))),t2=cross(n,t1);const float e=0.006;
+          // todos los ruidos en un solo bucle. j: 0, altura; 1, crestas; 2 a 4, deriva muy lenta de las celdas de convección; 5, escarcha; 6 a 11, el relieve en tres puntos, dos capas cada uno
+          float h=0.0,rg=0.0,ne=0.0;vec3 w=vec3(0.0),hb=vec3(0.0);
+          for(int j=uMxCero;j<12;j++){
+            vec3 a=p;int o=${oct};
+            if(j==1){a=p*2.4+4.7;o=${Math.max(2, oct - 2)};}
+            else if(j>1&&j<5){a=q*0.33+(j==2?vec3(0.0,uTime*0.01,0.0):j==3?vec3(5.2,1.3,-uTime*0.01):vec3(2.7,9.1,3.3));o=1;}
+            else if(j==5){a=p*6.3+1.3;o=1;}
+            else if(j>5){a=(j<8?n:normalize(n+(j<10?t1:t2)*e))*2.0+uSeedOff;o=3;if((j&1)==1){a=a*4.3+2.0;o=2;}}
+            float r=mxRuido(a,o,j==1);
+            if(j==0)h=r*0.5+0.5;else if(j==1)rg=r;else if(j==2)w.x=r;else if(j==3)w.y=r;else if(j==4)w.z=r;else if(j==5)ne=r;
+            else{r*=(j&1)==0?0.6:0.3;if(j<8)hb.x+=r;else if(j<10)hb.y+=r;else hb.z+=r;}
+          }
           vec3 vo=voronoi(q+w*0.8);
           float edge=vo.y-vo.x;
           float heat=(mu-uMolten)/max(1.0-uMolten,0.05)+(h-0.5)*0.8;
@@ -254,9 +249,10 @@ export default {
           // roca abrasada y escarcha nocturna
           vec3 rock=mix(uCrust,uRock,smoothstep(0.25,0.8,h))*(0.7+0.6*rg*rg);
           rock=mix(rock,uCrust*0.55+uDeep*0.1,smoothstep(-0.7,0.0,heat)*0.65);
-          float frost=smoothstep(0.05,-0.35,mu)*smoothstep(0.5,0.66,1.0-h+0.22*snoise(p*6.3+1.3))*uFrostAmt;
+          float frost=smoothstep(0.05,-0.35,mu)*smoothstep(0.5,0.66,1.0-h+0.22*ne)*uFrostAmt;
           vec3 alb=mix(rock,uFrost,frost);
-          vec3 Nb=bumpObj(n,N,uBump*(1.0-lv));
+          vec3 gw=uRot*((t1*(hb.y-hb.x)+t2*(hb.z-hb.x))/e);gw-=N*dot(gw,N);
+          vec3 Nb=normalize(N-uBump*(1.0-lv)*gw);
           float dif=max(dot(Nb,L),0.0);
           vec3 col=alb*dif*uLightColor*(1.0-lv);
           float night=nightTerm(N,L);
@@ -322,7 +318,7 @@ export default {
         uniform vec3 uIonCol;uniform vec3 uDustCol;uniform vec3 uComaCol;uniform vec3 uNaCol;
         uniform float uLen;uniform vec4 uIon;uniform vec4 uDust;uniform vec4 uDust2;uniform vec4 uComa;uniform vec4 uNa;uniform float uSeedF;
         varying vec3 vPos;varying vec3 vCam;
-        ${VNOISE}
+        ${ctx.CERO_GLSL}${VNOISE}
         void main(){
           vec3 ro=vCam;vec3 rd=normalize(vPos-vCam);
           bool inside=all(greaterThan(ro,uBoxMin))&&all(lessThan(ro,uBoxMax));
@@ -405,7 +401,7 @@ export default {
             float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
             float dt=(t1-t0)/${steps}.0;
             float acc=0.0;
-            for(int i=0;i<${steps};i++){
+            for(int i=uMxCero;i<${steps};i++){
               vec3 p=ro+rd*(t0+(float(i)+jit)*dt);
               float x=p.x;
               if(x<-0.3)continue;

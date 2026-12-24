@@ -12,135 +12,127 @@ const VARIANTES = {
   'primavera-otono': { nombre: 'Primavera y otoño',             peso: 1.4, a: 'primavera', b: 'otoño' },
 };
 
-// GLSL por variante: surfA / surfB (col, emis, spec, h) y el color de la franja
+// GLSL por variante. r: ruidos y v: celdas, que se piden todos juntos en un solo bucle (ver ruidosGLSL); 'A' o 'B' al final dice de qué cara son, y solo se calculan
+// en su cara y en la frontera. a y b: lo que cada cara hace con ellos (col, emis, spec y h, el relieve)
 const SURF = {
-  'fuego-hielo': /* glsl */`
-void surfA(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float r1=ridged(n*2.1+uSeed,uOct);
-  float r2=ridged(n*5.2+uSeed*1.7,4);
+  'fuego-hielo': {
+    r: [['r1', 'n*2.1+uSeed', 'uOct', 'cresta', 'A'], ['r2', 'n*5.2+uSeed*1.7', 4, 'cresta', 'A'], ['lk', 'n*1.3+uSeed*2.0', 4, '', 'A'], ['g', 'n*7.0+uSeed', 3, '', 'A'], ['fl', 'n*9.0+vec3(0.0,uTime*0.02,uTime*0.013)', 3, '', 'A'],
+      ['f', 'n*2.6+uSeed', 'uOct', '', 'B'], ['f2', 'n*9.0-uSeed', 3, '', 'B'], ['g1', 'n*3.8+uSeed*1.3', 4, 'cresta', 'B'], ['g2', 'n*10.0+uSeed*0.3', 3, 'cresta', 'B']],
+    v: [['vp', 'n*16.0+uSeed', 'A']],
+    a: /* glsl */`
+  lk=lk*0.5+0.5;g=g*0.5+0.5;fl=fl*0.5+0.5;
   float riv=smoothstep(0.84,0.96,r1);
   float halo=smoothstep(0.62,0.97,r1);
   float vein=smoothstep(0.9,0.985,r2)*0.75;
-  float lk=fbm(n*1.3+uSeed*2.0,4)*0.5+0.5;
   float lake=smoothstep(0.62,0.67,lk);
-  vec3 vp=voronoi(n*16.0+uSeed);
   float crust=smoothstep(0.02,0.12,vp.y-vp.x)*lake*smoothstep(0.72,0.64,lk);
   float lava=max(max(riv,vein),lake*(1.0-crust*0.85));
-  float g=fbm(n*7.0+uSeed,3)*0.5+0.5;
   vec3 rock=mix(vec3(0.035,0.028,0.03),vec3(0.13,0.09,0.075),g);
   rock=mix(rock,vec3(0.2,0.06,0.03),halo*0.5);
   col=mix(rock,vec3(0.1,0.02,0.0),lava);
-  float fl=fbm(n*9.0+vec3(0.0,uTime*0.02,uTime*0.013),3)*0.5+0.5;
   vec3 hot=mix(uA1,uA2,smoothstep(0.35,0.95,lava*fl+lava*0.3));
   emis=hot*(lava*(0.8+0.6*fl))+uA1*halo*0.12;
-  spec=0.12*(1.0-lava);h=(1.0-lava)*0.6+g*0.4;
-}
-void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float f=fbm(n*2.6+uSeed,uOct)*0.5+0.5;
-  float f2=fbm(n*9.0-uSeed,3)*0.5+0.5;
-  float cr=smoothstep(0.88,0.97,ridged(n*3.8+uSeed*1.3,4));
-  float cr2=smoothstep(0.9,0.98,ridged(n*10.0+uSeed*0.3,3))*0.6;
+  spec=0.12*(1.0-lava);h=(1.0-lava)*0.6+g*0.4;`,
+    b: /* glsl */`
+  f=f*0.5+0.5;f2=f2*0.5+0.5;
+  float cr=smoothstep(0.88,0.97,g1);
+  float cr2=smoothstep(0.9,0.98,g2)*0.6;
   col=mix(uB0,uB1,smoothstep(0.32,0.75,f*0.8+f2*0.3));
   col=mix(col,uB2,max(cr,cr2)*0.85);
   emis=uB2*max(cr,cr2)*0.08;
-  spec=0.6*(1.0-cr);h=f*0.7+f2*0.3-cr*0.5;
-}`,
-  'selva-desierto': /* glsl */`
-void surfA(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float c=fbm(n*4.0+uSeed,uOct)*0.5+0.5;
-  float riv=smoothstep(0.92,0.975,ridged(n*1.9+uSeed,5));
-  vec3 vd=voronoi(n*48.0+uSeed);
+  spec=0.6*(1.0-cr);h=f*0.7+f2*0.3-cr*0.5;`,
+  },
+  'selva-desierto': {
+    r: [['c', 'n*4.0+uSeed', 'uOct', '', 'A'], ['rv', 'n*1.9+uSeed', 5, 'cresta', 'A'],
+      ['big', 'n*1.8+uSeed', 4, '', 'B'], ['w.x', 'n*3.0+uSeed', 1, '', 'B'], ['w.y', 'n*3.0+uSeed+7.0', 1, '', 'B'], ['w.z', 'n*3.0-uSeed', 1, '', 'B'], ['du', 'n*2.5+uSeed', 3, '', 'B']],
+    v: [['vd', 'n*48.0+uSeed', 'A'], ['vb', 'n*22.0-uSeed', 'A']],
+    a: /* glsl */`
+  c=c*0.5+0.5;
+  float riv=smoothstep(0.92,0.975,rv);
   float crown=1.0-smoothstep(0.0,0.55,vd.x);
   col=mix(uA0,uA1,smoothstep(0.25,0.8,c)*0.7+vd.z*0.3)*(0.55+0.6*crown);
   col=mix(col,vec3(0.05,0.12,0.14),riv);
-  vec3 vb=voronoi(n*22.0-uSeed);
   float bio=smoothstep(0.16,0.0,vb.x)*step(0.72,vb.z)*(0.6+0.4*sin(uTime*0.7+vb.z*50.0));
   emis=uA2*(bio*0.55+riv*0.25*smoothstep(0.4,0.8,c));
-  spec=riv*0.7+0.04;h=crown*0.6+c*0.4-riv;
-}
-void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float big=fbm(n*1.8+uSeed,4)*0.5+0.5;
-  vec3 q=n+0.08*vec3(snoise(n*3.0+uSeed),snoise(n*3.0+uSeed+7.0),snoise(n*3.0-uSeed));
-  float d=sin(dot(q,normalize(vec3(0.6,0.25,0.76)))*95.0+fbm(n*2.5+uSeed,3)*6.0);
+  spec=riv*0.7+0.04;h=crown*0.6+c*0.4-riv;`,
+    b: /* glsl */`
+  big=big*0.5+0.5;
+  vec3 q=n+0.08*w;
+  float d=sin(dot(q,normalize(vec3(0.6,0.25,0.76)))*95.0+du*6.0);
   float dune=pow(max(0.5+0.5*d,0.0),1.6);
   float mesa=smoothstep(0.66,0.70,big);
   float salt=smoothstep(0.34,0.3,big);
   col=mix(uB0,uB1,dune*0.7+big*0.3);
   col=mix(col,uB2,mesa*0.85);col=mix(col,vec3(0.86,0.84,0.8),salt*0.7);
-  emis=vec3(0.0);spec=0.06+salt*0.3;h=dune*0.35+mesa*0.9;
-}`,
-  'oceano-ceniza': /* glsl */`
-void surfA(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float isl=fbm(n*2.2+uSeed,uOct)*0.5+0.5;
+  emis=vec3(0.0);spec=0.06+salt*0.3;h=dune*0.35+mesa*0.9;`,
+  },
+  'oceano-ceniza': {
+    r: [['isl', 'n*2.2+uSeed', 'uOct', '', 'A'], ['o1', 'n*45.0+vec3(uTime*0.05,0.0,0.0)', 1, '', 'A'], ['o2', 'n*110.0-vec3(0.0,uTime*0.07,0.0)', 1, '', 'A'],
+      ['a', 'n*3.5+uSeed', 'uOct', '', 'B'], ['g1', 'n*3.0+uSeed*0.7', 4, 'cresta', 'B'], ['g2', 'n*8.0-uSeed', 3, 'cresta', 'B']],
+    v: [['vc', 'n*3.2+uSeed', 'B']],
+    a: /* glsl */`
+  isl=isl*0.5+0.5;
   float land=smoothstep(0.66,0.68,isl);
-  float wv=snoise(n*45.0+vec3(uTime*0.05,0.0,0.0))*0.5+snoise(n*110.0-vec3(0.0,uTime*0.07,0.0))*0.5;
+  float wv=o1*0.5+o2*0.5;
   vec3 sea=mix(uA0,uA1,smoothstep(0.38,0.66,isl));
   vec3 grnd=mix(vec3(0.78,0.7,0.5),uA2,smoothstep(0.69,0.76,isl));
   col=mix(sea,grnd,land);
   float coast=smoothstep(0.6,0.66,isl)*(1.0-land);
   emis=vec3(0.15,0.85,0.9)*coast*0.22*(0.6+0.4*sin(uTime*0.5+isl*80.0));
-  spec=(1.0-land)*0.95;h=land*0.6+(1.0-land)*wv*0.12;
-}
-void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float a=fbm(n*3.5+uSeed,uOct)*0.5+0.5;
-  float cr=smoothstep(0.88,0.97,ridged(n*3.0+uSeed*0.7,4));
-  float cr2=smoothstep(0.92,0.985,ridged(n*8.0-uSeed,3))*0.5;
-  vec3 vc=voronoi(n*3.2+uSeed);
+  spec=(1.0-land)*0.95;h=land*0.6+(1.0-land)*wv*0.12;`,
+    b: /* glsl */`
+  a=a*0.5+0.5;
+  float cr=smoothstep(0.88,0.97,g1);
+  float cr2=smoothstep(0.92,0.985,g2)*0.5;
   float cone=smoothstep(0.1,0.0,vc.x)*step(0.7,vc.z);
   float slope=smoothstep(0.3,0.0,vc.x)*step(0.7,vc.z);
   col=mix(uB0,uB1,a)*(1.0-0.5*max(cr,cr2));col=mix(col,uB0*0.6,slope*0.5);
   emis=uB2*(cr*0.9+cr2*0.6+cone*1.4)*(0.75+0.25*sin(uTime*0.5+a*20.0));
-  spec=0.05;h=a*0.6+slope*0.6;
-}`,
-  'dia-noche': /* glsl */`
-void surfA(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float m=fbm(n*3.5+uSeed,uOct)*0.5+0.5;
-  float m2=fbm(n*12.0-uSeed,3)*0.5+0.5;
-  vec3 vf=voronoi(n*38.0+uSeed);
+  spec=0.05;h=a*0.6+slope*0.6;`,
+  },
+  'dia-noche': {
+    r: [['m1', 'n*3.5+uSeed', 'uOct', '', 'A'], ['m2', 'n*12.0-uSeed', 3, '', 'A'], ['k', 'n*3.0+uSeed', 'uOct', '', 'B'], ['g1', 'n*4.0-uSeed', 3, 'cresta', 'B']],
+    v: [['vf', 'n*38.0+uSeed', 'A'], ['vd', 'n*60.0+uSeed', 'B'], ['vc', 'n*7.0+uSeed', 'B']],
+    a: /* glsl */`
+  m1=m1*0.5+0.5;m2=m2*0.5+0.5;
   float fl=smoothstep(0.25,0.0,vf.x)*step(0.8,vf.z);
-  col=mix(uA0,uA1,smoothstep(0.3,0.75,m)*0.75+m2*0.25);col=mix(col,uA2,fl*0.7);
+  col=mix(uA0,uA1,smoothstep(0.3,0.75,m1)*0.75+m2*0.25);col=mix(col,uA2,fl*0.7);
   emis=col*0.42+uA2*fl*0.35;
-  spec=0.08;h=m*0.6+m2*0.4;
-}
-void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float m=fbm(n*3.0+uSeed,uOct)*0.5+0.5;
-  vec3 vd=voronoi(n*60.0+uSeed);
+  spec=0.08;h=m1*0.6+m2*0.4;`,
+    b: /* glsl */`
+  k=k*0.5+0.5;
   float star=smoothstep(0.2,0.0,vd.x)*step(0.55,vd.z);
   float tw=0.45+0.55*sin(uTime*(0.5+vd.z)+vd.z*80.0);
-  vec3 vc=voronoi(n*7.0+uSeed);
   float facet=smoothstep(0.0,0.35,vc.y-vc.x);
-  float vein=smoothstep(0.9,0.98,ridged(n*4.0-uSeed,3));
-  col=mix(uB0,uB1,m*0.5+vc.z*0.25)*(0.8+0.2*facet);
-  emis=uB2*star*tw*1.1+uB1*vein*0.5+uB1*pow(max(m,0.0),3.0)*0.25;
-  spec=0.5;h=m*0.5+facet*0.3;
-}`,
-  'primavera-otono': /* glsl */`
-void surfA(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float c=fbm(n*2.4+uSeed,uOct)*0.5+0.5;
-  float m1=fbm(n*11.0+uSeed,3)*0.5+0.5;
-  float m2=fbm(n*28.0-uSeed,2)*0.5+0.5;
+  float vein=smoothstep(0.9,0.98,g1);
+  col=mix(uB0,uB1,k*0.5+vc.z*0.25)*(0.8+0.2*facet);
+  emis=uB2*star*tw*1.1+uB1*vein*0.5+uB1*pow(max(k,0.0),3.0)*0.25;
+  spec=0.5;h=k*0.5+facet*0.3;`,
+  },
+  'primavera-otono': {
+    r: [['c', 'n*2.4+uSeed', 'uOct', '', 'A'], ['m1', 'n*11.0+uSeed', 3, '', 'A'], ['m2', 'n*28.0-uSeed', 2, '', 'A'], ['rv', 'n*2.0+uSeed', 4, 'cresta', 'A'],
+      ['k', 'n*2.4+uSeed*1.3', 'uOct', '', 'B'], ['k1', 'n*11.0-uSeed', 3, '', 'B'], ['k2', 'n*28.0+uSeed', 2, '', 'B'], ['zone', 'n*4.0-uSeed', 3, '', 'B']],
+    v: [],
+    a: /* glsl */`
+  c=c*0.5+0.5;m1=m1*0.5+0.5;m2=m2*0.5+0.5;
   float forest=smoothstep(0.44,0.54,c);
   vec3 bloom=mix(uA1*0.75,uA2,smoothstep(0.3,0.8,m1)*0.7+m2*0.3);
   vec3 meadow=uA0*(0.75+0.5*m1);
   col=mix(meadow,bloom,forest);
-  float riv=smoothstep(0.93,0.98,ridged(n*2.0+uSeed,4));
+  float riv=smoothstep(0.93,0.98,rv);
   col=mix(col,vec3(0.08,0.2,0.28),riv);
   emis=uA2*smoothstep(0.82,0.9,m2)*forest*0.12;
-  spec=0.04+riv*0.5;h=c*0.4+m1*0.4+m2*0.2;
-}
-void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
-  float c=fbm(n*2.4+uSeed*1.3,uOct)*0.5+0.5;
-  float m1=fbm(n*11.0-uSeed,3)*0.5+0.5;
-  float m2=fbm(n*28.0+uSeed,2)*0.5+0.5;
-  float zone=fbm(n*4.0-uSeed,3)*0.5+0.5;
-  float forest=smoothstep(0.40,0.52,c);
+  spec=0.04+riv*0.5;h=c*0.4+m1*0.4+m2*0.2;`,
+    b: /* glsl */`
+  k=k*0.5+0.5;k1=k1*0.5+0.5;k2=k2*0.5+0.5;zone=zone*0.5+0.5;
+  float forest=smoothstep(0.40,0.52,k);
   vec3 leaf=mix(uB0,uB1,smoothstep(0.3,0.7,zone));leaf=mix(leaf,uB2,smoothstep(0.62,0.78,zone));
-  leaf*=0.72+0.45*(m1*0.7+m2*0.3);
-  vec3 ground=mix(vec3(0.32,0.22,0.12),uB1*0.55,0.4)*(0.8+0.3*m1);
+  leaf*=0.72+0.45*(k1*0.7+k2*0.3);
+  vec3 ground=mix(vec3(0.32,0.22,0.12),uB1*0.55,0.4)*(0.8+0.3*k1);
   col=mix(ground,leaf,forest);
-  emis=vec3(1.0,0.55,0.2)*smoothstep(0.86,0.93,m2)*forest*0.1;
-  spec=0.04;h=c*0.4+m1*0.4+m2*0.2;
-}`,
+  emis=vec3(1.0,0.55,0.2)*smoothstep(0.86,0.93,k2)*forest*0.1;
+  spec=0.04;h=k*0.4+k1*0.4+k2*0.2;`,
+  },
 };
 
 const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -331,6 +323,7 @@ float sideF(vec3 n){
       uAx: { value: A }, uUx: { value: U }, uWx: { value: W }, uWav: { value: new THREE.Vector4(...v.wav) }, uPh: { value: new THREE.Vector2(...v.ph) }, uFlip: { value: v.flip },
       uSeed: { value: new THREE.Vector3(...v.seedOff) }, uBandW: { value: v.bandW },
     };
+    const S = SURF[v.variante], LADO = { A: 'lad>-0.006', B: 'lad<0.006' }; // más allá de ese margen la otra cara no pinta nada
     const FRAG = /* glsl */`
 uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform vec3 uSeed;uniform int uOct;uniform float uBandW;
 uniform vec3 uA0;uniform vec3 uA1;uniform vec3 uA2;uniform vec3 uB0;uniform vec3 uB1;uniform vec3 uB2;
@@ -340,7 +333,6 @@ ${ctx.NOISE_GLSL}
 ${ctx.LIGHT_GLSL}
 ${ctx.CITY_GLSL}
 ${BOUND}
-${SURF[v.variante]}
 vec3 bumpN(vec3 N,vec3 p,float h,float k){
   vec3 dpx=dFdx(p),dpy=dFdy(p);float hx=dFdx(h)*k,hy=dFdy(h)*k;
   vec3 r1=cross(dpy,N),r2=cross(N,dpx);float det=dot(dpx,r1);
@@ -352,9 +344,16 @@ vec3 bumpN(vec3 N,vec3 p,float h,float k){
 }
 void main(){
   vec3 n=normalize(vObj);
-  float s=sideF(n)+0.025*snoise(n*5.0+uSeed)+0.01*snoise(n*14.0-uSeed);
+  float s0=sideF(n);vec3 w=vec3(0.0);
+  #define lad (s0+0.025*s1+0.01*s2)
+  ${ctx.ruidosGLSL([['s1', 'n*5.0+uSeed'], ['s2', 'n*14.0-uSeed'], ...S.r.map(([a, p, o, t, l]) => [a, p, o, t, LADO[l]])])}
+  float s=lad;
+  ${ctx.celdasGLSL([...S.v.map(([a, p, l]) => [a, p, l === 'A' ? 's>-0.006' : 's<0.006']), ['vt', 'n*70.0+uSeed', 'uCiv>0.5&&uCiv<2.5']])}
   vec3 cA,eA,cB,eB;float sA,sB,hA,hB;
-  surfA(n,cA,eA,sA,hA);surfB(n,cB,eB,sB,hB);
+  {vec3 col,emis;float spec,h;${S.a}
+  cA=col;eA=emis;sA=spec;hA=h;}
+  {vec3 col,emis;float spec,h;${S.b}
+  cB=col;eB=emis;sB=spec;hB=h;}
   float m=smoothstep(-0.006,0.006,s);
   // zonas de transición: quemado / mojado
   float nearA=smoothstep(0.12,0.0,s)*m,nearB=smoothstep(-0.12,0.0,s)*(1.0-m);
@@ -372,7 +371,7 @@ void main(){
   // ciudades en la franja templada, a ambos lados de la frontera
   float temper=smoothstep(uBandW*0.6,uBandW*1.2,abs(s))*smoothstep(uBandW*3.6,uBandW*1.5,abs(s));
   float city=civLights(n,uCiv,uSeed*0.31)*temper*1.4;
-  if(uCiv>0.5&&uCiv<2.5){ vec3 vt=voronoi(n*70.0+uSeed); city+=smoothstep(0.14,0.0,vt.x)*step(0.6,vt.z)*temper*(uCiv-0.5)*0.6; }
+  if(uCiv>0.5&&uCiv<2.5){ city+=smoothstep(0.14,0.0,vt.x)*step(0.6,vt.z)*temper*(uCiv-0.5)*0.6; }
   lit+=uCivColor*city*night;
   lit+=emis*(0.55+0.45*night);
   gl_FragColor=vec4(lit,1.0);
@@ -405,11 +404,10 @@ void main(){
   vec3 n=normalize(vObj);
   float s=sideF(n);
   float th=atan(dot(n,uWx),dot(n,uUx));
-  float w=uBandW*(0.85+0.45*snoise(n*3.0+uSeed));
+  ${ctx.ruidosGLSL([['nw', 'n*3.0+uSeed'], ['c', 'n*5.0+uSeed+uAx*uTime*0.01+vec3(uTime*0.012,0.0,0.0)+vec3(0.0,0.0,uTime*0.008)', 4], ['c2', 'n*14.0-uSeed+vec3(uTime*0.02)', 3]])}
+  c=c*0.5+0.5;c2=c2*0.5+0.5;
+  float w=uBandW*(0.85+0.45*nw);
   float band=smoothstep(w*1.25,w*0.15,abs(s));
-  vec3 q=n*5.0+uSeed+uAx*uTime*0.01+vec3(uTime*0.012,0.0,0.0);
-  float c=fbm(q+vec3(0.0,0.0,uTime*0.008),4)*0.5+0.5;
-  float c2=fbm(n*14.0-uSeed+vec3(uTime*0.02),3)*0.5+0.5;
   float dens=band*smoothstep(0.28,0.62,c*0.8+c2*0.35);
   vec3 L=normalize(uLightDir);vec3 N=normalize(vWorldN);
   float lam=max(dot(N,L),0.0);

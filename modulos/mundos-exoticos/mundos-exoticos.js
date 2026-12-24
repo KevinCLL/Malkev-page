@@ -555,7 +555,11 @@ export function planetSpec(seedIn, opts = {}) {
 /*  GLSL compartido                                                     */
 /* ------------------------------------------------------------------ */
 
-export const NOISE_GLSL = /* glsl */`
+// uMxCero siempre vale 0 (nadie le da valor). Direct3D, el compilador de Chrome en Windows, copia una función en cada sitio donde se llama y despliega
+// los bucles cuyas vueltas conoce; un bucle que empieza en uMxCero se queda en una sola copia. Con dos o tres llamadas a una función larga,
+// `for(int i=uMxCero;i<3;i++)` compila varias veces más rápido y da lo mismo.
+export const CERO_GLSL = '#ifndef MX_CERO\n#define MX_CERO\nuniform int uMxCero;\n#endif\n';
+export const NOISE_GLSL = CERO_GLSL + /* glsl */`
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 permute(vec4 x){return mod289(((x*34.0)+10.0)*x);}
@@ -615,6 +619,16 @@ float ridged(vec3 p,int oct){
   }
   return s/n;
 }
+// fbm (cresta = false) o ridged (cresta = true) con una sola copia de snoise, para pedir los dos desde el mismo bucle. Con oct = 1, mxRuido(p,1,false) es snoise(p).
+float mxRuido(vec3 p,int oct,bool cresta){
+  float a=0.5,s=0.0,n=0.0;
+  for(int i=0;i<8;i++){
+    if(i>=oct)break;
+    float r=snoise(p);if(cresta){r=1.0-abs(r);r*=r;}
+    s+=a*r;n+=a;p=cresta?p*2.07+vec3(3.1,1.3,7.7):p*2.03+vec3(1.7,9.2,4.1);a*=0.5;
+  }
+  return s/n;
+}
 vec3 hash33(vec3 p){
   p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
   return fract(sin(p)*43758.5453123);
@@ -622,15 +636,31 @@ vec3 hash33(vec3 p){
 float hash13(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 // Voronoi 3D: x = distancia al punto más cercano, y = al segundo, z = id del celda
 vec3 voronoi(vec3 p){
-  vec3 b=floor(p),f=fract(p);float d1=8.0,d2=8.0;float id=0.0;
+  vec3 b=floor(p),f=fract(p),m=vec3(0.0);float d1=8.0,d2=8.0;
   for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
     vec3 g=vec3(float(i),float(j),float(k));vec3 o=hash33(b+g);vec3 r=g+o-f;float d=dot(r,r);
-    if(d<d1){d2=d1;d1=d;id=hash13(b+g);}else if(d<d2){d2=d;}
+    if(d<d1){d2=d1;d1=d;m=g;}else if(d<d2){d2=d;}
   }
-  return vec3(sqrt(d1),sqrt(d2),id);
+  return vec3(sqrt(d1),sqrt(d2),hash13(b+m));
 }
 vec3 hsv2rgb(vec3 c){vec3 p=abs(fract(c.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return c.z*mix(vec3(1.0),clamp(p-1.0,0.0,1.0),c.y);}
 `;
+
+// Direct3D (Chrome en Windows) copia cada función en cada sitio donde se llama: con quince ruidos sueltos, un sombreador tarda segundos en compilar.
+// ruidosGLSL escribe un solo bucle que los hace todos, uno por vuelta, con una sola copia de snoise, y deja cada uno en su variable.
+//   lista: [nombre, punto, octavas = 1, 'cresta' (ridged) o '' (fbm), condición]. Con una octava es snoise tal cual.
+//   El punto y la condición pueden usar los ruidos de más arriba. Con la condición falsa no se calcula y vale 0.
+//   Un nombre con punto («w.x») no se declara: el vector tiene que existir ya.
+const declara = (tipo, cero, l) => { const n = [...new Set(l.map((r) => r[0]))].filter((x) => !x.includes('.')); return n.length ? `${tipo} ${n.map((x) => `${x}=${cero}`).join(',')};` : ''; };
+const elige = (l, f) => l.map((r, i) => `${i ? 'else ' : ''}if(mxJ==${i})${f(r)}`).join('');
+export function ruidosGLSL(lista) {
+  const cr = lista.some((r) => r[3] === 'cresta'), oc = cr || lista.some((r) => (r[2] ?? 1) !== 1);
+  return `${declara('float', '0.0', lista)}for(int mxJ=uMxCero;mxJ<${lista.length};mxJ++){vec3 mxP=vec3(0.0);${oc ? 'int mxO=1;' : ''}${cr ? 'bool mxC=false;' : ''}${elige(lista, ([, p, o = 1, t, si]) => `{${si ? `if(!(${si}))continue;` : ''}mxP=${p};${o !== 1 ? `mxO=${o};` : ''}${t === 'cresta' ? 'mxC=true;' : ''}}`)}float mxR=${cr ? 'mxRuido(mxP,mxO,mxC)' : oc ? 'fbm(mxP,mxO)' : 'snoise(mxP)'};${elige(lista, ([n]) => `${n}=mxR;`)}}`;
+}
+// Lo mismo con voronoi: [nombre, punto, condición]. Sin calcular vale vec3(1.0).
+export function celdasGLSL(lista) {
+  return `${declara('vec3', 'vec3(1.0)', lista)}for(int mxJ=uMxCero;mxJ<${lista.length};mxJ++){vec3 mxP=vec3(0.0);${elige(lista, ([, p, si]) => `{${si ? `if(!(${si}))continue;` : ''}mxP=${p};}`)}vec3 mxR=voronoi(mxP);${elige(lista, ([n]) => `${n}=mxR;`)}}`;
+}
 
 // Vértice estándar para superficies esféricas: vObj (dirección en objeto), vNormalV, vViewPos, vWorldPos, vWorldN
 export const SPHERE_VERT = /* glsl */`
@@ -671,16 +701,12 @@ float mxDetalle(vec3 p,float f){return 1.0-smoothstep(0.35,0.9,length(fwidth(p))
 export const CITY_GLSL = /* glsl */`
 float civLights(vec3 n,float level,vec3 seed){
   if(level<0.5)return 0.0;
-  vec3 p=n*6.0+seed;
-  float regions=smoothstep(0.35,0.65,snoise(p*0.5)*0.5+0.5);
-  if(level<1.5){vec3 v=voronoi(n*42.0+seed);return smoothstep(0.09,0.0,v.x)*step(0.9,v.z)*0.4;}
-  if(level<2.5){vec3 v=voronoi(n*60.0+seed);return smoothstep(0.12,0.0,v.x)*step(0.72,v.z)*regions*0.7;}
-  float cn=snoise(p*1.3)*0.5+0.5;
-  float cn2=snoise(p*7.0)*0.5+0.5;
-  float city=smoothstep(0.5,0.72,cn)*smoothstep(0.4,0.75,cn2);
-  vec3 v=voronoi(n*26.0+seed);
-  float roads=smoothstep(0.04,0.0,v.y-v.x)*smoothstep(0.35,0.6,cn);
-  float k=city+roads*0.45;
+  bool aldeas=level<1.5,pueblos=level<2.5;vec3 p=n*6.0+seed;
+  vec3 v=voronoi(n*(aldeas?42.0:pueblos?60.0:26.0)+seed);
+  if(aldeas)return smoothstep(0.09,0.0,v.x)*step(0.9,v.z)*0.4;
+  float cn=0.0,cn2=0.0;for(int i=uMxCero;i<2;i++){float r=snoise(p*(i==1?7.0:pueblos?0.5:1.3))*0.5+0.5;if(i==0)cn=r;else cn2=r;if(pueblos)break;}
+  if(pueblos)return smoothstep(0.12,0.0,v.x)*step(0.72,v.z)*smoothstep(0.35,0.65,cn)*0.7;
+  float k=smoothstep(0.5,0.72,cn)*smoothstep(0.4,0.75,cn2)+smoothstep(0.04,0.0,v.y-v.x)*smoothstep(0.35,0.6,cn)*0.45;
   if(level>3.5)k=k*1.35+smoothstep(0.025,0.0,v.y-v.x)*0.2;
   return k;
 }
@@ -759,8 +785,10 @@ void main(){
 }`;
 
 const MOON_FRAG = /* glsl */`
-uniform int uKind;uniform float uHue;uniform vec3 uSeedOffset;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
-uniform mat4 modelMatrix;uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;uniform float uRadioL;
+// CLASE (define) = tipo de luna, y COLONIA solo si está habitada: un programa corto por clase. En Windows, Direct3D copia cada función en cada
+// sitio donde se llama, y las siete clases juntas tardaban cuatro segundos en compilar. Los bucles que empiezan en uMxCero evitan más copias.
+uniform float uHue;uniform vec3 uSeedOffset;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
+uniform mat4 modelMatrix;uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${NOISE_GLSL}
 ${UTIL_GLSL}
@@ -773,54 +801,71 @@ float crater(vec3 p,float densidad){
 // altura del suelo según la clase de luna. aux: x = ruido base, y = cráter, zw = distancia a las dos familias de grietas
 float suelo(vec3 n,vec2 d,out vec4 aux){
   vec3 p=n*2.2*uFrec+uSeedOffset;float h=fbm(p,4)*0.5+0.5;aux=vec4(h,0.0,0.0,0.0);float r=h*0.5;
-  if(uKind==0||uKind==4){aux.y=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*d.x+crater(p*4.6+9.1,0.5)*0.28*d.y;r+=aux.y;}
-  else if(uKind==1){float g1=snoise(p*0.85+0.6*snoise(p*0.45)),g2=snoise(p*1.9+5.0+0.4*snoise(p*0.9));aux.zw=vec2(g1,g2);r+=crater(p*1.3+2.0,0.28)*0.6-(smoothstep(0.24,0.0,abs(g1))+smoothstep(0.22,0.0,abs(g2))*0.5*d.x)*0.10;}
-  else if(uKind==2)r+=crater(p*1.6,0.4)*0.8;
-  else if(uKind==6){float m=h+0.12*snoise(p*3.0)*d.y;aux.y=m;r=smoothstep(0.55,0.57,m)*(m-0.55)*1.5;}
-  else r=0.0;
+#if CLASE==0||CLASE==4
+  for(int j=uMxCero;j<3;j++){vec4 k=j==0?vec4(0.9,0.0,1.0,0.55):j==1?vec4(2.1,3.7,0.55*d.x,0.5):vec4(4.6,9.1,0.28*d.y,0.5);if(k.z>0.0)aux.y+=crater(p*k.x+k.y,k.w)*k.z;}
+  r+=aux.y;
+#elif CLASE==1
+  for(int j=uMxCero;j<2;j++){vec4 k=j==0?vec4(0.85,0.0,0.6,0.45):vec4(1.9,5.0,0.4,0.9);float g=snoise(p*k.x+k.y+k.z*snoise(p*k.w));if(j==0)aux.z=g;else aux.w=g;}
+  r+=crater(p*1.3+2.0,0.28)*0.6-(smoothstep(0.24,0.0,abs(aux.z))+smoothstep(0.22,0.0,abs(aux.w))*0.5*d.x)*0.10;
+#elif CLASE==2
+  r+=crater(p*1.6,0.4)*0.8;
+#elif CLASE==6
+  float m=h+0.12*snoise(p*3.0)*d.y;aux.y=m;r=smoothstep(0.55,0.57,m)*(m-0.55)*1.5;
+#endif
   return r;
 }
 void main(){
   vec3 n=normalize(vObj);vec3 p=n*2.2*uFrec+uSeedOffset;
-  float cerca=mxDetalle(n,9.0);vec2 det=vec2(mxDetalle(n,5.0),cerca);vec4 ax,ax2;
-  float rel=suelo(n,det,ax);float h=ax.x,cr=ax.y;vec3 faceta=vec3(0.0);
-  vec3 c=vec3(0.5);vec3 emis=vec3(0.0);float spec=0.0;float k=0.16;
-  if(uKind==0){
-    float mar=smoothstep(0.42,0.62,fbm(p*0.6+11.0,3)*0.5+0.5);
-    c=mix(vec3(0.44,0.41,0.39),vec3(0.2,0.19,0.21),mar)*(0.75+0.5*h);c=mix(c,c*vec3(1.12,0.98,0.88),fract(uHue*7.0));
-    c+=vec3(0.2)*smoothstep(0.05,0.2,cr);
-  }else if(uKind==1){
-    float g1=ax.z,g2=ax.w;
-    float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*det.x;
-    c=mix(vec3(0.5,0.62,0.74),vec3(0.86,0.9,0.95),smoothstep(0.3,0.7,h));c=mix(c,mix(vec3(0.3,0.42,0.62),vec3(0.62,0.38,0.3),step(0.6,fract(uHue*3.0))),clamp(grieta,0.0,1.0)*0.75);
-    spec=0.55;k=0.11;
-  }else if(uKind==2){
-    c=mix(vec3(0.05,0.035,0.04),vec3(0.22,0.17,0.15),h);float r=1.0-abs(snoise(p*0.85+snoise(p*0.5)*0.5));float rio=smoothstep(0.9,1.0,r)*smoothstep(0.35,0.6,h+0.1);
-    float caldera=1.0-smoothstep(0.0,0.22,voronoi(p*0.55).x);
-    emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));
-  }else if(uKind==3){ // cristal: cada celda es una faceta con su propia inclinación
-    vec3 v=voronoi(p*1.5);float ar=smoothstep(0.0,0.06,v.y-v.x);
-    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);faceta=(hash33(vec3(v.z*91.7,v.z*37.1,v.z*13.3))-0.5)*0.95;spec=1.5;
-    emis=hsv2rgb(vec3(uHue,0.55,1.0))*(1.0-ar)*0.55;
-  }else if(uKind==4){
-    c=hsv2rgb(vec3(0.72+uHue*0.15,0.42,0.16+0.3*h));float v=smoothstep(0.92,1.0,1.0-abs(snoise(p*1.4+snoise(p*0.6))));
-    emis=hsv2rgb(vec3(0.74+uHue*0.16,0.55,1.0))*v*(0.7+0.3*sin(uTime*0.5+h*8.0));
-  }else if(uKind==5){
-    // luna artificial: placas hexagonales, muelles y luces de trabajo
-    vec3 v=voronoi(n*7.0+uSeedOffset);float jun=smoothstep(0.03,0.08,v.y-v.x);vec3 q=voronoi(n*19.0+uSeedOffset);
-    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.45+0.55*jun)*(0.85+0.15*q.z);faceta=(hash33(vec3(v.z*51.7,v.z*77.1,v.z*23.3))-0.5)*0.16;spec=1.1;
-    emis=mix(vec3(1.0,0.72,0.38),vec3(0.45,0.85,1.0),step(0.5,fract(uHue*5.0)))*(smoothstep(0.16,0.05,q.x)*step(0.72,q.z)*1.4+(1.0-jun)*step(0.7,v.z)*0.7);
-  }else{
-    float m=ax.y;float t=smoothstep(0.55,0.57,m);
-    c=mix(mix(vec3(0.02,0.08,0.22),vec3(0.06,0.3,0.42),smoothstep(0.3,0.56,m)),mix(vec3(0.24,0.3,0.16),vec3(0.55,0.5,0.4),smoothstep(0.57,0.8,m)),t);
-    spec=1.2*(1.0-t);float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);k*=1.0-0.8*nub;spec*=1.0-nub;
-  }
+  vec3 N0=normalize(vWorldN);vec3 L=normalize(uLightDir);vec3 Lo=normalize(transpose(mat3(modelMatrix))*uLightDir);float paso=max(0.012,length(fwidth(n))*1.2);
+  vec2 det=vec2(mxDetalle(n,5.0),mxDetalle(n,9.0));vec4 ax=vec4(0.0);float rel=0.0,rel2=0.0;vec3 faceta=vec3(0.0);
+#if CLASE!=3&&CLASE!=5
   // relieve: se compara la altura con la de un punto un poco más hacia la luz (sin derivadas, que dejan bloques)
-  vec3 N0=normalize(vWorldN);vec3 Lo=normalize(transpose(mat3(modelMatrix))*uLightDir);float paso=max(0.012,length(fwidth(n))*1.2);
-  float pen=uKind==3||uKind==5?0.0:clamp((rel-suelo(normalize(n+Lo*paso),det,ax2))/paso*k,-0.7,0.7);
-  vec3 N=normalize(N0+normalize(uLightDir)*pen*0.8+mat3(modelMatrix)*faceta/max(length(modelMatrix[0].xyz),1e-6));
-  vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
-  float d0=dot(N0,L);float d=clamp(uKind==3||uKind==5?dot(N,L):d0+pen,0.0,1.2)*smoothstep(-0.05,0.12,d0);
+  for(int i=uMxCero;i<2;i++){vec4 a;float r=suelo(i==0?n:normalize(n+Lo*paso),det,a);if(i==0){rel=r;ax=a;}else rel2=r;}
+#endif
+  float h=ax.x,cr=ax.y;vec3 c=vec3(0.5);vec3 emis=vec3(0.0);float spec=0.0;float k=0.16;
+#if CLASE==0
+  float mar=smoothstep(0.42,0.62,fbm(p*0.6+11.0,3)*0.5+0.5);
+  c=mix(vec3(0.44,0.41,0.39),vec3(0.2,0.19,0.21),mar)*(0.75+0.5*h);c=mix(c,c*vec3(1.12,0.98,0.88),fract(uHue*7.0));
+  c+=vec3(0.2)*smoothstep(0.05,0.2,cr);
+#elif CLASE==1
+  float g1=ax.z,g2=ax.w;
+  float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*det.x;
+  c=mix(vec3(0.5,0.62,0.74),vec3(0.86,0.9,0.95),smoothstep(0.3,0.7,h));c=mix(c,mix(vec3(0.3,0.42,0.62),vec3(0.62,0.38,0.3),step(0.6,fract(uHue*3.0))),clamp(grieta,0.0,1.0)*0.75);
+  spec=0.55;k=0.11;
+#elif CLASE==2
+  c=mix(vec3(0.05,0.035,0.04),vec3(0.22,0.17,0.15),h);float r=1.0-abs(snoise(p*0.85+snoise(p*0.5)*0.5));float rio=smoothstep(0.9,1.0,r)*smoothstep(0.35,0.6,h+0.1);
+  float caldera=1.0-smoothstep(0.0,0.22,voronoi(p*0.55).x);
+  emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));
+#elif CLASE==3
+  // cristal: cada celda es una faceta con su propia inclinación
+  vec3 v=voronoi(p*1.5);float ar=smoothstep(0.0,0.06,v.y-v.x);
+  c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);faceta=(hash33(vec3(v.z*91.7,v.z*37.1,v.z*13.3))-0.5)*0.95;spec=1.5;
+  emis=hsv2rgb(vec3(uHue,0.55,1.0))*(1.0-ar)*0.55;
+#elif CLASE==4
+  c=hsv2rgb(vec3(0.72+uHue*0.15,0.42,0.16+0.3*h));float v=smoothstep(0.92,1.0,1.0-abs(snoise(p*1.4+snoise(p*0.6))));
+  emis=hsv2rgb(vec3(0.74+uHue*0.16,0.55,1.0))*v*(0.7+0.3*sin(uTime*0.5+h*8.0));
+#elif CLASE==5
+  // luna artificial: placas hexagonales, muelles y luces de trabajo
+  vec3 v,q;for(int i=uMxCero;i<2;i++){vec3 w=voronoi(n*(i==0?7.0:19.0)+uSeedOffset);if(i==0)v=w;else q=w;}float jun=smoothstep(0.03,0.08,v.y-v.x);
+  c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.45+0.55*jun)*(0.85+0.15*q.z);faceta=(hash33(vec3(v.z*51.7,v.z*77.1,v.z*23.3))-0.5)*0.16;spec=1.1;
+  emis=mix(vec3(1.0,0.72,0.38),vec3(0.45,0.85,1.0),step(0.5,fract(uHue*5.0)))*(smoothstep(0.16,0.05,q.x)*step(0.72,q.z)*1.4+(1.0-jun)*step(0.7,v.z)*0.7);
+#else
+  float m=ax.y;float t=smoothstep(0.55,0.57,m);
+  c=mix(mix(vec3(0.02,0.08,0.22),vec3(0.06,0.3,0.42),smoothstep(0.3,0.56,m)),mix(vec3(0.24,0.3,0.16),vec3(0.55,0.5,0.4),smoothstep(0.57,0.8,m)),t);
+  spec=1.2*(1.0-t);float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);k*=1.0-0.8*nub;spec*=1.0-nub;
+#endif
+#if CLASE==3||CLASE==5
+  float pen=0.0;
+#else
+  float pen=clamp((rel-rel2)/paso*k,-0.7,0.7);
+#endif
+  vec3 N=normalize(N0+L*pen*0.8+mat3(modelMatrix)*faceta/max(length(modelMatrix[0].xyz),1e-6));
+  vec3 V=normalize(cameraPosition-vWorldPos);
+#if CLASE==3||CLASE==5
+  float d0=dot(N0,L);float d=clamp(dot(N,L),0.0,1.2)*smoothstep(-0.05,0.12,d0);
+#else
+  float d0=dot(N0,L);float d=clamp(d0+pen,0.0,1.2)*smoothstep(-0.05,0.12,d0);
+#endif
   // eclipse: el planeta tapa la estrella (penumbra cobriza)
   vec3 aP=uPlaneta.xyz-vWorldPos;float b=dot(aP,L);float lejos=length(aP-L*b)/uPlaneta.w;
   float ecl=step(0.0,b)*(1.0-smoothstep(0.86,1.08,lejos));
@@ -830,12 +875,14 @@ void main(){
   // luz que devuelve el planeta sobre la cara que lo mira
   lit+=c*uBrilloPlaneta*max(dot(N,normalize(aP)),0.0)*0.16;
   lit+=emis*(0.35+0.65*(1.0-smoothstep(-0.1,0.5,d0)));
-  if(uColonia>0.5){
-    vec3 w=voronoi(n*13.0+uSeedOffset);vec3 z=voronoi(n*31.0+uSeedOffset);
+#ifdef COLONIA
+  {
+    vec3 w,z;for(int i=uMxCero;i<2;i++){vec3 q=voronoi(n*(i==0?13.0:31.0)+uSeedOffset);if(i==0)w=q;else z=q;}
     float zona=smoothstep(0.1,0.5,snoise(n*1.8+uSeedOffset*0.3)+0.12*uColonia);
     float lu=smoothstep(0.17,0.04,w.x)*step(0.35,w.z)*1.5+smoothstep(0.2,0.06,z.x)*step(0.55,z.z)*0.8+smoothstep(0.05,0.0,w.y-w.x)*0.25;
     lit+=uCivColor*lu*zona*(1.0-smoothstep(-0.12,0.16,d0))*mix(0.25,1.7,mxDetalle(n,16.0));
   }
+#endif
   gl_FragColor=vec4(lit,1.0);
   #include <colorspace_fragment>
 }`;
@@ -1006,7 +1053,9 @@ const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oc
  * @param {{radius?:number, detail?:'alta'|'media'|'baja', lightDirection?:THREE.Vector3, moons?:boolean, tipo?:string}} [opts]
  */
 // Red de seguridad de todos los materiales: un solo píxel infinito o NaN se convierte en una mancha enorme al pasar por el bloom.
-const SALIDA = /#include <colorspace_fragment>/, GUARDIA = `{vec4 q=gl_FragColor;if(any(isnan(q))||any(isinf(q)))q=vec4(0.0);q=vec4(max(q.rgb,0.0),clamp(q.a,0.0,1.0));gl_FragColor=vec4(q.rgb*min(1.0,12.0/max(max(q.r,max(q.g,q.b)),1e-3)),q.a);}
+// Mira los bits del exponente (a tope = infinito o NaN) en vez de usar isnan: con isnan, Chrome en Windows compila todo el sombreador en modo estricto, un 20 % más
+// largo. Un max(color, 0.0) no basta: si Direct3D ve que el color no puede ser negativo, lo quita, y el NaN sale convertido en un punto a tope de brillo.
+const SALIDA = /#include <colorspace_fragment>/, GUARDIA = `/*red*/{vec4 q=gl_FragColor;if(any(equal(floatBitsToUint(q)&0x7f800000u,uvec4(0x7f800000u))))q=vec4(0.0);q=vec4(max(q.rgb,0.0),clamp(q.a,0.0,1.0));gl_FragColor=vec4(q.rgb*min(1.0,12.0/max(max(q.r,max(q.g,q.b)),1e-3)),q.a);}/*/red*/
   #include <colorspace_fragment>`;
 const asegura = (m) => { if (m && m.isShaderMaterial && !m.userData.seguro) { m.userData.seguro = true; m.fragmentShader = m.fragmentShader.replace(SALIDA, GUARDIA); } return m; };
 
@@ -1036,7 +1085,7 @@ export function generatePlanet(seed, opts = {}) {
   tilt.add(spinner);
 
   const ctx = {
-    THREE, NOISE_GLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, lightDir, lightColor, uTime, uLightDir, uLightColor, detail, track,
+    THREE, NOISE_GLSL, CERO_GLSL, ruidosGLSL, celdasGLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, lightDir, lightColor, uTime, uLightDir, uLightColor, detail, track,
     UTIL_GLSL, rng: makeRng(meta.seed, 'build:' + meta.tipo), col, hsl, meta, radius, tilt, group,
   };
   const built = T.build(visual, ctx) || {};
@@ -1162,10 +1211,10 @@ export function generatePlanet(seed, opts = {}) {
       pivot.add(orbit);
       const mGeo = track(geometriaLuna(m, detail));
       const uLuna = {
-        uKind: { value: MOON_KIND[m.tipo] ?? 0 }, uHue: { value: m.hue }, uSeedOffset: { value: new THREE.Vector3(...m.seedOffset) }, uLightDir, uLightColor, uTime,
-        uPlaneta, uBrilloPlaneta, uColonia: { value: m.colonia || 0 }, uCivColor: { value: new THREE.Color(visual.civColor) }, uFrec: { value: m.irregular ? 0.7 : 1 }, uRadioL: { value: m.radio },
+        uHue: { value: m.hue }, uSeedOffset: { value: new THREE.Vector3(...m.seedOffset) }, uLightDir, uLightColor, uTime,
+        uPlaneta, uBrilloPlaneta, uColonia: { value: m.colonia || 0 }, uCivColor: { value: new THREE.Color(visual.civColor) }, uFrec: { value: m.irregular ? 0.7 : 1 },
       };
-      const mMat = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: uLuna }));
+      const mMat = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: uLuna, defines: { CLASE: MOON_KIND[m.tipo] ?? 0, ...(m.colonia ? { COLONIA: 1 } : {}) } }));
       const mesh = new THREE.Mesh(mGeo, mMat);
       mesh.name = `luna:${m.nombre}`;
       mesh.userData.luna = m;
@@ -1187,7 +1236,7 @@ export function generatePlanet(seed, opts = {}) {
       }
       if (m.companera) {
         const cg = track(geometriaLuna({ radio: m.companera.radio, irregular: 0.24, seedOffset: m.seedOffset.map(v => v + 7) }, detail));
-        const cm = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: { ...uLuna, uKind: { value: m.tipo === 'helada' ? 0 : 1 }, uColonia: { value: 0 }, uRadioL: { value: m.companera.radio } } }));
+        const cm = track(new THREE.ShaderMaterial({ vertexShader: SPHERE_VERT, fragmentShader: MOON_FRAG, uniforms: uLuna, defines: { CLASE: m.tipo === 'helada' ? 0 : 1 } }));
         const cGrupo = new THREE.Group(); cGrupo.position.x = m.distancia; cGrupo.rotation.x = 0.35;
         const cMesh = new THREE.Mesh(cg, cm); cMesh.name = 'luna-de-luna'; cMesh.position.x = m.companera.distancia; cGrupo.add(cMesh); orbit.add(cGrupo);
         luna.companera = { grupo: cGrupo, vel: m.companera.vel };

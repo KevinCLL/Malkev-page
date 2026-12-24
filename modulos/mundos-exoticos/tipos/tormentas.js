@@ -245,7 +245,8 @@ ${ctx.NOISE_GLSL}
 ${ctx.LIGHT_GLSL}
 ${ctx.CITY_GLSL}
 vec3 rotAx(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.0-c);}
-float billow(vec3 p,int oct){float a=0.5,s=0.0,n=0.0;for(int i=0;i<8;i++){if(i>=oct)break;s+=a*abs(snoise(p));n+=a;p=p*2.11+vec3(4.3,2.1,7.9);a*=0.5;}return s/n;}
+// fbm (k = desplazamiento y escala entre octavas) o, con abs, su versión de bultos: una sola copia de snoise
+float capas(vec3 p,int oct,vec4 k,bool bultos){float a=0.5,s=0.0,n=0.0;for(int i=0;i<8;i++){if(i>=oct)break;float r=snoise(p);s+=a*(bultos?abs(r):r);n+=a;p=p*k.w+k.xyz;a*=0.5;}return s/n;}
 vec3 eddies(vec3 n){
   for(int i=0;i<16;i++){
     if(i>=uEddN)break;
@@ -263,35 +264,15 @@ vec3 eddies(vec3 n){
 vec2 field(vec3 p){
   p=eddies(p);
   vec3 s=vec3(p.x,p.y*uZonal,p.z)*uScale+uSeed+vec3(0.0,0.0,uTime*0.004);
-  vec3 w=vec3(fbm(s*0.5,uWOct),fbm(s*0.5+vec3(5.2,1.3,2.8),uWOct),fbm(s*0.5+vec3(1.7,9.2,3.3),uWOct));
-  vec3 s2=s+w*uWarp;
-  float large=fbm(s2,min(uOct,5));
-  float puff=billow(s2*2.2+2.7,2);
-  vec3 ss=vec3(s2.x,s2.y*3.5,s2.z)*1.4;
-  float streak=fbm(ss+w*1.5,3)*0.5+0.35;
+  // j: 0 a 2, la deformación; 3, las masas grandes; 4, los bultos; 5, las vetas
+  vec3 w=vec3(0.0),s2=s;float large=0.0,puff=0.0,streak=0.0;
+  for(int j=uMxCero;j<6;j++){
+    vec3 q=s*0.5;int o=uWOct;
+    if(j==1)q+=vec3(5.2,1.3,2.8);else if(j==2)q+=vec3(1.7,9.2,3.3);else if(j==3){s2=s+w*uWarp;q=s2;o=min(uOct,5);}else if(j==4){q=s2*2.2+2.7;o=2;}else if(j==5){q=vec3(s2.x,s2.y*3.5,s2.z)*1.4+w*1.5;o=3;}
+    float r=capas(q,o,j==4?vec4(4.3,2.1,7.9,2.11):vec4(1.7,9.2,4.1,2.03),j==4);
+    if(j==0)w.x=r;else if(j==1)w.y=r;else if(j==2)w.z=r;else if(j==3)large=r;else if(j==4)puff=r;else streak=r*0.5+0.35;
+  }
   return vec2(large,mix(puff,streak,uStreak));
-}
-vec2 cycField(int i,vec3 n,inout float eye,inout float wall){
-  vec4 A=uCycA[i];vec4 B=uCycB[i];
-  float d=acos(clamp(dot(n,A.xyz),-1.0,1.0));
-  float f=max(0.0,1.0-d/A.w);
-  float ang=B.x*f*f*f+B.y*uTime;
-  vec3 q=rotAx(n,A.xyz,ang);
-  vec2 val=field(q);
-  if(B.w>0.5){
-    vec3 e1=normalize(cross(A.xyz,abs(A.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
-    vec3 e2=cross(A.xyz,e1);
-    float phi=atan(dot(n,e2),dot(n,e1));
-    float arm=cos(B.w*(phi+ang));
-    float env=smoothstep(B.z*1.3,B.z*3.5+0.05,d)*(1.0-smoothstep(A.w*0.3,A.w*0.9,d));
-    val.x+=arm*uArmAmp*env;
-  }
-  if(B.z>0.0){
-    eye=max(eye,1.0-smoothstep(B.z*0.55,B.z*1.05,d));
-    float x=(d-B.z*1.25)/(B.z*0.55);
-    wall=max(wall,exp(-x*x));
-  }
-  return val;
 }
 float flashEnv(float lt){
   float e=smoothstep(0.0,0.07,lt)*exp(-lt*1.7);
@@ -327,17 +308,31 @@ vec3 bumpN(vec3 pos,vec3 nrm,float h){
 void main(){
   vec3 n=normalize(vObj);
   float eye=0.0,wall=0.0;
-  vec2 dn;
-  if(uMode>0.5){
-    dn=cycField(0,n,eye,wall);
-  }else{
-    dn=field(n);
-    for(int i=0;i<6;i++){
-      if(i>=uCycN)break;
-      float d=acos(clamp(dot(n,uCycA[i].xyz),-1.0,1.0));
-      float m=1.0-smoothstep(uCycA[i].w*0.45,uCycA[i].w,d);
-      if(m>0.001)dn=mix(dn,cycField(i,n,eye,wall),m);
+  vec2 dn=vec2(0.0);bool unico=uMode>0.5;
+  // vuelta −1: las nubes de fondo (si no hay un ciclón que ocupe el planeta entero); las demás, un ciclón cada una
+  for(int i=uMxCero-1;i<6;i++){
+    bool base=i<0;if(unico?i>0:i>=uCycN)break;if(base&&unico)continue;
+    float m=1.0,d=0.0,ang=0.0;vec3 q=n;vec4 A=vec4(0.0),B=vec4(0.0);
+    if(!base){
+      A=uCycA[i];B=uCycB[i];d=acos(clamp(dot(n,A.xyz),-1.0,1.0));
+      if(!unico){m=1.0-smoothstep(A.w*0.45,A.w,d);if(m<=0.001)continue;}
+      float f=max(0.0,1.0-d/A.w);ang=B.x*f*f*f+B.y*uTime;q=rotAx(n,A.xyz,ang);
     }
+    vec2 val=field(q);
+    if(B.w>0.5){
+      vec3 e1=normalize(cross(A.xyz,abs(A.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
+      vec3 e2=cross(A.xyz,e1);
+      float phi=atan(dot(n,e2),dot(n,e1));
+      float arm=cos(B.w*(phi+ang));
+      float env=smoothstep(B.z*1.3,B.z*3.5+0.05,d)*(1.0-smoothstep(A.w*0.3,A.w*0.9,d));
+      val.x+=arm*uArmAmp*env;
+    }
+    if(B.z>0.0){
+      eye=max(eye,1.0-smoothstep(B.z*0.55,B.z*1.05,d));
+      float x=(d-B.z*1.25)/(B.z*0.55);
+      wall=max(wall,exp(-x*x));
+    }
+    dn=mix(dn,val,m);
   }
   // cumulonimbos: celdas convectivas redondas (son también las que relampaguean)
   vec3 vc=voronoi(vec3(n.x,n.y*1.3,n.z)*uCellK+uSeed);
@@ -374,8 +369,8 @@ void main(){
 
   // relámpagos dentro de las nubes
   vec3 pc=vec3(n.x,n.y*1.3,n.z)*uCellK+uSeed;
-  float fl=flashField(pc,uFlashDen*2.2,uClusterDen,uTime,1.0,3.2)*smoothstep(-0.3,0.2,dn.x+uCover);
-  fl+=flashField(n*uCellK*2.6+uSeed*2.0,uFlashDen,1.0,uTime*1.09+3.0,2.0,5.0)*0.5*smoothstep(0.3,0.8,hi);
+  float fl=0.0;
+  for(int k=uMxCero;k<2;k++){bool a=k==0;fl+=flashField(a?pc:n*uCellK*2.6+uSeed*2.0,a?uFlashDen*2.2:uFlashDen,a?uClusterDen:1.0,a?uTime:uTime*1.09+3.0,a?1.0:2.0,a?3.2:5.0)*(a?smoothstep(-0.3,0.2,dn.x+uCover):0.5*smoothstep(0.3,0.8,hi));}
   fl*=1.0+wall*1.5;
   float bg=0.0;
   for(int i=0;i<NB;i++){vec3 dd=n-uBoltPos[i];bg+=uBoltI[i]*exp(-dot(dd,dd)*110.0);}
@@ -389,7 +384,7 @@ void main(){
     float lv=uCiv;
     float reg=smoothstep(0.62-lv*0.05,0.82-lv*0.05,snoise(n*2.1+uSeed*0.21)*0.5+0.5);
     reg=max(reg,eye);
-    vec3 vs=voronoi(n*(16.0+lv*5.0)+uSeed*0.7);
+    vec3 vs=vec3(1.0),vt=vec3(1.0);for(int k=uMxCero;k<2;k++){vec3 y=voronoi(k==0?n*(16.0+lv*5.0)+uSeed*0.7:n*34.0+uSeed);if(k==0)vs=y;else vt=y;}
     float on=step(0.62-lv*0.08,vs.z);
     float cv=(smoothstep(0.17,0.0,vs.x)+exp(-vs.x*vs.x*14.0)*0.22)*on*reg*(0.6+0.4*fract(vs.z*13.7));
     if(lv<1.5)cv*=0.35;
@@ -398,7 +393,6 @@ void main(){
     float vis=0.35+0.65*gap+eye*1.2;
     col+=uCivCol*cv*vis*night*1.6;
     if(uCiv>1.5){
-      vec3 vt=voronoi(n*34.0+uSeed);
       float tower=smoothstep(0.06,0.0,vt.x)*step(0.86,vt.z);
       col+=uFlashCol*tower*(0.3+1.5*fl)*(0.2+0.8*night)*(uCiv>2.5?1.0:0.6);
     }

@@ -31,7 +31,7 @@ uniform vec3 uLightColor;uniform vec3 uCivColor;uniform float uCiv;uniform float
 #CIUDAD
 // una versión del mundo: mismos continentes para todas, distinto mar, distinto clima. lz = lo que brilla solo (no interfiere)
 vec3 version(int i,vec3 n,vec3 V,vec3 L,out vec3 lz){
-  vec3 p=n*1.55+uSem;float w=snoise(p*0.75);float d=mix(0.62,1.0,uNit);float h=fbm(p+0.42*w,OCT)*d+snoise(p*0.9)*(1.0-d);float h2=fbm(p+0.42*w+L*0.045,OCT-1)*d+snoise(p*0.9+L*0.045)*(1.0-d);h-=uPar[i].x;h2-=uPar[i].x;
+  vec3 p=n*1.55+uSem;float w=snoise(p*0.75);float d=mix(0.62,1.0,uNit);float h=0.0,h2=0.0;for(int j=uMxCero;j<2;j++){vec3 s=j==0?vec3(0.0):L*0.045;float y=fbm(p+0.42*w+s,j==0?OCT:OCT-1)*d+snoise(p*0.9+s)*(1.0-d)-uPar[i].x;if(j==0)h=y;else h2=y;}
   float ra=dot(n,L);float dia=smoothstep(-0.10,0.24,ra);float ti=smoothstep(0.0,0.035,h);vec3 c=mix(uMar[i]*0.75,mix(uMar[i],uCos[i],0.35),smoothstep(-0.30,0.0,h));vec3 t=mix(uCos[i],uTie[i],smoothstep(0.03,0.13,h+0.06*w));t=mix(t,uAlt[i],smoothstep(0.24,0.44,h));c=mix(c,t*0.80,ti);
   float nd=clamp(ra+clamp((h-h2)*2.6,-0.35,0.35)*ti,0.0,1.1);float nu=smoothstep(0.62,0.98,fbm(n*2.3+vec3(uTime*0.010,uSem,0.35*w),3)*0.5+0.5+0.46*uPar[i].y);c=mix(c,uNub[i]*0.80,nu*0.86);nd=mix(nd,max(ra,0.0),nu);
   vec3 r=c*(uLightColor*nd*0.92+0.024);float mu=max(dot(n,V),0.0);r+=uLightColor*pow(max(dot(reflect(-V,n),L),0.0),70.0)*(1.0-ti)*(1.0-nu)*(1.0-uPar[i].z)*0.6;
@@ -41,7 +41,7 @@ vec3 version(int i,vec3 n,vec3 V,vec3 L,out vec3 lz){
 }
 void main(){
   vec3 D=normalize(vP-vCo),L=normalize(vLo);vec3 re[2],im[2],su[2],lu[2];float ta[2];float zp[2];for(int g=0;g<2;g++){re[g]=vec3(0.0);im[g]=vec3(0.0);su[g]=vec3(0.0);lu[g]=vec3(0.0);ta[g]=1.0;zp[g]=1e4;}vec2 ha=vec2(0.0);vec3 ht=vec3(0.0);float hs=1e-4;vec3 on=vec3(0.0);vec3 K=uK*vec3(0.965,1.0,1.045);
-  for(int i=0;i<NE;i++){
+  for(int i=uMxCero;i<NE;i++){
     int g=GRUPO(i);vec3 m=vCo-uCen[i].xyz;float r=uCen[i].w;float tc=-dot(m,D);vec3 q=m+D*tc;float b=length(q);float bl=max(uBlur,fwidth(b)*0.8);float a=smoothstep(r+bl,r-bl,b)*uPeso[i]*step(0.0,tc);
     if(a>0.003){vec3 n=normalize(q-D*sqrt(max(r*r-b*b,0.0))),lz;vec3 co=max(version(i,n,-D,L,lz),0.0)*a,am=sqrt(co),ph=K*b;re[g]+=am*cos(ph);im[g]+=am*sin(ph);su[g]+=co;lu[g]+=lz*a;}
     ta[g]*=1.0-a*mix(1.08,1.0,uNit);zp[g]=min(zp[g],tc);

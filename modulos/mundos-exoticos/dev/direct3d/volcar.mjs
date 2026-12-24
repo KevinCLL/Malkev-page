@@ -1,0 +1,12 @@
+// node dev/direct3d/volcar.mjs <carpeta> [tipos|todos] [semillas] [clave=valor…] : guarda la fuente final (GLSL) de cada programa distinto de cada mundo
+// y en indice.json quién lo usa. Sirve para medir_todo.mjs, que dice lo que tarda en compilarlos el Direct3D de Windows.
+import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url), { chromium } = require('playwright'), RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const [dir, tipos = 'todos', semillas = 'a1,b2,c3,d4,e5,f6', ...ops] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp' };
+const srv = http.createServer((q, r) => { const f = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(RAIZ) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain' }); fs.createReadStream(f).pipe(r); });
+await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 300)); });
+await p.goto(`http://127.0.0.1:${srv.address().port}/dev/direct3d/volcar.html`); await p.waitForFunction(() => window.listo, null, { timeout: 60000 });
+const O = Object.fromEntries(ops.map((x) => { const [k, v] = x.split('='); return [k, isNaN(+v) ? v : +v]; })), T = tipos === 'todos' ? await p.evaluate(() => window.TIPOS) : tipos.split(','), I = {}, crear = {};
+for (const t of T) for (const s of semillas.split(',')) { const r = await p.evaluate(([t, s, O]) => window.volcar(t, s, O), [t, s, O]); (crear[t] ||= []).push(+r.crear.toFixed(1)); for (const q of r.programas) { fs.writeFileSync(`${dir}/${q.hf}.frag`, q.f); fs.writeFileSync(`${dir}/${q.hv}.vert`, q.v); for (const h of [q.hf, q.hv]) { const k = `${t}/${q.malla}`; (I[h] ||= {})[k] = ((I[h][k] || '') + ' ' + s).trim(); } } }
+fs.writeFileSync(`${dir}/indice.json`, JSON.stringify(I)); fs.writeFileSync(`${dir}/crear.json`, JSON.stringify(crear)); console.log(`${T.length} tipos · ${Object.keys(I).length} sombreadores distintos en ${dir}`); await b.close(); srv.close();

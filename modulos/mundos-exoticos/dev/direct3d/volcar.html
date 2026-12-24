@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>
+<script type="module">
+// Página de volcar.mjs: monta mundos sin dibujarlos y devuelve la fuente final de cada programa.
+import * as THREE from 'three';
+import * as API from '../../mundos-exoticos.js';
+import { crearPostpro } from '../../postpro.js';
+const renderer = new THREE.WebGLRenderer({ antialias: false }), gl = renderer.getContext();
+renderer.setSize(64, 64); const pp = crearPostpro(renderer, { calidad: 'alta' }); pp.setSize(64, 64);
+gl.compileShader = () => {}; gl.linkProgram = () => {}; // solo interesa el texto
+const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
+const huella = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+window.TIPOS = Object.keys(API.EXOTIC_TYPES);
+window.volcar = (tipo, seed, o = {}) => {
+  const t0 = performance.now(), m = API.generatePlanet(seed, { tipo, detail: o.detail || 'alta', ...o }); if (o.grav) { m.gravedad.mostrar(true); m.update(0.1); }
+  const crear = performance.now() - t0, scene = new THREE.Scene(); scene.add(m.group); renderer.setRenderTarget(pp.objetivo); renderer.compile(scene, camera); renderer.setRenderTarget(null);
+  const L = []; m.group.traverse((q) => { for (const mat of [].concat(q.material || [])) { const P = renderer.properties.get(mat); for (const p of P.programs ? P.programs.values() : []) { const v = gl.getShaderSource(p.vertexShader), f = gl.getShaderSource(p.fragmentShader); L.push({ malla: (q.name || q.parent?.name || q.type).replace(/^luna:.*/, 'luna').replace(/^mundo:.*/, 'mundo'), v, f, hv: huella(v), hf: huella(f) }); } } });
+  const r = { variante: m.meta.extras?.Variante, crear, programas: L }; m.dispose(); return r;
+};
+window.listo = true;
+</script>

@@ -195,10 +195,14 @@ vec4 hexag(vec2 p){
   float id=h2(c*3.7+si*1.9+uSem.yz);if(w<CALLE)return vec4(0.0,id,0.0,w);
   return vec4(0.16+0.84*id*id,id,1.0,min(w-CALLE,d-AVEN*0.9));
 }
-vec4 radial(vec2 p){
-  float r=length(p);float i=floor(r);float ns=6.0*(i+1.0);float s=(atan(p.y,p.x)/6.2831853+0.5)*ns;float j=floor(s);
-  float arc=6.2831853*(i+0.5)/ns;vec4 o=rectos(vec2(r-i-0.5,(s-j-0.5)*arc),vec2(0.5,arc*0.5),vec2(i*13.0+3.0,j));
-  vec2 er=p/max(r,1e-3);gMuro=er*gMuro.x+vec2(-er.y,er.x)*gMuro.y;return o;
+// manzanas en cuadrícula (tipo 1) o en anillos alrededor del centro (tipo 0), con una sola copia de rectos()
+vec4 recta(vec2 p){
+  vec2 f=fract(p)-0.5,hs=vec2(0.5),c=floor(p),er=vec2(1.0,0.0);
+  if(gTipo<0.5){
+    float r=length(p);float i=floor(r);float ns=6.0*(i+1.0);float s=(atan(p.y,p.x)/6.2831853+0.5)*ns;float j=floor(s);
+    float arc=6.2831853*(i+0.5)/ns;f=vec2(r-i-0.5,(s-j-0.5)*arc);hs=vec2(0.5,arc*0.5);c=vec2(i*13.0+3.0,j);er=p/max(r,1e-3);
+  }
+  vec4 o=rectos(f,hs,c);gMuro=er*gMuro.x+vec2(-er.y,er.x)*gMuro.y;return o;
 }
 // distancia a las autopistas del distrito: la que va al centro vecino y la que bordea el distrito
 vec2 vias(vec2 q){
@@ -207,7 +211,7 @@ vec2 vias(vec2 q){
 }
 vec4 trama(vec2 q){
   vec4 o;vec2 p=q/uPaso;
-  if(gTipo<0.5)o=radial(p);else if(gTipo<1.5)o=rectos(fract(p)-0.5,vec2(0.5),floor(p));else o=hexag(p);
+  if(gTipo<1.5)o=recta(p);else o=hexag(p);
   vec2 v=vias(q);float z=gZ+(gMz-0.5)*0.075;
   if(uCanal>0.5&&gTipo<0.5){float i=floor(length(p));if(mod(i,3.0)>1.5)z-=0.16;}
   if(min(v.x,v.y)<VIA)return vec4(0.0,0.0,6.0,min(v.x,v.y));
@@ -235,10 +239,17 @@ void main(){
       float an=(floor(r.r*255.0+0.5)*256.0+floor(r.g*255.0+0.5))/65535.0;float df=abs(fract(an-ap+0.5)-0.5);if(df<mj){mj=df;float t=an*6.2831853;gRad=vec2(cos(t),sin(t));gBr=r.b;}}}
   gDir=normalize(vec2(dot(H2.xyz,e1),dot(H2.xyz,e2)));gMit=tan(acos(clamp(dot(H.xyz,H2.xyz),-1.0,1.0))*0.5);
   // relieve grande: mares, zonas verdes, densidad
-  vec3 pz=n*1.55+uSem;float z=fbm(pz,OCT)*0.5+0.5;
+  // todos los ruidos que no dependen de las calles, desde un solo sitio: relieve, densidad, hierba, tono de los tejados y nubes
+  float z=0.0,dens=0.0,hierba=0.0,zonaC=0.0,cl=0.0;
+  {
+    vec3 pn=vec3(n.x,n.y*2.1,n.z)*2.1+uSem.yxz+vec3(uTime*0.0035,0.0,uTime*0.002);float w=0.0;
+    for(int j=uMxCero;j<(NUBES>0?6:4);j++){
+      float r=fbm(j==0?n*1.55+uSem:j==1?n*4.2+uSem.zxy:j==2?n*3.6+uSem.yzx:j==3?n*7.0+uSem:j==4?pn*0.7:pn+w*0.55,j==0?OCT:j==2?3:j==5?NUBES:1);
+      if(j==4)w=r;else{r=r*0.5+0.5;if(j==0)z=r;else if(j==1)dens=r;else if(j==2)hierba=r;else if(j==3)zonaC=r;else cl=r;}
+    }
+  }
   float isla=smoothstep(hb.x*2.1,hb.x*1.5,rh);
   gZ=max(z,(uMar+0.09)*isla);
-  float dens=snoise(n*4.2+uSem.zxy)*0.5+0.5;
   float centro=exp(-rh*rh/(hb.x*hb.x));
   gPerf=0.2+0.3*dens+0.75*centro*hb.y;
   // paralaje: el rayo entra por la altura máxima y baja hasta el suelo
@@ -247,16 +258,16 @@ void main(){
   float Hm=uAlto*1.2;float zr=0.0;vec2 qh=q;vec4 T=vec4(0.0);float muro=0.0;
   #if PASOS>0
   {
-    float dz=Hm/float(PASOS);zr=Hm;float prev=Hm;bool dado=false;
-    for(int i=0;i<=PASOS;i++){
-      zr=Hm-dz*float(i);T=trama(q+sv*zr);
-      if(T.x*uAlto>=zr){dado=true;break;}
-      prev=zr;
+    // baja a pasos hasta tocar algo (fase 0), afina en cuatro mitades (1) y se queda con ese punto (2): una sola copia de trama()
+    float dz=Hm/float(PASOS),lo=Hm,hi=Hm;int fase=0,k=0;zr=Hm;
+    for(int i=uMxCero;i<PASOS+6;i++){
+      T=trama(q+sv*zr);if(fase==2)break;
+      bool da=T.x*uAlto>=zr;
+      if(fase==0){if(da){lo=zr;fase=zr<Hm?1:2;}else if(i>=PASOS){lo=zr;fase=2;}else{hi=zr;zr=Hm-dz*float(i+1);}}
+      else{if(da)lo=zr;else hi=zr;k++;if(k>3)fase=2;}
+      if(fase==1)zr=(lo+hi)*0.5;else if(fase==2)zr=lo;
     }
-    if(dado&&zr<Hm){float lo=zr,hi=prev;
-      for(int k=0;k<4;k++){float m=(lo+hi)*0.5;T=trama(q+sv*m);if(T.x*uAlto>=m)lo=m;else hi=m;}
-      zr=lo;}
-    qh=q+sv*zr;T=trama(qh);muro=step(dz*0.12,T.x*uAlto-zr);
+    qh=q+sv*zr;muro=step(dz*0.12,T.x*uAlto-zr);
   }
   #else
   T=trama(q);
@@ -268,7 +279,7 @@ void main(){
   #if SOMBRAS>0
   if(ndl>0.0){
     vec2 sl=vec2(dot(L,f1),dot(L,f2))/max(ndl,0.16);float z0=zr+uAlto*0.02;float paso=(Hm-z0)/float(SOMBRAS);
-    for(int i=1;i<=SOMBRAS;i++){float zs=z0+paso*(float(i)-0.5);float hs=trama(qh+sl*(zs-zr)).x*uAlto;som=min(som,1.0-smoothstep(0.0,uAlto*0.07,hs-zs));}
+    for(int i=uMxCero+1;i<=SOMBRAS;i++){float zs=z0+paso*(float(i)-0.5);float hs=trama(qh+sl*(zs-zr)).x*uAlto;som=min(som,1.0-smoothstep(0.0,uAlto*0.07,hs-zs));}
   }
   #endif
   // niveles de detalle: el grano más fino que un píxel se funde con su media
@@ -276,10 +287,10 @@ void main(){
   som=mix(0.86,som,lodS);
   float clase=T.z;vec2 v=vias(qh);
   // naturaleza que se come la ciudad (ciudad dormida) y jardines
-  float nat=uSueno*smoothstep(0.35,0.68,fbm(n*3.6+uSem.yzx,3)*0.5+0.5+(mz-0.5)*0.35);
+  float nat=uSueno*smoothstep(0.35,0.68,hierba+(mz-0.5)*0.35);
   float barrio=h2(H.xz*91.0+3.0);
   // cada distrito tiene su color de tejas; las manzanas se salen un poco del guion
-  float zonaC=snoise(n*7.0+uSem)*0.5+0.5;float cual=h2(vec2(mz*53.0,barrio*17.0));float um=0.42+0.3*zonaC;
+  float cual=h2(vec2(mz*53.0,barrio*17.0));float um=0.42+0.3*zonaC;
   vec3 propio=(barrio<0.36?uTecho[0]:barrio<0.6?uTecho[1]:barrio<0.86?uTecho[2]:uTecho[3])*(0.82+0.4*fract(barrio*7.3));
   vec3 techo=cual<um?propio:cual<um+0.14?uTecho[0]:cual<um+0.24?uTecho[1]:cual<um+0.31?uTecho[3]:uTecho[2];
   float caja=step(fract(barrio*13.7),uCaja);
@@ -294,6 +305,10 @@ void main(){
   vec3 c;vec3 e=vec3(0.0);vec3 N=n;float gl=0.0;float met=0.0;
   vec3 Nm=normalize(f1*mu.x+f2*mu.y);
   float grano=h2(floor(qh/uPaso*22.0));
+  float ru=0.0,ru2=0.0; // ruido propio de cada clase: olas del mar (dos), avenidas de las tramas hexagonales, copas de los parques
+  if((clase>1.5&&clase<3.5)||(clase>4.5&&clase<5.5))for(int j=uMxCero;j<(clase>4.5?2:1);j++){
+    float r=snoise(clase>4.5?(j==0?n*46.0+vec3(0.0,uTime*0.1,0.0):n*39.0+7.0):clase>2.5?n*7.0+3.0:n*120.0);if(j==0)ru=r;else ru2=r;
+  }
   if(clase>5.5){ // autopista: dos sentidos de tráfico
     float porBorde=step(v.y,v.x);float s=porBorde>0.5?gDir.x*qh.y-gDir.y*qh.x:dot(qh,gRad);float brv=porBorde>0.5?gRed.z:gBr;
     float lado=porBorde>0.5?sign(gMit-dot(qh,gDir)):sign(gRad.x*qh.y-gRad.y*qh.x);
@@ -306,8 +321,8 @@ void main(){
     e*=1.0-0.75*nat;
   }else if(clase>4.5){ // mar
     float dp=clamp((uMar-T.w)*9.0,0.0,1.0);c=mix(uAgua0,uAgua1,smoothstep(0.0,0.75,dp))*0.8;
-    float ol=snoise(n*46.0+vec3(0.0,uTime*0.1,0.0))*(1.0-smoothstep(0.35,0.9,pix*46.0));
-    N=normalize(n+(f1*ol+f2*snoise(n*39.0+7.0))*0.02);gl=0.95;
+    float ol=ru*(1.0-smoothstep(0.35,0.9,pix*46.0));
+    N=normalize(n+(f1*ol+f2*ru2)*0.02);gl=0.95;
     // reflejo de las luces de la orilla
     e=luzB*activo*0.3*exp(-dp*7.0)*(0.6+0.4*ol);
   }else if(clase>3.5){ // pista de aterrizaje: círculos concéntricos
@@ -323,7 +338,7 @@ void main(){
     bool av=clase>2.5;float w=av?1.0-T.w/AVEN:0.35;
     vec2 pm=qh/uPaso;float mayor=0.0;
     if(gTipo<0.5){float rr=length(pm);mayor=abs(dot(mu,pm))>0.7*rr?step(mod(floor(rr+0.5),3.0),0.5):step(abs(fract((atan(pm.y,pm.x)/6.2831853+0.5)*6.0+0.5)-0.5)*rr,0.12);}
-    else if(gTipo<1.5)mayor=step(mod(floor((abs(mu.x)>0.5?pm.x:pm.y)+0.5),4.0),0.5);else mayor=step(0.62,snoise(n*7.0+3.0)*0.5+0.5);
+    else if(gTipo<1.5)mayor=step(mod(floor((abs(mu.x)>0.5?pm.x:pm.y)+0.5),4.0),0.5);else mayor=step(0.62,ru*0.5+0.5);
     float far=fract(dot(pm,vec2(-mu.y,mu.x))*(av?7.0:11.0));float lam=mix(0.5,smoothstep(0.34,0.05,abs(far-0.5)),lodF);
     c=mix(vec3(0.075,0.075,0.085),medio,av?0.3:0.42);
     c=mix(medio,c,0.75*lodM+0.25*lodS);
@@ -331,7 +346,7 @@ void main(){
     e*=mix(0.45,1.0,av?lodM:lodS);
     c=mix(c,mix(uPlanta1,uPlanta0,grano)*0.55,nat*0.85);
   }else if(clase>1.5){ // parque
-    float arb=snoise(n*120.0)*0.5+0.5;arb=mix(0.5,arb,1.0-smoothstep(0.35,0.9,pix*120.0));
+    float arb=ru*0.5+0.5;arb=mix(0.5,arb,1.0-smoothstep(0.35,0.9,pix*120.0));
     c=mix(uPlanta1,uPlanta0,smoothstep(0.2,0.8,arb*0.75+0.35*fract(mz*9.0)))*(0.62+0.4*arb);
     float sen=smoothstep(0.03,0.0,abs(fract(T.w*5.0)-0.5)-0.02)*lodF;c=mix(c,vec3(0.5,0.44,0.34),sen*0.35);c=mix(medio,c,0.3+0.7*lodM);
     e=lz*activo*(0.03+0.9*step(0.93,grano)*lodF+0.05*(1.0-lodF));N=normalize(n+(f1*(arb-0.5)+f2*(grano-0.5)*lodF)*0.5);
@@ -376,8 +391,7 @@ void main(){
   lit+=e*(0.05+0.95*noche);
   #if NUBES>0
   {
-    vec3 pn=vec3(n.x,n.y*2.1,n.z)*2.1+uSem.yxz+vec3(uTime*0.0035,0.0,uTime*0.002);
-    float w=snoise(pn*0.7);float cl=fbm(pn+w*0.55,NUBES)*0.5+0.5;cl=smoothstep(0.66-uNubes*0.42,0.92-uNubes*0.3,cl);
+    cl=smoothstep(0.66-uNubes*0.42,0.92-uNubes*0.3,cl);
     vec3 cn=vec3(0.62,0.63,0.68)*(max(ndl,0.0)*uLightColor*1.05+0.012)+uCielo*0.04*dia+luzB*resp*noche*0.05;
     lit=mix(lit,cn,cl*0.8);
   }

@@ -428,10 +428,10 @@ ${ctx.UTIL_GLSL}
 ${ctx.CITY_GLSL}
 ${COMUN}
 varying vec3 vNo;varying vec3 vA;varying vec3 vG;
-// bultos de geoda: ruido plegado (lomas redondas con surcos finos)
-float rug(vec3 p,float f){float a=abs(snoise(p*5.5+uSeed.zxy)),b=abs(snoise(p*13.0+uSeed));return 1.7*a-0.4+(0.62*b-0.16)*f
+// bultos de geoda: ruido plegado (lomas redondas con surcos finos). b: los ruidos de cada tamaño en ese punto
+float rug(vec3 b,float f){b=abs(b);return 1.7*b.x-0.4+(0.62*b.y-0.16)*f
   #ifdef ALTA
-  +(0.26*abs(snoise(p*31.0-uSeed))-0.07)*f*f
+  +(0.26*b.z-0.07)*f*f
   #endif
   ;}
 void main(){
@@ -443,25 +443,26 @@ void main(){
   float dentro=smoothstep(1.04,0.93,x);           // paredes y fondo
   float fondo=smoothstep(0.72,0.38,x)*step(0.001,d);
   // roca mate: manchas grandes, grano y grietas viejas
-  float m=fbm(u*2.3+uSeed,OCT)*0.5+0.5;
   float fino=mxDetalle(u,24.0);
   // relieve por diferencias: la altura en el punto y en dos vecinos (como mínimo a un píxel de distancia)
   vec3 Nn=normalize(vNo);vec3 t1=normalize(cross(Nn,abs(Nn.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));vec3 t2=cross(Nn,t1);
   float ep=max(0.0035,length(fwidth(u))*0.8);
-  float r0=rug(vObj,fino);
+  vec3 b0=vec3(0.0),b1=b0,b2=b0;
+  ${ctx.ruidosGLSL([['m', 'u*2.3+uSeed', 'OCT'], ...(baja ? ['vObj'] : ['vObj', '(vObj+t1*ep)', '(vObj+t2*ep)']).flatMap((p, k) => [[`b${k}.x`, `${p}*5.5+uSeed.zxy`], [`b${k}.y`, `${p}*13.0+uSeed`], ...(alta ? [[`b${k}.z`, `${p}*31.0-uSeed`]] : [])]),
+    ['m4', 'u*3.4-uSeed'], ['est', 'vec3(d*46.0+uSeed.x,u.xz*1.4+uSeed.yz)'], ['est2', 'vec3(d*120.0,u.yx*2.0)'], ['on', 'u*2.6+vec3(0.0,uTime*0.05,0.0)+uSeed.yzx'], ['reg', 'u*1.9+uSeed*0.31', 1, '', 'uCiv>0.5'], ['barrio', 'u*8.5+uSeed*0.7', 1, '', 'uCiv>0.5']])}
+  m=m*0.5+0.5;est=est*0.5+0.5;est2=est2*0.5+0.5;
+  float r0=rug(b0,fino);
   #ifndef BAJA
-  vec3 Nr=normalize(Nn-(0.0165-0.005*dentro)*((rug(vObj+t1*ep,fino)-r0)*t1+(rug(vObj+t2*ep,fino)-r0)*t2)/ep);
+  vec3 Nr=normalize(Nn-(0.0165-0.005*dentro)*((rug(b1,fino)-r0)*t1+(rug(b2,fino)-r0)*t2)/ep);
   #else
   vec3 Nr=Nn;
   #endif
   float g=clamp(r0*0.55+0.42,0.0,1.0);
   vec3 col=mix(uRoca[0],uRoca[1],smoothstep(0.28,0.62,m));
   col=mix(col,uRoca[2],smoothstep(0.55,0.85,m*0.65+g*0.4));
-  col=mix(col,uRoca[3],smoothstep(0.58,0.78,snoise(u*3.4-uSeed)*0.5+0.5)*0.55);
+  col=mix(col,uRoca[3],smoothstep(0.58,0.78,m4*0.5+0.5)*0.55);
   col*=0.52+0.8*g;
   // estratos en las paredes
-  float est=snoise(vec3(d*46.0+uSeed.x,u.xz*1.4+uSeed.yz))*0.5+0.5;
-  float est2=snoise(vec3(d*120.0,u.yx*2.0))*0.5+0.5;
   vec3 pared=mix(uRoca[0]*0.8,uRoca[2]*1.1,smoothstep(0.25,0.8,est));
   pared=mix(pared,uRoca[3],smoothstep(0.62,0.8,est2)*0.6);
   pared=mix(pared,mix(uC1,uC2,0.35)*0.75,smoothstep(0.72,0.9,est*0.6+est2*0.4)*0.5);
@@ -478,10 +479,11 @@ void main(){
   lit+=col*uLightColor*pow(max(1.0-max(dot(Nr,V),0.0),0.0),4.0)*smoothstep(-0.05,0.3,sl)*0.35;
   // drusa del fondo y luz que sube por las paredes
   float noche=1.0-smoothstep(-0.18,0.2,sl);
-  float onda=0.72+0.28*snoise(u*2.6+vec3(0.0,uTime*0.05,0.0)+uSeed.yzx);
+  float onda=0.72+0.28*on;
   vec3 emis=vec3(0.0);
+  ${ctx.celdasGLSL([...(baja ? [] : [['vd', 'u*42.0']]), ['vc', 'u*82.0+uSeed', 'uCiv>0.5']])}
   #ifndef BAJA
-  vec3 vd=voronoi(u*42.0);float gema=pow(max(1.0-clamp(vd.x,0.0,1.0),0.0),3.0);
+  float gema=pow(max(1.0-clamp(vd.x,0.0,1.0),0.0),3.0);
   #else
   vec3 vd=vec3(0.4,0.6,0.5);float gema=0.35;
   #endif
@@ -495,13 +497,13 @@ void main(){
   emis+=uGlow*exp(-max(x-1.0,0.0)*W*26.0)*step(1.0,x)*0.05*onda*(0.4+noche);  // halo en el borde
   // civilización: faroles en los bordes, luces en la meseta
   if(uCiv>0.5){
-    float reg=snoise(u*1.9+uSeed*0.31)*0.5+0.5;float thr=0.74-uCiv*0.07;float zona=smoothstep(thr,thr+0.2,reg);
+    reg=reg*0.5+0.5;float thr=0.74-uCiv*0.07;float zona=smoothstep(thr,thr+0.2,reg);
     float rim=(x-1.0)*W;
     // pueblos en la meseta: granos de luz, más juntos en el centro y en la orilla de los cañones
     float orilla=smoothstep(-0.006,0.004,rim)*smoothstep(0.034,0.004,rim);
-    float barrio=snoise(u*8.5+uSeed*0.7)*0.5+0.5;
+    barrio=barrio*0.5+0.5;
     float dens=zona*clamp((uCiv<1.5?0.12:0.85)*orilla+step(2.5,uCiv)*smoothstep(0.52,0.95,barrio)*(0.35+0.11*uCiv),0.0,0.9);
-    vec3 vc=voronoi(u*82.0+uSeed);float af=mxDetalle(u,60.0);
+    float af=mxDetalle(u,60.0);
     float luz=mix(0.16,smoothstep(0.42,0.1,vc.x)*1.7,af)*step(1.0-dens,vc.z)*(1.0-dentro);
     // casas en las paredes: ventanas en hileras, como las ciudades de los acantilados
     vec3 q=vObj*150.0;vec3 cq=abs(fract(q)-0.5);float ve=step(max(cq.x,max(cq.y,cq.z)),0.36)*step(1.0-0.09*uCiv*zona,hash13(floor(q)+7.0));
@@ -698,12 +700,13 @@ void main(){
   float s0=(Ro-ro)/gr;                               // 0 corteza … 1 cavidad
   // bandas: ondas anchas, festones junto a la corteza y esquinas junto a la cavidad
   float medio=smoothstep(0.0,0.18,s0)*smoothstep(1.02,0.7,s0);
-  vec3 vf=voronoi(normalize(p)*5.2+uSeed);
-  float s=s0+medio*(snoise(p*1.9+uSeed)*0.085+snoise(p*5.1+uSeed.zxy)*0.022);
+  ${ctx.celdasGLSL([['vf', 'normalize(p)*5.2+uSeed'], ['vo', 'p*3.1+uSeed.yzx', 'uOjos>0.0'], ['vq', 'u*21.0+uSeed.zxy']])}
+  ${ctx.ruidosGLSL([['n1', 'p*1.9+uSeed'], ['n2', 'p*5.1+uSeed.zxy'], ['n3', 'u*4.0+uSeed'], ['n4', 'p*16.0'], ['n5', 'p*3.0'], ['n6', 'p*3.0+7.0'], ['ci', 'reflect(-V,normalize(N+0.012*vec3(n5,n6,0.0)))*1.5+uSeed*0.1'],
+    ['reg', 'p*2.3+uSeed*0.7', 1, '', 'uCiv>0.5'], ['n9', 'p*2.0', 1, '', 'uCiv>0.5']])}
+  float s=s0+medio*(n1*0.085+n2*0.022);
   s+=(0.42-vf.x)*0.17*smoothstep(0.02,0.1,s0)*(1.0-smoothstep(0.12,0.55,s0));
   float sc=s; // las calles siguen las bandas anchas, no los ojos
   if(uOjos>0.0){ // malaquita: nódulos con anillos propios que se empujan
-    vec3 vo=voronoi(p*3.1+uSeed.yzx);
     s=mix(s,0.08+vo.x*0.95,uOjos*smoothstep(0.03,0.2,s0)*smoothstep(0.95,0.7,s0)*smoothstep(0.75,0.45,vo.x*(1.0+0.6*(1.0-uOjos))));
   }
   float fs=fwidth(s)+1e-5;
@@ -717,22 +720,21 @@ void main(){
   col*=0.9+0.2*ray;
   float tr=B.a;
   // franja de cuarzo en peine: columnas radiales que acaban en dientes
-  vec3 vq=voronoi(u*21.0+uSeed.zxy);
-  float kq=smoothstep(0.0,0.02,s0-(0.83+0.05*vq.x+0.025*snoise(u*4.0+uSeed)));
+  float kq=smoothstep(0.0,0.02,s0-(0.83+0.05*vq.x+0.025*n3));
   vec3 cq=mix(vec3(0.86,0.86,0.9),uC1,smoothstep(0.82,1.02,s0)*0.75)*(0.52+0.6*vq.z);
   cq+=0.25*smoothstep(0.07,0.0,vq.y-vq.x);
   col=mix(col,cq,kq);tr=mix(tr,0.85,kq);
   // corteza al canto
-  float pi=1.0-smoothstep(0.012,0.03,s0+0.008*snoise(p*16.0));
+  float pi=1.0-smoothstep(0.012,0.03,s0+0.008*n4);
   col=mix(col,uRoca[0]*(0.8+0.5*vf.z),pi);tr*=1.0-pi;
   float ndl=max(dot(N,L),0.0);
   vec3 lit=col*(0.018+0.72*ndl)*uLightColor;
   lit+=col*tr*0.16*smoothstep(-0.7,0.5,dot(N,L))*uLightColor;
   // pulido: brillo del sol ancho y nítido, y un barrido de cielo
-  vec3 Np=normalize(N+0.012*vec3(snoise(p*3.0),snoise(p*3.0+7.0),0.0));
+  vec3 Np=normalize(N+0.012*vec3(n5,n6,0.0));
   vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=min(0.04+0.96*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0),0.3);
   lit+=uLightColor*(pow(max(nh,0.0),9000.0)*3.0+pow(max(nh,0.0),420.0)*0.16+pow(max(nh,0.0),30.0)*0.035)*smoothstep(0.0,0.25,dot(N,L));
-  float ci=snoise(R*1.5+uSeed*0.1)*0.5+0.5;
+  ci=ci*0.5+0.5;
   lit+=mix(uC2,vec3(1.0),0.5)*F*(0.12+0.8*ci*ci)*(0.25+0.75*smoothstep(-0.4,0.4,dot(N,L)));
   // contraluz: la lámpara de la cavidad se filtra por las bandas más claras
   float dc=max(ro-Rc,0.0);float noche=1.0-smoothstep(-0.2,0.35,dot(N,L));
@@ -743,16 +745,16 @@ void main(){
   // civilización: calles que siguen las bandas y avenidas que bajan al borde de la cavidad
   if(uCiv>0.5){
     vec3 e1=normalize(cross(N,vec3(0.0,1.0,0.03)));vec3 e2=cross(N,e1);float an=atan(dot(q,e2),dot(q,e1));
-    float reg=smoothstep(0.62-uCiv*0.09,0.86-uCiv*0.09,snoise(p*2.3+uSeed*0.7)*0.5+0.5);
+    reg=smoothstep(0.62-uCiv*0.09,0.86-uCiv*0.09,reg*0.5+0.5);
     float cal=0.0;
     float px1=length(fwidth(p))*0.75;
-    for(int i=0;i<4;i++){float fi=float(i);float sk=0.2+0.17*fi+0.03*h1(fi+uSeed.x);
+    for(int i=uMxCero;i<4;i++){float fi=float(i);float sk=0.2+0.17*fi+0.03*h1(fi+uSeed.x);
       float nk=floor(120.0+90.0*fi);float al=an/6.28318*nk;float lon=6.28318*mix(0.95,0.45,sk)/nk;
       float dd=length(vec2((fract(al)-0.5)*lon,(sc-sk)*gr*0.8));float rr=max(0.0052,px1);
       cal+=(1.0-smoothstep(rr*0.45,rr*1.25,dd))*min(1.0,0.0052/rr*1.2)*step(0.22,h1(floor(al)+fi*7.0))*step(fi+0.5,uCiv*1.4);
       cal+=exp(-pow(abs((sc-sk)*gr/0.016),2.0))*0.04*step(fi+0.5,uCiv*1.4);}
     float pueblo=smoothstep(0.7,0.98,s0)*step(0.55,hash13(floor(p*95.0)))*smoothstep(1.03,0.95,s0);
-    float av=(1.0-smoothstep(0.004,0.004+fwidth(an)*ro*1.5,abs(fract(an*1.2732+0.13*snoise(p*2.0))-0.5)*ro*0.785))*step(2.5,uCiv)*step(0.1,s0)*step(0.4,fract(ro*60.0));
+    float av=(1.0-smoothstep(0.004,0.004+fwidth(an)*ro*1.5,abs(fract(an*1.2732+0.13*n9)-0.5)*ro*0.785))*step(2.5,uCiv)*step(0.1,s0)*step(0.4,fract(ro*60.0));
     float k=uCiv<1.5?pueblo*0.25*reg:(cal*1.7+pueblo*0.6+av*0.5)*reg;
     emis+=uCivColor*k*(0.25+1.1*noche);
   }

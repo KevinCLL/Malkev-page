@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Banco · mundos exóticos</title>
+<script src="./tarjeta.js"></script>
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/addons/"}}</script>
+<script type="module">
+// Página de banco.mjs. Pinta mundos en coma flotante, sin posproceso, para compararlos con otra versión (igual) o buscar píxeles rotos (rotos).
+import * as THREE from 'three';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 256), H = +(Q.get('h') || 256);
+window.__tarjeta.estricto = Q.get('estricto') === '1'; window.__tarjeta.sinGuardia = Q.get('guardia') === '0';
+const B = await import('../mundos-exoticos.js'), A = Q.get('base') ? await import(Q.get('base') + 'mundos-exoticos.js') : null;
+const renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setSize(W, H); renderer.debug.onShaderError = (gl, p, v, f) => { window.__malo = (gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p) || '').slice(0, 400); };
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, samples: +(Q.get('muestras') || 4) }), VISTAS = {
+  dia: { cam: [0.15, 0.25, 1], luz: [-1, 0.35, 0.55] }, noche: { cam: [0.1, 0.2, 1], luz: [1, 0.2, -1.4] }, polo: { cam: [0.1, 1, 0.45], luz: [-1, 0.6, 0.4] }, lado: { cam: [1, 0.05, 0.1], luz: [0.2, 0.3, 1] }, lejos: { cam: [0.2, 0.35, 1], luz: [-1, 0.35, 0.55], k: 2.4 },
+  cerca: { cam: [0.5, 0.2, 1], luz: [-0.6, 0.35, 0.9], k: 0.42 }, raso: { cam: [-0.6, 0.5, 0.8], luz: [1, 0.1, -0.2], k: 0.36, a: [0.75, 0.75, 0] }, contra: { cam: [-0.2, 0.06, 1], luz: [0.16, -0.05, -1], k: 0.8 },
+};
+window.TIPOS = Object.keys(B.EXOTIC_TYPES); window.VISTAS = Object.keys(VISTAS); window.tarjeta = () => renderer.getContext().getParameter(renderer.getContext().RENDERER);
+function escena(M, tipo, seed, vista, o) {
+  const luna = /^luna(\d)$/.exec(vista), V = VISTAS[luna ? 'dia' : vista], spec = M.planetSpec(seed, { tipo, ...o }), ext = Math.max(1, spec.visual.extent ?? 1, spec.visual.rings ? (spec.visual.rings.second?.outer ?? spec.visual.rings.outer) * 0.85 : 1);
+  const m = M.generatePlanet(seed, { tipo, detail: 'alta', ...o, lightDirection: new THREE.Vector3(...V.luz) }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, W / H, 0.01, 2000); scene.add(m.group); if (o.grav) m.gravedad.mostrar(true);
+  const R = V.k < 0.5 ? 1 : ext; cam.position.set(...V.cam).normalize().multiplyScalar(Math.max(R * 1.12, (R * 3.3 + 0.6) * (V.k || 1))); cam.lookAt(...(V.a || [0, 0, 0]));
+  const t = o.t ?? 2; for (let i = 0; i < 20; i++) m.update(t / 20);
+  if (luna) { const q = m.moons[+luna[1]]; if (!q) { m.dispose(); return null; } m.group.updateMatrixWorld(true); const c = q.getWorldPosition(new THREE.Vector3()), r = q.userData.luna.radio, d = new THREE.Vector3(...V.cam).normalize().add(new THREE.Vector3(...V.luz).normalize().multiplyScalar(0.8)).normalize(); cam.near = 0.001; cam.position.copy(c).addScaledVector(d, r * 3.4); cam.lookAt(c); cam.updateProjectionMatrix(); }
+  return { m, scene, cam };
+}
+const lee = () => { const p = new Float32Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, p); return p; };
+const pinta = (E) => { window.__malo = null; renderer.setRenderTarget(rt); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(E.scene, E.cam); const p = lee(); renderer.setRenderTarget(null); return p; };
+/** Pinta el mismo mundo con las dos versiones: diferencia media y máxima (comprimida como en pantalla, 0 a 255) y cuántos píxeles cambian de verdad. */
+window.igual = (tipo, seed, vista, o = {}) => {
+  const L = []; for (const M of [A, B]) { const E = escena(M, tipo, seed, vista, o); if (!E) return { media: 0, max: 0, distintos: 0, donde: [0, 0] }; L.push(pinta(E)); if (window.__malo) { const e = window.__malo; E.m.dispose(); return { error: e }; } E.m.dispose(); }
+  const c = (x) => { x = Math.max(0, x === x ? x : 0); return 255 * Math.pow(x / (1 + x), 1 / 2.2); }; let s = 0, mx = 0, n = 0, donde = 0; for (let i = 0; i < L[0].length; i++) { if (i % 4 === 3) continue; const d = Math.abs(c(L[0][i]) - c(L[1][i])); s += d; if (d > 6) n++; if (d > mx) { mx = d; donde = i >> 2; } }
+  return { media: +(s / (W * H * 3)).toFixed(3), max: +mx.toFixed(1), distintos: n, donde: [donde % W, H - 1 - Math.floor(donde / W)] };
+};
+const cuenta = (p) => { const r = { nan: 0, inf: 0, neg: 0, max: 0, alfa: 0 }; for (let i = 0; i < p.length; i += 4) { const a = p[i], b = p[i + 1], c = p[i + 2], d = p[i + 3]; if (a !== a || b !== b || c !== c) r.nan++; else if (!isFinite(a) || !isFinite(b) || !isFinite(c)) r.inf++; else { if (Math.min(a, b, c) < -0.002) r.neg++; r.max = Math.max(r.max, a, b, c); } if (d !== d || !isFinite(d)) r.alfa++; if (!r.donde && (r.nan || r.inf || r.alfa)) r.donde = [(i >> 2) % W, H - 1 - Math.floor((i >> 2) / W)]; } r.max = +r.max.toFixed(1); return r; }, mala = (r) => r.nan || r.inf || r.alfa;
+/** Busca píxeles rotos (NaN o infinito) en una vista y dice qué malla los pinta. */
+window.rotos = (tipo, seed, vista, o = {}) => {
+  const E = escena(B, tipo, seed, vista, o); if (!E) return { nan: 0, inf: 0, neg: 0, max: 0, alfa: 0, mallas: [] }; let r = cuenta(pinta(E)); r.error = window.__malo; r.mallas = []; const d0 = E.cam.position.length(), dir = E.cam.position.clone().normalize();
+  // con n > 1, más fotogramas de la misma vista moviéndose un poco y mirando siempre al centro: con ancho y alto impares, el píxel de en medio ve la superficie justo de frente, que es donde el redondeo falla
+  if (!/^luna/.test(vista)) for (let i = 1; i < (o.n || 1) && !mala(r); i++) { const k = (a) => Math.sin(i * a) * 0.5 + 0.5; E.m.update(0.37); E.cam.position.set(dir.x + (k(12.9) - 0.5) * 0.9, dir.y + (k(78.2) - 0.5) * 0.9, dir.z + (k(37.7) - 0.5) * 0.9).normalize().multiplyScalar(Math.max(1.13, d0 * (0.45 + 0.8 * k(4.1)))); E.cam.lookAt(0, 0, 0); r = { ...cuenta(pinta(E)), error: window.__malo, mallas: [] }; r.i = i; }
+  if (mala(r)) { const h = []; E.m.group.traverse((q) => { if ((q.isMesh || q.isPoints || q.isLine) && q.visible) h.push(q); }); for (const q of h) q.layers.mask = 0; for (const q of h) { q.layers.mask = 1; const c = cuenta(pinta(E)); q.layers.mask = 0; if (mala(c)) r.mallas.push([(q.name || q.parent?.name || q.type), c]); }
+    if (!r.mallas.length) { for (const q of h) q.layers.mask = 1; for (const q of h) { q.layers.mask = 0; const c = cuenta(pinta(E)); q.layers.mask = 1; if (!mala(c)) r.mallas.push(['sin ' + (q.name || q.parent?.name || q.type) + ' no pasa', c]); } } }
+  E.m.dispose(); return r;
+};
+window.listo = true;
+</script>

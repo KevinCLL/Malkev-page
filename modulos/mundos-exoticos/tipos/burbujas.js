@@ -211,18 +211,9 @@ export default {
       varying vec3 vObj;varying vec3 vLobj;varying vec3 vCobj;
       ${ctx.NOISE_GLSL}
       ${ctx.CITY_GLSL}
-      float waves(vec3 p){
-        float t=uTime*0.25;
-        return snoise(p*uWave+vec3(t,0.0,-t))*0.6+snoise(p*uWave*2.3+vec3(-t*1.3,t,0.0))*0.4;
-      }
       vec3 film(float c,float d){
         vec3 ph=2.0*3.14159*(2.0*1.33*d*c)/vec3(650.0,520.0,440.0);
         return 0.5+0.5*cos(ph+3.14159);
-      }
-      vec3 spaceEnv(vec3 R){
-        float neb=fbm(R*2.2+uSeed*0.1,3)*0.5+0.5;
-        float st=step(0.985,hash13(floor(R*90.0)));
-        return uSky*(0.03+0.5*pow(max(neb,0.0),3.0))+vec3(st*0.6);
       }
       void main(){
         vec3 n=normalize(vObj);
@@ -231,20 +222,34 @@ export default {
         // olas: normal perturbada
         vec3 t1=normalize(cross(n,abs(n.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
         vec3 t2=cross(n,t1);
-        float e=0.01;
-        float w0=waves(n);
-        float wx=waves(normalize(n+t1*e))-w0,wz=waves(normalize(n+t2*e))-w0;
+        float e=0.01,wt=uTime*0.25;
         float amp=uVar>2.5?0.25:uVar>1.5?0.55:1.0;
-        vec3 N=normalize(n-(t1*wx+t2*wz)*amp*0.22);
-        // profundidad y corrientes
-        float depth=fbm(n*2.2+uSeed,4)*0.5+0.5;
-        float swirl=snoise(n*3.0+uSeed.zxy+vec3(0.0,uTime*0.01,0.0));
+        // Todos los ruidos en un solo bucle. j: 0 a 5, las olas en tres puntos (dos capas cada uno); 6, profundidad; 7, remolinos; 8, líneas de espuma; 9, espuma del jabón;
+        // 10, dónde hay espuma en el agua; 11 a 13, plancton (solo agua); 14, el cielo que refleja el mercurio, que necesita la normal ya hecha
+        vec3 wv=vec3(0.0),N=n,plk=vec3(0.0),R=n;float depth=0.0,swirl=0.0,rf=0.0,rj=0.0,rd=0.0,rn=0.0;
+        for(int j=uMxCero;j<15;j++){
+          if(j>10&&j<14&&uVar>0.5)continue;if(j==14&&!(uVar>1.5&&uVar<2.5))break;
+          vec3 a;int o=1;
+          if(j<6){vec3 q=(j<2?n:normalize(n+(j<4?t1:t2)*e))*uWave;a=(j&1)==0?q+vec3(wt,0.0,-wt):q*2.3+vec3(-wt*1.3,wt,0.0);}
+          else if(j==6){a=n*2.2+uSeed;o=4;}
+          else if(j==7)a=n*3.0+uSeed.zxy+vec3(0.0,uTime*0.01,0.0);
+          else if(j==8)a=n*7.0+uSeed+vec3(uTime*0.02,0.0,0.0);
+          else if(j==9)a=n*2.4+uSeed.zxy+vec3(uTime*0.01,0.0,0.0);
+          else if(j==10)a=n*2.0+uSeed.yzx;
+          else if(j==11)a=n*3.5+uSeed.yzx+vec3(0.0,uTime*0.01,0.0);
+          else if(j==12)a=n*1.6+uSeed;
+          else if(j==13)a=n*30.0+uSeed;
+          else{a=R*2.2+uSeed*0.1;o=3;}
+          float r=fbm(a,o);
+          if(j<6){r*=(j&1)==0?0.6:0.4;if(j<2)wv.x+=r;else if(j<4)wv.y+=r;else wv.z+=r;if(j==5){N=normalize(n-(t1*(wv.y-wv.x)+t2*(wv.z-wv.x))*amp*0.22);R=reflect(-V,N);}}
+          else if(j==6)depth=r*0.5+0.5;else if(j==7)swirl=r;else if(j==8)rf=r;else if(j==9)rj=r;else if(j==10)rd=r;else if(j==11)plk.x=r;else if(j==12)plk.y=r;else if(j==13)plk.z=r;else rn=r;
+        }
         vec3 water=mix(uDeep,uShallow,smoothstep(0.35,0.85,depth+swirl*0.12));
         float isl=smoothstep(0.86-uIslands,0.9-uIslands,depth)*step(0.001,uIslands);
         // espuma (jabón: remolinos de espuma; agua: líneas de espuma en corrientes)
-        float fl=1.0-abs(snoise(n*7.0+uSeed+vec3(uTime*0.02,0.0,0.0)));
-        float suds=smoothstep(0.1,0.6,snoise(n*2.4+uSeed.zxy+vec3(uTime*0.01,0.0,0.0)));
-        float foam=uVar>0.5&&uVar<1.5?smoothstep(0.8,0.97,fl)*suds*0.8+smoothstep(0.55,0.9,swirl)*0.35*suds:smoothstep(0.96,0.995,fl)*smoothstep(0.45,0.75,snoise(n*2.0+uSeed.yzx))*0.3;
+        float fl=1.0-abs(rf);
+        float suds=smoothstep(0.1,0.6,rj);
+        float foam=uVar>0.5&&uVar<1.5?smoothstep(0.8,0.97,fl)*suds*0.8+smoothstep(0.55,0.9,swirl)*0.35*suds:smoothstep(0.96,0.995,fl)*smoothstep(0.45,0.75,rd)*0.3;
         if(uVar>2.5){ // miel: pliegues lentos
           float fold=sin(dot(n,vec3(0.3,1.0,0.2))*9.0+swirl*3.0+uTime*0.05);
           water=mix(uDeep,uShallow,0.45+0.35*fold+0.2*depth);foam=0.0;
@@ -259,10 +264,9 @@ export default {
         float F0=uVar>1.5&&uVar<2.5?0.75:0.02;
         float fres=F0+(1.0-F0)*pow(max(1.0-ndv,0.0),5.0);
         // cielo reflejado (gradiente) y sol
-        vec3 R=reflect(-V,N);
         float up=dot(R,n);
         vec3 env=mix(uSky*0.25,uSky,smoothstep(-0.2,0.6,up))*smoothstep(-0.3,0.4,nl0);
-        if(uVar>1.5&&uVar<2.5){env=spaceEnv(R)+uSky*0.35*smoothstep(-0.2,0.6,nl0)*pow(max(1.0-ndv,0.0),1.5);}
+        if(uVar>1.5&&uVar<2.5){env=uSky*(0.03+0.5*pow(max(rn*0.5+0.5,0.0),3.0))+vec3(step(0.985,hash13(floor(R*90.0)))*0.6)+uSky*0.35*smoothstep(-0.2,0.6,nl0)*pow(max(1.0-ndv,0.0),1.5);}
         float spec=pow(max(NH,0.0),uVar>1.5&&uVar<2.5?400.0:220.0)*4.0+pow(max(NH,0.0),40.0)*0.25;
         vec3 col;
         if(uVar>1.5&&uVar<2.5){ // mercurio: espejo
@@ -276,7 +280,7 @@ export default {
         }
         // cáusticas de las gotas grandes: luz enfocada en el centro y sombra suave alrededor
         float lens=0.0;float shade=1.0;
-        for(int i=0;i<${NBIG};i++){
+        for(int i=uMxCero;i<${NBIG};i++){
           vec4 b=uBig[i];
           vec3 D=b.xyz-n;
           float al=dot(D,L);
@@ -298,7 +302,7 @@ export default {
         }
         // noche: plancton luminoso (agua), espuma tenue (jabón), ciudades-balsa
         float night=1.0-smoothstep(-0.12,0.12,nl0);
-        if(uVar<0.5){float cur=1.0-abs(snoise(n*3.5+uSeed.yzx+vec3(0.0,uTime*0.01,0.0)));float pl=pow(max(cur,0.0),16.0)*smoothstep(0.15,0.75,snoise(n*1.6+uSeed))*(0.6+0.4*snoise(n*30.0+uSeed));col+=uGlow*pl*night*0.55;}
+        if(uVar<0.5){float cur=1.0-abs(plk.x);float pl=pow(max(cur,0.0),16.0)*smoothstep(0.15,0.75,plk.y)*(0.6+0.4*plk.z);col+=uGlow*pl*night*0.55;}
         if(uVar>0.5&&uVar<1.5){col+=uGlow*foam*night*0.25;}
         if(uVar>2.5){col+=uGlow*pow(max(swirl,0.0),2.0)*night*0.18;}
         if(uCiv>0.5){col+=uCivColor*civLights(n,uCiv,uSeed)*night*1.2;}
@@ -385,7 +389,9 @@ export default {
         vec3 H=normalize(L+V);
         float NL=dot(N,L);
         float spec=pow(max(dot(N,H),0.0),260.0)*step(0.0,NL);
-        vec3 refl=envir(vW,R,L);
+        // k: 0, lo que refleja; 1, lo que se ve a través (el mercurio es opaco)
+        vec3 refl=vec3(0.0),trans=vec3(0.0);
+        for(int k=uMxCero;k<2;k++){if(k==1&&uVar>1.5&&uVar<2.5)break;vec3 x=envir(vW,k==0?R:normalize(refract(-V,N,1.0/1.33)-N*0.9),L);if(k==0)refl=x;else trans=x;}
         // ¿está la gota a la sombra del planeta?
         vec3 oc=vCW-vPW;float bb=dot(oc,L);float cc=dot(oc,oc)-vSW*vSW;
         float sh=(bb<0.0&&bb*bb-cc>0.0)?0.15:1.0;
@@ -398,9 +404,6 @@ export default {
         }else{
           float F=0.02+0.98*pow(max(1.0-ndv,0.0),5.0);
           // rayo refractado: imagen invertida del entorno y cáusticas en la pared del fondo
-          vec3 Rt=refract(-V,N,1.0/1.33);
-          vec3 Rout=normalize(Rt-N*0.9);
-          vec3 trans=envir(vW,Rout,L);
           vec3 loc=normalize(vLoc);
           vec3 back=-loc+(loc-dot(loc,N)*N)*0.4;
           vec3 vc=voronoi(back*2.6+vPh*7.0+vec3(uTime*0.12,0.0,uTime*0.09));
