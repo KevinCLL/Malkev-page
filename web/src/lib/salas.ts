@@ -190,7 +190,7 @@ export const salas: Sala[] = [
     ruta: '/planetas',
     nombre: 'Planetas sin fin',
     cubierta: 'Exterior',
-    resumen: 'Mundos generados al vuelo, cada uno con su nombre y su leyenda.',
+    resumen: 'Mundos generados al vuelo, cada uno con su nombre y su leyenda. Si hay suelo, puedes bajar a caminar.',
     modulo: 'planetas-procedurales',
     entrada: 'demo.html',
     icono: '◍',

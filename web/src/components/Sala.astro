@@ -60,6 +60,24 @@ const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
         });
       </script>
     )}
+    {!m.unificada && (
+      <script is:inline>
+        // El módulo lleva en su dirección el planeta o el museo que enseña (#duna, #thalassa). La de la web se la pasa
+        // al abrir y luego la copia: si se recarga o se comparte /planetas#duna, se vuelve a ese mundo.
+        const suelto = document.querySelector('iframe.modulo');
+        if (location.hash.length > 1) suelto.src += location.hash;
+        addEventListener('hashchange', () => { suelto.contentWindow.location.hash = location.hash; });
+        const copiar = () => {
+          const { hash } = suelto.contentWindow.location;
+          if (hash !== location.hash) history.replaceState(null, '', hash || location.pathname);
+        };
+        suelto.addEventListener('load', () => {
+          copiar();
+          suelto.contentWindow.addEventListener('hashchange', copiar);
+          suelto.contentWindow.navigation?.addEventListener('currententrychange', copiar); // con replaceState no hay hashchange
+        });
+      </script>
+    )}
   </Nave>
 ) : (
   <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug}>
