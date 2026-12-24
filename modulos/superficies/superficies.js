@@ -299,6 +299,7 @@ const PALABRAS_ARQ = [
 // Estilos con reglas propias (los mundos exóticos no se parecen a nada: aquí tampoco)
 const ESTILO_TIPO = { ecumenopolis: 'ciudad', maquina: 'maquina', 'jaula-dyson': 'maquina', tablero: 'tablero', pixelado: 'pixel', origami: 'papel', acuarela: 'acuarela', vitral: 'vitral', tinta: 'tinta', prismatico: 'prisma', espejo: 'metal', ferrofluido: 'metal', 'lluvia-diamantes': 'diamante', 'colmena-basaltica': 'hexa', resonante: 'ondas', cuantico: 'cuantico' };
 const ESTILO_PALABRAS = [[/ciudad|urban|metropoli|asfalto|rascaciel|ecumen/, 'ciudad'], [/engran|maquin|circuit|reloj/, 'maquina'], [/ajedrez|tablero|casilla/, 'tablero'], [/pixel|voxel/, 'pixel'], [/papel|origami|papiro|plegad/, 'papel'], [/vitral|vidriera/, 'vitral'], [/\btinta\b/, 'tinta'], [/acuarela|pigment/, 'acuarela'], [/prisma|arcoiris|iridisc/, 'prisma'], [/diamant/, 'diamante'], [/hexagon|colmena/, 'hexa'], [/chladni|resonan|sonora/, 'ondas'], [/cuantic/, 'cuantico'], [/metal|acero|cromo|mercurio|magnetita|\boro\b/, 'metal']];
+const METALES = [[/\boro\b|dorad/, 0xffc658], [/cobre/, 0xf0966a], [/bronce|laton/, 0xdca050], [/\bplata\b|platino/, 0xe6ebf5]];
 // Pistas de superficie para tipos exóticos que todavía no traen las suyas
 const PISTAS_TIPO = {
   ecumenopolis: { arq: 'rocoso', suelo: 'asfalto de ciudad', paleta: [0x151722, 0x232738, 0x3a4058, 0x6a7090], flora: ['ninguna'], rocas: ['torres', 'cupulas', 'antenas'], particulas: ['lluvia'], clima: ['lluvia', 'niebla'], relieve: 0.1, rugosidad: 0.05, fauna: ['ninguna'], biomas: ['avenidas', 'azoteas'] },
@@ -629,7 +630,10 @@ function crearPerfil(entrada, opts = {}) {
   const inclinacion = visual?.tilt ?? rng.range(-0.4, 0.4);
   const tEst = sinNorm([sup?.suelo, ...(sup?.biomas || [])].join(' '));
   const estilo = ESTILO_TIPO[tipoCrudo] || (sup ? (ESTILO_PALABRAS.find(([re]) => re.test(tEst)) || [])[1] : null) || null;
+  // metales con color propio (oro, cobre…): el suelo refleja teñido, como el metal de verdad
+  const metal = estilo === 'metal' ? (METALES.find(([re]) => re.test(tEst + ' ' + sinNorm(tipoCrudo))) || [])[1] ?? null : null;
   const P = {
+    metal: metal == null ? null : new THREE.Color(metal),
     seed, tipoCrudo, estilo, nombre: nombreSuperficie, nombrePlaneta: nombre, designacion: meta.designacion || '', sector: meta.sector || '',
     tipoNombre, arq: arqSup, arqPlaneta: arq, origen, esLuna, plataforma, padre,
     gravedad, gravedadDesc: gravedad < 0.12 ? 'Casi ingrávido' : gravedad < 0.45 ? 'Ligera' : gravedad < 0.8 ? 'Suave' : gravedad < 1.25 ? 'Terrestre' : gravedad < 2 ? 'Intensa' : gravedad < 3.2 ? 'Aplastante' : 'Extrema',
@@ -1533,7 +1537,7 @@ uniform vec4 uEsc; // repeticiones por metro del suelo y de la roca, umbral de r
 uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1; uniform vec3 uBosque;
 uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
 uniform float uSnow; uniform float uNieveOn; uniform int uArq; uniform float uRug;
-uniform float uMojado; uniform float uLluvia;
+uniform float uMojado; uniform float uLluvia; uniform vec4 uMetal;
 uniform vec2 uLejos; // distancia a la que las plantas pasan a ser color
 uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
 vec3 spNW;
@@ -1593,7 +1597,7 @@ const ESTILO_GLSL = {
   prisma: /* glsl */`
   { vec3 vv=normalize(cameraPosition-vSpWorld); float ih=vSpH*0.010+nA*0.30+nB*0.10+dot(vv,wn)*0.55; vec3 ir=0.5+0.5*cos(6.2831*(ih+vec3(0.0,0.33,0.67))); col=mix(col,ir*tono*0.62,0.74); spEmisT+=ir*ir*(0.03+0.16*uNight); spRoughK=0.20; spRefK=0.30; }`,
   metal: /* glsl */`
-  { float lm=dot(col,vec3(0.3,0.59,0.11)); col=mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(0.34,0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(0.34,0.9,ox); spNW=normalize(mix(wn,spNW,0.40)); }`,
+  { float lm=dot(col,vec3(0.3,0.59,0.11)),mt=uMetal.w; col=mix(mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45),uMetal.rgb*(0.35+1.05*lm),mt); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5)*(1.0-0.75*mt); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(mix(0.34,0.30+0.22*s2.b,mt),0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(mix(0.34,0.95,mt),0.9,ox); spNW=normalize(mix(wn,spNW,mix(0.40,0.62,mt))); }`,
   diamante: /* glsl */`
   { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
     col=mix(col,vec3(0.70,0.82,0.95),0.62)*(0.58+0.60*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
@@ -1736,10 +1740,10 @@ const TERRENO_COLOR = /* glsl */`
 `;
 
 function crearMaterialTerreno(U, P, campo, perfilU) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: P.metal ? 0.72 : 0.0 });
   const refl = REFLEJO_ARQ[P.arq] || 0, conEspejo = !!P.estilo || refl > 0 || tiemposDe(P, campo).has('lluvia') || tiemposDe(P, campo).has('tormenta');
-  parchear(mat, U, 'terreno-' + (P.estilo || P.arq), {
-    uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) } },
+  parchear(mat, U, 'terreno-' + (P.estilo || P.arq) + (P.metal ? '-m' : ''), {
+    uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) }, uMetal: { value: new THREE.Vector4(P.metal?.r || 1, P.metal?.g || 1, P.metal?.b || 1, P.metal ? 1 : 0) } },
     vertPars: 'attribute vec4 aMorph;\nattribute vec3 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nvarying float vSpAO;\nfloat spK;\n',
     vertNormal: /* glsl */`
       float spDist=distance(position,cameraPosition);
@@ -1760,7 +1764,8 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
     rough: 'roughnessFactor=spRoughK;',
     normal: 'normal=normalize((viewMatrix*vec4(spNW,0.0)).xyz);',
     emis: 'totalEmissiveRadiance+=spEmisT;',
-    final: conEspejo ? 'if(spRefK>0.01){vec3 tV=normalize(vSpWorld-cameraPosition);float tF=pow(clamp(1.0-abs(dot(spNW,tV)),0.0,1.0),4.0);outgoingLight+=spEspejo(tV,spNW,0.12)*spRefK*(0.12+0.88*tF);outgoingLight*=1.0-spRefK*0.25;}' : '',
+    luz: P.metal ? 'reflectedLight.directSpecular=reflectedLight.directSpecular/(1.0+dot(reflectedLight.directSpecular,vec3(0.18)));' : '', // el sol sobre el metal deslumbra, pero no tapa el paisaje
+    final: conEspejo ? 'if(spRefK>0.01){vec3 tV=normalize(vSpWorld-cameraPosition);float tF=pow(clamp(1.0-abs(dot(spNW,tV)),0.0,1.0),4.0);outgoingLight+=spEspejo(tV,spNW,0.12)*spRefK*(' + (P.metal ? 'uMetal.rgb*(0.75+0.5*tF)' : '0.12+0.88*tF') + ');outgoingLight*=1.0-spRefK*0.25;}' : '',
   });
   return mat;
 }
@@ -3342,7 +3347,7 @@ function crearEspecies(P, rng) {
   const meter = (palabra, k = 1) => {
     if (!palabra || usados.has(palabra) || !CATALOGO[palabra]) return; usados.add(palabra);
     for (const e of CATALOGO[palabra](makeRng(P.seed, 'esp-' + palabra), C, P)) {
-      if (P.estilo === 'metal' && e.mat === 'roca') { e.mat = 'metal'; e.tinte = mixColor(P.pal.tierra[2], new THREE.Color(0.7, 0.72, 0.78), 0.4); } else if (P.estilo === 'diamante' && e.mat === 'roca') e.mat = 'cristal', e.tinte = new THREE.Color(0.6, 0.78, 0.95); const r = makeRng(P.seed, 'nom-' + palabra + out.length); out.push({ ...e, palabra, dens: e.dens * k, rng: r, latin: ['Árbol', 'Planta', 'Flor', 'Hongo', 'Suculenta', 'Colonia', 'Liquen', 'Mineral vivo'].includes(e.clase) ? makeWord(r, 2, 3) + ' ' + r.pick(EPITETOS.planta) : e.nombre }); }
+      if (P.estilo === 'metal' && e.mat === 'roca') { e.mat = 'metal'; e.tinte = P.metal ? P.metal.clone() : mixColor(P.pal.tierra[2], new THREE.Color(0.7, 0.72, 0.78), 0.4); } else if (P.estilo === 'diamante' && e.mat === 'roca') e.mat = 'cristal', e.tinte = new THREE.Color(0.6, 0.78, 0.95); const r = makeRng(P.seed, 'nom-' + palabra + out.length); out.push({ ...e, palabra, dens: e.dens * k, rng: r, latin: ['Árbol', 'Planta', 'Flor', 'Hongo', 'Suculenta', 'Colonia', 'Liquen', 'Mineral vivo'].includes(e.clase) ? makeWord(r, 2, 3) + ' ' + r.pick(EPITETOS.planta) : e.nombre }); }
   };
   const fd = clamp(P.flora.densidad, 0, 1.25), rd = clamp(P.rocas.densidad, 0, 1.3), E = P.estilo;
   for (const t of P.flora.tipos) meter(E === 'pixel' && /arbol|bosque|conif|palm|setas|hongos/.test(t) ? 'pixelarboles' : E === 'papel' && /arbol|bosque|conif|palm/.test(t) ? 'papelarboles' : t, fd);
@@ -5796,7 +5801,7 @@ function crearAudio(P, opts) {
   function tono(dest, { t = 0, f = 440, f2 = f, tipo = 'sine', v = 0.1, ata = 0.005, cae = 0.2, fm = 0, fmr = 2, vib = 0, vibf = 6 }) { const T = C.currentTime + t, o = C.createOscillator(), a = gan(0); o.type = tipo; o.frequency.setValueAtTime(f, T); o.frequency.exponentialRampToValueAtTime(Math.max(15, f2), T + ata + cae); if (fm || vib) { const m = C.createOscillator(), mg = gan(fm ? f * fm : f * vib); m.frequency.value = fm ? f * fmr : vibf; serie(m, mg); mg.connect(o.frequency); m.start(T); m.stop(T + ata + cae + 0.05); } env(a, T, ata, v, cae); serie(o, a, dest); o.start(T); o.stop(T + ata + cae + 0.05); }
   const alterna = () => (N.pie = -(N.pie || 1)) * 0.16;
   function pisada(mat = 'suelo', agua = 0, k = 1) {
-    if (!puede()) return; const m = mat === 'suelo' ? suelo : mat === 'blando' ? blando : mat, d = lugar(alterna(), 0, N.hueco * 0.8), a = 0.9 + Math.random() * 0.25, v = k * 0.30;
+    if (!puede()) return; const m = mat === 'suelo' ? suelo : mat === 'blando' ? blando : mat, d = lugar(alterna(), 0, N.hueco * 0.8), a = 0.9 + Math.random() * 0.25, v = k * 0.30 * ({ hierba: 1.9, nieve: 1.7, arena: 1.9, roca: 2.3, papel: 1.5, grava: 1.25 }[m] || 1);
     if (agua) { soplo(d, { f: 700 * a, f2: 1700, q: 0.7, v: v * 1.1, ata: 0.02, cae: 0.22 }); soplo(d, { t: 0.09, f: 1900 * a, f2: 800, q: 1.2, v: v * 0.5, ata: 0.02, cae: 0.16 }); return; }
     if (m === 'metal') { soplo(d, { f: 320 * a, f2: 180, v: v * 1.2, cae: 0.06 }); for (const [f, z] of [[417, 0.10], [873, 0.06], [1391, 0.035]]) tono(d, { f: f * a, v: z * k, cae: 0.13 }); }
     else if (m === 'nieve') { for (let i = 0; i < 3; i++) soplo(d, { t: i * 0.035, f: (1500 + 900 * Math.random()) * a, f2: 2600, q: 2.2, v: v * (0.55 - i * 0.12), ata: 0.012, cae: 0.055 }); soplo(d, { f: 260, f2: 140, v: v * 0.7, cae: 0.08, tipo: 'lowpass' }); }
@@ -5813,7 +5818,7 @@ function crearAudio(P, opts) {
   }
   function pitido(q) {
     if (!puede()) return; const d = bE; if (q === 'escaneo') { for (let i = 0; i < 5; i++) tono(d, { t: i * 0.11, f: 880 + i * 110, f2: 980 + i * 120, v: 0.035, cae: 0.07 }); soplo(d, { f: 1200, f2: 4200, q: 6, v: 0.05, ata: 0.35, cae: 0.4 }); }
-    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 210, f2: 170, v: 0.06, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.04, cae: 0.04, tipo: 'triangle' });
+    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 210, f2: 170, v: 0.06, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.07, cae: 0.04, tipo: 'triangle' });
   }
   /** Voz de un animal: el tono sale de su tamaño y el timbre, de su forma de vida. */
   function voz(que, e, p, dist, sal2, cam, yaw) {

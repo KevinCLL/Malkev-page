@@ -52,7 +52,7 @@ function crearAudio(P, opts) {
   function tono(dest, { t = 0, f = 440, f2 = f, tipo = 'sine', v = 0.1, ata = 0.005, cae = 0.2, fm = 0, fmr = 2, vib = 0, vibf = 6 }) { const T = C.currentTime + t, o = C.createOscillator(), a = gan(0); o.type = tipo; o.frequency.setValueAtTime(f, T); o.frequency.exponentialRampToValueAtTime(Math.max(15, f2), T + ata + cae); if (fm || vib) { const m = C.createOscillator(), mg = gan(fm ? f * fm : f * vib); m.frequency.value = fm ? f * fmr : vibf; serie(m, mg); mg.connect(o.frequency); m.start(T); m.stop(T + ata + cae + 0.05); } env(a, T, ata, v, cae); serie(o, a, dest); o.start(T); o.stop(T + ata + cae + 0.05); }
   const alterna = () => (N.pie = -(N.pie || 1)) * 0.16;
   function pisada(mat = 'suelo', agua = 0, k = 1) {
-    if (!puede()) return; const m = mat === 'suelo' ? suelo : mat === 'blando' ? blando : mat, d = lugar(alterna(), 0, N.hueco * 0.8), a = 0.9 + Math.random() * 0.25, v = k * 0.30;
+    if (!puede()) return; const m = mat === 'suelo' ? suelo : mat === 'blando' ? blando : mat, d = lugar(alterna(), 0, N.hueco * 0.8), a = 0.9 + Math.random() * 0.25, v = k * 0.30 * ({ hierba: 1.9, nieve: 1.7, arena: 1.9, roca: 2.3, papel: 1.5, grava: 1.25 }[m] || 1);
     if (agua) { soplo(d, { f: 700 * a, f2: 1700, q: 0.7, v: v * 1.1, ata: 0.02, cae: 0.22 }); soplo(d, { t: 0.09, f: 1900 * a, f2: 800, q: 1.2, v: v * 0.5, ata: 0.02, cae: 0.16 }); return; }
     if (m === 'metal') { soplo(d, { f: 320 * a, f2: 180, v: v * 1.2, cae: 0.06 }); for (const [f, z] of [[417, 0.10], [873, 0.06], [1391, 0.035]]) tono(d, { f: f * a, v: z * k, cae: 0.13 }); }
     else if (m === 'nieve') { for (let i = 0; i < 3; i++) soplo(d, { t: i * 0.035, f: (1500 + 900 * Math.random()) * a, f2: 2600, q: 2.2, v: v * (0.55 - i * 0.12), ata: 0.012, cae: 0.055 }); soplo(d, { f: 260, f2: 140, v: v * 0.7, cae: 0.08, tipo: 'lowpass' }); }
@@ -69,7 +69,7 @@ function crearAudio(P, opts) {
   }
   function pitido(q) {
     if (!puede()) return; const d = bE; if (q === 'escaneo') { for (let i = 0; i < 5; i++) tono(d, { t: i * 0.11, f: 880 + i * 110, f2: 980 + i * 120, v: 0.035, cae: 0.07 }); soplo(d, { f: 1200, f2: 4200, q: 6, v: 0.05, ata: 0.35, cae: 0.4 }); }
-    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 210, f2: 170, v: 0.06, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.04, cae: 0.04, tipo: 'triangle' });
+    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 210, f2: 170, v: 0.06, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.07, cae: 0.04, tipo: 'triangle' });
   }
   /** Voz de un animal: el tono sale de su tamaño y el timbre, de su forma de vida. */
   function voz(que, e, p, dist, sal2, cam, yaw) {

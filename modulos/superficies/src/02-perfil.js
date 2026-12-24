@@ -46,6 +46,7 @@ const PALABRAS_ARQ = [
 // Estilos con reglas propias (los mundos exóticos no se parecen a nada: aquí tampoco)
 const ESTILO_TIPO = { ecumenopolis: 'ciudad', maquina: 'maquina', 'jaula-dyson': 'maquina', tablero: 'tablero', pixelado: 'pixel', origami: 'papel', acuarela: 'acuarela', vitral: 'vitral', tinta: 'tinta', prismatico: 'prisma', espejo: 'metal', ferrofluido: 'metal', 'lluvia-diamantes': 'diamante', 'colmena-basaltica': 'hexa', resonante: 'ondas', cuantico: 'cuantico' };
 const ESTILO_PALABRAS = [[/ciudad|urban|metropoli|asfalto|rascaciel|ecumen/, 'ciudad'], [/engran|maquin|circuit|reloj/, 'maquina'], [/ajedrez|tablero|casilla/, 'tablero'], [/pixel|voxel/, 'pixel'], [/papel|origami|papiro|plegad/, 'papel'], [/vitral|vidriera/, 'vitral'], [/\btinta\b/, 'tinta'], [/acuarela|pigment/, 'acuarela'], [/prisma|arcoiris|iridisc/, 'prisma'], [/diamant/, 'diamante'], [/hexagon|colmena/, 'hexa'], [/chladni|resonan|sonora/, 'ondas'], [/cuantic/, 'cuantico'], [/metal|acero|cromo|mercurio|magnetita|\boro\b/, 'metal']];
+const METALES = [[/\boro\b|dorad/, 0xffc658], [/cobre/, 0xf0966a], [/bronce|laton/, 0xdca050], [/\bplata\b|platino/, 0xe6ebf5]];
 // Pistas de superficie para tipos exóticos que todavía no traen las suyas
 const PISTAS_TIPO = {
   ecumenopolis: { arq: 'rocoso', suelo: 'asfalto de ciudad', paleta: [0x151722, 0x232738, 0x3a4058, 0x6a7090], flora: ['ninguna'], rocas: ['torres', 'cupulas', 'antenas'], particulas: ['lluvia'], clima: ['lluvia', 'niebla'], relieve: 0.1, rugosidad: 0.05, fauna: ['ninguna'], biomas: ['avenidas', 'azoteas'] },
@@ -376,7 +377,10 @@ function crearPerfil(entrada, opts = {}) {
   const inclinacion = visual?.tilt ?? rng.range(-0.4, 0.4);
   const tEst = sinNorm([sup?.suelo, ...(sup?.biomas || [])].join(' '));
   const estilo = ESTILO_TIPO[tipoCrudo] || (sup ? (ESTILO_PALABRAS.find(([re]) => re.test(tEst)) || [])[1] : null) || null;
+  // metales con color propio (oro, cobre…): el suelo refleja teñido, como el metal de verdad
+  const metal = estilo === 'metal' ? (METALES.find(([re]) => re.test(tEst + ' ' + sinNorm(tipoCrudo))) || [])[1] ?? null : null;
   const P = {
+    metal: metal == null ? null : new THREE.Color(metal),
     seed, tipoCrudo, estilo, nombre: nombreSuperficie, nombrePlaneta: nombre, designacion: meta.designacion || '', sector: meta.sector || '',
     tipoNombre, arq: arqSup, arqPlaneta: arq, origen, esLuna, plataforma, padre,
     gravedad, gravedadDesc: gravedad < 0.12 ? 'Casi ingrávido' : gravedad < 0.45 ? 'Ligera' : gravedad < 0.8 ? 'Suave' : gravedad < 1.25 ? 'Terrestre' : gravedad < 2 ? 'Intensa' : gravedad < 3.2 ? 'Aplastante' : 'Extrema',

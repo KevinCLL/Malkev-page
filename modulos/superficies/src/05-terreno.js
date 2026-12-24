@@ -36,7 +36,7 @@ uniform vec4 uEsc; // repeticiones por metro del suelo y de la roca, umbral de r
 uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1; uniform vec3 uBosque;
 uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
 uniform float uSnow; uniform float uNieveOn; uniform int uArq; uniform float uRug;
-uniform float uMojado; uniform float uLluvia;
+uniform float uMojado; uniform float uLluvia; uniform vec4 uMetal;
 uniform vec2 uLejos; // distancia a la que las plantas pasan a ser color
 uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
 vec3 spNW;
@@ -96,7 +96,7 @@ const ESTILO_GLSL = {
   prisma: /* glsl */`
   { vec3 vv=normalize(cameraPosition-vSpWorld); float ih=vSpH*0.010+nA*0.30+nB*0.10+dot(vv,wn)*0.55; vec3 ir=0.5+0.5*cos(6.2831*(ih+vec3(0.0,0.33,0.67))); col=mix(col,ir*tono*0.62,0.74); spEmisT+=ir*ir*(0.03+0.16*uNight); spRoughK=0.20; spRefK=0.30; }`,
   metal: /* glsl */`
-  { float lm=dot(col,vec3(0.3,0.59,0.11)); col=mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(0.34,0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(0.34,0.9,ox); spNW=normalize(mix(wn,spNW,0.40)); }`,
+  { float lm=dot(col,vec3(0.3,0.59,0.11)),mt=uMetal.w; col=mix(mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45),uMetal.rgb*(0.35+1.05*lm),mt); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5)*(1.0-0.75*mt); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(mix(0.34,0.30+0.22*s2.b,mt),0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(mix(0.34,0.95,mt),0.9,ox); spNW=normalize(mix(wn,spNW,mix(0.40,0.62,mt))); }`,
   diamante: /* glsl */`
   { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
     col=mix(col,vec3(0.70,0.82,0.95),0.62)*(0.58+0.60*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
@@ -239,10 +239,10 @@ const TERRENO_COLOR = /* glsl */`
 `;
 
 function crearMaterialTerreno(U, P, campo, perfilU) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: P.metal ? 0.72 : 0.0 });
   const refl = REFLEJO_ARQ[P.arq] || 0, conEspejo = !!P.estilo || refl > 0 || tiemposDe(P, campo).has('lluvia') || tiemposDe(P, campo).has('tormenta');
-  parchear(mat, U, 'terreno-' + (P.estilo || P.arq), {
-    uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) } },
+  parchear(mat, U, 'terreno-' + (P.estilo || P.arq) + (P.metal ? '-m' : ''), {
+    uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) }, uMetal: { value: new THREE.Vector4(P.metal?.r || 1, P.metal?.g || 1, P.metal?.b || 1, P.metal ? 1 : 0) } },
     vertPars: 'attribute vec4 aMorph;\nattribute vec3 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nvarying float vSpAO;\nfloat spK;\n',
     vertNormal: /* glsl */`
       float spDist=distance(position,cameraPosition);
@@ -263,7 +263,8 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
     rough: 'roughnessFactor=spRoughK;',
     normal: 'normal=normalize((viewMatrix*vec4(spNW,0.0)).xyz);',
     emis: 'totalEmissiveRadiance+=spEmisT;',
-    final: conEspejo ? 'if(spRefK>0.01){vec3 tV=normalize(vSpWorld-cameraPosition);float tF=pow(clamp(1.0-abs(dot(spNW,tV)),0.0,1.0),4.0);outgoingLight+=spEspejo(tV,spNW,0.12)*spRefK*(0.12+0.88*tF);outgoingLight*=1.0-spRefK*0.25;}' : '',
+    luz: P.metal ? 'reflectedLight.directSpecular=reflectedLight.directSpecular/(1.0+dot(reflectedLight.directSpecular,vec3(0.18)));' : '', // el sol sobre el metal deslumbra, pero no tapa el paisaje
+    final: conEspejo ? 'if(spRefK>0.01){vec3 tV=normalize(vSpWorld-cameraPosition);float tF=pow(clamp(1.0-abs(dot(spNW,tV)),0.0,1.0),4.0);outgoingLight+=spEspejo(tV,spNW,0.12)*spRefK*(' + (P.metal ? 'uMetal.rgb*(0.75+0.5*tF)' : '0.12+0.88*tF') + ');outgoingLight*=1.0-spRefK*0.25;}' : '',
   });
   return mat;
 }
