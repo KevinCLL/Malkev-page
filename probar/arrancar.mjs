@@ -190,7 +190,8 @@ function cerrar(codigo = 0) {
   })();
   return cerrando;
 }
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { if (!cerrando) console.log('\n  Cerrando…'); cerrar(); });
+// Aquí no se escribe nada: si alguien ha hecho clic dentro de una consola de Windows, el programa que escribe en ella se queda esperando.
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => cerrar());
 // Quien la ha lanzado (las pruebas, o el Node antiguo de node.mjs) avisa así: en Windows no hay otra forma.
 process.on('message', (m) => { if (m === 'cerrar') cerrar(); });
 process.on('disconnect', () => cerrar()); // y si desaparece sin avisar, tampoco se queda nada en marcha
