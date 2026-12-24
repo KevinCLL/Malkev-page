@@ -329,6 +329,7 @@ export function planetSpec(seedIn, opts = {}) {
     contexto: opts.contexto ?? null,
     // Un mundo ciudad ya trae sus luces: el módulo de civilizaciones pone lo demás (órbita, nombre, historia)
     civilizacion: opts.civilizacion ?? (tipo === 'ciudad' ? { nivel: 4, nombre: null, superficiePropia: true } : null),
+    superficie: pistasSuperficie(tipo, visual),
   };
   if (multiple) visual.multiple = multiple.visual;
 
