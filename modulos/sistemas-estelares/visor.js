@@ -532,6 +532,11 @@ export function crearVisor(opts = {}) {
   const apartados = new Map();          // piezas que esperan su sombreador sin pintarse, con sus capas
   function preparar() {
     const mio = ++turno; listo = false; saltoDesde = performance.now(); root.classList.add('saltando');
+    // Recién abierta, la página aún no se ha pintado: primero ella, y sus sombreadores no se encuentran los hilos ocupados con los nuestros
+    if (!pintada) { pintada = true; requestAnimationFrame(() => setTimeout(() => { if (!disposed && mio === turno) prepara(mio); })); } else prepara(mio);
+  }
+  let pintada = false;
+  function prepara(mio) {
     // Si se llega a un planeta, se hornea antes que los demás (el horno de planetas.js atiende por orden de llegada)
     const asa = focus?.asa; asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
     let desde = 0, compilado = false; apartados.clear();
@@ -543,7 +548,7 @@ export function crearVisor(opts = {}) {
     });
     // Hay mundos raros con un sombreador que en Windows tarda segundos. Pasado un segundo no se espera más por lo que está lejos: se queda sin pintar y entra en cuanto está
     const sinEsperar = (ms) => {
-      if (ms < 1000 || falta.fuera(scene) || (ms < 2000 && falta.turno())) return false;
+      if (ms < 1000 || falta.fuera(scene) || (ms < 1500 && falta.turno())) return false;
       const aparte = [], f = falta.pieza(); let bien = true;
       scene.traverse((o) => { if (bien && o.material && f(o)) { if (lejos.has(o)) aparte.push(o); else bien = false; } });
       if (bien) for (const o of aparte) { apartados.set(o, o.layers.mask); o.layers.mask = 0; }
