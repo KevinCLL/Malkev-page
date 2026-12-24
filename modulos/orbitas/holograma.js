@@ -478,7 +478,7 @@ export class Holograma {
       const c = n.c;
       if (c.destruido) { n.grupo.visible = false; if (n.orbita) n.orbita.malla.visible = false; if (n.cola) n.cola.malla.visible = false; n.visible = false; continue; }
       mapa.posicion(c, p); n.grupo.position.set(p[0], p[1], p[2]);
-      const r = n.radio = mapa.radio(c), px = n.px = pxPorUnidad(n.grupo.position);
+      const r = n.radio = mapa.radio(c) * (this.puente && c.tipo !== 'luna' ? 1.45 : 1), px = n.px = pxPorUnidad(n.grupo.position);
       n.grupo.scale.setScalar(Math.max(r, this.puente ? 0 : (c.tipo === 'luna' ? 1.6 : c.tipo === 'cometa' ? 1.8 : 3) / px));
       if (c.tipo === 'luna') {
         const pa = sim.cuerpo(c.padre), sistema = mapa.alcance[pa.indice], foco = cerca && (cerca === c || cerca === pa || cerca.padre === c.padre) || sim.nave.dominante === pa.id || sim.nave.dominante === c.id || this.destino === c.id || this.destino === pa.id;
@@ -489,7 +489,7 @@ export class Holograma {
       n.visible = n.alfa > 0.02; n.grupo.visible = n.visible;
       if (n.orbita) {
         const m = n.orbita.malla, u = n.orbita.mat.uniforms; m.visible = n.visible && this.capas.orbitas;
-        if (this.puente && c.tipo === 'cometa') m.visible = false;
+        if (this.puente && (c.tipo === 'cometa' || (c.tipo === 'estrella' && c.padre !== this.centro && this.centro !== sim.raiz.id))) m.visible = false; // no caben en la mesa
         if (m.visible) {
           const pa = c.padre; mapa.posicion(pa, _p); m.position.set(_p[0], _p[1], _p[2]); n.orbita.seguir(p[0] - _p[0], p[1] - _p[1], p[2] - _p[2]);
           const elegido = this.seleccion === c.id || this.destino === c.id; u.uAlfa.value = (c.tipo === 'luna' ? 0.45 : c.tipo === 'cometa' ? 0.32 : c.tipo === 'estrella' ? 0.3 : 0.7) * n.alfa * (elegido ? 1.5 : 1); u.uColor.value.set(this.destino === c.id ? COLOR.destino : this.seleccion === c.id ? COLOR.brillo : c.tipo === 'luna' ? COLOR.luna : c.tipo === 'estrella' ? COLOR.estrella : c.tipo === 'cometa' ? COLOR.cometa : COLOR.orbita);

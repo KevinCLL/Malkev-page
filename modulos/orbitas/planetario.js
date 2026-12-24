@@ -30,11 +30,27 @@ export function nucleoDe(sim, id = sim.nave.dominante) {
   return p && p.virtual && !c.hijos.some((h) => sim.cuerpo(h).tipo === 'planeta') && p.hijos.some((h) => sim.cuerpo(h).tipo === 'planeta') ? p : c;
 }
 
+/** Lo que conviene encuadrar: el subsistema de la nave o, si el viaje va a otra estrella, todo. */
+function nucleoConRuta(sim, plan) {
+  const a = nucleoDe(sim); if (!plan || plan.error) return a;
+  return nucleoDe(sim, plan.destino) === a ? a : sim.raiz;
+}
+
+/**
+ * Ritmo del reloj (días por segundo) para seguir un viaje en menos de un minuto: la espera pasa
+ * rápido; la salida y la llegada, despacio. Sin viaje en marcha devuelve null.
+ */
+export function ritmoDeViaje(sim) {
+  const p = sim.nave.plan; if (!p || sim.nave.estadoViaje === 'aparcada' || sim.t >= p.llegada) return null;
+  const f = (sim.t - p.salida) / p.duracion;
+  return f < 0 ? Math.max((p.salida - sim.t) / 0.9, p.duracion / 60) : (p.duracion / 22) * (0.3 + 1.4 * Math.sin(Math.PI * clamp(f, 0, 1)) ** 2);
+}
+
 /* ================================================================== */
 /*  Maqueta del puente                                                  */
 /* ================================================================== */
 
-function enPuente(padre, sim, { radio = 0.62, inclinacion = 0.34, calidad = 'media', rotulos = true } = {}) {
+function enPuente(padre, sim, { radio = 0.72, inclinacion = 0.34, calidad = 'media', rotulos = true } = {}) {
   let centro = nucleoDe(sim);
   const holo = new Holograma(sim, { detalle: 'puente', calidad, centro: centro.id }), g = new THREE.Group(), res = [];
   const medir = () => { holo.centro = centro.id; holo.raiz.scale.setScalar(radio / holo.mapa.extensionDe(centro.id)); };
@@ -63,7 +79,7 @@ function enPuente(padre, sim, { radio = 0.62, inclinacion = 0.34, calidad = 'med
       t += dt; haz.uniforms.uT.value = t; giro.rotation.y = t * 0.018;
       if ((cada -= dt) < 0) {
         cada = 0.6;
-        const c = nucleoDe(sim); if (c !== centro) { centro = c; medir(); holo.ponerRuta(sim.nave.plan?.prediccion ?? null, sim.nave.plan?.maniobras ?? []); }
+        const c = nucleoConRuta(sim, sim.nave.estadoViaje === 'aparcada' ? null : sim.nave.plan); if (c !== centro) { centro = c; medir(); holo.ponerRuta(sim.nave.plan?.prediccion ?? null, sim.nave.plan?.maniobras ?? []); }
         if (sim.nave.plan !== plan) { plan = sim.nave.plan; holo.destino = plan?.destino ?? null; holo.ponerRuta(plan?.prediccion ?? null, plan?.maniobras ?? []); }
         titulo?.poner(sim.nombre, 'rgba(233,226,255,.95)');
         const d = sim.cuerpo(sim.nave.dominante); sitio?.poner(plan && sim.nave.estadoViaje !== 'aparcada' ? `Rumbo a ${sim.cuerpo(plan.destino).nombre}` : `En órbita de ${d.nombre}`, '#ffc98a');
@@ -383,11 +399,9 @@ function enPantalla(contenedor, simInicial, opts) {
     if (matchMedia('(max-width:760px)').matches) seleccionar(null);
     enfocar(null, false);
   }
-  /** Ritmo del reloj durante un viaje: la espera pasa rápido; salida y llegada, despacio. */
   function ritmo() {
-    const p = autom; if (!p) return;
-    if (sim.nave.plan !== p || sim.t >= p.llegada) { autom = null; const c = sim.cuerpo(p.destino), P = c.tipo === 'estrella' ? 2 : 0.25; sim.setEscalaTiempo(P); nivel = masCerca(P); pintarTiempo(); return; }
-    const f = (sim.t - p.salida) / p.duracion, w = f < 0 ? Math.max((p.salida - sim.t) / 0.9, p.duracion / 60) : (p.duracion / 22) * (0.3 + 1.4 * Math.sin(Math.PI * clamp(f, 0, 1)) ** 2);
+    const p = autom; if (!p) return; const w = ritmoDeViaje(sim);
+    if (sim.nave.plan !== p || !w) { autom = null; const c = sim.cuerpo(p.destino), P = c.tipo === 'estrella' ? 2 : 0.25; sim.setEscalaTiempo(P); nivel = masCerca(P); pintarTiempo(); return; }
     sim.setEscalaTiempo(w); nivel = masCerca(w);
   }
   function pintarViaje() {
@@ -415,7 +429,7 @@ function enPantalla(contenedor, simInicial, opts) {
     if (seco) { camera.position.copy(puntoFoco(objetivo)).addScaledVector(dir, d); mandos.target.copy(objetivo); vuelo = null; }
     camera.near = Math.max(d * 0.002, 1e-5); camera.updateProjectionMatrix(); antes.copy(puntoFoco(objetivo));
   }
-  const nucleoVista = () => { const p = propuesta?.planes?.[propuesta.modo] ?? (sim.nave.estadoViaje !== 'aparcada' ? sim.nave.plan : null), a = nucleoDe(sim); if (!p || p.error) return a; const b = nucleoDe(sim, p.destino); return a === b ? a : sim.raiz; };
+  const nucleoVista = () => nucleoConRuta(sim, propuesta?.planes?.[propuesta.modo] ?? (sim.nave.estadoViaje !== 'aparcada' ? sim.nave.plan : null));
   function puntoFoco(out) { const p = foco ? holo.mapa.posicion(foco) : holo.mapa.posicion(nucleoVista()); return out.set(p[0], p[1], p[2]); }
   function moverCamara(dt) {
     puntoFoco(objetivo);
@@ -515,7 +529,7 @@ function enPantalla(contenedor, simInicial, opts) {
     etiquetas.forEach((e) => e.remove()); etiquetas.clear(); propuesta = null; autom = null; vista = null; cielo.hidden = true; el.classList.remove('mirando'); seleccion = null; foco = null; nivel = sim.escalaTiempo ? masCerca(Math.abs(sim.escalaTiempo)) : nivel; sentido = sim.escalaTiempo < 0 ? -1 : 1;
     holo = new Holograma(sim, { detalle: 'pantalla', calidad }); scene.add(holo.group); api.holo = holo; api.sim = sim;
     const n = nucleoDe(sim), R = holo.mapa.extensionDe(n.id) * 1.08; rejilla = holo.crearRejilla(R, 0.3); rejilla.scale.setScalar(R); holo.group.add(rejilla); rejilla.userData.id = n.id;
-    ponerCapas(); rutaActual(); cabecera(); pintarLista(); pintarFicha(); pintarTiempo();
+    ponerCapas(); rutaActual(); if (ritmoDeViaje(sim)) autom = sim.nave.plan; cabecera(); pintarLista(); pintarFicha(); pintarTiempo();
     for (const [ev, f] of [['colision', (d) => { aviso(`${sim.cuerpo(d.b).nombre} ha chocado con ${sim.cuerpo(d.a).nombre}`); cabecera(); pintarLista(); if (seleccion === d.b) seleccionar(null); if (foco === d.b) enfocar(d.a); }], ['llegada', (d) => { aviso(`Hemos llegado a ${sim.cuerpo(d.destino).nombre}`); rutaActual(); pintarLista(); if (seleccion) pintarFicha(); enfocar(d.destino); emitir('llegada', { id: d.destino }); }], ['limitado', () => { limitado = performance.now(); }], ['modo', pintarTiempo], ['soi', () => pintarLista()]]) bajasSim.push(sim.on(ev, f));
     camera.position.set(0.4, 0.62, 1).multiplyScalar(R * 3.4); mandos.target.set(0, 0, 0); holo.update(0, camera, alto); enfocar(null); if (vuelo) vuelo.t = -0.12;
     if (destino && sim.cuerpo(destino)) seleccionar(destino, true);
@@ -548,6 +562,8 @@ function enPantalla(contenedor, simInicial, opts) {
 
   const api = {
     el, scene, camera, renderer, composer, bloom, holo: null, sim, mandos,
+    /** Compila los shaders antes de enseñar nada (promesa). */
+    async preparar() { paso(0); try { await renderer.compileAsync?.(scene, camera); } catch (e) { console.warn('planetario', e); } },
     start() { if (enMarcha || !vivo) return; enMarcha = true; previo = performance.now(); renderer.setAnimationLoop(cuadro); },
     stop() { enMarcha = false; renderer.setAnimationLoop(null); },
     update: paso, cargar, seleccionar: (id) => seleccionar(id, true), enfocar, proponer, setCapas(c) { Object.assign(activas, c); for (const i of caja.querySelectorAll('input')) i.checked = activas[i.dataset.c]; ponerCapas(); }, verEclipse, setCalidad() {},
