@@ -6,18 +6,15 @@
 <title>Cartografía de lo imposible</title>
 <style>html, body { margin: 0; height: 100%; background: #07060d; }</style>
 <script type="importmap">
-{ "imports": {
-  "three": "../lib/three.module.js",
-  "three/addons/": "../lib/addons/"
-} }
+{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/addons/" } }
 </script>
 </head>
 <body>
-<!-- Galería de mundos exóticos. Sirve la carpeta (npx serve . / python -m http.server) y abre galeria.html.
-     Semilla en el hash: #semilla o #tipo--semilla (p. ej. #cristalino--k3x9q2). -->
+<!-- La galería con three desde lib/ y el visor a mano en window.visor, para dev/visor-test.cjs. -->
 <script type="module">
   import { crearVisor } from '../visor.js';
-  crearVisor(document.body, { hash: true });
+  const q = new URLSearchParams(location.search);
+  window.visor = crearVisor(document.body, { hash: true, adaptable: false, pasoMax: +(q.get('paso') || 0.5), calidad: q.get('calidad') || undefined, modo: q.get('modo') || undefined, alCerrar: () => { window.cerrado = true; } });
 </script>
 </body>
 </html>
