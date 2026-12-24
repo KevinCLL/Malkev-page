@@ -102,7 +102,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(nw,uMatP.x,uSem*0.7,c1,c2,h1,h2,d1,d2);
   float r=d1*uMatP.x*(6.0+7.0*h1.x)+h1.y*8.0+fbm(n*7.0+uSem,3)*0.5;
   float b=0.5+0.5*sin(r*2.6);b=mix(b,0.5+0.5*sin(r*6.1+1.0),0.35);
-  float fi=pow(0.5+0.5*sin(r*1.13+h1.z*6.0),9.0);
+  float fi=pow(max(0.5+0.5*sin(r*1.13+h1.z*6.0),0.0),9.0);
   col=mix(uMatA,uMatB,smoothstep(0.15,0.9,b));col=mix(col,uMatC,fi*0.75);
   float bd=bordeCelda(nw,c1,c2)*uMatP.x;col*=0.72+0.28*smoothstep(0.0,0.10,bd);
   col*=1.0+gr*0.12;m=0.75;
@@ -114,7 +114,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(n,17.0,uSem*0.9,c1,c2,h1,h2,d1,d2);
   float bu=d1*17.0;float rb=0.10+0.16*h1.x;
   float on=step(0.62,h1.y);
-  col=mix(col,uMatB*1.25,on*smoothstep(rb,rb*0.8,bu)*0.6);col*=1.0-0.45*on*exp(-pow((bu-rb)*26.0,2.0));
+  col=mix(col,uMatB*1.25,on*smoothstep(rb,rb*0.8,bu)*0.6);col*=1.0-0.45*on*exp(-cuad((bu-rb)*26.0));
   semillas(n,7.0,uSem*0.37,c1,c2,h1,h2,d1,d2);
   vec3 t1,t2;base2(c1,t1,t2);float an=h1.x*6.283;vec2 uv=vec2(dot(n-c1,t1),dot(n-c1,t2))*7.0;
   uv=vec2(uv.x*cos(an)-uv.y*sin(an),uv.x*sin(an)+uv.y*cos(an));
@@ -156,11 +156,11 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #elif PATRON==12
   // Mármol: vetas finas sobre blanco
   vec3 q=p+sn3(p*0.9)*0.9+sn3(p*2.7)*0.22;
-  float v=pow(1.0-abs(sn(q*1.1)),13.0),v2=pow(1.0-abs(sn(q*2.6+vec3(5.0))),17.0),v3=pow(1.0-abs(sn(q*6.0+vec3(1.0))),18.0);
+  float v=pow(max(1.0-abs(sn(q*1.1)),0.0),13.0),v2=pow(max(1.0-abs(sn(q*2.6+vec3(5.0))),0.0),17.0),v3=pow(max(1.0-abs(sn(q*6.0+vec3(1.0))),0.0),18.0);
   float nb=smoothstep(-0.3,0.5,fbm(q*0.8,5));
   col=mix(uMatA,uMatA*0.80,nb*0.7);
   col=mix(col,uMatB,sat(v*1.0*smoothstep(-0.25,0.3,g3+0.15)+v2*0.65*smoothstep(-0.2,0.2,sn(q*0.7+9.0))+v3*0.28));
-  float au=pow(1.0-abs(sn(q*0.8+vec3(17.0))),24.0)*smoothstep(0.0,0.3,g3);
+  float au=pow(max(1.0-abs(sn(q*0.8+vec3(17.0))),0.0),24.0)*smoothstep(0.0,0.3,g3);
   col=mix(col,uMatC,au*0.9);col*=1.0+gr*0.05;m=0.55;
 #else
   // Mercurio: metal líquido, casi sin rasgos

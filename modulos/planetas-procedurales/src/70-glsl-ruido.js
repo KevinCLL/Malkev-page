@@ -67,6 +67,10 @@ float planetHeight(vec3 n,vec3 so,float freq,float warp,int oct){
 }
 `;
 
+// Regla para todos los sombreadores del módulo: pow() con la base negativa, aunque sea por un redondeo de -0,0000001, da NaN en
+// Windows, y en un destino HDR el resplandor convierte ese píxel en un cuadrado negro. El navegador de pruebas no lo enseña.
+// Por eso las bases van con max(…,0.0) o clamp, los cosenos entre vectores unitarios se recortan a 1 y los cuadrados son cuad(x).
+
 // Ruido del horno: simplex con gradiente analítico (webgl-noise, MIT) y familia de ayudas ph_*
 const RUIDO_HORNO = /* glsl */`
 vec3 m289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -185,7 +189,7 @@ float ridged(vec3 p,int oct,float afil,out vec3 g){
     if(i>=oct)break;
     float v=snG(p,gd);
     float r=1.0-abs(v);
-    r=pow(r,afil)*w;
+    r=pow(max(r,0.0),afil)*w;
     if(i<2)g+=-sign(v)*gd*a*w*f;
     w=clamp(r*1.9,0.0,1.0);
     s+=r*a;nr+=a;p=p*2.07+vec3(3.1,1.7,5.3);a*=0.5;f*=2.07;
@@ -193,6 +197,7 @@ float ridged(vec3 p,int oct,float afil,out vec3 g){
   return s/nr;
 }
 float sat(float x){return clamp(x,0.0,1.0);}
+float cuad(float x){return x*x;}
 float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
 void base2(vec3 n,out vec3 t1,out vec3 t2){vec3 up=abs(n.y)>0.99?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0);t1=normalize(cross(up,n));t2=cross(n,t1);}
 vec3 rotY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}

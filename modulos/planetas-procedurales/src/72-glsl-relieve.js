@@ -211,7 +211,7 @@ float altura(vec3 n){
     }
     float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
     float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
-    float ce=exp(-pow(d1*F/(uCan.z*3.2),2.0));
+    float ce=exp(-cuad(d1*F/(uCan.z*3.2)));
     float a2=a1*0.55*(0.3+0.7*ce);
     float c2=smoothstep(1.0,0.3,d2/max(a2,TEXEL*2.0))*smoothstep(0.3,2.0,a2/TEXEL)*ce*mk;
     h-=uCan.x*max(c1,c2*0.6);
@@ -219,7 +219,7 @@ float altura(vec3 n){
       vec3 e=uCanE.xyz,c=uCanG.xyz;
       float an=atan(dot(n,cross(e,c)),dot(n,c));
       float lt=dot(n,e)+R[R_CAN5].x*0.05+R[R_CAN6].x*0.035;
-      float an2=uCanE.w*sqrt(sat(1.0-pow(an/uCanG.w,2.0)));
+      float an2=uCanE.w*sqrt(sat(1.0-cuad(an/uCanG.w)));
       float u=abs(lt)/max(an2,1e-4);
       h-=uCan.x*1.6*smoothstep(1.0,0.72,u)*step(0.0001,an2)*(1.0-0.35*smoothstep(0.25,0.05,u));
     }
@@ -239,7 +239,7 @@ float altura(vec3 n){
     vt=vt-n*dot(vt,n);
     float mk=smoothstep(1.0-uDun.z,1.25-uDun.z,R[R_DUN2].x*0.5+0.5)*smoothstep(0.55,-0.05,h);
     vec4 d=franjas(n*uDun.y+uSem,vt);
-    float cre=d.x*0.5+0.5;
+    float cre=max(d.x*0.5+0.5,0.0);
     h+=uDun.x*mk*(pow(cre,1.5)*1.3-0.4);
   }
 #endif
@@ -343,7 +343,7 @@ float altura(vec3 n){
     for(int i=uCero;i<4;i++){
       vec3 c=normalize(ph_hash33(vec3(float(i)*7.3+1.0,uSem.z,uSem.x))-0.5);
       float A=mix(0.28,0.62,ph_hash11(float(i)*3.7+uSem.y));float d=length(mi-c)/A;
-      fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-pow((d-1.0)*4.0,2.0));
+      fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-cuad((d-1.0)*4.0));
     }
     h=fo+h*uIrreg.z;
   }

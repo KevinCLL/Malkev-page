@@ -11,7 +11,7 @@ float bandaDe(vec3 n){
   if(uHexa.y>0.0&&y>0.0){
     float co=1.5708-la;float an=atan(n.z,n.x)+uHexa.z;
     float se=mod(an,1.0471976)-0.5235988;
-    la+=(uHexa.x-uHexa.x*0.955/cos(se))*exp(-pow((co-uHexa.x)/0.10,2.0))*uHexa.y;
+    la+=(uHexa.x-uHexa.x*0.955/cos(se))*exp(-cuad((co-uHexa.x)/0.10))*uHexa.y;
   }
   float b=la/3.14159*uBan.x;
   return b+uBan.y*(0.55*sin(la*3.7+uBan.w)+0.35*sin(la*7.9+uBan.w*2.3)+0.18*sin(la*15.0+uBan.w*0.7));
@@ -48,7 +48,7 @@ vec3 vel(vec3 n){
     float dl=dv.y/R;float d2=(dot(dv,dv)-dv.y*dv.y*0.0)/(R*R);
     float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
     v*=mix(1.0,smoothstep(0.6,1.5,d),1.0);
-    v+=cross(k.xyz,n)*(k.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-pow(d-0.72,2.0)*6.0)*0.16/max(R,0.05)*R;
+    v+=cross(k.xyz,n)*(k.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-cuad(d-0.72)*6.0)*0.16/max(R,0.05)*R;
     // estela turbulenta a sotavento
     float lo=dot(dv,cross(vec3(0.0,1.0,0.0),k.xyz))*(k.w>0.0?1.0:-1.0);
     e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
@@ -106,8 +106,8 @@ vec4 pinta(vec3 n){
       float es=sin(an*2.0-log(d+0.08)*7.0*sign(k.w)+fi2*1.5);
       float nu=smoothstep(1.0,0.72,d+fi*0.10);
       vec3 vc=uVortC[i].rgb*(0.86+0.16*es*smoothstep(0.05,0.4,d)+0.2*fi);
-      vc*=1.0-0.28*exp(-pow((d-0.62)*7.0,2.0));vc=mix(vc,uVortC[i].rgb*1.12,smoothstep(0.35,0.0,d)*0.5);
-      c=mix(c,mix(cm,uGas[4],0.75),exp(-pow((d-1.10)*5.5,2.0))*0.55);
+      vc*=1.0-0.28*exp(-cuad((d-0.62)*7.0));vc=mix(vc,uVortC[i].rgb*1.12,smoothstep(0.35,0.0,d)*0.5);
+      c=mix(c,mix(cm,uGas[4],0.75),exp(-cuad((d-1.10)*5.5))*0.55);
       c=mix(c,vc,nu);al=mix(al,0.75,nu);torm*=1.0-nu;
     }
   }
@@ -197,7 +197,7 @@ void main(){
   // copos: cúmulos sueltos que muerden los bordes
   float cop=1.0-abs(Z[3].x)*2.2;
   float fina=Z[4].x*0.5+Z[5].x*0.3;
-  float cov=uNub.x+uNub2.x*(0.17*exp(-pow(n.y*6.5,2.0))-0.22*exp(-pow((la-0.42)*5.5,2.0))+0.16*exp(-pow((la-0.73)*5.0,2.0)));
+  float cov=uNub.x+uNub2.x*(0.17*exp(-cuad(n.y*6.5))-0.22*exp(-cuad((la-0.42)*5.5))+0.16*exp(-cuad((la-0.73)*5.0)));
   float th=0.62-cov*1.05;
   float x=c*0.84+gr*0.40+(cop-0.62)*0.12+fina*0.034;
   float de=smoothstep(th,th+uNub.w,x);
@@ -224,7 +224,7 @@ void main(){
       float ar=smoothstep(0.30,0.85,br*0.72+br2*0.30+gr*0.45)*smoothstep(1.55,0.55,d);
       float cu=max(den,ar*0.95);
       float ojo=smoothstep(0.045,0.085,d);
-      float mu=exp(-pow((d-0.12)*13.0,2.0))*0.25;
+      float mu=exp(-cuad((d-0.12)*13.0))*0.25;
       float k2=smoothstep(2.1,0.9,d);
       de=mix(de,clamp(max(de*0.35*smoothstep(0.7,1.6,d),cu)+mu,0.0,1.0),k2)*mix(0.12,1.0,ojo);
       ci=max(ci*(1.0-k2),smoothstep(1.9,0.7,d)*smoothstep(0.25,0.8,br+gr*0.4)*0.55*ojo);

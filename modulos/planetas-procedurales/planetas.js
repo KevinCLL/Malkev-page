@@ -2212,6 +2212,10 @@ float planetHeight(vec3 n,vec3 so,float freq,float warp,int oct){
 }
 `;
 
+// Regla para todos los sombreadores del módulo: pow() con la base negativa, aunque sea por un redondeo de -0,0000001, da NaN en
+// Windows, y en un destino HDR el resplandor convierte ese píxel en un cuadrado negro. El navegador de pruebas no lo enseña.
+// Por eso las bases van con max(…,0.0) o clamp, los cosenos entre vectores unitarios se recortan a 1 y los cuadrados son cuad(x).
+
 // Ruido del horno: simplex con gradiente analítico (webgl-noise, MIT) y familia de ayudas ph_*
 const RUIDO_HORNO = /* glsl */`
 vec3 m289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -2330,7 +2334,7 @@ float ridged(vec3 p,int oct,float afil,out vec3 g){
     if(i>=oct)break;
     float v=snG(p,gd);
     float r=1.0-abs(v);
-    r=pow(r,afil)*w;
+    r=pow(max(r,0.0),afil)*w;
     if(i<2)g+=-sign(v)*gd*a*w*f;
     w=clamp(r*1.9,0.0,1.0);
     s+=r*a;nr+=a;p=p*2.07+vec3(3.1,1.7,5.3);a*=0.5;f*=2.07;
@@ -2338,6 +2342,7 @@ float ridged(vec3 p,int oct,float afil,out vec3 g){
   return s/nr;
 }
 float sat(float x){return clamp(x,0.0,1.0);}
+float cuad(float x){return x*x;}
 float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
 void base2(vec3 n,out vec3 t1,out vec3 t2){vec3 up=abs(n.y)>0.99?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0);t1=normalize(cross(up,n));t2=cross(n,t1);}
 vec3 rotY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
@@ -2573,7 +2578,7 @@ float altura(vec3 n){
     }
     float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
     float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
-    float ce=exp(-pow(d1*F/(uCan.z*3.2),2.0));
+    float ce=exp(-cuad(d1*F/(uCan.z*3.2)));
     float a2=a1*0.55*(0.3+0.7*ce);
     float c2=smoothstep(1.0,0.3,d2/max(a2,TEXEL*2.0))*smoothstep(0.3,2.0,a2/TEXEL)*ce*mk;
     h-=uCan.x*max(c1,c2*0.6);
@@ -2581,7 +2586,7 @@ float altura(vec3 n){
       vec3 e=uCanE.xyz,c=uCanG.xyz;
       float an=atan(dot(n,cross(e,c)),dot(n,c));
       float lt=dot(n,e)+R[R_CAN5].x*0.05+R[R_CAN6].x*0.035;
-      float an2=uCanE.w*sqrt(sat(1.0-pow(an/uCanG.w,2.0)));
+      float an2=uCanE.w*sqrt(sat(1.0-cuad(an/uCanG.w)));
       float u=abs(lt)/max(an2,1e-4);
       h-=uCan.x*1.6*smoothstep(1.0,0.72,u)*step(0.0001,an2)*(1.0-0.35*smoothstep(0.25,0.05,u));
     }
@@ -2601,7 +2606,7 @@ float altura(vec3 n){
     vt=vt-n*dot(vt,n);
     float mk=smoothstep(1.0-uDun.z,1.25-uDun.z,R[R_DUN2].x*0.5+0.5)*smoothstep(0.55,-0.05,h);
     vec4 d=franjas(n*uDun.y+uSem,vt);
-    float cre=d.x*0.5+0.5;
+    float cre=max(d.x*0.5+0.5,0.0);
     h+=uDun.x*mk*(pow(cre,1.5)*1.3-0.4);
   }
 #endif
@@ -2705,7 +2710,7 @@ float altura(vec3 n){
     for(int i=uCero;i<4;i++){
       vec3 c=normalize(ph_hash33(vec3(float(i)*7.3+1.0,uSem.z,uSem.x))-0.5);
       float A=mix(0.28,0.62,ph_hash11(float(i)*3.7+uSem.y));float d=length(mi-c)/A;
-      fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-pow((d-1.0)*4.0,2.0));
+      fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-cuad((d-1.0)*4.0));
     }
     h=fo+h*uIrreg.z;
   }
@@ -2874,8 +2879,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #ifdef ALFA_LAVA
   {
     float baja=smoothstep(0.62,0.12,alt);
-    float r1=pow(1.0-abs(Z[R_LAVA3].x),11.0);
-    float r2=pow(1.0-abs(Z[R_LAVA4].x),15.0);
+    float r1=pow(max(1.0-abs(Z[R_LAVA3].x),0.0),11.0);
+    float r2=pow(max(1.0-abs(Z[R_LAVA4].x),0.0),15.0);
     float rio=sat(r1*1.3+r2*0.8)*smoothstep(0.75,0.25,alt)*uLava.y;
     float lago=smoothstep(uLava.x,uLava.x-0.035,alt);
     vec3 c1,c2,h1,h2;float d1,d2;
@@ -2894,7 +2899,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
       if(d<1.6){
         vec3 t1,t2;base2(v.xyz,t1,t2);float an=atan(dot(dv,t2),dot(dv,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
         float cal=smoothstep(0.16,0.10,d);
-        float col2=pow(1.0-abs(sn(ci*2.6+v.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35)),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
+        float col2=pow(max(1.0-abs(sn(ci*2.6+v.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35)),0.0),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
         em=max(em,max(cal*(0.55+0.45*fuego),col2*0.9));
       }
     }
@@ -2938,7 +2943,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   te+=-al*sqrt(al)*uClima.z*0.92+g3*0.10+gr*0.05;
   // Humedad: selvas en el ecuador, cinturón seco subtropical, costas húmedas, sombra de lluvia
   float hu=Z[3].x*0.75+0.5+uClima.w;
-  hu+=0.22*exp(-pow(n.y*5.5,2.0))-0.26*exp(-pow((lat-0.42)*6.5,2.0))+0.12*exp(-pow((lat-0.78)*6.0,2.0));
+  hu+=0.22*exp(-cuad(n.y*5.5))-0.26*exp(-cuad((lat-0.42)*6.5))+0.12*exp(-cuad((lat-0.78)*6.0));
   float cos_=smoothstep(0.16,0.0,h-uNiv.w);
   hu+=cos_*0.12-al*0.18+gr*0.12+cav*0.6;
   m=0.02;
@@ -2949,7 +2954,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     col=mix(col,uBio[6]*0.8,exp(-pr*90.0)*0.55*(1.0-uAguaP.z));
     if(plancton){
       float pl=Z[4].x;
-      float fi=pow(1.0-abs(Z[5].x),3.0)*0.8;
+      float fi=pow(max(1.0-abs(Z[5].x),0.0),3.0)*0.8;
       col=mix(col,uAgua[2],smoothstep(0.05,0.5,pl+fi*0.22)*uAguaP.x*smoothstep(0.02,0.3,te));
     }
     col*=1.0+gr*0.08;
@@ -3116,7 +3121,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(nw,uMatP.x,uSem*0.7,c1,c2,h1,h2,d1,d2);
   float r=d1*uMatP.x*(6.0+7.0*h1.x)+h1.y*8.0+fbm(n*7.0+uSem,3)*0.5;
   float b=0.5+0.5*sin(r*2.6);b=mix(b,0.5+0.5*sin(r*6.1+1.0),0.35);
-  float fi=pow(0.5+0.5*sin(r*1.13+h1.z*6.0),9.0);
+  float fi=pow(max(0.5+0.5*sin(r*1.13+h1.z*6.0),0.0),9.0);
   col=mix(uMatA,uMatB,smoothstep(0.15,0.9,b));col=mix(col,uMatC,fi*0.75);
   float bd=bordeCelda(nw,c1,c2)*uMatP.x;col*=0.72+0.28*smoothstep(0.0,0.10,bd);
   col*=1.0+gr*0.12;m=0.75;
@@ -3128,7 +3133,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(n,17.0,uSem*0.9,c1,c2,h1,h2,d1,d2);
   float bu=d1*17.0;float rb=0.10+0.16*h1.x;
   float on=step(0.62,h1.y);
-  col=mix(col,uMatB*1.25,on*smoothstep(rb,rb*0.8,bu)*0.6);col*=1.0-0.45*on*exp(-pow((bu-rb)*26.0,2.0));
+  col=mix(col,uMatB*1.25,on*smoothstep(rb,rb*0.8,bu)*0.6);col*=1.0-0.45*on*exp(-cuad((bu-rb)*26.0));
   semillas(n,7.0,uSem*0.37,c1,c2,h1,h2,d1,d2);
   vec3 t1,t2;base2(c1,t1,t2);float an=h1.x*6.283;vec2 uv=vec2(dot(n-c1,t1),dot(n-c1,t2))*7.0;
   uv=vec2(uv.x*cos(an)-uv.y*sin(an),uv.x*sin(an)+uv.y*cos(an));
@@ -3170,11 +3175,11 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #elif PATRON==12
   // Mármol: vetas finas sobre blanco
   vec3 q=p+sn3(p*0.9)*0.9+sn3(p*2.7)*0.22;
-  float v=pow(1.0-abs(sn(q*1.1)),13.0),v2=pow(1.0-abs(sn(q*2.6+vec3(5.0))),17.0),v3=pow(1.0-abs(sn(q*6.0+vec3(1.0))),18.0);
+  float v=pow(max(1.0-abs(sn(q*1.1)),0.0),13.0),v2=pow(max(1.0-abs(sn(q*2.6+vec3(5.0))),0.0),17.0),v3=pow(max(1.0-abs(sn(q*6.0+vec3(1.0))),0.0),18.0);
   float nb=smoothstep(-0.3,0.5,fbm(q*0.8,5));
   col=mix(uMatA,uMatA*0.80,nb*0.7);
   col=mix(col,uMatB,sat(v*1.0*smoothstep(-0.25,0.3,g3+0.15)+v2*0.65*smoothstep(-0.2,0.2,sn(q*0.7+9.0))+v3*0.28));
-  float au=pow(1.0-abs(sn(q*0.8+vec3(17.0))),24.0)*smoothstep(0.0,0.3,g3);
+  float au=pow(max(1.0-abs(sn(q*0.8+vec3(17.0))),0.0),24.0)*smoothstep(0.0,0.3,g3);
   col=mix(col,uMatC,au*0.9);col*=1.0+gr*0.05;m=0.55;
 #else
   // Mercurio: metal líquido, casi sin rasgos
@@ -3275,7 +3280,7 @@ float bandaDe(vec3 n){
   if(uHexa.y>0.0&&y>0.0){
     float co=1.5708-la;float an=atan(n.z,n.x)+uHexa.z;
     float se=mod(an,1.0471976)-0.5235988;
-    la+=(uHexa.x-uHexa.x*0.955/cos(se))*exp(-pow((co-uHexa.x)/0.10,2.0))*uHexa.y;
+    la+=(uHexa.x-uHexa.x*0.955/cos(se))*exp(-cuad((co-uHexa.x)/0.10))*uHexa.y;
   }
   float b=la/3.14159*uBan.x;
   return b+uBan.y*(0.55*sin(la*3.7+uBan.w)+0.35*sin(la*7.9+uBan.w*2.3)+0.18*sin(la*15.0+uBan.w*0.7));
@@ -3312,7 +3317,7 @@ vec3 vel(vec3 n){
     float dl=dv.y/R;float d2=(dot(dv,dv)-dv.y*dv.y*0.0)/(R*R);
     float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
     v*=mix(1.0,smoothstep(0.6,1.5,d),1.0);
-    v+=cross(k.xyz,n)*(k.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-pow(d-0.72,2.0)*6.0)*0.16/max(R,0.05)*R;
+    v+=cross(k.xyz,n)*(k.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-cuad(d-0.72)*6.0)*0.16/max(R,0.05)*R;
     // estela turbulenta a sotavento
     float lo=dot(dv,cross(vec3(0.0,1.0,0.0),k.xyz))*(k.w>0.0?1.0:-1.0);
     e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
@@ -3370,8 +3375,8 @@ vec4 pinta(vec3 n){
       float es=sin(an*2.0-log(d+0.08)*7.0*sign(k.w)+fi2*1.5);
       float nu=smoothstep(1.0,0.72,d+fi*0.10);
       vec3 vc=uVortC[i].rgb*(0.86+0.16*es*smoothstep(0.05,0.4,d)+0.2*fi);
-      vc*=1.0-0.28*exp(-pow((d-0.62)*7.0,2.0));vc=mix(vc,uVortC[i].rgb*1.12,smoothstep(0.35,0.0,d)*0.5);
-      c=mix(c,mix(cm,uGas[4],0.75),exp(-pow((d-1.10)*5.5,2.0))*0.55);
+      vc*=1.0-0.28*exp(-cuad((d-0.62)*7.0));vc=mix(vc,uVortC[i].rgb*1.12,smoothstep(0.35,0.0,d)*0.5);
+      c=mix(c,mix(cm,uGas[4],0.75),exp(-cuad((d-1.10)*5.5))*0.55);
       c=mix(c,vc,nu);al=mix(al,0.75,nu);torm*=1.0-nu;
     }
   }
@@ -3461,7 +3466,7 @@ void main(){
   // copos: cúmulos sueltos que muerden los bordes
   float cop=1.0-abs(Z[3].x)*2.2;
   float fina=Z[4].x*0.5+Z[5].x*0.3;
-  float cov=uNub.x+uNub2.x*(0.17*exp(-pow(n.y*6.5,2.0))-0.22*exp(-pow((la-0.42)*5.5,2.0))+0.16*exp(-pow((la-0.73)*5.0,2.0)));
+  float cov=uNub.x+uNub2.x*(0.17*exp(-cuad(n.y*6.5))-0.22*exp(-cuad((la-0.42)*5.5))+0.16*exp(-cuad((la-0.73)*5.0)));
   float th=0.62-cov*1.05;
   float x=c*0.84+gr*0.40+(cop-0.62)*0.12+fina*0.034;
   float de=smoothstep(th,th+uNub.w,x);
@@ -3488,7 +3493,7 @@ void main(){
       float ar=smoothstep(0.30,0.85,br*0.72+br2*0.30+gr*0.45)*smoothstep(1.55,0.55,d);
       float cu=max(den,ar*0.95);
       float ojo=smoothstep(0.045,0.085,d);
-      float mu=exp(-pow((d-0.12)*13.0,2.0))*0.25;
+      float mu=exp(-cuad((d-0.12)*13.0))*0.25;
       float k2=smoothstep(2.1,0.9,d);
       de=mix(de,clamp(max(de*0.35*smoothstep(0.7,1.6,d),cu)+mu,0.0,1.0),k2)*mix(0.12,1.0,ojo);
       ci=max(ci*(1.0-k2),smoothstep(1.9,0.7,d)*smoothstep(0.25,0.8,br+gr*0.4)*0.55*ojo);
@@ -3887,6 +3892,7 @@ varying vec3 vObj;varying vec3 vW;varying vec3 vCam;varying vec3 vLuz;
 // Luz del sol tras cruzar el aire: neutra a mediodía, teñida al salir y al ponerse
 #define OCASO(hz) exp(-uOcaso*uAire.x*(1.0/(max(hz,0.0)+0.06)-0.943))
 float sat(float x){return clamp(x,0.0,1.0);}
+float cuad(float x){return x*x;}
 float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
 vec3 giraY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
 float azar(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -3977,7 +3983,7 @@ vec3 arco(float t){return 0.5+0.5*cos(6.28318*(t+vec3(0.0,0.33,0.67)));}
 // Entorno inventado para que los metales y vidrios tengan algo que reflejar
 vec3 entorno(vec3 d){
   vec3 w=normalize(mat3(modelMatrix)*d);
-  float b=exp(-pow(dot(w,normalize(vec3(0.35,0.86,-0.36)))*2.4,2.0));
+  float b=exp(-cuad(dot(w,normalize(vec3(0.35,0.86,-0.36)))*2.4));
   float c=0.5+0.5*sin(w.x*5.0+sin(w.y*7.0)*1.3)*sin(w.z*4.0+w.y*3.0);
   return vec3(0.008,0.007,0.016)+vec3(0.20,0.155,0.29)*b*(0.30+0.95*c)+vec3(0.03,0.045,0.075)*smoothstep(0.0,1.0,w.y);
 }
@@ -4016,7 +4022,7 @@ void main(){
   }
 #endif
   vec3 N=normalize(n-g*am);
-  float nl=max(dot(N,L),0.0),nv=max(dot(N,V),0.03);
+  float nl=max(dot(N,L),0.0),nv=clamp(dot(N,V),0.03,1.0);
   // Luz: extinción rasante y penumbra
   vec3 sol=uLightColor*OCASO(hz);
   float dia=smoothstep(-0.015-uAire.y,0.04+uAire.y,hz);
@@ -4044,7 +4050,7 @@ void main(){
   float luz=nl*dia*so;
   vec3 amb=uCielo*(uAire.z*smoothstep(-0.25,0.5,hz)*so)+vec3(0.0045,0.0045,0.0075);
   vec3 lit=alb*(sol*luz*1.12+amb);
-  vec3 H=normalize(L+V);float nh=max(dot(N,H),0.0),vh=max(dot(V,H),0.0);
+  vec3 H=normalize(L+V);float nh=sat(dot(N,H)),vh=sat(dot(V,H));
   float noche=1.0-smoothstep(-0.14,0.10,hz);
 #ifdef MINERAL
   {
@@ -4062,7 +4068,7 @@ void main(){
     if(uMetal2.x>0.0){
       // Translúcido: la luz entra, rebota y sale teñida por el borde
       float en2=sat((hz+0.55)/1.55);
-      float bo=pow(1.0-max(dot(n,V),0.0),2.5);
+      float bo=pow(1.0-sat(dot(n,V)),2.5);
       float tr=pow(max(dot(-V,L),0.0),3.0);
       lit+=alb*uLightColor*uMetal2.x*so*(en2*en2*0.55*mix(vec3(1.0),alb*1.6,0.6)+bo*(0.35*en2+1.6*tr));
     }
@@ -4145,7 +4151,7 @@ void main(){
   vec3 n=normalize(vObj),L=normalize(vLuz),V=normalize(vCam-n);
   vec4 C=capa(n);
   vec3 alb=mix(uColMedio,C.rgb*C.rgb,uListo);
-  float hz=dot(n,L),nv=max(dot(n,V),0.0);
+  float hz=dot(n,L),nv=sat(dot(n,V));
   vec3 Lt=L-n*hz;
   // las nubes abultan poco y a lo grande: con el detalle fino el gas parecía de yeso
   float a1=textureCube(uColor,n,2.6).a,a2=textureCube(uColor,normalize(n+Lt*0.012)).a,a3=textureCube(uColor,normalize(n+Lt*0.045),2.6).a;
@@ -4184,7 +4190,7 @@ uniform vec4 uCompa;uniform vec3 uCompaCol;
 uniform mat4 modelMatrix;
 vec4 lee(vec3 n){
 #ifdef VIENTO
-  float a=uNubP.z*(1.0-2.4*exp(-n.y*n.y*9.0)+0.9*exp(-pow((abs(n.y)-0.62)*5.0,2.0)));
+  float a=uNubP.z*(1.0-2.4*exp(-n.y*n.y*9.0)+0.9*exp(-cuad((abs(n.y)-0.62)*5.0)));
   float T=uTime*0.021,p0=fract(T),p1=fract(T+0.5);
   return mix(textureCube(uNubes,giraY(n,a*(p1-0.5))),textureCube(uNubes,giraY(n,a*(p0-0.5))),1.0-abs(2.0*p0-1.0));
 #else
@@ -4194,7 +4200,7 @@ vec4 lee(vec3 n){
 void main(){
   vec3 n=normalize(vObj),L=normalize(vLuz),V=normalize(vCam-n);
   vec4 A=lee(n)*uListo;
-  float hz=dot(n,L),nv=max(dot(n,V),0.0);
+  float hz=dot(n,L),nv=sat(dot(n,V));
   vec3 Lt=L-n*hz;
   float d1=textureCube(uNubes,normalize(n+Lt*0.007)).r,d2=textureCube(uNubes,normalize(n+Lt*0.020)).r,d3=textureCube(uNubes,normalize(n+Lt*0.045)).r;
   float ab=(d1*0.45+d2*0.33+d3*0.22)*uListo-A.r;
@@ -4394,7 +4400,7 @@ void main(){
     w+=pl*(0.22*sin(7.0*a2+se*5.0+t*0.07)+0.15*sin(13.0*a2-se*2.0-t*0.11)+0.08*sin(23.0*a2+se+t*0.16));
     float x=z0-w*uAur.y;
     // ancho aparente: nunca más fino que el paso ni que el píxel, así no hay grano ni líneas sueltas
-    float la=dt*sqrt(max(0.0,1.0-pow(dot(rd,d),2.0)))*0.62;float e2=la*la+px*px;
+    float cv=dot(rd,d),la=dt*sqrt(max(1.0-cv*cv,0.0))*0.62;float e2=la*la+px*px;
     float P=0.0;
     for(int k=0;k<3;k++){
       float fk=float(k);
@@ -4451,9 +4457,9 @@ void main(){
   float x=vQ.x,y=clamp(vQ.y,0.0,1.0),i;float t=uTime*0.35+vP.z*9.0;
   if(vP.y<0.5){
     // Géiser: chorro estrecho que se abre y se deshace
-    float w=0.05+0.62*pow(y,1.35);
+    float w=0.05+0.62*pow(y,1.35),q=x/w;
     float n=vn(vec3(x*7.0/w*0.3,y*6.0-t*2.2,vP.x*50.0))*0.6+vn(vec3(x*20.0,y*15.0-t*4.0,vP.x*31.0))*0.4;
-    i=exp(-pow(x/w,2.0)*2.4)*pow(1.0-y,1.5)*smoothstep(0.0,0.03,y)*(0.45+1.0*n);
+    i=exp(-q*q*2.4)*pow(1.0-y,1.5)*smoothstep(0.0,0.03,y)*(0.45+1.0*n);
   }else if(vP.y<1.5){
     // Paraguas: una cáscara fina de polvo. Brilla donde se mira de canto y se deshace antes de tocar el suelo
     float f=abs(dot(normalize(vNp),normalize(vVp)));vec2 c=vec2(cos(x),sin(x));
@@ -4461,8 +4467,8 @@ void main(){
     i=0.17*smoothstep(0.0,0.42,f)/(f+0.22)*(0.35+1.25*n)*smoothstep(1.0,0.50,y)*(0.45+0.55*smoothstep(0.0,0.45,y));
   }else{
     // Columna: el chorro que alimenta el paraguas
-    float w=0.10+0.20*y,n=vn(vec3(x*9.0,y*7.0-t*3.0,vP.x*50.0));
-    i=0.55*exp(-pow(x/w,2.0)*2.0)*smoothstep(0.0,0.10,y)*smoothstep(1.0,0.45,y)*(0.5+0.9*n);
+    float w=0.10+0.20*y,q=x/w,n=vn(vec3(x*9.0,y*7.0-t*3.0,vP.x*50.0));
+    i=0.55*exp(-q*q*2.0)*smoothstep(0.0,0.10,y)*smoothstep(1.0,0.45,y)*(0.5+0.9*n);
   }
   i*=vC*uInt*(vL*(0.55+3.0*vFw)+0.015);
   gl_FragColor=vec4(linearToOutputTexel(vec4(min(uCol*uLightColor*i,vec3(1.0)),1.0)).rgb,1.0);
@@ -4506,7 +4512,7 @@ void main(){
   float n=vn(q*vec3(1.0,1.0,1.6)+uTime*0.012)*0.5+vn(q*2.7)*0.27+vn(q*6.1)*0.15+vn(q*13.0)*0.08;
   float bor=1.0-abs(x);
   float a=smoothstep(0.30,0.62,n+0.60*bor-0.32)*smoothstep(0.0,0.30,bor);
-  a*=mix(1.0,0.35,pow(1.0-max(f,0.0),3.0));
+  a*=mix(1.0,0.35,pow(1.0-clamp(f,0.0,1.0),3.0));
   float nl=dot(N,normalize(uLightDir));
   float li=smoothstep(-0.12,0.35,nl)*(0.30+0.70*max(nl,0.0));
   vec3 oc=mix(vec3(1.0,0.52,0.30),vec3(1.0),smoothstep(0.0,0.40,nl));
@@ -4543,7 +4549,7 @@ const TRAFICO_FRAG = /* glsl */`
 uniform vec3 uColA;uniform vec3 uColB;varying float vT;varying float vB;
 void main(){
   float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-  gl_FragColor=vec4(mix(uColA,uColB,vT)*pow(1.0-r,1.4)*vB,1.0);
+  gl_FragColor=vec4(mix(uColA,uColB,vT)*pow(max(1.0-r,0.0),1.4)*vB,1.0);
 }`;
 
 /* ================================================================== */

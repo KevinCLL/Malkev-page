@@ -443,6 +443,8 @@ function describir(meta, nivel, estado) {
 
 // `uCero` no lo pone nadie desde JS: vale siempre 0. Direct3D (Chrome y Edge en Windows) despliega los bucles de vueltas
 // conocidas y copia cada función en cada llamada; si el bucle empieza en un uniform, no puede, y compila mucho antes.
+// Ojo también con pow(): en Windows, con la base negativa, aunque sea por un redondeo de -0,0000001, da NaN, y el resplandor
+// convierte ese píxel en un cuadrado negro. Las bases van siempre con max(…,0.0).
 const NOISE_GLSL = /* glsl */`
 uniform int uCero;
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -705,7 +707,7 @@ void main(){
     vec3 glass=vec3(0.35,0.85,0.8)*(0.35+lit);
     acc=vec4(glass*crater*0.75,crater*0.75)+acc*(1.0-crater*0.75);
     float hc=hash13(floor(n*70.0));
-    float ember=clamp(cityM,0.0,1.0)*step(0.9,hc)*(0.4+0.6*sin(uTime*1.7+hc*40.0));
+    float ember=clamp(cityM,0.0,1.0)*step(0.9,hc)*max(0.4+0.6*sin(uTime*1.7+hc*40.0),0.0);   // apagadas, no en negativo: una luz negativa mancha el HDR
     lights+=vec3(1.0,0.35,0.12)*ember*uRuin*0.9+vec3(0.3,0.9,0.85)*crater*0.08;
   }
   float haze=uHaze*(0.12+0.3*dens+0.15*smoothstep(0.3,0.9,dn))*day;
@@ -726,7 +728,7 @@ varying vec3 vNormalV;varying vec3 vViewPos;
 void main(){
   vec3 N=normalize(vNormalV);vec3 V=normalize(-vViewPos);
   vec3 L=normalize((viewMatrix*vec4(uLightW,0.0)).xyz);
-  float rim=pow(1.0-abs(dot(N,V)),2.5);
+  float rim=pow(max(1.0-abs(dot(N,V)),0.0),2.5);   // el max no sobra: ver NOISE_GLSL
   float sun=smoothstep(-0.3,0.6,dot(N,L));
   gl_FragColor=vec4(uColor*rim*sun*uStrength,1.0);
   #include <colorspace_fragment>
@@ -945,7 +947,7 @@ varying float vRnd;varying float vU;
 void main(){
   if(vRnd>uBuild)discard;
   if(uDead>0.5&&fract(vRnd*91.7)<0.45)discard;
-  float p=uPulse>0.0?(0.35+0.65*pow(0.5+0.5*sin(vU*30.0-uTime*uPulse),6.0)):1.0;
+  float p=uPulse>0.0?(0.35+0.65*pow(max(0.5+0.5*sin(vU*30.0-uTime*uPulse),0.0),6.0)):1.0;
   vec3 c=uCol*uOpacity*p*(uDead>0.5?0.08:1.0);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
@@ -957,7 +959,7 @@ const PORTAL_FRAG = /* glsl */`
 uniform float uTime,uOn;uniform vec3 uColA,uColB;varying vec2 vUv;
 void main(){
   vec2 c=vUv-0.5;float r=length(c)*2.0;if(r>1.0)discard;
-  float a=atan(c.y,c.x);
+  float a=r>0.0?atan(c.y,c.x):0.0;   // en el centro justo, atan(0,0) no es un número en Windows
   float sw=sin(a*5.0+r*14.0-uTime*2.2)*0.5+0.5;
   float sw2=sin(a*3.0-r*9.0+uTime*1.3)*0.5+0.5;
   vec3 col=mix(uColA,uColB,sw*0.7+sw2*0.3);
@@ -1581,7 +1583,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
       const mat = track(new THREE.ShaderMaterial({
         vertexShader: PORTAL_VERT,
         fragmentShader: /* glsl */`uniform vec3 uCol;uniform float uTime,uOn;varying vec2 vUv;
-          void main(){float f=pow(1.0-vUv.y,2.2)*(0.55+0.45*sin(vUv.y*40.0-uTime*6.0));
+          void main(){float f=pow(max(1.0-vUv.y,0.0),2.2)*(0.55+0.45*sin(vUv.y*40.0-uTime*6.0));
           gl_FragColor=vec4(uCol*f*uOn*0.55,1.0);
           #include <colorspace_fragment>
           }`,

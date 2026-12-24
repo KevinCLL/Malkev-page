@@ -139,8 +139,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #ifdef ALFA_LAVA
   {
     float baja=smoothstep(0.62,0.12,alt);
-    float r1=pow(1.0-abs(Z[R_LAVA3].x),11.0);
-    float r2=pow(1.0-abs(Z[R_LAVA4].x),15.0);
+    float r1=pow(max(1.0-abs(Z[R_LAVA3].x),0.0),11.0);
+    float r2=pow(max(1.0-abs(Z[R_LAVA4].x),0.0),15.0);
     float rio=sat(r1*1.3+r2*0.8)*smoothstep(0.75,0.25,alt)*uLava.y;
     float lago=smoothstep(uLava.x,uLava.x-0.035,alt);
     vec3 c1,c2,h1,h2;float d1,d2;
@@ -159,7 +159,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
       if(d<1.6){
         vec3 t1,t2;base2(v.xyz,t1,t2);float an=atan(dot(dv,t2),dot(dv,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
         float cal=smoothstep(0.16,0.10,d);
-        float col2=pow(1.0-abs(sn(ci*2.6+v.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35)),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
+        float col2=pow(max(1.0-abs(sn(ci*2.6+v.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35)),0.0),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
         em=max(em,max(cal*(0.55+0.45*fuego),col2*0.9));
       }
     }
@@ -203,7 +203,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   te+=-al*sqrt(al)*uClima.z*0.92+g3*0.10+gr*0.05;
   // Humedad: selvas en el ecuador, cinturón seco subtropical, costas húmedas, sombra de lluvia
   float hu=Z[3].x*0.75+0.5+uClima.w;
-  hu+=0.22*exp(-pow(n.y*5.5,2.0))-0.26*exp(-pow((lat-0.42)*6.5,2.0))+0.12*exp(-pow((lat-0.78)*6.0,2.0));
+  hu+=0.22*exp(-cuad(n.y*5.5))-0.26*exp(-cuad((lat-0.42)*6.5))+0.12*exp(-cuad((lat-0.78)*6.0));
   float cos_=smoothstep(0.16,0.0,h-uNiv.w);
   hu+=cos_*0.12-al*0.18+gr*0.12+cav*0.6;
   m=0.02;
@@ -214,7 +214,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     col=mix(col,uBio[6]*0.8,exp(-pr*90.0)*0.55*(1.0-uAguaP.z));
     if(plancton){
       float pl=Z[4].x;
-      float fi=pow(1.0-abs(Z[5].x),3.0)*0.8;
+      float fi=pow(max(1.0-abs(Z[5].x),0.0),3.0)*0.8;
       col=mix(col,uAgua[2],smoothstep(0.05,0.5,pl+fi*0.22)*uAguaP.x*smoothstep(0.02,0.3,te));
     }
     col*=1.0+gr*0.08;
