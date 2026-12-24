@@ -45,7 +45,7 @@ button:disabled{opacity:.4;cursor:default}
 .semilla button{border-radius:0 999px 999px 0}
 
 .ficha{position:fixed;z-index:4;left:var(--izq);top:calc(var(--sup) + 50px);width:var(--ficha);max-height:calc(100% - var(--sup) - 50px - var(--inf));display:flex;background:var(--panel-denso);border:1px solid var(--line);border-radius:14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden;transition:opacity .45s,transform .45s}
-.cuerpo{flex:1;overflow:auto;padding:16px 17px 15px;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent;outline:none}
+.cuerpo{flex:1;overflow:auto;padding:16px 17px 22px;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent);scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent;outline:none}
 .asa{display:none}
 .desig{font:500 11px/1.45 var(--f-mono);letter-spacing:.09em;color:var(--muted);text-transform:uppercase}
 .ficha h1{font:700 23px/1.2 var(--f-display);letter-spacing:.03em;color:#fff;margin:5px 0 3px;overflow-wrap:anywhere}
@@ -111,14 +111,15 @@ button:disabled{opacity:.4;cursor:default}
 
 .catalogo{position:fixed;z-index:10;inset:0;display:grid;place-items:center;padding:calc(var(--sup) + 2px) 16px var(--inf);background:rgba(5,3,18,.62)}
 .hoja{width:min(1180px,100%);max-height:100%;overflow:auto;background:rgb(12,8,27);border:1px solid var(--line-strong);border-radius:16px;padding:0 18px 22px;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent;overscroll-behavior:contain}
-.hoja>header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 -18px;padding:15px 18px 12px;background:rgb(12,8,27)}
+.hoja>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 -18px;padding:14px 18px 11px;background:rgb(12,8,27)}
 .hoja>header h2{font:700 18px/1.2 var(--f-display);letter-spacing:.05em;color:#fff}
-.hoja>header p{flex:1 1 260px;color:var(--muted);font-size:13.5px;line-height:1.45}
+.hoja .intro{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}
+.hoja .intro p{flex:1 1 260px;color:var(--muted);font-size:14px;line-height:1.5;max-width:76ch}
 .hoja h3{font:500 11.5px/1.4 var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:20px 0 9px}
 .hoja .semilla input{background:rgba(26,18,58,.6)}
 .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:11px}
 .carta{display:flex;flex-direction:column;text-align:left;padding:0 0 11px;overflow:hidden;border-radius:10px;background:rgba(26,18,58,.55);letter-spacing:0;-webkit-backdrop-filter:none;backdrop-filter:none}
-.carta .mini{display:block;width:100%;aspect-ratio:8/5;background:#07040f url(demo-miniaturas.webp) no-repeat;background-size:800% 600%;transition:transform .5s}
+.carta .mini{display:block;width:100%;aspect-ratio:8/5;background:#07040f url(demo/miniaturas.webp) no-repeat;background-size:800% 600%;transition:transform .5s}
 .carta:hover .mini{transform:scale(1.07)}
 .carta b,.carta small{display:block;padding:0 11px;position:relative}
 .carta b{font:600 14px/1.3 var(--f-body);color:#fff;margin:9px 0 3px}
@@ -147,16 +148,22 @@ button:disabled{opacity:.4;cursor:default}
   .asa{display:block;position:absolute;z-index:2;inset:0 0 auto;height:100%;width:100%;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
   .ficha.abierta .asa{height:24px;background:linear-gradient(rgb(18,12,36) 65%,transparent)}
   .asa::before{content:"";position:absolute;left:50%;top:9px;width:38px;height:4px;margin-left:-19px;border-radius:9px;background:var(--line-strong)}
+  .ficha:not(.abierta) .cuerpo{-webkit-mask-image:none;mask-image:none}
   .ficha:not(.abierta) .cuerpo>*:not(.desig,h1,.tipo){display:none}
   .ficha:not(.abierta) :is(h1,.tipo,.desig){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ficha h1{font-size:19px}
   .viajando .ficha{transform:translateY(14px)}
-  .abajo{left:var(--izq);bottom:auto;top:calc(var(--sup) + 24px);flex-direction:column;align-items:flex-end;gap:8px}
-  .acciones button{padding:10px 13px}
+  .abajo{left:var(--izq);bottom:auto;top:calc(var(--sup) + 24px)}
+  .acciones{flex-wrap:nowrap}
+  .acciones button{padding:11px 14px}
+  .acciones span{display:none}
+  #noche::after{content:"Noche"}#pie::after{content:"A pie"}#ocultar::after{content:"Ocultar"}#ocultar.ver::after{content:"Mostrar"}
+  .filtro{position:fixed;left:var(--izq);bottom:calc(var(--barra) + 114px)}
   .pista{left:16px;right:16px;bottom:calc(var(--barra) + 116px)}
   .nota{bottom:calc(var(--barra) + 116px)}
   .hoja{padding:0 13px 18px;border-radius:14px}
-  .hoja>header{margin:0 -13px;padding:13px 13px 10px}
+  .hoja>header{margin:0 -13px;padding:12px 13px 10px}
+  .catalogo{background:rgba(5,3,18,.94);padding:calc(var(--sup) - 4px) 8px calc(var(--inf) - 6px)}
   .rejilla{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:9px}
   .limpia .mandos :is(.flecha,#abreCatalogo){opacity:0;pointer-events:none}
 }
@@ -187,9 +194,9 @@ button:disabled{opacity:.4;cursor:default}
 <div class="abajo">
   <div class="filtro" id="filtro" hidden><span>Solo <b></b></span><button aria-label="Quitar el filtro">Quitar</button></div>
   <div class="acciones">
-    <button id="noche" aria-pressed="false" title="Pone el sol detrás del planeta (N)">Cara nocturna</button>
-    <button id="pie" title="Aterriza y camina por este mundo">Explorar a pie</button>
-    <button id="ocultar" aria-pressed="false" title="Deja solo el planeta (H)">Ocultar textos</button>
+    <button id="noche" aria-pressed="false" title="Pone el sol detrás del planeta (N)" aria-label="Cara nocturna"><span>Cara nocturna</span></button>
+    <button id="pie" title="Aterriza y camina por este mundo" aria-label="Explorar a pie"><span>Explorar a pie</span></button>
+    <button id="ocultar" aria-pressed="false" title="Deja solo el planeta (H)" aria-label="Ocultar textos"><span>Ocultar textos</span></button>
   </div>
 </div>
 
@@ -197,7 +204,7 @@ button:disabled{opacity:.4;cursor:default}
 <div id="paseo" class="paseo" hidden></div>
 <div id="etiqueta" class="etiqueta"></div>
 <div id="nota" class="nota" role="status"></div>
-<div id="carga" class="carga"><b>Planetas sin fin</b><p>Trazando la ruta</p><i></i></div>
+<div id="carga" class="carga"><b>Planetas sin fin</b><p>Trazando la ruta…</p><i></i></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -208,14 +215,16 @@ import { generatePlanet, planetSpec, randomSeed, normalizeSeed, makeRng, PLANET_
 /*  Utilidades                                                          */
 /* ------------------------------------------------------------------ */
 // Copias de los módulos hermanos que usa esta página: así funciona igual en la web, suelta y publicada.
-const VECINOS = './demo-vecinos/';
+const VECINOS = './demo/';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const num = (n, d = 0) => Number(n).toLocaleString('es-ES', { maximumFractionDigits: d });
+const num = (n, d = 0) => Number(n).toLocaleString('es-ES', { maximumFractionDigits: d }).replace('-', '−');
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const suave = (t) => t * t * (3 - 2 * t);
 const tope = (x, a, b) => Math.min(b, Math.max(a, x));
 const hex = (n) => `#${new THREE.Color(n).getHexString()}`;
+/** El color medio de un mundo, aclarado lo justo para que un punto pequeño se vea sobre el panel. */
+const colorDe = (v) => { const c = new THREE.Color(v?.colorMedio ?? 0x9988cc), h = c.getHSL({}, THREE.SRGBColorSpace); return c.setHSL(h.h, h.s, Math.max(h.l, 0.42), THREE.SRGBColorSpace); };
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tactil = matchMedia('(pointer: coarse)').matches;
 const estrecha = matchMedia('(max-width: 820px)');
@@ -278,7 +287,7 @@ void main(){
     fragmentShader: `uniform samplerCube uMapa;uniform vec3 uA,uB;uniform float uK;varying vec3 vD;${AZAR}
 void main(){
   vec4 c=textureCube(uMapa,normalize(vD));
-  vec3 col=(uA*c.r*.30+uB*c.g*.24)*(1.-c.b*.78)+vec3(.62,.55,.9)*c.a*.020*(1.-c.b*.6);
+  vec3 col=(uA*c.r*.21+uB*c.g*.17)*(1.-c.b*.78)+vec3(.62,.55,.9)*c.a*.020*(1.-c.b*.6);
   gl_FragColor=vec4(col*uK+vec3(.0022,.0016,.0052),1.);
   #include <colorspace_fragment>
   gl_FragColor.rgb+=(azar(gl_FragCoord.xy)-.5)/255.;
@@ -319,7 +328,7 @@ const sol = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMateri
 }`,
 }));
 sol.renderOrder = -5; sol.frustumCulled = false; escena.add(sol);
-const ESTRELLAS = [['Enana roja', 0xffb590, 0xff7a48, 2], ['Enana naranja', 0xffd6ac, 0xffa050, 3], ['Estrella amarilla', 0xfff0dc, 0xffd890, 4], ['Estrella blanca', 0xffffff, 0xe8ecff, 3], ['Estrella azul', 0xd6e3ff, 0x86aaff, 2], ['Gigante roja', 0xffa886, 0xff5a34, 1]];
+const ESTRELLAS = [['Enana roja', 0xffdfcc, 0xff7a48, 2], ['Enana naranja', 0xffefdd, 0xffa050, 3], ['Estrella amarilla', 0xfff9f0, 0xffd890, 4], ['Estrella blanca', 0xffffff, 0xe8ecff, 3], ['Estrella azul', 0xe8f0ff, 0x86aaff, 2], ['Gigante roja', 0xffd9c6, 0xff5a34, 1]];
 function estrellaDe(semilla) { const r = makeRng(semilla, 'estrella-demo'); let k = r() * ESTRELLAS.reduce((s, e) => s + e[3], 0); const e = ESTRELLAS.find((x) => (k -= x[3]) <= 0) ?? ESTRELLAS[2]; return { nombre: e[0], luz: e[1], color: e[2] }; }
 
 /* ---------- estelas del salto ---------- */
@@ -344,7 +353,7 @@ const uSalto = { uAv: { value: 0 }, uF: { value: 0 } };
 /*  Qué planeta toca                                                    */
 /* ------------------------------------------------------------------ */
 // Las primeras paradas, elegidas para que cada salto sorprenda. Después, al azar para siempre.
-const ESCAPARATE = 'granada lavanda nube ambar otono deriva jengibre yggdrasil kraken orbita fundacion camarote fenix limon higo malkevnia hyperion menta galleta dune vela solaris norte solsticio trantor eldorado ada leviatan tuerca miel aurora esfinge camelot cenit portal hogar'.split(' ');
+const ESCAPARATE = 'lavanda yggdrasil nube ambar otono orbita granada camarote fenix fundacion limon hyperion menta galleta malkevnia dune solaris deriva norte jengibre trantor eldorado higo cenit miel kraken aurora esfinge leviatan camelot ada vela solsticio portal tuerca hogar'.split(' ');
 const RAREZAS = {
   binario: ['Planeta doble', 'Dos mundos que siempre se miran'], triple: ['Sistema triple', 'Tres mundos en órbitas imposibles'], roseta: ['Roseta', 'Un triángulo perfecto que gira'], contacto: ['Planetas en contacto', 'Dos mundos que se tocan'],
   puente: ['Puente de materia', 'Un río de gas entre dos mundos'], cola: ['Cola de evaporación', 'Como la de un cometa'], anilloPolar: ['Anillo polar', 'Anillos que van de polo a polo'], dobleAnillo: ['Anillos cruzados', 'Dos anillos con dos inclinaciones'],
@@ -436,11 +445,12 @@ function toma(N) {
   return t;
 }
 
-function encuadra(relleno = 1) {
+function encuadra() {
   // Tamaño en pantalla según el tamaño real: un asteroide se ve pequeño y un gigante impone
-  const { W, H, libreW, libreH } = marco();
-  const k = tope(0.72 + 0.17 * Math.log10(P.meta.radioTierras), 0.5, 0.92) * relleno;
-  const px = Math.min(libreW * (P.meta.sistemaMultiple ? 0.98 : 0.9), libreH) / 2 * k;
+  const { H, libreW, libreH } = marco(), k = Math.log10(P.meta.radioTierras);
+  let px = Math.min(libreW * 0.9, libreH) / 2 * tope(0.74 + 0.17 * k, 0.5, 0.92);
+  if (P.meta.sistemaMultiple) px = Math.min(libreW * 0.47, libreH * 0.62) * tope(0.9 + 0.1 * k, 0.7, 1); // los sistemas dobles y triples son apaisados
+  else for (const a of P.visual.anillos) if (!a.polar) px = Math.min(px, (libreW * 0.53) / a.outer); // que los anillos quepan
   return ultimoEncuadre.radio / Math.sin(Math.atan((px / (H / 2)) * Math.tan((FOV * Math.PI) / 360)));
 }
 
@@ -521,7 +531,7 @@ function ponCivilizacion(N, forzada = false) {
 /* ------------------------------------------------------------------ */
 const REFERENCIAS = [['Júpiter', 11.21, '#e6c9a0', '#8d6242'], ['Tierra', 1, '#69b1ee', '#173f77'], ['Luna', 0.2727, '#d3d0dc', '#6d6980']];
 function dibujaEscala(m, v) {
-  const R0 = m.radioTierras, col = new THREE.Color(v.colorMedio ?? 0x9988cc), osc = col.clone().multiplyScalar(0.28);
+  const R0 = m.radioTierras, col = colorDe(v), osc = col.clone().multiplyScalar(0.2);
   const lista = [[m.nombre.split(/[ -]/)[0], R0, hex(col), hex(osc), 1], ...REFERENCIAS.filter(([n]) => n === 'Tierra' || (n === 'Júpiter' ? R0 > 3.2 : R0 < 0.55))];
   const mayor = Math.max(...lista.map((x) => x[1])), letra = 6.5; let esc1 = 40 / mayor;
   const anchos = () => lista.map((x) => Math.max(x[1] * esc1 * 2, x[0].length * letra)); let total = () => anchos().reduce((s, a) => s + a, 0) + 16 * (lista.length - 1);
@@ -541,7 +551,7 @@ function pintaFicha() {
   const lore = m.loreFrases.filter((f) => !m.anomalias.some((a) => a.descripcion === f)).join(' ');
   const etiquetas = [...m.etiquetas]; if (m.tipo !== 'ciudad') etiquetas.push(m.estado);
   const comp = m.sistemaMultiple?.miembros ?? [], colC = v.multiple?.companeros ?? [];
-  const boton = (i, x, color, clase) => `<li><button data-cuerpo="${i}" aria-pressed="false" title="Acercarse"><span class="punto" style="background:${hex(color ?? 0x9988cc)}"></span><span>${esc(x.nombre)}<small>${esc(clase)} · ${esc(x.descripcionTipo)}</small></span></button></li>`;
+  const boton = (i, x, v, clase) => `<li><button data-cuerpo="${i}" aria-pressed="false" title="Acercarse"><span class="punto" style="background:${hex(colorDe(v))}"></span><span>${esc(x.nombre)}<small>${esc(clase)} · ${esc(x.descripcionTipo)}</small></span></button></li>`;
   const familia = PLANET_TYPES[m.tipo]?.nombre ?? m.tipoNombre;
   caja.innerHTML = `
     <p class="desig">${esc(m.designacion)} · Sector ${esc(m.sector)}</p>
@@ -550,18 +560,18 @@ function pintaFicha() {
     <div class="tags">${etiquetas.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
     <p class="lore">${esc(lore)}</p>
     ${m.anomalias.map((a) => `<div class="aviso"><b>${esc(a.nombre)}</b>${esc(a.descripcion)}</div>`).join('')}
-    ${comp.length || m.lunas.length ? `<h2>${comp.length ? 'A su lado' : m.lunas.length > 1 ? `${m.lunas.length} lunas` : 'Su luna'}</h2><ul class="lista">${comp.map((c, i) => boton(i, c, colC[i]?.visual?.colorMedio, 'Compañero')).join('')}${m.lunas.map((l, i) => boton(i + 10, l, v.moons[i]?.visual.colorMedio, 'Luna')).join('')}</ul>` : ''}
+    ${comp.length || m.lunas.length ? `<h2>${comp.length ? 'A su lado' : m.lunas.length > 1 ? `${m.lunas.length} lunas` : 'Su luna'}</h2><ul class="lista">${comp.map((c, i) => boton(i, c, colC[i]?.visual, 'Compañero')).join('')}${m.lunas.map((l, i) => boton(i + 10, l, v.moons[i]?.visual, 'Luna')).join('')}</ul>` : ''}
     <h2>Tamaño</h2>${dibujaEscala(m, v)}
     <h2>Lecturas</h2>
     <dl class="kv">
-      <dt>Radio</dt><dd>${num(m.radioKm)} km</dd>
-      <dt>Gravedad</dt><dd>${num(m.gravedad, 2)} g · ${esc(m.gravedadDesc.toLowerCase())}</dd>
-      <dt>Temperatura</dt><dd>${num(m.temperatura)} °C</dd>
+      <dt>Radio</dt><dd>${num(m.radioKm)}\u00a0km</dd>
+      <dt>Gravedad</dt><dd>${num(m.gravedad, 2)}\u00a0g · ${esc(m.gravedadDesc.toLowerCase())}</dd>
+      <dt>Temperatura</dt><dd>${num(m.temperatura)}\u00a0°C</dd>
       <dt>Día</dt><dd>${esc(m.duracionDiaTexto)}</dd>
       <dt>Atmósfera</dt><dd>${esc(m.atmosfera)}</dd>
       <dt>Hecho de</dt><dd>${esc(m.composicion.charAt(0).toLowerCase() + m.composicion.slice(1))}</dd>
       <dt>Su sol</dt><dd>${esc(P.estrella.nombre.toLowerCase())}</dd>
-      <dt>Habitabilidad</dt><dd><span class="barra"><i style="width:${m.habitabilidad}%"></i></span>${m.habitabilidad} %</dd>
+      <dt>Habitabilidad</dt><dd><span class="barra"><i style="width:${m.habitabilidad}%"></i></span>${m.habitabilidad}\u00a0%</dd>
     </dl>
     <section class="civ" id="civ"></section>
     <div class="pie"><button data-otro>Otro ${esc(minus(familia))}</button><button data-copia title="Copiar la semilla de este planeta">Semilla: ${esc(P.semilla)}</button></div>`;
@@ -587,7 +597,7 @@ function pintaCiv() {
   }
   caja.innerHTML = `<h2>Civilización</h2><div class="aviso oro"><b></b><span></span></div><p class="lore"></p>
     <label for="historia">Su historia, de las primeras hogueras a las estrellas</label><input id="historia" type="range" min="0" max="3" step="0.01"><div class="hitos"><span>Hogueras</span><span>Planeta</span><span>Estrella</span><span>Galaxia</span></div>
-    <div class="fila"><button data-ruinas aria-pressed="false">Ver sus ruinas</button></div>`;
+    <div class="fila"><button data-ruinas aria-pressed="false">Ver la casa vacía</button></div>`;
   const r = $('#historia'); r.value = P.civ.nivel;
   r.oninput = () => { sube = null; P.civ.setNivel(+r.value); textosCiv(); };
   $('[data-ruinas]', caja).onclick = (e) => { const ex = P.civ.estado !== 'extinta'; P.civ.setEstado(ex ? 'extinta' : 'viva'); e.target.setAttribute('aria-pressed', String(ex)); textosCiv(); };
@@ -618,8 +628,9 @@ function haceCatalogo() {
   const tamanos = TAMANOS.map((t) => ({ clave: t, nombre: t, vale: (m) => m.claseTamano === t }));
   opciones = [...secciones.flatMap((s) => s[1]), ...tamanos]; let i = 0;
   const carta = (o) => { const k = ORDEN_MINIS.indexOf(o.clave); return `<button class="carta" data-i="${i++}" aria-pressed="${filtro?.clave === o.clave}"><span class="mini" style="background-position:${(k % 8) / 7 * 100}% ${Math.floor(k / 8) / 5 * 100}%"></span><b>${esc(o.nombre)}</b><small>${esc(o.texto)}</small></button>`; };
-  $('.hoja').innerHTML = `<header><h2>Catálogo</h2><p>Elige una clase y saltamos a un mundo así. «Siguiente planeta» seguirá buscando de esa clase hasta que quites el filtro.</p>
-      <form class="semilla"><input id="semillaB" aria-label="Semilla del planeta" placeholder="Tu palabra" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="40"><button>Ir</button></form><button data-cierra>Cerrar</button></header>
+  $('.hoja').innerHTML = `<header><h2>Catálogo</h2><button data-cierra>Cerrar</button></header>
+    <div class="intro"><p>Elige una clase y saltamos a un mundo así. «Siguiente planeta» seguirá buscando de esa clase hasta que quites el filtro.</p>
+      <form class="semilla"><input id="semillaB" aria-label="Semilla del planeta" placeholder="Tu palabra" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="40"><button>Ir</button></form></div>
     ${secciones.map(([t, l]) => `<h3>${t}</h3><div class="rejilla">${l.map(carta).join('')}</div>`).join('')}
     <h3>Por tamaño</h3><div class="chips">${tamanos.map((o) => `<button data-i="${i++}" aria-pressed="${filtro?.clave === o.clave}">${o.nombre}</button>`).join('')}</div>`;
   $('[data-cierra]').onclick = cierraCatalogo;
@@ -644,7 +655,7 @@ let paseando = null;
 async function aPie() {
   if (!P || P.gas || viaje || paseando) return;
   const capa = $('#paseo'), { meta, visual, estrella } = P; paseando = {};
-  capa.innerHTML = `<canvas></canvas><div class="carga"><b>${esc(meta.nombre)}</b><p>Bajando con la lanzadera</p><i></i></div>`; capa.hidden = false;
+  capa.innerHTML = `<canvas></canvas><div class="carga"><b>${esc(meta.nombre)}</b><p>Bajando con la Libélula…</p><i></i></div>`; capa.hidden = false;
   const velo = $('.carga', capa); let vista = null, acabado = false;
   const volver = (motivo) => {
     if (acabado) return; acabado = true; paseando = null;
@@ -766,7 +777,7 @@ const anterior = () => { if (puesto > 0) viajar(historial[puesto - 1], { sitio: 
 function conSemilla(f) { f.onsubmit = (e) => { e.preventDefault(); const i = $('input', f), s = normalizeSeed(i.value); if (!i.value.trim() || !s) return i.focus(); i.blur(); i.value = ''; viajar(s); }; }
 $$('.arriba form').forEach(conSemilla);
 $('#siguiente').onclick = siguiente; $('#anterior').onclick = anterior; $('#abreCatalogo').onclick = abreCatalogo; $('#noche').onclick = () => cambiaNoche(); $('#pie').onclick = aPie;
-function limpia(v = !document.body.classList.contains('limpia')) { document.body.classList.toggle('limpia', v); const b = $('#ocultar'); b.setAttribute('aria-pressed', String(v)); b.textContent = v ? 'Mostrar textos' : 'Ocultar textos'; if (P && !viaje && !enfoque) enfoca(null); }
+function limpia(v = !document.body.classList.contains('limpia')) { document.body.classList.toggle('limpia', v); const b = $('#ocultar'); b.setAttribute('aria-pressed', String(v)); b.firstChild.textContent = v ? 'Mostrar textos' : 'Ocultar textos'; b.setAttribute('aria-label', b.textContent); b.classList.toggle('ver', v); if (P && !viaje && !enfoque) enfoca(null); }
 $('#ocultar').onclick = () => limpia();
 addEventListener('keydown', (e) => {
   if (paseando || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;

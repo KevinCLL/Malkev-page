@@ -166,15 +166,16 @@ function word(rng, a = 2, b = 3) {
   return s.replace(/(.)\1\1+/g, '$1$1');
 }
 
-const CAUSAS = ['una plaga que solo atacaba a quienes soñaban', 'un invierno que duró tres generaciones', 'una guerra por una pregunta que nadie recuerda',
-  'una decisión colectiva de marcharse a otra parte', 'la llegada de algo desde fuera del sistema', 'su propia estrella, que tosió una sola vez',
-  'una máquina que hizo exactamente lo que le pidieron', 'el silencio: un día dejaron de contestarse entre ellos'];
+const CAUSAS = ['soñaron todos con el mismo sitio y fueron a ver si existía', 'el invierno se alargaba y prefirieron seguir al verano',
+  'no se ponían de acuerdo en una pregunta y salieron a buscar a quien supiera la respuesta', 'lo votaron, salió que sí y fregaron antes de irse',
+  'vino una visita con fotos de su casa y se apuntaron todos', 'su estrella tosió una vez y se mudaron a otra con mejor salud',
+  'le pidieron a una máquina unas vacaciones perfectas y todavía duran', 'la casa se les había quedado grande y hacía eco'];
 
 const CONTACTO = [
   'Responden a nuestras balizas con una secuencia de números primos y nada más.',
   'Nunca han contestado, pero han movido un satélite para que pase justo delante de nuestra ventana.',
   'Nos invitaron a atracar. El capitán todavía se lo está pensando.',
-  'No saben que existimos. Probablemente mejor así.',
+  'No saben que existimos. Ya nos presentaremos.',
   'Su frecuencia oficial emite música las veinticuatro horas. Malkev la tiene en favoritos.',
   'Mandaron un mensaje de bienvenida en un idioma que el ordenador de a bordo tardó un ciclo en traducir: "Pasa, pero limpia los pies".',
   'Piden a las naves de paso que no hagan ruido por la noche.',
@@ -198,12 +199,12 @@ const ERA_FRASES = {
 
 // Lo que queda, según hasta dónde llegaron antes de extinguirse
 const RUINAS_FRASES = [
-  [0.0, ['Quedan muros cubiertos de musgo y caminos que ya no llevan a ninguna parte.', 'Sus hogueras se apagaron; desde órbita solo se adivinan los círculos de piedra.']],
-  [0.6, ['Las ciudades siguen en pie, a oscuras, y sus carreteras se ven desde órbita como cicatrices.', 'Hay cráteres vitrificados donde antes había capitales.']],
-  [1.0, ['Miles de satélites muertos siguen dando vueltas: un cementerio que nadie limpia.', 'De noche apenas parpadean un par de luces de emergencia que nadie ha apagado.']],
-  [1.3, ['En órbita giran estaciones vacías y el anillo se cae a trozos, muy despacio.', 'Los ascensores espaciales siguen anclados, pero ya no sube nadie.']],
-  [2.0, ['El enjambre de su estrella sigue girando sin nadie que recoja la energía.', 'Sus megaestructuras, rotas, todavía brillan cuando les da el sol.']],
-  [2.8, ['La puerta sigue ahí, apagada. Nadie sabe adónde llevaba ni si alguien la cerró desde el otro lado.']],
+  [0.0, ['Quedan muros con musgo y caminos que todavía llevan a la fuente.', 'Apagaron las hogueras antes de salir; quedan los círculos de piedra, bien colocados.']],
+  [0.6, ['Las ciudades siguen en pie, con las persianas bajadas, y sus carreteras se ven desde órbita como un dibujo a lápiz.', 'Donde estaban las capitales hay estanques redondos de cristal: los hicieron para que alguien siguiera mirando el cielo.']],
+  [1.0, ['Miles de satélites jubilados siguen dando vueltas, sin nada que hacer y sin quejarse.', 'De noche parpadean un par de luces: las dejaron dadas por si alguien volvía tarde.']],
+  [1.3, ['En órbita giran estaciones vacías, y el anillo se va soltando tan despacio que da tiempo a merendar entre pieza y pieza.', 'Los ascensores siguen anclados y funcionan; solo hay que esperar a que bajen.']],
+  [2.0, ['El enjambre de su estrella sigue girando y regala la luz a quien pase.', 'Sus obras grandes se quedaron a medio desmontar y brillan cuando les da el sol.']],
+  [2.8, ['La puerta sigue ahí, apagada. Alguien la cerró con cuidado desde el otro lado.']],
 ];
 
 const ORIGENES = [
@@ -213,7 +214,7 @@ const ORIGENES = [
 ];
 const ORIGENES_COLONIA = [
   '{civ} no nació aquí: los {especie}, {forma}, llegaron a {planeta} hace {antig} ciclos y se quedaron.',
-  'Los {especie} colonizaron {planeta} hace {antig} ciclos. Eran {forma} y venían huyendo de algo.',
+  'Los {especie} colonizaron {planeta} hace {antig} ciclos. Eran {forma} y venían buscando sitio.',
 ];
 
 /* ------------------------------------------------------------------ */
@@ -407,7 +408,7 @@ function describir(meta, nivel, estado) {
   meta.tipoKardashev = nivel >= 2.8 ? 'III' : nivel >= 2 ? 'II' : nivel >= 1 ? 'I' : nivel >= 0.05 ? '0' : '—';
   meta.era = era.id; meta.eraNombre = era.nombre; meta.eraResumen = era.resumen;
   meta.nivelEscala5 = exoticoDesdeKardashev(nivel, estado);
-  meta.poblacion = estado === 'extinta' ? 'ninguna (extinta)' : poblacionTxt(nivel, r01);
+  meta.poblacion = estado === 'extinta' ? 'nadie en casa' : poblacionTxt(nivel, r01);
   meta.potencia = estado === 'extinta' ? '—' : potenciaTxt(nivel);
   meta.rasgos = rasgosPara(nivel, estado, meta);
   meta.rasgosVisibles = FEATURES.filter((f) => meta.rasgos[f.id] > 0.05).map((f) => f.id);
@@ -425,7 +426,7 @@ function describir(meta, nivel, estado) {
     if (estado === 'extinta') {
       let banda = RUINAS_FRASES[0][1];
       for (const [desde, fr] of RUINAS_FRASES) if (nivel >= desde) banda = fr;
-      frases.push(`Llegaron ${era.alcance || 'lejos'}, pero se extinguieron hace ${meta.hace.toLocaleString('es-ES')} ciclos por ${meta.causa}.`);
+      frases.push(`Llegaron ${era.alcance || 'lejos'} y se marcharon hace ${meta.hace.toLocaleString('es-ES')} ciclos: ${meta.causa}.`);
       frases.push(r.pick(banda));
     } else {
       frases.push(r.pick(ERA_FRASES[era.id] || ERA_FRASES.silencio));
