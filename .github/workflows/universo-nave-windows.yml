@@ -1,0 +1,41 @@
+# El viaje por los siete mundos dentro de la nave, en un Windows de verdad: qué tiene parada a la tarjeta al llegar al primer mundo.
+# La nave es la 1.9 a medias que se midió en el PC (la 1.8 de la web más los ficheros de carga/nave-1.9), con el universo de ahora. No publica nada.
+name: Universo en la nave, en Windows
+
+on:
+  push:
+    branches: [claude/project-thread-l07gln]
+    paths: ['universo-3d/pruebas/nave/**', '.github/workflows/universo-nave-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: universo-nave-windows
+  cancel-in-progress: true
+
+env:
+  NAVE_18: 2463058bd4dd7aeb77e5a1b6a5ae10c76cc6dbe7
+  NAVE_19: bd92e571d39c2b32c1900e630cd837db41cd7219
+
+jobs:
+  traza:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Montar la nave
+        run: |
+          mkdir sitio herramientas && git fetch -q --depth 1 origin $NAVE_18 && git archive $NAVE_18 web/modulos/nave-unificada | tar -x -C sitio --strip-components=3
+          git fetch -q --depth 1 origin $NAVE_19 && git archive $NAVE_19 carga/nave-1.9 | tar -x -C sitio --strip-components=2
+          cp universo-3d/ship.js universo-3d/universo.js sitio/universo-3d/ && cp universo-3d/planets/*.js sitio/universo-3d/planets/ && cat sitio/version.json | head -2
+          cd herramientas && npm init -y > /dev/null && npm i --no-audit --no-fund playwright-core@1.63.0
+      - name: Mirar
+        run: cp universo-3d/pruebas/nave/traza.mjs herramientas/ && cd herramientas && node traza.mjs ../sitio $(cat ../universo-3d/pruebas/nave/variantes.txt)
