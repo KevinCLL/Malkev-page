@@ -10,7 +10,7 @@ cd t; PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --no-package-lock
 python -m http.server 8931 > servidor.log 2>&1 & sleep 3
 export ANGLE=${ANGLE:-d3d11-warp} NODE_NO_WARNINGS=1
 case "$1" in
-  esperas) PUNTO=1 ENTRA=itaca VIAJA=gargantua node espera.cjs antes ahora ;;
-  exoticos) EXO=1 PUNTO=1 ENTRA=crisol VIAJA=orion node espera.cjs antes ahora ;;
+  esperas) PERFIL=1 PUNTO=1 ENTRA=itaca VIAJA=gargantua node espera.cjs antes ahora ;;
+  exoticos) PERFIL=1 EXO=1 PUNTO=1 ENTRA=crisol VIAJA=orion,z4 SEG=8 node espera.cjs antes ahora ;;
   negros-*) CUENTAS=blandas EXO=1 W=321 H=201 MOD=${1#negros-} node pixeles.cjs 45 crisol leteo icaro gargantua eclipse itaca despina faro orion ;;
 esac
