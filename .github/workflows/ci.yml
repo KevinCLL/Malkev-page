@@ -285,11 +285,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { que: relieve, orden: "banco.mjs http://127.0.0.1:4650 d3d11-warp 'planetas#duna' 'planetas#tizon' 'planetas#gigante' 'planetas#pino' 'planetas#prisma' 'planetas#malkevnia'" }
-          - { que: clic, orden: 'clic.mjs http://127.0.0.1:4650 d3d11-warp plano biblioteca plano' }
-          - { que: planetas sueltos, orden: "sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp --bucles 'planetas#duna' 'planetas#oasis' 'planetas#tizon' 'planetas#prisma' 'planetas#gigante' 'planetas#malkevnia' 'planetas#pino' 'planetas#atolon'" }
-          - { que: viajes sueltos 1, orden: 'sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp --bucles vuelo-libre paseo-espacial cartografia' }
-          - { que: viajes sueltos 2, orden: 'sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp --bucles planetario atlas rumbo' }
+          - { que: ruidos 1, orden: "node fluidez/banco.mjs http://127.0.0.1:4650 d3d11-warp 'planetas#duna' 'planetas#tizon' 'planetas#oasis'" }
+          - { que: ruidos 2, orden: "node fluidez/banco.mjs http://127.0.0.1:4650 d3d11-warp 'planetas#gigante' 'planetas#prisma' 'planetas#pino' 'planetas#atolon'" }
+          - { que: plano tal cual, orden: 'npx playwright test --project=modulos -g /plano --repeat-each=3 --retries=0' }
+          - { que: plano con tarjeta, orden: 'npx playwright test --project=modulos -g /plano --repeat-each=3 --retries=0', args: '--enable-gpu' }
     runs-on: windows-latest
     continue-on-error: true
     timeout-minutes: 40
@@ -304,7 +303,14 @@ jobs:
         run: |
           (cd ../web && HOST=127.0.0.1 PORT=4650 NODE_ENV=production TZ=Europe/Madrid node dist/server/entry.mjs > "$RUNNER_TEMP/web.log" 2>&1) &
           sleep 4
-          node fluidez/${{ matrix.orden }}
+          ${{ matrix.orden }}
+        env:
+          ARGS_EXTRA: ${{ matrix.args }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && startsWith(matrix.que, 'plano') }}
+        with:
+          name: experimento-${{ strategy.job-index }}
+          path: pruebas/informe
 
   # Un solo resultado que mirar (y que exigir para fusionar, si se protege la rama)
   todo:

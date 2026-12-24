@@ -120,7 +120,7 @@ export default defineConfig({
         // que las tarjetas de verdad.
         channel: WINDOWS ? 'chrome' : undefined,
         launchOptions: {
-          args: [`--use-angle=${WINDOWS ? 'd3d11-warp' : 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+          args: [`--use-angle=${WINDOWS ? 'd3d11-warp' : 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.ARGS_EXTRA ?? '').split(' ').filter(Boolean)],
         },
       },
     },

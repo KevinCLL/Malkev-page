@@ -19,7 +19,7 @@ const vistas = new Map();
     await p.goto(web + src, { waitUntil: 'load' });
     await p.waitForTimeout(12_000);
     for (const f of await p.evaluate(() => window.__fuentes)) {
-      if (/SHADER_NAME horno:(relieve|nubes|gas)/.test(f[1]) && !vistas.has(f[1])) vistas.set(f[1], { ruta, v: f[0], f: f[1] });
+      if (/SHADER_NAME horno:/.test(f[1]) && !vistas.has(f[1])) vistas.set(f[1], { ruta, v: f[0], f: f[1] });
     }
     await p.close();
   }
@@ -31,12 +31,20 @@ const suelta = (t) => t.replace(/for\s*\(\s*int\s+(\w+)\s*=\s*([^;,]+);/g, 'for(
 const enMain = (f, cambia) => { const i = f.lastIndexOf('void main'); return f.slice(0, i) + cambia(f.slice(i)); };
 const todos = (f) => { const i = f.lastIndexOf('linearToOutputTexel'); return conCero(f.slice(0, i) + suelta(f.slice(i))); };
 const unaVez = (f) => enMain(f, () => 'void main(){ vec3 n=normalize(dirCubo(uCara,vUv)); gl_FragColor=vec4(n,altura(n)); }');
+// tres ruidos por vector: con un bucle, el ruido entra una vez y no tres
+const SN3 = /vec3 sn3\(vec3 p\)\{return[^\n]*\n/;
+const unSn3 = (f) => f.replace(SN3, 'vec3 sn3(vec3 p){vec3 r=vec3(0.0);for(int i=uCeroD3D;i<3;i++){float v=sn(i==0?p:i==1?p.yzx+vec3(31.4,17.2,8.3):p.zxy+vec3(-11.8,42.7,23.1));if(i==0)r.x=v;else if(i==1)r.y=v;else r.z=v;}return r;}\n');
+// el gas: una sola llamada a pinta(), con una o cuatro muestras
+const unPinta = (f) => enMain(f, () => `void main(){
+  vec4 s=vec4(0.0);int N=uTam>300.0?1:4;
+  for(int k=uCeroD3D;k<N;k++){vec2 o=N==1?vec2(0.0):k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)));}
+  s/=float(N);gl_FragColor=vec4(sqrt(s.rgb),s.a);
+}`);
 const variantes = {
-  'tal cual': (f) => `${f}\n// ${Math.random()}`,
-  'main suelto': (f) => conCero(enMain(f, suelta)),
-  'todo suelto': todos,
-  'una llamada': unaVez,
-  'una llamada, todo suelto': (f) => todos(unaVez(f)),
+  'todo suelto': (f) => `${todos(f)}\n// ${Math.random()}`,
+  'y un solo sn3': (f) => (SN3.test(f) ? unSn3(todos(f)) : null),
+  'y una altura': (f, q) => (q === 'horno:relieve' ? unSn3(todos(unaVez(f))) : null),
+  'y un pinta': (f, q) => (q === 'horno:gas' ? unSn3(todos(unPinta(f))) : null),
 };
 
 const b = await navegador(angle);
@@ -47,7 +55,8 @@ for (const { ruta, v, f } of vistas.values()) {
   const piezas = [...f.matchAll(/#define (I_\w+)/g)].map((m) => m[1].slice(2)).join(' ');
   const fila = [];
   for (const [n, cambia] of Object.entries(variantes)) {
-    if (que !== 'horno:relieve' && n.startsWith('una')) continue;
+    const cambiada = cambia(f, que);
+    if (!cambiada) continue;
     const r = await p.evaluate(([vs, fs]) => {
       const { gl } = window;
       const pr = gl.createProgram();
@@ -57,7 +66,7 @@ for (const { ruta, v, f } of vistas.values()) {
       gl.linkProgram(pr);
       const ok = gl.getProgramParameter(pr, gl.LINK_STATUS);
       return [(performance.now() - t) / 1000, ok, log.join(' ') + gl.getProgramInfoLog(pr)];
-    }, [v, cambia(f)]);
+    }, [v, cambiada]);
     fila.push(`${n} ${r[1] ? r[0].toFixed(2) : `NO ENLAZA ${r[2].slice(0, 200)}`}`);
   }
   console.log(`${que} ${ruta} [${piezas}]\n    ${fila.join(' · ')}`);
