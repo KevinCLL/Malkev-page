@@ -18,8 +18,9 @@ export async function abrirNave({ raiz = S + '/unif', pagina = 'index.html', w =
   await p.addInitScript((pr) => {
     try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: pr, dinamica: false })); } catch {}
     const cola = new Map(); let id = 0; const cancela = window.cancelAnimationFrame.bind(window); let reloj = 1000;
+    const pn = performance.now.bind(performance); let extra = 0, ult = 0; performance.now = () => pn() + extra;      // cada paso adelanta el reloj al menos 33 ms, aunque no se pinte
     window.requestAnimationFrame = (f) => { cola.set(++id, f); return -id; }; window.cancelAnimationFrame = (i) => { if (i < 0) cola.delete(-i); else cancela(i); };
-    window.__pasos = async (n) => { for (let k = 0; k < n; k++) { const l = [...cola.values()]; cola.clear(); reloj += 33; for (const f of l) try { f(performance.now()); } catch (e) { console.error('fotograma: ' + (e?.stack || e)); } await new Promise((r) => setTimeout(r, 0)); } };
+    window.__pasos = async (n) => { for (let k = 0; k < n; k++) { const l = [...cola.values()]; cola.clear(); { const v = pn() + extra; if (v - ult < 33) extra += 33 - (v - ult); ult = pn() + extra; } for (const f of l) try { f(performance.now()); } catch (e) { console.error('fotograma: ' + (e?.stack || e)); } await new Promise((r) => setTimeout(r, 0)); } };
     window.__ev = []; const od = window.dispatchEvent.bind(window);
     window.dispatchEvent = (e) => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail)); } catch { d = '·'; } if (e.type !== 'malkevnia:ready') window.__ev.push([e.type.slice(10), d]); } return od(e); };
   }, preset);

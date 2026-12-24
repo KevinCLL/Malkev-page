@@ -9,6 +9,7 @@ Todo es procedural (geometría, texturas de canvas y sonidos), sin ficheros exte
 |---|---|
 | `camarote.js` | El módulo entero, un solo fichero ES. Solo importa `three`. |
 | `montaje.js` | Lo monta en la nave (extensión de la capa unificada, ver `malkevnia-unificada/CONTRATO.md`). |
+| `index.html` | Demo suelta: el camarote solo, para pasearlo en ordenador o móvil. La build de la nave no la copia. |
 
 ## En la nave unificada
 
@@ -84,7 +85,8 @@ ojo de buey en −Z. Se adapta al tamaño: por debajo de 6 m de fondo u 8 de anc
 | `setCalidad(c)`, `dispose()`, `on(evento, f) → off` | Calidad en caliente, desmontaje completo y eventos. |
 
 Ids de `interact`: `cama`, `manta`, `ojo`, `terminal`, `corcho`, `taza`, `hervidor`, `flexo`, `dado`, `interruptor`,
-`monstera`, `potus`, `butaca`, `gorra`, `maqueta`, `amatista`, `baul`, `armario`, `libro`, `cuadro:<id>` y `fav:<id>`.
+`monstera`, `potus`, `butaca`, `gorra`, `maqueta`, `amatista`, `opalia`, `foto`, `telescopio`, `baul`, `armario`, `libro`,
+`cuadro:<id>` y `fav:<id>`.
 
 ## Dormir
 
@@ -94,7 +96,7 @@ No hay día ni noche a bordo: despertar es solo «unas horas después».
 
 ## Rendimiento
 
-Unas 32 llamadas de dibujo y 133 000 triángulos en calidad alta, sin luces ni sombras en tiempo real. La manta deja de
+Unas 34 llamadas de dibujo y 155 000 triángulos en calidad alta, sin luces ni sombras en tiempo real. La manta deja de
 calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
 
 La fuente por piezas (datos, cuadros, taller de luz, muebles, interacción) está en la rama `claude/project-thread-b94bnb`,

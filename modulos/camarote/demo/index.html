@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Camarote del capitán</title>
+<meta name="claude:search" content="Escena 3D en primera persona: el camarote donde duerme el capitán de una nave espacial tranquila, en tonos violeta y madera. Se pasea por la habitación, se duerme en la litera con un sueño corto, se miran las estrellas por el ojo de buey, se usa la terminal del escritorio, se sirve café y se cogen libros y juegos de la balda. Es una demo jugable, estilo walking simulator, con ratón y teclado o con los dedos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --void:#07050f;--panel:rgba(18,12,36,.72);--panel-denso:rgba(18,12,36,.92);--line:rgba(170,140,255,.28);--text:#e9e2ff;--muted:#b4a8de;--accent:#b59bff;--glow:#7fd6ff;
+  --f-display:"Orbitron","Exo 2",system-ui,sans-serif;--f-body:"Exo 2",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px));
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--text);font:400 16px/1.5 var(--f-body);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;opacity:0;transition:opacity 1.2s}
+#c.lista{opacity:1}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:rgba(181,155,255,.14);font:600 13px var(--f-mono)}
+
+/* durante el paseo */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none}
+#hud>*{position:absolute}
+#mira{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(239,233,255,.85);box-shadow:0 0 0 1.5px rgba(10,6,24,.45)}
+#usar{left:50%;top:62%;transform:translate(-50%,-50%);pointer-events:auto;display:flex;align-items:center;gap:10px;min-height:44px;max-width:calc(100vw - 32px);padding:6px 18px 6px 8px;border:1px solid var(--accent);border-radius:999px;background:var(--panel);font:600 14px var(--f-mono);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#usar kbd{background:var(--accent);color:var(--void);border:0;border-radius:999px}
+#arriba{top:calc(14px + var(--st));right:var(--sr);display:flex;gap:8px}
+#arriba button{pointer-events:auto;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font:500 13px var(--f-mono)}
+#arriba button:hover{border-color:var(--accent)}
+#estado{top:calc(14px + var(--st));left:var(--sl)}
+#estado span{display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font:500 13px var(--f-mono)}
+#palanca{width:112px;height:112px;margin:-56px 0 0 -56px;border:1px solid var(--line);border-radius:50%;background:rgba(18,12,36,.35);left:92px;top:calc(100% - 108px - var(--sb))}
+#palanca i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(181,155,255,.45)}
+#hud.ocupado>*:not(#arriba){display:none}
+@media (max-width:900px){#hud.ocupado>#arriba{display:none}}
+#pista{left:50%;bottom:calc(22px + var(--sb));transform:translateX(-50%);margin:0;padding:8px 18px;border-radius:999px;background:var(--panel);color:var(--muted);font:500 13px var(--f-mono);white-space:nowrap;opacity:0;transition:opacity .5s}
+#pista.on{opacity:1}
+
+/* inicio y pausa */
+.pantalla{position:fixed;inset:0;z-index:20;overflow-y:auto;display:grid;padding:calc(24px + var(--st)) var(--sr) calc(28px + var(--sb)) var(--sl)}
+#inicio{background:linear-gradient(90deg,rgba(7,5,15,.95),rgba(7,5,15,.78) 40%,rgba(7,5,15,0) 72%);transition:opacity .6s}
+#inicio.fuera{opacity:0;pointer-events:none}
+.hoja{align-self:center;display:grid;gap:22px;max-width:470px;padding-left:clamp(0px,4vw,64px)}
+h1{margin:0;font:700 clamp(34px,5.4vw,52px)/1.06 var(--f-display);text-wrap:balance}
+h2{margin:0;font:700 26px/1.2 var(--f-display)}
+.hoja p{margin:0;max-width:44ch;color:var(--muted);font-size:17px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;margin:0;font-size:15px}
+dt{display:flex;gap:4px;color:var(--text);font-weight:600}
+dd{margin:0;color:var(--muted)}
+.boton{justify-self:start;position:relative;overflow:hidden;min-height:52px;padding:0 32px;border:0;border-radius:999px;background:var(--accent);color:var(--void);font:700 15px var(--f-display)}
+.boton:hover{background:#c7b4ff}
+.boton:disabled{background:rgba(181,155,255,.22);color:var(--text);cursor:progress}
+.boton i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(181,155,255,.35);transition:width .2s}
+.boton span{position:relative}
+#pausa{place-items:center;background:rgba(7,5,15,.62)}
+#pausa .hoja{width:min(400px,100%);padding:26px;border:1px solid var(--line);border-radius:22px;background:var(--panel-denso)}
+fieldset{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
+legend{padding:0;color:var(--muted);font-size:14px;font-weight:600}
+.opciones{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:rgba(170,140,255,.1)}
+.opciones button{min-height:44px;border:0;border-radius:10px;background:none;font-size:15px}
+.opciones button:hover{background:rgba(170,140,255,.14)}
+.opciones button[aria-pressed=true]{background:var(--accent);color:var(--void);font-weight:600}
+#negro{position:fixed;inset:0;z-index:30;background:var(--void);opacity:0;pointer-events:none;transition:opacity .45s}
+#negro.on{opacity:1}
+@media (max-width:720px),(orientation:portrait){
+  #inicio{background:linear-gradient(0deg,rgba(7,5,15,.97) 34%,rgba(7,5,15,.72) 56%,rgba(7,5,15,0) 82%)}
+  #inicio .hoja{align-self:end;gap:16px;padding-left:0}
+  .hoja p{font-size:16px}
+}
+@media (max-height:480px){.hoja{gap:12px}h1{font-size:30px}dl{gap:6px 14px;font-size:14px}}
+@media (prefers-reduced-motion:reduce){#c,#inicio,#negro,#pista,.boton i{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","camarote":"./camarote.js","a-bordo/":"../ordenador-abordo/"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="El camarote del capitán, en 3D"></canvas>
+
+<div id="hud" hidden>
+  <div id="mira"></div>
+  <button id="usar" type="button" hidden><kbd>E</kbd><span></span></button>
+  <div id="palanca" hidden><i></i></div>
+  <p id="pista"></p>
+  <div id="estado"></div>
+  <div id="arriba"><button id="bPausa" type="button">Pausa</button></div>
+</div>
+
+<main id="inicio" class="pantalla">
+  <div class="hoja">
+    <h1>Camarote del capitán</h1>
+    <p>Donde duerme el capitán de La Malkevnia: una litera, un ojo de buey con las estrellas pasando y el café siempre a mano.</p>
+    <dl id="teclas"></dl>
+    <button id="entrar" class="boton" type="button" disabled><i></i><span>Preparando el camarote…</span></button>
+  </div>
+</main>
+
+<section id="pausa" class="pantalla" hidden aria-label="Pausa">
+  <div class="hoja">
+    <h2>En pausa</h2>
+    <fieldset><legend>Calidad de la imagen</legend><div class="opciones" id="sCalidad"><button type="button" data-v="alta">Alta</button><button type="button" data-v="media">Media</button><button type="button" data-v="baja">Baja</button></div></fieldset>
+    <fieldset><legend>Sonido</legend><div class="opciones" id="sSonido"><button type="button" data-v="si">Sí</button><button type="button" data-v="no">No</button></div></fieldset>
+    <button id="seguir" class="boton" type="button"><span>Seguir</span></button>
+  </div>
+</section>
+<div id="negro"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { init } from 'camarote';
+
+const $ = (id) => document.getElementById(id), lienzo = $('c'), tactil = matchMedia('(pointer: coarse)').matches, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const leer = (k, d) => { try { return localStorage.getItem('camarote.' + k) ?? d; } catch { return d; } }, guardar = (k, v) => { try { localStorage.setItem('camarote.' + k, v); } catch {} };
+let calidad = leer('calidad', tactil ? 'media' : 'alta'), sonido = leer('sonido', 'si');
+
+$('teclas').innerHTML = (tactil
+  ? [['Pulgar izquierdo', 'caminar'], ['Arrastrar', 'mirar alrededor'], ['Botón', 'dormir, coger, encender…']]
+  : [['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>', 'caminar, con <kbd>Mayús</kbd> más deprisa'], ['Ratón', 'mirar alrededor'], ['<kbd>E</kbd>', 'dormir, coger, encender…']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+
+/* ---------- escena ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: calidad === 'baja', powerPreference: 'high-performance' }); }
+catch (e) { $('entrar').querySelector('span').textContent = 'Este navegador no puede mostrar la escena 3D'; throw e; }
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const escena = new THREE.Scene(); escena.background = new THREE.Color(0x05030c);
+const camara = new THREE.PerspectiveCamera(72, 1, 0.05, 60); camara.rotation.order = 'YXZ';
+escena.add(new THREE.HemisphereLight(0x9d8cff, 0x120c22, 0.55), new THREE.AmbientLight(0x6050a0, 0.35));
+const techo = new THREE.PointLight(new THREE.Color(0xe0a8ff).lerp(new THREE.Color(0xffffff), 0.55), 22, 0, 1.6); techo.position.set(0, 2.65, 0); escena.add(techo);
+
+let compositor = null, resplandor = null;
+function ajustar() {
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, { alta: 2, media: 1.5, baja: 1 }[calidad]);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camara.aspect = w / h; camara.fov = w < h ? 82 : 72; camara.updateProjectionMatrix();
+  if (compositor) { compositor.setPixelRatio(dpr); compositor.setSize(w, h); }
+}
+function prepararPases() {
+  resplandor?.dispose(); compositor?.dispose(); compositor = resplandor = null;
+  if (calidad !== 'baja') {
+    compositor = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    resplandor = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.82);
+    compositor.addPass(new RenderPass(escena, camara)); compositor.addPass(resplandor); compositor.addPass(new OutputPass());
+  }
+  ajustar();
+}
+prepararPases(); addEventListener('resize', ajustar);
+
+/* ---------- sonido: solo el rumor de los motores y los ruiditos del camarote ---------- */
+let audio = null, volumen = null;
+function encenderAudio() {
+  if (audio) return audio.resume?.().catch(() => {});
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)(); volumen = audio.createGain(); volumen.gain.value = 0; volumen.connect(audio.destination);
+    const n = audio.sampleRate * 4, b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); let u = 0; for (let i = 0; i < n; i++) { u = (u + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = u * 3.2 * Math.min(1, i / 4000, (n - i) / 4000); }
+    const s = audio.createBufferSource(); s.buffer = b; s.loop = true; const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 130; const g = audio.createGain(); g.gain.value = 0.5; s.connect(f); f.connect(g); g.connect(volumen); s.start();
+    aplicarSonido();
+  } catch { audio = null; }
+}
+function aplicarSonido() { if (volumen) volumen.gain.setTargetAtTime(sonido === 'si' ? 0.7 : 0, audio.currentTime, 0.3); }
+
+/* ---------- camarote ---------- */
+const ordenador = await Promise.all([import('a-bordo/ordenador-abordo.js'), import('a-bordo/datos-malkevnia.js')]).then(([o, d]) => ({ init: o.init, ROOMS: o.ROOMS, datos: d.default || d })).catch(() => null);
+const jugador = { x: 0.35, z: 2.75, yaw: 0.05, pitch: -0.04 }, ANCHO = 9, FONDO = 7.5, OJOS = 1.65, R = 0.27;
+let jugando = false, pausado = false, suspendido = false, preso = false, arrastre = false;          // preso: ratón capturado · arrastre: el navegador no deja capturarlo
+const barra = $('entrar').querySelector('i'), rotulo = $('entrar').querySelector('span');
+const cam = init(escena, { width: ANCHO, depth: FONDO }, {
+  camera: camara, renderer, calidad, ordenador, tactil, quieto,
+  progreso: (p) => { barra.style.width = Math.round(p * 100) + '%'; },
+  audio: () => (audio ? { context: audio, destino: volumen, musica: volumen } : null),
+  alTecho: (f) => { techo.intensity = 22 * f; }, pildora: (id, nodo) => { $('estado').append(nodo); return () => nodo.remove(); },
+  suspender: () => { suspendido = true; if (document.pointerLockElement) document.exitPointerLock(); }, reanudar: () => { suspendido = false; capturar(); },
+});
+
+/* ---------- ratón y teclado ---------- */
+async function capturar() {
+  if (tactil || arrastre || !jugando || pausado || document.pointerLockElement) return;
+  try { await lienzo.requestPointerLock(); } catch { if (!huboCaptura) arrastre = true; }
+}
+let huboCaptura = false;
+document.addEventListener('pointerlockerror', () => { if (!huboCaptura) arrastre = true; });
+document.addEventListener('pointerlockchange', () => {
+  const l = document.pointerLockElement === lienzo; if (l) huboCaptura = true;
+  if (preso && !l && jugando && !suspendido) { if (cam.durmiendo) cam.despertar(); else if (cam.ocupado) cam.interact(); else pausar(true); }
+  preso = l;
+});
+const girar = (dx, dy, k) => { jugador.yaw -= dx * k; jugador.pitch = Math.max(-1.35, Math.min(1.35, jugador.pitch - dy * k)); };
+const tope = (v) => Math.max(-160, Math.min(160, v));       // al capturar, algunos navegadores sueltan un salto enorme
+document.addEventListener('mousemove', (e) => { if (preso && !pausado) girar(tope(e.movementX), tope(e.movementY), 0.0021); });
+const teclas = new Set(), usar = () => { if (jugando && !pausado) cam.interact(); };
+addEventListener('keydown', (e) => {
+  if (!jugando) { if (e.code === 'Enter' && document.activeElement !== $('entrar')) $('entrar').click(); return; } if (pausado) { if (e.code === 'Escape') pausar(false); return; }
+  if (cam.ocupado && cam.tecla(e)) return;
+  if (e.target.closest?.('input,textarea')) return;
+  if (e.code === 'KeyE' || e.code === 'Enter') { if (!e.repeat) usar(); e.preventDefault(); } else if (e.code === 'Escape') pausar(true); else teclas.add(e.code);
+  if (/^Arrow|Space/.test(e.code)) e.preventDefault();
+});
+addEventListener('keyup', (e) => teclas.delete(e.code)); addEventListener('blur', () => teclas.clear());
+
+/* ---------- dedos (y ratón sin capturar): palanca a la izquierda, mirar arrastrando ---------- */
+const palanca = $('palanca'), pomo = palanca.firstElementChild, mando = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, mirada = { id: null, x: 0, y: 0 };
+lienzo.addEventListener('pointerdown', (e) => {
+  if (!jugando || pausado) return; lienzo.focus();
+  if (e.pointerType === 'mouse') { if (!arrastre && !preso && !suspendido) return void capturar(); if (preso) return; }
+  if (e.pointerType !== 'mouse' && mando.id === null && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.35 && !cam.ocupado) { Object.assign(mando, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); palanca.style.left = e.clientX + 'px'; palanca.style.top = e.clientY + 'px'; }
+  else if (mirada.id === null) Object.assign(mirada, { id: e.pointerId, x: e.clientX, y: e.clientY });
+  try { lienzo.setPointerCapture(e.pointerId); } catch {}
+});
+lienzo.addEventListener('pointermove', (e) => {
+  if (e.pointerId === mando.id) { let x = (e.clientX - mando.x0) / 52, y = (e.clientY - mando.y0) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } mando.x = x; mando.y = y; pomo.style.transform = `translate(${x * 34}px,${y * 34}px)`; }
+  else if (e.pointerId === mirada.id) { girar(-(e.clientX - mirada.x), -(e.clientY - mirada.y), e.pointerType === 'mouse' ? 0.0034 : 0.0052); mirada.x = e.clientX; mirada.y = e.clientY; }
+});
+const soltar = (e) => { if (e.pointerId === mando.id) { Object.assign(mando, { id: null, x: 0, y: 0 }); pomo.style.transform = ''; palanca.style.left = palanca.style.top = ''; } if (e.pointerId === mirada.id) mirada.id = null; };
+lienzo.addEventListener('pointerup', soltar); lienzo.addEventListener('pointercancel', soltar);
+let ultimoUso = 0; const pulsar = () => { const a = performance.now(); if (a - ultimoUso > 350) { ultimoUso = a; usar(); } };
+$('usar').addEventListener('click', pulsar); $('usar').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') pulsar(); });      // con el otro pulgar en la palanca no llega ningún click
+$('usar').addEventListener('touchend', (e) => e.preventDefault());
+
+/* ---------- entrar, pausar, ajustes ---------- */
+function pausar(si) {
+  if (!jugando || pausado === si) return; pausado = si; $('pausa').hidden = !si; teclas.clear();
+  if (si) { if (document.pointerLockElement) document.exitPointerLock(); $('seguir').focus({ preventScroll: true }); audio?.suspend?.(); } else { encenderAudio(); lienzo.focus(); capturar(); }
+}
+$('bPausa').addEventListener('click', () => pausar(true)); $('seguir').addEventListener('click', () => pausar(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(true); });
+const marcar = () => { for (const [id, v] of [['sCalidad', calidad], ['sSonido', sonido]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v); };
+function ponerCalidad(c, recordar) { if (c === calidad) return; calidad = c; if (recordar) guardar('calidad', c); cam.setCalidad(c); prepararPases(); marcar(); }
+$('sCalidad').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { elegida = true; ponerCalidad(v, true); } });
+$('sSonido').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { sonido = v; guardar('sonido', v); aplicarSonido(); marcar(); } });
+let elegida = leer('calidad', '') !== '', pistaT = 0;
+const pista = (t, s = 7) => { $('pista').textContent = t; $('pista').classList.add('on'); pistaT = s; };
+$('entrar').addEventListener('click', async () => {
+  if (jugando) return; encenderAudio(); $('negro').classList.add('on'); if (!tactil) lienzo.requestPointerLock?.()?.catch?.(() => { if (!huboCaptura) arrastre = true; });
+  await new Promise((r) => setTimeout(r, quieto ? 0 : 460)); jugando = true; $('inicio').classList.add('fuera'); setTimeout(() => { $('inicio').hidden = true; }, 700); $('hud').hidden = false; palanca.hidden = !tactil; lienzo.focus();
+  requestAnimationFrame(() => $('negro').classList.remove('on')); pista('Acércate a la litera para dormir');
+});
+
+/* ---------- bucle ---------- */
+const reloj = new THREE.Clock(), vel = { x: 0, z: 0 }; let t = 0, paso = 0, media = 16, cuenta = 0;
+function choca(x, z) { if (Math.abs(x) > ANCHO / 2 - R || Math.abs(z) > FONDO / 2 - R) return true; for (const [a, b, c, d] of cam.colliders) if (x > a - R && x < c + R && z > b - R && z < d + R) return true; return false; }
+function mover(dt) {
+  let ad = -mando.y, la = mando.x; if (teclas.has('KeyW') || teclas.has('ArrowUp')) ad += 1; if (teclas.has('KeyS') || teclas.has('ArrowDown')) ad -= 1; if (teclas.has('KeyD') || teclas.has('ArrowRight')) la += 1; if (teclas.has('KeyA') || teclas.has('ArrowLeft')) la -= 1;
+  const l = Math.max(1, Math.hypot(ad, la)), v = (teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 3.6 : 2.2) / l, s = Math.sin(jugador.yaw), c = Math.cos(jugador.yaw), k = 1 - Math.exp(-dt * 11);
+  vel.x += ((-s * ad + c * la) * v - vel.x) * k; vel.z += ((-c * ad - s * la) * v - vel.z) * k;
+  if (!choca(jugador.x + vel.x * dt, jugador.z)) jugador.x += vel.x * dt; else vel.x = 0; if (!choca(jugador.x, jugador.z + vel.z * dt)) jugador.z += vel.z * dt; else vel.z = 0;
+  const rap = Math.hypot(vel.x, vel.z); paso += rap * dt * 4.1; return quieto ? 0 : Math.sin(paso) * 0.013 * Math.min(1, rap / 2);
+}
+function escaparate() {      // detrás de la portada: la cámara se mece mirando a la litera
+  const a = quieto ? 0 : Math.sin(t * 0.13), vert = innerWidth < innerHeight; camara.position.set(0.5 + a * 0.7, 1.5, vert ? 1.7 : 0.9); camara.lookAt(vert ? 0 : -1.25, vert ? 0.62 : 1.12, -3);
+}
+function cuadro() {
+  requestAnimationFrame(cuadro); if (document.hidden) return; const real = reloj.getDelta(), dt = Math.min(0.05, real); t += dt;
+  if (!jugando) { escaparate(); if (cam.montado) cam.update(dt, { x: camara.position.x, z: camara.position.z, yaw: camara.rotation.y, pitch: camara.rotation.x, eye: camara.position.y }); }
+  else {
+    if (!cam.ocupado) { const b = pausado ? 0 : mover(dt); camara.position.set(jugador.x, (jugador.eye ?? OJOS) + b, jugador.z); camara.rotation.set(jugador.pitch, jugador.yaw, 0, 'YXZ'); camara.updateMatrixWorld(); }
+    cam.update(pausado ? 0 : dt, jugador); $('hud').classList.toggle('ocupado', cam.ocupado); const et = !cam.ocupado && cam.etiqueta, b = $('usar'); b.hidden = !et; if (et) { const s = b.lastElementChild; if (s.textContent !== et) s.textContent = et; b.firstElementChild.hidden = tactil; b.style.paddingLeft = tactil ? '18px' : ''; }
+    if (pistaT > 0 && ((pistaT -= dt) <= 0 || et || cam.ocupado)) { pistaT = 0; $('pista').classList.remove('on'); }
+    // si el equipo no llega, baja un escalón solo (salvo que la calidad se haya elegido a mano)
+    media += (real * 1000 - media) * 0.03; if (++cuenta > 240 && media > 34 && !elegida && calidad !== 'baja') { cuenta = 0; media = 16; ponerCalidad(calidad === 'alta' ? 'media' : 'baja', false); }
+  }
+  if (compositor) compositor.render(); else renderer.render(escena, camara);
+}
+window.demo = { cam, jugador, camara, renderer, get compositor() { return compositor; } };
+marcar();
+await cam.listo; lienzo.classList.add('lista'); reloj.getDelta(); cuadro();
+rotulo.textContent = 'Entrar'; barra.remove(); $('entrar').disabled = false;
+</script>
+</body>
+</html>

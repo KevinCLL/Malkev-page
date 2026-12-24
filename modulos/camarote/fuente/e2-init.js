@@ -102,7 +102,12 @@ export function init(escena, sitio = {}, opciones = {}) {
       taza = { g, malla, cafe, nivel: 0.9, calor: 1, base: g.position.clone(), vapor, vapor2, hervor: 0 }; }
     { const g = vestir(dd.geo, [0.4, 0.4, 0.6, 0.2], [0.9, 0.5]), malla = new THREE.Mesh(g, M.ceramica); malla.onBeforeRender = alPintar; const y = S.P.dado[1] + 0.0191 + 0.001; malla.position.set(S.P.dado[0], y, S.P.dado[2]); malla.quaternion.copy(dd.giro(20)).premultiply(q1.setFromAxisAngle(UP, 0.7)); grupo.add(malla); dado = { malla, giro: dd.giro, y, t: -1, valor: 20 }; bañarDado(); }
     if (calidad !== 'baja') { polvo = crearPolvo(calidad === 'alta' ? 150 : 70, [S.xL + 0.3, S.xR - 0.3, 0.2, 2.6, S.zB + 0.4, S.zF - 0.3], new THREE.Vector3(0, 1.3, S.zB + 0.9)); grupo.add(polvo); }
-    if (o.shell) { const g = new THREE.BoxGeometry(1.2, 0.04, 1.2), m = new THREE.MeshBasicMaterial({ color: 0xcbb2ff, toneMapped: false }); M.panel = m; const p = new THREE.Mesh(g, m); p.position.y = H - 0.02; grupo.add(p); }
+    if (o.shell) {      // panel de techo propio, con la misma rejilla que los de la nave
+      const c = lienzo(256, 128), g = c.getContext('2d'); g.fillStyle = '#0c0818'; g.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 8; i++) { const x = (i % 4) * 64 + 5, y = (i >> 2) * 64 + 5, d = g.createRadialGradient(x + 27, y + 27, 6, x + 27, y + 27, 44); d.addColorStop(0, '#ffffff'); d.addColorStop(1, '#a99bd0'); g.fillStyle = d; g.fillRect(x, y, 54, 54); }
+      M.panel = new THREE.MeshBasicMaterial({ map: textura(c), color: 0xcbb2ff, toneMapped: false }); const p = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.05).rotateX(Math.PI / 2), M.panel); p.position.y = H - 0.035; grupo.add(p);
+      M.panelMarco = new THREE.MeshBasicMaterial({ color: 0x120c22 }); const marco = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.03, 1.15), M.panelMarco); marco.position.y = H - 0.017; grupo.add(marco);
+    }
     for (const [x0, z0, x1, z1] of S.col) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { v1.set(x, 0, z).applyMatrix4(aMundo); a = Math.min(a, v1.x); b = Math.min(b, v1.z); c = Math.max(c, v1.x); d = Math.max(d, v1.z); } colliders.push([a, b, c, d]); }
     U.uSalaC.value.set(0, H / 2, 0); U.uSalaH.value.set(W / 2 + 0.1, H / 2 + 0.2, D / 2 + 0.02);
     definirObjetivos(); iluminar(0, true); grupo.traverse((n) => { n.userData.sala = 'camarote'; }); T = Object.assign(T, { lotes: null });
@@ -241,7 +246,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   let entrada = null;
   function abrirTerminal() {
     const O = o.ordenador, datos = O.datos || O.data || {}, planetas = [['thalassa', 'Thalassa'], ['verdalia', 'Verdalia'], ['brasa', 'Brasa Menor'], ['gelida', 'Gélida'], ['opalia', 'Opalia'], ['izaro', 'Izaro'], ['abismo', 'El Abismo']].map(([id, name]) => ({ id, name, sub: 'destino de la ruta de navegación' }));
-    const salir = (fn) => { cerrar(); if (fn) pendiente = fn; }; let pendiente = null; terminalPendiente = () => { const f = pendiente; pendiente = null; f?.(); };
+    const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
       onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
@@ -256,7 +261,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     });
     const viejo = texTerm; texTerm = mat.T(term.canvas, { aniso: 8 }); M.pantalla.map = texTerm; M.pantalla.needsUpdate = true; viejo?.dispose(); term.blur?.();
   }
-  let terminalPendiente = null, termSucia = false;
+  let termSucia = false;
   const salasTerminal = (O) => { const b = (O.ROOMS || O.salas || null); if (!b) return undefined; return b.some((r) => r.id === 'camarote') ? b : [...b, { id: 'camarote', name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['cama', 'litera', 'dormitorio', 'habitacion'] }]; };
   function usarTerminal() {
     if (!term) { ui.aviso('La terminal está en reposo.', { icono: '💤' }); return; }
@@ -271,7 +276,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     if (modo === 'tumbado') return levantarse(); if (modo === 'durmiendo') { saltar = true; return true; }
     const era = modo; ui.pista(null); ui.cerrarFicha(); modo = 'volviendo';
     if (era === 'terminal') { term.blur?.(); entrada?.blur(); }
-    correr((function* () { if (mano) yield* soltar(); yield* volver(era === 'ficha' && !conViaje ? 0.12 : era === 'ojo' ? 1.2 : 0.8); conViaje = false; seguir(); if (era === 'terminal') { const f = terminalPendiente; f?.(); } })()); return true;
+    correr((function* () { if (mano) yield* soltar(); yield* volver(era === 'ficha' && !conViaje ? 0.12 : era === 'ojo' ? 1.2 : 0.8); conViaje = false; seguir(); })()); return true;
   }
   let conViaje = false;
 
@@ -294,7 +299,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     ui.verFicha(fichaFavorito(it) + `<p class="cmr-txt cmr-mini">${o.tactil ? 'Desliza' : 'Arrastra'} para darle la vuelta${o.tactil ? '' : ' · E o Esc para dejarlo'}</p>`, acc); if (k.evento) emitir('item', { kind: k.evento, id: it.id, title: it.titulo });
     mandoCamara.p = o.camera?.position.clone() ?? new THREE.Vector3(); mandoCamara.yaw = jugador?.yaw ?? 0; mandoCamara.pitch = jugador?.pitch ?? 0; mandoCamara.roll = 0; mandoCamara.libre = null;
   }
-  let destino = null;
+  let destino = null;      // adónde ir, o qué hacer, en cuanto la vista vuelva a su sitio
   function pasoMano(dt) {
     const m = mano, c = o.camera; if (!m || !c) return; m.u += (m.meta - m.u) * (dt ? 1 - Math.exp(-dt * (o.quieto ? 30 : 6.5)) : 0); if (Math.abs(m.meta - m.u) < 0.002) m.u = m.meta;
     const f = m.f.f, caja = esCaja(m.f.it), tomo = esTomo(m.f.it), alto = caja ? f.d : f.h, ancho = caja ? f.w : f.d, F = campo(), est = estrecho(), D0 = 0.36, vis = est ? 0.36 : 0.62, k = Math.min(D0 * F.v * 2 * vis / alto, D0 * F.h * 2 * (est ? 0.62 : 0.4) / ancho), e = smooth(m.u);
@@ -406,14 +411,14 @@ export function init(escena, sitio = {}, opciones = {}) {
     const px = jugador?.x ?? o.camera?.position.x ?? s.x, pz = jugador?.z ?? o.camera?.position.z ?? s.z; v1.set(px, 0, pz).applyMatrix4(aLocal); const lx = v1.x, lz = v1.z;
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
-    if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
+    if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; if (typeof d === 'function') d(); else { emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
     if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); pasoManta(dt, lx, lz);
     actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : '';
   }
   function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.luzHorneada && M[k].userData.brillos) { if (c === 'baja') delete M[k].defines.BRILLOS; else M[k].defines.BRILLOS = 1; M[k].needsUpdate = true; } }
   function dispose() {
     if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
-    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
+    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
   }
 
   /* ================================================================ fuentes y arranque */

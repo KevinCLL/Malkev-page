@@ -109,7 +109,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const almo = { cx: -0.73, cy: 0.635, cz: zB + 0.92, rx: 0.215, ry: 0.085, rz: 0.36 };
   almohada(almo.cx, almo.cy, almo.cz, almo.rx, almo.ry, almo.rz, 0.45, M.sabana, 0xf1eafa, { rz: 0.1, ry: 0.04 });
   almohada(-0.72, 0.745, zP + 0.16, 0.2, 0.075, 0.2, 0, M.tejido, OCRE, { rx: 1.2, ry: 0.35, rz: 0.1 });
-  almohada(-0.28, 0.73, zP + 0.13, 0.18, 0.07, 0.18, 0, M.tejido, 0x3f8f8b, { rx: 1.28, ry: -0.18, rz: -0.12 });
+  almohada(0.74, 0.755, zP + 0.15, 0.18, 0.07, 0.18, 0, M.tejido, 0x3f8f8b, { rx: 1.22, ry: -0.3, rz: -0.12 });
   T.ocluye(-0.73, 0.63, zB + 0.92, 0.17, 0.05, 0.3);
   // cortinas recogidas a los lados
   for (const s of [-1, 1]) {
@@ -218,7 +218,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   T.pon(M.pared, geoRejilla(rango(ax0, ax1, 0.11), rango(b1, b2 - 0.026, 0.09), zB + 0.029, 0, 1, 1, { esc: 1.7 }), {}, { color: 0x3a2a5e });
   T.caja(M.madera, [ax0, ax1], [b2 - 0.052, b2 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
   T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b2 - 0.04, b2 - 0.026], [zB + 0.274, zB + 0.292], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.7, 1.15, 0.66) });
-  T.tira(G_CALIDA, [ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.32, { alcance: 1.7, n: [0, -0.88, -0.47] });
+  T.tira(G_CALIDA, [ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.21, { alcance: 1.7, n: [0, -0.88, -0.47] });
   T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b1 - 0.04, b1 - 0.026], [zB + 0.25, zB + 0.274], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.0, 0.56) });
   T.caja(M.madera, [ax0, ax1], [b1 - 0.052, b1 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
   T.tira(G_CALIDA, [ax0 + 0.05, b1 - 0.05, zB + 0.25], [ax1 - 0.05, b1 - 0.05, zB + 0.25], 0.17, { alcance: 1.7, n: [0, -0.92, -0.3] });
@@ -379,7 +379,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
       T.ocluye(0, 0.055, 0, 0.07, 0.045, 0.07);
     }); T.mancha(px + 0.02, 1.7565, zF - 0.145, 0.15, 0.13, 0.6);
     // bufanda: dos cabos de punto colgados del gancho
-    for (const [k, largo, dz, dxb] of [[0, 0.62, 0.028, 0.02], [1, 0.47, 0.008, -0.035]]) T.pon(M.tejido, geoParam(16, 26, (u, v) => { const a = lerp(0.028, 0.076, smooth(v * 2.6)), on = Math.sin(u * Math.PI * 5 + k) * lerp(0.011, 0.006, v); return [px - 0.12 + dxb * smooth(v * 2) + (u - 0.5) * 2 * a, 1.672 - v * largo - 0.012 * Math.pow(Math.abs(u - 0.5) * 2, 2) * (1 - v), zF - 0.108 + dz * -1 * smooth(v * 3 + 0.2) + on + 0.05 * smooth(v * 1.2)]; }, { uv: (u, v) => [u * 5, v * 20], invertir: true }), {}, { color: k ? 0xa8672f : 0xc98a3c });
+    for (const [k, largo, dz, dxb] of [[0, 0.62, 0.028, 0.02], [1, 0.47, 0.008, -0.035]]) T.pon(M.manta, geoParam(16, 26, (u, v) => { const a = lerp(0.028, 0.076, smooth(v * 2.6)), on = Math.sin(u * Math.PI * 5 + k) * lerp(0.011, 0.006, v); return [px - 0.12 + dxb * smooth(v * 2) + (u - 0.5) * 2 * a, 1.672 - v * largo - 0.012 * Math.pow(Math.abs(u - 0.5) * 2, 2) * (1 - v), zF - 0.108 + dz * -1 * smooth(v * 3 + 0.2) + on + 0.05 * smooth(v * 1.2)]; }, { uv: (u, v) => [u * 0.36, v * largo / 0.46], invertir: true }), {}, { color: k ? 0xd9a7a0 : 0xffc9b4 });
     // telescopio de latón apuntando al ojo de buey
     if (W >= 8.6) {
       const tx = xR - 0.86, tz = zF - 0.92, ry = Math.atan2(-tx, zB - tz), yA2 = 1.18; P.catalejo = [tx, 1.36, tz];
