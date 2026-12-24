@@ -287,7 +287,7 @@ export default {
         float d2=length(vec2(dx,Y-w*0.8))-w*1.35;
         return sminK(cap,min(d1,d2),0.03);
       }
-      float icingD(vec3 n){return min(capD(n,n.y,uCapN,0.0),capD(n,-n.y,uCapS,1.0));}
+      float icingD(vec3 n){float d=1e9;for(int j=uMxCero;j<2;j++)d=min(d,capD(n,j==0?n.y:-n.y,j==0?uCapN:uCapS,float(j)));return d;}
     `;
 
     const FRAG = /* glsl */`
@@ -313,19 +313,12 @@ export default {
       }
       vec3 pal(float i){i=mod(i,uNC);return i<0.5?uC0:i<1.5?uC1:i<2.5?uC2:i<3.5?uC3:i<4.5?uC4:uC5;}
       float stripeS(vec3 n){
-        if(uVar<0.5){
-          vec3 q=swirl(n);
-          return dot(q,uAxis)*uFreq+snoise(q*2.0+uSeed)*0.06;
-        }
-        if(uVar>2.5&&uVar<3.5){
-          float th=atan(n.z,n.x);
-          return th/(2.0*PI)*uArms+n.y*uTwist+snoise(n*2.0+uSeed)*0.08;
-        }
-        vec3 n2=swirl(n);
-        vec3 q=n2*1.1+uSeed;
-        vec3 w=vec3(snoise(q),snoise(q+vec3(5.2,1.3,2.8)),snoise(q+vec3(1.7,9.2,4.1)));
-        vec3 q2=n2+w*uWarp;
-        return dot(q2,uAxis)*uFreq+fbm(q2*1.6+uSeed.zxy,2)*uWarp*1.6;
+        bool rayas=uVar<0.5,trenza=uVar>2.5&&uVar<3.5,vetas=!rayas&&!trenza;
+        vec3 m=trenza?n:swirl(n),q=m*1.1+uSeed,w=vec3(0.0);
+        ${ctx.ruidosGLSL([['s1', 'm*2.0+uSeed', 1, '', '!vetas'], ['w.x', 'q', 1, '', 'vetas'], ['w.y', 'q+vec3(5.2,1.3,2.8)', 1, '', 'vetas'], ['w.z', 'q+vec3(1.7,9.2,4.1)', 1, '', 'vetas'], ['s2', '(m+w*uWarp)*1.6+uSeed.zxy', 2, '', 'vetas']])}
+        if(rayas)return dot(m,uAxis)*uFreq+s1*0.06;
+        if(trenza)return atan(n.z,n.x)/(2.0*PI)*uArms+n.y*uTwist+s1*0.08;
+        return dot(m+w*uWarp,uAxis)*uFreq+s2*uWarp*1.6;
       }
       void main(){
         vec3 n=normalize(vObj);
@@ -351,14 +344,14 @@ export default {
         // glaseado con goterones
         float ice=0.0;
         if(uIcing>0.5){
-          float d=icingD(n);
-          float px=fwidth(d)+0.002;
-          ice=smoothstep(px,-px,d);
           float e=0.004;
           vec3 t1=normalize(cross(n,abs(n.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
           vec3 t2=cross(n,t1);
-          float gx=(icingD(normalize(n+t1*e))-d)/e;
-          float gz=(icingD(normalize(n+t2*e))-d)/e;
+          vec3 q=vec3(0.0); // altura del glaseado aquí y a un paso hacia cada lado
+          for(int j=uMxCero;j<3;j++){float a=icingD(j==0?n:normalize(n+(j==1?t1:t2)*e));if(j==0)q.x=a;else if(j==1)q.y=a;else q.z=a;}
+          float d=q.x,gx=(q.y-d)/e,gz=(q.z-d)/e;
+          float px=fwidth(d)+0.002;
+          ice=smoothstep(px,-px,d);
           float bev=smoothstep(-0.035,0.0,d)*ice;
           N=normalize(mix(N,n,ice)+(t1*gx+t2*gz)*bev*0.9);
           float shadowOut=(1.0-ice)*exp(-max(d,0.0)/0.012)*0.35;
@@ -495,10 +488,12 @@ export default {
         // bolas de algodón: celdas de Voronoi redondeadas en dos escalas (relieve convexo, como coliflor)
         float puff(vec3 p,int oct){
           vec3 q=p*uScale+uSeed+vec3(uTime*0.004,0.0,-uTime*0.002);
-          q+=vec3(snoise(p*1.7+uSeed),snoise(p*1.7+uSeed.yzx+4.0),snoise(p*1.7+uSeed.zxy+8.0))*0.55;
-          vec3 v1=voronoi(q);
+          vec3 w=vec3(0.0);
+          ${ctx.ruidosGLSL([['w.x', 'p*1.7+uSeed'], ['w.y', 'p*1.7+uSeed.yzx+4.0'], ['w.z', 'p*1.7+uSeed.zxy+8.0']])}
+          q+=w*0.55;
+          ${ctx.celdasGLSL([['v1', 'q'], ['v2', 'q*2.3+7.3', 'oct>1']])}
           float h=1.0-pow(abs(min(v1.x*1.15,1.0)),2.0);
-          if(oct>1){vec3 v2=voronoi(q*2.3+7.3);h=h*0.6+(1.0-pow(abs(min(v2.x*1.15,1.0)),2.0))*0.4;}
+          if(oct>1){h=h*0.6+(1.0-pow(abs(min(v2.x*1.15,1.0)),2.0))*0.4;}
           return h;
         }`;
       const CL_VERT = /* glsl */`
@@ -525,17 +520,17 @@ export default {
           vec3 n=normalize(vObj);
           vec3 L=normalize(vLobj);
           vec3 V=normalize(vCobj-vObj);
-          float d=puff(n,OCT);
           vec3 t1=normalize(cross(n,abs(n.y)<0.99?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
           vec3 t2=cross(n,t1);
-          float e=0.006;
-          float dx=puff(normalize(n+t1*e),OCT)-d,dz=puff(normalize(n+t2*e),OCT)-d;
+          float e=0.006,d=0.0,dx=0.0,dz=0.0;
+          for(int j=uMxCero;j<3;j++){float h=puff(j==0?n:normalize(n+(j==1?t1:t2)*e),OCT);if(j==0)d=h;else if(j==1)dx=h-d;else dz=h-d;}
           vec3 N=normalize(n-(t1*dx+t2*dz)*(0.9/e)*0.045);
           float NL=dot(N,L);
           float nl0=dot(n,L);
           float wrap=max((NL+0.45)/1.45,0.0)*smoothstep(-0.3,0.15,nl0);
           float ao=0.62+0.38*d;
-          float k=snoise(n*1.7+uSeed.zxy)*0.5+0.5+snoise(n*4.0+uSeed)*0.12;
+          ${ctx.ruidosGLSL([['k1', 'n*1.7+uSeed.zxy'], ['k2', 'n*4.0+uSeed']])}
+          float k=k1*0.5+0.5+k2*0.12;
           vec3 c=mix(mix(uC0,uC1,smoothstep(0.38,0.48,k)),uC2,smoothstep(0.64,0.74,k));
           vec3 col=c*wrap*ao*uLightColor;
           // translucidez del azúcar hilado: bordes encendidos y contraluz

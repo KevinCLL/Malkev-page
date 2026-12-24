@@ -205,11 +205,12 @@ export default {
 uniform int uMode;uniform float uCapCos;uniform vec4 uWin[6];uniform int uNWin;uniform vec3 uSeedH;uniform float uCrackS;uniform float uCrackW;
 // > 0 dentro de una abertura
 float holeField(vec3 n){
-  float e=snoise(n*5.0+uSeedH)*0.028+snoise(n*13.0+uSeedH.zxy)*0.012;
+  ${ctx.ruidosGLSL([['e1', 'n*5.0+uSeedH', 1, '', 'uMode!=2'], ['e2', 'n*13.0+uSeedH.zxy', 1, '', 'uMode!=2'], ['rg', 'n*1.6+uSeedH.yzx', 1, '', 'uMode==2']])}
+  float e=e1*0.028+e2*0.012;
   if(uMode==0){return abs(n.y)-uCapCos+e;}
   if(uMode==2){
     vec3 vv=voronoi(n*uCrackS+uSeedH);
-    float reg=smoothstep(0.35,0.6,snoise(n*1.6+uSeedH.yzx)*0.5+0.5);
+    float reg=smoothstep(0.35,0.6,rg*0.5+0.5);
     return (uCrackW*reg-(vv.y-vv.x))*1.5;
   }
   float m=-2.0;
@@ -236,7 +237,7 @@ void main(){
     return;}
   float h=fbm(n*3.0+uSeedH,uOct)*0.5+0.5;
   vec3 c=mix(uExtB,uExtA,smoothstep(0.3,0.75,h));
-  vec3 vv=voronoi(n*7.0+uSeedH.zxy);
+  ${ctx.celdasGLSL([['vv', 'n*7.0+uSeedH.zxy'], ['v2', 'n*4.5+uSeedH.yzx']])}
   float cr=smoothstep(0.05,0.0,vv.y-vv.x);
   c=mix(c,uGrieta,cr*0.6);
   vec3 N=normalize(vWorldN);vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
@@ -247,7 +248,6 @@ void main(){
   // luz del sol interior que se escapa: borde de las aberturas y grietas finas
   float rim=smoothstep(-0.07,0.0,f);
   col+=uSunCol*rim*rim*(0.5+0.6*night);
-  vec3 v2=voronoi(n*4.5+uSeedH.yzx);
   float leak=smoothstep(0.03,0.0,v2.y-v2.x)*step(0.55,fract(v2.z*7.13))*uLeak;
   col+=uSunCol*leak*(0.25+0.9*night)*(0.8+0.2*sin(uTime*0.6+v2.z*20.0));
   // ciudades del borde y del exterior
@@ -285,11 +285,11 @@ void main(){
     #include <colorspace_fragment>
     return;}
   vec3 p=n*2.1+uSeedH;
-  vec3 w=vec3(snoise(p*0.7),snoise(p*0.7+5.1),snoise(p*0.7+9.3));
-  float h=fbm(p+w*0.4,uOct)*0.5+0.5;
+  vec3 w=vec3(0.0);
+  ${ctx.ruidosGLSL([['w.x', 'p*0.7'], ['w.y', 'p*0.7+5.1'], ['w.z', 'p*0.7+9.3'], ['h', 'p+w*0.4', 'uOct'], ['moist', 'p*1.4+3.0'], ['cl', 'n*3.2+uSeedH.zxy+vec3(uTime*0.004,0.0,0.0)', 4]])}
+  h=h*0.5+0.5;moist=moist*0.5+0.5;cl=cl*0.5+0.5;
   float land=smoothstep(uSea-0.005,uSea+0.005,h);
   float e=clamp((h-uSea)/(1.0-uSea)*2.5,0.0,1.0);
-  float moist=snoise(p*1.4+3.0)*0.5+0.5;
   vec3 lc=mix(mix(uL0,uL1,smoothstep(0.3,0.7,moist)),uL2,smoothstep(0.45,0.75,e));
   lc=mix(lc,uL3,smoothstep(0.82,0.96,e));
   float dep=clamp((uSea-h)*7.0,0.0,1.0);
@@ -299,7 +299,6 @@ void main(){
   float city=civLights(n,uCiv,uSeedH*0.13)*land;
   base=mix(base,vec3(0.55,0.52,0.48),clamp(city,0.0,1.0)*0.35);
   // nubes
-  float cl=fbm(n*3.2+uSeedH.zxy+vec3(uTime*0.004,0.0,0.0),4)*0.5+0.5;
   float clouds=smoothstep(0.62-uClouds*0.2,0.78-uClouds*0.16,cl);
   // luz del sol interior (desde el centro): siempre arriba; si es de dos caras, gira
   float day=1.0;

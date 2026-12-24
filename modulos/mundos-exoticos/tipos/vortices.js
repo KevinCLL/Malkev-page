@@ -341,13 +341,12 @@ float hebras(vec3 p,float fw){
   for(int i=0;i<OCT;i++){s+=a*snoise(p)*(1.0-smoothstep(0.35,1.1,fw*f));n+=a;a*=0.56;p=p*2.03+vec3(1.7,9.2,4.1);f*=2.03;}
   return s/n;
 }
-float nubes(vec2 P){return fbm(aDir(P)*vec3(3.4,10.0,3.4)+uSeed*0.7+vec3(0.0,uTime*0.004,0.0),OCN);}
+vec3 enNubes(vec2 P){return aDir(P)*vec3(3.4,10.0,3.4)+uSeed*0.7+vec3(0.0,uTime*0.004,0.0);}
 void main(){
   vec3 n=normalize(vObj);
   vec2 P=vec2(atan(n.z,n.x),asin(clamp(n.y,-1.0,1.0)));
   float ojo=0.0,muro=0.0,jet=0.0,man=0.0;
-  P=polo(P,1.0,uHexN,ojo,jet);
-  P=polo(P,-1.0,uHexS,ojo,jet);
+  for(int j=uMxCero;j<2;j++)P=polo(P,j==0?1.0:-1.0,j==0?uHexN:uHexS,ojo,jet);
   if(uMan.z>0.0){
     float cl=cos(uMan.y);
     vec2 d=vec2((mod(P.x-uMan.x-uManV*uTime+PI,TAU)-PI)*cl*0.62,P.y-uMan.y);
@@ -355,12 +354,16 @@ void main(){
     if(q<1.6){float f=max(0.0,1.0-q/1.6);f*=f;vec2 e=giro(d,uMan.w*f);man=smoothstep(1.0,0.72,q+0.12*sin(atan(e.y,e.x)*2.0+q*9.0));P+=vec2((e.x-d.x)/(cl*0.62),e.y-d.y);ojo=max(ojo,smoothstep(0.02,0.0,q)*0.6);}
   }
   int b0=banda(P.y);
-  if(b0>0)P=cadena(P,b0-1,ojo,muro);
-  if(b0<NC)P=cadena(P,b0,ojo,muro);
+  for(int j=uMxCero;j<2;j++){int k=b0-1+j;if(k>=0&&k<NC)P=cadena(P,k,ojo,muro);}
   vec2 P1=P;
   P=remolinos(P);
   vec3 m=aDir(P);
-  vec3 w=vec3(snoise(m*vec3(3.0,6.0,3.0)+uSeed),snoise(m*vec3(8.0,16.0,8.0)+uSeed*1.3),0.0);
+  // nubes altas (nu) y su sombra (nus), desplazada hacia el lado contrario al sol
+  float ndl0=dot(n,uSolO);
+  vec3 este=normalize(vec3(-n.z,0.0,n.x)+vec3(1e-4,0.0,0.0)),norte=cross(este,n)*-1.0;
+  vec2 sh=vec2(dot(uSolO,este)/max(cos(P1.y),0.2),dot(uSolO,norte))*0.030/max(ndl0,0.35);
+  vec3 w=vec3(0.0);
+  ${ctx.ruidosGLSL([['w.x', 'm*vec3(3.0,6.0,3.0)+uSeed'], ['w.y', 'm*vec3(8.0,16.0,8.0)+uSeed*1.3'], ['nu', 'enNubes(P1)', 'OCN'], ...(baja ? [] : [['nus', 'enNubes(P1+sh)', 'OCN']])])}
   P.y+=uOnda*w.x+uOnda*0.32*w.y;
   // banda de origen y vetas
   float dB=10.0;int iB=0;
@@ -387,18 +390,14 @@ void main(){
   c*=1.0-0.62*ojo;
 
   vec3 V=normalize(uCamO-n);float mu=max(dot(n,V),0.0);
-  float ndl0=dot(n,uSolO);
   // relieve de las cimas: sigue la pendiente de la veta en pantalla
   vec3 N=mxRelieve(n,vObj,(gr*0.0062+muro*0.006+jet*0.007-ojo*0.006)*smoothstep(0.10,0.45,mu)*(1.0-smoothstep(0.008,0.024,fw)),0.8);
   float lam=max(dot(N,uSolO)*0.86+0.14*ndl0,0.0)*smoothstep(-0.06,0.16,ndl0);
-  // nubes altas y su sombra, desplazada hacia el lado contrario al sol
-  vec3 este=normalize(vec3(-n.z,0.0,n.x)+vec3(1e-4,0.0,0.0)),norte=cross(este,n)*-1.0;
-  vec2 sh=vec2(dot(uSolO,este)/max(cos(P1.y),0.2),dot(uSolO,norte))*0.030/max(ndl0,0.35);
-  float nu=nubes(P1),um=0.62-uNubes*0.42;
+  float um=0.62-uNubes*0.42;
   float alto=smoothstep(um,um+0.34,nu)*(1.0-ojo);
   float somb=0.0;
 #ifndef BAJA
-  somb=smoothstep(um,um+0.34,nubes(P1+sh))*(1.0-alto)*smoothstep(0.0,0.2,ndl0);
+  somb=smoothstep(um,um+0.34,nus)*(1.0-alto)*smoothstep(0.0,0.2,ndl0);
 #endif
   c=mix(c,uNubeC*(0.80+0.2*nu),alto*0.62);
   c*=1.0-0.42*somb;

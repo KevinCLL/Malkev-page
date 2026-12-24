@@ -210,6 +210,14 @@ float tbArrow(vec2 p){
   return min(shaft,head);
 }`;
 
+// Todos los ruidos de una casilla en un solo bucle (ver ruidosGLSL), y cada una solo hace los de su material.
+// grain: grano del cartón; lav y lav2: lava; mo: musgo, nieve y hielo; ve1 y ve2: vetas; br: barniz irregular
+const TB_RUIDOS = [
+  ['grain', 'vObj*95.0', 1, '', 'top>0.5'], ['lav', 'vObj*30.0+vec3(0.0,uTime*0.04,uTime*0.03)', 3, '', 'top>0.5&&k>=2.5&&k<3.5'], ['lav2', 'vObj*70.0-vec3(uTime*0.06)', 1, '', 'top>0.5&&k>=2.5&&k<3.5'],
+  ['mo', 'vObj*(k<6.5?60.0:k<14.5?45.0:90.0)', 1, '', 'top>0.5&&((k>=5.5&&k<6.5)||k>=13.5)'],
+  ['ve1', 'uVeins>1.5?vObj*20.0:vObj*9.0+rnd*7.0', 1, '', 'top>0.5&&uVeins>0.5&&k>=11.5&&k<13.5'], ['ve2', 'vObj*23.0', 1, '', 'top>0.5&&uVeins>0.5&&uVeins<=1.5&&k>=11.5&&k<13.5'],
+  ['br.x', 'vObj*40.0', 1, '', 'top>0.5'], ['br.y', 'vObj*40.0+7.0', 1, '', 'top>0.5'], ['br.z', 'vObj*40.0+13.0', 1, '', 'top>0.5'],
+];
 const TB_TILE_FRAG = /* glsl */`
 uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform vec3 uAmb;uniform vec3 uLava;uniform float uVeins;
 varying vec3 vColor;varying vec4 vInfo;varying vec3 vLocal;varying vec3 vEmit;
@@ -222,9 +230,10 @@ void main(){
   vec3 col=vColor;vec2 lp=vLocal.xy;float rnd=vLocal.z;
   vec3 N=normalize(vWN);vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWP);
   float gloss=0.22;float gpow=40.0;vec3 always=vec3(0.0);
-  float top=step(0.9,part);
+  float top=step(0.9,part);vec3 br=vec3(0.0);
+  #MANCHAS
   if(top>0.5){
-    float grain=snoise(vObj*95.0)*0.5+0.5;
+    grain=grain*0.5+0.5;
     if(k<0.5){ col*=0.95+0.07*grain;gloss=0.14; }
     else if(k<1.5){ // agua barnizada
       float w=sin((lp.x*0.7+lp.y)*7.0+uTime*0.7+rnd*6.28)*sin(lp.x*4.0-lp.y*2.0-uTime*0.45+rnd*3.0);
@@ -233,9 +242,7 @@ void main(){
     }
     else if(k<2.5){ col*=1.0+0.1*(1.0-length(lp));gloss=0.55;gpow=55.0; }
     else if(k<3.5){ // lava / magia
-      float n=fbm(vObj*30.0+vec3(0.0,uTime*0.04,uTime*0.03),3);
-      float n2=snoise(vObj*70.0-vec3(uTime*0.06));
-      vec3 lv=mix(uLava*0.45,uLava*1.5+vec3(0.25,0.18,0.05),smoothstep(-0.25,0.55,n+n2*0.2));
+      vec3 lv=mix(uLava*0.45,uLava*1.5+vec3(0.25,0.18,0.05),smoothstep(-0.25,0.55,lav+lav2*0.2));
       always=lv*(0.85+0.15*sin(uTime*0.8+rnd*6.0));col=lv*0.25;gloss=0.4;
     }
     else if(k<4.5){ // muro: sillares
@@ -247,19 +254,19 @@ void main(){
       vec3 vo=voronoi(vObj*34.0);float crack=smoothstep(0.06,0.0,vo.y-vo.x);
       col*=(0.9+0.14*vo.z)*(1.0-0.35*crack)*(0.94+0.08*grain);
     }
-    else if(k<6.5){ col*=0.82+0.3*smoothstep(0.2,0.9,snoise(vObj*60.0)*0.5+0.5); }
+    else if(k<6.5){ col*=0.82+0.3*smoothstep(0.2,0.9,mo*0.5+0.5); }
     else if(k<7.5){ float st=sin((lp.x+lp.y)*18.0+rnd*3.0);col*=0.9+0.16*smoothstep(-0.2,0.8,st); }
     else if(k<8.5){ float d=step(0.82,hash13(floor(vObj*260.0)));col=mix(col*(0.95+0.08*grain),vec3(1.0,0.97,0.85),d*0.55); }
     else if(k<9.5){ float st=sin(lp.y*10.0+sin(lp.x*4.0+rnd*6.0)*1.4);col*=0.88+0.18*smoothstep(-0.3,0.9,st); }
     else if(k<10.5){ float st=sin(lp.y*8.0+sin(lp.x*3.0)*1.8+rnd*5.0);col*=0.93+0.11*smoothstep(0.0,1.0,st); }
     else if(k<11.5){ col*=0.9+0.15*grain; }
     else if(k<13.5){ // casillas de ajedrez: vetas de mármol o madera
-      if(uVeins>1.5){ float g=sin((lp.x*1.3+snoise(vObj*20.0)*0.6)*14.0+rnd*7.0);col*=0.9+0.12*g; }
-      else if(uVeins>0.5){ float vn=abs(snoise(vObj*9.0+rnd*7.0)+0.5*snoise(vObj*23.0));col=mix(col,col*(k<12.5?0.72:1.6)+0.02,smoothstep(0.06,0.0,vn)*0.6); }
+      if(uVeins>1.5){ float g=sin((lp.x*1.3+ve1*0.6)*14.0+rnd*7.0);col*=0.9+0.12*g; }
+      else if(uVeins>0.5){ float vn=abs(ve1+0.5*ve2);col=mix(col,col*(k<12.5?0.72:1.6)+0.02,smoothstep(0.06,0.0,vn)*0.6); }
       col*=0.97+0.05*grain;gloss=0.6;gpow=80.0;
     }
-    else if(k<14.5){ col*=0.6+0.5*smoothstep(0.1,0.9,snoise(vObj*45.0)*0.5+0.5); gloss=0.05; }
-    else { col*=0.85+0.3*smoothstep(0.3,0.9,snoise(vObj*90.0)*0.5+0.5);gloss=0.9;gpow=90.0; }
+    else if(k<14.5){ col*=0.6+0.5*smoothstep(0.1,0.9,mo*0.5+0.5); gloss=0.05; }
+    else { col*=0.85+0.3*smoothstep(0.3,0.9,mo*0.5+0.5);gloss=0.9;gpow=90.0; }
     // borde impreso de la casilla
     float line=smoothstep(0.035,0.0,abs(edge-0.17));
     col=mix(col,col*0.55,line*0.5);
@@ -283,7 +290,7 @@ void main(){
   }
   float dif=max(dot(N,L),0.0);
   vec3 H=normalize(L+V);
-  vec3 Ns=top>0.5?normalize(N*0.35+normalize(vRad)*0.65+(vec3(snoise(vObj*40.0),snoise(vObj*40.0+7.0),snoise(vObj*40.0+13.0)))*0.03):N;
+  vec3 Ns=top>0.5?normalize(N*0.35+normalize(vRad)*0.65+br*0.03):N;
   float sp=pow(max(dot(Ns,H),0.0),gpow)*gloss*step(0.0,dot(N,L));
   float sky=0.5+0.5*dot(N,normalize(vRad));
   vec3 lit=col*(dif*uLightColor+uAmb*(0.6+0.4*sky))+sp*uLightColor;
@@ -952,7 +959,7 @@ export default {
     tg.computeBoundingSphere();
     const amb = C(P.atmo).multiplyScalar(0.07);
     const lavaC = C(P.lava ?? 0xff5a1f);
-    const frag = TB_TILE_FRAG.replace('#NOISE', ctx.NOISE_GLSL).replace('#LIGHT', ctx.LIGHT_GLSL).replace('#SDF', TB_SDF);
+    const frag = TB_TILE_FRAG.replace('#MANCHAS', () => ctx.ruidosGLSL(TB_RUIDOS)).replace('#NOISE', ctx.NOISE_GLSL).replace('#LIGHT', ctx.LIGHT_GLSL).replace('#SDF', TB_SDF);
     const tileMat = T(new THREE.ShaderMaterial({
       vertexShader: TB_TILE_VERT, fragmentShader: frag,
       uniforms: { uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uTime: ctx.uTime, uAmb: { value: amb }, uLava: { value: lavaC }, uVeins: { value: P.veins ?? 0 } },

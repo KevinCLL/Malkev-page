@@ -147,10 +147,8 @@ uniform float uCiv;uniform vec3 uCivColor;uniform int uOct;
 varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vM0;varying vec3 vM1;varying vec3 vM2;
 ${ctx.NOISE_GLSL}
 ${ctx.CITY_GLSL}
-vec3 sky(vec3 R,vec3 L){
-  float s=max(dot(R,L),0.0);
-  float n1=fbm(R*1.4+uSeed*0.05,4)*0.5+0.5;
-  float n2=fbm(R*3.2-uSeed*0.04,3)*0.5+0.5;
+vec3 sky(vec3 R,vec3 L,float n1,float n2){
+  float s=max(dot(R,L),0.0);n1=n1*0.5+0.5;n2=n2*0.5+0.5;
   float g=dot(R,uGal);
   float band=exp(-g*g*28.0)*(0.55+0.45*n2);
   vec3 c=vec3(0.006,0.005,0.012);
@@ -177,7 +175,7 @@ void main(){
   }
   g*=uWaveAmp/8.0;
   // gotas: anillos que se expanden y se apagan
-  for(int j=0;j<4;j++){
+  for(int j=uMxCero;j<4;j++){
     if(float(j)>=uDrops)break;
     float per=26.0+float(j)*7.0;
     float tt=uTime+float(j)*11.3;
@@ -201,20 +199,22 @@ void main(){
   vec3 V=normalize(cameraPosition-vWorldPos);
   float NdV=max(dot(N,V),0.0);
   vec3 R=reflect(-V,N);
+  // n1 y n2: nebulosas reflejadas; ir: irisado; tr: calor del metal fundido; rr: relieve de las islas
+  ${ctx.ruidosGLSL([['n1', 'R*1.4+uSeed*0.05', 4], ['n2', 'R*3.2-uSeed*0.04', 3], ['ir', 'n*3.0+uSeed', 2, '', 'uIrid>0.5'], ['tr', 'n*9.0+vec3(uTime*0.03)', 3, '', 'uGlow>0.5'], ['rr', 'n*14.0+uSeed', 3, '', 'isl>0.0||shore>0.0']])}
   vec3 F0=uF0;
-  if(uIrid>0.5)F0=mix(F0,film(0.15+NdV*0.9+fbm(n*3.0+uSeed,2)*0.4)*0.9,0.75);
+  if(uIrid>0.5)F0=mix(F0,film(0.15+NdV*0.9+ir*0.4)*0.9,0.75);
   vec3 F=F0+(1.0-F0)*pow(max(1.0-NdV,0.0),5.0);
   float dayG=smoothstep(-0.2,0.15,dot(Ng,L));
-  vec3 env=sky(R,L);
+  vec3 env=sky(R,L,n1,n2);
   // el propio planeta tapa el sol en su cara nocturna
   env*=mix(0.55,1.0,dayG);
   vec3 col=env*F;
   // oro/cobre fundido: brillo de calor en los valles de las olas
   col+=vec3(1.0,0.42,0.1)*uGlow*smoothstep(0.02,0.0,length(g)*0.0+0.02-abs(dot(g,g))*40.0)*0.0;
-  if(uGlow>0.5){float tr=fbm(n*9.0+vec3(uTime*0.03),3)*0.5+0.5;col+=vec3(1.0,0.45,0.12)*smoothstep(0.6,0.85,tr)*0.18*(1.0-dayG*0.6);}
+  if(uGlow>0.5){col+=vec3(1.0,0.45,0.12)*smoothstep(0.6,0.85,tr*0.5+0.5)*0.18*(1.0-dayG*0.6);}
   // islas: superficie mate con relieve
   if(isl>0.0||shore>0.0){
-    float rr=fbm(n*14.0+uSeed,3)*0.5+0.5;
+    rr=rr*0.5+0.5;
     vec3 ic=mix(uIsA,uIsB,rr);
     float lam=max(dot(Ng,L),0.0);
     vec3 ilit=ic*(lam*uLightColor*(0.75+0.5*rr)+0.02);

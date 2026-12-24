@@ -255,13 +255,7 @@ export default {
         uniform vec3 uSeedOff;uniform float uCiv;uniform vec3 uCivColor;uniform float uLand;uniform vec3 uIsla;uniform vec3 uIsla2;
         varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
         ${ctx.NOISE_GLSL}${ctx.LIGHT_GLSL}${ctx.CITY_GLSL}${FIELD_GLSL}${FLUID_GLSL}
-        float hb(vec3 n){return snoise(n*14.0+vec3(0.0,uTime*0.04,0.0))*0.5+snoise(n*31.0-vec3(uTime*0.05,0.0,0.0))*0.22;}
-        vec3 bumpObj(vec3 n,vec3 Nw,float k){
-          vec3 t1=normalize(cross(n,abs(n.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));vec3 t2=cross(n,t1);
-          float e=0.004;float h0=hb(n);
-          vec3 g=(t1*(hb(normalize(n+t1*e))-h0)+t2*(hb(normalize(n+t2*e))-h0))/e;
-          vec3 gw=uRot*g;gw-=Nw*dot(gw,Nw);return normalize(Nw-k*gw);
-        }
+        float isla(float hl,float f){return smoothstep(0.68-uLand*0.5,0.695-uLand*0.5,hl*0.5+0.5)*(1.0-smoothstep(0.1,0.4,f));}
         void main(){
           vec3 n=normalize(vObj);
           vec3 N=normalize(vWorldN);
@@ -271,11 +265,14 @@ export default {
           float lit=smoothstep(-0.08,0.1,mu);
           float f=field(n,uTime);
           // islas de magnetita
-          float hl=fbm(n*1.6+uSeedOff,${oct})*0.5+0.5;
-          float land=smoothstep(0.68-uLand*0.5,0.695-uLand*0.5,hl)*(1.0-smoothstep(0.1,0.4,f));
-          // superficie del fluido: ondas finas, más tensas donde hay campo
-          vec3 Nf=bumpObj(n,N,0.0022+0.0025*(1.0-f));
-          float film=0.55+0.45*snoise(n*3.2+uSeedOff*0.1+vec3(uTime*0.01));
+          vec3 t1=normalize(cross(n,abs(n.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0))),t2=cross(n,t1);
+          const float e=0.004;vec3 n1=normalize(n+t1*e),n2=normalize(n+t2*e),a=vec3(0.0),b=vec3(0.0);
+          ${ctx.ruidosGLSL([['hl', 'n*1.6+uSeedOff', oct], ['fi', 'n*3.2+uSeedOff*0.1+vec3(uTime*0.01)'], ...[['x', 'n'], ['y', 'n1'], ['z', 'n2']].flatMap(([k, p]) => [[`a.${k}`, `${p}*14.0+vec3(0.0,uTime*0.04,0.0)`], [`b.${k}`, `${p}*31.0-vec3(uTime*0.05,0.0,0.0)`]]), ['g', 'n*9.0+uSeedOff', 3, '', 'isla(hl,f)>0.0']])}
+          float land=isla(hl,f);
+          // superficie del fluido: ondas finas (su altura en el punto y a un paso hacia cada lado), más tensas donde hay campo
+          vec3 h=a*0.5+b*0.22,gw=uRot*((t1*(h.y-h.x)+t2*(h.z-h.x))/e);gw-=N*dot(gw,N);
+          vec3 Nf=normalize(N-(0.0022+0.0025*(1.0-f))*gw);
+          float film=0.55+0.45*fi;
           vec3 col=shadeFluid(Nf,V,L,lit,film);
           // halo de aurora reflejado y óvalo auroral alrededor de los polos magnéticos
           float c=abs(dot(n,uMagAxis));
@@ -285,8 +282,7 @@ export default {
           col+=uAur*smoothstep(0.86,0.99,c)*pow(max(1.0-max(dot(Nf,V),0.0),0.0),3.0)*0.35*(0.3+0.7*night);
           // tierra
           if(land>0.0){
-            float g=fbm(n*9.0+uSeedOff,3)*0.5+0.5;
-            vec3 alb=mix(uIsla,uIsla2,g);
+            vec3 alb=mix(uIsla,uIsla2,g*0.5+0.5);
             vec3 lc=alb*(max(dot(N,L),0.0)*uLightColor+0.02);
             vec3 H=normalize(L+V);
             lc+=uLightColor*pow(max(dot(N,H),0.0),40.0)*0.15*lit;

@@ -54,6 +54,18 @@ float cu(float x){return x*x;}
 float raya(float x,float dens){float w=fwidth(x);float t=abs(fract(x)-0.5)*2.0;return mix(smoothstep(1.0-dens-w,1.0-dens+w,t),dens,smoothstep(0.35,0.8,w));}
 `;
 
+// Todos los ruidos de la bola en un solo bucle (ver ruidosGLSL). g1 y g2: grano del papel; w: deformación; h y a: tierra y manchas; tc: el propio de cada técnica;
+// nb1 y nb2: nubes; te y tf: temblor del contorno; to1: trozos de costa repasados
+const RUIDOS = (t, fino) => [
+  ['g1', 'vec3(pa*30.0,1.7)'], ...(fino ? [['g2', 'vec3(pa*78.0,4.1)']] : []), ['w.x', 'p*0.9+3.1'], ['w.y', 'p*0.9+17.7'], ['h', 'p+vec3(w*0.55,w.x*0.3)', 'OA'], ['a', 'p*1.8+11.0+vec3(w.yx*0.45,0.0)', 'OB'],
+  ...(t === 0 ? [] : [['tc', ['', 'n*vec3(3.0,24.0,3.0)+vec3(w*1.4,0.0)', 'n*5.0+uOff', 'n*vec3(7.0,15.0,7.0)+vec3(w*2.0,1.0)'][t]]]),
+  ['nb1', '(q+vec3(0.0,0.05*w.x,0.0))*vec3(1.5,4.4,1.5)+uOff.zxy'], ['nb2', '(q+vec3(0.0,0.05*w.x,0.0))*vec3(4.0,38.0,4.0)+uOff'],
+  ['te', 'vec3(an*2.6,7.0+uOff.x)'], ['tf', 'vec3(an*9.0,2.0)'], ...(t === 1 ? [] : [['to1', 'n*3.0+4.0']]),
+];
+// y los de la hoja. ro, r2a y r2b: borde rasgado; g: grano; ma1, ma2 y ti1: manchas; zo1: dónde hay salpicaduras
+const RUIDOS_HOJA = [['ro', 'vec3(d.xy*1.7,uOff.x)'], ['r2a', 'vec3(d.xy*7.0,uOff.y)'], ['r2b', 'vec3(pa*24.0,3.0)'], ['g', 'vec3(pa*30.0,1.7)'], ['ma1', 'vec3(pa*2.4,uOff.z)'], ['ma2', 'vec3(pa*7.0,uOff.x)'],
+  ['ti1', 'vec3(pa*0.9,uOff.y)'], ['zo1', 'vec3(d.xy*1.3,uOff.z+5.0)']];
+
 const FRAG = /* glsl */`
 uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uC4;uniform vec3 uAc;uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;
 uniform float uTime;uniform float uEsc;uniform float uMar;uniform float uCas;uniform float uNub;uniform float uCiv;
@@ -65,10 +77,15 @@ varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVist
 void main(){
   vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
   vec2 pa=enPapel(vVista,vCen);float fp=length(fwidth(pa));
-  float g1=snoise(vec3(pa*30.0,1.7));float g2=FINO>0?snoise(vec3(pa*78.0,4.1))*(1.0-smoothstep(0.004,0.012,fp)):0.0;float gr=g1*0.55+g2*0.6;
-  vec3 p=n*uEsc+uOff;vec2 w=vec2(snoise(p*0.9+3.1),snoise(p*0.9+17.7));
-  float h=fbm(p+vec3(w*0.55,w.x*0.3),OA)+0.018*g1-uMar;               // > 0: tierra
-  float a=fbm(p*1.8+11.0+vec3(w.yx*0.45,0.0),OB);
+  float gi=uTime*0.012;float cs=cos(gi),sn=sin(gi);vec3 q=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);
+  vec3 p=n*uEsc+uOff;vec2 w=vec2(0.0),an=normalize(pa+1e-5);
+  #MANCHAS
+  #if FINO>0
+    g2*=1.0-smoothstep(0.004,0.012,fp);
+  #else
+    float g2=0.0;
+  #endif
+  float gr=g1*0.55+g2*0.6;h=h+0.018*g1-uMar;               // h > 0: tierra
   float casq=smoothstep(uCas-0.05,uCas+0.02,abs(n.y)+0.10*a);
   float ti=smoothstep(-0.008,0.008,h);
   vec3 cM=mix(uC0,uC1,smoothstep(-0.38,0.02,h+a*0.25));vec3 cT=mix(uC2,uC3,smoothstep(-0.12,0.22,a+w.x*0.18));cT=mix(cT,uC4,smoothstep(0.24,0.42,h+a*0.1));
@@ -92,7 +109,7 @@ void main(){
     r*=pig(uSombra,Ds*(0.72+0.22*gr));
   #elif TEC==1
     // gouache: planos opacos, cerdas del pincel y tres luces
-    float ce=snoise(n*vec3(3.0,24.0,3.0)+vec3(w*1.4,0.0));float hh=h+0.030*ce;float aa=0.010;
+    float ce=tc,hh=h+0.030*ce;float aa=0.010;
     c=uC0;c=mix(c,uC1,smoothstep(-0.20-aa,-0.20+aa,hh));c=mix(c,mix(uC1,vec3(1.0),0.55),smoothstep(-0.045-aa,-0.045+aa,hh));
     c=mix(c,uC2,smoothstep(-aa,aa,hh));c=mix(c,uC3,smoothstep(0.11-aa,0.11+aa,hh+0.10*a));c=mix(c,mix(uC3,uC2,0.45)*0.86,smoothstep(0.24-aa,0.24+aa,hh+0.08*a));c=mix(c,uC4,smoothstep(0.36-aa,0.36+aa,hh));
     c=mix(c,uC4,casq);float dd=dl+0.07*ce;
@@ -102,7 +119,7 @@ void main(){
   #elif TEC==2
     // lápices: tres tramas que siguen la forma; la presión manda
     float to=clamp(0.52+0.42*a+0.34*exp(-abs(h)*22.0)+som*0.55,0.12,1.0)*(1.0-casq*0.75);
-    float t1=0.55*snoise(n*5.0+uOff);float x1=dot(n,normalize(vec3(0.25,1.0,0.3)))*58.0+t1;float x2=dot(n,normalize(vec3(1.0,0.35,-0.4)))*54.0-t1;float x3=dot(n,normalize(vec3(-0.5,0.7,1.0)))*50.0+t1*0.7;
+    float t1=0.55*tc;float x1=dot(n,normalize(vec3(0.25,1.0,0.3)))*58.0+t1;float x2=dot(n,normalize(vec3(1.0,0.35,-0.4)))*54.0-t1;float x3=dot(n,normalize(vec3(-0.5,0.7,1.0)))*50.0+t1*0.7;
     float gg=0.72+0.55*gr;
     float k1=raya(x1,clamp(to*1.05,0.0,0.92));float k2=raya(x2,clamp((to-0.30)*1.15,0.0,0.85));float k3=raya(x3,clamp((to-0.62)*1.3,0.0,0.8));
     vec3 c2=mix(cT.gbr*0.5+cT*0.5,cM.brg*0.35+cM*0.65,1.0-ti);
@@ -110,23 +127,23 @@ void main(){
     r*=pig(uSombra,s2*(0.52+0.2*k2)+s1*0.16*k2);
   #else
     // pastel: polvo de color que solo se agarra al relieve del papel
-    float ci=0.5+0.5*snoise(n*vec3(7.0,15.0,7.0)+vec3(w*2.0,1.0));
+    float ci=0.5+0.5*tc;
     c=mix(cM,cT,smoothstep(-0.05,0.05,h+0.03*g2));c=mix(c,uC4,casq);c=mix(c,c*1.12+0.05,ci*0.5);
     float ag=smoothstep(-0.62,0.18,gr+0.55+0.30*a-0.22*ci);
     r=mix(uPapel*0.52,c*0.84,ag);r=mix(r,r*pig(uSombra,0.62),s1*0.75);r=mix(r,mix(uSombra*0.55,r*pig(uSombra,0.9),0.62),s2*(0.75+0.25*ag));
     r+=uAc*0.10*exp(-cu((dl-0.16)*5.5))*ag;                           // un difuminado cálido en el terminador
   #endif
   // nubes: pinceladas de blanco con las cerdas marcadas
-  float gi=uTime*0.012;float cs=cos(gi),sn=sin(gi);vec3 q=vec3(n.x*cs-n.z*sn,n.y+0.05*w.x,n.x*sn+n.z*cs);
-  float nb=snoise(q*vec3(1.5,4.4,1.5)+uOff.zxy)+0.34*snoise(q*vec3(4.0,38.0,4.0)+uOff);
+  float nb=nb1+0.34*nb2;
   float nu=smoothstep(uNub,uNub+(TEC==1?0.05:0.20),nb);float bo=smoothstep(uNub-0.16,uNub,nb)*(1.0-nu);
   vec3 bl=uPapel*(TEC==3?1.25:1.06);r*=1.0-0.16*bo;
   r=mix(r,bl*pig(uSombra,som*0.66)*(1.0+0.05*gr),nu*(TEC==2?0.72:0.9)*(TEC==0?0.92+0.2*gr:1.0));
   // lápiz: contorno que tiembla, repasado a trozos, y costas insinuadas
-  float b=sqrt(max(1.0-cu(max(dot(N,V),0.0)),0.0));vec2 an=normalize(pa+1e-5);
-  float te=snoise(vec3(an*2.6,7.0+uOff.x)),tf=snoise(vec3(an*9.0,2.0));
+  float b=sqrt(max(1.0-cu(max(dot(N,V),0.0)),0.0));
   float la=mxLinea(b-0.984-0.006*te-0.002*tf,0.0032)+mxLinea(b-0.962+0.010*tf,0.0020)*smoothstep(0.05,0.35,te);
-  la+=mxLinea(h,0.0045)*smoothstep(0.0,0.4,snoise(n*3.0+4.0))*0.55*(TEC==1?0.0:1.0);
+  #if TEC!=1
+    la+=mxLinea(h,0.0045)*smoothstep(0.0,0.4,to1)*0.55;
+  #endif
   r*=mix(vec3(1.0),vec3(0.30,0.27,0.36),clamp(la,0.0,1.0)*(0.62+0.25*g2)*(TEC==1?0.4:1.0));
   r*=luz*(0.80+0.10*clamp(dl,0.0,1.0));
   if(uCiv>1.5){float ci=min(civLights(n,min(uCiv,3.0),uOff),1.0)*ti*(1.0-nu);r=mix(r,uCivColor*1.25,ci*s2*0.75);}
@@ -149,19 +166,19 @@ void main(){
   vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;vec3 d=ce/(b*vCen.w+1e-5);
   if(b>1.62)discard;
   vec2 pa=enPapel(vVista,vCen);float fb=fwidth(b)+0.002;
-  float ro=snoise(vec3(d.xy*1.7,uOff.x));float r2=snoise(vec3(d.xy*7.0,uOff.y))*0.5+snoise(vec3(pa*24.0,3.0))*0.5;
+  #MANCHAS
+  float r2=r2a*0.5+r2b*0.5;
   float an=1.0+uGrosor*(1.0+0.62*ro)+0.014*r2;                             // borde rasgado
   float hoja=smoothstep(fb,-fb,b-an);float fibra=smoothstep(0.022,0.0,an-b);
   vec3 L=normalize((viewMatrix*vec4(uLightDir,0.0)).xyz);float dl=dot(d,L);float s=smoothstep(0.25,-0.25,dl+0.06*r2);
-  float g=snoise(vec3(pa*30.0,1.7));
   // color que se salió de la línea
-  float m=snoise(vec3(pa*2.4,uOff.z))+0.25*snoise(vec3(pa*7.0,uOff.x));float ma=smoothstep(0.30,0.36,m-(b-1.0)*2.2);float mb=exp(-abs(m-(b-1.0)*2.2-0.34)*26.0);
-  vec3 tin=mix(uC0,uC2,smoothstep(-0.3,0.3,snoise(vec3(pa*0.9,uOff.y))));
+  float m=ma1+0.25*ma2;float ma=smoothstep(0.30,0.36,m-(b-1.0)*2.2);float mb=exp(-abs(m-(b-1.0)*2.2-0.34)*26.0);
+  vec3 tin=mix(uC0,uC2,smoothstep(-0.3,0.3,ti1));
   vec3 c=uPapel*mix(vec3(1.0),pig(tin,0.55+0.7*mb+0.25*g),ma*step(1.0,b));
   c=mix(c,uPapel*1.05,fibra*0.7);
   float al=hoja;
   // salpicaduras: gotas sueltas, unas en el papel y otras flotando
-  float zo=smoothstep(0.05,0.75,snoise(vec3(d.xy*1.3,uOff.z+5.0))+0.15)*smoothstep(1.60,1.10,b);
+  float zo=smoothstep(0.05,0.75,zo1+0.15)*smoothstep(1.60,1.10,b);
   vec3 v=voronoi(vec3(pa*7.5,uOff.x));float ra=0.05+0.20*fract(v.z*7.3)*fract(v.z*3.1);float gd=v.x-ra-0.35*abs(uOff.z-floor(uOff.z)-0.5)*0.05;
   float go=smoothstep(fb*7.5,-fb*7.5,gd)*step(1.0-zo*0.72,v.z)*zo;vec3 gc=v.z*7.0-floor(v.z*7.0)<0.4?uC3:v.z*7.0-floor(v.z*7.0)<0.7?uAc:uC0;
   vec3 gotas=uPapel*pig(gc,0.75+0.8*exp(gd*30.0));
@@ -285,18 +302,18 @@ export default {
   build(v, ctx) {
     const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h);
     const N = { alta: 0, media: 1, baja: 2 }[detail.nivel];
-    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#PINTURA', PINTURA);
+    const inc = (s, ruidos = []) => s.replace('#MANCHAS', () => ctx.ruidosGLSL(ruidos)).replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#PINTURA', PINTURA);
     const root = new THREE.Group(), [c0, c1, c2, c3, c4] = v.pal.map(C);
     const papel = C(v.papel).multiplyScalar(0.92), comunes = {
       uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) }, uPapel: { value: papel }, uSombra: { value: C(v.som) }, uAc: { value: C(v.ac) }, uOff: { value: new THREE.Vector3(...v.off) },
       uC0: { value: c0 }, uC1: { value: c1 }, uC2: { value: c2 }, uC3: { value: c3 }, uC4: { value: c4 },
     };
-    const mat = track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: inc(FRAG), defines: { TEC: v.t, OA: [5, 4, 3][N], OB: [4, 3, 2][N], FINO: N < 2 ? 1 : 0 },
+    const mat = track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: inc(FRAG, RUIDOS(v.t, N < 2)), defines: { TEC: v.t, OA: [5, 4, 3][N], OB: [4, 3, 2][N], FINO: N < 2 ? 1 : 0 },
       uniforms: { ...comunes, uEsc: { value: v.esc }, uMar: { value: v.mar }, uCas: { value: v.cas }, uNub: { value: v.nub }, uCiv: { value: v.civ } } }));
     const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, detail.seg / 2)), mat); root.add(mesh);
 
     const hg = track(new THREE.PlaneGeometry(2, 2)); hg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.8);
-    const hoja = new THREE.Mesh(hg, track(new THREE.ShaderMaterial({ vertexShader: HOJA_VERT, fragmentShader: inc(HOJA_FRAG), defines: { TEC: v.t }, transparent: true, depthWrite: false, uniforms: { ...comunes, uGrosor: { value: v.grosor } } })));
+    const hoja = new THREE.Mesh(hg, track(new THREE.ShaderMaterial({ vertexShader: HOJA_VERT, fragmentShader: inc(HOJA_FRAG, RUIDOS_HOJA), defines: { TEC: v.t }, transparent: true, depthWrite: false, uniforms: { ...comunes, uGrosor: { value: v.grosor } } })));
     hoja.name = 'hoja'; hoja.renderOrder = 1;
 
     // recortables de cuento
