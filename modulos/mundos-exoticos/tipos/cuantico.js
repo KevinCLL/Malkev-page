@@ -24,6 +24,8 @@ const ESTADOS = [ // m mar, c costa, t tierra, a alturas, u nubes, l luz propia 
 const VERT = /* glsl */`
 varying vec3 vP;varying vec3 vCo;varying vec3 vLo;uniform vec3 uLightDir;
 void main(){vP=position;mat4 inv=inverse(modelMatrix);vCo=(inv*vec4(cameraPosition,1.0)).xyz;vLo=(inv*vec4(uLightDir,0.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+// Los ruidos de cada versión en un solo bucle (ver ruidosGLSL). w: deformación; h y hb: altura; h2 y hb2: la misma un paso hacia la luz; nb: nubes
+const RUIDOS = [['w', 'p*0.75'], ['h', 'p+0.42*w', 'OCT'], ['hb', 'p*0.9'], ['h2', 'p+0.42*w+L*0.045', 'OCT-1'], ['hb2', 'p*0.9+L*0.045'], ['nb', 'n*2.3+vec3(uTime*0.010,uSem,0.35*w)', 3]];
 const FRAG = /* glsl */`
 uniform vec4 uCen[NE];uniform float uPeso[NE];uniform vec3 uMar[NE];uniform vec3 uCos[NE];uniform vec3 uTie[NE];uniform vec3 uAlt[NE];uniform vec3 uNub[NE];uniform vec3 uTono[NE];uniform vec3 uPar[NE];
 uniform vec3 uLightColor;uniform vec3 uCivColor;uniform float uCiv;uniform float uTime;uniform float uSem;uniform float uNit;uniform float uBlur;uniform float uK;uniform float uKh;uniform float uOnda;uniform float uHalo;varying vec3 vP;varying vec3 vCo;varying vec3 vLo;
@@ -31,9 +33,11 @@ uniform vec3 uLightColor;uniform vec3 uCivColor;uniform float uCiv;uniform float
 #CIUDAD
 // una versión del mundo: mismos continentes para todas, distinto mar, distinto clima. lz = lo que brilla solo (no interfiere)
 vec3 version(int i,vec3 n,vec3 V,vec3 L,out vec3 lz){
-  vec3 p=n*1.55+uSem;float w=snoise(p*0.75);float d=mix(0.62,1.0,uNit);float h=0.0,h2=0.0;for(int j=uMxCero;j<2;j++){vec3 s=j==0?vec3(0.0):L*0.045;float y=fbm(p+0.42*w+s,j==0?OCT:OCT-1)*d+snoise(p*0.9+s)*(1.0-d)-uPar[i].x;if(j==0)h=y;else h2=y;}
+  vec3 p=n*1.55+uSem;float d=mix(0.62,1.0,uNit);
+  #MANCHAS
+  h=h*d+hb*(1.0-d)-uPar[i].x;h2=h2*d+hb2*(1.0-d)-uPar[i].x;
   float ra=dot(n,L);float dia=smoothstep(-0.10,0.24,ra);float ti=smoothstep(0.0,0.035,h);vec3 c=mix(uMar[i]*0.75,mix(uMar[i],uCos[i],0.35),smoothstep(-0.30,0.0,h));vec3 t=mix(uCos[i],uTie[i],smoothstep(0.03,0.13,h+0.06*w));t=mix(t,uAlt[i],smoothstep(0.24,0.44,h));c=mix(c,t*0.80,ti);
-  float nd=clamp(ra+clamp((h-h2)*2.6,-0.35,0.35)*ti,0.0,1.1);float nu=smoothstep(0.62,0.98,fbm(n*2.3+vec3(uTime*0.010,uSem,0.35*w),3)*0.5+0.5+0.46*uPar[i].y);c=mix(c,uNub[i]*0.80,nu*0.86);nd=mix(nd,max(ra,0.0),nu);
+  float nd=clamp(ra+clamp((h-h2)*2.6,-0.35,0.35)*ti,0.0,1.1);float nu=smoothstep(0.62,0.98,nb*0.5+0.5+0.46*uPar[i].y);c=mix(c,uNub[i]*0.80,nu*0.86);nd=mix(nd,max(ra,0.0),nu);
   vec3 r=c*(uLightColor*nd*0.92+0.024);float mu=max(dot(n,V),0.0);r+=uLightColor*pow(max(dot(reflect(-V,n),L),0.0),70.0)*(1.0-ti)*(1.0-nu)*(1.0-uPar[i].z)*0.6;
   lz=uTono[i]*uPar[i].z*(1.0-nu*0.7)*smoothstep(0.05,-0.12,h)*(0.55+0.45*sin(uTime*0.6+h*30.0))*0.85;
   if(uCiv>0.5&&dia<0.7)lz+=uCivColor*civLights(n,uCiv,vec3(uSem))*ti*(1.0-nu*0.8)*(1.0-dia/0.7)*0.95;
@@ -160,7 +164,7 @@ export default {
       uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uSem: { value: v.sem }, uK: { value: k === 2 || par ? v.K * 1.9 : v.K }, uKh: { value: k === 2 || par ? 66 : 46 }, uNit: { value: 0 }, uBlur: { value: 0.05 }, uOnda: { value: 0 }, uHalo: { value: [1, 1, 0.55, 0.8][k] }, uRc: { value: V.rc }, uPx: { value: 400 }, uOrb: { value: 0 }, uO1: { value: v.orb[0] }, uO2: { value: v.orb[1] },
       uCen: { value: E.map(() => new THREE.Vector4(0, 0, 0, V.rs)) }, uPeso: { value: E.map(() => 1 / V.n) }, uMar: { value: E.map(e => C(e.m)) }, uCos: { value: E.map(e => C(e.c)) }, uTie: { value: E.map(e => C(e.t)) }, uAlt: { value: E.map(e => C(e.a)) }, uNub: { value: E.map(e => C(e.u)) }, uTono: { value: E.map(e => C(e.l)) }, uPar: { value: E.map(e => new THREE.Vector3(...e.p)) }, uT1: { value: C(v.tonos[0]) }, uT2: { value: C(v.tonos[1]) },
     };
-    const def = { NE, VAR: k, OCT: [5, 4, 3][N], 'GRUPO(i)': par ? '(i<2?0:1)' : '0', AMP: par ? '0.48' : '0.85' }, inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#ORB', ORB), mat = (vs, fs, o = {}) => track(new THREE.ShaderMaterial({ vertexShader: inc(vs), fragmentShader: inc(fs), uniforms: U, defines: def, ...o })), suma = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    const def = { NE, VAR: k, OCT: [5, 4, 3][N], 'GRUPO(i)': par ? '(i<2?0:1)' : '0', AMP: par ? '0.48' : '0.85' }, inc = (s) => s.replace('#MANCHAS', () => ctx.ruidosGLSL(RUIDOS)).replace('#RUIDO', ctx.NOISE_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#ORB', ORB), mat = (vs, fs, o = {}) => track(new THREE.ShaderMaterial({ vertexShader: inc(vs), fragmentShader: inc(fs), uniforms: U, defines: def, ...o })), suma = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     // cuerpo: se pinta la cara de dentro de una esfera grande y cada píxel resuelve el resto
     const cu = new THREE.Mesh(track(new THREE.SphereGeometry(1.62, 32, 16)), mat(VERT, FRAG, { side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor })); cu.name = 'mundos'; cu.renderOrder = 2; root.add(cu);
     const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(0.95, 24, 12)), track(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))); mesh.name = 'señalar'; root.add(mesh); // solo para señalar y aterrizar
