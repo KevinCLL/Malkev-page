@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planetario de a bordo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Orbitron:wght@700&display=swap">
+<style>html,body{margin:0;height:100%;background:#07050f;overflow:hidden}#app{position:fixed;inset:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { createSystem, diasDesdeFecha } from './orbitas.js';
+import { planetarium } from './planetario.js';
+import { systemSpec } from '../sistemas-estelares/generador.js';
+const q = new URLSearchParams(location.search), semilla = q.get('semilla') || 'malkevnia';
+const sim = createSystem(systemSpec(semilla), { t0: diasDesdeFecha(), escalaTiempo: 0.25 });
+window.planetario = planetarium(document.getElementById('app'), sim, { calidad: q.get('calidad') || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta') });
+</script>
+</body>
+</html>

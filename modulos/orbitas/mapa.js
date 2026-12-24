@@ -1,9 +1,9 @@
 // mapa.js · De la física a la pantalla (JS puro)
 //
 // Un sistema a escala real es casi todo vacío: si las órbitas caben en la pantalla, los planetas
-// no se ven. El modo 'comprimido' encoge las distancias de forma suave y monótona, por niveles
-// (estrellas → planetas → lunas), con la misma tabla que usa la escena de sistemas-estelares:
-// el planetario es una maqueta de lo que se ve por la ventana. El modo 'real' es lineal.
+// no se ven. El modo 'maqueta' reparte las órbitas como en un planetario de latón, una detrás de
+// otra y con los cuerpos agrandados, encogiendo las distancias de forma suave y monótona por
+// niveles (estrellas → planetas → lunas → superficie). El modo 'real' es lineal.
 //
 // Todas las direcciones se conservan, así que las conjunciones y los eclipses se ven alineados.
 
@@ -11,82 +11,67 @@ import { CONST, clamp, smooth } from './kepler.js';
 import { esGaseosoTipo } from './cuerpos.js';
 
 const { RADIO_SOL_UA } = CONST;
-const K = 11; // unidades de pantalla por √UA (la constante de sistemas-estelares)
 
 export class Mapa {
-  constructor(sim, { modo = 'comprimido' } = {}) {
+  constructor(sim, { modo = 'maqueta' } = {}) {
     this.sim = sim;
-    this.modo = modo === 'real' ? 'real' : 'comprimido';
+    this.modo = modo === 'real' ? 'real' : 'maqueta';
     this._medidas();
     const N = sim.cuerpos.length;
     this._D = new Float64Array(3 * N); this._R2 = new Float64Array(3 * N); this._V2 = new Float64Array(3 * N); this._D2 = new Float64Array(3 * N);
     this._t = NaN;
   }
 
-  setModo(m) { this.modo = m === 'real' ? 'real' : 'comprimido'; this._t = NaN; }
+  setModo(m) { this.modo = m === 'real' ? 'real' : 'maqueta'; this._t = NaN; }
 
   /* ---------------- Preparación ---------------- */
 
   _medidas() {
-    const { sim } = this, { cuerpos, alm } = sim, spec = sim.meta, N = cuerpos.length;
-    // Radios de dibujo
+    const { sim } = this, { cuerpos, alm } = sim, N = cuerpos.length;
     const rp = this.radios = new Float64Array(N);
     for (const c of cuerpos) {
-      if (c.tipo === 'estrella') rp[c.indice] = c.datos?.radio ?? 1.15 + 2.1 * Math.log10(1 + 2 * (c.radio / RADIO_SOL_UA));
-      else if (c.tipo === 'planeta') rp[c.indice] = c.datos?.radio ?? (esGaseosoTipo(c.subtipo) ? clamp(1.35 + ((c.radioKm - 24000) / 61000) * 1.15, 1.3, 2.5) : clamp(0.42 + ((c.radioKm - 1800) / 9200) * 0.62, 0.42, 1.05));
-      else rp[c.indice] = c.tipo === 'cometa' ? 0.14 : c.tipo === 'troyano' ? 0.05 : 0;
+      if (c.tipo === 'estrella') rp[c.indice] = clamp(1.3 + 0.75 * Math.log10(c.radio / RADIO_SOL_UA + 0.02), 0.6, 2.6);
+      else if (c.tipo === 'planeta') rp[c.indice] = esGaseosoTipo(c.subtipo) ? clamp(0.72 + ((c.radioKm - 20000) / 60000) * 0.4, 0.66, 1.2) : clamp(0.3 + ((c.radioKm - 1800) / 9200) * 0.3, 0.28, 0.62);
+      else rp[c.indice] = c.tipo === 'cometa' ? 0.1 : c.tipo === 'troyano' ? 0.04 : 0;
     }
-    for (const c of cuerpos) if (c.tipo === 'luna') { const p = sim.porId.get(c.padre), r = rp[p.indice] || 0.6; rp[c.indice] = clamp(r * (c.radioKm / p.radioKm), 0.05, r * 0.6); }
+    for (const c of cuerpos) if (c.tipo === 'luna') { const p = sim.porId.get(c.padre), r = rp[p.indice] || 0.4; rp[c.indice] = clamp(0.8 * r * Math.pow(c.radioKm / p.radioKm, 0.75), 0.05, 0.34 * r); }
 
-    // Tablas √UA -> pantalla de cada núcleo (estrella o par)
-    const nucleoSpec = new Map(), leer = (n) => { if (!n) return; if (n.nucleoEscena != null) nucleoSpec.set(n.id, n.nucleoEscena); if (n.tipo === 'par') { leer(n.a); leer(n.b); } };
-    leer(spec.jerarquia);
-    this.nucleo = new Float64Array(N); this.tabla = new Array(N).fill(null); this.escalaPar = new Float64Array(N); this.alcance = new Float64Array(N);
-    const alcanceLunas = (i) => { let m = rp[i] * 1.6; for (const s of alm.masivos[i]) m = Math.max(m, this._fLuna(i, Math.abs(alm.orb[s].a) * (1 + alm.orb[s].e)) + rp[s]); return m; };
-    const preparar = (i) => {
-      const c = cuerpos[i], comp = alm.comp[i];
-      if (comp) comp.forEach(preparar);
-      this.nucleo[i] = nucleoSpec.get(c.id) ?? (comp ? (this.nucleo[comp[0]] + this.nucleo[comp[1]]) * 1.3 + 2.5 : rp[i] * 1.6 + 1.2);
-      const ps = alm.sats[i].filter((s) => cuerpos[s].tipo === 'planeta').sort((a, b) => alm.orb[a].a - alm.orb[b].a);
-      const X = [0], Y = [this.nucleo[i]]; let antes = this.nucleo[i], hueco = 0;
-      for (const p of ps) {
-        const o = cuerpos[p].datos?.orbita ?? {}, a = o.aUA ?? alm.orb[p].a, alc = alcanceLunas(p);
-        const d = o.aEscena > 0 ? o.aEscena : Math.max(this.nucleo[i] + K * Math.sqrt(a), antes + hueco + alc + 0.8);
-        antes = d; hueco = alc; this.alcance[p] = alc;
-        const x = Math.sqrt(a);
-        if (x > X[X.length - 1] + 1e-9 && d > Y[Y.length - 1]) { X.push(x); Y.push(d); }
-      }
+    this.tabla = new Array(N).fill(null); this.escalaPar = new Float64Array(N); this.alcance = new Float64Array(N);
+    const nodos = (i, hijos, primero, hueco, borde) => {
+      // Curva √distancia -> pantalla: superficie, satélites uno detrás de otro y borde del dominio
+      const R = Math.max(cuerpos[i].radio, 1e-9), X = [0], Y = [0], poner = (d, y) => { const x = Math.sqrt(d); if (x > X[X.length - 1] * 1.0001 + 1e-9 && y > Y[Y.length - 1]) { X.push(x); Y.push(y); } };
+      if (rp[i] > 0) poner(R, rp[i]);
+      let y = primero, antes = 0;
+      hijos.sort((a, b) => alm.orb[a].a - alm.orb[b].a).forEach((s, k) => { const alc = this.alcance[s]; y += k ? hueco(antes, alc) : 0; antes = alc; poner(alm.orb[s].a, y); });
+      if (borde > 0) poner(borde, y + (hijos.length ? 0.7 : 0.9) * rp[i]);
       this.tabla[i] = curvaMonotona(X, Y);
-      let ext = Y[Y.length - 1] + (ps.length ? this.alcance[ps[ps.length - 1]] : this.nucleo[i] * 0.5);
+      return Y[Y.length - 1];
+    };
+    const preparar = (i) => {
+      const c = cuerpos[i], comp = alm.comp[i], r = rp[i];
+      if (comp) comp.forEach(preparar);
+      for (const s of alm.sats[i]) preparar(s);
+      const hijos = alm.sats[i].filter((s) => (cuerpos[s].tipo === 'planeta' || cuerpos[s].tipo === 'luna') && alm.orb[s].e < 1);
+      let dentro = 0;
       if (comp) {
-        const o = c.datos?.orbita ?? {}, oa = alm.orb[i], a = o.aUA ?? oa.a, [p, q] = comp;
-        const aEsc = o.aEscena > 0 ? o.aEscena : Math.max((a < 1 ? 8 : 2.2 * K) * Math.sqrt(a), ((this.alcance[p] + this.alcance[q]) * 1.15) / (1 - Math.min(oa.e, 0.9)));
-        this.escalaPar[i] = aEsc / a;
-        ext = Math.max(ext, aEsc * (1 + oa.e) * 0.6 + Math.max(this.alcance[p], this.alcance[q]));
+        const o = alm.orb[i], [p, q] = comp, a = ((this.alcance[p] + this.alcance[q]) * 1.12) / (1 - Math.min(o.e, 0.8));
+        this.escalaPar[i] = a / o.a; dentro = a * (1 + o.e) * 0.62 + Math.max(this.alcance[p], this.alcance[q]) * 0.6;
       }
-      this.alcance[i] = ext;
+      if (c.tipo === 'planeta' || c.tipo === 'luna') this.alcance[i] = nodos(i, hijos, r * 1.75, (a, b) => Math.max(0.42 * r, 1.3 * (a + b)), Number.isFinite(alm.soi[i]) ? alm.soi[i] : 40 * c.radio);
+      else if (c.tipo === 'estrella' || c.virtual) {
+        const primero = Math.max(dentro + 1.2, r * 1.5 + 0.9), fin = nodos(i, hijos, hijos.length ? Math.max(primero, primero - 0.5 + 0.6 * this.alcance[hijos[0]]) : r * 1.3, (a, b) => Math.max(1.35, 0.42 * (a + b) + 0.55), 0);
+        this.alcance[i] = Math.max(fin + (hijos.length ? 0.7 : 0), dentro, r * 1.4);
+      } else this.alcance[i] = r;
     };
     preparar(alm.raiz);
-    // Escala lineal del modo real: el planeta más lejano, a 100 unidades
+    // Escala lineal del modo real: el planeta más lejano, a 40 unidades
     let lejos = 0;
     for (const i of alm.orden) if (cuerpos[i].tipo === 'planeta' || cuerpos[i].virtual) { const o = alm.orb[i]; if (o) lejos = Math.max(lejos, Math.abs(o.a) * (1 + Math.min(o.e, 1))); }
-    this.escalaReal = 100 / (lejos || 1);
+    this.escalaReal = 40 / (lejos || 1);
   }
 
-  /* ---------------- Funciones de compresión ---------------- */
-
-  /** Distancia a un planeta o luna -> pantalla (en radios de dibujo del cuerpo). */
-  _fLuna(i, d) {
-    const x = d / Math.max(this.sim.cuerpos[i].radio, 1e-12);
-    return (this.radios[i] || 0.1) * (x <= 1 ? x : Math.sqrt((x - 1) / 1.25 + 1));
-  }
-
-  /** Distancia al núcleo i -> pantalla. */
-  _f(i, d) {
-    const c = this.sim.cuerpos[i];
-    if (c.tipo === 'planeta' || c.tipo === 'luna') return this._fLuna(i, d);
-    return this.tabla[i] ? this.tabla[i](Math.sqrt(d)) : this.nucleo[i] + K * Math.sqrt(d);
-  }
+  /** Distancia al nodo i -> pantalla. */
+  _f(i, d) { return this.tabla[i] ? this.tabla[i](Math.sqrt(d)) : d; }
 
   /** Distancia física desde un núcleo (UA) -> pantalla; para anillos, zonas y cinturones. */
   distancia(idNodo, aUA) {
@@ -213,19 +198,26 @@ export class Mapa {
   }
 
   /** Radio total en pantalla del subsistema de un núcleo (sin id, el sistema entero). */
-  extensionDe(id) { const i = this.sim.porId.get(id)?.indice ?? this.sim.alm.raiz; return this.modo === 'real' ? 100 : this.alcance[i]; }
+  extensionDe(id) {
+    const { alm } = this.sim, i = this.sim.porId.get(id)?.indice ?? alm.raiz;
+    if (this.modo !== 'real') return this.alcance[i];
+    let m = 6 * this.sim.cuerpos[i].radio;
+    for (const s of alm.sats[i]) if (this.sim.cuerpos[s].tipo !== 'cometa') m = Math.max(m, Math.abs(alm.orb[s].a) * (1 + Math.min(alm.orb[s].e, 0.99)));
+    if (alm.comp[i]) m = Math.max(m, alm.orb[i].a * (1 + alm.orb[i].e));
+    return m * this.escalaReal;
+  }
   get extension() { return this.extensionDe(this.sim.raiz.id); }
 }
 
 /** Interpolación cúbica monótona (Fritsch-Carlson); más allá del último nodo sigue recta. */
 function curvaMonotona(X, Y) {
   const n = X.length;
-  if (n === 1) return (x) => Y[0] + K * x;
+  if (n === 1) return (x) => 10 * x;
   const h = [], d = [], m = new Array(n);
   for (let i = 0; i < n - 1; i++) { h.push(X[i + 1] - X[i]); d.push((Y[i + 1] - Y[i]) / h[i]); }
   m[0] = d[0]; m[n - 1] = d[n - 2];
   for (let i = 1; i < n - 1; i++) { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / d[i - 1] + b / d[i]); }
-  const fin = Math.max(K, Math.min(m[n - 1], 3 * K));
+  const fin = Math.max(m[n - 1], 1e-3) * 0.8;
   return (x) => {
     if (x >= X[n - 1]) return Y[n - 1] + fin * (x - X[n - 1]);
     let i = 0; while (i < n - 2 && x > X[i + 1]) i++;

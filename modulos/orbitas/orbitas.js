@@ -481,6 +481,26 @@ export class Sistema {
     return { ...q, altura: Math.asin(clamp(dot(unit(sub(s, obs)), d), -1, 1)) * (180 / Math.PI) };
   }
 
+  /**
+   * Cómo se ve un eclipse desde un punto fijo (lat, lon del receptor), para dibujarlo: radios
+   * aparentes, separación en azimut y altura (todo en radios del astro tapado) y altura sobre el
+   * horizonte en grados. En los 'lunar' se mira la luna desde el planeta y lo que la tapa es su sombra.
+   */
+  cieloEclipse(e, lat, lon, t = this.t) {
+    const alm = this._alDia(), en = (id) => alm.estado(this._ind(id), t, [0, 0, 0]), lunar = e.tipo === 'lunar', base = this.porId.get(lunar ? e.ocultador : e.receptor);
+    const c = en(base.id), up = this.direccionDe(base.id, lat, lon, t), obs = mas(c, up, base.radio), s = en(e.estrella), S = this.porId.get(e.estrella);
+    let astro, ra, tapa, rt, penumbra = 0;
+    if (lunar) {
+      const L = this.porId.get(e.receptor), l = en(L.id), eje = unit(sub(c, s)), d = dot(sub(l, c), eje);
+      const largo = norm(sub(c, s)), umbra = Math.max(base.radio - (d * (S.radio - base.radio)) / largo, 0);
+      astro = l; ra = L.radio; tapa = mas(c, eje, d); rt = umbra; penumbra = base.radio + (d * (S.radio + base.radio)) / largo;
+    } else { const O = this.porId.get(e.ocultador); astro = s; ra = S.radio; tapa = en(O.id); rt = O.radio; }
+    const da = sub(astro, obs), dt = sub(tapa, obs), La = norm(da), ua = scale(da, 1 / La), ut = unit(dt), k = La / ra;
+    let este = cross(up, ua); este = norm(este) > 1e-9 ? unit(este) : [1, 0, 0];
+    const alto = cross(ua, este), dif = sub(ut, ua);
+    return { x: dot(dif, este) * k, y: dot(dif, alto) * k, r: (rt / norm(dt)) * k, penumbra: (penumbra / norm(dt)) * k, altura: Math.asin(clamp(dot(ua, up), -1, 1)) * (180 / Math.PI), lunar };
+  }
+
   /** Duración (segundos) de la fase central, total o anular, en el lugar del máximo. */
   duracionCentral(e) {
     if (e.tipo !== 'solar' || (e.clase !== 'total' && e.clase !== 'anular')) return 0;
