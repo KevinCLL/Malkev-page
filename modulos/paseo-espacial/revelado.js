@@ -8,7 +8,7 @@ const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 
 const FRAG_TONO = /* glsl */`
 #include <tonemapping_pars_fragment>
-uniform sampler2D tImagen, tHalo; uniform float uHalo; varying vec2 vUv;
+uniform highp sampler2D tImagen, tHalo; uniform float uHalo; varying vec2 vUv;
 void main(){
   vec4 t = texture2D(tImagen, vUv);
   vec3 c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(t.rgb + texture2D(tHalo, vUv).rgb*uHalo), 1.)).rgb;
