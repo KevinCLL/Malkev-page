@@ -20,5 +20,6 @@ const d = corre('30 Hz por ahorro de batería', 'media', coste(5), { hz: 30 });
 const e = corre('frena el procesador (30 ms)', 'alta', coste(5), { minimo: 30 });
 const f = corre('se calienta a los 30 s', 'media', coste(9), { cambio: { t: 30, gpu: coste(24) } });
 const g = corre('pantalla de 144 Hz', 'alta', coste(6), { hz: 144 });
-const ok = a.nivel === 0 && b.fps > 45 && c.nivel >= 3 && d.nivel <= 1 && e.nivel <= 1 && f.fps > 45 && g.nivel === 0 && [a, b, c, d, e, f, g].every(x => x.cambios < 16);
+const h = corre('sin tarjeta gráfica (900 ms)', 'media', coste(780));
+const ok = h.nivel === 4 && a.nivel === 0 && b.fps > 45 && c.nivel >= 3 && d.nivel <= 1 && e.nivel <= 1 && f.fps > 45 && g.nivel === 0 && [a, b, c, d, e, f, g, h].every(x => x.cambios < 16);
 console.log(ok ? 'BIEN' : 'REVISAR'); process.exit(ok ? 0 : 1);

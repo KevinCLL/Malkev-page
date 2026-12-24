@@ -5,12 +5,12 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 
 /**
  * Pide de una vez todos los programas de [[escena, cámara], …] y espera, sin bloquear, a que el controlador los termine.
- * `rt` es donde se van a pintar (en un destino la salida es lineal; en el lienzo lleva tono y sRGB: son programas distintos).
+ * `rt` es donde se van a pintar (en un destino la salida es lineal; en el lienzo lleva tono y sRGB: son programas distintos); una pareja puede traer el suyo de tercero.
  * Como `renderer.compileAsync`, pero vale para varias escenas y no falla si un material se libera mientras compila.
  */
 export async function compilarSinParar(renderer, parejas, { rt = null, limite = 15000, vivo = () => true } = {}) {
-  const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(rt);
-  for (const [escena, camara] of parejas) { try { renderer.compile(escena, camara); } catch (e) { console.warn('[paseo] compilar', e); } }
+  const rt0 = renderer.getRenderTarget();
+  for (const [escena, camara, destino = rt] of parejas) { renderer.setRenderTarget(destino); try { renderer.compile(escena, camara); } catch (e) { console.warn('[paseo] compilar', e); } }
   renderer.setRenderTarget(rt0);
   const fin = performance.now() + limite; let faltan = renderer.info.programs.slice();
   for (;;) {
@@ -35,24 +35,26 @@ const TOPE = { alta: 4.6e6, media: 2.6e6, baja: 1.7e6 };   // píxeles internos 
  */
 export function crearRitmo(calidad, { ocupado = () => false, fijo = false } = {}) {
   const P = PELDANOS[calidad] || PELDANOS.alta, fondo = P.length - 1;
-  let nivel = 0, origen = null, techo = 0, buenas = 0, subio = -1e9, libre = 0, castigo = 120000, previa = 0, salta = 30, n = 0, suma = 0;
-  const poner = k => { nivel = k; salta = 8; };
+  let nivel = 0, origen = null, techo = 0, buenas = 0, subio = -1e9, libre = 0, castigo = 120000, previa = 0, desde = null, largos = 0, n = 0, suma = 0;
+  const poner = (k, t) => { nivel = k; desde = t + 150; n = suma = 0; };   // el primer rato tras un cambio no cuenta
   return {
     get nivel() { return nivel; }, get muestras() { return P[nivel][1]; },
     /** Cuánto encoger el lado de la imagen, sabiendo los píxeles del lienzo. */
     escala(px) { return fijo ? 1 : P[nivel][0] * Math.min(1, Math.sqrt((TOPE[calidad] || TOPE.alta) / Math.max(1, px))); },
     fotograma(t = performance.now()) {
       const d = t - previa; previa = t; if (fijo) return;
-      if (d > 400 || document.hidden || ocupado()) { n = suma = 0; salta = 30; return; }   // pestaña oculta, un parón suelto o el cielo horneándose
-      if (salta > 0) { salta--; n = suma = 0; return; }
-      n++; suma += d; if (suma < 800 || n < 10) return;
+      if (desde === null || document.hidden || ocupado()) { n = suma = largos = 0; desde = t + 500; return; }   // al empezar, con la pestaña oculta o con el cielo horneándose
+      if (d > 400 && ++largos < 3) { n = suma = 0; return; }                                 // un parón suelto no cuenta; varios seguidos son un equipo muy lento
+      if (d <= 400) largos = 0;
+      if (t < desde) return;
+      n++; suma += d; if (suma < 800 || (n < 10 && suma < 2400)) return;
       const m = suma / n; n = suma = 0;                                                     // media de casi un segundo
       if (t < libre) return;
-      if (m <= 21) { origen = null; if (m < 17.7 && nivel > techo) { if (++buenas >= 7) { buenas = 0; subio = t; poner(nivel - 1); } } else buenas = 0; return; }
+      if (m <= 21) { origen = null; if (m < 17.7 && nivel > techo) { if (++buenas >= 7) { buenas = 0; subio = t; poner(nivel - 1, t); } } else buenas = 0; return; }
       buenas = 0; origen ||= { nivel, m };
       if (t - subio < 12000) techo = nivel + 1;                                             // subir fue demasiado: no se vuelve a probar
-      if (nivel < fondo) return poner(Math.min(fondo, nivel + (m > 40 ? 2 : 1)));
-      if (m > origen.m * 0.9) { libre = t + castigo; castigo *= 3; poner(origen.nivel); }
+      if (nivel < fondo) return poner(m > 90 ? fondo : Math.min(fondo, nivel + (m > 40 ? 2 : 1)), t);
+      if (m > origen.m * 0.9) { libre = t + castigo; castigo *= 3; poner(origen.nivel, t); }
       origen = null;
     },
   };

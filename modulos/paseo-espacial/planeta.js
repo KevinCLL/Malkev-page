@@ -186,7 +186,7 @@ export function crearPlaneta(renderer, scene, { calidad = 'alta', sunDir, sol = 
   const g = new THREE.SphereGeometry(980, 64, 24, 0, Math.PI * 2, 0, Math.min(Math.PI, borde));
   const mat = new THREE.ShaderMaterial({
     vertexShader: 'varying vec3 vD; void main(){ vec4 w = modelMatrix*vec4(position, 0.); vD = w.xyz; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position, 1.); }', fragmentShader: FRAG,
-    side: THREE.BackSide, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+    side: THREE.BackSide, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendEquation: THREE.AddEquation,   // sin tocar el alfa de la imagen
     uniforms: { tN: { value: mapas.N.texture }, tG: { value: mapas.G.texture }, tD: { value: mapas.D.texture }, uS: { value: sunDir.clone().normalize() }, uC: { value: C }, uE1: { value: E1 }, uE2: { value: E2 }, uE3: { value: E3 },
       uSol: { value: sol.clone() }, uMapa: { value: new THREE.Vector4(FRANJA.l0, FRANJA.l1, FRANJA.f0, FRANJA.f1) }, uD: { value: D }, uGiro: { value: 0 }, uT: { value: 0 }, uLuz: { value: 1 }, uVer: { value: mapas.completo ? 1 : 0 } },
   });

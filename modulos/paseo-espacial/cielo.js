@@ -160,15 +160,19 @@ export function compartido(renderer, clave, crear) {
 }
 export function liberarCompartido(renderer) { const m = almacen.get(renderer); if (!m) return; for (const v of m.values()) v.dispose?.(); almacen.delete(renderer); }
 
+// se suma a la imagen sin tocar su alfa
+const SUMA = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+
 const SALIDA = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
 
 /**
- * crearCielo(renderer, scene, { calidad, sunDir, sol }) → { object, listo (Promise), update(t, camera), setLuz(k), dispose }
+ * crearCielo(renderer, scene, { calidad, sunDir, sol, alfa }) → { object, listo (Promise), update(t, camera), setLuz(k), dispose }
+ * `alfa` es la marca que deja el cielo en la imagen (0: el suavizado de bordes no lo toca).
  * `setLuz` es la adaptación del ojo: con el planeta o el casco al sol delante, el fondo se apaga; mirando a la oscuridad, se abre.
  */
-export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(1, 0.965, 0.915), lado } = {}) {
+export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(1, 0.965, 0.915), lado, alfa = 1 } = {}) {
   const group = new THREE.Group(); group.name = 'cielo'; const baja = calidad === 'baja';
   const horno = compartido(renderer, 'horno', () => crearHorno(renderer));
   const L = lado || (calidad === 'alta' ? 1024 : calidad === 'media' ? 768 : 512);
@@ -178,11 +182,11 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
   // bóveda
   const gB = new THREE.SphereGeometry(1000, 32, 16);
   const mB = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz, uVer },
+    side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { tC: { value: mapa.rt.texture }, uLuz, uVer, uAlfa: { value: alfa } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-    fragmentShader: `uniform samplerCube tC; uniform float uLuz, uVer; varying vec3 vD;
+    fragmentShader: `uniform samplerCube tC; uniform float uLuz, uVer, uAlfa; varying vec3 vD;
       void main(){ vec3 c = textureCube(tC, normalize(vD)).rgb; c *= c; c *= uLuz*uVer;
-        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)*.0016; gl_FragColor = vec4(max(c, 0.), 1.);${SALIDA} }`,
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)*.0016; gl_FragColor = vec4(max(c, 0.), uAlfa);${SALIDA} }`,
   });
   const boveda = new THREE.Mesh(gB, mB); boveda.renderOrder = -10; boveda.frustumCulled = false; group.add(boveda);
 
@@ -197,7 +201,7 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
   }
   const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gE.setAttribute('color', new THREE.BufferAttribute(col, 3)); gE.setAttribute('tam', new THREE.BufferAttribute(tam, 1));
   const mE = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, vertexColors: true, uniforms: { uPx, uLuz },
+    depthTest: false, depthWrite: false, transparent: true, ...SUMA, vertexColors: true, uniforms: { uPx, uLuz },
     vertexShader: 'attribute float tam; uniform float uPx, uLuz; varying vec3 vC; varying float vG; void main(){ vC = color*(.35 + .65*min(uLuz, 1.)); vG = tam; gl_PointSize = max(tam*uPx, 1.6); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: `varying vec3 vC; varying float vG;
       void main(){ vec2 p = gl_PointCoord*2. - 1.; float q = dot(p, p); if (q > 1.) discard;
@@ -207,7 +211,7 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
 
   // sol: disco pequeño y cegador, sin rayos de dibujo (el destello de la lente va aparte)
   const gS = new THREE.PlaneGeometry(1, 1), mS = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, uniforms: { uCol: { value: sol.clone() } },
+    depthTest: false, depthWrite: false, transparent: true, ...SUMA, uniforms: { uCol: { value: sol.clone() } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv*2. - 1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
     fragmentShader: `uniform vec3 uCol; varying vec2 vU; void main(){ float r = length(vU); if (r > 1.) discard;
       float n = 1. - smoothstep(.030, .036, r); vec3 c = mix(uCol, vec3(1.), .5)*n*42. + uCol*(exp(-r*26.)*2.2 + exp(-r*8.)*.16*(1. - r)); gl_FragColor = vec4(c, 1.);${SALIDA} }`,

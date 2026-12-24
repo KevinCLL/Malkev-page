@@ -5,10 +5,10 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { crearCielo } from './cielo.js';
 import { crearPlaneta } from './planeta.js';
 import { compilarSinParar, crearRitmo } from './ritmo.js';
+import { Revelado, haloRedondo, sinResolver } from './revelado.js';
 
 // Hacia el sol: proa, por encima y a estribor (ilumina el lomo y el flanco de la esclusa; el planeta queda en cuarto).
 export const SUN_DIR = new THREE.Vector3(0.62, 0.55, 0.56).normalize();
@@ -47,7 +47,8 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   const bgSun = new THREE.DirectionalLight(0xffffff, 3); bgSun.position.copy(sunDir).multiplyScalar(100); bgScene.add(bgSun);
   bgScene.add(new THREE.AmbientLight(0x6a5aa0, 0.06));
   const starColor = new THREE.Color(1, 0.965, 0.915);
-  const sky = crearCielo(renderer, skyScene, { calidad, sunDir, sol: starColor, lado: opts.resolucion?.cielo });
+  const alfa = calidad === 'baja' ? 1 : 0;   // con postproceso el cielo se marca con alfa 0: el suavizado de bordes no lo toca (ver revelado.js)
+  const sky = crearCielo(renderer, skyScene, { calidad, sunDir, sol: starColor, lado: opts.resolucion?.cielo, alfa });
   // el planeta, abajo (hacia el vientre de la nave) y un poco a estribor: al abrirse la compuerta se ve el horizonte
   const planetDir = new THREE.Vector3(0.02, -0.955, 0.30).normalize();
   let planet = planetaId === 'thalassa' ? crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }) : null, planetInfo = planet?.info || null;
@@ -144,15 +145,15 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   }
 
   // ---------- postproceso
-  let composer = null, bloom = null;
+  let composer = null, bloom = null, revelado = null;
   const size = renderer.getSize(new THREE.Vector2());
   if (calidad !== 'baja') {
     const rt = new THREE.WebGLRenderTarget(size.x * renderer.getPixelRatio(), size.y * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: calidad === 'alta' ? 4 : 2 });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new DosEscenasPass(api()));
-    bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), calidad === 'alta' ? 0.62 : 0.5, 0.55, 0.86);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
+    bloom = haloRedondo(new UnrealBloomPass(new THREE.Vector2(size.x, size.y), calidad === 'alta' ? 0.62 : 0.5, 0.55, 0.86));
+    revelado = new Revelado(bloom);
+    composer.addPass(bloom); composer.addPass(revelado); composer.setPixelRatio(1);   // el tamaño se da ya en píxeles
   }
 
   // ---------- espera a que estén horneados el cielo y el planeta (o carga otro mundo de universo-3d)
@@ -176,7 +177,8 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   let avisar, pedido = null; const compilado = new Promise(r => { avisar = r; });
   /** Con la escena ya montada: prepara todos los programas sin parar la página. Hasta que se resuelve no conviene pintar. */
   function compilar() {
-    return pedido ||= compilarSinParar(renderer, [[skyScene, bgCamera], [bgScene, bgCamera], [scene, camera], ...(flare ? [[flare.fScene, flare.fCam]] : [])], { rt: composer ? composer.readBuffer : null, vivo: () => vivo })
+    const pases = revelado ? revelado.escenas() : [];
+    return pedido ||= compilarSinParar(renderer, [[skyScene, bgCamera], [bgScene, bgCamera], [scene, camera], ...(flare ? [[flare.fScene, flare.fCam]] : []), ...pases.map((e, i) => [e, bgCamera, i ? null : undefined])], { rt: composer ? composer.readBuffer : null, vivo: () => vivo })
       .then(() => { if (vivo) rehacerReflejos(); avisar(); });
   }
   const horneando = () => (planet && planet.avance !== undefined ? Math.min(sky.avance, planet.avance) : sky.avance) < 1;
@@ -204,13 +206,10 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   const exposicion = renderer.toneMappingExposure;
 
   const q = new THREE.Quaternion(), camPos = new THREE.Vector3();
+  const escenas = () => { renderer.render(skyScene, bgCamera); renderer.render(bgScene, bgCamera); renderer.clearDepth(); renderer.render(scene, camera); };
   function pintar(r) {
-    r.setClearColor(0x000000, 1); r.clear(true, true, true);
-    r.render(skyScene, bgCamera);
-    r.render(bgScene, bgCamera);
-    r.clearDepth();
-    r.render(scene, camera);
-    if (flare) r.render(flare.fScene, flare.fCam);
+    r.setClearColor(0x000000, alfa); r.clear(true, true, true);
+    if (flare) { sinResolver(r, escenas); r.render(flare.fScene, flare.fCam); } else escenas();
   }
   function api() { return { pintar }; }
   const ctxPlaneta = { camera: bgCamera, sunDir, renderer, scene: bgScene };
@@ -242,7 +241,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
         const w = renderer.domElement.width, h = renderer.domElement.height; esc = ritmo.escala(w * h);
         if (composer._w !== w || composer._h !== h || composer._e !== esc) {
           for (const r of [composer.renderTarget1, composer.renderTarget2]) if (r.samples !== ritmo.muestras && opts.adaptar !== false) { r.samples = ritmo.muestras; r.dispose(); }
-          composer.setPixelRatio(renderer.getPixelRatio() * esc); composer.setSize(s.x, s.y); composer._w = w; composer._h = h; composer._e = esc;
+          composer.setSize(Math.max(2, Math.round(w * esc)), Math.max(2, Math.round(h * esc))); revelado.escala = esc; composer._w = w; composer._h = h; composer._e = esc;
         }
       } else {          // sin postproceso se encoge el propio lienzo
         const pr = renderer.getPixelRatio(); if (pr !== prPuesto) prBase = pr;   // lo cambió el anfitrión (otro tamaño de ventana)
