@@ -217,10 +217,10 @@ function crearCampo(P) {
       const c = cuevas[i].corredor; if (!c) continue;
       const rx = x - c.x0, rz = z - c.z0;
       const u = rx * c.dx + rz * c.dz, v = -rx * c.dz + rz * c.dx;
-      if (u < -c.largo - 8 || u > 1.5 || Math.abs(v) > c.ancho + 8) continue;
+      if (u < -c.largo - 8 || u > 3.1 || Math.abs(v) > c.ancho + 8) continue;
       const k = clamp((u + c.largo) / c.largo, 0, 1);
       const suelo = lerp(c.suelo1, c.suelo0, k);
-      const wv = smooth(c.ancho + 6, c.ancho, Math.abs(v)) * smooth(-c.largo - 8, -c.largo + 2, u);
+      const wv = smooth(c.ancho + 6, c.ancho, Math.abs(v)) * smooth(-c.largo - 8, -c.largo + 2, u) * smooth(3.1, 1.4, u);
       if (h > suelo) h = lerp(h, suelo, wv);
     }
     return h;
