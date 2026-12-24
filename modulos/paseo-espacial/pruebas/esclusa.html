@@ -1,0 +1,20 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco · esclusa y taquilla</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body><canvas id="c"></canvas>
+<script type="module">
+// La sala sola, con luz de estudio: ver(x,y,z, tx,ty,tz, fov) pinta un fotograma desde ahí.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildAirlockRoom, buildHatchDoor, LAYOUT_POR_DEFECTO as L } from '/modulos/paseo-espacial/paseo-espacial.js';
+const Q = new URLSearchParams(location.search), calidad = Q.get('calidad') || 'media';
+await Promise.all(['700 40px Orbitron', '400 20px "JetBrains Mono"', '600 20px "JetBrains Mono"'].map(f => document.fonts.load(f).catch(() => 0)));
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); renderer.setSize(innerWidth, innerHeight, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 100); scene.background = new THREE.Color(0x0a0716);
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+const t0 = performance.now(), sala = buildAirlockRoom(L, { paredes: Q.get('paredes') !== '0', luces: true, calidad, trajes: 2 }), h = L.hatches[0], hoja = buildHatchDoor(h, { calidad }); hoja.object.position.z = h.z + 0.02;
+console.log('sala en ms', Math.round(performance.now() - t0)); scene.add(sala.object, hoja.object);
+const luz = new THREE.PointLight(0xffe8d0, 14, 14, 1.6); luz.position.set(47, 2.7, 18.5); scene.add(luz);
+window.ver = (x, y, z, tx, ty, tz, fov = 60) => { camera.position.set(x, y, z); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(tx, ty, tz); sala.update?.(0.016, 1); renderer.render(scene, camera); return renderer.info.render.triangles + ' triángulos, ' + renderer.info.render.calls + ' llamadas'; };
+window.__listo = true;
+</script></body></html>

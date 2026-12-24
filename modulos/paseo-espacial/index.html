@@ -5,18 +5,18 @@
 <title>Paseo espacial por La Malkevnia</title>
 <meta name="claude:search" content="Paseo espacial en 3D por el exterior de una nave: te pones el traje, sales por la esclusa y flotas en gravedad cero sobre un planeta oceánico para soldar fisuras y cambiar un módulo. Juego tranquilo en primera persona, simulador de actividad extravehicular con HUD en el visor. Funciona con teclado y ratón o con pantalla táctil.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05030c">
+<meta name="theme-color" content="#07050f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;500;600&family=Michroma&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
 /* Una sola atmósfera, siempre de noche: la nave a sangre y, encima, una columna de texto sin cajas */
-:root { color-scheme: dark; --vacio: #05030c; --tinta: #efe9ff; --tenue: #c3b9e2; --lila: #b99cff; --cian: #7fe3ff; --ambar: #ffc27a; --linea: rgba(196, 172, 255, .24);
-  --display: "Michroma", "Eurostile", "Segoe UI", sans-serif; --ui: "Jura", "Segoe UI", system-ui, sans-serif; --datos: "JetBrains Mono", ui-monospace, Consolas, monospace;
+:root { color-scheme: dark; --vacio: #07050f; --tinta: #e9e2ff; --tenue: #beb3e2; --lila: #b59bff; --cian: #7fd6ff; --ambar: #ffc27a; --linea: rgba(196, 172, 255, .24);
+  --display: "Orbitron", "Exo 2", system-ui, sans-serif; --ui: "Exo 2", "Segoe UI", system-ui, sans-serif; --datos: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --izq: max(clamp(20px, 5vw, 76px), env(safe-area-inset-left, 0px)); }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--vacio); color: var(--tinta); font: 500 17px/1.55 var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
+body { background: var(--vacio); color: var(--tinta); font: 400 17px/1.55 var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
 #escena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #capa { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 #capa > * { pointer-events: auto; }
@@ -28,15 +28,15 @@ body { background: var(--vacio); color: var(--tinta); font: 500 17px/1.55 var(--
 .fuera { opacity: 0; pointer-events: none; }
 .pantalla.fuera { transform: translateY(12px); }
 .nave { margin: 0; color: var(--lila); font-weight: 600; }
-h1 { margin: 0; font: 400 clamp(32px, 4.4vw, 50px)/1.08 var(--display); text-wrap: balance; text-shadow: 0 0 34px rgba(150, 115, 255, .5); }
+h1 { margin: 0; font: 700 clamp(32px, 4.6vw, 54px)/1.08 var(--display); letter-spacing: .04em; text-wrap: balance; text-shadow: 0 0 34px rgba(150, 115, 255, .5); }
 p { margin: 0; max-width: 44ch; }
 .orden { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; color: var(--tenue); }
 .orden li { display: grid; grid-template-columns: 12px 1fr; gap: 12px; align-items: baseline; }
 .orden li::before { content: ""; width: 8px; height: 8px; border: 1.5px solid var(--lila); transform: rotate(45deg) translate(-1px, -1px); }
 .fila { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 button { all: unset; box-sizing: border-box; cursor: pointer; font: 600 16px/1 var(--ui); min-height: 46px; padding: 0 22px; border-radius: 23px; display: inline-flex; align-items: center; justify-content: center; text-shadow: none; transition: background .25s, box-shadow .25s, opacity .3s; }
-.principal { color: #140b29; background: #cbb5ff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .28) inset, 0 0 34px rgba(150, 110, 255, .42); }
-.principal:hover { background: #ded0ff; }
+.principal { color: var(--vacio); background: var(--lila); font: 700 14px/1 var(--display); letter-spacing: .1em; padding: 0 26px; box-shadow: 0 0 24px rgba(181, 155, 255, .5); }
+.principal:hover { background: #c7b4ff; }
 .otro { color: var(--tinta); box-shadow: 0 0 0 1px var(--linea) inset; background: rgba(12, 7, 28, .45); }
 .otro:hover, .otro[aria-pressed="true"] { background: rgba(120, 84, 220, .38); }
 button:focus-visible { outline: 2px solid var(--cian); outline-offset: 3px; }

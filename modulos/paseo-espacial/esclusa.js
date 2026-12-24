@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { materialChapa } from './casco.js';
+import { trajeDePie, cascoSuelto, guantesSueltos, materialVisor } from './astronauta.js';
 
 export const PALETA = { perla: 0xe9e6ef, grafito: 0x2e2c38, violeta: 0x7a4fd0, violetaOscuro: 0x5d34a8, lila: 0xb89cf0, cian: 0x7fe3ff, ambar: 0xffc27a, rosa: 0xff6ad5 };
 const FUENTE_TITULO = 'Orbitron, "Segoe UI", system-ui, sans-serif';
@@ -33,11 +35,13 @@ export function crearKit(calidad = 'alta') {
 
 // Materiales de interior en el paseo: sin la luz del sol (la sala está dentro del casco) y reflejos del cielo atenuados.
 function deInterior(m) {
+  const base = m.onBeforeCompile, clave = m.customProgramCacheKey();
   m.onBeforeCompile = s => {
+    base(s);
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>',
       THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'));
   };
-  m.customProgramCacheKey = () => 'esclusa-interior';
+  m.customProgramCacheKey = () => 'esclusa-interior-' + clave;
   m.envMapIntensity = 0.3;
   return m;
 }
@@ -224,39 +228,6 @@ export function buildSensorModule({ estado = 'nuevo', calidad = 'alta', interior
   };
   api.update(0, 0);
   return api;
-}
-
-// ---------- traje EVA colgado (mira a +Z local) ----------
-function trajeColgado(kit, M) {
-  const g = new THREE.Group();
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(kit.geo(geo), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
-  add(new RoundedBoxGeometry(0.5, 0.56, 0.36, 3, 0.12), M.traje, 0, 1.36, 0);                // torso rígido
-  add(new RoundedBoxGeometry(0.46, 0.64, 0.24, 3, 0.07), M.traje, 0, 1.38, -0.27);           // mochila
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.5, 0.2), M.grafito, s * 0.235, 1.38, -0.27);
-  add(new THREE.BoxGeometry(0.22, 0.13, 0.07), M.grafito, 0, 1.24, 0.2);                       // caja de control del pecho
-  add(new THREE.BoxGeometry(0.15, 0.022, 0.01), M.ledCian, 0, 1.27, 0.237);
-  add(new THREE.CylinderGeometry(0.205, 0.215, 0.07, 24), M.lila, 0, 1.06, 0);                 // cintura lila
-  add(new THREE.CapsuleGeometry(0.19, 0.12, 4, 16), M.traje, 0, 0.94, 0);                      // cadera
-  add(new THREE.TorusGeometry(0.15, 0.03, 10, 28), M.violeta, 0, 1.66, 0, Math.PI / 2);        // anillo del cuello
-  add(new THREE.SphereGeometry(0.2, 28, 20), M.traje, 0, 1.84, -0.01);                         // casco
-  const vis = add(new THREE.SphereGeometry(0.172, 28, 18, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.2, Math.PI * 0.46), M.visor, 0, 1.84, 0.02);
-  vis.scale.set(1, 1, 1.08);
-  for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.11, 18, 14), M.traje, s * 0.29, 1.53, 0);                   // hombro
-    add(new THREE.CapsuleGeometry(0.075, 0.24, 4, 12), M.traje, s * 0.32, 1.32, 0.01, 0, 0, s * 0.1);
-    add(new THREE.CylinderGeometry(0.083, 0.083, 0.04, 16), M.lila, s * 0.323, 1.36, 0.01, 0, 0, s * 0.1);
-    add(new THREE.CapsuleGeometry(0.068, 0.22, 4, 12), M.traje, s * 0.35, 1.06, 0.04, -0.12, 0, s * 0.05);
-    add(new THREE.CylinderGeometry(0.075, 0.07, 0.05, 16), M.violeta, s * 0.355, 0.92, 0.05, -0.12, 0, 0);
-    add(new RoundedBoxGeometry(0.09, 0.14, 0.11, 2, 0.035), M.grafito, s * 0.355, 0.83, 0.06);  // guante
-    add(new THREE.CapsuleGeometry(0.095, 0.3, 4, 12), M.traje, s * 0.11, 0.66, 0.0);             // muslo
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 16), M.lila, s * 0.11, 0.6, 0);
-    add(new THREE.CapsuleGeometry(0.085, 0.28, 4, 12), M.traje, s * 0.11, 0.33, 0.01);
-    add(new RoundedBoxGeometry(0.13, 0.12, 0.24, 2, 0.04), M.grafito, s * 0.11, 0.12, 0.04);    // bota
-  }
-  // percha
-  add(new THREE.BoxGeometry(0.62, 0.035, 0.05), M.grafito, 0, 1.62, -0.18);
-  add(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8), M.grafito, 0, 1.86, -0.24);
-  return g;
 }
 
 function soldador(kit, M) {
@@ -459,6 +430,8 @@ export function buildAirlockRoom(layout, opts = {}) {
   }
 
   // ================= taquilla de trajes (pared −X) =================
+  const deTraje = trajeDePie(calidad), deCasco = cascoSuelto(calidad), mTela = kit.mat(tune(materialChapa(calidad))), mVisor = kit.mat(tune(materialVisor())); mVisor.emissive.set(0x3c2208);   // dentro hay poco que reflejar: un fondo dorado
+  for (const x of [deTraje, deCasco]) { kit.geo(x.geo); kit.geo(x.geoVisor); }
   const tqZ = z0 + 2.75, tqW = 2.3;
   {
     const fx = x0 + 0.02, d = 0.66;
@@ -476,7 +449,11 @@ export function buildAirlockRoom(layout, opts = {}) {
       const enUso = k < 2 - trajes;
       decal(texPlantilla(kit, enUso ? '01 · EN USO' : '0' + (k + 1) + ' · LISTO', { color: enUso ? '#ffc27a' : '#7fe3ff', w: 512, h: 128, size: 70 }), 0.5, 0.125, fx + d + 0.025, 2.33, bz, Math.PI / 2, 0, { brillo: 1.4 });
       add(new THREE.SphereGeometry(0.02, 10, 8), enUso ? M.ledAmbar : M.ledVerde, fx + d + 0.01, 2.33, bz + 0.33);
-      if (!enUso) { const t = trajeColgado(kit, M); t.position.set(fx + 0.36, 0.22, bz); t.rotation.y = Math.PI / 2; estatico.add(t); }
+      if (!enUso) { // el mismo traje que se lleva puesto, colgado de su percha
+        const t = new THREE.Group(); t.name = 'traje-' + (k + 1); for (const [g, m] of [[deTraje.geo, mTela], [deTraje.geoVisor, mVisor]]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; t.add(o); }
+        t.position.set(fx + 0.40, 0.21, bz); t.rotation.y = Math.PI / 2 + s * 0.05; dinamico.add(t);
+        add(new THREE.BoxGeometry(0.03, 0.03, 0.40), M.grafito, fx + 0.10, 1.83, bz); for (const q of [-1, 1]) add(new THREE.BoxGeometry(0.16, 0.03, 0.03), M.grafito, fx + 0.10, 1.83, bz + q * 0.16);
+      }
       else { const pr = add(new THREE.BoxGeometry(0.05, 0.035, 0.62), M.grafito, fx + 0.2, 1.84, bz); }
     }
     col(x0, tqZ - tqW / 2, x0 + d + 0.05, tqZ + tqW / 2);
@@ -493,9 +470,9 @@ export function buildAirlockRoom(layout, opts = {}) {
     add(new THREE.BoxGeometry(0.02, 0.02, bl - 0.2), M.violeta, x0 + 0.495, 0.42, bc);
     col(x0, bz0, x0 + 0.5, bz1);
     // casco de repuesto y guantes sobre el banco
-    add(new THREE.SphereGeometry(0.17, 24, 18), M.traje, x0 + 0.27, 0.66, bc + 0.35);
-    const v = add(new THREE.SphereGeometry(0.148, 24, 16, -Math.PI * 0.4, Math.PI * 0.8, Math.PI * 0.22, Math.PI * 0.44), M.visor, x0 + 0.27, 0.66, bc + 0.35); v.rotation.y = Math.PI / 2;
-    add(new RoundedBoxGeometry(0.1, 0.06, 0.16, 2, 0.025), M.grafito, x0 + 0.24, 0.53, bc - 0.3);
+    const cs = new THREE.Group(); cs.name = 'casco-de-repuesto'; for (const [g, m] of [[deCasco.geo, mTela], [deCasco.geoVisor, mVisor]]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; cs.add(o); }
+    cs.position.set(x0 + 0.27, 0.54, bc + 0.35); cs.rotation.y = Math.PI / 2 - 0.35; dinamico.add(cs);
+    const gt = new THREE.Mesh(kit.geo(guantesSueltos(calidad)), mTela); gt.name = 'guantes-de-repuesto'; gt.castShadow = gt.receiveShadow = true; gt.position.set(x0 + 0.29, 0.54, bc - 0.28); dinamico.add(gt);
   }
 
   // ================= repuestos (pared +X) =================

@@ -2,7 +2,7 @@
 // createEVA({ scene, camera, dom, container, hull, opts }) → eva (ver CONTRATO.md §4)
 import * as THREE from 'three';
 import { Taller, materialChapa, MAT } from './casco.js';
-import { guante } from './guante.js';
+import { piezasTraje, materialVisor, TRAMOS } from './astronauta.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -98,9 +98,10 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     let p = dy; if (state.assist) { f1.set(0, 0, -1).applyQuaternion(qMeta); const el = Math.asin(clamp(f1.y, -1, 1)), lim = 1.5; u1.copy(Y).applyQuaternion(qMeta); if (u1.y > 0) p = clamp(el + dy, Math.min(-lim, el), Math.max(lim, el)) - el; }
     qMeta.multiply(dq.setFromAxisAngle(r1.set(1, 0, 0), p));
     if (alabeo) qMeta.multiply(dq.setFromAxisAngle(r1.set(0, 0, 1), alabeo * 0.9 * dt));
-    if (state.assist) { // quita el alabeo respecto a la cubierta sin mover la vista
+    if (state.assist && !input.useHeld) { // quita el alabeo respecto a la cubierta sin mover la vista; ni trabajando ni mirando casi en vertical (ahí no hay horizonte y marearía)
       f1.set(0, 0, -1).applyQuaternion(qMeta); u2.copy(Y).addScaledVector(f1, -f1.y); const l = u2.length();
-      if (l > 0.06) { u2.divideScalar(l); u1.copy(Y).applyQuaternion(qMeta); const an = Math.atan2(r1.crossVectors(u1, u2).dot(f1), u1.dot(u2)); if (Math.abs(an) > 1e-4) qMeta.premultiply(dq.setFromAxisAngle(f1, an * amort(0.35, dt) * Math.min(1, l * 1.6))); }
+      const kn = suave((l - 0.22) / 0.5);
+      if (kn > 0) { u2.divideScalar(l); u1.copy(Y).applyQuaternion(qMeta); const an = Math.atan2(r1.crossVectors(u1, u2).dot(f1), u1.dot(u2)); if (Math.abs(an) > 1e-4) qMeta.premultiply(dq.setFromAxisAngle(f1, an * amort(0.35, dt) * kn)); }
     }
     qMeta.normalize(); q.slerp(qMeta, amort(0.045, dt)).normalize();
   }
@@ -237,46 +238,21 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     reb += (k - reb) * amort(0.4, dt); uReb.value.setRGB(reb, reb * 0.965, reb * 0.95);
   }
   const mTraje = conRebote(materialChapa(calidad)), invisible = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), astro = new THREE.Group(); astro.name = 'astronauta'; scene.add(astro);
-  const mVisor = new THREE.MeshPhysicalMaterial({ color: 0xc58a4a, metalness: 1, roughness: 0.07, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.7, iridescenceIOR: 1.6 });
+  const mVisor = materialVisor();
   const mLuzCasco = new THREE.MeshBasicMaterial({ color: 0x3a3a44, toneMapped: false }), mTestigo = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 1.6, 1.9), toneMapped: false });
   const geos = [], partes = [];
-  const eje = (sx = 1, sz = 1, x = 0, y = 0, z = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeScale(sx, 1, sz)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2));
-  const torneado = (T, perfil, seg, sx, sz, x, y, z) => T.con(eje(sx, sz, x, y, z), () => T.torno(perfil, 0, 0, seg, { suave: 0.4 }));
+  const PZ = piezasTraje(calidad);
   const pieza = (fn, padre = astro, cuerpo = true) => { const T = new Taller(); T.usa(MAT.tela, partes.length); fn(T); const g = T.geometria(); geos.push(g); const m = new THREE.Mesh(g, mTraje); m.castShadow = m.receiveShadow = true; padre.add(m); if (cuerpo) partes.push(m); return m; };
-  const S = baja ? 14 : 26;
-  pieza(T => { // torso duro, cuello, cadera, pecho
-    torneado(T, [[-0.36, 0.02], [-0.36, 0.17], [-0.3, 0.205], [-0.2, 0.205], [-0.13, 0.225], [0.02, 0.255], [0.13, 0.25], [0.2, 0.19], [0.225, 0.15]], S, 1.06, 0.8, 0, 0, 0);
-    T.usa(MAT.metal, 3); torneado(T, [[0.205, 0.165], [0.205, 0.195], [0.235, 0.195], [0.235, 0.16]], S, 1, 0.95, 0, 0, 0); T.usa(MAT.violeta, 4); torneado(T, [[-0.225, 0.208], [-0.225, 0.217], [-0.19, 0.217], [-0.19, 0.208]], S, 1.06, 0.8, 0, 0, 0);
-    T.usa(MAT.perlaLisa, 5); T.caja(0, -0.03, -0.215, 0.155, 0.105, 0.05, 0.022); T.usa(MAT.grafitoLiso, 6); T.caja(0, 0.015, -0.268, 0.11, 0.035, 0.008, 0.004); for (const x of [-0.09, -0.03, 0.03, 0.09]) T.cil(V(x, -0.075, -0.262), V(x, -0.075, -0.285), 0.017, 0.015, 10); T.usa(MAT.asidero, 6); T.cil(V(0.125, -0.02, -0.262), V(0.125, -0.02, -0.28), 0.014, 0.014, 10);
-    T.usa(MAT.telaGris, 7); T.tubo([V(-0.12, -0.1, -0.24), V(-0.2, -0.17, -0.2), V(-0.25, -0.12, -0.05), V(-0.27, -0.02, 0.12)], 0.02, 8); T.tubo([V(0.12, -0.1, -0.24), V(0.2, -0.2, -0.2), V(0.25, -0.16, -0.05), V(0.27, -0.04, 0.12)], 0.02, 8);
-    T.usa(MAT.metal, 8); T.con(new THREE.Matrix4().makeTranslation(0.17, -0.3, -0.1), () => { for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, b = (k + 1) / 10 * 6.283; T.cil(V(Math.cos(a) * 0.035, Math.sin(a) * 0.035, 0), V(Math.cos(b) * 0.035, Math.sin(b) * 0.035, 0), 0.008, 0.008, 6, false); } });
-  });
-  const cabeza = pieza(T => { // casco
-    T.usa(MAT.perlaLisa, 1); T.con(new THREE.Matrix4().makeTranslation(0, 0.36, 0).multiply(new THREE.Matrix4().makeScale(0.95, 1.02, 1.04)), () => T.bola(V(), 0.192, S + 6, 18)); T.usa(MAT.grafitoLiso, 2); for (const s of [-1, 1]) { T.cil(V(s * 0.17, 0.36, 0.01), V(s * 0.205, 0.36, 0.01), 0.075, 0.06, 18); T.caja(s * 0.165, 0.47, -0.085, 0.034, 0.028, 0.06, 0.012); }
-    T.usa(MAT.violeta, 3); T.caja(0, 0.548, 0.03, 0.022, 0.012, 0.11, 0.008); T.usa(MAT.metal, 3); T.cil(V(0.12, 0.5, 0.08), V(0.14, 0.62, 0.1), 0.006, 0.003, 6);
-  });
-  const gVisor = new THREE.SphereGeometry(0.199, 36, 24, Math.PI * 1.17, Math.PI * 0.66, Math.PI * 0.26, Math.PI * 0.42); gVisor.scale(0.95, 1.02, 1.06); geos.push(gVisor); const visor = new THREE.Mesh(gVisor, mVisor); visor.position.y = 0.36; visor.castShadow = true; astro.add(visor); partes.push(visor);
+  pieza(PZ.torso);
+  const cabeza = pieza(PZ.casco);
+  const gVisor = PZ.visor(); geos.push(gVisor); const visor = new THREE.Mesh(gVisor, mVisor); visor.position.y = 0.36; visor.castShadow = true; astro.add(visor); partes.push(visor);
   const gLuz = new THREE.BoxGeometry(0.045, 0.036, 0.012); geos.push(gLuz); const focos = [-1, 1].map(s => { const m = new THREE.Mesh(gLuz, mLuzCasco); m.position.set(s * 0.165, 0.47, -0.148); astro.add(m); partes.push(m); return m; });
   const gTes = new THREE.BoxGeometry(0.17, 0.026, 0.004); geos.push(gTes); const testigo = new THREE.Mesh(gTes, mTestigo); testigo.position.set(0, 0.016, -0.277); astro.add(testigo); partes.push(testigo);
-  pieza(T => { // mochila propulsora
-    T.usa(MAT.perlaLisa, 9); T.caja(0, 0.02, 0.33, 0.29, 0.38, 0.13, 0.05); T.caja(0, 0.14, 0.47, 0.2, 0.2, 0.03, 0.02); T.usa(MAT.grafitoLiso, 10); T.caja(0, -0.22, 0.465, 0.21, 0.11, 0.02, 0.012); T.usa(MAT.violeta, 10); T.caja(0, 0.415, 0.33, 0.19, 0.012, 0.08, 0.008); T.usa(MAT.radiador, 11); T.caja(0, 0.14, 0.502, 0.16, 0.15, 0.006, 0.004);
-    for (const s of [-1, 1]) { T.usa(MAT.perlaLisa, 12); T.caja(s * 0.35, 0.05, 0.33, 0.07, 0.3, 0.09, 0.03); T.usa(MAT.grafitoLiso, 12); T.caja(s * 0.36, -0.2, 0.08, 0.035, 0.03, 0.26, 0.015); T.cil(V(s * 0.36, -0.17, -0.15), V(s * 0.36, -0.1, -0.15), 0.014, 0.018, 8); T.usa(MAT.tobera, 13); for (const y of [0.33, -0.23]) for (const d of [V(s, 0, 0), V(0, 0, 1), V(0, 0, -1), V(0, y > 0 ? 1 : -1, 0)]) { const o = V(s * 0.35, 0.05 + (y > 0 ? 0.27 : -0.27), 0.33).add(V(d.x * 0.05, d.y * 0.03, d.z * 0.07)); T.cil(o, o.clone().addScaledVector(d, 0.055), 0.012, 0.026, 10, false); } T.usa(MAT.plata, 14); T.cil(V(s * 0.13, -0.42, 0.33), V(s * 0.13, -0.28, 0.33), 0.085, 0.09, 16); }
-  });
-  // miembros: cada tramo nace en su articulación y cuelga hacia −Y
-  const tramo = (r0, r1, l, franja, dedos) => T => {
-    T.usa(MAT.tela, l * 40); torneado(T, [[-l - 0.01, r1 * 0.9], [-l * 0.86, r1], [-l * 0.45, (r0 + r1) / 2 * 1.04], [-l * 0.12, r0], [0.02, r0 * 0.93], [r0 * 0.7, r0 * 0.55], [r0 * 0.93, 0.004]], S - 6, 1, 1, 0, 0, 0);
-    T.usa(MAT.telaGris, 2); for (let k = 0; k < 3; k++) { const y = -l + 0.012 + k * 0.022; torneado(T, [[y - 0.011, r1 * 0.96], [y, r1 * 1.1], [y + 0.011, r1 * 0.96]], S - 8, 1, 1, 0, 0, 0); }
-    if (franja) { T.usa(MAT.violeta, 3); const y = -l * 0.42, r = (r0 + r1) / 2 * 1.05; torneado(T, [[y - 0.02, r], [y - 0.02, r + 0.004], [y + 0.02, r + 0.004], [y + 0.02, r]], S - 6, 1, 1, 0, 0, 0); }
-    if (dedos) { T.usa(MAT.telaGris, 3); T.bola(V(0, -l + 0.004, 0), r1 * 1.0, 18, 12); T.usa(MAT.metal, 4); torneado(T, [[-l - 0.012, r1 * 0.95], [-l - 0.012, r1 * 1.12], [-l + 0.012, r1 * 1.12], [-l + 0.012, r1 * 0.95]], S - 6, 1, 1, 0, 0, 0); }
-  };
-  const LB = 0.31, LA = 0.29, LM = 0.42, LP = 0.41, lados = [-1, 1].map(s => {
+  pieza(PZ.mochila);
+  const { LB, LA, LM, LP } = TRAMOS, tramo = PZ.tramo, lados = [-1, 1].map(s => {
     const br = pieza(tramo(0.082, 0.068, LB, true), astro, false), an = pieza(tramo(0.068, 0.054, LA, false, true), astro, false);
-    const guanteEn = pose => T => { // guante: ver guante.js (la barra pasa por el origen, a lo largo de X)
-      T.suma(guante(pose, s, { celda: baja ? 0.0042 : calidad === 'media' ? 0.0034 : 0.0027 }));
-      T.usa(MAT.metal, 6); torneado(T, [[0.129, 0.045], [0.129, 0.0525], [0.143, 0.0525], [0.143, 0.045]], S, 1, 1, 0, 0, 0.0128); T.usa(MAT.violeta, 6); torneado(T, [[0.133, 0.0515], [0.133, 0.0538], [0.139, 0.0538], [0.139, 0.0515]], S, 1, 1, 0, 0, 0.0128);
-    };
-    const mano = pieza(guanteEn('puno'), astro, false), gPuno = mano.geometry, Tm = new Taller(); guanteEn('suelta')(Tm); const gSuelta = Tm.geometria(); geos.push(gSuelta);
-    const mu = pieza(tramo(0.112, 0.09, LM, true)), pi = pieza(T => { tramo(0.092, 0.07, LP, false)(T); T.usa(MAT.grafitoLiso, 8); T.caja(0, -LP - 0.055, -0.045, 0.062, 0.05, 0.135, 0.025); T.usa(MAT.perlaLisa, 8); T.caja(0, -LP - 0.02, -0.03, 0.066, 0.04, 0.1, 0.025); });
+    const mano = pieza(PZ.guanteEn('puno', s), astro, false), gPuno = mano.geometry, Tm = new Taller(); PZ.guanteEn('suelta', s)(Tm); const gSuelta = Tm.geometria(); geos.push(gSuelta);
+    const mu = pieza(tramo(0.112, 0.09, LM, true)), pi = pieza(PZ.pierna);
     return { s, br, an, mano, gPuno, gSuelta, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() };
   });
   // herramienta (mano derecha) y objeto que se lleva (mano izquierda)
@@ -326,7 +302,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
       const pl = 0.42 + 0.07 * Math.sin(t * 0.43 + i * 1.7) - state.thrust.z * 0.16, ab2 = 0.09 * L.s; L.mu.position.copy(L.cadera); L.mu.rotation.set(pl, 0, ab2); w1.set(0, -LM, 0).applyEuler(L.mu.rotation).add(L.cadera); L.pi.position.copy(w1); L.pi.rotation.set(pl - 0.95 - 0.08 * Math.sin(t * 0.5 + i), 0, ab2);
     }
     const D = lados[1]; soldador.visible = mezclaH > 0.05 && !!(herramienta || mezclaH > 0.3); soldador.position.copy(D.ahora); soldador.quaternion.setFromUnitVectors(ez.set(0, 0, -1), ey.set(-0.215, 0.20, -0.95).normalize());
-    llevar.position.set(-0.31, -0.10 - 0.25 * (1 - suave(mezclaL)), -0.68); llevar.rotation.set(0.14, 0.32, 0.04 * Math.sin(t * 0.6));
+    llevar.position.set(-0.36, -0.20 - 0.25 * (1 - suave(mezclaL)), -0.72); llevar.rotation.set(0.14, 0.32, 0.04 * Math.sin(t * 0.6));
     // en primera persona el cuerpo solo proyecta sombra; brazos visibles si hacen algo
     const p1a = primera > 0.72; if (p1a !== posar.antes) { posar.antes = p1a; for (const m of partes) { m.userData.mat ||= m.material; m.material = p1a ? invisible : m.userData.mat; } }
     const verIzq = !p1a || (ag.r && !lados[0].cruza) || mezclaL > 0.05, verDer = !p1a || (ag.r && !lados[1].cruza) || mezclaH > 0.05; for (const L of lados) { const v = L.s < 0 ? verIzq : verDer, mt = v ? mTraje : invisible; L.br.material = p1a ? invisible : mt; L.an.material = L.mano.material = mt; }

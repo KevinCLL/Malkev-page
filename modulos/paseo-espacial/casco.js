@@ -131,7 +131,9 @@ export class Taller {
     }
   }
   // añade una malla ya hecha con los mismos atributos (guante.js)
-  suma({ p, n, s, c, d, i }) { const b = this.nv, mete = (a, l) => { for (let k = 0; k < l.length; k++) a.push(l[k]); }; mete(this.p, p); mete(this.n, n); mete(this.s, s); mete(this.c, c); mete(this.d, d); for (let k = 0; k < i.length; k++) this.i.push(i[k] + b); this.nv += p.length / 3; }
+  suma({ p, n, s, c, d, i }) {
+    if (this.M) { const v = new THREE.Vector3(), mueve = (a, f) => { const o = new Float32Array(a.length); for (let k = 0; k < a.length; k += 3) { f(v.set(a[k], a[k + 1], a[k + 2])); o[k] = v.x; o[k + 1] = v.y; o[k + 2] = v.z; } return o; }; p = mueve(p, q => q.applyMatrix4(this.M)); n = mueve(n, q => q.applyMatrix3(this.N3).normalize()); }
+    const b = this.nv, mete = (a, l) => { for (let k = 0; k < l.length; k++) a.push(l[k]); }; mete(this.p, p); mete(this.n, n); mete(this.s, s); mete(this.c, c); mete(this.d, d); for (let k = 0; k < i.length; k++) this.i.push(i[k] + b); this.nv += p.length / 3; }
   geometria() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
@@ -525,6 +527,30 @@ function leerPlano(layout) {
 // ======================================================================================
 // Hoja de la compuerta (se ve por dentro y por fuera; corredera hacia popa)
 // ======================================================================================
+// Lo que se ve por el ojo de buey desde dentro: Thalassa de día bajo un cielo negro (la misma dirección que en planeta.js), a través de un cristal grueso
+const materialOjo = () => new THREE.ShaderMaterial({
+  uniforms: { uSolOjo: { value: new THREE.Vector3(0.62, 0.55, 0.56).normalize() } },
+  vertexShader: 'varying vec3 vW; varying vec2 vU; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; vU = uv*2. - 1.; gl_Position = projectionMatrix*viewMatrix*w; }',
+  fragmentShader: `uniform vec3 uSolOjo; varying vec3 vW; varying vec2 vU;
+    float az(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }
+    float ru(vec3 p){ vec3 i = floor(p), f = p - i; f = f*f*(3. - 2.*f); vec2 e = vec2(0., 1.);
+      return mix(mix(mix(az(i), az(i + e.yxx), f.x), mix(az(i + e.xyx), az(i + e.yyx), f.x), f.y), mix(mix(az(i + e.xxy), az(i + e.yxy), f.x), mix(az(i + e.xyy), az(i + e.yyy), f.x), f.y), f.z); }
+    void main(){
+      const vec3 C = vec3(.0200, -.9539, .2997); vec3 d = normalize(vW - cameraPosition); d = normalize(d + vec3(vU.x*.30*sign(-d.z), vU.y*.34 - .15, 0.));   // mirilla de gran angular: el horizonte siempre asoma
+      float b = dot(d, C)*1.15, r2 = 1.3225 - b*b, r = sqrt(max(r2, 0.)); vec3 c = vec3(.0035, .0028, .0085);
+      if (b > 0.) {
+        vec3 n = normalize(d*(b - sqrt(max(1. - r2, 0.))) - C*1.15); float l = max(dot(n, uSolOjo), 0.), mv = max(dot(n, -d), 0.);
+        float f = ru(n*9.)*.5 + ru(n*21. + 3.)*.28 + ru(n*47. + 7.)*.16 + ru(n*96.)*.09, nub = smoothstep(.50, .70, f);
+        vec3 s = mix(vec3(.016, .060, .150), vec3(.78, .82, .90), nub)*(l*.95 + .03); s = mix(s, vec3(.16, .36, .85)*(l + .06), clamp(.10/(mv + .10), 0., .8));
+        float dentro = smoothstep(1.006, .994, r); c = mix(c, s, dentro) + vec3(.13, .33, .95)*exp(-max(r - 1., 0.)*85.)*(1. - dentro)*.8;
+      }
+      float g = length(vU); c = c*(.35 + .65*smoothstep(1., .72, g)) + vec3(.055, .045, .085)*pow(g, 6.) + vec3(.012, .010, .020);   // canto del cristal y un velo de reflejo
+      gl_FragColor = vec4(c, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+
 export function buildHatchDoor(hatch, opts = {}) {
   const w = hatch.width ?? 2, h = hatch.height ?? 2.3, z = (hatch.z ?? 22.5) + 1.28, x = hatch.x ?? 48;
   const T = new Taller(), hx = w / 2 + 0.04, hy = h / 2 + 0.03;
@@ -540,11 +566,11 @@ export function buildHatchDoor(hatch, opts = {}) {
   const g = new THREE.Group(); g.name = 'hoja-compuerta';
   const mat = opts.material || materialChapa(opts.calidad || 'alta'), malla = new THREE.Mesh(T.geometria(), mat); malla.castShadow = malla.receiveShadow = true; g.add(malla);
   const ojo = new THREE.Mesh(new THREE.CircleGeometry(0.235, 28), new THREE.MeshStandardMaterial({ color: 0x06050c, roughness: 0.06, metalness: 0, emissive: 0x8f86c8, emissiveIntensity: 0.16 })); ojo.position.set(0, 0.42, 0.128);
-  const ojo2 = ojo.clone(); ojo2.position.z = -0.128; ojo2.rotation.y = Math.PI; g.add(ojo, ojo2);
+  const ojo2 = new THREE.Mesh(ojo.geometry, materialOjo()); ojo2.position.set(0, 0.42, -0.128); ojo2.rotation.y = Math.PI; g.add(ojo, ojo2);
   const luz = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.17), new THREE.MeshBasicMaterial({ color: 0xffb860, toneMapped: false })); luz.position.set(0, 0.02, 0); g.add(luz);
   const cerrada = new THREE.Color(0xff8a4a).multiplyScalar(1.5), abierta = new THREE.Color(0x6affc8).multiplyScalar(1.5);
   g.position.set(x, h / 2, z);
-  const api = { object: g, setOpen(t) { t = clamp(t, 0, 1); g.position.x = x - (w + 0.12) * t; luz.material.color.copy(cerrada).lerp(abierta, t > 0.02 ? 1 : 0); g.visible = t < 0.999; }, dispose() { malla.geometry.dispose(); if (!opts.material) mat.dispose(); ojo.geometry.dispose(); ojo.material.dispose(); luz.geometry.dispose(); luz.material.dispose(); g.parent?.remove(g); } };
+  const api = { object: g, setOpen(t) { t = clamp(t, 0, 1); g.position.x = x - (w + 0.12) * t; luz.material.color.copy(cerrada).lerp(abierta, t > 0.02 ? 1 : 0); g.visible = t < 0.999; }, dispose() { malla.geometry.dispose(); if (!opts.material) mat.dispose(); ojo.geometry.dispose(); ojo.material.dispose(); ojo2.material.dispose(); luz.geometry.dispose(); luz.material.dispose(); g.parent?.remove(g); } };
   api.setOpen(0); return api;
 }
 
