@@ -9,6 +9,7 @@ import { apiRouter } from './routes.js'
 import { securityHeaders, cors } from './guard.js'
 import { pgMessage } from './lib/http.js'
 import { dummyHash, hasCaptain, upsertCaptain } from './auth.js'
+import { isMain } from './lib/main.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEV = process.argv.includes('--dev')
@@ -85,7 +86,7 @@ export async function createApp({ dev = false } = {}) {
   return app
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   if (!(await hasCaptain()) && process.env.ADMIN_PASSWORD) {
     // Una contraseña que no vale (corta, igual al usuario…) no tumba el servidor: la web y la API siguen
     // y la cuenta se crea luego con `npm run capitan`.

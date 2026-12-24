@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pool } from '../server/db.js'
+import { isMain } from '../server/lib/main.js'
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migrations')
 
@@ -38,6 +39,6 @@ export async function migrate({ log = console.log } = {}) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   migrate().then(() => pool.end()).catch((err) => { console.error(err.message); process.exit(1) })
 }
