@@ -74,7 +74,7 @@ export function crearEscudo({ raiz, radios, centro, U = 1 }) {
       }
       void main(){
         ${GLSL.logdepth.frag}
-        float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5);
+        float fr = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.5);
         vec3 col = vec3(0.0); float a = 0.0;
         float hex = rejilla(vL);
         for (int i = 0; i < MAXI; i++){

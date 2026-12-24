@@ -154,6 +154,7 @@ export default function create(THREE, { sunDir, renderer }) {
   float fbm6(vec3 p){float s=0.0,a=0.5;for(int i=0;i<6;i++){s+=a*snoise(p);p=p*2.02+vec3(4.1,2.7,7.3);a*=0.5;}return s;}
   // fbm6 con nivel de detalle: lod = octavas útiles (las que miden > ~2 px); la última se funde.
   float fbm6L(vec3 p,float lod){float s=0.0,a=0.5;for(int i=0;i<6;i++){float fi=float(i);if(fi>=lod)break;s+=a*snoise(p)*min(lod-fi,1.0);p=p*2.02+vec3(4.1,2.7,7.3);a*=0.5;}return s;}
+  float sq(float x){return x*x;}
   float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
   vec3 hash33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
   vec2 worley(vec3 p){vec3 ip=floor(p),fp=fract(p);float d1=8.0;float id=0.0;
@@ -259,10 +260,10 @@ export default function create(THREE, { sunDir, renderer }) {
       vec3 sc=mix(vec3(0.70,0.22,0.36),vec3(0.99,0.80,0.70),smoothstep(-0.35,0.9,arms));
       sc*=0.85+0.3*n;
       sc=mix(sc,vec3(0.06,0.26,0.40),smoothstep(0.17,0.05,r));
-      sc+=vec3(1.0,0.82,0.80)*0.35*exp(-pow((r-0.19)/0.05,2.0));
+      sc+=vec3(1.0,0.82,0.80)*0.35*exp(-sq((r-0.19)/0.05));
       float inside=smoothstep(1.02,0.72,r+n*0.12);
       c=mix(c,sc,inside);
-      float collar=exp(-pow((r-1.08+n*0.15)/0.16,2.0));
+      float collar=exp(-sq((r-1.08+n*0.15)/0.16));
       c=mix(c,vec3(0.98,0.88,0.80)*(0.82+0.35*n),collar*0.65);
     }
     return vec4(c,ms);
@@ -294,7 +295,7 @@ export default function create(THREE, { sunDir, renderer }) {
       float hd=colat*cos(a)+n*0.012;
       float inside=smoothstep(0.35,0.31,hd);
       alb=mix(alb,vec3(0.16,0.30,0.52)*(0.8+0.5*(n*0.5+0.5)),inside*0.75);
-      float edge=exp(-pow((hd-0.33)/0.016,2.0));
+      float edge=exp(-sq((hd-0.33)/0.016));
       alb=mix(alb,vec3(0.93,0.86,0.80),edge*0.55);
       float sp=sin(3.0*lon-9.0*log(colat+0.02)-uTime*0.2+n*2.0);
       alb*=1.0+0.18*sp*smoothstep(0.2,0.03,colat);
@@ -447,7 +448,7 @@ export default function create(THREE, { sunDir, renderer }) {
     varying vec3 vL; varying vec3 vP;
     ${NOISE}
     float crater(vec3 p,float sc,float dens){ vec2 w=worley(p*sc); float cr=0.22+0.22*w.y; float x=w.x/cr;
-      float bowl=x<1.0?(x*x-1.0):0.0; float rim=exp(-pow((x-1.0)/0.22,2.0))*0.45;
+      float bowl=x<1.0?(x*x-1.0):0.0; float rim=exp(-sq((x-1.0)/0.22))*0.45;
       return (bowl*0.8+rim)*step(1.0-dens,fract(w.y*13.7)); }
     vec3 bumpN(vec3 pos,vec3 n,float h){ vec3 dpx=dFdx(pos),dpy=dFdy(pos); vec3 r1=cross(dpy,n),r2=cross(n,dpx);
       float det=dot(dpx,r1); vec2 dh=vec2(dFdx(h),dFdy(h)); vec3 grad=sign(det)*(dh.x*r1+dh.y*r2);
@@ -460,7 +461,7 @@ export default function create(THREE, { sunDir, renderer }) {
       vec3 N0=normalize(vP);
       vec3 N=bumpN(vP,N0,h*uBump);
       vec3 P=uC+vP; vec3 V=normalize(uCam-P);
-      float NL=dot(N,uSun); float mu0=max(NL,0.0), mu=max(dot(N,V),0.0);
+      float NL=dot(N,uSun); float mu0=max(NL,0.0), mu=clamp(dot(N,V),0.0,1.0);
       float dif=mix(mu0,2.0*mu0/(mu0+mu+0.05),0.45)*smoothstep(-0.04,0.08,dot(N0,uSun));
       float sh=1.0; float b=dot(P,uSun);
       if(b<0.0){ float dp=length(P-uSun*b); sh=smoothstep(uR*0.98,uR*1.03,dp); }
@@ -482,7 +483,7 @@ export default function create(THREE, { sunDir, renderer }) {
       float on=step(0.42,w.y);
       float cr=0.07+0.10*fract(w.y*7.3);
       float pat=smoothstep(cr,cr*0.75,w.x+n2*0.03)*on;
-      float halo=exp(-pow((w.x-cr*2.4)/(cr*1.1),2.0))*on;
+      float halo=exp(-sq((w.x-cr*2.4)/(cr*1.1)))*on;
       vec3 haloC=fract(w.y*3.1)>0.5?vec3(0.72,0.17,0.05):vec3(0.96,0.95,0.86);
       alb=mix(alb,haloC,halo*0.65);
       alb=mix(alb,vec3(0.05,0.035,0.03),pat);
@@ -528,7 +529,7 @@ export default function create(THREE, { sunDir, renderer }) {
       float floorD=smoothstep(-0.1,-0.5,c1+c2);
       alb=mix(alb,dark*2.0,floorD*(1.0-darkM)*0.7);
       alb*=0.85+0.3*(fbm3(d*30.0)*0.5+0.5);
-      float ridge=exp(-pow((d.y+snoise(d*6.0)*0.01)/0.035,2.0))*smoothstep(-0.3,0.4,side+n*0.3);
+      float ridge=exp(-sq((d.y+snoise(d*6.0)*0.01)/0.035))*smoothstep(-0.3,0.4,side+n*0.3);
       alb=mix(alb,alb*1.6+0.02,ridge*0.3);
       h=cr*0.55+ridge*1.4+n*0.2;
       em=vec3(0.0); spc=0.0;
