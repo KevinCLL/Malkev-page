@@ -16,7 +16,7 @@
 const MARGEN = .4;          // lo que puede sobresalir una raíz de su sala (marcos, zócalos)
 const PREAVISO = 3.4;       // m: se enciende antes de que la puerta empiece a abrirse (a 2,6 m)
 const RENDIJA = .012;       // m: a partir de aquí la puerta cuenta como abierta
-const MOVILES = new Set(['tripulacion', 'multijugador']);
+const MOVILES = new Set(['tripulacion']);
 
 export function crearVisibilidad({ M }) {
   const { THREE: T, scene, player } = M;
@@ -43,8 +43,12 @@ export function crearVisibilidad({ M }) {
       puertas.push({ cx, cz, eje, hojas: [o, par], a, b });
     }
   }
+  // La nave coloca las hojas en cada fotograma según el jugador y después la tripulación abre las suyas, así que
+  // `position` puede no ser la definitiva a estas alturas: también se mira dónde se dibujó la hoja la última vez
+  // (matrixWorld; las hojas cuelgan directamente de la escena).
   const abierta = d => {
-    const o = d.hojas[0], sep = Math.abs(d.eje === 'x' ? o.position.x - d.cx : o.position.z - d.cz) - S / 2;
+    const o = d.hojas[0], m = o.matrixWorld.elements;
+    const sep = Math.max(Math.abs(d.eje === 'x' ? o.position.x - d.cx : o.position.z - d.cz), Math.abs(d.eje === 'x' ? m[12] - d.cx : m[14] - d.cz)) - S / 2;
     return sep > RENDIJA || Math.hypot(player.x - d.cx, player.z - d.cz) < PREAVISO;
   };
   // sin puertas reconocibles no se puede saber qué tapa qué: mejor no apagar nada

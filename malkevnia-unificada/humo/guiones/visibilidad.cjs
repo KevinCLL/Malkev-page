@@ -1,11 +1,11 @@
 // ¿Se nota que las salas cerradas están apagadas? Desde muchos sitios y direcciones pinta el mismo instante dos
 // veces, con la visibilidad por salas y con la nave entera encendida, y cuenta los píxeles que cambian.
-// Lo correcto es 0 en todos: lo apagado tiene que estar tapado.
+// Lo correcto es 0 en todos: lo apagado tiene que estar tapado. PARTE=0/3 hace solo un tercio de los sitios.
 module.exports = async ({ page, pasos, foto }) => {
   await page.evaluate(() => window.Malkevnia.preparada); await pasos(3);
   const sitios = await page.evaluate(() => { const M = window.Malkevnia, l = []; for (const s of M.layout.rooms) l.push([s.id, s.spawn.x, s.spawn.z, s.spawn.yaw]); const p = M.rooms.pasillo; for (let k = 1; k < 8; k++) l.push(['pasillo·' + k, p.x0 + (p.x1 - p.x0) * k / 8, p.cz, 0]); return l; });
-  let mal = 0;
-  for (const [id, x, z, yaw] of sitios) {
+  let mal = 0; const [parte, partes] = (process.env.PARTE || '0/1').split('/').map(Number);
+  for (const [id, x, z, yaw] of sitios.filter((_, i) => i % partes === parte)) {
     const r = await page.evaluate(async ([x, z, yaw]) => {
       const M = window.Malkevnia, V = M.visibilidad, gl = M.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4), out = [];
       const pinta = buf => { M.renderer.setRenderTarget(null); M.renderer.render(M.scene, M.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); };

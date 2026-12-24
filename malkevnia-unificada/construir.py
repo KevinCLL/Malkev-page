@@ -28,8 +28,8 @@ MODULOS = PF / 'modulos'
 EXCLUIR_NOMBRE = re.compile(r'^(_.*|demo.*|index\.html|ejemplo.*\.html|.*\.playwright\.js|prueba.*|test.*|.*\.py|.*\.md|.*\.d\.ts|captura.*|.*\.png|.*\.html)$', re.I)
 EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out', 'dev', 'trabajo'}
 PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
-# módulos que viven en otro sitio o que no son de la nave
-NO_COPIAR = {'nave-unificada', 'i18n'}
+# módulos que viven en otro sitio, que no son de la nave o que se han descartado (la nave se vive en solitario)
+NO_COPIAR = {'nave-unificada', 'i18n', 'multijugador'}
 # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
 # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
 PARCHES = []

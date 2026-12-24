@@ -1,4 +1,4 @@
-# Contrato de módulos · La Malkevnia unificada (v1.2, nave v4)
+# Contrato de módulos · La Malkevnia unificada (v1.3, nave v4)
 
 Este documento es el punto de encuentro de todos los hilos que meten cosas en la nave.
 Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie toque su código.
@@ -68,6 +68,8 @@ De la capa unificada (todo opcional: compruébalo con `?.`):
 | `M.datos.get(ruta, respaldo)` | Lee la API del catálogo (`/api/v1/...` en malkevnia.com) y, si no hay, devuelve el respaldo embebido. |
 | `M.movil` | Controles táctiles (`setButtons`, `setEnabled`) o `null` en escritorio. |
 | `M.atenuar(sala, factor, { tipo = 'techo' }) → restaurar()` | Baja (o sube) las luces de una sala sin pisarse con otros módulos: multiplica la intensidad y el panel de las entradas de `M.luces` de esa sala. El multiplicador vigente queda en `entrada.factor`; quien recalcule intensidades (iluminación) debe multiplicar por él. Emite `lights`. |
+| `M.visibilidad` | La nave no dibuja las salas que tapa una puerta cerrada. `ve(id)` dice si una sala se ve ahora (para saltarte animaciones caras cuando no) y `visibles` las lista. Si tu módulo mueve algo de una sala a otra, marca su raíz con `userData.movil = true`. Si necesitas la nave entera encendida (hornear luces, verla desde fuera), `pausar()` y al acabar `reanudar()`. Si cambias muchas piezas de golpe, `actualizar()`. Puede ser `null`. |
+| `M.preparada` | Promesa: cuando se cumple, los shaders y las texturas de todas las salas ya están en la tarjeta gráfica. Lo que montes antes de que terminen las extensiones entra en esa preparación; lo que crees después dará un tirón la primera vez que se vea. |
 | `M.pausa.abrir()` | Abre el menú de pausa (en móvil lo abre el botón de arriba a la derecha). |
 | `M.modos.actual`, `M.modos.id`, `M.modos.entrar(id, opciones) → Promise`, `M.modos.instancia` | Modos a pantalla completa (sección 5). `instancia` es lo que devolvió el `crear` del modo activo (o la instancia del universo / vuelo cuando la nave la expone). |
 | `M.modal` | Solo lectura: `true` si hay algo encima de la nave (modo a pantalla completa, panel, pausa, pantalla de inicio, lector de la bitácora, Kallax, librería, butaca, plano ampliado o cualquier `[aria-modal="true"]` visible). Para no abrir lo tuyo encima. |
@@ -113,7 +115,6 @@ Nombres acordados con el hilo de Logros (son los oficiales). Quien no pueda emit
 | `lights` | capa unificada (`M.atenuar`) | `{ sala, factor }` |
 | `destino` | capa unificada | `{ modo, id }` al embarcar con un enlace a un modo de extensión (`#sistema-…`, `#paseo`, `#superficie-…`); la extensión de ese modo lo abre |
 | `vr` | vr | `{ active }` |
-| `visitor` / `mj` | multijugador | `{ count }` / `{ estado, aBordo }` |
 
 Si necesitas otro evento, propónmelo y lo añado aquí antes de usarlo, para que todos lo vean con el mismo nombre.
 

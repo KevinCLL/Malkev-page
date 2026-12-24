@@ -23,7 +23,5 @@ const extensiones = [
   { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
   { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
   { id: 'vr', nombre: 'Realidad virtual', entrada: '../modulos/vr/montaje.js' },
-  // en línea
-  { id: 'multijugador', nombre: 'Tripulación en línea', entrada: './multijugador.js' },
 ];
 export default extensiones;

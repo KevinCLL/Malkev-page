@@ -49,9 +49,13 @@ cada módulo siguen evolucionando en su hilo y la versión unificada se rehace c
 | `enlaces.js` | Enlaces profundos (`#sala=`, `#modo=universo&planeta=`, `#modo=vuelo`, `#museo=`, `#plano`) y puente `postMessage` con la web cuando la nave va en un iframe del mismo origen. |
 | `planetas.js` | Catálogo único de planetas: enlaza los ids del universo, del vuelo libre y de los museos de aficiones. |
 | `universo-extra.js` | En el universo emite `planet` y `jump` y pone en la ficha del planeta el botón «Descender a …», que lleva a su museo. |
-| `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, tripulación, multijugador y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
-| `multijugador.js` | Tripulación en línea, detrás de un interruptor (desactivada por defecto). |
+| `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, biblioteca, tripulación y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
+| `preparar.js` | Mientras se lee la pantalla de inicio compila los shaders de todas las salas y sube sus texturas, para que ninguna dé un tirón la primera vez que se entra. No bloquea: EMBARCAR funciona siempre. |
+| `visibilidad.js` | No dibuja lo que queda detrás de una puerta cerrada (en el pasillo, de unas 350 piezas por fotograma a unas 100). Usa `layers`, así que no pisa el `visible` de nadie ni cambia el número de luces. |
 | `estilo.css` | Tokens y componentes comunes (púrpura, calma, sci-fi) para que todos los paneles se vean de la misma familia. |
+
+La nave se vive en solitario: el multijugador se probó y Malkev lo descartó el 24 de diciembre de 2026, así que no viaja en la
+build ni tiene interruptor.
 
 ## Construir y publicar
 
@@ -63,8 +67,8 @@ cd dist && python3 -m http.server 8810   # probar en http://localhost:8810/
 ```
 
 La build trae solo lo que se ejecuta (sin demos, capturas ni generadores) y escribe `version.json` con la
-huella de la nave y la fecha de cada módulo. Pesa unos 30 MB, casi todo pósters y fotogramas de la
-filmoteca, que se cargan perezosamente al entrar en el cine.
+huella de la nave y la fecha de cada módulo. Pesa unos 39 MB, casi todo pósters y fotogramas de la
+filmoteca y portadas de los libros, que se cargan perezosamente al acercarse.
 
 ## Dentro de la web (malkevnia.com/nave)
 
