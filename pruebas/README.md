@@ -10,6 +10,8 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala. En Linux y en Windows | `npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
+| Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
+| Cuadros negros | Baja a los planetas y busca píxeles rotos y bloques que se quedan en negro | `npm run cuadros` |
 | Sombreadores | Cuáles tardan en compilarse, sala por sala | `npm run sombreadores` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
 | Arranque | `node probar`, en Linux y en Windows, también con un Node antiguo: arranca desde cero, guarda lo escrito y se cierra bien | `npm run arranque` |
@@ -83,6 +85,27 @@ Usa el Chrome o el Edge instalados, sin abrir ninguna ventana. En cada sala emba
 saca una tabla: fotogramas por segundo, el peor, lo que tarda cada uno en el procesador y en la tarjeta, y la calidad que
 ha elegido la nave. Para ir a 60 por segundo, ninguno de los dos puede pasar de 16,7 ms. En `superficies` baja al planeta y
 corre medio minuto.
+
+## Carga
+
+`npm run carga` entra con un perfil vacío, vuelve a entrar con lo que guardó el navegador y abre cada viaje. De cada tramo
+dice cuándo se puede embarcar, lo que se descarga, los parones de más de 100 ms y qué módulo y qué función se llevaron el
+tiempo. `(program)` es el navegador por dentro: casi siempre, esperando a la tarjeta gráfica.
+
+## Cuadros negros
+
+```bash
+npm run cuadros                               # baja a todos los planetas de la lanzadera
+npm run cuadros -- vergel--rocio universo     # solo a un planeta y a un viaje
+npm run cuadros -- --todo                     # también los demás viajes y las salas
+```
+
+En una tarjeta gráfica de verdad, `pow` de un número negativo, `normalize` de un vector nulo o dividir entre cero dan un
+valor roto (NaN o infinito). Un solo píxel así, al pasar por el resplandor, sale como un cuadrado negro de media pantalla.
+El navegador de pruebas dibuja por software y casi nunca lo enseña, así que esto se lanza en un ordenador con tarjeta.
+
+Mira cada fotograma y, si encuentra uno, guarda su imagen y la anterior, dónde estaba la cámara y qué sombreador pinta el
+píxel roto. Se arregla ahí mismo: `pow(max(x, 0.0), …)`, `normalize(v + 1e-5)`, `max(d, 1e-4)`.
 
 ## Sombreadores
 

@@ -1,12 +1,15 @@
 // Lo que comparten las medidas de esta carpeta: el navegador y las rutas de la web que tienen algo en 3D.
 import { chromium } from '@playwright/test';
 
-/** El Chrome o el Edge instalados, sin enseñar ninguna ventana. `angle`: con qué dibuja (por defecto, la tarjeta gráfica). */
-export async function navegador(angle = process.platform === 'win32' ? 'd3d11' : undefined) {
-  const args = ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : [])];
+/**
+ * El Chrome o el Edge instalados. `angle`: con qué dibuja (por defecto, la tarjeta gráfica). `ventana`: a la vista, a
+ * pantalla completa y sin sonido; si no, sin enseñar nada.
+ */
+export async function navegador(angle = process.platform === 'win32' ? 'd3d11' : undefined, { ventana = false, args: mas = [] } = {}) {
+  const args = ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : []), ...(ventana ? ['--start-maximized', '--mute-audio'] : []), ...mas];
   for (const channel of ['chrome', 'msedge', undefined]) {
     try {
-      return await chromium.launch({ channel, args });
+      return await chromium.launch({ channel, args, headless: !ventana });
     } catch (e) {
       if (!channel) throw e;
     }
@@ -25,4 +28,25 @@ export async function sitios(base, pedidas) {
     if (src) lista.push({ ruta, src: src.replace('/nave-unificada/index.html', '/nave-unificada/index.html?intro=0') + (destino ? `#${destino}` : '') });
   }
   return lista;
+}
+
+/** Que ningún módulo capture el ratón: quien esté usando el ordenador se quedaría sin él. Se mira arrastrando. */
+export const sinCandado = () => {
+  Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('Medida en marcha', 'NotAllowedError'));
+};
+
+/** Espera a que la nave esté lista y embarca. Devuelve los segundos que ha tardado desde `desde`. */
+export async function embarcar(p, desde = performance.now()) {
+  await p.getByRole('button', { name: /^EMBARCAR/ }).click({ timeout: 180_000 });
+  await p.waitForFunction(() => window.Malkevnia?.modos && document.querySelector('#start')?.hidden, null, { timeout: 180_000 });
+  return (performance.now() - desde) / 1000;
+}
+
+/** Gira la vista arrastrando, como con el ratón. `dx` y `dy`, en píxeles. */
+export async function arrastrar(p, dx, dy = 0, pasos = 24) {
+  const { ancho, alto } = await p.evaluate(() => ({ ancho: innerWidth, alto: innerHeight })), x = ancho / 2 - dx / 2, y = alto / 2 - dy / 2;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + dx, y + dy, { steps: pasos });
+  await p.mouse.up();
 }
