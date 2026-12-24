@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "node scripts/link-assets.mjs && astro dev",
-    "build": "astro build",
+    "build": "node scripts/link-assets.mjs && astro build",
     "preview": "astro preview",
     "start": "node --env-file-if-exists=.env ./dist/server/entry.mjs",
     "check": "astro check",

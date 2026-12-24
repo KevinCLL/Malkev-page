@@ -2,5 +2,5 @@ node_modules/
 dist/
 .astro/
 .env
-# Enlace a ../assets creado por `npm run assets:link` para desarrollo local
+# Enlace a ../assets que crea scripts/link-assets.mjs
 public/assets

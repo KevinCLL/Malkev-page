@@ -53,8 +53,8 @@ export async function catalogoVivo(): Promise<boolean> {
     return false;
   }
 }
-/** La API ya manda Cache-Control de 60 s; aquí guardamos lo mismo para no pedirla en cada visita. */
-const TTL_MS = 60_000;
+/** Lo justo para que una ráfaga de visitas no repita la misma petición, sin que lo recién publicado tarde en verse. */
+const TTL_MS = 5_000;
 const memoria = new Map<string, { hasta: number; valor: unknown }>();
 /** Si la API falla, no se vuelve a intentar hasta pasado este momento (evita esperar en cada visita). */
 let apiCaidaHasta = 0;
