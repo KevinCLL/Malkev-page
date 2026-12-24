@@ -683,7 +683,7 @@ export function crearVisor(raiz, opciones = {}) {
     if (cat.hidden === !v) return;
     cat.hidden = !v;
     for (const e of caja.children) if (e !== cat && e !== canvas) e.inert = v;
-    if (v) { $('.mx-aviso').hidden = true; $('#mx-buscar').value = ''; pintarCatalogo(); cat.scrollTop = 0; if (!tactil) $('#mx-buscar').focus(); $('.mx-cat-familias [aria-current=true]')?.scrollIntoView({ block: 'center' }); } else $('.mx-cat-abrir').focus({ preventScroll: true });
+    if (v) { $('.mx-aviso').hidden = true; $('#mx-buscar').value = ''; pintarCatalogo(); cat.scrollTop = 0; if (!tactil) $('#mx-buscar').focus(); const m = $('.mx-cat-familias [aria-current=true]'); if (m && m.getBoundingClientRect().bottom > cat.getBoundingClientRect().bottom) m.scrollIntoView({ block: 'center' }); } else $('.mx-cat-abrir').focus({ preventScroll: true });
   }
   on($('#mx-buscar'), 'input', pintarCatalogo);
   on($('.mx-buscador'), 'submit', (e) => { e.preventDefault(); const d = leerClave($('#mx-buscar').value); if (d) { abrirCatalogo(false); irA(d); } });
@@ -897,11 +897,11 @@ function HTML(enNave) {
 </nav>
 <section class="mx-catalogo" hidden role="dialog" aria-modal="true" aria-label="Catálogo de mundos exóticos">
   <div class="mx-cat-dentro">
+    <button class="mx-cat-cerrar" type="button" aria-label="Cerrar el catálogo">${ICONO.cerrar}</button>
     <header>
       <h2>Catálogo de mundos</h2>
       <p><span class="mx-cat-n">42</span> formas de que un planeta no se parezca a ningún otro. Cada una tiene infinitas versiones: elige un tipo, o escribe cualquier palabra y nacerá su mundo.</p>
       <form class="mx-buscador"><input id="mx-buscar" name="buscar" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Busca un tipo o escribe una palabra" placeholder="Busca un tipo o escribe tu nombre"></form>
-      <button class="mx-cat-cerrar" type="button" aria-label="Cerrar el catálogo">${ICONO.cerrar}</button>
     </header>
     <div class="mx-cat-familias"></div>
   </div>
@@ -1048,13 +1048,14 @@ const CSS = `
 @keyframes mx-aparece { from { opacity: 0; } }
 
 .mx-catalogo { position: absolute; inset: 0; background: #0b0815; overflow-y: auto; z-index: 6; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--mx-linea2) transparent; padding: calc(var(--mx-ar) + 34px) max(5vw, var(--mx-de)) calc(var(--mx-ab) + 48px) max(5vw, var(--mx-iz)); }
-.mx-cat-dentro { max-width: 1280px; margin: 0 auto; display: grid; gap: 34px; }
-.mx-cat-dentro header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; }
+.mx-cat-dentro { max-width: 1280px; margin: 0 auto; }
+.mx-cat-dentro header { display: grid; gap: 8px; margin-bottom: 34px; }
 .mx-cat-dentro h2 { font-family: var(--mx-titular); font-weight: 500; font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.12; }
-.mx-cat-dentro header p { grid-column: 1; color: var(--mx-tenue); max-width: 62ch; font-size: 16px; }
-.mx-buscador { grid-column: 1 / -1; margin: 8px 0 0; }
+.mx-cat-dentro header p { color: var(--mx-tenue); max-width: 62ch; font-size: 16px; }
+.mx-buscador { margin: 8px 0 0; }
 .mx-visor .mx-buscador input { width: min(460px, 100%); min-height: 48px; background: rgba(181, 155, 255, 0.08); border-color: var(--mx-linea2); }
-.mx-visor .mx-cat-cerrar { grid-column: 2; grid-row: 1; width: 46px; min-height: 46px; padding: 0; position: sticky; top: 0; }
+/* flota y se queda a la vista mientras se recorre el catálogo entero */
+.mx-visor .mx-cat-cerrar { float: right; position: sticky; top: -18px; z-index: 2; width: 46px; min-height: 46px; margin-left: 16px; padding: 0; background-color: #17112a; box-shadow: 0 4px 18px rgba(5, 3, 12, 0.6); }
 .mx-cat-familias { display: grid; gap: 34px; }
 .mx-cat-familias h3 { font-family: var(--mx-titular); font-weight: 500; font-size: 1.12rem; margin: 0 0 12px !important; color: var(--mx-accent); }
 .mx-tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
