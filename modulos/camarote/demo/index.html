@@ -146,6 +146,7 @@ function prepararPases() {
   if (calidad !== 'baja') {
     compositor = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     resplandor = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.82);
+    for (const m of resplandor.separableBlurMaterials) { const c = m.uniforms.gaussianCoefficients.value, q = m.defines.KERNEL_RADIUS / 2.3; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (q * q)) / q; }      // halos redondos: el pase original corta la campana y deja cuadrados
     compositor.addPass(new RenderPass(escena, camara)); compositor.addPass(resplandor); compositor.addPass(new OutputPass());
   }
   ajustar();
@@ -266,7 +267,7 @@ function cuadro() {
   }
   if (compositor) compositor.render(); else renderer.render(escena, camara);
 }
-window.demo = { cam, jugador, camara, renderer, get compositor() { return compositor; } };
+window.demo = { cam, jugador, camara, renderer, get compositor() { return compositor; } };      // para las pruebas
 marcar();
 await cam.listo; lienzo.classList.add('lista'); reloj.getDelta(); cuadro();
 rotulo.textContent = 'Entrar'; barra.remove(); $('entrar').disabled = false;
