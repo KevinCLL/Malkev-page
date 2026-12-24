@@ -1,5 +1,5 @@
 // visor.js · Atlas de mundos exóticos («Cartografía de lo imposible»)
-// Lo usan la galería suelta (galeria.html), el Artifact y el modo a pantalla completa de la nave (montaje.js).
+// Lo usan la galería suelta (index.html), el Artifact y el modo a pantalla completa de la nave (montaje.js).
 //
 //   import { crearVisor } from './visor.js';
 //   const visor = crearVisor(document.body, { hash: true });

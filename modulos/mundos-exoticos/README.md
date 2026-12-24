@@ -73,6 +73,18 @@ Crea el mundo en Three.js. Devuelve el mismo handle que el generador base, más 
 
 Cuerpos no esféricos (anillo-mundo, disco, toroide, planeta fracturado…) pueden ocupar más de una unidad: `planetSpec(seed).visual.extent` da el radio visual máximo, útil para colocar la cámara. Las lunas orbitan más allá de `extent` y de los anillos.
 
+### `generatePlanetPorPasos(seed, opts?, { ms, sigue, respiro }?)` → `Promise<handle | null>`
+
+El mismo mundo, calculado en ratos cortos para no parar la imagen: de una vez, la geometría de algunos tipos lleva entre 50 y 300 ms; por pasos, el rato más largo sin soltar la página se queda en unos 20. Úsala siempre que haya algo en movimiento en pantalla.
+
+| Opción | Por defecto | Notas |
+|---|---|---|
+| `ms` | `6` | Cuánto calcula seguido antes de soltar la página. |
+| `sigue()` | siempre sí | Si devuelve `false` a medio camino, se deja y la promesa da `null`. |
+| `respiro()` | `setTimeout` | Lo que se espera entre rato y rato: una función que devuelve una promesa. Para trabajar sin prisa, un `requestIdleCallback`. |
+
+`pasosDe(seed, opts?)` da los pasos a secas (`next()` hasta que `done`) para quien quiera repartirlos a su manera.
+
 ### `planetSpec(seed, opts?)` → `{ meta, visual }`
 
 Lo mismo sin tocar la GPU (≈ 0,2 ms por mundo). Sirve para mapas estelares, listados, la ficha o el terreno a pie. Acepta las mismas `opts` que afectan a los datos (`tipo`, `temperatura`, `lunas`, `acopladoMarea`, `civilizacion`, `contexto`).
@@ -171,11 +183,20 @@ visor.campoGravitatorio(true); visor.enfocarLuna(0); visor.civilizacion(4); viso
 
 Se viaja de un mundo a otro con un salto, se cambia su civilización, sus lunas, el paso del tiempo y su estrella, se enseña el campo gravitatorio con el nombre de cada zona, se visita cada luna y se guardan mundos en «Tu atlas» (en el navegador). El catálogo tiene buscador, y cualquier palabra es una semilla. Si se pasa `alBajar(meta)`, la ficha enseña «Bajar a pie». Teclas: ← → otro tipo, ↑ ↓ otra versión, R al azar, G campo gravitatorio, C contemplar, F guardar, Z volver atrás, espacio pausa, Esc.
 
+El visor no enseña un mundo hasta que está preparado del todo. Mientras se ve el hiperespacio lo construye por pasos, manda compilar todos sus sombreadores a la vez, dibuja cada uno una vez en un destino de 4×4 (es entonces cuando la tarjeta termina de prepararlo) y espera a que la tarjeta se ponga al día. Lo mismo hace al cambiar la civilización, las lunas o el campo gravitatorio. Y mientras se mira un mundo, va construyendo el que vendría al repetir el último paso.
+
+- `visor.listo` se cumple en cuanto hay algo que enseñar: el hiperespacio en marcha y el primer mundo compilado, justo antes de verlo llegar.
+- `telon`, en las opciones, es lo que se espera entonces antes de llegar: milisegundos o una función que devuelve una promesa.
+- La raíz puede no estar todavía en la página. `montaje.js` lo aprovecha para ir preparando el atlas mientras la nave funde a negro.
+- `depurar: true` hace que three compruebe cada sombreador. Para la página en cada estreno, así que es solo para desarrollar.
+
 Los colores y las letras salen de las variables de la nave (`--accent`, `--glow`, `--f-display`…) y, fuera de ella, de los mismos valores por defecto.
 
 ## Rendimiento
 
 Todo es procedural (sin texturas descargadas). Un mundo en `'alta'` tiene entre 20 000 y 300 000 triángulos; en `'baja'`, entre 1 000 y 40 000, y de lejos se ve casi igual. Para muchos a la vez usa `'baja'` (es lo que hace `REGISTRO_EXOTICOS` cuando le piden `'media'`) y `moons: false` en los lejanos. Los elementos repetidos (cristales, setas, árboles, islas, fragmentos, satélites) son `InstancedMesh` o `Points` y su número baja con `detail`.
+
+En Windows lo que más se nota es compilar: Direct3D copia cada función en cada sitio donde se llama y despliega los bucles, y un sombreador largo puede tardar segundos. Los de este módulo están escritos para evitarlo (ver «Compilar en Windows», en `CONTRATO-TIPOS.md`): de unos 700, siete pasan de un segundo y el peor tarda tres.
 
 ## Añadir un tipo
 
@@ -189,5 +210,21 @@ node dev/shot.cjs --tipo vivo --seeds a1,b2 --views front,night,far --out /tmp/c
 node dev/hoja.cjs --tipos fam:vida --seeds a1,b2 --views front,night                      # hoja de contacto
 node dev/visor-test.cjs --w 390 --h 844 --tactil --pasos "quieto; foto inicio"            # la galería entera
 ```
+
+Para tocar un sombreador o la forma de construir un mundo sin romper nada:
+
+| Prueba | Qué contesta |
+|---|---|
+| `node dev/huella.mjs --contra <otra copia>` | ¿Salen los mismos mundos? Compara geometría, matrices, texturas y ficha, sin navegador. Con `--pasos 16` dice qué ratos de cálculo pasan de 16 ms. |
+| `node dev/banco.mjs igual <otra copia> todos a1 dia` | ¿Se ven igual, píxel a píxel? |
+| `node dev/banco.mjs rotos singuardia todos a1 dia apura=1 w=257 h=257` | ¿Algún sombreador da píxeles rotos en una tarjeta de verdad? Es lo que acaba en un cuadrado negro. Con `conguardia`, contando con la red de seguridad. |
+| `node dev/banco.mjs lejos - todos` | ¿Se amontona algo al ver el mundo de lejos? |
+| `node dev/negros.mjs --parte 1/5` | Recorre el atlas entero, viajes incluidos, y mira cada fotograma: ni píxeles rotos ni cuadrados negros. |
+| `node dev/saltos.mjs --via nave --pasos "abrir; sig; otra; civ 4"` | ¿Qué para la imagen al abrir y al viajar? Programas que se estrenan a la vista, esperas al compilador, subidas y cálculo. |
+| `node dev/viajes-test.mjs --semilla 3` | Un mono que toca todos los mandos a destiempo. |
+| `node dev/montaje-test.mjs --raiz dist/modulo` | Abre y cierra el atlas como lo hace la nave. |
+| `D3D=<carpeta> bash dev/direct3d/mide.sh vivo` | Lo que tardan sus sombreadores en el compilador de Windows, con Wine. Lo prepara `montar.sh`, en `modulos/superficies/pruebas/direct3d/`. `ver.sh` dice en qué se va el tiempo. |
+
+El navegador de pruebas dibuja por software: perdona las cuentas que dan un píxel roto en Windows (`dev/tarjeta.js` hace que no las perdone) y no tarda en compilar lo que tarda Windows (`dev/saltos.mjs` lo imita).
 
 `dev/shot.cjs` y `dev/specs.mjs` necesitan `three` en `lib/three.module.js` (y `node_modules/three` apuntando a él), además de Playwright para las capturas.

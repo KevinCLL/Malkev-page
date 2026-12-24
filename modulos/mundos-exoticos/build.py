@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SALIDA = ROOT / 'dist' / 'modulo'
 COPIAR = ['visor.js', 'postpro.js', 'escaparate.js', 'miniaturas.webp', 'index.html', 'README.md', 'TIPOS.md', 'CONTRATO-TIPOS.md', 'montaje.js']
-FUENTES = ['mundos-exoticos.js', 'tipos', 'build.py', '.gitignore', 'dev/BRIEF.md', 'dev/tipos.json', 'dev/escaparate.json', 'dev/miniaturas.json', 'dev/miniaturas-ajustes.json']
+FUENTES = ['mundos-exoticos.js', 'tipos', 'build.py', '.gitignore', 'dev/direct3d', 'dev/BRIEF.md', 'dev/tipos.json', 'dev/escaparate.json', 'dev/miniaturas.json', 'dev/miniaturas-ajustes.json']
 
 
 def var(tid):

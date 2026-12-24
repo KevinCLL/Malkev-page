@@ -54,10 +54,12 @@ export default {
     };
   },
 
-  build(visual, ctx) {
+  build(visual, ctx) {              // o *build(visual, ctx), con un `yield` cada pocos milisegundos si calcula mucho (ver «Construir sin parar la imagen»)
     // visual = lo que devolvió spec + campos del núcleo: visual.civ (0..5), visual.civColor, visual.acopladoMarea
     // ctx = {
-    //   THREE, NOISE_GLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, UTIL_GLSL,
+    //   THREE (el de siempre, con esfera, toro y corona más rápidos y con los mismos números),
+    //   NOISE_GLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, UTIL_GLSL, CERO_GLSL, ruidosGLSL(lista), celdasGLSL(lista),
+    //   icoesfera(r, d), normales(geo)   por pasos: `const g = yield* ctx.icoesfera(1, 48)`
     //   lightDir (THREE.Vector3, MUNDO, hacia el sol; mutable cada frame), lightColor (THREE.Color),
     //   uTime, uLightDir, uLightColor  -> objetos uniform COMPARTIDOS: ponlos tal cual en tus uniforms
     //   detail: { seg, oct, nivel: 'alta'|'media'|'baja' },
@@ -85,10 +87,26 @@ export default {
 - **Rendimiento**: respeta `ctx.detail` (segmentos, octavas y número de instancias). Usa `InstancedMesh` para elementos repetidos. `'baja'` debe ser barato de verdad.
 - **Acoplado por marea**: si `visual.acopladoMarea`, el núcleo orienta el cuerpo para que el **+X local de `root`** mire al sol.
 - **Atmósfera**: para cuerpos no esféricos pon `atmo: null` y dibuja tu propio brillo si hace falta.
-- **GLSL compartido** (no redefinir estos nombres): `NOISE_GLSL` → `snoise, fbm(p, oct), ridged(p, oct), voronoi(p) (x=d1, y=d2, z=id), hash33, hash13, hsv2rgb, mod289, permute, taylorInvSqrt`; `LIGHT_GLSL` → `lambertTerm(Nw, Lw), nightTerm(Nw, Lw), fresnelTerm(Nw, Vw, pow)`; `CITY_GLSL` (necesita NOISE antes) → `civLights(n, nivel, seed)`; `UTIL_GLSL` → `mxRelieve(N, Pw, h, k)` (relieve sin tangentes), `mxLinea(d, ancho)` (línea suavizada), `mxDetalle(p, f)` (apaga el detalle más fino que un píxel).
+- **Píxeles rotos**: un solo NaN o infinito se convierte en un cuadrado negro al pasar por el resplandor. `pow`, `sqrt` y `log`, siempre con la base recortada (`max(x, 0.0)`, `abs(x)`); `atan(y, x)`, con `x + 1e-7`, porque `atan(0, 0)` es NaN en Direct3D; y un `clamp` a los `varying` que tengan que ir de 0 a 1, porque en el borde de un triángulo se salen. El núcleo pone además una red de seguridad en cada material (`asegura()`), pero deja un píxel negro donde actúa.
+- **Nubes de puntos**: `mxPunto(tamaño, mínimo, máximo);` en vez de `gl_PointSize = …`. Un punto no puede medir menos de un píxel, así que vistos de lejos se amontonan en una mancha blanca; con `mxPunto` pierden de brillo lo que no pueden perder de tamaño. El núcleo la pone sola en el material que la usa.
+- **GLSL compartido** (no redefinir estos nombres): `NOISE_GLSL` → `snoise, fbm(p, oct), ridged(p, oct), mxRuido(p, oct, cresta), voronoi(p) (x=d1, y=d2, z=id), hash33, hash13, hsv2rgb, mod289, permute, taylorInvSqrt`; `LIGHT_GLSL` → `lambertTerm(Nw, Lw), nightTerm(Nw, Lw), fresnelTerm(Nw, Vw, pow)`; `CITY_GLSL` (necesita NOISE antes) → `civLights(n, nivel, seed)`; `UTIL_GLSL` → `mxRelieve(N, Pw, h, k)` (relieve sin tangentes), `mxLinea(d, ancho)` (línea suavizada), `mxDetalle(p, f)` (apaga el detalle más fino que un píxel).
 - **HDR**: lo que emite luz de verdad puede pasar de 1.0 (hasta ~2.5): el visor le añade brillo. Las superficies iluminadas, por debajo de ~0.8.
 - `SPHERE_VERT` declara los varyings `vObj` (posición en objeto), `vNormalV`, `vViewPos`, `vWorldPos`, `vWorldN`. En el fragment están disponibles `cameraPosition` y `viewMatrix`, pero **no `modelMatrix`**.
 - Sin DOM, sin texturas externas, sin `CanvasTexture` (puede correr sin `document`); `DataTexture` sí.
+
+## Compilar en Windows
+
+Chrome en Windows traduce cada sombreador a Direct3D, y ese compilador copia cada función en cada sitio donde se llama y despliega los bucles cuyas vueltas conoce. Cada copia de `snoise` cuesta unos 100 ms, así que quince ruidos sueltos son segundo y medio de espera la primera vez que se ve el mundo. En el navegador de pruebas no se nota: se mide con `dev/direct3d/mide.sh <tipo>`. Lo que funciona:
+
+- **Un bucle que empieza en `uMxCero`** (un uniform que siempre vale 0; lo declaran `NOISE_GLSL` y `CERO_GLSL`) se queda en una sola copia: `for (int i = uMxCero; i < 3; i++)` en vez de tres llamadas seguidas.
+- **`ruidosGLSL([[nombre, punto, octavas, 'cresta', condición], …])`** escribe un solo bucle que hace todos los ruidos y deja cada uno en su variable. Un punto puede usar los ruidos de más arriba. `celdasGLSL` hace lo mismo con `voronoi`.
+- **`mxRuido(p, oct, cresta)`** vale por `fbm` y por `ridged` con una sola copia, para pedir los dos desde el mismo bucle.
+- Las variantes de un tipo, con `#define` y no con un `uniform`: así cada programa lleva solo lo suyo.
+- Dentro de un bucle, `textureLod` y no `texture2D`: Direct3D no admite derivadas ahí y despliega el bucle entero.
+
+## Construir sin parar la imagen
+
+El atlas construye cada mundo mientras se ve el hiperespacio, así que `build` no puede calcular más de unos 20 ms seguidos. Si un tipo hace mallas grandes, su `build` es una función generadora (`*build`) con un `yield` cada pocos miles de vértices, y usa `yield* ctx.icoesfera(r, d)` y `yield* ctx.normales(geo)` en vez de `IcosahedronGeometry` y `computeVertexNormals`. `generatePlanet` la recorre de un tirón y `generatePlanetPorPasos`, a ratos; el mundo que sale es el mismo. `node dev/huella.mjs --pasos 16 <tipo>` dice qué ratos se pasan.
 
 ## Zonas gravitatorias y sombras (las pone el núcleo)
 
