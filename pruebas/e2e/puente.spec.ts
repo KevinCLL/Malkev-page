@@ -34,8 +34,9 @@ test.describe('Puente de mando', () => {
     await page.goto('/');
     const ultimas = page.getByRole('region', { name: 'Últimas entradas de la bitácora' }).getByRole('listitem');
     await expect(ultimas).toHaveCount(3);
-    // La entrada testigo es la más reciente: si sale la primera, la web lee de PostgreSQL o del catálogo.
-    if (FUENTE !== 'json') await expect(ultimas.first().getByRole('link')).toHaveText(ENTRADA_TESTIGO.titulo);
+    // Si sale la entrada testigo, la web lee de PostgreSQL o del catálogo. No tiene por qué ser la primera: las
+    // pruebas del panel publican las suyas a la vez.
+    if (FUENTE !== 'json') await expect(ultimas.getByRole('link', { name: ENTRADA_TESTIGO.titulo })).toBeVisible();
   });
 
   test('las salas se abren desde sus tarjetas', async ({ page }) => {

@@ -4,6 +4,10 @@ import { ENTRADA_TESTIGO, FUENTE, SITIO } from '../lib/entorno';
 
 const cuerpo = 'article.entrada > div.cuerpo';
 
+function* enTandas<T>(lista: T[], n: number): Generator<T[]> {
+  for (let i = 0; i < lista.length; i += n) yield lista.slice(i, i + n);
+}
+
 test.describe('Bitácora', () => {
   test('la lista agrupa las entradas por año, de la más nueva a la más vieja', async ({ page }) => {
     const errores = vigilarConsola(page);
@@ -58,6 +62,29 @@ test.describe('Bitácora', () => {
       await expect(comentarios.getByText('Aún no hay comentarios.')).toBeVisible();
     }
     expect(errores).toEqual([]);
+  });
+
+  test('cargan las imágenes, los audios y los archivos de todas las entradas', async ({ request }) => {
+    // Los sirve la propia web: están en assets/, en la raíz del repo, y se enlazan al compilarla.
+    const lista = await (await request.get('/bitacora')).text();
+    const entradas = [...new Set([...lista.matchAll(/href="(\/bitacora\/[^"]+)"/g)].map((m) => m[1]))];
+    expect(entradas.length).toBeGreaterThanOrEqual(100);
+    const archivos = new Map<string, string>();
+    for (const tanda of enTandas(entradas, 10)) {
+      await Promise.all(tanda.map(async (ruta) => {
+        const html = (await (await request.get(ruta)).text()).split('<article class="entrada"')[1] ?? '';
+        for (const [, , src, href] of html.matchAll(/<(img|audio|video|source|a)\b[^>]*?\s(?:src="(\/[^"]+)"|href="(\/assets\/[^"]+)")/g)) archivos.set(src ?? href, ruta);
+      }));
+    }
+    expect(archivos.size).toBeGreaterThan(50);
+    const rotos: string[] = [];
+    for (const tanda of enTandas([...archivos], 10)) {
+      await Promise.all(tanda.map(async ([archivo, ruta]) => {
+        const res = await request.head(archivo.replaceAll('&amp;', '&'));
+        if (!res.ok()) rotos.push(`${res.status()} ${archivo} (en ${ruta})`);
+      }));
+    }
+    expect(rotos).toEqual([]);
   });
 
   test('una entrada que no existe da 404', async ({ page }) => {

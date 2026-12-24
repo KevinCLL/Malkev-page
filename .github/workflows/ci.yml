@@ -62,8 +62,6 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx astro check
-      - name: Textos traducidos (cuando la web tenga idiomas)
-        run: npm run textos:comprobar --if-present
       - run: npm run build
 
   paquetes:
