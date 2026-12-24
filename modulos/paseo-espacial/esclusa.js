@@ -173,8 +173,9 @@ export function buildSensorModule({ estado = 'nuevo', calidad = 'alta', interior
     c.fillStyle = '#7a4fd0'; c.fillRect(22, 26, 10, h - 52);
     c.fillStyle = '#f2ecff'; c.font = `700 40px ${FUENTE_TITULO}`; c.textBaseline = 'middle'; c.fillText('MÓDULO DE SENSORES', 50, 58, w - 70);
     c.fillStyle = '#b89cf0'; c.font = `700 54px ${FUENTE_TITULO}`; c.fillText('MS-4', 50, 118);
-    c.fillStyle = '#9d94b8'; c.font = `400 22px ${FUENTE_MONO}`; c.fillText('LA MALKEVNIA · N.º 0471', 200, 122, w - 220);
-    c.fillStyle = '#d8d0ee'; for (let i = 0; i < 34; i++) { const bw = 1 + ((i * 7) % 4); c.fillRect(200 + i * 8, 140, bw, 26); }
+    const x = Math.ceil(66 + c.measureText('MS-4').width), an = w - 26 - x;   // lo de la derecha empieza donde acaba «MS-4», que con la letra de la casa es más ancho
+    c.fillStyle = '#9d94b8'; c.font = `400 20px ${FUENTE_MONO}`; c.fillText('LA MALKEVNIA · N.º 0471', x, 114, an);
+    c.fillStyle = '#d8d0ee'; for (let i = 0; i < 34; i++) { const bw = 1 + ((i * 7) % 4); c.fillRect(Math.round(x + i * an / 34), 134, bw, 26); }
     if (roto) {
       for (let i = 0; i < 14; i++) { const x = w * (0.45 + Math.random() * 0.6), y = h * Math.random(); const gr = c.createRadialGradient(x, y, 0, x, y, 60 + Math.random() * 80); gr.addColorStop(0, 'rgba(8,4,8,.95)'); gr.addColorStop(1, 'rgba(8,4,8,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }
     }

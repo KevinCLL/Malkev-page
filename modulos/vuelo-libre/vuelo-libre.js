@@ -294,11 +294,17 @@ function fmtDist(u) { const km = u * KM; return km >= 1e5 ? (km / 1e6).toFixed(2
 function fmtTime(s) { if (!isFinite(s) || s > 5999) return '—'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function textSprite(lines, color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
-  g.fillStyle = 'rgba(14,8,32,.72)'; g.strokeStyle = color; g.lineWidth = 3;
-  g.beginPath(); g.roundRect(6, 6, 500, 148, 18); g.fill(); g.stroke();
-  g.fillStyle = color; g.font = '600 26px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.fillText(lines[0], 256, 58);
-  g.fillStyle = '#f1ebff'; g.font = '700 44px "Orbitron", "Exo 2", sans-serif'; g.fillText(lines[1], 256, 118, 470);
+  const LETRAS = ['600 26px "JetBrains Mono", monospace', '700 44px "Orbitron", "Exo 2", sans-serif'];
+  const pinta = () => {
+    g.clearRect(0, 0, 512, 160); g.fillStyle = 'rgba(14,8,32,.72)'; g.strokeStyle = color; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(6, 6, 500, 148, 18); g.fill(); g.stroke();
+    g.fillStyle = color; g.font = LETRAS[0]; g.textAlign = 'center'; g.fillText(lines[0], 256, 58);
+    g.fillStyle = '#f1ebff'; g.font = LETRAS[1]; const cabe = Math.min(1, 460 / g.measureText(lines[1]).width);   // un nombre largo va más pequeño, no aplastado
+    g.font = LETRAS[1].replace('44', Math.floor(44 * cabe)); g.fillText(lines[1], 256, 102 + 16 * cabe, 470);
+  };
+  pinta();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  if (document.fonts?.load && !LETRAS.every(l => document.fonts.check(l))) Promise.all(LETRAS.map(l => document.fonts.load(l))).then(f => { if (f.flat().length) { pinta(); t.needsUpdate = true; } }, () => {});
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
   return s;
 }
