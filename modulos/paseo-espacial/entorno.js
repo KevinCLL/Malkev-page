@@ -141,7 +141,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   let composer = null, bloom = null;
   const size = renderer.getSize(new THREE.Vector2());
   if (calidad !== 'baja') {
-    const rt = new THREE.WebGLRenderTarget(size.x * renderer.getPixelRatio(), size.y * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: calidad === 'alta' ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(size.x * renderer.getPixelRatio(), size.y * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: calidad === 'alta' ? 4 : 2 });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new DosEscenasPass(api()));
     bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), calidad === 'alta' ? 0.62 : 0.5, 0.55, 0.86);

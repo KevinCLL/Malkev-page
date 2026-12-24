@@ -3,7 +3,7 @@
 // 2) «Ponerse el traje» o la compuerta abren el modo a pantalla completa 'paseo' (M.modos.entrar si existe; si no, a mano).
 // 3) Al volver, el capitán sigue en la esclusa.
 import * as THREE from 'three';
-import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom } from './paseo-espacial.js';
+import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido } from './paseo-espacial.js';
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
@@ -14,8 +14,8 @@ export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_P
   const propio = !canvas;
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
   if (propio) container.appendChild(c);
-  const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: q !== 'baja', powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'alta' ? 1.5 : 1));
+  const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: q === 'baja', powerPreference: 'high-performance' });   // en media y alta el suavizado va en el postproceso
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'alta' ? 1.5 : q === 'media' ? 1.25 : 1));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 6000);
   const ajustar = () => {
@@ -41,7 +41,7 @@ export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_P
       if (!vivo) return; vivo = false;
       removeEventListener('resize', ajustar);
       renderer.setAnimationLoop(null);
-      paseo.dispose();
+      paseo.dispose(); liberarCompartido(renderer);   // corta el horneado del cielo si aún seguía
       renderer.dispose(); renderer.forceContextLoss();
       if (propio) c.remove();
     },
@@ -58,6 +58,7 @@ export default async function montar(M) {
     mount(ctx) {
       sala = buildAirlockRoom(layout, { paredes: false, luces: false, calidad: calidad() });
       hoja = buildHatchDoor(hatch, { calidad: calidad() });
+      hoja.object.position.z = hatch.z + 0.02;   // en la nave no se ve el grueso del casco: la hoja asoma por dentro de la pared
       ctx.group.add(sala.object, hoja.object);
       for (const c of sala.colliders || []) ctx.addCollider(...c);
       const p = sala.interactPoint || new THREE.Vector3(hatch.x - 2.5, 0, hatch.z - 1.5);
@@ -67,6 +68,11 @@ export default async function montar(M) {
     update(t, dt) { sala?.update?.(dt, t); },
     unmount() { sala?.dispose(); hoja?.dispose(); sala = hoja = null; },
   }, { replace: true });
+
+  // enlace directo (#paseo): la capa avisa al embarcar; si embarcaste antes de que esto cargara, el aviso ya pasó
+  const llevar = () => { const p = puntoDeRegreso(layout); M.teleport?.(p.x, p.z, p.yaw); entrar(); };
+  const alDestino = e => { if (e.detail?.modo === 'paseo') llevar(); };
+  addEventListener('malkevnia:destino', alDestino);
 
   async function entrar() {
     if (activo) return; activo = true;
@@ -119,5 +125,6 @@ export default async function montar(M) {
     }
   }
 
-  return { entrar, dispose() { handle?.unmount?.(); } };
+  if (document.getElementById('start')?.hidden && (/^#?paseo$/i.test(location.hash) || /[#?&]modo=paseo\b/.test(location.hash + location.search))) llevar();
+  return { entrar, dispose() { removeEventListener('malkevnia:destino', alDestino); handle?.unmount?.(); } };
 }
