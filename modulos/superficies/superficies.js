@@ -5816,7 +5816,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
     for (let i = 0; i < L.length; i += 3) {
       const toca = new Set(L.slice(i, i + 3)), antes = []; if (destruido) break;
       const pon = (o, k, v) => { if (o[k] !== v) { antes.push([o, k, o[k]]); o[k] = v; } };
-      for (const o of todos) if (!toca.has(o)) pon(o.layers, 'mask', 0); else { pon(o, 'frustumCulled', false); if (o.isInstancedMesh && !o.count) pon(o, 'count', 1); for (let q = o; q; q = q.parent) pon(q, 'visible', true); }
+      for (const o of todos) if (!toca.has(o)) pon(o.layers, 'mask', 0); else { pon(o, 'frustumCulled', false); if (o.isInstancedMesh && !o.count) pon(o, 'count', 1); if (o.geometry.instanceCount === 0) pon(o.geometry, 'instanceCount', 1); for (let q = o; q; q = q.parent) pon(q, 'visible', true); }
       renderer.shadowMap.autoUpdate = true; renderer.setRenderTarget(destino); if (!destino) { renderer.getViewport(vista); renderer.setViewport(0, 0, 4, 4); }
       try { renderer.render(scene, camera); } finally { renderer.setRenderTarget(null); if (!destino) renderer.setViewport(vista); renderer.shadowMap.autoUpdate = sombra; for (const [o, k, v] of antes.reverse()) o[k] = v; }
       await despejar(renderer, () => !destruido); alAvanzar?.(Math.min(1, (i + 3) / L.length));

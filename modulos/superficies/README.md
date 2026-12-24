@@ -109,6 +109,7 @@ node pruebas/cueva.mjs "seed=rocio&tipo=vergel"      # entrar andando, llegar al
 node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin tarjeta y mira que suene, no sature y se calle
 node pruebas/demo.mjs <carpeta de capturas> todo        # la demo entera: elegir, semillas, bajar, cancelar, volver, móvil
 node pruebas/direct3d/ronda.mjs /tmp/r "seed=rocio&tipo=vergel&cal=media"   # qué sombreadores se compilan, cuándo, y si alguno para la página
+TODO=1 node pruebas/direct3d/tirones.mjs "seed=rocio&tipo=vergel&cal=media" # con lluvia, noche, cuevas y despegue: qué se dibuja por primera vez tarde
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -119,6 +120,9 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
   se calcula una vez por píxel y el relieve sale en otra pasada, con los bucles empezando en `uCero`. En Linux no se nota nada: hay que medirlo con `pruebas/direct3d/`.
 - Un programa que se pide por primera vez al pintar para la página. `adelantar()` los lanza todos juntos, incluidos los de sombra y los del postproceso; si se añade un
   objeto a la escena después de `init()`, su material no estará compilado. `pruebas/direct3d/ronda.mjs` avisa de los que lleguen tarde.
+- Compilado no es listo: la tarjeta termina de preparar un programa la primera vez que lo dibuja. Lo que empieza escondido (la lluvia, los rayos, las cuevas, la sombra de un
+  animal) daba el tirón a mitad del paseo. `estrenar()` dibuja una pieza de cada programa durante la carga, de tres en tres, y `despejar()` espera a la tarjeta entre tanda y
+  tanda para que la barra se mueva. `pruebas/direct3d/tirones.mjs` recorre el planeta y dice qué se ha dibujado tarde y cuánto tarda cada fotograma.
 - La misma semilla da otro mundo si no se dice el tipo: los enlaces de la lanzadera llevan `tipo--semilla` (`#superficie-desertico--oasis`).
 - Lluvia, nieve y arena tienen que ser más claras que el horizonte: del mismo color no se ven.
 - Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo.
