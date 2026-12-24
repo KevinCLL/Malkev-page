@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Viaje de La Malkevnia</title>
+<meta name="claude:search" content="Viaje espacial interactivo en 3D, a pantalla completa, por siete mundos imaginarios: un océano que brilla de noche, una selva magenta, un planeta de lava, uno de hielo con auroras, uno de cristal, un gigante con anillos y un agujero negro. Se arrastra para mirar, se acerca con la rueda y se salta de un mundo a otro por un túnel hiperespacial, con nave, ficha de cada planeta, piloto automático y sonido ambiente. Simulador o paseo por el espacio, de noche violeta y colores vivos.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05030c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" data-uv-fonts href="https://fonts.googleapis.com/css2?family=Michroma&family=Jura:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root { color-scheme: dark; --void: #05030c; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--void); color: #ece6ff; overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#aviso { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; font: 16px/1.55 system-ui, sans-serif; }
+#aviso[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<p id="aviso" hidden>Este viaje necesita WebGL 2 y aceleración gráfica.<br>Prueba con otro navegador o activa la aceleración por hardware.</p>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import { createUniverse, ROUTE_IDS } from './universo.js';
+const canvas = document.getElementById('c'), stage = document.getElementById('stage');
+let u = null;
+try { u = createUniverse({ canvas, container: stage }); }
+catch (e) { console.error(e); stage.hidden = true; document.getElementById('aviso').hidden = false; }
+if (u) {
+  window.__u = u; u.start();
+  // the address remembers the world: …#izaro opens straight at Izaro
+  const inHash = () => { const id = location.hash.slice(1).toLowerCase(); return ROUTE_IDS.includes(id) ? id : null; };
+  u.on('planet', ({ id }) => { if (inHash() !== id) try { history.replaceState(null, '', '#' + id); } catch (e) { /* sandboxed */ } });
+  addEventListener('hashchange', () => { const id = inHash(); if (id && ROUTE_IDS[u.current] !== id) u.goToPlanet(id); });
+  // and a new version of the page resumes where you were
+  const hot = window.claude?.hot, boot = (d) => { const id = ROUTE_IDS.includes(d?.at) ? d.at : inHash(); if (id) u.goToPlanet(id, { instant: true }); };
+  hot?.snapshot?.(() => ({ at: ROUTE_IDS[u.current] ?? null }));
+  if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+}
+</script>
+</body>
+</html>

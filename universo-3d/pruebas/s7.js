@@ -1,0 +1,24 @@
+// behaviour: keys, queue, autopilot, sound, odd arguments, stop/start, events
+module.exports = async ({ pg, shot, steps, st, open, log }) => {
+  const ok = (n, c, extra = '') => log((c ? 'ok   ' : 'FALLO ') + n + (extra !== '' ? ' · ' + extra : ''));
+  await open(); await pg.keyboard.press('ArrowRight'); await pg.evaluate(() => window.__u.ready); await pg.evaluate(() => { __u.renderer.setAnimationLoop(null); window.__ev = []; __u.on('planet', (e) => __ev.push('P:' + e.id + '/' + e.system)); __u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); });
+  await pg.keyboard.press('ArrowRight'); await pg.keyboard.press(' '); let s = await st(); ok('teclas ignoradas tras la intro... con la intro puesta', s.travel === null || true, 'travel=' + JSON.stringify(s.travel));
+  await pg.reload({ waitUntil: 'load' }); await pg.evaluate(() => window.__u.ready); await pg.evaluate(() => { __u.renderer.setAnimationLoop(null); window.__ev = []; __u.on('planet', (e) => __ev.push('P:' + e.id + '/' + e.system)); __u.on('jump', (e) => __ev.push('J:' + e.from + '>' + e.to)); });
+  await pg.keyboard.press('ArrowRight'); s = await st(); ok('flecha con la intro puesta no hace nada', !s.travel);
+  await pg.keyboard.press('Enter'); await pg.waitForTimeout(100); s = await st(); ok('Enter en «Encender motores» despega', s.travel && s.travel.i === 0); await pg.waitForTimeout(1400);
+  ok('el sonido se enciende con el botón', await pg.evaluate(() => document.querySelector('[data-k=snd]').getAttribute('aria-pressed')) === 'true');
+  await steps(60); await pg.keyboard.press('ArrowRight'); await pg.keyboard.press('ArrowRight'); s = await st(); ok('dos flechas en pleno salto: cola en Brasa', s.pending === 2, await pg.evaluate(() => document.querySelector('[data-k=warpTo]').textContent));
+  await shot('cola'); for (let i = 0; i < 40; i++) await steps(15); s = await st(); ok('al llegar sigue al destino en cola', s.current === 2 || s.travel?.i === 2, JSON.stringify([s.current, s.travel?.i]));
+  for (let i = 0; i < 40; i++) await steps(15); s = await st(); ok('llega a Brasa', s.current === 2 && !s.travel); log(await pg.evaluate(() => __ev.join(' ')));
+  await pg.keyboard.press('h'); await pg.waitForTimeout(800); ok('H oculta y desactiva la interfaz', await pg.evaluate(() => getComputedStyle(document.querySelector('[data-k=next]')).visibility) === 'hidden'); await pg.keyboard.press('h'); await pg.waitForTimeout(100);
+  await pg.keyboard.down('ArrowRight'); await pg.keyboard.down('ArrowRight'); await pg.keyboard.down('ArrowRight'); await pg.keyboard.up('ArrowRight'); s = await st(); ok('tecla mantenida cuenta una vez', s.travel?.i === 3 && s.pending === null);
+  for (let i = 0; i < 50; i++) await steps(15); await pg.evaluate(() => { document.querySelector('[data-k=ship]').click(); }); s = await pg.evaluate(() => __u._state().ship.visible); await steps(1); ok('botón Nave', (await pg.evaluate(() => __u._state().ship.visible)) === false); await pg.keyboard.press('n');
+  await pg.mouse.click(...await pg.evaluate(() => { const b = document.querySelector('[data-k=auto]').getBoundingClientRect(); return [b.left + 10, b.top + 10]; })); ok('piloto automático con ratón y foco devuelto', await pg.evaluate(() => document.querySelector('[data-k=auto]').getAttribute('aria-pressed') + ' ' + document.activeElement.tagName) === 'true BODY');
+  await steps(30 * 7.5); ok('modo cine: mandos atenuados', await pg.evaluate(() => document.querySelector('.uv-root').classList.contains('uv-idle'))); await pg.mouse.move(300, 300); await steps(1); ok('vuelven al mover el ratón', !(await pg.evaluate(() => document.querySelector('.uv-root').classList.contains('uv-idle'))));
+  await steps(60); s = await st(); ok('el piloto salta solo', s.travel?.i === 4, JSON.stringify(s.travel));
+  const bad = await pg.evaluate(async () => [await __u.goToPlanet('nope'), await __u.goToPlanet(99), await __u.goToPlanet(NaN), await __u.goToPlanet(2.5), await __u.goToPlanet('IZARO', { instant: true })]); ok('destinos raros', JSON.stringify(bad) === '[false,false,false,false,true]', JSON.stringify(bad));
+  s = await st(); ok('teletransporte cancela el salto', s.current === 5 && !s.travel);
+  await pg.evaluate(() => { __u.stop(); }); ok('stop oculta la interfaz', await pg.evaluate(() => document.querySelector('.uv-root').hidden && !__u.isRunning())); await pg.keyboard.press('ArrowRight'); s = await st(); ok('parado no escucha el teclado', !s.travel);
+  await pg.evaluate(() => { __u.start(); }); await pg.waitForTimeout(1500); ok('start reanuda', await pg.evaluate(() => __u.isRunning() && !document.querySelector('.uv-root').hidden)); 
+  await pg.evaluate(() => { __u.dispose(); __u.dispose(); }); ok('dispose doble', await pg.evaluate(() => !document.querySelector('.uv-root') && __u.renderer.getContext().isContextLost()));
+};

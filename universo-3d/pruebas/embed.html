@@ -1,0 +1,18 @@
+<title>Viaje de La Malkevnia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { color-scheme: dark; --void: #05030c; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--void); color: #ece6ff; overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+
+</style>
+<div id="stage"></div>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import { createUniverse } from './universo.js';
+window.__exits = 0;
+window.__open = async (planet) => { const wrap = document.getElementById('stage'), c = document.createElement('canvas'); wrap.appendChild(c);
+  const u = createUniverse({ canvas: c, container: wrap, onExit: () => { window.__exits++; }, intro: false }); window.__u = u; await u.ready; u.start(); if (planet) u.goToPlanet(planet); else u.launch(); };
+window.__close = () => { __u.stop(); __u.dispose(); document.querySelector('#stage canvas').remove(); };
+</script>
