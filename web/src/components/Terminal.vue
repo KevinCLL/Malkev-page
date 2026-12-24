@@ -6,8 +6,8 @@ interface Entrada { slug: string; titulo: string }
 const props = defineProps<{ salas: Destino[]; entradas: Entrada[] }>();
 
 const lineas = ref<string[]>([
-  'MALKEVNIA OS v0.1 · ordenador de a bordo',
-  'Escribe «ayuda» para ver los comandos.',
+  'MALK-OS 1.1.0 · ordenador de a bordo',
+  'Escribe «ayuda» para ver las órdenes.',
 ]);
 const orden = ref('');
 const pantalla = ref<HTMLElement | null>(null);
@@ -53,7 +53,7 @@ function ejecutar() {
       lineas.value = [];
       break;
     default:
-      lineas.value.push(`Comando desconocido: ${cmd}`);
+      lineas.value.push(`No conozco la orden «${cmd}». Prueba «ayuda».`);
   }
   nextTick(() => pantalla.value?.scrollTo({ top: pantalla.value.scrollHeight }));
 }

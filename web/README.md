@@ -41,7 +41,7 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/ordenador` | Ordenador de a bordo | nave `#sala=ordenador` (sin nave, una terminal Vue mínima) |
 | `/camarote` | Camarote del capitán | nave `#sala=camarote` |
 | `/plano` | Plano de la nave | nave `#plano` |
-| `/rumbo` | El universo de La Malkevnia | nave `#modo=universo` |
+| `/rumbo` | El universo de Malkevnia | nave `#modo=universo` |
 | `/vuelo-libre` | Pilotar la nave | nave `#modo=vuelo` |
 | `/cartografia` | Otros sistemas estelares | nave `#modo=sistema` |
 | `/planetario` | El sistema de la nave, en órbita | nave `#modo=orbitas` |
@@ -49,7 +49,7 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/superficies` | Otros mundos, a pie | nave `#modo=superficie` |
 | `/paseo-espacial` | Fuera de la nave, con el traje | nave `#modo=paseo` |
 | `/planetas` | Planetas procedurales | módulo `planetas-procedurales` · `demo.html` |
-| `/museos` | Museos de los hobbies | módulo `planetas-hobby` · `index.html` |
+| `/museos` | Museos de las aficiones | módulo `planetas-hobby` · `index.html` |
 | `/sala-de-maquinas` | Reactor y soporte vital | nave `#sala=maquinas` |
 | `/esclusa` | Compuerta al exterior | nave `#sala=esclusa` |
 | `/consola` | Panel de administración (`/admin` del catálogo) | — |
@@ -81,7 +81,8 @@ npm run modulos:sync     # /mnt/project-files/modulos → web/modulos
 
 Copia solo lo que piden las salas del registro (la nave unificada y los módulos sueltos) y las
 entradas de `bitacora/posts.json`, que leen las páginas Astro. Quita lo que ya no usa ninguna sala
-y deja fuera capturas, pruebas y scripts de generación.
+y deja fuera capturas, pruebas y scripts de generación. A los módulos sueltos les pone los nombres y
+los textos de la biblia de lore (`/mnt/project-files/lore/`); a la nave se los pone su construcción.
 
 Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 304 si no han cambiado.
 

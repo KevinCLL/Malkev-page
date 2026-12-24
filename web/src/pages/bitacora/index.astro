@@ -12,7 +12,7 @@ for (const e of entradas) {
 const fmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' });
 ---
 <Sala slug="bitacora">
-  {entradas.length === 0 && <p>La bitácora está vacía: falta el módulo <code>modulos/bitacora/posts.json</code> o la base de datos.</p>}
+  {entradas.length === 0 && <p>La bitácora está en blanco. Vuelve dentro de un rato.</p>}
   {[...porAnyo].map(([anyo, lista]) => (
     <section class="anyo">
       <h2 class="etiqueta">{anyo}</h2>
