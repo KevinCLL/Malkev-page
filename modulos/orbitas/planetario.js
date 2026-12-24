@@ -559,7 +559,7 @@ function enPantalla(contenedor, simInicial, opts) {
     if (!enMarcha) return; const bruto = (ahora - previo) / 1000; previo = ahora; paso(clamp(bruto, 0, 0.1));
     if (!opts.rendimientoExterno && bruto < 0.5) { media += (bruto * 1000 - media) * 0.05; if (++cuenta > 90 && media > 30 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); cuenta = 0; medir(); } }
   }
-  function paso(dt) {
+  function paso(dt, pintar = true) {
     ritmo(); if (!opts.simExterno) sim.step(dt); else opts.simExterno(dt);
     aplicarHueco(dt); holo.update(dt, camera, alto); moverCamara(dt); holo.group.updateMatrixWorld(); fondo.g.position.copy(camera.position); fondo.u.uT.value += dt;
     const p = holo.mapa.posicion(rejilla.userData.id); rejilla.position.set(p[0], p[1], p[2]);
@@ -569,18 +569,25 @@ function enPantalla(contenedor, simInicial, opts) {
       const lento = performance.now() - limitado < 700; reloj.vel.textContent = lento ? 'El cálculo no da para más' : autom || vista ? `${textoDuracion(d)} por segundo` : NIVELES[nivel].etiqueta.replace('/s', ' por segundo'); reloj.vel.classList.toggle('li', lento);
       pintarViaje(); pintarCielo(); if (avisoT && performance.now() > avisoT) { $('.to').classList.remove('on'); avisoT = 0; }
     }
-    if (composer) composer.render(dt); else renderer.render(scene, camera);
+    if (!pintar) return; if (composer) composer.render(dt); else renderer.render(scene, camera);
   }
 
   const api = {
     el, scene, camera, renderer, composer, bloom, holo: null, sim, mandos,
     /** Compila los shaders antes de enseñar nada (promesa). */
-    async preparar() { // como compileAsync, que en r160 lanza un error suelto si se cierra a medias
-      paso(0); try { const mats = [...(renderer.compile(scene, camera) || [])], fin = performance.now() + 9000, falta = (m) => { const p = renderer.properties.get(m).currentProgram; return p && !p.isReady(); }; while (vivo && performance.now() < fin && mats.some(falta)) await new Promise((r) => setTimeout(r, 12)); } catch (e) { console.warn('planetario', e); }
+    async preparar() {
+      // Como compileAsync, que en r160 lanza un error suelto si se cierra a medias. Se compila para el destino
+      // del compositor: con la pantalla puesta saldría otra variante y el primer fotograma daría el tirón igual.
+      try {
+        paso(0, false); renderer.setRenderTarget(composer ? composer.readBuffer : null); const mats = [...(renderer.compile(scene, camera) || [])]; renderer.setRenderTarget(null);
+        const fin = performance.now() + 9000, falta = (m) => { const p = renderer.properties.get(m).currentProgram; return p && !p.isReady(); };
+        while (vivo && performance.now() < fin && mats.some(falta)) await new Promise((r) => setTimeout(r, 12));
+        if (vivo) paso(0); // y los pases del compositor
+      } catch (e) { console.warn('planetario', e); }
     },
     start() { if (enMarcha || !vivo) return; enMarcha = true; previo = performance.now(); renderer.setAnimationLoop(cuadro); },
     stop() { enMarcha = false; renderer.setAnimationLoop(null); },
-    update: paso, cargar, seleccionar: (id) => seleccionar(id, true), enfocar, proponer, setCapas(c) { Object.assign(activas, c); for (const i of caja.querySelectorAll('input')) i.checked = activas[i.dataset.c]; ponerCapas(); }, verEclipse, setCalidad() {},
+    update: (dt) => paso(dt), cargar, seleccionar: (id) => seleccionar(id, true), enfocar, proponer, setCapas(c) { Object.assign(activas, c); for (const i of caja.querySelectorAll('input')) i.checked = activas[i.dataset.c]; ponerCapas(); }, verEclipse, setCalidad() {},
     on(e, f) { oyentes.set(e, [...(oyentes.get(e) || []), f]); return () => oyentes.set(e, oyentes.get(e).filter((x) => x !== f)); },
     dispose() { if (!vivo) return; if (propuesta) descartar(true); vivo = false; api.stop(); ro.disconnect(); bajas.forEach((f) => f()); bajasSim.forEach((f) => f()); mandos.dispose(); holo.dispose(); fondo.dispose(); composer?.dispose(); bloom?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); },
   };
