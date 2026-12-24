@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clima espacial</title>
+<meta name="claude:search" content="Demo de vuelo espacial en 3D: la nave La Malkevnia atraviesa tormentas de asteroides, un cometa, nebulosas volumétricas, un púlsar, una erupción solar, una tormenta iónica y un campo de chatarra. Se pulsa Despegar y el piloto automático recorre los siete fenómenos, o se elige cada uno en la barra inferior; también se puede pilotar a mano. Fondo oscuro violeta, avisos de HUD en español y sonido. Simulador espacial, space weather, nave, Three.js.">
+<meta name="description" content="La Malkevnia atraviesa tormentas de asteroides, cometas, nebulosas, púlsares, erupciones solares, tormentas iónicas y campos de chatarra.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--void:#05030c;--panel:rgba(14,8,32,.66);--borde:rgba(181,155,255,.30);--lila:#b59bff;--cian:#7fd6ff;--texto:#ece6ff;--suave:#a99cd6;--ambar:#ffcf6a}
+html,body{margin:0;height:100%;background:var(--void);color:var(--texto);overflow:hidden;font-family:"Exo 2",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0}
+#stage .fx-panel{--fx-panel-top:150px}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{position:fixed;inset:0;pointer-events:none;z-index:6}
+.ui *{box-sizing:border-box}
+.vidrio{background:var(--panel);border:1px solid var(--borde);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 34px rgba(8,3,24,.45)}
+button{font:inherit;color:inherit}
+/* marca y ficha */
+.marca{position:absolute;left:max(16px,env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));padding:10px 14px;max-width:min(330px,calc(100vw - 32px));pointer-events:auto;transition:opacity .5s}
+.marca small{display:block;font:600 10px "JetBrains Mono",monospace;letter-spacing:.22em;color:var(--suave);text-transform:uppercase}
+.marca h1{margin:3px 0 0;font:700 16px "Orbitron","Exo 2",sans-serif;letter-spacing:.08em}
+.ficha{margin-top:10px;padding-top:10px;border-top:1px solid rgba(181,155,255,.18);display:none}
+.ficha.on{display:block}
+.ficha b{display:block;font:600 15px "Exo 2",sans-serif;color:#fff}
+.ficha p{margin:4px 0 0;font:400 13px/1.45 "Exo 2",sans-serif;color:#cbbff0}
+.ficha .sig{font:500 11px "JetBrains Mono",monospace;color:var(--suave);margin-top:6px}
+/* botones arriba a la derecha */
+.acciones{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}
+.ib{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;cursor:pointer;color:#e9e2ff}
+.ib svg{width:20px;height:20px}
+.ib[aria-pressed="true"]{border-color:rgba(181,155,255,.7);box-shadow:0 0 16px rgba(181,155,255,.35),inset 0 0 12px rgba(181,155,255,.15)}
+.ib:focus-visible,.fb:focus-visible,.boton:focus-visible{outline:2px solid var(--cian);outline-offset:2px}
+/* dock de fenómenos */
+.dock{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;padding:8px;max-width:calc(100vw - 24px);overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+.dock::-webkit-scrollbar{display:none}
+.fb{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:74px;padding:8px 8px 6px;border-radius:10px;border:1px solid transparent;background:transparent;cursor:pointer;color:#d9d0ff;transition:background .2s,border-color .2s}
+.fb svg{width:22px;height:22px}
+.fb span{font:500 11px "Exo 2",sans-serif;white-space:nowrap}
+.fb:hover{background:rgba(181,155,255,.10)}
+.fb.on{background:rgba(181,155,255,.16);border-color:rgba(181,155,255,.55);color:#fff;box-shadow:inset 0 0 14px rgba(181,155,255,.18)}
+.fb.gira span{color:var(--ambar)}
+.sep{width:1px;background:rgba(181,155,255,.22);margin:4px 2px}
+/* telemetría */
+.tele{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:calc(98px + env(safe-area-inset-bottom));padding:6px 11px;border-radius:10px;background:rgba(10,6,24,.5);font:500 11px "JetBrains Mono",monospace;color:#c3b7ec;line-height:1.7}
+.tele b{color:#efe9ff;font-weight:600}
+.eventos{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:calc(150px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 32px));padding:8px 10px;font:400 11px/1.55 "JetBrains Mono",monospace;color:#cbbff0;display:none}
+.eventos.on{display:block}
+.eventos div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eventos em{font-style:normal;color:var(--cian)}
+/* ajustes */
+.ajustes{position:absolute;right:max(16px,env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top));width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 180px);overflow:auto;padding:14px;pointer-events:auto;display:none}
+.ajustes.on{display:block}
+.ajustes h2{margin:0 0 10px;font:600 11px "JetBrains Mono",monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--suave)}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0;font:500 13px "Exo 2",sans-serif}
+.fila output{font:500 12px "JetBrains Mono",monospace;color:var(--suave)}
+.fila input[type=range]{width:130px;accent-color:var(--lila)}
+.fila input[type=checkbox]{width:18px;height:18px;accent-color:var(--lila)}
+.ajustes .ayuda{font:400 12px/1.55 "Exo 2",sans-serif;color:var(--suave);margin:8px 0 12px}
+.ajustes kbd{font:500 11px "JetBrains Mono",monospace;padding:1px 5px;border-radius:5px;border:1px solid rgba(181,155,255,.35);color:#efe9ff}
+.ajustes .mk-rend{width:100%;margin-top:6px}
+/* intro */
+.intro{position:fixed;inset:0;z-index:20;display:flex;align-items:center;background:linear-gradient(90deg,rgba(5,3,12,.84),rgba(5,3,12,.5) 42%,rgba(5,3,12,0) 74%);transition:opacity .9s;pointer-events:auto}
+.ui{transition:opacity 1s .9s,visibility 0s .9s}
+.ui.espera{opacity:0;visibility:hidden;transition:none}
+.intro.fuera{opacity:0;pointer-events:none}
+.intro .caja{padding:28px 26px;margin-left:clamp(0px,6vw,110px);width:min(500px,calc(100vw - 32px))}
+.intro small{font:600 11px "JetBrains Mono",monospace;letter-spacing:.3em;color:var(--suave);text-transform:uppercase}
+.intro h2{margin:10px 0 8px;font:700 clamp(26px,6vw,44px) "Orbitron","Exo 2",sans-serif;letter-spacing:.08em;background:linear-gradient(90deg,#efe9ff,#b59bff 55%,#7fd6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro p{margin:0 0 22px;text-wrap:pretty;font:400 15px/1.6 "Exo 2",sans-serif;color:#cbbff0;max-width:460px}
+.boton{display:inline-flex;align-items:center;gap:10px;padding:13px 26px;border-radius:999px;border:1px solid rgba(181,155,255,.65);background:linear-gradient(180deg,rgba(181,155,255,.30),rgba(120,80,220,.22));font:600 15px "Exo 2",sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 0 26px rgba(181,155,255,.35)}
+.boton:hover{box-shadow:0 0 34px rgba(181,155,255,.55)}
+.boton:disabled{opacity:.62;cursor:progress;box-shadow:none}
+.intro label{display:flex;align-items:center;gap:8px;margin-top:14px;font:500 13px "Exo 2",sans-serif;color:var(--suave)}
+.intro .nota{margin-top:16px;font:400 12px "Exo 2",sans-serif;color:#8f84b8}
+@media (max-aspect-ratio:3/2){.intro{align-items:flex-start;background:linear-gradient(180deg,rgba(5,3,12,.86),rgba(5,3,12,.55) 46%,rgba(5,3,12,0) 76%)}.intro .caja{margin:calc(7vh + env(safe-area-inset-top)) auto 0;text-align:center;padding:18px 12px}.intro p{margin:0 auto 22px}.intro label{justify-content:center}}
+.oculto .marca,.oculto .dock,.oculto .tele,.oculto .eventos,.oculto .ajustes{opacity:0;pointer-events:none}
+/* los avisos nunca pisan la ficha ni los botones: en pantallas medianas se colocan en el hueco y en las pequeñas bajan */
+@media (max-width:1180px){#stage{--fx-x:calc(50vw + 99px);--fx-ancho:min(460px,calc(100vw - 530px))}}
+@media (max-width:860px){#stage{--fx-x:50%;--fx-ancho:min(460px,calc(100% - 32px));--fx-top:calc(var(--alto-marca,104px) + 26px + env(safe-area-inset-top))}.ficha p{display:none}#stage .fx-panel{--fx-panel-top:auto;--fx-panel-bottom:calc(104px + env(safe-area-inset-bottom))}}
+@media (max-width:640px){.marca{max-width:calc(100vw - 190px)}.marca small span{display:none}.dock{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 46px),transparent);padding-right:30px}.dock.fin{-webkit-mask-image:none;mask-image:none}.fb{min-width:62px}.tele{display:none}}
+@media (max-height:480px){#stage{--fx-x:calc(50% + 40px);--fx-ancho:min(460px,calc(100% - 436px));--fx-top:calc(14px + env(safe-area-inset-top))}.marca{max-width:230px}.marca small span{display:none}.ficha p,.tele{display:none}.fb{min-width:62px;padding:5px 6px 4px}.fb svg{width:18px;height:18px}.dock{padding:5px;bottom:calc(8px + env(safe-area-inset-bottom))}#stage .fx-panel{--fx-panel-top:88px;--fx-panel-bottom:auto}.ajustes{max-height:calc(100vh - 90px)}.intro .caja{padding:10px 12px;margin-left:4vw;width:min(430px,56vw)}.intro p{font-size:14px;margin-bottom:14px}.intro .nota{margin-top:10px}}
+@media (max-height:480px) and (max-width:720px){.marca{display:none}#stage{--fx-x:calc(50% - 81px);--fx-ancho:min(460px,calc(100% - 194px))}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"><canvas id="c" aria-label="La Malkevnia en vuelo atravesando fenómenos espaciales"></canvas></div>
+<div class="ui espera" id="ui">
+  <div class="marca vidrio">
+    <small>La Malkevnia<span> · bitácora de vuelo</span></small>
+    <h1>Clima espacial</h1>
+    <div class="ficha" id="ficha"><b id="fNombre"></b><p id="fDesc"></p><div class="sig" id="fSig"></div></div>
+  </div>
+  <div class="acciones">
+    <button class="ib vidrio" id="bCam" title="Cámara (C)" aria-label="Cambiar cámara"></button>
+    <button class="ib vidrio" id="bSon" title="Sonido (M)" aria-label="Sonido" aria-pressed="false"></button>
+    <button class="ib vidrio" id="bAju" title="Ajustes" aria-label="Ajustes" aria-pressed="false"></button>
+  </div>
+  <div class="ajustes vidrio" id="ajustes">
+    <h2>Vuelo</h2>
+    <div class="fila"><label for="rInt">Intensidad</label><input id="rInt" type="range" min="30" max="100" value="75"><output id="oInt">75 %</output></div>
+    <div class="fila"><label for="rVel">Velocidad</label><input id="rVel" type="range" min="30" max="340" value="90"><output id="oVel"></output></div>
+    <div class="fila"><label for="cPil">Pilotar a mano</label><input id="cPil" type="checkbox"></div>
+    <div class="fila"><label for="cEve">Ver eventos (integración)</label><input id="cEve" type="checkbox"></div>
+    <p class="ayuda">Teclas: <kbd>1</kbd>–<kbd>7</kbd> fenómenos · <kbd>Espacio</kbd> recorrido · <kbd>C</kbd> cámara · <kbd>M</kbd> sonido · <kbd>P</kbd> pilotar (flechas o WASD, <kbd>Mayús</kbd> turbo; en táctil, arrastra) · <kbd>H</kbd> ocultar la interfaz.</p>
+    <h2>Rendimiento</h2>
+    <div id="rend"></div>
+  </div>
+  <div class="eventos vidrio" id="eventos" aria-live="off"></div>
+  <div class="tele" id="tele"></div>
+  <nav class="dock vidrio" id="dock" aria-label="Fenómenos"></nav>
+</div>
+<div class="intro" id="intro">
+  <div class="caja">
+    <small>La Malkevnia · fenómenos en vuelo</small>
+    <h2>Clima espacial</h2>
+    <p>Tormentas de asteroides, cometas, nebulosas que se atraviesan, púlsares, erupciones solares, tormentas iónicas y campos de chatarra. Siéntate en el puente: el piloto automático va pasando por todos.</p>
+    <button class="boton" id="bGo" disabled>Preparando la nave…</button>
+    <label><input type="checkbox" id="cSonido" checked> Con sonido</label>
+    <div class="nota" id="nota"></div>
+  </div>
+</div>
+<script>
+// Si algo falla al arrancar (sin WebGL 2, sin conexión con el CDN…), se dice en vez de dejar un botón que no responde.
+{ const fallo = (e) => { const b = document.getElementById('bGo'); if (!b.disabled || (e.target !== window && e.target?.tagName !== 'SCRIPT')) return; b.textContent = 'No ha podido despegar'; document.getElementById('nota').textContent = 'La escena necesita WebGL 2 y conexión para descargar sus piezas. Prueba a recargar la página o a abrirla en otro navegador.'; };
+  addEventListener('error', fallo, true); }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as R from './demo/rendimiento.js';
+import { createSkybox } from './demo/universo.js';
+import crearNave from './demo/nave.js';
+import { init, TIPOS } from './fenomenos.js';
+import { crearPaseEfectos, bloomRedondo } from './pase.js';
+import { ICONOS } from './hud.js';
+
+const $ = (s) => document.querySelector(s);
+const canvas = $('#c');
+const U = 1;
+const SOL_DIR = new THREE.Vector3(0.62, 0.3, 0.38).normalize();
+const q = new URLSearchParams(location.search);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ------------------------------------------------ render */
+const det = R.detect();
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: R.PRESETS[det.recomendado]?.antialias ?? true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.25, 4e6);
+const bgScene = new THREE.Scene();
+const bgCamera = new THREE.PerspectiveCamera(62, 16 / 9, 1, 6000);
+const sky = createSkybox(bgScene, { radius: 1500, starCount: det.movil ? 9000 : 16000, palette: [0x5a2bd0, 0x1fb6c9, 0xff4fa8], star: { dir: SOL_DIR.toArray(), color: 0xffe2b0, intensity: 1 } });
+
+sky.object.traverse((o) => { if (o.isPoints) o.material.uniforms.uPx.value *= 0.74; });   // estrellas más finas: el resplandor queda para los fenómenos
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(bgScene, bgCamera));
+const mainPass = new RenderPass(scene, camera); mainPass.clear = false; mainPass.clearDepth = true; composer.addPass(mainPass);
+const bloom = bloomRedondo(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.72, 0.5, 0.8)); composer.addPass(bloom);
+const salida = new OutputPass(); composer.addPass(salida);
+
+/* ------------------------------------------------ sol y luces */
+const sol = new THREE.Group(); scene.add(sol);
+const solDisco = new THREE.Mesh(new THREE.SphereGeometry(900 * U, 48, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 7.2, 5.2) }));
+sol.add(solDisco);
+const brillo = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,240,220,1)'); gr.addColorStop(0.2, 'rgba(255,200,150,.45)'); gr.addColorStop(1, 'rgba(255,140,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const solHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: brillo, color: new THREE.Color(2.2, 1.7, 1.3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+solHalo.scale.setScalar(9000 * U); sol.add(solHalo);
+const luzSol = new THREE.DirectionalLight(0xfff1e0, 2.6); scene.add(luzSol, luzSol.target);
+scene.add(new THREE.HemisphereLight(0x9c88e8, 0x1c1236, 0.95));
+
+/* ------------------------------------------------ la nave */
+const shipApi = crearNave(THREE);
+const nave = new THREE.Group(); nave.name = 'LaMalkevnia';
+const naveVis = new THREE.Group(); naveVis.add(shipApi.object); shipApi.object.scale.setScalar(0.8 * U); nave.add(naveVis); scene.add(nave);
+
+/* ------------------------------------------------ fenómenos */
+const fen = init(scene, camera, {
+  nave, renderer, escala: U,
+  sol: (() => { const p = new THREE.Vector3(); const o = { direccion: SOL_DIR, posicion: p, radio: 900 * U, color: 0xffe2b0 }; return () => { p.copy(nave.position).addScaledVector(SOL_DIR, 40000 * U); return o; }; })(),
+  calidad: R.PRESETS[det.recomendado]?.nombre || 'alta', rendimiento: R,
+  hud: $('#stage'), audio: false, destino: () => composer.readBuffer,   // se compila para la imagen donde se pinta, no para el lienzo
+});
+const pase = crearPaseEfectos(fen);
+composer.insertPass(pase, composer.passes.indexOf(salida));
+fen.precargar();
+
+/* ------------------------------------------------ rendimiento */
+R.applyPreset(renderer, scene, 'auto', { composer, bloom });
+const tuner = R.autoTune(renderer, 60);
+R.panel($('#rend'));
+
+/* ------------------------------------------------ vuelo */
+const vuelo = { vel: 90 * U, objetivo: 90 * U, yaw: 0, pitch: 0, yawRate: 0, pitchRate: 0, banco: 0, piloto: false, turbo: 0, t: 0 };
+const entrada = { x: 0, y: 0, teclas: new Set(), arrastre: null };
+const _f = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const damp = (k, dt) => 1 - Math.exp(-k * dt);
+function hayFenomeno() { return fen.activos().some((h) => h.vivo && h.estado.fase !== 'disipando'); }
+function pasoVuelo(dt) {
+  vuelo.t += dt;
+  let yr, pr;
+  if (vuelo.piloto) {
+    const k = entrada.teclas;
+    const ix = (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0) - (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0) + entrada.x;
+    const iy = (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) - (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0) + entrada.y;
+    yr = THREE.MathUtils.clamp(ix, -1, 1) * 0.75; pr = THREE.MathUtils.clamp(iy, -1, 1) * 0.55;
+    vuelo.turbo += ((k.has('ShiftLeft') || k.has('ShiftRight') ? 1 : 0) - vuelo.turbo) * damp(2, dt);
+  } else {
+    const calma = hayFenomeno() ? 0.3 : 1, t = vuelo.t;
+    yr = (Math.sin(t * 0.071) * 0.055 + Math.sin(t * 0.029 + 1.3) * 0.04) * calma;
+    pr = (Math.sin(t * 0.047 + 2.1) * 0.022 - vuelo.pitch * 0.15) * calma;
+    if (vuelo.rumbo != null) { let e = vuelo.rumbo - vuelo.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); vuelo.error = Math.abs(e); yr = THREE.MathUtils.clamp(e * 0.9, -0.5, 0.5); if (vuelo.error < 0.03) vuelo.rumbo = null; }
+    vuelo.turbo += (0 - vuelo.turbo) * damp(2, dt);
+  }
+  vuelo.yawRate += (yr - vuelo.yawRate) * damp(2.2, dt);
+  vuelo.pitchRate += (pr - vuelo.pitchRate) * damp(2.2, dt);
+  vuelo.yaw += vuelo.yawRate * dt;
+  vuelo.pitch = THREE.MathUtils.clamp(vuelo.pitch + vuelo.pitchRate * dt, -0.55, 0.55);
+  nave.quaternion.setFromEuler(_e.set(vuelo.pitch, vuelo.yaw, 0));
+  vuelo.banco += (-vuelo.yawRate * 1.1 - vuelo.banco) * damp(2.5, dt);
+  naveVis.rotation.z = vuelo.banco; naveVis.rotation.x = vuelo.pitchRate * 0.4;
+  naveVis.position.y = Math.sin(vuelo.t * 1.1) * 0.06 * U;
+  const objetivo = vuelo.objetivo * (1 + vuelo.turbo * 2.5);
+  vuelo.vel += (objetivo - vuelo.vel) * damp(1.1, dt);
+  _f.set(0, 0, -1).applyQuaternion(nave.quaternion);
+  nave.position.addScaledVector(_f, vuelo.vel * dt);
+  shipApi.update(dt, vuelo.t, { speed: THREE.MathUtils.clamp(0.25 + vuelo.vel / (420 * U), 0, 1) });
+}
+
+/* ------------------------------------------------ cámara */
+const CAMS = [
+  { id: 'exterior', nombre: 'Exterior' },
+  { id: 'cine', nombre: 'Cine' },
+  { id: 'proa', nombre: 'Proa' },
+];
+let camI = Math.max(0, CAMS.findIndex((c) => c.id === q.get('cam')));
+const camQ = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _l = new THREE.Vector3(), _up = new THREE.Vector3(), _d = new THREE.Vector3(), _qf = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _qo = new THREE.Quaternion(), miraQ = new THREE.Quaternion();
+const camP = new THREE.Vector3(), introP = new THREE.Vector3(), introQ = new THREE.Quaternion();
+let enIntro = q.get('intro') !== '0', despegue = enIntro ? 0 : 1;   // portada: 0; tras despegar sube a 1 y la cámara se va detrás de la nave
+let camIni = false, miraK = 0, cineT = 0, cineA = 0.6, cineH = 4; const cineL = new THREE.Vector3(0, 0, -5);
+/** Punto que merece la pena mirar del fenómeno en curso (cometa, pecio, estrella…), o undefined. */
+function puntoInteresante() { return fen.activos().find((h) => h.vivo && h.estado.foco && h.estado.fase !== 'disipando')?.estado.foco; }
+function pasoCamara(dt) {
+  const modo = CAMS[camI].id;
+  const qn = nave.quaternion;
+  _up.set(0, 1, 0).applyQuaternion(qn);
+  if (modo === 'exterior') {
+    const atras = 10.6 + vuelo.turbo * 5 + vuelo.vel / (90 * U) * 0.7;
+    // si el fenómeno tiene un punto que mirar (cometa, pecio, estrella), la cámara orbita un poco hacia él sin perder la nave
+    const foco = !vuelo.piloto && puntoInteresante(); let peso = 0;
+    if (foco) { _f.set(0, 0, -1).applyQuaternion(qn); _d.copy(foco).sub(nave.position).normalize(); const ang = Math.acos(THREE.MathUtils.clamp(_f.dot(_d), -1, 1)); peso = Math.min(0.66 + 0.22 * THREE.MathUtils.smoothstep(ang, 0.7, 1.3), 1.55 / Math.max(ang, 0.01)) * (1 - THREE.MathUtils.smoothstep(ang, 1.8, 2.7)) * miraK; _qf.setFromUnitVectors(_f, _d); }
+    miraK += ((foco ? 1 : 0) - miraK) * damp(foco ? 0.7 : 3, dt); miraQ.slerp(_qi.identity().slerp(_qf, peso), damp(foco ? 2.4 : 0.9, dt)); _qo.copy(miraQ).multiply(qn);
+    _p.set(Math.sin(vuelo.t * 0.13) * 1.1, 2.9 + Math.sin(vuelo.t * 0.09) * 0.45, atras).multiplyScalar(U).applyQuaternion(_qo).add(nave.position);
+    _l.set(0, 1.3, -30).multiplyScalar(U).applyQuaternion(_qo).add(nave.position);
+  } else if (modo === 'cine') {
+    // gira despacio alrededor de la nave; si hay algo que ver, se coloca al otro lado para tener la nave delante y el fenómeno detrás
+    cineT += dt;
+    const foco = puntoInteresante(), r = (19 + Math.sin(cineT * 0.11) * 5) * U; let h = 4 + Math.sin(cineT * 0.07) * 3.5, mira = 0;
+    if (foco) {
+      _d.copy(foco).sub(nave.position).applyQuaternion(_qi.copy(qn).invert()).normalize();
+      const obj = Math.atan2(-_d.x, -_d.z) - 0.24 - 0.16 * Math.sin(cineT * 0.17), e = obj - cineA;
+      cineA += Math.atan2(Math.sin(e), Math.cos(e)) * damp(0.8, dt); h = THREE.MathUtils.clamp(-_d.y * 19 + 3.2, -9, 11); mira = 9;
+    } else { cineA += 0.07 * dt; _d.set(0, 0, -1); mira = 5; }
+    cineH += (h - cineH) * damp(0.8, dt); cineL.lerp(_l.copy(_d).multiplyScalar(mira), damp(0.8, dt));
+    _p.set(Math.sin(cineA) * r, cineH * U, Math.cos(cineA) * r).applyQuaternion(qn).add(nave.position);
+    _l.copy(cineL).multiplyScalar(U).applyQuaternion(qn).add(nave.position);
+  } else {
+    _p.set(0, 0.45, -6.2).multiplyScalar(U).applyQuaternion(qn).add(nave.position);
+    _l.set(0, 0.3, -80).multiplyScalar(U).applyQuaternion(qn).add(nave.position);
+  }
+  if (!camIni || modo === 'proa') { camP.copy(_p); camIni = true; }
+  else camP.lerp(_p, damp(modo === 'cine' ? 2.5 : 7, dt));
+  _m.lookAt(camP, _l, _up); const qd = new THREE.Quaternion().setFromRotationMatrix(_m);
+  if (modo === 'proa') camQ.copy(qd); else camQ.slerp(qd, damp(modo === 'cine' ? 3 : 8, dt));
+  camera.position.copy(camP); camera.quaternion.copy(camQ);
+  if (!enIntro && despegue < 1) despegue = Math.min(1, despegue + dt / 3.4);
+  if (despegue < 1) {
+    // la nave, de costado y a un lado del texto; al despegar, la cámara pasa a su sitio sin cortes
+    const a = 0.98 + Math.sin(vuelo.t * 0.06) * 0.3, ancho = camera.aspect > 1.5, r = ancho ? 15 : 20, alto = Math.tan(31 * Math.PI / 180) * r;
+    introP.set(Math.sin(a) * r, 3.2 + Math.sin(vuelo.t * 0.09) * 1.1, Math.cos(a) * r).multiplyScalar(U).applyQuaternion(qn);
+    _d.copy(introP).negate().normalize(); _l.crossVectors(_d, _up).normalize().multiplyScalar(-(ancho ? 0.46 * Math.min(camera.aspect, 2.2) * alto : 0) * U).addScaledVector(_up, (ancho ? 0.08 : 0.46) * alto * U);
+    _m.lookAt(introP, _l, _up); introQ.setFromRotationMatrix(_m); introP.add(nave.position);
+    const k = THREE.MathUtils.smootherstep(despegue, 0, 1); camera.position.lerpVectors(introP, camP, k); camera.quaternion.slerpQuaternions(introQ, camQ, k);
+  }
+  const fov = 62 + vuelo.turbo * 10 + (vuelo.vel / U - 90) * 0.012;
+  camera.fov += (fov - camera.fov) * damp(3, dt); camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  bgCamera.quaternion.copy(camera.quaternion); bgCamera.fov = camera.fov; bgCamera.aspect = camera.aspect; bgCamera.updateProjectionMatrix();
+  sol.position.copy(nave.position).addScaledVector(SOL_DIR, 40000 * U);
+  luzSol.position.copy(nave.position).addScaledVector(SOL_DIR, 100); luzSol.target.position.copy(nave.position);
+}
+
+/* ------------------------------------------------ recorrido de fenómenos */
+const ORDEN = ['nebulosa', 'cometa', 'asteroides', 'pulsar', 'chatarra', 'tormenta', 'erupcion'];
+const gira = { activa: q.get('gira') !== '0', i: 0, actual: null, espera: 2.5 };
+// rumbo respecto a la estrella (radianes): de cara a ella para ver la erupción; el resto, con la luz de lado y algo por detrás
+const YAW_SOL = Math.atan2(-SOL_DIR.x, -SOL_DIR.z), RUMBO = { erupcion: 0.62, pulsar: 1.7, nebulosa: 1.35, otros: 2.05 };
+function virarPara(tipo) { const a = RUMBO[tipo] ?? RUMBO.otros, dif = (x) => Math.abs(Math.atan2(Math.sin(x - vuelo.yaw), Math.cos(x - vuelo.yaw))); const A = YAW_SOL + a, B = YAW_SOL - a; vuelo.rumbo = vuelo.piloto ? null : dif(A) < dif(B) ? A : B; vuelo.error = Math.min(dif(A), dif(B)); }
+const ui = { intensidad: 0.75 };
+const botones = {};
+function lanzar(tipo) {
+  for (const h of fen.activos()) h.terminar();
+  gira.actual = fen.spawn(tipo, { intensidad: ui.intensidad });
+  gira.i = (ORDEN.indexOf(tipo) + 1) % ORDEN.length;
+  mostrarFicha(tipo);
+  marcarDock(tipo);
+}
+function pasoGira(dt) {
+  if (enIntro) return;
+  if (gira.actual && !gira.actual.vivo) { gira.actual = null; gira.espera = 3.5; marcarDock(null); mostrarFicha(null); }
+  if (!gira.activa || gira.actual) return;
+  const tipo = ORDEN[gira.i % ORDEN.length]; if (gira.virado !== gira.i) { gira.virado = gira.i; virarPara(tipo); }
+  gira.espera -= dt;
+  if (gira.espera <= 0 && (vuelo.rumbo == null || vuelo.error < 0.25)) lanzar(tipo);
+}
+function mostrarFicha(tipo) {
+  const t = TIPOS.find((x) => x.id === tipo);
+  $('#ficha').classList.toggle('on', !!t || gira.activa);
+  $('#fNombre').textContent = t ? t.nombre : 'Crucero tranquilo';
+  $('#fDesc').textContent = t ? t.descripcion : 'Rumbo libre entre las estrellas.';
+  const sig = TIPOS.find((x) => x.id === ORDEN[gira.i % ORDEN.length]);
+  $('#fSig').textContent = gira.activa ? 'Siguiente: ' + (sig?.nombre || '') : 'Recorrido en pausa';
+}
+// dock
+const dock = $('#dock');
+const bGira = document.createElement('button'); bGira.className = 'fb gira'; bGira.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="18.5" r="2.2"/><circle cx="19" cy="5.5" r="2.2"/><path d="M7.2 18.5h8.3a3.2 3.2 0 0 0 0-6.4h-7a3.2 3.2 0 0 1 0-6.4h8.3"/></svg><span>Recorrido</span>`;
+ORDEN.forEach((id, k) => {
+  const t = TIPOS.find((x) => x.id === id); const b = document.createElement('button');
+  b.className = 'fb'; b.title = `${t.nombre} (${k + 1})`; b.innerHTML = `${ICONOS[id].replace('<svg', '<svg aria-hidden="true"')}<span>${t.corto}</span>`;
+  b.onclick = () => lanzar(id); dock.appendChild(b); botones[id] = b;
+});
+const sep = document.createElement('i'); sep.className = 'sep'; dock.appendChild(sep); dock.appendChild(bGira);
+function pintarGira() { bGira.classList.toggle('on', gira.activa); bGira.setAttribute('aria-pressed', String(gira.activa)); bGira.querySelector('span').textContent = gira.activa ? 'Recorrido' : 'En pausa'; mostrarFicha(gira.actual?.vivo ? gira.actual.tipo : null); }
+bGira.onclick = () => { gira.activa = !gira.activa; gira.espera = 1; pintarGira(); };
+function marcarDock(tipo) {
+  for (const [id, b] of Object.entries(botones)) { b.classList.toggle('on', id === tipo); b.setAttribute('aria-pressed', String(id === tipo)); }
+  const b = botones[tipo]; if (b && dock.scrollWidth > dock.clientWidth + 4) dock.scrollTo({ left: b.offsetLeft - (dock.clientWidth - b.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+dock.addEventListener('scroll', () => dock.classList.toggle('fin', dock.scrollLeft + dock.clientWidth > dock.scrollWidth - 24), { passive: true });
+pintarGira();
+
+/* ------------------------------------------------ interfaz */
+const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  cam: SVG('<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.5-2h6l1.5 2h2A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.5" r="3.6"/>'),
+  son: SVG('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  mudo: SVG('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+  aju: SVG('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+};
+$('#bCam').innerHTML = IC.cam; $('#bAju').innerHTML = IC.aju;
+let sonido = false;
+function pintarSonido() { $('#bSon').innerHTML = sonido ? IC.son : IC.mudo; $('#bSon').setAttribute('aria-pressed', String(sonido)); }
+pintarSonido();
+function camSiguiente() { camI = (camI + 1) % CAMS.length; cineT = 0; toastCam(); }
+let toastT = 0; function toastCam() { $('#bCam').title = 'Cámara: ' + CAMS[camI].nombre + ' (C)'; }
+$('#bCam').onclick = camSiguiente;
+$('#bSon').onclick = () => setSonido(!sonido);
+$('#bAju').onclick = () => { const on = !$('#ajustes').classList.contains('on'); $('#ajustes').classList.toggle('on', on); $('#bAju').setAttribute('aria-pressed', String(on)); };
+const fmtVel = (v) => Math.round(v * 10 / U).toLocaleString('es-ES') + ' km/s';
+$('#rInt').oninput = (e) => { ui.intensidad = e.target.value / 100; $('#oInt').textContent = e.target.value + ' %'; };
+$('#rVel').oninput = (e) => { vuelo.objetivo = +e.target.value * U; $('#oVel').textContent = fmtVel(vuelo.objetivo); };
+$('#oVel').textContent = fmtVel(vuelo.objetivo);
+$('#cPil').onchange = (e) => { vuelo.piloto = e.target.checked; };
+$('#cEve').onchange = (e) => $('#eventos').classList.toggle('on', e.target.checked);
+
+// audio de la demo: zumbido del motor (los fenómenos traen el suyo)
+let motor = null;
+function setSonido(on) {
+  sonido = on; pintarSonido();
+  if (on) {
+    const a = fen.activarAudio({ volumen: 0.85 });
+    if (a && !motor) {
+      const ac = a.context, g = ac.createGain(); g.gain.value = 0; g.connect(ac.destination);
+      const o1 = ac.createOscillator(); o1.frequency.value = 43.65; const o2 = ac.createOscillator(); o2.frequency.value = 87.3; o2.type = 'triangle';
+      const g2 = ac.createGain(); g2.gain.value = 0.25; o1.connect(g); o2.connect(g2); g2.connect(g);
+      const n = ac.createBufferSource(); const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; }
+      n.buffer = b; n.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; n.connect(f); f.connect(g);
+      o1.start(); o2.start(); n.start(); motor = { ac, g, f };
+    }
+    fen.silenciar(false);
+  } else fen.silenciar(true);
+}
+
+// eventos para integradores
+const evEl = $('#eventos'); const lineas = [];
+fen.onEvent((e) => {
+  if (e.sostenido) return;
+  if (e.tipo === 'medidor') return;
+  const det = e.tipo === 'impacto' ? `${e.material} ${e.intensidad.toFixed(2)}` : e.tipo === 'aviso' ? `«${e.texto}»` : e.tipo === 'sonido' ? e.nombre : e.tipo === 'fase' ? e.fase : e.tipo === 'interferencia' || e.tipo === 'sacudida' || e.tipo === 'destello' ? (e.intensidad ?? 0).toFixed(2) : (e.nombre || '');
+  lineas.push(`<div>${fen.tiempo.toFixed(1).padStart(6, ' ')} <em>${e.tipo}</em> ${e.fenomeno || ''} ${String(det).replace(/</g, '&lt;')}</div>`);
+  if (lineas.length > 8) lineas.shift();
+  if (evEl.classList.contains('on')) evEl.innerHTML = lineas.join('');
+});
+
+// teclado y táctil
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,select,textarea') || !$('#intro').classList.contains('fuera')) return;
+  if (e.code === 'Space' && e.target.closest?.('button')) return;   // con el foco en un botón, Espacio pulsa ese botón
+  entrada.teclas.add(e.code);
+  const n = +e.key; if (n >= 1 && n <= 7) { lanzar(ORDEN[n - 1]); return; }
+  if (e.code === 'Space') { e.preventDefault(); bGira.click(); }
+  else if (e.code === 'KeyC') camSiguiente();
+  else if (e.code === 'KeyM') setSonido(!sonido);
+  else if (e.code === 'KeyP') { vuelo.piloto = !vuelo.piloto; $('#cPil').checked = vuelo.piloto; }
+  else if (e.code === 'KeyH') $('#ui').classList.toggle('oculto');
+});
+addEventListener('click', (e) => { if (e.detail) e.target.closest?.('button')?.blur(); });   // tras un clic de ratón, el teclado vuelve al vuelo
+addEventListener('keyup', (e) => entrada.teclas.delete(e.code));
+addEventListener('blur', () => entrada.teclas.clear());
+document.addEventListener('visibilitychange', () => { const ac = motor?.ac; if (ac) document.hidden ? ac.suspend() : ac.resume(); });   // en segundo plano, silencio
+canvas.addEventListener('pointerdown', (e) => { if (!vuelo.piloto) return; entrada.arrastre = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => { if (!entrada.arrastre) return; const s = Math.min(innerWidth, innerHeight) * 0.25; entrada.x = THREE.MathUtils.clamp(-(e.clientX - entrada.arrastre.x) / s, -1, 1); entrada.y = THREE.MathUtils.clamp(-(e.clientY - entrada.arrastre.y) / s, -1, 1); });
+const soltar = () => { entrada.arrastre = null; entrada.x = entrada.y = 0; };
+canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
+
+/* ------------------------------------------------ tamaño y bucle */
+function resize() {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas); resize();
+new ResizeObserver(([e]) => $('#stage').style.setProperty('--alto-marca', Math.round(e.target.offsetHeight) + 'px')).observe($('.marca'));
+
+const tele = $('#tele');
+let teleT = 0, last = performance.now(), t = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  pasoVuelo(dt); nave.updateMatrixWorld(true);
+  pasoCamara(dt);
+  pasoGira(dt);
+  fen.update(dt);
+  sky.update(t, bgCamera);
+  if (motor) { const at = motor.ac.currentTime; motor.g.gain.setTargetAtTime(sonido ? 0.05 + vuelo.turbo * 0.04 : 0, at, 0.3); motor.f.frequency.setTargetAtTime(200 + vuelo.vel / U * 1.2 + vuelo.turbo * 500, at, 0.3); }
+  composer.render();
+  if ((teleT -= dt) <= 0) {
+    teleT = 0.25;
+    const a = gira.actual?.vivo ? gira.actual : null;
+    tele.innerHTML = `Velocidad <b>${fmtVel(vuelo.vel)}</b> · Escudos <b>${Math.round(fen.escudos.nivel * 100)} %</b><br>Cámara <b>${CAMS[camI].nombre}</b> · ${vuelo.piloto ? '<b>Pilotaje manual</b>' : 'Piloto automático'} · <b>${tuner?.fps ? Math.round(tuner.fps) : '--'}</b> fps`;
+    if (a && $('#fNombre').textContent !== a.nombre && a.estado?.fase !== 'cargando') $('#fNombre').textContent = a.nombre;
+  }
+}
+requestAnimationFrame(frame);
+
+/* ------------------------------------------------ intro */
+$('#nota').textContent = det.software ? 'Este navegador está dibujando sin aceleración gráfica: irá lento.' : (det.gpu ? 'Gráficos: ' + det.gpu : '');
+function despegar() {
+  $('#intro').classList.add('fuera'); $('#ui').classList.remove('espera');
+  if ($('#cSonido').checked) setSonido(true);
+  enIntro = false; gira.espera = 3;
+}
+$('#bGo').onclick = despegar; $('#bGo').disabled = false; $('#bGo').textContent = 'Despegar';
+if (!enIntro) { $('#intro').classList.add('fuera'); $('#ui').classList.remove('espera'); }
+/** Adelanta la simulación sin dibujar (para pruebas): demo.avanzar(12). */
+function avanzar(seg) { for (let k = 0; k < seg * 30; k++) { t += 1 / 30; pasoVuelo(1 / 30); nave.updateMatrixWorld(true); pasoCamara(1 / 30); pasoGira(1 / 30); fen.update(1 / 30); } }
+window.demo = { fen, lanzar, vuelo, camera, renderer, scene, composer, tuner, R, gira, avanzar, virarPara, setCam: (i) => { camI = i; } };
+</script>
+</body>
+</html>

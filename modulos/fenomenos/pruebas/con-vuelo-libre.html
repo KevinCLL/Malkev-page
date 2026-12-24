@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vuelo libre con clima</title>
+<style>html,body{height:100%;margin:0;overflow:hidden;background:#07050f}#wrap{position:fixed;inset:0}#c{position:absolute;inset:0;width:100%;height:100%;display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<script type="module">
+// Prueba de integración: el módulo vuelo-libre tal cual + fenómenos enganchados en modo automático (scene.onBeforeRender).
+import { init as initVuelo } from './vuelo-libre.js';
+import { init as initFen } from '../fenomenos.js';
+const q = new URLSearchParams(location.search);
+const vuelo = initVuelo(document.getElementById('c'), { sonido: false });
+const fen = initFen(vuelo.scene, vuelo.camera, {
+  nave: vuelo.ship, renderer: vuelo.renderer, escala: 1, auto: true, hud: document.getElementById('wrap'), modo: 'vuelo',
+  // el sol del vuelo libre está en (62000, 26000, 24000)
+  sol: () => ({ posicion: [62000, 26000, 24000], radio: 2600 }),
+  tiposExtra: ['_ejemplo'],
+});
+window.prueba = { vuelo, fen };
+q.get('start') === '1' ? vuelo.start() : vuelo.preview();
+if (q.get('tipo')) setTimeout(() => fen.spawn(q.get('tipo'), {}), 500);
+</script>
+</body>
+</html>

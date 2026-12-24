@@ -52,9 +52,11 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 <script type="module">
-import { init } from './vuelo-libre.js';
+// la misma página vale en la raíz del artefacto y dentro de modulos/vuelo-libre/
+const RAIZ = /\/modulos\/vuelo-libre\/[^/]*$/.test(location.pathname) ? './' : './modulos/vuelo-libre/';
 let vuelo;
 try {
+  const { init } = await import(RAIZ + 'vuelo-libre.js');
   vuelo = init(document.getElementById('c'), {
     onVisit: p => console.log('[vuelo] visitar museo', p.id),
   });
