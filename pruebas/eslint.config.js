@@ -64,17 +64,8 @@ export default defineConfig(
 
   // Código que corre en el navegador
   {
-    files: [
-      'packages/*/admin/**', 'packages/*/client/**', 'packages/*/demo/**',
-      'web/src/**',
-    ],
+    files: ['packages/*/admin/**', 'web/src/**'],
     languageOptions: { globals: globals.browser },
-  },
-
-  // sanitizeName() quita caracteres invisibles sueltos y su expresión regular los lista uno a uno a propósito
-  {
-    files: ['packages/multijugador/src/core.js'],
-    rules: { 'no-misleading-character-class': 'off' },
   },
 
   // Vue: <script setup lang="ts"> con el parser de TypeScript

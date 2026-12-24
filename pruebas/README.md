@@ -68,9 +68,9 @@ informe queda en `informe-lighthouse/`.
 
 ## Docker
 
-`npm run docker` construye las imágenes y levanta tres despliegues a la vez: la web con su PostgreSQL, la web con el
-catálogo y el multijugador. Usa nombres, puertos (del 4390 al 4393) y volúmenes propios, y al acabar borra solo los
-suyos, así que se puede lanzar en el servidor sin tocar lo que esté publicado.
+`npm run docker` construye las imágenes y levanta dos despliegues a la vez: la web con su PostgreSQL y la web con el
+catálogo. Usa nombres, puertos (del 4390 al 4392) y volúmenes propios, y al acabar borra solo los suyos, así que se
+puede lanzar en el servidor sin tocar lo que esté publicado.
 
 ## Si falla en un PR
 
