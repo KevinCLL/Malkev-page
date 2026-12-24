@@ -2,14 +2,15 @@
 //
 //   node carga/medir.mjs --nave <carpeta> --caso antes --caso despues=carga/parche [--veces 2] [--visitas 2] [--nivel ultra]
 //                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo | --punto] [--textos]
-//                        [--perfil 100]
+//                        [--perfil 100] [--lienzos]
 //
 // En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás. Con --mudo no se dibuja nada, solo se compila y se mandan datos; con
 // --punto se dibuja todo, pero recortado a un píxel: cada sombreador se estrena de verdad y casi no cuesta.
 //
 // Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual; varias se juntan con +, y manda la última). Cada vez empieza con el perfil del
 // navegador vacío; las visitas siguientes lo reutilizan. Con --perfil dice qué código hay detrás de cada tarea de la carga que pase de esos
-// milisegundos; grabarlo frena un poco, así que los tiempos se miran sin él. En Linux hay que abrir el navegador con la compilación en paralelo, que
+// milisegundos; grabarlo frena un poco, así que los tiempos se miran sin él. Con --lienzos cuenta
+// también lo que espera cada orden de los lienzos 2D y del almacén del navegador. En Linux hay que abrir el navegador con la compilación en paralelo, que
 // allí viene apagada: si no, la nave no pregunta por los sombreadores y no se parece a Windows.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,7 +27,7 @@ const lista = (v) => (v ?? '').split(',').filter(Boolean);
 const { values: op } = parseArgs({
   options: {
     nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '2' }, visitas: { type: 'string', default: '2' }, nivel: { type: 'string', default: 'ultra' },
-    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, perfil: { type: 'string' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, textos: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false },
+    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, perfil: { type: 'string' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, textos: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false }, lienzos: { type: 'boolean', default: false },
   },
 });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
@@ -52,6 +53,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
     p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 200)); });
     if (op.mudo) await p.addInitScript(() => { window.__mudo = true; });
     if (op.punto) await p.addInitScript(() => { window.__punto = true; });
+    if (op.lienzos) await p.addInitScript(() => { window.__lienzos = true; });
     const parar = op.perfil ? await grabar(p) : null;
     await p.addInitScript({ path: path.join(aqui, 'sonda.js') });
     await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);

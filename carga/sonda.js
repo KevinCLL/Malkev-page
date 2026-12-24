@@ -36,6 +36,22 @@
   // lo que se lee de un lienzo normal o se copia de él también puede esperar a la tarjeta
   const C = CanvasRenderingContext2D.prototype;
   for (const k of ['getImageData', 'putImageData', 'drawImage']) { const f = C[k]; C[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); return medir('2D ' + k, t, r); }; }
+  // «lienzos»: también cuánto espera cada orden de un lienzo 2D, los tipos de letra y lo que se guarda en el navegador. Son miles de llamadas
+  // y medirlas frena un poco, así que solo se hace con --lienzos.
+  if (window.__lienzos) {
+    const envolver = (O, k, nombre) => {
+      const d = O && Object.getOwnPropertyDescriptor(O, k); if (!d?.configurable) return;
+      if (typeof d.value === 'function') O[k] = function (...a) { const t = performance.now(), r = d.value.apply(this, a); return medir(nombre, t, r); };
+      else if (d.set) Object.defineProperty(O, k, { ...d, set(v) { const t = performance.now(); d.set.call(this, v); medir(`${nombre} =`, t); } });
+    };
+    const ya = ['constructor', 'getImageData', 'putImageData', 'drawImage', 'canvas'];
+    for (const O of [C, window.OffscreenCanvasRenderingContext2D?.prototype]) for (const k of O ? Object.getOwnPropertyNames(O) : []) if (O !== C || !ya.includes(k)) envolver(O, k, `2D ${k}`);
+    for (const k of ['width', 'height', 'toBlob', 'toDataURL']) envolver(HTMLCanvasElement.prototype, k, `lienzo ${k}`);
+    for (const k of ['getItem', 'setItem']) envolver(Storage.prototype, k, `almacén ${k}`);
+    for (const L of [HTMLCanvasElement, window.OffscreenCanvas]) { const g = L?.prototype.getContext; if (g) L.prototype.getContext = function (...a) { const t = performance.now(), c = g.apply(this, a); return medir(`lienzo getContext ${a[0]}`, t, c); }; }
+    const oir = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (que, ...a) { if (que !== 'storage') return oir.call(this, que, ...a); const t = performance.now(); oir.call(this, que, ...a); medir('oír storage', t); };
+  }
   // La nave se salta el paseo por las salas si la tarjeta gráfica va por software, y no guarda su nombre de una visita a otra. Aquí no hay
   // tarjeta, así que se le da el de una que no existe; la pregunta se hace igual, que también espera.
   const preguntar = P.getParameter;
