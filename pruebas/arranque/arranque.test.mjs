@@ -65,6 +65,10 @@ describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
     assert.ok(await total('/api/v1/items?limit=1') >= 3900, 'faltan cosas de la colección');
     const { collections } = await (await pedir('/api/v1/collections')).json();
     assert.ok(collections.find((c) => c.slug === 'kallax-1').item_count > 0, 'la Kallax está vacía');
+    // Y la nave enseña esa colección, no la que trae su build.
+    for (const datos of ['datos/filmoteca.js', 'modulos/libreria-3d/libreria-datos.js', 'modulos/kallax-3d/kallax-data.js', 'modulos/ordenador-abordo/datos-base.js']) {
+      assert.match(await (await pedir(`/modulos/nave-unificada/${datos}`)).text(), /^\/\/ Lo contesta la web/, datos);
+    }
   });
 
   it('el capitán entra con la cuenta que se le enseña, publica y se le encuentra', async () => {

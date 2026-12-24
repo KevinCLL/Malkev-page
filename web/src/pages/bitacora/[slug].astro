@@ -1,7 +1,8 @@
 ---
 import Nave from '../../layouts/Nave.astro';
 import Comentarios from '../../components/Comentarios.vue';
-import { hayCatalogo, leerEntrada, resolverUrlAntigua } from '../../lib/bitacora';
+import { leerEntrada, resolverUrlAntigua } from '../../lib/bitacora';
+import { hayCatalogo } from '../../lib/catalogo';
 
 const slug = Astro.params.slug!;
 const e = await leerEntrada(slug);

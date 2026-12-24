@@ -1,6 +1,7 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { cliente, foto, unico } from '../lib/capitan';
 import { vigilarConsola } from '../lib/consola';
-import { CAPITAN, FUENTE, HAY_CATALOGO } from '../lib/entorno';
+import { FUENTE, HAY_CATALOGO } from '../lib/entorno';
 
 /*
  * El panel del capitán por dentro: escribir, subir imágenes, programar, puntuar y ordenar una colección
@@ -251,22 +252,6 @@ test.describe('Panel del capitán, por dentro', () => {
 
 /* ------------------------------------------------------------------ ayudas */
 
-const unico = (texto: string) => `${texto} ${Math.random().toString(36).slice(2, 8)}`;
-
-/** Un PNG de verdad de un color, hecho en el navegador. */
-async function foto(page: Page, color: string): Promise<Buffer> {
-  const base64 = await page.evaluate((c) => {
-    const lienzo = document.createElement('canvas');
-    lienzo.width = 32;
-    lienzo.height = 24;
-    const ctx = lienzo.getContext('2d')!;
-    ctx.fillStyle = c;
-    ctx.fillRect(0, 0, 32, 24);
-    return lienzo.toDataURL('image/png').split(',')[1];
-  }, color);
-  return Buffer.from(base64, 'base64');
-}
-
 /** Pulsa un enlace del menú con cambios pendientes: pregunta y, si se dice que no, se queda. */
 async function noSaleSinPreguntar(page: Page, enlace: string): Promise<void> {
   const aqui = page.url();
@@ -278,51 +263,4 @@ async function noSaleSinPreguntar(page: Page, enlace: string): Promise<void> {
   await page.getByRole('navigation').getByRole('link', { name: enlace, exact: true }).click();
   expect(await aviso).toBe('Hay cambios sin guardar. ¿Salir igualmente?');
   expect(page.url()).toBe(aqui);
-}
-
-/** La API del panel con la misma sesión que el navegador. Apunta lo que crea y lo borra al final. */
-function cliente(request: APIRequestContext) {
-  const base = '/api/v1';
-  let csrf = '';
-  const titulos = new Set<string>();
-  const creadas: string[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- respuestas JSON de la API, sin tipos propios
-  async function pedir(method: string, ruta: string, data?: unknown): Promise<any> {
-    const res = await request.fetch(base + ruta, { method, data, headers: { 'X-CSRF-Token': csrf } });
-    expect(res.ok(), `${method} ${ruta}: HTTP ${res.status()}`).toBe(true);
-    return res.status() === 204 ? null : res.json();
-  }
-  const entradas = async (titulo: string) => {
-    const { posts } = await pedir('GET', `/admin/posts?limit=100&q=${encodeURIComponent(titulo)}`);
-    return posts.filter((p: { title: string }) => p.title === titulo);
-  };
-  return {
-    pedir,
-    entradas,
-    /** Título propio para una entrada que se va a escribir en el navegador: al acabar se borra. */
-    titulo(texto: string) {
-      const t = unico(texto);
-      titulos.add(t);
-      return t;
-    },
-    async entrar() {
-      const res = await request.post(`${base}/auth/login`, { data: { username: CAPITAN.usuario, password: CAPITAN.clave } });
-      expect(res.ok(), 'el capitán no puede entrar').toBe(true);
-      ({ csrf } = await res.json());
-    },
-    async crear(ruta: string, data: unknown) {
-      const nuevo = await pedir('POST', ruta, data);
-      creadas.push(`${ruta}/${nuevo.id}`);
-      return nuevo;
-    },
-    async subir(buffer: Buffer): Promise<string> {
-      const res = await request.post(`${base}/admin/media?name=portada.png`, { data: buffer, headers: { 'Content-Type': 'image/png', 'X-CSRF-Token': csrf } });
-      expect(res.ok()).toBe(true);
-      return (await res.json()).url;
-    },
-    async recoger() {
-      for (const t of titulos) creadas.push(...(await entradas(t)).map((p: { id: number }) => `/admin/posts/${p.id}`));
-      for (const ruta of creadas) await request.fetch(base + ruta, { method: 'DELETE', headers: { 'X-CSRF-Token': csrf } });
-    },
-  };
 }

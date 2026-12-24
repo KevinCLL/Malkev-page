@@ -22,6 +22,11 @@ conPila('La web con el catálogo (paso 3b de la guía)', p, (prueba) => {
     assert.equal(salud.estado, 'ok');
     assert.equal(salud.catalogo, 'ok');
   });
+  prueba('la nave lleva la colección de la consola, no la de su build', async () => {
+    for (const datos of ['datos/filmoteca.js', 'modulos/libreria-3d/libreria-datos.js', 'modulos/kallax-3d/kallax-data.js', 'modulos/ordenador-abordo/datos-base.js']) {
+      assert.match(await (await pedir(`${WEB}/modulos/nave-unificada/${datos}`)).text(), /^\/\/ Lo contesta la web/, datos);
+    }
+  });
   rutasDeLaWeb(prueba, WEB);
   prueba('el panel del capitán responde y su API pide la clave', async () => {
     assert.equal((await pedir(`${CATALOGO}/admin/`)).status, 200);

@@ -12,6 +12,9 @@ La primera vez descarga lo que necesita y tarda un par de minutos; después, uno
 
 Solo se ve desde tu ordenador, y no toca malkevnia.com. Lo que escribas, comentes o subas se queda en `probar/datos`.
 
+Lo que cambies en la consola se ve también a bordo: una entrada en la bitácora, una peli en el cine, un libro en la
+biblioteca o un juego en su hueco de la Kallax. Si tienes la nave abierta, recárgala.
+
 ## Si ya tienes el repo y no quieres mover tu rama
 
 ```bash

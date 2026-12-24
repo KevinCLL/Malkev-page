@@ -86,6 +86,20 @@ los textos de la biblia de lore (`/mnt/project-files/lore/`); a la nave se los p
 
 Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 304 si no han cambiado.
 
+Lo que se edita en la consola cambia también a bordo, sin construir otra nave. Con el catálogo detrás, la web contesta a
+los ficheros de datos de la nave con lo que hay en él; sin catálogo, o si no contesta, valen los de su build.
+
+| Fichero de `nave-unificada/` | Qué lleva | Quién lo contesta |
+| --- | --- | --- |
+| `modulos/bitacora/posts.json` | Las entradas de la bitácora 3D y del ordenador de a bordo | `src/lib/bitacora.ts` |
+| `datos/filmoteca.js` | Las películas del cine | `src/lib/coleccion.ts` |
+| `modulos/libreria-3d/libreria-datos.js` | Los libros y mangas de la biblioteca | `src/lib/coleccion.ts` |
+| `modulos/kallax-3d/kallax-data.js` | Las cajas de las dos Kallax, cada una en su hueco | `src/lib/coleccion.ts` |
+| `modulos/ordenador-abordo/datos-base.js` | Dónde está cada juego, para el ordenador | `src/lib/coleccion.ts` |
+
+Lo que ya traía la build conserva sus portadas, que van empaquetadas en ella; en el cine, un cartel subido desde la consola
+sustituye al suyo. Lo nuevo sale con la portada del catálogo en el cine, y con una dibujada en la biblioteca y las Kallax.
+
 > **Ojo con el tamaño del repo.** La nave son unos 38 MB, casi todo láminas de portadas, y cada
 > versión nueva de una lámina se queda en el historial de git. Sincroniza cuando haya algo que
 > enseñar, no en cada cambio, y fusiona este trabajo en `master` con **squash** para que solo quede
@@ -101,7 +115,7 @@ Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 30
 ## Base de datos
 
 La fuente de verdad será la **API del catálogo** (hilo de base de datos y panel, PR #4,
-`packages/catalogo`): define `CATALOGO_API_URL` y la bitácora sale de ahí. El esquema
+`packages/catalogo`): define `CATALOGO_API_URL` y de ahí salen la bitácora y la colección de la nave. El esquema
 propio de `db/migrations/` es provisional y se retirará cuando el catálogo entre en
 el `docker-compose.yml`.
 

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { postsDeLaNave } from '../../lib/bitacora';
+import { coleccionDeLaNave } from '../../lib/coleccion';
 import { DIR_MODULOS } from '../../lib/modulos';
 import { NAVE_UNIFICADA } from '../../lib/salas';
 
@@ -45,8 +46,17 @@ async function localizar(rel: string): Promise<{ fichero: string; etag: string }
   }
 }
 
-/** Las entradas que lee la bitácora 3D de la nave: en vez del fichero, lo que hay ahora en la base de datos. */
-const POSTS_DE_LA_NAVE = `${NAVE_UNIFICADA}/modulos/bitacora/posts.json`;
+/**
+ * Lo que la nave lee de la base de datos en vez de su fichero: las entradas de la bitácora, y la colección del cine,
+ * la biblioteca, las Kallax y el ordenador. Null si vale el fichero.
+ */
+async function deAhora(rel: string): Promise<string | null> {
+  if (!rel.startsWith(`${NAVE_UNIFICADA}/`)) return null;
+  const enLaNave = rel.slice(NAVE_UNIFICADA.length + 1);
+  if (enLaNave !== 'modulos/bitacora/posts.json') return coleccionDeLaNave(enLaNave);
+  const posts = await postsDeLaNave();
+  return posts && JSON.stringify(posts);
+}
 
 // Sirve los ficheros de `modulos/` (la nave unificada y los módulos sueltos) sin salirse de esa
 // carpeta. El navegador los guarda, pero pregunta cada vez (no-cache) y, si no han cambiado, recibe
@@ -56,15 +66,12 @@ export const GET: APIRoute = async ({ params, request }) => {
   const rel = normalize(params.ruta ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
   const tipo = TIPOS[extname(rel).toLowerCase()];
   if (!tipo || rel.startsWith('..')) return new Response('No encontrado', { status: 404 });
-  if (rel === POSTS_DE_LA_NAVE) {
-    const posts = await postsDeLaNave();
-    if (posts) {
-      const cuerpo = JSON.stringify(posts);
-      const etag = `W/"${createHash('sha256').update(cuerpo).digest('base64url').slice(0, 22)}"`;
-      const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'no-cache', ETag: etag };
-      const igual = request.headers.get('if-none-match') === etag;
-      return new Response(igual ? null : cuerpo, { status: igual ? 304 : 200, headers: cabeceras });
-    }
+  const cuerpo = await deAhora(rel);
+  if (cuerpo !== null) {
+    const etag = `W/"${createHash('sha256').update(cuerpo).digest('base64url').slice(0, 22)}"`;
+    const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'no-cache', ETag: etag };
+    const igual = request.headers.get('if-none-match') === etag;
+    return new Response(igual ? null : cuerpo, { status: igual ? 304 : 200, headers: cabeceras });
   }
   const f = await localizar(rel);
   if (!f) return new Response('No encontrado', { status: 404 });

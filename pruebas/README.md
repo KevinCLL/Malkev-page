@@ -6,7 +6,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | --- | --- | --- |
 | Lint y tipos | Fallos probables en todo el JavaScript, TypeScript y Vue del repo | `npm run lint` y `npm run tipos` |
 | Unitarias | Las pruebas de cada paquete de `packages/` | `npm test` en el paquete |
-| Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas y consola del capitán | `npm run e2e` |
+| Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas, consola del capitán y que lo que se edita en ella cambie en la nave | `npm run e2e` |
 | Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala | `npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
