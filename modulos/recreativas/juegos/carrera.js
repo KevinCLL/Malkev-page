@@ -174,9 +174,9 @@ function fbm(x, y, oct, per = 0) {
 
 /**
  * Pinta `fn(g, ppm, ax, ay)` en metros (origen en el punto de apoyo, y hacia abajo) a varios tamaños,
- * cada uno la mitad del anterior, para poder escalar sin dientes de sierra.
+ * cada uno la mitad del anterior, para poder escalar sin dientes de sierra. Cede el paso después de cada tamaño.
  */
-function hornear(wm, hm, ax, ay, ppm, niveles, fn) {
+function* hornear(wm, hm, ax, ay, ppm, niveles, fn) {
   const S = { n: [], w: [], h: [], ax, ay, ppm };
   for (let k = 0, p = ppm; k < niveles; k++, p /= 2) {
     const c = lienzo(wm * p, hm * p), g = c.getContext('2d');
@@ -184,9 +184,12 @@ function hornear(wm, hm, ax, ay, ppm, niveles, fn) {
     g.lineJoin = 'round';
     fn(g, p, ax, ay);
     S.n.push(c); S.w.push(c.width / p); S.h.push(c.height / p);
+    yield;
   }
   return S;
 }
+/** Varios `hornear` seguidos: devuelve la lista de resultados. */
+function* todos(lista) { const r = []; for (const it of lista) r.push(yield* it); return r; }
 
 /** Texto con la fuente de la recreativa dentro de un sprite en metros. */
 function rotulo(g, p, ax, ay, s, x, y, tam, color, brillo = 0) {
@@ -569,13 +572,14 @@ function nube(nx, ny, k, c, T, fuerza) {
   c[2] = (c[2] + (a[2] + (b[2] - a[2]) * e) * d) * o;
 }
 
-function hornearCielo(it, E) {
+function* hornearCielo(it, E) {
   const T = TEMAS[it];
   T._n1 = rgbDe(T.neb[0]); T._n2 = rgbDe(T.neb[1]);
   const c = lienzo(CW * E, CH * E), g = c.getContext('2d');
   const w = CW / 2, h = CH / 2, lo = lienzo(w, h), gl = lo.getContext('2d'), im = gl.createImageData(w, h), d = im.data;
   const S = T.cielo.map(rgbDe), br = rgbDe(T.bruma), po = rgbDe(T.polvo[1]), col = [0, 0, 0], pinta = PINTAR_CIELO[it];
-  for (let y = 0, q = 0; y < h; y++) {
+  const fila = y => {
+    let q = y * w * 4;
     const yy = y * 2 + 1, k = yy / HZ;
     let base;
     if (k <= 1) base = k < 0.45 ? mez(S[0], S[1], k / 0.45) : k < 0.8 ? mez(S[1], S[2], (k - 0.45) / 0.35) : mez(S[2], S[3], Math.pow((k - 0.8) / 0.2, 1.5));
@@ -586,7 +590,8 @@ function hornearCielo(it, E) {
       const gr = (hash(x * 0.731 + y * 3.17) - 0.5) * 5;      // grano fino: evita las bandas del degradado
       d[q] = col[0] + gr; d[q + 1] = col[1] + gr; d[q + 2] = col[2] + gr; d[q + 3] = 255;
     }
-  }
+  };
+  for (let y = 0; y < h; y++) { fila(y); yield; }
   gl.putImageData(im, 0, 0);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(lo, 0, 0, c.width, c.height);
@@ -620,6 +625,7 @@ function hornearCielo(it, E) {
   }
   // líneas del plano del anillo más allá de lo que se genera
   for (let k = 0; k < 9; k++) { g.fillStyle = css(mez(br, [255, 255, 255], 0.25), 0.28 - k * 0.025); g.fillRect(0, HZ + 1 + k * k * 0.55 + k, CW, 0.5); }
+  yield;
   // bruma del horizonte (se pinta por encima de Opalia) con siluetas lejanas
   const b = lienzo(CW * E, 46 * E), gb = b.getContext('2d');
   gb.setTransform(E, 0, 0, E, 0, 0);
@@ -643,14 +649,14 @@ function hornearCielo(it, E) {
 const TW = 512, TH = 128, MT = TW - 1;
 
 /** Textura del planeta: bandas de ópalo (rosa, crema, menta, cian) retorcidas por remolinos. */
-function hornearOpalia() {
+function* hornearOpalia() {
   const R = new Uint8Array(TW * TH), G = new Uint8Array(TW * TH), B = new Uint8Array(TW * TH);
   const rampa = [[0, '#4f3aa0'], [0.18, '#8a74e0'], [0.34, '#f08ad0'], [0.48, '#ffe4f0'], [0.6, '#ffc9a4'], [0.72, '#f7f0ff'], [0.84, '#9fe9ee'], [1, '#6a7ee0']].map(([p, h]) => [p, rgbDe(h)]);
   const color = n => {
     for (let i = 1; i < rampa.length; i++) if (n <= rampa[i][0]) return mez(rampa[i - 1][1], rampa[i][1], (n - rampa[i - 1][0]) / (rampa[i][0] - rampa[i - 1][0]));
     return rampa[rampa.length - 1][1];
   };
-  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+  const fila = y => { for (let x = 0; x < TW; x++) {
     const w1 = fbm(x / 64, y / 15, 3, 8) - 0.5, w2 = fbm(x / 32 + 40, y / 7 + 9, 4, 16) - 0.5;
     const v = y / TH * 9 + w1 * 1.1 + w2 * 0.6;
     let n = 0.62 * ruido(v * 1.3 + 0.4, 3.5) + 0.38 * ruido(v * 3.7, 7.5);
@@ -661,7 +667,8 @@ function hornearOpalia() {
     if (e < 1.25) c = mez(c, e < 0.35 ? [120, 214, 255] : mez([255, 246, 252], [255, 150, 214], 0.5 + 0.5 * Math.sin(e * 13)), suave(1.25, 0.85, e));
     const i = y * TW + x;
     R[i] = c[0]; G[i] = c[1]; B[i] = c[2];
-  }
+  } };
+  for (let y = 0; y < TH; y++) { fila(y); yield; }
   return { R, G, B };
 }
 
@@ -679,17 +686,18 @@ function pintarAros(g, D, R, delante) {
   g.restore();
 }
 
-/** Hueco para un planeta: discos y tablas se rehacen al cambiar de tema con montarOpalia(). */
+/** Hueco para un planeta: discos y tablas se rehacen al cambiar de tema con montarOpalia(), que cede el paso a menudo. `tex` y `cielo` son perezosos. */
 function crearOpalia(E) { return { E, D: null, N: 0, rot: 0, fila: 0, comp: null }; }
 
-function montarOpalia(P, D, tex, cielo) {
+function* montarOpalia(P, D, textura, fondo = null) {
+  const tex = yield* textura.aRatos(), cielo = fondo ? yield* fondo.aRatos() : null;
   const { E } = P, R = D.R, RR = R * E, N = Math.ceil(2 * RR) + 4, c = N / 2, tot = N * N;
   P.D = D; P.N = N; P.tex = tex; P.fila = 0;
   P.disco = lienzo(N, N); P.gd = P.disco.getContext('2d'); P.im = P.gd.createImageData(N, N);
   P.idx = new Int32Array(tot); P.mul = new Uint16Array(tot * 3); P.sum = new Uint8Array(tot * 3); P.al = new Uint8Array(tot);
   const ct = Math.cos(D.giro), st = Math.sin(D.giro), sb = D.q, cb = Math.sqrt(1 - sb * sb);
   const ll = Math.hypot(...D.luz), lx = D.luz[0] / ll, ly = D.luz[1] / ll, lz = D.luz[2] / ll;
-  for (let j = 0, p = 0; j < N; j++) for (let i = 0; i < N; i++, p++) {
+  const fila = j => { for (let i = 0, p = j * N; i < N; i++, p++) {
     let dx = (i + 0.5 - c) / RR, dy = -(j + 0.5 - c) / RR;
     const r = Math.sqrt(dx * dx + dy * dy), a = Math.min(1, (1 - r) * RR + 0.5);
     if (a <= 0) continue;
@@ -701,7 +709,8 @@ function montarOpalia(P, D, tex, cielo) {
     P.idx[p] = fil * TW + col; P.al[p] = Math.round(a * 255);
     const nl = dx * lx + dy * ly + z * lz, dif = suave(-0.14, 0.85, nl) * (0.6 + 0.4 * z), fr = Math.pow(1 - z, 3) * Math.min(1, Math.max(0, nl * 0.9 + 0.5));
     for (let q = 0; q < 3; q++) { P.mul[p * 3 + q] = 256 * (D.amb[q] + D.col[q] * dif); P.sum[p * 3 + q] = Math.min(255, 235 * D.rim[q] * fr); }
-  }
+  } };
+  for (let j = 0; j < N; j++) { fila(j); if (j % 4 === 3) yield; }
   // caja del conjunto con aros, recortada a lo que puede llegar a verse
   const giroAbs = Math.abs(Math.sin(D.giro)), mx = Math.min(R * D.r1 + 4, 214), top = Math.max(R + 4, R * D.r1 * giroAbs + 6), bot = Math.max(8, -D.y + 26);
   P.ox = mx; P.oy = top; P.w = mx * 2; P.h = top + bot;
@@ -721,10 +730,12 @@ function montarOpalia(P, D, tex, cielo) {
     if (!D.sol) { g.fillStyle = gr; g.fillRect(s > 0 ? 0 : -R * 2, -R * 0.7, R * 2, R * 0.7); }
     g.restore();
   });
+  yield;
   P.delante = capa(g => pintarAros(g, D, R, true));
+  yield;
   P.px = Math.round((mx - c / E) * E); P.py = Math.round((top - c / E) * E);
   P.altoDisco = Math.min(N, Math.ceil((bot + c / E) * E));
-  filasOpalia(P, 0, P.altoDisco);
+  for (let j = 0; j < P.altoDisco; j += 32) { filasOpalia(P, j, Math.min(P.altoDisco, j + 32)); yield; }
   if (cielo) {
     // partida: cielo, planeta y bruma en un solo lienzo opaco, que se copia de una vez en cada fotograma
     P.cielo = cielo;
@@ -781,7 +792,24 @@ function girarOpalia(P) {
 /* ============================================================ recursos compartidos (una vez por escala) */
 
 const ALMACEN = new Map();
-const perezoso = fn => { let v = null; return () => v || (v = fn()); };
+/**
+ * Algo que se calcula la primera vez que hace falta. Si `fn` es un generador también se puede adelantar a trozos:
+ * `paso()` hace uno (true al acabar) y `yield* aRatos()` los hace todos cediendo el paso.
+ */
+function perezoso(fn) {
+  let v = null, it = null;
+  const f = () => { while (!f.paso()); return v; };
+  f.paso = () => {
+    if (v) return true;
+    it ||= fn();
+    if (typeof it.next !== 'function') v = it;
+    else { const p = it.next(); if (p.done) v = p.value; }
+    if (v) it = null;
+    return !!v;
+  };
+  f.aRatos = function* () { while (!f.paso()) yield; return v; };
+  return f;
+}
 
 function recursos(E) {
   let A = ALMACEN.get(E);
@@ -789,31 +817,37 @@ function recursos(E) {
   A = {};
   A.opalia = perezoso(hornearOpalia);
   A.cielo = TEMAS.map((T, i) => perezoso(() => hornearCielo(i, E)));
-  A.pilon = TEMAS.map(T => perezoso(() => [hornearPilon(T, E, 1), hornearPilon(T, E, -1)]));
-  A.cristal = TEMAS.map(T => perezoso(() => [0, 1, 2].map(v => hornearCristales(T, E, v))));
+  A.pilon = TEMAS.map(T => perezoso(() => todos([hornearPilon(T, E, 1), hornearPilon(T, E, -1)])));
+  A.cristal = TEMAS.map(T => perezoso(() => todos([0, 1, 2].map(v => hornearCristales(T, E, v)))));
   A.nave = perezoso(() => {
     const F = modeloNave();
-    return [-3, -2, -1, 0, 1, 2, 3].map(k => hornear(4.8, 3.6, 2.4, 3.1, FOCAL / Z_NAVE * E, 1, (g, p) => pintarModelo(g, F, { ppm: p, ala: k * 0.12, gui: k * 0.055, cab: 0.36, dist: 11, yc: 0.75, filo: 'rgba(138,255,193,0.5)', grosor: 3 })));
+    return todos([-3, -2, -1, 0, 1, 2, 3].map(k => hornear(4.8, 3.6, 2.4, 3.1, FOCAL / Z_NAVE * E, 1, (g, p) => pintarModelo(g, F, { ppm: p, ala: k * 0.12, gui: k * 0.055, cab: 0.36, dist: 11, yc: 0.75, filo: 'rgba(138,255,193,0.5)', grosor: 3 }))));
   });
   const filos = ['rgba(181,155,255,0.75)', 'rgba(127,214,255,0.7)', 'rgba(220,208,255,0.7)', 'rgba(138,255,193,0.7)', 'rgba(127,214,255,0.8)', 'rgba(255,138,224,0.8)', 'rgba(255,194,122,0.8)', 'rgba(255,138,224,0.8)', 'rgba(127,214,255,0.8)'];
   A.coche = TIPOS.map((t, i) => perezoso(() => {
     const F = i < 4 ? modeloCarguero(i) : i < 6 ? modeloFurgon(i - 4) : modeloRival(i - 6), alto = i < 4 ? 5.6 : i < 6 ? 3.6 : 2.8;
     const ancho = i < 4 ? 8.4 : 6.4;
-    return [-2, -1, 0, 1, 2].map(k => hornear(ancho, alto, ancho / 2, alto - 0.5, 17 * E, 5, (g, p) => {
+    return todos([-2, -1, 0, 1, 2].map(k => hornear(ancho, alto, ancho / 2, alto - 0.5, 17 * E, 5, (g, p) => {
       g.fillStyle = 'rgba(181,155,255,0.16)'; g.beginPath(); g.ellipse(0, 0, t.hw * RW * 1.25, 0.34, 0, 0, TAU); g.fill();
       pintarModelo(g, F, { ppm: p, gui: k * 0.15, filo: filos[i], grosor: 2.4 });
-    }));
+    })));
   }));
-  A.roca = perezoso(() => [1, 2, 3, 4].map(s => { const F = modeloRoca(s); return hornear(2.8, 2.4, 1.4, 2.2, 26 * E, 4, (g, p) => pintarModelo(g, F, { ppm: p, dist: 14, filo: 'rgba(181,155,255,0.55)', grosor: 2 })); }));
+  A.roca = perezoso(() => todos([1, 2, 3, 4].map(s => { const F = modeloRoca(s); return hornear(2.8, 2.4, 1.4, 2.2, 26 * E, 4, (g, p) => pintarModelo(g, F, { ppm: p, dist: 14, filo: 'rgba(181,155,255,0.55)', grosor: 2 })); })));
   A.cartel = CARTELES.map(([t, c]) => perezoso(() => hornearCartel(t, c, E)));
-  A.flecha = perezoso(() => [hornearFlecha(-1, E), hornearFlecha(1, E)]);
+  A.flecha = perezoso(() => todos([hornearFlecha(-1, E), hornearFlecha(1, E)]));
   A.puerta = perezoso(() => hornearPuerta(E));
   A.aro = perezoso(() => hornearAro(E));
   A.celula = perezoso(() => hornearCelula(E));
-  // se van preparando de uno en uno mientras se ve el título, para que nada dé tirones después
-  A.cola = [A.nave, A.pilon[0], A.puerta, A.roca, ...A.coche, A.flecha, A.celula, ...A.cartel, A.cristal[0], A.aro];
+  // se van preparando poco a poco mientras se ve el título, para que nada dé tirones después
+  A.cola = [A.opalia, A.cielo[0], A.nave, A.pilon[0], A.puerta, A.roca, ...A.coche, A.flecha, A.celula, ...A.cartel, A.cristal[0], A.aro];
   for (let i = 1; i < TEMAS.length; i++) A.cola.push(A.cielo[i], A.pilon[i], A.cristal[i]);
-  A.preparar = () => { const f = A.cola.shift(); if (f) f(); };
+  /** Adelanta lo que falta durante unos ms (al menos un trozo) y devuelve true si ya no falta nada. */
+  A.preparar = (ms = 1.5) => {
+    if (!A.cola.length) return true;
+    const fin = performance.now() + ms;
+    do { if (A.cola[0].paso()) A.cola.shift(); } while (A.cola.length && performance.now() < fin);
+    return !A.cola.length;
+  };
   // colores de la pista por tema y nivel de bruma
   A.color = [];
   for (const T of TEMAS) for (let f = 0; f < NF; f++) {
@@ -857,7 +891,8 @@ export default {
   instrucciones: ['◀ ▶ gira · A acelera · B frena', 'Las flechas cian dan impulso', 'Llega a cada control con energía'],
   records: [52000, 40000, 30000, 21000, 12000],
 
-  crear(api) {
+  // Cielos, planeta y naves se calculan píxel a píxel la primera vez: cada `yield` es un sitio donde se puede parar
+  *crear(api) {
     const { ancho, alto, azar, limitar, mezclar } = api;
     const C = api.PALETA, son = api.sonido;
     const E = Math.max(1, Math.round((api.pantalla && api.pantalla.escala) || 2));
@@ -1112,13 +1147,26 @@ export default {
     /* ================================================== cielo */
 
     const opalias = [crearOpalia(E), crearOpalia(E)];
-    let opActiva = 0, temaA = -1, temaB = -1, kTema = 1;
+    let opActiva = 0, temaA = -1, temaB = -1, kTema = 1, obra = null;
+
+    /**
+     * Monta el cielo del tema `i` en el hueco que no se ve. Con plazo, solo adelanta trabajo: así, al llegar a un control,
+     * el siguiente ya está hecho y la partida no da un tirón. Devuelve true cuando está listo.
+     */
+    function montarCielo(i, ms = Infinity) {
+      if (obra?.i !== i) obra = { i, pasos: montarOpalia(opalias[opActiva ^ 1], TEMAS[i].planeta, A.opalia, A.cielo[i]), hecha: false };
+      const fin = performance.now() + ms;
+      while (!obra.hecha) { obra.hecha = obra.pasos.next().done; if (performance.now() >= fin) break; }
+      return obra.hecha;
+    }
+    /** El cielo que hará falta después, a ratos: primero los sprites y luego el planeta. Solo si el otro hueco no se está viendo. */
+    function preverCielo(i, ms = 1.5) { if (A.preparar(ms) && kTema >= 1 && i !== temaB) montarCielo(i, ms); }
 
     function ponerTema(i, deGolpe) {
-      if (i === temaB && !deGolpe) return;
+      if (i === temaB) { if (deGolpe) kTema = 1; return; }
+      montarCielo(i);
       temaA = temaB; temaB = i; kTema = deGolpe || temaA < 0 ? 1 : 0;
-      opActiva ^= 1;
-      montarOpalia(opalias[opActiva], TEMAS[i].planeta, A.opalia(), A.cielo[i]());
+      opActiva ^= 1; obra = null;
     }
 
     /** Copia el cielo ya compuesto, solo hasta la fila `hasta` (más abajo lo tapa el polvo). */
@@ -1781,6 +1829,8 @@ export default {
     }
     const opTitulo = crearOpalia(E);
     const D_TITULO = { ...TEMAS[0].planeta, x: 58, y: -30, R: 72, giro: -0.34, r1: 2.15 };
+    const pasosTitulo = montarOpalia(opTitulo, D_TITULO, A.opalia);
+    let tituloListo = false;
     const lVelo = lienzo(ancho * E / 4, alto * E / 4);
     {
       const g = lVelo.getContext('2d'), w = lVelo.width, hh = lVelo.height, gr = g.createLinearGradient(0, 0, 0, hh);
@@ -1790,8 +1840,8 @@ export default {
     function nada() {}
 
     function fondo(g, t) {
-      A.preparar();
-      if (!opTitulo.D) montarOpalia(opTitulo, D_TITULO, A.opalia());
+      while (!tituloListo) tituloListo = pasosTitulo.next().done;
+      preverCielo(temaDe(proximoSector()));
       girarOpalia(opTitulo);
       const zc = (t * 62) % (NSEG * SEG), sube = 16 * Math.cos(Math.min(Math.PI, t * 0.2)) + 5 * Math.sin(t * 0.13);
       const altura = zz => { const q = zz / SEG, i = Math.floor(q), a = pistaF.y[i & MASK]; return a + (pistaF.y[(i + 1) & MASK] - a) * (q - i); };
@@ -1813,10 +1863,18 @@ export default {
 
     /* ================================================== contrato con la recreativa */
 
+    /** Dónde empieza lo siguiente: el jugador, siempre en el primer sector; la demostración los va enseñando. */
+    const proximoSector = (demo = !api.sentado) => (demo ? [1, 3, 2, 5, 4, 6][demos % 6] : 1);
+
+    // si la máquina se está creando a ratos, se deja hecho todo lo que se ve; con prisa, cada cosa se calcula al pedirla
+    while (!(yield) && !A.preparar(0));
+    while (!(yield) && !tituloListo) tituloListo = pasosTitulo.next().done;
+    while (!(yield) && !montarCielo(temaDe(proximoSector()), 0));
+
     return {
       iniciar() {
-        sector = 1;
-        if (api.demo) { sector = [1, 3, 2, 5, 4, 6][demos % 6]; demos++; }
+        sector = proximoSector(api.demo);
+        if (api.demo) demos++;
         reiniciarPista(sector);
         z = 40; x = 0; giro = 0; empuje = 0; h = vh = vyAnt = 0;
         v = api.demo ? 92 : 46;
@@ -1838,7 +1896,7 @@ export default {
       },
 
       actualizar(dt) {
-        A.preparar();
+        preverCielo(temaDe(sector + 1));
         tFase += dt; cartel.t += dt; tRacha += dt;
         if (tGolpe > 0) tGolpe -= dt;
         if (cartel.t >= cartel.dur && cartel2.dur) { rotular(cartel, cartel2.a, cartel2.b, cartel2.c, cartel2.col, cartel2.dur); cartel.t = 0; cartel2.dur = 0; }

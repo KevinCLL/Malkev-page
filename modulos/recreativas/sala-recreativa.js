@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { crearMaquina, leerRecords, fichaDe, rgba, teclaABoton } from './nucleo.js';
-import { lienzo, texturaDe, fijar, fundir, colorear, tubo } from './piezas.js';
+import { lienzo, texturaDe, fijar, fundir, colorear, colorSeguro, tubo } from './piezas.js';
 import { crearDecorado } from './decorado.js';
 
 const FUENTE_TITULO = '"Orbitron", "Exo 2", system-ui, sans-serif';
@@ -297,7 +297,8 @@ uniform vec2 curva;
 varying vec2 vUv;
 vec2 barril(vec2 uv) { uv = uv * 2.0 - 1.0; vec2 o = abs(uv.yx) / curva; uv = uv + uv * o * o; return uv * 0.5 + 0.5; }
 void main() {
-  vec2 uv = barril(vUv);
+  vec2 p = clamp(vUv, 0.0, 1.0);   // en el borde, el multimuestreo lee la coordenada un poco fuera del cristal
+  vec2 uv = barril(p);
   vec2 dentro = step(vec2(0.0), uv) * step(uv, vec2(1.0));
   float m = dentro.x * dentro.y;
   vec3 c = vec3(texture2D(mapa, uv + vec2(0.0007, 0.0)).r, texture2D(mapa, uv).g, texture2D(mapa, uv - vec2(0.0007, 0.0)).b);
@@ -310,7 +311,7 @@ void main() {
   vec2 e = abs(d) * 2.0;
   float borde = 1.0 - smoothstep(0.95, 1.0, max(e.x, e.y));
   c *= barrido * vin * borde * brillo * encendido * (0.985 + 0.015 * sin(tiempo * 80.0));
-  c += vec3(0.035, 0.03, 0.05) * reflejo * smoothstep(0.6, 0.0, length(vUv - vec2(0.22, 0.82)));
+  c += vec3(0.035, 0.03, 0.05) * reflejo * (1.0 - smoothstep(0.0, 0.6, length(p - vec2(0.22, 0.82))));
   gl_FragColor = vec4(c * m, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -514,6 +515,7 @@ function crearMueble(info, maquina, mats, azar) {
  *  luces       añade luces propias (por defecto = casco)
  *  calidad     'alta' | 'media' | 'baja' (ritmo de refresco de las pantallas en reposo)
  *  sonido      true: las máquinas suenan cuando juegas
+ *  aplazar     true: los juegos se crean a ratos, cuando la página no tiene otra cosa que hacer (sala.preparada avisa al acabar)
  *  alUsar(maquina)  lo que hace la interacción «Jugar a …» (por defecto, nada: el anfitrión decide)
  *  alAviso(texto, { icono, titulo })  mensajes de la máquina de refrescos y de la pinza
  *  onEstado(maquina, estado, anterior)
@@ -521,7 +523,7 @@ function crearMueble(info, maquina, mats, azar) {
 export function crearSala(opciones = {}) {
   const {
     juegos = [], giro = 0, ancho = 9, fondo = 7.5, alto = 3, casco = true, luces = casco,
-    sonido = true, alUsar = null, onEstado = null,
+    sonido = true, alUsar = null, onEstado = null, aplazar = false,
   } = opciones;
   let calidad = opciones.calidad || 'alta';
   const origen = new THREE.Vector3(opciones.origen?.x || 0, 0, opciones.origen?.z || 0);
@@ -543,8 +545,8 @@ export function crearSala(opciones = {}) {
     bisel: new THREE.MeshStandardMaterial({ color: 0x08060f, roughness: 0.62, metalness: 0.05 }),
     negro: new THREE.MeshBasicMaterial({ color: 0x000000 }),
     // el color va en los vértices: todos los neones de la sala son una sola malla, y los reflejos del suelo, otra
-    neones: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-    charcos: new THREE.MeshBasicMaterial({ map: radial, vertexColors: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    neones: colorSeguro(new THREE.MeshBasicMaterial({ name: 'recreativas:neones', vertexColors: true, toneMapped: false })),
+    charcos: colorSeguro(new THREE.MeshBasicMaterial({ name: 'recreativas:charcos', map: radial, vertexColors: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })),
   };
   disponer.push(radial, ...Object.values(mats));
 
@@ -650,7 +652,11 @@ export function crearSala(opciones = {}) {
     const mat = new THREE.MeshBasicMaterial({ map: texNeon, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const geo = new THREE.PlaneGeometry(3.6, 1.05);
     disponer.push(texNeon, mat, geo);
-    const neon = new THREE.Mesh(geo, mat); neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);
+    const neon = new THREE.Mesh(geo, mat); neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2;
+    // el cartel suma su luz a lo que tenga detrás: con este panel oscuro no se le transparentan las luces ni las rejillas de la pared
+    const tabla = new THREE.Mesh(new THREE.BoxGeometry(0.024, 1.1, 3.72), new THREE.MeshStandardMaterial({ color: 0x140a26, roughness: 0.55, metalness: 0.3 }));
+    tabla.position.set(-W + 0.013, 2.43, -0.3); disponer.push(tabla.geometry, tabla.material);
+    grupo.add(fijar(tabla), neon);
   }
 
   /* ----- Salón de la fama (pared derecha, sobre las máquinas) */
@@ -728,7 +734,7 @@ export function crearSala(opciones = {}) {
     const ry = izquierda ? Math.PI / 2 : -Math.PI / 2;
     const canvas = lienzo(2, 2);
     const ctl = crearMaquina(def, canvas, {
-      escala: 2, crt: false, sonido, semilla: 1000 + i * 77,
+      escala: 2, crt: false, sonido, semilla: 1000 + i * 77, aplazar,
       onEstado: (estado, anterior) => { try { onEstado?.(m, estado, anterior); } catch (e) { console.error(e); } },
     });
     const mueble = crearMueble(ctl.info, ctl, mats, azar);
@@ -907,6 +913,9 @@ export function crearSala(opciones = {}) {
     }
     if (typeof document !== 'undefined' && document.hidden) ritmo = 0;
     if (ritmo) decorado.actualizar(dt);
+    // de las pantallas en reposo se pinta como mucho una por fotograma, la que más tiempo lleve esperando: si coinciden varias, se nota
+    const espera = ESPERA[calidad] || ESPERA.alta;
+    let turno = null;
     for (const m of maquinas) {
       const u = m.matPantalla.uniforms, k = m === activa ? 0.15 : 1;
       u.tiempo.value = t;
@@ -920,22 +929,50 @@ export function crearSala(opciones = {}) {
       if (m.palancaX || m.palancaY || m.pulsados.size) animarMandos(m, dt);
       if (!ritmo || (camara && !frustum.containsPoint(m.centro))) continue;
       m.acumulado += dt * ritmo;
-      const espera = ESPERA[calidad] || ESPERA.alta;
-      if (m.acumulado >= espera) {
-        let pasos = Math.min(3, Math.round(m.acumulado / ritmo / 0.05) || 1);
-        while (pasos-- > 0) m.juego.update(0.05);
-        m.acumulado = 0;
-        m.textura.needsUpdate = true;
-      }
+      if (m.acumulado >= espera && (!turno || m.acumulado > turno.acumulado)) turno = m;
+    }
+    if (turno) {
+      const pasos = Math.min(4, Math.round(turno.acumulado / ritmo / 0.05) || 1);
+      for (let i = 1; i <= pasos; i++) turno.juego.update(0.05, i === pasos);   // los pasos atrasados no se pintan
+      turno.acumulado = 0;
+      turno.textura.needsUpdate = true;
     }
     for (const l of locales) { l.planeta.rotation.y += dt * 0.02; }
   }
 
-  // repintar textos cuando lleguen las fuentes
-  if (document.fonts?.ready) document.fonts.ready.then(() => { for (const m of maquinas) m.redibujar(); decorado.redibujar(); rotuloPuerta?.(); pintarNeon(lienzoNeon); texNeon.needsUpdate = true; refrescarSalon(); }).catch(() => {});
+  /* ----- lo que se hace a ratos: crear los juegos (si se aplazan) y repintar los rótulos si sus letras llegaron después.
+           Cada tarea recibe los milisegundos que tiene y devuelve true al acabar; nunca se juntan dos en el mismo rato. */
+  const tareas = [];
+  let encargo = 0, cerrada = false, avisar = null;
+  const preparada = new Promise(r => { avisar = r; });
+  const enRato = typeof requestIdleCallback === 'function' ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 20);
+  const olvidar = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout;
+  function faena(plazo) {
+    encargo = 0;
+    if (cerrada) return;
+    const ms = plazo?.didTimeout || !plazo?.timeRemaining ? 4 : Math.min(8, plazo.timeRemaining());
+    if (tareas.length && ms >= 2) { try { if (tareas[0](ms) !== false) tareas.shift(); } catch (e) { console.error(e); tareas.shift(); } }
+    if (tareas.length) encargo = enRato(faena); else avisar();
+  }
+  const encargar = (...t) => { tareas.push(...t); if (!encargo && !cerrada) encargo = enRato(faena); };
+
+  // los rótulos llevan Orbitron y VT323: se pintan ya, y otra vez cuando lleguen si aún no estaban
+  // (los juegos aplazados también las esperan, porque algunos hornean textos en sus imágenes)
+  const llegada = familia => [...(document.fonts || [])].some(f => f.status === 'loaded' && f.family.replace(/["']/g, '') === familia);
+  const LETRAS = [['Orbitron', '700 40px Orbitron'], ['VT323', '16px VT323']].filter(([familia]) => !llegada(familia));
+  const pedidas = Promise.all(LETRAS.map(([, f]) => (document.fonts ? document.fonts.load(f).then(l => l.length > 0, () => false) : false))).then(l => l.includes(true));
+  let tardando = 0;
+  Promise.race([pedidas, new Promise(r => { tardando = setTimeout(r, 2500, true); })]).then(tarde => {
+    clearTimeout(tardando);
+    if (cerrada) return;
+    if (aplazar) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; }));
+    if (tarde) encargar(...maquinas.map(m => m.redibujar), decorado.redibujar, () => { rotuloPuerta?.(); pintarNeon(lienzoNeon); texNeon.needsUpdate = true; }, refrescarSalon);
+    if (!tareas.length) avisar();
+  });
 
   function dispose() {
     soltar();
+    cerrada = true; olvidar(encargo); tareas.length = 0; avisar();
     window.removeEventListener('recreativas:record', alRecord);
     window.removeEventListener('blur', pausar);
     document.removeEventListener('visibilitychange', alOcultar);
@@ -948,6 +985,8 @@ export function crearSala(opciones = {}) {
   return {
     grupo, maquinas, colisiones, interacciones, extras,
     get activa() { return activa; },
+    /** Promesa que se cumple cuando no queda nada a medias: juegos creados y rótulos con sus letras. */
+    preparada,
     get peluches() { return decorado.peluches; },
     jugar, soltar, pausar, input, vista, cercana, extraCercano, enRayo, actualizar, dispose,
     setCalidad(c) { calidad = c; },

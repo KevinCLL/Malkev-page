@@ -236,8 +236,8 @@ const TONOS = {
 };
 const BANDAS = [[-90, 'crema'], [-30, 'rosa'], [-17, 'lila'], [-10, 'teal'], [-6, 'marfil'], [7, 'verdeagua'], [11, 'violeta'], [22, 'crema'], [29, 'rosa'], [35, 'lila'], [41, 'teal'], [46, 'rosado'], [53, 'violeta'], [60, 'malva'], [67, 'polar']];
 
-/** Rellena `d` (RGBA) con nebulosa, estrellas, anillos y el limbo de Izaro. w × h en px físicos. */
-function hornearCielo(d, w, h, E) {
+/** Rellena `d` (RGBA) con nebulosa, estrellas, anillos y el limbo de Izaro. w × h en px físicos. Son muchas cuentas: cede el paso en cada fila. */
+function* hornearCielo(d, w, h, E) {
   // nebulosa en una malla gruesa, luego interpolada
   const P = 6, gw = Math.ceil(w / E / P) + 2, gh = Math.ceil(h / E / P) + 2;
   const nr = new Float32Array(gw * gh), ng = new Float32Array(gw * gh), nb = new Float32Array(gw * gh);
@@ -248,6 +248,7 @@ function hornearCielo(d, w, h, E) {
     const q = j * gw + i, sub = 1 - y / 256;
     nr[q] = 9 + 6 * sub + v * 30 + r * 40 + c * 4; ng[q] = 6 + 4 * sub + v * 17 + r * 13 + c * 24; nb[q] = 19 + 14 * sub + v * 60 + r * 34 + c * 36;
   }
+  yield;
   // geometría: esfera de radio R centrada bajo la pantalla, eje inclinado hacia quien mira
   const R = 256, CX = 268, CY = 452, B = 0.56, ro = -0.2;
   const A = [Math.sin(ro) * Math.cos(B), -Math.cos(ro) * Math.cos(B), Math.sin(B)];
@@ -257,7 +258,7 @@ function hornearCielo(d, w, h, E) {
   const E2 = [P3[1] * E1[2] - P3[2] * E1[1], P3[2] * E1[0] - P3[0] * E1[2], P3[0] * E1[1] - P3[1] * E1[0]];
   const L = [-0.62, -0.7, 0.355];
   const GR = 180 / Math.PI;
-  for (let py = 0; py < h; py++) {
+  const fila = py => {
     const y = py / E, gy = y / P, j = gy | 0, v = gy - j, yy = (y - CY) / R;
     for (let px = 0; px < w; px++) {
       const x = px / E, gx = x / P, i = gx | 0, u = gx - i, q = j * gw + i, xx = (x - CX) / R;
@@ -300,7 +301,8 @@ function hornearCielo(d, w, h, E) {
       const o = (py * w + px) * 4;
       d[o] = r; d[o + 1] = g; d[o + 2] = bl; d[o + 3] = 255;
     }
-  }
+  };
+  for (let py = 0; py < h; py++) { fila(py); yield; }
   // estrellas fijas
   const tint = [[255, 255, 255], [220, 208, 255], [181, 155, 255], [127, 214, 255], [255, 194, 122]];
   for (let k = 0; k < 330; k++) {
@@ -347,7 +349,8 @@ export default {
   ],
   records: [60000, 40000, 25000, 14000, 6000],
 
-  crear(api) {
+  // Las rocas, la mena y el cielo se calculan píxel a píxel (unas décimas de segundo): cada `yield` es un sitio donde se puede parar
+  *crear(api) {
     const C = api.PALETA, az = api.azar, rgba = api.rgba, limitar = api.limitar, son = api.sonido;
     const E = Math.max(1, Math.round((api.pantalla && api.pantalla.escala) || 2));
     const snap = v => Math.round(v * E) / E;
@@ -372,17 +375,19 @@ export default {
     const poner = (g, s, x, y) => g.drawImage(s.c, snap(x - s.w / 2), snap(y - s.h / 2), s.w, s.h);
 
     /* ---------- rocas: formas × fotogramas de giro */
-    function hornear(formas, radios, n, mat, borde) {
+    function* hornear(formas, radios, n, mat, borde) {
       let R = 0;
       for (const r of radios) R = Math.max(R, r);
       const lado = Math.ceil(R + 1) * 2, p = lado * E, cols = Math.min(n, Math.floor(2048 / p)), filas = Math.ceil(n / cols);
       const c = document.createElement('canvas');
       c.width = cols * p; c.height = filas * formas.length * p;
       const g = c.getContext('2d'), img = g.createImageData(c.width, c.height), px = new Uint32Array(img.data.buffer);
-      formas.forEach((f, k) => {
-        for (let i = 0; i < n; i++) rasterizar(px, c.width, (i % cols) * p, (k * filas + Math.floor(i / cols)) * p, p, f, radios[k % radios.length] * E, giro(f.eje, TAU * i / n), mat, borde);
-      });
+      for (const [k, f] of formas.entries()) for (let i = 0; i < n; i++) {
+        rasterizar(px, c.width, (i % cols) * p, (k * filas + Math.floor(i / cols)) * p, p, f, radios[k % radios.length] * E, giro(f.eje, TAU * i / n), mat, borde);
+        yield;
+      }
       g.putImageData(img, 0, 0);
+      yield;
       return { c, lado, p, n, cols, filas, formas: formas.length };
     }
     function roca(g, A, forma, ang, x, y) {
@@ -391,21 +396,22 @@ export default {
     }
     const formas = (n, s, o) => Array.from({ length: n }, (_, i) => crearRoca(s + i * 7, o));
     const ATLAS = [
-      hornear(formas(4, 101, { sub: 1, rug: 0.3, crateres: 2, cristales: 2 }), [RADIO[CHICA]], 32, matPiedra, BORDES.piedra),
-      hornear(formas(4, 202, { sub: 1, rug: 0.3, crateres: 3, cristales: 2 }), [RADIO[MEDIA]], 48, matPiedra, BORDES.piedra),
-      hornear(formas(3, 303, { sub: 2, rug: 0.3, crateres: 5, cristales: 3 }), [RADIO[GRANDE]], 72, matPiedra, BORDES.piedra),
-      hornear(formas(2, 404, { sub: 1, rug: 0.16, crateres: 1, alarga: 0.3, cristales: 2 }), [RADIO[METAL]], 48, matMetal, BORDES.metal),
+      yield* hornear(formas(4, 101, { sub: 1, rug: 0.3, crateres: 2, cristales: 2 }), [RADIO[CHICA]], 32, matPiedra, BORDES.piedra),
+      yield* hornear(formas(4, 202, { sub: 1, rug: 0.3, crateres: 3, cristales: 2 }), [RADIO[MEDIA]], 48, matPiedra, BORDES.piedra),
+      yield* hornear(formas(3, 303, { sub: 2, rug: 0.3, crateres: 5, cristales: 3 }), [RADIO[GRANDE]], 72, matPiedra, BORDES.piedra),
+      yield* hornear(formas(2, 404, { sub: 1, rug: 0.16, crateres: 1, alarga: 0.3, cristales: 2 }), [RADIO[METAL]], 48, matMetal, BORDES.metal),
     ];
-    const LEJANAS = hornear(formas(4, 505, { sub: 1, rug: 0.3, crateres: 2 }), [2.6, 3.6, 4.6, 6], 24, matLejana, BORDES.lejana);
+    const LEJANAS = yield* hornear(formas(4, 505, { sub: 1, rug: 0.3, crateres: 2 }), [2.6, 3.6, 4.6, 6], 24, matLejana, BORDES.lejana);
     const LASCAS = [
-      hornear(formas(3, 606, { sub: 0, rug: 0.4, crateres: 0 }), [2.4, 1.9, 1.5], 12, matPiedra, BORDES.piedra),
-      hornear(formas(3, 707, { sub: 0, rug: 0.3, crateres: 0 }), [2.3, 1.8, 1.4], 12, matMetal, BORDES.metal),
+      yield* hornear(formas(3, 606, { sub: 0, rug: 0.4, crateres: 0 }), [2.4, 1.9, 1.5], 12, matPiedra, BORDES.piedra),
+      yield* hornear(formas(3, 707, { sub: 0, rug: 0.3, crateres: 0 }), [2.3, 1.8, 1.4], 12, matMetal, BORDES.metal),
     ];
 
     /* ---------- mena madre: una textura por variante, que luego gira */
     const LADO_MENA = 104, R_MENA = 49, NPERFIL = 96;
     const perfilMena = [];                         // silueta de cada variante: radio por ángulo
-    const texMena = [0, 1, 2].map(k => {
+    const texMena = [];
+    for (let k = 0; k < 3; k++) {
       const c = document.createElement('canvas'), p = LADO_MENA * E;
       c.width = c.height = p;
       const g = c.getContext('2d'), img = g.createImageData(p, p);
@@ -419,9 +425,9 @@ export default {
         while (r > 0 && !px[Math.floor(p / 2 + cy * r) * p + Math.floor(p / 2 + cx * r)]) r--;
         perfil[i] = r / E;
       }
-      perfilMena.push(perfil);
-      return c;
-    });
+      perfilMena.push(perfil); texMena.push(c);
+      yield;
+    }
     /** Radio de la mena madre en la dirección `a` (ángulo de la pantalla). */
     const radioMena = a => perfilMena[mena.tex][modulo(Math.round((a - mena.ang) / TAU * NPERFIL), NPERFIL)];
     const giradaMena = lienzo(LADO_MENA, LADO_MENA);   // la textura ya girada (solo se rehace si cambia el ángulo)
@@ -435,7 +441,7 @@ export default {
     const CW = 408, CH = 256;
     const cielo = lienzo(CW, CH, { alpha: false });
     const cieloBase = cielo.g.createImageData(cielo.c.width, cielo.c.height);
-    hornearCielo(cieloBase.data, cielo.c.width, cielo.c.height, E);
+    yield* hornearCielo(cieloBase.data, cielo.c.width, cielo.c.height, E);
     let tinteCielo = -1;
     /** Repinta el cielo con los colores de la nebulosa de ese sector. */
     function tintarCielo(k) {
@@ -452,6 +458,7 @@ export default {
       g.globalCompositeOperation = 'source-over';
     }
     tintarCielo(0);
+    yield;
 
     /* ---------- La Malkevnia: cinco posturas de ladeo */
     const cap = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
@@ -497,12 +504,14 @@ export default {
     }
     const NAVE = [-2, -1, 0, 1, 2].map(k => sprite(26, 20, g => pintarNave(g, k)));
     const iconoNave = sprite(14, 10, g => { g.scale(0.62, 0.62); pintarNave(g, 0); });
+    yield;
     // trozos de la nave para cuando no hay suerte
     const TROZOS = [[-10, -7, 7, 6], [-10, 1, 7, 6], [-3, -5, 6, 11], [3, -5, 8, 11]].map(([x, y, w, h]) => {
       const cu = [];
       for (let i = 0; i < 12; i++) cu.push(sprite(16, 16, g => { g.rotate(TAU * i / 12); g.translate(-x - w / 2, -y - h / 2); g.beginPath(); g.rect(x, y, w, h); g.clip(); pintarNave(g, 0); }));
       return cu;
     });
+    yield;
 
     // llamas de los motores (se pintan en modo 'lighter')
     const LLAMA = [0, 1, 2, 3, 4, 5].map(i => sprite(20, 8, g => {
@@ -528,6 +537,7 @@ export default {
       g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, R_ESCUDO - 2.5, 3.5, 4.5); g.stroke();
     });
 
+    yield;
     // pulsos del láser: ×1–×3 cian, ×4–×7 lila (doble), ×8 ámbar (triple)
     const COL_LASER = [C.cian, C.violeta, C.ambar];
     const LASER = COL_LASER.map(col => sprite(18, 8, g => {
@@ -567,6 +577,7 @@ export default {
       g.fillStyle = gr; g.fillRect(-12, -12, 24, 24);
     }));
 
+    yield;
     // vetas de la mena madre
     const veta = [0, 1].map(k => sprite(20, 20, g => {
       const cara = (col, ...p) => { g.fillStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let j = 2; j < p.length; j += 2) g.lineTo(p[j], p[j + 1]); g.closePath(); g.fill(); };
@@ -615,6 +626,7 @@ export default {
       g.fillStyle = C.ambar; g.fillRect(-0.75, -2.4, 1.5, 4.6); g.fillRect(-0.75, 3.1, 1.5, 1.4);
     });
 
+    yield;
     /* ---------- polvo y rocas del fondo */
     const NTIT = 24, NP = 66, NM = 12, NV = 15;
     const tit = [], polvo = [], medias = [], vetasPolvo = [];

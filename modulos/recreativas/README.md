@@ -80,6 +80,10 @@ el shader), `sonido`, `semilla`, `onEstado(estado, anterior)`, `onFin({ id, titu
 `onRecord({ id, nombre, puntos, puesto })`. Estados: `atraccion`, `titulo`, `jugando`, `pausa`, `fin`, `iniciales`,
 `salon`. Sin nadie a los mandos la máquina enseña título, récords y una partida jugada por el piloto.
 
+Con `aplazar: true` la máquina nace apagada y el juego se crea a ratos: `juego.preparar(ms)` adelanta trabajo durante unos
+milisegundos y devuelve `true` al acabar (`juego.preparada` lo dice sin hacer nada). Si alguien se sienta antes, se termina de
+golpe. `juego.update(dt, false)` simula sin pintar, para dar varios pasos en un fotograma.
+
 `configurarSonido({ contexto, destino, volumen, silencio })` hace que suene por un AudioContext ajeno. Si la ficha trae
 `musica: true` (Púlsar), el juego pone su propia canción: calla la tuya mientras se juega.
 
@@ -101,7 +105,8 @@ sala.actualizar(dt, camera);                         // cada fotograma
 - `sala.enRayo(ray)` → `{ maquina } | { extra } | null`, para clics.
 - `sala.setCalidad('alta' | 'media' | 'baja')`: ritmo de las pantallas en reposo (20, 15 o 10 por segundo).
 - Opciones: `casco` (paredes, ventanal y puerta propios), `luces`, `giro`, `ancho`, `fondo`, `alto`, `sonido`,
-  `calidad`, `alAviso(texto, { icono, titulo })`.
+  `calidad`, `alAviso(texto, { icono, titulo })`, `aplazar` (crea los juegos en los ratos libres del navegador; la promesa
+  `sala.preparada` avisa cuando están los seis).
 
 ## Escribir un juego nuevo
 
@@ -130,11 +135,29 @@ export default {
 };
 ```
 
+Si preparar el juego cuesta más de unos milisegundos (fondos, hojas de imágenes), `crear` puede ser un generador, `*crear(api)`,
+con un `yield` entre faena y faena, y la sala lo reparte sin parar la nave. Cada `yield` devuelve `true` si hay prisa: entonces
+deja lo que no haga falta para empezar. `cinturon.js`, `flipper.js` y `carrera.js` lo hacen así.
+
 `api` trae `entrada` (`left`, `a`…, `x`, `y`, `pulsa(b)` solo en el fotograma en que se aprieta, `suelta(b)`),
 `puntos`, `sonido` (`tono`, `ruido`, `arpegio`), `azar` con semilla, `texto`, `brillo`, `halo`, `crearParticulas`,
-`crearEstrellas`, `temblor`, `destello` y `PALETA`.
+`crearEstrellas`, `temblor`, `destello`, `PALETA`, `demo` (true si juega el piloto) y `sentado` (true si hay alguien a los mandos).
 Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede probar. Después añade el juego a
 `JUEGOS` en `recreativas.js` (la sala tiene seis huecos).
+
+## Rendimiento
+
+- **Una pantalla por fotograma.** Las máquinas en reposo se turnan: en cada fotograma se pinta y se sube a la gráfica como mucho
+  una, la que más tiempo lleva esperando.
+- **Creación a ratos.** Los seis juegos y los carteles son 0,35 s de trabajo. En la nave se hace en trozos de unos milisegundos
+  mientras el navegador no tiene otra cosa (`aplazar`), así que no alarga la carga.
+- **Nada caro a media partida.** Lo que un juego vaya a necesitar después se calcula antes, a ratos. En `carrera.js` el cielo y
+  el planeta del sector siguiente se montan mientras se corre el actual; hacerlo al llegar costaba 35-50 ms de golpe.
+- **Trampa: colores por vértice y suavizado de bordes.** En un triángulo muy fino, la gráfica saca el color de fuera de su
+  intervalo y un neón pinta un píxel de brillo disparado, que el resplandor convierte en mancha o en cuadro negro.
+  `colorSeguro(material)`, en `piezas.js`, lo evita (`centroid varying` y `clamp`). Úsalo en cualquier material con
+  `vertexColors` que brille.
+- **Trampa: `getImageData`** sobre un lienzo que dibuja la gráfica la obliga a terminar todo lo pendiente. Aquí no se usa.
 
 ## Pruebas
 

@@ -208,7 +208,7 @@ export default async function montar(M) {
       const r = ctx.room;
       if (!r) throw new Error('recreativas: la nave no tiene sala «recreativa»');
       sala = crearSala({
-        juegos: JUEGOS, casco: false, luces: false, calidad: calidad(),
+        juegos: JUEGOS, casco: false, luces: false, calidad: calidad(), aplazar: true,
         origen: { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, ancho: r.x1 - r.x0, fondo: r.z1 - r.z0, alto: r.height || 3,
         alUsar: entrar,
         alAviso: (texto, op) => M.hud?.toast?.(texto, op),
