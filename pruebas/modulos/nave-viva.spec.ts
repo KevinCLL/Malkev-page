@@ -27,9 +27,13 @@ test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala 
   const dormida = async () => {
     await expect(viva).toHaveAttribute('data-dormida', '');
     await expect(viva).toBeHidden();
-    const antes = await fotogramas();
-    await page.waitForTimeout(1_500);
-    expect(await fotogramas(), 'dormida no pinta').toBe(antes);
+    // El fotograma que ya tenía pedido al dormirse puede llegar un momento después. A partir de ahí, ni uno.
+    const enSegundoYMedio = async () => {
+      const antes = await fotogramas();
+      await page.waitForTimeout(1_500);
+      return (await fotogramas()) - antes;
+    };
+    await expect.poll(enSegundoYMedio, { message: 'dormida sigue pintando', timeout: 15_000 }).toBe(0);
   };
   const despierta = async (slug: string) => {
     const { ruta, nombre, nave: sitio } = sala(slug);

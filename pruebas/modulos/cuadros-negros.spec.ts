@@ -108,6 +108,9 @@ async function moverLaVentana(page: Page, escena: Page | Frame) {
   return { cambios: despues.cambios - antes.cambios, negros: despues.negros - antes.negros };
 }
 
+/** Sin la pantalla de carga ni el fundido por encima. Detrás de ellos, un lienzo vacío no lo ve nadie. */
+const aLaVista = () => !document.querySelector('.mkc') && !document.documentElement.classList.contains('mk-negro') && Number(getComputedStyle(document.getElementById('fade')!).opacity) < 0.05;
+
 /** Lo mismo, y no puede salir ninguno. */
 async function sinFogonazos(page: Page, escena: Page | Frame, donde: string) {
   const { cambios, negros } = await moverLaVentana(page, escena);
@@ -169,6 +172,7 @@ for (const viajes of VIAJES) {
     for (const [i, viaje] of viajes.entries()) {
       await pedirViaje(page, viaje);
       await page.waitForFunction((n) => window.__red.listos >= n, i + 1, { timeout: 90_000 });
+      await page.waitForFunction(aLaVista, null, { timeout: 60_000 });
       await page.waitForTimeout(3000); // hay cosas que aparecen con el viaje ya en marcha
       expect.soft(await sueltos(), `sombreadores sin red en «${viaje}»`).toEqual([]);
       await sinFogonazos(page, page, viaje);
