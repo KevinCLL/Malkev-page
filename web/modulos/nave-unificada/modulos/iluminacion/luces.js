@@ -1,0 +1,144 @@
+// luces.js · registro de luces del motor.
+//
+// Las luces siguen siendo las de Three (PointLight, SpotLight…) y mandan ellas: cualquier módulo puede
+// cambiarles la intensidad, el color o la posición (M.atenuar incluido) y aquí se copian tal cual cada frame
+// a una textura de datos que leen todos los shaders. A Three se le ocultan (con una capa, sin tocar `visible`)
+// para que no las calcule otra vez: con 19 luces, cada píxel de la nave hacía 19 cálculos completos y además
+// la luz atravesaba los muros. Aquí cada sala tiene su lista corta de luces que de verdad le llegan.
+import * as THREE from 'three';
+import { MAX_VIS } from './plano.js';
+
+export const MAX_LUCES = 48, MAX_SALAS = 28, MAX_SONDAS = 36, COLS_TEX = 8, LUCES_SALA = 16;
+export const FILA_SALAS = MAX_LUCES, FILA_SONDAS = MAX_LUCES + MAX_SALAS;
+const CAPA_OCULTA = 31;
+const TIPO = { punto: 0, foco: 1, direccional: 2, panel: 3 };
+const _p = new THREE.Vector3(), _q = new THREE.Vector3();
+const luma = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722;
+
+export function crearLuces(scene, plano) {
+  const filas = MAX_LUCES + MAX_SALAS + MAX_SONDAS;
+  const d = new Float32Array(COLS_TEX * filas * 4);
+  const tex = new THREE.DataTexture(d, COLS_TEX, filas, THREE.RGBAFormat, THREE.FloatType);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  tex.userData = { rendimiento: { ignorar: true } };
+  const poner = (x, fila, a, b, c, e) => { const k = (fila * COLS_TEX + x) * 4; d[k] = a; d[k + 1] = b; d[k + 2] = c; d[k + 3] = e; };
+
+  // tabla puerta → sala cuya fila lleva su abertura (la usa el reiluminado de sondas)
+  for (const p of plano.puertas) { const s = plano.salas.find(q => q && q.puerta === p); if (p.i < MAX_SALAS) poner(6, FILA_SALAS + p.i, s ? s.i : 0, 0, 0, 0); }
+
+  const entradas = new Map();            // Light → entrada
+  const huecos = new Array(MAX_LUCES).fill(null);
+  const capasVis = new Array(MAX_VIS).fill(null);
+  let maxPorSala = 14;
+  const cambiadas = new Set();           // salas cuya luz ha cambiado desde la última vez que se miró
+
+  /** Adopta una luz. info: { sala, tipo:'techo'|…, radio, espec, sombra } */
+  function adoptar(luz, info = {}) {
+    if (entradas.has(luz) || luz.userData.ilumIgnorar) return entradas.get(luz) || null;
+    const i = huecos.indexOf(null);
+    if (i < 0) return null;
+    const tipo = luz.isDirectionalLight ? TIPO.direccional : luz.isSpotLight ? TIPO.foco : (info.tipo === 'techo' || luz.isRectAreaLight) ? TIPO.panel : TIPO.punto;
+    const e = {
+      luz, i, tipo, capas: luz.layers.mask, techo: tipo === TIPO.panel, radio: info.radio ?? (tipo === TIPO.panel ? 0.5 : 0.07),
+      espec: info.espec ?? 1, sombra: info.sombra ?? (tipo === TIPO.panel), info,
+      pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -1, 0), r: 0, g: 0, b: 0, lum: 0, alcance: 0, sala: 0, activa: false,
+      capa: -1, visPos: new THREE.Vector3(1e9, 0, 0), visAlc: 0, llega: null, hueco: -1, fSombra: 0,
+    };
+    huecos[i] = e; entradas.set(luz, e);
+    luz.layers.set(CAPA_OCULTA);
+    if (tipo !== TIPO.direccional) { const c = capasVis.indexOf(null); if (c >= 0) { e.capa = c; capasVis[c] = e; } }
+    return e;
+  }
+  function soltar(e) {
+    e.luz.layers.mask = e.capas; entradas.delete(e.luz); huecos[e.i] = null;
+    if (e.capa >= 0) capasVis[e.capa] = null;
+    for (let x = 0; x < COLS_TEX; x++) poner(x, e.i, 0, 0, 0, 0);
+  }
+
+  /** Busca luces nuevas en la escena y suelta las que ya no están. `extra` = M.luces de la nave. */
+  function escanear(extra = []) {
+    const vivas = new Set();
+    const infoDe = new Map(extra.map(e => [e.luz, e]));
+    scene.traverse(o => {
+      if (!o.isLight || o.isAmbientLight || o.isHemisphereLight || o.isLightProbe || o.userData.ilumIgnorar) return;
+      vivas.add(o); adoptar(o, infoDe.get(o) || o.userData.ilum || {});
+    });
+    for (const e of [...entradas.values()]) if (!vivas.has(e.luz)) soltar(e);
+    return entradas.size;
+  }
+
+  function marcar(e) { cambiadas.add(e.sala); if (e.llega) for (let i = 1; i < e.llega.length; i++) if (e.llega[i] > .03) cambiadas.add(i); }
+  const visibleDeVerdad = o => { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === scene) return true; } return false; };
+
+  /** Copia el estado de las luces y arma la lista de cada sala. Devuelve cuánto ha cambiado la luz (0..1). */
+  function actualizar({ maxVis = 2 } = {}) {
+    let cambio = 0, calculadas = 0;
+    for (const e of entradas.values()) {
+      const l = e.luz;
+      _p.setFromMatrixPosition(l.matrixWorld);
+      e.pos.copy(_p);
+      const I = l.intensity, on = I > 0.0005 && visibleDeVerdad(l);
+      const r = on ? l.color.r * I : 0, g = on ? l.color.g * I : 0, b = on ? l.color.b * I : 0;
+      const lum = luma(r, g, b), dif = Math.abs(lum - e.lum) / (Math.max(lum, e.lum) + 0.05);
+      if (dif > cambio) cambio = dif;
+      e.acum = (e.acum || 0) + dif;
+      if (e.acum > 0.015) { e.acum = 0; marcar(e); }
+      e.r = r; e.g = g; e.b = b; e.lum = lum; e.activa = on;
+      const decay = l.isDirectionalLight ? 0 : (l.decay ?? 2);
+      // sin `distance`, el alcance es donde la luz ya no se nota
+      const alc = l.isDirectionalLight ? 1e4 : l.distance > 0 ? l.distance : Math.min(20, Math.max(3, Math.pow(Math.max(I, .01) / 0.05, 1 / Math.max(decay, .5))));
+      e.alcance = alc;
+      if (l.isDirectionalLight || l.isSpotLight) {
+        _q.setFromMatrixPosition(l.target.matrixWorld);
+        e.dir.copy(_q).sub(_p).normalize();
+      }
+      // visibilidad en planta: sólo si la luz se ha movido o su alcance ha crecido
+      if (e.capa >= 0 && on && calculadas < maxVis && (e.visPos.distanceToSquared(_p) > 0.0225 || alc > e.visAlc * 1.25)) {
+        const v = plano.visibilidad({ x: _p.x - plano.origen[0], z: _p.z - plano.origen[2], radio: Math.max(e.radio, .12), alcance: alc }, e.capa);
+        e.visPos.copy(_p); e.visAlc = alc; e.sala = v.sala; e.llega = v.llega; calculadas++; cambio = 1; marcar(e);
+      } else if (e.capa < 0 && !l.isDirectionalLight) e.sala = plano.salaEn(_p.x - plano.origen[0], _p.z - plano.origen[2]);
+      const px = _p.x - plano.origen[0], py = _p.y - plano.origen[1], pz = _p.z - plano.origen[2];
+      const fuera = px < 0 || pz < 0 || px > plano.ancho || pz > plano.fondo || py > plano.H + .75 || py < -.4;
+      if (fuera || l.isDirectionalLight) e.sala = 0;
+      poner(0, e.i, _p.x, _p.y, _p.z, alc);
+      poner(1, e.i, r, g, b, decay);
+      poner(2, e.i, e.dir.x, e.dir.y, e.dir.z, e.tipo);
+      const cosI = l.isSpotLight ? Math.cos(l.angle * (1 - l.penumbra)) : 1, cosE = l.isSpotLight ? Math.cos(l.angle) : 0;
+      poner(3, e.i, cosI, cosE, e.sala && e.capa >= 0 ? e.capa : -1, e.sala);
+      poner(4, e.i, e.hueco, e.radio, e.espec, e.fSombra);
+    }
+    // puertas y listas por sala
+    for (const s of plano.salas) {
+      const i = s ? s.i : 0; if (i >= MAX_SALAS) break;
+      const cand = [];
+      for (const e of entradas.values()) {
+        if (!e.activa) continue;
+        if (e.sala === i) { cand.push([e, e.lum * 4]); continue; }
+        if (!i || !e.sala || !e.llega) continue;
+        const v = e.llega[i]; if (v < 0.03) continue;
+        const paso = (s.puerta ? s.puerta.abierta : 1) * (plano.salas[e.sala]?.puerta ? plano.salas[e.sala].puerta.abierta : 1);
+        if (paso < 0.01) continue;
+        const dx = Math.max((s.x0) - (e.pos.x - plano.origen[0]), 0, (e.pos.x - plano.origen[0]) - s.x1), dz = Math.max(s.z0 - (e.pos.z - plano.origen[2]), 0, (e.pos.z - plano.origen[2]) - s.z1);
+        const dd = dx * dx + dz * dz; if (dd > e.alcance * e.alcance) continue;
+        cand.push([e, e.lum * v * paso / (1 + dd * .15)]);
+      }
+      cand.sort((a, b) => b[1] - a[1]);
+      const n = Math.min(cand.length, maxPorSala, LUCES_SALA), f = FILA_SALAS + i;
+      poner(0, f, n, s?.sol ? 1 : 0, 0, 0);
+      const p = s?.puerta;
+      if (p && !plano.generico) poner(1, f, p.abierta, p.eje === 'x' ? 0 : 1, p.plano, plano.altoPuerta); else poner(1, f, 1, 0, 0, 0);
+      for (let k = 0; k < LUCES_SALA; k++) d[((f * COLS_TEX) + 2 + (k >> 2)) * 4 + (k & 3)] = k < n ? cand[k][0].i : 0;
+    }
+    tex.needsUpdate = true;
+    return cambio;
+  }
+
+  return {
+    tex, entradas, adoptar, soltar, escanear, actualizar, poner, cambiadas,
+    get lista() { return [...entradas.values()]; },
+    set maxPorSala(n) { maxPorSala = n; }, get maxPorSala() { return maxPorSala; },
+    /** ¿Quedan mapas de visibilidad por calcular? */
+    pendientes() { let n = 0; for (const e of entradas.values()) if (e.capa >= 0 && e.activa && e.visPos.x > 1e8) n++; return n; },
+    dispose() { for (const e of [...entradas.values()]) soltar(e); tex.dispose(); },
+  };
+}

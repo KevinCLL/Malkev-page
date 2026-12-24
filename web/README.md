@@ -50,7 +50,8 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/esclusa` | Compuerta al exterior | nave `#sala=esclusa` |
 | `/consola` | Panel de administración (`/admin` del catálogo) | — |
 
-Un fragmento en la URL de la web pasa tal cual a la nave (`/nave#museo=thalassa`). La nave avisa
+Un fragmento en la URL de la web pasa tal cual a la nave: `/nave#museo=thalassa` aterriza en ese
+museo y `/sala-recreativa#recreativas-flipper` sienta al visitante en esa máquina. La nave avisa
 por `postMessage` de por dónde va el visitante (`{ fuente: 'malkevnia', evento, detalle }`, con los
 eventos `room` y `mode`) y la URL y el título de la web le siguen: al recargar o compartir la
 dirección se abre en el mismo sitio. Los sitios sin ruta propia quedan como `/nave#sala=pasillo` o

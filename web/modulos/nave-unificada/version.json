@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T03:36:43",
+ "construida": "2026-12-24T04:04:21",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -25,6 +25,14 @@
    "ficheros": 1,
    "modificado": "2026-11-06T20:53:43"
   },
+  "fenomenos": {
+   "ficheros": 19,
+   "modificado": "2026-12-24T04:00:58"
+  },
+  "iluminacion": {
+   "ficheros": 17,
+   "modificado": "2026-12-24T03:46:43"
+  },
   "kallax-3d": {
    "ficheros": 2,
    "modificado": "2026-11-06T21:30:31"
@@ -48,6 +56,10 @@
   "planetas-procedurales": {
    "ficheros": 1,
    "modificado": "2026-11-06T21:01:43"
+  },
+  "recreativas": {
+   "ficheros": 13,
+   "modificado": "2026-12-24T03:44:03"
   },
   "rendimiento": {
    "ficheros": 1,
@@ -73,24 +85,21 @@
  "extensiones": [
   "civilizaciones",
   "sistemas-estelares",
+  "fenomenos",
   "libreria-3d",
+  "iluminacion",
+  "recreativas",
   "tripulacion"
  ],
  "omitidas": {
   "mundos-exoticos": [
    "modulos/mundos-exoticos/montaje.js"
   ],
-  "fenomenos": [
-   "modulos/fenomenos/tipos/chatarra.js"
-  ],
   "superficies": [
    "modulos/superficies/montaje.js"
   ],
   "paseo-espacial": [
    "modulos/paseo-espacial/montaje.js"
-  ],
-  "iluminacion": [
-   "modulos/iluminacion/montaje.js"
   ],
   "camarote": [
    "modulos/camarote/montaje.js"
@@ -100,9 +109,6 @@
   ],
   "orbitas": [
    "modulos/orbitas/montaje.js"
-  ],
-  "recreativas": [
-   "modulos/recreativas/montaje.js"
   ],
   "cuerpo-fps": [
    "modulos/cuerpo-fps/montaje.js"
