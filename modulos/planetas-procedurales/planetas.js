@@ -1309,6 +1309,16 @@ const MOON_COUNT = {
   mini_neptuno: [[0, 3], [1, 3], [2, 2], [3, 1]],
 };
 /** Clases de tamaño con nombre propio. */
+/** «Mundo de ópalo» + «de ópalo lechoso» -> «Mundo de ópalo lechoso»; «Mundo de metano» + «de lagos…» -> «con lagos…». */
+function describe(tipo, variante) {
+  if (!variante) return tipo;
+  const base = tipo.split(' '), v = variante.split(' ');
+  if (v[0] !== 'de' || !base.includes('de')) return `${tipo} ${variante}`;
+  if (v[1] === base[base.length - 1]) return [tipo, ...v.slice(2)].join(' ');
+  const resto = v.slice(1).join(' ');
+  return /mercurio|obsidiana|ámbar/.test(tipo) ? `${tipo}, ${resto}` : `${tipo} con ${resto}`;
+}
+
 function claseTamano(radioKm, gas) {
   if (gas) return radioKm > 90000 ? 'Supergigante' : radioKm > 40000 ? 'Gigante' : radioKm > 23000 ? 'Gigante menor' : 'Subneptuno';
   return radioKm < 620 ? 'Asteroide mayor' : radioKm < 1700 ? 'Mundo enano' : radioKm < 4200 ? 'Mundo menor' : radioKm < 8000 ? 'Tamaño terrestre' : 'Supertierra';
@@ -1482,7 +1492,7 @@ export function planetSpec(seedIn, opts = {}) {
 
   const meta = {
     seed, nombre, designacion, sector, tipo, tipoNombre: T.nombre, familia: T.familia, origen: 'nucleo',
-    variante: visual.variante, varianteNombre: visual.varianteNombre, descripcionTipo: `${T.nombre} ${visual.varianteNombre}`.trim(),
+    variante: visual.variante, varianteNombre: visual.varianteNombre, descripcionTipo: describe(T.nombre, visual.varianteNombre),
     composicion: P.comp, relieve: gas ? null : visual.varianteNombre,
     radioKm, radioTierras: +rRel.toFixed(rRel < 1 ? 3 : 2), escalaVisual: +Math.min(3.4, Math.max(0.28, rRel ** 0.42)).toFixed(3), claseTamano: clase,
     densidad, masaTierras, gravedad, gravedadDesc: gravityLabel(gravedad), velocidadEscape,
@@ -1508,7 +1518,7 @@ export function planetSpec(seedIn, opts = {}) {
     const mv = aspectoDe(m.tipo, makeRng(m.seed, 'visual'), true, { radioKm: mr < 420 ? mr : 0 });
     mv.nubes = null; mv.rayos = null; mv.auroras = null; mv.trafico = null; mv.anillos = []; mv.atm.fuerza *= 0.35; mv.spin = 0.02; mv.tilt = 0;
     compat(mv);
-    meta.lunas.push({ nombre: m.nombre, tipo: m.tipo, tipoNombre: PLANET_TYPES[m.tipo].nombre, descripcionTipo: `${PLANET_TYPES[m.tipo].nombre} ${mv.varianteNombre}`.trim(), radioKm: mr, periodoDias: +(m.periodo * 0.9).toFixed(1), distanciaRadios: m.distancia });
+    meta.lunas.push({ nombre: m.nombre, tipo: m.tipo, tipoNombre: PLANET_TYPES[m.tipo].nombre, descripcionTipo: describe(PLANET_TYPES[m.tipo].nombre, mv.varianteNombre), radioKm: mr, periodoDias: +(m.periodo * 0.9).toFixed(1), distanciaRadios: m.distancia });
     return { ...m, visual: mv };
   });
   return { meta, visual };
