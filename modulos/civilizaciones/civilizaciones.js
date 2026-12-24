@@ -1094,6 +1094,17 @@ const mRZ = (a) => M().makeRotationZ(a);
 const mRY = (a) => M().makeRotationY(a);
 const mul = (...ms) => ms.reduce((acc, m) => acc.multiply(m), M());
 
+// Como IcosahedronGeometry(r, detalle), pero sin subdividirla cada vez ni calcular uv, que aquí no se usan: una colmena lleva hasta quince.
+const BOLAS = new Map();
+function bola(r, detalle) {
+  let u = BOLAS.get(detalle);
+  if (!u) { const g = new THREE.IcosahedronGeometry(1, detalle); BOLAS.set(detalle, u = { p: g.attributes.position.array, n: g.attributes.normal.array }); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(u.p.map((x) => x * r), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(u.n.slice(), 3));
+  return g;
+}
+
 // Estación de tamaño ~1 (se escala después). Varios arquetipos: la colmena y el cristal salen de su semilla; el resto son siempre iguales
 // (la aguja, según cuántos discos lleva).
 function stationGeometry(kind, rng) {
@@ -1129,7 +1140,7 @@ function montaEstacion(kind, rng, n) {
     case 'doble': {
       add(new THREE.TorusGeometry(0.75, 0.06, 8, 40));
       add(new THREE.TorusGeometry(0.75, 0.06, 8, 40), 0, mRY(Math.PI / 2));
-      add(new THREE.IcosahedronGeometry(0.28, 1));
+      add(bola(0.28, 1));
       add(new THREE.BoxGeometry(0.03, 1.5, 0.03));
       add(new THREE.BoxGeometry(1.2, 0.015, 0.35), 1, mT(0, 0.8, 0));
       add(new THREE.SphereGeometry(0.03, 6, 4), 2, mT(0, 0.78, 0));
@@ -1141,7 +1152,7 @@ function montaEstacion(kind, rng, n) {
         const r = rng.range(0.12, 0.3);
         const d = rng.range(0, 0.55);
         const th = rng.range(0, Math.PI * 2), ph = rng.range(-1, 1);
-        add(new THREE.IcosahedronGeometry(r, 1), 0, mT(Math.cos(th) * d * Math.sqrt(1 - ph * ph), ph * d, Math.sin(th) * d * Math.sqrt(1 - ph * ph)));
+        add(bola(r, 1), 0, mT(Math.cos(th) * d * Math.sqrt(1 - ph * ph), ph * d, Math.sin(th) * d * Math.sqrt(1 - ph * ph)));
       }
       add(new THREE.SphereGeometry(0.035, 6, 4), 2, mT(0, 0.75, 0));
       break;
@@ -1157,7 +1168,7 @@ function montaEstacion(kind, rng, n) {
       break;
     }
     default: { // 'esfera'
-      add(new THREE.IcosahedronGeometry(0.45, 2));
+      add(bola(0.45, 2));
       add(new THREE.TorusGeometry(0.7, 0.04, 6, 40), 0, mRX(Math.PI / 2));
       add(new THREE.BoxGeometry(1.8, 0.015, 0.25), 1);
       add(new THREE.SphereGeometry(0.03, 6, 4), 2, mT(0, 0.5, 0));
@@ -1348,6 +1359,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
   }
 
   // Lo que hay en órbita, por partes y en este orden. Todas tiran del mismo azar: para construir una hay que haber hecho las anteriores.
+  // Las estaciones, que son lo más largo, van con `yield` para poder hacerlas de una en una.
   function buildOrbital(planet, orbit, surf) {
     const r = makeRng(meta.seed, 'civ-orbital');
     const Q = meta.cantidades;
@@ -1381,12 +1393,13 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     };
 
     // --- Estaciones ---
-    const estaciones = () => {
+    const estaciones = function* () {
       const kinds = meta.estacionTipo ? [meta.estacionTipo, meta.estacionTipo, 'rueda', 'esfera'] : ['rueda', 'aguja', 'doble', 'esfera', 'rueda', 'aguja'];
       const mat = hullMat(r.pick([0xb8b4c8, 0xc9c2b4, 0xa9b3c9, 0xd0c8d8]), r.pick([0x24305e, 0x3a2a66, 0x1e3f55]), colA);
       parts.hullMats = [mat];
-      const list = [];
+      const list = parts.stations = [];
       for (let i = 0; i < Q.estaciones; i++) {
+        if (i) yield;
         const kind = kinds[i % kinds.length];
         const geo = track(stationGeometry(kind, makeRng(meta.seed, 'st' + i)));
         const mesh = new THREE.Mesh(geo, mat);
@@ -1403,7 +1416,6 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
         mesh.name = `civ:estacion:${kind}`;
         list.push({ pivot, arm, mesh, speed: 0.55 / Math.pow(rad, 1.5), spin: r.range(0.1, 0.5) * (r.chance(0.5) ? 1 : -1), tumble: new THREE.Vector3(r.range(-0.4, 0.4), r.range(-0.4, 0.4), r.range(-0.4, 0.4)) });
       }
-      parts.stations = list;
     };
 
     // --- Carriles de tráfico (líneas tenues) + naves ---
@@ -1723,6 +1735,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
   /**
    * Cuelga la civilización de un planeta de planetas.js (o de cualquier { group, mesh }).
    * La superficie se añade como hija de planet.mesh (gira con él) y lo orbital, del padre de mesh (inclinación axial).
+   * Con `porPartes: true` lo orbital queda sin construir hasta que se llame a `anticipar`, que puede hacerlo pieza a pieza.
    */
   function attach(planet, attachOpts = {}) {
     if (attached) detach();
@@ -1738,7 +1751,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
     const prevCity = pu?.uCity ? pu.uCity.value : null;
     if (pu?.uCity && !meta.superficiePropia) pu.uCity.value = 0;
     for (const k in parts) delete parts[k];
-    attached = { planet, surf, orbit, prevCity, pu, scene: attachOpts.scene || findRoot(planet.group), orbital: buildOrbital(planet, orbit, surf), hechas: 0, mega: false, dyson: false };
+    attached = { planet, surf, orbit, prevCity, pu, scene: attachOpts.scene || findRoot(planet.group), orbital: buildOrbital(planet, orbit, surf), hechas: 0, mega: false, dyson: false, porPartes: !!attachOpts.porPartes };
     buildSurface(planet, surf);
     for (const u of lightU) u.value = lightDir;
     apply();
@@ -1750,15 +1763,20 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
   /**
    * Construye lo que piden estos rasgos y aún no está. Casi todas las civilizaciones se quedan sin satélites o sin megaestructuras:
    * montarlas igualmente, escondidas, era lo que más tardaba, y obligaba a compilar sombreadores que no se iban a ver.
+   * Con `una`, se para después de la primera pieza.
    */
-  function levanta(R) {
+  function levanta(R, una = false) {
     const A = attached;
     if (!A) return false;
     const mega = R.mega > 0 || R.puerta > 0 || R.haces > 0;
     const hasta = mega || R.colonias > 0 ? 5 : R.ascensores > 0 || R.anillo > 0 ? 4 : R.trafico > 0 ? 3 : R.estaciones > 0 ? 2 : R.satelites > 0 ? 1 : 0;
     let nuevo = false;
-    while (A.hechas < hasta) { A.orbital[A.hechas++](); nuevo = true; }
-    if (mega && !A.mega) { A.mega = nuevo = true; buildMega(A.planet, A.orbit, A.surf); }
+    while (A.hechas < hasta) {
+      A.curso ??= A.orbital[A.hechas]() ?? null;
+      if (!A.curso || A.curso.next().done) { A.curso = null; A.hechas++; }
+      nuevo = true; if (una) return nuevo;
+    }
+    if (mega && !A.mega) { A.mega = nuevo = true; buildMega(A.planet, A.orbit, A.surf); if (una) return nuevo; }
     if (R.dyson > 0 && !A.dyson) { A.dyson = nuevo = true; buildDyson(A.scene); }
     return nuevo;
   }
@@ -1778,7 +1796,7 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
   /** Aplica nivel/estado a todos los uniforms y visibilidades, y construye lo que se vea por primera vez. */
   function apply() {
     const R = rasgosPara(nivel, estado, meta);
-    const nuevo = levanta(R);
+    const nuevo = !attached?.porPartes && levanta(R);
     const dead = estado === 'extinta';
     for (const u of deadU) u.value = dead ? 1 : 0;
     // superficie
@@ -1842,8 +1860,18 @@ export function createCivilization(seedOrMeta, planetMeta = {}, opts = {}) {
   /**
    * Construye ya, escondido, todo lo que se verá al subir hasta ese nivel, para poder compilarlo antes (renderer.compileAsync).
    * Sin llamarla también funciona: cada cosa se construye la primera vez que el nivel la enseña.
+   * `pausa` es una función que devuelve una promesa (por ejemplo, el fotograma siguiente): con ella va pieza a pieza y devuelve otra promesa.
    */
-  function anticipar(n = 3) { if (levanta(rasgosPara(n, estado, meta))) { apply(); update(0); vigila(); } return api; }
+  function anticipar(n = 3, pausa = null) {
+    const pieza = (una) => {
+      const hecha = levanta(rasgosPara(n, estado, meta), una), sigue = una && hecha;
+      if (attached && !sigue) attached.porPartes = false; // ya está todo: desde aquí, cada nivel pide lo suyo
+      if (attached) { apply(); update(0); vigila(); }
+      return sigue;
+    };
+    if (!pausa) { pieza(false); return api; }
+    return (async () => { while (pieza(true)) await pausa(); return api; })();
+  }
 
   /** Cambia el nivel (0..3, decimal). Devuelve el meta actualizado. */
   function setNivel(n) {

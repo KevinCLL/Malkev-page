@@ -81,9 +81,9 @@ Alias: `generateCivilization`.
 
 | `civ.` | Qué hace |
 |---|---|
-| `attach(planet, { scene?, star? })` | Lo cuelga de un planeta de `generatePlanet` (o de cualquier `{ group, mesh, lightDirection? }` con superficie de radio 1 en local). Usa `planet.uniforms` (o `planet.mesh.material.uniforms`) para poner las ciudades solo en tierra; si no los hay, inventa continentes propios. Apaga las luces de ciudad del propio shader del planeta (`uCity`) para no duplicar. `scene` es donde va el enjambre de Dyson (por defecto, la raíz del planeta). |
+| `attach(planet, { scene?, star?, porPartes? })` | Lo cuelga de un planeta de `generatePlanet` (o de cualquier `{ group, mesh, lightDirection? }` con superficie de radio 1 en local). Usa `planet.uniforms` (o `planet.mesh.material.uniforms`) para poner las ciudades solo en tierra; si no los hay, inventa continentes propios. Apaga las luces de ciudad del propio shader del planeta (`uCity`) para no duplicar. `scene` es donde va el enjambre de Dyson (por defecto, la raíz del planeta). Con `porPartes: true`, lo que hay en órbita queda pendiente de `anticipar`. |
 | `setNivel(n)` | Cambia el nivel al vuelo y devuelve el `meta` actualizado (era, población, lore…). Lo que ese nivel enseña por primera vez (satélites, estaciones, anillo…) se construye en ese momento; después solo se revela. |
-| `anticipar(n = 3)` | Construye ya, escondido, todo lo que se verá al subir hasta ese nivel, para compilarlo sin parar la imagen: `civ.anticipar(2); await renderer.compileAsync(planet.group, camera, scene);`. Es opcional. Devuelve la propia civilización. |
+| `anticipar(n = 3)` | Construye ya, escondido, todo lo que se verá al subir hasta ese nivel, para compilarlo sin parar la imagen: `civ.anticipar(2); await renderer.compileAsync(planet.group, camera, scene);`. Es opcional. Devuelve la propia civilización. Con un segundo argumento, `anticipar(n, pausa)`, construye una pieza, espera a `pausa()` y sigue con la siguiente, para repartirlo entre fotogramas; entonces devuelve una promesa. |
 | `setEstado('viva' \| 'extinta')` | Ruinas o vida. |
 | `setResolution(alturaPx)` | Alto del lienzo en píxeles reales (para el tamaño de satélites y naves). |
 | `update(dt)` | Cada frame, después de `planet.update(dt)`. |
