@@ -5,6 +5,7 @@
 //   npm run cuadros -- --todo                        los planetas, los demás viajes y todas las salas
 //   npm run cuadros -- --ventana                     a la vista, en vez de sin enseñar nada
 //   npm run cuadros -- --web http://…  --pantalla 3440x1440  --calidad ultra  --andar 25  --salida carpeta
+//   npm run cuadros -- --sin-red                     sin la red con la que la nave tapa los píxeles rotos: así sale el origen
 //
 // Lo suyo es lanzarlo en Windows y con tarjeta gráfica: un píxel roto en Direct3D sale bien en el navegador de pruebas. Sin
 // tarjeta, con --estricto las cuentas fallan como en una (mejor con --pantalla 480x270 --calidad alto, que va por software).
@@ -12,14 +13,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { arrastrar, embarcar, navegador, sinCandado } from './comun.mjs';
+import { arrastrar, embarcar, navegador, pedirViaje, sinCandado, volver } from './comun.mjs';
 import { ojo } from './ojo.mjs';
 
 const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, pantalla: { type: 'string', default: '1920x1080' }, andar: { type: 'string', default: '25' },
-    salida: { type: 'string', default: 'cuadros' }, ventana: { type: 'boolean' }, todo: { type: 'boolean' }, calidad: { type: 'string' }, angle: { type: 'string' }, estricto: { type: 'boolean' }, romper: { type: 'boolean' },
+    salida: { type: 'string', default: 'cuadros' }, ventana: { type: 'boolean' }, todo: { type: 'boolean' }, calidad: { type: 'string' }, angle: { type: 'string' }, estricto: { type: 'boolean' }, romper: { type: 'boolean' }, 'sin-red': { type: 'boolean' },
   },
 });
 const [width, height] = op.pantalla.split('x').map(Number), ANDAR = Number(op.andar) * 1000, salida = resolve(op.salida);
@@ -32,6 +33,7 @@ const contexto = await b.newContext(op.ventana ? { viewport: null, locale: 'es-E
 await contexto.exposeBinding('__guardar', (_, nombre, datos) => writeFileSync(join(salida, nombre), Buffer.from(datos, 'base64')));
 await contexto.addInitScript(sinCandado);
 if (op.calidad) await contexto.addInitScript((preset) => localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset })), op.calidad);
+if (op['sin-red']) await contexto.addInitScript(() => { window.WebGL2RenderingContext.prototype.mkSano = true; }); // la nave cree que ya la ha puesto (unificada/sano.js)
 await contexto.addInitScript(ojo, { estricto: op.estricto });
 const p = await contexto.newPage();
 const errores = [];
@@ -82,22 +84,13 @@ async function planeta(id) {
 }
 
 async function viaje(id) {
-  await p.evaluate((x) => {
-    const M = window.Malkevnia, usar = (re) => window.__nave.interact.find((i) => re.test(typeof i.label === 'string' ? i.label : ''))?.run();
-    window.__listo = false; addEventListener('malkevnia:modeready', () => { window.__listo = true; }, { once: true });
-    if (x === 'universo') M.openUniverse(); else if (x === 'vuelo') usar(/vuelo libre/i); else if (x.startsWith('museo-')) M.descender(x.slice(6)); else M.bus.emit('destino', { modo: x, id: null });
-  }, id);
+  await p.evaluate(() => { window.__listo = false; addEventListener('malkevnia:modeready', () => { window.__listo = true; }, { once: true }); });
+  await pedirViaje(p, id);
   await p.waitForFunction(() => window.__listo, null, { timeout: 180_000 }).catch(() => console.log(`  ${id}: no avisa de que está listo`));
   await esperar(3000);
   await pasear(ANDAR);
   for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, i < 3 ? 600 : -900); await esperar(400); }
-  for (let i = 0; i < 4 && (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')); i++) {
-    await p.evaluate(() => (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click());
-    await esperar(2500);
-    if (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')) await p.keyboard.press('Escape');
-    await esperar(1500);
-  }
-  await enNave();
+  await volver(p);
 }
 
 async function sala(id) {

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { sinCandado } from './comun.mjs';
+import { pedirViaje, sinCandado, volver } from './comun.mjs';
 
 const { values: op } = parseArgs({
   options: {
@@ -111,11 +111,8 @@ for (let v = 1; v <= Number(op.visitas); v++) {
   for (const id of op.viajes.split(',').filter(Boolean)) {
     try {
       await cdp.send('Profiler.start');
-      const t0 = await p.evaluate((x) => {
-        const M = window.Malkevnia, usar = (re) => window.__nave.interact.find((i) => re.test(typeof i.label === 'string' ? i.label : ''))?.run(), ya = performance.now(); window.__carga.listo = false;
-        if (x === 'universo') M.openUniverse(); else if (x === 'vuelo') usar(/vuelo libre/i); else if (x === 'museo') M.descender('verdanza'); else M.bus.emit('destino', { modo: x, id: null });
-        return ya;
-      }, id);
+      await p.evaluate(() => { window.__carga.listo = false; });
+      const t0 = await pedirViaje(p, id);
       await p.waitForFunction(() => window.__carga.listo, null, { timeout: 240_000 });
       const listo = await p.evaluate(() => performance.now());
       await p.waitForTimeout(3000);
@@ -127,12 +124,8 @@ for (let v = 1; v <= Number(op.visitas); v++) {
       pintar(id, r);
       filas.push({ visita: v, qué: id, 'lista s': +((listo - t0) / 1000).toFixed(1), 'procesador ocupado s': +(r.ocupado / 1000).toFixed(1), 'peor parón ms': Math.round(Math.max(0, ...paradas)) });
       writeFileSync(join(salida, `visita-${v}-${id}.cpuprofile`), JSON.stringify(perfilViaje));
-      for (let i = 0; i < 4 && (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')); i++) {
-        await p.evaluate(() => { const M = window.Malkevnia; if (M.modos.actual === 'superficie' && M.superficies?.abierta) return M.superficies.cerrar(); (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click(); });
-        await p.waitForTimeout(2500);
-        if (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')) await p.keyboard.press('Escape');
-        await p.waitForTimeout(1000);
-      }
+      await volver(p);
+      await p.waitForTimeout(1000);
     } catch (e) {
       console.log(`  ${id}: FALLO ${e.message.split('\n')[0]}`);
       await cdp.send('Profiler.stop').catch(() => {});

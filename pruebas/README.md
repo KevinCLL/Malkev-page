@@ -92,6 +92,21 @@ corre medio minuto.
 dice cuándo se puede embarcar, lo que se descarga, los parones de más de 100 ms y qué módulo y qué función se llevaron el
 tiempo. `(program)` es el navegador por dentro: casi siempre, esperando a la tarjeta gráfica.
 
+## Recorrido
+
+```bash
+npm run recorrido                      # la nave entera, los menús y los viajes: unos diez minutos
+npm run recorrido -- salas menus       # solo esas partes, o un viaje: universo, paseo…
+```
+
+Lo más parecido a sentarse delante. Abre una ventana, embarca y anda sola de sala en sala: cruza las puertas, mira
+alrededor, usa algo de cada sala, abre los menús y hace los viajes. No captura el ratón, así que se puede seguir con otra
+cosa; lo que falsea la medida es taparla entera o minimizarla.
+
+Apunta cada fotograma que llega tarde, también los de unas centésimas de segundo, que son los que se notan como un saltito, y
+al final los agrupa por causa: la pieza que se entretuvo, una puerta, un sombreador nuevo, la tarjeta. «El paso tiembla» es
+cuánto varía lo que se avanza de un fotograma al siguiente andando en línea recta; por debajo del 5 % no se nota.
+
 ## Cuadros negros
 
 ```bash
@@ -107,8 +122,11 @@ fotograma y, si encuentra uno, guarda su imagen y la anterior, dónde estaba la 
 El navegador dibuja por software en un ordenador sin tarjeta, y ahí esas cuentas salen bien. Para buscarlos así:
 
 ```bash
-npm run cuadros -- --estricto --pantalla 401x225 --calidad alto universo vuelo
+npm run cuadros -- --estricto --sin-red --pantalla 401x225 --calidad alto universo vuelo
 ```
+
+`--estricto` hace las cuentas como Direct3D. `--sin-red` quita la red con la que la nave cambia por nada cualquier píxel roto
+antes de que se vea (`unificada/sano.js`): sin ella sale el sombreador que hay que arreglar.
 
 Casi todos son un `varying` elevado a algo que no es un entero: `pow(1.0 - vUv.y, 1.6)`. En el borde de un triángulo, el
 multimuestreo lo saca un poco de 0 o de 1. Se arregla ahí mismo: `pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6)`.

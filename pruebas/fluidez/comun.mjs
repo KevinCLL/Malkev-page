@@ -42,6 +42,28 @@ export async function embarcar(p, desde = performance.now()) {
   return (performance.now() - desde) / 1000;
 }
 
+/** Pide un viaje como lo pide la nave: superficie, universo, vuelo, sistema, orbitas, atlas, paseo, museo o museo-<mundo>. Devuelve la hora de la página. */
+export const pedirViaje = (p, id) => p.evaluate((x) => {
+  const M = window.Malkevnia, ya = performance.now();
+  if (x === 'universo') M.openUniverse();
+  else if (x === 'vuelo') window.__nave.interact.find((i) => /vuelo libre/i.test(typeof i.label === 'string' ? i.label : ''))?.run();
+  else if (x.startsWith('museo')) M.descender(x.slice(6) || 'verdanza');
+  else M.bus.emit('destino', { modo: x, id: null });
+  return ya;
+}, id);
+
+/** Vuelve a la nave desde cualquier viaje, por su botón o con Esc. */
+export async function volver(p) {
+  const fuera = () => p.evaluate(() => window.Malkevnia.modos.actual !== 'nave');
+  for (let i = 0; i < 5 && (await fuera()); i++) {
+    await p.evaluate(() => { const M = window.Malkevnia; if (M.modos.actual === 'superficie' && M.superficies?.abierta) return M.superficies.cerrar(); (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click(); });
+    await p.waitForFunction(() => window.Malkevnia.modos.actual === 'nave', null, { timeout: 2500 }).catch(() => {});
+    if (await fuera()) await p.keyboard.press('Escape');
+    await p.waitForTimeout(600);
+  }
+  await p.waitForFunction(() => window.Malkevnia.modos.actual === 'nave', null, { timeout: 60_000 });
+}
+
 /** Gira la vista arrastrando, como con el ratón. `dx` y `dy`, en píxeles. */
 export async function arrastrar(p, dx, dy = 0, pasos = 24) {
   const { ancho, alto } = await p.evaluate(() => ({ ancho: innerWidth, alto: innerHeight })), x = ancho / 2 - dx / 2, y = alto / 2 - dy / 2;
