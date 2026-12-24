@@ -10,8 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { chromium } from '@playwright/test';
-import { pedirViaje, sinCandado, volver } from './comun.mjs';
+import { navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
 import { fichero, resumir } from './perfil.mjs';
 
 const { values: op } = parseArgs({
@@ -22,15 +21,7 @@ const { values: op } = parseArgs({
 });
 const [width, height] = op.pantalla.split('x').map(Number), salida = resolve(op.salida), N = Number(op.funciones);
 mkdirSync(salida, { recursive: true });
-const angle = op.angle ?? (process.platform === 'win32' ? 'd3d11' : undefined);
 const perfil = mkdtempSync(join(tmpdir(), 'malkevnia-carga-'));
-const abrir = async () => {
-  for (const channel of ['chrome', 'msedge', undefined]) {
-    try {
-      return await chromium.launchPersistentContext(perfil, { channel, headless: true, viewport: { width, height }, locale: 'es-ES', args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : [])] });
-    } catch (e) { if (!channel) throw e; }
-  }
-};
 
 /** Se mete en la página antes que nada: cada latido, para saber cuándo estuvo parada. */
 function sondas() {
@@ -50,7 +41,7 @@ const parones = (l, desde, hasta, min = 100) => l.slice(1).map((t, i) => [l[i], 
 
 const filas = [];
 for (let v = 1; v <= Number(op.visitas); v++) {
-  const c = await abrir();
+  const c = await navegadorConPerfil(perfil, op.angle, { pantalla: { width, height } });
   await c.addInitScript(sondas);
   await c.addInitScript(sinCandado);
   if (op.calidad) await c.addInitScript((preset) => localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset })), op.calidad);

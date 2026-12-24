@@ -1,21 +1,27 @@
 // Lo que comparten las medidas de esta carpeta: el navegador y las rutas de la web que tienen algo en 3D.
 import { chromium } from '@playwright/test';
 
-/**
- * El Chrome o el Edge instalados. `angle`: con qué dibuja (por defecto, la tarjeta gráfica). `ventana`: a la vista, a
- * pantalla completa y sin sonido; si no, sin enseñar nada.
- */
-export async function navegador(angle = process.platform === 'win32' ? 'd3d11' : undefined, { ventana = false, args: mas = [] } = {}) {
-  // En Windows los sombreadores se compilan en segundo plano. En Linux hay que pedirlo: si no, la página los da por hechos y se para al usarlos.
-  const args = ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : []), ...(process.platform === 'win32' ? [] : ['--enable-angle-features=enableParallelCompileAndLink']), ...(ventana ? ['--start-maximized', '--mute-audio'] : []), ...mas];
+const WINDOWS = process.platform === 'win32', TARJETA = WINDOWS ? 'd3d11' : undefined;
+/** El Chrome o el Edge instalados y, si no hay, el Chromium de Playwright. */
+async function elQueHaya(abrir) {
   for (const channel of ['chrome', 'msedge', undefined]) {
     try {
-      return await chromium.launch({ channel, args, headless: !ventana });
+      return await abrir(channel);
     } catch (e) {
       if (!channel) throw e;
     }
   }
 }
+// En Windows los sombreadores se compilan en segundo plano. En Linux hay que pedirlo: si no, la página los da por hechos y se para al usarlos.
+const argumentos = (angle, ventana) => ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : []), ...(WINDOWS ? [] : ['--enable-angle-features=enableParallelCompileAndLink']), ...(ventana ? ['--start-maximized', '--mute-audio'] : [])];
+
+/** `angle`: con qué dibuja (por defecto, la tarjeta gráfica). `ventana`: a la vista, a pantalla completa y sin sonido; si no, sin enseñar nada. */
+export const navegador = (angle = TARJETA, { ventana = false, args = [] } = {}) =>
+  elQueHaya((channel) => chromium.launch({ channel, args: [...argumentos(angle, ventana), ...args], headless: !ventana }));
+
+/** Lo mismo, con un perfil que conserva lo que el navegador guarde de una visita a otra. `pantalla`: el tamaño de la página si va sin ventana. */
+export const navegadorConPerfil = (perfil, angle = TARJETA, { ventana = false, pantalla } = {}) =>
+  elQueHaya((channel) => chromium.launchPersistentContext(perfil, { channel, args: argumentos(angle, ventana), headless: !ventana, viewport: ventana ? null : pantalla, locale: 'es-ES' }));
 
 /** Las rutas que enlaza el puente (o las pedidas) y lo que monta cada una. La cinemática se salta: aquí solo interesan las salas. */
 export async function sitios(base, pedidas) {

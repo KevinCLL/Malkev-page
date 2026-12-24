@@ -3,6 +3,7 @@
 
 const fichero = (u) => (u || '').split('?')[0].replace(/^https?:\/\/[^/]+\//, '').replace(/^modulos\/nave-unificada\//, '').replace(/^npm\/three@[^/]+\/(build|examples\/jsm)\//, 'three/');
 const modulo = (f) => f.match(/^modulos\/([^/]+)\//)?.[1] ?? f.match(/^(unificada|universo-3d|three)\//)?.[1] ?? (f ? 'nave' : '');
+const VIGILA = /^unificada\/(listos|sano|lienzos)\.js$/; // la nave envuelve ahí algunas funciones de WebGL: interesa quién las llamó
 const sumarEn = (m = new Map(), k, v) => m.set(k, (m.get(k) ?? 0) + v);
 const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, Math.round(v)]);
 const indices = new WeakMap(); // de cada perfil, sus nodos y quién llama a cada uno
@@ -18,7 +19,7 @@ export function resumir(p, desde = 0, hasta = Infinity, n = 14) {
     const c = nodos.get(id).callFrame, f = fichero(c.url); total += ms;
     if (c.functionName === '(idle)') { parado += ms; continue; }
     // el módulo que lo pidió: el primero, desde aquí hacia arriba, que no sea three ni el navegador
-    let m = '', q = id, dueño = null; while (q) { const x = nodos.get(q).callFrame, y = modulo(fichero(x.url)); if (y && y !== 'three') { m = y; dueño = x; break; } q = padre.get(q); }
+    let m = '', q = id, dueño = null; while (q) { const x = nodos.get(q).callFrame, de = fichero(x.url), y = modulo(de); if (y && y !== 'three' && !VIGILA.test(de)) { m = y; dueño = x; break; } q = padre.get(q); }
     sumarEn(mods, m || (/^\(/.test(c.functionName) ? c.functionName : f ? modulo(f) : '(navegador)'), ms);
     const nombre = `${c.functionName || '(anónima)'}${f ? ` ${f}:${c.lineNumber + 1}` : ''}`; sumarEn(funs, nombre, ms);
     if (dueño && dueño !== c) quien.set(nombre, sumarEn(quien.get(nombre), `${dueño.functionName || '(anónima)'} ${fichero(dueño.url)}:${dueño.lineNumber + 1}`, ms));

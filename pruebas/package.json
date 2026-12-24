@@ -19,6 +19,7 @@
     "fluidez": "node fluidez/medir.mjs",
     "carga": "node fluidez/carga.mjs",
     "recorrido": "node fluidez/recorrido.mjs",
+    "paginas": "node fluidez/paginas.mjs",
     "cuadros": "node fluidez/cuadros.mjs",
     "sombreadores": "node fluidez/sombreadores.mjs"
   },

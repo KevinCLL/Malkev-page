@@ -12,6 +12,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
 | Recorrido | Anda sola por toda la nave, en una ventana de verdad, y dice qué causa cada salto | `npm run recorrido` |
+| Páginas | Del clic en una sala de la portada a estar dentro, y de una página a otra con la nave ya cargada | `npm run paginas` |
 | Cuadros negros | Baja a los planetas y busca píxeles rotos y bloques que se quedan en negro | `npm run cuadros` |
 | Sombreadores | Cuáles tardan en compilarse, sala por sala | `npm run sombreadores` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
@@ -73,8 +74,12 @@ no pierde el contexto y no escribe errores. El informe lleva una captura de cada
 En Windows no es la misma prueba repetida: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su
 manera. Uno grande puede tener la página parada un minuto aunque en Linux o en un Mac salga al momento: con más de 25 s, falla.
 
-`pixeles-rotos.spec.ts` cuida de que no vuelvan los cuadros negros. Entra en cada viaje y comprueba que ningún sombreador se
-libra de la red que tiene la nave para los píxeles rotos (`unificada/sano.js`).
+`cuadros-negros.spec.ts` cuida de que no vuelvan los cuadros negros. Entra en cada viaje y comprueba que ningún sombreador se
+libra de la red que tiene la nave para los píxeles rotos (`unificada/sano.js`). También mueve el borde de la ventana, porque
+cambiar de tamaño un lienzo lo borra: si se hace después de pintar, ese fotograma sale en negro (`unificada/lienzos.js`).
+
+`nave-viva.spec.ts` comprueba que la nave se carga una sola vez por visita: al salir a leer una entrada se queda dormida, sin
+pintar, y al entrar en otra sala se despierta en ella.
 
 ## Fluidez
 
@@ -115,11 +120,18 @@ cuánto varía lo que se avanza de un fotograma al siguiente andando en línea r
 De cada parón de más de 50 ms dice además qué función se llevó el tiempo y qué sombreadores se estrenaron en ese fotograma, con un
 `*` en los que se compilaron ahí mismo. Los parones «libres» son de la tarjeta: suele estar terminando de preparar un sombreador
 que se dibuja por primera vez, aunque se compilara antes. El perfil entero queda en un `.cpuprofile`, que se abre en Chrome
-(Rendimiento). Apuntarlo frena un poco la página; con `--sin-perfil` se mide sin él.
+(Rendimiento), y `node fluidez/pila.mjs <perfil> getProgramParameter` dice quién llamó a esa función cada vez. Apuntarlo frena
+un poco la página; con `--sin-perfil` se mide sin él.
 
 Una tabla dice cuánta memoria se lleva la nave al embarcar, en cada viaje y al volver: la de la página, la de todos los procesos
 del navegador y, en Windows, la de la tarjeta gráfica. En la última fila ya se ha tirado lo que no se usa: si al acabar queda
 bastante más que al embarcar, algo no se suelta.
+
+## Páginas
+
+`npm run paginas` entra en la web por la portada y elige una sala: enseguida, con el ratón ya puesto en ella medio segundo o dos,
+y con el teclado. Dice cuándo se ve la nave, cuándo se está dentro y si la portada se paró mientras tanto. Después va de una sala
+a otra pasando por la portada, con la nave ya cargada.
 
 ## Cuadros negros
 

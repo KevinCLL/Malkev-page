@@ -1,0 +1,106 @@
+// Lo que se espera al pasear por la web: del clic en una sala de la portada a estar dentro, y de una página a otra con la nave ya
+// cargada. Y si la portada se para mientras la nave se carga detrás.
+//
+//   npm run paginas                                   http://localhost:4480, en una ventana: unos cuatro minutos
+//   npm run paginas -- --web http://…  --ventaja 0,0.5,2  --sin-ventana  --pantalla 1920x1080  --calidad ultra
+//
+// «Ventaja» son los segundos que el visitante deja el ratón puesto en la sala antes de pulsar: la nave empieza a cargarse a los
+// 0,15. En «sin ratón» se elige con el teclado y no hay aviso. La cinemática se salta: dura lo que dura.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { navegadorConPerfil, sinCandado } from './comun.mjs';
+
+const { values: op } = parseArgs({
+  options: {
+    web: { type: 'string', default: 'http://localhost:4480' }, ventaja: { type: 'string', default: '0,0.5,2' }, visitas: { type: 'string', default: '2' },
+    'sin-ventana': { type: 'boolean' }, pantalla: { type: 'string', default: '1920x1080' }, calidad: { type: 'string' }, angle: { type: 'string' },
+  },
+});
+const [width, height] = op.pantalla.split('x').map(Number);
+
+/** Antes que nada: en la web, las tareas que la paran; en la nave, cada fotograma. */
+function sondas(preset) {
+  try {
+    localStorage.setItem('malkevnia.intro.v1', '{"modo":"nunca"}');
+    if (preset) localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset }));
+  } catch {}
+  if (window.top === window) {
+    window.__largas = [];
+    new PerformanceObserver((l) => window.__largas.push(...l.getEntries().map((x) => x.duration))).observe({ type: 'longtask', buffered: true });
+  } else {
+    const raf = window.requestAnimationFrame.bind(window), latidos = (window.__latidos = []), latir = (t) => { latidos.push(t); raf(latir); };
+    raf(latir);
+  }
+}
+
+/** Sigue a la nave desde la página de fuera hasta que se está en `sala` (o en el viaje `modo`), y embarca si hace falta. */
+const llegar = (p, { ruta, sala, modo }, desde) => p.evaluate(async ({ ruta, sala, modo, desde }) => {
+  const r = {}, ya = () => Math.round(performance.now() - desde), limite = desde + 240_000;
+  while (performance.now() < limite) {
+    const marco = document.querySelector('#nave-viva iframe, iframe.modulo'), caja = marco?.closest('#nave-viva'), w = marco?.contentWindow, M = w?.Malkevnia;
+    if (location.pathname === ruta && marco && !caja?.hasAttribute('data-dormida')) {
+      r.vista ??= ya();
+      const go = w.document?.getElementById('go'), inicio = w.document?.getElementById('start');
+      if (M?.modos && go && !inicio.hidden && /^EMBARCAR/.test(go.textContent) && !go.disabled && !r.boton) { r.boton = ya(); go.click(); }
+      if (M?.modos && inicio?.hidden) {
+        const q = M.layout.rooms.find((x) => x.id === sala), { x, z } = M.player;
+        const dentro = modo ? M.modos.actual === modo : M.modos.actual === 'nave' && x >= q.x && x <= q.x + q.width && z >= q.z && z <= q.z + q.depth;
+        if (dentro && +w.getComputedStyle(w.document.getElementById('fade')).opacity < 0.5 && !w.document.documentElement.classList.contains('mk-negro')) {
+          r.dentro = ya();
+          const t = w.performance.now();
+          await new Promise((s) => setTimeout(s, 2500));
+          const l = [t, ...w.__latidos.filter((x) => x > t), w.performance.now()]; // si no ha pintado en todo ese rato, el parón es ese
+          r.peor = Math.round(Math.max(0, ...l.slice(1).map((x, i) => x - l[i])));
+          return r;
+        }
+      }
+    }
+    await new Promise((s) => setTimeout(s, 16));
+  }
+  return { ...r, dentro: null };
+}, { ruta, sala, modo, desde });
+
+const s = (ms) => (ms == null ? '' : +(ms / 1000).toFixed(1));
+const PASEO = [
+  { nombre: 'portada → sala de juegos', ruta: '/sala-de-juegos', sala: 'juegos' },
+  { nombre: 'portada → biblioteca', ruta: '/biblioteca', sala: 'biblioteca' },
+  { nombre: 'portada → atlas', ruta: '/atlas', modo: 'atlas' },
+  { nombre: 'portada → camarote', ruta: '/camarote', sala: 'camarote' },
+];
+const entradas = [], paseo = [];
+for (const ventaja of ['sin ratón', ...op.ventaja.split(',').map(Number)]) {
+  const perfil = mkdtempSync(join(tmpdir(), 'malkevnia-paginas-'));
+  for (let v = 1; v <= Number(op.visitas); v++) {
+    const c = await navegadorConPerfil(perfil, op.angle, { ventana: !op['sin-ventana'], pantalla: { width, height } });
+    await c.addInitScript(sinCandado);
+    await c.addInitScript(sondas, op.calidad);
+    const p = c.pages()[0] ?? (await c.newPage()), errores = [];
+    p.on('pageerror', (e) => errores.push(e.message.slice(0, 160)));
+    await p.goto(op.web, { waitUntil: 'load' });
+    const elegir = (ruta) => p.evaluate((r) => { const t = performance.now(); document.querySelector(`main a[href="${r}"]`).click(); return t; }, ruta);
+    let peor = 0, suma = 0;
+    if (ventaja !== 'sin ratón') {
+      await p.locator(`main a[href="${PASEO[0].ruta}"]`).last().hover();
+      await p.waitForTimeout(ventaja * 1000);
+      [peor, suma] = await p.evaluate(() => [Math.max(0, ...window.__largas), window.__largas.reduce((a, x) => a + x, 0)]);
+    }
+    const r = await llegar(p, PASEO[0], await elegir(PASEO[0].ruta));
+    entradas.push({ ventaja: typeof ventaja === 'number' ? `${ventaja} s` : ventaja, visita: v, 'sala a la vista s': s(r.vista), 'EMBARCAR s': s(r.boton), 'dentro s': s(r.dentro), 'peor fotograma al llegar ms': r.peor, 'portada: peor parón ms': Math.round(peor), 'portada: parada en total s': s(suma) });
+    if (ventaja === 0) for (const d of PASEO.slice(1)) {
+      await p.evaluate(() => document.querySelector('a[href="/"]').click());
+      await p.waitForFunction(() => location.pathname === '/' && document.querySelector('main a[href="/atlas"]'));
+      await p.waitForTimeout(1500);
+      const x = await llegar(p, d, await elegir(d.ruta));
+      paseo.push({ visita: v, paso: d.nombre, 'a la vista s': s(x.vista), 'dentro s': s(x.dentro), 'peor fotograma al llegar ms': x.peor });
+    }
+    if (errores.length) console.log(`errores con ventaja ${ventaja}, visita ${v}:`, [...new Set(errores)]);
+    await c.close();
+  }
+  rmSync(perfil, { recursive: true, force: true });
+}
+console.log('\nDe la portada a la sala de juegos, según lo que se tarda en elegir. «Visita 1» es con el navegador recién instalado.');
+console.table(entradas);
+console.log('De una página a otra, con la nave ya cargada:');
+console.table(paseo);
