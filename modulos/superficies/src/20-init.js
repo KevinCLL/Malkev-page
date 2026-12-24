@@ -15,9 +15,9 @@ function haloRedondo(pase, corte = 2.3) {
   return pase;
 }
 /** Como renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra mientras compila. */
-function compilar(renderer, scene, camera, vivo) {
+function compilar(renderer, scene, camera, vivo, alAvanzar) {
   const mats = renderer.compile(scene, camera); if (!(mats instanceof Set) || !renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
-  const limite = now() + 12000; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } if (!mats.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
+  const limite = now() + 60000, total = mats.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } alAvanzar?.(1 - mats.size / total); if (!mats.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
 /** Perfil del planeta sin montar nada (para fichas, listados o comprobar si se puede aterrizar). */
@@ -27,7 +27,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   if (!renderer || !scene || !camera) throw new Error('superficies.init(renderer, scene, camera, planeta, opciones)');
   const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta');
   const Q = { ...CALIDADES[calidad], nivelCueva: calidad, ...(opts.ajustes || {}) };
-  const P = crearPerfil(planeta, opts);
+  const P = opts._perfil || crearPerfil(planeta, opts);
   if (!P) throw new Error('Este destino no tiene superficie en la que aterrizar.');
   const U = crearUniformsComunes();
   const Rvis = clamp(P.radioKm * 1000 / 6, 120e3, 1.2e6);
@@ -268,7 +268,9 @@ export async function explorar(canvas, planeta, opts = {}) {
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
   const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', medir); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
   try {
-    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); sup = init(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja });
+    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); const P = crearPerfil(planeta, opts);
+    if (P) await calentarHorno(renderer, P, () => vivo, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!vivo) return null;
+    sup = init(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P });
     let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); let t = now();
     while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.08 + 0.72 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
     if (!vivo) return null; opts.onCarga?.(0.85, 'Preparando la entrada'); await sup.precalentar(); opts.onCarga?.(1, 'Listo');
