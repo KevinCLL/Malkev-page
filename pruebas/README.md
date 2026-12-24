@@ -9,6 +9,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas, consola del capitán y que lo que se edita en ella cambie en la nave | `npm run e2e` |
 | Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala | `npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
+| Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
 | Arranque | `node probar`, en Linux y en Windows, también con un Node antiguo: arranca desde cero, guarda lo escrito y se cierra bien | `npm run arranque` |
 | Web actual | malkevnia.com (Jekyll) sale idéntica y no publica nada de lo nuevo | solo en el CI |
@@ -64,6 +65,19 @@ si llega a `web/modulos/` un módulo que no monta ninguna, se prueba con su `dem
 
 Van sin tarjeta gráfica (WebGL por software), así que esto no mide el rendimiento; solo que la escena arranca, dibuja,
 no pierde el contexto y no escribe errores. El informe lleva una captura de cada una.
+
+## Fluidez
+
+Con la web abierta (`node probar`), en un ordenador con tarjeta gráfica:
+
+```bash
+npm run fluidez                      # todas las salas, unos 5 minutos
+npm run fluidez -- /biblioteca       # solo una
+```
+
+Usa el Chrome o el Edge instalados, sin abrir ninguna ventana. En cada sala embarca, da una vuelta mirando alrededor y
+saca una tabla: fotogramas por segundo, el peor, lo que tarda cada uno en el procesador y en la tarjeta, y la calidad que
+ha elegido la nave. Para ir a 60 por segundo, ninguno de los dos puede pasar de 16,7 ms.
 
 ## Lighthouse
 

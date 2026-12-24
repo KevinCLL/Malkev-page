@@ -15,7 +15,8 @@
     "informe": "playwright show-report informe",
     "lighthouse": "lhci autorun --config=lighthouse/lighthouserc.cjs",
     "docker": "node --test --test-reporter=spec \"docker/*.test.mjs\"",
-    "arranque": "node --test --test-reporter=spec \"arranque/*.test.mjs\""
+    "arranque": "node --test --test-reporter=spec \"arranque/*.test.mjs\"",
+    "fluidez": "node fluidez/medir.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

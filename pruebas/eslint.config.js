@@ -62,9 +62,9 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
 
-  // Código que corre en el navegador
+  // Código que corre en el navegador (el de fluidez/, a medias: sus sondas se meten en la página)
   {
-    files: ['packages/*/admin/**', 'web/src/**'],
+    files: ['packages/*/admin/**', 'web/src/**', 'pruebas/fluidez/**'],
     languageOptions: { globals: globals.browser },
   },
 
