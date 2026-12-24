@@ -462,7 +462,7 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
   } else {
     // Gigantes y mini-Neptunos
     v.type = 6;
-    const G = (v.gasP = { ban: [12, 0.2, 0.7, 0], hexa: [0.3, 0, 0, 0], pal: [], tur: [0.8, 3, 0.8, 30], ga2: [1, 0.35, 0, 0], vort: [], polo: { color: 0x8a94a8, int: 0 }, termico: null, viento: r.range(0.03, 0.06), relieve: 1 });
+    const G = (v.gasP = { ban: [12, 0.2, 0.7, 0], hexa: [0.3, 0, 0, 0], pal: [], tur: [0.8, 3, 0.8, 30], ga2: [1, 0.35, 0, 0], vort: [], polo: { color: 0x8a94a8, int: 0 }, termico: null, viento: r.range(0.03, 0.06), relieve: { gaseoso: 0.9, jupiter_caliente: 0.75, gigante_helado: 0.45, mini_neptuno: 0.35 }[tipo] ?? 0.7 });
     let extra = {};
     if (tipo === 'mini_neptuno') {
       const [k, e] = elige(r, BRUMOSOS, ctx.variante); v.variante = k; v.varianteNombre = e[1]; G.pal = varia(r, e[2](v, r));

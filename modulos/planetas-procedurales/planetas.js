@@ -1622,7 +1622,7 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
   } else {
     // Gigantes y mini-Neptunos
     v.type = 6;
-    const G = (v.gasP = { ban: [12, 0.2, 0.7, 0], hexa: [0.3, 0, 0, 0], pal: [], tur: [0.8, 3, 0.8, 30], ga2: [1, 0.35, 0, 0], vort: [], polo: { color: 0x8a94a8, int: 0 }, termico: null, viento: r.range(0.03, 0.06), relieve: 1 });
+    const G = (v.gasP = { ban: [12, 0.2, 0.7, 0], hexa: [0.3, 0, 0, 0], pal: [], tur: [0.8, 3, 0.8, 30], ga2: [1, 0.35, 0, 0], vort: [], polo: { color: 0x8a94a8, int: 0 }, termico: null, viento: r.range(0.03, 0.06), relieve: { gaseoso: 0.9, jupiter_caliente: 0.75, gigante_helado: 0.45, mini_neptuno: 0.35 }[tipo] ?? 0.7 });
     let extra = {};
     if (tipo === 'mini_neptuno') {
       const [k, e] = elige(r, BRUMOSOS, ctx.variante); v.variante = k; v.varianteNombre = e[1]; G.pal = varia(r, e[2](v, r));
@@ -3964,8 +3964,9 @@ void main(){
   vec3 alb=mix(uColMedio,C.rgb*C.rgb,uListo);
   float hz=dot(n,L),nv=max(dot(n,V),0.0);
   vec3 Lt=L-n*hz;
-  float a2=textureCube(uColor,normalize(n+Lt*0.012)).a,a3=textureCube(uColor,normalize(n+Lt*0.034)).a;
-  float re=clamp((C.a-a2)*1.6+(C.a-a3)*0.7,-0.6,0.6)*uGiro.z*uListo;
+  // las nubes abultan poco y a lo grande: con el detalle fino el gas parecía de yeso
+  float a1=textureCube(uColor,n,2.6).a,a2=textureCube(uColor,normalize(n+Lt*0.012)).a,a3=textureCube(uColor,normalize(n+Lt*0.045),2.6).a;
+  float re=clamp((C.a-a2)*0.55+(a1-a3)*1.7,-0.6,0.6)*uGiro.z*uListo;
   vec3 sol=uLightColor*OCASO(hz);
   float so=eclipse(vW)*sombraAnillos(vW);
   float dia=smoothstep(-0.12,0.30,hz)*pow(max(hz*0.92+0.08,0.0),0.85);
