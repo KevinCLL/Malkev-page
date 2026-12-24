@@ -1,0 +1,128 @@
+// Audio compartido de La Malkevnia unificada.
+//
+// Un solo interruptor de sonido (el botón «Sonido» de la nave) manda sobre TODO lo que suena:
+// - audio-nave (ambiente de cada sala) lo gestiona la propia nave;
+// - el universo, el vuelo libre y el cine traen su propio sintetizador: aquí se registra cada
+//   AudioContext que se cree en la página y se suspende o reanuda según ese interruptor;
+// - en los modos a pantalla completa se cambia el ambiente (superficies con su propio clima sonoro,
+//   el universo con su música de viaje) y al volver a la nave suena otra vez la sala en la que estabas.
+// Los módulos nuevos no deben crear contexto propio: M.audio.context() y M.audio.bus(capa).
+
+const Nativo = window.AudioContext || window.webkitAudioContext;
+const contextos = new Set();
+let principal = null;              // el contexto de audio-nave
+let sonidoOn = false;              // lo que dice el botón «Sonido» de la nave
+const oyentes = new Set();
+
+export function instalarRegistro() {
+  if (!Nativo || Nativo.__malkevnia) return;
+  class AudioContextMalkevnia extends Nativo {
+    constructor(...args) {
+      super(...args);
+      contextos.add(this);
+      try { this.addEventListener('statechange', () => { if (this.state === 'closed') contextos.delete(this); }); } catch { /* Safari antiguo */ }
+      // si el capitán tiene el sonido quitado, lo nuevo nace callado (salvo audio-nave, que lo lleva la nave)
+      queueMicrotask(() => { if (!sonidoOn && !esPrincipal(this) && this.state !== 'closed') this.suspend().catch(() => {}); });
+    }
+  }
+  AudioContextMalkevnia.__malkevnia = true;
+  window.AudioContext = AudioContextMalkevnia;
+  if (window.webkitAudioContext) window.webkitAudioContext = AudioContextMalkevnia;
+}
+
+const esPrincipal = ctx => {
+  if (!principal) { try { principal = window.AudioNave?.getAnalyser?.()?.context || null; } catch { principal = null; } }
+  return ctx === principal;
+};
+
+function aplicar() {
+  for (const ctx of contextos) {
+    if (esPrincipal(ctx) || ctx.state === 'closed') continue;
+    (sonidoOn ? ctx.resume() : ctx.suspend()).catch(() => {});
+  }
+  for (const f of oyentes) try { f(sonidoOn); } catch (e) { console.warn(e); }
+  dispatchEvent(new CustomEvent('malkevnia:audio', { detail: { muted: !sonidoOn } }));
+}
+
+/** Sigue el botón «Sonido: sí/no» de la nave (lo único que el capitán toca). */
+export function vigilarBoton(boton) {
+  if (!boton) return;
+  const leer = () => { const on = /s[ií]\s*$/i.test(boton.textContent.trim()); if (on !== sonidoOn) { sonidoOn = on; aplicar(); } };
+  new MutationObserver(leer).observe(boton, { childList: true, characterData: true, subtree: true });
+  leer();
+}
+
+// ---------- ambientes para los modos (se añaden a audio-nave.ROOMS) ----------
+const SUPERFICIE_BASE = { verdanza: 'juegos', carmesi: 'recreativa', thalassa: 'proyeccion', gelida: 'biblioteca', izaro: 'ordenador', 'nix-aurea': 'recreativa', lumen: 'bitacora' };
+
+function prepararAmbientes(A) {
+  const R = A?.ROOMS; if (!R || R.__malkevnia) return;
+  for (const [museo, base] of Object.entries(SUPERFICIE_BASE)) {
+    const b = R[base] || R.pasillo; if (!b) continue;
+    // fuera de la nave: sin motor, más aire y más eco; la música de la afición se queda
+    R['sup-' + museo] = { ...b, name: 'Superficie · ' + museo, mood: 'Aire libre, ' + (b.mood || '').toLowerCase(), engine: 0, air: 0.7, airCutoff: 1400, reverb: 0.75, texture: null, floor: 'moqueta', events: {} };
+  }
+  if (R.puente) R.espacio = { ...R.puente, name: 'Espacio abierto', mood: 'Crucero entre estrellas', engine: 0.15, air: 0.05, music: 1, reverb: 0.85, texture: 'stars', events: { blip: 0.01 } };
+  if (R.espacio) R.paseo = { ...R.espacio, name: 'Paseo espacial', mood: 'Vacío, solo el traje y las estrellas', engine: 0, air: 0, music: 0.7, reverb: 0.9, events: {} };
+  if (R.espacio) R.vuelo = { ...R.espacio, name: 'Vuelo libre', mood: 'A los mandos', engine: 0.35, music: 0.6 };
+  Object.defineProperty(R, '__malkevnia', { value: true });
+}
+
+/** Fachada M.audio. `A` es el módulo audio-nave (la misma instancia que usa la nave). */
+export function crearAudio(A, { salaActual }) {
+  prepararAmbientes(A);
+  let externo = null;  // bus para módulos nuevos, entra justo antes de la salida de audio-nave
+  const contexto = () => { try { return A.getAnalyser()?.context || null; } catch { return null; } };
+  const api = {
+    get on() { return sonidoOn; },
+    contextos,
+    context: contexto,
+    /** GainNode al que conectar fuentes nuevas. capa: 'efectos' | 'musica' | 'ambiente' (todas pasan por el silencio global). */
+    bus(capa = 'efectos') {
+      const ctx = contexto(); if (!ctx) return null;
+      if (!externo) { externo = {}; }
+      if (!externo[capa]) { const g = ctx.createGain(); g.gain.value = capa === 'musica' ? 0.6 : 0.8; g.connect(A.getAnalyser()); externo[capa] = g; }
+      return externo[capa];
+    },
+    beep: k => { try { A.beep?.(k); } catch { /* sin audio todavía */ } },
+    /** Compuerta de la esclusa ('out' al salir al casco, 'in' al volver); devuelve su duración en segundos. */
+    airlock: dir => { try { return A.playAirlock?.(dir) ?? 0; } catch { return 0; } },
+    /** Baja una capa un rato sin tocar el volumen del capitán (p. ej. durante una proyección). */
+    duck: (capa, nivel) => { try { return A.duck?.(capa, nivel); } catch { return undefined; } },
+    /** Cambia el ambiente: id de sala o 'espacio' | 'superficie:<museo>' */
+    ambiente(id) {
+      try {
+        const st = A.getState?.(); if (!(st?.ready ?? st?.running)) return;
+        if (id?.startsWith?.('superficie:')) id = 'sup-' + id.slice(11);
+        if (A.ROOMS[id]) A.setRoom(id, { fade: 2.5 });
+      } catch (e) { console.warn('ambiente', e); }
+    },
+    onChange(fn) { oyentes.add(fn); return () => oyentes.delete(fn); },
+  };
+
+  // modos a pantalla completa: superficie con su clima, vuelta a la sala al regresar
+  addEventListener('malkevnia:mode', e => {
+    const { mode, id } = e.detail || {};
+    if (mode === 'superficie' && id) {
+      // la nave no silencia audio-nave al bajar a una superficie: se cambia el clima sonoro
+      setTimeout(() => api.ambiente('superficie:' + id), 50);
+    } else if (mode === 'universo') {
+      // el universo trae su música de viaje (reacciona al salto warp): se enciende si el capitán tiene sonido
+      encenderSonidoUniverso();
+    } else if (mode === 'nave') {
+      const sala = id || salaActual();
+      if (sala) setTimeout(() => api.ambiente(sala), 80);
+    }
+  });
+  return api;
+}
+
+function encenderSonidoUniverso() {
+  if (!sonidoOn) return;
+  let n = 0;
+  const t = setInterval(() => {
+    const b = document.querySelector('.uv-root [data-k="snd"]');
+    if (b && b.getAttribute('aria-pressed') !== 'true') { b.click(); clearInterval(t); }
+    else if (b || ++n > 60) clearInterval(t);
+  }, 250);
+}

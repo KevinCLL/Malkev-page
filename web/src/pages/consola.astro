@@ -1,0 +1,9 @@
+---
+import Sala from '../components/Sala.astro';
+import { hayCatalogo } from '../lib/bitacora';
+
+// La consola de verdad es el panel del catálogo, en /admin/ del mismo dominio: en producción lo sirve
+// el proxy del servidor y en desarrollo el de Vite. Sin catálogo se queda la sala de muestra.
+if (hayCatalogo) return Astro.redirect('/admin/');
+---
+<Sala slug="consola" />

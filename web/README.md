@@ -1,0 +1,107 @@
+# La Malkevnia · nueva malkevnia.com
+
+La web de Malkev como una nave espacial: cada sección es una sala. Astro en modo
+servidor (Node) + PostgreSQL, empaquetado en Docker para su servidor Hetzner.
+
+> Estado: **en preparación**. La web en vivo sigue siendo la de Jekyll (raíz del repo,
+> GitHub Pages). Esta carpeta está excluida de Jekyll en `_config.yml`.
+
+## Arrancar en local
+
+```bash
+cd web
+npm install
+npm run dev          # http://localhost:4321
+```
+
+Sin base de datos ya funciona: la bitácora sale del módulo `modulos/bitacora/posts.json`.
+Para probar con PostgreSQL:
+
+```bash
+cp .env.example .env               # cambia POSTGRES_PASSWORD
+docker compose up -d --build       # web en 127.0.0.1:4321 + PostgreSQL
+docker compose exec web node scripts/seed.mjs   # carga la bitácora en la BDD
+```
+
+## Salas y rutas
+
+Casi todas las salas son sitios de la **nave unificada** (`modulos/nave-unificada/`): su página
+la abre a pantalla completa, directamente en esa sala. Lo que aún no está dentro de la nave se
+monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "Sala en obras".
+
+| Ruta | Sala | Qué se monta |
+| --- | --- | --- |
+| `/` | Puente de mando (portada) | página Astro |
+| `/nave` | Paseo por la nave en 3D | nave, desde el puente |
+| `/bitacora`, `/bitacora/<slug>` | Bitácora del capitán | páginas Astro (API del catálogo, PostgreSQL o `bitacora/posts.json`) |
+| `/sala-de-juegos` | Las Kallax con los juegos de mesa | nave `#sala=juegos` |
+| `/sala-recreativa` | Máquinas recreativas | nave `#sala=recreativa` |
+| `/sala-de-proyeccion` | Filmoteca | nave `#sala=proyeccion` |
+| `/biblioteca` | Libros y manga | nave `#sala=biblioteca` |
+| `/ordenador` | Ordenador de a bordo | nave `#sala=ordenador` (sin nave, una terminal Vue mínima) |
+| `/camarote` | Camarote del capitán | nave `#sala=camarote` |
+| `/plano` | Plano de la nave | nave `#plano` |
+| `/rumbo` | El universo de La Malkevnia | nave `#modo=universo` |
+| `/vuelo-libre` | Pilotar la nave | nave `#modo=vuelo` |
+| `/cartografia` | Otros sistemas estelares | nave `#modo=sistema` |
+| `/planetas` | Planetas procedurales | módulo `planetas-procedurales` · `demo.html` |
+| `/museos` | Museos de los hobbies | módulo `planetas-hobby` · `index.html` |
+| `/sala-de-maquinas` | Reactor y soporte vital | nave `#sala=maquinas` |
+| `/esclusa` | Compuerta al exterior | nave `#sala=esclusa` |
+| `/consola` | Panel de administración (`/admin` del catálogo) | — |
+
+Un fragmento en la URL de la web pasa tal cual a la nave (`/nave#museo=thalassa`). La nave avisa
+por `postMessage` de por dónde va el visitante (`{ fuente: 'malkevnia', evento, detalle }`, con los
+eventos `room` y `mode`) y la URL y el título de la web le siguen: al recargar o compartir la
+dirección se abre en el mismo sitio. Los sitios sin ruta propia quedan como `/nave#sala=pasillo` o
+`/nave#museo=thalassa`. Si un módulo navega a una página de la web, esa página sale del iframe;
+para incrustarla a propósito, añade `?embebido` a su URL.
+
+El registro está en [`src/lib/salas.ts`](src/lib/salas.ts) (sin dependencias, se puede
+importar desde las pruebas). Cada ruta tiene su página en `src/pages/<ruta>.astro`.
+Rutas extra: `/feed.xml` (RSS), `/sitemap.xml`, `/api/salud` (salud para Docker:
+`{ estado, baseDeDatos, catalogo }`) y redirecciones 301 desde las URL antiguas
+(Jekyll `/blog/AAAA/MM/DD/slug/`, `/blog.html`, `/archivo.html`; WordPress `/?p=…`).
+
+## Módulos
+
+Los demás hilos del proyecto construyen cada pieza en 3D como un **módulo**: una carpeta
+`/mnt/project-files/modulos/<nombre>/` con su página y sus ficheros, sin build. El hilo "Unificar
+todos los módulos en la nave" los junta en `nave-unificada`. Para traer la última versión:
+
+```bash
+npm run modulos:sync     # /mnt/project-files/modulos → web/modulos
+```
+
+Copia solo lo que piden las salas del registro (la nave unificada y los módulos sueltos) y las
+entradas de `bitacora/posts.json`, que leen las páginas Astro. Quita lo que ya no usa ninguna sala
+y deja fuera capturas, pruebas y scripts de generación.
+
+Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 304 si no han cambiado.
+
+> **Ojo con el tamaño del repo.** La nave son unos 38 MB, casi todo láminas de portadas, y cada
+> versión nueva de una lámina se queda en el historial de git. Sincroniza cuando haya algo que
+> enseñar, no en cada cambio, y fusiona este trabajo en `master` con **squash** para que solo quede
+> la última copia.
+
+## Seguridad
+
+`src/middleware/` añade a todas las respuestas `Content-Security-Policy: frame-ancestors 'self'`
+(solo nuestras salas pueden meter la web en un iframe), `X-Content-Type-Options: nosniff` y
+`Referrer-Policy`. Los secretos (`DATABASE_URL`, `CATALOGO_API_URL`) se leen al arrancar con
+`astro:env` y nunca quedan dentro de `dist/`.
+
+## Base de datos
+
+La fuente de verdad será la **API del catálogo** (hilo de base de datos y panel, PR #4,
+`packages/catalogo`): define `CATALOGO_API_URL` y la bitácora sale de ahí. El esquema
+propio de `db/migrations/` es provisional y se retirará cuando el catálogo entre en
+el `docker-compose.yml`.
+
+Migraciones SQL en `db/migrations/`, aplicadas en orden por `npm run db:migrate`
+(el contenedor lo hace solo al arrancar). Tablas: `entradas` (bitácora),
+`comentarios` y `piezas` (juegos de mesa, videojuegos, películas, series, libros, manga).
+
+## Despliegue
+
+Ver [DESPLIEGUE.md](DESPLIEGUE.md).

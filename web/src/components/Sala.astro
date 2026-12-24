@@ -1,0 +1,93 @@
+---
+import Nave from '../layouts/Nave.astro';
+import { NAVE_UNIFICADA, sala as buscarSala, salas } from '../lib/salas';
+import { montaje } from '../lib/modulos';
+
+/**
+ * Esqueleto común de una sala. Monta a pantalla completa lo que le toque (ver montaje():
+ * la nave unificada abierta en esta sala, o el módulo suelto); si aún no hay nada, enseña
+ * un marcador y lo que haya en el slot (contenido provisional servido desde Astro).
+ */
+interface Props { slug: string }
+const s = buscarSala(Astro.props.slug);
+const m = montaje(s);
+
+// Para la nave unificada: sitio de la nave (como en `nave`: "sala=juegos", "modo=universo"…) → ruta
+// y título de la web. Lo que no tiene ruta propia (el pasillo, el puente, un museo…) es /nave.
+const pagina = (x: typeof s) => ({ ruta: x.ruta, titulo: `${x.nombre} · La Malkevnia` });
+const paginas = Object.fromEntries(salas.filter((x) => x.nave).map((x) => [x.nave, pagina(x)]));
+const nave = pagina(buscarSala('nave'));
+const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
+---
+{m ? (
+  <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug} inmersivo>
+    <h1 class="solo-lectores">{s.nombre}</h1>
+    <iframe class="modulo" src={m.src} title={s.nombre} allow="fullscreen; autoplay; gamepad; gyroscope; accelerometer; xr-spatial-tracking; clipboard-write"></iframe>
+    <a class="volver panel" href="/">◂ Puente</a>
+    {m.unificada && (
+      <script is:inline define:vars={{ paginas, nave, base }}>
+        const marco = document.querySelector('iframe.modulo');
+        // Enlace profundo: /nave#museo=thalassa abre la nave justo ahí, también si ya se estaba en /nave.
+        if (location.hash.length > 1) marco.src = base + location.hash;
+        addEventListener('hashchange', () => location.reload());
+
+        // La nave avisa de por dónde va el visitante y la dirección y el título le siguen: si la
+        // recarga o la comparte, se abre en el mismo sitio.
+        const seguir = (sitio) => {
+          const p = paginas[sitio] ?? { ruta: `${nave.ruta}#${sitio}`, titulo: nave.titulo };
+          history.replaceState(null, '', p.ruta);
+          document.title = p.titulo;
+        };
+        let aBordo = false; // antes de embarcar la nave ya está en marcha, con el visitante en el puente
+        addEventListener('message', ({ origin, source, data }) => {
+          if (origin !== location.origin || source !== marco.contentWindow || data?.fuente !== 'malkevnia') return;
+          const { evento, detalle } = data;
+          if (evento === 'start') {
+            aBordo = true;
+            document.querySelector('.volver').hidden = true; // a bordo, la vuelta a la web está en la pausa
+          }
+          if (!aBordo || !detalle) return;
+          if (evento === 'room') seguir(`sala=${detalle.id}`);
+          if (evento !== 'mode') return;
+          if (detalle.mode === 'superficie') seguir(`museo=${detalle.id}`);
+          else if (detalle.mode !== 'nave') seguir(`modo=${detalle.mode}`);
+          else if (detalle.id) seguir(`sala=${detalle.id}`);
+        });
+      </script>
+    )}
+  </Nave>
+) : (
+  <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug}>
+    <section class="cabecera">
+      <p class="etiqueta">{s.cubierta} · {s.slug}</p>
+      <h1><span aria-hidden="true">{s.icono}</span> {s.nombre}</h1>
+      <p class="resumen">{s.resumen}</p>
+    </section>
+    <slot />
+    {(s.modulo || s.nave !== undefined) && (
+      <aside class="obras panel">
+        <p class="etiqueta">Sala en obras</p>
+        <p>
+          {s.modulo ? (
+            <>Esta sala se llenará con el módulo <code>{s.modulo}</code> o con la nave unificada. En cuanto exista una de las dos, aparecerá aquí a pantalla completa.</>
+          ) : (
+            <>Esta sala vive dentro de la nave unificada. En cuanto esté lista, aparecerá aquí a pantalla completa.</>
+          )}
+        </p>
+      </aside>
+    )}
+  </Nave>
+)}
+
+<style>
+  .solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .modulo { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 1; }
+  .volver[hidden] { display: none; }
+  .volver { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px; color: var(--text); text-decoration: none; font: 600 13px var(--f-mono); }
+  .cabecera h1 { font-size: clamp(28px, 5vw, 44px); margin: 6px 0 8px; }
+  .resumen { color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
+  .obras { margin-top: 32px; padding: 16px 18px; border-style: dashed; }
+  .obras p { margin: 0 0 6px; }
+  .obras p:last-child { color: var(--muted); }
+  code { font-family: var(--f-mono); font-size: 0.88em; color: var(--glow); }
+</style>
