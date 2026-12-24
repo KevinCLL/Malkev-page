@@ -88,7 +88,7 @@ export const GAL_N = new THREE.Vector3(0.25, 1, 0.35).normalize();
 export const GAL_C = new THREE.Vector3(-0.35, 0.42, -0.85).addScaledVector(GAL_N, -new THREE.Vector3(-0.35, 0.42, -0.85).dot(GAL_N)).normalize();
 
 const GLSL_CIELO = /* glsl */`
-uniform vec3 uGN, uGC;
+uniform vec3 uGN, uGC; uniform float uFina;
 // una nebulosa de emisión: envoltura irregular, gas ondulado, filamentos, cavidad con cúmulo y polvo oscuro delante
 vec3 nebulosa(vec3 d, vec3 c, float rad, float sem, vec3 cA, vec3 cB, vec3 cC, float fuerza){
   float ang = acos(clamp(dot(d, c), -1., 1.))/rad; if (ang > 1.75) return vec3(0.);
@@ -105,6 +105,9 @@ vec3 nebulosa(vec3 d, vec3 c, float rad, float sem, vec3 cA, vec3 cB, vec3 cC, f
   e += mix(cC, vec3(1.), .4)*exp(-ang*ang*11.)*.10*(1. + w.x);
   return e*exp(-pol*vec3(2.0, 2.5, 3.1))*fuerza;
 }
+// polvo de estrellas: motas de un téxel, más apretadas donde hay más luz
+float motas(vec3 d, float esc, float dens){ vec3 x = d*esc, i = floor(x), f = x - i; vec3 h = fract(sin(vec3(dot(i, vec3(127.1, 311.7, 74.7)), dot(i, vec3(269.5, 183.3, 246.1)), dot(i, vec3(113.5, 271.9, 124.6))))*43758.5453);
+  float k = fract(h.x*17.3 + h.y*7.1); return step(1. - dens, k)*exp(-dot(f - .25 - h*.5, f - .25 - h*.5)*11.)*(.25 + 3.2*pow(h.z, 7.)); }
 vec3 cielo(vec3 d){
   float z = dot(d, uGN), cg = dot(d, uGC);
   vec3 q = d*3.1; vec3 w = R4(q*.9).xyz - .5; w += .5*(R4(q*2.1 + w).xyz - .5);
@@ -118,8 +121,9 @@ vec3 cielo(vec3 d){
   float gri = fbm(q*2.0 + w*2.6 + 31., 8), jir = crestas(q*2.6 + w*2.2 + 13., 6);
   float pol = smoothstep(.40, .66, gri*.82 + jir*.22 + .10*bulbo)*exp(-pow((ond + .018 + w.z*.03)*(9.5 - 3.*bulbo), 2.));
   pol += .35*smoothstep(.5, .75, gri)*exp(-pow(ond*5., 2.));
-  vec3 via = mix(vec3(.50, .56, .86), vec3(1., .83, .70), smoothstep(.04, .75, bulbo + .25*nubes*banda));
-  vec3 col = via*luz*.115*exp(-pol*vec3(2.3, 2.9, 3.7));
+  vec3 via = mix(vec3(.50, .56, .86), vec3(.99, .84, .78), smoothstep(.04, .75, bulbo + .25*nubes*banda));
+  vec3 ext = exp(-pol*vec3(2.5, 3.0, 3.35)), col = via*luz*.088*ext;
+  col += (motas(d, uFina, min(.55, luz*.62)) + motas(d.zxy, uFina*.47, min(.20, luz*.13))*1.1)*mix(via, vec3(1.), .35)*ext*.13;
   col += vec3(.60, .20, .42)*.035*banda*smoothstep(.62, .85, fbm(q*4.3 + 77., 5))*exp(-pol*1.4);     // regiones de hidrógeno repartidas por el disco
   // nebulosas (dirección, radio en radianes, semilla, colores: gas exterior, gas interior, filamentos)
   col += nebulosa(d, normalize(vec3( .50,  .33, -.80)), .46, 11.3, vec3(.20, .085, .42), vec3(.62, .20, .46), vec3(.98, .70, .62), .30);
@@ -137,7 +141,7 @@ function hornearCielo(renderer, horno, lado, vivo, avance) {
   const rt = new THREE.WebGLCubeRenderTarget(lado, { type: THREE.UnsignedByteType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   const mat = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT_PLANO,
-    uniforms: { uR: { value: horno.ruido }, uCara: { value: 0 }, uTam: { value: new THREE.Vector2(lado, lado) }, uGN: { value: GAL_N }, uGC: { value: GAL_C } },
+    uniforms: { uR: { value: horno.ruido }, uCara: { value: 0 }, uTam: { value: new THREE.Vector2(lado, lado) }, uGN: { value: GAL_N }, uGC: { value: GAL_C }, uFina: { value: lado * 0.42 } },
     // raíz cuadrada + tramado: 8 bits bastan para degradados casi negros
     fragmentShader: RUIDO + CARA + GLSL_CIELO + 'void main(){ vec3 c = sqrt(cielo(direccion())); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.; gl_FragColor = vec4(c, 1.); }',
   });
@@ -161,7 +165,7 @@ const SALIDA = `
  * crearCielo(renderer, scene, { calidad, sunDir, sol }) → { object, listo (Promise), update(t, camera), setLuz(k), dispose }
  * `setLuz` es la adaptación del ojo: con el planeta o el casco al sol delante, el fondo se apaga; mirando a la oscuridad, se abre.
  */
-export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(0xfff2e2), lado } = {}) {
+export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = new THREE.Color(1, 0.965, 0.915), lado } = {}) {
   const group = new THREE.Group(); group.name = 'cielo'; const baja = calidad === 'baja';
   const horno = compartido(renderer, 'horno', () => crearHorno(renderer));
   const L = lado || (calidad === 'alta' ? 1024 : calidad === 'media' ? 768 : 512);

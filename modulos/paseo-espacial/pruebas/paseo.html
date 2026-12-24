@@ -10,7 +10,7 @@ const Q = new URLSearchParams(location.search), canvas = document.getElementById
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setSize(innerWidth, innerHeight, false);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 6000);
 const reg = window.reg = []; let t = 0;
-const p = P.init(renderer, scene, camera, { container: document.getElementById('capa'), calidad: Q.get('calidad') || 'alta', render: false, planeta: Q.get('planeta') === '0' ? null : undefined, onReturn: r => reg.push('REGRESO ' + JSON.stringify(r)), onTarea: d => reg.push('TAREA ' + d.id), onFase: f => reg.push('FASE ' + f) });
+const p = P.init(renderer, scene, camera, { container: document.getElementById('capa'), calidad: Q.get('calidad') || 'alta', render: false, resolucion: { cielo: +Q.get('cielo') || 384, planeta: +Q.get('mapa') || 1536 }, planeta: Q.get('planeta') === '0' ? null : undefined, onReturn: r => reg.push('REGRESO ' + JSON.stringify(r)), onTarea: d => reg.push('TAREA ' + d.id), onFase: f => reg.push('FASE ' + f) });
 await p.ready;
 Object.assign(window, { P, p, THREE, renderer, scene, camera, V: (x, y, z) => new THREE.Vector3(x, y, z) });
 p.tasks.on('mensaje', m => reg.push(`${m.de}: ${m.texto}`));
@@ -20,6 +20,8 @@ window.tecla = tecla;
 window.sim = (seg, teclas = [], hz = 60) => { teclas.forEach(k => tecla(k, true)); const n = Math.round(seg * hz); for (let i = 0; i < n; i++) { t += 1 / hz; p.update(1 / hz); } teclas.forEach(k => tecla(k, false)); return st(); };
 window.st = () => { const s = p.eva.state; return `${p.tasks.phase} · pos ${s.position.toArray().map(v => v.toFixed(2))} v ${s.speed.toFixed(2)} cable ${s.tether.length.toFixed(1)}${s.tether.attached ? '' : ' (suelto)'} O2 ${(s.oxygen * 100).toFixed(1)} prop ${(s.fuel * 100).toFixed(0)} dentro ${s.inside} · prompt ${p.tasks.prompt ? p.tasks.prompt.texto + ' ' + (p.tasks.prompt.progreso ?? '') : '-'} · ${p.tasks.list.map(x => x.id + ':' + x.estado).join(' ')}`; };
 window.foto = (n = 1) => { for (let i = 0; i < n; i++) p.update(1 / 60); p.env.render(); };
+/** Foto con una cámara libre (sin tocar el traje). */
+window.retrato = (x, y, z, tx, ty, tz, fov = 50) => { p.update(1 / 60); const pa = camera.parent, f = camera.fov; pa?.remove(camera); scene.add(camera); camera.position.set(x, y, z); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(tx, ty, tz); camera.updateMatrixWorld(); for (let i = 0; i < 40; i++) p.env.update(1 / 10, t); p.env.render(); scene.remove(camera); (pa || scene).add(camera); camera.fov = f; camera.updateProjectionMatrix(); };
 window.mira = (x, y, z) => { p.eva.lookAt(x.isVector3 ? x : new THREE.Vector3(x, y, z)); sim(0.4); };
 window.pon = (pos, mirar) => { p.eva.teleport(pos.clone(), mirar.clone()); sim(0.3); };
 /** Vuela de verdad (con propulsores) hasta un punto: orienta, empuja y frena. Devuelve los segundos. */
@@ -33,5 +35,6 @@ window.suelda = id => {
   const w = p.hull.anchors.welds?.find?.(x => x.id === id) || p.hull.anchors[id]; const q = w.position.clone().addScaledVector(w.normal, 1.5);
   pon(q, w.position); return st();
 };
+window.sinHud = (b = true) => { document.getElementById('capa').style.opacity = b ? 0 : 1; };
 window.__listo = true;
 </script></body></html>

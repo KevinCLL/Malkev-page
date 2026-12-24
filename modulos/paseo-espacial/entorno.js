@@ -6,15 +6,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { crearCielo } from './cielo.js';
+import { crearPlaneta } from './planeta.js';
 
 // Hacia el sol: proa, por encima y a estribor (ilumina el lomo y el flanco de la esclusa; el planeta queda en cuarto).
 export const SUN_DIR = new THREE.Vector3(0.62, 0.55, 0.56).normalize();
-
-// Paletas del cielo por planeta (las mismas que usa el viaje por el universo).
-const CIELOS = {
-  thalassa: [0x3b2bd0, 0x18a7d4, 0x9a4fff], verdalia: [0x6b26b8, 0x22c49a, 0xff5fb0], brasa: [0x7a1f6a, 0xd2602a, 0xff3d6e],
-  gelida: [0x2a3fb0, 0x5fd8ff, 0xb18cff], opalia: [0x3a1890, 0x3ad0ff, 0xff7ae0], izaro: [0x4f22b0, 0x2fa6c9, 0xe07dff], abismo: [0x40136e, 0xb0502a, 0x7a2cff],
-};
 
 /** Pinta el fondo y después la escena del paseo encima (limpiando solo la profundidad). */
 class DosEscenasPass extends Pass {
@@ -32,76 +28,16 @@ function lienzo(n, dibujar) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// Cielo de reserva (si universo-3d no carga): estrellas con color, una banda galáctica y nebulosa lila.
-function cieloReserva(scene, { radius = 900, palette = CIELOS.thalassa } = {}) {
-  const group = new THREE.Group(); group.renderOrder = -10;
-  const [a, b, c] = palette.map(h => new THREE.Color(h));
-  const neb = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { uA: { value: a }, uB: { value: b }, uC: { value: c } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 uA, uB, uC;
-      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
-      float n(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
-                   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
-      float fbm(vec3 p){ float s=0., k=.5; for(int i=0;i<5;i++){ s+=k*n(p); p*=2.07; k*=.5; } return s; }
-      void main(){ vec3 d = normalize(vD); float band = exp(-pow(dot(d, normalize(vec3(.25,1.,.35)))*3.2, 2.));
-        float f = fbm(d*3.1), g = fbm(d*7.3+3.);
-        vec3 col = vec3(.004,.003,.012) + uA*.05*band*f + uB*.03*band*g*g + uC*.025*pow(f,3.);
-        gl_FragColor = vec4(col, 1.); }`,
-  }));
-  neb.renderOrder = -10; group.add(neb);
-  const N = 9000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
-  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < N; i++) {
-    const u = r() * 2 - 1, t = r() * Math.PI * 2, q = Math.sqrt(1 - u * u);
-    pos.set([Math.cos(t) * q * radius * 0.95, u * radius * 0.95, Math.sin(t) * q * radius * 0.95], i * 3);
-    const k = 0.35 + Math.pow(r(), 6) * 6, w = r(); col.set([k * (0.85 + 0.25 * w), k * 0.86, k * (1.05 - 0.2 * w)], i * 3);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, depthWrite: false, depthTest: false }));
-  pts.renderOrder = -9; group.add(pts);
-  scene.add(group);
-  return { object: group, update(t, cam) { if (cam) cam.getWorldPosition(group.position); }, dispose() { scene.remove(group); neb.geometry.dispose(); neb.material.dispose(); g.dispose(); pts.material.dispose(); } };
-}
-
-// Planeta de reserva: océano violeta con nubes y atmósfera (si universo-3d/planets no carga).
-function planetaReserva(sunDir) {
-  const R = 60;
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uSun: { value: sunDir.clone() } },
-    vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `uniform vec3 uSun; varying vec3 vN; varying vec3 vP;
-      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }
-      float n(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
-                   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
-      float fbm(vec3 p){ float s=0., k=.5; for(int i=0;i<6;i++){ s+=k*n(p); p*=2.03; k*=.5; } return s; }
-      void main(){ vec3 N = normalize(vN); float l = dot(N, normalize(uSun));
-        float land = smoothstep(.55,.6, fbm(N*3.));
-        vec3 sea = vec3(.02,.05,.16), ground = vec3(.16,.12,.24);
-        float cl = smoothstep(.5,.8, fbm(N*6.+vec3(4.)));
-        vec3 c = mix(mix(sea, ground, land), vec3(1.), cl*.85) * max(l, 0.) * 2.2;
-        vec3 V = normalize(cameraPosition - vP); float rim = pow(1. - max(dot(N, V), 0.), 3.);
-        c += vec3(.35,.45,1.) * rim * smoothstep(-.25,.4,l) * 1.6;
-        gl_FragColor = vec4(c, 1.); }`,
-  });
-  const object = new THREE.Mesh(new THREE.SphereGeometry(R, 128, 64), mat);
-  return { object, radius: R, info: { nombre: 'Thalassa', estrella: { color: 0xfff2e2 } }, update() {}, dispose() { object.geometry.dispose(); mat.dispose(); } };
-}
-
 /**
  * createEnvironment(renderer, scene, camera, opts) → env
- * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para ajustar la sombra), sunDir }
+ * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para la sombra y la adaptación del ojo), sunDir, resolucion: { cielo, planeta } }
  * env: { ready (Promise), bgScene, bgCamera, sun, sunDir, planetInfo, update(dt, t), render(), setSize(w, h), dispose() }
  */
 export function createEnvironment(renderer, scene, camera, opts = {}) {
   const calidad = opts.calidad || 'alta';
   const sunDir = (opts.sunDir || SUN_DIR).clone().normalize();
+  // Thalassa se pinta con planeta.js (pensado para verse desde la órbita). Otro id carga ese mundo de universo-3d; null, sin planeta.
   const planetaId = opts.planeta === undefined ? 'thalassa' : opts.planeta;
-  const palette = CIELOS[planetaId] || CIELOS.thalassa;
-  const base = opts.universoUrl ? new URL(opts.universoUrl, location.href) : new URL('../../universo-3d/universo.js', import.meta.url);
 
   // ---------- escena de fondo (cielo + planeta), con su propia cámara
   const bgScene = new THREE.Scene();   // planeta (y sus luces)
@@ -109,13 +45,13 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   const bgCamera = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.5, 6000);
   const bgSun = new THREE.DirectionalLight(0xffffff, 3); bgSun.position.copy(sunDir).multiplyScalar(100); bgScene.add(bgSun);
   bgScene.add(new THREE.AmbientLight(0x6a5aa0, 0.06));
-  let sky = cieloReserva(skyScene, { radius: 900, palette });
-  let planet = null, planetInfo = null;
-  // el planeta, abajo (hacia el vientre de la nave), llenando medio cielo
-  const planetDir = new THREE.Vector3(0.15, -1, 0.45).normalize();
+  const starColor = new THREE.Color(1, 0.965, 0.915);
+  const sky = crearCielo(renderer, skyScene, { calidad, sunDir, sol: starColor, lado: opts.resolucion?.cielo });
+  // el planeta, abajo (hacia el vientre de la nave) y un poco a estribor: al abrirse la compuerta se ve el horizonte
+  const planetDir = new THREE.Vector3(0.02, -0.955, 0.30).normalize();
+  let planet = planetaId === 'thalassa' ? crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }) : null, planetInfo = planet?.info || null;
 
   // ---------- luces de la escena del paseo
-  const starColor = new THREE.Color(0xfff2e2);
   const sun = new THREE.DirectionalLight(starColor, 3.1);
   sun.castShadow = calidad !== 'baja';
   const sm = calidad === 'alta' ? 4096 : 2048;
@@ -123,7 +59,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035;
   sun.shadow.radius = 2;
   scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(0x7a64c8, 0x284c88, 0.32); // cielo lila arriba, brillo azulado del planeta abajo
+  const hemi = new THREE.HemisphereLight(0x4a4468, 0x7fa0cc, 0.16); // apoyo leve: el brillo azul del planeta desde abajo ya llega por los reflejos
   scene.add(hemi);
 
   // ajusta la caja de sombra al casco visto desde el sol
@@ -191,12 +127,11 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   let envRT = null;
   const pmrem = new THREE.PMREMGenerator(renderer);
   function rehacerReflejos() {
-    const old = envRT;
-    sky.update?.(0, null); sky.object?.position?.set(0, 0, 0);
-    bgCamera.position.set(0, 0, 0);
-    const so = sky.object; if (so) bgScene.add(so);   // cielo y planeta juntos solo para el mapa de reflejos
+    const old = envRT, luz = sky.luz;
+    sky.object.position.set(0, 0, 0); sky.setLuz(1); sky.sol.visible = false;   // el brillo del sol ya lo da la luz direccional
+    bgScene.add(sky.object);   // cielo y planeta juntos solo para el mapa de reflejos
     envRT = pmrem.fromScene(bgScene, 0.035, 0.5, 5000);
-    if (so) skyScene.add(so);
+    skyScene.add(sky.object); sky.sol.visible = true; sky.setLuz(luz);
     scene.environment = envRT.texture;
     old?.dispose();
   }
@@ -214,29 +149,42 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     composer.addPass(new OutputPass());
   }
 
-  // ---------- carga asíncrona del cielo y el planeta de universo-3d
+  // ---------- espera a que estén horneados el cielo y el planeta (o carga otro mundo de universo-3d)
+  let vivo = true;
   const ready = (async () => {
-    try {
-      const mod = await import(base.href);
-      if (mod.createSkybox) {
-        const nuevo = mod.createSkybox(skyScene, { radius: 900, starCount: calidad === 'baja' ? 6000 : 12000, palette, star: { dir: sunDir.toArray(), color: starColor.getHex(), intensity: 1 } });
-        sky.dispose(); sky = nuevo;
-      }
-    } catch (e) { console.warn('[paseo] cielo de universo-3d no disponible, uso el de reserva', e); }
-    if (planetaId) {
+    if (planetaId && !planet) {
       try {
-        const pm = await import(new URL('planets/' + planetaId + '.js', base).href);
-        planet = (pm.default || pm.create)(THREE, { sunDir: sunDir.clone(), renderer });
-      } catch (e) { console.warn('[paseo] planeta de universo-3d no disponible, uso uno de reserva', e); planet = planetaReserva(sunDir); }
-      const ang = THREE.MathUtils.degToRad(42); // radio angular aparente
-      planet.object.position.copy(planetDir).multiplyScalar(planet.radius / Math.sin(ang));
-      bgScene.add(planet.object);
-      planetInfo = planet.info || null;
-      if (planetInfo?.estrella?.color != null) { starColor.setHex(planetInfo.estrella.color); sun.color.copy(starColor); }
+        const base = opts.universoUrl ? new URL(opts.universoUrl, location.href) : new URL('../../universo-3d/universo.js', import.meta.url);
+        const pm = await import(new URL('planets/' + planetaId + '.js', base).href), otro = (pm.default || pm.create)(THREE, { sunDir: sunDir.clone(), renderer });
+        otro.object.position.copy(planetDir).multiplyScalar(otro.radius / Math.sin(THREE.MathUtils.degToRad(42))); planetInfo = otro.info || null;
+        if (planetInfo?.estrella?.color != null) sun.color.setHex(planetInfo.estrella.color);
+        if (vivo) { planet = otro; bgScene.add(otro.object); }
+      } catch (e) { console.warn('[paseo] no se pudo cargar el planeta ' + planetaId + '; uso Thalassa', e); planet = crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }); planetInfo = planet.info; }
     }
-    rehacerReflejos();
+    await Promise.all([sky.listo, planet?.listo]);
+    if (vivo) rehacerReflejos();
     return true;
   })();
+
+  // ---------- adaptación del ojo: con el planeta de día, el sol o el casco iluminado delante, el fondo se apaga; hacia la oscuridad, se abre
+  const ojo = { luz: 0.6, k: 0.6, i: 0, m: new Float32Array(9) }, rd = new THREE.Vector3(), rp = new THREE.Vector3(), rn = new THREE.Vector3();
+  let visor = 0;
+  function mirarLuz(dt, dentro, oscuro) {
+    for (let v = 0; v < 2; v++) {   // dos rayos por fotograma, nueve en total
+      const i = ojo.i = (ojo.i + 1) % 9, a = i * Math.PI / 4, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (i ? 0.62 : 0);
+      rd.set(Math.cos(a) * t * Math.min(camera.aspect, 1.6), Math.sin(a) * t, -1).normalize().applyQuaternion(q);
+      let L = Math.max(planet?.luzHacia?.(rd) || 0, rd.dot(sunDir) > 0.975 ? 1.5 : 0);
+      if (opts.hull?.sdf) { rp.copy(camPos); let rec = 0; for (let k = 0; k < 40 && rec < 90; k++) { const d = opts.hull.sdf(rp); if (d < 0.05) { opts.hull.normal(rp, rn); L = 0.06 + Math.max(0, rn.dot(sunDir)) * 1.05; break; } const paso = Math.max(d, 0.08); rp.addScaledVector(rd, paso); rec += paso; } }
+      ojo.m[i] = L;
+    }
+    let s = ojo.m[0] * 1.6; for (let i = 1; i < 9; i++) s += ojo.m[i]; s /= 9.6; if (dentro) s = 0.5;
+    ojo.luz = s; const x = Math.min(1, s / 0.5), meta = 1.45 - 1.08 * x * (2 - x);
+    ojo.k += (meta - ojo.k) * (1 - Math.exp(-dt / (meta < ojo.k ? 0.45 : 1.7)));
+    sky.setLuz(ojo.k);
+    visor += ((oscuro || 0) - visor) * (1 - Math.exp(-dt / ((oscuro || 0) > visor ? 0.05 : 0.5)));
+    renderer.toneMappingExposure = exposicion * (1 - 0.45 * visor) * (1 + 0.10 * Math.max(0, Math.min(1, (ojo.k - 0.6) / 0.7)));
+  }
+  const exposicion = renderer.toneMappingExposure;
 
   const q = new THREE.Quaternion(), camPos = new THREE.Vector3();
   function pintar(r) {
@@ -253,13 +201,15 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   return {
     ready, bgScene, skyScene, bgCamera, sun, hemi, sunDir, composer, bloom,
     get planetInfo() { return planetInfo; },
-    update(dt, tt) {
+    /** extra.dentro: la cámara está en la esclusa (el ojo se adapta a las luces de la sala). extra.visor (0–1): el visor se oscurece con el arco de soldar. */
+    update(dt, tt, extra = {}) {
       t = tt ?? (t + dt);
       camera.updateMatrixWorld();
       camera.getWorldQuaternion(q); camera.getWorldPosition(camPos);
       bgCamera.quaternion.copy(q); bgCamera.position.set(0, 0, 0);
       if (bgCamera.fov !== camera.fov || bgCamera.aspect !== camera.aspect) { bgCamera.fov = camera.fov; bgCamera.aspect = camera.aspect; bgCamera.updateProjectionMatrix(); }
       bgCamera.updateMatrixWorld();
+      mirarLuz(dt, !!extra.dentro, extra.visor);
       sky.update(t, bgCamera);
       planet?.update?.(dt, t, ctxPlaneta);
       flare?.update(dt, camera, camPos);
@@ -275,6 +225,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     },
     setBloom(on) { if (bloom) bloom.enabled = on; },
     dispose() {
+      vivo = false; renderer.toneMappingExposure = exposicion;
       scene.remove(sun, sun.target, hemi); sun.dispose?.();
       flare?.dispose();
       sky?.dispose?.();

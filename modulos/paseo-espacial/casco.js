@@ -247,9 +247,9 @@ const GLSL_CHAPA = /* glsl */`
       vec2 dE = min(f, sz - f), sg = sign(f - sz * .5); float claro = est < 1.5 ? 1. : 0., hw = mix(.007, .0095, claro);
       float lx = cob(dE.x, hw, w.x), ly = cob(dE.y, hw, w.y), l = max(lx, ly);
       float hp = h21(id * 1.7 + sem * 3.1), hq = h21(id * 2.3 + sem + 5.2);
-      col *= mix(mix(.72, 1.3, hp), mix(.9, 1.045, hp), claro);
+      col *= mix(mix(.72, 1.3, hp), mix(.845, 1.05, hp), claro);
       // algún panel de otro tono: lavanda en la chapa clara, casi negro en las losetas
-      if (hq > .955) col *= mix(vec3(.6), vec3(.86, .84, .92), claro);
+      if (hq > .955) col *= mix(vec3(.6), vec3(.80, .78, .88), claro);
       rug = clamp(rug + (hq - .5) * .16, .05, 1.);
       #ifndef CHAPA_SIMPLE
         float b = .02; vec2 cerca = clamp(1.3 - w / b, 0., 1.);
@@ -306,10 +306,10 @@ export function materialChapa(calidad) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (gGr.x != 0. || gGr.y != 0.) normal = inclina(normal, gGr);')
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo * gAo;
         #ifdef USE_CLEARCOAT
-          clearcoatSpecularIndirect *= gAo * (1. - .85 * step(.5, gMet)); clearcoatSpecularDirect *= 1. - .85 * step(.5, gMet);
+          float barniz = (1. - .85 * step(.5, gMet)) * step(vEst.x, 5.5); clearcoatSpecularIndirect *= gAo * barniz; clearcoatSpecularDirect *= barniz;
         #endif`);
   };
-  m.customProgramCacheKey = () => 'mkv-chapa-4-' + calidad;
+  m.customProgramCacheKey = () => 'mkv-chapa-5-' + calidad;
   return m;
 }
 
@@ -764,7 +764,7 @@ export function buildHull(layout, opts = {}) {
     luzL(V(2, H + 0.3, z), V(xF - 0.4, H + 0.3, z), 0.022, n, '#b89cf0', 0.8);
   }
   for (const s of [-1, 1]) for (const x of [20, xP0 + 2.4]) { // bloques de maniobra en el hombro
-    const y = yS + 0.45, z = zc + s * (hw - 1.55), g = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationX(s * 0.36)); T.con(g, () => { T.usa(MAT.grafitoLiso, 141); T.caja(0, 0.1, 0, 0.55, 0.26, 0.42, 0.08); T.usa(MAT.tobera, 142); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 0, s]]) { const d = V(a, 0.25, c).normalize(), o = V(a * 0.5, 0.16, c * 0.36); T.cil(o, o.clone().addScaledVector(d, 0.26), 0.05, 0.13, 14, false); T.cil(o.clone().addScaledVector(d, 0.26), o.clone().addScaledVector(d, 0.02), 0.12, 0.04, 14, false); } T.cil(V(0, 0.34, 0), V(0, 0.6, 0), 0.05, 0.13, 14, false); T.cil(V(0, 0.6, 0), V(0, 0.36, 0), 0.12, 0.04, 14, false); });
+    const y = yS + 0.45, z = zc + s * (hw - 1.55), g = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationX(s * 0.36)); T.con(g, () => { T.usa(MAT.lavanda, 141); T.caja(0, 0.1, 0, 0.55, 0.26, 0.42, 0.08); T.usa(MAT.grafitoLiso, 141); T.caja(0, 0.02, 0, 0.57, 0.07, 0.44, 0.03); T.usa(MAT.asidero, 141); T.caja(0, 0.3, 0, 0.4, 0.075, 0.435, 0.02); T.usa(MAT.tobera, 142); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 0, s]]) { const d = V(a, 0.25, c).normalize(), o = V(a * 0.5, 0.16, c * 0.36); T.cil(o, o.clone().addScaledVector(d, 0.26), 0.05, 0.13, 14, false); T.cil(o.clone().addScaledVector(d, 0.26), o.clone().addScaledVector(d, 0.02), 0.12, 0.04, 14, false); } T.cil(V(0, 0.34, 0), V(0, 0.6, 0), 0.05, 0.13, 14, false); T.cil(V(0, 0.6, 0), V(0, 0.36, 0), 0.12, 0.04, 14, false); });
     solido(caja6(x - 0.6, y - 0.3, z - 0.6, x + 0.6, y + 0.45, z + 0.6), (X, Y, Z) => Math.max(Math.abs(X - x) - 0.55, Math.abs(Y - y - 0.05) - 0.34, Math.abs(Z - z) - 0.5));
   }
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { // radiadores planos en los hombros

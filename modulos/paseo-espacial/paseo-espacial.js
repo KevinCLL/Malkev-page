@@ -54,7 +54,7 @@ class Paseo {
       fov: camera.fov, near: camera.near, far: camera.far, camParent: camera.parent,
     };
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = opts.exposicion ?? 0.92;
+    renderer.toneMappingExposure = opts.exposicion ?? 0.80;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = this.calidad !== 'baja';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -66,7 +66,7 @@ class Paseo {
     scene.add(this.hull.object);
     this.room = buildAirlockRoom(this.layout, { paredes: true, luces: true, calidad: this.calidad });
     scene.add(this.room.object);
-    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir });
+    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion });
     this.eva = createEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
       opts: { tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
@@ -134,8 +134,8 @@ class Paseo {
     tasks.update(dt, this.t);
     room.update?.(dt, this.t);
     hull.update?.(dt, this.t, camera);
-    env.update(dt, this.t);
     const s = eva.state;
+    env.update(dt, this.t, { dentro: s.inside && s.view === 'casco', visor: (tasks.arc || 0) > 0.05 && s.view === 'casco' ? 1 : 0 });
     const ubicacion = env.planetInfo?.nombre ? `Órbita alta de ${env.planetInfo.nombre}` : 'Órbita alta';
     hud.update(dt, { eva: s, tasks, camera, markers: tasks.markers, ubicacion });
     const empuje = Math.min(1, s.thrust ? s.thrust.length() : 0);
@@ -188,13 +188,13 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   const antes = { toneMapping: renderer.toneMapping, exposure: renderer.toneMappingExposure, colorSpace: renderer.outputColorSpace, shadow: renderer.shadowMap.enabled,
     shadowType: renderer.shadowMap.type, autoClear: renderer.autoClear, clearColor: renderer.getClearColor(new THREE.Color()), clearAlpha: renderer.getClearAlpha(),
     background: scene.background, environment: scene.environment, fov: camera.fov, near: camera.near, far: camera.far };
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = opts.exposicion ?? 0.92;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = opts.exposicion ?? 0.80;
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = calidad !== 'baja'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.background = null;
   camera.fov = 50; camera.near = 0.1; camera.far = 6000; camera.updateProjectionMatrix();
   const hull = buildHull(layout, { calidad, ventanas: 'interior' });
   scene.add(hull.object);
-  const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl });
+  const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion });
   const c = hull.bounds.getCenter(new THREE.Vector3());
   const L = hull.dims?.L || layout.ship.width;
   let t = opts.t0 ?? 0, controls = null, disposed = false;

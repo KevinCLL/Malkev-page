@@ -18,6 +18,7 @@ const F = {
   recoger: 1.7, ojo: V(0, 0.3, -0.05),
 };
 const NC = 56; // nudos del cable
+const SILICONA = { ...MAT.telaGris, c: MAT.lavanda.c.map ? MAT.lavanda.c.map(v => v * 0.62) : MAT.lavanda.c, r: 0.72, m: 0, e: 6 }; // yemas de los guantes
 
 export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const calidad = opts.calidad || 'alta', baja = calidad === 'baja';
@@ -254,9 +255,13 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const LB = 0.31, LA = 0.29, LM = 0.42, LP = 0.41, lados = [-1, 1].map(s => {
     const br = pieza(tramo(0.082, 0.068, LB, true), astro, false), an = pieza(tramo(0.068, 0.054, LA, false, true), astro, false);
     const mano = pieza(T => { // guante en postura de agarre: la barra pasa por el origen, a lo largo de X
-      T.usa(MAT.telaGris, 5); T.caja(0, 0.052, 0.012, 0.047, 0.045, 0.02, 0.014); T.cil(V(0, 0.09, 0.012), V(0, 0.135, 0.014), 0.036, 0.046, 14); T.usa(MAT.grafitoLiso, 6);
-      for (let d = 0; d < 4; d++) { const x = -0.036 + d * 0.024; T.tubo([V(x, 0.016, 0.026), V(x, -0.022, 0.022), V(x, -0.033, -0.01), V(x, -0.012, -0.034)], 0.0115, 7); } T.tubo([V(-s * 0.05, 0.05, 0.004), V(-s * 0.056, 0.018, -0.024), V(-s * 0.03, -0.004, -0.036)], 0.013, 7);
-      T.usa(MAT.violeta, 7); T.caja(0, 0.062, 0.034, 0.03, 0.02, 0.003, 0.002);
+      T.usa(MAT.tela, 5); T.caja(0, 0.056, 0.012, 0.05, 0.042, 0.023, 0.016); T.cil(V(0, 0.088, 0.012), V(0, 0.138, 0.014), 0.04, 0.05, 18);
+      T.usa(MAT.telaGris, 6); for (const y of [0.1, 0.118]) torneado(T, [[y - 0.007, 0.044], [y, 0.0505], [y + 0.007, 0.047]], 18, 1, 1, 0, 0, 0.013);
+      T.usa(MAT.violeta, 6); torneado(T, [[0.128, 0.05], [0.128, 0.054], [0.14, 0.054], [0.14, 0.05]], 18, 1, 1, 0, 0, 0.013);
+      T.usa(MAT.perlaLisa, 7); T.caja(0, 0.062, 0.037, 0.036, 0.026, 0.004, 0.003);
+      const dedo = (a, b, c, d, r) => { T.usa(MAT.tela, 8); T.tubo([a, a.clone().lerp(b, 0.5), b], r * 1.08, 10); T.bola(a, r * 1.12, 10, 8); T.usa(MAT.telaGris, 9); T.bola(b, r * 1.17, 10, 8); T.usa(SILICONA, 10); T.tubo([b, c, d], r, 10); T.bola(d, r, 10, 8); T.bola(c, r * 1.03, 10, 8); };
+      for (let d = 0; d < 4; d++) { const x = -0.0375 + d * 0.025, k = d === 0 || d === 3 ? 0.92 : 1; dedo(V(x, 0.022, 0.029), V(x, -0.02 * k, 0.028), V(x, -0.036 * k, -0.004), V(x, -0.017, -0.034), 0.0112); }
+      dedo(V(-s * 0.05, 0.058, 0.002), V(-s * 0.06, 0.024, -0.022), V(-s * 0.046, 0.002, -0.036), V(-s * 0.02, -0.008, -0.043), 0.0128);
     }, astro, false);
     const mu = pieza(tramo(0.112, 0.09, LM, true)), pi = pieza(T => { tramo(0.092, 0.07, LP, false)(T); T.usa(MAT.grafitoLiso, 8); T.caja(0, -LP - 0.055, -0.045, 0.062, 0.05, 0.135, 0.025); T.usa(MAT.perlaLisa, 8); T.caja(0, -LP - 0.02, -0.03, 0.066, 0.04, 0.1, 0.025); });
     return { s, br, an, mano, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() };
@@ -281,8 +286,10 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
       const i = L.s < 0 ? 0 : 1, k = amort(0.11, dt); let agarra = false;
       // reposo: brazos flotando; con propulsión, a los mandos de la mochila
       L.meta.set(L.s * (0.34 + 0.02 * Math.sin(t * 0.7 + i)), -0.27 + 0.03 * Math.sin(t * 0.55 + i * 2), -0.24 + 0.03 * Math.cos(t * 0.5 + i)); if (prop > 0.05) L.meta.lerp(w1.set(L.s * 0.36, -0.12, -0.16), Math.min(1, prop * 1.5));
-      ex.set(1, 0, 0); ey.set(0, 1, 0);
-      if (ag.r && !(L.s > 0 && herramienta) && !(L.s < 0 && llevado)) { agarra = true; L.meta.copy(ag.manos[i].p).sub(pos).applyQuaternion(qInv); enRail(ag.r, ag.s, w1, ex); ex.applyQuaternion(qInv); if (ex.x < 0) ex.negate(); ey.copy(ag.n).applyQuaternion(qInv); }
+      ex.set(1, 0, 0); ey.set(0, 1, 0); let cruza = false;
+      // si la barra queda al otro lado del cuerpo, esa mano no se cruza por delante de la cara: agarra solo la cercana
+      if (ag.r) { w1.copy(ag.manos[i].p).sub(pos).applyQuaternion(qInv); cruza = w1.x * L.s < (L.cruza ? -0.06 : -0.16); } L.cruza = cruza;
+      if (ag.r && !cruza && !(L.s > 0 && herramienta) && !(L.s < 0 && llevado)) { agarra = true; L.meta.copy(ag.manos[i].p).sub(pos).applyQuaternion(qInv); enRail(ag.r, ag.s, w1, ex); ex.applyQuaternion(qInv); if (ex.x < 0) ex.negate(); ey.copy(ag.n).applyQuaternion(qInv); }
       else if (L.s > 0 && mezclaH > 0.02) { L.meta.lerp(w1.set(0.2 + 0.004 * Math.sin(t * 1.3), 0.1 + 0.005 * Math.sin(t * 0.9), -0.4), suave(mezclaH)); ex.set(0, 0.25, -1).normalize(); ey.set(0.35, -0.9, 0.2).normalize(); }
       else if (L.s < 0 && mezclaL > 0.02) { L.meta.lerp(w1.set(-0.3, 0.0, -0.42), suave(mezclaL)); ex.set(0.2, 0, -1).normalize(); ey.set(-0.8, 0.5, 0.2).normalize(); }
       else { ex.set(0.25 * L.s, 0, -1).normalize(); ey.set(L.s * 0.45, 0.8, 0.25).normalize(); }
@@ -296,7 +303,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     llevar.position.set(-0.2, 0.02 - 0.25 * (1 - suave(mezclaL)), -0.66); llevar.rotation.set(0.12, 0.35, 0.04 * Math.sin(t * 0.6));
     // en primera persona el cuerpo solo proyecta sombra; brazos visibles si hacen algo
     const p1a = primera > 0.72; if (p1a !== posar.antes) { posar.antes = p1a; for (const m of partes) { m.userData.mat ||= m.material; m.material = p1a ? invisible : m.userData.mat; } }
-    const verIzq = !p1a || ag.r || mezclaL > 0.05, verDer = !p1a || ag.r || mezclaH > 0.05; for (const L of lados) { const v = L.s < 0 ? verIzq : verDer, mt = v ? mTraje : invisible; L.br.material = L.an.material = L.mano.material = mt; }
+    const verIzq = !p1a || (ag.r && !lados[0].cruza) || mezclaL > 0.05, verDer = !p1a || (ag.r && !lados[1].cruza) || mezclaH > 0.05; for (const L of lados) { const v = L.s < 0 ? verIzq : verDer, mt = v ? mTraje : invisible; L.br.material = L.an.material = L.mano.material = mt; }
   }
 
   // ======================================================================== chorros de gas de la mochila

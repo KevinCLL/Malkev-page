@@ -155,9 +155,9 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
   // ---------- arco de soldadura (una sola PointLight; intensidad 0 cuando no se suelda para no recompilar sombreadores) ----------
   const arcoLuz = new THREE.PointLight(0xc4d6ff, 0, 6, 2); arcoLuz.name = 'arco-soldadura'; group.add(arcoLuz);
   const texGlow = texResplandor(kit);
-  const glowPunta = new THREE.Sprite(kit.mat(new THREE.SpriteMaterial({ map: texGlow, color: new THREE.Color(2.2, 2.7, 4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
-  const glowPunto = new THREE.Sprite(kit.mat(new THREE.SpriteMaterial({ map: texGlow, color: new THREE.Color(3, 3.4, 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
-  const glowCharco = new THREE.Sprite(kit.mat(new THREE.SpriteMaterial({ map: texGlow, color: new THREE.Color(4, 1.6, 0.35), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
+  const glowPunta = new THREE.Sprite(kit.mat(new THREE.SpriteMaterial({ map: texGlow, color: new THREE.Color(1.3, 1.6, 2.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
+  const glowPunto = new THREE.Sprite(kit.mat(new THREE.SpriteMaterial({ map: texGlow, color: new THREE.Color(1.5, 1.8, 2.7), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
+  const glowCharco = new THREE.Sprite(kit.mat(new THREE.SpriteMaterial({ map: texGlow, color: new THREE.Color(3, 1.2, 0.26), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })));
   for (const s of [glowPunta, glowPunto, glowCharco]) { s.visible = false; s.renderOrder = 7; group.add(s); }
   const arcoPos = new Float32Array(16 * 3);
   const arcoGeo = kit.geo(new THREE.BufferGeometry()); const arcoAttr = new THREE.BufferAttribute(arcoPos, 3).setUsage(THREE.DynamicDrawUsage); arcoGeo.setAttribute('position', arcoAttr);
@@ -228,7 +228,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
         v1.subVectors(b, a).normalize(); v2.crossVectors(ns[i], v1).normalize();
         const wd = ancho(i / (pts.length - 1)), rv = r();
         for (const sd of [-1, 1]) { v3.copy(pts[i]).addScaledVector(v2, sd * wd / 2).addScaledVector(ns[i], 0.006); verts.push(v3.x, v3.y, v3.z); uvs.push(sDe(i / (pts.length - 1)), sd); rr.push(rv); }
-        if (i < pts.length - 1) { const q = base + i * 2; idxs.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+        if (i < pts.length - 1) { const q = base + i * 2; idxs.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
       }
     };
     const anchoP = [];
@@ -258,8 +258,8 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
           float borde = smoothstep(0.5, 0.86, a) * (1.0 - smoothstep(0.86, 1.0, a));
           float fl = 0.72 + 0.28 * sin(uTime * 2.1 + s * 41.0 + vR * 6.28);
           vec3 c = vec3(0.010, 0.005, 0.016);
-          c += vec3(1.0, 0.34, 0.8) * borde * 2.4 * fl * abierta;
-          c += vec3(0.5, 0.22, 1.0) * (1.0 - smoothstep(0.0, 0.3, a)) * 0.35 * abierta * (0.6 + 0.4 * sin(uTime * 1.3 + s * 13.0));
+          c += vec3(0.52, 0.49, 0.60) * borde * (0.55 + 0.45 * vR) * mix(0.35, 1.0, abierta);                       // canto de chapa abierta
+          c += vec3(0.55, 0.30, 1.0) * (1.0 - smoothstep(0.0, 0.42, a)) * 0.85 * abierta * fl * (0.55 + 0.45 * sin(uTime * 1.3 + s * 13.0)); // luz de dentro que se cuela
           float alpha = (1.0 - smoothstep(0.92, 1.0, a)) * mix(0.5, 1.0, abierta);
           gl_FragColor = vec4(c, alpha);
         }`,
@@ -271,14 +271,14 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     const halo = new THREE.Mesh(gH, kit.mat(new THREE.MeshStandardMaterial({ map: texHollin, color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.95, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })));
     halo.renderOrder = 1; group.add(halo);
     const uProgRev = { value: 0 };
-    const mRev = kit.mat(new THREE.MeshStandardMaterial({ map: texRevenido, transparent: true, opacity: 0.6, depthWrite: false, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }));
+    const mRev = kit.mat(new THREE.MeshStandardMaterial({ map: texRevenido, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }));
     mRev.onBeforeCompile = s => {
       s.uniforms.uProgRev = uProgRev;
       s.vertexShader = 'varying vec2 vUvRev;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvUvRev = uv;');
-      s.fragmentShader = 'uniform float uProgRev;\nvarying vec2 vUvRev;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(uProgRev + 0.02, uProgRev - 0.02, (vUvRev.x * ' + ((len + 0.12) / len).toFixed(4) + ') - ' + (0.06 / len).toFixed(4) + ');');
+      s.fragmentShader = 'uniform float uProgRev;\nvarying vec2 vUvRev;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(uProgRev + 0.02, uProgRev - 0.02, (vUvRev.x * ' + ((len + 0.12) / len).toFixed(4) + ') - ' + (0.06 / len).toFixed(4) + ') * smoothstep(0.0, 0.08, vUvRev.x) * smoothstep(1.0, 0.92, vUvRev.x);');
     };
     mRev.customProgramCacheKey = () => 'revenido-' + idx;
-    const gR = kit.geo(plantarPlano(new THREE.PlaneGeometry(len + 0.12, 0.17, 24, 2), C0, Tn, Bn, Nn, 0.004));
+    const gR = kit.geo(plantarPlano(new THREE.PlaneGeometry(len + 0.12, 0.125, 24, 2), C0, Tn, Bn, Nn, 0.004));
     const revenido = new THREE.Mesh(gR, mRev); revenido.renderOrder = 2; group.add(revenido);
     // cordón de soldadura: aT = instante en que se soldó cada anillo (−1 = aún no)
     const NB = Math.max(48, Math.min(170, Math.round(len / 0.009))), RS = 7;
@@ -297,7 +297,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
         bOff[j] = (q.x * c * 1.3 + v2.x * sn * 0.7) * rad; bOff[j + 1] = (q.y * c * 1.3 + v2.y * sn * 0.7) * rad; bOff[j + 2] = (q.z * c * 1.3 + v2.z * sn * 0.7) * rad;
         tmpS.set(q.x * c / 1.3 + v2.x * sn / 0.7, q.y * c / 1.3 + v2.y * sn / 0.7, q.z * c / 1.3 + v2.z * sn / 0.7).normalize();
         bNor[j] = tmpS.x; bNor[j + 1] = tmpS.y; bNor[j + 2] = tmpS.z;
-        if (i < NB && k < RS - 1) { const a = i * RS + k, b = a + RS; bIdx.push(a, b, a + 1, a + 1, b, b + 1); }
+        if (i < NB && k < RS - 1) { const a = i * RS + k, b = a + RS; bIdx.push(a, a + 1, b, a + 1, b + 1, b); }
       }
     }
     const gB = kit.geo(new THREE.BufferGeometry());
@@ -588,7 +588,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     if (eva.toolTip) eva.toolTip.getWorldPosition(arcoA); else arcoA.copy(eva.aim.origin).addScaledVector(eva.aim.direction, 0.6);
     const fl = 0.55 + 0.45 * Math.abs(Math.sin(t * 61) * Math.sin(t * 23.7 + 1.3)) + (rnd() < 0.08 ? 0.3 : 0);
     tasks.arc = Math.min(1, fl);
-    arcoLuz.position.copy(arcoB).addScaledVector(arcoN, 0.22); arcoLuz.intensity = 3.2 + 4.2 * fl;
+    arcoLuz.position.copy(arcoB).addScaledVector(arcoN, 0.26); arcoLuz.intensity = 0.25 + 0.75 * fl;
     // línea del arco (zigzag que cambia cada fotograma)
     v1.subVectors(arcoB, arcoA); const L = v1.length(); v1.normalize();
     v2.crossVectors(v1, arcoN); if (v2.lengthSq() < 1e-4) v2.set(1, 0, 0); v2.normalize(); v3.crossVectors(v1, v2);
@@ -602,9 +602,9 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     arcoGeo.setDrawRange(0, segs * 2); arcoAttr.needsUpdate = true; arcoLinea.visible = rnd() < 0.85;
     // resplandores (desplazados hacia la cámara para no cortarse con la chapa)
     v4.subVectors(camera.position, arcoB).normalize();
-    glowPunto.position.copy(arcoB).addScaledVector(v4, 0.1); glowPunto.scale.setScalar(0.22 + 0.2 * fl); glowPunto.visible = true;
-    glowCharco.position.copy(arcoB).addScaledVector(v4, 0.04).addScaledVector(arcoN, 0.01); glowCharco.scale.setScalar(0.12 + 0.03 * fl); glowCharco.visible = true;
-    glowPunta.position.copy(arcoA); glowPunta.scale.setScalar(0.07 + 0.06 * fl); glowPunta.visible = true;
+    glowPunto.position.copy(arcoB).addScaledVector(v4, 0.1); glowPunto.scale.setScalar(0.10 + 0.10 * fl); glowPunto.visible = true;
+    glowCharco.position.copy(arcoB).addScaledVector(v4, 0.04).addScaledVector(arcoN, 0.01); glowCharco.scale.setScalar(0.055 + 0.015 * fl); glowCharco.visible = true;
+    glowPunta.position.copy(arcoA); glowPunta.scale.setScalar(0.035 + 0.03 * fl); glowPunta.visible = true;
     // chispas en gravedad cero
     chispaAcum += dt * 150 * kP;
     const n = Math.floor(chispaAcum); chispaAcum -= n;
