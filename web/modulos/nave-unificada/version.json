@@ -1,0 +1,117 @@
+{
+ "construida": "2026-12-24T03:36:43",
+ "piezas": {
+  "nave-3d": {
+   "index.html": "0cbed05ce2",
+   "integracion.js": "2c3999a578"
+  },
+  "universo-3d": {
+   "ficheros": 9,
+   "modificado": "2026-11-06T20:38:59"
+  },
+  "audio-nave": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:27:31"
+  },
+  "bitacora": {
+   "ficheros": 2,
+   "modificado": "2026-11-06T21:29:08"
+  },
+  "civilizaciones": {
+   "ficheros": 2,
+   "modificado": "2026-11-06T21:20:05"
+  },
+  "controles-moviles": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T20:53:43"
+  },
+  "kallax-3d": {
+   "ficheros": 2,
+   "modificado": "2026-11-06T21:30:31"
+  },
+  "libreria-3d": {
+   "ficheros": 23,
+   "modificado": "2026-12-23T21:20:11"
+  },
+  "mapa-nave": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:05:37"
+  },
+  "ordenador-abordo": {
+   "ficheros": 2,
+   "modificado": "2026-11-06T20:54:51"
+  },
+  "planetas-hobby": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T20:58:20"
+  },
+  "planetas-procedurales": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:01:43"
+  },
+  "rendimiento": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:14:58"
+  },
+  "sala-cine": {
+   "ficheros": 160,
+   "modificado": "2026-11-06T21:32:05"
+  },
+  "sistemas-estelares": {
+   "ficheros": 5,
+   "modificado": "2026-12-23T20:40:58"
+  },
+  "tripulacion": {
+   "ficheros": 7,
+   "modificado": "2026-12-23T21:08:23"
+  },
+  "vuelo-libre": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T20:52:14"
+  }
+ },
+ "extensiones": [
+  "civilizaciones",
+  "sistemas-estelares",
+  "libreria-3d",
+  "tripulacion"
+ ],
+ "omitidas": {
+  "mundos-exoticos": [
+   "modulos/mundos-exoticos/montaje.js"
+  ],
+  "fenomenos": [
+   "modulos/fenomenos/tipos/chatarra.js"
+  ],
+  "superficies": [
+   "modulos/superficies/montaje.js"
+  ],
+  "paseo-espacial": [
+   "modulos/paseo-espacial/montaje.js"
+  ],
+  "iluminacion": [
+   "modulos/iluminacion/montaje.js"
+  ],
+  "camarote": [
+   "modulos/camarote/montaje.js"
+  ],
+  "sala-maquinas": [
+   "modulos/sala-maquinas/montaje.js"
+  ],
+  "orbitas": [
+   "modulos/orbitas/montaje.js"
+  ],
+  "recreativas": [
+   "modulos/recreativas/montaje.js"
+  ],
+  "cuerpo-fps": [
+   "modulos/cuerpo-fps/montaje.js"
+  ],
+  "logros": [
+   "modulos/logros/montaje.js"
+  ],
+  "vr": [
+   "modulos/vr/montaje.js"
+  ]
+ }
+}

@@ -1,0 +1,310 @@
+/* ==========================================================================
+   La Malkevnia · estilo unificado de las interfaces de los módulos
+   --------------------------------------------------------------------------
+   Se carga UNA vez en la página unificada, en el <head> y en cualquier orden:
+     <link rel="stylesheet" href="estilo.css">
+   Requiere las fuentes que ya carga la nave (Orbitron 500/700, Exo 2 300/400/600,
+   JetBrains Mono 400/500/600, VT323).
+
+   Reglas de la casa
+   - Cada selector empieza por `html` + el prefijo del módulo (.uv-, .vl-, .kx-, .lib3d-,
+     .bx-, .mk-rend, .mn, .cm-, #surf): suma (0,0,1) a la especificidad del módulo, lo justo
+     para ganar a la hoja que el módulo inyecta más tarde en el <head> (o dentro de su nodo).
+   - !important solo contra estilos en línea que pone el JS del módulo (marcado «en línea»).
+   - Tokens: los de la nave (:root de base/index.html). Aquí se repiten con :where(:root),
+     especificidad 0, como valores por defecto: nunca pisan a los de la página.
+   - Si un módulo cambia una propiedad en una media query y aquí se pisa esa propiedad,
+     se repite la media query (si no, la regla de escritorio ganaría también en móvil).
+   ========================================================================== */
+
+/* ---------- 0 · Tokens y escala de capas ---------- */
+:where(:root){
+  --void:#07050f; --hull:#151026; --panel:rgba(18,12,36,.72); --line:rgba(170,140,255,.28);
+  --text:#e9e2ff; --muted:#a99cd6; --accent:#b59bff; --glow:#7fd6ff;
+  --f-display:"Orbitron","Exo 2",system-ui,sans-serif; --f-body:"Exo 2",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+
+  /* derivados (solo los usa esta hoja) */
+  --panel-denso:rgba(18,12,36,.9);        /* fichas, lectores y paneles largos: legibles sobre el 3D */
+  --line-suave:rgba(170,140,255,.16);
+  --accent-suave:rgba(181,155,255,.14);
+  --accent-claro:#c7b4ff;                 /* hover del botón principal */
+  --sombra:0 18px 50px rgba(4,2,12,.55),0 0 36px rgba(127,90,255,.12);
+  --toque:44px;                            /* objetivo táctil mínimo (pointer: coarse) */
+
+  /* escala de capas (z-index) común a la nave y a todos los módulos */
+  --z-lienzo:0;     /* canvas 3D */
+  --z-hud:5;        /* HUD de la nave y avisos de mirilla (.hud, .kx-ui en reposo) */
+  --z-tactil:20;    /* controles táctiles (.cm-root) */
+  --z-modo:30;      /* modos a pantalla completa (#uniWrap: universo y vuelo libre; #surf) */
+  --z-panel:40;     /* paneles de la nave (#pause, #panel) */
+  --z-ficha:45;     /* fichas de objeto (Kallax, libro) */
+  --z-plano:50;     /* plano ampliado (.mn-overlay) */
+  --z-lector:60;    /* lectores a pantalla completa (.bx-reader) */
+  --z-fundido:80;   /* fundido a negro (#fade) */
+  --z-carga:90;     /* pantalla de inicio y carga (#start) */
+
+  /* controles-moviles lee estas tres en :root */
+  --cm-color:var(--accent); --cm-fill:rgba(18,12,36,.45); --cm-text:var(--text);
+}
+
+/* ---------- 1 · La nave (base/index.html) ---------- */
+html #c{z-index:var(--z-lienzo)}
+html .hud{z-index:var(--z-hud)}
+html #uniWrap{z-index:var(--z-modo)}
+html #pause,html #panel{z-index:var(--z-panel)}   /* antes 20: empataban con los controles táctiles */
+html #start{z-index:var(--z-carga)}
+html #fade{z-index:var(--z-fundido)}              /* antes 40: quedaba por debajo de fichas y lectores */
+html.mk-negro #fade{opacity:1!important}          /* universo → museo en un solo fundido (capa.js, descender) */
+/* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
+html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (max-width:640px){html #pause{background:rgba(6,4,14,.93)}}   /* sin esto, la ficha de la sala asoma detrás del título */
+html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))) max(24px,5vh,calc(12px + env(safe-area-inset-bottom,0px)))}
+/* en pantallas bajas (móvil en horizontal) la tarjeta de inicio y la del panel no caben: que hagan scroll */
+html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
+/* .card es width:100% y el panel le suma padding:24px: sin esto se sale 48 px de la pantalla en móvil */
+html #panel .card{box-sizing:border-box}
+/* el plano compacto se pinta con su propio marco: fuera el segundo marco de #mini (padding en línea) */
+html #mini:has(> .mapa){background:none;border:0;padding:0!important;border-radius:0}
+html #mini .mn{pointer-events:auto}               /* #mini es .hud (pointer-events:none) y la versión vieja del plano no lo reactivaba */
+
+@media (pointer:coarse){
+  /* los botones de controles-moviles ocupan la esquina inferior derecha: Sonido va a la izquierda, bajo el nombre
+     de la sala, y arriba a la derecha quedan los botones de plano y pausa (#mk-barra, hud.js); si el plano compacto
+     está visible (tabletas), baja un hueco */
+  html #sound{min-height:var(--toque)}
+  html #mini{top:calc(72px + env(safe-area-inset-top,0px))}
+  html #panel .btn,html #pause .btn{min-height:var(--toque)}
+}
+@media (pointer:coarse) and (max-width:640px){
+  /* en vertical los avisos centrados alcanzan el joystick fantasma (28 + 112 px) y los botones de la derecha:
+     suben por encima. En horizontal ya no se tocan y se quedan donde están. */
+  html #prompt{bottom:calc(176px + env(safe-area-inset-bottom,0px))}
+  /* avisos que crea integracion.js al sentarse en la consola o en la butaca (.hud sin id, estilos en línea) */
+  html body > .hud:not([id]){bottom:calc(232px + env(safe-area-inset-bottom,0px))!important;white-space:normal!important;
+    text-align:center;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}
+}
+
+/* ---------- 2 · Universo 3D (.uv-*) ---------- */
+html .uv-root{
+  --uv-glass:var(--panel); --uv-edge:var(--line); --uv-ink:var(--text); --uv-dim:var(--muted);
+  --uv-lilac:var(--accent); --uv-cyan:var(--glow); --uv-display:var(--f-display); --uv-data:var(--f-mono);
+  font-family:var(--f-body);color:var(--text)}
+/* Michroma solo existía en 400; Orbitron va en 700 como el resto de titulares de la nave */
+html .uv-brand b{font-weight:700;letter-spacing:.28em}
+html .uv-card h1{font-weight:700;letter-spacing:.05em}
+html .uv-warp .uv-d{font-weight:700}
+html .uv-intro h1{font-weight:700;letter-spacing:.06em;line-height:1.1;text-shadow:none;
+  background:linear-gradient(180deg,#fff,#b9a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* antetítulos: mono 600, mayúsculas, .22–.3em, color apagado */
+html .uv-tipo,html .uv-route h2{font-weight:600;letter-spacing:.22em;color:var(--muted)}
+html .uv-intro .uv-k,html .uv-warp .uv-k{font-weight:600;letter-spacing:.3em}
+html .uv-intro .uv-k{color:var(--muted)}
+/* barra de mandos: píldoras mono como los avisos del HUD de la nave */
+html .uv-dock button{font:600 12px var(--f-mono);letter-spacing:.06em;border:1px solid transparent;border-radius:999px}
+html .uv-dock button:hover{background:var(--accent-suave);border-color:var(--line)}
+html .uv-dock button[aria-pressed="true"]{background:rgba(181,155,255,.16);border-color:var(--accent);color:var(--glow)}
+html .uv-dock .uv-main{background:var(--accent);border-color:var(--accent);color:var(--void);box-shadow:0 0 18px rgba(181,155,255,.4)}
+html .uv-dock .uv-main:hover{background:var(--accent-claro);border-color:var(--accent-claro)}
+html .uv-route button{border-radius:8px}
+html .uv-route button:focus-visible,html .uv-dock button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+/* «Encender motores» = botón principal de la nave (.btn) */
+html .uv-go{font:700 14px var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--void);background:var(--accent);
+  border:0;border-radius:999px;padding:14px 26px;box-shadow:0 0 24px rgba(181,155,255,.5)}
+html .uv-go:hover{background:var(--accent-claro);box-shadow:0 0 30px rgba(181,155,255,.6)}
+html .uv-go:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+html .uv-bar i{background:linear-gradient(90deg,var(--accent),var(--glow))}
+@media (pointer:coarse){
+  html .uv-dock button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--toque)}
+  html .uv-route button{min-height:var(--toque)}
+}
+
+/* ---------- 3 · Vuelo libre (.vl-*) ---------- */
+html .vl-root{font-family:var(--f-body);color:var(--text)}
+html .vl-panel{background:var(--panel);border-color:var(--line)}
+html .vl-btn{font-family:var(--f-mono);background:var(--panel)}
+html .vl-btn:hover{background:rgba(60,40,120,.78)}
+/* acción principal de las tarjetas («Entrar al museo», «Continuar») = .btn de la nave */
+html .vl-card .vl-btn.vl-pri{font:700 13px var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--void);
+  background:var(--accent);border-color:var(--accent);box-shadow:0 0 22px rgba(181,155,255,.45)}
+html .vl-card .vl-btn.vl-pri:hover{background:var(--accent-claro);border-color:var(--accent-claro)}
+html .vl-card{border-radius:14px}
+html .vl-pause{background:radial-gradient(ellipse at 50% 40%,rgba(60,36,120,.42),rgba(7,5,15,.86) 70%)}
+html .vl-touch .vl-tb{font-family:var(--f-mono);background:rgba(18,12,36,.6);border-color:rgba(181,155,255,.5)}
+html .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
+@media (max-width:720px){
+  html .vl-tl{max-width:calc(100% - 238px)}       /* .vl-tr mide 190 px: sin tope, los dos paneles de arriba se pisaban */
+}
+@media (pointer:coarse){
+  html .vl-btn{display:inline-flex;align-items:center;min-height:var(--toque)}
+  /* botones táctiles (posición en línea, de ahí el !important): grupo en la esquina inferior derecha,
+     con zona segura; antes caían encima del radar y del velocímetro */
+  html .vl-touch .vl-tb[data-t="thrust"]{right:calc(20px + env(safe-area-inset-right,0px))!important;bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
+  html .vl-touch .vl-tb[data-t="brake"]{right:calc(100px + env(safe-area-inset-right,0px))!important;bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
+  html .vl-touch .vl-tb[data-t="boost"]{right:calc(20px + env(safe-area-inset-right,0px))!important;bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+  /* el radar cede esa esquina y pasa abajo a la izquierda (no recibe toques: deja pasar el arrastre de dirección) */
+  html .vl-radar{right:auto;left:max(16px,env(safe-area-inset-left,0px))}
+}
+@media (pointer:coarse) and (max-height:500px){
+  html .vl-radar canvas{width:96px;height:96px}
+}
+@media (pointer:coarse) and (max-width:720px){
+  /* velocímetro compacto a la izquierda, radar encima y los avisos (aterrizar, saltar) por encima de todo */
+  html .vl-bc{left:max(16px,env(safe-area-inset-left,0px));transform:none;gap:10px;padding:8px 10px}
+  html .vl-bar{width:52px}
+  html .vl-spd{min-width:64px}
+  html .vl-spd .vl-big{font-size:24px}
+  html .vl-radar{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+  html .vl-radar canvas{width:84px;height:84px}
+  html .vl-prompts{bottom:calc(216px + env(safe-area-inset-bottom,0px))}
+}
+
+/* ---------- 4 · Kallax 3D (.kx-*) ---------- */
+html .kx-ui{font-family:var(--f-body);color:var(--text)}
+html .kx-ui.picking{z-index:var(--z-ficha)}       /* con la ficha abierta sube a la capa de fichas */
+html .kx-tip{border-radius:10px;background:var(--panel-denso);border-color:var(--line)}
+/* el nombre bajo la mirilla se ve como el aviso #prompt de la nave */
+html .kx-center{font:600 13px var(--f-mono);letter-spacing:.06em;padding:9px 16px;background:var(--panel);border-color:var(--accent);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+/* ficha */
+html .kx-card{top:calc(16px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  border-radius:14px;background:var(--panel-denso);border-color:var(--line);box-shadow:var(--sombra)}
+html .kx-code{font:600 10px/1.3 var(--f-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--muted);opacity:1}
+html .kx-card h2{font:700 20px/1.2 var(--f-display);letter-spacing:.03em;text-wrap:balance}
+html .kx-chip{font:600 11px var(--f-mono);letter-spacing:.04em}
+html .kx-row{color:var(--text)}
+html .kx-row b{font:600 10px var(--f-mono);letter-spacing:.22em;color:var(--muted)}
+/* el pósit conserva su letra manuscrita donde exista; si no, Exo 2 en vez del «cursive» genérico (sale con serifa) */
+html .kx-postit{font-family:"Segoe Print","Comic Sans MS","Bradley Hand","Chalkboard SE",var(--f-body)}
+html .kx-list button,html .kx-res button{border-radius:8px}
+html .kx-list button:focus-visible,html .kx-res button:focus-visible{outline:2px solid var(--glow);outline-offset:-2px}
+html .kx-btn{font:700 11px var(--f-display);letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:11px 16px;border-radius:999px;
+  background:transparent;border:1px solid var(--line);color:var(--text)}
+html .kx-btn:hover,html .kx-btn:focus-visible{background:var(--accent-suave);border-color:var(--accent);color:var(--glow)}
+html .kx-btn.main{background:var(--accent);border-color:var(--accent);color:var(--void);box-shadow:0 0 20px rgba(181,155,255,.4)}
+html .kx-btn.main:hover,html .kx-btn.main:focus-visible{background:var(--accent-claro);border-color:var(--accent-claro);color:var(--void)}
+html .kx-btn:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+html .kx-hint{font:400 11px/1.6 var(--f-mono);color:var(--muted);opacity:1}
+/* buscador (solo en la demo autónoma; en la nave va con search:false) */
+html .kx-search{top:calc(16px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));border-radius:14px;background:var(--panel-denso);border-color:var(--line)}
+html .kx-search h1{font:700 14px/1.3 var(--f-display);letter-spacing:.05em}
+html .kx-search p{font-size:12px;color:var(--muted);opacity:1}
+html .kx-search input{border-radius:10px;border-color:var(--line);background:rgba(7,5,15,.6);font-family:var(--f-body)}
+html .kx-search input:focus{border-color:var(--accent);box-shadow:none}
+html .kx-search input:focus-visible{outline:2px solid var(--glow);outline-offset:1px}
+html .kx-filters button{font:600 11px var(--f-mono);letter-spacing:.04em;padding:5px 11px;border-color:var(--line)}
+html .kx-filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--void)}
+html .kx-filters button:focus-visible,html .kx-collapse:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+@media (max-width:720px){
+  html .kx-card{top:auto;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  html .kx-search{top:calc(8px + env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));width:auto}
+}
+@media (pointer:coarse){
+  html .kx-btn,html .kx-list button,html .kx-res button,html .kx-filters button{min-height:var(--toque);display:flex;align-items:center}
+  html .kx-btn{justify-content:center;min-width:var(--toque)}
+  html .kx-collapse{min-width:var(--toque);min-height:var(--toque);display:grid;place-items:center;right:4px;top:4px}
+  html .kx-search input{font-size:16px;min-height:var(--toque)}
+}
+@media (pointer:coarse) and (max-width:640px){
+  html .kx-center{bottom:calc(232px + env(safe-area-inset-bottom,0px))}   /* por encima de #prompt y del joystick */
+}
+
+/* ---------- 5 · Librería 3D (.lib3d-ficha) ---------- */
+html .lib3d-ficha{z-index:var(--z-ficha);background:var(--panel-denso);border-color:var(--line);color:var(--text);font-family:var(--f-body);box-shadow:var(--sombra)}
+html .lib3d-ficha .eti{letter-spacing:.22em}
+html .lib3d-ficha h3{font:700 17px/1.25 var(--f-display);letter-spacing:.03em}
+html .lib3d-ficha dl{font:400 12px var(--f-mono)}
+html .lib3d-ficha a,html .lib3d-ficha button{font:700 11px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;border-radius:999px;
+  background:transparent;border-color:var(--line);color:var(--text);padding:10px 16px}
+html .lib3d-ficha a:hover,html .lib3d-ficha button:hover{background:var(--accent-suave);border-color:var(--accent);color:var(--glow)}
+html .lib3d-ficha .x{width:36px;height:36px;padding:0;display:grid;place-items:center;font:400 14px/1 var(--f-body);letter-spacing:0}
+html .lib3d-ficha .cab>div:last-child{padding-right:30px}  /* el título largo no se mete bajo la ✕ */
+html .lib3d-ficha :focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+@media (pointer:coarse){
+  html .lib3d-ficha a,html .lib3d-ficha button{min-height:var(--toque);display:inline-flex;align-items:center}
+  html .lib3d-ficha .x{width:var(--toque);height:var(--toque);top:6px;right:6px;display:grid}
+  html .lib3d-ficha .cab>div:last-child{padding-right:34px}
+}
+
+/* ---------- 6 · Bitácora (.bx-*) ---------- */
+/* estructura con los tonos de la nave; el ámbar se queda como color de sala (es el de los holopaneles) */
+html .bx{--bx-line:var(--line);--bx-line2:var(--line-suave);--bx-text:var(--text);--bx-muted:var(--muted);
+  --bx-violet:var(--accent);--bx-cyan:var(--glow);--bx-body:var(--f-body);--bx-mono:var(--f-mono)}
+html .bx-reader{z-index:var(--z-lector)}
+html .bx-sheet{background:linear-gradient(180deg,rgba(30,20,58,.97),rgba(14,9,30,.98));
+  box-shadow:0 0 0 1px rgba(170,140,255,.05),0 0 60px rgba(127,90,255,.14),0 30px 80px rgba(0,0,0,.6)}
+html .bx-eb{letter-spacing:.22em}
+html .bx-x{display:grid;place-items:center}
+html .bx-x:hover{background:var(--accent-suave)}
+html .bx-ext{border-radius:999px}
+html .bx-chip:focus-visible,html .bx-search:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+@media (pointer:coarse){
+  html .bx-x{width:var(--toque);height:var(--toque)}
+  html .bx-nav{min-height:var(--toque)}
+  html .bx-ext{display:inline-flex;align-items:center;justify-content:center;min-height:var(--toque);padding:0 12px}
+  html .bx-chip{min-height:var(--toque);padding-inline:14px}
+  html .bx-toc summary{min-height:var(--toque);display:flex;align-items:center}
+  html .bx-search{min-height:var(--toque)}
+}
+
+/* ---------- 7 · Rendimiento (.mk-rend) ---------- */
+html .mk-rend{--mk-bg:var(--panel-denso);--mk-fg:var(--text);--mk-dim:var(--muted);--mk-acc:var(--accent);--mk-line:var(--line);
+  font:400 13px/1.4 var(--f-body)}
+/* .mk-tit en la versión nueva, h3 en la de base/ */
+html .mk-rend .mk-tit,html .mk-rend h3{font:600 10px/1.3 var(--f-mono);letter-spacing:.22em;color:var(--muted)}
+html .mk-rend .mk-tit b,html .mk-rend h3 b{font:600 16px var(--f-mono);letter-spacing:0;color:var(--text)}
+html .mk-rend .mk-seg{border-radius:999px}
+html .mk-rend .mk-seg button{font:600 11px var(--f-mono);letter-spacing:.04em}
+html .mk-rend select{border-radius:999px;padding:3px 10px}
+html .mk-rend .mk-reset{font:600 11px var(--f-mono);letter-spacing:.06em}
+html .mk-rend .mk-gpu{font-family:var(--f-mono)}
+html .mk-rend button:focus-visible,html .mk-rend input:focus-visible,html .mk-rend select:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+@media (pointer:coarse){
+  html .mk-rend .mk-seg button{display:flex;align-items:center;justify-content:center;min-height:var(--toque)}
+  html .mk-rend .mk-fila{min-height:var(--toque)}
+  html .mk-rend .mk-fila label{flex:1;align-self:stretch;display:flex;align-items:center;gap:.4em}
+  html .mk-rend select{min-height:var(--toque);padding-inline:14px}
+  html .mk-rend input[type=range]{height:var(--toque)}
+  html .mk-rend input[type=checkbox]{width:22px;height:22px}
+  html .mk-rend .mk-reset{display:inline-flex;align-items:center;min-height:var(--toque)}
+}
+
+/* ---------- 8 · Plano de la nave (.mn) ---------- */
+/* el módulo declara sus --mn-* en el propio .mn (no en el contenedor), así que se pisan ahí */
+html .mn{--mn-bg:var(--panel);--mn-line:var(--line);--mn-fg:var(--text);--mn-muted:var(--muted);--mn-accent:var(--accent);--mn-glow:var(--glow);
+  --mn-font:var(--f-body);--mn-display:var(--f-display);--mn-mono:var(--f-mono)}
+html .mn-overlay{z-index:var(--z-plano)}         /* antes 9999: tapaba el fundido y la pantalla de carga */
+html .mn--expanded .mn-frame{border-radius:14px;background:var(--panel-denso)}
+html .mn-eyebrow{color:var(--muted);letter-spacing:.24em}
+html .mn-close:hover,html .mn-close:focus-visible{color:var(--glow)}
+html .mn-close:focus-visible,html .mn-frame:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+@media (pointer:coarse){html .mn-close{min-height:var(--toque)}}
+/* en pantallas estrechas el casco se queda de referencia y se elige sala en una lista con nombres legibles */
+html .mk-salas{display:none}
+@media (max-width:700px){
+  html .mn--expanded .mn-frame{overflow-y:auto}
+  html .mn--expanded .mn-legend{padding-bottom:10px}
+  html .mn-overlay .mk-salas{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px 20px}
+  html .mk-salas button{min-height:var(--toque);padding:8px 12px;text-align:left;font:600 14px/1.25 var(--f-body);color:var(--text);background:rgba(181,155,255,.07);border:1px solid var(--line);border-radius:12px;-webkit-tap-highlight-color:transparent}
+  html .mk-salas button:active{border-color:var(--accent)}
+  html .mk-salas button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+  html .mk-salas button[aria-current]{border-color:var(--glow);color:var(--glow)}
+}
+
+/* ---------- 9 · Controles móviles (.cm-*) ---------- */
+html .cm-root{z-index:var(--z-tactil)}
+html .cm-btn{font-family:var(--f-mono)}
+html .cm-btn:focus-visible{outline-color:var(--glow)}
+
+/* ---------- 10 · Superficie de los planetas por hobby (#surf, HUD de integracion.js) ---------- */
+html #surf{z-index:var(--z-modo)}
+html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+@media (pointer:coarse){
+  html #surf .s-hitos button,html #surf .s-back{min-height:var(--toque)}
+}
+
+/* ---------- 11 · Movimiento reducido ---------- */
+@media (prefers-reduced-motion:reduce){
+  html .kx-card,html .uv-warp,html .uv-go,html .vl-hide-cine{transition:none}
+  html .vl-btn,html .vl-btn:hover{transition:none;transform:none}
+  html .vl-flash{display:none}                     /* destello blanco del salto: solo decorativo */
+}

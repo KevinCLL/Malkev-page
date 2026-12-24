@@ -10,10 +10,7 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
 <Nave titulo={e.titulo} descripcion={e.descripcion || undefined} sala="bitacora">
   <article class="entrada">
     <a class="volver" href="/bitacora">◂ Bitácora</a>
-    <p class="etiqueta">
-      <time datetime={e.fecha.toISOString()}>{fmt.format(e.fecha)}</time>
-      {e.minutos && <> · {e.minutos} min</>}
-    </p>
+    <p class="etiqueta"><time datetime={e.fecha.toISOString()}>{fmt.format(e.fecha)}</time></p>
     <h1>{e.titulo}</h1>
     {e.portada && <img class="portada" src={e.portada} alt="" loading="lazy" />}
     <div class="cuerpo" set:html={e.html} />

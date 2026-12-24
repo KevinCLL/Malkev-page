@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NAVE_UNIFICADA, type Sala } from './salas';
 
-/** Carpeta con los módulos (copias de /mnt/project-files/modulos, nave-3d y universo-3d). */
+/** Carpeta con la nave unificada y los módulos sueltos (la llena `npm run modulos:sync`). */
 export const DIR_MODULOS = resolve(process.env.MODULOS_DIR ?? join(process.cwd(), 'modulos'));
 
 const SEGURO = /^[a-z0-9-]+$/;
@@ -24,7 +24,7 @@ export interface Montaje {
   unificada: boolean;
 }
 
-/** Qué se monta en una sala: la nave unificada si existe y la sala vive en ella; si no, su módulo. */
+/** Qué se monta en una sala: la nave unificada si la sala vive en ella; si no, su módulo. */
 export function montaje(s: Pick<Sala, 'modulo' | 'entrada' | 'nave'>): Montaje | null {
   if (s.nave !== undefined && existe(NAVE_UNIFICADA, 'index.html')) {
     return { src: `/modulos/${NAVE_UNIFICADA}/index.html${s.nave ? `#${s.nave}` : ''}`, unificada: true };

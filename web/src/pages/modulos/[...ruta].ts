@@ -42,44 +42,16 @@ async function localizar(rel: string): Promise<{ fichero: string; etag: string }
   }
 }
 
-/**
- * Los módulos se cargan unos a otros con rutas relativas pensadas para otra estructura:
- * la carpeta del proyecto (nave-3d pide `./modulos/audio-nave/…` y `./universo-3d/…`) o el
- * Artifact donde se publicó la demo (demo y módulo hermanos: `rendimiento/demo/index.html`
- * pide `./rendimiento.js`). Aquí todos los módulos son hermanos y las demos van en su
- * subcarpeta, así que si un fichero no está, se busca en este orden:
- *   nave-3d/modulos/audio-nave/x.js → audio-nave/x.js      (módulo dentro de modulos/)
- *   nave-3d/universo-3d/x.js        → universo-3d/x.js     (módulo hermano)
- *   rendimiento/demo/x.js           → rendimiento/x.js     (la demo pide un fichero de su módulo)
- * La última regla no se aplica a páginas .html: una página servida en otra ruta
- * resolvería mal sus propios enlaces relativos.
- */
-function alternativas(rel: string): string[] {
-  const p = rel.split('/');
-  const out: string[] = [];
-  if (p.length > 3 && p[1] === 'modulos') out.push(p.slice(2).join('/'));
-  if (p.length > 2) out.push(p.slice(1).join('/'));
-  if (p.length > 2 && !rel.toLowerCase().endsWith('.html')) out.push([p[0], ...p.slice(2)].join('/'));
-  return out;
-}
-
-// Sirve los ficheros de `modulos/` (la nave 3D, la Kallax…) sin salirse de esa carpeta.
-// Con ETag: el navegador revalida y, si no ha cambiado, recibe un 304 sin cuerpo (los .bin
-// de la filmoteca pesan cientos de KB cada uno).
+// Sirve los ficheros de `modulos/` (la nave unificada y los módulos sueltos) sin salirse de esa
+// carpeta. Con ETag: el navegador revalida y, si no ha cambiado, recibe un 304 sin cuerpo (las
+// láminas de portadas pesan cientos de KB cada una).
 export const GET: APIRoute = async ({ params, request }) => {
   const rel = normalize(params.ruta ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
   const tipo = TIPOS[extname(rel).toLowerCase()];
   if (!tipo || rel.startsWith('..')) return new Response('No encontrado', { status: 404 });
-  for (const r of [rel, ...alternativas(rel)]) {
-    const f = await localizar(r);
-    if (!f) continue;
-    const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'public, max-age=300', ETag: f.etag };
-    if (request.headers.get('if-none-match') === f.etag) return new Response(null, { status: 304, headers: cabeceras });
-    try {
-      return new Response(new Uint8Array(await readFile(f.fichero)), { headers: cabeceras });
-    } catch {
-      break;
-    }
-  }
-  return new Response('No encontrado', { status: 404 });
+  const f = await localizar(rel);
+  if (!f) return new Response('No encontrado', { status: 404 });
+  const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'public, max-age=300', ETag: f.etag };
+  if (request.headers.get('if-none-match') === f.etag) return new Response(null, { status: 304, headers: cabeceras });
+  return new Response(new Uint8Array(await readFile(f.fichero)), { headers: cabeceras });
 };

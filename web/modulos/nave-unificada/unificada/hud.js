@@ -1,0 +1,137 @@
+// HUD común de la capa unificada: avisos breves, píldoras de estado, secciones del menú de pausa
+// y barra de progreso de la pantalla de carga. Todo con los tokens de la nave (--panel, --line…).
+
+const CSS = `
+#mk-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:45;display:grid;gap:8px;justify-items:center;pointer-events:none;width:min(520px,calc(100vw - 32px))}
+.mk-toast{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--accent,#b59bff);border-radius:999px;backdrop-filter:blur(6px);font:600 13px var(--f-mono,monospace);letter-spacing:.04em;color:var(--text,#e9e2ff);box-shadow:0 0 24px rgba(181,155,255,.25);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;max-width:100%}
+.mk-toast.on{opacity:1;transform:none}
+.mk-toast b{font-family:var(--f-display,sans-serif);letter-spacing:.06em;color:var(--glow,#7fd6ff)}
+#mk-pildoras{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+#mk-pildoras>*{pointer-events:auto}
+.mk-sec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,rgba(170,140,255,.28));display:grid;gap:10px}
+.mk-sec h3{margin:0;font:600 11px var(--f-mono,monospace);letter-spacing:.22em;text-transform:uppercase;color:var(--muted,#a99cd6)}
+#mk-carga{height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
+#mk-carga i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:width .4s}
+#mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
+#mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
+#mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
+#mk-carga-lista li.err::before{content:'✕ ';color:#ff8a9a}
+#mk-barra{position:fixed;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;pointer-events:none}
+#mk-barra[hidden]{display:none}
+#mk-barra button{pointer-events:auto;width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:14px;border:1px solid var(--line,rgba(170,140,255,.28));background:var(--panel,rgba(18,12,36,.72));color:var(--text,#e9e2ff);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
+#mk-barra button:active{border-color:var(--accent,#b59bff);color:var(--glow,#7fd6ff)}
+#mk-barra button:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
+#mk-barra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}
+@media (max-width:640px){#mk-pildoras{top:calc(84px + env(safe-area-inset-top,0px))}#mk-toasts{bottom:calc(170px + env(safe-area-inset-bottom,0px))}}
+`;
+
+export function crearHud() {
+  const st = document.createElement('style'); st.dataset.mk = 'hud'; st.textContent = CSS; document.head.appendChild(st);
+  const toasts = document.createElement('div'); toasts.id = 'mk-toasts'; toasts.setAttribute('aria-live', 'polite'); document.body.appendChild(toasts);
+  const pildoras = document.createElement('div'); pildoras.id = 'mk-pildoras'; document.body.appendChild(pildoras);
+
+  function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
+    const el = document.createElement('div'); el.className = 'mk-toast';
+    if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
+    if (titulo) { const b = document.createElement('b'); b.textContent = titulo; el.appendChild(b); }
+    const s = document.createElement('span'); s.textContent = texto; el.appendChild(s);
+    toasts.appendChild(el);
+    while (toasts.children.length > 3) toasts.firstChild.remove();
+    requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
+    return el;
+  }
+  function pildora(id, nodo) {
+    pildoras.querySelector(`[data-mk="${CSS.escape ? CSS.escape(id) : id}"]`)?.remove();
+    nodo.dataset.mk = id; pildoras.appendChild(nodo);
+    return () => nodo.remove();
+  }
+  // los indicadores no tienen sentido fuera de la nave ni con la pantalla de inicio delante
+  const visible = v => { pildoras.style.display = v ? '' : 'none'; };
+  return { toast, pildora, visible, el: { toasts, pildoras } };
+}
+
+/** Botones de arriba a la derecha en pantallas táctiles: sin teclado no hay M ni Esc para el plano y la pausa. */
+export function crearBarraTactil({ plano, menu }) {
+  const nav = document.createElement('div'); nav.id = 'mk-barra'; nav.hidden = true;
+  const boton = (k, rotulo, dibujo, fn) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-label', rotulo); b.title = rotulo;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${dibujo}</svg>`;
+    b.addEventListener('click', e => { e.stopPropagation(); fn(); });
+    nav.appendChild(b); return b;
+  };
+  // plano: casco de la nave con sus compartimentos; menú: tres mandos deslizantes
+  const bp = boton('plano', 'Plano de la nave', '<path d="M3 6.5h12.5L21.5 12l-6 5.500H3z"/><path d="M8 6.500v4M13 6.500v4M8 17.500v-4M13 17.500v-4M3 12h11.500"/>', plano);
+  boton('menu', 'Pausa y ajustes', '<path d="M4 7h9M18 7h2M4 12h2M11 12h9M4 17h7M16 17h4"/><circle cx="15.500" cy="7" r="2"/><circle cx="8.500" cy="12" r="2"/><circle cx="13.500" cy="17" r="2"/>', menu);
+  document.body.appendChild(nav);
+  return { el: nav, mostrar: v => { nav.hidden = !v; }, conPlano: v => { bp.hidden = !v; bp.style.display = v ? '' : 'none'; } };
+}
+
+/**
+ * Lista de salas debajo del plano ampliado. En una pantalla estrecha el casco entero mide 11 cm y sus rótulos no se
+ * leen ni se aciertan con el dedo; la hoja de estilo (.mk-salas) solo la enseña ahí.
+ */
+export function crearListaSalas({ mapa, salas, actual }) {
+  const nav = document.createElement('nav'); nav.className = 'mk-salas'; nav.setAttribute('aria-label', 'Ir a una sala');
+  const botones = salas.map(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.sala = r.id; b.textContent = r.name;
+    b.addEventListener('click', e => { e.stopPropagation(); mapa.teleportTo(r.id); });
+    nav.appendChild(b); return b;
+  });
+  return mapa.onToggle(abierto => {
+    if (!abierto) return;
+    const marco = document.querySelector('.mn-overlay .mn-frame'); if (marco && !marco.contains(nav)) marco.appendChild(nav);
+    const id = actual();
+    for (const b of botones) { const aqui = b.dataset.sala === id; b.toggleAttribute('aria-current', aqui); b.title = aqui ? 'Estás aquí' : ''; }
+  });
+}
+
+/** Secciones del menú de pausa (debajo del panel de rendimiento). */
+export function crearPausa() {
+  const host = document.getElementById('ajustes') || document.querySelector('#pause .card');
+  return {
+    seccion(titulo, nodo) {
+      if (!host) return () => {};
+      const s = document.createElement('section'); s.className = 'mk-sec';
+      const h = document.createElement('h3'); h.textContent = titulo; s.append(h, nodo);
+      host.appendChild(s);
+      return () => s.remove();
+    },
+  };
+}
+
+/** Barra y lista de sistemas en la pantalla de inicio. Lee el contador de la nave y suma las extensiones. */
+export function crearCarga() {
+  const estado = document.getElementById('loadStatus');
+  const barra = document.createElement('div'); barra.id = 'mk-carga'; barra.innerHTML = '<i></i>';
+  const lista = document.createElement('ul'); lista.id = 'mk-carga-lista'; lista.setAttribute('aria-label', 'Sistemas de a bordo');
+  if (estado) estado.after(barra, lista);
+  const nave = { hechos: 0, total: 12 };
+  const extra = new Map();   // id → { nombre, estado }
+  const pintar = () => {
+    const ex = [...extra.values()];
+    const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;
+    barra.firstChild.style.width = Math.round(100 * hechos / Math.max(1, total)) + '%';
+  };
+  if (estado) {
+    const leer = () => {
+      const m = estado.textContent.match(/(\d+)\s+de\s+(\d+)/);
+      if (m) { nave.hechos = +m[1]; nave.total = +m[2]; }
+      else if (/todos los sistemas|salvo/i.test(estado.textContent)) nave.hechos = nave.total;
+      pintar();
+    };
+    new MutationObserver(leer).observe(estado, { childList: true, characterData: true, subtree: true });
+    leer();
+  }
+  return {
+    paso(id, nombre) { extra.set(id, { nombre, estado: 'cargando' }); const li = document.createElement('li'); li.dataset.id = id; li.textContent = nombre; lista.appendChild(li); pintar(); },
+    estado(id, e) {
+      const x = extra.get(id); if (!x) return; x.estado = e;
+      const li = lista.querySelector(`li[data-id="${id}"]`); if (li) li.className = e === 'listo' ? 'ok' : e === 'error' ? 'err' : '';
+      pintar();
+    },
+    texto(t) { if (estado) estado.textContent = t; },
+    terminar() { nave.hechos = nave.total; pintar(); },
+  };
+}
