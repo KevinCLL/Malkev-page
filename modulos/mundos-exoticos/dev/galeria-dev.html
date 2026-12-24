@@ -14,7 +14,7 @@
 <script type="module">
   import { crearVisor } from '../visor.js';
   const q = new URLSearchParams(location.search);
-  window.visor = crearVisor(document.body, { hash: true, adaptable: false, pasoMax: +(q.get('paso') || 0.5), calidad: q.get('calidad') || undefined, modo: q.get('modo') || undefined, alCerrar: () => { window.cerrado = true; } });
+  window.visor = crearVisor(document.body, { hash: true, adaptable: false, depurar: true, pasoMax: +(q.get('paso') || 0.5), calidad: q.get('calidad') || undefined, modo: q.get('modo') || undefined, alCerrar: () => { window.cerrado = true; } });
 </script>
 </body>
 </html>

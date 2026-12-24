@@ -18,6 +18,7 @@ import * as API from './mundos-exoticos.js';
 
 const MODO = 'atlas';
 const COMANDOS = new Set(['atlas', 'exoticos', 'exóticos', 'mundos']);
+const pintado = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); // tras el próximo fotograma
 
 export default async function montar(M) {
   let visor = null;          // el visor vivo, mientras dura el modo
@@ -53,23 +54,27 @@ export default async function montar(M) {
     const destino = leer(typeof op === 'string' ? { clave: op } : op);
     if (visor) { if (destino) visor.irA({ ...destino, seed: destino.seed || API.randomSeed() }); return abierto; }
     if (abierto) return abierto; // ya entrando (fundido en curso)
-    const crear = async (contenedor, calidad) => {
-      const { crearVisor } = await import('./visor.js');
-      visor = crearVisor(contenedor, {
-        modo: 'nave', calidad, ...(destino || {}), alCerrar: () => salirModo?.(),
-      });
-      await visor.listo?.catch?.(() => {}); // el fundido se abre con el mundo ya puesto
-    };
-    const fin = () => { visor?.dispose(); visor = null; salirModo = null; };
+    // El visor se empieza a levantar ya, en una caja que aún no está en la página, mientras la pantalla se funde a negro: es más de medio segundo que
+    // no se espera después. El primer mundo llega cuando se abre el telón, para que se le vea venir.
+    const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0';
+    let previo = null, fuera = false, abrirTelon; const telon = new Promise((r) => { abrirTelon = r; });
+    const viene = Promise.all([import('./visor.js'), pintado()]).then(([{ crearVisor }]) => {
+      if (fuera) return null;
+      previo = crearVisor(caja, { modo: 'nave', calidad: M.calidad?.() ?? 'alta', ...(destino || {}), telon: () => telon, alCerrar: () => salirModo?.() });
+      return previo.listo;
+    }); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
+    const crear = async (contenedor) => { contenedor.append(caja); visor = previo; await viene; visor = previo; };
+    const empezar = () => setTimeout(abrirTelon, 350); // el fundido ya se está abriendo
+    const fin = () => { fuera = true; previo?.dispose(); visor = previo = null; salirModo = null; };
 
     if (M.modos?.entrar) {
       abierto = Promise.resolve(M.modos.entrar(MODO, {
         ambiente: 'espacio', lienzo: false, botonSalir: false, salirConEsc: false, idDestino: typeof op === 'string' ? op : op.clave ?? null,
-        crear: async ({ contenedor, salir, calidad }) => {
+        crear: async ({ contenedor, salir }) => {
           let saliendo = false;
           salirModo = () => { if (!saliendo) { saliendo = true; salir(); } };
-          await crear(contenedor, calidad ?? M.calidad?.() ?? 'alta');
-          return { rendimientoPropio: true, visor, dispose: fin };
+          await crear(contenedor); if (!contenedor.isConnected) return new Promise(() => {}); // se han arrepentido mientras cargaba: la nave ya está a otra cosa y no tiene que anunciar un modo que no se ha abierto
+          return { rendimientoPropio: true, visor, start: empezar, dispose: fin };
         },
       })).catch((e) => { console.warn('[mundos-exoticos]', e); }).finally(() => { fin(); abierto = null; });
       return abierto;
@@ -89,7 +94,7 @@ export default async function montar(M) {
         M.movil?.setEnabled?.(true); M.resume?.(); resolver();
       };
     });
-    crear(capa, M.calidad?.() ?? 'alta').catch((e) => { console.warn('[mundos-exoticos]', e); salirModo?.(); });
+    crear(capa).then(empezar, (e) => { console.warn('[mundos-exoticos]', e); salirModo?.(); });
     return abierto;
   }
   const cerrar = () => salirModo?.();

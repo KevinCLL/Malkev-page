@@ -1,22 +1,12 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prueba de montaje</title>
-<style>html,body{margin:0;height:100%;background:#123}</style>
+<style>html,body{margin:0;height:100%;background:#345}</style>
 <script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/addons/" } }</script>
 </head><body>
+<!-- Página de dev/montaje-test.mjs: la extensión montada en una nave de mentira (dev/nave-simulada.js). ?modos=0 imita la nave sin capa unificada. -->
 <script type="module">
 import montar from '../montaje.js';
-const log = [];
-window.__log = log;
-addEventListener('malkevnia:mode', e => log.push('mode:' + e.detail.mode));
-addEventListener('malkevnia:scan', e => log.push('scan:' + e.detail.type));
-const M = {
-  suspend() { log.push('suspend'); }, resume() { log.push('resume'); },
-  calidad: () => 'media',
-  bus: { emit(ev, d) { dispatchEvent(new CustomEvent('malkevnia:' + ev, { detail: d })); } },
-  pausa: { seccion(t, n) { log.push('pausa:' + t); } },
-};
-const ext = await montar(M);
-window.__M = M; window.__ext = ext;
-dispatchEvent(new CustomEvent('malkevnia:command', { detail: { name: 'atlas', args: ['k3x9q2', 'cristalino'] } }));
-window.__done = true;
+import { naveSimulada } from './nave-simulada.js';
+const q = new URLSearchParams(location.search), M = naveSimulada({ calidad: q.get('calidad') || 'baja', conModos: q.get('modos') !== '0' });
+window.M = M; window.ext = await montar(M); window.listo = true;
 </script></body></html>

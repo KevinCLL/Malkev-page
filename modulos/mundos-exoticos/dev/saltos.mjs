@@ -1,16 +1,18 @@
-// node dev/saltos.mjs [--raiz carpeta] [--w 240 --h 136] [--calidad alta] [--ms carpeta/ms_mx.json] [--pasos "abrir; sig; otra; civ 4; lunas 5; campo; luna 0; ir geoda--d4; atras"]
+// node dev/saltos.mjs [--raiz carpeta] [--w 240 --h 136] [--calidad alta] [--via nave] [--pausa ms] [--ms carpeta/ms_mx.json] [--pasos "abrir; sig; otra; civ 4; lunas 5; campo; luna 0; ir geoda--d4; atras"]
 // Dice qué puede parar la imagen del atlas al abrirlo y al pasar de un mundo a otro. En cada paso apunta:
 //   · los programas que se dibujan por primera vez en un fotograma que se ve (la tarjeta termina de prepararlos ahí y se nota);
 //   · los que se usan sin esperar a que estén compilados (la página se queda esperando al compilador);
 //   · lo que se sube a la tarjeta en un solo fotograma (geometría y texturas);
 //   · los ratos en que JavaScript no suelta la página (con --perfil [ms], qué función se los lleva).
+// --pausa es lo que se mira cada mundo antes del paso siguiente: mientras, el visor va preparando el que vendría al repetir el último (reservar, en visor.js).
+// Con --via nave se abre por montaje.js, con los fundidos de la nave (dev/nave-simulada.js); sin ello, creando el visor a pelo.
 // Aquí no hay tarjeta gráfica ni Direct3D, así que se imita lo que tardaría Windows en compilar: con --ms usa los milisegundos de verdad que midió
 // dev/direct3d/medir_todo.mjs, y al que no esté en la lista le pone uno por cada 40 letras. Los ms que salen son los de este ordenador: valen para comparar.
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), { chromium } = require('playwright'), A = {}; { const a = process.argv.slice(2); for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); A[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; } }
 const AQUI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), RAIZ = path.resolve(A.raiz || AQUI), W = +(A.w || 240), H = +(A.h || 136), MS = A.ms && fs.existsSync(A.ms) ? JSON.parse(fs.readFileSync(A.ms)) : {};
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json' };
-const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), base = u.startsWith('/lib/') || u.startsWith('/dev/saltos') ? AQUI : RAIZ, f = path.join(base, u); if (!f.startsWith(base) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r); });
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), base = /^\/(lib|dev)\//.test(u) ? AQUI : RAIZ, f = path.join(base, u); if (!f.startsWith(base) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: W, height: H } });
 await p.route(/googleapis|gstatic/, (r) => r.abort());
@@ -38,7 +40,7 @@ await p.addInitScript((MS) => {
   const raf = window.requestAnimationFrame.bind(window); let ult = 0; window.requestAnimationFrame = (f) => raf((t) => { if (t !== ult) { ult = t; S.cuadro++; } S.enCuadro = true; const s0 = S.subido, a = ahora(); try { f(t); } finally { S.enCuadro = false; const d = ahora() - a; if (S.subido - s0 > 200000) apunta('sube', { kb: Math.round((S.subido - s0) / 1024) }); if (d > 30) apunta('js', { ms: Math.round(d), en: 'fotograma' }); } });
   S.t0 = ahora(); try { new PerformanceObserver((l) => { for (const e of l.getEntries()) S.ev.push({ paso: S.paso, t: Math.round(e.startTime - S.t0), tipo: 'largo', ms: Math.round(e.duration) }); }).observe({ entryTypes: ['longtask'] }); } catch { /* sin medida */ }
 }, MS);
-await p.goto(`http://127.0.0.1:${srv.address().port}/dev/saltos.html?calidad=${A.calidad || 'alta'}&modo=${A.modo || 'nave'}`); await p.waitForFunction(() => window.listo, null, { timeout: 60000 });
+await p.goto(`http://127.0.0.1:${srv.address().port}/dev/saltos.html?calidad=${A.calidad || 'alta'}&modo=${A.modo || 'nave'}&via=${A.via || ''}`); await p.waitForFunction(() => window.listo, null, { timeout: 60000 });
 const cdp = A.perfil ? await p.context().newCDPSession(p) : null; if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); }
 const PASOS = { abrir: 'abrir(v||undefined)', sig: 'visor.siguiente(1)', ant: 'visor.siguiente(-1)', otra: 'visor.otra(1)', atras: 'visor.atras()', civ: 'visor.civilizacion(+v)', lunas: 'visor.lunas(+v)', campo: 'visor.campoGravitatorio(true)', luna: 'visor.enfocarLuna(+v)', ir: '(([t,s])=>visor.irA({tipo:t,seed:s||"a1"}))(v.split("--"))' };
 const lista = (x) => { const c = new Map(); for (const e of x) c.set(e, (c.get(e) || 0) + 1); return [...c].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', '); };
@@ -53,18 +55,19 @@ const parones = (P) => {
 for (const paso of String(A.pasos || 'abrir; sig; otra; civ 4; campo; luna 0; sig').split(';').map((s) => s.trim()).filter(Boolean)) {
   const [o, v = ''] = paso.split(/\s+/); if (!PASOS[o]) { console.log('paso desconocido:', o); continue; }
   if (cdp) await cdp.send('Profiler.start');
-  const r = await p.evaluate(async ([paso, js, v]) => {
-    const S = window.__s; S.paso = paso; S.ev.length = 0; S.t0 = performance.now(); const c0 = S.cuadro, n0 = S.programas.length; await new Function('v', 'visor', 'return ' + js)(v, window.visor); const listo = performance.now() - S.t0;
-    const T = performance.now(); while (performance.now() - T < 20000 && window.visor.fase !== 'quieto') await new Promise((r) => setTimeout(r, 30)); await new Promise((r) => setTimeout(r, 900)); const quieto = performance.now() - S.t0 - 900;
+  const r = await p.evaluate(async ([paso, js, v, pausa]) => {
+    const S = window.__s; S.paso = paso; S.ev.length = 0; S.t0 = performance.now(); const c0 = S.cuadro, n0 = S.programas.length; const F = [], ojo = setInterval(() => { const f = window.visor?.fase; if (f && F.at(-1)?.[1] !== f) F.push([Math.round(performance.now() - S.t0), f]); }, 4); await new Function('v', 'visor', 'return ' + js)(v, window.visor); const listo = performance.now() - S.t0;
+    const T = performance.now(); while (performance.now() - T < 20000 && window.visor.fase !== 'quieto') await new Promise((r) => setTimeout(r, 30)); const quieto = performance.now() - S.t0; await new Promise((r) => setTimeout(r, pausa)); clearInterval(ojo);
     // nombre de cada programa: el de la malla que lo usa
     const nom = new Map(), R = window.visor.renderer, ponN = (m, k) => { for (const q of R.properties.get(m).programs?.values() || []) if (!nom.has(q.program)) nom.set(q.program, k); };
     window.visor.mundo?.group.traverse((q) => { for (const m of [].concat(q.material || [])) ponN(m, (q.name || q.parent?.name || q.type).replace(/^luna:.*/, 'luna').replace(/^mundo:.*/, 'mundo')); }); window.visor.scene.traverse((q) => { if (q.material) ponN(q.material, 'escena:' + (q.name || q.type)); });
     const de = (q) => nom.get(q.gl.deref()) || (/tBrillo/.test(q.fs) ? 'pp:final' : /uCodo/.test(q.fs) ? 'pp:bajar' : /uPeso/.test(q.fs) ? 'pp:subir' : /uEje/.test(q.fs) ? 'cielo-horno' : /envMap/.test(q.fs) ? 'fondo' : /gl_PointCoord-0\.5/.test(q.fs) ? 'puntos' : '?' + q.n);
-    return { tipo: window.visor.meta?.tipo, clave: window.visor.clave, listo, quieto, cuadros: S.cuadro - c0, ev: S.ev.map((e) => (e.pr == null ? e : { ...e, de: de(S.programas[e.pr]) })), nuevos: S.programas.length - n0 };
-  }, [paso, PASOS[o], v]);
+    return { tipo: window.visor.meta?.tipo, clave: window.visor.clave, listo, quieto, cuadros: S.cuadro - c0, ev: S.ev.map((e) => (e.pr == null ? e : { ...e, de: de(S.programas[e.pr]) })), nuevos: S.programas.length - n0, fases: F };
+  }, [paso, PASOS[o], v, +(A.pausa || 900)]);
   const perfil = cdp ? parones((await cdp.send('Profiler.stop')).profile) : '';
   const E = r.ev, de = (t) => E.filter((e) => e.tipo === t), vistos = de('estreno').filter((e) => e.visto && e.de !== 'cielo-horno'), espera = de('espera'), js = de('largo').filter((e) => e.ms > 100);
   console.log(`\n■ ${paso} → ${r.clave} · listo a los ${(r.listo / 1000).toFixed(2)} s, quieto a los ${(r.quieto / 1000).toFixed(2)} s · ${r.nuevos} programas nuevos, el que más ${Math.max(0, ...de('compila').map((e) => e.ms))} ms`);
+  { const C = de('compila'), D = de('estreno'), entre = (L) => (L.length ? `${Math.min(...L.map((e) => e.t))}–${Math.max(...L.map((e) => e.t))}` : 'nada'); console.log(`   · cuándo: ${r.fases.map(([t, f]) => `${f} ${t}`).join(', ')}; se mandan compilar ${entre(C)}${C.length ? `, están todos a los ${Math.max(...C.map((e) => e.t + e.ms))}` : ''}; se estrenan ${entre(D)}`); }
   const porCuadro = new Map(); for (const e of vistos) { const k = e.cuadro || 'fuera'; porCuadro.set(k, [...(porCuadro.get(k) || []), e]); }
   for (const [k, L] of porCuadro) console.log(`   ${k === 'fuera' ? '·' : '✗'} se estrenan ${k === 'fuera' ? 'fuera de un fotograma' : 'a la vista'}: ${L.length} programas a los ${L[0].t} ms (${lista(L.map((e) => e.de))})`);
   const aparte = de('estreno').filter((e) => !e.visto || e.de === 'cielo-horno'); if (aparte.length) console.log(`   ✓ estrenados aparte, en 4×4: ${aparte.length} (${lista(aparte.map((e) => e.de))})`);
