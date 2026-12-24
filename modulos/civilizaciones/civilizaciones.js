@@ -9,7 +9,7 @@
 //
 // API pública (ver README.md):
 //   civilizationSpec(seed, planetMeta?, { nivel?, estado? }) -> meta (datos puros, sin GPU)
-//   createCivilization(seed | meta, planetMeta?, opts?)      -> { meta, attach, setNivel, setEstado, setResolution, update, dispose }
+//   createCivilization(seed | meta, planetMeta?, opts?)      -> { meta, attach, setNivel, setEstado, anticipar, setResolution, update, dispose }
 //   generateCivilization = createCivilization (alias)
 //   eraPara(nivel) / rasgosPara(nivel, estado, meta) / ERAS / FEATURES
 

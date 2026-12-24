@@ -15,9 +15,8 @@ const { abrir } = require('./navegador.cjs');
 const ESTRICTO = process.env.ESTRICTO || '/mnt/project-files/herramientas/estricto/estricto.js';
 
 function estricto(como) {
-  let s = fs.readFileSync(ESTRICTO, 'utf8');
+  let s = 'window.__estrictoApura = true;\n' + fs.readFileSync(ESTRICTO, 'utf8');
   const cambia = (a, b, n) => { if (s.split(a).length !== n + 1) throw new Error('estricto.js ha cambiado: ' + a.slice(0, 60)); s = s.split(a).join(b); };
-  cambia('?normalize(v):vec', '?normalize(v)*1.0000004:vec', 3);
   if (como === 'mac') cambia('if(a<0.){ highp float e=floor(b+.5); if(abs(b-e)<1e-5&&b>=-5.&&b<=8.){ highp float r=pow(-a,b); return mod(e,2.)==0.?r:-r; } return _xN(); }', 'if(a<0.) return _xN();', 1);
   return s;
 }

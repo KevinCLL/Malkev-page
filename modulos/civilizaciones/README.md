@@ -82,7 +82,8 @@ Alias: `generateCivilization`.
 | `civ.` | Qué hace |
 |---|---|
 | `attach(planet, { scene?, star? })` | Lo cuelga de un planeta de `generatePlanet` (o de cualquier `{ group, mesh, lightDirection? }` con superficie de radio 1 en local). Usa `planet.uniforms` (o `planet.mesh.material.uniforms`) para poner las ciudades solo en tierra; si no los hay, inventa continentes propios. Apaga las luces de ciudad del propio shader del planeta (`uCity`) para no duplicar. `scene` es donde va el enjambre de Dyson (por defecto, la raíz del planeta). |
-| `setNivel(n)` | Cambia el nivel al vuelo. No crea geometría: todo está construido al máximo y el nivel solo revela. Devuelve el `meta` actualizado (era, población, lore…). |
+| `setNivel(n)` | Cambia el nivel al vuelo y devuelve el `meta` actualizado (era, población, lore…). Lo que ese nivel enseña por primera vez (satélites, estaciones, anillo…) se construye en ese momento; después solo se revela. |
+| `anticipar(n = 3)` | Construye ya, escondido, todo lo que se verá al subir hasta ese nivel, para compilarlo sin parar la imagen: `civ.anticipar(2); await renderer.compileAsync(planet.group, camera, scene);`. Es opcional. Devuelve la propia civilización. |
 | `setEstado('viva' \| 'extinta')` | Ruinas o vida. |
 | `setResolution(alturaPx)` | Alto del lienzo en píxeles reales (para el tamaño de satélites y naves). |
 | `update(dt)` | Cada frame, después de `planet.update(dt)`. |
@@ -136,5 +137,8 @@ Además escucha `scan`, `planet` y `land` y, si en ese planeta hay (o hubo) algu
 - Superficie: una esfera con un shader (ruido + Worley sobre la esfera, sin texturas). Se salta los píxeles de mar abierto y las partes que el nivel no necesita. Es más o menos igual de caro que el shader de superficie del propio planeta: para planetas lejanos usa `detalle: 'baja'`.
 - Satélites, naves, escaladores, ciudades flotantes y el enjambre de Dyson son `THREE.Points` animados en el vertex shader: una llamada de dibujo cada uno, sin trabajo en CPU por frame.
 - Cilindros de O'Neill con `InstancedMesh`. Estaciones con geometría fusionada (una llamada por estación).
-- Nivel 0: ninguna llamada de dibujo extra (todo oculto). Nivel 3 con todo: unas 30 (medido con `renderer.info`).
-- `setNivel` no reserva memoria: se puede animar cada frame.
+- Nivel 0: ninguna llamada de dibujo extra. Nivel 3 con todo: unas 30 (medido con `renderer.info`).
+- Cada civilización construye solo lo que enseña su nivel. Montar el resto escondido era lo que más tardaba, y obligaba a compilar sombreadores que nadie iba a ver.
+- Las piezas de forma fija (estaciones, esferas, anillos, la puerta) se calculan una vez y las demás civilizaciones usan copias.
+- `setNivel` se puede animar cada frame. Solo cuesta algo el fotograma en que aparece una pieza nueva, y `anticipar` lo evita.
+- `dispose()` no suelta el último material de cada sombreador: three borra el programa con él, y la siguiente civilización tendría que compilarlo otra vez, entre 6 y 12 de golpe. Lo que queda es el programa; las texturas y la geometría se liberan siempre.
