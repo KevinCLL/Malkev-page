@@ -7,9 +7,10 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Lint y tipos | Fallos probables en todo el JavaScript, TypeScript y Vue del repo | `npm run lint` y `npm run tipos` |
 | Unitarias | Las pruebas de cada paquete de `packages/` | `npm test` en el paquete |
 | Extremo a extremo | La web de verdad en Chromium: portada, cada sala, bitácora, direcciones antiguas, consola del capitán y que lo que se edita en ella cambie en la nave | `npm run e2e` |
-| Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala | `npm run modulos` |
+| Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala. En Linux y en Windows | `npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
+| Sombreadores | Cuáles tardan en compilarse, sala por sala | `npm run sombreadores` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
 | Arranque | `node probar`, en Linux y en Windows, también con un Node antiguo: arranca desde cero, guarda lo escrito y se cierra bien | `npm run arranque` |
 | Web actual | malkevnia.com (Jekyll) sale idéntica y no publica nada de lo nuevo | solo en el CI |
@@ -66,6 +67,9 @@ si llega a `web/modulos/` un módulo que no monta ninguna, se prueba con su `dem
 Van sin tarjeta gráfica (WebGL por software), así que esto no mide el rendimiento; solo que la escena arranca, dibuja,
 no pierde el contexto y no escribe errores. El informe lleva una captura de cada una.
 
+En Windows no es la misma prueba repetida: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su
+manera. Uno grande puede tener la página parada un minuto aunque en Linux o en un Mac salga al momento.
+
 ## Fluidez
 
 Con la web abierta (`node probar`), en un ordenador con tarjeta gráfica:
@@ -78,6 +82,18 @@ npm run fluidez -- biblioteca        # solo una
 Usa el Chrome o el Edge instalados, sin abrir ninguna ventana. En cada sala embarca, da una vuelta mirando alrededor y
 saca una tabla: fotogramas por segundo, el peor, lo que tarda cada uno en el procesador y en la tarjeta, y la calidad que
 ha elegido la nave. Para ir a 60 por segundo, ninguno de los dos puede pasar de 16,7 ms.
+
+## Sombreadores
+
+```bash
+npm run sombreadores -- superficies nave     # los de esas rutas, del más lento al más rápido
+npm run sombreadores -- 'planetas#duna'      # los de un mundo concreto
+```
+
+Con la web abierta. Compila cada programa él solo y dice lo que tarda. Donde importa es en Windows; con
+`--angle d3d11-warp` no hace falta tarjeta gráfica. Lo que hace que Direct3D se atragante son los sombreadores con muchas
+variantes dentro, elegidas con un `uniform`, y las funciones largas llamadas varias veces: las despliega enteras y las
+multiplica. Con un `#define` por variante, cada programa lleva solo la suya.
 
 ## Lighthouse
 
