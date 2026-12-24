@@ -44,6 +44,7 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/rumbo` | El universo de La Malkevnia | nave `#modo=universo` |
 | `/vuelo-libre` | Pilotar la nave | nave `#modo=vuelo` |
 | `/cartografia` | Otros sistemas estelares | nave `#modo=sistema` |
+| `/planetario` | El sistema de la nave, en órbita | nave `#modo=orbitas` |
 | `/atlas` | Mundos exóticos, uno a uno | nave `#modo=atlas` |
 | `/superficies` | Otros mundos, a pie | nave `#modo=superficie` |
 | `/paseo-espacial` | Fuera de la nave, con el traje | nave `#modo=paseo` |
