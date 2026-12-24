@@ -18,6 +18,12 @@ import * as API from './mundos-exoticos.js';
 
 const MODO = 'atlas';
 const COMANDOS = new Set(['atlas', 'exoticos', 'exóticos', 'mundos']);
+// Con la cortina de la nave opaca del todo, Chrome se ahorra dibujar lo que tapa, y compila lo suyo para los paneles (el cristal esmerilado, los fundidos) justo cuando
+// se abre: en Windows la imagen se para unos 100 ms. Mientras el visor los ensaya se deja un pelo menos opaca: se ve igual de negra y ya los dibuja.
+const traslucir = (si) => {
+  const f = document.getElementById('fade'); if (!f || !(f.style.opacity > 0.9)) return; // si no está echada, no se toca
+  f.style.transition = 'none'; f.style.opacity = si ? 0.996 : 1; f.getBoundingClientRect(); getComputedStyle(f).opacity; f.style.transition = '';
+};
 const pintado = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); // tras el próximo fotograma
 
 export default async function montar(M) {
@@ -60,7 +66,7 @@ export default async function montar(M) {
     let previo = null, fuera = false, abrirTelon; const telon = new Promise((r) => { abrirTelon = r; });
     const viene = Promise.all([import('./visor.js'), pintado()]).then(([{ crearVisor }]) => {
       if (fuera) return null;
-      previo = crearVisor(caja, { modo: 'nave', calidad: M.calidad?.() ?? 'alta', ...(destino || {}), telon: () => telon, alCerrar: () => salirModo?.() });
+      previo = crearVisor(caja, { modo: 'nave', calidad: M.calidad?.() ?? 'alta', ...(destino || {}), telon: () => telon, alEnsayar: traslucir, alCerrar: () => salirModo?.() });
       return previo.listo;
     }); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
     const crear = async (contenedor) => { contenedor.append(caja); visor = previo; await viene; visor = previo; };

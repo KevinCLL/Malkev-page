@@ -17,6 +17,8 @@
 //   alBajar(meta)            si existe, la ficha enseña «Bajar a pie» y llama aquí
 //   telon                    lo que espera, ya con todo listo, antes de llegar al primer mundo: ms (en la nave, 350, lo que tarda en abrirse el
 //                            fundido) o una función que devuelve una promesa
+//   alEnsayar(si)            avisa de que va a ensayar los paneles con el telón echado: si lo que los tapa es opaco del todo, Chrome no los dibuja y el
+//                            ensayo no sirve de nada (en la nave, montaje.js la deja al 99,6 % mientras dura)
 //   depurar                  true = three comprueba cada sombreador (para la página en cada estreno: solo para desarrollar)
 //
 // `raiz` puede no estar todavía en la página: así la nave lo va preparando mientras funde a negro. El primer mundo no llega hasta que se cuelga.
@@ -306,10 +308,19 @@ export function crearVisor(raiz, opciones = {}) {
   // `listo` se cumple antes de llegar al primer mundo: la nave abre su fundido con el hiperespacio puesto y se le ve venir
   const telon = opciones.telon ?? (enNave ? 350 : 0); let abrirTelon = () => (typeof telon === 'function' ? telon() : telon ? pausa(telon) : null);
   const SALUDO = tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro';
-  // La primera vez que Chrome pinta un panel así tiene que compilar lo suyo, y en Windows la imagen se para entre 40 y 100 ms. El aviso sale con el mundo ya delante, así
-  // que se ensaya mientras carga, casi transparente.
-  { const a = $('.mx-aviso'); a.textContent = SALUDO; a.classList.add('mx-ensayo'); a.setAttribute('aria-hidden', 'true'); a.hidden = false; }
-  function finEnsayo() { const a = $('.mx-aviso'); if (!a.classList.contains('mx-ensayo')) return; a.hidden = true; a.classList.remove('mx-ensayo'); a.removeAttribute('aria-hidden'); }
+  // La primera vez que Chrome pinta o funde un panel de cierta manera compila un programa suyo, y en Windows la imagen se para mientras tanto. Lo que va a aparecer
+  // después (el título y las etiquetas fundiéndose, el primer aviso) se ensaya con el telón echado y casi transparente: unos fotogramas al salir a la página, mientras
+  // se fabrica el mundo, y otros al final, con los textos de verdad.
+  const fingida = document.createElement('div'); fingida.className = 'mx-marca'; fingida.innerHTML = '<i></i><span><b>La Malkevnia</b><small>1,00 g</small></span>';
+  let general = false; // el ensayo del final, que manda sobre el primero
+  function ensayo(si) {
+    const a = $('.mx-aviso'); if (si === caja.classList.contains('mx-ensayo')) return; caja.classList.toggle('mx-ensayo', si);
+    for (const e of [a, fingida]) if (si) e.setAttribute('aria-hidden', 'true'); else e.removeAttribute('aria-hidden');
+    if (si) { a.textContent = SALUDO; caja.append(fingida); } else fingida.remove();
+    a.hidden = !si; opciones.alEnsayar?.(si || general);
+  }
+  const cuadros = async (n) => { while (n-- > 0) await cuadro(); };
+  enPagina.then(() => { if (vivo && !general) { ensayo(true); return cuadros(6); } }).then(() => { if (!general) ensayo(false); });
   let saludar = () => {
     let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
     // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
@@ -397,9 +408,9 @@ export function crearVisor(raiz, opciones = {}) {
     if (usarHash) { try { history.replaceState(null, '', '#' + clave()); } catch { /* sin historial: se queda el hash anterior */ } }
     opciones.onMundo?.(m.meta);
     await cuadro();
-    if (abrirTelon) { avisarListo(m.meta); await abrirTelon(); }
+    if (abrirTelon) { general = true; ensayo(true); await cuadros(3); ensayo(false); await cuadros(2); avisarListo(m.meta); await abrirTelon(); }
     if (!sigue()) return null; // otro viaje se lo lleva: ya está puesto en la escena y lo quita él
-    abrirTelon = null; finEnsayo(); caja.classList.remove('mx-viajando'); m.group.visible = true;
+    abrirTelon = null; caja.classList.remove('mx-viajando'); m.group.visible = true;
     if (reducido) { viaje.fase = 'quieto'; canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);
     if (sigue()) { setTimeout(reservar, 900); saludar?.(); saludar = null; }
     return m.meta;
@@ -770,7 +781,7 @@ export function crearVisor(raiz, opciones = {}) {
   });
 
   /* ---------- Mandos ---------- */
-  function avisar(txt, ms = 2600) { finEnsayo(); const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
+  function avisar(txt, ms = 2600) { ensayo(false); const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
   async function ponerCampo(v) {
     campo = !!v; if (!campo) zonaActiva = -1; pintarMandos();
     const m = mundo; if (!m?.gravedad) return;
@@ -853,7 +864,7 @@ export function crearVisor(raiz, opciones = {}) {
   if (usarHash) on(window, 'hashchange', () => { const d = leerClave(location.hash); if (d && clave({ ...d, tipo: d.tipo || pickExoticType(d.seed) }) !== clave()) irA(d); });
 
   $('.mx-estrellas').innerHTML = ESTRELLAS.map((e, i) => `<button type="button" role="radio" title="${esc(e.nombre)}" aria-label="${esc(e.nombre)}" aria-checked="${i === 0}" data-i="${i}" style="--c:${e.color}"></button>`).join('');
-  $('.mx-civs').innerHTML = CIVILIZACIONES.map(c => `<button type="button" role="radio" data-v="${c.nivel}" title="${esc(c.nombre)}" aria-label="Nivel ${c.nivel}: ${esc(c.nombre)}" aria-checked="false">${c.nivel}</button>`).join('');
+  $('.mx-civs').innerHTML = CIVILIZACIONES.map(c => `<button type="button" role="radio" data-v="${c.nivel}" title="${esc(c.nombre)}" aria-label="Nivel ${c.nivel}: ${esc(c.nombre)}" aria-checked="${c.nivel === 0}">${c.nivel}</button>`).join('');
   $('.mx-cat-n').textContent = String(TIPOS.length);
 
   /* ---------- Tamaño y resolución adaptable ---------- */
@@ -1026,13 +1037,13 @@ const CSS = `
 .mx-marca-n { font-family: var(--mx-titular); font-weight: 500; font-size: 14px; letter-spacing: 0.04em; color: var(--mx-tenue); }
 .mx-visor .mx-volver { background: var(--mx-panel); padding-left: 9px; }
 
-.mx-titulo { position: absolute; top: calc(var(--mx-ar) + 62px); left: var(--mx-iz); width: min(430px, 40vw); z-index: 2; pointer-events: none; transition: opacity 0.35s, transform 0.5s; text-shadow: 0 1px 14px rgba(7, 6, 13, 0.75); }
+.mx-titulo { position: absolute; top: calc(var(--mx-ar) + 62px); left: var(--mx-iz); width: min(430px, 40vw); z-index: 2; pointer-events: none; transition: opacity 0.35s; text-shadow: 0 1px 14px rgba(7, 6, 13, 0.75); }
 .mx-ojal { color: var(--mx-accent); }
 .mx-nombre { font-family: var(--mx-titular); font-weight: 500; font-size: clamp(1.7rem, 2.75vw, 2.5rem); line-height: 1.12; margin: 4px 0 8px !important; text-wrap: balance; overflow-wrap: break-word; }
 .mx-variante { font-weight: 300; font-size: 1.24rem; line-height: 1.3; color: var(--mx-dato); }
 .mx-desig { color: var(--mx-tenue); font-size: 13.5px; margin-top: 7px !important; }
 .mx-visor .mx-regresar { pointer-events: auto; margin-top: 14px; background: var(--mx-panel); padding-left: 9px; }
-.mx-viajando .mx-titulo { opacity: 0; transform: translateX(-14px); }
+.mx-viajando .mx-titulo { opacity: 0; }
 .mx-viajando .mx-ficha-cuerpo { opacity: 0.25; }
 .mx-ficha-cuerpo { transition: opacity 0.3s; }
 
@@ -1156,6 +1167,11 @@ const CSS = `
 
 .mx-aviso { position: absolute; left: var(--mx-cx, 50%); transform: translateX(-50%); top: calc(var(--mx-ar) + 18px); width: max-content; max-width: min(460px, var(--mx-cw, 80%)); text-wrap: balance; background: var(--mx-solido); border: 1px solid var(--mx-linea2); border-radius: 10px; padding: 9px 16px; font-size: 14px; text-align: center; z-index: 8; animation: mx-aparece 0.25s; }
 
+/* ensayo, con el telón echado: lo que luego se verá fundirse. Se mueve de verdad, porque Chrome no usa el mismo programa para un panel quieto que para uno a medio fundir */
+.mx-ensayo .mx-titulo, .mx-ensayo .mx-aviso, .mx-ensayo > .mx-marca { opacity: 0.01; transition: none; animation: mx-ensaya 0.3s linear infinite alternate; }
+.mx-ensayo > .mx-marca { transform: translate(40.3px, 60.7px); }
+@keyframes mx-ensaya { from { opacity: 0.01; translate: -6.4px; } to { opacity: 0.02; } }
+
 /* contemplar: solo el mundo y su nombre */
 .mx-limpio .mx-lab, .mx-limpio .mx-ficha, .mx-limpio .mx-consola, .mx-limpio .mx-cima, .mx-limpio .mx-desplegar, .mx-limpio .mx-desig { display: none !important; }
 .mx-limpio .mx-titulo { top: auto; bottom: calc(var(--mx-ab) + 34px); left: calc(var(--mx-iz) + 16px); width: min(560px, 80vw); }
@@ -1177,7 +1193,6 @@ const CSS = `
 .mx-compacto .mx-cat-abrir { width: auto !important; }
 .mx-compacto .mx-ir { display: none; }
 .mx-compacto .mx-pestanas { display: contents; }
-.mx-aviso.mx-ensayo { opacity: 0.01; animation: none; will-change: opacity; }
 .mx-compacto .mx-aviso { top: auto; bottom: var(--mx-pie, 150px); }
 .mx-compacto .mx-consola > button, .mx-compacto .mx-pestanas button { padding: 0 2px; min-height: 44px; font-size: 13.5px; }
 .mx-compacto .mx-pestanas button[aria-expanded=true] { background: rgba(181, 155, 255, 0.24); border-color: var(--mx-linea2); }

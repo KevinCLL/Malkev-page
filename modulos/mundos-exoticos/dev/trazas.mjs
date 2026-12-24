@@ -2,6 +2,8 @@
 // Qué se para de verdad al abrir el atlas y al viajar, sacado de la traza del propio Chrome. Pensado para Windows (dev/windows.sh), donde se ve qué compila Direct3D y a quién hace esperar.
 // En cada paso, desde que empieza hasta `mira` segundos después de llegar:
 //   · imagen: cuánto pasa como mucho entre dos fotogramas que salen a la pantalla (lo que se nota), y los huecos de más de `min` ms;
+//   · paneles: los programas que Chrome compila para pintar y fundir los paneles de HTML, cuántos detrás de la cortina y cuántos ya a la vista (hace falta que los pinte la tarjeta:
+//     en Windows siempre; en Linux, VENTANA=1 xvfb-run, y con --w 1280 --h 720 para que salga el cristal esmerilado);
 //   · tarjeta: los ratos en que CrGpuMain no atiende a nadie, y por qué; · página: los ratos en que JavaScript no la suelta. Al abrir, también los de detrás de la cortina («cortina:»).
 // Con varias carpetas alterna una y otra y al final da la mediana: de una máquina a otra los tiempos cambian mucho, y solo se comparan dos versiones medidas en la misma.
 // Solo pinta un píxel de cada dibujo, porque sin tarjeta gráfica pintar cuesta más que todo lo demás; con --entero, la imagen completa.
@@ -13,7 +15,7 @@ const QUE = { abrir: 'abrir(v||undefined)', sig: 'visor.siguiente(1)', ant: 'vis
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json' }; let raiz = RAICES[0];
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), base = /^\/(lib|dev)\//.test(u) ? AQUI : raiz; fs.readFile(path.join(base, u), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': MIME[path.extname(u)] || 'text/plain', 'cache-control': 'no-store' }); r.end(e ? '' : d); }); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-const CATEGORIAS = ['__metadata', 'toplevel', 'gpu', 'gpu.angle', 'viz', 'cc', 'benchmark', 'devtools.timeline', 'blink.user_timing'], tabla = new Map(), ms = (x) => Math.round(x / 1000);
+const CATEGORIAS = ['__metadata', 'toplevel', 'gpu', 'gpu.angle', 'viz', 'cc', 'benchmark', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-skia.shaders'], tabla = new Map(), ms = (x) => Math.round(x / 1000);
 async function recorre(carpeta, detalle) {
   raiz = carpeta; const b = await abrirNavegador(), p = await b.newPage({ viewport: { width: W, height: H } }), avisos = new Set();
   await p.route(/googleapis|gstatic/, (r) => r.abort()); p.on('pageerror', (e) => avisos.add('pageerror ' + e.message)); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|software WebGL|ERR_FAILED|KHR_parallel/.test(m.text())) avisos.add(m.text().slice(0, 300)); });
@@ -40,10 +42,11 @@ async function recorre(carpeta, detalle) {
     const cuadros = sale.filter((e) => e.name === nombre && e.ts + e.dur > desde).map((e) => e.ts + e.dur).sort((a, b) => a - b), huecos = []; for (let i = 1; i < cuadros.length; i++) huecos.push([cuadros[i - 1], cuadros[i] - cuadros[i - 1]]); if (cuadros.length) huecos.push([cuadros.at(-1), T3 - cuadros.at(-1)]);
     const largas = (hilo) => { const l = S.filter((e) => de(e) === hilo && e.dur >= MIN * 1000).sort((a, b) => a.ts - b.ts || b.dur - a.dur), R = []; let fin = 0; for (const e of l) { if (e.ts < fin) continue; fin = e.ts + e.dur; R.push([e, l.filter((q) => q !== e && q.ts >= e.ts && q.ts + q.dur <= fin + 1)]); } return R; };
     const texto = (q) => `${q.name}${q.args?.src_func ? ' ' + q.args.src_func : ''}${q.args?.data?.functionName ? ' ' + q.args.data.functionName : ''} ${ms(q.dur)}`, cuando = (t) => (t < desde ? `cortina:${ms(t - T0)}` : t < T2 ? `${ms(t - T0)}` : `llegada+${ms(t - T2)}`), peor = (l) => Math.max(0, ...l.map(([e]) => ms(e.dur)));
-    const g = largas('CrGpuMain'), j = largas('CrRendererMain'), h = huecos.filter(([, d]) => d >= MIN * 1000), x = { listo: r.listo, quieto: r.quieto, hueco: Math.max(0, ...huecos.map(([, d]) => ms(d))), tarjeta: peor(g), pagina: peor(j), saltos: h.length };
+    const g = largas('CrGpuMain'), j = largas('CrRendererMain'), h = huecos.filter(([, d]) => d >= MIN * 1000), sk = S.filter((e) => e.name === 'shader_compile'), vis = sk.filter((e) => e.ts >= desde), x = { suyos: vis.length, msSuyos: vis.reduce((a, e) => a + e.dur, 0) / 1000, listo: r.listo, quieto: r.quieto, hueco: Math.max(0, ...huecos.map(([, d]) => ms(d))), tarjeta: peor(g), pagina: peor(j), saltos: h.length };
     const clave = `${i}·${paso}`; if (!tabla.has(clave)) tabla.set(clave, {}); (tabla.get(clave)[carpeta] ||= []).push(x);
     if (!detalle) continue;
     console.log(`\n■ ${paso} → ${r.clave} · listo a los ${(r.listo / 1000).toFixed(2)} s, quieto a los ${(r.quieto / 1000).toFixed(2)} s · ${r.nuevos} programas nuevos · ${cuadros.length} fotogramas en pantalla (${nombre || 'sin marcas'})`);
+    if (sk.length) console.log(`  paneles: ${sk.length - vis.length} programas detrás de la cortina y ${vis.length} a la vista${vis.length ? `, ${ms(vis.reduce((a, e) => a + e.dur, 0))} ms: ${vis.map((e) => `${ms(e.dur)}@${cuando(e.ts)}`).join(' ')}` : ''}`);
     if (h.length) console.log(`  imagen parada: ${h.map(([t, d]) => `${ms(d)}@${cuando(t)}`).join(' ')}`);
     for (const [n, l] of [['tarjeta', g], ['página', j]]) if (l.length) { console.log(`  ${n}:`); for (const [e, d] of l.slice(0, 14)) console.log(`    ${ms(e.dur)}@${cuando(e.ts)} ${[e, ...d.slice(0, 7)].map(texto).join(' > ').slice(0, 420)}`); }
     const dx = S.filter((e) => /D3DCompile|CompileShader|compileToBinary|HLSL/i.test(e.name)), por = {}; for (const e of dx) (por[`${e.name} en ${de(e)}`] ||= []).push(e); if (A.detalle) for (const [k, l] of Object.entries(por)) console.log(`  ${k}: ${l.length}, ${ms(l.reduce((a, e) => a + e.dur, 0))} ms; los más largos ${l.sort((a, b) => b.dur - a.dur).slice(0, 6).map((e) => `${ms(e.dur)}@${cuando(e.ts)}`).join(' ')}`);
@@ -51,5 +54,5 @@ async function recorre(carpeta, detalle) {
   if (avisos.size) console.log('  avisos: ' + [...avisos].join(' | ')); await b.close();
 }
 for (let i = 0; i < VECES; i++) for (const c of RAICES) { if (i === 0) console.log(`\n══ ${path.basename(c)}`); await recorre(c, i === 0); }
-if (VECES * RAICES.length > 1) { const med = (l, k) => Math.round(l.map((x) => x[k]).sort((a, b) => a - b)[l.length >> 1]); console.log(`\nmediana de ${VECES} (ms)`); for (const [paso, f] of tabla) console.log(`  ${paso.padEnd(12)} ` + RAICES.map((c) => { const l = f[c]; return `${path.basename(c)}: listo ${med(l, 'listo')}, imagen parada ${med(l, 'hueco')} como mucho (${med(l, 'saltos')} saltos), tarjeta ${med(l, 'tarjeta')}, página ${med(l, 'pagina')}`; }).join('  |  ')); }
+if (VECES * RAICES.length > 1) { const med = (l, k) => Math.round(l.map((x) => x[k]).sort((a, b) => a - b)[l.length >> 1]); console.log(`\nmediana de ${VECES} (ms)`); for (const [paso, f] of tabla) console.log(`  ${paso.padEnd(12)} ` + RAICES.map((c) => { const l = f[c]; return `${path.basename(c)}: listo ${med(l, 'listo')}, imagen parada ${med(l, 'hueco')} como mucho (${med(l, 'saltos')} saltos), tarjeta ${med(l, 'tarjeta')}, paneles ${med(l, 'suyos')} (${med(l, 'msSuyos')} ms), página ${med(l, 'pagina')}`; }).join('  |  ')); }
 srv.close(); process.exit(0);

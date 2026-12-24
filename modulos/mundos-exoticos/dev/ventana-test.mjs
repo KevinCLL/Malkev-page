@@ -14,7 +14,8 @@ await p.addInitScript(() => {
   if (!window.__lento) { const ahora = performance.now.bind(performance); let extra = 0; performance.now = () => ahora() + extra; window.__frena = (ms) => { const f = () => { if (!window.__frenando) return; extra += ms; raf(f); }; window.__frenando = true; raf(f); }; }
 });
 await p.goto(`http://127.0.0.1:${srv.address().port}/dev/ventana-test.html`); await p.waitForFunction(() => window.visor?.fase === 'quieto', null, { timeout: 60000 });
-const parte = async (que, f) => { await p.evaluate(() => { __v.cambios = __v.negros = 0; }); await f(); const r = await p.evaluate(() => ({ c: __v.cambios, n: __v.negros, pr: visor.renderer.getPixelRatio() })); const bien = !r.n && r.c > 0; if (!bien) mal++; console.log(`${bien ? 'bien ' : 'MAL  '} ${que}: ${r.c} cambios de tamaño, ${r.n} fotogramas en negro (resolución ×${r.pr.toFixed(2)})`); };
+const parte = async (que, f) => { await p.evaluate(() => { __v.cambios = __v.negros = 0; }); await f(); const r = await p.evaluate(() => ({ c: __v.cambios, n: __v.negros, pr: visor.renderer.getPixelRatio() })); const bien = !r.n && (r.c > 0 || r.pr <= 0.7); // si el ordenador ya va lento de verdad, la resolución está abajo desde el principio 
+  if (!bien) mal++; console.log(`${bien ? 'bien ' : 'MAL  '} ${que}: ${r.c} cambios de tamaño, ${r.n} fotogramas en negro (resolución ×${r.pr.toFixed(2)})`); };
 const ventana = async (l) => { for (const [width, height] of l) { await p.setViewportSize({ width, height }); await p.waitForTimeout(350); } };
 await parte('cambiar la ventana', () => ventana([[400, 250], [380, 230], [420, 260], [360, 220]]));
 await parte('girarla como un móvil', () => ventana([[220, 400], [400, 220], [220, 400], [420, 260]]));

@@ -8,7 +8,8 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const abrirPagina = async (q = '') => {
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.errores = []; await p.route(/googleapis|gstatic/, (r) => r.abort());
   p.on('pageerror', (e) => p.errores.push(e.message)); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/ERR_FAILED|GPU stall|software WebGL/.test(m.text())) p.errores.push(m.text().slice(0, 300)); });
-  await p.goto(`http://127.0.0.1:${srv.address().port}/dev/montaje-test.html${q}`); await p.waitForFunction('window.listo', null, { timeout: 60000 }); return p;
+  await p.goto(`http://127.0.0.1:${srv.address().port}/dev/montaje-test.html${q}`); await p.waitForFunction('window.listo', null, { timeout: 60000 });
+  await p.evaluate(() => { window.cortina = []; const f = document.getElementById('fade'); if (f) new MutationObserver(() => window.cortina.push(+f.style.opacity)).observe(f, { attributes: true, attributeFilter: ['style'] }); }); return p;
 };
 const estado = (p) => p.evaluate(() => ({ abierto: M.exoticos?.abierto, modo: M.modos?.actual, visores: document.querySelectorAll('.mx-visor').length, cajas: document.querySelectorAll('.mk-modo').length, fase: M.exoticos?.visor?.fase, tipo: M.exoticos?.visor?.meta?.tipo, clave: M.exoticos?.visor?.clave, log: M.log.map((x) => x.join(' ')) }));
 const espera = (p, js) => p.waitForFunction(js, null, { timeout: 60000 }), comprueba = (q, ok, x) => { if (!ok) mal++; console.log(`${ok ? '✓' : '✗'} ${q}${ok ? '' : ' → ' + JSON.stringify(x)}`); };
@@ -17,6 +18,8 @@ const cerrado = (e) => !e.abierto && !e.visores && !e.cajas && (!e.modo || e.mod
 { // 1 · abrir, ver llegar el primer mundo, viajar con otra orden y volver
   const p = await abrirPagina(); await p.evaluate(() => { M.cero(); window.vuelta = M.exoticos.abrir().then(() => { window.volvio = true; }); });
   await espera(p, () => M.log.some((x) => x[1] === 'modeready:atlas')); let e = await estado(p); comprueba('se abre con el primer mundo puesto y aún sin llegar', e.abierto && e.modo === 'atlas' && e.visores === 1 && !!e.tipo && e.fase === 'saltar', e);
+  let c = await p.evaluate(() => ({ cortina: window.cortina, ensayo: document.querySelectorAll('.mx-ensayo, .mx-visor > .mx-marca').length, aviso: document.querySelector('.mx-aviso').hidden, antes: M.log.filter((x) => /fundido:0/.test(x[1])).length })); const tapada = c.cortina.slice(0, c.cortina.length - (c.cortina.at(-1) === 0 ? 1 : 0));
+  comprueba('ensaya los paneles con la cortina echada, y al abrirse no queda nada del ensayo', tapada.includes(0.996) && Math.min(...tapada) >= 0.996 && !c.ensayo && c.aviso, c);
   await espera(p, () => M.exoticos.visor.fase === 'llegar'); await espera(p, () => M.exoticos.visor.fase === 'quieto'); if (val('--foto')) await p.screenshot({ path: val('--foto') });
   const lienzo = await p.evaluate(() => { const c = M.exoticos.visor.renderer.domElement, d = M.exoticos.visor.camera.position.length(); return { w: c.clientWidth, h: c.clientHeight, d }; }); comprueba('ocupa toda la pantalla y la cámara está a su distancia', lienzo.w === 320 && lienzo.h === 180 && lienzo.d > 1.5, lienzo); console.log('   ' + (await estado(p)).log.join(' · '));
   await p.evaluate(() => dispatchEvent(new CustomEvent('malkevnia:command', { detail: { name: 'atlas', args: ['k3x9q2', 'coralino'] } }))); await espera(p, () => M.exoticos.visor.meta?.tipo === 'coralino' && M.exoticos.visor.fase === 'quieto'); e = await estado(p); comprueba('una orden viaja a otro mundo sin abrir otro visor', e.visores === 1 && e.clave === 'coralino--k3x9q2', e);
@@ -26,7 +29,7 @@ const cerrado = (e) => !e.abierto && !e.visores && !e.cajas && (!e.modo || e.mod
 }
 { // 2 · arrepentirse mientras carga
   const p = await abrirPagina('?calidad=media'); await p.evaluate(() => { M.cero(); M.exoticos.abrir({ clave: 'geoda--d4' }).then(() => { window.volvio = true; }); M.exoticos.abrir({ clave: 'vivo--a1' }); }); await espera(p, () => !!document.querySelector('.mk-modo .mx-visor')); await p.keyboard.press('Escape');
-  await espera(p, () => window.volvio); await p.waitForTimeout(1500); const e = await estado(p); comprueba('Esc con la cortina puesta: vuelve y no anuncia el modo', cerrado(e) && !e.log.some((x) => /modeready/.test(x)), e); comprueba('sin errores', !p.errores.length, p.errores); await p.close();
+  await espera(p, () => window.volvio); await p.waitForTimeout(1500); const e = await estado(p); comprueba('Esc con la cortina puesta: vuelve y no anuncia el modo', cerrado(e) && !e.log.some((x) => /modeready/.test(x)), e); comprueba('y la cortina se abre del todo', await p.evaluate(() => document.getElementById('fade').style.opacity === '0')); comprueba('sin errores', !p.errores.length, p.errores); await p.close();
 }
 { // 3 · la nave no deja entrar, o no tiene modos
   const p = await abrirPagina(); await p.evaluate(async () => { M.modos.actual = 'cine'; await M.exoticos.abrir(); M.modos.actual = 'nave'; }); await p.waitForTimeout(800); const e = await estado(p); comprueba('con otro modo abierto no se queda nada a medias', cerrado(e), e); await p.close();
