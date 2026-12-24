@@ -87,7 +87,9 @@ button:disabled{opacity:.4;cursor:default}
 .abajo>*{pointer-events:auto}
 .acciones{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}
 .filtro{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--claro);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.filtro button{padding:7px 11px}
+.filtro button{padding:7px 11px;flex:none}
+.filtro span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.acciones :is(button,.boton){white-space:nowrap}
 .pista{position:fixed;z-index:3;right:var(--der);left:calc(var(--izq) + var(--ficha) + 16px);bottom:calc(var(--inf) + 54px);text-align:center;font-size:13px;color:var(--claro);text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:none;opacity:0;transition:opacity .8s}
 .pista.on{opacity:.92}
 .rumbo{position:fixed;z-index:3;left:0;right:0;top:50%;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
@@ -173,9 +175,11 @@ button:disabled{opacity:.4;cursor:default}
 @media (min-width:821px) and (max-width:1060px){.mandos .semilla input{width:7.5em}.marca i,.marca span{display:none}}
 /* Móvil tumbado: hay poca altura, así que la ficha va al lado y el planeta se queda con el resto */
 @media (min-width:561px) and (max-height:480px){:root{--ficha:clamp(232px,34vw,280px)}.ficha{width:var(--ficha)}.pista{display:none}}
-@media (min-width:561px) and (max-width:820px) and (max-height:480px){
-  .marca i,.marca span,.mandos .semilla{display:none}
-  .acciones{flex-wrap:nowrap}
+@media (min-width:561px) and (max-width:820px) and (max-height:480px){.marca i,.marca span,.mandos .semilla{display:none}}
+@media (min-width:561px) and (max-width:1060px) and (max-height:480px){
+  .abajo{flex-wrap:wrap;gap:8px 12px}
+  .filtro{flex:1 1 170px;max-width:max-content}
+  .acciones{flex:none;flex-wrap:nowrap}
   .acciones span{display:none}
   #noche::after{content:"Noche"}#pie::after{content:"A pie"}#ocultar::after{content:"Ocultar"}#ocultar.ver::after{content:"Mostrar"}
 }
@@ -654,7 +658,7 @@ $('#catalogo').addEventListener('keydown', (e) => { // el foco no se escapa del 
   if (e.key !== 'Tab') return; const f = $$('.hoja :is(button,input)').filter((x) => x.offsetParent), a = f[0], z = f[f.length - 1];
   if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
 });
-function ponFiltro(o) { filtro = o; tiraReserva(); const c = $('#filtro'); c.hidden = !o; if (o) $('b', c).textContent = minus(o.nombre); }
+function ponFiltro(o) { filtro = o; tiraReserva(); const c = $('#filtro'); c.hidden = !o; if (o) { $('b', c).textContent = minus(o.nombre); $('#pista').classList.remove('on'); } }
 $('#filtro button').onclick = () => ponFiltro(null);
 
 /* ------------------------------------------------------------------ */
@@ -765,7 +769,7 @@ const arranca = () => { pausado = false; antes = 0; mide(); R.setAnimationLoop(c
 const para = () => { pausado = true; R.setAnimationLoop(null); };
 
 let primera = true;
-function ensenaPista() { const p = $('#pista'); p.textContent = tactil ? 'Arrastra para girar, pellizca para acercarte. Toca la ficha para saber más.' : 'Arrastra para girar y usa la rueda para acercarte. Las lunas también se pueden visitar.'; p.classList.add('on'); setTimeout(() => p.classList.remove('on'), 7000); }
+function ensenaPista() { const p = $('#pista'); p.textContent = estrecha.matches && tactil ? 'Arrastra para girar, pellizca para acercarte. Toca la ficha para saber más.' : `Arrastra para girar y ${tactil ? 'pellizca' : 'usa la rueda'} para acercarte. Las lunas también se pueden visitar.`; p.classList.add('on'); setTimeout(() => p.classList.remove('on'), 7000); }
 
 /* ---------- señalar y pulsar lunas y compañeros ---------- */
 const rayo = new THREE.Raycaster(), raton = new THREE.Vector2(); let tRaton = 0, baja = null;
