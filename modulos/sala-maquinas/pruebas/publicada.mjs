@@ -1,0 +1,23 @@
+// La carpeta que se publica, servida tal cual: Three.js del CDN se sirve en local y todo lo demás tiene que venir de la carpeta.
+import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs';
+import { servir } from './servidor.mjs';
+const carpeta = process.argv[2];
+const S = await servir(carpeta);
+const nav = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await (await nav.newContext({ viewport: { width: 800, height: 450 } })).newPage();
+const logs = [], fuera = new Set();
+page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels|KHR_parallel/.test(m.text())) logs.push(m.text().slice(0, 300)); });
+page.on('pageerror', e => logs.push('pageerror ' + e.message));
+page.on('request', r => { const u = new URL(r.url()); if (u.origin !== S.url && u.protocol.startsWith('http')) fuera.add(u.host + (u.host.includes('jsdelivr') ? u.pathname : '')); });
+page.on('response', r => { if (r.status() >= 400) logs.push(r.status() + ' ' + r.url()); });
+await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => r.fulfill({ path: 'node_modules/three/' + new URL(r.request().url()).pathname.split('three@0.160.0/')[1], headers: { 'access-control-allow-origin': '*' } }));
+await page.route(/fonts\.g(oogleapis|static)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+await page.goto(S.url + '/index.html');
+await page.waitForFunction(() => !document.getElementById('entrar').disabled, null, { timeout: 60000 });
+await page.evaluate(() => { document.getElementById('conSonido').checked = false; });
+await page.click('#entrar'); await page.waitForTimeout(2500);
+console.log(JSON.stringify(await page.evaluate(() => ({ titulo: document.title, portada: document.getElementById('portada').hidden || getComputedStyle(document.getElementById('portada')).display === 'none', estado: document.getElementById('estado').textContent, desborda: document.documentElement.scrollWidth > innerWidth }))));
+await page.keyboard.down('w'); await page.waitForTimeout(1500); await page.keyboard.up('w');
+await page.screenshot({ path: 'pruebas/capturas/publicada.png' });
+console.log('fuera:', [...fuera].join('  ')); console.log(logs.length ? logs.join('\n') : '(sin errores)');
+await nav.close(); S.cerrar();

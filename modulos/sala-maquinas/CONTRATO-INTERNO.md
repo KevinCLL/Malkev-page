@@ -1,7 +1,13 @@
 # Sala de máquinas de La Malkevnia · contrato interno entre piezas
 
-Carpeta de trabajo (disco local): `/tmp/claude-0/-home-user/36ceb4ce-d31c-51e3-be1e-14c808eb2f31/scratchpad/sm/` (en adelante `sm/`).
-Servidor estático ya arrancado: `http://127.0.0.1:8765/` sirve `sm/` (no lo pares ni arranques otro en ese puerto).
+`sm/` es la carpeta del módulo. Las pruebas levantan su propio servidor (`pruebas/servidor.mjs`).
+
+Dos reglas que llegaron después:
+
+- **Uniformes con prefijo `smq`** (`smqLuz`, `smqOrigen`…). La iluminación de la nave añade los suyos (`uLuz`, `uOrigen`…) a los
+  mismos materiales, y con nombres iguales el sombreador no compila. Todo material con `onBeforeCompile` lleva además su `customProgramCacheKey`.
+- **`detalle.js`** reduce los triángulos de las piezas densas según la distancia. Actúa solo sobre mallas opacas con `MeshStandardMaterial`
+  y 1.500 índices o más, y añade rangos de índices a la misma geometría: no cambies `drawRange` en esas mallas.
 
 ## Qué estamos construyendo
 

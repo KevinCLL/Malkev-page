@@ -389,13 +389,13 @@ function texturaRuido() {
 /* =====================================================================================
    Los dos programas comunes: sólido y calco
    ===================================================================================== */
-// Canales de luz: 1–11 uLuz[i] · 12 tecla que parpadea · 13 barra (encendida si uNivel > fase) · 14 bobina · 15 vúmetro (fase = columna·12 + segmento)
+// Canales de luz: 1–11 smqLuz[i] · 12 tecla que parpadea · 13 barra (encendida si smqNivel > fase) · 14 bobina · 15 vúmetro (fase = columna·12 + segmento)
 const VERT_SOLIDO = /* glsl */`
 attribute vec4 aCol, aMat;
 #ifdef CON_LARGO
-attribute float aLargo; varying float vLargo; uniform vec3 uEje;
+attribute float aLargo; varying float vLargo; uniform vec3 smqEje;
 #endif
-uniform float uTiempo, uActividad, uAlerta, uNivel, uInestable; uniform vec3 uLuz[12];
+uniform float smqTiempo, smqActividad, smqAlerta, smqNivel, smqInestable; uniform vec3 smqLuz[12];
 varying vec4 vPin; varying vec3 vDat, vEmi, vObj, vNob; varying float vAlt;
 float az(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }`;
 const VERT_SOLIDO_2 = /* glsl */`
@@ -404,36 +404,36 @@ vPin = aCol; vObj = position; vNob = normal;
 {
   int cn = int(aMat.z * 255. + .5); float f = aMat.w; vec3 k = vec3(0.), tinte = pow(aCol.rgb, vec3(2.2));
   vDat = vec3(aMat.xy, cn == 0 ? f : 0.); if (cn > 0) vPin.rgb *= cn == 12 ? .58 : .36;
-  if (cn > 0 && cn < 12) k = uLuz[cn];
+  if (cn > 0 && cn < 12) k = smqLuz[cn];
   else if (cn == 12) {
     float h = az(f * 913. + 1.7), h2 = az(f * 377. + 9.1);
-    float on = step(.6 - .28 * uActividad, az(floor(uTiempo * (.16 + h * .6) + h2 * 20.) * 1.37 + f * 211.));
-    float b = mix(.07, .22 + .62 * h2 * h2, on) * (.35 + .65 * uActividad);
-    float avisa = step(h, .36) * smoothstep(.02, .3, uAlerta), lat = .5 + .5 * sin(uTiempo * mix(2.4, 4.4, uAlerta) - position.x * 1.5);
-    tinte = mix(tinte, mix(vec3(1., .52, .18), vec3(1., .10, .25), smoothstep(.55, .95, uAlerta)), avisa);
+    float on = step(.6 - .28 * smqActividad, az(floor(smqTiempo * (.16 + h * .6) + h2 * 20.) * 1.37 + f * 211.));
+    float b = mix(.07, .22 + .62 * h2 * h2, on) * (.35 + .65 * smqActividad);
+    float avisa = step(h, .36) * smoothstep(.02, .3, smqAlerta), lat = .5 + .5 * sin(smqTiempo * mix(2.4, 4.4, smqAlerta) - position.x * 1.5);
+    tinte = mix(tinte, mix(vec3(1., .52, .18), vec3(1., .10, .25), smoothstep(.55, .95, smqAlerta)), avisa);
     k = vec3(mix(b, .12 + 1.5 * lat * lat, avisa));
   }
-  else if (cn == 13) k = vec3(mix(.05, .85, smoothstep(f - .012, f + .012, uNivel)));
-  else if (cn == 14) { float q = az(floor(uTiempo * 17.) + f * 91.7); k = uLuz[1] * (.92 + .08 * sin(uTiempo * 1.7 + f * 40.)) * mix(1., q < .5 ? .1 + q * .5 : 1.3, uInestable); }
-  else if (cn == 15) { float c = floor(f * 255. / 12. + .001), s = f * 255. - c * 12.; float n = .42 + .26 * sin(uTiempo * (1.1 + c * .37) + c * 2.1) + .2 * sin(uTiempo * (2.9 + c * .21) + c * 4.7); k = vec3(mix(.05, .95, step(s / 12., n * (.3 + .7 * uActividad)))); }
+  else if (cn == 13) k = vec3(mix(.05, .85, smoothstep(f - .012, f + .012, smqNivel)));
+  else if (cn == 14) { float q = az(floor(smqTiempo * 17.) + f * 91.7); k = smqLuz[1] * (.92 + .08 * sin(smqTiempo * 1.7 + f * 40.)) * mix(1., q < .5 ? .1 + q * .5 : 1.3, smqInestable); }
+  else if (cn == 15) { float c = floor(f * 255. / 12. + .001), s = f * 255. - c * 12.; float n = .42 + .26 * sin(smqTiempo * (1.1 + c * .37) + c * 2.1) + .2 * sin(smqTiempo * (2.9 + c * .21) + c * 4.7); k = vec3(mix(.05, .95, step(s / 12., n * (.3 + .7 * smqActividad)))); }
   vEmi = tinte * k;
 }
 #ifdef CON_LARGO
 vLargo = aLargo;
-if (aLargo > .5 && aLargo < 9.) { float u = uTiempo * .13 + aLargo * .37, p = floor(u); transformed += uEje * (mix(az(p + aLargo * 7.3), az(p + 1. + aLargo * 7.3), smoothstep(0., .16, fract(u))) - .5); }   // deslizadores motorizados
+if (aLargo > .5 && aLargo < 9.) { float u = smqTiempo * .13 + aLargo * .37, p = floor(u); transformed += smqEje * (mix(az(p + aLargo * 7.3), az(p + 1. + aLargo * 7.3), smoothstep(0., .16, fract(u))) - .5); }   // deslizadores motorizados
 #endif
 vAlt = (modelMatrix * vec4(transformed, 1.)).y;`;
 const FRAG_SOLIDO = /* glsl */`
-uniform sampler2D uRuido; uniform float uDetalle, uTiempoF, uActividadF;
+uniform sampler2D smqRuido; uniform float smqDetalle, smqTiempoF, smqActividadF;
 #ifdef CON_LARGO
 varying float vLargo;
 #endif
 varying vec4 vPin; varying vec3 vDat, vEmi, vObj, vNob; varying float vAlt;`;
 const FRAG_SOLIDO_2 = /* glsl */`
 vec3 pin = pow(vPin.rgb, vec3(2.2)); float oc = vPin.a, rug = vDat.x, met = vDat.y; vec3 emi = vEmi;
-if (uDetalle > .5) {
+if (smqDetalle > .5) {
   vec3 an = abs(vNob); vec2 q = an.y > max(an.x, an.z) ? vObj.xz : an.x > an.z ? vObj.zy : vObj.xy;
-  vec4 g1 = texture2D(uRuido, q * 1.07), g2 = texture2D(uRuido, q * 5.3 + .31);
+  vec4 g1 = texture2D(smqRuido, q * 1.07), g2 = texture2D(smqRuido, q * 5.3 + .31);
   vec3 dP = fwidth(vObj), dN = fwidth(vNob); float esc = dP.x + dP.y + dP.z, curva = (dN.x + dN.y + dN.z) / max(esc, 1e-5);
   // desgaste: en los cantos (curvatura alta) la pintura deja ver el metal
   float pintada = smoothstep(.15, .3, met) * (1. - smoothstep(.65, .8, met));
@@ -443,15 +443,15 @@ if (uDetalle > .5) {
   pin *= .80 + .40 * mix(g1.g, g1.r, .35);
   if (vDat.z > .01) {   // escarcha
     vec3 w = an * an * an; w /= w.x + w.y + w.z;
-    vec4 e1 = texture2D(uRuido, vObj.zy * 1.9) * w.x + texture2D(uRuido, vObj.xz * 1.9) * w.y + texture2D(uRuido, vObj.xy * 1.9) * w.z;
-    vec4 e2 = texture2D(uRuido, vObj.zy * 8.1) * w.x + texture2D(uRuido, vObj.xz * 8.1) * w.y + texture2D(uRuido, vObj.xy * 8.1) * w.z;
+    vec4 e1 = texture2D(smqRuido, vObj.zy * 1.9) * w.x + texture2D(smqRuido, vObj.xz * 1.9) * w.y + texture2D(smqRuido, vObj.xy * 1.9) * w.z;
+    vec4 e2 = texture2D(smqRuido, vObj.zy * 8.1) * w.x + texture2D(smqRuido, vObj.xz * 8.1) * w.y + texture2D(smqRuido, vObj.xy * 8.1) * w.z;
     float m = smoothstep(.80, .22, e1.g * .5 + e2.r * .5 + (.5 - vDat.z) * .5);
     pin = mix(pin, vec3(.66, .68, .90) * (.80 + .3 * e2.r), m); rug = mix(rug, .82, m); met *= 1. - m;
     emi += vec3(.55, .62, 1.) * m * (.012 + .5 * smoothstep(.93, 1., e2.a) * smoothstep(.45, .8, e1.r));
   }
 }
 #ifdef CON_LARGO
-if (vLargo > 9.) { float s = fract(vLargo * .55 - uTiempoF * .8); emi += pin * (.10 + 3. * pow(s, 9.)) * uActividadF; }   // pulsos de datos
+if (vLargo > 9.) { float s = fract(vLargo * .55 - smqTiempoF * .8); emi += pin * (.10 + 3. * pow(s, 9.)) * smqActividadF; }   // pulsos de datos
 #endif
 oc *= .45 + .55 * smoothstep(-.03, .42, vAlt);
 diffuseColor.rgb = pin * oc;`;
@@ -470,8 +470,8 @@ function compilarSolido(sh) {
 // Calco: tinta × tinte, con brillo propio, modo aditivo (luz o reflejo de vidrio) y rugosidad por vértice. Salida premultiplicada.
 function compilarCalco(sh) {
   Object.assign(sh.uniforms, this.userData.U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol, aMat; attribute float aEsp; uniform vec3 uLuz[12]; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTin = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vCal = vec3(aMat.y, aMat.w, aEsp); { int cn = int(aMat.z * 255. + .5); vBri = aMat.x * 4. * (cn == 0 ? vec3(1.) : uLuz[cn]); }');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol, aMat; attribute float aEsp; uniform vec3 smqLuz[12]; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTin = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vCal = vec3(aMat.y, aMat.w, aEsp); { int cn = int(aMat.z * 255. + .5); vBri = aMat.x * 4. * (cn == 0 ? vec3(1.) : smqLuz[cn]); }');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
     .replace('#include <map_fragment>', 'vec4 tx = texture2D(map, vMapUv); vec3 tinta = tx.rgb * vTin.rgb; diffuseColor = vec4(tinta * (1. - vCal.x), clamp((tx.a - .006) * 1.01, 0., 1.) * vTin.a);')
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vCal.y;')
@@ -494,13 +494,13 @@ function taller(nombre, { entorno = null, calidad = 'alta', largo = false } = {}
   const com = tomar(calidad), group = new THREE.Group(); group.name = 'maquinaria-' + nombre;
   densidad = porCalidad(calidad, [.85, .8, .75]);
   const tiempo = { value: 0 }, act = { value: 1 };
-  const U = { uTiempo: tiempo, uTiempoF: tiempo, uActividad: act, uActividadF: act, uAlerta: { value: 0 }, uNivel: { value: 0 }, uInestable: { value: 0 }, uEje: { value: V3() }, uDetalle: { value: nivelCalidad(calidad) > 0 ? 1 : 0 },
-    uLuz: { value: Array.from({ length: 12 }, () => V3(1, 1, 1)) }, uRuido: { value: com.ruido } };
+  const U = { smqTiempo: tiempo, smqTiempoF: tiempo, smqActividad: act, smqActividadF: act, smqAlerta: { value: 0 }, smqNivel: { value: 0 }, smqInestable: { value: 0 }, smqEje: { value: V3() }, smqDetalle: { value: nivelCalidad(calidad) > 0 ? 1 : 0 },
+    smqLuz: { value: Array.from({ length: 12 }, () => V3(1, 1, 1)) }, smqRuido: { value: com.ruido } };
   const solido = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMap: entorno, envMapIntensity: 1 });
   solido.userData.U = U; solido.onBeforeCompile = compilarSolido; if (largo) solido.defines = { ...solido.defines, CON_LARGO: '' };
   solido.customProgramCacheKey = () => (largo ? 'maquina-solido-largo' : 'maquina-solido');
   const calco = new THREE.MeshStandardMaterial({ map: com.atlas, roughness: 1, metalness: 0, envMap: entorno, envMapIntensity: 1, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  calco.userData.U = { uLuz: U.uLuz }; calco.onBeforeCompile = compilarCalco; calco.customProgramCacheKey = () => 'maquina-calco';
+  calco.userData.U = { smqLuz: U.smqLuz }; calco.onBeforeCompile = compilarCalco; calco.customProgramCacheKey = () => 'maquina-calco';
   solido.userData.ilumTipo = calco.userData.ilumTipo = 'propio';      // ya llevan su textura en el shader: el módulo de iluminación no debe ponerles otra
   const usadas = [], colgar = (g, padre) => { for (const n in g) padre.add(new THREE.Mesh(g[n], n === 'solido' ? solido : calco)); };
   let vivo = true;
@@ -514,10 +514,10 @@ function taller(nombre, { entorno = null, calidad = 'alta', largo = false } = {}
       if (!h) { const o = new Obra(), datos = construir(o), g = geometrias(o, largo); for (const n in g) g[n].userData.compartido = true; h = { id, g, datos, usos: 0 }; hechas.set(id, h); }
       h.usos++; usadas.push(h); colgar(h.g, padre); return h.datos;
     },
-    luz(i, c, k) { U.uLuz.value[i].set(c.r * k, c.g * k, c.b * k); },
-    nivel(i, k) { U.uLuz.value[i].setScalar(k); },
+    luz(i, c, k) { U.smqLuz.value[i].set(c.r * k, c.g * k, c.b * k); },
+    nivel(i, k) { U.smqLuz.value[i].setScalar(k); },
     reloj(t) { tiempo.value = t % 3600; },
-    fin(api) { return { group, setCalidad(c) { U.uDetalle.value = nivelCalidad(c) > 0 ? 1 : 0; }, dispose() { if (!vivo) return; vivo = false; liberar(group); for (const h of usadas) if (--h.usos === 0) { for (const n in h.g) h.g[n].dispose(); hechas.delete(h.id); } soltar(); }, ...api }; },
+    fin(api) { return { group, setCalidad(c) { U.smqDetalle.value = nivelCalidad(c) > 0 ? 1 : 0; }, dispose() { if (!vivo) return; vivo = false; liberar(group); for (const h of usadas) if (--h.usos === 0) { for (const n in h.g) h.g[n].dispose(); hechas.delete(h.id); } soltar(); }, ...api }; },
   };
 }
 const _c = new THREE.Color();
@@ -685,7 +685,7 @@ export function crearBomba({ entorno = null, calidad = 'alta' } = {}) {
       k.luz(1, mezcla(COL.cian, COL.ambar, am * 1.2), (.12 + .36 * rpm) * (1 - am) + am * (.30 + .85 * lat));
       k.luz(2, mezcla(COL.turquesa, COL.ambar, am * 1.4), .55 * (1 - am) + am * (.55 + 1.5 * lat)); k.luz(5, COL.ambar, am * (.22 + .78 * lat));
       k.luz(4, COL.cian, .55 * rpm); k.nivel(3, .8);
-      k.U.uNivel.value = rpm;
+      k.U.smqNivel.value = rpm;
     },
   });
 }
@@ -745,16 +745,16 @@ export function crearIntercambiador({ largo = 3.2, radio = .42, entorno = null, 
   });
   k.montar(o);
   // haz de tubos: bandas de calor que avanzan con el caudal
-  const u = { uT: { value: 0 }, uTemp: { value: .3 }, uFase: { value: 0 }, uX: { value: xa } };
+  const u = { smqT: { value: 0 }, smqTemp: { value: .3 }, smqFase: { value: 0 }, smqX: { value: xa } };
   const haz = new THREE.Mesh(new THREE.CylinderGeometry(R * .855, R * .855, xa * 2 - .04, sg(56), 1, true).rotateZ(-PI / 2), new THREE.ShaderMaterial({
     uniforms: u, toneMapped: false,
     vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vV; void main(){ vP = position; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
-    fragmentShader: /* glsl */`uniform float uT, uTemp, uFase, uX; varying vec3 vP, vN, vV; ${GLSL_CALOR}
+    fragmentShader: /* glsl */`uniform float smqT, smqTemp, smqFase, smqX; varying vec3 vP, vN, vV; ${GLSL_CALOR}
 void main(){
-  float x = vP.x / uX, a = atan(vP.z, vP.y), e = .5 + .5 * x;                       // e: 1 en la entrada caliente
+  float x = vP.x / smqX, a = atan(vP.z, vP.y), e = .5 + .5 * x;                       // e: 1 en la entrada caliente
   float tubo = abs(sin(a * 17.)), canal = floor(a * 17. / 3.14159265);
-  float onda = .5 + .5 * sin(vP.x * 7.5 + uFase + sin(canal * 2.4) * .8), fina = .5 + .5 * sin(vP.x * 23. + uFase * 2.1 + canal * 1.7);
-  float h = uTemp * (.22 + 1.25 * e * sqrt(e)) + (onda - .5) * .16 * (.4 + uTemp);
+  float onda = .5 + .5 * sin(vP.x * 7.5 + smqFase + sin(canal * 2.4) * .8), fina = .5 + .5 * sin(vP.x * 23. + smqFase * 2.1 + canal * 1.7);
+  float h = smqTemp * (.22 + 1.25 * e * sqrt(e)) + (onda - .5) * .16 * (.4 + smqTemp);
   vec3 c = calor(h) * (.42 + 1.15 * onda * onda + .25 * fina) * (.30 + .70 * sqrt(tubo)) * (.95 + .75 * h);
   c *= .45 + .55 * max(dot(normalize(vN), normalize(vV)), 0.);
   gl_FragColor = vec4(c, 1.);
@@ -770,8 +770,8 @@ void main(){
     conexiones: { entrada: { pos: V3(xb, yb, 0), dir: V3(0, 1, 0) }, salida: { pos: V3(-xb, yb, 0), dir: V3(0, 1, 0) } },
     update(dt, t, { temperatura = .3, caudal = .5 } = {}) {
       k.reloj(t); te = suavizar(te, clamp01(temperatura), dt, .8); ca = suavizar(ca, clamp01(caudal), dt, .5);
-      u.uTemp.value = te; u.uFase.value = (u.uFase.value + dt * (.15 + 3.4 * ca)) % (TAU * 10);
-      for (let i = 0; i < 3; i++) { const on = .5 + .5 * Math.sin(u.uFase.value + (1 - i) * 7.5 * (tramo + .04)); k.luz(1 + i, tono(te * [1.28, .72, .34][i]), (1.5 + .9 * te) * (.7 + .5 * on)); }
+      u.smqTemp.value = te; u.smqFase.value = (u.smqFase.value + dt * (.15 + 3.4 * ca)) % (TAU * 10);
+      for (let i = 0; i < 3; i++) { const on = .5 + .5 * Math.sin(u.smqFase.value + (1 - i) * 7.5 * (tramo + .04)); k.luz(1 + i, tono(te * [1.28, .72, .34][i]), (1.5 + .9 * te) * (.7 + .5 * on)); }
     },
   });
 }
@@ -835,7 +835,7 @@ export function crearEsferaCombustible({ radio = .55, entorno = null, calidad = 
   return k.fin({
     colision: [-R - .13, -R - .13, R + .13, R + .13], conexiones: { salida: { pos: V3(0, yc + R + .13, 0), dir: V3(0, 1, 0) } },
     update(dt, t, { nivel = .7, presion = .5 } = {}) {
-      k.reloj(t); pr = suavizar(pr, clamp01(presion), dt, .6); k.U.uNivel.value = nivel;
+      k.reloj(t); pr = suavizar(pr, clamp01(presion), dt, .6); k.U.smqNivel.value = nivel;
       k.luz(1, mezcla(COL.violeta, COL.magenta, pr * .55), .45 + .45 * pr + .14 * pr * Math.sin(t * (1.2 + 2.2 * pr)));
     },
   });
@@ -850,21 +850,21 @@ function crearArcos(pares, { copias = 3, tramos = 14, ancho = .009, amplitud = .
   pares.forEach(([A, B], n) => { for (let c = 0; c < copias; c++) { const s = n * 3.7 + c * 1.93 + 1; for (let j = 0; j <= tramos; j++) { for (const l of [-1, 1]) { p.push(A.x, A.y, A.z); b.push(B.x, B.y, B.z); u.push(j / tramos, l, s); } if (j) { const q = p.length / 3 - 4; i.push(q, q + 1, q + 3, q, q + 3, q + 2); } } } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', f32(p, 3)); g.setAttribute('aB', f32(b, 3)); g.setAttribute('aU', f32(u, 3)); g.setIndex(i);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uI: { value: 0 }, uAncho: { value: ancho }, uAmp: { value: amplitud } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-    vertexShader: /* glsl */`attribute vec3 aB, aU; uniform float uT, uI, uAncho, uAmp; varying float vL, vB;
+    uniforms: { smqT: { value: 0 }, smqI: { value: 0 }, smqAncho: { value: ancho }, smqAmp: { value: amplitud } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`attribute vec3 aB, aU; uniform float smqT, smqI, smqAncho, smqAmp; varying float vL, vB;
 float h(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 void main(){
-  float tk = floor(uT * 19. + aU.z * 3.), n = floor(aU.x * ${tramos}. + .5), e = sin(aU.x * 3.14159);
+  float tk = floor(smqT * 19. + aU.z * 3.), n = floor(aU.x * ${tramos}. + .5), e = sin(aU.x * 3.14159);
   vec3 D = aB - position, n1 = normalize(cross(D, vec3(.13, .21, 1.))), n2 = normalize(cross(D, n1));
-  vec3 q = position + D * aU.x + (n1 * (h(n + tk * 3.17 + aU.z * 31.) - .5) + n2 * (h(n * 1.7 + tk * 5.3 + aU.z * 11.) - .5)) * sqrt(e) * uAmp * length(D) * 1.6 + vec3(0., e * .10 * length(D), 0.);
-  vB = step(h(tk * 1.31 + aU.z * 7.7), uI * .85) * (.6 + .8 * h(tk + aU.z)); vL = aU.y;
-  vec4 mv = modelViewMatrix * vec4(q, 1.); vec3 d = mat3(modelViewMatrix) * D; mv.xy += normalize(vec2(-d.y, d.x) + 1e-5) * aU.y * uAncho * (1. + h(n + tk));
+  vec3 q = position + D * aU.x + (n1 * (h(n + tk * 3.17 + aU.z * 31.) - .5) + n2 * (h(n * 1.7 + tk * 5.3 + aU.z * 11.) - .5)) * sqrt(e) * smqAmp * length(D) * 1.6 + vec3(0., e * .10 * length(D), 0.);
+  vB = step(h(tk * 1.31 + aU.z * 7.7), smqI * .85) * (.6 + .8 * h(tk + aU.z)); vL = aU.y;
+  vec4 mv = modelViewMatrix * vec4(q, 1.); vec3 d = mat3(modelViewMatrix) * D; mv.xy += normalize(vec2(-d.y, d.x) + 1e-5) * aU.y * smqAncho * (1. + h(n + tk));
   gl_Position = projectionMatrix * mv;
 }`,
     fragmentShader: 'varying float vL, vB; void main(){ float a = 1. - abs(vL); gl_FragColor = vec4(mix(vec3(.45, .32, 1.), vec3(.95, .9, 1.), a * a) * (a * a * 2.6 + a * .5) * vB, 1.); }',
   }));
   m.renderOrder = 2; m.visible = false;
-  return { mesh: m, update(t, i) { m.visible = i > .02; m.material.uniforms.uT.value = t % 600; m.material.uniforms.uI.value = i; } };
+  return { mesh: m, update(t, i) { m.visible = i > .02; m.material.uniforms.smqT.value = t % 600; m.material.uniforms.smqI.value = i; } };
 }
 
 export function crearBancoCondensadores({ ancho = 1.6, alto = 2.2, fondo = .6, entorno = null, calidad = 'alta' } = {}) {
@@ -940,7 +940,7 @@ export function crearBancoCondensadores({ ancho = 1.6, alto = 2.2, fondo = .6, e
     colision: [-W, -D, W, D],
     update(dt, t, { carga = 1, inestabilidad = 0 } = {}) {
       k.reloj(t); ca = suavizar(ca, clamp01(carga), dt, .5); ine = suavizar(ine, escalon(.22, .85, inestabilidad) * escalon(.02, .3, ca), dt, .25);
-      k.U.uNivel.value = ca; k.U.uInestable.value = ine * .8;
+      k.U.smqNivel.value = ca; k.U.smqInestable.value = ine * .8;
       const c = mezcla(COL.violeta, COL.plasma, .10 + .16 * ca);
       k.luz(1, c, .04 + .95 * ca * (1 + .06 * Math.sin(t * 2.1)));
       k.luz(2, COL.violeta, .18 + .75 * ca); k.luz(3, COL.violeta, ca * (.8 - .3 * ine * (Math.sin(t * 43) * Math.sin(t * 17) > .1 ? 1 : 0)));
@@ -1006,30 +1006,30 @@ export function crearTobera({ radio = 1, entorno = null, calidad = 'alta' } = {}
   });
 
   // fondo: garganta profunda calculada por píxel (rayo contra cilindro), con dos coronas de álabes a distinta profundidad
-  const u = { uP: { value: 0 }, uG: { value: 0 }, uT: { value: 0 }, uR: { value: Ri } };
+  const u = { smqP: { value: 0 }, smqG: { value: 0 }, smqT: { value: 0 }, smqR: { value: Ri } };
   const hondo = new THREE.Mesh(new THREE.CircleGeometry(Ri * 1.012, sg(64)), new THREE.ShaderMaterial({
     uniforms: u, toneMapped: false,
     vertexShader: 'varying vec3 vP, vC; void main(){ vP = position; vC = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: /* glsl */`uniform float uP, uG, uT, uR; varying vec3 vP, vC;
-float corona(vec2 q, float n, float giro, float curva, float lleno){ float r = length(q) / uR, a = atan(q.y, q.x) + giro + curva * r; float s = abs(fract(a * n / 6.2831853) - .5) * 2.; float w = fwidth(a * n / 6.2831853) * 2.; w = w > 1. ? .1 : w; return smoothstep(lleno - w - .03, lleno + w + .03, s) * smoothstep(.20, .24, r); }
+    fragmentShader: /* glsl */`uniform float smqP, smqG, smqT, smqR; varying vec3 vP, vC;
+float corona(vec2 q, float n, float giro, float curva, float lleno){ float r = length(q) / smqR, a = atan(q.y, q.x) + giro + curva * r; float s = abs(fract(a * n / 6.2831853) - .5) * 2.; float w = fwidth(a * n / 6.2831853) * 2.; w = w > 1. ? .1 : w; return smoothstep(lleno - w - .03, lleno + w + .03, s) * smoothstep(.20, .24, r); }
 void main(){
   vec3 d = normalize(vP - vC); d.z = min(d.z, -.02); vec2 o = vP.xy;
-  float A = dot(d.xy, d.xy), B = dot(o, d.xy), C = dot(o, o) - uR * uR, t = A > 1e-6 ? (-B + sqrt(max(B * B - A * C, 0.))) / A : 1e3, H = 1.7, tf = H / -d.z;
+  float A = dot(d.xy, d.xy), B = dot(o, d.xy), C = dot(o, o) - smqR * smqR, t = A > 1e-6 ? (-B + sqrt(max(B * B - A * C, 0.))) / A : 1e3, H = 1.7, tf = H / -d.z;
   float z = min(t, tf) * -d.z; vec2 h = o + d.xy * min(t, tf);
   float fondo = z / H; vec3 azul = vec3(.05, .10, 1.), viol = vec3(.27, .07, 1.), col;
   if (t < tf) {   // pared: anillos que laten hacia dentro
     float a = atan(h.y, h.x), an = abs(fract(z * 2.6) - .5) * 2., w = min(fwidth(z * 2.6) * 2., .9);
     float anillo = smoothstep(.90 - w, .96 + w, an), junta = smoothstep(.03, .0, abs(fract(a * 24. / 6.2831853) - .5) - .47);
-    col = vec3(.018, .013, .042) * (1. - .6 * junta) + mix(viol, azul, fondo * .8) * (anillo * (.12 + 1.5 * uP * (.6 + .4 * sin(z * 6. - uT * 4.))) + (.10 + 2.6 * fondo * fondo) * uP * (.85 + .15 * sin(a * 7. + uT * 1.3)) + .02);
+    col = vec3(.018, .013, .042) * (1. - .6 * junta) + mix(viol, azul, fondo * .8) * (anillo * (.12 + 1.5 * smqP * (.6 + .4 * sin(z * 6. - smqT * 4.))) + (.10 + 2.6 * fondo * fondo) * smqP * (.85 + .15 * sin(a * 7. + smqT * 1.3)) + .02);
   } else {        // fondo: disco de plasma
-    float r = length(h) / uR, a = atan(h.y, h.x);
-    float rem = .5 + .5 * sin(a * 5. + r * 9. - uT * 2.3) * sin(a * 3. - r * 14. + uT * 1.7);
-    col = mix(viol, azul, r) * (.05 + uP * (2.3 * exp(-r * r * 2.6) + .95 * rem * (1. - r * .4))) * 1.5 + vec3(.42, .34, 1.) * uP * 3.2 * exp(-r * r * 7.);
+    float r = length(h) / smqR, a = atan(h.y, h.x);
+    float rem = .5 + .5 * sin(a * 5. + r * 9. - smqT * 2.3) * sin(a * 3. - r * 14. + smqT * 1.7);
+    col = mix(viol, azul, r) * (.05 + smqP * (2.3 * exp(-r * r * 2.6) + .95 * rem * (1. - r * .4))) * 1.5 + vec3(.42, .34, 1.) * smqP * 3.2 * exp(-r * r * 7.);
   }
   // coronas a contraluz: estátor fijo y segunda etapa que gira al revés
   float t1 = .16 / -d.z, t2 = .62 / -d.z; vec2 q1 = o + d.xy * t1, q2 = o + d.xy * t2;
-  if (length(q2) < uR) { float b = corona(q2, 13., uG * .8, .9, .46); col *= 1. - .82 * b; col += b * viol * .03 * uP; if (length(q2) < uR * .22) col = vec3(.012, .009, .03) + viol * .04 * uP; }
-  if (length(q1) < uR) { float b = corona(q1, 24., 0., -.5, .72); col *= 1. - .78 * b; if (length(q1) < uR * .23) col *= .15; }
+  if (length(q2) < smqR) { float b = corona(q2, 13., smqG * .8, .9, .46); col *= 1. - .82 * b; col += b * viol * .03 * smqP; if (length(q2) < smqR * .22) col = vec3(.012, .009, .03) + viol * .04 * smqP; }
+  if (length(q1) < smqR) { float b = corona(q1, 24., 0., -.5, .72); col *= 1. - .78 * b; if (length(q1) < smqR * .23) col *= .15; }
   gl_FragColor = vec4(col, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -1059,7 +1059,7 @@ void main(){
       k.reloj(t); const ob = clamp01(potencia) * (1 - clamp01(scram)); po = suavizar(po, ob, dt, ob < po ? 1.6 : .9);
       gi -= dt * (.10 * (1 - clamp01(scram)) + 5.6 * po); rot.rotation.z = gi;
       const lat = 1 + .05 * Math.sin(t * 5.1) + .04 * Math.sin(t * 8.7);
-      u.uP.value = po * lat; u.uG.value = (gi * 1) % TAU; u.uT.value = t % 600;
+      u.smqP.value = po * lat; u.smqG.value = (gi * 1) % TAU; u.smqT.value = t % 600;
       k.luz(1, mezcla(COL.violeta, COL.cian, po * .35), .03 + .85 * po * lat); k.nivel(2, .22 + .75 * po); k.luz(5, mezcla(COL.violeta, COL.cian, .25), 2.6 * po * lat);
       k.luz(3, mezcla(COL.turquesa, COL.ambar, scram), .8 + .35 * scram * Math.sin(t * 2.4)); k.luz(4, mezcla(COL.violeta, COL.cian, po * .25), po * .9 * lat);
     },
@@ -1115,7 +1115,7 @@ function animarConsola(k) {
   let al = 0, ac = .5;
   return (dt, t, { alerta = 0, actividad = .6 } = {}) => {
     k.reloj(t); al = suavizar(al, clamp01(alerta), dt, .3); ac = suavizar(ac, clamp01(actividad), dt, .6);
-    k.U.uAlerta.value = al; k.U.uActividad.value = ac;
+    k.U.smqAlerta.value = al; k.U.smqActividad.value = ac;
     const lat = .5 + .5 * Math.sin(t * (2.2 + 2.2 * al)), av = mezcla(COL.ambar, COL.critico, escalon(.55, .95, al)); _c2.copy(av);
     k.luz(1, _c3.copy(COL.violeta).lerp(_c2, escalon(.05, .35, al)), .85 + al * (.9 * lat - .25));
     k.luz(3, _c3, .85 - al * (.62 - .22 * lat)); k.nivel(2, .75 + .25 * ac); k.nivel(4, .50 + .05 * Math.sin(t * .8)); k.nivel(6, 1.25);
@@ -1240,7 +1240,7 @@ function consolaPrincipal({ ancho, fondo, entorno, calidad }) {
   for (let j = 0; j < 6; j++) o.s(caja(.014, .022, .006, .002), lampara(j < 3 ? PALETA.turquesa : PALETA.lavanda, 12, .55 + j * .06), [px + .128, .905 + j * .034, pz + .009]);
   for (let j = 0; j < 6; j++) o.s(caja(.030, .006, .20, .002), PIN.negro, [px - .11 + j * .044, 1.2205, pz - .135]);
   k.montar(o);
-  k.U.uEje.value.set(0, -Math.sin(alfa), Math.cos(alfa)).multiplyScalar(.115);
+  k.U.smqEje.value.set(0, -Math.sin(alfa), Math.cos(alfa)).multiplyScalar(.115);
   return k.fin({
     colision: [-W, -D, W, D], ranuras, camaGato: V3(0, YT, zf), puntoTurno, puntoRegulador: V3(px, .985, pz + .0122), update: animarConsola(k),
   });
@@ -1328,7 +1328,7 @@ export function crearBandejaCables(puntos, { ancho = .3, techo = 3, entorno = nu
   });
   k.montar(o);
   let ac = 1;
-  return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { k.reloj(t); ac = suavizar(ac, clamp01(actividad), dt, .5); k.U.uActividad.value = ac; } });
+  return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { k.reloj(t); ac = suavizar(ac, clamp01(actividad), dt, .5); k.U.smqActividad.value = ac; } });
 }
 
 /* =====================================================================================
@@ -1392,7 +1392,7 @@ export function crearArmario({ ancho = .8, alto = 2, fondo = .5, tipo = 'electri
   }
   });
   let ac = 1;
-  return k.fin({ colision: [-W, -D, W, D], update(dt, t, { actividad = 1 } = {}) { k.reloj(t); ac = suavizar(ac, clamp01(actividad), dt, .5); k.U.uActividad.value = ac; k.nivel(4, .25 + .65 * ac); } });
+  return k.fin({ colision: [-W, -D, W, D], update(dt, t, { actividad = 1 } = {}) { k.reloj(t); ac = suavizar(ac, clamp01(actividad), dt, .5); k.U.smqActividad.value = ac; k.nivel(4, .25 + .65 * ac); } });
 }
 
 /* =====================================================================================
@@ -1401,7 +1401,7 @@ export function crearArmario({ ancho = .8, alto = 2, fondo = .5, tipo = 'electri
 function compilarRejilla(sh) {
   Object.assign(sh.uniforms, this.userData.U);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR, vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position; vO = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTR, uAR; uniform vec2 uTam; uniform sampler2D uRuido; varying vec3 vR, vO;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float smqTR, smqAR; uniform vec2 smqTam; uniform sampler2D smqRuido; varying vec3 vR, vO;')
     .replace('#include <color_fragment>', /* glsl */`
 vec2 q = vR.xz, paso = vec2(.036, .115), fw = max(fwidth(q), 1e-5), c = q / paso; vec2 d = abs(fract(c + .5) - .5) * paso, medio = vec2(.0045, .0035);
 vec2 bar = mix(1. - smoothstep(medio - fw * .7, medio + fw * .7, d), 2. * medio / paso, smoothstep(vec2(.35), vec2(.9), fw / paso)); float barra = max(bar.x, bar.y);
@@ -1410,11 +1410,11 @@ vec2 hasta = mix(u - f, 1. - f - u, step(0., V.xz)) * paso / max(abs(V.xz), 1e-4
 float choca = min(hasta.x, hasta.y); vec2 p2 = q + V.xz / baja * .24; vec3 bajo;
 if (choca < .042) bajo = vec3(.030, .022, .060) * (1. - choca / .06);
 else {
-  vec3 l = vec3(.010, .007, .022); float ds = abs(p2.x) - uTam.x * .36; l += vec3(.26, .13, 1.) * (1.5 * exp(-abs(ds) * 24.) + .34 * exp(-abs(ds) * 4.5)) * (.35 + .65 * uAR);
-  for (int i = 0; i < 3; i++) { float x0 = (float(i) - 1.) * uTam.x * .19 + .03, r = i == 1 ? .060 : .036, e = (p2.x - x0) / r; if (abs(e) < 1.) { float nn = sqrt(1. - e * e); vec3 b = i == 1 ? vec3(.10, .20, .30) : vec3(.075, .05, .16); l = b * (.10 + .75 * nn * nn) + vec3(.30, .55, .9) * pow(nn, 14.) * .10; float br = abs(fract(p2.y * .9 + float(i) * .3) - .5); if (br > .475) l *= 1.9; if (i == 1) l += vec3(.05, .24, .38) * smoothstep(.75, 1., sin(p2.y * 5. - uTR * 2.2)) * nn * uAR; } }
+  vec3 l = vec3(.010, .007, .022); float ds = abs(p2.x) - smqTam.x * .36; l += vec3(.26, .13, 1.) * (1.5 * exp(-abs(ds) * 24.) + .34 * exp(-abs(ds) * 4.5)) * (.35 + .65 * smqAR);
+  for (int i = 0; i < 3; i++) { float x0 = (float(i) - 1.) * smqTam.x * .19 + .03, r = i == 1 ? .060 : .036, e = (p2.x - x0) / r; if (abs(e) < 1.) { float nn = sqrt(1. - e * e); vec3 b = i == 1 ? vec3(.10, .20, .30) : vec3(.075, .05, .16); l = b * (.10 + .75 * nn * nn) + vec3(.30, .55, .9) * pow(nn, 14.) * .10; float br = abs(fract(p2.y * .9 + float(i) * .3) - .5); if (br > .475) l *= 1.9; if (i == 1) l += vec3(.05, .24, .38) * smoothstep(.75, 1., sin(p2.y * 5. - smqTR * 2.2)) * nn * smqAR; } }
   bajo = l;
 }
-vec3 g1 = texture2D(uRuido, q * 1.3).rgb;
+vec3 g1 = texture2D(smqRuido, q * 1.3).rgb;
 diffuseColor.rgb = mix(vec3(0.), vec3(.25, .22, .38) * (.70 + .6 * g1.g), barra); vec3 emiR = bajo * (1. - barra) * .9 + vec3(.020, .015, .045) * barra;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., .34 + .25 * g1.r, barra);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .9 * barra;')
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emiR;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= barra; material.specularF90 *= barra;');
@@ -1422,7 +1422,7 @@ diffuseColor.rgb = mix(vec3(0.), vec3(.25, .22, .38) * (.70 + .6 * g1.g), barra)
 export function crearRejilla({ ancho = 1.2, largo = 2.4, entorno = null, calidad = 'alta' } = {}) {
   const k = taller('rejilla', { entorno, calidad }), o = new Obra(), W = ancho / 2, L = largo / 2, n = Math.max(1, Math.round(largo / 1.35));
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMap: entorno, envMapIntensity: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  mat.userData.U = { uTR: { value: 0 }, uAR: { value: 1 }, uTam: { value: new THREE.Vector2(ancho, largo) }, uRuido: k.U.uRuido }; mat.onBeforeCompile = compilarRejilla;
+  mat.userData.U = { smqTR: { value: 0 }, smqAR: { value: 1 }, smqTam: { value: new THREE.Vector2(ancho, largo) }, smqRuido: k.U.smqRuido }; mat.onBeforeCompile = compilarRejilla;
   mat.customProgramCacheKey = () => 'maquina-rejilla'; mat.userData.ilumTipo = 'propio';
   const placa = new THREE.Mesh(new THREE.PlaneGeometry(ancho - .06, largo - .06).rotateX(-PI / 2), mat); placa.position.y = .004; k.group.add(placa);
   // marco casi a ras: no tropieza ni necesita colisión
@@ -1430,5 +1430,5 @@ export function crearRejilla({ ancho = 1.2, largo = 2.4, entorno = null, calidad
   for (let j = 1; j < n; j++) o.s(caja(ancho - .08, .014, .034, .004), PIN.casco, [0, .003, -L + largo * j / n]);
   for (let j = 0; j <= n; j++) for (const s of [-1, 1]) o.s(torno([[.013, 0], [.012, .003], [0, .003]], 12, { b: .001 }), PIN.acero, [s * (W - .025), .010, Math.max(-L + .03, Math.min(L - .03, -L + largo * j / n))]);
   k.montar(o); let ac = 1;
-  return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { ac = suavizar(ac, clamp01(actividad), dt, .5); mat.userData.U.uTR.value = t % 3600; mat.userData.U.uAR.value = ac; } });
+  return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { ac = suavizar(ac, clamp01(actividad), dt, .5); mat.userData.U.smqTR.value = t % 3600; mat.userData.U.smqAR.value = ac; } });
 }

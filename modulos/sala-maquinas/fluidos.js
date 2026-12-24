@@ -258,15 +258,15 @@ class Malla {
 }
 const seccionCircular = K => Array.from({ length: K }, (_, j) => [0, 1].map(d => { const g = (j + d) / K * Math.PI * 2, c = Math.cos(g), s = Math.sin(g); return [c, s, c, s]; }));
 
-// Metal con color y emisión por vértice. uEmi multiplica la emisión; glsl permite añadir código (conducto de energía).
-function materialMetal({ entorno, textura, rugosidad = 0.5, metalico = 0.86, uniforms = {}, vert = '', fragPars = '', frag = 'totalEmissiveRadiance += vEmi * uEmi;', clave = '' }) {
+// Metal con color y emisión por vértice. smqEmi multiplica la emisión; glsl permite añadir código (conducto de energía).
+function materialMetal({ entorno, textura, rugosidad = 0.5, metalico = 0.86, uniforms = {}, vert = '', fragPars = '', frag = 'totalEmissiveRadiance += vEmi * smqEmi;', clave = '' }) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosidad, metalness: metalico, roughnessMap: textura, envMap: entorno || null, envMapIntensity: 0.9 });
-  const u = { uEmi: { value: new THREE.Color(1, 1, 1) }, ...uniforms };
+  const u = { smqEmi: { value: new THREE.Color(1, 1, 1) }, ...uniforms };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEmi;\nvarying vec3 vEmi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmi = aEmi;' + vert);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uEmi;\nvarying vec3 vEmi;\n' + fragPars).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + frag);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 smqEmi;\nvarying vec3 vEmi;\n' + fragPars).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + frag);
   };
   m.customProgramCacheKey = () => 'fluidos-metal-' + clave;
   m.userData.ilumTipo = 'propio';                      // acabado propio: que el módulo de iluminación no le ponga otra textura
@@ -356,7 +356,7 @@ function geoTubo(cam, r, K, porCuarto) {
 // Vidrio: borde de Fresnel, reflejo de las luminarias en la cara de delante y en la del fondo, y nada de escritura en profundidad
 function materialVidrio(tinteBorde = [0.62, 0.66, 1.0]) {
   return new THREE.ShaderMaterial({
-    uniforms: { uBorde: { value: new THREE.Vector3(...tinteBorde) } },
+    uniforms: { smqBorde: { value: new THREE.Vector3(...tinteBorde) } },
     vertexShader: CAB_VERT + /* glsl */`
 attribute vec3 aTan;
 varying vec3 vMun, vNor, vTan;
@@ -367,7 +367,7 @@ void main(){
   #include <logdepthbuf_vertex>
 }`,
     fragmentShader: CAB_FRAG + GLSL_FLUIDO + /* glsl */`
-uniform vec3 uBorde;
+uniform vec3 smqBorde;
 varying vec3 vMun, vNor, vTan;
 void main(){
   #include <logdepthbuf_fragment>
@@ -378,7 +378,7 @@ void main(){
   vec3 q = V - T * dot(V, T);
   vec3 o = N - q * (2.0 * dot(N, q) / max(dot(q, q), 1e-4));
   col += reflejo(reflect(V, -normalize(o))) * 0.10 * (1.0 - canto);
-  col += uBorde * (canto * 0.42 + smoothstep(0.55, 1.0, canto) * 0.25);
+  col += smqBorde * (canto * 0.42 + smoothstep(0.55, 1.0, canto) * 0.25);
   gl_FragColor = vec4(col, 0.03 + 0.42 * canto);
   ${FIN_FRAG}
 }`,
@@ -432,20 +432,20 @@ export function crearTuberia(puntos, { radio = 0.08, radioCurva = 0.25, material
    Tubería de vidrio con refrigerante
    ===================================================================================== */
 const FRAG_LIQUIDO = CAB_FRAG + GLSL_FLUIDO + /* glsl */`
-uniform sampler2D uRuido;
-uniform float uRadio, uTemp, uTurb, uT, uHayGas;
-uniform vec4 uDesp;    // avance acumulado de cada capa, en baldosas
-uniform vec3 uGas;     // altura base del nivel (-1..1), amplitud de las olas, amplitud de las bolsas
-uniform vec3 uOnda;    // fases de las olas
-uniform vec2 uBurb;    // densidad de burbujas, nervio
+uniform sampler2D smqRuido;
+uniform float smqRadio, smqTemp, smqTurb, smqT, smqHayGas;
+uniform vec4 smqDesp;    // avance acumulado de cada capa, en baldosas
+uniform vec3 smqGas;     // altura base del nivel (-1..1), amplitud de las olas, amplitud de las bolsas
+uniform vec3 smqOnda;    // fases de las olas
+uniform vec2 smqBurb;    // densidad de burbujas, nervio
 varying vec3 vPos, vNor, vTan, vCam, vArr; varying vec2 vAng; varying float vS;
 vec2 gArr; float gW;
 
 // altura de la superficie a lo largo del tubo, en radios (s en radios)
 float altura(float s){
-  float b = textureLod(uRuido, vec2(s * 0.021 - uDesp.x * 0.5, 0.37), 1.0).b * 2.0 - 1.0;
-  float o = sin(s * 1.10 - uOnda.x) * 0.5 + sin(s * 2.63 - uOnda.y) * 0.32 + sin(s * 5.1 + uOnda.z) * 0.18;
-  return uGas.x + mix(b * 1.7, b * uGas.z, gW) + o * uGas.y * gW;
+  float b = textureLod(smqRuido, vec2(s * 0.021 - smqDesp.x * 0.5, 0.37), 1.0).b * 2.0 - 1.0;
+  float o = sin(s * 1.10 - smqOnda.x) * 0.5 + sin(s * 2.63 - smqOnda.y) * 0.32 + sin(s * 5.1 + smqOnda.z) * 0.18;
+  return smqGas.x + mix(b * 1.7, b * smqGas.z, gW) + o * smqGas.y * gW;
 }
 float gas(vec2 o, float s){ return dot(o, gArr) - altura(s) - (1.0 - gW) * 0.75 * dot(o, o); }
 
@@ -458,56 +458,56 @@ void main(){
   // rayo dentro del cilindro, en radios: o(t) = cs + q t en la sección, s(t) = s0 + ds t a lo largo
   vec2 q = vec2(dot(d, F1), dot(d, F2)); float ds = dot(d, T), A = max(dot(q, q), 1e-3);
   float tF = min(-2.0 * dot(cs, q) / A, 7.0); if (tF <= 0.0) discard;
-  float s0 = vS / uRadio, huella = max(length(fwidth(vPos)) / uRadio, 1e-4);
+  float s0 = vS / smqRadio, huella = max(length(fwidth(vPos)) / smqRadio, 1e-4);
   float lod = clamp(log2(huella * 0.085 * 256.0), 0.0, 6.0);
 
-  float tA = 0.0, gA = uHayGas > 0.5 ? gas(cs, s0) : -1.0, liq = 0.0, luz = 0.0, tI = -1.0, gFrente = gA;
+  float tA = 0.0, gA = smqHayGas > 0.5 ? gas(cs, s0) : -1.0, liq = 0.0, luz = 0.0, tI = -1.0, gFrente = gA;
   for (int i = 1; i <= PASOS; i++) {
     float tB = tF * float(i) / float(PASOS), sB = s0 + ds * tB;
-    float gB = uHayGas > 0.5 ? gas(cs + q * tB, sB) : -1.0, f = 1.0;
+    float gB = smqHayGas > 0.5 ? gas(cs + q * tB, sB) : -1.0, f = 1.0;
     if (gA > 0.0 && gB > 0.0) f = 0.0;
     else if (gA > 0.0 || gB > 0.0) { float k = gA / (gA - gB); f = gA < 0.0 ? k : 1.0 - k; if (tI < 0.0) tI = mix(tA, tB, k); }
     float dl = (tB - tA) * f, tm = mix(tA, tB, 0.5); vec2 o = cs + q * tm; float s = s0 + ds * tm;
     // dos proyecciones cruzadas del mismo ruido dan vetas en volumen sin costuras
-    float a = textureLod(uRuido, vec2(s * 0.055 - uDesp.x, o.x * 0.17 + 0.13), lod).r;
-    float b = textureLod(uRuido, vec2(s * 0.079 - uDesp.y, o.y * 0.15 + 0.61), lod).r;
+    float a = textureLod(smqRuido, vec2(s * 0.055 - smqDesp.x, o.x * 0.17 + 0.13), lod).r;
+    float b = textureLod(smqRuido, vec2(s * 0.079 - smqDesp.y, o.y * 0.15 + 0.61), lod).r;
     float v = smoothstep(0.16, 0.52, a * b);
     luz += (0.20 + 1.15 * v) * dl * exp(-liq * 0.45);
     liq += dl; tA = tB; gA = gB;
   }
-  vec3 c = tinte(uTemp), claro = mix(c, vec3(1.0), 0.45);
+  vec3 c = tinte(smqTemp), claro = mix(c, vec3(1.0), 0.45);
   float alfa = 1.0 - exp(-liq * 0.75);
   vec3 col = c * luz * 0.42;
 
   // cáusticas en la pared del fondo y oleadas anchas de brillo que viajan con el caudal
-  vec2 oF = cs + q * tF; float sF = s0 + ds * tF, hayF = 1.0 - step(0.0, gA) * uHayGas;
-  float cau = textureLod(uRuido, vec2(sF * 0.092 - uDesp.z, oF.x * 0.19 + oF.y * 0.11 + 0.4), lod + 0.4).g;
-  float oleada = textureLod(uRuido, vec2(s0 * 0.0125 - uDesp.x * 0.25, 0.71), 0.0).b;
+  vec2 oF = cs + q * tF; float sF = s0 + ds * tF, hayF = 1.0 - step(0.0, gA) * smqHayGas;
+  float cau = textureLod(smqRuido, vec2(sF * 0.092 - smqDesp.z, oF.x * 0.19 + oF.y * 0.11 + 0.4), lod + 0.4).g;
+  float oleada = textureLod(smqRuido, vec2(s0 * 0.0125 - smqDesp.x * 0.25, 0.71), 0.0).b;
   oleada = smoothstep(0.42, 0.75, oleada);
   col += claro * cau * hayF * (0.22 + 0.95 * oleada) * alfa;
   col += c * oleada * 0.20 * alfa;
 
   // burbujas: una capa pegada al vidrio y otra en el plano medio que mira a la cámara
-  float bl = clamp(log2(huella * 0.17 * 256.0), 0.0, 5.0), um = 1.0 - uBurb.x;
+  float bl = clamp(log2(huella * 0.17 * 256.0), 0.0, 5.0), um = 1.0 - smqBurb.x;
   float lado = (cs.x * q.y - cs.y * q.x) / sqrt(A), sM = s0 + ds * tF * 0.5;
-  vec2 tiembla = uBurb.y * vec2(sin(uT * 31.0 + s0 * 3.0), cos(uT * 27.0 + s0 * 2.3)) * 0.006;
-  float b1 = textureLod(uRuido, vec2(sM * 0.17 - uDesp.w, lado * 0.17 + 0.47) + tiembla, bl).a;
+  vec2 tiembla = smqBurb.y * vec2(sin(smqT * 31.0 + s0 * 3.0), cos(smqT * 27.0 + s0 * 2.3)) * 0.006;
+  float b1 = textureLod(smqRuido, vec2(sM * 0.17 - smqDesp.w, lado * 0.17 + 0.47) + tiembla, bl).a;
   #if CALIDAD > 0
-  float b2 = textureLod(uRuido, vec2(s0 * 0.21 - uDesp.w * 0.5, lado * 0.21 + 0.91) - tiembla, bl).a;
+  float b2 = textureLod(smqRuido, vec2(s0 * 0.21 - smqDesp.w * 0.5, lado * 0.21 + 0.91) - tiembla, bl).a;
   #else
   float b2 = 0.0;
   #endif
   vec2 hb = clamp((vec2(b1, b2 * 0.92) - um) / max(1.0 - um, 0.05), 0.0, 1.0);
   vec2 aro = smoothstep(vec2(0.0), vec2(0.14), hb) * (1.0 - 0.72 * smoothstep(vec2(0.18), vec2(0.6), hb));
-  float dentro = uHayGas > 0.5 ? smoothstep(0.02, -0.12, gas(cs + q * tF * 0.5, sM)) : 1.0;
+  float dentro = smqHayGas > 0.5 ? smoothstep(0.02, -0.12, gas(cs + q * tF * 0.5, sM)) : 1.0;
   col += claro * (aro.x * 0.95 + aro.y * 0.6) * dentro * smoothstep(0.0, 0.5, liq);
   // espuma de la cavitación
-  float esp = textureLod(uRuido, vec2(sM * 0.12 - uDesp.w + uT * 0.05 * uBurb.y, lado * 0.23 + 0.2 + sin(uT * 9.0) * 0.01), lod).b;
-  col += claro * uTurb * smoothstep(0.55, 0.8, esp + uTurb * 0.12) * 0.55 * dentro * alfa;
-  alfa = max(alfa, uTurb * 0.6 * alfa);
+  float esp = textureLod(smqRuido, vec2(sM * 0.12 - smqDesp.w + smqT * 0.05 * smqBurb.y, lado * 0.23 + 0.2 + sin(smqT * 9.0) * 0.01), lod).b;
+  col += claro * smqTurb * smoothstep(0.55, 0.8, esp + smqTurb * 0.12) * 0.55 * dentro * alfa;
+  alfa = max(alfa, smqTurb * 0.6 * alfa);
 
   // superficie libre: brillo especular en el corte y línea de menisco contra el vidrio
-  if (uHayGas > 0.5) {
+  if (smqHayGas > 0.5) {
     if (tI >= 0.0) {
       float sI = s0 + ds * tI, h0 = altura(sI), h1 = altura(sI + 0.25);
       vec3 n = normalize(F1 * gArr.x + F2 * gArr.y - T * (h1 - h0) * 4.0 * max(gW, 0.25));
@@ -546,8 +546,8 @@ export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bri
   const metal = new THREE.Mesh(herrajes.geometria(), materialMetal({ entorno, textura: tx.metal }));
 
   const u = {
-    uRuido: { value: tx.ruido }, uRadio: { value: rLiq }, uTemp: { value: 0 }, uTurb: { value: 0 }, uT: { value: 0 }, uHayGas: { value: 0 },
-    uDesp: { value: new THREE.Vector4(0.1, 0.4, 0.7, 0.2) }, uGas: { value: new THREE.Vector3(1.5, 0, 0) }, uOnda: { value: new THREE.Vector3() }, uBurb: { value: new THREE.Vector2(0.2, 0) },
+    smqRuido: { value: tx.ruido }, smqRadio: { value: rLiq }, smqTemp: { value: 0 }, smqTurb: { value: 0 }, smqT: { value: 0 }, smqHayGas: { value: 0 },
+    smqDesp: { value: new THREE.Vector4(0.1, 0.4, 0.7, 0.2) }, smqGas: { value: new THREE.Vector3(1.5, 0, 0) }, smqOnda: { value: new THREE.Vector3() }, smqBurb: { value: new THREE.Vector2(0.2, 0) },
   };
   const liquido = new THREE.Mesh(geoTubo(cam, rLiq, seg, porCuarto), new THREE.ShaderMaterial({
     uniforms: u, vertexShader: VERT_TUBO, fragmentShader: FRAG_LIQUIDO, defines: { PASOS: porCalidad(calidad, [3, 5, 7]), CALIDAD: nivelCalidad(calidad) },
@@ -567,16 +567,16 @@ export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bri
       const turb = clamp01(ult.turbulencia), nivel = clamp01(ult.nivel);
       vel = suavizar(vel, clamp01(ult.caudal) * 1.7, dt, 0.35);
       // con cavitación el caudal da tirones
-      const v = vel * (1 + turb * 0.75 * Math.sin(reloj * 21) * Math.sin(reloj * 7.7)), r = v * dt / rLiq, d = u.uDesp.value;
-      // uDesp.x y .w se usan también a media y a cuarta velocidad: se enrollan cada 4 y 2 vueltas para no saltar
+      const v = vel * (1 + turb * 0.75 * Math.sin(reloj * 21) * Math.sin(reloj * 7.7)), r = v * dt / rLiq, d = u.smqDesp.value;
+      // smqDesp.x y .w se usan también a media y a cuarta velocidad: se enrollan cada 4 y 2 vueltas para no saltar
       d.x = (d.x + r * 0.055) % 4; d.y = fract(d.y + r * 0.079 * 1.25); d.z = fract(d.z + r * 0.092 * 0.85); d.w = (d.w + r * 0.17 * 1.05 + turb * dt * 0.05) % 2;
-      const w = u.uOnda.value; w.x = (w.x + r * 1.10 * 0.9 + dt * 0.8) % 6.2831853; w.y = (w.y + r * 2.63 * 0.75 + dt * 1.7) % 6.2831853; w.z = (w.z + dt * 3.1) % 6.2831853;
-      const g = u.uGas.value, hay = nivel < 0.995;
-      u.uHayGas.value = hay ? 1 : 0;
+      const w = u.smqOnda.value; w.x = (w.x + r * 1.10 * 0.9 + dt * 0.8) % 6.2831853; w.y = (w.y + r * 2.63 * 0.75 + dt * 1.7) % 6.2831853; w.z = (w.z + dt * 3.1) % 6.2831853;
+      const g = u.smqGas.value, hay = nivel < 0.995;
+      u.smqHayGas.value = hay ? 1 : 0;
       g.x = alturaNivel(nivel); g.y = (0.05 + 0.10 * Math.min(1, vel) + 0.22 * turb) * Math.min(1, (1 - nivel) * 6) * Math.min(1, nivel * 5); g.z = 0.26 * Math.min(1, (1 - nivel) * 5) * Math.min(1, nivel * 4);
-      u.uTemp.value = clamp01(ult.temperatura); u.uTurb.value = turb; u.uT.value = reloj;
-      u.uBurb.value.set(Math.min(0.92, 0.16 + 0.10 * Math.min(1, vel) + (hay ? 0.12 : 0) + 0.55 * turb + 0.35 * Math.max(0, ult.temperatura - 0.6)), turb);
-      metal.material.userData.u.uEmi.value.setScalar(0.35 + 0.65 * Math.min(1, vel));
+      u.smqTemp.value = clamp01(ult.temperatura); u.smqTurb.value = turb; u.smqT.value = reloj;
+      u.smqBurb.value.set(Math.min(0.92, 0.16 + 0.10 * Math.min(1, vel) + (hay ? 0.12 : 0) + 0.55 * turb + 0.35 * Math.max(0, ult.temperatura - 0.6)), turb);
+      metal.material.userData.u.smqEmi.value.setScalar(0.35 + 0.65 * Math.min(1, vel));
     },
     dispose() { if (libre) return; libre = true; liberar(group); soltarTexturas(); },
   };
@@ -587,15 +587,15 @@ export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bri
    ===================================================================================== */
 // Tren de pulsos por longitud de arco: x = brillo, y = cabeza del pulso
 const GLSL_PULSOS = GLSL_RAMPA_PLASMA + /* glsl */`
-uniform float uFase, uPot, uTemp, uInest, uVivo, uTP;
+uniform float smqFase, smqPot, smqTemp, smqInest, smqVivo, smqTP;
 float azarP(float n){ return fract(sin(n * 91.345 + 4.7) * 47453.545); }
 vec2 pulsos(float s){
-  float x = (s - uFase) / 1.25 + uInest * 0.10 * sin(s * 6.0 + uTP * 11.0);
+  float x = (s - smqFase) / 1.25 + smqInest * 0.10 * sin(s * 6.0 + smqTP * 11.0);
   float id = mod(floor(x), 64.0), f = fract(x);
-  float amp = mix(1.0, 0.25 + 1.5 * azarP(id), clamp(0.18 + uInest, 0.0, 1.0));
+  float amp = mix(1.0, 0.25 + 1.5 * azarP(id), clamp(0.18 + smqInest, 0.0, 1.0));
   float cola = exp(-(0.88 - f) * 5.5) * step(f, 0.88), cab = smoothstep(0.80, 0.88, f) * smoothstep(0.935, 0.89, f);
-  float parp = 1.0 - uInest * 0.75 * step(0.55, azarP(floor(uTP * 17.0) + id * 3.0));
-  return vec2(cola, cab) * amp * parp * uVivo;
+  float parp = 1.0 - smqInest * 0.75 * step(0.55, azarP(floor(smqTP * 17.0) + id * 3.0));
+  return vec2(cola, cab) * amp * parp * smqVivo;
 }
 `;
 
@@ -603,7 +603,7 @@ export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, e
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('conducto-energia');
   const group = new THREE.Group(); group.name = 'conducto-energia';
   const tx = tomarTexturas(), L = cam.longitud, seg = porCalidad(calidad, [14, 20, 28]), porCuarto = porCalidad(calidad, [5, 7, 10]);
-  const u = { uFase: { value: 0 }, uPot: { value: 0.6 }, uTemp: { value: 0.4 }, uInest: { value: 0 }, uVivo: { value: 1 }, uTP: { value: 0 }, uRuido: { value: tx.ruido }, uDesp: { value: new THREE.Vector2() } };
+  const u = { smqFase: { value: 0 }, smqPot: { value: 0.6 }, smqTemp: { value: 0.4 }, smqInest: { value: 0 }, smqVivo: { value: 1 }, smqTP: { value: 0 }, smqRuido: { value: tx.ruido }, smqDesp: { value: new THREE.Vector2() } };
 
   // sección: tres sectores blindados y tres ranuras (una arriba y dos hacia abajo, a ±60° de la vertical)
   const caras = [], pol = (g, r) => [Math.cos(g) * r, Math.sin(g) * r], G = Math.PI / 180;
@@ -653,7 +653,7 @@ export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, e
   g.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
   const blindaje = new THREE.Mesh(g, materialMetal({ entorno, textura: tx.metal, rugosidad: 0.55, uniforms: u, clave: 'conducto',
     vert: '\nvS = aS;', fragPars: 'varying float vS;\n' + GLSL_PULSOS,
-    frag: 'if (vEmi.x > 0.0) { vec2 pe = pulsos(vS); totalEmissiveRadiance += rampaPlasma(uTemp * 0.8 + 0.1) * vEmi.x * (0.05 * uVivo + (pe.x * 0.55 + pe.y * 0.9) * (0.25 + 0.75 * uPot)); }' }));
+    frag: 'if (vEmi.x > 0.0) { vec2 pe = pulsos(vS); totalEmissiveRadiance += rampaPlasma(smqTemp * 0.8 + 0.1) * vEmi.x * (0.05 * smqVivo + (pe.x * 0.55 + pe.y * 0.9) * (0.25 + 0.75 * smqPot)); }' }));
   const antes = blindaje.material.onBeforeCompile;
   blindaje.material.onBeforeCompile = sh => { antes(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS;\nvarying float vS;'); };
 
@@ -661,18 +661,18 @@ export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, e
     uniforms: u, toneMapped: false,
     vertexShader: CAB_VERT + 'attribute float aS; attribute vec2 aAng; attribute vec3 aTan;\nvarying float vS; varying vec2 vAng; varying float vNV;\nvoid main(){ vS = aS; vAng = aAng; vec4 mv = modelViewMatrix * vec4(position, 1.0); vNV = dot(normalize(normalMatrix * normal), normalize(-mv.xyz)); gl_Position = projectionMatrix * mv;\n#include <logdepthbuf_vertex>\n}',
     fragmentShader: CAB_FRAG + GLSL_PULSOS + /* glsl */`
-uniform sampler2D uRuido; uniform vec2 uDesp;
+uniform sampler2D smqRuido; uniform vec2 smqDesp;
 varying float vS; varying vec2 vAng; varying float vNV;
 void main(){
   #include <logdepthbuf_fragment>
   vec2 p = pulsos(vS);
   // filamentos trenzados que corren con el plasma
-  float a = texture2D(uRuido, vec2(vS * 0.9 - uDesp.x, vAng.x * 0.16 + vS * 0.21)).r, b = texture2D(uRuido, vec2(vS * 1.4 - uDesp.y, vAng.y * 0.16 - vS * 0.17 + 0.5)).r;
+  float a = texture2D(smqRuido, vec2(vS * 0.9 - smqDesp.x, vAng.x * 0.16 + vS * 0.21)).r, b = texture2D(smqRuido, vec2(vS * 1.4 - smqDesp.y, vAng.y * 0.16 - vS * 0.17 + 0.5)).r;
   float fil = smoothstep(0.16, 0.5, a * b);
-  float t = clamp(uTemp * 0.75 + p.x * 0.18 + p.y * 0.35 + fil * 0.10, 0.0, 1.0);
-  float br = 0.16 + 0.30 * fil + (0.30 + 1.0 * uPot) * p.x * (0.55 + 0.75 * fil) + (0.6 + 1.7 * uPot) * p.y;
+  float t = clamp(smqTemp * 0.75 + p.x * 0.18 + p.y * 0.35 + fil * 0.10, 0.0, 1.0);
+  float br = 0.16 + 0.30 * fil + (0.30 + 1.0 * smqPot) * p.x * (0.55 + 0.75 * fil) + (0.6 + 1.7 * smqPot) * p.y;
   vec3 col = rampaPlasma(t) * br * (0.55 + 0.6 * clamp(vNV, 0.0, 1.0));
-  col = mix(rampaPlasma(0.05) * 0.035 * (0.6 + 0.6 * fil), col, uVivo);
+  col = mix(rampaPlasma(0.05) * 0.035 * (0.6 + 0.6 * fil), col, smqVivo);
   gl_FragColor = vec4(col, 1.0);
   ${FIN_FRAG}
 }` }));
@@ -688,8 +688,8 @@ void main(){
       const pot = clamp01(ult.potencia), ine = clamp01(ult.inestabilidad), vivo = 1 - clamp01(ult.scram);
       const v = (0.35 + 2.6 * pot) * (1 + ine * 0.6 * Math.sin(reloj * 9.1) * Math.sin(reloj * 3.3)) * vivo;
       fase = (fase + v * dt) % 80;   // 64 pulsos × 1,25 m
-      u.uFase.value = fase; u.uPot.value = pot; u.uTemp.value = clamp01(ult.temperatura); u.uInest.value = ine; u.uVivo.value = vivo; u.uTP.value = reloj % 600;
-      u.uDesp.value.set(fract(u.uDesp.value.x + v * dt * 0.75), fract(u.uDesp.value.y + v * dt * 1.0));
+      u.smqFase.value = fase; u.smqPot.value = pot; u.smqTemp.value = clamp01(ult.temperatura); u.smqInest.value = ine; u.smqVivo.value = vivo; u.smqTP.value = reloj % 600;
+      u.smqDesp.value.set(fract(u.smqDesp.value.x + v * dt * 0.75), fract(u.smqDesp.value.y + v * dt * 1.0));
     },
     dispose() { if (libre) return; libre = true; liberar(group); soltarTexturas(); },
   };
@@ -719,37 +719,37 @@ function mallaParticulas(geo, material, orden = 5) {
 const matParticulas = (uniforms, vertexShader, fragmentShader, defines = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, defines, transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, side: THREE.DoubleSide });
 const _vp = new THREE.Vector4();
 // tamaño de un píxel a 1 m de distancia, para que las gotas nunca bajen de un píxel (y no parpadeen)
-const medirPixel = (malla, u) => { malla.onBeforeRender = (r, s, c) => { r.getCurrentViewport(_vp); u.uPx.value = 2 / (c.projectionMatrix.elements[5] * Math.max(1, _vp.w)); }; };
+const medirPixel = (malla, u) => { malla.onBeforeRender = (r, s, c) => { r.getCurrentViewport(_vp); u.smqPx.value = 2 / (c.projectionMatrix.elements[5] * Math.max(1, _vp.w)); }; };
 
 // Trazo orientado por la velocidad: del rastro (q.y = -1) a la cabeza (q.y = 1)
 const GLSL_TRAZO = /* glsl */`
-uniform float uPx;
+uniform float smqPx;
 vec4 trazo(vec3 p, vec3 v, float obturador, float ancho, vec2 q, out float atenua, out float rel){
   vec4 a = modelViewMatrix * vec4(p, 1.0), b = modelViewMatrix * vec4(p - v * obturador, 1.0);
   vec3 e = a.xyz - b.xyz; float l = length(e); e = l > 1e-5 ? e / l : vec3(0.0, 1.0, 0.0);
   vec3 lado = cross(e, normalize(a.xyz)); float ll = length(lado); lado = ll > 1e-3 ? lado / ll : vec3(1.0, 0.0, 0.0);
-  float w = max(ancho, -a.z * uPx * 0.85); atenua = min(1.0, ancho / w + 0.12); rel = l / (2.0 * w) + 1.0;
+  float w = max(ancho, -a.z * smqPx * 0.85); atenua = min(1.0, ancho / w + 0.12); rel = l / (2.0 * w) + 1.0;
   vec3 c = mix(b.xyz, a.xyz, q.y * 0.5 + 0.5) + lado * w * q.x + e * w * q.y;
   return projectionMatrix * vec4(c, 1.0);
 }`;
 
 /* ---------- Vapor: sprites con ruido erosionado, compartido por la fuga y la válvula de alivio ---------- */
 const FRAG_VAPOR = CAB_FRAG + /* glsl */`
-uniform sampler2D uRuido; uniform float uTecho;
+uniform sampler2D smqRuido; uniform float smqTecho;
 varying vec2 vQ; varying vec4 vDat; varying vec3 vTono; varying float vY;
 void main(){
   #include <logdepthbuf_fragment>
   float r = dot(vQ, vQ); if (r > 1.0 || vDat.x < 0.002) discard;
   r = sqrt(r);
   vec2 uv = vQ * 0.17 + vec2(vDat.y, vDat.y * 7.13);
-  float n = texture2D(uRuido, uv + vec2(0.0, vDat.z * 0.07)).b, m = texture2D(uRuido, uv * 2.6 + vec2(vDat.z * 0.13, 0.3)).b;
+  float n = texture2D(smqRuido, uv + vec2(0.0, vDat.z * 0.07)).b, m = texture2D(smqRuido, uv * 2.6 + vec2(vDat.z * 0.13, 0.3)).b;
   float d = n * 0.68 + m * 0.32, bola = 1.0 - smoothstep(0.0, 1.0, r);
   float a = smoothstep(0.30 + vDat.z * 0.12, 0.95, d * 0.62 + bola * 0.72) * smoothstep(1.0, 0.62, r);
   // luz falsa: el lado alto de cada voluta recibe la luz del techo
-  float s = texture2D(uRuido, uv + vec2(0.0, vDat.z * 0.07 + 0.03)).b;
+  float s = texture2D(smqRuido, uv + vec2(0.0, vDat.z * 0.07 + 0.03)).b;
   float luz = clamp(0.80 + (n - s) * 3.2 + vQ.y * 0.18, 0.42, 1.5);
   // desvanecido junto al suelo y al techo, para que el sprite no se corte
-  a *= vDat.x * smoothstep(0.0, 0.16, vY) * smoothstep(0.0, 0.14, uTecho - vY);
+  a *= vDat.x * smoothstep(0.0, 0.16, vY) * smoothstep(0.0, 0.14, smqTecho - vY);
   gl_FragColor = vec4(vTono * luz * a, a * 0.62);
   ${FIN_FRAG}
 }`;
@@ -758,45 +758,45 @@ void main(){
    Depósito de refrigerante
    ===================================================================================== */
 const FRAG_DEPOSITO = CAB_FRAG + GLSL_FLUIDO + /* glsl */`
-uniform sampler2D uRuido;
-uniform float uR, uRc, uY0, uY1, uYn, uT, uTemp, uAgit, uGiro, uHay;
-uniform vec3 uDesp;
+uniform sampler2D smqRuido;
+uniform float smqR, smqRc, smqY0, smqY1, smqYn, smqT, smqTemp, smqAgit, smqGiro, smqHay;
+uniform vec3 smqDesp;
 varying vec3 vPos, vCam;
 float ola(vec2 p){
-  float a = sin(p.x * 11.0 + uT * 1.7) * sin(p.y * 9.0 - uT * 1.35) + 0.5 * sin(dot(p, vec2(17.0, -21.0)) + uT * 3.1);
-  float n = textureLod(uRuido, p * 0.8 + vec2(uT * 0.031, -uT * 0.023), 1.0).b - 0.5;
-  return a * (0.0016 + 0.010 * uAgit) + n * (0.010 + 0.045 * uAgit) + dot(p, vec2(cos(uT * 1.9), sin(uT * 1.6))) * 0.045 * uAgit;
+  float a = sin(p.x * 11.0 + smqT * 1.7) * sin(p.y * 9.0 - smqT * 1.35) + 0.5 * sin(dot(p, vec2(17.0, -21.0)) + smqT * 3.1);
+  float n = textureLod(smqRuido, p * 0.8 + vec2(smqT * 0.031, -smqT * 0.023), 1.0).b - 0.5;
+  return a * (0.0016 + 0.010 * smqAgit) + n * (0.010 + 0.045 * smqAgit) + dot(p, vec2(cos(smqT * 1.9), sin(smqT * 1.6))) * 0.045 * smqAgit;
 }
 void main(){
   #include <logdepthbuf_fragment>
   vec3 P = vPos, d = normalize(vPos - vCam);
   float A = max(dot(d.xz, d.xz), 1e-4), B = dot(P.xz, d.xz);
   float tF = -2.0 * B / A; bool pared = true;
-  float tY = d.y > 0.0 ? (uY1 - P.y) / max(d.y, 1e-4) : (uY0 - P.y) / min(d.y, -1e-4);
+  float tY = d.y > 0.0 ? (smqY1 - P.y) / max(d.y, 1e-4) : (smqY0 - P.y) / min(d.y, -1e-4);
   if (tY < tF) { tF = tY; pared = false; }
-  float C = dot(P.xz, P.xz) - uRc * uRc, D = B * B - A * C, colu = 0.0;
+  float C = dot(P.xz, P.xz) - smqRc * smqRc, D = B * B - A * C, colu = 0.0;
   if (D > 0.0) { float tc = (-B - sqrt(D)) / A; if (tc > 0.0 && tc < tF) { tF = tc; pared = false; colu = 1.0; } }
   // corte con la superficie, afinado dos veces con la altura de la ola en ese punto
-  float yP = uYn + ola(P.xz), dP = P.y - yP; bool arriba = dP > 0.0;
+  float yP = smqYn + ola(P.xz), dP = P.y - yP; bool arriba = dP > 0.0;
   float tS = -1.0, dy = abs(d.y) < 1e-4 ? 1e-4 : d.y;
-  float ts = (uYn - P.y) / dy;
-  for (int i = 0; i < 2; i++) ts = (uYn + ola(P.xz + d.xz * clamp(ts, 0.0, tF)) - P.y) / dy;
+  float ts = (smqYn - P.y) / dy;
+  for (int i = 0; i < 2; i++) ts = (smqYn + ola(P.xz + d.xz * clamp(ts, 0.0, tF)) - P.y) / dy;
   if (ts > 0.0 && ts < tF) tS = ts;
   float t0 = 0.0, t1 = tF;
   if (arriba) { if (tS < 0.0) t1 = 0.0; else t0 = tS; } else if (tS > 0.0) t1 = tS;
-  float len = max(0.0, t1 - t0) * uHay / uR;    // en radios
+  float len = max(0.0, t1 - t0) * smqHay / smqR;    // en radios
 
-  vec3 c = tinte(uTemp), claro = mix(c, vec3(1.0), 0.45), col = vec3(0.0);
-  float cg = cos(uGiro), sg = sin(uGiro), dt = len / float(PASOS), rec = 0.0;
+  vec3 c = tinte(smqTemp), claro = mix(c, vec3(1.0), 0.45), col = vec3(0.0);
+  float cg = cos(smqGiro), sg = sin(smqGiro), dt = len / float(PASOS), rec = 0.0;
   float huella = max(length(fwidth(vPos)), 1e-4), lod = clamp(log2(huella * 1.1 * 256.0), 0.0, 6.0);
-  float altoN = max(uYn - uY0, 0.05);
+  float altoN = max(smqYn - smqY0, 0.05);
   for (int i = 0; i < PASOS; i++) {
-    float t = (t0 + (float(i) + 0.5) * dt * uR); vec3 p = P + d * t; vec2 g = vec2(cg * p.x - sg * p.z, sg * p.x + cg * p.z);
-    float a = textureLod(uRuido, vec2(p.y * 0.42 - uDesp.x, g.x * 0.62), lod).b, b = textureLod(uRuido, vec2(p.y * 0.55 - uDesp.y, g.y * 0.62 + 0.4), lod).b;
-    float h = textureLod(uRuido, vec2(g.x * 0.9 + p.y * 0.22, g.y * 0.9 - uDesp.x) + 0.2, lod).g;
-    float v = smoothstep(0.20, 0.42, a * b), rr = length(p.xz) / uR;
+    float t = (t0 + (float(i) + 0.5) * dt * smqR); vec3 p = P + d * t; vec2 g = vec2(cg * p.x - sg * p.z, sg * p.x + cg * p.z);
+    float a = textureLod(smqRuido, vec2(p.y * 0.42 - smqDesp.x, g.x * 0.62), lod).b, b = textureLod(smqRuido, vec2(p.y * 0.55 - smqDesp.y, g.y * 0.62 + 0.4), lod).b;
+    float h = textureLod(smqRuido, vec2(g.x * 0.9 + p.y * 0.22, g.y * 0.9 - smqDesp.x) + 0.2, lod).g;
+    float v = smoothstep(0.20, 0.42, a * b), rr = length(p.xz) / smqR;
     // luz: aro del fondo, columna central y un poco de luz que entra por la superficie
-    float ef = exp(-(p.y - uY0) * 2.6), es = exp(-max(0.0, uYn - p.y) * 5.0), ec = exp(-rr * 3.2);
+    float ef = exp(-(p.y - smqY0) * 2.6), es = exp(-max(0.0, smqYn - p.y) * 5.0), ec = exp(-rr * 3.2);
     float e = 0.085 + 0.50 * ef + 0.28 * es + 0.42 * ec;
     col += c * e * (0.42 + 1.35 * v + 0.9 * h * (0.4 + es)) * dt * exp(-rec * 0.55);
     rec += dt;
@@ -806,26 +806,26 @@ void main(){
   // paredes: cáusticas suaves en el vidrio del fondo
   vec3 F = P + d * tF; vec2 gF = vec2(cg * F.x - sg * F.z, sg * F.x + cg * F.z);
   if (len > 0.0 && t1 == tF && pared) {
-    float cau = textureLod(uRuido, vec2(gF.x * 1.1 + gF.y * 0.4, F.y * 1.1 - uDesp.z), lod).g;
-    col += claro * cau * (0.10 + 0.5 * exp(-(F.y - uY0) * 1.8)) * exp(-len * 0.35);
+    float cau = textureLod(smqRuido, vec2(gF.x * 1.1 + gF.y * 0.4, F.y * 1.1 - smqDesp.z), lod).g;
+    col += claro * cau * (0.10 + 0.5 * exp(-(F.y - smqY0) * 1.8)) * exp(-len * 0.35);
   }
   // superficie libre vista desde arriba o desde abajo
   float px = huella * 1.2;
-  if (tS > 0.0 && uHay > 0.5) {
+  if (tS > 0.0 && smqHay > 0.5) {
     vec2 s = P.xz + d.xz * tS; float h0 = ola(s);
     vec3 n = normalize(vec3(h0 - ola(s + vec2(0.012, 0.0)), 0.012, h0 - ola(s + vec2(0.0, 0.012))));
     float cosT = abs(dot(n, d)), fr = 0.03 + 0.97 * pow(1.0 - cosT, arriba ? 4.5 : 1.6);
     vec3 w = reflect(d, arriba ? n : -n);
-    float tela = textureLod(uRuido, vec2(cg * s.x - sg * s.y, sg * s.x + cg * s.y) * 1.6 + uT * 0.013, lod).g;
+    float tela = textureLod(smqRuido, vec2(cg * s.x - sg * s.y, sg * s.x + cg * s.y) * 1.6 + smqT * 0.013, lod).g;
     vec3 sup = arriba ? reflejo(w) * fr * 1.3 + claro * (0.10 + 0.38 * tela) : claro * (0.22 + 0.55 * tela) * (0.35 + fr) + reflejo(w) * 0.2;
     float at = arriba ? 1.0 : exp(-len * 0.45);
     col += sup * at; alfa = max(alfa, arriba ? 0.45 + 0.4 * fr : alfa);
   }
   // menisco: línea brillante donde la superficie toca el vidrio, delante y al fondo
-  if (uHay > 0.5) {
+  if (smqHay > 0.5) {
     float m1 = 1.0 - smoothstep(0.0025 + px * 0.3, 0.0055 + px * 1.5, abs(dP));
     col += claro * m1 * 0.95; alfa = max(alfa, m1 * 0.7);
-    if (pared) { float dF = F.y - uYn - ola(F.xz), m2 = 1.0 - smoothstep(0.002 + px * 0.4, 0.006 + px * 2.0, abs(dF)); col += claro * m2 * 0.5 * (arriba ? 1.0 : exp(-len * 0.6)); }
+    if (pared) { float dF = F.y - smqYn - ola(F.xz), m2 = 1.0 - smoothstep(0.002 + px * 0.4, 0.006 + px * 2.0, abs(dF)); col += claro * m2 * 0.5 * (arriba ? 1.0 : exp(-len * 0.6)); }
     // cara interior mojada por encima del nivel
     col += c * 0.05 * exp(-max(0.0, dP) * 9.0) * step(0.0, dP);
   }
@@ -888,7 +888,7 @@ export function crearDeposito({ radio = 0.5, altura = 2.3, entorno = null, calid
   // líquido y vidrio comparten forma: solo la pared, porque base y tapa son opacas
   const pared = (r, a, b) => { const g = new THREE.CylinderGeometry(r, r, b - a, seg, 1, true); g.translate(0, (a + b) / 2, 0); const n = g.attributes.position.count, tg = new Float32Array(n * 3); for (let i = 0; i < n; i++) tg[i * 3 + 1] = 1; g.setAttribute('aTan', new THREE.BufferAttribute(tg, 3)); return g; };
   const u = {
-    uRuido: { value: tx.ruido }, uR: { value: rLiq }, uRc: { value: rCol }, uY0: { value: y0 }, uY1: { value: y1 }, uYn: { value: yMax }, uT: { value: 0 }, uTemp: { value: 0 }, uAgit: { value: 0.1 }, uGiro: { value: 0 }, uHay: { value: 1 }, uDesp: { value: new THREE.Vector3() },
+    smqRuido: { value: tx.ruido }, smqR: { value: rLiq }, smqRc: { value: rCol }, smqY0: { value: y0 }, smqY1: { value: y1 }, smqYn: { value: yMax }, smqT: { value: 0 }, smqTemp: { value: 0 }, smqAgit: { value: 0.1 }, smqGiro: { value: 0 }, smqHay: { value: 1 }, smqDesp: { value: new THREE.Vector3() },
   };
   const liquido = new THREE.Mesh(pared(rLiq, y0, y1), new THREE.ShaderMaterial({
     uniforms: u, defines: { PASOS: porCalidad(calidad, [4, 8, 14]) },
@@ -899,33 +899,33 @@ export function crearDeposito({ radio = 0.5, altura = 2.3, entorno = null, calid
 
   // burbujas que suben desde el aro del fondo hasta la superficie
   const nB = porCalidad(calidad, [24, 56, 110]);
-  const ub = { uT: u.uT, uYn: u.uYn, uY0: u.uY0, uR: u.uR, uTemp: u.uTemp, uAct: { value: 0.3 }, uGiro: u.uGiro };
+  const ub = { smqT: u.smqT, smqYn: u.smqYn, smqY0: u.smqY0, smqR: u.smqR, smqTemp: u.smqTemp, smqAct: { value: 0.3 }, smqGiro: u.smqGiro };
   const burbujas = mallaParticulas(geoParticulas(nB, 31), matParticulas(ub, CAB_VERT + /* glsl */`
 attribute vec4 aSem, aSem2;
-uniform float uT, uYn, uY0, uR, uAct, uGiro;
+uniform float smqT, smqYn, smqY0, smqR, smqAct, smqGiro;
 varying vec2 vQ; varying float vA;
 void main(){
-  float alto = max(uYn - uY0 - 0.02, 0.0), v = mix(0.16, 0.34, aSem.x) * (0.6 + 0.8 * aSem.z), T = max(alto / v, 0.05);
-  float e = fract(uT / T + aSem.y), y = uY0 + 0.02 + e * alto;
-  float r = uR * (0.10 + 0.78 * sqrt(aSem2.x)), g = aSem2.y * 6.2832 + uGiro * (1.3 - 0.5 * aSem2.x) + sin(uT * 0.7 + aSem.w * 20.0) * 0.15;
+  float alto = max(smqYn - smqY0 - 0.02, 0.0), v = mix(0.16, 0.34, aSem.x) * (0.6 + 0.8 * aSem.z), T = max(alto / v, 0.05);
+  float e = fract(smqT / T + aSem.y), y = smqY0 + 0.02 + e * alto;
+  float r = smqR * (0.10 + 0.78 * sqrt(aSem2.x)), g = aSem2.y * 6.2832 + smqGiro * (1.3 - 0.5 * aSem2.x) + sin(smqT * 0.7 + aSem.w * 20.0) * 0.15;
   vec3 p = vec3(cos(g) * r, y, sin(g) * r) + vec3(sin(y * 21.0 + aSem.w * 40.0), 0.0, cos(y * 17.0 + aSem.z * 40.0)) * 0.009;
   float tam = mix(0.0035, 0.012, aSem2.z * aSem2.z) * (0.75 + 0.5 * e);
   // luz que queda tras atravesar el líquido desde el vidrio hasta la burbuja
   vec3 cam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz, d = normalize(p - cam);
-  float A = max(dot(d.xz, d.xz), 1e-3), B = dot(p.xz, d.xz), C = dot(p.xz, p.xz) - uR * uR, dist = (B + sqrt(max(B * B - A * C, 0.0))) / A;
-  vA = exp(-dist / uR * 0.75) * step(aSem2.w, uAct) * step(0.06, alto) * smoothstep(0.0, 0.04, e) * smoothstep(1.0, 0.985, e);
+  float A = max(dot(d.xz, d.xz), 1e-3), B = dot(p.xz, d.xz), C = dot(p.xz, p.xz) - smqR * smqR, dist = (B + sqrt(max(B * B - A * C, 0.0))) / A;
+  vA = exp(-dist / smqR * 0.75) * step(aSem2.w, smqAct) * step(0.06, alto) * smoothstep(0.0, 0.04, e) * smoothstep(1.0, 0.985, e);
   vQ = position.xy;
   vec4 mv = modelViewMatrix * vec4(p, 1.0); mv.xy += position.xy * tam;
   gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
   #include <logdepthbuf_vertex>
 }`, CAB_FRAG + GLSL_FLUIDO + /* glsl */`
-uniform float uTemp;
+uniform float smqTemp;
 varying vec2 vQ; varying float vA;
 void main(){
   #include <logdepthbuf_fragment>
   float r = length(vQ); if (r > 1.0) discard;
   float aro = smoothstep(0.45, 0.86, r) * smoothstep(1.0, 0.90, r), pto = smoothstep(0.30, 0.0, length(vQ - vec2(-0.32, 0.36)));
-  vec3 c = mix(tinte(uTemp), vec3(1.0), 0.5);
+  vec3 c = mix(tinte(smqTemp), vec3(1.0), 0.5);
   gl_FragColor = vec4(c * (aro * 1.15 + pto * 1.5 + 0.10) * vA, 0.12 * vA);
   ${FIN_FRAG}
 }`), 2);
@@ -933,20 +933,20 @@ void main(){
 
   // regleta: marcas en un lienzo y columna luminosa que sigue al nivel
   const { textura: tMarcas, soltar } = texturaRegleta();
-  const ur = { uMapa: { value: tMarcas }, uNivel: { value: 1 }, uTemp: u.uTemp, uT: u.uT };
+  const ur = { smqMapa: { value: tMarcas }, smqNivel: { value: 1 }, smqTemp: u.smqTemp, smqT: u.smqT };
   const regleta = new THREE.Mesh(new THREE.PlaneGeometry(0.105, hR), new THREE.ShaderMaterial({
     uniforms: ur, toneMapped: false,
     vertexShader: CAB_VERT + 'varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
     fragmentShader: CAB_FRAG + GLSL_FLUIDO + /* glsl */`
-uniform sampler2D uMapa; uniform float uNivel, uTemp, uT; varying vec2 vUv;
+uniform sampler2D smqMapa; uniform float smqNivel, smqTemp, smqT; varying vec2 vUv;
 void main(){
   #include <logdepthbuf_fragment>
-  vec3 m = texture2D(uMapa, vUv).rgb, c = tinte(uTemp);
-  float w = fwidth(vUv.y), lleno = smoothstep(w, -w, vUv.y - uNivel), x = (vUv.x - 0.19) / 0.11;
+  vec3 m = texture2D(smqMapa, vUv).rgb, c = tinte(smqTemp);
+  float w = fwidth(vUv.y), lleno = smoothstep(w, -w, vUv.y - smqNivel), x = (vUv.x - 0.19) / 0.11;
   float tubo = m.g, brillo = exp(-x * x * 1.6);
   vec3 col = vec3(0.012, 0.009, 0.026) + m.r * vec3(0.52, 0.46, 0.82) * mix(0.62, 1.15, lleno);
-  col = mix(col, mix(vec3(0.010, 0.008, 0.022), mix(c, vec3(1.0), 0.22 * brillo) * (0.45 + 0.75 * brillo) * (0.92 + 0.08 * sin(vUv.y * 60.0 - uT * 3.0)), lleno), tubo);
-  float dn = abs(vUv.y - uNivel);
+  col = mix(col, mix(vec3(0.010, 0.008, 0.022), mix(c, vec3(1.0), 0.22 * brillo) * (0.45 + 0.75 * brillo) * (0.92 + 0.08 * sin(vUv.y * 60.0 - smqT * 3.0)), lleno), tubo);
+  float dn = abs(vUv.y - smqNivel);
   col += mix(c, vec3(1.0), 0.5) * smoothstep(0.0035 + w, 0.0015, dn) * step(0.06, vUv.x) * step(vUv.x, 0.60) * 1.5;
   col += m.b * vec3(0.16, 0.13, 0.30);
   gl_FragColor = vec4(col, 1.0);
@@ -955,11 +955,11 @@ void main(){
   regleta.position.copy(nR).multiplyScalar(rR + 0.056).setY((y0 + yMax) / 2); regleta.rotation.y = Math.atan2(nR.x, nR.z);
 
   // resplandor del líquido en el suelo
-  const uh = { uTemp: u.uTemp, uB: { value: 1 }, uR0: { value: R * 1.08 / (R * 2.3) } };
+  const uh = { smqTemp: u.smqTemp, smqB: { value: 1 }, smqR0: { value: R * 1.08 / (R * 2.3) } };
   const halo = new THREE.Mesh(new THREE.CircleGeometry(R * 2.3, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: uh, transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: CAB_VERT + 'varying vec2 vUv;\nvoid main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
-    fragmentShader: CAB_FRAG + GLSL_FLUIDO + 'uniform float uTemp, uB, uR0; varying vec2 vUv;\nvoid main(){\n#include <logdepthbuf_fragment>\nfloat r = length(vUv), f = clamp((1.0 - r) / (1.0 - uR0), 0.0, 1.0);\ngl_FragColor = vec4(tinte(uTemp) * f * f * 0.20 * uB, 0.0);' + FIN_FRAG + '}',
+    fragmentShader: CAB_FRAG + GLSL_FLUIDO + 'uniform float smqTemp, smqB, smqR0; varying vec2 vUv;\nvoid main(){\n#include <logdepthbuf_fragment>\nfloat r = length(vUv), f = clamp((1.0 - r) / (1.0 - smqR0), 0.0, 1.0);\ngl_FragColor = vec4(tinte(smqTemp) * f * f * 0.20 * smqB, 0.0);' + FIN_FRAG + '}',
   })); halo.position.y = 0.004; halo.renderOrder = 0;
   group.add(halo, metal, regleta, liquido, burbujas, vidrio);
 
@@ -972,13 +972,13 @@ void main(){
       reloj += dt;
       const n = clamp01(ult.nivel), q = clamp01(ult.caudal), ag = clamp01(ult.agitacion);
       nivelS = nivelS === null ? n : suavizar(nivelS, n, dt, 0.4);
-      u.uT.value = reloj; u.uYn.value = y0 + nivelS * (yMax - y0); u.uHay.value = nivelS > 0.004 ? 1 : 0; ur.uNivel.value = nivelS;
-      u.uTemp.value = clamp01(ult.temperatura); u.uAgit.value = suavizar(u.uAgit.value, ag, dt, 0.5);
-      u.uGiro.value = (u.uGiro.value + dt * (0.05 + 0.75 * q + 0.4 * ag)) % 6.2831853;
-      const d = u.uDesp.value; d.set(fract(d.x + dt * (0.012 + 0.07 * q)), fract(d.y + dt * (0.017 + 0.10 * q)), fract(d.z + dt * (0.02 + 0.05 * q)));
-      ub.uAct.value = 0.12 + 0.42 * q + 0.5 * ag + 0.3 * Math.max(0, ult.temperatura - 0.6);
-      burbujas.visible = nivelS > 0.03; uh.uB.value = 0.25 + 0.75 * nivelS;
-      metal.material.userData.u.uEmi.value.setScalar(0.45 + 0.55 * Math.min(1, nivelS * 3));
+      u.smqT.value = reloj; u.smqYn.value = y0 + nivelS * (yMax - y0); u.smqHay.value = nivelS > 0.004 ? 1 : 0; ur.smqNivel.value = nivelS;
+      u.smqTemp.value = clamp01(ult.temperatura); u.smqAgit.value = suavizar(u.smqAgit.value, ag, dt, 0.5);
+      u.smqGiro.value = (u.smqGiro.value + dt * (0.05 + 0.75 * q + 0.4 * ag)) % 6.2831853;
+      const d = u.smqDesp.value; d.set(fract(d.x + dt * (0.012 + 0.07 * q)), fract(d.y + dt * (0.017 + 0.10 * q)), fract(d.z + dt * (0.02 + 0.05 * q)));
+      ub.smqAct.value = 0.12 + 0.42 * q + 0.5 * ag + 0.3 * Math.max(0, ult.temperatura - 0.6);
+      burbujas.visible = nivelS > 0.03; uh.smqB.value = 0.25 + 0.75 * nivelS;
+      metal.material.userData.u.smqEmi.value.setScalar(0.45 + 0.55 * Math.min(1, nivelS * 3));
     },
     dispose() { if (libre) return; libre = true; soltar(); liberar(group); soltarTexturas(); },
   };
@@ -1020,29 +1020,29 @@ function texturaRegleta() {
    ===================================================================================== */
 const VERT_GOTAS = CAB_VERT + GLSL_RUIDO + GLSL_TRAZO + /* glsl */`
 attribute vec4 aSem, aSem2;
-uniform float uT, uIni, uFin, uInt, uVida, uVel;
-uniform vec3 uOri, uDir;
+uniform float smqT, smqIni, smqFin, smqInt, smqVida, smqVel;
+uniform vec3 smqOri, smqDir;
 varying vec2 vQ; varying float vA, vRel, vCal;
 const float G = 9.81;
 void main(){
-  float f = uT / uVida + aSem.x, tau = fract(f) * uVida, nac = uT - tau;
+  float f = smqT / smqVida + aSem.x, tau = fract(f) * smqVida, nac = smqT - tau;
   vec3 h = hash33(vec3(aSem.y * 71.3, aSem.z * 53.7, mod(floor(f), 97.0) * 1.7) + 3.1), k = hash33(vec3(aSem.w * 61.7, mod(floor(f), 89.0) * 2.3, aSem2.x * 43.1) + 7.7);
-  vec3 e1 = normalize(abs(uDir.y) < 0.95 ? cross(uDir, vec3(0.0, 1.0, 0.0)) : cross(uDir, vec3(1.0, 0.0, 0.0))), e2 = cross(uDir, e1);
+  vec3 e1 = normalize(abs(smqDir.y) < 0.95 ? cross(smqDir, vec3(0.0, 1.0, 0.0)) : cross(smqDir, vec3(1.0, 0.0, 0.0))), e2 = cross(smqDir, e1);
   // abanico: un haz apretado y gotas sueltas más abiertas
   float fino = step(aSem2.y, 0.62), an = h.x * 6.2831853, ra = sqrt(h.y) * mix(0.30, 0.085, fino);
-  vec3 v = normalize(uDir + e1 * cos(an) * ra * 1.35 + e2 * sin(an) * ra * 0.8) * uVel * mix(0.62, 1.06, mix(h.z, sqrt(h.z), fino));
-  float y0 = max(uOri.y, 0.02), tg = (v.y + sqrt(v.y * v.y + 2.0 * G * y0)) / G;
+  vec3 v = normalize(smqDir + e1 * cos(an) * ra * 1.35 + e2 * sin(an) * ra * 0.8) * smqVel * mix(0.62, 1.06, mix(h.z, sqrt(h.z), fino));
+  float y0 = max(smqOri.y, 0.02), tg = (v.y + sqrt(v.y * v.y + 2.0 * G * y0)) / G;
   vec3 p, vel; float ancho = mix(0.0022, 0.0062, aSem2.z * aSem2.z), a = 1.0, obt = 0.020; vCal = fino;
   if (tau < tg) {
-    p = uOri + v * tau; p.y -= 0.5 * G * tau * tau; vel = v; vel.y -= G * tau;
+    p = smqOri + v * tau; p.y -= 0.5 * G * tau * tau; vel = v; vel.y -= G * tau;
     a = smoothstep(0.0, 0.015, tau) * mix(1.0, 0.72, tau / tg);
   } else {
     // salpicadura: corona de gotitas al tocar el suelo
     float ts = tau - tg, gi = k.x * 6.2831853; vec3 vs = vec3(cos(gi), 0.0, sin(gi)) * mix(0.25, 1.15, k.y) + vec3(v.x, 0.0, v.z) * 0.10; vs.y = mix(0.55, 1.9, k.z * k.z);
-    p = uOri + v * tg; p.y = 0.006; p += vs * ts; p.y -= 0.5 * G * ts * ts; vel = vs; vel.y -= G * ts;
+    p = smqOri + v * tg; p.y = 0.006; p += vs * ts; p.y -= 0.5 * G * ts * ts; vel = vs; vel.y -= G * ts;
     a = step(0.0, p.y) * step(aSem2.w, 0.6) * 0.9; ancho *= 0.62; obt = 0.026; vCal = 0.0;
   }
-  a *= step(uIni, nac) * step(nac, uFin) * step(aSem.w, uInt * 0.9 + 0.1);
+  a *= step(smqIni, nac) * step(nac, smqFin) * step(aSem.w, smqInt * 0.9 + 0.1);
   float at; vQ = position.xy;
   gl_Position = trazo(p, vel, obt, ancho, position.xy, at, vRel); vA = a * at;
   if (a <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -1064,30 +1064,30 @@ void main(){
 
 const VERT_VAPOR_FUGA = CAB_VERT + GLSL_RUIDO + /* glsl */`
 attribute vec4 aSem, aSem2;
-uniform float uT, uIni, uFin, uInt, uVel, uTecho, uCharco, uRCh;
-uniform vec3 uOri, uDir, uCentro;
+uniform float smqT, smqIni, smqFin, smqInt, smqVel, smqTecho, smqCharco, smqRCh;
+uniform vec3 smqOri, smqDir, smqCentro;
 varying vec2 vQ; varying vec4 vDat; varying vec3 vTono; varying float vY;
 void main(){
   bool suelo = aSem2.w > 0.68;     // un tercio del vapor sale del charco
-  float T = suelo ? mix(2.2, 3.8, aSem.x) : mix(1.3, 3.1, aSem.x), f = uT / T + aSem.y, e = fract(f), tau = e * T, nac = uT - tau;
+  float T = suelo ? mix(2.2, 3.8, aSem.x) : mix(1.3, 3.1, aSem.x), f = smqT / T + aSem.y, e = fract(f), tau = e * T, nac = smqT - tau;
   vec3 h = hash33(vec3(aSem.z * 71.3, aSem.w * 53.7, mod(floor(f), 97.0) * 1.7) + 1.3) * 2.0 - 1.0;
   vec3 p; float tam, a; vec3 lav = vec3(0.60, 0.55, 0.86), cian = vec3(0.30, 0.70, 0.95);
   if (!suelo) {
-    float v = uVel * mix(0.35, 0.75, aSem2.x), k = 2.7, l = v * (1.0 - exp(-k * tau)) / k;
-    p = uOri + (uDir + h * vec3(0.20, 0.16, 0.20)) * l;
-    p.y += 0.16 * tau * tau + 0.10 * tau - 0.10 * l * step(0.0, -uDir.y);
+    float v = smqVel * mix(0.35, 0.75, aSem2.x), k = 2.7, l = v * (1.0 - exp(-k * tau)) / k;
+    p = smqOri + (smqDir + h * vec3(0.20, 0.16, 0.20)) * l;
+    p.y += 0.16 * tau * tau + 0.10 * tau - 0.10 * l * step(0.0, -smqDir.y);
     p.xz += vec2(sin(tau * 1.3 + aSem.z * 20.0), cos(tau * 1.1 + aSem.w * 20.0)) * 0.10 * tau;
     tam = 0.035 + 0.40 * (1.0 - exp(-1.05 * tau)) * mix(0.75, 1.2, aSem2.y);
-    a = smoothstep(0.0, 0.05, e) * pow(1.0 - e, 1.6) * mix(0.95, 0.5, smoothstep(0.0, 0.5, tau)) * step(uIni, nac) * step(nac, uFin) * step(aSem2.z, uInt * 0.8 + 0.2);
+    a = smoothstep(0.0, 0.05, e) * pow(1.0 - e, 1.6) * mix(0.95, 0.5, smoothstep(0.0, 0.5, tau)) * step(smqIni, nac) * step(nac, smqFin) * step(aSem2.z, smqInt * 0.8 + 0.2);
     vTono = mix(mix(cian, vec3(0.85, 0.95, 1.0), 0.4), lav, smoothstep(0.0, 0.7, tau));
   } else {
-    float r = sqrt(abs(h.x)) * uRCh * 0.85, g = h.y * 3.1415927;
-    p = uCentro + vec3(cos(g) * r, 0.02, sin(g) * r); p.y += 0.22 * tau + 0.05 * tau * tau;
+    float r = sqrt(abs(h.x)) * smqRCh * 0.85, g = h.y * 3.1415927;
+    p = smqCentro + vec3(cos(g) * r, 0.02, sin(g) * r); p.y += 0.22 * tau + 0.05 * tau * tau;
     p.xz += vec2(sin(tau * 0.9 + aSem.z * 20.0), cos(tau * 0.8 + aSem.w * 20.0)) * 0.09 * tau;
-    tam = 0.10 + 0.26 * e; a = smoothstep(0.0, 0.25, e) * (1.0 - e) * 0.34 * uCharco;
+    tam = 0.10 + 0.26 * e; a = smoothstep(0.0, 0.25, e) * (1.0 - e) * 0.34 * smqCharco;
     vTono = mix(cian * 0.7, lav, smoothstep(0.0, 0.5, e));
   }
-  p.y = clamp(p.y, tam * 0.25, uTecho - tam * 0.22);
+  p.y = clamp(p.y, tam * 0.25, smqTecho - tam * 0.22);
   float an = aSem2.x * 6.2831853 + tau * (aSem2.y - 0.5) * 0.9, c = cos(an), s = sin(an);
   vec2 o = mat2(c, s, -s, c) * position.xy * tam;
   vec4 mv = modelViewMatrix * vec4(p, 1.0); mv.xy += o;
@@ -1097,29 +1097,29 @@ void main(){
 }`;
 
 const FRAG_CHARCO = CAB_FRAG + GLSL_FLUIDO + GLSL_RUIDO + /* glsl */`
-uniform sampler2D uRuido; uniform float uT, uCharco, uSeco, uLluvia, uRadio; uniform vec2 uEst;
+uniform sampler2D smqRuido; uniform float smqT, smqCharco, smqSeco, smqLluvia, smqRadio; uniform vec2 smqEst;
 varying vec2 vP; varying vec3 vMun;
 void main(){
   #include <logdepthbuf_fragment>
   // borde irregular: distancia elíptica más dos octavas de ruido
-  vec2 e = vec2(dot(vP, uEst), dot(vP, vec2(-uEst.y, uEst.x))) * vec2(0.80, 1.12);
-  float n = texture2D(uRuido, vP * 0.34 + 0.21).b - 0.5, m = texture2D(uRuido, vP * 1.1 + 0.63).b - 0.5;
-  float rad = uRadio * sqrt(uCharco), dd = length(e) + n * 0.62 * rad + m * 0.13;
+  vec2 e = vec2(dot(vP, smqEst), dot(vP, vec2(-smqEst.y, smqEst.x))) * vec2(0.80, 1.12);
+  float n = texture2D(smqRuido, vP * 0.34 + 0.21).b - 0.5, m = texture2D(smqRuido, vP * 1.1 + 0.63).b - 0.5;
+  float rad = smqRadio * sqrt(smqCharco), dd = length(e) + n * 0.62 * rad + m * 0.13;
   float borde = rad - dd, w = fwidth(dd);
-  float islas = smoothstep(uSeco * 1.25 - 0.25, uSeco * 1.25 - 0.13, 0.5 + n * 0.9 + m * 0.35 + borde * 0.35);
+  float islas = smoothstep(smqSeco * 1.25 - 0.25, smqSeco * 1.25 - 0.13, 0.5 + n * 0.9 + m * 0.35 + borde * 0.35);
   float forma = smoothstep(-w, 0.012 + w, borde) * islas; if (forma < 0.004) discard;
   // ondas: rizado suave y anillos donde caen las gotas
   float rz = 0.0; vec2 gr = vec2(0.0);
   for (int i = 0; i < 6; i++) {
-    float f = uT * 1.55 + float(i) * 0.618, id = floor(f), k = fract(f); vec3 h = hash33(vec3(id, float(i) * 7.1, 2.0));
+    float f = smqT * 1.55 + float(i) * 0.618, id = floor(f), k = fract(f); vec3 h = hash33(vec3(id, float(i) * 7.1, 2.0));
     vec2 c = (h.xy - 0.5) * rad * vec2(0.9), v = vP - c; float d = length(v), x = (d - k * 0.34) / 0.022, am = exp(-x * x) * (1.0 - k) * (1.0 - k);
     rz += am; gr += v / max(d, 0.01) * am * -x;
   }
-  rz *= uLluvia; gr *= uLluvia;
-  vec2 b = vec2(texture2D(uRuido, vP * 0.8 + uT * 0.021).b, texture2D(uRuido, vP * 0.8 + vec2(0.4, -uT * 0.019)).b) - 0.5;
+  rz *= smqLluvia; gr *= smqLluvia;
+  vec2 b = vec2(texture2D(smqRuido, vP * 0.8 + smqT * 0.021).b, texture2D(smqRuido, vP * 0.8 + vec2(0.4, -smqT * 0.019)).b) - 0.5;
   vec3 N = normalize(vec3(b.x * 0.22 + gr.x * 0.35, 1.0, b.y * 0.22 + gr.y * 0.35)), V = normalize(vMun - cameraPosition);
   float fr = 0.03 + 0.97 * pow(1.0 - clamp(-dot(N, V), 0.0, 1.0), 4.0), hondo = smoothstep(0.0, 0.35, borde);
-  float ca = texture2D(uRuido, vP * 0.75 + b * 0.10 + vec2(uT * 0.017, 0.0)).g, cb = texture2D(uRuido, vP * 1.15 - b * 0.10 - vec2(0.0, uT * 0.023)).g;
+  float ca = texture2D(smqRuido, vP * 0.75 + b * 0.10 + vec2(smqT * 0.017, 0.0)).g, cb = texture2D(smqRuido, vP * 1.15 - b * 0.10 - vec2(0.0, smqT * 0.023)).g;
   vec3 c = vec3(0.05, 0.62, 1.0), claro = vec3(0.55, 0.92, 1.0);
   vec3 col = c * (0.10 + 0.24 * hondo) + claro * sqrt(ca * cb + 0.001) * 0.42 * (0.35 + 0.65 * hondo) + claro * rz * 0.42;
   col += claro * smoothstep(0.03 + w, 0.0, borde) * smoothstep(-w, 0.004, borde) * 0.40;
@@ -1132,10 +1132,10 @@ export function crearFuga({ calidad = 'alta', techo = 3 } = {}) {
   const group = new THREE.Group(); group.name = 'fuga'; group.visible = false;
   const tx = tomarTexturas(), RCH = 0.95;
   const ori = new THREE.Vector3(0, 1.5, 0), dir = new THREE.Vector3(0, -1, 0), centro = new THREE.Vector3();
-  const u = { uT: { value: 0 }, uIni: { value: 1e6 }, uFin: { value: 1e9 }, uInt: { value: 0 }, uVel: { value: 5 }, uVida: { value: 1.2 }, uOri: { value: ori }, uDir: { value: dir }, uPx: { value: 0.002 }, uRuido: { value: tx.ruido }, uTecho: { value: techo }, uCharco: { value: 0 }, uRCh: { value: 0 }, uCentro: { value: centro } };
+  const u = { smqT: { value: 0 }, smqIni: { value: 1e6 }, smqFin: { value: 1e9 }, smqInt: { value: 0 }, smqVel: { value: 5 }, smqVida: { value: 1.2 }, smqOri: { value: ori }, smqDir: { value: dir }, smqPx: { value: 0.002 }, smqRuido: { value: tx.ruido }, smqTecho: { value: techo }, smqCharco: { value: 0 }, smqRCh: { value: 0 }, smqCentro: { value: centro } };
   const gotas = mallaParticulas(geoParticulas(porCalidad(calidad, [240, 560, 1050]), 5), matParticulas(u, VERT_GOTAS, FRAG_GOTAS)); medirPixel(gotas, u);
   const vapor = mallaParticulas(geoParticulas(porCalidad(calidad, [30, 60, 104]), 9), matParticulas(u, VERT_VAPOR_FUGA, FRAG_VAPOR));
-  const uc = { uRuido: u.uRuido, uT: u.uT, uCharco: u.uCharco, uSeco: { value: 0 }, uLluvia: { value: 0 }, uRadio: { value: RCH }, uEst: { value: new THREE.Vector2(1, 0) } };
+  const uc = { smqRuido: u.smqRuido, smqT: u.smqT, smqCharco: u.smqCharco, smqSeco: { value: 0 }, smqLluvia: { value: 0 }, smqRadio: { value: RCH }, smqEst: { value: new THREE.Vector2(1, 0) } };
   const charco = new THREE.Mesh(new THREE.PlaneGeometry(RCH * 3.4, RCH * 3.4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: uc, transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: CAB_VERT + 'varying vec2 vP; varying vec3 vMun;\nvoid main(){ vP = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); vMun = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;\n#include <logdepthbuf_vertex>\n}', fragmentShader: FRAG_CHARCO,
@@ -1147,8 +1147,8 @@ export function crearFuga({ calidad = 'alta', techo = 3 } = {}) {
     // vuelo del chorro medio: dónde cae y cuánto tarda la gota más lenta
     const vy = dir.y * VEL * 0.85, tg = (vy + Math.sqrt(vy * vy + 2 * GRAVEDAD * Math.max(0.02, ori.y))) / GRAVEDAD, vh = VEL * 0.85 * tg;
     centro.set(ori.x + dir.x * vh, 0, ori.z + dir.z * vh); charco.position.set(centro.x, 0.006, centro.z);
-    const v1 = Math.max(0, dir.y + 0.3) * VEL * 1.06; u.uVida.value = Math.min(2.2, (v1 + Math.sqrt(v1 * v1 + 2 * GRAVEDAD * ori.y)) / GRAVEDAD + 0.38);
-    const h = Math.hypot(dir.x, dir.z); if (h > 0.05) uc.uEst.value.set(dir.x / h, dir.z / h); else uc.uEst.value.set(1, 0);
+    const v1 = Math.max(0, dir.y + 0.3) * VEL * 1.06; u.smqVida.value = Math.min(2.2, (v1 + Math.sqrt(v1 * v1 + 2 * GRAVEDAD * ori.y)) / GRAVEDAD + 0.38);
+    const h = Math.hypot(dir.x, dir.z); if (h > 0.05) uc.smqEst.value.set(dir.x / h, dir.z / h); else uc.smqEst.value.set(1, 0);
     for (const m of [gotas, vapor]) m.geometry.boundingSphere.set(new THREE.Vector3((ori.x + centro.x) / 2, techo / 2, (ori.z + centro.z) / 2), Math.hypot(techo / 2, vh / 2 + 1.2) + 0.4);
   }
   recolocar();
@@ -1157,24 +1157,24 @@ export function crearFuga({ calidad = 'alta', techo = 3 } = {}) {
     group,
     setOrigen(pos, d) {
       ori.copy(pos); if (d && d.lengthSq() > 1e-8) dir.copy(d).normalize();
-      recolocar(); u.uCharco.value = 0; seco = 0; if (activa) u.uIni.value = reloj;
+      recolocar(); u.smqCharco.value = 0; seco = 0; if (activa) u.smqIni.value = reloj;
     },
     update(dt, t, { intensidad = 0 } = {}) {
-      const q = clamp01(intensidad), c = u.uCharco;
+      const q = clamp01(intensidad), c = u.smqCharco;
       if (q > 0.001) {
-        if (!activa) { activa = true; if (!group.visible) reloj = 0; u.uIni.value = reloj; u.uFin.value = 1e9; u.uInt.value = q; group.visible = true; }
-        u.uInt.value = suavizar(u.uInt.value, q, dt, 0.3);
+        if (!activa) { activa = true; if (!group.visible) reloj = 0; u.smqIni.value = reloj; u.smqFin.value = 1e9; u.smqInt.value = q; group.visible = true; }
+        u.smqInt.value = suavizar(u.smqInt.value, q, dt, 0.3);
         c.value = Math.min(0.35 + 0.65 * q, c.value + dt * (0.05 + 0.13 * q) * (1.15 - c.value) + dt * 0.02); seco = Math.max(0, seco - dt * 0.6);
       } else {
         if (!group.visible) return;
-        if (activa) { activa = false; u.uFin.value = reloj; }
+        if (activa) { activa = false; u.smqFin.value = reloj; }
         // tras cerrar la fuga el charco aguanta un momento, se encoge y se rompe en islas
         seco = Math.min(1, seco + dt / 17); c.value = Math.max(0, c.value - dt * 0.022 * (0.4 + seco));
       }
-      reloj += dt; u.uT.value = reloj; u.uVel.value = VEL * (0.34 + 0.66 * Math.sqrt(u.uInt.value)); u.uRCh.value = RCH * Math.sqrt(c.value);
-      uc.uSeco.value = seco; uc.uLluvia.value = suavizar(uc.uLluvia.value, activa ? 0.35 + 0.65 * q : 0, dt, 0.5);
-      gotas.visible = activa || reloj < u.uFin.value + u.uVida.value; charco.visible = c.value > 0.002 && seco < 0.995;
-      vapor.visible = activa || reloj < u.uFin.value + 3.9 || charco.visible;
+      reloj += dt; u.smqT.value = reloj; u.smqVel.value = VEL * (0.34 + 0.66 * Math.sqrt(u.smqInt.value)); u.smqRCh.value = RCH * Math.sqrt(c.value);
+      uc.smqSeco.value = seco; uc.smqLluvia.value = suavizar(uc.smqLluvia.value, activa ? 0.35 + 0.65 * q : 0, dt, 0.5);
+      gotas.visible = activa || reloj < u.smqFin.value + u.smqVida.value; charco.visible = c.value > 0.002 && seco < 0.995;
+      vapor.visible = activa || reloj < u.smqFin.value + 3.9 || charco.visible;
       if (!activa && !charco.visible && !gotas.visible && !vapor.visible) { group.visible = false; c.value = 0; seco = 0; }
     },
     dispose() { if (libre) return; libre = true; liberar(group); soltarTexturas(); },
@@ -1186,16 +1186,16 @@ export function crearFuga({ calidad = 'alta', techo = 3 } = {}) {
    ===================================================================================== */
 // El chorro avanza frenándose y, si encuentra el techo, dobla y se extiende por debajo de él
 const GLSL_PENACHO = /* glsl */`
-uniform float uT, uIni, uFin, uInt, uTecho; uniform vec3 uOri, uDir;
+uniform float smqT, smqIni, smqFin, smqInt, smqTecho; uniform vec3 smqOri, smqDir;
 vec3 penacho(float l, vec3 h, float abre, float holgura, out vec3 tang){
-  vec3 d = normalize(uDir + h * abre), p = uOri + d * l; tang = d;
-  float tope = uTecho - holgura;
+  vec3 d = normalize(smqDir + h * abre), p = smqOri + d * l; tang = d;
+  float tope = smqTecho - holgura;
   if (d.y > 0.05 && p.y > tope - 0.12) {
-    float lt = max(0.0, (tope - uOri.y) / d.y), x = l - lt, k = 0.12;
+    float lt = max(0.0, (tope - smqOri.y) / d.y), x = l - lt, k = 0.12;
     float y = tope - k * log(1.0 + exp(-x * d.y / k));                 // esquina suave contra el techo
     vec2 r = d.xz + h.xz * 0.9; r = length(r) > 0.02 ? normalize(r) : vec2(1.0, 0.0);
     float a = k * log(1.0 + exp(x / k));
-    p = vec3(uOri.xz + d.xz * min(l, lt) + r * a * 0.8, y).xzy; tang = normalize(mix(d, vec3(r.x, 0.0, r.y), smoothstep(-0.05, 0.12, x)));
+    p = vec3(smqOri.xz + d.xz * min(l, lt) + r * a * 0.8, y).xzy; tang = normalize(mix(d, vec3(r.x, 0.0, r.y), smoothstep(-0.05, 0.12, x)));
   }
   return p;
 }`;
@@ -1203,13 +1203,13 @@ const VERT_VAPOR_ALIVIO = CAB_VERT + GLSL_RUIDO + GLSL_PENACHO + /* glsl */`
 attribute vec4 aSem, aSem2;
 varying vec2 vQ; varying vec4 vDat; varying vec3 vTono; varying float vY;
 void main(){
-  float T = mix(1.1, 3.0, aSem.x * aSem.x), f = uT / T + aSem.y, e = fract(f), tau = e * T, nac = uT - tau;
+  float T = mix(1.1, 3.0, aSem.x * aSem.x), f = smqT / T + aSem.y, e = fract(f), tau = e * T, nac = smqT - tau;
   vec3 h = hash33(vec3(aSem.z * 71.3, aSem.w * 53.7, mod(floor(f), 97.0) * 1.7) + 5.3) * 2.0 - 1.0, tg;
-  float v = mix(4.2, 7.5, aSem2.x) * (0.4 + 0.6 * uInt), k = 3.1, l = v * (1.0 - exp(-k * tau)) / k;
-  float tam = 0.028 + 0.40 * (1.0 - exp(-1.5 * tau)) * mix(0.7, 1.2, aSem2.y) * (0.55 + 0.45 * uInt);
+  float v = mix(4.2, 7.5, aSem2.x) * (0.4 + 0.6 * smqInt), k = 3.1, l = v * (1.0 - exp(-k * tau)) / k;
+  float tam = 0.028 + 0.40 * (1.0 - exp(-1.5 * tau)) * mix(0.7, 1.2, aSem2.y) * (0.55 + 0.45 * smqInt);
   vec3 p = penacho(l, h, 0.13, 0.05 + tam * 0.30, tg);
-  p.xz += vec2(sin(tau * 1.7 + aSem.z * 20.0), cos(tau * 1.4 + aSem.w * 20.0)) * 0.09 * tau; p.y -= 0.075 * tau * tau * step(uTecho - 0.7, uOri.y + l * uDir.y);
-  float a = smoothstep(0.0, 0.03, e) * pow(1.0 - e, 1.5) * mix(1.0, 0.46, smoothstep(0.0, 0.45, tau)) * step(uIni, nac) * step(nac, uFin) * step(aSem2.z, uInt * 0.8 + 0.2);
+  p.xz += vec2(sin(tau * 1.7 + aSem.z * 20.0), cos(tau * 1.4 + aSem.w * 20.0)) * 0.09 * tau; p.y -= 0.075 * tau * tau * step(smqTecho - 0.7, smqOri.y + l * smqDir.y);
+  float a = smoothstep(0.0, 0.03, e) * pow(1.0 - e, 1.5) * mix(1.0, 0.46, smoothstep(0.0, 0.45, tau)) * step(smqIni, nac) * step(nac, smqFin) * step(aSem2.z, smqInt * 0.8 + 0.2);
   float an = aSem2.w * 6.2831853 + tau * (aSem2.y - 0.5) * 1.4, c = cos(an), s = sin(an);
   vec2 o = mat2(c, s, -s, c) * position.xy * tam;
   vec4 mv = modelViewMatrix * vec4(p, 1.0); mv.xy += o;
@@ -1222,11 +1222,11 @@ const VERT_CHORRO = CAB_VERT + GLSL_RUIDO + GLSL_PENACHO + GLSL_TRAZO + /* glsl 
 attribute vec4 aSem, aSem2;
 varying vec2 vQ; varying float vA, vRel, vCal;
 void main(){
-  float T = mix(0.16, 0.42, aSem.x), f = uT / T + aSem.y, e = fract(f), tau = e * T, nac = uT - tau;
+  float T = mix(0.16, 0.42, aSem.x), f = smqT / T + aSem.y, e = fract(f), tau = e * T, nac = smqT - tau;
   vec3 h = hash33(vec3(aSem.z * 71.3, aSem.w * 53.7, mod(floor(f), 97.0) * 1.7) + 9.1) * 2.0 - 1.0, tg;
-  float v = mix(6.0, 9.5, aSem2.x) * (0.45 + 0.55 * uInt), k = 2.2, l = v * (1.0 - exp(-k * tau)) / k;
+  float v = mix(6.0, 9.5, aSem2.x) * (0.45 + 0.55 * smqInt), k = 2.2, l = v * (1.0 - exp(-k * tau)) / k;
   vec3 p = penacho(l, h, 0.085, 0.03, tg);
-  float a = smoothstep(0.0, 0.05, e) * pow(1.0 - e, 1.3) * step(uIni, nac) * step(nac, uFin) * step(aSem2.z, uInt * 0.85 + 0.15), at;
+  float a = smoothstep(0.0, 0.05, e) * pow(1.0 - e, 1.3) * step(smqIni, nac) * step(nac, smqFin) * step(aSem2.z, smqInt * 0.85 + 0.15), at;
   vQ = position.xy; gl_Position = trazo(p, tg * v * exp(-k * tau), 0.018, mix(0.0035, 0.009, aSem2.y), position.xy, at, vRel); vA = a * at; vCal = 1.0;
   if (a <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <logdepthbuf_vertex>
@@ -1243,7 +1243,7 @@ void main(){
 export function crearChorroVapor({ calidad = 'alta', techo = 3 } = {}) {
   const group = new THREE.Group(); group.name = 'chorro-vapor'; group.visible = false;
   const tx = tomarTexturas(), ori = new THREE.Vector3(0, 2.55, 0), dir = new THREE.Vector3(0, 1, 0);
-  const u = { uT: { value: 0 }, uIni: { value: 1e6 }, uFin: { value: 1e9 }, uInt: { value: 0 }, uOri: { value: ori }, uDir: { value: dir }, uPx: { value: 0.002 }, uRuido: { value: tx.ruido }, uTecho: { value: techo } };
+  const u = { smqT: { value: 0 }, smqIni: { value: 1e6 }, smqFin: { value: 1e9 }, smqInt: { value: 0 }, smqOri: { value: ori }, smqDir: { value: dir }, smqPx: { value: 0.002 }, smqRuido: { value: tx.ruido }, smqTecho: { value: techo } };
   const nube = mallaParticulas(geoParticulas(porCalidad(calidad, [34, 72, 130]), 21), matParticulas(u, VERT_VAPOR_ALIVIO, FRAG_VAPOR));
   const chorro = mallaParticulas(geoParticulas(porCalidad(calidad, [40, 90, 170]), 23), matParticulas(u, VERT_CHORRO, FRAG_CHORRO)); medirPixel(chorro, u);
   group.add(nube, chorro);
@@ -1252,18 +1252,18 @@ export function crearChorroVapor({ calidad = 'alta', techo = 3 } = {}) {
   let reloj = 0, activa = false, libre = false;
   return {
     group,
-    setOrigen(pos, d) { ori.copy(pos); if (d && d.lengthSq() > 1e-8) dir.copy(d).normalize(); esferas(); if (activa) u.uIni.value = reloj; },
+    setOrigen(pos, d) { ori.copy(pos); if (d && d.lengthSq() > 1e-8) dir.copy(d).normalize(); esferas(); if (activa) u.smqIni.value = reloj; },
     update(dt, t, { intensidad = 0 } = {}) {
       const q = clamp01(intensidad);
       if (q > 0.001) {
-        if (!activa) { activa = true; if (!group.visible) reloj = 0; u.uIni.value = reloj; u.uFin.value = 1e9; u.uInt.value = q; group.visible = true; }
-        u.uInt.value = suavizar(u.uInt.value, q, dt, 0.25);
+        if (!activa) { activa = true; if (!group.visible) reloj = 0; u.smqIni.value = reloj; u.smqFin.value = 1e9; u.smqInt.value = q; group.visible = true; }
+        u.smqInt.value = suavizar(u.smqInt.value, q, dt, 0.25);
       } else {
         if (!group.visible) return;
-        if (activa) { activa = false; u.uFin.value = reloj; }
-        if (reloj > u.uFin.value + 3.1) { group.visible = false; return; }
+        if (activa) { activa = false; u.smqFin.value = reloj; }
+        if (reloj > u.smqFin.value + 3.1) { group.visible = false; return; }
       }
-      reloj += dt; u.uT.value = reloj; chorro.visible = activa || reloj < u.uFin.value + 0.45;
+      reloj += dt; u.smqT.value = reloj; chorro.visible = activa || reloj < u.smqFin.value + 0.45;
     },
     dispose() { if (libre) return; libre = true; liberar(group); soltarTexturas(); },
   };
@@ -1281,14 +1281,14 @@ export function crearChispas({ calidad = 'alta' } = {}) {
   const buf = new THREE.InterleavedBuffer(datos, PASO); buf.setUsage(THREE.DynamicDrawUsage);
   geo.deleteAttribute('aSem2');
   geo.setAttribute('aOri', new THREE.InterleavedBufferAttribute(buf, 4, 0)); geo.setAttribute('aVel', new THREE.InterleavedBufferAttribute(buf, 4, 4)); geo.setAttribute('aCol', new THREE.InterleavedBufferAttribute(buf, 4, 8));
-  const u = { uT: { value: 0 }, uPx: { value: 0.002 } };
+  const u = { smqT: { value: 0 }, smqPx: { value: 0.002 } };
   const malla = mallaParticulas(geo, matParticulas(u, CAB_VERT + GLSL_TRAZO + /* glsl */`
 attribute vec4 aSem, aOri, aVel, aCol;
-uniform float uT;
+uniform float smqT;
 varying vec2 vQ; varying float vRel, vTipo; varying vec3 vCol;
 const float G = 9.81;
 void main(){
-  float tau = uT - aOri.w, k = 1.0 - tau / aVel.w; vQ = position.xy; vRel = 1.0; vTipo = 0.0; vCol = vec3(0.0);
+  float tau = smqT - aOri.w, k = 1.0 - tau / aVel.w; vQ = position.xy; vRel = 1.0; vTipo = 0.0; vCol = vec3(0.0);
   if (tau < 0.0 || k <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   if (aCol.w < 0.0) {              // destello del soldador
     vTipo = 1.0; vCol = mix(aCol.rgb, vec3(1.0), 0.45) * k * k * 1.5;
@@ -1301,7 +1301,7 @@ void main(){
       float tb = 2.0 * r.y / G, tv = min(ts, tb); p = aOri.xyz + aVel.xyz * tg; p.y = 0.008; p += r * tv; p.y -= 0.5 * G * tv * tv; v = r; v.y -= G * tv; v *= step(ts, tb);
     }
     float at, cal = k * k; vCol = mix(aCol.rgb * mix(vec3(1.0, 0.45, 0.35), vec3(1.0), cal), vec3(1.0, 0.95, 0.9), cal * 0.65) * (0.25 + 3.2 * cal) * smoothstep(0.0, 0.12, k);
-    vCol *= 0.75 + 0.5 * sin(uT * 60.0 + aSem.z * 90.0) * (1.0 - k);
+    vCol *= 0.75 + 0.5 * sin(smqT * 60.0 + aSem.z * 90.0) * (1.0 - k);
     gl_Position = trazo(p, v, 0.024, aCol.w, position.xy, at, vRel); vCol *= at;
   }
   #include <logdepthbuf_vertex>
@@ -1344,7 +1344,7 @@ void main(){
       // esfera que abarca las ráfagas vivas: alcance de la chispa más rápida
       const R = velocidad * 1.5 * 1.3 + pos.y + 0.5, d = esf.center.distanceTo(pos); esf.radius = Math.max(esf.radius, d + R);
     },
-    update(dt) { if (!malla.visible) return; reloj += dt; u.uT.value = reloj; if (reloj > hasta) malla.visible = false; },
+    update(dt) { if (!malla.visible) return; reloj += dt; u.smqT.value = reloj; if (reloj > hasta) malla.visible = false; },
     dispose() { if (libre) return; libre = true; liberar(group); },
   };
 }

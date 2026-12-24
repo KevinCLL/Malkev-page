@@ -492,8 +492,8 @@ function soltador(group, claves) {
 }
 
 // Material único para las piezas: el color, el metal, la rugosidad y la emisión van por vértice, así cada objeto es una sola llamada.
-// aMat = (metal, rugosidad, emisión, resalte). Emisión ≥ 0: color propio × valor. Emisión < 0: color de acento × |valor| × uNivel;
-// por debajo de −10, acento × (|valor| − 10) × (1 − uNivel) (la luz contraria de una pareja).
+// aMat = (metal, rugosidad, emisión, resalte). Emisión ≥ 0: color propio × valor. Emisión < 0: color de acento × |valor| × smqNivel;
+// por debajo de −10, acento × (|valor| − 10) × (1 − smqNivel) (la luz contraria de una pareja).
 // Sube la saturación de un color para emitir luz: el tono ACES y el bloom lo aclaran, y sin esto los acentos acaban blancos.
 function vivo(c, destino = new THREE.Color(), k = 1.55) {
   destino.set(c);
@@ -502,7 +502,7 @@ function vivo(c, destino = new THREE.Color(), k = 1.55) {
 }
 
 function materialPieza(entorno, acento = PALETA.cian) {
-  const u = { uAcento: { value: vivo(acento) }, uResalte: { value: 0 }, uNivel: { value: 1 } };
+  const u = { smqAcento: { value: vivo(acento) }, smqResalte: { value: 0 }, smqNivel: { value: 1 } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: entorno || null, envMapIntensity: 1 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -510,16 +510,16 @@ function materialPieza(entorno, acento = PALETA.cian) {
       .replace('#include <common>', '#include <common>\nattribute vec4 aMat;\nvarying vec4 vMat;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vMat;\nuniform vec3 uAcento;\nuniform float uResalte, uNivel;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vMat.z < 0.) diffuseColor.rgb = uAcento * (.05 + .22 * clamp(uNivel, 0., 1.));')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vMat;\nuniform vec3 smqAcento;\nuniform float smqResalte, smqNivel;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vMat.z < 0.) diffuseColor.rgb = smqAcento * (.05 + .22 * clamp(smqNivel, 0., 1.));')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vMat.y;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vMat.x;')
       .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
         {
           float cosV = clamp(dot(normalize(vViewPosition), normal), 0., 1.), canto = 1. - cosV;
           vec3 em = vMat.z >= 0. ? vColor * vMat.z
-            : uAcento * (vMat.z > -10. ? -vMat.z * uNivel : (-vMat.z - 10.) * (1. - uNivel)) * (.7 + .5 * cosV * cosV);
-          totalEmissiveRadiance += em + uAcento * uResalte * vMat.w * (.16 + 1.25 * canto * canto);
+            : smqAcento * (vMat.z > -10. ? -vMat.z * smqNivel : (-vMat.z - 10.) * (1. - smqNivel)) * (.7 + .5 * cosV * cosV);
+          totalEmissiveRadiance += em + smqAcento * smqResalte * vMat.w * (.16 + 1.25 * canto * canto);
         }`);
   };
   m.customProgramCacheKey = () => 'malkevnia-pieza';
@@ -591,29 +591,29 @@ const ahora = () => performance.now() * 0.001;
 /* ---------- halo de «puedes usar esto» (volante y palanca) ---------- */
 const VERT_PLANO = /* glsl */`varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const FRAG_HALO = /* glsl */`
-uniform vec3 uColor; uniform float uK, uTiempo, uForma; uniform vec2 uSemi;
+uniform vec3 smqColor; uniform float smqK, smqTiempo, smqForma; uniform vec2 smqSemi;
 varying vec2 vP;
 float punta(vec2 q) { return 1. - smoothstep(-.012, .012, max(-q.x, abs(q.y) - .085 * (1. - q.x / .15))); }
 void main() {
   float luz;
-  if (uForma < .5) {                                   // volante: aro de luz y dos flechas de giro de doble punta
-    float r = length(vP), a = mod(atan(vP.y, vP.x) - uTiempo * .35, 3.14159265) - 1.5707963, sem = .95;
+  if (smqForma < .5) {                                   // volante: aro de luz y dos flechas de giro de doble punta
+    float r = length(vP), a = mod(atan(vP.y, vP.x) - smqTiempo * .35, 3.14159265) - 1.5707963, sem = .95;
     luz = exp(-pow((r - .93) / .13, 2.)) * .30;
     float R = 1.21, arco = (1. - smoothstep(.014, .026, abs(r - R))) * (1. - smoothstep(sem - .02, sem, abs(a)));
     vec2 q = vec2((abs(a) - sem) * R, r - R);
     luz += max(arco, punta(q)) * .95 + exp(-pow((r - R) / .07, 2.)) * .16 * (1. - smoothstep(sem, sem + .2, abs(a)));
   } else {                                             // palanca: contorno suave de la placa y flecha hacia abajo
-    vec2 q = abs(vP) - uSemi + .05; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .05;
+    vec2 q = abs(vP) - smqSemi + .05; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .05;
     luz = (1. - smoothstep(.006, .016, abs(d - .045))) * .8 + exp(-max(d, 0.) / .05) * step(0., d) * .35;
   }
-  gl_FragColor = vec4(uColor * luz * uK, 0.);
+  gl_FragColor = vec4(smqColor * luz * smqK, 0.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 function crearHalo(geo, col, forma, semi = [0, 0]) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT_PLANO, fragmentShader: FRAG_HALO, transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
-    uniforms: { uColor: { value: vivo(col, undefined, 1.25) }, uK: { value: 0 }, uTiempo: { value: 0 }, uForma: { value: forma }, uSemi: { value: new THREE.Vector2(...semi) } },
+    uniforms: { smqColor: { value: vivo(col, undefined, 1.25) }, smqK: { value: 0 }, smqTiempo: { value: 0 }, smqForma: { value: forma }, smqSemi: { value: new THREE.Vector2(...semi) } },
   });
   const h = new THREE.Mesh(geo, m); h.visible = false; h.renderOrder = 6;
   return h;
@@ -625,8 +625,8 @@ function resaltador(mallas, halo) {
     const t = ahora(), dt = Math.min(0.1, t - antes); antes = t;
     k = suavizar(k, objetivo, dt, 0.09);
     const lat = 0.72 + 0.28 * Math.sin(t * 4.6);
-    for (const m of mallas) m.material.userData.u.uResalte.value = k * lat;
-    halo.material.uniforms.uK.value = k * lat; halo.material.uniforms.uTiempo.value = t % 1000;
+    for (const m of mallas) m.material.userData.u.smqResalte.value = k * lat;
+    halo.material.uniforms.smqK.value = k * lat; halo.material.uniforms.smqTiempo.value = t % 1000;
     halo.visible = objetivo > 0 || k > 0.01;
   };
   mallas[0].onBeforeRender = cada;
@@ -637,98 +637,98 @@ function resaltador(mallas, halo) {
    Holograma
    ===================================================================================== */
 const VERT_HOLO = /* glsl */`
-uniform vec2 uMetros;
+uniform vec2 smqMetros;
 varying vec2 vUvP; varying vec2 vM; varying vec3 vV;
 void main() {
-  vUvP = uv; vM = (uv - .5) * uMetros;
+  vUvP = uv; vM = (uv - .5) * smqMetros;
   // dirección hacia la cámara en los ejes del panel (derecha, arriba, normal): sirve igual para plano y cilindro
   vec3 ojo = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - position;
   vV = vec3(dot(ojo, cross(vec3(0., 1., 0.), normal)), ojo.y, dot(ojo, normal));
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
 const FRAG_HOLO = /* glsl */`
-uniform sampler2D uMapa;
-uniform vec2 uMetros, uTam;
-uniform vec3 uColor, uTinte;
-uniform float uTiempo, uAlerta, uEnc, uFalla, uDespl, uMarco, uBanda, uReves, uFino, uSemilla;
+uniform sampler2D smqMapa;
+uniform vec2 smqMetros, smqTam;
+uniform vec3 smqColor, smqTinte;
+uniform float smqTiempo, smqAlerta, smqEnc, smqFalla, smqDespl, smqMarco, smqBanda, smqReves, smqFino, smqSemilla;
 varying vec2 vUvP; varying vec2 vM; varying vec3 vV;
 float azar(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 float azar2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float trazo(float d, float g, float aa) { float k = max(g, aa); return clamp((k * .5 - abs(d)) / aa + .5, 0., 1.) * min(1., g / k + .35); }
 void main() {
-  vec2 px = vUvP * uTam;
+  vec2 px = vUvP * smqTam;
   float huella = max(length(dFdx(px)), length(dFdy(px)));          // píxeles de lienzo por píxel de pantalla
-  float aa = max(huella * uMetros.y / uTam.y, 1e-5);               // metros por píxel de pantalla
+  float aa = max(huella * smqMetros.y / smqTam.y, 1e-5);               // metros por píxel de pantalla
   vec3 v = normalize(vV);
   vec2 par = v.xy / ((v.z < 0. ? -1. : 1.) * max(abs(v.z), .4));   // paralaje por metro de profundidad
 
   // encendido: una línea que se ensancha (0–0,2), se abre en vertical (0,15–0,6) y gana brillo (0,55–1), con fallos mientras cambia
-  float abre = smoothstep(.15, .6, uEnc), linea = smoothstep(0., .2, uEnc), falla = uFalla;
-  vec2 semi = uMetros * .5; semi.y *= max(abre, .002);
+  float abre = smoothstep(.15, .6, smqEnc), linea = smoothstep(0., .2, smqEnc), falla = smqFalla;
+  vec2 semi = smqMetros * .5; semi.y *= max(abre, .002);
   vec2 uv = vec2(vUvP.x, .5 + (vUvP.y - .5) / max(abre, .02));
-  float paso = floor(uTiempo * 14.);
-  float corte = max(falla, .45 * uAlerta * step(.975, azar(floor(uTiempo * 4.) + uSemilla)));
-  if (corte > .001) { float z = azar2(vec2(floor(uv.y * 24.), paso + uSemilla)); uv.x += corte * step(.72, z) * (z - .86) * .2; }
+  float paso = floor(smqTiempo * 14.);
+  float corte = max(falla, .45 * smqAlerta * step(.975, azar(floor(smqTiempo * 4.) + smqSemilla)));
+  if (corte > .001) { float z = azar2(vec2(floor(uv.y * 24.), paso + smqSemilla)); uv.x += corte * step(.72, z) * (z - .86) * .2; }
 
   // distancia al borde (negativa dentro)
   float d;
-  if (uBanda > .5) d = abs(vM.y) - semi.y;
+  if (smqBanda > .5) d = abs(vM.y) - semi.y;
   else { float ra = min(.03, semi.y); vec2 q = abs(vM) - semi + ra; d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - ra; }
   float dentro = clamp(.5 - d / aa, 0., 1.);
 
   // contenido nítido + resplandor propio (niveles altos del mipmap) + eco con paralaje, solo donde no hay trazo
-  vec2 ut = vec2(uv.x + uDespl, uv.y);
-  vec4 c = texture2D(uMapa, ut, -.6);
+  vec2 ut = vec2(uv.x + smqDespl, uv.y);
+  vec4 c = texture2D(smqMapa, ut, -.6);
   vec3 luz = c.rgb;
-  if (uFino > .5) {
-    vec3 halo = texture2D(uMapa, ut, 2.6).rgb * .5 + texture2D(uMapa, ut, 4.2).rgb * .6;
-    vec3 eco = texture2D(uMapa, ut - par * .024 / uMetros, 1.2).rgb;
+  if (smqFino > .5) {
+    vec3 halo = texture2D(smqMapa, ut, 2.6).rgb * .5 + texture2D(smqMapa, ut, 4.2).rgb * .6;
+    vec3 eco = texture2D(smqMapa, ut - par * .024 / smqMetros, 1.2).rgb;
     luz += (halo * 1.05 + eco * .14) * min(1. - c.a, .36);
   }
 
   // líneas de barrido, ola lenta que sube y grano; se apagan con la distancia para no hacer aguas
   float fl = 1. - smoothstep(.2, .45, aa / .0115);
-  float ola = pow(fract(vM.y / (uMetros.y * 1.7) + .5 - uTiempo * .11), 9.);
+  float ola = pow(fract(vM.y / (smqMetros.y * 1.7) + .5 - smqTiempo * .11), 9.);
   float grano = (azar2(floor(px * .5) + paso * 3.7) - .5) * (1. - smoothstep(1.2, 2.4, huella));
-  luz *= (1. - .22 * fl * (.5 + .5 * cos(6.2832 * (vM.y / .0115 - uTiempo * .5)))) * (1. + .14 * ola + .14 * grano);
-  luz += uColor * (.010 + .022 * ola + .012 * grano);
+  luz *= (1. - .22 * fl * (.5 + .5 * cos(6.2832 * (vM.y / .0115 - smqTiempo * .5)))) * (1. + .14 * ola + .14 * grano);
+  luz += smqColor * (.010 + .022 * ola + .012 * grano);
 
-  float lat = .5 + .5 * sin(uTiempo * 4.2);
+  float lat = .5 + .5 * sin(smqTiempo * 4.2);
   vec3 col = luz * mix(.55, 1., smoothstep(0., .035, -d));
-  col = mix(col, uTinte * dot(col, vec3(.3, .59, .11)) * 1.8, uAlerta * .18);
-  col += uTinte * uAlerta * (.018 + .05 * lat * exp(min(d, 0.) / .09));
+  col = mix(col, smqTinte * dot(col, vec3(.3, .59, .11)) * 1.8, smqAlerta * .18);
+  col += smqTinte * smqAlerta * (.018 + .05 * lat * exp(min(d, 0.) / .09));
   col *= dentro;
   float a = c.a * dentro * (1. - .4 * falla);
 
   // marco: línea fina, escuadras en las esquinas y aura
-  vec3 cm = mix(mix(uColor, vec3(.46, .33, 1.), .35), uTinte, uAlerta * .85) * (1. + .7 * uAlerta * lat);
+  vec3 cm = mix(mix(smqColor, vec3(.46, .33, 1.), .35), smqTinte, smqAlerta * .85) * (1. + .7 * smqAlerta * lat);
   float m = trazo(d, .0018, aa) * .7;
-  if (uBanda < .5) { vec2 b = abs(vM) - semi + min(vec2(.12), uMetros * vec2(.16, .22)); m = max(m, trazo(d + .001, .0065, aa) * step(0., b.x) * step(0., b.y)); }
+  if (smqBanda < .5) { vec2 b = abs(vM) - semi + min(vec2(.12), smqMetros * vec2(.16, .22)); m = max(m, trazo(d + .001, .0065, aa) * step(0., b.x) * step(0., b.y)); }
   float aura = (d > 0. ? exp(-d / .015) : exp(d / .03)) * .13;
-  col += cm * (m + aura) * uMarco * smoothstep(.05, .035, d);
+  col += cm * (m + aura) * smqMarco * smoothstep(.05, .035, d);
 
   // destello de la línea al encender y al apagar
-  col += (uColor * .7 + .4) * exp(-abs(vM.y) / .005) * (1. - abre) * step(abs(vM.x), uMetros.x * .5 * linea) * 1.6 * step(.001, uEnc);
+  col += (smqColor * .7 + .4) * exp(-abs(vM.y) / .005) * (1. - abre) * step(abs(vM.x), smqMetros.x * .5 * linea) * 1.6 * step(.001, smqEnc);
 
-  float parpadeo = 1. - (.03 + .10 * uAlerta) * azar(floor(uTiempo * 20.) + uSemilla);
-  parpadeo *= mix(1., .5 + .5 * step(.35, azar(paso * 1.7 + uSemilla)), falla);
-  float k = parpadeo * mix(.5, 1., smoothstep(.55, 1., uEnc)) * (gl_FrontFacing ? 1. : uReves);
-  gl_FragColor = vec4(col * k, a * (gl_FrontFacing ? 1. : uReves));
+  float parpadeo = 1. - (.03 + .10 * smqAlerta) * azar(floor(smqTiempo * 20.) + smqSemilla);
+  parpadeo *= mix(1., .5 + .5 * step(.35, azar(paso * 1.7 + smqSemilla)), falla);
+  float k = parpadeo * mix(.5, 1., smoothstep(.55, 1., smqEnc)) * (gl_FrontFacing ? 1. : smqReves);
+  gl_FragColor = vec4(col * k, a * (gl_FrontFacing ? 1. : smqReves));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-// Haz del proyector: del foco al borde inferior del panel. uX = semianchos (abajo, arriba); en el cilindro, sin bordes laterales.
+// Haz del proyector: del foco al borde inferior del panel. smqX = semianchos (abajo, arriba); en el cilindro, sin bordes laterales.
 const FRAG_HAZ = /* glsl */`
-uniform vec3 uColor, uTinte; uniform vec2 uY, uX; uniform float uTiempo, uAlerta, uEnc, uBanda;
+uniform vec3 smqColor, smqTinte; uniform vec2 smqY, smqX; uniform float smqTiempo, smqAlerta, smqEnc, smqBanda;
 varying vec3 vP;
 void main() {
-  float k = clamp((vP.y - uY.x) / (uY.y - uY.x), 0., 1.), s, lado = 1.;
-  if (uBanda > .5) s = atan(vP.x, vP.z) * 5.;
-  else { s = vP.x / mix(uX.x, uX.y, k); lado = 1. - smoothstep(.72, 1., abs(s)); }
-  float rayos = .72 + .28 * sin(s * 17. + 2.2 * sin(s * 5.3 + uTiempo * .35)) * sin(s * 41. - uTiempo * .6);
+  float k = clamp((vP.y - smqY.x) / (smqY.y - smqY.x), 0., 1.), s, lado = 1.;
+  if (smqBanda > .5) s = atan(vP.x, vP.z) * 5.;
+  else { s = vP.x / mix(smqX.x, smqX.y, k); lado = 1. - smoothstep(.72, 1., abs(s)); }
+  float rayos = .72 + .28 * sin(s * 17. + 2.2 * sin(s * 5.3 + smqTiempo * .35)) * sin(s * 41. - smqTiempo * .6);
   float i = (pow(1. - k, 2.2) * .85 + .15 * (1. - k)) * lado * rayos;
-  gl_FragColor = vec4(mix(uColor, uTinte, uAlerta * .8) * i * .55 * uEnc, 0.);
+  gl_FragColor = vec4(mix(smqColor, smqTinte, smqAlerta * .8) * i * .55 * smqEnc, 0.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -766,9 +766,9 @@ export function crearHolo({ ancho = 1, alto = 0.6, pxPorMetro = 420, color: c = 
   }
   const tinte = new THREE.Color(PALETA.ambar), base = new THREE.Color(c), acento = vivo(c);
   const u = {
-    uMapa: { value: textura }, uMetros: { value: new THREE.Vector2(ancho, alto) }, uTam: { value: new THREE.Vector2(w, h) },
-    uColor: { value: base }, uTinte: { value: tinte }, uTiempo: { value: 0 }, uAlerta: { value: 0 }, uEnc: { value: 0 }, uFalla: { value: 0 }, uDespl: { value: 0 },
-    uMarco: { value: marco ? 1 : 0 }, uBanda: { value: banda ? 1 : 0 }, uReves: { value: cilindro ? 0.16 : 0.4 }, uFino: { value: calidad === 'baja' ? 0 : 1 }, uSemilla: { value: (semillas += 7.3) % 97 },
+    smqMapa: { value: textura }, smqMetros: { value: new THREE.Vector2(ancho, alto) }, smqTam: { value: new THREE.Vector2(w, h) },
+    smqColor: { value: base }, smqTinte: { value: tinte }, smqTiempo: { value: 0 }, smqAlerta: { value: 0 }, smqEnc: { value: 0 }, smqFalla: { value: 0 }, smqDespl: { value: 0 },
+    smqMarco: { value: marco ? 1 : 0 }, smqBanda: { value: banda ? 1 : 0 }, smqReves: { value: cilindro ? 0.16 : 0.4 }, smqFino: { value: calidad === 'baja' ? 0 : 1 }, smqSemilla: { value: (semillas += 7.3) % 97 },
   };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     vertexShader: VERT_HOLO, fragmentShader: FRAG_HOLO, uniforms: u,
@@ -805,7 +805,7 @@ export function crearHolo({ ancho = 1, alto = 0.6, pxPorMetro = 420, color: c = 
     pie = new THREE.Mesh(gb, m); group.add(pie);
     haz = new THREE.Mesh(gh, new THREE.ShaderMaterial({
       vertexShader: VERT_HAZ, fragmentShader: FRAG_HAZ, transparent: true, depthWrite: false, premultipliedAlpha: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
-      uniforms: { uColor: u.uColor, uTinte: u.uTinte, uTiempo: u.uTiempo, uAlerta: u.uAlerta, uEnc: { value: 0 }, uBanda: { value: cilindro ? 1 : 0 }, uY: { value: new THREE.Vector2(y0, y1) }, uX: { value: new THREE.Vector2(x0, ancho / 2) } },
+      uniforms: { smqColor: u.smqColor, smqTinte: u.smqTinte, smqTiempo: u.smqTiempo, smqAlerta: u.smqAlerta, smqEnc: { value: 0 }, smqBanda: { value: cilindro ? 1 : 0 }, smqY: { value: new THREE.Vector2(y0, y1) }, smqX: { value: new THREE.Vector2(x0, ancho / 2) } },
     }));
     haz.renderOrder = 6; group.add(haz);
   }
@@ -836,14 +836,14 @@ export function crearHolo({ ancho = 1, alto = 0.6, pxPorMetro = 420, color: c = 
       group.visible = enc > 0.002;
       if (!group.visible) return;
       al = clamp01(al);
-      u.uTiempo.value = t % 1000; u.uAlerta.value = al; u.uEnc.value = enc; u.uFalla.value = falla; u.uDespl.value = desplazamiento % 1;
+      u.smqTiempo.value = t % 1000; u.smqAlerta.value = al; u.smqEnc.value = enc; u.smqFalla.value = falla; u.smqDespl.value = desplazamiento % 1;
       tinte.lerpColors(AMBAR, CRITICO, clamp01((al - 0.45) * 2.4));
       if (haz) {
-        haz.material.uniforms.uEnc.value = enc * (0.9 + 0.1 * Math.sin(t * 7.3));
-        const p = pie.material.userData.u; p.uNivel.value = 0.12 + 0.88 * enc; p.uAcento.value.copy(acento).lerp(tinte, al * 0.8);
+        haz.material.uniforms.smqEnc.value = enc * (0.9 + 0.1 * Math.sin(t * 7.3));
+        const p = pie.material.userData.u; p.smqNivel.value = 0.12 + 0.88 * enc; p.smqAcento.value.copy(acento).lerp(tinte, al * 0.8);
       }
     },
-    setCalidad(q) { u.uFino.value = q === 'baja' ? 0 : 1; },
+    setCalidad(q) { u.smqFino.value = q === 'baja' ? 0 : 1; },
     dispose() { ultimo = null; soltarTodo(); canvas.width = canvas.height = 1; },
   };
 }
@@ -919,10 +919,10 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
 const FRAG_ESFERA = /* glsl */`
-uniform sampler2D uEsfera, uCifras;
-uniform float uAng, uNum, uDig[5];
-uniform vec2 uRango;            // ángulos de la zona en la que está la aguja
-uniform vec3 uZona;
+uniform sampler2D smqEsfera, smqCifras;
+uniform float smqAng, smqNum, smqDig[5];
+uniform vec2 smqRango;            // ángulos de la zona en la que está la aguja
+uniform vec3 smqZona;
 varying vec2 vP; varying vec3 vV;
 float aguja(vec2 p, vec2 dir, float aa) {      // distancia a la aguja (negativa dentro)
   float l = dot(p, dir), t = abs(dot(p, vec2(dir.y, -dir.x)));
@@ -933,29 +933,29 @@ void main() {
   vec2 p = vP; float r = length(p);
   vec2 gx = dFdx(p), gy = dFdy(p); float aa = max(length(gx), length(gy));
   vec3 v = normalize(vV); vec2 par = v.xy / max(v.z, .35);
-  vec3 col = texture2D(uEsfera, p * .5 + .5, -.5).rgb;
+  vec3 col = texture2D(smqEsfera, p * .5 + .5, -.5).rgb;
   float a = atan(p.x, p.y);
   // el arco de la zona activa se enciende, más cerca de la aguja
-  float da = a - uAng, aro = smoothstep(.868, .880, r) * (1. - smoothstep(.950, .962, r));
-  float zona = smoothstep(uRango.x - .01, uRango.x + .01, a) * (1. - smoothstep(uRango.y - .01, uRango.y + .01, a));
-  col += uZona * aro * (zona * .5 + exp(-da * da * 34.) * .75);
+  float da = a - smqAng, aro = smoothstep(.868, .880, r) * (1. - smoothstep(.950, .962, r));
+  float zona = smoothstep(smqRango.x - .01, smqRango.x + .01, a) * (1. - smoothstep(smqRango.y - .01, smqRango.y + .01, a));
+  col += smqZona * aro * (zona * .5 + exp(-da * da * 34.) * .75);
   // lectura digital
-  vec2 q = (p - vec2(0., -.595)) / vec2(.165, .257); q.x += uNum * .5;
+  vec2 q = (p - vec2(0., -.595)) / vec2(.165, .257); q.x += smqNum * .5;
   vec2 ce = 1. / vec2(.165 * ${CIFRAS.length}., .257);
-  if (q.x > 0. && q.x < uNum && abs(q.y) < .5) {
+  if (q.x > 0. && q.x < smqNum && abs(q.y) < .5) {
     int i = int(q.x);
-    float m = textureGrad(uCifras, vec2((uDig[i] + fract(q.x)) / ${CIFRAS.length}., q.y + .5), gx * ce, gy * ce).r;
-    col = mix(col, mix(uZona, vec3(1.), .22), m);
+    float m = textureGrad(smqCifras, vec2((smqDig[i] + fract(q.x)) / ${CIFRAS.length}., q.y + .5), gx * ce, gy * ce).r;
+    col = mix(col, mix(smqZona, vec3(1.), .22), m);
   }
   // aguja en relieve: flota sobre la esfera (paralaje) y proyecta sombra
-  vec2 dir = vec2(sin(uAng), cos(uAng)), pn = p + par * .045, ps = p + vec2(-.018, .035);
+  vec2 dir = vec2(sin(smqAng), cos(smqAng)), pn = p + par * .045, ps = p + vec2(-.018, .035);
   col *= 1. - .6 * (1. - smoothstep(-.012, .035, aguja(ps, dir, aa)));
   float dn = aguja(pn, dir, aa), l = dot(pn, dir), lado = dot(pn, vec2(dir.y, -dir.x));
-  vec3 ca = mix(vec3(.84, .78, 1.), mix(uZona, vec3(1.), .25), smoothstep(.38, .55, l)) * (lado > 0. ? 1. : .74);
+  vec3 ca = mix(vec3(.84, .78, 1.), mix(smqZona, vec3(1.), .25), smoothstep(.38, .55, l)) * (lado > 0. ? 1. : .74);
   col = mix(col, ca, clamp(.5 - dn / aa, 0., 1.));
   vec2 pc = p + par * .07; float rc = length(pc);
   vec3 cubo = mix(vec3(.30, .25, .52), vec3(.07, .05, .14), smoothstep(.0, .11, rc)) + vec3(.30, .26, .5) * smoothstep(.045, .0, length(pc - vec2(-.035, .045)));
-  cubo += uZona * smoothstep(.016, .0, abs(rc - .088)) * .5;
+  cubo += smqZona * smoothstep(.016, .0, abs(rc - .088)) * .5;
   col = mix(col, cubo, clamp(.5 - (rc - .115) / aa, 0., 1.));
   // sombra del bisel y reflejo del cristal, que se desplaza al moverse
   col *= mix(.42, 1., smoothstep(1.02, .86, length(p + vec2(0., .05) + par * .06)));
@@ -997,8 +997,8 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
   const cifras = tomar(claves[3], () => { const t = texturaCanvas(CIFRA_W * CIFRAS.length, CIFRA_H, null, { srgb: false }); conFuentes(() => { pintarCifras(t.image.getContext('2d'), CIFRA_W * CIFRAS.length, CIFRA_H); t.needsUpdate = true; }); return t; });
   const lavanda = new THREE.Color(ETIQUETA), meta = new THREE.Color(ETIQUETA);
   const u = {
-    uEsfera: { value: tex }, uCifras: { value: cifras }, uAng: { value: angDe(0) }, uNum: { value: 0 }, uDig: { value: [0, 0, 0, 0, 0] },
-    uRango: { value: new THREE.Vector2(9, 9) }, uZona: { value: new THREE.Color(ETIQUETA) },
+    smqEsfera: { value: tex }, smqCifras: { value: cifras }, smqAng: { value: angDe(0) }, smqNum: { value: 0 }, smqDig: { value: [0, 0, 0, 0, 0] },
+    smqRango: { value: new THREE.Vector2(9, 9) }, smqZona: { value: new THREE.Color(ETIQUETA) },
   };
   const esfera = new THREE.Mesh(tomar(claves[1], () => new THREE.CircleGeometry(ESFERA, 56)), new THREE.ShaderMaterial({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_ESFERA, uniforms: u, toneMapped: false }));
   // cristal abombado: solo suma reflejos
@@ -1012,13 +1012,13 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
   const decLect = Math.max(decimales, max - min <= 30 ? 1 : 0), semilla = (semillas += 3.7);
   let valor = min, tiembla = 0, x = 0, vel = 0, tLect = 9;
   function escribir(v) {
-    const d = u.uDig.value; let n = Math.round(Math.abs(v) * 10 ** decLect), k = 4, c = 0;
+    const d = u.smqDig.value; let n = Math.round(Math.abs(v) * 10 ** decLect), k = 4, c = 0;
     const menos = v < 0 && n > 0;
     do { d[k--] = n % 10; n = Math.floor(n / 10); if (++c === decLect && k >= 0) d[k--] = 10; } while ((n > 0 || c <= decLect) && k >= 0);
     if (menos && k >= 0) d[k--] = 11;
     const num = 4 - k;
     if (k >= 0) for (let i = 0; i < num; i++) d[i] = d[i + k + 1];
-    u.uNum.value = lectura ? num : 0;
+    u.smqNum.value = lectura ? num : 0;
   }
   const soltarTodo = soltador(group, claves);
   return {
@@ -1032,11 +1032,11 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
         if (x < -0.015) { x = -0.015; vel *= -0.3; } else if (x > 1.03) { x = 1.03; vel *= -0.3; }
       }
       const s = t + semilla, tem = tiembla * 0.022 * (Math.sin(s * 47) * 0.5 + Math.sin(s * 71.3) * 0.3 + Math.sin(s * 113.7) * 0.2);
-      u.uAng.value = angDe(Math.min(1.035, Math.max(-0.02, x + tem)));
+      u.smqAng.value = angDe(Math.min(1.035, Math.max(-0.02, x + tem)));
       let z = null;
       for (const r of rangos) if (valor >= r.desde && valor <= r.hasta) { z = r; break; }
-      if (z) u.uRango.value.set(z.a, z.b); else u.uRango.value.set(9, 9);
-      meta.copy(z ? z.color : lavanda); u.uZona.value.lerp(meta, 1 - Math.exp(-dt / 0.15));
+      if (z) u.smqRango.value.set(z.a, z.b); else u.smqRango.value.set(9, 9);
+      meta.copy(z ? z.color : lavanda); u.smqZona.value.lerp(meta, 1 - Math.exp(-dt / 0.15));
       if ((tLect += dt) > 0.14) { tLect = 0; escribir(valor + tem * (max - min) * 0.4); }
     },
     dispose() { soltarTodo(); },
@@ -1135,11 +1135,11 @@ export function crearPalanca({ largo = 0.35, color: c = PALETA.ambar, entorno = 
   const halo = crearHalo(tomar(claves[2], () => new THREE.PlaneGeometry(0.84, 1.32)), c, 1, [0.22, 0.46]);
   halo.position.z = 0.03;
   escala.add(placa, brazo, halo);
-  placa.material.userData.u.uNivel.value = 0;
+  placa.material.userData.u.smqNivel.value = 0;
   const resaltar = resaltador([placa, brazo], halo), latido = placa.onBeforeRender;
   let objetivo = 0, k = 0, antes = 0;
   // el brazo sigue a su objetivo con inercia al pintarse: no necesita update()
-  const mover = () => { brazo.rotation.x = -GIRO_PALANCA + 2 * GIRO_PALANCA * k; placa.material.userData.u.uNivel.value = clamp01((k - 0.5) * 6 + 0.5); };
+  const mover = () => { brazo.rotation.x = -GIRO_PALANCA + 2 * GIRO_PALANCA * k; placa.material.userData.u.smqNivel.value = clamp01((k - 0.5) * 6 + 0.5); };
   placa.onBeforeRender = () => {
     latido();
     const t = ahora(), dt = Math.min(0.1, t - antes); antes = t;
@@ -1176,7 +1176,7 @@ export function crearIndicador({ radio = 0.025, entorno = null } = {}) {
   if (!entorno) { mat.metalness = 0.55; }               // sin mapa de entorno, el metal necesita algo de color propio
   const meta = vivo(PALETA.turquesa);
   let encendido = 0, parp = 0, antes = null;
-  u.uNivel.value = 0;
+  u.smqNivel.value = 0;
   const soltarTodo = soltador(group, ['piloto']);
   return {
     group,
@@ -1191,8 +1191,8 @@ export function crearIndicador({ radio = 0.025, entorno = null } = {}) {
     // parpadeo 0 = fijo; 1 = latido de ~1,6 Hz (más rápido cuanto mayor)
     update(dt, t) {
       const lat = parp > 0 ? 0.18 + 0.82 * (0.5 + 0.5 * Math.cos(t * TAU * (0.7 + 0.9 * parp))) ** 1.5 : 1;
-      u.uNivel.value = suavizar(u.uNivel.value, encendido * 1.45 * lat, dt, 0.05);
-      u.uAcento.value.lerp(meta, 1 - Math.exp(-dt / 0.06));
+      u.smqNivel.value = suavizar(u.smqNivel.value, encendido * 1.45 * lat, dt, 0.05);
+      u.smqAcento.value.lerp(meta, 1 - Math.exp(-dt / 0.06));
     },
     dispose() { soltarTodo(); },
   };

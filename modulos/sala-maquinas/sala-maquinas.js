@@ -91,7 +91,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
   /* ---------- simulación ---------- */
   let record = 0;
   try { record = JSON.parse(localStorage.getItem(CLAVE) || '{}').mejorTurno || 0; } catch { /* sin almacenamiento */ }
-  const sim = crearSimulacion({ semilla: opts.semilla, averias: opts.averias || 'auto', mejorTurno: record, duracionTurno: opts.duracionTurno });
+  const sim = crearSimulacion({ semilla: opts.semilla, averias: opts.averias === false ? 'nunca' : opts.averias || 'auto', mejorTurno: record, duracionTurno: opts.duracionTurno });
   const e = sim.estado;
   // estado visual que comparten las piezas
   const vis = {

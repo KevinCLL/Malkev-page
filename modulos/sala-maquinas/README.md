@@ -1,0 +1,120 @@
+# Sala de máquinas · La Malkevnia
+
+El reactor de la nave en 3D: plasma y refrigerante que se mueven en la GPU, tuberías, manómetros, hologramas y una
+guardia de tres minutos en la que hay que mantenerlo estable con la tecla **E**. Three.js r160, sin dependencias, sin
+imágenes ni sonidos externos: todo se genera al arrancar.
+
+## Montarla en la nave
+
+La nave unificada la carga sola desde `montaje.js` (contrato de módulos v1.3):
+
+```js
+{ id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' }
+```
+
+En la nave suelta: `import('./modulos/sala-maquinas/montaje.js').then(m => m.default(window.Malkevnia))`.
+
+`montaje.js` ocupa la sala `maquinas`, sustituye el reactor provisional y pone su luz en `M.luces` con el tipo
+`nucleo`. Viajan 14 ficheros; `demo.js`, `index.html` y esta guía no hacen falta en la nave.
+
+## Usarla en otra escena
+
+```js
+import { init } from './sala-maquinas.js';
+
+const sala = init(scene, { x0: 1.5, x1: 10.5, z0: 1.5, z1: 22.5 }, { renderer, camera });
+for (const [x0, z0, x1, z1] of sala.colliders) { /* cajas para no atravesar nada */ }
+
+sala.update(dt, player);                    // cada fotograma; player = { x, z, yaw, pitch }
+if (teclaE && sala.apuntado) sala.interact(sala.apuntado);
+sala.getState();                            // copia en JSON del estado
+sala.dispose();                             // lo libera todo
+```
+
+El segundo argumento es el rectángulo de la sala o `{ origen: { x, y, z }, rotacionY }` (giros de 90°). La distribución
+está pensada para 9 × 21 × 3 m, con la puerta en el centro del lado largo de estribor. Las unidades son metros.
+
+### Opciones de `init`
+
+| Opción | Qué hace |
+|---|---|
+| `renderer`, `camera` | Los de la escena. Sin cámara no se puede apuntar a los controles. |
+| `parent` | Grupo donde colgarla, en vez de `scene`. |
+| `calidad` | `'alta'`, `'media'`, `'baja'` o una función que lo devuelva. Se puede cambiar en marcha. |
+| `tactil` | Controles de móvil. Si falta, se detecta. |
+| `audio` | `{ context(), bus(capa) }` del anfitrión. Sin él, llama a `activarSonido()` tras un clic. `false` para que no suene. |
+| `volumen` | De 0 a 1. |
+| `suspend`, `resume` | Se llaman al abrir y cerrar un panel, para que el anfitrión deje de mover al jugador. |
+| `movil` | `{ setEnabled(v) }`: esconde el joystick del anfitrión mientras hay un panel abierto. |
+| `visibleDesde` | `(x, z) => bool`: si devuelve falso, la sala no se dibuja. `distanciaVisible` lo decide por metros. |
+| `luzReactor` | `false` para no crear la luz del núcleo. |
+| `intensidadLuz`, `intensidadSala` | Multiplicadores (número o función) para apagones y cambios de ambiente. |
+| `entorno` | Mapa de entorno para los metales. `null` para no usar ninguno. |
+| `averias` | `false` para que no haya averías al azar. Las de `forzarAveria` siguen funcionando. |
+| `duracionTurno` | Segundos de la guardia (180). |
+| `semilla` | Hace que las averías se repitan igual. |
+| `ui`, `contenedor`, `toast` | `ui: false` quita la interfaz HTML; `contenedor` dice dónde ponerla; `toast(texto, tipo)` recibe los avisos. |
+| `eventos` | `false` para no lanzar `malkevnia:reactor` en `window`. |
+
+### Lo que devuelve
+
+| | |
+|---|---|
+| `update(dt, player)`, `getState()`, `dispose()` | Lo básico. |
+| `interact(id, datos?)` | Usa un control. `datos` maneja una válvula sin abrir el panel: `{ valor: 0.6 }` o `{ delta: 0.1 }`. |
+| `controles()` | Lista de controles con `id`, `tipo`, `etiqueta`, posición y si ahora se pueden usar. |
+| `pick(raycaster)`, `apuntado`, `modo`, `cerrarModo()` | Selección con otro rayo (un ratón libre, por ejemplo), control al que se mira y panel abierto. |
+| `interactions`, `colliders` | En el formato de la nave: `{ x, z, r, label, run }` y `[x0, z0, x1, z1]`. |
+| `forzarAveria(tipo, lugar?)` | `'fuga'` (`'junta-1'` a `'junta-3'`), `'sobrecalentamiento'` o `'contencion'`. |
+| `pausar(v)`, `silenciar(v)`, `suspenderSonido(v)`, `activarSonido()` | Pausa y sonido. |
+| `puntos` | Sitios útiles: `reactor`, `consola`, `camaGato`, `accesoGato`. |
+| `luz`, `group`, `sim`, `detalle` | La `PointLight` del núcleo, el grupo, la simulación y el detalle por distancia. |
+| `on(evento, fn)` | Escucha un evento. Devuelve la función para dejar de escuchar. |
+
+## Cómo se juega
+
+Con el regulador automático conectado, el reactor se cuida solo y la sala se puede pasear con calma. Las averías llegan
+de vez en cuando mientras hay alguien dentro. En la consola se empieza el **turno de guardia**: tres minutos sin
+regulador, con el puente pidiendo distintas potencias.
+
+| Avería | Qué pasa | Cómo se arregla |
+|---|---|---|
+| Fuga de refrigerante | Sale vapor de una junta y baja el nivel | Sellar la junta (varias pulsaciones de E) y reponer con la válvula de reserva |
+| Bomba atascada | Cae el caudal y sube la temperatura | Rearmar la bomba con su palanca |
+| Contención desalineada | Los anillos se sueltan y el plasma se tambalea | Calibrar: pulsar E cuando la marca de cada anillo pase por la ventana |
+
+Las cuatro válvulas son refrigerante, inyector, alivio y reserva. Mientras se sujeta una, **A** y **D**, la rueda o
+arrastrar el ratón giran el volante, **Mayús** afina y **E** o **Esc** la sueltan. En el móvil salen botones.
+
+Si el núcleo aguanta demasiado en estado crítico, se apaga solo. Se vuelve a arrancar desde la consola, que dice qué
+falta si aún no se puede.
+
+## Eventos
+
+Con `sala.on(nombre, fn)`, y todos juntos en `window` como `malkevnia:reactor`, con el nombre en `detail.evento`:
+
+`mensaje`, `averia`, `reparada`, `nivel`, `scram`, `arranque`, `reactivado`, `demanda`, `anillo`, `alivio-auto`, `turno`
+(`fase: 'inicio' | 'fin'`, y al final `resultado` con puntos y rango) y `modo` (panel abierto o cerrado).
+
+En la nave, además: `M.reactor` es la sala, `M.puntos` lleva sus sitios y el zumbido de los motores baja durante una
+parada de emergencia.
+
+## Convivir con otros módulos
+
+- Solo hay una luz propia y siempre está en la escena: encender o apagar luces obligaría a recompilar toda la nave.
+- La sala no se dibuja cuando no se ve. En la nave unificada lo decide `M.visibilidad.ve('maquinas')`.
+- `M.atenuar('maquinas', …)` baja la luz del techo y la del núcleo, y la sala lo respeta.
+- Los materiales llevan `userData.ilumTipo = 'propio'` para que la iluminación no les cambie la textura.
+- Los uniformes de los sombreadores empiezan por `smq`, porque la iluminación añade los suyos (`uLuz`, `uOrigen`…) a los
+  mismos materiales.
+- Las partículas llevan `userData.rendimiento = { particulas: true }`.
+
+## Ficheros
+
+`simulacion.js` es la física y el juego, sin nada de 3D. `distribucion.js` coloca las piezas: `reactor.js`,
+`fluidos.js`, `paneles.js`, `maquinaria.js` y `luces.js`. `pantallas.js` pinta los hologramas y las consolas,
+`interfaz.js` los paneles HTML, `audio.js` el sonido y `detalle.js` reduce los triángulos de lo que está lejos.
+`sala-maquinas.js` lo une todo.
+
+Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` del repositorio, en
+`modulos/sala-maquinas/`.

@@ -249,57 +249,57 @@ void main(){
 
 // Campo del plasma, común a la columna y a las manchas del vidrio
 const GLSL_CAMPO = /* glsl */`
-uniform sampler3D uRuido;
-uniform float uGiro, uSube, uTurb, uRadio;
-uniform vec2 uDesvio[3]; uniform vec3 uCintura;
+uniform sampler3D smqRuido;
+uniform float smqGiro, smqSube, smqTurb, smqRadio;
+uniform vec2 smqDesvio[3]; uniform vec3 smqCintura;
 const vec3 YA = vec3(.95, 1.5, 2.05);
 vec3 cuad3(vec3 v){ return v*v; }
 // eje de la columna: los anillos sueltos tiran de ella y, sin contención, serpentea
 vec2 eje(float y){
   vec3 g = exp(-cuad3((y - YA)*3.));
-  vec2 c = uDesvio[0]*g.x + uDesvio[1]*g.y + uDesvio[2]*g.z;
-  c += uTurb*.055*vec2(sin(y*5.2 + uGiro*1.3), cos(y*4.1 - uGiro*1.7));
+  vec2 c = smqDesvio[0]*g.x + smqDesvio[1]*g.y + smqDesvio[2]*g.z;
+  c += smqTurb*.055*vec2(sin(y*5.2 + smqGiro*1.3), cos(y*4.1 - smqGiro*1.7));
   return c*smoothstep(.55, .85, y)*smoothstep(2.45, 2.15, y);
 }
 // radio relativo: cada anillo alineado ciñe el plasma a su altura; en los extremos se afila hacia los electrodos
 float talle(float y){
   vec3 g = exp(-cuad3((y - YA)*6.));
   float e = smoothstep(.55, .95, y)*smoothstep(2.45, 2.05, y);
-  return (1. - dot(g, uCintura))*(.36 + .64*e);
+  return (1. - dot(g, smqCintura))*(.36 + .64*e);
 }
 // ruido en el sistema que gira y se retuerce con la altura: hebras helicoidales que suben
 vec4 campo(vec2 q, float r, float y){
-  vec2 w = gira(q, uGiro + y*2.7 - r*2.6);
-  return textureLod(uRuido, vec3(w.x*1.4 + .5, y*.40 - uSube, w.y*1.4 + .5), 0.)*2. - 1.;
+  vec2 w = gira(q, smqGiro + y*2.7 - r*2.6);
+  return textureLod(smqRuido, vec3(w.x*1.4 + .5, y*.40 - smqSube, w.y*1.4 + .5), 0.)*2. - 1.;
 }
 `;
 
 /* ---------- Plasma ---------- */
 const VERT_PLASMA = /* glsl */`
 ${GLSL_RAMPA_PLASMA}
-uniform float uTemp;
+uniform float smqTemp;
 varying vec3 vP; varying vec3 vCam; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2;
 void main(){
   vP = position;
   vCam = (inverse(modelMatrix)*vec4(cameraPosition, 1.)).xyz;
-  vC0 = rampaPlasma(.02 + .34*uTemp);     // jirones
-  vC1 = rampaPlasma(.22 + .27*uTemp);     // filamentos
-  vC2 = rampaPlasma(.44 + .30*uTemp);     // núcleo
+  vC0 = rampaPlasma(.02 + .34*smqTemp);     // jirones
+  vC1 = rampaPlasma(.22 + .27*smqTemp);     // filamentos
+  vC2 = rampaPlasma(.44 + .30*smqTemp);     // núcleo
   gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.);
 }`;
 const FRAG_PLASMA = /* glsl */`
 ${GLSL_BASE}
 ${GLSL_CAMPO}
 varying vec3 vP; varying vec3 vCam; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2;
-uniform int uPasos; uniform float uFino, uCuadro, uBrillo, uVida, uNucleo, uTecho, uTope;
-uniform vec3 uFijado;
+uniform int smqPasos; uniform float smqFino, smqCuadro, smqBrillo, smqVida, smqNucleo, smqTecho, smqTope;
+uniform vec3 smqFijado;
 const float K = 78., RK = 8.83;           // finura de los filamentos y su raíz
 void main(){
   vec3 rd = normalize(vP - vCam);
-  float R = min(uRadio*1.42, .585);
+  float R = min(smqRadio*1.42, .585);
   float a = max(dot(rd.xz, rd.xz), 1e-5), b = dot(vCam.xz, rd.xz), c = dot(vCam.xz, vCam.xz) - R*R;
   float dis = b*b - a*c;
-  if (dis <= 0. || uVida <= 0.) discard;
+  if (dis <= 0. || smqVida <= 0.) discard;
   float L = sqrt(dis)/a, tm = -b/a;
   float ry = abs(rd.y) < 1e-4 ? 1e-4 : rd.y;
   float ta = (.5 - vCam.y)/ry, tb = (2.5 - vCam.y)/ry;
@@ -311,69 +311,69 @@ void main(){
     vec2 e = eje(clamp(vCam.y + rd.y*tm, .5, 2.5));
     float tn = -dot(vCam.xz - e, rd.xz)/a, y = clamp(vCam.y + rd.y*tn, .5, 2.5);
     e = eje(y);
-    vec4 n = textureLod(uRuido, vec3(.31, y*.8 - uSube*2.4, .77), 0.)*2. - 1.;
-    vec4 n2 = textureLod(uRuido, vec3(.64, y*2.1 - uSube*4., .22), 0.)*2. - 1.;
-    vec2 dq = vCam.xz + rd.xz*tn - e - (n.xy*.030 + n2.xy*.010)*(1. + 2.*uTurb);
+    vec4 n = textureLod(smqRuido, vec3(.31, y*.8 - smqSube*2.4, .77), 0.)*2. - 1.;
+    vec4 n2 = textureLod(smqRuido, vec3(.64, y*2.1 - smqSube*4., .22), 0.)*2. - 1.;
+    vec2 dq = vCam.xz + rd.xz*tn - e - (n.xy*.030 + n2.xy*.010)*(1. + 2.*smqTurb);
     float d = length(dq - rd.xz*dot(dq, rd.xz)/a);
-    float rc = uNucleo*(.62 + .38*talle(y))*(1. + .32*n.z + .18*n2.w);
+    float rc = smqNucleo*(.62 + .38*talle(y))*(1. + .32*n.z + .18*n2.w);
     float puntas = exp(-(y - .6)*7.) + exp(-(2.4 - y)*7.);
-    float vis = smoothstep(uTecho + .05, uTecho - .12, y);
+    float vis = smoothstep(smqTecho + .05, smqTecho - .12, y);
     float dentro = smoothstep(.52, .62, y)*smoothstep(2.48, 2.38, y);
     float g = exp(-cuad(d/rc)), g2 = exp(-d/(rc*2.1));
     nucleo = (vC2*(2.5*g + .4*g2) + vC1*1.0*g2)*(.85 + .35*n.w + .9*puntas)*vis*dentro*(rc/.06)
-           + vC1*dot(uFijado, exp(-cuad3((y - YA)*7.)))*g2*3.;
+           + vC1*dot(smqFijado, exp(-cuad3((y - YA)*7.)))*g2*3.;
   }
 
-  float du = 2./float(uPasos), u = -1. + du*fract(trama(gl_FragCoord.xy) + uCuadro);
+  float du = 2./float(smqPasos), u = -1. + du*fract(trama(gl_FragCoord.xy) + smqCuadro);
   vec3 col = vec3(0.); float tr = 1.; bool puesto = false;
   vec2 f0 = vec2(9.);
   for (int i = 0; i < 64; i++) {
-    if (i >= uPasos || tr < .03) break;
+    if (i >= smqPasos || tr < .03) break;
     float t = tm + L*u*(.5 + .5*u*u), dl = L*(.5 + 1.5*u*u)*du;    // más muestras cerca del eje
     if (!puesto && u >= 0.) { col += tr*nucleo; puesto = true; }
     u += du;
     if (t < tIn || t > tOut) continue;
     vec3 p = vCam + rd*t;
     vec2 q = p.xz - eje(p.y);
-    float r = length(q), ta = talle(p.y), x = r/(uRadio*ta);
-    if (x > 1.45 || p.y > uTecho + .1) { f0 = vec2(9.); continue; }
+    float r = length(q), ta = talle(p.y), x = r/(smqRadio*ta);
+    if (x > 1.45 || p.y > smqTecho + .1) { f0 = vec2(9.); continue; }
     vec4 n = campo(q, r, p.y), m = vec4(0.);
-    if (uFino > .5) {
-      vec2 w = gira(q, -uGiro*.7 + p.y*1.4 + r*3.);
-      m = textureLod(uRuido, vec3(w.x*2.5, p.y*1.05 - uSube*1.6, w.y*2.5) + n.xyz*(.05 + .10*uTurb), 0.)*2. - 1.;
+    if (smqFino > .5) {
+      vec2 w = gira(q, -smqGiro*.7 + p.y*1.4 + r*3.);
+      m = textureLod(smqRuido, vec3(w.x*2.5, p.y*1.05 - smqSube*1.6, w.y*2.5) + n.xyz*(.05 + .10*smqTurb), 0.)*2. - 1.;
     }
-    float vis = smoothstep(uTecho + .1, uTecho - .15, p.y);
+    float vis = smoothstep(smqTecho + .1, smqTecho - .15, p.y);
     float borde = exp(-x*x*1.9)*smoothstep(1.45, .9, x);
     // jirones: niebla con huecos, más rota cuanto más turbulento
     float tejido = n.z*.8 + m.w*.55;
-    float jir = borde*smoothstep(-.12 - .25*(1. - x), .62, tejido + .12)*(1. + .8*uTurb);
+    float jir = borde*smoothstep(-.12 - .25*(1. - x), .62, tejido + .12)*(1. + .8*smqTurb);
     // filamentos: línea donde se anulan dos ruidos a la vez, integrada entre muestras para que no se corte
     vec2 f1 = n.xy + m.xy*.24, df = f1 - f0;
     vec2 fm = f0 + df*clamp(-dot(f0, df)/max(dot(df, df), 1e-5), 0., 1.);
     float fil = exp(-K*dot(fm, fm))*min(1., 1.77/(RK*length(df) + .01));
     f0 = f1;
-    fil *= smoothstep(.10, .38, x)*smoothstep(1.42, .85 , x)*smoothstep(-.45, .5, n.w)*(1. + 1.1*uTurb);
+    fil *= smoothstep(.10, .38, x)*smoothstep(1.42, .85 , x)*smoothstep(-.45, .5, n.w)*(1. + 1.1*smqTurb);
     // trenza de tres hebras alrededor del núcleo
-    vec2 z = gira(q, uGiro*1.4 + p.y*5.6)/max(r, 1e-3);
+    vec2 z = gira(q, smqGiro*1.4 + p.y*5.6)/max(r, 1e-3);
     float c3 = z.x*(4.*z.x*z.x - 3.);
-    float rh = uNucleo*(1.55 + 1.1*uTurb)*ta + .016*m.x;
-    float tre = exp(-cuad((r - rh)/(.020 + .022*uTurb)))*cuad(.5 + .5*c3)*(.7 + .6*n.w);
+    float rh = smqNucleo*(1.55 + 1.1*smqTurb)*ta + .016*m.x;
+    float tre = exp(-cuad((r - rh)/(.020 + .022*smqTurb)))*cuad(.5 + .5*c3)*(.7 + .6*n.w);
 
     float calor = exp(-x*x*3.2);
     vec3 e = mix(vC0, vC1, clamp(calor*.75 + .25*n.w, 0., 1.))*jir*3.6
            + mix(vC1, vC2, .35)*fil*30.
            + mix(vC1, vC2, .7)*tre*20.;
     e *= vis;
-    e *= 1. + 1.6*dot(uFijado, exp(-cuad3((p.y - YA)*6.)));
+    e *= 1. + 1.6*dot(smqFijado, exp(-cuad3((p.y - YA)*6.)));
     col += tr*e*dl;
     tr *= exp(-(jir*1.5 + fil*5. + tre*4.)*vis*dl);
   }
   if (!puesto) col += tr*nucleo;
-  col *= uBrillo;
-  col *= uTope/(uTope + max(col.r, max(col.g, col.b)));     // techo de brillo que conserva el tono: sin él, el resplandor lo deja todo blanco
+  col *= smqBrillo;
+  col *= smqTope/(smqTope + max(col.r, max(col.g, col.b)));     // techo de brillo que conserva el tono: sin él, el resplandor lo deja todo blanco
   col = max(mix(vec3(dot(col, vec3(.30, .52, .18))), col, 1.75), 0.);
   col += (trama(gl_FragCoord.yx + 7.) - .5)*.003;
-  gl_FragColor = vec4(max(col, 0.), (1. - tr)*.55*uVida);
+  gl_FragColor = vec4(max(col, 0.), (1. - tr)*.55*smqVida);
   ${GLSL_SALIDA}
 }`;
 
@@ -382,15 +382,15 @@ const FRAG_VIDRIO = /* glsl */`
 ${GLSL_BASE}
 ${GLSL_CAMPO}
 varying vec3 vP; varying vec3 vCam;
-uniform float uVida, uQuema, uBrillo; uniform vec3 uFijado;
-uniform vec3 uBorde, uPlasmaC, uColorAnillo[3];
+uniform float smqVida, smqQuema, smqBrillo; uniform vec3 smqFijado;
+uniform vec3 smqBorde, smqPlasmaC, smqColorAnillo[3];
 void main(){
   vec3 N = normalize(vec3(vP.x, 0., vP.z)), V = normalize(vCam - vP), R = reflect(-V, N);
   float nv = clamp(dot(N, V), 0., 1.), fr = pow(1. - nv, 3.2);
   float alto = smoothstep(.5, .62, vP.y)*smoothstep(2.5, 2.38, vP.y);
-  vec3 col = uBorde*(fr*.55 + .012);
+  vec3 col = smqBorde*(fr*.55 + .012);
   // el plasma ilumina el canto del vidrio desde dentro
-  col += uPlasmaC*fr*.55*uBrillo;
+  col += smqPlasmaC*fr*.55*smqBrillo;
   // reflejos de la sala: dos bandas verticales y las tiras del techo
   vec2 az = normalize(R.xz + 1e-5);
   float b1 = pow(max(dot(az, vec2(.94, .34)), 0.), 260.), b2 = pow(max(dot(az, vec2(-.55, .835)), 0.), 420.), b3 = pow(max(dot(az, vec2(.1, -.995)), 0.), 160.);
@@ -402,19 +402,19 @@ void main(){
   }
   // los anillos se reflejan en el vidrio a su altura
   vec3 ga = exp(-cuad3((vP.y - YA)/.030)), gb = exp(-cuad3((vP.y - YA)/.11));
-  for (int i = 0; i < 3; i++) col += uColorAnillo[i]*(ga[i]*.16 + gb[i]*(.035 + .12*fr) + uFijado[i]*gb[i]*.5);
+  for (int i = 0; i < 3; i++) col += smqColorAnillo[i]*(ga[i]*.16 + gb[i]*(.035 + .12*fr) + smqFijado[i]*gb[i]*.5);
   // manchas calientes donde los filamentos tocan la pared
-  if (uQuema > .01) {
+  if (smqQuema > .01) {
     vec2 q = vP.xz*.97 - eje(vP.y);
     vec4 n = campo(q, length(q), vP.y);
-    vec2 w = gira(vP.xz, -uGiro*.7 + vP.y*1.4 + 1.7);
-    vec4 m = textureLod(uRuido, vec3(w.x*2.5, vP.y*1.05 - uSube*1.6, w.y*2.5) + n.xyz*(.05 + .10*uTurb), 0.)*2. - 1.;
+    vec2 w = gira(vP.xz, -smqGiro*.7 + vP.y*1.4 + 1.7);
+    vec4 m = textureLod(smqRuido, vec3(w.x*2.5, vP.y*1.05 - smqSube*1.6, w.y*2.5) + n.xyz*(.05 + .10*smqTurb), 0.)*2. - 1.;
     vec2 f = n.xy + m.xy*.24;
     float d2 = dot(f, f), foco = exp(-d2*70.), aura = exp(-d2*9.);
-    float puls = .75 + .25*sin(uGiro*9. + vP.y*4. + n.w*6.);
+    float puls = .75 + .25*sin(smqGiro*9. + vP.y*4. + n.w*6.);
     vec3 hot = mix(vec3(1., .22, .42), vec3(1., .66, .52), foco);
-    col += (hot*(aura*(.35 + .5*m.w*m.w)*.8 + foco*1.9) + vec3(1., .85, .85)*exp(-d2*260.)*2.2)*uQuema*puls*alto;
-    col += vec3(1., .35, .55)*smoothstep(.2, .8, n.z + m.w*.5)*uQuema*.10*alto;      // vaho térmico
+    col += (hot*(aura*(.35 + .5*m.w*m.w)*.8 + foco*1.9) + vec3(1., .85, .85)*exp(-d2*260.)*2.2)*smqQuema*puls*alto;
+    col += vec3(1., .35, .55)*smoothstep(.2, .8, n.z + m.w*.5)*smqQuema*.10*alto;      // vaho térmico
   }
   gl_FragColor = vec4(col, 1.);
   ${GLSL_SALIDA}
@@ -424,10 +424,10 @@ void main(){
 const FRAG_POZO = /* glsl */`
 ${GLSL_BASE}
 varying vec3 vP; varying vec3 vCam;
-uniform sampler3D uRuido;
-uniform float uT, uR, uH, uSube, uGiro, uPlasmaI, uFlujo;
-uniform float uNivel[6];                    // brillo de cada nivel de luces (0 = brocal)
-uniform vec3 uTira, uC0, uC1, uC2;          // tiras de luz y colores del plasma (jirones, filamentos, núcleo)
+uniform sampler3D smqRuido;
+uniform float smqT, smqR, smqH, smqSube, smqGiro, smqPlasmaI, smqFlujo;
+uniform float smqNivel[6];                    // brillo de cada nivel de luces (0 = brocal)
+uniform vec3 smqTira, smqC0, smqC1, smqC2;          // tiras de luz y colores del plasma (jirones, filamentos, núcleo)
 const float RC = .50, RB = .75, RL = 1.40;  // columna, bobinas de la columna, borde de las cornisas
 const float Z0 = .52, EL = .05, EB = .19;   // primera cornisa, canto de cornisa y alto de bobina
 float azar(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
@@ -435,11 +435,11 @@ float raya(float x, float w, float f){ f = f*.75 + 1e-5; return (1. - smoothstep
 void main(){
   vec3 rd = normalize(vP - vCam); rd.y = min(rd.y, -.02);
   vec2 o = vP.xz, d = rd.xz;
-  float DZ = (uH - Z0)/4.62;
+  float DZ = (smqH - Z0)/4.62;
   float a = max(dot(d, d), 1e-5), b = dot(o, d), oo = dot(o, o);
   // 0 pared · 1 fondo · 2 columna · 3 cornisa · 4 canto de cornisa · 5 bobina (tapa) · 6 bobina (canto) · 7 travesaño · 8 canto de travesaño
-  float tH = (-b + sqrt(max(b*b - a*(oo - uR*uR), 0.)))/a; int id = 0;
-  float t = (-uH - vP.y)/rd.y; if (t < tH) { tH = t; id = 1; }
+  float tH = (-b + sqrt(max(b*b - a*(oo - smqR*smqR), 0.)))/a; int id = 0;
+  float t = (-smqH - vP.y)/rd.y; if (t < tH) { tH = t; id = 1; }
   float s = b*b - a*(oo - RC*RC);
   if (s > 0. && b < 0.) { t = (-b - sqrt(s))/a; if (t < tH) { tH = t; id = 2; } }
   s = b*b - a*(oo - RB*RB);
@@ -476,13 +476,13 @@ void main(){
 
   float ks = (z - Z0)/DZ, kn = floor(ks), u = z < Z0 ? z : (ks - kn)*DZ;    // nivel y distancia bajo su cornisa
   int nivel = int(clamp(kn + 1., 0., 5.));
-  float nv = uNivel[nivel];
+  float nv = smqNivel[nivel];
   float bano = exp(-u*4.2)*nv;                                    // luz de la tira que cae por la pared
   float ub = fract((z - Z0 - .12)/DZ)*DZ;
   float ventana = z < Z0 + .12 ? 1. : smoothstep(EB, EB + .16, ub);          // tramos de columna a la vista
   float dColumna = max(r - RC, 0.);
-  vec3 luzCol = (uC0*1.1 + uC1*.5)*uPlasmaI*ventana;
-  vec3 luzFondo = (uC1*.9 + uC2*.25)*uPlasmaI*exp(-(uH - z)*1.7);
+  vec3 luzCol = (smqC0*1.1 + smqC1*.5)*smqPlasmaI*ventana;
+  vec3 luzFondo = (smqC1*.9 + smqC2*.25)*smqPlasmaI*exp(-(smqH - z)*1.7);
   vec3 amb = vec3(.020, .015, .042)*exp(-z*1.1) + vec3(.0045, .003, .011);
   vec3 col = vec3(0.);
 
@@ -503,63 +503,63 @@ void main(){
       alb = vec3(.30, .24, .42)*(.25 + .75*sqrt(max(1. - n*n, 0.))); luzN = 1. + .5*n; junta = raya(fract(u*3.3) - .5, .03, fy*3.3)*.6;
     }
     alb *= 1. - .82*junta;
-    vec3 L = uTira*bano*2.1 + luzCol*.42*exp(-dColumna*.4) + luzFondo*1.5 + amb*5.;
+    vec3 L = smqTira*bano*2.1 + luzCol*.42*exp(-dColumna*.4) + luzFondo*1.5 + amb*5.;
     col = alb*L*luzN;
     // canto del forjado, justo bajo el brocal
-    if (z < .10) col = mix(vec3(.10, .08, .17), vec3(.16, .13, .26), step(.5, fract(th/TAU*90.)))*(uTira*nv*.9*exp(-z*9.) + amb*4.);
+    if (z < .10) col = mix(vec3(.10, .08, .17), vec3(.16, .13, .26), step(.5, fract(th/TAU*90.)))*(smqTira*nv*.9*exp(-z*9.) + amb*4.);
     // pilotos dispersos
-    float pil = step(.90, az3)*raya(length(vec2(fp*TAU/30.*uR, ff*DZ/filas)) , .011, max(fy, fa*uR));
-    col += pil*mix(vec3(.35, .75, 1.), vec3(1., .72, .40), step(.965, az3))*(.6 + .4*sin(uT*1.3 + az*40.))*.9*(.25 + .75*nv);
+    float pil = step(.90, az3)*raya(length(vec2(fp*TAU/30.*smqR, ff*DZ/filas)) , .011, max(fy, fa*smqR));
+    col += pil*mix(vec3(.35, .75, 1.), vec3(1., .72, .40), step(.965, az3))*(.6 + .4*sin(smqT*1.3 + az*40.))*.9*(.25 + .75*nv);
   } else if (id == 1) {
     // fondo: remolino de plasma bajo una rejilla
-    vec2 w = gira(h.xz, uGiro*.5 - r*2.1);
-    vec4 n = textureLod(uRuido, vec3(w*.42, uSube*.6), 0.)*2. - 1.;
+    vec2 w = gira(h.xz, smqGiro*.5 - r*2.1);
+    vec4 n = textureLod(smqRuido, vec3(w*.42, smqSube*.6), 0.)*2. - 1.;
     float br = exp(-r*1.25)*(1.2 + .9*n.z) + .30*smoothstep(.05, .7, n.z + n.w*.5);
     float aro = raya(fract(r*4.) - .5, .07, fr*4.), rayo = raya(fract(th/TAU*24.) - .5, .05, fa*24./TAU);
-    col = (mix(uC0, uC1, clamp(br, 0., 1.))*br*1.6 + uC2*exp(-r*r*5.)*2.2)*uPlasmaI*(1. - .72*max(aro, rayo*step(.6, r)));
-    col += uC0*.03;
+    col = (mix(smqC0, smqC1, clamp(br, 0., 1.))*br*1.6 + smqC2*exp(-r*r*5.)*2.2)*smqPlasmaI*(1. - .72*max(aro, rayo*step(.6, r)));
+    col += smqC0*.03;
   } else if (id == 2) {
     float nvC = abs(dot(rad, normalize(-d))), franja = abs(fract(th/TAU*8.) - .5);
     float poste = 1. - smoothstep(.055 - fa*1.3, .055 + fa*1.3, franja);
-    vec4 n = textureLod(uRuido, vec3(.31, yc*.8 - uSube*2.4, .77), 0.)*2. - 1.;
-    vec4 nh = textureLod(uRuido, vec3(gira(h.xz, uGiro + h.y*2.)*1.1, h.y*.5 - uSube).xzy, 0.)*2. - 1.;
+    vec4 n = textureLod(smqRuido, vec3(.31, yc*.8 - smqSube*2.4, .77), 0.)*2. - 1.;
+    vec4 nh = textureLod(smqRuido, vec3(gira(h.xz, smqGiro + h.y*2.)*1.1, h.y*.5 - smqSube).xzy, 0.)*2. - 1.;
     float rc = .060*(1. + .3*n.z), dn = abs(dm + n.x*.02);
-    vec3 dentro = uC2*exp(-cuad(dn/rc))*3.6 + uC1*exp(-dn/(rc*3.))*1.1 + uC0*(.30 + .55*smoothstep(-.3, .7, nh.z))*(.25 + .75*nvC);
-    col = dentro*uPlasmaI*(1. - .93*poste);
-    col += uTira*nv*.10*pow(1. - nvC, 2.) + vec3(.10, .085, .17)*poste*(uTira*bano*1.6 + amb*6.);
+    vec3 dentro = smqC2*exp(-cuad(dn/rc))*3.6 + smqC1*exp(-dn/(rc*3.))*1.1 + smqC0*(.30 + .55*smoothstep(-.3, .7, nh.z))*(.25 + .75*nvC);
+    col = dentro*smqPlasmaI*(1. - .93*poste);
+    col += smqTira*nv*.10*pow(1. - nvC, 2.) + vec3(.10, .085, .17)*poste*(smqTira*bano*1.6 + amb*6.);
   } else if (id == 3) {
     float cuerpo = raya(fract(th/TAU*120.) - .5, .16, fa*120./TAU);
-    vec3 alb = mix(vec3(.20, .165, .32), vec3(.07, .055, .12), cuerpo*step(RL + .035, r)*step(r, uR - .03));
-    float luzU = uNivel[int(clamp(kn, 0., 5.))];
-    col = alb*(luzCol*.55*exp(-dColumna*.5) + uTira*luzU*.30 + luzFondo*.6 + amb*7.);
-    col += uTira*nv*raya(r - RL - .010, .010, fr)*.9;
+    vec3 alb = mix(vec3(.20, .165, .32), vec3(.07, .055, .12), cuerpo*step(RL + .035, r)*step(r, smqR - .03));
+    float luzU = smqNivel[int(clamp(kn, 0., 5.))];
+    col = alb*(luzCol*.55*exp(-dColumna*.5) + smqTira*luzU*.30 + luzFondo*.6 + amb*7.);
+    col += smqTira*nv*raya(r - RL - .010, .010, fr)*.9;
   } else if (id == 4) {
     float franja = smoothstep(EL*.12, EL*.3, u)*smoothstep(EL*.88, EL*.66, u);
-    float seg = .86 + .14*sin(th*24. - uFlujo*2. + kn);
-    col = uTira*nv*mix(.10, 2.3, franja)*seg;
+    float seg = .86 + .14*sin(th*24. - smqFlujo*2. + kn);
+    col = smqTira*nv*mix(.10, 2.3, franja)*seg;
   } else if (id == 5) {
     float gajo = raya(fract(th/TAU*18.) - .5, .06, fa*18./TAU);
     vec3 alb = mix(vec3(.17, .14, .27), vec3(.05, .04, .09), gajo);
-    col = alb*(luzCol*1.5*exp(-dColumna*3.5) + uTira*nv*.35 + amb*7.);
-    col += uTira*nv*raya(r - RB + .035, .008, fr)*1.2 + uC0*uPlasmaI*exp(-dColumna*16.)*.7;
+    col = alb*(luzCol*1.5*exp(-dColumna*3.5) + smqTira*nv*.35 + amb*7.);
+    col += smqTira*nv*raya(r - RB + .035, .008, fr)*1.2 + smqC0*smqPlasmaI*exp(-dColumna*16.)*.7;
   } else if (id == 6) {
     float dev = raya(fract(th/TAU*72.) - .5, .20, fa*72./TAU);
     float gajo = step(.80, abs(fract(th/TAU*18. + .5) - .5)*2.);
     vec3 alb = mix(mix(vec3(.30, .17, .22), vec3(.52, .33, .36), dev), vec3(.15, .12, .24), gajo);
     float cil = .35 + .65*max(dot(rad, -normalize(d)), 0.);
-    col = alb*cil*(uTira*(bano*1.5 + nv*.28) + luzFondo + amb*6.);
-    col += uTira*nv*raya(ub - EB*.5, .010, fy)*1.7;
+    col = alb*cil*(smqTira*(bano*1.5 + nv*.28) + luzFondo + amb*6.);
+    col += smqTira*nv*raya(ub - EB*.5, .010, fy)*1.7;
   } else {
     vec3 alb = id == 7 ? vec3(.25, .21, .40) : vec3(.09, .07, .15);
-    col = alb*(luzCol*.75*exp(-dColumna*.8) + uTira*nv*.32 + luzFondo*.7 + amb*8.);
+    col = alb*(luzCol*.75*exp(-dColumna*.8) + smqTira*nv*.32 + luzFondo*.7 + amb*8.);
   }
 
   // aire: halo de la columna, bruma que se enciende hacia el fondo y oscurecimiento con la distancia
   float paso = tc > 0. && tc < tH ? dm : min(length(o), r);
   float niebla = exp(-tH*.17 - z*.10);
-  vec3 bruma = (uC0*.5 + uC1*.12)*uPlasmaI*(.018 + .42*pow(clamp(z/uH, 0., 1.), 2.2)) + uTira*nv*.012;
+  vec3 bruma = (smqC0*.5 + smqC1*.12)*smqPlasmaI*(.018 + .42*pow(clamp(z/smqH, 0., 1.), 2.2)) + smqTira*nv*.012;
   col = col*niebla + bruma*(1. - niebla);
-  col += uC0*uPlasmaI*exp(-max(paso - RC, 0.)*4.5)*.12*(1. - exp(-z*1.6));
+  col += smqC0*smqPlasmaI*exp(-max(paso - RC, 0.)*4.5)*.12*(1. - exp(-z*1.6));
   col += (trama(gl_FragCoord.xy) - .5)*.0025;
   gl_FragColor = vec4(max(col, 0.), 1.);
   ${GLSL_SALIDA}
@@ -568,14 +568,14 @@ void main(){
 /* ---------- Tiras luminosas fijas ---------- */
 const CANAL = { collarin: 0, foso: 1, barandilla: 2, brocal: 3, baliza: 4, piloto: 5, electrodo: 6 };
 const VERT_NEON = /* glsl */`
-attribute vec3 aDatos; uniform vec3 uCanal[7]; varying vec3 vC; varying vec3 vD;
-void main(){ vC = uCanal[int(aDatos.x + .5)]; vD = aDatos; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`;
+attribute vec3 aDatos; uniform vec3 smqCanal[7]; varying vec3 vC; varying vec3 vD;
+void main(){ vC = smqCanal[int(aDatos.x + .5)]; vD = aDatos; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`;
 const FRAG_NEON = /* glsl */`
-varying vec3 vC; varying vec3 vD; uniform float uT;
+varying vec3 vC; varying vec3 vD; uniform float smqT;
 void main(){
   float p = 1. - .6*vD.z*vD.z, w = 1.;
-  if (vD.x < 1.5) w = .80 + .20*sin(vD.y*18.8496 - uT*.9);                                   // la luz recorre despacio los collarines
-  else if (vD.x > 4.5 && vD.x < 5.5) w = .55 + .45*sin(uT*1.1 + vD.y*3.);
+  if (vD.x < 1.5) w = .80 + .20*sin(vD.y*18.8496 - smqT*.9);                                   // la luz recorre despacio los collarines
+  else if (vD.x > 4.5 && vD.x < 5.5) w = .55 + .45*sin(smqT*1.1 + vD.y*3.);
   gl_FragColor = vec4(vC*p*w, 1.);
   ${GLSL_SALIDA}
 }`;
@@ -585,28 +585,28 @@ const VERT_ANILLO = /* glsl */`
 attribute vec3 aDatos; varying vec3 vD;
 void main(){ vD = aDatos; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`;
 const FRAG_ANILLO = /* glsl */`
-varying vec3 vD; uniform vec3 uColor; uniform float uEncendido, uDes, uDestello, uCorre;
+varying vec3 vD; uniform vec3 smqColor; uniform float smqEncendido, smqDes, smqDestello, smqCorre;
 void main(){
   float p = 1. - .7*vD.z*vD.z; vec3 col;
   if (vD.x < 1.5) {
     // corriente que circula: segmentos suaves; al soltarse, estela detrás de la muesca y tramos que fallan
-    float seg = fract(vD.y*36. - uCorre);
+    float seg = fract(vD.y*36. - smqCorre);
     float pul = .62 + .38*smoothstep(0., .5, seg)*smoothstep(1., .72, seg);
     float cola = exp(-fract(1. - vD.y)*7.);
-    float corte = 1. - uDes*.75*step(.55, fract(sin(floor(vD.y*18.)*12.9898 + floor(uCorre*1.7)*7.13)*43758.5));
-    col = uColor*(vD.x < .5 ? 1. : .55)*(pul*corte + cola*uDes*2.2);
-    col += vec3(.75, .95, 1.)*uDestello*(1.6 + 1.2*pul);
+    float corte = 1. - smqDes*.75*step(.55, fract(sin(floor(vD.y*18.)*12.9898 + floor(smqCorre*1.7)*7.13)*43758.5));
+    col = smqColor*(vD.x < .5 ? 1. : .55)*(pul*corte + cola*smqDes*2.2);
+    col += vec3(.75, .95, 1.)*smqDestello*(1.6 + 1.2*pul);
   } else {
-    col = mix(uColor, vec3(1.), .38 + .3*p)*(1.9 + .7*uDes) + vec3(.8, 1., .95)*uDestello*4.;
+    col = mix(smqColor, vec3(1.), .38 + .3*p)*(1.9 + .7*smqDes) + vec3(.8, 1., .95)*smqDestello*4.;
   }
-  gl_FragColor = vec4(col*p*uEncendido, 1.);
+  gl_FragColor = vec4(col*p*smqEncendido, 1.);
   ${GLSL_SALIDA}
 }`;
 
 /* ---------- Arcos, láser de referencia y onda de realineado (cintas orientadas a la cámara) ---------- */
 const VERT_ARCO = /* glsl */`
 attribute vec3 aArco;     // x: 0..1 a lo largo · y: lado · z: índice
-uniform mat4 uAnillo[3]; uniform float uT, uActividad;
+uniform mat4 smqAnillo[3]; uniform float smqT, smqActividad;
 varying vec3 vA; varying float vF;
 float h1(float n){ return fract(sin(n*12.9898 + 4.1414)*43758.5453); }
 vec3 h3(float n){ return vec3(h1(n), h1(n + 17.3), h1(n + 41.7)) - .5; }
@@ -617,18 +617,18 @@ vec3 punto(float s){
   return mix(A, B, s) + (lento*1.5 + h3(floor(k + .5)*3.7 + sem*1.3)*.55)*amp*sqrt(max(sin(s*3.14159), 0.));
 }
 void main(){
-  float id = aArco.z, turno = floor(uT*(1.5 + .9*h1(id)) + id*.37), cuadro = floor(uT*20.);
-  float viva = step(h1(id*3.1 + turno*7.7), uActividad*.85);
+  float id = aArco.z, turno = floor(smqT*(1.5 + .9*h1(id)) + id*.37), cuadro = floor(smqT*20.);
+  float viva = step(h1(id*3.1 + turno*7.7), smqActividad*.85);
   sem = mod(cuadro, 997.)*1.37 + id*31.;
-  float an = h1(turno*1.7 + id*5.3)*6.2831853 + (fract(uT*1.5) - .5)*.25;
+  float an = h1(turno*1.7 + id*5.3)*6.2831853 + (fract(smqT*1.5) - .5)*.25;
   int i = int(mod(id + turno, 3.));
-  A = (uAnillo[i]*vec4(cos(an)*.845, 0., sin(an)*.845, 1.)).xyz;
+  A = (smqAnillo[i]*vec4(cos(an)*.845, 0., sin(an)*.845, 1.)).xyz;
   if (mod(id, 4.) < 2.5) {        // del anillo al vidrio
     float a2 = atan(A.z, A.x) + (h1(turno + id*2.3) - .5)*.9;
     B = vec3(cos(a2)*.604, clamp(A.y + (h1(turno*2.1 + id) - .5)*.55, .6, 2.4), sin(a2)*.604); amp = .085;
   } else {                        // de un anillo al vecino
     int j = i == 2 ? 1 : i + 1; float a2 = an + (h1(turno + id*2.9) - .5)*.7;
-    B = (uAnillo[j]*vec4(cos(a2)*.86, 0., sin(a2)*.86, 1.)).xyz; amp = .15;
+    B = (smqAnillo[j]*vec4(cos(a2)*.86, 0., sin(a2)*.86, 1.)).xyz; amp = .15;
   }
   vec3 p = punto(aArco.x), q = punto(min(aArco.x + .0555, 1.001)), q0 = punto(max(aArco.x - .0555, 0.));
   vec4 v = modelViewMatrix*vec4(p, 1.), v1 = modelViewMatrix*vec4(q, 1.), v0 = modelViewMatrix*vec4(q0, 1.);
@@ -638,11 +638,11 @@ void main(){
   gl_Position = viva > .5 ? projectionMatrix*v : vec4(2., 2., 2., 1.);
 }`;
 const FRAG_ARCO = /* glsl */`
-varying vec3 vA; varying float vF; uniform vec3 uColor;
+varying vec3 vA; varying float vF; uniform vec3 smqColor;
 void main(){
   float v = abs(vA.y), n = exp(-v*v*70.), g = exp(-v*4.5)*(1. - v);
   float pie = 1. + 1.6*exp(-(1. - vA.x)*14.) + .8*exp(-vA.x*14.);
-  gl_FragColor = vec4((vec3(1., .94, 1.)*n*3.4 + uColor*g*1.15)*vF*pie, 1.);
+  gl_FragColor = vec4((vec3(1., .94, 1.)*n*3.4 + smqColor*g*1.15)*vF*pie, 1.);
   ${GLSL_SALIDA}
 }`;
 const VERT_LASER = /* glsl */`
@@ -653,22 +653,22 @@ void main(){
   gl_Position = projectionMatrix*v;
 }`;
 const FRAG_LASER = /* glsl */`
-varying vec2 vL; varying float vY; uniform vec3 uColorAnillo[3]; uniform float uT, uEncendido; uniform vec3 uAlineado;
+varying vec2 vL; varying float vY; uniform vec3 smqColorAnillo[3]; uniform float smqT, smqEncendido; uniform vec3 smqAlineado;
 void main(){
   int i = vY < 1.225 ? 0 : vY < 1.775 ? 1 : 2;
   float v = abs(vL.x), n = exp(-v*v*26.)*.55 + exp(-v*3.)*(1. - v)*.12;
   float extremos = smoothstep(0., .04, vL.y)*smoothstep(1., .96, vL.y);
   float cerca = exp(-abs(vY - (i == 0 ? .95 : i == 1 ? 1.5 : 2.05))*9.);
-  float pulso = .8 + .2*sin(vY*42. - uT*3.);
-  gl_FragColor = vec4(uColorAnillo[i]*n*pulso*extremos*(.38 + .8*cerca*uAlineado[i])*uEncendido, 1.);
+  float pulso = .8 + .2*sin(vY*42. - smqT*3.);
+  gl_FragColor = vec4(smqColorAnillo[i]*n*pulso*extremos*(.38 + .8*cerca*smqAlineado[i])*smqEncendido, 1.);
   ${GLSL_SALIDA}
 }`;
 const VERT_ONDA = /* glsl */`
-attribute vec3 aOnda; uniform mat4 uAnillo[3]; uniform vec3 uFijado; varying vec2 vQ; varying float vF;
+attribute vec3 aOnda; uniform mat4 smqAnillo[3]; uniform vec3 smqFijado; varying vec2 vQ; varying float vF;
 void main(){
-  int i = int(aOnda.z + .5); float f = uFijado[i];
+  int i = int(aOnda.z + .5); float f = smqFijado[i];
   vF = f; vQ = aOnda.xy;
-  vec4 p = uAnillo[i]*vec4(aOnda.x*1.75, 0., aOnda.y*1.75, 1.);
+  vec4 p = smqAnillo[i]*vec4(aOnda.x*1.75, 0., aOnda.y*1.75, 1.);
   gl_Position = f > .01 ? projectionMatrix*modelViewMatrix*vec4(p.xyz, 1.) : vec4(2., 2., 2., 1.);
 }`;
 const FRAG_ONDA = /* glsl */`
@@ -683,11 +683,11 @@ void main(){
 
 /* ---------- Partículas ---------- */
 const VERT_CHISPAS = /* glsl */`
-attribute vec4 aAzar; uniform float uT, uActividad, uEscala; varying float vI; varying float vM;
+attribute vec4 aAzar; uniform float smqT, smqActividad, smqEscala; varying float vI; varying float vM;
 float h1(float n){ return fract(sin(n*12.9898 + 4.1414)*43758.5453); }
 void main(){
-  float per = .55 + .75*aAzar.x, c = uT/per + aAzar.y, k = floor(c), f = fract(c), s = k*3.17 + aAzar.z*97.;
-  float viva = step(h1(s), uActividad*.8), an = h1(s + 1.3)*6.2831853, ya = .95 + .55*floor(h1(s + 2.9)*3.);
+  float per = .55 + .75*aAzar.x, c = smqT/per + aAzar.y, k = floor(c), f = fract(c), s = k*3.17 + aAzar.z*97.;
+  float viva = step(h1(s), smqActividad*.8), an = h1(s + 1.3)*6.2831853, ya = .95 + .55*floor(h1(s + 2.9)*3.);
   float ti = f*per; vec3 dir = vec3(cos(an), 0., sin(an));
   float r0 = h1(s + 4.7) > .5 ? .625 : .85;
   vec3 v = dir*(.25 + .9*h1(s + 5.1)) + vec3(h1(s + 6.3) - .5, .4 + 1.1*h1(s + 7.7), h1(s + 8.9) - .5)*vec3(.9, 1., .9);
@@ -695,7 +695,7 @@ void main(){
   vec4 m = modelViewMatrix*vec4(p, 1.);
   vI = viva*(1. - f)*(1. - f); vM = f;
   gl_Position = viva > .5 && p.y > 0. ? projectionMatrix*m : vec4(2., 2., 2., 1.);
-  gl_PointSize = clamp(uEscala*.018*(1. - .5*f)/max(-m.z, .1), 1., 14.);
+  gl_PointSize = clamp(smqEscala*.018*(1. - .5*f)/max(-m.z, .1), 1., 14.);
 }`;
 const FRAG_CHISPAS = /* glsl */`
 varying float vI; varying float vM;
@@ -705,20 +705,20 @@ void main(){
   ${GLSL_SALIDA}
 }`;
 const VERT_MOTAS = /* glsl */`
-attribute vec4 aAzar; uniform float uSubeM, uEscala, uGiro; varying float vI;
+attribute vec4 aAzar; uniform float smqSubeM, smqEscala, smqGiro; varying float vI;
 void main(){
-  float f = fract(aAzar.y + uSubeM*(.6 + .8*aAzar.z)), an = aAzar.x*6.2831853 + sin(f*5. + aAzar.w*6.)*.12 + f*.5;
+  float f = fract(aAzar.y + smqSubeM*(.6 + .8*aAzar.z)), an = aAzar.x*6.2831853 + sin(f*5. + aAzar.w*6.)*.12 + f*.5;
   float r = mix(1.05, 1.52, aAzar.w) + .06*sin(f*7. + aAzar.x*20.);
   vec4 m = modelViewMatrix*vec4(cos(an)*r, f*1.9, sin(an)*r, 1.);
   vI = smoothstep(0., .08, f)*pow(1. - f, 1.6)*(.4 + .6*aAzar.z);
   gl_Position = projectionMatrix*m;
-  gl_PointSize = clamp(uEscala*(.006 + .010*aAzar.z)/max(-m.z, .2), 1., 12.);
+  gl_PointSize = clamp(smqEscala*(.006 + .010*aAzar.z)/max(-m.z, .2), 1., 12.);
 }`;
 const FRAG_MOTAS = /* glsl */`
-varying float vI; uniform vec3 uColor;
+varying float vI; uniform vec3 smqColor;
 void main(){
   float d = length(gl_PointCoord - .5)*2.;
-  gl_FragColor = vec4(uColor*exp(-d*d*4.)*smoothstep(1., .7, d)*vI, 1.);
+  gl_FragColor = vec4(smqColor*exp(-d*d*4.)*smoothstep(1., .7, d)*vI, 1.);
   ${GLSL_SALIDA}
 }`;
 
@@ -726,7 +726,7 @@ void main(){
 function materialMetal(u, entorno) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap: entorno || null, envMapIntensity: 0.95 });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uRuido: u.uRuido, uOrigen: u.uOrigen, uLineal: u.uLineal, uDetalle: u.uDetalle });
+    Object.assign(sh.uniforms, { smqRuido: u.smqRuido, smqOrigen: u.smqOrigen, smqLineal: u.smqLineal, smqDetalle: u.smqDetalle });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aAcabado; varying vec3 vAcabado; varying vec3 vObj; varying vec3 vTang;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAcabado = aAcabado; vObj = position; vTang = normalMatrix*vec3(-position.z, 0., position.x);');
@@ -734,11 +734,11 @@ function materialMetal(u, entorno) {
       .replace('#include <common>', /* glsl */`#include <common>
         precision highp sampler3D;
         varying vec3 vAcabado; varying vec3 vObj; varying vec3 vTang;
-        uniform sampler3D uRuido; uniform vec3 uOrigen, uLineal; uniform float uDetalle;`)
+        uniform sampler3D smqRuido; uniform vec3 smqOrigen, smqLineal; uniform float smqDetalle;`)
       .replace('#include <roughnessmap_fragment>', /* glsl */`
         float rObj = length(vObj.xz);
-        vec4 suc = textureLod(uRuido, vObj*vec3(1.7, 2.3, 1.7), 0.)*2. - 1.;                      // manchas suaves
-        float torneado = textureLod(uRuido, vec3(rObj*9., vObj.y*9., .4), 0.).a*2. - 1.;           // surcos de torno
+        vec4 suc = textureLod(smqRuido, vObj*vec3(1.7, 2.3, 1.7), 0.)*2. - 1.;                      // manchas suaves
+        float torneado = textureLod(smqRuido, vec3(rObj*9., vObj.y*9., .4), 0.).a*2. - 1.;           // surcos de torno
         float roughnessFactor = clamp(vAcabado.x*(1. + .22*suc.z + .16*suc.w + .22*torneado), .08, 1.);
         diffuseColor.rgb *= 1. + .10*suc.w + .07*torneado;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcabado.y;')
@@ -753,12 +753,12 @@ function materialMetal(u, entorno) {
       .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
         {
           vec3 P = -vViewPosition, Vv = normalize(vViewPosition);
-          vec3 e0 = (viewMatrix*vec4(uOrigen + vec3(0., .62, 0.), 1.)).xyz - P, ed = (viewMatrix*vec4(0., 1.76, 0., 0.)).xyz;
+          vec3 e0 = (viewMatrix*vec4(smqOrigen + vec3(0., .62, 0.), 1.)).xyz - P, ed = (viewMatrix*vec4(0., 1.76, 0., 0.)).xyz;
           float l2 = dot(ed, ed);
           vec3 ld = e0 + ed*clamp(-dot(e0, ed)/l2, 0., 1.); float dd = length(ld);
           float nl = clamp((dot(normal, ld)/dd + .18)/1.18, 0., 1.);
           vec3 luzL = diffuseColor.rgb*nl*nl*(1. - .55*metalnessFactor)*.55/(dd + .35);
-          if (uDetalle > .5) {
+          if (smqDetalle > .5) {
             vec3 Rr = reflect(-Vv, normal); float re = dot(Rr, ed);
             vec3 ls = e0 + ed*clamp((dot(Rr, e0)*re - dot(e0, ed))/max(l2 - re*re, 1e-3), 0., 1.);
             float ds = length(ls); ls /= ds;
@@ -768,7 +768,7 @@ function materialMetal(u, entorno) {
             F0 += (1. - F0)*pow(1. - clamp(dot(Hh, Vv), 0., 1.), 5.);
             luzL += F0*(al/al2)*al*al/(3.1416*dg*dg)*clamp(dot(normal, ls), 0., 1.)*.16/(ds + .2);
           }
-          totalEmissiveRadiance += min(luzL, vec3(3.))*uLineal;
+          totalEmissiveRadiance += min(luzL, vec3(3.))*smqLineal;
         }`);
   };
   m.customProgramCacheKey = () => 'reactor-metal';
@@ -951,14 +951,14 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
   const group = new THREE.Group(); group.name = 'reactor';
   densidad = porCalidad(calidad, [.5, .65, .75]);
   const u = {     // uniformes compartidos por varios materiales
-    uRuido: { value: crearRuido3D(porCalidad(calidad, [48, 64, 64])) },
-    uT: { value: 0 }, uGiro: { value: 0 }, uSube: { value: 0 }, uTurb: { value: 0 }, uRadio: { value: 0.4 },
-    uDesvio: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] }, uCintura: { value: new THREE.Vector3() },
-    uFijado: { value: new THREE.Vector3() }, uVida: { value: 1 }, uBrillo: { value: 1 }, uTemp: { value: 0.5 },
-    uColorAnillo: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
-    uAnillo: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
-    uOrigen: { value: new THREE.Vector3() }, uLineal: { value: new THREE.Color() }, uDetalle: { value: 1 },
-    uActividad: { value: 0 }, uEscala: { value: 900 },
+    smqRuido: { value: crearRuido3D(porCalidad(calidad, [48, 64, 64])) },
+    smqT: { value: 0 }, smqGiro: { value: 0 }, smqSube: { value: 0 }, smqTurb: { value: 0 }, smqRadio: { value: 0.4 },
+    smqDesvio: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] }, smqCintura: { value: new THREE.Vector3() },
+    smqFijado: { value: new THREE.Vector3() }, smqVida: { value: 1 }, smqBrillo: { value: 1 }, smqTemp: { value: 0.5 },
+    smqColorAnillo: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
+    smqAnillo: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] },
+    smqOrigen: { value: new THREE.Vector3() }, smqLineal: { value: new THREE.Color() }, smqDetalle: { value: 1 },
+    smqActividad: { value: 0 }, smqEscala: { value: 900 },
   };
   const aditivo = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false };
   const malla = (geo, mat, orden = 0, padre = group) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = orden; padre.add(m); return m; };
@@ -968,33 +968,33 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
   const metal = materialMetal(u, entorno);
   malla(fijo.metal, metal);
   const canales = Array.from({ length: 7 }, () => new THREE.Color(0));
-  malla(fijo.neon, new THREE.ShaderMaterial({ vertexShader: VERT_NEON, fragmentShader: FRAG_NEON, uniforms: { uCanal: { value: canales }, uT: u.uT }, side: THREE.DoubleSide, toneMapped: false }));
+  malla(fijo.neon, new THREE.ShaderMaterial({ vertexShader: VERT_NEON, fragmentShader: FRAG_NEON, uniforms: { smqCanal: { value: canales }, smqT: u.smqT }, side: THREE.DoubleSide, toneMapped: false }));
 
   /* ---- pozo ---- */
   const niveles = [1, 1, 1, 1, 1, 1];
   const c0 = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color(), cTira = new THREE.Color();
-  const uPozo = {
-    uRuido: u.uRuido, uT: u.uT, uSube: u.uSube, uGiro: u.uGiro, uR: { value: radioPozo }, uH: { value: profundidadPozo },
-    uPlasmaI: { value: 1 }, uFlujo: { value: 0 }, uNivel: { value: niveles }, uTira: { value: cTira }, uC0: { value: c0 }, uC1: { value: c1 }, uC2: { value: c2 },
+  const smqPozo = {
+    smqRuido: u.smqRuido, smqT: u.smqT, smqSube: u.smqSube, smqGiro: u.smqGiro, smqR: { value: radioPozo }, smqH: { value: profundidadPozo },
+    smqPlasmaI: { value: 1 }, smqFlujo: { value: 0 }, smqNivel: { value: niveles }, smqTira: { value: cTira }, smqC0: { value: c0 }, smqC1: { value: c1 }, smqC2: { value: c2 },
   };
   const gPozo = new THREE.RingGeometry(0.9, radioPozo + 0.004, 96, 1); gPozo.rotateX(-Math.PI / 2); gPozo.translate(0, 0.003, 0);
-  malla(gPozo, new THREE.ShaderMaterial({ vertexShader: VERT_OBJETO, fragmentShader: FRAG_POZO, uniforms: uPozo, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  malla(gPozo, new THREE.ShaderMaterial({ vertexShader: VERT_OBJETO, fragmentShader: FRAG_POZO, uniforms: smqPozo, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 
   /* ---- plasma y vidrio ---- */
-  const uPlasma = {
-    uRuido: u.uRuido, uGiro: u.uGiro, uSube: u.uSube, uTurb: u.uTurb, uRadio: u.uRadio, uDesvio: u.uDesvio, uCintura: u.uCintura, uFijado: u.uFijado,
-    uVida: u.uVida, uBrillo: u.uBrillo, uTemp: u.uTemp,
-    uPasos: { value: 48 }, uFino: { value: 1 }, uCuadro: { value: 0 }, uNucleo: { value: 0.06 }, uTecho: { value: 2.6 }, uTope: { value: 3 },
+  const smqPlasma = {
+    smqRuido: u.smqRuido, smqGiro: u.smqGiro, smqSube: u.smqSube, smqTurb: u.smqTurb, smqRadio: u.smqRadio, smqDesvio: u.smqDesvio, smqCintura: u.smqCintura, smqFijado: u.smqFijado,
+    smqVida: u.smqVida, smqBrillo: u.smqBrillo, smqTemp: u.smqTemp,
+    smqPasos: { value: 48 }, smqFino: { value: 1 }, smqCuadro: { value: 0 }, smqNucleo: { value: 0.06 }, smqTecho: { value: 2.6 }, smqTope: { value: 3 },
   };
   const plasma = malla(new THREE.CylinderGeometry(R_INTERIOR, R_INTERIOR, Y_ALTA - Y_BAJA, 64, 1, true).translate(0, 1.5, 0), new THREE.ShaderMaterial({
-    vertexShader: VERT_PLASMA, fragmentShader: FRAG_PLASMA, uniforms: uPlasma, transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: VERT_PLASMA, fragmentShader: FRAG_PLASMA, uniforms: smqPlasma, transparent: true, depthWrite: false, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   }), 2);
-  const cBorde = new THREE.Color(PALETA.lavanda), cPlasma = new THREE.Color(), uQuema = { value: 0 };
+  const cBorde = new THREE.Color(PALETA.lavanda), cPlasma = new THREE.Color(), smqQuema = { value: 0 };
   const vasija = malla(new THREE.CylinderGeometry(R_VASIJA, R_VASIJA, Y_ALTA - Y_BAJA + 0.04, 72, 1, true).translate(0, 1.5, 0), new THREE.ShaderMaterial({
     vertexShader: VERT_OBJETO, fragmentShader: FRAG_VIDRIO, ...aditivo,
-    uniforms: { uRuido: u.uRuido, uGiro: u.uGiro, uSube: u.uSube, uTurb: u.uTurb, uRadio: u.uRadio, uDesvio: u.uDesvio, uCintura: u.uCintura, uFijado: u.uFijado,
-      uVida: u.uVida, uBrillo: u.uBrillo, uQuema, uBorde: { value: cBorde }, uPlasmaC: { value: cPlasma }, uColorAnillo: u.uColorAnillo },
+    uniforms: { smqRuido: u.smqRuido, smqGiro: u.smqGiro, smqSube: u.smqSube, smqTurb: u.smqTurb, smqRadio: u.smqRadio, smqDesvio: u.smqDesvio, smqCintura: u.smqCintura, smqFijado: u.smqFijado,
+      smqVida: u.smqVida, smqBrillo: u.smqBrillo, smqQuema, smqBorde: { value: cBorde }, smqPlasmaC: { value: cPlasma }, smqColorAnillo: u.smqColorAnillo },
   }), 3);
   vasija.name = 'vasija';
 
@@ -1004,10 +1004,10 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
   const anillos = Y_ANILLO.map((y, i) => {
     const g = new THREE.Group(); g.name = `anillo-${i + 1}`; g.position.y = y; group.add(g);
     malla(piezaAnillo.metal, metal, 0, g);
-    const uA = { uColor: { value: u.uColorAnillo.value[i] }, uEncendido: { value: 1 }, uDes: { value: 0 }, uDestello: { value: 0 }, uCorre: { value: i * 0.33 } };
-    malla(piezaAnillo.neon, new THREE.ShaderMaterial({ vertexShader: VERT_ANILLO, fragmentShader: FRAG_ANILLO, uniforms: uA, side: THREE.DoubleSide, toneMapped: false }), 0, g);
+    const smqA = { smqColor: { value: u.smqColorAnillo.value[i] }, smqEncendido: { value: 1 }, smqDes: { value: 0 }, smqDestello: { value: 0 }, smqCorre: { value: i * 0.33 } };
+    malla(piezaAnillo.neon, new THREE.ShaderMaterial({ vertexShader: VERT_ANILLO, fragmentShader: FRAG_ANILLO, uniforms: smqA, side: THREE.DoubleSide, toneMapped: false }), 0, g);
     const golpe = malla(gGolpe, mGolpe, 0, g); golpe.name = g.name; golpe.userData.anillo = i;
-    g.userData = { u: uA, des: 0, vel: 0, prec: i * 2.1, fijadoAntes: 0, destello: 0, golpe };
+    g.userData = { u: smqA, des: 0, vel: 0, prec: i * 2.1, fijadoAntes: 0, destello: 0, golpe };
     return g;
   });
 
@@ -1022,13 +1022,13 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
     gArcos.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 1.6);
   }
   const cArco = new THREE.Color();
-  const arcos = malla(gArcos, new THREE.ShaderMaterial({ vertexShader: VERT_ARCO, fragmentShader: FRAG_ARCO, uniforms: { uAnillo: u.uAnillo, uT: u.uT, uActividad: u.uActividad, uColor: { value: cArco } }, side: THREE.DoubleSide, ...aditivo }), 2);
+  const arcos = malla(gArcos, new THREE.ShaderMaterial({ vertexShader: VERT_ARCO, fragmentShader: FRAG_ARCO, uniforms: { smqAnillo: u.smqAnillo, smqT: u.smqT, smqActividad: u.smqActividad, smqColor: { value: cArco } }, side: THREE.DoubleSide, ...aditivo }), 2);
 
   const gLaser = new THREE.BufferGeometry();
   gLaser.setAttribute('position', new THREE.Float32BufferAttribute([R_LASER, 0.415, 0, R_LASER, 0.415, 0, R_LASER, 2.585, 0, R_LASER, 2.585, 0], 3));
   gLaser.setAttribute('aLado', new THREE.Float32BufferAttribute([-1, 0, 1, 0, -1, 1, 1, 1], 2)); gLaser.setIndex([0, 1, 3, 0, 3, 2]);
-  const uLaser = { uColorAnillo: u.uColorAnillo, uT: u.uT, uEncendido: { value: 1 }, uAlineado: { value: new THREE.Vector3(1, 1, 1) } };
-  const laser = malla(gLaser, new THREE.ShaderMaterial({ vertexShader: VERT_LASER, fragmentShader: FRAG_LASER, uniforms: uLaser, side: THREE.DoubleSide, ...aditivo }), 3);
+  const smqLaser = { smqColorAnillo: u.smqColorAnillo, smqT: u.smqT, smqEncendido: { value: 1 }, smqAlineado: { value: new THREE.Vector3(1, 1, 1) } };
+  const laser = malla(gLaser, new THREE.ShaderMaterial({ vertexShader: VERT_LASER, fragmentShader: FRAG_LASER, uniforms: smqLaser, side: THREE.DoubleSide, ...aditivo }), 3);
 
   const gOnda = new THREE.BufferGeometry();
   {
@@ -1037,7 +1037,7 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
     gOnda.setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3)); gOnda.setAttribute('aOnda', new THREE.Float32BufferAttribute(d, 3)); gOnda.setIndex(idx);
     gOnda.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 2.4);
   }
-  const onda = malla(gOnda, new THREE.ShaderMaterial({ vertexShader: VERT_ONDA, fragmentShader: FRAG_ONDA, uniforms: { uAnillo: u.uAnillo, uFijado: u.uFijado }, side: THREE.DoubleSide, ...aditivo }), 3);
+  const onda = malla(gOnda, new THREE.ShaderMaterial({ vertexShader: VERT_ONDA, fragmentShader: FRAG_ONDA, uniforms: { smqAnillo: u.smqAnillo, smqFijado: u.smqFijado }, side: THREE.DoubleSide, ...aditivo }), 3);
 
   const puntos = (n, vertexShader, fragmentShader, uniforms, esfera) => {
     const g = new THREE.BufferGeometry(), z = new Float32Array(n * 4);
@@ -1047,13 +1047,13 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
     p.renderOrder = 5; p.userData.rendimiento = { particulas: true }; group.add(p);
     return p;
   };
-  const chispas = puntos(porCalidad(calidad, [24, 48, 72]), VERT_CHISPAS, FRAG_CHISPAS, { uT: u.uT, uActividad: u.uActividad, uEscala: u.uEscala }, new THREE.Sphere(new THREE.Vector3(0, 1.3, 0), 2.2));
-  const cMotas = new THREE.Color(), uSubeM = { value: 0 };
-  puntos(porCalidad(calidad, [30, 70, 120]), VERT_MOTAS, FRAG_MOTAS, { uSubeM, uGiro: u.uGiro, uEscala: u.uEscala, uColor: { value: cMotas } }, new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.9));
+  const chispas = puntos(porCalidad(calidad, [24, 48, 72]), VERT_CHISPAS, FRAG_CHISPAS, { smqT: u.smqT, smqActividad: u.smqActividad, smqEscala: u.smqEscala }, new THREE.Sphere(new THREE.Vector3(0, 1.3, 0), 2.2));
+  const cMotas = new THREE.Color(), smqSubeM = { value: 0 };
+  puntos(porCalidad(calidad, [30, 70, 120]), VERT_MOTAS, FRAG_MOTAS, { smqSubeM, smqGiro: u.smqGiro, smqEscala: u.smqEscala, smqColor: { value: cMotas } }, new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.9));
 
   /* ---- escala de los puntos según el alto del lienzo ---- */
   const tam = new THREE.Vector2();
-  vasija.onBeforeRender = (r, _s, cam) => { r.getDrawingBufferSize(tam); u.uEscala.value = tam.y * 0.5 * (cam.projectionMatrix?.elements[5] || 1.4); };
+  vasija.onBeforeRender = (r, _s, cam) => { r.getDrawingBufferSize(tam); u.smqEscala.value = tam.y * 0.5 * (cam.projectionMatrix?.elements[5] || 1.4); };
 
   /* ---------- Estado suavizado y salida ---------- */
   const s = { dens: 0, temp: 0.4, cont: 1, inest: 0, scram: 0, alerta: 0, flujo: 0.5, listo: false };
@@ -1073,11 +1073,11 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
     const vida = 1 - s.scram, suelto = 1 - s.cont, fuerza = escalon(0.02, 0.9, vida);
 
     /* ---- fases acumuladas (periódicas: los shaders usan múltiplos de 0,1) ---- */
-    u.uT.value = t % 3600;
-    u.uGiro.value = (u.uGiro.value + dt * (0.42 + 0.35 * s.temp + 1.5 * suelto + 0.9 * s.inest) * (0.3 + 0.7 * vida)) % (TAU * 10);
-    u.uSube.value = (u.uSube.value + dt * (0.045 + 0.07 * s.dens + 0.13 * suelto + 0.05 * s.inest)) % 10;
-    uSubeM.value = (uSubeM.value + dt * (0.035 + 0.03 * s.dens * vida)) % 1000;
-    uPozo.uFlujo.value = (uPozo.uFlujo.value + dt * (0.2 + 1.2 * s.flujo)) % (TAU * 10);
+    u.smqT.value = t % 3600;
+    u.smqGiro.value = (u.smqGiro.value + dt * (0.42 + 0.35 * s.temp + 1.5 * suelto + 0.9 * s.inest) * (0.3 + 0.7 * vida)) % (TAU * 10);
+    u.smqSube.value = (u.smqSube.value + dt * (0.045 + 0.07 * s.dens + 0.13 * suelto + 0.05 * s.inest)) % 10;
+    smqSubeM.value = (smqSubeM.value + dt * (0.035 + 0.03 * s.dens * vida)) % 1000;
+    smqPozo.smqFlujo.value = (smqPozo.smqFlujo.value + dt * (0.2 + 1.2 * s.flujo)) % (TAU * 10);
 
     /* ---- anillos ---- */
     let hayDestello = false;
@@ -1097,36 +1097,36 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
       g.quaternion.multiplyQuaternions(qIncl.setFromUnitVectors(ejeY, normal), qGiro.setFromAxisAngle(ejeY, -fase));
       const lat = 0.014 * d.des;
       g.position.set(Math.cos(pr * 2 + i) * lat, Y_ANILLO[i] + Math.sin(t * 2.1 + i * 1.7) * 0.012 * Math.max(0, d.des) - 0.02 * escalon(0.6, 1, s.scram), Math.sin(pr * 2 + i) * lat);
-      g.updateMatrix(); u.uAnillo.value[i].copy(g.matrix);
+      g.updateMatrix(); u.smqAnillo.value[i].copy(g.matrix);
       // color: cian alineado → ámbar → rosa crítico; con la parada se apagan de arriba abajo
       const grav = Math.max(des, d.des), on = escalon(0.10 + (2 - i) * 0.17, 0.34 + (2 - i) * 0.17, 1 - s.scram * 1.0);
-      const col = u.uColorAnillo.value[i].copy(CIAN).lerp(AMBAR, escalon(0.02, 0.22, grav)).lerp(CRITICO, escalon(0.38, 0.8, grav));
+      const col = u.smqColorAnillo.value[i].copy(CIAN).lerp(AMBAR, escalon(0.02, 0.22, grav)).lerp(CRITICO, escalon(0.38, 0.8, grav));
       const latido = 1 + 0.22 * grav * Math.sin(t * (4 + 3 * grav) + i);
       col.multiplyScalar((0.95 + 0.35 * grav) * latido * (0.02 + 0.98 * on));
-      d.u.uEncendido.value = 0.02 + 0.98 * on; d.u.uDes.value = clamp01(grav); d.u.uDestello.value = d.destello * d.destello;
-      d.u.uCorre.value = (d.u.uCorre.value + dt * (1.1 + 1.6 * s.dens) * vida * (1 + grav)) % 1000;
-      uLaser.uAlineado.value.setComponent(i, 1 - escalon(0.01, 0.1, grav));
-      u.uFijado.value.setComponent(i, d.destello);
+      d.u.smqEncendido.value = 0.02 + 0.98 * on; d.u.smqDes.value = clamp01(grav); d.u.smqDestello.value = d.destello * d.destello;
+      d.u.smqCorre.value = (d.u.smqCorre.value + dt * (1.1 + 1.6 * s.dens) * vida * (1 + grav)) % 1000;
+      smqLaser.smqAlineado.value.setComponent(i, 1 - escalon(0.01, 0.1, grav));
+      u.smqFijado.value.setComponent(i, d.destello);
       // el plasma se escora hacia la muesca del anillo suelto, y el anillo alineado lo ciñe
-      u.uDesvio.value[i].set(Math.cos(fase), Math.sin(fase)).multiplyScalar(0.17 * Math.max(0, d.des));
-      u.uCintura.value.setComponent(i, (0.30 * (1 - escalon(0, 0.5, grav)) * (0.35 + 0.65 * s.cont)) + 0.12 * d.destello);
+      u.smqDesvio.value[i].set(Math.cos(fase), Math.sin(fase)).multiplyScalar(0.17 * Math.max(0, d.des));
+      u.smqCintura.value.setComponent(i, (0.30 * (1 - escalon(0, 0.5, grav)) * (0.35 + 0.65 * s.cont)) + 0.12 * d.destello);
     }
     onda.visible = hayDestello;
 
     /* ---- plasma ---- */
     const turb = clamp01(suelto * 0.95 + s.inest * 0.45), ignicion = escalon(0, 0.42, vida);
     const chispeo = 1 + (0.025 + 0.16 * s.inest + 0.35 * s.scram) * (Math.sin(t * 13.7) * 0.5 + Math.sin(t * 23.3 + 1.7) * 0.3 + Math.sin(t * 41.1) * 0.2);
-    u.uTurb.value = turb; u.uVida.value = vida;
-    u.uRadio.value = lerp(0.355, 0.50, escalon(0, 0.85, suelto)) * lerp(0.34, 1, escalon(0.15, 0.95, vida)) * (0.86 + 0.24 * s.dens);
-    u.uTemp.value = s.temp * lerp(0.35, 1, vida);
+    u.smqTurb.value = turb; u.smqVida.value = vida;
+    u.smqRadio.value = lerp(0.355, 0.50, escalon(0, 0.85, suelto)) * lerp(0.34, 1, escalon(0.15, 0.95, vida)) * (0.86 + 0.24 * s.dens);
+    u.smqTemp.value = s.temp * lerp(0.35, 1, vida);
     const brillo = (0.34 + 0.98 * s.dens) * lerp(0.0, 1, escalon(0, 0.5, vida)) * chispeo;      // la luz que recibe lo de alrededor
-    u.uBrillo.value = brillo * lerp(0.60, 0.40, escalon(0.55, 1, s.dens)) * lerp(1, 0.62, turb);                       // el plasma en sí, sin quemar la imagen
-    uPlasma.uNucleo.value = 0.054 * (0.7 + 0.5 * s.dens) * lerp(0.35, 1, vida) * (1 + 0.35 * suelto);
-    uPlasma.uTecho.value = lerp(0.45, 2.75, ignicion); uPlasma.uTope.value = lerp(2.6, 1.05, turb);
-    cuadro = (cuadro + 1) % 8; uPlasma.uCuadro.value = cuadro * 0.61803398875 % 1;
+    u.smqBrillo.value = brillo * lerp(0.60, 0.40, escalon(0.55, 1, s.dens)) * lerp(1, 0.62, turb);                       // el plasma en sí, sin quemar la imagen
+    smqPlasma.smqNucleo.value = 0.054 * (0.7 + 0.5 * s.dens) * lerp(0.35, 1, vida) * (1 + 0.35 * suelto);
+    smqPlasma.smqTecho.value = lerp(0.45, 2.75, ignicion); smqPlasma.smqTope.value = lerp(2.6, 1.05, turb);
+    cuadro = (cuadro + 1) % 8; smqPlasma.smqCuadro.value = cuadro * 0.61803398875 % 1;
     plasma.visible = vida > 0.004;
-    uQuema.value = escalon(0.32, 0.95, suelto + s.inest * 0.25) * escalon(0.2, 0.8, vida) * (0.5 + 0.6 * s.dens);
-    rampa(0.02 + 0.34 * u.uTemp.value, c0); rampa(0.22 + 0.27 * u.uTemp.value, c1); rampa(0.44 + 0.30 * u.uTemp.value, c2);
+    smqQuema.value = escalon(0.32, 0.95, suelto + s.inest * 0.25) * escalon(0.2, 0.8, vida) * (0.5 + 0.6 * s.dens);
+    rampa(0.02 + 0.34 * u.smqTemp.value, c0); rampa(0.22 + 0.27 * u.smqTemp.value, c1); rampa(0.44 + 0.30 * u.smqTemp.value, c2);
     cPlasma.copy(c0).lerp(c1, 0.45);
 
     /* ---- aviso: violeta en calma, ámbar y rosa latiendo con la alerta ---- */
@@ -1150,25 +1150,25 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
       const ola = 1 + 0.4 * s.alerta * Math.sin(t * 3.2 + i * 0.9);
       niveles[i] = on * ola + (i % 2 ? 0.05 + 0.09 * pulsoE : 0.02) * emergencia;
     }
-    uPozo.uPlasmaI.value = brillo * (0.75 + 0.25 * chispeo) + 0.02;
+    smqPozo.smqPlasmaI.value = brillo * (0.75 + 0.25 * chispeo) + 0.02;
 
     /* ---- arcos y chispas ---- */
     const act = escalon(0.28, 1, s.inest) * escalon(0.15, 0.6, vida);
-    u.uActividad.value = act; arcos.visible = chispas.visible = act > 0.002;
+    u.smqActividad.value = act; arcos.visible = chispas.visible = act > 0.002;
     cArco.copy(c1).lerp(LAVANDA, 0.35);
-    uLaser.uEncendido.value = fuerza; laser.visible = fuerza > 0.01;
+    smqLaser.smqEncendido.value = fuerza; laser.visible = fuerza > 0.01;
     cMotas.copy(c0).lerp(LAVANDA, 0.5).multiplyScalar(0.10 + 0.55 * fuerza * (0.4 + 0.6 * s.dens));
 
     /* ---- luz de la columna: metales y PointLight del anfitrión ---- */
-    group.updateWorldMatrix(true, false); u.uOrigen.value.setFromMatrixPosition(group.matrixWorld);
-    u.uLineal.value.copy(cPlasma).lerp(c2, 0.25).multiplyScalar(brillo * lerp(2.3, 1.3, turb));
+    group.updateWorldMatrix(true, false); u.smqOrigen.value.setFromMatrixPosition(group.matrixWorld);
+    u.smqLineal.value.copy(cPlasma).lerp(c2, 0.25).multiplyScalar(brillo * lerp(2.3, 1.3, turb));
     luz.color.copy(cPlasma).lerp(c2, 0.22).lerp(cAviso, mezcla * 0.22 * lat).lerp(VIOLETA, emergencia * 0.8);
     luz.intensidad = (3.5 + 15 * s.dens) * lerp(1, 0.68, turb) * escalon(0, 0.6, vida) * chispeo + emergencia * (0.9 + 0.5 * pulsoE);
   }
 
   function setCalidad(c) {
-    uPlasma.uPasos.value = porCalidad(c, [14, 28, 48]); uPlasma.uFino.value = nivelCalidad(c) > 0 ? 1 : 0;
-    u.uDetalle.value = nivelCalidad(c) > 0 ? 1 : 0;
+    smqPlasma.smqPasos.value = porCalidad(c, [14, 28, 48]); smqPlasma.smqFino.value = nivelCalidad(c) > 0 ? 1 : 0;
+    u.smqDetalle.value = nivelCalidad(c) > 0 ? 1 : 0;
   }
   setCalidad(calidad);
   update(0, 0, {}); s.listo = false;
