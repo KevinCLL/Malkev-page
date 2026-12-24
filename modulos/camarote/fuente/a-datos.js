@@ -11,8 +11,6 @@
 // (la misma orientación que sala-cine). No es personalizable: es el sitio donde duerme el capitán.
 // Ver README.md para la API completa.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const VERSION = '1.0.0';
 export const SALA = { id: 'camarote', nombre: 'Camarote del capitán', sub: 'Donde duerme el capitán', color: 0xe0a8ff };
@@ -225,8 +223,8 @@ function pintarSabana(c, base = '#e9e2f7') {
 }
 function pintarCorcho(c) {
   const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(5);
-  g.fillStyle = '#a7774c'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 9000; i++) { const v = R(); g.fillStyle = v < 0.5 ? `rgba(70,40,20,${0.15 + R() * 0.35})` : `rgba(230,190,140,${0.1 + R() * 0.3})`; const s = 1 + R() * 3; g.fillRect(R() * w, R() * h, s, s * (0.6 + R())); }
+  g.fillStyle = '#ad7f52'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 17000; i++) { const v = R(); g.fillStyle = v < 0.5 ? `rgba(84,50,26,${0.06 + R() * 0.2})` : `rgba(236,200,150,${0.06 + R() * 0.18})`; const s = 0.8 + R() * R() * 2.6; g.fillRect(R() * w, R() * h, s, s * (0.6 + R() * 0.8)); }
 }
 function pintarAlfombra(c) {
   const g = c.getContext('2d'), w = c.width, h = c.height, cx = w / 2, cy = h / 2, R = rng(9);
@@ -250,39 +248,12 @@ function pintarAlfombra(c) {
   g.strokeStyle = 'rgba(20,8,30,.12)'; g.lineWidth = 1.2; for (let r = 3; r < w * 0.5; r += 4) { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); }
   for (let i = 0; i < 42000; i++) { const x = R() * w, y = R() * h; g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.13)' : 'rgba(255,245,230,.08)'; g.fillRect(x, y, 1.6, 1.6); }
 }
-function pintarPanelPared(c, e) {
-  // panel de pared al estilo de la nave (para la demo, sin la nave alrededor)
-  const g = c.getContext('2d'), w = c.width, h = c.height;
-  g.fillStyle = '#2a2244'; g.fillRect(0, 0, w, h);
-  const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, 'rgba(255,255,255,.05)'); grd.addColorStop(1, 'rgba(0,0,0,.25)');
-  g.fillStyle = grd; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#151027'; g.lineWidth = 4;
-  [[6, 6, w - 12, 150], [6, 166, w - 12, 210], [6, 386, w - 12, 120]].forEach((r) => g.strokeRect(...r));
-  g.fillStyle = '#3a3060'; g.fillRect(16, 180, w - 32, 6);
-  g.fillStyle = '#1b1530'; g.fillRect(0, 380, w, 4);
-  if (e) { const ge = e.getContext('2d'); ge.fillStyle = '#000'; ge.fillRect(0, 0, w, h); ge.fillStyle = '#6b4fd8'; ge.fillRect(0, 376, w, 3); }
-}
-function pintarSuelo(c) {
-  const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(4);
-  g.fillStyle = '#1d1730'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#0d0a18'; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4); g.beginPath(); g.moveTo(w / 2, 2); g.lineTo(w / 2, h); g.stroke();
-  for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.025})`; g.fillRect(R() * w, R() * h, 2, 2); }
-  g.fillStyle = 'rgba(255,255,255,.025)'; g.fillRect(0, h / 2, w, h / 2);
-}
 // Sombra de contacto (mancha suave) para apoyar los muebles en el suelo sin mapas de sombras.
 function pintarSombra(c) {
   const g = c.getContext('2d'), w = c.width, h = c.height;
   const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
   gr.addColorStop(0, 'rgba(0,0,0,.85)'); gr.addColorStop(0.55, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
-}
-function pintarHumo(c) {
-  const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(13);
-  for (let i = 0; i < 14; i++) {
-    const x = w / 2 + (R() - 0.5) * w * 0.35, y = h / 2 + (R() - 0.5) * h * 0.35, r = w * (0.18 + R() * 0.2);
-    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  }
 }
 // Hoja de monstera con sus agujeros y cortes (alfa) para la planta.
 function pintarMonstera(c) {

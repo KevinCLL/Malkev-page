@@ -70,11 +70,11 @@ class Interfaz {
     if (this.avisoFuera) return this.avisoFuera(texto, { icono, ms });
     this.avisoN.textContent = (icono ? icono + '  ' : '') + texto; this.avisoN.classList.add('cmr-on'); clearTimeout(this.tAviso); this.tAviso = setTimeout(() => this.avisoN.classList.remove('cmr-on'), ms);
   }
-  // pista fija arriba; si lleva acción es un botón (en táctil no hay tecla E)
+  // pista fija arriba; `accion` es una función (un botón) o una lista de [texto, función]: en táctil no hay tecla E
   pista(texto, accion = null, boton = 'Volver') {
     if (!texto) { this.pistaN.classList.remove('cmr-on'); this.pistaN.inert = true; return; }
     this.pistaN.inert = false; this.pistaN.innerHTML = ''; const s = document.createElement('span'); s.textContent = texto; this.pistaN.append(s);
-    if (accion) { const b = document.createElement('button'); b.type = 'button'; b.textContent = boton; b.addEventListener('click', (e) => { e.stopPropagation(); accion(); }); this.pistaN.append(b); }
+    for (const [t, f] of Array.isArray(accion) ? accion : accion ? [[boton, accion]] : []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); this.pistaN.append(b); }
     this.pistaN.classList.add('cmr-on');
   }
   verFicha(html, acciones = []) {

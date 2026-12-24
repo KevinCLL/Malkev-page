@@ -417,7 +417,8 @@ const CSS = `
 .cmr-aviso.cmr-on{opacity:1;transform:translate(-50%,0)}
 .cmr-pista{position:absolute;left:50%;top:max(16px,3vh);transform:translateX(-50%);z-index:50;background:rgba(16,10,32,.82);border:1px solid rgba(190,160,255,.3);border-radius:999px;padding:8px 16px;font-size:14px;color:#e6dcff;opacity:0;transition:opacity .3s;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
 .cmr-pista.cmr-on{opacity:1}
-.cmr-pista button{pointer-events:auto;cursor:pointer;margin:-4px -10px -4px 12px;padding:6px 14px;min-height:32px;border-radius:999px;border:1px solid rgba(190,160,255,.55);background:rgba(155,123,255,.28);color:#fff;font:600 13px "Exo 2",sans-serif}
+.cmr-pista button:last-child{margin-right:-10px}
+.cmr-pista button{pointer-events:auto;cursor:pointer;margin:-4px 0 -4px 12px;padding:6px 14px;min-height:32px;border-radius:999px;border:1px solid rgba(190,160,255,.55);background:rgba(155,123,255,.28);color:#fff;font:600 13px "Exo 2",sans-serif}
 .cmr-pista button:hover,.cmr-pista button:focus-visible{background:rgba(155,123,255,.5);outline:none}
 .cmr-ui [inert]{pointer-events:none}
 .cmr-pildora{position:absolute;left:max(16px,2vw);bottom:calc(150px + env(safe-area-inset-bottom));z-index:46;background:rgba(16,10,32,.85);border:1px solid rgba(224,168,255,.45);color:#f3e6ff;border-radius:999px;padding:6px 12px;font:600 13px "Exo 2",sans-serif;opacity:0;transition:opacity .5s}

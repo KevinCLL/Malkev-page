@@ -90,10 +90,15 @@ function pintarRuta(c) {
   const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(31);
   let gr = g.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, w * 0.7); gr.addColorStop(0, '#16123a'); gr.addColorStop(1, '#07061a');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(155,123,255,.13)'; g.lineWidth = 1;
+  // nubes de gas muy tenues para que el fondo no sea plano
+  for (const [x, y, r, col] of [[0.24, 0.72, 0.34, '#5b2f9a'], [0.72, 0.3, 0.3, '#244a8a'], [0.62, 0.86, 0.26, '#8a2f6a']]) { gr = g.createRadialGradient(w * x, h * y, 0, w * x, h * y, w * r); gr.addColorStop(0, rgba(col, 0.32)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  g.strokeStyle = 'rgba(155,123,255,.16)'; g.lineWidth = 1;
   for (let x = 0; x <= w; x += w / 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
   for (let y = 0; y <= h; y += h / 8) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  estrellas(g, w, h, 380, R, h, 0.75);
+  // círculos de alcance desde el punto de salida y cotas en el margen
+  g.strokeStyle = 'rgba(155,123,255,.2)'; for (let k = 1; k <= 6; k++) { g.beginPath(); g.arc(w * 0.1, h * 0.665, k * w * 0.145, -1.35, 0.55); g.stroke(); }
+  g.fillStyle = 'rgba(205,190,255,.5)'; g.font = `400 ${Math.round(h * 0.018)}px ${FONT_M}`; g.textAlign = 'center'; for (let i = 1; i < 12; i++) g.fillText(String(i * 30).padStart(3, '0') + '°', (w / 12) * i, h - h * 0.014); g.textAlign = 'left'; for (let i = 1; i < 8; i++) if (i > 2) g.fillText((i < 4 ? '+' : '−') + String(Math.abs(4 - i) * 15).padStart(2, '0'), w * 0.008, (h / 8) * i - 5);
+  estrellas(g, w, h, 520, R, h, 0.85);
   // constelaciones tenues
   g.strokeStyle = 'rgba(200,180,255,.18)';
   for (let k = 0; k < 4; k++) { g.beginPath(); let x = R() * w, y = R() * h; g.moveTo(x, y); for (let i = 0; i < 4; i++) { x += (R() - 0.5) * 120; y += (R() - 0.5) * 80; g.lineTo(x, y); g.fillStyle = 'rgba(230,220,255,.7)'; g.fillRect(x - 1.5, y - 1.5, 3, 3); } g.stroke(); }
@@ -105,8 +110,10 @@ function pintarRuta(c) {
     const gp = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r); gp.addColorStop(0, '#fff'); gp.addColorStop(0.35, col); gp.addColorStop(1, mixHex(col, '#000000', 0.6));
     if (i === pts.length - 1) { g.strokeStyle = 'rgba(255,190,120,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, r * 2, r * 0.6, -0.3, 0, TAU); g.stroke(); g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
     else { g.fillStyle = gp; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-    g.fillStyle = '#efe8ff'; g.font = `600 ${Math.round(h * 0.034)}px ${FONT_B}`; g.textAlign = 'center';
-    g.fillText(nombre, x, y + (i % 2 ? -r - 12 : r + 26));
+    if (i < pts.length - 1) { g.strokeStyle = rgba(col, 0.4); g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, r * 2.3, r * 0.8, -0.35, 0, TAU); g.stroke(); }
+    // el nombre lleva un halo del color del fondo: la línea de ruta no lo cruza
+    const ty = y + ([1, -1, 1, -1, 1, 1, 1][i] < 0 ? -r - 14 : r + 32), tx = x + [0, 0, 46, 0, -34, 44, 0][i]; g.font = `600 ${Math.round(h * 0.036)}px ${FONT_B}`; g.textAlign = 'center'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(14,11,40,.92)'; g.lineWidth = 9; g.strokeText(nombre, tx, ty); g.fillStyle = '#f3ecff'; g.fillText(nombre, tx, ty);
   });
   g.textAlign = 'left'; g.fillStyle = '#e0a8ff'; g.font = `700 ${Math.round(h * 0.05)}px ${FONT_D}`; g.fillText('CARTA DE NAVEGACIÓN', w * 0.05, h * 0.12);
   g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('Ruta de La Malkevnia · 7 destinos', w * 0.05, h * 0.18);
@@ -126,14 +133,16 @@ function pintarPlano(c, layout) {
   for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
   for (let y = 0; y < h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   const m = w * 0.06, s = Math.min((w - m * 2) / SW, (h - m * 2.6) / SD), ox = (w - SW * s) / 2, oy = m * 1.7;
-  g.strokeStyle = 'rgba(235,245,255,.9)'; g.lineWidth = 2.5;
-  // casco con proa redondeada
-  g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + SW * s * 0.9, oy); g.quadraticCurveTo(ox + SW * s * 1.04, oy + SD * s * 0.5, ox + SW * s * 0.9, oy + SD * s); g.lineTo(ox, oy + SD * s); g.closePath(); g.stroke();
+  g.strokeStyle = 'rgba(235,245,255,.9)'; g.lineWidth = 2.5; g.lineJoin = 'round';
+  // casco con la proa redondeada; la sala más a proa sigue la misma curva
+  const proa = L.rooms.reduce((a, r) => Math.max(a, r.x + r.width), 0), nariz = (x, y, ww, hh, k) => { g.moveTo(x, y); g.lineTo(x + ww * k, y); g.bezierCurveTo(x + ww * (k + (1 - k) * 0.9), y + hh * 0.04, x + ww, y + hh * 0.26, x + ww, y + hh * 0.5); g.bezierCurveTo(x + ww, y + hh * 0.74, x + ww * (k + (1 - k) * 0.9), y + hh * 0.96, x + ww * k, y + hh); g.lineTo(x, y + hh); g.closePath(); };
+  g.beginPath(); nariz(ox, oy, SW * s, SD * s, 0.86); g.stroke(); g.fillStyle = 'rgba(255,255,255,.035)'; g.fill();
+  for (const [a, b] of [[0.12, 0.2], [0.8, 0.88]]) { g.strokeRect(ox - 14, oy + SD * s * a, 14, SD * s * (b - a)); }
   g.lineWidth = 1.4;
   for (const r of L.rooms) {
     const x = ox + r.x * s, y = oy + r.z * s, ww = r.width * s, hh = r.depth * s, yo = r.id === 'camarote';
     if (yo) { g.fillStyle = 'rgba(224,168,255,.28)'; g.fillRect(x, y, ww, hh); }
-    g.strokeStyle = yo ? '#ffd6ff' : 'rgba(235,245,255,.75)'; g.strokeRect(x, y, ww, hh);
+    g.strokeStyle = yo ? '#ffd6ff' : 'rgba(235,245,255,.75)'; if (r.x + r.width >= proa - 0.01) { g.beginPath(); nariz(x, y, ww, hh, 0.3); g.stroke(); } else g.strokeRect(x, y, ww, hh);
     if (ww > 40) {
       g.fillStyle = yo ? '#fff' : 'rgba(235,245,255,.8)'; g.textAlign = 'center';
       const fs = Math.max(9, Math.min(15, ww / 9)); g.font = `600 ${fs}px ${FONT_M}`;
@@ -154,8 +163,8 @@ function pintarIzaro(c) {
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(90,60,30,${R() * 0.07})`; g.fillRect(R() * w, R() * h, 2, 2); }
   // costa: polígono con ruido
-  const cx = w * 0.5, cy = h * 0.55, pts = [];
-  for (let i = 0; i < 80; i++) { const a = (i / 80) * TAU, r = (0.3 + 0.07 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 7) + (R() - 0.5) * 0.03) * w; pts.push([cx + Math.cos(a) * r * 1.15, cy + Math.sin(a) * r * 0.62]); }
+  const cx = w * 0.5, cy = h * 0.615, pts = [];
+  for (let i = 0; i < 80; i++) { const a = (i / 80) * TAU, r = (0.3 + 0.07 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 7) + (R() - 0.5) * 0.03) * w; pts.push([cx + Math.cos(a) * r * 1.12, cy + Math.sin(a) * r * 0.72]); }
   g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
   g.fillStyle = 'rgba(150,120,70,.25)'; g.fill(); g.strokeStyle = '#5a3d1e'; g.lineWidth = 2.2; g.stroke();
   for (let k = 1; k <= 3; k++) { g.save(); g.translate(cx, cy); g.scale(1 + k * 0.05, 1 + k * 0.08); g.translate(-cx, -cy); g.globalAlpha = 0.35 / k; g.stroke(); g.restore(); }
@@ -166,8 +175,10 @@ function pintarIzaro(c) {
   g.fillStyle = 'rgba(70,90,50,.6)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(cx + w * 0.08 + R() * w * 0.16, cy - h * 0.02 + R() * h * 0.16, 2.5, 0, TAU); g.fill(); }
   g.fillStyle = '#5a1e1e'; g.beginPath(); g.arc(cx + w * 0.02, cy + h * 0.08, 5, 0, TAU); g.fill();
   g.fillStyle = '#3a2410'; g.textAlign = 'center'; g.font = `700 ${Math.round(h * 0.11)}px Georgia, "Times New Roman", serif`;
-  g.fillText('IZARO', w / 2, h * 0.16);
-  g.font = `italic 400 ${Math.round(h * 0.05)}px Georgia, serif`; g.fillText('Proyecto Arca', w / 2, h * 0.24);
+  g.fillText('IZARO', w / 2, h * 0.15);
+  g.font = `italic 400 ${Math.round(h * 0.05)}px Georgia, serif`; g.fillText('Proyecto Arca', w / 2, h * 0.215);
+  // rosa de los vientos en la esquina
+  g.save(); g.translate(w * 0.86, h * 0.83); g.strokeStyle = 'rgba(90,58,28,.7)'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, h * 0.06, 0, TAU); g.stroke(); g.fillStyle = 'rgba(90,58,28,.75)'; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -h * 0.085); g.lineTo(h * 0.014, 0); g.lineTo(-h * 0.014, 0); g.closePath(); g.fill(); } g.restore();
   g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20); g.lineWidth = 1; g.strokeRect(17, 17, w - 34, h - 34);
 }
 
@@ -266,13 +277,4 @@ function atlasCaja(item, { esc: E = 1 } = {}) {
   g.fillStyle = luz(col, -0.25); g.fillRect(0, 512, 512, 128);
   g.fillStyle = '#fff'; g.font = `800 64px ${FONT_D}`; textoAjustado(g, item.titulo.toUpperCase(), 470, 64, 800, FONT_D, 20); g.fillText(item.titulo.toUpperCase(), 256, 598);
   return c;
-}
-function pintarPositCanto(g, x, y, s, texto) {
-  // pósit amarillo con una estrella, como en las cajas de la Kallax
-  g.save(); g.translate(x, y); g.rotate(-0.08);
-  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(3, 4, s, s);
-  g.fillStyle = '#ffe27a'; g.fillRect(0, 0, s, s);
-  g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(0, 0, s, s * 0.18);
-  g.fillStyle = '#c0392b'; g.textAlign = 'center'; g.font = `700 ${s * 0.62}px ${FONT_H}`; g.fillText(texto, s / 2, s * 0.72);
-  g.restore();
 }

@@ -39,7 +39,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function* montar() {
     mat = crearMateriales(U, { calidad, renderer: o.renderer }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
-    papel = new Atlas(2048, 2048, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
+    papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
     mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
     S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
     if (o.shell) construirConcha({ T, M, S });
@@ -47,8 +47,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     // favoritos en la balda: van fundidos en una malla y se «sacan» al cogerlos
     const col = colocarFavoritos(S); let vert = 0;
     for (const f of col.lista) {
-      const w = esTomo(f.it) ? 256 : 512, r = atlasFav.pon(w, 640, (c) => { const g = c.getContext('2d'); g.drawImage(lienzoFavorito(f.it, f.n, c.width / w), 0, 0, c.width, c.height); }), geo = geoFavorito(f.it, f.f), [u0, v0, u1, v1] = atlasFav.uv(r);
-      f.ini = vert; for (const g of geo) { T.pon(M.favoritos, g, f.m, { uv: (u, v) => [lerp(u0, u1, u), lerp(v0, v1, v)] }); vert += g.attributes.position.count; } f.fin = vert;
+      const w = esTomo(f.it) ? 256 : 512, r = atlasFav.pon(w, 640, (c) => { const g = c.getContext('2d'); g.drawImage(lienzoFavorito(f.it, f.n, c.width / w), 0, 0, c.width, c.height); }), geo = geoFavorito(f.it, f.f), R4 = atlasFav.uv(r);
+      f.ini = vert; for (const g of geo) { T.pon(M.favoritos, g, f.m, { uv: (u, v) => [lerp(R4[0], R4[2], u), lerp(R4[1], R4[3], v)] }); vert += g.attributes.position.count; } f.fin = vert;
       const c = v1.setFromMatrixPosition(f.m); T.ocluye(c.x, c.y, c.z, f.f.w / 2, f.f.h / 2 - 0.004, f.f.d / 2); favs.push(f);
     }
     { const y = S.b1, z = S.zB + 0.17, xi = S.ax0 + 0.024 + 0.05, xd = col.finLibros + 0.006, xb = col.finBlu + 0.03; for (const [x, k] of [[xi, 1], [xd, -1], [xb, -1]]) { T.caja(M.metal, k > 0 ? [x - 0.003, x] : [x, x + 0.003], [y, y + 0.14], [z - 0.055, z + 0.055], { color: LATON, r: 0.001, paso: 1, ocl: false }); T.pon(M.metal, new THREE.TorusGeometry(0.036, 0.0045, 8, 26, Math.PI), { x: x - k * 0.002, y: y + 0.002, z, ry: Math.PI / 2 }, { color: LATON }); } }
@@ -252,7 +252,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const p = S.pant, f = campo(), d = Math.min(1.05, Math.max(p.h / 2 * 1.24 / f.v, p.w / 2 * 1.09 / f.h)); ocupar('terminal'); o.suspender?.();
     if (!entrada) { entrada = document.createElement('textarea'); entrada.className = 'cmr-entrada'; entrada.setAttribute('aria-label', 'Escribe una orden para el ordenador de a bordo'); entrada.autocapitalize = 'off'; entrada.autocomplete = 'off'; entrada.spellcheck = false; entrada.addEventListener('input', () => { if (modo === 'terminal' && entrada.value) { term.type(entrada.value); entrada.value = ''; } }); ui.ui.append(entrada); }
     entrada.value = ''; try { entrada.focus({ preventScroll: true }); } catch {} term.focus?.(); son()?.clic();
-    correr((function* () { yield* viaje(postura(p.x, p.y + 0.012, p.z + d, p.x, p.y, p.z), 1.0); ui.pista(o.tactil ? 'Toca aquí abajo para escribir' : 'Escribe una orden (prueba «ayuda», «luz» o «dormir») · Esc para salir', o.tactil ? () => entrada.focus({ preventScroll: true }) : cerrar, o.tactil ? 'Teclado' : 'Salir'); })());
+    correr((function* () { yield* viaje(postura(p.x, p.y + 0.012, p.z + d, p.x, p.y, p.z), 1.0); ui.pista(o.tactil ? 'Escribe una orden' : 'Escribe una orden (prueba «ayuda», «luz» o «dormir») · Esc para salir', o.tactil ? [['Teclado', () => entrada.focus({ preventScroll: true })], ['Salir', cerrar]] : cerrar, 'Salir'); })());
   }
   // Cierra lo que haya abierto y devuelve la vista normal
   function cerrar() {
@@ -395,7 +395,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const px = jugador?.x ?? o.camera?.position.x ?? s.x, pz = jugador?.z ?? o.camera?.position.z ?? s.z; v1.set(px, 0, pz).applyMatrix4(aLocal); const lx = v1.x, lz = v1.z;
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
-    if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; emitir('teleport', { id: d, via: 'camarote' }); o.irASala?.(d); } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
+    if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
     if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); pasoManta(dt, lx, lz);
     actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : '';
   }
@@ -424,7 +424,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     get objetivos() { return objetivos.map((q) => ({ id: q.id, caja: q.caja, etiqueta: typeof q.etiqueta === 'function' ? q.etiqueta() : q.etiqueta })); }, get terminal() { return term; },
     get medidas() { return S && { W, D, H, zA: S.zA, zB: S.zB, zF: S.zF }; },
     on(ev, f) { (oyentes.get(ev) || oyentes.set(ev, new Set()).get(ev)).add(f); return () => oyentes.get(ev)?.delete(f); },
-    _interno: { U, get S() { return S; }, get T() { return T; }, get M() { return M; }, get manta() { return manta; }, planeta, get taza() { return taza; } },
+    _interno: { U, get S() { return S; }, get T() { return T; }, get M() { return M; }, get manta() { return manta; }, planeta, get taza() { return taza; }, get papel() { return papel; }, get atlasFav() { return atlasFav; }, get dado() { return dado; }, get mano() { return mano; } },
   };
   return api;
 }

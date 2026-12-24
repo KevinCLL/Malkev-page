@@ -50,7 +50,8 @@ function pintarNaveFoto(c) {
 function pintarNota(c) {
   const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(8); g.fillStyle = '#f3ead6'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(90,120,190,.28)'; g.lineWidth = 1; for (let y = h * 0.24; y < h; y += h * 0.108) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   g.strokeStyle = 'rgba(200,80,90,.4)'; g.beginPath(); g.moveTo(w * 0.15, 0); g.lineTo(w * 0.15, h); g.stroke(); g.fillStyle = '#2f2350'; g.textAlign = 'left'; g.font = `700 ${h * 0.115}px ${FONT_H}`; g.fillText('Antes de dormir', w * 0.19, h * 0.15);
-  ['Rumbo fijado', 'Motores en crucero', 'Regar la monstera', 'Taza a su sitio', 'No tocar la esclusa'].forEach((t, i) => { const y = h * (0.315 + i * 0.13); g.font = `600 ${h * 0.095}px ${FONT_H}`; g.fillStyle = '#2f2350'; g.fillText(t, w * 0.29, y); g.strokeStyle = '#2f2350'; g.lineWidth = 1.6; g.strokeRect(w * 0.19, y - h * 0.062, h * 0.062, h * 0.062); if (i !== 2) { g.strokeStyle = '#8a3f7a'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(w * 0.19, y - h * 0.035); g.lineTo(w * 0.205, y - h * 0.008); g.lineTo(w * 0.24 + R() * 4, y - h * 0.08); g.stroke(); } });
+  const cosas = ['Rumbo fijado', 'Motores en crucero', 'Regar la monstera', 'Taza a su sitio', 'No tocar la esclusa'], fs = Math.min(...cosas.map((t) => textoAjustado(g, t, w * 0.67, h * 0.1, 600, FONT_H, 12)));
+  cosas.forEach((t, i) => { const y = h * (0.315 + i * 0.13); g.font = `600 ${fs}px ${FONT_H}`; g.fillStyle = '#2f2350'; g.fillText(t, w * 0.29, y); g.strokeStyle = '#2f2350'; g.lineWidth = 1.6; g.strokeRect(w * 0.19, y - h * 0.062, h * 0.062, h * 0.062); if (i !== 2) { g.strokeStyle = '#8a3f7a'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(w * 0.19, y - h * 0.035); g.lineTo(w * 0.205, y - h * 0.008); g.lineTo(w * 0.24 + R() * 4, y - h * 0.08); g.stroke(); } });
 }
 function pintarPegatina(nombre, col, i) {
   return (c) => {
