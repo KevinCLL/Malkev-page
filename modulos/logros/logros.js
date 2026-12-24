@@ -1,5 +1,5 @@
 /*
-  logros.js · Logros y misiones de exploración de La Malkevnia · v1.0.0
+  logros.js · Logros y misiones de exploración de La Malkevnia · v1.1.0
 
   Módulo ES sin dependencias (ni Three.js). La parte de datos funciona también en Node.
   - Motor: logros, misiones por pasos, catálogos, recompensas, puntos y rangos.
@@ -14,17 +14,22 @@
         board, tracker, panel, toast, save, load, exportJSON, importJSON, reset, … }  (ver README.md)
 */
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const PREFIJO = 'malkevnia:';
 
 /** Eventos del contrato que se escuchan en window por defecto. Los propios (achievement, mission, equip) solo se emiten. */
 export const EVENTOS_ESCUCHADOS = ['start', 'room', 'mode', 'pause', 'use', 'teleport', 'command', 'course', 'post', 'item',
-  'screening', 'scan', 'land', 'landmark', 'museum', 'planet', 'jump', 'phenomenon', 'arcade', 'cat', 'crew', 'vr', 'visitor', 'mj', 'audio'];
-/** Eventos que genera el propio motor (no viajan por window): sesion {dia}, tiempo {segundos}, achievement {id}, mission {id}. */
+  'screening', 'scan', 'land', 'landmark', 'museum', 'planet', 'jump', 'phenomenon', 'arcade', 'cat', 'crew', 'sleep', 'reactor', 'vr', 'audio'];
+/** Eventos que genera el propio motor (no viajan por window): sesion {dia}, tiempo {segundos}, achievement {id}, mission {id}.
+ *  `sistema` { seed, name, type } no está en el contrato: lo pone el montaje cuando se visita un sistema estelar. */
 export const EVENTOS_INTERNOS = ['sesion', 'tiempo', 'achievement', 'mission'];
 
 const MAXK = 400, MAXIDS = 600, MAXDIARIO = 400, MAXHIST = 24;
-const DURACION = { logro: 6500, mision: 7500, paso: 5200, diario: 4600, hangar: 5000, varios: 7000, info: 4000 };
+// campo que identifica cada evento en las estadísticas (los demás usan id, seed, game o name)
+const CLAVE_EV = { mode: 'mode', phenomenon: 'type', sleep: 'dream', reactor: 'evento', arcade: 'game', command: 'name', use: 'label', landmark: (d) => `${d.planet ?? ''}/${d.id ?? ''}` };
+const idEvento = (n, d) => { const k = CLAVE_EV[n]; return k ? (typeof k === 'function' ? k(d) : d[k]) : d.id ?? d.seed ?? d.game ?? d.name; };
+const DURACION = { logro: 5200, mision: 6200, paso: 4600, diario: 4200, varios: 6000 };   // mínimos, en ms
+const duracionAviso = (a) => a.ms || Math.max(DURACION[a.tipo] || 3200, Math.min(12000, 3200 + Math.max(0, [a.titulo, a.texto, a.extra].join(' ').length - 48) * (1000 / 15)));
 const PESTANAS = ['misiones', 'logros', 'diario', 'hangar', 'registro'];
 // tono del orbe del diario según el tipo de planeta (subcadenas, en orden)
 const TONO_TIPO = [['agujero', 270], ['abismo', 270], ['jupiter', 22], ['neptuno', 225], ['helad', 195], ['hielo', 190], ['ice', 190], ['tundra', 200],
@@ -95,41 +100,48 @@ let instancias = 0;
 
 /** Cadenas de la interfaz (se pueden cambiar con opciones.textos o con opciones.t para i18n). */
 export const TEXTOS = {
-  'aviso.logro': 'Logro desbloqueado', 'aviso.mision': 'Misión completada', 'aviso.paso': 'Misión · {mision}',
-  'aviso.siguiente': 'Siguiente: {paso}', 'aviso.diario': 'Diario de navegación', 'aviso.diario.titulo': 'Nuevo registro: {nombre}',
-  'aviso.varios': 'Logros desbloqueados', 'aviso.varios.titulo': '{n} logros nuevos', 'aviso.cerrar': 'Cerrar aviso',
-  'aviso.recompensa': 'Recompensa: {lista}',
-  'tablero.eyebrow': 'Tablero holográfico · La Malkevnia', 'tablero.titulo': 'Logros y misiones', 'tablero.cerrar': 'Cerrar el tablero',
-  'tablero.pie': 'L o Esc para cerrar', 'tablero.abrir': 'Abrir el tablero de logros',
-  'tab.misiones': 'Misiones', 'tab.logros': 'Logros', 'tab.diario': 'Diario de navegación', 'tab.hangar': 'Hangar', 'tab.registro': 'Registro',
-  'rango': 'Rango', 'rango.siguiente': 'Faltan {n} ✦ para {rango}', 'rango.max': 'Has llegado al rango más alto',
-  'puntos': '✦ {n} polvo de estrellas', 'resumen': '{a} de {b} logros', 'resumen.misiones': '{a} de {b} misiones',
-  'cat.todas': 'Todos', 'logro.oculto': 'Señal sin descifrar', 'logro.conseguido': 'Conseguido el {fecha}', 'logro.secreto': 'un logro secreto',
-  'mision.encurso': 'En curso', 'mision.completada': 'Completada', 'mision.nueva': 'Sin empezar', 'mision.fijar': 'Seguir en el HUD',
-  'mision.fijada': 'En el HUD', 'mision.todas': 'Todas las misiones completadas. La nave es tuya.', 'mision.vacio': 'No hay misiones a bordo.',
-  'mision.pasos': '{a} de {b} pasos', 'mision.completadael': 'Completada el {fecha}',
+  'aviso.logro': 'Logro conseguido', 'aviso.mision': 'Misión completada', 'aviso.paso': 'Misión · {mision}',
+  'aviso.siguiente': 'Ahora: {paso}', 'aviso.diario': 'Diario de navegación', 'aviso.diario.titulo': '{nombre}, anotado en el diario',
+  'aviso.varios': 'Logros conseguidos', 'aviso.varios.titulo': '{n} logros nuevos', 'aviso.cerrar': 'Cerrar aviso',
+  'aviso.recompensa.casco': 'Pintura nueva en el hangar: {lista}', 'aviso.recompensa.hud': 'Tema nuevo para el HUD: {lista}',
+  'tablero.eyebrow': 'Tablero de a bordo · La Malkevnia', 'tablero.titulo': 'Logros y misiones', 'tablero.cerrar': 'Cerrar el tablero',
+  'tablero.pie': 'para cerrar', 'tablero.abrir': 'Abrir el tablero de logros',
+  'tab.misiones': 'Misiones', 'tab.logros': 'Logros', 'tab.diario': 'Diario', 'tab.hangar': 'Hangar', 'tab.registro': 'Registro',
+  'rango': 'Rango', 'rango.siguiente': 'Faltan {n} ✦ para «{rango}»', 'rango.max': 'No hay rango más alto. El café lo pone la casa.',
+  'puntos': '✦ {n} destellos', 'resumen': '{a} de {b} logros', 'resumen.misiones': '{a} de {b} misiones',
+  'cat.todas': 'Todos', 'cat.pendientes': 'Solo pendientes', 'cat.nada': 'Aquí ya no queda nada pendiente.',
+  'logro.oculto': 'Señal sin descifrar', 'logro.conseguido': 'Conseguido el {fecha}', 'logro.extra': 'Extra', 'logro.cerca': 'Casi los tienes',
+  'mision.encurso': 'En curso', 'mision.completada': 'Completada', 'mision.nueva': 'Sin empezar', 'mision.fijar': 'Seguir esta misión',
+  'mision.fijada': 'En seguimiento', 'mision.todas': 'Misiones completadas. Ahora, sin prisa y sin lista.', 'mision.vacio': 'No hay misiones a bordo.',
+  'mision.pasos': '{a} de {b} pasos', 'mision.completadael': 'Completada el {fecha}', 'mision.lista': 'Misiones',
   'rastreo.eyebrow': 'Misión en curso', 'rastreo.libre': 'Rumbo libre',
-  'diario.vacio': 'Aún no hay registros. Traza rumbo desde la mesa holográfica del puente, escanea el planeta de proa o desciende en la lanzadera.',
-  'diario.resumen': '{p} mundos registrados · {a} aterrizajes · {s} con semilla', 'diario.primera': 'Primer registro', 'diario.ultima': 'Última vez',
-  'diario.actividad': 'Actividad', 'diario.semilla': 'Semilla', 'diario.copiar': 'Copiar', 'diario.copiado': 'Copiada',
-  'diario.nota': 'Nota del capitán', 'diario.nota.ph': 'Escribe algo sobre este mundo…', 'diario.rumbo': 'Fijar rumbo',
-  'diario.todos': 'Todos', 'diario.nombre': 'Con nombre', 'diario.procedurales': 'Procedurales', 'diario.hitos': '{n} hitos',
-  'diario.visitas': '{n} en órbita', 'diario.aterrizajes': '{n} aterrizajes', 'diario.escaneos': '{n} escaneos', 'diario.museos': '{n} museos',
-  'diario.procedural': 'Mundo procedural',
-  'hangar.casco': 'Pintura del casco', 'hangar.hud': 'Tema del HUD', 'hangar.equipar': 'Equipar', 'hangar.equipado': 'Equipado',
-  'hangar.bloqueado': 'Se desbloquea con «{logro}»', 'hangar.bloqueado.secreto': 'Se desbloquea con un logro secreto', 'hangar.nuevo': 'Nuevo',
-  'hangar.ayuda': 'Lo que equipes aquí se guarda con tu progreso y lo aplican la nave y el HUD.',
-  'registro.titulo': 'Copia de seguridad', 'registro.ayuda': 'Tu progreso vive en este navegador. Cópialo para guardarlo o pásalo a otro dispositivo.',
-  'registro.exportar': 'Copiar progreso', 'registro.descargar': 'Descargar .json', 'registro.importar': 'Importar', 'registro.archivo': 'Abrir archivo…',
-  'registro.pegar': 'Pega aquí un progreso exportado', 'registro.ok': 'Progreso importado: {n} logros nuevos.', 'registro.error': 'Ese texto no es un progreso de La Malkevnia.',
-  'registro.vacio': 'Pega primero el progreso exportado o abre su archivo.',
-  'registro.borrar': 'Borrar progreso', 'registro.borrar2': '¿Seguro? Pulsa otra vez para borrarlo todo', 'registro.borrado': 'Progreso borrado. La nave vuelve a estar por estrenar.',
-  'registro.copiado': 'Copiado al portapapeles.', 'registro.nocopia': 'No se pudo copiar: el texto está seleccionado, cópialo a mano.',
+  'diario.vacio': 'Aún no hay ningún mundo anotado. Traza rumbo en la mesa holográfica del puente, escanea el planeta de proa o baja en la lanzadera.',
+  'diario.nada': 'Nada por aquí todavía.', 'diario.primera': 'Primera vez', 'diario.ultima': 'Última vez',
+  'diario.actividad': 'Qué has hecho', 'diario.semilla': 'Semilla', 'diario.copiar': 'Copiar', 'diario.copiado': 'Copiada',
+  'diario.nota': 'Nota del capitán', 'diario.nota.ph': 'Escribe algo sobre este sitio…', 'diario.rumbo': 'Poner rumbo',
+  'diario.todos': 'Todos', 'diario.nombre': 'Con nombre propio', 'diario.procedurales': 'Por semilla', 'diario.sistemas': 'Estrellas',
+  'diario.procedural': 'Mundo sin nombre', 'diario.ruta': 'Tu ruta, por orden de llegada', 'diario.cuaderno': 'Cuaderno de bitácora', 'diario.fe': 'FE {fe}',
+  'a.orbita': 'En órbita', 'a.aterrizaje': 'Aterrizaje', 'a.escaneo': 'Escaneo', 'a.museo': 'Museo', 'a.hito': 'Hito', 'a.sistema': 'Sistema visitado',
+  // plurales: «.1» para uno y «.n» para el resto (los calcula Tn)
+  'n.mundos.1': '1 mundo', 'n.mundos.n': '{n} mundos', 'n.estrellas.1': '1 sistema estelar', 'n.estrellas.n': '{n} sistemas estelares',
+  'n.orbitas.1': '1 vez en órbita', 'n.orbitas.n': '{n} veces en órbita', 'n.visitas.1': '1 visita', 'n.visitas.n': '{n} visitas',
+  'n.aterrizajes.1': '1 aterrizaje', 'n.aterrizajes.n': '{n} aterrizajes', 'n.escaneos.1': '1 escaneo', 'n.escaneos.n': '{n} escaneos',
+  'n.museos.1': '1 visita al museo', 'n.museos.n': '{n} visitas al museo', 'n.hitos.1': '1 hito', 'n.hitos.n': '{n} hitos',
+  'n.semillas.1': '1 semilla guardada', 'n.semillas.n': '{n} semillas guardadas', 'n.nuevos.1': '1 logro nuevo', 'n.nuevos.n': '{n} logros nuevos',
+  'hangar.casco': 'Pintura del casco', 'hangar.hud': 'Tema del HUD', 'hangar.equipar.casco': 'Pintar así la nave', 'hangar.equipar.hud': 'Usar este tema', 'hangar.equipado': 'En uso',
+  'hangar.bloqueado': 'Se consigue con «{logro}»', 'hangar.bloqueado.secreto': 'Se consigue con un logro secreto', 'hangar.nuevo': 'Nuevo',
+  'hangar.ayuda': 'Lo que elijas se guarda con tu progreso: la pintura se ve en la maqueta del puente y en vuelo; el tema, en todas las pantallas.',
+  'registro.titulo': 'Copia de seguridad', 'registro.ayuda': 'Tu progreso se guarda solo en este navegador. Copia el texto para tener una copia de seguridad o para seguir en otro dispositivo.',
+  'registro.exportar': 'Copiar el progreso', 'registro.descargar': 'Descargar .json', 'registro.importar': 'Importar', 'registro.archivo': 'Abrir un archivo',
+  'registro.pegar': 'Pega aquí un progreso copiado', 'registro.ok': 'Progreso importado: {n}.', 'registro.error': 'Ese texto no es un progreso de La Malkevnia.',
+  'registro.vacio': 'Pega primero el progreso o abre su archivo.',
+  'registro.borrar': 'Borrar el progreso', 'registro.borrar2': '¿Borrarlo todo? Confirmar', 'registro.borrado': 'Progreso borrado. La nave vuelve a estar por estrenar.',
+  'registro.copiado': 'Progreso copiado.', 'registro.nocopia': 'No se ha podido copiar. El texto está seleccionado: cópialo a mano.',
   'registro.stats': 'Registro de a bordo',
-  'stat.tiempo': 'Tiempo a bordo', 'stat.dias': 'Días a bordo', 'stat.salas': 'Salas visitadas', 'stat.entradas': 'Entradas leídas',
-  'stat.ordenes': 'Órdenes escritas', 'stat.planetas': 'Mundos en el diario', 'stat.aterrizajes': 'Aterrizajes', 'stat.saltos': 'Saltos',
-  'stat.objetos': 'Objetos consultados', 'stat.partidas': 'Partidas jugadas', 'stat.record': 'Mejor puntuación', 'stat.desde': 'A bordo desde',
-  'panel.eyebrow': 'Vitrina holográfica · La Malkevnia', 'panel.ultimos': 'Últimos logros', 'panel.vacio': 'La vitrina espera tu primer logro.',
+  'stat.tiempo': 'Tiempo a bordo', 'stat.dias': 'Días a bordo', 'stat.salas': 'Compartimentos', 'stat.entradas': 'Anotaciones leídas',
+  'stat.ordenes': 'Órdenes a MALK-OS', 'stat.planetas': 'Mundos en el diario', 'stat.aterrizajes': 'Aterrizajes', 'stat.saltos': 'Saltos',
+  'stat.objetos': 'Cosas cogidas', 'stat.partidas': 'Partidas jugadas', 'stat.record': 'Mejor puntuación', 'stat.desde': 'A bordo desde',
+  'panel.eyebrow': 'Vitrina de logros · La Malkevnia', 'panel.ultimos': 'Últimos logros', 'panel.vacio': 'La vitrina está vacía. A bordo eso dura poco.',
   'panel.mision': 'Misión en curso',
 };
 
@@ -383,6 +395,7 @@ export function createLogros(opciones = {}) {
     let r = null; if (typeof o.t === 'function') r = seguro(o.t, 'logros.' + k, def, vars);
     return fmt(r ?? def, vars);
   };
+  const Tn = (k, n) => T(`n.${k}.${n === 1 ? '1' : 'n'}`, { n: entero(n) });
   const txd = (d, campo, clave = d?.id) => {
     const base = tx(d?.[campo]);
     if (typeof o.t !== 'function' || !base) return base;
@@ -390,6 +403,8 @@ export function createLogros(opciones = {}) {
   };
   const fecha = (t) => { try { return new Date(t).toLocaleString(o.lang === 'es' ? 'es-ES' : o.lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return new Date(t).toISOString().slice(0, 16).replace('T', ' '); } };
   const fechaCorta = (t) => { try { return new Date(t).toLocaleDateString(o.lang === 'es' ? 'es-ES' : o.lang, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return new Date(t).toISOString().slice(0, 10); } };
+  // fecha estelar de a bordo: AAAA.DDD en UTC (la misma cuenta que MALK-OS)
+  const estelar = (t) => { const d = new Date(t), a = d.getUTCFullYear(); return `${a}.${String(Math.floor((Date.UTC(a, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(a, 0, 1)) / 864e5) + 1).padStart(3, '0')}`; };
   const entero = (n) => { try { return Math.round(n).toLocaleString(o.lang === 'es' ? 'es-ES' : o.lang); } catch { return String(Math.round(n)); } };
   const duracion = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
 
@@ -401,13 +416,13 @@ export function createLogros(opciones = {}) {
   const escribir = () => { try { almacen?.setItem(o.storageKey, JSON.stringify(st)); return true; } catch { return false; } };
 
   const sanearEntrada = (e) => ({
-    k: String(e.k), id: e.id != null && e.id !== '' ? String(e.id) : null,
+    k: String(e.k), clase: e.clase === 'sistema' ? 'sistema' : '', id: e.id != null && e.id !== '' ? String(e.id) : null,
     nombre: String(e.nombre ?? e.id ?? e.k).slice(0, 80), tipo: e.tipo ? String(e.tipo).slice(0, 60) : '',
     sistema: e.sistema ? String(e.sistema).slice(0, 40) : '', semilla: e.semilla != null && e.semilla !== '' ? String(e.semilla).slice(0, 60) : null,
     designacion: e.designacion ? String(e.designacion).slice(0, 40) : '', anillos: !!e.anillos,
     primera: num(e.primera, now()), ultima: num(e.ultima, now()),
     visitas: num(e.visitas), aterrizajes: num(e.aterrizajes), escaneos: num(e.escaneos), museos: num(e.museos),
-    rumbo: e.rumbo != null && e.rumbo !== '' ? String(e.rumbo).slice(0, 60) : null,
+    rumbo: e.rumbo != null && e.rumbo !== '' ? String(e.rumbo).slice(0, 60) : null, ...(Number.isFinite(e.tono) ? { tono: e.tono } : {}),
     hitos: Array.isArray(e.hitos) ? e.hitos.map(String).slice(0, 40) : [],
     historial: Array.isArray(e.historial) ? e.historial.filter((h) => esObj(h) && Number.isFinite(+h.t)).slice(-MAXHIST).map((h) => ({ t: +h.t, a: String(h.a || 'orbita') })) : [],
     nota: typeof e.nota === 'string' ? e.nota.slice(0, 600) : '',
@@ -443,9 +458,9 @@ export function createLogros(opciones = {}) {
     if (Array.isArray(ref)) lista = ref.map(String);
     else if (typeof ref === 'string') {
       const n = ref.replace(/^@/, '');
-      if (n === 'logros') lista = [...defs.logros.keys()];
+      if (n === 'logros') lista = [...defs.logros.values()].filter((d) => !d.bonus).map((d) => d.id);
       else if (n === 'misiones') lista = [...defs.misiones.keys()];
-      else if (n.startsWith('categoria:')) { const c = n.slice(10); lista = [...defs.logros.values()].filter((d) => d.categoria === c).map((d) => d.id); }
+      else if (n.startsWith('categoria:')) { const c = n.slice(10); lista = [...defs.logros.values()].filter((d) => d.categoria === c && !d.bonus).map((d) => d.id); }
       else lista = catalogos.get(n) || [];
     }
     return excluir ? lista.filter((x) => x !== excluir) : lista;
@@ -540,20 +555,20 @@ export function createLogros(opciones = {}) {
   function registrar(n, d) {
     const e = st.ev[n] || (st.ev[n] = { n: 0, ids: {} });
     e.n++;
-    const id = d.id ?? d.seed ?? d.game ?? d.name;
+    const id = idEvento(n, d);
     if (id != null && id !== '' && typeof id !== 'object') { const k = String(id).slice(0, 80); if (k in e.ids) e.ids[k]++; else if (Object.keys(e.ids).length < MAXIDS) e.ids[k] = 1; }
     const sc = num(d.score, NaN); if (Number.isFinite(sc)) e.max = Math.max(e.max || 0, sc);
   }
-  const ACCION = { planet: 'orbita', land: 'aterrizaje', scan: 'escaneo', museum: 'museo', landmark: 'hito' };
+  const ACCION = { planet: 'orbita', land: 'aterrizaje', scan: 'escaneo', museum: 'museo', landmark: 'hito', sistema: 'sistema' };
   function anotarDiario(n, d) {
     const a = ACCION[n]; if (!a) return null;
     const pid = n === 'landmark' ? d.planet : d.id;
     const seed = d.seed ?? d.semilla;
-    const k = pid != null && pid !== '' ? String(pid) : seed != null && seed !== '' ? 'semilla:' + seed : null;
+    const k = pid != null && pid !== '' ? String(pid) : seed != null && seed !== '' ? (n === 'sistema' ? 'sistema:' : 'semilla:') + seed : null;
     if (!k) return null;
     const t = now();
     // landmark y museum traen el nombre del hito o del museo, no el del planeta
-    const propio = n === 'planet' || n === 'land' || n === 'scan';
+    const propio = n === 'planet' || n === 'land' || n === 'scan' || n === 'sistema';
     const nom = propio ? d.name ?? d.nombre : null, tip = propio ? d.type ?? d.tipo : null;
     const inf = { ...(planetasInfo[k] || {}) };
     const extra = typeof o.infoPlaneta === 'function' ? seguro(o.infoPlaneta, k, n, d) : null;
@@ -561,8 +576,8 @@ export function createLogros(opciones = {}) {
     let e = st.diario.find((x) => x.k === k), nueva = false;
     if (!e) {
       const procedural = pid == null || pid === '';
-      e = sanearEntrada({ k, id: pid ?? null, nombre: nom ?? inf.nombre ?? (procedural ? `${T('diario.procedural')} ${seed}` : k),
-        tipo: tip ?? inf.tipo ?? '', sistema: d.system ?? d.sistema ?? inf.sistema ?? (procedural ? 'procedural' : ''),
+      e = sanearEntrada({ k, id: pid ?? null, clase: n === 'sistema' ? 'sistema' : '', tono: d.tono ?? inf.tono ?? null, nombre: nom ?? inf.nombre ?? (procedural ? `${T('diario.procedural')} ${seed}` : k),
+        tipo: tip ?? inf.tipo ?? '', sistema: d.system ?? d.sistema ?? inf.sistema ?? (procedural && n !== 'sistema' ? 'procedural' : ''),
         semilla: seed ?? inf.semilla ?? null, designacion: d.designation ?? d.designacion ?? '', anillos: d.rings ?? inf.anillos ?? false,
         rumbo: d.rumbo ?? inf.rumbo ?? null, primera: t, ultima: t });
       st.diario.unshift(e); nueva = true;
@@ -576,7 +591,7 @@ export function createLogros(opciones = {}) {
     }
     const ult = e.historial[e.historial.length - 1];
     if (!(ult && ult.a === a && t - ult.t < 45000)) {
-      if (a === 'orbita') e.visitas++; else if (a === 'aterrizaje') e.aterrizajes++; else if (a === 'escaneo') e.escaneos++; else if (a === 'museo') e.museos++;
+      if (a === 'orbita' || a === 'sistema') e.visitas++; else if (a === 'aterrizaje') e.aterrizajes++; else if (a === 'escaneo') e.escaneos++; else if (a === 'museo') e.museos++;
       e.historial.push({ t, a }); if (e.historial.length > MAXHIST) e.historial.splice(0, e.historial.length - MAXHIST);
     }
     if (a === 'hito' && d.id != null) { const h = String(d.name ?? d.id).slice(0, 60); if (!e.hitos.includes(h) && e.hitos.length < 40) e.hitos.push(h); }
@@ -598,7 +613,7 @@ export function createLogros(opciones = {}) {
     if (n === 'pause') pausado = !!d.paused;
     if (n === 'audio') mudoBus = !!d.muted;
     if (n !== 'tiempo' && o.dedupeMs > 0) {
-      const k = n + '|' + String(d.id ?? d.seed ?? d.name ?? d.game ?? d.mode ?? d.planet ?? '') + '|' + String(d.accion ?? d.action ?? '');
+      const k = [n, idEvento(n, d), d.id, d.name, d.accion ?? d.action, d.phase ?? d.fase, d.evento].map((x) => (x == null || typeof x === 'object' ? '' : String(x))).join('|');
       const t = perf();
       if (t - (recientes.get(k) ?? -1e12) < o.dedupeMs) return [];
       recientes.set(k, t); if (recientes.size > 300) recientes.clear();
@@ -696,10 +711,10 @@ export function createLogros(opciones = {}) {
     return [].concat(d?.recompensa ?? d?.recompensas ?? []).map((r) => (esObj(r) ? r.id : String(r))).map((id) => defs.desbloqueables.get(id)).filter(Boolean);
   }
   const infoDesbloqueable = (u) => u && ({ id: u.id, tipo: u.tipo, nombre: txd(u, 'nombre'), descripcion: txd(u, 'descripcion'), paleta: u.paleta || null, css: u.css || null, terminal: u.terminal || null });
-  const infoLogro = (d) => ({ tipo: 'logro', id: d.id, nombre: txd(d, 'nombre'), descripcion: txd(d, 'descripcion'), pista: txd(d, 'pista'), icono: d.icono || 'estrella',
+  const infoLogro = (d) => ({ tipo: 'logro', id: d.id, nombre: txd(d, 'nombre'), descripcion: txd(d, 'descripcion'), frase: txd(d, 'frase'), pista: txd(d, 'pista'), icono: d.icono || 'estrella', bonus: !!d.bonus,
     categoria: d.categoria || null, color: colorCat(d.categoria), puntos: num(d.puntos, 10), oculto: !!d.oculto, fecha: st.u[d.id] || null,
     recompensas: recompensasDe(d).map(infoDesbloqueable) });
-  const infoMision = (m) => ({ tipo: 'mision', id: m.id, nombre: txd(m, 'nombre'), descripcion: txd(m, 'descripcion'), icono: m.icono || 'brujula',
+  const infoMision = (m) => ({ tipo: 'mision', id: m.id, nombre: txd(m, 'nombre'), descripcion: txd(m, 'descripcion'), lugar: txd(m, 'lugar'), duracion: txd(m, 'duracion'), cierre: txd(m, 'cierre'), icono: m.icono || 'brujula',
     color: m.color || null, puntos: num(m.puntos, 0), fecha: st.m[m.id] || null, recompensas: recompensasDe(m).map(infoDesbloqueable) });
   function fuentes(id) {
     const r = [];
@@ -718,9 +733,9 @@ export function createLogros(opciones = {}) {
     return [...defs.desbloqueables.values()].find((u) => u.tipo === slot && u.porDefecto) || null;
   }
   function resumen() {
-    const ls = [...defs.logros.values()], ms = [...defs.misiones.values()];
+    const todos = [...defs.logros.values()], ls = todos.filter((d) => !d.bonus), ms = [...defs.misiones.values()];
     const okL = ls.filter((d) => st.u[d.id]), okM = ms.filter((m) => st.m[m.id]);
-    const puntos = okL.reduce((a, d) => a + num(d.puntos, 10), 0) + okM.reduce((a, m) => a + num(m.puntos, 0), 0);
+    const puntos = todos.reduce((a, d) => a + (st.u[d.id] ? num(d.puntos, 10) : 0), 0) + okM.reduce((a, m) => a + num(m.puntos, 0), 0);
     const total = ls.reduce((a, d) => a + num(d.puntos, 10), 0) + ms.reduce((a, m) => a + num(m.puntos, 0), 0);
     const rangos = (defs.rangos.length ? defs.rangos : [{ min: 0, nombre: 'Tripulante' }]).slice().sort((a, b) => a.min - b.min);
     let i = 0; for (let k = 0; k < rangos.length; k++) if (puntos >= rangos[k].min) i = k;
@@ -738,11 +753,13 @@ export function createLogros(opciones = {}) {
     const ev = (n) => st.ev[n] || { n: 0, ids: {} };
     const salas = catalogo('@salas'); const vis = new Set(Object.keys(ev('room').ids).map(norm));
     return { segundos: st.segundos, dias: st.dias.length, desde: st.creado, salas: salas.filter((s) => vis.has(norm(s))).length, totalSalas: salas.length,
-      entradas: Object.keys(ev('post').ids).length, ordenes: ev('command').n, planetas: st.diario.length, aterrizajes: ev('land').n, saltos: ev('jump').n,
-      objetos: Object.keys(ev('item').ids).length, partidas: ev('arcade').n, record: ev('arcade').max || 0, semillas: st.diario.filter((e) => e.semilla != null).length };
+      entradas: Object.keys(ev('post').ids).length, ordenes: ev('command').n, planetas: st.diario.filter((e) => e.clase !== 'sistema').length, aterrizajes: ev('land').n, saltos: ev('jump').n,
+      objetos: Object.keys(ev('item').ids).length, partidas: ev('arcade').n, record: ev('arcade').max || 0, semillas: st.diario.filter((e) => e.semilla != null).length,
+      sistemas: st.diario.filter((e) => e.clase === 'sistema').length, mundos: st.diario.filter((e) => e.clase !== 'sistema').length };
   }
 
   /* ── avisos y sonido ── */
+  const sinMovimiento = () => !!win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!(typeof o.calma === 'function' && seguro(o.calma));
   let avisos = null;
   const sonar = crearSonido();
   function anunciar(a) { if (lote) { lote.push(a); return; } mostrar(a); }
@@ -754,16 +771,16 @@ export function createLogros(opciones = {}) {
     const v = vistaAviso(a); if (v) avisos.mostrar(v);
   }
   function vistaAviso(a) {
-    const rec = (lista) => (lista?.length ? T('aviso.recompensa', { lista: lista.map((u) => `${T(u.tipo === 'casco' ? 'hangar.casco' : 'hangar.hud')} «${u.nombre}»`).join(', ') }) : '');
-    if (a.tipo === 'logro') { const it = a.item; return { tipo: 'logro', icono: it.icono, color: it.color, eyebrow: T('aviso.logro'), titulo: it.nombre, texto: it.descripcion, extra: rec(it.recompensas), abrir: () => tableroActivo?.open('logros', it.id) }; }
-    if (a.tipo === 'mision') { const it = a.item; return { tipo: 'mision', icono: it.icono, color: it.color, eyebrow: T('aviso.mision'), titulo: it.nombre, texto: it.descripcion, extra: rec(it.recompensas), abrir: () => tableroActivo?.open('misiones', it.id) }; }
+    const rec = (lista) => ['casco', 'hud'].map((tipo) => { const l = (lista || []).filter((u) => u.tipo === tipo); return l.length ? T('aviso.recompensa.' + tipo, { lista: l.map((u) => u.nombre).join(', ') }) : ''; }).filter(Boolean).join('. ');
+    if (a.tipo === 'logro') { const it = a.item; return { tipo: 'logro', icono: it.icono, color: it.color, eyebrow: T('aviso.logro'), titulo: it.nombre, texto: it.frase || it.descripcion, extra: rec(it.recompensas), abrir: () => tableroActivo?.open('logros', it.id) }; }
+    if (a.tipo === 'mision') { const it = a.item; return { tipo: 'mision', icono: it.icono, color: it.color, eyebrow: T('aviso.mision'), titulo: it.nombre, texto: it.cierre || it.descripcion, extra: rec(it.recompensas), abrir: () => tableroActivo?.open('misiones', it.id) }; }
     if (a.tipo === 'paso') return { tipo: 'paso', icono: 'check', color: a.item.color, eyebrow: T('aviso.paso', { mision: a.item.nombre }), titulo: a.paso.texto, texto: a.siguiente ? T('aviso.siguiente', { paso: a.siguiente }) : '', abrir: () => tableroActivo?.open('misiones', a.item.id) };
     if (a.tipo === 'diario') {
       if (o.avisos?.diario === false) return null;
       const e = a.entrada; const det = [tipoNombre(e.tipo), e.semilla != null ? `${T('diario.semilla').toLowerCase()} ${e.semilla}` : ''].filter(Boolean).join(' · ');
-      return { tipo: 'diario', icono: e.semilla != null && !e.id ? 'semilla' : 'planeta', color: `hsl(${tono(e)} 80% 72%)`, eyebrow: T('aviso.diario'), titulo: T('aviso.diario.titulo', { nombre: e.nombre }), texto: det, abrir: () => tableroActivo?.open('diario', e.k) };
+      return { tipo: 'diario', icono: e.clase === 'sistema' ? 'estrella' : e.semilla != null && !e.id ? 'semilla' : 'planeta', color: `hsl(${tono(e)} 80% 72%)`, eyebrow: T('aviso.diario'), titulo: T('aviso.diario.titulo', { nombre: e.nombre }), texto: det, abrir: () => tableroActivo?.open('diario', e.k) };
     }
-    if (a.tipo === 'varios') { const n = a.items.length; if (!n) return null; return { tipo: 'varios', icono: 'trofeo', eyebrow: T('aviso.varios'), titulo: T('aviso.varios.titulo', { n }), texto: a.items.slice(0, 4).map((x) => x.item.nombre).join(' · ') + (n > 4 ? '…' : ''), abrir: () => tableroActivo?.open('logros') }; }
+    if (a.tipo === 'varios') { const n = a.items.length; if (!n) return null; return { tipo: 'varios', icono: 'trofeo', eyebrow: T('aviso.varios'), titulo: Tn('nuevos', n), texto: a.items.slice(0, 4).map((x) => x.item.nombre).join(' · ') + (n > 4 ? '…' : ''), abrir: () => tableroActivo?.open('logros') }; }
     if (a.titulo) return { tipo: a.tipo || 'info', icono: a.icono || 'chispa', color: a.color, eyebrow: a.eyebrow || '', titulo: a.titulo, texto: a.texto || '', extra: a.extra || '', ms: a.ms, abrir: a.abrir };
     return null;
   }
@@ -782,17 +799,18 @@ export function createLogros(opciones = {}) {
     }
     function crear(a) {
       const el = doc.createElement('div');
-      el.className = `lg-aviso is-${a.tipo}`; el.setAttribute('role', 'group');
+      el.className = `lg-aviso is-${a.tipo}${sinMovimiento() ? ' lg-calma' : ''}`; el.setAttribute('role', 'group');
       if (a.color) el.style.setProperty('--lg-c', a.color);
-      el.style.setProperty('--lg-ms', (a.ms || DURACION[a.tipo] || 5000) + 'ms');
-      el.innerHTML = `<div class="lg-ico">${svg(a.icono)}</div><div class="lg-aviso-t"><div class="lg-eb">${esc(a.eyebrow)}</div><b>${esc(a.titulo)}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.extra ? `<p class="lg-aviso-extra">${esc(a.extra)}</p>` : ''}</div><button type="button" class="lg-x" aria-label="${esc(T('aviso.cerrar'))}">×</button><i class="lg-t" aria-hidden="true"></i>`;
+      const ms = duracionAviso(a), atajo = !!doc.pointerLockElement && tableroActivo?.tecla;   // sin puntero, la × no sirve: se enseña la tecla
+      el.style.setProperty('--lg-ms', ms + 'ms');
+      el.innerHTML = `<div class="lg-ico">${svg(a.icono)}</div><div class="lg-aviso-t"><div class="lg-eb">${esc(a.eyebrow)}</div><b>${esc(a.titulo)}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.extra ? `<p class="lg-aviso-extra">${esc(a.extra)}</p>` : ''}</div>${atajo ? `<kbd class="lg-kbd">${esc(atajo)}</kbd>` : `<button type="button" class="lg-x" aria-label="${esc(T('aviso.cerrar'))}">×</button>`}<i class="lg-t" aria-hidden="true"></i>`;
       el.querySelector('.lg-t').addEventListener('animationend', () => cerrar(el));
-      el.querySelector('.lg-x').addEventListener('click', (ev) => { ev.stopPropagation(); cerrar(el); });
+      el.querySelector('.lg-x')?.addEventListener('click', (ev) => { ev.stopPropagation(); cerrar(el); });
       el.addEventListener('click', () => { if (a.abrir) seguro(a.abrir); cerrar(el); });
       cont.appendChild(el); visibles++;
       vivo.textContent = [a.eyebrow, a.titulo, a.texto].filter(Boolean).join('. ');
       // sin animaciones (reduced motion), el temporizador lo lleva JS
-      if (win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setTimeout(() => cerrar(el), a.ms || DURACION[a.tipo] || 5000);
+      if (sinMovimiento()) setTimeout(() => cerrar(el), ms);
     }
     function cerrar(el) { if (el.dataset.out) return; el.dataset.out = '1'; el.classList.add('is-sale'); setTimeout(() => { el.remove(); visibles--; bombear(); }, 330); }
     return { el: cont, mostrar(a) { cola.push(a); bombear(); }, dispose() { cont.remove(); vivo.remove(); } };
@@ -843,7 +861,8 @@ export function createLogros(opciones = {}) {
 
   /* ── tablero holográfico ── */
   const tono = (e) => {
-    const inf = planetasInfo[e.k]; if (inf && Number.isFinite(+inf.tono)) return +inf.tono;
+    if (Number.isFinite(e.tono)) return e.tono;
+    const inf = planetasInfo[e.k]; if (inf?.tono != null && Number.isFinite(+inf.tono)) return +inf.tono;
     const t = norm(`${e.tipo} ${e.k}`); for (const [k, h] of TONO_TIPO) if (t.includes(k)) return h;
     return hash(e.semilla ?? e.k) % 360;
   };
@@ -1033,7 +1052,7 @@ export function createLogros(opciones = {}) {
         try { const url = URL.createObjectURL(new Blob([exportJSON(2)], { type: 'application/json' })); const l = doc.createElement('a'); l.href = url; l.download = `malkevnia-logros-${hoyISO()}.json`; doc.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); } catch { /* sin descargas */ }
       } else if (a === 'importar') {
         const v = area?.value.trim(); if (!v) { mensaje(T('registro.vacio'), true); return; }
-        try { const r = importJSON(v); mensaje(T('registro.ok', { n: r.nuevos })); } catch (e) { mensaje(e.message || T('registro.error'), true); }
+        try { const r = importJSON(v); mensaje(T('registro.ok', { n: Tn('nuevos', r.nuevos) })); } catch (e) { mensaje(e.message || T('registro.error'), true); }
       } else if (a === 'borrar') {
         if (perf() < borrarHasta) { borrarHasta = 0; reset(); mensaje(T('registro.borrado')); return; }
         borrarHasta = perf() + 5000; b.textContent = T('registro.borrar2');
@@ -1064,7 +1083,7 @@ export function createLogros(opciones = {}) {
       if (t.dataset?.nota) { clearTimeout(notaT); nota(t.dataset.nota, t.value); }
       if (t.type === 'file' && t.files?.[0]) {
         const fr = new FileReader();
-        fr.onload = () => { const area = doc.getElementById(uid + '-io'); if (area) area.value = String(fr.result || ''); try { const r = importJSON(String(fr.result || '')); mensaje(T('registro.ok', { n: r.nuevos })); } catch (e) { mensaje(e.message || T('registro.error'), true); } };
+        fr.onload = () => { const area = doc.getElementById(uid + '-io'); if (area) area.value = String(fr.result || ''); try { const r = importJSON(String(fr.result || '')); mensaje(T('registro.ok', { n: Tn('nuevos', r.nuevos) })); } catch (e) { mensaje(e.message || T('registro.error'), true); } };
         fr.readAsText(t.files[0]); t.value = '';
       }
     });
