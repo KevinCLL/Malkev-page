@@ -23,6 +23,7 @@ export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_P
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
   if (propio) container.appendChild(c);
   const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: q === 'baja', powerPreference: 'high-performance' });   // en media y alta el suavizado va en el postproceso
+  renderer.debug.checkShaderErrors = !!globalThis.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);   // mirar el registro de cada programa hace esperar a la tarjeta
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 6000);
   const ajustar = () => {

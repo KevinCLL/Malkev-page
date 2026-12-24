@@ -623,6 +623,7 @@ export function init(canvasOrOpts, maybeOpts = {}) {
   /* --- render --- */
   // el suavizado va en la imagen intermedia (MSAA) y en el revelado, no en el lienzo
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = !!globalThis.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);   // mirar el registro de cada programa hace esperar a la tarjeta
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
@@ -1256,7 +1257,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
 
   /* --- preparación: lo que se va a ver en todo el viaje se compila en paralelo y se dibuja una vez, a oscuras, antes del primer fotograma --- */
   let listo = false, vivo = true;
-  const mini = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples }), CAPA = 31;
+  const mini = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples }), CAPA = 31, camPlano = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   /** Dibuja `objeto` entero, también lo escondido, en un destino diminuto: es entonces cuando la tarjeta acaba de preparar cada programa. */
   function estrena(objeto) {
     const antes = [], ojo = camera.clone(); ojo.layers.set(CAPA);
@@ -1266,9 +1267,14 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     try { renderer.setRenderTarget(mini); renderer.render(scene, ojo); } finally { renderer.setRenderTarget(rt0); if (suelto) scene.remove(objeto); for (const [o, v, f, m] of antes) { o.visible = v; o.frustumCulled = f; o.layers.mask = m; } }
   }
   const seguir = () => vivo, encargos = new Set();
-  /** Para lo que añadan otros módulos (fenómenos): se compila sin parar el juego y se estrena, y ya puede salir en escena sin tirón. */
-  function preparar(objeto) {
-    const p = (async () => { await compilarSinParar(renderer, [[objeto, camera, , scene]], { rt: composer.readBuffer, vivo: seguir }); if (vivo) { estrena(objeto); await cielo.horno.turno(); } })().catch(e => console.warn('vuelo: preparar', e)).finally(() => encargos.delete(p));
+  /** Para lo que añadan otros módulos (fenómenos): se compila sin parar el juego y se estrena, y ya puede salir en escena sin tirón.
+   *  `aparte`: no va en la escena, se dibuja solo (un pase de pantalla, un gas volumétrico), así que no lleva sus luces. */
+  function preparar(objeto, { aparte = false } = {}) {
+    const p = (async () => {
+      await compilarSinParar(renderer, [aparte ? [objeto, camPlano] : [objeto, camera, , scene]], { rt: composer.readBuffer, vivo: seguir }); if (!vivo) return;
+      if (aparte) { const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(mini); renderer.render(objeto, camPlano); renderer.setRenderTarget(rt0); } else estrena(objeto);
+      await cielo.horno.turno();
+    })().catch(e => console.warn('vuelo: preparar', e)).finally(() => encargos.delete(p));
     encargos.add(p); return p;
   }
   async function prepararTodo() {
