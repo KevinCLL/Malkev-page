@@ -593,7 +593,7 @@ export function init(container, opts = {}) {
         return;
       }
       const by = {}; for (const g of games) { const k = (g.d || '').split(' · ')[0] || 'Sin sitio'; by[k] = (by[k] || 0) + 1; }
-      print(`{a}LUDOTECA DE A BORDO{/} {d}· ${games.length} piezas con nombre, de 310{/}`);
+      print(`{a}LUDOTECA DE A BORDO{/} {d}· ${games.length} piezas con nombre{/}`);
       const max = Math.max(...Object.values(by));
       for (const [k, n] of Object.entries(by)) print(`  ${pad(k, 10)} {o}${'█'.repeat(Math.max(1, Math.round(n / max * 24)))}{/} ${n}`);
       print('{d}«juegos <texto>» filtra · «dónde <juego>» lo localiza · «sugerir» elige por ti{/}');

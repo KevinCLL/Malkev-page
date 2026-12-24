@@ -49,6 +49,7 @@ export default async function montar(X) {
   let raton = false;
   oir('pointerlockchange', () => { const l = !!document.pointerLockElement; if (raton && !l && sonando) cam?.despertar(); if (l) raton = true; else if (!sonando) raton = false; }, true);
 
+  const horno = window.MALKEVNIA_HORNO; await horno?.traer?.('camarote', M.calidad?.() || (M.TOUCH ? 'media' : 'alta'));
   const raiz = new THREE.Group(); raiz.name = 'camarote:raiz';
   const cam = init(raiz, { ...sala }, {
     shell: false, camera: M.camera, renderer: M.renderer, layout: M.layout, tactil: !!M.TOUCH, calidad: M.calidad?.() || (M.TOUCH ? 'media' : 'alta'), ordenador,

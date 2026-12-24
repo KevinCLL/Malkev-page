@@ -100,7 +100,7 @@ function textoVertical(ctx, texto, r, s0, s1, e, opt) {
   const peso = opt.peso || 600;
   const fam = opt.fuente || e.fuente;
   const maxUna = Math.min(opt.max, w * 0.6), min = opt.min;
-  const medir = (s, size) => { ctx.font = `${peso} ${size}px ${fam}`; return ctx.measureText(s).width; };
+  const anchos = new Map(), medir = (s, size) => { let a = anchos.get(s); if (a === undefined) { ctx.font = `${peso} 64px ${fam}`; anchos.set(s, a = ctx.measureText(s).width / 64); } return a * size; };
   let lineas = [t], size = maxUna;
   while (size > min && medir(t, size) > largo) size -= 0.5;
   if (medir(t, size) > largo && opt.dosLineas) {

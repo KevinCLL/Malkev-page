@@ -8,12 +8,12 @@
  *   json      sin base de datos: la web tira de modulos/bitacora/posts.json (humo WebGL y Lighthouse)
  */
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 export const DIR_WEB = join(RAIZ, 'web');
-export const DIR_MODULOS = join(DIR_WEB, 'modulos');
+export const DIR_MODULOS = resolve(process.env.MODULOS_DIR ?? join(DIR_WEB, 'modulos')); // la misma que usa la web
 export const DIR_CATALOGO = join(RAIZ, 'packages', 'catalogo');
 
 export type Fuente = 'postgres' | 'catalogo' | 'json';

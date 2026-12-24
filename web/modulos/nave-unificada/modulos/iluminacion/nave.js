@@ -33,7 +33,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   if (mats.floor) { mats.floor.userData.ilumEspejo = true; deshacer.push(() => { delete mats.floor.userData.ilumEspejo; }); }
 
   // cristales: el MeshBasic casi invisible pasa a ser vidrio que refleja la sala sobre las estrellas
-  const vidrio = materiales.cristal({ tipo: 'ventana' }), lunas = new Set(); let conReflejo = true;
+  const vidrio = materiales.cristal({ tipo: 'ventana', roughness: .22 }), lunas = new Set(); let conReflejo = true;
   // difusores: cada lámpara lleva el suyo, y brilla lo que alumbra
   const paneles = [];
   for (const e of M.luces || []) {

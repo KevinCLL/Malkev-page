@@ -15,7 +15,7 @@ let UID = 0;
 const TOUCH_NAME = { E: 'Usar', clic: 'Usar', F: 'Agarrar', X: 'Frenar', R: 'Cable', V: 'Cámara', Espacio: 'Subir', 'Mayús': 'Bajar' };
 const KEY_RE = /(^|\s)(E|F|R|X|L|V|T|H|Z|C|Espacio|Mayús|clic)(?=\s|$|[.,;:·)])/;
 
-const PHASE_TXT = { despresurizando: 'Esclusa · despresurizando', presurizando: 'Esclusa · presurizando', fin: 'A bordo' };
+const PHASE_TXT = { despresurizando: 'Esclusa · despresurizando', presurizando: 'Esclusa · presurizando', fin: 'A bordo' }, PHASE_CORTO = { despresurizando: 'Despresurizando', presurizando: 'Presurizando', fin: 'A bordo' };
 const SPEAKER = { ordenador: 'c', puente: 'l' };
 
 function isTouchDevice() {
@@ -75,11 +75,13 @@ const CSS = `
 .pe-title .pe-sep{color:var(--pe-lilac);margin:0 .7em 0 .4em}
 .pe-loc{font-family:var(--pe-data);font-size:11px;color:var(--pe-dim);letter-spacing:.06em;text-shadow:0 1px 6px rgba(4,2,12,.8)}
 .pe-clock{font-family:var(--pe-data);font-size:11px;letter-spacing:.06em;color:var(--pe-mute);display:flex;gap:10px;text-shadow:0 1px 6px rgba(4,2,12,.8)}
-.pe-clock b{font-weight:500;color:var(--pe-cyan);font-variant-numeric:tabular-nums}
-.pe-exit{all:unset;box-sizing:border-box;position:absolute;top:var(--pe-t);right:var(--pe-r);cursor:pointer;font-family:inherit;font-weight:600;font-size:13px;letter-spacing:.05em;
-  padding:9px 16px;border-radius:999px;color:var(--pe-ink);white-space:nowrap;transition:background .25s,box-shadow .25s,border-color .25s}
-.pe-exit:hover{background:rgba(130,90,230,.36);border-color:rgba(196,172,255,.4);box-shadow:0 0 26px rgba(150,110,255,.35)}
-.pe-exit:focus-visible,.pe-tasks-h:focus-visible,.pe-help-x:focus-visible,.pe-lockc:focus-visible{outline:1px solid var(--pe-cyan);outline-offset:3px}
+.pe-clock b{flex:none;font-weight:500;color:var(--pe-cyan);font-variant-numeric:tabular-nums}
+.pe-loc,.pe-clock span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* la misma píldora que «Volver a la nave» en los demás modos, sin desenfoque (ver .pe-glass) */
+.pe-root .pe-exit{all:unset;box-sizing:border-box;position:absolute;top:var(--pe-t);right:var(--pe-r);display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 16px;border-radius:999px;pointer-events:auto;cursor:pointer;
+  border:1px solid var(--line,rgba(170,140,255,.28));background:var(--panel,rgba(18,12,36,.72));color:var(--text,#e9e2ff);font:600 12px/1 var(--pe-data);letter-spacing:.06em;white-space:nowrap;transition:color .25s,border-color .25s}
+.pe-root .pe-exit:hover{border-color:var(--pe-lilac);color:var(--pe-cyan)}
+.pe-root .pe-exit:focus-visible,.pe-tasks-h:focus-visible,.pe-help-x:focus-visible,.pe-lockc:focus-visible{outline:1px solid var(--pe-cyan);outline-offset:3px}
 .pe-modes{position:absolute;top:calc(var(--pe-t) + 52px);right:var(--pe-r);display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding-right:4px}
 .pe-tog,.pe-est{display:contents}
 .pe-chip{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;gap:8px;font-family:var(--pe-data);font-size:10px;letter-spacing:.12em;color:rgba(190,180,220,.72);white-space:nowrap;transition:color .3s,opacity .3s}
@@ -295,12 +297,12 @@ const CSS = `
 .pe-root.pe-bajo .pe-sub{bottom:calc(var(--pe-b) + 92px)}
 .pe-root.pe-bajo .pe-lock,.pe-root.pe-short .pe-lock,.pe-root.pe-narrow .pe-lock{place-items:center;padding-bottom:0}
 .pe-root.pe-narrow{--pe-l:max(14px,calc(env(safe-area-inset-left,0px) + 8px));--pe-r:max(14px,calc(env(safe-area-inset-right,0px) + 8px));--pe-t:calc(12px + env(safe-area-inset-top,0px))}
-.pe-narrow .pe-brand{max-width:calc(100% - 150px);gap:3px}
+.pe-narrow .pe-brand{max-width:calc(100% - 180px);gap:3px}
 .pe-narrow .pe-title{font-size:9.5px;letter-spacing:.24em;line-height:1.55}
 .pe-narrow .pe-title .pe-sep{display:none}
 .pe-narrow .pe-title em{display:block;font-size:8.5px;letter-spacing:.2em}
-.pe-narrow .pe-loc,.pe-narrow .pe-clock{font-size:10px}
-.pe-narrow .pe-exit{font-size:12px;padding:8px 12px}
+.pe-narrow .pe-loc,.pe-narrow .pe-clock{font-size:10px;letter-spacing:0;gap:8px}
+.pe-narrow .pe-exit{font-size:11px;letter-spacing:.03em;padding:0 13px}
 .pe-narrow .pe-panel{top:calc(var(--pe-t) + 84px);transform:none;width:calc(50% - var(--pe-l) - 8px);padding:7px 9px 8px}
 .pe-narrow .pe-life{left:var(--pe-l)}.pe-narrow .pe-nav{right:var(--pe-r)}
 .pe-narrow .pe-proy::before{inset:4px;border-radius:16px;box-shadow:0 0 16px 8px rgba(7,3,18,.72)}
@@ -344,7 +346,7 @@ const CSS = `
 .pe-short .pe-title{font-size:9.5px;letter-spacing:.22em}
 .pe-short .pe-brand{gap:2px}
 .pe-short .pe-loc,.pe-short .pe-clock{font-size:10px}
-.pe-short .pe-exit{font-size:12px;padding:7px 13px}
+.pe-short .pe-exit{min-height:32px;padding:0 14px}
 .pe-short .pe-panel{top:calc(var(--pe-t) + 62px);width:190px;padding:7px 11px 8px}
 .pe-short .pe-life{left:calc(var(--pe-l) + 2px);transform:perspective(900px) rotateY(11deg);transform-origin:0 0}
 .pe-short .pe-nav{right:calc(var(--pe-r) + 2px);transform:perspective(900px) rotateY(-11deg);transform-origin:100% 0;top:calc(var(--pe-t) + 104px)}
@@ -404,6 +406,9 @@ const CSS = `
 
 .pe-touch .pe-tog .pe-chip{position:relative;gap:7px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--pe-edge);background:rgba(16,9,34,.60);color:var(--pe-dim)}
 .pe-touch .pe-tog .pe-chip::after{content:"";position:absolute;inset:-6px -3px}
+.pe-touch .pe-exit{min-height:34px}
+.pe-touch.pe-short .pe-exit{min-height:30px}
+.pe-touch .pe-exit::after{content:"";position:absolute;inset:-7px -5px}
 .pe-touch .pe-tog .pe-chip.pe-on{color:var(--pe-ink);border-color:rgba(196,172,255,.36)}
 .pe-touch .pe-tog .pe-chip:active{background:rgba(130,90,230,.40)}
 .pe-touch .pe-tog [data-k="mCam"]:not(.pe-ext) i{background:none;border-color:currentColor;box-shadow:none}
@@ -433,6 +438,7 @@ const CSS = `
 /* apaisado */
 .pe-touch.pe-short .pe-modes{top:var(--pe-t);left:0;right:0;align-items:center;gap:7px;padding:0}
 .pe-touch.pe-short .pe-tog{display:flex;gap:6px}
+.pe-touch.pe-short .pe-brand{max-width:calc(50% - 192px)}
 .pe-touch.pe-short .pe-est{display:flex;gap:14px}
 .pe-touch.pe-short .pe-life,.pe-touch.pe-short .pe-nav{top:calc(var(--pe-t) + 38px)}
 .pe-touch.pe-short .pe-top{top:calc(var(--pe-t) + 60px)}
@@ -770,7 +776,7 @@ export function createHUD({ container, opts = {} } = {}) {
       el = document.createElement('div');
       el.className = 'pe-mk';
       el.innerHTML = '<i class="pe-mk-d"></i><b class="pe-mk-a"></b><span class="pe-mk-l"><span></span> · <em></em></span>';
-      el._lab = el.querySelector('.pe-mk-l > span'); el._dst = el.querySelector('.pe-mk-l em'); el._arr = el.querySelector('.pe-mk-a');
+      el._lab = el.querySelector('.pe-mk-l > span'); el._dst = el.querySelector('.pe-mk-l em'); el._arr = el.querySelector('.pe-mk-a'); el._rot = el.querySelector('.pe-mk-l');
       N.marks.appendChild(el); marks.set(m.id, el);
     }
     return el;
@@ -825,8 +831,10 @@ export function createHUD({ container, opts = {} } = {}) {
         setC(el, 'pe-done', !!m.done);
         setC(el, 'pe-act', !m.done && activeIds.has(m.id));
         const dx = p.x - from.x, dy = p.y - from.y, dz = p.z - from.z;
-        setT(el._lab, m.label || '');
-        setT(el._dst, dist(Math.sqrt(dx * dx + dy * dy + dz * dz)));
+        const rot = m.label || '', lej = dist(Math.sqrt(dx * dx + dy * dy + dz * dz));
+        setT(el._lab, rot); setT(el._dst, lej);
+        const med = (rot.length + lej.length + 3) * 3.52 + 12, cx = Math.round(Math.max(med, Math.min(W - med, x)) - x);   // cerca del borde el rótulo se corre hacia dentro para verse entero
+        setS(el._rot, 'transform', cx ? `translateX(calc(-50% + ${cx}px))` : '');
         setC(el, 'pe-hid', false);
       }
     }
@@ -1016,7 +1024,7 @@ export function createHUD({ container, opts = {} } = {}) {
     if (data.ubicacion !== undefined) ubicacion = data.ubicacion;
     setT(N.loc, ubicacion || '');
     setT(N.clock, 'T+' + mmss(clock));
-    setT(N.phase, phase === 'exterior' ? (eva.inside ? 'En la esclusa' : 'En el exterior') : (PHASE_TXT[phase] || ''));
+    setT(N.phase, phase === 'exterior' ? (eva.inside ? 'En la esclusa' : 'En el exterior') : ((W < 640 || H < 500 ? PHASE_CORTO : PHASE_TXT)[phase] || ''));
 
     // oxígeno
     const o2 = clamp01(eva.oxygen ?? 1);

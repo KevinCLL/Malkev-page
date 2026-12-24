@@ -67,7 +67,7 @@ void main() {
 
   /** Reparte sondas: una por sala y varias en las largas. `libres` = posiciones con aire alrededor (sondas de luz). */
   function repartir(libres = []) {
-    sondas = [];
+    sondas = []; cola = []; enCurso = null; cara = 0;
     for (const s of plano.salas) {
       if (!s) continue;
       const w = s.x1 - s.x0, d = s.z1 - s.z0, nx = Math.max(1, Math.round(w / 8)), nz = Math.max(1, Math.round(d / 8));
@@ -124,7 +124,7 @@ void main() {
         if (!enCurso) { enCurso = cola.shift(); cara = 0; if (!enCurso) break; cubeCam.position.set(enCurso.x + plano.origen[0], enCurso.y + plano.origen[1], enCurso.z + plano.origen[2]); cubeCam.updateMatrixWorld(true); }
         cubo.texture.generateMipmaps = cara === 5;
         renderer.setRenderTarget(cubo, cara); renderer.render(scene, cubeCam.children[cara]);
-        if (++cara === 6) { filtrar(enCurso); enCurso.lista = true; escribir(enCurso); enCurso = null; U.uReflPar.value.z = 1; }
+        if (++cara === 6) { filtrar(enCurso); enCurso.lista = true; escribir(enCurso); enCurso = null; U.uReflPar.value.z = 1; break; }
       }
     } finally { U.uMotor.value.y = pase; U.uPlanarPar.value.x = pl; renderer.setRenderTarget(rt); renderer.autoClear = auto; }
     return true;
@@ -177,7 +177,7 @@ void main() {
   return {
     repartir, pedir, avanzar, espejo,
     apagarEspejo() { U.uPlanarPar.value.x = 0; if (rtPlano) { rtPlano.dispose(); rtPlano = null; } },
-    get sondas() { return sondas; }, get pendientes() { return cola.length + (enCurso ? 1 : 0); }, get atlas() { return atlas; }, get plano() { return rtPlano; },
+    get sondas() { return sondas; }, get pendientes() { return cola.length + (enCurso ? 1 : 0); }, get siguiente() { return enCurso || cola[0] || null; }, get atlas() { return atlas; }, get plano() { return rtPlano; },
     set activo(v) { activo = v; U.uReflPar.value.w = v ? 1 : 0; }, get activo() { return activo; },
     /** true: las fotos se pintan con la salida de pantalla (niveles sin HDR), así no se compila una variante más de cada material. */
     set directo(v) { if (v !== directo) { directo = v; if (enCurso) { cola.unshift(enCurso); enCurso = null; } } }, get directo() { return directo; },

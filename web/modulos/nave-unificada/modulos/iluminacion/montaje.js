@@ -41,9 +41,9 @@ export default async function montar(M) {
       const a = RP?.ajustes?.();
       p = setupPipeline(renderer, scene, camera, a?.nombre ?? M.calidad?.() ?? 'alto', {
         plano, luces: M.luces, puertas: leerPuertas(plano), claraboya: M.exterior?.claraboya, sol: SOL_NAVE,
-        espejo: traje.suelos, sinRebote: traje.sinRebote, estructura: traje.estructura(), sala: salaActual(), hornear: true,
+        espejo: traje.suelos, sinRebote: traje.sinRebote, estructura: traje.estructura(), sala: salaActual(), hornear: false,
         gradacion: prefs.color === 'sala' ? null : prefs.color,
-        mostrarTodo: si => { if (si) M.visibilidad?.pausar?.(); else M.visibilidad?.reanudar?.(); },
+        mostrarTodo: (si, p) => { const v = M.visibilidad; if (!v) return; if (si) p ? v.fotografiar(...p) : v.pausar(); else v.fotografiando ? v.fotografiar() : v.reanudar(); },
       });
       soltar.push(RP?.onChange ? conectarRendimiento(p, RP) : conectarCalidad(p, M));
 

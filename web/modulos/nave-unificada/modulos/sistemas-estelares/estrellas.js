@@ -1047,10 +1047,10 @@ export function createStar(star = {}, opts = {}) {
     const inner = d ? Math.max(d.interior ?? R * 3, R * 2.8) : 0, outer = d ? Math.max(d.exterior ?? R * 9, inner * 1.6) : 0;
     const bh = T(crearAgujeroNegro({
       R, interior: inner, exterior: outer, disco: !!d, temperatura: d?.temperatura ?? 7000, sentido: rng.chance(0.5) ? 1 : -1,
-      calidad: opts.detail || 'media', semilla: rng.range(0, 90), tiempo, cielo: opts.cielo || null,
+      calidad: opts.detail || 'media', semilla: rng.range(0, 90), tiempo, cielo: opts.cielo || null, nebulosa: !!flags.nebulosa, delante: opts.delante || null,
     }));
     tilt.add(bh.mesh, bh.ocultador);
-    lens = { radius: bh.radioSombra, strength: 2 };
+    lens = { radius: bh.radioSombra, strength: 2, R, alcance: bh.alcance };
     glowRadius = Math.max(glowRadius, outer);
     if (flags.jets) chorros({ length: outer * 2.6, base: R * 0.32, tip: outer * 0.055, colA: 0xcfe0ff, colB: 0x7a6cff, knots: 0.5, knotFreq: 5, speed: 2.5, intensity: 0.32, flicker: 0.15, order: 8 });
   }

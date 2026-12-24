@@ -4,6 +4,7 @@
 // Todo sale del plano: flancos a ras de los muros interiores, ventanas y claraboya con la sala de verdad detrás, compuerta de la esclusa…
 import * as THREE from 'three';
 import { prepararPintura } from './pintura.js';
+import { ponLibelula } from './libelula.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -309,24 +310,28 @@ export function materialChapa(calidad, motivo = null) {
       #ifdef CON_MOTIVO
         attribute vec2 aPin; varying vec2 vPin;
       #endif
-      attribute vec2 aSuv; attribute vec4 aCol, aDat; varying vec2 vSuv; varying vec4 vColR; varying float vAo; flat varying vec3 vEst;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vSuv = aSuv; vColR = aCol; vAo = aDat.x; vEst = aDat.yzw;\n #ifdef CON_MOTIVO\n vPin = aPin;\n #endif');
+      attribute float aLuz; centroid varying float vLuz;   // centroid: en una pieza más fina que un píxel, el MSAA leería estos valores fuera del triángulo
+      ${simple ? 'attribute float aSol; centroid varying float vSol;' : ''}
+      attribute vec2 aSuv; attribute vec4 aCol, aDat; varying vec2 vSuv; centroid varying vec4 vColR; centroid varying float vAo; flat varying vec3 vEst;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vSuv = aSuv; vColR = aCol; vAo = aDat.x; vEst = aDat.yzw; vLuz = aLuz;' + (simple ? ' vSol = 1. - aSol;' : '') + '\n #ifdef CON_MOTIVO\n vPin = aPin;\n #endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      ${simple ? '#define CHAPA_SIMPLE' : ''}
+      ${simple ? '#define CHAPA_SIMPLE\n centroid varying float vSol;' : ''}
       #ifdef CON_MOTIVO
         varying vec2 vPin; uniform sampler2D tMotivo;
       #endif
-      varying vec2 vSuv; varying vec4 vColR; varying float vAo; flat varying vec3 vEst;`)
+      centroid varying float vLuz; varying vec2 vSuv; centroid varying vec4 vColR; centroid varying float vAo; flat varying vec3 vEst;`)
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${GLSL_CHAPA}`)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = vColR.rgb; float gRug = vColR.a, gMet = vEst.z, gAo = vAo; vec2 gGr = vec2(0.); chapa(diffuseColor.rgb, gRug, gMet, gGr, gAo); diffuseColor.rgb *= mix(.8, 1., gAo);')
+      .replace('#include <color_fragment>', 'diffuseColor.rgb = clamp(vColR.rgb, 0., 1.); float gRug = vColR.a, gMet = vEst.z, gAo = clamp(vAo, 0., 1.); vec2 gGr = vec2(0.); chapa(diffuseColor.rgb, gRug, gMet, gGr, gAo); diffuseColor.rgb *= mix(.8, 1., gAo);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (diffuseColor.rgb + .02) * vec3(.80, .75, 1.) * clamp(vLuz, 0., 4.);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRug;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMet;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (gGr.x != 0. || gGr.y != 0.) normal = inclina(normal, gGr);')
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo * gAo;
         #ifdef USE_CLEARCOAT
           float barniz = (1. - .85 * step(.5, gMet)) * step(vEst.x, 5.5); clearcoatSpecularIndirect *= gAo * barniz; clearcoatSpecularDirect *= barniz;
         #endif`);
+    if (simple) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vSol;'));   // sin mapa de sombras, la de la panza va por vértice
   };
-  m.customProgramCacheKey = () => 'mkv-chapa-5-' + calidad + (motivo ? '-motivo' : '');
+  m.customProgramCacheKey = () => 'mkv-chapa-7-' + calidad + (motivo ? '-motivo' : '');
   return m;
 }
 
@@ -385,7 +390,7 @@ function materialCristal(modo, uni) {
   return m;
 }
 
-// Luces lineales y toberas encendidas: color HDR por vértice + modo (0 fija · 1 motor · 2..3 carrera por el anillo · 4 parpadeo de baliza)
+// Luces lineales y toberas encendidas: color HDR por vértice + modo (0 fija · 1 motor · 2..3 carrera por el aro · 4 parpadeo de baliza)
 function materialLuz(uni) {
   return new THREE.ShaderMaterial({
     uniforms: uni, side: THREE.DoubleSide,
@@ -419,7 +424,7 @@ function crearHalos(lista, uni) {
   const m = new THREE.ShaderMaterial({
     uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec3 iP; attribute vec4 iC; attribute vec2 iD; uniform float uT; varying vec2 vU; varying vec3 vC;
-      void main(){ vU = position.xy; float k = 1., f = fract(uT * .5 + iD.y);
+      void main(){ vU = position.xy; float k = 1., f = fract(uT * .625 + iD.y);
         if (iC.w > .5 && iC.w < 1.5) k = step(f, .035) + step(abs(f - .11), .018);           // estrobo doble
         else if (iC.w > 1.5) k = .12 + .88 * pow(.5 + .5 * cos(6.2832 * (uT * .36 + iD.y)), 6.); // baliza lenta
         vec4 mv = modelViewMatrix * vec4(iP, 1.); float d = -mv.z, r = iD.x * (1. + d * .012) * (.75 + .25 * k);
@@ -492,6 +497,8 @@ class Rotulos {
   }
   franja(c, U, W, hw, hh, color = '#e9a94e', alfa = 1, paso = 0.22, sep = 0.004) { this._q(c, U, W, hw, hh, [[-hw / paso, -hh / paso], [hw / paso, -hh / paso], [hw / paso, hh / paso], [-hw / paso, hh / paso]], [...lin(color), alfa], 1, sep); }
   solido(c, U, W, hw, hh, color, alfa = 1, sep = 0.003) { this._q(c, U, W, hw, hh, [[-1, -1], [1, -1], [1, 1], [-1, 1]], [...lin(color), alfa], 2, sep); }
+  // ventanita encendida: el alfa por encima de 1 es el brillo
+  luz(c, U, W, hw, hh, color, k, sep = 0.005) { this._q(c, U, W, hw, hh, [[-1, -1], [1, -1], [1, 1], [-1, 1]], [...lin(color), 1.05 + k], 2, sep); }
   // cuadrilátero libre (librea) y contorno de panel de acceso con esquinas redondeadas y tornillos
   cuatro(a, b, c, d, color, alfa = 1, sep = 0.0035) { const n = V().subVectors(b, a).cross(V().subVectors(d, a)).normalize(), k = this.nv, col = [...lin(color), alfa]; for (const q of [a, b, c, d]) { this.p.push(q.x + n.x * sep, q.y + n.y * sep, q.z + n.z * sep); this.n.push(n.x, n.y, n.z); this.u.push(0, 0, 2); this.c.push(...col); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); this.nv += 4; }
   panel(c, U, W, hw, hh, color, alfa = 1, sep = 0.004) { this._q(c, U, W, hw, hh, [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]], [...lin(color), alfa], 4 + Math.min(0.99, hw / 4) + Math.round(hh * 100) * 10, sep); }
@@ -504,14 +511,15 @@ class Rotulos {
       sh.uniforms.uAtlas = { value: tex };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec3 aU; attribute vec4 aC; varying vec3 vU3; varying vec4 vC4;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vU3 = aU; vC4 = aC;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n uniform sampler2D uAtlas; varying vec3 vU3; varying vec4 vC4;')
-        .replace('#include <color_fragment>', `diffuseColor = vC4;
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vC4.rgb * max(vC4.a - 1.05, 0.);')
+        .replace('#include <color_fragment>', `diffuseColor = vC4.a > 1.05 ? vec4(vC4.rgb * .1, 1.) : vC4;
           if (vU3.z < .5) { float d = texture2D(uAtlas, vU3.xy).r, w = max(fwidth(d), .004); diffuseColor.a *= smoothstep(.5 - w, .5 + w, d); }
           else if (vU3.z < 1.5) { float s = vU3.x + vU3.y, w = fwidth(s); float f = abs(fract(s) - .5) * 2.; diffuseColor.a *= clamp((f - .5) / (w * 2.) + .5, 0., 1.); }
           else if (vU3.z > 3.9) { float hh = floor(vU3.z / 10.) / 100., hw = (mod(vU3.z, 10.) - 4.) * 4.; vec2 q = abs(vU3.xy) - vec2(hw, hh) + .09; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .07, w = fwidth(d); float l = clamp((.006 - abs(d)) / w + .5, 0., 1.) * min(1., .016 / w); vec2 t = abs(abs(vU3.xy) - vec2(hw, hh) + .075); l = max(l, smoothstep(.016 + w, .016 - w, length(t))); diffuseColor.a *= l; }
           else if (vU3.z > 2.5) { float r = length(vU3.xy), w = fwidth(r); diffuseColor.a *= smoothstep(1., 1. - w * 1.5, r) * smoothstep(.86 - w, .86 + w, r); }
           if (diffuseColor.a < .004) discard;`);
     };
-    m.customProgramCacheKey = () => 'mkv-rotulos-2';
+    m.customProgramCacheKey = () => 'mkv-rotulos-4';
     const o = new THREE.Mesh(g, m); o.name = 'rotulos'; o.receiveShadow = true; o.renderOrder = 1; return o;
   }
 }
@@ -595,6 +603,7 @@ export function buildHull(layout, opts = {}) {
   const pin = opts.pintura?.paleta ? prepararPintura(opts.pintura, calidad) : null, MAT = pin ? pin.acabados(ACABADOS) : ACABADOS, tono = pin ? pin.tono : h => h;   // la pintura elegida en el hangar
   const P = leerPlano(layout), { L, W, H } = P, zc = W / 2, hw = W / 2, h = P.compuerta, hx = h.x, sk = P.claraboya || { x0: P.puente.x0 + 2.5, x1: P.puente.x1 - 2, z0: zc - 3.5, z1: zc + 3.5, y: H };
   const paso = alta ? 0.75 : baja ? 2.2 : 1.2, seg = alta ? 1 : baja ? 0.45 : 0.7, sg = n => Math.max(6, Math.round(n * seg));
+  const SOL = V().copy(opts.sol || V(0.62, 0.55, 0.56)).normalize();
   const T = new Taller(), al = rng(4711), rnd = (a, b) => a + (b - a) * al();
   const E = { p: [], c: [], i: [], nv: 0 }, G = { p: [], n: [], a: [], b: [], c: [], i: [], nv: 0 }, halos = [], solidos = [];
   const object = new THREE.Group(); object.name = 'La Malkevnia · casco';
@@ -674,7 +683,7 @@ export function buildHull(layout, opts = {}) {
     }
   }
   { // sonda de proa y corona de sensores
-    const y = -1.29, xs = L + 20.4; T.usa(MAT.metal, 2); T.cil(V(xs, y, zc), V(xs + 1.9, y, zc), 0.12, 0.07, 12); T.cil(V(xs + 1.9, y, zc), V(xs + 6.2, y, zc), 0.035, 0.02, 8); T.usa(MAT.oro, 3); T.bola(V(xs + 1.9, y, zc), 0.15, 14, 8);
+    const y = -1.29, xs = L + 20.4; T.usa(MAT.metal, 2); T.cil(V(xs, y, zc), V(xs + 1.9, y, zc), 0.12, 0.07, 12); T.cil(V(xs + 1.9, y, zc), V(xs + 6.2, y, zc), 0.035, 0.02, 8); T.usa(MAT.oro, 3); T.bola(V(xs + 1.9, y, zc), 0.15, 14, 8); T.usa(MAT.violeta, 3); T.bola(V(xs + 6.2, y, zc), 0.055, 12, 8);
     const xc = L + 14.2, S = mo.sec(xc), za = S[2], zb = S[3];   // aro de sensores alrededor del morro, uno de cada tres violeta
     for (let k = -3; k <= 3; k++) { T.usa(k % 3 ? MAT.negro : MAT.violeta, 4); T.caja(xc, S[1] + 0.02, zc + za * k / 3.3, 0.34, 0.06, za * 0.1, 0.03); }
     for (const s of [-1, 1]) { T.usa(MAT.negro, 4); T.caja(xc, (S[4] + S[5]) / 2, zc + s * (zb - 0.02), 0.34, (S[4] - S[5]) * 0.3, 0.06, 0.03); }
@@ -722,7 +731,7 @@ export function buildHull(layout, opts = {}) {
     T.usa(MAT.asidero, 83); for (const s of [-1, 1]) T.caja(mx + s * 0.33, ms.y, zc + 0.44, 0.03, 0.2, 0.05, 0.012);
     T.usa(MAT.perlaLisa, 84); T.caja(mx, my0 + 3.1, zc, 0.5, 0.07, 0.12, 0.02); T.usa(MAT.negro, 84); T.bola(V(mx + 0.42, my0 + 3.32, zc), 0.17, 16, 10); T.usa(MAT.metal, 84); T.cil(V(mx - 0.4, my0 + 3.1, zc), V(mx - 0.4, my0 + 3.9, zc), 0.03, 0.015, 8); T.cil(V(mx, my0 + 3.6, zc), V(mx, my0 + 4.7, zc), 0.02, 0.008, 6);
     solido(caja6(mx - 0.6, my0, zc - 0.6, mx + 0.6, my0 + 3.8, zc + 0.6), (x, y, z) => Math.min(Math.max(Math.hypot(x - mx, z - zc) - 0.17, my0 - y, y - my0 - 3.7), Math.max(Math.abs(x - mx) - 0.36, Math.abs(y - ms.y) - 0.29, Math.abs(z - zc - 0.2) - 0.26)));
-    halos.push({ p: V(mx, my0 + 4.72, zc), c: '#ff4a3a', k: 2.4, r: 0.55, modo: 2, fase: 0.1 });
+    halos.push({ p: V(mx, my0 + 4.72, zc), c: '#a57bff', k: 2.6, r: 0.55, modo: 2, fase: 0.1 });
   }
 
   // antena parabólica orientable
@@ -741,6 +750,7 @@ export function buildHull(layout, opts = {}) {
   }
 
   // ---------- 4. quilla, bodega y depósitos ventrales ----------
+  const nPanza = T.nv;
   T.usa(MAT.grafito, 91);
   cuerpo([[7, yB + 0.1, 3.8, 4.2, yB - 0.1, yB - 0.35, 3.4, yB - 0.6], [11, yB + 0.1, 4, 4.5, yB - 0.1, yB - 0.8, 3.6, yB - 1.15], [xP0 - 4, yB + 0.1, 4, 4.5, yB - 0.1, yB - 0.8, 3.6, yB - 1.15], [xP0 + 5, yB + 0.1, 2.4, 2.9, yB - 0.05, yB - 0.25, 2, yB - 0.45]], { canto: 0.06, sem: 91, mats: { 4: MAT.perla } });
   for (const s of [-1, 1]) for (const [x0, x1, m] of [[14, 25.5, MAT.oro], [27.5, 39, MAT.plata]]) {
@@ -749,6 +759,12 @@ export function buildHull(layout, opts = {}) {
     solido(caja6(x0, y - r, z - r, x1, y + r, z + r), (x, yy2, zz) => { const c = clamp(x, x0 + r, x1 - r); return Math.hypot(x - c, yy2 - y, zz - z) - r; });
   }
   luzL(V(12, yB - 0.35, zc + 4.53), V(xP0 - 5, yB - 0.35, zc + 4.53), 0.035, EZ, '#7a4bff', 1.5); luzL(V(12, yB - 0.35, zc - 4.53), V(xP0 - 5, yB - 0.35, zc - 4.53), 0.035, V(0, 0, -1), '#7a4bff', 1.5);
+
+  { // domo oscuro de sensores, por delante de la lanzadera
+    const x = L - 1.4, y = yB + 0.09; T.con(new THREE.Matrix4().makeTranslation(x, y, zc).multiply(new THREE.Matrix4().makeScale(1.5, 0.66, 1)), () => { T.usa(MAT.grafitoLiso, 97); T.cil(V(0, 0.05, 0), V(0, -0.16, 0), 1.0, 0.95, sg(36)); T.usa({ ...MAT.negro, r: 0.1, m: 0.4 }, 97); T.bola(V(0, -0.1, 0), 0.86, sg(36), sg(20)); });
+    solido(caja6(x - 1.5, y - 0.7, zc - 1, x + 1.5, y, zc + 1), (X, Y, Z) => (Math.hypot((X - x) / 1.5, (Y - y + 0.066) / 0.66, Z - zc) - 0.88) * 0.66);
+  }
+  const lib = ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: L - 6.4, y: yB - 1.62, z: zc, panza: yB }), nPanzaFin = T.nv;
 
   // ---------- 5. popa: motores alineados con las toberas de la sala de máquinas ----------
   const ye = H / 2, motores = [{ z: zc - 7, r: 2.1, x: -5.6, l: 5.6, R: 2.45, g: 0.95 }, { z: zc + 7, r: 2.1, x: -5.6, l: 5.6, R: 2.45, g: 0.95 }, { z: zc, r: 2.35, x: -7, l: 8.2, R: 3.25, g: 1.25 }];
@@ -789,7 +805,17 @@ export function buildHull(layout, opts = {}) {
     solido(caja6(mn.x - 0.2, mn.y - 0.2, mn.z - 0.2, mxx.x + 0.2, mxx.y + 0.2, mxx.z + 0.2), (x, y, z) => { const yy2 = y - o.y, zz = z - o.z, b = yy2 * D.y + zz * D.z, c = yy2 * N.y + zz * N.z; return Math.max(Math.abs(c) - 0.13, -b, b - S - 0.1, (xr0 + kA * b - x) * qA - 0.1, (x - xr1 - kB * b) * qB - 0.1); });
   }
 
-  // ---------- 6. anillo de salto (fijo durante los paseos), unido por cuatro brazos ----------
+  { // deriva: la aleta vertical de popa, con el estrobo blanco en lo alto
+    const A = [0.9, yT + 0.05], B = [8.3, yT + 1.55], C = [5.2, yT + 3.9], D = [3.3, yT + 3.9], q = ([x, y], n = 0) => V(x, y, zc + n), al1 = y => lerp(0.17, 0.09, (y - yT) / 3.9);
+    T.usa(MAT.grafito, 126); for (const s of [1, -1]) { const v = [A, B, C, D].map(k => q(k, s * al1(k[1]))); s > 0 ? T.cuad(...v, { nu: 6, nw: 4 }) : T.cuad(v[1], v[0], v[3], v[2], { nu: 6, nw: 4 }); }
+    T.usa(MAT.perlaLisa, 127); T.cil(q(B), q(C), 0.19, 0.13, sg(12)); T.cil(q(A), q(D), 0.18, 0.12, sg(12)); T.cil(q(D), q(C), 0.13, 0.13, sg(12)); T.usa(MAT.grafitoLiso, 127); T.caja(4.1, yT + 4.05, zc, 0.34, 0.1, 0.11, 0.03);
+    for (const s of [1, -1]) for (const [k, a] of [[0.1, 1.5], [0.42, 1.1]]) { const f = t => V(lerp(B[0], C[0], t) - 0.55 - k * 3.4, lerp(B[1], C[1], t), 0), g = t => { const v = f(t); v.z = zc + s * (al1(v.y) + 0.003); return v; }; luzL(g(k ? 0.14 : 0), g(0.9), 0.05, V(0, 0, s), '#7a4bff', a); }
+    const n1 = [C[1] - B[1], B[0] - C[0]], n2 = [A[1] - D[1], D[0] - A[0]], l1 = Math.hypot(...n1), l2 = Math.hypot(...n2);
+    solido(caja6(A[0] - 0.2, yT, zc - 0.25, B[0] + 0.2, C[1] + 0.25, zc + 0.25), (x, y, z) => Math.max(Math.abs(z - zc) - 0.17, y - C[1] - 0.13, ((x - B[0]) * n1[0] + (y - B[1]) * n1[1]) / l1 - 0.15, ((x - A[0]) * n2[0] + (y - A[1]) * n2[1]) / l2 - 0.15));
+    halos.push({ p: V(4.1, yT + 4.22, zc), c: '#ffffff', k: 4, r: 1.1, modo: 1, fase: 0 });
+  }
+
+  // ---------- 6. aro de salto (fijo durante los paseos), unido por cuatro brazos ----------
   const an = { x: 9.6, y: 1.3, R: 20.4, r: 1.05, a: 1.75 };
   {
     const { x, y, R, r, a } = an, c = 0.45, n = sg(160); T.usa(MAT.perla, 131);
@@ -830,7 +856,7 @@ export function buildHull(layout, opts = {}) {
     s > 0 ? T.cuad(q(-1.68, 1), q(1.68, 1), q(1.68, -1), q(-1.68, -1), { nu: 3, nw: 2 }) : T.cuad(q(1.68, 1), q(-1.68, 1), q(-1.68, -1), q(1.68, -1), { nu: 3, nw: 2 });
     T.usa(MAT.metal, 147); T.caja(...o.clone().addScaledVector(D, -l * 0.34).toArray(), 1.6, 0.035, 0.05, 0.015, ej);
   }
-  halos.push({ p: V(xF - 1.2, H + 0.2, W + 0.12), c: '#39ff9a', k: 1.5, r: 0.5 }, { p: V(xF - 1.2, H + 0.2, -0.12), c: '#ff3a2e', k: 1.8, r: 0.5 }, { p: V(24, yE + 0.2, zc), c: '#ff4a3a', k: 3, r: 1, modo: 2, fase: 0.45 }, { p: V(30, yB - 1.3, zc), c: '#ff4a3a', k: 3, r: 1, modo: 2, fase: 0.95 }, { p: V(L + 26.6, -1.29, zc), c: '#cfe6ff', k: 1.6, r: 0.4, modo: 2, fase: 0.7 });
+  halos.push({ p: V(xF - 1.2, H + 0.2, W + 0.12), c: '#39ff9a', k: 1.5, r: 0.5 }, { p: V(xF - 1.2, H + 0.2, -0.12), c: '#ff3a2e', k: 1.8, r: 0.5 }, { p: V(34, yB - 1.3, zc), c: '#ffffff', k: 4, r: 1, modo: 1, fase: 0.5 }, { p: V(L + 26.6, -1.29, zc), c: '#a57bff', k: 2.8, r: 0.6, modo: 2, fase: 0.7 });
   for (const [a, b, c] of [[xF - 1.2, H + 0.2, W], [xF - 1.2, H + 0.2, 0]]) { T.usa(MAT.metal, 143); T.caja(a, b, c, 0.14, 0.07, 0.09, 0.02); }
 
   // ---------- 8. esclusa: túnel, marco, foco, anilla del cable y taquilla ----------
@@ -890,7 +916,7 @@ export function buildHull(layout, opts = {}) {
   carril('vientre', [[xa, 0.2, zE], [xa, yI + 0.1, zE + 0.05], [xa, yI - 0.2, zE - 0.3], [xa, yB + 0.1, zc + hw - 3.3], [xa, yB, zc + hw - 3.9], [xa, yB, zc + 5.2]]);
 
   // ---------- 10. rótulos ----------
-  const letras = [['LA MALKEVNIA', 92, 0.46], ['MKV-01', 64, 0.5], ['MKV-01 · EXPLORACIÓN PROFUNDA', 34, 0.42], ['ESCLUSA 01', 48, 0.46], ['SALIDA EXTERIOR', 34, 0.42], ['PELIGRO · VACÍO', 34, 0.46], ['ANILLA DE ANCLAJE', 28, 0.42], ['TAQUILLA DE REPUESTOS', 28, 0.42], ['NO PISAR', 34, 0.46], ['CLARABOYA DEL PUENTE', 28, 0.4], ['MÓDULO DE SENSORES MS-4', 28, 0.4], ['ARO DE SALTO', 48, 0.44], ['RCS', 34, 0.46], ['ESTRIBOR', 34, 0.42], ['BABOR', 34, 0.42], ['BODEGA', 48, 0.44], ['→', 48, 0.5], ['▲', 48, 0.46], ['01', 92, 0.56]].map(([t, px, g]) => ({ t, px, g }));
+  const letras = [['LA MALKEVNIA', 92, 0.46], ['MKV-01', 64, 0.5], ['MKV-01 · EXPLORACIÓN PROFUNDA', 34, 0.42], ['ESCLUSA 01', 48, 0.46], ['SALIDA EXTERIOR', 34, 0.42], ['PELIGRO · VACÍO', 34, 0.46], ['ANILLA DE ANCLAJE', 28, 0.42], ['TAQUILLA DE REPUESTOS', 28, 0.42], ['NO PISAR', 34, 0.46], ['CLARABOYA DEL PUENTE', 28, 0.4], ['MÓDULO DE SENSORES MS-4', 28, 0.4], ['ARO DE SALTO', 48, 0.44], ['RCS', 34, 0.46], ['ESTRIBOR', 34, 0.42], ['BABOR', 34, 0.42], ['BODEGA', 48, 0.44], ['LIBÉLULA', 48, 0.44], ['→', 48, 0.5], ['▲', 48, 0.46], ['01', 92, 0.56]].map(([t, px, g]) => ({ t, px, g }));
   const atlas = atlasRotulos(letras), R = new Rotulos(atlas), tinta = pin ? pin.rotulo : '#3d2b78', gris = pin ? pin.gris : '#4a4658', izq = V(-1, 0, 0), up = EY, mz = V(0, 0, -1);
   const libreE = [vE.filter(v => v.x1 < hx).reduce((m, v) => Math.max(m, v.x1), 20) + 0.7, hx - 5.2], anchoN = (t, h2) => { const q = atlas.pos.get(t); return q ? (q.w - 2 * q.ox) * h2 : 1; }, hN = Math.min(1.3, (libreE[1] - libreE[0]) / anchoN('LA MALKEVNIA', 1)), xNe = (libreE[0] + libreE[1]) / 2;
   R.texto('LA MALKEVNIA', V(xNe, 1.78, W), EX, up, hN, tinta); R.texto('MKV-01 · EXPLORACIÓN PROFUNDA', V(xNe, 0.72, W), EX, up, 0.25, gris);
@@ -904,16 +930,34 @@ export function buildHull(layout, opts = {}) {
   R.texto('CLARABOYA DEL PUENTE', V((sk.x0 + sk.x1) / 2, yTecho(60), sk.z1 + 0.62), EX, mz, 0.1, gris); R.texto('NO PISAR', V((sk.x0 + sk.x1) / 2, yTecho(60), sk.z0 - 0.62), EX, mz, 0.14, '#a8461c'); R.franja(V((sk.x0 + sk.x1) / 2, yTecho(60), sk.z1 + 0.42), EX, mz, 3.7, 0.05, '#e9a94e', 0.8, 0.2); R.franja(V((sk.x0 + sk.x1) / 2, yTecho(60), sk.z0 - 0.42), EX, mz, 3.7, 0.05, '#e9a94e', 0.8, 0.2);
   R.texto('MKV-01', V(44, yT, zc + 7.6), EX, mz, 0.42, tinta); R.texto('MKV-01', V(12.5, yT, zc - 7.5), izq, EZ, 0.42, tinta); for (const x of [14, 30, 41]) R.texto('NO PISAR', V(x, yD, zc + 5.32), EX, mz, 0.1, '#b9a4e8', 0.8);
   R.texto('BODEGA', V(30, yB - 1.15, zc), EX, EZ, 0.8, tinta); R.texto('MÓDULO DE SENSORES MS-4', V(mx, ms.y - 0.42, zc + 0.35), EX, up, 0.04, '#d9cff5');
+  lib.rotulos(R, tinta);
+  { // luces de trabajo: tres filas de ventanitas cálidas en cada flanco y las mirillas del aro
+    const q = rng(2026), una = (c, U, W2, n, a, b, enc) => { R.solido(c, U, W2, a + 0.035, b + 0.035, '#17141f', 0.92); if (enc) { const fria = q() < 0.14; R.luz(c, U, W2, a, b, fria ? '#cfe6ff' : '#ffc07a', (fria ? 1.2 : 2.1) * (0.75 + 0.5 * q())); } };
+    for (const [z, U, n] of [[W, EX, EZ], [0, izq, V(0, 0, -1)]]) for (const [y, x0, x1, pas] of [[2.99, 3, xF - 1.6, 0.9], [0.03, 2.2, xF - 1.2, 0.75], [-0.21, 2.6, xF - 1.2, 0.75]]) {
+      let dura = 0, enc = false; for (let x = x0; x < x1; x += pas) { if (dura-- <= 0) { enc = q() < 0.56; dura = Math.floor(q() * (enc ? 6 : 4)); } if (z > 0 && x > hx - 2.2 && x < loc.x + 1.3) continue; una(V(x, y, z), U, EY, n, 0.19, 0.055, enc && q() < 0.9); }
+    }
+    for (let k = 0; k < 24; k++) for (const c of [1, -1]) for (const d of [-0.052, 0, 0.052]) { const a = (k + 1) / 24 * TAU + d, u = V(0, -Math.sin(a), Math.cos(a)), w = V(0, Math.cos(a), Math.sin(a)); una(V(an.x + c * (an.a + 0.004), an.y + Math.cos(a) * (an.R + 0.28), zc + Math.sin(a) * (an.R + 0.28)), c > 0 ? u.negate() : u, w, V(c, 0, 0), 0.24, 0.075, q() < 0.5); }
+  }
   for (const s of [-1, 1]) { R.aro(V(20, yS + 0.62, zc + s * (hw - 2.4)), EX, s > 0 ? V(0, 0.36, -0.94).normalize() : V(0, -0.36, -0.94).normalize(), 0.01, gris); }
 
   // ---------- 11. oclusión ambiental por vértice con la distancia analítica ----------
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   if (!baja) { const pasos = alta ? [0.22, 0.6, 1.5, 3.4] : [0.4, 1.6]; const pesos = alta ? [0.34, 0.3, 0.26, 0.2] : [0.5, 0.45]; for (let i = 0; i < T.nv; i++) { const j = i * 3, x = T.p[j], y = T.p[j + 1], z = T.p[j + 2], nx = T.n[j], ny = T.n[j + 1], nz = T.n[j + 2]; let o = 0; for (let k = 0; k < pasos.length; k++) { const q = pasos[k], d = distancia(x + nx * q, y + ny * q, z + nz * q); o += pesos[k] * clamp(1 - Math.max(d, 0) / q, 0, 1); } T.d[i * 4] = clamp(1 - o, 0.12, 1); } }
+  // luz de los focos fijos, también por vértice: ilumina la lanzadera sin gastar otra luz de verdad
+  const aLuz = new Float32Array(T.nv), b0 = V(), b1 = V(); for (const f of lib.focos) { b0.copy(f.p).subScalar(f.r); b1.copy(f.p).addScalar(f.r); for (let i = 0; i < T.nv; i++) {
+    const j = i * 3, x = T.p[j], y = T.p[j + 1], z = T.p[j + 2]; if (x < b0.x || x > b1.x || y < b0.y || y > b1.y || z < b0.z || z > b1.z) continue;
+    const dx1 = f.p.x - x, dy1 = f.p.y - y, dz1 = f.p.z - z, d = Math.hypot(dx1, dy1, dz1); if (d > f.r) continue; const c = (dx1 * T.n[j] + dy1 * T.n[j + 1] + dz1 * T.n[j + 2]) / Math.max(d, 1e-3); if (c < -0.2) continue;
+    const q = 1 - d / f.r, sombra = clamp(0.35 + distancia(x + dx1 * 0.5 + T.n[j] * 0.1, y + dy1 * 0.5 + T.n[j + 1] * 0.1, z + dz1 * 0.5 + T.n[j + 2] * 0.1) * 3, 0.12, 1); aLuz[i] += f.k * (c * 0.83 + 0.17) * q * q * sombra / (0.6 + d * d * 0.7);
+  } }
   const msAO = typeof performance !== 'undefined' ? performance.now() - t0 : 0;
 
   // ---------- mallas ----------
   const uT = { value: 0 }, uMotor = { value: 1 }, uCam = { value: V(L, 10, W + 40) }, uMesa = { value: V(P.puente.x0 + 3.4, 0, zc) };
-  const mChapa = materialChapa(calidad), gCasco = T.geometria(); let mCasco = mChapa;
+  const mChapa = materialChapa(calidad), gCasco = T.geometria(); let mCasco = mChapa; gCasco.setAttribute('aLuz', new THREE.BufferAttribute(aLuz, 1));
+  if (baja) { // en «Baja» no hay mapa de sombras: lo que cuelga de la panza lleva la del casco por vértice
+    const A = new Float32Array(T.nv); for (let i = nPanza; i < nPanzaFin; i++) { let d = 9; for (const q of [0.5, 1.1, 2, 3.4, 5.5, 8]) d = Math.min(d, distancia(T.p[i * 3] + SOL.x * q, T.p[i * 3 + 1] + SOL.y * q, T.p[i * 3 + 2] + SOL.z * q)); A[i] = clamp(0.5 - d * 2, 0, 1); }
+    gCasco.setAttribute('aSol', new THREE.BufferAttribute(A, 1));
+  }
   if (pin?.motivo) { // el dibujo de la pintura envuelve el casco: u de proa a popa y v del lomo a la quilla, repartido por el contorno de cada cuaderna
     const xp = L + 20.7, lu = xp + 5.2, A = new Float32Array(T.nv * 2), clara = MAT.perla.c[0];
     const cuaderna = (x, morro) => { const S = morro ? mo.sec(x) : main.sec(Math.min(x, L)), hombro = Math.hypot(S[3] - S[2], S[1] - S[4]); return { a: S[2], w: S[3], yS: S[4], hombro, total: S[2] + hombro + S[4] - S[5] + Math.hypot(S[3] - S[6], S[5] - S[7]) + S[6] }; };
@@ -934,7 +978,7 @@ export function buildHull(layout, opts = {}) {
     mV = materialCristal(baja && modoV === 'interior' ? 'brillo' : modoV, { uCam, uMesa, uT }); vidrio = new THREE.Mesh(g, mV); vidrio.name = 'cristales'; const inv = new THREE.Matrix4();
     vidrio.onBeforeRender = (r, s, cam) => { inv.copy(vidrio.matrixWorld).invert(); uCam.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv); }; object.add(vidrio);
   }
-  const rot = R.malla(); object.add(rot); const hal = crearHalos(halos, { uT }); object.add(hal);
+  const rot = R.malla(); object.add(rot); object.add(lib.alas); const hal = crearHalos(halos, { uT }); object.add(hal);
   const puerta = buildHatchDoor(h, { material: mChapa, calidad }); object.add(puerta.object);
   const foco = new THREE.SpotLight(0xe9e0ff, baja ? 0 : 26, 11, 0.85, 0.7, 1.6); foco.position.set(hx, h.height + 0.42, W + 0.62); foco.target.position.set(hx + 0.2, 0.2, W + 2.2); if (!baja) object.add(foco, foco.target);
 
@@ -946,6 +990,7 @@ export function buildHull(layout, opts = {}) {
     hatch: { center: V(hx, h.height / 2, W), outward: V(0, 0, 1), up: V(0, 1, 0), width: h.width, height: h.height, tetherPoint: tether.clone(), inside: V(hx, 1.3, h.z - 1.5) },
     locker: { position: V(loc.x, loc.y, W), normal: V(0, 0, 1) },
     sensor: { position: ms.clone(), normal: V(0, 0, 1), up: V(0, 1, 0) },
+    libelula: lib.centro.clone(),
     welds: [
       { id: 'soldadura-1', position: V(hx - 3.9, 1.72, W), normal: V(0, 0, 1), tangent: V(0.94, 0.34, 0).normalize(), length: 1.1, zona: 'Flanco de estribor, junto a la esclusa' },
       { id: 'soldadura-2', position: V(27.4, yT, zc + 7.45), normal: V(0, 1, 0), tangent: V(0.97, 0, 0.24).normalize(), length: 1.3, zona: 'Lomo de estribor, sobre la biblioteca' },
@@ -954,7 +999,7 @@ export function buildHull(layout, opts = {}) {
     vistas: [
       { id: 'cuarto-de-proa', nombre: 'Amura de estribor', position: V(L + 34, 15, W + 34), target: V(L * 0.56, 1, zc) },
       { id: 'cuarto-de-popa', nombre: 'Aleta de estribor', position: V(-32, 13, W + 30), target: V(L * 0.3, 1, zc) },
-      { id: 'anillo', nombre: 'Bajo el anillo', position: V(24, 9.5, zc + 13), target: V(6, 5, zc) },
+      { id: 'anillo', nombre: 'Bajo el aro de salto', position: V(24, 9.5, zc + 13), target: V(6, 5, zc) },
       { id: 'puente', nombre: 'Frente al puente', position: V(L + 15, 5.6, zc + 9), target: V(L - 3, 1.7, zc) },
       { id: 'cenital', nombre: 'Desde arriba', position: V(L * 0.46, 74, zc + 3), target: V(L * 0.46, 0, zc) },
       { id: 'toberas', nombre: 'Toberas', position: V(-31, 5.5, zc + 15), target: V(-6, 1.5, zc) },
@@ -971,7 +1016,7 @@ export function buildHull(layout, opts = {}) {
     update(dt, t) { uT.value = t % 3600; disco.rotation.set(0, t * 0.021 + 0.6, 0.62 + Math.sin(t * 0.05) * 0.22); },
     dispose() {
       if (disposed) return; disposed = true; object.parent?.remove(object); puerta.dispose();
-      for (const o of [casco, plato, luces, vidrio, rot, hal]) if (o) { o.geometry.dispose(); } for (const m of [mChapa, mCasco, mE, mV, rot.material, hal.material]) m?.dispose(); pin?.dispose(); atlas.tex.dispose(); foco.dispose?.();
+      for (const o of [casco, plato, luces, vidrio, rot, hal]) if (o) { o.geometry.dispose(); } for (const m of [mChapa, mCasco, mE, mV, rot.material, hal.material]) m?.dispose(); pin?.dispose(); lib.dispose(); atlas.tex.dispose(); foco.dispose?.();
     },
   };
   hull.update(0, 0);

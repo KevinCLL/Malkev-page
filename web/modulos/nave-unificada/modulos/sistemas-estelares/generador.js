@@ -375,12 +375,16 @@ const ZONA_NOMBRE = {
   frio: 'Más allá de la línea de hielo', helado: 'Confines helados',
 };
 
+// La ficha de un planeta de un tipo concreto, o null si ese tipo falla con esta semilla.
+function fichaDe(base, opts) {
+  const s = 'p' + hashString(base).toString(36);
+  try { const spec = planetSpec(s, opts); if (spec?.meta) return { s, spec }; } catch (e) { /* un fallo en un tipo no deja sin abrir el sistema */ }
+  return null;
+}
 // Busca una semilla de planeta cuyo tipo sea uno de los deseados.
 function findPlanetSeed(base, deseados, opts) {
-  if (PLANETAS_V2) {
-    const s = 'p' + hashString(base).toString(36);
-    try { const spec = planetSpec(s, opts); if (spec?.meta) return { s, spec, opts }; } catch (e) { /* cae a la búsqueda */ }
-  }
+  const ficha = PLANETAS_V2 && fichaDe(base, opts);
+  if (ficha) return ficha;
   let fallback = null;
   for (let k = 0; k < 48; k++) {
     const s = 'p' + hashString(base + '#' + k).toString(36);
@@ -467,18 +471,21 @@ function makePlanets(rng, node, ctx) {
     const zona = T > 900 ? 'infierno' : T > 330 ? 'caliente' : (a >= hzIn && a <= hzOut) ? 'habitable' : a < hielo ? 'templado' : a < hielo * 6 ? 'frio' : 'helado';
     let tipoDeseado = rng.weighted(tiposParaZona(zona));
     const exo = SEMILLAS_FIJAS.has(ctx.seed) ? [] : exoticosParaZona(zona), re = makeRng(`${ctx.seed}|${node.id}|${i}`, 'exotico');
-    if (exo.length && re() < (PL.EXTERNAL_SHARE ?? 0.35)) tipoDeseado = re.weighted(exo);
+    const exotico = exo.length && re() < (PL.EXTERNAL_SHARE ?? 0.35) ? re.weighted(exo) : null;
     const idx = ctx.planetCount++;
     const periodoPrev = periodDays(a, node.M);
     const acopladoPrev = a < 0.12 * Math.pow(node.M, 1 / 3) || (zona === 'infierno' && rng.chance(0.7));
-    const planetOpts = {
-      tipo: tipoDeseado, acopladoMarea: acopladoPrev,
-      ...(tipoDeseado === 'invernadero' ? {} : { temperatura: Math.round(T - 273) }),   // un invernadero se calienta solo
-      alcance: esGaseoso(tipoDeseado) ? 6.5 : 5,                                        // sitio para lunas y compañeros, en radios
+    const opciones = (tipo) => ({
+      tipo, acopladoMarea: acopladoPrev,
+      ...(tipo === 'invernadero' ? {} : { temperatura: Math.round(T - 273) }),          // un invernadero se calienta solo
+      alcance: esGaseoso(tipo) ? 6.5 : 5,                                               // sitio para lunas y compañeros, en radios
       ...(acopladoPrev ? { multiple: false } : {}),                                     // tan cerca de la estrella no se aguanta una pareja
       contexto: { sistema: ctx.nombre, estrella: node.estrella ? node.estrella.nombre : `${ctx.nombre} ${node.id}`, aUA: sig(a), zona: zona === 'habitable' ? 'habitable' : (zona === 'infierno' || zona === 'caliente') ? 'interior' : 'exterior', periodoDias: sig(periodoPrev, 4) },
-    };
-    const { s: planetSeed, spec } = findPlanetSeed(`${ctx.seed}|${node.id}|${i}`, [tipoDeseado, FALLBACK_V1[tipoDeseado]].filter(Boolean), planetOpts);
+    });
+    const clave = `${ctx.seed}|${node.id}|${i}`, rara = exotico && fichaDe(clave, opciones(exotico));
+    if (rara) tipoDeseado = exotico;   // si el tipo de otro módulo falla, se queda el que ya le había tocado
+    const planetOpts = opciones(tipoDeseado);
+    const { s: planetSeed, spec } = rara || findPlanetSeed(clave, [tipoDeseado, FALLBACK_V1[tipoDeseado]].filter(Boolean), planetOpts);
     const meta = spec.meta;
     const gas = esGaseoso(meta.tipo);
     const e = r2(rng.chance(0.15) ? rng.range(0.15, 0.45) : rng.range(0, 0.08), 3);

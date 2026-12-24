@@ -80,7 +80,7 @@ const mirar = (segundos) => new Promise((bien) => {
     setTimeout(async () => {
       const RP = M && (await import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).catch(() => null));
       const { calls, triangles } = M?.renderer?.info.render ?? {};
-      bien({ cuadros, nivel: RP?.ajustes()?.nombre, escala: RP?.escala(), equipo: localStorage.getItem('malkevnia.equipo.v1'), llamadas: calls, triangulos: triangles });
+      bien({ cuadros, nivel: RP?.ajustes()?.nombre, escala: RP?.escala(), llamadas: calls, triangulos: triangles });
     }, 300);
   };
   requestAnimationFrame(paso);
@@ -156,11 +156,8 @@ for (const { ruta, src } of await sitios(base, pedidas)) {
     });
     console.log(`${ruta}  ${filas.at(-1).fps} fps`);
     // Lo que apunta la propia nave: cuánto dura cada fase del arranque y de dónde sale cada tirón
-    const d = await p.evaluate(() => {
-      const { arranque, tirones } = window.Malkevnia?.diagnostico ?? {};
-      return arranque || tirones ? JSON.stringify({ arranque, tirones: [...(tirones ?? [])].sort((a, c) => c.ms - a.ms).slice(0, 5) }) : '';
-    });
-    if (d) console.log(`  ${d}`);
+    const diagnostico = await p.evaluate(() => window.Malkevnia?.diagnostico?.resumen() ?? '');
+    if (diagnostico) console.log(diagnostico.replace(/^/gm, '    '));
   } catch (e) {
     filas.push({ ruta, errores: e.message.split('\n')[0] });
   }

@@ -25,12 +25,13 @@ import { generateSystem, buildSystem, createBackdrop } from './sistemas-estelare
 
 const MODO = 'sistema';
 const COMANDOS = new Set(['sistema', 'cartografia', 'cartografía', 'carta', 'estrellas']);
-const SEMILLA_CASA = 'malkevnia';
+const PORTADA = 'crisol';   // la primera vez se llega al agujero negro, como en la demo; después, al último sistema visitado
 
 export default async function montar(M) {
   let visor = null;          // visor vivo (mientras dura el modo)
   let abierto = null;        // promesa del modo en curso (se resuelve al volver a la nave)
   let salirModo = null;      // cómo pedir la salida (capa unificada o a mano)
+  let ultimo = PORTADA;      // semilla con la que se abre si no se pide otra
 
   const limpia = (semilla) => (semilla != null && String(semilla).trim() ? String(semilla).trim().slice(0, 80) : undefined);
 
@@ -48,10 +49,10 @@ export default async function montar(M) {
   };
 
   function abrir(semilla) {
-    const s = limpia(semilla);
-    if (visor) { if (s && s !== visor.sistema?.spec.seed) visor.cargar(s); return abierto ?? Promise.resolve(); }
+    const pedida = limpia(semilla), s = pedida ?? ultimo;
+    if (visor) { if (pedida && pedida !== visor.sistema?.spec.seed) visor.cargar(pedida); return abierto ?? Promise.resolve(); }
     if (abierto) return abierto;   // ya entrando (fundido en curso)
-    const fin = () => { visor?.dispose(); visor = null; salirModo = null; };
+    const fin = () => { ultimo = visor?.sistema?.spec.seed ?? ultimo; visor?.dispose(); visor = null; salirModo = null; };
 
     if (M?.modos?.entrar) {
       abierto = Promise.resolve(M.modos.entrar(MODO, {
@@ -59,7 +60,7 @@ export default async function montar(M) {
         botonSalir: false,         // el visor ya trae «⟵ Volver a la nave»
         salirConEsc: false,        // el visor gestiona Esc: primero cierra la ficha abierta, después sale
         ambiente: 'espacio',
-        idDestino: s ?? SEMILLA_CASA,
+        idDestino: s,
         crear: ({ contenedor, salir, calidad }) => {
           let saliendo = false;
           salirModo = () => { if (!saliendo) { saliendo = true; salir(); } };
@@ -87,7 +88,7 @@ export default async function montar(M) {
       };
     });
     visor = crearVisor({ contenedor: capa, semilla: s, calidad: M?.calidad?.() ?? 'media', alSalir: () => salirModo?.() });
-    const id = visor.sistema?.spec.seed ?? s ?? SEMILLA_CASA;
+    const id = visor.sistema?.spec.seed ?? s;
     if (M?.setMode) M.setMode(MODO, id); else M?.bus?.emit?.('mode', { mode: MODO, id, prev: 'nave' });
     M?.audio?.ambiente?.('espacio');
     M?.bus?.emit?.('modeready', { mode: MODO, id, instancia });

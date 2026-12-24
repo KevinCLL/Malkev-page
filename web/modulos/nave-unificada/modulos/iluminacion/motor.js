@@ -576,7 +576,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     if (reflejos.activo && sondas.listo && !sondas.horneando) {
       if (!reflejos.sondas.length) prepararReflejos();
       // las fotos son de todas las salas: si la app esconde las que no se ven, que las enseñe mientras tanto
-      if (reflejos.pendientes) { o.mostrarTodo?.(true); try { reflejos.avanzar(est.r.carasPorFrame ?? 1); } finally { o.mostrarTodo?.(false); } }
+      if (reflejos.pendientes) { const q = reflejos.siguiente; o.mostrarTodo?.(true, q && [q.x + plano.origen[0], q.z + plano.origen[2]]); try { reflejos.avanzar(est.r.carasPorFrame ?? 1); } finally { o.mostrarTodo?.(false); } }
     }
     if (!xr) {
       if (est.r.reflejoPlano && est.familia === 's' && ESPEJO.size) reflejos.espejo(cam, [...ESPEJO], est.r.reflejoPlano, plano.origen[1]);

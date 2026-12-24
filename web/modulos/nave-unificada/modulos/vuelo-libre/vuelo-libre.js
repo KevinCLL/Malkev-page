@@ -1248,5 +1248,12 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
 }
 
 /* Alias para el integrador de la nave (misma firma que el módulo del universo) */
-export async function createFlight({ canvas, onExit, ...rest } = {}) { return init(canvas, { onExit, ...rest }); }
+export async function createFlight({ canvas, onExit, ...rest } = {}) {
+  const v = init(canvas, { onExit, ...rest }), r = v.renderer, t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  try {
+    r.setRenderTarget(t); r.compile(v.scene, v.camera); r.setRenderTarget(null);
+    for (const fin = performance.now() + 15000; performance.now() < fin && r.info.programs.some(p => !p.isReady());) await new Promise(ok => setTimeout(ok, 12));
+  } catch (e) { console.warn('vuelo: compilar', e); } finally { r.setRenderTarget(null); t.dispose(); }
+  return v;
+}
 export default init;
