@@ -470,53 +470,85 @@ function buildMuseum(def, atm, R, type) {
    HUD (DOM superpuesto, estilos con prefijo .vl-)
    --------------------------------------------------------------------- */
 const CSS = `
-.vl-root{position:absolute;inset:0;pointer-events:none;font-family:"Exo 2",system-ui,sans-serif;color:#e9e2ff;overflow:hidden;z-index:6;user-select:none;-webkit-user-select:none}
+.vl-root{position:absolute;inset:0;pointer-events:none;font-family:"Exo 2",system-ui,sans-serif;color:#e9e2ff;overflow:hidden;z-index:6;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  --vl-t:calc(14px + env(safe-area-inset-top,0px));--vl-b:calc(16px + env(safe-area-inset-bottom,0px));--vl-l:max(16px,env(safe-area-inset-left,0px));--vl-r:max(16px,env(safe-area-inset-right,0px));
+  --vl-mono:var(--f-mono,"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace);--vl-rad:150px;--vl-salida:0px}
+.vl-root.vl-con-salida{--vl-salida:48px}   /* sitio, arriba a la derecha, para el «Volver a la nave» de quien abre el vuelo */
+.vl-root.vl-con-salida.vl-tactil{--vl-salida:52px}
 .vl-root.vl-fixed{position:fixed}
 .vl-root *{box-sizing:border-box}
 .vl-panel{background:rgba(14,9,30,.74);border:1px solid rgba(170,140,255,.28);border-radius:10px}
 .vl-eb{font:600 10px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;color:#a99cd6}
 .vl-mono{font-family:"JetBrains Mono",ui-monospace,monospace}
-.vl-tl{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));padding:10px 14px;min-width:200px}
-.vl-tl .vl-nm{font:700 16px "Orbitron","Exo 2",sans-serif;letter-spacing:.06em;margin-top:3px}
-.vl-tl .vl-st{font:400 12px "JetBrains Mono",monospace;color:#a99cd6;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
-.vl-tl .vl-st b{color:#e9e2ff;font-weight:600}
-.vl-tr{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));padding:10px 14px;width:250px;max-width:calc(50vw - 24px)}
-.vl-tr .vl-tn{font:700 18px "Orbitron","Exo 2",sans-serif;letter-spacing:.04em;margin:3px 0 2px}
+.vl-root .vl-tl{position:absolute;top:var(--vl-t);left:var(--vl-l);padding:10px 14px}
+.vl-tl .vl-nm{font:700 16px "Orbitron","Exo 2",sans-serif;letter-spacing:.06em;margin-top:3px;white-space:nowrap}
+/* conmutadores: las mismas píldoras del paseo espacial */
+.vl-mandos{position:absolute;top:calc(var(--vl-t) + 70px);left:calc(var(--vl-l) + 4px);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.vl-chip{all:unset;box-sizing:border-box;position:relative;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;gap:8px;font:400 10px/1 var(--vl-mono);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;
+  color:rgba(190,180,220,.82);text-shadow:0 1px 6px rgba(4,2,12,.8);transition:color .3s}
+.vl-chip:hover,.vl-chip.vl-on{color:#efe9ff}
+.vl-chip:focus-visible{outline:1px solid #7fd6ff;outline-offset:4px;border-radius:4px}
+.vl-chip em{font-style:normal}
+.vl-chip i{width:7px;height:7px;border-radius:50%;border:1px solid currentColor;transition:background .3s,box-shadow .3s}
+.vl-chip.vl-on i{background:#b59bff;border-color:#b59bff;box-shadow:0 0 8px #b59bff}
+.vl-chip kbd,.vl-cab kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:4px;border:1px solid rgba(196,172,255,.38);background:rgba(16,9,34,.45);font:500 10px/1 var(--vl-mono);letter-spacing:0;text-transform:none;color:#efe9ff}
+.vl-solo-t{display:none}
+.vl-tactil .vl-solo-t{display:block}.vl-tactil .vl-chip.vl-solo-t{display:inline-flex}
+.vl-tactil .vl-solo-r,.vl-tactil kbd{display:none!important}
+.vl-tactil .vl-mandos{left:var(--vl-l);gap:10px}
+.vl-tactil .vl-chip{gap:7px;height:32px;padding:0 11px;border-radius:999px;border:1px solid rgba(196,172,255,.17);background:rgba(16,9,34,.6);color:#cbc1e8;text-shadow:none}
+.vl-tactil .vl-chip::after{content:"";position:absolute;inset:-6px -3px}
+.vl-tactil .vl-chip.vl-on{color:#efe9ff;border-color:rgba(196,172,255,.36)}
+.vl-tactil .vl-chip:active{background:rgba(130,90,230,.4)}
+/* objetivo: pulsarlo pasa al siguiente */
+.vl-root .vl-tr{position:absolute;top:calc(var(--vl-t) + var(--vl-salida));right:var(--vl-r);padding:10px 14px;width:250px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .6s,border-color .25s,background .15s}
+.vl-root .vl-tr:hover{border-color:#b59bff}
+.vl-root .vl-tr:focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
+.vl-tactil .vl-tr:active{background:rgba(70,48,140,.75)}
+.vl-cab{display:flex;align-items:center;justify-content:space-between;min-height:13px}
+.vl-cab kbd{margin:-2px 0}
+.vl-tactil .vl-cab::after{content:"";width:7px;height:7px;margin-right:2px;border:solid #7fd6ff;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.vl-root .vl-tr .vl-tn{font:700 18px "Orbitron","Exo 2",sans-serif;letter-spacing:.04em;margin:3px 0 2px}
 .vl-tr .vl-tt{font:400 13px "Exo 2",sans-serif;color:#cbbff0}
 .vl-tr .vl-row{display:flex;justify-content:space-between;font:400 12px "JetBrains Mono",monospace;color:#a99cd6;margin-top:6px}
-.vl-tr .vl-row b{color:#e9e2ff;font-weight:600}
-.vl-bc{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:18px;align-items:flex-end;padding:10px 18px}
-.vl-spd{text-align:center;min-width:120px}
-.vl-spd .vl-big{font:700 30px "Orbitron",sans-serif;letter-spacing:.02em;line-height:1;font-variant-numeric:tabular-nums}
+.vl-tr .vl-row b{color:#e9e2ff;font-weight:600;white-space:nowrap}
+.vl-root .vl-bc{position:absolute;left:50%;bottom:var(--vl-b);transform:translateX(-50%);display:flex;gap:18px;align-items:flex-end;padding:10px 18px}
+.vl-root .vl-spd{text-align:center;min-width:120px}
+.vl-root .vl-spd .vl-big{font:700 30px "Orbitron",sans-serif;letter-spacing:.02em;line-height:1;font-variant-numeric:tabular-nums}
 .vl-spd .vl-u{font:500 10px "JetBrains Mono",monospace;color:#a99cd6;letter-spacing:.18em}
-.vl-bar{width:120px}
+.vl-root .vl-bar{width:120px}
 .vl-bar .vl-track{height:6px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;margin-top:6px}
 .vl-bar .vl-fill{height:100%;width:100%;transform:scaleX(.5);transform-origin:0 50%;background:linear-gradient(90deg,#8f6bff,#7fd6ff);border-radius:3px;transition:background .3s}
-.vl-radar{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px}
-.vl-radar canvas{display:block;width:150px;height:150px}
-.vl-help{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:9px 12px;font:400 11px "JetBrains Mono",monospace;color:#a99cd6;line-height:1.75;letter-spacing:.02em}
+.vl-root .vl-radar{position:absolute;right:var(--vl-r);bottom:var(--vl-b);padding:8px}
+.vl-radar canvas{display:block;width:var(--vl-rad)!important;height:var(--vl-rad)!important}   /* hay anfitriones que estiran todos los lienzos */
+.vl-help{position:absolute;left:var(--vl-l);bottom:var(--vl-b);padding:9px 12px;font:400 11px "JetBrains Mono",monospace;color:#a99cd6;line-height:1.75;letter-spacing:.02em}
 .vl-help b{color:#e9e2ff;font-weight:600;display:inline-block;min-width:58px}
 .vl-cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid rgba(233,226,255,.55);border-radius:50%}
 .vl-cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#e9e2ff;box-shadow:0 0 8px #b59bff}
 .vl-stick{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:1.5px solid #7fd6ff;border-radius:50%;box-shadow:0 0 8px #7fd6ff}
 .vl-stickline{position:absolute;left:50%;top:50%;width:100px;height:1.5px;background:linear-gradient(90deg,rgba(127,214,255,.0),rgba(127,214,255,.5));transform-origin:0 50%}
-.vl-mk{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:500 11px "JetBrains Mono",monospace;color:#cbbff0;white-space:nowrap;text-align:center;will-change:transform}
+.vl-mk{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:500 11px "JetBrains Mono",monospace;color:#cbbff0;white-space:nowrap;text-align:center;will-change:transform;transition:opacity .25s}
 .vl-mk .vl-d{width:9px;height:9px;border:1.5px solid currentColor;transform:rotate(45deg);margin:0 auto 4px;opacity:.85}
-.vl-mk .vl-n{opacity:.75}
+.vl-mk .vl-n{opacity:.75;transition:opacity .25s}
 .vl-mk.vl-on{color:#fff}
 .vl-mk.vl-on .vl-n{opacity:1;font-weight:600}
+.vl-mk.vl-mudo .vl-n{opacity:0}          /* otro rótulo más a mano ocupa su sitio */
+.vl-mk.vl-tapado{opacity:0}              /* cae debajo de un panel */
 .vl-br{position:absolute;left:0;top:0;border:1.5px solid #b59bff;border-radius:8px;box-shadow:0 0 14px rgba(181,155,255,.45),inset 0 0 14px rgba(181,155,255,.18);transform:translate(-50%,-50%);display:none}
 .vl-arrow{position:absolute;left:0;top:0;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:18px solid #b59bff;filter:drop-shadow(0 0 6px #b59bff);display:none}
-.vl-prompts{position:absolute;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)}
+.vl-root .vl-prompts{position:absolute;left:50%;bottom:calc(var(--vl-b) + 96px);transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 32px)}
 .vl-btn{pointer-events:auto;cursor:pointer;padding:9px 16px;background:rgba(16,10,34,.72);border:1px solid #b59bff;border-radius:999px;color:#e9e2ff;font:600 13px "JetBrains Mono",monospace;letter-spacing:.04em;white-space:nowrap;transition:background .2s,transform .2s}
 .vl-btn:hover{background:rgba(70,48,140,.75);transform:translateY(-1px)}
 .vl-btn:focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
 .vl-btn kbd{display:inline-block;border:1px solid #b59bff;border-radius:4px;padding:0 6px;margin-right:8px;color:#7fd6ff;font:inherit}
-.vl-toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);font:600 13px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#e9e2ff;text-shadow:0 0 12px #b59bff;opacity:0;transition:opacity .4s;text-align:center;max-width:calc(100vw - 32px)}
-.vl-toast.vl-show{opacity:1}
+.vl-tactil .vl-btn{min-height:44px}
+.vl-root .vl-toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;font:600 13px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#e9e2ff;text-shadow:0 0 12px #b59bff,0 1px 4px rgba(4,2,12,.9);opacity:0;transition:opacity .4s;text-align:center;max-width:calc(100% - 32px)}
+.vl-root .vl-toast.vl-show{opacity:1}
 .vl-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(240,230,255,.95),rgba(150,110,255,.5) 40%,rgba(20,10,40,0) 75%);opacity:0;transition:opacity .5s}
 .vl-vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(5,2,14,.55) 100%)}
-.vl-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));padding:22px 24px;pointer-events:auto;text-align:left;display:none}
+.vl-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));max-height:calc(100% - 24px);overflow:auto;padding:22px 24px;pointer-events:auto;text-align:left;display:none}
+/* la ficha de aterrizaje va abajo, a un lado si hay sitio: la nave posada y el museo se siguen viendo */
+.vl-root>.vl-card{top:auto;bottom:calc(9vh + 18px);transform:translateX(-50%)}
 .vl-card h2{font:700 24px "Orbitron",sans-serif;letter-spacing:.04em;margin:6px 0 4px;text-wrap:balance}
 .vl-card .vl-sub{font:600 13px "JetBrains Mono",monospace;color:#7fd6ff;letter-spacing:.06em}
 .vl-card p{font:400 15px/1.55 "Exo 2",sans-serif;color:#cbbff0;margin:12px 0 18px;text-wrap:pretty}
@@ -529,14 +561,75 @@ const CSS = `
 .vl-cine.vl-t{top:0}.vl-cine.vl-b{bottom:0}
 .vl-root.vl-cinema .vl-cine{height:9vh}
 .vl-root.vl-cinema .vl-hide-cine{opacity:0}
+.vl-root.vl-cinema .vl-hide-cine,.vl-root.vl-cinema .vl-hide-cine *{pointer-events:none!important}
 .vl-hide-cine{transition:opacity .6s}
+/* táctil: los botones del paseo espacial, para el pulgar derecho; el radar cede esa esquina */
 .vl-touch{position:absolute;inset:0;pointer-events:none;display:none}
-.vl-touch .vl-tb{position:absolute;pointer-events:auto;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font:600 11px "JetBrains Mono",monospace;letter-spacing:.06em;background:rgba(16,10,34,.6);border:1px solid rgba(170,140,255,.5);color:#e9e2ff;touch-action:none}
-.vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
+.vl-tactil .vl-touch{display:block}
+.vl-tactil .vl-help{display:none}
+.vl-root.vl-tactil .vl-radar{right:auto;left:var(--vl-l)}
+.vl-touch .vl-tb{position:absolute;pointer-events:auto;width:68px;height:60px;border-radius:18px;display:grid;place-items:center;align-content:center;gap:5px;font:500 9px/1 var(--vl-mono);letter-spacing:.05em;
+  background:linear-gradient(180deg,rgba(30,18,64,.66),rgba(11,6,28,.62));border:1px solid rgba(196,172,255,.32);color:#e9e2ff;touch-action:none;transition:background .15s,border-color .3s}
+.vl-touch .vl-tb::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.vl-touch .vl-tb.vl-act{background:linear-gradient(180deg,rgba(181,155,255,.86),rgba(130,96,224,.82));color:#160c33;border-color:transparent}
+.vl-tb[data-t="thrust"]{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E")}
+.vl-touch .vl-tb[data-t="thrust"]{height:68px;border-radius:50%;border-color:rgba(196,172,255,.55)}
+.vl-touch .vl-tb[data-t="thrust"].vl-act{border-color:transparent}
+.vl-tb[data-t="brake"]{right:calc(100px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.3 3.5h7.4l4.8 4.8v7.4l-4.8 4.8H8.3l-4.8-4.8V8.3zM8.5 12h7'/%3E%3C/svg%3E")}
+.vl-tb[data-t="boost"]{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(100px + env(safe-area-inset-bottom,0px));--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12 12 5.500l6.5 6.500M5.500 19 12 12.500l6.500 6.500'/%3E%3C/svg%3E")}
 .vl-tierra .vl-help{display:none}
-@media (max-width:1130px){.vl-help{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
-@media (max-width:720px){.vl-help{display:none}.vl-radar canvas{width:110px;height:110px}.vl-tr{width:190px}.vl-tl{min-width:0}.vl-bc{gap:12px;padding:8px 12px}.vl-bar{width:84px}}
-@media (prefers-reduced-motion:reduce){.vl-flash,.vl-toast,.vl-cine{transition:none}}
+/* Tres repartos: el normal, con sitio de sobra; apaisado y bajo (un móvil tumbado, una ventana pequeña), y estrecho (un móvil de pie). */
+@media (max-width:1130px){.vl-help{bottom:calc(var(--vl-b) + 80px)}}
+@media (max-width:940px){.vl-help{display:none}.vl-root .vl-bar{width:84px}}
+@media (max-height:499px) and (orientation:landscape),(max-width:759px){
+  .vl-root .vl-help,.vl-root .vl-tr .vl-tt{display:none}
+  .vl-root .vl-tl,.vl-root .vl-tr{padding:8px 12px}
+  .vl-root .vl-tr{width:176px}
+  .vl-root .vl-tr .vl-tn{font-size:16px}
+  .vl-tr .vl-row.vl-larga span{display:none}   /* «0,41 millones de km» llena la fila y se entiende solo */
+  .vl-root .vl-bc{gap:10px;padding:8px 10px}
+  .vl-root .vl-spd{min-width:66px}
+  .vl-root .vl-spd .vl-big{font-size:24px}
+  .vl-root .vl-mandos{flex-direction:row;left:50%;transform:translateX(-50%);justify-content:center;gap:6px}
+  .vl-root .vl-chip{height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(196,172,255,.17);background:rgba(16,9,34,.6);text-shadow:none}
+  .vl-root.vl-tactil .vl-chip{height:32px;padding:0 11px}
+  .vl-chip em{display:none}
+}
+@media (max-width:759px) and (orientation:portrait),(max-width:759px) and (min-height:500px){
+  .vl-root{--vl-rad:110px}
+  .vl-root.vl-tactil{--vl-rad:84px}
+  .vl-root .vl-mandos{top:calc(var(--vl-t) + var(--vl-salida) + 106px);flex-wrap:wrap;width:calc(100% - 24px)}
+  .vl-root .vl-bc{left:var(--vl-l);transform:none}
+  .vl-root .vl-bar{width:52px}
+  .vl-root.vl-tactil .vl-radar{bottom:calc(var(--vl-b) + 66px)}
+  .vl-root .vl-prompts{bottom:calc(var(--vl-b) + 160px)}
+  .vl-root.vl-tactil .vl-prompts{bottom:calc(var(--vl-b) + 200px)}
+  .vl-root .vl-toast{top:calc(var(--vl-t) + var(--vl-salida) + 226px);letter-spacing:.1em}
+}
+@media (max-height:499px) and (orientation:landscape){
+  .vl-root{--vl-rad:96px}
+  .vl-root .vl-mandos{top:var(--vl-t);min-height:36px;align-items:center}
+  .vl-root .vl-tr .vl-row{margin-top:4px}
+  .vl-root .vl-bar{width:60px}
+  .vl-root.vl-tactil .vl-bc{left:calc(var(--vl-l) + var(--vl-rad) + 26px);transform:none}
+  .vl-root .vl-prompts{bottom:calc(var(--vl-b) + 68px)}
+  .vl-root.vl-tactil .vl-prompts{max-width:calc(100% - 208px)}
+  .vl-root .vl-toast{top:37%;font-size:11px;max-width:calc(100% - 412px)}
+  .vl-card{padding:12px 18px}.vl-card p{margin:6px 0 10px;font-size:14px;line-height:1.4}.vl-card h2{font-size:20px;margin:3px 0 2px}
+}
+@media (min-width:900px),(max-height:499px) and (orientation:landscape){.vl-root>.vl-card{left:max(var(--vl-l),3vw);transform:none;width:min(400px,44vw)}}
+@media (max-height:499px) and (orientation:landscape){.vl-root>.vl-card{bottom:calc(9vh + 8px);width:min(340px,50vw)}.vl-root .vl-card .vl-btn{padding:8px 12px}.vl-card .vl-btn kbd{display:none}}
+@media (max-height:499px) and (orientation:landscape) and (max-width:759px){
+  .vl-root .vl-tl{display:none}
+  .vl-root .vl-mandos{left:var(--vl-l);transform:none}
+  .vl-root .vl-toast{top:51%;max-width:calc(100% - 300px)}
+}
+@media (max-height:350px) and (orientation:landscape){.vl-root{--vl-rad:72px}.vl-root>.vl-card{max-height:calc(91% - 14px)}.vl-root>.vl-card .vl-eb{display:none}}   /* con la barra del navegador, un móvil tumbado se queda en esto */
+@media (max-width:405px){
+  .vl-root.vl-tactil .vl-mandos{gap:4px}.vl-root.vl-tactil .vl-chip{padding:0 8px;letter-spacing:.06em}
+  .vl-root .vl-bc{gap:7px;padding:8px}.vl-root .vl-bar{width:40px}.vl-bar .vl-eb{letter-spacing:.04em}.vl-root .vl-spd{min-width:56px}
+}
+@media (prefers-reduced-motion:reduce){.vl-flash,.vl-root .vl-toast,.vl-cine,.vl-mk,.vl-mk .vl-n{transition:none}}
 `;
 
 function buildHUD(parent, fixed) {
@@ -547,9 +640,13 @@ function buildHUD(parent, fixed) {
   <div class="vl-marks"></div>
   <div class="vl-br"></div><div class="vl-arrow"></div>
   <div class="vl-stickline vl-hide-cine"></div><div class="vl-cross vl-hide-cine"></div><div class="vl-stick vl-hide-cine"></div>
-  <div class="vl-tl vl-panel vl-hide-cine"><div class="vl-eb">La Malkevnia</div><div class="vl-nm">Vuelo libre</div>
-    <div class="vl-st"><span>Asist. <b data-k="asist">sí</b></span><span>Cámara <b data-k="cam">exterior</b></span><span>Sonido <b data-k="snd">sí</b></span></div></div>
-  <div class="vl-tr vl-panel vl-hide-cine"><div class="vl-eb">Objetivo</div><div class="vl-tn" data-k="tn">—</div><div class="vl-tt" data-k="tt"></div>
+  <div class="vl-tl vl-panel vl-hide-cine"><div class="vl-eb">La Malkevnia</div><div class="vl-nm">Vuelo libre</div></div>
+  <div class="vl-mandos vl-hide-cine">
+    <button class="vl-chip" type="button" tabindex="-1" data-a="asistencia" data-k="asist"><kbd>X</kbd>Asistencia<i></i></button>
+    <button class="vl-chip" type="button" tabindex="-1" data-a="camara" data-k="cam"><kbd>C</kbd><span>Cámara<em data-k="camv"></em></span><i></i></button>
+    <button class="vl-chip" type="button" tabindex="-1" data-a="sonido" data-k="snd"><kbd>M</kbd>Sonido<i></i></button>
+    <button class="vl-chip vl-solo-t" type="button" tabindex="-1" data-a="pausa">Pausa</button></div>
+  <div class="vl-tr vl-panel vl-hide-cine" role="button" tabindex="-1" data-a="objetivo" title="Pasar al siguiente planeta"><div class="vl-eb vl-cab"><span>Objetivo</span><kbd>Tab</kbd></div><div class="vl-tn" data-k="tn">—</div><div class="vl-tt" data-k="tt"></div>
     <div class="vl-row"><span>Distancia</span><b data-k="td">—</b></div><div class="vl-row"><span>Llegada</span><b data-k="te">—</b></div></div>
   <div class="vl-bc vl-panel vl-hide-cine">
     <div class="vl-bar"><div class="vl-eb">Empuje</div><div class="vl-track"><div class="vl-fill" data-k="thr"></div></div></div>
@@ -558,17 +655,18 @@ function buildHUD(parent, fixed) {
   <div class="vl-radar vl-panel vl-hide-cine"><div class="vl-eb" style="margin:0 2px 6px">Radar</div><canvas width="300" height="300"></canvas></div>
   <div class="vl-help vl-panel vl-hide-cine">
     <div><b>Ratón</b>dirigir la nave</div><div><b>W / S</b>acelerar · frenar</div><div><b>A / D</b>desplazar · <b style="min-width:0">Q / E</b> girar</div>
-    <div><b>Mayús</b>turbo · <b style="min-width:0">Espacio</b> freno</div><div><b>Tab</b>cambiar objetivo · <b style="min-width:0">J</b> salto</div>
-    <div><b>L</b>aterrizar · <b style="min-width:0">C</b> cámara · <b style="min-width:0">X</b> asistencia</div><div><b>H</b>ocultar ayuda · <b style="min-width:0">Esc</b> pausa</div></div>
+    <div><b>Mayús</b>turbo · <b style="min-width:0">Espacio</b> freno</div><div><b>Clic</b>elegir un planeta · <b style="min-width:0">Tab</b> el siguiente</div>
+    <div><b>L</b>aterrizar · <b style="min-width:0">J</b> saltar al objetivo</div><div><b>H</b>ocultar ayuda · <b style="min-width:0">Esc</b> pausa</div></div>
+  <div class="vl-touch vl-hide-cine"><div class="vl-tb" data-t="thrust">EMPUJE</div><div class="vl-tb" data-t="boost">TURBO</div><div class="vl-tb" data-t="brake">FRENO</div></div>
   <div class="vl-prompts"></div>
   <div class="vl-toast"></div>
   <div class="vl-cine vl-t"></div><div class="vl-cine vl-b"></div>
   <div class="vl-card vl-panel" data-k="land"><div class="vl-eb">Aterrizaje completado</div><h2 data-k="ln"></h2><div class="vl-sub" data-k="lm"></div><p data-k="ld"></p>
     <div class="vl-btns"><button class="vl-btn vl-pri" data-a="visit">Entrar en el museo</button><button class="vl-btn" data-a="takeoff"><kbd>L</kbd>Despegar</button></div></div>
   <div class="vl-pause"><div class="vl-card vl-panel"><div class="vl-eb">Pausa</div><h2>Motores al ralentí</h2><p>La Malkevnia flota a la deriva, tranquila. Tómate tu tiempo.</p>
+    <p class="vl-solo-t">Para dirigirla, arrastra el dedo por la pantalla. Para elegir un planeta, tócalo.</p>
     <div class="vl-btns"><button class="vl-btn vl-pri" data-a="resume">Continuar</button><button class="vl-btn" data-a="exit" hidden>Volver a la nave</button></div></div></div>
-  <div class="vl-flash"></div>
-  <div class="vl-touch"><div class="vl-tb" data-t="thrust" style="right:24px;bottom:120px">EMPUJE</div><div class="vl-tb" data-t="boost" style="right:104px;bottom:150px">TURBO</div><div class="vl-tb" data-t="brake" style="right:110px;bottom:68px">FRENO</div></div>`;
+  <div class="vl-flash"></div>`;
   parent.appendChild(root);
   const q = s => root.querySelector(s);
   const k = {}; root.querySelectorAll('[data-k]').forEach(n => k[n.dataset.k] = n);
@@ -751,21 +849,25 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   if (!fixedHUD && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
   const H = buildHUD(parent, fixedHUD);
   if (!st.hud) H.root.style.display = 'none';
-  if (typeof opts.onExit === 'function') H.q('[data-a="exit"]').hidden = false;
-  const isTouch = matchMedia('(pointer:coarse)').matches;
-  if (isTouch) { H.touch.style.display = 'block'; H.help.style.display = 'none'; }
-  const markEls = planets.map(p => { const d = document.createElement('div'); d.className = 'vl-mk'; d.innerHTML = `<div class="vl-d"></div><div class="vl-n">${p.def.nombre}</div><div class="vl-n vl-dd"></div>`; H.marks.appendChild(d); return { el: d, dd: d.querySelector('.vl-dd'), last: '' }; });
-  const rg = H.radar.getContext('2d');
+  if (typeof opts.onExit === 'function') { H.q('[data-a="exit"]').hidden = false; H.root.classList.add('vl-con-salida'); }
+  const isTouch = matchMedia('(pointer:coarse)').matches; H.root.classList.toggle('vl-tactil', isTouch);
+  const markEls = planets.map((p, i) => { const d = document.createElement('div'); d.className = 'vl-mk'; d.innerHTML = `<div class="vl-d"></div><div class="vl-n">${p.def.nombre}</div><div class="vl-n vl-dd"></div>`; H.marks.appendChild(d); return { i, el: d, dd: d.querySelector('.vl-dd'), last: '', cl: {}, x: 0, y: 0, rx: 0, ry: 0, an: 0, r: 0, d: 0, ve: false, rot: false }; });
+  const rg = H.radar.getContext('2d'), orden = [...markEls];
   let toastT = 0;
-  function toast(msg, secs = 2.6) { H.toast.textContent = msg; H.toast.classList.add('vl-show'); toastT = secs; }
+  function toast(msg, secs = 2.6) { H.toast.textContent = msg; H.toast.classList.add('vl-show'); toastT = secs; cajasT = 0; }
   function flash(o = 1) { H.flash.style.transition = 'none'; H.flash.style.opacity = o; requestAnimationFrame(() => { H.flash.style.transition = 'opacity 1.2s'; H.flash.style.opacity = 0; }); }
   function setCinema(on) { st.cinema = on; H.root.classList.toggle('vl-cinema', on); }
   const setK = (k, v) => { const n = H.k[k]; if (n && n._v !== v) { n._v = v; n.textContent = v; } };
   const pon = (n, k, v) => { const s = n._s ||= {}; if (s[k] !== v) { s[k] = v; n.style[k] = v; } };   // solo toca el estilo cuando cambia
+  const clase = (n, c, v) => { const s = n._c ||= {}; if (s[c] !== v) { s[c] = v; n.classList.toggle(c, v); } };
+  const conmuta = (n, v) => { if (n._on === v) return; n._on = v; n.classList.toggle('vl-on', v); n.setAttribute('aria-pressed', v); };
 
   /* --- audio --- */
   let audio = null;
   function ensureAudio() { if (audio || opts.sonido === false) return; try { audio = buildAudio(); } catch { audio = null; } }
+  const suena = () => !!audio && audio.on && audio.ac.state === 'running';   // el anfitrión puede tener callado el contexto
+  function sonido(si = !suena()) { ensureAudio(); if (!audio) return; audio.on = si; if (si) audio.ac.resume(); }
+  if (opts.sonido === false) H.k.snd.style.display = 'none';
 
   /* --- entrada --- */
   const keys = {};
@@ -774,25 +876,28 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     const down = e.type === 'keydown';
     if (!st.running) return;
-    if (prevent.has(e.code)) e.preventDefault();
+    if (prevent.has(e.code) && !st.paused) e.preventDefault();   // en la pausa, Tab y Espacio son para sus botones
     keys[e.code] = down;
     if (!down || e.repeat) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { setPaused(!st.paused); return; }
     if (st.paused) return;
     switch (e.code) {
-      case 'KeyC': st.cam = st.cam === 'tercera' ? 'cabina' : 'tercera'; toast(st.cam === 'tercera' ? 'Cámara exterior' : 'Vista de cabina', 1.4); break;
-      case 'KeyX': st.assist = !st.assist; toast(st.assist ? 'Asistencia de vuelo activada' : 'Asistencia desactivada · vuelo newtoniano', 2); break;
+      case 'KeyC': camara(); break;
+      case 'KeyX': asistencia(); break;
       case 'Tab': cycleTarget(e.shiftKey ? -1 : 1); break;
       case 'KeyT': targetCenter(); break;
       case 'KeyJ': startWarp(); break;
       case 'KeyL': if (st.state === 'aterrizado') api.takeoff(); else api.landOn(); break;
-      case 'KeyH': st.help = !st.help; H.help.style.display = st.help && !isTouch ? '' : 'none'; break;
-      case 'KeyM': ensureAudio(); if (audio) { audio.on = !audio.on; audio.ac.resume(); } break;
+      case 'KeyH': st.help = !st.help; H.help.style.display = st.help ? '' : 'none'; cajasT = 0; break;
+      case 'KeyM': sonido(); break;
       case 'Enter': if (st.state === 'aterrizado') visit(); break;
     }
   }
   const onBlur = () => { for (const k in keys) keys[k] = false; };
+  function camara() { st.cam = st.cam === 'tercera' ? 'cabina' : 'tercera'; toast(st.cam === 'tercera' ? 'Cámara exterior' : 'Vista de cabina', 1.4); }
+  function asistencia() { st.assist = !st.assist; toast(st.assist ? 'Asistencia de vuelo activada' : 'Asistencia desactivada · vuelo newtoniano', 2); }
   function onMove(e) {
+    if (e.pointerType === 'touch' || (isTouch && !e.movementX && !e.movementY)) return;   // el dedo dirige con onTouchMove: aquí llegaría también el pulgar que está en un botón
     const r = canvas.getBoundingClientRect(); const s = Math.min(r.width, r.height) * .36;
     st.mouse.set((e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s); st.mouseIn = true;
   }
@@ -800,9 +905,9 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); window.addEventListener('blur', onBlur);
   window.addEventListener('pointermove', onMove); document.addEventListener('mouseleave', onLeave);
 
-  // táctil: arrastrar en la mitad izquierda = dirigir; botones a la derecha
+  // táctil: arrastrar = dirigir, en cualquier sitio menos en la esquina de los botones, donde sería un pulgar que no ha acertado
   const touch = { id: null, ox: 0, oy: 0, thrust: false, boost: false, brake: false };
-  function onTouchStart(e) { for (const t of e.changedTouches) { if (t.clientX < innerWidth * .55 && touch.id === null) { touch.id = t.identifier; touch.ox = t.clientX; touch.oy = t.clientY; } } }
+  function onTouchStart(e) { for (const t of e.changedTouches) { if (touch.id === null && (t.clientX < innerWidth - 190 || t.clientY < innerHeight - 190)) { touch.id = t.identifier; touch.ox = t.clientX; touch.oy = t.clientY; } } }
   function onTouchMove(e) { for (const t of e.changedTouches) if (t.identifier === touch.id) { const s = Math.min(innerWidth, innerHeight) * .22; st.mouse.set((t.clientX - touch.ox) / s, (t.clientY - touch.oy) / s); st.mouseIn = true; e.preventDefault(); } }
   function onTouchEnd(e) { for (const t of e.changedTouches) if (t.identifier === touch.id) { touch.id = null; st.mouse.set(0, 0); } }
   canvas.addEventListener('touchstart', onTouchStart, { passive: true }); canvas.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -814,8 +919,14 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
   });
   H.root.addEventListener('click', e => {
-    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    const n = e.target.closest('[data-a]'), a = n?.dataset.a; if (!a) return;
+    n.blur();   // si se queda con el foco, Espacio (el freno) lo volvería a pulsar
     if (a === 'resume') setPaused(false);
+    else if (a === 'pausa') setPaused(true);
+    else if (a === 'objetivo') cycleTarget(1);
+    else if (a === 'camara') camara();
+    else if (a === 'asistencia') asistencia();
+    else if (a === 'sonido') sonido();
     else if (a === 'exit') { setPaused(false); opts.onExit?.(); }
     else if (a === 'visit') visit();
     else if (a === 'takeoff') api.takeoff();
@@ -826,11 +937,23 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   function setPaused(p) { st.paused = p; H.pause.style.display = p ? 'grid' : 'none'; if (p) onBlur(); if (p) H.q('[data-a="resume"]').focus(); }
 
   /* --- objetivos --- */
-  function cycleTarget(d) { st.target = (st.target + d + planets.length) % planets.length; toast('Objetivo: ' + planets[st.target].def.nombre, 1.6); }
+  function apunta(i) { st.target = i; toast('Objetivo: ' + planets[i].def.nombre, 1.6); }
+  function cycleTarget(d) { apunta((st.target + d + planets.length) % planets.length); }
+  /** Un clic o un toque elige el planeta que haya ahí, por su disco o por su rótulo; si hay varios, el rótulo que se pulsa o el de delante. */
+  function onClick(e) {
+    if (!st.running || st.paused || st.cinema || st.state === 'aterrizado') return;
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, margen = isTouch || e.pointerType === 'touch' ? 34 : 18; let mejor = null, nota = Infinity;
+    for (const m of markEls) {
+      if (!m.ve) continue; const disco = Math.max(0, Math.hypot(x - m.x, y - m.y) - m.r), rot = m.rot && !m.cl.mudo && !m.cl.tapado ? Math.hypot(Math.max(0, Math.abs(x - m.rx) - m.an / 2), Math.max(0, Math.abs(y - m.ry) - 20)) : Infinity, d = Math.min(disco, rot);
+      if (d > margen) continue; const n = (rot === 0 ? 0 : disco === 0 ? 1 : 2 + d) + m.d * 1e-9; if (n < nota) { nota = n; mejor = m; }
+    }
+    if (mejor) apunta(mejor.i);
+  }
+  canvas.addEventListener('click', onClick);
   function targetCenter() {
     const f = V(0, 0, -1).applyQuaternion(camera.quaternion); let best = -1, bi = st.target;
     planets.forEach((p, i) => { const d = p.center.clone().sub(camera.position).normalize().dot(f); if (d > best) { best = d; bi = i; } });
-    st.target = bi; toast('Objetivo: ' + planets[bi].def.nombre, 1.6);
+    apunta(bi);
   }
   const cerca = { p: planets[0], alt: 0 };   // el planeta más cercano y a qué altura se está sobre él (se mide al empezar cada fotograma)
   function mideCerca() { let bd = Infinity; for (const p of planets) { const d = p.center.distanceTo(ship.position) - p.R; if (d < bd) { bd = d; cerca.p = p; } } cerca.alt = bd; }
@@ -1168,17 +1291,26 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
 
   /* --- HUD por frame --- */
   const _p = V();
+  let cajas = [], cajasT = 0;   // lo que ocupan los paneles y los botones, para no escribir debajo; se mide de vez en cuando y al cambiar de tamaño
+  function mideCajas() {
+    const r0 = H.root.getBoundingClientRect(); cajas = [];
+    for (const n of [...H.root.querySelectorAll('.vl-panel,.vl-tb,button'), ...parent.querySelectorAll('.vl-toast.vl-show,.fx-aviso.fx-on,.fx-panel.fx-on')]) {   // también los avisos de los fenómenos
+      const r = n.getBoundingClientRect(); if (r.width > 0 && !n.closest('.vl-pause')) cajas.push([r.left - r0.left - 2, r.top - r0.top - 2, r.right - r0.left + 2, r.bottom - r0.top + 2]);
+    }
+  }
+  const pisa = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   function stepHUD(dt) {
     if (!st.hud) return;
     const W = lienzo.w, Hh = lienzo.h;
+    if ((cajasT -= dt) <= 0) { cajasT = .4; mideCajas(); }
     const spd = st.vel.length() * KM;
     setK('spd', spd >= 10000 ? (spd / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(spd).toLocaleString('es-ES'));
     pon(H.k.thr, 'transform', `scaleX(${st.llama.toFixed(3)})`); pon(H.k.nrg, 'transform', `scaleX(${st.energy.toFixed(3)})`);
     pon(H.k.nrg, 'background', st.energy < .2 ? 'linear-gradient(90deg,#ff6a8a,#ffb36a)' : '');
-    setK('asist', st.assist ? 'sí' : 'no'); setK('cam', st.cam === 'tercera' ? 'exterior' : 'cabina'); setK('snd', audio && audio.on ? 'sí' : 'no');
+    conmuta(H.k.asist, st.assist); conmuta(H.k.cam, st.cam !== 'tercera'); setK('camv', st.cam === 'tercera' ? ' · exterior' : ' · cabina'); conmuta(H.k.snd, suena());
     const T = planets[st.target]; const dist = Math.max(0, T.center.distanceTo(ship.position) - T.R);
     setK('tn', T.def.nombre); setK('tt', (T.def.tema ? T.def.tema + ' · ' : '') + (T.def.museo || ''));
-    setK('td', fmtDist(dist));
+    setK('td', fmtDist(dist)); clase(H.k.td.parentElement, 'vl-larga', H.k.td._v.length > 10);
     const closing = st.vel.dot(_v.copy(T.center).sub(ship.position).normalize());
     setK('te', closing > 5 ? fmtTime(dist / closing) : '—');
     // stick
@@ -1196,8 +1328,13 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       const d = toP.length(); const angR = Math.atan(p.R / Math.max(d, 1)) / (camera.fov * Math.PI / 360) * Hh / 2;
       let hid = false; for (const o of planets) { if (o === p) continue; const oc = _u.copy(o.center).sub(camera.position); const tt = oc.dot(toP) / d; if (tt > 0 && tt < d && oc.lengthSq() - tt * tt < o.R * o.R) { hid = true; break; } }
       const show = on && !hid && !st.cinema && angR < Hh * .35;
+      m.ve = on && !hid; m.rot = show; m.x = x; m.y = y; m.r = angR; m.d = d;
       pon(m.el, 'display', show ? '' : 'none');
-      if (show) { pon(m.el, 'transform', `translate(${x.toFixed(1)}px,${(y - (angR > 14 ? angR + 34 : 0)).toFixed(1)}px) translate(-50%,-50%)`); if (m.on !== isT) { m.on = isT; m.el.classList.toggle('vl-on', isT); } const ds = fmtDist(Math.max(0, d - p.R)); if (ds !== m.last) { m.dd.textContent = ds; m.last = ds; } }
+      if (show) {
+        const ds = fmtDist(Math.max(0, d - p.R)); if (ds !== m.last) { m.dd.textContent = ds; m.last = ds; m.an = Math.max(p.def.nombre.length, ds.length) * 6.7 + 6; }
+        m.rx = clamp(x, m.an / 2 + 4, W - m.an / 2 - 4); m.ry = y - Math.max(angR, isT ? 8 : -2) - 34;   // el rótulo va encima del planeta y no se sale por los lados
+        pon(m.el, 'transform', `translate(${m.rx.toFixed(1)}px,${m.ry.toFixed(1)}px) translate(-50%,-50%)`); clase(m.el, 'vl-on', isT);
+      }
       if (isT) {
         if (on && !st.cinema && angR < Hh * .75) { const s = Math.round(Math.max(angR * 2 + 16, 30) / 2) * 2; pon(H.br, 'display', 'block'); pon(H.br, 'width', s + 'px'); pon(H.br, 'height', s + 'px'); pon(H.br, 'transform', `translate(${(x - s / 2).toFixed(1)}px,${(y - s / 2).toFixed(1)}px)`); pon(H.arrow, 'display', 'none'); }
         else {
@@ -1210,6 +1347,12 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
         }
       }
     });
+    // los rótulos no se pisan: manda el del objetivo y luego el más cercano; los que caen debajo de un panel se apagan
+    const puestos = [];
+    for (const m of orden.sort((a, b) => (b.i === st.target) - (a.i === st.target) || a.d - b.d)) {
+      if (!m.rot) continue; const c = [m.rx - m.an / 2, m.ry - 22, m.rx + m.an / 2, m.ry + 22], tapado = cajas.some(b => pisa(c, b)), mudo = !tapado && puestos.some(b => pisa(c, b));
+      m.cl.tapado = tapado; m.cl.mudo = mudo; clase(m.el, 'vl-tapado', tapado); clase(m.el, 'vl-mudo', mudo); if (!tapado && !mudo) puestos.push(c);
+    }
     // indicaciones contextuales
     let prompts = '';
     if (st.state === 'vuelo') {
@@ -1249,7 +1392,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   /* --- tamaño --- */
   // el tamaño nuevo se apunta y se aplica al pintar: cambiarlo antes borraría el lienzo y se vería un fotograma en negro
   const lienzo = { w: 0, h: 0, nuevo: true };
-  function mide() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (w === lienzo.w && h === lienzo.h) return; lienzo.w = w; lienzo.h = h; lienzo.nuevo = true; }
+  function mide() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (w === lienzo.w && h === lienzo.h) return; lienzo.w = w; lienzo.h = h; lienzo.nuevo = true; cajasT = 0; }
   function resize() {
     if (!lienzo.nuevo) return; lienzo.nuevo = false; const { w, h } = lienzo;
     renderer.setPixelRatio(densidad(quality, w, h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -1316,7 +1459,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     /** Se cumple cuando se puede enseñar. Tras start(), también con lo que otros módulos hayan metido en la escena. */
     get preparado() { return preparado; },
     start() {
-      st.running = true; ensureAudio(); audio?.ac.resume(); if (!raf) { last = 0; raf = requestAnimationFrame(frame); } toast('Control manual · buen viaje, capitán', 2.4);
+      st.running = true; ensureAudio(); audio?.ac.resume(); if (!raf) { last = 0; raf = requestAnimationFrame(frame); } toast(isTouch ? 'Arrastra para dirigir la nave' : 'Control manual · buen viaje, capitán', isTouch ? 3.2 : 2.4);
       // lo que otros módulos hayan metido en la escena mientras tanto se compila también antes de volver a pintar
       if (listo) { listo = false; preparado = Promise.all([...encargos, compilarSinParar(renderer, [[scene, camera]], { rt: composer.readBuffer, vivo: seguir })]).then(() => { listo = true; last = 0; }); }
       return api;
@@ -1329,12 +1472,12 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     landOn(id) { return landOn(id); },
     takeoff() { takeoff(); },
     warpTo(id) { api.setTarget(id); startWarp(); },
-    setSound(on) { ensureAudio(); if (audio) { audio.on = on; audio.ac.resume(); } },
+    setSound(on) { sonido(!!on); },
     dispose() {
       if (!vivo) return; api.stop(); vivo = false; ro.disconnect();
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('blur', onBlur);
       window.removeEventListener('pointermove', onMove); document.removeEventListener('mouseleave', onLeave);
-      canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd);
+      canvas.removeEventListener('click', onClick); canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd);
       H.root.remove(); audio?.dispose();
       for (const e of [scene, envScene]) e.traverse(o => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { m.map?.dispose?.(); m.dispose?.(); }); });
       cielo.dispose(); liberarCompartido(renderer); mini.dispose(); envRT.dispose(); pmrem.dispose(); revelado.dispose(); bloom.dispose(); composer.dispose(); renderer.dispose();

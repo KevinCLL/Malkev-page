@@ -20,6 +20,9 @@ p{font:400 16px/1.6 "Exo 2",sans-serif;color:#cbbff0;margin:0 auto 22px;max-widt
 .keys b{color:var(--text);font-weight:600;display:inline-block;min-width:64px}
 button{cursor:pointer;padding:13px 30px;background:rgba(120,90,230,.45);border:1px solid var(--accent);border-radius:999px;color:var(--text);font:600 15px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 0 24px rgba(181,155,255,.35);transition:transform .2s,background .2s}
 button:hover{background:rgba(140,110,250,.65);transform:translateY(-1px)}
+button:disabled{opacity:.6;cursor:progress;transform:none}
+.dedo{display:none}
+@media (pointer:coarse){.raton{display:none}.dedo{display:grid}}
 button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
 .err{position:fixed;inset:0;display:none;place-items:center;padding:16px;text-align:center;z-index:30;background:var(--void)}
 @media (max-width:560px){.keys{grid-template-columns:1fr}}
@@ -31,14 +34,17 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
   <div class="box">
     <div class="eb">La Malkevnia · sistema Malkevnia</div>
     <h1>Modo vuelo libre</h1>
-    <p>Toma los mandos de la nave, cruza el sistema y aterriza junto al museo de cada planeta: juegos de mesa, cine, libros, manga, rol y la bitácora.</p>
-    <div class="keys">
+    <p>Toma los mandos de la nave, cruza el sistema y aterriza junto al museo de cada planeta: juegos de mesa, cine, libros, cómic, música, rol, videojuegos y la bitácora.</p>
+    <div class="keys raton">
       <div><b>Ratón</b>dirigir</div><div><b>W / S</b>acelerar · frenar</div>
       <div><b>Mayús</b>turbo</div><div><b>Q / E</b>girar sobre sí</div>
-      <div><b>Tab</b>cambiar objetivo</div><div><b>J</b>salto al objetivo</div>
+      <div><b>Clic</b>elegir un planeta</div><div><b>J</b>saltar hasta él</div>
       <div><b>L</b>aterrizar · despegar</div><div><b>C</b>cámara de cabina</div>
     </div>
-    <button id="go">Despegar</button>
+    <div class="keys dedo">
+      <div><b>Arrastra</b>dirigir</div><div><b>Toca</b>elegir un planeta</div>
+    </div>
+    <button id="go" disabled>Preparando…</button>
   </div>
 </div>
 <div class="err" id="err"><p>Tu navegador no ha podido arrancar WebGL, así que la nave se queda en el hangar. Prueba con otro navegador o equipo.</p></div>
@@ -53,6 +59,7 @@ try {
     onVisit: p => console.log('[vuelo] visitar museo', p.id),
   });
   vuelo.preview();
+  vuelo.preparado.then(() => { const b = document.getElementById('go'); b.disabled = false; b.textContent = 'Despegar'; });
 } catch (e) { console.error(e); document.getElementById('err').style.display = 'grid'; }
 document.getElementById('go').addEventListener('click', () => {
   document.getElementById('intro').classList.add('out');
