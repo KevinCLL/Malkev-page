@@ -650,6 +650,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
 
   // ---------- renderer
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' });
+  renderer.capabilities.getMaxAnisotropy();   // three remembers the answer: asked later, the page would wait for every program that the card has in its queue
   canvas.style.touchAction = 'none';
   const screenDPR = () => Math.min(window.devicePixelRatio || 1, 2);
   let DPR = screenDPR();
@@ -1114,13 +1115,16 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     const idle = autoPilot && T - lastInput > 7 && !introUp;             // cinema mode: on autopilot the controls fade until you move
     if (idle !== root.classList.contains('uv-idle')) root.classList.toggle('uv-idle', idle);
   }
-  // time comes from the browser's own frame clock: it runs even when the page is busy and the callback is late, and motion stays even
+  // time comes from the browser's own frame clock: it runs even when the page is busy and the callback is late, and motion stays even.
+  // A canvas is wiped when its size changes, so that goes before painting: done afterwards, the browser shows it black for one frame
   function frame(now) {
-    if (!running || !drawable) return;
+    if (!running) return;
+    if (resized) { resized = false; resize(); }
+    if (!drawable) return;
     const raw = lastFrame ? Math.max(0, (now - lastFrame) / 1000) : 0; lastFrame = now;
+    if (adaptiveOn) adapt(raw);
     step(Math.min(raw, 0.05) * timeScale);
     draw(raw);
-    if (adaptiveOn) adapt(raw);
   }
 
   function thump() {
@@ -1180,7 +1184,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     lens.uniforms.uAspect.value = W / H; ad.skip = 4;
     layout();
   }
-  const ro = new ResizeObserver(resize);
+  let resized = false; const ro = new ResizeObserver(() => { resized = true; });   // it speaks after the frame has been painted: the next one sees to it
   document.fonts?.ready.then(() => { if (!disposed) layout(); });
 
   // the GPU can drop the context (driver reset, phone in the background): three restores its state, the baked nebula is ours to redo
