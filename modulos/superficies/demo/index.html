@@ -57,6 +57,8 @@ dd{margin:0;font:500 15px/1.45 var(--f-mono);font-variant-numeric:tabular-nums}
 .cambia{transition:opacity .22s}
 .mudando .cambia{opacity:0}
 
+.flechas{grid-area:info;place-self:end;display:flex;gap:8px;padding-right:var(--md);transition:opacity .4s}
+.flechas .boton{width:48px;padding:0;font-size:18px}
 .mandos{grid-area:bajar;display:flex;align-items:center;margin-top:22px;padding-left:var(--mi);min-height:54px}
 .ajustes{grid-area:ajustes;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:22px;padding:0 var(--md) 0 12px;transition:opacity .4s}
 #bajar{position:relative;overflow:hidden;min-height:54px;min-width:190px;padding:0 30px;border:0;border-radius:999px;background:var(--accent);color:#120a26;font:700 15px var(--f-display);letter-spacing:.03em;box-shadow:0 8px 34px rgba(150,110,255,.35);transition:background .2s,box-shadow .2s}
@@ -80,11 +82,11 @@ label.campo{cursor:pointer}
 #carga p{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font:500 15px var(--f-mono)}
 #carga i{display:block;height:4px;border-radius:2px;background:rgba(181,155,255,.24);overflow:hidden}
 #carga i::after{content:"";display:block;height:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent),var(--glow));transition:transform .3s}
-.bajando .alto,.bajando #tira,.bajando .ajustes{opacity:0;pointer-events:none}
+.bajando .alto,.bajando #tira,.bajando .ajustes,.bajando .flechas{opacity:0;pointer-events:none}
 #aviso{grid-area:aviso;margin:12px 0 0;padding:0 var(--md) 0 var(--mi);min-height:1.5em;font-size:15px;color:var(--glow)}
 
-#tira{grid-area:tira;min-width:0;list-style:none;display:flex;gap:10px;margin:4px 0 0;padding:8px var(--md) 10px var(--mi);overflow-x:auto;overscroll-behavior-x:contain;scroll-padding:0 var(--mi);scrollbar-width:thin;scrollbar-color:rgba(181,155,255,.45) transparent;transition:opacity .4s}
-#tira li{flex:0 0 auto}
+#tira{grid-area:tira;min-width:0;list-style:none;display:flex;gap:10px;margin:4px 0 0;padding:8px var(--md) 10px var(--mi);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 var(--mi);scrollbar-width:thin;scrollbar-color:rgba(181,155,255,.45) transparent;transition:opacity .4s}
+#tira li{flex:0 0 auto;scroll-snap-align:center}
 #tira button{display:block;width:148px;padding:0;border:0;border-radius:11px;background:none;text-align:left}
 #tira img{display:block;width:148px;height:83px;object-fit:cover;border-radius:10px;border:1px solid var(--line);opacity:.78;transition:opacity .2s,border-color .2s,box-shadow .2s}
 #tira span{display:block;margin-top:6px;font-size:14px;line-height:1.25;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -108,6 +110,7 @@ label.campo{cursor:pointer}
   dl{gap:8px 22px}
   .mandos{padding-right:var(--md)} #bajar{flex:1}
   .ajustes>.campo{flex:1 1 auto}
+  .flechas{display:none}
   #semillas{display:grid;grid-template-columns:1fr auto;width:100%}
   #semilla,#tipo{width:100%}
   #carga{flex-wrap:wrap} #carga div{flex:1 1 100%}
@@ -139,6 +142,7 @@ label.campo{cursor:pointer}
         <p id="frase" class="cambia">Pradera naranja, un lago violeta y manadas que te miran antes de huir.</p>
         <dl id="datos" class="cambia"></dl>
       </section>
+      <div class="flechas"><button class="boton" id="antes" type="button" aria-label="Mundo anterior">←</button><button class="boton" id="despues" type="button" aria-label="Mundo siguiente">→</button></div>
       <div class="mandos" id="mandos"><button id="bajar" type="button">Bajar a pie</button></div>
       <div class="mandos" id="carga" role="status" hidden>
         <div><p><span id="paso">Leyendo la superficie</span><span id="tanto">0 %</span></p><i id="barra"></i></div>
@@ -230,7 +234,7 @@ async function elegir(m, { foco = false, direccion = true } = {}) {
   escribir(m); E.portada.classList.remove('mudando'); poner(capa);
   const i = DESTINOS.indexOf(m); if (i >= 0) for (const k of [i + 1, i - 1]) { const v = DESTINOS[(k + DESTINOS.length) % DESTINOS.length]; new Image().src = `fotos/${v.id}.webp`; }
 }
-const mover = (d) => { const i = DESTINOS.indexOf(actual); elegir(DESTINOS[(i < 0 ? 0 : i + d + DESTINOS.length) % DESTINOS.length], { foco: true }); };
+const mover = (d, foco = true) => { const i = DESTINOS.indexOf(actual); elegir(DESTINOS[(i < 0 ? 0 : i + d + DESTINOS.length) % DESTINOS.length], { foco }); };
 
 /* ---------- cualquier otra semilla ---------- */
 async function buscar(id) {
@@ -302,6 +306,7 @@ E.bajar.addEventListener('click', bajar); $('cancelar').addEventListener('click'
 for (const m of DESTINOS) {
   const li = document.createElement('li'), b = document.createElement('button'), i = new Image(148, 83), s = document.createElement('span'); b.type = 'button'; b.dataset.id = m.id; i.src = `fotos/${m.id}-mini.webp`; i.alt = ''; i.decoding = 'async'; s.textContent = m.nombre; b.append(i, s); b.addEventListener('click', () => elegir(m)); b.addEventListener('dblclick', bajar); li.append(b); E.tira.append(li);
 }
+$('antes').addEventListener('click', () => mover(-1, false)); $('despues').addEventListener('click', () => mover(1, false));
 E.tira.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && E.tira.scrollWidth > E.tira.clientWidth) { E.tira.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 addEventListener('keydown', (e) => {
   if (ocupado) { if (e.key === 'Escape' && !E.carga.hidden) $('cancelar').click(); return; } if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
@@ -313,8 +318,11 @@ if (document.fullscreenEnabled) { const p = $('pantalla'); p.hidden = false; p.a
 
 const idHash = () => { try { return decodeURIComponent(location.hash.slice(1)).replace(/[^a-zA-Z0-9-]/g, ''); } catch { return ''; } };
 addEventListener('hashchange', () => { const h = idHash(); if (h && h !== actual?.id && !ocupado) buscar(h); });
-const arranque = idHash();
-const primero = DESTINOS.find((d) => d.id === arranque); if (primero || !arranque) elegir(primero || DESTINOS[0], { direccion: !!primero }); else { elegir(DESTINOS[0], { direccion: false }); buscar(arranque).then(() => { const [t, s] = arranque.split('--'); if (s) { E.semilla.value = s; ponerTipos().then(() => { E.tipo.value = t; }); } else E.semilla.value = t; }); }
+function arrancar(d) { // d: lo que hubiera elegido si la página se recarga por una versión nueva
+  const id = d?.id || idHash(), fijo = DESTINOS.find((q) => q.id === id); if (fijo || !id) return elegir(fijo || DESTINOS[0], { direccion: !!fijo });
+  elegir(DESTINOS[0], { direccion: false }); buscar(id).then(() => { const [t, s] = id.split('--'); E.semilla.value = s || t; if (s) ponerTipos().then(() => { E.tipo.value = t; }); });
+}
+const vivo = window.claude?.hot; vivo?.snapshot?.(() => ({ id: actual?.id })); if (vivo?.ready) vivo.ready(arrancar); else arrancar(vivo?.data);
 
 const gl = document.createElement('canvas').getContext('webgl2');
 if (!gl) { E.bajar.setAttribute('aria-disabled', 'true'); E.aviso.textContent = 'Este navegador no puede con el 3D. Prueba con otro, o activa la aceleración por hardware en sus ajustes.'; }
