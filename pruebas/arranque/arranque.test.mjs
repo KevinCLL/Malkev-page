@@ -8,6 +8,8 @@ import { connect } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { abrirEnConsola } from './consola.mjs';
 
 const RAIZ = join(import.meta.dirname, '..', '..');
 const DATOS = mkdtempSync(join(tmpdir(), 'malkevnia probar ')); // con espacios, como muchas carpetas de Windows
@@ -99,6 +101,19 @@ describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
     await assert.rejects(pedir('/'), 'el puerto sigue ocupado');
     copia = await arrancar();
     assert.equal((await pedir('/bitacora/avila-y-el-nandu')).status, 200);
+  });
+
+  it('con Ctrl+C se cierra sola y tampoco deja nada', async () => {
+    await copia.cerrar();
+    const consola = abrirEnConsola([join(RAIZ, 'probar', 'arrancar.mjs'), '--sin-navegador', '--puerto', '4470', '--datos', DATOS]);
+    let lista = false;
+    for (let i = 0; i < 240 && !lista; i++) { lista = (await pedir('/api/salud').catch(() => null))?.ok; if (!lista) await esperar(500); }
+    assert.ok(lista, `no arranca:\n${consola.dicho.join('\n')}`);
+    const codigo = await consola.ctrlC();
+    assert.equal(codigo, 0, `no se cierra bien:\n${consola.dicho.join('\n')}`);
+    assert.equal(existsSync(join(DATOS, 'postgres', 'postmaster.pid')), false, 'PostgreSQL sigue en marcha');
+    await assert.rejects(pedir('/'), 'el puerto sigue ocupado');
+    copia = await arrancar();
   });
 
   it('con --de-cero vuelve a estar como el primer día', async () => {
