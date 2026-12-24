@@ -813,7 +813,8 @@ export function crearVisor(raiz, opciones = {}) {
   const inicial = (usarHash && leerClave(location.hash)) || (opciones.seed || opciones.semilla || opciones.tipo ? { tipo: opciones.tipo, seed: opciones.seed || opciones.semilla || semillaDe(opciones.tipo, 0) } : null);
   const listo = irA(inicial || { tipo: RECORRIDO[0].id, seed: semillaDe(RECORRIDO[0].id, 0), n: 0 }, { recordar: false }).then((m) => {
     let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
-    if (nuevo && vivo) avisar(tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro', 6500);
+    // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
+    if (nuevo && vivo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro', 6500); }, enNave ? 3600 : 0);
     return m;
   });
 
