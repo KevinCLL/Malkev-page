@@ -6,7 +6,8 @@ import { chromium } from '@playwright/test';
  * pantalla completa y sin sonido; si no, sin enseñar nada.
  */
 export async function navegador(angle = process.platform === 'win32' ? 'd3d11' : undefined, { ventana = false, args: mas = [] } = {}) {
-  const args = ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : []), ...(ventana ? ['--start-maximized', '--mute-audio'] : []), ...mas];
+  // En Windows los sombreadores se compilan en segundo plano. En Linux hay que pedirlo: si no, la página los da por hechos y se para al usarlos.
+  const args = ['--ignore-gpu-blocklist', '--enable-gpu', ...(angle ? [`--use-angle=${angle}`] : []), ...(process.platform === 'win32' ? [] : ['--enable-angle-features=enableParallelCompileAndLink']), ...(ventana ? ['--start-maximized', '--mute-audio'] : []), ...mas];
   for (const channel of ['chrome', 'msedge', undefined]) {
     try {
       return await chromium.launch({ channel, args, headless: !ventana });

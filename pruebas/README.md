@@ -101,6 +101,7 @@ tiempo. `(program)` es el navegador por dentro: casi siempre, esperando a la tar
 ```bash
 npm run recorrido                      # la nave entera, los menús y los viajes: unos diez minutos
 npm run recorrido -- salas menus       # solo esas partes, o un viaje: universo, paseo…
+npm run recorrido -- superficie --mundo vergel--rocio --viaje 40   # un minuto andando por ese planeta
 ```
 
 Lo más parecido a sentarse delante. Abre una ventana, embarca y anda sola de sala en sala: cruza las puertas, mira
@@ -115,6 +116,10 @@ De cada parón de más de 50 ms dice además qué función se llevó el tiempo y
 `*` en los que se compilaron ahí mismo. Los parones «libres» son de la tarjeta: suele estar terminando de preparar un sombreador
 que se dibuja por primera vez, aunque se compilara antes. El perfil entero queda en un `.cpuprofile`, que se abre en Chrome
 (Rendimiento). Apuntarlo frena un poco la página; con `--sin-perfil` se mide sin él.
+
+Una tabla dice cuánta memoria se lleva la nave al embarcar, en cada viaje y al volver: la de la página, la de todos los procesos
+del navegador y, en Windows, la de la tarjeta gráfica. En la última fila ya se ha tirado lo que no se usa: si al acabar queda
+bastante más que al embarcar, algo no se suelta.
 
 ## Cuadros negros
 

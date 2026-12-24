@@ -1,6 +1,6 @@
-import { expect, test, type Frame, type Page } from '@playwright/test';
-import { VACIO, capturar, dejarCorrer, esperarArranque, mensajesDeLaNave, ponerSondas, pulsar, vigilarFallos } from '../lib/humo';
-import { casos, salas, type Sala } from '../lib/salas';
+import { expect, test } from '@playwright/test';
+import { VACIO, capturar, dejarCorrer, embarcar, esperarArranque, marcoDe, ponerSondas, vigilarFallos } from '../lib/humo';
+import { casos } from '../lib/salas';
 
 /*
  * Prueba de humo de los módulos: cada carpeta de web/modulos/ se abre en Chromium sin GPU
@@ -80,41 +80,3 @@ test('el enlace de un museo aterriza en él, y al despegar vuelve a la entrada',
   await expect(page).toHaveURL('/museos');
   expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
 });
-
-/** El documento que hay dentro del iframe de la sala. */
-async function marcoDe(page: Page): Promise<Frame> {
-  const marco = await (await page.locator('iframe.modulo').elementHandle())?.contentFrame();
-  if (!marco) throw new Error('la sala no tiene iframe.modulo');
-  return marco;
-}
-
-/**
- * Pulsa EMBARCAR en la nave unificada y comprueba que el visitante acaba donde dice la ruta por la que
- * ha entrado, según lo que la nave le cuenta a la web (postMessage), y que la dirección y el título le siguen.
- */
-async function embarcar(page: Page, nave: Frame, sala: Sala): Promise<void> {
-  await nave.getByRole('button', { name: /^EMBARCAR/ }).click({ timeout: 60_000 });
-  const ultimo = async (evento: string) => (await mensajesDeLaNave(page)).filter((m) => m.evento === evento).at(-1)?.detalle;
-  const esperar = { timeout: 45_000 };
-
-  // La nave sigue adelante aunque un módulo no se deje montar: aquí sí cuenta como fallo.
-  await expect.poll(() => ultimo('loaded'), { ...esperar, message: 'la nave no termina de cargar' }).toMatchObject({ fallos: [] });
-
-  let destino = sala;
-  if (sala.nave === 'plano') {
-    // El plano se abre solo, y al tocar una estancia lleva hasta ella.
-    destino = salas.find((s) => s.nave === 'sala=biblioteca')!;
-    await pulsar(page, nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }), esperar);
-  }
-  const [, tipo, id] = /^(sala|modo)=([^&]+)/.exec(destino.nave!) ?? [];
-  if (tipo === 'sala') await expect.poll(() => ultimo('room'), { ...esperar, message: `no aparece en «${id}»` }).toMatchObject({ id });
-  if (tipo === 'modo') {
-    await expect.poll(() => ultimo('mode'), { ...esperar, message: `no se abre «${id}»` }).toMatchObject({ mode: id });
-    // La nave lo anuncia antes de cargarlo, y mientras tanto el lienzo sigue vacío detrás de la pantalla de carga.
-    await expect
-      .poll(() => nave.evaluate(() => window.__humo.listos), { timeout: 90_000, message: `«${id}» no termina de cargar` })
-      .toContain(id);
-  }
-  await expect(page).toHaveURL(destino.ruta);
-  await expect(page).toHaveTitle(`${destino.nombre} · La Malkevnia`);
-}
