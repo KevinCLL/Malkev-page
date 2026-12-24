@@ -1,5 +1,7 @@
 // Qué tiene parada a la tarjeta al llegar al primer mundo, dentro de la nave: traza de Chrome, pensada para Windows, donde se ve qué compila Direct3D y en qué hilo.
 //   node traza.mjs <carpeta de la nave> [variante…]        variantes: tal-cual · sin-cristal (sin desenfoque de fondo) · sin-avisos · todo (pinta entero: sin esto, cada dibujo de WebGL toca un solo píxel)
+// En un Windows de GitHub: el flujo que montaba la nave y lanzaba esto está en 035dec4 (.github/workflows/universo-nave-windows.yml); da para dos variantes en media hora.
+// Lo que salió con la 1.9 a medias (24-12-2026): la ficha y el aviso, con su desenfoque, le cuestan a la tarjeta 24 ms al llegar. Los parones de 0,2 s eran de fenómenos.
 // Lista lo que ocupa más de MIN=20 ms en cada hilo, con la hora desde que se llega (negativo: antes). Los tiempos de una máquina sin tarjeta solo sirven para comparar variantes entre sí.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
