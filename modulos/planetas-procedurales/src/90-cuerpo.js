@@ -321,11 +321,12 @@ class Cuerpo {
       if (v.achatado) this.aire.scale.y *= 1 - v.achatado;
       const cam = new THREE.Vector3();
       this.aire.onBeforeRender = (r, e, camara) => {
-        // con la cámara dentro de la atmósfera se dibuja la cara interior
+        // Con la cámara dentro de la atmósfera se dibuja la cara interior. Sin `needsUpdate`: three elige la cara al dibujar,
+        // y pedírselo obligaría a compilar otro programa justo al entrar, con su tirón.
         cam.setFromMatrixPosition(camara.matrixWorld);
         this.aire.worldToLocal(cam);
         const dentro = cam.length() < Ra * 1.01;
-        if (dentro !== (ma.side === THREE.BackSide)) { ma.side = dentro ? THREE.BackSide : THREE.FrontSide; ma.depthTest = !dentro; ma.needsUpdate = true; }
+        ma.side = dentro ? THREE.BackSide : THREE.FrontSide; ma.depthTest = !dentro;
       };
       marco.add(this.aire);
     }

@@ -28,7 +28,8 @@ class Horno {
     this.escena.add(this.malla);
     this.moldes = new Map(); // variante de shader -> material compartido
     this.cola = [];
-    this.compilando = 0;
+    this.compilando = 0; // programas pedidos a la tarjeta que aún no están
+    this.hilos = Math.max(3, Math.min(8, (globalThis.navigator?.hardwareConcurrency || 8) >> 1)); // cuántos a la vez
     this.presupuesto = MINIMO; // téxeles (ponderados) por paso; se adapta a la máquina
     this.techo = 1.6e6;
     this.pendiente = false;
@@ -146,13 +147,12 @@ class Horno {
   /** Pide a la tarjeta el programa de un pase, si nadie lo ha pedido aún. Solo entre fotogramas: three no deja compilar mientras dibuja. */
   compila(pase) {
     const m = this.molde(pase);
-    if (m.listo || m.espera || this.compilando >= 4) return m;
+    if (m.listo || m.espera || this.compilando >= this.hilos) return;
     this.malla.material = m.mat;
     this.r.setRenderTarget(pase.destino, 0);
     this.compilando++;
     m.espera = (this.r.compileAsync ? this.r.compileAsync(this.escena, this.cam) : Promise.resolve())
       .catch(() => {}).then(() => { m.listo = true; this.compilando--; this.programa(); });
-    return m;
   }
 
   // Primer trabajo de la cola que puede seguir: con el shader de su pase ya compilado y sin una lectura a medias.
@@ -163,7 +163,7 @@ class Horno {
       if (t.cancelado) { listo ??= t; continue; }
       for (let i = t.i; i < t.pases.length; i++) this.compila(t.pases[i]);
       if (!t.leyendo && t.pases[t.i].molde.listo) listo ??= t;
-      if (listo && this.compilando >= 4) break;
+      if (listo && this.compilando >= this.hilos) break;
     }
     return listo;
   }
