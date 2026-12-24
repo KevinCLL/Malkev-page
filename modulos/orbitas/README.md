@@ -85,7 +85,10 @@ Necesita `../sistemas-estelares/generador.js`.
   cuadrados negros. Las bases van con `clamp` y cada sombreador acaba en `FIN`, que quita lo que se escape. Se
   comprueba con `/mnt/project-files/herramientas/estricto/`, en una ventana de ancho y alto impares.
 - **Los bucles de ruido empiezan en `uCero`**, un uniform que siempre vale 0. Si empezaran en `0`, el compilador de
-  Direct3D copiaría el ruido entero en cada vuelta: el planeta más lento tardaba 1,26 s en compilar y ahora 0,22.
+  Direct3D copiaría el ruido entero en cada vuelta: el planeta más lento tardaba cinco veces más en compilar. Las
+  octavas van en otro uniform para que lunas y planetas de la misma familia compartan programa.
+- **El resplandor se suma en el último paso** (`sumarAlFinal`). Sumado sobre la imagen, como hace three, obliga a
+  resolver dos veces el multimuestreo. Por lo mismo el lienzo va sin `antialias`: los bordes los suaviza el compositor.
 - **El tamaño del lienzo se cambia al empezar el fotograma**, no en `resize`: cambiarlo después de pintar lo deja en
   negro hasta el siguiente.
 - **Lo que tarda va por partes** (`aLoLargo` en `planetario.js`): eclipses, rutas y el trazo de la ruta se calculan

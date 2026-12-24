@@ -221,8 +221,9 @@ function enPantalla(contenedor, simInicial, opts) {
   const $ = (s) => el.querySelector(s), lienzo = $('canvas.mkor-c');
 
   /* ---------------- Escena ---------------- */
-  const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: calidad !== 'baja', powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: false, powerPreference: 'high-performance' }); // los bordes los suaviza el destino del compositor
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.debug.checkShaderErrors = !!window.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search); // preguntar por los errores de cada sombreador hace esperar a la tarjeta
   let dpr = Math.min(devicePixelRatio || 1, calidad === 'baja' ? 1 : calidad === 'media' ? 1.5 : 2);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05030c);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.02, 4000), mandos = new OrbitControls(camera, lienzo);
@@ -232,7 +233,7 @@ function enPantalla(contenedor, simInicial, opts) {
   if (calidad !== 'baja') {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: calidad === 'alta' ? 4 : 2 }));
     bloom = haloRedondo(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.6, 0.95));
-    composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+    composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(sumarAlFinal(bloom, new OutputPass()));
   }
   let holo = null, rejilla = null, foco = null, vuelo = null, quieto = 0; const objetivo = new THREE.Vector3(), antes = new THREE.Vector3(), v = new THREE.Vector3();
   const capas = { nombres: true }; let ancho = 1, alto = 1;
@@ -621,6 +622,15 @@ function haloRedondo(pase, corte = 2.3) {
   const f = pase.materialHighPassFilter; if (f) f.fragmentShader = f.fragmentShader.replace('texture2D( tDiffuse, vUv )', 'clamp( texture2D( tDiffuse, vUv ), vec4( 0. ), vec4( 48., 48., 48., 1. ) )');
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = (0.39894 * Math.exp((-0.5 * i * i) / (s * s))) / s; }
   return pase;
+}
+
+/** Suma el resplandor en el último paso. Three lo suma sobre la imagen, y eso obliga a resolver otra vez todo el multimuestreo. */
+function sumarAlFinal(halo, salida) {
+  const q = halo.fsQuad, pintar = q.render, m = salida.material, f = m.fragmentShader, leer = 'gl_FragColor = texture2D( tDiffuse, vUv );'; if (!f.includes(leer)) return salida;
+  q.render = function (r) { if (this.material !== halo.blendMaterial) pintar.call(this, r); };
+  salida.uniforms.tHalo = { value: halo.renderTargetsHorizontal[0].texture };
+  m.fragmentShader = f.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse; uniform sampler2D tHalo;').replace(leer, `${leer} vec4 halo = texture2D( tHalo, vUv ); gl_FragColor.rgb += halo.rgb * halo.a;`);
+  return salida;
 }
 
 /** Cielo profundo: nebulosa tenue y estrellas. */
