@@ -30,7 +30,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   const ui = new Interfaz({ raiz: o.raiz, aviso: o.aviso, pildora: o.pildora });
   const U = crearUniformes(), objetivos = [], tirar = [];
   let mat, M, T, S, papel, atlasFav, favs = [], manta, ojos = [], taza, dado, vapor, polvo, pantalla, term = null, texTerm = null, mano = null, mallas = [], geoFav = null, posFav = null;
-  let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, ultimoSueno = null, descansos = 0;
+  let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, tapado = false, ultimoSueno = null, descansos = 0;
   const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
   const colliders = [];
@@ -40,7 +40,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     mat = crearMateriales(U, { calidad }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
     papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
-    mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
+    mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('enMano', { map: atlasFav.t, roughness: 0.52 }, { brillos: true, refl: 0.15 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
     S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
     S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
@@ -74,7 +74,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
+      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) { for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.pinta(); } manta.fijarReposo();
       const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; geos.push(manta.geo); grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
@@ -87,7 +87,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const p = S.pant, g = geoParam(16, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * p.w / 2, y * p.h / 2, 0.012 * (1 - x * x) * (1 - y * y)]; }), reposo = lienzo(512, 320);
       const pintaReposo = () => { const c = reposo.getContext('2d'); c.fillStyle = '#0a0614'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#d2c0ff'; c.font = `700 30px ${FONT_D}`; c.textAlign = 'center'; c.fillText('LA MALKEVNIA', 256, 140); c.fillStyle = '#ff9be6'; c.font = `500 17px ${FONT_M}`; c.fillText('camarote · todo en calma', 256, 180); };
       pintaReposo(); tirar.push(pintaReposo); texTerm = mat.T(reposo, { aniso: 4 });
-      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.05, 0.045, 0.075) * smoothstep(0.55, 0.0, abs(q.x * 0.55 + q.y - 0.62)); }'); };
+      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.05, 0.045, 0.075) * (1.0 - smoothstep(0.0, 0.55, abs(q.x * 0.55 + q.y - 0.62))); }'); };
       pantalla = new THREE.Mesh(g, m); pantalla.position.set(p.x, p.y, p.z - 0.012); pantalla.name = 'camarote:pantalla'; grupo.add(pantalla);
       if (o.ordenador?.init) try { abrirTerminal(); } catch (e) { console.warn('camarote: terminal', e); } }
     yield 0.965;
@@ -191,8 +191,8 @@ export function init(escena, sitio = {}, opciones = {}) {
   // Algo de fuera se ha llevado al capitán (el plano, un enlace, otro módulo): se suelta todo donde esté, sin mover la cámara
   function liberar() {
     if (modo === 'libre' && !guion) return; const era = modo, sueno = era === 'durmiendo'; try { guion?.return?.(); } catch {} guion = null; saltar = false; destino = null; conViaje = false;
-    ui.despejar(); if (sueno) son()?.sueno(false); if (era === 'durmiendo' || era === 'tumbado' || era === 'levantandose') { arropar(false); amortiguaObj = 1; } if (era === 'terminal') { term?.blur?.(); entrada?.blur(); }
-    if (mano) { rangoFav(mano.f, true); grupo.remove(mano.malla); mano.malla.geometry.dispose(); mano.tex.dispose(); mano = null; }
+    ui.despejar(); tapado = false; if (sueno) son()?.sueno(false); if (era === 'durmiendo' || era === 'tumbado' || era === 'levantandose') { arropar(false); amortiguaObj = 1; } if (era === 'terminal') { term?.blur?.(); entrada?.blur(); }
+    if (mano) { rangoFav(mano.f, true); grupo.remove(mano.malla); mano.malla.geometry.dispose(); mano = null; }
     soltarJugador(); seguir(); if (sueno) emitir('sleep', { phase: 'wake', dream: ultimoSueno });
   }
   let antes = null;
@@ -219,19 +219,19 @@ export function init(escena, sitio = {}, opciones = {}) {
     yield* viaje(POSE.tumbado(), 1.9, { arco: 0.05 }); mandoCamara.libre = [0.5, 0.7, 0.4, 0.4];
     yield* esperar(o.quieto ? 0.4 : 1.7);
     // pesan los párpados: medio cierre, se abren, y a dormir
-    P.classList.add('cmr-on'); if (!o.quieto) { P.classList.add('cmr-medio'); yield* esperar(1.05); P.classList.remove('cmr-medio'); yield* esperar(1.15); }
+    P.classList.toggle('cmr-ligera', calidad === 'baja'); P.classList.add('cmr-on'); if (!o.quieto) { P.classList.add('cmr-medio'); yield* esperar(1.05); P.classList.remove('cmr-medio'); yield* esperar(1.15); }
     P.classList.add('cmr-cerrando'); yield* esperar(o.quieto ? 0.4 : 2.3); P.classList.add('cmr-cerrado');
     // el sueño
     const s2 = ui.sueno, c = ui.lienzo, g = c.getContext('2d'), R = rng(hashStr(sueno.id)); ui.frases.innerHTML = ''; const ps = sueno.lineas.map((l) => { const p = document.createElement('p'); p.textContent = l; ui.frases.append(p); return p; });
     ui.saltarN.textContent = o.tactil ? 'Toca para despertar' : 'E o clic para despertar'; s2.classList.add('cmr-on'); emitir('sleep', { phase: 'dream', dream: sueno.id }); son()?.sueno(true); saltar = false;
     const pinta = (u) => { const e = Math.min(1, 1280 / Math.max(innerWidth, innerHeight)) * (calidad === 'baja' ? 0.6 : 1), w = Math.round(innerWidth * e), h = Math.round(innerHeight * e); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } dibujarSueno(g, w, h, sueno.tema, u, R); };
     let u = 0, hecho = false; const saltarSueno = (e) => { e?.preventDefault?.(); saltar = true; }; addEventListener('pointerdown', saltarSueno, true); pinta(2);
-    try { while (u < 14.6 && !saltar) { u += yield; if (!hecho && u > 0.7) { s2.classList.add('cmr-viendo'); hecho = true; } if (!o.quieto || u < 0.1) pinta(u + 2); ps.forEach((p, i) => { if (u > 1.5 + i * 3.6) p.classList.add('cmr-on'); }); } }
+    try { while (u < 14.6 && !saltar) { u += yield; if (!hecho && u > 0.7) { s2.classList.add('cmr-viendo'); hecho = true; } if (u > 1.5 && !tapado) { tapado = true; P.classList.add('cmr-tapado'); } if (!o.quieto || u < 0.1) pinta(u + 2); ps.forEach((p, i) => { if (u > 1.5 + i * 3.6) p.classList.add('cmr-on'); }); } }
     finally { removeEventListener('pointerdown', saltarSueno, true); }
     // despertar: el sueño se apaga, café recién hecho y los ojos se abren despacio
     saltar = false; son()?.sueno(false); s2.classList.remove('cmr-viendo'); ps.forEach((p) => p.classList.remove('cmr-on')); taza.nivel = 0.95; taza.calor = 1; descansos++;
     let w = 0; while (w < (o.quieto ? 0.2 : 1.25)) { w += yield; sujetarCamara(); }
-    s2.classList.remove('cmr-on'); amortiguaObj = 0.85; emitir('sleep', { phase: 'wake', dream: sueno.id }); son()?.campana();
+    tapado = false; P.classList.remove('cmr-tapado'); s2.classList.remove('cmr-on'); amortiguaObj = 0.85; emitir('sleep', { phase: 'wake', dream: sueno.id }); son()?.campana();
     P.classList.remove('cmr-cerrado'); void P.offsetWidth; P.classList.remove('cmr-cerrando'); w = 0; while (w < (o.quieto ? 0.2 : 2.2)) { w += yield; sujetarCamara(1); }
     P.classList.remove('cmr-on'); modo = 'tumbado'; mandoCamara.libre = [0.9, 1.9, 0.75, 0.8]; ui.pista(o.tactil ? 'Unas horas después, todo sigue en calma.' : 'Unas horas después, todo sigue en calma. E para levantarte', levantarse, 'Levantarse');
   }
@@ -254,7 +254,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
-      onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
+      onRender: () => { termSucia = true; },
       onNavigate: (id) => salir(() => { if (id === 'camarote') return; emitir('teleport', { id, via: 'ordenador' }); if (o.irASala) o.irASala(id); else ui.aviso('En la nave, esto te llevaría a otra sala.', { icono: '🚪' }); }),
       onCourse: (id, p) => { emitir('course', { id }); if (o.alRumbo && p?.universo !== null) salir(() => o.alRumbo(p?.universo || id)); }, onCommand: (name, args) => emitir('command', { name, args }),
       onOpenUrl: (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
@@ -266,7 +266,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     });
     const viejo = texTerm; texTerm = mat.T(term.canvas, { aniso: 8 }); M.pantalla.map = texTerm; M.pantalla.needsUpdate = true; viejo?.dispose(); term.blur?.();
   }
-  let termSucia = false;
+  let termSucia = false, termT = -9;
   const salasTerminal = (O) => { const b = (O.ROOMS || O.salas || null); if (!b) return undefined; return b.some((r) => r.id === 'camarote') ? b : [...b, { id: 'camarote', name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['cama', 'litera', 'dormitorio', 'habitacion'] }]; };
   function usarTerminal() {
     if (!term) { ui.aviso('La terminal está en reposo.', { icono: '💤' }); return; }
@@ -292,14 +292,27 @@ export function init(escena, sitio = {}, opciones = {}) {
     const texto = it.donde ? `Su sitio de siempre: ${it.donde}.${it.posit ? ' Lleva el pósit de la estrella.' : ''}` : it.nota === 10 ? 'Uno de los dieces del capitán.' : it.tipo === 'manga' ? 'Leído de principio a fin. Aquí solo caben los primeros tomos.' : 'De los que se quedan cerca de la cama.';
     return `<div class="cmr-eb">${esc(k.nombre)}</div><h3>${esc(it.titulo)}</h3>${sub ? `<p class="cmr-sub">${esc(sub)}</p>` : ''}<div class="cmr-datos">${datosDe(it).map((d) => `<span>${esc(d)}</span>`).join('')}</div><p class="cmr-txt">${esc(texto)}</p>`;
   }
+  // La portada grande se prepara mientras se mira el libro: un fotograma para pintarla y otro para subirla a la tarjeta. Todo de golpe, al
+  // cogerlo, daba un tirón. Se guardan unas pocas, por si se vuelve a por la misma.
+  const portadas = new Map(), mirando = { f: null, t: 0 };
+  function portada(f) {
+    let p = portadas.get(f); if (p) { portadas.delete(f); portadas.set(f, p); return p; }
+    p = { tex: textura(lienzoFavorito(f.it, f.n, 2), { aniso: 8 }), subida: false }; portadas.set(f, p);
+    for (const [k, q] of portadas) { if (portadas.size <= (calidad === 'alta' ? 4 : 2)) break; if (k !== f && mano?.f !== k) { q.tex.dispose(); portadas.delete(k); } }
+    return p;
+  }
+  function pasoPortadas(dt) {
+    const f = actual?.fav ?? null; if (f !== mirando.f) { mirando.f = f; mirando.t = 0; return; } if (!f) return; mirando.t += dt;
+    const p = portadas.get(f); if (!p) { if (mirando.t > 0.12) portada(f); } else if (!p.subida) { p.subida = true; o.renderer?.initTexture?.(p.tex); }
+  }
   function rangoFav(f, ver) { const a = geoFav.attributes.position; for (let i = f.ini * 3; i < f.fin * 3; i++) a.array[i] = ver ? posFav[i] : -50; a.addUpdateRange ? a.addUpdateRange(f.ini * 3, (f.fin - f.ini) * 3) : (a.updateRange = { offset: f.ini * 3, count: (f.fin - f.ini) * 3 }); a.needsUpdate = true; }
   function coger(f) {
     ocupar('ficha'); parar(); son()?.roce();
     const n = f.fin - f.ini, g = T.unir(geoFavorito(f.it, f.f).map((geo) => ({ geo, col: [1, 1, 1] }))), l = geoFav.attributes.aLuz.array, q = geoFav.attributes.aSomb.array; vestir(g, [0.4, 0.5, 0.05, 0.1], [0.9, 0.4]);
     if (n === g.attributes.position.count) { g.attributes.aLuz.array.set(l.subarray(f.ini * 4, f.fin * 4)); g.attributes.aSomb.array.set(q.subarray(f.ini * 2, f.fin * 2)); }
-    const tex = textura(lienzoFavorito(f.it, f.n, 2), { aniso: 8 }); if (!M.enMano) mat.std('enMano', { map: tex, roughness: 0.52 }, { brillos: true, refl: 0.15 }); M.enMano.map = tex; M.enMano.needsUpdate = true;
+    M.enMano.map = portada(f).tex;
     const malla = new THREE.Mesh(g, M.enMano); malla.onBeforeRender = alPintar; malla.matrixAutoUpdate = true; malla.frustumCulled = false; grupo.add(malla); rangoFav(f, false);
-    const p0 = new THREE.Vector3(), r0 = new THREE.Quaternion(); f.m.decompose(p0, r0, v3); mano = { f, malla, tex, p0, r0, u: 0, meta: 1, gy: 0, gp: 0, vy: 0, l0: g.attributes.aLuz.array.slice(), s0: g.attributes.aSomb.array.slice() }; pasoMano(0);
+    const p0 = new THREE.Vector3(), r0 = new THREE.Quaternion(); f.m.decompose(p0, r0, v3); mano = { f, malla, p0, r0, u: 0, meta: 1, gy: 0, gp: 0, vy: 0, l0: g.attributes.aLuz.array.slice(), s0: g.attributes.aSomb.array.slice() }; pasoMano(0);
     const it = f.it, k = TIPO[it.tipo], acc = [['Dejar en la balda', cerrar]]; if (o.irASala && k.salaId !== 'camarote') acc.push([`Ir a la ${k.sala}`.replace('la Sala', 'la sala'), () => { const id = k.salaId; cerrar(); destino = id; }]);
     ui.verFicha(fichaFavorito(it) + `<p class="cmr-txt cmr-mini">${o.tactil ? 'Desliza' : 'Arrastra'} para darle la vuelta${o.tactil ? '' : ' · E o Esc para dejarlo'}</p>`, acc); if (k.evento) emitir('item', { kind: k.evento, id: it.id, title: it.titulo });
     mandoCamara.p = o.camera?.position.clone() ?? new THREE.Vector3(); mandoCamara.yaw = jugador?.yaw ?? 0; mandoCamara.pitch = jugador?.pitch ?? 0; mandoCamara.roll = 0; mandoCamara.libre = null;
@@ -316,7 +329,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     v2.set(0, 0, 1).applyQuaternion(m.r0).multiplyScalar(0.2 * Math.sin(Math.min(1, m.u * 1.6) * Math.PI)); m.malla.position.lerpVectors(m.p0, v1, e).add(v2); m.malla.quaternion.slerpQuaternions(m.r0, q1, e); m.malla.scale.setScalar(lerp(1, k, e));
     if (dt === 0 || m.pint !== m.u) { const L = m.malla.geometry.attributes.aLuz, Q = m.malla.geometry.attributes.aSomb, z = [0.34, 0.62, 0.05, 0.12]; for (let i = 0; i < L.array.length; i++) L.array[i] = lerp(m.l0[i], z[i & 3], e); for (let i = 0; i < Q.array.length; i++) Q.array[i] = lerp(m.s0[i], i & 1 ? 0.5 : 0.95, e); L.needsUpdate = Q.needsUpdate = true; m.pint = m.u; }
   }
-  function* soltar() { const m = mano; m.meta = 0; m.gy = angDiff(0, m.gy); son()?.roce(); let g = 0; while (m.u > 0.012 && g < 2) { const dt = yield; g += dt; m.gy *= Math.exp(-dt * 7); m.gp *= Math.exp(-dt * 7); m.vy = 0; sujetarCamara(); } rangoFav(m.f, true); grupo.remove(m.malla); m.malla.geometry.dispose(); m.tex.dispose(); mano = null; }
+  function* soltar() { const m = mano; m.meta = 0; m.gy = angDiff(0, m.gy); son()?.roce(); let g = 0; while (m.u > 0.012 && g < 2) { const dt = yield; g += dt; m.gy *= Math.exp(-dt * 7); m.gp *= Math.exp(-dt * 7); m.vy = 0; sujetarCamara(); } rangoFav(m.f, true); grupo.remove(m.malla); m.malla.geometry.dispose(); mano = null; }
   // Acerca la cámara a algo plano de la pared, dejando sitio a la ficha
   function encuadrar(centro, normal, w, h) {
     const F = campo(), est = estrecho(), d = clamp(Math.max(h / 2 * (est ? 2.1 : 1.22) / F.v, w / 2 * (est ? 1.1 : 1.72) / F.h), 0.45, 2.5), der = new THREE.Vector3().crossVectors(UP, normal), c = centro.clone(); if (est) c.y -= d * F.v * 0.42; else c.addScaledVector(der, d * F.h * 0.34);
@@ -354,7 +367,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     if (dado.t >= 0) { dado.t += dt / 1.25; const u = Math.min(1, dado.t), b = u < 0.5 ? Math.sin(u / 0.5 * Math.PI) * 0.15 : u < 0.78 ? Math.sin((u - 0.5) / 0.28 * Math.PI) * 0.045 : u < 0.92 ? Math.sin((u - 0.78) / 0.14 * Math.PI) * 0.012 : 0, k = 1 - Math.pow(1 - u, 2.4); dado.malla.position.set(lerp(dado.p0.x, dado.p1[0], k), dado.y + b, lerp(dado.p0.z, dado.p1[1], k)); q1.slerpQuaternions(dado.q0, dado.q1, smooth(u * 1.05)); q2.setFromAxisAngle(dado.eje, (1 - k) * 17); dado.malla.quaternion.copy(q2).multiply(q1); bañarDado(); if (u >= 1) { dado.t = -1; dado.malla.quaternion.copy(dado.q1); bañarDado(); const v = dado.valor; ui.aviso(v === 20 ? '¡Un 20! Crítico. Hoy la nave se pilota sola.' : v === 1 ? 'Un 1. Mejor quedarse en la cama.' : `Ha salido un ${v}.`, { icono: '🎲', ms: 3200 }); } }
     aire.v += (1 - aire.v) * (1 - Math.exp(-dt * 0.9)); U.uAire.value = o.quieto ? 0.15 : aire.v; U.uTiempo.value = t;
     if (polvo) { polvo.material.uniforms.uTiempo.value = t; polvo.material.uniforms.uAlto.value = o.renderer ? o.renderer.getDrawingBufferSize(v2).y || innerHeight : innerHeight; polvo.material.uniforms.uFuerza.value = 0.25 + 0.75 * amortigua; }
-    if (termSucia && texTerm && cerca) { termSucia = false; texTerm.needsUpdate = true; }
+    if (termSucia && texTerm && cerca && (modo === 'terminal' || t - termT > 2)) { termSucia = false; termT = t; texTerm.needsUpdate = true; }
   }
   let acum = 0; const antesJ = { x: 0, z: 0, ok: false };
   function pasoManta(dt, lx, lz) {
@@ -362,7 +375,9 @@ export function init(escena, sitio = {}, opciones = {}) {
     // el capitán roza la manta al pasar pegado a la cama
     if (antesJ.ok && dt > 0 && modo === 'libre') { const vx = (lx - antesJ.x) / dt, vz = (lz - antesJ.z) / dt, v = Math.abs(vx) + Math.abs(vz); if (v > 0.4 && v < 9 && lx > -0.6 && lx < 1.4 && lz < S.zA + 0.62) manta.empujar(clamp(lx, -0.3, 1.18), S.zA + 0.06, 0.34, clamp(vx, -2, 2) * 0.5, 0, -0.35 - Math.abs(vx) * 0.1); }
     antesJ.x = lx; antesJ.z = lz; antesJ.ok = true; if (manta.dormida) { acum = 0; return; }
-    acum = Math.min(acum + dt, 0.05); let n = 0; while (acum >= 1 / 60 && n < 3) { manta.paso(1 / 60); acum -= 1 / 60; n++; }
+    // hasta tres pasos por fotograma, pero nunca más de 5 ms: en un equipo lento la tela cae más despacio en vez de frenar la nave
+    acum = Math.min(acum + dt, 0.05); let n = 0; const t0 = performance.now();
+    while (acum >= 1 / 60 && n < 3) { manta.paso(1 / 60); acum -= 1 / 60; n++; if (performance.now() - t0 > 5) acum = 0; } if (n) manta.pinta();
   }
 
   /* ================================================================ objetivos: lo que hay bajo la mira */
@@ -417,13 +432,13 @@ export function init(escena, sitio = {}, opciones = {}) {
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
     if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; if (typeof d === 'function') d(); else { emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
-    if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); pasoManta(dt, lx, lz);
-    actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : '';
+    if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); if (!tapado) pasoManta(dt, lx, lz);
+    actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : ''; pasoPortadas(dt);
   }
-  function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.luzHorneada && M[k].userData.brillos) { if (c === 'baja') delete M[k].defines.BRILLOS; else M[k].defines.BRILLOS = 1; M[k].needsUpdate = true; } }
+  function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.brillos || M[k].userData.refl) { conCalidad(M[k], c); M[k].needsUpdate = true; } }
   function dispose() {
     if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
-    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
+    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); for (const p of portadas.values()) p.tex.dispose(); portadas.clear(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
   }
 
   /* ================================================================ fuentes y arranque */

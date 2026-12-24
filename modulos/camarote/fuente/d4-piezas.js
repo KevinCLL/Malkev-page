@@ -139,7 +139,7 @@ void main() {
 }`;
 const UV_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 function crearVapor(w, h, fuerza) {
-  const m = new THREE.ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: VAPOR_FRAG, uniforms: { uTiempo: { value: 0 }, uFuerza: { value: fuerza }, uCol: { value: new THREE.Color(0.86, 0.8, 0.95) } }, transparent: true, depthWrite: false });
+  const m = new THREE.ShaderMaterial({ name: 'camarote:vapor', vertexShader: UV_VERT, fragmentShader: VAPOR_FRAG, uniforms: { uTiempo: { value: 0 }, uFuerza: { value: fuerza }, uCol: { value: new THREE.Color(0.86, 0.8, 0.95) } }, transparent: true, depthWrite: false });
   const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); const o = new THREE.Mesh(g, m); o.renderOrder = 5; return o;
 }
 function crearPolvo(n, caja, foco) {
@@ -147,12 +147,13 @@ function crearPolvo(n, caja, foco) {
   for (let i = 0; i < n; i++) { p[i * 3] = lerp(caja[0], caja[1], R()); p[i * 3 + 1] = lerp(caja[2], caja[3], R()); p[i * 3 + 2] = lerp(caja[4], caja[5], R()); s[i * 4] = R() * TAU; s[i * 4 + 1] = 0.3 + R(); s[i * 4 + 2] = 0.5 + R() * 0.8; s[i * 4 + 3] = R(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 4));
   const m = new THREE.ShaderMaterial({
+    name: 'camarote:polvo',
     uniforms: { uTiempo: { value: 0 }, uAlto: { value: 720 }, uFuerza: { value: 1 }, uFoco: { value: foco } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec4 aS; uniform float uTiempo, uAlto; uniform vec3 uFoco; varying float vA;
       void main() { vec3 p = position + vec3(sin(uTiempo * 0.11 * aS.y + aS.x), sin(uTiempo * 0.07 * aS.y + aS.x * 2.0) * 0.6, cos(uTiempo * 0.09 * aS.y + aS.x * 1.3)) * 0.22;
-        vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; float d = max(0.2, -v.z); gl_PointSize = clamp(0.0042 * aS.z * uAlto / d, 1.0, 9.0);
-        vA = (0.35 + 0.65 * exp(-pow(distance(p, uFoco) / 1.3, 2.0))) * (0.55 + 0.45 * sin(uTiempo * 0.6 * aS.y + aS.x * 5.0)) * smoothstep(0.25, 0.8, d) * smoothstep(6.0, 2.5, d); }`,
-    fragmentShader: `uniform float uFuerza; varying float vA; void main() { float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.86, 0.76, 1.0), smoothstep(0.5, 0.05, r) * vA * 0.3 * uFuerza);
+        vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; float d = max(0.2, -v.z), f = distance(p, uFoco) / 1.3; gl_PointSize = clamp(0.0042 * aS.z * uAlto / d, 1.0, 9.0);
+        vA = (0.35 + 0.65 * exp(-f * f)) * (0.55 + 0.45 * sin(uTiempo * 0.6 * aS.y + aS.x * 5.0)) * smoothstep(0.25, 0.8, d) * (1.0 - smoothstep(2.5, 6.0, d)); }`,
+    fragmentShader: `uniform float uFuerza; varying float vA; void main() { float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.86, 0.76, 1.0), (1.0 - smoothstep(0.05, 0.5, r)) * vA * 0.3 * uFuerza);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,

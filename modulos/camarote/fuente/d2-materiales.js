@@ -68,15 +68,19 @@ function alturasPixel(n, f) {
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
+// Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
+function conCalidad(m, calidad) {
+  const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
+  if (brillos) d.BRILLOS = 1; if (refl) d.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
+}
+
 function crearMateriales(U, { calidad }) {
   const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
   const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
-    if (refl && alta) m.defines.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
-    if (brillos && alta) m.defines.BRILLOS = 1; if (vaiven) m.defines.VAIVEN = 1;
-    m.userData.brillos = brillos; m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
+    if (vaiven) m.defines.VAIVEN = 1; Object.assign(m.userData, { brillos, refl }); conCalidad(m, calidad); m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
   const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
   const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });

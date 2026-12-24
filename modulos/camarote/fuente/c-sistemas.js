@@ -50,7 +50,7 @@ vec3 farStars(vec3 d) {
     if (n > corte) {
       float w = max(k == 0 ? 0.05 : 0.075, pix * dens * 0.8), r = length(f - (h22(id) - 0.5) * 0.86), m = fract(n * 113.7);
       float b = k == 0 ? 0.25 + 2.3 * m * m * m : (k == 1 ? 0.12 + 0.6 * m * m : 0.05 + 0.2 * m);
-      col += starCol(fract(n * 57.3)) * b * (0.84 + 0.16 * sin(uTime * (0.8 + m * 2.0) + n * 40.0)) * smoothstep(w, 0.0, r);
+      col += starCol(fract(n * 57.3)) * b * (0.84 + 0.16 * sin(uTime * (0.8 + m * 2.0) + n * 40.0)) * (1.0 - smoothstep(0.0, w, r));
     }
   }
   return col;
@@ -81,9 +81,9 @@ vec3 nearStars(vec3 ro, vec3 rd, float dn) {
     if (n > 0.7) {
       float m = fract(n * 91.7), ancho = max(0.0075, pix * t / cell * 0.8), cola = clamp(uSpeed * (0.25 + 0.3 * m) / cell, 0.02, 0.5);
       q -= (h22(id + 3.7) - 0.5) * vec2(0.26, 0.8); q.x *= 1.6;
-      float largo = q.x > 0.0 ? smoothstep(ancho, 0.0, q.x) : pow(clamp(1.0 + q.x / cola, 0.0, 1.0), 2.4) * 0.6;
+      float largo = q.x > 0.0 ? 1.0 - smoothstep(0.0, ancho, q.x) : pow(clamp(1.0 + q.x / cola, 0.0, 1.0), 2.4) * 0.6;
       float halo = exp(-dot(q, q) / (ancho * ancho * 3.0));
-      col += starCol(fract(n * 53.3)) * (0.35 + 1.5 * m * m) / (1.0 + fi * 0.3) * (largo * smoothstep(ancho, 0.0, abs(q.y)) + halo * 0.8);
+      col += starCol(fract(n * 53.3)) * (0.35 + 1.5 * m * m) / (1.0 + fi * 0.3) * (largo * (1.0 - smoothstep(0.0, ancho, abs(q.y))) + halo * 0.8);
     }
   }
   return col;
@@ -102,7 +102,7 @@ vec3 planeta(vec3 d, inout float occl) {
   if (uRing > 0.5) {
     vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2);
     float rl = length(pr);
-    ringMask = smoothstep(1.35, 1.45, rl) * smoothstep(2.25, 2.1, rl) * (0.55 + 0.45 * sin(rl * 22.0));
+    ringMask = smoothstep(1.35, 1.45, rl) * (1.0 - smoothstep(2.1, 2.25, rl)) * (0.55 + 0.45 * sin(rl * 22.0));
     ringCol = mix(uPlanetCol, vec3(1.0, 0.86, 0.72), 0.35) * ringMask * 0.26;
     bool delante = pr.y < 0.0;
     if (!delante || l > 1.0) col += ringCol;
@@ -114,9 +114,9 @@ vec3 planeta(vec3 d, inout float occl) {
     vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * fbm(n * 9.0));
     col = surf * (0.006 + diff * 0.62) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.4;
     if (uRing > 0.5) { vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2); if (pr.y < 0.0) col += ringCol; }
-    occl = smoothstep(1.0, 0.96, l);
+    occl = 1.0 - smoothstep(0.96, 1.0, l);
   }
-  col += uPlanetCol * 0.12 * smoothstep(1.16, 1.0, l) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
+  col += uPlanetCol * 0.12 * (1.0 - smoothstep(1.0, 1.16, l)) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
   return col * uPlanetVis;
 }
 void main() {
@@ -127,10 +127,10 @@ void main() {
   vec3 col = (nebula(rd) + farStars(rd)) * (1.0 - occl * uPlanetVis) + pl;
   col += nearStars(vWorld, rd, dn);
   float rr = length(vLocal) / uRadius;
-  col *= mix(0.4, 1.0, smoothstep(1.0, 0.7, rr)) * uBright;
+  col *= mix(0.4, 1.0, 1.0 - smoothstep(0.7, 1.0, rr)) * uBright;
   float fres = pow(1.0 - clamp(dot(-rd, uNormal), 0.0, 1.0), 4.0);
   col += uTint * (0.004 + 0.2 * fres);
-  col += vec3(0.8, 0.74, 1.0) * smoothstep(0.09, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.52)) * 0.011;
+  col += vec3(0.8, 0.74, 1.0) * (1.0 - smoothstep(0.0, 0.09, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.52))) * 0.011;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -161,14 +161,17 @@ class Manta {
     }
     // un poco más de tela que de cama: al posarse salen arrugas naturales
     if (o.holgura) { const h = o.holgura, q = o.R || Math.random; for (let c = 0; c < L.length; c++) L[c] *= h; for (let k = 0; k < N; k++) p[k * 3 + 1] += (q() - 0.35) * 0.07 + 0.035 * Math.sin(p[k * 3] * 7 + p[k * 3 + 2] * 4.3); this.q.set(p); }
-    this.ca = new Int32Array(A); this.cl = new Float32Array(L); this.cs = new Float32Array(S);
+    // Los hilos vecinos comparten nudo, y en fila cada cuenta tendría que esperar a la anterior: se ordenan por tandas que no se pisan
+    const tanda = (c) => { const a = A[c * 2], b = A[c * 2 + 1], i = a % nx, j = (a - i) / nx, dx = (b % nx) - i, dz = Math.floor(b / nx) - j, par = !dx ? (dz === 2 ? j >> 1 : j) : dx === 2 ? i >> 1 : i; return (dz ? (dx ? (dx < 0 ? 6 : 4) : dz === 1 ? 2 : 10) : dx === 1 ? 0 : 8) + (par & 1); };
+    const orden = L.map((_, c) => [tanda(c), c]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[1]);
+    this.ca = new Int32Array(orden.flatMap((c) => [A[c * 2] * 3, A[c * 2 + 1] * 3])); this.cl = new Float32Array(orden.map((c) => L[c])); this.cs = new Float32Array(orden.map((c) => S[c]));
     const geo = new THREE.BufferGeometry();
     const pos = new THREE.BufferAttribute(this.p, 3); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
     const uv = new Float32Array(N * 2); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { uv[(j * nx + i) * 2] = i / (nx - 1); uv[(j * nx + i) * 2 + 1] = j / (nz - 1); }
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     const idx = []; for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1); idx.push(a, c, b, b, c, d); }
-    geo.setIndex(idx); geo.computeVertexNormals();
-    this.geo = geo;
+    geo.setIndex(idx); this.idx = geo.index.array; geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo = geo; this.pinta();
     this.mesh = new THREE.Mesh(geo, o.material); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.dormida = false; this.quieta = 0; this.cuerpo = null; this.reposo = null; this.tras = 0; this.impulsos = [];
   }
@@ -176,7 +179,7 @@ class Manta {
   posar(txt) {
     if (!txt) return false; const [caja, b64] = txt.split('|'), [n, ...c] = caja.split(',').map(Number); if (n !== this.N) return false;
     const t = atob(b64); for (let i = 0; i < n * 3; i++) { const k = i % 3; this.p[i] = c[k] + (t.charCodeAt(i * 2) | (t.charCodeAt(i * 2 + 1) << 8)) * c[k + 3]; }
-    this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals(); return true;
+    this.pinta(); return true;
   }
   // El resultado de la caída, para guardarlo: número de vértices, esquina y paso de cada eje, y las posiciones en 16 bits
   poso() {
@@ -212,21 +215,31 @@ class Manta {
     let mov = 0;
     for (let i = 0; i < N * 3; i += 3) { const d = (p[i] - q[i]) ** 2 + (p[i + 1] - q[i + 1]) ** 2 + (p[i + 2] - q[i + 2]) ** 2; if (d > mov) mov = d; }
     if (!this.reposo && mov < 4e-10) { if (++this.quieta > 45) this.dormida = true; } else this.quieta = 0;
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.computeVertexNormals();
     return true;
+  }
+  // Manda la tela a la tarjeta gráfica, con sus normales. Una vez por fotograma, aunque la física haya dado varios pasos
+  pinta() {
+    const { p, idx, geo } = this, n = geo.attributes.normal.array; n.fill(0);
+    for (let c = 0, l = idx.length; c < l; c += 3) {
+      const a = idx[c] * 3, b = idx[c + 1] * 3, d = idx[c + 2] * 3, x = p[b], y = p[b + 1], z = p[b + 2];
+      const ux = p[d] - x, uy = p[d + 1] - y, uz = p[d + 2] - z, vx = p[a] - x, vy = p[a + 1] - y, vz = p[a + 2] - z;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      n[a] += nx; n[a + 1] += ny; n[a + 2] += nz; n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; n[d] += nx; n[d + 1] += ny; n[d + 2] += nz;
+    }
+    for (let i = 0, l = n.length; i < l; i += 3) { const m = 1 / (Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1); n[i] *= m; n[i + 1] *= m; n[i + 2] *= m; }
+    geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
   }
   // último tramo: se acomoda despacio en su sitio, sin física, y se duerme (así no gasta nada mientras nadie la toca)
   asentar() {
     const { p, q, N, reposo: o } = this; let lejos = 0;
     for (let i = 0; i < N * 3; i++) { const d = o[i] - p[i]; p[i] += d * 0.09; if (Math.abs(d) > lejos) lejos = Math.abs(d); }
     if (lejos < 0.0006) { p.set(o); this.dormida = true; }
-    q.set(p); this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals(); return true;
+    q.set(p); return true;
   }
   restricciones() {
     const { p, ca, cl, cs } = this;
     for (let c = 0, n = cl.length; c < n; c++) {
-      const a = ca[c * 2] * 3, b = ca[c * 2 + 1] * 3;
+      const a = ca[c * 2], b = ca[c * 2 + 1];
       const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
       let k = (d - cl[c]) / d * 0.5 * cs[c];
@@ -288,13 +301,15 @@ function dibujarSueno(g, w, h, tema, t, R) {
     g.globalCompositeOperation = 'lighter';
     const r = m * 0.06, rot = t * 0.03, z = 1 + t * 0.012;
     g.save(); g.translate(cx, cy); g.rotate(rot); g.scale(z, z);
+    // el panal se traza por anillos de la misma luz, de una tacada cada uno; las celdas que se encienden, una a una
+    const filas = [], celda = (x, y) => { for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU, px = x + Math.cos(a) * r * 0.95, py = y + Math.sin(a) * r * 0.95; k ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); };
     for (let row = -9; row <= 9; row++) for (let q = -12; q <= 12; q++) {
-      const x = q * r * 1.5, y = row * r * 1.732 + (q & 1) * r * 0.866, d = Math.hypot(x, y) / (m * 0.6);
+      const x = q * r * 1.5, y = row * r * 1.732 + (q & 1) * r * 0.866, d = Math.hypot(x, y) / (m * 0.6); if (d > 1.42 || Math.hypot(x, y) * z > Math.hypot(w, h) / 2 + r * 2) continue;
+      (filas[Math.floor(d * 8)] ||= []).push([x, y]);
       const seed = Math.sin(q * 12.9898 + row * 78.233) * 43758.5453 % 1, on = Math.max(0, Math.sin(t * 0.8 + seed * 20)) ** 8;
-      g.strokeStyle = `rgba(150,255,220,${0.18 * (1 - d * 0.7)})`; g.lineWidth = 1.2;
-      g.beginPath(); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; g.lineTo(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95); } g.closePath(); g.stroke();
-      if (on > 0.05) { g.fillStyle = `rgba(255,230,150,${on * 0.35})`; g.fill(); }
+      if (on > 0.05) { g.fillStyle = `rgba(255,230,150,${on * 0.35})`; g.beginPath(); celda(x, y); g.fill(); }
     }
+    g.lineWidth = 1.2; filas.forEach((l, i) => { g.strokeStyle = `rgba(150,255,220,${0.18 * (1 - (i + 0.5) / 8 * 0.7)})`; g.beginPath(); for (const [x, y] of l) celda(x, y); g.stroke(); });
     g.restore();
     const ojo = Math.max(0, Math.sin(t * 0.35 - 1.2)) ** 4;
     if (ojo > 0.01) for (const s of [-1, 1]) { const gg = g.createRadialGradient(cx + s * m * 0.05, cy - m * 0.1, 0, cx + s * m * 0.05, cy - m * 0.1, m * 0.03); gg.addColorStop(0, `rgba(255,240,170,${ojo})`); gg.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = gg; g.fillRect(0, 0, w, h); }
@@ -305,9 +320,10 @@ function dibujarSueno(g, w, h, tema, t, R) {
       const f = ((k / 14) + t * 0.045) % 1, s = Math.pow(f, 2.2) * m * 1.6, a = Math.min(1, f * 3) * (1 - f) * 0.9;
       g.strokeStyle = `rgba(255,200,120,${a * 0.5})`; g.lineWidth = 1 + f * 3;
       g.beginPath(); for (let i = 0; i < 6; i++) { const ang = (i / 6) * TAU + Math.PI / 6; g.lineTo(cx + Math.cos(ang) * s, cy + Math.sin(ang) * s); } g.closePath(); g.stroke();
-      for (let i = 0; i < 6; i++) {
-        const a0 = (i / 6) * TAU + Math.PI / 6, a1 = a0 + TAU / 6;
-        for (let b = 1; b < 10; b++) { const u = b / 10, x = cx + lerp(Math.cos(a0), Math.cos(a1), u) * s, y = cy + lerp(Math.sin(a0), Math.sin(a1), u) * s; g.fillStyle = `rgba(255,${150 + (b * 13) % 80},${90 + (b * 29) % 90},${a * 0.45})`; g.fillRect(x, y - s * 0.03, Math.max(1, s * 0.008), s * 0.06); }
+      for (let b = 1; b < 10; b++) {
+        g.fillStyle = `rgba(255,${150 + (b * 13) % 80},${90 + (b * 29) % 90},${a * 0.45})`; g.beginPath();
+        for (let i = 0; i < 6; i++) { const a0 = (i / 6) * TAU + Math.PI / 6, a1 = a0 + TAU / 6, u = b / 10; g.rect(cx + lerp(Math.cos(a0), Math.cos(a1), u) * s, cy + lerp(Math.sin(a0), Math.sin(a1), u) * s - s * 0.03, Math.max(1, s * 0.008), s * 0.06); }
+        g.fill();
       }
     }
   } else if (tema === 'abismo') {
@@ -446,8 +462,8 @@ const CSS = `
 .cmr-pildora.cmr-on{opacity:1}
 .cmr-pil{display:inline-flex;align-items:center;gap:7px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:999px;padding:7px 13px;font:600 12px var(--f-mono,"JetBrains Mono",monospace);letter-spacing:.04em;color:var(--text,#e9e2ff)}
 .cmr-pil::before{content:"";width:7px;height:7px;border-radius:50%;background:#6affc8;box-shadow:0 0 8px #6affc8}
-.cmr-parpados{position:fixed;inset:0;z-index:70;overflow:hidden;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px);transition:-webkit-backdrop-filter 2.6s ease,backdrop-filter 2.6s ease}
-.cmr-parpados.cmr-on{opacity:1}
+.cmr-parpados{position:fixed;inset:0;z-index:70;overflow:hidden;pointer-events:none;visibility:hidden}
+.cmr-parpados.cmr-on{visibility:visible;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px);transition:-webkit-backdrop-filter 2.6s ease,backdrop-filter 2.6s ease}
 .cmr-parpados.cmr-medio i:first-child{transform:translateY(-52%)}.cmr-parpados.cmr-medio i:last-child{transform:translateY(52%)}.cmr-parpados.cmr-medio i{transition-duration:.9s}
 .cmr-parpados.cmr-cerrando{-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}.cmr-parpados.cmr-cerrando i:first-child,.cmr-parpados.cmr-cerrando i:last-child{transform:none}
 .cmr-parpados i{position:absolute;left:-5%;right:-5%;height:52%;background:#000;transition:transform 2.2s cubic-bezier(.6,0,.2,1)}
@@ -455,6 +471,7 @@ const CSS = `
 .cmr-parpados i:last-child{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0;transform:translateY(102%)}
 .cmr-parpados.cmr-cerrado{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:none}
 .cmr-parpados.cmr-cerrado i{transform:none!important;transition:none}
+.cmr-parpados.cmr-tapado{visibility:hidden}.cmr-ligera .cmr-parpados,.cmr-parpados.cmr-ligera{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .cmr-sueno{position:fixed;inset:0;z-index:71;cursor:pointer;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 1.3s ease,visibility 0s 1.3s;background:#000;-webkit-user-select:none;user-select:none}
 .cmr-sueno.cmr-on{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
 .cmr-sueno canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
