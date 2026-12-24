@@ -58,7 +58,7 @@ describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
     for (const puerto of puertos) assert.equal(await contesta('127.0.0.1', puerto), true, `nadie en el puerto ${puerto}`);
     const enLaRed = Object.values(networkInterfaces()).flat().filter((i) => !i.internal && i.family === 'IPv4').map((i) => i.address);
     if (!enLaRed.length) return t.skip('este ordenador no está en ninguna red');
-    for (const ip of enLaRed) for (const puerto of puertos) assert.equal(await contesta(ip, puerto), false, `${ip}:${puerto} se ve desde la red`);
+    await Promise.all(enLaRed.flatMap((ip) => puertos.map(async (puerto) => assert.equal(await contesta(ip, puerto), false, `${ip}:${puerto} se ve desde la red`))));
   });
 
   it('trae la bitácora, la colección y las Kallax', async () => {

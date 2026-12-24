@@ -52,6 +52,8 @@ for (const { modulo, sala, url } of casos()) {
     await capturar(page, escena, info);
 
     expect(humo.perdidos, 'contextos WebGL perdidos').toBe(0);
+    // En las máquinas de Windows del CI, embarcar llega a 8 s. La nave 1.6, que congelaba la bajada a los planetas, daba 67.
+    expect(humo.compilando, `la página se queda parada compilando «${humo.sombreador}» (ms)`).toBeLessThan(25_000);
     if (humo.contextos.length) expect(humo.colores, 'colores en el lienzo: la escena sale vacía').toBeGreaterThan(VACIO);
     expect(fallos.peticiones, 'peticiones que fallan').toEqual([]);
     expect(fallos.consola, 'errores en la consola').toEqual([]);

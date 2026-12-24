@@ -11,6 +11,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Fluidez | Los fotogramas por segundo de cada sala, en un ordenador con tarjeta gráfica (en el CI no la hay) | `npm run fluidez` |
 | Carga | En qué se va el tiempo hasta estar a bordo y hasta que se abre cada viaje, en la primera visita y en la segunda | `npm run carga` |
+| Recorrido | Anda sola por toda la nave, en una ventana de verdad, y dice qué causa cada salto | `npm run recorrido` |
 | Cuadros negros | Baja a los planetas y busca píxeles rotos y bloques que se quedan en negro | `npm run cuadros` |
 | Sombreadores | Cuáles tardan en compilarse, sala por sala | `npm run sombreadores` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
@@ -70,7 +71,10 @@ Van sin tarjeta gráfica (WebGL por software), así que esto no mide el rendimie
 no pierde el contexto y no escribe errores. El informe lleva una captura de cada una.
 
 En Windows no es la misma prueba repetida: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su
-manera. Uno grande puede tener la página parada un minuto aunque en Linux o en un Mac salga al momento.
+manera. Uno grande puede tener la página parada un minuto aunque en Linux o en un Mac salga al momento: con más de 25 s, falla.
+
+`pixeles-rotos.spec.ts` cuida de que no vuelvan los cuadros negros. Entra en cada viaje y comprueba que ningún sombreador se
+libra de la red que tiene la nave para los píxeles rotos (`unificada/sano.js`).
 
 ## Fluidez
 
