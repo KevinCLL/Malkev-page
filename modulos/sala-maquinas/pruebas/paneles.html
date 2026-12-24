@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Prueba · paneles</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { crearBanco } from './banco.js';
+import { PALETA } from '../comun.js';
+import { ui, crearHolo, crearManometro, crearVolante, crearPalanca, crearIndicador, crearRotulo } from '../paneles.js';
+
+const b = crearBanco({ camara: [-0.2, 1.65, -1.6], objetivo: [-0.2, 1.5, -4.4] });
+const { scene, entorno } = b, Z = -4.42;
+const e = { alerta: 0, encendido: 1, desplazamiento: 0, temp: 0.52, pres: 0.63, temblor: 0, giro: 0.6, resaltado: 1, palanca: 0 };
+const poner = (o, x, y, z = Z) => { o.position.set(x, y, z); scene.add(o); return o; };
+
+/* historial de prueba */
+const N = 90, hist = { temperatura: new Float32Array(N), potencia: new Float32Array(N), demanda: new Float32Array(N) };
+const avanzar = t => {
+  for (const k in hist) hist[k].copyWithin(0, 1);
+  hist.temperatura[N - 1] = e.temp + 0.05 * Math.sin(t * 0.9) + 0.03 * Math.sin(t * 2.7);
+  hist.potencia[N - 1] = 0.44 + 0.12 * Math.sin(t * 0.5 + 1);
+  hist.demanda[N - 1] = Math.sin(t * 0.13) > 0 ? 0.6 : 0.4;
+};
+for (let i = 0; i < N; i++) avanzar(i / 5 - 18);
+
+/* pantalla grande */
+const zT = [{ desde: 0.27, hasta: 0.62, color: PALETA.turquesa }, { desde: 0.62, hasta: 0.82, color: PALETA.ambar }, { desde: 0.82, hasta: 1, color: PALETA.critico }];
+const holo = crearHolo({ ancho: 2.4, alto: 1.05, color: PALETA.cian, entorno });
+poner(holo.group, -1.35, 1.72);
+const pct = v => Math.round(v * 100) + ' %';
+function pantalla(g, w, h) {
+  const al = e.alerta > 0.6 ? 2 : e.alerta > 0.2 ? 1 : 0, c = [PALETA.turquesa, PALETA.ambar, PALETA.critico][al];
+  ui.fondo(g, w, h, PALETA.cian);
+  ui.cabecera(g, 28, 22, w - 56, ['NÚCLEO · ESTABLE', 'NÚCLEO · ATENCIÓN', 'NÚCLEO · CRÍTICO'][al], 'Regulador automático conectado', c);
+  const bw = Math.round(w * 0.42), filas = [
+    ['Temperatura', e.temp, ui.numero(1.5 + e.temp * 11, 1) + ' MK', { zonas: zT }], ['Presión', e.pres, ui.numero(e.pres * 18, 1) + ' MPa', { color: PALETA.cian }],
+    ['Refrigerante', 0.86, '86 %', { color: PALETA.cian }], ['Contención', 0.97, '97 %', { color: PALETA.turquesa }], ['Potencia', hist.potencia[N - 1], ui.numero(hist.potencia[N - 1] * 2.4, 2) + ' GW', { color: PALETA.magenta, objetivo: 0.6 }],
+  ];
+  filas.forEach(([et, v, tv, op], i) => ui.barra(g, 28, 128 + i * 64, bw, 16, v, { etiqueta: et, valorTexto: tv, ...op }));
+  const gx = 28 + bw + 40, gw = w - gx - 28;
+  ui.grafica(g, gx, 98, gw, 176, [{ datos: hist.demanda, color: PALETA.lavanda, discontinua: true }, { datos: hist.potencia, color: PALETA.magenta }, { datos: hist.temperatura, color: PALETA.cian, relleno: true }],
+    { etiquetas: [{ texto: 'temperatura', color: PALETA.cian }, { texto: 'potencia', color: PALETA.magenta }, { texto: 'pedido del puente', color: PALETA.lavanda }] });
+  let y = 290;
+  const avisos = al ? [['Fuga en la junta R-2: séllala a mano (1/4)', al === 2 ? 'critico' : 'aviso'], ['Bomba P-1 atascada: tira de su palanca, a babor', 'aviso']] : [['Todo en orden. El regulador lleva el reactor', 'ok'], ['El puente pide 60 %: abre el inyector', 'info']];
+  for (const [s, t] of avisos) y += ui.alerta(g, gx, y, gw, s, t) + 10;
+}
+/* holograma pequeño con el dial de alineación */
+const holo2 = crearHolo({ ancho: 0.62, alto: 0.8, color: PALETA.lavanda, entorno });
+poner(holo2.group, 0.4, 1.6);
+let fase = 0.9;
+function calibrar(g, w, h) {
+  ui.fondo(g, w, h, PALETA.lavanda);
+  const y = 16 + ui.cabecera(g, 18, 16, w - 36, 'Anillo 2', 'calibrar', PALETA.lavanda);
+  ui.dial(g, w / 2, y + 108, 80, fase, [-0.31, 0.31], { etiqueta: '2/3', sub: 'anillos' });
+  ui.texto(g, 'Pulsa E en la ventana', w / 2, h - 18, { tam: 19, peso: 600, alinear: 'center', color: PALETA.lavanda, max: w - 24 });
+}
+/* banda cilíndrica en el centro de la sala */
+const banda = crearHolo({ alto: 0.3, color: PALETA.lavanda, cilindro: { radio: 1.15, arco: Math.PI * 2 }, marco: true, emisor: true, entorno });
+poner(banda.group, 0, 2.3, 0);
+banda.redibujar((g, w, h) => {
+  for (let i = 0; i < 3; i++) {
+    const x = i * w / 3;
+    ui.icono(g, 'ok', x + 60, h / 2, 46, PALETA.turquesa);
+    const an = ui.texto(g, 'NÚCLEO ESTABLE', x + 104, h / 2, { tam: 44, fuente: 'display', base: 'middle', color: PALETA.turquesa });
+    ui.texto(g, '7,2 MK · 1,06 GW', x + 140 + an, h / 2, { tam: 34, fuente: 'mono', base: 'middle' });
+  }
+});
+
+/* manómetros sobre un tubo, volantes, palanca, pilotos */
+const tubo = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 24).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3b3260, metalness: 0.85, roughness: 0.4, envMap: entorno }));
+poner(tubo, 1.55, 1.02, Z + 0.1);
+const man = [
+  crearManometro({ radio: 0.105, titulo: 'Presión', unidad: 'MPa', min: 0, max: 18, zonas: [{ desde: 3.6, hasta: 14, color: PALETA.cian }, { desde: 14, hasta: 16.5, color: PALETA.ambar }, { desde: 16.5, hasta: 18, color: PALETA.critico }], entorno, vastago: 0.2 }),
+  crearManometro({ radio: 0.1, titulo: 'Núcleo', unidad: 'MK', min: 0, max: 13, zonas: [{ desde: 4.8, hasta: 8.3, color: PALETA.lavanda }, { desde: 8.3, hasta: 10.5, color: PALETA.ambar }, { desde: 10.5, hasta: 13, color: PALETA.critico }], entorno, vastago: 0.2 }),
+  crearManometro({ radio: 0.085, titulo: 'Reserva', unidad: '%', min: 0, max: 100, zonas: [{ desde: 0, hasta: 15, color: PALETA.critico }, { desde: 15, hasta: 35, color: PALETA.ambar }, { desde: 35, hasta: 100, color: PALETA.turquesa }], entorno, vastago: 0.2 }),
+];
+man.forEach((m, i) => poner(m.group, 1.08 + i * 0.36, 1.42, Z + 0.12));
+const vol = [crearVolante({ radio: 0.21, color: PALETA.cian, entorno }), crearVolante({ radio: 0.15, color: PALETA.ambar, entorno })];
+poner(vol[0].group, 1.2, 0.98, Z + 0.24); poner(vol[1].group, 1.8, 0.98, Z + 0.24);
+const pal = crearPalanca({ largo: 0.28, color: PALETA.ambar, entorno }); poner(pal.group, 2.34, 1.3, Z);
+const pal2 = crearPalanca({ largo: 0.26, color: PALETA.turquesa, entorno }); poner(pal2.group, 2.62, 1.3, Z);
+const pil = ['ok', 'aviso', 'critico', 'apagado', PALETA.lavanda].map((s, i) => { const p = crearIndicador({ radio: 0.022, entorno: i % 2 ? null : entorno }); p.set(s, i === 2 ? 1 : 0); poner(p.group, 2.26 + i * 0.11, 1.62, Z); return p; });
+
+/* rótulos */
+const rot = [
+  ['Circuito primario', { ancho: 0.62, alto: 0.11, tipo: 'placa', color: PALETA.cian, icono: 'gota' }, 1.5, 1.86],
+  ['Deuterio · D₂', { ancho: 0.44, alto: 0.1, tipo: 'placa', color: PALETA.magenta, icono: 'plasma' }, 2.45, 1.86],
+  ['Superficie caliente: no tocar la carcasa', { ancho: 0.62, alto: 0.15, tipo: 'aviso', icono: 'calor' }, 1.5, 2.06],
+  ['Alta tensión', { ancho: 0.44, alto: 0.12, tipo: 'aviso', icono: 'rayo', color: PALETA.critico }, 2.45, 2.06],
+  ['Generadores de campo', { ancho: 1.1, alto: 0.16, tipo: 'plantilla', color: PALETA.lavanda, icono: 'rayo' }, 1.7, 2.32],
+  ['Refrigerante', { ancho: 0.5, alto: 0.09, tipo: 'flecha', color: PALETA.cian, icono: 'gota' }, 2.45, 0.95],
+];
+for (const [s, op, x, y] of rot) poner(crearRotulo(s, { ...op, entorno }), x, y, Z - 0.02);
+
+for (const [n, a, z, v] of [['alerta', 0, 1, 0], ['encendido', 0, 1, 1], ['desplazamiento', 0, 1, 0], ['temp', 0, 1, 0.52], ['pres', 0, 1, 0.63], ['temblor', 0, 1, 0], ['giro', -6.3, 6.3, 0.6], ['resaltado', 0, 1, 1], ['palanca', 0, 1, 0]]) b.deslizador(n, a, z, v, x => { e[n] = x; });
+let tr = 9;
+b.alFrame((t, dt) => {
+  fase += dt * 1.6;
+  if ((tr += dt) > 0.2) { tr = 0; avanzar(t); holo.redibujar(pantalla); holo2.redibujar(calibrar); }
+  holo.update(dt, t, e); holo2.update(dt, t, e); banda.update(dt, t, { alerta: e.alerta, encendido: e.encendido, desplazamiento: e.desplazamiento + t * 0.01 });
+  man[0].set(e.pres * 18, e.temblor); man[1].set(1.5 + e.temp * 11, e.temblor); man[2].set(72, 0); man.forEach(m => m.update(dt, t));
+  vol[0].setGiro(e.giro); vol[1].setGiro(-e.giro); vol[0].setResaltado(e.resaltado);
+  pal.set(e.palanca); pal.setResaltado(e.resaltado * 0.6); pal2.set(1); pil.forEach(p => p.update(dt, t));
+});
+</script></body></html>

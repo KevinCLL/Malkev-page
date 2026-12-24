@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sala de máquinas</title>
+<meta name="claude:search" content="Sala de máquinas interactiva en 3D de la nave La Malkevnia: un reactor de fusión con plasma y refrigerante simulados, tuberías, manómetros y hologramas. Se recorre en primera persona y se mantiene estable girando válvulas, sellando fugas, rearmando la bomba y calibrando los anillos magnéticos durante un turno de guardia. Nave espacial tranquila en tonos púrpura; simulador de reactor y minijuego.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@400;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Juego a pantalla completa con un único aspecto oscuro: es la cabina de una nave. */
+:root{color-scheme:dark;--vacio:#07050f;--panel:rgba(18,12,36,.84);--linea:rgba(170,140,255,.32);--texto:#e9e2ff;--tenue:#b3a7dc;--acento:#b59bff;--cian:#7fd6ff;
+  --display:"Orbitron","Exo 2",system-ui,sans-serif;--cuerpo:"Exo 2",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+  --izq:max(16px,env(safe-area-inset-left,0px));--der:max(16px,env(safe-area-inset-right,0px));--arr:calc(16px + env(safe-area-inset-top,0px));--aba:calc(16px + env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--vacio);color:var(--texto);font:16px/1.5 var(--cuerpo)}
+[hidden]{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:700 14px var(--display);letter-spacing:.04em;color:var(--texto);background:rgba(181,155,255,.12);border:1px solid var(--linea);border-radius:999px;min-height:44px;padding:10px 20px;cursor:pointer}
+button:hover{background:rgba(181,155,255,.24)}
+button:focus-visible,input:focus-visible+span{outline:2px solid var(--cian);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+button.prim{color:#120c22;background:var(--acento);border-color:transparent;padding:14px 30px;font-size:16px}
+button.prim:hover:not(:disabled){background:#cbb8ff}
+button[aria-pressed=true]{color:#120c22;background:var(--acento)}
+kbd{font:600 13px var(--mono);color:var(--cian);border:1px solid var(--linea);border-radius:5px;padding:1px 7px;white-space:nowrap}
+
+/* portada: el reactor de verdad al fondo */
+#portada{position:fixed;inset:0;z-index:50;display:grid;align-items:center;overflow-y:auto;padding:var(--arr) var(--der) var(--aba) max(5vw,var(--izq));
+  background:linear-gradient(90deg,rgba(7,5,15,.94) 0,rgba(7,5,15,.8) 34%,rgba(7,5,15,0) 68%)}
+#portada>div{width:min(440px,100%);display:grid;gap:22px;margin-block:auto}
+h1{font:700 clamp(34px,5vw,52px)/1.05 var(--display);margin:0;text-wrap:balance}
+p{margin:0;max-width:56ch;color:var(--tenue)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;margin:0;font-size:15px;align-items:baseline}
+dt{white-space:nowrap}dd{margin:0}
+.fila{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+label.casilla{display:inline-flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+label.casilla input{width:20px;height:20px;accent-color:var(--acento);margin:0}
+#carga{height:4px;border-radius:9px;background:rgba(181,155,255,.18);overflow:hidden}
+#carga i{display:block;height:100%;width:6%;background:var(--cian);transition:width .4s}
+#estado{font:500 14px var(--mono);color:var(--tenue);min-height:1.5em}
+
+/* visor */
+.visor{position:fixed;z-index:20;pointer-events:none}
+#mira{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(233,226,255,.8);box-shadow:0 0 8px var(--acento);transition:transform .15s}
+#mira.sobre{transform:scale(1.9);background:var(--cian)}
+#aviso{left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 18px;background:var(--panel);border:1px solid var(--acento);border-radius:22px;font:600 14px var(--mono);max-width:calc(100vw - 32px);text-align:center}
+#aviso kbd{margin-right:9px}
+#ayuda{left:var(--izq);bottom:var(--aba);font:400 13px/1.9 var(--mono);color:var(--tenue);background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:7px 13px}
+#menu{right:var(--der);top:var(--arr);pointer-events:auto;background:var(--panel)}
+#palanca{left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;border:1px solid var(--linea);background:rgba(18,12,36,.45)}
+#palanca i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(181,155,255,.45);border:1px solid var(--acento)}
+#usar{right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(44px + env(safe-area-inset-bottom,0px));pointer-events:auto;width:88px;height:88px;padding:0;color:#120c22;background:var(--acento)}
+
+/* pausa */
+#pausa{position:fixed;inset:0;z-index:48;display:grid;overflow-y:auto;padding:var(--arr) var(--der) var(--aba) var(--izq);background:rgba(7,5,15,.62)}
+#pausa>div{margin:auto;width:min(520px,100%);background:var(--panel);border:1px solid var(--linea);border-radius:16px;padding:24px;display:grid;gap:20px}
+#pausa h2{font:700 28px/1.1 var(--display);margin:0}
+#pausa h3{font:600 16px var(--cuerpo);margin:0 0 9px;color:var(--tenue)}
+#pausa .fila{gap:8px}
+@media (max-width:640px){#portada{align-items:end;background:linear-gradient(0deg,rgba(7,5,15,.95) 0,rgba(7,5,15,.82) 55%,rgba(7,5,15,.1) 100%)}#portada>div{margin-block:auto 0;gap:16px}dl{font-size:14px;gap:7px 12px}#ayuda{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Sala de máquinas en 3D"></canvas>
+
+<div id="mira" class="visor" hidden></div>
+<div id="aviso" class="visor" hidden></div>
+<div id="ayuda" class="visor" hidden></div>
+<div id="palanca" class="visor" hidden><i></i></div>
+<button id="usar" class="visor" hidden>Usar</button>
+<button id="menu" class="visor" hidden>Menú</button>
+
+<main id="portada"><div>
+  <h1>Sala de máquinas</h1>
+  <p>El reactor de La Malkevnia funciona solo mientras cruzamos el espacio. Puedes pasear entre las tuberías y mirar el plasma, o quitarle el regulador automático y hacer tú un turno de guardia de tres minutos.</p>
+  <dl id="controles">
+    <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Caminar, con Mayús para correr</dd>
+    <dt><kbd>E</kbd></dt><dd>Usar lo que tengas delante: válvulas, bomba, consolas y juntas</dd>
+    <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Provocar una fuga, atascar la bomba o soltar los anillos</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Pausa, calidad y sonido</dd>
+  </dl>
+  <div class="fila"><button id="entrar" class="prim" disabled>Entrar</button><label class="casilla"><input type="checkbox" id="conSonido" checked><span>Con sonido</span></label></div>
+  <div><div id="carga"><i></i></div><div id="estado" role="status">Cargando el motor 3D…</div></div>
+</div></main>
+
+<div id="pausa" hidden><div role="dialog" aria-label="Pausa">
+  <h2>Pausa</h2>
+  <div class="fila"><button id="seguir" class="prim">Continuar</button><button id="sonido" aria-pressed="false">Sonido</button></div>
+  <section><h3>Provocar una avería</h3><div class="fila"><button data-averia="fuga">Fuga de refrigerante</button><button data-averia="sobrecalentamiento">Bomba atascada</button><button data-averia="contencion">Anillos sueltos</button></div></section>
+  <section><h3>Calidad de imagen</h3><div class="fila" id="calidades"><button data-calidad="auto">Automática</button><button data-calidad="alta">Alta</button><button data-calidad="media">Media</button><button data-calidad="baja">Baja</button></div></section>
+</div></div>
+
+<script type="importmap">{"imports":{"http://127.0.0.1:8765/maquinaria.js":"http://127.0.0.1:8765/pruebas/stub/maquinaria.js","http://127.0.0.1:8765/paneles.js":"http://127.0.0.1:8765/pruebas/stub/paneles.js","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+const estado = document.getElementById('estado'), barra = document.querySelector('#carga i');
+const paso = (texto, p) => { estado.textContent = texto; barra.style.width = Math.round(p * 100) + '%'; };
+try {
+  paso('Cargando el motor 3D…', .12); await import('three');
+  paso('Trayendo las piezas del reactor…', .35);
+  const demo = await import('/demo.js');
+  await demo.arrancar(paso);
+} catch (e) {
+  console.error(e);
+  paso('No se ha podido abrir la sala: hace falta un navegador con WebGL 2.', 0);
+}
+</script>
+</body>
+</html>

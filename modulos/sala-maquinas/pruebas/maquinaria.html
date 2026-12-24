@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Maquinaria · muestrario</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Muestrario de maquinaria.js: una pieza de cada en la sala de 9 × 9 m. ?calidad=media|baja para probar los otros niveles.
+import * as THREE from 'three';
+import { crearBanco } from './banco.js';
+import { glow, texturaCanvas, PALETA } from '../comun.js';
+import * as Q from '../maquinaria.js';
+const calidad = new URLSearchParams(location.search).get('calidad') || 'alta';
+const b = crearBanco({ camara: [0, 1.65, -1.6], objetivo: [0, 1, -4] });
+const V = (x, y, z) => new THREE.Vector3(x, y, z), op = { entorno: b.entorno, calidad }, piezas = {}, PI = Math.PI;
+const e = {};
+const poner = (nombre, p, x, y, z, ry = 0) => { p.group.position.set(x, y, z); p.group.rotation.y = ry; b.scene.add(p.group); piezas[nombre] = p; return p; };
+const t0 = performance.now();
+const consola = poner('consola', Q.crearConsola({ ancho: 4.4, fondo: 1.0, ...op }), 0, 0, -4.0);
+poner('consolaCampo', Q.crearConsola({ ancho: 1.2, fondo: 0.7, plana: false, ...op }), 1.75, 0, 1.0, 2.3);
+poner('tobera', Q.crearTobera({ radio: 1.0, ...op }), -4.5, 0, -0.7, PI / 2);
+poner('condensadores', Q.crearBancoCondensadores(op), 4.2, 0, -1.9, -PI / 2);
+poner('condensadores2', Q.crearBancoCondensadores(op), 4.2, 0, -0.1, -PI / 2);
+const bomba = poner('bomba', Q.crearBomba(op), -2.2, 0, 1.7, PI / 2 + .35);
+poner('intercambiador', Q.crearIntercambiador({ largo: 3.2, radio: 0.42, ...op }), 0.6, 0, 3.85, PI);
+poner('esfera', Q.crearEsferaCombustible({ radio: 0.55, ...op }), -3.3, 0, 3.55, 2.4);
+const valvula = poner('valvula', Q.crearSoporteValvula({ radio: 0.085, ...op }), -1.0, 1.0, -0.9);
+poner('armarioE', Q.crearArmario({ tipo: 'electrico', ...op }), 4.22, 0, 1.45, -PI / 2);
+poner('armarioH', Q.crearArmario({ tipo: 'herramientas', ...op }), 4.22, 0, 2.30, -PI / 2);
+poner('armarioR', Q.crearArmario({ tipo: 'repuestos', ...op }), 4.22, 0, 3.15, -PI / 2);
+poner('rejilla', Q.crearRejilla({ ancho: 1.2, largo: 3.0, ...op }), 0.3, 0, 0.6, PI / 2 * 0);
+const bandeja = Q.crearBandejaCables([V(3.4, 2.72, -4.3), V(3.4, 2.72, 1.6), V(-1.5, 2.72, 1.6), V(-1.5, 2.72, 4.3)], { ancho: 0.28, ...op }); b.scene.add(bandeja.group); piezas.bandeja = bandeja;
+const msCrear = Math.round(performance.now() - t0);
+// testigos: tubería corta en cada conexión, volante y palancas de pega, contenido de las pantallas
+const tubo = new THREE.MeshStandardMaterial({ color: 0x54c8e8, roughness: .3, metalness: .4 });
+for (const p of Object.values(piezas)) for (const c of Object.values(p.conexiones || {})) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .16, 20), tubo); m.quaternion.setFromUnitVectors(V(0, 1, 0), c.dir); m.position.copy(c.pos).addScaledVector(c.dir, .08); p.group.add(m); }
+const vol = new THREE.Mesh(new THREE.TorusGeometry(.19, .014, 10, 40), tubo); valvula.ejeVolante.add(vol);
+for (const [g, p] of [[bomba.group, bomba.puntoRearme], [consola.group, consola.puntoRegulador]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.12, .2, .02), tubo); m.position.copy(p); m.position.z += .01; g.add(m); }
+consola.ranuras.forEach((r, i) => { const t = texturaCanvas(Math.round(r.ancho * 620), Math.round(r.alto * 620), (g, w, h) => { g.fillStyle = '#0d0a1c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7fd6ff'; g.lineWidth = 2; g.beginPath(); for (let x = 12; x < w - 12; x++) g.lineTo(x, h * .6 + Math.sin(x * .05 + i) * h * .16); g.stroke(); g.fillStyle = '#b59bff'; g.font = '700 20px Orbitron'; g.fillText(r.nombre.toUpperCase(), 14, 30); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r.ancho, r.alto), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.copy(r.pos); m.quaternion.copy(r.quat); consola.group.add(m); });
+for (const [n, min, max, v] of [['rpm', 0, 1, .6], ['atascada', 0, 1, 0], ['alerta', 0, 1, 0], ['temperatura', 0, 1, .4], ['caudal', 0, 1, .6], ['nivel', 0, 1, .7], ['presion', 0, 1, .5], ['carga', 0, 1, 1], ['inestabilidad', 0, 1, 0], ['potencia', 0, 1, .6], ['scram', 0, 1, 0], ['actividad', 0, 1, .9]]) b.deslizador(n, min, max, v, x => { e[n] = x; });
+b.deslizador('luz', 0, 20, 14, x => { b.luz.intensity = x; });
+b.alFrame((t, dt) => { const s = { ...e, atascada: e.atascada > .5 }; for (const p of Object.values(piezas)) p.update(dt, t, s); });
+// informe: mallas (= llamadas de dibujo) y triángulos por pieza
+b.informe = () => ({ msCrear, piezas: Object.fromEntries(Object.entries(piezas).map(([n, p]) => { let d = 0, tr = 0; p.group.traverse(o => { if (o.isMesh && o.material !== tubo && !(o.material.isMeshBasicMaterial)) { d++; tr += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } }); return [n, [d, Math.round(tr)]]; })) });
+b.piezas = piezas;
+</script></body></html>

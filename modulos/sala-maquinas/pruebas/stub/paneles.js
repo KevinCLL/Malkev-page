@@ -1,0 +1,10 @@
+import * as THREE from 'three';
+import * as P from '../../paneles.js?real';
+export const ui = P.ui, crearHolo = P.crearHolo;
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .4, metalness: .6, emissive: c, emissiveIntensity: .15 });
+const base = (group, extra) => ({ group, dispose() {}, update() {}, set() {}, setResaltado() {}, ...extra });
+export const crearManometro = P.crearManometro || (({ radio }) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.CylinderGeometry(radio, radio, .05, 24), mat(0x2a2244)); m.rotation.x = Math.PI / 2; g.add(m); return base(g); });
+export const crearVolante = P.crearVolante || (({ radio, color }) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.TorusGeometry(radio, .018, 8, 32), mat(color)), r = new THREE.Mesh(new THREE.BoxGeometry(radio * 2, .02, .02), mat(color)); g.add(m, r); return base(g, { setGiro: a => { g.rotation.z = a; } }); });
+export const crearPalanca = P.crearPalanca || (({ largo, color }) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(.04, largo, .04), mat(color)); m.position.y = largo / 2; g.add(m); return base(g, { set: v => { g.rotation.x = v; } }); });
+export const crearIndicador = P.crearIndicador || (() => base(new THREE.Mesh(new THREE.SphereGeometry(.02), mat(0x6affc8))));
+export const crearRotulo = P.crearRotulo || ((t, { ancho = .6, alto = .15 } = {}) => new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), mat(0x3b3260)));

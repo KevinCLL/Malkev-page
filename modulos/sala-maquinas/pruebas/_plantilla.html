@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Prueba</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { crearBanco } from './banco.js';
+import { glow } from '../comun.js';
+const b = crearBanco();
+const m = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 2, 32), glow(0x9b7bff, 1.6)); m.position.y = 1.2; b.scene.add(m);
+b.deslizador('brillo', 0, 3, 1.6, v => m.material.color.set(0x9b7bff).multiplyScalar(v));
+</script></body></html>

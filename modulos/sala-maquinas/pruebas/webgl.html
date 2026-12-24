@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>webgl</title><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 100); c.position.set(0,0,3);
+const m = new THREE.Mesh(new THREE.TorusKnotGeometry(.6,.2,128,16), new THREE.MeshNormalMaterial()); s.add(m);
+let n=0; r.setAnimationLoop(t => { m.rotation.y = t/1000; r.render(s,c); n++; window.frames_=n; });
+console.log('gl', r.getContext().getParameter(r.getContext().VERSION), r.capabilities.isWebGL2);
+</script>
