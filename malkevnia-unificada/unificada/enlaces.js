@@ -14,7 +14,7 @@ const ALIAS = { cine: 'proyeccion', kallax: 'juegos', libreria: 'biblioteca', li
 const NOMBRES = { pasillo: 'Pasillo central', maquinas: 'Sala de máquinas', recreativa: 'Sala recreativa', proyeccion: 'Sala de proyección', bitacora: 'Bitácora', juegos: 'Sala de juegos', biblioteca: 'Biblioteca', ordenador: 'Ordenador de a bordo', camarote: 'Camarote del capitán', esclusa: 'Esclusa', puente: 'Puente de mando' };
 
 // Modos que abren las extensiones: la capa solo pone el rótulo y emite `destino` { modo, id } al embarcar.
-const EXTRA = { sistema: 'Cartografía estelar', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas' };
+const EXTRA = { sistema: 'Cartografía estelar', atlas: 'Atlas de mundos exóticos', paseo: 'Paseo espacial', superficie: 'Superficies a pie', orbitas: 'Planetario', recreativas: 'Recreativas' };
 
 // Forma corta, sin «=» (la única que deja pasar el visor de Artifacts): #puente, #biblioteca, #universo,
 // #universo-izaro, #vuelo, #museo-verdanza, #plano.

@@ -54,8 +54,8 @@ cada módulo siguen evolucionando en su hilo y la versión unificada se rehace c
 | `visibilidad.js` | No dibuja lo que queda detrás de una puerta cerrada (en el pasillo, de unas 350 piezas por fotograma a unas 100). Usa `layers`, así que no pisa el `visible` de nadie ni cambia el número de luces. |
 | `estilo.css` | Tokens y componentes comunes (púrpura, calma, sci-fi) para que todos los paneles se vean de la misma familia. |
 
-La nave se vive en solitario: el multijugador se probó y Malkev lo descartó el 24 de diciembre de 2026, así que no viaja en la
-build ni tiene interruptor.
+La nave se vive en solitario y en la pantalla: Malkev descartó el multijugador y la realidad virtual el 24 de diciembre
+de 2026, así que no viajan en la build ni tienen interruptor.
 
 ## Construir y publicar
 
@@ -73,7 +73,7 @@ filmoteca y portadas de los libros, que se cargan perezosamente al acercarse.
 ## Dentro de la web (malkevnia.com/nave)
 
 - Copiar la carpeta `modulos/nave-unificada/` tal cual a `web/public/nave/` (todas las rutas son relativas; entrada `index.html`).
-- Servirla en un `<iframe src="/nave/" allow="fullscreen; autoplay; xr-spatial-tracking">` del mismo origen o como página propia.
+- Servirla en un `<iframe src="/nave/" allow="fullscreen; autoplay">` del mismo origen o como página propia.
 - Desde el mismo origen, la nave avisa al padre con `postMessage({ fuente: 'malkevnia', evento, detalle })` (`room`, `mode`, `loaded`, `start`, `achievement`) y acepta `{ fuente: 'malkevnia-web', orden: 'sala', id }` para llevar al capitán a una sala. En la pausa aparece «Volver a malkevnia.com».
 - Con `?api=/api/v1` (o automáticamente dentro de la web) `M.datos.get()` lee del catálogo en PostgreSQL; sin API usa los datos embebidos.
 

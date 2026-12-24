@@ -23,6 +23,5 @@ const extensiones = [
   { id: 'tripulacion', nombre: 'Tripulación', entrada: '../modulos/tripulacion/montaje.js' },
   { id: 'cuerpo-fps', nombre: 'Cuerpo del capitán', entrada: '../modulos/cuerpo-fps/montaje.js' },
   { id: 'logros', nombre: 'Logros', entrada: '../modulos/logros/montaje.js' },
-  { id: 'vr', nombre: 'Realidad virtual', entrada: '../modulos/vr/montaje.js' },
 ];
 export default extensiones;

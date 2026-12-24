@@ -2,6 +2,7 @@
 //
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
+//                        [--preset auto --equipo alto]
 //
 // SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
 // avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
@@ -29,8 +30,12 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message|GPU stall/.test(m.text())) apunta(m.type() + ': ' + m.text().slice(0, 400)); });
   page.on('pageerror', e => apunta('excepción: ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
   page.on('response', r => { if (r.status() >= 400) apunta('http ' + r.status() + ' ' + r.url()); });
-  await page.addInitScript(p => {
-    try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: p, dinamica: false })); } catch { /* sin almacenamiento */ }
+  // --preset auto --equipo alto: como un visitante cualquiera, con la medida de la tarjeta gráfica partiendo de ese nivel
+  await page.addInitScript(([p, equipo]) => {
+    try {
+      if (p !== 'auto') localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: p, dinamica: false }));
+      else { window.MALKEVNIA_MEDIR = true; if (equipo) localStorage.setItem('malkevnia.equipo.v1', JSON.stringify({ gpu: 'SwiftShader', nivel: equipo, ms: 1 })); }
+    } catch { /* sin almacenamiento */ }
     // cola de fotogramas: nadie pinta hasta que se piden pasos
     const cola = new Map(); let id = 0, libre = false;
     const nativo = window.requestAnimationFrame.bind(window), cancela = window.cancelAnimationFrame.bind(window);
@@ -41,7 +46,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     window.__ev = [];
     const od = window.dispatchEvent.bind(window);
     window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail, (k, v) => (v && typeof v === 'object' && (v.isObject3D || v.isWebGLRenderer || v instanceof Node)) ? '·' : v)); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
-  }, preset);
+  }, [preset, op('equipo', null)]);
   if (a.includes('--sin-captura')) await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('no permitido', 'NotAllowedError')); });
   const pasos = n => page.evaluate(n => window.__pasos(n), n);
   const espera = ms => page.waitForTimeout(ms);
@@ -51,7 +56,10 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   // la carga necesita algún fotograma suelto (módulos que esperan a rAF)
   for (let i = 0; i < 120; i++) { if (await page.evaluate(() => window.__ev.some(e => e[0] === 'loaded') || (!window.MALKEVNIA_EXTRA && window.Malkevnia?.loaded))) break; await pasos(1); await espera(250); }
   console.log(seg(), 'cargada', JSON.stringify(await page.evaluate(() => ({ fallos: window.Malkevnia?.failed, estado: document.getElementById('loadStatus')?.textContent, lista: [...document.querySelectorAll('#mk-carga-lista li')].map(l => (l.className || 'cargando') + ':' + l.textContent) }))));
-  await pasos(2); await foto('00-inicio');
+  // la nave se prepara detrás de la pantalla de inicio (arranque.js): hasta entonces EMBARCAR solo toma nota
+  for (let i = 0; i < 300; i++) { if (await page.evaluate(() => Promise.race([(window.Malkevnia?.preparada || Promise.resolve()).then(() => true), new Promise(r => setTimeout(() => r(false), 60))]))) break; await espera(200); }
+  console.log(seg(), 'preparada', JSON.stringify(await page.evaluate(() => window.Malkevnia?.preparada)));
+  await pasos(3); await page.evaluate(() => { document.getElementById('c').style.transition = 'none'; }); await foto('00-inicio');
   await page.click('#go'); await pasos(2); await espera(300);
   await page.evaluate(() => { const f = document.getElementById('fade'); if (f) f.style.transition = 'none'; });
 

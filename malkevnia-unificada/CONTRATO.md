@@ -13,7 +13,7 @@ Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie t
 2. **Un solo renderer y un solo bucle en la nave.** Dentro de la nave, nada de `new WebGLRenderer` ni `requestAnimationFrame` propio: usa `M.onFrame((t, dt) => …)`. Solo los modos a pantalla completa (sección 5) pueden tener renderer propio, y deben liberarlo al salir (`renderer.dispose()` + `renderer.forceContextLoss()`).
 3. **Un solo audio.** No crees `AudioContext`. Usa `M.audio.context()` y conecta tus fuentes a `M.audio.bus('efectos' | 'musica' | 'ambiente')`. Si `M.audio` no existe (pruebas sueltas), crea el tuyo como ahora.
 4. **Teclado.** No captures teclas globales mientras tu módulo no esté activo. Para una UI propia (ficha, juego, terminal) llama a `M.suspend()` al abrir y `M.resume()` al cerrar: la nave deja de mover al jugador y suelta el pointer lock.
-5. **Texto en español**, con tildes. Si tu texto puede salir en la web en otros idiomas, pide la cadena con `M.i18n?.t('clave', 'Texto por defecto')`.
+5. **Texto en español**, con tildes. La nave solo habla español.
 6. **Fallo aislado.** Si tu módulo falla al montar, que lance; el cargador lo atrapa, lo marca en la pantalla de carga y la nave sigue.
 7. **Coordenadas de la nave.** Metros. Suelo `y = 0`, techo `y = 3`. Proa hacia +X. `yaw = 0` mira a −Z; `yaw = −π/2` mira a +X. `forward = (−sin yaw, 0, −cos yaw)`. Salas y puertas en `layout.json`.
 8. **Capas (z-index)**, para que nada tape a nada: lienzo 0 · HUD 5 · controles táctiles 20 · modos a pantalla completa 30 · paneles y fichas 40–50 · lectores 60 · fundido 80 · carga 90.
@@ -74,7 +74,7 @@ De la capa unificada (todo opcional: compruébalo con `?.`):
 | `M.modos.actual`, `M.modos.id`, `M.modos.entrar(id, opciones) → Promise`, `M.modos.instancia` | Modos a pantalla completa (sección 5). `instancia` es lo que devolvió el `crear` del modo activo (o la instancia del universo / vuelo cuando la nave la expone). |
 | `M.modal` | Solo lectura: `true` si hay algo encima de la nave (modo a pantalla completa, panel, pausa, pantalla de inicio, lector de la bitácora, Kallax, librería, butaca, plano ampliado o cualquier `[aria-modal="true"]` visible). Para no abrir lo tuyo encima. |
 | `M.captures` (alias `M.capturas`) | Capturas de teclado de la nave: `M.captures.push(e => …)`; la primera que devuelve `true` se queda la tecla. |
-| `M.i18n.t(clave, porDefecto, vars)` | Cadenas de la web (cuando exista el JSON compartido de i18n). |
+| `M.i18n.t(clave, porDefecto, vars)` | Devuelve el texto por defecto con sus `{variables}` puestas. Se conserva por los módulos que ya lo usan. |
 
 ## 4. Eventos (`malkevnia:<nombre>` sobre `window`, `detail` en la tabla)
 
@@ -87,7 +87,7 @@ Nombres acordados con el hilo de Logros (son los oficiales). Quien no pueda emit
 | `room` | nave | `{ id, prev }` al cambiar de sala |
 | `modules` | nave | — (montajes de la nave terminados) |
 | `loaded` | capa unificada | `{ ok: [ids], fallos: [ids] }` (también extensiones) |
-| `mode` | quien abre el modo | `{ mode: 'nave'\|'universo'\|'vuelo'\|'superficie'\|'xr'\|…, id, prev }` |
+| `mode` | quien abre el modo | `{ mode: 'nave'\|'universo'\|'vuelo'\|'superficie'\|…, id, prev }` |
 | `pause` | nave | `{ paused }` |
 | `use` | nave | `{ label, sala }` cuando el jugador usa algo (E / Usar) |
 | `teleport` | nave (mapa, ordenador) | `{ id, via: 'mapa'\|'ordenador'\|'enlace' }` |
@@ -111,10 +111,10 @@ Nombres acordados con el hilo de Logros (son los oficiales). Quien no pueda emit
 | `cat` / `crew` | tripulación | `{ room }` / `{ id, name }` |
 | `modeready` | quien abre el modo (capa unificada en `M.modos.entrar`; nave en universo, vuelo y superficie) | `{ mode, id, instancia }` cuando la escena del modo ya existe; `instancia` trae al menos `scene`, `camera`, `renderer` si las tiene (vuelo libre: también `ship`). Para colgar cosas de un modo sin tocar su código (fenómenos, civilizaciones). |
 | `phenomenon` | fenómenos | `{ type: 'asteroides'\|'cometa'\|'nebulosa'\|'pulsar'\|'erupcion'\|'tormenta'\|'chatarra', phase: 'start'\|'enter'\|'exit'\|'hit'\|'end', name }` |
+| `reactor` | sala de máquinas | `{ evento, … }` con `evento`: `averia`, `reparada`, `nivel`, `scram`, `arranque`, `reactivado`, `turno` (`fase: 'fin'` trae `resultado.puntos` y `resultado.rango`), `anillo`, `demanda`, `mensaje`, `modo` |
 | `sleep` | camarote | `{ phase: 'start'\|'dream'\|'wake', dream: id\|null }` (el capitán se acuesta, sueña y despierta; la capa baja el ambiente mientras duerme) |
 | `lights` | capa unificada (`M.atenuar`) | `{ sala, factor }` |
 | `destino` | capa unificada | `{ modo, id }` al embarcar con un enlace a un modo de extensión (`#sistema-…`, `#paseo`, `#superficie-…`); la extensión de ese modo lo abre |
-| `vr` | vr | `{ active }` |
 
 Si necesitas otro evento, propónmelo y lo añado aquí antes de usarlo, para que todos lo vean con el mismo nombre.
 
@@ -163,7 +163,6 @@ Hay tres sistemas con nombres que se pisan (universo-3d, vuelo-libre y planetas-
 | recreativas (máquinas jugables) | `M.registerModule('recreativa', …)` | texturas canvas, `M.suspend/resume` al jugar, `M.movil.setButtons` en móvil; emite `arcade` |
 | logros | extensión; escucha el bus | eventos de la sección 4, `M.hud.toast`, `M.pausa.seccion`, tecla L; emite `achievement`, `mission`, `equip` |
 | intro (apertura y carga) | la capa unificada usa su pantalla de carga si exporta `crearCarga()` (ver abajo); la cinemática se dispara con `start` | `M.suspend/resume` durante la cinemática |
-| vr (WebXR) | extensión; la nave v4 ya usa `renderer.setAnimationLoop` | `M.renderer.xr`, `M.player`, `M.addInteract`; emite `mode` con `mode:'xr'` y `vr` |
 | sala-maquinas (reactor interactivo) | `M.registerModule('maquinas', …)` | sustituye el reactor provisional; puede leer `M.calidad()` y el panel de rendimiento |
 | orbitas (planetario del puente) | `M.registerModule('puente', …, { replace: false })` | la mesa holográfica del puente sigue abriendo el universo; el planetario va en su propio hueco |
 | paseo-espacial (esclusa, casco exterior) | modo a pantalla completa `paseo` con `M.modos.entrar`; sala `esclusa` (x 43,5–52,5, z 15–22,5) con la compuerta exterior en (48, 22,5) mirando a +Z (`layout.hatches`) | `M.modos`, `M.audio.ambiente('paseo')`, modelo exterior `universo-3d/ship.js` (`createShip(THREE)`) |
@@ -171,7 +170,6 @@ Hay tres sistemas con nombres que se pisan (universo-3d, vuelo-libre y planetas-
 | fenomenos (clima espacial) | dentro de los modos de vuelo: escucha `modeready` y se cuelga de `detail.instancia` (`scene`, `camera`) | `M.calidad()`, `M.audio.bus('efectos')`; emite `phenomenon` |
 | camarote (camarote del capitán) | `M.registerModule('camarote', …)`: sala `camarote` (x 43,5–52,5, z 1,5–9, puerta en z = 9, x = 48) | lo mismo que cualquier sala |
 | iluminacion (GI, reflejos, materiales) | extensión que actúa sobre `M.scene` y `M.renderer` con niveles ligados a `M.calidad()` | `M.setRender`, `M.composer`, `M.bloom`, `M.materiales`, `M.luces`, `M.exterior`; escucha `quality`; nada de un segundo renderer |
-| i18n | `M.i18n.t()` lee el JSON compartido de `/mnt/project-files/modulos/i18n/` | — |
 
 Pantalla de carga reutilizable (para el hilo de intro): si tu módulo exporta
 `crearCarga({ titulo }) → { paso(id, texto), estado(id, 'cargando'|'listo'|'error'), progreso(0..1), terminar() → Promise }`,

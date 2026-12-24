@@ -48,7 +48,9 @@
 }
 
 /* ---------- 1 · La nave (base/index.html) ---------- */
-html #c{z-index:var(--z-lienzo)}
+html #c{z-index:var(--z-lienzo);transition:opacity 1.2s ease}
+html.mk-telon #c{opacity:0}                       /* telón echado hasta que las salas están preparadas (arranque.js) */
+html #go[aria-busy]{cursor:progress;background:rgba(181,155,255,.2);color:var(--text);box-shadow:0 0 0 1px var(--accent)}
 html .hud{z-index:var(--z-hud)}
 html #uniWrap{z-index:var(--z-modo)}
 html #pause,html #panel{z-index:var(--z-panel)}   /* antes 20: empataban con los controles táctiles */
@@ -72,6 +74,7 @@ html #mini .mn{pointer-events:auto}               /* #mini es .hud (pointer-even
      de la sala, y arriba a la derecha quedan los botones de plano y pausa (#mk-barra, hud.js); si el plano compacto
      está visible (tabletas), baja un hueco */
   html #sound{min-height:var(--toque)}
+  html #mk-pildoras{top:calc(150px + env(safe-area-inset-top,0px))}   /* debajo de «Sonido», que en táctil va en esa esquina */
   html #mini{top:calc(72px + env(safe-area-inset-top,0px))}
   html #panel .btn,html #pause .btn{min-height:var(--toque)}
 }
@@ -317,5 +320,6 @@ html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outlin
 @media (prefers-reduced-motion:reduce){
   html .kx-card,html .uv-warp,html .uv-go,html .vl-hide-cine{transition:none}
   html .vl-btn,html .vl-btn:hover{transition:none;transform:none}
+  html #c{transition:none}
   html .vl-flash{display:none}                     /* destello blanco del salto: solo decorativo */
 }
