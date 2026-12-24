@@ -242,7 +242,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
 }
 
 /* --- reparto por casillas --- */
-function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
+function* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const grupo = new THREE.Group(); grupo.name = 'sp-flora';
   const rng = makeRng(P.seed, 'flora');
   const { lista: especies, C } = crearEspecies(P, rng);
@@ -257,7 +257,7 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const lotes = []; // uno por especie·variante·nivel
   for (const [id, c] of Object.entries(CAPAS)) { c.id = id; c.sal = { x: 11, g: 22, m: 33, c: 44 }[id]; c.esp = []; c.casillas = new Map(); c.cola = []; c.listas = 0; }
   const libre = P.estilo === 'tablero' ? 1 : 0;
-  especies.forEach((e, i) => {
+  for (const [i, e] of especies.entries()) {
     e.i = i; const c = CAPAS[e.capa]; const corto = e.capa === 'c' || e.capa === 'm'; const mat = mats.para(e, c.radio, corto && !['roca', 'cristal', 'obra', 'hueso', 'plano', 'metal', 'marmol'].includes(e.mat));
     const D0 = clamp(e.talla * 5.2, 11, 150) * lerp(0.6, 1, K); e.d0 = D0; e.d1 = D0 * 3.4; e.niveles = c.radio > e.d1 * 1.02 ? 3 : c.radio > D0 * 1.02 ? 2 : 1;
     e.lotes = [];
@@ -269,8 +269,8 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
       }
       e.lotes.push(lod);
     }
-    c.esp.push(e);
-  });
+    c.esp.push(e); yield;
+  }
   function crecer(L, cap) {
     const viejo = L.mesh; const m = new THREE.InstancedMesh(L.geo, L.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (viejo) { m.instanceMatrix.array.set(viejo.instanceMatrix.array.subarray(0, L.n * 16)); grupo.remove(viejo); viejo.dispose(); }

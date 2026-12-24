@@ -83,7 +83,7 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
   }
 
   /* ---------- el campo de distancias y su rejilla ---------- */
-  function construir(pl, k) {
+  function* construir(pl, k) {
     const r = makeRng(P.seed, 'dentro' + k), tema = temaDe(r), A = pl.salas[0], vox = { alta: 0.5, media: 0.62, baja: 0.85 }[Q.nivelCueva] || 0.55, amp = { hielo: 0.75, lava: 0.65, gruta: 1.15, setas: 1.1, geoda: 0.95 }[tema];
     const conLago = tema !== 'lava' && (tema === 'hielo' || (P.temperatura > -20 && P.temperatura < 110)) && P.estilo !== 'metal'; const pr = Math.min(A.rx, A.rz) * r.range(0.40, 0.52), pa = Math.atan2(A.s, A.c) + r.range(1.9, 4.3), poza = conLago || tema === 'lava' ? { x: A.x + Math.cos(pa) * A.rx * 0.36, z: A.z + Math.sin(pa) * A.rz * 0.36, r: pr, y: A.f - 0.22, lava: tema === 'lava' } : null;
     let sima = null; { const xs = A.x + (poza ? (poza.x - A.x) * 0.8 : r.range(-2, 2)), zs = A.z + (poza ? (poza.z - A.z) * 0.8 : r.range(-2, 2)), h = campo.altura(xs, zs), alto = A.cy + A.ry; if (h - alto < 17 && Math.hypot(xs - pl.x0, zs - pl.z0) > 14) sima = { x: xs, z: zs, r: r.range(1.7, 2.4), y0: A.cy, y1: h + 2.5, h }; }
@@ -106,7 +106,7 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
     // por bloques: los que quedan lejos de todo hueco son roca maciza, y en los demás solo cuentan los tramos que llegan hasta ellos
     const nT = pl.tramos.length, W = 14, T = new Float64Array(nT * W), cerca = new Int32Array(nT), enC = new Float64Array(nT); pl.tramos.forEach((t, i) => { const ux = t.bx - t.ax, uy = t.by - t.ay, uz = t.bz - t.az, uf = t.fb - t.fa, l2 = ux * ux + uy * uy + uz * uz; T.set([t.ax, t.ay, t.az, ux, uy, uz, l2, t.ra, t.rb - t.ra, t.fa, uf, ux * ux + uf * uf + uz * uz, rb * (1 + Math.abs(t.rb - t.ra) / Math.sqrt(l2))], i * W); });
     const nS = pl.salas.length, SL = new Float64Array(nS * 4);
-    for (let kz = 0; kz < nz; kz += B) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
+    for (let kz = 0; kz < nz; kz += B, yield) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
       const cx = x0 + (kx + B / 2) * vox, cy = y0 + (ky + B / 2) * vox, cz = z0 + (kz + B / 2) * vox; if (hueco(cx, cy, cz) < -rb - Qm) continue; const X = Math.min(nx, kx + B), Y = Math.min(ny, ky + B), Z = Math.min(nz, kz + B);
       let alMenos = -1e3, n = 0; for (let i = 0, p = 0; i < nT; i++, p += W) { const ax = cx - T[p], ay = cy - T[p + 1], az = cz - T[p + 2], h = clamp((ax * T[p + 3] + ay * T[p + 4] + az * T[p + 5]) / T[p + 6], 0, 1), ex = ax - T[p + 3] * h, ey = ay - T[p + 4] * h, ez = az - T[p + 5] * h; enC[i] = T[p + 7] + T[p + 8] * h - Math.sqrt(ex * ex + ey * ey + ez * ez); alMenos = Math.max(alMenos, enC[i] - T[p + 12]); } for (let i = 0; i < nT; i++) if (enC[i] + T[i * W + 12] > alMenos - 3) cerca[n++] = i * W;
       for (let c = kz; c < Z; c++) for (let a = kx; a < X; a++) {
@@ -133,17 +133,17 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
   }
 
   /** Redes de superficie: un vértice por celda cortada, un cuadrado por arista que cambia de signo. */
-  function mallar(c) {
+  function* mallar(c) {
     const { F, nx, ny, nz, x0, y0, z0, vox, pl } = c, id = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], sob = []; const S = nx * ny;
     const lado = (o) => (F[o] > 0 ? 1 : 0) + (F[o + nx] > 0 ? 1 : 0) + (F[o + S] > 0 ? 1 : 0) + (F[o + S + nx] > 0 ? 1 : 0); // cuántas de las cuatro esquinas de ese lado están en el aire
-    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0, o = k * S + j * nx, der = lado(o); i < nx - 1; i++, o++) {
+    for (let k = 0; k < nz - 1; k++, yield) for (let j = 0; j < ny - 1; j++) for (let i = 0, o = k * S + j * nx, der = lado(o); i < nx - 1; i++, o++) {
       const izq = der; der = lado(o + 1); if (izq + der === 0 || izq + der === 8) continue; const v = [F[o], F[o + 1], F[o + nx], F[o + nx + 1], F[o + S], F[o + S + 1], F[o + S + nx], F[o + S + nx + 1]]; let X = 0, Y = 0, Z = 0, n = 0;
       const ar = (a, b, ax, ay, az, bx, by, bz) => { if ((v[a] > 0) === (v[b] > 0)) return; const t = v[a] / (v[a] - v[b]); X += ax + (bx - ax) * t; Y += ay + (by - ay) * t; Z += az + (bz - az) * t; n++; };
       ar(0, 1, 0, 0, 0, 1, 0, 0); ar(2, 3, 0, 1, 0, 1, 1, 0); ar(4, 5, 0, 0, 1, 1, 0, 1); ar(6, 7, 0, 1, 1, 1, 1, 1); ar(0, 2, 0, 0, 0, 0, 1, 0); ar(1, 3, 1, 0, 0, 1, 1, 0); ar(4, 6, 0, 0, 1, 0, 1, 1); ar(5, 7, 1, 0, 1, 1, 1, 1); ar(0, 4, 0, 0, 0, 0, 0, 1); ar(1, 5, 1, 0, 0, 1, 0, 1); ar(2, 6, 0, 1, 0, 0, 1, 1); ar(3, 7, 1, 1, 0, 1, 1, 1);
       const x = x0 + (i + X / n) * vox, y = y0 + (j + Y / n) * vox, z = z0 + (k + Z / n) * vox; id[o] = pos.length / 3; pos.push(x, y, z); const u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; let s = -5; if (u < 6) s = y - campo.altura(x + pl.dx * (cel + 0.4), z + pl.dz * (cel + 0.4)); else if (c.sima && y > c.sima.y0 + 2 && Math.hypot(x - c.sima.x, z - c.sima.z) < c.sima.r + 3) s = y - campo.altura(x, z) - 0.02; sob.push(u < -3.2 ? 5 : s);
     }
     const cara = (a, b, d, e, inv) => { const A = id[a], B = id[b], C = id[d], D = id[e]; if (A < 0 || B < 0 || C < 0 || D < 0) return; if (Math.min(sob[A], sob[B], sob[C], sob[D]) > 0.05) return; if (inv) idx.push(A, C, B, A, D, C); else idx.push(A, B, C, A, C, D); };
-    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = k * S + j * nx + i, a = F[o] > 0; if (a !== F[o + 1] > 0) cara(o - nx - S, o - S, o, o - nx, a); if (a !== F[o + nx] > 0) cara(o - 1 - S, o - 1, o, o - S, a); if (a !== F[o + S] > 0) cara(o - 1 - nx, o - nx, o, o - 1, a); }
+    for (let k = 1; k < nz - 1; k++, yield) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = k * S + j * nx + i, a = F[o] > 0; if (a !== F[o + 1] > 0) cara(o - nx - S, o - S, o, o - nx, a); if (a !== F[o + nx] > 0) cara(o - 1 - S, o - 1, o, o - S, a); if (a !== F[o + S] > 0) cara(o - 1 - nx, o - nx, o, o - 1, a); }
     return { pos: new Float32Array(pos), idx, sob };
   }
 
@@ -238,8 +238,8 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
     return { u, pared: pared(u), cosas: cosas(u), espejo: c.espejoOk ? (() => { const v = { ...u, uVuelta: { value: new THREE.Vector2(c.poza.y, 1) } }; return { pared: pared(v), cosas: cosas(v) }; })() : null };
   }
   function* levantar(pl, k) {
-    let t = now(); const c = construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
-    const g = mallar(c), nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
+    let t = now(); const c = yield* construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
+    const g = yield* mallar(c); yield; const nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
     tEsp.mallar += now() - t; yield; t = now(); const A = amueblar(c, g, nor, K); yield; for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } yield; for (let i = 0; i < nv; i += 3000) { hornear(c, g.pos, nor, i, Math.min(nv, i + 3000), A.luces, luz); yield; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aCue', new THREE.BufferAttribute(cue, 4)); geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); geo.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(g.idx), 1) : new THREE.BufferAttribute(new Uint16Array(g.idx), 1)); geo.computeBoundingSphere(); geos.push(geo);
     const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.52); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t; yield;

@@ -119,6 +119,7 @@ node pruebas/rotos/destellos.mjs "seed=rocio&tipo=vergel&cal=media"        # la 
 node pruebas/rotos/numeros.mjs "seed=rocio&tipo=vergel"                    # la visita entera sin pintar, en 15 s: que ningún número que va a la tarjeta sea NaN
 node pruebas/negro.mjs "seed=rocio&tipo=vergel&cal=media"                  # con el bucle en marcha: cambiar de resolución o de ventana no enseña ningún fotograma negro
 node pruebas/saltos.mjs "seed=rocio&tipo=vergel&cal=media"                 # un minuto corriendo sin pintar: qué fotogramas dan demasiado trabajo a JavaScript, y qué función se lo da
+node pruebas/carga.mjs "seed=rocio&tipo=vergel&cal=alta"                 # la carga: cuánto dura cada fase y qué función hay detrás de cada parón de la página
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -145,6 +146,8 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
   barriendo las alturas desde el lado del sol, en una textura que cubre todo el paisaje. Sin ella, al bajar se veía deslizarse por el suelo un cuadrado oscuro de bordes rectos.
 - Antes de abrir solo se levantan los trozos de terreno que se ven al empezar a bajar. Los del sitio donde se aterriza (`jugador.sitio`) se hacen en el primer segundo de la bajada, y saltarla
   espera a que estén. En un equipo lento se siguen haciendo antes de abrir. Lo que se coloque sobre el terreno tiene que preguntar a `campo`, no a la malla.
+- `montar()` es un generador para que la pantalla de carga no se quede quieta: lo que tarde más de unos 15 ms lleva un `yield` dentro, y `explorar()` decide cuándo soltar la página. La suelta con
+  `respiro()` (un `MessageChannel`), porque cada `setTimeout` encadenado espera 4 ms. Mientras carga, terreno, mapa, sombra y plantas se reparten 24 ms por vuelta. `pruebas/carga.mjs` dice qué se ha pasado.
 - Lo que se construye mientras se anda (terreno, mapa del entorno, plantas) comparte un presupuesto por fotograma, `Q.presupuesto`: cada uno gasta lo que deja el anterior. Un trabajo que
   no quepa tiene que poder dejarse a medias, como `alturas(limite)`, que va por filas. Hacer cuatro trozos de golpe sale más barato en total, pero se nota al correr.
 - Una pieza más estrecha que una celda de la malla (una grieta, un borde) sale en dientes de sierra. Mínimo, dos o tres celdas.

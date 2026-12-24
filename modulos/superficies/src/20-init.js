@@ -46,6 +46,8 @@ function esperarProgramas(renderer, mats, vivo, alAvanzar) {
   const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
+/** Suelta la página para que pinte y atienda, y sigue enseguida: con setTimeout, el navegador añade 4 ms a cada vuelta, y en una carga son cuarenta. */
+const respiro = () => new Promise((r) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); r(); }; port2.postMessage(0); });
 /** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página: así la pantalla de carga puede pintarse entre un encargo y otro. */
 async function despejar(renderer, vivo) {
   const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), limite = now() + 4000; gl.flush();
@@ -122,7 +124,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   raiz.add(cielo.grupo); yield;
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh); yield;
-  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
+  const flora = yield* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
   if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); } yield;
   const hierba = crearHierba(P, U, Q, uPerfil, mapa, campo);
   if (hierba) raiz.add(hierba.grupo); yield;
@@ -161,7 +163,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   let multTiempo = 1;
   let tiempo = 0;
   let pausado = false, destruido = false, terminado = false;
-  let estado = 'cargando';
+  let estado = 'cargando', lento = false; // lento: el equipo no daría abasto a hacer durante la bajada el terreno de la llegada, y se hace antes de abrir
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
@@ -188,18 +190,19 @@ function* montar(renderer, scene, camera, planeta, opts) {
     const cargando = estado === 'cargando';
     const enCurso = !cargando && !L && jugador.enSecuencia(); // aterrizaje o despegue: el detalle, alrededor de la plataforma
     const sitio = (cargando || enCurso) && !L && !jugador.directo ? jugador.sitio : null; // al bajar, lo que rodea a la plataforma se va haciendo por el camino: para abrir basta con lo que se ve desde arriba
-    const t1 = now(), resto = (ms) => (cargando || enCurso ? ms : Math.max(0.4, Math.min(ms, Q.presupuesto - now() + t1))); // andando, el terreno, el mapa y las plantas se reparten un solo presupuesto: si no, coincidían los tres y ese fotograma se notaba
-    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.1) : Q.presupuesto * (terreno.pendientes > 16 ? 1 : 0.5), sitio);
-    if (cargando && sitio && pend === 0 && terreno.faltan(sitio) * terreno.coste > 900) pend = 1; // en un equipo lento no daría tiempo durante la bajada
-    pend += mapa.update(sitio || camPos, cargando ? 14 : resto(1.5));
+    const t1 = now(), resto = (ms) => (enCurso ? ms : cargando ? Math.max(1, 24 - now() + t1) : Math.max(0.4, Math.min(ms, Q.presupuesto - now() + t1))); // el terreno, el mapa y las plantas se reparten un solo presupuesto: si no, coincidían los tres y ese fotograma se notaba
+    let pend = terreno.update(camPos, cargando ? 24 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.1) : Q.presupuesto * (terreno.pendientes > 16 ? 1 : 0.5), cargando && !lento ? null : sitio);
+    pend += mapa.update(sitio || camPos, resto(1.5));
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
-    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt);
+    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); pend += sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt, cargando ? resto() : Infinity);
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos, ec) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : resto(2.2), sitio);
+    if (flora) pend += flora.update(camPos, dt, pausado, enCurso ? 5 : resto(2.2), sitio);
+    if (cargando && sitio && !pend && (lento = terreno.faltan(sitio) * terreno.coste > 900)) pend = 1;
+    if (cargando && pend && o.pintar === false) return; // cargando sin pintar, lo demás solo hace falta una vez, al final
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
@@ -330,15 +333,15 @@ export async function explorar(canvas, planeta, opts = {}) {
   let sup = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
   const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
-  const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; };
+  const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; }; let lleva = 0; const avisar = (k, texto) => opts.onCarga?.(lleva = Math.max(lleva, k), texto); // la barra nunca va hacia atrás
   try {
-    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
-    if (P) await calentarHorno(renderer, P, sigue, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
-    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now();
-    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!sigue()) return null; t = now(); } }
-    sup.adelantar(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
-    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
-    if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada'); }); if (!sigue()) return null; opts.onCarga?.(1, 'Listo');
+    avisar(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
+    if (P) await calentarHorno(renderer, P, sigue, (k) => avisar(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
+    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
+    while (!sup) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { avisar(0.45 - 0.37 * Math.exp((t0 - now()) / 600), 'Leyendo la superficie'); await respiro(); if (!sigue()) return null; t = now(); } }
+    sup.adelantar(); await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
+    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
+    if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) avisar(0.78 + 0.22 * k, 'Preparando la entrada'); }); if (!sigue()) return null; avisar(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
   let ant = 0, tanda = [], suma = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
