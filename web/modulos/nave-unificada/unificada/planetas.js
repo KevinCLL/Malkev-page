@@ -1,29 +1,28 @@
 // Catálogo único de planetas de La Malkevnia.
 // Hay tres sistemas que nacieron por separado y se pisan de nombre:
 //   - universo-3d (viaje desde la mesa holográfica): thalassa, verdalia, brasa, gelida, opalia, izaro, abismo
-//   - vuelo-libre (mandos del puente): izaro, thalassa, gelida, brasa, aurea, duna
+//   - vuelo-libre (mandos del puente): verdalia, thalassa, gelida, brasa-menor, nix-aurea, duna-violeta, lumen, carmesi
 //   - planetas-hobby (museos de superficie): verdanza, carmesi, thalassa, gelida, izaro, nix-aurea, lumen
 // Este catálogo da un id canónico a cada mundo y enlaza los tres, para que pasar de uno a otro
 // (llegar a un planeta en el universo → descender a su museo) lleve siempre al sitio correcto.
 
 export const PLANETAS = [
   { id: 'thalassa', nombre: 'Thalassa', hobby: 'Cine', museo: 'thalassa', universo: 'thalassa', vuelo: 'thalassa', sala: 'proyeccion' },
-  { id: 'verdanza', nombre: 'Verdanza', hobby: 'Juegos de mesa', museo: 'verdanza', universo: 'verdalia', vuelo: 'izaro', sala: 'juegos' },
-  { id: 'carmesi', nombre: 'Carmesí', hobby: 'Videojuegos', museo: 'carmesi', universo: 'brasa', vuelo: null, sala: 'recreativa' },
+  { id: 'verdanza', nombre: 'Verdanza', hobby: 'Juegos de mesa', museo: 'verdanza', universo: 'verdalia', vuelo: 'verdalia', sala: 'juegos' },
+  { id: 'carmesi', nombre: 'Carmesí', hobby: 'Videojuegos', museo: 'carmesi', universo: 'brasa', vuelo: 'carmesi', sala: 'recreativa' },
   { id: 'gelida', nombre: 'Gélida', hobby: 'Libros y manga', museo: 'gelida', universo: 'gelida', vuelo: 'gelida', sala: 'biblioteca' },
-  { id: 'izaro', nombre: 'Izaro', hobby: 'Rol · Proyecto Arca', museo: 'izaro', universo: 'izaro', vuelo: 'duna', sala: 'juegos' },
-  { id: 'nix-aurea', nombre: 'Nix Áurea', hobby: 'Música', museo: 'nix-aurea', universo: 'opalia', vuelo: null, sala: 'recreativa' },
-  { id: 'lumen', nombre: 'Lumen', hobby: 'Bitácora', museo: 'lumen', universo: 'abismo', vuelo: 'aurea', sala: 'bitacora' },
+  { id: 'izaro', nombre: 'Izaro', hobby: 'Rol · Proyecto Arca', museo: 'izaro', universo: 'izaro', vuelo: 'duna-violeta', sala: 'juegos' },
+  { id: 'nix-aurea', nombre: 'Nix Áurea', hobby: 'Música', museo: 'nix-aurea', universo: 'opalia', vuelo: 'nix-aurea', sala: 'recreativa' },
+  { id: 'lumen', nombre: 'Lumen', hobby: 'Bitácora', museo: 'lumen', universo: 'abismo', vuelo: 'lumen', sala: 'bitacora' },
 ];
 
 // Notas de los enlaces que no son evidentes:
-// - verdalia (universo, mundo verde) → Verdanza, el prado de las Kallax.
-// - brasa (universo, mundo de lava rojiza) → Carmesí, el salón de neón de los videojuegos.
-// - opalia (universo, irisado) → Nix Áurea, el escenario dorado de la música.
-// - abismo (universo, el borde oscuro) → Lumen, el faro de la bitácora que guía en la oscuridad.
-// - En el vuelo libre, Izaro es el mundo de los juegos de mesa y Duna Violeta el del rol; Aurea guarda la bitácora.
-//   Brasa Menor (manga y cómic) no tiene museo propio: se enlaza con Gélida (libros y manga).
-const VUELO_EXTRA = { brasa: 'gelida' };
+// - verdalia es la luna jardín de Verdanza: la lanzadera solo cruza al otro lado.
+// - brasa (Brasa Menor) y Carmesí giran alrededor de la misma estrella, Rescoldo.
+// - opalia y abismo no tienen museo: desde allí se viaja a Nix Áurea y a Lumen, cuyo faro se ve desde la oscuridad.
+// - En el vuelo libre, Duna Violeta es el mundo del rol y Brasa Menor (manga y cómic) no tiene museo propio:
+//   se enlaza con Gélida (libros y manga).
+const VUELO_EXTRA = { 'brasa-menor': 'gelida' };
 
 const porIdMap = new Map(PLANETAS.map(p => [p.id, p]));
 const deUniversoMap = new Map(PLANETAS.map(p => [p.universo, p]));

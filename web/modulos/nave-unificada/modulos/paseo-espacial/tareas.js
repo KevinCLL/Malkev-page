@@ -475,7 +475,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
       hito('presurizada', T.cerrar + T.pres, () => {
         setPresion(P_ATM); room?.setState?.('presurizada');
         try { eva.refill(); } catch (e) { /* */ }
-        cue('ok'); decir('Esclusa presurizada. Bienvenido a bordo, capitán.', 'Puente');
+        cue('ok'); decir('Esclusa presurizada. Ya puedes quitarte el casco, capitán.', 'Puente');
         terminar(false);
       });
     }

@@ -554,7 +554,7 @@ export function init(target, opts = {}) {
   }
 
   // ── colocación de grupos
-  const shelfLabel = (k) => ['la de arriba', '2ª', '3ª', '4ª'][k] || `${k + 1}ª`;
+  const shelfLabel = (k) => ['la de arriba', '2.ª', '3.ª', '4.ª'][k] || `${k + 1}.ª`;
   function placeCell(kg, ox, kd, ki, cell) {
     let region;
     if (cell.top) region = { x0: -KW / 2 + .02, x1: KW / 2 - .02, y0: KH, y1: KH + .62 };
@@ -979,7 +979,7 @@ export function init(target, opts = {}) {
     if (opts.search !== false) {
       const search = document.createElement('section'); search.className = 'kx-search'; search.setAttribute('aria-label', t('buscador', 'Buscador de las Kallax'));
       const F = [['postit', tx('filtro.postit', 'Con pósit'), (i) => i.postit], ['doubt', tx('filtro.dudas', 'Dudas'), (i) => i.doubt], ['dot', tx('filtro.pegatinas', 'Pegatinas'), (i) => i.dot], ['book', tx('filtro.libros', 'Libros'), (i) => i.bookish]];
-      search.innerHTML = `<button class="kx-collapse" aria-expanded="true" aria-label="${tx('plegar', 'Plegar el buscador')}">−</button><h1>${tx('titulo', 'Bodega de juegos · Las Kallax')}</h1>
+      search.innerHTML = `<button class="kx-collapse" aria-expanded="true" aria-label="${tx('plegar', 'Plegar el buscador')}">−</button><h1>${tx('titulo', 'Sala de juegos · Las Kallax')}</h1>
         <p>${tx('resumen', '{cajas} cajas y {libros} libros, cubo a cubo', { cajas: nBoxes, libros: nBooks })}</p>
         <div class="kx-body"><input id="kx-buscar" type="search" placeholder="${tx('buscar', 'Buscar un juego…')}" aria-label="${tx('buscar', 'Buscar un juego…')}" autocomplete="off">
         <div class="kx-filters">${F.map(([k, l, f]) => `<button data-f="${k}" aria-pressed="false">${l} · ${items.filter(f).length}</button>`).join('')}</div>

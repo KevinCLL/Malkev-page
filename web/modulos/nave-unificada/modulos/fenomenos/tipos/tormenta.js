@@ -119,7 +119,7 @@ export default {
       ctx.impacto({ punto: c.punto, intensidad: 0.5 + 0.35 * p.intensidad, color: CIAN, material: 'electrico' });
       ctx.destello(0xd6f2ff, 0.34, 0.2); ctx.onda(0.35); ctx.luego(0.17, () => ctx.interferencia(0.7, 0.5));      // primero el rayo; la estática, justo después ctx.sonido('descarga', { intensidad: 0.9, pan: ctx.pan(c.punto) });
       ctx.sonido('rayo', { intensidad: 1, distancia: 0, pan: ctx.pan(c.punto) });
-      ctx.avisar('¡Descarga sobre el casco! Sistemas reiniciándose', 'peligro', { clave: 'descarga', duracion: 2.6 }); ctx.emitir('descarga', { punto: c.punto.clone(), n: descargas });
+      ctx.avisar('Descarga sobre el casco. Los sistemas parpadean y vuelven.', 'peligro', { clave: 'descarga', duracion: 2.6 }); ctx.emitir('descarga', { punto: c.punto.clone(), n: descargas });
       chispas.lanzar(42, { p: c.punto, v: nave.velocidad, dir: tmp2.copy(golpe), cono: 0.9, rapidez: [14, 60], vida: [0.25, 0.8], tam: [0.03, 0.09], color: 0xbfeaff, arrastre: 1.6, brillo: 1.3 });
       for (let i = 0; i < 11; i++) ctx.luego(0.1 + 1.5 * Math.pow(i / 11, 1.5) + rnd() * 0.08, () => arco(0.5 + 0.5 * rnd()));
     }

@@ -65,7 +65,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <div id="mini" class="hud" hidden><div class="eb">PLANO · CUBIERTA 1 · [M]</div><canvas id="miniC" width="520" height="220"></canvas></div>
 <div id="cross" class="hud" hidden></div>
 <div id="prompt" class="hud" hidden></div>
-<div id="help" class="hud" hidden><b>WASD</b> moverse · <b>Shift</b> correr · <b>Ratón</b> mirar · <b>E</b> usar · <b>M</b> plano · <b>Esc</b> pausa</div>
+<div id="help" class="hud" hidden><b>WASD</b> moverse · <b>Mayús</b> correr · <b>Ratón</b> mirar · <b>E</b> usar · <b>M</b> plano · <b>Esc</b> pausa</div>
 <div id="joy" class="hud" hidden><i></i></div>
 <button id="act" class="hud btn" hidden>USAR</button>
 <button id="sound" class="hud btn ghost" hidden>Sonido: no</button>
@@ -75,9 +75,9 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
   <div class="card">
     <div class="eb">Nave de exploración · Tripulación 1</div>
     <h1>LA MALKEVNIA</h1>
-    <p>Bienvenido a bordo, capitán. La cubierta principal está presurizada y en calma. Tus Kallax esperan en la sala de juegos, tus libros y mangas en la biblioteca y el diario de a bordo en la bitácora. Desde el puente puedes trazar rumbo por el universo, tomar los mandos o bajar en lanzadera a los planetas de tus aficiones.</p>
+    <p>Ya estás a bordo, capitán. La cubierta principal está presurizada y en calma. Las Kallax esperan en la sala de juegos, los libros y los mangas en la biblioteca y el diario de a bordo en la bitácora. Desde el puente puedes trazar rumbo por el universo, tomar los mandos o bajar en la Libélula a los mundos de las aficiones.</p>
     <dl id="ctrls">
-      <dt>WASD / flechas</dt><dd>Caminar (Shift para correr)</dd>
+      <dt>WASD / flechas</dt><dd>Caminar (Mayús para correr)</dd>
       <dt>Ratón</dt><dd>Mirar alrededor</dd>
       <dt>E</dt><dd>Usar: coger cajas y libros, sentarse, consolas</dd>
       <dt>M</dt><dd>Plano de la nave (toca una sala para ir)</dd>
@@ -98,6 +98,173 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
+<!-- módulos del arranque, pedidos de golpe (construir.py) -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="unificada/previo.js">
+<link rel="modulepreload" href="modulos/rendimiento/rendimiento.js">
+<link rel="modulepreload" href="integracion.js">
+<link rel="modulepreload" href="modulos/audio-nave/audio-nave.js">
+<link rel="modulepreload" href="modulos/mapa-nave/mapa-nave.js">
+<link rel="modulepreload" href="universo-3d/universo.js">
+<link rel="modulepreload" href="modulos/ordenador-abordo/ordenador-abordo.js">
+<link rel="modulepreload" href="modulos/ordenador-abordo/datos-malkevnia.js">
+<link rel="modulepreload" href="modulos/bitacora/bitacora.js">
+<link rel="modulepreload" href="modulos/libreria-3d/libreria-3d.js">
+<link rel="modulepreload" href="modulos/libreria-3d/libreria-datos.js">
+<link rel="modulepreload" href="modulos/kallax-3d/kallax-3d.js">
+<link rel="modulepreload" href="modulos/sala-cine/sala-cine.js">
+<link rel="modulepreload" href="modulos/sala-cine/peliculas-ejemplo.js">
+<link rel="modulepreload" href="modulos/planetas-procedurales/planetas.js">
+<link rel="modulepreload" href="modulos/civilizaciones/civilizaciones.js">
+<link rel="modulepreload" href="unificada/capa.js">
+<link rel="modulepreload" href="unificada/audio.js">
+<link rel="modulepreload" href="unificada/enlaces.js">
+<link rel="modulepreload" href="unificada/arranque.js">
+<link rel="modulepreload" href="datos/filmoteca.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="modulos/ordenador-abordo/datos-base.js">
+<link rel="modulepreload" href="modulos/kallax-3d/kallax-data.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="modulos/planetas-procedurales/nombres.js">
+<link rel="modulepreload" href="unificada/planetas.js">
+<link rel="modulepreload" href="unificada/hud.js">
+<link rel="modulepreload" href="unificada/pausa.js">
+<link rel="modulepreload" href="unificada/universo-extra.js">
+<link rel="modulepreload" href="unificada/retoques.js">
+<link rel="modulepreload" href="unificada/visibilidad.js">
+<link rel="modulepreload" href="unificada/extensiones.js">
+<link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="modulos/intro/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/civilizaciones/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/mundos-exoticos/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/superficies/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/libreria-3d/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/camarote/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/cuerpo-fps/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/logros/montaje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/intro/apertura.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/intro/carga.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/intro/preferencias.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/visor.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/sistemas-estelares.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/mundos-exoticos/mundos-exoticos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/fenomenos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/pase.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/superficies/superficies.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/controles-moviles/controles-moviles.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/paseo-espacial.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/iluminacion.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/volumetricos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/nave.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/niveles.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/camarote/camarote.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/sala-maquinas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/orbitas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/planetario.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/hoja-conocida.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/recreativas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/sala-recreativa.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/tripulacion.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/cuerpo-fps/cuerpo-fps.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/cuerpo-fps/vestidor.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/logros/logros.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/logros/logros-malkevnia.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/logros/vitrina.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/logros/pintura.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/resplandor.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/generador.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/estrellas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/curvatura.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/cielo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/cometas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/rocas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/nucleo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/escudo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/hud.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/fenomenos/audio.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/casco.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/esclusa.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/traje.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/tareas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/hud.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/sonido.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/entorno.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/cielo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/ritmo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/postproceso.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/motor.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/materiales.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/parches.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/glsl.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/plano.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/sondas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/comun.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/simulacion.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/reactor.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/paneles.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/audio.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/interfaz.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/pantallas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/distribucion.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/detalle.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/fenomenos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/kepler.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/almanaque.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/cuerpos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/integrador.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/mapa.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/viajes.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/holograma.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/juegos/cinturon.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/juegos/kallax.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/juegos/flipper.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/juegos/pulsar.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/juegos/carrera.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/juegos/atraque.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/nucleo.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/mando-tactil.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/piezas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/recreativas/decorado.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/motor.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/modelos/gato.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/modelos/robots.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/modelos/hologramas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/tripulacion/dialogos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/logros/maqueta.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sistemas-estelares/nebulosa.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/pintura.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/astronauta.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/planeta.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/revelado.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/luces.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/sombras.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/pantalla.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/reflejos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/texturas.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/fluidos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/orbitas/secular.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/guante.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
 <script type="module" src="unificada/previo.js"></script>
@@ -485,7 +652,7 @@ const panelMsg = (eb, title, text) => () => showPanel(eb, title, text);
     const fr = new THREE.Mesh(new THREE.TorusGeometry(1.05, .08, 10, 40), M.metal); fr.position.copy(v.position); fr.rotation.y = Math.PI / 2; scene.add(fr);
   }
   box(.8, 1.1, 1.6, b.x0 + 1, 0, b.cz, M.dark);
-  interact.push({ x: b.x0 + 1, z: b.cz, r: 1.8, label: 'Estado del reactor', run: panelMsg('Sala de máquinas', 'Reactor estable', 'Núcleo al 98 %. Soporte vital nominal. Aquí irá el estado técnico de la web: servidor, copias de seguridad y estadísticas.') });
+  interact.push({ x: b.x0 + 1, z: b.cz, r: 1.8, label: 'Estado del reactor', run: panelMsg('Sala de máquinas', 'Reactor nominal', 'Núcleo al 98 %. Soporte vital óptimo. La luz baja un poco cada 7,3 segundos: es normal.') });
 }
 // SALA RECREATIVA
 {
@@ -503,7 +670,7 @@ const panelMsg = (eb, title, text) => () => showPanel(eb, title, text);
   });
   // sofá y pantalla
   box(2.2, .45, .8, b.cx, 0, b.z1 - 1.3, M.fabric); box(2.2, .5, .2, b.cx, .45, b.z1 - .95, M.fabric, false);
-  interact.push({ x: b.cx, z: b.cz, r: 2.2, label: 'Catálogo de videojuegos', run: panelMsg('Sala recreativa', 'Videojuegos', 'Las máquinas están apagadas. Aquí aparecerá tu colección de Steam y consolas.') });
+  interact.push({ x: b.cx, z: b.cz, r: 2.2, label: 'Catálogo de videojuegos', run: panelMsg('Sala recreativa', 'Videojuegos', 'Seis recreativas de fabricación propia, todavía calentando. En el catálogo, la colección retro del capitán: 2900 juegos de 42 plataformas.') });
 }
 // SALA DE PROYECCIÓN
 {
@@ -516,7 +683,7 @@ const panelMsg = (eb, title, text) => () => showPanel(eb, title, text);
     for (let i = 0; i < n; i++) { const x = b.cx + (i - (n - 1) / 2) * 1.1; box(.8, .45, .75, x, 0, z, M.fabric, false); box(.8, .55, .15, x, .45, z + .32, M.fabric, false); }
     addCol(b.cx - 2.3, z - .4, b.cx + 2.3, z + .42);
   }
-  interact.push({ x: b.cx, z: b.z0 + 2.2, r: 2, label: 'Cartelera', run: panelMsg('Sala de proyección', 'Películas y series', 'Aquí irá tu catálogo propio de pelis y series, con pósters de TMDB y tus notas.') });
+  interact.push({ x: b.cx, z: b.z0 + 2.2, r: 2, label: 'Cartelera', run: panelMsg('Sala de proyección', 'Películas y series', '643 películas y 189 series, con las notas del capitán.') });
 }
 // BITÁCORA
 {
@@ -533,7 +700,7 @@ const panelMsg = (eb, title, text) => () => showPanel(eb, title, text);
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, .9, 24), M.metal); ped.position.set(b.cx, .45, b.cz + .9); scene.add(ped);
   addCol(b.cx - .3, b.cz + .6, b.cx + .3, b.cz + 1.2);
   anim.push(t => { bk.rotation.y = Math.sin(t * .5) * .4; bk.position.y = 1.25 + Math.sin(t * 1.1) * .03; });
-  interact.push({ x: b.cx, z: b.z0 + 1.6, r: 1.8, label: 'Abrir la bitácora', run: panelMsg('Bitácora', 'Diario de a bordo', '135 entradas desde 2010 esperan aquí. Pronto podrás leerlas y escribir nuevas desde este escritorio.') });
+  interact.push({ x: b.cx, z: b.z0 + 1.6, r: 1.8, label: 'Abrir la bitácora', run: panelMsg('Bitácora', 'Diario de a bordo', '100 anotaciones desde 2010 esperan aquí.') });
 }
 // SALA DE JUEGOS (Kallax)
 function kallax(x, z, rotY) {
@@ -556,7 +723,7 @@ function kallax(x, z, rotY) {
   const felt = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .9), new THREE.MeshStandardMaterial({ color: 0x3a2470, roughness: 1 })); felt.rotation.x = -Math.PI / 2; felt.position.set(b.cx, .742, b.cz - .4); scene.add(felt);
   for (const [dx, dz] of [[-.5, -.9], [.5, -.9], [-.5, .1], [.5, .1]]) box(.45, .45, .45, b.cx + dx, 0, b.cz - .4 + dz, M.fabric, false);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(.35, .25, 24, 1, true), glow(0xffd9a0, .8)); shade.position.set(b.cx, 2.1, b.cz - .4); scene.add(shade);
-  interact.push({ x: b.cx, z: b.z1 - 1.2, r: 2.0, label: 'Revisar las Kallax', run: panelMsg('Sala de juegos', 'Las Kallax', 'Dos Kallax 4×4 vacías, listas para recibir las cajas de tu colección de juegos de mesa.') });
+  interact.push({ x: b.cx, z: b.z1 - 1.2, r: 2.0, label: 'Revisar las Kallax', run: panelMsg('Sala de juegos', 'Las Kallax', 'Dos Kallax de 5 × 5 con las 310 piezas del capitán.') });
 }
 // BIBLIOTECA
 {
@@ -574,7 +741,7 @@ function kallax(x, z, rotY) {
   box(.9, .45, .9, b.cx + .8, 0, b.z1 - 1.4, M.fabric); box(.9, .5, .18, b.cx + .8, .45, b.z1 - 1.88, M.fabric, false);
   box(.05, 1.5, .05, b.cx - .4, 0, b.z1 - 1.4, M.metal, false);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 12), glow(0xffc896, 1.6)); bulb.position.set(b.cx - .4, 1.55, b.z1 - 1.4); scene.add(bulb);
-  interact.push({ x: b.cx, z: b.cz - .5, r: 2.0, label: 'Consultar la biblioteca', run: panelMsg('Biblioteca', 'Libros y manga', 'Estanterías vacías. Aquí irán tus libros y mangas, con lomos generados a partir de las portadas.') });
+  interact.push({ x: b.cx, z: b.cz - .5, r: 2.0, label: 'Consultar la biblioteca', run: panelMsg('Biblioteca', 'Libros y manga', '127 libros y 100 mangas, cada uno con el lomo del color de su portada.') });
 }
 // ORDENADOR DE A BORDO
 {
@@ -612,7 +779,7 @@ function kallax(x, z, rotY) {
   box(.45, .45, .45, b.x0 + 1.0, 0, b.z0 + 1.05, M.fabric, false);
   box(1.0, .5, .55, b.x0 + .5, 0, b.z1 - 1.6, M.metal);
   const rug = new THREE.Mesh(new THREE.CircleGeometry(1.1, 40), new THREE.MeshStandardMaterial({ color: 0x3a2466, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(b.cx - .3, .005, b.cz + .4); scene.add(rug);
-  interact.push({ x: bx - .3, z: bz + 1.2, r: 1.8, label: 'Descansar en la litera', run: panelMsg('Camarote del capitán', 'Tu litera', 'Aquí duerme el capitán. El camarote se está amueblando: pronto tendrá un ojo de buey con las estrellas pasando.') });
+  interact.push({ x: bx - .3, z: bz + 1.2, r: 1.8, label: 'Descansar en la litera', run: panelMsg('Camarote del capitán', 'La litera del capitán', 'Aquí duerme el capitán.') });
 }
 // ESCLUSA (provisional: el paseo espacial la sustituye con registerModule('esclusa', …, { replace: true }))
 {
@@ -708,7 +875,7 @@ let lockFromClick = false, lockPending = false;
 function lockFailed() {
   lockPending = false;
   if (!lockFromClick || dragLook) return;
-  dragLook = true; $('help').innerHTML = '<b>WASD</b> moverse · <b>Shift</b> correr · <b>Arrastra</b> para mirar · <b>E</b> usar · <b>M</b> plano';
+  dragLook = true; $('help').innerHTML = '<b>WASD</b> moverse · <b>Mayús</b> correr · <b>Arrastra</b> para mirar · <b>E</b> usar · <b>M</b> plano';
 }
 function lock(fromClick = false) {
   if (TOUCH || locked || lockPending || !running) return;
@@ -764,7 +931,7 @@ async function openUniverse(planetId) {
   let mod;
   try { mod = await import('./universo-3d/universo.js'); }
   catch {
-    showPanel('Navegación', 'Ordenador de navegación', 'Los motores de salto aún se están calibrando. Muy pronto podrás trazar rumbo desde esta mesa y viajar por el universo de Malkevnia.');
+    showPanel('Navegación', 'Ordenador de navegación', 'Los motores de salto están recalibrando, como siempre. Vuelve a probar dentro de un momento.');
     return;
   }
   $('fade').style.opacity = 1; await new Promise(r => setTimeout(r, 600));

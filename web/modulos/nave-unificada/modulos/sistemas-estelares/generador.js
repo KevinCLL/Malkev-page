@@ -86,7 +86,10 @@ const VOWELS = ['a', 'e', 'i', 'o', 'u', 'a', 'e', 'o', 'ae', 'ia', 'io', 'ei', 
 const CODAS = ['', '', '', '', 'n', 'r', 's', 'l', 'th', 'x', 'm', 'nd', 'rn', 'sk', 'z'];
 const GRIEGO = ['Alfa', 'Beta', 'Gamma', 'Delta', 'Épsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda', 'Sigma', 'Tau', 'Ómicron'];
 
-export function makeWord(rng, minSyl = 2, maxSyl = 3) {
+import * as canon from '../planetas-procedurales/nombres.js';
+// El nombre del canon sale del viejo: así cada semilla gasta el mismo azar y da el mismo sistema.
+export const makeWord = (rng, min = 2, max = 3) => canon.makeWord(makeRng(palabraVieja(rng, min, max), 'palabra'), min, max);
+function palabraVieja(rng, minSyl, maxSyl) {
   const n = rng.int(minSyl, maxSyl);
   let w = '';
   for (let i = 0; i < n; i++) {
@@ -98,17 +101,19 @@ export function makeWord(rng, minSyl = 2, maxSyl = 3) {
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
-function makeSystemName(rng) {
-  const base = makeWord(rng, 2, 3);
+const makeSystemName = (rng) => canon.nombreSistema(makeRng(sistemaViejo(rng), 'nombre'));
+function sistemaViejo(rng) {
+  const base = palabraVieja(rng, 2, 3);
   return rng.weighted([
     [base, 40], [`${rng.pick(GRIEGO)} ${base}`, 14], [`${base} ${rng.pick(['Mayor', 'Menor', 'Austral', 'Boreal'])}`, 10],
-    [`Velo de ${base}`, 4], [`${base}-${makeWord(rng, 1, 1)}`, 8], [`Faro de ${base}`, 3], [`La ${base}`, 3],
+    [`Velo de ${base}`, 4], [`${base}-${palabraVieja(rng, 1, 1)}`, 8], [`Faro de ${base}`, 3], [`La ${base}`, 3],
   ]);
 }
 
 const PUEBLO_SUF = ['í', 'enses', 'anos', 'itas', 'eos', 'ar'];
-function makePeople(rng) {
-  const w = makeWord(rng, 2, 2).replace(/[aeiouy]+$/i, '');
+const makePeople = (rng) => canon.pueblo(makeRng(puebloViejo(rng), 'nombre'));
+function puebloViejo(rng) {
+  const w = palabraVieja(rng, 2, 2).replace(/[aeiouy]+$/i, '');
   return `los ${w}${rng.pick(PUEBLO_SUF)}`;
 }
 
@@ -161,11 +166,11 @@ const DESC_ESTRELLA = {
   'wolf-rayet': ['Ha perdido su envoltura y sopla un viento furioso que dibuja burbujas de gas a su alrededor.', 'Desnuda hasta el núcleo, arde a más de cuarenta mil grados y se deshace en conchas de gas.'],
   'enana-blanca': ['El rescoldo de una estrella como el Sol: del tamaño de un planeta y del peso de una estrella.', 'Una cucharadita de su materia pesaría toneladas. Se enfría en silencio durante eones.'],
   neutrones: ['Una ciudad de diámetro con la masa de un sol. La gravedad en su superficie aplanaría montañas a milímetros.', 'Lo que queda tras una supernova: un núcleo atómico gigante, girando y caliente.'],
-  pulsar: ['Gira cientos de veces por segundo y barre el espacio con dos haces, como un faro galáctico.', 'Su latido es tan regular que la Malkevnia lo usa para poner en hora su reloj.'],
+  pulsar: ['Gira cientos de veces por segundo y barre el espacio con dos haces, como un faro galáctico.', 'Su latido es tan regular que La Malkevnia lo usa para poner en hora su reloj.'],
   magnetar: ['Su campo magnético borraría una tarjeta de crédito a medio camino de la Luna.', 'De vez en cuando su corteza se resquebraja y suelta un destello que se ve desde otras galaxias.'],
   'agujero-negro': ['Nada sale de ahí; solo el disco que gira a su alrededor, gritando en rayos X.', 'La luz de las estrellas de detrás se dobla a su alrededor como si el espacio fuese de cristal líquido.'],
   protoestrella: ['Una estrella recién nacida, envuelta aún en el disco de polvo del que saldrán sus planetas.', 'Escupe chorros por los polos mientras engorda a costa de su disco.'],
-  'estrella-violeta': ['Nadie sabe por qué brilla en violeta. Las sondas vuelven con los sensores cantando.', 'Una estrella imposible, de luz púrpura, que los cartógrafos de la Malkevnia tratan con cariño y cierto respeto.'],
+  'estrella-violeta': ['Nadie sabe por qué brilla en violeta. Las sondas vuelven con los sensores cantando.', 'Una estrella imposible, de luz púrpura, que el Atlas marca a lápiz y con cierto respeto.'],
   'estrella-quark': ['Más densa que una estrella de neutrones; su superficie cambia de color como el aceite en el agua.', 'Hipotética en los libros, real en este rincón: materia de quarks libres brillando en tonos de arcoíris.'],
 };
 
@@ -204,7 +209,7 @@ const STAR_COLOR_OVERRIDE = {
 // forma monótona (lo grande sigue siendo más grande), pero los periodos son
 // keplerianos de verdad: P(años) = sqrt(a^3 / M).
 
-export const ESCALA = { K: 11, planetaMin: 0.42 };
+export const ESCALA = { K: 11, planetaMin: 0.3 };
 
 function starSceneRadius(clase, Rsun, rng) {
   switch (clase) {
@@ -263,6 +268,7 @@ function makeStar(rng, clase, id, sysName) {
   };
   star.radio = r2(starSceneRadius(clase, radioSol, rng), 3);
   if (clase === 'agujero-negro') {
+    star.radioSol = sig(masaSol * 4.245e-6);           // su horizonte: 2,95 km por cada sol de masa
     star.flags.discoAcrecion = rng.chance(0.85) ? { interior: star.radio * 2.6, exterior: star.radio * rng.range(7, 11), color: 0xffb070 } : null;
     star.flags.jets = !!star.flags.discoAcrecion && rng.chance(0.55);
     star.luminosidadSol = star.flags.discoAcrecion ? sig(rng.logRange(50, 5e3)) : 0;
@@ -319,17 +325,21 @@ function eggletonRL(q) { // radio del lóbulo de Roche / separación, para la ma
 /*  Planetas                                                            */
 /* ------------------------------------------------------------------ */
 
+// Los mundos de un solo material y los tipos de otros módulos no van aquí: los reparten tiposParaZona y exoticosParaZona
+// según su propia ficha.
 const TIPOS_POR_ZONA = {
-  infierno: [['volcanico', 6], ['desertico', 2], ['rocoso', 1], ['jupiter_caliente', 3], ['gaseoso', 1]],  // > 900 K
-  caliente: [['desertico', 5], ['volcanico', 3], ['rocoso', 3], ['mini_neptuno', 1.5], ['gaseoso', 0.4]],
-  habitable: [['vergel', 5], ['oceanico', 4], ['archipielago', 3], ['pantanoso', 2], ['tundra', 1.5], ['desertico', 2], ['rocoso', 1]],
-  templado: [['rocoso', 4], ['desertico', 3], ['tundra', 3], ['helado', 2], ['oceanico', 1], ['mini_neptuno', 2]],
-  frio: [['gaseoso', 7], ['helado', 3], ['gigante_helado', 2], ['mini_neptuno', 1.5], ['rocoso', 1]],
-  helado: [['helado', 5], ['gigante_helado', 4], ['gaseoso', 2]],
+  infierno: [['volcanico', 5], ['magma', 4], ['desertico', 1.5], ['rocoso', 1], ['jupiter_caliente', 3.5], ['gaseoso', 0.5]],  // > 900 K
+  caliente: [['desertico', 4], ['invernadero', 3.5], ['volcanico', 2.5], ['rocoso', 2.5], ['mini_neptuno', 1.5], ['gaseoso', 0.4]],
+  habitable: [['continental', 5], ['vergel', 4], ['oceanico', 3.5], ['archipielago', 3], ['pantanoso', 2], ['tundra', 1.5], ['desertico', 1.5], ['ciudad', 1.2], ['rocoso', 0.7]],
+  templado: [['rocoso', 4], ['tundra', 3], ['desertico', 2.5], ['helado', 2], ['mini_neptuno', 2], ['oceanico', 0.8], ['metano', 0.8], ['ciudad', 0.4]],
+  frio: [['gaseoso', 7], ['helado', 3], ['metano', 2], ['gigante_helado', 2], ['mini_neptuno', 1.5], ['rocoso', 1]],
+  helado: [['helado', 5], ['gigante_helado', 4], ['gaseoso', 2], ['metano', 2]],
 };
+const CUOTA_MINERAL = 0.08;                                                          // mundos de oro, diamante, ópalo…: raros a propósito
+const AGUANTAN_EL_INFIERNO = new Set(['hierro', 'oro', 'cobre', 'diamante', 'obsidiana']);  // los demás se fundirían o arderían
 // Zona sugerida de los tipos registrados (exóticos) -> zonas propias
 const ZONA_SUGERIDA = { interior: ['infierno', 'caliente'], habitable: ['habitable'], exterior: ['templado', 'frio', 'helado'] };
-const FALLBACK_V1 = { jupiter_caliente: 'gaseoso', mini_neptuno: 'gaseoso', gigante_helado: 'gaseoso', archipielago: 'oceanico', pantanoso: 'vergel', tundra: 'helado' };
+const FALLBACK_V1 = { jupiter_caliente: 'gaseoso', mini_neptuno: 'gaseoso', gigante_helado: 'gaseoso', archipielago: 'oceanico', pantanoso: 'vergel', tundra: 'helado', continental: 'vergel', magma: 'volcanico' };
 
 function tiposParaZona(zona) {
   const disp = tiposDisponibles();
@@ -338,21 +348,27 @@ function tiposParaZona(zona) {
     if (disp.has(t)) out.push([t, w]);
     else if (FALLBACK_V1[t] && disp.has(FALLBACK_V1[t])) out.push([FALLBACK_V1[t], w * 0.5]);
   }
-  // Tipos registrados por otros módulos (mundos exóticos…) que encajan en esta zona:
-  // en conjunto se llevan ~35 % del peso de la zona, repartido según su propio peso.
-  const ext = [];
-  for (const [k, t] of disp) {
-    if (!t || PL.PLANET_TYPES?.[k] || TIPOS_POR_ZONA[zona].some(([x]) => x === k)) continue;
-    const zs = [].concat(t.zonas || t.zona || ['interior', 'habitable', 'exterior']);
-    if (zs.some((z) => (ZONA_SUGERIDA[z] || []).includes(zona))) ext.push([k, t.peso ?? 1]);
-  }
-  if (ext.length && out.length) {
-    const coreSum = out.reduce((a, [, w]) => a + w, 0), extSum = ext.reduce((a, [, w]) => a + w, 0);
-    const share = PL.EXTERNAL_SHARE ?? 0.35;
-    for (const [k, w] of ext) out.push([k, (w / extSum) * coreSum * share / (1 - share)]);
-  }
+  // Los mundos de un solo material que encajan en esta zona se llevan entre todos una cuota fija, según el peso de cada uno
+  const min = deSuFicha(zona, (k, nucleo) => nucleo?.familia === 'mineral' && (zona !== 'infierno' || AGUANTAN_EL_INFIERNO.has(k)));
+  const suma = (l) => l.reduce((a, [, w]) => a + w, 0);
+  if (min.length && out.length) { const k = suma(out) * CUOTA_MINERAL / (1 - CUOTA_MINERAL) / suma(min); for (const [t, w] of min) out.push([t, w * k]); }
   return out.length ? out : [['rocoso', 1]];
 }
+// Tipos registrados por otros módulos (en la nave, los mundos exóticos). Se sortean aparte, para que la misma semilla dé
+// el mismo sistema con ellos y sin ellos, salvo los planetas a los que les toca ser exóticos.
+const exoticosParaZona = (zona) => deSuFicha(zona, (k, nucleo) => !nucleo);
+function deSuFicha(zona, vale) {
+  const out = [];
+  for (const [k, t] of tiposDisponibles()) {
+    if (!t || !vale(k, PL.PLANET_TYPES?.[k])) continue;
+    const zs = [].concat(t.zonas || t.zona || ['interior', 'habitable', 'exterior']);
+    if (zs.some((z) => (ZONA_SUGERIDA[z] || []).includes(zona))) out.push([k, t.peso ?? 1]);
+  }
+  return out;
+}
+// Los destinos recomendados (destinos.js) cuentan en su texto lo que hay: en ellos no entran tipos de otros módulos
+const SEMILLAS_FIJAS = new Set(['crisol', 'leteo', 'itaca', 'icaro', 'eclipse', 'margarita', 'gargantua', 'sueno', 'nostromo', 'enjambre', 'fragata',
+  'faro', 'ambar', 'bruma', 'despina', 'crepusculo', 'eliseo', 'brujula', 'winter', 'malkevnia']);
 
 const ZONA_NOMBRE = {
   infierno: 'Abrasado por su estrella', caliente: 'Zona caliente', habitable: 'Zona habitable', templado: 'Borde frío',
@@ -384,20 +400,38 @@ const CIV_NIVELES = [
   'Civilización de tipo II (esfera de Dyson)',
 ];
 
-const CIV_DESC = [
-  '{pueblo} encienden sus ciudades al anochecer; desde órbita se ven como brasas repartidas por los continentes.',
-  '{pueblo} cultivan algas en mares templados y cantan a sus lunas. Todavía no han salido de casa.',
-  '{pueblo} han llenado su órbita de estaciones con forma de rueda. Sus faros parpadean en un código que nadie ha descifrado.',
-  '{pueblo} tendieron un anillo de acero alrededor de su ecuador. Por él suben y bajan ascensores día y noche.',
-  '{pueblo} viajan entre los mundos del sistema en convoyes luminosos. La Malkevnia les hace señales con las luces de cortesía.',
-  '{pueblo} están desmontando un planeta para construir espejos alrededor de su estrella. Llevan siglos y van por la mitad.',
-  '{pueblo} encerraron su sol en un enrejado de paneles. Solo se escapa luz por las rendijas.',
-];
+const CIV_DESC = {
+  1: ['{pueblo} encienden sus ciudades al anochecer; desde órbita se ven como brasas repartidas por los continentes.',
+    '{pueblo} cantan a sus lunas y miran mucho hacia arriba. Todavía no han salido de casa.'],
+  2: ['{pueblo} han llenado su órbita de estaciones con forma de rueda. Sus faros parpadean en un código que nadie ha descifrado.',
+    '{pueblo} tienen ya más vecinos en órbita que abajo. Dicen que las vistas lo compensan todo.'],
+  3: ['{pueblo} viajan entre los mundos del sistema en convoyes luminosos. La Malkevnia les hace señales con las luces de cortesía.',
+    '{pueblo} tendieron un anillo de acero alrededor de su ecuador. Por él suben y bajan ascensores día y noche.'],
+  4: ['{pueblo} están desmontando un planeta para construir espejos alrededor de su estrella. Llevan siglos y van por la mitad.'],
+  5: ['{pueblo} encerraron su sol en un enrejado de paneles. Solo se escapa luz por las rendijas.'],
+  ciudad: ['{pueblo} han cubierto su mundo entero de ciudad. De noche no queda un rincón a oscuras.',
+    '{pueblo} empezaron con un pueblo junto al mar y no supieron parar. Ahora el mapa del planeta es un plano de calles.'],
+};
 
 const RUINAS_DESC = [
-  'Restos de anillos orbitales a la deriva: alguien vivió aquí hace mucho. Las balizas aún emiten, cada vez más débiles.',
-  'Ruinas silenciosas en órbita. Ni rastro de quién las construyó; los sensores captan una canción repetida en bucle.',
+  'Trozos de anillo a la deriva: alguien vivió aquí hace mucho. Las balizas aún emiten, bajito.',
+  'Estaciones vacías y bien barridas. Quien vivía aquí se dejó puesta una canción.',
 ];
+
+// Lo que ocupa un planeta con todo lo suyo, en radios: `hueco` es hasta dónde llegan sus compañeros y anillos
+// (lo que orbite va por fuera) y `todo` añade las lunas grandes.
+function ocupa({ visual }) {
+  const lejos = (l, f) => Math.max(0, ...(l ?? []).map(f).filter(Number.isFinite));
+  const comp = lejos(visual.multiple?.companeros, (c) => c.distancia + c.escala);
+  const aros = lejos(visual.anillos ?? (visual.rings ? [visual.rings] : []), (a) => a.outer ?? 2.5);
+  const lunas = lejos(visual.moons, (m) => (m.distancia ?? 5) + (m.radio ?? 0.2));
+  return { comp, hueco: Math.max(1, comp, aros), todo: Math.max(1.5, comp + 0.35, aros + 0.25, lunas + 0.3) };
+}
+const PAREJAS = { binario: 'Planeta doble', triple: 'Planeta triple', roseta: 'Roseta de Klemperer', contacto: 'Planetas en contacto' };
+function pareja(meta, sitio) {
+  const m = meta.sistemaMultiple;
+  return m ? { modo: m.modo, nombre: PAREJAS[m.modo] ?? 'Planeta múltiple', alcance: r2(sitio.comp, 3), miembros: m.miembros.map((c) => ({ nombre: c.nombre, tipo: c.tipo, tipoNombre: c.tipoNombre })) } : null;
+}
 
 function planetMassEarth(meta) {
   const R = meta.radioKm / 6371;
@@ -431,12 +465,17 @@ function makePlanets(rng, node, ctx) {
     const a = axes[i];
     const T = 278 * Math.pow(L, 0.25) / Math.sqrt(a); // K, temperatura de equilibrio aproximada
     const zona = T > 900 ? 'infierno' : T > 330 ? 'caliente' : (a >= hzIn && a <= hzOut) ? 'habitable' : a < hielo ? 'templado' : a < hielo * 6 ? 'frio' : 'helado';
-    const tipoDeseado = rng.weighted(tiposParaZona(zona));
+    let tipoDeseado = rng.weighted(tiposParaZona(zona));
+    const exo = SEMILLAS_FIJAS.has(ctx.seed) ? [] : exoticosParaZona(zona), re = makeRng(`${ctx.seed}|${node.id}|${i}`, 'exotico');
+    if (exo.length && re() < (PL.EXTERNAL_SHARE ?? 0.35)) tipoDeseado = re.weighted(exo);
     const idx = ctx.planetCount++;
     const periodoPrev = periodDays(a, node.M);
     const acopladoPrev = a < 0.12 * Math.pow(node.M, 1 / 3) || (zona === 'infierno' && rng.chance(0.7));
     const planetOpts = {
-      tipo: tipoDeseado, temperatura: Math.round(T - 273), acopladoMarea: acopladoPrev,
+      tipo: tipoDeseado, acopladoMarea: acopladoPrev,
+      ...(tipoDeseado === 'invernadero' ? {} : { temperatura: Math.round(T - 273) }),   // un invernadero se calienta solo
+      alcance: esGaseoso(tipoDeseado) ? 6.5 : 5,                                        // sitio para lunas y compañeros, en radios
+      ...(acopladoPrev ? { multiple: false } : {}),                                     // tan cerca de la estrella no se aguanta una pareja
       contexto: { sistema: ctx.nombre, estrella: node.estrella ? node.estrella.nombre : `${ctx.nombre} ${node.id}`, aUA: sig(a), zona: zona === 'habitable' ? 'habitable' : (zona === 'infierno' || zona === 'caliente') ? 'interior' : 'exterior', periodoDias: sig(periodoPrev, 4) },
     };
     const { s: planetSeed, spec } = findPlanetSeed(`${ctx.seed}|${node.id}|${i}`, [tipoDeseado, FALLBACK_V1[tipoDeseado]].filter(Boolean), planetOpts);
@@ -458,14 +497,16 @@ function makePlanets(rng, node, ctx) {
     const mareas = acoplado ? 'Acoplado por marea: una cara en día eterno, la otra en noche eterna.'
       : lunasBase > 0 && rng.chance(0.3) ? 'Sus lunas interiores se calientan por las mareas y tienen géiseres.'
       : e > 0.2 ? 'Órbita excéntrica: veranos brutales en el perihelio e inviernos largos.' : null;
-    // Radio en escena
-    const radio = gas ? clamp(1.35 + (meta.radioKm - 24000) / 61000 * 1.15, 1.3, 2.5) : clamp(0.42 + (meta.radioKm - 1800) / 9200 * 0.62, ESCALA.planetaMin, 1.05);
+    // Radio en escena: de asteroides a supergigantes, comprimido (la Tierra saldría de 0,75 y Júpiter de 2,07)
+    const radio = clamp((meta.escalaVisual ?? Math.pow(meta.radioKm / 6371, 0.42)) * 0.75, ESCALA.planetaMin, 2.6);
+    const sitio = ocupa(spec), caliente = tipoDeseado === 'invernadero' && meta.temperatura > T - 273 ? meta.temperatura : null;
     planetas.push({
       id: `${node.id}-${String.fromCharCode(98 + i)}`, letra: String.fromCharCode(98 + i), idx,
       planetSeed, nombre: meta.nombre, designacion: `${ctx.nombre} ${node.esPar ? node.id + ' ' : (ctx.multiple ? node.id : '')}${String.fromCharCode(98 + i)}`.replace(/\s+/g, ' ').trim(),
       tipo: meta.tipo, tipoNombre: meta.tipoNombre, zona, zonaNombre: ZONA_NOMBRE[zona], circumbinario: !!node.esPar,
-      temperaturaK: Math.round(T), temperaturaC: Math.round(T - 273), radioKm: meta.radioKm, gravedad: meta.gravedad, masaTierra: sig(masaTierra),
-      radio: r2(radio, 3), anillos: !!spec.visual.rings, acopladoMarea: acoplado, mareas,
+      temperaturaK: caliente ? caliente + 273 : Math.round(T), temperaturaC: caliente ?? Math.round(T - 273), radioKm: meta.radioKm, gravedad: meta.gravedad, masaTierra: sig(masaTierra),
+      radio: r2(radio, 3), color: spec.visual.colorMedio ?? null, anillos: !!(spec.visual.rings ?? meta.anillos), acopladoMarea: acoplado, mareas,
+      multiple: pareja(meta, sitio), ocupa: r2(Math.max(sitio.todo, lunasMenores ? planetOpts.alcance : 0), 3), hueco: r2(sitio.hueco, 3),
       lunas: lunasBase + lunasMenores, lunasPrincipales: lunasBase, lunasMenores,
       hillUA: sig(hillUA), limiteRocheKm: Math.round(2.44 * meta.radioKm),
       orbita: { alrededorDe: node.id, aUA: sig(a), e, inclinacion: incl, periodoDias: sig(periodoDias, 4), periodoVisualDias: sig(periodoVisual(periodoDias), 4), fase: r2(rng.range(0, Math.PI * 2), 3), argPeri: r2(rng.range(0, Math.PI * 2), 3), nodo: r2(rng.range(0, Math.PI * 2), 3), aEscena: 0 },
@@ -476,22 +517,33 @@ function makePlanets(rng, node, ctx) {
   return planetas;
 }
 
+// Vuelve a pedir la ficha de un planeta sin las rarezas que trae el módulo de planetas (mismo mundo, mismo nombre)
+function sinRarezas(p) {
+  if (!p.planetOpts) return;
+  p.planetOpts.anomalias = false;
+  try { p.meta = planetSpec(p.planetSeed, p.planetOpts).meta; } catch (e) { /* se queda la que tenía */ }
+}
+
 function assignCivilizations(rng, planetas, ctx) {
   let maxNivel = 0, civHost = null;
   for (const p of planetas) {
-    const hab = p.zona === 'habitable' ? 0.42 : ['vergel', 'oceanico', 'archipielago', 'pantanoso'].includes(p.tipo) ? 0.3 : esGaseoso(p.tipo) ? 0.05 : 0.08;
+    const ciudad = p.tipo === 'ciudad';               // un mundo ciudad siempre está habitado y trae sus propias luces
+    const arriba = esGaseoso(p.tipo) || p.zona === 'infierno' || ['magma', 'invernadero', 'mercurio'].includes(p.tipo);   // ahí abajo no se vive: están en órbita
+    const hab = ciudad ? 1 : p.zona === 'habitable' ? 0.42 : ['vergel', 'oceanico', 'archipielago', 'pantanoso', 'continental'].includes(p.tipo) ? 0.3 : esGaseoso(p.tipo) ? 0.05 : 0.08;
     if (!rng.chance(hab)) continue;
     let nivel = rng.weighted([[1, 5], [2, 4], [3, 3], [4, 1.2], [5, 0.5]]);
-    if (esGaseoso(p.tipo)) nivel = Math.max(2, nivel); // colonias flotantes / estaciones
+    if (arriba) nivel = Math.max(2, nivel);            // colonias flotantes / estaciones
+    if (ciudad) nivel = Math.max(3, nivel);
+    const cabeAnillo = p.hueco < 1.35;                 // el anillo orbital va a 1,5 radios: con compañeros o anillos propios no cabe
     const pueblo = makePeople(rng);
     const rasgos = [];
-    if (!esGaseoso(p.tipo)) rasgos.push('luces');
+    if (!arriba && !ciudad) rasgos.push('luces');
     if (nivel >= 2) rasgos.push('estaciones');
-    if (nivel >= 3) rasgos.push('anillo-orbital', 'ascensor', 'trafico');
+    if (nivel >= 3) rasgos.push(...(cabeAnillo ? ['anillo-orbital', 'ascensor'] : []), 'trafico');
     if (nivel >= 4) rasgos.push('enjambre-dyson');
     if (nivel >= 5) rasgos.push('esfera-dyson');
     if (rng.chance(0.4)) rasgos.push('faro');
-    const desc = rng.pick(CIV_DESC.slice(Math.max(0, nivel - 1), nivel + 2)).replace('{pueblo}', pueblo.charAt(0).toUpperCase() + pueblo.slice(1));
+    const textos = CIV_DESC[ciudad && nivel === 3 ? 'ciudad' : nivel], desc = rng.pick(nivel === 3 && !ciudad && !cabeAnillo ? textos.slice(0, 1) : textos).replace('{pueblo}', pueblo.charAt(0).toUpperCase() + pueblo.slice(1));
     p.civilizacion = { nivel, nivelNombre: CIV_NIVELES[nivel], pueblo, descripcion: desc, rasgos, estaciones: nivel >= 2 ? rng.int(1, nivel + 1) : 0, extinta: false };
     if (p.planetOpts) p.planetOpts.civilizacion = p.civilizacion;
     if (nivel > maxNivel) { maxNivel = nivel; civHost = p; }
@@ -499,7 +551,7 @@ function assignCivilizations(rng, planetas, ctx) {
   // Ruinas de una civilización extinta
   if (rng.chance(0.12) && planetas.length) {
     const p = rng.pick(planetas.filter((q) => !q.civilizacion) .concat([]));
-    if (p) p.civilizacion = { nivel: 0, nivelNombre: 'Civilización extinta', pueblo: makePeople(rng), descripcion: rng.pick(RUINAS_DESC), rasgos: ['ruinas'], estaciones: 0, extinta: true };
+    if (p) p.civilizacion = { nivel: 0, nivelNombre: 'Casa vacía', pueblo: makePeople(rng), descripcion: rng.pick(RUINAS_DESC), rasgos: ['ruinas'], estaciones: 0, extinta: true };
   }
   ctx.civilizacionMax = maxNivel;
   ctx.civilizacionPrincipal = civHost ? civHost.id : null;
@@ -554,7 +606,7 @@ export function systemSpec(seedIn) {
   const seed = normalizeSeed(seedIn);
   const rng = makeRng(seed, 'sistema');
   const nombre = makeSystemName(rng);
-  const designacion = `MKV-S ${rng.int(1000, 9999)}${rng.pick(['', '', 'A', 'X', 'Ω'])}`;
+  const designacion = `MKV-S ${rng.int(1000, 9999)}${rng.pick([''])}`;
 
   // --- Estrellas y jerarquía ---
   const primClass = pickPrimaryClass(rng);
@@ -612,6 +664,9 @@ export function systemSpec(seedIn) {
     const p2 = pair(leaf(C), leaf(D), rng.logRange(0.06, 0.3), rng.range(0, 0.1));
     root = pair(p1, p2, rng.logRange(200, 700), rng.range(0.1, 0.45));
   }
+
+  // Las estrellas de un sistema nacen juntas: todas llevan la edad de la más joven
+  const edadGa = Math.min(...estrellas.map((s) => s.edadGa)); for (const s of estrellas) s.edadGa = edadGa;
 
   // --- Límites de estabilidad de los planetas por nodo ---
   const ctx = { seed, nombre, planetCount: 0, multiple: estrellas.length > 1 };
@@ -699,15 +754,16 @@ export function systemSpec(seedIn) {
   const arng = makeRng(seed, 'anomalias');
   const anomalias = [];
   if (arng.chance(0.09)) anomalias.push({ id: 'agujero-de-gusano', tipo: 'agujero-de-gusano', nombre: 'Agujero de gusano', destino: makeWord(makeRng(seed, 'gusano'), 2, 3).toLowerCase(), descripcion: 'Una esfera que enseña estrellas que no son de aquí: es el cielo del otro lado. Las sondas que entran vuelven… a veces.', distanciaEscena: r2(rootExtent(root) * arng.range(0.65, 0.9)), fase: r2(arng.range(0, 6.28), 3) });
-  const candidatoDesint = planetas.find((p) => p.zona === 'infierno' && !esGaseoso(p.tipo));
+  const candidatoDesint = planetas.find((p) => p.zona === 'infierno' && !esGaseoso(p.tipo) && !p.multiple);
   if (candidatoDesint && arng.chance(0.4)) {
     candidatoDesint.anomalia = 'desintegrandose';
+    sinRarezas(candidatoDesint);                        // la cola la pone este módulo: que el planeta no traiga otra suya
     anomalias.push({ id: 'desintegracion', tipo: 'planeta-desintegrandose', planeta: candidatoDesint.id, nombre: `${candidatoDesint.nombre} se deshace`, descripcion: 'Tan cerca de su estrella que se evapora: deja una cola de roca vaporizada como un cometa.' });
   }
   if (arng.chance(0.18)) anomalias.push({ id: 'baliza', tipo: 'baliza-antigua', nombre: 'Baliza antigua', descripcion: 'Una baliza que emite un pulso cada 7,3 segundos desde antes de que existieran las cartas de navegación.', distanciaEscena: r2(rootExtent(root) * arng.range(0.5, 1)), fase: r2(arng.range(0, 6.28), 3) });
   if (arng.chance(0.12) && planetas.length > 1) {
     const p = arng.pick(planetas);
-    if (!p.anomalia) { p.anomalia = 'anillo-gigante'; anomalias.push({ id: 'anillo-gigante', tipo: 'anillo-gigante', planeta: p.id, nombre: `Los grandes anillos de ${p.nombre}`, descripcion: 'Un sistema de anillos doscientas veces más grande que el planeta. Seguramente una luna que se acercó demasiado.' }); }
+    if (!p.anomalia && !p.multiple) { p.anomalia = 'anillo-gigante'; anomalias.push({ id: 'anillo-gigante', tipo: 'anillo-gigante', planeta: p.id, nombre: `Los grandes anillos de ${p.nombre}`, descripcion: 'Un sistema de anillos doscientas veces más grande que el planeta. Seguramente una luna que se acercó demasiado.' }); }
   }
 
   // --- Resumen ---
@@ -718,6 +774,9 @@ export function systemSpec(seedIn) {
   for (const s of estrellas) if (!['G', 'K', 'M', 'F'].includes(s.clase)) tags.push(s.claseNombre);
   if (ctx.civilizacionMax) tags.push(CIV_NIVELES[ctx.civilizacionMax]);
   for (const a of anomalias) tags.push(a.nombre);
+  // Lo más raro que hay entre sus planetas, para la portada de la ficha
+  const rarezas = [...new Set(planetas.flatMap((p) => [p.multiple?.nombre, p.tipo === 'ciudad' || p.meta.familia === 'mineral' ? p.tipoNombre : null]).filter(Boolean))].slice(0, Math.max(1, 3 - anomalias.length));
+  tags.push(...rarezas);
 
   const spec = {
     version: 1, seed, nombre, designacion, arquitectura, arquitecturaNombre: ARQUITECTURAS[arquitectura],
@@ -725,7 +784,7 @@ export function systemSpec(seedIn) {
     zonaHabitable: hz, lineaHieloUA: root.lineaHieloUA ?? null,
     civilizacion: { nivelMax: ctx.civilizacionMax, planetaPrincipal: ctx.civilizacionPrincipal },
     totalLunas, entorno: elegirEntorno(seed, estrellas), nebulosa: rng.pick(NEBULA_TINTS), extensionEscena: r2(rootExtent(root)),
-    notaCapitan: rng.pick(NOTAS_CAPITAN), etiquetas: tags,
+    notaCapitan: rng.pick(NOTAS_CAPITAN), etiquetas: tags, rarezas,
   };
   // Referencias internas (no serializables) para el constructor de escena
   Object.defineProperty(spec, '_root', { value: root, enumerable: false });
@@ -737,11 +796,8 @@ export function systemSpec(seedIn) {
 /*  Disposición en escena                                               */
 /* ------------------------------------------------------------------ */
 
-// Extensión visual de un planeta con sus lunas y anillos (para no solapar órbitas)
-export function planetReach(p) {
-  const moons = p.lunasPrincipales > 0 || p.lunasMenores > 0 ? 5.6 + Math.min(p.lunasPrincipales, 6) * 0.4 : 0;
-  return p.radio * Math.max(moons, p.anillos ? 2.8 : 1.5, 1.5) + (p.anomalia === 'anillo-gigante' ? p.radio * 4 : 0);
-}
+// Extensión visual de un planeta con sus lunas, compañeros y anillos (para no solapar órbitas)
+export function planetReach(p) { return p.radio * p.ocupa; }
 
 // UA -> escena para un nodo: compresión sqrt, pero interpolando entre las órbitas
 // reales de sus planetas (que se separan lo justo para que quepan sus lunas).

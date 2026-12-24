@@ -47,6 +47,15 @@ Más miembros de `window.Malkevnia`:
 - Iluminación: `setRender(fn | null)`: si hay `fn`, cada frame llama a `fn(dt, t)` en lugar del render normal (si lanza, se vuelve al normal). `composer`, `bloom`, `materiales` (`wall, floor, ceil, metal, dark, fabric, wood, kallax, glass`), `luces` (`[{ luz, sala, tipo: 'techo' | 'nucleo' | 'pantalla', panel }]`; la luz de la pantalla provisional del cine desaparece al montarse la sala de cine: mira `luz.parent`) y `exterior` (`{ planet, moon, starLayers, nebulas, claraboya }`). Los muebles llevan `userData.sala`.
 - El bucle usa `renderer.setAnimationLoop`, así que WebXR puede tomar el control del frame.
 
+### Lo que busca la iluminación
+`modulos/iluminacion` viste la nave reconociendo las piezas de esta lista. Si cambias una en `index.html`, nada falla, pero esa pieza se queda con su aspecto antiguo. Avisa entonces al hilo de iluminación o ajusta su `nave.js`.
+- **Materiales:** los nombres de `materiales` (`wall, floor, ceil, metal, dark, fabric, wood, kallax, glass`).
+- **Marcos de puerta:** cajas de 1,52 m de fondo (una casilla más 2 cm) y 6 cm de grosor, con material básico, sin textura y opaco. Los postes pasan de 2 m de alto.
+- **Hojas de puerta:** mallas de más de 2 m de alto con `userData.s` igual a 1 o −1. De su posición sale cuánto está abierta la puerta y, con eso, la luz que pasa entre salas.
+- **Pantallas del puente:** planos de 1,7 × 0,45 m con material básico, sin textura y opaco.
+- **Mesa holográfica:** el grupo que contiene el icosaedro de alambre.
+- **Lámparas:** créalas con `roomLight()` o añádelas a `luces` con `{ luz, sala, tipo, panel }`. Una luz que no esté en esa lista alumbra como una bombilla suelta, sin panel ni sombra.
+
 Reglas para módulos: ES module, importar three como `'three'` (misma versión 0.160.0), no crear otro renderer ni otro bucle salvo modos a pantalla completa (como el universo), no capturar teclado global mientras no esté activo, todo el texto en español. Contrato común: `/mnt/project-files/malkevnia-unificada/CONTRATO.md`.
 
 ## Ganchos para capas externas (versión unificada)

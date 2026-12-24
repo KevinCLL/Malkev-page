@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T07:40:15",
+ "construida": "2026-12-24T08:25:29",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -39,7 +39,7 @@
   },
   "iluminacion": {
    "ficheros": 17,
-   "modificado": "2026-12-24T07:26:13"
+   "modificado": "2026-12-24T07:50:17"
   },
   "intro": {
    "ficheros": 6,
@@ -55,7 +55,7 @@
   },
   "logros": {
    "ficheros": 6,
-   "modificado": "2026-12-24T07:31:43"
+   "modificado": "2026-12-24T07:42:19"
   },
   "mapa-nave": {
    "ficheros": 1,
@@ -63,7 +63,7 @@
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-24T04:24:03"
+   "modificado": "2026-12-24T08:25:21"
   },
   "orbitas": {
    "ficheros": 12,
@@ -74,8 +74,8 @@
    "modificado": "2026-12-24T07:23:25"
   },
   "paseo-espacial": {
-   "ficheros": 15,
-   "modificado": "2026-12-24T07:37:55"
+   "ficheros": 16,
+   "modificado": "2026-12-24T08:06:50"
   },
   "planetas-hobby": {
    "ficheros": 1,
@@ -103,11 +103,11 @@
   },
   "sistemas-estelares": {
    "ficheros": 12,
-   "modificado": "2026-12-24T04:34:35"
+   "modificado": "2026-12-24T08:20:19"
   },
   "superficies": {
    "ficheros": 2,
-   "modificado": "2026-12-24T04:33:08"
+   "modificado": "2026-12-24T08:24:13"
   },
   "tripulacion": {
    "ficheros": 7,
@@ -118,6 +118,12 @@
    "modificado": "2026-11-06T20:52:14"
   }
  },
+ "parches": [
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js"
+ ],
  "extensiones": [
   "intro",
   "civilizaciones",
@@ -136,5 +142,7 @@
   "cuerpo-fps",
   "logros"
  ],
- "omitidas": {}
+ "omitidas": {},
+ "canon": "canon: 162 cambios hechos en 44 ficheros, 5 ya estaban, 0 saltados",
+ "precargas": 166
 }

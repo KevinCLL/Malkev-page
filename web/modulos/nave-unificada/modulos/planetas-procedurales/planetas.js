@@ -182,7 +182,10 @@ const CODAS = ['', '', '', '', 'n', 'r', 's', 'l', 'th', 'x', 'm', 'nd', 'rn', '
 const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'IX'];
 
 /** Palabra inventada pronunciable y capitalizada. */
-export function makeWord(rng, minSyl = 2, maxSyl = 3) {
+import * as canon from './nombres.js';
+// El nombre del canon sale del viejo: así cada semilla gasta el mismo azar y da el mismo planeta.
+export const makeWord = (rng, min = 2, max = 3) => canon.makeWord(makeRng(palabraVieja(rng, min, max), 'palabra'), min, max);
+function palabraVieja(rng, minSyl, maxSyl) {
   const n = rng.int(minSyl, maxSyl);
   let w = '';
   for (let i = 0; i < n; i++) {
@@ -194,9 +197,10 @@ export function makeWord(rng, minSyl = 2, maxSyl = 3) {
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
-function makePlanetName(rng) {
-  const base = makeWord(rng, 2, 3);
-  const suf = rng.weighted([['', 40], [' Prime', 9], ['roman', 18], [' Menor', 7], [' Mayor', 7], ['guion', 10], [' de los Vientos', 2], [' Silente', 2], [' Lejano', 2], [' del Alba', 2]]);
+const makePlanetName = (rng) => canon.nombrePlaneta(makeRng(planetaViejo(rng), 'nombre'));
+function planetaViejo(rng) {
+  const base = palabraVieja(rng, 2, 3);
+  const suf = rng.weighted([['', 40], [' Prima', 9], ['roman', 18], [' Menor', 7], [' Mayor', 7], ['guion', 10], [' de los Vientos', 2], [' Silente', 2], [' del Confín', 2], [' del Alba', 2]]);
   if (suf === 'roman') return `${base} ${rng.pick(ROMAN)}`;
   if (suf === 'guion') return `${base}-${makeWord(rng, 1, 1)}`;
   return base + suf;
@@ -287,7 +291,7 @@ const DESCR = {
   gaseoso: [
     'Un gigante de bandas lentas y tormentas del tamaño de continentes.',
     'Sus nubes giran en franjas de color que nunca se repiten del todo.',
-    'Más que un planeta, un cielo sin suelo que se hunde en presión y calor.',
+    'Es todo cielo: baja lo que quieras, que no hay suelo.',
   ],
   jupiter_caliente: [
     'Un gigante que orbita pegado a su estrella; su cara nocturna brilla de puro calor.',
@@ -558,7 +562,7 @@ const CONSEJOS = [
 const RASGO_AURORA = ['Sus auroras {aurora} se ven desde la órbita como cortinas lentas.', 'De noche, los polos se encienden con auroras {aurora}.'];
 const RASGO_RAYOS = ['Las tormentas eléctricas encienden sus nubes en destellos breves.', 'Desde la nave se ven relámpagos recorriendo la cara nocturna.'];
 const RASGO_ANILLOS = ['Sus anillos proyectan una sombra fina sobre la superficie.', 'Un sistema de anillos lo rodea como un disco de vinilo.'];
-const RASGO_MUCHAS_LUNAS = ['Lo acompaña un pequeño cortejo de {n} lunas.', 'Tiene {n} lunas, y cada una cuenta su propia historia.'];
+const RASGO_MUCHAS_LUNAS = ['Lo acompaña un pequeño cortejo de {n} lunas.', 'Tiene {n} lunas, y casi siempre hay alguna despierta.'];
 const RASGO_HURACAN = ['Un huracán del tamaño de un continente gira sobre uno de sus hemisferios.', 'Desde la órbita se ven ciclones enroscándose sobre el océano.'];
 const RASGO_POLVO = ['Una tormenta de polvo cubre ahora mismo una región entera.', 'El polvo levantado por el viento tiñe el cielo durante semanas.'];
 
@@ -1384,7 +1388,7 @@ function moonSpec(rng, planetName, i, giant) {
   const tipo = rng.weighted([['rocoso', 6], ['helado', giant ? 7 : 2.5], ['volcanico', giant ? 1 : 0.5], ['desertico', 1], ['tundra', giant ? 0.5 : 0.3],
     ['oceanico', 0.3], ['azufre', giant ? 2 : 0.3], ['metano', giant ? 1 : 0.1], ['hierro', 0.4], ['sal', 0.3], ['diamante', 0.2], ['amatista', 0.2], ['ciudad', 0.15]]);
   const r = giant ? rng.range(0.04, 0.16) : rng.range(0.08, 0.27);
-  const nombre = rng.chance(0.5) ? makeWord(rng, 2, 2) : `${planetName.split(' ')[0]} ${String.fromCharCode(98 + i)}`;
+  const nombre = canon.nombreLuna(makeRng(rng.chance(0.5) ? palabraVieja(rng, 2, 2) : `${planetName} ${i}`, 'luna'));
   return { nombre, tipo, radio: r, distancia: 0, periodo: 0, inclinacion: rng.range(-0.3, 0.3) + (rng.chance(0.08) ? rng.range(0.5, 1.2) : 0), fase: rng.range(0, Math.PI * 2), seed: Math.floor(rng() * 1e9).toString(36) };
 }
 

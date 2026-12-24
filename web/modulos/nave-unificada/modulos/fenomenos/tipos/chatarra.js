@@ -9,7 +9,7 @@ import { crearPecio, geometriasResto, COLORES_CARGA } from '../pecio.js';
 const TIPOS = ['plancha', 'celosia', 'tubo', 'contenedor', 'bloque', 'esquirla'];
 const TONOS = [0xcfc8b8, 0x9d98a4, 0xb7b0a4, 0x7f6cb4, 0x7d8d9a, 0xb48c52, 0x8c8791];
 const PECIOS = [
-  ['Hespérides', 'Tripulación evacuada. Rumbo a casa.'], ['Hespérides', 'La carga puede esperar. Nosotros no.'],
+  ['Hespérides', 'Nos hemos cambiado de nave. Coged lo que queráis.'], ['Hespérides', 'La carga puede esperar. Nosotros no.'],
   ['Galatea', 'Cierren la escotilla al salir, por favor.'], ['Santa Elena', 'Todos a salvo. Queda café en la cocina.'], ['Nomeolvides', 'Si nos lees, dile al puerto que llegamos.'],
 ];
 
@@ -22,7 +22,7 @@ export default {
     const { grupo, U, nave, util, rnd, glsl, uniformes, sol } = ctx;
     const estado = { fase: 'aviso', intensidad: 0, dentro: false, distancia: null, texto: '' };
     const V = () => new THREE.Vector3(), tmp = V(), tmp2 = V(), tmp3 = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V();
-    const suerte = rnd.elegir(PECIOS), nombre = p.pecio || suerte[0], mensaje = p.pecio ? 'Tripulación evacuada. Rumbo a casa.' : suerte[1];
+    const suerte = rnd.elegir(PECIOS), nombre = p.pecio || suerte[0], mensaje = p.pecio ? 'Nos hemos cambiado de nave. Coged lo que queráis.' : suerte[1];
 
     /* ---- marco: rumbo, corriente del campo y colocación del pecio */
     const h = nave.adelante.clone(); if (nave.rapidez > 5 * U) h.copy(nave.velocidad).normalize();

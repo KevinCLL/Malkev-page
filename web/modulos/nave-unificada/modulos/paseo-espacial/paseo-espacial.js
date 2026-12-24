@@ -64,7 +64,7 @@ class Paseo {
     camera.fov = 70; camera.near = 0.05; camera.far = 6000; camera.updateProjectionMatrix();
 
     // ---------- piezas
-    this.hull = buildHull(this.layout, { calidad: this.calidad, ventanas: opts.ventanas || 'interior' });
+    this.hull = buildHull(this.layout, { calidad: this.calidad, ventanas: opts.ventanas || 'interior', pintura: opts.pintura });
     scene.add(this.hull.object);
     this.room = buildAirlockRoom(this.layout, { paredes: true, luces: true, calidad: this.calidad });
     scene.add(this.room.object);
@@ -220,12 +220,12 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = calidad !== 'baja'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.background = null;
   camera.fov = 50; camera.near = 0.1; camera.far = 6000; camera.updateProjectionMatrix();
-  const hull = buildHull(layout, { calidad, ventanas: 'interior' });
+  const hull = buildHull(layout, { calidad, ventanas: 'interior', pintura: opts.pintura });
   scene.add(hull.object);
   const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion, adaptar: opts.adaptar });
   let puede = false; const compilado = env.compilar().then(() => { puede = !disposed; });
   const c = hull.bounds.getCenter(new THREE.Vector3());
-  const L = hull.dims?.L || layout.ship.width;
+  const L = hull.bounds.getSize(new THREE.Vector3()).x * 0.66;   // con el morro entero en cuadro
   let t = opts.t0 ?? 0, controls = null, disposed = false; const enc = { x: opts.encuadre?.[0] || 0, y: opts.encuadre?.[1] || 0, mx: opts.encuadre?.[0] || 0, my: opts.encuadre?.[1] || 0 };
   function setInteractivo(b) {
     if (b && !controls) {
@@ -246,7 +246,7 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
       dt = Math.min(Math.max(dt, 0), 0.05); t += dt;
       if (controls) controls.update();
       else {
-        const a = 2.2 + t * 0.045, ale = Math.max(1, 1.5 * Math.sqrt(0.9 / camera.aspect)), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
+        const a = (opts.angulo ?? -0.1) + t * 0.045, ale = Math.max(1, 1.5 * Math.sqrt(0.9 / camera.aspect)), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)) * (1 + 0.32 * Math.sin(a) ** 2), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
         camera.position.set(c.x + Math.cos(a) * R, c.y + y, c.z + Math.sin(a) * R);
         camera.lookAt(c.x + Math.cos(t * 0.03) * 6, c.y - 2, c.z);
       }

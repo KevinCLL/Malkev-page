@@ -6,7 +6,7 @@
 //     el viaje por el universo, el vuelo libre (al aterrizar), la cartografía estelar y el atlas de mundos exóticos
 //     (un botón «Bajar a pie» en la ficha de cada planeta), el ordenador (orden `superficie <semilla>`) y el
 //     enlace directo #superficie o #superficie-<semilla>.
-//   - Emite `land` { id, name, type, system, seed } al aterrizar y `landmark` { planet, id, name } al catalogar un hito.
+//   - Emite `land` { id, name, type, system, seed } al aterrizar y `landmark` { planet, id, name } al catalogar un hito o entrar en una cueva.
 //
 // Qué deja en M:  M.superficies = { bajar(planeta, opciones) → Promise (se resuelve de vuelta en la nave), destinos(),
 //                                   puedeBajar(planeta), perfil(planeta), cerrar(), abierta, instancia }
@@ -22,25 +22,28 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Los mundos del viaje por el universo, tal y como se ven desde el espacio (id de universo-3d).
 const UNIVERSO = {
-  thalassa: { nombre: 'Thalassa', tipoNombre: 'Mundo oceánico', gravedad: 0.94, temperatura: 22, duracionDia: 31.2, radioKm: 7100, lunas: [{ nombre: 'Ápside', periodoDias: 18 }], superficie: { arq: 'archipielago', suelo: 'arena de coral', paleta: [0xf0dcc0, 0x2f8f74, 0x1f5a52, 0x6a5a70], liquido: { tipo: 'agua', color: 0x18a8c0, nivel: 0.62 }, flora: ['palmeras', 'coral', 'helechos', 'flores', 'hierba'], rocas: ['rocas', 'arcos', 'cantos'], fauna: ['marinos', 'voladores', 'medusas', 'pastadores'], particulas: ['luciernagas'], cielo: { dia: 0x3f7fe0, horizonte: 0xf0d8f0 }, vida: 0.9, relieve: 0.5, rugosidad: 0.45, emisivo: { color: 0x3fe8ff, intensidad: 0.7 } } },
-  verdalia: { nombre: 'Verdalia', tipoNombre: 'Mundo vivo, planeta jardín', gravedad: 0.94, temperatura: 19, duracionDia: 31.2, radioKm: 6900, atmosfera: 'nitrógeno, oxígeno y neón', superficie: { arq: 'vergel', suelo: 'hierba magenta', paleta: [0xf0d0c8, 0xa8458c, 0x5a2f86, 0xd8b8e8], liquido: { tipo: 'agua', color: 0x48b8c0, nivel: 0.36 }, flora: ['arboles', 'hierba', 'flores', 'helechos', 'zarcillos', 'arbustos'], rocas: ['rocas', 'cantos', 'arcos'], fauna: ['pastadores', 'voladores', 'gigantes', 'flotantes'], particulas: ['polen', 'luciernagas'], cielo: { dia: 0x8a70e8, horizonte: 0xffd0a8 }, vida: 1, relieve: 0.6, rugosidad: 0.4, emisivo: { color: 0xff7ae8, intensidad: 0.8 } } },
-  brasa: { nombre: 'Brasa Menor', tipoNombre: 'Mundo volcánico de lava', gravedad: 0.83, temperatura: 420, duracionDia: 61, radioKm: 5400, atmosfera: 'dióxido de azufre y ceniza', superficie: { arq: 'volcan', suelo: 'basalto', paleta: [0x120c0c, 0x241a1a, 0x3a2c2a, 0x5c4640], liquido: { tipo: 'lava', color: 0xff7a20, nivel: 0.24 }, flora: ['ninguna'], rocas: ['columnas', 'agujas', 'rocas', 'cantos'], fauna: ['reptantes'], particulas: ['brasas', 'ceniza'], clima: ['rayos'], cielo: { dia: 0x8a4a28, horizonte: 0xffa050 }, vida: 0.1, relieve: 0.85, rugosidad: 0.7, emisivo: { color: 0xff6a18, intensidad: 1 } } },
-  gelida: { nombre: 'Gélida', tipoNombre: 'Mundo helado con auroras', gravedad: 0.82, temperatura: -188, duracionDia: 31.2, radioKm: 6200, auroras: true, atmosfera: 'nitrógeno y neón, tenue', lunas: [{ nombre: 'Nívea', periodoDias: 12 }, { nombre: 'Escarcha', periodoDias: 30 }], superficie: { arq: 'hielo', suelo: 'hielo azul', paleta: [0x9fd8f0, 0xc8e8f8, 0xe4f2fc, 0xffffff], liquido: { tipo: 'hielo', color: 0x2a88b0, nivel: 0.3 }, flora: ['ninguna'], rocas: ['agujas', 'cristales', 'bloques'], fauna: ['reptantes', 'flotantes'], particulas: ['nieve'], clima: ['auroras', 'ventisca'], vida: 0.15, relieve: 0.55, rugosidad: 0.4 } },
-  opalia: { nombre: 'Opalia', tipoNombre: 'Mundo geoda cristalino', gravedad: 0.84, temperatura: -71, duracionDia: 31.2, radioKm: 6000, superficie: { arq: 'cristal', suelo: 'obsidiana y ópalo', paleta: [0x1c1430, 0x4a2f78, 0x8a5ac0, 0xd8c8f8], flora: ['cristales', 'liquenes'], rocas: ['cristales', 'agujas', 'arcos', 'rocas'], fauna: ['flotantes', 'medusas'], particulas: ['chispas'], clima: ['auroras'], cielo: { dia: 0x5a48c8, horizonte: 0xc0a8ff }, vida: 0.3, relieve: 0.65, rugosidad: 0.5, emisivo: { color: 0x8a5cff, intensidad: 0.9 } } },
+  thalassa: { nombre: 'Thalassa', tipoNombre: 'Mundo oceánico', gravedad: 0.94, temperatura: 22, duracionDia: 26.83, radioKm: 6400, lunas: [{ nombre: 'Ápside', periodoDias: 10 }], superficie: { arq: 'archipielago', suelo: 'arena de coral', paleta: [0xf0dcc0, 0x2f8f74, 0x1f5a52, 0x6a5a70], liquido: { tipo: 'agua', color: 0x18a8c0, nivel: 0.62 }, flora: ['palmeras', 'coral', 'helechos', 'flores', 'hierba'], rocas: ['rocas', 'arcos', 'cantos'], fauna: ['marinos', 'voladores', 'medusas', 'pastadores'], particulas: ['luciernagas'], cielo: { dia: 0x3f7fe0, horizonte: 0xf0d8f0 }, vida: 0.9, relieve: 0.5, rugosidad: 0.45, emisivo: { color: 0x3fe8ff, intensidad: 0.7 } } },
+  verdalia: { nombre: 'Verdalia', tipoNombre: 'Mundo vivo, luna jardín', gravedad: 0.94, temperatura: 19, duracionDia: 31.2, radioKm: 6100, atmosfera: 'nitrógeno, oxígeno y neón', superficie: { arq: 'vergel', suelo: 'hierba magenta', paleta: [0xf0d0c8, 0xa8458c, 0x5a2f86, 0xd8b8e8], liquido: { tipo: 'agua', color: 0x48b8c0, nivel: 0.36 }, flora: ['arboles', 'hierba', 'flores', 'helechos', 'zarcillos', 'arbustos'], rocas: ['rocas', 'cantos', 'arcos'], fauna: ['pastadores', 'voladores', 'gigantes', 'flotantes'], particulas: ['polen', 'luciernagas'], cielo: { dia: 0x8a70e8, horizonte: 0xffd0a8 }, vida: 1, relieve: 0.6, rugosidad: 0.4, emisivo: { color: 0xff7ae8, intensidad: 0.8 } } },
+  brasa: { nombre: 'Brasa Menor', tipoNombre: 'Mundo volcánico de lava', gravedad: 0.83, temperatura: 420, duracionDia: 61, radioKm: 7600, atmosfera: 'dióxido de azufre y ceniza', superficie: { arq: 'volcan', suelo: 'basalto', paleta: [0x120c0c, 0x241a1a, 0x3a2c2a, 0x5c4640], liquido: { tipo: 'lava', color: 0xff7a20, nivel: 0.24 }, flora: ['ninguna'], rocas: ['columnas', 'agujas', 'rocas', 'cantos'], fauna: ['reptantes'], particulas: ['brasas', 'ceniza'], clima: ['rayos'], cielo: { dia: 0x8a4a28, horizonte: 0xffa050 }, vida: 0.1, relieve: 0.85, rugosidad: 0.7, emisivo: { color: 0xff6a18, intensidad: 1 } } },
+  gelida: { nombre: 'Gélida', tipoNombre: 'Mundo helado con auroras', gravedad: 0.82, temperatura: -188, duracionDia: 19.08, radioKm: 8900, auroras: true, atmosfera: 'nitrógeno y neón, tenue', lunas: [{ nombre: 'Nívea', periodoDias: 1.4 }, { nombre: 'Escarcha', periodoDias: 4.9 }], superficie: { arq: 'hielo', suelo: 'hielo azul', paleta: [0x9fd8f0, 0xc8e8f8, 0xe4f2fc, 0xffffff], liquido: { tipo: 'hielo', color: 0x2a88b0, nivel: 0.3 }, flora: ['ninguna'], rocas: ['agujas', 'cristales', 'bloques'], fauna: ['reptantes', 'flotantes'], particulas: ['nieve'], clima: ['auroras', 'ventisca'], vida: 0.15, relieve: 0.55, rugosidad: 0.4 } },
+  opalia: { nombre: 'Opalia', tipoNombre: 'Mundo geoda cristalino', gravedad: 0.84, temperatura: -71, duracionDia: 44.5, radioKm: 9700, superficie: { arq: 'cristal', suelo: 'obsidiana y ópalo', paleta: [0x1c1430, 0x4a2f78, 0x8a5ac0, 0xd8c8f8], flora: ['cristales', 'liquenes'], rocas: ['cristales', 'agujas', 'arcos', 'rocas'], fauna: ['flotantes', 'medusas'], particulas: ['chispas'], clima: ['auroras'], cielo: { dia: 0x5a48c8, horizonte: 0xc0a8ff }, vida: 0.3, relieve: 0.65, rugosidad: 0.5, emisivo: { color: 0x8a5cff, intensidad: 0.9 } } },
   izaro: { nombre: 'Izaro', tipo: 'gas', tipoNombre: 'Gigante gaseoso anillado', gravedad: 2.1, temperatura: -110, duracionDia: 10.2, radioKm: 65000, anillos: true, colores: [0x5a3a90, 0x8a68c0, 0xc8a8e0, 0xf0e0d0, 0xa880c8, 0xfff0e0], atmosfera: '#c8a8f0' },
 };
 const COLOR_ESTRELLA = { thalassa: 0xfff2e2, verdalia: 0xffd98a, brasa: 0xff8a4a, gelida: 0xdbe8ff, opalia: 0xcfdcff, izaro: 0xfff0dd };
 
 // Mundos que ofrece la lanzadera. `exo`: tipo de mundos-exoticos (si ese módulo no está a bordo, no salen).
 const DESTINOS = [
-  { nombre: 'Vergel', nota: 'bosques, lagos y manadas', tipo: 'vergel', semilla: 'malkevnia' },
-  { nombre: 'Selva de setas', nota: 'brilla de noche', tipo: 'pantanoso', semilla: 'micelio', cambios: { tipoNombre: 'Selva de setas', superficie: { arq: 'hongos' } } },
-  { nombre: 'Mar de dunas', nota: 'arena y mesetas', tipo: 'desertico', semilla: 'duna' },
+  { nombre: 'Vergel', nota: 'bosques, lagos y manadas', tipo: 'vergel', semilla: 'rocio' },
+  { nombre: 'Selva de setas', nota: 'brilla de noche', tipo: 'pantanoso', semilla: 'micelio', hora: 20, cambios: { tipoNombre: 'Selva de setas', superficie: { arq: 'hongos' } } },
+  { nombre: 'Mar de dunas', nota: 'arena violeta bajo los anillos', tipo: 'desertico', semilla: 'oasis' },
   { nombre: 'Archipiélago', nota: 'playas y arrecifes', tipo: 'archipielago', semilla: 'atolon' },
-  { nombre: 'Volcanes', nota: 'ríos de lava', tipo: 'volcanico', semilla: 'brasa' },
-  { nombre: 'Glaciar', nota: 'hielo y auroras', tipo: 'helado', semilla: 'escarcha' },
-  { nombre: 'Tundra', nota: 'nieve y coníferas', tipo: 'tundra', semilla: 'norte' },
-  { nombre: 'Gigante gaseoso', nota: 'su luna mayor', tipo: 'gaseoso', semilla: 'coloso' },
+  { nombre: 'Volcanes', nota: 'ríos de lava', tipo: 'volcanico', semilla: 'tizon' },
+  { nombre: 'Glaciar', nota: 'auroras sobre el hielo', tipo: 'helado', semilla: 'ventisquero', hora: 20 },
+  { nombre: 'Tundra', nota: 'nieve, coníferas y anillos', tipo: 'tundra', semilla: 'pino' },
+  { nombre: 'Gigante gaseoso', nota: 'su luna, con el planeta en el cielo', tipo: 'gaseoso', semilla: 'gigante' },
+  { nombre: 'Mundo de diamante', nota: 'bajo un arco de anillos', tipo: 'diamante', semilla: 'prisma' },
+  { nombre: 'Mundo de oro', nota: 'colinas de oro macizo', tipo: 'oro', semilla: 'tesoro' },
+  { nombre: 'Mar de mercurio', nota: 'islas que flotan sobre metal', tipo: 'mercurio', semilla: 'luna-roja' },
   { nombre: 'Ciudad sin fin', nota: 'planeta entero de rascacielos', exo: 'ecumenopolis', semilla: 'malkevnia' },
   { nombre: 'Tablero', nota: 'ajedrez a escala de planeta', exo: 'tablero', semilla: 'malkevnia' },
   { nombre: 'Mundo de cristal', nota: 'agujas y destellos', exo: 'cristalino', semilla: 'malkevnia' },
@@ -80,8 +83,10 @@ export default async function montar(M) {
     if (p && typeof p === 'object') { if (p.exo) return M.exoticos?.planetSpec ? M.exoticos.planetSpec(p.semilla || 'malkevnia', { tipo: p.exo }) : null; if (p.semilla && p.tipo && !p.nombreSuperficie && !p.meta && !p.colores) { const e = (await generador()).planetSpec(p.semilla, { tipo: p.tipo }); return p.cambios ? { ...e, meta: { ...e.meta, ...p.cambios } } : e; } return p; }
     const id = String(p ?? '').trim(); if (!id) return resolver(DESTINOS[Math.floor(Math.random() * DESTINOS.length)]) || resolver('malkevnia');
     const canon = M.planetas?.porId?.(id) || M.planetas?.deUniverso?.(id); const u = UNIVERSO[canon?.universo || id]; if (u) return { seed: canon?.universo || id, ...u, contexto: { colorEstrella: COLOR_ESTRELLA[canon?.universo || id] } };
-    const [t, s] = id.split('--'); if (M.exoticos?.EXOTIC_TYPES?.[t]) return M.exoticos.planetSpec(s || t, { tipo: t }); return (await generador()).planetSpec(id);
+    const [t, s] = id.split('--'); if (M.exoticos?.EXOTIC_TYPES?.[t]) return M.exoticos.planetSpec(s || t, { tipo: t }); const g = await generador(); if (s && g.PLANET_TYPES?.[t]) return g.planetSpec(s, { tipo: t }); return g.planetSpec(id);
   }
+  /** Enlace de un destino: con su tipo delante, porque la misma semilla da otro mundo si el tipo no se dice. */
+  const idDe = (d) => (d && (d.tipo || d.exo) && d.semilla ? `${d.tipo || d.exo}--${d.semilla}` : null);
   const puedeBajar = (p) => { try { return !!perfilSuperficie(p); } catch { return false; } };
 
   /* ---------- salir de donde estemos (universo, vuelo, cartografía, atlas) sin asomarse al puente ---------- */
@@ -97,21 +102,22 @@ export default async function montar(M) {
   function bajar(destino, op = {}) {
     if (abierta) return abierta;
     abierta = (async () => {
+      if (typeof destino === 'string') destino = DESTINOS.find((d) => idDe(d) === destino.trim()) || destino; // un enlace a un mundo de la lanzadera trae también su hora y sus cambios
       const planeta = await resolver(destino); const perfil = planeta && perfilSuperficie(planeta); if (!perfil) { M.showPanel?.('Lanzadera', 'Aquí no hay dónde posarse', 'Ese destino no tiene superficie en la que aterrizar. Prueba con otro mundo.'); return; }
       const panel = document.getElementById('panel'); if (panel && !panel.hidden) document.getElementById('pClose')?.click();
       const velo = document.createElement('div'); velo.className = 'sp-carga'; velo.style.opacity = 0; velo.setAttribute('role', 'status'); velo.innerHTML = '<b></b><span></span><i></i>'; velo.querySelector('b').textContent = perfil.nombre; velo.querySelector('span').textContent = perfil.tipoNombre; document.body.appendChild(velo); requestAnimationFrame(() => { velo.style.opacity = 1; });
       const quitarVelo = () => { velo.style.opacity = 0; setTimeout(() => velo.remove(), 550); };
       try {
-        const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS, id = op.id || perfil.seed; const base = A && (A.espacio || A.puente);
+        const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS, id = op.id || idDe(destino) || perfil.seed; const base = A && (A.espacio || A.puente);
         if (base && !A['sup-' + id]) A['sup-' + id] = { ...base, name: 'Superficie · ' + perfil.nombre, mood: 'Al aire libre', engine: 0, air: 0.12, airCutoff: 900, music: 0.55, reverb: 0.85, texture: null, events: {} };
         const crear = async ({ canvas, contenedor, salir, calidad }) => {
           salirModo = salir; listo();
           instancia = await explorar(canvas, planeta, {
-            calidad: calidad ?? M.calidad?.() ?? 'alta', contenedor, controles, zTactil: 32, hora: op.hora, estrella: op.estrella,
-            audio: M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos') } : null,
+            calidad: calidad ?? M.calidad?.() ?? 'alta', contenedor, controles, zTactil: 32, hora: op.hora ?? destino?.hora, estrella: op.estrella,
+            audio: M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null,
             onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
             onReturn: () => salir(), onError: (e) => { console.warn('[superficies]', e); salir(); },
-            onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if (t === 'descubrimiento' && d.hito) emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
+            onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
           });
           quitarVelo(); return instancia;
         };
@@ -132,9 +138,10 @@ export default async function montar(M) {
   const boton = (txt, fn, clase = 'sp-bajar') => { const b = document.createElement('button'); b.type = 'button'; b.className = clase; b.textContent = txt; b.dataset.superficies = '1'; b.onclick = (e) => { e.stopPropagation(); fn(); }; return b; };
   function seccionLanzadera() {
     const d = document.createElement('div'); d.className = 'extra sp-lanz'; d.innerHTML = '<h3>Explorar a pie</h3><p>Aterriza con La Malkevnia y baja a caminar. Cada mundo tiene su gravedad, su cielo y su fauna.</p><div class="sp-rej"></div><form><input type="text" aria-label="Semilla del planeta" placeholder="Escribe una semilla y descubre qué hay" maxlength="60"></form>';
-    const r = d.querySelector('.sp-rej'); const poner = (n, nota, dest, op) => { const b = boton(n, () => bajar(dest, op), ''); const s = document.createElement('small'); s.textContent = nota; b.appendChild(s); r.appendChild(b); };
+    const r = d.querySelector('.sp-rej'); const poner = (n, nota, dest, op) => { const b = boton(n, () => bajar(dest, op), ''); const s = document.createElement('small'); s.textContent = nota; b.appendChild(s); r.appendChild(b); return b; };
     const proa = M.modules?.planetaProa?.meta; if (proa && puedeBajar(proa)) poner(proa.nombre || 'Planeta de proa', 'el planeta que se ve por el ventanal', { meta: proa, visual: M.modules.planetaProa.visual }, { sistema: 'proa' });
-    for (const x of DESTINOS) if (!x.exo || M.exoticos?.EXOTIC_TYPES?.[x.exo]) poner(x.nombre, x.nota, x);
+    const porTipo = []; for (const x of DESTINOS) if (!x.exo || M.exoticos?.EXOTIC_TYPES?.[x.exo]) { const b = poner(x.nombre, x.nota, x); if (x.tipo) porTipo.push([x.tipo, b]); }
+    generador().then((g) => { for (const [t, b] of porTipo) if (g.PLANET_TYPES && !g.PLANET_TYPES[t]) b.remove(); }).catch(() => {}); // con un generador antiguo, los tipos que no conoce no salen
     const f = d.querySelector('form'), i = d.querySelector('input'); f.appendChild(boton('Bajar', () => { if (i.value.trim()) bajar(i.value.trim()); })); f.onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) bajar(i.value.trim()); }; i.addEventListener('keydown', (e) => e.stopPropagation()); return d;
   }
   const colgar = (re, hacer) => { const it = (M.interact || []).find((q) => re.test(typeof q.label === 'string' ? q.label : '')); if (!it) return false; const run = it.run; it.run = (...a) => { const r = run(...a); try { hacer(); } catch (e) { console.warn('[superficies]', e); } return r; }; offs.push(() => { it.run = run; }); return true; };

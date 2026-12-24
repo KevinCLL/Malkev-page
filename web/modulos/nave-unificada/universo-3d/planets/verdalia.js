@@ -635,7 +635,7 @@ export default function create(THREE, { sunDir, renderer }) {
   points.renderOrder = 3;
   spin.add(points);
 
-  // ---------------- luna Lirien
+  // ---------------- lunilla Brizna
   const moonPivot = new THREE.Group();
   moonPivot.rotation.set(0.16, 0, -0.08);
   root.add(moonPivot);
@@ -711,14 +711,14 @@ export default function create(THREE, { sunDir, renderer }) {
     viewDistance: 300,
     info: {
       nombre: 'Verdalia',
-      tipo: 'Mundo vivo · planeta jardín',
+      tipo: 'Mundo vivo · luna jardín de Verdanza',
       descripcion: 'Selvas magenta y bosques violeta se derraman hacia mares rosados y turquesa bajo la luz dorada de una estrella doble. Al caer la noche, continentes enteros respiran en luz: los bosques bioluminiscentes laten despacio, como si el planeta soñara. Sobre su ecuador, un anillo orbital sostenido por seis ascensores espaciales brilla con las ventanas de quienes eligieron vivir mirándolo.',
       datos: [
         ['Gravedad', '0,94 g'],
         ['Día', '31 h 12 min'],
         ['Atmósfera', 'N₂, O₂ y neón iridiscente'],
         ['Temperatura media', '19 °C'],
-        ['Luna', 'Lirien, con atmósfera tenue'],
+        ['Lunilla', 'Brizna, con atmósfera tenue'],
         ['Anillo orbital', 'Corona de Vidrio · 6 ascensores'],
       ],
       estrella: { nombre: 'Áurea Gémina', color: 0xffd98a },

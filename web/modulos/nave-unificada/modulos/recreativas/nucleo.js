@@ -872,7 +872,7 @@ export function crearMaquina(def, canvas, opts = {}) {
     g.fillStyle = PALETA.noche; g.fillRect(0, 0, ancho, alto);
     for (let i = 0; i < 40; i++) { g.fillStyle = rgba(PALETA.violeta, azar() * 0.15); g.fillRect(0, azar() * alto, ancho, 1 + azar() * 2); }
     pantalla.texto('MÁQUINA AVERIADA', ancho / 2, alto * 0.38, { tam: 26, color: PALETA.rojo, alinear: 'center', brillo: 0.8 });
-    pantalla.texto('El técnico de a bordo ya va de camino', ancho / 2, alto * 0.38 + 32, { tam: 14, color: PALETA.lila, alinear: 'center', max: ancho - 16 });
+    pantalla.texto('Tuerca ya va de camino', ancho / 2, alto * 0.38 + 32, { tam: 14, color: PALETA.lila, alinear: 'center', max: ancho - 16 });
   }
 
   function dibujar() {

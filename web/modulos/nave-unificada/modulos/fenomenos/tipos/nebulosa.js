@@ -11,7 +11,7 @@ const PALETAS = {
   rubi: { a: [0.85, 0.08, 0.14], b: [1.0, 0.42, 0.18], c: [0.45, 0.12, 0.85], polvo: [0.07, 0.015, 0.02], estrella: [1.0, 0.86, 0.75], hex: 0xff6a5c, motas: [0xffd0b8, 0xff9aa8] },
   oro: { a: [0.95, 0.42, 0.08], b: [1.0, 0.78, 0.28], c: [0.12, 0.42, 0.85], polvo: [0.06, 0.03, 0.01], estrella: [1.0, 0.95, 0.85], hex: 0xffb85c, motas: [0xffe6b8, 0xffc48a] },
 };
-const NOMBRES = ['Velo de Aurora', 'Jardín de Nyx', 'Manto de Izaro', 'Aliento del Dragón', 'Cortina de Selene', 'Bruma de Calíope', 'Umbral de Hespérides', 'Corazón de Thalassa', 'Humo de Prometeo', 'Seda de Penélope'];
+const NOMBRES = ['Velo de Aurora', 'Jardín de Nyx', 'Manto de Ariadna', 'Aliento del Dragón', 'Cortina de Selene', 'Bruma de Erato', 'Umbral de Hespérides', 'Corazón de Ámbar', 'Humo de Prometeo', 'Seda de Penélope'];
 const NE = 4;
 
 const MEDIO = /* glsl */`

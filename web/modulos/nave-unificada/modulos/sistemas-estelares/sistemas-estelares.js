@@ -122,24 +122,46 @@ const CITY_VERT = /* glsl */`
 varying vec3 vN; varying vec3 vP;
 void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const CITY_FRAG = /* glsl */`
+#ifdef TERRENO
+precision highp samplerCube;
+uniform samplerCube uRelieve; uniform vec4 uNiveles; uniform float uListo;
+#endif
 uniform vec3 uLightDir; uniform vec3 uColor; uniform vec3 uColor2; uniform float uSeed; uniform float uDensity; uniform float uTime;
 varying vec3 vN; varying vec3 vP;
 ${HASH_GLSL}
+vec3 azar(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+// Núcleos de luz repartidos al azar, unos pocos grandes y muchos pequeños (x), y los caminos que los separan (y)
+vec2 nucleos(vec3 p, float n){
+  vec3 q = p * n, b = floor(q - 0.5); float luz = 0.0, d1 = 9.0, d2 = 9.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 c = b + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2)), h = azar(c + floor(uSeed * 7.0));
+    float d = length(q - c - 0.5 - (h - 0.5) * 0.75), t = h.x * h.x * h.y;
+    luz += exp(-d * d / (0.012 + 0.16 * t)) * (0.35 + 1.9 * t) * step(1.0 - uDensity * 1.15, h.z);
+    if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d);
+  }
+  return vec2(luz, smoothstep(0.045, 0.0, d2 - d1));
+}
 void main(){
-  float night = smoothstep(0.12, -0.28, dot(normalize(vN), normalize(uLightDir)));
+  float night = smoothstep(0.12, -0.24, dot(normalize(vN), normalize(uLightDir)));
   if (night < 0.01) discard;
   vec3 p = normalize(vP);
-  float land = smoothstep(0.48, 0.62, fbm3(p * 2.2 + uSeed));
-  float cluster = smoothstep(0.45, 0.8, fbm3(p * 6.0 + uSeed * 1.7));
-  vec3 c = floor(p * 90.0);
-  float h = hash13(c + uSeed);
-  vec3 f = fract(p * 90.0) - 0.5;
-  float dotm = step(1.0 - uDensity * (0.25 + cluster * 0.6), h) * smoothstep(0.42, 0.05, length(f));
-  float roads = smoothstep(0.985, 1.0, sin(p.x * 140.0 + uSeed) * sin(p.z * 140.0)) * cluster * 0.4;
-  float k = (dotm + roads) * land * night * (0.85 + 0.15 * sin(uTime * 2.0 + h * 30.0));
-  vec3 col = mix(uColor, uColor2, step(0.82, hash13(c * 1.3 + 7.0)));
-  if (k < 0.01) discard;
-  gl_FragColor = vec4(col * k * 2.2, k);
+#ifdef TERRENO
+  // El relieve ya horneado del planeta (alfa = altura, uNiveles = alturas baja, media y alta, y nivel del mar o -9):
+  // nadie construye en el agua ni en las cumbres. En un mundo de islas la altura media queda bajo el agua: se cuenta desde el mar
+  float base = max(uNiveles.w, uNiveles.y), rango = max(uNiveles.z - base, (uNiveles.z - uNiveles.x) * 0.35 + 0.01);
+  float alto = textureLod(uRelieve, p, 1.0).a, costa = 0.0;
+  float land = uListo * (1.0 - smoothstep(0.75, 1.15, (alto - base) / rango));
+  if (uNiveles.w > -8.0) { float h = (alto - uNiveles.w) / rango; land *= smoothstep(-0.01, 0.03, h); costa = exp(-h * h * 9.0); }
+#else
+  float land = smoothstep(0.48, 0.62, fbm3(p * 2.2 + uSeed)), costa = 0.0;
+#endif
+  if (land < 0.01) discard;
+  float poblado = smoothstep(0.62 - uDensity * 0.5, 0.80 - uDensity * 0.4, fbm3(p * 2.6 + uSeed)) + costa * 0.8;
+  vec2 a = nucleos(p, 15.0), b = nucleos(p, 41.0);
+  float grano = 0.55 + 0.9 * hash13(floor(p * 240.0) + uSeed);
+  float k = (a.x * 1.15 + b.x * 0.8 + (a.y * 0.10 + b.y * 0.05) * uDensity) * grano * poblado * land * night * (0.93 + 0.07 * sin(uTime * 1.7 + a.x * 40.0));
+  if (k < 0.004) discard;
+  gl_FragColor = vec4(mix(uColor, mix(uColor2, vec3(1.0), 0.4), smoothstep(0.55, 1.5, a.x)) * k * 2.4, k);
 }`;
 
 /* ---- Anillo orbital / megaestructuras emisivas ---- */
@@ -195,6 +217,7 @@ void main(){ vP = position; vec4 wp = modelMatrix * vec4(position, 1.0); vN = no
 /* ------------------------------------------------------------------ */
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const num = (x) => x.toLocaleString('es-ES', { maximumFractionDigits: 3 });
 const UP = v3(0, 1, 0);
 const _k = { x: 0, y: 0, z: 0 };
 
@@ -358,7 +381,7 @@ function luminosityWeight(L) { return Math.max(0.02, Math.log10(1 + L * 10)); }
 
 /**
  * @param {string|object} seedOrSpec  semilla o spec ya generado con generateSystem()
- * @param {{detail?:'alta'|'media'|'baja', timeScale?:number, lights?:boolean, planetDetail?:string, cielo?:{value:THREE.Texture}}} [opts]
+ * @param {{detail?:'alta'|'media'|'baja', timeScale?:number, lights?:boolean, planetDetail?:string, planetResolucion?:number, cielo?:{value:THREE.Texture}}} [opts]
  *   cielo: uniform con el cubo del fondo (createBackdrop().textura); los agujeros negros lo doblan también fuera de pantalla
  */
 export function buildSystem(seedOrSpec, opts = {}) {
@@ -366,7 +389,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   const root = spec._root;
   const nodes = spec._nodes;
   const detail = opts.detail ?? 'media';
-  const planetDetail = opts.planetDetail ?? (spec.planetas.length > 14 ? 'baja' : detail);
+  const planetDetail = opts.planetDetail ?? (spec.planetas.length > 14 && detail === 'alta' ? 'media' : detail);
   const rng = makeRng(spec.seed, 'escena');
   const cielo = opts.cielo || { value: null };
   const tiempoReal = { value: 0 };
@@ -601,7 +624,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   const planets = [];
   for (const p of spec.planetas) {
     const host = nodeById.get(p.orbita.alrededorDe);
-    const popts = { radius: p.radio, detail: planetDetail, ...(p.planetOpts || {}) };
+    const popts = { radius: p.radio, detail: planetDetail, ...(opts.planetResolucion ? { resolucion: opts.planetResolucion } : {}), ...(p.planetOpts || {}) };
     const h = PL.generatePlanet(p.planetSeed, popts);
     h.group.name = `planeta:${p.id}`;
     group.add(h.group);
@@ -624,7 +647,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
       const im = new THREE.InstancedMesh(geo, mat, n);
       const mrng = makeRng(p.planetSeed, 'lunas-menores');
       const data = [];
-      const inner = 2.2, outer = Math.max(3.2, (p.alcanceEscena / p.radio) * 0.95);
+      const inner = Math.max(2.2, p.hueco + 0.3), outer = Math.max(inner + 1, (p.alcanceEscena / p.radio) * 0.95);
       for (let i = 0; i < n; i++) {
         const d = inner + Math.pow(mrng(), 0.8) * (outer - inner);
         data.push({ d, ph: mrng() * 6.283, w: (2 * Math.PI) / (6 * Math.pow(d / 2, 1.5)) * (mrng() < 0.12 ? -1 : 1), inc: (mrng() - 0.5) * (mrng() < 0.2 ? 1.2 : 0.25), s: 0.025 + Math.pow(mrng(), 3) * 0.07 });
@@ -651,7 +674,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
 
     // Anillos gigantes (anomalía)
     if (p.anomalia === 'anillo-gigante') {
-      const rg = new THREE.Mesh(track(new THREE.RingGeometry(3, 3 + p.alcanceEscena / p.radio * 0.8, 256, 1)), track(new THREE.ShaderMaterial({
+      const rIn = Math.max(3, p.hueco + 0.4), rOut = rIn + p.alcanceEscena / p.radio * 0.8;
+      const rg = new THREE.Mesh(track(new THREE.RingGeometry(rIn, rOut, 256, 1)), track(new THREE.ShaderMaterial({
         vertexShader: ZONE_VERT, fragmentShader: /* glsl */`
           uniform float uIn; uniform float uOut; varying vec2 vXY;
           float h(float x){ return fract(sin(x * 127.1) * 43758.5); }
@@ -660,7 +684,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
             float a = smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.85, t) * b * 0.42;
             vec3 c = mix(vec3(0.85, 0.75, 1.0), vec3(1.0, 0.8, 0.6), t);
             gl_FragColor = vec4(c * a, a); }`,
-        uniforms: { uIn: { value: 3 }, uOut: { value: 3 + p.alcanceEscena / p.radio * 0.8 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: { uIn: { value: rIn }, uOut: { value: rOut } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       })));
       rg.rotation.x = -Math.PI / 2 + 0.35;
       extras.add(rg);
@@ -689,7 +713,10 @@ export function buildSystem(seedOrSpec, opts = {}) {
       if (externa) entry.civExterna = externa; else buildCivilization(entry, civ);
     }
 
-    const b = { id: p.id, tipo: 'planeta', nombre: p.nombre, subtitulo: `${p.designacion} · ${p.tipoNombre}`, radio: p.radio, position: v3(), datos: p, object3D: h.group, alcance: p.alcanceEscena };
+    // De cerca se ve el planeta grande; si tiene compañeros, caben todos y la cámara no se mete entre ellos
+    const junto = p.multiple?.alcance ?? 1;
+    const b = { id: p.id, tipo: 'planeta', nombre: p.nombre, subtitulo: `${p.designacion} · ${p.tipoNombre}`, radio: p.radio, position: v3(), datos: p, object3D: h.group, alcance: p.alcanceEscena,
+      asa: h, encuadre: p.radio * Math.max(p.anomalia === 'anillo-gigante' ? 11 : p.anomalia ? 9 : 6.2, junto * 2.6) + (p.anomalia ? 2 : 0.4), cerca: p.radio * junto };
     bodies.push(b);
     entry.body = b;
   }
@@ -703,9 +730,12 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const warm = new THREE.Color(crng.pick([0xffc46b, 0xffb35a, 0xfff0b0, 0xd8a0ff, 0x8fe0ff]));
     // Luces de ciudades: hija de la superficie para girar con ella
     if (civ.rasgos.includes('luces') || civ.rasgos.includes('ruinas')) {
+      const pu = h.uniforms, terreno = !!(pu?.uRelieve && pu.uNiveles && pu.uListo);
       const m = new THREE.Mesh(track(new THREE.SphereGeometry(1.006, 96, 48)), track(new THREE.ShaderMaterial({
         vertexShader: CITY_VERT, fragmentShader: CITY_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        defines: terreno ? { TERRENO: 1 } : {},
         uniforms: {
+          ...(terreno ? { uRelieve: pu.uRelieve, uNiveles: pu.uNiveles, uListo: pu.uListo } : {}),
           uLightDir: { value: h.lightDirection }, uColor: { value: warm }, uColor2: { value: new THREE.Color(0x9fe8ff) }, uSeed: { value: crng() * 50 },
           uDensity: { value: civ.extinta ? 0.08 : 0.25 + civ.nivel * 0.1 }, uTime: { value: 0 },
         },
@@ -717,7 +747,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     // Estaciones orbitales
     for (let i = 0; i < civ.estaciones; i++) {
       const st = new THREE.Group();
-      const ringR = 0.16 + crng() * 0.08;
+      const ringR = 0.05 + crng() * 0.03;
       const mat = track(new THREE.MeshStandardMaterial({ color: 0xcfc8e8, metalness: 0.7, roughness: 0.35, emissive: warm, emissiveIntensity: 0.12 }));
       const torus = new THREE.Mesh(track(new THREE.TorusGeometry(ringR, ringR * 0.18, 8, 32)), mat);
       const hub = new THREE.Mesh(track(new THREE.CylinderGeometry(ringR * 0.18, ringR * 0.18, ringR * 1.4, 10)), mat);
@@ -725,12 +755,12 @@ export function buildSystem(seedOrSpec, opts = {}) {
       const spoke = new THREE.Mesh(track(new THREE.BoxGeometry(ringR * 2, ringR * 0.06, ringR * 0.06)), mat);
       const spoke2 = spoke.clone(); spoke2.rotation.z = Math.PI / 2;
       st.add(torus, hub, spoke, spoke2);
-      const blink = glowPoints([0, 0, 0], [warm.r * 2, warm.g * 2, warm.b * 2], [ringR * 0.9 * p.radio], { blink: 1 });
+      const blink = glowPoints([0, 0, 0], [warm.r * 2, warm.g * 2, warm.b * 2], [ringR * 1.6 * p.radio], { blink: 1 });
       track(blink.geometry); track(blink.material); pxMaterials.push(blink.material); realTimeUniforms.push(blink.material.uniforms.uTime);
       st.add(blink);
       const orbit = new THREE.Group();
       orbit.rotation.set((crng() - 0.5) * 1.2, crng() * 6.28, (crng() - 0.5) * 0.8);
-      const d = 1.9 + crng() * 1.3;
+      const d = Math.max(1.9, p.hueco + 0.35) + crng() * 1.3;
       st.position.set(d, 0, 0);
       orbit.add(st);
       civGroup.add(orbit);
@@ -755,7 +785,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     if (civ.rasgos.includes('ruinas')) {
       const mat = track(new THREE.MeshStandardMaterial({ color: 0x4a4458, metalness: 0.6, roughness: 0.7, emissive: 0x2a1840, emissiveIntensity: 0.3 }));
       for (let i = 0; i < 7; i++) {
-        const arc = new THREE.Mesh(track(new THREE.TorusGeometry(1.7 + crng() * 0.5, 0.025, 5, 24, 0.3 + crng() * 0.7)), mat);
+        const arc = new THREE.Mesh(track(new THREE.TorusGeometry(Math.max(1.7, p.hueco + 0.3) + crng() * 0.5, 0.012, 5, 32, 0.3 + crng() * 0.7)), mat);
         arc.rotation.set(Math.PI / 2 + (crng() - 0.5) * 0.3, crng() * 6.28, (crng() - 0.5) * 0.3);
         civGroup.add(arc);
         entry.spinners.push({ obj: arc, w: (crng() - 0.5) * 0.05 });
@@ -953,7 +983,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const rocas = isDisk ? null : track(crearRocas({ datos: { aR, aPh, aW, aY, aS, aT }, tipo: c.tipo, semilla: spec.seed + c.id, max: detail === 'baja' ? 120 : detail === 'media' ? 300 : 420, detalle: detail === 'baja' ? 2 : 3, alcance: 24 }));
     if (rocas) g.add(rocas.group);
     belts.push({ c, g, node, rocas, uT: mat.uniforms.uTime, fases: { attr: geo.attributes.aPhase, aPh, aW, base: 0 } });
-    bodies.push({ id: c.id, tipo: 'cinturon', nombre: c.tipoNombre, subtitulo: `${c.interiorUA}–${c.exteriorUA} UA`, radio: 0, radioVista: rocas ? rocas.radioMayor : 0, position: v3(), datos: c,
+    bodies.push({ id: c.id, tipo: 'cinturon', nombre: c.tipoNombre, subtitulo: `${num(c.interiorUA)}–${num(c.exteriorUA)} UA`, radio: 0, radioVista: rocas ? rocas.radioMayor : 0, position: v3(), datos: c,
       encuadre: rocas ? rocas.radioMayor * 4.2 + 2.2 : undefined, rasante: !!rocas,
       ancla: (out) => (rocas ? rocas.posMayor(state.t, out).add(node._pos) : out.copy(node._pos).add(v3((lo + hi) / 2, 0, 0))) });
   }
@@ -1027,7 +1057,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const orbitLine = lineaOrbita(c.orbita, 0x7ab8ff, 0.20, atenua, 1, 360);
     trackObj(orbitLine); layers.orbitas.add(orbitLine); orbitas.push(orbitLine);
     group.add(com.group);
-    const b = { id: c.id, tipo: 'cometa', nombre: c.nombre, subtitulo: `Cometa · e = ${c.orbita.e}`, radio: 0.5, position: v3(), datos: c, object3D: com.cabeza, encuadre: 15 };
+    const b = { id: c.id, tipo: 'cometa', nombre: c.nombre, subtitulo: `Cometa · e = ${num(c.orbita.e)}`, radio: 0.5, position: v3(), datos: c, object3D: com.cabeza, encuadre: 15 };
     bodies.push(b);
     // Corriente de meteoroides: polvo que el cometa ha ido soltando a lo largo de su órbita
     const NS = detail === 'baja' ? 350 : 800;
@@ -1079,7 +1109,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
 
   /* ---------------- Encuadres: desde dónde luce más cada cuerpo ---------------- */
   // b.vista(out, actual) escribe la dirección (unitaria) desde el cuerpo hacia la cámara. `actual`: la dirección que
-  // lleva ahora la cámara, para no dar la vuelta entera si el otro lado vale igual.
+  // lleva ahora la cámara, para no dar la vuelta entera si el otro lado vale igual. En los planetas se puede pedir además
+  // `abre` (ángulo entre la luz y la cámara; cerca de π queda a contraluz, con su estrella detrás) y `sube` (altura).
   const _lv = v3(), _ld = v3();
   function vistaConLuz(b, nodo, out, actual, abre, sube) {
     lightCenter(nodo, _lv).sub(b.position); if (_lv.lengthSq() < 1e-6) _lv.set(1, 0, 0); _lv.y = 0; _lv.normalize();
@@ -1087,7 +1118,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     return out.copy(_lv).multiplyScalar(Math.cos(abre)).addScaledVector(_ld, Math.sin(abre)).addScaledVector(UP, sube).normalize();
   }
   for (const b of bodies) {
-    if (b.tipo === 'planeta') { const n = planets.find((e) => e.body === b).host; b.vista = (o, a) => vistaConLuz(b, n, o, a, 1.0, 0.24); }
+    if (b.tipo === 'planeta') { const n = planets.find((e) => e.body === b).host; b.vista = (o, a, abre = 1.0, sube = 0.24) => vistaConLuz(b, n, o, a, abre, sube); }
     else if (b.tipo === 'cometa') { const n = comets.find((c) => c.body === b).node; b.vista = (o, a) => vistaConLuz(b, n, o, a, 1.38, 0.34); }
     else if (b.tipo === 'cinturon' && b.rasante) { const n = belts.find((x) => x.c === b.datos).node; b.vista = (o, a) => vistaConLuz(b, n, o, a, 1.05, 0.10); }
     else if (b.tipo === 'estrella') {
@@ -1104,12 +1135,12 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const dy = pl((p) => p.civilizacion && !p.civilizacion.extinta && p.civilizacion.nivel >= 4); if (dy) return dysons[0] ? { id: dysons[0].star.id, dist: dysons[0].R * 3.1 } : { id: dy.p.id };
     const neb = est((s, h) => h.nebulaRadius > 0); if (neb) return { id: neb.star.id, dist: neb.handle.nebulaRadius * 2.15 };
     const comp = est((s) => ['pulsar', 'magnetar', 'estrella-quark', 'neutrones'].includes(s.clase)); if (comp) return { id: comp.star.id };
-    const cerca = (e) => ({ id: e.p.id, dist: e.p.radio * (e.p.anomalia === 'anillo-gigante' ? 11 : 6) + 1.5 });
     const sup = est((s) => /^supergigante/.test(s.clase)); if (sup) return { id: sup.star.id };
     const roto = pl((p) => p.anomalia === 'desintegrandose'); if (roto) return { id: roto.p.id };
     const gig = est((s) => /gigante|wolf|violeta/.test(s.clase)); if (gig) return { id: gig.star.id };
-    const e = pl((p) => p.anomalia) || pl((p) => p.civilizacion && !p.civilizacion.extinta && p.civilizacion.nivel >= 2) || pl(() => true);
-    return e ? cerca(e) : { id: stars[0].star.id };
+    const e = pl((p) => p.anomalia) || pl((p) => p.multiple) || pl((p) => p.tipo === 'ciudad' || p.meta?.familia === 'mineral') || pl((p) => p.civilizacion && !p.civilizacion.extinta && p.civilizacion.nivel >= 2) || pl(() => true);
+    // Un mundo ciudad se ve mejor de noche, con su sol asomando por detrás
+    return { id: e ? e.p.id : stars[0].star.id, contraluz: e?.p.tipo === 'ciudad' && !e.p.multiple && (e.p.orbita.periodoVisualDias ?? e.p.orbita.periodoDias) > 24 ? 0.6 : 0 };
   }
 
   /* ---------------- Visibilidad de capas ---------------- */

@@ -594,7 +594,7 @@ export default function create(THREE, { sunDir }) {
       datos: [
         ['Gravedad', '0,82 g'],
         ['Temperatura media', '−188 °C'],
-        ['Día', '31 h 12 min'],
+        ['Día', '19 h 05 min'],
         ['Atmósfera', 'Nitrógeno y neón, tenue'],
         ['Espesor del hielo', '≈ 140 km'],
         ['Lunas', 'Nívea y Escarcha'],

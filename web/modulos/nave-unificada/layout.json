@@ -99,7 +99,7 @@
    "spawn": {
     "x": 27.0,
     "z": 16.0,
-    "yaw": 3.14159
+    "yaw": 2.15
    }
   },
   {
@@ -327,7 +327,7 @@
    "facing": "+z",
    "width": 2.0,
    "height": 2.3,
-   "note": "compuerta exterior de la esclusa (casco sur)"
+   "note": "compuerta exterior de la esclusa (casco de estribor)"
   }
  ]
 }

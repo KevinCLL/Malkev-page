@@ -450,14 +450,14 @@ export default function create(THREE, { sunDir }) {
     info: {
       nombre: 'Thalassa',
       tipo: 'Mundo oceánico',
-      descripcion: 'Un océano sin orillas cubre casi todo el planeta, salpicado de archipiélagos volcánicos y anillos de arrecifes turquesa. '
+      descripcion: 'Un océano sin orillas cubre casi todo el planeta, con tres islas grandes, un reguero de islotes volcánicos y anillos de arrecifes turquesa. '
         + 'Cuando cae la noche, el plancton bioluminiscente enciende el mar en ríos de cian y magenta bajo ciclones lentos. '
         + 'Su pequeña luna lila, Ápside, vela las mareas desde un cielo violeta.',
       datos: [
         ['Gravedad', '0,94 g'],
         ['Superficie oceánica', '96 %'],
         ['Profundidad media', '11 km'],
-        ['Día', '31 h 12 min'],
+        ['Día', '26 h 50 min'],
         ['Temperatura media', '22 °C'],
         ['Lunas', '1 (Ápside)'],
       ],

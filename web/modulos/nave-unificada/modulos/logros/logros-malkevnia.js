@@ -16,12 +16,12 @@ export const SALAS = ['puente', 'bitacora', 'juegos', 'recreativa', 'proyeccion'
  *  sistema: Verdalia es luna de Verdanza). `tono` es el color del orbe en el diario. */
 export const MUNDOS = [
   { id: 'thalassa', nombre: 'Thalassa', universo: 'thalassa', tono: 205 },
-  { id: 'verdanza', nombre: 'Verdanza', universo: 'verdalia', parada: 'Verdalia', tono: 128 },
-  { id: 'carmesi', nombre: 'Carmesí', universo: 'brasa', parada: 'Brasa Menor', tono: 14 },
+  { id: 'verdanza', nombre: 'Verdanza', universo: 'verdalia', parada: 'Verdalia', tono: 158, tonoParada: 312 },
+  { id: 'carmesi', nombre: 'Carmesí', universo: 'brasa', parada: 'Brasa Menor', tono: 334, anillos: true, tonoParada: 14 },
   { id: 'gelida', nombre: 'Gélida', universo: 'gelida', tono: 195 },
-  { id: 'nix-aurea', nombre: 'Nix Áurea', universo: 'opalia', parada: 'Opalia', tono: 300 },
-  { id: 'izaro', nombre: 'Izaro', universo: 'izaro', tono: 36, anillos: true },
-  { id: 'lumen', nombre: 'Lumen', universo: 'abismo', parada: 'El Abismo', tono: 265 },
+  { id: 'nix-aurea', nombre: 'Nix Áurea', universo: 'opalia', parada: 'Opalia', tono: 37, anillos: true, tonoParada: 279 },
+  { id: 'izaro', nombre: 'Izaro', universo: 'izaro', tono: 255, anillos: true },
+  { id: 'lumen', nombre: 'Lumen', universo: 'abismo', parada: 'El Abismo', tono: 280, tonoParada: 265 },
 ];
 /** Órdenes que salen en la ayuda de MALK-OS, y las que no. */
 export const ORDENES = ['ayuda', 'salas', 'ir', 'donde', 'buscar', 'juegos', 'sugerir', 'bitacora', 'leer', 'abrir', 'estado', 'rumbo', 'fecha', 'tripulacion', 'tirar', 'tema', 'historial', 'limpiar', 'reiniciar', 'eco', 'acerca'];
@@ -129,7 +129,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   });
 
   /* Bitácora */
-  L('bitacora', 5, 'mal-pie', 'libro', 'Empecemos con mal pie', 'Lee una anotación de la bitácora.', 'Así se titula la primera anotación, de 2010. Buen sitio para empezar.', { evento: 'post' });
+  L('bitacora', 5, 'mal-pie', 'libro', 'Con buen pie', 'Lee una anotación de la bitácora.', 'Una leída. Quedan noventa y nueve, y ninguna caduca.', { evento: 'post' });
   L('bitacora', 15, 'buena-lectura', 'pluma', 'Buena lectura', 'Lee cinco anotaciones distintas.', 'Cinco. Ada ha apuntado cuáles, por si quieres seguir.', { evento: 'post', contar: 'distintos', objetivo: 5 });
   L('bitacora', 40, 'a-pasar-a-limpio', 'libro', 'A pasar a limpio', 'Lee 25 anotaciones distintas.', 'Veinticinco. Ada va por 2011 y agradece la compañía.', { evento: 'post', contar: 'distintos', objetivo: 25 }, { recompensa: 'hud:ambar' });
   L('bitacora', 10, 'desde-el-principio', 'calendario', 'Desde el principio', 'Lee una anotación de 2010.', 'Ada pide disculpas por adelantado: ella está en 2011.', { evento: 'post', donde: { year: 2010 } });
@@ -148,6 +148,11 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   L('travesia', 30, 'diez-semillas', 'semilla', 'Diez dobleces', 'Guarda diez semillas distintas en el diario.', 'Diez semillas. Con cada una, el mismo mundo vuelve a salir igual.', { evento: SEMILLAS, contar: 'distintos', clave: 'seed', objetivo: 10 }, { recompensa: 'casco:faro' });
   L('travesia', 10, 'control-manual', 'mando', 'Control manual', 'Toma los mandos desde el sillón del puente.', 'MALK-OS suelta los mandos y se queda mirando el paisaje.', { evento: 'mode', donde: { mode: 'vuelo' } });
   paquete('sistemas-estelares', () => L('travesia', 20, 'a-lapiz', 'estrella', 'A lápiz', 'Visita tres sistemas estelares desde la consola de cartografía.', 'Tres estrellas más en el Atlas. A lápiz, por si acaso.', { evento: 'sistema', contar: 'distintos', clave: 'seed', objetivo: 3 }));
+  paquete('orbitas', () => {
+    L('travesia', 10, 'cuerda-para-rato', 'orbita', 'Cuerda para rato', 'Abre el planetario del puente.', 'Todo gira solo. Nadie le ha dado cuerda.', { evento: 'mode', donde: { mode: 'orbitas' } });
+    L('travesia', 20, 'el-camino-largo', 'brujula', 'El camino largo', 'Viaja a otro cuerpo desde el planetario.', 'En órbita, la línea recta es el camino más caro.', { evento: 'orbita' });
+    L('travesia', 20, 'sombra-puntual', 'eclipse', 'Sombra puntual', 'Sigue un eclipse en el planetario.', 'Ha empezado a su hora y no ha esperado a nadie.', { evento: 'eclipse' });
+  });
   paquete('mundos-exoticos', () => L('travesia', 25, 'x-en-el-margen', 'ojo', 'Una equis en el margen', 'Visita cinco mundos distintos en el atlas de lo imposible.', 'Cinco rarezas. El margen del Atlas empieza a quedarse corto.', { evento: ['exotico', 'scan'], donde: (d, c) => c.evento === 'exotico' || d.exotico === true, contar: 'distintos', clave: (d) => d.seed ?? d.name, objetivo: 5 }));
   paquete('superficies', () => {
     L('travesia', 15, 'huellas-propias', 'aterrizaje', 'Huellas propias', 'Baja a pie a la superficie de un mundo.', 'Pulcro ya tiene el aspirador preparado para tu vuelta.', { evento: 'land', donde: A_PIE });
@@ -264,7 +269,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   const rangos = RANGOS.map((r) => ({ ...r, min: Math.round((r.min * k) / 10) * 10 }));
 
   const info = {};
-  for (const k of ['id', 'universo', 'vuelo']) for (const m of mundos) if (m[k]) info[m[k]] ??= { nombre: (k === 'universo' && m.parada) || m.nombre, tono: m.tono ?? null, anillos: !!m.anillos };
+  for (const k of ['id', 'universo', 'vuelo']) for (const m of mundos) if (m[k]) info[m[k]] ??= k === 'universo' && m.parada ? { nombre: m.parada, tono: m.tonoParada ?? m.tono ?? null, anillos: false } : { nombre: m.nombre, tono: m.tono ?? null, anillos: !!m.anillos };
 
   return {
     logros, misiones, desbloqueables, categorias: CATEGORIAS, rangos, planetas: info,

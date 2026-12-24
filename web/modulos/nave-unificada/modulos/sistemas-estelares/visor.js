@@ -52,6 +52,7 @@ const CSS = `
 .mkv-carto .sys{left:max(16px,env(safe-area-inset-left,0px));top:var(--cab);width:clamp(232px,23vw,320px);max-height:calc(100% - var(--cab) - var(--barra) - 4px);overflow:auto;padding:14px 14px 10px;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent}
 .mkv-carto .sys h1{font:700 18px/1.25 var(--f-display);margin:4px 0 2px;letter-spacing:.04em;color:#fff}
 .mkv-carto .desig{font:500 10.5px/1.45 var(--f-mono);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.mkv-carto .info .desig{font-size:11px;letter-spacing:.03em;text-transform:none}
 .mkv-carto .tags{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
 .mkv-carto .tag{font-size:11px;padding:3px 7px;border-radius:99px;border:1px solid var(--line);color:var(--claro);background:rgba(150,118,255,.12)}
 .mkv-carto .tag.civ{border-color:rgba(255,210,122,.45);color:var(--gold);background:rgba(255,210,122,.08)}
@@ -232,11 +233,22 @@ function ensureStyles() {
 /*  Formato                                                             */
 /* ------------------------------------------------------------------ */
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-const fmt = (x, d = 2) => (Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-2 && x !== 0)) ? x.toExponential(1).replace('e+', '·10^').replace('e-', '·10^-') : (+(+x).toFixed(d)).toLocaleString('es-ES');
+const fmt = (x, d = 2) => {
+  const n = Math.abs(x);
+  if (n === 0 || (n < 1e6 && n >= 1e-2)) return (n >= 1e5 ? +(+x).toPrecision(2) : +(+x).toFixed(d)).toLocaleString('es-ES').replace('-', '−');
+  const [m, e] = x.toExponential(1).split('e'); return `${m.replace('.', ',')} × 10${[...String(+e)].map((c) => c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')}`;
+};
+const ecc = (e) => e.toLocaleString('es-ES', { maximumFractionDigits: 3 });
+const uds = (x, uno, varios, d) => { const t = fmt(x, d); return `${t} ${t === '1' ? uno : varios}`; };   // «1 sol», «2,3 soles»
 const fmtDias = (d) => d < 2 ? `${fmt(d * 24, 1)} h` : d < 800 ? `${fmt(d, 1)} días` : `${fmt(d / 365.25, 1)} años`;
 const minus = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const PLANET_DOT = { rocoso: '#b9a894', desertico: '#e0b070', oceanico: '#4ea0ff', vergel: '#6fd08a', volcanico: '#ff6a3a', helado: '#bfe4ff', gaseoso: '#e0b0ff', jupiter_caliente: '#ff9a6a', gigante_helado: '#7ac8ff', mini_neptuno: '#8ab8ff', archipielago: '#4ec8d8', pantanoso: '#8aa060', tundra: '#cfd8e8' };
+// Cada planeta lleva en la lista y en el mapa su color de verdad, aclarado si es oscuro para que se vea sobre el fondo
+const puntoDe = (p) => {
+  if (!Number.isFinite(p.color)) return '#c8b8ff';
+  const c = [16, 8, 0].map((k) => (p.color >> k) & 255), m = Math.max(...c, 1), f = Math.max(1, 205 / m), g = m < 60 ? 0.35 : 0.08;
+  return `rgb(${c.map((x) => Math.round(Math.min(255, x * f) * (1 - g) + 214 * g)).join(',')})`;
+};
 const SPEEDS = [[0.25, '¼ d/s'], [2, '2 d/s'], [10, '10 d/s'], [60, '2 meses/s'], [365, '1 año/s'], [3650, '10 años/s']];
 function randomSeed() { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.getRandomValues(new Uint32Array(7)); for (const v of b) s += c[v % c.length]; return s; }
 
@@ -285,9 +297,21 @@ export function crearVisor(opts = {}) {
 
   /* ---------- Tiempo ---------- */
   const speedsEl = $('.speeds');
-  function ponVelocidad(i) {
-    speedIdx = i; sys?.setTimeScale(SPEEDS[i][0]); if (sys?.state.paused) togglePause();
+  let pasoPrevio = null;       // el paso que llevaba el reloj antes de aflojarlo por acercarse a un planeta
+  const GRADOS_COMODOS = 8;    // lo más que puede avanzar un planeta por su órbita en un segundo mientras se le mira
+  function ponVelocidad(i, solo = false) {
+    if (!solo) pasoPrevio = null;
+    speedIdx = i; sys?.setTimeScale(SPEEDS[i][0]); if (!solo && sys?.state.paused) togglePause();
     [...speedsEl.children].forEach((c, k) => c.setAttribute('aria-pressed', String(k === i)));
+  }
+  // De cerca, un mundo que da la vuelta a su sol en un mes pasaría del día a la noche en segundos: el reloj afloja
+  // mientras se le mira, y al dejarlo vuelve al paso que llevaba
+  function acomodaReloj(b) {
+    if (pasoPrevio !== null) { const i = pasoPrevio; pasoPrevio = null; ponVelocidad(i, true); }
+    if (b?.tipo !== 'planeta') return;
+    const o = b.datos.orbita, grados = 360 / (o.periodoVisualDias ?? o.periodoDias); let i = speedIdx;
+    while (i > 0 && SPEEDS[i][0] * grados > GRADOS_COMODOS) i--;
+    if (i !== speedIdx) { const antes = speedIdx; ponVelocidad(i, true); pasoPrevio = antes; }
   }
   SPEEDS.forEach(([v, l], i) => {
     const b = document.createElement('button'); b.textContent = l; b.title = `${v} días por segundo`;
@@ -366,7 +390,9 @@ export function crearVisor(opts = {}) {
     if (sys) { sys.dispose(); sys = null; }
     if (backdrop) { backdrop.dispose(); backdrop = null; }
     const spec = generateSystem(seed || 'malkevnia');
-    sys = buildSystem(spec, { detail, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
+    // Los planetas se afinan solos según lo grandes que se vean, así que pueden ir un escalón por encima del resto
+    const planetas = calidad === 'alta' ? { planetDetail: spec.planetas.length > 9 ? 'media' : 'alta', planetResolucion: 1024 } : { planetDetail: calidad };
+    sys = buildSystem(spec, { detail, ...planetas, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
     scene.add(sys.group);
     backdrop = createBackdrop(spec, { stars: calidad === 'baja' ? 3500 : 7000 });
     scene.add(backdrop.group);
@@ -412,9 +438,14 @@ export function crearVisor(opts = {}) {
     renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
     for (const [e, c] of lista) renderer.compile(e, c);
     renderer.setRenderTarget(antes); guardaProgramas(...lista.map(([e]) => e));
+    // Si se llega a un planeta, se hornea antes que los demás (el horno de planetas.js atiende por orden de llegada)
+    const asa = focus?.asa; asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
+    let desde = 0;
     const mira = () => {
       if (disposed || mio !== turno) return;
-      if (performance.now() - saltoDesde < 12000 && !renderer.info.programs.every((p) => p.isReady())) { setTimeout(mira, 20); return; }
+      const ya = performance.now();
+      if (ya - saltoDesde < 12000 && !renderer.info.programs.every((p) => p.isReady())) { setTimeout(mira, 20); return; }
+      if (asa && asa.listo === false && ya - (desde ||= ya) < 1500) { setTimeout(mira, 20); return; }
       listo = true; clock.getDelta();
     };
     mira();
@@ -426,12 +457,12 @@ export function crearVisor(opts = {}) {
     const groups = {};
     for (const p of spec.planetas) (groups[p.orbita.alrededorDe] ||= []).push(p);
     const multi = spec.estrellas.length > 1;
-    const planets = Object.entries(groups).map(([hostId, ps]) => `${multi ? `<li class="sec">${hostId.length > 1 ? `Circumbinarios de ${hostId.split('').join(' y ')}` : `En torno a ${hostId}`}</li>` : ''}` + ps.map((p) => `<li><button data-focus="${p.id}"><span class="dot" style="color:${PLANET_DOT[p.tipo] || '#c8b8ff'};background:${PLANET_DOT[p.tipo] || '#c8b8ff'}"></span><span class="li-main"><span class="li-name">${esc(p.nombre)} <span class="li-sub" style="display:inline">· ${esc(p.letra)}</span></span><span class="li-sub">${esc(p.tipoNombre)} · ${fmt(p.orbita.aUA)} UA · ${p.lunas} ${p.lunas === 1 ? 'luna' : 'lunas'}</span></span>${p.civilizacion ? `<span class="li-badge" title="${esc(p.civilizacion.nivelNombre)}">${p.civilizacion.extinta ? '☖' : '✦'.repeat(Math.max(1, p.civilizacion.nivel))}</span>` : ''}</button></li>`).join('')).join('');
-    const extra = [...spec.cometas.map((c) => ({ id: c.id, n: c.nombre, s: `Cometa · e = ${c.orbita.e}` })), ...spec.anomalias.filter((a) => a.distanciaEscena).map((a) => ({ id: a.id, n: a.nombre, s: 'Anomalía' }))];
+    const planets = Object.entries(groups).map(([hostId, ps]) => `${multi ? `<li class="sec">${hostId.length > 1 ? `Circumbinarios de ${hostId.split('').join(' y ')}` : `En torno a ${hostId}`}</li>` : ''}` + ps.map((p) => `<li><button data-focus="${p.id}"><span class="dot" style="color:${puntoDe(p)};background:${puntoDe(p)}"></span><span class="li-main"><span class="li-name">${esc(p.nombre)} <span class="li-sub" style="display:inline">· ${esc(p.letra)}</span></span><span class="li-sub">${esc(p.tipoNombre)} · ${fmt(p.orbita.aUA)} UA · ${p.lunas} ${p.lunas === 1 ? 'luna' : 'lunas'}</span></span>${p.civilizacion ? `<span class="li-badge" title="${esc(p.civilizacion.nivelNombre)}">${p.civilizacion.extinta ? '☖' : '✦'.repeat(Math.max(1, p.civilizacion.nivel))}</span>` : ''}</button></li>`).join('')).join('');
+    const extra = [...spec.cometas.map((c) => ({ id: c.id, n: c.nombre, s: `Cometa · e = ${ecc(c.orbita.e)}` })), ...spec.anomalias.filter((a) => a.distanciaEscena).map((a) => ({ id: a.id, n: a.nombre, s: 'Anomalía' }))];
     el.innerHTML = `
       <div class="desig">${esc(spec.designacion)} · ${esc(spec.arquitecturaNombre)}</div>
       <h1>${esc(spec.nombre)}</h1>
-      <div class="tags">${spec.etiquetas.filter((t) => t !== spec.arquitecturaNombre).map((t) => `<span class="tag ${/[Cc]ivilizaci/.test(t) ? 'civ' : spec.anomalias.some((a) => a.nombre === t) ? 'anom' : ''}">${esc(t)}</span>`).join('')}
+      <div class="tags">${spec.etiquetas.filter((t) => t !== spec.arquitecturaNombre).map((t) => `<span class="tag ${/[Cc]ivilizaci/.test(t) ? 'civ' : spec.rarezas?.includes(t) || spec.anomalias.some((a) => a.nombre === t) ? 'anom' : ''}">${esc(t)}</span>`).join('')}
         <span class="tag">${spec.planetas.length} ${spec.planetas.length === 1 ? 'planeta' : 'planetas'}</span><span class="tag">${spec.totalLunas} ${spec.totalLunas === 1 ? 'luna' : 'lunas'}</span></div>
       <p class="nota">«${esc(spec.notaCapitan)}»</p>
       ${spec.entorno ? `<p class="entorno"><b>${esc(spec.entorno.nombre)}.</b> ${esc(spec.entorno.descripcion)}</p>` : ''}
@@ -465,10 +496,10 @@ export function crearVisor(opts = {}) {
       html += `<p class="lore">${esc(d.descripcion)}</p><dl class="kv">
         <dt>Clase</dt><dd>${esc(d.claseNombre)}</dd>
         ${d.clase !== 'agujero-negro' ? `<dt>Temperatura</dt><dd>${fmt(d.temperaturaK, 0)} K</dd>` : ''}
-        <dt>Masa</dt><dd>${fmt(d.masaSol)} soles</dd>
-        <dt>Radio</dt><dd>${d.radioSol < 0.001 ? `${fmt(d.radioSol * 696000, 0)} km` : `${fmt(d.radioSol)} soles`}</dd>
-        <dt>Luminosidad</dt><dd>${fmt(d.luminosidadSol)} soles</dd>
-        <dt>Edad</dt><dd>${d.edadGa < 0.01 ? `${fmt(d.edadGa * 1000, 1)} millones de años` : `${fmt(d.edadGa)} mil millones de años`}</dd>
+        <dt>Masa</dt><dd>${uds(d.masaSol, 'sol', 'soles')}</dd>
+        <dt>Radio</dt><dd>${d.radioSol < 0.001 ? `${fmt(d.radioSol * 696000, 0)} km` : uds(d.radioSol, 'sol', 'soles')}</dd>
+        <dt>Luminosidad</dt><dd>${uds(d.luminosidadSol, 'sol', 'soles')}</dd>
+        <dt>Edad</dt><dd>${d.edadGa < 0.01 ? uds(d.edadGa * 1000, 'millón de años', 'millones de años', 1) : `${fmt(d.edadGa * 1000, 0)} millones de años`}</dd>
         ${d.clase === 'pulsar' ? `<dt>Periodo de giro</dt><dd>${fmt(d.rotacionPeriodo * 1000, 0)} ms (a cámara lenta)</dd>` : ''}
       </dl>`;
       if (d.flags?.discoAcrecion) html += `<div class="callout">Tiene un disco de acreción: materia que cae en espiral y se calienta hasta brillar en rayos X.</div>`;
@@ -476,28 +507,31 @@ export function crearVisor(opts = {}) {
       if (d.clase === 'agujero-negro' || d.clase === 'neutrones' || d.clase === 'pulsar' || d.clase === 'magnetar') html += `<div class="callout g">Fíjate en las estrellas del fondo al pasar cerca: su gravedad dobla la luz (lente gravitatoria).</div>`;
       const par = findPair(sys.spec.jerarquia, d.id);
       if (par?.transferencia) html += `<div class="callout r">Binaria interactiva: ${esc(par.transferencia.donante === d.id ? 'esta estrella llena su lóbulo de Roche y cede materia por el punto L1' : 'recibe materia de su compañera a través del punto L1')}. Activa «Gravedad y zonas» para ver los lóbulos.</div>`;
-      else if (par) html += `<div class="callout g">Orbita con su compañera alrededor del baricentro común cada ${fmtDias(par.orbita.periodoDias)} (a = ${fmt(par.orbita.aUA)} UA, e = ${par.orbita.e}).</div>`;
+      else if (par) html += `<div class="callout g">Orbita con su compañera alrededor del baricentro común cada ${fmtDias(par.orbita.periodoDias)} (a = ${fmt(par.orbita.aUA)} UA, e = ${ecc(par.orbita.e)}).</div>`;
     } else if (b.tipo === 'planeta') {
-      const m = d.meta || {};
+      const m = d.meta || {}, par = d.multiple, raras = (m.anomalias || []).map((a) => (a.clave === par?.modo ? par.nombre : a.nombre));
+      if (raras.length) html += `<div class="tags">${raras.map((t) => `<span class="tag anom">${esc(t)}</span>`).join('')}</div>`;
       html += `<dl class="kv">
-        <dt>Tipo</dt><dd>${esc(d.tipoNombre)}</dd><dt>Zona</dt><dd>${esc(d.zonaNombre)}</dd>
-        <dt>Órbita</dt><dd>${fmt(d.orbita.aUA, 3)} UA · e ${d.orbita.e}</dd><dt>Año</dt><dd>${fmtDias(d.orbita.periodoDias)}</dd>
+        <dt>Tipo</dt><dd>${esc(m.descripcionTipo || d.tipoNombre)}</dd>
+        ${par?.miembros.length ? `<dt>${par.miembros.length > 1 ? 'Compañeros' : 'Compañero'}</dt><dd>${par.miembros.map((c) => `${esc(c.nombre)}, ${esc(minus(c.tipoNombre))}`).join('<br>')}</dd>` : ''}
+        <dt>Zona</dt><dd>${esc(d.zonaNombre)}</dd>
+        <dt>Órbita</dt><dd>${fmt(d.orbita.aUA, 3)} UA · e ${ecc(d.orbita.e)}</dd><dt>Año</dt><dd>${fmtDias(d.orbita.periodoDias)}</dd>
         <dt>Temperatura</dt><dd>${fmt(d.temperaturaC, 0)} °C</dd><dt>Radio</dt><dd>${fmt(d.radioKm, 0)} km</dd>
-        <dt>Gravedad</dt><dd>${fmt(d.gravedad)} g</dd><dt>Masa</dt><dd>${fmt(d.masaTierra)} Tierras</dd>
-        <dt>Lunas</dt><dd>${d.lunas}${d.lunasMenores ? ` (${d.lunasPrincipales} grandes)` : ''}</dd>
-        <dt>Esfera de Hill</dt><dd>${fmt(d.hillUA * 149.6, 2)} M km</dd><dt>Límite de Roche</dt><dd>${fmt(d.limiteRocheKm, 0)} km</dd>
+        <dt>Gravedad</dt><dd>${fmt(d.gravedad)} g</dd><dt>Masa</dt><dd>${uds(d.masaTierra, 'Tierra', 'Tierras')}</dd>
+        <dt>Lunas</dt><dd>${d.lunas}${d.lunasMenores ? ` (${uds(d.lunasPrincipales, 'grande', 'grandes')})` : ''}</dd>
+        <dt>Esfera de Hill</dt><dd>${d.hillUA * 149.6 < 0.1 ? `${fmt(+(d.hillUA * 149.6e6).toPrecision(2), 0)} km` : uds(d.hillUA * 149.6, 'millón de km', 'millones de km')}</dd><dt>Límite de Roche</dt><dd>${fmt(d.limiteRocheKm, 0)} km</dd>
         ${m.atmosfera ? `<dt>Atmósfera</dt><dd>${esc(m.atmosfera)}</dd>` : ''}
       </dl>`;
       if (d.circumbinario) html += `<div class="callout g">Circumbinario: orbita a las dos estrellas a la vez. Tiene dos soles y dos sombras.</div>`;
       if (d.mareas) html += `<div class="callout">${esc(d.mareas)}</div>`;
-      if (d.civilizacion) html += `<div class="callout ${d.civilizacion.extinta ? 'r' : ''}"><b>${esc(d.civilizacion.nivelNombre)}</b> · ${esc(d.civilizacion.pueblo)}<br>${esc(d.civilizacion.descripcion)}</div>`;
+      if (d.civilizacion) html += `<div class="callout ${d.civilizacion.extinta ? 'g' : ''}"><b>${esc(d.civilizacion.nivelNombre)}</b> · ${esc(d.civilizacion.pueblo)}<br>${esc(d.civilizacion.descripcion)}</div>`;
       if (d.anomalia === 'desintegrandose') html += `<div class="callout r">Se está desintegrando: la estrella lo evapora y deja una cola de roca.</div>`;
       if (d.troyanos) html += `<div class="callout g">Tiene asteroides troyanos atrapados en sus puntos L4 y L5, 60° por delante y por detrás.</div>`;
       if (m.lore) html += `<p class="lore">${esc(m.lore)}</p>`;
     } else if (b.tipo === 'lagrange') {
       html += `<p class="lore">${/L4|L5/.test(b.id) ? 'Un punto estable: lo que cae aquí se queda, mecido entre las dos gravedades. Ideal para fondear.' : 'Un equilibrio inestable: un empujoncito y todo se va. Las naves aparcan aquí con el motor encendido.'}</p>`;
     } else if (b.tipo === 'cometa') {
-      html += `<dl class="kv"><dt>Órbita</dt><dd>${fmt(d.orbita.aUA)} UA · e ${d.orbita.e}</dd><dt>Periodo</dt><dd>${fmtDias(d.orbita.periodoDias)}</dd></dl><p class="lore">La cola siempre apunta lejos de la luz: azul la de iones, recta; blanca la de polvo, curvada hacia atrás. Detrás deja una corriente de meteoroides: si un planeta la cruza, lluvia de estrellas.</p>`;
+      html += `<dl class="kv"><dt>Órbita</dt><dd>${fmt(d.orbita.aUA)} UA · e ${ecc(d.orbita.e)}</dd><dt>Periodo</dt><dd>${fmtDias(d.orbita.periodoDias)}</dd></dl><p class="lore">La cola siempre apunta lejos de la luz: azul la de iones, recta; blanca la de polvo, curvada hacia atrás. Detrás deja una corriente de meteoroides: si un planeta la cruza, lluvia de estrellas.</p>`;
     } else {
       html += `<p class="lore">${esc(d.descripcion || '')}</p>`;
       if (b.destino) html += `<button class="primary" data-cruzar>Cruzar a ${esc(b.destino.nombre)}</button><div class="callout g">Lo que se ve dentro es el cielo de ${esc(b.destino.nombre)}: ${esc(minus(b.destino.entorno?.nombre))}.</div>`;
@@ -517,34 +551,40 @@ export function crearVisor(opts = {}) {
   function dirActual(out) { out.copy(camera.position).sub(controls.target); return out.lengthSq() < 1e-6 ? out.set(0, 0.4, 1).normalize() : out.normalize(); }
   // En pantallas anchas los cuerpos caben con holgura; en vertical hay que alejarse para que no se salgan
   const holgura = () => { const a = (root.clientWidth || innerWidth) / (root.clientHeight || innerHeight); return a < 1 ? 1 / Math.max(a, 0.5) * 0.8 : 1; };
+  let acompasa = null;         // a contraluz, la cámara gira con el planeta para que su estrella siga detrás; al tocar la vista, se suelta
+  const gira = (p, a) => { const x = p.x, c = Math.cos(a), s = Math.sin(a); p.x = x * c + p.z * s; p.z = p.z * c - x * s; };
   function setFocus(b, o = {}) {
-    focus = b;
+    focus = b; acompasa = o.contraluz && b?.asa ? { ang: null } : null;
     controls.autoRotate = false;
+    if (!o.llegada) acomodaReloj(b);
     if (!b) return;
     prevFocusPos.copy(b.position);
-    controls.minDistance = Math.max(0.12, (b.radioVista || b.radio || 0.3) * 1.15);
+    controls.minDistance = Math.max(0.12, (b.cerca || b.radioVista || b.radio || 0.3) * 1.15);
     const dir = dirActual(new THREE.Vector3());
-    if (b.vista) b.vista(dir, _dir.copy(dir)); else { dir.y = Math.max(dir.y, 0.22); dir.normalize(); }
+    if (b.vista && o.contraluz) b.vista(dir, null, Math.PI + Math.atan(o.contraluz * Math.tan(camera.fov * Math.PI / 360) * camera.aspect), o.sube ?? 0.12);
+    else if (b.vista) b.vista(dir, _dir.copy(dir)); else { dir.y = Math.max(dir.y, 0.22); dir.normalize(); }
     flight = { t: 0, dur: o.dur ?? 1.4, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), tgt: null, dir, dist: (o.dist ?? distDe(b)) * holgura() };
   }
-  // Llegada a un sistema: directo a lo más llamativo, acercándose despacio
+  // Llegada a un sistema: directo a lo más llamativo, acercándose despacio.
+  // l = { id, dist, contraluz, sube }. contraluz: el planeta delante y su estrella detrás, a esa fracción de media pantalla
+  // hacia la derecha (0.6) o la izquierda (-0.6), y `sube` la altura de la cámara.
   function llegar(l) {
     const P = l || sys.portada(), b = sys.getBody(P.id) || sys.bodies[0];
-    setFocus(b, { dist: P.dist, dur: quieto ? 0 : 3.2 }); velocidadComoda(b);
+    setFocus(b, { dist: P.dist, contraluz: P.contraluz, sube: P.sube, dur: quieto ? 0 : 3.2, llegada: true }); velocidadComoda(b);
     const f = flight; f.fromTgt.copy(b.position); f.fromPos.copy(b.position).addScaledVector(f.dir, f.dist * (quieto ? 1 : 1.9)); f.suave = true;
     camera.position.copy(f.fromPos); controls.target.copy(b.position);
-    controls.autoRotate = !quieto; controls.autoRotateSpeed = 0.22;
+    controls.autoRotate = !quieto; controls.autoRotateSpeed = acompasa ? 0.06 : 0.22;
     root.querySelectorAll('.sys [data-focus]').forEach((x) => x.toggleAttribute('aria-current', x.dataset.focus === b.id));
   }
   // Al llegar, el reloj va al paso que pide el sitio: una binaria de tres días a 2 d/s marea
   function velocidadComoda(b) {
     const par = b.tipo === 'estrella' ? findPair(sys.spec.jerarquia, b.id) : null;
     const o = par?.orbita ?? (b.tipo === 'planeta' ? b.datos.orbita : null), P = o ? o.periodoVisualDias ?? o.periodoDias : 1e3;
-    ponVelocidad(P < 36 ? 0 : 1);
+    ponVelocidad(720 / P > (acompasa ? 3 : b.tipo === 'planeta' ? GRADOS_COMODOS : 20) ? 0 : 1);
   }
   function vistaGeneral() {
     if (!sys || cruzando) return;
-    closeInfo(); focus = null; controls.autoRotate = false; controls.minDistance = 0.6;
+    closeInfo(); focus = acompasa = null; acomodaReloj(null); controls.autoRotate = false; controls.minDistance = 0.6;
     const ext = sys.extension, lejos = ext > 700, c = lejos ? sys.getBody('A').position.clone() : new THREE.Vector3();
     flight = { t: 0, dur: 1.8, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), tgt: c, dir: new THREE.Vector3(0, 0.52, 1).normalize(), dist: (lejos ? 260 : ext * 1.2) * holgura() };
   }
@@ -561,6 +601,11 @@ export function crearVisor(opts = {}) {
       if (flight) { flight.fromPos.add(delta); flight.fromTgt.add(delta); }
       if (cruzando) cruzando.de.add(delta);
       prevFocusPos.copy(focus.position);
+    }
+    if (acompasa) {
+      const l = focus.asa.lightDirection, ang = Math.atan2(l.x, l.z), g = ang - (acompasa.ang ?? ang); acompasa.ang = ang;
+      if (g) for (const p of flight ? [camera.position, flight.fromPos] : [camera.position]) { p.sub(focus.position); gira(p, g); p.add(focus.position); }
+      if (g && flight) gira(flight.dir, g);
     }
     if (cruzando) {
       const c = cruzando; c.t = Math.min(1, c.t + dt / 2.4);
@@ -585,7 +630,7 @@ export function crearVisor(opts = {}) {
     if (sys) { const ext = Math.min(sys.extension, 700); sys.setAtenuacion(0.12 + 0.88 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), ext * 0.10, ext * 0.62)); }
   }
   const velo = $('.velo');
-  const suelta = () => { flight = null; controls.autoRotate = false; };
+  const suelta = () => { flight = acompasa = null; controls.autoRotate = false; };
   canvas.addEventListener('pointerdown', suelta); canvas.addEventListener('wheel', suelta, { passive: true });
 
   /* ---------- Etiquetas ---------- */
@@ -672,7 +717,7 @@ export function crearVisor(opts = {}) {
       if (!['estrella', 'planeta', 'cometa', 'anomalia'].includes(b.tipo)) continue;
       const [x, y] = T(b.position.x, b.position.z);
       const r = (b.tipo === 'estrella' ? 3.6 : b.tipo === 'planeta' ? 2.2 : 1.6) * dpr;
-      c.fillStyle = b.tipo === 'estrella' ? hex(b.datos.clase === 'agujero-negro' ? 0x9966cc : b.datos.color) : b.tipo === 'planeta' ? (PLANET_DOT[b.datos.tipo] || '#c8b8ff') : b.tipo === 'cometa' ? '#9ad0ff' : '#ff8aa8';
+      c.fillStyle = b.tipo === 'estrella' ? hex(b.datos.clase === 'agujero-negro' ? 0x9966cc : b.datos.color) : b.tipo === 'planeta' ? (b.punto ??= puntoDe(b.datos)) : b.tipo === 'cometa' ? '#9ad0ff' : '#ff8aa8';
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
       if (focus === b) { c.strokeStyle = '#fff'; c.lineWidth = dpr; c.beginPath(); c.arc(x, y, r + 3 * dpr, 0, Math.PI * 2); c.stroke(); c.lineWidth = dpr * 0.8; }
     }

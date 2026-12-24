@@ -127,7 +127,7 @@ export default {
       d.activa = true; d.grande = grande; d.libre = false; d.cerca = 1e9; d.t = grande ? 3.4 : rnd.rango(2.2, 3.2); d.r = (grande ? rnd.rango(4.2, 6.5) : rnd.rango(0.8, 2.6)) * U; d.w = rnd.rango(1, 4) * rnd.signo() / (1 + d.r / U * 0.2);
       rnd.esfera(d.objetivo).multiply(nave.radios).multiplyScalar(grande ? 0.25 : 0.55);
       d.vel.copy(flujo).multiplyScalar(0.7).addScaledVector(nave.adelante, -rnd.rango(20, 60) * U).addScaledVector(rnd.bola(tmp), 22 * U);
-      if (grande) ctx.avisar('¡Roca grande en trayectoria de colisión!', 'peligro', { clave: 'grande', duracion: 2.6 });
+      if (grande) ctx.avisar('Roca grande por la proa. Cambia de rumbo.', 'peligro', { clave: 'grande', duracion: 2.6 });
     }
     const matriz = (m, i, rel, eje, ang, r) => { M.compose(tmp3.copy(rel).add(nave.posicion), Q.setFromAxisAngle(eje, ang), S.setScalar(Math.max(r, 1e-5))); m.setMatrixAt(i, M); };
     const prev = nave.posicion.clone(), dN = V();

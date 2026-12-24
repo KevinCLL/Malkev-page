@@ -14,11 +14,12 @@ import { crearHud, crearCarga, crearBarraTactil, crearListaSalas } from './hud.j
 import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
+import { amueblar } from './retoques.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -273,6 +274,10 @@ export default async function capa(N) {
     if (ayuda) { ayuda.textContent = 'Arriba a la derecha'; ayuda.nextElementSibling.textContent = 'Plano (toca una sala para ir), pausa y ajustes'; }
   }
 
+  /* ---------- muebles de verdad donde la nave tenía cajas provisionales ---------- */
+  // antes de la visibilidad por salas y de las extensiones: las dos cuentan con ellos
+  try { M.muebles = amueblar({ M, baja: calidad() === 'baja' }); } catch (e) { console.warn('muebles', e); }
+
   /* ---------- lo que tapa una puerta cerrada no se dibuja ---------- */
   let visibilidad = null;
   try { visibilidad = crearVisibilidad({ M }); } catch (e) { console.warn('visibilidad por salas', e); }
@@ -369,7 +374,7 @@ export default async function capa(N) {
     carga.paso(ext.id, ext.nombre);
     try {
       const url = new URL(ext.entrada, import.meta.url).href;
-      const mod = await Promise.race([import(url), new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo agotado')), ext.espera || 15000))]);
+      const mod = await Promise.race([import(url), new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo agotado')), ext.espera || 60000))]);
       const fn = mod.default || mod.montar || mod.init;
       if (typeof fn !== 'function') throw new Error('sin función de montaje');
       const h = await fn(MN, N);

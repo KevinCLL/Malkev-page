@@ -38,7 +38,7 @@ export const PLANETAS = [
     id: 'thalassa', nombre: 'Thalassa', hobby: 'Cine', museo: 'El Autocine del Fin del Mundo',
     tipo: 'rock', paleta: ['#0f2d5c', '#2f7fa8', '#d9e6ea', '#6a8a3f'], atmo: '#8ecbff', anillos: null, luna: 0.8, semilla: 14.2,
     lema: 'Una isla, una pantalla y el mar de público.',
-    descripcion: 'En una de las tres islas del océano de Thalassa alguien montó un autocine. Siempre es de noche, el proyector nunca se apaga y los carretes que sobran se los quedó la playa.',
+    descripcion: 'En una de las tres islas del océano de Thalassa alguien montó un autocine. La Libélula solo baja de noche, el proyector nunca se apaga y los carretes que sobran se los quedó la playa.',
   },
   {
     id: 'gelida', nombre: 'Gélida', hobby: 'Libros y manga', museo: 'La Biblioteca de Hielo',
@@ -62,22 +62,34 @@ export const PLANETAS = [
     id: 'lumen', nombre: 'Lumen', hobby: 'Bitácora', museo: 'El Faro de la Bitácora',
     tipo: 'ice', paleta: ['#5a5470', '#a89fc4', '#fbf7ff', '#d9ccf2'], atmo: '#e8dcff', anillos: [1.25, 1.55, 0.18], luna: 0.4, semilla: 97.2,
     lema: 'La última escala antes de volver: aquí se escribe.',
-    descripcion: 'Una llanura pálida y en silencio, con un faro que ilumina lo escrito. Las entradas del blog flotan en holopaneles y las páginas sueltas se las lleva el viento.',
+    descripcion: 'Una llanura pálida y en silencio, con un faro que ilumina lo escrito. Las anotaciones flotan en holopaneles y las páginas sueltas se las lleva el viento.',
   },
 ];
 
-const porId = (id) => PLANETAS.find((p) => p.id === id) || PLANETAS[0];
+// Lunas y vecinos que solo se ven en el cielo de un museo: no tienen escena propia. Colores de lore/lore.json (cuerpos).
+const VECINOS = [
+  { id: 'ficha', nombre: 'Ficha', tipo: 'ice', paleta: ['#7a5a6a', '#c99ab0', '#f0d6e2', '#a87c90'], atmo: '#1c1018', anillos: null, semilla: 11.3 },
+  { id: 'brasa-menor', nombre: 'Brasa Menor', tipo: 'rock', paleta: ['#2b0d0a', '#8a2f1c', '#f0a060', '#5c3a2c'], atmo: '#ff9a6a', anillos: null, semilla: 33.1 },
+  { id: 'apside', nombre: 'Ápside', tipo: 'rock', paleta: ['#524d5d', '#7c7485', '#a59cb0', '#8d8496'], atmo: '#14121a', anillos: null, semilla: 27.4 },
+  { id: 'nivea', nombre: 'Nívea', tipo: 'ice', paleta: ['#8fa6b8', '#cedde7', '#f1f6f9', '#b4c7d4'], atmo: '#141a20', anillos: null, semilla: 5.8 },
+  { id: 'escarcha', nombre: 'Escarcha', tipo: 'ice', paleta: ['#7f8898', '#b3bccb', '#e1e7f1', '#9aa4b5'], atmo: '#12151c', anillos: null, semilla: 52.6 },
+  { id: 'calima', nombre: 'Calima', tipo: 'rock', paleta: ['#3f3530', '#e7aa59', '#e7d476', '#f7f2ce'], atmo: '#241a10', anillos: null, semilla: 18.9 },
+  { id: 'vigilia', nombre: 'Vigilia', tipo: 'ice', paleta: ['#c59573', '#e7dac8', '#f1f3f7', '#e2effa'], atmo: '#181a20', anillos: null, semilla: 44.7 },
+  { id: 'umbra', nombre: 'Umbra', tipo: 'ice', paleta: ['#15101f', '#3b2f52', '#9a8fb5', '#5a4a7a'], atmo: '#3a3352', anillos: null, semilla: 66.2 },
+  { id: 'corchea', nombre: 'Corchea', tipo: 'ice', paleta: ['#8a7350', '#d8c39a', '#f4ead2', '#b39b74'], atmo: '#1c170e', anillos: null, semilla: 8.5 },
+];
+const porId = (id) => PLANETAS.find((p) => p.id === id) || VECINOS.find((p) => p.id === id) || PLANETAS[0];
 
 // Entradas reales de malkevnia.com que se ven en Lumen si no se pasan otras (opts.posts).
 const POSTS_POR_DEFECTO = [
   { titulo: 'Bienvenidos a Malkevnia', fecha: '2026-05-21', tags: ['meta', 'bienvenida'], min: 3, url: 'https://malkevnia.com/blog/2026/05/21/bienvenida/' },
   { titulo: 'Proyecto Arca — El mundo de Izaro', fecha: '2026-05-25', tags: ['proyecto-arca', 'rol', 'izaro'], min: 26, url: 'https://malkevnia.com/blog/2026/05/25/proyecto-arca-trasfondo/' },
-  { titulo: 'Ressaca', fecha: '2018-08-01', tags: ['poesía', 'català'], min: 1, url: 'https://malkevnia.com/blog/2018/08/01/ressaca/' },
-  { titulo: '15M', fecha: '2018-05-14', tags: ['diario'], min: 1, url: 'https://malkevnia.com/blog/2018/05/14/15m/' },
+  { titulo: 'Zombinoia', fecha: '2012-10-15', tags: ['videojuegos'], min: 7, url: 'https://malkevnia.com/blog/2012/10/15/zombinoia/' },
+  { titulo: 'El caso "Primer"', fecha: '2011-09-19', tags: ['cine'], min: 16, url: 'https://malkevnia.com/blog/2011/09/19/el-caso-primer/' },
   { titulo: 'El trascender del momento', fecha: '2015-10-24', tags: ['poesía'], min: 1, url: 'https://malkevnia.com/blog/2015/10/24/nostalgia/' },
   { titulo: 'Manual de instrucciones', fecha: '2015-10-07', tags: ['relatos', 'humor'], min: 4, url: 'https://malkevnia.com/blog/2015/10/07/manual-de-instrucciones/' },
   { titulo: 'Siete sueños II', fecha: '2013-05-01', tags: ['sueños'], min: 6, url: 'https://malkevnia.com/blog/2013/05/01/siete-suenos-ii/' },
-  { titulo: 'Alta fidelidad (High Fidelity)', fecha: '2012-07-07', tags: ['cine'], min: 3, url: 'https://malkevnia.com/blog/2012/07/07/alta-fidelidad/' },
+  { titulo: 'Alta fidelidad (High Fidelity)', fecha: '2012-07-07', tags: ['cine'], min: 6, url: 'https://malkevnia.com/blog/2012/07/07/alta-fidelidad-high-fidelity/' },
 ];
 
 // ───────────────────────────── Utilidades ─────────────────────────────
@@ -539,7 +551,7 @@ ESCENAS.carmesi = (ctx) => {
   niebla(ctx, '#2a0a2c', 60, 420);
   luces(ctx, { cielo: '#ff9ccf', suelo: '#1a0622', hemi: 0.55, sol: '#ff8fc8', solI: 1.0, solPos: [0, 30, -100] });
   anilloEnCielo(ctx, { a: '#f3c6dc', b: '#d4648f', alpha: 0.42, centro: [100, -420, -300], inclinacion: 0.38 });
-  planetaEnCielo(ctx, 'lumen', [-0.6, 0.45, -0.4], 55);
+  planetaEnCielo(ctx, 'ficha', [-0.6, 0.45, -0.4], 55); planetaEnCielo(ctx, 'brasa-menor', [0.75, 0.3, -0.5], 18);
 
   // Rejilla de neón
   const gu = { uTime: { value: 0 }, cA: { value: col('#ff4fd8') }, cB: { value: col('#6f3cff') }, fogColor: { value: col('#2a0a2c') }, fogNear: { value: 60 }, fogFar: { value: 420 } };
@@ -630,7 +642,7 @@ ESCENAS.carmesi = (ctx) => {
   etiqueta.position.set(0, 6.3, 0.81); cart.add(etiqueta);
   ctx.alActualizar((t) => { cart.position.y = 0.5 + Math.sin(t * 0.7) * 0.4; });
   ctx.hito({ id: 'cartucho', nombre: 'El cartucho monolito', objeto: cart, foco: [-24, 6, 4], vista: [-12, 8, 16],
-    texto: 'Diez metros de cartucho clavados en la rejilla. Cuando la colección de videojuegos entre en la base de datos, cada juego tendrá aquí su ranura.' });
+    texto: 'Diez metros de cartucho clavados en la rejilla, con 2900 ranuras: una por juego de la colección. La única que da a la Sega 32X está orgullosísima.' });
 
   // Portal de warp
   const portal = new THREE.Group(); portal.position.set(24, 8, -2); portal.rotation.y = -0.9; ctx.scene.add(portal);
@@ -647,7 +659,7 @@ ESCENAS.carmesi = (ctx) => {
   ctx.alActualizar((t) => { aro.rotation.z = t * 0.4; portal.position.y = 8 + Math.sin(t * 0.9) * 0.5; });
   luzPunto(ctx, '#5ef0ff', 40, 30, [24, 8, 0]);
   ctx.hito({ id: 'portal', nombre: 'Portal de warp', objeto: portal, foco: [24, 8, -2], vista: [12, 10, 14],
-    texto: 'Atajo a la pantalla siguiente. Nadie sabe adónde lleva, pero todos los mundos de la Malkevnia tienen uno escondido.' });
+    texto: 'Atajo a la pantalla siguiente. Nadie sabe adónde lleva, pero todos los mundos de Malkevnia tienen uno escondido.' });
 
   particulas(ctx, { n: 220, centro: [0, 12, -4], area: [80, 28, 60], color: '#ff7ce0', tam: 0.45, modo: 'subir', vel: 1.2 });
   return { camara: { pos: [0, 8, 24], objetivo: [0, 5, -8] }, bloom: { fuerza: 0.9, radio: 0.5, umbral: 0.68 }, exposicion: 0.95 };
@@ -658,7 +670,7 @@ ESCENAS.thalassa = (ctx) => {
   cielo(ctx, { top: '#040a1c', mid: '#0f2d5c', hor: '#3a6f9a', estrellas: 1, solDir: [0.6, 0.35, -0.7], sol: '#d9e6ea', solTam: 0.0012 });
   niebla(ctx, '#0b2240', 90, 520);
   luces(ctx, { cielo: '#7fafe0', suelo: '#1f4d6c', hemi: 0.9, sol: '#cfe3ff', solI: 0.8, solPos: [60, 50, -70] });
-  planetaEnCielo(ctx, 'gelida', [0.62, 0.4, -0.68], 110);
+  planetaEnCielo(ctx, 'apside', [0.62, 0.4, -0.68], 70);
 
   // Océano
   const ou = { uTime: ctx.tiempo, cHondo: { value: col('#061a33') }, cAlto: { value: col('#2f7fa8') }, cLuz: { value: col('#bfe0ff') }, fogColor: { value: col('#0b2240') }, fogNear: { value: 90 }, fogFar: { value: 520 } };
@@ -689,7 +701,7 @@ ESCENAS.thalassa = (ctx) => {
   const trasera = new THREE.Mesh(new THREE.BoxGeometry(23.6, 11.4, 0.5), marcoMat); trasera.position.set(0, 10, -0.4); cine.add(trasera);
   const tarjetas = [
     ['LA MALKEVNIA', 'presenta'], ['SESIÓN DE MEDIANOCHE', 'en el autocine de Thalassa'], ['PRIMER', 'reseñada en la bitácora, 2011'],
-    ['ALTA FIDELIDAD', 'reseñada en la bitácora, 2012'], ['CASTAWAY ON THE MOON', 'reseñada en la bitácora, 2013'], ['MR. NOBODY', 'Juno Temple, 2011'], ['PRÓXIMAMENTE', 'tu filmoteca entera'],
+    ['ALTA FIDELIDAD', 'reseñada en la bitácora, 2012'], ['CASTAWAY ON THE MOON', 'reseñada en la bitácora, 2013'], ['SESIÓN CONTINUA', '643 películas y 189 series'], ['PRÓXIMAMENTE', 'la que toque, sin prisa'],
   ];
   const tex = texturaCanvas(1024, 480, () => {});
   const dibujarTarjeta = (k) => tex.userData.redibujar((g, w, h) => {
@@ -733,7 +745,7 @@ ESCENAS.thalassa = (ctx) => {
   }));
   haz.position.copy(origen); haz.lookAt(destino); haz.rotateX(-Math.PI / 2); ctx.scene.add(haz);
   ctx.hito({ id: 'autocine', nombre: 'Autocine del fin del mundo', objeto: cine, foco: [0, 9, -16], vista: [0, 7, 12],
-    texto: 'La pantalla pasa los títulos que Malkev reseñó en la bitácora: Primer, Alta fidelidad, Castaway on the Moon, Mr. Nobody. Cuando la filmoteca esté en la base de datos, el programa será infinito.' });
+    texto: 'La pantalla cambia de película en cada tramo y sigue el orden de la filmoteca, de la mejor nota a la peor. Con 643 títulos, el programa completo dura tres años y medio; después se rebobina y vuelta a empezar.' });
 
   // Butacas
   const butacas = new THREE.Group(); ctx.scene.add(butacas);
@@ -806,7 +818,7 @@ ESCENAS.gelida = (ctx) => {
   cielo(ctx, { top: '#060c26', mid: '#26375e', hor: '#9fb6e0', estrellas: 1, aurora: 1.1, auroraA: '#6dffc4', auroraB: '#c08cff', solDir: [-0.4, 0.06, -0.9], sol: '#eef3ff', solTam: 0.001 });
   niebla(ctx, '#8ea3cf', 70, 400);
   luces(ctx, { cielo: '#bcd2ff', suelo: '#3b4f7a', hemi: 1.0, sol: '#dfeaff', solI: 1.4, solPos: [-40, 40, -60] });
-  planetaEnCielo(ctx, 'thalassa', [-0.5, 0.42, -0.75], 85);
+  planetaEnCielo(ctx, 'nivea', [-0.5, 0.42, -0.75], 62); planetaEnCielo(ctx, 'escarcha', [0.7, 0.55, -0.4], 34);
 
   const altura = (x, z) => { const r = Math.hypot(x, z); return fbm(x * 0.05, z * 0.05) * 3 - 1.4 + smooth(80, 220, r) * fbm(x * 0.012 + 4, z * 0.012) * 120 * (0.6 + 0.4 * vnoise(x * 0.05, z * 0.05)); };
   const nieve = col('#eef3ff'), sombra = col('#8aa5d6'), roca = col('#3b4f7a');
@@ -835,7 +847,7 @@ ESCENAS.gelida = (ctx) => {
   libros.count = li;
   luzPunto(ctx, '#9fe8ff', 40, 40, [0, 8, -6]);
   ctx.hito({ id: 'biblioteca', nombre: 'La biblioteca de hielo', objeto: bib, foco: [0, 6, -12], vista: [0, 7, 10],
-    texto: 'Siete estanterías de hielo en semicírculo. Aquí irá la biblioteca de Malkev cuando pase a la base de datos de la web, sin Goodreads de por medio.' });
+    texto: 'Siete estanterías de hielo en semicírculo. Aquí solo llegan los libros terminados, sesenta por ahora: el capitán deja una copia y los Aurorales le buscan hueco.' });
 
   // Torre de tomos
   const torre = new THREE.Group(); torre.position.set(20, altura(20, 8), 8); ctx.scene.add(torre);
@@ -893,8 +905,8 @@ ESCENAS.izaro = (ctx) => {
   cielo(ctx, { top: '#0e0a22', mid: '#3a2d63', hor: '#8f84d6', estrellas: 0.8, solDir: [0.7, 0.18, -0.6], sol: '#f2e6ff', solTam: 0.0016 });
   niebla(ctx, '#8f84d6', 70, 380);
   luces(ctx, { cielo: '#c9c0ff', suelo: '#302645', hemi: 0.8, sol: '#efe2ff', solI: 1.6, solPos: [70, 40, -60] });
-  planetaEnCielo(ctx, 'verdanza', [-0.65, 0.35, -0.65], 120);
-  planetaEnCielo(ctx, 'carmesi', [0.3, 0.6, 0.7], 50);
+  planetaEnCielo(ctx, 'calima', [-0.65, 0.35, -0.65], 95);
+  planetaEnCielo(ctx, 'vigilia', [0.3, 0.6, 0.7], 42); planetaEnCielo(ctx, 'umbra', [0.8, 0.25, 0.3], 34);
   marDeNubes(ctx, { y: -34, a: '#3d3166', b: '#d8cff0', luz: '#ffffff' });
 
   const principal = islaFlotante(ctx, { r: 22, prof: 26, cesped: '#5f7d5a', roca: '#4a3d63', semilla: 1 });
@@ -918,7 +930,7 @@ ESCENAS.izaro = (ctx) => {
   ctx.alActualizar((t) => { const k = 0.85 + Math.sin(t * 13) * 0.07 + Math.sin(t * 7.3) * 0.08; fuego.intensity = 60 * k; llama.scale.set(k, 1.2 * k + 0.2, k); fuego.position.y = 2.2 + principal.position.y; });
   particulas(ctx, { n: 80, centro: [0, 4, 0], area: [2.5, 8, 2.5], color: '#ffb35c', tam: 0.25, modo: 'subir', vel: 1.8, padre: principal });
   ctx.hito({ id: 'circulo', nombre: 'El círculo del narrador', objeto: circulo, foco: [0, 3, 0], vista: [14, 9, 18],
-    texto: 'Nueve menhires con runas alrededor de la hoguera, donde se sentaba el narrador. De aquí salieron las 36 sesiones de Proyecto Arca que luego se convirtieron en novela en la bitácora.' });
+    texto: 'Nueve menhires con runas alrededor de la hoguera, donde se sentaba el narrador. De aquí salieron los 36 capítulos de Proyecto Arca, la partida que acabó en novela.' });
 
   // d20 del destino
   const d20 = new THREE.Group(); d20.position.set(0, 15, 0); ctx.scene.add(d20);
@@ -967,7 +979,7 @@ ESCENAS['nix-aurea'] = (ctx) => {
   niebla(ctx, '#d9a066', 80, 400);
   luces(ctx, { cielo: '#ffd9a8', suelo: '#5a3c1a', hemi: 0.55, sol: '#ffd59a', solI: 1.3, solPos: [50, 25, -80] });
   anilloEnCielo(ctx, { a: '#f1dfb0', b: '#7a5320', alpha: 0.7, centro: [0, -260, -420], inclinacion: 0.5, radioIn: 520, radioOut: 1000, surcos: true });
-  planetaEnCielo(ctx, 'izaro', [0.7, 0.35, 0.4], 70);
+  planetaEnCielo(ctx, 'verdanza', [0.7, 0.35, 0.4], 45); planetaEnCielo(ctx, 'corchea', [-0.7, 0.5, 0.2], 26);
   marDeNubes(ctx, { y: -26, a: '#6a3f1c', b: '#e2b47a', luz: '#ffe9c0' });
 
   const BPM = 92; const pulso = (t) => Math.exp(-((t * BPM / 60) % 1) * 5);
@@ -1001,7 +1013,7 @@ ESCENAS['nix-aurea'] = (ctx) => {
   const brilloV = new THREE.Mesh(new THREE.RingGeometry(3.2, 7.9, 96, 1, 0, 0.5), basic('#ffe9c0', { add: true, opacity: 0.25, side: THREE.DoubleSide })); brilloV.position.z = 0.02; vin.add(brilloV);
   ctx.alActualizar((t) => { disc.rotation.z = -t * 1.2; brilloV.rotation.z = 0.6 + Math.sin(t * 0.3) * 0.1; });
   ctx.hito({ id: 'vinilo', nombre: 'El vinilo gigante', objeto: vin, foco: [0, 11, -14], vista: [0, 11, 6],
-    texto: 'Gira a 33⅓ revoluciones encima del escenario. En la bitácora hay unas cuantas entradas con la etiqueta música, desde una versión de Bob Esponja hasta Despiértame cada día.' });
+    texto: 'Gira a 33⅓ revoluciones encima del escenario. Lleva grabada una versión de Bob Esponja que el capitán cantó por un reto en 2010. La cara B está por estrenar.' });
 
   // Torres de sonido
   const torres = new THREE.Group(); ctx.scene.add(torres); const conos = [];
@@ -1015,7 +1027,7 @@ ESCENAS['nix-aurea'] = (ctx) => {
   });
   ctx.alActualizar((t) => { const p = pulso(t); conos.forEach((c) => { c.scale.setScalar(1 + p * 0.12); c.position.z = 2.02 + p * 0.25; }); });
   ctx.hito({ id: 'altavoces', nombre: 'Torres de sonido', objeto: torres, foco: [15, 7, -10], vista: [28, 9, 6],
-    texto: 'Dos torres de altavoces con los conos latiendo a cada golpe de bombo. Cuando se active el audio de la nave, aquí sonará la música de la sala.' });
+    texto: 'Dos torres de altavoces con los conos latiendo a cada golpe de bombo. De momento laten en silencio: el capitán no ha decidido qué se oye aquí.' });
 
   // Notas sueltas
   const notas = new THREE.Group(); ctx.scene.add(notas); const oro = mat('#ffd27a', { em: '#ff9f2c', emI: 0.5, metal: 0.5, rough: 0.3 });
@@ -1059,7 +1071,7 @@ ESCENAS.lumen = (ctx, opts) => {
     vertexShader: 'varying float vX; void main(){ vX = position.x; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'varying float vX; void main(){ float k = abs(vX)/60.; gl_FragColor = vec4(vec3(1.,.93,.75)*(1.-k)*.22, 1.); }' });
   const h1 = new THREE.Mesh(hazGeo, hazMat); const h2 = new THREE.Mesh(hazGeo, hazMat); h2.rotation.y = Math.PI; haces.add(h1, h2);
-  ctx.alActualizar((t) => { haces.rotation.y = t * 0.5; });
+  ctx.alActualizar((t) => { haces.rotation.y = t * (TAU / 7.3); });
   luzPunto(ctx, '#fff1c8', 60, 40, [-22, 20, -26]);
   ctx.hito({ id: 'faro', nombre: 'El faro de la bitácora', objeto: faro, foco: [-22, 12, -26], vista: [-6, 13, -2],
     texto: 'El faro alumbra todo lo escrito. Malkevnia lleva publicando desde 2010; en la bitácora hay cien entradas, de poemas en catalán a los 36 capítulos de Proyecto Arca.' });
@@ -1083,14 +1095,14 @@ ESCENAS.lumen = (ctx, opts) => {
   });
   ctx.alActualizar((t) => paneles.forEach((m) => { m.position.y = m.userData.y + Math.sin(t * 0.8 + m.userData.f) * 0.3; m.material.opacity = 0.85 + Math.sin(t * 3 + m.userData.f * 2) * 0.05; }));
   ctx.hito({ id: 'holopaneles', nombre: 'Holopaneles', objeto: holo, foco: [0, 7, -12], vista: [0, 8, 10], enlaces: posts.map((p) => ({ titulo: p.titulo, url: p.url })),
-    texto: 'Entradas reales de malkevnia.com flotando en holopaneles, de la bienvenida de 2026 a los poemas de 2015. Cuando el blog nuevo tenga base de datos, aquí saldrán las últimas.' });
+    texto: 'Entradas reales de malkevnia.com flotando en holopaneles, de la bienvenida de 2026 a una película de 2011.' });
 
   // Escritorio del capitán
   const esc = new THREE.Group(); esc.position.set(17, altura(17, 6), 6); esc.rotation.y = -0.9; ctx.scene.add(esc);
   const madera = mat('#6b4a3a', { rough: 0.6 });
   const tablero = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 2.6), madera); tablero.position.y = 2.2; esc.add(tablero);
   [[-2.3, -1.1], [2.3, -1.1], [-2.3, 1.1], [2.3, 1.1]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.1, 0.2), madera); p.position.set(x, 1.05, z); esc.add(p); });
-  const cuaderno = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.4), basic('#ffffff', { map: texturaCanvas(256, 180, (g, w, h) => { g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9c0e6'; for (let y = 20; y < h; y += 14) { g.beginPath(); g.moveTo(8, y); g.lineTo(w - 8, y); g.stroke(); } g.fillStyle = '#3b2f5a'; g.font = 'italic 16px Georgia, serif'; ['Día 1 de la travesía.', 'Lumen a la vista. Todo', 'en calma. Escribo antes', 'de que se me olvide…'].forEach((s, i) => g.fillText(s, 12, 17 + i * 28)); g.fillStyle = '#e6dcc4'; g.fillRect(w / 2 - 1, 0, 2, h); }) }));
+  const cuaderno = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.4), basic('#ffffff', { map: texturaCanvas(256, 180, (g, w, h) => { g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9c0e6'; for (let y = 20; y < h; y += 14) { g.beginPath(); g.moveTo(8, y); g.lineTo(w - 8, y); g.stroke(); } g.fillStyle = '#3b2f5a'; g.font = 'italic 16px Georgia, serif'; ['Día 20 de la travesía.', 'Lumen a la vista. Todo', 'en calma. Escribo antes', 'de que se me olvide…'].forEach((s, i) => g.fillText(s, 12, 17 + i * 28)); g.fillStyle = '#e6dcc4'; g.fillRect(w / 2 - 1, 0, 2, h); }) }));
   cuaderno.rotation.x = -Math.PI / 2; cuaderno.position.set(-0.3, 2.34, 0.2); esc.add(cuaderno);
   for (let i = 0; i < 4; i++) { const lb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 1.9), mat(['#7c6aa8', '#c0392b', '#3a7bd5', '#e0b04a'][i])); lb.position.set(1.7, 2.45 + i * 0.23, -0.4); lb.rotation.y = (r() - 0.5) * 0.3; esc.add(lb); }
   const pluma = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.6, 6), mat('#fbf7ff', { flat: true })); pluma.position.set(0.6, 2.5, 0.3); pluma.rotation.set(0, 0, -1.2); esc.add(pluma);

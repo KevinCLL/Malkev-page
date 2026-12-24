@@ -59,7 +59,7 @@ export default async function montar(M) {
     const m = api.ficha(seed, metaDePlaneta(seed, d.name ? { nombre: d.name } : {}));
     if (!m) return;
     const texto = m.estado === 'extinta'
-      ? `Ruinas de ${m.nombre}: se extinguieron hace ${m.hace.toLocaleString('es-ES')} ciclos.`
+      ? `Casa vacía de ${m.nombre}: se marcharon hace ${m.hace.toLocaleString('es-ES')} ciclos.`
       : `Señales de vida: ${m.nombre} · ${m.eraNombre} (${m.kardashev}).`;
     M.hud?.toast?.(texto, { icono: m.estado === 'extinta' ? '☖' : '✦', ms: 4200 });
   };

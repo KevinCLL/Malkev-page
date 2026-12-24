@@ -130,7 +130,7 @@ export function crearSimulacion(opts = {}) {
     if (a.tipo === 'contencion') for (const k of a.anillos || []) e.anillos[k].desalineacion = 0;
     const seg = e.t - a.desde;
     if (e.turno?.activo && motivo === 'jugador') { e.turno.resueltas++; e.turno.puntos += 25 + Math.max(0, Math.round(30 - seg)); }
-    mensaje(motivo === 'parada' ? 'Sin campo magnético, los anillos han vuelto solos a su sitio' : motivo === 'drones' ? `Los drones de mantenimiento han reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}` : `Reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}`, 'ok');
+    mensaje(motivo === 'parada' ? 'Sin campo magnético, los anillos han vuelto solos a su sitio' : motivo === 'drones' ? `Tuerca ha reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}` : `Reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}`, 'ok');
     emitir('reparada', { ...a, segundos: seg, motivo });
   }
 

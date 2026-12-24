@@ -247,7 +247,7 @@ function dibujarContra(ctx, W, H, l, e, fuentes) {
   ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.ellipse(cx, cy, 36, 10, -0.35, 0.15 * Math.PI, 0.85 * Math.PI, true); ctx.stroke();
   ctx.globalAlpha = 0.6; ctx.font = `400 15px ${fuentes.mono}`; ctx.textBaseline = 'alphabetic';
-  ctx.fillText('Biblioteca de a bordo · Cubierta 3', W / 2, H - 52);
+  ctx.fillText('Biblioteca de a bordo · Cubierta 1', W / 2, H - 52);
   ctx.globalAlpha = 1;
 }
 

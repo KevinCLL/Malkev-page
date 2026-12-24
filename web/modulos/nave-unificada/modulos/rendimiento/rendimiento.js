@@ -631,7 +631,7 @@ export function panel(container, opts = {}) {
     <div class="mk-fila"><label for="${id('som')}">Sombras</label><input id="${id('som')}" type="checkbox"></div>
     <div class="mk-fila"><label for="${id('post')}">Postprocesado (bloom)</label><input id="${id('post')}" type="checkbox"></div>
     <div class="mk-fila"><label for="${id('part')}">Partículas <span data-k="part"></span></label><input id="${id('part')}" type="range" min="5" max="100" step="5"></div>
-    <button type="button" class="mk-reset">Restablecer valores del preset</button>
+    <button type="button" class="mk-reset">Restablecer los ajustes</button>
     <div class="mk-gpu" data-k="gpu"></div>`;
   container.appendChild(el);
   const q = (n) => el.querySelector(`#${id(n)}`);

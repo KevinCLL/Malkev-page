@@ -776,10 +776,10 @@ export default function create(THREE, { sunDir }) {
     tipo: 'Mundo volcánico de lava',
     descripcion: 'Una corteza de basalto negro se resquebraja en placas que flotan sobre un océano de roca fundida, y por cada grieta asoma el fuego del interior. En su cara nocturna, el planeta entero se convierte en una telaraña incandescente bajo un cielo de ceniza ámbar y carmesí. Un anillo de eyecta todavía tibia lo rodea: los restos de erupciones que escaparon a su gravedad.',
     datos: [
-      ['Temperatura superficial', '1.180 °C en las grietas · 420 °C en las placas'],
+      ['Temperatura superficial', '1180 °C en las grietas · 420 °C en las placas'],
       ['Gravedad', '0,83 g'],
       ['Periodo orbital', '61 horas'],
-      ['Volcanes activos', 'más de 2.400 catalogados'],
+      ['Volcanes activos', 'más de 2400 catalogados'],
       ['Atmósfera', 'dióxido de azufre, ceniza y vapor de sodio'],
       ['Anillo', 'eyecta volcánica, radio 93–141 mil km'],
     ],

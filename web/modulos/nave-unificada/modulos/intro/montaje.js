@@ -16,7 +16,7 @@ const OPCIONES = [['primera', 'La primera vez'], ['siempre', 'Siempre'], ['nunca
 const MODOS = {
   universo: ['Viaje por el universo', 'Cartografiando mundos…'],
   vuelo: ['Vuelo libre', 'Calentando los motores…'],
-  superficie: ['Descenso en lanzadera', 'Buscando dónde posarse…'],
+  superficie: ['Descenso en la Libélula', 'Buscando dónde posarse…'],
   paseo: ['Paseo espacial', 'Comprobando el traje…'],
   sistema: ['Cartografía estelar', 'Desplegando la carta…'],
   orbitas: ['Planetario', 'Poniendo los planetas en órbita…'],

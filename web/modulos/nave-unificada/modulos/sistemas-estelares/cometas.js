@@ -24,7 +24,7 @@ void main(){
   vec3 vista = normalize((inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - c);
   vec3 lado = cross(tan, vista); float s = length(lado); lado = s > 1e-4 ? lado / s : vec3(0.0, 1.0, 0.0);
   float w = mix(uAncho0, uAncho1 * uLargo, pow(t, 0.8));
-  vQ = vec2(t, position.y); vCanto = s;                  // de punta la cinta se ve estrecha: se compensa el brillo
+  vQ = vec2(t, position.y); vCanto = s;                  // 1 de lado, 0 de punta
   gl_Position = projectionMatrix * modelViewMatrix * vec4(c + lado * position.y * w, 1.0);
 }`;
 
@@ -53,7 +53,7 @@ void main(){
     I *= 0.8 + uTipo * 0.12;
   }
   I *= smoothstep(1.0, 0.86, abs(y)) * smoothstep(0.0, 0.015, t);
-  I *= uOpac * mix(0.45, 1.0, smoothstep(0.0, 0.5, vCanto)) ;
+  I *= uOpac * smoothstep(0.10, 0.6, vCanto);             // donde la cola apunta a la cámara, la cinta se dobla: ahí se desvanece
   gl_FragColor = vec4(mix(uCol, uCol2, t) * I, 1.0);
 }`;
 

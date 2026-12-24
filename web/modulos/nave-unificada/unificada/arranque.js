@@ -156,9 +156,10 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
     let peor = 0;
     for (const s of sitios) {
       desde(s, () => { telon.pintar(); telon.pintar(); }); await acabe();
-      let n = 3, ms = 0;
-      for (let v = 0; v < 2; v++) { const t1 = performance.now(); desde(s, () => { for (let k = 0; k < n; k++) telon.pintar(); }); await acabe(); ms = (performance.now() - t1) / n; if (ms > 8) break; n = 12; }
-      peor = Math.max(peor, ms); if (jugando()) break;
+      // se queda con la tanda más rápida: la cinemática prepara lo suyo a la vez en la misma tarjeta y estorba a ratos
+      let n = 3, ms = Infinity;
+      for (let v = 0; v < 4 && !jugando(); v++) { const t1 = performance.now(); desde(s, () => { for (let k = 0; k < n; k++) telon.pintar(); }); await acabe(); const x = (performance.now() - t1) / n; if (v || x > 8) ms = Math.min(ms, x); if (v === 1 && x > 40) break; n = x > 8 ? 3 : 10; }
+      if (Number.isFinite(ms)) peor = Math.max(peor, ms); if (jugando()) break;
     }
     return peor;
   }
