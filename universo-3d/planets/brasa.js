@@ -96,8 +96,11 @@ export default function create(THREE, { sunDir }) {
   }
   `;
 
-  // Funciones solo de la superficie (ruido con derivadas, Voronoi con distancia a borde, AA)
+  // Funciones solo de la superficie (ruido con derivadas, Voronoi con distancia a borde, AA).
+  // Direct3D copia el cuerpo de una función en cada sitio donde se llama, y estas son largas: cada una se llama una sola vez, dentro de un bucle que empieza en uCero
+  // (un uniforme que siempre vale 0) para que tampoco lo despliegue. Así la superficie compila en Windows varias veces más rápido, con la misma imagen.
   const SURF = /* glsl */`
+  uniform int uCero;
   // simplex con gradiente analítico: (valor, d/dx, d/dy, d/dz)
   vec4 snoiseD(vec3 v){
     const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
@@ -122,47 +125,32 @@ export default function create(THREE, { sunDir }) {
     vec3 gr=-8.0*(tm.x*x0+tm.y*x1+tm.z*x2+tm.w*x3) + m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3;
     return 105.0*vec4(dot(m4,pdx), gr);
   }
-  // fbm de 3 octavas con gradiente (para la deformación de dominio)
-  vec4 fbm3D(vec3 p){ vec4 s=vec4(0.0); float a=0.5, f=1.0;
-    for(int i=0;i<3;i++){ vec4 n=snoiseD(p); s+=a*vec4(n.x, n.yzw*f); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; f*=2.03; }
-    return s; }
   // J^T·v para una entrada x = s·p + k·warp(p): lleva gradientes del espacio deformado a p
   vec3 jt(vec3 v, float s, float k, vec3 Gx, vec3 Gy, vec3 Gz){ return s*v + k*(v.x*Gx + v.y*Gy + v.z*Gz); }
-  // fbm con gradiente; fp = huella de un píxel en unidades de p. Las octavas que caerían
-  // por debajo de ~2 px se desvanecen y el bucle termina (no se pagan lejos).
-  vec4 fbmD(vec3 p, float fp, int oct){
-    vec4 s=vec4(0.0); float a=0.5, f=1.0;
-    for(int i=0;i<7;i++){
-      if(i>=oct) break;
-      float w=1.0-smoothstep(0.2,0.5,fp*f);
-      if(w<=0.0) break;
-      vec4 n=snoiseD(p*f+vec3(float(i)*7.31,float(i)*3.17,float(i)*5.13));
-      s+=a*w*vec4(n.x, n.yzw*f);
-      f*=2.02; a*=0.5;
+  // todos los campos de octavas con gradiente (valor, d/dx, d/dy, d/dz), con una sola llamada al ruido:
+  // la deformación de dominio (tres componentes de 3 octavas), los lagos (4), el relieve fino (6) y las crestas de presión (4).
+  // Las octavas que caerían por debajo de ~2 px se desvanecen y no se pagan lejos (fp = huella de un píxel en unidades de p).
+  void campos(vec3 p, float fp, out vec4 wx, out vec4 wy, out vec4 wz, out vec4 lk, out vec4 det, out vec4 rdg){
+    wx=vec4(0.0); wy=wx; wz=wx; lk=wx; det=wx; rdg=wx;
+    vec3 q=p*1.7, x=q; float a=0.5, f=1.0;
+    for(int i=uCero;i<23;i++){
+      int g=i<9?i/3:i<13?3:i<19?4:5, k=i<9?i-g*3:i<13?i-9:i<19?i-13:i-19;
+      if(k==0){ a=0.5; f=1.0; vec3 w=vec3(wx.x,wy.x,wz.x); x=g==0?q+vec3(0.0,3.1,7.2):g==1?q+vec3(5.2,1.3,2.8):g==2?q+vec3(9.1,4.7,0.4):g==3?p*1.25+vec3(7.0,2.0,5.0):g==4?p*22.0+w:p*7.0+w*1.3; }
+      float w=g<4?1.0:1.0-smoothstep(0.2,0.5,fp*(g==4?22.0:7.0)*f), h=float(k); if(w<=0.0) continue;
+      vec4 n=snoiseD(g<3?x:g<5?x*f+vec3(h*7.31,h*3.17,h*5.13):x*f+vec3(3.3,7.1,1.9)*h);
+      if(g==5){ float r=1.0-abs(n.x), sg=n.x>=0.0?1.0:-1.0; n=vec4(r*r, -2.0*r*sg*n.yzw*f); } else n=vec4(n.x, n.yzw*f);
+      n*=a*w; a*=0.5;
+      if(g<3){ x=x*2.03+vec3(1.7,9.2,3.1); f*=2.03; if(g==0) wx+=n; else if(g==1) wy+=n; else wz+=n; }
+      else if(g==3){ f*=2.02; lk+=n; } else if(g==4){ f*=2.02; det+=n; } else { f*=2.11; rdg+=n; }
     }
-    return s;
-  }
-  // crestas (ridged) con gradiente: arrugas de presión en la corteza
-  vec4 ridgedD(vec3 p, float fp){
-    vec4 s=vec4(0.0); float a=0.5, f=1.0;
-    for(int i=0;i<4;i++){
-      float w=1.0-smoothstep(0.2,0.5,fp*f);
-      if(w<=0.0) break;
-      vec4 n=snoiseD(p*f+vec3(3.3,7.1,1.9)*float(i));
-      float r=1.0-abs(n.x);
-      float sg=n.x>=0.0?1.0:-1.0;
-      s+=a*w*vec4(r*r, -2.0*r*sg*n.yzw*f);
-      f*=2.11; a*=0.5;
-    }
-    return s;
   }
   // Voronoi: distancia (en unidades de entrada) desde x al borde de celda más cercano
   // (plano bisector con el 2º y 3er punto), dirección del gradiente y celda.
   float vorEdge(vec3 x, out vec3 gdir, out vec3 cell){
     vec3 i=floor(x), f=fract(x);
     float F1=8.0, F2=8.0, F3=8.0; vec3 r1=vec3(0.0), r2=vec3(1.0), r3=vec3(2.0); vec3 c1=i;
-    for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++) for(int l=-1;l<=1;l++){
-      vec3 g=vec3(float(l),float(j),float(k)); vec3 r=g+hash33(i+g)-f; float d=dot(r,r);
+    for(int k=uCero;k<27;k++){
+      vec3 g=vec3(float(k%3),float(k/3%3),float(k/9))-1.0; vec3 r=g+hash33(i+g)-f; float d=dot(r,r);
       if(d<F1){ F3=F2; r3=r2; F2=F1; r2=r1; F1=d; r1=r; c1=i+g; }
       else if(d<F2){ F3=F2; r3=r2; F2=d; r2=r; }
       else if(d<F3){ F3=d; r3=r; }
@@ -242,23 +230,44 @@ export default function create(THREE, { sunDir }) {
         // --- deformación de dominio para placas orgánicas ---
         // (con su jacobiano: las distancias a grieta se miden en p, no en el espacio deformado,
         //  para que el ancho de las grietas no se dispare donde la deformación comprime)
-        vec3 q = p*1.7;
-        vec4 wx = fbm3D(q+vec3(0.0,3.1,7.2)), wy = fbm3D(q+vec3(5.2,1.3,2.8)), wz = fbm3D(q+vec3(9.1,4.7,0.4));
+        vec4 wx, wy, wz, lk4, det, rdg; campos(p, fp, wx, wy, wz, lk4, det, rdg);
         vec3 warp = vec3(wx.x, wy.x, wz.x);
         vec3 Gx = wx.yzw*1.7, Gy = wy.yzw*1.7, Gz = wz.yzw*1.7;
         vec3 pc = p*3.2 + warp*0.55;
 
         vec3 gH = vec3(0.0);        // gradiente del relieve (unidades de la esfera unidad)
 
+        // --- lagos de lava (distancia a la orilla con gradiente analítico) ---
+        vec3 lg = lk4.yzw*1.25; lg -= dot(lg,p)*p;
+        float lgl = max(length(lg), 0.05);
+        vec3 lgn = lg/lgl;
+        float sd = (lk4.x - 0.38)/lgl;                    // >0 dentro del lago (unidades de p)
+        float lod3 = 1.0 - smoothstep(0.0024, 0.0048, fp);
+
+        // --- las cuatro redes de celdas: placas, grietas secundarias, microgrietas (solo de cerca) y costra de los lagos (solo dentro) ---
+        vec3 gd1, gd2, gd3, gdl, cell1, celll; float e1, e2, e3, el;
+        for(int i=uCero;i<4;i++){
+          if(i==2 && lod3<=0.0 || i==3 && sd<=-0.004) continue;
+          vec3 x = i==0 ? pc : i==1 ? pc*2.6 + vec3(11.0,3.0,7.0) + warp*0.6 : i==2 ? pc*8.5 + vec3(2.0,9.0,1.0) + warp*0.3 : p*9.0 + vec3(t*0.035, t*0.012, -t*0.028) + warp*0.8;
+          vec3 g, c; float e = vorEdge(x, g, c);
+          if(i==0){ e1=e; gd1=g; cell1=c; } else if(i==1){ e2=e; gd2=g; } else if(i==2){ e3=e; gd3=g; } else { el=e; gdl=g; celll=c; }
+        }
+        // --- los ruidos sueltos ---
+        vec4 nA = vec4(0.0); vec3 nB = vec3(0.0);         // ancho de grieta, actividad, máscara de fractura, flujo A · flujo B, fumarolas, afloramientos
+        for(int i=uCero;i<7;i++){
+          if(i==6 && sd<=-0.004) continue;
+          float n = snoise(i==0 ? pc*2.2 + vec3(0.0, 0.0, t*0.01) : i==1 ? pc*0.9 + vec3(2.0,5.0,1.0) : i==2 ? p*2.3 + vec3(4.0) : i==3 ? pc*3.0 + vec3(t*0.10, -t*0.07, t*0.05)
+            : i==4 ? pc*6.9 + vec3(-t*0.13, t*0.11, -t*0.06) : i==5 ? p*5.0 + vec3(3.0) : p*4.0 + vec3(1.3, t*0.015, 2.1));
+          if(i<4) nA += n*vec4(i==0,i==1,i==2,i==3); else nB += n*vec3(i==4,i==5,i==6);
+        }
+
         // --- grietas mayores (bordes de placa) ---
-        vec3 gd1, cell1;
-        float e1 = vorEdge(pc, gd1, cell1);
         vec3 G1 = jt(gd1, 3.2, 0.55, Gx, Gy, Gz); float gl1 = max(length(G1), 0.4);
         float d1 = e1/gl1; gd1 = G1/gl1;
         float plateId = hash13(cell1);
         gH += (hash33(cell1 + 17.0) - 0.5) * 0.12;          // cada placa algo inclinada
-        float wN = snoise(pc*2.2 + vec3(0.0, 0.0, t*0.01));
-        float act1 = smoothstep(-0.65, 0.35, snoise(pc*0.9 + vec3(2.0,5.0,1.0))); // tramos más fríos
+        float wN = nA.x;
+        float act1 = smoothstep(-0.65, 0.35, nA.y); // tramos más fríos
         float wc1 = 0.0012 * (0.6 + 0.6*act1) * (1.0 + 0.45*wN);
         float core1 = lineAA(d1, wc1, fp);
         float rim1  = lineAA(d1, wc1*1.9, fp);
@@ -266,9 +275,7 @@ export default function create(THREE, { sunDir }) {
         gH += crackSlope(d1, wc1*1.3, 0.0030) * smoothstep(0.8, 2.5, wc1*2.7/fp) * gd1;
 
         // --- grietas secundarias (solo en algunas placas) ---
-        float fracMask = smoothstep(-0.15, 0.25, snoise(p*2.3+vec3(4.0)) + (plateId-0.5)*0.6);
-        vec3 gd2, cell2;
-        float e2 = vorEdge(pc*2.6 + vec3(11.0,3.0,7.0) + warp*0.6, gd2, cell2);
+        float fracMask = smoothstep(-0.15, 0.25, nA.z + (plateId-0.5)*0.6);
         vec3 G2 = jt(gd2, 8.32, 2.03, Gx, Gy, Gz); float gl2 = max(length(G2), 1.0);
         float d2 = e2/gl2; gd2 = G2/gl2;
         float wc2 = 0.0009 * (0.65 + 0.35*wN);
@@ -279,10 +286,7 @@ export default function create(THREE, { sunDir }) {
 
         // --- microgrietas: solo de cerca (se saltan por completo a distancia) ---
         float core3 = 0.0;
-        float lod3 = 1.0 - smoothstep(0.0024, 0.0048, fp);
         if(lod3 > 0.0){
-          vec3 gd3, cell3;
-          float e3 = vorEdge(pc*8.5 + vec3(2.0,9.0,1.0) + warp*0.3, gd3, cell3);
           vec3 G3 = jt(gd3, 27.2, 4.975, Gx, Gy, Gz); float gl3 = max(length(G3), 3.0);
           float d3 = e3/gl3; gd3 = G3/gl3;
           core3 = lineAA(d3, 0.00038, fp) * lod3 * (0.3 + 0.7*fracMask);
@@ -291,21 +295,12 @@ export default function create(THREE, { sunDir }) {
         }
 
         // --- flujo animado (lava viva) ---
-        float flowA = snoise(pc*3.0 + vec3(t*0.10, -t*0.07, t*0.05));
-        float flowB = snoise(pc*6.9 + vec3(-t*0.13, t*0.11, -t*0.06));
+        float flowA = nA.w, flowB = nB.x;
         float flow = clamp(0.5 + 0.32*flowA + 0.18*flowB, 0.0, 1.0);
 
         // --- relieve fino y crestas (octavas limitadas por la huella del píxel) ---
-        vec4 det = fbmD(p*22.0 + warp, fp*22.0, 6);
-        vec4 rdg = ridgedD(p*7.0 + warp*1.3, fp*7.0);
         gH += jt(det.yzw, 22.0, 1.0, Gx, Gy, Gz)*0.0024 + jt(rdg.yzw, 7.0, 1.3, Gx, Gy, Gz)*0.0040;
 
-        // --- lagos de lava (distancia a la orilla con gradiente analítico) ---
-        vec4 lk4 = fbmD(p*1.25 + vec3(7.0,2.0,5.0), 0.0, 4);
-        vec3 lg = lk4.yzw*1.25; lg -= dot(lg,p)*p;
-        float lgl = max(length(lg), 0.05);
-        vec3 lgn = lg/lgl;
-        float sd = (lk4.x - 0.38)/lgl;                    // >0 dentro del lago (unidades de p)
         float lakeAA = max(fp*0.75, 0.0005);
         float lake = smoothstep(-lakeAA, lakeAA, sd);
         float notLake = 1.0 - lake;
@@ -318,12 +313,9 @@ export default function create(THREE, { sunDir }) {
         vec3 emL = vec3(0.0); float crustK = 1.0;
         if(sd > -0.004){
           // costra que deriva lentamente, rota en placas por costuras incandescentes
-          vec3 lkp = p*9.0 + vec3(t*0.035, t*0.012, -t*0.028) + warp*0.8;
-          vec3 gdl, celll;
-          float el = vorEdge(lkp, gdl, celll);
           vec3 GL = jt(gdl, 9.0, 0.8, Gx, Gy, Gz); float gll = max(length(GL), 1.0);
           float dl = el/gll; gdl = GL/gll;
-          float hot = smoothstep(0.25, 0.85, snoise(p*4.0 + vec3(1.3, t*0.015, 2.1)));  // afloramientos
+          float hot = smoothstep(0.25, 0.85, nB.z);  // afloramientos
           float cellR = hash13(celll);
           float wl = 0.0007*(1.0 + 2.0*hot);
           float sc = lineAA(dl, wl, fp);
@@ -344,7 +336,7 @@ export default function create(THREE, { sunDir }) {
 
         // --- volcanes: cono, caldera con estanque de lava, boca, coladas radiales ---
         vec3 emV = vec3(0.0); float sulfur = 0.0, ash = 0.0, crater = 0.0;
-        for(int i=0;i<${NV};i++){
+        for(int i=uCero;i<${NV};i++){
           vec3 vd = uVolc[i].xyz; float act = uVolc[i].w;
           vec3 dv = p - vd; float d = length(dv);
           ash += smoothstep(0.42, 0.08, d);
@@ -416,7 +408,7 @@ export default function create(THREE, { sunDir }) {
         basalt = mix(basalt, vec3(0.07,0.03,0.018), clamp(halo1*act1 + halo2*0.5, 0.0, 1.0)*0.4);  // roca oxidada junto al fuego
         vec3 sulfurC = vec3(0.34,0.27,0.06);
         float sulfurAmt = clamp(sulfur,0.0,1.0) * smoothstep(-0.3,0.5,det.x) * 0.8;
-        sulfurAmt += smoothstep(0.6,0.92, snoise(p*5.0+vec3(3.0))) * 0.25;                       // fumarolas
+        sulfurAmt += smoothstep(0.6,0.92, nB.y) * 0.25;                       // fumarolas
         vec3 albedo = mix(basalt, sulfurC, clamp(sulfurAmt*notLake,0.0,1.0));
         albedo = mix(albedo, vec3(0.018,0.014,0.017), clamp(ash,0.0,1.0)*0.4);                  // tefra
         albedo = mix(albedo, vec3(0.012,0.010,0.011), crater*0.6);
