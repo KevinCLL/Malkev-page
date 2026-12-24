@@ -7,8 +7,9 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { crearCielo } from './cielo.js';
 import { crearPlaneta } from './planeta.js';
-import { compilarSinParar, crearRitmo } from './ritmo.js';
+import { compilarSinParar, crearRitmo, deUnaVez, pedir } from './ritmo.js';
 import { Revelado, haloRedondo, sinResolver } from './revelado.js';
+import { estrenar } from './estreno.js';
 
 // Hacia el sol: proa, por encima y a estribor (ilumina el lomo y el flanco de la esclusa; el planeta queda en cuarto).
 export const SUN_DIR = new THREE.Vector3(0.62, 0.55, 0.56).normalize();
@@ -31,28 +32,31 @@ function lienzo(n, dibujar) {
 
 /**
  * createEnvironment(renderer, scene, camera, opts) → env
- * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para la sombra y la adaptación del ojo), sunDir, resolucion: { cielo, planeta }, adaptar (false: resolución fija) }
- * env: { ready (Promise), compilar() (Promise), avance, ritmo, bgScene, bgCamera, sun, sunDir, planetInfo, update(dt, t), render(), dispose() }
+ * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para la sombra y la adaptación del ojo), sunDir, resolucion: { cielo, planeta }, adaptar (false: resolución fija),
+ *         luces: { SpotLight: 2, … } (las que tendrá la escena entera, para ir pidiendo programas antes de que lleguen) }
+ * env: { ready (Promise), casco(hull), *adelanta(objeto), compilar() (Promise), turno() (Promise), avance, ritmo, bgScene, bgCamera, sun, sunDir, planetInfo, update(dt, t), render(), dispose() }
  */
-export function createEnvironment(renderer, scene, camera, opts = {}) {
+export const createEnvironment = (...cosas) => deUnaVez(prepararEntorno(...cosas));
+/** Lo mismo, por partes: para montarlo sin parar la página. */
+export function* prepararEntorno(renderer, scene, camera, opts = {}) {
   const calidad = opts.calidad || 'alta';
   const sunDir = (opts.sunDir || SUN_DIR).clone().normalize();
   // Thalassa se pinta con planeta.js (pensado para verse desde la órbita). Otro id carga ese mundo de universo-3d; null, sin planeta.
   const planetaId = opts.planeta === undefined ? 'thalassa' : opts.planeta;
 
   // ---------- escena de fondo (cielo + planeta), con su propia cámara
-  const bgScene = new THREE.Scene();   // planeta (y sus luces)
+  const bgScene = new THREE.Scene();   // planeta. Thalassa y el cielo no usan luces de three: solo las lleva un mundo de universo-3d
   const skyScene = new THREE.Scene();  // cielo: se pinta antes que el planeta (sus estrellas no usan profundidad)
   const bgCamera = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.5, 6000);
-  const bgSun = new THREE.DirectionalLight(0xffffff, 3); bgSun.position.copy(sunDir).multiplyScalar(100); bgScene.add(bgSun);
-  bgScene.add(new THREE.AmbientLight(0x6a5aa0, 0.06));
   const starColor = new THREE.Color(1, 0.965, 0.915);
   const alfa = calidad === 'baja' ? 1 : 0;   // con postproceso el cielo se marca con alfa 0: el suavizado de bordes no lo toca (ver revelado.js)
   const sky = crearCielo(renderer, skyScene, { calidad, sunDir, sol: starColor, lado: opts.resolucion?.cielo, alfa });
+  yield;
   // el planeta, abajo (hacia el vientre de la nave) y un poco a estribor: al abrirse la compuerta se ve el horizonte
   const planetDir = new THREE.Vector3(0.02, -0.955, 0.30).normalize();
   let planet = planetaId === 'thalassa' ? crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }) : null, planetInfo = planet?.info || null;
 
+  yield;
   // ---------- luces de la escena del paseo
   const sun = new THREE.DirectionalLight(starColor, 3.1);
   sun.castShadow = calidad !== 'baja';
@@ -125,9 +129,11 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     };
   }
 
+  yield;
   // ---------- reflejos: PMREM del fondo (cielo + planeta), se rehace cuando carga el cielo bueno
-  let envRT = null;
   const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem._setSize(256); let envRT = pmrem._allocateTargets(); scene.environment = envRT.texture;   // todavía vacío: así los programas se piden ya con reflejos
+  const mFondo = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false });   // como el que usa three al hacer el mapa; mientras este viva no lo compila otra vez
   function rehacerReflejos() {
     const old = envRT, luz = sky.luz;
     sky.object.position.set(0, 0, 0); sky.setLuz(1); sky.sol.visible = false;   // el brillo del sol ya lo da la luz direccional
@@ -137,13 +143,8 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     scene.environment = envRT.texture;
     old?.dispose();
   }
-  { // de entrada, un cielo de dos tonos: barato, y basta para que los materiales compilen ya con reflejos (el de verdad se hace en compilar() y al acabar de hornear)
-    const g = new THREE.SphereGeometry(50, 16, 12), n = g.attributes.normal, c = new Float32Array(n.count * 3), v = new THREE.Vector3(), s = new THREE.Scene();
-    for (let i = 0; i < n.count; i++) { const k = THREE.MathUtils.smoothstep(v.fromBufferAttribute(n, i).dot(planetDir), 0.35, 0.8); c.set([0.01 + 0.12 * k, 0.008 + 0.24 * k, 0.018 + 0.44 * k], i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false }); s.add(new THREE.Mesh(g, m));
-    envRT = pmrem.fromScene(s, 0.035, 0.5, 5000); scene.environment = envRT.texture; g.dispose(); m.dispose();
-  }
 
+  yield;
   // ---------- postproceso
   let composer = null, bloom = null, revelado = null;
   const size = renderer.getSize(new THREE.Vector2());
@@ -156,7 +157,9 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     composer.addPass(bloom); composer.addPass(revelado); composer.setPixelRatio(1);   // el tamaño se da ya en píxeles
   }
 
+  yield;
   // ---------- espera a que estén horneados el cielo y el planeta (o carga otro mundo de universo-3d)
+  const mini = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer ? composer.renderTarget1.samples : 0 }), sitio = composer ? composer.readBuffer : null;   // `sitio` es donde se pinta la escena
   let vivo = true;
   const ready = (async () => {
     if (planetaId && !planet) {
@@ -165,6 +168,8 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
         const pm = await import(new URL('planets/' + planetaId + '.js', base).href), otro = (pm.default || pm.create)(THREE, { sunDir: sunDir.clone(), renderer });
         otro.object.position.copy(planetDir).multiplyScalar(otro.radius / Math.sin(THREE.MathUtils.degToRad(42))); planetInfo = otro.info || null;
         if (planetInfo?.estrella?.color != null) sun.color.setHex(planetInfo.estrella.color);
+        const luz = new THREE.DirectionalLight(0xffffff, 3); luz.position.copy(sunDir).multiplyScalar(100); bgScene.add(luz, new THREE.AmbientLight(0x6a5aa0, 0.06));
+        await compilarSinParar(renderer, [[otro.object, bgCamera, , bgScene]], { rt: sitio, vivo: () => vivo });
         if (vivo) { planet = otro; bgScene.add(otro.object); }
       } catch (e) { console.warn('[paseo] no se pudo cargar el planeta ' + planetaId + '; uso Thalassa', e); planet = crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }); planetInfo = planet.info; }
     }
@@ -173,13 +178,31 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     return true;
   })();
 
-  // ---------- fluidez: compilar sin congelar, resolución que se adapta y sombras a la mitad de ritmo
+  // ---------- preparación: todo se compila a la vez, sin parar la página, y se dibuja una vez a oscuras antes del primer fotograma
   let avisar, pedido = null; const compilado = new Promise(r => { avisar = r; });
+  const turno = () => sky.horno.turno(true), seguir = () => vivo;
+  async function preparar() {
+    // lo que three usa por dentro no cuelga de ninguna escena: el generador de reflejos, el mapa de sombras y los pases de la imagen
+    const g = new THREE.PlaneGeometry(), con = (...ms) => { const e = new THREE.Scene(); for (const m of ms) e.add(new THREE.Mesh(g, m)); return e; };
+    const mSombra = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide }), reflejos = con(pmrem._blurMaterial, mFondo), [enDestino, enLienzo] = revelado ? revelado.escenas() : [];
+    const fondo = d => [[skyScene, bgCamera, d], [bgScene, bgCamera, d]];
+    await compilarSinParar(renderer, [[scene, camera], ...(sun.castShadow ? [[con(mSombra), camera, mini, scene]] : []), ...fondo(mini), [reflejos, bgCamera, mini],
+      ...(composer ? [[enDestino, bgCamera, mini], [enLienzo, bgCamera, null], [flare.fScene, flare.fCam, mini]] : fondo(null))], { rt: sitio, vivo: seguir });
+    await sky.horno.listo(); if (!vivo) return;   // la luna y el planeta leen el ruido, y los programas que hornean se estrenan también ahora
+    const estrena = async L => { for (const [escena, camara, destino] of L) { await estrenar(renderer, escena, camara, { destino, turno, vivo: seguir, sombra: escena === scene && sun.castShadow ? sun : null }); if (!vivo) return; } };
+    await sky.horno.primero(async () => {   // el cielo y el planeta se siguen horneando después
+      await estrena([...fondo(mini), [reflejos, bgCamera, mini]]); if (!vivo) return;
+      rehacerReflejos(); await turno(); if (!vivo) return;
+      await estrena([[scene, camera, composer ? mini : null], ...(composer ? [[flare.fScene, flare.fCam, mini], [enDestino, bgCamera, mini], [enLienzo, bgCamera, null]] : fondo(null))]);
+    });
+    mSombra.dispose(); g.dispose();
+  }
   /** Con la escena ya montada: prepara todos los programas sin parar la página. Hasta que se resuelve no conviene pintar. */
-  function compilar() {
-    const pases = revelado ? revelado.escenas() : [];
-    return pedido ||= compilarSinParar(renderer, [[skyScene, bgCamera], [bgScene, bgCamera], [scene, camera], ...(flare ? [[flare.fScene, flare.fCam]] : []), ...pases.map((e, i) => [e, bgCamera, i ? null : undefined])], { rt: composer ? composer.readBuffer : null, vivo: () => vivo })
-      .then(() => { if (vivo) rehacerReflejos(); avisar(); });
+  const compilar = () => pedido ||= preparar().catch(e => console.warn('[paseo] preparar', e)).then(avisar);
+  /** Las luces que aún no han llegado a la escena; su número entra en la clave de cada programa. */
+  function faltan() {
+    const hay = {}; scene.traverseVisible(o => { if (o.isLight) hay[o.type] = (hay[o.type] || 0) + 1; });
+    return Object.entries(opts.luces || {}).flatMap(([tipo, n]) => Array.from({ length: Math.max(0, n - (hay[tipo] || 0)) }, () => new THREE[tipo]()));
   }
   const horneando = () => (planet && planet.avance !== undefined ? Math.min(sky.avance, planet.avance) : sky.avance) < 1;
   const ritmo = crearRitmo(calidad, { ocupado: horneando, fijo: opts.adaptar === false });
@@ -215,8 +238,12 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   const ctxPlaneta = { camera: bgCamera, sunDir, renderer, scene: bgScene };
   let t = 0;
   return {
-    ready, compilar, ritmo, bgScene, skyScene, bgCamera, sun, hemi, sunDir, composer, bloom,
+    ready, compilar, turno, ritmo, bgScene, skyScene, bgCamera, sun, hemi, sunDir, composer, bloom,
     get planetInfo() { return planetInfo; },
+    /** El casco, si no estaba hecho al crear el entorno: para la sombra, el destello y la adaptación del ojo. */
+    casco(hull) { opts.hull = hull; ajustarSombra(); },
+    /** Pide por partes los programas de algo recién puesto en la escena: se van preparando mientras se monta lo demás. */
+    adelanta: objeto => pedir(renderer, [[objeto, camera, sitio, scene, faltan()]]),
     /** Cuánto falta de hornear (0–1), para una barra de carga. */
     get avance() { return planet && planet.avance !== undefined ? sky.avance * 0.35 + planet.avance * 0.65 : sky.avance; },
     /** extra.dentro: la cámara está en la esclusa (el ojo se adapta a las luces de la sala). extra.visor (0–1): el visor se oscurece con el arco de soldar. */
@@ -234,7 +261,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     },
     render() {
       ritmo.fotograma();
-      if (!pedido) { pedido = Promise.resolve(); avisar(); }   // quien pinta sin llamar a compilar() no espera a nadie
+      if (!pedido) { pedido = Promise.resolve(); rehacerReflejos(); avisar(); }   // quien pinta sin llamar a compilar() no espera a nadie
       sun.shadow.needsUpdate = (cuadro++ & 1) === 0;           // el sol no se mueve: la sombra se rehace un fotograma sí y otro no
       const s = renderer.getSize(size);
       if (composer) {   // la imagen se calcula más pequeña y el último paso la lleva al lienzo
@@ -259,7 +286,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
       sky?.dispose?.();
       if (planet) { bgScene.remove(planet.object); planet.dispose?.(); planet.object.traverse?.(o => { o.geometry?.dispose?.(); }); }
       if (scene.environment === envRT?.texture) scene.environment = null;
-      envRT?.dispose(); pmrem.dispose();
+      envRT?.dispose(); pmrem.dispose(); mFondo.dispose(); mini.dispose();
       if (composer) { composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); bloom?.dispose?.(); composer.passes.forEach(p => p.dispose?.()); }
     },
   };

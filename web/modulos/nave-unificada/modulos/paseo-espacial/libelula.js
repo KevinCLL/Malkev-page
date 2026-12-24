@@ -66,7 +66,7 @@ export function ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: X, y:
     for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = b + i * (nw + 1) + j; ix.push(k, k + 1, k + nw + 2, k, k + nw + 2, k + nw + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
-  const tex = texturaAla(), op = { map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }, mat = baja ? new THREE.MeshBasicMaterial({ ...op, color: 0x8ea6cc }) : new THREE.MeshStandardMaterial({ ...op, roughness: 0.34, metalness: 0, emissive: 0xbfd8ff, emissiveMap: tex, emissiveIntensity: 0.34 });
+  const tex = texturaAla(), op = { map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }, mat = baja ? new THREE.MeshBasicMaterial({ ...op, color: 0x8ea6cc }) : new THREE.MeshStandardMaterial({ ...op, roughness: 0.34, metalness: 0, emissive: 0xbfd8ff, emissiveMap: tex, emissiveIntensity: 0.34 });
   const alas = new THREE.Mesh(g, mat); alas.name = 'alas de la Libélula'; alas.renderOrder = 2; alas.receiveShadow = !baja;
 
   // distancia: cabina y tórax, cola, alas y acceso

@@ -121,27 +121,33 @@ const mixHex = (a, b, t) => {
 const luz = (h, t) => t >= 0 ? mixHex(h, '#ffffff', t) : mixHex(h, '#000000', -t);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function textura(c, { srgb = true, rep = null, aniso = 8 } = {}) {
-  const t = new THREE.CanvasTexture(c);
+const textura = (c, o) => vestirTextura(new THREE.CanvasTexture(c), o);
+function vestirTextura(t, { srgb = true, rep = null, aniso = 8 } = {}) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   t.anisotropy = aniso;
   return t;
 }
+// Píxeles de un lienzo, de abajo arriba: así suben tal cual a la tarjeta, sin que la página les dé la vuelta.
+function pixeles(c) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, f = w * 4, data = new Uint8Array(d.length);
+  for (let y = 0; y < h; y++) data.set(d.subarray(y * f, (y + 1) * f), (h - 1 - y) * f);
+  return { width: w, height: h, data };
+}
 // Mapa de normales a partir de un lienzo de alturas (gris) o de { width, height, alturas }, con bordes cíclicos para que se pueda repetir.
+// Sale en píxeles, de abajo arriba, como los de `pixeles`.
 function normalDesdeAltura(src, fuerza = 2.5) {
   const w = src.width, h = src.height; let H = src.alturas;
   if (!H) { const s = src.getContext('2d').getImageData(0, 0, w, h).data; H = new Uint8Array(w * h); for (let i = 0; i < H.length; i++) H[i] = s[i * 4]; }
-  const c = lienzoLeido(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data, k = fuerza / 255;
-  for (let y = 0, i = 0; y < h; y++) {
-    const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
+  const o = new Uint8ClampedArray(w * h * 4), k = fuerza / 255;
+  for (let y = 0; y < h; y++) {
+    let i = (h - 1 - y) * w * 4; const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
     for (let x = 0; x < w; x++, i += 4) {
       const dx = (H[f + (x < w - 1 ? x + 1 : 0)] - H[f + (x ? x - 1 : w - 1)]) * k, dy = (H[abajo + x] - H[arriba + x]) * k, nz = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
       o[i] = 127.5 - dx * nz; o[i + 1] = 127.5 + dy * nz; o[i + 2] = 127.5 + nz; o[i + 3] = 255;
     }
   }
-  g.putImageData(out, 0, 0);
-  return c;
+  return { width: w, height: h, data: new Uint8Array(o.buffer) };
 }
 // Trama de lienzo para que los cuadros no parezcan pantallas.
 function trama(g, w, h, a = 0.05) {
@@ -1510,7 +1516,7 @@ function pintarTarima(col, alt) {
 }
 function pintarListones(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(12), n = 8, lw = w / n;
-  const v = lienzo(h, w); pintarMadera(v, { base: '#4a2f26', oscuro: '#20110b', claro: '#7a5240', seed: 8, vetas: 160 });
+  const v = lienzoLeido(h, w); pintarMadera(v, { base: '#4a2f26', oscuro: '#20110b', claro: '#7a5240', seed: 8, vetas: 160 });
   g.save(); g.translate(w, 0); g.rotate(Math.PI / 2); g.drawImage(v, 0, 0); g.restore();
   a.fillStyle = '#000'; a.fillRect(0, 0, w, h);
   for (let i = 0; i < n; i++) {
@@ -1534,7 +1540,7 @@ function pintarEstuco(c) {
 }
 // Opalia en miniatura: bandas de gigante gaseoso que encajan consigo mismas al dar la vuelta
 function pintarOpalia(c) {
-  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const k = new THREE.Color(x); return [k.r, k.g, k.b].map((v) => Math.pow(v, 1 / 2.2) * 255); });
+  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const n = hexNum(x); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return Math.pow(v < 0.04045 ? v * 0.0773993808 : Math.pow(v * 0.9478672986 + 0.0521327014, 2.4), 1 / 2.2) * 255; }); });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const a = (x / w) * TAU, v = y / h, o = 0.02 * Math.sin(a * 3 + v * 22) + 0.012 * Math.sin(a * 7 - v * 41) + 0.007 * Math.sin(a * 13 + v * 70), q = ((v + o) * 11 + 40) % tonos.length, i = Math.floor(q), f = smooth((q - i) * 1.6 - 0.3), A = tonos[i], B = tonos[(i + 1) % tonos.length];
     const m = Math.exp(-Math.pow((((x / w + 0.5) % 1) - 0.62) / 0.045, 2) - Math.pow((v - 0.63) / 0.05, 2)), k = (y * w + x) * 4;
@@ -1549,6 +1555,47 @@ function alturasPixel(n, f) {
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
+/* ------------------------------------------------------------------------------------------------
+   Las texturas se pintan en otro hilo mientras la página levanta la sala: hacerlo aquí eran de 0,3 a 0,6 s seguidos con la carga parada.
+   Cada obra devuelve los píxeles de sus texturas (el color y, si lleva relieve, el mapa de normales). Una obra solo puede usar lo que
+   está en PINCELES, porque viaja al otro hilo como texto. Si el navegador no deja abrirlo, se pintan aquí con el mismo código, de una en una.
+   ------------------------------------------------------------------------------------------------ */
+const OBRAS = {
+  madera: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); return [pixeles(c), normalDesdeAltura(c, 0.55)]; },
+  suelo: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)), a = lienzoLeido(c.width, c.height); pintarTarima(c, a); return [pixeles(c), normalDesdeAltura(a, 1.1)]; },
+  liston: (tx) => { const c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarListones(c, a); return [pixeles(c), normalDesdeAltura(a, 1.4)]; },
+  pared: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarEstuco(c); return [pixeles(c), normalDesdeAltura(c, 0.9)]; },
+  capitone: (tx) => [normalDesdeAltura(alturasPixel(tx(256), capitone), 7)],
+  tejido: () => [normalDesdeAltura(alturasPixel(128, urdimbre), 1.6)],
+  hojas: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarMonstera(c); return [pixeles(c)]; },
+  potus: (tx) => { const c = lienzoLeido(tx(128), tx(128)); pintarCorazon(c); return [pixeles(c)]; },
+  alfombra: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)); pintarAlfombra(c); return [pixeles(c)]; },
+  corcho: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarCorcho(c); return [pixeles(c)]; },
+  sabana: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarSabana(c); return [pixeles(c)]; },
+  manta: (tx) => {
+    const c0 = lienzoLeido(512, 512), a0 = lienzoLeido(512, 512), c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarPunto(c0, a0);
+    c.getContext('2d').drawImage(c0, 0, 0, c.width, c.height); a.getContext('2d').drawImage(a0, 0, 0, a.width, a.height); return [pixeles(c), normalDesdeAltura(a, 2.2)];
+  },
+  opalia: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarOpalia(c); return [pixeles(c)]; },
+};
+const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
+const cuerpoObras = () => `const lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
+${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
+const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
+onmessage = ({ data: esc }) => { const tx = (n) => Math.max(64, Math.round(n * esc)); for (const n in OBRAS) { const r = OBRAS[n](tx); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
+
+/** Encarga todas las obras y llama a `llega(nombre, texturas)` con cada una. `listas` se cumple con false si el otro hilo no ha podido: entonces hay que recorrer `aqui()`. */
+function encargarObras(esc, llega) {
+  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)); let hilo = null, fin;
+  const listas = new Promise((r) => { fin = r; }), cerrar = () => { hilo?.terminate(); hilo = null; };
+  const recibe = (n, r) => { if (!faltan.delete(n)) return; llega(n, r); if (!faltan.size) { cerrar(); fin(true); } }, seRinde = () => { cerrar(); fin(false); };
+  try {
+    const url = URL.createObjectURL(new Blob([cuerpoObras()], { type: 'text/javascript' })); hilo = new Worker(url); URL.revokeObjectURL(url);
+    hilo.onmessage = (e) => recibe(...e.data); hilo.onerror = (e) => { e.preventDefault?.(); seRinde(); }; hilo.postMessage(esc);
+  } catch { seRinde(); }
+  return { listas, seRinde, cerrar, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
+}
+
 // Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
 function conCalidad(m, calidad) {
   const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
@@ -1556,44 +1603,43 @@ function conCalidad(m, calidad) {
 }
 
 function crearMateriales(U, { calidad }) {
-  const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
+  const esc = calidad === 'baja' ? 0.5 : 1, parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
-  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
+  // texturas vacías que llena el otro hilo: `obra(nombre)` es la del color y `obra(nombre, 1)`, la del relieve
+  const huecos = {}, obra = (n, i = 0, o = {}) => {
+    const t = new THREE.DataTexture(null, 1, 1); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    texturas.push(vestirTextura(t, { aniso: alta ? 8 : 2, ...o })); (huecos[n] ||= [])[i] = t; return t;
+  };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
     if (vaiven) m.defines.VAIVEN = 1; Object.assign(m.userData, { brillos, refl }); conCalidad(m, calidad); m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
-  const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
-  std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
-  const ct = lienzoLeido(tx(1024), tx(1024)), at = lienzoLeido(ct.width, ct.height); pintarTarima(ct, at);
-  std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
-  const cl = lienzo(tx(512), tx(512)), al = lienzoLeido(cl.width, cl.height); pintarListones(cl, al);
-  std('liston', { map: T(cl, { rep }), normalMap: T(normalDesdeAltura(al, 1.4), { srgb: false, rep }), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
-  const ce = cvLeido(512, 512, pintarEstuco);
-  std('pared', { map: T(ce, { rep }), normalMap: T(normalDesdeAltura(ce, 0.9), { srgb: false, rep }), normalScale: N(0.5), roughness: 0.93 });
-  std('capitone', { normalMap: T(normalDesdeAltura(alturasPixel(tx(256), capitone), 7), { srgb: false, rep }), normalScale: N(1), roughness: 0.78 }, { brillos: true });
-  const nt = T(normalDesdeAltura(alturasPixel(128, urdimbre), 1.6), { srgb: false, rep });
+  const rep = [1, 1], N = (v) => new THREE.Vector2(v, v), relieve = { srgb: false, rep };
+  std('madera', { map: obra('madera', 0, { rep }), normalMap: obra('madera', 1, relieve), normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
+  std('suelo', { map: obra('suelo', 0, { rep, aniso: 16 }), normalMap: obra('suelo', 1, relieve), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
+  std('liston', { map: obra('liston', 0, { rep }), normalMap: obra('liston', 1, relieve), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
+  std('pared', { map: obra('pared', 0, { rep }), normalMap: obra('pared', 1, relieve), normalScale: N(0.5), roughness: 0.93 });
+  std('capitone', { normalMap: obra('capitone', 0, relieve), normalScale: N(1), roughness: 0.78 }, { brillos: true });
+  const nt = obra('tejido', 0, relieve);
   std('tejido', { normalMap: nt, normalScale: N(0.55), roughness: 0.96, side: THREE.DoubleSide });
   std('mate', { roughness: 0.75 });
   std('satin', { roughness: 0.34 }, { brillos: true, refl: 0.5 });
   std('metal', { roughness: 0.33, metalness: 0.92 }, { brillos: true, refl: 1 });
-  std('hojas', { map: T(cv(256, 256, pintarMonstera)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.5 }, { brillos: true, vaiven: true });
-  std('potus', { map: T(cv(128, 128, pintarCorazon)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55 }, { brillos: true, vaiven: true });
+  std('hojas', { map: obra('hojas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.5 }, { brillos: true, vaiven: true });
+  std('potus', { map: obra('potus'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55 }, { brillos: true, vaiven: true });
   std('tallos', { roughness: 0.7 }, { vaiven: true });
-  std('alfombra', { map: T(cv(1024, 1024, pintarAlfombra)), roughness: 1 });
-  std('corcho', { map: T(cv(512, 256, pintarCorcho)), roughness: 1 });
-  const cs = cv(256, 256, pintarSabana);
-  std('sabana', { map: T(cs, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
-  const cp = lienzo(tx(512), tx(512)), ap = lienzoLeido(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzoLeido(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
-  std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
+  std('alfombra', { map: obra('alfombra'), roughness: 1 });
+  std('corcho', { map: obra('corcho'), roughness: 1 });
+  std('sabana', { map: obra('sabana', 0, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
+  std('manta', { map: obra('manta', 0, { rep }), normalMap: obra('manta', 1, relieve), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
-  { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
+  { const t = obra('opalia'); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
+  const obras = encargarObras(esc, (n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; }));
   return {
-    M, texturas, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
-    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
+    M, texturas, std, T, obras,
+    dispose() { obras.cerrar(); for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }
 
@@ -1603,7 +1649,8 @@ function crearMateriales(U, { calidad }) {
    ------------------------------------------------------------------------------------------------ */
 const NOGAL = 0xffffff, NOGAL_OSC = 0x9a8a86, NOGAL_CLARO = 0xffe6cf, LATON = 0xd9a866, ACERO = 0x8f86ad, GRAFITO = 0x2a2438, CIRUELA = 0x80587f, OCRE = 0xc98a3c, VIOLETA_PARED = 0x77589a;
 
-function construirSala({ T, M, R, W, D, H, calidad, medio }) {
+// generador: cede el paso entre mueble y mueble
+function* construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const xL = -W / 2, xR = W / 2, zB = -D / 2, zF = D / 2, yT = H - 0.034, A = 1.36, zA = zB + 1.62, zP = zB + 0.26;
   const col = [], P = {};                        // colisiones y puntos de interés
   const colisiona = (x0, z0, x1, z1) => col.push([x0, z0, x1, z1]);
@@ -1643,6 +1690,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   // dos vigas que prolongan la alcoba hasta la puerta
   for (const s of [-1, 1]) T.caja(M.madera, s < 0 ? [-A, -A + 0.13] : [A - 0.13, A], [yT - 0.17, yT], [zB + 1.2, zF], { color: NOGAL_OSC, paso: 0.3, r: 0.012 });
 
+  yield;
   /* ---- alcoba ---- */
   const ojo = { x: 0, y: 1.37, z: zB + 0.05, r: 0.56 };
   {
@@ -1736,6 +1784,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.tira(G_CALIDA, [-1.28, 2.23, zA + 0.05], [1.28, 2.23, zA + 0.05], 0.17, { alcance: 3.6 }); }
   colisiona(-A, zB, A, zA + 0.03);
 
+  yield;
   /* ---- escritorio ---- */
   const dAncho = Math.min(1.9, W / 2 - A - 0.32), dx1 = -A - 0.2, dx0 = dx1 - dAncho, xm = dx0 + (dAncho - 0.42) / 2 + 0.02, yM = 0.77;
   T.caja(M.madera, [dx0, dx1], [0.735, yM], [zB + 0.025, zB + 0.73], { paso: 0.09, r: 0.01, color: NOGAL_CLARO });
@@ -1794,6 +1843,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const marco = (cx, cy, z, w, h, g = 0.028, prof = 0.03, mat = M.madera, color = NOGAL_CLARO) => { T.caja(mat, [cx - w / 2 - g, cx + w / 2 + g], [cy + h / 2, cy + h / 2 + g], [z, z + prof], { color, ocl: false, r: 0.005, paso: 0.3 }); T.caja(mat, [cx - w / 2 - g, cx + w / 2 + g], [cy - h / 2 - g, cy - h / 2], [z, z + prof], { color, ocl: false, r: 0.005, paso: 0.3 }); for (const s of [-1, 1]) T.caja(mat, s < 0 ? [cx - w / 2 - g, cx - w / 2] : [cx + w / 2, cx + w / 2 + g], [cy - h / 2, cy + h / 2], [z, z + prof], { color, ocl: false, r: 0.005, paso: 0.3, veta: 1 }); };
   marco(corcho.x, corcho.y, corcho.z - 0.01, corcho.w, corcho.h, 0.024);
 
+  yield;
   /* ---- segundo ojo de buey, pequeño, sobre la planta ---- */
   const ojo2 = calidad === 'baja' || !amplia ? null : { x: xL + 0.52, y: 1.98, z: zB + 0.034, r: 0.24 };
   if (ojo2) {
@@ -1803,6 +1853,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.disco(G_OJO, [ojo2.x, ojo2.y, zB + 0.09], [0, 0, 1], 0.2, 0.3, { alcance: 2.6, muestras: 4 });
   }
 
+  yield;
   /* ---- aparador, balda y tesoros ---- */
   const aAncho = Math.min(1.75, W / 2 - A - 0.36), ax0 = A + 0.2, ax1 = ax0 + aAncho, yA = 0.745;
   for (const x of [ax0 + 0.06, ax1 - 0.06]) for (const z of [zB + 0.09, zB + 0.42]) T.pon(M.metal, new THREE.CylinderGeometry(0.013, 0.009, 0.11, 10), { x, y: 0.055, z }, { color: LATON });
@@ -1884,6 +1935,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.punto(G_OJO, [x - 0.07, y, z + 0.03], 0.085, { r: 0.13, alcance: 2.4, muestras: 7 }); P.luna = [x, y, z];
   }
 
+  yield;
   /* ---- plantas ---- */
   const hojaG = (l, a, caida, seg = 7) => { const g = new THREE.PlaneGeometry(a, l, 4, seg); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) / l + 0.5, x = p.getX(i); p.setXYZ(i, x, (v) * l * (1 - caida * v * 0.25), -caida * l * v * v * 0.55 - Math.abs(x) * 0.28 + Math.sin(v * 9 + x * 20) * 0.004); } g.computeVertexNormals(); return g; };
   const vaiven = (g, f, base = 0) => { const p = g.attributes.position, a = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { a[i * 2] = base(i, p); a[i * 2 + 1] = f; } g.setAttribute('aVaiven', new THREE.BufferAttribute(a, 2)); return g; };
@@ -1917,6 +1969,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     });
   }
 
+  yield;
   /* ---- butaca de lectura con lámpara de pie ---- */
   if (amplia) {
     const bx = xR - 0.98, bzz = zB + 2.28, giro = -1.95; P.butaca = [bx, 0.6, bzz]; P.butacaGiro = giro;
@@ -1944,6 +1997,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     colisiona(tx - 0.2, tz - 0.2, tx + 0.2, tz + 0.2);
   }
 
+  yield;
   /* ---- armario empotrado, baúl, percha ---- */
   if (amplia) {
     const z0 = zF - 3.35, z1 = zF - 0.62, xi = xL + 0.58;
@@ -2011,6 +2065,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   T.pon(M.neonTiras, new THREE.CylinderGeometry(0.008, 0.008, 0.004, 16), { x: P.interruptor[0], y: 1.25, z: zF - 0.036, rx: Math.PI / 2, orden: 'XYZ' });
   T.caja(M.satin, [P.interruptor[0] - 0.022, P.interruptor[0] + 0.022], [1.175, 1.235], [zF - 0.041, zF - 0.032], { r: 0.004, color: 0x6f659a, ocl: false });
 
+  yield;
   /* ---- alfombra y zapatillas ---- */
   const alf = { x: 0, z: zA + 1.28, r: 1.22 };
   T.pon(M.alfombra, geoParam(56, 10, (u, v) => [alf.x + Math.cos(u * TAU) * v * alf.r, 0.026, alf.z + Math.sin(u * TAU) * v * alf.r], { uv: (u, v) => [0.5 + Math.cos(u * TAU) * v * 0.5, 0.5 + Math.sin(u * TAU) * v * 0.5] }));
@@ -2022,6 +2077,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.mancha(0, 0.001, 0, 0.09, 0.17, 0.6);
   });
 
+  yield;
   /* ---- cuadros: marco, paspartú y aplique ---- */
   const cuadros = [];
   const cuadro = (id, titulo, sub, texto, pared, u, y, w, h) => {
@@ -2377,7 +2433,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
     papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
     mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('enMano', { map: atlasFav.t, roughness: 0.52 }, { brillos: true, refl: 0.15 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
-    S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
+    S = yield* construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
     S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
     colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell });
@@ -2788,9 +2844,11 @@ export function init(escena, sitio = {}, opciones = {}) {
   const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 12) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
   // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
+  // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
+  const obrasListas = async () => { const bien = await Promise.race([mat.obras.listas, new Promise((r) => setTimeout(r, 8000, false))]); if (!bien && vivo) { mat.obras.seRinde(); await andar(mat.obras.aqui()); } return vivo; };
   const listo = (async () => {
     let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
-    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); o.progreso?.(1); emitir('listo', null); return api;
+    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obrasListas()) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

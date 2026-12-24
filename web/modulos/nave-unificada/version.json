@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T22:17:39",
+ "construida": "2026-12-24T22:39:58",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -19,11 +19,11 @@
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-24T17:29:49"
+   "modificado": "2026-12-24T22:35:40"
   },
   "civilizaciones": {
    "ficheros": 2,
-   "modificado": "2026-12-24T20:12:42"
+   "modificado": "2026-12-24T22:24:00"
   },
   "controles-moviles": {
    "ficheros": 1,
@@ -51,7 +51,7 @@
   },
   "libreria-3d": {
    "ficheros": 23,
-   "modificado": "2026-12-23T21:20:11"
+   "modificado": "2026-12-24T22:19:35"
   },
   "logros": {
    "ficheros": 6,
@@ -74,8 +74,8 @@
    "modificado": "2026-12-24T07:23:25"
   },
   "paseo-espacial": {
-   "ficheros": 17,
-   "modificado": "2026-12-24T17:33:11"
+   "ficheros": 18,
+   "modificado": "2026-12-24T22:21:53"
   },
   "planetas-hobby": {
    "ficheros": 1,
@@ -115,7 +115,7 @@
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-12-24T17:33:11"
+   "modificado": "2026-12-24T22:21:54"
   }
  },
  "parches": [
@@ -130,9 +130,8 @@
   "modulos/kallax-3d/kallax-3d.js",
   "modulos/kallax-3d/kallax-3d.js",
   "integracion.js",
-  "modulos/camarote/camarote.js",
-  "modulos/camarote/camarote.js",
   "universo-3d/universo.js",
+  "modulos/libreria-3d/libreria-3d.js",
   "modulos/libreria-3d/libreria-3d.js",
   "index.html",
   "index.html",
@@ -172,5 +171,5 @@
  ],
  "omitidas": {},
  "canon": "canon: 137 cambios hechos en 37 ficheros, 20 ya estaban, 0 saltados",
- "precargas": 186
+ "precargas": 187
 }

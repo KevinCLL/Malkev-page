@@ -3,7 +3,7 @@
 // 2) «Ponerse el traje» o la compuerta abren el modo a pantalla completa 'paseo' (M.modos.entrar si existe; si no, a mano).
 // 3) Al volver, el capitán sigue en la esclusa.
 import * as THREE from 'three';
-import { init, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido, densidad } from './paseo-espacial.js';
+import { preparar, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido, densidad } from './paseo-espacial.js';
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
@@ -16,8 +16,12 @@ async function pinturaDelHangar(M) {
   return { paleta: u.paleta, dibujar };
 }
 
-/** Renderer, escena y cámara propios sobre `canvas` (o uno nuevo dentro de `container`). Devuelve { paseo, start, stop, dispose }. */
-export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, pintura, onReturn }) {
+/**
+ * Renderer, escena y cámara propios sobre `canvas` (o uno nuevo dentro de `container`). Se resuelve con { paseo, renderer, start, stop, dispose } cuando ya está todo
+ * preparado y con el primer fotograma hecho, sin parar la página mientras. Con `vivo()` falso a medio montar lo suelta todo y se resuelve con null.
+ * `telon: false` si quien llama ya tapa la espera; `pintura` puede ser una promesa.
+ */
+export async function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_POR_DEFECTO, planeta, pintura, onReturn, vivo = () => true, telon = true }) {
   const q = calidad || (esTactil() ? 'media' : 'alta');
   const propio = !canvas;
   const c = canvas || Object.assign(document.createElement('canvas'), { style: 'display:block;width:100%;height:100%;touch-action:none' });
@@ -37,22 +41,24 @@ export function crearModo({ container, canvas, calidad, audio, layout = LAYOUT_P
     if (audio?.context instanceof (window.AudioContext || Object)) au = { context: audio.context, destination: audio.destination };
     else if (typeof audio?.context === 'function') au = { context: audio.context(), destination: audio.bus?.('efectos') };
   } catch { au = undefined; }
-  const paseo = init(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, pintura, onReturn });
   const reloj = new THREE.Clock();
   addEventListener('resize', ajustar);
-  let vivo = true;
+  let paseo = null, abierto = true;
+  function dispose() {
+    if (!abierto) return; abierto = false;
+    removeEventListener('resize', ajustar);
+    renderer.setAnimationLoop(null);
+    paseo?.dispose(); liberarCompartido(renderer);   // corta el horneado del cielo si aún seguía
+    renderer.dispose(); renderer.forceContextLoss();
+    if (propio) c.remove();
+  }
+  try { paseo = await preparar(renderer, scene, camera, { layout, container, calidad: q, audio: au, planeta, pintura: await pintura, onReturn, vivo, telon }); } catch (e) { dispose(); throw e; }
+  if (!paseo) { dispose(); return null; }
   return {
     paseo, renderer,
     start() { reloj.getDelta(); renderer.setAnimationLoop(() => paseo.update(reloj.getDelta())); },
     stop() { renderer.setAnimationLoop(null); },
-    dispose() {
-      if (!vivo) return; vivo = false;
-      removeEventListener('resize', ajustar);
-      renderer.setAnimationLoop(null);
-      paseo.dispose(); liberarCompartido(renderer);   // corta el horneado del cielo si aún seguía
-      renderer.dispose(); renderer.forceContextLoss();
-      if (propio) c.remove();
-    },
+    dispose,
   };
 }
 
@@ -84,26 +90,25 @@ export default async function montar(M) {
 
   async function entrar() {
     if (activo) return; activo = true;
+    // Se monta en una caja suelta, que se cuelga cuando la nave ya está en negro: su fundido dura más de medio segundo y esa espera se aprovecha.
+    const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0;background:#000';
+    let obra = null, colgada = false, fuera = false, volver = null;
+    const empezar = () => obra ||= crearModo({ container: caja, calidad: calidad(), audio: M.audio, layout, pintura: pinturaDelHangar(M), telon: false, onReturn: r => volver?.(r), vivo: () => !fuera && (!colgada || caja.isConnected) });
+    const crear = ({ contenedor, salir }) => { volver = salir; contenedor.appendChild(caja); colgada = true; return empezar(); };
+    const pronto = setTimeout(() => empezar().catch(() => {}), 120);   // con el fundido ya en marcha; si falla, se cuenta al esperarla en `crear`
     try {
-      if (M.modos?.entrar) {
-        // La capa unificada hace el fundido, para la nave, pone el ambiente y nos devuelve a la esclusa.
-        // El botón «⟵ Volver a la nave» y Esc los pone el HUD del traje (regreso por la esclusa).
-        await M.modos.entrar('paseo', {
-          ambiente: 'paseo', lienzo: true, botonSalir: false, salirConEsc: false,
-          crear: async ({ canvas, contenedor, salir, calidad: q, audio }) =>
-            crearModo({ container: contenedor, canvas, calidad: q || calidad(), audio: audio || M.audio, layout, pintura: await pinturaDelHangar(M), onReturn: r => salir(r) }),
-        });
-      } else {
-        await aMano();
-      }
+      // La capa unificada hace el fundido, para la nave, pone el ambiente y nos devuelve a la esclusa.
+      // El botón «⟵ Volver a la nave» y Esc los pone el HUD del traje (regreso por la esclusa).
+      if (M.modos?.entrar) await M.modos.entrar('paseo', { ambiente: 'paseo', lienzo: false, botonSalir: false, salirConEsc: false, crear });
+      else await aMano(crear);
     } catch (e) {
       console.error('[paseo]', e);
       M.showPanel?.('Esclusa', 'Compuerta bloqueada', 'El ciclo de la esclusa no ha respondido. Inténtalo de nuevo en un momento.');
-    } finally { activo = false; }
+    } finally { activo = false; fuera = true; clearTimeout(pronto); obra?.then(m => m?.dispose(), () => {}); }
   }
 
   // Sin capa unificada: lo mismo que hacen el universo y el vuelo libre en la nave.
-  async function aMano() {
+  async function aMano(crear) {
     const fade = document.getElementById('fade');
     const fundido = async v => { if (fade) { fade.style.opacity = v; await esperar(650); } };
     await fundido(1);
@@ -116,9 +121,9 @@ export default async function montar(M) {
     document.body.appendChild(wrap);
     let fin; const terminado = new Promise(r => { fin = r; });
     let modo;
-    try { modo = crearModo({ container: wrap, calidad: calidad(), audio: M.audio, layout, pintura: await pinturaDelHangar(M), onReturn: r => fin(r) }); modo.start(); }
+    try { modo = await crear({ contenedor: wrap, salir: fin }); modo.start(); }
     catch (e) { wrap.remove(); restaurar(); await fundido(0); throw e; }
-    await esperar(150); await fundido(0);
+    await fundido(0);
     const r = await terminado;
     await fundido(1);
     modo.dispose(); wrap.remove();

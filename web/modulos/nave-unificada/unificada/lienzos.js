@@ -2,8 +2,8 @@
 //
 // Darle otro tamaño a un lienzo lo borra. Casi todos los modos ajustan la resolución al final del fotograma, después de haber
 // pintado, así que ese fotograma salía entero en negro (hallazgo del hilo de la web). Aquí se aplaza: si un lienzo 3D que ya se ha
-// pintado cambia de tamaño dentro del mismo fotograma, el cambio de verdad se hace justo antes de volver a pintar en él. Quien
-// pregunta por su tamaño recibe ya el nuevo.
+// pintado cambia de tamaño dentro del mismo fotograma, el cambio de verdad se hace justo antes de volver a pintar en él, aunque sea
+// varios fotogramas después: hasta entonces se sigue viendo lo último que había. Quien pregunta por su tamaño recibe ya el nuevo.
 //
 // También da la hora de cada fotograma (`cuadro`), que va al ritmo de la pantalla y es la misma para todos los módulos.
 const P = globalThis.HTMLCanvasElement?.prototype, ANCHO = P && Object.getOwnPropertyDescriptor(P, 'width'), ALTO = P && Object.getOwnPropertyDescriptor(P, 'height');
@@ -49,7 +49,7 @@ export function sinParpadeo() {
   }
   const raf = globalThis.requestAnimationFrame.bind(globalThis);
   globalThis.requestAnimationFrame = f => raf(t => {
-    if (!dentro && t !== ahora) for (const l of [...pendientes.keys()]) aplicar(l);
+    if (!dentro && t !== ahora) for (const l of [...pendientes.keys()]) if (!l.isConnected) aplicar(l);   // en ese ya no va a pintar nadie
     ahora = t; dentro++; try { f(t); } finally { dentro--; }
   });
   // Un ResizeObserver avisa con el fotograma ya pintado y justo antes de que la pantalla lo enseñe: el tamaño que cambie ahí también espera

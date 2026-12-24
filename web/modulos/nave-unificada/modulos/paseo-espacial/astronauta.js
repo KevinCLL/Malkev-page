@@ -2,11 +2,16 @@
 // Origen en el centro del pecho, mirando a −Z; cada tramo de brazo o pierna nace en su articulación y cuelga hacia −Y.
 import * as THREE from 'three';
 import { Taller, MAT, materialChapa } from './casco.js';
-import { guante } from './guante.js';
+import { guante, tallarGuante } from './guante.js';
+import { deUnaVez } from './ritmo.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Largos de brazo, antebrazo, muslo y pantorrilla. */
 export const TRAMOS = { LB: 0.31, LA: 0.29, LM: 0.42, LP: 0.41 };
+
+const FINURA = { alta: 0.0027, media: 0.0034, baja: 0.0042 }, COLGADO = 0.0062;   // metros
+/** Deja modelados, por partes, los guantes de una postura: `guanteEn` los coge ya hechos. */
+export const modelarGuante = (pose, calidad = 'alta', celda = FINURA[calidad] || FINURA.alta) => tallarGuante(pose, celda);
 
 /** Funciones que modelan cada pieza en un `Taller`. `celda`: finura de los guantes (metros). */
 export function piezasTraje(calidad = 'alta', { celda } = {}) {
@@ -41,7 +46,7 @@ export function piezasTraje(calidad = 'alta', { celda } = {}) {
     pierna(T) { tramo(0.092, 0.07, LP, false)(T); T.usa(MAT.grafitoLiso, 8); T.caja(0, -LP - 0.055, -0.045, 0.062, 0.05, 0.135, 0.025); T.usa(MAT.perlaLisa, 8); T.caja(0, -LP - 0.02, -0.03, 0.066, 0.04, 0.1, 0.025); },
     /** guante (ver guante.js: la barra pasa por el origen, a lo largo de X) con su anillo de muñeca */
     guanteEn: (pose, s) => T => {
-      T.suma(guante(pose, s, { celda: celda || (baja ? 0.0042 : calidad === 'media' ? 0.0034 : 0.0027) }));
+      T.suma(guante(pose, s, { celda: celda || FINURA[calidad] || FINURA.alta }));
       T.usa(MAT.metal, 6); torneado(T, [[0.129, 0.045], [0.129, 0.0525], [0.143, 0.0525], [0.143, 0.045]], S, 1, 1, 0, 0, 0.0128); T.usa(MAT.violeta, 6); torneado(T, [[0.133, 0.0515], [0.133, 0.0538], [0.139, 0.0538], [0.139, 0.0515]], S, 1, 1, 0, 0, 0.0128);
     },
     visor() { const g = new THREE.SphereGeometry(0.199, 36, 24, Math.PI * 1.17, Math.PI * 0.66, Math.PI * 0.26, Math.PI * 0.42); g.scale(0.95, 1.02, 1.06); return g; },
@@ -54,25 +59,29 @@ export const materialVisor = () => new THREE.MeshPhysicalMaterial({ color: 0xc58
  * Traje vacío de pie, como cuelga en la taquilla: { geo, geoVisor, alto }. Suelas en y = 0, mira a +Z.
  * Una sola geometría para el cuerpo (material de chapa) y otra para el visor.
  */
-export function trajeDePie(calidad = 'media') {
-  const P = piezasTraje(calidad, { celda: 0.0062 }), T = new Taller(), { LB, LA, LM, LP } = TRAMOS;
+export const trajeDePie = calidad => deUnaVez(vestirTraje(calidad));
+export function* vestirTraje(calidad = 'media') {
+  yield* tallarGuante('suelta', COLGADO);
+  const P = piezasTraje(calidad, { celda: COLGADO }), T = new Taller(), { LB, LA, LM, LP } = TRAMOS;
   const alto = LM + LP + 0.105 + 0.36, base = new THREE.Matrix4().makeTranslation(0, alto, 0).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
   const M = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)));
   const en = (m, f, sem = 0) => T.con(new THREE.Matrix4().multiplyMatrices(base, m), () => { T.usa(MAT.tela, sem); f(T); });
   en(M(0, 0, 0), P.torso, 1); en(M(0, 0, 0), P.casco, 2); en(M(0, 0, 0), P.soporteVital, 3);
   for (const s of [-1, 1]) {
+    yield;
     const hombro = M(s * 0.255, 0.12, 0, 0.10, 0, s * 0.13), codo = hombro.clone().multiply(M(0, -LB, 0, 0.26, 0, -s * 0.05)), muneca = codo.clone().multiply(M(0, -LA, 0, 0.05, 0, 0));
     en(hombro, P.tramo(0.082, 0.068, LB, true), 4 + s); en(codo, P.tramo(0.068, 0.054, LA, false, true), 7 + s);
     en(muneca.multiply(M(0, -0.13, 0, 0, s * Math.PI / 2 + Math.PI, 0)), P.guanteEn('suelta', s), 9 + s);   // dorso hacia fuera, pulgar al frente
     const cadera = M(s * 0.115, -0.36, 0, 0.02, 0, s * 0.03); en(cadera, P.tramo(0.112, 0.09, LM, true), 12 + s); en(cadera.clone().multiply(M(0, -LM, 0, -0.05, 0, -s * 0.03)), P.pierna, 15 + s);
   }
+  yield;
   const geoVisor = P.visor(); geoVisor.applyMatrix4(new THREE.Matrix4().multiplyMatrices(base, M(0, 0.36, 0)));
   return { geo: T.geometria(), geoVisor, alto: alto + 0.56 };
 }
 
 /** Un par de guantes vacíos sobre una mesa: palmas abajo en y = 0, dedos hacia +X, separados 0,17 m en Z. Una geometría. */
 export function guantesSueltos(calidad = 'media') {
-  const P = piezasTraje(calidad, { celda: 0.0062 }), T = new Taller();
+  const P = piezasTraje(calidad, { celda: COLGADO }), T = new Taller();
   for (const s of [-1, 1]) T.con(new THREE.Matrix4().makeRotationY(s * 0.16).setPosition(0, 0.032, -s * 0.085).multiply(new THREE.Matrix4().makeBasis(V(0, 0, -1), V(-1, 0, 0), V(0, 1, 0))), () => { T.usa(MAT.tela, 20 + s); P.guanteEn('suelta', s)(T); });
   return T.geometria();
 }

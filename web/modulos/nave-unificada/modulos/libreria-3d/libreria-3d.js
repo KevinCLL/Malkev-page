@@ -439,11 +439,19 @@ export function crearLibreria(op = {}) {
   const cargas = [];
   const texAtlas = pagsAtlas.map((_, p) => {
     const t = D(new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    cargas.push(new Promise(res => new THREE.TextureLoader().load(urlPagAtlas(p), tx => {
-      t.image = tx.image; t.needsUpdate = true; tx.dispose(); res();
-    }, undefined, () => { console.warn('[libreria-3d] no se pudo cargar', urlPagAtlas(p)); res(); })));
+    cargas.push(pedirPagina(urlPagAtlas(p)).then(img => { t.image = img; t.flipY = img instanceof HTMLImageElement; t.needsUpdate = true; },
+      () => console.warn('[libreria-3d] no se pudo cargar', urlPagAtlas(p))));
     return t;
   });
+  // La lámina entera ocupa 24 MB sin comprimir. Un <img> se descodifica al subirlo a la tarjeta, con la página parada (0,2 a 0,7 s en
+  // Windows); createImageBitmap lo hace en otro hilo. A cambio, WebGL no da la vuelta a un ImageBitmap: se pide ya cabeza abajo.
+  async function pedirPagina(url) {
+    if (window.createImageBitmap) try {
+      const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+      return await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    } catch { /* abierta como fichero, o un navegador sin esas opciones: como siempre */ }
+    return new THREE.ImageLoader().loadAsync(url);
+  }
   function rectPortada(l) {
     if (!atlas || l.portada == null) return null;
     const p = Math.floor(l.portada / porPagina), k = l.portada % porPagina;
@@ -1030,7 +1038,10 @@ export function crearLibreria(op = {}) {
     // portada: primero la del atlas y, cuando llega su lámina, la grande
     const pc = m.lienzos.portada, ctx = pc.getContext('2d'), rp = r.rectPortada;
     const img = rp && texAtlas[rp.p]?.image;
-    if (img && img.width) ctx.drawImage(img, rp.x, rp.y, rp.w, rp.h, 0, 0, pc.width, pc.height);
+    if (img && img.width) {
+      if (texAtlas[rp.p].flipY) ctx.drawImage(img, rp.x, rp.y, rp.w, rp.h, 0, 0, pc.width, pc.height);
+      else { ctx.save(); ctx.translate(0, pc.height); ctx.scale(1, -1); ctx.drawImage(img, rp.x, img.height - rp.y - rp.h, rp.w, rp.h, 0, 0, pc.width, pc.height); ctx.restore(); }
+    }
     else { ctx.save(); ctx.scale(pc.width / 512, pc.height / 768); dibujarContra(ctx, 512, 768, r.vista, e, fuentes); ctx.restore(); }
     m.tex.portada.needsUpdate = true;
     const rh = rectHD(l);
@@ -1316,7 +1327,7 @@ export function crearLibreria(op = {}) {
       const a = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       for (const p of paginasLomo) p.tex.anisotropy = a; for (const t of texAtlas) t.anisotropy = a;
       // las texturas grandes suben a la GPU durante la carga, no la primera vez que se mira la estantería
-      listo.then(() => { if (vivo) for (const t of [...texAtlas, ...paginasLomo.map(p => p.tex)]) renderer.initTexture?.(t); });
+      // (las sube la cortina de la nave)
     }
     return api;
   }

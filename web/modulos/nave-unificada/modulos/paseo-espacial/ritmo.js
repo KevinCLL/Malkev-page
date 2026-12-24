@@ -3,25 +3,51 @@
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
+// ---------- trabajo por partes: un generador que se para (`yield`) cada pocos milisegundos
+let canal = null; const relevos = [];
+/** Deja que la página atienda lo suyo (pintar, el ratón) y sigue enseguida; un setTimeout espera 4 ms como poco. */
+export const relevo = () => new Promise(r => { if (!canal) { canal = new MessageChannel(); canal.port1.onmessage = () => relevos.shift()?.(); } relevos.push(r); canal.port2.postMessage(0); });
+/** Acaba de una vez un trabajo escrito por partes y devuelve su resultado. */
+export function deUnaVez(partes) { let r; do r = partes.next(); while (!r.done); return r.value; }
+/** El mismo trabajo sin parar la página: en tandas de `ms`. Se resuelve con su resultado, o con null si `vivo()` deja de ser cierto. */
+export async function porTandas(partes, { ms = 8, vivo = () => true } = {}) {
+  for (;;) {
+    const fin = performance.now() + ms; let r;
+    do { r = partes.next(); if (r.done) return r.value; } while (performance.now() < fin);
+    await relevo(); if (!vivo()) { partes.return(); return null; }
+  }
+}
+
 /**
- * Pide de una vez todos los programas de [[escena, cámara], …] y espera, sin bloquear, a que el controlador los termine.
+ * Pide los programas de cada material, objeto a objeto, para poder repartirlo: con luces y todo, three tarda de uno a tres milisegundos en cada uno.
+ * `extra`, el quinto de cada pareja, son luces que aún no están en la escena y sí estarán al pintar: su número entra en la clave de cada programa.
+ */
+export function* pedir(renderer, parejas, rt = null) {
+  for (const [escena, camara, destino = rt, luces = null, extra = []] of parejas) {
+    let raiz = escena; while (raiz.parent) raiz = raiz.parent;
+    const suyas = luces && raiz !== luces, cosas = [];   // las luces de un objeto que ya está en la escena las cuenta la escena
+    escena.traverse(o => { for (const m of new Set([o.material, o.userData.mat])) if (m) cosas.push([o, m]); });   // userData.mat: el material de verdad de lo que ahora está oculto
+    const uno = { traverse: f => f(uno.o), traverseVisible: f => { if (suyas) escena.traverseVisible(f); extra.forEach(f); } };
+    for (const [o, m] of cosas) {
+      const rt0 = renderer.getRenderTarget(), m0 = o.material; renderer.setRenderTarget(destino); uno.o = o; o.material = m;
+      try { renderer.compile(uno, camara, luces || escena); } catch (e) { console.warn('compilar', e); }
+      o.material = m0; renderer.setRenderTarget(rt0); yield;
+    }
+  }
+}
+const pidiendo = new WeakMap();   // por cada renderer, cuántas tandas se están pidiendo ahora mismo
+/**
+ * Pide todos los programas de [[escena, cámara], …] sin parar la página y espera a que la tarjeta los termine.
  * `rt` es donde se van a pintar (en un destino la salida es lineal; en el lienzo lleva tono y sRGB: son programas distintos); una pareja puede traer el suyo de tercero.
- * De cuarto, la escena de la que salen las luces y los reflejos, cuando lo que se compila es un objeto suelto que irá en ella.
- * Como `renderer.compileAsync`, pero vale para varias escenas y no falla si un material se libera mientras compila.
+ * De cuarto, la escena de la que salen las luces y los reflejos, cuando lo que se compila es un objeto que va en ella.
+ * Espera a toda la cola del renderer y no solo a lo suyo: estrenar un programa con otros a medias para la página hasta que acaban todos.
  */
 export async function compilarSinParar(renderer, parejas, { rt = null, limite = 15000, vivo = () => true } = {}) {
-  const rt0 = renderer.getRenderTarget(), pedidos = new Set();
-  for (const [escena, camara, destino = rt, luces = null] of parejas) {
-    renderer.setRenderTarget(destino);
-    try { for (const m of renderer.compile(escena, camara, luces)) for (const p of renderer.properties.get(m).programs?.values() ?? []) pedidos.add(p); } catch (e) { console.warn('compilar', e); }
-  }
-  renderer.setRenderTarget(rt0);
-  const fin = performance.now() + limite; let faltan = [...pedidos];   // solo los de estas escenas: el horno del cielo va por su cuenta y puede tardar segundos
-  for (;;) {
-    faltan = faltan.filter(p => renderer.info.programs.includes(p) && !p.isReady());
-    if (!faltan.length || !vivo() || performance.now() > fin) return;
-    await espera(12);
-  }
+  const fin = performance.now() + limite, cuenta = k => pidiendo.set(renderer, (pidiendo.get(renderer) || 0) + k);
+  cuenta(1); try { await porTandas(pedir(renderer, parejas, rt), { vivo }); } finally { cuenta(-1); }
+  // del más nuevo al más viejo: el navegador solo lleva la cuenta de los últimos 128, y preguntar por uno anterior también espera a todos
+  const vacia = () => { if (pidiendo.get(renderer)) return false; const P = renderer.info.programs; for (let i = P.length; i--;) if (!P[i].isReady()) return false; return true; };
+  while (vivo() && !vacia() && performance.now() < fin) await espera(12);
 }
 
 /** Densidad de píxeles del lienzo: una pantalla pequeña y densa (un móvil) admite más detalle con el mismo gasto. Si el equipo no llega, ya bajará crearRitmo. */

@@ -2,21 +2,22 @@
 // Sales por la esclusa con el traje, te mueves en gravedad cero con propulsores (con inercia), cable de
 // seguridad y asideros, reparas el casco (soldar fisuras y cambiar el módulo de sensores) y vuelves.
 //
-//   import { init, update, dispose, buildHull } from './paseo-espacial.js';
-//   const paseo = init(renderer, scene, camera, { layout, onReturn });
+//   import { preparar, update, dispose, buildHull } from './paseo-espacial.js';
+//   const paseo = await preparar(renderer, scene, camera, { layout, onReturn });   // se monta por partes, sin parar la página
 //   // cada frame: update(dt)   ·   al salir: dispose()
+// (`init`, con los mismos argumentos, lo monta de una vez y devuelve la instancia; la página se para mientras.)
 //
 // Todo en el sistema de la nave: metros, +X proa, +Y arriba, +Z estribor, suelo de la cubierta en y = 0.
 import * as THREE from 'three';
-import { buildHull, buildHatchDoor } from './casco.js';
-import { buildAirlockRoom } from './esclusa.js';
-import { createEVA } from './traje.js';
-import { createTasks } from './tareas.js';
+import { buildHull, buildHatchDoor, tallarCasco } from './casco.js';
+import { buildAirlockRoom, tallarEsclusa } from './esclusa.js';
+import { prepararEVA } from './traje.js';
+import { prepararTareas } from './tareas.js';
 import { createHUD } from './hud.js';
 import { createAudio } from './sonido.js';
-import { createEnvironment, SUN_DIR } from './entorno.js';
+import { createEnvironment, prepararEntorno, SUN_DIR } from './entorno.js';
 import { liberarCompartido } from './cielo.js';
-import { densidad } from './ritmo.js';
+import { densidad, deUnaVez, porTandas } from './ritmo.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export { buildHull, buildHatchDoor, buildAirlockRoom, SUN_DIR, liberarCompartido, densidad };
@@ -34,10 +35,8 @@ export function puntoDeRegreso(layout = LAYOUT_POR_DEFECTO) {
   return { x: h.x + dx, z: h.z + dz, yaw };
 }
 
-function calidadPorDefecto() {
-  const touch = matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia?.('(hover: hover)').matches);
-  return touch ? 'media' : 'alta';
-}
+const tactil = () => !!matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia?.('(hover: hover)').matches);
+const calidadPorDefecto = () => (tactil() ? 'media' : 'alta');
 
 class Paseo {
   constructor(renderer, scene, camera, opts = {}) {
@@ -63,27 +62,33 @@ class Paseo {
     scene.background = null; scene.fog = null;
     camera.fov = 70; camera.near = 0.05; camera.far = 6000; camera.updateProjectionMatrix();
 
-    // ---------- piezas
-    this.hull = buildHull(this.layout, { calidad: this.calidad, ventanas: opts.ventanas || 'interior', pintura: opts.pintura, sol: opts.sunDir || SUN_DIR });
-    scene.add(this.hull.object);
-    this.room = buildAirlockRoom(this.layout, { paredes: true, luces: true, calidad: this.calidad });
-    scene.add(this.room.object);
-    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar });
-    this.eva = createEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
-      opts: { sunDir: opts.sunDir || SUN_DIR, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
+    this._offs = []; this._puede = this.listo = false;
+  }
+
+  /** Monta todas las piezas, por partes. Los programas se van pidiendo según llega cada una, para que la tarjeta los prepare mientras se modela lo demás. */
+  *montar() {
+    const { renderer, scene, camera, opts, container, calidad, layout } = this, sol = opts.sunDir || SUN_DIR, touch = opts.movil !== false && tactil();
+    const visor = () => { this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch, onToggle: k => this._conmutar(k) } }); };
+    if (opts.telon !== false) { visor(); this.hud.espera('Preparando el traje…'); yield; }   // hasta el primer fotograma, el visor en negro
+    const env = this.env = yield* prepararEntorno(renderer, scene, camera, { calidad, planeta: opts.planeta, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar, luces: { SpotLight: calidad === 'baja' ? 1 : 2, PointLight: 3 } });
+    yield;
+    this.hull = yield* tallarCasco(layout, { calidad, ventanas: opts.ventanas || 'interior', pintura: opts.pintura, sol });
+    env.casco(this.hull); scene.add(this.hull.object); yield* env.adelanta(this.hull.object);
+    this.room = yield* tallarEsclusa(layout, { paredes: true, luces: true, calidad });
+    scene.add(this.room.object); yield* env.adelanta(this.room.object);
+    this.eva = yield* prepararEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
+      opts: { sunDir: sol, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
     this.eva.teleport(h.inside.clone(), h.center.clone());
-    this.listo = false;
-    this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad, listo: () => this.listo } });
-    this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch: !!this.eva.input?.touch, onToggle: k => this._conmutar(k) } });
+    yield;
+    this.tasks = yield* prepararTareas({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad, listo: () => this.listo } });
+    yield;
+    if (!this.hud) { visor(); yield; }
     this.audio = createAudio({ context: opts.audio?.context, destination: opts.audio?.destination, opts: { muted: opts.audio?.muted, musica: opts.audio?.musica } });
-    // los sombreadores se preparan sin congelar la página; mientras, el visor está en negro
-    this._puede = false; this.hud.espera('Preparando el traje…');
-    this.compilado = this.env.compilar().then(() => { if (this.disposed) return; this._puede = true; this.hud.espera(null); });
-    this.ready = Promise.all([this.env.ready.catch(() => false), this.compilado]).then(([v]) => { this.listo = true; return v; });
+    yield;
 
     // ---------- avisos entre piezas
-    const offs = this._offs = [];
+    const offs = this._offs;
     offs.push(this.tasks.on('mensaje', m => this.hud.message(m.texto, { de: m.de, ms: m.ms })));
     offs.push(this.tasks.on('sonido', s => this.audio.cue(s.nombre)));
     offs.push(this.tasks.on('tarea', d => { this.hud.toast(`Hecho: ${d.titulo}`); this.audio.cue('completado'); opts.onTarea?.(d); }));
@@ -112,7 +117,13 @@ class Paseo {
     addEventListener('keydown', this._onGesture, true);
     this._onLock();
 
-    this.tasks.startExit();
+    // lo que falta: que la tarjeta acabe de preparar los programas, estrenarlos a oscuras y un primer fotograma entero
+    this.compilado = env.compilar().then(async () => {
+      if (this.disposed) return; this.tasks.startExit(); this._puede = true; this.update(0);
+      await env.turno(); if (!this.disposed && opts.telon !== false) this.hud.espera(null);
+    });
+    this.ready = Promise.all([env.ready.catch(() => false), this.compilado]).then(([v]) => { this.listo = true; return v; });
+    return this;
   }
 
   /** Conmutadores del visor (con ratón o con el dedo; en teclado los lleva traje.js). */
@@ -180,10 +191,10 @@ class Paseo {
     removeEventListener('pointerdown', this._onGesture, true);
     removeEventListener('keydown', this._onGesture, true);
     if (this._capturado()) document.exitPointerLock();
-    this._offs.forEach(off => { try { off?.(); } catch {} });
+    this._offs?.forEach(off => { try { off?.(); } catch {} });
     for (const k of ['tasks', 'eva', 'hud', 'audio', 'room', 'hull', 'env']) { try { this[k]?.dispose?.(); } catch (e) { console.warn('[paseo] dispose', k, e); } }
     const { renderer: r, scene: s, camera: c, _antes: a } = this;
-    s.remove(this.hull.object, this.room.object);
+    for (const x of [this.hull, this.room]) if (x) s.remove(x.object);
     r.toneMapping = a.toneMapping; r.toneMappingExposure = a.exposure; r.outputColorSpace = a.colorSpace;
     r.shadowMap.enabled = a.shadow; r.shadowMap.type = a.shadowType; r.autoClear = a.autoClear; r.setClearColor(a.clearColor, a.clearAlpha);
     s.background = a.background; s.environment = a.environment; s.fog = a.fog;
@@ -193,11 +204,17 @@ class Paseo {
 }
 
 let actual = null;
-/** Arranca el paseo en `scene` (vacía o no) con `renderer` y `camera` del anfitrión. Devuelve la instancia. */
-export function init(renderer, scene, camera, opts = {}) {
-  if (actual && !actual.disposed) actual.dispose();
-  actual = new Paseo(renderer, scene, camera, opts);
-  return actual;
+function nuevo(...cosas) { if (actual && !actual.disposed) actual.dispose(); return actual = new Paseo(...cosas); }
+/** Arranca el paseo en `scene` (vacía o no) con `renderer` y `camera` del anfitrión. Lo monta de una vez y devuelve la instancia; `compilado` avisa de cuándo empieza a pintar. */
+export function init(renderer, scene, camera, opts = {}) { return deUnaVez(nuevo(renderer, scene, camera, opts).montar()); }
+/**
+ * Lo mismo sin parar la página: se resuelve con la instancia cuando está montada, con todo preparado en la tarjeta y el primer fotograma hecho.
+ * Si `opts.vivo()` deja de ser cierto mientras tanto, lo suelta todo y se resuelve con null. `opts.telon: false` quita la pantalla negra del visor si ya tapa el anfitrión.
+ */
+export async function preparar(renderer, scene, camera, opts = {}) {
+  const p = nuevo(renderer, scene, camera, opts), vivo = () => !p.disposed && (opts.vivo ? opts.vivo() : true);
+  try { if (await porTandas(p.montar(), { ms: 6, vivo })) await p.compilado; if (vivo()) return p; } catch (e) { p.dispose(); throw e; }
+  p.dispose(); return null;
 }
 /** Un paso: simula y renderiza (salvo `opts.render === false`). */
 export function update(dt) { actual?.update(dt); }
@@ -223,7 +240,7 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   const hull = buildHull(layout, { calidad, ventanas: 'interior', pintura: opts.pintura, sol: opts.sunDir || SUN_DIR });
   scene.add(hull.object);
   const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion, adaptar: opts.adaptar });
-  let puede = false; const compilado = env.compilar().then(() => { puede = !disposed; });
+  let puede = false; const compilado = env.compilar().then(() => { if (disposed) return; puede = true; api.update(0); return env.turno(); });   // con el primer fotograma ya hecho
   const c = hull.bounds.getCenter(new THREE.Vector3());
   const L = hull.bounds.getSize(new THREE.Vector3()).x * 0.66;   // con el morro entero en cuadro
   let t = opts.t0 ?? 0, controls = null, disposed = false; const enc = { x: opts.encuadre?.[0] || 0, y: opts.encuadre?.[1] || 0, mx: opts.encuadre?.[0] || 0, my: opts.encuadre?.[1] || 0 };
@@ -236,7 +253,7 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
     } else if (!b && controls) { controls.dispose(); controls = null; }
   }
   setInteractivo(!!opts.interactivo);
-  return {
+  const api = {
     hull, env, compilado, ready: Promise.all([env.ready.catch(() => false), compilado]).then(([v]) => v),
     get interactivo() { return !!controls; },
     setInteractivo,
@@ -264,4 +281,5 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
       camera.fov = antes.fov; camera.near = antes.near; camera.far = antes.far; camera.updateProjectionMatrix();
     },
   };
+  return api;
 }
