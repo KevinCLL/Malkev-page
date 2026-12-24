@@ -750,7 +750,7 @@ const biomas = (r, veg, { arena = 0xc9a46a, sec = 0xb59a5c, roja = false, l = 1 
 const VEGS = { verde: [0x4a6b2a, 0x3f6a34, 0x55702c], fantasia: [0x7a3f8f, 0x2f7f86, 0xa3493a, 0x8f7a2a, 0x9c3f6a, 0x3b5fa0] };
 const MARES = { azul: [[0x04142e, 0x1c6a86], [0x061a3c, 0x2a7ea0], [0x03202e, 0x1f8f8a]], fantasia: [[0x1c0a3a, 0x6a3fa8], [0x062a22, 0x2f9f7a], [0x2a0a1c, 0xa83f6a], [0x0a0f2e, 0x4a5fd0], [0x2a1a04, 0xb0823a]] };
 /** Mundo con mares, biomas por clima y vegetación. */
-const vivo = (v, r, { mar, oceano, veg, clima, cont, plancton = r.range(0, 0.5), plataforma = r.range(0.2, 0.7), turbio = 0, rios = 1, fantasia = false, arena, roja, l } = {}) => {
+const vivo = (v, r, { mar, oceano, veg, clima, cont, plancton = r.range(0, 0.26), plataforma = r.range(0.2, 0.7), turbio = 0, rios = 1, fantasia = false, arena, roja, l } = {}) => {
   const s = v.suelo, m = mar ?? r.pick(fantasia ? MARES.fantasia : MARES.azul), g = veg ?? r.pick(fantasia ? VEGS.fantasia : VEGS.verde);
   s.cuerpo = 'clima'; v.oceano = oceano;
   s.agua = [tinte(m[0], r.range(-0.02, 0.02)), tinte(m[1], r.range(-0.03, 0.03), 1, r.range(0.85, 1.15)), fantasia ? tinte(m[1], 0.12, 1.1, 1.3) : r.pick([0x3f9f7a, 0x4fb0a0, 0x7fae5a])];
@@ -855,7 +855,7 @@ const VARIANTES = {
     }],
     atolones: [3, 'de atolones y lagunas', (v, r, X) => {
       vivo(v, r, { oceano: r.range(0.9, 0.95), clima: X.clima(r.range(0.75, 0.9), 0.4, 0.3, 0.1), plataforma: 1, plancton: 0.3, mar: [0x052a4a, 0x3fd0c0], fantasia: X.fan, cont: null }); v.suelo.agua[1] = X.fan ? 0xb070e0 : tinte(0x46cfc4, r.range(-0.03, 0.03));
-      v.relieve.base = [r.range(3, 4.4), 0.7, 8, 0]; v.relieve.terr = [r.range(5, 7), 0.2, 0.7, 0.3]; v.bump = 0.035; aire(v, r, 0x74b4ff, 0.9); nubes(v, r, { cob: r.range(0.12, 0.28), cir: 0.3 });
+      v.relieve.base = [r.range(3, 4.4), 0.45, 8, 0]; v.relieve.terr = [r.range(5, 7), 0.2, 0.7, 0.3]; v.bump = 0.035; aire(v, r, 0x74b4ff, 0.9); nubes(v, r, { cob: r.range(0.12, 0.28), cir: 0.3 });
     }],
     laberinto: [2, 'de canales y estrechos', (v, r, X) => {
       vivo(v, r, { oceano: r.range(0.55, 0.68), clima: X.clima(r.range(0.6, 0.85), 0.6, 0.4, 0.15), plataforma: 0.6, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.2), 0.5, 9, 0.2]; v.relieve.can = [0.5, r.range(1.1, 1.6), 0.16, 0]; v.bump = 0.05;
@@ -885,7 +885,7 @@ const VARIANTES = {
       vivo(v, r, { oceano: r.range(0.35, 0.52), clima: X.clima(r.range(0.72, 0.86), 0.5, 0.4, r.range(0.22, 0.36)), fantasia: X.fan }); v.relieve.mont = [0.5, 1.9, 2, 0.4]; v.relieve.eros = [0.05, 20, 5, 1]; aire(v, r, 0x6aa8f0, 1.05); nubes(v, r, { cob: r.range(0.34, 0.5), cel: 0.5, cic: r.int(0, 2) });
     }],
     lagos: [3, 'de mil lagos', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.58, 0.72), 0.6, 0.5, r.range(0.1, 0.25)), plataforma: 0.8, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.6, 3.8), 0.6, 10, 0.1]; v.relieve.mont = [0.3, 1.4, 2, 0.3]; v.bump = 0.045;
+      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.58, 0.72), 0.6, 0.5, r.range(0.1, 0.25)), plataforma: 0.8, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.6, 3.8), r.range(0.22, 0.36), 10, 0.1]; v.relieve.mont = [0.3, 1.4, 2, 0.3]; v.bump = 0.045;
       aire(v, r, 0x74a4ff, 1); nubes(v, r, { cob: r.range(0.24, 0.4), cic: r.int(0, 1) });
     }],
     floral: [2, 'cubierto de flores', (v, r) => {
@@ -894,7 +894,7 @@ const VARIANTES = {
   },
   tundra: {
     lagos: [3, 'de lagos helados', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.28, 0.42), clima: X.clima(r.range(0.30, 0.40), r.range(0.3, 0.5), 0.35, 0.05), fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.2, 3.2), 0.5, 10, 0.1]; v.relieve.mont = [0.35, 1.6, 2, 0.35]; aire(v, r, 0x8ab0ff, 0.8); nubes(v, r, { cob: r.range(0.2, 0.36), color: 0xf4f7ff });
+      vivo(v, r, { oceano: r.range(0.28, 0.42), clima: X.clima(r.range(0.30, 0.40), r.range(0.3, 0.5), 0.35, 0.05), fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.2, 3.2), r.range(0.2, 0.36), 10, 0.1]; v.relieve.mont = [0.35, 1.6, 2, 0.35]; aire(v, r, 0x8ab0ff, 0.8); nubes(v, r, { cob: r.range(0.2, 0.36), color: 0xf4f7ff });
     }],
     glaciar: [3, 'de glaciares en marcha', (v, r, X) => {
       vivo(v, r, { oceano: r.range(0.42, 0.58), clima: X.clima(r.range(0.24, 0.32), r.range(0.35, 0.5), 0.5, 0), fantasia: X.fan }); v.relieve.mont = [0.8, 1.7, 2, 0.65]; v.relieve.eros = [0.07, 18, 5, 1.1]; v.bump = 0.07; aire(v, r, 0x90b8ff, 0.8); nubes(v, r, { cob: r.range(0.22, 0.4), color: 0xf4f7ff, cic: r.int(0, 2) });
@@ -905,15 +905,15 @@ const VARIANTES = {
   },
   pantanoso: {
     cienaga: [3, 'de ciénagas', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.42, 0.55), clima: X.clima(r.range(0.62, 0.8), 0.35, 0.3, 0.32), mar: X.fan ? null : r.pick([[0x10180c, 0x3a4a24], [0x161408, 0x4a4420]]), plancton: 0.7, turbio: 1, plataforma: 0.9, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.8, 4), 0.7, 9, 0]; v.bump = 0.03; v.brilloAgua = 0.6;
+      vivo(v, r, { oceano: r.range(0.42, 0.55), clima: X.clima(r.range(0.62, 0.8), 0.35, 0.3, 0.32), mar: X.fan ? null : r.pick([[0x10180c, 0x3a4a24], [0x161408, 0x4a4420]]), plancton: 0.7, turbio: 1, plataforma: 0.9, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.8, 4), 0.38, 9, 0]; v.bump = 0.03; v.brilloAgua = 0.6;
       aire(v, r, 0xa8c89a, 1, { mie: 0.16 }); nubes(v, r, { cob: r.range(0.36, 0.5), color: 0xe8ecdc, cel: 0.7 }); if (r.chance(0.8)) rayos(v, r, {});
     }],
     manglar: [2, 'de manglares y ríos lentos', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.72, 0.86), 0.3, 0.3, 0.34), plancton: 0.6, turbio: 0.8, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2, 3), 0.5, 9, 0.1]; v.relieve.can = [0.3, r.range(1.4, 2), 0.10, 0]; v.bump = 0.035;
+      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.72, 0.86), 0.3, 0.3, 0.34), plancton: 0.6, turbio: 0.8, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2, 3), 0.34, 9, 0.1]; v.relieve.can = [0.3, r.range(1.4, 2), 0.10, 0]; v.bump = 0.035;
       aire(v, r, 0x9ac8a8, 1, { mie: 0.15 }); nubes(v, r, { cob: r.range(0.3, 0.46), color: 0xeef0e4 }); if (r.chance(0.7)) rayos(v, r, {});
     }],
     niebla: [2, 'bajo niebla perpetua', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.4, 0.55), clima: X.clima(0.6, 0.3, 0.3, 0.35), turbio: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.4), 0.6, 9, 0]; v.bump = 0.035; aire(v, r, 0xc0d0c0, 1.25, { mie: 0.2, H: 0.010 }); nubes(v, r, { cob: 0.42, velo: r.range(0.35, 0.55), color: 0xdfe6da, relieve: 1 }); if (r.chance(0.6)) rayos(v, r, { int: 0.9 });
+      vivo(v, r, { oceano: r.range(0.4, 0.55), clima: X.clima(0.6, 0.3, 0.3, 0.35), turbio: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.4), 0.36, 9, 0]; v.bump = 0.035; aire(v, r, 0xc0d0c0, 1.25, { mie: 0.2, H: 0.010 }); nubes(v, r, { cob: 0.42, velo: r.range(0.35, 0.55), color: 0xdfe6da, relieve: 1 }); if (r.chance(0.6)) rayos(v, r, { int: 0.9 });
     }],
   },
   volcanico: {
@@ -2141,8 +2141,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   float al=agua?0.0:alt;
   // Temperatura: por latitud, o por distancia al punto subestelar en los mundos acoplados
   float te=uClima.x-pow(lat,1.7)*uClima.y;
-  if(uOjo.w>0.0){float cz=dot(n,uOjo.xyz);te=mix(te,uClima.x+0.38*cz-0.12-0.55*smoothstep(0.05,-0.35,cz),uOjo.w);}
-  te+=-al*uClima.z+g3*0.10+gr*0.05;
+  if(uOjo.w>0.0){float cz=dot(n,uOjo.xyz);te=mix(te,uClima.x*0.75+0.98*cz-0.55,uOjo.w);}
+  te+=-al*sqrt(al)*uClima.z*0.92+g3*0.10+gr*0.05;
   // Humedad: selvas en el ecuador, cinturón seco subtropical, costas húmedas, sombra de lluvia
   float hu=fbm(n*2.1+uSem*0.9,5)*0.75+0.5+uClima.w;
   hu+=0.22*exp(-pow(n.y*5.5,2.0))-0.26*exp(-pow((lat-0.42)*6.5,2.0))+0.12*exp(-pow((lat-0.78)*6.0,2.0));
@@ -2158,7 +2158,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
       vec3 q=n*3.0+uSem;vec3 g;
       for(int i=0;i<7;i++){snG(q*0.9+vec3(3.0),g);vec3 v=cross(n,g);q+=v*0.05;snG(q*2.3+vec3(9.0),g);q+=cross(n,g)*0.012;}
       float pl=fbm(q*2.2,5);
-      float fi=pow(1.0-abs(sn(q*4.5)),5.0);
+      float fi=pow(1.0-abs(sn(q*4.5)),3.0)*0.8;
       col=mix(col,uAgua[2],smoothstep(0.05,0.5,pl+fi*0.22)*uAguaP.x*smoothstep(0.02,0.3,te));
     }
     col*=1.0+gr*0.08;
@@ -2606,7 +2606,7 @@ vec3 giro(vec3 n){
 vec3 arrastre(vec3 m,float amp){
   for(int i=0;i<9;i++){
     vec3 g1,g2;snG(m*1.7+uSem,g1);snG(m*4.3+uSem.zxy,g2);
-    m=normalize(m+(cross(m,g1)*0.019+cross(m,g2)*0.0075)*amp*sign(m.y+0.02));
+    m=normalize(m+(cross(m,g1)*0.016+cross(m,g2)*0.0040)*amp*sign(m.y+0.02));
   }
   return m;
 }
@@ -2615,12 +2615,15 @@ void main(){
   float la=abs(n.y);
   vec3 g=giro(n);
   vec3 m=arrastre(g,uNub.z);
-  float c=fbm(m*uNub.y+uSem*0.7,8);
-  float gr=fbm(m*uNub.y*5.5+uSem.yzx,5);
-  float fina=sn(n*70.0+uSem)*0.5+sn(n*150.0+uSem)*0.25;
+  vec3 mm=normalize(mix(g,m,0.35));
+  float c=fbm(m*uNub.y+uSem*0.7,4)*0.86+0.20*fbm(mm*uNub.y*2.3+uSem.zyx,3);
+  float gr=fbm(mm*uNub.y*4.6+uSem.yzx,6);
+  // copos: cúmulos sueltos que muerden los bordes
+  float cop=1.0-abs(fbm(mm*uNub.y*13.0+uSem.zxy,4))*2.2;
+  float fina=sn(n*90.0+uSem)*0.5+sn(n*190.0+uSem)*0.3;
   float cov=uNub.x+uNub2.x*(0.17*exp(-pow(n.y*6.5,2.0))-0.22*exp(-pow((la-0.42)*5.5,2.0))+0.16*exp(-pow((la-0.73)*5.0,2.0)));
   float th=0.62-cov*1.05;
-  float x=c*0.95+gr*0.16+fina*0.02;
+  float x=c*0.84+gr*0.40+(cop-0.62)*0.12+fina*0.034;
   float de=smoothstep(th,th+uNub.w,x);
   // células convectivas (mar de nubes agrietado)
   if(uNub2.y>0.0){
@@ -2633,8 +2636,8 @@ void main(){
   // cirros: velos finos estirados por el viento
   float ci=0.0;
   if(uNub2.z>0.0){
-    vec3 q=arrastre(rotY(n,0.7),uNub.z*1.5);
-    float f=fbm(vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1,6);
+    vec3 q=normalize(mix(rotY(n,0.7),arrastre(rotY(n,0.7),uNub.z*1.3),0.7));
+    float f=fbm(vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1,6)+0.16*sn(vec3(n.x*13.0,n.y*46.0,n.z*13.0)+uSem);
     ci=smoothstep(0.06,0.55,f)*smoothstep(-0.2,0.35,sn(n*1.4+uSem*1.6))*uNub2.z;
   }
   float tor=smoothstep(0.05,0.45,c+gr*0.5)*de;
@@ -3160,10 +3163,10 @@ void main(){
 #else
   {
     // Agua y hielo: brillo del sol y reflejo del cielo
-    float a1=mix(0.30,0.060,agua);
+    float a1=mix(0.30,0.105,agua);
     float F=0.02+0.98*pow(1.0-vh,5.0);
     float sp=F*ggx(nh,a1)*visi(max(nl,0.02),nv,a1)*3.14159*(agua>0.5?uAire.w:m*1.6);
-    lit+=sol*min(sp,6.0)*luz*1.2;
+    lit+=sol*min(sp,1.9)*luz*1.15;
     lit+=uCielo*agua*(0.02+0.6*pow(1.0-nv,4.0))*dia*so*uAire.z*6.0;
   }
 #endif
@@ -3178,7 +3181,7 @@ void main(){
   {
     // cada barrio tiene su color de farolas
     float t=0.5+0.5*sin(n.x*17.0+2.0*sin(n.y*13.0+n.z*5.0))*sin(n.z*15.0+2.0*sin(n.x*11.0-n.y*7.0));
-    vec3 cc=mix(uCityColor,uCiuB,smoothstep(0.30,0.80,t+0.35*(m-0.5)));
+    vec3 cc=mix(uCityColor,uCiuB,0.12+0.76*smoothstep(0.25,0.85,t+0.35*(m-0.5)));
     lit+=cc*(m*m*1.5+pow(m,6.0)*1.6)*uCity*(noche+0.015);
   }
 #endif
@@ -3351,6 +3354,8 @@ void main(){
     tr=(tr+0.05*smoothstep(-0.13,0.22,mu))*vis;
     su+=de*tr;od+=de;
   }
+  // mirando hacia abajo hay poco aire por medio: los colores del suelo llegan limpios y el velo queda para el borde
+  float vel=suelo?mix(0.40,1.0,max(smoothstep(1.2,6.5,od),step(1.2,uAtm.w))):1.0;su*=vel;od*=vel;
   float cs=dot(rd,L);float g=uAtm.z;
   float pR=0.75*(1.0+cs*cs);float pM=(1.0-g*g)/pow(max(1.0+g*g-2.0*g*cs,1e-3),1.5)*0.16;
   vec3 c=uLightColor*su*(uDisp*pR+uMie*pM);
@@ -3422,45 +3427,66 @@ float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
   return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
+// Se recorre el rayo por la cáscara de aire: así las cortinas tienen altura de verdad vistas desde cualquier lado
 const AURORA_VERT = /* glsl */`
-uniform vec3 uLightDir;uniform float uTime;
-uniform vec4 uAur;      // colatitud, amplitud de las ondas, altura, semilla
-uniform vec3 uEje;
-varying vec3 vK;varying float vN;varying float vF;
+uniform vec3 uLightDir;
+varying vec3 vO;varying vec3 vCam;varying vec3 vL;
 void main(){
-  float a=position.x,h=position.y,k=position.z,s=uAur.w,t=uTime;
-  // Óvalo con ondas largas y pliegues pequeños que viajan despacio
-  float w=0.62*sin(a+s)+0.46*sin(2.0*a+s*2.3+t*0.020)+0.30*sin(3.0*a-s*1.7-t*0.031);
-  float pl=0.5+0.5*sin(2.0*a+s*3.1+t*0.013);
-  w+=pl*(0.20*sin(7.0*a+s*5.0+t*0.07+k*1.1)+0.12*sin(12.0*a-s*2.0-t*0.11+k*2.0)+0.06*sin(21.0*a+s+t*0.17+k*3.1));
-  float co=uAur.x+w*uAur.y+(k-0.4)*0.085*(0.55+0.45*sin(3.0*a+s*4.0+t*0.05));
-  vec3 e=normalize(uEje),t1=normalize(cross(e,vec3(0.31,0.17,0.93))),t2=cross(e,t1);
-  vec3 d=e*cos(co)+(t1*cos(a)+t2*sin(a))*sin(co);
-  vec3 p=d*(1.008+h*uAur.z*(0.75+0.35*sin(5.0*a+s*7.0+t*0.09)*pl));
-  vec4 W=modelMatrix*vec4(p,1.0);
-  vec3 N=normalize(mat3(modelMatrix)*d);
-  vN=smoothstep(0.02,-0.26,dot(N,normalize(uLightDir)));
-  vF=dot(N,normalize(cameraPosition-W.xyz));
-  vK=vec3(a,h,k);
-  gl_Position=projectionMatrix*viewMatrix*W;
+  vO=position;
+  vCam=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz;
+  vL=normalize(transpose(mat3(modelMatrix))*uLightDir);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
 }`;
 const AURORA_FRAG = /* glsl */`
-uniform float uTime;uniform vec3 uColA;uniform vec3 uColB;uniform float uInt;uniform vec4 uAur;
-varying vec3 vK;varying float vN;varying float vF;
+uniform float uTime;uniform vec3 uColA;uniform vec3 uColB;uniform float uInt;
+uniform vec4 uAur;      // colatitud, amplitud de las ondas, altura, semilla
+varying vec3 vO;varying vec3 vCam;varying vec3 vL;
 ${RUIDO_LIGERO}
 void main(){
-  vec3 ci=vec3(cos(vK.x),sin(vK.x),0.0);
-  // tramos apagados y tramos vivos
-  float zo=smoothstep(0.22,0.80,vn(ci*1.7+vec3(uAur.w*1.7,vK.z*0.6,uTime*0.030)));
-  // rayos verticales, solo cuando caben en la pantalla
-  float pa=fwidth(vK.x);float f1=smoothstep(0.030,0.008,pa),f2=smoothstep(0.012,0.003,pa);
-  float ra=mix(0.5,vn(ci*30.0+vec3(uAur.w,uTime*0.10,vK.z*3.0)),f1)*0.6+mix(0.5,vn(ci*84.0+vec3(uTime*0.22,uAur.w,vK.z*4.0)),f2)*0.4;
-  float h=vK.y;
-  float pe=smoothstep(0.0,0.20,h)*exp(-h*3.0)*(1.0-h)*1.5;
-  float la=exp(-pow((vK.z-0.35)/0.36,2.0));
-  vec3 c=mix(uColA,uColB,smoothstep(0.12,0.80,h+0.25*(ra-0.5)));
-  float i=pe*la*(0.45+1.1*ra*ra)*zo*uInt*vN*mix(0.50,0.36,smoothstep(0.0,0.9,abs(vF)));
-  gl_FragColor=vec4(linearToOutputTexel(vec4(min(c*i,vec3(1.0)),1.0)).rgb,1.0);
+  vec3 rd=vO-vCam;float px=max(length(dFdx(vO)),length(dFdy(vO)));float D=length(rd);rd/=D;
+  float b=dot(vCam,rd),cc=dot(vCam,vCam),R1=1.0+uAur.z;
+  float q=b*b-cc+R1*R1;if(q<=0.0)discard;q=sqrt(q);
+  float t0=max(-b-q,0.0),t1=-b+q,s=b*b-cc+1.0;
+  if(s>0.0){float g=-b-sqrt(s);if(g>0.0)t1=min(t1,g);}
+  float dt=(t1-t0)/float(PASOS);
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+  vec3 sum=vec3(0.0);float se=uAur.w,t=uTime;
+  for(int i=0;i<PASOS;i++){
+    vec3 p=vCam+rd*(t0+dt*(float(i)+j));float r=length(p);vec3 d=p/r;
+    float h=(r-1.0)/uAur.z;
+    float noche=smoothstep(0.04,-0.24,dot(d,vL));
+    float co=acos(clamp(d.y,-1.0,1.0)),z0=co-uAur.x;
+    if(noche<=0.0||abs(z0)>uAur.y*1.7+0.16)continue;
+    float a=atan(d.z,d.x);
+    // pliegues: el propio óvalo se retuerce, y las cortinas se rizan sobre sí mismas
+    float a2=a+0.10*sin(co*31.0+3.0*a+se+t*0.05)+0.045*sin(co*67.0-7.0*a+t*0.08);
+    float w=0.62*sin(a2+se)+0.42*sin(2.0*a2+se*2.3+t*0.020)+0.28*sin(3.0*a2-se*1.7-t*0.031);
+    float pl=0.5+0.5*sin(2.0*a2+se*3.1+t*0.013);
+    w+=pl*(0.22*sin(7.0*a2+se*5.0+t*0.07)+0.15*sin(13.0*a2-se*2.0-t*0.11)+0.08*sin(23.0*a2+se+t*0.16));
+    float x=z0-w*uAur.y;
+    // ancho aparente: nunca más fino que el paso ni que el píxel, así no hay grano ni líneas sueltas
+    float la=dt*sqrt(max(0.0,1.0-pow(dot(rd,d),2.0)))*0.62;float e2=la*la+px*px;
+    float P=0.0;
+    for(int k=0;k<3;k++){
+      float fk=float(k);
+      float w0=0.0065+0.004*fk;float we=sqrt(w0*w0+e2);
+      float xk=x-(fk-0.7)*(0.040+0.022*sin(3.0*a+se*4.0+fk*2.1+t*0.05));
+      float br=smoothstep(0.15,0.75,0.5+0.5*sin(a*(2.0+fk)+se*(3.0+fk)+t*0.03*(1.0-fk)));
+      P+=w0/we*exp(-xk*xk/(we*we))*br*(1.0-0.22*fk);
+    }
+    // rayos verticales que recorren las cortinas
+    vec3 c3=vec3(cos(a2),sin(a2),0.0);
+    float f1=smoothstep(0.030,0.008,la+px),f2=smoothstep(0.012,0.003,la+px);
+    float ra=mix(0.5,vn(c3*26.0+vec3(se,t*0.12,x*9.0)),f1)*0.6+mix(0.5,vn(c3*78.0+vec3(t*0.25,se,x*14.0)),f2)*0.4;
+    float alto=0.55+0.75*ra;
+    float pe=smoothstep(0.10,0.17,h)*exp(-max(h-0.17,0.0)*4.2/alto)*smoothstep(1.0,0.75,h);
+    float dif=exp(-x*x/0.0060)*0.030*smoothstep(0.08,0.25,h)*smoothstep(0.9,0.4,h);
+    vec3 col=mix(uColA,uColB,smoothstep(0.24,0.72,h/alto*0.9));
+    sum+=(col*P*pe*(0.25+1.7*ra*ra)+uColA*dif)*noche;
+  }
+  vec3 c=sum*dt*uInt*95.0;
+  c=c/(1.0+0.35*max(c.r,max(c.g,c.b)));
+  gl_FragColor=vec4(linearToOutputTexel(vec4(min(c,vec3(1.0)),1.0)).rgb,1.0);
 }`;
 
 /* ---------- Penachos de géiseres y volcanes ---------- */
@@ -3508,64 +3534,57 @@ void main(){
 
 /* ---------- Efectos de los sistemas múltiples y las anomalías ---------- */
 
-const NIEBLA_VERT = /* glsl */`
-varying vec3 vN;varying vec3 vW;varying vec3 vO;
-void main(){vO=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const NIEBLA_FRAG = /* glsl */`
-uniform vec3 uColor;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
-varying vec3 vN;varying vec3 vW;varying vec3 vO;
+// Gas con forma: superficies huecas que se suman; de frente brillan y en el canto se deshacen
+const GAS_VERT = /* glsl */`
+attribute vec2 aU;      // avance a lo largo (0-1) y vuelta (radianes)
+varying vec3 vN;varying vec3 vW;varying vec2 vU;varying vec3 vO;
+void main(){vU=aU;vO=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const CORRIENTE_FRAG = /* glsl */`
+uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightColor;uniform float uTime;
+uniform vec4 uFlu;      // intensidad, velocidad, filamentos, dureza del borde
+uniform vec4 uPer;      // entrada (inicio, fin), caída, corte final
+varying vec3 vN;varying vec3 vW;varying vec2 vU;
 ${RUIDO_LIGERO}
 void main(){
   float f=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
-  float n=vn(vO*5.0+vec3(uTime*0.05))*0.6+vn(vO*13.0-vec3(uTime*0.08))*0.4;
-  float li=0.10+0.90*smoothstep(-0.35,0.6,dot(normalize(vN),normalize(uLightDir)));
-  gl_FragColor=vec4(linearToOutputTexel(vec4(uColor*uLightColor*pow(f,1.6)*(0.35+0.9*n)*li*0.75,1.0)).rgb,1.0);
+  float u=vU.x;vec2 c=vec2(cos(vU.y),sin(vU.y));
+  float t=uTime*uFlu.y;
+  float a=vn(vec3(c*2.2,u*7.0-t))*0.55+vn(vec3(c*5.5,u*11.0-t*1.6+7.0))*0.30+vn(vec3(c*13.0,u*17.0-t*2.3))*0.15;
+  a=mix(0.5,smoothstep(0.22,0.78,a),uFlu.z);
+  float p=smoothstep(uPer.x,uPer.y,u)*exp(-max(u-uPer.y,0.0)*uPer.z)*smoothstep(1.0,uPer.w,u);
+  vec3 col=mix(uColA,uColB,smoothstep(0.0,0.9,u));
+  float i=pow(f,uFlu.w)*p*(0.35+1.3*a)*uFlu.x;
+  gl_FragColor=vec4(linearToOutputTexel(vec4(col*uLightColor*i,1.0)).rgb,1.0);
 }`;
-
-const CHORRO_VERT = /* glsl */`
-attribute vec4 aP;
-uniform float uTime;uniform float uPx;uniform vec3 uA;uniform vec3 uB;uniform vec3 uC;uniform vec3 uLightDir;
-varying float vT;varying float vA;
+// Cinturón de nubes que comparten dos mundos en contacto
+const CUELLO_FRAG = /* glsl */`
+uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform float uExpo;
+varying vec3 vN;varying vec3 vW;varying vec2 vU;varying vec3 vO;
+${RUIDO_LIGERO}
 void main(){
-  float t=fract(aP.x+uTime*aP.y);
-  vec3 p=(1.0-t)*(1.0-t)*uA+2.0*(1.0-t)*t*uC+t*t*uB;
-  vec3 d=normalize(uB-uA);vec3 l=normalize(cross(d,vec3(0.0,1.0,0.0)));vec3 u=cross(l,d);
-  float an=aP.z*43.98+t*5.0;float w=sin(t*3.14159);
-  p+=(l*cos(an)+u*sin(an))*(0.015+w*0.10*fract(aP.z*17.3))*(0.6+0.8*fract(aP.z*7.7));
-  vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=clamp(aP.w*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001),1.0,90.0);
-  gl_Position=projectionMatrix*mv;
-  vT=t;vA=smoothstep(0.0,0.10,t)*smoothstep(1.0,0.86,t);
+  vec3 N=normalize(vN);float f=dot(N,normalize(cameraPosition-vW));
+  float x=vU.x*2.0-1.0;vec2 c=vec2(cos(vU.y+uTime*0.010),sin(vU.y+uTime*0.010));
+  vec3 q=vec3(c*3.0,x*4.0);
+  q+=(vec3(vn(q*1.3+3.0),vn(q*1.3+17.0),vn(q*1.3+31.0))-0.5)*1.4;
+  float n=vn(q*vec3(1.0,1.0,1.6)+uTime*0.012)*0.5+vn(q*2.7)*0.27+vn(q*6.1)*0.15+vn(q*13.0)*0.08;
+  float bor=1.0-abs(x);
+  float a=smoothstep(0.30,0.62,n+0.60*bor-0.32)*smoothstep(0.0,0.30,bor);
+  a*=mix(1.0,0.35,pow(1.0-max(f,0.0),3.0));
+  float nl=dot(N,normalize(uLightDir));
+  float li=smoothstep(-0.12,0.35,nl)*(0.30+0.70*max(nl,0.0));
+  vec3 oc=mix(vec3(1.0,0.52,0.30),vec3(1.0),smoothstep(0.0,0.40,nl));
+  vec3 col=mix(uColA,uColB,smoothstep(-0.7,0.7,x));
+  vec3 l=col*uLightColor*oc*li*(0.62+0.55*n)*uExpo+col*0.004;
+  l=l/(1.0+0.25*l);
+  gl_FragColor=vec4(linearToOutputTexel(vec4(l,1.0)).rgb*a,a);
 }`;
-const CHORRO_FRAG = /* glsl */`
-uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightColor;varying float vT;varying float vA;
-void main(){
-  float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-  float a=pow(1.0-r,2.0)*0.30;
-  gl_FragColor=vec4(linearToOutputTexel(vec4(mix(uColA,uColB,vT)*uLightColor*a*vA,1.0)).rgb,1.0);
-}`;
-const COLA_VERT = /* glsl */`
-attribute vec4 aP;attribute vec3 aDir;
-uniform float uTime;uniform float uPx;uniform vec3 uAway;uniform float uLen;
-varying float vA;varying float vT;
-void main(){
-  float t=fract(aP.x+uTime*aP.y);
-  vec3 s=normalize(aDir+uAway*0.9);
-  vec3 l=normalize(cross(uAway,abs(uAway.y)>0.9?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0)));vec3 u=cross(uAway,l);
-  float e=t*t*0.55+t*0.45;
-  vec3 p=s*(1.02+0.10*t)*(1.0-0.35*e)+uAway*e*uLen+(l*(aP.z-0.5)+u*(aP.w-0.5))*e*uLen*0.22+l*e*e*uLen*0.16;
-  vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=clamp((0.10+0.26*e)*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001),1.0,160.0);
-  gl_Position=projectionMatrix*mv;
-  vA=pow(1.0-t,1.7)*smoothstep(0.0,0.06,t);vT=t;
-}`;
-const COLA_FRAG = /* glsl */`
-uniform vec3 uColor;uniform vec3 uLightColor;varying float vA;varying float vT;
-void main(){
-  float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-  float a=pow(1.0-r,1.8);
-  gl_FragColor=vec4(linearToOutputTexel(vec4(mix(uColor,uColor*uColor*0.8+0.02,vT)*uLightColor*a*vA*0.060,1.0)).rgb,1.0);
-}`;
+const DESTELLO_VERT = /* glsl */`
+uniform float uPx;uniform float uTam;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(uTam*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001),1.0,220.0);gl_Position=projectionMatrix*mv;}`;
+const DESTELLO_FRAG = /* glsl */`
+uniform vec3 uColor;uniform float uTime;
+void main(){float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;float a=exp(-r*r*7.0)*(1.0-r)*(0.42+0.05*sin(uTime*1.7));
+  gl_FragColor=vec4(linearToOutputTexel(vec4(uColor*a,1.0)).rgb,1.0);}`;
 
 /* ---------- Tráfico orbital de los mundos ciudad y estrellas fugaces ---------- */
 
@@ -3972,20 +3991,15 @@ class Cuerpo {
   }
 
   aurora(a) {
-    const N = this.q.seg * 2, F = 6, K = this.q.parti > 0.9 ? 7 : this.q.parti > 0.4 ? 5 : 4, pos = new Float32Array((N + 1) * F * K * 3), idx = [];
-    let p = 0;
-    for (let k = 0; k < K; k++) {
-      const b = p / 3;
-      for (let j = 0; j < F; j++) for (let i = 0; i <= N; i++) { pos[p++] = (i / N) * Math.PI * 2; pos[p++] = (j / (F - 1)) ** 1.4; pos[p++] = K > 1 ? k / (K - 1) : 0; }
-      for (let j = 0; j < F - 1; j++) for (let i = 0; i < N; i++) { const q = b + j * (N + 1) + i; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
-    }
-    const g = this.guarda(new THREE.BufferGeometry());
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+    // Casquete de aire sobre el polo; el sombreador recorre el rayo por dentro
+    const q = this.q.parti, seg = q > 0.4 ? 64 : 40;
+    const g = this.guarda(new THREE.SphereGeometry(1 + a.alto, seg, seg >> 1, 0, Math.PI * 2, 0, Math.min(Math.PI, a.colat + a.onda * 1.7 + 0.16 + Math.acos(1 / (1 + a.alto)))));
     const m = this.guarda(new THREE.ShaderMaterial({
-      vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.DoubleSide, ...SUMA,
-      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uEje: U(V3(a.eje)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int * 7 / K) },
+      vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.FrontSide, ...SUMA, defines: { PASOS: q > 0.9 ? 16 : q > 0.4 ? 11 : 7 },
+      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int) },
     }));
-    const o = new THREE.Mesh(g, m); o.name = 'aurora'; o.frustumCulled = false; o.renderOrder = 5;
+    const o = new THREE.Mesh(g, m); o.name = 'aurora'; o.renderOrder = 5;
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(a.eje).normalize());
     return o;
   }
 
@@ -4077,6 +4091,33 @@ function extincion(hex) {
 /*  Planeta completo                                                    */
 /* ================================================================== */
 
+/** Superficie de revolución sobre un eje curvo: `pts` = [{ p, r }] con el centro y el radio de cada anillo. */
+function tubo(pts, lados = 40) {
+  const n = pts.length, pos = new Float32Array(n * (lados + 1) * 3), au = new Float32Array(n * (lados + 1) * 2), idx = [];
+  const T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), ref = new THREE.Vector3(0.13, 1, 0.07).normalize();
+  for (let i = 0; i < n; i++) {
+    T.copy(pts[Math.min(n - 1, i + 1)].p).sub(pts[Math.max(0, i - 1)].p).normalize();
+    A.crossVectors(T, Math.abs(T.dot(ref)) > 0.95 ? B.set(1, 0, 0) : ref).normalize(); B.crossVectors(T, A);
+    for (let j = 0; j <= lados; j++) {
+      const a = (j / lados) * Math.PI * 2, c = Math.cos(a) * pts[i].r, s = Math.sin(a) * pts[i].r, k = i * (lados + 1) + j, p = pts[i].p;
+      pos.set([p.x + A.x * c + B.x * s, p.y + A.y * c + B.y * s, p.z + A.z * c + B.z * s], k * 3);
+      au.set([i / (n - 1), a], k * 2);
+      if (i < n - 1 && j < lados) idx.push(k, k + 1, k + lados + 1, k + 1, k + lados + 2, k + lados + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.BufferAttribute(au, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  // la costura comparte normal
+  const N = g.attributes.normal;
+  for (let i = 0; i < n; i++) {
+    const a = i * (lados + 1), b = a + lados;
+    T.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+    N.setXYZ(a, T.x, T.y, T.z); N.setXYZ(b, T.x, T.y, T.z);
+  }
+  return g;
+}
+
 function envuelveExterno(h) {
   if (!h.lightColor) h.lightColor = new THREE.Color(1, 1, 1);
   if (!h.setLightColor) h.setLightColor = (c) => h.lightColor.set(c);
@@ -4094,6 +4135,8 @@ export function generatePlanet(seedIn, opts = {}) {
   if (OWNER[tipo]) return envuelveExterno(OWNER[tipo].generatePlanet(seed, { ...opts, tipo }));
   return monta(planetSpec(seed, { ...opts, tipo }), opts);
 }
+
+const EJE_X = new THREE.Vector3(1, 0, 0);
 
 function monta(spec, opts) {
   const { meta, visual } = spec;
@@ -4151,35 +4194,49 @@ function monta(spec, opts) {
       tapan.push({ obj: sitio, r: 1 });
     }
     const c0 = mult.companeros[0];
-    // Cinturón de niebla donde se tocan
+    const tonoAire = (v) => (v ? C3(v.atmoStrength > 0.1 ? mezcla(v.atmoColor, v.colorMedio, 0.4) : v.colorMedio) : C3(0xb8b0d8));
+    // Cinturón de nubes compartido donde se tocan: envuelve las dos esferas con un cuello suave
     if (mult.modo === 'contacto') {
-      const d = c0.distancia, s = c0.escala, x0 = (d * d + 1 - s * s) / (2 * d), rc = Math.sqrt(Math.max(0.01, 1 - x0 * x0));
-      const col1 = C3(visual.atmoStrength > 0.1 ? visual.atmoColor : visual.colorMedio), col2 = C3(c0.visual ? (c0.visual.atmoStrength > 0.1 ? c0.visual.atmoColor : c0.visual.colorMedio) : visual.atmoColor);
-      const g = new THREE.Mesh(guarda(new THREE.TorusGeometry(rc * 1.0, 0.10 + 0.09 * s, 24, 128)), guarda(new THREE.ShaderMaterial({
-        vertexShader: NIEBLA_VERT, fragmentShader: NIEBLA_FRAG, ...SUMA,
-        uniforms: { uColor: U(col1.lerp(col2, 0.5)), uLightDir: com.uLightDir, uLightColor: com.uLightColor, uTime: com.uTime },
+      const d = c0.distancia, r2 = c0.escala, r1 = 1.016, s1 = r2 * 1.016, x0 = (d * d + 1 - r2 * r2) / (2 * d), k = 0.30 * r2, an = 0.40 * r2;
+      const junta = (x, y) => { const a = Math.hypot(x, y) - r1, b = Math.hypot(x - d, y) - s1, h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+      const pts = [];
+      for (let i = 0; i <= 44; i++) {
+        const x = x0 + (i / 22 - 1) * an; let lo = 0, hi = 1.6;
+        for (let t = 0; t < 26; t++) { const m = (lo + hi) / 2; if (junta(x, m) < 0) lo = m; else hi = m; }
+        pts.push({ p: new THREE.Vector3(x, 0, 0), r: Math.max(0.01, hi) });
+      }
+      const g = new THREE.Mesh(guarda(tubo(pts, 96)), guarda(new THREE.ShaderMaterial({
+        vertexShader: GAS_VERT, fragmentShader: CUELLO_FRAG, ...PREMUL,
+        uniforms: { uColA: U(tonoAire(visual).lerp(C3(0xffffff), 0.45)), uColB: U(tonoAire(c0.visual).lerp(C3(0xffffff), 0.45)), uLightDir: com.uLightDir, uLightColor: com.uLightColor, uTime: com.uTime, uExpo: U(1.15) },
       })));
-      g.name = 'niebla-compartida'; g.rotation.y = Math.PI / 2; g.position.x = x0; g.renderOrder = 5;
+      g.name = 'niebla-compartida'; g.renderOrder = 2;
       pivoteInt.add(g);
     }
-    // Puente de materia del compañero al primario
-    if (mult.puente) {
-      const c = mult.companeros[mult.puente.donante], N = Math.round(1500 * q.parti), prng = makeRng(meta.seed, 'puente');
-      const geo = guarda(new THREE.BufferGeometry()), aP = new Float32Array(N * 4);
-      for (let i = 0; i < N; i++) aP.set([prng(), mult.puente.velocidad * (0.7 + 0.6 * prng()), prng(), 0.035 + 0.11 * prng() ** 2], i * 4);
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-      geo.setAttribute('aP', new THREE.BufferAttribute(aP, 4));
-      const dx = Math.cos(c.angulo), dz = -Math.sin(c.angulo), phi = 0.5;
-      const A = new THREE.Vector3(dx * (c.distancia - c.escala * 0.98), 0, dz * (c.distancia - c.escala * 0.98));
-      const B = new THREE.Vector3(dx * Math.cos(phi) - dz * Math.sin(phi), 0, dz * Math.cos(phi) + dx * Math.sin(phi)).multiplyScalar(1.01);
-      const M = new THREE.Vector3(dx * c.distancia * 0.5 - dz * c.distancia * 0.16, 0, dz * c.distancia * 0.5 + dx * c.distancia * 0.16);
-      const mat = guarda(new THREE.ShaderMaterial({
-        vertexShader: CHORRO_VERT, fragmentShader: CHORRO_FRAG, ...SUMA,
-        uniforms: { uTime: com.uTime, uPx: U(500), uA: U(A), uB: U(B), uC: U(M), uLightDir: com.uLightDir, uLightColor: com.uLightColor, uColA: U(C3(mult.puente.color)), uColB: U(C3(mult.puente.color).lerp(C3(0xffffff), 0.45)) },
-      }));
-      const p = new THREE.Points(geo, mat);
-      p.name = 'puente-de-materia'; p.renderOrder = 6; puntosPx(p, mat);
-      pivoteInt.add(p);
+    // Puente de materia: el compañero cede gas al primario
+    if (mult.puente && mult.modo !== 'contacto') {
+      const c = mult.companeros[mult.puente.donante], e = c.escala;
+      const dx = Math.cos(c.angulo), dz = -Math.sin(c.angulo), phi = 0.62;
+      const A = new THREE.Vector3(dx * (c.distancia - e * 0.97), 0, dz * (c.distancia - e * 0.97));
+      const B = new THREE.Vector3(dx * Math.cos(phi) - dz * Math.sin(phi), 0, dz * Math.cos(phi) + dx * Math.sin(phi)).multiplyScalar(1.0);
+      const M = new THREE.Vector3(dx * c.distancia * 0.46 - dz * c.distancia * 0.13, 0, dz * c.distancia * 0.46 + dx * c.distancia * 0.13);
+      const col = C3(mult.puente.color), claro = col.clone().lerp(C3(0xffffff), 0.25);
+      [[1, 0.085, 1.5], [0.55, 0.13, 1.3], [0.24, 0.19, 1.2]].forEach(([f, int, du], capa) => {
+        const pts = [];
+        for (let i = 0; i <= 60; i++) {
+          const t = i / 60, u = 1 - t, p = new THREE.Vector3().addScaledVector(A, u * u).addScaledVector(M, 2 * u * t).addScaledVector(B, t * t);
+          pts.push({ p, r: f * (0.34 * e * Math.exp(-t * 7) + 0.055 + 0.045 * u) });
+        }
+        const m = guarda(new THREE.ShaderMaterial({
+          vertexShader: GAS_VERT, fragmentShader: CORRIENTE_FRAG, side: THREE.DoubleSide, ...SUMA,
+          uniforms: { uColA: U(col), uColB: U(claro), uLightColor: com.uLightColor, uTime: com.uTime, uFlu: U(new THREE.Vector4(int, 0.55, 0.9, du)), uPer: U(new THREE.Vector4(0, 0.12, 0.35, 0.97)) },
+        }));
+        const o = new THREE.Mesh(guarda(tubo(pts, 28)), m); o.name = 'puente-de-materia'; o.renderOrder = 6 + capa; o.frustumCulled = false;
+        pivoteInt.add(o);
+      });
+      const gp = guarda(new THREE.BufferGeometry()); gp.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.clone().multiplyScalar(1.015).toArray()), 3));
+      const mp = guarda(new THREE.ShaderMaterial({ vertexShader: DESTELLO_VERT, fragmentShader: DESTELLO_FRAG, ...SUMA, uniforms: { uPx: U(500), uTam: U(0.42), uColor: U(claro), uTime: com.uTime } }));
+      const hs = new THREE.Points(gp, mp); hs.name = 'puente-de-materia'; hs.renderOrder = 6; hs.frustumCulled = false; puntosPx(hs, mp);
+      pivoteInt.add(hs);
     }
   }
 
@@ -4206,18 +4263,21 @@ function monta(spec, opts) {
   // Cola de evaporación: apunta siempre lejos de la estrella
   let cola = null;
   if (visual.cola) {
-    const N = Math.round(visual.cola.cantidad * (0.35 + 0.65 * q.parti)), geo = guarda(new THREE.BufferGeometry()), aP = new Float32Array(N * 4), aDir = new Float32Array(N * 3), t = makeRng(meta.seed, 'cola');
-    for (let i = 0; i < N; i++) { aP.set([t(), t.range(0.03, 0.08), t(), t()], i * 4); aDir.set(randomDir(t), i * 3); }
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-    geo.setAttribute('aP', new THREE.BufferAttribute(aP, 4));
-    geo.setAttribute('aDir', new THREE.BufferAttribute(aDir, 3));
-    const mat = guarda(new THREE.ShaderMaterial({
-      vertexShader: COLA_VERT, fragmentShader: COLA_FRAG, ...SUMA,
-      uniforms: { uTime: com.uTime, uPx: U(500), uAway: U(new THREE.Vector3(-1, 0, 0)), uLen: U(visual.cola.longitud), uColor: U(C3(visual.cola.color)), uLightColor: com.uLightColor },
-    }));
-    cola = new THREE.Points(geo, mat);
-    cola.name = 'cola'; cola.renderOrder = 6; puntosPx(cola, mat);
-    group.add(cola);
+    cola = new THREE.Group(); cola.name = 'cola'; group.add(cola);
+    const L = visual.cola.longitud, col = C3(visual.cola.color), fin = col.clone().multiply(col).multiplyScalar(0.8);
+    [[1.05, 0.46, 0.060, 1.6], [0.80, 0.30, 0.055, 1.4], [0.46, 0.20, 0.050, 1.3]].forEach(([r0, abre, int, du], capa) => {
+      const pts = [];
+      for (let i = 0; i <= 80; i++) {
+        const t = i / 80, x = -0.9 * r0 + t * t * (L + 0.9 * r0);
+        pts.push({ p: new THREE.Vector3(x, 0, 0), r: x < 0 ? Math.sqrt(Math.max(1e-4, r0 * r0 - x * x)) : r0 * (1 + abre * (x / L) ** 1.2) });
+      }
+      const m = guarda(new THREE.ShaderMaterial({
+        vertexShader: GAS_VERT, fragmentShader: CORRIENTE_FRAG, side: THREE.DoubleSide, ...SUMA,
+        uniforms: { uColA: U(col), uColB: U(fin), uLightColor: com.uLightColor, uTime: com.uTime, uFlu: U(new THREE.Vector4(int, 0.22, 0.85, du)), uPer: U(new THREE.Vector4(0.12, 0.42, 3.6, 0.72)) },
+      }));
+      const o = new THREE.Mesh(guarda(tubo(pts, 48)), m); o.name = 'cola'; o.renderOrder = 6 + capa; o.frustumCulled = false;
+      cola.add(o);
+    });
   }
 
   let sol = null;
@@ -4252,7 +4312,7 @@ function monta(spec, opts) {
         if (c.cuerpo) { tW.negate(); c.cuerpo.uCompa.value.set(tW.x, tW.y, tW.z, brillo(tW.clone().negate(), 1, d)); c.cuerpo.uCompaCol.value.set(visual.colorMedio).lerp(color, 0.4); }
       });
     }
-    if (cola) cola.material.uniforms.uAway.value.copy(luz).negate().applyQuaternion(group.getWorldQuaternion(tQ).invert()).normalize();
+    if (cola) cola.quaternion.setFromUnitVectors(EJE_X, tV.copy(luz).negate().applyQuaternion(group.getWorldQuaternion(tQ).invert()).normalize());
   }
   update(0);
 
@@ -4285,6 +4345,20 @@ function monta(spec, opts) {
     return { altura, tierra: (n) => altura(n) > nivelMar, nivelMar, resolucion: S };
   }
 
+  /** Esfera (en coordenadas de la escena) que abarca el planeta y sus compañeros: para encuadrar la cámara o no chocar. */
+  function encuadre(o = { centro: new THREE.Vector3(), radio: 1 }) {
+    group.updateWorldMatrix(true, true);
+    const esc = group.getWorldScale(tS).x;
+    primario.frame.getWorldPosition(o.centro); o.radio = esc;
+    for (const c of companeros) {
+      c.sitio.getWorldPosition(tV); const r = c.c.escala * esc, d = tV.distanceTo(o.centro);
+      if (d + r <= o.radio) continue;
+      if (d + o.radio <= r) { o.centro.copy(tV); o.radio = r; continue; }
+      const R = (d + r + o.radio) / 2; o.centro.lerp(tV, (R - o.radio) / d); o.radio = R;
+    }
+    return o;
+  }
+
   function dispose() {
     group.removeFromParent();
     for (const c of companeros) c.ext?.dispose?.();
@@ -4297,7 +4371,7 @@ function monta(spec, opts) {
     group, mesh: primario.mesh, meta, visual, uniforms: primario.mat.uniforms,
     companions: companeros.map((c) => ({ meta: c.meta, mesh: c.mesh, group: c.sitio })),
     get listo() { return cuerpos.every((b) => b.mapas.actual); },
-    update, preparar, leerAlturas,
+    update, preparar, leerAlturas, encuadre,
     setLightDirection: (d) => { luz.copy(d).normalize(); }, setSunPosition: (p) => { sol = p ? p.clone() : null; }, setLightColor: (c) => { color.set(c); },
     lightDirection: luz, lightColor: color, dispose,
   };

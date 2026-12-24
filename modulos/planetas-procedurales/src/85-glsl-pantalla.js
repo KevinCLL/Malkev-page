@@ -228,10 +228,10 @@ void main(){
 #else
   {
     // Agua y hielo: brillo del sol y reflejo del cielo
-    float a1=mix(0.30,0.060,agua);
+    float a1=mix(0.30,0.105,agua);
     float F=0.02+0.98*pow(1.0-vh,5.0);
     float sp=F*ggx(nh,a1)*visi(max(nl,0.02),nv,a1)*3.14159*(agua>0.5?uAire.w:m*1.6);
-    lit+=sol*min(sp,6.0)*luz*1.2;
+    lit+=sol*min(sp,1.9)*luz*1.15;
     lit+=uCielo*agua*(0.02+0.6*pow(1.0-nv,4.0))*dia*so*uAire.z*6.0;
   }
 #endif
@@ -246,7 +246,7 @@ void main(){
   {
     // cada barrio tiene su color de farolas
     float t=0.5+0.5*sin(n.x*17.0+2.0*sin(n.y*13.0+n.z*5.0))*sin(n.z*15.0+2.0*sin(n.x*11.0-n.y*7.0));
-    vec3 cc=mix(uCityColor,uCiuB,smoothstep(0.30,0.80,t+0.35*(m-0.5)));
+    vec3 cc=mix(uCityColor,uCiuB,0.12+0.76*smoothstep(0.25,0.85,t+0.35*(m-0.5)));
     lit+=cc*(m*m*1.5+pow(m,6.0)*1.6)*uCity*(noche+0.015);
   }
 #endif
@@ -419,6 +419,8 @@ void main(){
     tr=(tr+0.05*smoothstep(-0.13,0.22,mu))*vis;
     su+=de*tr;od+=de;
   }
+  // mirando hacia abajo hay poco aire por medio: los colores del suelo llegan limpios y el velo queda para el borde
+  float vel=suelo?mix(0.40,1.0,max(smoothstep(1.2,6.5,od),step(1.2,uAtm.w))):1.0;su*=vel;od*=vel;
   float cs=dot(rd,L);float g=uAtm.z;
   float pR=0.75*(1.0+cs*cs);float pM=(1.0-g*g)/pow(max(1.0+g*g-2.0*g*cs,1e-3),1.5)*0.16;
   vec3 c=uLightColor*su*(uDisp*pR+uMie*pM);
@@ -490,45 +492,66 @@ float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
   return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
+// Se recorre el rayo por la cáscara de aire: así las cortinas tienen altura de verdad vistas desde cualquier lado
 const AURORA_VERT = /* glsl */`
-uniform vec3 uLightDir;uniform float uTime;
-uniform vec4 uAur;      // colatitud, amplitud de las ondas, altura, semilla
-uniform vec3 uEje;
-varying vec3 vK;varying float vN;varying float vF;
+uniform vec3 uLightDir;
+varying vec3 vO;varying vec3 vCam;varying vec3 vL;
 void main(){
-  float a=position.x,h=position.y,k=position.z,s=uAur.w,t=uTime;
-  // Óvalo con ondas largas y pliegues pequeños que viajan despacio
-  float w=0.62*sin(a+s)+0.46*sin(2.0*a+s*2.3+t*0.020)+0.30*sin(3.0*a-s*1.7-t*0.031);
-  float pl=0.5+0.5*sin(2.0*a+s*3.1+t*0.013);
-  w+=pl*(0.20*sin(7.0*a+s*5.0+t*0.07+k*1.1)+0.12*sin(12.0*a-s*2.0-t*0.11+k*2.0)+0.06*sin(21.0*a+s+t*0.17+k*3.1));
-  float co=uAur.x+w*uAur.y+(k-0.4)*0.085*(0.55+0.45*sin(3.0*a+s*4.0+t*0.05));
-  vec3 e=normalize(uEje),t1=normalize(cross(e,vec3(0.31,0.17,0.93))),t2=cross(e,t1);
-  vec3 d=e*cos(co)+(t1*cos(a)+t2*sin(a))*sin(co);
-  vec3 p=d*(1.008+h*uAur.z*(0.75+0.35*sin(5.0*a+s*7.0+t*0.09)*pl));
-  vec4 W=modelMatrix*vec4(p,1.0);
-  vec3 N=normalize(mat3(modelMatrix)*d);
-  vN=smoothstep(0.02,-0.26,dot(N,normalize(uLightDir)));
-  vF=dot(N,normalize(cameraPosition-W.xyz));
-  vK=vec3(a,h,k);
-  gl_Position=projectionMatrix*viewMatrix*W;
+  vO=position;
+  vCam=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz;
+  vL=normalize(transpose(mat3(modelMatrix))*uLightDir);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
 }`;
 const AURORA_FRAG = /* glsl */`
-uniform float uTime;uniform vec3 uColA;uniform vec3 uColB;uniform float uInt;uniform vec4 uAur;
-varying vec3 vK;varying float vN;varying float vF;
+uniform float uTime;uniform vec3 uColA;uniform vec3 uColB;uniform float uInt;
+uniform vec4 uAur;      // colatitud, amplitud de las ondas, altura, semilla
+varying vec3 vO;varying vec3 vCam;varying vec3 vL;
 ${RUIDO_LIGERO}
 void main(){
-  vec3 ci=vec3(cos(vK.x),sin(vK.x),0.0);
-  // tramos apagados y tramos vivos
-  float zo=smoothstep(0.22,0.80,vn(ci*1.7+vec3(uAur.w*1.7,vK.z*0.6,uTime*0.030)));
-  // rayos verticales, solo cuando caben en la pantalla
-  float pa=fwidth(vK.x);float f1=smoothstep(0.030,0.008,pa),f2=smoothstep(0.012,0.003,pa);
-  float ra=mix(0.5,vn(ci*30.0+vec3(uAur.w,uTime*0.10,vK.z*3.0)),f1)*0.6+mix(0.5,vn(ci*84.0+vec3(uTime*0.22,uAur.w,vK.z*4.0)),f2)*0.4;
-  float h=vK.y;
-  float pe=smoothstep(0.0,0.20,h)*exp(-h*3.0)*(1.0-h)*1.5;
-  float la=exp(-pow((vK.z-0.35)/0.36,2.0));
-  vec3 c=mix(uColA,uColB,smoothstep(0.12,0.80,h+0.25*(ra-0.5)));
-  float i=pe*la*(0.45+1.1*ra*ra)*zo*uInt*vN*mix(0.50,0.36,smoothstep(0.0,0.9,abs(vF)));
-  gl_FragColor=vec4(linearToOutputTexel(vec4(min(c*i,vec3(1.0)),1.0)).rgb,1.0);
+  vec3 rd=vO-vCam;float px=max(length(dFdx(vO)),length(dFdy(vO)));float D=length(rd);rd/=D;
+  float b=dot(vCam,rd),cc=dot(vCam,vCam),R1=1.0+uAur.z;
+  float q=b*b-cc+R1*R1;if(q<=0.0)discard;q=sqrt(q);
+  float t0=max(-b-q,0.0),t1=-b+q,s=b*b-cc+1.0;
+  if(s>0.0){float g=-b-sqrt(s);if(g>0.0)t1=min(t1,g);}
+  float dt=(t1-t0)/float(PASOS);
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+  vec3 sum=vec3(0.0);float se=uAur.w,t=uTime;
+  for(int i=0;i<PASOS;i++){
+    vec3 p=vCam+rd*(t0+dt*(float(i)+j));float r=length(p);vec3 d=p/r;
+    float h=(r-1.0)/uAur.z;
+    float noche=smoothstep(0.04,-0.24,dot(d,vL));
+    float co=acos(clamp(d.y,-1.0,1.0)),z0=co-uAur.x;
+    if(noche<=0.0||abs(z0)>uAur.y*1.7+0.16)continue;
+    float a=atan(d.z,d.x);
+    // pliegues: el propio óvalo se retuerce, y las cortinas se rizan sobre sí mismas
+    float a2=a+0.10*sin(co*31.0+3.0*a+se+t*0.05)+0.045*sin(co*67.0-7.0*a+t*0.08);
+    float w=0.62*sin(a2+se)+0.42*sin(2.0*a2+se*2.3+t*0.020)+0.28*sin(3.0*a2-se*1.7-t*0.031);
+    float pl=0.5+0.5*sin(2.0*a2+se*3.1+t*0.013);
+    w+=pl*(0.22*sin(7.0*a2+se*5.0+t*0.07)+0.15*sin(13.0*a2-se*2.0-t*0.11)+0.08*sin(23.0*a2+se+t*0.16));
+    float x=z0-w*uAur.y;
+    // ancho aparente: nunca más fino que el paso ni que el píxel, así no hay grano ni líneas sueltas
+    float la=dt*sqrt(max(0.0,1.0-pow(dot(rd,d),2.0)))*0.62;float e2=la*la+px*px;
+    float P=0.0;
+    for(int k=0;k<3;k++){
+      float fk=float(k);
+      float w0=0.0065+0.004*fk;float we=sqrt(w0*w0+e2);
+      float xk=x-(fk-0.7)*(0.040+0.022*sin(3.0*a+se*4.0+fk*2.1+t*0.05));
+      float br=smoothstep(0.15,0.75,0.5+0.5*sin(a*(2.0+fk)+se*(3.0+fk)+t*0.03*(1.0-fk)));
+      P+=w0/we*exp(-xk*xk/(we*we))*br*(1.0-0.22*fk);
+    }
+    // rayos verticales que recorren las cortinas
+    vec3 c3=vec3(cos(a2),sin(a2),0.0);
+    float f1=smoothstep(0.030,0.008,la+px),f2=smoothstep(0.012,0.003,la+px);
+    float ra=mix(0.5,vn(c3*26.0+vec3(se,t*0.12,x*9.0)),f1)*0.6+mix(0.5,vn(c3*78.0+vec3(t*0.25,se,x*14.0)),f2)*0.4;
+    float alto=0.55+0.75*ra;
+    float pe=smoothstep(0.10,0.17,h)*exp(-max(h-0.17,0.0)*4.2/alto)*smoothstep(1.0,0.75,h);
+    float dif=exp(-x*x/0.0060)*0.030*smoothstep(0.08,0.25,h)*smoothstep(0.9,0.4,h);
+    vec3 col=mix(uColA,uColB,smoothstep(0.24,0.72,h/alto*0.9));
+    sum+=(col*P*pe*(0.25+1.7*ra*ra)+uColA*dif)*noche;
+  }
+  vec3 c=sum*dt*uInt*95.0;
+  c=c/(1.0+0.35*max(c.r,max(c.g,c.b)));
+  gl_FragColor=vec4(linearToOutputTexel(vec4(min(c,vec3(1.0)),1.0)).rgb,1.0);
 }`;
 
 /* ---------- Penachos de géiseres y volcanes ---------- */
@@ -576,64 +599,57 @@ void main(){
 
 /* ---------- Efectos de los sistemas múltiples y las anomalías ---------- */
 
-const NIEBLA_VERT = /* glsl */`
-varying vec3 vN;varying vec3 vW;varying vec3 vO;
-void main(){vO=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const NIEBLA_FRAG = /* glsl */`
-uniform vec3 uColor;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
-varying vec3 vN;varying vec3 vW;varying vec3 vO;
+// Gas con forma: superficies huecas que se suman; de frente brillan y en el canto se deshacen
+const GAS_VERT = /* glsl */`
+attribute vec2 aU;      // avance a lo largo (0-1) y vuelta (radianes)
+varying vec3 vN;varying vec3 vW;varying vec2 vU;varying vec3 vO;
+void main(){vU=aU;vO=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const CORRIENTE_FRAG = /* glsl */`
+uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightColor;uniform float uTime;
+uniform vec4 uFlu;      // intensidad, velocidad, filamentos, dureza del borde
+uniform vec4 uPer;      // entrada (inicio, fin), caída, corte final
+varying vec3 vN;varying vec3 vW;varying vec2 vU;
 ${RUIDO_LIGERO}
 void main(){
   float f=abs(dot(normalize(vN),normalize(cameraPosition-vW)));
-  float n=vn(vO*5.0+vec3(uTime*0.05))*0.6+vn(vO*13.0-vec3(uTime*0.08))*0.4;
-  float li=0.10+0.90*smoothstep(-0.35,0.6,dot(normalize(vN),normalize(uLightDir)));
-  gl_FragColor=vec4(linearToOutputTexel(vec4(uColor*uLightColor*pow(f,1.6)*(0.35+0.9*n)*li*0.75,1.0)).rgb,1.0);
+  float u=vU.x;vec2 c=vec2(cos(vU.y),sin(vU.y));
+  float t=uTime*uFlu.y;
+  float a=vn(vec3(c*2.2,u*7.0-t))*0.55+vn(vec3(c*5.5,u*11.0-t*1.6+7.0))*0.30+vn(vec3(c*13.0,u*17.0-t*2.3))*0.15;
+  a=mix(0.5,smoothstep(0.22,0.78,a),uFlu.z);
+  float p=smoothstep(uPer.x,uPer.y,u)*exp(-max(u-uPer.y,0.0)*uPer.z)*smoothstep(1.0,uPer.w,u);
+  vec3 col=mix(uColA,uColB,smoothstep(0.0,0.9,u));
+  float i=pow(f,uFlu.w)*p*(0.35+1.3*a)*uFlu.x;
+  gl_FragColor=vec4(linearToOutputTexel(vec4(col*uLightColor*i,1.0)).rgb,1.0);
 }`;
-
-const CHORRO_VERT = /* glsl */`
-attribute vec4 aP;
-uniform float uTime;uniform float uPx;uniform vec3 uA;uniform vec3 uB;uniform vec3 uC;uniform vec3 uLightDir;
-varying float vT;varying float vA;
+// Cinturón de nubes que comparten dos mundos en contacto
+const CUELLO_FRAG = /* glsl */`
+uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform float uExpo;
+varying vec3 vN;varying vec3 vW;varying vec2 vU;varying vec3 vO;
+${RUIDO_LIGERO}
 void main(){
-  float t=fract(aP.x+uTime*aP.y);
-  vec3 p=(1.0-t)*(1.0-t)*uA+2.0*(1.0-t)*t*uC+t*t*uB;
-  vec3 d=normalize(uB-uA);vec3 l=normalize(cross(d,vec3(0.0,1.0,0.0)));vec3 u=cross(l,d);
-  float an=aP.z*43.98+t*5.0;float w=sin(t*3.14159);
-  p+=(l*cos(an)+u*sin(an))*(0.015+w*0.10*fract(aP.z*17.3))*(0.6+0.8*fract(aP.z*7.7));
-  vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=clamp(aP.w*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001),1.0,90.0);
-  gl_Position=projectionMatrix*mv;
-  vT=t;vA=smoothstep(0.0,0.10,t)*smoothstep(1.0,0.86,t);
+  vec3 N=normalize(vN);float f=dot(N,normalize(cameraPosition-vW));
+  float x=vU.x*2.0-1.0;vec2 c=vec2(cos(vU.y+uTime*0.010),sin(vU.y+uTime*0.010));
+  vec3 q=vec3(c*3.0,x*4.0);
+  q+=(vec3(vn(q*1.3+3.0),vn(q*1.3+17.0),vn(q*1.3+31.0))-0.5)*1.4;
+  float n=vn(q*vec3(1.0,1.0,1.6)+uTime*0.012)*0.5+vn(q*2.7)*0.27+vn(q*6.1)*0.15+vn(q*13.0)*0.08;
+  float bor=1.0-abs(x);
+  float a=smoothstep(0.30,0.62,n+0.60*bor-0.32)*smoothstep(0.0,0.30,bor);
+  a*=mix(1.0,0.35,pow(1.0-max(f,0.0),3.0));
+  float nl=dot(N,normalize(uLightDir));
+  float li=smoothstep(-0.12,0.35,nl)*(0.30+0.70*max(nl,0.0));
+  vec3 oc=mix(vec3(1.0,0.52,0.30),vec3(1.0),smoothstep(0.0,0.40,nl));
+  vec3 col=mix(uColA,uColB,smoothstep(-0.7,0.7,x));
+  vec3 l=col*uLightColor*oc*li*(0.62+0.55*n)*uExpo+col*0.004;
+  l=l/(1.0+0.25*l);
+  gl_FragColor=vec4(linearToOutputTexel(vec4(l,1.0)).rgb*a,a);
 }`;
-const CHORRO_FRAG = /* glsl */`
-uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uLightColor;varying float vT;varying float vA;
-void main(){
-  float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-  float a=pow(1.0-r,2.0)*0.30;
-  gl_FragColor=vec4(linearToOutputTexel(vec4(mix(uColA,uColB,vT)*uLightColor*a*vA,1.0)).rgb,1.0);
-}`;
-const COLA_VERT = /* glsl */`
-attribute vec4 aP;attribute vec3 aDir;
-uniform float uTime;uniform float uPx;uniform vec3 uAway;uniform float uLen;
-varying float vA;varying float vT;
-void main(){
-  float t=fract(aP.x+uTime*aP.y);
-  vec3 s=normalize(aDir+uAway*0.9);
-  vec3 l=normalize(cross(uAway,abs(uAway.y)>0.9?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0)));vec3 u=cross(uAway,l);
-  float e=t*t*0.55+t*0.45;
-  vec3 p=s*(1.02+0.10*t)*(1.0-0.35*e)+uAway*e*uLen+(l*(aP.z-0.5)+u*(aP.w-0.5))*e*uLen*0.22+l*e*e*uLen*0.16;
-  vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=clamp((0.10+0.26*e)*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001),1.0,160.0);
-  gl_Position=projectionMatrix*mv;
-  vA=pow(1.0-t,1.7)*smoothstep(0.0,0.06,t);vT=t;
-}`;
-const COLA_FRAG = /* glsl */`
-uniform vec3 uColor;uniform vec3 uLightColor;varying float vA;varying float vT;
-void main(){
-  float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-  float a=pow(1.0-r,1.8);
-  gl_FragColor=vec4(linearToOutputTexel(vec4(mix(uColor,uColor*uColor*0.8+0.02,vT)*uLightColor*a*vA*0.060,1.0)).rgb,1.0);
-}`;
+const DESTELLO_VERT = /* glsl */`
+uniform float uPx;uniform float uTam;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(uTam*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001),1.0,220.0);gl_Position=projectionMatrix*mv;}`;
+const DESTELLO_FRAG = /* glsl */`
+uniform vec3 uColor;uniform float uTime;
+void main(){float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;float a=exp(-r*r*7.0)*(1.0-r)*(0.42+0.05*sin(uTime*1.7));
+  gl_FragColor=vec4(linearToOutputTexel(vec4(uColor*a,1.0)).rgb,1.0);}`;
 
 /* ---------- Tráfico orbital de los mundos ciudad y estrellas fugaces ---------- */
 

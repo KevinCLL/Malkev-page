@@ -381,20 +381,15 @@ class Cuerpo {
   }
 
   aurora(a) {
-    const N = this.q.seg * 2, F = 6, K = this.q.parti > 0.9 ? 7 : this.q.parti > 0.4 ? 5 : 4, pos = new Float32Array((N + 1) * F * K * 3), idx = [];
-    let p = 0;
-    for (let k = 0; k < K; k++) {
-      const b = p / 3;
-      for (let j = 0; j < F; j++) for (let i = 0; i <= N; i++) { pos[p++] = (i / N) * Math.PI * 2; pos[p++] = (j / (F - 1)) ** 1.4; pos[p++] = K > 1 ? k / (K - 1) : 0; }
-      for (let j = 0; j < F - 1; j++) for (let i = 0; i < N; i++) { const q = b + j * (N + 1) + i; idx.push(q, q + 1, q + N + 1, q + 1, q + N + 2, q + N + 1); }
-    }
-    const g = this.guarda(new THREE.BufferGeometry());
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+    // Casquete de aire sobre el polo; el sombreador recorre el rayo por dentro
+    const q = this.q.parti, seg = q > 0.4 ? 64 : 40;
+    const g = this.guarda(new THREE.SphereGeometry(1 + a.alto, seg, seg >> 1, 0, Math.PI * 2, 0, Math.min(Math.PI, a.colat + a.onda * 1.7 + 0.16 + Math.acos(1 / (1 + a.alto)))));
     const m = this.guarda(new THREE.ShaderMaterial({
-      vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.DoubleSide, ...SUMA,
-      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uEje: U(V3(a.eje)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int * 7 / K) },
+      vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.FrontSide, ...SUMA, defines: { PASOS: q > 0.9 ? 16 : q > 0.4 ? 11 : 7 },
+      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int) },
     }));
-    const o = new THREE.Mesh(g, m); o.name = 'aurora'; o.frustumCulled = false; o.renderOrder = 5;
+    const o = new THREE.Mesh(g, m); o.name = 'aurora'; o.renderOrder = 5;
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V3(a.eje).normalize());
     return o;
   }
 

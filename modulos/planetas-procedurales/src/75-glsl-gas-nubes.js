@@ -139,7 +139,7 @@ vec3 giro(vec3 n){
 vec3 arrastre(vec3 m,float amp){
   for(int i=0;i<9;i++){
     vec3 g1,g2;snG(m*1.7+uSem,g1);snG(m*4.3+uSem.zxy,g2);
-    m=normalize(m+(cross(m,g1)*0.019+cross(m,g2)*0.0075)*amp*sign(m.y+0.02));
+    m=normalize(m+(cross(m,g1)*0.016+cross(m,g2)*0.0040)*amp*sign(m.y+0.02));
   }
   return m;
 }
@@ -148,12 +148,15 @@ void main(){
   float la=abs(n.y);
   vec3 g=giro(n);
   vec3 m=arrastre(g,uNub.z);
-  float c=fbm(m*uNub.y+uSem*0.7,8);
-  float gr=fbm(m*uNub.y*5.5+uSem.yzx,5);
-  float fina=sn(n*70.0+uSem)*0.5+sn(n*150.0+uSem)*0.25;
+  vec3 mm=normalize(mix(g,m,0.35));
+  float c=fbm(m*uNub.y+uSem*0.7,4)*0.86+0.20*fbm(mm*uNub.y*2.3+uSem.zyx,3);
+  float gr=fbm(mm*uNub.y*4.6+uSem.yzx,6);
+  // copos: cúmulos sueltos que muerden los bordes
+  float cop=1.0-abs(fbm(mm*uNub.y*13.0+uSem.zxy,4))*2.2;
+  float fina=sn(n*90.0+uSem)*0.5+sn(n*190.0+uSem)*0.3;
   float cov=uNub.x+uNub2.x*(0.17*exp(-pow(n.y*6.5,2.0))-0.22*exp(-pow((la-0.42)*5.5,2.0))+0.16*exp(-pow((la-0.73)*5.0,2.0)));
   float th=0.62-cov*1.05;
-  float x=c*0.95+gr*0.16+fina*0.02;
+  float x=c*0.84+gr*0.40+(cop-0.62)*0.12+fina*0.034;
   float de=smoothstep(th,th+uNub.w,x);
   // células convectivas (mar de nubes agrietado)
   if(uNub2.y>0.0){
@@ -166,8 +169,8 @@ void main(){
   // cirros: velos finos estirados por el viento
   float ci=0.0;
   if(uNub2.z>0.0){
-    vec3 q=arrastre(rotY(n,0.7),uNub.z*1.5);
-    float f=fbm(vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1,6);
+    vec3 q=normalize(mix(rotY(n,0.7),arrastre(rotY(n,0.7),uNub.z*1.3),0.7));
+    float f=fbm(vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1,6)+0.16*sn(vec3(n.x*13.0,n.y*46.0,n.z*13.0)+uSem);
     ci=smoothstep(0.06,0.55,f)*smoothstep(-0.2,0.35,sn(n*1.4+uSem*1.6))*uNub2.z;
   }
   float tor=smoothstep(0.05,0.45,c+gr*0.5)*de;

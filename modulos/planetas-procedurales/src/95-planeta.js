@@ -2,6 +2,33 @@
 /*  Planeta completo                                                    */
 /* ================================================================== */
 
+/** Superficie de revolución sobre un eje curvo: `pts` = [{ p, r }] con el centro y el radio de cada anillo. */
+function tubo(pts, lados = 40) {
+  const n = pts.length, pos = new Float32Array(n * (lados + 1) * 3), au = new Float32Array(n * (lados + 1) * 2), idx = [];
+  const T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), ref = new THREE.Vector3(0.13, 1, 0.07).normalize();
+  for (let i = 0; i < n; i++) {
+    T.copy(pts[Math.min(n - 1, i + 1)].p).sub(pts[Math.max(0, i - 1)].p).normalize();
+    A.crossVectors(T, Math.abs(T.dot(ref)) > 0.95 ? B.set(1, 0, 0) : ref).normalize(); B.crossVectors(T, A);
+    for (let j = 0; j <= lados; j++) {
+      const a = (j / lados) * Math.PI * 2, c = Math.cos(a) * pts[i].r, s = Math.sin(a) * pts[i].r, k = i * (lados + 1) + j, p = pts[i].p;
+      pos.set([p.x + A.x * c + B.x * s, p.y + A.y * c + B.y * s, p.z + A.z * c + B.z * s], k * 3);
+      au.set([i / (n - 1), a], k * 2);
+      if (i < n - 1 && j < lados) idx.push(k, k + 1, k + lados + 1, k + 1, k + lados + 2, k + lados + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.BufferAttribute(au, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  // la costura comparte normal
+  const N = g.attributes.normal;
+  for (let i = 0; i < n; i++) {
+    const a = i * (lados + 1), b = a + lados;
+    T.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+    N.setXYZ(a, T.x, T.y, T.z); N.setXYZ(b, T.x, T.y, T.z);
+  }
+  return g;
+}
+
 function envuelveExterno(h) {
   if (!h.lightColor) h.lightColor = new THREE.Color(1, 1, 1);
   if (!h.setLightColor) h.setLightColor = (c) => h.lightColor.set(c);
@@ -19,6 +46,8 @@ export function generatePlanet(seedIn, opts = {}) {
   if (OWNER[tipo]) return envuelveExterno(OWNER[tipo].generatePlanet(seed, { ...opts, tipo }));
   return monta(planetSpec(seed, { ...opts, tipo }), opts);
 }
+
+const EJE_X = new THREE.Vector3(1, 0, 0);
 
 function monta(spec, opts) {
   const { meta, visual } = spec;
@@ -76,35 +105,49 @@ function monta(spec, opts) {
       tapan.push({ obj: sitio, r: 1 });
     }
     const c0 = mult.companeros[0];
-    // Cinturón de niebla donde se tocan
+    const tonoAire = (v) => (v ? C3(v.atmoStrength > 0.1 ? mezcla(v.atmoColor, v.colorMedio, 0.4) : v.colorMedio) : C3(0xb8b0d8));
+    // Cinturón de nubes compartido donde se tocan: envuelve las dos esferas con un cuello suave
     if (mult.modo === 'contacto') {
-      const d = c0.distancia, s = c0.escala, x0 = (d * d + 1 - s * s) / (2 * d), rc = Math.sqrt(Math.max(0.01, 1 - x0 * x0));
-      const col1 = C3(visual.atmoStrength > 0.1 ? visual.atmoColor : visual.colorMedio), col2 = C3(c0.visual ? (c0.visual.atmoStrength > 0.1 ? c0.visual.atmoColor : c0.visual.colorMedio) : visual.atmoColor);
-      const g = new THREE.Mesh(guarda(new THREE.TorusGeometry(rc * 1.0, 0.10 + 0.09 * s, 24, 128)), guarda(new THREE.ShaderMaterial({
-        vertexShader: NIEBLA_VERT, fragmentShader: NIEBLA_FRAG, ...SUMA,
-        uniforms: { uColor: U(col1.lerp(col2, 0.5)), uLightDir: com.uLightDir, uLightColor: com.uLightColor, uTime: com.uTime },
+      const d = c0.distancia, r2 = c0.escala, r1 = 1.016, s1 = r2 * 1.016, x0 = (d * d + 1 - r2 * r2) / (2 * d), k = 0.30 * r2, an = 0.40 * r2;
+      const junta = (x, y) => { const a = Math.hypot(x, y) - r1, b = Math.hypot(x - d, y) - s1, h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+      const pts = [];
+      for (let i = 0; i <= 44; i++) {
+        const x = x0 + (i / 22 - 1) * an; let lo = 0, hi = 1.6;
+        for (let t = 0; t < 26; t++) { const m = (lo + hi) / 2; if (junta(x, m) < 0) lo = m; else hi = m; }
+        pts.push({ p: new THREE.Vector3(x, 0, 0), r: Math.max(0.01, hi) });
+      }
+      const g = new THREE.Mesh(guarda(tubo(pts, 96)), guarda(new THREE.ShaderMaterial({
+        vertexShader: GAS_VERT, fragmentShader: CUELLO_FRAG, ...PREMUL,
+        uniforms: { uColA: U(tonoAire(visual).lerp(C3(0xffffff), 0.45)), uColB: U(tonoAire(c0.visual).lerp(C3(0xffffff), 0.45)), uLightDir: com.uLightDir, uLightColor: com.uLightColor, uTime: com.uTime, uExpo: U(1.15) },
       })));
-      g.name = 'niebla-compartida'; g.rotation.y = Math.PI / 2; g.position.x = x0; g.renderOrder = 5;
+      g.name = 'niebla-compartida'; g.renderOrder = 2;
       pivoteInt.add(g);
     }
-    // Puente de materia del compañero al primario
-    if (mult.puente) {
-      const c = mult.companeros[mult.puente.donante], N = Math.round(1500 * q.parti), prng = makeRng(meta.seed, 'puente');
-      const geo = guarda(new THREE.BufferGeometry()), aP = new Float32Array(N * 4);
-      for (let i = 0; i < N; i++) aP.set([prng(), mult.puente.velocidad * (0.7 + 0.6 * prng()), prng(), 0.035 + 0.11 * prng() ** 2], i * 4);
-      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-      geo.setAttribute('aP', new THREE.BufferAttribute(aP, 4));
-      const dx = Math.cos(c.angulo), dz = -Math.sin(c.angulo), phi = 0.5;
-      const A = new THREE.Vector3(dx * (c.distancia - c.escala * 0.98), 0, dz * (c.distancia - c.escala * 0.98));
-      const B = new THREE.Vector3(dx * Math.cos(phi) - dz * Math.sin(phi), 0, dz * Math.cos(phi) + dx * Math.sin(phi)).multiplyScalar(1.01);
-      const M = new THREE.Vector3(dx * c.distancia * 0.5 - dz * c.distancia * 0.16, 0, dz * c.distancia * 0.5 + dx * c.distancia * 0.16);
-      const mat = guarda(new THREE.ShaderMaterial({
-        vertexShader: CHORRO_VERT, fragmentShader: CHORRO_FRAG, ...SUMA,
-        uniforms: { uTime: com.uTime, uPx: U(500), uA: U(A), uB: U(B), uC: U(M), uLightDir: com.uLightDir, uLightColor: com.uLightColor, uColA: U(C3(mult.puente.color)), uColB: U(C3(mult.puente.color).lerp(C3(0xffffff), 0.45)) },
-      }));
-      const p = new THREE.Points(geo, mat);
-      p.name = 'puente-de-materia'; p.renderOrder = 6; puntosPx(p, mat);
-      pivoteInt.add(p);
+    // Puente de materia: el compañero cede gas al primario
+    if (mult.puente && mult.modo !== 'contacto') {
+      const c = mult.companeros[mult.puente.donante], e = c.escala;
+      const dx = Math.cos(c.angulo), dz = -Math.sin(c.angulo), phi = 0.62;
+      const A = new THREE.Vector3(dx * (c.distancia - e * 0.97), 0, dz * (c.distancia - e * 0.97));
+      const B = new THREE.Vector3(dx * Math.cos(phi) - dz * Math.sin(phi), 0, dz * Math.cos(phi) + dx * Math.sin(phi)).multiplyScalar(1.0);
+      const M = new THREE.Vector3(dx * c.distancia * 0.46 - dz * c.distancia * 0.13, 0, dz * c.distancia * 0.46 + dx * c.distancia * 0.13);
+      const col = C3(mult.puente.color), claro = col.clone().lerp(C3(0xffffff), 0.25);
+      [[1, 0.085, 1.5], [0.55, 0.13, 1.3], [0.24, 0.19, 1.2]].forEach(([f, int, du], capa) => {
+        const pts = [];
+        for (let i = 0; i <= 60; i++) {
+          const t = i / 60, u = 1 - t, p = new THREE.Vector3().addScaledVector(A, u * u).addScaledVector(M, 2 * u * t).addScaledVector(B, t * t);
+          pts.push({ p, r: f * (0.34 * e * Math.exp(-t * 7) + 0.055 + 0.045 * u) });
+        }
+        const m = guarda(new THREE.ShaderMaterial({
+          vertexShader: GAS_VERT, fragmentShader: CORRIENTE_FRAG, side: THREE.DoubleSide, ...SUMA,
+          uniforms: { uColA: U(col), uColB: U(claro), uLightColor: com.uLightColor, uTime: com.uTime, uFlu: U(new THREE.Vector4(int, 0.55, 0.9, du)), uPer: U(new THREE.Vector4(0, 0.12, 0.35, 0.97)) },
+        }));
+        const o = new THREE.Mesh(guarda(tubo(pts, 28)), m); o.name = 'puente-de-materia'; o.renderOrder = 6 + capa; o.frustumCulled = false;
+        pivoteInt.add(o);
+      });
+      const gp = guarda(new THREE.BufferGeometry()); gp.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.clone().multiplyScalar(1.015).toArray()), 3));
+      const mp = guarda(new THREE.ShaderMaterial({ vertexShader: DESTELLO_VERT, fragmentShader: DESTELLO_FRAG, ...SUMA, uniforms: { uPx: U(500), uTam: U(0.42), uColor: U(claro), uTime: com.uTime } }));
+      const hs = new THREE.Points(gp, mp); hs.name = 'puente-de-materia'; hs.renderOrder = 6; hs.frustumCulled = false; puntosPx(hs, mp);
+      pivoteInt.add(hs);
     }
   }
 
@@ -131,18 +174,21 @@ function monta(spec, opts) {
   // Cola de evaporación: apunta siempre lejos de la estrella
   let cola = null;
   if (visual.cola) {
-    const N = Math.round(visual.cola.cantidad * (0.35 + 0.65 * q.parti)), geo = guarda(new THREE.BufferGeometry()), aP = new Float32Array(N * 4), aDir = new Float32Array(N * 3), t = makeRng(meta.seed, 'cola');
-    for (let i = 0; i < N; i++) { aP.set([t(), t.range(0.03, 0.08), t(), t()], i * 4); aDir.set(randomDir(t), i * 3); }
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-    geo.setAttribute('aP', new THREE.BufferAttribute(aP, 4));
-    geo.setAttribute('aDir', new THREE.BufferAttribute(aDir, 3));
-    const mat = guarda(new THREE.ShaderMaterial({
-      vertexShader: COLA_VERT, fragmentShader: COLA_FRAG, ...SUMA,
-      uniforms: { uTime: com.uTime, uPx: U(500), uAway: U(new THREE.Vector3(-1, 0, 0)), uLen: U(visual.cola.longitud), uColor: U(C3(visual.cola.color)), uLightColor: com.uLightColor },
-    }));
-    cola = new THREE.Points(geo, mat);
-    cola.name = 'cola'; cola.renderOrder = 6; puntosPx(cola, mat);
-    group.add(cola);
+    cola = new THREE.Group(); cola.name = 'cola'; group.add(cola);
+    const L = visual.cola.longitud, col = C3(visual.cola.color), fin = col.clone().multiply(col).multiplyScalar(0.8);
+    [[1.05, 0.46, 0.060, 1.6], [0.80, 0.30, 0.055, 1.4], [0.46, 0.20, 0.050, 1.3]].forEach(([r0, abre, int, du], capa) => {
+      const pts = [];
+      for (let i = 0; i <= 80; i++) {
+        const t = i / 80, x = -0.9 * r0 + t * t * (L + 0.9 * r0);
+        pts.push({ p: new THREE.Vector3(x, 0, 0), r: x < 0 ? Math.sqrt(Math.max(1e-4, r0 * r0 - x * x)) : r0 * (1 + abre * (x / L) ** 1.2) });
+      }
+      const m = guarda(new THREE.ShaderMaterial({
+        vertexShader: GAS_VERT, fragmentShader: CORRIENTE_FRAG, side: THREE.DoubleSide, ...SUMA,
+        uniforms: { uColA: U(col), uColB: U(fin), uLightColor: com.uLightColor, uTime: com.uTime, uFlu: U(new THREE.Vector4(int, 0.22, 0.85, du)), uPer: U(new THREE.Vector4(0.12, 0.42, 3.6, 0.72)) },
+      }));
+      const o = new THREE.Mesh(guarda(tubo(pts, 48)), m); o.name = 'cola'; o.renderOrder = 6 + capa; o.frustumCulled = false;
+      cola.add(o);
+    });
   }
 
   let sol = null;
@@ -177,7 +223,7 @@ function monta(spec, opts) {
         if (c.cuerpo) { tW.negate(); c.cuerpo.uCompa.value.set(tW.x, tW.y, tW.z, brillo(tW.clone().negate(), 1, d)); c.cuerpo.uCompaCol.value.set(visual.colorMedio).lerp(color, 0.4); }
       });
     }
-    if (cola) cola.material.uniforms.uAway.value.copy(luz).negate().applyQuaternion(group.getWorldQuaternion(tQ).invert()).normalize();
+    if (cola) cola.quaternion.setFromUnitVectors(EJE_X, tV.copy(luz).negate().applyQuaternion(group.getWorldQuaternion(tQ).invert()).normalize());
   }
   update(0);
 
@@ -210,6 +256,20 @@ function monta(spec, opts) {
     return { altura, tierra: (n) => altura(n) > nivelMar, nivelMar, resolucion: S };
   }
 
+  /** Esfera (en coordenadas de la escena) que abarca el planeta y sus compañeros: para encuadrar la cámara o no chocar. */
+  function encuadre(o = { centro: new THREE.Vector3(), radio: 1 }) {
+    group.updateWorldMatrix(true, true);
+    const esc = group.getWorldScale(tS).x;
+    primario.frame.getWorldPosition(o.centro); o.radio = esc;
+    for (const c of companeros) {
+      c.sitio.getWorldPosition(tV); const r = c.c.escala * esc, d = tV.distanceTo(o.centro);
+      if (d + r <= o.radio) continue;
+      if (d + o.radio <= r) { o.centro.copy(tV); o.radio = r; continue; }
+      const R = (d + r + o.radio) / 2; o.centro.lerp(tV, (R - o.radio) / d); o.radio = R;
+    }
+    return o;
+  }
+
   function dispose() {
     group.removeFromParent();
     for (const c of companeros) c.ext?.dispose?.();
@@ -222,7 +282,7 @@ function monta(spec, opts) {
     group, mesh: primario.mesh, meta, visual, uniforms: primario.mat.uniforms,
     companions: companeros.map((c) => ({ meta: c.meta, mesh: c.mesh, group: c.sitio })),
     get listo() { return cuerpos.every((b) => b.mapas.actual); },
-    update, preparar, leerAlturas,
+    update, preparar, leerAlturas, encuadre,
     setLightDirection: (d) => { luz.copy(d).normalize(); }, setSunPosition: (p) => { sol = p ? p.clone() : null; }, setLightColor: (c) => { color.set(c); },
     lightDirection: luz, lightColor: color, dispose,
   };

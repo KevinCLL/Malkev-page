@@ -151,8 +151,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   float al=agua?0.0:alt;
   // Temperatura: por latitud, o por distancia al punto subestelar en los mundos acoplados
   float te=uClima.x-pow(lat,1.7)*uClima.y;
-  if(uOjo.w>0.0){float cz=dot(n,uOjo.xyz);te=mix(te,uClima.x+0.38*cz-0.12-0.55*smoothstep(0.05,-0.35,cz),uOjo.w);}
-  te+=-al*uClima.z+g3*0.10+gr*0.05;
+  if(uOjo.w>0.0){float cz=dot(n,uOjo.xyz);te=mix(te,uClima.x*0.75+0.98*cz-0.55,uOjo.w);}
+  te+=-al*sqrt(al)*uClima.z*0.92+g3*0.10+gr*0.05;
   // Humedad: selvas en el ecuador, cinturón seco subtropical, costas húmedas, sombra de lluvia
   float hu=fbm(n*2.1+uSem*0.9,5)*0.75+0.5+uClima.w;
   hu+=0.22*exp(-pow(n.y*5.5,2.0))-0.26*exp(-pow((lat-0.42)*6.5,2.0))+0.12*exp(-pow((lat-0.78)*6.0,2.0));
@@ -168,7 +168,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
       vec3 q=n*3.0+uSem;vec3 g;
       for(int i=0;i<7;i++){snG(q*0.9+vec3(3.0),g);vec3 v=cross(n,g);q+=v*0.05;snG(q*2.3+vec3(9.0),g);q+=cross(n,g)*0.012;}
       float pl=fbm(q*2.2,5);
-      float fi=pow(1.0-abs(sn(q*4.5)),5.0);
+      float fi=pow(1.0-abs(sn(q*4.5)),3.0)*0.8;
       col=mix(col,uAgua[2],smoothstep(0.05,0.5,pl+fi*0.22)*uAguaP.x*smoothstep(0.02,0.3,te));
     }
     col*=1.0+gr*0.08;

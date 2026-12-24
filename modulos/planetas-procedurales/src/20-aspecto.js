@@ -99,7 +99,7 @@ const biomas = (r, veg, { arena = 0xc9a46a, sec = 0xb59a5c, roja = false, l = 1 
 const VEGS = { verde: [0x4a6b2a, 0x3f6a34, 0x55702c], fantasia: [0x7a3f8f, 0x2f7f86, 0xa3493a, 0x8f7a2a, 0x9c3f6a, 0x3b5fa0] };
 const MARES = { azul: [[0x04142e, 0x1c6a86], [0x061a3c, 0x2a7ea0], [0x03202e, 0x1f8f8a]], fantasia: [[0x1c0a3a, 0x6a3fa8], [0x062a22, 0x2f9f7a], [0x2a0a1c, 0xa83f6a], [0x0a0f2e, 0x4a5fd0], [0x2a1a04, 0xb0823a]] };
 /** Mundo con mares, biomas por clima y vegetación. */
-const vivo = (v, r, { mar, oceano, veg, clima, cont, plancton = r.range(0, 0.5), plataforma = r.range(0.2, 0.7), turbio = 0, rios = 1, fantasia = false, arena, roja, l } = {}) => {
+const vivo = (v, r, { mar, oceano, veg, clima, cont, plancton = r.range(0, 0.26), plataforma = r.range(0.2, 0.7), turbio = 0, rios = 1, fantasia = false, arena, roja, l } = {}) => {
   const s = v.suelo, m = mar ?? r.pick(fantasia ? MARES.fantasia : MARES.azul), g = veg ?? r.pick(fantasia ? VEGS.fantasia : VEGS.verde);
   s.cuerpo = 'clima'; v.oceano = oceano;
   s.agua = [tinte(m[0], r.range(-0.02, 0.02)), tinte(m[1], r.range(-0.03, 0.03), 1, r.range(0.85, 1.15)), fantasia ? tinte(m[1], 0.12, 1.1, 1.3) : r.pick([0x3f9f7a, 0x4fb0a0, 0x7fae5a])];
@@ -204,7 +204,7 @@ const VARIANTES = {
     }],
     atolones: [3, 'de atolones y lagunas', (v, r, X) => {
       vivo(v, r, { oceano: r.range(0.9, 0.95), clima: X.clima(r.range(0.75, 0.9), 0.4, 0.3, 0.1), plataforma: 1, plancton: 0.3, mar: [0x052a4a, 0x3fd0c0], fantasia: X.fan, cont: null }); v.suelo.agua[1] = X.fan ? 0xb070e0 : tinte(0x46cfc4, r.range(-0.03, 0.03));
-      v.relieve.base = [r.range(3, 4.4), 0.7, 8, 0]; v.relieve.terr = [r.range(5, 7), 0.2, 0.7, 0.3]; v.bump = 0.035; aire(v, r, 0x74b4ff, 0.9); nubes(v, r, { cob: r.range(0.12, 0.28), cir: 0.3 });
+      v.relieve.base = [r.range(3, 4.4), 0.45, 8, 0]; v.relieve.terr = [r.range(5, 7), 0.2, 0.7, 0.3]; v.bump = 0.035; aire(v, r, 0x74b4ff, 0.9); nubes(v, r, { cob: r.range(0.12, 0.28), cir: 0.3 });
     }],
     laberinto: [2, 'de canales y estrechos', (v, r, X) => {
       vivo(v, r, { oceano: r.range(0.55, 0.68), clima: X.clima(r.range(0.6, 0.85), 0.6, 0.4, 0.15), plataforma: 0.6, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.2), 0.5, 9, 0.2]; v.relieve.can = [0.5, r.range(1.1, 1.6), 0.16, 0]; v.bump = 0.05;
@@ -234,7 +234,7 @@ const VARIANTES = {
       vivo(v, r, { oceano: r.range(0.35, 0.52), clima: X.clima(r.range(0.72, 0.86), 0.5, 0.4, r.range(0.22, 0.36)), fantasia: X.fan }); v.relieve.mont = [0.5, 1.9, 2, 0.4]; v.relieve.eros = [0.05, 20, 5, 1]; aire(v, r, 0x6aa8f0, 1.05); nubes(v, r, { cob: r.range(0.34, 0.5), cel: 0.5, cic: r.int(0, 2) });
     }],
     lagos: [3, 'de mil lagos', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.58, 0.72), 0.6, 0.5, r.range(0.1, 0.25)), plataforma: 0.8, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.6, 3.8), 0.6, 10, 0.1]; v.relieve.mont = [0.3, 1.4, 2, 0.3]; v.bump = 0.045;
+      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.58, 0.72), 0.6, 0.5, r.range(0.1, 0.25)), plataforma: 0.8, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.6, 3.8), r.range(0.22, 0.36), 10, 0.1]; v.relieve.mont = [0.3, 1.4, 2, 0.3]; v.bump = 0.045;
       aire(v, r, 0x74a4ff, 1); nubes(v, r, { cob: r.range(0.24, 0.4), cic: r.int(0, 1) });
     }],
     floral: [2, 'cubierto de flores', (v, r) => {
@@ -243,7 +243,7 @@ const VARIANTES = {
   },
   tundra: {
     lagos: [3, 'de lagos helados', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.28, 0.42), clima: X.clima(r.range(0.30, 0.40), r.range(0.3, 0.5), 0.35, 0.05), fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.2, 3.2), 0.5, 10, 0.1]; v.relieve.mont = [0.35, 1.6, 2, 0.35]; aire(v, r, 0x8ab0ff, 0.8); nubes(v, r, { cob: r.range(0.2, 0.36), color: 0xf4f7ff });
+      vivo(v, r, { oceano: r.range(0.28, 0.42), clima: X.clima(r.range(0.30, 0.40), r.range(0.3, 0.5), 0.35, 0.05), fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.2, 3.2), r.range(0.2, 0.36), 10, 0.1]; v.relieve.mont = [0.35, 1.6, 2, 0.35]; aire(v, r, 0x8ab0ff, 0.8); nubes(v, r, { cob: r.range(0.2, 0.36), color: 0xf4f7ff });
     }],
     glaciar: [3, 'de glaciares en marcha', (v, r, X) => {
       vivo(v, r, { oceano: r.range(0.42, 0.58), clima: X.clima(r.range(0.24, 0.32), r.range(0.35, 0.5), 0.5, 0), fantasia: X.fan }); v.relieve.mont = [0.8, 1.7, 2, 0.65]; v.relieve.eros = [0.07, 18, 5, 1.1]; v.bump = 0.07; aire(v, r, 0x90b8ff, 0.8); nubes(v, r, { cob: r.range(0.22, 0.4), color: 0xf4f7ff, cic: r.int(0, 2) });
@@ -254,15 +254,15 @@ const VARIANTES = {
   },
   pantanoso: {
     cienaga: [3, 'de ciénagas', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.42, 0.55), clima: X.clima(r.range(0.62, 0.8), 0.35, 0.3, 0.32), mar: X.fan ? null : r.pick([[0x10180c, 0x3a4a24], [0x161408, 0x4a4420]]), plancton: 0.7, turbio: 1, plataforma: 0.9, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.8, 4), 0.7, 9, 0]; v.bump = 0.03; v.brilloAgua = 0.6;
+      vivo(v, r, { oceano: r.range(0.42, 0.55), clima: X.clima(r.range(0.62, 0.8), 0.35, 0.3, 0.32), mar: X.fan ? null : r.pick([[0x10180c, 0x3a4a24], [0x161408, 0x4a4420]]), plancton: 0.7, turbio: 1, plataforma: 0.9, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.8, 4), 0.38, 9, 0]; v.bump = 0.03; v.brilloAgua = 0.6;
       aire(v, r, 0xa8c89a, 1, { mie: 0.16 }); nubes(v, r, { cob: r.range(0.36, 0.5), color: 0xe8ecdc, cel: 0.7 }); if (r.chance(0.8)) rayos(v, r, {});
     }],
     manglar: [2, 'de manglares y ríos lentos', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.72, 0.86), 0.3, 0.3, 0.34), plancton: 0.6, turbio: 0.8, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2, 3), 0.5, 9, 0.1]; v.relieve.can = [0.3, r.range(1.4, 2), 0.10, 0]; v.bump = 0.035;
+      vivo(v, r, { oceano: r.range(0.3, 0.42), clima: X.clima(r.range(0.72, 0.86), 0.3, 0.3, 0.34), plancton: 0.6, turbio: 0.8, rios: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2, 3), 0.34, 9, 0.1]; v.relieve.can = [0.3, r.range(1.4, 2), 0.10, 0]; v.bump = 0.035;
       aire(v, r, 0x9ac8a8, 1, { mie: 0.15 }); nubes(v, r, { cob: r.range(0.3, 0.46), color: 0xeef0e4 }); if (r.chance(0.7)) rayos(v, r, {});
     }],
     niebla: [2, 'bajo niebla perpetua', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.4, 0.55), clima: X.clima(0.6, 0.3, 0.3, 0.35), turbio: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.4), 0.6, 9, 0]; v.bump = 0.035; aire(v, r, 0xc0d0c0, 1.25, { mie: 0.2, H: 0.010 }); nubes(v, r, { cob: 0.42, velo: r.range(0.35, 0.55), color: 0xdfe6da, relieve: 1 }); if (r.chance(0.6)) rayos(v, r, { int: 0.9 });
+      vivo(v, r, { oceano: r.range(0.4, 0.55), clima: X.clima(0.6, 0.3, 0.3, 0.35), turbio: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.4), 0.36, 9, 0]; v.bump = 0.035; aire(v, r, 0xc0d0c0, 1.25, { mie: 0.2, H: 0.010 }); nubes(v, r, { cob: 0.42, velo: r.range(0.35, 0.55), color: 0xdfe6da, relieve: 1 }); if (r.chance(0.6)) rayos(v, r, { int: 0.9 });
     }],
   },
   volcanico: {

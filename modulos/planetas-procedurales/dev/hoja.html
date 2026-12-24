@@ -40,15 +40,20 @@ window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0
     const cam = new THREE.PerspectiveCamera(it.fov ?? fov, cw / ch, 0.05, 200);
     const d = it.dist ?? dist;
     const c = it.cam ?? [0, 0.35, 1];
-    cam.position.set(...c).setLength(d); cam.lookAt(0, 0, 0);
     let p, err = null;
     try {
       p = P.generatePlanet(it.seed, { detail: 'alta', lightDirection: new THREE.Vector3(...(it.luz ?? luz)), ...(it.opts || {}) });
       scene.add(p.group);
       p.update(0);
+      // Los sistemas múltiples se encuadran enteros
+      const M = p.visual?.multiple;
+      const dd = it.dist ?? (M ? Math.max(d, 2.35 * Math.max(...M.companeros.map((k) => k.distancia + k.escala))) : d);
+      const e = p.encuadre?.();
+      if (e && !it.dist) { const D = e.radio / Math.sin((it.fov ?? fov) * Math.PI / 360) * 1.12; cam.position.set(...c).setLength(D).add(e.centro); cam.lookAt(e.centro); } else { cam.position.set(...c).setLength(dd); cam.lookAt(0, 0, 0); }
       const th = performance.now();
       if (p.preparar) p.preparar(r, { cara: it.cara ?? cara, sincrono: true });
       it.horno = Math.round(performance.now() - th);
+      if (it.quita) p.group.traverse((o) => { if (it.quita.includes(o.name)) o.visible = false; });
       if (it.t) { const n = it.pasos ?? 1; for (let k = 0; k < n; k++) p.update(it.t / n); }
       r.render(scene, cam);
       if (it.doble) r.render(scene, cam);
