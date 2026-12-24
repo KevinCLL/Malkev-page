@@ -34,7 +34,7 @@ function crearMapaLocal(campo, n = 256) {
   function celda(i, j) {
     const x = i * paso, z = j * paso, o = (mod(j) * n + mod(i)) * 4;
     campo.bio(x, z, b);
-    data[o] = campo.altura(x, z); data[o + 1] = b[0]; data[o + 2] = b[1]; data[o + 3] = b[3] > 0.5 ? -1 : b[2];
+    data[o] = campo.altura(x, z); data[o + 1] = b[0]; data[o + 2] = b[1]; data[o + 3] = b[3] > 0.5 && campo.vetado(x, z) ? -1 : b[2];
   }
   function update(cam, ms = 1.5) {
     const ni = Math.round(cam.x / paso), nj = Math.round(cam.z / paso);

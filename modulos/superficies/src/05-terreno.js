@@ -119,11 +119,11 @@ const TERRENO_COLOR = /* glsl */`
       if(i>=uNumCap)break;
       vec3 a=uCapA[i].xyz,b=uCapB[i].xyz;
       vec3 ab=b-a;
-      float tt=clamp(dot(P-a,ab)/dot(ab,ab),0.0,1.0);
+      float ts=dot(P-a,ab)/dot(ab,ab),tt=clamp(ts,0.0,1.0);
       vec3 c=a+ab*tt;
       float r=uCapA[i].w;
       float suelo=mix(a.y,b.y,tt)-uCapB[i].w;
-      if(distance(P,c)<r&&P.y>suelo+0.2)discard;
+      if(ts>0.0&&distance(P,c)<r&&P.y>suelo+0.2)discard;
     }
   }
   vec2 q=vSpWorld.xz;

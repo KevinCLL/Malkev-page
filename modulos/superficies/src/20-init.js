@@ -26,7 +26,7 @@ export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planet
 export function init(renderer, scene, camera, planeta, opts = {}) {
   if (!renderer || !scene || !camera) throw new Error('superficies.init(renderer, scene, camera, planeta, opciones)');
   const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta');
-  const Q = { ...CALIDADES[calidad], ...(opts.ajustes || {}) };
+  const Q = { ...CALIDADES[calidad], nivelCueva: calidad, ...(opts.ajustes || {}) };
   const P = crearPerfil(planeta, opts);
   if (!P) throw new Error('Este destino no tiene superficie en la que aterrizar.');
   const U = crearUniformsComunes();
@@ -76,7 +76,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const matTerreno = crearMaterialTerreno(U, P, campo, uPerfil);
 
   /* --- piezas --- */
-  const cuevas = crearCuevas(P, U, campo, Q, uPerfil);
+  const cuevas = opts.cuevas === false ? null : crearCuevas(P, U, campo, Q, uPerfil);
   const terreno = crearTerreno(campo, matTerreno, { res: Q.res, minSize: Q.minSize, niveles: Q.niveles, vista: Q.vista, maxNodos: Q.maxNodos, presupuesto: Q.presupuesto });
   raiz.add(terreno.grupo);
   if (cuevas) raiz.add(cuevas.grupo);
@@ -155,7 +155,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     pend += mapa.update(camPos, cargando ? 14 : 1.5);
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
     const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva));
-    debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos) ?? 1);
+    debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos, ec) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
@@ -164,7 +164,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
-    if (cuevas) cuevas.update(camPos, dt);
+    if (cuevas) { cuevas.update(camPos, dt); cuevas.px = (composer ? composer.renderTarget1.height : renderer.domElement.height) / (2 * Math.tan(camera.fov * Math.PI / 360)); const nv = estado === 'a-pie' ? cuevas.novedad() : null; if (nv) { hud?.aviso(nv.nombre, 'cueva'); evento('cueva', { nombre: nv.nombre, tema: nv.tema }); } }
     base.update(pausado ? 0 : dt, camPos, ec);
     if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
     if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado, clima: clima?.estado, fauna });
@@ -253,7 +253,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
  * Devuelve { renderer, scene, camera, composer, bloom, superficie, rendimientoPropio, start, stop, dispose }.
  */
 export async function explorar(canvas, planeta, opts = {}) {
-  const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta'); const Q = { ...CALIDADES[calidad], ...(opts.ajustes || {}) };
+  const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta'); const Q = { ...CALIDADES[calidad], nivelCueva: calidad, ...(opts.ajustes || {}) };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja' && !Q.bloom, powerPreference: 'high-performance' }); const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(opts.fov || 72, 1, 0.1, 1000);
   const caja = opts.contenedor || canvas.parentElement || document.body; let vivo = true, prMax = Math.min(globalThis.devicePixelRatio || 1, Q.pr), pr = prMax, W = 0, H = 0;
   const medir = () => { const w = Math.max(1, canvas.clientWidth || caja.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || caja.clientHeight || innerHeight); if (w === W && h === H && renderer.getPixelRatio() === pr) return; W = w; H = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sup?.composer?.setPixelRatio?.(pr); };

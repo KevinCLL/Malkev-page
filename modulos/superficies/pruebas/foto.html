@@ -31,6 +31,7 @@ window.vista = async (v) => {
   if (v.antes) await (0, eval)('(async()=>{' + v.antes + '})()');
   if (v.junto) { const j = [].concat(v.junto); window.pasos(v.previos ?? 40); console.log('[sp] ' + window.junto(...j)); }
   else if (v.bichos) console.log('[sp] ' + window.bestiario(v.lod || 0, v.fila || 4, v.giro ?? 2.2));
+  else if (v.cueva) console.log('[sp] ' + window.enCueva(...[].concat(v.cueva)));
   else if (v.cat) console.log('[sp] ' + window.catalogo(v.cat === true ? null : v.cat, v.lod || 0, v.fila || 8));
   else if (v.libre !== false) sup.debug.libre = { x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, pitch: v.pitch ?? -0.05, alt: v.alt ?? 1.7, y: v.y };
   else sup.debug.libre = null;
@@ -60,5 +61,19 @@ window.bestiario = (lod = 0, porFila = 4, yaw = 2.2) => {
 };
 // junto a un animal: la cámara se pone a d metros del primero de la especie k y lo mira
 window.junto = (k, d = 6, ang = 0.7, alt = 1.6, n = 0) => { const F = sup.debug.fauna, e = F?.especies[k]; if (!e) return 'no hay'; const G = e.gs.find((g) => g.modo !== 'dormido') || e.gs[0], i = G.m[n] || G.m[0], a = i.yaw + Math.PI / 2 + ang, x = i.x + Math.sin(a) * d, z = i.z + Math.cos(a) * d, hy = Math.max(sup.debug.campo.altura(x, z), sup.debug.campo.liquido ? 0.4 : -1e9), ym = i.y + (e.plan === 'tierra' ? e.alto * 0.5 : 0), y = e.plan === 'aire' || e.plan === 'bandada' || e.plan === 'flota' ? i.y - d * 0.25 : hy + alt; sup.debug.libre = { x, z, y, yaw: Math.atan2(x - i.x, z - i.z), pitch: Math.atan2(ym - y, d), alt: 0 }; return `${e.nombre} · ${e.latin} (${e.tipo}, ${e.alto.toFixed(1)} m) ${G.modo} en ${i.x.toFixed(0)},${i.y.toFixed(1)},${i.z.toFixed(0)} · ${G.m.length} animales`; };
+// cámara dentro de una cueva: k = número, sitio = boca | umbral | tunel | sala | lago | sima | salida | fondo | tesoro
+window.enCueva = (k = 0, sitio = 'boca', o = {}) => {
+  const C = sup.debug.cuevas, c = C?.lista[k]; if (!c) return 'no hay cueva ' + k; const p = c.pl, T = p.tramos, A = c.A, B = c.B, L = c.poza; let x, z, f, tx, ty, tz;
+  const en = (s) => { const t = T.find((q) => s <= q.s1) || T[T.length - 1], h = Math.max(0, Math.min(1, (s - t.s0) / (t.s1 - t.s0))); return [t.ax + (t.bx - t.ax) * h, t.fa + (t.fb - t.fa) * h, t.az + (t.bz - t.az) * h]; };
+  if (sitio === 'boca') { const u = o.u ?? -10; x = p.x0 + p.dx * u; z = p.z0 + p.dz * u; f = sup.campo.altura(x, z); tx = p.x0; ty = p.f0 + 2; tz = p.z0; }
+  else if (sitio === 'umbral' || sitio === 'tunel') { const s = o.s ?? (sitio === 'umbral' ? 5 : 16); [x, f, z] = en(s); [tx, ty, tz] = en(s + 7); ty += 1.5; }
+  else if (sitio === 'salida') { [x, f, z] = en(o.s ?? 13); [tx, ty, tz] = en(1); ty += 1.7; }
+  else if (sitio === 'sala') { const t = T[T.findIndex((q) => Math.hypot(q.bx - A.x, q.bz - A.z) < A.rx) ] ; x = t.ax + (t.bx - t.ax) * (o.h ?? 0.5); z = t.az + (t.bz - t.az) * (o.h ?? 0.5); f = t.fb; tx = A.x; ty = A.f + 2.2; tz = A.z; }
+  else if (sitio === 'lago') { const a = Math.atan2(A.z - L.z, A.x - L.x) + (o.a ?? 0), d = L.r + 2.2; x = L.x + Math.cos(a) * d; z = L.z + Math.sin(a) * d; f = A.f; tx = L.x; ty = A.f + 0.6; tz = L.z; }
+  else if (sitio === 'sima') { const S = c.sima; if (!S) return 'sin sima'; x = S.x + 2.5; z = S.z + 1; f = A.f; tx = S.x; ty = S.h; tz = S.z; }
+  else { if (!B) return 'sin fondo'; const t = T[T.length - 1]; x = t.ax; z = t.az; f = t.fa; tx = B.x; ty = B.f + 2; tz = B.z; }
+  C.medir({ x: 0, y: 1e5, z: 0 }); let y = C.suelo(x, z, f + 0.4) ?? f; y += o.alt ?? 1.65; const dx = tx - x, dy = ty - y, dz = tz - z; sup.debug.libre = { x, y, z, yaw: Math.atan2(-dx, -dz) + (o.yaw || 0), pitch: Math.atan2(dy, Math.hypot(dx, dz)) + (o.pitch || 0), alt: 0 }; C.medir({ x, y, z });
+  return `${c.tema} «${c.nombre}» ${sitio} (${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}) suelo ${f.toFixed(1)} luz ${C.luzExterior().toFixed(2)} tri ${c.tri}+${c.triCosas}`;
+};
 window.__pagina = true;
 </script></body></html>

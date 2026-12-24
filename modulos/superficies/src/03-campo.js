@@ -255,6 +255,11 @@ function crearCampo(P) {
     const u = x / p - i, v = z / p - j;
     return u > v ? c.h00 + u * (c.h10 - c.h00) + v * (c.h11 - c.h10) : c.h00 + u * (c.h11 - c.h01) + v * (c.h01 - c.h00);
   }
+  /** Sitios sin hierba por una cueva: el sendero de entrada y el borde de la sima. */
+  function vetado(x, z) {
+    for (const c of cuevas) { if (Math.hypot(x - c.cx, z - c.cz) < c.boca) return true; const k = c.corredor; if (!k) continue; const rx = x - k.x0, rz = z - k.z0, u = rx * k.dx + rz * k.dz, v = -rx * k.dz + rz * k.dx; if (u > -k.largo * 0.85 && u < 3.2 && Math.abs(v) < k.ancho - (u < -1 ? 1.3 : 0)) return true; }
+    return false;
+  }
   function invalidarCache() { cacheCelda.i = 1e9; }
   function normal(x, z, out, e = 0.6) {
     const hx = altura(x + e, z) - altura(x - e, z), hz = altura(x, z + e) - altura(x, z - e);
@@ -271,7 +276,7 @@ function crearCampo(P) {
   const nieve = E && E !== 'metal' ? (E === 'pixel' ? rango * 0.45 : 1e5) : arq === 'hielo' ? -1e4 : arq === 'nubes' ? 1e5 : P.temperatura < -25 ? -1e4 : P.temperatura < -5 ? rango * 0.2 : P.temperatura > 35 ? 1e5 : lerp(rango * 0.35, rango * 1.2, smooth(-5, 30, P.temperatura));
 
   return {
-    arq, arqId: ARQ_ID[arq] ?? 0, altura, bio, suelo, normal, pendiente, invalidarCache,
+    arq, arqId: ARQ_ID[arq] ?? 0, altura, bio, vetado, suelo, normal, pendiente, invalidarCache,
     get pasoFino() { return pasoFino; }, set pasoFino(v) { pasoFino = v; invalidarCache(); },
     nivelLiquido: hayLiq ? 0 : (arq === 'nubes' ? -1e5 : -1e5), liquido: hayLiq ? liq : null,
     hMin: est.min, hMax: est.max, nieve,
