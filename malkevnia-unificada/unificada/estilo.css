@@ -63,10 +63,29 @@ html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-ar
 html #pause{padding-block:max(24px,5vh,calc(12px + env(safe-area-inset-top,0px))) max(24px,5vh,calc(12px + env(safe-area-inset-bottom,0px)))}
 /* en pantallas bajas (móvil en horizontal) la tarjeta de inicio y la del panel no caben: que hagan scroll */
 html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
+/* móvil en horizontal: la portada entera, con «Embarcar» a la vista, sin tener que bajar */
+@media (max-height:520px) and (min-width:560px){
+  html #start .card{max-width:860px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px 28px;align-items:start}
+  html #start .card>:is(.eb,h1,#loadStatus,#mk-carga,#mk-carga-lista){grid-column:1/-1}
+  html #start .card .eb{font-size:10px}
+  html #start .card h1{font-size:clamp(24px,9.500vh,40px)}
+  html #start .card p{font-size:13px;line-height:1.45;grid-row:3/5;grid-column:1}
+  html #start #ctrls{font-size:11px;gap:4px 12px;grid-column:2;grid-row:3}
+  html #start .card>.row{grid-column:2;grid-row:4}
+  html #start .btn{padding:11px 22px;font-size:13px}
+  html #start #mk-carga{max-width:none}
+  html #start #mk-carga-lista{display:none}
+}
 /* .card es width:100% y el panel le suma padding:24px: sin esto se sale 48 px de la pantalla en móvil */
 html #panel .card{box-sizing:border-box}
-/* el plano compacto se pinta con su propio marco: fuera el segundo marco de #mini (padding en línea) */
-html #mini:has(> .mapa){background:none;border:0;padding:0!important;border-radius:0}
+/* el plano compacto va sin marco propio (--bare): el marco es el de #mini, igual que la ficha de la sala */
+html #mini:has(> .mapa){background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px 6px!important;backdrop-filter:blur(6px)}
+html #room{border-radius:14px}
+/* «Sonido» y la ayuda van sobre el 3D: con fondo de panel se leen también con un sol detrás */
+html #sound{background:var(--panel);border-color:var(--line);font:600 12px var(--f-mono);letter-spacing:.06em;backdrop-filter:blur(6px)}
+html #sound:hover{border-color:var(--accent);color:var(--glow)}
+html #help{max-width:calc(100vw - 210px);box-sizing:border-box;border-radius:14px;transition:opacity .8s,visibility .8s}
+html #help.mk-fuera{opacity:0;visibility:hidden}  /* acompaña al principio y se retira (capa.js); los mandos siguen en Pausa · Controles */
 html #mini .mn{pointer-events:auto}               /* #mini es .hud (pointer-events:none) y la versión vieja del plano no lo reactivaba */
 
 @media (pointer:coarse){
@@ -314,10 +333,109 @@ html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outlin
   html #surf .s-hitos button,html #surf .s-back{min-height:var(--toque)}
 }
 
-/* ---------- 11 · Movimiento reducido ---------- */
+/* ---------- 11 · «Volver a la nave»: la misma píldora en todos los modos ---------- */
+html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 16px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel);color:var(--text);box-shadow:none;text-shadow:none;text-transform:none;
+  font:600 12px/1 var(--f-mono);letter-spacing:.06em;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
+html .mk-salir:hover,html .sp-salir:hover,html #surf .s-back:hover,html .mx-visor .mx-volver:hover,html .pe-exit:hover{border-color:var(--accent);color:var(--glow)}
+html .mk-salir:focus-visible,html .sp-salir:focus-visible,html .mx-visor .mx-volver:focus-visible,html .pe-exit:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+@media (pointer:coarse){html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{min-height:var(--toque)}}
+
+/* ---------- 12 · Menú de pausa (pausa.js): acciones a la izquierda, ajustes plegables a la derecha ---------- */
+html #pause .card.mk-p{max-width:1000px;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:0 clamp(28px,6vw,76px);align-items:start}
+html .mk-p-izq{display:grid;gap:16px}
+html .mk-p-sitio{margin:-6px 0 0!important;font:500 13px/1.4 var(--f-mono)!important;color:var(--muted)}
+html .mk-p-izq #resume{width:100%}
+html .mk-p-izq>.row{display:grid}
+html .mk-p-ir,html .mk-p-der{display:grid;gap:10px;min-width:0}
+html .mk-ir{display:grid;gap:8px}
+html .mk-ir h3{margin:8px 0 0;font:600 10px/1.3 var(--f-mono);letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+html .mk-ir p{font-size:14px!important;line-height:1.45!important}
+/* acciones: filas con flecha, todas iguales; el único botón lleno de la pausa es «Continuar» */
+html #pause .mk-ir .btn{justify-self:stretch!important;box-sizing:border-box;width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;
+  font:600 13px/1.25 var(--f-body);letter-spacing:.02em;text-align:left;text-decoration:none;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:none}
+html #pause .mk-ir .btn::after{content:'';flex:none;width:7px;height:7px;margin-right:2px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+html #pause .mk-ir .btn:hover{border-color:var(--accent);background:var(--accent-suave)}
+/* bloques de ajustes */
+html details.mk-sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+html details.mk-sec>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:0 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  font:600 11px/1.3 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--text)}
+html details.mk-sec>summary::-webkit-details-marker{display:none}
+html details.mk-sec>summary::after{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+html details.mk-sec[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+html details.mk-sec>summary:hover{background:var(--accent-suave)}
+html details.mk-sec>summary:focus-visible{outline:2px solid var(--glow);outline-offset:-3px;border-radius:14px}
+html .mk-cont{padding:2px 18px 18px;font:500 14px/1.45 var(--f-body);color:var(--text)}
+html .mk-cont>*{max-width:none}
+html.mk-pausa :is(.hud,#mk-pildoras,#mk-barra,.cm-root){visibility:hidden}      /* la nave se ve detrás de la pausa; su HUD, no */
+html #pause .mk-rend{gap:4px;width:auto;max-width:none;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html #pause .mk-rend .mk-tit{max-width:none;min-height:36px;align-items:center;letter-spacing:.04em;text-transform:none;font:500 0/1.3 var(--f-body)}      /* el título ya lo da el bloque: queda el contador */
+html #pause .mk-rend .mk-tit::before{content:'Fotogramas por segundo';font:500 14px/1.3 var(--f-body);color:var(--text)}
+/* una fila = rótulo a la izquierda y mando a la derecha, venga del módulo que venga */
+html .mk-aj,html .mk-cont .il-ajustes,html .mk-cont .cf-aj,html .mk-cont .mki-ajustes{display:grid;gap:6px;font:500 14px/1.45 var(--f-body)}
+html .mk-cont label,html .mk-cont .mk-fila{display:flex!important;align-items:center;justify-content:space-between;gap:16px!important;min-height:36px;margin:0!important;font:500 14px/1.35 var(--f-body);color:var(--text)}
+html .mk-cont .mk-fila label{min-height:0;flex:1;justify-content:flex-start;gap:.4em!important}
+html .mk-cont .mk-fila label span,html .mk-cont .cf-l span{color:var(--muted);font:500 12px var(--f-mono)}
+html .mk-cont fieldset{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center;gap:6px 16px;min-height:44px;margin:0;padding:0;border:0}
+html .mk-cont legend{float:left;margin:0;padding:0;color:var(--text);font:500 14px/1.35 var(--f-body)}
+html .mk-cont fieldset .cf-l{color:var(--text)}
+/* interruptor */
+html .mk-cont input[type=checkbox]{-webkit-appearance:none;appearance:none;order:2;flex:none;position:relative;width:40px;height:22px;margin:0;border:1px solid var(--line);border-radius:999px;background:rgba(7,5,15,.5);cursor:pointer;transition:background .2s,border-color .2s}
+html .mk-cont input[type=checkbox]::before{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+html .mk-cont input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+html .mk-cont input[type=checkbox]:checked::before{transform:translateX(18px);background:var(--void)}
+/* deslizador */
+html .mk-cont input[type=range]{-webkit-appearance:none;appearance:none;flex:0 1 200px;width:200px;min-width:90px;height:24px;margin:0;background:none;cursor:pointer}
+html .mk-cont fieldset input[type=range]{width:100%}
+html .mk-cont input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--v,0%),rgba(170,140,255,.28) var(--v,0%))}
+html .mk-cont input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(170,140,255,.28)}
+html .mk-cont input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--accent)}
+html .mk-cont input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 0 10px rgba(181,155,255,.5)}
+html .mk-cont input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--accent)}
+html .mk-cont input[type=range]:disabled{opacity:.4;cursor:default}
+/* desplegable */
+html .mk-cont select{font:600 12px var(--f-mono)!important;color:var(--text);background:rgba(7,5,15,.5);border:1px solid var(--line);border-radius:999px;padding:7px 12px;max-width:60%;cursor:pointer}
+html .mk-cont select:hover{border-color:var(--accent)}
+html .mk-cont option{background:var(--hull);color:var(--text)}
+/* selector de opciones: el del rendimiento, el de la cinemática y los del traje */
+html .mk-cont :is(.mk-seg,.cf-op,.mki-op){display:flex;flex-wrap:nowrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgba(7,5,15,.4);overflow:visible}
+html .mk-cont :is(.mk-seg,.cf-op,.mki-op) button{all:unset;box-sizing:border-box;flex:1 1 auto;display:grid;place-items:center;min-height:30px;padding:0 10px;border-radius:999px;cursor:pointer;text-align:center;white-space:nowrap;
+  font:600 11px/1.2 var(--f-mono);letter-spacing:.02em;color:var(--muted)}
+html .mk-cont :is(.mk-seg,.cf-op,.mki-op) button:hover{color:var(--text);background:var(--accent-suave)}
+html .mk-cont :is(.mk-seg,.cf-op,.mki-op) button[aria-pressed="true"]{background:var(--accent);color:var(--void)}
+html .mk-cont .cf-op button:has(>i)[aria-pressed="true"]{background:var(--accent-suave);box-shadow:inset 0 0 0 1.5px var(--accent)}
+html .mk-cont .cf-op i{width:18px;height:18px}
+html .mk-cont .mk-seg{margin:4px 0 6px}
+html .mk-cont .mk-reset{justify-self:start;color:var(--accent)}
+html .mk-cont .btn{justify-self:start;font:600 12px var(--f-mono);letter-spacing:.06em;padding:9px 16px;margin-top:6px;color:var(--text);background:transparent;border:1px solid var(--line);box-shadow:none}
+html .mk-cont .btn:hover{border-color:var(--accent);color:var(--glow)}
+html .mk-cont :is(input,select,button):focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+html .mk-cont .cf-n{display:none}                 /* las teclas están en el bloque «Controles» */
+/* lista de teclas */
+html .mk-cont .mk-teclas{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:4px 0 0;font:400 13px/1.4 var(--f-body)}
+html .mk-cont .mk-teclas dt{font:600 12px/1.5 var(--f-mono);color:var(--glow)}
+html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
+@media (pointer:coarse){
+  html details.mk-sec>summary,html #pause .mk-ir .btn{min-height:50px}
+  html .mk-cont label,html .mk-cont .mk-fila{min-height:var(--toque)}
+  html .mk-cont :is(.mk-seg,.cf-op,.mki-op) button{min-height:38px}
+  html .mk-cont input[type=range]{height:var(--toque)}
+  html .mk-cont select,html .mk-cont .btn{min-height:40px}
+}
+@media (max-width:820px){
+  html #pause .card.mk-p{grid-template-columns:minmax(0,1fr);gap:24px}
+}
+@media (max-width:460px){
+  html .mk-cont fieldset{grid-template-columns:minmax(0,1fr);padding:6px 0}
+  html .mk-cont input[type=range]{flex-basis:130px;width:130px}
+  html .mk-cont fieldset input[type=range]{width:100%}
+}
+
+/* ---------- 13 · Movimiento reducido ---------- */
 @media (prefers-reduced-motion:reduce){
   html .kx-card,html .uv-warp,html .uv-go,html .vl-hide-cine{transition:none}
   html .vl-btn,html .vl-btn:hover{transition:none;transform:none}
-  html #c{transition:none}
+  html #c,html #help,html details.mk-sec>summary::after,html .mk-cont input[type=checkbox],html .mk-cont input[type=checkbox]::before{transition:none}
   html .vl-flash{display:none}                     /* destello blanco del salto: solo decorativo */
 }

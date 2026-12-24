@@ -1,0 +1,1 @@
+module.exports = async ({ page, foto, movil }) => { console.log('     portada', JSON.stringify(await page.evaluate(() => { const g = document.getElementById('go').getBoundingClientRect(), s = document.getElementById('start'); return { boton: [Math.round(g.top), Math.round(g.bottom)], alto: innerHeight, scroll: s.scrollHeight }; }))); };

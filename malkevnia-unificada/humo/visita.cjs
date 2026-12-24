@@ -2,7 +2,7 @@
 //
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
-//                        [--preset auto --equipo alto] [--con-intro]
+//                        [--preset auto --equipo alto] [--con-intro]     (--movil con --ancho 750 --alto 340: en horizontal)
 //
 // SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
 // avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
@@ -24,7 +24,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await browser.newContext(movil ? { ...devices['Pixel 7'], deviceScaleFactor: 1.5, locale: 'es-ES' } : { viewport: { width: ancho, height: alto }, deviceScaleFactor: 1, locale: 'es-ES' });
+  const ctx = await browser.newContext(movil ? { ...devices['Pixel 7'], deviceScaleFactor: 1.5, locale: 'es-ES', ...(a.includes('--ancho') ? { viewport: { width: ancho, height: alto } } : {}) } : { viewport: { width: ancho, height: alto }, deviceScaleFactor: 1, locale: 'es-ES' });
   const page = await ctx.newPage();
   const logs = new Map();
   const apunta = t => logs.set(t, (logs.get(t) || 0) + 1);
