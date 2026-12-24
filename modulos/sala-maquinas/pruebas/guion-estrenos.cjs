@@ -1,0 +1,15 @@
+// Dentro de la nave: qué programas se dibujan por primera vez, qué se compila y qué se sube a la gráfica después de embarcar, al entrar en
+// la sala, con cada avería, en crítico, durante la guardia, en la parada y en el arranque. En una tarjeta de verdad, cada estreno es un tirón.
+// node pruebas/nave.mjs --guion pruebas/guion-estrenos.cjs --antes pruebas/espia-gl.js --medir --preset alto --ancho 256 --alto 144 --out …
+module.exports = async ({ page, pasos, seg }) => {
+  await page.evaluate(() => { try { window.Malkevnia.extensiones.iluminacion.pipeline.set({ sondasReflejo: false }); } catch { /* sin fotos */ }
+    window.__quien = () => { const M = window.Malkevnia, C = window.__gl, out = []; for (const p of C.nuevos) { const l = new Set(); M.scene.traverse(o => { for (const m of [].concat(o.material || [])) { const q = M.renderer.properties.get(m); if ([...(q.programs?.values?.() || [])].some(w => w.program === p) || q.currentProgram?.program === p) { const c = []; for (let x = o; x && x !== M.scene && c.length < 4; x = x.parent) if (x.name) c.push(x.name); l.add((c.join('<') || 'suelto') + ':' + m.type.replace('Material', '') + (m.name ? '(' + m.name + ')' : '')); } } }); const w = M.renderer.info.programs.find(w => w.program === p); out.push([...l].slice(0, 2).join(' | ') || 'fuera de la escena: ' + (w?.name || '?')); } const r = { estrena: out, compila: C.compila, tex: C.tex >> 10, buf: C.buf >> 10, det: C.det.slice(0, 6) }; C.limpiar(); return r; }; });
+  const di = async (que, n = 3) => { await pasos(n); const r = await page.evaluate(() => window.__quien()); console.log(seg(), que.padEnd(20), `compila ${r.compila} · texturas ${r.tex} KB · búferes ${r.buf} KB${r.det.length ? ' · ' + r.det.join(', ') : ''}`); for (const x of r.estrena) console.log('        ESTRENA', x.slice(0, 220)); };
+  const haz = f => page.evaluate(new Function(`const M=window.Malkevnia,S=M.reactor,e=S.state,A=(k,d)=>S.sim.accion(k,d),mira=(x,z,yaw,p=0)=>{M.teleport(x,z,yaw);M.player.pitch=p};${f}`));
+  await di('a bordo', 2);
+  await haz('mira(9.3,12,Math.PI/2)'); await di('entrar', 3); await haz('mira(6.5,21.4,.3)'); await di('desde el fondo'); await haz('mira(6,3.2,Math.PI)'); await di('desde el principio'); await haz('mira(8.6,9.2,.45,-.06)'); await di('babor');
+  await haz(`S.forzarAveria('fuga','junta-1')`); await di('fuga'); await haz(`for(let i=0;i<4;i++)S.interact(S.controles().find(c=>c.tipo==='fuga'&&c.activo)?.id)`); await di('sellarla');
+  await haz(`S.forzarAveria('sobrecalentamiento')`); await di('bomba atascada'); await haz(`mira(8.6,15,Math.PI-.4,-.05);S.forzarAveria('contencion')`); await di('anillos sueltos');
+  await haz(`e.temperatura=.93`); await di('crítico'); await haz(`for(let i=0;i<240;i++){e.temperatura=1.2;S.sim.paso(1/60,{presente:true})}`); await di('parada');
+  await haz(`for(let i=0;i<900;i++)S.sim.paso(1/60,{presente:true});e.temperatura=.3;A('arrancar')`); await di('arranque', 4); await haz(`S.interact('consola')`); await di('consola');
+};

@@ -9,6 +9,7 @@
 // Origen en el suelo y frente a +Z, salvo crearSoporteValvula (origen en el centro del cuerpo).
 import * as THREE from 'three';
 import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar } from './comun.js';
+import { encargar } from './fuera.js';
 
 const TAU = Math.PI * 2, PI = Math.PI;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -373,16 +374,10 @@ function tomar(calidad) {
 }
 function soltar() { if (--comunes.usos <= 0) { comunes.usos = 0; comunes.atlas?.dispose(); comunes.ruido?.dispose(); comunes.atlas = comunes.ruido = null; } }
 
-// Ruido que se repite: R grano, G manchas, B rayas, A chispas de escarcha
+// el dibujo se calcula en fuera.js y llega después
 function texturaRuido() {
-  const N = 128, d = new Uint8Array(N * N * 4), r = azar(7), sv = t => t * t * (3 - 2 * t);
-  const capa = (cx, cy = cx) => { const g = Array.from({ length: cx * cy }, r); return (x, y) => { const u = x / N * cx, v = y / N * cy, i = Math.floor(u), j = Math.floor(v), a = sv(u - i), b = sv(v - j), G = (p, q) => g[(q % cy) * cx + p % cx]; return (G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b; }; };
-  const a = capa(32), b = capa(64), c = capa(4), e = capa(9), f = capa(20), s1 = capa(5, 128), s2 = capa(11, 128), con = (v, k) => clamp01(.5 + (v - .5) * k);
-  for (let y = 0, q = 0; y < N; y++) for (let x = 0; x < N; x++, q += 4) {
-    d[q] = 255 * con(a(x, y) * .45 + b(x, y) * .35 + r() * .2, 1.7); d[q + 1] = 255 * con(c(x, y) * .5 + e(x, y) * .3 + f(x, y) * .2, 1.9);
-    d[q + 2] = 255 * con(s1(x, y) * .6 + s2(x, y) * .4, 1.6); d[q + 3] = 255 * r();
-  }
-  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.userData.compartido = true;
+  const t = new THREE.DataTexture(null, 128, 128); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.userData.compartido = true;
+  encargar('desgaste', {}, ({ datos }) => { t.image.data = datos; t.needsUpdate = true; });
   return t;
 }
 
@@ -430,7 +425,7 @@ varying float vLargo;
 #endif
 varying vec4 vPin; varying vec3 vDat, vEmi, vObj, vNob; varying float vAlt;`;
 const FRAG_SOLIDO_2 = /* glsl */`
-vec3 pin = pow(vPin.rgb, vec3(2.2)); float oc = vPin.a, rug = vDat.x, met = vDat.y; vec3 emi = vEmi;
+vec3 pin = pow(clamp(vPin.rgb, 0., 1.), vec3(2.2)); float oc = vPin.a, rug = vDat.x, met = vDat.y; vec3 emi = vEmi;
 if (smqDetalle > .5) {
   vec3 an = abs(vNob); vec2 q = an.y > max(an.x, an.z) ? vObj.xz : an.x > an.z ? vObj.zy : vObj.xy;
   vec4 g1 = texture2D(smqRuido, q * 1.07), g2 = texture2D(smqRuido, q * 5.3 + .31);

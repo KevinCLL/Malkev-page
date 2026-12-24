@@ -45,6 +45,44 @@ export function texturaCanvas(w, h, dibujar, { repetir = null, srgb = true } = {
   return t;
 }
 
+/* ---------- Píxeles sanos ---------- */
+// Basta un píxel con un valor imposible (negativo, infinito o NaN) para que el resplandor de la nave lo reparta a su alrededor y
+// salga un cuadrado negro o blanco. Hay dos defensas. Los `varying` se leen dentro de la parte cubierta del píxel (centroid):
+// con multimuestreo, en el borde de una pieza más fina que un píxel, su valor se calcula fuera del triángulo y una coordenada
+// que iba de −1 a 1 puede valer 9. Y el color se recorta justo antes de escribirlo.
+const LIMPIAR = /* glsl */`
+{
+  ivec4 smqE = floatBitsToInt(gl_FragColor) & 0x7f800000;                              // exponente lleno: NaN o infinito
+  if (any(equal(smqE, ivec4(0x7f800000)))) gl_FragColor = vec4(0.);
+  gl_FragColor = vec4(clamp(gl_FragColor.rgb, 0., 48.), clamp(gl_FragColor.a, 0., 1.));
+}
+`;
+const centrar = (s, lado) => {
+  for (const p of ['uv_pars_', 'color_pars_', 'normal_pars_']) s = s.replace(`#include <${p}${lado}>`, () => THREE.ShaderChunk[p + lado]);
+  return s.replace(/(centroid\s+)?\bvarying\b/g, 'centroid varying');
+};
+const sanos = new WeakSet();
+// Protege todos los materiales con sombreador propio que cuelguen de `obj`. Hay que llamarla antes de compilarlos.
+export function sanear(obj) {
+  obj.traverse(o => {
+    for (const m of [].concat(o.material || [])) {
+      if (!m || sanos.has(m)) continue;
+      if (m.isShaderMaterial) {
+        const f = centrar(m.fragmentShader, 'fragment'), i = f.indexOf('#include <tonemapping_fragment>'), k = i < 0 ? f.lastIndexOf('}') : i;
+        m.vertexShader = centrar(m.vertexShader, 'vertex'); m.fragmentShader = f.slice(0, k) + LIMPIAR + f.slice(k);
+      } else if (m.isMeshStandardMaterial && Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) {
+        const antes = m.onBeforeCompile;
+        m.onBeforeCompile = function (sh, r) {
+          antes.call(this, sh, r);
+          sh.vertexShader = centrar(sh.vertexShader, 'vertex');
+          sh.fragmentShader = centrar(sh.fragmentShader, 'fragment').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + LIMPIAR);
+        };
+      } else continue;
+      sanos.add(m);
+    }
+  });
+}
+
 /* ---------- Liberar memoria de GPU ---------- */
 // Recorre el objeto y libera geometrías, materiales y texturas. Marca con userData.compartido = true
 // lo que no se deba liberar (por ejemplo el mapa de entorno, que es de la sala).

@@ -11,6 +11,8 @@
 // `contexto` y `destino` pueden ser el objeto o una función que lo devuelva: en la nave el AudioContext no existe hasta
 // que el capitán embarca, y con la función se engancha solo cuando aparece. También vale un OfflineAudioContext (pruebas).
 
+import { encargar, aqui } from './fuera.js';
+
 const acotar = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mezclar = (a, b, k) => a + (b - a) * k;
 const suave = (a, b, x) => { const k = acotar((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -30,97 +32,10 @@ function atenuacion(d, radio) {
   return Math.pow(REF / r, 1.25) * (1 - suave(5, 14, r));
 }
 
-/* ---------- Búferes generados (una vez por contexto y solo los que se usan) ---------- */
-// Cada generador rellena un canal que se repite sin costura. `rnd` es el azar del módulo.
-function conCostura(d, extra, genera) {
-  // genera n + extra muestras y funde la cola sobre el principio
-  const n = d.length, cola = new Float32Array(extra);
-  genera((i, v) => { if (i < n) d[i] = v; else cola[i - n] = v; }, n + extra);
-  for (let i = 0; i < extra; i++) { const k = i / extra; d[i] = d[i] * Math.sqrt(k) + cola[i] * Math.sqrt(1 - k); }
-}
-function igualar(d, rms) {
-  let m = 0, s = 0; for (let i = 0; i < d.length; i++) m += d[i]; m /= d.length;
-  for (let i = 0; i < d.length; i++) { d[i] -= m; s += d[i] * d[i]; }
-  const k = rms / Math.sqrt(s / d.length || 1); for (let i = 0; i < d.length; i++) d[i] *= k;
-}
-// chasquidos sueltos: ráfagas cortísimas de ruido y seno amortiguado, muchos flojos y pocos fuertes
-function chasquidos(d, sr, rnd, porSegundo, tauMin, tauMax) {
-  const n = d.length, total = Math.round(porSegundo * n / sr);
-  for (let k = 0; k < total; k++) {
-    const i0 = (rnd() * n) | 0, tau = mezclar(tauMin, tauMax, rnd() * rnd()) * sr, a = 0.12 + 0.88 * Math.pow(rnd(), 3);
-    const w = 2 * Math.PI * mezclar(900, 4200, rnd()) / sr, largo = (tau * 7) | 0, sube = 8;
-    for (let i = 0; i < largo; i++) {
-      const env = a * Math.exp(-i / tau) * (i < sube ? i / sube : 1);
-      d[(i0 + i) % n] += env * (0.6 * Math.sin(w * i) + 0.4 * (rnd() * 2 - 1));
-    }
-  }
-}
-// campanada aditiva escrita directamente en un búfer (la alarma): senos amortiguados con un resonador recursivo
-function campanaEnBufer(d, sr, t0, f, nivel, caida) {
-  for (const [r, a, k] of [[1, 1, 1], [1.0022, 0.55, 0.9], [2.667, 0.16, 0.4], [4, 0.07, 0.2]]) {
-    const w = 2 * Math.PI * f * r / sr, q = Math.pow(10, -3 / (caida * k * sr)), c = 2 * q * Math.cos(w), i0 = (t0 * sr) | 0;
-    const largo = Math.min(d.length - i0, (caida * k * 1.3 * sr) | 0), sube = 0.007 * sr;
-    let y1 = 0, y2 = -Math.sin(w) / q;               // arranca como sen(0)
-    for (let i = 0; i < largo; i++) {
-      d[i0 + i] += nivel * a * y1 * (i < sube ? 0.5 - 0.5 * Math.cos(Math.PI * i / sube) : 1) * Math.min(1, (largo - i) / 400);
-      const y = c * y1 - q * q * y2; y2 = y1; y1 = y;
-    }
-  }
-}
-const BUFERES = {
-  blanco: [2.71, (d, sr, rnd) => { for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1; igualar(d, 0.5); }],
-  rosa: [4.33, (d, sr, rnd) => {
-    let a = 0, b = 0, c = 0;
-    conCostura(d, (sr * 0.05) | 0, (pon, n) => { for (let i = 0; i < n; i++) { const w = rnd() * 2 - 1; a = 0.99765 * a + w * 0.099046; b = 0.963 * b + w * 0.2965164; c = 0.57 * c + w * 1.0526913; pon(i, a + b + c + w * 0.1848); } });
-    igualar(d, 0.25);
-  }],
-  marron: [5.17, (d, sr, rnd) => {
-    let a = 0;
-    conCostura(d, (sr * 0.12) | 0, (pon, n) => { for (let i = 0; i < n; i++) { a = a * 0.9965 + (rnd() * 2 - 1) * 0.06; pon(i, a); } });
-    igualar(d, 0.25);
-  }],
-  polvo: [4.71, (d, sr, rnd) => chasquidos(d, sr, rnd, 26, 0.0003, 0.0026)],            // crujidos sueltos
-  chispeo: [3.13, (d, sr, rnd) => chasquidos(d, sr, rnd, 210, 0.0002, 0.0012)],         // crepitar denso
-  // control: azar suave en −1..1 (valores a ~9 y ~23 Hz interpolados), para que nada tiemble igual dos veces
-  azar: [6.4, (d, sr, rnd) => {
-    for (const [hz, a] of [[9, 0.62], [23, 0.38]]) {
-      const m = Math.round(hz * d.length / sr), v = Array.from({ length: m }, () => rnd() * 2 - 1);
-      for (let i = 0; i < d.length; i++) { const x = i * m / d.length, j = x | 0, k = x - j; d[i] += a * mezclar(v[j % m], v[(j + 1) % m], k * k * (3 - 2 * k)); }
-    }
-  }],
-  // control: ráfagas en 0..1 con huecos, para arcos y soldadura
-  rafagas: [5.9, (d, sr, rnd) => {
-    let i = (0.05 * sr) | 0; const fin = d.length - ((0.2 * sr) | 0), borde = (0.004 * sr) | 0;
-    while (i < fin) {
-      const largo = ((0.02 + 0.11 * rnd() * rnd()) * sr) | 0, a = 0.35 + 0.65 * rnd();
-      for (let k = 0; k < largo && i + k < d.length; k++) d[i + k] = a * Math.min(1, k / borde, (largo - k) / borde);
-      i += largo + (((rnd() < 0.6 ? 0.012 + 0.05 * rnd() : 0.1 + 0.3 * rnd())) * sr | 0);
-    }
-  }],
-  // la frase de la alarma: tres campanadas que bajan (la, mi, do) y silencio
-  alarma: [3.8, (d, sr) => { campanaEnBufer(d, sr, 0.02, A4, 0.3, 2.0); campanaEnBufer(d, sr, 0.3, E4, 0.28, 2.3); campanaEnBufer(d, sr, 0.58, C4, 0.3, 2.9); }],
-};
-
-// respuesta de una sala metálica mediana: hueco inicial, primeras reflexiones y cola que se oscurece
-function impulsoSala(ctx, rnd, segundos) {
-  const sr = ctx.sampleRate, n = (sr * segundos) | 0, buf = ctx.createBuffer(2, n, sr);
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c), pre = (0.008 * sr) | 0, cae = Math.pow(10, -3 / (segundos * 0.92 * sr)), osc = Math.exp(-1 / (0.3 * sr));
-    let env = 1, brillo = 1, sube = 0, y = 0, z = 0, grave = 0;
-    for (let i = pre; i < n; i++) {
-      sube += (1 - sube) * (1 / (0.011 * sr)); env *= cae; brillo *= osc;
-      const a = 0.1 + 0.55 * brillo;
-      y += a * ((rnd() * 2 - 1) * env * sube - y); z += (a + 0.25) * (y - z);
-      grave += 0.02 * (z - grave);                    // quita lo de debajo de ~150 Hz
-      d[i] = (z - grave) * Math.min(1, (n - i) / (0.05 * sr));
-    }
-    [[0.0112, 0.34], [0.0171, -0.26], [0.0239, 0.22], [0.0317, -0.17], [0.0433, 0.13], [0.0561, -0.1]].forEach(([s, a], k) => {
-      const i0 = ((s * (c ? 1.13 : 1) + k * 0.0004) * sr) | 0;
-      for (let i = 0; i < 24; i++) d[i0 + i] += a * 0.35 * Math.sin(Math.PI * (i + 1) / 25) * (c === k % 2 ? 1 : 0.6);
-    });
-  }
-  return buf;
-}
+/* ---------- Ruidos ---------- */
+// Los genera fuera.js, en otro hilo: hacerlos aquí paraba la página más de una décima de segundo, justo al abrirse la puerta.
+const RUIDOS = ['blanco', 'rosa', 'marron', 'polvo', 'chispeo', 'azar', 'rafagas', 'alarma'];
+const enBufer = (ctx, canales) => { const b = ctx.createBuffer(canales.length, canales[0].length, ctx.sampleRate); canales.forEach((d, c) => b.copyToChannel(d, c)); return b; };
 
 /* ---------- Envolventes (siempre desde cero y hasta cero: ni un chasquido) ---------- */
 // `caida` es el tiempo en bajar 60 dB
@@ -508,6 +423,8 @@ const curva = v => v * v;              // volumen perceptivo, como en audio-nave
 export function crearSonidos({ contexto = null, destino = null, volumen = 0.8, calidad = 'alta', semilla = 0 } = {}) {
   let g = null;                        // grafo montado { ctx, entrada, … } o null
   let propio = null;                   // AudioContext creado aquí (solo si no nos dan uno)
+  let pedido = null;                   // { ctx, hechos }: los ruidos encargados al otro hilo
+  let ultimoMontado = 0;               // s: cuándo se montó el último bucle
   let vol = acotar(Number(volumen) || 0, 0, 1), callado = false, dormido = false, fuera = false, proximoIntento = 0;
   const voces = new Set(), ultima = {};
   const oido = { x: 0, y: 1.65, z: 0, yaw: 0, cos: 1, sin: 0, version: 1, proximo: 0 };
@@ -526,13 +443,18 @@ export function crearSonidos({ contexto = null, destino = null, volumen = 0.8, c
   const sinReloj = ctx => typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
 
   /* ---------- montaje ---------- */
-  function montar(ctx) {
-    const buf = new Map();
+  // `hechos`: los ruidos que llegan del otro hilo. Sin ellos (pruebas con OfflineAudioContext) se hace cada uno al usarlo.
+  const ECO = calidad === 'baja' ? 0.9 : 1.9;
+  function montar(ctx, hechos = null) {
+    const buf = new Map(), sr = ctx.sampleRate;
     g = {
       ctx, rnd, offline: sinReloj(ctx),
       bufer(n) {
         let b = buf.get(n);
-        if (!b) { const [seg, gen] = BUFERES[n]; b = ctx.createBuffer(1, Math.floor(seg * ctx.sampleRate), ctx.sampleRate); gen(b.getChannelData(0), ctx.sampleRate, rnd); buf.set(n, b); }
+        if (!b) {
+          const i = RUIDOS.indexOf(n); buf.set(n, b = enBufer(ctx, [hechos ? hechos.ruidos[i] : aqui('ruido', { nombre: n, sr, semilla }).datos]));
+          if (hechos) hechos.ruidos[i] = null;              // ya está copiado
+        }
         return b;
       },
     };
@@ -548,8 +470,13 @@ export function crearSonidos({ contexto = null, destino = null, volumen = 0.8, c
     g.entrada.connect(comp).connect(ajuste).connect(recorte).connect(g.volumen).connect(g.silencio).connect(dar(destino) || ctx.destination);
     // reverb compartida (entrada mono, sala estéreo)
     g.eco = T.gan(1); g.eco.channelCount = 1; g.eco.channelCountMode = 'explicit';
-    const conv = T.n(ctx.createConvolver()); conv.buffer = impulsoSala(ctx, rnd, calidad === 'baja' ? 0.9 : 1.9);
-    g.eco.connect(conv).connect(T.gan(0.9)).connect(g.entrada);
+    const conv = T.n(ctx.createConvolver()); g.eco.connect(conv).connect(T.gan(0.9)).connect(g.entrada);
+    // darle la respuesta cuesta unos milisegundos que no se pueden pasar a otro hilo: se hace en un hueco entre dos fotogramas
+    if (!hechos) conv.buffer = enBufer(ctx, aqui('eco', { sr, segundos: ECO, semilla }).canales);
+    else {
+      const este = g, dar = () => { if (g !== este) return; try { conv.buffer = enBufer(ctx, hechos.eco); hechos.eco = null; } catch (e) { console.warn('audio: sin reverberación', e); } };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(dar, { timeout: 1500 }); else setTimeout(dar, 30);
+    }
   }
   function desmontar() {
     if (!g) return;
@@ -567,7 +494,13 @@ export function crearSonidos({ contexto = null, destino = null, volumen = 0.8, c
       proximoIntento = t + 0.5;
       const ctx = dar(contexto) || propio;
       if (!ctx || ctx.state === 'closed') return false;
-      montar(ctx);
+      if (!sinReloj(ctx) && pedido?.ctx !== ctx) {
+        const p = pedido = { ctx, hechos: null };
+        encargar('sonidos', { nombres: RUIDOS, sr: ctx.sampleRate, segundos: ECO }, r => { p.hechos = r; proximoIntento = 0; });
+      }
+      if (pedido && !pedido.hechos) return false;           // llegan enseguida; hasta entonces, silencio
+      const p = pedido; pedido = null; montar(ctx, p?.hechos);
+      if (p) return false;                                  // el primer sonido, en el fotograma siguiente
     }
     return g.offline || g.ctx.state === 'running';
   }
@@ -629,6 +562,7 @@ export function crearSonidos({ contexto = null, destino = null, volumen = 0.8, c
     }
     const naciendo = !b.T;
     if (naciendo) {
+      if (!g.offline) { const s = seg(); if (s - ultimoMontado < 0.012) { b.sucio = true; b.proximo = 0; return; } ultimoMontado = s; }      // montar un bucle crea muchos nodos: uno por fotograma
       const T = b.T = new Taller(g); T.t = t;
       T.sale = T.gan(1); T.sale.channelCount = 1; T.sale.channelCountMode = 'explicit';
       b.ajustar = b.def.construir(T);
@@ -658,9 +592,9 @@ export function crearSonidos({ contexto = null, destino = null, volumen = 0.8, c
           if (AC) { try { propio = new AC({ latencyHint: 'interactive' }); } catch { propio = new AC(); } }
         }
         proximoIntento = 0; listo();
-        const ctx = g?.ctx;
+        const ctx = g?.ctx || dar(contexto) || propio;
         // resume() puede quedarse pendiente si el navegador no acepta el gesto: no se espera más de 0,4 s
-        if (ctx && !g.offline && ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]);
+        if (ctx && !sinReloj(ctx) && ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]);
       } catch (e) { console.warn('audio: no se pudo activar', e); }
       return api.estado();
     },

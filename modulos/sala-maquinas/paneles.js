@@ -598,10 +598,10 @@ void main() {
   float luz;
   if (smqForma < .5) {                                   // volante: aro de luz y dos flechas de giro de doble punta
     float r = length(vP), a = mod(atan(vP.y, vP.x) - smqTiempo * .35, 3.14159265) - 1.5707963, sem = .95;
-    luz = exp(-pow((r - .93) / .13, 2.)) * .30;
+    float g1 = (r - .93) / .13, g2 = (r - 1.21) / .07; luz = exp(-g1 * g1) * .30;
     float R = 1.21, arco = (1. - smoothstep(.014, .026, abs(r - R))) * (1. - smoothstep(sem - .02, sem, abs(a)));
     vec2 q = vec2((abs(a) - sem) * R, r - R);
-    luz += max(arco, punta(q)) * .95 + exp(-pow((r - R) / .07, 2.)) * .16 * (1. - smoothstep(sem, sem + .2, abs(a)));
+    luz += max(arco, punta(q)) * .95 + exp(-g2 * g2) * .16 * (1. - smoothstep(sem, sem + .2, abs(a)));
   } else {                                             // palanca: contorno suave de la placa y flecha hacia abajo
     vec2 q = abs(vP) - smqSemi + .05; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .05;
     luz = (1. - smoothstep(.006, .016, abs(d - .045))) * .8 + exp(-max(d, 0.) / .05) * step(0., d) * .35;

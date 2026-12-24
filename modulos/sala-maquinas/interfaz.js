@@ -241,8 +241,20 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     n.querySelector('[data-c]').focus({ preventScroll: true });
   }
 
+  // El primer panel cuesta mucho más que los siguientes: el navegador prepara entonces sus estilos y sus letras. Se ensaya uno de cada,
+  // invisible (así tampoco se lleva el foco), mientras la nave carga.
+  function ensayar() {
+    if (modo) return;
+    raiz.style.visibility = 'hidden';
+    try {
+      abrirValvula({ titulo: 'Válvula de refrigerante', efecto: 'Enfría el núcleo y sube la presión · 6,8 MK · 8,8 MPa', objetivo: 0.5 }); void modo.nodo.offsetHeight;
+      abrirCalibracion({}); void modo.nodo.offsetHeight;
+      resumen({ rango: 'Guardia impecable', puntos: 0, estable: 0, resueltas: 0, demandas: '0/0' }); void modo.nodo.offsetHeight;
+    } finally { cerrarModo(); raiz.style.visibility = ''; }
+  }
+
   return {
-    raiz, aviso, turno, resumen,
+    raiz, aviso, turno, resumen, ensayar,
     // en un móvil apaisado el panel va a la derecha: la cámara deja el control en la mitad izquierda
     get alLado() { return typeof matchMedia === 'function' && matchMedia('(max-height:520px) and (min-aspect-ratio:4/3)').matches; },
     get modo() { return modo?.tipo || null; },

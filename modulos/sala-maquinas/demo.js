@@ -192,6 +192,11 @@ export async function arrancar(paso) {
   renderer.setRenderTarget(composer.readBuffer);
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); }
   renderer.setRenderTarget(null);
+  // todo dibujado una vez, también lo que aún no ha salido, para que ninguna avería pare la imagen a mitad del paseo
+  await sala.lista;
+  const recortes = []; scene.traverse(o => { if (o.frustumCulled) { recortes.push(o); o.frustumCulled = false; } });
+  sala.estrenar(() => composer.render());
+  for (const o of recortes) o.frustumCulled = true;
   renderer.setAnimationLoop(cuadro);
   paso('Reactor en línea.', 1);
   $('entrar').disabled = false; $('entrar').focus();

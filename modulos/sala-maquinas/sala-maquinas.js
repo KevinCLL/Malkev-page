@@ -10,7 +10,7 @@
 //
 // API completa en README.md. La nave usa montaje.js, que envuelve todo esto.
 import * as THREE from 'three';
-import { PALETA, liberar, crearEntorno, clamp01, suavizar } from './comun.js';
+import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar } from './comun.js';
 import { crearSimulacion, NOMBRES, UNIDADES } from './simulacion.js';
 import { crearReactor } from './reactor.js';
 import * as P from './paneles.js';
@@ -19,6 +19,7 @@ import { crearInterfaz } from './interfaz.js';
 import { crearPantallas } from './pantallas.js';
 import { construir } from './distribucion.js';
 import { crearDetalle } from './detalle.js';
+import { alDia } from './fuera.js';
 
 export const VERSION = '1.0.0';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
@@ -111,6 +112,20 @@ export function init(scene, roomTransform = {}, opts = {}) {
   raiz.updateMatrixWorld(true);
   const detalle = registrar(crearDetalle(raiz, { calidad }));      // lo que está lejos se dibuja con menos triángulos
   const pantallas = crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES });
+  sanear(base);                    // ningún píxel imposible llega al resplandor de la nave
+  // Lo que empieza escondido (fugas, chispas, arcos, balizas…) se dibujaría por primera vez en mitad de una avería, y ahí es cuando la
+  // tarjeta gráfica termina de preparar su sombreador y sube su textura: un tirón. Se deja a la vista para que el anfitrión lo
+  // dibuje mientras carga (la nave en su vuelta por las salas; la demo, con estrenar()), y cada pieza se esconde sola en cuanto se
+  // ha dibujado, para que no salga en las fotos de reflejo que se hacen después.
+  const porEstrenar = new Map();        // lo escondido → cuántas de sus mallas faltan por dibujarse
+  raiz.traverse(o => { if (!o.visible) porEstrenar.set(o, 0); });
+  for (const o of [...porEstrenar.keys()]) o.traverse(q => {
+    if (!q.material) return;
+    porEstrenar.set(o, porEstrenar.get(o) + 1); const antes = q.onAfterRender;
+    q.onAfterRender = function () { if (Object.hasOwn(this, 'onAfterRender')) delete this.onAfterRender; antes.call(this); const n = porEstrenar.get(o) - 1; porEstrenar.set(o, n); if (!n) { o.visible = false; porEstrenar.delete(o); } };
+  });
+  for (const o of porEstrenar.keys()) o.visible = true;
+  const esconder = () => { for (const o of porEstrenar.keys()) { o.visible = false; o.traverse(q => { if (q.material && Object.hasOwn(q, 'onAfterRender')) delete q.onAfterRender; }); } porEstrenar.clear(); };
   const interfaz = opts.ui === false || !conDom ? null : crearInterfaz({ contenedor: opts.contenedor || document.body, tactil });
   const conUi = () => interfaz && !renderer?.xr?.isPresenting;      // dentro de las gafas no hay HTML
 
@@ -333,6 +348,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
     if (presente && camera && !modo) { camera.updateMatrixWorld(); ray.setFromCamera(centro, camera); apuntado = apuntar(ray); }
 
     if (visible) {
+      if (porEstrenar.size) esconder();
       reactor.update(dt, t, vis);
       for (const fn of actualizar) fn(dt, t);
       for (const c of C.controles) {
@@ -379,6 +395,15 @@ export function init(scene, roomTransform = {}, opts = {}) {
     // puntos de interés en el mundo (tripulación, logros, cámaras…)
     puntos: { reactor: punto(C.reactorPos), consola: punto(C.anclas.consola), camaGato: punto(C.camaGato), accesoGato: punto(C.accesoGato) },
     update,
+    // se cumple cuando han llegado las texturas y los niveles de detalle que se calculan en otro hilo
+    lista: alDia().then(() => { try { interfaz?.ensayar(); } catch (e) { console.warn('sala-maquinas: ensayo de los paneles', e); } }),
+    // para anfitriones sin vuelta de reconocimiento: `pintar` dibuja la escena una vez con todo lo de la sala, también lo que
+    // queda a la espalda y lo que aún no ha salido
+    estrenar(pintar) {
+      const l = []; raiz.traverse(o => { if (o.frustumCulled) { l.push(o); o.frustumCulled = false; } });
+      const v = raiz.visible; raiz.visible = true;
+      try { pintar(); } finally { for (const o of l) o.frustumCulled = true; raiz.visible = v; esconder(); }
+    },
     interact(target, datos) { const c = porId(target); return c ? usar(c, datos) : { ok: false, motivo: 'control desconocido' }; },
     // id del control que toca un rayo, para anfitriones con su propio sistema de selección (mandos de RV, ratón libre)
     pick: rc => apuntar(rc)?.id || null,

@@ -15,7 +15,7 @@ La nave unificada la carga sola desde `montaje.js` (contrato de módulos v1.3):
 En la nave suelta: `import('./modulos/sala-maquinas/montaje.js').then(m => m.default(window.Malkevnia))`.
 
 `montaje.js` ocupa la sala `maquinas`, sustituye el reactor provisional y pone su luz en `M.luces` con el tipo
-`nucleo`. Viajan 14 ficheros; `demo.js`, `index.html` y esta guía no hacen falta en la nave.
+`nucleo`. Viajan 15 ficheros; `demo.js`, `index.html` y esta guía no hacen falta en la nave.
 
 ## Usarla en otra escena
 
@@ -23,6 +23,8 @@ En la nave suelta: `import('./modulos/sala-maquinas/montaje.js').then(m => m.def
 import { init } from './sala-maquinas.js';
 
 const sala = init(scene, { x0: 1.5, x1: 10.5, z0: 1.5, z1: 22.5 }, { renderer, camera });
+await sala.lista;                           // han llegado las texturas y el detalle que calcula el otro hilo
+sala.estrenar(() => composer.render());     // la dibuja entera una vez, para que no dé tirones después
 for (const [x0, z0, x1, z1] of sala.colliders) { /* cajas para no atravesar nada */ }
 
 sala.update(dt, player);                    // cada fotograma; player = { x, z, yaw, pitch }
@@ -68,6 +70,8 @@ está pensada para 9 × 21 × 3 m, con la puerta en el centro del lado largo de 
 | `forzarAveria(tipo, lugar?)` | `'fuga'` (`'junta-1'` a `'junta-3'`), `'sobrecalentamiento'` o `'contencion'`. |
 | `pausar(v)`, `silenciar(v)`, `suspenderSonido(v)`, `activarSonido()` | Pausa y sonido. |
 | `puntos` | Sitios útiles: `reactor`, `consola`, `camaGato`, `accesoGato`. |
+| `lista` | Promesa: se cumple cuando ha llegado todo lo que se calcula en otro hilo. Conviene esperarla antes de quitar la cortina. |
+| `estrenar(pintar)` | Llama a `pintar()` con todo a la vista, también las averías que aún no han pasado. En la nave no hace falta: ya lo hace su vuelta por las salas. |
 | `luz`, `group`, `sim`, `detalle` | La `PointLight` del núcleo, el grupo, la simulación y el detalle por distancia. |
 | `on(evento, fn)` | Escucha un evento. Devuelve la función para dejar de escuchar. |
 
@@ -104,6 +108,13 @@ parada de emergencia.
 - Solo hay una luz propia y siempre está en la escena: encender o apagar luces obligaría a recompilar toda la nave.
 - La sala no se dibuja cuando no se ve. En la nave unificada lo decide `M.visibilidad.ve('maquinas')`.
 - `M.atenuar('maquinas', …)` baja la luz del techo y la del núcleo, y la sala lo respeta.
+- Ningún píxel suyo llega roto al resplandor: `sanear()`, en `comun.js`, pone al final de cada sombreador un filtro que
+  cambia NaN e infinito por negro y recorta los negativos y el brillo por encima de 48.
+- Las fugas, chispas, arcos y balizas empiezan escondidos. Mientras carga se dejan a la vista, y cada pieza se esconde
+  sola en cuanto se ha dibujado una vez: así ninguna avería se prepara en mitad del paseo ni sale en las fotos de reflejo.
+- El ruido de las texturas, los niveles de detalle y los ruidos del sonido se calculan en otro hilo (`fuera.js`). Si el
+  navegador no deja abrirlo, se calculan en el principal con el mismo código y el mismo resultado.
+- Los hologramas se vuelven a dibujar solo si ha cambiado lo que enseñan, y nunca dos en el mismo fotograma.
 - Los materiales llevan `userData.ilumTipo = 'propio'` para que la iluminación no les cambie la textura.
 - Los uniformes de los sombreadores empiezan por `smq`, porque la iluminación añade los suyos (`uLuz`, `uOrigen`…) a los
   mismos materiales.
@@ -114,7 +125,16 @@ parada de emergencia.
 `simulacion.js` es la física y el juego, sin nada de 3D. `distribucion.js` coloca las piezas: `reactor.js`,
 `fluidos.js`, `paneles.js`, `maquinaria.js` y `luces.js`. `pantallas.js` pinta los hologramas y las consolas,
 `interfaz.js` los paneles HTML, `audio.js` el sonido y `detalle.js` reduce los triángulos de lo que está lejos.
-`sala-maquinas.js` lo une todo.
+`fuera.js` lleva los cálculos largos a otro hilo, `comun.js` tiene lo que comparten todos y `sala-maquinas.js` lo une.
 
 Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` del repositorio, en
-`modulos/sala-maquinas/`.
+`modulos/sala-maquinas/`. Las que más ayudan al tocar algo:
+
+| Prueba | Qué dice |
+|---|---|
+| `pruebas/pixeles.mjs` | Si algún píxel sale NaN, infinito, negativo o disparado, y qué pieza lo pinta. |
+| `pruebas/estrenos.mjs` | Qué se prepara a mitad del juego: programas que se dibujan por primera vez y lo que se sube a la gráfica. |
+| `pruebas/guion-pixeles.cjs`, `pruebas/guion-estrenos.cjs` | Lo mismo, dentro de la nave. |
+| `pruebas/resplandor.mjs` | Qué hace el resplandor de la nave con un solo píxel roto. |
+| `pruebas/antes-despues.mjs`, `pruebas/igualdad.mjs` | Dos versiones de la sala frente a frente: imágenes, texturas y mallas. |
+| `pruebas/carga.mjs`, `pruebas/perfil.mjs` | Lo que tarda en construirse y en qué se va un momento concreto. |
