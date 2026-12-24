@@ -12,12 +12,13 @@
 // La fase 0 de los anillos apunta a +X y crece hacia +Z: un láser vertical de referencia marca allí la posición alineada.
 import * as THREE from 'three';
 import { PALETA, GLSL_RAMPA_PLASMA, clamp01, lerp, liberar, porCalidad, nivelCalidad, suavizar } from './comun.js';
+import { opaco, R_ANILLO } from './acabados.js';
 import { encargar } from './fuera.js';
 
 /* ---------- Medidas ---------- */
 const TAU = Math.PI * 2;
 const grados = g => g * Math.PI / 180;
-const Y_ANILLO = [0.95, 1.5, 2.05], R_ANILLO = 0.92;
+const Y_ANILLO = [0.95, 1.5, 2.05];
 const Y_BAJA = 0.5, Y_ALTA = 2.5, R_VASIJA = 0.6, R_INTERIOR = 0.585;
 const R_BOQUILLA = 1.12;               // cara exterior de las bridas
 const R_BARANDILLA = 1.85;
@@ -685,60 +686,6 @@ void main(){
   ${GLSL_SALIDA}
 }`;
 
-/* ---------- Metal: acabado por vértice, bobinado en el shader y luz lineal de la columna de plasma ---------- */
-function materialMetal(u, entorno) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap: entorno || null, envMapIntensity: 0.95 });
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { smqRuido: u.smqRuido, smqOrigen: u.smqOrigen, smqLineal: u.smqLineal, smqDetalle: u.smqDetalle });
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aAcabado; varying vec3 vAcabado; varying vec3 vObj; varying vec3 vTang;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAcabado = aAcabado; vObj = position; vTang = normalMatrix*vec3(-position.z, 0., position.x);');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', /* glsl */`#include <common>
-        precision highp sampler3D;
-        varying vec3 vAcabado; varying vec3 vObj; varying vec3 vTang;
-        uniform sampler3D smqRuido; uniform vec3 smqOrigen, smqLineal; uniform float smqDetalle;`)
-      .replace('#include <roughnessmap_fragment>', /* glsl */`
-        float rObj = length(vObj.xz);
-        vec4 suc = textureLod(smqRuido, vObj*vec3(1.7, 2.3, 1.7), 0.)*2. - 1.;                      // manchas suaves
-        float torneado = textureLod(smqRuido, vec3(rObj*9., vObj.y*9., .4), 0.).a*2. - 1.;           // surcos de torno
-        float roughnessFactor = clamp(vAcabado.x*(1. + .22*suc.z + .16*suc.w + .22*torneado), .08, 1.);
-        diffuseColor.rgb *= 1. + .10*suc.w + .07*torneado;`)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcabado.y;')
-      .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
-        if (vAcabado.z > .5) {
-          float hilo = atan(vObj.z, vObj.x)*216. + atan(vObj.y, rObj - ${R_ANILLO.toFixed(2)});
-          float px = length(fwidth(vObj))*216./${R_ANILLO.toFixed(2)};
-          float ve = 1. - smoothstep(1.2, 3.6, px), s = sin(hilo)*.85*ve;
-          normal = normalize(normal*sqrt(1. - s*s) + normalize(vTang)*s);
-          diffuseColor.rgb *= mix(.72, .42 + .58*(.5 + .5*cos(hilo)), ve);
-        }`)
-      .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
-        {
-          vec3 P = -vViewPosition, Vv = normalize(vViewPosition);
-          vec3 e0 = (viewMatrix*vec4(smqOrigen + vec3(0., .62, 0.), 1.)).xyz - P, ed = (viewMatrix*vec4(0., 1.76, 0., 0.)).xyz;
-          float l2 = dot(ed, ed);
-          vec3 ld = e0 + ed*clamp(-dot(e0, ed)/l2, 0., 1.); float dd = length(ld);
-          float nl = clamp((dot(normal, ld)/dd + .18)/1.18, 0., 1.);
-          vec3 luzL = diffuseColor.rgb*nl*nl*(1. - .55*metalnessFactor)*.55/(dd + .35);
-          if (smqDetalle > .5) {
-            vec3 Rr = reflect(-Vv, normal); float re = dot(Rr, ed);
-            vec3 ls = e0 + ed*clamp((dot(Rr, e0)*re - dot(e0, ed))/max(l2 - re*re, 1e-3), 0., 1.);
-            float ds = length(ls); ls /= ds;
-            float al = max(roughnessFactor*roughnessFactor, .02), al2 = min(al + .05/ds, 1.);
-            vec3 Hh = normalize(ls + Vv); float nh = clamp(dot(normal, Hh), 0., 1.), dg = nh*nh*(al*al - 1.) + 1.;
-            vec3 F0 = mix(vec3(.04), diffuseColor.rgb, metalnessFactor);
-            F0 += (1. - F0)*pow(1. - clamp(dot(Hh, Vv), 0., 1.), 5.);
-            luzL += F0*(al/al2)*al*al/(3.1416*dg*dg)*clamp(dot(normal, ls), 0., 1.)*.16/(ds + .2);
-          }
-          totalEmissiveRadiance += min(luzL, vec3(3.))*smqLineal;
-        }`);
-  };
-  m.customProgramCacheKey = () => 'reactor-metal';
-  m.userData.ilumTipo = 'propio';                      // acabado propio (módulo de iluminación)
-  return m;
-}
-
 /* =====================================================================================
    Geometría
    ===================================================================================== */
@@ -928,7 +875,8 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
 
   /* ---- metal y luces fijas ---- */
   const fijo = construirEstatico(radioPozo);
-  const metal = materialMetal(u, entorno);
+  // acabado por vértice, bobinado en el shader y luz lineal de la columna de plasma
+  const metal = opaco('reactor', { entorno, reflejo: 0.95, u: { smqVolumen: u.smqRuido, smqOrigen: u.smqOrigen, smqLineal: u.smqLineal, smqDetalle: u.smqDetalle } });
   malla(fijo.metal, metal);
   const canales = Array.from({ length: 7 }, () => new THREE.Color(0));
   malla(fijo.neon, new THREE.ShaderMaterial({ vertexShader: VERT_NEON, fragmentShader: FRAG_NEON, uniforms: { smqCanal: { value: canales }, smqT: u.smqT }, side: THREE.DoubleSide, toneMapped: false }));

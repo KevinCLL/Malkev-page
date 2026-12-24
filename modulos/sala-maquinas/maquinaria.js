@@ -9,6 +9,7 @@
 // Origen en el suelo y frente a +Z, salvo crearSoporteValvula (origen en el centro del cuerpo).
 import * as THREE from 'three';
 import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar } from './comun.js';
+import { opaco, transparente } from './acabados.js';
 import { encargar } from './fuera.js';
 
 const TAU = Math.PI * 2, PI = Math.PI;
@@ -382,100 +383,8 @@ function texturaRuido() {
 }
 
 /* =====================================================================================
-   Los dos programas comunes: sólido y calco
+   Piezas: una malla opaca y otra de calcos y vidrios (los materiales están en acabados.js)
    ===================================================================================== */
-// Canales de luz: 1–11 smqLuz[i] · 12 tecla que parpadea · 13 barra (encendida si smqNivel > fase) · 14 bobina · 15 vúmetro (fase = columna·12 + segmento)
-const VERT_SOLIDO = /* glsl */`
-attribute vec4 aCol, aMat;
-#ifdef CON_LARGO
-attribute float aLargo; varying float vLargo; uniform vec3 smqEje;
-#endif
-uniform float smqTiempo, smqActividad, smqAlerta, smqNivel, smqInestable; uniform vec3 smqLuz[12];
-varying vec4 vPin; varying vec3 vDat, vEmi, vObj, vNob; varying float vAlt;
-float az(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }`;
-const VERT_SOLIDO_2 = /* glsl */`
-#include <begin_vertex>
-vPin = aCol; vObj = position; vNob = normal;
-{
-  int cn = int(aMat.z * 255. + .5); float f = aMat.w; vec3 k = vec3(0.), tinte = pow(aCol.rgb, vec3(2.2));
-  vDat = vec3(aMat.xy, cn == 0 ? f : 0.); if (cn > 0) vPin.rgb *= cn == 12 ? .58 : .36;
-  if (cn > 0 && cn < 12) k = smqLuz[cn];
-  else if (cn == 12) {
-    float h = az(f * 913. + 1.7), h2 = az(f * 377. + 9.1);
-    float on = step(.6 - .28 * smqActividad, az(floor(smqTiempo * (.16 + h * .6) + h2 * 20.) * 1.37 + f * 211.));
-    float b = mix(.07, .22 + .62 * h2 * h2, on) * (.35 + .65 * smqActividad);
-    float avisa = step(h, .36) * smoothstep(.02, .3, smqAlerta), lat = .5 + .5 * sin(smqTiempo * mix(2.4, 4.4, smqAlerta) - position.x * 1.5);
-    tinte = mix(tinte, mix(vec3(1., .52, .18), vec3(1., .10, .25), smoothstep(.55, .95, smqAlerta)), avisa);
-    k = vec3(mix(b, .12 + 1.5 * lat * lat, avisa));
-  }
-  else if (cn == 13) k = vec3(mix(.05, .85, smoothstep(f - .012, f + .012, smqNivel)));
-  else if (cn == 14) { float q = az(floor(smqTiempo * 17.) + f * 91.7); k = smqLuz[1] * (.92 + .08 * sin(smqTiempo * 1.7 + f * 40.)) * mix(1., q < .5 ? .1 + q * .5 : 1.3, smqInestable); }
-  else if (cn == 15) { float c = floor(f * 255. / 12. + .001), s = f * 255. - c * 12.; float n = .42 + .26 * sin(smqTiempo * (1.1 + c * .37) + c * 2.1) + .2 * sin(smqTiempo * (2.9 + c * .21) + c * 4.7); k = vec3(mix(.05, .95, step(s / 12., n * (.3 + .7 * smqActividad)))); }
-  vEmi = tinte * k;
-}
-#ifdef CON_LARGO
-vLargo = aLargo;
-if (aLargo > .5 && aLargo < 9.) { float u = smqTiempo * .13 + aLargo * .37, p = floor(u); transformed += smqEje * (mix(az(p + aLargo * 7.3), az(p + 1. + aLargo * 7.3), smoothstep(0., .16, fract(u))) - .5); }   // deslizadores motorizados
-#endif
-vAlt = (modelMatrix * vec4(transformed, 1.)).y;`;
-const FRAG_SOLIDO = /* glsl */`
-uniform sampler2D smqRuido; uniform float smqDetalle, smqTiempoF, smqActividadF;
-#ifdef CON_LARGO
-varying float vLargo;
-#endif
-varying vec4 vPin; varying vec3 vDat, vEmi, vObj, vNob; varying float vAlt;`;
-const FRAG_SOLIDO_2 = /* glsl */`
-vec3 pin = pow(clamp(vPin.rgb, 0., 1.), vec3(2.2)); float oc = vPin.a, rug = vDat.x, met = vDat.y; vec3 emi = vEmi;
-if (smqDetalle > .5) {
-  vec3 an = abs(vNob); vec2 q = an.y > max(an.x, an.z) ? vObj.xz : an.x > an.z ? vObj.zy : vObj.xy;
-  vec4 g1 = texture2D(smqRuido, q * 1.07), g2 = texture2D(smqRuido, q * 5.3 + .31);
-  vec3 dP = fwidth(vObj), dN = fwidth(vNob); float esc = dP.x + dP.y + dP.z, curva = (dN.x + dN.y + dN.z) / max(esc, 1e-5);
-  // desgaste: en los cantos (curvatura alta) la pintura deja ver el metal
-  float pintada = smoothstep(.15, .3, met) * (1. - smoothstep(.65, .8, met));
-  float borde = smoothstep(45., 150., curva) * (1. - smoothstep(.006, .022, esc)) * smoothstep(.30, .58, g2.r * .5 + g1.g * .5) * pintada * .8;
-  pin = mix(pin, vec3(.36, .32, .52), borde); rug = mix(rug, .33, borde); met = mix(met, .9, borde);
-  rug = clamp(rug + (g1.g - .5) * .26 + (g2.r - .5) * .12 + (g2.b - .5) * .10 * met, .07, 1.);
-  pin *= .80 + .40 * mix(g1.g, g1.r, .35);
-  if (vDat.z > .01) {   // escarcha
-    vec3 w = an * an * an; w /= w.x + w.y + w.z;
-    vec4 e1 = texture2D(smqRuido, vObj.zy * 1.9) * w.x + texture2D(smqRuido, vObj.xz * 1.9) * w.y + texture2D(smqRuido, vObj.xy * 1.9) * w.z;
-    vec4 e2 = texture2D(smqRuido, vObj.zy * 8.1) * w.x + texture2D(smqRuido, vObj.xz * 8.1) * w.y + texture2D(smqRuido, vObj.xy * 8.1) * w.z;
-    float m = smoothstep(.80, .22, e1.g * .5 + e2.r * .5 + (.5 - vDat.z) * .5);
-    pin = mix(pin, vec3(.66, .68, .90) * (.80 + .3 * e2.r), m); rug = mix(rug, .82, m); met *= 1. - m;
-    emi += vec3(.55, .62, 1.) * m * (.012 + .5 * smoothstep(.93, 1., e2.a) * smoothstep(.45, .8, e1.r));
-  }
-}
-#ifdef CON_LARGO
-if (vLargo > 9.) { float s = fract(vLargo * .55 - smqTiempoF * .8); emi += pin * (.10 + 3. * pow(s, 9.)) * smqActividadF; }   // pulsos de datos
-#endif
-oc *= .45 + .55 * smoothstep(-.03, .42, vAlt);
-diffuseColor.rgb = pin * oc;`;
-const FRAG_SOLIDO_3 = /* glsl */`
-{
-  vec3 nw = inverseTransformDirection(normal, viewMatrix); float bf = 1. - saturate(dot(normal, normalize(vViewPosition))); bf *= bf * bf;
-  totalEmissiveRadiance += emi + oc * (pin * mix(vec3(.035, .022, .07), vec3(.20, .17, .32), .5 + .5 * nw.y) + vec3(.050, .034, .115) * bf);   // rebote de la sala y contraluz
-}`;
-function compilarSolido(sh) {
-  Object.assign(sh.uniforms, this.userData.U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_SOLIDO).replace('#include <begin_vertex>', VERT_SOLIDO_2);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_SOLIDO).replace('#include <color_fragment>', FRAG_SOLIDO_2)
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.75));')
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rug;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = met;').replace('#include <emissivemap_fragment>', FRAG_SOLIDO_3);
-}
-// Calco: tinta × tinte, con brillo propio, modo aditivo (luz o reflejo de vidrio) y rugosidad por vértice. Salida premultiplicada.
-function compilarCalco(sh) {
-  Object.assign(sh.uniforms, this.userData.U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol, aMat; attribute float aEsp; uniform vec3 smqLuz[12]; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTin = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vCal = vec3(aMat.y, aMat.w, aEsp); { int cn = int(aMat.z * 255. + .5); vBri = aMat.x * 4. * (cn == 0 ? vec3(1.) : smqLuz[cn]); }');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
-    .replace('#include <map_fragment>', 'vec4 tx = texture2D(map, vMapUv); vec3 tinta = tx.rgb * vTin.rgb; diffuseColor = vec4(tinta * (1. - vCal.x), clamp((tx.a - .006) * 1.01, 0., 1.) * vTin.a);')
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vCal.y;')
-    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = tinta * vBri;')
-    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= vCal.z; material.specularF90 *= vCal.z;')
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.35));')
-    .replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb *= gl_FragColor.a; gl_FragColor.a *= 1. - vCal.x;');
-}
-
 // Geometría de las piezas repetidas (misma forma y calidad): se construye una vez y se comparte
 const hechas = new Map();
 function geometrias({ S, C }, largo) {
@@ -489,18 +398,14 @@ function taller(nombre, { entorno = null, calidad = 'alta', largo = false } = {}
   const com = tomar(calidad), group = new THREE.Group(); group.name = 'maquinaria-' + nombre;
   densidad = porCalidad(calidad, [.85, .8, .75]);
   const tiempo = { value: 0 }, act = { value: 1 };
-  const U = { smqTiempo: tiempo, smqTiempoF: tiempo, smqActividad: act, smqActividadF: act, smqAlerta: { value: 0 }, smqNivel: { value: 0 }, smqInestable: { value: 0 }, smqEje: { value: V3() }, smqDetalle: { value: nivelCalidad(calidad) > 0 ? 1 : 0 },
-    smqLuz: { value: Array.from({ length: 12 }, () => V3(1, 1, 1)) }, smqRuido: { value: com.ruido } };
-  const solido = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMap: entorno, envMapIntensity: 1 });
-  solido.userData.U = U; solido.onBeforeCompile = compilarSolido; if (largo) solido.defines = { ...solido.defines, CON_LARGO: '' };
-  solido.customProgramCacheKey = () => (largo ? 'maquina-solido-largo' : 'maquina-solido');
-  const calco = new THREE.MeshStandardMaterial({ map: com.atlas, roughness: 1, metalness: 0, envMap: entorno, envMapIntensity: 1, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  calco.userData.U = { smqLuz: U.smqLuz }; calco.onBeforeCompile = compilarCalco; calco.customProgramCacheKey = () => 'maquina-calco';
-  solido.userData.ilumTipo = calco.userData.ilumTipo = 'propio';      // ya llevan su textura en el shader: el módulo de iluminación no debe ponerles otra
+  const U = { smqTiempo: tiempo, smqActividad: act, smqAlerta: { value: 0 }, smqNivel: { value: 0 }, smqInestable: { value: 0 }, smqEje: { value: V3() }, smqDetalle: { value: nivelCalidad(calidad) > 0 ? 1 : 0 },
+    smqLuz: { value: Array.from({ length: 12 }, () => V3(1, 1, 1)) } };
+  const solido = opaco('maquina', { entorno, textura: com.ruido, u: U });
+  const calco = transparente('calco', { entorno, mapa: com.atlas, u: { smqLuz: U.smqLuz }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const usadas = [], colgar = (g, padre) => { for (const n in g) padre.add(new THREE.Mesh(g[n], n === 'solido' ? solido : calco)); };
   let vivo = true;
   return {
-    group, U, solido, calco, seg: n => Math.max(8, Math.round(n * porCalidad(calidad, [.55, .8, 1]))),
+    group, U, ruido: com.ruido, seg: n => Math.max(8, Math.round(n * porCalidad(calidad, [.55, .8, 1]))),
     // sube una obra a la GPU: una malla opaca y, si hay, otra de calcos y vidrios
     montar(o, padre = group) { colgar(geometrias(o, largo), padre); },
     // igual, pero construye solo la primera vez; devuelve los datos que devolviera construir(o)
@@ -1393,37 +1298,15 @@ export function crearArmario({ ancho = .8, alto = 2, fondo = .5, tipo = 'electri
 /* =====================================================================================
    Rejilla del suelo: pletinas y, por los huecos, un falso foso con tubos y luz (paralaje por píxel)
    ===================================================================================== */
-function compilarRejilla(sh) {
-  Object.assign(sh.uniforms, this.userData.U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR, vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position; vO = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float smqTR, smqAR; uniform vec2 smqTam; uniform sampler2D smqRuido; varying vec3 vR, vO;')
-    .replace('#include <color_fragment>', /* glsl */`
-vec2 q = vR.xz, paso = vec2(.036, .115), fw = max(fwidth(q), 1e-5), c = q / paso; vec2 d = abs(fract(c + .5) - .5) * paso, medio = vec2(.0045, .0035);
-vec2 bar = mix(1. - smoothstep(medio - fw * .7, medio + fw * .7, d), 2. * medio / paso, smoothstep(vec2(.35), vec2(.9), fw / paso)); float barra = max(bar.x, bar.y);
-vec3 V = normalize(vR - vO); float baja = max(-V.y, .06); vec2 u = fract(c), f = medio / paso;
-vec2 hasta = mix(u - f, 1. - f - u, step(0., V.xz)) * paso / max(abs(V.xz), 1e-4) * baja;   // profundidad a la que el rayo topa con una pletina
-float choca = min(hasta.x, hasta.y); vec2 p2 = q + V.xz / baja * .24; vec3 bajo;
-if (choca < .042) bajo = vec3(.030, .022, .060) * (1. - choca / .06);
-else {
-  vec3 l = vec3(.010, .007, .022); float ds = abs(p2.x) - smqTam.x * .36; l += vec3(.26, .13, 1.) * (1.5 * exp(-abs(ds) * 24.) + .34 * exp(-abs(ds) * 4.5)) * (.35 + .65 * smqAR);
-  for (int i = 0; i < 3; i++) { float x0 = (float(i) - 1.) * smqTam.x * .19 + .03, r = i == 1 ? .060 : .036, e = (p2.x - x0) / r; if (abs(e) < 1.) { float nn = sqrt(1. - e * e); vec3 b = i == 1 ? vec3(.10, .20, .30) : vec3(.075, .05, .16); l = b * (.10 + .75 * nn * nn) + vec3(.30, .55, .9) * pow(nn, 14.) * .10; float br = abs(fract(p2.y * .9 + float(i) * .3) - .5); if (br > .475) l *= 1.9; if (i == 1) l += vec3(.05, .24, .38) * smoothstep(.75, 1., sin(p2.y * 5. - smqTR * 2.2)) * nn * smqAR; } }
-  bajo = l;
-}
-vec3 g1 = texture2D(smqRuido, q * 1.3).rgb;
-diffuseColor.rgb = mix(vec3(0.), vec3(.25, .22, .38) * (.70 + .6 * g1.g), barra); vec3 emiR = bajo * (1. - barra) * .9 + vec3(.020, .015, .045) * barra;`)
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(1., .34 + .25 * g1.r, barra);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .9 * barra;')
-    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emiR;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= barra; material.specularF90 *= barra;');
-}
 export function crearRejilla({ ancho = 1.2, largo = 2.4, entorno = null, calidad = 'alta' } = {}) {
   const k = taller('rejilla', { entorno, calidad }), o = new Obra(), W = ancho / 2, L = largo / 2, n = Math.max(1, Math.round(largo / 1.35));
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMap: entorno, envMapIntensity: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  mat.userData.U = { smqTR: { value: 0 }, smqAR: { value: 1 }, smqTam: { value: new THREE.Vector2(ancho, largo) }, smqRuido: k.U.smqRuido }; mat.onBeforeCompile = compilarRejilla;
-  mat.customProgramCacheKey = () => 'maquina-rejilla'; mat.userData.ilumTipo = 'propio';
+  const U = { smqTR: { value: 0 }, smqAR: { value: 1 }, smqTam: { value: new THREE.Vector2(ancho, largo) } };
+  const mat = opaco('rejilla', { entorno, textura: k.ruido, u: U, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const placa = new THREE.Mesh(new THREE.PlaneGeometry(ancho - .06, largo - .06).rotateX(-PI / 2), mat); placa.position.y = .004; k.group.add(placa);
   // marco casi a ras: no tropieza ni necesita colisión
   for (const s of [-1, 1]) { o.s(caja(.05, .014, largo, .004), PIN.casco, [s * (W - .025), .003, 0]); o.s(caja(ancho, .014, .05, .004), PIN.casco, [0, .003, s * (L - .025)]); }
   for (let j = 1; j < n; j++) o.s(caja(ancho - .08, .014, .034, .004), PIN.casco, [0, .003, -L + largo * j / n]);
   for (let j = 0; j <= n; j++) for (const s of [-1, 1]) o.s(torno([[.013, 0], [.012, .003], [0, .003]], 12, { b: .001 }), PIN.acero, [s * (W - .025), .010, Math.max(-L + .03, Math.min(L - .03, -L + largo * j / n))]);
   k.montar(o); let ac = 1;
-  return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { ac = suavizar(ac, clamp01(actividad), dt, .5); mat.userData.U.smqTR.value = t % 3600; mat.userData.U.smqAR.value = ac; } });
+  return k.fin({ colision: null, update(dt, t, { actividad = 1 } = {}) { ac = suavizar(ac, clamp01(actividad), dt, .5); U.smqTR.value = t % 3600; U.smqAR.value = ac; } });
 }

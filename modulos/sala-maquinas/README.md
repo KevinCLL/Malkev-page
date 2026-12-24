@@ -15,7 +15,7 @@ La nave unificada la carga sola desde `montaje.js` (contrato de módulos v1.3):
 En la nave suelta: `import('./modulos/sala-maquinas/montaje.js').then(m => m.default(window.Malkevnia))`.
 
 `montaje.js` ocupa la sala `maquinas`, sustituye el reactor provisional y pone su luz en `M.luces` con el tipo
-`nucleo`. Viajan 15 ficheros; `demo.js`, `index.html` y esta guía no hacen falta en la nave.
+`nucleo`. Viajan 16 ficheros; `demo.js`, `index.html` y esta guía no hacen falta en la nave.
 
 ## Usarla en otra escena
 
@@ -116,6 +116,9 @@ parada de emergencia.
   navegador no deja abrirlo, se calculan en el principal con el mismo código y el mismo resultado.
 - Los hologramas se vuelven a dibujar solo si ha cambiado lo que enseñan, y nunca dos en el mismo fotograma.
 - Los materiales llevan `userData.ilumTipo = 'propio'` para que la iluminación no les cambie la textura.
+- Todo lo sólido de la sala comparte dos programas de sombreado, uno opaco y otro transparente (`acabados.js`). En Windows,
+  cada programa distinto con la iluminación de la nave cuesta alrededor de medio segundo de carga: una pieza nueva pide su
+  material a `opaco()` o `transparente()` en vez de crear un `MeshStandardMaterial`.
 - Los uniformes de los sombreadores empiezan por `smq`, porque la iluminación añade los suyos (`uLuz`, `uOrigen`…) a los
   mismos materiales.
 - Las partículas llevan `userData.rendimiento = { particulas: true }`.
@@ -125,7 +128,8 @@ parada de emergencia.
 `simulacion.js` es la física y el juego, sin nada de 3D. `distribucion.js` coloca las piezas: `reactor.js`,
 `fluidos.js`, `paneles.js`, `maquinaria.js` y `luces.js`. `pantallas.js` pinta los hologramas y las consolas,
 `interfaz.js` los paneles HTML, `audio.js` el sonido y `detalle.js` reduce los triángulos de lo que está lejos.
-`fuera.js` lleva los cálculos largos a otro hilo, `comun.js` tiene lo que comparten todos y `sala-maquinas.js` lo une.
+`acabados.js` tiene los materiales de todo lo sólido, `fuera.js` lleva los cálculos largos a otro hilo, `comun.js` guarda lo
+que comparten todos y `sala-maquinas.js` lo une.
 
 Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` del repositorio, en
 `modulos/sala-maquinas/`. Las que más ayudan al tocar algo:
@@ -135,6 +139,7 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/pixeles.mjs` | Si algún píxel sale NaN, infinito, negativo o disparado, y qué pieza lo pinta. |
 | `pruebas/estrenos.mjs` | Qué se prepara a mitad del juego: programas que se dibujan por primera vez y lo que se sube a la gráfica. |
 | `pruebas/guion-pixeles.cjs`, `pruebas/guion-estrenos.cjs` | Lo mismo, dentro de la nave. |
+| `pruebas/guion-fuentes.cjs`, `pruebas/guion-programas.cjs` | Los sombreadores que prepara la nave entera, módulo a módulo, y su código para medirlos con el compilador de Direct3D. |
 | `pruebas/resplandor.mjs` | Qué hace el resplandor de la nave con un solo píxel roto. |
 | `pruebas/antes-despues.mjs`, `pruebas/igualdad.mjs` | Dos versiones de la sala frente a frente: imágenes, texturas y mallas. |
 | `pruebas/carga.mjs`, `pruebas/perfil.mjs` | Lo que tarda en construirse y en qué se va un momento concreto. |
