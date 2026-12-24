@@ -19,7 +19,7 @@ const CSS = `
 .smq-medidor b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.75;left:50%}
 .smq-valor{font:600 20px var(--smq-mono);font-variant-numeric:tabular-nums;min-width:4.2ch;text-align:right}
 .smq-btn{font:700 13px var(--smq-display);letter-spacing:.05em;color:var(--smq-texto);background:rgba(181,155,255,.12);border:1px solid var(--smq-linea);border-radius:999px;
-  padding:12px 16px;min-height:44px;cursor:pointer;touch-action:none;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+  padding:12px 16px;min-height:44px;cursor:pointer;touch-action:none;display:inline-flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
 .smq-btn:hover{background:rgba(181,155,255,.22)}
 .smq-btn:focus-visible{outline:2px solid var(--smq-cian);outline-offset:2px}
 .smq-btn.on{background:var(--smq-acento);color:#120c22;box-shadow:0 0 18px rgba(181,155,255,.55)}
@@ -29,8 +29,9 @@ const CSS = `
 .smq-efecto{font:500 13px var(--smq-mono);color:var(--smq-cian);letter-spacing:.02em}
 .smq-dial{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
 .smq-dial canvas{width:150px;height:150px;display:block}
-.smq-anillos{display:flex;gap:6px}
-.smq-anillos span{font:600 13px var(--smq-mono);padding:4px 10px;border-radius:999px;border:1px solid var(--smq-linea);color:var(--smq-tenue)}
+.smq-anillos{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.smq-anillos em{font:500 13px var(--smq-mono);color:var(--smq-tenue);margin-right:2px}
+.smq-anillos span{font:600 13px var(--smq-mono);padding:4px 12px;border-radius:999px;border:1px solid var(--smq-linea);color:var(--smq-tenue)}
 .smq-anillos span.ok{color:#120c22;background:var(--smq-ok);border-color:transparent}
 .smq-anillos span.act{color:var(--smq-aviso);border-color:var(--smq-aviso)}
 .smq-avisos{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:45;display:grid;gap:8px;width:min(520px,calc(100vw - 32px));pointer-events:none}
@@ -48,7 +49,11 @@ const CSS = `
 .smq-resumen .smq-carta{width:min(440px,100%);background:var(--smq-panel);border:1px solid var(--smq-linea);border-radius:16px;padding:22px;display:grid;gap:14px;box-shadow:0 20px 60px rgba(5,3,12,.6)}
 .smq-resumen dl{display:grid;grid-template-columns:1fr auto;gap:6px 18px;margin:0;font:500 13px var(--smq-mono);font-variant-numeric:tabular-nums}
 .smq-resumen dt{color:var(--smq-tenue)} .smq-resumen dd{margin:0;text-align:right}
-@media (max-width:520px){.smq-modo{bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:12px}.smq-dial canvas{width:120px;height:120px}.smq-tit{font-size:15px}}
+@media (max-width:640px){.smq-modo{bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:12px}.smq-dial canvas{width:120px;height:120px}.smq-tit{font-size:15px}
+  .smq-pildora,.smq-avisos{top:calc(72px + env(safe-area-inset-top,0px))}.smq-con-pildora .smq-avisos{top:calc(114px + env(safe-area-inset-top,0px))}}
+@media (max-height:520px) and (min-aspect-ratio:4/3){.smq-modo{left:auto;right:calc(16px + env(safe-area-inset-right,0px));bottom:50%;transform:translateY(50%);width:min(380px,50vw);max-height:calc(100vh - 24px);overflow:auto;padding:12px}
+  .smq-modo .smq-fila{gap:8px}.smq-modo .smq-btn{padding:12px 9px}
+  .smq-dial canvas{width:112px;height:112px}.smq-tit{font-size:15px}.smq-avisos{width:min(400px,calc(100vw - 440px))}}
 @media (prefers-reduced-motion:reduce){.smq-aviso,.smq-aviso.saliendo{animation:none}}
 `;
 
@@ -59,6 +64,11 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
   raiz.className = 'smq';
   const estilo = document.createElement('style'); estilo.textContent = CSS; raiz.appendChild(estilo);
   contenedor.appendChild(raiz);
+  // En el móvil, el toque que abre un panel deja caer su `click` sobre el botón que aparezca bajo el dedo: solo valen los
+  // clics cuyo toque empezó dentro del panel (y los de teclado, que llegan con detail 0).
+  let tocado = null;
+  raiz.addEventListener('pointerdown', e => { tocado = e.target.closest?.('button') || null; }, true);
+  raiz.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && e.detail > 0 && tocado !== b) { e.stopPropagation(); e.preventDefault(); } tocado = null; }, true);
   const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
   const kbd = k => (tactil ? '' : ` <kbd>${k}</kbd>`);
 
@@ -134,7 +144,7 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
 
   /* ---------- modo válvula ---------- */
   function abrirValvula({ titulo, sub, efecto, color = '#7fd6ff', valor = 0, objetivo = null, onSalir }) {
-    const n = el('div', 'smq-modo'); n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', titulo);
+    const n = el('div', 'smq-modo'); n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true'); n.setAttribute('aria-label', titulo);
     n.innerHTML = `<div class="smq-eb">${sub || 'Válvula'}</div><h2 class="smq-tit"></h2>
       <div class="smq-fila"><div class="smq-medidor"><i></i><b hidden></b></div><div class="smq-valor">0 %</div></div>
       <div class="smq-efecto"></div>
@@ -172,11 +182,11 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
 
   /* ---------- modo calibración ---------- */
   function abrirCalibracion({ onFijar, onSalir }) {
-    const n = el('div', 'smq-modo'); n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', 'Calibración del campo de contención');
+    const n = el('div', 'smq-modo'); n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true'); n.setAttribute('aria-label', 'Calibración del campo de contención');
     n.innerHTML = `<div class="smq-eb">Campo de contención · calibración</div><h2 class="smq-tit">Alinea los anillos magnéticos</h2>
       <div class="smq-dial"><canvas width="300" height="300" aria-hidden="true"></canvas>
         <div style="display:grid;gap:10px;min-width:0"><p class="smq-txt">Pulsa Fijar cuando la marca del anillo pase por la ventana luminosa. Si fallas, el anillo se suelta un poco más.</p>
-        <div class="smq-anillos"><span>Anillo 1</span><span>Anillo 2</span><span>Anillo 3</span></div></div></div>
+        <div class="smq-anillos"><em>Anillos</em><span>1</span><span>2</span><span>3</span></div></div></div>
       <div class="smq-fila"><button class="smq-btn prim" data-f style="flex:2 1 0">Fijar${kbd('E')}</button><button class="smq-btn" data-x style="flex:1 1 0">Salir${kbd('Esc')}</button></div>`;
     raiz.appendChild(n);
     const m = { tipo: 'calibracion', nodo: n, onFijar, onSalir, cv: n.querySelector('canvas'), chips: [...n.querySelectorAll('.smq-anillos span')] };
@@ -217,7 +227,7 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
   /* ---------- resumen del turno ---------- */
   function resumen(r, onCerrar) {
     const n = el('div', 'smq-resumen');
-    n.innerHTML = `<div class="smq-carta" role="dialog" aria-label="Resumen del turno"><div class="smq-eb">Fin del turno de guardia</div><h2 class="smq-tit"></h2>
+    n.innerHTML = `<div class="smq-carta" role="dialog" aria-modal="true" aria-label="Resumen del turno"><div class="smq-eb">Fin del turno de guardia</div><h2 class="smq-tit"></h2>
       <dl><dt>Puntos</dt><dd data-k="puntos"></dd><dt>Tiempo estable</dt><dd data-k="estable"></dd><dt>Averías reparadas</dt><dd data-k="resueltas"></dd><dt>Peticiones del puente</dt><dd data-k="demandas"></dd><dt>Mejor turno</dt><dd data-k="mejor"></dd></dl>
       <p class="smq-txt" data-k="nota"></p><div class="smq-fila"><button class="smq-btn prim" data-c>Cerrar${kbd('E')}</button></div></div>`;
     n.querySelector('.smq-tit').textContent = r.rango;
@@ -233,6 +243,8 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
 
   return {
     raiz, aviso, turno, resumen,
+    // en un móvil apaisado el panel va a la derecha: la cámara deja el control en la mitad izquierda
+    get alLado() { return typeof matchMedia === 'function' && matchMedia('(max-height:520px) and (min-aspect-ratio:4/3)').matches; },
     get modo() { return modo?.tipo || null; },
     abrirValvula, actualizarValvula, entradaValvula,
     abrirCalibracion, dibujarCalibracion,

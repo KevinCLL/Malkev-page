@@ -313,7 +313,7 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
         { pos: V(-1.2, 1.6, -10.485), normal: aEstribor, ancho: 8, alto: 4.2, color: PALETA.cian, fuerza: 5.5, grupo: 'fluido' },
         { pos: V(-0.6, 1.6, 10.485), normal: aBabor, ancho: 8.4, alto: 4.2, color: PALETA.lavanda, fuerza: 5 },
       ],
-    }), (dt, t) => luminarias.update(dt, t, { nivel: e.nivel, energia: e.potencia * (1 - e.scram), caudal: e.caudal }), raiz);
+    }), (dt, t) => luminarias.update(dt, t, { nivel: e.nivel, energia: e.potencia * (1 - e.scram), caudal: e.caudal, factor: vis.luzSala }), raiz);
     rotulo('Generadores de campo', { ancho: 1.1, alto: 0.16, tipo: 'plantilla', color: PALETA.lavanda, icono: 'rayo' }, raiz, 4.47, 2.5, 6.55, -Math.PI / 2);
     rotulo('Circuito de refrigerante', { ancho: 1.2, alto: 0.16, tipo: 'plantilla', color: PALETA.cian, icono: 'gota' }, raiz, 4.47, 2.1, -7.5, -Math.PI / 2);
   }

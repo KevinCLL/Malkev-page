@@ -130,7 +130,7 @@ export function crearSimulacion(opts = {}) {
     if (a.tipo === 'contencion') for (const k of a.anillos || []) e.anillos[k].desalineacion = 0;
     const seg = e.t - a.desde;
     if (e.turno?.activo && motivo === 'jugador') { e.turno.resueltas++; e.turno.puntos += 25 + Math.max(0, Math.round(30 - seg)); }
-    mensaje(motivo === 'drones' ? `Los drones de mantenimiento han reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}` : `Reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}`, 'ok');
+    mensaje(motivo === 'parada' ? 'Sin campo magnético, los anillos han vuelto solos a su sitio' : motivo === 'drones' ? `Los drones de mantenimiento han reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}` : `Reparado: ${NOMBRES.averias[a.tipo].toLowerCase()}`, 'ok');
     emitir('reparada', { ...a, segundos: seg, motivo });
   }
 
@@ -146,9 +146,9 @@ export function crearSimulacion(opts = {}) {
   function puedeArrancar() {
     if (!e.enParada) return { ok: false, motivo: 'El reactor ya está en marcha' };
     if (e.scram < 0.95) return { ok: false, motivo: 'Espera a que el núcleo termine de apagarse' };
-    if (e.temperatura > 0.42) return { ok: false, motivo: 'El núcleo aún está demasiado caliente' };
-    if (e.averias.length) return { ok: false, motivo: 'Repara antes las averías pendientes' };
-    if (e.refrigerante < 0.4) return { ok: false, motivo: 'Rellena el circuito de refrigerante' };
+    if (e.averias.length) return { ok: false, motivo: `Repara antes la avería pendiente: ${NOMBRES.averias[e.averias[0].tipo].toLowerCase()}` };
+    if (e.temperatura > 0.42) return { ok: false, motivo: e.objetivo.refrigerante < 0.4 ? 'El núcleo aún está demasiado caliente: abre la válvula de refrigerante' : 'El núcleo aún está demasiado caliente: espera a que se enfríe' };
+    if (e.refrigerante < 0.4) return { ok: false, motivo: 'Falta refrigerante: abre la válvula de la reserva' };
     return { ok: true };
   }
   function arrancar() {
@@ -225,7 +225,9 @@ export function crearSimulacion(opts = {}) {
     e.contencion = acercar(e.contencion, e.enParada ? Math.max(0.0, cObj) : cObj, dt, 1.2);
 
     // parada y arranque
-    if (e.enParada) e.scram = Math.min(1, e.scram + dt / 3);
+    if (e.enParada && !e.arranque) e.scram = Math.min(1, e.scram + dt / 3);
+    // sin plasma no hay campo que calibrar: al apagarse, los anillos sueltos vuelven a su posición de reposo
+    if (avCont && e.enParada && e.scram >= 0.95) resolverAveria(avCont, 'parada');
     if (e.arranque > 0) {
       e.arranque = Math.min(1, e.arranque + dt / 7);
       e.scram = 1 - e.arranque;
@@ -258,7 +260,7 @@ export function crearSimulacion(opts = {}) {
       const q = Math.min(0.06 * v.reserva * dt, e.reserva / 0.8, 1 - e.refrigerante);
       e.refrigerante += q; e.reserva = Math.max(0, e.reserva - q * 0.8);
     }
-    e.reserva = Math.min(1, e.reserva + 0.002 * dt);
+    e.reserva = Math.min(1, e.reserva + (e.enParada ? 0.012 : 0.002) * dt);      // parado, el reciclador rellena deprisa
     e.caudal = v.refrigerante * b.eficiencia * (0.3 + 0.7 * e.refrigerante);
 
     // temperatura del núcleo

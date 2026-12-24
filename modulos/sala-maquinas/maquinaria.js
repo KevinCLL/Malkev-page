@@ -62,9 +62,12 @@ function caja(w, h, d, b = .006) {
   return orientar({ p, n, i });
 }
 
+// Densidad de segmentos de los tornos; la fija taller() según la calidad. A dos metros, un cilindro de 25 cm con 32 lados ya no enseña ninguno.
+let densidad = 1;
 // Pieza torneada alrededor de Y. perfil: [[r, y]…] de abajo arriba por fuera (antihorario si es cerrado).
 // Las esquinas marcadas llevan bisel b; las suaves (ángulo < suave) comparten normal. facetas: tuercas y pomos poligonales.
 function torno(perfil, seg = 32, { b = .004, suave = 35, facetas = false, giro = 0, arco = TAU } = {}) {
+  if (!facetas && seg > 14) seg = Math.max(14, Math.round(seg * densidad));
   const S = [];
   for (let k = 1; k < perfil.length; k++) {
     const [r0, y0] = perfil[k - 1], [r1, y1] = perfil[k], dr = r1 - r0, dy = y1 - y0, L = Math.hypot(dr, dy);
@@ -489,13 +492,16 @@ function geometrias({ S, C }, largo) {
 // Taller: uniformes, materiales y montaje de una pieza
 function taller(nombre, { entorno = null, calidad = 'alta', largo = false } = {}) {
   const com = tomar(calidad), group = new THREE.Group(); group.name = 'maquinaria-' + nombre;
+  densidad = porCalidad(calidad, [.85, .8, .75]);
   const tiempo = { value: 0 }, act = { value: 1 };
   const U = { uTiempo: tiempo, uTiempoF: tiempo, uActividad: act, uActividadF: act, uAlerta: { value: 0 }, uNivel: { value: 0 }, uInestable: { value: 0 }, uEje: { value: V3() }, uDetalle: { value: nivelCalidad(calidad) > 0 ? 1 : 0 },
     uLuz: { value: Array.from({ length: 12 }, () => V3(1, 1, 1)) }, uRuido: { value: com.ruido } };
   const solido = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMap: entorno, envMapIntensity: 1 });
   solido.userData.U = U; solido.onBeforeCompile = compilarSolido; if (largo) solido.defines = { ...solido.defines, CON_LARGO: '' };
+  solido.customProgramCacheKey = () => (largo ? 'maquina-solido-largo' : 'maquina-solido');
   const calco = new THREE.MeshStandardMaterial({ map: com.atlas, roughness: 1, metalness: 0, envMap: entorno, envMapIntensity: 1, transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  calco.userData.U = { uLuz: U.uLuz }; calco.onBeforeCompile = compilarCalco;
+  calco.userData.U = { uLuz: U.uLuz }; calco.onBeforeCompile = compilarCalco; calco.customProgramCacheKey = () => 'maquina-calco';
+  solido.userData.ilumTipo = calco.userData.ilumTipo = 'propio';      // ya llevan su textura en el shader: el módulo de iluminación no debe ponerles otra
   const usadas = [], colgar = (g, padre) => { for (const n in g) padre.add(new THREE.Mesh(g[n], n === 'solido' ? solido : calco)); };
   let vivo = true;
   return {
@@ -1417,6 +1423,7 @@ export function crearRejilla({ ancho = 1.2, largo = 2.4, entorno = null, calidad
   const k = taller('rejilla', { entorno, calidad }), o = new Obra(), W = ancho / 2, L = largo / 2, n = Math.max(1, Math.round(largo / 1.35));
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMap: entorno, envMapIntensity: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.userData.U = { uTR: { value: 0 }, uAR: { value: 1 }, uTam: { value: new THREE.Vector2(ancho, largo) }, uRuido: k.U.uRuido }; mat.onBeforeCompile = compilarRejilla;
+  mat.customProgramCacheKey = () => 'maquina-rejilla'; mat.userData.ilumTipo = 'propio';
   const placa = new THREE.Mesh(new THREE.PlaneGeometry(ancho - .06, largo - .06).rotateX(-PI / 2), mat); placa.position.y = .004; k.group.add(placa);
   // marco casi a ras: no tropieza ni necesita colisión
   for (const s of [-1, 1]) { o.s(caja(.05, .014, largo, .004), PIN.casco, [s * (W - .025), .003, 0]); o.s(caja(ancho, .014, .05, .004), PIN.casco, [0, .003, s * (L - .025)]); }

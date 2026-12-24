@@ -523,7 +523,7 @@ function materialPieza(entorno, acento = PALETA.cian) {
         }`);
   };
   m.customProgramCacheKey = () => 'malkevnia-pieza';
-  m.userData.u = u;
+  m.userData.u = u; m.userData.ilumTipo = 'propio';      // acabado propio por vértice (módulo de iluminación)
   return m;
 }
 

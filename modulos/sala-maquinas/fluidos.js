@@ -269,6 +269,7 @@ function materialMetal({ entorno, textura, rugosidad = 0.5, metalico = 0.86, uni
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uEmi;\nvarying vec3 vEmi;\n' + fragPars).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + frag);
   };
   m.customProgramCacheKey = () => 'fluidos-metal-' + clave;
+  m.userData.ilumTipo = 'propio';                      // acabado propio: que el módulo de iluminación no le ponga otra textura
   return m;
 }
 
@@ -393,7 +394,7 @@ const vacia = nombre => { const group = new THREE.Group(); group.name = nombre; 
 export function crearTuberia(puntos, { radio = 0.08, radioCurva = 0.25, material = 'metal', bridas = true, entorno = null, calidad = 'alta' } = {}) {
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('tuberia');
   const group = new THREE.Group(); group.name = 'tuberia';
-  const tx = tomarTexturas(), malla = new Malla(), L = cam.longitud, seg = porCalidad(calidad, [14, 20, 28]);
+  const tx = tomarTexturas(), malla = new Malla(), L = cam.longitud, seg = porCalidad(calidad, [12, 16, 22]);
   const osc = material === 'oscuro', cBase = osc ? METAL.oscuro : METAL.base, cBanda = lin(osc ? PALETA.magenta : PALETA.violeta, 0.55), cBrida = osc ? METAL.base : METAL.medio;
   const discos = bridas ? sitiosBridas(cam, 1.5, 0.06) : [];
 
@@ -402,7 +403,7 @@ export function crearTuberia(puntos, { radio = 0.08, radioCurva = 0.25, material
   for (const t of cam.tramos) if (t.eje && t.R > radio * 1.3) for (const s of [t.s0, t.s1]) if (s > 0.08 && s < L - 0.08) det.push({ a: s - 0.007, b: s + 0.007, k: 1.045, c: METAL.soldadura });
   if (bridas) for (const s of discos) if (!cam.enCurva(s + 0.13, 0.03) && s + 0.2 < L) det.push({ a: s + 0.11, b: s + 0.145, k: 1.003, c: cBanda });
   det.sort((x, y) => x.a - y.a);
-  const anillos = [], cortes = cam.cortes(porCalidad(calidad, [6, 9, 14])); let i = 0;
+  const anillos = [], cortes = cam.cortes(porCalidad(calidad, [5, 7, 10])); let i = 0;
   for (const s of cortes) {
     while (i < det.length && det[i].a <= s) {
       const d = det[i++], ult = anillos[anillos.length - 1]; if (ult && d.a < ult.s) continue;
@@ -530,7 +531,7 @@ const alturaNivel = n => (n >= 0.5 ? 1 - Math.pow(2 * (1 - n), 2 / 3) : Math.pow
 export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bridas = true, entorno = null, calidad = 'alta' } = {}) {
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('tuberia-flujo');
   const group = new THREE.Group(); group.name = 'tuberia-flujo';
-  const tx = tomarTexturas(), L = cam.longitud, seg = porCalidad(calidad, [14, 20, 28]), porCuarto = porCalidad(calidad, [6, 9, 14]);
+  const tx = tomarTexturas(), L = cam.longitud, seg = porCalidad(calidad, [12, 16, 22]), porCuarto = porCalidad(calidad, [5, 7, 10]);
   const rLiq = radio * 0.87, emi = lin(PALETA.cian, 0.9);
 
   // herrajes: manguitos en los extremos, bridas cada ~1,5 m y rótulas donde no cabe la curva
@@ -601,7 +602,7 @@ vec2 pulsos(float s){
 export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, entorno = null, calidad = 'alta' } = {}) {
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('conducto-energia');
   const group = new THREE.Group(); group.name = 'conducto-energia';
-  const tx = tomarTexturas(), L = cam.longitud, seg = porCalidad(calidad, [18, 24, 36]), porCuarto = porCalidad(calidad, [6, 9, 14]);
+  const tx = tomarTexturas(), L = cam.longitud, seg = porCalidad(calidad, [14, 20, 28]), porCuarto = porCalidad(calidad, [5, 7, 10]);
   const u = { uFase: { value: 0 }, uPot: { value: 0.6 }, uTemp: { value: 0.4 }, uInest: { value: 0 }, uVivo: { value: 1 }, uTP: { value: 0 }, uRuido: { value: tx.ruido }, uDesp: { value: new THREE.Vector2() } };
 
   // sección: tres sectores blindados y tres ranuras (una arriba y dos hacia abajo, a ±60° de la vertical)
@@ -834,7 +835,7 @@ void main(){
 
 export function crearDeposito({ radio = 0.5, altura = 2.3, entorno = null, calidad = 'alta' } = {}) {
   const group = new THREE.Group(); group.name = 'deposito';
-  const tx = tomarTexturas(), seg = porCalidad(calidad, [28, 40, 64]), R = radio, y0 = 0.3, y1 = altura - 0.27, yMax = y1 - 0.09, rLiq = R * 0.955, rCol = 0.034;
+  const tx = tomarTexturas(), seg = porCalidad(calidad, [22, 32, 48]), R = radio, y0 = 0.3, y1 = altura - 0.27, yMax = y1 - 0.09, rLiq = R * 0.955, rCol = 0.034;
   const eje = { p: new THREE.Vector3(), t: ARRIBA.clone(), a: new THREE.Vector3(1, 0, 0), b: new THREE.Vector3(0, 0, -1) };
   const enY = y => ({ ...eje, p: new THREE.Vector3(0, y, 0) });
   const M = METAL, m = new Malla(), aro = lin(PALETA.cian, 1.7), rebote = lin(PALETA.cian, 0.20);

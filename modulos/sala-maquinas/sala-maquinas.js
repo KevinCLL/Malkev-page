@@ -18,6 +18,7 @@ import { crearSonidos } from './audio.js';
 import { crearInterfaz } from './interfaz.js';
 import { crearPantallas } from './pantallas.js';
 import { construir } from './distribucion.js';
+import { crearDetalle } from './detalle.js';
 
 export const VERSION = '1.0.0';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
@@ -96,7 +97,9 @@ export function init(scene, roomTransform = {}, opts = {}) {
   const vis = {
     densidad: 0, temperatura: 0, contencion: 1, inestabilidad: 0, scram: 0, alerta: 0,
     anillos: e.anillos, flujoRefrigerante: 0, nivel: 'estable',
+    luzSala: 1,                   // atenuación de las luminarias propias y sus charcos de luz
   };
+  const factor = f => { const v = typeof f === 'function' ? f() : f; return Number.isFinite(v) ? Math.max(0, v) : 1; };
 
   /* ---------- reactor, luz y resto de la sala ---------- */
   const reactor = registrar(crearReactor({ entorno, calidad, radioPozo: 1.6, profundidadPozo: 4.5 }));
@@ -106,6 +109,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
   raiz.updateMatrixWorld(true);
   const C = construir({ raiz, reactor, e, sim, vis, entorno, calidad, registrar, actualizar, colision, colisionCirculo });
   raiz.updateMatrixWorld(true);
+  const detalle = registrar(crearDetalle(raiz, { calidad }));      // lo que está lejos se dibuja con menos triángulos
   const pantallas = crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES });
   const interfaz = opts.ui === false || !conDom ? null : crearInterfaz({ contenedor: opts.contenedor || document.body, tactil });
   const conUi = () => interfaz && !renderer?.xr?.isPresenting;      // dentro de las gafas no hay HTML
@@ -177,11 +181,13 @@ export function init(scene, roomTransform = {}, opts = {}) {
     opts.movil?.setEnabled?.(true); opts.resume?.();
     emitir('modo', { modo: null, id: m.ctrl?.id || null });
   }
-  // gira la cámara con suavidad hacia un punto; `alza` lo deja por encima del centro para que no lo tape el panel
+  // gira la cámara con suavidad hacia un punto; `alza` lo deja por encima del centro para que no lo tape el panel (o a su
+  // izquierda, si el panel va a un lado)
   function mirarHacia(v, alza = 0) {
     if (!jugador) return;
-    const w = aMundo(v), dx = w.x - jugador.x, dz = w.z - jugador.z;
-    mirar = { yaw: Math.atan2(-dx, -dz), pitch: Math.max(-1.35, Math.min(1.35, Math.atan2(w.y - OJOS, Math.hypot(dx, dz)) - alza)), t: 0 };
+    const w = aMundo(v), dx = w.x - jugador.x, dz = w.z - jugador.z, lado = alza && interfaz?.alLado;
+    const giro = lado ? Math.atan(0.44 * Math.tan((camera?.fov ?? 72) * Math.PI / 360) * (camera?.aspect ?? 2)) : 0;
+    mirar = { yaw: Math.atan2(-dx, -dz) - giro, pitch: Math.max(-1.35, Math.min(1.35, Math.atan2(w.y - OJOS, Math.hypot(dx, dz)) - (lado ? alza * 0.15 : alza))), t: 0 };
   }
 
   /* ---------- acciones de los controles ---------- */
@@ -319,6 +325,8 @@ export function init(scene, roomTransform = {}, opts = {}) {
     vis.inestabilidad = clamp01((1 - e.contencion) * 1.35 + Math.max(0, e.temperatura - 0.72) * 2.2 + (critico ? 0.15 : 0)) * (1 - e.scram);
     vis.alerta = suavizar(vis.alerta, e.enParada ? 0.35 : critico ? 1 : e.nivel === 'atencion' ? 0.5 : 0, dt, 0.4);
     vis.flujoRefrigerante = e.caudal; vis.nivel = e.nivel;
+    // si otro motor de luz se ha hecho cargo del punto de luz (lo cambia de capa), el rebote lo pone él: los charcos solo matizan
+    vis.luzSala = factor(opts.intensidadSala) * (luz && luz.layers.mask !== 1 ? 0.35 : 1);
 
     // volantes: tres vueltas de cerrada a abierta; el control que se mira o se agarra se ilumina
     apuntado = null;
@@ -331,7 +339,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
         if (c.volante) { c.volante.setGiro(-e.valvulas[c.valvula] * Math.PI * 6); c.volante.setResaltado(modo?.ctrl === c ? 1 : apuntado === c ? 0.6 : 0); }
         c.palanca?.setResaltado(apuntado === c ? 0.6 : 0);
       }
-      if (luz) { luz.color.copy(reactor.luz.color); luz.intensity = reactor.luz.intensidad * (opts.intensidadLuz ?? 1); }
+      if (luz) { luz.color.copy(reactor.luz.color); luz.intensity = reactor.luz.intensidad * factor(opts.intensidadLuz); }
       if ((tPantallas += dt) > 0.12) { pantallas.redibujar(tPantallas); tPantallas = 0; }
       donde.presente = presente; donde.camera = camera; donde.modo = modo?.tipo || null;
       pantallas.update(dt, t, vis, donde);
@@ -366,7 +374,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
   /* ---------- API ---------- */
   const porId = id => C.controles.find(c => c.id === (typeof id === 'string' ? id : id?.id));
   return {
-    VERSION, group: base, luz, sim, colliders, interactions,
+    VERSION, group: base, luz, sim, colliders, interactions, detalle,
     get state() { return e; },
     // puntos de interés en el mundo (tripulación, logros, cámaras…)
     puntos: { reactor: punto(C.reactorPos), consola: punto(C.anclas.consola), camaGato: punto(C.camaGato), accesoGato: punto(C.accesoGato) },

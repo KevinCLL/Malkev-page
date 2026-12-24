@@ -68,8 +68,8 @@ export function crearLuminarias({ charcos = [], regletas = [], techo = 3 } = {})
   let nivelLuz = 1, reloj = 1;
   return {
     group,
-    // nivel: 'estable' | 'atencion' | 'critico' | 'parada' | 'arranque'; energia: 0..1 del reactor; pantalla: 0..1
-    update(dt, t, { nivel = 'estable', energia = 1, caudal = 0.5 } = {}) {
+    // nivel: 'estable' | 'atencion' | 'critico' | 'parada' | 'arranque'; energia y caudal: 0..1 del reactor; factor: atenuación de los charcos
+    update(dt, t, { nivel = 'estable', energia = 1, caudal = 0.5, factor = 1 } = {}) {
       const critico = nivel === 'critico', parada = nivel === 'parada';
       actual.lerp(critico ? tono.critico : nivel === 'atencion' ? tono.atencion : parada ? tono.parada : tono.calma, 1 - Math.exp(-dt / 0.5));
       nivelLuz = suavizar(nivelLuz, parada ? 0.32 : critico ? 0.72 + 0.28 * Math.sin(t * 3.4) : 1, dt, 0.25);
@@ -79,7 +79,7 @@ export function crearLuminarias({ charcos = [], regletas = [], techo = 3 } = {})
       tinte.copy(BLANCO).lerp(actual, nivel === 'estable' ? 0 : 0.75);
       for (let i = 0; i < base.length; i++) {
         const b = base[i], k = b.grupo === 'motor' ? 0.12 + 0.88 * energia : b.grupo === 'fluido' ? 0.55 + 0.45 * Math.min(1, caudal * 1.6) : b.grupo === 'pantalla' ? (parada ? 0.7 : 1) : nivelLuz;
-        c.copy(b.col).multiplyScalar(k); if (b.grupo === 'sala' || b.grupo === 'pantalla') c.multiply(tinte);
+        c.copy(b.col).multiplyScalar(k * factor); if (b.grupo === 'sala' || b.grupo === 'pantalla') c.multiply(tinte);
         malla.setColorAt(i, c);
       }
       malla.instanceColor.needsUpdate = true;

@@ -2,6 +2,7 @@
 // Uso: node pruebas/recorrido.mjs <pagina> <prefijo> <tomas.mjs> [--w 1120 --h 630] [--solo a,b]
 //   tomas.mjs exporta por defecto [{ n, x, z, yaw, pitch, js, s (segundos simulados tras js), ms, ver }]
 import { chromium } from '/opt/node-tools/node_modules/playwright/index.mjs';
+import { servir } from './servidor.mjs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 const [pagina, prefijo, fichero, ...r] = process.argv.slice(2);
@@ -15,8 +16,9 @@ const page = await ctx.newPage();
 const logs = [];
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels|KHR_parallel/.test(m.text())) logs.push(`[${m.type()}] ${m.text()}`); });
 page.on('pageerror', e => logs.push(`[pageerror] ${e.message}\n${e.stack || ''}`));
+const S = await servir('.');
 const t0 = Date.now();
-await page.goto(`http://127.0.0.1:8765/${pagina}`);
+await page.goto(`${S.url}/${pagina}`);
 await page.waitForFunction(() => globalThis.demo, null, { timeout: 150000 });
 console.log(`lista en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 await page.evaluate(() => { document.getElementById('conSonido').checked = false; demo.ponerCalidad('alta'); demo.renderer.setPixelRatio(1); demo.composer.setPixelRatio(1); if (!location.hash.includes('portada')) demo.entrar(); });
@@ -34,4 +36,4 @@ for (const t of tomas) {
   console.log(t.n, v === undefined ? '' : JSON.stringify(v), JSON.stringify(info));
 }
 console.log(logs.length ? logs.join('\n') : '(sin errores en consola)');
-await navegador.close();
+await navegador.close(); S.cerrar();

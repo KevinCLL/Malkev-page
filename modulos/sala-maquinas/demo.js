@@ -182,7 +182,7 @@ export async function arrancar(paso) {
     const texto = cercano ? cercano.label : '';
     if (texto !== textoAviso) { textoAviso = texto; const a = $('aviso'); a.hidden = !texto; a.textContent = texto; if (!TACTIL && texto) a.insertAdjacentHTML('afterbegin', '<kbd>E</kbd>'); }
     $('mira').classList.toggle('sobre', !!sala.apuntado);
-    if (TACTIL) $('usar').hidden = !cercano;
+    if (TACTIL) { $('usar').hidden = !cercano; $('palanca').hidden = !libre(); }
     composer.render();
   }
 

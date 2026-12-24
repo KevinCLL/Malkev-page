@@ -108,6 +108,7 @@ class Forja {
   }
   // perfil [[r, y, acabado del tramo que termina aquí], …] girado alrededor de Y (de fuera-abajo a dentro-arriba)
   torno(perfil, { segs = 96, a0 = 0, a1 = TAU } = {}) {
+    segs = vueltas(segs);
     for (let i = 1; i < perfil.length; i++) {
       const [r0, y0] = perfil[i - 1], [r1, y1, m] = perfil[i];
       if (!m) continue;
@@ -188,6 +189,10 @@ class Forja {
     return g;
   }
 }
+
+// segmentos de una vuelta completa según la calidad (la fija crearReactor)
+let densidad = 1;
+function vueltas(n) { return Math.max(24, Math.round(n * densidad / 6) * 6); }
 
 /* ---------- Neón: tiras y pilotos emisivos en una sola malla, con un canal de color por grupo ---------- */
 class Neon {
@@ -767,6 +772,7 @@ function materialMetal(u, entorno) {
         }`);
   };
   m.customProgramCacheKey = () => 'reactor-metal';
+  m.userData.ilumTipo = 'propio';                      // acabado propio (módulo de iluminación)
   return m;
 }
 
@@ -852,7 +858,7 @@ function construirEstatico(R) {
     f.bloque(0.012, 1.90, 0.014, 0.004, enCirculo(a, 0.676, 1.5), M.claro);
   }
   const plano = new THREE.Matrix4().makeRotationX(Math.PI / 2);
-  const toro = (r, t, y, m, sr = 8, st = 128) => { const g = new THREE.TorusGeometry(r, t, sr, st); f.geo(g, new THREE.Matrix4().makeTranslation(0, y, 0).multiply(plano), m); g.dispose(); };
+  const toro = (r, t, y, m, sr = 8, st = 128) => { const g = new THREE.TorusGeometry(r, t, sr, vueltas(st)); f.geo(g, new THREE.Matrix4().makeTranslation(0, y, 0).multiply(plano), m); g.dispose(); };
   for (const y of [1.225, 1.775]) toro(0.622, 0.0065, y, M.claro, 6, 96);
   // brocal con franjas de aviso y pasarela perimetral
   f.torno([[1.735, 0.0], [1.735, 0.016, M.metal], [1.712, 0.036, M.bisel], [1.700, 0.036, M.oscuro]], { segs: 120 });
@@ -898,7 +904,7 @@ function construirEstatico(R) {
 // Un anillo magnético en sus ejes locales: bobinado, abrazaderas, canal luminoso y muesca en +X
 function construirAnillo() {
   const f = new Forja(), neon = new Neon();
-  const bob = new THREE.TorusGeometry(R_ANILLO, 0.052, 12, 144);
+  const bob = new THREE.TorusGeometry(R_ANILLO, 0.052, 12, vueltas(144));
   f.geo(bob, new THREE.Matrix4().makeRotationX(Math.PI / 2), M.cobre, 1); bob.dispose();
   const hex = hexagono();
   for (let i = 1; i < 12; i++) {
@@ -910,7 +916,7 @@ function construirAnillo() {
   // canales de las tiras luminosas: exterior e interior, más dos aros de cierre
   f.torno([[0.958, -0.034], [0.982, -0.034, M.oscuro], [0.990, -0.026, M.bisel], [0.990, -0.013, M.claro], [0.981, -0.013, M.oscuro], [0.981, 0.013, M.negro], [0.990, 0.013, M.oscuro], [0.990, 0.026, M.claro], [0.982, 0.034, M.bisel], [0.958, 0.034, M.oscuro]], { segs: 120 });
   f.torno([[0.884, 0.022], [0.858, 0.022, M.oscuro], [0.852, 0.016, M.bisel], [0.852, -0.016, M.negro], [0.858, -0.022, M.bisel], [0.884, -0.022, M.oscuro]], { segs: 96 });
-  for (const y of [-0.060, 0.060]) { const g = new THREE.TorusGeometry(R_ANILLO, 0.0075, 6, 120); f.geo(g, new THREE.Matrix4().makeTranslation(0, y, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), M.metal); g.dispose(); }
+  for (const y of [-0.060, 0.060]) { const g = new THREE.TorusGeometry(R_ANILLO, 0.0075, 6, vueltas(120)); f.geo(g, new THREE.Matrix4().makeTranslation(0, y, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), M.metal); g.dispose(); }
   // carro de la muesca
   f.bloque(0.150, 0.182, 0.176, 0.026, enCirculo(0, 0.927, 0), M.metal, M.bisel);
   for (const s of [-1, 1]) f.bloque(0.030, 0.200, 0.192, 0.014, enCirculo(0, 0.927, 0).multiply(new THREE.Matrix4().makeTranslation(s * 0.048, 0, 0)), M.oscuro, M.claro);
@@ -943,6 +949,7 @@ const escalon = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * 
    ===================================================================================== */
 export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6, profundidadPozo = 4.5 } = {}) {
   const group = new THREE.Group(); group.name = 'reactor';
+  densidad = porCalidad(calidad, [.5, .65, .75]);
   const u = {     // uniformes compartidos por varios materiales
     uRuido: { value: crearRuido3D(porCalidad(calidad, [48, 64, 64])) },
     uT: { value: 0 }, uGiro: { value: 0 }, uSube: { value: 0 }, uTurb: { value: 0 }, uRadio: { value: 0.4 },

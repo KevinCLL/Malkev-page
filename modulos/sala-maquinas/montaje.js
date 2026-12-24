@@ -1,4 +1,4 @@
-// montaje.js · monta la sala de máquinas interactiva dentro de La Malkevnia (contrato de módulos v1.1).
+// montaje.js · monta la sala de máquinas interactiva dentro de La Malkevnia (contrato de módulos v1.3).
 // La capa unificada lo carga como extensión:  export default async function montar(M)
 // También sirve en la nave sin capa: import('./modulos/sala-maquinas/montaje.js').then(m => m.default(window.Malkevnia))
 import { init } from './sala-maquinas.js';
@@ -8,6 +8,7 @@ export default async function montar(M) {
   const { THREE, renderer, scene, camera } = M;
   const sitio = M.rooms.maquinas;
   const PUERTA_Z = sitio.cz, PUERTA_X = sitio.x1;
+  const luces = M.luces || [], nucleo = luces.find(l => l.sala === 'maquinas' && l.tipo === 'nucleo'), techo = luces.find(l => l.sala === 'maquinas' && l.tipo === 'techo');
   let ctx = null;
 
   // con el ratón capturado no hace falta soltarlo para girar una válvula: basta con que la nave deje de mover al capitán
@@ -24,15 +25,18 @@ export default async function montar(M) {
     suspend: suspender, resume: reanudar,
     movil: { setEnabled: v => M.movil?.setEnabled?.(v) },
     audio: { context: () => M.audio?.context?.() || audioNave()?.context || null, bus: capa => M.audio?.bus?.(capa) || audioNave() },
-    // solo se dibuja si se puede ver: dentro, o desde el eje del pasillo hacia la puerta de la sala
-    visibleDesde: (x, z) => x < PUERTA_X + 26 && Math.abs(z - PUERTA_Z) < 3.4,
+    // solo se dibuja si se puede ver: lo dice la capa (puertas abiertas) o, sin ella, el eje del pasillo hacia la puerta
+    visibleDesde: (x, z) => (API.visibilidad?.fiable ? API.visibilidad.ve('maquinas') : x < PUERTA_X + 26 && Math.abs(z - PUERTA_Z) < 3.4),
+    // M.atenuar deja aquí su multiplicador; quien recalcula la intensidad cada frame tiene que respetarlo
+    intensidadLuz: () => nucleo?.factor ?? 1, intensidadSala: () => techo?.factor ?? 1,
   });
 
   const montado = await M.registerModule('maquinas', {
     mount(c) {
       ctx = c;
-      // compila los shaders antes de enseñar la sala, con el mismo destino que usa la nave (bloom o pantalla)
-      try {
+      // la capa compila los shaders de toda la nave durante la carga (M.preparada); sin ella, se hace aquí antes de enseñar
+      // la sala y con el mismo destino que usa la nave (bloom o pantalla)
+      if (!API.visibilidad) try {
         const antes = renderer.getRenderTarget();
         renderer.setRenderTarget(M.composer?.readBuffer || null);
         renderer.compileAsync?.(grupo, camera, scene)?.catch?.(() => {});
@@ -47,7 +51,6 @@ export default async function montar(M) {
   }, { replace: true });
 
   // la luz del reactor ocupa el sitio de la provisional en la lista que usa la capa de iluminación
-  const nucleo = M.luces?.find?.(l => l.sala === 'maquinas' && l.tipo === 'nucleo');
   if (nucleo && sala.luz) nucleo.luz = sala.luz;
 
   // en pausa se congela la simulación; en el universo, el vuelo o una superficie la sala se calla
