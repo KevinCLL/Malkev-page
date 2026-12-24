@@ -1,0 +1,23 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco de la vitrina</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Orbitron:wght@600;700&display=swap">
+<style>html,body{margin:0;height:100%;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createLogros } from '../logros.js'; import { contenido, MUNDOS, SALAS } from '../logros-malkevnia.js'; import { crearVitrina } from '../vitrina.js'; import { crearMaqueta } from '../maqueta.js';
+const q = new URLSearchParams(location.search);
+await document.fonts.load('600 20px "Exo 2"'); await document.fonts.load('700 20px "Orbitron"'); await document.fonts.load('600 20px "JetBrains Mono"');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x120c22); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
+const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .02, 50), luz = new THREE.PointLight(0xe8dcff, 6); luz.position.set(.6, 1.2, 2); s.add(luz, new THREE.HemisphereLight(0x8f7bff, 0x100820, .5));
+const l = window.l = createLogros({ ...contenido(), storage: null, reloj: false, dedupeMs: 0, avisos: false, sonido: false });
+l.track('start'); for (const id of SALAS.slice(0, 7)) l.track('room', { id }); l.track('teleport', { via: 'mapa', id: 'puente' }); for (let i = 0; i < 6; i++) l.track('post', { id: 'p' + i, year: 2010 + i });
+for (const m of MUNDOS.slice(0, 5)) l.track('planet', { id: m.universo, name: m.nombre }); l.track('land', { id: 'thalassa', name: 'Thalassa' }); l.track('scan', { seed: 'a' }); l.track('cat', { accion: 'encontrar' }); l.track('command', { name: 'gato' }); l.track('jump', {}); l.track('screening', { id: 'a' }); l.track('item', { kind: 'juego', id: 'x' });
+if (q.has('casco') || q.has('todas')) for (const x of [...l.list(), ...l.missions()]) for (const u of x.recompensas) if (q.has('todas') || u.id === 'casco:' + q.get('casco')) l.unlock(x.id);
+if (q.has('casco')) l.hangar.equip('casco:' + q.get('casco'));
+if (q.has('nave')) {
+  const us = l.hangar.list('casco'), g = new THREE.Group(); s.add(g); us.forEach((u, i) => { const m = crearMaqueta(THREE, { escala: .1, paleta: u.paleta }); m.group.position.set(((i % 3) - 1) * 1.45, .95 - Math.floor(i / 3) * .62, 0); m.group.rotation.set(.12, -Math.PI / 2 + .35, 0); g.add(m.group); });
+  cam.position.set(0, .05, 3.3);
+} else { const v = window.v = crearVitrina(THREE, l); s.add(v.group); cam.position.set(+(q.get('x') || 0), +(q.get('y') || .05), +(q.get('z') || 1.75)); cam.lookAt(0, +(q.get('my') || -.12), 0); await new Promise((f) => setTimeout(f, 500)); v.update(3); v.update(3.5); }
+r.render(s, cam); console.warn('dibujos ' + r.info.render.calls + ' triángulos ' + r.info.render.triangles); document.documentElement.dataset.listo = '1';
+</script></body></html>

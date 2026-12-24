@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banco del tablero</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Orbitron:wght@600;700&display=swap">
+<style>:root{--void:#07050f;--hull:#151026;--panel:rgba(18,12,36,.72);--panel-denso:rgba(18,12,36,.9);--line:rgba(170,140,255,.28);--line-suave:rgba(170,140,255,.16);--text:#e9e2ff;--muted:#a99cd6;--accent:#b59bff;--accent-suave:rgba(181,155,255,.14);--accent-claro:#c7b4ff;--glow:#7fd6ff;--f-display:'Orbitron',sans-serif;--f-body:'Exo 2',sans-serif;--f-mono:'JetBrains Mono',monospace}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 70% 20%,#2a1750,#07050f 60%);color:var(--text);font-family:var(--f-body)}</style></head><body>
+<script type="module">
+import { createLogros } from '../logros.js'; import { contenido, MUNDOS, SALAS } from '../logros-malkevnia.js';
+const q = new URLSearchParams(location.search);
+const l = window.l = createLogros({ ...contenido(), storage: null, reloj: false, dedupeMs: 0, sonido: false, aplicarHud: true, avisos: q.has('avisos') ? {} : false });
+window.t = l.board(document.body, { rumbo: { ir: (e) => console.log('rumbo', e.k) } });
+l.tracker(document.body, { compacto: true });
+window.media = () => { l.track('start'); for (const id of SALAS.slice(0, 7)) l.track('room', { id }); l.track('teleport', { via: 'mapa', id: 'puente' }); for (let i = 0; i < 4; i++) l.track('post', { id: 'p' + i, year: 2010 + i }); l.track('mode', { mode: 'universo' });
+  for (const m of MUNDOS.slice(0, 5)) { l.track('planet', { id: m.universo, name: m.nombre, type: 'oceanico', system: 'malkevnia' }); } l.track('land', { id: 'thalassa', name: 'Thalassa' }); l.track('landmark', { planet: 'thalassa', id: 'h', name: 'La playa de los mandos' });
+  l.track('scan', { seed: 'MKV-7731', name: 'Tarsis-7', type: 'jupiter_caliente', designation: 'MKV 7731 b' }); l.track('sistema', { seed: 'malkevnia', name: 'Orivel', type: 'Enana naranja de clase K', tono: 28 });
+  l.track('cat', { room: 'maquinas', accion: 'encontrar' }); l.track('command', { name: 'gato' }); l.track('room', { id: 'maquinas' }); for (let i = 0; i < 12; i++) l.track('jump', {}); l.track('item', { kind: 'juego', id: 'a' }); l.hangar.equip('casco:bigotes'); l.diario.note('thalassa', 'La marea sube cuando nadie mira.'); };
+if (q.has('media')) media();
+if (q.get('tema')) { for (const u of l.hangar.list('hud')) if (u.id === 'hud:' + q.get('tema')) for (const [k, v] of Object.entries(u.css || {})) document.documentElement.style.setProperty(k, v); }
+if (q.get('tab')) t.open(q.get('tab'));
+document.documentElement.dataset.listo = '1';
+</script></body></html>
