@@ -29,6 +29,15 @@ export function crearHud() {
   const toasts = document.createElement('div'); toasts.id = 'mk-toasts'; toasts.setAttribute('aria-live', 'polite'); document.body.appendChild(toasts);
   const pildoras = document.createElement('div'); pildoras.id = 'mk-pildoras'; document.body.appendChild(pildoras);
 
+  // los avisos del visor abierto (la ayuda del atlas) salen en el mismo sitio: los de la nave se ponen encima
+  function colocar() {
+    toasts.style.bottom = '';
+    const yo = toasts.getBoundingClientRect(); if (!yo.height) return;
+    for (const a of document.querySelectorAll('.mx-aviso:not([hidden])')) {
+      const r = a.getBoundingClientRect();
+      if (r.height && r.top < yo.bottom + 8 && r.bottom > yo.top - 8) toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
+    }
+  }
   function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
     const el = document.createElement('div'); el.className = 'mk-toast';
     if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
@@ -36,6 +45,7 @@ export function crearHud() {
     const s = document.createElement('span'); s.textContent = texto; el.appendChild(s);
     toasts.appendChild(el);
     while (toasts.children.length > 3) toasts.firstChild.remove();
+    colocar(); setTimeout(colocar, 350);
     requestAnimationFrame(() => el.classList.add('on'));
     setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
     return el;

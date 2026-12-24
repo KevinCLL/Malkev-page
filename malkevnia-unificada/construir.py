@@ -48,6 +48,15 @@ PARCHES = [
     ('index.html', "{ pr.hidden = false; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; $('act').hidden = !TOUCH; }",
      "{ pr.hidden = false; if (pr._l !== nearest.label) { pr._l = nearest.label; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; } $('act').hidden = !TOUCH; }",
      'el aviso de la mirilla se volvía a escribir en cada fotograma, y con él se recolocaba la página'),
+    ('modulos/kallax-3d/kallax-3d.js', "M(new THREE.MeshStandardMaterial({ map: tex, roughness: .82 }));",
+     "M(new THREE.MeshStandardMaterial({ color: '#8c8c8c', map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .7, roughness: .82 }));",
+     'la portada de un juego en la mano se quedaba casi negra; con la receta de los libros se lee (hallazgo del hilo de pruebas)'),
+    ('modulos/kallax-3d/kallax-3d.js', """const FONT = '"Segoe UI", system-ui""", """const FONT = '"Exo 2", "Segoe UI", system-ui""",
+     'lomos y portadas de la Kallax con la letra de la nave'),
+    ('integracion.js', "const { init } = await pre.kal;", """const { init } = await pre.kal; await fontsReady(['600 22px "Exo 2"', '700 40px "Exo 2"']);""",
+     'y los lomos se pintan cuando esa letra ya ha llegado'),
+    ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
+     'dentro de la web el catálogo cambia y ese total era fijo'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
@@ -108,6 +117,17 @@ def importaciones_rotas(entrada: Path, vistas=None) -> list:
         elif not destino.exists():
             rotas.append(destino)
     return rotas
+
+
+def poner_parches(dist: Path, reg: dict):
+    """Pone los PARCHES que encajen. Se llama dos veces (con los módulos recién copiados y tras el canon, que cambia
+    textos), así que un parche ya puesto no se repite."""
+    for fich, mal, bien, motivo in PARCHES:
+        f = dist / fich
+        if f.exists() and mal in (t := f.read_text(encoding='utf-8')) and bien not in t:
+            f.write_text(t.replace(mal, bien), encoding='utf-8')
+            reg.setdefault('parches', []).append(fich)
+            print(f'  parche en {fich}: {motivo}')
 
 
 def parchear_index(html: str) -> str:
@@ -248,12 +268,7 @@ def main():
             shutil.rmtree(dist / 'modulos' / m.name, ignore_errors=True)
             reg['piezas'].pop(m.name, None)
 
-    for fich, mal, bien, motivo in PARCHES:
-        f = dist / fich
-        if f.exists() and mal in (t := f.read_text(encoding='utf-8')):
-            f.write_text(t.replace(mal, bien), encoding='utf-8')
-            reg.setdefault('parches', []).append(fich)
-            print(f'  parche en {fich}: {motivo}')
+    poner_parches(dist, reg)
 
     # 3. capa unificada y datos
     for carpeta in ('unificada', 'datos'):
@@ -321,6 +336,7 @@ def main():
         r = subprocess.run([sys.executable, str(canon), str(dist)], capture_output=True, text=True)
         print((r.stdout or '').rstrip() + (f'\n  AVISO, el canon no se ha podido poner: {r.stderr.strip()[-400:]}' if r.returncode else ''))
         reg['canon'] = ((r.stdout or '').splitlines() or ['sin aplicar'])[0]
+        poner_parches(dist, reg)
 
     # el ordenador de a bordo lee la bitácora de posts.json, que en la web sale de la base de datos; su lista fija queda de reserva
     datos = dist / 'modulos' / 'ordenador-abordo' / 'datos-malkevnia.js'

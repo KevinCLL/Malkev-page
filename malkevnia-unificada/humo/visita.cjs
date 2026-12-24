@@ -45,7 +45,10 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     const nativo = window.requestAnimationFrame.bind(window), cancela = window.cancelAnimationFrame.bind(window);
     window.requestAnimationFrame = f => { if (libre) return nativo(f); cola.set(++id, f); return -id; };
     window.cancelAnimationFrame = i => { if (i < 0) cola.delete(-i); else cancela(i); };
-    window.__pasos = async n => { for (let k = 0; k < n; k++) { const l = [...cola.values()]; cola.clear(); for (const f of l) try { f(performance.now()); } catch (e) { console.error('fotograma: ' + (e?.stack || e)); } await new Promise(r => setTimeout(r, 0)); } return cola.size; };
+    // Avanzados a mano, los fotogramas no esperan a la tarjeta gráfica: por software se quedan en cola con todo lo que suben y el
+    // navegador llega a 7 GB. Leer un píxel después de cada uno obliga a que termine antes de pedir el siguiente.
+    const px = new Uint8Array(4), alDia = () => { const g = window.Malkevnia?.renderer?.getContext?.(); if (!g?.readPixels || !g.READ_FRAMEBUFFER || g.isContextLost()) return; const f = g.getParameter(g.READ_FRAMEBUFFER_BINDING); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); g.bindFramebuffer(g.READ_FRAMEBUFFER, f); };
+    window.__pasos = async n => { for (let k = 0; k < n; k++) { const l = [...cola.values()]; cola.clear(); for (const f of l) try { f(performance.now()); } catch (e) { console.error('fotograma: ' + (e?.stack || e)); } if (!window.__sinEsperar) alDia(); await new Promise(r => setTimeout(r, 0)); } return cola.size; };
     window.__libre = v => { libre = v; if (v) { const l = [...cola.values()]; cola.clear(); for (const f of l) nativo(f); } };
     window.__ev = [];
     const od = window.dispatchEvent.bind(window);
