@@ -167,6 +167,8 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
   `colorSeguro(material)`, en `piezas.js`, lo evita (`centroid varying` y `clamp`). Úsalo en cualquier material con
   `vertexColors` que brille.
 - **Trampa: `getImageData`** sobre un lienzo que dibuja la gráfica la obliga a terminar todo lo pendiente. Aquí no se usa.
+- **Lienzos que se repintan sin parar** (la pantalla del juego y los intermedios de `carrera.js` y `pulsar.js`): piden su contexto con
+  `{ willReadFrequently: false }`. La nave pinta los lienzos 2D con el procesador mientras carga, y así estos se quedan en la gráfica.
 
 ## Pruebas
 
