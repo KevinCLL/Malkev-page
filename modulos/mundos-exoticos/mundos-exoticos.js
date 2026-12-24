@@ -760,7 +760,7 @@ void main(){
 
 const MOON_FRAG = /* glsl */`
 uniform int uKind;uniform float uHue;uniform vec3 uSeedOffset;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
-uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;uniform float uRadioL;
+uniform mat4 modelMatrix;uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;uniform float uRadioL;
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${NOISE_GLSL}
 ${UTIL_GLSL}
@@ -768,13 +768,13 @@ ${UTIL_GLSL}
 float crater(vec3 p,float densidad){
   vec3 v=voronoi(p);if(v.z>densidad)return 0.0;
   float r=0.16+0.3*fract(v.z*17.3);float d=v.x/r;
-  return (smoothstep(1.0,0.35,d)*-1.0+exp(-(d-1.05)*(d-1.05)*26.0)*0.55)*r;
+  return (smoothstep(1.0,0.35,d)*-1.0+exp(-(d-1.05)*(d-1.05)*26.0)*0.55)*r*smoothstep(0.0,0.14,v.y-v.x);
 }
 void main(){
   vec3 n=normalize(vObj);vec3 p=n*2.2*uFrec+uSeedOffset;
   float cerca=mxDetalle(n,9.0);
   float h=fbm(p,4)*0.5+0.5;
-  float rel=h*0.5;float cr=0.0;
+  float rel=h*0.5;float cr=0.0;vec3 faceta=vec3(0.0);
   vec3 c=vec3(0.5);vec3 emis=vec3(0.0);float spec=0.0;float k=0.16;
   if(uKind==0||uKind==4){cr=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*mxDetalle(n,5.0)+crater(p*4.6+9.1,0.5)*0.28*cerca;rel+=cr;}
   if(uKind==0){
@@ -792,7 +792,7 @@ void main(){
     emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));rel+=crater(p*1.6,0.4)*0.8;
   }else if(uKind==3){
     vec3 v=voronoi(p*1.5);float ar=smoothstep(0.0,0.06,v.y-v.x);
-    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);rel=v.z*0.5+(v.x)*0.9;k=0.5;spec=1.3;
+    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);rel=0.0;faceta=(hash33(vec3(v.z*91.7,v.z*37.1,v.z*13.3))-0.5)*0.95;spec=1.5;
     emis=hsv2rgb(vec3(uHue,0.55,1.0))*(1.0-ar)*0.55;
   }else if(uKind==4){
     c=hsv2rgb(vec3(0.72+uHue*0.15,0.42,0.16+0.3*h));float v=smoothstep(0.92,1.0,1.0-abs(snoise(p*1.4+snoise(p*0.6))));
@@ -800,14 +800,14 @@ void main(){
   }else if(uKind==5){
     // luna artificial: placas hexagonales, muelles y luces de trabajo
     vec3 v=voronoi(n*7.0+uSeedOffset);float jun=smoothstep(0.03,0.08,v.y-v.x);vec3 q=voronoi(n*19.0+uSeedOffset);
-    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.6+0.4*jun)*(0.85+0.15*q.z);rel=v.z*0.1+jun*0.1;k=0.2;spec=1.1;
+    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.6+0.4*jun)*(0.85+0.15*q.z);rel=jun*(0.10+0.12*v.z)*mxDetalle(n,22.0);k=0.2;faceta=(hash33(vec3(v.z*51.7,v.z*77.1,v.z*23.3))-0.5)*0.16;spec=1.1;
     emis=mix(vec3(1.0,0.72,0.38),vec3(0.45,0.85,1.0),step(0.5,fract(uHue*5.0)))*(smoothstep(0.16,0.05,q.x)*step(0.72,q.z)*1.4+(1.0-jun)*step(0.7,v.z)*0.7);
   }else{
     float m=h+0.12*snoise(p*3.0)*cerca;float t=smoothstep(0.55,0.57,m);
     c=mix(mix(vec3(0.02,0.08,0.22),vec3(0.06,0.3,0.42),smoothstep(0.3,0.56,m)),mix(vec3(0.24,0.3,0.16),vec3(0.55,0.5,0.4),smoothstep(0.57,0.8,m)),t);
     spec=1.2*(1.0-t);rel=t*(m-0.55)*1.5;float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);rel+=nub*0.05;spec*=1.0-nub;
   }
-  vec3 N0=normalize(vWorldN);vec3 Nv=mxRelieve(normalize(vNormalV),vViewPos/max(uPlaneta.w*uRadioL,1e-6),rel*k,mix(0.25,1.0,cerca));vec3 N=normalize((vec4(Nv,0.0)*viewMatrix).xyz);
+  vec3 N0=normalize(vWorldN);vec3 Nv=mxRelieve(normalize(vNormalV),vViewPos/max(uPlaneta.w*uRadioL,1e-6),rel*k,mix(0.25,1.0,cerca));vec3 N=normalize((vec4(Nv,0.0)*viewMatrix).xyz+mat3(modelMatrix)*faceta/max(length(modelMatrix[0].xyz),1e-6));
   vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
   float d0=dot(N0,L);float d=max(dot(N,L),0.0)*smoothstep(-0.05,0.12,d0);
   // eclipse: el planeta tapa la estrella (penumbra cobriza)
