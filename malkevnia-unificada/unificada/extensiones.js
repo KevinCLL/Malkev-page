@@ -4,7 +4,7 @@
 // Para añadir un módulo de otro hilo: su carpeta va a modulos/<nombre>/ (construir.py la copia) y su
 // entrada queda aquí. construir.py sigue sus import: si falta algún fichero (módulo a medio subir), deja la
 // entrada comentada en la build. `requiere` lista lo que se carga con rutas calculadas, que no puede rastrear.
-// `espera`: milisegundos antes de darla por perdida (15000 si no se dice nada).
+// `espera`: milisegundos antes de darla por perdida (60000 si no se dice nada: en un equipo lento, la primera carga para el hilo más de 15 s).
 const extensiones = [
   { id: 'intro', nombre: 'Cinemática de arranque', entrada: '../modulos/intro/montaje.js', requiere: ['../universo-3d/ship.js'] },
   // exploración

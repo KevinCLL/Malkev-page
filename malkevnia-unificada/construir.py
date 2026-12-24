@@ -15,7 +15,7 @@ Con --publicar copia además la build a /mnt/project-files/modulos/nave-unificad
 y la fuente a /mnt/project-files/malkevnia-unificada/.
 No modifica nada en las carpetas de origen.
 """
-import argparse, hashlib, json, os, re, shutil, sys, time
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -32,7 +32,17 @@ PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2'
 NO_COPIAR = {'nave-unificada', 'multijugador'}
 # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
 # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
-PARCHES = []
+PARCHES = [
+    ('integracion.js', "ctx.onFrame((t, dt) => { cine.update(dt);",
+     "ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt);",
+     'la pantalla del cine se redibujaba y se subía entera (2,7 MB) 30 veces por segundo desde cualquier sala'),
+    ('integracion.js', "onRender: () => { tex.needsUpdate = true; },",
+     "onRender: () => { if (window.Malkevnia.visibilidad?.ve('ordenador') === false) tex.userData.sucia = true; else tex.needsUpdate = true; },",
+     'la consola del ordenador se subía (2,5 MB) con cada parpadeo del cursor aunque nadie la viera'),
+    ('integracion.js', "tex.image = term.canvas;",
+     "N.anim.push(() => { if (tex.userData.sucia && window.Malkevnia.visibilidad?.ve('ordenador')) { tex.userData.sucia = false; tex.needsUpdate = true; } }); tex.image = term.canvas;",
+     'y al volver a verla se pone al día'),
+]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
 
@@ -115,10 +125,92 @@ def parchear_index(html: str) -> str:
     return html
 
 
+ESTATICO = re.compile(r"""(?:^|[;}\s])(?:import|export)\s*(?:[\w$*{][^'"()`;]*?\bfrom\s*)?(['"])([^'"\n]+)\1""", re.M)
+# lo que importa por dentro cada pieza de Three que se usa (están en la CDN y desde aquí no se pueden seguir)
+DENTRO_DE_THREE = {
+    'postprocessing/EffectComposer.js': ['shaders/CopyShader.js', 'postprocessing/ShaderPass.js', 'postprocessing/MaskPass.js', 'postprocessing/Pass.js'],
+    'postprocessing/UnrealBloomPass.js': ['shaders/LuminosityHighPassShader.js'],
+    'postprocessing/OutputPass.js': ['shaders/OutputShader.js'],
+}
+
+
+def poner_precargas(dist: Path, extensiones: list) -> int:
+    """Pide de golpe los módulos del arranque. Sin esto el navegador los descubre por capas (la nave, luego sus módulos, luego
+    la capa, luego las extensiones, luego lo que importan ellas) y cada capa espera una ida y vuelta a la red."""
+    idx = dist / 'index.html'
+    html = idx.read_text(encoding='utf-8')
+    m = re.search(r'<script type="importmap">\s*(\{.*?\})\s*</script>', html, re.S)
+    mapa = json.loads(m.group(1))['imports']
+    vistos, orden = set(), []
+
+    def pedir(ruta, baja):
+        if ruta not in vistos:
+            vistos.add(ruta)
+            orden.append((ruta, baja))
+            return True
+        return False
+
+    def seguir(raices, baja):
+        cola = [r for r in raices if (dist / r).is_file()]
+        for r in cola:
+            pedir(r, baja)
+        while cola:
+            f = cola.pop(0)
+            t = re.sub(r'^\s*//.*$', '', re.sub(r'/\*.*?\*/', '', (dist / f).read_text(encoding='utf-8', errors='replace'), flags=re.S), flags=re.M)
+            for _, e in ESTATICO.findall(t):
+                if e.startswith('.'):
+                    d = os.path.normpath(os.path.join(os.path.dirname(f), e.split('?')[0]))
+                    if (dist / d).is_file() and pedir(d, baja):
+                        cola.append(d)
+                elif e == 'three':
+                    pedir(mapa['three'], baja)
+                elif e.startswith('three/addons/'):
+                    corto = e[len('three/addons/'):]
+                    for c in [corto, *DENTRO_DE_THREE.get(corto, [])]:
+                        pedir(mapa['three/addons/'] + c, baja)
+
+    pedir(mapa['three'], False)
+    for c in ('postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'):
+        for d in [c, *DENTRO_DE_THREE.get(c, [])]:
+            pedir(mapa['three/addons/'] + d, False)
+    nave = (dist / 'integracion.js').read_text(encoding='utf-8')
+    suyos = [x for x in re.findall(r"load\('([^']+\.js)'\)", nave.split('const STEPS')[0]) if 'controles-moviles' not in x]
+    seguir(['unificada/previo.js', 'modulos/rendimiento/rendimiento.js', 'integracion.js', *suyos, 'unificada/capa.js'], False)
+    ext = (dist / 'unificada' / 'extensiones.js').read_text(encoding='utf-8')
+    entradas = [os.path.normpath(os.path.join('unificada', e)) for ln in ext.splitlines() if not ln.strip().startswith('//') for e in re.findall(r"entrada:\s*'([^']+)'", ln)]
+    seguir(entradas, True)
+    lineas = ''.join(f'<link rel="modulepreload" href="{r}"{" fetchpriority=" + chr(34) + "low" + chr(34) if baja else ""}>\n' for r, baja in orden)
+    html = html[:m.end()] + '\n<!-- módulos del arranque, pedidos de golpe (construir.py) -->\n' + lineas.rstrip('\n') + html[m.end():]
+    idx.write_text(html, encoding='utf-8')
+    return len(orden)
+
+
+DATOS_AL_DIA = """// Generado por construir.py: los juegos, de la lista del módulo; las entradas, de la bitácora (posts.json), para que lo último
+// que se publique en la web también salga en la consola. Si no se puede leer, vale la lista que trae el módulo.
+import { games, posts as fijas } from './datos-base.js';
+let posts = fijas;
+try {
+  const r = await fetch(new URL('../bitacora/posts.json', import.meta.url));
+  if (r.ok) {
+    const j = await r.json(), extracto = new Map(fijas.map(p => [p.u, p.r]));
+    const l = (j.posts || j).filter(p => p?.title && p?.date).map(p => ({ f: String(p.date).slice(0, 10), t: p.title, u: p.url, r: extracto.get(p.url) || p.description || '', g: p.tags || [] }));
+    if (l.length) posts = l;
+  }
+} catch (e) { console.warn('ordenador: se queda con las entradas de reserva', e); }
+export { games, posts };
+export default { games, posts };
+"""
+
+
+# Hacia dónde se mira al aparecer en una sala, si no convence lo que trae el plano de la nave (radianes; 0 mira a −Z, π a +Z).
+LLEGADAS = {'biblioteca': 2.15}   # a los libros y al rincón de lectura: mirando recto, en un móvil en vertical no se veía ni una estantería
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default=str(AQUI / 'dist'))
     ap.add_argument('--publicar', action='store_true')
+    ap.add_argument('--sin-precargas', action='store_true', help='para comparar: deja que el navegador descubra los módulos por capas')
     ap.add_argument('--artefacto', help='copia la build lista para publicarla como Artifact en esta carpeta')
     a = ap.parse_args()
     dist = Path(a.dist)
@@ -131,6 +223,12 @@ def main():
     for f in ('index.html', 'integracion.js', 'layout.json', 'rooms.json', 'README.md'):
         if (NAVE / f).exists():
             shutil.copy2(NAVE / f, dist / ('nave-README.md' if f == 'README.md' else f))
+    if LLEGADAS and (dist / 'layout.json').exists():
+        plano = json.loads((dist / 'layout.json').read_text(encoding='utf-8'))
+        for r in plano.get('rooms', []):
+            if r['id'] in LLEGADAS:
+                r['spawn']['yaw'] = LLEGADAS[r['id']]
+        (dist / 'layout.json').write_text(json.dumps(plano, ensure_ascii=False, indent=1), encoding='utf-8')
     reg['piezas']['nave-3d'] = {'index.html': huella(NAVE / 'index.html'), 'integracion.js': huella(NAVE / 'integracion.js')}
 
     # 2. universo y módulos
@@ -209,6 +307,23 @@ def main():
     # 4. index.html con la capa
     idx = dist / 'index.html'
     idx.write_text(parchear_index(idx.read_text(encoding='utf-8')), encoding='utf-8')
+
+    # 4 bis. nombres y textos del canon (lore/10-fe-de-erratas.md): solo cambia la copia construida; lo que no encaje se salta y se avisa
+    canon = PF / 'lore' / 'aplicar.py'
+    if canon.exists():
+        r = subprocess.run([sys.executable, str(canon), str(dist)], capture_output=True, text=True)
+        print((r.stdout or '').rstrip() + (f'\n  AVISO, el canon no se ha podido poner: {r.stderr.strip()[-400:]}' if r.returncode else ''))
+        reg['canon'] = ((r.stdout or '').splitlines() or ['sin aplicar'])[0]
+
+    # el ordenador de a bordo lee la bitácora de posts.json, que en la web sale de la base de datos; su lista fija queda de reserva
+    datos = dist / 'modulos' / 'ordenador-abordo' / 'datos-malkevnia.js'
+    if datos.exists() and (dist / 'modulos' / 'bitacora' / 'posts.json').exists():
+        datos.rename(datos.with_name('datos-base.js'))
+        datos.write_text(DATOS_AL_DIA, encoding='utf-8')
+
+    # 4 ter. lo que hace falta para arrancar, pedido de golpe
+    if not a.sin_precargas:
+        reg['precargas'] = poner_precargas(dist, reg['extensiones'])
 
     # 5. versión
     (dist / 'version.json').write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding='utf-8')
