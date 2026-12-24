@@ -58,11 +58,11 @@ function enPuente(padre, sim, { radio = 0.72, inclinacion = 0.34, calidad = 'med
   const inclinado = new THREE.Group(); inclinado.rotation.x = inclinacion; g.add(inclinado);
   const giro = new THREE.Group(); inclinado.add(giro); giro.add(holo.group);
   const rejilla = holo.crearRejilla(1, 0.42); rejilla.scale.setScalar(radio * 1.12); giro.add(rejilla);
-  // Haz del proyector y motas de polvo que flotan en él
+  // Haz del proyector y motas de polvo que flotan en él. El clamp hace falta: con multimuestreo vU.y pasa de 1 en el borde y pow de un negativo es NaN en Windows
   const cono = new THREE.CylinderGeometry(radio * 1.1, radio * 0.42, 0.62, 48, 1, true); cono.translate(0, -0.33, 0);
   const haz = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform float uT; varying vec2 vU; void main(){ float r=.75+.25*sin(vU.x*188.5+uT*.4)*sin(vU.x*69.1-uT*.23), k=pow(1.-vU.y,1.6)*r; gl_FragColor=vec4(vec3(.42,.3,1.)*k*.2,1.); \n#include <colorspace_fragment>\n }' });
+    fragmentShader: 'uniform float uT; varying vec2 vU; void main(){ float r=.75+.25*sin(vU.x*188.5+uT*.4)*sin(vU.x*69.1-uT*.23), k=pow(clamp(1.-vU.y,0.,1.),1.6)*r; gl_FragColor=vec4(vec3(.42,.3,1.)*k*.2,1.); \n#include <colorspace_fragment>\n }' });
   const rng = makeRng('polvo'), n = calidad === 'baja' ? 60 : 160, pos = new Float32Array(3 * n), motas = [];
   for (let k = 0; k < n; k++) motas.push([radio * 1.05 * Math.sqrt(rng()), rng.range(0, TAU), rng.range(-0.5, 0.42), rng.range(0.004, 0.02)]);
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -194,7 +194,9 @@ const HTML = `
 <div class="pn ti" role="group" aria-label="Tiempo"><div class="bt"><button data-a="atras" aria-label="Invertir el tiempo" title="Invertir el tiempo (R)">⇄</button><button data-a="pausa" aria-label="Pausa" title="Pausa (espacio)"></button></div><div class="fe"><b></b><span></span></div><div class="ve"><input type="range" min="0" max="${NIVELES.length - 1}" step="1" aria-label="Velocidad del tiempo"><span></span></div><button class="ah" data-a="ahora" title="Volver a la fecha de hoy">Ahora</button></div>
 <div class="to" role="status"></div>`;
 
-const nf = (x, d = 1, m = 0) => Number(x).toLocaleString('es-ES', { maximumFractionDigits: d, minimumFractionDigits: m });
+const _formatos = new Map(), formato = (clave, crear) => { let f = _formatos.get(clave); if (!f) _formatos.set(clave, (f = crear())); return f; }; // crear uno cuesta mucho más que usarlo
+const nf = (x, d = 1, m = 0) => formato(`${d} ${m}`, () => new Intl.NumberFormat('es-ES', { maximumFractionDigits: d, minimumFractionDigits: m })).format(Number(x));
+const fecha = (d, op) => formato(JSON.stringify(op), () => new Intl.DateTimeFormat('es-ES', { ...op, timeZone: 'UTC' })).format(d);
 const cifra = (x) => (x === 0 ? '0' : Math.abs(x) >= 1e6 ? potencia(x) : nf(x, Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 1 ? 2 : clamp(1 - Math.floor(Math.log10(Math.abs(x))), 2, 5)));
 const potencia = (x) => { const e = Math.floor(Math.log10(Math.abs(x))); return `${nf(x / 10 ** e, 1)}·10${String(e).split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c] ?? '⁻').join('')}`; };
 const distancia = (ua) => (ua < 0.02 ? `${nf(ua * UA_KM, 0)} km` : `${nf(ua, ua < 1 ? 3 : 2)} UA`);
@@ -208,7 +210,7 @@ const ECLIPSE = { solar: 'Eclipse', lunar: 'Eclipse de luna', estelar: 'Eclipse 
 export function textoFecha(t, hora = true, actual = null) {
   const d = fechaDesdeDias(t), mismo = d && actual !== null && fechaDesdeDias(actual)?.getUTCFullYear() === d.getUTCFullYear();
   if (!d || Math.abs(t) > 2.9e6) return `Año ${nf(2000 + t / 365.2425, 0)}`;
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(mismo ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(/\./g, '') + (hora ? `, ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}` : '');
+  return fecha(d, { day: 'numeric', month: 'short', ...(mismo ? {} : { year: 'numeric' }) }).replace(/\./g, '') + (hora ? `, ${fecha(d, { hour: '2-digit', minute: '2-digit' })}` : '');
 }
 
 function enPantalla(contenedor, simInicial, opts) {
@@ -303,7 +305,7 @@ function enPantalla(contenedor, simInicial, opts) {
 
   function pintarFicha() {
     const c = seleccion ? sim.cuerpo(seleccion) : null;
-    if (!c || c.destruido) { ficha.hidden = true; ficha._id = null; return; }
+    if (!c || c.destruido) { ficha.hidden = true; ficha._id = null; dejar('ficha'); return; }
     const aqui = sim.nave.dominante === c.id && sim.nave.estadoViaje === 'aparcada', est = sim.estabilidad().cuerpos[c.id], mismo = ficha._id === c.id && !ficha.hidden, y = ficha.scrollTop;
     ficha._id = c.id; ficha.hidden = false; ficha.innerHTML = `<div class="ey"></div><button class="x" data-a="cerrar" aria-label="Cerrar">✕</button><h2></h2><p class="sub"></p><p class="av" hidden></p><div class="cuerpo"></div><dl></dl><div class="ecl"></div>`;
     ficha.querySelector('.ey').textContent = TIPO[c.tipo]; ficha.querySelector('h2').textContent = c.nombre; ficha.querySelector('.sub').textContent = subtitulo(c);
@@ -314,12 +316,18 @@ function enPantalla(contenedor, simInicial, opts) {
     else {
       const enCurso = sim.nave.plan && sim.nave.estadoViaje !== 'aparcada', va = enCurso && sim.nave.plan.destino === c.id;
       q.innerHTML = `<div class="fila"><button class="pri" data-a="destino" ${aqui || enCurso ? 'disabled' : ''}>${aqui ? 'Estamos aquí' : va ? 'En camino' : 'Fijar destino'}</button><button data-a="centrar">Centrar</button></div>`;
-      if (c.tipo === 'planeta' || c.tipo === 'luna' || c.tipo === 'estrella') setTimeout(() => { if (vivo && ficha._id === c.id && !propuesta) pintarEclipses(c, ficha.querySelector('.ecl')); }, 40);
+      if (c.tipo === 'planeta' || c.tipo === 'luna' || c.tipo === 'estrella') pintarEclipses(c);
     }
     ficha.scrollTop = mismo ? y : 0;
   }
 
-  const buscarEclipses = (o) => { try { return sim.proximosEclipses({ minimo: 0.004, ...o }).filter((e) => e.fin > sim.t); } catch (e) { console.warn('eclipses', e); return []; } };
+  /* Lo largo (eclipses y rutas) va por partes: unos milisegundos de cada fotograma, sin parar la imagen. Pedir otra vez lo mismo deja a medias lo anterior. */
+  const largas = new Map(), aLoLargo = (clave, hacer) => { largas.set(clave, hacer()); }, dejar = (clave) => largas.delete(clave);
+  function adelantar(ms = 5) {
+    const tope = performance.now() + ms;
+    for (const [k, g] of largas) while (performance.now() < tope) { let x; try { x = g.next(); } catch (e) { console.warn('planetario', k, e); x = { done: true }; } if (largas.get(k) !== g) break; if (x.done) { largas.delete(k); break; } }
+  }
+  const buscarEclipses = function* (o) { const ev = yield* sim.proximosEclipsesPorPartes({ minimo: 0.004, ...o }); return ev.filter((e) => e.fin > sim.t); };
   /** Los primeros `n`, dando paso antes a parejas distintas que a repeticiones. */
   const variados = (ev, n, clave = (e) => `${e.ocultador}|${e.receptor}|${e.tipo}`) => { const vistos = new Map(); return ev.map((e) => { const k = clave(e), i = vistos.get(k) || 0; vistos.set(k, i + 1); return [i, e]; }).sort((a, b) => a[0] - b[0] || (b[1].clase === 'total') - (a[1].clase === 'total') || a[1].maximo - b[1].maximo).slice(0, n).map((x) => x[1]).sort((a, b) => a.maximo - b.maximo); };
   function ponerEclipses(q, ev, conSitio) {
@@ -330,20 +338,23 @@ function enPantalla(contenedor, simInicial, opts) {
       b.querySelector('small').textContent = `${conSitio && e.tipo === 'solar' ? `Desde ${n(e.receptor)}, ` : ''}${textoFecha(e.maximo, true, sim.t)} · ${cl}${e.clase !== 'total' && e.fraccionMax < 0.995 ? ` ${nf(e.fraccionMax * 100, 0)} %` : ''}`;
     });
   }
-  function pintarEclipses(c, q) {
-    if (!q) return;
-    const ev = c.tipo === 'estrella' ? buscarEclipses({ tipos: ['estelar'], hasta: sim.t + 40000, max: 24, porPareja: 4 }).filter((e) => e.estrella === c.id || e.ocultador === c.id) : buscarEclipses({ cuerpo: c.id, hasta: sim.t + 14610, max: 24, porPareja: 4 }).filter((e) => e.receptor === c.id || e.tipo !== 'lunar');
-    if (!ev.length) { q.innerHTML = ''; return; }
-    q.innerHTML = '<h3>Próximos eclipses</h3><div></div>'; ponerEclipses(q.lastChild, variados(ev, 4));
+  let vistos = null; // los de la última ficha: al repintarla salen al momento
+  function pintarEclipses(c) {
+    const poner = (ev) => { const q = ficha.querySelector('.ecl'); if (!q || ficha._id !== c.id || propuesta) return; if (!ev.length) { q.innerHTML = ''; return; } q.innerHTML = '<h3>Próximos eclipses</h3><div></div>'; ponerEclipses(q.lastChild, variados(ev, 4)); };
+    if (vistos?.id === c.id && vistos.version === sim.version && sim.t >= vistos.t && sim.t < vistos.hasta) { dejar('ficha'); poner(vistos.ev.filter((e) => e.fin > sim.t)); return; }
+    aLoLargo('ficha', function* () {
+      const t = sim.t, version = sim.version, ev = c.tipo === 'estrella' ? (yield* buscarEclipses({ tipos: ['estelar'], hasta: t + 40000, max: 24, porPareja: 4 })).filter((e) => e.estrella === c.id || e.ocultador === c.id) : (yield* buscarEclipses({ cuerpo: c.id, hasta: t + 14610, max: 24, porPareja: 4 })).filter((e) => e.receptor === c.id || e.tipo !== 'lunar');
+      vistos = { id: c.id, version, t, hasta: ev.length > 4 ? ev[ev.length - 4].inicio : t + 30, ev }; poner(ev);
+    });
   }
   function pintarEclipsesSistema() {
     cajaE.innerHTML = '<p>Buscando sombras…</p>';
-    setTimeout(() => {
-      if (!vivo || cajaE.hidden) return;
-      const ev = buscarEclipses({ tipos: ['solar', 'estelar'], hasta: sim.t + 730, max: 60, porPareja: 1 });
+    aLoLargo('sistema', function* () {
+      const ev = yield* buscarEclipses({ tipos: ['solar', 'estelar'], hasta: sim.t + 730, max: 60, porPareja: 1 });
+      if (cajaE.hidden) return;
       ev.sort((a, b) => (b.clase === 'total') - (a.clase === 'total') || a.maximo - b.maximo); // los totales son los que más se ven
       if (ev.length) ponerEclipses(cajaE, variados(ev, 6, (e) => e.receptor), true); else cajaE.innerHTML = '<p>Ninguno en los próximos dos años.</p>';
-    }, 30);
+    });
   }
 
   /* ---------------- Eclipse: ir a verlo y cómo se ve desde el suelo ---------------- */
@@ -383,12 +394,13 @@ function enPantalla(contenedor, simInicial, opts) {
   /* ---------------- Viajes ---------------- */
   function proponer(id) {
     const estaba = sim.pausado; propuesta = { id, planes: null, modo: 'directo', estaba }; sim.setPausa(true); pintarTiempo(); pintarFicha();
-    setTimeout(() => {
-      if (!vivo || propuesta?.id !== id) return;
-      const pedir = (modo) => { try { return sim.planificar(id, { modo }); } catch (e) { console.warn('ruta', e); return { error: 'No he encontrado una ruta.' }; } };
-      propuesta.planes = { directo: pedir('directo'), balistico: pedir('balistico') }; if (propuesta.planes.directo.error) propuesta.modo = 'balistico';
+    const esta = propuesta, pedir = function* (modo) { try { return yield* sim.planificarPorPartes(id, { modo }); } catch (e) { console.warn('ruta', e); return { error: 'No he encontrado una ruta.' }; } };
+    aLoLargo('ruta', function* () {
+      const planes = { directo: yield* pedir('directo'), balistico: yield* pedir('balistico') };
+      if (propuesta !== esta) return;
+      propuesta.planes = planes; if (planes.directo.error) propuesta.modo = 'balistico';
       verPropuesta(); pintarFicha();
-    }, 60);
+    });
   }
   function verPropuesta() { const p = propuesta?.planes?.[propuesta.modo]; holo.destino = propuesta?.id ?? sim.nave.plan?.destino ?? null; holo.ponerRuta(p && !p.error ? p.prediccion : null, p?.maniobras ?? []); if (p && !p.error) enfocar(null, false); }
   function pintarPropuesta(q) {
@@ -399,7 +411,7 @@ function enPantalla(contenedor, simInicial, opts) {
     q.innerHTML = `<h3>Elige la ruta</h3><div class="op" role="radiogroup">${op('directo', 'Directa')}${op('balistico', 'Económica')}</div><p class="res"></p><div class="fila"><button class="pri" data-a="partir" ${p.error ? 'disabled' : ''}>Iniciar viaje</button><button data-a="descartar">Descartar</button></div>`;
     q.querySelector('.res').textContent = p.error ? '' : p.resumen;
   }
-  function descartar(callado) { if (!propuesta) return; const e = propuesta.estaba; propuesta = null; sim.setPausa(e); rutaActual(); pintarTiempo(); if (!callado) pintarFicha(); }
+  function descartar(callado) { if (!propuesta) return; const e = propuesta.estaba; propuesta = null; dejar('ruta'); sim.setPausa(e); rutaActual(); pintarTiempo(); if (!callado) pintarFicha(); }
   const rutaActual = () => { const p = sim.nave.plan; holo.destino = p && sim.nave.estadoViaje !== 'aparcada' ? p.destino : null; holo.ponerRuta(holo.destino ? p.prediccion : null, p?.maniobras ?? []); };
   function partir() {
     const p = propuesta?.planes?.[propuesta.modo]; if (!p || p.error) return;
@@ -537,7 +549,7 @@ function enPantalla(contenedor, simInicial, opts) {
 
   /* ---------------- Cargar un sistema ---------------- */
   function cargar(nuevo, { destino } = {}) {
-    sim = nuevo; bajasSim.splice(0).forEach((f) => f()); if (holo) { scene.remove(holo.group); holo.dispose(); }
+    sim = nuevo; largas.clear(); vistos = null; bajasSim.splice(0).forEach((f) => f()); if (holo) { scene.remove(holo.group); holo.dispose(); }
     etiquetas.forEach((e) => e.remove()); etiquetas.clear(); propuesta = null; autom = null; vista = null; cielo.hidden = true; el.classList.remove('mirando'); seleccion = null; foco = null; nivel = sim.escalaTiempo ? masCerca(Math.abs(sim.escalaTiempo)) : nivel; sentido = sim.escalaTiempo < 0 ? -1 : 1;
     holo = new Holograma(sim, { detalle: 'pantalla', calidad }); scene.add(holo.group); api.holo = holo; api.sim = sim;
     const n = nucleoDe(sim), R = holo.mapa.extensionDe(n.id) * 1.08; rejilla = holo.crearRejilla(R, 0.3); rejilla.scale.setScalar(R); holo.group.add(rejilla); rejilla.userData.id = n.id;
@@ -549,15 +561,20 @@ function enPantalla(contenedor, simInicial, opts) {
   const bajasSim = [];
 
   /* ---------------- Bucle ---------------- */
+  let medida = '';
   function medir() {
-    const r = contenedor.getBoundingClientRect(); ancho = Math.max(1, r.width | 0); alto = Math.max(1, r.height | 0); camera.aspect = ancho / alto; camera.updateProjectionMatrix();
+    const r = contenedor.getBoundingClientRect(); ancho = Math.max(1, r.width | 0); alto = Math.max(1, r.height | 0);
+    const ahora = `${ancho} ${alto} ${dpr}`; if (ahora === medida) return; medida = ahora; camera.aspect = ancho / alto; camera.updateProjectionMatrix();
     renderer.setPixelRatio(dpr); renderer.setSize(ancho, alto, false); if (composer) { composer.setPixelRatio(dpr); composer.setSize(ancho, alto); }
   }
-  const ro = new ResizeObserver(medir); ro.observe(contenedor); medir();
-  let previo = 0, tareas = 0, vueltas = 0, media = 16, cuenta = 0;
+  // Cambiar el tamaño borra el lienzo: se hace al empezar el fotograma siguiente, justo antes de pintar. Después de pintar se vería uno en negro.
+  let previo = 0, tareas = 0, vueltas = 0, media = 16, cuenta = 0, cambio = false;
+  const ro = new ResizeObserver(() => { if (enMarcha) cambio = true; else medir(); }); ro.observe(contenedor); medir();
   function cuadro(ahora) {
-    if (!enMarcha) return; const bruto = (ahora - previo) / 1000; previo = ahora; paso(clamp(bruto, 0, 0.1));
-    if (!opts.rendimientoExterno && bruto < 0.5) { media += (bruto * 1000 - media) * 0.05; if (++cuenta > 90 && media > 30 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); cuenta = 0; medir(); } }
+    if (!enMarcha) return; const bruto = (ahora - previo) / 1000; previo = ahora;
+    if (!opts.rendimientoExterno && bruto < 0.5) { media += (bruto * 1000 - media) * 0.05; if (++cuenta > 90 && media > 30 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); cuenta = 0; cambio = true; } }
+    if (cambio) { cambio = false; medir(); }
+    paso(clamp(bruto, 0, 0.1));
   }
   function paso(dt, pintar = true) {
     ritmo(); if (!opts.simExterno) sim.step(dt); else opts.simExterno(dt);
@@ -569,6 +586,7 @@ function enPantalla(contenedor, simInicial, opts) {
       const lento = performance.now() - limitado < 700; reloj.vel.textContent = lento ? 'El cálculo no da para más' : autom || vista ? `${textoDuracion(d)} por segundo` : NIVELES[nivel].etiqueta.replace('/s', ' por segundo'); reloj.vel.classList.toggle('li', lento);
       pintarViaje(); pintarCielo(); if (avisoT && performance.now() > avisoT) { $('.to').classList.remove('on'); avisoT = 0; }
     }
+    if (largas.size) adelantar();
     if (!pintar) return; if (composer) composer.render(dt); else renderer.render(scene, camera);
   }
 
@@ -595,8 +613,12 @@ function enPantalla(contenedor, simInicial, opts) {
   return api;
 }
 
-/** UnrealBloomPass corta la gaussiana en 1 sigma y deja un cuadrado alrededor de lo muy brillante; con estos pesos sale redondo. */
+/**
+ * UnrealBloomPass corta la gaussiana en 1 sigma y deja un cuadrado alrededor de lo muy brillante; con estos pesos sale redondo.
+ * Y lo que entra va con tope: un píxel NaN o infinito repartido por el halo dejaría cuadrados negros o la pantalla entera en negro.
+ */
 function haloRedondo(pase, corte = 2.3) {
+  const f = pase.materialHighPassFilter; if (f) f.fragmentShader = f.fragmentShader.replace('texture2D( tDiffuse, vUv )', 'clamp( texture2D( tDiffuse, vUv ), vec4( 0. ), vec4( 48., 48., 48., 1. ) )');
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = (0.39894 * Math.exp((-0.5 * i * i) / (s * s))) / s; }
   return pase;
 }
@@ -606,7 +628,7 @@ function crearFondo() {
   const g = new THREE.Group(), u = { uT: { value: 0 } }, esf = new THREE.SphereGeometry(900, 40, 24), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u, vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float uT; varying vec3 vP; float h(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); } float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float f(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*n(p); p=p*2.1+4.; a*=.5; } return s; }
-      void main(){ float a=f(vP*2.2+3.),b=f(vP*3.1+a*1.6+9.),k=exp(-6.*pow(vP.y*.8+vP.x*.35-.1*a,2.)); vec3 c=mix(vec3(.012,.007,.03),vec3(.085,.04,.19),k*smoothstep(.3,.8,b)); c+=vec3(.02,.06,.09)*smoothstep(.55,.85,a)*k; gl_FragColor=vec4(c,1.); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` });
+      void main(){ float a=f(vP*2.2+3.),b=f(vP*3.1+a*1.6+9.),t=vP.y*.8+vP.x*.35-.1*a,k=exp(-6.*t*t); vec3 c=mix(vec3(.012,.007,.03),vec3(.085,.04,.19),k*smoothstep(.3,.8,b)); c+=vec3(.02,.06,.09)*smoothstep(.55,.85,a)*k; gl_FragColor=vec4(c,1.); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` });
   const cielo = new THREE.Mesh(esf, m); cielo.renderOrder = -10; cielo.frustumCulled = false; g.add(cielo);
   const rng = makeRng('fondo'), n = 2600, p = new Float32Array(3 * n), c = new Float32Array(3 * n), tonos = [0xffffff, 0xcfe0ff, 0xffe4c4, 0xd8c8ff];
   for (let i = 0; i < n; i++) { const z = rng.range(-1, 1), a = rng.range(0, TAU), r = Math.sqrt(1 - z * z) * 850; p.set([r * Math.cos(a), z * 850, r * Math.sin(a)], 3 * i); const t = rgb(tonos[(rng() * 4) | 0]).multiplyScalar(0.12 + 0.9 * rng() ** 5); c.set([t.r, t.g, t.b], 3 * i); }

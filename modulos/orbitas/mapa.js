@@ -18,7 +18,7 @@ export class Mapa {
     this.modo = modo === 'real' ? 'real' : 'maqueta';
     this._medidas();
     const N = sim.cuerpos.length;
-    this._D = new Float64Array(3 * N); this._R2 = new Float64Array(3 * N); this._V2 = new Float64Array(3 * N); this._D2 = new Float64Array(3 * N);
+    this._D = new Float64Array(3 * N);
     this._t = NaN;
   }
 
@@ -128,7 +128,7 @@ export class Mapa {
       const l = this._punto(s, [R[p] + x * k, R[p + 1] + y * k, R[p + 2] + z * k], R, D, [0, 0, 0]), lx = l[0] - D[p], ly = l[1] - D[p + 1], lz = l[2] - D[p + 2], b = Math.hypot(lx, ly, lz);
       if (!(b > 0)) { cerca.push([0, -gx, -gy, -gz]); continue; }
       // Distancia: máximo suave de las dos; rumbo: del mapa que manda
-      const a4 = a ** 4, b4 = b ** 4, rho = (a4 + b4) ** 0.25, wa = a > 0 ? a4 / a : 0, wb = b4 / b;
+      const an = a ** 8, bn = b ** 8, rho = (an + bn) ** 0.125, wa = a > 0 ? an / a : 0, wb = bn / b;
       let ux = lx * wb + gx * wa, uy = ly * wb + gy * wa, uz = lz * wb + gz * wa; const u = Math.hypot(ux, uy, uz) || 1;
       ux *= rho / u; uy *= rho / u; uz *= rho / u;
       cerca.push([smooth(1, 4, e / soi), ux - gx, uy - gy, uz - gz]);
@@ -212,12 +212,16 @@ export class Mapa {
    * Trayectoria (salida de predict o plan.prediccion) en pantalla, relativa a la posición en
    * pantalla del cuerpo `idCentro`: así no baila mientras el centro se mueve.
    */
-  trayectoria(pred, idCentro) {
-    const { sim } = this, { alm } = pred, n = pred.tiempos.length, out = new Float32Array(3 * n), R = this._R2, D = this._D2, p = [0, 0, 0], s = [0, 0, 0], c = 3 * (sim.porId.get(idCentro)?.indice ?? alm.raiz), z = 3 * alm.raiz;
+  trayectoria(pred, idCentro) { let x; const g = this.trayectoriaPorPartes(pred, idCentro); do x = g.next(); while (!x.done); return x.value; }
+
+  /** Lo mismo como generador: hay que colocar el sistema entero en cada punto, y son cientos. */
+  *trayectoriaPorPartes(pred, idCentro) {
+    const { sim } = this, { alm } = pred, N = 3 * sim.cuerpos.length, n = pred.tiempos.length, out = new Float32Array(3 * n), R = new Float64Array(N), V = new Float64Array(N), D = new Float64Array(N), p = [0, 0, 0], s = [0, 0, 0], c = 3 * (sim.porId.get(idCentro)?.indice ?? alm.raiz), z = 3 * alm.raiz;
     let previo = NaN;
     for (let k = 0; k < n; k++) {
       const t = pred.tiempos[k];
-      if (t !== previo) { alm.evaluar(t, R, this._V2); this._proyectar(R, D); previo = t; }
+      if (!(k % 16) && k) yield;
+      if (t !== previo) { alm.evaluar(t, R, V); this._proyectar(R, D); previo = t; }
       for (let j = 0; j < 3; j++) p[j] = pred.puntos[3 * k + j];
       if (this.modo === 'real') for (let j = 0; j < 3; j++) s[j] = (p[j] - R[z + j]) * this.escalaReal; else this._punto(alm.raiz, p, R, D, s);
       for (let j = 0; j < 3; j++) out[3 * k + j] = s[j] - D[c + j];
