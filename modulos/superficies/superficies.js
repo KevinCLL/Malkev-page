@@ -4547,7 +4547,7 @@ function crearBase(P, U, campo, opts, uPerfil) {
   // rayas de peligro bajo las toberas y alrededor del ascensor
   const dec = guardar(new THREE.CanvasTexture(lz)); dec.anisotropy = 8; dec.generateMipmaps = true; dec.minFilter = THREE.LinearMipmapLinearFilter;
   const uC = { uDec: { value: dec }, uAcento: { value: acento }, uGiro: { value: new THREE.Vector2(Math.cos(rumbo), Math.sin(rumbo)) }, uSueloRef: { value: uPerfil.uC1.value }, uAct: { value: 0 }, uAsc: { value: new THREE.Vector3() } };
-  const matC = guardar(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.55 }));
+  const matC = guardar(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.3 }));
   parchear(matC, U, 'cubierta', { uniforms: uC, vertPars: 'varying vec3 vSpLoc;\n', vertBegin: '#include <begin_vertex>\nvSpLoc=position;',
     fragPars: 'varying vec3 vSpLoc;uniform sampler2D uDec;uniform vec3 uAcento;uniform vec2 uGiro;uniform float uAct;uniform vec3 uAsc;\nvec3 cDec;vec4 cN;\n' + GLSL_ESPEJO,
     color: /* glsl */`
@@ -4566,7 +4566,7 @@ function crearBase(P, U, campo, opts, uPerfil) {
       base=mix(base,vec3(0.62,0.60,0.72)*(0.6+0.5*cN.r),cDec.r*(0.55+0.45*smoothstep(0.25,0.5,cN.b)));
       base=mix(base,base*0.6+uZenith*0.02,smoothstep(9.0,2.0,length(vSpLoc.xz))*0.4);
       diffuseColor.rgb=base;`,
-    rough: 'roughnessFactor=mix(0.62,0.30,smoothstep(0.35,0.6,cN.g));',
+    rough: 'roughnessFactor=mix(0.86,0.62,smoothstep(0.35,0.6,cN.g));',
     emis: 'float ond=0.55+0.45*sin(cr*1.1-uT*2.6); totalEmissiveRadiance+=uAcento*cDec.g*(0.55+0.9*uNight)*mix(0.65,1.0+0.8*ond,uAct);',
     final: 'vec3 kN=inverseTransformDirection(normal,viewMatrix),kV=normalize(vSpWorld-cameraPosition);float kF=pow(clamp(1.0-abs(dot(kN,kV)),0.0,1.0),4.0);\noutgoingLight+=spEspejo(kV,kN,roughnessFactor)*(diffuseColor.rgb*0.6+0.28*kF);' });
   const disco = new THREE.Mesh(guardar(new THREE.CircleGeometry(R, 96).rotateX(-Math.PI / 2)), matC); disco.position.y = yD; disco.receiveShadow = true; grupo.add(disco);
@@ -4884,7 +4884,7 @@ const CSS_HUD = `
 .sp-hud *{box-sizing:border-box}
 .sp-juego{position:absolute;inset:0;transition:opacity .6s}
 .sp-hud.sp-encine .sp-juego{opacity:0}
-.sp-cab{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));max-width:min(330px,46vw);padding:11px 16px 12px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan)}
+.sp-cab{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));max-width:min(330px,calc(50% - min(190px,22vw) - 34px));padding:11px 16px 12px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan)}
 .sp-cab h2{margin:0;font:700 19px/1.15 var(--sp-d);letter-spacing:.06em;color:#fff}
 .sp-cab p{margin:5px 0 0;font:500 12px/1.55 var(--sp-m);color:var(--sp-ap)}
 .sp-cab p b{font-weight:600;color:var(--text,#e9e2ff)}
@@ -4932,7 +4932,8 @@ const CSS_HUD = `
 .sp-raton.sp-on{opacity:1}
 .sp-salir{position:absolute;pointer-events:auto;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));z-index:3;padding:10px 16px;border-radius:999px;border:1px solid var(--sp-lin);background:var(--sp-pan);color:var(--text,#e9e2ff);font:600 13px var(--sp-m);cursor:pointer}
 .sp-salir:hover{border-color:var(--sp-ac)}.sp-salir:focus-visible{outline:2px solid var(--sp-gl);outline-offset:2px}
-@media (max-width:760px){.sp-cab h2{font-size:15px}.sp-cab p{font-size:11px}.sp-cab .sp-extra{display:none}.sp-bru{top:calc(66px + env(safe-area-inset-top,0px));width:min(300px,70vw)}.sp-ficha{top:calc(116px + env(safe-area-inset-top,0px));width:min(250px,64vw)}}
+@media (max-width:1000px){.sp-cab h2{font-size:16px}.sp-cab p{font-size:11px}}
+@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{top:calc(76px + env(safe-area-inset-top,0px));width:min(300px,70vw);height:40px}.sp-ficha{top:calc(124px + env(safe-area-inset-top,0px));width:min(250px,64vw)}}
 @media (pointer:coarse){.sp-ayu{display:none}.sp-prompt{bottom:calc(196px + env(safe-area-inset-bottom,0px))}.sp-avisos{bottom:calc(244px + env(safe-area-inset-bottom,0px))}.sp-prop{bottom:calc(178px + env(safe-area-inset-bottom,0px))}.sp-salir{min-height:44px}}
 @media (pointer:coarse) and (max-height:480px){.sp-prompt{bottom:66px}.sp-avisos{bottom:112px}.sp-prop{bottom:50px}.sp-ficha{top:62px}}
 @media (prefers-reduced-motion:reduce){.sp-hud *{animation:none!important;transition-duration:.01s!important}}
@@ -4996,6 +4997,17 @@ const CALIDADES = {
   baja:  { texturas: 512, nebulosa: 256, mapa: 64, res: 16, minSize: 32, niveles: 7, vista: 3500, maxNodos: 450, presupuesto: 3, sombras: 0, sombraExt: 40, bloom: false, pr: 1, estrellas: 1800, flora: 0.45, hierba: 0, fauna: 0.5, particulas: 0.3, radioFlora: 260, radioHierba: 0 },
 };
 const esTactil = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches));
+
+/** UnrealBloomPass de r160 corta la gaussiana en 1σ y deja un cuadrado alrededor de cada brillo: pesos para un halo redondo. */
+function haloRedondo(pase, corte = 2.3) {
+  for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
+  return pase;
+}
+/** Como renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra mientras compila. */
+function compilar(renderer, scene, camera, vivo) {
+  const mats = renderer.compile(scene, camera); if (!(mats instanceof Set) || !renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
+  const limite = now() + 12000; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } if (!mats.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
+}
 
 /** Perfil del planeta sin montar nada (para fichas, listados o comprobar si se puede aterrizar). */
 export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planeta, opts); }
@@ -5088,7 +5100,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     renderer.getSize(tam);
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(Math.max(1, tam.x), Math.max(1, tam.y), { type: THREE.HalfFloatType, samples: Q.muestras ?? 4 }));
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(tam.clone(), 0.42, 0.6, 1.0);
+    bloom = haloRedondo(new UnrealBloomPass(tam.clone(), 0.42, 0.6, 1.0));
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
@@ -5187,7 +5199,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   async function precalentar() {
     if (destruido || opts.render === false) return;
     const p0 = camera.position.clone(), r0 = camera.rotation.clone();
-    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
+    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await compilar(renderer, scene, camera, () => !destruido); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
       if (destruido) return; const x = Math.sin(a) * 30, z = Math.cos(a) * 30; camera.position.set(x, (P.arq === 'nubes' ? base.yD : campo.altura(x, z)) + 3, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); if (flora) { flora.refrescar(); flora.update(camera.position, 0, true, 0); }
       render(); await new Promise((r) => setTimeout(r));

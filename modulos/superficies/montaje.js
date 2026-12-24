@@ -34,7 +34,7 @@ const COLOR_ESTRELLA = { thalassa: 0xfff2e2, verdalia: 0xffd98a, brasa: 0xff8a4a
 // Mundos que ofrece la lanzadera. `exo`: tipo de mundos-exoticos (si ese módulo no está a bordo, no salen).
 const DESTINOS = [
   { nombre: 'Vergel', nota: 'bosques, lagos y manadas', tipo: 'vergel', semilla: 'malkevnia' },
-  { nombre: 'Selva de setas', nota: 'brilla de noche', tipo: 'pantanoso', semilla: 'micelio' },
+  { nombre: 'Selva de setas', nota: 'brilla de noche', tipo: 'pantanoso', semilla: 'micelio', cambios: { tipoNombre: 'Selva de setas', superficie: { arq: 'hongos' } } },
   { nombre: 'Mar de dunas', nota: 'arena y mesetas', tipo: 'desertico', semilla: 'duna' },
   { nombre: 'Archipiélago', nota: 'playas y arrecifes', tipo: 'archipielago', semilla: 'atolon' },
   { nombre: 'Volcanes', nota: 'ríos de lava', tipo: 'volcanico', semilla: 'brasa' },
@@ -77,7 +77,7 @@ export default async function montar(M) {
 
   /* ---------- de qué planeta se trata ---------- */
   async function resolver(p) {
-    if (p && typeof p === 'object') { if (p.exo) return M.exoticos?.planetSpec ? M.exoticos.planetSpec(p.semilla || 'malkevnia', { tipo: p.exo }) : null; if (p.semilla && p.tipo && !p.nombreSuperficie && !p.meta && !p.colores) return (await generador()).planetSpec(p.semilla, { tipo: p.tipo }); return p; }
+    if (p && typeof p === 'object') { if (p.exo) return M.exoticos?.planetSpec ? M.exoticos.planetSpec(p.semilla || 'malkevnia', { tipo: p.exo }) : null; if (p.semilla && p.tipo && !p.nombreSuperficie && !p.meta && !p.colores) { const e = (await generador()).planetSpec(p.semilla, { tipo: p.tipo }); return p.cambios ? { ...e, meta: { ...e.meta, ...p.cambios } } : e; } return p; }
     const id = String(p ?? '').trim(); if (!id) return resolver(DESTINOS[Math.floor(Math.random() * DESTINOS.length)]) || resolver('malkevnia');
     const canon = M.planetas?.porId?.(id) || M.planetas?.deUniverso?.(id); const u = UNIVERSO[canon?.universo || id]; if (u) return { seed: canon?.universo || id, ...u, contexto: { colorEstrella: COLOR_ESTRELLA[canon?.universo || id] } };
     const [t, s] = id.split('--'); if (M.exoticos?.EXOTIC_TYPES?.[t]) return M.exoticos.planetSpec(s || t, { tipo: t }); return (await generador()).planetSpec(id);

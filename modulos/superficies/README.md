@@ -1,0 +1,91 @@
+# Superficies planetarias a pie
+
+Aterriza con La Malkevnia en cualquier planeta del proyecto, baja y explóralo andando en primera persona. El paisaje sale
+de la semilla y de los datos del planeta: mismo planeta, mismo paisaje, siempre.
+
+Terreno procedural con detalle progresivo hasta el horizonte, cielo y atmósfera con los colores del planeta (soles, lunas,
+anillos, auroras, nubes que dan sombra), día y noche, agua, lava o hielo, vegetación y rocas distintas en cada mundo,
+gravedad propia y una plataforma con la nave esperando para volver. Los mundos exóticos tienen reglas propias: ciudad sin
+fin, ajedrez, tinta china, papel plegado, bloques, máquina, metal, cristal…
+
+## Ficheros
+
+| Fichero | Qué es |
+|---|---|
+| `superficies.js` | El módulo, en un solo fichero ES. **Generado**: no se edita, se construye con `./build.sh`. |
+| `montaje.js` | Extensión para la nave unificada (`export default montar(M)`). |
+| `src/` | Las piezas del módulo, en orden. Es lo que se edita. |
+| `build.sh` | Une `src/` en `superficies.js`. `./build.sh nave <ship.js>` vuelve a copiar la nave por fuera desde `universo-3d`. |
+| `pruebas/` | Fotos automáticas, recorrido completo y comprobación de fugas. No viaja con la nave. |
+
+Depende solo de Three.js 0.160.0 con el importmap de siempre (`three` y `three/addons/`). `montaje.js` usa además
+`../controles-moviles/` y `../planetas-procedurales/`.
+
+## Uso rápido
+
+```js
+import { explorar } from './superficies.js';
+const vista = await explorar(canvas, 'mi-semilla-o-planeta', { onReturn: () => vista.dispose(), onCarga: (k, texto) => {} });
+vista.start();   // stop() para pausar el bucle, dispose() para cerrar y liberar todo
+```
+
+`explorar` crea el renderer, el bucle, la carga con progreso y la resolución adaptable (`rendimientoPropio: true`).
+Para meterlo en una escena que ya existe:
+
+```js
+import { init } from './superficies.js';
+const sup = init(renderer, scene, camera, planeta, { onReturn });
+await sup.ready;              // hay que seguir llamando a update() mientras carga
+sup.update(dt);               // mueve y pinta (render: false para pintar tú)
+sup.dispose();                // devuelve renderer, escena y cámara como estaban
+```
+
+`planeta` admite: una semilla (texto), la meta de `planetas-procedurales` o de `mundos-exoticos`, `{ meta, visual }`,
+un planeta del vuelo libre o de `universo-3d`. Si la meta trae `superficie: { arq, suelo, paleta, flora, rocas, fauna,
+liquido, particulas, clima, relieve, rugosidad, niebla, cielo }`, manda sobre lo que se deduciría.
+
+`perfilSuperficie(planeta)` devuelve el perfil sin montar nada, o `null` si no hay dónde posarse.
+
+### Opciones
+
+| Opción | Para qué |
+|---|---|
+| `calidad` | `'alta'`, `'media'` o `'baja'`. Sin ella: media en pantallas táctiles, alta en el resto. |
+| `hora` | Hora local al llegar (0 a 24; 16,6 si no se dice). `escalaTiempo`: horas locales por segundo real. |
+| `llegada: 'directa'` | Sin la secuencia de aterrizaje. |
+| `onReturn({ perfil })` | La nave ha despegado: toca cerrar. |
+| `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `regreso`. |
+| `estrella`, `visual` | Color de la estrella y uniforms del planeta visto desde el espacio, para que cuadren los colores. |
+| `controles` | El módulo `controles-moviles` (su espacio de nombres) para el joystick táctil. |
+| `audio` | `{ contexto, ambiente, efectos }`: el AudioContext y las salidas de la nave. |
+| `hud: false`, `sonido: false`, `render: false` | Quitar la interfaz, el sonido o el pintado propio. |
+| `botonVolver: true` | Botón «Volver a la nave» propio (la nave unificada ya pone el suyo). |
+
+### Mandos
+
+Los mismos de la nave: WASD o flechas, Mayús para correr, ratón para mirar, E para usar y escanear. Además Espacio salta
+(mantenido, propulsor dorsal), F linterna, T acelera el tiempo, L despega y H enseña la ayuda. En táctil, joystick,
+arrastre y botones.
+
+## En la nave unificada
+
+`montaje.js` abre el modo `superficie` con `M.modos.entrar` y deja `M.superficies = { bajar(planeta, op), puedeBajar,
+perfil, destinos(), cerrar(), abierta, instancia }`. Se llega desde la lanzadera del puente, el planeta de proa, las fichas
+del universo, del vuelo libre, de la cartografía estelar y del atlas de mundos exóticos, la orden `superficie <semilla>` del
+ordenador y los enlaces `#superficie` y `#superficie-<semilla>`. Emite `land` al aterrizar y `landmark` al catalogar un hito.
+
+## Pruebas
+
+```sh
+export DEPS=…/node_modules/three/ PUERTO=8790     # node pruebas/server.mjs <raíz> 8790 sirve los módulos
+node pruebas/andar.mjs "seed=malkevnia&tipo=vergel"   # aterrizar, andar, saltar, nadar, escanear, despegar y cerrar
+node pruebas/fugas.mjs "seed=malkevnia&tipo=vergel"   # abrir, pintar, cerrar y volver a abrir: la memoria vuelve a cero
+pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
+```
+
+## Trampas conocidas
+
+- `tipo` tiene que ser uno de los de `planetas-procedurales` (`desertico`, no `desierto`); si no existe, avisa y usa la semilla.
+- Un único campo de alturas (`campo`) manda en la malla, en la colocación de todo y en las colisiones. No añadir relieve solo en el shader.
+- En GLSL, `pow()` con base negativa da NaN y el bloom lo convierte en cuadros negros: siempre con `max(…, 0.0)`.
+- Cada material pasa por `parchear()`; la clave tiene que ser distinta para cada parche distinto o Three reutiliza el programa equivocado.

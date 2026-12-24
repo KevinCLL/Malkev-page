@@ -57,7 +57,7 @@ function crearBase(P, U, campo, opts, uPerfil) {
   // rayas de peligro bajo las toberas y alrededor del ascensor
   const dec = guardar(new THREE.CanvasTexture(lz)); dec.anisotropy = 8; dec.generateMipmaps = true; dec.minFilter = THREE.LinearMipmapLinearFilter;
   const uC = { uDec: { value: dec }, uAcento: { value: acento }, uGiro: { value: new THREE.Vector2(Math.cos(rumbo), Math.sin(rumbo)) }, uSueloRef: { value: uPerfil.uC1.value }, uAct: { value: 0 }, uAsc: { value: new THREE.Vector3() } };
-  const matC = guardar(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.55 }));
+  const matC = guardar(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.3 }));
   parchear(matC, U, 'cubierta', { uniforms: uC, vertPars: 'varying vec3 vSpLoc;\n', vertBegin: '#include <begin_vertex>\nvSpLoc=position;',
     fragPars: 'varying vec3 vSpLoc;uniform sampler2D uDec;uniform vec3 uAcento;uniform vec2 uGiro;uniform float uAct;uniform vec3 uAsc;\nvec3 cDec;vec4 cN;\n' + GLSL_ESPEJO,
     color: /* glsl */`
@@ -76,7 +76,7 @@ function crearBase(P, U, campo, opts, uPerfil) {
       base=mix(base,vec3(0.62,0.60,0.72)*(0.6+0.5*cN.r),cDec.r*(0.55+0.45*smoothstep(0.25,0.5,cN.b)));
       base=mix(base,base*0.6+uZenith*0.02,smoothstep(9.0,2.0,length(vSpLoc.xz))*0.4);
       diffuseColor.rgb=base;`,
-    rough: 'roughnessFactor=mix(0.62,0.30,smoothstep(0.35,0.6,cN.g));',
+    rough: 'roughnessFactor=mix(0.86,0.62,smoothstep(0.35,0.6,cN.g));',
     emis: 'float ond=0.55+0.45*sin(cr*1.1-uT*2.6); totalEmissiveRadiance+=uAcento*cDec.g*(0.55+0.9*uNight)*mix(0.65,1.0+0.8*ond,uAct);',
     final: 'vec3 kN=inverseTransformDirection(normal,viewMatrix),kV=normalize(vSpWorld-cameraPosition);float kF=pow(clamp(1.0-abs(dot(kN,kV)),0.0,1.0),4.0);\noutgoingLight+=spEspejo(kV,kN,roughnessFactor)*(diffuseColor.rgb*0.6+0.28*kF);' });
   const disco = new THREE.Mesh(guardar(new THREE.CircleGeometry(R, 96).rotateX(-Math.PI / 2)), matC); disco.position.y = yD; disco.receiveShadow = true; grupo.add(disco);

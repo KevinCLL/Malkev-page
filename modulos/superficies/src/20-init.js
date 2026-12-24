@@ -9,6 +9,17 @@ const CALIDADES = {
 };
 const esTactil = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches));
 
+/** UnrealBloomPass de r160 corta la gaussiana en 1σ y deja un cuadrado alrededor de cada brillo: pesos para un halo redondo. */
+function haloRedondo(pase, corte = 2.3) {
+  for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
+  return pase;
+}
+/** Como renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra mientras compila. */
+function compilar(renderer, scene, camera, vivo) {
+  const mats = renderer.compile(scene, camera); if (!(mats instanceof Set) || !renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
+  const limite = now() + 12000; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } if (!mats.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
+}
+
 /** Perfil del planeta sin montar nada (para fichas, listados o comprobar si se puede aterrizar). */
 export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planeta, opts); }
 
@@ -100,7 +111,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     renderer.getSize(tam);
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(Math.max(1, tam.x), Math.max(1, tam.y), { type: THREE.HalfFloatType, samples: Q.muestras ?? 4 }));
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(tam.clone(), 0.42, 0.6, 1.0);
+    bloom = haloRedondo(new UnrealBloomPass(tam.clone(), 0.42, 0.6, 1.0));
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
@@ -199,7 +210,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   async function precalentar() {
     if (destruido || opts.render === false) return;
     const p0 = camera.position.clone(), r0 = camera.rotation.clone();
-    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
+    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await compilar(renderer, scene, camera, () => !destruido); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
       if (destruido) return; const x = Math.sin(a) * 30, z = Math.cos(a) * 30; camera.position.set(x, (P.arq === 'nubes' ? base.yD : campo.altura(x, z)) + 3, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); if (flora) { flora.refrescar(); flora.update(camera.position, 0, true, 0); }
       render(); await new Promise((r) => setTimeout(r));
