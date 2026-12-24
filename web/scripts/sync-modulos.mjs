@@ -25,7 +25,6 @@ const todo = (f) => !SOBRA.test(f);
 /** Carpetas que no monta ninguna sala pero leen las páginas Astro, y qué ficheros usan de ellas. */
 const DATOS = {
   bitacora: (f) => f === '' || f === 'posts.json', // las entradas, para cuando no hay base de datos
-  i18n: todo, // textos traducidos (hilo "PWA, inglés y SEO")
 };
 
 const quiero = new Map(Object.entries(DATOS));
