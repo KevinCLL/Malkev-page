@@ -23,7 +23,8 @@ export const PREFIJO = 'malkevnia:';
 export const EVENTOS_ESCUCHADOS = ['start', 'room', 'mode', 'pause', 'use', 'teleport', 'command', 'course', 'post', 'item',
   'screening', 'scan', 'land', 'landmark', 'museum', 'planet', 'jump', 'phenomenon', 'arcade', 'cat', 'crew', 'sleep', 'reactor', 'audio'];
 /** Eventos que genera el propio motor (no viajan por window): sesion {dia}, tiempo {segundos}, achievement {id}, mission {id}.
- *  `sistema` { seed, name, type } no está en el contrato: lo pone el montaje cuando se visita un sistema estelar. */
+ *  No están en el contrato y los pone el montaje: `sistema` y `exotico` { seed, name, type } (cartografía estelar y atlas
+ *  de mundos), `tarea` { id, name } y `regreso` { completadas, total, tiempo } (paseo espacial). */
 export const EVENTOS_INTERNOS = ['sesion', 'tiempo', 'achievement', 'mission'];
 
 const MAXK = 400, MAXIDS = 600, MAXDIARIO = 400, MAXHIST = 24;
@@ -123,7 +124,7 @@ export const TEXTOS = {
   'diario.nota': 'Nota del capitán', 'diario.nota.ph': 'Escribe algo sobre este sitio…', 'diario.rumbo': 'Poner rumbo',
   'diario.todos': 'Todos', 'diario.nombre': 'Con nombre propio', 'diario.procedurales': 'Por semilla', 'diario.sistemas': 'Estrellas',
   'diario.procedural': 'Mundo sin nombre', 'diario.ruta': 'Tu ruta, por orden de llegada', 'diario.cuaderno': 'Cuaderno de bitácora', 'diario.fe': 'FE {fe}',
-  'a.orbita': 'En órbita', 'a.aterrizaje': 'Aterrizaje', 'a.escaneo': 'Escaneo', 'a.museo': 'Museo', 'a.hito': 'Hito', 'a.sistema': 'Sistema visitado',
+  'a.orbita': 'En órbita', 'a.aterrizaje': 'Aterrizaje', 'a.escaneo': 'Escaneo', 'a.museo': 'Museo', 'a.hito': 'Hito', 'a.sistema': 'Sistema visitado', 'a.atlas': 'Visto en el atlas',
   // plurales: «.1» para uno y «.n» para el resto (los calcula Tn)
   'n.mundos.1': '1 mundo', 'n.mundos.n': '{n} mundos', 'n.estrellas.1': '1 sistema estelar', 'n.estrellas.n': '{n} sistemas estelares',
   'n.orbitas.1': '1 vez en órbita', 'n.orbitas.n': '{n} veces en órbita', 'n.visitas.1': '1 visita', 'n.visitas.n': '{n} visitas',
@@ -618,7 +619,7 @@ export function createLogros(opciones = {}) {
     if (id != null && id !== '' && typeof id !== 'object') { const k = String(id).slice(0, 80); if (k in e.ids) e.ids[k]++; else if (Object.keys(e.ids).length < MAXIDS) e.ids[k] = 1; }
     const sc = num(d.score, NaN); if (Number.isFinite(sc)) e.max = Math.max(e.max || 0, sc);
   }
-  const ACCION = { planet: 'orbita', land: 'aterrizaje', scan: 'escaneo', museum: 'museo', landmark: 'hito', sistema: 'sistema' };
+  const ACCION = { planet: 'orbita', land: 'aterrizaje', scan: 'escaneo', museum: 'museo', landmark: 'hito', sistema: 'sistema', exotico: 'atlas' };
   function anotarDiario(n, d) {
     const a = ACCION[n]; if (!a) return null;
     const pid = n === 'landmark' ? d.planet : d.id;
@@ -627,7 +628,7 @@ export function createLogros(opciones = {}) {
     if (!k) return null;
     const t = now();
     // landmark y museum traen el nombre del hito o del museo, no el del planeta
-    const propio = n === 'planet' || n === 'land' || n === 'scan' || n === 'sistema';
+    const propio = n !== 'landmark' && n !== 'museum';
     const nom = propio ? d.name ?? d.nombre : null, tip = propio ? d.type ?? d.tipo : null;
     const inf = { ...(planetasInfo[k] || {}) };
     const extra = typeof o.infoPlaneta === 'function' ? seguro(o.infoPlaneta, k, n, d) : null;
@@ -650,7 +651,7 @@ export function createLogros(opciones = {}) {
     }
     const ult = e.historial[e.historial.length - 1];
     if (!(ult && ult.a === a && t - ult.t < 45000)) {
-      if (a === 'orbita' || a === 'sistema') e.visitas++; else if (a === 'aterrizaje') e.aterrizajes++; else if (a === 'escaneo') e.escaneos++; else if (a === 'museo') e.museos++;
+      if (a === 'orbita' || a === 'sistema' || a === 'atlas') e.visitas++; else if (a === 'aterrizaje') e.aterrizajes++; else if (a === 'escaneo') e.escaneos++; else if (a === 'museo') e.museos++;
       e.historial.push({ t, a }); if (e.historial.length > MAXHIST) e.historial.splice(0, e.historial.length - MAXHIST);
     }
     if (a === 'hito' && d.id != null) { const h = String(d.name ?? d.id).slice(0, 60); if (!e.hitos.includes(h) && e.hitos.length < 40) e.hitos.push(h); }

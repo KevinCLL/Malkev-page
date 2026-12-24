@@ -32,6 +32,8 @@ function partida(l) {
   for (const name of [...ORDENES, ...HUEVOS]) l.track('command', { name, args: [] });
   for (const tipo of ['sobrecalentamiento', 'fuga', 'contencion']) { l.track('reactor', { evento: 'averia', tipo }); l.track('reactor', { evento: 'reparada', tipo, motivo: 'jugador', segundos: 20 }); }
   l.track('reactor', { evento: 'turno', fase: 'inicio' }); l.track('reactor', { evento: 'turno', fase: 'fin', resultado: { razon: 'fin', estable: .91, rango: 'Guardia impecable' } });
+  l.track('tarea', { id: 'modulo', name: 'Cambiar el módulo' }); l.track('regreso', { completadas: 4, total: 4, tiempo: 500 });
+  for (let i = 0; i < 5; i++) { l.track('exotico', { seed: 'coralino--a' + i, name: 'Coral ' + i, type: 'Coralino', system: 'atlas' }); l.track('land', { id: 'p' + i, seed: 'p' + i, name: 'Playa ' + i, type: 'Oceánico', system: 'a pie' }); }
   l.track('reactor', { evento: 'scram', motivo: 'x' }); l.track('reactor', { evento: 'arranque' }); l.track('reactor', { evento: 'reactivado' });
   for (let i = 0; i < 10; i++) l.track('item', { kind: 'juego', id: 'j' + i, title: 'j' + i });
   for (let i = 0; i < 5; i++) l.track('item', { kind: i % 2 ? 'manga' : 'libro', id: 'l' + i, title: 'l' + i });
@@ -68,8 +70,8 @@ test('con los módulos mínimos no queda nada imposible y el rango más alto sig
 
 test('la misión de reparaciones se adapta a lo que haya montado', () => {
   assert.equal(nuevo({ contenido: { modulos: ['sala-maquinas'] } }).get('salir-a-arreglar').pasos.length, 3);
-  assert.equal(nuevo({ contenido: { modulos: ['paseo-espacial'] } }).get('salir-a-arreglar').pasos.length, 2);
-  assert.equal(nuevo({ contenido: { modulos: ['paseo-espacial', 'sala-maquinas'] } }).get('salir-a-arreglar').pasos.length, 4);
+  assert.equal(nuevo({ contenido: { modulos: ['paseo-espacial'] } }).get('salir-a-arreglar').pasos.length, 3);
+  assert.equal(nuevo({ contenido: { modulos: ['paseo-espacial', 'sala-maquinas'] } }).get('salir-a-arreglar').pasos.length, 5);
 });
 
 test('un turno abandonado o una avería reparada por los drones no cuentan', () => {

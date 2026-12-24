@@ -41,19 +41,17 @@ export default async function montar(M) {
   const definicion = () => contenido({ modulos: [...montados], salas: Object.keys(M.rooms || {}), planetas: M.planetas?.lista });
 
   /* ── el motor ── */
-  // desde el vuelo libre los planetas llegan con su id de vuelo, que coincide con el canónico de otro mundo
+  // desde el vuelo libre los planetas llegan con su id de vuelo, que coincide con el canónico de otro mundo: se apunta
+  // el mundo del museo al que se baja, con su nombre
   const canonico = (n, d) => {
-    if ((n === 'land' || n === 'landmark') && d && d.canon == null && d.system !== 'aficiones' && d.system !== 'malkevnia') {
-      const p = d.seed == null && intento(() => M.planetas?.deVuelo?.(d.id));
-      if (p?.id) return { ...d, canon: p.id };
-    }
-    return d;
+    const p = n === 'land' && d?.system === 'vuelo-libre' ? intento(() => M.planetas?.deVuelo?.(d.id)) : null;
+    return p?.id ? { ...d, id: p.id, canon: p.id, name: p.nombre || d.name } : d;
   };
   const logros = createLogros({
     ...definicion(),
     bus, audio: M.audio, t: T, aplicarHud: true, transformar: canonico,
     eventosExtra: { 'recreativas:premio': 'premio', 'recreativas:record': 'marca' },
-    avisos: { diario: (e, texto) => M.hud?.toast?.(texto, { ms: 3600 }) },
+    avisos: { max: M.TOUCH ? 1 : 2, diario: (e, texto) => M.hud?.toast?.(texto, { ms: 3600 }) },
     calma: () => M.calma === true,
   });
 
@@ -72,6 +70,7 @@ export default async function montar(M) {
   });
   /** Cómo volver a un mundo del diario: el viaje del universo, el museo de una afición o la cartografía estelar. */
   function destino(e) {
+    if (e.sistema === 'atlas') return e.semilla && M.exoticos?.abrir ? () => M.exoticos.abrir(e.semilla) : null;
     if (e.clase === 'sistema') return e.semilla && M.sistemasEstelares?.abrir ? () => M.sistemasEstelares.abrir(e.semilla) : null;
     if (e.semilla != null && !e.id) return null;
     const P = M.planetas; if (!P) return null;
@@ -124,36 +123,48 @@ export default async function montar(M) {
     return intento(() => repintarNave(M.THREE, raiz, u.paleta)) || 0;
   }
 
-  /* ── sistemas estelares visitados (el visor deja cambiar de semilla sin salir) ── */
-  let sonda = 0;
-  function seguirSistema(d) {
-    clearInterval(sonda); sonda = 0;
-    if (d?.mode !== 'sistema') return;
+  /* ── lo que pasa dentro de otros modos y no viaja por el bus ── */
+  let sonda = 0, colgados = [];
+  const soltarModo = () => { clearInterval(sonda); sonda = 0; colgados.splice(0).forEach((f) => intento(f)); };
+  // la cartografía y el atlas dejan cambiar de semilla sin salir: se mira de vez en cuando qué hay delante
+  function vigilar(leer, evento) {
     let visto = null;
-    const mirar = () => {
-      const s = intento(() => d.instancia?.sistema);
-      if (!s?.seed || s.seed === visto) return; visto = s.seed;
-      const color = s.estrellas?.[0]?.claseNombre || s.arquitecturaNombre || '';
-      logros.track('sistema', { seed: String(s.seed), name: s.nombre || String(s.seed), type: s.estrellas?.length > 1 ? s.arquitecturaNombre || color : color });
-    };
+    const mirar = () => { const x = intento(leer); if (!x?.seed || x.seed === visto) return; visto = x.seed; logros.track(evento, x); };
     mirar(); sonda = setInterval(mirar, 2000);
   }
-  quitar.push(() => clearInterval(sonda));
-
-  oir('modeready', (d) => { pintarNaves(d); seguirSistema(d); });
-  oir('mode', (d) => { if (d?.mode !== 'sistema') { clearInterval(sonda); sonda = 0; } });
+  const MODOS = {
+    sistema: (i) => vigilar(() => {
+      const s = i.sistema?.spec || i.sistema, clase = s?.estrellas?.[0]?.claseNombre;
+      return s?.seed != null && { seed: String(s.seed), name: s.nombre, type: s.estrellas?.length > 1 ? s.arquitecturaNombre || clase : clase };
+    }, 'sistema'),
+    atlas: (i) => vigilar(() => { const v = i.visor, m = v?.meta; return m && { seed: String(v.clave || m.seed), name: m.nombre, type: m.tipoNombre, system: 'atlas' }; }, 'exotico'),
+    paseo: (i) => {
+      const t = i.paseo?.tasks; if (!t?.on) return;
+      colgados.push(t.on('tarea', (x) => logros.track('tarea', { id: x.id, name: x.titulo })), t.on('regreso', (x) => logros.track('regreso', { ...x })));
+    },
+  };
+  oir('modeready', (d) => { pintarNaves(d); soltarModo(); if (d?.instancia) intento(() => MODOS[d.mode]?.(d.instancia)); });
+  oir('mode', (d) => { if ((d?.mode || 'nave') === 'nave') soltarModo(); });
+  quitar.push(soltarModo);
 
   /* ── cuándo enseñar los avisos ── */
-  let salaVista = false, soltar = 0;
-  const retener = (ms) => { logros.hold(true); clearTimeout(soltar); if (ms) soltar = setTimeout(() => logros.hold(false), ms); };
+  // esperan mientras dura la cinemática, mientras duermes y un momento al embarcar, para que lo primero que se vea sea la nave
+  let salaVista = false, cinematica = false, duerme = false, hasta = 0, reloj = 0;
+  const revisar = () => {
+    clearTimeout(reloj); const resta = hasta - performance.now();
+    logros.hold(cinematica || duerme || resta > 0);
+    if (!cinematica && !duerme && resta > 0) reloj = setTimeout(revisar, resta + 30);
+  };
+  const esperar = (ms) => { hasta = Math.max(hasta, performance.now() + ms); revisar(); };
   oir('room', () => { salaVista = true; });
   oir('start', () => {
-    retener(2600);
+    esperar(2600);
     // la nave emite `room` al cambiar de sala; en la primera, según la versión, puede no hacerlo
     setTimeout(() => { if (!salaVista && M.lastRoom?.id) logros.track('room', { id: M.lastRoom.id, prev: null }); }, 900);
   });
-  oir('sleep', (d) => { if (d?.phase === 'wake') retener(1400); else retener(120000); });
-  quitar.push(() => clearTimeout(soltar));
+  oir('mode', (d) => { const antes = cinematica; cinematica = d?.mode === 'intro'; if (antes && !cinematica) esperar(2600); else revisar(); });
+  oir('sleep', (d) => { duerme = !!d && d.phase !== 'wake'; esperar(duerme ? 0 : 1400); });
+  quitar.push(() => clearTimeout(reloj));
 
   /* ── los paquetes de cada módulo ── */
   const ampliar = (ids) => { let n = 0; for (const id of ids || []) if (id && !montados.has(id)) { montados.add(id); n++; } if (n) logros.define(definicion()); temaInicial(); };

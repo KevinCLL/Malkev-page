@@ -26,6 +26,9 @@ export const MUNDOS = [
 export const ORDENES = ['ayuda', 'salas', 'ir', 'donde', 'buscar', 'juegos', 'sugerir', 'bitacora', 'leer', 'abrir', 'estado', 'rumbo', 'fecha', 'tripulacion', 'tirar', 'tema', 'historial', 'limpiar', 'reiniciar', 'eco', 'acerca'];
 export const HUEVOS = ['hola', 'sudo', 'xyzzy', '42', 'salir', 'rm', 'cafe', 'gato', 'ping', 'musica', 'abre', 'autodestruccion', 'matrix', 'te quiero', 'dormir'];
 const FENOMENOS = ['asteroides', 'cometa', 'nebulosa', 'pulsar', 'erupcion', 'tormenta', 'chatarra'];
+const HOJA = 'La Hoja Conocida', PLIEGUES = 'Los Pliegues';
+const A_PIE = (d) => d.seed != null;   // la lanzadera y el vuelo libre no traen semilla; el módulo de superficies, siempre
+const SEMILLAS = ['scan', 'planet', 'land', 'exotico', 'sistema'];   // todo lo que llega con semilla y se apunta en el diario
 const NUMEROS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince'];
 const letra = (n) => NUMEROS[n] || String(n);
 const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -121,7 +124,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   });
   paquete('camarote', () => {
     L('a-bordo', 10, 'cabezada', 'luna', 'Cabezada reglamentaria', 'Duerme en el camarote y despierta.', 'MALK-OS ha hecho tu guardia. No ha pasado nada, que es lo suyo.', { evento: 'sleep', donde: { phase: 'wake' } });
-    L('a-bordo', 35, 'seis-suenos', 'chispa', 'Seis sueños distintos', 'Sueña los seis sueños del camarote.', 'En uno de ellos, el dado por fin cae.', { evento: 'sleep', donde: { phase: 'dream' }, contar: 'distintos', clave: 'dream', objetivo: 6 });
+    L('a-bordo', 35, 'seis-suenos', 'chispa', 'Seis sueños distintos', 'Sueña los seis sueños del camarote.', 'Seis sueños. En el de la mesa de rol, el dado sigue sin caer.', { evento: 'sleep', donde: { phase: 'dream' }, contar: 'distintos', clave: 'dream', objetivo: 6 });
   });
 
   /* Bitácora */
@@ -139,12 +142,16 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   L('travesia', 20, 'nada-escapa', 'agujero', 'Nada escapa', 'Asómate al agujero negro del final de la ruta.', 'Aquí vive la pila de pendientes. Nada escapa de ella.', { evento: 'planet', donde: { id: 'abismo' } }, { recompensa: 'casco:eclipse' });
   L('travesia', 10, 'buen-traqueteo', 'aterrizaje', 'Con buen traqueteo', 'Baja a un mundo en la lanzadera.', 'Si traquetea, es buena señal. Ha traqueteado.', { evento: 'land' });
   L('travesia', 50, 'arena-de-siete-mundos', 'bandera', `Arena de ${letra(nM)} mundos`, `Aterriza en los ${letra(nM)} mundos con museo.`, `${mayus(letra(nM))} mundos, a 14 gramos de arena por viaje: ${14 * nM}. Los ha pesado Pulcro.`, { evento: 'land', conjunto: '@museos', clave: (d) => d.canon ?? d.id }, { recompensa: 'casco:astrolabio' });
-  L('travesia', 25, 'guia-de-museo', 'museo', 'Guía de museo', 'Consulta doce hitos distintos en los museos.', 'Doce hitos. Ya puedes hacer de guía.', { evento: 'landmark', contar: 'distintos', clave: (d) => `${d.planet}/${d.id}`, objetivo: 12 });
+  L('travesia', 25, 'guia-de-museo', 'museo', 'Guía de museo', 'Encuentra doce hitos distintos en la superficie de los mundos.', 'Doce hitos. Ya puedes hacer de guía.', { evento: 'landmark', contar: 'distintos', clave: (d) => `${d.planet}/${d.id}`, objetivo: 12 });
   L('travesia', 10, 'mundo-sin-hoja', 'radar', 'Mundo sin hoja', 'Escanea el planeta que se ve por la proa.', 'Ese mundo no sale en el Atlas. Estará en un doblez.', { evento: 'scan' });
-  L('travesia', 30, 'diez-semillas', 'semilla', 'Diez dobleces', 'Guarda diez semillas distintas en el diario.', 'Diez semillas. Con cada una, el mismo mundo vuelve a salir igual.', { evento: ['scan', 'planet', 'land'], contar: 'distintos', clave: 'seed', objetivo: 10 }, { recompensa: 'casco:faro' });
+  L('travesia', 30, 'diez-semillas', 'semilla', 'Diez dobleces', 'Guarda diez semillas distintas en el diario.', 'Diez semillas. Con cada una, el mismo mundo vuelve a salir igual.', { evento: SEMILLAS, contar: 'distintos', clave: 'seed', objetivo: 10 }, { recompensa: 'casco:faro' });
   L('travesia', 10, 'control-manual', 'mando', 'Control manual', 'Toma los mandos desde el sillón del puente.', 'MALK-OS suelta los mandos y se queda mirando el paisaje.', { evento: 'mode', donde: { mode: 'vuelo' } });
   paquete('sistemas-estelares', () => L('travesia', 20, 'a-lapiz', 'estrella', 'A lápiz', 'Visita tres sistemas estelares desde la consola de cartografía.', 'Tres estrellas más en el Atlas. A lápiz, por si acaso.', { evento: 'sistema', contar: 'distintos', clave: 'seed', objetivo: 3 }));
-  paquete('mundos-exoticos', () => L('travesia', 25, 'x-en-el-margen', 'ojo', 'Una equis en el margen', 'Cataloga cinco mundos exóticos distintos.', 'Cinco rarezas. El margen del Atlas empieza a quedarse corto.', { evento: 'scan', donde: { exotico: true }, contar: 'distintos', clave: (d) => d.seed ?? d.name, objetivo: 5 }));
+  paquete('mundos-exoticos', () => L('travesia', 25, 'x-en-el-margen', 'ojo', 'Una equis en el margen', 'Visita cinco mundos distintos en el atlas de lo imposible.', 'Cinco rarezas. El margen del Atlas empieza a quedarse corto.', { evento: ['exotico', 'scan'], donde: (d, c) => c.evento === 'exotico' || d.exotico === true, contar: 'distintos', clave: (d) => d.seed ?? d.name, objetivo: 5 }));
+  paquete('superficies', () => {
+    L('travesia', 15, 'huellas-propias', 'aterrizaje', 'Huellas propias', 'Baja a pie a la superficie de un mundo.', 'Pulcro ya tiene el aspirador preparado para tu vuelta.', { evento: 'land', donde: A_PIE });
+    L('travesia', 25, 'cinco-horizontes', 'luna', 'Cinco horizontes', 'Pasea por cinco mundos distintos.', 'Cinco horizontes. Vistos de cerca, ninguno es recto.', { evento: 'land', donde: A_PIE, contar: 'distintos', clave: (d) => d.canon ?? d.id ?? d.seed, objetivo: 5 });
+  });
   paquete('fenomenos', () => {
     L('travesia', 10, 'solo-ventanilla', 'cometa', 'Solo ventanilla', 'Coincide con un cometa en pleno vuelo.', 'Parece que corre, pero lleva siglos llegando.', { evento: 'phenomenon', donde: { type: 'cometa' } });
     L('travesia', 20, 'no-has-sido-tu', 'rayo', 'No has sido tú', 'Atraviesa una tormenta iónica hasta salir de ella.', 'La consola ha chisporroteado. No has sido tú.', { evento: 'phenomenon', donde: { type: 'tormenta', phase: ['exit', 'end'] } });
@@ -154,10 +161,13 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   /* Guardia */
   L('guardia', 5, 'primera-orden', 'consola', 'Primera orden', 'Escribe una orden en el ordenador de a bordo.', 'MALK-OS contesta en una línea. Dos, si está hablador.', { evento: 'command' });
   L('guardia', 25, 'manual-leido', 'consola', 'Manual leído', 'Prueba doce órdenes de las que salen en la ayuda.', `Doce. El manual trae ${ORDENES.length}, pero nadie llega al final.`, { evento: 'command', contar: 'distintos', clave: 'name', objetivo: 12, donde: { name: ORDENES } }, { recompensa: 'hud:fosforo' });
-  paquete('paseo-espacial', () => L('guardia', 15, 'noventa-metros', 'cohete', 'Noventa metros de cable', 'Sal a pasear por el casco desde la esclusa.', 'Noventa metros de cable y ninguna prisa por recogerlos.', { evento: 'mode', donde: { mode: 'paseo' } }));
+  paquete('paseo-espacial', () => {
+    L('guardia', 15, 'noventa-metros', 'cohete', 'Noventa metros de cable', 'Sal a pasear por el casco desde la esclusa.', 'Noventa metros de cable y ninguna prisa por recogerlos.', { evento: 'mode', donde: { mode: 'paseo' } });
+    L('guardia', 30, 'chapa-y-pintura', 'llave', 'Chapa y pintura', 'Termina todas las reparaciones del casco en un mismo paseo.', 'El casco ha quedado como nuevo. Como nuevo de hace años.', { evento: 'regreso', donde: (d) => d.total > 0 && d.completadas >= d.total });
+  });
   paquete('sala-maquinas', () => {
-    L('guardia', 15, 'de-nada', 'llave', 'De nada', 'Repara a mano una avería del reactor.', 'Tuerca ha dicho «hmpf». Traducido: bien hecho.', { evento: 'reactor', donde: { evento: 'reparada', motivo: { no: 'drones' } } });
-    L('guardia', 25, 'tres-averias', 'tuerca', 'Mano para las tres', 'Repara las tres clases de avería: calor, fuga y contención.', 'Las tres. Tuerca te deja mirar su caja de herramientas. Mirar.', { evento: 'reactor', donde: { evento: 'reparada', motivo: { no: 'drones' } }, conjunto: ['sobrecalentamiento', 'fuga', 'contencion'], clave: 'tipo' });
+    L('guardia', 15, 'de-nada', 'llave', 'De nada', 'Repara a mano una avería del reactor.', 'Tuerca ha dicho «hmpf». Traducido: bien hecho.', { evento: 'reactor', donde: { evento: 'reparada', motivo: 'jugador' } });
+    L('guardia', 25, 'tres-averias', 'tuerca', 'Mano para las tres', 'Repara las tres clases de avería: calor, fuga y contención.', 'Las tres. Tuerca te deja mirar su caja de herramientas. Mirar.', { evento: 'reactor', donde: { evento: 'reparada', motivo: 'jugador' }, conjunto: ['sobrecalentamiento', 'fuga', 'contencion'], clave: 'tipo' });
     L('guardia', 35, 'guardia-impecable', 'reactor', 'Guardia impecable', 'Termina un turno del reactor con el 85 % del tiempo estable.', 'Tres minutos sin regulador y el café sin derramar.', { evento: 'reactor', donde: { evento: 'turno', fase: 'fin', 'resultado.razon': 'fin', 'resultado.estable': { min: .85 } } }, { recompensa: 'casco:cobre' });
   });
   L('guardia', 60, 'nada-pendiente', 'insignia', 'Nada pendiente', 'Completa todas las misiones.', 'No queda nada en la lista. Ahora, sin lista.', { requiere: '@misiones' }, { recompensa: 'casco:leyenda' });
@@ -207,7 +217,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
         paso('rumbo', 'Sal al universo desde la mesa holográfica', { evento: ['mode', 'planet'], donde: (d, c) => c.evento === 'planet' || d.mode === 'universo' }),
         paso('escanear', 'Escanea el planeta de proa', { evento: 'scan' }, 'La consola de escaneo está en el puente, junto al ventanal.'),
         paso('aterrizar', 'Aterriza en tres mundos distintos', { evento: 'land', contar: 'distintos', clave: (d) => d.canon ?? d.id ?? d.seed, objetivo: 3 }, 'La consola de la lanzadera está en el puente, a babor. En vuelo libre también se aterriza.'),
-        paso('semillas', 'Guarda cinco semillas distintas en el diario', { evento: ['scan', 'planet', 'land'], contar: 'distintos', clave: 'seed', objetivo: 5 }, 'Cada escaneo de proa trae un mundo nuevo, con su semilla.'),
+        paso('semillas', 'Guarda cinco semillas distintas en el diario', { evento: SEMILLAS, contar: 'distintos', clave: 'seed', objetivo: 5 }, 'Cada escaneo de proa trae un mundo nuevo, con su semilla.'),
       ] },
     con('recreativas') && { id: 'cerrar-el-salon', nombre: 'Cerrar el salón', icono: 'mando', color: '#ff7bd5', puntos: 35, lugar: 'Sala recreativa', duracion: '15 minutos', recompensa: 'casco:neon',
       descripcion: 'Seis máquinas encendidas y nadie que eche la persiana.', cierre: 'Las máquinas se quedan encendidas. Alguien tiene que hacer compañía.',
@@ -237,8 +247,9 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
       pasos: [
         con('paseo-espacial') && paso('esclusa', 'Entra en la esclusa', { evento: 'room', donde: { id: 'esclusa' } }),
         con('paseo-espacial') && paso('fuera', 'Engancha el cable y sal al casco', { evento: 'mode', donde: { mode: 'paseo' } }, 'Primero, el cable.'),
+        con('paseo-espacial') && paso('casco', 'Repara algo en el casco', { evento: 'tarea', donde: { id: { no: 'esclusa' } } }, 'El visor señala lo que hay roto. Acércate y mantén pulsado el botón de usar.'),
         !con('paseo-espacial') && paso('maquinas', 'Entra en la sala de máquinas', { evento: 'room', donde: { id: 'maquinas' } }),
-        con('sala-maquinas') && paso('averia', 'Repara a mano una avería del reactor', { evento: 'reactor', donde: { evento: 'reparada', motivo: { no: 'drones' } } }, 'Si no hay ninguna, empieza un turno de guardia y espera.'),
+        con('sala-maquinas') && paso('averia', 'Repara a mano una avería del reactor', { evento: 'reactor', donde: { evento: 'reparada', motivo: 'jugador' } }, 'Si no hay ninguna, empieza un turno de guardia y espera.'),
         con('sala-maquinas') && paso('turno', 'Termina un turno de guardia', { evento: 'reactor', donde: { evento: 'turno', fase: 'fin', 'resultado.razon': 'fin' } }, 'Son tres minutos sin regulador automático.'),
       ].filter(Boolean) },
   ].filter(Boolean);
@@ -257,7 +268,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   return {
     logros, misiones, desbloqueables, categorias: CATEGORIAS, rangos, planetas: info,
     catalogos: { salas, museos, ruta },
-    sistemas: { malkevnia: 'La Hoja Conocida', procedural: 'Los Pliegues', pliegues: 'Los Pliegues' },
+    sistemas: { malkevnia: HOJA, aficiones: HOJA, 'vuelo-libre': HOJA, universo: HOJA, procedural: PLIEGUES, pliegues: PLIEGUES, proa: PLIEGUES, 'a pie': PLIEGUES, sistema: PLIEGUES, atlas: 'El margen del Atlas' },
     tipos: { rocoso: 'Rocoso', desertico: 'Desértico', oceanico: 'Oceánico', archipielago: 'Archipiélago', vergel: 'Vergel', tundra: 'Tundra', pantanoso: 'Pantanoso', volcanico: 'Volcánico', helado: 'Helado',
       gaseoso: 'Gigante gaseoso', jupiter_caliente: 'Júpiter caliente', gigante_helado: 'Gigante helado', mini_neptuno: 'Minineptuno', museo: 'Mundo con museo' },
   };

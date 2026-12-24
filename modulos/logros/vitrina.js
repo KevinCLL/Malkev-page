@@ -50,12 +50,12 @@ export function crearVitrina(THREE, logros, op = {}) {
   const plano = (l, w, h, x, y, z, extra = {}) => { const m = new THREE.Mesh(usa(new THREE.PlaneGeometry(w, h)), usa(new THREE.MeshBasicMaterial({ map: l.t, toneMapped: false, ...extra }))); m.position.set(x, y, z); group.add(m); return m; };
   plano(P, W_PANEL, H_INT, X_PANEL, 0, .052);
   const placa = plano(R, .5, .052, 0, -.757, .262); placa.rotation.x = -.85;   // inclinada hacia quien mira
-  const capa = plano(C, W_MED, H_INT, X_MED, 0, .078, { transparent: true, depthWrite: false }); capa.renderOrder = 1;
+  const capa = plano(C, W_MED, H_INT, X_MED, 0, .068, { transparent: true, depthWrite: false }); capa.renderOrder = 1;
 
   /* ── medallas (un hexágono por logro) y monedas (una por misión) ── */
   let ids = [], sitios = new Map(), hexes = null, monedas = null;
-  const perfil = (r, n) => { const g = new THREE.LatheGeometry([[0, .013], [r * .8, .013], [r * .97, .005], [r, -.008], [r * .98, -.012]].map(([a, b]) => new THREE.Vector2(a, b)), n); g.rotateX(Math.PI / 2); return g.toNonIndexed(); };
-  const mMed = usa(new THREE.MeshStandardMaterial({ roughness: .34, metalness: .62, flatShading: true }));
+  const perfil = (r, n) => { const g = new THREE.LatheGeometry([[0, .006], [r * .86, .006], [r * .97, .002], [r, -.004], [r * .98, -.006]].map(([a, b]) => new THREE.Vector2(a, b)), n); g.rotateX(Math.PI / 2); return g.toNonIndexed(); };
+  const mMed = usa(new THREE.MeshStandardMaterial({ roughness: .42, metalness: .35, flatShading: true }));
   function colocar() {
     const ls = logros.list(), ms = logros.missions(), clave = ls.map((x) => x.id).join() + '|' + ms.map((x) => x.id).join();
     const igual = clave === ids.clave; ids = [...ls, ...ms]; ids.clave = clave; if (igual) return; sitios = new Map();
@@ -70,8 +70,7 @@ export function crearVitrina(THREE, logros, op = {}) {
     for (const [, s] of sitios) poner(s, 1);
     for (const m of [hexes, monedas]) if (m) { m.userData.ilumIgnorar = true; m.computeBoundingSphere(); group.add(m); }
   }
-  const giro = new THREE.Quaternion(), eje = new THREE.Vector3(0, 1, 0);
-  function poner(s, k, ang = 0) { const m = s.moneda ? monedas : hexes; if (!m) return; m.setMatrixAt(s.i, mt.compose(v3(s.x, s.y, .06 + (k - 1) * .05), giro.setFromAxisAngle(eje, ang), v3(k, k, k))); m.instanceMatrix.needsUpdate = true; }
+  function poner(s, k) { const m = s.moneda ? monedas : hexes; if (!m) return; m.setMatrixAt(s.i, mt.compose(v3(s.x, s.y, .057 + (k - 1) * .004), q0, v3(k, k, k))); m.instanceMatrix.needsUpdate = true; }
 
   /* ── dibujo ── */
   const corta = (g, texto, max, n) => { const out = []; let l = ''; for (const w of String(texto).split(/\s+/)) { const p = l ? l + ' ' + w : w; if (g.measureText(p).width > max && l) { out.push(l); l = w; } else l = p; } if (l) out.push(l); if (out.length > n) { out.length = n; out[n - 1] = out[n - 1].replace(/[ ,.;]*$/, '…'); } return out; };
@@ -105,14 +104,14 @@ export function crearVitrina(THREE, logros, op = {}) {
     g.fillStyle = 'rgba(255,255,255,.022)'; for (let k = 0; k < H; k += 4) g.fillRect(0, k, W, 1.4);
     P.t.needsUpdate = true;
   }
-  const col = new THREE.Color(), APAGADA = '#453b6b';
+  const col = new THREE.Color(), col2 = new THREE.Color(), APAGADA = '#453b6b';
   const hexa = (g, x, y, r) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); };
   function dibujarMedallas(t) {
     colocar(); const { g, c } = C, W = c.width, H = c.height; g.clearRect(0, 0, W, H);
     const aX = (x) => (x - X_MED + W_MED / 2) * PX, aY = (y) => (H_INT / 2 - y) * PX;
     for (const it of ids) {
       const s = sitios.get(it.id), color = it.color || t['--accent'], x = aX(s.x), y = aY(s.y), k = s.r * PX, m = s.moneda ? monedas : hexes;
-      m.setColorAt(s.i, col.set(it.hecho ? mezclar(color, '#1a1230', .5) : APAGADA));
+      s.reposo = it.hecho ? mezclar(color.startsWith('#') ? color : '#b59bff', '#1a1230', .5) : APAGADA; s.vivo = color.startsWith('#') ? color : '#b59bff'; m.setColorAt(s.i, col.set(s.reposo));
       if (it.hecho) { const h = g.createRadialGradient(x, y, 2, x, y, k * 1.25); h.addColorStop(0, rgba(color.startsWith('#') ? color : '#b59bff', .42)); h.addColorStop(1, rgba(color.startsWith('#') ? color : '#b59bff', 0)); g.fillStyle = h; g.fillRect(x - k * 1.3, y - k * 1.3, k * 2.6, k * 2.6); }
       const cc = color.startsWith('#') ? color : '#b59bff'; if (s.moneda) { g.beginPath(); g.arc(x, y, k * .93, 0, Math.PI * 2); } else hexa(g, x, y, k * .93);
       g.fillStyle = it.hecho ? rgba(cc, .2) : 'rgba(6,3,14,.34)'; g.fill(); g.lineWidth = it.hecho ? 2.6 : 1.6; g.strokeStyle = it.hecho ? cc : rgba(t['--muted'], .42); g.stroke();
@@ -159,7 +158,10 @@ export function crearVitrina(THREE, logros, op = {}) {
       maqueta.update(t); mHaz.opacity = .3 + Math.sin(t * .86) * .05;   // 7,3 s por vuelta, como la lámpara del reactor
       for (const [id, t0] of pulsos) {
         const s = sitios.get(id); if (!s) { pulsos.delete(id); continue; } if (t0 == null) { pulsos.set(id, t); continue; }
-        const k = (t - t0) / 1.8; if (k >= 1) { poner(s, 1); pulsos.delete(id); } else poner(s, 1 + Math.sin(k * Math.PI) * .5, k * Math.PI * 2 * (1 - (1 - k) ** 2) / Math.max(k, .001));
+        // al conseguirse, la medalla crece y se enciende detrás de su icono
+        const k = Math.min(1, (t - t0) / 1.8), e = Math.sin(k * Math.PI), m = s.moneda ? monedas : hexes;
+        poner(s, 1 + e * .32); m?.setColorAt(s.i, col.set(s.reposo).lerp(col2.set(s.vivo), e).multiplyScalar(1 + e * 1.6)); if (m?.instanceColor) m.instanceColor.needsUpdate = true;
+        if (k >= 1) pulsos.delete(id);
       }
     },
     dispose() { offs.forEach((f) => f()); maqueta.dispose(); for (const m of [hexes, monedas, armario, tiras]) m?.dispose?.(); hexes?.geometry.dispose(); monedas?.geometry.dispose(); liberar.forEach((x) => x.dispose()); group.removeFromParent(); },
