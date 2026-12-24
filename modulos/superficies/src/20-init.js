@@ -74,8 +74,10 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   raiz.add(cielo.grupo);
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh);
-  const flora = crearFlora(P, U, campo, Q, cuevas);
-  if (flora) raiz.add(flora.grupo);
+  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil);
+  if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
+  const hierba = crearHierba(P, U, Q, uPerfil, mapa);
+  if (hierba) raiz.add(hierba.grupo);
   const fauna = crearFauna(P, U, campo, Q);
   if (fauna) raiz.add(fauna.grupo);
   const clima = crearParticulas(P, U, campo, Q);
@@ -141,7 +143,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) flora.update(camPos, dt, pausado);
+    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : 2.2);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec);
     if (cuevas) cuevas.update(camPos, dt);
@@ -174,7 +176,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (destruido) return;
     destruido = true;
     jugador.dispose(); hud?.dispose(); audio?.dispose();
-    terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
+    terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); hierba?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
     matTerreno.dispose(); mapa.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
@@ -188,7 +190,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
-  Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
+  Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, hierba, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
   const api = {
     ready, update, render, dispose, perfil: P, campo,
     get estado() { return estado; },

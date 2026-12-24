@@ -133,6 +133,18 @@ float spSombraNube(vec3 wp){
 }
 `;
 
+// reflejo barato del cielo en metales, cristales y agua tranquila
+const GLSL_ESPEJO = /* glsl */`
+uniform vec3 uSueloRef;
+vec3 spEspejo(vec3 v,vec3 n,float rug){
+  vec3 r=reflect(v,n);
+  vec3 arriba=spSky(normalize(vec3(r.x,abs(r.y)+rug*0.25,r.z)));
+  float nb=texture2D(uTexN,r.xz/(abs(r.y)+0.35)*0.10+uCloudOff*0.2).r;
+  arriba+=uHorizon*smoothstep(0.52,0.75,nb)*0.35*(1.0-rug);
+  return mix(uSueloRef*(0.10+0.90*uDia)+uHorizon*0.12,arriba,smoothstep(-0.25-rug*0.5,0.12+rug*0.5,r.y));
+}
+`;
+
 // Curvatura: cuanto más lejos de la cámara, más baja el suelo (horizonte de planeta).
 const GLSL_CURVA_PARS = /* glsl */`
 uniform float uCurv;

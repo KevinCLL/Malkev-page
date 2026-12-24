@@ -1,7 +1,6 @@
 
 /* STUBS TEMPORALES */
 function crearCuevas() { return null; }
-function crearFlora() { return null; }
 function crearFauna() { return null; }
 function crearParticulas() { return null; }
 function crearBase() { return { grupo: new THREE.Group(), update() {}, dispose() {} }; }

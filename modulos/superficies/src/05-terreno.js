@@ -35,14 +35,80 @@ uniform sampler2D uTexS; uniform sampler2D uTexR;
 uniform vec4 uEsc; // repeticiones por metro del suelo y de la roca, umbral de roca, nitidez
 uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1; uniform vec3 uBosque;
 uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
-uniform float uSnow; uniform int uArq; uniform float uRug;
+uniform float uSnow; uniform float uNieveOn; uniform int uArq; uniform float uRug;
 uniform vec2 uLejos; // distancia a la que las plantas pasan a ser color
 uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
 vec3 spNW;
 float spRoughK;
+float spRefK;
 vec3 spEmisT;
+float spH2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+// el mismo hash entero que hash2() de JavaScript: así el color sigue a la geometría
+float spHE(ivec2 p,int s){uint h=uint(p.x)*374761393u+uint(p.y)*668265263u+uint(s)*2147483647u;h=(h^(h>>13))*1274126177u;h^=h>>16;return float(h>>8)/16777216.0;}
+float spFaceta(vec2 q,float T){vec2 g=q/T;ivec2 i=ivec2(floor(g));vec2 f=g-floor(g);int k=spHE(i,71)>0.5?(f.x>f.y?1:2):(f.x+f.y<1.0?3:4);return spHE(i,90+k);}
 `;
 
+// Acabados de los mundos con reglas propias: solo se compila el del planeta actual.
+const ESTILO_GLSL = {
+  ciudad: /* glsl */`
+  { vec2 dc=abs(fract(q/64.0+0.5)-0.5)*64.0; float dS=min(dc.x,dc.y); bool ejeZ=dc.x<dc.y;
+    vec2 al=ejeZ?vec2(q.y,q.x-round(q.x/64.0)*64.0):vec2(q.x,q.y-round(q.y/64.0)*64.0); float ic=ejeZ?round(q.x/64.0):round(q.y/64.0)+37.0;
+    float calle=smoothstep(9.3,9.1,dS),acera=smoothstep(12.6,12.4,dS)*(1.0-calle),cruce=smoothstep(9.4,9.0,max(dc.x,dc.y)); float hc=spH2(vec2(ic,3.0));
+    vec3 plaza=mix(uC1,uC2,step(0.5,fract((floor(q.x/2.0)+floor(q.y/2.0))*0.5)))*(0.55+0.5*s1.a); vec3 asf=vec3(0.030,0.032,0.040)*(0.8+0.6*m3.a);
+    col=mix(plaza,vec3(0.20,0.21,0.25)*(0.85+0.3*step(0.06,fract(al.x/3.0))),acera); col=mix(col,asf,calle);
+    float raya=smoothstep(0.17,0.10,abs(al.y))*step(0.45,fract(al.x/7.0))*(1.0-cruce)*calle; float ceb=step(0.5,fract(al.y/1.3))*smoothstep(9.4,9.6,max(dc.x,dc.y))*smoothstep(12.4,12.2,max(dc.x,dc.y))*calle;
+    col=mix(col,vec3(0.75,0.72,0.6),max(raya,ceb*0.8));
+    float neon=smoothstep(0.24,0.12,abs(dS-9.7)); spEmisT+=mix(uEmis,uC3,step(0.5,hc))*neon*(0.12+1.5*uNight);
+    float sen=sign(al.y),car=smoothstep(0.75,0.35,abs(abs(al.y)-4.3)); float s=al.x*sen+uT*-(13.0+9.0*hc); float ps=s/52.0+spH2(vec2(ic,sen)); float co=fract(ps),hay=step(0.35,spH2(vec2(floor(ps),ic+sen*9.0)));
+    float cab=smoothstep(0.0,0.006,co)*smoothstep(0.045,0.004,co); spEmisT+=(sen>0.0?vec3(1.0,0.86,0.62):vec3(1.0,0.10,0.06))*car*cab*hay*calle*(0.5+2.2*uNight);
+    float mj=smoothstep(0.50,0.62,m2.r*0.7+m1.g*0.4); spRoughK=mix(0.75,0.08,mj*(calle+acera*0.6)); spRefK=mj*(calle+acera*0.5)*0.9+0.06; spNW=normalize(mix(spNW,wn,max(calle,mj)*0.9)); }`,
+  maquina: /* glsl */`
+  { vec2 g=q/16.0,f=fract(g)-0.5,id=floor(g); float h1=spH2(id),h2=fract(h1*17.3),sm=max(abs(f.x),abs(f.y)); vec2 p4=f*16.0;
+    col*=(0.75+0.5*h2)*mix(1.0,0.22,smoothstep(0.468,0.480,sm)); vec2 rm=abs(abs(p4)-7.0); col*=1.0-0.45*smoothstep(0.26,0.20,length(rm));
+    float ln=h1<0.5?abs(p4.x-(h1*4.0-1.0)*5.0):abs(p4.y-(h1*4.0-3.0)*5.0); float tr=smoothstep(0.20,0.09,ln)*step(0.30,h2)*step(sm,0.468)*(1.0-rockK); float s=h1<0.5?q.y:q.x;
+    float pul=pow(0.5+0.5*sin(s*0.20-uT*2.6+h1*30.0),18.0); spEmisT+=uEmis*tr*(0.30+3.0*pul)*(0.35+0.9*uNight); col=mix(col,vec3(0.02),tr*0.8);
+    float rej=step(0.80,h2)*step(max(abs(p4.x),abs(p4.y)),5.0); float ba=step(0.5,fract(p4.x*1.4)); col=mix(col,vec3(0.015),rej*ba*0.9); spEmisT+=uEmis*rej*ba*0.22*(0.5+0.5*sin(uT*1.3+h1*9.0));
+    spRoughK=mix(0.42,0.75,r1.b*0.5); spRefK=0.34; }`,
+  tablero: /* glsl */`
+  { vec2 id=floor(q/24.0+1e-4); float par=mod(id.x+id.y,2.0); vec2 f=abs(fract(q/24.0)-0.5); float vt=texture2D(uTexN,q*0.021+(m2.rg-0.5)*0.12+par*0.3).b,v2=texture2D(uTexN,q*0.083+m2.gr*0.08).b;
+    vec3 cl=mix(vec3(0.80,0.77,0.70),vec3(0.42,0.37,0.33),smoothstep(0.30,0.95,vt)*0.75+smoothstep(0.55,1.0,v2)*0.2); vec3 os=mix(vec3(0.022,0.022,0.030),vec3(0.42,0.34,0.20),smoothstep(0.55,1.0,vt)*0.55+smoothstep(0.75,1.0,v2)*0.2);
+    col=mix(cl,os,par); float fi=smoothstep(0.4915,0.4935,max(f.x,f.y))*step(0.9,wn.y); col=mix(col,vec3(0.83,0.57,0.20),fi); spEmisT+=vec3(1.0,0.62,0.22)*fi*(0.02+0.55*uNight);
+    spRoughK=0.10; spRefK=0.50; spNW=wn; cav=1.0; }`,
+  pixel: /* glsl */`
+  { vec2 bq=floor(q*0.5+1e-3); vec2 px=floor(q*4.0); float hp=spH2(px),hb=spH2(bq); float lado=1.0-smoothstep(0.80,0.97,wn.y); vec3 tp=mix(land/max(tono,0.12),uNieve*0.95,step(uSnow,vSpH+hb*6.0))*(0.84+0.30*hp)*(0.92+0.16*hb); { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; wn=normalize(mix(wn,fn,smoothstep(160.0,60.0,camD))); lado=1.0-smoothstep(0.90,0.985,wn.y); }
+    float yb=floor(vSpH*4.0); vec2 lv=abs(wn.x)>abs(wn.z)?vec2(floor(q.y*4.0),yb):vec2(floor(q.x*4.0),yb); float hl=spH2(lv); vec3 dr=mix(vec3(0.36,0.23,0.13),uRoca*1.4,smoothstep(0.35,0.6,m1.r+vSpH*0.004))*(0.75+0.45*hl);
+    float cesped=step(fract(vSpH+0.001),1.0)*smoothstep(0.62,0.66,fract(vSpH)+0.12*hl); col=mix(tp,mix(dr,tp*0.9,cesped),lado); vec2 fe=abs(fract(q*0.5)-0.5); col*=1.0-0.18*smoothstep(0.485,0.497,max(fe.x,fe.y))*(1.0-lado); spNW=wn; spRoughK=0.95; cav=1.0; }`,
+  papel: /* glsl */`
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; float hh=spFaceta(q,17.0);
+    col=mix(mix(uC0,uC3,0.35+0.4*hh),hh>0.66?uC1:uC2,hh>0.45?0.62:0.0)*(0.94+0.10*m3.g+0.05*nC); col=mix(col,vec3(dot(col,vec3(0.333)))*1.15,0.12); spNW=normalize(fn+vec3(nC,0.0,m3.g-0.5)*0.05); spRoughK=0.88; cav=1.0; }`,
+  vitral: /* glsl */`
+  { vec2 p=vec2(q.x+vSpH*0.35,q.y-vSpH*0.25)/3.6,ip=floor(p),fp=p-ip; float d1=9.0,d2=9.0; vec2 im=vec2(0.0); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=vec2(spH2(ip+g),spH2(ip+g+41.0)); float d=distance(g+o,fp); if(d<d1){d2=d1;d1=d;im=ip+g;}else if(d<d2)d2=d; }
+    float hh=spH2(im+7.0),aw=fwidth(p.x)+fwidth(p.y); float vd=smoothstep(0.05,0.09+aw,d2-d1); vec3 cc=0.5+0.5*cos(6.2831*(hh*0.85+m1.r*0.6+vec3(0.0,0.33,0.67))); cc=mix(cc,spRamp4(uC0,uC1,uC2,uC3,hh)*1.6,0.45); cc*=0.75+0.5*m3.g;
+    col=mix(vec3(0.018,0.016,0.022),cc*0.62,vd); spEmisT+=cc*vd*(0.05+0.42*uNight)*(0.6+0.4*sin(uT*0.4+hh*40.0)); spRoughK=mix(0.7,0.07,vd); spRefK=0.40*vd; spNW=normalize(mix(wn,normalize(wn+vec3(hh-0.5,0.0,fract(hh*7.0)-0.5)*0.25),vd)); cav=1.0; }`,
+  tinta: /* glsl */`
+  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float dir=dot(q,normalize(wn.xz+1e-3).yx*vec2(1.0,-1.0)); float tr=sin(dir*4.6+nC*2.4+nB*3.0)*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
+    float tr2=smoothstep(som*1.15,som*1.15-0.25,tr)*step(0.12,som); float man=smoothstep(0.56,0.72,m1.r*0.55+m2.g*0.5+slope*0.4); vec3 pap=vec3(0.86,0.84,0.77)*(0.94+0.08*m3.g+0.03*nC); float tin=clamp(max(cont*0.42*smoothstep(700.0,60.0,camD),mix(som*0.55,tr2*0.72,smoothstep(130.0,30.0,camD)))+man*0.30+smoothstep(0.35,0.8,slope)*0.35,0.0,0.96);
+    col=mix(pap,vec3(0.020,0.020,0.030),tin); spNW=wn; spRoughK=0.95; cav=1.0; }`,
+  acuarela: /* glsl */`
+  { float w=m1.r*0.55+m2.g*0.35+vSpH*0.0035+(s2.b-0.4)*0.06; float e=w*7.0,fe=fract(e),ce=floor(e); vec3 a=mix(spRamp4(uC0,uC1,uC2,uC3,fract(ce*0.381)),spRamp4(uC0,uC1,uC2,uC3,fract(ce*0.381+0.381)),smoothstep(0.80,1.0,fe)); float filo=smoothstep(0.72,0.93,fe)*smoothstep(1.0,0.95,fe);
+    col=a*(1.0-filo*0.34)*(0.90+0.20*m3.g); col=mix(col,vec3(0.95,0.93,0.89),0.16+0.20*smoothstep(0.55,0.8,m2.a)); col*=1.0-0.10*smoothstep(0.35,0.9,m3.b); spNW=normalize(mix(spNW,wn,0.75)); spRoughK=0.95; cav=mix(cav,1.0,0.7); }`,
+  prisma: /* glsl */`
+  { vec3 vv=normalize(cameraPosition-vSpWorld); float ih=vSpH*0.010+nA*0.30+nB*0.10+dot(vv,wn)*0.55; vec3 ir=0.5+0.5*cos(6.2831*(ih+vec3(0.0,0.33,0.67))); col=mix(col,ir*tono*0.62,0.74); spEmisT+=ir*ir*(0.03+0.16*uNight); spRoughK=0.20; spRefK=0.30; }`,
+  metal: /* glsl */`
+  { float lm=dot(col,vec3(0.3,0.59,0.11)); col=mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(0.34,0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(0.34,0.9,ox); spNW=normalize(mix(wn,spNW,0.40)); }`,
+  diamante: /* glsl */`
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
+    col=mix(col,vec3(0.55,0.68,0.80),0.55)*(0.45+0.7*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
+  hexa: /* glsl */`
+  { float a=2.9; vec2 h=vec2((q.x*0.57735-q.y/3.0)/a,q.y*2.0/3.0/a); vec3 c3=vec3(h.x,h.y,-h.x-h.y),rn=round(c3),df=abs(rn-c3); if(df.x>df.y&&df.x>df.z)rn.x=-rn.y-rn.z; else if(df.y>df.z)rn.y=-rn.x-rn.z; vec2 cn=vec2(a*1.73205*(rn.x+rn.y*0.5),a*1.5*rn.y); vec2 dl=abs(q-cn); float eh=max(dl.x,dl.x*0.5+dl.y*0.866)/(a*0.866); float hx=spH2(rn.xy);
+    float arr=smoothstep(0.75,0.95,wn.y); col=mix(rock*(0.75+0.5*sin(vSpH*7.0+hx*9.0)*0.2),mix(uRoca,uC2,0.35)*(0.70+0.65*hx)*tono,arr); col*=1.0-0.65*smoothstep(0.93,0.985,eh)*arr; float mi=step(0.93,hx)*arr; col=mix(col,uC3*1.1,mi*0.7); spEmisT+=uC3*mi*(0.10+0.8*uNight)*(0.6+0.4*sin(uT+hx*50.0)); spNW=normalize(mix(spNW,wn,arr*0.55)); }`,
+  ondas: /* glsl */`
+  { float f=sin(q.x*0.11)*sin(q.y*0.073)+sin(q.x*0.047+1.0)*sin(q.y*0.131+2.0); float li=smoothstep(0.30,0.02,abs(f)); col=mix(col*0.55,uC3*tono,li*(1.0-rockK)); float on=pow(0.5+0.5*sin(abs(f)*13.0-uT*2.2),10.0); spEmisT+=uEmis*on*(1.0-li)*0.55*(0.15+0.85*uNight)*(1.0-rockK)*smoothstep(500.0,60.0,camD); }`,
+  cuantico: /* glsl */`
+  { float a=0.0; for(int i=0;i<4;i++){ vec2 c=(vec2(spH2(vec2(float(i),1.0)),spH2(vec2(float(i),2.0)))-0.5)*420.0; a+=sin(distance(q,c)*0.42-uT*1.6+float(i)); } a*=0.25; float aw=fwidth(a); float li=smoothstep(0.05+aw,0.0,abs(a-0.25))+smoothstep(0.05+aw,0.0,abs(a+0.25)); vec2 re=abs(fract(q/4.0)-0.5); float rj=smoothstep(0.488,0.497,max(re.x,re.y)); float pr=smoothstep(0.35,0.75,m1.r+a*0.2);
+    col=mix(col*0.55,uC2*tono,pr*0.35); spEmisT+=mix(uC2,uC3,0.4)*(li*0.7*pr+rj*0.16)*(0.25+0.9*uNight)*smoothstep(420.0,40.0,camD); spRoughK=0.14; spRefK=0.42; }`,
+};
+const REFLEJO_ARQ = { hielo: 0.22, cristal: 0.22 };
 const TERRENO_COLOR = /* glsl */`
 {
   // agujeros de las bocas de cueva (solo trozos marcados)
@@ -84,7 +150,7 @@ const TERRENO_COLOR = /* glsl */`
   vec3 rock=uRoca*max(0.30,1.0+(r1.a-0.45)*1.2+(r2.a-0.45)*1.5)*(0.88+0.24*m2.g);
   rock=mix(rock,rock*land/max(dot(land,vec3(0.333)),0.05)*0.9,0.22);
   vec3 col=mix(land,rock,rockK);
-  spRoughK=0.93;
+  spRoughK=0.93; spRefK=0.0;
   spEmisT=vec3(0.0);
   // normales de detalle en el mundo
   vec2 t1=s1.rg*2.0-1.0,t2=(s2.rg*2.0-1.0)*mat2(0.83,0.557,-0.557,0.83);
@@ -129,6 +195,7 @@ const TERRENO_COLOR = /* glsl */`
   } else if(uArq==11){ // mar de nubes
     col=mix(uC2,uC3,clamp(nA*0.5+0.5+slope,0.0,1.0))*(0.8+0.4*s2.b);
   }
+  /*ESTILO*/
   // bioluminiscencia: motas y venas en el suelo de noche, solo cerca
   if(uBiolum>0.05&&uArq!=11){
     float m=smoothstep(0.62,0.80,m3.a+0.12*vSpBio.x)*smoothstep(0.45,0.7,s1.b);
@@ -149,7 +216,7 @@ const TERRENO_COLOR = /* glsl */`
     if(uLiqTipo==1)col=mix(col,vec3(0.95),esp*0.75*(1.0-rockK)*smoothstep(500.0,60.0,camD));
   }
   // nieve: se acumula en lo alto y en lo llano, y rellena los huecos de la textura
-  float sn=smoothstep(uSnow-16.0,uSnow+8.0,vSpH+nA*30.0+(s2.b-0.4)*10.0)*(1.0-smoothstep(0.30,0.46,slope+(r2.b-0.5)*0.15));
+  float sn=uNieveOn*smoothstep(uSnow-16.0,uSnow+8.0,vSpH+nA*30.0+(s2.b-0.4)*10.0)*(1.0-smoothstep(0.30,0.46,slope+(r2.b-0.5)*0.15));
   col=mix(col,uNieve*(0.80+0.30*s1.a+0.08*nC),sn);
   spNW=normalize(mix(spNW,normalize(wn+vec3(t2.x,0.0,t2.y)*0.5),sn*0.8));
   cav=mix(cav,1.0,sn*0.8);
@@ -168,8 +235,9 @@ const TERRENO_COLOR = /* glsl */`
 
 function crearMaterialTerreno(U, P, campo, perfilU) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
-  parchear(mat, U, 'terreno', {
-    uniforms: perfilU,
+  const refl = REFLEJO_ARQ[P.arq] || 0, conEspejo = !!P.estilo || refl > 0;
+  parchear(mat, U, 'terreno-' + (P.estilo || P.arq), {
+    uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) } },
     vertPars: 'attribute vec4 aMorph;\nattribute vec3 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nvarying float vSpAO;\nfloat spK;\n',
     vertNormal: /* glsl */`
       float spDist=distance(position,cameraPosition);
@@ -185,11 +253,12 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
       vSpN=objectNormal;
       vSpBio=aBio;
       vSpAO=aLod.z;`,
-    fragPars: TERRENO_FRAG_PARS,
-    color: TERRENO_COLOR,
+    fragPars: TERRENO_FRAG_PARS + (conEspejo ? GLSL_ESPEJO : ''),
+    color: TERRENO_COLOR.replace('/*ESTILO*/', ESTILO_GLSL[P.estilo] || (refl ? `spRefK=${refl.toFixed(2)}*(1.0-spRoughK);` : '')),
     rough: 'roughnessFactor=spRoughK;',
     normal: 'normal=normalize((viewMatrix*vec4(spNW,0.0)).xyz);',
     emis: 'totalEmissiveRadiance+=spEmisT;',
+    final: conEspejo ? 'if(spRefK>0.01){vec3 tV=normalize(vSpWorld-cameraPosition);float tF=pow(clamp(1.0-abs(dot(spNW,tV)),0.0,1.0),4.0);outgoingLight+=spEspejo(tV,spNW,0.12)*spRefK*(0.12+0.88*tF);outgoingLight*=1.0-spRefK*0.25;}' : '',
   });
   return mat;
 }

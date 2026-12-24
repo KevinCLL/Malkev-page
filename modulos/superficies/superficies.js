@@ -296,6 +296,30 @@ const PALABRAS_ARQ = [
   [/roca|rocos|crater|baldio|yerm|metal|ferro|basalt/, 'rocoso'],
 ];
 
+// Estilos con reglas propias (los mundos exóticos no se parecen a nada: aquí tampoco)
+const ESTILO_TIPO = { ecumenopolis: 'ciudad', maquina: 'maquina', 'jaula-dyson': 'maquina', tablero: 'tablero', pixelado: 'pixel', origami: 'papel', acuarela: 'acuarela', vitral: 'vitral', tinta: 'tinta', prismatico: 'prisma', espejo: 'metal', ferrofluido: 'metal', 'lluvia-diamantes': 'diamante', 'colmena-basaltica': 'hexa', resonante: 'ondas', cuantico: 'cuantico' };
+const ESTILO_PALABRAS = [[/ciudad|urban|metropoli|asfalto|rascaciel|ecumen/, 'ciudad'], [/engran|maquin|circuit|reloj/, 'maquina'], [/ajedrez|tablero|casilla/, 'tablero'], [/pixel|voxel/, 'pixel'], [/papel|origami|papiro|plegad/, 'papel'], [/vitral|vidriera/, 'vitral'], [/\btinta\b/, 'tinta'], [/acuarela|pigment/, 'acuarela'], [/prisma|arcoiris|iridisc/, 'prisma'], [/diamant/, 'diamante'], [/hexagon|colmena/, 'hexa'], [/chladni|resonan|sonora/, 'ondas'], [/cuantic/, 'cuantico'], [/metal|acero|cromo|mercurio|magnetita|\boro\b/, 'metal']];
+// Pistas de superficie para tipos exóticos que todavía no traen las suyas
+const PISTAS_TIPO = {
+  ecumenopolis: { arq: 'rocoso', suelo: 'asfalto de ciudad', paleta: [0x151722, 0x232738, 0x3a4058, 0x6a7090], flora: ['ninguna'], rocas: ['torres', 'cupulas', 'antenas'], particulas: ['lluvia'], clima: ['lluvia', 'niebla'], relieve: 0.1, rugosidad: 0.05, fauna: ['ninguna'], biomas: ['avenidas', 'azoteas'] },
+  maquina: { arq: 'rocoso', suelo: 'placas de máquina', paleta: [0x231d1b, 0x5a4330, 0x96713f, 0xd3ad6c], flora: ['ninguna'], rocas: ['engranajes', 'torres', 'antenas', 'columnas'], particulas: ['chispas'], relieve: 0.3, rugosidad: 0.2, biomas: ['planchas de latón', 'pozos de engranajes'] },
+  'jaula-dyson': { arq: 'rocoso', suelo: 'paneles de metal', paleta: [0x0f1420, 0x26304a, 0x4a5a80, 0x9fb4dc], flora: ['ninguna'], rocas: ['torres', 'antenas', 'arcos', 'engranajes'], particulas: ['chispas'], relieve: 0.25, rugosidad: 0.1, biomas: ['vigas orbitales'] },
+  pixelado: { arq: 'vergel', suelo: 'bloques pixel', paleta: [0x5aa83c, 0x6cc24a, 0x8a6a3c, 0xe8f0f4], flora: ['arboles', 'flores'], rocas: ['bloques'], liquido: { tipo: 'agua', color: 0x3a78e0, nivel: 0.3 }, relieve: 0.5, rugosidad: 0.1, particulas: [], fauna: ['pastadores', 'voladores'], biomas: ['pradera de bloques'] },
+  origami: { arq: 'vergel', suelo: 'papel plegado', paleta: [0xf2e8dc, 0xf6b8a8, 0xa8c8e8, 0xfaf6ee], flora: ['arboles'], rocas: ['rocas'], relieve: 0.6, rugosidad: 0.1, particulas: ['hojas'], fauna: ['bandadas'], biomas: ['colinas plegadas'] },
+  acuarela: { arq: 'vergel', suelo: 'pigmento de acuarela', paleta: [0x7fb8d8, 0xe8a8c8, 0xf6d898, 0xfdf8f0], flora: ['arboles', 'flores', 'globos'], rocas: ['rocas', 'arcos'], liquido: { tipo: 'agua', color: 0x88b8e8, nivel: 0.3 }, relieve: 0.45, rugosidad: 0.2, particulas: ['burbujas'], fauna: ['flotantes', 'bandadas'], biomas: ['praderas lavadas'] },
+  vitral: { arq: 'cristal', suelo: 'vitral', paleta: [0x4a1868, 0xb02860, 0xe89030, 0x38b0c8], flora: ['cristales', 'flores'], rocas: ['cristales', 'arcos', 'agujas'], relieve: 0.45, rugosidad: 0.2, particulas: ['chispas'], fauna: ['flotantes'], biomas: ['llanura de vidrieras'] },
+  tinta: { arq: 'vergel', suelo: 'papel y tinta', paleta: [0x101014, 0x6a6a70, 0xd8d4c8, 0xf4f0e6], flora: ['arboles', 'juncos'], rocas: ['agujas', 'monolitos', 'arcos'], relieve: 0.8, rugosidad: 0.4, particulas: [], clima: ['niebla'], fauna: ['bandadas'], niebla: { color: 0xeae6dc, densidad: 0.8 }, cielo: { dia: 0xe8e4d8, horizonte: 0xf4f0e6, noche: 0x18181c }, biomas: ['montañas de tinta'] },
+  prismatico: { arq: 'cristal', suelo: 'prismas', paleta: [0x5030c0, 0x20a0d0, 0xd040a0, 0xf8e060], flora: ['cristales', 'zarcillos'], rocas: ['cristales', 'columnas', 'arcos'], relieve: 0.55, rugosidad: 0.3, particulas: ['chispas'], fauna: ['flotantes', 'medusas'], biomas: ['llanura espectral'] },
+  'colmena-basaltica': { arq: 'rocoso', suelo: 'basalto', paleta: [0x201c22, 0x3a333a, 0x5a4f55, 0xc08a40], flora: ['liquenes'], rocas: ['columnas', 'rocas', 'agujas'], relieve: 0.7, rugosidad: 0.5, particulas: ['polvo'], fauna: ['reptantes'], biomas: ['calzada hexagonal'] },
+  capullo: { arq: 'hongos', suelo: 'seda', paleta: [0xd8c8b8, 0xc09098, 0x8a6078, 0xf0e4d8], flora: ['zarcillos', 'bulbos', 'globos', 'liquenes'], rocas: ['arcos', 'cupulas'], relieve: 0.35, rugosidad: 0.15, particulas: ['esporas'], fauna: ['reptantes', 'flotantes'], biomas: ['pliegues de seda'] },
+  'islas-flotantes': { arq: 'vergel', suelo: 'hierba', paleta: [0xb8a878, 0x4a9850, 0x38784a, 0xd8d0c0], flora: ['arboles', 'hierba', 'flores', 'zarcillos'], rocas: ['islas', 'rocas', 'arcos'], relieve: 0.6, rugosidad: 0.4, particulas: ['hojas'], fauna: ['voladores', 'bandadas', 'gigantes'], biomas: ['prado bajo islas flotantes'] },
+  toroidal: { arq: 'vergel', suelo: 'hierba violeta', paleta: [0xc8a880, 0x7a58a8, 0x503a80, 0xe0d0f0], flora: ['arboles', 'hierba', 'cristales'], rocas: ['arcos', 'rocas', 'monolitos'], liquido: { tipo: 'agua', color: 0x5878d8, nivel: 0.3 }, relieve: 0.5, rugosidad: 0.4, fauna: ['pastadores', 'voladores'], particulas: ['polen'], biomas: ['ladera interior'] },
+  'enana-marron': { arq: 'volcan', suelo: 'costra de hierro', paleta: [0x180c10, 0x3a1418, 0x6a2018, 0xb84820], flora: ['ninguna'], rocas: ['agujas', 'columnas'], liquido: { tipo: 'lava', color: 0xff5a20, nivel: 0.35 }, relieve: 0.5, rugosidad: 0.6, particulas: ['brasas', 'ceniza'], clima: ['rayos', 'auroras'], fauna: ['ninguna'], biomas: ['costra incandescente'] },
+  nebular: { arq: 'hongos', suelo: 'polvo de nebulosa', paleta: [0x2a1848, 0x6a2a78, 0xc04a90, 0xf8b0c8], flora: ['globos', 'cristales'], rocas: ['agujas', 'pinaculos', 'islas'], relieve: 0.5, rugosidad: 0.3, particulas: ['chispas', 'luciernagas'], clima: ['auroras', 'niebla'], fauna: ['medusas', 'flotantes'], biomas: ['pilares de polvo'] },
+  resonante: { arq: 'desierto', suelo: 'arena sonora', paleta: [0x283048, 0x4a6078, 0xb09870, 0xf0e0b8], flora: ['tubos', 'liquenes'], rocas: ['columnas', 'monolitos', 'arcos'], relieve: 0.4, rugosidad: 0.2, particulas: ['polvo'], fauna: ['flotantes'], biomas: ['ondas de Chladni'] },
+  cuantico: { arq: 'cristal', suelo: 'cristal cuántico', paleta: [0x081828, 0x105868, 0x40c8c0, 0xd8fff8], flora: ['cristales', 'globos'], rocas: ['cristales', 'cupulas', 'monolitos', 'islas'], relieve: 0.5, rugosidad: 0.3, particulas: ['chispas', 'luciernagas'], clima: ['auroras'], fauna: ['pastadores', 'medusas'], biomas: ['campo de probabilidades'] },
+};
+
 function arqPorPalabras(texto) {
   const t = sinNorm(texto);
   if (!t.trim()) return null;
@@ -387,7 +411,9 @@ function crearPerfil(entrada, opts = {}) {
   const meta = src.meta && typeof src.meta === 'object' ? src.meta : (src.info && !src.datos ? { ...src, ...src.info } : src);
   const visual = opts.visual || src.visual || meta.visual || null;
   const info = src.info || meta.info || null;
-  const sup = meta.superficie || src.superficie || null;
+  let sup = meta.superficie || src.superficie || null;
+  const pista = PISTAS_TIPO[String(meta.tipo ?? src.tipo ?? '')];
+  if (pista && (!sup || (!(sup.rocas || []).length && !(sup.biomas || []).length))) sup = { ...pista };
   const datosInfo = datosDeInfo(info?.datos || meta.datos);
 
   const seed = String(meta.seed ?? meta.semilla ?? src.seed ?? src.semilla ?? meta.id ?? src.id ?? meta.nombre ?? 'malkevnia');
@@ -400,7 +426,8 @@ function crearPerfil(entrada, opts = {}) {
   let arq = TIPO_NUCLEO[tipoCrudo] || TIPO_VUELO[tipoCrudo] || null;
   let origen = TIPO_NUCLEO[tipoCrudo] ? 'nucleo' : TIPO_VUELO[tipoCrudo] ? 'vuelo' : 'otro';
   if (sup) origen = 'registrado';
-  if (!arq || sup) arq = arqPorPalabras([sup?.suelo, ...(sup?.biomas || []), sup?.plataforma].filter(Boolean).join(' ')) || arq || arqPorPalabras(textoTipo) || null;
+  if (sup?.arq) arq = sup.arq;
+  else if (!arq || sup) arq = arqPorPalabras([sup?.suelo, ...(sup?.biomas || []), sup?.plataforma].filter(Boolean).join(' ')) || arq || arqPorPalabras(textoTipo) || null;
   if (!arq && visual?.type != null) arq = ['rocoso', 'desierto', 'oceano', 'vergel', 'volcan', 'hielo', 'gas'][visual.type] || null;
   if (!arq) arq = rng.weighted([['vergel', 3], ['rocoso', 2], ['desierto', 2], ['oceano', 1.5], ['tundra', 1.5], ['hielo', 1.5], ['volcan', 1], ['pantano', 1], ['archipielago', 1], ['hongos', 0.8], ['cristal', 0.8]]);
   if (arq === 'ninguno') return null; // agujeros negros, estrellas...
@@ -592,11 +619,18 @@ function crearPerfil(entrada, opts = {}) {
     luz2: hsl(rng.pick([0.9, 0.62, 0.74, 0.4, 0.08]) + rng.range(-0.03, 0.03), 0.95, 0.6),
   };
 
+  if (ESTILO_TIPO[tipoCrudo] === 'tinta') { // tinta china: negros, grises y un solo rojo
+    florCol.hoja = [new THREE.Color(0.02, 0.02, 0.026), new THREE.Color(0.05, 0.05, 0.06), new THREE.Color(0.14, 0.14, 0.15)]; florCol.tronco = new THREE.Color(0.025, 0.025, 0.03);
+    florCol.flor = [new THREE.Color(0.70, 0.03, 0.03), new THREE.Color(0.55, 0.02, 0.03), new THREE.Color(0.8, 0.12, 0.08)]; florCol.luz = new THREE.Color(0.95, 0.12, 0.08); florCol.luz2 = new THREE.Color(0.9, 0.3, 0.1);
+  }
+
   // Latitud del sitio de aterrizaje, día y estaciones
   const latitud = rng.range(-0.95, 0.95) * (cielo.anillos ? 0.6 : 0.8);
   const inclinacion = visual?.tilt ?? rng.range(-0.4, 0.4);
+  const tEst = sinNorm([sup?.suelo, ...(sup?.biomas || [])].join(' '));
+  const estilo = ESTILO_TIPO[tipoCrudo] || (sup ? (ESTILO_PALABRAS.find(([re]) => re.test(tEst)) || [])[1] : null) || null;
   const P = {
-    seed, nombre: nombreSuperficie, nombrePlaneta: nombre, designacion: meta.designacion || '', sector: meta.sector || '',
+    seed, tipoCrudo, estilo, nombre: nombreSuperficie, nombrePlaneta: nombre, designacion: meta.designacion || '', sector: meta.sector || '',
     tipoNombre, arq: arqSup, arqPlaneta: arq, origen, esLuna, plataforma, padre,
     gravedad, gravedadDesc: gravedad < 0.12 ? 'Casi ingrávido' : gravedad < 0.45 ? 'Ligera' : gravedad < 0.8 ? 'Suave' : gravedad < 1.25 ? 'Terrestre' : gravedad < 2 ? 'Intensa' : gravedad < 3.2 ? 'Aplastante' : 'Extrema',
     temperatura, radioKm, atmosferaTxt: atmTxt || (densAtmo < 0.1 ? 'casi inexistente' : densAtmo < 0.4 ? 'tenue' : densAtmo > 1.2 ? 'densa' : 'moderada'),
@@ -649,8 +683,29 @@ function crearCampo(P) {
     return prof * (0.4 + fract(w.id * 13.1)) * (bowl + rim + pico) * smooth(1.7, 1.2, r);
   }
 
-  // Forma cruda por arquetipo (sin plataforma ni cuevas)
+  // Mundos con geometría propia: escalones, facetas, casillas, hexágonos…
+  const E = P.estilo;
+  function facetas(x, z, T) { // malla triangular gruesa: caras planas y aristas vivas
+    const i = Math.floor(x / T), j = Math.floor(z / T), u = x / T - i, v = z / T - j, a = crudo0(i * T, j * T), d = crudo0((i + 1) * T, (j + 1) * T);
+    if (hash2(i, j, 71) > 0.5) return u > v ? a + u * (crudo0((i + 1) * T, j * T) - a) + v * (d - crudo0((i + 1) * T, j * T)) : a + v * (crudo0(i * T, (j + 1) * T) - a) + u * (d - crudo0(i * T, (j + 1) * T));
+    const b = crudo0((i + 1) * T, j * T), c = crudo0(i * T, (j + 1) * T); return u + v < 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
+  }
   function crudo(x, z) {
+    switch (E) {
+      case 'pixel': { const B = 2; return Math.round(crudo0(Math.floor(x / B + 1e-4) * B + 1, Math.floor(z / B + 1e-4) * B + 1)); }
+      case 'tablero': { const cx = Math.floor(x / 24 + 1e-4), cz = Math.floor(z / 24 + 1e-4), X = cx * 24 + 12 + ox, Z = cz * 24 + 12 + oz, d = Math.hypot(cx, cz) * 24; return Math.round(N.fbm(X / 620, Z / 620, 3) * 9) * 0.5 + Math.round(smooth(520, 2600, d) * Math.pow(N.ridged(X / 1500, Z / 1500, 4), 1.6) * 46) * 7; }
+      case 'ciudad': return N.fbm((x + ox) / 1500, (z + oz) / 1500, 2) * 14 * (0.3 + R) + smooth(2400, 6500, Math.hypot(x, z)) * 60 * N.fbm((x + ox) / 1900, (z + oz) / 1900, 3);
+      case 'maquina': { const L = 16, ci = Math.floor(x / L + 1e-4), cj = Math.floor(z / L + 1e-4), base = crudo0(ci * L + 8, cj * L + 8), u = Math.abs(x / L - ci - 0.5), v = Math.abs(z / L - cj - 0.5); return Math.round(base / 2) * 2 + Math.floor(hash2(ci, cj, 5) * 3) * 0.5 - (Math.max(u, v) > 0.47 ? 0.45 : 0); }
+      case 'papel': return facetas(x, z, 17);
+      case 'diamante': return facetas(x, z, 11);
+      case 'hexa': { const a = 2.9, q = (x * 0.57735 - z / 3) / a, r = z * 2 / 3 / a; let rx = Math.round(q), rz = Math.round(r), ry = Math.round(-q - r); const dx = Math.abs(rx - q), dz = Math.abs(rz - r), dy = Math.abs(ry + q + r); if (dx > dy && dx > dz) rx = -ry - rz; else if (dz >= dy) rz = -rx - ry; const cx = a * 1.73205 * (rx + rz / 2), cz = a * 1.5 * rz; return Math.round((crudo0(cx, cz) + hash2(rx, rz, 9) * 1.5) / 0.45) * 0.45; }
+      case 'ondas': return crudo0(x, z) * 0.55 + (1 - smooth(0, 0.30, Math.abs(chladni(x, z)))) * 1.1;
+      default: if (arq === 'cristal') { const f = facetas(x, z, 13); return lerp(crudo0(x, z), f, 0.86); } return crudo0(x, z);
+    }
+  }
+  const chladni = (x, z) => Math.sin(x * 0.11) * Math.sin(z * 0.073) + Math.sin(x * 0.047 + 1) * Math.sin(z * 0.131 + 2);
+  // Forma cruda por arquetipo (sin plataforma ni cuevas)
+  function crudo0(x, z) {
     x += ox; z += oz;
     // deformación del dominio (formas menos "ruido")
     const wx = N.n2(x * 0.0011 + 3.1, z * 0.0011 - 7.2) * 140, wz = N.n2(x * 0.0011 - 11.4, z * 0.0011 + 5.3) * 140;
@@ -864,7 +919,7 @@ function crearCampo(P) {
 
   // nivel de nieve: depende de la temperatura y del relieve
   const rango = Math.max(60, est.max - Math.max(0, est.min));
-  const nieve = arq === 'hielo' ? -1e4 : arq === 'nubes' ? 1e5 : P.temperatura < -25 ? -1e4 : P.temperatura < -5 ? rango * 0.2 : P.temperatura > 35 ? 1e5 : lerp(rango * 0.35, rango * 1.2, smooth(-5, 30, P.temperatura));
+  const nieve = E && E !== 'metal' ? (E === 'pixel' ? rango * 0.45 : 1e5) : arq === 'hielo' ? -1e4 : arq === 'nubes' ? 1e5 : P.temperatura < -25 ? -1e4 : P.temperatura < -5 ? rango * 0.2 : P.temperatura > 35 ? 1e5 : lerp(rango * 0.35, rango * 1.2, smooth(-5, 30, P.temperatura));
 
   return {
     arq, arqId: ARQ_ID[arq] ?? 0, altura, bio, suelo, normal, pendiente, invalidarCache,
@@ -1007,6 +1062,18 @@ float spSombraNube(vec3 wp){
   float n=a.r*0.56+a.g*0.30+texture2D(uTexN,p*4.7+0.31).g*0.14;
   float th=mix(0.80,0.40,uCloudCov);
   return 1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube;
+}
+`;
+
+// reflejo barato del cielo en metales, cristales y agua tranquila
+const GLSL_ESPEJO = /* glsl */`
+uniform vec3 uSueloRef;
+vec3 spEspejo(vec3 v,vec3 n,float rug){
+  vec3 r=reflect(v,n);
+  vec3 arriba=spSky(normalize(vec3(r.x,abs(r.y)+rug*0.25,r.z)));
+  float nb=texture2D(uTexN,r.xz/(abs(r.y)+0.35)*0.10+uCloudOff*0.2).r;
+  arriba+=uHorizon*smoothstep(0.52,0.75,nb)*0.35*(1.0-rug);
+  return mix(uSueloRef*(0.10+0.90*uDia)+uHorizon*0.12,arriba,smoothstep(-0.25-rug*0.5,0.12+rug*0.5,r.y));
 }
 `;
 
@@ -1463,14 +1530,80 @@ uniform sampler2D uTexS; uniform sampler2D uTexR;
 uniform vec4 uEsc; // repeticiones por metro del suelo y de la roca, umbral de roca, nitidez
 uniform vec3 uRoca; uniform vec3 uArena; uniform vec3 uNieve; uniform vec3 uMar0; uniform vec3 uMar1; uniform vec3 uBosque;
 uniform vec3 uEmis; uniform float uEmisK; uniform float uBiolum;
-uniform float uSnow; uniform int uArq; uniform float uRug;
+uniform float uSnow; uniform float uNieveOn; uniform int uArq; uniform float uRug;
 uniform vec2 uLejos; // distancia a la que las plantas pasan a ser color
 uniform vec4 uCapA[6]; uniform vec4 uCapB[6]; uniform int uNumCap;
 vec3 spNW;
 float spRoughK;
+float spRefK;
 vec3 spEmisT;
+float spH2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+// el mismo hash entero que hash2() de JavaScript: así el color sigue a la geometría
+float spHE(ivec2 p,int s){uint h=uint(p.x)*374761393u+uint(p.y)*668265263u+uint(s)*2147483647u;h=(h^(h>>13))*1274126177u;h^=h>>16;return float(h>>8)/16777216.0;}
+float spFaceta(vec2 q,float T){vec2 g=q/T;ivec2 i=ivec2(floor(g));vec2 f=g-floor(g);int k=spHE(i,71)>0.5?(f.x>f.y?1:2):(f.x+f.y<1.0?3:4);return spHE(i,90+k);}
 `;
 
+// Acabados de los mundos con reglas propias: solo se compila el del planeta actual.
+const ESTILO_GLSL = {
+  ciudad: /* glsl */`
+  { vec2 dc=abs(fract(q/64.0+0.5)-0.5)*64.0; float dS=min(dc.x,dc.y); bool ejeZ=dc.x<dc.y;
+    vec2 al=ejeZ?vec2(q.y,q.x-round(q.x/64.0)*64.0):vec2(q.x,q.y-round(q.y/64.0)*64.0); float ic=ejeZ?round(q.x/64.0):round(q.y/64.0)+37.0;
+    float calle=smoothstep(9.3,9.1,dS),acera=smoothstep(12.6,12.4,dS)*(1.0-calle),cruce=smoothstep(9.4,9.0,max(dc.x,dc.y)); float hc=spH2(vec2(ic,3.0));
+    vec3 plaza=mix(uC1,uC2,step(0.5,fract((floor(q.x/2.0)+floor(q.y/2.0))*0.5)))*(0.55+0.5*s1.a); vec3 asf=vec3(0.030,0.032,0.040)*(0.8+0.6*m3.a);
+    col=mix(plaza,vec3(0.20,0.21,0.25)*(0.85+0.3*step(0.06,fract(al.x/3.0))),acera); col=mix(col,asf,calle);
+    float raya=smoothstep(0.17,0.10,abs(al.y))*step(0.45,fract(al.x/7.0))*(1.0-cruce)*calle; float ceb=step(0.5,fract(al.y/1.3))*smoothstep(9.4,9.6,max(dc.x,dc.y))*smoothstep(12.4,12.2,max(dc.x,dc.y))*calle;
+    col=mix(col,vec3(0.75,0.72,0.6),max(raya,ceb*0.8));
+    float neon=smoothstep(0.24,0.12,abs(dS-9.7)); spEmisT+=mix(uEmis,uC3,step(0.5,hc))*neon*(0.12+1.5*uNight);
+    float sen=sign(al.y),car=smoothstep(0.75,0.35,abs(abs(al.y)-4.3)); float s=al.x*sen+uT*-(13.0+9.0*hc); float ps=s/52.0+spH2(vec2(ic,sen)); float co=fract(ps),hay=step(0.35,spH2(vec2(floor(ps),ic+sen*9.0)));
+    float cab=smoothstep(0.0,0.006,co)*smoothstep(0.045,0.004,co); spEmisT+=(sen>0.0?vec3(1.0,0.86,0.62):vec3(1.0,0.10,0.06))*car*cab*hay*calle*(0.5+2.2*uNight);
+    float mj=smoothstep(0.50,0.62,m2.r*0.7+m1.g*0.4); spRoughK=mix(0.75,0.08,mj*(calle+acera*0.6)); spRefK=mj*(calle+acera*0.5)*0.9+0.06; spNW=normalize(mix(spNW,wn,max(calle,mj)*0.9)); }`,
+  maquina: /* glsl */`
+  { vec2 g=q/16.0,f=fract(g)-0.5,id=floor(g); float h1=spH2(id),h2=fract(h1*17.3),sm=max(abs(f.x),abs(f.y)); vec2 p4=f*16.0;
+    col*=(0.75+0.5*h2)*mix(1.0,0.22,smoothstep(0.468,0.480,sm)); vec2 rm=abs(abs(p4)-7.0); col*=1.0-0.45*smoothstep(0.26,0.20,length(rm));
+    float ln=h1<0.5?abs(p4.x-(h1*4.0-1.0)*5.0):abs(p4.y-(h1*4.0-3.0)*5.0); float tr=smoothstep(0.20,0.09,ln)*step(0.30,h2)*step(sm,0.468)*(1.0-rockK); float s=h1<0.5?q.y:q.x;
+    float pul=pow(0.5+0.5*sin(s*0.20-uT*2.6+h1*30.0),18.0); spEmisT+=uEmis*tr*(0.30+3.0*pul)*(0.35+0.9*uNight); col=mix(col,vec3(0.02),tr*0.8);
+    float rej=step(0.80,h2)*step(max(abs(p4.x),abs(p4.y)),5.0); float ba=step(0.5,fract(p4.x*1.4)); col=mix(col,vec3(0.015),rej*ba*0.9); spEmisT+=uEmis*rej*ba*0.22*(0.5+0.5*sin(uT*1.3+h1*9.0));
+    spRoughK=mix(0.42,0.75,r1.b*0.5); spRefK=0.34; }`,
+  tablero: /* glsl */`
+  { vec2 id=floor(q/24.0+1e-4); float par=mod(id.x+id.y,2.0); vec2 f=abs(fract(q/24.0)-0.5); float vt=texture2D(uTexN,q*0.021+(m2.rg-0.5)*0.12+par*0.3).b,v2=texture2D(uTexN,q*0.083+m2.gr*0.08).b;
+    vec3 cl=mix(vec3(0.80,0.77,0.70),vec3(0.42,0.37,0.33),smoothstep(0.30,0.95,vt)*0.75+smoothstep(0.55,1.0,v2)*0.2); vec3 os=mix(vec3(0.022,0.022,0.030),vec3(0.42,0.34,0.20),smoothstep(0.55,1.0,vt)*0.55+smoothstep(0.75,1.0,v2)*0.2);
+    col=mix(cl,os,par); float fi=smoothstep(0.4915,0.4935,max(f.x,f.y))*step(0.9,wn.y); col=mix(col,vec3(0.83,0.57,0.20),fi); spEmisT+=vec3(1.0,0.62,0.22)*fi*(0.02+0.55*uNight);
+    spRoughK=0.10; spRefK=0.50; spNW=wn; cav=1.0; }`,
+  pixel: /* glsl */`
+  { vec2 bq=floor(q*0.5+1e-3); vec2 px=floor(q*4.0); float hp=spH2(px),hb=spH2(bq); float lado=1.0-smoothstep(0.80,0.97,wn.y); vec3 tp=mix(land/max(tono,0.12),uNieve*0.95,step(uSnow,vSpH+hb*6.0))*(0.84+0.30*hp)*(0.92+0.16*hb); { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; wn=normalize(mix(wn,fn,smoothstep(160.0,60.0,camD))); lado=1.0-smoothstep(0.90,0.985,wn.y); }
+    float yb=floor(vSpH*4.0); vec2 lv=abs(wn.x)>abs(wn.z)?vec2(floor(q.y*4.0),yb):vec2(floor(q.x*4.0),yb); float hl=spH2(lv); vec3 dr=mix(vec3(0.36,0.23,0.13),uRoca*1.4,smoothstep(0.35,0.6,m1.r+vSpH*0.004))*(0.75+0.45*hl);
+    float cesped=step(fract(vSpH+0.001),1.0)*smoothstep(0.62,0.66,fract(vSpH)+0.12*hl); col=mix(tp,mix(dr,tp*0.9,cesped),lado); vec2 fe=abs(fract(q*0.5)-0.5); col*=1.0-0.18*smoothstep(0.485,0.497,max(fe.x,fe.y))*(1.0-lado); spNW=wn; spRoughK=0.95; cav=1.0; }`,
+  papel: /* glsl */`
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; float hh=spFaceta(q,17.0);
+    col=mix(mix(uC0,uC3,0.35+0.4*hh),hh>0.66?uC1:uC2,hh>0.45?0.62:0.0)*(0.94+0.10*m3.g+0.05*nC); col=mix(col,vec3(dot(col,vec3(0.333)))*1.15,0.12); spNW=normalize(fn+vec3(nC,0.0,m3.g-0.5)*0.05); spRoughK=0.88; cav=1.0; }`,
+  vitral: /* glsl */`
+  { vec2 p=vec2(q.x+vSpH*0.35,q.y-vSpH*0.25)/3.6,ip=floor(p),fp=p-ip; float d1=9.0,d2=9.0; vec2 im=vec2(0.0); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=vec2(spH2(ip+g),spH2(ip+g+41.0)); float d=distance(g+o,fp); if(d<d1){d2=d1;d1=d;im=ip+g;}else if(d<d2)d2=d; }
+    float hh=spH2(im+7.0),aw=fwidth(p.x)+fwidth(p.y); float vd=smoothstep(0.05,0.09+aw,d2-d1); vec3 cc=0.5+0.5*cos(6.2831*(hh*0.85+m1.r*0.6+vec3(0.0,0.33,0.67))); cc=mix(cc,spRamp4(uC0,uC1,uC2,uC3,hh)*1.6,0.45); cc*=0.75+0.5*m3.g;
+    col=mix(vec3(0.018,0.016,0.022),cc*0.62,vd); spEmisT+=cc*vd*(0.05+0.42*uNight)*(0.6+0.4*sin(uT*0.4+hh*40.0)); spRoughK=mix(0.7,0.07,vd); spRefK=0.40*vd; spNW=normalize(mix(wn,normalize(wn+vec3(hh-0.5,0.0,fract(hh*7.0)-0.5)*0.25),vd)); cav=1.0; }`,
+  tinta: /* glsl */`
+  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float dir=dot(q,normalize(wn.xz+1e-3).yx*vec2(1.0,-1.0)); float tr=sin(dir*4.6+nC*2.4+nB*3.0)*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
+    float tr2=smoothstep(som*1.15,som*1.15-0.25,tr)*step(0.12,som); float man=smoothstep(0.56,0.72,m1.r*0.55+m2.g*0.5+slope*0.4); vec3 pap=vec3(0.86,0.84,0.77)*(0.94+0.08*m3.g+0.03*nC); float tin=clamp(max(cont*0.42*smoothstep(700.0,60.0,camD),mix(som*0.55,tr2*0.72,smoothstep(130.0,30.0,camD)))+man*0.30+smoothstep(0.35,0.8,slope)*0.35,0.0,0.96);
+    col=mix(pap,vec3(0.020,0.020,0.030),tin); spNW=wn; spRoughK=0.95; cav=1.0; }`,
+  acuarela: /* glsl */`
+  { float w=m1.r*0.55+m2.g*0.35+vSpH*0.0035+(s2.b-0.4)*0.06; float e=w*7.0,fe=fract(e),ce=floor(e); vec3 a=mix(spRamp4(uC0,uC1,uC2,uC3,fract(ce*0.381)),spRamp4(uC0,uC1,uC2,uC3,fract(ce*0.381+0.381)),smoothstep(0.80,1.0,fe)); float filo=smoothstep(0.72,0.93,fe)*smoothstep(1.0,0.95,fe);
+    col=a*(1.0-filo*0.34)*(0.90+0.20*m3.g); col=mix(col,vec3(0.95,0.93,0.89),0.16+0.20*smoothstep(0.55,0.8,m2.a)); col*=1.0-0.10*smoothstep(0.35,0.9,m3.b); spNW=normalize(mix(spNW,wn,0.75)); spRoughK=0.95; cav=mix(cav,1.0,0.7); }`,
+  prisma: /* glsl */`
+  { vec3 vv=normalize(cameraPosition-vSpWorld); float ih=vSpH*0.010+nA*0.30+nB*0.10+dot(vv,wn)*0.55; vec3 ir=0.5+0.5*cos(6.2831*(ih+vec3(0.0,0.33,0.67))); col=mix(col,ir*tono*0.62,0.74); spEmisT+=ir*ir*(0.03+0.16*uNight); spRoughK=0.20; spRefK=0.30; }`,
+  metal: /* glsl */`
+  { float lm=dot(col,vec3(0.3,0.59,0.11)); col=mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(0.34,0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(0.34,0.9,ox); spNW=normalize(mix(wn,spNW,0.40)); }`,
+  diamante: /* glsl */`
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
+    col=mix(col,vec3(0.55,0.68,0.80),0.55)*(0.45+0.7*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
+  hexa: /* glsl */`
+  { float a=2.9; vec2 h=vec2((q.x*0.57735-q.y/3.0)/a,q.y*2.0/3.0/a); vec3 c3=vec3(h.x,h.y,-h.x-h.y),rn=round(c3),df=abs(rn-c3); if(df.x>df.y&&df.x>df.z)rn.x=-rn.y-rn.z; else if(df.y>df.z)rn.y=-rn.x-rn.z; vec2 cn=vec2(a*1.73205*(rn.x+rn.y*0.5),a*1.5*rn.y); vec2 dl=abs(q-cn); float eh=max(dl.x,dl.x*0.5+dl.y*0.866)/(a*0.866); float hx=spH2(rn.xy);
+    float arr=smoothstep(0.75,0.95,wn.y); col=mix(rock*(0.75+0.5*sin(vSpH*7.0+hx*9.0)*0.2),mix(uRoca,uC2,0.35)*(0.70+0.65*hx)*tono,arr); col*=1.0-0.65*smoothstep(0.93,0.985,eh)*arr; float mi=step(0.93,hx)*arr; col=mix(col,uC3*1.1,mi*0.7); spEmisT+=uC3*mi*(0.10+0.8*uNight)*(0.6+0.4*sin(uT+hx*50.0)); spNW=normalize(mix(spNW,wn,arr*0.55)); }`,
+  ondas: /* glsl */`
+  { float f=sin(q.x*0.11)*sin(q.y*0.073)+sin(q.x*0.047+1.0)*sin(q.y*0.131+2.0); float li=smoothstep(0.30,0.02,abs(f)); col=mix(col*0.55,uC3*tono,li*(1.0-rockK)); float on=pow(0.5+0.5*sin(abs(f)*13.0-uT*2.2),10.0); spEmisT+=uEmis*on*(1.0-li)*0.55*(0.15+0.85*uNight)*(1.0-rockK)*smoothstep(500.0,60.0,camD); }`,
+  cuantico: /* glsl */`
+  { float a=0.0; for(int i=0;i<4;i++){ vec2 c=(vec2(spH2(vec2(float(i),1.0)),spH2(vec2(float(i),2.0)))-0.5)*420.0; a+=sin(distance(q,c)*0.42-uT*1.6+float(i)); } a*=0.25; float aw=fwidth(a); float li=smoothstep(0.05+aw,0.0,abs(a-0.25))+smoothstep(0.05+aw,0.0,abs(a+0.25)); vec2 re=abs(fract(q/4.0)-0.5); float rj=smoothstep(0.488,0.497,max(re.x,re.y)); float pr=smoothstep(0.35,0.75,m1.r+a*0.2);
+    col=mix(col*0.55,uC2*tono,pr*0.35); spEmisT+=mix(uC2,uC3,0.4)*(li*0.7*pr+rj*0.16)*(0.25+0.9*uNight)*smoothstep(420.0,40.0,camD); spRoughK=0.14; spRefK=0.42; }`,
+};
+const REFLEJO_ARQ = { hielo: 0.22, cristal: 0.22 };
 const TERRENO_COLOR = /* glsl */`
 {
   // agujeros de las bocas de cueva (solo trozos marcados)
@@ -1512,7 +1645,7 @@ const TERRENO_COLOR = /* glsl */`
   vec3 rock=uRoca*max(0.30,1.0+(r1.a-0.45)*1.2+(r2.a-0.45)*1.5)*(0.88+0.24*m2.g);
   rock=mix(rock,rock*land/max(dot(land,vec3(0.333)),0.05)*0.9,0.22);
   vec3 col=mix(land,rock,rockK);
-  spRoughK=0.93;
+  spRoughK=0.93; spRefK=0.0;
   spEmisT=vec3(0.0);
   // normales de detalle en el mundo
   vec2 t1=s1.rg*2.0-1.0,t2=(s2.rg*2.0-1.0)*mat2(0.83,0.557,-0.557,0.83);
@@ -1557,6 +1690,7 @@ const TERRENO_COLOR = /* glsl */`
   } else if(uArq==11){ // mar de nubes
     col=mix(uC2,uC3,clamp(nA*0.5+0.5+slope,0.0,1.0))*(0.8+0.4*s2.b);
   }
+  /*ESTILO*/
   // bioluminiscencia: motas y venas en el suelo de noche, solo cerca
   if(uBiolum>0.05&&uArq!=11){
     float m=smoothstep(0.62,0.80,m3.a+0.12*vSpBio.x)*smoothstep(0.45,0.7,s1.b);
@@ -1577,7 +1711,7 @@ const TERRENO_COLOR = /* glsl */`
     if(uLiqTipo==1)col=mix(col,vec3(0.95),esp*0.75*(1.0-rockK)*smoothstep(500.0,60.0,camD));
   }
   // nieve: se acumula en lo alto y en lo llano, y rellena los huecos de la textura
-  float sn=smoothstep(uSnow-16.0,uSnow+8.0,vSpH+nA*30.0+(s2.b-0.4)*10.0)*(1.0-smoothstep(0.30,0.46,slope+(r2.b-0.5)*0.15));
+  float sn=uNieveOn*smoothstep(uSnow-16.0,uSnow+8.0,vSpH+nA*30.0+(s2.b-0.4)*10.0)*(1.0-smoothstep(0.30,0.46,slope+(r2.b-0.5)*0.15));
   col=mix(col,uNieve*(0.80+0.30*s1.a+0.08*nC),sn);
   spNW=normalize(mix(spNW,normalize(wn+vec3(t2.x,0.0,t2.y)*0.5),sn*0.8));
   cav=mix(cav,1.0,sn*0.8);
@@ -1596,8 +1730,9 @@ const TERRENO_COLOR = /* glsl */`
 
 function crearMaterialTerreno(U, P, campo, perfilU) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
-  parchear(mat, U, 'terreno', {
-    uniforms: perfilU,
+  const refl = REFLEJO_ARQ[P.arq] || 0, conEspejo = !!P.estilo || refl > 0;
+  parchear(mat, U, 'terreno-' + (P.estilo || P.arq), {
+    uniforms: { ...perfilU, uNieveOn: { value: P.estilo === 'pixel' ? 0 : 1 }, uSueloRef: { value: P.pal.tierra[1].clone().multiplyScalar(0.3) } },
     vertPars: 'attribute vec4 aMorph;\nattribute vec3 aLod;\nattribute vec4 aBio;\nvarying float vSpH;\nvarying vec3 vSpN;\nvarying vec4 vSpBio;\nvarying float vSpAO;\nfloat spK;\n',
     vertNormal: /* glsl */`
       float spDist=distance(position,cameraPosition);
@@ -1613,11 +1748,12 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
       vSpN=objectNormal;
       vSpBio=aBio;
       vSpAO=aLod.z;`,
-    fragPars: TERRENO_FRAG_PARS,
-    color: TERRENO_COLOR,
+    fragPars: TERRENO_FRAG_PARS + (conEspejo ? GLSL_ESPEJO : ''),
+    color: TERRENO_COLOR.replace('/*ESTILO*/', ESTILO_GLSL[P.estilo] || (refl ? `spRefK=${refl.toFixed(2)}*(1.0-spRoughK);` : '')),
     rough: 'roughnessFactor=spRoughK;',
     normal: 'normal=normalize((viewMatrix*vec4(spNW,0.0)).xyz);',
     emis: 'totalEmissiveRadiance+=spEmisT;',
+    final: conEspejo ? 'if(spRefK>0.01){vec3 tV=normalize(vSpWorld-cameraPosition);float tF=pow(clamp(1.0-abs(dot(spNW,tV)),0.0,1.0),4.0);outgoingLight+=spEspejo(tV,spNW,0.12)*spRefK*(0.12+0.88*tF);outgoingLight*=1.0-spRefK*0.25;}' : '',
   });
   return mat;
 }
@@ -2525,9 +2661,1034 @@ function crearLiquido(P, U, campo, cfg) {
   return { mesh, update, tipo, dispose() { g.dispose(); mat.dispose(); } };
 }
 
+/* ---------------------------------------------------------------------
+   Constructor de mallas: acumula primitivas orgánicas (tubos, bultos,
+   hojas, prismas) en una sola geometría con color por vértice y cuatro
+   datos de animación (aDat: balanceo, brillo, transluz, fase).
+   --------------------------------------------------------------------- */
+const _va = V3(), _vb = V3(), _vc = V3(), _vd = V3();
+const _dir = V3(), _nor = V3(), _bin = V3();
+
+class Malla {
+  constructor() { this.p = []; this.c = []; this.d = []; this.i = []; this.nf = []; }
+  get nv() { return this.p.length / 3; }
+  v(x, y, z, col, sw = 0, em = 0, tr = 0, fa = 0) {
+    this.p.push(x, y, z); this.c.push(col.r, col.g, col.b); this.d.push(sw, em, tr, fa); this.nf.push(0, 0, 0);
+    return this.nv - 1;
+  }
+  /** Normal impuesta (hojas con normales de la copa). */
+  n(k, x, y, z) { this.nf[k * 3] = x; this.nf[k * 3 + 1] = y; this.nf[k * 3 + 2] = z; }
+  t(a, b, c) { this.i.push(a, b, c); }
+  q(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+
+  /** Tubo por una lista de puntos. radio(t), color(t, u) y secc(ang, t) opcionales. */
+  tubo(pts, radio, lados, color, o = {}) {
+    const n = pts.length; const R = typeof radio === 'function' ? radio : () => radio; const C = typeof color === 'function' ? color : () => color;
+    const sw = typeof o.sw === 'function' ? o.sw : () => o.sw || 0, em = typeof o.em === 'function' ? o.em : () => o.em || 0;
+    const base = this.nv;
+    _nor.set(0, 0, 1);
+    for (let k = 0; k < n; k++) {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n - 1, k + 1)], p = pts[k], t = k / (n - 1);
+      _dir.copy(b).sub(a).normalize();
+      if (k === 0) { _nor.set(Math.abs(_dir.y) > 0.95 ? 1 : 0, Math.abs(_dir.y) > 0.95 ? 0 : 1, 0); }
+      _bin.copy(_dir).cross(_nor); if (_bin.lengthSq() < 1e-6) _bin.set(0, 0, 1); _bin.normalize(); _nor.copy(_bin).cross(_dir).normalize();
+      const r = R(t);
+      for (let s = 0; s < lados; s++) {
+        const an = s / lados * TAU, rr = r * (o.secc ? o.secc(an, t) : 1), ca = Math.cos(an) * rr, sa = Math.sin(an) * rr;
+        this.v(p.x + _nor.x * ca + _bin.x * sa, p.y + _nor.y * ca + _bin.y * sa, p.z + _nor.z * ca + _bin.z * sa, C(t, s / lados), sw(t), em(t), o.tr || 0, o.fa || 0);
+      }
+    }
+    for (let k = 0; k < n - 1; k++) for (let s = 0; s < lados; s++) {
+      const s1 = (s + 1) % lados, a = base + k * lados + s, b = base + k * lados + s1, c = base + (k + 1) * lados + s1, d = base + (k + 1) * lados + s;
+      if (o.dentro) this.q(a, d, c, b); else this.q(a, b, c, d);
+    }
+    if (o.tapa !== false && R(1) > 0.001) {
+      const p = pts[n - 1]; const m = this.v(p.x + _dir.x * R(1) * (o.punta || 0.25), p.y + _dir.y * R(1) * (o.punta || 0.25), p.z + _dir.z * R(1) * (o.punta || 0.25), C(1, 0), sw(1), em(1), o.tr || 0, o.fa || 0);
+      const k = base + (n - 1) * lados;
+      for (let s = 0; s < lados; s++) { if (o.dentro) this.t(m, k + (s + 1) % lados, k + s); else this.t(m, k + s, k + (s + 1) % lados); }
+    }
+    return this;
+  }
+
+  /** Superficie de revolución: perfil [[r, y], …] de abajo arriba. */
+  torno(cx, cy, cz, perfil, lados, color, o = {}) {
+    const base = this.nv, n = perfil.length; const C = typeof color === 'function' ? color : () => color;
+    const em = typeof o.em === 'function' ? o.em : () => o.em || 0, sw = typeof o.sw === 'function' ? o.sw : () => o.sw || 0;
+    const inc = o.incl || { x: 0, z: 0 };
+    for (let k = 0; k < n; k++) for (let s = 0; s < lados; s++) {
+      const an = s / lados * TAU, w = o.onda ? 1 + o.onda * Math.sin(an * (o.ondas || 5) + k * (o.giro || 0)) * (k / (n - 1)) : 1, r = perfil[k][0] * w, y = perfil[k][1] + (o.alab ? o.alab(an, k / (n - 1)) : 0);
+      this.v(cx + Math.cos(an) * r + inc.x * y, cy + y, cz + Math.sin(an) * r + inc.z * y, C(k / (n - 1), s / lados), sw(k / (n - 1)), em(k / (n - 1)), o.tr || 0, o.fa || 0);
+    }
+    for (let k = 0; k < n - 1; k++) for (let s = 0; s < lados; s++) {
+      const s1 = (s + 1) % lados, a = base + k * lados + s, b = base + k * lados + s1, c = base + (k + 1) * lados + s1, d = base + (k + 1) * lados + s;
+      this.q(a, d, c, b);
+    }
+    return this;
+  }
+
+  /** Icosfera deformada. f(dir) → radio relativo. */
+  bulto(cx, cy, cz, rx, ry, rz, sub, color, o = {}) {
+    const G = icosfera(sub), base = this.nv; const C = typeof color === 'function' ? color : () => color;
+    for (let k = 0; k < G.v.length; k++) {
+      const d = G.v[k]; const f = o.f ? o.f(d) : 1;
+      this.v(cx + d.x * rx * f, cy + d.y * ry * f, cz + d.z * rz * f, C(d, f), typeof o.sw === 'function' ? o.sw(d) : o.sw || 0, typeof o.em === 'function' ? o.em(d) : o.em || 0, o.tr || 0, o.fa || 0);
+    }
+    for (let k = 0; k < G.i.length; k += 3) this.t(base + G.i[k], base + G.i[k + 1], base + G.i[k + 2]);
+    return this;
+  }
+
+  /** Copa de hojas: rombos repartidos por un elipsoide, con la normal de la copa (sombreado suave). */
+  copa(cx, cy, cz, rx, ry, rz, n, tam, rng, color, o = {}) {
+    for (let k = 0; k < n; k++) {
+      const y = 1 - 2 * (k + 0.5) / n, a = k * 2.399963 + rng() * 0.6, r = Math.sqrt(Math.max(0, 1 - y * y));
+      if (o.plana && y < -0.2) continue;
+      const dx = Math.cos(a) * r, dz = Math.sin(a) * r, prof = 0.72 + rng() * 0.36;
+      const x = cx + dx * rx * prof, yy = cy + y * ry * prof, z = cz + dz * rz * prof;
+      const t = tam * (0.7 + rng() * 0.6);
+      // eje largo tangente y algo caído, eje corto perpendicular
+      _va.set(dx, y * 0.8 + 0.15, dz).normalize();
+      _vb.set(rng() * 2 - 1, rng() * 1.2 - 0.8, rng() * 2 - 1); _vb.addScaledVector(_va, -_vb.dot(_va) * 0.75).normalize();
+      _vc.copy(_va).cross(_vb).normalize();
+      const col = color(clamp(y * 0.5 + 0.5, 0, 1), rng(), prof).clone().multiplyScalar(lerp(0.5, 1.1, (prof - 0.72) / 0.36)), w = (o.ancho || 0.42) * t, sw = (o.sw ?? 0.5) * (0.6 + 0.4 * prof), em = o.em || 0, fa = rng();
+      const a0 = this.v(x - _vb.x * t * 0.5, yy - _vb.y * t * 0.5, z - _vb.z * t * 0.5, col, sw, em, 1, fa);
+      const b0 = this.v(x + _vc.x * w + _va.x * t * 0.08, yy + _vc.y * w + _va.y * t * 0.08, z + _vc.z * w + _va.z * t * 0.08, col, sw, em, 1, fa);
+      const c0 = this.v(x + _vb.x * t * 0.62, yy + _vb.y * t * 0.62, z + _vb.z * t * 0.62, col, sw, em, 1, fa);
+      const d0 = this.v(x - _vc.x * w + _va.x * t * 0.08, yy - _vc.y * w + _va.y * t * 0.08, z - _vc.z * w + _va.z * t * 0.08, col, sw, em, 1, fa);
+      for (const q of [a0, b0, c0, d0]) this.n(q, _va.x, _va.y * 0.8 + 0.25, _va.z);
+      this.q(a0, b0, c0, d0);
+    }
+    return this;
+  }
+
+  /** Cinta curvada (hojas largas, frondas, pétalos). ancho(t), con pliegue central en V. */
+  cinta(pts, ancho, color, o = {}) {
+    const n = pts.length, base = this.nv; const C = typeof color === 'function' ? color : () => color;
+    const up = o.up || _vd.set(0, 1, 0);
+    const lado = V3(), nr = V3();
+    for (let k = 0; k < n; k++) {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n - 1, k + 1)], p = pts[k], t = k / (n - 1);
+      _dir.copy(b).sub(a).normalize(); lado.copy(_dir).cross(up); if (lado.lengthSq() < 1e-5) lado.set(1, 0, 0); lado.normalize(); nr.copy(lado).cross(_dir).normalize();
+      const w = ancho(t) * (o.dientes ? 0.55 + 0.45 * (k % 2) : 1), pl = (o.pliegue ?? 0.35) * w, sw = (o.sw || 0) * t * (o.sw0 ? 1 : 1) + (o.swBase || 0), em = typeof o.em === 'function' ? o.em(t) : o.em || 0, tr = o.tr ?? 0.8, fa = o.fa || 0;
+      const c = C(t);
+      this.v(p.x - lado.x * w + nr.x * pl, p.y - lado.y * w + nr.y * pl, p.z - lado.z * w + nr.z * pl, c, sw, em, tr, fa);
+      this.v(p.x, p.y, p.z, c, sw, em, tr, fa);
+      this.v(p.x + lado.x * w + nr.x * pl, p.y + lado.y * w + nr.y * pl, p.z + lado.z * w + nr.z * pl, c, sw, em, tr, fa);
+    }
+    for (let k = 0; k < n - 1; k++) { const a = base + k * 3; this.q(a, a + 3, a + 4, a + 1); this.q(a + 1, a + 4, a + 5, a + 2); }
+    return this;
+  }
+
+  /** Prisma facetado con punta (vértices sin compartir: sombreado plano). */
+  prisma(p, eje, largo, radio, lados, color, o = {}) {
+    const e = _dir.copy(eje).normalize().clone(); const nn = V3(Math.abs(e.y) > 0.9 ? 1 : 0, Math.abs(e.y) > 0.9 ? 0 : 1, 0); const bb = V3().copy(e).cross(nn).normalize(); nn.copy(bb).cross(e).normalize();
+    const C = typeof color === 'function' ? color : () => color; const em = o.em || 0, r1 = o.r1 ?? radio * 0.92, rot = o.rot || 0;
+    const pt = (an, r, h) => V3(p.x + nn.x * Math.cos(an) * r + bb.x * Math.sin(an) * r + e.x * h, p.y + nn.y * Math.cos(an) * r + bb.y * Math.sin(an) * r + e.y * h, p.z + nn.z * Math.cos(an) * r + bb.z * Math.sin(an) * r + e.z * h);
+    const hC = largo * (o.punta != null ? 1 - o.punta : 0.78);
+    const cima = pt(rot, (o.desvio || 0) * radio, largo);
+    const jit = (s) => 1 + (o.irreg || 0) * Math.sin(s * 12.9898 + rot * 7);
+    for (let s = 0; s < lados; s++) {
+      const a0 = rot + s / lados * TAU, a1 = rot + (s + 1) / lados * TAU, j0 = jit(s), j1 = jit((s + 1) % lados);
+      const A = pt(a0, radio * j0, 0), B = pt(a1, radio * j1, 0), D = pt(a0, r1 * j0, hC), E = pt(a1, r1 * j1, hC);
+      const f = this.nv; const c0 = C(0, s), c1 = C(0.8, s), c2 = C(1, s);
+      this.v(A.x, A.y, A.z, c0, 0, em * 0.4, o.tr || 0, 0); this.v(D.x, D.y, D.z, c1, 0, em, o.tr || 0, 0); this.v(E.x, E.y, E.z, c1, 0, em, o.tr || 0, 0); this.v(B.x, B.y, B.z, c0, 0, em * 0.4, o.tr || 0, 0);
+      this.q(f, f + 3, f + 2, f + 1);
+      const g = this.nv; this.v(D.x, D.y, D.z, c1, 0, em, o.tr || 0, 0); this.v(cima.x, cima.y, cima.z, c2, 0, em * 1.2, o.tr || 0, 0); this.v(E.x, E.y, E.z, c1, 0, em, o.tr || 0, 0);
+      this.t(g, g + 2, g + 1);
+    }
+    return this;
+  }
+
+  /** Caja con giro en Y e inclinación (edificios, ruinas, losas). */
+  caja(cx, cy, cz, sx, sy, sz, color, o = {}) {
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)); m.setPosition(cx, cy, cz);
+    const C = typeof color === 'function' ? color : () => color; const t = o.techo ?? 1;
+    const caras = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (const [nx, ny, nz] of caras) {
+      if (o.sinBase && ny < 0) continue;
+      const u = nx !== 0 ? [0, 0, -nx] : ny !== 0 ? [1, 0, 0] : [nz, 0, 0], w = nx !== 0 ? [0, 1, 0] : ny !== 0 ? [0, 0, -ny] : [0, 1, 0];
+      const f = this.nv;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const lx = nx + u[0] * a + w[0] * b, ly = ny + u[1] * a + w[1] * b, lz = nz + u[2] * a + w[2] * b; const k = ly > 0 ? t : 1;
+        _va.set(lx * sx * 0.5 * k, ly * sy * 0.5, lz * sz * 0.5 * k).applyMatrix4(m);
+        this.v(_va.x, _va.y, _va.z, C(ly * 0.5 + 0.5, nx, ny), 0, o.em || 0, 0, o.fa || 0);
+      }
+      this.q(f, f + 1, f + 2, f + 3);
+    }
+    return this;
+  }
+
+  geo() {
+    const nv = this.nv, pos = new Float32Array(this.p), nor = new Float32Array(nv * 3), idx = this.i;
+    for (let k = 0; k < idx.length; k += 3) {
+      const a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const q of [a, b, c]) { nor[q] += nx; nor[q + 1] += ny; nor[q + 2] += nz; }
+    }
+    for (let k = 0; k < nv; k++) {
+      const f = k * 3; if (this.nf[f] || this.nf[f + 1] || this.nf[f + 2]) { nor[f] = this.nf[f]; nor[f + 1] = this.nf[f + 1]; nor[f + 2] = this.nf[f + 2]; }
+      const l = Math.hypot(nor[f], nor[f + 1], nor[f + 2]) || 1; nor[f] /= l; nor[f + 1] /= l; nor[f + 2] /= l;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.c), 3));
+    g.setAttribute('aDat', new THREE.BufferAttribute(new Float32Array(this.d), 4));
+    g.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(idx), 1) : new THREE.BufferAttribute(new Uint16Array(idx), 1));
+    g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  }
+}
+
+const _icos = [];
+function icosfera(sub) {
+  if (_icos[sub]) return _icos[sub];
+  const g = new THREE.IcosahedronGeometry(1, 0); const pa = g.attributes.position; const mapa = new Map(); const v = [], i = [];
+  const add = (p) => { const k = p.x.toFixed(4) + ',' + p.y.toFixed(4) + ',' + p.z.toFixed(4); let n = mapa.get(k); if (n === undefined) { n = v.length; v.push(p.clone()); mapa.set(k, n); } return n; };
+  for (let k = 0; k < pa.count; k++) i.push(add(V3().fromBufferAttribute(pa, k)));
+  let tri = i;
+  for (let s = 0; s < sub; s++) {
+    const nt = [];
+    for (let k = 0; k < tri.length; k += 3) {
+      const a = tri[k], b = tri[k + 1], c = tri[k + 2];
+      const ab = add(v[a].clone().add(v[b]).normalize()), bc = add(v[b].clone().add(v[c]).normalize()), ca = add(v[c].clone().add(v[a]).normalize());
+      nt.push(a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca);
+    }
+    tri = nt;
+  }
+  g.dispose();
+  return (_icos[sub] = { v, i: tri });
+}
+
+/** Puntos de una curva que arranca en p con dirección d y se dobla. */
+function curva(p, d, largo, n, doblez = V3(), ruido = 0, rng = null) {
+  const pts = [p.clone()]; const dir = d.clone().normalize(), q = p.clone(), paso = largo / n;
+  for (let k = 0; k < n; k++) {
+    dir.addScaledVector(doblez, 1 / n); if (ruido && rng) { dir.x += (rng() - 0.5) * ruido; dir.y += (rng() - 0.5) * ruido; dir.z += (rng() - 0.5) * ruido; }
+    dir.normalize(); q.addScaledVector(dir, paso); pts.push(q.clone());
+  }
+  return pts;
+}
+
+/* ---------------------------------------------------------------------
+   Especies: cada función devuelve la geometría de una planta, roca o
+   edificio con dos o tres niveles de detalle (d = 0 cerca, 1 media, 2
+   lejos). Todo sale de la semilla del planeta: dos mundos con «arboles»
+   no tienen los mismos árboles.
+   --------------------------------------------------------------------- */
+const osc = (c, k) => c.clone().multiplyScalar(k);
+const X0 = V3(0, 0, 0), ARR = V3(0, 1, 0);
+const dirDe = (az, el) => V3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
+
+/* --- árboles ------------------------------------------------------- */
+function arbolCopa(M, r, C, d, g) {
+  // tronco que se ramifica; al final de cada rama, una nube de hojas
+  const alto = g.alto, tr = C.tronco, nivelMax = d === 0 ? 3 : d === 1 ? 2 : 1, puntas = [];
+  const rama = (p, dir, largo, radio, niv) => {
+    const seg = d === 0 ? (niv ? 4 : 6) : 3, lad = d === 0 ? (niv ? 5 : 8) : 4;
+    const pts = curva(p, dir, largo, seg, V3((r() - 0.5) * g.torsion, 0.25 + 0.2 * niv, (r() - 0.5) * g.torsion), 0.14, r);
+    M.tubo(pts, (t) => radio * (1 - t * 0.42) * (niv === 0 ? 1 + 0.9 * Math.pow(1 - t, 7) : 1), lad, (t) => osc(tr, 0.75 + 0.35 * t), { sw: (t) => (niv + t) * 0.05, tapa: niv === nivelMax - 1, secc: niv === 0 && d === 0 ? (a) => 1 + 0.10 * Math.sin(a * 3 + 1) : null });
+    const fin = pts[pts.length - 1];
+    if (niv >= nivelMax - 1) { puntas.push(fin); return; }
+    const n = niv === 0 ? g.ramas : 2 + (r() > 0.5 ? 1 : 0); const a0 = r() * TAU;
+    for (let k = 0; k < n; k++) {
+      const an = a0 + k / n * TAU + (r() - 0.5) * 0.7; const q = pts[Math.max(1, pts.length - 1 - (k % 2) * (r() > 0.4 ? 1 : 0))];
+      rama(q, V3(Math.cos(an) * g.abre, 0.75 + r() * 0.3, Math.sin(an) * g.abre), largo * (0.5 + r() * 0.2), radio * 0.55, niv + 1);
+    }
+  };
+  rama(X0, V3((r() - 0.5) * 0.15, 1, (r() - 0.5) * 0.15), alto * g.tronco, alto * 0.036, 0);
+  const col = (y, k) => mixColor(osc(C.hoja[0], 0.55), k > 0.82 ? C.hoja[2] : C.hoja[1], clamp(y * 1.05, 0, 1));
+  if (d === 0) { const nh = Math.round(g.hojas / puntas.length); for (const p of puntas) { const s = alto * g.copa * (0.75 + r() * 0.5); M.copa(p.x, p.y + s * 0.2, p.z, s, s * g.achate, s, nh, alto * g.hojaTam, r, col, { sw: 0.35, ancho: g.hojaAncho }); } }
+  else {
+    // de lejos la copa son bultos con el mismo tono
+    const lista = d === 1 ? puntas : [V3(0, alto * 0.72, 0)]; const esc = d === 1 ? 1.12 : 2.1;
+    for (const p of lista) { const s = alto * g.copa * esc * (0.8 + r() * 0.35); const f0 = r() * 9; M.bulto(p.x, p.y + s * 0.15, p.z, s, s * g.achate * (d === 2 ? 0.8 : 1), s, d === 1 ? 1 : 1, (n) => col(clamp(n.y * 0.5 + 0.55, 0, 1), 0.5), { f: (n) => 0.86 + 0.22 * Math.sin(n.x * 5 + f0) * Math.sin(n.y * 6 + f0) * Math.sin(n.z * 5), sw: 0.3 }); }
+  }
+}
+function arbolParasol(M, r, C, d, g) {
+  const alto = g.alto, tr = C.tronco; const pts = curva(X0, V3((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3), alto * 0.82, d === 0 ? 7 : 3, V3((r() - 0.5) * 0.6, 0.2, (r() - 0.5) * 0.6), 0.1, r);
+  M.tubo(pts, (t) => alto * 0.024 * (1.7 - t), d === 0 ? 7 : 4, (t) => osc(tr, 0.8 + 0.3 * t), { sw: (t) => t * 0.12 });
+  const top = pts[pts.length - 1]; const discos = d === 2 ? 1 : 2 + (r() * 2.4 | 0);
+  const col = (y, k) => mixColor(osc(C.hoja[0], 0.5), k > 0.8 ? C.hoja[2] : C.hoja[1], y);
+  for (let k = 0; k < discos; k++) {
+    const a = r() * TAU, sep = k ? alto * (0.10 + r() * 0.16) : 0, R = alto * g.copa * (k ? 0.55 + r() * 0.3 : 1.15), y = top.y - (k ? alto * (0.08 + r() * 0.16) : 0), x = top.x + Math.cos(a) * sep * 1.6, z = top.z + Math.sin(a) * sep * 1.6;
+    if (k && d === 0) M.tubo([pts[pts.length - 3], V3(lerp(pts[pts.length - 3].x, x, 0.6), y - alto * 0.05, lerp(pts[pts.length - 3].z, z, 0.6)), V3(x, y, z)], (t) => alto * 0.010 * (1.4 - t), 5, tr, { sw: 0.1 });
+    if (d === 0) {
+      const nv = 9; for (let q = 0; q < nv; q++) { const b = q / nv * TAU; M.tubo([V3(x, y - alto * 0.05, z), V3(x + Math.cos(b) * R * 0.5, y - alto * 0.005, z + Math.sin(b) * R * 0.5), V3(x + Math.cos(b) * R * 0.92, y + alto * 0.012, z + Math.sin(b) * R * 0.92)], (t) => alto * 0.0055 * (1.2 - t), 3, tr, { sw: 0.15, tapa: false }); }
+      M.copa(x, y + alto * 0.015, z, R, R * 0.13, R, Math.round(g.hojas * (k ? 0.22 : 0.62)), alto * g.hojaTam * 0.95, r, col, { sw: 0.3, ancho: g.hojaAncho });
+    } else M.torno(x, y - alto * 0.02, z, [[0.01, 0], [R * 0.7, alto * 0.012], [R, alto * 0.035], [R * 0.75, alto * 0.065], [0.01, alto * 0.08]], d === 1 ? 12 : 7, (t) => col(t, 0.4), { onda: 0.10, sw: 0.2 });
+  }
+}
+function arbolDragon(M, r, C, d, g) {
+  // drago: ramas en horquilla que acaban en rosetas de hojas de espada
+  const alto = g.alto, puntas = []; const nivMax = d === 0 ? 4 : d === 1 ? 3 : 1;
+  const rama = (p, dir, largo, radio, niv) => {
+    const pts = curva(p, dir, largo, d === 0 ? 3 : 2, V3(0, 0.55, 0), 0.05, r); M.tubo(pts, (t) => radio * (1 - 0.25 * t), d === 0 ? 6 : 4, (t) => osc(C.tronco, 0.8 + 0.3 * t), { sw: niv * 0.04, tapa: false });
+    const f = pts[pts.length - 1]; if (niv >= nivMax - 1) { puntas.push([f, dir.clone()]); return; }
+    const a0 = r() * TAU, n = niv === 0 ? 4 : 2; for (let k = 0; k < n; k++) { const an = a0 + k / n * TAU + (r() - 0.5) * 0.4; rama(f, V3(dir.x * 0.6 + Math.cos(an) * 0.72, 0.62, dir.z * 0.6 + Math.sin(an) * 0.72), largo * (niv === 0 ? 0.42 : 0.72), radio * 0.62, niv + 1); }
+  };
+  rama(X0, V3(0, 1, 0), alto * 0.46, alto * 0.045, 0);
+  const s = alto * (d === 2 ? 0.55 : 0.15);
+  if (d === 2) { M.torno(0, alto * 0.62, 0, [[0.05, 0], [alto * 0.5, alto * 0.16], [alto * 0.42, alto * 0.28], [0.05, alto * 0.34]], 8, (t) => mixColor(osc(C.hoja[0], 0.5), C.hoja[1], t), { sw: 0.1 }); return; }
+  for (const [p] of puntas) {
+    const n = d === 0 ? 13 : 5;
+    for (let k = 0; k < n; k++) { const an = k / n * TAU + r(), el = 0.15 + r() * 1.1; const q = dirDe(an, el), L = s * (0.8 + r() * 0.5); M.cinta(curva(p, q, L, d === 0 ? 3 : 1, V3(0, -0.5, 0)), (t) => s * (d === 0 ? 0.075 : 0.2) * (1 - t * 0.95), (t) => mixColor(osc(C.hoja[0], 0.6), t > 0.7 ? C.hoja[2] : C.hoja[1], t), { sw: 0.25, pliegue: 0.5 }); }
+  }
+}
+function arbolLloron(M, r, C, d, g) {
+  const alto = g.alto; const pts = curva(X0, V3((r() - 0.5) * 0.2, 1, (r() - 0.5) * 0.2), alto * 0.8, d === 0 ? 6 : 3, V3((r() - 0.5) * 0.4, 0.1, (r() - 0.5) * 0.4), 0.12, r);
+  M.tubo(pts, (t) => alto * 0.04 * (1.5 - t * 1.1), d === 0 ? 8 : 4, (t) => osc(C.tronco, 0.8 + 0.3 * t), { sw: (t) => t * 0.08 });
+  const top = pts[pts.length - 1], n = d === 0 ? 26 : d === 1 ? 14 : 7;
+  for (let k = 0; k < n; k++) {
+    const an = k * 2.399963, rad = Math.sqrt((k + 0.5) / n), sal = V3(Math.cos(an) * rad * 1.1, 0.9 - rad * 0.7, Math.sin(an) * rad * 1.1), R = alto * g.copa * 1.25 * (0.5 + rad * 0.7);
+    const p1 = V3(top.x + sal.x * R, top.y + sal.y * alto * 0.12, top.z + sal.z * R), caida = alto * (0.35 + r() * 0.42), fin = V3(p1.x + sal.x * R * 0.25, Math.max(alto * 0.05, p1.y - caida), p1.z + sal.z * R * 0.25);
+    const med = V3(p1.x + sal.x * R * 0.2, lerp(p1.y, fin.y, 0.35), p1.z + sal.z * R * 0.2);
+    M.cinta(d === 2 ? [top, p1, fin] : [V3(lerp(top.x, p1.x, 0.2), top.y, lerp(top.z, p1.z, 0.2)), V3(lerp(top.x, p1.x, 0.7), top.y + alto * 0.05, lerp(top.z, p1.z, 0.7)), p1, med, V3(lerp(med.x, fin.x, 0.6), lerp(med.y, fin.y, 0.55), lerp(med.z, fin.z, 0.6)), fin], (t) => alto * (d === 2 ? 0.07 : 0.026) * (t < 0.15 ? 0.5 : 1 - t * 0.55), (t) => mixColor(C.hoja[1], t > 0.75 ? C.luz : osc(C.hoja[0], 0.8), t), { sw: 1.1, em: (t) => Math.pow(t, 5) * g.brillo, up: V3(sal.x, 0.2, sal.z), pliegue: 0.6, fa: r(), dientes: d === 0 });
+  }
+  if (d < 2) M.bulto(top.x, top.y + alto * 0.02, top.z, alto * g.copa * 0.9, alto * 0.09, alto * g.copa * 0.9, d === 0 ? 2 : 1, (q) => mixColor(osc(C.hoja[0], 0.6), C.hoja[1], q.y * 0.5 + 0.5), { f: (q) => 0.9 + 0.16 * Math.sin(q.x * 6 + 1) * Math.sin(q.z * 7), sw: 0.15 });
+}
+function arbolBurbuja(M, r, C, d, g) {
+  const alto = g.alto; const pts = curva(X0, V3((r() - 0.5) * 0.4, 1, (r() - 0.5) * 0.4), alto * 0.7, d === 0 ? 7 : 3, V3((r() - 0.5) * 1.2, 0.3, (r() - 0.5) * 1.2), 0.1, r);
+  M.tubo(pts, (t) => alto * 0.03 * (1.5 - t), d === 0 ? 7 : 4, (t) => mixColor(C.tronco, C.hoja[2], t * 0.5), { sw: (t) => t * 0.2 });
+  const n = d === 2 ? 1 : 4 + (r() * 4 | 0);
+  for (let k = 0; k < n; k++) {
+    const an = k * 2.4 + r(), q = pts[pts.length - 1 - (k % 3 === 0 ? 0 : Math.min(pts.length - 2, k % 3))], L = k === 0 ? 0 : alto * (0.10 + r() * 0.16), p = V3(q.x + Math.cos(an) * L, q.y + (k ? r() * alto * 0.12 : alto * 0.08), q.z + Math.sin(an) * L), s = alto * g.copa * (k === 0 ? 0.62 : 0.24 + r() * 0.26) * (d === 2 ? 1.4 : 1);
+    if (k && d === 0) M.tubo([q, V3((q.x + p.x) / 2, (q.y + p.y) / 2 - alto * 0.02, (q.z + p.z) / 2), p], alto * 0.008, 4, C.tronco, { sw: 0.2 });
+    M.bulto(p.x, p.y, p.z, s, s * 1.08, s, d === 0 ? 2 : 1, (n0) => mixColor(C.hoja[0], k % 2 ? C.hoja[2] : C.hoja[1], clamp(n0.y * 0.5 + 0.5, 0, 1)), { sw: 0.3, tr: 0.9, em: (n0) => g.brillo * 0.35 * (0.5 - 0.5 * n0.y), fa: r() });
+  }
+}
+function arbolAbanico(M, r, C, d, g) {
+  const alto = g.alto; const az = r() * TAU, lado = V3(Math.cos(az), 0, Math.sin(az)), tr = curva(X0, V3(0, 1, 0), alto * 0.38, 3, V3(), 0.05, r);
+  M.tubo(tr, (t) => alto * 0.045 * (1.2 - t * 0.4), d === 0 ? 7 : 4, (t) => osc(C.tronco, 0.8 + 0.4 * t), {});
+  const n = d === 0 ? 15 : d === 1 ? 9 : 5, top = tr[tr.length - 1];
+  for (let k = 0; k < n; k++) {
+    const u = (k / (n - 1)) * 2 - 1, an = u * 1.35, q = V3(lado.x * Math.sin(an), Math.cos(an) * 0.95 + 0.12, lado.z * Math.sin(an)), L = alto * (0.62 - 0.12 * Math.abs(u));
+    const pts2 = curva(top, q, L, d === 0 ? 6 : 3, V3(lado.x * u * 0.5, -0.35 * Math.abs(u), lado.z * u * 0.5));
+    M.cinta(pts2, (t) => alto * 0.075 * (t < 0.4 ? 0.12 : Math.sin((t - 0.4) / 0.6 * 2.9) * 0.95 + 0.05), (t) => (t < 0.4 ? C.tronco : mixColor(C.hoja[0], C.hoja[k % 3], t)), { sw: 0.4, up: V3(-lado.z, 0.1, lado.x), pliegue: 0.25, dientes: d === 0 });
+  }
+}
+function arbolCandelabro(M, r, C, d, g) {
+  const alto = g.alto; const col = (t) => mixColor(osc(C.hoja[0], 0.75), C.hoja[1], t), costil = d === 0 ? (a) => 0.84 + 0.16 * Math.abs(Math.cos(a * 4)) : null;
+  M.tubo(curva(X0, ARR, alto * 0.45, 3, V3(), 0.04, r), (t) => alto * 0.05 * (1.2 - t * 0.4), d === 0 ? 16 : 5, (t) => mixColor(C.tronco, C.hoja[0], t), { secc: costil });
+  const n = d === 2 ? 4 : 7 + (r() * 5 | 0);
+  for (let k = 0; k < n; k++) {
+    const an = k * 2.4, sal = alto * (0.10 + 0.22 * Math.sqrt(k / n)), y = alto * (0.32 + 0.12 * r()), cima = alto * (0.72 + 0.28 * r() * (1 - k / n * 0.5));
+    const pts = [V3(Math.cos(an) * alto * 0.03, y, Math.sin(an) * alto * 0.03), V3(Math.cos(an) * sal * 0.75, y + alto * 0.03, Math.sin(an) * sal * 0.75), V3(Math.cos(an) * sal, y + alto * 0.12, Math.sin(an) * sal), V3(Math.cos(an) * sal * 1.06, (y + cima) / 2, Math.sin(an) * sal * 1.06), V3(Math.cos(an) * sal, cima, Math.sin(an) * sal)];
+    M.tubo(pts, (t) => alto * 0.027 * (t > 0.9 ? 0.8 : 1), d === 0 ? 12 : 4, col, { secc: costil, sw: 0.04, punta: 0.9 });
+    if (d === 0) M.copa(pts[4].x, cima + alto * 0.015, pts[4].z, alto * 0.034, alto * 0.02, alto * 0.034, 10, alto * 0.035, r, () => C.flor[k % 2], { sw: 0.1, em: g.brillo * 0.5 });
+  }
+}
+const FORMAS_ARBOL = { copa: arbolCopa, parasol: arbolParasol, drago: arbolDragon, lloron: arbolLloron, burbuja: arbolBurbuja, abanico: arbolAbanico, candelabro: arbolCandelabro };
+
+function palmera(M, r, C, d, g) {
+  const alto = g.alto; const az = r() * TAU, inc = 0.15 + r() * 0.35; const pts = curva(X0, V3(Math.cos(az) * inc, 1, Math.sin(az) * inc), alto, d === 0 ? 9 : 4, V3(-Math.cos(az) * inc * 0.7, 0.3, -Math.sin(az) * inc * 0.7), 0.03, r);
+  M.tubo(pts, (t) => alto * 0.022 * (1.5 - t * 0.8) * (1 + (d === 0 ? 0.07 * Math.sin(t * 60) : 0)), d === 0 ? 8 : 4, (t) => osc(C.tronco, 0.8 + 0.35 * t), { sw: (t) => t * t * 0.4 });
+  const top = pts[pts.length - 1], n = d === 0 ? 13 : d === 1 ? 9 : 6;
+  for (let k = 0; k < n; k++) { const an = k / n * TAU + r() * 0.3, el = 0.15 + (k % 3) * 0.32, L = alto * g.fronda * (0.85 + r() * 0.3); M.cinta(curva(top, dirDe(an, el), L, d === 0 ? 9 : 4, V3(0, -1.7, 0)), (t) => alto * 0.062 * Math.sin(Math.min(1, t * 1.15 + 0.08) * 2.9 + 0.1) * (d === 0 ? 1 : 1.1), (t) => mixColor(osc(C.hoja[0], 0.8), k % 4 === 0 ? C.hoja[2] : C.hoja[1], t), { sw: 0.9, swBase: 0.35, dientes: d === 0, pliegue: -0.35, fa: k / n }); }
+  if (d === 0) for (let k = 0; k < 4; k++) { const an = r() * TAU; M.bulto(top.x + Math.cos(an) * alto * 0.03, top.y - alto * 0.02, top.z + Math.sin(an) * alto * 0.03, alto * 0.018, alto * 0.02, alto * 0.018, 1, C.flor[0], { sw: 0.35, em: g.brillo * 0.6 }); }
+}
+function conifera(M, r, C, d, g) {
+  const alto = g.alto, capas = d === 0 ? g.capas : d === 1 ? Math.ceil(g.capas * 0.6) : 2; M.tubo([V3(0, 0, 0), V3(0, alto * 0.5, 0), V3(0, alto * 0.98, 0)], (t) => alto * 0.022 * (1.2 - t * 1.15), d === 0 ? 6 : 4, C.tronco, {});
+  for (let k = 0; k < capas; k++) {
+    const t = k / capas, y = alto * (0.13 + 0.83 * t), R = alto * g.copa * (1 - t * 0.93), h = alto * 0.92 / capas * 1.45, lad = d === 0 ? 18 : d === 1 ? 10 : 6, g0 = r() * TAU, base = M.nv;
+    const c1 = osc(C.hoja[0], 0.55 + 0.2 * t), c2 = mixColor(C.hoja[0], C.hoja[1], 0.4 + 0.6 * t);
+    const cima = M.v(0, y + h * 0.62, 0, c2, 0.12 * t + 0.05, 0, 0.4, 0);
+    for (let s = 0; s < lad; s++) { const an = g0 + s / lad * TAU, rr = R * (s % 2 ? 0.66 : 1) * (0.9 + r() * 0.2); M.v(Math.cos(an) * rr, y - h * 0.38 * (s % 2 ? 0.55 : 1) * g.caida, Math.sin(an) * rr, s % 2 ? c1 : mixColor(c2, C.hoja[2], 0.25), 0.25 + 0.2 * t, 0, 0.4, 0); }
+    const bajo = M.v(0, y + h * 0.05, 0, osc(c1, 0.4), 0.05, 0, 0, 0);
+    for (let s = 0; s < lad; s++) { const a = base + 1 + s, b = base + 1 + (s + 1) % lad; M.t(cima, b, a); M.t(bajo, a, b); }
+  }
+}
+function manglar(M, r, C, d, g) {
+  const alto = g.alto, n = d === 0 ? 9 : 5, y0 = alto * 0.36;
+  for (let k = 0; k < n; k++) { const an = k / n * TAU + r() * 0.4, R = alto * (0.16 + r() * 0.13); M.tubo([V3(Math.cos(an) * R, -0.5, Math.sin(an) * R), V3(Math.cos(an) * R * 0.86, alto * 0.12, Math.sin(an) * R * 0.86), V3(Math.cos(an) * R * 0.42, y0 * 0.86, Math.sin(an) * R * 0.42), V3(0, y0 * 1.1, 0)], (t) => alto * (0.010 + 0.012 * t), d === 0 ? 5 : 3, (t) => osc(C.tronco, 0.55 + 0.5 * t), { tapa: false }); }
+  const M2 = new Malla(); arbolCopa(M2, r, C, d, { ...g, alto: alto * 0.72, tronco: 0.42, ramas: 4, abre: 1.0, copa: 0.26, achate: 0.6 });
+  const b = M.nv; for (let k = 0; k < M2.nv; k++) { M.p.push(M2.p[k * 3], M2.p[k * 3 + 1] + y0, M2.p[k * 3 + 2]); }
+  M.c.push(...M2.c); M.d.push(...M2.d); M.nf.push(...M2.nf); for (const q of M2.i) M.i.push(q + b);
+  if (d === 0) for (let k = 0; k < 7; k++) { const an = r() * TAU, R = alto * (0.10 + r() * 0.2), y = alto * (0.72 + r() * 0.12), L = alto * (0.2 + r() * 0.3); M.tubo([V3(Math.cos(an) * R, y, Math.sin(an) * R), V3(Math.cos(an) * R * 1.05, y - L * 0.5, Math.sin(an) * R * 1.05), V3(Math.cos(an) * R, y - L, Math.sin(an) * R)], alto * 0.0035, 3, (t) => mixColor(C.hoja[1], C.luz, t), { sw: (t) => 0.3 + t * 0.9, em: (t) => t * t * g.brillo }); }
+}
+
+/* --- hongos ---------------------------------------------------------- */
+function seta(M, r, C, d, g, px = 0, pz = 0, esc = 1) {
+  const alto = g.alto * esc, R = g.R * esc, lad = d === 0 ? 22 : d === 1 ? 12 : 7; const inc = V3((r() - 0.5) * 0.35, 1, (r() - 0.5) * 0.35);
+  const pts = curva(V3(px, -0.05 * alto, pz), inc, alto, d === 0 ? 6 : 3, V3(-inc.x, 0.3, -inc.z), 0.03, r), top = pts[pts.length - 1], tal = C.talo;
+  M.tubo(pts, (t) => R * g.talloR * (1.25 - 0.55 * Math.sin(t * 2.6)), d === 0 ? 10 : 5, (t) => mixColor(osc(tal, 0.7), tal, t), { sw: (t) => t * 0.06, em: (t) => g.brillo * 0.12 * t, tapa: false });
+  // sombrero: perfil según la forma
+  const F = { cupula: [[1, 0], [0.99, 0.10], [0.90, 0.32], [0.66, 0.54], [0.34, 0.66], [0.02, 0.70]], plano: [[1, 0.02], [0.98, 0.09], [0.8, 0.16], [0.5, 0.21], [0.2, 0.24], [0.02, 0.25]], campana: [[1, -0.28], [0.95, 0.05], [0.72, 0.5], [0.45, 0.88], [0.2, 1.12], [0.02, 1.2]], copa: [[1, 0.52], [0.96, 0.56], [0.66, 0.36], [0.36, 0.18], [0.15, 0.10], [0.02, 0.08]], pico: [[1, -0.05], [0.7, 0.18], [0.36, 0.5], [0.16, 1.0], [0.06, 1.6], [0.01, 1.9]] }[g.forma];
+  const col = (t, u) => { const man = g.motas && t > 0.12 && t < 0.86 && fract(Math.sin((Math.round(u * 11) * 12.9 + Math.round(t * 5) * 78.2)) * 43758.5) > 0.62; return man ? C.mota : mixColor(C.sombrero[0], C.sombrero[1], t); };
+  M.torno(top.x, top.y, top.z, F.map(([a, b]) => [a * R, b * R * g.altoS]), lad, col, { em: (t) => g.brillo * 0.10 * (1 - t), onda: g.onda, ondas: 5, sw: 0.06, tr: 0.5 });
+  // láminas por debajo, luminosas
+  const bajo = F[0][1] * R * g.altoS; const base = M.nv;
+  for (let k = 0; k < 3; k++) for (let s = 0; s < lad * (d === 0 ? 2 : 1); s++) { const n2 = lad * (d === 0 ? 2 : 1), an = s / n2 * TAU, u = [1, 0.55, 0.12][k], w = 1 + (g.onda || 0) * Math.sin(an * 5) * (k === 0 ? 0 : 0); M.v(top.x + Math.cos(an) * R * u * w, top.y + bajo + R * g.altoS * [0, 0.10, 0.02][k] * (g.forma === 'copa' ? -2.6 : 1) + (s % 2 ? 0 : R * 0.03 * (k < 2 ? 1 : 0)), top.z + Math.sin(an) * R * u * w, s % 2 ? C.lamina : osc(C.lamina, 0.6), 0.06, g.brillo * (0.9 - k * 0.2), 0.6, 0); }
+  const n2 = lad * (d === 0 ? 2 : 1); for (let k = 0; k < 2; k++) for (let s = 0; s < n2; s++) { const s1 = (s + 1) % n2, a = base + k * n2 + s, b = base + k * n2 + s1, c = base + (k + 1) * n2 + s1, e = base + (k + 1) * n2 + s; M.q(a, b, c, e); }
+}
+
+/* --- plantas pequeñas y medianas ------------------------------------- */
+function cristalesPlanta(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n * 0.5);
+  for (let k = 0; k < n; k++) { const an = k * 2.4 + r(), el = k === 0 ? 1.5 : 1.35 - r() * 0.75, L = g.alto * (k === 0 ? 1 : 0.35 + r() * 0.45), R = L * g.grosor * (0.8 + r() * 0.5); const p = k === 0 ? V3(0, -L * 0.1, 0) : V3(Math.cos(an) * R * 1.4, -L * 0.12, Math.sin(an) * R * 1.4); M.prisma(p, dirDe(an, el), L, R, g.lados, (t, s) => mixColor(osc(C.cristal[0], 0.55), C.cristal[1], clamp(t * 0.8 + (s % 2) * 0.25, 0, 1)), { em: g.brillo, rot: r() * 3, irreg: 0.14, desvio: 0.3, tr: 0.7 }); }
+}
+function cactus(M, r, C, d, g) {
+  const alto = g.alto, lad = d === 0 ? 24 : 6, cost = d === 0 ? (a) => 0.8 + 0.2 * Math.abs(Math.cos(a * 5)) : null, col = (t) => mixColor(osc(C.hoja[0], 0.7), C.hoja[1], t);
+  M.tubo(curva(V3(0, -0.1, 0), V3((r() - 0.5) * 0.1, 1, (r() - 0.5) * 0.1), alto, d === 0 ? 7 : 3, V3(), 0.02, r), (t) => alto * g.grosor * (t > 0.92 ? 0.72 : 0.85 + 0.25 * Math.sin(t * 2.6)), lad, col, { secc: cost, punta: 0.8 });
+  const n = 1 + (r() * 4 | 0);
+  for (let k = 0; k < n; k++) { const an = r() * TAU, y = alto * (0.3 + r() * 0.3), s = alto * (0.17 + r() * 0.08), h = alto * (0.2 + r() * 0.3); M.tubo([V3(0, y, 0), V3(Math.cos(an) * s * 0.7, y + s * 0.1, Math.sin(an) * s * 0.7), V3(Math.cos(an) * s, y + s * 0.45, Math.sin(an) * s), V3(Math.cos(an) * s, y + h, Math.sin(an) * s)], alto * g.grosor * 0.58, d === 0 ? 20 : 5, col, { secc: d === 0 ? (a) => 0.8 + 0.2 * Math.abs(Math.cos(a * 4)) : null, punta: 0.8 }); if (d === 0) M.copa(Math.cos(an) * s, y + h + alto * 0.03, Math.sin(an) * s, alto * 0.03, alto * 0.02, alto * 0.03, 9, alto * 0.05, r, () => C.flor[0], { em: g.brillo * 0.6, sw: 0.05 }); }
+  if (d === 0) M.copa(0, alto * 1.03, 0, alto * 0.04, alto * 0.025, alto * 0.04, 12, alto * 0.06, r, () => C.flor[1], { em: g.brillo * 0.6, sw: 0.05 });
+}
+function coral(M, r, C, d, g) {
+  const nivMax = d === 0 ? 4 : 3;
+  const rama = (p, dir, L, R, niv) => { const pts = curva(p, dir, L, 2, V3(0, 0.25, 0), 0.12, r); M.tubo(pts, (t) => R * (1 - t * 0.3), d === 0 ? 6 : 4, (t) => mixColor(C.coral[0], C.coral[1], clamp((niv + t) / nivMax, 0, 1)), { sw: niv * 0.05, em: (t) => g.brillo * 0.5 * Math.pow((niv + t) / nivMax, 3), punta: 0.7 }); if (niv >= nivMax - 1) return; const n = 2 + (r() > 0.55 ? 1 : 0); for (let k = 0; k < n; k++) { const a = (k / n) * TAU + r() * 2; rama(pts[2], V3(dir.x + Math.cos(a) * g.abre, dir.y * 0.8 + 0.25, dir.z + Math.sin(a) * g.abre), L * (0.62 + r() * 0.2), R * 0.72, niv + 1); } };
+  const n = 3 + (r() * 3 | 0); for (let k = 0; k < n; k++) { const a = k / n * TAU + r(); rama(V3(Math.cos(a) * 0.08 * g.alto, -0.05, Math.sin(a) * 0.08 * g.alto), dirDe(a, 0.75 + r() * 0.5), g.alto * 0.36, g.alto * 0.05, 0); }
+}
+function helecho(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n * 0.55); for (let k = 0; k < n; k++) { const an = k * 2.4 + r() * 0.4, el = 0.75 + r() * 0.55, L = g.alto * (0.8 + r() * 0.4); M.cinta(curva(X0, dirDe(an, el), L, d === 0 ? 9 : 3, V3(0, -1.25, 0)), (t) => g.alto * g.ancho * Math.sin(Math.min(1, t * 1.05 + 0.10) * 2.95) * (d === 0 ? 1 : 0.8), (t) => mixColor(osc(C.hoja[0], 0.65), t > 0.8 ? C.hoja[2] : C.hoja[1], t), { sw: 0.7, dientes: d === 0, pliegue: -0.2, fa: k / n, em: (t) => g.brillo * 0.4 * Math.pow(t, 4) }); }
+}
+function junco(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n * 0.5); for (let k = 0; k < n; k++) { const an = r() * TAU, R = r() * g.alto * 0.14, L = g.alto * (0.6 + r() * 0.5), p = V3(Math.cos(an) * R, -0.1, Math.sin(an) * R), pts = curva(p, V3(Math.cos(an) * 0.16, 1, Math.sin(an) * 0.16), L, d === 0 ? 4 : 2, V3(Math.cos(an) * 0.3, -0.1, Math.sin(an) * 0.3), 0.04, r); M.cinta(pts, (t) => g.alto * 0.012 * (1 - t * 0.8) * (d === 0 ? 1 : 1.8), (t) => mixColor(osc(C.hoja[0], 0.6), C.hoja[1], t), { sw: 0.8, pliegue: 0.3, fa: r() }); if (k % 3 === 0) { const f = pts[pts.length - 1]; M.bulto(f.x, f.y, f.z, g.alto * 0.018, g.alto * 0.07, g.alto * 0.018, d === 0 ? 1 : 0, k % 2 ? C.flor[0] : C.tronco, { sw: 0.8, em: g.brillo * (k % 2 ? 1 : 0.1), fa: 0 }); } }
+}
+function tubos(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n * 0.6); for (let k = 0; k < n; k++) { const an = k * 2.4, R = g.alto * 0.09 * Math.sqrt(k) * 1.1, L = g.alto * (1 - k / n * 0.6) * (0.8 + r() * 0.35), rr = g.alto * g.grosor * (0.8 + r() * 0.5), pts = curva(V3(Math.cos(an) * R, -0.1, Math.sin(an) * R), V3(Math.cos(an) * 0.12, 1, Math.sin(an) * 0.12), L, d === 0 ? 5 : 2, V3(Math.cos(an) * 0.12, 0, Math.sin(an) * 0.12), 0.04, r), lad = d === 0 ? 12 : 6; const col = (t) => mixColor(osc(C.coral[0], 0.6), C.coral[1], t); const rad = (t) => rr * (0.8 + 0.12 * Math.sin(t * 25) * (d === 0 ? 1 : 0) + Math.pow(t, 8) * 0.55); M.tubo(pts, rad, lad, col, { tapa: false, sw: (t) => t * 0.08 }); M.tubo(pts.slice(-3), (t) => rad(0.6 + 0.4 * t) * 0.86, lad, (t) => mixColor(C.luz, C.coral[1], t), { tapa: false, dentro: true, em: (t) => g.brillo * (1.1 - t * 0.7), sw: 0.07 }); }
+}
+function globo(M, r, C, d, g) {
+  const L = g.alto, pts = curva(V3(0, -0.1, 0), V3((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3), L, d === 0 ? 7 : 3, V3((r() - 0.5) * 0.6, 0.4, (r() - 0.5) * 0.6), 0.08, r), f = pts[pts.length - 1], R = g.R; M.tubo(pts, L * 0.012, d === 0 ? 5 : 3, C.tronco, { sw: (t) => t * 0.9, tapa: false });
+  M.bulto(f.x, f.y + R * 0.9, f.z, R, R * 1.12, R, d === 0 ? 3 : 1, (n) => { const g1 = 0.5 + 0.5 * Math.cos(Math.atan2(n.z, n.x) * 8); return mixColor(mixColor(C.hoja[2], C.flor[1], n.y * 0.5 + 0.5), C.luz, g1 * 0.35); }, { sw: 0.9, tr: 0.95, em: (n) => g.brillo * (0.25 + 0.35 * (0.5 - n.y * 0.5)), f: (n) => 1 + 0.05 * Math.cos(Math.atan2(n.z, n.x) * 8) * (1 - n.y * n.y) });
+  if (d === 0) for (let k = 0; k < 5; k++) { const an = k / 5 * TAU; M.cinta(curva(V3(f.x + Math.cos(an) * R * 0.3, f.y + R * 0.1, f.z + Math.sin(an) * R * 0.3), V3(Math.cos(an) * 0.4, -1, Math.sin(an) * 0.4), R * (0.8 + r() * 0.8), 4, V3(0, -0.4, 0)), (t) => R * 0.04 * (1 - t), C.luz, { sw: 0.5, swBase: 0.9, em: g.brillo * 0.7 }); }
+  for (let k = 0; k < (d === 0 ? 5 : 3); k++) { const an = k / 5 * TAU + r(); M.cinta(curva(X0, dirDe(an, 0.5), L * 0.35, d === 0 ? 4 : 2, V3(0, -0.9, 0)), (t) => L * 0.05 * Math.sin(t * 2.8 + 0.2), (t) => mixColor(C.hoja[0], C.hoja[1], t), { sw: 0.2 }); }
+}
+function bulbo(M, r, C, d, g) {
+  const R = g.R, lad = d === 0 ? 20 : 8; M.torno(0, -R * 0.2, 0, [[R * 0.45, 0], [R * 0.95, R * 0.4], [R, R * 0.85], [R * 0.78, R * 1.35], [R * 0.4, R * 1.75], [R * 0.16, R * 2.1], [R * 0.1, R * 2.5]], lad, (t, u) => mixColor(mixColor(osc(C.hoja[0], 0.7), C.hoja[2], t), C.luz, (Math.round(u * 10) % 2) * 0.22), { onda: 0.05, ondas: 10, em: (t) => g.brillo * 0.5 * Math.pow(t, 2), tr: 0.6, sw: (t) => t * 0.05 });
+  for (let k = 0; k < (d === 0 ? 7 : 4); k++) { const an = k / 7 * TAU + r() * 0.4; M.cinta(curva(V3(Math.cos(an) * R * 0.6, 0, Math.sin(an) * R * 0.6), dirDe(an, 0.9), R * 1.9, d === 0 ? 5 : 2, V3(Math.cos(an), -1.1, Math.sin(an))), (t) => R * 0.24 * Math.sin(Math.min(1, t + 0.12) * 2.95), (t) => mixColor(osc(C.hoja[0], 0.7), C.hoja[1], t), { sw: 0.25 }); }
+}
+function arbusto(M, r, C, d, g) {
+  const n = 3 + (r() * 3 | 0), col = (y, k) => mixColor(osc(C.hoja[0], 0.5), k > 0.86 ? C.flor[0] : k > 0.7 ? C.hoja[2] : C.hoja[1], y);
+  for (let k = 0; k < n; k++) { const an = k * 2.4, R = k ? g.alto * 0.42 : 0, s = g.alto * (k ? 0.34 + r() * 0.2 : 0.55), x = Math.cos(an) * R, z = Math.sin(an) * R; if (d === 0) M.copa(x, s * 0.62, z, s, s * 0.78, s, Math.round(g.hojas / n), g.alto * g.hojaTam, r, col, { sw: 0.35, ancho: g.hojaAncho }); else M.bulto(x, s * 0.55, z, s * 1.05, s * 0.8, s * 1.05, 1, (q) => col(clamp(q.y * 0.5 + 0.55, 0, 1), 0.4), { f: (q) => 0.9 + 0.15 * Math.sin(q.x * 7 + k) * Math.sin(q.z * 6), sw: 0.25 }); }
+}
+function flor(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n / 2);
+  for (let k = 0; k < n; k++) {
+    const an = k * 2.4 + r(), R = Math.sqrt(k) * g.alto * 0.2, L = g.alto * (0.65 + r() * 0.5), pts = curva(V3(Math.cos(an) * R, -0.05, Math.sin(an) * R), V3((r() - 0.5) * 0.5, 1, (r() - 0.5) * 0.5), L, d === 0 ? 4 : 2, V3(0, 0.2, 0), 0.06, r), f = pts[pts.length - 1], c = C.flor[k % 3 === 2 ? 1 : 0], np = d === 0 ? g.petalos : 4, s = g.alto * g.petalo;
+    M.tubo(pts, g.alto * 0.012, d === 0 ? 4 : 3, C.hoja[0], { sw: (t) => t * 0.8, tapa: false });
+    for (let q = 0; q < np; q++) { const a = q / np * TAU + r() * 0.1; M.cinta(curva(f, dirDe(a, g.abierta), s, d === 0 ? 3 : 1, V3(0, g.cae, 0)), (t) => s * g.petAncho * Math.sin(Math.min(1, t * 0.9 + 0.18) * 2.95), (t) => mixColor(osc(c, 0.65), c, t), { swBase: 0.8, em: (t) => g.brillo * 0.35 * t, pliegue: 0.2, tr: 0.9 }); }
+    M.bulto(f.x, f.y + s * 0.06, f.z, s * 0.16, s * 0.13, s * 0.16, d === 0 ? 1 : 0, C.luz, { em: g.brillo * 1.2 + 0.1, sw: 0.8 });
+    if (d === 0) for (let q = 0; q < 2; q++) { const a = r() * TAU; M.cinta(curva(pts[1], dirDe(a, 0.5), L * 0.42, 3, V3(0, -0.6, 0)), (t) => L * 0.06 * Math.sin(t * 2.7 + 0.25), C.hoja[1], { sw: 0.3, swBase: 0.2 }); }
+  }
+}
+function liquen(M, r, C, d, g) {
+  const n = d === 0 ? 5 : 3; for (let k = 0; k < n; k++) { const an = k * 2.4, R = Math.sqrt(k) * g.alto * 0.7, s = g.alto * (0.4 + r() * 0.6), c = k % 2 ? C.hoja[1] : C.hoja[2]; M.torno(Math.cos(an) * R, 0, Math.sin(an) * R, [[s, -0.02], [s * 0.92, 0.05 * s + 0.02], [s * 0.6, 0.03 * s + 0.015], [s * 0.3, 0.07 * s + 0.02], [0.01, 0.04 * s + 0.02]], d === 0 ? 16 : 8, (t) => mixColor(mixColor(c, C.luz, 0.12), osc(c, 0.5), Math.abs(Math.sin(t * 6))), { onda: 0.24, ondas: 6, em: (t) => g.brillo * 0.35 * (1 - t) }); }
+}
+function zarcillo(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n * 0.6); for (let k = 0; k < n; k++) { const an = k / n * TAU + r() * 0.6, L = g.alto * (0.7 + r() * 0.5), pts = [], N = d === 0 ? 16 : 7, gir = g.vueltas * TAU * (r() > 0.5 ? 1 : -1); for (let q = 0; q <= N; q++) { const t = q / N, sub = Math.min(1, t / 0.62), riz = Math.max(0, (t - 0.62) / 0.38), R = g.alto * (0.05 + 0.16 * sub), rr = g.alto * 0.12 * (1 - riz) * Math.min(1, riz * 5 + 0.0); const cx = Math.cos(an) * R, cz = Math.sin(an) * R, y = L * Math.sin(sub * 1.45); pts.push(V3(cx + Math.cos(an) * Math.sin(riz * gir * 0.6) * rr, -0.1 + y + (riz > 0 ? (Math.cos(riz * gir * 0.6) - 1) * rr * 0.9 : 0), cz + Math.sin(an) * Math.sin(riz * gir * 0.6) * rr)); } M.tubo(pts, (t) => g.alto * 0.026 * (1 - t * 0.85), d === 0 ? 6 : 3, (t) => mixColor(mixColor(C.tronco, C.hoja[0], 0.6), C.luz, Math.pow(t, 3)), { sw: (t) => t * 0.9, em: (t) => g.brillo * Math.pow(t, 3) }); }
+}
+
+/* ---------------------------------------------------------------------
+   Rocas, minerales, ruinas y construcciones. Mismo sistema que las
+   plantas: funciones que llenan una Malla con dos o tres niveles.
+   --------------------------------------------------------------------- */
+const BLANCO = new THREE.Color(1, 1, 1);
+const gris = (k) => new THREE.Color(k, k, k);
+
+/** Recorta un bulto con planos al azar: cantos vivos de roca partida. */
+function tallar(r, n, prof = 0.72) {
+  const pl = []; for (let k = 0; k < n; k++) { const d = V3(r() * 2 - 1, r() * 1.6 - 0.8, r() * 2 - 1).normalize(); pl.push([d, prof + r() * (1 - prof) * 0.9]); }
+  return (p) => { let k = 1; for (const [d, o] of pl) { const c = p.dot(d); if (c > o) k = Math.min(k, o / c); } return k; };
+}
+function rocaSuelta(M, r, C, d, g) {
+  const n = d === 0 ? g.piezas : Math.min(2, g.piezas);
+  for (let q = 0; q < n; q++) {
+    const s = q === 0 ? 1 : 0.28 + r() * 0.3, a = r() * TAU, R = q === 0 ? 0 : 0.95 + r() * 0.45, T = tallar(r, g.planos, g.corte), f1 = r() * 9, ay = g.ach * (0.8 + r() * 0.4);
+    M.bulto(Math.cos(a) * R * g.R, (ay * s * 0.42 - 0.08) * g.R, Math.sin(a) * R * g.R, g.R * s, g.R * s * ay, g.R * s * (0.75 + r() * 0.4), d === 0 ? (q ? 2 : 3) : d === 1 ? 2 : 1, (n0) => gris(0.86 + 0.22 * n0.y + 0.1 * Math.sin(n0.x * 9 + f1)), { f: (p) => T(p) * (1 + g.rugo * Math.sin(p.x * 7 + f1) * Math.sin(p.y * 6 + f1 * 2) * Math.sin(p.z * 8)) });
+  }
+}
+function cantosRodados(M, r, C, d, g) {
+  const n = d === 0 ? g.n : Math.ceil(g.n / 2); for (let k = 0; k < n; k++) { const a = r() * TAU, R = Math.sqrt(r()) * g.R, s = g.tam * (0.35 + r() * r() * 1.2), f1 = r() * 9; M.bulto(Math.cos(a) * R, s * 0.25, Math.sin(a) * R, s, s * (0.5 + r() * 0.25), s * (0.7 + r() * 0.4), d === 0 ? 1 : 0, () => gris(0.8 + 0.3 * fract(f1)), { f: (p) => 0.94 + 0.08 * Math.sin(p.x * 4 + f1) }); }
+}
+function monolito(M, r, C, d, g) {
+  const n = 1 + (g.grupo ? (r() * 3 | 0) : 0); for (let k = 0; k < n; k++) { const T = tallar(r, 12, 0.62), a = r() * TAU, R = k ? g.alto * 0.3 : 0, h = g.alto * (k ? 0.35 + r() * 0.35 : 1), an = h * g.ancho, inc = (r() - 0.5) * 0.35, f1 = r() * 9; M.bulto(Math.cos(a) * R + inc * h * 0.3, h * 0.42, Math.sin(a) * R, an, h * 0.6, an * (0.45 + r() * 0.35), d === 0 ? 3 : d === 1 ? 2 : 1, (n0) => gris(0.82 + 0.2 * n0.y + 0.08 * Math.sin(n0.y * 14 + f1)), { f: (p) => T(p) * (1 + 0.05 * Math.sin(p.y * 16 + f1)) }); }
+}
+function aguja(M, r, C, d, g) {
+  const n = 1 + (r() * g.grupo | 0); for (let k = 0; k < n; k++) {
+    const h = g.alto * (k ? 0.3 + r() * 0.45 : 1), a = r() * TAU, R = k ? g.alto * (0.12 + r() * 0.14) : 0, f1 = r() * 9, f2 = r() * 9, N = d === 0 ? 16 : d === 1 ? 8 : 4, L = d === 0 ? 14 : d === 1 ? 9 : 5, per = [];
+    for (let q = 0; q <= N; q++) { const t = q / N, est = g.estratos ? 1 + 0.16 * Math.sin(t * 34 + f1) + 0.10 * Math.sin(t * 71) : 1; per.push([Math.max(0.001, h * g.ancho * Math.pow(1 - t, g.punta) * est * (q === N ? 0 : 1) * (1 + 0.12 * Math.sin(t * 9 + f2))), t * h - 0.06 * h]); }
+    M.torno(Math.cos(a) * R, 0, Math.sin(a) * R, per, L, (t, u) => gris((g.estratos ? 0.82 + 0.2 * Math.sin(t * 34 + f1) : 0.88) + 0.1 * Math.sin(u * TAU * 3 + f2)), { onda: 0.22, ondas: 3, giro: 0.35, incl: { x: (r() - 0.5) * 0.18, z: (r() - 0.5) * 0.18 } });
+  }
+}
+function pinaculo(M, r, C, d, g) {
+  const n = 2 + (r() * 3 | 0); for (let k = 0; k < n; k++) {
+    const h = g.alto * (k ? 0.45 + r() * 0.5 : 1), a = k * 2.4 + r(), R = k ? g.alto * (0.18 + r() * 0.2) : 0, f1 = r() * 9, N = d === 0 ? 20 : 8, L = d === 0 ? 14 : 7, w = h * 0.085 * (0.8 + r() * 0.5), per = [];
+    for (let q = 0; q <= N; q++) { const t = q / N; let e = 1.9 - 1.25 * Math.min(1, t * 1.9) + 0.22 * Math.sin(t * 24 + f1); if (t > 0.84) e = 1.75 * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.92) / 0.09, 2))) + 0.25 * (1 - t); per.push([Math.max(0.01, w * e), t * h - 0.05 * h]); }
+    M.torno(Math.cos(a) * R, 0, Math.sin(a) * R, per, L, (t) => (t > 0.84 ? gris(0.62) : mixColor(gris(1.02), new THREE.Color(1.1, 0.86, 0.72), 0.5 + 0.5 * Math.sin(t * 30 + f1))), { onda: 0.14, ondas: 4, giro: 0.2 });
+  }
+}
+function cristalRoca(M, r, C, d, g) {
+  const n = d === 0 ? g.n : d === 1 ? Math.ceil(g.n * 0.6) : 4; for (let k = 0; k < n; k++) { const an = k * 2.4 + r() * 0.8, u = k / n, L = g.alto * (k === 0 ? 1 : (1 - u * 0.75) * (0.45 + r() * 0.5)), R = L * g.grosor * (0.75 + r() * 0.5), el = 1.52 - Math.min(1.1, u * 1.2 * g.abre + (k ? 0.12 : 0)); M.prisma(V3(Math.cos(an) * R * 0.9, -L * 0.14, Math.sin(an) * R * 0.9), dirDe(an, el), L, R, g.lados, (t, s) => mixColor(osc(C.cristal[0], 0.7), C.cristal[1], clamp(t * 0.7 + (s % 3) * 0.17, 0, 1)), { em: g.brillo, rot: r() * 3, irreg: 0.18, desvio: 0.45, tr: 0.7, punta: 0.16 + r() * 0.16 }); }
+  if (d === 0) for (let k = 0; k < 14; k++) { const an = r() * TAU, R = g.alto * (0.14 + r() * 0.28), L = g.alto * (0.05 + r() * 0.1); M.prisma(V3(Math.cos(an) * R, -L * 0.2, Math.sin(an) * R), dirDe(an, 0.8 + r() * 0.7), L, L * 0.2, 5, (t) => mixColor(C.cristal[0], C.cristal[1], t), { em: g.brillo, rot: r() * 3, tr: 0.7 }); }
+}
+function columnas(M, r, C, d, g) {
+  const N = d === 0 ? g.n : d === 1 ? g.n - 1 : 2, a = g.a, f1 = r() * 9; for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const k = -i - j; if (Math.abs(k) > N) continue; const esc = d === 2 ? g.n / 2 : 1, x = a * esc * 1.732 * (i + j / 2), z = a * esc * 1.5 * j, dd = Math.hypot(x, z) / (a * 1.732 * g.n), h = g.alto * clamp((1.05 - dd * 0.85) * (0.75 + 0.5 * fract(Math.sin(i * 127.1 + j * 311.7 + f1) * 43758.5)), 0.04, 1.3); const to = 0.78 + 0.3 * fract(Math.sin(i * 269.5 + j * 183.3) * 43758.5); const base = M.nv; const lados = 6; const inc = (r() - 0.5) * 0.02; const cT = gris(to * 1.12), cL = gris(to * 0.86);
+    for (let s = 0; s < lados; s++) { const a0 = s / 6 * TAU + Math.PI / 6, a1 = (s + 1) / 6 * TAU + Math.PI / 6, q = a * esc * 0.985; const b = M.nv; M.v(x + Math.cos(a0) * q, -0.8, z + Math.sin(a0) * q, gris(to * 0.7)); M.v(x + Math.cos(a1) * q, -0.8, z + Math.sin(a1) * q, gris(to * 0.7)); M.v(x + Math.cos(a1) * q + inc * h, h, z + Math.sin(a1) * q, cL); M.v(x + Math.cos(a0) * q + inc * h, h, z + Math.sin(a0) * q, cL); M.q(b, b + 3, b + 2, b + 1); }
+    const c = M.v(x + inc * h, h + 0.02 * a, z, cT); const p0 = M.nv; for (let s = 0; s < 6; s++) { const a0 = s / 6 * TAU + Math.PI / 6; M.v(x + Math.cos(a0) * a * esc * 0.985 + inc * h, h, z + Math.sin(a0) * a * esc * 0.985, cT); } for (let s = 0; s < 6; s++) M.t(c, p0 + (s + 1) % 6, p0 + s); }
+}
+function arco(M, r, C, d, g) {
+  const L = g.luz, H = g.alto, f1 = r() * 9, N = d === 0 ? 26 : d === 1 ? 14 : 8, pts = []; for (let k = 0; k <= N; k++) { const t = k / N, a = Math.PI * t; pts.push(V3(-Math.cos(a) * L * (1 + 0.08 * Math.sin(a * 3 + f1)), Math.pow(Math.sin(a), 0.72) * H - 1.4 * (1 - Math.sin(a)), Math.sin(a * 2 + f1) * L * 0.10)); }
+  M.tubo(pts, (t) => H * g.grosor * (1.55 - 1.0 * Math.sin(t * Math.PI) + 0.14 * Math.sin(t * 23 + f1) + 0.09 * Math.sin(t * 51)), d === 0 ? 14 : d === 1 ? 9 : 6, (t, u) => gris(0.84 + 0.16 * Math.sin(t * 28 + u * 3 + f1)), { secc: (a, t) => 1 + 0.16 * Math.sin(a * 2 + t * 5 + f1) + 0.07 * Math.sin(a * 5 + t * 17) });
+}
+
+/* --- ruinas y reliquias ---------------------------------------------- */
+function columnaRota(M, r, x, z, h, R, d, tumbada = false) {
+  const lad = d === 0 ? 16 : 8, col = (t) => gris(0.95 + 0.12 * Math.sin(t * 14)); const ac = d === 0 ? (a) => 0.94 + 0.06 * Math.abs(Math.cos(a * 5)) : null;
+  if (tumbada) { const a = r() * TAU; M.tubo([V3(x, R * 0.7, z), V3(x + Math.cos(a) * h * 0.5, R * 0.8, z + Math.sin(a) * h * 0.5), V3(x + Math.cos(a) * h, R * 0.65, z + Math.sin(a) * h)], R, lad, col, { secc: ac, punta: 0.05 }); return; }
+  M.caja(x, R * 0.3, z, R * 3, R * 1.2, R * 3, gris(0.9)); M.tubo([V3(x, 0, z), V3(x, h * 0.5, z), V3(x + (r() - 0.5) * R * 0.3, h, z + (r() - 0.5) * R * 0.3)], (t) => R * (1.06 - t * 0.12), lad, col, { secc: ac, punta: 0.35 });
+}
+function ruina(M, r, C, d, g) {
+  const n = g.cols, R = g.R; for (let k = 0; k < n; k++) { const a = k / n * TAU, h = g.alto * (r() > 0.45 ? 1 : 0.2 + r() * 0.6); columnaRota(M, r, Math.cos(a) * R, Math.sin(a) * R, h, g.alto * 0.075, d, r() > 0.86); if (h === g.alto && k % 2 === 0) M.caja(Math.cos(a + Math.PI / n) * R * 0.98, h + g.alto * 0.05, Math.sin(a + Math.PI / n) * R * 0.98, g.alto * 0.2, g.alto * 0.13, R * TAU / n * 1.08, gris(1.0), { ry: -a - Math.PI / n }); }
+  M.torno(0, -1.2, 0, [[R * 1.35, 0], [R * 1.35, 1.35], [R * 1.22, 1.36], [R * 1.22, 1.62], [0.01, 1.64]], d === 0 ? 40 : 16, (t) => gris(0.86 + 0.1 * t));
+  M.torno(0, 0.4, 0, [[R * 0.30, 0], [R * 0.26, g.alto * 0.22], [R * 0.32, g.alto * 0.24], [0.01, g.alto * 0.25]], d === 0 ? 24 : 10, gris(0.95));
+  M.bulto(0, g.alto * 0.46, 0, g.alto * 0.12, g.alto * 0.12, g.alto * 0.12, d === 0 ? 2 : 1, C.luz, { em: 1.6 });
+}
+function obelisco(M, r, C, d, g) {
+  const h = g.alto, w = h * 0.075; M.caja(0, 0.1 * w, 0, w * 3.4, w * 2, w * 3.4, gris(0.8)); M.caja(0, h * 0.46, 0, w * 1.9, h * 0.94, w * 1.9, (t) => gris(0.75 + 0.25 * t), { techo: 0.68 }); M.caja(0, h * 0.965, 0, w * 1.9 * 0.68, w * 1.7, w * 1.9 * 0.68, gris(1.1), { techo: 0.02 });
+  if (d < 2) for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2; for (let k = 0; k < (d === 0 ? 14 : 5); k++) { const y = h * (0.12 + 0.78 * (k + r() * 0.5) / 14 * (d === 0 ? 1 : 2.6)), ww = lerp(w * 0.955, w * 0.955 * 0.68, y / h) + 0.02, l = w * (0.15 + r() * 0.5); M.caja(Math.sin(a) * ww, y, Math.cos(a) * ww, l, h * (0.006 + (r() > 0.6 ? 0.02 : 0)), 0.05, C.luz, { ry: a, em: 1.7 }); } }
+}
+function estatua(M, r, C, d, g) {
+  const h = g.alto, lad = d === 0 ? 22 : d === 1 ? 12 : 7, c = (t) => gris(0.82 + 0.25 * t); M.caja(0, h * 0.04, 0, h * 0.42, h * 0.12, h * 0.42, gris(0.8)); M.caja(0, h * 0.115, 0, h * 0.34, h * 0.05, h * 0.34, gris(0.95));
+  if (g.pose === 'cabeza') {
+    M.bulto(0, h * 0.52, 0, h * 0.19, h * 0.42, h * 0.20, d === 0 ? 4 : 2, (n) => gris(0.85 + 0.15 * n.y), { f: (p) => { const cara = Math.max(0, p.z); let k = tallar0(p); k += 0.20 * Math.exp(-(p.x * p.x) / 0.012) * smooth(-0.35, 0.05, p.y) * smooth(0.28, 0.12, p.y) * cara; k -= 0.15 * Math.exp(-(Math.pow(Math.abs(p.x) - 0.36, 2) / 0.022 + Math.pow(p.y - 0.2, 2) / 0.010)) * cara; k += 0.09 * Math.exp(-(Math.pow(p.y - 0.34, 2) / 0.006)) * cara; k += 0.06 * Math.exp(-(p.x * p.x / 0.05 + Math.pow(p.y + 0.5, 2) / 0.004)) * cara; return k; } });
+    if (d < 2) for (const s of [-1, 1]) M.bulto(s * h * 0.066, h * 0.60, h * 0.155, h * 0.017, h * 0.010, h * 0.012, 1, C.luz, { em: 2 });
+    return;
+  }
+  if (g.pose === 'ajedrez') {
+    const P0 = { peon: [[0.2, 0], [0.2, 0.05], [0.13, 0.1], [0.08, 0.3], [0.07, 0.48], [0.13, 0.52], [0.07, 0.56], [0.12, 0.64], [0.14, 0.74], [0.11, 0.84], [0.01, 0.88]], torre: [[0.22, 0], [0.22, 0.07], [0.15, 0.12], [0.12, 0.35], [0.12, 0.6], [0.18, 0.68], [0.18, 0.86], [0.13, 0.86], [0.13, 0.8], [0.01, 0.8]], alfil: [[0.21, 0], [0.21, 0.06], [0.13, 0.12], [0.07, 0.35], [0.06, 0.58], [0.13, 0.62], [0.07, 0.66], [0.11, 0.76], [0.08, 0.9], [0.03, 0.96], [0.035, 1.0], [0.01, 1.03]], reina: [[0.23, 0], [0.23, 0.07], [0.14, 0.13], [0.08, 0.38], [0.07, 0.68], [0.15, 0.72], [0.08, 0.76], [0.14, 0.95], [0.10, 0.96], [0.05, 0.98], [0.05, 1.04], [0.01, 1.06]], rey: [[0.23, 0], [0.23, 0.07], [0.14, 0.13], [0.09, 0.38], [0.08, 0.68], [0.15, 0.72], [0.09, 0.76], [0.13, 0.96], [0.06, 1.0], [0.01, 1.02]] }[g.pieza];
+    M.p.length = M.c.length = M.d.length = M.i.length = M.nf.length = 0; M.torno(0, 0, 0, P0.map(([a, b]) => [a * h, b * h]), d === 0 ? 40 : d === 1 ? 20 : 10, (t) => gris(0.9 + 0.15 * t)); if (g.pieza === 'rey') { M.caja(0, h * 1.09, 0, h * 0.03, h * 0.16, h * 0.03, gris(1)); M.caja(0, h * 1.1, 0, h * 0.1, h * 0.03, h * 0.03, gris(1)); } return;
+  }
+  M.torno(0, h * 0.13, 0, [[h * 0.13, 0], [h * 0.12, h * 0.1], [h * 0.085, h * 0.3], [h * 0.10, h * 0.42], [h * 0.115, h * 0.5], [h * 0.05, h * 0.56], [h * 0.035, h * 0.6]], lad, c, { onda: 0.12, ondas: 7 });
+  M.bulto(0, h * 0.80, 0, h * 0.055, h * 0.075, h * 0.06, d === 0 ? 2 : 1, gris(1)); M.torno(0, h * 0.80, 0, [[h * 0.085, -h * 0.07], [h * 0.09, 0], [h * 0.065, h * 0.09], [0.01, h * 0.12]], lad, gris(0.85), {});
+  for (const s of [-1, 1]) { const b = g.pose === 'ofrenda' ? [V3(s * h * 0.10, h * 0.6, 0), V3(s * h * 0.17, h * 0.5, h * 0.05), V3(s * h * 0.06, h * 0.54, h * 0.18)] : [V3(s * h * 0.10, h * 0.6, 0), V3(s * h * 0.20, h * 0.76, 0), V3(s * h * 0.07, h * 0.98, h * 0.02)]; M.tubo(curvaDe(b, d === 0 ? 8 : 3), (t) => h * 0.03 * (1.2 - t * 0.5), d === 0 ? 8 : 5, gris(0.95)); }
+  const oy = g.pose === 'ofrenda' ? h * 0.57 : h * 1.02; M.bulto(0, oy, g.pose === 'ofrenda' ? h * 0.18 : h * 0.02, h * 0.05, h * 0.05, h * 0.05, d === 0 ? 2 : 1, C.luz, { em: 2 });
+}
+const tallar0 = (p) => 1 - 0.18 * Math.pow(Math.abs(p.x), 3) - 0.12 * Math.max(0, -p.z);
+function curvaDe(ps, n) { const c = new THREE.CatmullRomCurve3(ps); return c.getPoints(n); }
+function fosil(M, r, C, d, g) {
+  const L = g.largo, n = d === 0 ? 11 : 6, hueso = (t) => mixColor(new THREE.Color(0.95, 0.90, 0.78), new THREE.Color(0.72, 0.64, 0.5), t), H = L * 0.24, sp = [];
+  for (let k = 0; k <= 12; k++) { const t = k / 12; sp.push(V3((t - 0.5) * L, H * (0.35 + 0.75 * Math.sin(t * 2.7 + 0.2)) - (t > 0.75 ? (t - 0.75) * L * 0.35 : 0), Math.sin(t * 4) * L * 0.03)); }
+  M.tubo(sp, (t) => L * 0.017 * (0.35 + Math.sin(t * 3) * 1.1) * (d === 0 ? 1 + 0.35 * Math.sin(t * 120) : 1), d === 0 ? 7 : 4, hueso);
+  for (let k = 0; k < n; k++) { const t = 0.16 + 0.56 * k / (n - 1), i = Math.floor(t * 12), p = sp[i].clone().lerp(sp[i + 1], t * 12 - i), an = H * (0.55 + 0.75 * Math.sin((t - 0.1) / 0.7 * Math.PI)); if (r() < 0.12) continue; for (const s of [-1, 1]) { const corte = r() > 0.8 ? 0.55 : 1, q = []; for (let j = 0; j <= (d === 0 ? 8 : 4); j++) { const a = j / (d === 0 ? 8 : 4) * 2.5 * corte; q.push(V3(p.x + a * L * 0.008, p.y - (1 - Math.cos(a)) * an * 0.72, p.z + s * Math.sin(a) * an * 0.95)); } M.tubo(q, (u) => L * 0.0085 * (1.15 - u * 0.75), d === 0 ? 5 : 3, hueso); } }
+  const c0 = sp[0]; M.bulto(c0.x - L * 0.075, c0.y - L * 0.012, c0.z, L * 0.10, L * 0.048, L * 0.05, d === 0 ? 3 : 1, (p) => hueso(0.5 - p.y * 0.5), { f: (p) => { let k = 1; k -= 0.30 * Math.exp(-(Math.pow(p.x + 0.05, 2) / 0.03 + Math.pow(Math.abs(p.z) - 0.75, 2) / 0.06 + Math.pow(p.y - 0.35, 2) / 0.05)); k -= 0.25 * smooth(-0.2, -0.9, p.x) * Math.abs(p.z); return k; } });
+  M.bulto(c0.x - L * 0.085, c0.y - L * 0.055, c0.z, L * 0.082, L * 0.014, L * 0.034, d === 0 ? 2 : 1, hueso(0.6));
+  if (d === 0) for (let k = 0; k < 9; k++) for (const s of [-1, 1]) M.torno(c0.x - L * (0.165 - k * 0.012), c0.y - L * 0.042, c0.z + s * L * (0.012 + k * 0.0024), [[L * 0.0035, 0], [0.001, -L * 0.016]], 5, hueso(0));
+  if (g.cuernos) for (const s of [-1, 1]) M.tubo(curva(V3(c0.x - L * 0.03, c0.y + L * 0.02, s * L * 0.03), V3(0.6, 0.7, s * 0.6), L * 0.17, 7, V3(-1.6, 0.7, 0)), (t) => L * 0.012 * (1 - t), 6, hueso);
+}
+
+/* --- construcciones --------------------------------------------------- */
+// El canal aDat.w ≥ 2 marca paredes con ventanas; el número de encima (2..3) elige la densidad.
+function torre(M, r, C, d, g) {
+  const h = g.alto, w = g.ancho, tipo = g.forma, cp = C.muro, ven = 2.0 + g.ventanas; const c = (k) => osc(cp, k);
+  const cuerpo = (x, z, sx, sy, sz, y0, ry = 0, techo = 1) => { M.caja(x, y0 + sy / 2, z, sx, sy, sz, (t, nx, ny) => c(ny > 0 ? 0.6 : 0.85 + 0.2 * t), { ry, techo, fa: ven, sinBase: true }); };
+  if (tipo === 'escalonada') { let y = -14, s = w, tot = h + 14; const n = 3 + (r() * 3 | 0); for (let k = 0; k < n; k++) { const hh = tot * (k === 0 ? 0.42 : 0.58 / (n - 1)); cuerpo(0, 0, s, hh, s * g.prop, y); y += hh; if (d < 2) M.caja(0, y + 0.25, 0, s * 1.02, 0.5, s * g.prop * 1.02, k % 2 ? C.luz : c(0.5), { em: k % 2 ? 1.4 : 0 }); s *= 0.72 + r() * 0.12; } if (d < 2) M.tubo([V3(0, y, 0), V3(0, y + h * 0.10, 0), V3(0, y + h * 0.2, 0)], (t) => w * 0.03 * (1 - t * 0.85), 5, c(0.7)); M.bulto(0, y + h * 0.2, 0, w * 0.03, w * 0.03, w * 0.03, 1, C.luz2, { em: 2.4 }); }
+  else if (tipo === 'cilindro') { const lad = d === 0 ? 28 : d === 1 ? 16 : 8, R = w * 0.5, per = [[R, -14], [R, h * 0.86], [R * 1.12, h * 0.87], [R * 1.12, h * 0.92], [R * 0.75, h * 0.93], [R * 0.7, h], [0.1, h * 1.01]]; M.torno(0, 0, 0, per, lad, (t) => c(0.95 - 0.3 * (t > 0.6 ? 1 : 0)), { fa: ven }); for (let k = 0; k < (d === 0 ? 4 : d === 1 ? 2 : 0); k++) { const y = h * (0.2 + 0.18 * k); M.torno(0, y, 0, [[R * 1.0, 0], [R * 1.14, 0.4], [R * 1.14, 1.2], [R, 1.6]], lad, C.luz, { em: 1.3 }); } }
+  else if (tipo === 'torsion') { const N = d === 0 ? 22 : d === 1 ? 10 : 4, gir = g.giro; const base = M.nv; for (let k = 0; k <= N; k++) { const t = k / N, y = -14 + (h + 14) * t, s = w * 0.5 * (1 - 0.45 * t * t), a = gir * t; for (let q = 0; q < 4; q++) for (const e of [0, 1]) { const an = a + (q + e) * Math.PI / 2 + Math.PI / 4; M.v(Math.cos(an) * s * 1.414, y, Math.sin(an) * s * 1.414, c(0.8 + 0.25 * t), 0, 0, 0, ven); } } for (let k = 0; k < N; k++) for (let q = 0; q < 4; q++) { const a = base + k * 8 + q * 2, b = a + 1, e = a + 8, f = b + 8; M.q(a, e, f, b); } const s2 = w * 0.55 * 0.5; M.caja(0, h + 0.4, 0, s2 * 1.6, 1, s2 * 1.6, C.luz, { em: 1.2, ry: -gir }); }
+  else if (tipo === 'gemelas') { for (const s of [-1, 1]) { cuerpo(s * w * 0.36, 0, w * 0.42, h * (s > 0 ? 1 : 0.84) + 14, w * 0.6 * g.prop, -14, 0, 0.8); if (d < 2) M.caja(s * w * 0.36, h * (s > 0 ? 1 : 0.84) + 0.4, 0, w * 0.2, 0.8, w * 0.3, C.luz2, { em: 1.6 }); } for (let k = 0; k < (d === 2 ? 1 : 3); k++) M.caja(0, h * (0.3 + k * 0.2), 0, w * 0.55, w * 0.07, w * 0.16, k === 1 ? C.luz : c(0.7), { em: k === 1 ? 1.2 : 0, fa: 0 }); }
+  else if (tipo === 'aguja') { const N = d === 0 ? 14 : d === 1 ? 8 : 5, lad = d === 0 ? 16 : 8, per = []; for (let k = 0; k <= N; k++) { const t = k / N; per.push([Math.max(0.05, w * 0.5 * (Math.pow(1 - t, 1.6) + 0.045) * (1 + 0.5 * Math.exp(-Math.pow((t - 0.62) / 0.05, 2)))), -14 + (h * 1.25 + 14) * t]); } M.torno(0, 0, 0, per, lad, (t) => c(0.75 + 0.4 * t), { fa: ven }); M.bulto(0, h * 0.68, 0, w * 0.24, w * 0.07, w * 0.24, d === 0 ? 2 : 1, C.luz, { em: 1.2 }); }
+  else { // bloque con módulos salientes
+    cuerpo(0, 0, w, h + 14, w * g.prop, -14); const n = d === 0 ? 9 : d === 1 ? 5 : 0; for (let k = 0; k < n; k++) { const f = r() * 4 | 0, y = h * (0.1 + r() * 0.8), hh = h * (0.05 + r() * 0.12), a = f * Math.PI / 2, s = f % 2 ? w * 0.5 : w * g.prop * 0.5; M.caja(Math.sin(a) * (f % 2 ? w * 0.5 : 0) + (f % 2 ? 0 : (r() - 0.5) * w * 0.5), y, Math.cos(a) * (f % 2 ? 0 : w * g.prop * 0.5) + (f % 2 ? (r() - 0.5) * w * 0.5 : 0), w * 0.3, hh, w * 0.3, (t, nx, ny) => c(ny > 0 ? 0.6 : 1.05), { fa: ven }); } if (d < 2) { M.caja(0, h + 0.7, 0, w * 1.02, 1.4, w * g.prop * 1.02, c(0.55)); M.caja(0, h * 0.72, 0, w * 1.012, 0.9, w * g.prop * 1.012, C.luz, { em: 1.5 }); } }
+}
+function cupula(M, r, C, d, g) {
+  const R = g.R, lad = d === 0 ? 32 : d === 1 ? 18 : 10, per = [], N = d === 0 ? 10 : 5; for (let k = 0; k <= N; k++) { const a = k / N * Math.PI / 2; per.push([Math.max(0.02, Math.cos(a) * R), Math.sin(a) * R * g.alt]); }
+  M.torno(0, -3, 0, [[R * 1.08, 0], [R * 1.08, 4.2], [R * 1.0, 4.3]], lad, osc(C.muro, 0.75)); M.torno(0, 1.3, 0, per, lad, (t, u) => mixColor(C.muro, C.luz, (Math.round(u * lad) % 4 === 0) ? 0.5 : 0.12), { fa: 3.6, em: 0.08 }); M.torno(0, 1.15, 0, [[R * 1.10, 0], [R * 1.10, 0.35], [R * 1.0, 0.4]], lad, C.luz, { em: 1.5 });
+  if (d < 2) { M.torno(0, 1.2 + R * g.alt, 0, [[R * 0.13, -0.1], [R * 0.10, R * 0.10], [0.02, R * 0.12]], 12, C.luz2, { em: 1.6 }); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; M.caja(Math.cos(a) * R * 1.1, 1.4, Math.sin(a) * R * 1.1, R * 0.28, 2.8, R * 0.28, osc(C.muro, 0.9), { ry: -a }); M.caja(Math.cos(a) * R * 1.245, 1.2, Math.sin(a) * R * 1.245, 0.1, 1.9, R * 0.14, C.luz, { ry: -a, em: 1.2 }); } }
+}
+function antena(M, r, C, d, g) {
+  const h = g.alto, w = h * 0.05, c = osc(C.muro, 1.05), lad = d === 0 ? 5 : 3; const pie = [0, 1, 2].map((k) => V3(Math.cos(k / 3 * TAU) * w * 1.6, -0.5, Math.sin(k / 3 * TAU) * w * 1.6)), top = V3(0, h, 0); for (const p of pie) M.tubo([p, p.clone().lerp(top, 0.5), p.clone().lerp(top, 0.97)], h * 0.006, lad, c);
+  const n = d === 0 ? 12 : d === 1 ? 6 : 0; for (let k = 1; k < n; k++) { const t = k / n; for (let q = 0; q < 3; q++) { const a = pie[q].clone().lerp(top, t), b = pie[(q + 1) % 3].clone().lerp(top, t), e = pie[(q + 1) % 3].clone().lerp(top, Math.min(0.97, t + 1 / n)); M.tubo([a, a.clone().lerp(b, 0.5), b], h * 0.0032, 3, c, { tapa: false }); M.tubo([a, a.clone().lerp(e, 0.5), e], h * 0.0026, 3, c, { tapa: false }); } }
+  if (d === 2) M.torno(0, 0, 0, [[w * 1.3, 0], [w * 0.1, h]], 4, c); const y = h * (0.55 + r() * 0.3), R = h * 0.12, az = r() * TAU, ej = V3(Math.cos(az) * 0.85, 0.5, Math.sin(az) * 0.85).normalize(), l1 = V3(-ej.z, 0, ej.x).normalize(), l2 = ej.clone().cross(l1), nn = d === 0 ? 20 : 9, b0 = M.nv, cen = ej.clone().multiplyScalar(R * 0.25).add(V3(0, y, 0));
+  for (let k = 0; k <= 3; k++) for (let s = 0; s < nn; s++) { const a = s / nn * TAU, q = k / 3 * R, hh = q * q / R * 0.45; M.v(cen.x + l1.x * Math.cos(a) * q + l2.x * Math.sin(a) * q + ej.x * hh, cen.y + l1.y * Math.cos(a) * q + l2.y * Math.sin(a) * q + ej.y * hh, cen.z + l1.z * Math.cos(a) * q + l2.z * Math.sin(a) * q + ej.z * hh, gris(0.95)); } for (let k = 0; k < 3; k++) for (let s = 0; s < nn; s++) { const s1 = (s + 1) % nn; M.q(b0 + k * nn + s, b0 + k * nn + s1, b0 + (k + 1) * nn + s1, b0 + (k + 1) * nn + s); }
+  M.bulto(cen.x + ej.x * R * 0.6, cen.y + ej.y * R * 0.6, cen.z + ej.z * R * 0.6, R * 0.07, R * 0.07, R * 0.07, 1, C.luz, { em: 1.6 }); M.bulto(0, h * 1.01, 0, h * 0.014, h * 0.014, h * 0.014, 1, C.luz2, { em: 3, fa: 1.5 });
+}
+/* --- piezas de los mundos con reglas propias -------------------------- */
+function cubos(M, r, C, d, g) { // árbol y rocas de mundo pixelado
+  const u = g.u, col = g.col; if (g.que === 'arbol') { const h = 4 + (r() * 3 | 0); for (let k = 0; k < h; k++) M.caja(0, (k + 0.5) * u, 0, u, u, u, osc(C.tronco, 0.8 + 0.3 * (k % 2))); for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let y = 0; y < 4; y++) { const lim = [2, 2, 1, 1][y]; if (Math.abs(x) > lim || Math.abs(z) > lim) continue; if (Math.abs(x) === lim && Math.abs(z) === lim && r() > 0.45) continue; if (d > 0 && Math.abs(x) < lim && Math.abs(z) < lim && y < 3) continue; M.caja(x * u, (h - 1 + y + 0.5) * u, z * u, u, u, u, osc(C.hoja[(x + z + y + 9) % 3], 0.75 + 0.4 * r()), {}); } } else { const n = 2 + (r() * 4 | 0); for (let k = 0; k < n; k++) M.caja(((r() * 3 | 0) - 1) * u, ((k ? r() * 2 | 0 : 0) + 0.5) * u, ((r() * 3 | 0) - 1) * u, u, u, u, gris(0.7 + 0.5 * r())); if (g.brilla) M.caja(0, 1.5 * u, 0, u, u, u, C.luz, { em: 1.2 }); }
+}
+function papel(M, r, C, d, g) { // grullas y árboles de papel plegado
+  const c = [C.hoja[0], C.hoja[1], C.hoja[2]].map((x) => mixColor(x, BLANCO, 0.45)); const tri = (a, b, e, col) => { const k = M.nv; for (const p of [a, b, e]) M.v(p.x, p.y, p.z, col); M.t(k, k + 1, k + 2); };
+  if (g.que === 'arbol') { const n = 4, h = g.alto; M.prisma(V3(0, -0.3, 0), ARR, h * 0.4, h * 0.03, 4, mixColor(C.tronco, BLANCO, 0.3), {}); for (let k = 0; k < n; k++) { const y = h * (0.2 + k * 0.2), R = h * 0.26 * (1 - k * 0.2), H = h * 0.34; for (let s = 0; s < 6; s++) { const a0 = s / 6 * TAU + k * 0.5, am = a0 + TAU / 12, a1 = a0 + TAU / 6; const A = V3(Math.cos(a0) * R, y, Math.sin(a0) * R), B = V3(Math.cos(am) * R * 0.72, y + H * 0.10, Math.sin(am) * R * 0.72), D = V3(Math.cos(a1) * R, y, Math.sin(a1) * R), T = V3(0, y + H, 0); tri(A, T, B, osc(c[k % 3], 1.0)); tri(B, T, D, osc(c[k % 3], 0.72)); } } }
+  else { const s = g.alto; const cu = V3(0, s * 0.5, 0), P1 = V3(s * 0.55, s * 0.95, 0), P2 = V3(-s * 0.6, s * 0.85, 0), B1 = V3(0.12 * s, 0, 0), B2 = V3(-0.12 * s, 0, 0), W1 = V3(0, s * 0.75, s * 0.85), W2 = V3(0, s * 0.75, -s * 0.85), cc = c[r() * 3 | 0]; for (const W of [W1, W2]) { tri(B1, W, cu, cc); tri(cu, W, B2, osc(cc, 0.75)); } tri(B1, cu, P1, osc(cc, 0.9)); tri(P1, V3(s * 0.75, s * 0.8, 0), V3(s * 0.5, s * 0.82, 0.02), osc(cc, 0.6)); tri(B2, P2, cu, osc(cc, 0.85)); tri(B1, B2, V3(0, 0.3 * s, 0.12 * s), osc(cc, 0.7)); tri(B2, B1, V3(0, 0.3 * s, -0.12 * s), osc(cc, 0.7)); }
+}
+function engranaje(M, r, C, d, g) {
+  const R = g.R, n = g.dientes, gr = R * 0.16, y0 = R * g.asoma, t = r() * TAU, inc = g.incl; const c = C.muro, lad = n * 4; const e1 = V3(Math.cos(t), 0, Math.sin(t)), e2 = V3(-Math.sin(t) * Math.sin(inc), Math.cos(inc), Math.cos(t) * Math.sin(inc)), ej = e1.clone().cross(e2); const pt = (a, q, h) => V3(e1.x * Math.cos(a) * q + e2.x * Math.sin(a) * q + ej.x * h, y0 + e1.y * Math.cos(a) * q + e2.y * Math.sin(a) * q + ej.y * h, e1.z * Math.cos(a) * q + e2.z * Math.sin(a) * q + ej.z * h); const rad = (k) => ((k % 4) < 2 ? R : R * 0.86); const paso = d === 0 ? 1 : 2;
+  for (let k = 0; k < lad; k += paso) { const a0 = k / lad * TAU, a1 = (k + paso) / lad * TAU, r0 = rad(k), r1 = rad(k + (paso === 1 ? 1 : 2)), ri = R * 0.55; for (const h of [gr, -gr]) { const f = M.nv; const k1 = osc(c, 1.0); for (const p of [pt(a0, ri, h), pt(a1, ri, h), pt(a1, r1, h), pt(a0, r0, h)]) M.v(p.x, p.y, p.z, k1); if (h > 0) M.q(f, f + 3, f + 2, f + 1); else M.q(f, f + 1, f + 2, f + 3); } let f = M.nv; for (const p of [pt(a0, r0, -gr), pt(a1, r1, -gr), pt(a1, r1, gr), pt(a0, r0, gr)]) M.v(p.x, p.y, p.z, osc(c, 0.75)); M.q(f, f + 1, f + 2, f + 3); f = M.nv; for (const p of [pt(a0, ri, -gr), pt(a1, ri, -gr), pt(a1, ri, gr), pt(a0, ri, gr)]) M.v(p.x, p.y, p.z, C.luz, 0, 0.9); M.q(f, f + 3, f + 2, f + 1); }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; M.tubo([pt(a, 0, 0), pt(a, R * 0.3, 0), pt(a, R * 0.6, 0)], R * 0.06, 6, osc(c, 0.9)); } M.tubo([pt(0, 0, -gr * 2.2), pt(0, 0, 0), pt(0, 0, gr * 2.2)], R * 0.16, d === 0 ? 14 : 8, osc(c, 0.8));
+}
+
+function isla(M, r, C, d, g) { // isla flotante: prado arriba, raíz de roca abajo, árboles y cascada
+  const R = g.R, lad = d === 0 ? 26 : d === 1 ? 14 : 8, f1 = r() * 9, H = R * (1.0 + r() * 0.7), N = d === 0 ? 9 : 5, on = (a, k) => 1 + 0.20 * Math.sin(a * 2 + f1) + 0.12 * Math.sin(a * 5 + f1 * 2) + 0.10 * Math.sin(a * 3 + k * 4), base = M.nv;
+  const nivel = (k) => k / N; for (let k = 0; k <= N; k++) { const t = nivel(k), q = Math.pow(1 - t, 0.62) * (0.8 + 0.2 * Math.sin(t * 13 + f1)); for (let s = 0; s < lad; s++) { const a = s / lad * TAU, rr = R * q * on(a, t) * (0.93 + 0.14 * r()); M.v(Math.cos(a) * rr, -t * H, Math.sin(a) * rr, mixColor(osc(C.roca, 0.55 + 0.3 * r()), osc(C.roca, 1.15), 0.5 + 0.5 * Math.sin(t * 22))); } }
+  for (let k = 0; k < N; k++) for (let s = 0; s < lad; s++) { const s1 = (s + 1) % lad, a = base + k * lad + s, b = base + k * lad + s1; M.q(a, b, b + lad, a + lad); }
+  const b2 = M.nv; const top = [1, 0.7, 0.35]; top.forEach((q, k) => { for (let s = 0; s < lad; s++) { const a = s / lad * TAU; M.v(Math.cos(a) * R * q * on(a, 0), k * R * 0.05 + (k ? r() * R * 0.03 : 0), Math.sin(a) * R * q * on(a, 0), osc(C.hierba, 0.8 + 0.4 * r())); } }); const c = M.v(0, R * 0.13, 0, C.hierba);
+  for (let k = 0; k < 2; k++) for (let s = 0; s < lad; s++) { const s1 = (s + 1) % lad, a = b2 + k * lad + s, b = b2 + k * lad + s1; M.q(a, a + lad, b + lad, b); } for (let s = 0; s < lad; s++) M.t(b2 + 2 * lad + s, c, b2 + 2 * lad + (s + 1) % lad);
+  const na = d === 0 ? 5 : d === 1 ? 4 : 2; for (let k = 0; k < na; k++) { const a = k * 2.4 + f1, q = R * (0.15 + 0.5 * r()), M2 = new Malla(); FORMAS_ARBOL[g.arb](M2, r, C, Math.min(2, d + 1), { ...G_ISLA, alto: R * (0.35 + r() * 0.3) }); const o = M.nv, x = Math.cos(a) * q, z = Math.sin(a) * q; for (let i = 0; i < M2.nv; i++) M.p.push(M2.p[i * 3] + x, M2.p[i * 3 + 1] + R * 0.06, M2.p[i * 3 + 2] + z); M.c.push(...M2.c); M.d.push(...M2.d.map((v, i) => (i % 4 === 0 ? 0 : v))); M.nf.push(...M2.nf); for (const i of M2.i) M.i.push(i + o); }
+  if (d < 2 && r() > 0.35) { const a = r() * TAU, rr = R * on(a, 0), w = R * 0.10; const pts = [V3(Math.cos(a) * rr * 0.8, R * 0.03, Math.sin(a) * rr * 0.8), V3(Math.cos(a) * rr * 1.03, -R * 0.02, Math.sin(a) * rr * 1.03), V3(Math.cos(a) * rr * 1.08, -H * 0.5, Math.sin(a) * rr * 1.08), V3(Math.cos(a) * rr * 1.09, -H * 1.3, Math.sin(a) * rr * 1.09), V3(Math.cos(a) * rr * 1.1, -H * 2.2, Math.sin(a) * rr * 1.1)]; M.cinta(pts, (t) => w * (1 + t * 1.6), (t) => mixColor(new THREE.Color(0.55, 0.8, 0.98), new THREE.Color(0.9, 0.97, 1), t), { up: V3(-Math.sin(a), 0, Math.cos(a)), em: (t) => 0.25 * (1 - t), pliegue: 0.1 }); }
+}
+const G_ISLA = { tronco: 0.42, ramas: 4, abre: 0.8, torsion: 0.4, copa: 0.24, achate: 0.8, hojas: 300, hojaTam: 0.09, hojaAncho: 0.4, brillo: 0.3 };
+
+/* ---------------------------------------------------------------------
+   Flora, rocas y construcciones: catálogo de especies del planeta y
+   reparto por casillas. Cada casilla se calcula una vez a partir de la
+   semilla (siempre igual), y las instancias visibles se vuelcan a unas
+   pocas mallas instanciadas con tres niveles de detalle.
+   --------------------------------------------------------------------- */
+const EPITETOS = { planta: ['luminosa', 'gigantea', 'pendula', 'aurea', 'noctis', 'velutina', 'errans', 'minor', 'spinosa', 'caerulea', 'umbrarum', 'solitaria', 'cantans', 'mirabilis', 'malkeviae', 'tenebrarum', 'fulgens', 'serpentina', 'vagabunda', 'astralis'] };
+
+function coloresEspecies(P, rng) {
+  const F = P.florCol, h = colorHSL(F.luz).h, em = P.pal.emisivo;
+  const hc = P.arq === 'cristal' || P.estilo === 'diamante' ? colorHSL(P.pal.tierra[2]).h : rng.pick([h, h + 0.1, 0.52, 0.78, 0.9, 0.45]);
+  const bl = P.estilo === 'diamante';
+  return {
+    tronco: F.tronco, hoja: F.hoja, flor: F.flor, luz: F.luz, luz2: F.luz2,
+    cristal: bl ? [hsl(0.56, 0.35, 0.62), hsl(0.58, 0.5, 0.95)] : [hsl(hc, 0.75, 0.30), hsl(hc + rng.range(-0.08, 0.08), 0.85, 0.66)],
+    coral: [hsl(rng.pick([0.96, 0.03, 0.86, 0.08, 0.5]), 0.75, 0.46), hsl(rng.pick([0.05, 0.12, 0.92, 0.55, 0.78]), 0.85, 0.66)],
+    sombrero: [hsl(colorHSL(F.flor[0]).h, 0.72, 0.40), hsl(colorHSL(F.flor[0]).h + rng.range(-0.08, 0.08), 0.78, 0.56)], sombrero2: [hsl(colorHSL(F.luz2).h, 0.62, 0.34), hsl(colorHSL(F.luz2).h + 0.06, 0.7, 0.55)],
+    talo: hsl(rng.range(0.06, 0.16), rng.range(0.1, 0.35), rng.range(0.62, 0.82)), lamina: F.luz, mota: hsl(rng(), 0.3, 0.92),
+    muro: P.estilo === 'ciudad' ? hsl(rng.pick([0.62, 0.68, 0.58, 0.08, 0.75]), rng.range(0.08, 0.3), rng.range(0.16, 0.42)) : P.estilo === 'maquina' ? mixColor(P.pal.tierra[2], hsl(0.09, 0.5, 0.45), 0.5) : mixColor(P.pal.tierra[2], new THREE.Color(0.55, 0.55, 0.6), 0.55),
+    em,
+  };
+}
+
+const G_COPA = (r) => ({ tronco: r.range(0.34, 0.5), ramas: r.int(3, 5), abre: r.range(0.6, 1.1), torsion: r.range(0.1, 0.9), copa: r.range(0.17, 0.25), achate: r.range(0.55, 1.05), hojas: r.int(420, 620), hojaTam: r.range(0.055, 0.085), hojaAncho: r.range(0.26, 0.5) });
+/** Palabra del planeta → fichas de especies. dens = ejemplares por hectárea en su sitio ideal. */
+const CATALOGO = {
+  arboles(r, C, P) {
+    const formas = r.weighted([['a', 1], ['b', 1]]) === 'a' ? ['copa', 'parasol', 'drago', 'lloron', 'burbuja', 'abanico', 'candelabro'] : ['parasol', 'copa', 'lloron', 'abanico', 'drago', 'burbuja'];
+    const f1 = P.arq === 'desierto' ? r.pick(['candelabro', 'drago', 'parasol']) : r.weighted(formas.map((f) => [f, { copa: 2.2, parasol: 1.6, drago: 1.1, lloron: 1.4, burbuja: 1.0, abanico: 0.9, candelabro: 0.6 }[f]]));
+    let f2 = r.pick(formas); if (f2 === f1) f2 = formas[(formas.indexOf(f1) + 2) % formas.length];
+    const mega = /coloso|colosal|gigant|mega/.test(sinNorm((P.biomas || []).join(' ') + P.variante)) || P.tipoCrudo === 'megaflora';
+    const base = (f, k) => { const g = { ...G_COPA(r), alto: r.range(7, 12.5) * (f === 'parasol' ? 1.25 : f === 'candelabro' ? 0.7 : f === 'drago' ? 0.85 : 1) / Math.pow(P.gravedad, 0.22), brillo: P.biolum * 0.9 }; return { nombre: 'Árbol ' + { copa: 'de copa', parasol: 'parasol', drago: 'dragón', lloron: 'llorón', burbuja: 'burbuja', abanico: 'abanico', candelabro: 'candelabro' }[f], clase: 'Árbol', hacer: (M, q, d) => FORMAS_ARBOL[f](M, q, C, d, g), var: 3, capa: 'g', dens: k ? 34 : 74, hum: k ? [0.42, 0.62] : [0.46, 0.60], pref: k ? 0.25 : 0.65, pend: 0.62, alt: [1.4, 1e4], esc: [0.65, 1.35], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.04 + 0.1, h: g.alto * 0.7 }], flex: g.alto * 0.075, luz: f === 'lloron' ? 0.7 : f === 'burbuja' ? 0.6 : 0 }; };
+    const out = [base(f1, 0), base(f2, 1)];
+    if (mega) { const g = { ...G_COPA(r), alto: r.range(95, 150), hojas: 1400, hojaTam: 0.026, copa: 0.2, brillo: P.biolum }; const fm = r.pick(['copa', 'parasol', 'lloron', 'drago']); out.push({ nombre: 'Árbol coloso', clase: 'Árbol', hacer: (M, q, d) => FORMAS_ARBOL[fm](M, q, C, d, g), var: 2, capa: 'x', dens: 0.9, hum: [0.35, 0.5], pend: 0.5, alt: [2, 1e4], esc: [0.7, 1.4], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.045, h: g.alto * 0.6 }], flex: g.alto * 0.012, hundir: 2.5 }); }
+    return out;
+  },
+  bosque(r, C, P) { return CATALOGO.arboles(r, C, P).map((e) => ({ ...e, dens: e.dens * 1.35 })); },
+  coniferas(r, C, P) { const mk = (k) => { const g = { alto: r.range(8, 15), capas: r.int(7, 12), copa: r.range(0.17, 0.27), caida: r.range(0.5, 1.6) }; return { nombre: 'Conífera ' + (k ? 'azul' : 'de escarcha'), clase: 'Árbol', hacer: (M, q, d) => conifera(M, q, C, d, g), var: 3, capa: 'g', dens: k ? 45 : 90, hum: [0.38, 0.56], pref: k ? 0.3 : 0.7, pend: 0.7, alt: [1.2, 1e4], esc: [0.5, 1.3], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.03 + 0.1, h: g.alto * 0.8 }], flex: g.alto * 0.05, nieve: 1 }; }; return [mk(0), mk(1)]; },
+  palmeras(r, C, P) { const g = { alto: r.range(6, 11), fronda: r.range(0.32, 0.48), brillo: P.biolum }; return [{ nombre: 'Palmera de otro sol', clase: 'Árbol', hacer: (M, q, d) => palmera(M, q, C, d, g), var: 4, capa: 'g', dens: 46, hum: [0.2, 0.45], pend: 0.45, alt: [0.7, 16], esc: [0.6, 1.25], talla: g.alto, col: [{ t: 'cil', r: 0.28, h: g.alto * 0.5 }], flex: g.alto * 0.07 }]; },
+  manglar(r, C, P) { const g = { ...G_COPA(r), alto: r.range(7, 12), brillo: Math.max(0.5, P.biolum) }; return [{ nombre: 'Manglar zancudo', clase: 'Árbol', hacer: (M, q, d) => manglar(M, q, C, d, g), var: 3, capa: 'g', dens: 62, hum: [0.2, 0.48], pend: 0.6, alt: [-1.1, 5], esc: [0.7, 1.35], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.16, h: g.alto * 0.4 }], flex: g.alto * 0.05, luz: 0.5 }]; },
+  setas(r, C, P) {
+    const f = ['cupula', 'plano', 'campana', 'copa', 'pico'], F1 = r.pick(f), F2 = r.pick(f.filter((x) => x !== F1)), gig = P.arq === 'hongos' || /gigant|torre|bosque/.test(sinNorm((P.biomas || []).join(' ')));
+    const mk = (fo, alto, C2, capa, dens, var_, n) => { const g = { alto, R: alto * r.range(0.32, 0.6) * (fo === 'plano' ? 1.25 : 1), talloR: r.range(0.13, 0.22), forma: fo, altoS: r.range(0.7, 1.15), motas: r.chance(0.6), onda: r.chance(0.35) ? 0.07 : 0.02, brillo: 0.35 + P.biolum }; return { nombre: n, clase: 'Hongo', hacer: (M, q, d) => { seta(M, q, C2, d, g); if (capa !== 'x' && d < 2) for (let k = 0; k < 2; k++) { const a = q() * TAU; seta(M, q, C2, Math.min(2, d + 1), g, Math.cos(a) * g.R * 1.5, Math.sin(a) * g.R * 1.5, 0.35 + q() * 0.25); } }, var: var_, capa, dens, hum: [0.40, 0.56], pref: r(), pend: 0.6, alt: [0.6, 1e4], esc: [0.55, 1.4], talla: alto, col: alto > 1.5 ? [{ t: 'cil', r: g.R * g.talloR * 1.1, h: alto }, { t: 'disco', r: g.R * 0.92, y: alto + g.R * g.altoS * 0.42 * (fo === 'plano' ? 0.55 : 1), h: 0.5 }] : null, flex: alto * 0.03, luz: alto > 2 ? 0.8 : 0.25 }; };
+    const C2 = { ...C, sombrero: C.sombrero2, lamina: C.luz2 };
+    const out = [mk(F1, r.range(0.22, 0.4), C, 'c', 420, 3, 'Seta ' + F1)];
+    if (gig) { out.push(mk(F1, r.range(6, 11), C, 'g', 44, 3, 'Seta gigante'), mk(F2, r.range(2.2, 4), C2, 'm', 90, 3, 'Seta de ' + F2), mk(F2, r.range(38, 60), C2, 'x', 1.4, 2, 'Seta coloso')); } else out.push(mk(F2, r.range(0.9, 1.7), C2, 'm', 60, 3, 'Seta de ' + F2));
+    return out;
+  },
+  hongos(r, C, P) { return [{ ...CATALOGO.setas(makeRng(P.seed, 'hongos2'), { ...C, sombrero: C.sombrero2, lamina: C.luz2 }, P)[1], nombre: 'Hongo farol', dens: 34 }]; },
+  cristales(r, C, P) { const mk = (alto, capa, dens, n) => { const g = { alto, n: r.int(6, 10), grosor: r.range(0.07, 0.12), lados: r.pick([4, 5, 6]), brillo: 0.35 + 0.5 * P.biolum }; return { nombre: n, clase: 'Mineral vivo', mat: 'cristal', hacer: (M, q, d) => cristalesPlanta(M, q, C, d, g), var: 3, capa, dens, hum: [0.25, 0.5], pref: 0.7, pend: 0.8, alt: [0.2, 1e4], esc: [0.5, 1.5], talla: alto, alinea: 0.6, col: alto > 1.2 ? [{ t: 'cil', r: alto * 0.2, h: alto * 0.7 }] : null, luz: 0.7 }; }; return [mk(r.range(0.5, 0.9), 'c', 150, 'Brote de cristal'), mk(r.range(1.8, 3.4), 'm', 46, 'Mata de cristal')]; },
+  hierba(r, C, P) { const g = { alto: r.range(0.8, 1.4), n: 16 }; return [{ nombre: 'Penacho', clase: 'Planta', hacer: (M, q, d) => junco(M, q, { ...C, tronco: C.flor[2] }, d, { ...g, brillo: P.biolum * 0.6 }), var: 3, capa: 'c', dens: 160, hum: [0.38, 0.55], pref: 0.8, pend: 0.6, alt: [0.6, 1e4], esc: [0.6, 1.3], talla: g.alto, flex: g.alto * 0.2 }]; },
+  pradera(r, C, P) { return [...CATALOGO.hierba(r, C, P), ...CATALOGO.flores(r, C, P)]; },
+  cactus(r, C, P) { const g = { alto: r.range(2.4, 5), grosor: r.range(0.075, 0.12), brillo: P.biolum }; return [{ nombre: 'Cactus columnar', clase: 'Suculenta', hacer: (M, q, d) => cactus(M, q, C, d, g), var: 4, capa: 'g', dens: 24, hum: [0.0, 0.2], pend: 0.45, alt: [1, 1e4], esc: [0.55, 1.35], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.12, h: g.alto }], flex: 0.02 }]; },
+  coral(r, C, P) { const g = { alto: r.range(1.1, 2.6), abre: r.range(0.5, 1.0), brillo: P.biolum }; return [{ nombre: 'Coral aéreo', clase: 'Colonia', hacer: (M, q, d) => coral(M, q, C, d, g), var: 4, capa: 'm', dens: 78, hum: [0.1, 0.4], pend: 0.7, alt: [-3.5, 9], esc: [0.5, 1.7], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.25, h: g.alto * 0.6 }], flex: 0.03 }]; },
+  helechos(r, C, P) { const g = { alto: r.range(0.7, 1.6), n: r.int(8, 13), ancho: r.range(0.10, 0.18), brillo: P.biolum }; return [{ nombre: 'Helecho rizado', clase: 'Planta', hacer: (M, q, d) => helecho(M, q, C, d, g), var: 3, capa: g.alto > 1.1 ? 'm' : 'c', dens: 190, hum: [0.46, 0.60], pref: 0.35, pend: 0.7, alt: [0.7, 1e4], esc: [0.5, 1.35], talla: g.alto, flex: g.alto * 0.10 }]; },
+  juncos(r, C, P) { const g = { alto: r.range(1.3, 2.4), n: 18, brillo: P.biolum }; return [{ nombre: 'Junco farolillo', clase: 'Planta', hacer: (M, q, d) => junco(M, q, C, d, g), var: 3, capa: 'm', dens: 210, hum: [0.15, 0.4], pend: 0.4, alt: [-0.5, 2.6], esc: [0.6, 1.3], talla: g.alto, flex: g.alto * 0.16 }]; },
+  tubos(r, C, P) { const g = { alto: r.range(1.4, 3.2), n: r.int(5, 9), grosor: r.range(0.05, 0.085), brillo: 0.4 + P.biolum }; return [{ nombre: 'Órgano de tubos', clase: 'Colonia', hacer: (M, q, d) => tubos(M, q, C, d, g), var: 3, capa: 'm', dens: 52, hum: [0.3, 0.5], pref: 0.5, pend: 0.6, alt: [0, 1e4], esc: [0.6, 1.5], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.2, h: g.alto }], flex: 0.05, luz: 0.5 }]; },
+  globos(r, C, P) { const g = { alto: r.range(1.6, 3.6), R: r.range(0.32, 0.6), brillo: 0.5 + P.biolum }; return [{ nombre: 'Planta globo', clase: 'Planta', hacer: (M, q, d) => globo(M, q, C, d, g), var: 3, capa: 'm', dens: 48, hum: [0.2, 0.42], pref: 0.2, pend: 0.5, alt: [0.4, 1e4], esc: [0.6, 1.4], talla: g.alto, flex: g.alto * 0.12, luz: 0.5 }]; },
+  bulbos(r, C, P) { const g = { R: r.range(0.35, 0.8), brillo: 0.4 + P.biolum }; return [{ nombre: 'Bulbo latente', clase: 'Suculenta', hacer: (M, q, d) => bulbo(M, q, C, d, g), var: 3, capa: 'm', dens: 72, hum: [0.25, 0.48], pref: 0.6, pend: 0.6, alt: [0.4, 1e4], esc: [0.5, 1.8], talla: g.R * 2.5, col: [{ t: 'cil', r: g.R * 0.9, h: g.R * 1.7 }], flex: 0.05, luz: 0.4 }]; },
+  arbustos(r, C, P) { const g = { alto: r.range(0.8, 1.7), hojas: 260, hojaTam: r.range(0.12, 0.2), hojaAncho: r.range(0.26, 0.5) }; return [{ nombre: 'Arbusto florido', clase: 'Planta', hacer: (M, q, d) => arbusto(M, q, C, d, g), var: 4, capa: 'm', dens: P.arq === 'desierto' ? 26 : 74, hum: P.arq === 'desierto' ? [0.1, 0.35] : [0.4, 0.55], pref: 0.45, pend: 0.65, alt: [0.7, 1e4], esc: [0.5, 1.5], talla: g.alto, flex: g.alto * 0.08 }]; },
+  flores(r, C, P) { const mk = (k) => { const g = { alto: r.range(0.28, 0.75), n: r.int(4, 8), petalos: r.int(4, 8), petalo: r.range(0.16, 0.34), petAncho: r.range(0.16, 0.4), abierta: r.range(-0.1, 0.9), cae: r.range(-1.2, 0.2), brillo: P.biolum }; return { nombre: k ? 'Flor del alba' : 'Flor de luz', clase: 'Flor', hacer: (M, q, d) => flor(M, q, k ? { ...C, flor: [C.flor[2], C.flor[1], C.flor[0]] } : C, d, g), var: 3, capa: 'c', dens: 520, hum: [0.36, 0.5], pref: k ? 0.2 : 0.85, pend: 0.55, alt: [0.8, 1e4], esc: [0.6, 1.4], talla: g.alto, flex: g.alto * 0.12, luz: 0.15 }; }; return [mk(0), mk(1)]; },
+  liquenes(r, C, P) { const g = { alto: r.range(0.18, 0.4), brillo: 0.3 + P.biolum }; return [{ nombre: 'Liquen', clase: 'Liquen', hacer: (M, q, d) => liquen(M, q, C, d, g), var: 3, capa: 'c', dens: 240, hum: [0.1, 0.5], pend: 1.1, alt: [0.3, 1e4], esc: [0.6, 2.2], talla: g.alto, alinea: 1, flex: 0 }]; },
+  zarcillos(r, C, P) { const g = { alto: r.range(1.6, 4), n: r.int(4, 7), vueltas: r.range(1, 2.2), brillo: 0.5 + P.biolum }; return [{ nombre: 'Zarcillo curioso', clase: 'Planta', hacer: (M, q, d) => zarcillo(M, q, C, d, g), var: 3, capa: 'm', dens: 44, hum: [0.25, 0.5], pref: 0.5, pend: 0.6, alt: [0.3, 1e4], esc: [0.6, 1.5], talla: g.alto, flex: g.alto * 0.09, luz: 0.4 }]; },
+  /* --- rocas --- */
+  rocas(r, C, P) { const g1 = { R: r.range(1.1, 2.2), piezas: 3, planos: r.int(7, 14), corte: r.range(0.55, 0.78), ach: r.range(0.55, 0.95), rugo: r.range(0.02, 0.07) }, g2 = { ...g1, R: r.range(0.45, 0.8), piezas: 4 }, g3 = { ...g1, R: r.range(4.5, 8), piezas: 4 }; const mk = (g, capa, dens) => ({ nombre: 'Roca', clase: 'Roca', mat: 'roca', hacer: (M, q, d) => rocaSuelta(M, q, C, d, g), var: 4, capa, dens, pend: 0.95, alt: [-6, 1e4], esc: [0.5, 1.6], talla: g.R * 1.6, alinea: 0.7, col: [{ t: 'domo', r: g.R * 0.98, h: g.R * g.ach * 1.35 }], girar: true }); return [mk(g1, 'g', 13), mk(g2, 'm', 70), mk(g3, 'g', 1.6)]; },
+  cantos(r, C, P) { const g = { n: 7, R: 0.8, tam: r.range(0.10, 0.2) }; return [{ nombre: 'Cantos', clase: 'Roca', mat: 'roca', hacer: (M, q, d) => cantosRodados(M, q, C, d, g), var: 4, capa: 'c', dens: 300, pend: 0.8, alt: [-3, 1e4], esc: [0.6, 1.7], talla: 0.4, alinea: 1 }]; },
+  bloques(r, C, P) { const g = { R: r.range(1.4, 3.2), piezas: 3, planos: 6, corte: 0.5, ach: 0.9, rugo: 0.01 }; return [{ nombre: 'Bloque', clase: 'Roca', mat: 'roca', hacer: (M, q, d) => rocaSuelta(M, q, C, d, g), var: 4, capa: 'g', dens: 14, pend: 0.8, alt: [-4, 1e4], esc: [0.45, 1.8], talla: g.R * 1.6, alinea: 0.5, col: [{ t: 'domo', r: g.R, h: g.R * 1.3 }] }]; },
+  monolitos(r, C, P) { const g = { alto: r.range(7, 15), ancho: r.range(0.12, 0.2), grupo: true }; return [{ nombre: 'Monolito', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => monolito(M, q, C, d, g), var: 3, capa: 'x', dens: 0.9, pend: 0.5, alt: [0, 1e4], esc: [0.6, 1.8], talla: g.alto, col: [{ t: 'cil', r: g.alto * g.ancho * 0.8, h: g.alto * 0.95 }], hundir: 0.8 }]; },
+  agujas(r, C, P) { const g = { alto: r.range(9, 24), ancho: r.range(0.08, 0.16), punta: r.range(0.7, 1.4), estratos: r.chance(0.4), grupo: 4 }; return [{ nombre: 'Aguja de roca', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => aguja(M, q, C, d, g), var: 4, capa: 'x', dens: 1.5, pend: 0.8, alt: [-4, 1e4], esc: [0.4, 2.2], talla: g.alto, col: [{ t: 'cil', r: g.alto * g.ancho * 0.7, h: g.alto * 0.7 }], hundir: 1, grumo: true }]; },
+  pinaculos(r, C, P) { const g = { alto: r.range(8, 20) }; return [{ nombre: 'Chimenea de hadas', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => pinaculo(M, q, C, d, g), var: 4, capa: 'x', dens: 1.6, pend: 0.6, alt: [0, 1e4], esc: [0.5, 1.8], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.13, h: g.alto * 0.9 }], hundir: 0.8, grumo: true }]; },
+  cristalesroca(r, C, P) { const mk = (alto, capa, dens, n, var_) => { const g = { alto, n: r.int(8, 14), grosor: r.range(0.07, 0.13), lados: r.pick([4, 5, 6, 6]), abre: r.range(0.7, 1.2), brillo: 0.22 + 0.4 * P.biolum }; return { nombre: n, clase: 'Mineral', mat: 'cristal', hacer: (M, q, d) => cristalRoca(M, q, C, d, g), var: var_, capa, dens, pend: 0.9, alt: [-3, 1e4], esc: [0.5, 1.8], talla: alto, alinea: 0.35, col: [{ t: 'cil', r: alto * 0.17, h: alto * 0.8 }], luz: 0.8, hundir: alto * 0.04, grumo: capa === 'x' }; }; return [mk(r.range(3, 6), 'g', 12, 'Drusa', 4), mk(r.range(18, 42), 'x', 1.0, 'Catedral de cristal', 3)]; },
+  columnas(r, C, P) { const g = { alto: r.range(5, 13), a: r.range(0.45, 0.9), n: 4 }; return [{ nombre: 'Columnas de basalto', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => columnas(M, q, C, d, g), var: 3, capa: 'g', dens: 3.4, pend: 0.6, alt: [-3, 1e4], esc: [0.6, 1.8], talla: g.alto, col: [{ t: 'cil', r: g.a * 5, h: g.alto * 0.45 }], hundir: 0.4, grumo: true }]; },
+  arcos(r, C, P) { const g = { luz: r.range(9, 20), alto: r.range(9, 20), grosor: r.range(0.10, 0.17) }; return [{ nombre: 'Arco natural', clase: 'Formación', mat: 'roca', hacer: (M, q, d) => arco(M, q, C, d, g), var: 3, capa: 'x', dens: 0.5, pend: 0.42, alt: [-2, 1e4], esc: [0.6, 2.4], talla: g.alto, col: [{ t: 'cil', x: -g.luz, z: 0, r: g.alto * g.grosor * 1.6, h: g.alto * 0.6 }, { t: 'cil', x: g.luz, z: 0, r: g.alto * g.grosor * 1.6, h: g.alto * 0.6 }], hundir: 1.2 }]; },
+  ruinas(r, C, P) { const g = { alto: r.range(5, 9), R: r.range(7, 12), cols: r.int(7, 12) }; return [{ nombre: 'Templo en ruinas', clase: 'Ruina', mat: 'roca', hacer: (M, q, d) => ruina(M, q, C, d, g), var: 3, capa: 'x', dens: 0.28, pend: 0.24, alt: [0.6, 1e4], esc: [0.8, 1.5], talla: g.alto * 1.4, col: [{ t: 'disco', r: g.R * 1.28, y: 0.4, h: 2 }, ...Array.from({ length: g.cols }, (_, k) => ({ t: 'cil', x: Math.cos(k / g.cols * TAU) * g.R, z: Math.sin(k / g.cols * TAU) * g.R, r: g.alto * 0.09, h: g.alto * 0.6 })), { t: 'cil', r: g.R * 0.3, h: g.alto * 0.25 }], hundir: 0.3, luz: 0.9, hito: true }]; },
+  obeliscos(r, C, P) { const g = { alto: r.range(10, 26) }; return [{ nombre: 'Obelisco', clase: 'Ruina', mat: 'roca', hacer: (M, q, d) => obelisco(M, q, C, d, g), var: 3, capa: 'x', dens: 0.35, pend: 0.35, alt: [0.6, 1e4], esc: [0.7, 1.5], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.11, h: g.alto }], hundir: 0.6, luz: 0.7, hito: true }]; },
+  estatuas(r, C, P) { if (P.estilo === 'tablero') return ['peon', 'torre', 'alfil', 'reina', 'rey'].flatMap((pz, k) => [0, 1].map((neg) => { const alto = { peon: 13, torre: 16, alfil: 19, reina: 24, rey: 26 }[pz]; return { nombre: { peon: 'Peón', torre: 'Torre', alfil: 'Alfil', reina: 'Reina', rey: 'Rey' }[pz] + (neg ? ' negro' : ' blanco'), clase: 'Pieza', mat: 'marmol', tinte: neg ? new THREE.Color(0.05, 0.05, 0.07) : new THREE.Color(0.92, 0.89, 0.82), hacer: (M, q, d) => estatua(M, q, C, d, { alto, pose: 'ajedrez', pieza: pz }), var: 1, capa: 'x', dens: pz === 'peon' ? 1.4 : 0.42, pend: 2, alt: [-50, 1e4], esc: [1, 1], talla: alto, rejilla: 24, col: [{ t: 'cil', r: alto * 0.2, h: alto * 0.8 }], hito: pz === 'rey' }; })); const pose = r.pick(['ofrenda', 'cabeza', 'alzada']), g = { alto: r.range(9, 22), pose }; return [{ nombre: pose === 'cabeza' ? 'Cabeza vigilante' : 'Coloso con esfera', clase: 'Ruina', mat: 'roca', hacer: (M, q, d) => estatua(M, q, C, d, g), var: 2, capa: 'x', dens: 0.24, pend: 0.3, alt: [0.6, 1e4], esc: [0.7, 1.6], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.24, h: g.alto * 0.8 }], hundir: 0.5, luz: 0.8, hito: true }]; },
+  fosiles(r, C, P) { const g = { largo: r.range(16, 34), cuernos: r.chance(0.6) }; return [{ nombre: 'Esqueleto de leviatán', clase: 'Fósil', mat: 'hueso', hacer: (M, q, d) => fosil(M, q, C, d, g), var: 2, capa: 'x', dens: 0.32, pend: 0.35, alt: [-1, 1e4], esc: [0.6, 1.8], talla: g.largo * 0.5, hundir: 0.6, alinea: 0.6, hito: true, col: [{ t: 'cil', x: -g.largo * 0.55, z: 0, r: g.largo * 0.07, h: g.largo * 0.2 }] }]; },
+  islas(r, C, P) { const g = { R: r.range(12, 26), arb: r.pick(['copa', 'parasol', 'lloron', 'burbuja']) }, ro = mixColor(P.pal.tierra[2], P.pal.tierra[3], 0.4); return [{ nombre: 'Isla flotante', clase: 'Formación', mat: 'plano', hacer: (M, q, d) => isla(M, q, { ...C, roca: ro, hierba: P.pal.tierra[1] }, d, g), var: 4, capa: 'x', dens: 0.55, pend: 9, alt: [-1e4, 1e4], esc: [0.5, 2.6], talla: g.R * 2, vuelo: [45, 210] }]; },
+  /* --- construcciones --- */
+  torres(r, C, P) {
+    const formas = ['escalonada', 'cilindro', 'torsion', 'gemelas', 'aguja', 'bloque'], ciudad = P.estilo === 'ciudad';
+    if (!ciudad) { const g = { alto: r.range(26, 60), ancho: r.range(9, 15), forma: r.pick(formas), prop: r.range(0.7, 1), ventanas: 0.35, giro: r.range(0.8, 2.4) }; return [{ nombre: 'Torre', clase: 'Construcción', mat: 'obra', hacer: (M, q, d) => torre(M, q, C, d, g), var: 3, capa: 'x', dens: P.estilo === 'maquina' ? 0.9 : 0.35, pend: 0.35, alt: [0.5, 1e4], esc: [0.6, 1.6], talla: g.alto, col: [{ t: 'cil', r: g.ancho * 0.55, h: g.alto }], luz: 0.8, hito: true }]; }
+    return formas.map((f, k) => { const g = { alto: r.range(46, 105) * (f === 'aguja' ? 1.5 : 1), ancho: r.range(26, 36), forma: f, prop: r.range(0.75, 1), ventanas: r.range(0.3, 0.7), giro: r.range(0.9, 2.6) }, C2 = { ...C, muro: shiftColor(C.muro, r.range(-0.06, 0.06), r.range(-0.1, 0.1), r.range(-0.08, 0.14)), luz: k % 2 ? C.luz2 : C.luz }; return { nombre: 'Rascacielos', clase: 'Construcción', mat: 'obra', hacer: (M, q, d) => torre(M, q, C2, d, g), var: 2, capa: 'x', dens: 1.05, pend: 9, alt: [-1e4, 1e4], esc: [0.55, 1.9], escY: true, talla: g.alto, rejilla: 64, col: [{ t: 'caja', hx: g.ancho * 0.5, hz: g.ancho * 0.5 * (f === 'cilindro' || f === 'torsion' || f === 'aguja' ? 1 : g.prop), h: g.alto }] }; });
+  },
+  cupulas(r, C, P) { const g = { R: r.range(6, 14), alt: r.range(0.7, 1.1) }; return [{ nombre: 'Cúpula', clase: 'Construcción', mat: 'obra', hacer: (M, q, d) => cupula(M, q, C, d, g), var: 2, capa: 'x', dens: P.estilo === 'ciudad' ? 0.35 : 0.45, pend: 0.35, alt: [0.5, 1e4], esc: [0.6, 1.5], talla: g.R * 2, rejilla: P.estilo === 'ciudad' ? 64 : 0, col: [{ t: 'domo', r: g.R * 1.08, h: g.R * g.alt + 1.2 }], luz: 0.9, hito: true }]; },
+  antenas(r, C, P) { const g = { alto: r.range(18, 38) }; return [{ nombre: 'Antena', clase: 'Construcción', mat: 'obra', hacer: (M, q, d) => antena(M, q, C, d, g), var: 2, capa: 'x', dens: 0.5, pend: 0.5, alt: [0.5, 1e4], esc: [0.7, 1.5], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.07, h: g.alto }], hito: true }]; },
+  engranajes(r, C, P) { return [0, 1].map((k) => { const g = { R: k ? r.range(3, 6) : r.range(12, 24), dientes: r.int(10, 18), asoma: r.range(0.1, 0.5), incl: r.range(0.0, 0.9) }; return { nombre: 'Engranaje', clase: 'Maquinaria', mat: 'metal', hacer: (M, q, d) => engranaje(M, q, C, d, g), var: 3, capa: k ? 'g' : 'x', dens: k ? 5 : 1.1, pend: 0.7, alt: [-10, 1e4], esc: [0.6, 1.7], talla: g.R * 1.5, col: [{ t: 'cil', r: g.R * 0.5, h: g.R * 0.7 }], luz: 0.5 }; }); },
+  pixelarboles(r, C, P) { return [0, 1].map((k) => ({ nombre: 'Árbol de bloques', clase: 'Árbol', mat: 'plano', hacer: (M, q, d) => cubos(M, q, k ? { ...C, hoja: [C.flor[0], C.flor[1], C.hoja[2]] } : C, d, { que: 'arbol', u: 1 }), var: 3, capa: 'g', dens: k ? 20 : 60, hum: [0.4, 0.58], pend: 9, alt: [0.6, 1e4], esc: [1, 1], escalon: true, talla: 7, col: [{ t: 'cil', r: 0.7, h: 5 }] })); },
+  pixelrocas(r, C, P) { return [0, 1].map((k) => ({ nombre: k ? 'Bloque de mineral' : 'Bloques', clase: 'Bloque', mat: 'plano', hacer: (M, q, d) => cubos(M, q, C, d, { que: 'roca', u: 1, brilla: k }), var: 4, capa: 'g', dens: k ? 9 : 16, pend: 9, alt: [-3, 1e4], esc: [1, 1], escalon: true, talla: 3, col: [{ t: 'cil', r: 1.3, h: 1 }], luz: k * 0.8 })); },
+  papelarboles(r, C, P) { return [0, 1].map((k) => { const g = { que: 'arbol', alto: k ? r.range(3, 5) : r.range(8, 13) }; return { nombre: 'Abeto plegado', clase: 'Árbol', mat: 'plano', hacer: (M, q, d) => papel(M, q, C, d, g), var: 3, capa: 'g', dens: k ? 50 : 44, hum: [0.3, 0.5], pend: 0.7, alt: [0.6, 1e4], esc: [0.6, 1.5], talla: g.alto, col: [{ t: 'cil', r: g.alto * 0.05, h: g.alto * 0.6 }] }; }); },
+  papelgrullas(r, C, P) { const g = { que: 'grulla', alto: r.range(1.2, 2.6) }; return [{ nombre: 'Grulla posada', clase: 'Figura', mat: 'plano', hacer: (M, q, d) => papel(M, q, C, d, g), var: 4, capa: 'm', dens: 26, pend: 0.5, alt: [0.3, 1e4], esc: [0.5, 2.6], talla: g.alto }]; },
+};
+
+function crearEspecies(P, rng) {
+  const C = coloresEspecies(P, rng), out = [], usados = new Set();
+  const meter = (palabra, k = 1) => {
+    if (!palabra || usados.has(palabra) || !CATALOGO[palabra]) return; usados.add(palabra);
+    for (const e of CATALOGO[palabra](makeRng(P.seed, 'esp-' + palabra), C, P)) {
+      if (P.estilo === 'metal' && e.mat === 'roca') { e.mat = 'metal'; e.tinte = mixColor(P.pal.tierra[2], new THREE.Color(0.7, 0.72, 0.78), 0.4); } else if (P.estilo === 'diamante' && e.mat === 'roca') e.mat = 'cristal', e.tinte = new THREE.Color(0.6, 0.78, 0.95); const r = makeRng(P.seed, 'nom-' + palabra + out.length); out.push({ ...e, palabra, dens: e.dens * k, rng: r, latin: ['Árbol', 'Planta', 'Flor', 'Hongo', 'Suculenta', 'Colonia', 'Liquen', 'Mineral vivo'].includes(e.clase) ? makeWord(r, 2, 3) + ' ' + r.pick(EPITETOS.planta) : e.nombre }); }
+  };
+  const fd = clamp(P.flora.densidad, 0, 1.25), rd = clamp(P.rocas.densidad, 0, 1.3), E = P.estilo;
+  for (const t of P.flora.tipos) meter(E === 'pixel' && /arbol|bosque|conif|palm|setas|hongos/.test(t) ? 'pixelarboles' : E === 'papel' && /arbol|bosque|conif|palm/.test(t) ? 'papelarboles' : t, fd);
+  for (const t of P.rocas.tipos) meter(E === 'pixel' && /roc|bloq|canto|agu|mono/.test(t) ? 'pixelrocas' : t === 'cristales' ? 'cristalesroca' : t, /torres|cupulas|antenas|ruinas|estatuas|obeliscos|fosiles|engranajes/.test(t) ? 1 : rd);
+  if (E === 'papel') { meter('papelarboles', Math.max(0.6, fd)); meter('papelgrullas', 1); }
+  if (E === 'pixel') { meter('pixelarboles', Math.max(0.5, fd)); meter('pixelrocas', 1); }
+  // un toque de historia: alguna reliquia rara en mundos con pasado
+  if (/ruina/i.test(P.civilizacion?.nombre || '') || (P.civilizacion && P.civilizacion.nivel === 1)) { meter('ruinas', 1.3); meter('obeliscos', 1); }
+  else if (!E && !P.esLuna && P.arq !== 'nubes') { const r = makeRng(P.seed, 'reliquias'); if (r() < 0.55) meter(r.pick(['fosiles', 'obeliscos', 'estatuas', 'ruinas', 'arcos']), 0.8); }
+  return { lista: out, C };
+}
+
+/* --- materiales --- */
+const MUNDO_PLANTA = /* glsl */`
+#ifdef USE_INSTANCING
+ vec3 spO=(modelMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz;
+ float spEs=length(instanceMatrix[1].xyz);
+#else
+ vec3 spO=modelMatrix[3].xyz; float spEs=1.0;
+#endif
+vSpH0=fract(sin(dot(floor(spO.xz*2.0),vec2(12.9898,78.233)))*43758.5453);
+vSpAlt=spW.y-spO.y;
+float spDI=distance(spO.xz,cameraPosition.xz);
+spW.xyz=spO+(spW.xyz-spO)*smoothstep(uRad.x,uRad.x*0.86,spDI);
+if(uFlex>0.0){
+  float spRa=sin(uT*0.9+dot(spO.xz,uWind)*0.055+vSpH0*1.3)*0.5+0.5;
+  float spOs=sin(uT*(1.7+vSpH0*1.2)+vSpH0*20.0+aDat.w*6.0+spW.y*0.5);
+  float spA=aDat.x*uFlex*spEs*(0.25+uWindK*1.5);
+  spW.xz+=uWind*spA*(0.30+0.75*spRa*uWindK+0.32*spOs)+vec2(-uWind.y,uWind.x)*spA*0.22*sin(uT*1.3+vSpH0*31.0+spW.y);
+  spW.xyz+=vec3(sin(uT*6.0+aDat.w*41.0+spO.x),cos(uT*5.0+aDat.w*57.0),sin(uT*5.5+aDat.w*23.0+spO.z))*aDat.z*min(aDat.x,0.6)*uFlex*spEs*0.09*(0.3+uWindK);
+  if(uRad.y>0.5){ vec2 spV=spO.xz-uPie.xz; float spL=length(spV); float spP=smoothstep(1.5,0.2,spL)*smoothstep(2.0,0.4,abs(spO.y-uPie.y)); spW.xz+=normalize(spV+1e-3)*spP*vSpAlt*0.75; spW.y-=spP*vSpAlt*0.45; }
+}
+`;
+const PARS_OBJ_V = 'attribute vec4 aDat;\nvarying vec4 vSpDat;\nvarying vec3 vSpLoc;\nvarying vec3 vSpLN;\nvarying float vSpH0;\nvarying float vSpAlt;\nuniform vec2 uRad;\nuniform float uFlex;\nuniform vec2 uWind;\nuniform float uWindK;\nuniform vec3 uPie;\n';
+const PARS_OBJ_F = 'varying vec4 vSpDat;\nvarying vec3 vSpLoc;\nvarying vec3 vSpLN;\nvarying float vSpH0;\nvarying float vSpAlt;\nuniform vec3 uTinte;\n';
+const VERT_OBJ = 'vec3 transformed=vec3(position);\nvSpDat=aDat;vSpLoc=position;vSpLN=normal;';
+
+function crearMateriales(P, U, uPerfil) {
+  const suelo = P.pal.tierra[1].clone().multiplyScalar(0.35);
+  const comunes = (e, rad, corto) => ({ uRad: { value: new THREE.Vector2(rad, corto ? 1 : 0) }, uFlex: { value: e.flex || 0 }, uTinte: { value: e.tinte || new THREE.Color(1, 1, 1) }, uSueloRef: { value: suelo }, uSnow: uPerfil.uSnow, uNieve: uPerfil.uNieve });
+  const todos = [];
+  const guardar = (m) => { todos.push(m); return m; };
+  function planta(e, rad, corto) {
+    const u = comunes(e, rad, corto); const nieve = e.nieve ? 1 : P.temperatura < -12 ? 0.6 : 0;
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
+    const o = { uniforms: { ...u, uNieveK: { value: nieve } }, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + 'uniform float uNieveK;uniform vec3 uNieve;\nuniform vec3 uSunCol;\n',
+      color: /* glsl */`
+        float spG=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z*0.7,vSpLoc.y*0.30)*0.55+vSpH0).a;
+        float spG2=texture2D(uTexN,vSpLoc.xy*1.7+vSpLoc.zx*0.6).a;
+        float hoja=step(0.5,vSpDat.z);
+        diffuseColor.rgb*=uTinte*mix(0.62+0.76*spG,0.82+0.36*spG2,hoja);
+        diffuseColor.rgb*=0.84+0.32*vSpH0;
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,1.02,0.78),(fract(vSpH0*7.3)-0.5)*0.9);
+        diffuseColor.rgb*=mix(0.55,1.0,smoothstep(0.0,0.45,vSpAlt));
+        float spNv=uNieveK*smoothstep(0.15,0.75,inverseTransformDirection(normalize(vNormal),viewMatrix).y+(spG2-0.5)*0.5);
+        diffuseColor.rgb=mix(diffuseColor.rgb,uNieve,spNv);`,
+      normal: 'if(vSpDat.z>0.97)normal=normalize(vNormal);',
+      emis: 'totalEmissiveRadiance+=vColor*uTinte*vSpDat.y*(0.10+1.55*uNight)*(0.75+0.25*sin(uT*1.1+vSpH0*25.0+vSpLoc.y*1.5));',
+      luz: /* glsl */`
+        #if NUM_DIR_LIGHTS > 0
+        { float spTr=max(dot(-normal,directLight.direction),0.0)*0.55+pow(max(dot(-geometryViewDir,directLight.direction),0.0),4.0)*0.6; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.05,1.0,0.7)*spTr*vSpDat.z*RECIPROCAL_PI*1.25*spSombraNube(vSpWorld); }
+        #endif` };
+    parchear(m, U, 'planta', o); m.userData.prof = guardar(profundidad(U, 'planta', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA })); m.userData.prof.side = THREE.DoubleSide;
+    return guardar(m);
+  }
+  const ROCA_COLOR = /* glsl */`
+    vec3 spWN=inverseTransformDirection(normalize(vNormal),viewMatrix);
+    vec3 bw=pow(abs(spWN),vec3(5.0)); bw/=bw.x+bw.y+bw.z;
+    vec3 rp=vSpWorld*uEscR;
+    vec4 tx=texture2D(uTexR,rp.zy),ty=texture2D(uTexR,rp.xz),tz=texture2D(uTexR,rp.xy);
+    vec4 tr=tx*bw.x+ty*bw.y+tz*bw.z;
+    vec3 rp2=vSpWorld*uEscR*0.19+0.37;
+    vec4 tr2=texture2D(uTexR,rp2.zy)*bw.x+texture2D(uTexR,rp2.xz)*bw.y+texture2D(uTexR,rp2.xy)*bw.z;
+    vec2 dx=tx.rg*2.0-1.0,dy=ty.rg*2.0-1.0,dz=tz.rg*2.0-1.0;
+    spNR=normalize(spWN+(vec3(0.0,dx.y,dx.x)*bw.x+vec3(dy.x,0.0,dy.y)*bw.y+vec3(dz.x,dz.y,0.0)*bw.z)*0.85);
+    float ton=1.0+(tr.a-0.45)*1.25+(tr2.a-0.45)*1.3;
+    vec3 rc=diffuseColor.rgb*uRoca*uTinte*max(ton,0.35)*(0.80+0.40*vSpH0)*mix(0.6,1.1,smoothstep(0.05,0.55,tr.b));
+    float arriba=smoothstep(0.62,0.90,spWN.y+(tr.b-0.4)*0.25+(tr2.b-0.5)*0.2);
+    vec3 capa=mix(uC0,uC1,0.6)*(0.7+0.6*tr.a);
+    rc=mix(rc,capa,arriba*uTapa);
+    float sn=smoothstep(uSnow-6.0,uSnow+10.0,vSpWorld.y+(tr2.b-0.4)*12.0)*smoothstep(0.45,0.75,spWN.y+(tr.b-0.4)*0.3);
+    rc=mix(rc,uNieve*(0.85+0.2*tr.a),sn);
+    rc=mix(mix(uC0,uC1,0.5)*(0.55+0.5*tr.a),rc,smoothstep(-0.05,0.55,vSpAlt+(tr.b-0.4)*0.35));
+    diffuseColor.rgb=rc;`;
+  function roca(e, rad) {
+    const hueso = e.mat === 'hueso'; const u = { ...comunes(e, rad, false), uTexR: uPerfil.uTexR, uEscR: { value: uPerfil.uEsc.value.y }, uRoca: hueso ? { value: new THREE.Color(1, 1, 1) } : uPerfil.uRoca, uC0: uPerfil.uC0, uC1: uPerfil.uC1, uTapa: { value: hueso ? 0.25 : ({ vergel: 0.85, hongos: 0.85, pantano: 0.9, tundra: 0.6, oceano: 0.7, archipielago: 0.7, desierto: 0.55 })[P.arq] ?? 0.3 } };
+    if (!hueso) { const c = uPerfil.uRoca.value.clone(), l = lumi(c); u.uRoca = { value: c.multiplyScalar(Math.max(1.35, 0.17 / Math.max(l, 0.01))) }; }
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+    parchear(m, U, 'roca', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + 'uniform sampler2D uTexR;uniform float uEscR;uniform vec3 uRoca;uniform vec3 uC0;uniform vec3 uC1;uniform float uTapa;uniform float uSnow;uniform vec3 uNieve;\nvec3 spNR;\n', color: ROCA_COLOR, normal: 'normal=normalize((viewMatrix*vec4(spNR,0.0)).xyz);', emis: 'totalEmissiveRadiance+=vColor*vSpDat.y*(0.35+0.9*uNight);' });
+    m.userData.prof = guardar(profundidad(U, 'roca', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA }));
+    return guardar(m);
+  }
+  function cristal(e, rad) {
+    const u = comunes(e, rad, false); const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.0, side: THREE.DoubleSide });
+    parchear(m, U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + GLSL_ESPEJO,
+      color: 'float cg=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z,vSpLoc.y*0.6)*0.35+vSpH0).a;float cv=texture2D(uTexN,vSpLoc.xy*0.6+vSpLoc.zz*0.31).b;\ndiffuseColor.rgb*=uTinte*(0.55+0.7*cg)*(0.85+0.3*vSpH0);',
+      rough: 'roughnessFactor=0.08+0.25*cg;',
+      final: /* glsl */`
+        vec3 cN=inverseTransformDirection(normal,viewMatrix); vec3 cV=normalize(vSpWorld-cameraPosition);
+        float cF=pow(clamp(1.0-abs(dot(cN,cV)),0.0,1.0),4.0);
+        vec3 dentro=vColor*uTinte*(0.30+0.9*pow(clamp(dot(refract(cV,cN,0.72),uSunDir),0.0,1.0),3.0)*uDia+0.55*cv);
+        outgoingLight+=dentro*(spSky(vec3(cV.x,abs(cV.y)+0.2,cV.z))*0.55+uHorizon*0.25);
+        outgoingLight+=spEspejo(cV,cN,0.05)*(0.10+0.90*cF);
+        outgoingLight+=vColor*uTinte*vSpDat.y*(0.12+1.5*uNight)*(0.45+1.1*cv);` });
+    m.userData.prof = guardar(profundidad(U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA }));
+    return guardar(m);
+  }
+  function obra(e, rad) {
+    const metal = e.mat === 'metal', marmol = e.mat === 'marmol', plano = e.mat === 'plano'; const u = { ...comunes(e, rad, false), uObra: { value: new THREE.Vector4(metal ? 1 : 0, marmol ? 1 : 0, plano ? 1 : 0, 0) }, uLuzA: { value: P.florCol.luz.clone() }, uLuzB: { value: new THREE.Color(1.0, 0.78, 0.48) } };
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: metal ? 0.34 : marmol ? 0.2 : plano ? 0.85 : 0.55, metalness: metal ? 0.75 : 0.0, side: plano ? THREE.DoubleSide : THREE.FrontSide, flatShading: plano });
+    parchear(m, U, 'obra' + (plano ? 'p' : ''), { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA, fragPars: PARS_OBJ_F + GLSL_ESPEJO + 'uniform vec4 uObra;uniform vec3 uLuzA;uniform vec3 uLuzB;\nvec3 spVen;float spVid;\nfloat spH3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\n',
+      color: /* glsl */`
+        spVen=vec3(0.0); spVid=0.0;
+        float og=texture2D(uTexN,vec2(vSpLoc.x+vSpLoc.z,vSpLoc.y)*0.06+vSpH0).g,oh=texture2D(uTexN,vec2(vSpLoc.x-vSpLoc.z,vSpLoc.y*0.25)*0.21).a;
+        diffuseColor.rgb*=uTinte*mix((0.72+0.40*og+0.22*oh)*(0.86+0.28*vSpH0),0.94+0.12*vSpH0,uObra.z);
+        if(uObra.y>0.5){ float vt=texture2D(uTexN,vSpLoc.xy*0.05+vSpLoc.zz*0.031+og*0.12).b; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.45+0.12,smoothstep(0.35,0.95,vt)*0.55); }
+        if(vSpDat.w>1.9&&abs(vSpLN.y)<0.5){
+          // fachada: plantas de 3,4 m y ventanas de 2,2 m
+          float lado=abs(vSpLN.x)>0.707?vSpLoc.z:vSpLoc.x; if(abs(abs(vSpLN.x)-0.5)<0.45&&abs(vSpLN.z)>0.1&&abs(vSpLN.x)>0.1)lado=atan(vSpLoc.z,vSpLoc.x)*length(vSpLoc.xz);
+          vec2 cu=vec2(lado/2.2,vSpAlt/3.4); vec2 ci=floor(cu),cf=fract(cu); vec2 aw=fwidth(cu);
+          float ma=smoothstep(0.10-aw.x,0.10+aw.x,cf.x)*smoothstep(0.90+aw.x,0.90-aw.x,cf.x)*smoothstep(0.22-aw.y,0.22+aw.y,cf.y)*smoothstep(0.86+aw.y,0.86-aw.y,cf.y);
+          float lejos=smoothstep(0.35,1.1,max(aw.x,aw.y)); ma=mix(ma,0.5,lejos);
+          float al=spH3(vec3(ci,floor(vSpH0*97.0)+floor(vSpLN.x*2.0+2.5)*7.0)); float alZ=spH3(vec3(floor(ci.x/5.0),floor(ci.y/2.0),vSpH0*31.0));
+          float dens=vSpDat.w-2.0; float on=step(1.0-dens*(0.35+0.9*alZ),al); on=mix(on,dens*0.55,lejos);
+          vec3 tono=mix(uLuzB,uLuzA,step(0.72,fract(al*13.7)))*(0.55+0.9*fract(al*7.1));
+          spVen=tono*on*ma*(0.10+1.05*uNight);
+          spVid=ma; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.035,0.045,0.07),ma*0.85);
+          diffuseColor.rgb*=1.0-0.35*smoothstep(0.06+aw.y,0.0,cf.y)*(1.0-lejos);
+        }
+        diffuseColor.rgb*=mix(0.55,1.0,smoothstep(0.0,3.0,vSpAlt)+uObra.z);`,
+      rough: 'roughnessFactor=mix(roughnessFactor*(0.8+0.4*oh),0.08,spVid);',
+      emis: 'float parp=vSpDat.w>1.2&&vSpDat.w<1.9?step(0.5,fract(uT*0.7+vSpH0*3.0)):1.0;\ntotalEmissiveRadiance+=spVen+vColor*uTinte*vSpDat.y*(0.30+0.95*uNight)*parp;',
+      final: 'vec3 oN=inverseTransformDirection(normal,viewMatrix);vec3 oV=normalize(vSpWorld-cameraPosition);float oF=pow(clamp(1.0-abs(dot(oN,oV)),0.0,1.0),5.0);\noutgoingLight+=spEspejo(oV,oN,mix(0.35,0.03,max(spVid,uObra.y)))*mix(mix(vec3(0.0),diffuseColor.rgb*0.95+0.05*oF,uObra.x),vec3(0.05+0.75*oF),max(spVid,uObra.y))*(1.0-uObra.z);' });
+    m.userData.prof = guardar(profundidad(U, 'obra', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA }));
+    return guardar(m);
+  }
+  return {
+    para(e, rad, corto) { const t = e.mat || 'planta'; return t === 'planta' ? planta(e, rad, corto) : t === 'roca' || t === 'hueso' ? roca(e, rad) : t === 'cristal' ? cristal(e, rad) : obra(e, rad); },
+    dispose() { for (const m of todos) m.dispose(); },
+  };
+}
+
+/* --- reparto por casillas --- */
+function crearFlora(P, U, campo, Q, cuevas, uPerfil) {
+  const grupo = new THREE.Group(); grupo.name = 'sp-flora';
+  const rng = makeRng(P.seed, 'flora');
+  const { lista: especies, C } = crearEspecies(P, rng);
+  const mats = crearMateriales(P, U, uPerfil);
+  const K = Q.flora;
+  const CAPAS = {
+    x: { lado: 128, radio: Math.min(P.estilo === 'ciudad' ? 2600 : 2200, Q.vista * 0.42), k: 1 },
+    g: { lado: 48, radio: Q.radioFlora, k: lerp(0.5, 1, K) },
+    m: { lado: 24, radio: Q.radioFlora * 0.36, k: lerp(0.4, 1, K) },
+    c: { lado: 12, radio: Q.radioFlora * 0.155, k: K },
+  };
+  const lotes = []; // uno por especie·variante·nivel
+  for (const [id, c] of Object.entries(CAPAS)) { c.id = id; c.sal = { x: 11, g: 22, m: 33, c: 44 }[id]; c.esp = []; c.casillas = new Map(); c.cola = []; c.listas = 0; }
+  const libre = P.estilo === 'tablero' ? 1 : 0;
+  especies.forEach((e, i) => {
+    e.i = i; const c = CAPAS[e.capa]; const corto = e.capa === 'c' || e.capa === 'm'; const mat = mats.para(e, c.radio, corto && !['roca', 'cristal', 'obra', 'hueso', 'plano', 'metal', 'marmol'].includes(e.mat));
+    const D0 = clamp(e.talla * 5.2, 11, 150) * lerp(0.6, 1, K); e.d0 = D0; e.d1 = D0 * 3.4; e.niveles = c.radio > e.d1 * 1.02 ? 3 : c.radio > D0 * 1.02 ? 2 : 1;
+    e.lotes = [];
+    for (let v = 0; v < e.var; v++) {
+      const lod = [];
+      for (let d = 0; d < e.niveles; d++) {
+        const M = new Malla(); e.hacer(M, makeRng(P.seed, 'geo' + i + '-' + v), d); const geo = M.geo();
+        const L = { e, v, d, geo, mat, mesh: null, n: 0, cap: 0, sombra: d === 0 || (d === 1 && e.talla > 6) }; crecer(L, 32); lod.push(L); lotes.push(L);
+      }
+      e.lotes.push(lod);
+    }
+    c.esp.push(e);
+  });
+  function crecer(L, cap) {
+    const viejo = L.mesh; const m = new THREE.InstancedMesh(L.geo, L.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (viejo) { m.instanceMatrix.array.set(viejo.instanceMatrix.array.subarray(0, L.n * 16)); grupo.remove(viejo); viejo.dispose(); }
+    m.frustumCulled = false; m.castShadow = L.sombra && Q.sombras > 0; m.receiveShadow = true; m.count = 0; m.visible = false; m.matrixAutoUpdate = false;
+    if (L.mat.userData.prof) m.customDepthMaterial = L.mat.userData.prof;
+    L.mesh = m; L.cap = cap; grupo.add(m);
+  }
+
+  const b = [0, 0, 0, 0], _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = V3(), _s = V3(), _n = V3(), _up = V3(0, 1, 0);
+  function vetado(x, z, R) {
+    if (Math.hypot(x, z) < campo.pad.r + 5 + R) return true;
+    for (const c of campo.cuevas) { const k = c.corredor; if (Math.hypot(x - c.cx, z - c.cz) < (c.boca || 8) + R) return true; if (k) { const rx = x - k.x0, rz = z - k.z0, u = rx * k.dx + rz * k.dz, v = -rx * k.dz + rz * k.dx; if (u > -k.largo - 5 - R && u < 3 + R && Math.abs(v) < k.ancho + 1.5 + R) return true; } }
+    return false;
+  }
+  const prefVar = (e, y) => (e.pref === undefined ? 1 : clamp(1.45 - Math.abs(y - e.pref) * 2.1, 0.06, 1));
+  function construir(c, ix, iz) {
+    const L = c.lado, x0 = ix * L, z0 = iz * L, cas = { ix, iz, x: x0 + L / 2, z: z0 + L / 2, y: 0, h: 0, it: [], n: 0 };
+    let yMin = 1e9, yMax = -1e9; const ocup = [];
+    campo.bio(cas.x, cas.z, b); const bh = b[0], bv = b[1];
+    for (const e of c.esp) {
+      const esperado = e.dens * c.k * L * L / 10000; let n;
+      const lado = e.rejilla || 0; const nR = lado ? Math.max(1, Math.round(L / lado)) : 0;
+      if (lado) n = nR * nR; else { n = Math.floor(esperado + hash2(ix, iz, c.sal * 100 + e.i)); if (!n) continue; }
+      const grumo = e.grumo ? hash2(Math.floor(ix / 2), Math.floor(iz / 2), 900 + e.i) : 1; if (e.grumo) { if (grumo < 0.55) continue; n = Math.floor(n * 2.2 + hash2(ix, iz, 77)); }
+      for (let k = 0; k < n; k++) {
+        const s0 = (c.sal * 1009 + e.i * 131 + k * 17) | 0; let x, z, giro = hash2(ix, iz, s0 + 3) * TAU;
+        if (lado) { const gx = k % nR, gz = (k / nR) | 0; x = x0 + (gx + 0.5) * lado; z = z0 + (gz + 0.5) * lado; const reparto = hash2(Math.round(x / lado * 2), Math.round(z / lado * 2), 5151) * especiesRejilla(c, lado).total; if (especiesRejilla(c, lado).elige(reparto) !== e) continue; giro = Math.round(giro / (Math.PI / 2)) * Math.PI / 2; }
+        else { x = x0 + hash2(ix, iz, s0) * L; z = z0 + hash2(ix, iz, s0 + 1) * L; }
+        let hum = bh, vr = bv; if (L > 30 && !lado) { campo.bio(x, z, b); hum = b[0]; vr = b[1]; }
+        let p = 1; if (e.hum) p *= smooth(e.hum[0], e.hum[1], hum); p *= prefVar(e, vr); if (hash2(ix, iz, s0 + 2) > p) continue;
+        const esc = lerp(e.esc[0], e.esc[1], Math.pow(hash2(ix, iz, s0 + 4), 1.6)); const huella = Math.max(0.2, (e.col ? Math.max(...e.col.map((q) => (q.r || Math.max(q.hx || 0, q.hz || 0)) + Math.hypot(q.x || 0, q.z || 0))) : e.talla * 0.12) * esc);
+        if (vetado(x, z, huella)) continue;
+        let y = campo.altura(x, z); if (y < e.alt[0] || y > e.alt[1]) { if (y < e.alt[0]) continue; if (y > e.alt[1]) continue; }
+        if (campo.liquido && campo.liquido.tipo === 'lava' && y < 1.2) continue;
+        const ep = clamp(huella * 0.6, 0.8, 12); const gx = (campo.altura(x + ep, z) - y) / ep, gz = (campo.altura(x, z + ep) - y) / ep, pend = Math.hypot(gx, gz); if (pend > e.pend) continue;
+        // no amontonar lo grande
+        if (e.col && c.id !== 'c') { let choca = false; for (const o of ocup) if (Math.hypot(o[0] - x, o[1] - z) < (o[2] + huella) * 0.85) { choca = true; break; } if (choca) continue; ocup.push([x, z, huella]); }
+        if (e.escalon) { x = Math.floor(x) + 0.5; z = Math.floor(z) + 0.5; y = campo.altura(x, z); giro = 0; }
+        if (lado && !e.escalon) { const R = huella * 0.8; y = Math.min(y, campo.altura(x + R, z), campo.altura(x - R, z), campo.altura(x, z + R), campo.altura(x, z - R)); }
+        _q.setFromAxisAngle(_up, giro); if (e.alinea) { _n.set(-gx, 1, -gz).normalize(); _n.lerp(_up, 1 - e.alinea).normalize(); _q2.setFromUnitVectors(_up, _n); _q.premultiply(_q2); }
+        const eY = e.escY ? lerp(0.5, 1.9, Math.pow(hash2(ix, iz, s0 + 5), 1.7)) * (1 + 0.9 * smooth(0.55, 0.9, bh)) : esc, eX = e.escY ? 1 : esc;
+        if (e.vuelo) y = Math.max(y, 0) + lerp(e.vuelo[0], e.vuelo[1], hash2(ix, iz, s0 + 7));
+        const hd = e.vuelo ? 0 : (e.hundir || 0) * eX + pend * huella * 0.35; _p.set(x, y - hd, z); _s.set(eX, eY, eX); _m.compose(_p, _q, _s);
+        const v = Math.floor(hash2(ix, iz, s0 + 6) * e.var) % e.var; const key = e.i * 8 + v; let it = null; for (const q of cas.it) if (q.key === key) { it = q; break; } if (!it) { it = { key, e, v, m: [], p: [] }; cas.it.push(it); }
+        for (let q = 0; q < 16; q++) it.m.push(_m.elements[q]); it.p.push(x, y - hd, z, eX, giro, eY); cas.n++;
+        yMin = Math.min(yMin, y); yMax = Math.max(yMax, y + e.talla * eY * 1.4);
+      }
+    }
+    for (const it of cas.it) { it.m = new Float32Array(it.m); it.p = new Float32Array(it.p); }
+    if (cas.n) { cas.y = (yMin + yMax) / 2; cas.h = (yMax - yMin) / 2; }
+    return cas;
+  }
+  const _rej = {}; function especiesRejilla(c, lado) { const k = c.id + lado; if (_rej[k]) return _rej[k]; const l = c.esp.filter((e) => e.rejilla === lado); const total = Math.max(P.estilo === 'ciudad' ? l.reduce((s, e) => s + e.dens, 0) * 1.12 : 10000 / (lado * lado) , l.reduce((s, e) => s + e.dens, 0)); return (_rej[k] = { total: 1, elige(u) { let x = u * total; for (const e of l) { if ((x -= e.dens) <= 0) return e; } return null; } }); }
+
+  const clave = (ix, iz) => ix * 73856093 + iz * 19349663; const kk = (ix, iz) => ix + ':' + iz;
+  const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
+  const ult = { x: 1e9, y: 0, z: 1e9, dx: 0, dy: 0, dz: 0, gen: -1 }; const _dir = V3(); let gen = 0, camara = null;
+  function pedir(c, cam) {
+    const L = c.lado, R = c.radio + L; const ci = Math.floor(cam.x / L), cj = Math.floor(cam.z / L); if (c.ci === ci && c.cj === cj) return; c.ci = ci; c.cj = cj;
+    const nR = Math.ceil(R / L); c.cola.length = 0;
+    for (let j = -nR; j <= nR; j++) for (let i = -nR; i <= nR; i++) { const d = Math.hypot((ci + i + 0.5) * L - cam.x, (cj + j + 0.5) * L - cam.z); if (d > R) continue; if (!c.casillas.has(kk(ci + i, cj + j))) c.cola.push([d, ci + i, cj + j]); }
+    c.cola.sort((a, z) => a[0] - z[0]);
+    for (const [k, q] of c.casillas) if (Math.hypot(q.x - cam.x, q.z - cam.z) > R + L * 3) c.casillas.delete(k);
+  }
+  function volcar(cam) {
+    for (const L of lotes) L.n = 0;
+    _pm.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+    const Rsol = Q.sombras > 0 ? Q.sombraExt * 0.9 : 20;
+    for (const c of Object.values(CAPAS)) {
+      if (!c.esp.length) continue; const r2 = c.radio + c.lado * 0.71, dg = c.lado * 0.71;
+      for (const q of c.casillas.values()) {
+        if (!q.n) continue; const dx = q.x - cam.x, dz = q.z - cam.z, d = Math.hypot(dx, dz); if (d > r2) continue;
+        if (d > Rsol + dg) { _sph.center.set(q.x, q.y - d * d * U.uCurv.value, q.z); _sph.radius = Math.hypot(dg, q.h) + 4; if (!_fr.intersectsSphere(_sph)) continue; }
+        for (const it of q.it) {
+          const e = it.e, n = it.p.length / 6; const lej = d - dg, cer = d + dg; const nivel = (x) => (x < e.d0 || e.niveles === 1 ? 0 : x < e.d1 || e.niveles === 2 ? 1 : 2);
+          if (nivel(Math.max(0, lej)) === nivel(cer)) { const L = e.lotes[it.v][nivel(cer)]; if (L.n + n > L.cap) crecer(L, Math.max(L.cap * 2, L.n + n + 16)); L.mesh.instanceMatrix.array.set(it.m, L.n * 16); L.n += n; }
+          else for (let k = 0; k < n; k++) { const dd = Math.hypot(it.p[k * 6] - cam.x, it.p[k * 6 + 2] - cam.z, (it.p[k * 6 + 1] - cam.y) * 0.5) / Math.max(0.6, it.p[k * 6 + 3]); const L = e.lotes[it.v][nivel(dd)]; if (L.n + 1 > L.cap) crecer(L, L.cap * 2); const o = L.n * 16, a = L.mesh.instanceMatrix.array; for (let w = 0; w < 16; w++) a[o + w] = it.m[k * 16 + w]; L.n++; }
+        }
+      }
+    }
+    for (const L of lotes) { const m = L.mesh; m.count = L.n; m.visible = L.n > 0; if (L.n) { if (m.instanceMatrix.addUpdateRange) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, L.n * 16); } m.instanceMatrix.needsUpdate = true; } }
+  }
+  function update(cam, dt, pausado, ms = 2.5) {
+    let pend = 0; const t0 = now();
+    for (const c of [CAPAS.x, CAPAS.g, CAPAS.m, CAPAS.c]) { if (!c.esp.length) continue; pedir(c, cam); }
+    // primero lo cercano de todas las capas
+    while (now() - t0 < ms) { let mejor = null; for (const c of Object.values(CAPAS)) if (c.cola.length && (!mejor || c.cola[0][0] / c.radio < mejor.cola[0][0] / mejor.radio)) mejor = c; if (!mejor) break; const [, ix, iz] = mejor.cola.shift(); const q = construir(mejor, ix, iz); mejor.casillas.set(kk(ix, iz), q); if (q.n) gen++; }
+    for (const c of Object.values(CAPAS)) pend += c.cola.length;
+    if (camara) {
+      camara.getWorldDirection(_dir); const mov = Math.hypot(cam.x - ult.x, cam.y - ult.y, cam.z - ult.z), gi = _dir.x * ult.dx + _dir.y * ult.dy + _dir.z * ult.dz;
+      if (mov > 1.6 || gi < 0.996 || (gen !== ult.gen && (pend === 0 || now() - (ult.t || 0) > 250))) { volcar(cam); ult.x = cam.x; ult.y = cam.y; ult.z = cam.z; ult.dx = _dir.x; ult.dy = _dir.y; ult.dz = _dir.z; ult.gen = gen; ult.t = now(); }
+    }
+    return pend;
+  }
+
+  /* --- consultas: colisiones y escáner --- */
+  function cercanas(x, z, R, fn) { for (const c of Object.values(CAPAS)) { if (!c.esp.length) continue; const L = c.lado, a = Math.floor((x - R) / L), b2 = Math.floor((x + R) / L), d = Math.floor((z - R) / L), f = Math.floor((z + R) / L); for (let j = d; j <= f; j++) for (let i = a; i <= b2; i++) { const q = c.casillas.get(kk(i, j)); if (q) for (const it of q.it) fn(it, q, c); } } }
+  function colisiones(x, z, R, out) { // cuerpos sólidos cerca: cilindros, domos y cajas
+    out.length = 0; cercanas(x, z, R + 40, (it) => { const cs = it.e.col; if (!cs) return; for (let k = 0; k < it.p.length; k += 6) { const px = it.p[k], py = it.p[k + 1], pz = it.p[k + 2], s = it.p[k + 3], g = it.p[k + 4], sy = it.p[k + 5]; const dd = Math.hypot(px - x, pz - z); if (dd > R + it.e.talla * s * 1.5 + 30) continue; const cg = Math.cos(g), sg = Math.sin(g); for (const c of cs) { const lx = (c.x || 0) * s, lz = (c.z || 0) * s, cx = px + lx * cg + lz * sg, cz = pz - lx * sg + lz * cg, r = (c.r || Math.hypot(c.hx, c.hz)) * s; if (Math.hypot(cx - x, cz - z) > R + r) continue; out.push({ t: c.t, x: cx, z: cz, y: py + (c.y || 0) * sy, r, h: c.h * sy, hx: (c.hx || 0) * s, hz: (c.hz || 0) * s, cg, sg, e: it.e }); } } }); return out;
+  }
+  function mirar(ori, dir, alcance) { // lo que hay en el punto de mira
+    let mejor = null, nota = 1e9; cercanas(ori.x, ori.z, alcance, (it) => { const e = it.e; if (e.palabra === 'cantos') return; for (let k = 0; k < it.p.length; k += 6) { const s = it.p[k + 3], h = e.talla * it.p[k + 5]; const vx = it.p[k] - ori.x, vz = it.p[k + 2] - ori.z, vy0 = it.p[k + 1] - ori.y; const dh = Math.hypot(vx, vz); if (dh > alcance + h) continue; const yy = clamp(ori.y + dir.y / Math.max(0.05, Math.hypot(dir.x, dir.z)) * dh, it.p[k + 1] + h * 0.1, it.p[k + 1] + h * 0.95) - ori.y; const l = Math.hypot(vx, yy, vz) || 1, ca = (vx * dir.x + yy * dir.y + vz * dir.z) / l; const an = Math.acos(clamp(ca, -1, 1)), tam = Math.atan2(Math.max(0.35, h * 0.3), l); if (an > tam + 0.03) continue; const n = l * (0.6 + an / tam); if (n < nota) { nota = n; mejor = { e, x: it.p[k], y: it.p[k + 1] + h * 0.55, z: it.p[k + 2], alto: h, dist: l }; } } }); return mejor;
+  }
+  function luces(cam, n, out) { // plantas y cristales que más alumbran cerca de la cámara
+    out.length = 0; cercanas(cam.x, cam.z, 26, (it) => { const e = it.e; if (!e.luz) return; for (let k = 0; k < it.p.length; k += 6) { const h = e.talla * it.p[k + 5], dx = it.p[k] - cam.x, dy = it.p[k + 1] + h * 0.6 - cam.y, dz = it.p[k + 2] - cam.z, d = Math.hypot(dx, dy, dz); if (d > 34) continue; const f = e.luz * Math.min(2.2, 0.5 + h * 0.16) / (1 + d * d * 0.012); out.push({ f, x: it.p[k], y: it.p[k + 1] + h * 0.6, z: it.p[k + 2], r: clamp(5 + h * 1.6, 5, 22), k: e.luz, c: (e.mat === 'cristal' ? C.cristal[1] : e.i % 2 ? C.luz2 : C.luz) }); } }); out.sort((a, b2) => b2.f - a.f); if (out.length > n) out.length = n; return out;
+  }
+  function dispose() { for (const L of lotes) { L.mesh.dispose(); L.geo.dispose(); } mats.dispose(); for (const c of Object.values(CAPAS)) c.casillas.clear(); }
+  return { grupo, update, dispose, especies, colores: C, colisiones, mirar, luces, usarCamara(c) { camara = c; }, get pendientes() { return Object.values(CAPAS).reduce((s, c) => s + c.cola.length, 0); }, lotes, CAPAS, construir, materiales: mats, refrescar() { ult.gen = -1; ult.x = 1e9; } };
+}
+
+/* ---------------------------------------------------------------------
+   Hierba: matas instanciadas que envuelven a la cámara (dos anillos, uno
+   denso cerca y otro ralo lejos). La altura, el bioma y el color salen
+   del mapa local, así que nace pegada al suelo y con su mismo tono.
+   Según el planeta son briznas, hifas luminosas, púas de cristal…
+   --------------------------------------------------------------------- */
+function crearHierba(P, U, Q, uPerfil, mapa) {
+  const grupo = new THREE.Group(); grupo.name = 'sp-hierba';
+  const F = P.flora.tipos, rng = makeRng(P.seed, 'hierba');
+  const tiene = F.some((t) => /hierba|pradera|flores|arbol|bosque|helecho|arbusto|conif|setas|hongos|manglar|junco|palmer|bulbo|cristal/.test(t));
+  if (!Q.hierba || !tiene || P.flora.densidad < 0.12 || ['tablero', 'ciudad', 'pixel', 'papel', 'maquina'].includes(P.estilo)) return null;
+  const cris = P.arq === 'cristal' || (F.includes('cristales') && !F.some((t) => /hierba|pradera|arbol|bosque/.test(t)));
+  const hifa = P.arq === 'hongos' || (/setas|hongos/.test(F.join(' ')) && !F.some((t) => /hierba|pradera/.test(t)));
+  const seco = P.arq === 'desierto' || P.arq === 'tundra';
+  const alto = cris ? rng.range(0.14, 0.26) : hifa ? rng.range(0.14, 0.3) : seco ? rng.range(0.18, 0.32) : rng.range(0.26, 0.62), ancho = cris ? 0.016 : hifa ? 0.008 : rng.range(0.010, 0.020);
+  const forma = new THREE.Vector4(alto, ancho, cris ? 0.05 : hifa ? 0.25 : rng.range(0.35, 0.9), cris ? 0 : hifa ? 0.5 : 1);
+  const punta = cris ? hsl(colorHSL(P.pal.tierra[2]).h, 0.6, 0.6) : hifa ? P.florCol.luz.clone() : P.florCol.hoja[1].clone().lerp(P.florCol.hoja[2], 0.35);
+  const umbral = seco ? [0.42, 0.66] : P.arq === 'pantano' ? [0.2, 0.45] : [0.34, 0.52];
+  const uC = { uTierraK: { value: 1 } };
+  for (const k of ['uSea', 'uLiqTipo', 'uC0', 'uC1', 'uC2', 'uC3', 'uHMin', 'uHMax', 'uVeg', 'uSnow']) uC[k] = uPerfil[k];
+  const mats = [], mallas = [];
+  function anillo(S, n, hojas, seg, kAlto, kAncho, r0, r1) {
+    const g = new THREE.InstancedBufferGeometry(); const pos = [], dat = [], idx = []; const r = makeRng(P.seed, 'mata' + S);
+    for (let h = 0; h < hojas; h++) {
+      const a = r() * TAU, d = Math.sqrt(r()) * 0.13 * (S > 60 ? 2.6 : 1), l = 0.6 + r() * 0.55, az = r() * TAU, b = pos.length / 3;
+      for (let k = 0; k <= seg; k++) { const t = k / seg; if (k === seg) { pos.push(Math.cos(a) * d, t, Math.sin(a) * d); dat.push(0, l, az, r()); } else for (const s of [-1, 1]) { pos.push(Math.cos(a) * d, t, Math.sin(a) * d); dat.push(s * (1 - t * 0.72), l, az, 0); } }
+      for (let k = 0; k < seg; k++) { const q = b + k * 2; if (k === seg - 1) idx.push(q, q + 1, q + 2); else idx.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('aHoja', new THREE.Float32BufferAttribute(dat, 4)); g.setIndex(idx);
+    const of = new Float32Array(n * 4), lado = Math.ceil(Math.sqrt(n)); for (let k = 0; k < n; k++) { of[k * 4] = ((k % lado) + r()) / lado * S; of[k * 4 + 1] = (Math.floor(k / lado) + r()) / lado * S; of[k * 4 + 2] = r(); of[k * 4 + 3] = r(); }
+    g.setAttribute('aMata', new THREE.InstancedBufferAttribute(of, 4)); g.instanceCount = n;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: cris ? 0.25 : 0.75, metalness: 0, side: THREE.DoubleSide });
+    parchear(mat, U, 'hierba', { uniforms: { ...uC, ...mapa.uniforms, uForma: { value: forma }, uAnillo: { value: new THREE.Vector4(S, r0, r1, 1) }, uKh: { value: new THREE.Vector2(kAlto, kAncho) }, uPunta: { value: punta }, uUmb: { value: new THREE.Vector2(...umbral) }, uBrillo: { value: (hifa ? 0.9 : cris ? 0.45 : P.biolum * 0.22) }, uLuzH: { value: P.florCol.luz }, uPadR: { value: 36 } },
+      vertPars: GLSL_MAPA + GLSL_TIERRA + 'attribute vec4 aMata;attribute vec4 aHoja;\nuniform vec4 uForma;uniform vec4 uAnillo;uniform vec2 uKh;uniform vec2 uUmb;uniform vec2 uWind;uniform float uWindK;uniform vec3 uPie;uniform float uPadR;uniform float uSnow;\nvarying vec3 vHC;varying vec3 vHN;varying vec2 vHT;\n',
+      vertBegin: 'vec3 transformed=position;',
+      mundo: /* glsl */`
+        vec2 c0=aMata.xy; float S=uAnillo.x;
+        vec2 bp=c0+floor((cameraPosition.xz-c0)/S+0.5)*S;
+        vec4 mp=spMapa(bp); vec4 mx=spMapa(bp+vec2(0.6,0.0)),mz=spMapa(bp+vec2(0.0,0.6));
+        vec2 gr=vec2(mx.x-mp.x,mz.x-mp.x)/0.6; float pend=length(gr);
+        float dC=distance(bp,cameraPosition.xz);
+        float vive=smoothstep(uUmb.x,uUmb.y,mp.y+(aMata.z-0.5)*0.22)*smoothstep(0.85,0.55,pend)*smoothstep(uPadR,uPadR+5.0,length(bp)+aMata.w*4.0);
+        vive*=uLiqTipo==0?1.0:smoothstep(uSea+0.55,uSea+1.7,mp.x);
+        vive*=1.0-smoothstep(uSnow-10.0,uSnow+4.0,mp.x);
+        vive*=step(-0.5,mp.w)*spMapaBorde(bp);
+        vive*=smoothstep(uAnillo.z,uAnillo.z*0.72,dC+aMata.w*uAnillo.z*0.12)*smoothstep(uAnillo.y*0.72,uAnillo.y,dC+0.001+step(uAnillo.y,0.0));
+        float zona=0.60+0.75*mp.z; float al=uForma.x*uKh.x*aHoja.y*(0.62+0.65*aMata.w)*zona*vive;
+        if(vive<0.04||mp.x<-9000.0)al=0.0;
+        float t=position.y; float giro=aMata.z*6.2831+aHoja.z; vec2 dr=vec2(cos(giro),sin(giro)); vec2 la=vec2(-dr.y,dr.x);
+        vec3 pp=vec3(bp.x+position.x*uKh.y,mp.x,bp.y+position.z*uKh.y);
+        pp.y=mp.x+gr.x*(pp.x-bp.x)+gr.y*(pp.z-bp.y)-0.03;
+        float rafa=texture2D(uMapa,vec2(0.0)).x*0.0+sin(uT*1.5+dot(bp,uWind)*0.33+aMata.z*1.2)*0.5+0.5; rafa=rafa*rafa;
+        float caer=uForma.z*(0.35+0.65*aMata.w)*t*t;
+        vec2 dob=dr*caer+uWind*uForma.w*uWindK*(0.35+1.25*rafa+0.15*sin(uT*5.0+aMata.z*40.0))*t*t;
+        vec2 vp=pp.xz-uPie.xz; float dp=length(vp); float pis=smoothstep(1.15,0.15,dp)*smoothstep(1.2,0.3,abs(uPie.y-mp.x)); dob+=normalize(vp+1e-3)*pis*1.6*t; 
+        float arr=sqrt(max(1.0-min(dot(dob,dob)*0.55,0.9),0.08));
+        pp.xz+=dob*al; pp.y+=al*t*arr*(1.0-pis*0.55);
+        float an=uForma.y*uKh.y*(1.0+dC*0.045)*step(0.001,al);
+        pp.xz+=la*aHoja.x*an;
+        spW=vec4(pp,1.0);
+        vec4 bio=vec4(mp.y,mp.z,max(mp.w,0.0),0.0);
+        vHC=spTierra(mp.x,bio,0.0); vHT=vec2(t,aMata.z); vHN=normalize(vec3(-gr.x+dr.x*0.35-dob.x*0.2,1.0,-gr.y+dr.y*0.35-dob.y*0.2));`,
+      fragPars: 'varying vec3 vHC;varying vec3 vHN;varying vec2 vHT;uniform vec3 uPunta;uniform float uBrillo;uniform vec3 uLuzH;\n',
+      color: 'diffuseColor.rgb=mix(vHC*0.50,mix(vHC*1.25,uPunta*(0.75+0.6*vHT.y),0.62),smoothstep(0.0,0.85,vHT.x))*(0.85+0.3*fract(vHT.y*17.0));',
+      normal: 'normal=normalize((viewMatrix*vec4(vHN,0.0)).xyz);',
+      emis: 'totalEmissiveRadiance+=uLuzH*uBrillo*smoothstep(0.55,1.0,vHT.x)*(0.08+uNight)*(0.4+0.6*fract(vHT.y*7.0));',
+      luz: `
+        #if NUM_DIR_LIGHTS > 0
+        reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*pow(max(dot(-geometryViewDir,directLight.direction),0.0),3.0)*1.1*vHT.x*spSombraNube(vSpWorld);
+        #endif` });
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; grupo.add(m); mats.push(mat); mallas.push(m);
+  }
+  const k = Q.hierba, R = Q.radioHierba;
+  anillo(34, Math.round(23000 * k), 5, 4, 1, 1, 0, 17);
+  anillo(R * 2, Math.round(26000 * k), 4, 2, 1.12, 2.1, 15, R);
+  return { grupo, dispose() { for (const m of mallas) m.geometry.dispose(); for (const m of mats) m.dispose(); }, alto };
+}
+
 /* STUBS TEMPORALES */
 function crearCuevas() { return null; }
-function crearFlora() { return null; }
 function crearFauna() { return null; }
 function crearParticulas() { return null; }
 function crearBase() { return { grupo: new THREE.Group(), update() {}, dispose() {} }; }
@@ -2618,8 +3779,10 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   raiz.add(cielo.grupo);
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh);
-  const flora = crearFlora(P, U, campo, Q, cuevas);
-  if (flora) raiz.add(flora.grupo);
+  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil);
+  if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
+  const hierba = crearHierba(P, U, Q, uPerfil, mapa);
+  if (hierba) raiz.add(hierba.grupo);
   const fauna = crearFauna(P, U, campo, Q);
   if (fauna) raiz.add(fauna.grupo);
   const clima = crearParticulas(P, U, campo, Q);
@@ -2685,7 +3848,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) flora.update(camPos, dt, pausado);
+    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : 2.2);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec);
     if (cuevas) cuevas.update(camPos, dt);
@@ -2718,7 +3881,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (destruido) return;
     destruido = true;
     jugador.dispose(); hud?.dispose(); audio?.dispose();
-    terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
+    terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); hierba?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
     matTerreno.dispose(); mapa.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
@@ -2732,7 +3895,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
-  Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
+  Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, hierba, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
   const api = {
     ready, update, render, dispose, perfil: P, campo,
     get estado() { return estado; },
@@ -2754,4 +3917,4 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
 export default init;
 
 /* Acceso interno (pruebas y depuración). No forma parte de la API estable. */
-export const _interno = { crearPerfil, crearCampo, crearTerreno, crearMaterialTerreno, crearUniformsComunes, generarTrozo, crearRuido, makeRng };
+export const _interno = { crearPerfil, crearCampo, crearTerreno, crearMaterialTerreno, crearUniformsComunes, generarTrozo, crearRuido, makeRng, crearEspecies, Malla, V3, THREE };

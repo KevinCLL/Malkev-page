@@ -87,7 +87,7 @@ class Malla {
       _va.set(dx, y * 0.8 + 0.15, dz).normalize();
       _vb.set(rng() * 2 - 1, rng() * 1.2 - 0.8, rng() * 2 - 1); _vb.addScaledVector(_va, -_vb.dot(_va) * 0.75).normalize();
       _vc.copy(_va).cross(_vb).normalize();
-      const col = color(clamp(y * 0.5 + 0.5, 0, 1), rng(), prof), w = (o.ancho || 0.42) * t, sw = (o.sw ?? 0.5) * (0.6 + 0.4 * prof), em = o.em || 0, fa = rng();
+      const col = color(clamp(y * 0.5 + 0.5, 0, 1), rng(), prof).clone().multiplyScalar(lerp(0.5, 1.1, (prof - 0.72) / 0.36)), w = (o.ancho || 0.42) * t, sw = (o.sw ?? 0.5) * (0.6 + 0.4 * prof), em = o.em || 0, fa = rng();
       const a0 = this.v(x - _vb.x * t * 0.5, yy - _vb.y * t * 0.5, z - _vb.z * t * 0.5, col, sw, em, 1, fa);
       const b0 = this.v(x + _vc.x * w + _va.x * t * 0.08, yy + _vc.y * w + _va.y * t * 0.08, z + _vc.z * w + _va.z * t * 0.08, col, sw, em, 1, fa);
       const c0 = this.v(x + _vb.x * t * 0.62, yy + _vb.y * t * 0.62, z + _vb.z * t * 0.62, col, sw, em, 1, fa);

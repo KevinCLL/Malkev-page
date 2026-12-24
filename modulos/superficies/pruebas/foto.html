@@ -28,7 +28,8 @@ window.cargar = async () => { let listo = false; sup.ready.then(() => { listo = 
 window.vista = async (v) => {
   if (v.hora != null) sup.setHora(v.hora);
   if (v.antes) await (0, eval)('(async()=>{' + v.antes + '})()');
-  if (v.libre !== false) sup.debug.libre = { x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, pitch: v.pitch ?? -0.05, alt: v.alt ?? 1.7, y: v.y };
+  if (v.cat) console.log('[sp] ' + window.catalogo(v.cat === true ? null : v.cat, v.lod || 0, v.fila || 8));
+  else if (v.libre !== false) sup.debug.libre = { x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, pitch: v.pitch ?? -0.05, alt: v.alt ?? 1.7, y: v.y };
   else sup.debug.libre = null;
   const lim = performance.now() + 25000; let k = 0;
   do { sup.update(v.dt ?? 1 / 30, { pintar: false }); k++; if (k % 8 === 0) await new Promise((r) => setTimeout(r)); } while ((sup.debug.terreno.pendientes > 0 || k < (v.pasos ?? 6)) && performance.now() < lim);
@@ -37,6 +38,16 @@ window.vista = async (v) => {
   const t0 = performance.now(); renderer.toneMappingExposure = sup.debug.exposicion ?? renderer.toneMappingExposure; pintar(); renderer.getContext().finish();
   const px = new Uint8Array(4); renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
   return { k, ms: Math.round(performance.now() - t0), tri: renderer.info.render.triangles, calls: renderer.info.render.calls, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, est: sup.estado, cam: camera.position.toArray().map((x) => +x.toFixed(1)) };
+};
+// expositor de especies: cada una a su escala, sobre un plano a 3000 m de altura
+let expo = null;
+window.catalogo = (ids, lod = 0, porFila = 6) => {
+  if (expo) scene.remove(expo); expo = new THREE.Group(); scene.add(expo);
+  const F = sup.debug.flora; const lista = F.especies.filter((e) => !ids || ids.some((k) => e.palabra === k || e.capa === k)); const Y = 3000; const piezas = [];
+  for (const e of lista) for (let v = 0; v < Math.min(e.var, 2); v++) piezas.push([e, v]);
+  piezas.forEach(([e, v], i) => { const L = e.lotes[v][Math.min(lod, e.niveles - 1)]; const m = new THREE.InstancedMesh(L.geo, L.mat, 1); L.geo.computeBoundingBox(); const bb = L.geo.boundingBox, alto = Math.max(bb.max.y, (bb.max.x - bb.min.x) * 0.9, (bb.max.z - bb.min.z) * 0.9); const s = 1.6 / alto; const c = i % porFila, f = Math.floor(i / porFila); const M = new THREE.Matrix4().compose(new THREE.Vector3((c - (porFila - 1) / 2) * 2.1, Y - f * 2.2 - Math.min(0, 0), -6), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); m.setMatrixAt(0, M); m.frustumCulled = false; expo.add(m); });
+  const filas = Math.ceil(piezas.length / porFila); sup.debug.libre = { x: 0, z: 0, y: Y + 0.8 - (filas - 1) * 1.1, yaw: 0, pitch: 0, alt: 0 };
+  return piezas.map(([e, v], i) => `${i}:${e.nombre}${v ? "'" : ''} [${e.lotes[v].map((L) => L.geo.index.count / 3).join('/')}]`).join(' · ');
 };
 window.__pagina = true;
 </script></body></html>

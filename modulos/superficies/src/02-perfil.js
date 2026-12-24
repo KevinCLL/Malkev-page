@@ -43,6 +43,30 @@ const PALABRAS_ARQ = [
   [/roca|rocos|crater|baldio|yerm|metal|ferro|basalt/, 'rocoso'],
 ];
 
+// Estilos con reglas propias (los mundos exóticos no se parecen a nada: aquí tampoco)
+const ESTILO_TIPO = { ecumenopolis: 'ciudad', maquina: 'maquina', 'jaula-dyson': 'maquina', tablero: 'tablero', pixelado: 'pixel', origami: 'papel', acuarela: 'acuarela', vitral: 'vitral', tinta: 'tinta', prismatico: 'prisma', espejo: 'metal', ferrofluido: 'metal', 'lluvia-diamantes': 'diamante', 'colmena-basaltica': 'hexa', resonante: 'ondas', cuantico: 'cuantico' };
+const ESTILO_PALABRAS = [[/ciudad|urban|metropoli|asfalto|rascaciel|ecumen/, 'ciudad'], [/engran|maquin|circuit|reloj/, 'maquina'], [/ajedrez|tablero|casilla/, 'tablero'], [/pixel|voxel/, 'pixel'], [/papel|origami|papiro|plegad/, 'papel'], [/vitral|vidriera/, 'vitral'], [/\btinta\b/, 'tinta'], [/acuarela|pigment/, 'acuarela'], [/prisma|arcoiris|iridisc/, 'prisma'], [/diamant/, 'diamante'], [/hexagon|colmena/, 'hexa'], [/chladni|resonan|sonora/, 'ondas'], [/cuantic/, 'cuantico'], [/metal|acero|cromo|mercurio|magnetita|\boro\b/, 'metal']];
+// Pistas de superficie para tipos exóticos que todavía no traen las suyas
+const PISTAS_TIPO = {
+  ecumenopolis: { arq: 'rocoso', suelo: 'asfalto de ciudad', paleta: [0x151722, 0x232738, 0x3a4058, 0x6a7090], flora: ['ninguna'], rocas: ['torres', 'cupulas', 'antenas'], particulas: ['lluvia'], clima: ['lluvia', 'niebla'], relieve: 0.1, rugosidad: 0.05, fauna: ['ninguna'], biomas: ['avenidas', 'azoteas'] },
+  maquina: { arq: 'rocoso', suelo: 'placas de máquina', paleta: [0x231d1b, 0x5a4330, 0x96713f, 0xd3ad6c], flora: ['ninguna'], rocas: ['engranajes', 'torres', 'antenas', 'columnas'], particulas: ['chispas'], relieve: 0.3, rugosidad: 0.2, biomas: ['planchas de latón', 'pozos de engranajes'] },
+  'jaula-dyson': { arq: 'rocoso', suelo: 'paneles de metal', paleta: [0x0f1420, 0x26304a, 0x4a5a80, 0x9fb4dc], flora: ['ninguna'], rocas: ['torres', 'antenas', 'arcos', 'engranajes'], particulas: ['chispas'], relieve: 0.25, rugosidad: 0.1, biomas: ['vigas orbitales'] },
+  pixelado: { arq: 'vergel', suelo: 'bloques pixel', paleta: [0x5aa83c, 0x6cc24a, 0x8a6a3c, 0xe8f0f4], flora: ['arboles', 'flores'], rocas: ['bloques'], liquido: { tipo: 'agua', color: 0x3a78e0, nivel: 0.3 }, relieve: 0.5, rugosidad: 0.1, particulas: [], fauna: ['pastadores', 'voladores'], biomas: ['pradera de bloques'] },
+  origami: { arq: 'vergel', suelo: 'papel plegado', paleta: [0xf2e8dc, 0xf6b8a8, 0xa8c8e8, 0xfaf6ee], flora: ['arboles'], rocas: ['rocas'], relieve: 0.6, rugosidad: 0.1, particulas: ['hojas'], fauna: ['bandadas'], biomas: ['colinas plegadas'] },
+  acuarela: { arq: 'vergel', suelo: 'pigmento de acuarela', paleta: [0x7fb8d8, 0xe8a8c8, 0xf6d898, 0xfdf8f0], flora: ['arboles', 'flores', 'globos'], rocas: ['rocas', 'arcos'], liquido: { tipo: 'agua', color: 0x88b8e8, nivel: 0.3 }, relieve: 0.45, rugosidad: 0.2, particulas: ['burbujas'], fauna: ['flotantes', 'bandadas'], biomas: ['praderas lavadas'] },
+  vitral: { arq: 'cristal', suelo: 'vitral', paleta: [0x4a1868, 0xb02860, 0xe89030, 0x38b0c8], flora: ['cristales', 'flores'], rocas: ['cristales', 'arcos', 'agujas'], relieve: 0.45, rugosidad: 0.2, particulas: ['chispas'], fauna: ['flotantes'], biomas: ['llanura de vidrieras'] },
+  tinta: { arq: 'vergel', suelo: 'papel y tinta', paleta: [0x101014, 0x6a6a70, 0xd8d4c8, 0xf4f0e6], flora: ['arboles', 'juncos'], rocas: ['agujas', 'monolitos', 'arcos'], relieve: 0.8, rugosidad: 0.4, particulas: [], clima: ['niebla'], fauna: ['bandadas'], niebla: { color: 0xeae6dc, densidad: 0.8 }, cielo: { dia: 0xe8e4d8, horizonte: 0xf4f0e6, noche: 0x18181c }, biomas: ['montañas de tinta'] },
+  prismatico: { arq: 'cristal', suelo: 'prismas', paleta: [0x5030c0, 0x20a0d0, 0xd040a0, 0xf8e060], flora: ['cristales', 'zarcillos'], rocas: ['cristales', 'columnas', 'arcos'], relieve: 0.55, rugosidad: 0.3, particulas: ['chispas'], fauna: ['flotantes', 'medusas'], biomas: ['llanura espectral'] },
+  'colmena-basaltica': { arq: 'rocoso', suelo: 'basalto', paleta: [0x201c22, 0x3a333a, 0x5a4f55, 0xc08a40], flora: ['liquenes'], rocas: ['columnas', 'rocas', 'agujas'], relieve: 0.7, rugosidad: 0.5, particulas: ['polvo'], fauna: ['reptantes'], biomas: ['calzada hexagonal'] },
+  capullo: { arq: 'hongos', suelo: 'seda', paleta: [0xd8c8b8, 0xc09098, 0x8a6078, 0xf0e4d8], flora: ['zarcillos', 'bulbos', 'globos', 'liquenes'], rocas: ['arcos', 'cupulas'], relieve: 0.35, rugosidad: 0.15, particulas: ['esporas'], fauna: ['reptantes', 'flotantes'], biomas: ['pliegues de seda'] },
+  'islas-flotantes': { arq: 'vergel', suelo: 'hierba', paleta: [0xb8a878, 0x4a9850, 0x38784a, 0xd8d0c0], flora: ['arboles', 'hierba', 'flores', 'zarcillos'], rocas: ['islas', 'rocas', 'arcos'], relieve: 0.6, rugosidad: 0.4, particulas: ['hojas'], fauna: ['voladores', 'bandadas', 'gigantes'], biomas: ['prado bajo islas flotantes'] },
+  toroidal: { arq: 'vergel', suelo: 'hierba violeta', paleta: [0xc8a880, 0x7a58a8, 0x503a80, 0xe0d0f0], flora: ['arboles', 'hierba', 'cristales'], rocas: ['arcos', 'rocas', 'monolitos'], liquido: { tipo: 'agua', color: 0x5878d8, nivel: 0.3 }, relieve: 0.5, rugosidad: 0.4, fauna: ['pastadores', 'voladores'], particulas: ['polen'], biomas: ['ladera interior'] },
+  'enana-marron': { arq: 'volcan', suelo: 'costra de hierro', paleta: [0x180c10, 0x3a1418, 0x6a2018, 0xb84820], flora: ['ninguna'], rocas: ['agujas', 'columnas'], liquido: { tipo: 'lava', color: 0xff5a20, nivel: 0.35 }, relieve: 0.5, rugosidad: 0.6, particulas: ['brasas', 'ceniza'], clima: ['rayos', 'auroras'], fauna: ['ninguna'], biomas: ['costra incandescente'] },
+  nebular: { arq: 'hongos', suelo: 'polvo de nebulosa', paleta: [0x2a1848, 0x6a2a78, 0xc04a90, 0xf8b0c8], flora: ['globos', 'cristales'], rocas: ['agujas', 'pinaculos', 'islas'], relieve: 0.5, rugosidad: 0.3, particulas: ['chispas', 'luciernagas'], clima: ['auroras', 'niebla'], fauna: ['medusas', 'flotantes'], biomas: ['pilares de polvo'] },
+  resonante: { arq: 'desierto', suelo: 'arena sonora', paleta: [0x283048, 0x4a6078, 0xb09870, 0xf0e0b8], flora: ['tubos', 'liquenes'], rocas: ['columnas', 'monolitos', 'arcos'], relieve: 0.4, rugosidad: 0.2, particulas: ['polvo'], fauna: ['flotantes'], biomas: ['ondas de Chladni'] },
+  cuantico: { arq: 'cristal', suelo: 'cristal cuántico', paleta: [0x081828, 0x105868, 0x40c8c0, 0xd8fff8], flora: ['cristales', 'globos'], rocas: ['cristales', 'cupulas', 'monolitos', 'islas'], relieve: 0.5, rugosidad: 0.3, particulas: ['chispas', 'luciernagas'], clima: ['auroras'], fauna: ['pastadores', 'medusas'], biomas: ['campo de probabilidades'] },
+};
+
 function arqPorPalabras(texto) {
   const t = sinNorm(texto);
   if (!t.trim()) return null;
@@ -134,7 +158,9 @@ function crearPerfil(entrada, opts = {}) {
   const meta = src.meta && typeof src.meta === 'object' ? src.meta : (src.info && !src.datos ? { ...src, ...src.info } : src);
   const visual = opts.visual || src.visual || meta.visual || null;
   const info = src.info || meta.info || null;
-  const sup = meta.superficie || src.superficie || null;
+  let sup = meta.superficie || src.superficie || null;
+  const pista = PISTAS_TIPO[String(meta.tipo ?? src.tipo ?? '')];
+  if (pista && (!sup || (!(sup.rocas || []).length && !(sup.biomas || []).length))) sup = { ...pista };
   const datosInfo = datosDeInfo(info?.datos || meta.datos);
 
   const seed = String(meta.seed ?? meta.semilla ?? src.seed ?? src.semilla ?? meta.id ?? src.id ?? meta.nombre ?? 'malkevnia');
@@ -147,7 +173,8 @@ function crearPerfil(entrada, opts = {}) {
   let arq = TIPO_NUCLEO[tipoCrudo] || TIPO_VUELO[tipoCrudo] || null;
   let origen = TIPO_NUCLEO[tipoCrudo] ? 'nucleo' : TIPO_VUELO[tipoCrudo] ? 'vuelo' : 'otro';
   if (sup) origen = 'registrado';
-  if (!arq || sup) arq = arqPorPalabras([sup?.suelo, ...(sup?.biomas || []), sup?.plataforma].filter(Boolean).join(' ')) || arq || arqPorPalabras(textoTipo) || null;
+  if (sup?.arq) arq = sup.arq;
+  else if (!arq || sup) arq = arqPorPalabras([sup?.suelo, ...(sup?.biomas || []), sup?.plataforma].filter(Boolean).join(' ')) || arq || arqPorPalabras(textoTipo) || null;
   if (!arq && visual?.type != null) arq = ['rocoso', 'desierto', 'oceano', 'vergel', 'volcan', 'hielo', 'gas'][visual.type] || null;
   if (!arq) arq = rng.weighted([['vergel', 3], ['rocoso', 2], ['desierto', 2], ['oceano', 1.5], ['tundra', 1.5], ['hielo', 1.5], ['volcan', 1], ['pantano', 1], ['archipielago', 1], ['hongos', 0.8], ['cristal', 0.8]]);
   if (arq === 'ninguno') return null; // agujeros negros, estrellas...
@@ -339,11 +366,18 @@ function crearPerfil(entrada, opts = {}) {
     luz2: hsl(rng.pick([0.9, 0.62, 0.74, 0.4, 0.08]) + rng.range(-0.03, 0.03), 0.95, 0.6),
   };
 
+  if (ESTILO_TIPO[tipoCrudo] === 'tinta') { // tinta china: negros, grises y un solo rojo
+    florCol.hoja = [new THREE.Color(0.02, 0.02, 0.026), new THREE.Color(0.05, 0.05, 0.06), new THREE.Color(0.14, 0.14, 0.15)]; florCol.tronco = new THREE.Color(0.025, 0.025, 0.03);
+    florCol.flor = [new THREE.Color(0.70, 0.03, 0.03), new THREE.Color(0.55, 0.02, 0.03), new THREE.Color(0.8, 0.12, 0.08)]; florCol.luz = new THREE.Color(0.95, 0.12, 0.08); florCol.luz2 = new THREE.Color(0.9, 0.3, 0.1);
+  }
+
   // Latitud del sitio de aterrizaje, día y estaciones
   const latitud = rng.range(-0.95, 0.95) * (cielo.anillos ? 0.6 : 0.8);
   const inclinacion = visual?.tilt ?? rng.range(-0.4, 0.4);
+  const tEst = sinNorm([sup?.suelo, ...(sup?.biomas || [])].join(' '));
+  const estilo = ESTILO_TIPO[tipoCrudo] || (sup ? (ESTILO_PALABRAS.find(([re]) => re.test(tEst)) || [])[1] : null) || null;
   const P = {
-    seed, nombre: nombreSuperficie, nombrePlaneta: nombre, designacion: meta.designacion || '', sector: meta.sector || '',
+    seed, tipoCrudo, estilo, nombre: nombreSuperficie, nombrePlaneta: nombre, designacion: meta.designacion || '', sector: meta.sector || '',
     tipoNombre, arq: arqSup, arqPlaneta: arq, origen, esLuna, plataforma, padre,
     gravedad, gravedadDesc: gravedad < 0.12 ? 'Casi ingrávido' : gravedad < 0.45 ? 'Ligera' : gravedad < 0.8 ? 'Suave' : gravedad < 1.25 ? 'Terrestre' : gravedad < 2 ? 'Intensa' : gravedad < 3.2 ? 'Aplastante' : 'Extrema',
     temperatura, radioKm, atmosferaTxt: atmTxt || (densAtmo < 0.1 ? 'casi inexistente' : densAtmo < 0.4 ? 'tenue' : densAtmo > 1.2 ? 'densa' : 'moderada'),

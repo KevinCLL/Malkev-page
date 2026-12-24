@@ -32,8 +32,29 @@ function crearCampo(P) {
     return prof * (0.4 + fract(w.id * 13.1)) * (bowl + rim + pico) * smooth(1.7, 1.2, r);
   }
 
-  // Forma cruda por arquetipo (sin plataforma ni cuevas)
+  // Mundos con geometría propia: escalones, facetas, casillas, hexágonos…
+  const E = P.estilo;
+  function facetas(x, z, T) { // malla triangular gruesa: caras planas y aristas vivas
+    const i = Math.floor(x / T), j = Math.floor(z / T), u = x / T - i, v = z / T - j, a = crudo0(i * T, j * T), d = crudo0((i + 1) * T, (j + 1) * T);
+    if (hash2(i, j, 71) > 0.5) return u > v ? a + u * (crudo0((i + 1) * T, j * T) - a) + v * (d - crudo0((i + 1) * T, j * T)) : a + v * (crudo0(i * T, (j + 1) * T) - a) + u * (d - crudo0(i * T, (j + 1) * T));
+    const b = crudo0((i + 1) * T, j * T), c = crudo0(i * T, (j + 1) * T); return u + v < 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
+  }
   function crudo(x, z) {
+    switch (E) {
+      case 'pixel': { const B = 2; return Math.round(crudo0(Math.floor(x / B + 1e-4) * B + 1, Math.floor(z / B + 1e-4) * B + 1)); }
+      case 'tablero': { const cx = Math.floor(x / 24 + 1e-4), cz = Math.floor(z / 24 + 1e-4), X = cx * 24 + 12 + ox, Z = cz * 24 + 12 + oz, d = Math.hypot(cx, cz) * 24; return Math.round(N.fbm(X / 620, Z / 620, 3) * 9) * 0.5 + Math.round(smooth(520, 2600, d) * Math.pow(N.ridged(X / 1500, Z / 1500, 4), 1.6) * 46) * 7; }
+      case 'ciudad': return N.fbm((x + ox) / 1500, (z + oz) / 1500, 2) * 14 * (0.3 + R) + smooth(2400, 6500, Math.hypot(x, z)) * 60 * N.fbm((x + ox) / 1900, (z + oz) / 1900, 3);
+      case 'maquina': { const L = 16, ci = Math.floor(x / L + 1e-4), cj = Math.floor(z / L + 1e-4), base = crudo0(ci * L + 8, cj * L + 8), u = Math.abs(x / L - ci - 0.5), v = Math.abs(z / L - cj - 0.5); return Math.round(base / 2) * 2 + Math.floor(hash2(ci, cj, 5) * 3) * 0.5 - (Math.max(u, v) > 0.47 ? 0.45 : 0); }
+      case 'papel': return facetas(x, z, 17);
+      case 'diamante': return facetas(x, z, 11);
+      case 'hexa': { const a = 2.9, q = (x * 0.57735 - z / 3) / a, r = z * 2 / 3 / a; let rx = Math.round(q), rz = Math.round(r), ry = Math.round(-q - r); const dx = Math.abs(rx - q), dz = Math.abs(rz - r), dy = Math.abs(ry + q + r); if (dx > dy && dx > dz) rx = -ry - rz; else if (dz >= dy) rz = -rx - ry; const cx = a * 1.73205 * (rx + rz / 2), cz = a * 1.5 * rz; return Math.round((crudo0(cx, cz) + hash2(rx, rz, 9) * 1.5) / 0.45) * 0.45; }
+      case 'ondas': return crudo0(x, z) * 0.55 + (1 - smooth(0, 0.30, Math.abs(chladni(x, z)))) * 1.1;
+      default: if (arq === 'cristal') { const f = facetas(x, z, 13); return lerp(crudo0(x, z), f, 0.86); } return crudo0(x, z);
+    }
+  }
+  const chladni = (x, z) => Math.sin(x * 0.11) * Math.sin(z * 0.073) + Math.sin(x * 0.047 + 1) * Math.sin(z * 0.131 + 2);
+  // Forma cruda por arquetipo (sin plataforma ni cuevas)
+  function crudo0(x, z) {
     x += ox; z += oz;
     // deformación del dominio (formas menos "ruido")
     const wx = N.n2(x * 0.0011 + 3.1, z * 0.0011 - 7.2) * 140, wz = N.n2(x * 0.0011 - 11.4, z * 0.0011 + 5.3) * 140;
@@ -247,7 +268,7 @@ function crearCampo(P) {
 
   // nivel de nieve: depende de la temperatura y del relieve
   const rango = Math.max(60, est.max - Math.max(0, est.min));
-  const nieve = arq === 'hielo' ? -1e4 : arq === 'nubes' ? 1e5 : P.temperatura < -25 ? -1e4 : P.temperatura < -5 ? rango * 0.2 : P.temperatura > 35 ? 1e5 : lerp(rango * 0.35, rango * 1.2, smooth(-5, 30, P.temperatura));
+  const nieve = E && E !== 'metal' ? (E === 'pixel' ? rango * 0.45 : 1e5) : arq === 'hielo' ? -1e4 : arq === 'nubes' ? 1e5 : P.temperatura < -25 ? -1e4 : P.temperatura < -5 ? rango * 0.2 : P.temperatura > 35 ? 1e5 : lerp(rango * 0.35, rango * 1.2, smooth(-5, 30, P.temperatura));
 
   return {
     arq, arqId: ARQ_ID[arq] ?? 0, altura, bio, suelo, normal, pendiente, invalidarCache,
