@@ -15,6 +15,7 @@ const hornoDe = (renderer) => {
 const NIVELES = [64, 128, 256, 512, 1024, 2048];
 const MINIMO = 200 * 200;
 const COSTE = { relieve: 3.2, color: 1.2, gas: 2.6, nubes: 1.6 };
+const coste = (tipo, cara) => (COSTE[tipo] || 1) * (tipo === 'gas' && cara <= 256 ? 4 : 1); // el gas en pequeño lleva cuatro muestras por téxel
 
 class Horno {
   constructor(renderer) {
@@ -160,7 +161,7 @@ class Horno {
   // Pinta la siguiente franja del trabajo; devuelve lo que ha costado
   avanza(t, tope, ya = false) {
     if (t.cancelado) return 0;
-    const P = t.pases[t.i], S = P.destino.width, peso = COSTE[P.tipo] || 1;
+    const P = t.pases[t.i], S = P.destino.width, peso = coste(P.tipo, S);
     const m = this.molde(P), u = m.mat.uniforms;
     if (t.f === 0 && t.y === 0) P.antes?.();
     for (const k in P.params) u[k].value = P.params[k];
@@ -299,7 +300,7 @@ class Mapas {
     H.mapas.add(this);
     cara = Math.min(cara, this.tope);
     if (this.trabajo) { if (cara <= this.pidiendo || !this.actual) return; this.cancela(); }
-    if (!this.actual && cara > 128) cara = 128; // primero algo rápido que enseñar
+    if (!this.actual) cara = Math.min(cara, H.presupuesto > 4e5 ? 256 : 128); // primero algo rápido que enseñar, más fino si el equipo ya ha demostrado que puede
     if (this.actual && cara <= this.cara) {
       // si lleva mucho rato viéndose pequeño, libera memoria
       if (cara * 4 <= this.cara && this.cara > 256) { if (++this.chico < 600) return; } else { this.chico = 0; return; }

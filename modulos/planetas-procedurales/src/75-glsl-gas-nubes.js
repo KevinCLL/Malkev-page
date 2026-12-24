@@ -58,8 +58,7 @@ vec3 vel(vec3 n){
 #endif
   return v+e;
 }
-void main(){
-  vec3 n=normalize(dirCubo(uCara,vUv));
+vec4 pinta(vec3 n){
   vec3 m=n;
   for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
   float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,6)*0.30*uTur.z;
@@ -113,8 +112,19 @@ void main(){
     c=mix(c,vec3(0.92,0.95,1.0),k);al=max(al,k);
   }
   c=mix(c,uGas[4],uGa2.w*0.5);
-  gl_FragColor=vec4(sqrt(clamp(c,0.0,1.0)),sat(al*0.62+torm*0.0+0.0)+0.0);
-  gl_FragColor.a=clamp(0.15+0.7*al-0.35*torm,0.0,1.0);
+  return vec4(clamp(c,0.0,1.0),clamp(0.15+0.7*al-0.35*torm,0.0,1.0));
+}
+void main(){
+  vec4 s=vec4(0.0);
+  if(uTam>300.0)s=pinta(normalize(dirCubo(uCara,vUv)));
+  else{
+    // en los mapas pequeños los filamentos caben en menos de un téxel: con una sola muestra salían granulados
+    for(int k=0;k<4;k++){
+      vec2 o=k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);
+      s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)))*0.25;
+    }
+  }
+  gl_FragColor=vec4(sqrt(s.rgb),s.a);
 }`;
 
 const NUBES_FRAG = /* glsl */`
