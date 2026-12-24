@@ -19,7 +19,7 @@ case "$1" in
   ventana) node dev/ventana-test.mjs ;;
   aviso) node dev/trazas.mjs $T/antes,$T/ahora --veces 3 --mira 7 --min 20 --pasos "abrir" ;;
   detalle-*) node dev/trazas.mjs $T/${1#detalle-} --detalle --pasos "abrir; sig; sig; mirar; otra; civ 4; campo; lunas 5; atras; ir geoda--d4; ir grieta--b2" ;;
-  paneles) node dev/trazas.mjs $T/antes,$T/sin-ensayo,$T/ahora --veces 3 --w 1280 --h 720 --mira 6 --pasos "abrir; sig; sig; campo" ;;
+  paneles) node dev/trazas.mjs $T/antes,$T/sin-ensayo,$T/ahora --veces 3 --w 1280 --h 720 --mira 4 --pasos "abrir; sig" ;;
   negros-*) node dev/negros.mjs --parte ${1#negros-}/3 ;;
   rotos-*) P=2 node dev/banco.mjs rotos singuardia todos a1,d4 dia,cerca parte=${1#rotos-}/3 w=257 h=257 ;;
 esac
