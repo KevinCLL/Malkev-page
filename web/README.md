@@ -81,6 +81,10 @@ al volver a una sala se despierta y va allí. De eso se ocupa
 `Malkevnia.ir('sala=juegos')` y `Malkevnia.dormir(true)`. Con una build que no las traiga, cada
 página carga la nave de nuevo.
 
+Además se adelanta: en cuanto el ratón se posa en un enlace a la nave, o lo pulsa, empieza a cargarse
+dormida. No antes, porque comparte hilo con la página que se está viendo y mientras carga la para a
+ratos. Con el dedo, en un equipo justo o si el navegador pide ahorrar datos, se carga al entrar.
+
 Dormida ocupa memoria, así que a los 20 minutos se suelta. En pantallas táctiles, a los 3, y también al
 entrar en `/planetas` o en `/museos`, que son otra escena 3D.
 

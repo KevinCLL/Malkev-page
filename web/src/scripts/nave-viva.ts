@@ -3,7 +3,8 @@
  *
  * Cargarla cuesta de 10 a 17 segundos, así que se hace una vez por visita. La web cambia de página sin tirar el
  * documento (el ClientRouter del layout) y el iframe de la nave (#nave-viva) se queda en él: al salir a la portada o a
- * leer una entrada se duerme, y al volver a cualquier sala se despierta y va allí.
+ * leer una entrada se duerme, y al volver a cualquier sala se despierta y va allí. Y empieza a cargarse, dormida, en
+ * cuanto parece que se va a entrar en ella.
  *
  * Con la nave a la vista, la dirección y el título siguen al visitante: si recarga o comparte la página, se abre en el
  * mismo sitio.
@@ -17,6 +18,8 @@ interface Malkevnia {
   ir(enlace: string): Promise<void>;
   /** Dormida no pide fotogramas ni suena. */
   dormir(si: boolean): void;
+  /** Está desde que la nave termina de montarse, también en las builds que no traen lo de arriba. */
+  modos: unknown;
 }
 type Ventana = Window & typeof globalThis & { Malkevnia?: Partial<Malkevnia> };
 
@@ -43,10 +46,39 @@ let ultima = '';
 
 /* ---------- dormir, despertar y moverla ---------- */
 
-/** La nave que se puede quedar: la que ha cargado lo bastante para obedecer. */
+/** La nave, si ya atiende. */
 function obediente() {
   const nave = ventana()?.Malkevnia;
   return nave?.ir && nave.dormir ? (nave as Malkevnia) : null;
+}
+
+let nacida = 0;
+/** Recién puesta en la página, la nave tarda en atender. Si en un minuto no ha llegado a montarse, algo ha fallado. */
+const naciendo = () => !!caja() && !ventana()?.Malkevnia?.modos && performance.now() - nacida < 60_000;
+
+/** Lo último que se le ha pedido mientras tanto. */
+let encargo: string | undefined;
+let vigia = 0;
+/** Una nave recién puesta en la página: en cuanto atienda, se le dice lo que se le haya pedido hasta entonces. */
+function esperarla() {
+  nacida = performance.now();
+  encargo = undefined;
+  visita = nuevaVisita();
+  clearInterval(vigia);
+  vigia = window.setInterval(() => {
+    if (naciendo()) return;
+    clearInterval(vigia);
+    const viva = caja();
+    const nave = obediente();
+    if (!viva) return;
+    if (viva.hasAttribute('data-dormida')) {
+      if (nave) dormir(nave, true);
+      else viva.remove(); // una build que no sabe dormir
+    } else if (encargo !== undefined) {
+      if (nave) mandar(encargo);
+      else location.reload();
+    }
+  }, 100);
 }
 
 let caduca = 0;
@@ -55,7 +87,6 @@ const AGUANTE = TACTIL ? 3 * 60_000 : 20 * 60_000;
 
 function dormir(nave: Malkevnia, si: boolean) {
   nave.dormir(si);
-  caja()!.toggleAttribute('data-dormida', si);
   clearTimeout(caduca);
   if (!si) return;
   marco()!.blur(); // si se ha ido con una tecla pulsada, la nave la suelta
@@ -74,6 +105,13 @@ async function ir(nave: Malkevnia, enlace: string) {
   else mostrar();
 }
 
+/** Al sitio que pide la página, o apuntado para cuando pueda atender. */
+function mandar(enlace: string) {
+  const nave = obediente();
+  encargo = nave ? undefined : enlace;
+  if (nave) ir(nave, enlace);
+}
+
 /* ---------- cambiar de página sin tirarla ---------- */
 
 /** Lo que pide una dirección de la web a la nave: su fragmento o, si no trae, el sitio de esa página. */
@@ -86,7 +124,9 @@ document.addEventListener('astro:before-swap', (e) => {
   if (modulo && e.to.hash.length > 1) modulo.src = modulo.src.split('#')[0] + e.to.hash; // antes de que empiece a cargar
   if (!viva && !nueva) return; // dos páginas sin nave: el cambio de siempre
   // En un móvil no caben dos mundos en 3D: si se va a /planetas o a /museos, la nave se suelta.
-  const nave = TACTIL && e.newDocument.querySelector('iframe.suelto') ? null : obediente();
+  const sobra = TACTIL && e.newDocument.querySelector('iframe.suelto');
+  const nave = sobra ? null : obediente();
+  const seQueda = !!nave || (!sobra && naciendo());
   e.swap = () => {
     pedido = undefined; // la dirección todavía es la de antes: no se toca hasta llegar()
     swapFunctions.deselectScripts(e.newDocument);
@@ -97,21 +137,23 @@ document.addEventListener('astro:before-swap', (e) => {
     swapFunctions.swapBodyElement(e.newDocument.getElementById('pagina')!, document.getElementById('pagina')!);
     document.querySelectorAll('.astro-route-announcer').forEach((n) => n.remove());
     devolverFoco();
-    if (viva && nave) {
-      dormir(nave, !nueva);
+    if (viva && seQueda) {
+      viva.toggleAttribute('data-dormida', !nueva);
+      if (nave) dormir(nave, !nueva);
       if (!nueva) return;
       const sitio = (viva.dataset.nave = nueva.dataset.nave!);
       marco()!.title = nueva.querySelector('iframe')!.title;
       // Donde se la dejó no hay que moverla; el plano se abre siempre, que se puede haber cerrado sin cambiar de sala.
       const quieta = sitio !== 'plano' && e.to.pathname + e.to.hash === visita.donde;
-      ir(nave, quieta ? '' : destino(e.to, sitio));
+      mandar(quieta ? '' : destino(e.to, sitio));
       return;
     }
     viva?.remove();
     clearTimeout(caduca);
     yendo = undefined;
-    visita = nuevaVisita();
-    if (nueva) document.body.prepend(nueva);
+    if (!nueva) return;
+    document.body.prepend(nueva);
+    esperarla();
   };
 });
 
@@ -122,6 +164,7 @@ function llegar() {
   if (!yendo) mostrar();
 }
 llegar();
+if (caja()) esperarla();
 document.addEventListener('astro:after-swap', () => {
   llegar();
   if (pedido !== undefined) marco()!.focus();
@@ -130,11 +173,48 @@ document.addEventListener('astro:after-swap', () => {
 // Enlace profundo estando ya en una página de la nave: /nave#museo=thalassa.
 addEventListener('hashchange', () => {
   if (pedido === undefined) return;
-  const nave = obediente();
-  if (!nave) return location.reload();
+  if (!obediente() && !naciendo()) return location.reload();
   entrada = ultima = location.href;
-  ir(nave, destino(new URL(location.href), pedido));
+  mandar(destino(new URL(location.href), pedido));
 });
+
+/* ---------- cargarla antes de que la pidan ---------- */
+
+const suyas = new Set(salas.filter((s) => s.nave !== undefined).map((s) => s.ruta));
+let adelantada = false;
+
+/** La nave empieza a cargarse dormida, detrás de la página que se está viendo. En las de un módulo suelto no: ya hay un mundo en marcha. */
+async function adelantar() {
+  if (adelantada || caja() || document.querySelector('iframe.suelto')) return;
+  adelantada = true;
+  const pagina = await fetch(general.ruta).then((r) => r.text()).catch(() => '');
+  const nueva = new DOMParser().parseFromString(pagina, 'text/html').getElementById('nave-viva');
+  if (!nueva || caja()) return;
+  nueva.toggleAttribute('data-dormida', true);
+  nueva.querySelector('script')?.remove(); // pone el fragmento de la dirección, que aquí es el de otra página
+  nueva.querySelector('iframe')!.autofocus = false;
+  document.body.prepend(nueva);
+  esperarla();
+}
+
+// Solo cuando se ve que va a entrar: el ratón se posa en un enlace a la nave, o lo pulsa. Antes no, porque comparte hilo con la página
+// que se está viendo y, mientras carga, la para a ratos. Con el dedo no hay aviso. Y en un equipo justo o si se ahorran datos, al entrar.
+const equipo = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+if (!TACTIL && !equipo.connection?.saveData && equipo.hardwareConcurrency >= 4 && (equipo.deviceMemory ?? 8) >= 4) {
+  let posado: Element | null = null, espera = 0;
+  const haciaLaNave = (e: PointerEvent) => {
+    const a = (e.target as Element).closest('a');
+    return a && e.pointerType === 'mouse' && suyas.has(a.getAttribute('href')?.split('#')[0] ?? '') ? a : null;
+  };
+  addEventListener('pointerover', (e) => {
+    const a = haciaLaNave(e);
+    if (a === posado) return;
+    posado = a;
+    clearTimeout(espera);
+    if (a) espera = window.setTimeout(adelantar, 150);
+  }, { passive: true });
+  addEventListener('pointerdown', (e) => { if (haciaLaNave(e)) adelantar(); }, { passive: true });
+}
 
 /* ---------- la dirección y el título siguen al visitante ---------- */
 
