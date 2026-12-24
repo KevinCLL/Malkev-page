@@ -188,7 +188,7 @@ export function* prepararEntorno(renderer, scene, camera, opts = {}) {
     const fondo = d => [[skyScene, bgCamera, d], [bgScene, bgCamera, d]];
     await compilarSinParar(renderer, [[scene, camera], ...(sun.castShadow ? [[con(mSombra), camera, mini, scene]] : []), ...fondo(mini), [reflejos, bgCamera, mini],
       ...(composer ? [[enDestino, bgCamera, mini], [enLienzo, bgCamera, null], [flare.fScene, flare.fCam, mini]] : fondo(null))], { rt: sitio, vivo: seguir });
-    await sky.horno.ruidoListo; if (!vivo) return;   // la luna y el planeta leen el ruido
+    await sky.horno.listo(); if (!vivo) return;   // la luna y el planeta leen el ruido, y los programas que hornean se estrenan también ahora
     const estrena = async L => { for (const [escena, camara, destino] of L) { await estrenar(renderer, escena, camara, { destino, turno, vivo: seguir, sombra: escena === scene && sun.castShadow ? sun : null }); if (!vivo) return; } };
     await sky.horno.primero(async () => {   // el cielo y el planeta se siguen horneando después
       await estrena([...fondo(mini), [reflejos, bgCamera, mini]]); if (!vivo) return;

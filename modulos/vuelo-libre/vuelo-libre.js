@@ -1273,7 +1273,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
     aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
     await compilarSinParar(renderer, [[scene, camera], [skyScene, skyCam], [envScene, envCam], [aparte, camera], [enDestino, camera], [enLienzo, camera, null]], { rt: composer.readBuffer, vivo: seguir });
-    await cielo.horno.ruidoListo; if (!vivo) return;   // la luna lee el ruido
+    await cielo.horno.listo(); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
     await cielo.horno.primero(async () => {   // el cielo se sigue horneando después
       const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
       await cielo.horno.turno(true); if (!vivo) return;

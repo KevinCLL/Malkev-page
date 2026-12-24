@@ -95,7 +95,7 @@ export default async function montar(M) {
     let obra = null, colgada = false, fuera = false, volver = null;
     const empezar = () => obra ||= crearModo({ container: caja, calidad: calidad(), audio: M.audio, layout, pintura: pinturaDelHangar(M), telon: false, onReturn: r => volver?.(r), vivo: () => !fuera && (!colgada || caja.isConnected) });
     const crear = ({ contenedor, salir }) => { volver = salir; contenedor.appendChild(caja); colgada = true; return empezar(); };
-    const pronto = setTimeout(() => empezar().catch(() => {}), 60);   // con el fundido ya en marcha; si falla, se cuenta al esperarla en `crear`
+    const pronto = setTimeout(() => empezar().catch(() => {}), 120);   // con el fundido ya en marcha; si falla, se cuenta al esperarla en `crear`
     try {
       // La capa unificada hace el fundido, para la nave, pone el ambiente y nos devuelve a la esclusa.
       // El botón «⟵ Volver a la nave» y Esc los pone el HUD del traje (regreso por la esclusa).

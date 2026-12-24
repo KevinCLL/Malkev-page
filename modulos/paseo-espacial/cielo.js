@@ -56,11 +56,12 @@ export function crearHorno(renderer) {
   const malla = new THREE.Mesh(g); malla.frustumCulled = false; escena.add(malla);
   const [ruido, ruidoListo] = texturaRuido();
   function pinta(rt, cara, mat, x, y, w, h) {
-    const rt0 = renderer.getRenderTarget(), ac = renderer.autoClear, sm = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled;
+    const rt0 = renderer.getRenderTarget(), ac = renderer.autoClear, sm = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled, mips = rt.texture.generateMipmaps;
+    rt.texture.generateMipmaps = false;   // si no, three rehace todos los niveles con cada tesela; se hacen al final
     renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
     rt.scissorTest = true; rt.scissor.set(x, y, w, h); malla.material = mat;
     renderer.setRenderTarget(rt, cara); renderer.render(escena, cam);
-    rt.scissorTest = false; renderer.setRenderTarget(rt0); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm; renderer.xr.enabled = xr;
+    rt.texture.generateMipmaps = mips; rt.scissorTest = false; renderer.setRenderTarget(rt0); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm; renderer.xr.enabled = xr;
   }
   const espera = ms => new Promise(r => setTimeout(r, ms));
   /** Espera a que la GPU termine lo pedido sin bloquear el hilo. Con `prisa` pregunta sin descanso los primeros milisegundos (un setTimeout tarda cuatro). */
@@ -73,13 +74,21 @@ export function crearHorno(renderer) {
   let prisas = 0;
   /** Mientras dure `trabajo` no se empieza ninguna tesela: lo que corre prisa no espera por ellas. */
   async function primero(trabajo) { prisas++; try { return await trabajo(); } finally { prisas--; } }
-  /** Pide ya el programa de `mat`, que se irá preparando mientras se hace otra cosa. */
-  const pide = (rt, mat, vivo) => { malla.material = mat; return compilarSinParar(renderer, [[escena, cam]], { rt, vivo }); };
+  const pedidos = new Map();
+  /** Pide ya el programa de `mat`, que se irá preparando mientras se hace otra cosa, y en cuanto está lo usa en un solo píxel: es la primera vez la que para la imagen. */
+  function pide(rt, mat, vivo = () => true) {
+    if (pedidos.has(mat)) return pedidos.get(mat);
+    malla.material = mat;
+    const p = Promise.all([compilarSinParar(renderer, [[escena, cam]], { rt, vivo }), ruidoListo]).then(() => { if (vivo()) { pinta(rt, 0, mat, 0, 0, 1, 1); return turno(true); } });
+    pedidos.set(mat, p); return p;
+  }
+  /** Se resuelve cuando el ruido está lleno y todo lo pedido se ha usado ya una vez. */
+  const listo = () => Promise.all([ruidoListo, ...pedidos.values()]);
   return {
-    ruido, ruidoListo, turno, primero, pide,
+    ruido, listo, turno, primero, pide,
     /** Hornea `mat` en `rt` (todas las caras si es cúbico). Con `vivo()` falso se abandona. */
     async cocer(rt, mat, { caras = 1, tesela = 512, vivo = () => true, avance } = {}) {
-      await Promise.all([pide(rt, mat, vivo), ruidoListo]);
+      await pide(rt, mat, vivo);
       const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0;
       for (let c = 0; c < caras; c++) {
         if (mat.uniforms.uCara) mat.uniforms.uCara.value = c;
@@ -90,7 +99,7 @@ export function crearHorno(renderer) {
         }
       }
       if (rt.texture.generateMipmaps) { gl.activeTexture(gl.TEXTURE0); const props = renderer.properties.get(rt.texture), tipo = caras > 1 ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D; if (props.__webglTexture) { renderer.state.bindTexture(tipo, props.__webglTexture); gl.generateMipmap(tipo); renderer.state.unbindTexture(); } }
-      return true;
+      pedidos.delete(mat); return true;
     },
     dispose() { g.dispose(); ruido.dispose(); },
   };

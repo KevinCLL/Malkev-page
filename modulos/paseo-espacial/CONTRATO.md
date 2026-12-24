@@ -17,7 +17,8 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 | `entorno.js` | Cielo (universo-3d), planeta de fondo, sol, destello, IBL, postproceso | orquestador |
 | `paseo-espacial.js` | `init / update / dispose`, re-exporta `buildHull` | orquestador |
 | `revelado.js` | `new Revelado(bloom)` (pase final), `haloRedondo(bloom)` y `sinResolver(renderer, pintar)` | orquestador |
-| `ritmo.js` | `compilarSinParar(renderer, [[escena, cámara, destino?]…], { rt })`, `densidad(calidad, ancho, alto)` y `crearRitmo(calidad, { ocupado, fijo })` | orquestador |
+| `ritmo.js` | `porTandas(generador, { ms, vivo })` y `deUnaVez(generador)`, `compilarSinParar(renderer, [[objeto, cámara, destino?, escena con las luces?, luces que faltan?]…], { rt, vivo })`, `densidad(calidad, ancho, alto)` y `crearRitmo(calidad, { ocupado, fijo })` | orquestador |
+| `estreno.js` | `estrenar(renderer, escena, cámara, { objetos, destino, turno, sombra, vivo })`: el primer dibujo de cada pieza, a oscuras | orquestador |
 | `montaje.js` | Montaje en la nave (sala `esclusa` y modo `paseo`) | orquestador |
 
 Banco de pruebas: `pruebas/banco.js` + `pruebas/banco.html` (renderer, luces parecidas a las finales, cámara orbital, bucle).
@@ -157,7 +158,12 @@ Capas (z-index dentro del contenedor del modo): lienzo 0 · HUD 5 · táctil 20 
 ```js
 import { init, update, dispose, buildHull } from './paseo-espacial.js';
 const paseo = init(renderer, scene, camera, { layout, onReturn, calidad, container, planeta: 'thalassa', audio: { context, destination } });
+// o, sin parar la página: const paseo = await preparar(renderer, scene, camera, { …, vivo, telon })
 // cada frame: paseo.update(dt)  (simula y renderiza; opts.render === false para renderizar tú)
 // al salir: paseo.dispose()
 ```
+Montaje a trozos: cada pieza tiene su versión que se modela por partes (`tallarCasco`, `tallarEsclusa`, `prepararEVA`, `prepararTareas`, `prepararEntorno`), un generador que hace `yield` cada pocos milisegundos y devuelve lo mismo que la de siempre (`buildHull`, `buildAirlockRoom`, `createEVA`, `createTasks`, `createEnvironment`), que es ese generador de un tirón.
+Lo que se añada a la escena después de `env.compilar()` se compila y se dibuja en mitad del paseo, y se nota: mejor crearlo antes y tenerlo con `visible = false`, que así también se prepara.
+Lo que se hornea (`cielo.js`, `planeta.js`) pasa por el mismo horno: `horno.pide(destino, material)` para pedir su programa cuanto antes, `horno.cocer(...)` para pintarlo por teselas y `horno.primero(trabajo)` para lo que no puede esperar por ellas.
+
 Orden por frame: `eva.update` → `tasks.update` → `room.update` / `hull.update` → entorno → `hud.update` → `audio.update` → render.

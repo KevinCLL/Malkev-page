@@ -14,7 +14,7 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 
 | Fichero | Qué es |
 |---|---|
-| `paseo-espacial.js` | Punto de entrada: `init / update / dispose`, `crearMirador`, re-exporta `buildHull` y compañía |
+| `paseo-espacial.js` | Punto de entrada: `preparar` (sin parar la página), `init / update / dispose`, `crearMirador`, re-exporta `buildHull` y compañía |
 | `casco.js` | `buildHull(layout)` y `buildHatchDoor(hatch)`: el exterior de la nave |
 | `libelula.js` | `ponLibelula(...)`: la lanzadera colgada bajo la panza; la llama `casco.js` y suma su chapa a la misma malla |
 | `pintura.js` | `prepararPintura(...)`: pone en ese casco una pintura del hangar (colores, luces, rótulos y dibujo) |
@@ -29,7 +29,8 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 | `cielo.js` | Vía Láctea, nebulosas, estrellas y la luna Ápside: se hornean una vez en un cubemap |
 | `planeta.js` | Thalassa vista desde la órbita: nubes, islas, mar y atmósfera, horneadas una vez en texturas |
 | `revelado.js` | Último paso de la imagen (`Revelado`): suma el resplandor, pasa a color de pantalla y suaviza los bordes del casco sin tocar las estrellas; `sinResolver` pinta varias escenas con un solo resuelto de MSAA |
-| `ritmo.js` | Fluidez: compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`) y resolución interna que se adapta (`crearRitmo`) |
+| `ritmo.js` | Fluidez: trabajo a trozos entre fotograma y fotograma (`porTandas`), compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`) y resolución interna que se adapta (`crearRitmo`) |
+| `estreno.js` | `estrenar(...)`: dibuja a oscuras y por tandas todo lo que va a salir, también lo escondido, para que la primera vez de cada programa no pare la imagen. Lo usan también el vuelo libre y los fenómenos |
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
 
@@ -59,7 +60,7 @@ const paseo = init(renderer, scene, camera, {
   adaptar: true,          // false: resolución interna fija (capturas y pruebas)
   pintura: { paleta, dibujar },   // pintura del casco (si falta, la de fábrica); ver «Pinturas»
 });
-await paseo.compilado;    // opcional: sombreadores listos (hasta entonces update() no pinta y el visor está en negro con «Preparando el traje…»)
+await paseo.compilado;    // opcional: todo compilado, dibujado una vez a oscuras y con el primer fotograma hecho (hasta entonces update() no pinta y el visor está en negro con «Preparando el traje…»)
 await paseo.ready;        // opcional: además, cielo y planeta horneados (la compuerta no se abre antes; paseo.env.avance va de 0 a 1)
 // cada frame:
 update(dt);               // o paseo.update(dt)
@@ -67,7 +68,18 @@ update(dt);               // o paseo.update(dt)
 dispose();                // o paseo.dispose(); devuelve renderer, escena y cámara como estaban
 ```
 
-`init` usa el renderer, la escena y la cámara que le das: pone ACES + sRGB, sombras y la cámara a 70° (near 0,05, far 6000), y lo restaura todo en `dispose`. La escena puede ser nueva (lo normal en un modo a pantalla completa).
+`init` lo modela todo de una vez y para la página cerca de un segundo. Para que no se note, `preparar`, que hace lo mismo a trozos de pocos milisegundos y se resuelve cuando ya se puede enseñar:
+
+```js
+import { preparar } from './modulos/paseo-espacial/paseo-espacial.js';
+const paseo = await preparar(renderer, scene, camera, {
+  ...lo_mismo_que_en_init,
+  telon: false,           // sin su propia pantalla negra: quien llama ya tapa la espera (con un fundido, por ejemplo)
+  vivo: () => abierto,    // si deja de ser cierto a medio montar, lo suelta todo y se resuelve con null
+});
+```
+
+`init` y `preparar` usan el renderer, la escena y la cámara que les das: pone ACES + sRGB, sombras y la cámara a 70° (near 0,05, far 6000), y lo restaura todo en `dispose`. La escena puede ser nueva (lo normal en un modo a pantalla completa).
 
 Otros exports: `paseo.estado` (fase, tareas, oxígeno), `paseo.salir()` (vuelta rápida), `LAYOUT_POR_DEFECTO`, `puntoDeRegreso(layout)`, `SUN_DIR`, `buildHatchDoor`, `buildAirlockRoom`.
 
@@ -116,14 +128,16 @@ const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: 
 
 Lo que se hornea (cielo y planeta) y las texturas de chapa se comparten por renderer: el mirador y el paseo sobre el mismo renderer no lo repiten. Si vas a tirar ese renderer, llama antes a `liberarCompartido(renderer)`: para el horneado y suelta las texturas.
 
+Lo que dibuja una pantalla nueva por primera vez también se puede preparar desde fuera: `estreno.js` y `compilarSinParar` no dependen del paseo.
+
 ## En la nave (versión unificada)
 
 `montaje.js` (en la lista de extensiones de la capa unificada):
 
 - `M.registerModule('esclusa', …, { replace: true })`: trajes EVA, banco, panel de presión, carrete del cable y la hoja de la compuerta en la sala `esclusa` del hilo de la nave. Interacciones «Ponerse el traje · paseo espacial» y «Compuerta exterior · salir al espacio».
-- Abre el modo `'paseo'` con `M.modos.entrar('paseo', { ambiente: 'paseo', crear, botonSalir: false, salirConEsc: false })`: la capa hace el fundido, para la nave y la devuelve al salir; el botón «⟵ Volver a la nave» y Esc los pone el HUD del traje, que vuelve por la esclusa. Sin capa unificada hace lo mismo a mano (como el universo).
+- Abre el modo `'paseo'` con `M.modos.entrar('paseo', { ambiente: 'paseo', lienzo: false, crear, botonSalir: false, salirConEsc: false })`. `crear` es asíncrona: devuelve el modo cuando ya está todo dibujado una vez, y se empieza a montar con el fundido aún en marcha. Si te vas a medio cargar, se suelta solo: la capa hace el fundido, para la nave y la devuelve al salir; el botón «⟵ Volver a la nave» y Esc los pone el HUD del traje, que vuelve por la esclusa. Sin capa unificada hace lo mismo a mano (como el universo).
 - `montar(M)` devuelve `{ entrar(), dispose() }`: `entrar()` abre el paseo desde cualquier sitio (por ejemplo un comando del ordenador). También entra con el evento `malkevnia:destino` (`{ modo: 'paseo' }`) y con el enlace `#paseo`.
-- El modo usa su propio renderer mientras dura y lo suelta entero al volver.
+- El modo usa su propio renderer mientras dura y lo suelta entero al volver. `crearModo({ container, calidad, audio, layout, pintura, onReturn, vivo, telon })` lo da hecho a quien quiera abrirlo por su cuenta: se resuelve con `{ paseo, renderer, start, stop, dispose }`.
 - La pintura del casco se lee de `M.logros.hangar.equipped('casco')` al salir: si se cambia en el hangar, la siguiente salida ya la lleva. Sin el módulo de logros, o con la de fábrica, no se carga nada más.
 
 ## Controles
