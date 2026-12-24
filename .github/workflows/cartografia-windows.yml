@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [mudos-nave, mudos-carto, mudos-hlsl]
+        parte: [nave, esperas, exoticos, negros-ahora, mudos-nave, mudos-carto]
     defaults:
       run:
         shell: bash

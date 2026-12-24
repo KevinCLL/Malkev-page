@@ -14,6 +14,7 @@ Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (l
 | `cruza.cjs` | Cruzar el agujero de gusano, volver atrás y la hoja de destinos. |
 | `movil.cjs 390 780 mo gargantua` | Interfaz en el móvil (`844 390` para tumbado). |
 | `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos, con lo que se para la página en cada uno. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
+| `mudos.cjs nave` / `mudos.cjs carto` | Lo que en Windows no se pinta y no da error: entra en cada viaje de la nave (o en cada destino de la cartografía suelta) y lista los avisos de WebGL que salen. Con `DEPURAR=1`, también los del compilador, con la línea de HLSL de la que se queja. Aquí no sale casi nada: hay que correrlo en Windows. |
 | `lista.cjs 1280x760 1 L1` | Abre «Destinos», pulsa uno y mira cómo llega: si la estrella sigue detrás en las llegadas a contraluz y si se suelta al tocar. |
 | `monta.mjs s 1500` | Pide la ficha de todos los planetas de 1.500 sistemas con los mundos exóticos registrados y dice qué tipos fallan (unos segundos, sin navegador). |
 | `llegadas.cjs 1280 720 s 100` | Simula las llegadas sin pintarlas y dice en cuáles se cruza algo por delante o la cámara se mete en un cuerpo. Sin prefijo ni número, los veinte destinos. `SEG=40` alarga cada una y `EXO=1` registra los mundos exóticos. |
@@ -88,6 +89,7 @@ Lo anterior imita los tiempos, pero no enseña lo que hace Chrome por dentro. Pa
 | `esperas`, `exoticos` | `espera.cjs`, alternando las dos versiones cuatro veces; la segunda, con los mundos exóticos. |
 | `cruce` | Entrar en Ítaca y cruzar su agujero de gusano, con `espera.cjs` y con `traza.cjs`, antes y ahora. |
 | `nave` | Lo mismo dentro de la nave entera (`nave.cjs cruce`): la construida, tal cual y con la cartografía de esta carpeta. |
+| `mudos-nave`, `mudos-carto`, `mudos-hlsl` | `mudos.cjs`: los avisos de WebGL en los diez viajes de la nave, en los veinte destinos y, con `DEPURAR=1`, en el puente, el universo e Ítaca. |
 | `traza-ahora`, `traza-exo-ahora` | `traza.cjs`: qué tiene parado a cada hilo del navegador, con la hora desde que se levanta la cortina, y qué compila Direct3D y dónde. |
 | `perfil-ahora` | `espera.cjs` con el perfil de JavaScript de cada parón. |
 | `negros-ahora` | `pixeles.cjs` sin simular nada: los píxeles imposibles que salen de verdad. |
@@ -96,6 +98,7 @@ Cómo leerlo:
 
 - Lo que de verdad congela la pantalla es lo que para `CrGpuMain`. Un `RasterDecoderImpl::DoEndRasterCHROMIUM` largo ahí es un lienzo 2D o un panel esperando a que acaben nuestros sombreadores.
 - Son máquinas de cuatro hilos, y mientras Direct3D compila dejan a la página sin procesador 30-200 ms. Salen parones en llamadas que no cuestan nada (`uniform1f`): no son del código.
+- En las partes `mudos-*` no debe salir ningún aviso: cada uno es algo que Direct3D no ha querido pintar. El único conocido es el X4008 (división por cero) de los programas de la nave, y no es un fallo: viene de `zb = s / m`, en `ilumSombra` del módulo de iluminación, y a esa línea no se llega con `m` a cero.
 - De una máquina a otra los tiempos cambian hasta un 50 %. Dos versiones solo se comparan en la misma parte.
 
 ## La página del artefacto
