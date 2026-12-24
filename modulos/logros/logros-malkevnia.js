@@ -197,7 +197,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   const paso = (id, texto, regla, pista) => ({ id, texto, ...(pista ? { pista } : {}), ...regla });
   const misiones = [
     { id: 'tomar-la-guardia', nombre: 'Tomar la guardia', icono: 'insignia', color: '#7fd6ff', puntos: 20, lugar: 'Puente, plano y bitácora', duracion: '5 minutos',
-      descripcion: 'Lo justo para que la nave se haga a ti.', cierre: 'El panel sigue diciendo «Tripulación: 1». Durante tu guardia, esa persona eres tú.',
+      descripcion: 'Lo justo para que la nave se haga a ti.', cierre: 'El panel sigue diciendo «Tripulación: 1». Por ahora, esa persona eres tú.',
       pasos: [
         paso('embarcar', 'Embarca en La Malkevnia', { evento: 'start', discreto: true }),
         paso('puente', 'Entra en el puente de mando', { evento: 'room', donde: { id: 'puente' } }, 'Está en la proa, al final del pasillo.'),

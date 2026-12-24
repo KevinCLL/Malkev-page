@@ -56,15 +56,18 @@ export default async function montar(M) {
   });
 
   /* ── tablero ── */
-  let dePausa = false;   // abierto desde el menú de pausa: al cerrar se vuelve al menú, no a la nave
+  let origen = 'nave';   // de dónde se abre, para volver ahí al cerrar: la nave, el menú de pausa o el teclado del ordenador
   const tablero = logros.board(document.body, {
     tecla: 'KeyL',
     puede: () => jugando() && enNave() && !M.modal,
     onToggle(abierto) {
-      if (abierto) { dePausa = enPausa(); if (dePausa) return; M.suspend?.(); M.movil?.setEnabled?.(false); return; }
-      if (dePausa) { dePausa = false; return; }
-      if (!enNave()) return;
-      M.movil?.setEnabled?.(true); M.resume?.();
+      if (abierto) {
+        origen = enPausa() ? 'pausa' : document.activeElement?.id === 'termIn' ? 'ordenador' : 'nave';
+        if (origen === 'nave') { M.suspend?.(); M.movil?.setEnabled?.(false); }
+        return;
+      }
+      const de = origen; origen = 'nave';
+      if (de === 'nave' && enNave()) { M.movil?.setEnabled?.(true); M.resume?.(); }
     },
     rumbo: { puede: (e) => !!destino(e), ir: (e) => destino(e)?.() },
   });

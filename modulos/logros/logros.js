@@ -1238,6 +1238,7 @@ ${e.hitos.length ? `<p class="lg-resumen" style="margin:10px 0 0">${esc(e.hitos.
     const el = doc.createElement('button'); el.type = 'button';
     el.className = 'lg-rastreo' + (op.compacto ? ' is-compacto' : '');
     el.addEventListener('click', () => (op.onClick ? seguro(op.onClick) : tableroActivo?.open('misiones', misionActual()?.id)));
+    el.addEventListener('mousedown', (e) => e.preventDefault());   // el foco se queda donde estaba: en la nave, un botón enfocado se pulsaría con el espacio
     if (contenedor) contenedor.appendChild(el);
     function pintar() {
       const m = misionActual(), r = resumen();
@@ -1465,7 +1466,11 @@ ${e.hitos.length ? `<p class="lg-resumen" style="margin:10px 0 0">${esc(e.hitos.
   /* ── API ── */
   const api = {
     version: VERSION, text: T,
-    define, track, catalog, pin, unlock(id) { const c = porId.get(id); if (c && !hecho(c)) { completar(c, []); guardarYa(); cambio(); return true; } return false; },
+    define, track, catalog, pin, unlock(id) {   // un logro, un paso («mision/paso») o una misión entera
+      const cs = (defs.misiones.has(id) ? pasosDe(defs.misiones.get(id)).map((x) => x.c) : [porId.get(id)]).filter((c) => c && !hecho(c));
+      if (!cs.length) return false;
+      agrupando(() => cs.forEach((c) => completar(c, [])), cs.length > 1); guardarYa(); cambio(); return true;
+    },
     onUnlock: (f) => suscribir(oy.unlock, f), onProgress: (f) => suscribir(oy.progress, f), onMission, onEquip: (f) => suscribir(oy.equip, f), onChange,
     onEvent: (f) => suscribir(oy.event, f),
     board: crearTablero, tracker: crearRastreador, panel: crearPanel,
