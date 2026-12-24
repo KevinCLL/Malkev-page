@@ -39,10 +39,9 @@ vec3 vel(vec3 n){
   vec3 v=cross(vec3(0.0,1.0,0.0),n)*u;
   float borde=0.45+0.55*abs(sin(3.14159*b));
   float polo=smoothstep(0.72,0.94,ay);
-  vec3 g1,g2;
-  vec3 q=vec3(n.x,n.y*mix(1.9,1.0,polo),n.z)*uTur.y;
-  snG(q+uSem,g1);snG(q*2.4+uSem.zxy,g2);
-  vec3 e=(cross(n,g1)*0.050+cross(n,g2)*0.036)*uTur.x*mix(borde,2.4,polo);
+  vec3 e=vec3(0.0),q=vec3(n.x,n.y*mix(1.9,1.0,polo),n.z)*uTur.y;
+  for(int j=uCero;j<2;j++){vec3 g;snG(j==0?q+uSem:q*2.4+uSem.zxy,g);e+=cross(n,g)*(j==0?0.050:0.036);}
+  e=e*uTur.x*mix(borde,2.4,polo);
 #ifdef I_VORT
   for(int i=0;i<I_VORT;i++){
     vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
@@ -61,15 +60,24 @@ vec3 vel(vec3 n){
 vec4 pinta(vec3 n){
   vec3 m=n;
   for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
-  float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,6)*0.30*uTur.z;
+  bool cirros=uGa2.z>0.0;
+  vec4 Z[5];
+  for(int k=uCero;k<5;k++){
+    vec3 x=vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem;int o=6;
+    RUIDO(1,vec3(m.x*3.0,m.y*30.0,m.z*3.0)*(0.7+0.3*uTur.y)+uSem.yzx,5)
+    RUIDO(2,vec3(m.x*7.0,m.y*16.0,m.z*7.0)+uSem.zxy,4)
+    RUIDO(3,vec3(m.x*2.2,m.y*11.0,m.z*2.2)+uSem*1.9,cirros?6:0)
+    RUIDO(4,n*1.5+uSem*0.8,cirros?3:0)
+    Z[k]=vec4(ruido(x,o),0.0);
+  }
+  float b=bandaDe(m)+Z[0].x*0.30*uTur.z;
   float i0=floor(b),f=b-i0;
   float w=uGa2.y;
   vec3 c=mix(color1(i0),color1(i0+1.0),smoothstep(1.0-w,1.0,f));
   c=mix(c,mix(color1(i0-1.0),color1(i0),0.5),smoothstep(w,0.0,f)*0.5);
   // subbandas y filamentos que siguen la corriente
   float su=r1(b*4.3)*0.6+r1(b*11.0+7.0)*0.4;
-  float fi=fbm(vec3(m.x*3.0,m.y*30.0,m.z*3.0)*(0.7+0.3*uTur.y)+uSem.yzx,5);
-  float fi2=fbm(vec3(m.x*7.0,m.y*16.0,m.z*7.0)+uSem.zxy,4);
+  float fi=Z[1].x,fi2=Z[2].x;
   vec3 cm=(uGas[0]+uGas[1]+uGas[2]+uGas[3]+uGas[4])*0.2;
   c=mix(cm,c,uGa2.x);
   c*=1.0+(su-0.5)*0.34*uGa2.x+fi*0.30*uTur.z+fi2*0.12*uTur.z;
@@ -105,9 +113,8 @@ vec4 pinta(vec3 n){
   }
 #endif
   // cirros de metano, sombras incluidas
-  if(uGa2.z>0.0){
-    float ci=fbm(vec3(m.x*2.2,m.y*11.0,m.z*2.2)+uSem*1.9,6);
-    float zo=smoothstep(0.05,0.35,fbm(n*1.5+uSem*0.8,3));
+  if(cirros){
+    float ci=Z[3].x,zo=smoothstep(0.05,0.35,Z[4].x);
     float k=smoothstep(0.24,0.50,ci)*zo*uGa2.z;
     c=mix(c,vec3(0.92,0.95,1.0),k);al=max(al,k);
   }
@@ -167,30 +174,29 @@ void main(){
   }
   vec3 mm=normalize(mix(g,m,0.35));
   vec3 q=normalize(mix(n7,mc,0.7));
-  // Todos los ruidos, en un solo bucle para que el sombreador lleve una sola copia de fbm (ver uCero en CUBO_GLSL)
-  float F[13];
-  for(int k=uCero;k<13;k++){
-    vec3 p=vec3(0.0);int o=0;
-    if(k==0){p=m*uNub.y+uSem*0.7;o=4;}
-    else if(k==1){p=mm*uNub.y*2.3+uSem.zyx;o=3;}
-    else if(k==2){p=mm*uNub.y*4.6+uSem.yzx;o=6;}
-    else if(k==3){p=mm*uNub.y*13.0+uSem.zxy;o=4;}
-    else if(k==4){p=n*90.0+uSem;o=1;}
-    else if(k==5){p=n*190.0+uSem;o=1;}
-    else if(k==6){p=n*1.9+uSem*1.1;o=celdas?1:0;}
-    else if(k==7){p=vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1;o=cirros?6:0;}
-    else if(k==8){p=vec3(n.x*13.0,n.y*46.0,n.z*13.0)+uSem;o=cirros?1:0;}
-    else if(k==9){p=n*1.4+uSem*1.6;o=cirros?1:0;}
-    else if(k==10){p=vec3(m.x*1.6,m.y*4.2,m.z*1.6)+uSem*0.6;o=velo?6:0;}
-    else if(k==11){p=mp*3.2+uSem*1.5;o=polvo?7:0;}
-    else{p=mp*11.0+uSem;o=polvo?4:0;}
-    F[k]=o>0?fbm(p,o):0.0;
+  vec4 Z[14];
+  for(int k=uCero;k<14;k++){
+    vec3 x=m*uNub.y+uSem*0.7;int o=4;
+    RUIDO(1,mm*uNub.y*2.3+uSem.zyx,3)
+    RUIDO(2,mm*uNub.y*4.6+uSem.yzx,6)
+    RUIDO(3,mm*uNub.y*13.0+uSem.zxy,4)
+    RUIDO(4,n*90.0+uSem,1)
+    RUIDO(5,n*190.0+uSem,1)
+    RUIDO(6,n*9.0,celdas?TRES:0)
+    RUIDO(7,n*1.9+uSem*1.1,celdas?1:0)
+    RUIDO(8,vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1,cirros?6:0)
+    RUIDO(9,vec3(n.x*13.0,n.y*46.0,n.z*13.0)+uSem,cirros?1:0)
+    RUIDO(10,n*1.4+uSem*1.6,cirros?1:0)
+    RUIDO(11,vec3(m.x*1.6,m.y*4.2,m.z*1.6)+uSem*0.6,velo?6:0)
+    RUIDO(12,mp*3.2+uSem*1.5,polvo?7:0)
+    RUIDO(13,mp*11.0+uSem,polvo?4:0)
+    Z[k]=vec4(ruido(x,o),0.0);
   }
-  float c=F[0]*0.86+0.20*F[1];
-  float gr=F[2];
+  float c=Z[0].x*0.86+0.20*Z[1].x;
+  float gr=Z[2].x;
   // copos: cúmulos sueltos que muerden los bordes
-  float cop=1.0-abs(F[3])*2.2;
-  float fina=F[4]*0.5+F[5]*0.3;
+  float cop=1.0-abs(Z[3].x)*2.2;
+  float fina=Z[4].x*0.5+Z[5].x*0.3;
   float cov=uNub.x+uNub2.x*(0.17*exp(-pow(n.y*6.5,2.0))-0.22*exp(-pow((la-0.42)*5.5,2.0))+0.16*exp(-pow((la-0.73)*5.0,2.0)));
   float th=0.62-cov*1.05;
   float x=c*0.84+gr*0.40+(cop-0.62)*0.12+fina*0.034;
@@ -198,14 +204,14 @@ void main(){
   // células convectivas (mar de nubes agrietado)
   if(celdas){
     vec3 c1,c2,h1,h2;float d1,d2;
-    semillas(normalize(m+sn3(n*9.0)*0.008),34.0,uSem*0.8,c1,c2,h1,h2,d1,d2);
+    semillas(normalize(m+Z[6].xyz*0.008),34.0,uSem*0.8,c1,c2,h1,h2,d1,d2);
     float ce=smoothstep(0.02,0.24,bordeCelda(m,c1,c2)*34.0+gr*0.12);
-    float zo=smoothstep(0.02,0.25,F[6]*0.5+0.25*c)*uNub2.y;
+    float zo=smoothstep(0.02,0.25,Z[7].x*0.5+0.25*c)*uNub2.y;
     de=mix(de,max(de*(0.35+0.65*ce),ce*0.62*smoothstep(th-0.42,th-0.05,x)),zo);
   }
   // cirros: velos finos estirados por el viento
   float ci=0.0;
-  if(cirros)ci=smoothstep(0.06,0.55,F[7]+0.16*F[8])*smoothstep(-0.2,0.35,F[9])*uNub2.z;
+  if(cirros)ci=smoothstep(0.06,0.55,Z[8].x+0.16*Z[9].x)*smoothstep(-0.2,0.35,Z[10].x)*uNub2.z;
   float tor=smoothstep(0.05,0.45,c+gr*0.5)*de;
 #ifdef I_CIC
   for(int i=0;i<I_CIC;i++){
@@ -228,16 +234,16 @@ void main(){
 #endif
   if(velo){
     // velo continuo: capa de nubes que cubre el planeta, con vetas y bandas
-    float ve=0.55+0.45*F[10]+gr*0.12;
+    float ve=0.55+0.45*Z[11].x+gr*0.12;
     de=mix(de,sat(ve),uNub2.w);tor=mix(tor,smoothstep(0.55,0.9,ve),uNub2.w);
   }
   float po=0.0;
   if(polvo){
-    float f=F[11]*0.5+0.5;
+    float f=Z[12].x*0.5+0.5;
     float d=length(n-uPol2.xyz)/uPol2.w+(f-0.5)*0.9;
     float zo=max(smoothstep(1.05,0.45,d),uPolI.y*smoothstep(0.35,0.75,f));
     po=zo*(0.55+0.6*f)*uPolI.x;
-    po*=0.82+0.36*smoothstep(0.35,0.7,F[12]*0.5+0.5);
+    po*=0.82+0.36*smoothstep(0.35,0.7,Z[13].x*0.5+0.5);
   }
   gl_FragColor=vec4(sat(de),sat(ci),sat(tor),sat(po));
 }`;

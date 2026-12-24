@@ -127,6 +127,19 @@ vec3 sn3(vec3 p){
   for(int k=uCero;k<3;k++){r=vec3(r.yz,sn(p+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1))));p=p.yzx;}
   return r;
 }
+// Los ruidos sueltos de un sombreador se piden en un solo bucle que empieza en uCero, uno por vuelta: en Windows cada fbm()
+// escrito aparte es otra copia entera del ruido, y compilar veinte copias tarda segundos. RUIDO(vuelta, punto, octavas)
+// rellena x y o; una vuelta puede usar lo que dejaron las anteriores. TRES pide sn3; 0 octavas, nada.
+#define TRES -1
+#define RUIDO(vuelta,punto,octavas) if(k==vuelta){x=punto;o=octavas;}
+vec3 ruido(vec3 x,int o){
+  vec3 r=vec3(0.0);int N=o==TRES?3:o>0?1:0;
+  for(int k=uCero;k<N;k++){
+    float v=fbm(o==TRES?x+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,o==TRES?1:o);
+    r=o==TRES?vec3(r.yz,v):vec3(v);x=x.yzx;
+  }
+  return r;
+}
 vec3 ph_hash33(vec3 p3){
   p3=fract(p3*vec3(0.1031,0.1030,0.0973));
   p3+=dot(p3,p3.yxz+33.33);

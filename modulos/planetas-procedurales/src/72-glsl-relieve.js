@@ -28,9 +28,8 @@ uniform vec4 uJov[6]; // cráteres jóvenes con rayos
 uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
 #define TEXEL (1.6/uTam)  // ancho de un texel, en radianes: nada se dibuja más fino, o saldría a trazos
 #ifdef I_CRAT
-float crateres(vec3 n,float mar){
+float crateres(vec3 nn,float mar){
   float H=0.0,K=uCrat.x,dp=uCrat.y;
-  vec3 nn=normalize(n+sn3(n*9.0+uSem)*0.006+sn3(n*3.1+uSem)*0.012);
   for(int s=0;s<6;s++){
     if(s>=int(uCrat.z))break;
     vec3 off=uSem*0.31+vec3(float(s)*17.3,float(s)*7.1,3.0);
@@ -63,9 +62,70 @@ float crateres(vec3 n,float mar){
 CIUDAD_AQUI
 #endif
 float altura(vec3 n){
-  vec3 p=n*uBase.x+uSem;
-  vec3 w=sn3(p*0.8+vec3(4.2,1.3,7.7));
-  vec3 q=p+w*uBase.y;
+  vec3 p=n*uBase.x+uSem,w=vec3(0.0),q=p,mi=n;
+  vec4 R[N_RUIDOS];
+  for(int k=uCero;k<N_RUIDOS;k++){
+    vec3 x=p*0.8+vec3(4.2,1.3,7.7);int o=TRES; // la primera vuelta es la deformación que comparten todos
+#ifdef I_CONT
+    RUIDO(R_CONT,q*uCont.y+vec3(13.0,5.0,2.0),6)
+#endif
+#ifdef I_PLAC
+    RUIDO(R_PLAC1,p*2.6,TRES)
+    RUIDO(R_PLAC2,p*7.0,TRES)
+#endif
+#ifdef I_MONT
+    RUIDO(R_MONT,p*0.6+vec3(9.0,2.0,4.0),1)
+#endif
+#ifdef I_VOL
+    RUIDO(R_VOL,n*24.0+uSem,1)
+#endif
+#ifdef I_CAN
+    RUIDO(R_CAN1,q*uCan.y*2.7,TRES)
+    RUIDO(R_CAN2,q*uCan.y*8.0,TRES)
+    RUIDO(R_CAN3,p*0.75+vec3(3.0,6.0,1.0),1)
+    RUIDO(R_CAN4,p*2.9+vec3(1.0,4.0,9.0),1)
+    RUIDO(R_CAN5,n*3.0+uSem,uCanG.w>0.0?1:0)
+    RUIDO(R_CAN6,n*11.0+uSem,uCanG.w>0.0?4:0)
+#endif
+#ifdef I_TERR
+    RUIDO(R_TERR1,p*1.9,1)
+    RUIDO(R_TERR2,p*6.0,3)
+#endif
+#ifdef I_DUN
+    RUIDO(R_DUN1,n*2.1+uSem,TRES)
+    RUIDO(R_DUN2,p*0.8+vec3(2.0,8.0,1.0),1)
+#endif
+#ifdef I_POL
+    RUIDO(R_POL1,n*uPol.x*0.9+uSem,TRES)
+    RUIDO(R_POL2,p*0.7+vec3(3.0,1.0,6.0),1)
+#endif
+#ifdef I_CRAT
+    RUIDO(R_CRAT1,n*9.0+uSem,TRES)
+    RUIDO(R_CRAT2,n*3.1+uSem,TRES)
+#endif
+#ifdef I_MARES
+    RUIDO(R_MARES,n*uMares.y+uSem*0.7,5)
+#endif
+#ifdef I_JOV
+    RUIDO(R_JOV,n*30.0+uSem,TRES)
+#endif
+#ifdef I_CUENCA
+    RUIDO(R_CUENCA,n*5.0+uSem,TRES)
+#endif
+#ifdef I_FAC
+    RUIDO(R_FAC,p*3.0,uFac.w>1.5?TRES:0)
+#endif
+#ifdef I_IRREG
+    RUIDO(R_IRREG1,n*1.1+uSem*0.7,TRES)
+    RUIDO(R_IRREG2,mi*uIrreg.y+uSem*1.7,3)
+#endif
+    vec3 r=ruido(x,o);
+    R[k]=vec4(r,0.0);
+    if(k==0){w=r;q=p+w*uBase.y;}
+#ifdef I_IRREG
+    if(k==R_IRREG1)mi=normalize(n+r*0.10);
+#endif
+  }
   vec3 gd,G=vec3(0.0),Gt=vec3(0.0),x=q;mat3 M=mat3(1.0);
   float s=0.0,a=0.5,nr=0.0,f=1.0;
   for(int i=0;i<10;i++){
@@ -81,14 +141,14 @@ float altura(vec3 n){
   float tierra=1.0,cord=0.0;
 #ifdef I_CONT
   {
-    float c=fbm(q*uCont.y+vec3(13.0,5.0,2.0),6)*1.25+h*0.25-uCont.z;
+    float c=R[R_CONT].x*1.25+h*0.25-uCont.z;
     tierra=smoothstep(-0.06,0.08,c);
     h=mix(c*0.7-0.07,0.03+0.15*sat(c*1.5)+h*uCont.w,tierra);
   }
 #endif
 #ifdef I_PLAC
   {
-    vec3 nw=normalize(n+w*0.10+sn3(p*2.6)*0.035+sn3(p*7.0)*0.01);
+    vec3 nw=normalize(n+w*0.10+R[R_PLAC1].xyz*0.035+R[R_PLAC2].xyz*0.01);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPlac.x,uSem*0.37,c1,c2,h1,h2,d1,d2);
     float bd=bordeCelda(nw,c1,c2)*uPlac.x;
@@ -101,7 +161,7 @@ float altura(vec3 n){
 #ifdef I_MONT
   {
     vec3 gm;
-    float mk=smoothstep(1.0-uMont.w,1.3-uMont.w,sn(p*0.6+vec3(9.0,2.0,4.0))*0.5+0.5);
+    float mk=smoothstep(1.0-uMont.w,1.3-uMont.w,R[R_MONT].x*0.5+0.5);
     mk=max(mk,cord);
     float r=ridged(q*uMont.y+vec3(5.0),int(uBase.z),uMont.z,gm);
     h+=uMont.x*mk*(r-0.12)*(0.25+0.75*tierra);
@@ -128,10 +188,10 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_VOL
-  for(int i=0;i<I_VOL;i++){
+  for(int i=uCero;i<I_VOL;i++){
     vec4 v=uVol[i];vec3 dv=n-v.xyz;float d=length(dv)/v.w;
     if(d<1.35){
-      float rg=sn(normalize(dv+1e-5)*5.0+v.xyz*9.0)*0.5+sn(n*24.0+uSem)*0.25;
+      float rg=sn(normalize(dv+1e-5)*5.0+v.xyz*9.0)*0.5+R[R_VOL].x*0.25;
       float dd=d*(1.0+0.09*rg);
       float cono=pow(sat(1.0-dd*0.8),2.2)+0.12*sat(1.0-dd);
       float cal=smoothstep(0.17,0.125,dd);
@@ -142,12 +202,15 @@ float altura(vec3 n){
 #ifdef I_CAN
   {
     // Cauces secos: anchura y hondura cambian a lo largo, y se pierden en vez de cerrar el círculo
-    vec3 gv,xc=q+sn3(q*uCan.y*2.7)*0.10/uCan.y+sn3(q*uCan.y*8.0)*0.028/uCan.y;
-    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,sn(p*0.75+vec3(3.0,6.0,1.0))+0.42*sn(p*2.9+vec3(1.0,4.0,9.0)));
-    float v1=snG(xc*uCan.y+w*0.6,gv);float d1=abs(v1)/max(length(gv)*F,0.4*F);
+    vec3 gv,xc=q+R[R_CAN1].xyz*0.10/uCan.y+R[R_CAN2].xyz*0.028/uCan.y;
+    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,R[R_CAN3].x+0.42*R[R_CAN4].x),d1=0.0,d2=0.0;
+    // distancia al cauce principal y a los afluentes
+    for(int j=uCero;j<2;j++){
+      float v=snG(j==0?xc*uCan.y+w*0.6:xc*uCan.y*2.3+vec3(7.0),gv),l=length(gv)*F;
+      d1=d2;d2=abs(v)/max(j==0?l:l*2.3,j==0?0.4*F:0.9*F);
+    }
     float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
     float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
-    float v2=snG(xc*uCan.y*2.3+vec3(7.0),gv);float d2=abs(v2)/max(length(gv)*F*2.3,0.9*F);
     float ce=exp(-pow(d1*F/(uCan.z*3.2),2.0));
     float a2=a1*0.55*(0.3+0.7*ce);
     float c2=smoothstep(1.0,0.3,d2/max(a2,TEXEL*2.0))*smoothstep(0.3,2.0,a2/TEXEL)*ce*mk;
@@ -155,7 +218,7 @@ float altura(vec3 n){
     if(uCanG.w>0.0){
       vec3 e=uCanE.xyz,c=uCanG.xyz;
       float an=atan(dot(n,cross(e,c)),dot(n,c));
-      float lt=dot(n,e)+sn(n*3.0+uSem)*0.05+fbm(n*11.0+uSem,4)*0.035;
+      float lt=dot(n,e)+R[R_CAN5].x*0.05+R[R_CAN6].x*0.035;
       float an2=uCanE.w*sqrt(sat(1.0-pow(an/uCanG.w,2.0)));
       float u=abs(lt)/max(an2,1e-4);
       h-=uCan.x*1.6*smoothstep(1.0,0.72,u)*step(0.0001,an2)*(1.0-0.35*smoothstep(0.25,0.05,u));
@@ -164,7 +227,7 @@ float altura(vec3 n){
 #endif
 #ifdef I_TERR
   {
-    float ru=sn(p*1.9)*uTerr.w+fbm(p*6.0,3)*uTerr.w*0.6;
+    float ru=R[R_TERR1].x*uTerr.w+R[R_TERR2].x*uTerr.w*0.6;
     float ht=(h+1.0)*uTerr.x+ru;float fl=floor(ht);
     h=mix(h,(fl+smoothstep(0.5-uTerr.y,0.5+uTerr.y,ht-fl)-ru*0.85)/uTerr.x-1.0,uTerr.z);
   }
@@ -172,9 +235,9 @@ float altura(vec3 n){
 #ifdef I_DUN
   {
     vec3 vt=uViento-n*dot(uViento,n);
-    vt=normalize(vt+(sn3(n*2.1+uSem)*0.45));
+    vt=normalize(vt+(R[R_DUN1].xyz*0.45));
     vt=vt-n*dot(vt,n);
-    float mk=smoothstep(1.0-uDun.z,1.25-uDun.z,sn(p*0.8+vec3(2.0,8.0,1.0))*0.5+0.5)*smoothstep(0.55,-0.05,h);
+    float mk=smoothstep(1.0-uDun.z,1.25-uDun.z,R[R_DUN2].x*0.5+0.5)*smoothstep(0.55,-0.05,h);
     vec4 d=franjas(n*uDun.y+uSem,vt);
     float cre=d.x*0.5+0.5;
     h+=uDun.x*mk*(pow(cre,1.5)*1.3-0.4);
@@ -182,11 +245,11 @@ float altura(vec3 n){
 #endif
 #ifdef I_POL
   {
-    vec3 nw=normalize(n+sn3(n*uPol.x*0.9+uSem)*0.10/uPol.x);
+    vec3 nw=normalize(n+R[R_POL1].xyz*0.10/uPol.x);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
     float bd=bordeCelda(nw,c1,c2)*uPol.x;float ag=max(0.0488,TEXEL*1.5*uPol.x);
-    float mk=smoothstep(1.0-uPol.w,1.12-uPol.w,sn(p*0.7+vec3(3.0,1.0,6.0))*0.5+0.5);
+    float mk=smoothstep(1.0-uPol.w,1.12-uPol.w,R[R_POL2].x*0.5+0.5);
     h+=mk*(uPol.z*(smoothstep(0.0,0.45,bd)-0.5)-uPol.y*exp(-bd*bd/(ag*ag))*min(1.0,0.0488/ag)+(h1.z-0.5)*uPol.z*0.6);
   }
 #endif
@@ -198,9 +261,11 @@ float altura(vec3 n){
       float fi=float(i);
       vec3 e=normalize(ph_hash33(vec3(fi*3.7+0.5,uSem.x,uSem.y))-0.5);
       vec3 r=ph_hash33(vec3(fi*5.1+1.0,uSem.y,uSem.z));
-      float L=dot(n,e)-(r.x-0.5)*1.3+sn(n*1.7+vec3(fi*5.0,0.0,uSem.x))*uLin.w+sn(n*6.0+vec3(fi*3.0))*uLin.w*0.12;
+      vec3 z=vec3(0.0);
+      for(int j=uCero;j<3;j++)z=vec3(z.yz,sn(j==0?n*1.7+vec3(fi*5.0,0.0,uSem.x):j==1?n*6.0+vec3(fi*3.0):n*1.2+vec3(fi*9.1,uSem.z,0.0)));
+      float L=dot(n,e)-(r.x-0.5)*1.3+z.x*uLin.w+z.y*uLin.w*0.12;
       float an=uLin.y*(0.35+1.3*r.y*r.y);
-      float tr=smoothstep(0.38,0.55,sn(n*1.2+vec3(fi*9.1,uSem.z,0.0))*0.5+0.5+r.z*0.25);
+      float tr=smoothstep(0.38,0.55,z.z*0.5+0.5+r.z*0.25);
       float am=max(an,TEXEL*2.7);tr*=an/am;
       float u=abs(L)/am;
       if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*r.z);
@@ -212,15 +277,15 @@ float altura(vec3 n){
   {
     float mar=0.0;
 #ifdef I_MARES
-    mar=smoothstep(0.0,0.16,fbm(n*uMares.y+uSem*0.7,5)+uMares.x-0.5);
+    mar=smoothstep(0.0,0.16,R[R_MARES].x+uMares.x-0.5);
     h=mix(h,uMares.z+h*0.12,mar);
 #endif
-    h+=crateres(n,mar);
+    h+=crateres(normalize(n+R[R_CRAT1].xyz*0.006+R[R_CRAT2].xyz*0.012),mar);
   }
 #endif
 #ifdef I_JOV
-  for(int i=0;i<I_JOV;i++){
-    vec4 c=uJov[i];float u=length(n+sn3(n*30.0+uSem)*0.05*c.w-c.xyz)/c.w;
+  for(int i=uCero;i<I_JOV;i++){
+    vec4 c=uJov[i];float u=length(n+R[R_JOV].xyz*0.05*c.w-c.xyz)/c.w;
     if(u<2.4){
       float pi=u<1.0?max(u*u-1.0,-0.62)+0.16*exp(-u*u*26.0):0.0;
       h=mix(h,h*0.6,smoothstep(1.2,0.6,u));
@@ -230,7 +295,7 @@ float altura(vec3 n){
 #endif
 #ifdef I_CUENCA
   {
-    vec3 nn=normalize(n+sn3(n*5.0+uSem)*0.02);
+    vec3 nn=normalize(n+R[R_CUENCA].xyz*0.02);
     float d=length(nn-uCuenca.xyz)/uCuenca.w;
     float pi=d<1.0?max(d*d-1.0,-0.72):0.0;
     h=mix(h,h*0.35,smoothstep(1.05,0.75,d));
@@ -241,7 +306,7 @@ float altura(vec3 n){
   {
     vec3 c1,c2,h1,h2;float d1,d2;
     vec3 nw=n;
-    if(uFac.w>1.5)nw=normalize(n+w*0.05+sn3(p*3.0)*0.012);
+    if(uFac.w>1.5)nw=normalize(n+w*0.05+R[R_FAC].xyz*0.012);
     semillas(nw,uFac.x,uSem*0.77,c1,c2,h1,h2,d1,d2);
     if(uFac.w<0.5){
       // Gema tallada: cada celda es un plano tangente
@@ -273,12 +338,11 @@ float altura(vec3 n){
   {
     // Mundos enanos sin redondear: la forma manda y el relieve queda como detalle
     vec3 e=normalize(ph_hash33(vec3(uSem.x,uSem.y,uIrreg.w*91.0))-0.5);
-    vec3 m=normalize(n+sn3(n*1.1+uSem*0.7)*0.10);
-    float el=dot(m,e);
-    float fo=uIrreg.x*(el*el-0.33)*1.25+0.55*fbm(m*uIrreg.y+uSem*1.7,3);
-    for(int i=0;i<4;i++){
+    float el=dot(mi,e);
+    float fo=uIrreg.x*(el*el-0.33)*1.25+0.55*R[R_IRREG2].x;
+    for(int i=uCero;i<4;i++){
       vec3 c=normalize(ph_hash33(vec3(float(i)*7.3+1.0,uSem.z,uSem.x))-0.5);
-      float R=mix(0.28,0.62,ph_hash11(float(i)*3.7+uSem.y));float d=length(m-c)/R;
+      float A=mix(0.28,0.62,ph_hash11(float(i)*3.7+uSem.y));float d=length(mi-c)/A;
       fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-pow((d-1.0)*4.0,2.0));
     }
     h=fo+h*uIrreg.z;

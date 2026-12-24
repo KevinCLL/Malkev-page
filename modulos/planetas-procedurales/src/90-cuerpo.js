@@ -14,6 +14,15 @@ const V4 = (a) => new THREE.Vector4(a?.[0] ?? 0, a?.[1] ?? 0, a?.[2] ?? 0, a?.[3
 const lista4 = (arr, n) => Array.from({ length: n }, (_, i) => V4(arr?.[i] ?? [0, 1, 0, 0]));
 const listaC = (arr, n) => Array.from({ length: n }, (_, i) => C3(arr?.[i] ?? arr?.[arr.length - 1] ?? 0x888888));
 
+// Ruidos sueltos que pide cada ingrediente en su sombreador (los RUIDO(R_…) de 72-glsl-relieve.js y 73-glsl-color.js).
+// Se numeran seguidos solo los que usa el planeta, a partir de `n`, que son los que ya tiene fijos el sombreador.
+const RUIDOS_RELIEVE = { CONT: 1, PLAC: 2, MONT: 1, VOL: 1, CAN: 6, TERR: 2, DUN: 2, POL: 2, CRAT: 2, MARES: 1, JOV: 1, CUENCA: 1, FAC: 1, IRREG: 2 };
+const RUIDOS_ROCA = { TERR: 1, MARES: 1, RAYOS: 1, LAVA: 6 };
+function numera(D, tabla, n, usa) {
+  for (const k in tabla) if (usa(k)) for (let i = 1; i <= tabla[k]; i++) D['R_' + k + (tabla[k] > 1 ? i : '')] = n++;
+  D.N_RUIDOS = n;
+}
+
 /** Traduce el aspecto de un planeta a los pases del horno. */
 function recetaDe(v) {
   const uSem = V3(v.seedOffset);
@@ -45,6 +54,8 @@ function recetaDe(v) {
     if (v.oceano > 0) DC.HAY_MAR = 1;
     if (s.lava) DC.ALFA_LAVA = 1;
     if (s.cuerpo === 'mineral') DC.PATRON = s.patron;
+    numera(D, RUIDOS_RELIEVE, 1, (k) => D['I_' + k]);
+    if (s.cuerpo === 'roca') numera(DC, RUIDOS_ROCA, 7, (k) => (k === 'LAVA' ? DC.ALFA_LAVA : k === 'RAYOS' ? DC.I_CUENCA || DC.I_JOV : DC['I_' + k]));
     const comunes = {
       uSem, uBase: V4(r.base), uPlac: V4(r.plac), uCuenca: V4(r.cuenca), uMares: V4(r.mares), uFac: V4(r.fac), uPol: V4(r.pol), uUrb: V4(s.urb),
       uVol: lista4(r.vol?.v, 8), uJov: lista4(r.jov, 6),

@@ -83,14 +83,16 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col=mix(col,uMatA*vec3(0.75,0.85,0.35),smoothstep(0.16,0.4,-a+b*0.3)*0.7);
   col*=1.0+gr*0.18+cav*0.8;m=0.0;
 #ifdef I_VOL
-  for(int i=0;i<I_VOL;i++){
-    vec4 v=uVol[i];vec3 dv=n+sn3(n*16.0+uSem)*0.012-v.xyz;float d=length(dv)/v.w;float hs=ph_hash13(v.xyz*50.0);
+  vec3 nd=n+sn3(n*16.0+uSem)*0.012;float bn=0.0,bm=0.0;
+  for(int j=uCero;j<2;j++){bn=bm;bm=sn(j==0?n*40.0:n*30.0+uSem);}
+  for(int i=uCero;i<I_VOL;i++){
+    vec4 v=uVol[i];vec3 dv=nd-v.xyz;float d=length(dv)/v.w;float hs=ph_hash13(v.xyz*50.0);
     if(d<5.0){
       col=mix(col,uPal[4],exp(-(d-1.9)*(d-1.9)*3.4)*step(0.35,hs)*0.85);
       col=mix(col,uHieloCol,exp(-(d-3.1)*(d-3.1)*2.2)*step(hs,0.5)*0.55);
       float cn=smoothstep(0.62,0.4,d+b*0.25);
       col=mix(col,vec3(0.03,0.02,0.018),cn*0.93);
-      float br=smoothstep(0.2,0.08,d+0.05*sn(n*40.0));m=max(m,max(br,cn*smoothstep(0.75,0.95,1.0-abs(sn(n*30.0+uSem)))*0.55)*step(0.25,hs));
+      float br=smoothstep(0.2,0.08,d+0.05*bn);m=max(m,max(br,cn*smoothstep(0.75,0.95,1.0-abs(bm))*0.55)*step(0.25,hs));
     }
   }
 #endif
