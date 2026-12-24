@@ -41,7 +41,7 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/ordenador` | Ordenador de a bordo | nave `#sala=ordenador` (sin nave, una terminal Vue mínima) |
 | `/camarote` | Camarote del capitán | nave `#sala=camarote` |
 | `/plano` | Plano de la nave | nave `#plano` |
-| `/rumbo` | El universo de La Malkevnia | nave `#modo=universo` |
+| `/rumbo` | El universo de Malkevnia | nave `#modo=universo` |
 | `/vuelo-libre` | Pilotar la nave | nave `#modo=vuelo` |
 | `/cartografia` | Otros sistemas estelares | nave `#modo=sistema` |
 | `/planetario` | El sistema de la nave, en órbita | nave `#modo=orbitas` |
@@ -49,7 +49,7 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/superficies` | Otros mundos, a pie | nave `#modo=superficie` |
 | `/paseo-espacial` | Fuera de la nave, con el traje | nave `#modo=paseo` |
 | `/planetas` | Planetas procedurales | módulo `planetas-procedurales` · `demo.html` |
-| `/museos` | Museos de los hobbies | módulo `planetas-hobby` · `index.html` |
+| `/museos` | Museos de las aficiones | módulo `planetas-hobby` · `index.html` |
 | `/sala-de-maquinas` | Reactor y soporte vital | nave `#sala=maquinas` |
 | `/esclusa` | Compuerta al exterior | nave `#sala=esclusa` |
 | `/consola` | Panel de administración (`/admin` del catálogo) | — |

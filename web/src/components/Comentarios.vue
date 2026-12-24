@@ -98,7 +98,7 @@ onMounted(cargar);
 
 <template>
   <section class="comentarios" aria-labelledby="t-comentarios">
-    <h2 id="t-comentarios" class="etiqueta">Transmisiones de la tripulación</h2>
+    <h2 id="t-comentarios" class="etiqueta">Transmisiones recibidas</h2>
     <p v-if="estado === 'cargando'" class="tenue">Sintonizando…</p>
     <p v-else-if="estado === 'error'" class="tenue">Los comentarios no están disponibles ahora mismo.</p>
     <template v-else>

@@ -20,7 +20,7 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
 <Nave titulo="La Malkevnia" sala="puente">
   <section class="puente">
     <p class="etiqueta">Cubierta principal · puente de mando</p>
-    <h1>Bienvenido a bordo</h1>
+    <h1>Te damos la bienvenida a bordo</h1>
     <p class="intro">
       La Malkevnia surca el espacio sin prisa. Aquí dentro están la bitácora del capitán,
       las Kallax llenas de juegos, la filmoteca y la biblioteca. Elige una sala.
@@ -50,7 +50,7 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
 
   {ultimas.length > 0 && (
     <section aria-labelledby="t-ultimas" class="ultimas">
-      <h2 id="t-ultimas" class="etiqueta">Últimas entradas de la bitácora</h2>
+      <h2 id="t-ultimas" class="etiqueta">Últimas anotaciones</h2>
       <ul>
         {ultimas.map((e) => (
           <li>
