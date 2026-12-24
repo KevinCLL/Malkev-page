@@ -119,7 +119,7 @@ function pintarRuta(c) {
     g.strokeStyle = 'rgba(14,11,40,.92)'; g.lineWidth = 9; g.strokeText(nombre, tx, ty); g.fillStyle = '#f3ecff'; g.fillText(nombre, tx, ty);
   });
   g.textAlign = 'left'; g.fillStyle = '#e0a8ff'; g.font = `700 ${Math.round(h * 0.05)}px ${FONT_D}`; g.fillText('CARTA DE NAVEGACIÓN', w * 0.05, h * 0.12);
-  g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('Ruta de La Malkevnia · 7 destinos', w * 0.05, h * 0.18);
+  g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('La Hoja Conocida · 7 destinos', w * 0.05, h * 0.18);
   // rosa de los vientos
   g.save(); g.translate(w * 0.9, h * 0.15); g.strokeStyle = 'rgba(224,168,255,.7)'; g.lineWidth = 1.5;
   g.beginPath(); g.arc(0, 0, h * 0.07, 0, TAU); g.stroke();

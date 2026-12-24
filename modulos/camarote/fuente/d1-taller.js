@@ -6,13 +6,16 @@
      aLuz  = irradiancia de cada grupo (x tiras, y luz cálida, z flexo del escritorio, w ojo de buey)
      aSomb = (oclusión ambiental, visibilidad de la luz de techo)
    Cada grupo tiene su color en un uniform, así que se encienden, se apagan y se atenúan sin recalcular nada.
-   El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote.
+   El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote, y pinta los reflejos:
+   tiras, panel del techo y ojo de buey se buscan en el propio sombreador (cmrReflejo). No hay mapa de entorno que
+   preparar: hacerlo durante la carga obligaba a esperar a que la tarjeta gráfica compilase toda la nave.
    ------------------------------------------------------------------------------------------------ */
+const N_REFLEJOS = 10;
 const G_TIRAS = 0, G_CALIDA = 1, G_FLEXO = 2, G_OJO = 3;
 const codo = (v) => (v <= 0.9 ? v : 0.9 + 1.1 * (1 - Math.exp(-(v - 0.9) / 1.1)));      // junto a una lámpara la luz no pasa de 2: si no, se quema
 
 function crearUniformes() {
-  const v = (n) => Array.from({ length: n }, () => new THREE.Vector3());
+  const v = (n) => Array.from({ length: n }, () => new THREE.Vector3()), v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4());
   return {
     uLuzCol: { value: v(4) },                 // color × intensidad de cada grupo
     uEspPos: { value: v(4) },                 // focos para los brillos (espacio de vista)
@@ -20,20 +23,40 @@ function crearUniformes() {
     uVistaSala: { value: new THREE.Matrix4() },
     uSalaC: { value: new THREE.Vector3() }, uSalaH: { value: new THREE.Vector3() },
     uAmb: { value: 1 }, uTiempo: { value: 0 }, uAire: { value: 1 },
+    uRefA: { value: v4(N_REFLEJOS) }, uRefB: { value: v4(N_REFLEJOS) }, uRefCol: { value: v(N_REFLEJOS) }, uRefAmb: { value: new THREE.Vector3() },   // A = extremo + radio, B = vector hasta el otro extremo + su largo al cuadrado
   };
 }
+// Dos defensas contra los píxeles rotos (en la nave, un solo NaN o negativo llega al resplandor y se ve como un cuadrado negro):
+//  - con multimuestreo, un `varying` se calcula también fuera del triángulo y una luz de 0 a 2 sale negativa en el canto: `centroid` y tope
+//  - cmrLimpio deja en negro lo que no sea un número. La comparación va así a propósito: con NaN es falsa en todas las tarjetas
 const FRAG_CABECERA = /* glsl */`
-varying vec4 vLuz; varying vec2 vSomb;
+centroid varying vec4 vLuz; centroid varying vec2 vSomb;
 uniform vec3 uLuzCol[4]; uniform vec3 uEspPos[4]; uniform vec3 uEspCol[4];
 uniform mat4 uVistaSala; uniform vec3 uSalaC; uniform vec3 uSalaH; uniform float uAmb;
 bool cmrDentro(vec3 pv) { vec3 d = abs((uVistaSala * vec4(pv, 1.0)).xyz - uSalaC) - uSalaH; return max(d.x, max(d.y, d.z)) <= 0.0; }
+vec3 cmrLimpio(vec3 c) { return mix(vec3(0.0), min(c, vec3(24.0)), greaterThan(c, vec3(0.0))); }
+vec3 cmrNormal(vec3 n) { float l = dot(n, n); return l > 1e-12 ? n * inversesqrt(l) : vec3(0.0, 0.0, 1.0); }
+#ifdef REFLEJOS
+uniform float uRefl; uniform vec4 uRefA[${N_REFLEJOS}]; uniform vec4 uRefB[${N_REFLEJOS}]; uniform vec3 uRefCol[${N_REFLEJOS}]; uniform vec3 uRefAmb;
+// Luz de la sala vista por reflejo desde p hacia r: cada tira es un segmento grueso, más borroso cuanto más áspera es la superficie
+vec3 cmrReflejo(vec3 p, vec3 r, float rug) {
+  float s = min(1.2 * rug * rug, 0.55) + 0.012, s2 = s * s; vec3 c = vec3(0.0);
+  for (int i = 0; i < REFLEJOS; i++) {
+    vec3 a = uRefA[i].xyz - p, l = uRefB[i].xyz; float rl = dot(r, l);
+    a += l * clamp((dot(a, r) * rl - dot(a, l)) / max(uRefB[i].w - rl * rl, 1e-3), 0.0, 1.0);
+    float id = inversesqrt(max(dot(a, a), 1e-3)), ra = uRefA[i].w * id, w = s2 + ra * ra, m = w / (w + max(1.0 - dot(a, r) * id, 0.0)), f = ra * inversesqrt(w);
+    c += uRefCol[i] * (m * m * f * (uRefB[i].w > 0.0 ? 1.0 : f));
+  }
+  return c;
+}
+#endif
 `;
-function parchear(U, brillos) {
-  return function (shader) {
-    Object.assign(shader.uniforms, U);
+function parchear(U) {
+  return function (shader, refl = 0) {
+    Object.assign(shader.uniforms, U); shader.uniforms.uRefl = { value: refl };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec4 aLuz; attribute vec2 aSomb; varying vec4 vLuz; varying vec2 vSomb;
+attribute vec4 aLuz; attribute vec2 aSomb; centroid varying vec4 vLuz; centroid varying vec2 vSomb;
 #ifdef VAIVEN
 attribute vec2 aVaiven; uniform float uTiempo; uniform float uAire;
 #endif`)
@@ -49,25 +72,35 @@ vLuz = aLuz; vSomb = aSomb;
       if (!luces.includes(info)) continue;
       const i0 = luces.indexOf(info), llamada = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', i1 = luces.indexOf(llamada, i0);
       if (i1 < 0) continue;
-      luces = luces.slice(0, i0) + `if ( cmrDentro( ${tipo}Light.position ) ) {\n` + luces.slice(i0, i1) + 'directLight.color *= vSomb.y;\n' + llamada + '\n}' + luces.slice(i1 + llamada.length);
+      luces = luces.slice(0, i0) + `if ( cmrDentro( ${tipo}Light.position ) ) {\n` + luces.slice(i0, i1) + 'directLight.color *= sombH.y;\n' + llamada + '\n}' + luces.slice(i1 + llamada.length);
     }
     luces += /* glsl */`
-irradiance *= vSomb.x * uAmb;
-irradiance += vLuz.x * uLuzCol[0] + vLuz.y * uLuzCol[1] + vLuz.z * uLuzCol[2] + vLuz.w * uLuzCol[3];
+irradiance *= sombH.x * uAmb;
+irradiance += luzH.x * uLuzCol[0] + luzH.y * uLuzCol[1] + luzH.z * uLuzCol[2] + luzH.w * uLuzCol[3];
 #ifdef BRILLOS
 {
-  vec4 vis = smoothstep(vec4(0.0), vec4(0.25, 0.25, 0.12, 0.12), vec4(vLuz.y, vLuz.y, vLuz.z, vLuz.w));
+  vec4 vis = smoothstep(vec4(0.0), vec4(0.25, 0.25, 0.12, 0.12), luzH.yyzw);
   for (int i = 0; i < 4; i++) {
-    vec3 cl = uEspPos[i] + vViewPosition; float d2 = dot(cl, cl); cl *= inversesqrt(d2);
+    vec3 cl = uEspPos[i] + vViewPosition; float d2 = max(dot(cl, cl), 1e-5); cl *= inversesqrt(d2);
     float nl = saturate(dot(normal, cl)), v = i == 0 ? vis.x : i == 1 ? vis.y : i == 2 ? vis.z : vis.w;
     if (nl * v > 0.0) reflectedLight.directSpecular += (nl * v / (d2 + 0.03)) * uEspCol[i] * BRDF_GGX(cl, geometryViewDir, normal, material);
   }
 }
 #endif`;
+    const C = THREE.ShaderChunk;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_CABECERA)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = max(vec3(0.0), diffuseColor.rgb); vec4 luzH = clamp(vLuz, 0.0, 6.0); vec2 sombH = clamp(vSomb, 0.0, 1.0);')
+      .replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace('normalize( vNormal )', 'cmrNormal( vNormal )'))
+      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replace('normalize( tbn * mapN )', 'cmrNormal( tbn * mapN )'))
       .replace('#include <lights_fragment_begin>', luces)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= vSomb.x; radiance *= mix(0.25, 1.0, vSomb.x);');
+      .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
+#ifdef REFLEJOS
+{ mat3 g = mat3(uVistaSala); vec3 n = g * normal, r = reflect(-geometryViewDir, normal); r = g * normalize(mix(r, normal, material.roughness * material.roughness)); float a = n.y * 0.5 + 0.5;
+  radiance += uRefl * cmrReflejo((uVistaSala * vec4(-vViewPosition, 1.0)).xyz, r, material.roughness); iblIrradiance += (uRefl * a * a) * uRefAmb; }
+#endif
+iblIrradiance *= sombH.x; radiance *= mix(0.25, 1.0, sombH.x);`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = cmrLimpio(gl_FragColor.rgb);');
   };
 }
 
@@ -212,7 +245,9 @@ class Taller {
   }
   // Calcula aLuz y aSomb para una geometría en coordenadas de la sala.
   // Es un generador: cada `yield` deja respirar al navegador (la sala se hornea durante la carga).
-  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {
+  // Si la nave trae la luz ya calculada (window.MALKEVNIA_HORNO), se lee y no se calcula nada.
+  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 500 } = {}) {
+    const hecho = globalThis.MALKEVNIA_HORNO?.leer?.('camarote', geo); if (hecho) { geo.setAttribute('aLuz', new THREE.BufferAttribute(hecho.luz, 4)); geo.setAttribute('aSomb', new THREE.BufferAttribute(hecho.somb, 2)); geo.userData.hecha = true; return geo; }
     const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, luz = new Float32Array(n * 4), somb = new Float32Array(n * 2), L = this.limites, AOD = 0.95, cerca = [], cache = new Map();
     for (let i = 0; i < n; i++) {
       if (i % tanda === tanda - 1) yield;
@@ -279,16 +314,17 @@ class Taller {
     return geo;
   }
   // Un rebote: toma muestras de las superficies ya horneadas y las usa como emisores difusos cercanos.
-  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {
+  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2, tanda = 1000 } = {}) {
+    const faltan = geos.filter((g) => !g.userData.hecha); if (!faltan.length) return;
     const E = [];
     let total = 0; for (const g of geos) total += g.attributes.position.count;
     const salto = Math.max(1, Math.floor(total / muestras)); let k = 0;
     for (const g of geos) { const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, c = g.attributes.color; for (let i = 0; i < p.count; i++, k++) { if (k % salto) continue; const s = l.getX(i) + l.getY(i) + l.getZ(i) + l.getW(i); if (s < 0.25) continue; const a = 0.35 + 0.3 * ((c.getX(i) + c.getY(i) + c.getZ(i)) / 3); E.push([p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), Math.min(6, l.getX(i)) * a, Math.min(6, l.getY(i)) * a, Math.min(6, l.getZ(i)) * a, Math.min(6, l.getW(i)) * a]); } }
     const area = fuerza * 0.32;
-    for (const g of geos) {
+    for (const g of faltan) {
       const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, s = g.attributes.aSomb, cache = new Map();
       for (let i = 0; i < p.count; i++) {
-        if (i % 1500 === 1499) yield;
+        if (i % tanda === tanda - 1) yield;
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), ao = s.getX(i);
         const clave = ((x * 60) | 0) + ',' + ((y * 60) | 0) + ',' + ((z * 60) | 0) + ',' + ((nx * 4) | 0) + ',' + ((ny * 4) | 0) + ',' + ((nz * 4) | 0); let r = cache.get(clave);
         if (!r) {

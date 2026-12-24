@@ -10,9 +10,10 @@ class Atlas {
     if (this.y + this.fila > this.h) console.warn('camarote: el atlas se queda corto');
     this.partes.push({ r, pinta }); return r;
   }
-  pintar() {
+  // generador: cede el paso tras cada recorte
+  *pintar() {
     const g = this.c.getContext('2d'), e = this.esc;
-    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); }
+    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
     if (this.t) this.t.needsUpdate = true;
   }
   // [u0, v0, u1, v1] de un recorte (o de una parte de él en fracciones)
@@ -129,9 +130,9 @@ uniform float uTiempo, uFuerza; uniform vec3 uCol; varying vec2 vUv;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  float t = uTiempo, y = vUv.y; vec2 p = vUv; p.x += (n(vec2(y * 2.2 - t * 0.28, 3.0)) - 0.5) * 0.75 * y;
-  float a = 0.0; for (int i = 0; i < 2; i++) { float s = float(i); float cx = 0.5 + (s - 0.5) * 0.22 + (n(vec2(y * 3.1 - t * 0.42 + s * 9.0, s * 5.0)) - 0.5) * 0.34 * (0.25 + y); float w = mix(0.05, 0.2, y); a += exp(-pow((p.x - cx) / w, 2.0)) * (0.45 + 0.75 * n(vec2(p.x * 5.0, y * 3.4 - t * 0.75 + s * 7.0))); }
-  a *= smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+  vec2 uv = clamp(vUv, 0.0, 1.0); float t = uTiempo, y = uv.y; vec2 p = uv; p.x += (n(vec2(y * 2.2 - t * 0.28, 3.0)) - 0.5) * 0.75 * y;
+  float a = 0.0; for (int i = 0; i < 2; i++) { float s = float(i); float cx = 0.5 + (s - 0.5) * 0.22 + (n(vec2(y * 3.1 - t * 0.42 + s * 9.0, s * 5.0)) - 0.5) * 0.34 * (0.25 + y); float q = (p.x - cx) / mix(0.05, 0.2, y); a += exp(-q * q) * (0.45 + 0.75 * n(vec2(p.x * 5.0, y * 3.4 - t * 0.75 + s * 7.0))); }
+  a *= smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.12, uv.x) * (1.0 - smoothstep(0.88, 1.0, uv.x));
   gl_FragColor = vec4(uCol, a * uFuerza);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

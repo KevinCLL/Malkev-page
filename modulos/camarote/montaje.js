@@ -20,9 +20,14 @@ export default async function montar(X) {
   const { THREE, player } = M, soltar = [];
   const oir = (ev, f, op) => { addEventListener(ev, f, op); soltar.push(() => removeEventListener(ev, f, op)); };
 
-  // la terminal del escritorio es el ordenador de a bordo; sin él, la pantalla se queda en reposo
-  const ordenador = await Promise.all([import('../ordenador-abordo/ordenador-abordo.js'), import('../ordenador-abordo/datos-malkevnia.js')])
-    .then(([O, d]) => ({ init: O.init, ROOMS: O.ROOMS, datos: d.default || d })).catch(e => { console.warn('camarote: sin terminal', e); return null; });
+  // A la vez: la terminal del escritorio, que es el ordenador de a bordo (sin él, la pantalla se queda en reposo), y la luz de la sala
+  // ya calculada, si la nave la trae (unificada/horno.js). Sin ella no pasa nada: se calcula aquí, y tarda más.
+  const calidad = M.calidad?.() || (M.TOUCH ? 'media' : 'alta');
+  const [ordenador] = await Promise.all([
+    Promise.all([import('../ordenador-abordo/ordenador-abordo.js'), import('../ordenador-abordo/datos-malkevnia.js')])
+      .then(([O, d]) => ({ init: O.init, ROOMS: O.ROOMS, datos: d.default || d })).catch(e => { console.warn('camarote: sin terminal', e); return null; }),
+    window.MALKEVNIA_HORNO?.traer?.('camarote', calidad),
+  ]);
 
   /* ---------- lámpara de techo de la sala ---------- */
   let puesto = false, techo = 1, restaurar = null;
@@ -49,9 +54,9 @@ export default async function montar(X) {
   let raton = false;
   oir('pointerlockchange', () => { const l = !!document.pointerLockElement; if (raton && !l && sonando) cam?.despertar(); if (l) raton = true; else if (!sonando) raton = false; }, true);
 
-  const raiz = new THREE.Group(); raiz.name = 'camarote:raiz';
+  const raiz = Object.assign(new THREE.Group(), { name: 'camarote:raiz' });
   const cam = init(raiz, { ...sala }, {
-    shell: false, camera: M.camera, renderer: M.renderer, layout: M.layout, tactil: !!M.TOUCH, calidad: M.calidad?.() || (M.TOUCH ? 'media' : 'alta'), ordenador,
+    shell: false, camera: M.camera, renderer: M.renderer, layout: M.layout, tactil: !!M.TOUCH, calidad, ordenador,
     audio: () => {
       const ctx = M.audio?.context?.(); if (ctx) return { context: ctx, destino: M.audio.bus('efectos'), musica: M.audio.bus('musica') };
       const an = window.AudioNave?.getAnalyser?.(); return an?.context ? { context: an.context, destino: an } : null;

@@ -172,6 +172,17 @@ class Manta {
     this.mesh = new THREE.Mesh(geo, o.material); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.dormida = false; this.quieta = 0; this.cuerpo = null; this.reposo = null; this.tras = 0; this.impulsos = [];
   }
+  // Coloca la tela ya caída a partir de la caída guardada (ver POSO). Devuelve false si no es la de esta manta.
+  posar(txt) {
+    if (!txt) return false; const [caja, b64] = txt.split('|'), [n, ...c] = caja.split(',').map(Number); if (n !== this.N) return false;
+    const t = atob(b64); for (let i = 0; i < n * 3; i++) { const k = i % 3; this.p[i] = c[k] + (t.charCodeAt(i * 2) | (t.charCodeAt(i * 2 + 1) << 8)) * c[k + 3]; }
+    this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals(); return true;
+  }
+  // El resultado de la caída, para guardarlo: número de vértices, esquina y paso de cada eje, y las posiciones en 16 bits
+  poso() {
+    const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; this.p.forEach((v, i) => { const k = i % 3; a[k] = Math.min(a[k], v); b[k] = Math.max(b[k], v); }); const s = a.map((v, k) => (b[k] - v) / 65535);
+    let t = ''; this.p.forEach((v, i) => { const k = i % 3, q = Math.round((v - a[k]) / s[k]); t += String.fromCharCode(q & 255, q >> 8); }); return [this.N, ...a, ...s].join(',') + '|' + btoa(t);
+  }
   // Guarda cómo ha quedado posada: tras una sacudida o una siesta vuelve sola a este sitio
   fijarReposo() { this.reposo = this.p.slice(); this.q.set(this.p); this.dormida = true; }
   despertar() { this.dormida = false; this.quieta = 0; this.tras = 0; }

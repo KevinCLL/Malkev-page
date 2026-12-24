@@ -438,11 +438,19 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     const m = T.base.clone().multiply(matriz({ x: base[0], y, z: base[1], ry: yaw }));
     cuadros.push({ id, titulo, sub, texto, w, h, m, centro: new THREE.Vector3(0, 0, 0.03).applyMatrix4(m), normal: new THREE.Vector3(0, 0, 1).transformDirection(m) });
   };
-  cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera escala', 'El planeta océano visto desde la cubierta, con el gigante de anillos asomando sobre el agua. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
-  if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La ruta de La Malkevnia', 'Los siete destinos del viaje, de Thalassa a El Abismo. El rumbo se traza en la mesa del puente; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
+  cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera vuelta', 'El planeta océano visto desde la cubierta. El gigante de anillos no está allí: el pintor lo echaba de menos. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
+  if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La Hoja Conocida', 'Los siete destinos de la mesa del puente, de Thalassa a El Abismo. El rumbo se traza allí; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
   if (amplia) cuadro('plano', 'Plano de la nave', 'Cubierta principal', 'Todas las salas en una hoja. La que está en rosa es esta.', 'der', zB + 4.95, 1.72, 1.5, 0.78);
-  if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda 3', 'Cuarenta grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
-  if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de la bitácora, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
+  if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda Errante', 'Ciento ochenta y ocho grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
+  if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de Proyecto Arca, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
 
-  return { xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
+  // lo que brilla en los reflejos, de más a menos visto: [extremo a, extremo b, radio, grupo de luz (4 = panel del techo), color]
+  const NEON = [2.46, 1.13, 7], refleja = [
+    ...[-1, 1].map((s) => { const x = s * (W / 2 - cornisa + 0.043); return [[x, yC + 0.1, zB + 0.1], [x, yC + 0.1, zF - 0.1], 0.05, G_TIRAS, NEON]; }),
+    [[-0.75, H - 0.035, 0], [0.75, H - 0.035, 0], 0.42, 4, [2.6, 2.15, 3]], [[ojo.x, ojo.y, zP], [ojo.x, ojo.y, zP], ojo.r, G_OJO, [0.26, 0.32, 1.1]],
+    [[-0.96, 2.152, zA - 0.14], [0.96, 2.152, zA - 0.14], 0.02, G_TIRAS, NEON], [[-1.3, 2.24, zA + 0.016], [1.3, 2.24, zA + 0.016], 0.018, G_CALIDA, [3.2, 1.8, 0.8]],
+    ...[-1, 1].map((s) => [[s * (W / 2 - 0.027), 1.062, zB + 0.05], [s * (W / 2 - 0.027), 1.062, zF - 0.05], 0.012, G_TIRAS, NEON]),
+    [[-1.18, 0.081, zA - 0.1], [1.18, 0.081, zA - 0.1], 0.012, G_TIRAS, NEON], [[ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.012, G_CALIDA, [3.4, 2, 0.9]],
+  ];
+  return { refleja, xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
 }

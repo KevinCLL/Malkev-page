@@ -37,11 +37,12 @@ export function init(escena, sitio = {}, opciones = {}) {
 
   /* ================================================================ montaje (por tandas) */
   function* montar() {
-    mat = crearMateriales(U, { calidad, renderer: o.renderer }); M = mat.M; yield 0.12;
+    mat = crearMateriales(U, { calidad }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
     papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
     mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
     S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
+    S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
     colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell });
     // favoritos en la balda: van fundidos en una malla y se «sacan» al cogerlos
@@ -55,27 +56,26 @@ export function init(escena, sitio = {}, opciones = {}) {
     T.mancha(S.ax0 + 0.21, S.b2 + 0.0008, S.zB + 0.155, 0.2, 0.17, 0.6);
     // taza, dado
     const etq = papel.pon(480, 128, pintarEtiquetaTaza), dd = crearD20(0.024, papel); yield 0.24;
-    papel.pintar(); yield 0.3; atlasFav.pintar(); yield 0.34;
     // luz de techo de la sala: muestras del panel para la sombra
     T.techo = { M: [], ocl: T.ocl }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) T.techo.M.push([i * 0.4, H - 0.1, j * 0.4]);
     T.preparar(); yield 0.36;
     const geos = [], lotes = [...T.lotes]; let tot = 0, hecho = 0; for (const [, p] of lotes) for (const q of p) tot += q.geo.attributes.position.count;
     for (const [m, piezas] of lotes) {
-      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 700)) / tot; geos.push(g); } hecho += n;
+      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
     if (calidad !== 'baja') { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
-    // manchas de contacto
+    // sombras de contacto
     { const c = lienzo(64, 64); pintarSombra(c); const m = new THREE.MeshBasicMaterial({ map: mat.T(c), transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'camarote:sombras'; M.sombras = m; const malla = new THREE.Mesh(geoSombras(T.sombras), m); malla.renderOrder = 1; malla.matrixAutoUpdate = false; grupo.add(malla); }
     yield 0.9;
-    /* ---- manta: se deja caer y se hornea ya posada ---- */
+    /* ---- manta: se pone como quedó al dejarla caer; si la sala no mide lo de siempre, se deja caer ahora ---- */
     { const c = S.cama, frente = S.zA + 0.034, nx = calidad === 'baja' ? 24 : 34, nz = calidad === 'baja' ? 24 : 36;
       manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
-      const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; grupo.add(manta.mesh); }
+      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
+      const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; geos.push(manta.geo); grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
     const ojo = (q, capas, vel) => {
@@ -95,7 +95,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const [u0, v0, u1, v1u] = papel.uv(etq), liso = [lerp(u0, u1, 0.47), lerp(v0, v1u, 0.6)], ext = geoParam(40, 5, (u, v) => { const a = -u * TAU, r = lerp(0.0385, 0.0415, smooth(v * 3)); return [Math.cos(a) * r, 0.006 + v * 0.088, Math.sin(a) * r]; }, { uv: (u, v) => [lerp(u0, u1, u), lerp(v0, v1u, v)] });
       const uvLiso = (g) => { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, ...liso); return g; }, asa = new THREE.TorusGeometry(0.026, 0.0052, 9, 22, Math.PI * 1.06); asa.scale(0.92, 1.12, 1); asa.rotateZ(-Math.PI * 0.53); asa.translate(0.039, 0.05, 0);
       const cuerpo = T.unir([ext, uvLiso(geoTorno([[0.001, 0.0], [0.034, 0.0], [0.0385, 0.006]], 40)), uvLiso(geoTorno([[0.0415, 0.094], [0.0408, 0.0965], [0.039, 0.0965], [0.0382, 0.094], [0.0365, 0.02], [0.03, 0.008], [0.001, 0.007]], 40)), uvLiso(asa)].map((geo) => ({ geo, col: [1, 1, 1] })));
-      const [px, py, pz] = S.P.taza; cuerpo.rotateY(-0.5); cuerpo.translate(px, py + 0.004, pz); agotar(T.hornear(cuerpo)); cuerpo.translate(-px, -py - 0.004, -pz);
+      const [px, py, pz] = S.P.taza; cuerpo.rotateY(-0.5); const enSala = cuerpo.clone().translate(px, py + 0.004, pz); agotar(T.hornear(enSala)); for (const k of ['aLuz', 'aSomb']) cuerpo.setAttribute(k, enSala.attributes[k]); geos.push(enSala);
+      globalThis.MALKEVNIA_HORNO?.guardar?.('camarote', geos);
       const g = new THREE.Group(); g.position.set(px, py + 0.004, pz); const malla = new THREE.Mesh(cuerpo, M.ceramica); malla.onBeforeRender = alPintar; g.add(malla);
       const cafeG = vestir(new THREE.CircleGeometry(0.0378, 30).rotateX(-Math.PI / 2), [0.35, 0.6, 0.25, 0.2], [0.8, 0.5], 0x2a130a), cafe = new THREE.Mesh(cafeG, M.cafe); cafe.onBeforeRender = alPintar; g.add(cafe); grupo.add(g);
       vapor = crearVapor(0.085, 0.2, 0.34); vapor.position.y = 0.09; g.add(vapor); const vapor2 = crearVapor(0.09, 0.2, 0.0); vapor2.position.set(...S.P.hervidor); vapor2.position.x += 0.01; grupo.add(vapor2);
@@ -137,6 +138,10 @@ export function init(escena, sitio = {}, opciones = {}) {
     const a = nivel[0] / 1.45; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.45)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
     U.uAmb.value = 0.95 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
     const techo = L.techo * lerp(0.1, 1, amortigua), fin = L.techo * lerp(0.1, 1, amortiguaObj); if (Math.abs(techo - techoUlt) > 0.03 || (Math.abs(techo - fin) < 0.004 && Math.abs(techoUlt - fin) > 0.0041)) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
+    // los reflejos siguen a las luces: con todo apagado, el barniz solo devuelve el ojo de buey
+    const am = lerp(0.25, 1, amortigua), pesos = [a, nivel[1] / 2.45, 0, 0, lerp(0.3, 1, techo) * am];
+    S.refleja.forEach(([, , , g, c], i) => { if (g === G_OJO) U.uRefCol.value[i].copy(U.uLuzCol.value[g]).multiplyScalar(0.42); else U.uRefCol.value[i].set(...c).multiplyScalar(pesos[g]); });
+    U.uRefAmb.value.set(1.5, 1.25, 1.8).multiplyScalar(lerp(0.85, 1, techo) * am).add(v3.set(0.09, 0.04, 0.25).multiplyScalar(a));
   }
 
   /* ================================================================ ojo de buey: planetas que pasan */
@@ -233,7 +238,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function arropar(si) { const c = S.cama, z = S.almo.cz - 0.03; manta.cuerpo = si ? { ax: -0.36, ay: c.y1 + 0.02, az: z, bx: 0.92, by: c.y1 - 0.005, bz: z + 0.03, r: 0.02, meta: 0.125 } : manta.cuerpo && { ...manta.cuerpo, meta: 0 }; manta.despertar(); if (si) manta.empujar(0.4, z, 0.9, -0.9, 1.1, 0.1, 0.8); }
   function levantarse() {
     if (modo !== 'tumbado' || guion) return false; modo = 'levantandose'; ui.pista(null); arropar(false); manta.empujar(0.1, S.zA - 0.5, 0.7, 1.1, 1.2, 0.35, 0.9); son()?.roce(); amortiguaObj = 1;
-    correr((function* () { yield* viaje(POSE.borde(), 1.4); yield* volver(0.95, [0.1, S.zA + 0.66, Math.PI]); ui.aviso('Has dormido unas horas. Te levantas descansado y con el café recién hecho.', { icono: '☕', ms: 5200 }); ui.pildora('Descansado', 90000); })()); return true;
+    correr((function* () { yield* viaje(POSE.borde(), 1.4); yield* volver(0.95, [0.1, S.zA + 0.66, Math.PI]); ui.aviso('Has dormido unas horas, de un tirón. El café está recién hecho.', { icono: '☕', ms: 5200 }); ui.pildora('Sueño al día', 90000); })()); return true;
   }
   function despertar() { if (modo === 'durmiendo') { saltar = true; return true; } return levantarse(); }
 
@@ -245,13 +250,13 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   let entrada = null;
   function abrirTerminal() {
-    const O = o.ordenador, datos = O.datos || O.data || {}, planetas = [['thalassa', 'Thalassa'], ['verdalia', 'Verdalia'], ['brasa', 'Brasa Menor'], ['gelida', 'Gélida'], ['opalia', 'Opalia'], ['izaro', 'Izaro'], ['abismo', 'El Abismo']].map(([id, name]) => ({ id, name, sub: 'destino de la ruta de navegación' }));
+    const O = o.ordenador, datos = O.datos || O.data || {}, planetas = undefined;   // sin lista propia: MALK-OS pone la suya
     const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
       onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
       onNavigate: (id) => salir(() => { if (id === 'camarote') return; emitir('teleport', { id, via: 'ordenador' }); if (o.irASala) o.irASala(id); else ui.aviso('En la nave, esto te llevaría a otra sala.', { icono: '🚪' }); }),
-      onCourse: (id) => { emitir('course', { id }); if (o.alRumbo) salir(() => o.alRumbo(id)); }, onCommand: (name, args) => emitir('command', { name, args }),
+      onCourse: (id, p) => { emitir('course', { id }); if (o.alRumbo && p?.universo !== null) salir(() => o.alRumbo(p?.universo || id)); }, onCommand: (name, args) => emitir('command', { name, args }),
       onOpenUrl: (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
       commands: {
         dormir: { group: 'camarote', usage: 'dormir', help: 'apaga las luces y a la litera', run: (_a, k) => { k.print('{d}Bajando las luces del camarote…{/}'); k.print('Buenas noches, capitán.'); setTimeout(() => { if (vivo && modo === 'terminal') salir(() => dormir()); }, 900); } },
@@ -428,10 +433,13 @@ export function init(escena, sitio = {}, opciones = {}) {
     await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
   }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
+  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 12) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
+  // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
+  function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   const listo = (async () => {
-    const conFuentes = fuentes(); const g = montar(); let t0 = performance.now();
-    for (;;) { const r = g.next(); if (r.done) break; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 14) { await respiro(); t0 = performance.now(); } if (!vivo) return null; }
-    await conFuentes; if (!vivo) return null; papel.pintar(); await respiro(); if (!vivo) return null; atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; o.progreso?.(1); emitir('listo', null); return api;
+    let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
+    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

@@ -17,6 +17,7 @@ scene.add(new THREE.HemisphereLight(0x9d8cff, 0x120c22, .55)); scene.add(new THR
 const l = new THREE.PointLight(new THREE.Color(0xe0a8ff).lerp(new THREE.Color(0xffffff), .55), 22, 0, 1.6); l.position.set(0, 2.65, 0); scene.add(l);
 const player = { x: 0, z: 2.6, yaw: 0, pitch: 0 }; window.player = player; window.eventos = [];
 const t0 = performance.now();
+if (q.get('horno')) await window.__h;
 const C = init(scene, { width: +(q.get('w') || 9), depth: +(q.get('d') || 7.5) }, { camera: cam, renderer, calidad: q.get('calidad') || 'alta', ordenador: { init: Ord.init, datos, ROOMS: Ord.ROOMS }, alTecho: (f) => { l.intensity = 22 * f; }, emitir: (e, d) => eventos.push([e, d]), suspender() { eventos.push('suspender'); }, reanudar() { eventos.push('reanudar'); }, irASala: q.get('nave') ? (id) => eventos.push('ir ' + id) : null });
 window.C = C; window.THREE = THREE; window.cam = cam; window.renderer = renderer; window.scene = scene;
 const comp = new EffectComposer(renderer); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .55, .5, .82)); comp.addPass(new OutputPass()); window.comp = comp;

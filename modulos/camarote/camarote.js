@@ -109,6 +109,9 @@ function rng(seed) {
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Lienzo del que luego se leen los píxeles. Sin avisar, el navegador lo guarda en la tarjeta gráfica, y leerlo obliga a esperar a todo
+// lo que ella tenga en cola: al arrancar la nave, los sombreadores de todas las salas.
+const lienzoLeido = (w, h) => { const c = lienzo(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const hexNum = (h) => typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16);
 const rgba = (h, a) => { const n = hexNum(h); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 const mixHex = (a, b, t) => {
@@ -125,15 +128,17 @@ function textura(c, { srgb = true, rep = null, aniso = 8 } = {}) {
   t.anisotropy = aniso;
   return t;
 }
-// Mapa de normales a partir de un lienzo de alturas (gris), con bordes cíclicos para que se pueda repetir.
+// Mapa de normales a partir de un lienzo de alturas (gris) o de { width, height, alturas }, con bordes cíclicos para que se pueda repetir.
 function normalDesdeAltura(src, fuerza = 2.5) {
-  const w = src.width, h = src.height, s = src.getContext('2d').getImageData(0, 0, w, h).data;
-  const c = lienzo(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data;
-  const H = (x, y) => s[((((y + h) % h) * w) + ((x + w) % w)) * 4] / 255;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (H(x + 1, y) - H(x - 1, y)) * fuerza, dy = (H(x, y + 1) - H(x, y - 1)) * fuerza;
-    const nz = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-    o[i] = (-dx * nz * 0.5 + 0.5) * 255; o[i + 1] = (dy * nz * 0.5 + 0.5) * 255; o[i + 2] = (nz * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  const w = src.width, h = src.height; let H = src.alturas;
+  if (!H) { const s = src.getContext('2d').getImageData(0, 0, w, h).data; H = new Uint8Array(w * h); for (let i = 0; i < H.length; i++) H[i] = s[i * 4]; }
+  const c = lienzoLeido(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data, k = fuerza / 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
+    for (let x = 0; x < w; x++, i += 4) {
+      const dx = (H[f + (x < w - 1 ? x + 1 : 0)] - H[f + (x ? x - 1 : w - 1)]) * k, dy = (H[abajo + x] - H[arriba + x]) * k, nz = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      o[i] = 127.5 - dx * nz; o[i + 1] = 127.5 + dy * nz; o[i + 2] = 127.5 + nz; o[i + 3] = 255;
+    }
   }
   g.putImageData(out, 0, 0);
   return c;
@@ -149,8 +154,9 @@ function trama(g, w, h, a = 0.05) {
   g.restore();
 }
 function textoAjustado(g, texto, maxW, tam, peso = 600, familia = FONT_B, min = 10) {
-  let s = tam;
-  do { g.font = `${peso} ${s}px ${familia}`; if (g.measureText(texto).width <= maxW) break; s -= 1; } while (s > min);
+  // el ancho crece casi en proporción al cuerpo: se salta cerca del bueno y se afina, en vez de bajar de uno en uno
+  const mide = (s) => { g.font = `${peso} ${s}px ${familia}`; return g.measureText(texto).width; }, w = mide(tam); if (w <= maxW) return tam;
+  let s = tam - Math.max(1, Math.min(Math.ceil(tam * (1 - maxW / w)) - 1, Math.ceil(tam - min))); while (s > min && mide(s) > maxW) s -= 1;
   return s;
 }
 function lineas(g, texto, maxW) {
@@ -310,6 +316,14 @@ function pintarCorazon(c) {
   g.fillStyle = 'rgba(230,240,160,.35)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(w * (0.3 + i * 0.1), h * (0.35 + (i % 2) * 0.2), w * 0.06, h * 0.02, 0.6, 0, TAU); g.fill(); }
   g.strokeStyle = 'rgba(220,255,200,.5)'; g.lineWidth = w * 0.02; g.beginPath(); g.moveTo(w / 2, h * 0.92); g.lineTo(w / 2, h * 0.26); g.stroke();
 }
+/* ------------------------------------------------------------------------------------------------
+   La manta ya caída sobre la litera, para no repetir su caída en cada visita: son 150 pasos de física que siempre acaban igual.
+   Clave: medidas de la sala y de la malla. La genera pruebas/poso.mjs; si no hay para esas medidas, la tela cae al montar la sala.
+   ------------------------------------------------------------------------------------------------ */
+const POSO = {
+  '9x7.5x3:34x36': '1224,-0.33095842599868774,0.1615724265575409,-3.4779999256134033,0.000023574554248069693,0.000006866877544860304,0.000021727770701092823|2AJ17QAA3Qp17QQAlxJ17QoAGxp17QAAlyF17VkAYCl17WUAQzF17WAABTl17XQArUB17bUAa0h17f0A8k917V4AfFd17SIABl917QAAj2Z17QAAGm517QYAw3V17QAAxXx17QAAA4R17QAAf4t17QAAw5J17QAAJZp17QAAqqF17QAAD6l17QAAY7B17RcAEbh17RwAvb917UEARsd17bwA18517ewAkNZ17f0ASt517QcBLuZ17SUBQ+517foAN/Z17W4AMf547QAAwgJ17awImwp17e4IhxJ17RUJLxp17UYJ5SF17XgJsyl17bwJUTF17bYJCTl17dYJxUB17fsJdkh17QYKLlB17b0Jv1d17WgJel917TIJ2GZ17e4IQW517ewIyHV17fUI33x17dEII4R17bcIdot17a8IyZJ17cEIDpp17dYIXaF17bYIyah17eUIQLB17QMJ+7d17TsJkr917Y0JIMd17SEKzc517S8KedZ17VQKcN517UcKguZ17TAKt+517f4JtfZ17cgJr/6N7fYIhAJ17eARdAp17RYSSRJ17UQSMBp17WASAiJ17csSryl17c8SZjF17egSJjl17Q4T4kB17RsTpEh17RYTP1B17boS9Fd17ZISn1917WIS62Z17RkSWW517f4R0nV17RMS7Hx17eIRI4R17cgRXot17aQRv5J17c4RD5p17ewRWqF17QESr6h17TASPbB17SsS2rd17W0SWr917eAS68Z17UwTuM517VYTodZ17WUT49517UMT9eZ17TETSO917RATePd17acS///R6PcRmAJ17QYbcQp17WQbVRJ17WwbJBp17Z0b+iF17dUbwil17fYbkjF17R4cOzl17SkcukB17Uocj0h17QccO1B17dMbyVd17XkbWF917UUb9GZ17TQbW2517SMbmXV17fca7Hx27eoaRoR17ekaSovk7fIaY5J17dYa+5l27fwabqF17Rgb3qh17UMbZLB17Ygb4rd17Z4bZ7917fMb5sZ17WIc58517Vgc6tZ17UgcGN917TYcP+d17Rocnu917fcbyPd17bYb//8z5xwbogJ17VAkhwp17XYkZBJ17Z0kPxp17dAkESJ17fUk8yl17SEluzF17SolfTl17UQlPUF17Tclu0h17QklQFB17cokvFd17YEkR1917TAkqGZ17RckE2517fIjgHV37eYjA3117e4jMISB7QgkUIuP+MsjJJJ17dgjypl17e4ja6F17SMk5ah17U8kWrB17Y4kprd17cMkbr917RclHsd17TYlBc917UAlDNd17TMlO9917RklYud17f4ktO917ewk3/d17Z8k//+J5Q4klwJ17XItcwp17ZMtdBJ17bwtXhp17fctMyJ17SAuDCp17SYu3zF17SguzDl17TAuSEF17S8u00h17QYuVlB17dAt9Vd17ZotMV917TIte2Z17f0s3m117dEsSnV17dksxnx17b0su4MY+34snYoa7nQsI5J17aMs05l57eQsbqF17RUtGql17XgtcrB17ZMts7d17eQtaL917TEuOsd17SQuF8917S0uOdd17Qwufd917ecty+d17b0tBPB17a0tQPh17VQt///R4/cspgJ17ZA2mAp17Yo2iBJ17bU2Yxp17fE2XSJ17Rw3ESp17QM36TF17Sg3pzl17S43TEF17RI3zUh17eo2R1B17bk2pVd17Xo29F517UA2V2Z17ew1rW117b417nR17Zo1p3x17UY1tYMK+8w1o4p17VU1EJJ17Y41zpl37co1cKF17Qg2Jql17Sg2e7B17aI27rd17QQ3tL917Q43bMd17Qw3Ss917RU3ctd17dQ2oN917aY2/ed17YA2OfB17WA2Xvh17SM2//+e4tk1CgN17VQ/3gp17Yk/thJ17a4/ohp17d8/UyJ17eE/CSp17fI/xjF17eI/nTl17QJATUF17fI/zEh17dY/O1B17bA/pVd17X8/9l517Q0/T2Z17d4+n2117ag+CHV17VU+bHx17Qg+foP87Rw+kYp17XM+SpJ47YI+1Jl17bs+WKF17fk+56h17UE/WrB17YI/Q7h17ck//7917fY/wsd17ek/iM917dE/sdd17Zc/1N917WM/J+h17T8/X/B17Rc/kfh17fQ+///d4bg+PwN17VxIDQt17WlI8BJ17a5ImBp17aZIYiJ17cFILCp17SFJyTF17bpIfjl17Z9IP0F17bVIyEh17bxINVB17ZlIjFd17SxI6F527eRHO2Z17dxHoW117aVHtnTv7YFHxXt17QRHQYN17fZGz4p17U9HVJJ27WtH4Zl17b5HYaF17e5H/ah17TNIr7B17WlIYLh17atI7b917QxJ+Md17bpI6M917YZIydd17WFI9d917SxILuh17QJIRvB17elHc/h17dFH//+c4YlH0wJ17W9R0wp17V9RzhJ17W9RoBp17XxRfCJ17bVRXip17cBRFDJ17cNRhzl27WVRJEF17VxR0Uh17X9RNFB17ThRoVd37QZR5F517b5QKmaE7ZhQem117UlQgnTm+FNQent17R1QKYN17QtQvIp27TJQUZJ17VZQz5l17ZFQa6F17edQE6l17RVRw7B17UxRVbh17apRPsB17c9R+sd17ZtREdB17UBR+dd17SFRKuB17eZQWuh17cBQhvB17aNQjfh17YBQ//9v4E1QRwN17YJaAwt17UVa4hJ17T1ayBp17V5auCKt7S9aWyor9zZa2zGr7SlaoTl17S1aJ0F17Rtavkh17RBaWFB17epZ6Vd17cdZml917YpZMmYJ/ahYs2zi7QRZK3SM7dpYkHt17eFYNoN57f1YzIp17R5ZaZJ17fVYGpp17XhZlqF17cdZMql17f9ZtrB17Sta0biQ7S9ao8D/9DpabcjE7QpaedB27edZidh17cRZm+B17aJZs+h17XxZxfB67VtZ4fh17TRZ//8R3xpZYQN17UtjTgt17TRjCxN17fli8Rp17e5i+SJ17dBiwyp17Z5iPDJ17fFiqjl17ehiPkF17eFi0Uh17b9ifVB17YpiNFh17VVi+V917SRiGmaA/9thHGx17bRh/3N17ZNhmHt47cNhL4N27eRhsYp17QNibJJ17RViCJp17WFiv6F17aBiaql17eBiGrF17fNitLh17dViwMB17atioch17alie9B17ZhihNh17Wliu+B17V1i1Oh17Tpi4vB87Rhi//h17QFi//983u9hRAN17b5rSAt17bVrPxN17b5rABt17alrxyJ37ZJrnyp17VprGzJ27aprsjl27bVrQ0F27ZprAkl17YVraFB17SprIFh17fdq1V917fNq62V3//1q9mt27YZqynN17T9qjnt27Y5qLYN17c9q0op17eRqaZJ17QxrMJp17Tpr4aF17XRrg6l17dBrXLF27cBrK7l27bBrGsF17Z1r0ch27W5rstB17UZrfth17RdrxuB17RJr3uh17fhq4fB87dxq7vh17bJq//9w3sZqkQN17SR0qgt17T10iRN17X90Pxt17Y50wyJ17WJ0bip17VN0FzJ27Wl0yjl47Yd0ZUF17WV0g0h17UB05k947d1zSld17a5z516h7WVzpWUX/Rh0SWx17R1zGXR17TBzr3t17VtzWIN17Yxz+Ip17bhzrZJ17eNzXJp17RB0FaJ17U10ual17ZF0dbF17Y50RLl17Yl0CMF17WF02sh17S10rtB17RV0m9h17bZz2OB17ctz6Oh17bNz4/B87atz3vh17Xdz//9n3p9zhQN17e18SAt17S19ORN17VB9Mht17WB9BiN17Up9ZCp17Sl9FTJ27SV91zl17Sh9skF17bh9Vkis/E98/0447ph8mFZ17TN8312j7UZ8EmV17ch7i2x17bV7L3R87QJ81Ht17Sl8fYN17Vl8Iot17Yp8z5J17bx8gZp17eZ8VqJ37ft8AKp09jl9jrGA7VN9XLl17Yh9G8F17TZ90sh17fB8ydB17YF8y9h17U586uB17ZJ89uh17Yl87/B+7YJ88fh17Up8//9E3oR8/wJ17diFBQt17fyFCRN17Q2G6Rp17SiGhyJ17QeGNip17fqF4TF17dCFujl17dGFVEDv/H+FO0j//42FIE517R6FGVZ17TaFmF137SaF/GR17bOEnmx67dOEO3R37daE23t17eyEiIN17TOFKot17V2FwZJ17aCFoJp27aKFhaJ17baF86l17deFp7F17TeGe7l17TuGOsF17RSG/ch17cKFvdB17VeFuth17SqF5OB17WGF8+h17WmF7fB+7WWF6fh17SaF//903nyF5QJ17bWO9Qp17cOO5BJ17e6Orxp17c+OWyJ17cuOEip17cGO2zF17X6OxDl17XyO4T9T/7COp0e+/LOOJE517cCN3FV17bONeF127f+ND2V17c6Np2x17biNLnR17YqN6nt17aqNl4N17ROOQ4t17TCO2JJ17VuOi5p17U6OWqJ37ZOOF6p17bqO2LF27faOobl17T6PTcF17QaPE8l17Z+Ot9B17T+Oqth17QqO1eB17TeO5Oh17UWO3vB97U+O3vh17TSO///b3oaO/gJ17Z+X3gp17aiXvxJ17Z2Xfxp17Y+XKCJ17ZGX2Cl17ZaXijF17UaXETl17fyW2j+l+/KXokZ17ayWSU517bSW3FV97fOWeF117eWWFGV17Y6Wt2x17XGWanR17X+WGnx17e6Wz4N17cuWjot17fGWC5NS9U+XlZp17SqXSaJ17UGXFKp17ZuX5bF17dyXurl17eOXVMF17cOX98h17WuX2NB17VKXkNh17fiWruB17RKXvOh17SGXufB77UCXvvh17TWX///W36yXtQJ17X2goAp17YGgcxJ17W2gShp17VOg5CF17Tyggil17YagCzF17XygZjh17Tmguj8f7jigC0d17dmfe0567R6gAFZ27Q6gj1117cKfLmV17ZKf1mx17ZyfgXR17Z+fMnx17QCg3YN17S+ggIt17RGgG5N17RegvJp17TKgaqJ17ZCgKqp17U2g/7F17Vmgd7lH9bagT8Ey9aegwMh17USgl9B17Syge9h17TmgUeB17eafVeh17eifYfB17TGgaPh17UKg//8P4uSgggJ17WCpagp17VSpMxJ17V2p7Bl17VypmiF17WupRil17W6pxDB17a2pPDh17X2psT917T+pIEd17SapnU527XOpIFZ17Q2ptV117fKoVGV17e6o9Gx17fKolHR17euoP3x17fyo6oN17WGpiot17X6pK5N17V+pyJp17ZqpdKJ17a+pIKp17b6pwrF17Y6parl17XCpCMF17V6push17Wmpg9B27YCpSdh17V6pDuB17RCp9ud17SGp8O917TSp6fd17Wap///s5SSqTQJ17YiyKAp17aiyBRJ17YyysBl17aSyWyF17aiy+Ch17bKyjjB17b6yHDh17eeyoj917bCyJkd17cKytU517cKyQVZ17Xey1l117ViycmV17TmyEG117UWysXR17VGyVXx17Wqy+4N17XqymYt17cyyOpN17ayy1Jp17eiyfaJ17b6yGap17f2yurF17fKyVLl17bey9MB17a2yo8h17eCyWNB17b+yBth17Xuyw9917WGykOd17WCyde917aCyUPd17ayyPf917RqzJQJ17eO7+wl17Qa8zBF17fK7fhl17RS8JyF17Su8xyh17SW8YTB17SS89jd17SK8iD917R28G0d17QW8sk517Qa8S1Z17fO75F117dq7g2V17cm7IG117cy7wHR17bu7ZHx17eW7BYR17QO8pIt17Su8QJN17TO84Zp17Ry8eqJ17SC8EKp17TG8pbF17Si8Orl17TS81sB17Ry8e8h17Sa8GNB17e+7xNd17du7d9917ce7O+d17dS7Cu917e273vZ17QO83f527Xe8AgJ17V3F0Al17XrFmRF17XXFSxl17aHF+iB17afFnCh17bTFPTB17bHF2Td17aXFbj917aDFCEd17YjFpE517ZPFQFZ17XnF3V117WbFf2V17VLFIG117UrFw3R17VrFYnx17X7FB4R17XnFo4t17Z7FO5N17a7F1Jp17anFaKJ17b3F/al17bLFjLF17aDFHLl17aDFr8B17ZjFS8h17YnF5s917WHFjdd17VXFP9917VnF8uZ17U/FsO517VHFhfZ17XXFbf517bXF3wF17drOpwl17QDPcBF17fXOJhl17Q3P0iB17SjPeyh17SfPHzB17R7PvTd17R/PVj917RvP90Z17QXPlk517RHPNlZ17fvO11117e7Od2V17ePOGG117c3OuHR17ezOWnx17QDP+IN17RLPkot17TfPK5N17THPwZp17TzPVKJ17SvP5al17UDPdbF17T/PBrl17TfPlsB17RTPK8h17QfPzc917fXOZdd17dPOEd917c7O2+Z17ebOi+517fnOVvZ17QvPJv517RvPnwF17XvYbQl17Y3YNRF17Z7Y9Rh17bTYqyB17cfYWyh17dPYBDB17drYqTd17dvYSz917dfY60Z17c7YjE517cPYLFZ17bHYy1117aLYamV17ZfYCG117ZfYqXR17aDYSnx17bLY6YN17cfYiIt17d7YI5N17erYvZp17fHYVaJ17fPY7ql17fbYhrF17fLYHrl17efYuMB17dLYVch17bzY98917aPYntd17Y7YT9917X3YFOd17X3Y2O517YfYqPZ17Y7Yf/517YzYgQF17QriUAl17Q3iHxF17R/i3Rh17TvimCB17VHiRSh17WDi8C917Wnimjd17WriPT917Wni4EZ17WHigU517VXiIlZ17T7ixF117TDiY2V17SbiAm117Srio3R17TXiRHx17Uji4oN17Vzigot17XDiH5N17Xziu5p17YPiVqJ17Ybi86l17Yfij7F17YPiKbl17XniwMB17WHiX8h17Uji/M917Sjiptd17RPiYN917QHiI+d17e7h9u517QfizPZ17QPiof517QLigwF/7Y3rRAl+7ZDrCRF97ZDr0xh+7avrgyB+7cPrNyh+7cvr5y9/7dnrkTd/7eTrNj9/7eDr3EZ/7d3rfU5/7dDrIFZ+7cnru11+7cLrW2V+7bjr+mx+7b7rm3R+7b3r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',
+  '9x7.5x3:24x24': '576,-0.3401646614074707,0.10502637922763824,-3.4779999256134033,0.000023715032395758455,0.0000075990840209433565,0.00002195809465383441|/QKk8wAASA6k8wAAtxmk8wAAHyWk8wAAfzCk8wAA1Tuk8wAA9Uak8yYA6FGk8wAAZlyk8wAA+Wal8wAApXGl8wAAdHyk8wAArYa08wAAM5Gk8wAALZyl8wAACqel8wAAybGk8wAACb2k8wAAWMik8wAA/dOk8wAAb9+k8wAAzeqv8wAAJvak8wAA//8K3wAADQOk80kNTA6k8wcNuRmk89gMISWk8xcNiTCk8xwN2Tuk80oNyUak83INlVGk81YNSFyl814NBGel80kN4HGk8xgNRXyk81ENv4b//ygNAJGk89sM3Zuk8/YMDqel80MNJLKk81ENKL2k81ENhMik82ININSk84wNlN+k85AN9eqy84QNYvak81gN//9W3l8NIgOk89Majw6k86sa0Bmk85YaNCWk87YamzCk89QawDuk8/kas0ak8/wadFGl8wgbQVyl8wAbKGek8+YalnGk8/8a+3uM/+gaNIak82Ia7pCk838aApym88ga/aal898a3rGk898aKr2k8/gatcik8xUbS9Sk80Abw9+l80obLOu180EbpPak8+8a//+33RUbWQOk83MonQ6k81Mo/Bmk81soVSWk81conTCk82soyjuk86AojUak850oc1Gl86soalyk86EoJWek83woUXE4/sMolHuk8zYoOoak8zsoH5Gn83Mo/5ul84Ioz6ak83co67Gk84coT72k86Io0sik87wocdSk8/ko69+l8wspV+u48wUp3Pak888o//9C3eIomwOk8+c1CQ+k8ws2KBqk8/o1hSWk8/01qzCk8/41vDuk8zA2qEak81A2W1Gl81k2Elyl83M2vWak8zY2QnHV8042s3uk8zs2eIam81U2MJGl81o21Zuk8yk26qak8z02F7Kk80Y2hb2k8182/8ik83k2ldSk87c2CeCl89o2aOu589o24Pak86g2//8L3cg2wAOk879D6g6k87BDRxqk86RDiyWk84ZDmTCk84hDrTuk87tDlkak89xDQVGk8w9E7lul80pEo2ak80hEVHGk8x9E1nuk80NEkIal81JEOJGk8zREFZyk8yFEFqek8wtEUrKk8xhErr2k8yNEH8mk8zJEnNSk82NEHeCl87tEceu688ZE2fak84dE//8L3cJElQOk83xRAQ+k81dRPhqk815RSiWk84ZRXTCk84FRVTuk861RSEak89BRD1Gk8/lRx1uk8y1ShWak8w1SKnGk81xS3nuk81lSjYak8zRSYZGk8ztSTpyk8yBSX6ek8xVSkbKk8wxS5L2k8xFSRsmk8xJStdSk80RSL+Cl87BSfuu888VS4/ak851S//8G3c1SwwOk8zBf9Q6k80tfARqk83RfCiWk84xfATCk87Ff+jqk881f6kWk8+xfxFCk8yBgnFuk8zJgZ2ak80RgCHGk821gu3uk805gk4ak81FgfpGk80tgd5yk8ypgkKek8xlgzbKk8yVgFb6k8xhgasmk8yJg09Sk81dgOOCl87tgheu8889g7fak87lg//8B3eFgZAOk8ydtfg6k835tpBmk84NtniSk871tnS+k89JtmDqk8/NtkUWk8wZug1Ck8yFuVFuk819uOGak81Bu7XCk85Nus3uk825uoIak825ulZGk81Zum5yk8zZuxKek80hu+rKk8zduQb6k80tujsmk805u3NSk82ZuPOCl89Nuhuu98+du5fak87lu//8m3f5u8AKk8097FA6k8557Khmk88Z7NCSk8+V7OC+k8wF8Mzqk8yh8LEWk8018IlCk83J8DVuk86N8+WWk84B80HCk87l8snuk86N8qIak85F8qZGk86l8v5yk83t86aek83N8HLOk82h8Xb6k82l8ocmk84F89NSk86Z8PuCl8/V8g+u98wt93fak8+p8//9h3SR9hgKk85KJqg2k892Jxhik8/+J1COk8x+K3C6k8z2K3Tmk82CK2kSk84WK1k+k86KK0Fqk88GKxWWk89aKuXCk8+WKqHuk89+KrYak89KKuJGk87uKzpyk86iK+6ek85WKL7Ok87mKbb6k86+Kqsmk86eK89Sk88KKOOCl8x+LeOu88zaLy/ak8yeL//+v3VCLNgKk8/+XWg2k8yyYdBik8yqYhCOk80yYjC6k846YmDmk87KYmUSk88KYn0+k8+yYn1qk8wqZoWWk8wyZoXCk8waZnnuk8/+Ysoak8xSZzJGk8wiZ7Jyk8/eYEaik8+WYPLOk89qYdL6k8/uYrcmk8/uY7NSk8xKZKOCl81SZauu782yZsvak82OZ//8M3n+ZBwKk83qmJQ2k842mQRik86qmUyOk88umZC6k8+emazmk8xOnc0Sk8zOne0+k80yng1qk82SnimWk83mnmHCk84Snp3uk83qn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',
+};
 
 /* ------------------------------------------------------------------------------------------------
    Cuadros (pintados en canvas)
@@ -431,7 +445,7 @@ function pintarRuta(c) {
     g.strokeStyle = 'rgba(14,11,40,.92)'; g.lineWidth = 9; g.strokeText(nombre, tx, ty); g.fillStyle = '#f3ecff'; g.fillText(nombre, tx, ty);
   });
   g.textAlign = 'left'; g.fillStyle = '#e0a8ff'; g.font = `700 ${Math.round(h * 0.05)}px ${FONT_D}`; g.fillText('CARTA DE NAVEGACIÓN', w * 0.05, h * 0.12);
-  g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('Ruta de La Malkevnia · 7 destinos', w * 0.05, h * 0.18);
+  g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('La Hoja Conocida · 7 destinos', w * 0.05, h * 0.18);
   // rosa de los vientos
   g.save(); g.translate(w * 0.9, h * 0.15); g.strokeStyle = 'rgba(224,168,255,.7)'; g.lineWidth = 1.5;
   g.beginPath(); g.arc(0, 0, h * 0.07, 0, TAU); g.stroke();
@@ -785,6 +799,17 @@ class Manta {
     this.mesh = new THREE.Mesh(geo, o.material); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.dormida = false; this.quieta = 0; this.cuerpo = null; this.reposo = null; this.tras = 0; this.impulsos = [];
   }
+  // Coloca la tela ya caída a partir de la caída guardada (ver POSO). Devuelve false si no es la de esta manta.
+  posar(txt) {
+    if (!txt) return false; const [caja, b64] = txt.split('|'), [n, ...c] = caja.split(',').map(Number); if (n !== this.N) return false;
+    const t = atob(b64); for (let i = 0; i < n * 3; i++) { const k = i % 3; this.p[i] = c[k] + (t.charCodeAt(i * 2) | (t.charCodeAt(i * 2 + 1) << 8)) * c[k + 3]; }
+    this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals(); return true;
+  }
+  // El resultado de la caída, para guardarlo: número de vértices, esquina y paso de cada eje, y las posiciones en 16 bits
+  poso() {
+    const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; this.p.forEach((v, i) => { const k = i % 3; a[k] = Math.min(a[k], v); b[k] = Math.max(b[k], v); }); const s = a.map((v, k) => (b[k] - v) / 65535);
+    let t = ''; this.p.forEach((v, i) => { const k = i % 3, q = Math.round((v - a[k]) / s[k]); t += String.fromCharCode(q & 255, q >> 8); }); return [this.N, ...a, ...s].join(',') + '|' + btoa(t);
+  }
   // Guarda cómo ha quedado posada: tras una sacudida o una siesta vuelve sola a este sitio
   fijarReposo() { this.reposo = this.p.slice(); this.q.set(this.p); this.dormida = true; }
   despertar() { this.dormida = false; this.quieta = 0; this.tras = 0; }
@@ -1078,13 +1103,16 @@ const CSS = `
      aLuz  = irradiancia de cada grupo (x tiras, y luz cálida, z flexo del escritorio, w ojo de buey)
      aSomb = (oclusión ambiental, visibilidad de la luz de techo)
    Cada grupo tiene su color en un uniform, así que se encienden, se apagan y se atenúan sin recalcular nada.
-   El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote.
+   El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote, y pinta los reflejos:
+   tiras, panel del techo y ojo de buey se buscan en el propio sombreador (cmrReflejo). No hay mapa de entorno que
+   preparar: hacerlo durante la carga obligaba a esperar a que la tarjeta gráfica compilase toda la nave.
    ------------------------------------------------------------------------------------------------ */
+const N_REFLEJOS = 10;
 const G_TIRAS = 0, G_CALIDA = 1, G_FLEXO = 2, G_OJO = 3;
 const codo = (v) => (v <= 0.9 ? v : 0.9 + 1.1 * (1 - Math.exp(-(v - 0.9) / 1.1)));      // junto a una lámpara la luz no pasa de 2: si no, se quema
 
 function crearUniformes() {
-  const v = (n) => Array.from({ length: n }, () => new THREE.Vector3());
+  const v = (n) => Array.from({ length: n }, () => new THREE.Vector3()), v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4());
   return {
     uLuzCol: { value: v(4) },                 // color × intensidad de cada grupo
     uEspPos: { value: v(4) },                 // focos para los brillos (espacio de vista)
@@ -1092,20 +1120,40 @@ function crearUniformes() {
     uVistaSala: { value: new THREE.Matrix4() },
     uSalaC: { value: new THREE.Vector3() }, uSalaH: { value: new THREE.Vector3() },
     uAmb: { value: 1 }, uTiempo: { value: 0 }, uAire: { value: 1 },
+    uRefA: { value: v4(N_REFLEJOS) }, uRefB: { value: v4(N_REFLEJOS) }, uRefCol: { value: v(N_REFLEJOS) }, uRefAmb: { value: new THREE.Vector3() },   // A = extremo + radio, B = vector hasta el otro extremo + su largo al cuadrado
   };
 }
+// Dos defensas contra los píxeles rotos (en la nave, un solo NaN o negativo llega al resplandor y se ve como un cuadrado negro):
+//  - con multimuestreo, un `varying` se calcula también fuera del triángulo y una luz de 0 a 2 sale negativa en el canto: `centroid` y tope
+//  - cmrLimpio deja en negro lo que no sea un número. La comparación va así a propósito: con NaN es falsa en todas las tarjetas
 const FRAG_CABECERA = /* glsl */`
-varying vec4 vLuz; varying vec2 vSomb;
+centroid varying vec4 vLuz; centroid varying vec2 vSomb;
 uniform vec3 uLuzCol[4]; uniform vec3 uEspPos[4]; uniform vec3 uEspCol[4];
 uniform mat4 uVistaSala; uniform vec3 uSalaC; uniform vec3 uSalaH; uniform float uAmb;
 bool cmrDentro(vec3 pv) { vec3 d = abs((uVistaSala * vec4(pv, 1.0)).xyz - uSalaC) - uSalaH; return max(d.x, max(d.y, d.z)) <= 0.0; }
+vec3 cmrLimpio(vec3 c) { return mix(vec3(0.0), min(c, vec3(24.0)), greaterThan(c, vec3(0.0))); }
+vec3 cmrNormal(vec3 n) { float l = dot(n, n); return l > 1e-12 ? n * inversesqrt(l) : vec3(0.0, 0.0, 1.0); }
+#ifdef REFLEJOS
+uniform float uRefl; uniform vec4 uRefA[${N_REFLEJOS}]; uniform vec4 uRefB[${N_REFLEJOS}]; uniform vec3 uRefCol[${N_REFLEJOS}]; uniform vec3 uRefAmb;
+// Luz de la sala vista por reflejo desde p hacia r: cada tira es un segmento grueso, más borroso cuanto más áspera es la superficie
+vec3 cmrReflejo(vec3 p, vec3 r, float rug) {
+  float s = min(1.2 * rug * rug, 0.55) + 0.012, s2 = s * s; vec3 c = vec3(0.0);
+  for (int i = 0; i < REFLEJOS; i++) {
+    vec3 a = uRefA[i].xyz - p, l = uRefB[i].xyz; float rl = dot(r, l);
+    a += l * clamp((dot(a, r) * rl - dot(a, l)) / max(uRefB[i].w - rl * rl, 1e-3), 0.0, 1.0);
+    float id = inversesqrt(max(dot(a, a), 1e-3)), ra = uRefA[i].w * id, w = s2 + ra * ra, m = w / (w + max(1.0 - dot(a, r) * id, 0.0)), f = ra * inversesqrt(w);
+    c += uRefCol[i] * (m * m * f * (uRefB[i].w > 0.0 ? 1.0 : f));
+  }
+  return c;
+}
+#endif
 `;
-function parchear(U, brillos) {
-  return function (shader) {
-    Object.assign(shader.uniforms, U);
+function parchear(U) {
+  return function (shader, refl = 0) {
+    Object.assign(shader.uniforms, U); shader.uniforms.uRefl = { value: refl };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec4 aLuz; attribute vec2 aSomb; varying vec4 vLuz; varying vec2 vSomb;
+attribute vec4 aLuz; attribute vec2 aSomb; centroid varying vec4 vLuz; centroid varying vec2 vSomb;
 #ifdef VAIVEN
 attribute vec2 aVaiven; uniform float uTiempo; uniform float uAire;
 #endif`)
@@ -1121,25 +1169,35 @@ vLuz = aLuz; vSomb = aSomb;
       if (!luces.includes(info)) continue;
       const i0 = luces.indexOf(info), llamada = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', i1 = luces.indexOf(llamada, i0);
       if (i1 < 0) continue;
-      luces = luces.slice(0, i0) + `if ( cmrDentro( ${tipo}Light.position ) ) {\n` + luces.slice(i0, i1) + 'directLight.color *= vSomb.y;\n' + llamada + '\n}' + luces.slice(i1 + llamada.length);
+      luces = luces.slice(0, i0) + `if ( cmrDentro( ${tipo}Light.position ) ) {\n` + luces.slice(i0, i1) + 'directLight.color *= sombH.y;\n' + llamada + '\n}' + luces.slice(i1 + llamada.length);
     }
     luces += /* glsl */`
-irradiance *= vSomb.x * uAmb;
-irradiance += vLuz.x * uLuzCol[0] + vLuz.y * uLuzCol[1] + vLuz.z * uLuzCol[2] + vLuz.w * uLuzCol[3];
+irradiance *= sombH.x * uAmb;
+irradiance += luzH.x * uLuzCol[0] + luzH.y * uLuzCol[1] + luzH.z * uLuzCol[2] + luzH.w * uLuzCol[3];
 #ifdef BRILLOS
 {
-  vec4 vis = smoothstep(vec4(0.0), vec4(0.25, 0.25, 0.12, 0.12), vec4(vLuz.y, vLuz.y, vLuz.z, vLuz.w));
+  vec4 vis = smoothstep(vec4(0.0), vec4(0.25, 0.25, 0.12, 0.12), luzH.yyzw);
   for (int i = 0; i < 4; i++) {
-    vec3 cl = uEspPos[i] + vViewPosition; float d2 = dot(cl, cl); cl *= inversesqrt(d2);
+    vec3 cl = uEspPos[i] + vViewPosition; float d2 = max(dot(cl, cl), 1e-5); cl *= inversesqrt(d2);
     float nl = saturate(dot(normal, cl)), v = i == 0 ? vis.x : i == 1 ? vis.y : i == 2 ? vis.z : vis.w;
     if (nl * v > 0.0) reflectedLight.directSpecular += (nl * v / (d2 + 0.03)) * uEspCol[i] * BRDF_GGX(cl, geometryViewDir, normal, material);
   }
 }
 #endif`;
+    const C = THREE.ShaderChunk;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_CABECERA)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = max(vec3(0.0), diffuseColor.rgb); vec4 luzH = clamp(vLuz, 0.0, 6.0); vec2 sombH = clamp(vSomb, 0.0, 1.0);')
+      .replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace('normalize( vNormal )', 'cmrNormal( vNormal )'))
+      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replace('normalize( tbn * mapN )', 'cmrNormal( tbn * mapN )'))
       .replace('#include <lights_fragment_begin>', luces)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= vSomb.x; radiance *= mix(0.25, 1.0, vSomb.x);');
+      .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
+#ifdef REFLEJOS
+{ mat3 g = mat3(uVistaSala); vec3 n = g * normal, r = reflect(-geometryViewDir, normal); r = g * normalize(mix(r, normal, material.roughness * material.roughness)); float a = n.y * 0.5 + 0.5;
+  radiance += uRefl * cmrReflejo((uVistaSala * vec4(-vViewPosition, 1.0)).xyz, r, material.roughness); iblIrradiance += (uRefl * a * a) * uRefAmb; }
+#endif
+iblIrradiance *= sombH.x; radiance *= mix(0.25, 1.0, sombH.x);`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = cmrLimpio(gl_FragColor.rgb);');
   };
 }
 
@@ -1284,7 +1342,9 @@ class Taller {
   }
   // Calcula aLuz y aSomb para una geometría en coordenadas de la sala.
   // Es un generador: cada `yield` deja respirar al navegador (la sala se hornea durante la carga).
-  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {
+  // Si la nave trae la luz ya calculada (window.MALKEVNIA_HORNO), se lee y no se calcula nada.
+  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 500 } = {}) {
+    const hecho = globalThis.MALKEVNIA_HORNO?.leer?.('camarote', geo); if (hecho) { geo.setAttribute('aLuz', new THREE.BufferAttribute(hecho.luz, 4)); geo.setAttribute('aSomb', new THREE.BufferAttribute(hecho.somb, 2)); geo.userData.hecha = true; return geo; }
     const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, luz = new Float32Array(n * 4), somb = new Float32Array(n * 2), L = this.limites, AOD = 0.95, cerca = [], cache = new Map();
     for (let i = 0; i < n; i++) {
       if (i % tanda === tanda - 1) yield;
@@ -1351,16 +1411,17 @@ class Taller {
     return geo;
   }
   // Un rebote: toma muestras de las superficies ya horneadas y las usa como emisores difusos cercanos.
-  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {
+  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2, tanda = 1000 } = {}) {
+    const faltan = geos.filter((g) => !g.userData.hecha); if (!faltan.length) return;
     const E = [];
     let total = 0; for (const g of geos) total += g.attributes.position.count;
     const salto = Math.max(1, Math.floor(total / muestras)); let k = 0;
     for (const g of geos) { const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, c = g.attributes.color; for (let i = 0; i < p.count; i++, k++) { if (k % salto) continue; const s = l.getX(i) + l.getY(i) + l.getZ(i) + l.getW(i); if (s < 0.25) continue; const a = 0.35 + 0.3 * ((c.getX(i) + c.getY(i) + c.getZ(i)) / 3); E.push([p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), Math.min(6, l.getX(i)) * a, Math.min(6, l.getY(i)) * a, Math.min(6, l.getZ(i)) * a, Math.min(6, l.getW(i)) * a]); } }
     const area = fuerza * 0.32;
-    for (const g of geos) {
+    for (const g of faltan) {
       const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, s = g.attributes.aSomb, cache = new Map();
       for (let i = 0; i < p.count; i++) {
-        if (i % 1500 === 1499) yield;
+        if (i % tanda === tanda - 1) yield;
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), ao = s.getX(i);
         const clave = ((x * 60) | 0) + ',' + ((y * 60) | 0) + ',' + ((z * 60) | 0) + ',' + ((nx * 4) | 0) + ',' + ((ny * 4) | 0) + ',' + ((nz * 4) | 0); let r = cache.get(clave);
         if (!r) {
@@ -1460,50 +1521,30 @@ function pintarOpalia(c) {
   g.putImageData(im, 0, 0);
 }
 function alturasPixel(n, f) {
-  const c = lienzo(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = clamp(f(x / n, y / n)) * 255, i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
-  g.putImageData(im, 0, 0); return c;
+  const d = new Uint8Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[y * n + x] = clamp(f(x / n, y / n)) * 255 + 0.5;
+  return { width: n, height: n, alturas: d };
 }
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
-// Un pequeño entorno para los reflejos (metal, barniz, cerámica). Necesita el renderer.
-function crearReflejos(renderer) {
-  if (!renderer) return null;
-  try {
-    const s = new THREE.Scene(), g = new THREE.BoxGeometry(1, 1, 1), mats = [];
-    const cubo = (x, y, z, w, h, d, c, i = 1, lado = THREE.FrontSide) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: lado }); mats.push(m); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(w, h, d); s.add(o); };
-    cubo(0, 0, 0, 9, 3, 7.5, '#2a1d3f', 0.35, THREE.BackSide);
-    cubo(0, -1.45, 0, 8.8, 0.05, 7.3, '#5a3726', 0.35);
-    for (const x of [-4.1, 4.1]) cubo(x, 1.3, 0, 0.12, 0.08, 6.5, '#a070ff', 7);
-    cubo(-2.8, 1.3, -3.4, 2.8, 0.08, 0.12, '#a070ff', 7); cubo(2.8, 1.3, -3.4, 2.8, 0.08, 0.12, '#a070ff', 7);
-    cubo(0, 1.45, 0, 1.2, 0.05, 1.2, '#f0dcff', 3);
-    cubo(0, -0.1, -3.6, 1.1, 1.1, 0.05, '#6f7bd8', 1.6);
-    cubo(-3.2, -0.2, -3.1, 0.25, 0.2, 0.25, '#ffc78a', 14); cubo(3.8, 0.1, -2.9, 0.35, 0.3, 0.35, '#ffb56e', 9); cubo(-1.1, -0.2, -3.0, 0.12, 0.12, 0.12, '#ffb56e', 16);
-    const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, 0.035); p.dispose(); g.dispose(); mats.forEach((m) => m.dispose());
-    return rt;
-  } catch (e) { console.warn('camarote: sin reflejos', e); return null; }
-}
-
-function crearMateriales(U, { calidad, renderer }) {
+function crearMateriales(U, { calidad }) {
   const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
-  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; };
-  const reflejos = alta ? crearReflejos(renderer) : null, env = reflejos?.texture || null;
+  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
-    if (env && refl) { m.envMap = env; m.envMapIntensity = refl; }
+    if (refl && alta) m.defines.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
     if (brillos && alta) m.defines.BRILLOS = 1; if (vaiven) m.defines.VAIVEN = 1;
-    m.userData.brillos = brillos; m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
+    m.userData.brillos = brillos; m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
   const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cv(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
+  const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
   std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
-  const ct = lienzo(tx(1024), tx(1024)), at = lienzo(ct.width, ct.height); pintarTarima(ct, at);
+  const ct = lienzo(tx(1024), tx(1024)), at = lienzoLeido(ct.width, ct.height); pintarTarima(ct, at);
   std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
-  const cl = lienzo(tx(512), tx(512)), al = lienzo(cl.width, cl.height); pintarListones(cl, al);
+  const cl = lienzo(tx(512), tx(512)), al = lienzoLeido(cl.width, cl.height); pintarListones(cl, al);
   std('liston', { map: T(cl, { rep }), normalMap: T(normalDesdeAltura(al, 1.4), { srgb: false, rep }), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
-  const ce = cv(512, 512, pintarEstuco);
+  const ce = cvLeido(512, 512, pintarEstuco);
   std('pared', { map: T(ce, { rep }), normalMap: T(normalDesdeAltura(ce, 0.9), { srgb: false, rep }), normalScale: N(0.5), roughness: 0.93 });
   std('capitone', { normalMap: T(normalDesdeAltura(alturasPixel(tx(256), capitone), 7), { srgb: false, rep }), normalScale: N(1), roughness: 0.78 }, { brillos: true });
   const nt = T(normalDesdeAltura(alturasPixel(128, urdimbre), 1.6), { srgb: false, rep });
@@ -1518,15 +1559,15 @@ function crearMateriales(U, { calidad, renderer }) {
   std('corcho', { map: T(cv(512, 256, pintarCorcho)), roughness: 1 });
   const cs = cv(256, 256, pintarSabana);
   std('sabana', { map: T(cs, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
-  const cp = lienzo(tx(512), tx(512)), ap = lienzo(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzo(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
+  const cp = lienzo(tx(512), tx(512)), ap = lienzoLeido(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzoLeido(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
   std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
   { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
   return {
-    M, texturas, reflejos, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
-    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); reflejos?.dispose(); },
+    M, texturas, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
+    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }
 
@@ -1969,13 +2010,21 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     const m = T.base.clone().multiply(matriz({ x: base[0], y, z: base[1], ry: yaw }));
     cuadros.push({ id, titulo, sub, texto, w, h, m, centro: new THREE.Vector3(0, 0, 0.03).applyMatrix4(m), normal: new THREE.Vector3(0, 0, 1).transformDirection(m) });
   };
-  cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera escala', 'El planeta océano visto desde la cubierta, con el gigante de anillos asomando sobre el agua. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
-  if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La ruta de La Malkevnia', 'Los siete destinos del viaje, de Thalassa a El Abismo. El rumbo se traza en la mesa del puente; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
+  cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera vuelta', 'El planeta océano visto desde la cubierta. El gigante de anillos no está allí: el pintor lo echaba de menos. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
+  if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La Hoja Conocida', 'Los siete destinos de la mesa del puente, de Thalassa a El Abismo. El rumbo se traza allí; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
   if (amplia) cuadro('plano', 'Plano de la nave', 'Cubierta principal', 'Todas las salas en una hoja. La que está en rosa es esta.', 'der', zB + 4.95, 1.72, 1.5, 0.78);
-  if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda 3', 'Cuarenta grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
-  if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de la bitácora, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
+  if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda Errante', 'Ciento ochenta y ocho grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
+  if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de Proyecto Arca, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
 
-  return { xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
+  // lo que brilla en los reflejos, de más a menos visto: [extremo a, extremo b, radio, grupo de luz (4 = panel del techo), color]
+  const NEON = [2.46, 1.13, 7], refleja = [
+    ...[-1, 1].map((s) => { const x = s * (W / 2 - cornisa + 0.043); return [[x, yC + 0.1, zB + 0.1], [x, yC + 0.1, zF - 0.1], 0.05, G_TIRAS, NEON]; }),
+    [[-0.75, H - 0.035, 0], [0.75, H - 0.035, 0], 0.42, 4, [2.6, 2.15, 3]], [[ojo.x, ojo.y, zP], [ojo.x, ojo.y, zP], ojo.r, G_OJO, [0.26, 0.32, 1.1]],
+    [[-0.96, 2.152, zA - 0.14], [0.96, 2.152, zA - 0.14], 0.02, G_TIRAS, NEON], [[-1.3, 2.24, zA + 0.016], [1.3, 2.24, zA + 0.016], 0.018, G_CALIDA, [3.2, 1.8, 0.8]],
+    ...[-1, 1].map((s) => [[s * (W / 2 - 0.027), 1.062, zB + 0.05], [s * (W / 2 - 0.027), 1.062, zF - 0.05], 0.012, G_TIRAS, NEON]),
+    [[-1.18, 0.081, zA - 0.1], [1.18, 0.081, zA - 0.1], 0.012, G_TIRAS, NEON], [[ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.012, G_CALIDA, [3.4, 2, 0.9]],
+  ];
+  return { refleja, xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
 }
 /* ------------------------------------------------------------------------------------------------
    Papeles: cuadros, pósits, fotos, pegatinas y números del dado van juntos en una sola textura.
@@ -1989,9 +2038,10 @@ class Atlas {
     if (this.y + this.fila > this.h) console.warn('camarote: el atlas se queda corto');
     this.partes.push({ r, pinta }); return r;
   }
-  pintar() {
+  // generador: cede el paso tras cada recorte
+  *pintar() {
     const g = this.c.getContext('2d'), e = this.esc;
-    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); }
+    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
     if (this.t) this.t.needsUpdate = true;
   }
   // [u0, v0, u1, v1] de un recorte (o de una parte de él en fracciones)
@@ -2108,9 +2158,9 @@ uniform float uTiempo, uFuerza; uniform vec3 uCol; varying vec2 vUv;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  float t = uTiempo, y = vUv.y; vec2 p = vUv; p.x += (n(vec2(y * 2.2 - t * 0.28, 3.0)) - 0.5) * 0.75 * y;
-  float a = 0.0; for (int i = 0; i < 2; i++) { float s = float(i); float cx = 0.5 + (s - 0.5) * 0.22 + (n(vec2(y * 3.1 - t * 0.42 + s * 9.0, s * 5.0)) - 0.5) * 0.34 * (0.25 + y); float w = mix(0.05, 0.2, y); a += exp(-pow((p.x - cx) / w, 2.0)) * (0.45 + 0.75 * n(vec2(p.x * 5.0, y * 3.4 - t * 0.75 + s * 7.0))); }
-  a *= smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+  vec2 uv = clamp(vUv, 0.0, 1.0); float t = uTiempo, y = uv.y; vec2 p = uv; p.x += (n(vec2(y * 2.2 - t * 0.28, 3.0)) - 0.5) * 0.75 * y;
+  float a = 0.0; for (int i = 0; i < 2; i++) { float s = float(i); float cx = 0.5 + (s - 0.5) * 0.22 + (n(vec2(y * 3.1 - t * 0.42 + s * 9.0, s * 5.0)) - 0.5) * 0.34 * (0.25 + y); float q = (p.x - cx) / mix(0.05, 0.2, y); a += exp(-q * q) * (0.45 + 0.75 * n(vec2(p.x * 5.0, y * 3.4 - t * 0.75 + s * 7.0))); }
+  a *= smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.12, uv.x) * (1.0 - smoothstep(0.88, 1.0, uv.x));
   gl_FragColor = vec4(uCol, a * uFuerza);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -2194,7 +2244,7 @@ function colocarPapeles({ T, M, S, atlas, layout, concha }) {
   const hoja = (r, w, h, x, y, giro, curva, col, alto = 0.42) => { const px = C.x + x * k, py = C.y + y; T.pon(M.papel, geoLamina(w, h, atlas.uv(r), { seg: 4, segV: 5, z: 0.0015, curva }), { x: px, y: py, z: z0, rz: giro }); const d = h * alto; chincheta(px - Math.sin(giro) * d, py + Math.cos(giro) * d, col); return [px - Math.sin(giro) * d, py + Math.cos(giro) * d, z0 + 0.013]; };
   const sitios = [[-0.535, 0.185, 0.06], [-0.395, 0.2, -0.05], [-0.25, 0.18, 0.03], [-0.475, 0.035, -0.07], [-0.33, 0.045, 0.05], [-0.19, 0.03, -0.03], [-0.4, -0.12, 0.08]];
   const cols = [0xd8405a, 0x3f8f8b, 0xf0c04a, 0x8a5fd0], cab = POSITS.map((p, i) => hoja(atlas.pon(196, 196, (c) => pintarPosit(c, p, i)), 0.112, 0.112, ...sitios[i], 0.012 + (i % 3) * 0.004, cols[i % 4]));
-  const fotos = [['La botadura', pintarNaveFoto, 0.02, 0.13, -0.08], ['Thalassa, primera escala', pintarThalassa, 0.2, 0.165, 0.06], ['Gélida, sonda 3', pintarGelida, 0.12, -0.06, 0.04]];
+  const fotos = [['La botadura', pintarNaveFoto, 0.02, 0.13, -0.08], ['Thalassa, primera vuelta', pintarThalassa, 0.2, 0.165, 0.06], ['Gélida, por Errante', pintarGelida, 0.12, -0.06, 0.04]];
   const cf = fotos.map(([t, f, x, y, g], i) => hoja(atlas.pon(230, 270, pintarPolaroid(t, f)), 0.128, 0.15, x, y, g, 0.005, cols[(i + 2) % 4], 0.45));
   const cn = hoja(atlas.pon(230, 270, pintarNota), 0.2, 0.235, 0.46, 0.075, -0.035, 0.01, 0xd8405a, 0.46);
   const hilo = (a, b, caida) => T.pon(M.mate, geoTubo([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - caida, a[2] + 0.004], b], 0.0011, { seg: 10, lados: 4 }), {}, { color: 0xc0283f });
@@ -2296,11 +2346,12 @@ export function init(escena, sitio = {}, opciones = {}) {
 
   /* ================================================================ montaje (por tandas) */
   function* montar() {
-    mat = crearMateriales(U, { calidad, renderer: o.renderer }); M = mat.M; yield 0.12;
+    mat = crearMateriales(U, { calidad }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
     papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
     mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
     S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
+    S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
     colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell });
     // favoritos en la balda: van fundidos en una malla y se «sacan» al cogerlos
@@ -2314,27 +2365,26 @@ export function init(escena, sitio = {}, opciones = {}) {
     T.mancha(S.ax0 + 0.21, S.b2 + 0.0008, S.zB + 0.155, 0.2, 0.17, 0.6);
     // taza, dado
     const etq = papel.pon(480, 128, pintarEtiquetaTaza), dd = crearD20(0.024, papel); yield 0.24;
-    papel.pintar(); yield 0.3; atlasFav.pintar(); yield 0.34;
     // luz de techo de la sala: muestras del panel para la sombra
     T.techo = { M: [], ocl: T.ocl }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) T.techo.M.push([i * 0.4, H - 0.1, j * 0.4]);
     T.preparar(); yield 0.36;
     const geos = [], lotes = [...T.lotes]; let tot = 0, hecho = 0; for (const [, p] of lotes) for (const q of p) tot += q.geo.attributes.position.count;
     for (const [m, piezas] of lotes) {
-      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 700)) / tot; geos.push(g); } hecho += n;
+      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
     if (calidad !== 'baja') { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
-    // manchas de contacto
+    // sombras de contacto
     { const c = lienzo(64, 64); pintarSombra(c); const m = new THREE.MeshBasicMaterial({ map: mat.T(c), transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'camarote:sombras'; M.sombras = m; const malla = new THREE.Mesh(geoSombras(T.sombras), m); malla.renderOrder = 1; malla.matrixAutoUpdate = false; grupo.add(malla); }
     yield 0.9;
-    /* ---- manta: se deja caer y se hornea ya posada ---- */
+    /* ---- manta: se pone como quedó al dejarla caer; si la sala no mide lo de siempre, se deja caer ahora ---- */
     { const c = S.cama, frente = S.zA + 0.034, nx = calidad === 'baja' ? 24 : 34, nz = calidad === 'baja' ? 24 : 36;
       manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
-      const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; grupo.add(manta.mesh); }
+      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
+      const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; geos.push(manta.geo); grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
     const ojo = (q, capas, vel) => {
@@ -2354,7 +2404,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const [u0, v0, u1, v1u] = papel.uv(etq), liso = [lerp(u0, u1, 0.47), lerp(v0, v1u, 0.6)], ext = geoParam(40, 5, (u, v) => { const a = -u * TAU, r = lerp(0.0385, 0.0415, smooth(v * 3)); return [Math.cos(a) * r, 0.006 + v * 0.088, Math.sin(a) * r]; }, { uv: (u, v) => [lerp(u0, u1, u), lerp(v0, v1u, v)] });
       const uvLiso = (g) => { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, ...liso); return g; }, asa = new THREE.TorusGeometry(0.026, 0.0052, 9, 22, Math.PI * 1.06); asa.scale(0.92, 1.12, 1); asa.rotateZ(-Math.PI * 0.53); asa.translate(0.039, 0.05, 0);
       const cuerpo = T.unir([ext, uvLiso(geoTorno([[0.001, 0.0], [0.034, 0.0], [0.0385, 0.006]], 40)), uvLiso(geoTorno([[0.0415, 0.094], [0.0408, 0.0965], [0.039, 0.0965], [0.0382, 0.094], [0.0365, 0.02], [0.03, 0.008], [0.001, 0.007]], 40)), uvLiso(asa)].map((geo) => ({ geo, col: [1, 1, 1] })));
-      const [px, py, pz] = S.P.taza; cuerpo.rotateY(-0.5); cuerpo.translate(px, py + 0.004, pz); agotar(T.hornear(cuerpo)); cuerpo.translate(-px, -py - 0.004, -pz);
+      const [px, py, pz] = S.P.taza; cuerpo.rotateY(-0.5); const enSala = cuerpo.clone().translate(px, py + 0.004, pz); agotar(T.hornear(enSala)); for (const k of ['aLuz', 'aSomb']) cuerpo.setAttribute(k, enSala.attributes[k]); geos.push(enSala);
+      globalThis.MALKEVNIA_HORNO?.guardar?.('camarote', geos);
       const g = new THREE.Group(); g.position.set(px, py + 0.004, pz); const malla = new THREE.Mesh(cuerpo, M.ceramica); malla.onBeforeRender = alPintar; g.add(malla);
       const cafeG = vestir(new THREE.CircleGeometry(0.0378, 30).rotateX(-Math.PI / 2), [0.35, 0.6, 0.25, 0.2], [0.8, 0.5], 0x2a130a), cafe = new THREE.Mesh(cafeG, M.cafe); cafe.onBeforeRender = alPintar; g.add(cafe); grupo.add(g);
       vapor = crearVapor(0.085, 0.2, 0.34); vapor.position.y = 0.09; g.add(vapor); const vapor2 = crearVapor(0.09, 0.2, 0.0); vapor2.position.set(...S.P.hervidor); vapor2.position.x += 0.01; grupo.add(vapor2);
@@ -2396,6 +2447,10 @@ export function init(escena, sitio = {}, opciones = {}) {
     const a = nivel[0] / 1.45; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.45)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
     U.uAmb.value = 0.95 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
     const techo = L.techo * lerp(0.1, 1, amortigua), fin = L.techo * lerp(0.1, 1, amortiguaObj); if (Math.abs(techo - techoUlt) > 0.03 || (Math.abs(techo - fin) < 0.004 && Math.abs(techoUlt - fin) > 0.0041)) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
+    // los reflejos siguen a las luces: con todo apagado, el barniz solo devuelve el ojo de buey
+    const am = lerp(0.25, 1, amortigua), pesos = [a, nivel[1] / 2.45, 0, 0, lerp(0.3, 1, techo) * am];
+    S.refleja.forEach(([, , , g, c], i) => { if (g === G_OJO) U.uRefCol.value[i].copy(U.uLuzCol.value[g]).multiplyScalar(0.42); else U.uRefCol.value[i].set(...c).multiplyScalar(pesos[g]); });
+    U.uRefAmb.value.set(1.5, 1.25, 1.8).multiplyScalar(lerp(0.85, 1, techo) * am).add(v3.set(0.09, 0.04, 0.25).multiplyScalar(a));
   }
 
   /* ================================================================ ojo de buey: planetas que pasan */
@@ -2492,7 +2547,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function arropar(si) { const c = S.cama, z = S.almo.cz - 0.03; manta.cuerpo = si ? { ax: -0.36, ay: c.y1 + 0.02, az: z, bx: 0.92, by: c.y1 - 0.005, bz: z + 0.03, r: 0.02, meta: 0.125 } : manta.cuerpo && { ...manta.cuerpo, meta: 0 }; manta.despertar(); if (si) manta.empujar(0.4, z, 0.9, -0.9, 1.1, 0.1, 0.8); }
   function levantarse() {
     if (modo !== 'tumbado' || guion) return false; modo = 'levantandose'; ui.pista(null); arropar(false); manta.empujar(0.1, S.zA - 0.5, 0.7, 1.1, 1.2, 0.35, 0.9); son()?.roce(); amortiguaObj = 1;
-    correr((function* () { yield* viaje(POSE.borde(), 1.4); yield* volver(0.95, [0.1, S.zA + 0.66, Math.PI]); ui.aviso('Has dormido unas horas. Te levantas descansado y con el café recién hecho.', { icono: '☕', ms: 5200 }); ui.pildora('Descansado', 90000); })()); return true;
+    correr((function* () { yield* viaje(POSE.borde(), 1.4); yield* volver(0.95, [0.1, S.zA + 0.66, Math.PI]); ui.aviso('Has dormido unas horas, de un tirón. El café está recién hecho.', { icono: '☕', ms: 5200 }); ui.pildora('Sueño al día', 90000); })()); return true;
   }
   function despertar() { if (modo === 'durmiendo') { saltar = true; return true; } return levantarse(); }
 
@@ -2504,13 +2559,13 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   let entrada = null;
   function abrirTerminal() {
-    const O = o.ordenador, datos = O.datos || O.data || {}, planetas = [['thalassa', 'Thalassa'], ['verdalia', 'Verdalia'], ['brasa', 'Brasa Menor'], ['gelida', 'Gélida'], ['opalia', 'Opalia'], ['izaro', 'Izaro'], ['abismo', 'El Abismo']].map(([id, name]) => ({ id, name, sub: 'destino de la ruta de navegación' }));
+    const O = o.ordenador, datos = O.datos || O.data || {}, planetas = undefined;   // sin lista propia: MALK-OS pone la suya
     const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
       onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
       onNavigate: (id) => salir(() => { if (id === 'camarote') return; emitir('teleport', { id, via: 'ordenador' }); if (o.irASala) o.irASala(id); else ui.aviso('En la nave, esto te llevaría a otra sala.', { icono: '🚪' }); }),
-      onCourse: (id) => { emitir('course', { id }); if (o.alRumbo) salir(() => o.alRumbo(id)); }, onCommand: (name, args) => emitir('command', { name, args }),
+      onCourse: (id, p) => { emitir('course', { id }); if (o.alRumbo && p?.universo !== null) salir(() => o.alRumbo(p?.universo || id)); }, onCommand: (name, args) => emitir('command', { name, args }),
       onOpenUrl: (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
       commands: {
         dormir: { group: 'camarote', usage: 'dormir', help: 'apaga las luces y a la litera', run: (_a, k) => { k.print('{d}Bajando las luces del camarote…{/}'); k.print('Buenas noches, capitán.'); setTimeout(() => { if (vivo && modo === 'terminal') salir(() => dormir()); }, 900); } },
@@ -2687,10 +2742,13 @@ export function init(escena, sitio = {}, opciones = {}) {
     await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
   }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
+  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 12) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
+  // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
+  function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   const listo = (async () => {
-    const conFuentes = fuentes(); const g = montar(); let t0 = performance.now();
-    for (;;) { const r = g.next(); if (r.done) break; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 14) { await respiro(); t0 = performance.now(); } if (!vivo) return null; }
-    await conFuentes; if (!vivo) return null; papel.pintar(); await respiro(); if (!vivo) return null; atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; o.progreso?.(1); emitir('listo', null); return api;
+    let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
+    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

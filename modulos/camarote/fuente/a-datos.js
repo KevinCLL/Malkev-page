@@ -109,6 +109,9 @@ function rng(seed) {
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Lienzo del que luego se leen los píxeles. Sin avisar, el navegador lo guarda en la tarjeta gráfica, y leerlo obliga a esperar a todo
+// lo que ella tenga en cola: al arrancar la nave, los sombreadores de todas las salas.
+const lienzoLeido = (w, h) => { const c = lienzo(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const hexNum = (h) => typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16);
 const rgba = (h, a) => { const n = hexNum(h); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 const mixHex = (a, b, t) => {
@@ -125,15 +128,17 @@ function textura(c, { srgb = true, rep = null, aniso = 8 } = {}) {
   t.anisotropy = aniso;
   return t;
 }
-// Mapa de normales a partir de un lienzo de alturas (gris), con bordes cíclicos para que se pueda repetir.
+// Mapa de normales a partir de un lienzo de alturas (gris) o de { width, height, alturas }, con bordes cíclicos para que se pueda repetir.
 function normalDesdeAltura(src, fuerza = 2.5) {
-  const w = src.width, h = src.height, s = src.getContext('2d').getImageData(0, 0, w, h).data;
-  const c = lienzo(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data;
-  const H = (x, y) => s[((((y + h) % h) * w) + ((x + w) % w)) * 4] / 255;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (H(x + 1, y) - H(x - 1, y)) * fuerza, dy = (H(x, y + 1) - H(x, y - 1)) * fuerza;
-    const nz = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-    o[i] = (-dx * nz * 0.5 + 0.5) * 255; o[i + 1] = (dy * nz * 0.5 + 0.5) * 255; o[i + 2] = (nz * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  const w = src.width, h = src.height; let H = src.alturas;
+  if (!H) { const s = src.getContext('2d').getImageData(0, 0, w, h).data; H = new Uint8Array(w * h); for (let i = 0; i < H.length; i++) H[i] = s[i * 4]; }
+  const c = lienzoLeido(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data, k = fuerza / 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
+    for (let x = 0; x < w; x++, i += 4) {
+      const dx = (H[f + (x < w - 1 ? x + 1 : 0)] - H[f + (x ? x - 1 : w - 1)]) * k, dy = (H[abajo + x] - H[arriba + x]) * k, nz = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      o[i] = 127.5 - dx * nz; o[i + 1] = 127.5 + dy * nz; o[i + 2] = 127.5 + nz; o[i + 3] = 255;
+    }
   }
   g.putImageData(out, 0, 0);
   return c;
@@ -149,8 +154,9 @@ function trama(g, w, h, a = 0.05) {
   g.restore();
 }
 function textoAjustado(g, texto, maxW, tam, peso = 600, familia = FONT_B, min = 10) {
-  let s = tam;
-  do { g.font = `${peso} ${s}px ${familia}`; if (g.measureText(texto).width <= maxW) break; s -= 1; } while (s > min);
+  // el ancho crece casi en proporción al cuerpo: se salta cerca del bueno y se afina, en vez de bajar de uno en uno
+  const mide = (s) => { g.font = `${peso} ${s}px ${familia}`; return g.measureText(texto).width; }, w = mide(tam); if (w <= maxW) return tam;
+  let s = tam - Math.max(1, Math.min(Math.ceil(tam * (1 - maxW / w)) - 1, Math.ceil(tam - min))); while (s > min && mide(s) > maxW) s -= 1;
   return s;
 }
 function lineas(g, texto, maxW) {

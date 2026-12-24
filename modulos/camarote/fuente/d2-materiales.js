@@ -62,50 +62,30 @@ function pintarOpalia(c) {
   g.putImageData(im, 0, 0);
 }
 function alturasPixel(n, f) {
-  const c = lienzo(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = clamp(f(x / n, y / n)) * 255, i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
-  g.putImageData(im, 0, 0); return c;
+  const d = new Uint8Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[y * n + x] = clamp(f(x / n, y / n)) * 255 + 0.5;
+  return { width: n, height: n, alturas: d };
 }
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
-// Un pequeño entorno para los reflejos (metal, barniz, cerámica). Necesita el renderer.
-function crearReflejos(renderer) {
-  if (!renderer) return null;
-  try {
-    const s = new THREE.Scene(), g = new THREE.BoxGeometry(1, 1, 1), mats = [];
-    const cubo = (x, y, z, w, h, d, c, i = 1, lado = THREE.FrontSide) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: lado }); mats.push(m); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(w, h, d); s.add(o); };
-    cubo(0, 0, 0, 9, 3, 7.5, '#2a1d3f', 0.35, THREE.BackSide);
-    cubo(0, -1.45, 0, 8.8, 0.05, 7.3, '#5a3726', 0.35);
-    for (const x of [-4.1, 4.1]) cubo(x, 1.3, 0, 0.12, 0.08, 6.5, '#a070ff', 7);
-    cubo(-2.8, 1.3, -3.4, 2.8, 0.08, 0.12, '#a070ff', 7); cubo(2.8, 1.3, -3.4, 2.8, 0.08, 0.12, '#a070ff', 7);
-    cubo(0, 1.45, 0, 1.2, 0.05, 1.2, '#f0dcff', 3);
-    cubo(0, -0.1, -3.6, 1.1, 1.1, 0.05, '#6f7bd8', 1.6);
-    cubo(-3.2, -0.2, -3.1, 0.25, 0.2, 0.25, '#ffc78a', 14); cubo(3.8, 0.1, -2.9, 0.35, 0.3, 0.35, '#ffb56e', 9); cubo(-1.1, -0.2, -3.0, 0.12, 0.12, 0.12, '#ffb56e', 16);
-    const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, 0.035); p.dispose(); g.dispose(); mats.forEach((m) => m.dispose());
-    return rt;
-  } catch (e) { console.warn('camarote: sin reflejos', e); return null; }
-}
-
-function crearMateriales(U, { calidad, renderer }) {
+function crearMateriales(U, { calidad }) {
   const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
-  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; };
-  const reflejos = alta ? crearReflejos(renderer) : null, env = reflejos?.texture || null;
+  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
-    if (env && refl) { m.envMap = env; m.envMapIntensity = refl; }
+    if (refl && alta) m.defines.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
     if (brillos && alta) m.defines.BRILLOS = 1; if (vaiven) m.defines.VAIVEN = 1;
-    m.userData.brillos = brillos; m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
+    m.userData.brillos = brillos; m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
   const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cv(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
+  const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
   std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
-  const ct = lienzo(tx(1024), tx(1024)), at = lienzo(ct.width, ct.height); pintarTarima(ct, at);
+  const ct = lienzo(tx(1024), tx(1024)), at = lienzoLeido(ct.width, ct.height); pintarTarima(ct, at);
   std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
-  const cl = lienzo(tx(512), tx(512)), al = lienzo(cl.width, cl.height); pintarListones(cl, al);
+  const cl = lienzo(tx(512), tx(512)), al = lienzoLeido(cl.width, cl.height); pintarListones(cl, al);
   std('liston', { map: T(cl, { rep }), normalMap: T(normalDesdeAltura(al, 1.4), { srgb: false, rep }), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
-  const ce = cv(512, 512, pintarEstuco);
+  const ce = cvLeido(512, 512, pintarEstuco);
   std('pared', { map: T(ce, { rep }), normalMap: T(normalDesdeAltura(ce, 0.9), { srgb: false, rep }), normalScale: N(0.5), roughness: 0.93 });
   std('capitone', { normalMap: T(normalDesdeAltura(alturasPixel(tx(256), capitone), 7), { srgb: false, rep }), normalScale: N(1), roughness: 0.78 }, { brillos: true });
   const nt = T(normalDesdeAltura(alturasPixel(128, urdimbre), 1.6), { srgb: false, rep });
@@ -120,14 +100,14 @@ function crearMateriales(U, { calidad, renderer }) {
   std('corcho', { map: T(cv(512, 256, pintarCorcho)), roughness: 1 });
   const cs = cv(256, 256, pintarSabana);
   std('sabana', { map: T(cs, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
-  const cp = lienzo(tx(512), tx(512)), ap = lienzo(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzo(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
+  const cp = lienzo(tx(512), tx(512)), ap = lienzoLeido(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzoLeido(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
   std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
   { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
   return {
-    M, texturas, reflejos, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
-    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); reflejos?.dispose(); },
+    M, texturas, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
+    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }

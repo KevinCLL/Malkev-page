@@ -29,7 +29,7 @@ function colocarPapeles({ T, M, S, atlas, layout, concha }) {
   const hoja = (r, w, h, x, y, giro, curva, col, alto = 0.42) => { const px = C.x + x * k, py = C.y + y; T.pon(M.papel, geoLamina(w, h, atlas.uv(r), { seg: 4, segV: 5, z: 0.0015, curva }), { x: px, y: py, z: z0, rz: giro }); const d = h * alto; chincheta(px - Math.sin(giro) * d, py + Math.cos(giro) * d, col); return [px - Math.sin(giro) * d, py + Math.cos(giro) * d, z0 + 0.013]; };
   const sitios = [[-0.535, 0.185, 0.06], [-0.395, 0.2, -0.05], [-0.25, 0.18, 0.03], [-0.475, 0.035, -0.07], [-0.33, 0.045, 0.05], [-0.19, 0.03, -0.03], [-0.4, -0.12, 0.08]];
   const cols = [0xd8405a, 0x3f8f8b, 0xf0c04a, 0x8a5fd0], cab = POSITS.map((p, i) => hoja(atlas.pon(196, 196, (c) => pintarPosit(c, p, i)), 0.112, 0.112, ...sitios[i], 0.012 + (i % 3) * 0.004, cols[i % 4]));
-  const fotos = [['La botadura', pintarNaveFoto, 0.02, 0.13, -0.08], ['Thalassa, primera escala', pintarThalassa, 0.2, 0.165, 0.06], ['Gélida, sonda 3', pintarGelida, 0.12, -0.06, 0.04]];
+  const fotos = [['La botadura', pintarNaveFoto, 0.02, 0.13, -0.08], ['Thalassa, primera vuelta', pintarThalassa, 0.2, 0.165, 0.06], ['Gélida, por Errante', pintarGelida, 0.12, -0.06, 0.04]];
   const cf = fotos.map(([t, f, x, y, g], i) => hoja(atlas.pon(230, 270, pintarPolaroid(t, f)), 0.128, 0.15, x, y, g, 0.005, cols[(i + 2) % 4], 0.45));
   const cn = hoja(atlas.pon(230, 270, pintarNota), 0.2, 0.235, 0.46, 0.075, -0.035, 0.01, 0xd8405a, 0.46);
   const hilo = (a, b, caida) => T.pon(M.mate, geoTubo([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - caida, a[2] + 0.004], b], 0.0011, { seg: 10, lados: 4 }), {}, { color: 0xc0283f });
