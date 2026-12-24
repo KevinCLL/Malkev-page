@@ -3561,7 +3561,7 @@ class Horno {
     this.antes = null; // la GPU avisa aquí de que le llega el turno al último paso...
     this.aviso = null; // ...y aquí de que lo ha acabado
     this.vueltas = 0; this.retraso = 0; // fotogramas esperando a que acabe, y de esos, los que ya estaba con él
-    this.eco = null; this.calma = -1e9; // valla suelta para saber lo que tarda en contestar, y cuándo contestó enseguida
+    this.eco = null; this.calma = -1e9; this.espera = 0; // valla suelta para saber lo que tarda en contestar, cuándo contestó enseguida y desde cuándo hace falta
     this.latido = 0; this.hueco = 0; // hora del último latido (0 si no hay trabajo), y el hueco mayor desde el último paso
     this.tira = null;
     this.flotante = !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
@@ -3579,7 +3579,7 @@ class Horno {
       const uniforms = { uCara: { value: 0 }, uTam: { value: 64 }, uCero: { value: 0 } };
       for (const k in pase.params) uniforms[k] = { value: pase.params[k] };
       m = {
-        clave, listo: false, espera: null, estrenado: false,
+        clave, listo: false, espera: null, sabido: false, estrenado: false, // compilado, conocidas sus variables y dibujado alguna vez
         mat: new THREE.ShaderMaterial({ vertexShader: HORNO_VERT, fragmentShader: pase.frag, defines: defs, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }),
       };
       m.mat.name = 'horno:' + pase.tipo;
@@ -3636,8 +3636,8 @@ class Horno {
   }
 
   /**
-   * Mientras hay trabajo, un latido cada pocos milisegundos. Entre fotogramas recoge lo que la tarjeta ha dejado leído, y si
-   * falta es que la página está ocupada con otra cosa: ese fotograma largo no es culpa del horno.
+   * Mientras hay trabajo, un latido cada pocos milisegundos. Entre fotogramas atiende lo que la tarjeta tiene listo, y si falta
+   * es que la página está ocupada con otra cosa: ese fotograma largo no es culpa del horno.
    */
   late() {
     if (this.latido) return;
@@ -3645,7 +3645,7 @@ class Horno {
     const tic = () => {
       const t = reloj();
       this.hueco = Math.max(this.hueco, t - this.latido);
-      this.recoge(t);
+      this.atiende(t);
       this.latido = this.cola.length || this.lecturas.length ? t : 0;
       if (this.latido) setTimeout(tic, 4);
     };
@@ -3677,19 +3677,17 @@ class Horno {
       this.presupuesto = Math.max(MINIMO, this.presupuesto * 0.6);
     } else if (this.seguido && dt < 21) this.presupuesto = Math.min(this.techo, this.presupuesto * 1.3);
     // Si la tarjeta está ocupada con lo de otros (al cargar), solo cabe un paso cada muchos fotogramas: que lleve el trabajo de todos ellos
-    const ajenas = this.vueltas - this.retraso, llena = ajenas > 2, tope = this.presupuesto * (llena ? Math.min(12, ajenas) : 1);
+    const ajenas = this.vueltas - this.retraso, tope = this.presupuesto * (ajenas > 4 ? Math.min(12, ajenas) : 1);
     this.vueltas = this.retraso = 0;
     if (gl.fenceSync) this.antes = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     let gastado = 0;
     this.aparte(() => {
       let vueltas = 0;
       while (gastado < tope && this.cola.length && vueltas++ < 64) {
-        const t = this.siguiente(gastado > 0 && !llena);
+        const t = this.siguiente(gastado > 0);
         if (!t) break;
-        const estreno = !llena && !t.cancelado && !t.pases[t.i].molde.estrenado;
-        gastado += this.avanza(t, estreno ? MINIMO : tope - gastado);
+        gastado += this.avanza(t, tope - gastado);
         if (t.hecho || t.cancelado) this.cola.splice(this.cola.indexOf(t), 1);
-        if (estreno) break;
       }
     });
     if (gastado && gl.fenceSync) { this.aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
@@ -3706,12 +3704,12 @@ class Horno {
     this.r.setRenderTarget(pase.destino, 0);
     this.compilando++;
     m.espera = (this.r.compileAsync ? this.r.compileAsync(this.escena, this.cam) : Promise.resolve())
-      .catch(() => {}).then(() => { m.listo = true; this.compilando--; this.programa(); });
+      .catch(() => {}).then(() => { m.listo = true; m.sabido ||= !this.r.getContext().fenceSync; this.compilando--; this.programa(); });
   }
 
   // Primer trabajo de la cola que puede seguir: con el sombreador de su pase ya compilado y, si va a pintar el color, con las alturas
   // medidas. La tarjeta no termina de preparar un programa hasta que lo dibuja por primera vez, y eso puede llevarse un fotograma: los
-  // nuevos se estrenan de uno en uno, con poco trabajo y sin nada más en ese paso (`conocidos` los deja para el siguiente).
+  // nuevos se estrenan de uno en uno, cada uno al principio de un paso (con `conocidos` se dejan para el siguiente).
   // De paso pide los de los pases que vienen detrás. En Windows cada uno tarda, y a la vez se espera solo por el más lento.
   siguiente(conocidos) {
     let listo = null;
@@ -3719,7 +3717,7 @@ class Horno {
       if (t.cancelado) { listo ??= t; continue; }
       for (let i = t.i; i < t.pases.length; i++) this.compila(t.pases[i]);
       const P = t.pases[t.i], m = P.molde;
-      if (m.listo && !(t.leyendo && P.tipo === 'color') && (m.estrenado || !conocidos)) listo ??= t;
+      if (m.sabido && !(t.leyendo && P.tipo === 'color') && (m.estrenado || !conocidos)) listo ??= t;
       if (listo && this.compilando >= this.hilos) break;
     }
     return listo;
@@ -3730,7 +3728,7 @@ class Horno {
     if (t.cancelado) return 0;
     const P = t.pases[t.i], S = P.muestra ? LADO : P.destino.width, peso = coste(P.tipo, S);
     const m = this.molde(P), u = m.mat.uniforms;
-    m.estrenado = true;
+    m.listo = m.sabido = m.estrenado = true;
     if (t.f === 0 && t.y === 0) P.antes?.();
     for (const k in P.params) u[k].value = P.params[k];
     if (P.muestra) { // las seis caras de una vez, en fila
@@ -3797,46 +3795,47 @@ class Horno {
     const aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     t.leyendo = true;
-    this.lecturas.push({ t, pbo, aviso, datos, desde: 0, fin: () => { t.leyendo = false; listo(percentiles(datos, flota, oceano)); } });
+    this.lecturas.push({ t, pbo, aviso, datos, fin: () => { t.leyendo = false; listo(percentiles(datos, flota, oceano)); } });
   }
 
   /**
-   * Recoge las lecturas que ya han llegado. Aunque el dato lleve rato listo, Chrome no lo entrega hasta haber despachado todo lo que
-   * tenga en cola, y ahí se queda parada la página: con treinta sombreadores por preparar, más de una décima. Se espera a un rato en
-   * que la tarjeta conteste enseguida, medio segundo como mucho.
+   * Dos cosas paran la página hasta que Chrome ha despachado todo lo que la tarjeta tenga en cola, aunque el dato lleve rato listo: leer
+   * las alturas y preguntar qué variables tiene un programa nuevo. Con la nave cargando es más de una décima. Se hacen aquí, de una en
+   * una y cuando la tarjeta contesta enseguida; si no hay manera, a los tres segundos.
    */
-  recoge(t) {
-    if (!this.lecturas.length) return;
+  atiende(t) {
     const gl = this.r.getContext();
-    if (gl.isContextLost()) { for (const l of this.lecturas) l.t.cancelado = true; this.lecturas.length = 0; return; }
-    let prisa = false, hay = false;
-    for (const l of this.lecturas) {
-      if (!l.t.cancelado && !l.desde && !this.falta(l.aviso)) l.desde = t;
-      if (l.desde) { hay = true; prisa ||= t - l.desde > 500; }
+    if (gl.isContextLost()) { for (const l of this.lecturas) l.t.cancelado = true; this.lecturas.length = 0; this.eco = null; return; }
+    this.lecturas = this.lecturas.filter((l) => { if (l.t.cancelado) { gl.deleteSync(l.aviso); gl.deleteBuffer(l.pbo); } return !l.t.cancelado; });
+    const l = this.lecturas.find((x) => !this.falta(x.aviso));
+    let nuevo = null;
+    if (!l) for (const m of this.moldes.values()) if (m.listo && !m.sabido) { nuevo = m; break; }
+    if (!l && !nuevo) { this.espera = 0; return; }
+    this.espera ||= t;
+    if (!this.responde(t, t - this.espera)) return;
+    if (nuevo) {
+      const p = this.r.properties.get(nuevo.mat).currentProgram;
+      p?.getUniforms(); p?.getAttributes();
+      nuevo.sabido = true;
+      return;
     }
-    const ya = hay && (this.responde(t) || prisa);
-    this.lecturas = this.lecturas.filter((l) => {
-      if (!l.t.cancelado) {
-        if (!l.desde || !ya) return true;
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo);
-        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, l.datos);
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        l.fin();
-      }
-      gl.deleteSync(l.aviso); gl.deleteBuffer(l.pbo);
-      return false;
-    });
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, l.datos);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteSync(l.aviso); gl.deleteBuffer(l.pbo);
+    this.lecturas.splice(this.lecturas.indexOf(l), 1);
+    l.fin();
   }
 
-  /** ¿Contesta la tarjeta enseguida? Se le manda una valla suelta y se mira lo que tarda en volver. */
-  responde(t) {
+  /** ¿Contesta la tarjeta enseguida? Se le manda una valla suelta y se mira lo que tarda en volver: cuanto más se lleva esperando, más vale. */
+  responde(t, espera) {
     const gl = this.r.getContext();
-    if (t - this.calma < 20) return true;
+    if (t - this.calma < 20 || espera > 3000) return true;
     if (this.eco) {
       if (this.falta(this.eco.valla)) return false;
       const tardo = t - this.eco.t;
       gl.deleteSync(this.eco.valla); this.eco = null;
-      if (tardo < 50) { this.calma = t; return true; }
+      if (tardo < 50 + espera / 20) { this.calma = t; return true; }
     }
     this.eco = { valla: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t };
     gl.flush();
@@ -3895,16 +3894,18 @@ class Mapas {
       if (!this.niv) pases.push({ ...pase, destino: H.franja(), muestra: true,
         despues: (t, ya) => H.mide(R.oceano, t, ya, (niv) => { this.niv = niv; R.color.params.uNiv.copy(niv); this.alNivel?.(niv); }) });
       pases.push({ ...pase, destino: d.relieve });
+    }
+    if (R.nubes) { // antes que el color, que tiene que esperar a las alturas
+      d.nubes = H.nuevoCubo(Math.min(cara, 1024), false);
+      pases.push({ tipo: 'nubes', destino: d.nubes, frag: R.nubes.frag, variante: '', defines: R.nubes.defines, params: R.nubes.params });
+    }
+    if (R.relieve) {
       d.color = H.nuevoCubo(cara, false);
       pases.push({ tipo: 'color', destino: d.color, frag: R.color.frag, variante: R.color.variante, defines: R.color.defines, params: R.color.params, antes: () => { R.color.params.uRelieve = d.relieve.texture; } });
     }
     if (R.gas) {
       d.color = H.nuevoCubo(cara, false);
       pases.push({ tipo: 'gas', destino: d.color, frag: R.gas.frag, variante: '', defines: R.gas.defines, params: R.gas.params });
-    }
-    if (R.nubes) {
-      d.nubes = H.nuevoCubo(Math.min(cara, 1024), false);
-      pases.push({ tipo: 'nubes', destino: d.nubes, frag: R.nubes.frag, variante: '', defines: R.nubes.defines, params: R.nubes.params });
     }
     return { d, pases };
   }
