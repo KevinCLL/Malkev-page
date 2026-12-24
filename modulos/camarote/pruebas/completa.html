@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap"><style>html,body{margin:0;background:#000;overflow:hidden}canvas#c{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { init } from './modulos/camarote/camarote.js';
+import * as Ord from './modulos/ordenador-abordo/ordenador-abordo.js';
+import datos from './modulos/ordenador-abordo/datos-malkevnia.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(+(q.get('dpr') || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05030c);
+const cam = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 200); cam.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight(0x9d8cff, 0x120c22, .55)); scene.add(new THREE.AmbientLight(0x6050a0, .35));
+const l = new THREE.PointLight(new THREE.Color(0xe0a8ff).lerp(new THREE.Color(0xffffff), .55), 22, 0, 1.6); l.position.set(0, 2.65, 0); scene.add(l);
+const player = { x: 0, z: 2.6, yaw: 0, pitch: 0 }; window.player = player; window.eventos = [];
+const t0 = performance.now();
+const C = init(scene, { width: +(q.get('w') || 9), depth: +(q.get('d') || 7.5) }, { camera: cam, renderer, calidad: q.get('calidad') || 'alta', ordenador: { init: Ord.init, datos, ROOMS: Ord.ROOMS }, alTecho: (f) => { l.intensity = 22 * f; }, emitir: (e, d) => eventos.push([e, d]), suspender() { eventos.push('suspender'); }, reanudar() { eventos.push('reanudar'); }, irASala: q.get('nave') ? (id) => eventos.push('ir ' + id) : null });
+window.C = C; window.THREE = THREE; window.cam = cam; window.renderer = renderer; window.scene = scene;
+const comp = new EffectComposer(renderer); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .55, .5, .82)); comp.addPass(new OutputPass()); window.comp = comp;
+window.ver = (x, y, z, tx, ty, tz, n = 1) => { cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); const e = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ'); player.x = x; player.z = z; player.yaw = e.y; player.pitch = e.x; player.eye = y; paso(n); return C.etiqueta; };
+window.paso = (n = 1, dt = 1 / 60, dib = true) => { for (let i = 0; i < n; i++) { if (!C.ocupado) { cam.position.set(player.x, player.eye ?? 1.65, player.z); cam.rotation.set(player.pitch, player.yaw, 0, 'YXZ'); cam.updateMatrixWorld(); } C.update(dt, player); } if (dib) comp.render(); return [C.modo, C.etiqueta]; };
+await C.listo; window.info = { ms: Math.round(performance.now() - t0) };
+paso(1); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam); info.calls = renderer.info.render.calls; info.tris = renderer.info.render.triangles; info.programs = renderer.info.programs.length; info.tex = renderer.info.memory.textures; renderer.info.autoReset = true;
+window.listo = true;
+</script></body></html>

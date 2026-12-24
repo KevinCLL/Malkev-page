@@ -161,20 +161,20 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     for (let f = 0; f < 5; f++) { const n = f === 4 ? 7 : 13, w = f === 4 ? [0.03, 0.03, 0.03, 0.19, 0.03, 0.03, 0.03] : null; let x = -0.205; for (let i = 0; i < n; i++) { const kw = w ? w[i] : 0.0285; T.pon(M.satin, geoCaja(kw - 0.003, 0.009, 0.021, { r: 0.002, paso: 1 }), { x: x + kw / 2, y: 0.021, z: -0.052 + f * 0.0255 }, { color: (f === 0 && i === 0) ? 0xc96a8a : (i === 12 || f === 4 && i !== 3) ? 0x5d5288 : 0xa79dcf }); x += kw + (w ? 0.0035 : 0.0031); } }
   });
   // flexo articulado
-  P.flexo = [dx0 + 0.44, 1.27, zB + 0.42];
+  P.flexo = [dx0 + 0.27, 1.27, zB + 0.46];
   {
-    const b = [dx0 + 0.2, yM, zB + 0.2], c = [dx0 + 0.13, 1.14, zB + 0.24], t = [dx0 + 0.42, 1.33, zB + 0.4];
+    const b = [dx0 + 0.15, yM, zB + 0.16], c = [dx0 + 0.09, 1.13, zB + 0.17], t = [dx0 + 0.23, 1.33, zB + 0.42];
     T.pon(M.metal, geoTorno([[0.001, 0.028], [0.03, 0.027], [0.078, 0.016], [0.082, 0.006], [0.08, 0]].reverse(), 30), { x: b[0], y: b[1], z: b[2] }, { color: LATON });
     for (const [p, q] of [[b, c], [c, t]]) for (const o of [-0.011, 0.011]) T.pon(M.metal, geoTubo([[p[0], p[1] + 0.02, p[2] + o], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 0.01, (p[2] + q[2]) / 2 + o], [q[0], q[1], q[2] + o]], 0.0048, { seg: 5, lados: 6 }), {}, { color: LATON });
     T.pon(M.metal, new THREE.CylinderGeometry(0.014, 0.014, 0.04, 14), { x: c[0], y: c[1], z: c[2], rx: Math.PI / 2 }, { color: ACERO });
     T.pon(M.satin, geoTorno([[0.09, -0.075], [0.066, -0.01], [0.034, 0.04], [0.02, 0.05], [0.001, 0.052]], 30), { x: t[0] + 0.03, y: t[1] - 0.02, z: t[2] + 0.03, rz: 0.2, rx: 0.12 }, { color: 0x8a3f63 });
     T.pon(M.neonFlexo, new THREE.SphereGeometry(0.03, 14, 10), { x: t[0] + 0.038, y: t[1] - 0.06, z: t[2] + 0.034 }, { color: new THREE.Color(3.2, 2.5, 1.7) });
-    T.punto(G_FLEXO, [t[0] + 0.045, t[1] - 0.08, t[2] + 0.04], 0.42, { r: 0.03, n: [0.18, -1, 0.14], cono: [0.5, -0.55], alcance: 3.4, muestras: 4 });
-    T.punto(G_FLEXO, [t[0] + 0.045, t[1] - 0.08, t[2] + 0.04], 0.5, { r: 0.03, n: [0.18, -1, 0.14], cono: [0.72, 0.3], alcance: 2.6 });
+    T.punto(G_FLEXO, [t[0] + 0.045, t[1] - 0.08, t[2] + 0.04], 0.34, { r: 0.03, n: [0.3, -1, 0.14], cono: [0.5, -0.55], alcance: 3.4, muestras: 4 });
+    T.punto(G_FLEXO, [t[0] + 0.045, t[1] - 0.08, t[2] + 0.04], 0.3, { r: 0.03, n: [0.3, -1, 0.14], cono: [0.72, 0.3], alcance: 2.6 });
     T.mancha(b[0], yM + 0.001, b[2], 0.13, 0.13, 0.55);
   }
   // cuaderno, boli y bandeja del dado
-  T.en({ x: dx0 + 0.47, y: yM, z: zB + 0.55, ry: 0.2 }, () => { T.caja(M.mate, [-0.075, 0.075], [0, 0.012], [-0.105, 0.105], { r: 0.003, color: 0x2f2a55, paso: 1 }); T.caja(M.mate, [-0.071, 0.071], [0.012, 0.0145], [-0.1, 0.1], { r: 0.001, color: 0xefe7d6, paso: 1, ocl: false }); T.pon(M.metal, new THREE.CylinderGeometry(0.0038, 0.0038, 0.135, 10), { x: 0.02, y: 0.019, z: 0, rx: Math.PI / 2, rz: 0.5, orden: 'YXZ' }, { color: LATON }); });
+  T.en({ x: dx0 + 0.36, y: yM, z: zB + 0.56, ry: 0.24 }, () => { T.caja(M.mate, [-0.075, 0.075], [0, 0.012], [-0.105, 0.105], { r: 0.003, color: 0x2f2a55, paso: 1 }); T.caja(M.mate, [-0.071, 0.071], [0.012, 0.0145], [-0.1, 0.1], { r: 0.001, color: 0xefe7d6, paso: 1, ocl: false }); T.pon(M.metal, new THREE.CylinderGeometry(0.0038, 0.0038, 0.135, 10), { x: 0.02, y: 0.019, z: 0, rx: Math.PI / 2, rz: 0.5, orden: 'YXZ' }, { color: LATON }); });
   P.dado = [dx1 - 0.23, yM + 0.006, zB + 0.27];
   T.pon(M.tejido, geoTorno([[0.001, 0.005], [0.1, 0.005], [0.108, 0.008], [0.118, 0.03], [0.124, 0.03], [0.122, 0.004], [0.12, 0]].reverse(), 6), { x: P.dado[0], y: yM, z: P.dado[2], ry: 0.3 }, { color: 0x5a2b3a });
   P.taza = [dx1 - 0.36, yM, zB + 0.55];
