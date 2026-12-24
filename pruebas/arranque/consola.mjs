@@ -1,8 +1,9 @@
 // Abre `node probar` como quien la lanza a mano, en su propia consola, y pulsa Ctrl+C. No es lo mismo que matarla: la consola se
 // lo dice a la vez a todos los programas que cuelgan de ella, también a los servidores y a PostgreSQL.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
+import { setTimeout as esperar } from 'node:timers/promises';
 
 // En Windows, Ctrl+C solo se puede mandar desde dentro de la consola: este PowerShell deja la suya y se engancha a la otra.
 const POWERSHELL = `
@@ -49,7 +50,14 @@ export function abrirEnConsola(args, { clic = false } = {}) {
     const p = spawn(process.execPath, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const flujo of [p.stdout, p.stderr]) createInterface({ input: flujo }).on('line', (l) => dicho.push(l));
     const fin = once(p, 'exit').then(([codigo]) => codigo);
-    return { dicho, fin, ctrlC: () => { process.kill(-p.pid, 'SIGINT'); return fin; } };
+    const ctrlC = async () => {
+      // El aviso les llega a todos a la vez, y a veces los servidores se van antes de que se entere quien los lanzó: aquí, siempre.
+      for (const hijo of spawnSync('pgrep', ['-P', String(p.pid)], { encoding: 'utf8' }).stdout.match(/\d+/g) ?? []) process.kill(Number(hijo), 'SIGINT');
+      await esperar(100);
+      process.kill(-p.pid, 'SIGINT');
+      return fin;
+    };
+    return { dicho, fin, ctrlC };
   }
   const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', POWERSHELL], {
     env: { ...process.env, MK_NODE: process.execPath, MK_ARGS: args.map((a) => `"${a}"`).join(' '), MK_CLIC: clic ? '1' : '' }, stdio: ['pipe', 'pipe', 'pipe'],

@@ -73,7 +73,8 @@ function servidor(nombre, args, cwd, env) {
   const registro = join(REGISTROS, `${nombre}.log`);
   writeFileSync(registro, '');
   const p = lanzar(registro, process.execPath, args, { cwd, env });
-  p.on('exit', (codigo) => {
+  p.on('exit', async (codigo) => {
+    await esperar(500); // Ctrl+C les llega a todos a la vez, y un servidor puede haberse ido antes de que se entere este programa
     if (cerrando) return;
     console.error(`\n  ✗ Se ha parado «${nombre}» (código ${codigo}):\n\n${ultimas(registro)}\n\n  Todo lo que escribió está en ${registro}`);
     cerrar(1);
