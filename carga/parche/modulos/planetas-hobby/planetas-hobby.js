@@ -1288,13 +1288,19 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
     adaptar(crudo, dt);
   }
   function bucle(now) { raf = requestAnimationFrame(bucle); const dt = (now - ultimoT) / 1000; ultimoT = now; update(dt); }
-  /** Compila todo lo que se va a ver, todo a la vez y sin parar la página, y pinta un fotograma: el primero de verdad ya no da un tirón. */
+  /** Compila a la vez y sin parar la página todo lo que se va a ver, pinta un fotograma con el museo entero dentro y espera a que la tarjeta lo termine: lo que se estrena, se estrena a oscuras. */
   async function preparar() {
     pausar();
+    const espera = async (ms, falta) => { for (const fin = performance.now() + ms; sup && performance.now() < fin && falta();) await new Promise((r) => setTimeout(r, 8)); };
     try {
       renderer.setRenderTarget(composer.readBuffer); renderer.compile(sup.scene, camera); renderer.setRenderTarget(null);   // para el mismo tipo de búfer en el que pinta el RenderPass
-      for (const fin = performance.now() + 8000; sup && performance.now() < fin && renderer.info.programs.some((p) => !p.isReady());) await new Promise((r) => setTimeout(r, 8));
-      if (sup) composer.render(0);
+      await espera(8000, () => renderer.info.programs.some((p) => !p.isReady()));
+      if (sup) {
+        const fuera = []; sup.scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; fuera.push(o); } });   // también lo que la cámara aún no mira
+        try { composer.render(0); } finally { for (const o of fuera) o.frustumCulled = true; }
+        const g = renderer.getContext(), f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();
+        await espera(2000, () => g.clientWaitSync(f, 0, 0) === g.TIMEOUT_EXPIRED); g.deleteSync(f);
+      }
     } catch (e) { console.warn('museo: compilar', e); } finally { renderer.setRenderTarget(null); if (sup) reanudar(); }
   }
   function pausar() { pausado = true; cancelAnimationFrame(raf); raf = 0; }

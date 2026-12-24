@@ -48,13 +48,19 @@ PARCHES = [
      'el museo se compila detrás del fundido: congelaba medio segundo el primer fotograma'),
     ('integracion.js', "        $('fade').style.opacity = 1; await wait(600);\n        try { ctrl.dispose(); } catch {}", "        await window.MALKEVNIA_FUNDIDO.aNegro();\n        try { ctrl.dispose(); } catch {}", ''),
     ('modulos/planetas-hobby/planetas-hobby.js', "  function pausar() { pausado = true;",
-     "  /** Compila todo lo que se va a ver, todo a la vez y sin parar la página, y pinta un fotograma: el primero de verdad ya no da un tirón. */\n"
+     "  /** Compila a la vez y sin parar la página todo lo que se va a ver, pinta un fotograma con el museo entero dentro y espera a que la tarjeta lo termine: lo que se estrena, se estrena a oscuras. */\n"
      "  async function preparar() {\n"
      "    pausar();\n"
+     "    const espera = async (ms, falta) => { for (const fin = performance.now() + ms; sup && performance.now() < fin && falta();) await new Promise((r) => setTimeout(r, 8)); };\n"
      "    try {\n"
      "      renderer.setRenderTarget(composer.readBuffer); renderer.compile(sup.scene, camera); renderer.setRenderTarget(null);   // para el mismo tipo de búfer en el que pinta el RenderPass\n"
-     "      for (const fin = performance.now() + 8000; sup && performance.now() < fin && renderer.info.programs.some((p) => !p.isReady());) await new Promise((r) => setTimeout(r, 8));\n"
-     "      if (sup) composer.render(0);\n"
+     "      await espera(8000, () => renderer.info.programs.some((p) => !p.isReady()));\n"
+     "      if (sup) {\n"
+     "        const fuera = []; sup.scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; fuera.push(o); } });   // también lo que la cámara aún no mira\n"
+     "        try { composer.render(0); } finally { for (const o of fuera) o.frustumCulled = true; }\n"
+     "        const g = renderer.getContext(), f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();\n"
+     "        await espera(2000, () => g.clientWaitSync(f, 0, 0) === g.TIMEOUT_EXPIRED); g.deleteSync(f);\n"
+     "      }\n"
      "    } catch (e) { console.warn('museo: compilar', e); } finally { renderer.setRenderTarget(null); if (sup) reanudar(); }\n"
      "  }\n"
      "  function pausar() { pausado = true;", ''),
@@ -64,7 +70,9 @@ PARCHES = [
      "      const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();\n      if (document.pointerLockElement) document.exitPointerLock();\n      N.setAway(true); cm()?.setEnabled(false); window.AudioNave?.setMuted(true); mode('vuelo');\n      const wrap = document.createElement('div'); wrap.id = 'uniWrap'; wrap.style.opacity = 0;",
      'el vuelo, igual'),
     ('integracion.js', "        $('fade').style.opacity = 1; await wait(600);\n        try { v?.stop?.(); v?.dispose?.(); } catch {}", "        await window.MALKEVNIA_FUNDIDO.aNegro();\n        try { v?.stop?.(); v?.dispose?.(); } catch {}", ''),
-    ('integracion.js', "        emit('modeready', { mode: 'vuelo', id: null, instancia: v });", "        await luz.negro; wrap.style.opacity = '';\n        emit('modeready', { mode: 'vuelo', id: null, instancia: v });", ''),
+    ('integracion.js', "        emit('modeready', { mode: 'vuelo', id: null, instancia: v });\n        v.start();",
+     "        await luz.negro; wrap.style.opacity = '';\n        emit('modeready', { mode: 'vuelo', id: null, instancia: v });\n        v.start(); await v.preparado;   // y lo que los fenómenos hayan metido en la escena, también a oscuras",
+     'el vuelo se destapa cuando ya está todo negro y puede moverse'),
     # --- la pantalla de carga de los viajes: solo si de verdad se espera
     ('modulos/intro/montaje.js', "indeterminada: true, retardo: 400 });", "indeterminada: true, retardo: 900 });",
      'el modo empieza ahora medio segundo antes: con 0,4 s asomaba en viajes que se abren enseguida'),

@@ -451,7 +451,7 @@ export default async function integrar(N) {
           } });
         await luz.negro; wrap.style.opacity = '';
         emit('modeready', { mode: 'vuelo', id: null, instancia: v });
-        v.start();
+        v.start(); await v.preparado;   // y lo que los fenómenos hayan metido en la escena, también a oscuras
       } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false; mode('nave', N.lastRoom?.id); N.showPanel('Mandos', 'Fallo de los mandos', 'No se pudo iniciar el vuelo libre.'); }
       $('fade').style.opacity = 0;
     };
