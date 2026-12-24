@@ -42,6 +42,9 @@ PARCHES = [
     ('integracion.js', "tex.image = term.canvas;",
      "N.anim.push(() => { if (tex.userData.sucia && window.Malkevnia.visibilidad?.ve('ordenador')) { tex.userData.sucia = false; tex.needsUpdate = true; } }); tex.image = term.canvas;",
      'y al volver a verla se pone al día'),
+    ('modulos/ordenador-abordo/ordenador-abordo.js', "const baseUrl = opts.baseUrl ?? 'https://malkevnia.com';",
+     "const enLaWeb = (() => { try { return window.parent !== window && window.parent.location.origin === location.origin; } catch { return false; } })();\n  const baseUrl = opts.baseUrl ?? (enLaWeb ? location.origin : 'https://malkevnia.com');",
+     'dentro de la web, «abrir» lleva a la entrada en esa misma web'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
@@ -193,7 +196,8 @@ try {
   const r = await fetch(new URL('../bitacora/posts.json', import.meta.url));
   if (r.ok) {
     const j = await r.json(), extracto = new Map(fijas.map(p => [p.u, p.r]));
-    const l = (j.posts || j).filter(p => p?.title && p?.date).map(p => ({ f: String(p.date).slice(0, 10), t: p.title, u: p.url, r: extracto.get(p.url) || p.description || '', g: p.tags || [] }));
+    const ruta = u => { const x = new URL(u, 'https://malkevnia.com'); return x.pathname + x.search + x.hash; };   // la consola le pone delante su dominio
+    const l = (j.posts || j).filter(p => p?.title && p?.date && p?.url).map(p => { const u = ruta(p.url); return { f: String(p.date).slice(0, 10), t: p.title, u, r: extracto.get(u) || p.description || '', g: p.tags || [] }; });
     if (l.length) posts = l;
   }
 } catch (e) { console.warn('ordenador: se queda con las entradas de reserva', e); }
