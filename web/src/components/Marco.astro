@@ -1,0 +1,16 @@
+---
+/** El iframe de un módulo a pantalla completa. Lo que traiga la dirección de la web tras la almohadilla pasa tal cual a la suya. */
+interface Props { src: string; titulo: string; class?: string }
+const { src, titulo, class: clase } = Astro.props;
+---
+<iframe class:list={['modulo', clase]} {src} title={titulo} autofocus allow="fullscreen; autoplay; gamepad; gyroscope; accelerometer; clipboard-write"></iframe>
+<script is:inline>
+  {
+    const marco = document.currentScript.previousElementSibling;
+    if (location.hash.length > 1 && !marco.src.endsWith(location.hash)) marco.src = marco.src.split('#')[0] + location.hash;
+  }
+</script>
+
+<style>
+  .suelto { position: fixed; inset: var(--casco) 0 0; width: 100%; height: calc(100% - var(--casco)); border: 0; outline: 0; display: block; z-index: 1; }
+</style>

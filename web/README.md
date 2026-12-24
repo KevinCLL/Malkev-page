@@ -71,6 +71,22 @@ Rutas extra: `/feed.xml` (RSS), `/sitemap.xml`, `/api/salud` (salud para Docker:
 `{ estado, baseDeDatos, catalogo }`) y redirecciones 301 desde las URL antiguas
 (Jekyll `/blog/AAAA/MM/DD/slug/`, `/blog.html`, `/archivo.html`; WordPress `/?p=…`).
 
+### La nave se carga una vez
+
+Cargar la nave cuesta unos segundos, así que se hace una vez por visita. La web cambia de página sin
+tirar el documento (`<ClientRouter />` de Astro) y solo sustituye `#pagina`. El iframe de la nave va
+fuera, en `#nave-viva`: en la portada o leyendo una entrada se queda dormida, sin dibujar ni sonar, y
+al volver a una sala se despierta y va allí. De eso se ocupa
+[`src/scripts/nave-viva.ts`](src/scripts/nave-viva.ts), con dos funciones que ofrece la nave:
+`Malkevnia.ir('sala=juegos')` y `Malkevnia.dormir(true)`. Con una build que no las traiga, cada
+página carga la nave de nuevo.
+
+Dormida ocupa memoria, así que a los 20 minutos se suelta. En pantallas táctiles, a los 3, y también al
+entrar en `/planetas` o en `/museos`, que son otra escena 3D.
+
+Como el documento no cambia, los `<script>` de una página se ejecutan solo la primera vez que se entra
+en ella: lo que haya que hacer en cada visita va en el evento `astro:page-load`.
+
 ## Módulos
 
 Los demás hilos del proyecto construyen cada pieza en 3D como un **módulo**: una carpeta

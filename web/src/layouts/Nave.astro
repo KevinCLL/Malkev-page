@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import { sala as buscarSala, salas } from '../lib/salas';
 import Estrellas from '../components/Estrellas.astro';
 
@@ -41,8 +42,13 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
         sale del iframe y ocupa la ventana, en vez de quedar anidada. Para incrustar una
         página a propósito (p. ej. en una pantalla de la nave), añade ?embebido a su URL. */}
     <script is:inline>if (window.top !== window.self && !new URLSearchParams(location.search).has('embebido')) { try { window.top.location.replace(location.href); } catch {} }</script>
+    {/* Se cambia de página sin tirar el documento: así la nave, que tarda en cargar, sigue viva (scripts/nave-viva.ts). */}
+    <ClientRouter fallback="swap" />
+    <script>import '../scripts/nave-viva';</script>
   </head>
-  <body class:list={{ inmersivo }}>
+  <body>
+    <slot name="nave" />
+    <div id="pagina" class:list={{ inmersivo }}>
     {!inmersivo && <Estrellas />}
     {cabecera && (
       <header class="casco">
@@ -76,6 +82,7 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
         <a href="/feed.xml">RSS</a>
       </footer>
     )}
+    </div>
   </body>
 </html>
 
@@ -99,19 +106,23 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
   html { background: var(--void); scroll-padding-top: calc(var(--casco) + 16px); }
   body {
     margin: 0;
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
     background: radial-gradient(ellipse at 50% -20%, #231640 0%, var(--void) 60%) fixed;
     color: var(--text);
     font: 400 17px/1.65 var(--f-body);
   }
+  /* La página que se lee. La nave va fuera de ella para que siga cargada al cambiar de una a otra. */
+  #pagina { min-height: 100dvh; display: flex; flex-direction: column; }
+  #nave-viva { position: fixed; inset: 0; z-index: 20; background: #000; }
+  #nave-viva[data-dormida] { visibility: hidden; }
+  #nave-viva iframe { display: block; width: 100%; height: 100%; border: 0; outline: 0; }
+  #nave-viva .volver { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px; color: var(--text); text-decoration: none; font: 600 13px var(--f-mono); }
+  #nave-viva .volver[hidden] { display: none; }
   a { color: var(--accent); }
   a:hover { color: var(--glow); }
   :focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; border-radius: 4px; }
   h1, h2, h3 { font-family: var(--f-display); letter-spacing: 0.03em; line-height: 1.2; text-wrap: balance; }
   main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; position: relative; z-index: 1; }
-  body.inmersivo main { max-width: none; padding: 0; }
+  .inmersivo main { max-width: none; padding: 0; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(6px); }
   .etiqueta { font: 600 11px var(--f-mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
 
