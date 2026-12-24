@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch(require('./navegador.cjs'));
   const page = await browser.newPage({ viewport: { width: 220, height: 140 } }); const logs = [];
   page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => logs.push('pageerror ' + e.message));
-  await page.goto('http://localhost:8931/test.html?c=media#goliat'); await page.waitForFunction(() => window.listo);
+  await page.goto('http://localhost:' + (process.env.PUERTO || 8931) + '/test.html?c=media#goliat'); await page.waitForFunction(() => window.listo);
   const lista = (process.argv[2] || 'goliat,ambar,winter,goliat,ambar,winter,goliat').split(',');
   for (const s of lista) {
     const r = await page.evaluate(async (s) => {

@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch(require('./navegador.cjs'));
   const page = await browser.newPage({ viewport: { width: 220, height: 140 } }); const logs = []; page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => logs.push('pageerror ' + e.message));
-  await page.goto(`http://localhost:8931/test.html?mod=${process.argv[3] || 'sistemas-estelares'}&c=media#itaca`); await page.waitForFunction(() => window.listo, null, { polling: 100 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?nave=1&mod=${process.argv[3] || 'sistemas-estelares'}&c=media#itaca`); await page.waitForFunction(() => window.listo, null, { polling: 100 });
   await page.evaluate(() => { window.pausa = (n) => new Promise((r) => setTimeout(r, n)); window.quieto = async () => { const t = performance.now(); while ((visor.root.classList.contains('saltando') || !(visor.sistema.time > 0)) && performance.now() - t < 20000) await pausa(20); await pausa(300); return Math.round(performance.now() - t); }; window.cuenta = () => { const i = visor.renderer.info; return { semilla: visor.sistema.spec.seed, prog: i.programs.length, geo: i.memory.geometries, tex: i.memory.textures, hijos: visor.scene.children.length }; }; });
   await page.evaluate(() => quieto()); console.log('al llegar      ', JSON.stringify(await page.evaluate(() => cuenta())));
   for (let k = 0; k < +(process.argv[2] || 3); k++) {

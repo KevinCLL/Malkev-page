@@ -1,4 +1,4 @@
-// Prueba en la nave unificada real: consola del puente, abrir, recargar, Esc x2, volver, enlace profundo
+// node nave.cjs consola|enlace|cruce: prueba en la nave unificada real (PUERTO=8932): consola del puente, abrir, recargar, Esc x2, volver, enlace profundo; con `cruce`, además, ida y vuelta por el agujero de gusano de Ítaca
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const T3 = path.join(__dirname, 'node_modules/three');
 const modo = process.argv[2] || 'consola';
@@ -10,7 +10,7 @@ const modo = process.argv[2] || 'consola';
   const logs = []; page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 240)); }); page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
   await page.addInitScript(() => { window.__ev = []; for (const n of ['mode', 'modeready', 'loaded', 'start']) addEventListener('malkevnia:' + n, (e) => __ev.push([n, e.detail?.mode ?? null, e.detail?.id ?? null, e.detail?.prev ?? null, n === 'loaded' ? JSON.stringify(e.detail) : !!e.detail?.instancia?.scene])); });
   const t0 = Date.now(); const T = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
-  await page.goto('http://localhost:' + (process.env.PUERTO || 8932) + '/index.html?intro=0' + (modo === 'enlace' ? '#sistema-crisol' : ''));
+  await page.goto('http://localhost:' + (process.env.PUERTO || 8932) + '/index.html?intro=0' + (modo === 'enlace' ? '#sistema-crisol' : modo === 'cruce' ? '#sistema-itaca' : ''));
   await page.waitForFunction(() => __ev.some((e) => e[0] === 'loaded'), null, { timeout: 80000 });
   console.log(T(), 'cargada', (await page.evaluate(() => __ev.find((e) => e[0] === 'loaded')[4])).slice(0, 700));
   console.log(T(), 'consola', JSON.stringify(await page.evaluate(() => { const c = Malkevnia.sistemasEstelares?.consola; return { api: !!Malkevnia.sistemasEstelares, c: c && { x: c.x, z: c.z }, ints: __nave.interact.filter((i) => i.x > 54).map((i) => [typeof i.label === 'string' ? i.label : 'fn', +i.x.toFixed(1), +i.z.toFixed(1), i.r]) }; })));
@@ -25,6 +25,14 @@ const modo = process.argv[2] || 'consola';
   }
   await page.waitForSelector('.mkv-carto canvas', { timeout: 60000 }); await page.waitForTimeout(3000);
   console.log(T(), 'abierto', JSON.stringify(await page.evaluate(() => ({ seed: Malkevnia.sistemasEstelares.visor?.sistema?.spec.seed, modo: Malkevnia.modos?.actual, ev: __ev.filter((e) => e[0].startsWith('mode')), frames: Malkevnia.renderer.info.render.frame, botones: document.querySelectorAll('.mk-salir').length, exit: !document.querySelector('.mkv-carto [data-act="exit"]').hidden }))));
+  if (modo === 'cruce') for (let k = 0; k < 2; k++) {
+    const r = await page.evaluate(async () => {
+      const v = Malkevnia.sistemasEstelares.visor, pausa = (n) => new Promise((r) => setTimeout(r, n)), t0 = performance.now(), de = v.sistema.spec.seed; while (v.root.classList.contains('saltando') || !v.sistema.time) await pausa(20); await pausa(1500);
+      const t1 = performance.now(); if (!v.cruzar()) return `${de} no tiene agujero de gusano`; while (v.sistema.spec.seed === de) { await pausa(5); if (performance.now() - t1 > 60000) return 'no llega'; }
+      const t2 = performance.now(); while (v.root.classList.contains('velando')) { await pausa(5); if (performance.now() - t2 > 60000) return 'el velo no se quita'; }
+      return `de ${de} a ${v.sistema.spec.seed} (${v.sistema.spec.nombre}): cae ${Math.round(t2 - t1)} ms, el velo ${Math.round(performance.now() - t2)}`;
+    }); console.log(T(), 'cruce', r); await page.waitForTimeout(3000); await page.screenshot({ path: `nave-cruce-${k}.png`, timeout: 60000 }).catch(() => {});
+  }
   // Puede quedar trabajo de arranque de la nave: se mira hasta que lleve un segundo quieta
   let f1 = -1, f2 = await page.evaluate(() => Malkevnia.renderer.info.render.frame), v = 0;
   while (f1 !== f2 && v++ < 25) { await page.waitForTimeout(1000); f1 = f2; f2 = await page.evaluate(() => Malkevnia.renderer.info.render.frame); }

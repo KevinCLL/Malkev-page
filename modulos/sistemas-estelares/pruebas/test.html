@@ -7,6 +7,8 @@ const q = new URLSearchParams(location.search);
 const { crearVisor } = await import('./modulos/' + (q.get('mod') || 'sistemas-estelares') + '/visor.js');
 // exo=1: con los mundos exóticos registrados, como dentro de la nave
 if (q.get('exo')) (await import('./modulos/planetas-procedurales/planetas.js')).registerPlanetTypes((await import('./modulos/mundos-exoticos/mundos-exoticos.js')).REGISTRO_EXOTICOS);
-window.visor = crearVisor({ usarHash: true, calidad: q.get('c') || 'media', resolucionFija: true });
+// nave=1: sin usar la dirección para cambiar de sistema, como dentro de la nave (allí el sistema nuevo se carga en el mismo fotograma en que se acaba de caer por el agujero)
+const sem = q.get('nave') ? { usarHash: false, semilla: decodeURIComponent(location.hash.slice(1)) || undefined } : { usarHash: true };
+window.visor = crearVisor({ ...sem, calidad: q.get('c') || 'media', resolucionFija: true });
 window.listo = true;
 </script></body></html>

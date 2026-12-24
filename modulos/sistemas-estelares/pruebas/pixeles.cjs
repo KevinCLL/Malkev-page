@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
     if (CUENTAS !== 'blandas') await page.addInitScript({ path: require('path').join(__dirname, CUENTAS + '.js') });
     await page.addInitScript(() => { let t = 1000; const cola = []; performance.now = () => t; window.requestAnimationFrame = (f) => cola.push(f); window.cancelAnimationFrame = () => {}; window.__paso = (ms) => { t += ms; for (const f of cola.splice(0)) f(t); }; window.__reloj = Date.now.bind(Date); });
     try {
-      await page.goto('http://localhost:8931/test.html?c=' + (process.env.C || 'alta') + (process.env.EXO ? '&exo=1' : '') + (process.env.MOD ? '&mod=' + process.env.MOD : '') + '#' + s); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
+      await page.goto('http://localhost:' + (process.env.PUERTO || 8931) + '/test.html?c=' + (process.env.C || 'alta') + (process.env.EXO ? '&exo=1' : '') + (process.env.MOD ? '&mod=' + process.env.MOD : '') + '#' + s); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
       const r = await page.evaluate(async ({ seg, TOPE }) => {
         const THREE = await import('three'); const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
         const T0 = __reloj(), espera = () => new Promise((r) => setTimeout(r)); const R = visor.renderer, cam = visor.camera, malos = {}; let fotogramas = 0, vistas = 0, buf = null, donde = '', mirando = null;

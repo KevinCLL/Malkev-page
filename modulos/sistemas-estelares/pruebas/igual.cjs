@@ -11,7 +11,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
       // En los pasos mudos no se pinta nada con la forma de la pantalla, pero sí lo que se hornea aparte: el cielo y los mapas de los planetas
       const P = WebGL2RenderingContext.prototype, vp = P.viewport; let deLado = false; P.viewport = function (x, y, w, h) { const c = this.canvas; deLado = Math.abs((w * c.height) / (h * c.width) - 1) < 0.03; return vp.call(this, x, y, w, h); };
       for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer']) { const o = P[k]; P[k] = function (...q) { if (!window.__mudo || !deLado) return o.apply(this, q); }; } });
-    await page.goto(`http://localhost:8931/test.html?mod=${mod}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#${encodeURIComponent(s)}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 }); return page; };
+    await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?mod=${mod}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#${encodeURIComponent(s)}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 }); return page; };
   for (const s of semillas) {
     const P = [await abre(A, s), await abre(B, s)]; const l = DESTINOS.find((d) => d.semilla === s)?.llegada || null;
     const listo = await Promise.all(P.map((p) => p.evaluate(async (llegada) => {

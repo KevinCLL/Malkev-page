@@ -4,6 +4,8 @@ Guiones de Playwright con Chromium. No viajan a la build de la nave (`construir.
 
 Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (la 0.160.0) y `modulos/sistemas-estelares`, `modulos/planetas-procedurales` y `modulos/mundos-exoticos` dentro (copias o enlaces). Servirla en el puerto 8931 (`node servidor.cjs 8931`), y una copia de la build de la nave en el 8933 (`PUERTO=8933 node nave.cjs consola`).
 
+`test.html?nave=1` carga cada sistema como la nave, dentro del propio fotograma; sin eso, como la página suelta, un momento después. Los guiones que miden el cruce de un agujero de gusano ya lo llevan. Con `PUERTO=8932` delante, casi todos miran en otro puerto: sirve para comparar dos carpetas de trabajo.
+
 | Guion | Qué comprueba |
 |---|---|
 | `construye.cjs c 120` | Monta 120 sistemas sin pintarlos: errores y posiciones imposibles. Con `EXO=1` delante, con los mundos exóticos registrados, como en la nave (vale también para `masa.cjs` y `shot.cjs`). |
@@ -11,7 +13,7 @@ Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (l
 | `saltos.cjs` | Cuánto tarda cada salto, si se sueltan geometrías y texturas, saltos pisados y cierre a media carga. |
 | `cruza.cjs` | Cruzar el agujero de gusano, volver atrás y la hoja de destinos. |
 | `movil.cjs 390 780 mo gargantua` | Interfaz en el móvil (`844 390` para tumbado). |
-| `nave.cjs consola` / `nave.cjs enlace` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
+| `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
 | `lista.cjs 1280x760 1 L1` | Abre «Destinos», pulsa uno y mira cómo llega: si la estrella sigue detrás en las llegadas a contraluz y si se suelta al tocar. |
 | `monta.mjs s 1500` | Pide la ficha de todos los planetas de 1.500 sistemas con los mundos exóticos registrados y dice qué tipos fallan (unos segundos, sin navegador). |
 | `llegadas.cjs 1280 720 s 100` | Simula las llegadas sin pintarlas y dice en cuáles se cruza algo por delante o la cámara se mete en un cuerpo. Sin prefijo ni número, los veinte destinos. `SEG=40` alarga cada una y `EXO=1` registra los mundos exóticos. |
@@ -57,7 +59,8 @@ Aquí un sombreador se compila en milisegundos; en Windows, el mismo puede tarda
 
 | Guion | Qué comprueba |
 |---|---|
-| `espera.cjs se se2` | Cuánto se espera al entrar, al viajar, al volver y al cruzar un agujero de gusano, y dónde se para la página. Con `MUDO=1` no se dibuja nada, que es lo más parecido a una tarjeta rápida. `VECES=4` alterna las carpetas y da la mediana de cada una; `PERFIL=1` dice en qué función se va cada parón; `ENTRA=` y `VIAJA=` eligen los sistemas. |
+| `espera.cjs se se2` | Cuánto se espera al entrar, al viajar, al volver y al cruzar un agujero de gusano, y dónde se para la página. Con `MUDO=1` no se dibuja nada, que es lo más parecido a una tarjeta rápida. `VECES=4` alterna las carpetas y da la mediana de cada una; `PERFIL=1` dice en qué función se va cada parón; `ENTRA=` y `VIAJA=` eligen los sistemas (`VIAJA=` vacío: solo entrar y cruzar). |
+| `cruce.cjs se itaca` | Al cruzar un agujero de gusano, qué sombreadores se usan por primera vez mientras se cae, detrás del velo y ya a la vista, y cuánto se para la página por ellos. `HILOS=16` es un ordenador de dieciséis hilos; `ESTRENO=` y `LISO=`, lo que le cuesta a la tarjeta dibujar por primera vez con cada uno. |
 | `cierra.cjs` | Cerrar la cartografía en distintos momentos de una llegada no deja errores, que es cuando quedan sombreadores a medias. |
 | `cortina.cjs orion` | Cuándo se levanta la cortina, qué piezas faltan todavía y cuándo entran. Con `EXO=1`, como en la nave. |
 | `estrenos.cjs crisol,orion` | Cuántos programas se dibujan por primera vez en cada fotograma. Después de la cortina, como mucho uno o dos. |
@@ -78,11 +81,12 @@ node direct3d/junta.mjs prog $D3D 25                                      # los 
 
 ### En un Windows de verdad
 
-Lo anterior imita los tiempos, pero no enseña lo que hace Chrome por dentro. Para eso está la rama `claude/project-thread-ziwg2y`: al subir un cambio de esta carpeta, `.github/workflows/cartografia-windows.yml` lanza en GitHub las partes de `windows.sh` que nombre su `matrix`. Usa el Chrome de la máquina con el Direct3D que no necesita tarjeta gráfica, así que los sombreadores tardan lo suyo y las cuentas imposibles dan NaN. Compara la cartografía que lleva la nave construida (`antes`) con la de esta carpeta (`ahora`); una copia con cambios en `pruebas/variantes/<nombre>/` se mide igual.
+Lo anterior imita los tiempos, pero no enseña lo que hace Chrome por dentro. Para eso está la rama `claude/project-thread-ziwg2y`: al subir un cambio de esta carpeta, `.github/workflows/cartografia-windows.yml` lanza en GitHub las partes de `windows.sh` que nombre su `matrix`. Usa el Chrome de la máquina con el Direct3D que no necesita tarjeta gráfica, así que los sombreadores tardan lo suyo y las cuentas imposibles dan NaN. Compara la cartografía que lleva la nave construida (`antes`) con la de esta carpeta (`ahora`, y `nave` con los nombres del canon, como irá dentro); una copia con cambios en `pruebas/variantes/<nombre>/` se mide igual.
 
 | Parte | Qué mide |
 |---|---|
 | `esperas`, `exoticos` | `espera.cjs`, alternando las dos versiones cuatro veces; la segunda, con los mundos exóticos. |
+| `cruce` | Entrar en Ítaca y cruzar su agujero de gusano, con `espera.cjs` y con `traza.cjs`, antes y ahora. |
 | `traza-ahora`, `traza-exo-ahora` | `traza.cjs`: qué tiene parado a cada hilo del navegador, con la hora desde que se levanta la cortina, y qué compila Direct3D y dónde. |
 | `perfil-ahora` | `espera.cjs` con el perfil de JavaScript de cada parón. |
 | `negros-ahora` | `pixeles.cjs` sin simular nada: los píxeles imposibles que salen de verdad. |
