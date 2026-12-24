@@ -1,4 +1,4 @@
-import { expect, type Frame, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Frame, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { vigilarConsola } from './consola';
 
 /*
@@ -214,13 +214,26 @@ export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sonda
  * llega a entregar la imagen, y entonces basta con que la escena siga viva.
  */
 export async function capturar(page: Page, escena: Frame, info: TestInfo): Promise<void> {
-  const imagen = await page.screenshot({ type: 'jpeg', quality: 70, timeout: 15_000 }).catch(() => null);
+  const imagen = await page.screenshot({ type: 'jpeg', quality: 70, scale: 'css', timeout: 15_000 }).catch(() => null);
   if (imagen) return info.attach('captura', { body: imagen, contentType: 'image/jpeg' });
   const antes = await escena.evaluate(() => window.__humo.fotogramas);
   await expect
     .poll(() => escena.evaluate(() => window.__humo.fotogramas), { message: 'la escena se queda congelada', timeout: 15_000 })
     .toBeGreaterThan(antes);
   info.annotations.push({ type: 'sin captura', description: 'Chromium no ha entregado la imagen a tiempo; la escena seguía pintando.' });
+}
+
+/**
+ * Un clic de ratón en el centro de algo que está dentro del módulo. `locator.click()` le hace a la página unas treinta
+ * preguntas antes de pulsar, y mientras la nave pinta por software cada una puede esperar más de un segundo.
+ */
+export async function pulsar(page: Page, donde: Locator, opciones: { timeout: number }): Promise<void> {
+  const { x, y } = await donde.evaluate((e) => {
+    const marco = window.frameElement?.getBoundingClientRect() ?? { x: 0, y: 0 };
+    const caja = e.getBoundingClientRect();
+    return { x: marco.x + caja.x + caja.width / 2, y: marco.y + caja.y + caja.height / 2 };
+  }, null, opciones);
+  await page.mouse.click(x, y);
 }
 
 /** Avisos de la nave que han llegado a la página de la web, del más antiguo al más reciente. */

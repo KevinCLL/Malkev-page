@@ -1,5 +1,5 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { VACIO, capturar, dejarCorrer, esperarArranque, mensajesDeLaNave, ponerSondas, vigilarFallos } from '../lib/humo';
+import { VACIO, capturar, dejarCorrer, esperarArranque, mensajesDeLaNave, ponerSondas, pulsar, vigilarFallos } from '../lib/humo';
 import { casos, salas, type Sala } from '../lib/salas';
 
 /*
@@ -102,7 +102,7 @@ async function embarcar(page: Page, nave: Frame, sala: Sala): Promise<void> {
   if (sala.nave === 'plano') {
     // El plano se abre solo, y al tocar una estancia lleva hasta ella.
     destino = salas.find((s) => s.nave === 'sala=biblioteca')!;
-    await nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }).click(esperar);
+    await pulsar(page, nave.getByRole('dialog').getByRole('button', { name: /^Biblioteca/ }), esperar);
   }
   const [, tipo, id] = /^(sala|modo)=([^&]+)/.exec(destino.nave!) ?? [];
   if (tipo === 'sala') await expect.poll(() => ultimo('room'), { ...esperar, message: `no aparece en «${id}»` }).toMatchObject({ id });

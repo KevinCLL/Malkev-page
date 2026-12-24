@@ -278,38 +278,6 @@ jobs:
           destination: ./_sitio_pr
       - run: node pr/pruebas/jekyll/comparar.mjs base pr _sitio_base _sitio_pr
 
-  # EXPERIMENTO, se quita en cuanto dé los datos: cuánto tarda Direct3D en compilar los sombreadores de la nave
-  experimento:
-    name: Experimento Direct3D · ${{ matrix.que }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { que: clic en el plano, orden: 'node fluidez/clic.mjs http://127.0.0.1:4650 d3d11-warp plano' }
-          - { que: planetas nuevos, orden: "node fluidez/sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp 'planetas#duna' 'planetas#oasis' 'planetas#tizon' 'planetas#prisma' 'planetas#gigante' 'planetas#malkevnia' 'planetas#pino' 'planetas#atolon'" }
-    runs-on: windows-latest
-    continue-on-error: true
-    timeout-minutes: 40
-    env:
-      FUENTE: json
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/preparar
-        with:
-          navegador: false
-      - working-directory: pruebas
-        run: |
-          (cd ../web && HOST=127.0.0.1 PORT=4650 NODE_ENV=production TZ=Europe/Madrid node dist/server/entry.mjs > "$RUNNER_TEMP/web.log" 2>&1) &
-          sleep 4
-          ${{ matrix.orden }}
-        env:
-          ARGS_EXTRA: ${{ matrix.args }}
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && startsWith(matrix.que, 'plano') }}
-        with:
-          name: experimento-${{ strategy.job-index }}
-          path: pruebas/informe
-
   # Un solo resultado que mirar (y que exigir para fusionar, si se protege la rama)
   todo:
     name: Todo en verde

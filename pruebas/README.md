@@ -81,7 +81,8 @@ npm run fluidez -- biblioteca        # solo una
 
 Usa el Chrome o el Edge instalados, sin abrir ninguna ventana. En cada sala embarca, da una vuelta mirando alrededor y
 saca una tabla: fotogramas por segundo, el peor, lo que tarda cada uno en el procesador y en la tarjeta, y la calidad que
-ha elegido la nave. Para ir a 60 por segundo, ninguno de los dos puede pasar de 16,7 ms.
+ha elegido la nave. Para ir a 60 por segundo, ninguno de los dos puede pasar de 16,7 ms. En `superficies` baja al planeta y
+corre medio minuto.
 
 ## Sombreadores
 
@@ -91,9 +92,14 @@ npm run sombreadores -- 'planetas#duna'      # los de un mundo concreto
 ```
 
 Con la web abierta. Compila cada programa él solo y dice lo que tarda. Donde importa es en Windows; con
-`--angle d3d11-warp` no hace falta tarjeta gráfica. Lo que hace que Direct3D se atragante son los sombreadores con muchas
-variantes dentro, elegidas con un `uniform`, y las funciones largas llamadas varias veces: las despliega enteras y las
-multiplica. Con un `#define` por variante, cada programa lleva solo la suya.
+`--angle d3d11-warp` no hace falta tarjeta gráfica.
+
+Direct3D copia cada función en cada sitio donde se llama y despliega los bucles si sabe cuántas vueltas dan. Con eso se
+arregla casi todo lo que se atraganta:
+
+- Muchas variantes en un sombreador, elegidas con un `uniform`: un `#define` por variante, y cada programa lleva solo la suya.
+- Un bucle corto que llama a una función larga, como las tres alturas de una normal: que empiece en un `uniform` que nadie
+  pone, `for (int k = uCero; k < 3; k++)`. No sabe cuántas vueltas son y la copia una sola vez.
 
 ## Lighthouse
 

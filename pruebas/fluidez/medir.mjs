@@ -7,6 +7,7 @@
 //
 // Usa el Chrome o el Edge instalados, sin enseñar ninguna ventana y con un perfil vacío. En cada sala embarca, da una
 // vuelta mirando alrededor y apunta los fotogramas por segundo y lo que tarda cada uno en el procesador y en la tarjeta.
+// Si la sala es un planeta, baja a él y corre medio minuto: ahí los tirones salen al ir apareciendo el paisaje.
 import { parseArgs } from 'node:util';
 import { navegador, sitios } from './comun.mjs';
 
@@ -17,10 +18,11 @@ const { values: opciones, positionals: pedidas } = parseArgs({
 const base = opciones.web;
 const [width, height] = opciones.pantalla.split('x').map(Number);
 const SEGUNDOS = 5;
+const A_PIE = 30;
 
 /** Se mete en la página antes que nada: cronometra cada fotograma en el procesador y, si el navegador deja, en la tarjeta. */
 function sondas() {
-  const s = (window.__fluidez = { cuadros: new Map(), listo: false });
+  const s = (window.__fluidez = { cuadros: new Map(), latidos: [], listo: false });
   addEventListener('malkevnia:modeready', () => { s.listo = true; }); // el universo, un planeta a pie… ya han cargado
   const contextos = [];
   const { getContext } = HTMLCanvasElement.prototype;
@@ -39,6 +41,8 @@ function sondas() {
     }
   };
   const raf = window.requestAnimationFrame.bind(window);
+  const latir = (t) => { s.latidos.push(t); raf(latir); }; // lo que se para la página, pinte algo la nave o no
+  raf(latir);
   window.requestAnimationFrame = (cb) => raf((t) => {
     const cuadro = s.cuadros.get(t) ?? { t, cpu: 0, gpu: null };
     s.cuadros.set(t, cuadro);
@@ -82,6 +86,14 @@ const mirar = (segundos) => new Promise((bien) => {
   requestAnimationFrame(paso);
 });
 
+/** En la superficie de un planeta: se salta el aterrizaje, como el visitante con prisa, y echa a correr. */
+async function correr(p) {
+  await p.keyboard.press('Space');
+  await p.waitForFunction(() => window.Malkevnia.superficies.instancia.superficie.debug.jugador.modo === 'a-pie', null, { timeout: 60_000 });
+  await p.keyboard.down('ShiftLeft');
+  await p.keyboard.down('KeyW');
+}
+
 const orden = (lista) => lista.filter((x) => x != null).sort((a, b) => a - b);
 const centil = (lista, p) => { const l = orden(lista); return l.length ? l[Math.min(l.length - 1, Math.floor(l.length * p))] : null; };
 const ms = (x) => (x == null ? '—' : x.toFixed(1));
@@ -122,21 +134,24 @@ for (const { ruta, src } of await sitios(base, pedidas)) {
       carga = (((await p.evaluate(() => performance.now())) - entrada) / 1000).toFixed(1);
     }
     await p.waitForTimeout(4000);
-    const { cuadros, ...resto } = await p.evaluate(mirar, SEGUNDOS);
-    const primeros = await p.evaluate((desde) => [...window.__fluidez.cuadros.keys()].filter((t) => t >= desde), entrada);
+    const primeros = await p.evaluate((desde) => window.__fluidez.latidos.filter((t) => t >= desde), entrada);
+    const aPie = src.includes('#modo=superficie');
+    if (aPie) await correr(p);
+    const { cuadros, ...resto } = await p.evaluate(mirar, aPie ? A_PIE : SEGUNDOS);
     const huecos = (t) => t.slice(1).map((x, i) => x - t[i]);
     const saltos = huecos(cuadros.map((c) => c.t));
     filas.push({
       ruta,
       fps: Math.round((1000 * saltos.length) / saltos.reduce((s, x) => s + x, 0)),
       'peor ms': Math.round(Math.max(...saltos)),
+      'de más de 50 ms': saltos.filter((x) => x > 50).length,
       'CPU ms': `${ms(centil(cuadros.map((c) => c.cpu), 0.5))} / ${ms(centil(cuadros.map((c) => c.cpu), 0.95))}`,
       'GPU ms': `${ms(centil(cuadros.map((c) => c.gpu), 0.5))} / ${ms(centil(cuadros.map((c) => c.gpu), 0.95))}`,
       calidad: resto.nivel && `${resto.nivel} ${Math.round(resto.escala * 100)} %`,
       dibujos: resto.llamadas,
       'embarcar s': embarque,
       'cargar el viaje s': carga,
-      'tirón al entrar ms': Math.round(Math.max(...huecos(primeros).slice(0, 240))),
+      'tirón al entrar ms': Math.round(Math.max(...huecos(primeros))),
       errores: errores.join(' · ') || undefined,
     });
     console.log(`${ruta}  ${filas.at(-1).fps} fps`);

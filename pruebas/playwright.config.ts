@@ -111,16 +111,19 @@ export default defineConfig({
       timeout: 180_000,
       use: {
         ...devices['Desktop Chrome'],
-        // Más pequeño = menos píxeles que pintar por software. Sin traza ni captura automática: grabar una
-        // escena WebGL sin GPU cuesta más que la propia prueba (cada una adjunta ya su captura al informe).
+        // Menos píxeles que pintar por software: una ventana pequeña y, como con el zoom del navegador al 50 %, a la mitad
+        // de resolución. Si la página no da abasto, cada pregunta que le hace la prueba espera a que acabe un fotograma.
+        // Sin traza ni captura automática: grabar una escena WebGL sin GPU cuesta más que la propia prueba (cada una
+        // adjunta ya su captura al informe).
         viewport: { width: 960, height: 540 },
+        deviceScaleFactor: 0.5,
         trace: 'off',
         screenshot: 'off',
         // WebGL por software, como en un servidor sin GPU: SwiftShader y, en Windows, WARP, que pasa por el mismo Direct3D
         // que las tarjetas de verdad.
         channel: WINDOWS ? 'chrome' : undefined,
         launchOptions: {
-          args: [`--use-angle=${WINDOWS ? 'd3d11-warp' : 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(process.env.ARGS_EXTRA ?? '').split(' ').filter(Boolean)],
+          args: [`--use-angle=${WINDOWS ? 'd3d11-warp' : 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
         },
       },
     },
