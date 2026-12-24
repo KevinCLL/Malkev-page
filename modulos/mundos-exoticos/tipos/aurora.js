@@ -293,7 +293,7 @@ vec3 luzAurora(vec3 n){
   for(int i=0;i<NC;i++){
     vec4 A=uKA[i];vec4 B=uKB[i];vec4 C=uKC[i];vec3 a=uKE[i].xyz;vec3 e1,e2;marco(a,e1,e2);
     float ang=acos(clamp(dot(n,a),-1.0,1.0));
-    float vuelta=atan(dot(n,e2),dot(n,e1))/6.2831853;
+    float vuelta=atan(dot(n,e2),dot(n,e1)+1e-7)/6.2831853;
     float s=fract((vuelta-uKD[i])*sign(A.z));float fin=1.0;
     if(abs(A.y)>0.001){ // espiral: la vuelta más cercana
       float N=abs(A.z);float k=floor((ang-A.x)/A.y*N-s+0.5);s=(s+k)/N;
@@ -401,11 +401,11 @@ void main(){
       vec3 e1,e2;marco(uArpa[k].xyz,e1,e2);
       float ang=acos(clamp(dot(n,uArpa[k].xyz),-1.0,1.0));
       float d=ang-uArpa[k].w;
-      float farol=0.45+0.9*smoothstep(0.62,0.95,vnp(atan(dot(n,e2),dot(n,e1))/6.2831853*160.0,3.0,160.0));
+      float farol=0.45+0.9*smoothstep(0.62,0.95,vnp(atan(dot(n,e2),dot(n,e1)+1e-7)/6.2831853*160.0,3.0,160.0));
       ci+=mxLinea(d,0.0035)*farol*(uCiv>2.5?1.1:0.55)+exp(-d*d*900.0)*0.035;
       if(uCiv>2.5){ // segunda ronda y calles radiales
         ci+=mxLinea(d-0.11,0.0025)*farol*0.7;
-        float rad=fract(atan(dot(n,e2),dot(n,e1))/6.2831853*24.0)-0.5;
+        float rad=fract(atan(dot(n,e2),dot(n,e1)+1e-7)/6.2831853*24.0)-0.5;
         ci+=mxLinea(rad*sin(ang)*0.2618,0.002)*0.6*smoothstep(-0.005,0.0,d)*smoothstep(0.115,0.11,d);
       }
     }

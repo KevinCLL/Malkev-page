@@ -269,7 +269,7 @@ void main(){
     float dLat=(u-mI)*3.14159/k;
     float lineOn=step(fract(sin(mI*41.37+uSeed.x)*4375.85),0.25+uCiv*0.15);
     float latA=asin(clamp(n.y,-1.0,1.0));
-    float lon=atan(n.z,n.x);
+    float lon=atan(n.z,n.x+1e-7);
     float spc=0.05-uCiv*0.005;
     float ls=lon*cos(latA)/spc+fract(mI*0.618)*7.0+uTime*0.03*(fract(mI*0.37)-0.5);
     float j=floor(ls+0.5);

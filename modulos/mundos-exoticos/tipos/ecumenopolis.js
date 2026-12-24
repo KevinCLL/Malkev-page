@@ -191,7 +191,7 @@ vec4 hexag(vec2 p){
   float q=fract(h1*37.0);
   if(h1>0.72)return vec4((0.5+0.5*q)*(d>0.34?1.0:d>0.22?0.66:0.36),q,1.0,d>0.34?d-0.34:d>0.22?d-0.22:d-AVEN*0.9);
   if(h1>0.5){if(d<0.22)return vec4(0.3+0.4*q,q,1.0,min(d-AVEN*0.9,0.22-d));return vec4(0.0,h1,2.0,d-0.22);}
-  float an=atan(f.y,f.x)/1.0471976+3.0;float si=floor(an);float w=(0.5-abs(an-si-0.5))*length(f)*1.0471976;
+  float an=atan(f.y,f.x+1e-7)/1.0471976+3.0;float si=floor(an);float w=(0.5-abs(an-si-0.5))*length(f)*1.0471976;
   float id=h2(c*3.7+si*1.9+uSem.yz);if(w<CALLE)return vec4(0.0,id,0.0,w);
   return vec4(0.16+0.84*id*id,id,1.0,min(w-CALLE,d-AVEN*0.9));
 }
@@ -199,7 +199,7 @@ vec4 hexag(vec2 p){
 vec4 recta(vec2 p){
   vec2 f=fract(p)-0.5,hs=vec2(0.5),c=floor(p),er=vec2(1.0,0.0);
   if(gTipo<0.5){
-    float r=length(p);float i=floor(r);float ns=6.0*(i+1.0);float s=(atan(p.y,p.x)/6.2831853+0.5)*ns;float j=floor(s);
+    float r=length(p);float i=floor(r);float ns=6.0*(i+1.0);float s=(atan(p.y,p.x+1e-7)/6.2831853+0.5)*ns;float j=floor(s);
     float arc=6.2831853*(i+0.5)/ns;f=vec2(r-i-0.5,(s-j-0.5)*arc);hs=vec2(0.5,arc*0.5);c=vec2(i*13.0+3.0,j);er=p/max(r,1e-3);
   }
   vec4 o=rectos(f,hs,c);gMuro=er*gMuro.x+vec2(-er.y,er.x)*gMuro.y;return o;
@@ -234,7 +234,7 @@ void main(){
   vec3 e1=t1*cos(hb.w)+t2*sin(hb.w);vec3 e2=cross(H.xyz,e1);
   vec2 q=vec2(dot(n,e1),dot(n,e2));float sq=length(q);float rh=asin(min(sq,1.0));q*=rh/max(sq,1e-4);
   // la autopista radial más cercana en ángulo (direcciones guardadas en la textura, 16 bits por ángulo)
-  gRad=vec2(0.0);gBr=0.0;{float ap=atan(q.y,q.x)/6.2831853;float mj=1.0;
+  gRad=vec2(0.0);gBr=0.0;{float ap=atan(q.y,q.x+1e-7)/6.2831853;float mj=1.0;
     for(int k=0;k<8;k++){vec4 r=texture2D(uRed,vec2((${NH}.5+float(k))/${NH + 8}.0,(i1+0.5)/${NH}.0));if(r.a<0.5)continue;
       float an=(floor(r.r*255.0+0.5)*256.0+floor(r.g*255.0+0.5))/65535.0;float df=abs(fract(an-ap+0.5)-0.5);if(df<mj){mj=df;float t=an*6.2831853;gRad=vec2(cos(t),sin(t));gBr=r.b;}}}
   gDir=normalize(vec2(dot(H2.xyz,e1),dot(H2.xyz,e2)));gMit=tan(acos(clamp(dot(H.xyz,H2.xyz),-1.0,1.0))*0.5);
@@ -327,7 +327,7 @@ void main(){
     e=luzB*activo*0.3*exp(-dp*7.0)*(0.6+0.4*ol);
   }else if(clase>3.5){ // pista de aterrizaje: círculos concéntricos
     vec2 pq=qh/uPaso;float r=0.0;
-    if(gTipo<0.5){float rr=length(pq);float i=floor(rr);float ns=6.0*(i+1.0);float s=(atan(pq.y,pq.x)/6.2831853+0.5)*ns;r=length(vec2(rr-i-0.5,(fract(s)-0.5)*6.2831853*(i+0.5)/ns));}
+    if(gTipo<0.5){float rr=length(pq);float i=floor(rr);float ns=6.0*(i+1.0);float s=(atan(pq.y,pq.x+1e-7)/6.2831853+0.5)*ns;r=length(vec2(rr-i-0.5,(fract(s)-0.5)*6.2831853*(i+0.5)/ns));}
     else if(gTipo<1.5)r=length(fract(pq)-0.5);else{const vec2 s=vec2(1.0,1.7320508);vec4 hc=floor(vec4(pq,pq-vec2(0.5,1.0))/s.xyxy)+0.5;vec4 h=vec4(pq-hc.xy*s,pq-(hc.zw+0.5)*s);r=sqrt(min(dot(h.xy,h.xy),dot(h.zw,h.zw)));}
     c=mix(vec3(0.09,0.095,0.11),uTecho[3]*0.4,step(0.4,r));
     float an=smoothstep(0.03,0.0,abs(r-0.34))+0.8*smoothstep(0.022,0.0,abs(r-0.2))+smoothstep(0.05,0.0,r);
@@ -337,7 +337,7 @@ void main(){
   }else if(clase>2.5||clase<0.5){ // calles y avenidas
     bool av=clase>2.5;float w=av?1.0-T.w/AVEN:0.35;
     vec2 pm=qh/uPaso;float mayor=0.0;
-    if(gTipo<0.5){float rr=length(pm);mayor=abs(dot(mu,pm))>0.7*rr?step(mod(floor(rr+0.5),3.0),0.5):step(abs(fract((atan(pm.y,pm.x)/6.2831853+0.5)*6.0+0.5)-0.5)*rr,0.12);}
+    if(gTipo<0.5){float rr=length(pm);mayor=abs(dot(mu,pm))>0.7*rr?step(mod(floor(rr+0.5),3.0),0.5):step(abs(fract((atan(pm.y,pm.x+1e-7)/6.2831853+0.5)*6.0+0.5)-0.5)*rr,0.12);}
     else if(gTipo<1.5)mayor=step(mod(floor((abs(mu.x)>0.5?pm.x:pm.y)+0.5),4.0),0.5);else mayor=step(0.62,ru*0.5+0.5);
     float far=fract(dot(pm,vec2(-mu.y,mu.x))*(av?7.0:11.0));float lam=mix(0.5,smoothstep(0.34,0.05,abs(far-0.5)),lodF);
     c=mix(vec3(0.075,0.075,0.085),medio,av?0.3:0.42);
@@ -496,7 +496,7 @@ uniform vec3 uLightColor;uniform float uTime;uniform vec3 uCol;uniform vec3 uCol
 varying vec3 vP;varying vec3 vN;varying vec3 vCam;varying vec3 vL;varying vec2 vU;varying float vK;varying float vId;
 ${SOL}
 void main(){
-  float ang=atan(vP.z,vP.x)/6.2831853;vec2 fw=fwidth(vU);
+  float ang=atan(vP.z,vP.x+1e-7)/6.2831853;vec2 fw=fwidth(vU);
   if(uArco.x>0.5&&abs(fract((ang-uArco.z)*uArco.x+0.5)-0.5)>uArco.y)discard;
   if(uRoto>0.0){float t=sin(ang*6.2831853*2.0+uSem.x)*0.6+sin(ang*6.2831853*5.0+uSem.y)*0.3+(h2(vec2(floor(ang*220.0),floor(vU.y*7.0)))-0.5)*0.35;if(t>1.05-uRoto)discard;}
   vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(vCam-vP);vec3 L=normalize(vL);float sol=solEn(vP,L);

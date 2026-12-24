@@ -94,7 +94,7 @@ float asanoha(vec2 p){
   return max(mxLinea(e,0.026),mxLinea(m,0.04));
 }
 float florecitas(vec2 p){
-  vec2 c=floor(p);vec2 f=fract(p)-0.5+0.22*(vec2(h2(c),h2(c+7.0))-0.5);float r=length(f);float a=atan(f.y,f.x)+h2(c+3.0)*6.0;
+  vec2 c=floor(p);vec2 f=fract(p)-0.5+0.22*(vec2(h2(c),h2(c+7.0))-0.5);float r=length(f);float a=atan(f.y,f.x+1e-7)+h2(c+3.0)*6.0;
   float pe=0.20+0.11*abs(cos(a*2.5));float w=fwidth(r);return smoothstep(w,-w,r-pe)*(1.0-0.8*smoothstep(w,-w,abs(r-0.075)-0.02))*step(0.25,h2(c+11.0));
 }
 #endif

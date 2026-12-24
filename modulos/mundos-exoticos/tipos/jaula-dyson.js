@@ -155,7 +155,7 @@ uniform vec3 uLightColor;uniform float uTime;uniform float uSem;uniform vec3 uMa
 #UTIL
 #CIUDAD
 vec3 gy(vec3 p){float c=cos(uGiro),s=sin(uGiro);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);}
-float tapa(vec3 q){q=normalize(q);return texture2D(uMapa,vec2(atan(q.z,q.x)*0.15915494+0.5,acos(clamp(q.y,-1.0,1.0))*0.31830989)).r;}
+float tapa(vec3 q){q=normalize(q);return texture2D(uMapa,vec2(atan(q.z,q.x+1e-7)*0.15915494+0.5,acos(clamp(q.y,-1.0,1.0))*0.31830989)).r;}
 void main(){
   vec3 n=normalize(vObj),L=normalize(vLo),V=normalize(vCo-vObj);vec3 p=n*1.7+uSem;vec3 w=vec3(snoise(p*1.1),snoise(p*1.1+9.0),snoise(p*1.1+21.0));float h=fbm(p+0.35*w,5);float h2=fbm(p+0.35*w+L*0.035,5);float ti=smoothstep(0.00,0.035,h);float lat=abs(n.y);
   vec3 mar=mix(uMar*1.5+vec3(0.0,0.05,0.05),uMar,smoothstep(0.0,-0.22,h));vec3 tie=mix(uPra,uBos,smoothstep(0.04,0.16,h+0.10*w.x));tie=mix(tie,uMon,smoothstep(0.22,0.42,h));tie=mix(tie,vec3(0.90,0.92,1.0),smoothstep(0.42,0.52,h+0.16*smoothstep(0.7,1.0,lat)));vec3 c=mix(mar,tie*0.72,ti);c=mix(c,vec3(0.80,0.85,0.95),smoothstep(0.86,0.93,lat+0.05*w.y));

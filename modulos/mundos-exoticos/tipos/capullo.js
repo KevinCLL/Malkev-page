@@ -100,7 +100,7 @@ void main(){
   vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
   float an=0.0;
   #if VAR==3
-    an=atan(n.x*sign(n.z+1e-5),abs(n.z)); // una costura delante y otra detrás
+    an=atan(n.x*sign(n.z+1e-5),abs(n.z)+1e-7); // una costura delante y otra detrás
   #endif
   #MANCHAS
   // borra de seda: madejas en cinco direcciones, unas tapan a otras
@@ -118,7 +118,7 @@ void main(){
   float hue=1.0-tapa;vec3 den=mix(uLuz,vec3(1.0),0.18*lu)*(0.18+1.75*lu)*res;
   #if VAR==3
     // al trasluz, algo más adentro: alas plegadas a los lados de la costura, que se mueven apenas
-    vec3 ni=normalize(n-normalize(vVo)*0.34);float ai=atan(ni.x*sign(ni.z+1e-5),abs(ni.z));vec2 q=vec2(max(abs(ai)*0.62-0.04,0.0),ni.y*0.84+0.02);float te=atan(q.y,q.x)+0.035*sin(uTime*0.35)*sign(q.y),ro=length(q);
+    vec3 ni=normalize(n-normalize(vVo)*0.34);float ai=atan(ni.x*sign(ni.z+1e-5),abs(ni.z)+1e-7);vec2 q=vec2(max(abs(ai)*0.62-0.04,0.0),ni.y*0.84+0.02);float te=atan(q.y,q.x+1e-7)+0.035*sin(uTime*0.35)*sign(q.y),ro=length(q);
     float r1=0.94*sqrt(max(sin((te+0.10)*2.05),0.0))*(0.80+0.20*cos((te-0.72)*3.0)),r2=0.70*sqrt(max(sin((0.04-te)*1.95),0.0))*(1.0+0.035*cos(te*34.0));float rm=te>0.0?r1:r2;float d=ro/max(rm,0.02);
     float al=smoothstep(1.02,0.97,d)*step(0.04,rm);float ner=mxLinea(sin(te*(te>0.0?10.5:12.5))*0.095*ro,0.0055)*smoothstep(0.05,0.2,ro);ner=max(ner,mxLinea(d-0.50-0.05*sin(te*21.0),0.012));
     float mar=smoothstep(0.80,0.87,d);float pu=smoothstep(0.42,0.20,length(vec2(fract(te*(te>0.0?6.7:8.0))-0.5,(d-0.925)*9.0)));float oj=length(vec2((te-(te>0.0?0.78:-0.80))*ro,ro-(te>0.0?0.52:0.44)*1.05));
@@ -168,7 +168,7 @@ void main(){mat4 m=modelMatrix*instanceMatrix;vL2=position;vN=normalize(mat3(m)*
 const CASA_FRAG = /* glsl */`
 uniform vec3 uSeda;uniform vec3 uOsc;uniform vec3 uCivColor;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uViva;varying vec3 vN;varying vec3 vL2;varying vec3 vRad;varying vec3 vW;
 void main(){
-  vec3 L=normalize(uLightDir);float dia=smoothstep(-0.12,0.25,dot(vRad,L));float an=atan(vL2.z,vL2.x);float hi=0.75+0.25*sin(vL2.y*42.0+an*2.0);
+  vec3 L=normalize(uLightDir);float dia=smoothstep(-0.12,0.25,dot(vRad,L));float an=atan(vL2.z,vL2.x+1e-7);float hi=0.75+0.25*sin(vL2.y*42.0+an*2.0);
   vec3 c=mix(uOsc,uSeda,hi)*(max(dot(normalize(vN),L),0.0)*uLightColor*dia*0.8+0.04);
   float ve=smoothstep(0.30,0.24,length(vec2(fract(an*0.4775)-0.5,(vL2.y-0.05)*0.62)));c+=uCivColor*uViva*(ve*mix(1.9,0.7,dia)+hi*0.22*(1.0-dia));
   gl_FragColor=vec4(c,1.0);

@@ -365,7 +365,7 @@ export default {
           alb *= 0.9 + 0.1 * snoise(vLoc * vec3(8.0, 30.0, 8.0));
           emis = uGlowA * 0.18 * smoothstep(0.6, 1.0, vLoc.y) * night;
         } else if (vPart < 1.5) {
-          float gills = 0.5 + 0.5 * sin(atan(vLoc.x, vLoc.z) * 48.0);
+          float gills = 0.5 + 0.5 * sin(atan(vLoc.x, vLoc.z+1e-7) * 48.0);
           alb = mix(uStem * 0.6, uGlowB * 0.6, 0.4) * (0.7 + 0.3 * gills);
           emis = mix(uGlowA, uGlowB, 0.35) * (0.35 + 0.65 * gills) * (0.25 + 1.4 * night) * pulse;
         } else {
@@ -373,7 +373,7 @@ export default {
           alb = capC * (0.55 + 0.45 * smoothstep(-0.05, 0.75, y));
           vec3 vs = voronoi(vLoc * 5.0 + vVar.y * 17.0);
           float sp = smoothstep(0.3, 0.16, vs.x) * step(0.4, vs.z) * uSpots * smoothstep(0.12, 0.5, y);
-          float streak = 0.5 + 0.5 * sin(atan(vLoc.x, vLoc.z) * 22.0 + snoise(vLoc * 3.0) * 2.0);
+          float streak = 0.5 + 0.5 * sin(atan(vLoc.x, vLoc.z+1e-7) * 22.0 + snoise(vLoc * 3.0) * 2.0);
           alb *= 0.9 + 0.1 * streak;
           alb = mix(alb, vec3(0.97, 0.94, 0.9), sp * 0.85);
           float rim = smoothstep(0.14, 0.0, y);

@@ -151,7 +151,7 @@ void main(){
     float dj=min(e,sec*0.42+0.012);float fw=fwidth(dj)+0.002;float oro=smoothstep(gro+fw,gro-fw,dj);
     float tipo=fract(v.z*7.13);float lleno=step(0.945,tipo);oro=max(oro,lleno);
     float prest=step(0.80,tipo)*(1.0-lleno);
-    vec3 e1=normalize(cross(vec3(0.3,1.0,0.1),n));float fi=asin(clamp(n.y,-1.0,1.0));vec2 u=vec2(atan(n.z,n.x),fi);
+    vec3 e1=normalize(cross(vec3(0.3,1.0,0.1),n));float fi=asin(clamp(n.y,-1.0,1.0));vec2 u=vec2(atan(n.z,n.x+1e-7),fi);
     vec3 esm=mix(uP,uP*0.72,smoothstep(-0.2,0.6,m4)*0.55);
     // decoración pintada bajo el esmalte
     float ra=1.0-abs(m5);float de=smoothstep(0.93,0.985,ra)+smoothstep(0.62,0.70,m6)*smoothstep(0.75,0.95,ra)*0.8;
@@ -209,7 +209,7 @@ varying vec3 vVista;varying vec4 vCen;uniform vec4 uTr;
 #RUIDO
 #PAPEL
 void main(){
-  vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;vec2 d=normalize(ce.xy+1e-6);float an=atan(d.y,d.x);float fb=fwidth(b)+0.001;
+  vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;vec2 d=normalize(ce.xy+1e-6);float an=atan(d.y,d.x+1e-7);float fb=fwidth(b)+0.001;
   float al=0.0;vec3 c=uO;vec3 L=normalize((viewMatrix*vec4(uLightDir,0.0)).xyz);float luz=0.62+0.38*smoothstep(-0.9,0.7,dot(vec3(d,0.0),L));
   if(b>2.0)discard;
   #if VAR==4

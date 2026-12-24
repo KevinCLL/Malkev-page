@@ -172,7 +172,7 @@ vec4 campo(vec3 p){
     float rho=max(length(p.xz),0.3);vec2 cs=p.xz/rho;
     vec2 q=vec2(rho-uA.y,p.y)/uA.z;float d0=dot(q,q);if(d0>4.6)return vec4(0.0);
     vec4 a=V(p*0.42+de);q+=(a.xz-0.5)*0.95;
-    float g=atan(cs.y,cs.x)*uA.w-uTime*0.02;float c=cos(g),s=sin(g);vec2 k=vec2(q.x*c+q.y*s,q.y*c-q.x*s);
+    float g=atan(cs.y,cs.x+1e-7)*uA.w-uTime*0.02;float c=cos(g),s=sin(g);vec2 k=vec2(q.x*c+q.y*s,q.y*c-q.x*s);
     vec4 b=V(vec3(cs.x*0.42+k.x*0.30,k.y*0.30,cs.y*0.42-k.x*0.12)+a.xyz*0.05+de);
     vec4 e=V(vec3(cs.x*1.3+k.x*0.75,k.y*0.75,cs.y*1.3)+b.xyz*0.10+de);
     vec2 h1=k-vec2(0.60,0.0),h2=k-vec2(-0.30,0.52),h3=k-vec2(-0.30,-0.52);
@@ -190,7 +190,7 @@ vec4 campo(vec3 p){
     float h=uA.y*(1.2-0.33*rho)*(0.7+0.8*a.x);float yy=p.y/h;
     float env=suelo*exp(-yy*yy)*smoothstep(uRN,uRN-0.85,rho+(a.x-0.5)*0.7);
     if(env<0.004)return vec4(0.0);
-    float th=atan(q.z,q.x);float br=0.5+0.5*cos(th*2.0+uBoca.w+(a.x-0.5)*2.4);
+    float th=atan(q.z,q.x+1e-7);float br=0.5+0.5*cos(th*2.0+uBoca.w+(a.x-0.5)*2.4);
     float brz=0.05+0.95*br*br;
     vec4 b=V(MG*q*uA.x*2.4+a.xyz*0.3+de);
     float f=a.x*0.45+b.x*0.55;

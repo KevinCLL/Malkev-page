@@ -61,7 +61,7 @@ float canto(vec3 a,vec3 b){vec3 k=b-a;return dot(0.5*(a+b),k)/max(length(k),1e-4
 // sale: d = distancia al plomo más cercano (radianes) · id = pieza · t = lugar en la paleta 0..1
 #if VAR==0
 void dibujo(vec3 n,float fp,out float d,out float id,out float t){
-  float fi=asin(clamp(n.y,-1.0,1.0));float th=atan(n.z,n.x);float af=abs(fi);d=1.0;id=0.0;t=0.0;
+  float fi=asin(clamp(n.y,-1.0,1.0));float th=atan(n.z,n.x+1e-7);float af=abs(fi);d=1.0;id=0.0;t=0.0;
   if(af<0.64){ // ojivas
     float s=(th/6.2831853+0.5)*uS;float k=floor(s);float se=6.2831853/uS;float x=(fract(s)-0.5)*se*cos(fi);float y=fi;float w=se*0.355;
     float da=y>0.18?length(vec2(abs(x)+w,(y-0.18)*1.04))-2.0*w:abs(x)-w;da=max(da,-0.56-y);
@@ -69,7 +69,7 @@ void dibujo(vec3 n,float fp,out float d,out float id,out float t){
       d=min(-da,abs(da+0.030));
       if(da>-0.030){float q=y*15.0;d=min(d,(0.5-abs(fract(q)-0.5))/15.0);id=h2(vec2(k,floor(q)+(x>0.0?40.0:0.0)));t=0.42+0.12*step(0.5,id);}
       else{
-        float my=-0.10;vec2 c=vec2(x,y-my);float r=length(c);float Ro=w*0.78;float a=atan(c.y,c.x);
+        float my=-0.10;vec2 c=vec2(x,y-my);float r=length(c);float Ro=w*0.78;float a=atan(c.y,c.x+1e-7);
         if(r<Ro){
           float rr=Ro*(0.60+0.26*cos(a*uPt+mod(k,2.0)*3.14159));float q=a*uPt/6.2831853;d=min(d,min(abs(r-rr)*0.85,Ro-r));
           if(r<rr){float nu=Ro*0.24;d=min(d,abs(r-nu));if(r>nu)d=min(d,abs(sin((fract(q)-0.5)*6.2831853/uPt))*r);id=r<nu?0.91:h2(vec2(floor(q),k));t=r<nu?0.5:0.22;}
@@ -84,13 +84,13 @@ void dibujo(vec3 n,float fp,out float d,out float id,out float t){
       d=min(d,min(abs(y+0.585),0.64-y));if(r>Rc){float q=y*9.0;d=min(d,(0.5-abs(fract(q)-0.5))/9.0+0.004);id=h2(vec2(floor(q),floor(s+0.5)));}
     }
   }else if(af<0.86){ // friso de cuatrifolios
-    float m=uS*1.0;float s=(th/6.2831853+0.5)*m;float x=(fract(s)-0.5)*6.2831853/m*cos(fi);float y=af-0.75;float r=length(vec2(x,y));float a=atan(y,x);float rr=0.088*(0.74+0.26*abs(cos(a*2.0)));
+    float m=uS*1.0;float s=(th/6.2831853+0.5)*m;float x=(fract(s)-0.5)*6.2831853/m*cos(fi);float y=af-0.75;float r=length(vec2(x,y));float a=atan(y,x+1e-7);float rr=0.088*(0.74+0.26*abs(cos(a*2.0)));
     d=min(min(af-0.64,0.86-af),abs(r-rr)*0.9);id=h2(vec2(floor(s),sign(fi)));if(r<rr){float q=0.030;d=min(d,abs(r-q));t=r<q?0.5:0.28;if(r<q)id=0.93;}else{t=0.80;float x2=(fract(s+0.5)-0.5)*6.2831853/m*cos(fi);d=min(d,abs(x2));id=h2(vec2(floor(s+0.5),sign(fi)+(y>0.0?5.0:9.0)));}
   }else{ // rosetón
     float ro=1.5707963-af;float q=(th/6.2831853+0.5)*uR;float se=6.2831853/uR*sin(ro);float x=(fract(q)-0.5)*se;float k=floor(q);d=0.7108-ro;
     if(ro<0.085){float a=(th/6.2831853+0.5)*uPt;d=min(d,0.085-ro);d=min(d,abs(ro-0.035));if(ro>0.035)d=min(d,abs(sin((fract(a)-0.5)*6.2831853/uPt))*ro);id=ro<0.035?0.95:h2(vec2(floor(a),2.0));t=ro<0.035?0.5:0.24;}
     else if(ro<0.50){float u=(ro-0.085)/0.415;float hw=se*0.43*pow(max(sin(3.14159*pow(max(u,0.0),0.72)),0.0),0.75);d=min(d,min(ro-0.085,0.50-ro));float e=abs(x)-hw;d=min(d,abs(e));if(e<0.0){d=min(d,abs(ro-0.30));id=h2(vec2(k,ro<0.30?1.0:2.0));t=ro<0.30?0.24:0.02+0.10*mod(k,2.0);}else{float q2=floor(q+0.5);id=h2(vec2(q2,7.0));t=0.60;}}
-    else{float r=length(vec2(x,ro-0.605));float Rc=min(se*0.42,0.088);d=min(d,min(ro-0.50,abs(r-Rc)));if(r<Rc){float a=atan(ro-0.605,x);float f=Rc*(0.52+0.22*cos(a*3.0-1.57));d=min(d,abs(r-f)*0.9);id=h2(vec2(k,r<f?1.0:2.0));t=r<f?0.46:0.84;}else{float x2=(fract(q+0.5)-0.5)*se;id=h2(vec2(floor(q+0.5),ro>0.605?4.0:5.0));t=0.04;d=min(d,abs(x2)+0.002);}}
+    else{float r=length(vec2(x,ro-0.605));float Rc=min(se*0.42,0.088);d=min(d,min(ro-0.50,abs(r-Rc)));if(r<Rc){float a=atan(ro-0.605,x+1e-7);float f=Rc*(0.52+0.22*cos(a*3.0-1.57));d=min(d,abs(r-f)*0.9);id=h2(vec2(k,r<f?1.0:2.0));t=r<f?0.46:0.84;}else{float x2=(fract(q+0.5)-0.5)*se;id=h2(vec2(floor(q+0.5),ro>0.605?4.0:5.0));t=0.04;d=min(d,abs(x2)+0.002);}}
   }
 }
 #elif VAR==1
@@ -101,14 +101,14 @@ void dibujo(vec3 n,float fp,out float d,out float id,out float t){
   float f=snoise(p*0.55)*1.15+0.42*snoise(p*1.15+4.0)+n.y*1.5;float g=snoise(p*0.62+11.0)*1.6+0.5*snoise(p*1.3+19.0);float cerca=9.0;vec4 F=vec4(0.0);
   for(int i=0;i<NF;i++){float a=acos(clamp(dot(n,uFlor[i].xyz),-1.0,1.0));float q=a/uFlor[i].w;f+=1.15*exp(-q*q*0.55);if(q<cerca){cerca=q;F=uFlor[i];}}
   float nf=f*3.3;float ng=g*2.6+floor(nf)*0.37;float d1=corte(nf,fp),d2=corte(ng,fp);
-  vec3 e1=normalize(cross(vec3(0.13,1.0,0.2),F.xyz));vec3 e2=cross(F.xyz,e1);float a=atan(dot(n,e2),dot(n,e1));float r=cerca;float P=5.0+floor(3.0*fract(F.w*53.0));
+  vec3 e1=normalize(cross(vec3(0.13,1.0,0.2),F.xyz));vec3 e2=cross(F.xyz,e1);float a=atan(dot(n,e2),dot(n,e1)+1e-7);float r=cerca;float P=5.0+floor(3.0*fract(F.w*53.0));
   float gi=a+0.85*r+F.w*40.0;float q=gi*P/6.2831853;float rr=0.72+0.24*abs(cos(gi*P*0.5));
   if(r<rr){float nu=0.20;float e=min(abs(rr-r)*0.85,abs(r-nu));if(r>nu){e=min(e,abs(sin((fract(q)-0.5)*6.2831853/P))*r);float v=abs(sin((fract(q+0.5)-0.5)*6.2831853/P))*r;e=min(e,max(v+0.006,(0.30-r)*2.0));}d=e*F.w;id=h2(vec2(floor(q)+step(0.5,fract(q))*17.0,F.w*91.0));t=r<nu?0.5:0.52+0.26*smoothstep(0.2,0.9,r);if(r<nu)id=0.94;}
   else{d=min(min(d1,d2),(r-rr)*F.w*0.85);id=h2(vec2(floor(nf),floor(ng)));float c=fract(floor(nf)*0.5);t=c>0.25?0.08+0.16*id:0.86+0.12*id;}
 }
 #elif VAR==2
 void dibujo(vec3 n,float fp,out float d,out float id,out float t){
-  float fi=asin(clamp(n.y,-1.0,1.0));float th=atan(n.z,n.x);d=1.0;id=0.0;t=0.0;
+  float fi=asin(clamp(n.y,-1.0,1.0));float th=atan(n.z,n.x+1e-7);d=1.0;id=0.0;t=0.0;
   if(abs(fi+0.62)<0.165){ // cenefa de libélulas
     float m=uS;float s=(th/6.2831853+0.5)*m;float x=(fract(s)-0.5)*6.2831853/m*cos(fi);float y=fi+0.62;float k=floor(s);d=0.165-abs(y);
     float al=9.0;float ax=abs(x);for(int i=0;i<2;i++){float g=i==0?0.30:-0.34;vec2 q=vec2(ax*cos(g)+(y-0.020)*sin(g),-ax*sin(g)+(y-0.020)*cos(g));al=min(al,(length(vec2((q.x-0.082)/0.074,q.y/0.026))-1.0)*0.026);}
@@ -119,7 +119,7 @@ void dibujo(vec3 n,float fp,out float d,out float id,out float t){
     return;
   }
   vec3 r1,r2;float i1;vec3 p=n*uFr*1.12+uOff;piezas(p,r1,r2,i1);
-  vec3 e1=normalize(cross(vec3(0.21,1.0,0.13),n));vec3 e2=cross(n,e1);vec2 c=-vec2(dot(r1,e1),dot(r1,e2));float r=length(c);float a=atan(c.y,c.x);float P=5.0+floor(fract(i1*7.0)*2.0);float gi=a+i1*30.0;
+  vec3 e1=normalize(cross(vec3(0.21,1.0,0.13),n));vec3 e2=cross(n,e1);vec2 c=-vec2(dot(r1,e1),dot(r1,e2));float r=length(c);float a=atan(c.y,c.x+1e-7);float P=5.0+floor(fract(i1*7.0)*2.0);float gi=a+i1*30.0;
   float R=0.40*(0.8+0.4*fract(i1*13.0));float rr=R*(0.66+0.34*pow(abs(cos(gi*P*0.5)),0.7));float q=gi*P/6.2831853;float hay=step(0.22,i1)*step(-0.40,fi)*step(length(r1),0.62);
   if(hay>0.5&&r<rr){float nu=R*0.24;float e=min(abs(rr-r)*0.8,abs(r-nu));if(r>nu)e=min(e,abs(sin((fract(q)-0.5)*6.2831853/P))*r);d=e/(uFr*1.12);id=r<nu?0.92:h2(vec2(floor(q),i1*50.0));t=r<nu?0.96:(i1>0.62?0.02:0.24)+0.08*id;}
   else{vec3 s1,s2;float i2;piezas(n*uFr*3.5+uOff.zxy,s1,s2,i2);d=canto(s1,s2)/(uFr*3.5);if(hay>0.5)d=min(d,(r-rr)*0.8/(uFr*1.12));id=i2;float al=smoothstep(-0.5,1.0,n.y+0.35*(i2-0.5));t=mix(0.44,0.66,al)+0.05*(fract(i2*9.0)-0.5);}
@@ -188,7 +188,7 @@ uniform vec3 uC[5];uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 
 void main(){
   vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;if(b>2.25)discard;vec3 d=ce/(b*vCen.w+1e-5);vec3 L=normalize((viewMatrix*vec4(uLightDir,0.0)).xyz);
   float op=dot(d,-L);float at=pow(clamp(dot(rd,L),0.0,1.0),3.0);float k=smoothstep(0.0,0.9,op)+at*1.2;if(k<0.002)discard;
-  float an=atan(d.y,d.x);vec2 u=vec2(cos(an),sin(an));float a=snoise(vec3(u*3.4,uOff.x+uTime*0.012));float r2=0.5+0.5*snoise(vec3(u*10.0,uOff.y-uTime*0.02));
+  float an=atan(d.y,d.x+1e-7);vec2 u=vec2(cos(an),sin(an));float a=snoise(vec3(u*3.4,uOff.x+uTime*0.012));float r2=0.5+0.5*snoise(vec3(u*10.0,uOff.y-uTime*0.02));
   float t=clamp(a*0.5+0.5,0.0,0.999)*4.0;float f=fract(t);int i=int(floor(t));vec3 A=i==0?uC[0]:i==1?uC[1]:i==2?uC[2]:uC[3];vec3 B=i==0?uC[1]:i==1?uC[2]:i==2?uC[3]:uC[4];
   float h=max(b-1.0,0.0);float in1=(exp(-h*2.9)*0.23*(0.35+0.65*r2*r2)+exp(-h*9.0)*0.20)*smoothstep(1.25,0.6,h);
   gl_FragColor=vec4(mix(A,B,smoothstep(0.2,0.8,f))*uLightColor*in1*k,1.0);

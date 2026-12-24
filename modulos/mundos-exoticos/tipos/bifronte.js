@@ -313,7 +313,7 @@ export default {
     const BOUND = /* glsl */`
 uniform vec3 uAx;uniform vec3 uUx;uniform vec3 uWx;uniform vec4 uWav;uniform vec2 uPh;uniform float uFlip;
 float sideF(vec3 n){
-  float th=atan(dot(n,uWx),dot(n,uUx));
+  float th=atan(dot(n,uWx),dot(n,uUx)+1e-7);
   float lat=dot(n,uAx);
   float wob=uWav.x*sin(uWav.y*th+uPh.x)+uWav.z*sin(uWav.w*th+uPh.y);
   return (lat+wob*sqrt(max(1.0-lat*lat,0.0)))*uFlip;
@@ -403,7 +403,7 @@ ${BOUND}
 void main(){
   vec3 n=normalize(vObj);
   float s=sideF(n);
-  float th=atan(dot(n,uWx),dot(n,uUx));
+  float th=atan(dot(n,uWx),dot(n,uUx)+1e-7);
   ${ctx.ruidosGLSL([['nw', 'n*3.0+uSeed'], ['c', 'n*5.0+uSeed+uAx*uTime*0.01+vec3(uTime*0.012,0.0,0.0)+vec3(0.0,0.0,uTime*0.008)', 4], ['c2', 'n*14.0-uSeed+vec3(uTime*0.02)', 3]])}
   c=c*0.5+0.5;c2=c2*0.5+0.5;
   float w=uBandW*(0.85+0.45*nw);

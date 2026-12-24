@@ -219,7 +219,7 @@ export default {
         float tc=dot(vCenterV,D);
         vec3 off=D*tc-vCenterV;
         float b=length(off)/vScale;
-        float ang=atan(off.y,off.x)/6.2831853+0.5-uTime*uArcRot*1.5;
+        float ang=atan(off.y,off.x+1e-7)/6.2831853+0.5-uTime*uArcRot*1.5;
         float rr=sqrt(b);
         float nr=12.0;
         float ri=floor(rr*nr);
@@ -244,7 +244,7 @@ export default {
         if(uMode<0.5){
           // espiral: un disco con brazos, como una galaxia dormida dentro
           float rr=length(q.xz)+0.001;
-          float th=atan(q.z,q.x);
+          float th=atan(q.z,q.x+1e-7);
           float arms=pow(0.5+0.5*cos(uArms*th-uWind*log(rr)),3.0);
           float th2=0.04+0.13*rr;
           float disc=exp(-(q.y*q.y)/(th2*th2));
@@ -365,7 +365,7 @@ export default {
         float b=length(off)/vScale;
         float px=max(fwidth(b),0.0005);
         float outside=smoothstep(1.0-px,1.0+px,b);
-        float ang=atan(off.y,off.x);
+        float ang=atan(off.y,off.x+1e-7);
         vec3 Lv=(viewMatrix*vec4(normalize(uLightDir),0.0)).xyz;
         vec2 o2=off.xy/max(length(off.xy),1e-5);
         float sunSide=0.5+0.5*dot(o2,Lv.xy);

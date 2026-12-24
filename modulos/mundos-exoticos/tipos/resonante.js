@@ -84,7 +84,7 @@ void main(){
     vec3 co=mix(uA,uB,0.5+0.5*sin(il*1.25+0.6));co=mix(co,uLuz,il==0.0?0.75:0.10);float ap=(li*(0.34+1.55*pp)+ha*(0.4+pp))*smoothstep(3.4,0.6,abs(il))*(il==0.0?1.35:1.0);glow+=co*ap*mix(1.0,0.62,dia);glow+=mix(uB,uA,smoothstep(-1.0,1.0,f))*0.030;
   #else
     // vinilo: surcos, bandas entre canciones, etiqueta en cada polo y el reflejo en abanico de los discos
-    float th=acos(clamp(n.y,-1.0,1.0));float s=min(th,3.14159265-th);float cara=step(1.5707963,th);vec3 T=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0));vec3 B=cross(n,T);float az=atan(n.z,n.x);
+    float th=acos(clamp(n.y,-1.0,1.0));float s=min(th,3.14159265-th);float cara=step(1.5707963,th);vec3 T=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0));vec3 B=cross(n,T);float az=atan(n.z,n.x+1e-7);
     float x=(s-0.47)/1.10;float pi2=x*6.0;float fp=fract(pi2);float hue=max(smoothstep(0.040,0.020,min(fp,1.0-fp)),smoothstep(0.012,-0.004,x));float fr=210.0;float de=mxDetalle(n,fr*0.20);float su=0.5+0.5*cos(s*fr*2.0+f*2.2);su=mix(0.55,su,de);
     vec3 H=normalize(L+V);float tH=dot(T,H);float ab=max(1.0-tH*tH,0.0);float ani=pow(max(ab,0.0),46.0)*smoothstep(-0.05,0.35,ra)*smoothstep(0.0,0.25,dot(n,V));float ani2=pow(max(ab,0.0),9.0)*smoothstep(-0.05,0.35,ra);vec3 iri=0.5+0.5*cos(6.2831853*(dot(B,H)*1.9+vec3(0.0,0.33,0.67)));
     float F=pow(max(1.0-max(dot(n,V),0.0),0.0),5.0);r=uC*(uLightColor*max(ra,0.0)*0.55+0.05)*(0.75+0.45*su);r+=uLightColor*(ani*mix(vec3(0.75),iri,0.50)*0.62+ani2*0.085)*(0.50+0.50*su)*(1.0+0.42*f)*(1.0-0.75*hue);r+=entorno(reflect(-V,n),L)*(0.05+0.55*F+0.22*hue)*lum;

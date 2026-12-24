@@ -156,7 +156,7 @@ uniform vec3 uCalor;uniform vec3 uCivColor;uniform float uTime;uniform float uVi
 void main(){
   float r=length(vL.xz);float bajo=step(vL.y,0.02);
   vec3 c=vec3(0.035,0.03,0.045)+uCalor*0.5*bajo*(0.35+0.65*r)+uLightColor*0.06*max(dot(normalize(vNo),normalize(uLightDir)),0.0);
-  float an=atan(vL.z,vL.x);float vent=step(0.45,fract(an*5.0+vF*7.0))*smoothstep(0.55,0.62,r)*smoothstep(0.93,0.86,r);
+  float an=atan(vL.z,vL.x+1e-7);float vent=step(0.45,fract(an*5.0+vF*7.0))*smoothstep(0.55,0.62,r)*smoothstep(0.93,0.86,r);
   float faro=smoothstep(0.24,0.0,r)*step(0.02,vL.y);
   c+=uCivColor*uViva*(vent*1.5+faro*(1.6+0.6*sin(uTime*0.8+vF*30.0))+smoothstep(0.93,1.0,r)*0.8);
   gl_FragColor=vec4(c,1.0);

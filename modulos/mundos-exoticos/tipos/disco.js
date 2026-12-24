@@ -223,7 +223,7 @@ uniform float uRd;uniform float uLayout;uniform float uK;uniform float uTwist;un
 uniform float uAmp;uniform float uPeak;uniform float uPeakW;
 float relieve(vec2 p,float n,float w){ // n y w: los dos ruidos del punto, ver enDisco
   float r=length(p)/uRd;
-  float th=atan(p.y,p.x);
+  float th=atan(p.y,p.x+1e-7);
   float s;
   if(uLayout<0.5){s=cos(uK*th+w*1.3)*smoothstep(0.1,0.42,r);}
   else if(uLayout<1.5){s=cos(r*uK*6.2831853+w*1.6);}
@@ -269,7 +269,7 @@ ${NOISE}
 ${TERRAIN}
 ${ctx.CITY_GLSL}
 void main(){
-  vec2 p=vObj.xz;float r=length(p)/uRd;float th=atan(p.y,p.x);
+  vec2 p=vObj.xz;float r=length(p)/uRd;float th=atan(p.y,p.x+1e-7);
   // moist: humedad; gra: grano; rio: ríos; esp: espuma; lva: lava; vet: vetas
   ${ctx.ruidosGLSL([['n1', 'enDisco(p)', 'uOct'], ['n2', 'enDisco(p)*0.6+3.0'], ['moist', 'vec3(p*2.2,5.0)+uSeedD'], ['gra', 'vec3(p*9.0,2.0)'], ['rio', 'vec3(p*2.4,9.0)+uSeedD*0.5'], ['esp', 'vec3(th*70.0,r*50.0-uTime*0.9,1.0)'],
     ['lva', 'vec3(p*6.0,uTime*0.06)', 1, '', 'uEmisMar>0.0'], ['vet', 'vec3(p*7.0,4.0)+uSeedD', 1, '', 'uEmisMar>0.0']])}
@@ -336,7 +336,7 @@ ${NOISE}
 ${TERRAIN}
 void main(){
   vec3 pos=position;
-  float th=atan(pos.z,pos.x);
+  float th=atan(pos.z,pos.x+1e-7);
   vec2 pe=vec2(cos(th),sin(th))*uRd;
   float t=terrain(pe,4);
   vSea=1.0-smoothstep(-0.03,0.0,t);
@@ -352,7 +352,7 @@ uniform float uFallSpeed;uniform float uFallEmis;uniform vec3 uSeedD;
 varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying float vSea;
 ${NOISE}
 void main(){
-  float th=atan(vObj.z,vObj.x);float y=vObj.y;
+  float th=atan(vObj.z,vObj.x+1e-7);float y=vObj.y;
   float st=snoise(vec3(th*4.0,y*30.0,1.0)+uSeedD)*0.5+0.5;
   vec3 rock=mix(uRock0,uRock1,smoothstep(0.25,0.75,st*0.6+0.4*(sin(y*110.0+st*3.0)*0.5+0.5)));
   float s1=snoise(vec3(th*160.0,(y+uTime*uFallSpeed)*9.0,3.0))*0.5+0.5;
@@ -386,7 +386,7 @@ ${NOISE}
 ${TERRAIN}
 void main(){
   vec3 pos=position;
-  float th=atan(pos.z,pos.x);
+  float th=atan(pos.z,pos.x+1e-7);
   vec2 pe=vec2(cos(th),sin(th))*uRd;
   float t=terrain(pe,4);
   vSea=1.0-smoothstep(-0.03,0.0,t);
@@ -401,7 +401,7 @@ uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform vec3
 varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying float vSea;varying float vU;
 ${NOISE}
 void main(){
-  float th=atan(vObj.z,vObj.x);
+  float th=atan(vObj.z,vObj.x+1e-7);
   float s1=snoise(vec3(th*80.0,vU*6.0-uTime*uFallSpeed*3.0,5.0))*0.5+0.5;
   float s2=snoise(vec3(th*26.0,vU*2.2-uTime*uFallSpeed*1.4,8.0))*0.5+0.5;
   float a=clamp(vSea,0.0,1.0)*smoothstep(0.0,0.03,vU)*(1.0-smoothstep(0.25,0.95,vU));
@@ -620,7 +620,7 @@ varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorl
 ${NOISE}
 void main(){
   vec2 p=vObj.xy;
-  float r=length(p)/uRd;float th=atan(p.y,p.x);
+  float r=length(p)/uRd;float th=atan(p.y,p.x+1e-7);
   float th2=th+uTw*r*6.2831853-uTime*0.012;
   vec2 q=vec2(cos(th2),sin(th2))*r*2.6;
   float c=fbm(vec3(q,3.0)+uSeedD,5)*0.5+0.5;

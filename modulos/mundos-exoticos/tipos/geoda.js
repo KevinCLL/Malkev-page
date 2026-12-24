@@ -612,7 +612,7 @@ void main(){
   // ventanas en los cristales habitados
   if(uCiv>1.5){
     float hab=step(h1(s*13.7),0.05+0.055*uCiv);
-    float a=atan(vPl.z,vPl.x)*2.8648;float fila=alt*26.0;
+    float a=atan(vPl.z,vPl.x+1e-7)*2.8648;float fila=alt*26.0;
     float ven=step(0.5,fract(fila))*step(0.42,fract(a))*step(alt,0.72)*step(0.08,alt)*step(0.35,hash13(vec3(floor(fila),floor(a),s*50.0)));
     emis+=uCivColor*ven*hab*(0.35+1.3*noche);
   }
@@ -755,7 +755,7 @@ void main(){
   emis+=col*mix(uGlow,vec3(1.0),0.35)*tr*0.10*noche;
   // civilización: calles que siguen las bandas y avenidas que bajan al borde de la cavidad
   if(uCiv>0.5){
-    vec3 e1=normalize(cross(N,vec3(0.0,1.0,0.03)));vec3 e2=cross(N,e1);float an=atan(dot(q,e2),dot(q,e1));
+    vec3 e1=normalize(cross(N,vec3(0.0,1.0,0.03)));vec3 e2=cross(N,e1);float an=atan(dot(q,e2),dot(q,e1)+1e-7);
     reg=smoothstep(0.62-uCiv*0.09,0.86-uCiv*0.09,reg*0.5+0.5);
     float cal=0.0;
     float px1=length(fwidth(p))*0.75;

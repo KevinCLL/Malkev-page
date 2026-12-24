@@ -208,7 +208,7 @@ uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;uniform v
 float caja(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c)-h;return max(d.x,d.y);}
 void main(){
   vec2 u=vU;float t=vQ.y;float az=vQ.z*37.0;float tr=0.035*snoise(vec3(u*3.0,az));float d=1.0;float d2=1.0;vec3 c2=uAc;float luz=0.0;float lin=1.0;
-  if(t<0.5){float an=atan(u.y-0.86,u.x);d=length((u-vec2(0.0,0.86))*vec2(1.0,1.06))-0.46-0.05*sin(an*5.0+az)-tr;d2=caja(u,vec2(0.0,0.28),vec2(0.045,0.28));c2=vec3(0.32,0.2,0.14);}
+  if(t<0.5){float an=atan(u.y-0.86,u.x+1e-7);d=length((u-vec2(0.0,0.86))*vec2(1.0,1.06))-0.46-0.05*sin(an*5.0+az)-tr;d2=caja(u,vec2(0.0,0.28),vec2(0.045,0.28));c2=vec3(0.32,0.2,0.14);}
   else if(t<1.5){float y=clamp((u.y-0.18)/1.25,0.0,1.0);d=max(abs(u.x)-0.42*(1.0-y)*(0.72+0.28*fract(y*3.0+0.001))-tr*0.6,max(0.18-u.y,u.y-1.43));d2=caja(u,vec2(0.0,0.1),vec2(0.05,0.12));c2=vec3(0.32,0.2,0.14);}
   else if(t<2.5){ // casa con tejado
     d=caja(u,vec2(0.0,0.30),vec2(0.40,0.32))-tr*0.4;float y=(u.y-0.58)/0.42;d2=max(abs(u.x)-0.56*(1.0-y)-0.02,max(-y*0.42,(y-1.0)*0.42));c2=vCol*vec3(0.9,0.45,0.4)+vec3(0.12,0.0,0.0);
@@ -216,7 +216,7 @@ void main(){
   }else if(t<3.5){ // faro o torre
     float an=mix(0.22,0.13,clamp(u.y/1.15,0.0,1.0));d=max(abs(u.x)-an-tr*0.4,max(-u.y,u.y-1.15));d2=max(abs(u.x)-0.20*(1.0-max((u.y-1.32)/0.22,0.0)),max(1.15-u.y,u.y-1.52));
     luz=step(caja(u,vec2(0.0,1.24),vec2(0.12,0.08)),0.0)+step(length(u-vec2(0.0,0.62))-0.055,0.0)+step(length(u-vec2(0.0,0.30))-0.055,0.0);lin=abs(fract(u.y*2.6)-0.5)*0.4+0.02;
-  }else if(t<4.5){float an=atan(u.y-0.72,u.x);float r=length(u-vec2(0.0,0.72));d=r-0.23-0.12*cos(an*5.0+az)-tr;d2=caja(u,vec2(0.02*sin(u.y*6.0),0.26),vec2(0.028,0.27));c2=vec3(0.2,0.42,0.2);luz=step(r,0.09)*0.35;}
+  }else if(t<4.5){float an=atan(u.y-0.72,u.x+1e-7);float r=length(u-vec2(0.0,0.72));d=r-0.23-0.12*cos(an*5.0+az)-tr;d2=caja(u,vec2(0.02*sin(u.y*6.0),0.26),vec2(0.028,0.27));c2=vec3(0.2,0.42,0.2);luz=step(r,0.09)*0.35;}
   else{ // globo
     float r=length((u-vec2(0.0,0.95))*vec2(1.0,0.88));d=r-0.44;d=min(d,max(abs(u.x)-0.10-0.5*max(u.y-0.45,0.0),max(0.44-u.y,u.y-0.72)));d2=caja(u,vec2(0.0,0.20),vec2(0.10,0.07));c2=vec3(0.42,0.26,0.16);
     float cu=min(abs(abs(u.x)-0.09),1.0);if(u.y<0.46&&u.y>0.26&&cu<0.014)d2=-0.01;luz=0.25*smoothstep(0.5,0.0,length(u-vec2(0.0,0.56)));

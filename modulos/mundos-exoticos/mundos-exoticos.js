@@ -779,7 +779,7 @@ void main(){
   float shadow=(disc>0.0&&b<0.0)?smoothstep(0.0,uRadius*uRadius*0.08,disc):0.0;
   float lit=0.35+0.65*abs(dot(normalize(uNormalW),L));
   c*=lit*(1.0-0.85*shadow)*uLightColor;
-  if(uGlow>0.0){float ang=atan(vLocal.y,vLocal.x);c+=uColorA*0.6*pow(max(vn(t*uFreq*0.5+ang*3.0-uTime*0.3),0.0),3.0);}
+  if(uGlow>0.0){float ang=atan(vLocal.y,vLocal.x+1e-7);c+=uColorA*0.6*pow(max(vn(t*uFreq*0.5+ang*3.0-uTime*0.3),0.0),3.0);}
   gl_FragColor=vec4(c,a);
   #include <colorspace_fragment>
 }`;
@@ -985,7 +985,7 @@ void main(){
     an=max(an,an1);mx=max(mx,smoothstep(1.4,0.4,a));
   }
   m=normalize(m);
-  float lat=asin(clamp(m.y,-1.0,1.0))*(12.0/3.14159265);float lon=atan(m.z,m.x)*(12.0/3.14159265);
+  float lat=asin(clamp(m.y,-1.0,1.0))*(12.0/3.14159265);float lon=atan(m.z,m.x+1e-7)*(12.0/3.14159265);
   float ml=fwidth(lon)>1.0?0.0:reja(lon,0.0)*(1.0-smoothstep(0.93,0.985,abs(m.y)));
   float malla=max(reja(lat,0.0),ml);
   vec3 base=vec3(0.5,0.42,0.95);vec3 col=mix(base,tin/max(pw,1e-3),mx);

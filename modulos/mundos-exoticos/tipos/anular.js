@@ -197,7 +197,7 @@ varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorl
 ${ctx.NOISE_GLSL}
 ${ctx.CITY_GLSL}
 void main(){
-  float phi=atan(vObj.z,vObj.x);
+  float phi=atan(vObj.z,vObj.x+1e-7);
   float yv=vObj.y/(uW*0.5);
   float bare=0.0,ga=1e3;
   if(uGapL>0.0){ga=mod(phi-uGapS,6.2831853);if(ga<uGapL)discard;}
@@ -262,7 +262,7 @@ uniform float uCiv;uniform vec3 uCivColor;uniform float uGapS;uniform float uGap
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${ctx.NOISE_GLSL}
 void main(){
-  float phi=atan(vObj.z,vObj.x);
+  float phi=atan(vObj.z,vObj.x+1e-7);
   if(uGapL>0.0){float ga=mod(phi-uGapS,6.2831853);if(ga<uGapL)discard;}
   float s=phi*uR;float yn=vObj.y/(uW*0.5);
   vec2 g=vec2(s*7.0,(yn*0.5+0.5)*5.0);vec2 f=abs(fract(g)-0.5);vec2 id=floor(g);
@@ -304,7 +304,7 @@ uniform vec3 uStarColor;uniform float uCiv;uniform vec3 uCivColor;uniform float 
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${ctx.NOISE_GLSL}
 void main(){
-  float phi=atan(vObj.z,vObj.x);
+  float phi=atan(vObj.z,vObj.x+1e-7);
   if(uGapL>0.0){float ga=mod(phi-uGapS,6.2831853);if(ga<uGapL)discard;}
   float r=length(vObj.xz);
   float s=phi*uR;
@@ -327,7 +327,7 @@ void main(){
 uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uStarColor;uniform float uP;uniform float uDuty;uniform float uH;uniform float uTime;
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 void main(){
-  float phi=atan(vObj.z,vObj.x);
+  float phi=atan(vObj.z,vObj.x+1e-7);
   float u=fract(phi/uP+0.5)-0.5;
   float hw=uDuty*0.5-0.012;
   if(abs(u)>hw)discard;
@@ -364,7 +364,7 @@ void main(){
 uniform vec3 uHaze;uniform vec3 uStarColor;uniform float uSqPhase;uniform float uSqP;uniform float uDuty;uniform float uW;uniform float uGapS;uniform float uGapL;
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 void main(){
-  float phi=atan(vObj.z,vObj.x);
+  float phi=atan(vObj.z,vObj.x+1e-7);
   if(uGapL>0.0){float ga=mod(phi-uGapS,6.2831853);if(ga<uGapL)discard;}
   vec3 N=-normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);
   float g=1.0-abs(dot(V,N));
@@ -390,7 +390,7 @@ uniform vec3 uColor;uniform float uCore;uniform float uStrength;uniform float uT
 void main(){
   float d=length(vUv);
   if(d>1.0)discard;
-  float a=atan(vUv.y,vUv.x);
+  float a=atan(vUv.y,vUv.x+1e-7);
   float rays=0.75+0.25*sin(a*6.0+uTime*0.05)*sin(a*11.0-uTime*0.03);
   float g=pow(max(1.0-d,0.0),2.6)*0.55*rays+exp(-d*d/(uCore*uCore))*0.9+pow(max(1.0-d,0.0),8.0)*0.4;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
@@ -419,7 +419,7 @@ void main(){
   float sp=pow(max(dot(N,normalize(L+V)),0.0),20.0);
   vec3 c=uHull*1.6;
   vec3 col=c*(ndl*uLightColor+0.03)+uLightColor*sp*0.25+c*uStarColor*0.12;
-  float phi=atan(vLoc.z,vLoc.x);
+  float phi=atan(vLoc.z,vLoc.x+1e-7);
   float bl=step(0.93,fract(phi*40.0))*step(0.5,fract(uTime*0.7+phi*3.0));
   col+=vec3(1.0,0.75,0.3)*bl*0.8;
   gl_FragColor=vec4(col,1.0);

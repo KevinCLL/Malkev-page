@@ -64,7 +64,7 @@ float field(vec3 d,float t){
   float th=acos(clamp(ac,0.0,1.0));
   vec3 e1=normalize(cross(uMagAxis,abs(uMagAxis.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
   vec3 e2=cross(uMagAxis,e1);
-  float ph=atan(dot(d,e2),dot(d,e1));
+  float ph=atan(dot(d,e2),dot(d,e1)+1e-7);
   float wave;
   if(uPattern<0.5)wave=0.5+0.5*sin(th*24.0-t*0.32);
   else if(uPattern<1.5)wave=0.5+0.5*sin(th*18.0+ph*3.0*sign(c)-t*0.28);

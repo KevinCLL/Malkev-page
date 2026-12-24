@@ -184,7 +184,7 @@ const PIEZAS_GLSL = /* glsl */`
 uniform sampler2D uSdf;uniform mat3 uRot[NP];uniform vec4 uCen[NP];uniform vec4 uGeo[NP];uniform vec4 uCh[NP];
 float sdk(int k,vec3 d){
   vec3 q=uRot[k]*d;
-  vec2 uv=vec2(atan(q.z,q.x)*0.15915494+0.5,asin(clamp(q.y,-1.0,1.0))*0.31830989+0.5);
+  vec2 uv=vec2(atan(q.z,q.x+1e-7)*0.15915494+0.5,asin(clamp(q.y,-1.0,1.0))*0.31830989+0.5);
   return dot(textureLod(uSdf,uv,0.0),uCh[k]);
 }
 // fracción de la luz del corazón que llega a p (radial: solo importan los cascarones de dentro)
@@ -374,8 +374,8 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   if(uCenefa>0.5&&h.w<0.5){
     float la=asin(clamp(q.y,-1.0,1.0));float y=(abs(la)-0.2)/0.155;
     if(abs(y)<1.25){
-      float u=atan(q.z,q.x)*uCenefa/6.2831853;vec2 z=vec2(fract(u)-0.5,y*0.5);z.x*=6.2831853/uCenefa*cos(la)/0.31;
-      float id=mod(floor(u),2.0);float a=atan(z.y,z.x),rr=length(z);
+      float u=atan(q.z,q.x+1e-7)*uCenefa/6.2831853;vec2 z=vec2(fract(u)-0.5,y*0.5);z.x*=6.2831853/uCenefa*cos(la)/0.31;
+      float id=mod(floor(u),2.0);float a=atan(z.y,z.x+1e-7),rr=length(z);
       float fl=smoothstep(0.03,0.0,rr-(0.27+0.09*cos(a*(id>0.5?5.0:6.0)+uTime*0.0)));
       float cn=smoothstep(0.03,0.0,rr-0.1);
       float hj=smoothstep(0.04,0.0,abs(rr-0.40)-0.02)*step(0.35,abs(sin(a*2.0)));

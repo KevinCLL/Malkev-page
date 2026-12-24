@@ -194,7 +194,7 @@ uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uLo;uniform vec3 uC
 void main(){vec3 N=normalize(vN),L=normalize(uLightDir),V=normalize(cameraPosition-vC);float s=sombraT(vQ+0.03*(sdToro(vQ)<0.05?nToro(vQ):vec3(0.0)),normalize(uLo));float l=max(dot(N,L),0.0);float sp=pow(max(dot(N,normalize(L+V)),0.0),40.0);
   vec3 r=vCol*(uLightColor*l*s*0.80+0.045)+uLightColor*sp*0.5*s;
   #ifdef LUCES
-    float f=step(0.80,fract(vP.y*LUCES+0.4))*step(0.35,fract(atan(vP.z,vP.x)*1.9099));r+=uCivColor*f*mix(1.5,0.6,s*l);
+    float f=step(0.80,fract(vP.y*LUCES+0.4))*step(0.35,fract(atan(vP.z,vP.x+1e-7)*1.9099));r+=uCivColor*f*mix(1.5,0.6,s*l);
   #endif
   gl_FragColor=vec4(r,1.0);
   #include <colorspace_fragment>

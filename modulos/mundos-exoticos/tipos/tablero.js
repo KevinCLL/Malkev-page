@@ -378,7 +378,7 @@ void main(){
   #elif STYLE==6
     float rr=length(vLocal.xz);
     if(vNObj.y>0.5){ col*=0.9+0.12*smoothstep(0.0,0.03,abs(fract(rr*9.0)-0.5)-0.38); }
-    else { col*=0.85+0.15*step(0.5,fract(atan(vLocal.z,vLocal.x)*7.0)); }
+    else { col*=0.85+0.15*step(0.5,fract(atan(vLocal.z,vLocal.x+1e-7)*7.0)); }
   #elif STYLE==7
     float band=step(0.82,fract(vLocal.y*9.0));
     col*=0.9+0.1*band;emit=uGlow*band*1.4;

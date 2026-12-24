@@ -482,7 +482,7 @@ export default {
           vec4 O = uOjo[i], K = uCuenca[i]; float d = O.x, a = O.y, b = a * (1.0 + GR + 0.015);
           float cs = cos(ps), sn = sin(ps), gy = mix(K.z, K.y, smoothstep(-0.3, 0.3, sn));
           float ga = 1.0 / sqrt(cs * cs / (K.x * K.x) + sn * sn / (gy * gy));
-          float ai = atan(b * sin(ga), d + b * cos(ga));
+          float ai = atan(b * sin(ga), d + b * cos(ga) + 1e-7);
           float al = ai + (K.w - ai) * pow(max(w,0.0), 1.3);
           float sa = sin(al), ca = cos(al);
           float R = d * ca + sqrt(max(b * b - d * d * sa * sa, 0.0));
@@ -600,7 +600,7 @@ export default {
 
             // sombra de los párpados y línea húmeda
             vec3 o = normalize(vO); vec2 b = bordes(vFo, vAp.xy, o.x);
-            float fi = atan(o.y, o.z), du = b.x - fi, dl = fi - b.y;
+            float fi = atan(o.y, o.z+1e-7), du = b.x - fi, dl = fi - b.y;
             float som = mix(0.30, 1.0, smoothstep(-0.04, 0.42, du)) * mix(0.62, 1.0, smoothstep(-0.03, 0.22, dl));
             som *= mix(0.72, 1.0, smoothstep(1.0, 0.72, abs(o.x) / vFo.x));
 
@@ -896,7 +896,7 @@ export default {
           uniform vec3 uCam; uniform vec3 uL; uniform vec3 uLightColor; uniform vec3 uP2; uniform vec3 uP0; uniform vec3 uCivColor; uniform float uCiv;
           varying vec3 vF; varying vec3 vNf; varying vec3 vLoc; varying float vH; varying vec3 vRaiz;
           void main(){
-            float d = max(dot(normalize(vNf), uL), 0.0), noche = 1.0 - smoothstep(-0.15, 0.25, dot(vRaiz, uL)), an = atan(vLoc.x, vLoc.z);
+            float d = max(dot(normalize(vNf), uL), 0.0), noche = 1.0 - smoothstep(-0.15, 0.25, dot(vRaiz, uL)), an = atan(vLoc.x, vLoc.z+1e-7);
             vec3 alb = mix(uP2, vH < 0.33 ? vec3(0.85, 0.42, 0.36) : vH < 0.66 ? vec3(0.36, 0.45, 0.78) : vec3(0.88, 0.72, 0.42), 0.55);
             vec3 col = alb * (d * uLightColor * 0.8 + 0.03);
             float ven = smoothstep(0.35, 0.2, abs(fract(an * 0.955 + vH) - 0.5)) * smoothstep(0.12, 0.22, vLoc.y) * smoothstep(0.72, 0.6, vLoc.y) * step(1.5, uCiv);
@@ -1015,7 +1015,7 @@ export default {
         const luna = () => { const s = new THREE.Shape(); s.absarc(0, 0, 0.062, 0.6, Math.PI * 2 - 0.6, false); s.absarc(0.034, 0, 0.044, Math.PI * 2 - 0.95, 0.95, true); return s; };
         const n = civ >= 5 ? 7 : 4, glow = track(new THREE.ShaderMaterial({ uniforms: { ...U, uGiro: giro }, side: THREE.DoubleSide, vertexShader: mm.vertexShader, fragmentShader: /* glsl */`
           uniform vec3 uCam; uniform vec3 uL; uniform vec3 uLightColor; uniform vec3 uCivColor; uniform vec3 uGlowB; varying vec3 vF; varying vec3 vNf; varying vec2 vUv; varying vec3 vCa;
-          void main(){ vec3 N = normalize(vNf); float d = abs(dot(N, uL)); float an = atan(vCa.x, vCa.z);
+          void main(){ vec3 N = normalize(vNf); float d = abs(dot(N, uL)); float an = atan(vCa.x, vCa.z+1e-7);
             vec3 c = mix(uCivColor, uGlowB, 0.5 + 0.5 * sin(an * 3.0)); gl_FragColor = vec4(c * (0.75 + 0.35 * d * uLightColor), 1.0);
             #include <colorspace_fragment>
           }` }));

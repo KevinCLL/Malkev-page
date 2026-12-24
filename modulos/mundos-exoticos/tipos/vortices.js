@@ -271,7 +271,7 @@ vec2 polo(vec2 P,float sg,vec4 X,inout float ojo,inout float jet){
   float Rc=0.42*X.x;float rc=dot(q,q)/(Rc*Rc);
   float brazo=0.0;
   if(rc<1.0){float f=(1.0-rc);f*=f*f;q=giro(q,X.w*1.8*f);brazo=f;ojo=max(ojo,smoothstep(0.035,0.0,rc));}
-  float rr=length(q);float la=atan(q.y,q.x);
+  float rr=length(q);float la=atan(q.y,q.x+1e-7);
   float a=mod(la,s)-0.5*s;            // esquinas en a=0 de cada sector desplazado medio lado
   float b=0.5*s-abs(a);               // ángulo hasta la normal del lado más cercano
   float H=rr*pow(max(pow(max(cos(b),0.0),16.0)+pow(max(cos(s-b),0.0),16.0),0.0),1.0/16.0);
@@ -344,14 +344,14 @@ float hebras(vec3 p,float fw){
 vec3 enNubes(vec2 P){return aDir(P)*vec3(3.4,10.0,3.4)+uSeed*0.7+vec3(0.0,uTime*0.004,0.0);}
 void main(){
   vec3 n=normalize(vObj);
-  vec2 P=vec2(atan(n.z,n.x),asin(clamp(n.y,-1.0,1.0)));
+  vec2 P=vec2(atan(n.z,n.x+1e-7),asin(clamp(n.y,-1.0,1.0)));
   float ojo=0.0,muro=0.0,jet=0.0,man=0.0;
   for(int j=uMxCero;j<2;j++)P=polo(P,j==0?1.0:-1.0,j==0?uHexN:uHexS,ojo,jet);
   if(uMan.z>0.0){
     float cl=cos(uMan.y);
     vec2 d=vec2((mod(P.x-uMan.x-uManV*uTime+PI,TAU)-PI)*cl*0.62,P.y-uMan.y);
     float q=dot(d,d)/(uMan.z*uMan.z);
-    if(q<1.6){float f=max(0.0,1.0-q/1.6);f*=f;vec2 e=giro(d,uMan.w*f);man=smoothstep(1.0,0.72,q+0.12*sin(atan(e.y,e.x)*2.0+q*9.0));P+=vec2((e.x-d.x)/(cl*0.62),e.y-d.y);ojo=max(ojo,smoothstep(0.02,0.0,q)*0.6);}
+    if(q<1.6){float f=max(0.0,1.0-q/1.6);f*=f;vec2 e=giro(d,uMan.w*f);man=smoothstep(1.0,0.72,q+0.12*sin(atan(e.y,e.x+1e-7)*2.0+q*9.0));P+=vec2((e.x-d.x)/(cl*0.62),e.y-d.y);ojo=max(ojo,smoothstep(0.02,0.0,q)*0.6);}
   }
   int b0=banda(P.y);
   for(int j=uMxCero;j<2;j++){int k=b0-1+j;if(k>=0&&k<NC)P=cadena(P,k,ojo,muro);}

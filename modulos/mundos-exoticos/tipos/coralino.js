@@ -381,7 +381,7 @@ export default {
       void main(){
         float pu = pulseOf();
         vec3 p = position;
-        float ang = atan(p.x, p.z);
+        float ang = atan(p.x, p.z+1e-7);
         float scal = 1.0 + 0.06 * sin(ang * 8.0) * smoothstep(0.3, 0.0, p.y);   // borde festoneado
         p.xz *= (1.0 - 0.16 * pu) * scal;
         p.y *= 1.0 + 0.12 * pu;
@@ -408,7 +408,7 @@ export default {
         float night = 1.0 - vSun;
         vec3 gcol = mix(uGlow, uGlow2, vJ.w);
         float rimBand = smoothstep(0.25, 0.0, vLoc.y) * step(vPart, 0.5);
-        float canals = smoothstep(0.85, 1.0, abs(sin(atan(vLoc.x, vLoc.z) * 4.0))) * step(0.2, vLoc.y);
+        float canals = smoothstep(0.85, 1.0, abs(sin(atan(vLoc.x, vLoc.z+1e-7) * 4.0))) * step(0.2, vLoc.y);
         vec3 col = uBell * (0.25 + 0.75 * max(ndl * 0.5 + 0.5, 0.0) * vSun) * uLightColor;
         col += uBell * pow(max(dot(-V, L), 0.0), 4.0) * 0.6 * vSun * uLightColor;       // luz que la atraviesa
         col += gcol * (fr * 0.55 + rimBand * 0.6 + canals * 0.25 + vPart * 0.25) * (0.35 + 1.4 * night);

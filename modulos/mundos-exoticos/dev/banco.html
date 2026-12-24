@@ -5,7 +5,7 @@
 // Página de banco.mjs. Pinta mundos en coma flotante, sin posproceso, para compararlos con otra versión (igual) o buscar píxeles rotos (rotos).
 import * as THREE from 'three';
 const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 256), H = +(Q.get('h') || 256);
-window.__tarjeta.estricto = Q.get('estricto') === '1'; window.__tarjeta.sinGuardia = Q.get('guardia') === '0';
+window.__tarjeta.estricto = Q.get('estricto') === '1'; window.__tarjeta.sinGuardia = Q.get('guardia') === '0'; window.__tarjeta.apura = Q.get('apura') === '1';
 const B = await import('../mundos-exoticos.js'), A = Q.get('base') ? await import(Q.get('base') + 'mundos-exoticos.js') : null;
 const renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setSize(W, H); renderer.debug.onShaderError = (gl, p, v, f) => { window.__malo = (gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v) || gl.getProgramInfoLog(p) || '').slice(0, 400); };
 const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, samples: +(Q.get('muestras') || 4) }), VISTAS = {

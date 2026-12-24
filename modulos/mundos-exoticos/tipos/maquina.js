@@ -49,7 +49,7 @@ vec4 hueso(vec3 n){ // x altura, y dentro de la celda, z costilla, w azar
 #endif
 #if VAR==4
 // marquetería de las tapas: rosetón de maderas y nácar alrededor de la llave. x = madera (0..3), y = distancia a la junta
-vec2 roseton(vec3 n){float r=acos(clamp(abs(n.y),0.0,1.0));float an=atan(n.z,n.x)/6.2831853;float s=floor(uSem);
+vec2 roseton(vec3 n){float r=acos(clamp(abs(n.y),0.0,1.0));float an=atan(n.z,n.x+1e-7)/6.2831853;float s=floor(uSem);
   vec2 o=vec2(0.0,1.0);float N=12.0;
   if(r<0.16){float d=abs(r-0.15);o=vec2(1.0,min(d,0.15-r+0.01));}
   else if(r<0.62){float k=fract(an*N+0.5)-0.5;float x=abs(k)*2.0;float t=(r-0.16)/0.46;float pet=0.95*sqrt(clamp(sin(t*3.14159),0.0,1.0));float d=(pet-x)*r*0.26;o=vec2(d>0.0?(x<pet*0.42?2.0:1.0):(t>0.55?3.0:0.0),min(abs(d),abs(x-pet*0.42)*r*0.26));}
@@ -62,7 +62,7 @@ void main(){
   vec3 n=normalize(vObj),L=normalize(vLo),V=normalize(vCo-vObj);vec3 N=normalize(vN);float ra=dot(n,L);float dia=smoothstep(-0.14,0.20,ra);float lum=0.16+0.84*dia;vec3 r=vec3(0.0);vec3 glow=vec3(0.0);float t=uTime;
   float enV=0.0;vec3 vd=vec3(0.0);float vh=1.0;for(int i=0;i<4;i++){float k=dot(n,uVen[i].xyz);if(uVen[i].w>0.0&&k>uVen[i].w){enV=1.0;vd=uVen[i].xyz;vh=uVen[i].w;}}
   if(enV>0.5){ // fondo de la ventana de relojería: grano en círculos, como en los relojes buenos
-    vec3 p=vObj-vd*dot(vObj,vd);float rho=sqrt(1.0-vh*vh);float rr=length(p)/rho;vec3 e1=normalize(cross(vd,vec3(0.21,0.92,0.33))),e2=cross(vd,e1);vec2 q=vec2(dot(p,e1),dot(p,e2))*26.0;q.x+=0.5*step(1.0,mod(q.y,2.0));vec2 g=fract(q)-0.5;float an=atan(g.y,g.x);
+    vec3 p=vObj-vd*dot(vObj,vd);float rho=sqrt(1.0-vh*vh);float rr=length(p)/rho;vec3 e1=normalize(cross(vd,vec3(0.21,0.92,0.33))),e2=cross(vd,e1);vec2 q=vec2(dot(p,e1),dot(p,e2))*26.0;q.x+=0.5*step(1.0,mod(q.y,2.0));vec2 g=fract(q)-0.5;float an=atan(g.y,g.x+1e-7);
     float gr=mix(0.5,0.5+0.5*sin(an*2.0+length(g)*9.0),mxDetalle(p,30.0));vec3 R=reflect(-V,normalize(vd+0.16*(gr-0.5)*(e1*cos(an)+e2*sin(an))));float ao=smoothstep(1.02,0.72,rr)*0.75+0.25;float lz=smoothstep(-0.05,0.35,dot(vd,L));
     r=mix(uC*1.5,uB,0.35+0.2*gr)*(entorno(R,L)*0.9*(0.25+0.75*lz)+uLightColor*max(dot(vd,L),0.0)*0.16)*ao;r+=uLuz*smoothstep(0.30,0.0,rr)*0.30*(0.8+0.2*sin(t*1.7));
   }else{
@@ -77,14 +77,14 @@ void main(){
     #elif VAR==4
       float mu=max(dot(N,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);float tam=smoothstep(0.378,0.372,abs(vObj.y));
       // tambor: latón torneado con un surco por lengüeta
-      float su=vObj.y*uFilas+0.5*uFilas;float ds=abs(fract(su)-0.5)/uFilas;float gu=mxLinea(ds-0.5/uFilas,0.0011);float br=0.5+0.5*sin(vObj.y*900.0);br=mix(0.5,br,mxDetalle(vObj,300.0));float veta=0.5+0.5*sin(atan(vObj.z,vObj.x)*9.0+sin(vObj.y*14.0)*1.5);
+      float su=vObj.y*uFilas+0.5*uFilas;float ds=abs(fract(su)-0.5)/uFilas;float gu=mxLinea(ds-0.5/uFilas,0.0011);float br=0.5+0.5*sin(vObj.y*900.0);br=mix(0.5,br,mxDetalle(vObj,300.0));float veta=0.5+0.5*sin(atan(vObj.z,vObj.x+1e-7)*9.0+sin(vObj.y*14.0)*1.5);
       vec3 Rt=reflect(-V,normalize(N+B*(br-0.5)*0.10));vec3 ta=uA*(entorno(Rt,L)*(0.78+0.20*br)*lum+uLightColor*max(dot(N,L),0.0)*dia*0.34+0.022)*(0.93+0.07*veta);ta+=uA*uLightColor*pow(max(dot(normalize(vec3(Rt.x,Rt.y*0.35,Rt.z)),normalize(vec3(L.x,L.y*0.35,L.z))),0.0),24.0)*0.45*dia;ta*=1.0-0.55*gu;ta=mix(ta,entorno(Rt,L)*lum*0.8,F*0.6);
       // tapas: maderas lacadas y nácar
       vec2 ro=roseton(n);float ve=fbm(vec3(vObj.x*3.0,vObj.y*3.0,vObj.z*26.0)+ro.x*17.0,3)*0.5+0.5;vec3 ma=ro.x<0.5?uC:ro.x<1.5?mix(uB,uC,0.25):ro.x<2.5?mix(uA,vec3(1.0),0.35):mix(uC,uB,0.55);ma*=0.62+0.55*ve;
       if(ro.x>1.5&&ro.x<2.5){float ir=dot(n,V)*7.0+ve*5.0;ma=mix(ma,mix(vec3(0.95,0.72,0.86),vec3(0.70,0.90,0.95),0.5+0.5*sin(ir)),0.55);}
       float fi=1.0-smoothstep(0.0,0.0075,ro.y);vec3 Rm=reflect(-V,n);vec3 mad=ma*(uLightColor*(max(ra,0.0)*0.72+0.03)*dia+0.030)+entorno(Rm,L)*(0.07+0.75*F)*lum;mad=mix(mad,uA*(entorno(Rm,L)*1.1*lum+uLightColor*max(ra,0.0)*0.3+0.03),fi*mxDetalle(n,30.0));
       r=mix(mad,ta,tam);float cer=smoothstep(0.030,0.0,abs(abs(vObj.y)-0.372));r*=1.0-0.35*cer;
-      if(uCiv>0.5){float a2=fract(atan(n.z,n.x)/6.2831853*72.0)-0.5;float rr=acos(clamp(abs(n.y),0.0,1.0));float an2=floor(atan(n.z,n.x)/6.2831853*72.0);for(int i=0;i<3;i++){float R0=0.64+0.17*float(i);float on=step(1.0-0.16*uCiv,hash13(vec3(an2,float(i)*7.0,n.y>0.0?1.0:2.0)));glow+=uCivColor*on*(1.0-tam)*smoothstep(0.010,0.004,length(vec2(a2*0.087*sin(R0),rr-R0)))*(1.0-0.85*dia)*1.7;}}
+      if(uCiv>0.5){float a2=fract(atan(n.z,n.x+1e-7)/6.2831853*72.0)-0.5;float rr=acos(clamp(abs(n.y),0.0,1.0));float an2=floor(atan(n.z,n.x+1e-7)/6.2831853*72.0);for(int i=0;i<3;i++){float R0=0.64+0.17*float(i);float on=step(1.0-0.16*uCiv,hash13(vec3(an2,float(i)*7.0,n.y>0.0?1.0:2.0)));glow+=uCivColor*on*(1.0-tam)*smoothstep(0.010,0.004,length(vec2(a2*0.087*sin(R0),rr-R0)))*(1.0-0.85*dia)*1.7;}}
     #else
       vec2 q;vec3 id;vec3 pl=placas(n,3.0,0.44,q,id);float px=mxDetalle(n,pl.z*1.6);float az=pl.y;float az2=hash13(id+uSem+4.7);
       float jun=smoothstep(0.013,0.006,pl.x);float bis=smoothstep(0.006,0.020,pl.x);
@@ -112,7 +112,7 @@ void main(){
       #else
         float d=length(q);float ap=-9.0;float hoja=9.0;for(int b=0;b<8;b++){float g=float(b)*0.7853982+gir;vec2 u=vec2(cos(g),sin(g));float s=dot(q,u)-a0;ap=max(ap,s);vec2 w=vec2(-u.y,u.x);if(dot(q,w)>-0.2)hoja=min(hoja,abs(s)+step(dot(q,w),-0.05)*9.0);}
         float aro=smoothstep(1.02,0.98,d);float bor=smoothstep(0.90,0.94,d)*aro;float hue=smoothstep(0.015,-0.02,ap)*smoothstep(0.94,0.90,d);vec3 Nh=normalize(v.xyz+0.25*(q.x*e1+q.y*e2));vec3 mt=mix(uC*1.6,uB,0.4);
-        vec3 ho=mt*(entorno(reflect(-V,normalize(Nh+0.12*sin(atan(q.y,q.x)*8.0+gir*8.0)*e1)),L)*lum+uLightColor*max(ra,0.0)*0.30+0.05);ho*=mix(0.35,1.0,smoothstep(0.0,0.035,hoja));vec3 ar=uA*entorno(reflect(-V,normalize(n+e1*q.x*0.7+e2*q.y*0.7)),L)*1.15*lum;
+        vec3 ho=mt*(entorno(reflect(-V,normalize(Nh+0.12*sin(atan(q.y,q.x+1e-7)*8.0+gir*8.0)*e1)),L)*lum+uLightColor*max(ra,0.0)*0.30+0.05);ho*=mix(0.35,1.0,smoothstep(0.0,0.035,hoja));vec3 ar=uA*entorno(reflect(-V,normalize(n+e1*q.x*0.7+e2*q.y*0.7)),L)*1.15*lum;
         r=mix(r,mix(ho,ar,bor),aro);glow*=1.0-aro;float nu=0.65+0.35*snoise(vec3(q*2.4,t*0.35));glow+=mix(uLuz,vec3(1.0),0.45*smoothstep(0.6,0.0,d))*hue*nu*1.7;glow+=uLuz*(1.0-hue)*aro*exp(-max(ap,0.0)*6.0)*0.35*ab;
       #endif
     }

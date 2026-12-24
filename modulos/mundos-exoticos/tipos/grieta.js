@@ -315,7 +315,7 @@ float zig(float x){float i=floor(x);float s=mod(i,2.0)<0.5?1.0:-1.0;return mix((
 vec4 senda(vec3 n,int i,out vec3 pc){
   vec4 A=uPA[i],B=uPB[i],K=uPC[i],D=uPD[i],E=uPE[i];
   vec3 Z=cross(A.xyz,B.xyz);
-  float u=atan(dot(n,B.xyz),dot(n,A.xyz))+D.w;
+  float u=atan(dot(n,B.xyz),dot(n,A.xyz)+1e-7)+D.w;
   float v=asin(clamp(dot(n,Z),-1.0,1.0));
   float uc=clamp(u,A.w,B.w);
   float c=K.y*uc+K.z*sin(K.w*uc+D.x)+D.y*zig(uc*E.z+D.z);
@@ -914,7 +914,7 @@ uniform vec3 uG;uniform float uTime;varying vec4 vD;varying vec3 vN;varying vec3
 void main(){
   vec3 N=normalize(vN),V=normalize(vC-vP);float nv=max(dot(N,V),0.0);
   // hebras retorcidas y un pulso tranquilo que recorre el hilo
-  float he=0.5+0.5*sin(vD.z*420.0+atan(N.y,N.x)*2.0);he=mix(0.75,he,smoothstep(0.004,0.0015,length(fwidth(vP))));
+  float he=0.5+0.5*sin(vD.z*420.0+atan(N.y,N.x+1e-7)*2.0);he=mix(0.75,he,smoothstep(0.004,0.0015,length(fwidth(vP))));
   float pu=0.85+0.3*exp(-pow(abs((fract(vD.z*0.6+vD.w-uTime*0.05)-0.5)*6.0),2.0));
   vec3 c=mix(uG*(0.5+0.5*uG),mix(uG,vec3(1.0),0.78),smoothstep(0.2,0.9,nv)*(0.5+0.5*he))*(0.7+0.5*he)*(0.5+1.2*nv*nv)*pu*1.5;
   gl_FragColor=vec4(c,1.0);

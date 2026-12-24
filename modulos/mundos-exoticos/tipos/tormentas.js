@@ -322,7 +322,7 @@ void main(){
     if(B.w>0.5){
       vec3 e1=normalize(cross(A.xyz,abs(A.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));
       vec3 e2=cross(A.xyz,e1);
-      float phi=atan(dot(n,e2),dot(n,e1));
+      float phi=atan(dot(n,e2),dot(n,e1)+1e-7);
       float arm=cos(B.w*(phi+ang));
       float env=smoothstep(B.z*1.3,B.z*3.5+0.05,d)*(1.0-smoothstep(A.w*0.3,A.w*0.9,d));
       val.x+=arm*uArmAmp*env;

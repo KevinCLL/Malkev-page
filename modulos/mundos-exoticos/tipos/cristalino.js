@@ -419,7 +419,7 @@ void main(){
   vec3 body=mix(uBase,uLight,0.15+0.45*y*y);
   if(uBi>0.5)body=mix(body,uAlt*(0.6+0.6*y),step(0.5,fract(vSeed*7.3)));
   body=mix(body,uLight,0.25*step(0.85,vSeed));
-  float a=atan(vLoc.z,vLoc.x)/1.0471976;float e=abs(fract(a)-0.5)*2.0;
+  float a=atan(vLoc.z,vLoc.x+1e-7)/1.0471976;float e=abs(fract(a)-0.5)*2.0;
   float edgeV=smoothstep(0.86,0.99,e)*step(vLoc.y,0.755);
   float tipLine=smoothstep(0.03,0.0,abs(vLoc.y-0.76));
   float ndl=max(NdL,0.0);

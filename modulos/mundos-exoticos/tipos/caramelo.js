@@ -268,7 +268,7 @@ export default {
     const ICING_GLSL = /* glsl */`
       float sminK(float a,float b,float k){float h=max(k-abs(a-b),0.0)/k;return min(a,b)-h*h*k*0.25;}
       float capD(vec3 n,float yy,float capY,float hemi){
-        float th=atan(n.z,n.x);
+        float th=atan(n.z,n.x+1e-7);
         float rr=sqrt(max(1.0-yy*yy,1e-4));
         float wob=0.025*sin(th*3.0+uIceSeed)+0.015*sin(th*7.0+uIceSeed*2.3);
         float cap=(capY+wob-yy)/rr;
@@ -317,7 +317,7 @@ export default {
         vec3 m=trenza?n:swirl(n),q=m*1.1+uSeed,w=vec3(0.0);
         ${ctx.ruidosGLSL([['s1', 'm*2.0+uSeed', 1, '', '!vetas'], ['w.x', 'q', 1, '', 'vetas'], ['w.y', 'q+vec3(5.2,1.3,2.8)', 1, '', 'vetas'], ['w.z', 'q+vec3(1.7,9.2,4.1)', 1, '', 'vetas'], ['s2', '(m+w*uWarp)*1.6+uSeed.zxy', 2, '', 'vetas']])}
         if(rayas)return dot(m,uAxis)*uFreq+s1*0.06;
-        if(trenza)return atan(n.z,n.x)/(2.0*PI)*uArms+n.y*uTwist+s1*0.08;
+        if(trenza)return atan(n.z,n.x+1e-7)/(2.0*PI)*uArms+n.y*uTwist+s1*0.08;
         return dot(m+w*uWarp,uAxis)*uFreq+s2*uWarp*1.6;
       }
       void main(){
