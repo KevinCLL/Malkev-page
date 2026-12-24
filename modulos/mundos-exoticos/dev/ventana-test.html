@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tamaño del atlas</title>
+<style>html, body { margin: 0; height: 100%; background: #07060d; }</style>
+<script type="importmap">{ "imports": { "three": "/lib/three.module.js", "three/addons/": "/lib/addons/" } }</script></head><body>
+<!-- Página de dev/ventana-test.mjs: el atlas suelto, con la resolución automática encendida. -->
+<script type="module">
+  import { crearVisor } from '../visor.js';
+  window.visor = crearVisor(document.body, { calidad: 'media', tipo: 'geoda', seed: 'a1' });
+</script></body></html>

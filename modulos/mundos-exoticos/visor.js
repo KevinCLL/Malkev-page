@@ -860,7 +860,10 @@ export function crearVisor(raiz, opciones = {}) {
     renderer.setPixelRatio(pr); renderer.setSize(W, H, false); pp.setSize(W * pr, H * pr); uPx.value = pr;
     camera.aspect = W / H; encuadrar(true); if (mundo && !Number.isNaN(distObjetivo)) camera.position.setLength(distObjetivo);
   }
-  const ro = new ResizeObserver(() => { redimensionar(); if (caja.isConnected) avisarPagina(); }); ro.observe(caja);
+  // Dar tamaño a un lienzo lo borra, y este observador avisa con el fotograma ya pintado: si se cambiara aquí, saldría uno en negro. Solo se apunta, y el
+  // fotograma siguiente lo hace antes de pintar. Lo mismo con la resolución: `adaptar` va al principio del bucle.
+  let porMedir = false;
+  const ro = new ResizeObserver(() => { porMedir = true; }); ro.observe(caja);
   const roTitulo = new ResizeObserver(medirTitulo); roTitulo.observe($('.mx-titulo')); // cambia con cada nombre y al llegar las letras
   const ritmo = { s: 0, n: 0, bien: 0, techo: Infinity, libre: 0 };
   function adaptar(dt) {
@@ -877,6 +880,8 @@ export function crearVisor(raiz, opciones = {}) {
   redimensionar();
   renderer.setAnimationLoop(() => {
     const real = reloj.getDelta(), dt = Math.min(real, opciones.pasoMax || 0.1);
+    if (porMedir) { porMedir = false; redimensionar(); if (caja.isConnected) avisarPagina(); }
+    adaptar(real);
     uTiempo.value += dt;
     animarViaje(dt);
     animarCielo(dt);
@@ -885,7 +890,6 @@ export function crearVisor(raiz, opciones = {}) {
     solMat.uniforms.uFuerza.value = 1 - uSalto.value;
     if (mundo) { mundo.update(dt * vel); tiempo += dt * vel; }
     if (cat.hidden && baseLista && medida.en) { pintar(); animarMarcas(); } // con el catálogo delante no hace falta pintar el mundo
-    adaptar(real);
   });
 
   /* ---------- Arranque ---------- */

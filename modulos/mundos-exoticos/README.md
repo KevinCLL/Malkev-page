@@ -224,8 +224,10 @@ Para tocar un sombreador o la forma de construir un mundo sin romper nada:
 | `node dev/atributos.mjs` | ¿Hay algún atributo de geometría que obligue a Direct3D a compilar otro sombreador al dibujarlo? |
 | `node dev/viajes-test.mjs --semilla 3` | Un mono que toca todos los mandos a destiempo. |
 | `node dev/montaje-test.mjs --raiz dist/modulo` | Abre y cierra el atlas como lo hace la nave. |
+| `node dev/ventana-test.mjs` | ¿Sale algún fotograma en negro al cambiar el tamaño de la ventana, girar el móvil o bajar la resolución? |
+| `node dev/trazas.mjs <carpeta>[,<otra>]` | Lo que de verdad se para la imagen en cada paso, y qué la para, sacado de la traza de Chrome. Donde importa es en Windows. |
 | `D3D=<carpeta> bash dev/direct3d/mide.sh vivo` | Lo que tardan sus sombreadores en el compilador de Windows, con Wine. Lo prepara `montar.sh`, en `modulos/superficies/pruebas/direct3d/`. `ver.sh` dice en qué se va el tiempo. |
 
-El navegador de pruebas dibuja por software: perdona las cuentas que dan un píxel roto en Windows (`dev/tarjeta.js` hace que no las perdone) y no tarda en compilar lo que tarda Windows (`dev/saltos.mjs` lo imita).
+El navegador de pruebas dibuja por software: perdona las cuentas que dan un píxel roto en Windows (`dev/tarjeta.js` hace que no las perdone) y no tarda en compilar lo que tarda Windows (`dev/saltos.mjs` lo imita). Para comprobarlo en un Windows de verdad, `dev/windows.sh` corre en una máquina de GitHub, sin tarjeta gráfica pero con el Direct3D y el compilador de Windows: se lanza solo al subir un cambio en ese guion (`.github/workflows/atlas-windows.yml`, en la rama de las fuentes) y compara con el atlas de la nave 1.8.
 
 `dev/shot.cjs` y `dev/specs.mjs` necesitan `three` en `lib/three.module.js` (y `node_modules/three` apuntando a él), además de Playwright para las capturas.

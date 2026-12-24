@@ -1,0 +1,24 @@
+// node dev/ventana-test.mjs [--raiz carpeta] : ¿sale algún fotograma en negro al cambiar el tamaño de la ventana o la resolución?
+// Dar tamaño a un lienzo lo borra: si pasa con el fotograma ya pintado, la pantalla enseña uno vacío. Aquí se cambia la ventana, se gira, se abre el catálogo mientras y se finge que el
+// ordenador va lento (la resolución baja sola), y en cada fotograma se mira si el lienzo acaba borrado y sin volver a pintar. Con la idea de herramientas/ventana/ventana.cjs, de la carpeta del proyecto.
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url'; import { abrirNavegador } from './navegador.mjs';
+const AQUI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), i = process.argv.indexOf('--raiz'), RAIZ = i > 0 ? path.resolve(process.argv[i + 1]) : AQUI, MIME = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp' };
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(/^\/(lib|dev)\//.test(u) ? AQUI : RAIZ, u); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': MIME[path.extname(f)] || 'text/plain' }); r.end(e ? '' : d); }); }); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const b = await abrirNavegador(), p = await b.newPage({ viewport: { width: 420, height: 260 } }), avisos = []; let mal = 0; await p.route(/googleapis|gstatic/, (r) => r.abort()); p.on('pageerror', (e) => avisos.push(e.message));
+await p.addInitScript(() => {
+  const P = HTMLCanvasElement.prototype, G = WebGL2RenderingContext.prototype, pedir = P.getContext, L = (window.__v = { estado: '', cambios: 0, negros: 0, cuadros: 0 });
+  P.getContext = function (t, ...a) { const c = pedir.call(this, t, ...a); if (c && /webgl/.test(t)) this.__gl = c; return c; };
+  for (const k of ['width', 'height']) { const d = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(P, k, { ...d, set(v) { if (this.__gl && this.isConnected) { L.estado = 'borrado'; if (k === 'width') L.cambios++; } d.set.call(this, v); } }); }
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = G[k]; G[k] = function (...a) { if (L.estado === 'borrado' && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) L.estado = 'pintado'; return f.apply(this, a); }; }
+  const raf = window.requestAnimationFrame.bind(window), mira = () => { raf(mira); setTimeout(() => { L.cuadros++; if (L.estado === 'borrado') { L.estado = 'visto'; if (document.querySelector('.mx-catalogo')?.hidden) L.negros++; } }, 0); }; raf(mira); // lo que se pide con setTimeout desde un fotograma se atiende cuando ya está en la pantalla
+  if (!window.__lento) { const ahora = performance.now.bind(performance); let extra = 0; performance.now = () => ahora() + extra; window.__frena = (ms) => { const f = () => { if (!window.__frenando) return; extra += ms; raf(f); }; window.__frenando = true; raf(f); }; }
+});
+await p.goto(`http://127.0.0.1:${srv.address().port}/dev/ventana-test.html`); await p.waitForFunction(() => window.visor?.fase === 'quieto', null, { timeout: 60000 });
+const parte = async (que, f) => { await p.evaluate(() => { __v.cambios = __v.negros = 0; }); await f(); const r = await p.evaluate(() => ({ c: __v.cambios, n: __v.negros, pr: visor.renderer.getPixelRatio() })); const bien = !r.n && r.c > 0; if (!bien) mal++; console.log(`${bien ? 'bien ' : 'MAL  '} ${que}: ${r.c} cambios de tamaño, ${r.n} fotogramas en negro (resolución ×${r.pr.toFixed(2)})`); };
+const ventana = async (l) => { for (const [width, height] of l) { await p.setViewportSize({ width, height }); await p.waitForTimeout(350); } };
+await parte('cambiar la ventana', () => ventana([[400, 250], [380, 230], [420, 260], [360, 220]]));
+await parte('girarla como un móvil', () => ventana([[220, 400], [400, 220], [220, 400], [420, 260]]));
+await parte('durante un viaje', async () => { await p.evaluate(() => { visor.siguiente(1); }); await ventana([[400, 250], [380, 230], [420, 260]]); await p.waitForFunction(() => visor.fase === 'quieto', null, { timeout: 40000 }); });
+await parte('con el catálogo abierto', async () => { await p.evaluate(() => { document.querySelector('.mx-cat-abrir').click(); }); await ventana([[400, 250], [420, 260]]); await p.evaluate(() => { document.querySelector('.mx-cat-cerrar').click(); }); await p.waitForTimeout(300); });
+await parte('bajar la resolución porque el ordenador va lento', async () => { await p.evaluate(() => __frena(45)); await p.waitForFunction(() => visor.renderer.getPixelRatio() < 0.8, null, { timeout: 40000 }); await p.evaluate(() => { window.__frenando = false; }); await p.waitForTimeout(200); });
+if (avisos.length) { mal++; console.log('errores: ' + avisos.join(' | ')); } console.log(mal ? 'HAY FALLOS' : 'todo bien'); await b.close(); srv.close(); process.exit(mal ? 1 : 0);
