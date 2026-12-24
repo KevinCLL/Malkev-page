@@ -37,9 +37,10 @@ reflectedLight.directDiffuse*=vCD.y;reflectedLight.directSpecular*=vCD.y;reflect
 
 function crearCuevas(P, U, campo, Q, uPerfil) {
   if (P.arq === 'nubes' || P.plataforma || SIN_CUEVAS.has(P.estilo)) return null;
-  const N = campo.ruido, liq = campo.liquido, humeda = !!liq && liq.tipo !== 'hielo', lim = humeda ? 1.3 : -1e9;
+  const N = campo.ruido, liq = campo.liquido, lim = liq ? 1.3 : -1e9;
   const grupo = new THREE.Group(); grupo.name = 'sp-cuevas';
-  const temaDe = (r) => (P.arq === 'volcan' || P.temperatura > 180 ? 'lava' : P.estilo || P.arq === 'cristal' ? 'geoda' : P.arq === 'hielo' || P.arq === 'tundra' || P.temperatura < -45 ? 'hielo' : P.arq === 'hongos' || P.arq === 'pantano' ? 'setas' : P.arq === 'desierto' || P.arq === 'rocoso' ? (r() < 0.7 ? 'geoda' : 'gruta') : r.pick(['gruta', 'gruta', 'setas', 'geoda']));
+  const temaBase = (r) => (P.estilo || P.arq === 'cristal' ? 'geoda' : P.arq === 'volcan' || P.temperatura > 180 ? 'lava' : P.arq === 'hielo' || P.arq === 'tundra' || P.temperatura < -45 ? 'hielo' : P.arq === 'hongos' || P.arq === 'pantano' ? 'setas' : P.arq === 'desierto' || P.arq === 'rocoso' ? (r() < 0.7 ? 'geoda' : 'gruta') : r.pick(['gruta', 'gruta', 'setas', 'geoda']));
+  const temas = []; const temaDe = (r) => { let t = temaBase(r); if (temas.includes(t)) t = { lava: 'geoda', hielo: r() < 0.6 ? 'geoda' : 'gruta', geoda: P.estilo ? 'geoda' : P.temperatura > 110 ? 'lava' : 'gruta', setas: r() < 0.5 ? 'gruta' : 'geoda', gruta: r() < 0.5 ? 'geoda' : 'setas' }[t]; temas.push(t); return t; };
 
   /* ---------- dónde y con qué forma ---------- */
   function cubierta(pl) { // cuánta roca queda por encima en el peor punto
@@ -63,10 +64,10 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     }
     pl.fMin = Math.min(...pl.tramos.map((t) => t.fb), ...pl.salas.map((q) => q.f)); return pl;
   }
-  function buscar(sal, dMin, dMax, otra) {
+  function buscar(sal, dMin, dMax, otra, loma) {
     const r = makeRng(P.seed, 'cueva' + sal); let mejor = null, probadas = 0;
     for (let i = 0; i < 420 && probadas < 26; i++) {
-      const a = r() * TAU, d = lerp(dMin, dMax, Math.pow(r(), 0.8)), x0 = Math.cos(a) * d, z0 = Math.sin(a) * d; if (otra && Math.hypot(x0 - otra.x0, z0 - otra.z0) < 240) continue;
+      const a = r() * TAU, dd = lerp(dMin, dMax, Math.pow(r(), 0.8)), x0 = (loma ? loma.x : 0) + Math.cos(a) * dd, z0 = (loma ? loma.z : 0) + Math.sin(a) * dd, d = Math.hypot(x0, z0); if (d < campo.pad.r + 55) continue; if (otra && Math.hypot(x0 - otra.x0, z0 - otra.z0) < 240) continue;
       const h0 = campo.altura(x0, z0); if (h0 < lim + 3.5) continue; const e = 6, gx = (campo.altura(x0 + e, z0) - campo.altura(x0 - e, z0)) / (2 * e), gz = (campo.altura(x0, z0 + e) - campo.altura(x0, z0 - e)) / (2 * e), pe = Math.hypot(gx, gz); if (pe > 1.3) continue;
       const b = r() * TAU, dx = pe > 0.1 ? gx / pe : Math.cos(b), dz = pe > 0.1 ? gz / pe : Math.sin(b); let techo = 1e9; for (const v of [-3, 0, 3]) for (const u of [2, 5]) techo = Math.min(techo, campo.altura(x0 + dx * u - dz * v, z0 + dz * u + dx * v));
       const f0 = Math.min(h0 - 0.8, techo - 5.9), hondo = h0 - f0; if (f0 < lim + 0.6 || hondo > 8.2) continue; const largo = clamp(hondo * 3.3, 8, 27), hi = campo.altura(x0 - dx * largo, z0 - dz * largo); if ((hi - f0) / largo > 0.40) continue;
@@ -95,14 +96,17 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
       for (const s of pl.salas) { const ex = x - s.x, ez = z - s.z, lx = ex * s.c + ez * s.s, lz = -ex * s.s + ez * s.c, ly = y - s.cy, k0 = Math.sqrt((lx / s.rx) ** 2 + (ly / s.ry) ** 2 + (lz / s.rz) ** 2), k1 = Math.sqrt((lx / (s.rx * s.rx)) ** 2 + (ly / (s.ry * s.ry)) ** 2 + (lz / (s.rz * s.rz)) ** 2); a = smaxK(a, k0 < 1e-4 ? s.ry : k0 * (1 - k0) / k1, 2.4); }
       if (sima && y > sima.y0) a = smaxK(a, sima.r + 0.14 - Math.hypot(x - sima.x, z - sima.z), 1.3); return a;
     }
+    function paso(x, y, z) { // por aquí siempre se cabe, diga lo que diga el ruido
+      let a = -9; for (const t of pl.tramos) { const ux = t.bx - t.ax, uy = t.fb - t.fa, uz = t.bz - t.az, h = clamp(((x - t.ax) * ux + (y - t.fa - 1.2) * uy + (z - t.az) * uz) / (ux * ux + uy * uy + uz * uz), 0, 1), ex = x - t.ax - ux * h, ey = y - t.fa - 1.2 - uy * h, ez = z - t.az - uz * h, d = 1.42 - Math.sqrt(ex * ex + ey * ey * 0.8 + ez * ez); if (d > a) a = d; } return a;
+    }
     // suelo: el del tramo o la sala más cercanos, fundidos, con el hueco del lago
     const piso = new Float32Array(nx * nz), sd = new Float32Array(nx * nz); for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) { const x = x0 + a * vox, z = z0 + c * vox; let sw = 0, sf = 0, ss = 0; for (const t of pl.tramos) { const ux = t.bx - t.ax, uz = t.bz - t.az, h = clamp(((x - t.ax) * ux + (z - t.az) * uz) / (ux * ux + uz * uz || 1), 0, 1), d = Math.hypot(x - t.ax - ux * h, z - t.az - uz * h), w = 1 / Math.pow(0.35 + Math.max(0, d - 0.6), 4); sw += w; sf += w * lerp(t.fa, t.fb, h); ss += w * lerp(t.s0, t.s1, h); } for (const s of pl.salas) { const d = Math.max(0, Math.hypot(x - s.x, z - s.z) - Math.min(s.rx, s.rz) * 0.6), w = 1 / Math.pow(0.35 + d, 4); sw += w; sf += w * s.f; ss += w * s.s0; } const s = ss / sw, m = smooth(4, 9, s); let f = sf / sw + (N.n2(x / 3.3, z / 3.3) * 0.17 + N.n2(x / 1.15, z / 1.15) * 0.05) * m; if (poza) f -= 1.2 * smooth(poza.r, poza.r * 0.5, Math.hypot(x - poza.x, z - poza.z) + N.n2(x / 4.1 + 3, z / 4.1) * 1.3); piso[c * nx + a] = f; sd[c * nx + a] = s; }
     const F = new Float32Array(nx * ny * nz), B = 5, rb = B * vox * 0.87, Umb = rb + amp * 1.4 + 0.9; const f3 = { hielo: 7.5, lava: 6.5, geoda: 4.6 }[tema] || 6.2, techoS = sima ? sima.h : 1e9;
     for (let kz = 0; kz < nz; kz += B) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
       const cx = x0 + (kx + B / 2) * vox, cy = y0 + (ky + B / 2) * vox, cz = z0 + (kz + B / 2) * vox, d = hueco(cx, cy, cz); const X = Math.min(nx, kx + B), Y = Math.min(ny, ky + B), Z = Math.min(nz, kz + B); const lejos = d < -Umb;
       for (let c = kz; c < Z; c++) for (let b = ky; b < Y; b++) for (let a = kx; a < X; a++) {
-        const o = (c * ny + b) * nx + a; if (lejos) { F[o] = -2; continue; } const x = x0 + a * vox, y = y0 + b * vox, z = z0 + c * vox, u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; const m = (u < 9 ? smooth(1.5, 8, Math.max(u, (sd[c * nx + a] - 3) * 0.8)) : 1) * (sima ? smooth(0.2, 3, techoS - y) : 1); let v = hueco(x, y, z);
-        if (v > -Umb) { let q = N.n3(x / f3, y / (f3 * 0.8), z / f3) * amp + N.n3(x / 2.3, y / 1.9, z / 2.3) * amp * 0.34; if (tema === 'geoda') q = q * 0.7 + (Math.abs(N.n3(x / 3.1, y / 3.1, z / 3.1)) - 0.3) * 0.9; else if (tema === 'lava') q += Math.sin(y * 3.1 + N.n2(x / 5, z / 5)) * 0.10; v += q * m; }
+        const o = (c * ny + b) * nx + a; if (lejos) { F[o] = -2; continue; } const x = x0 + a * vox, y = y0 + b * vox, z = z0 + c * vox, u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; const m = (u < 9 ? smooth(1.5, 8, Math.max(u, (sd[c * nx + a] - 3) * 0.8)) : 1) * (sima ? smooth(0.2, 3, techoS - y) * (y > sima.y0 ? smooth(0.2, 3.2, Math.hypot(x - sima.x, z - sima.z) - sima.r) : 1) : 1); let v = hueco(x, y, z);
+        if (v > -Umb) { let q = N.n3(x / f3, y / (f3 * 0.8), z / f3) * amp + N.n3(x / 2.3, y / 1.9, z / 2.3) * amp * 0.34; if (tema === 'geoda') q = q * 0.7 + (Math.abs(N.n3(x / 3.1, y / 3.1, z / 3.1)) - 0.3) * 0.9; else if (tema === 'lava') q += Math.sin(y * 3.1 + N.n2(x / 5, z / 5)) * 0.10; v += q * m; if (v < 1.4) v = smaxK(v, paso(x, y, z), 0.5); }
         v = sminK(v, y - piso[c * nx + a], 0.12 + 0.75 * m); for (const k of cols) { const hx = x - k.x, hz = z - k.z, dd = hx * hx + hz * hz; if (dd > 9) continue; const t = clamp((y - k.f) / k.h, 0, 1), rc = k.r * (0.55 + 1.25 * Math.pow(Math.abs(2 * t - 1), 2.3)) + Math.sin(y * 4 + k.w) * 0.05 + N.n3(x / 1.3, y / 2.2, z / 1.3) * 0.13; v = sminK(v, Math.sqrt(dd) - rc, 0.7); }
         F[o] = clamp(v, -2, 3);
       }
@@ -180,8 +184,8 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
   }
   const hueco1 = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
   /** Luz de los focos en cada vértice, con dos tanteos de sombra a través de la roca. */
-  function hornear(c, pos, nor, desde, hasta, luces, out) {
-    for (let i = desde; i < hasta; i++) { const x = pos[i * 3] + nor[i * 3] * 0.22, y = pos[i * 3 + 1] + nor[i * 3 + 1] * 0.22, z = pos[i * 3 + 2] + nor[i * 3 + 2] * 0.22; let R = 0, G = 0, B = 0; for (const l of luces) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.R2) continue; const cae = 1 - d2 / l.R2, d = Math.sqrt(d2) + 1e-4; let f = cae * cae / (0.6 + d2 * 0.16) * (Math.max(0, (nor[i * 3] * dx + nor[i * 3 + 1] * dy + nor[i * 3 + 2] * dz) / d) * 0.78 + 0.22); if (f < 0.006) continue; if (d2 > 1.5) { if (c.en(x + dx * 0.33, y + dy * 0.33, z + dz * 0.33) < -0.12) f *= 0.28; if (c.en(x + dx * 0.68, y + dy * 0.68, z + dz * 0.68) < -0.12) f *= 0.28; } R += l.r * f; G += l.g * f; B += l.b * f; } out[i * 3] = R; out[i * 3 + 1] = G; out[i * 3 + 2] = B; }
+  function hornear(c, pos, nor, desde, hasta, luces, out, env = 0.22) {
+    for (let i = desde; i < hasta; i++) { const x = pos[i * 3] + nor[i * 3] * 0.22, y = pos[i * 3 + 1] + nor[i * 3 + 1] * 0.22, z = pos[i * 3 + 2] + nor[i * 3 + 2] * 0.22; let R = 0, G = 0, B = 0; for (const l of luces) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.R2) continue; const cae = 1 - d2 / l.R2, d = Math.sqrt(d2) + 1e-4; let f = cae * cae / (0.6 + d2 * 0.16) * (Math.max(0, (nor[i * 3] * dx + nor[i * 3 + 1] * dy + nor[i * 3 + 2] * dz) / d) * 0.70 + env); if (f < 0.006) continue; if (d2 > 1.5) { if (c.en(x + dx * 0.33, y + dy * 0.33, z + dz * 0.33) < -0.12) f *= 0.28; if (c.en(x + dx * 0.68, y + dy * 0.68, z + dz * 0.68) < -0.12) f *= 0.28; } R += l.r * f; G += l.g * f; B += l.b * f; } const k = 0.80 / (1 + Math.max(R, G, B) * 0.42); out[i * 3] = R * k; out[i * 3 + 1] = G * k; out[i * 3 + 2] = B * k; }
   }
   /** Cuánta luz de fuera llega a un punto: por la boca y por la sima. */
   function deFuera(c, x, y, z, nx, ny, nz) {
@@ -193,15 +197,15 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
   const uCom = { uEscC: { value: uPerfil.uEsc.value.y * 1.15 }, uTexR: uPerfil.uTexR };
   function materiales(c, K) {
     const u = { ...uCom, uGloA: { value: K.a }, uGloB: { value: K.b }, uRocaC: { value: K.pared }, uSueloC: { value: K.suelo }, uVetaK: { value: { lava: 2.6, hielo: 0.22, geoda: 0.35, setas: 0.18, gruta: 0.06 }[c.tema] }, uPozaC: { value: c.poza && c.espejoOk ? new THREE.Vector4(c.poza.x, c.poza.z, c.poza.r + 2.1, c.poza.y) : new THREE.Vector4(0, 0, 0, -1e9) }, uVuelta: { value: new THREE.Vector2(0, 0) }, uTipoC: { value: new THREE.Vector2(c.tema === 'hielo' ? 1 : 0, P.metal ? 1 : 0) } };
-    const pared = (uu) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 }); parchear(m, U, 'cueva', { uniforms: uu, vertPars: GLSL_CUEVA_V, vertBegin: 'vec3 transformed=vec3(position);vCL=aLuz;vCD=aCue;', sinLampara: true, fragPars: GLSL_CUEVA_F + 'uniform sampler2D uTexR;uniform float uEscC;uniform vec3 uRocaC;uniform vec3 uSueloC;uniform vec2 uTipoC;\nfloat cVe;\n',
+    const pared = (uu) => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }); parchear(m, U, 'cueva', { uniforms: uu, vertPars: GLSL_CUEVA_V, vertBegin: 'vec3 transformed=vec3(position);vCL=aLuz;vCD=aCue;', sinLampara: true, fragPars: GLSL_CUEVA_F + 'uniform sampler2D uTexR;uniform float uEscC;uniform vec3 uRocaC;uniform vec3 uSueloC;uniform vec2 uTipoC;\nfloat cVe;\n',
       color: /* glsl */`
-        spPosCueva(vNormal);
+        spPosCueva(gl_FrontFacing?vNormal:-vNormal);
         vec3 bw=pow(abs(cWN),vec3(4.0)); bw/=bw.x+bw.y+bw.z; vec3 rp=cW*uEscC,rp2=cW*uEscC*0.21+0.37;
         vec4 tx=texture2D(uTexR,rp.zy),ty=texture2D(uTexR,rp.xz),tz=texture2D(uTexR,rp.xy); vec4 tr=tx*bw.x+ty*bw.y+tz*bw.z; vec4 tr2=texture2D(uTexR,rp2.zy)*bw.x+texture2D(uTexR,rp2.xz)*bw.y+texture2D(uTexR,rp2.xy)*bw.z;
         vec2 dx=tx.rg*2.0-1.0,dy=ty.rg*2.0-1.0,dz=tz.rg*2.0-1.0; cN=normalize(cWN+(vec3(0.0,dx.y,dx.x)*bw.x+vec3(dy.x,0.0,dy.y)*bw.y+vec3(dz.x,dz.y,0.0)*bw.z)*mix(0.85,0.35,uTipoC.x));
         float n1=texture2D(uTexN,cW.xz*0.043+cW.y*0.021).r,n2=texture2D(uTexN,vec2(cW.x-cW.z,cW.y*1.7)*0.037+0.4).a; cHum=smoothstep(0.44,0.66,n1*0.7+n2*0.35); cHum=mix(cHum,0.55+0.45*cHum,uTipoC.x);
         float ton=1.0+(tr.a-0.45)*1.35+(tr2.a-0.45)*1.15; vec3 c=uRocaC*max(ton,0.25)*mix(0.50,1.12,smoothstep(0.05,0.55,tr.b)); c*=0.82+0.36*texture2D(uTexN,vec2(cW.y*0.13+n1*0.35,0.31)).r;
-        c=mix(c,uSueloC*max(ton,0.3),smoothstep(0.60,0.90,cWN.y)*0.8); c=mix(c,c*vec3(1.05,1.15,1.35)+vec3(0.01,0.03,0.05),uTipoC.x*n2); c*=1.0-0.35*cHum*(1.0-uTipoC.x);
+        c=mix(c,uSueloC*max(ton,0.3),smoothstep(0.60,0.90,cWN.y)*0.8); { float ori=smoothstep(0.55,0.02,cW.y-uPozaC.w+n1*0.25)*smoothstep(uPozaC.z+1.0,uPozaC.z-1.2,distance(cW.xz,uPozaC.xy)); c*=1.0-0.45*ori; cHum=max(cHum,ori); } c=mix(c,c*vec3(1.05,1.15,1.35)+vec3(0.01,0.03,0.05),uTipoC.x*n2); c*=1.0-0.35*cHum*(1.0-uTipoC.x);
         cVe=texture2D(uTexN,vec2(cW.x+cW.y*0.6,cW.z-cW.y*0.5)*0.052).b; diffuseColor.rgb=c;`,
       rough: 'roughnessFactor=mix(0.85,0.32,max(cHum,uTipoC.y*0.8));', normal: 'normal=normalize((viewMatrix*vec4(uVuelta.y>0.5?vec3(cN.x,-cN.y,cN.z):cN,0.0)).xyz);',
       emis: 'totalEmissiveRadiance+=mix(uGloA,uGloB,smoothstep(0.4,0.7,cHum))*smoothstep(0.50,0.98,cVe)*smoothstep(0.40,0.62,texture2D(uTexN,cW.zx*0.017+cW.y*0.02+0.2).r)*uVetaK*(1.0-min(vCD.y,1.0))*(0.75+0.25*sin(uT*0.6+cVe*20.0+cW.x*0.3));',
@@ -209,8 +213,8 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     const cosas = (uu) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }); parchear(m, U, 'cuevacosa', { uniforms: uu, vertPars: GLSL_CUEVA_V + 'attribute vec4 aDat;varying vec4 vSpDat;\n', vertBegin: 'vec3 transformed=vec3(position);vCL=aLuz;vCD=aCue;vSpDat=aDat;', sinLampara: true, fragPars: GLSL_CUEVA_F + 'varying vec4 vSpDat;uniform vec2 uTipoC;\nfloat cCri;\n',
       color: 'spPosCueva(gl_FrontFacing?vNormal:-vNormal);cCri=step(0.5,vCD.z);float cg=texture2D(uTexN,vec2(cW.x+cW.z,cW.y*0.8)*0.45).a;float cv=texture2D(uTexN,cW.xy*0.7+cW.zz*0.31).b;cN=normalize(cWN+(texture2D(uTexN,vec2(cW.x-cW.z,cW.y)*0.8).rga-0.5)*0.35*(1.0-cCri));diffuseColor.rgb*=mix(0.55+0.85*cg,0.45+0.6*cg,cCri);cHum=max(cCri,0.25);',
       rough: 'roughnessFactor=mix(0.75,0.12,cCri);', normal: 'normal=normalize((viewMatrix*vec4(uVuelta.y>0.5?vec3(cN.x,-cN.y,cN.z):cN,0.0)).xyz);',
-      emis: 'totalEmissiveRadiance+=vColor*vSpDat.y*(1.0-0.6*min(vCD.y,1.0))*(0.82+0.18*sin(uT*0.8+cW.x*0.9+cW.z*0.7))*mix(1.0,0.35+1.2*cv,cCri);',
-      luz: LUZ_CUEVA, final: 'outgoingLight+=spBrilloCueva(cN,cHum)*mix(vec3(0.6),vColor*1.4+0.25,cCri);if(cCri>0.5){ vec3 ojo=cameraPosition; if(uVuelta.y>0.5)ojo.y=2.0*uVuelta.x-ojo.y; vec3 V=normalize(ojo-cW); float cF=pow(1.0-abs(dot(cN,V)),4.0); outgoingLight+=vColor*(vCL*0.75+uGloA*0.05)*(0.35+0.9*cv)+(vCL+uGloB*0.12)*cF*0.8; }' }); mats.push(m); return m; };
+      emis: 'totalEmissiveRadiance+=vColor*vSpDat.y*(1.0-0.6*min(vCD.y,1.0))*(0.82+0.18*sin(uT*0.8+cW.x*0.9+cW.z*0.7))*mix(1.0,0.45+0.75*cg+0.35*cv,cCri);',
+      luz: LUZ_CUEVA, final: 'outgoingLight+=spBrilloCueva(cN,cHum)*mix(vec3(0.6),vColor*1.4+0.25,cCri);if(cCri>0.5){ vec3 ojo=cameraPosition; if(uVuelta.y>0.5)ojo.y=2.0*uVuelta.x-ojo.y; vec3 V=normalize(ojo-cW); float cF=pow(1.0-abs(dot(cN,V)),4.0); outgoingLight+=vColor*(vCL*0.75+uGloA*0.05)*(0.45+0.5*cg+0.25*cv)+(vCL+uGloB*0.16)*cF*0.95; }' }); mats.push(m); return m; };
     return { u, pared: pared(u), cosas: cosas(u), espejo: c.espejoOk ? (() => { const v = { ...u, uVuelta: { value: new THREE.Vector2(c.poza.y, 1) } }; return { pared: pared(v), cosas: cosas(v) }; })() : null };
   }
   function levantar(pl, k) {
@@ -218,7 +222,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     const g = mallar(c), nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
     tEsp.mallar += now() - t; t = now(); const A = amueblar(c, g, nor, K); for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } hornear(c, g.pos, nor, 0, nv, A.luces, luz);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aCue', new THREE.BufferAttribute(cue, 4)); geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); geo.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(g.idx), 1) : new THREE.BufferAttribute(new Uint16Array(g.idx), 1)); geo.computeBoundingSphere(); geos.push(geo);
-    const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t;
+    const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.40); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t;
     const mt = materiales(c, K), G = new THREE.Group(); G.name = 'sp-cueva-' + k; const pon = (gg, m, or = 0) => { const q = new THREE.Mesh(gg, m); q.renderOrder = or; q.matrixAutoUpdate = false; q.updateMatrix(); G.add(q); return q; }; pon(geo, mt.pared).receiveShadow = true; pon(go, mt.cosas).receiveShadow = true; const espejo = [];
     if (mt.espejo) for (const [gg, m] of [[geo, mt.espejo.pared], [go, mt.espejo.cosas]]) { const q = pon(gg, m); q.scale.y = -1; q.position.y = 2 * c.poza.y; q.updateMatrix(); q.frustumCulled = false; espejo.push(q); }
     if (c.poza) { const gd = new THREE.CircleGeometry(c.poza.r + 2.2, 48).rotateX(-Math.PI / 2); geos.push(gd); const m = new THREE.ShaderMaterial({ transparent: !c.poza.lava, depthWrite: !!c.poza.lava, uniforms: { ...U, uGloA: { value: K.a }, uGloB: { value: K.b }, uPz: { value: new THREE.Vector4(c.poza.x, c.poza.z, c.poza.r, c.tema === 'hielo' ? 1 : 0) }, uHondo: { value: c.tema === 'hielo' ? new THREE.Color(0.030, 0.085, 0.13) : new THREE.Color(0.004, 0.012, 0.022).lerp(K.a, 0.012) } }, vertexShader: 'uniform float uCurv;varying vec3 vSpWorld;void main(){vec4 w=modelMatrix*vec4(position,1.0);vSpWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: c.poza.lava ? /* glsl */`
@@ -234,7 +238,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
       }` }); mats.push(m); const q = pon(gd, m, 2); q.position.set(c.poza.x, c.poza.y, c.poza.z); q.updateMatrix(); }
     if (c.sima) { // el rayo de luz que cae por la sima
       const S = c.sima, yF = Math.min(A0piso(c, S.x, S.z), S.h - 4), H = S.h + 0.5 - yF, gb = new THREE.CylinderGeometry(S.r * 0.92, S.r * 1.35, H, 28, 1, true); geos.push(gb); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U, uAl: { value: new THREE.Vector2(yF, H) } }, vertexShader: 'varying vec3 vSpWorld;varying vec3 vNo;varying vec2 vUv2;void main(){vec4 w=modelMatrix*vec4(position,1.0);vSpWorld=w.xyz;vNo=normal;vUv2=uv;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: /* glsl */`
-      uniform float uT;uniform float uDia;uniform vec3 uSunCol;uniform vec3 uHorizon;uniform vec3 uZenith;uniform sampler2D uTexN;uniform vec2 uAl;varying vec3 vSpWorld;varying vec3 vNo;varying vec2 vUv2;void main(){ vec3 V=normalize(cameraPosition-vSpWorld); float b=pow(abs(dot(normalize(vNo),normalize(vec3(V.x,0.0,V.z)))),1.6),t=(vSpWorld.y-uAl.x)/uAl.y; float ra=0.55+0.6*texture2D(uTexN,vec2(vUv2.x*1.7,0.2+uT*0.004)).r; float po=0.7+0.6*texture2D(uTexN,vec2(vUv2.x*3.0,t*0.9-uT*0.012)).a; vec3 c=(uSunCol*uDia*0.30+uHorizon*0.16+uZenith*0.10)*b*ra*po*smoothstep(0.0,0.22,t)*mix(0.55,1.0,t)*smoothstep(1.0,0.93,t); gl_FragColor=vec4(c*0.55,1.0);
+      uniform float uT;uniform float uDia;uniform vec3 uSunCol;uniform vec3 uHorizon;uniform vec3 uZenith;uniform sampler2D uTexN;uniform vec2 uAl;varying vec3 vSpWorld;varying vec3 vNo;varying vec2 vUv2;void main(){ vec3 V=normalize(cameraPosition-vSpWorld); float b=pow(abs(dot(normalize(vNo),normalize(vec3(V.x,0.0,V.z)))),3.4),t=(vSpWorld.y-uAl.x)/uAl.y; float ra=0.55+0.6*texture2D(uTexN,vec2(vUv2.x*1.7,0.2+uT*0.004)).r; float po=0.7+0.6*texture2D(uTexN,vec2(vUv2.x*3.0,t*0.9-uT*0.012)).a; vec3 c=(uSunCol*uDia*0.30+uHorizon*0.16+uZenith*0.10)*b*ra*po*smoothstep(0.0,0.22,t)*mix(0.55,1.0,t)*smoothstep(1.0,0.93,t); float mc=max(max(c.r,c.g),max(c.b,1e-4)); c=pow(c/mc,vec3(1.7))*mc; gl_FragColor=vec4(c*0.46,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` }); mats.push(m); const q = pon(gb, m, 3); q.position.set(S.x, yF + H / 2, S.z); q.updateMatrix(); }
@@ -244,12 +248,18 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` }); mats.push(m); const q = new THREE.Points(gm, m); q.frustumCulled = false; q.renderOrder = 4; G.add(q); c.motas = m; }
-    G.visible = false; grupo.add(G); Object.assign(c, { G, espejo, luces: A.luces, cosas: A.cosas, solidos: A.solidos, tri: g.idx.length / 3, triCosas: go.index.count / 3 }); c.nombre = P.metal && c.tema === 'geoda' ? 'Mina Madre' : c.r.pick(NOMBRES_CUEVA[c.tema]); c.F2 = null; return c;
+    G.visible = false; grupo.add(G); Object.assign(c, { G, espejo, luces: A.luces, cosas: A.cosas, solidos: A.solidos, tri: g.idx.length / 3, triCosas: go.index.count / 3 }); { const L = (P.metal && c.tema === 'geoda' ? ['Mina Madre', 'Veta del Fondo', 'Mina Vieja'] : NOMBRES_CUEVA[c.tema]).filter((n) => !lista.some((q) => q.nombre === n)); c.nombre = c.r.pick(L); } c.F2 = null; return c;
   }
   const A0piso = (c, x, z) => { let y = c.A.cy; while (c.en(x, y, z) > 0 && y > c.A.f - 3) y -= 0.15; return y; };
 
   /* ---------- buscar sitio y tallar la entrada (antes de que nazca el terreno) ---------- */
-  const planes = []; { const a = buscar(0, campo.pad.r + 62, 330, null); if (a) planes.push(a); if (Q.nivelCueva !== 'baja') { const b = buscar(1, 380, 900, a); if (b) planes.push(b); } }
+  /** Donde todo es llano se levanta un cerro, a la vista de la plataforma, y la cueva va dentro. */
+  function conLoma() {
+    const r = makeRng(P.seed, 'loma'), nada = !!liq && (liq.tipo === 'agua' || liq.tipo === 'exotico' || liq.tipo === 'hielo'); const L = [];
+    for (let i = 0; i < 90; i++) { const a = r() * TAU, d = r.range(campo.pad.r + 95, campo.pad.r + 215), x = Math.cos(a) * d, z = Math.sin(a) * d, h = campo.altura(x, z); if (h < (nada ? -9 : 1.5)) continue; let seco = 1e9; for (let k = 1; k < 9; k++) seco = Math.min(seco, campo.altura(x * k / 9, z * k / 9)); if (seco < (nada ? -9 : 1)) continue; L.push({ x, z, r: r.range(66, 76), h: Math.max(h, 1.5) + r.range(17, 21), n: (seco < -0.9 ? 30 : 0) + Math.abs(d - campo.pad.r - 130) / 20 + (h < 0.5 ? 15 : 0) + r() * 4 }); }
+    L.sort((a, b) => a.n - b.n); for (const l of L.slice(0, 5)) { campo.lomas.push(l); campo.invalidarCache(); const pl = buscar(0, 22, l.r + 2, null, l); if (pl) return pl; campo.lomas.pop(); } campo.invalidarCache(); return null;
+  }
+  const planes = []; { const a = buscar(0, campo.pad.r + 62, 330, null) || conLoma(); if (a) planes.push(a); if (Q.nivelCueva !== 'baja') { const b = buscar(1, 380, 900, a); if (b) planes.push(b); } }
   if (!planes.length) return null;
   const capA = uPerfil.uCapA.value, capB = uPerfil.uCapB.value; let nCap = 0;
   // primero se levantan (con el relieve sin tocar) y después se talla todo a la vez
@@ -269,13 +279,13 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
   }
   function suelo(x, z, pie) {
     for (const c of lista) { if (!enCaja(c, x, z)) continue; let y = pie + 1.0; const pl = c.pl, u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz, umbral = u > -0.6 && u < 2.4 && Math.abs(-(x - pl.x0) * pl.dz + (z - pl.z0) * pl.dx) < 2.3 && pie < pl.f0 + 2 && pie > pl.f0 - 1.5; if (!umbral && !bajoTierra(c, x, y, z)) { y = pie + 1.7; if (!bajoTierra(c, x, y, z)) { if (dentroJ === c && pie < campo.altura(x, z) - 1.2) return pisoJ; continue; } }
-      let v = c.en(x, y, z), ant = v, ya = y; for (let i = 0; i < 90 && v > 0; i++) { ant = v; ya = y; y -= clamp(v * 0.7, 0.06, 0.5); if (y < c.caja[4]) return c.caja[4]; v = c.en(x, y, z); } const t = ant / (ant - v || 1); y = ya + (y - ya) * t; if (dentroJ === c) pisoJ = y; return y; }
+      let v = c.en(x, y, z), ant = v, ya = y; for (let i = 0; i < 900 && v > 0; i++) { ant = v; ya = y; y -= clamp(v * 0.7, 0.06, 0.5); if (y < c.caja[4]) return c.caja[4]; v = c.en(x, y, z); } const t = v > 0 ? 1 : ant / (ant - v || 1); y = ya + (y - ya) * t; if (dentroJ === c) pisoJ = y; return y; }
     return null;
   }
   function techo(x, z, y) { for (const c of lista) { if (!bajoTierra(c, x, y + 1.0, z)) continue; let h = y + 1.0; for (let i = 0; i < 60; i++) { const v = c.en(x, h, z); if (v <= 0) return h; h += clamp(v * 0.7, 0.05, 0.6); if (h > y + 8) return null; if (c.sima && h > c.sima.h) return null; } } return null; }
   function empujar(p, RAD, ALTO) {
     dentroJ = null; for (const c of lista) { if (!enCaja(c, p.x, p.z, 1)) continue; let dentro = false; for (const h of [0.6, 1.0, 1.5]) if (bajoTierra(c, p.x, p.y + h, p.z)) dentro = true; const u = (p.x - c.pl.x0) * c.pl.dx + (p.z - c.pl.z0) * c.pl.dz; if (!dentro && !(c.ultimoDentro && p.y < campo.altura(p.x, p.z) - 1.2)) { c.ultimoDentro = false; continue; } c.ultimoDentro = true; dentroJ = c; if (u < 1.0 && c.senda(p.x, p.z) < 4) continue;
-      for (let it = 0; it < 4; it++) { let mov = false; for (const h of [0.55, 1.05, ALTO - 0.15]) { const v = c.en(p.x, p.y + h, p.z); if (v >= RAD) continue; c.grad(p.x, p.y + h, p.z, _g); const l = Math.hypot(_g.x, _g.z); if (l < 0.25) continue; const d = Math.min(0.3, (RAD - v) * 0.85); p.x += _g.x / l * d; p.z += _g.z / l * d; mov = true; } if (!mov) break; }
+      for (let it = 0; it < 4; it++) { let mov = false; for (const h of [0.55, 1.05, ALTO - 0.15]) { const v = c.en(p.x, p.y + h, p.z); if (v >= RAD) continue; c.grad(p.x, p.y + h, p.z, _g); const l = Math.hypot(_g.x, _g.z); if (l < (h < 1 ? 0.78 : 0.3)) continue; /* una cuesta no es una pared */ const d = Math.min(0.3, (RAD - v) * 0.85); p.x += _g.x / l * d; p.z += _g.z / l * d; mov = true; } if (!mov) break; }
       if (c.poza?.lava) { const dx = p.x - c.poza.x, dz = p.z - c.poza.z, d = Math.hypot(dx, dz) || 1e-3; let r = c.poza.r + 0.1; if (d < r && p.y < c.poza.y + 1.5) { p.x = c.poza.x + dx / d * r; p.z = c.poza.z + dz / d * r; } } }
   }
   function colisiones(x, z, R, cols) { for (const c of lista) if (enCaja(c, x, z, 12)) for (const s of c.solidos) if (Math.hypot(s.x - x, s.z - z) < R + s.r + 1) cols.push(s.col || (s.col = { x: s.x, y: s.y, z: s.z, r: s.r, h: s.h, alto: s.h, e: { mat: 'roca' } })); }
@@ -293,6 +303,8 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
   }
   const api = {
     grupo, lista, update, suelo, techo, empujar, colisiones, mirar, luces() {}, tiempos: tEsp,
+    /** En el pozo de la sima sopla el aire: el propulsor no se agota y siempre se puede salir volando. */
+    enSima(p) { for (const c of lista) if (c.sima && p.y > c.A.f - 2 && p.y < c.sima.h + 3.5 && Math.hypot(p.x - c.sima.x, p.z - c.sima.z) < c.sima.r + 0.7) return true; return false; },
     luzExterior: () => luzS, medir(p) { luzS = luzEn(p); return luzS; },
     /** Los ojos se hacen a la oscuridad: dentro, la exposición deja de depender de la hora. */
     exposicion: (p, ec) => lerp(1.55 / Math.max(0.2, ec?.exposicion ?? 1), 1, smooth(0.05, 0.75, luzS)),

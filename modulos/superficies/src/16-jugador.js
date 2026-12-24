@@ -76,9 +76,9 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     saltar = false; let empuje = 0;
     if (quiere && !st.enSuelo && st.aire > 0.26 && st.combustible > 0) { empuje = 1; const vs = vel.y; vel.y += (G + 8.5) * dt * smooth(7.5, 4.5, vs); st.combustible = Math.max(0, st.combustible - dt / 3.4); if (st.nadando) st.nadando = false; }
     st.propulsor = lerp(st.propulsor, empuje, damp(empuje ? 14 : 7, dt)); if (st.propulsor < 0.01) st.propulsor = 0;
-    if (st.enSuelo || st.nadando) st.combustible = Math.min(1, st.combustible + dt / 2.2);
+    if (st.enSuelo || st.nadando) st.combustible = Math.min(1, st.combustible + dt / 2.2); else if (cuevas?.enSima?.(pos)) st.combustible = Math.max(st.combustible, 0.4);
     // horizontal
-    const vx = vel.x * dt, vz = vel.z * dt; const libre = (x, z) => { if (!st.enSuelo) return sueloEn(x, z, pos.y) <= pos.y + ESC; const m = Math.hypot(vel.x, vel.z) || 1, ax = x + vel.x / m * 0.55, az = z + vel.z / m * 0.55; const h = sueloEn(ax, az, pos.y), h0 = sueloEn(x, z, pos.y); return h - pos.y <= LIM * (st.material === 'suelo' ? 1 : 1) && h0 - pos.y <= ESC; };
+    const vx = vel.x * dt, vz = vel.z * dt; const libre = (x, z) => { if (!st.enSuelo) return sueloEn(x, z, pos.y) <= pos.y + ESC; const m = Math.hypot(vel.x, vel.z) || 1, ax = x + vel.x / m * 0.55, az = z + vel.z / m * 0.55; const h = sueloEn(ax, az, pos.y), h0 = sueloEn(x, z, pos.y), g = cuevas?.dentro ? 0.45 : 0; return h - pos.y <= LIM + g && h0 - pos.y <= ESC + g; }; // en una cueva las paredes las pone el campo de distancias
     _a.set(pos.x + vx, pos.y, pos.z + vz);
     if (!libre(_a.x, _a.z)) { if (libre(pos.x + vx, pos.z)) { _a.set(pos.x + vx, pos.y, pos.z); vel.z *= 0.2; } else if (libre(pos.x, pos.z + vz)) { _a.set(pos.x, pos.y, pos.z + vz); vel.x *= 0.2; } else { _a.copy(pos); vel.x *= 0.1; vel.z *= 0.1; } }
     empujar(_a); if (cuevas?.empujar) cuevas.empujar(_a, RAD, ALTO);
@@ -227,7 +227,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
       } else { nuevo = reglas(dt); if (modo === 'desembarco') { camera.rotation.set(st.pitch, st.yaw, 0); } }
       luces(); camera.updateMatrixWorld(); return { estado: nuevo || modo };
     },
-    usar, subir, volver, linterna, pausar(v) { pausado = v; tecla.clear(); mandos?.setEnabled?.(!v); if (v && document.pointerLockElement === el) document.exitPointerLock?.(); },
+    get cols() { return cols; }, usar, subir, volver, linterna, pausar(v) { pausado = v; tecla.clear(); mandos?.setEnabled?.(!v); if (v && document.pointerLockElement === el) document.exitPointerLock?.(); },
     teletransportar(x, z, yaw) { pos.set(x, 0, z); refCol.x = 1e9; buscarObstaculos(); pos.y = sueloEn(x, z, 1e4); if (agua && pos.y < -1.3) pos.y = -1.3; vel.set(0, 0, 0); st.ojo = pos.y; st.enSuelo = true; if (yaw != null) st.yaw = yaw; if (modo !== 'a-pie') { base.posada(); hud?.cine(null); modo = 'a-pie'; } camaraPie(0.0001); return modo; },
     estadoPublico() { return { x: pos.x, y: pos.y, z: pos.z, yaw: st.yaw, pitch: st.pitch, enSuelo: st.enSuelo, nadando: st.nadando, combustible: st.combustible, linterna: U.uLampOn.value > 0.5, velocidad: st.rapidez, distanciaNave: Math.hypot(pos.x, pos.z), descubiertos: descubiertos.size, modo }; },
     pulsar(c, v = true) { if (v) { tecla.add(c); if (c === 'Space') saltar = true; } else tecla.delete(c); },

@@ -203,6 +203,7 @@ function crearCampo(P) {
     padY = Math.max(padY, lerp(padY, acc / n, 0.5));
   }
 
+  const lomas = []; // cerros que levanta el módulo de cuevas donde el terreno es demasiado llano: { x, z, r, h }
   const cuevas = []; // las añade el módulo de cuevas: { corredor: { x0,z0,dx,dz,largo,ancho,suelo0,suelo1 } }
 
   function altura(x, z) {
@@ -211,6 +212,7 @@ function crearCampo(P) {
     const d = Math.hypot(x, z);
     if (islaExtra > 0) h += islaExtra * (1 - smooth(padR, padR + 380, d));
     if (d < padR + 60) h = lerp(padY, h, smooth(padR + 4, padR + 60, d));
+    for (let i = 0; i < lomas.length; i++) { const l = lomas[i], q = Math.hypot(x - l.x, z - l.z) + N.n2(x / 34, z / 34) * 7; if (q < l.r) { const w = smooth(l.r, l.r * 0.42, q); h = Math.max(h, lerp(h, l.h + N.n2(x / 21 + 7, z / 21) * 1.7 + N.n2(x / 6.5, z / 6.5 - 4) * 0.35, w)); } }
     for (let i = 0; i < cuevas.length; i++) {
       const c = cuevas[i].corredor; if (!c) continue;
       const rx = x - c.x0, rz = z - c.z0;
@@ -280,7 +282,7 @@ function crearCampo(P) {
     get pasoFino() { return pasoFino; }, set pasoFino(v) { pasoFino = v; invalidarCache(); },
     nivelLiquido: hayLiq ? 0 : (arq === 'nubes' ? -1e5 : -1e5), liquido: hayLiq ? liq : null,
     hMin: est.min, hMax: est.max, nieve,
-    pad: { x: 0, z: 0, y: padY, r: padR }, cuevas, viento: { x: ca, z: sa },
+    pad: { x: 0, z: 0, y: padY, r: padR }, cuevas, lomas, viento: { x: ca, z: sa },
     ruido: N, ruidoBioma: NB, offset: () => ({ ox, oz }),
   };
 }
