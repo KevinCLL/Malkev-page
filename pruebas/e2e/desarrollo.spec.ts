@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { DIR_MODULOS, DIR_WEB, PUERTO_WEB } from '../lib/entorno';
-import { modulos } from '../lib/salas';
+import { montajeEsperado, salas } from '../lib/salas';
 
 /*
  * `npm run dev`, que es como se trabaja en local. El servidor de desarrollo de Astro intercepta las
@@ -37,9 +37,9 @@ test.afterAll(async () => {
 test('las salas y sus módulos funcionan con `npm run dev`', async ({ request }) => {
   expect((await request.get(`${DEV}/nave`)).status()).toBe(200);
 
-  const m = modulos().find((x) => x.nombre === 'nave-3d' && x.pagina) ?? modulos().find((x) => x.pagina)!;
   // Como lo pide un iframe (Accept: text/html), que es lo que Astro bloqueaba
-  const pagina = await request.get(`${DEV}/modulos/${m.nombre}/${m.pagina}`, { headers: { Accept: 'text/html' } });
+  const nave = montajeEsperado(salas.find((s) => s.slug === 'nave')!)!;
+  const pagina = await request.get(DEV + nave, { headers: { Accept: 'text/html' } });
   expect(pagina.status()).toBe(200);
   expect(pagina.headers()['content-type']).toContain('text/html');
 

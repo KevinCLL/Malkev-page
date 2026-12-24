@@ -6,7 +6,8 @@ import { montajeEsperado, salas } from '../lib/salas';
 /*
  * Cada ruta del registro de salas responde y monta lo que le toca: la página de su módulo en
  * un iframe a pantalla completa o, si aún no hay módulo, la sala "en obras". Aquí el iframe se
- * sustituye por una página vacía: que cada módulo arranque lo prueba modulos/humo-webgl.spec.ts.
+ * sustituye por una página vacía, para ir rápido: que el módulo arranque de verdad dentro de su
+ * sala lo prueba modulos/humo-webgl.spec.ts.
  */
 test.beforeEach(async ({ page }) => {
   await page.route('**/modulos/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>módulo</title>' }));

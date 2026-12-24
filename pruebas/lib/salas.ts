@@ -23,30 +23,33 @@ export function montajeEsperado(s: Sala): string | null {
   return s.modulo && existe(s.modulo, entrada) ? `/modulos/${s.modulo}/${entrada}` : null;
 }
 
-export interface Modulo {
-  nombre: string;
-  /** Página con la que se prueba (relativa a la carpeta del módulo), o null si es solo una librería. */
-  pagina: string | null;
-  /** Salas que lo montan. */
-  salas: string[];
+/** Lo que se abre para probar un módulo. */
+export interface Caso {
+  modulo: string;
+  /** Sala que lo monta: se entra por su ruta y el módulo va en su iframe. Sin sala, se abre la página suelta. */
+  sala?: Sala;
+  /** Ruta que se abre, o null si el módulo es solo una librería y no hay nada que abrir. */
+  url: string | null;
 }
 
 /** Páginas que se prueban en los módulos que no monta ninguna sala, por orden de preferencia. */
 const DEMOS = ['index.html', 'demo.html', 'demo/index.html'];
 
 /**
- * Todos los módulos que hay en el repo (web/modulos/<nombre>/) y la página con la que arrancan:
- * la de su sala si alguna lo monta; si no, su demo.
+ * Todos los módulos que hay en el repo (web/modulos/<nombre>/), cada uno por donde entra el visitante:
+ * por cada sala que lo monta (la nave unificada, por muchas) o, si no lo monta ninguna, por su demo.
  */
-export function modulos(): Modulo[] {
+export function casos(): Caso[] {
   if (!existsSync(DIR_MODULOS)) return [];
   return readdirSync(DIR_MODULOS)
     .filter((n) => /^[a-z0-9-]+$/.test(n) && statSync(join(DIR_MODULOS, n)).isDirectory())
     .sort()
-    .map((nombre) => {
-      const suyas = salas.filter((s) => s.modulo === nombre || (nombre === NAVE_UNIFICADA && s.nave !== undefined));
-      const deSala = suyas.map((s) => (s.modulo === nombre ? s.entrada : undefined) ?? 'index.html').find((e) => existe(nombre, e));
-      const pagina = deSala ?? DEMOS.find((e) => existe(nombre, e)) ?? null;
-      return { nombre, pagina, salas: suyas.map((s) => s.slug) };
+    .flatMap((modulo): Caso[] => {
+      const suyas = salas.filter((s) => montajeEsperado(s)?.startsWith(`/modulos/${modulo}/`));
+      if (suyas.length) return suyas.map((sala) => ({ modulo, sala, url: sala.ruta }));
+      // Una sala puede tener su propia página de entrada y estar ocupada ahora por la nave unificada.
+      const entradas = salas.filter((s) => s.modulo === modulo).map((s) => s.entrada ?? 'index.html');
+      const pagina = [...entradas, ...DEMOS].find((e) => existe(modulo, e));
+      return [{ modulo, url: pagina ? `/modulos/${modulo}/${pagina}` : null }];
     });
 }

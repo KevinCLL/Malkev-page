@@ -1,0 +1,173 @@
+import { expect, type Frame, type Page, type TestInfo } from '@playwright/test';
+import { vigilarConsola } from './consola';
+
+/*
+ * Sondas de las pruebas WebGL: se meten en la página (y en sus iframes) antes de que cargue y
+ * apuntan los contextos de dibujo que crea, cuántos fotogramas pinta, si pierde algún contexto,
+ * cuántos colores hay en pantalla y lo que la nave le va contando a la web por postMessage.
+ */
+
+interface Sondas {
+  contextos: string[];
+  fotogramas: number;
+  perdidos: number;
+  /** Fotogramas que quedan por muestrear; al pedir una muestra se pone a un número y baja sola. */
+  muestras: number;
+  colores: number;
+  mensajes: Mensaje[];
+}
+
+/** Aviso de la nave unificada a la página que la contiene: `room`, `mode`, `loaded`, `start`… */
+export interface Mensaje {
+  evento: string;
+  detalle: Record<string, unknown> | null;
+}
+
+declare global {
+  interface Window {
+    __humo: Sondas;
+  }
+}
+
+/** Fotogramas que tiene que pintar una escena para darla por arrancada, y cuánto se deja correr después. */
+const FOTOGRAMAS = 10;
+const CORRER_MS = 4_000;
+
+export async function ponerSondas(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const humo: Sondas = (window.__humo = { contextos: [], fotogramas: 0, perdidos: 0, muestras: 0, colores: 0, mensajes: [] });
+    const vistos = new Set<HTMLCanvasElement>();
+    // Contextos que el propio módulo suelta con WEBGL_lose_context (p. ej. rendimiento.js al
+    // sondear la GPU con un canvas temporal): eso no es un fallo.
+    const soltados = new WeakSet<HTMLCanvasElement | OffscreenCanvas>();
+    const envueltas = new WeakSet<object>();
+
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, tipo: string, ...resto: unknown[]) {
+      const ctx = (getContext as (...a: unknown[]) => RenderingContext | null).call(this, tipo, ...resto);
+      if (ctx && !vistos.has(this)) {
+        vistos.add(this);
+        humo.contextos.push(tipo);
+        this.addEventListener('webglcontextlost', () => {
+          if (!soltados.has(this)) humo.perdidos++;
+        });
+      }
+      return ctx;
+    } as typeof getContext;
+
+    for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      const getExtension = proto.getExtension as (nombre: string) => WEBGL_lose_context | null;
+      proto.getExtension = function (this: WebGLRenderingContext, nombre: string) {
+        const ext = getExtension.call(this, nombre);
+        if (ext && String(nombre).toLowerCase() === 'webgl_lose_context' && !envueltas.has(ext)) {
+          envueltas.add(ext);
+          const { canvas } = this;
+          const loseContext = ext.loseContext.bind(ext);
+          ext.loseContext = () => {
+            soltados.add(canvas);
+            loseContext();
+          };
+        }
+        return ext;
+      } as typeof proto.getExtension;
+    }
+
+    // El lienzo que se está viendo: el que queda encima en el centro de la pantalla (el universo y
+    // el vuelo libre se abren sobre el de la nave, que se queda parado). Si ahí no hay ninguno, el mayor.
+    const lienzoVisible = () => {
+      const centro = document.elementsFromPoint(innerWidth / 2, innerHeight / 2).find((e) => e instanceof HTMLCanvasElement && vistos.has(e));
+      if (centro) return centro as HTMLCanvasElement;
+      const [mayor] = [...vistos].filter((c) => c.isConnected && c.width).sort((a, b) => b.width * b.height - a.width * a.height);
+      return mayor as HTMLCanvasElement | undefined;
+    };
+    // Lo que hay pintado solo se puede leer justo después de pintarlo, en el mismo fotograma.
+    const muestra = document.createElement('canvas');
+    muestra.width = 96;
+    muestra.height = 54;
+    const contarColores = () => {
+      const lienzo = lienzoVisible();
+      const ctx = lienzo?.width ? (getContext.call(muestra, '2d', { willReadFrequently: true }) as CanvasRenderingContext2D | null) : null;
+      if (!lienzo || !ctx) return 0;
+      ctx.clearRect(0, 0, 96, 54);
+      ctx.drawImage(lienzo, 0, 0, 96, 54);
+      const { data } = ctx.getImageData(0, 0, 96, 54);
+      const colores = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) colores.add(((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4));
+      return colores.size;
+    };
+
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf((t) => {
+      humo.fotogramas++;
+      cb(t);
+      if (humo.muestras > 0) {
+        humo.muestras--;
+        humo.colores = Math.max(humo.colores, contarColores());
+      }
+    });
+
+    window.addEventListener('message', (e: MessageEvent) => {
+      if (e.origin === location.origin && e.data?.fuente === 'malkevnia') humo.mensajes.push({ evento: e.data.evento, detalle: e.data.detalle });
+    });
+  });
+}
+
+export interface Fallos {
+  /** Errores de la consola y excepciones sin capturar. */
+  consola: string[];
+  /** Peticiones que dan 4xx o 5xx, o que no llegan. */
+  peticiones: string[];
+}
+
+/** Apunta lo que falle mientras carga y corre la página (iframes incluidos), menos lo tolerado. */
+export function vigilarFallos(page: Page, tolerados: RegExp[]): Fallos {
+  const tolerado = (texto: string) => tolerados.some((patron) => patron.test(texto));
+  const peticiones: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !tolerado(r.url())) peticiones.push(`${r.status()} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => {
+    const motivo = r.failure()?.errorText ?? '';
+    // ERR_ABORTED: la página canceló la petición (o ya salió como 4xx arriba)
+    if (motivo !== 'net::ERR_ABORTED' && !tolerado(r.url())) peticiones.push(`${motivo} ${r.url()}`);
+  });
+  return { consola: vigilarConsola(page, { ignorar: tolerados }), peticiones };
+}
+
+/** Espera a que la escena esté pintando. Si no llega, el error enseña por qué: lo que haya fallado hasta entonces. */
+export async function esperarArranque(escena: Frame, fallos: Fallos): Promise<void> {
+  await expect
+    .poll(() => escena.evaluate(() => window.__humo.fotogramas), { message: 'no llega a pintar', timeout: 60_000 })
+    .toBeGreaterThanOrEqual(FOTOGRAMAS)
+    .catch((e: Error) => {
+      throw new Error([e.message, ...fallos.peticiones, ...fallos.consola].join('\n'));
+    });
+}
+
+/** Deja correr la escena un rato (hay errores que salen al animar), mira lo que hay pintado y devuelve el recuento. */
+export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sondas, 'muestras' | 'mensajes'>> {
+  await page.waitForTimeout(CORRER_MS);
+  await escena.evaluate(() => { window.__humo.muestras = 12; });
+  await expect.poll(() => escena.evaluate(() => window.__humo.muestras), { message: 'deja de pintar', timeout: 30_000 }).toBe(0);
+  return escena.evaluate(() => {
+    const { contextos, fotogramas, perdidos, colores } = window.__humo;
+    return { contextos, fotogramas, perdidos, colores };
+  });
+}
+
+/**
+ * Adjunta una captura al informe. Es solo para verla: pintando por software, alguna vez Chromium no
+ * llega a entregar la imagen, y entonces basta con que la escena siga viva.
+ */
+export async function capturar(page: Page, escena: Frame, info: TestInfo): Promise<void> {
+  const imagen = await page.screenshot({ type: 'jpeg', quality: 70, timeout: 15_000 }).catch(() => null);
+  if (imagen) return info.attach('captura', { body: imagen, contentType: 'image/jpeg' });
+  const antes = await escena.evaluate(() => window.__humo.fotogramas);
+  await expect
+    .poll(() => escena.evaluate(() => window.__humo.fotogramas), { message: 'la escena se queda congelada', timeout: 15_000 })
+    .toBeGreaterThan(antes);
+  info.annotations.push({ type: 'sin captura', description: 'Chromium no ha entregado la imagen a tiempo; la escena seguía pintando.' });
+}
+
+/** Avisos de la nave que han llegado a la página de la web, del más antiguo al más reciente. */
+export const mensajesDeLaNave = (page: Page): Promise<Mensaje[]> => page.evaluate(() => window.__humo.mensajes);
