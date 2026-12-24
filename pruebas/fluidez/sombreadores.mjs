@@ -10,7 +10,7 @@ import { navegador, sitios } from './comun.mjs';
 
 const { values: opciones, positionals: pedidas } = parseArgs({
   allowPositionals: true,
-  options: { web: { type: 'string', default: 'http://localhost:4480' }, angle: { type: 'string' } },
+  options: { web: { type: 'string', default: 'http://localhost:4480' }, angle: { type: 'string' }, bucles: { type: 'boolean' }, foto: { type: 'string' } },
 });
 
 /** Se mete en la página antes que nada: compila cada programa él solo y apunta lo que tarda. */
@@ -42,6 +42,20 @@ function nombre(fuentes) {
 
 const b = await navegador(opciones.angle);
 const contexto = await b.newContext({ viewport: { width: 640, height: 360 }, locale: 'es-ES' });
+// EXPERIMENTO: que ningún bucle tenga un número de vueltas que Direct3D sepa de antemano, para que no los despliegue
+if (opciones.bucles) {
+  await contexto.addInitScript(() => {
+    const { shaderSource } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.shaderSource = function (s, f) {
+      const de = f.lastIndexOf('linearToOutputTexel');
+      if (de > 0 && /for\s*\(\s*int/.test(f.slice(de))) {
+        const suyo = f.slice(de).replace(/for\s*\(\s*int\s+(\w+)\s*=\s*([^;,]+);/g, 'for(int $1=($2)+uCeroD3D;');
+        f = f.slice(0, de).replace(/(precision highp int;)/, '$1\nuniform int uCeroD3D;') + suyo;
+      }
+      shaderSource.call(this, s, f);
+    };
+  });
+}
 await contexto.addInitScript(sonda);
 for (const { ruta, src } of await sitios(opciones.web, pedidas)) {
   const p = await contexto.newPage();
@@ -58,6 +72,7 @@ for (const { ruta, src } of await sitios(opciones.web, pedidas)) {
   } catch (e) {
     fallo = ` · ${e.message.split('\n')[0]}`;
   }
+  if (opciones.foto) await p.screenshot({ path: `${opciones.foto}${ruta.replace(/\W+/g, '-')}.png` });
   const lista = await p.evaluate(() => window.__sombreadores).catch(() => []);
   const total = lista.reduce((s, x) => s + x.s, 0);
   console.log(`\n${ruta}: ${lista.length} programas, ${total.toFixed(1)} s compilando, ${((performance.now() - t0) / 1000).toFixed(0)} s en total${fallo}`);
