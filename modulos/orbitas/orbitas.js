@@ -161,7 +161,9 @@ export class Sistema {
     this._indH = this.cuerpos.filter((c) => !c.virtual && !c.destruido).map((c) => c.indice);
     const n = this._indH.length, x = new Float64Array(3 * n), v = new Float64Array(3 * n), { r: R, v: V } = this.estado;
     this._indH.forEach((i, k) => { for (let q = 0; q < 3; q++) { x[3 * k + q] = R[3 * i + q]; v[3 * k + q] = V[3 * i + q]; } });
-    H.iniciar(this.t, this._indH.map((i) => this.cuerpos[i]), x, v);
+    // Dos estrellas en contacto comparten envoltura: no chocan mientras sigan en su órbita
+    const radio = (i) => { const p = this.alm.padre[i], o = this.alm.orb[p]; return this.alm.comp[p]?.includes(i) && o ? Math.min(this.cuerpos[i].radio, 0.3 * o.a * (1 - Math.min(o.e, 0.99))) : this.cuerpos[i].radio; };
+    H.iniciar(this.t, this._indH.map((i) => ({ masa: this.cuerpos[i].masa, radio: radio(i) })), x, v);
   }
 
   _volcar() {
@@ -332,20 +334,37 @@ export class Sistema {
   }
 
   /**
-   * ¿Aguantará el sistema? Separación entre planetas vecinos en radios de Hill mutuos, contando
-   * la excentricidad. Menos de 3,5: se cruzarán; entre 3,5 y 8: dudoso a millones de años.
+   * ¿Aguantará el sistema? Mira la separación entre planetas vecinos en radios de Hill mutuos
+   * (menos de 3,5: se cruzarán; entre 3,5 y 8: dudoso a millones de años) y, si hay varias
+   * estrellas, el hueco que dejan para tener planetas (Holman y Wiegert, 1999).
+   * Devuelve { estado, minimo, pares, cuerpos: { id: { estado, motivo } } }.
    */
   estabilidad() {
-    const alm = this._alDia(), pares = [];
+    const alm = this._alDia(), C = this.cuerpos, pares = [], cuerpos = {};
+    const peor = (i, estado, motivo) => { const x = cuerpos[C[i].id]; if (estado !== 'estable' && (!x || (x.estado === 'dudoso' && estado === 'inestable'))) cuerpos[C[i].id] = { estado, motivo }; };
+    const planetas = (n) => alm.masivos[n].filter((i) => C[i].tipo === 'planeta' && alm.orb[i].e < 1);
     for (const n of alm.orden) {
-      const ps = alm.masivos[n].filter((i) => this.cuerpos[i].tipo === 'planeta' && alm.orb[i].e < 1).sort((a, b) => alm.orb[a].a - alm.orb[b].a), M = alm.masaNucleo(n);
+      const ps = planetas(n).sort((a, b) => alm.orb[a].a - alm.orb[b].a), M = alm.masaNucleo(n);
       for (let k = 1; k < ps.length; k++) {
-        const a = alm.orb[ps[k - 1]], b = alm.orb[ps[k]], q = a.a * (1 + a.e), p = b.a * (1 - b.e);
-        pares.push({ a: this.cuerpos[ps[k - 1]].id, b: this.cuerpos[ps[k]].id, hill: p > q ? FEN.separacionHill(alm.M[ps[k - 1]], q, alm.M[ps[k]], p, M) : 0, cruzan: p <= q });
+        const [i, j] = [ps[k - 1], ps[k]], a = alm.orb[i], b = alm.orb[j], q = a.a * (1 + a.e), p = b.a * (1 - b.e);
+        const hill = p > q ? FEN.separacionHill(alm.M[i], q, alm.M[j], p, M) : 0, estado = hill < 3.5 ? 'inestable' : hill < 8 ? 'dudoso' : 'estable';
+        pares.push({ a: C[i].id, b: C[j].id, hill, cruzan: p <= q, estado });
+        peor(i, estado, `órbita muy cerca de la de ${C[j].nombre}`); peor(j, estado, `órbita muy cerca de la de ${C[i].nombre}`);
       }
+      const c = alm.comp[n];
+      if (!c || !(alm.orb[n].e < 1)) continue;
+      const { a, e } = alm.orb[n], [M1, M2] = c.map((k) => alm.M[k]), u = Math.min(M1, M2) / (M1 + M2);
+      const hueco = a * (1.6 + 5.1 * e - 2.22 * e * e + 4.12 * u - 4.27 * e * u - 5.09 * u * u + 4.61 * e * e * u * u);
+      for (const i of ps) { const x = (alm.orb[i].a * (1 - alm.orb[i].e)) / hueco; peor(i, x < 1 ? 'inestable' : x < 1.15 ? 'dudoso' : 'estable', 'demasiado cerca de las dos estrellas que rodea'); }
+      c.forEach((k, z) => {
+        const m = (z ? M1 : M2) / (M1 + M2), tope = a * (0.464 - 0.38 * m - 0.631 * e + 0.586 * m * e + 0.15 * e * e - 0.198 * m * e * e);
+        const bajar = (r) => { for (const i of planetas(r)) { const x = (alm.orb[i].a * (1 + alm.orb[i].e)) / tope; peor(i, x > 1 ? 'inestable' : x > 0.85 ? 'dudoso' : 'estable', 'la otra estrella tira demasiado de su órbita'); } if (alm.comp[r]) alm.comp[r].forEach(bajar); };
+        bajar(k);
+      });
     }
-    const minimo = pares.reduce((m, x) => Math.min(m, x.hill), Infinity);
-    return { pares, minimo, estado: minimo < 3.5 ? 'inestable' : minimo < 8 ? 'dudoso' : 'estable' };
+    for (const c of C) if (c.tipo === 'luna' && !c.destruido) { if (c.datos?.inestable) peor(c.indice, 'inestable', 'demasiado lejos de su planeta: la estrella se la llevará'); else { const p = cuerpos[c.padre]; if (p) peor(c.indice, p.estado, 'su planeta no tiene la órbita asegurada'); } }
+    const todos = Object.values(cuerpos).map((x) => x.estado), minimo = pares.reduce((m, x) => Math.min(m, x.hill), Infinity);
+    return { pares, minimo, cuerpos, estado: todos.includes('inestable') ? 'inestable' : todos.includes('dudoso') ? 'dudoso' : 'estable' };
   }
 
   /* ================================================================ */

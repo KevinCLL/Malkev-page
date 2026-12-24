@@ -1,8 +1,8 @@
 // integrador.js · N-cuerpos con el esquema de Hermite de 4.º orden (JS puro)
 //
-// Cada cuerpo lleva su propio paso de tiempo, en bloques de potencias de dos (criterio de
-// Aarseth): una luna rápida no obliga a frenar a un planeta lejano. Los choques se detectan
-// durante el paso y los resuelve quien llama (fusión de masas).
+// Cada cuerpo lleva su propio paso de tiempo, en bloques de potencias de dos: una luna rápida solo
+// obliga a frenar a su planeta, no a los demás. Los choques se detectan durante el paso y los
+// resuelve quien llama (fusión de masas).
 
 import { CONST } from './kepler.js';
 
@@ -12,7 +12,7 @@ const NIVEL_MAX = 34;
 const PASO_MAX = 2e4;    // días
 
 export class Hermite {
-  constructor({ eta = 0.008 } = {}) {
+  constructor({ eta = 0.015 } = {}) {
     this.eta = eta;
     this.N = 0;
     this.coste = 2e-5;   // ms por interacción (se recalibra sobre la marcha)
@@ -34,20 +34,25 @@ export class Hermite {
     this._reiniciarFuerzas();
   }
 
+  /** Aceleraciones de partida y primer paso prudente: el menor de los tiempos de paso y de caída entre parejas. */
   _reiniciarFuerzas() {
-    const f = this._f;
+    const f = this._f, { x, v, m } = this;
     for (let n = 0; n < this.N; n++) {
       if (this.muerto[n]) { this.deseado[n] = PASO_MAX; continue; }
       this._fuerza(n, this.x, this.v, f);
       for (let k = 0; k < 3; k++) { this.a[3 * n + k] = f[k]; this.j[3 * n + k] = f[3 + k]; }
-      const an = Math.hypot(f[0], f[1], f[2]), jn = Math.hypot(f[3], f[4], f[5]);
-      this.deseado[n] = jn > 0 ? Math.min((0.5 * Math.sqrt(this.eta) * an) / jn, PASO_MAX) : PASO_MAX;
+      let q = Infinity;
+      for (const k of this.masivos) if (k !== n) {
+        const a = 3 * n, b = 3 * k, r2 = (x[a] - x[b]) ** 2 + (x[a + 1] - x[b + 1]) ** 2 + (x[a + 2] - x[b + 2]) ** 2, v2 = (v[a] - v[b]) ** 2 + (v[a + 1] - v[b + 1]) ** 2 + (v[a + 2] - v[b + 2]) ** 2;
+        q = Math.min(q, r2 / (v2 || 1e-300), r2 ** 1.5 / (G * (m[n] + m[k])));
+      }
+      this.deseado[n] = Math.min(0.3 * Math.sqrt(this.eta * q), PASO_MAX);
     }
   }
 
   _fuerza(n, X, V, f) {
-    let ax = 0, ay = 0, az = 0, jx = 0, jy = 0, jz = 0;
-    const i = 3 * n, xi = X[i], yi = X[i + 1], zi = X[i + 2], ui = V[i], vi = V[i + 1], wi = V[i + 2];
+    let ax = 0, ay = 0, az = 0, jx = 0, jy = 0, jz = 0, tc = Infinity;
+    const mn = this.m[n], i = 3 * n, xi = X[i], yi = X[i + 1], zi = X[i + 2], ui = V[i], vi = V[i + 1], wi = V[i + 2];
     const ms = this.masivos, m = this.m, R = this.radio, Rn = R[n];
     for (let q = 0; q < ms.length; q++) {
       const k = ms[q];
@@ -58,10 +63,12 @@ export class Hermite {
       const r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2), s = Rn + R[k];
       if (r < s) this._chocar(n, k);
       const g = (G * m[k]) / (r2 * r), b = (3 * (dx * du + dy * dv + dz * dw)) / r2;
+      if (m[k] > 1e-8 * mn) { const q3 = (r2 * r) / (mn + m[k]); if (q3 < tc) tc = q3; }
       ax += g * dx; ay += g * dy; az += g * dz;
       jx += g * (du - b * dx); jy += g * (dv - b * dy); jz += g * (dw - b * dz);
     }
     f[0] = ax; f[1] = ay; f[2] = az; f[3] = jx; f[4] = jy; f[5] = jz;
+    this._tc = tc / G; // cuadrado del tiempo orbital de su pareja más apretada
   }
 
   _chocar(n, k) {
@@ -125,7 +132,9 @@ export class Hermite {
           const den = jn * cn + sn * sn;
           let dtN = den > 0 ? Math.sqrt((this.eta * (an * sn + jn * jn)) / den) : PASO_MAX;
           if (!(dtN > 0)) dtN = Math.abs(dt);
-          deseado[n] = Math.min(dtN, PASO_MAX);
+          // El criterio de Aarseth se fija en la fuerza total y dejaría a un planeta dar pasos más
+          // largos que el mes de sus lunas: el paso tiene que resolver también esa danza.
+          deseado[n] = Math.min(dtN, Math.sqrt(this.eta * this._tc), PASO_MAX);
         }
         // Volcar la corrección: primero a los valores predichos, al final a los definitivos
         for (let q = 0; q < activos.length; q++) {

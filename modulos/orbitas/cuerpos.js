@@ -32,45 +32,45 @@ function orbitaDe(o, mu, aDefecto) {
 }
 
 /**
- * Coloca las lunas donde puedan durar: fuera del límite de Roche, dentro de 0,4 radios de Hill
- * y separadas al menos K radios de Hill mutuos. Si no caben, se aligeran (lunas porosas).
+ * Coloca las lunas donde puedan durar: fuera del límite de Roche, bien dentro de la esfera de Hill
+ * (0,36 radios si hay una sola, 0,34 si hay varias; calibrado con 640 planetas y 5000 vueltas) y con hueco entre vecinas para su atracción
+ * mutua, su excentricidad y el vaivén que les mete la estrella. Las que no caben se quedan fuera,
+ * marcadas como `inestable`: se irán o chocarán, y no pesan sobre las demás.
  */
 export function estabilizarLunas(lista, { Rp, masaP, rhoP, hillKm }) {
-  const hi = 0.4 * hillKm;
-  for (const l of lista) {
-    l.roche = 2.44 * Rp * Math.cbrt(rhoP / l.rho);
-    l.inestable = false; l.a = l.aKm;
-  }
-  lista.sort((x, y) => x.a - y.a);
-  const lo = Math.max(...lista.map((l) => 1.25 * l.roche + l.radioKm), 1.6 * Rp);
-  const N = lista.length;
-  if (hi < lo * 1.05) {
-    // No cabe ninguna luna estable: quedan apretadas y marcadas como condenadas
-    lista.forEach((l, k) => { l.inestable = true; l.a = Math.max(1.3 * Rp + 2 * l.radioKm, hi * (0.8 + (0.35 * (k + 1)) / N)); l.masa *= 1e-3; });
-    return lista;
-  }
-  const razon = (a, b, K) => { const h = Math.min((K / 2) * Math.cbrt((a.masa + b.masa) / (3 * masaP)), 0.95); return (1 + h) / (1 - h); };
-  for (const K of [9, 7.5, 6]) {
-    let a = Math.max(lista[0].aKm, lo);
-    const pos = [a];
-    for (let k = 1; k < N; k++) { a = Math.max(lista[k].aKm, a * razon(lista[k - 1], lista[k], K)); pos.push(a); }
-    if (a <= hi) { lista.forEach((l, k) => { l.a = pos[k]; }); return lista; }
-    let suma = 0;
-    for (let k = 1; k < N; k++) suma += Math.log(razon(lista[k - 1], lista[k], K));
-    const sobra = Math.log(hi / lo) - suma;
-    if (sobra >= 0) {
-      // Caben apretándolas: se reparte lo que sobra entre los huecos
-      let x = lo * Math.exp((0.3 * sobra) / N);
-      lista[0].a = x;
-      for (let k = 1; k < N; k++) { x *= razon(lista[k - 1], lista[k], K) * Math.exp((0.7 * sobra) / N); lista[k].a = x; }
-      return lista;
+  lista.sort((x, y) => x.aKm - y.aKm);
+  for (const l of lista) { l.roche = 2.44 * Rp * Math.cbrt(rhoP / l.rho); l.suelo = Math.max(1.25 * l.roche + l.radioKm, 1.6 * Rp); l.inestable = false; }
+  const vaiven = (a) => 0.5 * (a / hillKm) ** 3; // la «variación», con margen
+  const siguiente = (l, m, K) => {
+    // Menor semieje de m con el que su periastro queda a K radios de Hill mutuos del apoastro de l
+    const h = 0.5 * K * Math.cbrt((l.masa + m.masa) / (3 * masaP));
+    let q = 1.15;
+    for (let k = 0; k < 6; k++) q = Math.max(1.15, (1 + l.e + vaiven(l.a) + h) / Math.max(1 - m.e - vaiven(q * l.a) - h, 0.05));
+    return Math.max(q * l.a, m.suelo);
+  };
+  /** Las coloca de dentro afuera, cada una donde pide (o lo más cerca que puede); dice hasta dónde llega. */
+  const colocar = (n, K, pedir, aire = 1) => {
+    for (let k = 0; k < n; k++) lista[k].a = Math.max(pedir ? lista[k].aKm : 0, k ? siguiente(lista[k - 1], lista[k], K) * aire : lista[0].suelo * Math.sqrt(aire));
+    return lista[n - 1].a;
+  };
+  for (let n = lista.length; n > 0; n--) {
+    const hi = (n > 1 ? 0.34 : 0.36) * hillKm;
+    for (const K of [10, 8, 6.5, 5.5]) {
+      if (colocar(n, K, true) <= hi) return condenar(n);
+      if (colocar(n, K, false) > hi) continue;
+      let x = 1, y = 3; // no caben donde piden: se reparten lo más holgadas posible
+      for (let k = 0; k < 30; k++) { const m = (x + y) / 2; if (colocar(n, K, false, m) <= hi) x = m; else y = m; }
+      colocar(n, K, false, x);
+      return condenar(n);
     }
   }
-  const q = N > 1 ? Math.pow(hi / lo, 1 / (N - 1)) : 1, hMax = (q - 1) / (q + 1);
-  let f = 1;
-  for (let k = 1; k < N; k++) f = Math.min(f, ((2 * hMax) / 6) ** 3 / ((lista[k - 1].masa + lista[k].masa) / (3 * masaP)));
-  lista.forEach((l, k) => { l.a = N > 1 ? lo * q ** k : clamp(l.aKm, lo, hi); l.masa *= f; });
-  return lista;
+  return condenar(0);
+
+  function condenar(n) {
+    const desde = Math.max(0.4 * hillKm, n ? 1.2 * lista[n - 1].a : 0, 1.1 * Rp), hasta = Math.max(0.65 * hillKm, 1.2 * desde);
+    for (let k = n; k < lista.length; k++) { const l = lista[k]; l.inestable = true; l.a = desde + ((hasta - desde) * (k - n)) / Math.max(1, lista.length - n); l.masa = 0; }
+    return lista;
+  }
 }
 
 /** Lee el spec y devuelve { cuerpos, porId, raiz, padre[], comp[], orb[] } (arrays por índice). */
@@ -152,6 +152,8 @@ export function construirCuerpos(spec, opts) {
     for (const l of lista) {
       l.rho = l.densidad ?? DENSIDAD_LUNA[l.tipo] ?? 2.5;
       l.masa = l.masaTierra != null ? l.masaTierra * MASA_TIERRA : ((4 / 3) * Math.PI * (l.radioKm * 1e5) ** 3 * l.rho) / G_POR_MSOL;
+      l.masaTierra ??= l.masa / MASA_TIERRA;
+      l.e ??= rng.chance(0.2) ? rng.range(0.01, 0.045) : rng.range(0, 0.01);
     }
     const rhoP = densidadDe(p.masa, Rp);
     if (propias) for (const l of lista) { l.roche = 2.44 * Rp * Math.cbrt(rhoP / l.rho); l.a = l.aKm ?? 10 * Rp; l.inestable = l.a < l.roche; }
@@ -159,7 +161,7 @@ export function construirCuerpos(spec, opts) {
     lista.forEach((l, k) => {
       const mu = G * (p.masa + l.masa);
       const o = orbitaDe({
-        aUA: l.a / UA_KM, periodoDias: l.periodoDias, e: l.e ?? (rng.chance(0.2) ? rng.range(0.01, 0.045) : rng.range(0, 0.01)),
+        aUA: l.a / UA_KM, periodoDias: l.periodoDias, e: l.e,
         inclinacion: l.inclinacion ?? (rng.chance(0.12) ? rng.range(0.1, 0.4) : rng.range(0, 0.06)) * (rng.chance(0.5) ? 1 : -1),
         nodo: l.nodo ?? rng.range(0, TAU), argPeri: l.argPeri ?? rng.range(0, TAU), fase: l.fase ?? rng.range(0, TAU),
       }, mu, 0.002);
@@ -168,7 +170,7 @@ export function construirCuerpos(spec, opts) {
       nuevo({
         id: `${p.id}-${k + 1}`, nombre: l.nombre, tipo: 'luna', subtipo: l.tipo, masa: l.masa, radio: l.radioKm / UA_KM, color: l.color ?? COLOR_TIPO[l.tipo] ?? 0xcfd6e6,
         acoplado: l.acoplado ?? true, periodoRotacion: TAU / o.n, rotacion: l.rotacion, J2: 0,
-        datos: { ...l, aKm: l.a, rocheKm: l.roche, densidad: densidadDe(l.masa, l.radioKm) },
+        datos: { ...l, aKm: l.a, rocheKm: l.roche, densidad: densidadDe(l.masaTierra * MASA_TIERRA, l.radioKm) },
       }, p.id, o);
     });
   }
@@ -179,7 +181,8 @@ export function construirCuerpos(spec, opts) {
     for (const c of cuerpos) if (c.tipo === 'planeta') { const g = porNucleo.get(c.padre); if (!g || c.masa > g.masa) porNucleo.set(c.padre, c); }
     for (const [idNucleo, p] of porNucleo) {
       const o = orb[p.indice], M = masaDe(porId.get(idNucleo));
-      if (p.masa < 10 * MASA_TIERRA || p.masa / M > 0.03 || o.e > 0.2) continue;
+      const banda = o.a * (o.e + 4 * Math.cbrt(p.masa / (3 * M))), vecino = (c) => c !== p && c.tipo === 'planeta' && c.padre === idNucleo && Math.abs(orb[c.indice].a - o.a) < banda + orb[c.indice].a * orb[c.indice].e;
+      if (p.masa < 10 * MASA_TIERRA || p.masa / M > 0.03 || o.e > 0.2 || cuerpos.some(vecino)) continue;
       const rng = makeRng(`${semilla}|${p.id}|troyanos`), n = opts.nTroyanos ?? 10;
       for (const lado of [1, -1]) for (let k = 0; k < n; k++) {
         // El triángulo equilátero exacto es la elipse del planeta girada ±60°
