@@ -145,6 +145,25 @@ export default async function montar(M) {
       const t = i.paseo?.tasks; if (!t?.on) return;
       colgados.push(t.on('tarea', (x) => logros.track('tarea', { id: x.id, name: x.titulo })), t.on('regreso', (x) => logros.track('regreso', { ...x })));
     },
+    // en el planetario casi siempre hay alguna sombra cruzando: solo cuenta la que se sigue más despacio de lo normal, unos diez segundos
+    orbitas: () => {
+      const o = M.orbitas?.sim, visto = new Map(); if (!o?.eclipses) return;
+      let t = o.t;
+      sonda = setInterval(() => intento(() => {
+        const lento = o.t !== t && Math.abs(o.escalaTiempo) < .03, ahora = new Set(); t = o.t;
+        for (const e of o.eclipses()) { const k = `${e.ocultador}|${e.receptor}`; ahora.add(k); visto.set(k, (visto.get(k) ?? 0) + (lento ? 1 : 0)); }
+        for (const k of visto.keys()) if (!ahora.has(k)) visto.delete(k);
+        const k = [...visto].find(([, n]) => n >= 10)?.[0]; if (!k) return;
+        const [por, en] = k.split('|').map((id) => (id === 'nave' ? 'La Malkevnia' : o.cuerpo(id)?.nombre));
+        clearInterval(sonda); logros.track('eclipse', { id: k, name: en, por });
+      }), 1000);
+    },
+  };
+  // un viaje del planetario puede acabar con la pantalla cerrada: se escucha siempre
+  let orbitas = false;
+  const oirOrbitas = () => {
+    const o = M.orbitas?.sim; if (orbitas || !o?.on) return; orbitas = true;
+    quitar.push(o.on('llegada', (x) => logros.track('orbita', { id: x.destino, name: intento(() => o.cuerpo(x.destino)?.nombre) })));
   };
   oir('modeready', (d) => { pintarNaves(d); soltarModo(); if (d?.instancia) intento(() => MODOS[d.mode]?.(d.instancia)); });
   oir('mode', (d) => { if ((d?.mode || 'nave') === 'nave') soltarModo(); });
@@ -170,7 +189,7 @@ export default async function montar(M) {
   quitar.push(() => clearTimeout(reloj));
 
   /* ── los paquetes de cada módulo ── */
-  const ampliar = (ids) => { let n = 0; for (const id of ids || []) if (id && !montados.has(id)) { montados.add(id); n++; } if (n) logros.define(definicion()); temaInicial(); };
+  const ampliar = (ids) => { oirOrbitas(); let n = 0; for (const id of ids || []) if (id && !montados.has(id)) { montados.add(id); n++; } if (n) logros.define(definicion()); temaInicial(); };
   oir('loaded', (d) => ampliar(d?.ok ?? Object.keys(M.extensiones || {})));
   oir('modules', temaInicial);
   ampliar(Object.keys(M.extensiones || {}));

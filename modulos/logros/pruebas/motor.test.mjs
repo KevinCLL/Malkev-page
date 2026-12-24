@@ -28,6 +28,7 @@ function partida(l) {
   for (let i = 0; i < 10; i++) l.track('scan', { seed: 'S' + i, name: 'Mundo ' + i, type: 'helado', exotico: i < 5 });
   l.track('mode', { mode: 'vuelo' }); l.track('mode', { mode: 'paseo' });
   for (const s of ['x', 'y', 'z']) l.track('sistema', { seed: s, name: 'Sistema ' + s, type: 'Enana roja' });
+  l.track('mode', { mode: 'orbitas' }); l.track('orbita', { id: 'A-g', name: 'Nasridrim' }); l.track('eclipse', { id: 'A-f-5|A-f', name: 'Miadi Prime' });
   for (const type of ['asteroides', 'cometa', 'nebulosa', 'pulsar', 'erupcion', 'tormenta', 'chatarra']) for (const phase of ['start', 'enter', 'exit', 'end']) l.track('phenomenon', { type, phase });
   for (const name of [...ORDENES, ...HUEVOS]) l.track('command', { name, args: [] });
   for (const tipo of ['sobrecalentamiento', 'fuga', 'contencion']) { l.track('reactor', { evento: 'averia', tipo }); l.track('reactor', { evento: 'reparada', tipo, motivo: 'jugador', segundos: 20 }); }

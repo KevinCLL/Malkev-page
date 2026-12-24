@@ -2,7 +2,7 @@
 
 Logros, misiones por pasos, diario de navegación con semillas, pinturas del casco y temas del HUD. Todo lo que pasa a bordo llega por los eventos `malkevnia:<nombre>` (CONTRATO.md §4), así que ningún módulo tiene que llamar a este.
 
-- 56 logros, 7 misiones, 10 pinturas y 7 temas del HUD con la nave completa. El contenido va por paquetes: si un módulo no monta, sus logros no existen, de modo que nunca hay uno imposible.
+- 59 logros, 7 misiones, 10 pinturas y 7 temas del HUD con la nave completa. El contenido va por paquetes: si un módulo no monta, sus logros no existen, de modo que nunca hay uno imposible.
 - Se guarda en `localStorage` (`malkevnia.logros.v1`), con respaldo en memoria si el navegador no deja, exportar e importar en JSON y sincronía entre pestañas.
 - Sin dependencias: ni librerías, ni imágenes, ni red. Three.js solo lo usan la vitrina y la maqueta, y se lo pasas tú.
 
@@ -16,7 +16,7 @@ Logros, misiones por pasos, diario de navegación con semillas, pinturas del cas
 | `pintura.js` | Las diez pinturas del casco (SVG, textura y repintado de una nave 3D ya montada) |
 | `maqueta.js` | Maqueta 3D de La Malkevnia, unos 12.000 triángulos |
 | `vitrina.js` | Vitrina de pared: una medalla por logro, rango, misión en curso y maqueta |
-| `index.html`, `demo.js`, `demo-escena.js` | Demo con simulador de eventos y hangar 3D (no entran en la build) |
+| `index.html`, `demo.js`, `demo-escena.js` | [Demo](https://claude.ai/artifact/BtW6Fmdc3SYzPG4MjMaMJW) con simulador de eventos y hangar 3D (no entran en la build) |
 
 ## En la nave
 
@@ -38,7 +38,7 @@ Escucha los del contrato (`start`, `room`, `mode`, `pause`, `use`, `teleport`, `
 
 Dos eventos de las recreativas aún no están en el contrato: `recreativas:premio {color,total}` y `recreativas:record {id,nombre,puntos,puesto}`.
 
-Estos otros los deduce el montaje mirando dentro de cada modo, sin que nadie los emita: `sistema` y `exotico` `{seed,name,type}` (cartografía estelar y atlas), `tarea {id,name}` y `regreso {completadas,total,tiempo}` (paseo espacial).
+Estos otros los deduce el montaje mirando dentro de cada modo, sin que nadie los emita: `sistema` y `exotico` `{seed,name,type}` (cartografía estelar y atlas), `tarea {id,name}` y `regreso {completadas,total,tiempo}` (paseo espacial), `orbita {id,name}` al llegar en un viaje del planetario y `eclipse {id,name,por}` cuando se sigue uno más despacio de lo normal, unos diez segundos: a su ritmo casi siempre hay alguna sombra cruzando.
 
 ## Usarlo suelto
 

@@ -148,6 +148,11 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   L('travesia', 30, 'diez-semillas', 'semilla', 'Diez dobleces', 'Guarda diez semillas distintas en el diario.', 'Diez semillas. Con cada una, el mismo mundo vuelve a salir igual.', { evento: SEMILLAS, contar: 'distintos', clave: 'seed', objetivo: 10 }, { recompensa: 'casco:faro' });
   L('travesia', 10, 'control-manual', 'mando', 'Control manual', 'Toma los mandos desde el sillón del puente.', 'MALK-OS suelta los mandos y se queda mirando el paisaje.', { evento: 'mode', donde: { mode: 'vuelo' } });
   paquete('sistemas-estelares', () => L('travesia', 20, 'a-lapiz', 'estrella', 'A lápiz', 'Visita tres sistemas estelares desde la consola de cartografía.', 'Tres estrellas más en el Atlas. A lápiz, por si acaso.', { evento: 'sistema', contar: 'distintos', clave: 'seed', objetivo: 3 }));
+  paquete('orbitas', () => {
+    L('travesia', 10, 'cuerda-para-rato', 'orbita', 'Cuerda para rato', 'Abre el planetario del puente.', 'Todo gira solo. Nadie le ha dado cuerda.', { evento: 'mode', donde: { mode: 'orbitas' } });
+    L('travesia', 20, 'el-camino-largo', 'brujula', 'El camino largo', 'Viaja a otro cuerpo desde el planetario.', 'En órbita, la línea recta es el camino más caro.', { evento: 'orbita' });
+    L('travesia', 20, 'sombra-puntual', 'eclipse', 'Sombra puntual', 'Sigue un eclipse en el planetario.', 'Ha empezado a su hora y no ha esperado a nadie.', { evento: 'eclipse' });
+  });
   paquete('mundos-exoticos', () => L('travesia', 25, 'x-en-el-margen', 'ojo', 'Una equis en el margen', 'Visita cinco mundos distintos en el atlas de lo imposible.', 'Cinco rarezas. El margen del Atlas empieza a quedarse corto.', { evento: ['exotico', 'scan'], donde: (d, c) => c.evento === 'exotico' || d.exotico === true, contar: 'distintos', clave: (d) => d.seed ?? d.name, objetivo: 5 }));
   paquete('superficies', () => {
     L('travesia', 15, 'huellas-propias', 'aterrizaje', 'Huellas propias', 'Baja a pie a la superficie de un mundo.', 'Pulcro ya tiene el aspirador preparado para tu vuelta.', { evento: 'land', donde: A_PIE });

@@ -63,6 +63,7 @@ function crearSimulador(emitir, { rapido = false } = {}) {
       A('hito', 'Consultar un hito', HITOS, (x) => x[2], ([planet, id, name]) => emitir('landmark', { planet, id, name })),
       A('escanear', 'Escanear la proa', PROA, (x) => `Semilla ${x[0]}`, ([seed, name, type]) => emitir('scan', { seed, name, type })),
       A('sistema', 'Visitar un sistema', SISTEMAS, (x) => x[1], ([seed, name, type]) => emitir('sistema', { seed, name, type })),
+      A('planetario', 'Usar el planetario', [['mode', 'Echar un vistazo'], ['orbita', 'Viajar a Nasridrim'], ['eclipse', 'Seguir un eclipse']], (x) => x[1], ([n]) => emitir(n, n === 'mode' ? { mode: 'orbitas', prev: 'nave' } : { id: 'A-g', name: 'Nasridrim' })),
       A('atlas', 'Abrir el atlas', ATLAS, (x) => x[2], ([seed, name, type]) => emitir('exotico', { seed, name, type, system: 'atlas' })),
       A('pie', 'Bajar a pie', PIE, (x) => x[1], ([seed, name, type]) => emitir('land', { seed, name, type, system: 'a pie' })),
       A('vuelo', 'Tomar los mandos', [1], () => 'Vuelo libre', () => emitir('mode', { mode: 'vuelo', prev: 'nave' })),
@@ -105,7 +106,7 @@ const tablero = logros.board(document.body, { tecla: 'KeyL' });
 logros.tracker($('rastreo'), { onClick: () => tablero.open('misiones', logros.currentMission()?.id) });
 
 // los del contrato van por window, como en la nave; el resto, directo al motor
-const DIRECTOS = new Set(['tiempo', 'sesion', 'sistema', 'exotico', 'tarea', 'regreso']);
+const DIRECTOS = new Set(['tiempo', 'sesion', 'sistema', 'exotico', 'tarea', 'regreso', 'orbita', 'eclipse']);
 function emitir(n, d) {
   apuntar(n, d);
   if (DIRECTOS.has(n)) logros.track(n, d);
@@ -161,7 +162,7 @@ logros.onChange(pintarFicha);
 logros.onEquip(({ slot }) => { if (slot === 'hud') escena?.tema(); else if (!escena) pintarPlanB(); });
 
 /* piloto automático: una travesía de dos minutos que va enseñando de todo y estrena lo que consigue */
-const RUTA = ['plano', 'leer', 'gato', 'mundo', 'equipo', 'mundo', 'bajar', 'escanear', 'gato', 'orden', 'mundo', 'hito', 'maquina', 'record', 'sala', 'sala', 'leer', 'leer', 'mundo', 'fenomeno', 'averia', 'bajar', 'mundo', 'casco', 'casco', 'casco', 'casco', 'casco', 'huevo', 'mundo', 'juego', 'libro', 'cine', 'mundo', 'turno', 'turno', 'dormir', 'bajar', 'escanear', 'sistema', 'atlas', 'pie', 'peluche', 'leer', 'leer', 'maquina', 'maquina', 'sala', 'sala', 'sala', 'sala', 'sala', 'sala', 'sala', 'sala', 'bajar', 'bajar', 'bajar', 'bajar', 'huevo', 'averia', 'averia', 'fenomeno', 'scram', 'vuelo'];
+const RUTA = ['plano', 'leer', 'gato', 'mundo', 'equipo', 'mundo', 'bajar', 'escanear', 'gato', 'orden', 'mundo', 'hito', 'maquina', 'record', 'sala', 'sala', 'leer', 'leer', 'mundo', 'fenomeno', 'averia', 'bajar', 'mundo', 'casco', 'casco', 'casco', 'casco', 'casco', 'huevo', 'mundo', 'juego', 'libro', 'cine', 'mundo', 'turno', 'turno', 'dormir', 'bajar', 'escanear', 'sistema', 'planetario', 'planetario', 'planetario', 'atlas', 'pie', 'peluche', 'leer', 'leer', 'maquina', 'maquina', 'sala', 'sala', 'sala', 'sala', 'sala', 'sala', 'sala', 'sala', 'bajar', 'bajar', 'bajar', 'bajar', 'huevo', 'averia', 'averia', 'fenomeno', 'scram', 'vuelo'];
 const piloto = { on: false, i: 0, reloj: 0 };
 function moverPiloto() {
   clearTimeout(piloto.reloj); if (!piloto.on) return;
