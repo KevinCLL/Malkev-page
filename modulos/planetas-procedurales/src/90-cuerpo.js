@@ -188,7 +188,8 @@ function puntosPx(puntos, mat) {
 }
 
 const PREMUL = { transparent: true, depthWrite: false, blending: THREE.NormalBlending, premultipliedAlpha: true };
-const SUMA = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+// Suma luz sin tocar la opacidad del lienzo, que puede ser transparente
+const SUMA = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 /* ---------- Un cuerpo completo ---------- */
 /**

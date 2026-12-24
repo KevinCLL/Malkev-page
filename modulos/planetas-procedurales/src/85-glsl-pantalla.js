@@ -92,7 +92,7 @@ vec3 revela(vec3 c){
   c*=f/l;
   c=mix(c,vec3(f),smoothstep(1.0,5.0,l)*0.5);
   c=linearToOutputTexel(vec4(c,1.0)).rgb;
-  return c+(azar(gl_FragCoord.xy)-0.5)/255.0;
+  return max(c+(azar(gl_FragCoord.xy)-0.5)/255.0,0.0);
 }
 `;
 
@@ -590,7 +590,7 @@ uniform float uTime;uniform vec3 uCol;uniform vec3 uLightColor;uniform float uIn
 varying vec2 vQ;varying vec4 vP;varying float vL;varying float vC;varying float vFw;varying vec3 vNp;varying vec3 vVp;
 ${RUIDO_LIGERO}
 void main(){
-  float x=vQ.x,y=vQ.y,i;float t=uTime*0.35+vP.z*9.0;
+  float x=vQ.x,y=clamp(vQ.y,0.0,1.0),i;float t=uTime*0.35+vP.z*9.0;
   if(vP.y<0.5){
     // Géiser: chorro estrecho que se abre y se deshace
     float w=0.05+0.62*pow(y,1.35);
@@ -677,12 +677,13 @@ void main(){
   vec3 p=(u*cos(a)+w*sin(a))*aO.w;
   vec4 mv=modelViewMatrix*vec4(p,1.0);
   float s=aP.z*uPx*length(modelMatrix[0].xyz)/max(-mv.z,0.001);
-  gl_PointSize=clamp(s,1.0,7.0);vB=min(s,1.0);vT=aP.w;
+  // de lejos todas las luces caen en los mismos píxeles: cada una pierde brillo para que juntas no quemen
+  gl_PointSize=clamp(s,1.0,7.0);vB=(0.35+0.65*min(s,1.0))*min(1.0,s*s*8.2);vT=aP.w;
   gl_Position=projectionMatrix*mv;
 }`;
 const TRAFICO_FRAG = /* glsl */`
 uniform vec3 uColA;uniform vec3 uColB;varying float vT;varying float vB;
 void main(){
   float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-  gl_FragColor=vec4(mix(uColA,uColB,vT)*pow(1.0-r,1.4)*(0.35+0.65*vB),1.0);
+  gl_FragColor=vec4(mix(uColA,uColB,vT)*pow(1.0-r,1.4)*vB,1.0);
 }`;
