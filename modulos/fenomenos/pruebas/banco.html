@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banco de fenómenos</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05030c; overflow: hidden; color: #ece6ff; font: 12px system-ui; }
+  #stage { position: fixed; inset: 0; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #info { position: absolute; left: 8px; bottom: 6px; z-index: 9; opacity: .75; font: 11px ui-monospace, monospace; white-space: pre; pointer-events: none; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas><div id="info"></div></div>
+<script type="module">
+// Banco de pruebas de un fenómeno: la nave vuela en línea recta por -Z a velocidad constante.
+// Parámetros URL: tipo, v (u/s), cam (detras|lado|frente|cabina|lejos|arriba|libre), cp=x,y,z cm=x,y,z (cámara en coords de la nave),
+// params (JSON), semilla, calidad (baja|media|alta|ultra), vivo=1 (bucle en tiempo real), hud=0, U (escala), giro (rad/s de guiñada)
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { init } from '../fenomenos.js';
+import { bloomRedondo } from '../pase.js';
+import crearNave from '../demo/nave.js';
+
+const q = new URLSearchParams(location.search);
+const tipo = q.get('tipo') || 'asteroides';
+const V = +(q.get('v') ?? 90);
+const U = +(q.get('U') ?? 1);
+const GIRO = +(q.get('giro') ?? 0);
+let camModo = q.get('cam') || 'detras';
+const params = q.get('params') ? JSON.parse(q.get('params')) : {};
+if (q.get('semilla')) params.semilla = +q.get('semilla');
+const canvas = document.getElementById('c');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.25, 4e6);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = bloomRedondo(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.5, 0.78));
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// cielo: degradado púrpura + estrellas, sigue a la cámara
+const sky = new THREE.Group(); scene.add(sky);
+sky.add(new THREE.Mesh(new THREE.SphereGeometry(1.5e6, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+#include <logdepthbuf_vertex>
+}`,
+  fragmentShader: `#include <logdepthbuf_pars_fragment>
+varying vec3 vD; void main(){
+#include <logdepthbuf_fragment>
+  float b = pow(1. - abs(dot(vD, normalize(vec3(.35,1.,.15)))), 6.);
+  vec3 c = vec3(.012,.008,.03) + vec3(.06,.03,.11) * b + vec3(.02,.05,.07) * pow(max(dot(vD, normalize(vec3(-.6,.2,-.7))),0.), 4.);
+  gl_FragColor = vec4(c, 1.); }`,
+})));
+{
+  const n = 6000, p = new Float32Array(n * 3), c = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.randomDirection().multiplyScalar(1.2e6); p.set([v.x, v.y, v.z], i * 3); const b = 0.4 + Math.random() * 0.9; c.set([b * (0.8 + Math.random() * 0.2), b * 0.85, b], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const st = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+  sky.add(st);
+}
+
+// sol
+const SOL_DIR = new THREE.Vector3(0.62, 0.28, 0.35).normalize();
+const sol = new THREE.Mesh(new THREE.SphereGeometry(900 * U, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 7, 5) }));
+scene.add(sol);
+const luzSol = new THREE.DirectionalLight(0xfff1e0, 2.6); scene.add(luzSol, luzSol.target);
+scene.add(new THREE.HemisphereLight(0x9c88e8, 0x1c1236, 1.1));
+
+// nave La Malkevnia (≈10 u de largo con U=1)
+const shipApi = crearNave(THREE);
+const nave = new THREE.Group(); nave.add(shipApi.object); shipApi.object.scale.setScalar(0.8 * U); scene.add(nave);
+let tiempo = 0;
+function moverNave(dt) {
+  nave.rotateY(GIRO * dt);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(nave.quaternion);
+  nave.position.addScaledVector(f, V * U * dt);
+  shipApi.update(dt, tiempo, { speed: Math.min(1, V / 300) });
+}
+
+// cámara
+const camPos = (q.get('cp') || '').split(',').map(Number), camMira = (q.get('cm') || '').split(',').map(Number);
+const MODOS = {
+  detras: [[0, 4.5, 17], [0, 1.2, -30]], lado: [[30, 4, -4], [0, 0, -6]], frente: [[3, 4, -42], [0, 0, 0]],
+  cabina: [[0, 0.75, -2.4], [0, 0.6, -60]], lejos: [[25, 40, 120], [0, 0, -60]], arriba: [[0, 160, 0.01], [0, 0, -20]],
+};
+function colocarCamara() {
+  let [p, m] = MODOS[camModo] || MODOS.detras;
+  if (camModo === 'libre' && camPos.length === 3) { p = camPos; m = camMira.length === 3 ? camMira : [0, 0, 0]; }
+  const P = new THREE.Vector3(...p).multiplyScalar(U).applyMatrix4(nave.matrixWorld), M = new THREE.Vector3(...m).multiplyScalar(U).applyMatrix4(nave.matrixWorld);
+  camera.position.copy(P); camera.up.set(0, 1, 0).applyQuaternion(nave.quaternion); camera.lookAt(M); camera.updateMatrixWorld();
+  sky.position.copy(camera.position);
+  sol.position.copy(nave.position).addScaledVector(SOL_DIR, 40000 * U);
+  luzSol.position.copy(nave.position).addScaledVector(SOL_DIR, 100); luzSol.target.position.copy(nave.position);
+}
+
+// fenómenos
+const eventos = [];
+const fen = init(scene, camera, {
+  nave, renderer, escala: U, sol: { direccion: SOL_DIR, posicion: null },
+  calidad: q.get('calidad') || 'alta', audio: false, hud: q.get('hud') === '0' ? false : document.getElementById('stage'),
+  compilarAsync: false, tiposExtra: ['_ejemplo'],
+});
+fen.onEvent((e) => { if (!e.sostenido) eventos.push({ t: +fen.tiempo.toFixed(2), ...e, punto: e.punto ? e.punto.toArray().map((x) => +x.toFixed(1)) : undefined }); });
+
+function resize() {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+  renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const info = document.getElementById('info');
+function paso(dt) { tiempo += dt; moverNave(dt); nave.updateMatrixWorld(true); colocarCamara(); fen.update(dt); }
+function render() {
+  renderer.info.autoReset = false; renderer.info.reset();
+  composer.render();
+  const est = fen.activos()[0]?.estado;
+  info.textContent = `${tipo} · t=${fen.tiempo.toFixed(1)} s · ${est ? est.fase + ' · int ' + (est.intensidad ?? 0).toFixed(2) + (est.dentro ? ' · dentro' : '') : 'sin fenómeno'} · v=${V} · cam=${camModo}`;
+}
+
+let h = null;
+async function arrancar() {
+  colocarCamara();
+  for (let i = 0; i < 18; i++) paso(1 / 30);     // que el gestor conozca la velocidad de la nave antes de lanzar nada
+  const t0 = performance.now();
+  h = fen.spawn(tipo, params);
+  await h.listo;
+  const tCrear = performance.now() - t0;
+  render();
+  window.banco = {
+    listo: true, fen, h, nave, camera, scene, renderer, eventos, tCrear,
+    /** Simula hasta el instante t (s) con pasos fijos, sin renderizar. */
+    avanzarHasta(t, dt = 1 / 30) { while (fen.tiempo < t - 1e-6) paso(Math.min(dt, t - fen.tiempo)); },
+    avanzar(seg, dt = 1 / 30) { this.avanzarHasta(fen.tiempo + seg, dt); },
+    render() { const a = performance.now(); render(); return performance.now() - a; },
+    camara(m) { camModo = m; colocarCamara(); },
+    /** Coste real de un fotograma: espera a que la GPU termine. */
+    medir(n = 3) { const gl = renderer.getContext(), px = new Uint8Array(4); render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const a = performance.now(); for (let i = 0; i < n; i++) { render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - a) / n; },
+    estado() { const a = fen.activos()[0]; return { vivo: !!a, fase: a?.estado?.fase, intensidad: a?.estado?.intensidad, dentro: a?.estado?.dentro, escudos: fen.escudos.nivel, info: renderer.info.render, mem: renderer.info.memory, programas: renderer.info.programs?.length }; },
+  };
+  if (q.get('vivo') === '1') {
+    let last = performance.now();
+    const loop = (ts) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (ts - last) / 1000); last = ts; paso(dt); render(); };
+    requestAnimationFrame(loop);
+  }
+}
+arrancar().catch((e) => { console.error('banco:', e); window.banco = { listo: true, error: String(e) }; });
+</script>
+</body>
+</html>
