@@ -8,6 +8,12 @@ anillos, auroras, nubes que dan sombra), día y noche, agua, lava o hielo, veget
 gravedad propia y una plataforma con la nave esperando para volver. Los mundos exóticos tienen reglas propias: ciudad sin
 fin, ajedrez, tinta china, papel plegado, bloques, máquina, metal, cristal…
 
+**Fauna** con especies distintas en cada planeta: manadas que pastan, te miran y huyen (o se te acercan), reptantes, aves,
+mantas, bandadas, medusas flotantes, colosos y leviatanes que saltan del agua. **Clima** que cambia solo: lluvia que moja el
+suelo y deja charcos, nevadas, ventiscas, tormentas de arena, niebla, calima, ceniza y tormentas con rayos ramificados.
+**Sonido** sintetizado, sin ficheros: viento, lluvia, orilla, pisadas según el suelo, truenos que llegan más tarde cuanto
+más lejos cae el rayo y una voz para cada especie.
+
 ## Ficheros
 
 | Fichero | Qué es |
@@ -54,12 +60,18 @@ liquido, particulas, clima, relieve, rugosidad, niebla, cielo }`, manda sobre lo
 | `hora` | Hora local al llegar (0 a 24; 16,6 si no se dice). `escalaTiempo`: horas locales por segundo real. |
 | `llegada: 'directa'` | Sin la secuencia de aterrizaje. |
 | `onReturn({ perfil })` | La nave ha despegado: toca cerrar. |
-| `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `regreso`. |
+| `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `clima { tipo, texto }`, `regreso`. |
 | `estrella`, `visual` | Color de la estrella y uniforms del planeta visto desde el espacio, para que cuadren los colores. |
 | `controles` | El módulo `controles-moviles` (su espacio de nombres) para el joystick táctil. |
-| `audio` | `{ contexto, ambiente, efectos }`: el AudioContext y las salidas de la nave. |
+| `audio` | `{ contexto, ambiente, efectos, musica }`: el AudioContext y las salidas de la nave. Sin él, crea el suyo al primer gesto. |
 | `hud: false`, `sonido: false`, `render: false` | Quitar la interfaz, el sonido o el pintado propio. |
 | `botonVolver: true` | Botón «Volver a la nave» propio (la nave unificada ya pone el suyo). |
+
+### En marcha
+
+`sup.setHora(h)`, `sup.setVelocidadTiempo(k)`, `sup.setClima('tormenta')` (los que admite cada mundo están en `sup.climas`;
+con `null` vuelve a su aire), `sup.clima` (qué tiempo hace), `sup.teletransportar(x, z)`, `sup.densidad(0,4 a 1)`,
+`sup.volver()`.
 
 ### Mandos
 
@@ -80,11 +92,16 @@ ordenador y los enlaces `#superficie` y `#superficie-<semilla>`. Emite `land` al
 export DEPS=…/node_modules/three/ PUERTO=8790     # node pruebas/server.mjs <raíz> 8790 sirve los módulos
 node pruebas/andar.mjs "seed=malkevnia&tipo=vergel"   # aterrizar, andar, saltar, nadar, escanear, despegar y cerrar
 node pruebas/fugas.mjs "seed=malkevnia&tipo=vergel"   # abrir, pintar, cerrar y volver a abrir: la memoria vuelve a cero
+node pruebas/fauna.mjs "seed=malkevnia&tipo=vergel"   # dos minutos de vida animal: nadie se mete en el agua ni gira a saltos, y reaccionan
+node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin tarjeta y mira que suene, no sature y se calle
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
 ## Trampas conocidas
 
+- La misma semilla da otro mundo si no se dice el tipo: los enlaces de la lanzadera llevan `tipo--semilla` (`#superficie-desertico--oasis`).
+- Lluvia, nieve y arena tienen que ser más claras que el horizonte: del mismo color no se ven.
+- Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo.
 - `tipo` tiene que ser uno de los de `planetas-procedurales` (`desertico`, no `desierto`); si no existe, avisa y usa la semilla.
 - Un único campo de alturas (`campo`) manda en la malla, en la colocación de todo y en las colisiones. No añadir relieve solo en el shader.
 - En GLSL, `pow()` con base negativa da NaN y el bloom lo convierte en cuadros negros: siempre con `max(…, 0.0)`.
