@@ -43,7 +43,8 @@ async function navegador() {
 
 /** Se mete en la página antes que nada: cronometra cada fotograma en el procesador y, si el navegador deja, en la tarjeta. */
 function sondas() {
-  const s = (window.__fluidez = { cuadros: new Map() });
+  const s = (window.__fluidez = { cuadros: new Map(), listo: false });
+  addEventListener('malkevnia:modeready', () => { s.listo = true; }); // el universo, un planeta a pie… ya han cargado
   const contextos = [];
   const { getContext } = HTMLCanvasElement.prototype;
   HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
@@ -132,13 +133,17 @@ for (const { ruta, src } of await sitios()) {
   try {
     const t0 = performance.now();
     await p.goto(base + src, { waitUntil: 'load' });
-    let embarque;
+    let embarque, carga;
     if (src.includes('/nave-unificada/')) {
       await p.getByRole('button', { name: /^EMBARCAR/ }).click({ timeout: 90_000 });
       await p.waitForFunction(() => window.Malkevnia?.modos && document.querySelector('#start')?.hidden, null, { timeout: 90_000 });
       embarque = ((performance.now() - t0) / 1000).toFixed(1);
     }
     const entrada = await p.evaluate(() => performance.now());
+    if (src.includes('#modo=')) {
+      await p.waitForFunction(() => window.__fluidez.listo, null, { timeout: 90_000 });
+      carga = (((await p.evaluate(() => performance.now())) - entrada) / 1000).toFixed(1);
+    }
     await p.waitForTimeout(4000);
     const { cuadros, ...resto } = await p.evaluate(mirar, SEGUNDOS);
     const primeros = await p.evaluate((desde) => [...window.__fluidez.cuadros.keys()].filter((t) => t >= desde), entrada);
@@ -153,6 +158,7 @@ for (const { ruta, src } of await sitios()) {
       calidad: resto.nivel && `${resto.nivel} ${Math.round(resto.escala * 100)} %`,
       dibujos: resto.llamadas,
       'embarcar s': embarque,
+      'cargar el viaje s': carga,
       'tirón al entrar ms': Math.round(Math.max(...huecos(primeros).slice(0, 240))),
       errores: errores.join(' · ') || undefined,
     });
