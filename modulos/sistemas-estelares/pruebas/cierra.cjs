@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
     page.on('pageerror', (e) => logs.push('pageerror ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) logs.push(m.text().slice(0, 200)); });
     await page.addInitScript('window.__mudo = true;'); await page.addInitScript(espia);
     await page.addInitScript(() => { const G = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) G[k] = function () {}; });
-    await page.goto(`http://localhost:8931/test.html?mod=${mod}&c=media#itaca`); await page.waitForFunction(() => window.listo && visor.sistema?.time > 0 && !visor.root.classList.contains('saltando'), null, { timeout: 60000, polling: 20 });
+    await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?mod=${mod}&c=media#itaca`); await page.waitForFunction(() => window.listo && visor.sistema?.time > 0 && !visor.root.classList.contains('saltando'), null, { timeout: 60000, polling: 20 });
     const r = await page.evaluate(async ([s, ms]) => { visor.cargar(s); await new Promise((ok) => setTimeout(ok, ms)); const q = visor.renderer.info.programs.filter((p) => !p.isReady()).length; visor.dispose(); return q; }, [s, ms]);
     await page.waitForTimeout(1500); console.log(`${String(ms).padStart(5)} ms · ${cuando.padEnd(16)} ${String(r).padStart(3)} sombreadores a medias · ${logs.length ? logs.length + ' errores: ' + [...new Set(logs)].slice(0, 2).join(' | ') : 'sin errores'}`); malos += logs.length; await page.close();
   }

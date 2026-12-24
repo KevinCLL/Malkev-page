@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
     const raf = window.requestAnimationFrame.bind(window); let ult = -1, dentro = false; window.requestAnimationFrame = (f) => raf((t) => { if (t !== ult) { ult = t; __fot++; } dentro = true; try { f(t); } finally { dentro = false; } });
     for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) G[k] = function (...a) { if (act && !usados.has(act) && a[k === 'drawArrays' ? 2 : 1] > 0 && !(k.endsWith('Instanced') && a.at(-1) === 0)) { usados.add(act); __est.push({ f: dentro ? __fot : -1, t: performance.now(), n: nombre(act), tapa: !window.visor || visor.root.classList.contains('saltando') }); } };
   });
-  await page.goto(`http://localhost:8931/test.html?mod=${mod}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#${semillas[0]}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 50 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?mod=${mod}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#${semillas[0]}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 50 });
   for (const [i, s] of semillas.entries()) {
     const r = await page.evaluate(async ([s, i, seg]) => { const pausa = (n) => new Promise((r) => setTimeout(r, n)); const t0 = i ? performance.now() : 0; if (i) { __est.length = 0; visor.cargar(s); } while (visor.root.classList.contains('saltando') || !(visor.sistema.time > 0)) await pausa(5); const alza = performance.now() - t0; await pausa(seg * 1000);
       return { alza: Math.round(alza), est: __est.map((e) => ({ ...e, t: Math.round(e.t - t0) })) }; }, [s, i, +(process.env.SEG || 12)]);

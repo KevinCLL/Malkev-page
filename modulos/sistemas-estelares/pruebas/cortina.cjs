@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   const page = await browser.newPage({ viewport: { width: 200, height: 130 } }); const logs = []; page.on('pageerror', (e) => logs.push('pageerror ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 200)); });
   await page.addInitScript(`window.__ms = ${ms}; ${fisgon}`);
   await page.addInitScript(() => { const G = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) G[k] = function () {}; });
-  await page.goto(`http://localhost:8931/test.html?mod=${mod}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#malkevnia`); await page.waitForFunction(() => window.listo && visor.sistema?.time > 0 && !visor.root.classList.contains('saltando'), null, { timeout: 90000, polling: 50 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?mod=${mod}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#malkevnia`); await page.waitForFunction(() => window.listo && visor.sistema?.time > 0 && !visor.root.classList.contains('saltando'), null, { timeout: 90000, polling: 50 });
   for (const s of sem.split(',')) {
     const r = await page.evaluate(async (s) => {
       const pausa = (n) => new Promise((r) => setTimeout(r, n)), fuera = () => { const l = []; visor.scene.traverse((o) => { if (o.material && o.layers.mask === 0) l.push(o.name || o.parent?.name || o.type); }); return l; }; await pausa(1500);

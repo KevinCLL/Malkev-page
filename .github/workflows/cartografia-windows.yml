@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [nave, cruce]
+        parte: [luz]
     defaults:
       run:
         shell: bash
@@ -31,3 +31,8 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/sistemas-estelares/pruebas/windows.sh ${{ matrix.parte }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fotos-${{ matrix.parte }}
+          path: t/fotos
+          if-no-files-found: ignore

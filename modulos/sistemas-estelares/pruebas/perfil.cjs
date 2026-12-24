@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 (async () => {
   const [que, ...sem] = process.argv.slice(2);
   const browser = await chromium.launch(require('./navegador.cjs')); const page = await browser.newPage({ viewport: { width: 220, height: 140 } }); page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`http://localhost:8931/test.html?mod=${process.env.MOD || 'sistemas-estelares'}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#malkevnia`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?mod=${process.env.MOD || 'sistemas-estelares'}&c=${process.env.C || 'alta'}${process.env.EXO ? '&exo=1' : ''}#malkevnia`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
   await page.waitForFunction(() => !visor.root.classList.contains('saltando'), null, { timeout: 60000, polling: 100 }); await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
   for (const s of sem) {

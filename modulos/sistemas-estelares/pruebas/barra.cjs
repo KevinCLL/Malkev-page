@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch(require('./navegador.cjs'));
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'generateMipmap', 'clear']) P[k] = function () {}; });
-  await page.goto(`http://localhost:8931/test.html?c=baja#${process.argv[2] || 'crisol'}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 }); await page.waitForTimeout(1500);
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=baja#${process.argv[2] || 'crisol'}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 }); await page.waitForTimeout(1500);
   for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 720], [1100, 700], [1024, 768], [960, 640], [900, 700], [844, 390], [820, 1180], [800, 600], [768, 1024], [740, 360], [700, 900], [600, 800], [480, 800], [430, 932], [390, 780], [360, 640], [320, 568]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350);
     const r = await page.evaluate(() => {

@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch(require('./navegador.cjs'));
   const page = await browser.newPage({ viewport: { width: W, height: H }, isMobile: mob, hasTouch: mob }); const logs = [];
   page.on('pageerror', (e) => logs.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 200)); });
-  await page.goto(`http://localhost:8931/test.html?c=${process.env.C || 'media'}#crisol`); await page.waitForFunction(() => window.listo);
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=${process.env.C || 'media'}#crisol`); await page.waitForFunction(() => window.listo);
   await page.waitForTimeout(3000);
   await page.click('[data-act="destinos"]'); await page.waitForSelector('.dest'); await page.waitForTimeout(500);
   await page.screenshot({ path: `${pre}-lista.png`, timeout: 60000 });

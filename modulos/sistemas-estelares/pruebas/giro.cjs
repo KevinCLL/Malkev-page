@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
     window.__paso = (ms) => { t += ms; for (const f of cola.splice(0)) f(t); }; window.__avanza = async (s) => { for (let i = 0; i < s * 30; i++) { __paso(1000 / 30); if (i % 20 === 19) await new Promise((r) => setTimeout(r, 0)); } };
     const P = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'generateMipmap', 'clear']) P[k] = () => {};
   });
-  await page.goto('http://localhost:8931/test.html?c=baja#' + seed); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=baja#` + seed); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
   await page.evaluate(async () => { for (let i = 0; i < 400 && !(visor.sistema.time > 0); i++) { __paso(i > 60 ? 100 : 0.01); await new Promise((r) => setTimeout(r, 4)); } });
   const mide = () => page.evaluate((id) => {
     const s = visor.sistema, b = s.getBody(id), c = visor.camera, o = c.position.clone().sub(b.position); let D = 1e9, e = null;

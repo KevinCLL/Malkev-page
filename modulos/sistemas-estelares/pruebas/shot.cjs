@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
     page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
     const t0 = Date.now();
-    await page.goto(`http://localhost:8931/test.html?c=${c}${process.env.EXO ? "&exo=1" : ""}#${encodeURIComponent(seed)}`);
+    await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=${c}${process.env.EXO ? "&exo=1" : ""}#${encodeURIComponent(seed)}`);
     await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
     if (foco) await page.evaluate((id) => visor.enfocar(id), foco);
     if (js) await page.evaluate(js);

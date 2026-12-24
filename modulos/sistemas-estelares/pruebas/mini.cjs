@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
     const [seed, ms, json] = arg.split('|');
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const logs = []; page.on('pageerror', (e) => logs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 200)); });
-    await page.goto(`http://localhost:8931/test.html?c=${process.env.C || 'alta'}#${encodeURIComponent(seed)}`);
+    await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=${process.env.C || 'alta'}#${encodeURIComponent(seed)}`);
     await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
     await page.addStyleTag({ content: '.mkv-carto>*:not(canvas.mkv-c){display:none!important}' });
     const ll = await page.evaluate(async ([seed, json]) => {

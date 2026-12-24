@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await page.addInitScript(() => { const G = WebGL2RenderingContext.prototype, src = new WeakMap(), sh = new WeakMap(); window.__prog = []; const o = {}; for (const k of ['shaderSource', 'attachShader', 'linkProgram']) o[k] = G[k];
     G.shaderSource = function (s, t) { src.set(s, t); return o.shaderSource.call(this, s, t); }; G.attachShader = function (p, s) { const l = sh.get(p) || []; l.push(s); sh.set(p, l); return o.attachShader.call(this, p, s); };
     G.linkProgram = function (p) { const [v, f] = sh.get(p).map((s) => src.get(s)); __prog.push({ de: window.__de, v, f }); return o.linkProgram.call(this, p); }; });
-  await page.goto('http://localhost:8931/' + (process.env.PAG || 'test.html') + '?nada=1#crisol');
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/` + (process.env.PAG || 'test.html') + '?nada=1#crisol');
   const L = await page.evaluate(async ({ mod, filtro }) => {
     const THREE = await import('three'), de = (f) => import('/modulos/' + mod + '/' + f);
     const [G, C, K, N, E, M, R] = await Promise.all(['generador.js', 'cielo.js', 'curvatura.js', 'nebulosa.js', 'estrellas.js', 'cometas.js', 'rocas.js'].map(de));

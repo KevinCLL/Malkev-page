@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   let actual = ''; const logs = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/KHR_parallel|GPU stall|swiftshader|GL_CLOSE_PATH|Automatic fallback|GroupMarkerNotSet/i.test(m.text())) logs.push(actual + ' ' + m.type() + ': ' + m.text().slice(0, 260)); });
   page.on('pageerror', (e) => logs.push(actual + ' pageerror: ' + e.message));
-  await page.goto(`http://localhost:8931/test.html?c=${cal}${process.env.EXO ? '&exo=1' : ''}#malkevnia`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=${cal}${process.env.EXO ? '&exo=1' : ''}#malkevnia`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
   const fin = Date.now() + seg * 1000; let n = 0; const clases = {};
   while (Date.now() < fin) {
     actual = pre + n;

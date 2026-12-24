@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch(require('./navegador.cjs'));
   const page = await browser.newPage({ viewport: { width: 200, height: 120 } }); const logs = [];
   page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => logs.push('pageerror ' + e.message));
-  await page.goto('http://localhost:8931/test.html?c=baja&exo=1#malkevnia'); await page.waitForFunction(() => window.listo); await page.evaluate(() => visor.stop());
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=baja&exo=1#malkevnia`); await page.waitForFunction(() => window.listo); await page.evaluate(() => visor.stop());
   const r = await page.evaluate(async ({ pre, N }) => {
     const { systemSpec } = await import('./modulos/sistemas-estelares/generador.js'); const { buildSystem } = await import('./modulos/sistemas-estelares/sistemas-estelares.js');
     const THREE = await import('three'); const T0 = performance.now(); const malos = [], grandes = []; let sistemas = 0, mundos = 0, lunas = 0, exoticos = 0, dobles = 0, lunasExo = 0, sinSitio = 0;

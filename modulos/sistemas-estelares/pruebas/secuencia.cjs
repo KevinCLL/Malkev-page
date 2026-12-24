@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
       P.viewport = function (x, y, w, h) { const c = this.canvas; deLado = Math.abs((w * c.height) / (h * c.width) - 1) < 0.03; return vp.call(this, x, y, w, h); };
       for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer']) { const o = P[k]; P[k] = function (...a) { if (!window.__mudo || !deLado) return o.apply(this, a); }; }
     });
-    await page.goto(`http://localhost:8931/test.html?c=${process.env.C || 'media'}#${encodeURIComponent(s)}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
+    await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=${process.env.C || 'media'}#${encodeURIComponent(s)}`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
     await page.addStyleTag({ content: '.mkv-carto .loading{display:none!important}.mkv-carto *{transition:none!important}.mkv-carto canvas.mkv-c{opacity:1!important}' });
     const info = await page.evaluate(async (llegada) => {
       // El cielo y los planetas se pintan a trozos: se dejan terminar antes de poner el reloj en marcha

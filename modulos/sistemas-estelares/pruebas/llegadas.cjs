@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
     window.__paso = (ms) => { t += ms; for (const f of cola.splice(0)) f(t); }; window.__mudo = true;
     const P = WebGL2RenderingContext.prototype; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'generateMipmap', 'clear']) { const o = P[k]; P[k] = function (...a) { if (!window.__mudo) return o.apply(this, a); }; }
   });
-  await page.goto(`http://localhost:8931/test.html?c=baja${process.env.EXO ? '&exo=1' : ''}#crisol`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
+  await page.goto(`http://localhost:${process.env.PUERTO || 8931}/test.html?c=baja${process.env.EXO ? '&exo=1' : ''}#crisol`); await page.waitForFunction(() => window.listo, null, { timeout: 60000, polling: 100 });
   const lista = pre ? Array.from({ length: n }, (_, i) => ({ semilla: pre + i })) : await page.evaluate(async () => (await import('./modulos/sistemas-estelares/destinos.js')).DESTINOS.map(({ semilla, llegada }) => ({ semilla, llegada })));
   let malos = 0;
   for (const d of lista) {
