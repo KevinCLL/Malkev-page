@@ -86,7 +86,7 @@ function crearMateriales(U, { calidad, renderer }) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
     if (env && refl) { m.envMap = env; m.envMapIntensity = refl; }
     if (brillos && alta) m.defines.BRILLOS = 1; if (vaiven) m.defines.VAIVEN = 1;
-    m.userData.brillos = brillos; m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; M[nombre] = m; return m;
+    m.userData.brillos = brillos; m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
   const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
   const cm = cv(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });

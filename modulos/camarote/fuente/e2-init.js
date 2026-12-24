@@ -74,7 +74,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } for (let i = 0; i < manta.q.length; i++) manta.q[i] = manta.p[i];
+      for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
       const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
@@ -120,18 +120,18 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   function iluminar(cual, ya = false) {
     const i = typeof cual === 'number' ? cual : LUCES.findIndex((l) => l.id === cual); if (i < 0) return; ambiente = i % LUCES.length;
-    if (ya) { LUCES[ambiente].niveles.forEach((n, k) => { nivel[k] = n; }); pasoLuz(0); }
+    if (ya) { LUCES[ambiente].niveles.forEach((n, k) => { nivel[k] = n; }); pasoLuz(0, true); }
     return LUCES[ambiente];
   }
-  function pasoLuz(dt) {
-    const L = LUCES[ambiente], k = 1 - Math.exp(-dt * 2.6); amortigua += (amortiguaObj - amortigua) * (1 - Math.exp(-dt * 1.5));
+  function pasoLuz(dt, ya = false) {
+    const L = LUCES[ambiente], k = ya ? 1 : 1 - Math.exp(-dt * 2.6); amortigua += (amortiguaObj - amortigua) * (1 - Math.exp(-dt * 1.5));
     for (let g = 0; g < 4; g++) {
-      const am = g === 3 ? lerp(1, amortigua, 0.25) : amortigua, meta = L.niveles[g] * am * (g === 2 && !flexoOn ? 0 : 1); nivel[g] += (meta - nivel[g]) * (dt ? k : 1);
+      const am = g === 3 ? lerp(1, amortigua, 0.25) : amortigua, meta = L.niveles[g] * am * (g === 2 && !flexoOn ? 0 : 1); nivel[g] += (meta - nivel[g]) * k;
       const c = U.uLuzCol.value[g].copy(colores[g]); if (g === 3 && planeta.vis > 0) c.lerp(planeta.col, 0.62 * planeta.vis).multiplyScalar(1 + 1.5 * planeta.vis); c.multiplyScalar(nivel[g]);
     }
     const a = nivel[0] / 1.15; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.1)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
     U.uAmb.value = 0.8 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
-    const techo = L.techo * lerp(0.1, 1, amortigua); if (Math.abs(techo - techoUlt) > 0.004) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
+    const techo = L.techo * lerp(0.1, 1, amortigua), fin = L.techo * lerp(0.1, 1, amortiguaObj); if (Math.abs(techo - techoUlt) > 0.03 || (Math.abs(techo - fin) < 0.004 && Math.abs(techoUlt - fin) > 0.0041)) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
   }
 
   /* ================================================================ ojo de buey: planetas que pasan */
@@ -145,7 +145,6 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
 
   /* ================================================================ cámara */
-  const ojosAlto = () => (jugador?.eye ?? o.ojos);
   // Postura en coordenadas de la sala mirando a un punto → { p (mundo), yaw, pitch }
   function postura(px, py, pz, tx, ty, tz) {
     const p = new THREE.Vector3(px, py, pz).applyMatrix4(aMundo), d = new THREE.Vector3(tx, ty, tz).applyMatrix4(aMundo).sub(p).normalize();
@@ -154,11 +153,15 @@ export function init(escena, sitio = {}, opciones = {}) {
   const quat = (yaw, pitch, roll = 0, q = new THREE.Quaternion()) => q.setFromEuler(e1.set(pitch, yaw, roll));
   const mandoCamara = { p: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0, libre: null };
   function sentar(si) { if (jugador) jugador.seated = si; o.sentado?.(si); }
-  function ponerCamara(p, q) { const c = o.camera; if (!c || o.renderer?.xr?.isPresenting) return; c.position.copy(p); c.quaternion.copy(q); c.updateMatrixWorld(); }
+  let suspendido = false; const parar = () => { if (!suspendido) { suspendido = true; o.suspender?.(); } }, seguir = () => { if (suspendido) { suspendido = false; o.reanudar?.(); } };
+  // El jugador acompaña a la cámara: así el anfitrión sabe siempre dónde está el capitán (plano, visibilidad por salas…)
+  const puesto = { x: 0, z: 0, ok: false };
+  function ponerCamara(p, q) { const c = o.camera; if (!c || o.renderer?.xr?.isPresenting) return; c.position.copy(p); c.quaternion.copy(q); c.updateMatrixWorld(); if (jugador && modo !== 'libre') { jugador.x = puesto.x = p.x; jugador.z = puesto.z = p.z; jugador.eye = p.y; puesto.ok = true; } }
   function* viaje(a, dur, { arco = 0, desde = null } = {}) {
-    const c = o.camera, p0 = desde?.p.clone() ?? c?.position.clone() ?? a.p.clone(), qa = desde ? quat(desde.yaw, desde.pitch, desde.roll) : c?.quaternion.clone() ?? quat(a.yaw, a.pitch), qb = quat(a.yaw, a.pitch, a.roll), p = new THREE.Vector3(), q = new THREE.Quaternion(); let u = 0;
-    if (jugador) { jugador.yaw = a.yaw; jugador.pitch = a.pitch; } if (o.quieto) dur = Math.min(dur, 0.35);
-    while (u < 1) { u = Math.min(1, u + (yield) / dur); const k = easeIO(u); p.lerpVectors(p0, a.p, k); p.y += Math.sin(k * Math.PI) * arco; q.slerpQuaternions(qa, qb, k); ponerCamara(p, q); if (jugador) { jugador.yaw = a.yaw; jugador.pitch = a.pitch; } }
+    // se interpolan giro, cabeceo y ladeo por separado: así el horizonte no se tuerce a mitad de camino
+    const c = o.camera, p0 = desde?.p.clone() ?? c?.position.clone() ?? a.p.clone(), p = new THREE.Vector3(), q = new THREE.Quaternion(); let u = 0;
+    if (!desde && c) e1.setFromQuaternion(c.quaternion); const g0 = desde ? [desde.yaw, desde.pitch, desde.roll || 0] : c ? [e1.y, e1.x, e1.z] : [a.yaw, a.pitch, 0], dy = angDiff(g0[0], a.yaw); if (o.quieto) dur = Math.min(dur, 0.35);
+    while (u < 1) { u = Math.min(1, u + (yield) / dur); const k = easeIO(u), y = g0[0] + dy * k, x = lerp(g0[1], a.pitch, k); p.lerpVectors(p0, a.p, k); p.y += Math.sin(k * Math.PI) * arco; ponerCamara(p, quat(y, x, lerp(g0[2], a.roll || 0, k), q)); if (jugador) { jugador.yaw = y; jugador.pitch = x; } }
     Object.assign(mandoCamara, { p: a.p, yaw: a.yaw, pitch: a.pitch, roll: a.roll || 0 });
   }
   function* esperar(seg) { let u = 0; while (u < seg && !saltar) { u += yield; sujetarCamara(); } }
@@ -170,12 +173,20 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   // Vuelta a la vista normal de pie
   function* volver(dur = 0.9, sitioLocal = null) {
-    if (jugador && sitioLocal) { v1.set(sitioLocal[0], 0, sitioLocal[1]).applyMatrix4(aMundo); jugador.x = v1.x; jugador.z = v1.z; }
-    const x = jugador?.x ?? o.camera?.position.x ?? 0, z = jugador?.z ?? o.camera?.position.z ?? 0, yaw = sitioLocal ? s.ry + (sitioLocal[2] ?? 0) : antes?.yaw ?? mandoCamara.yaw, pitch = sitioLocal ? 0 : antes?.pitch ?? 0;
-    yield* viaje({ p: new THREE.Vector3(x, s.y + ojosAlto(), z), yaw, pitch, roll: 0 }, dur, { arco: 0 }); modo = 'libre'; mandoCamara.libre = null; antes = null; sentar(false);
+    if (sitioLocal) v1.set(sitioLocal[0], 0, sitioLocal[1]).applyMatrix4(aMundo); else v1.set(antes?.x ?? o.camera?.position.x ?? 0, 0, antes?.z ?? o.camera?.position.z ?? 0);
+    const x = v1.x, z = v1.z, yaw = sitioLocal ? s.ry + (sitioLocal[2] ?? 0) : antes?.yaw ?? mandoCamara.yaw, pitch = sitioLocal ? 0 : antes?.pitch ?? 0;
+    yield* viaje({ p: new THREE.Vector3(x, s.y + (antes?.eye ?? o.ojos), z), yaw, pitch, roll: 0 }, dur, { arco: 0 }); if (jugador) { jugador.x = x; jugador.z = z; } soltarJugador();
+  }
+  function soltarJugador() { if (jugador) jugador.eye = antes?.eye; modo = 'libre'; mandoCamara.libre = null; antes = null; puesto.ok = false; sentar(false); }
+  // Algo de fuera se ha llevado al capitán (el plano, un enlace, otro módulo): se suelta todo donde esté, sin mover la cámara
+  function liberar() {
+    if (modo === 'libre' && !guion) return; const era = modo, sueno = era === 'durmiendo'; try { guion?.return?.(); } catch {} guion = null; saltar = false; destino = null; conViaje = false;
+    ui.despejar(); if (sueno) son()?.sueno(false); if (era === 'durmiendo' || era === 'tumbado' || era === 'levantandose') { arropar(false); amortiguaObj = 1; } if (era === 'terminal') { term?.blur?.(); entrada?.blur(); }
+    if (mano) { rangoFav(mano.f, true); grupo.remove(mano.malla); mano.malla.geometry.dispose(); mano.tex.dispose(); mano = null; }
+    soltarJugador(); seguir(); if (sueno) emitir('sleep', { phase: 'wake', dream: ultimoSueno });
   }
   let antes = null;
-  function ocupar(m) { modo = m; actual = null; antes = { yaw: jugador?.yaw ?? 0, pitch: jugador?.pitch ?? 0 }; sentar(true); }
+  function ocupar(m) { modo = m; actual = null; antes = { x: jugador?.x, z: jugador?.z, eye: jugador?.eye, yaw: jugador?.yaw ?? 0, pitch: jugador?.pitch ?? 0 }; puesto.ok = false; sentar(true); }
   function correr(g) { saltar = false; guion = g; guion.next(0); }
   const campo = () => { const c = o.camera, f = Math.tan(((c?.fov ?? 72) * Math.PI) / 360); return { v: f, h: f * (c?.aspect ?? innerWidth / innerHeight) }; };
   const estrecho = () => innerWidth <= 640 || innerWidth / innerHeight < 0.9;
@@ -204,9 +215,9 @@ export function init(escena, sitio = {}, opciones = {}) {
     const s2 = ui.sueno, c = ui.lienzo, g = c.getContext('2d'), R = rng(hashStr(sueno.id)); ui.frases.innerHTML = ''; const ps = sueno.lineas.map((l) => { const p = document.createElement('p'); p.textContent = l; ui.frases.append(p); return p; });
     ui.saltarN.textContent = o.tactil ? 'Toca para despertar' : 'E o clic para despertar'; s2.classList.add('cmr-on'); emitir('sleep', { phase: 'dream', dream: sueno.id }); son()?.sueno(true); saltar = false;
     const pinta = (u) => { const e = Math.min(1, 1280 / Math.max(innerWidth, innerHeight)) * (calidad === 'baja' ? 0.6 : 1), w = Math.round(innerWidth * e), h = Math.round(innerHeight * e); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } dibujarSueno(g, w, h, sueno.tema, u, R); };
-    let u = 0, hecho = false; const saltarSueno = (e) => { e?.preventDefault?.(); saltar = true; }; s2.addEventListener('click', saltarSueno); pinta(2);
+    let u = 0, hecho = false; const saltarSueno = (e) => { e?.preventDefault?.(); saltar = true; }; addEventListener('pointerdown', saltarSueno, true); pinta(2);
     try { while (u < 14.6 && !saltar) { u += yield; if (!hecho && u > 0.7) { s2.classList.add('cmr-viendo'); hecho = true; } if (!o.quieto || u < 0.1) pinta(u + 2); ps.forEach((p, i) => { if (u > 1.5 + i * 3.6) p.classList.add('cmr-on'); }); } }
-    finally { s2.removeEventListener('click', saltarSueno); }
+    finally { removeEventListener('pointerdown', saltarSueno, true); }
     // despertar: el sueño se apaga, café recién hecho y los ojos se abren despacio
     saltar = false; son()?.sueno(false); s2.classList.remove('cmr-viendo'); ps.forEach((p) => p.classList.remove('cmr-on')); taza.nivel = 0.95; taza.calor = 1; descansos++;
     let w = 0; while (w < (o.quieto ? 0.2 : 1.25)) { w += yield; sujetarCamara(); }
@@ -249,7 +260,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   const salasTerminal = (O) => { const b = (O.ROOMS || O.salas || null); if (!b) return undefined; return b.some((r) => r.id === 'camarote') ? b : [...b, { id: 'camarote', name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['cama', 'litera', 'dormitorio', 'habitacion'] }]; };
   function usarTerminal() {
     if (!term) { ui.aviso('La terminal está en reposo.', { icono: '💤' }); return; }
-    const p = S.pant, f = campo(), d = Math.min(1.05, Math.max(p.h / 2 * 1.24 / f.v, p.w / 2 * 1.09 / f.h)); ocupar('terminal'); o.suspender?.();
+    const p = S.pant, f = campo(), d = Math.min(1.05, Math.max(p.h / 2 * 1.24 / f.v, p.w / 2 * 1.09 / f.h)); ocupar('terminal'); parar();
     if (!entrada) { entrada = document.createElement('textarea'); entrada.className = 'cmr-entrada'; entrada.setAttribute('aria-label', 'Escribe una orden para el ordenador de a bordo'); entrada.autocapitalize = 'off'; entrada.autocomplete = 'off'; entrada.spellcheck = false; entrada.addEventListener('input', () => { if (modo === 'terminal' && entrada.value) { term.type(entrada.value); entrada.value = ''; } }); ui.ui.append(entrada); }
     entrada.value = ''; try { entrada.focus({ preventScroll: true }); } catch {} term.focus?.(); son()?.clic();
     correr((function* () { yield* viaje(postura(p.x, p.y + 0.012, p.z + d, p.x, p.y, p.z), 1.0); ui.pista(o.tactil ? 'Escribe una orden' : 'Escribe una orden (prueba «ayuda», «luz» o «dormir») · Esc para salir', o.tactil ? [['Teclado', () => entrada.focus({ preventScroll: true })], ['Salir', cerrar]] : cerrar, 'Salir'); })());
@@ -260,7 +271,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     if (modo === 'tumbado') return levantarse(); if (modo === 'durmiendo') { saltar = true; return true; }
     const era = modo; ui.pista(null); ui.cerrarFicha(); modo = 'volviendo';
     if (era === 'terminal') { term.blur?.(); entrada?.blur(); }
-    correr((function* () { if (mano) yield* soltar(); yield* volver(era === 'ficha' && !conViaje ? 0.12 : era === 'ojo' ? 1.2 : 0.8); conViaje = false; if (era === 'terminal' || era === 'ficha') o.reanudar?.(); if (era === 'terminal') { const f = terminalPendiente; f?.(); } })()); return true;
+    correr((function* () { if (mano) yield* soltar(); yield* volver(era === 'ficha' && !conViaje ? 0.12 : era === 'ojo' ? 1.2 : 0.8); conViaje = false; seguir(); if (era === 'terminal') { const f = terminalPendiente; f?.(); } })()); return true;
   }
   let conViaje = false;
 
@@ -273,7 +284,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   function rangoFav(f, ver) { const a = geoFav.attributes.position; for (let i = f.ini * 3; i < f.fin * 3; i++) a.array[i] = ver ? posFav[i] : -50; a.addUpdateRange ? a.addUpdateRange(f.ini * 3, (f.fin - f.ini) * 3) : (a.updateRange = { offset: f.ini * 3, count: (f.fin - f.ini) * 3 }); a.needsUpdate = true; }
   function coger(f) {
-    ocupar('ficha'); o.suspender?.(); son()?.roce();
+    ocupar('ficha'); parar(); son()?.roce();
     const n = f.fin - f.ini, g = T.unir(geoFavorito(f.it, f.f).map((geo) => ({ geo, col: [1, 1, 1] }))), l = geoFav.attributes.aLuz.array, q = geoFav.attributes.aSomb.array; vestir(g, [0.4, 0.5, 0.05, 0.1], [0.9, 0.4]);
     if (n === g.attributes.position.count) { g.attributes.aLuz.array.set(l.subarray(f.ini * 4, f.fin * 4)); g.attributes.aSomb.array.set(q.subarray(f.ini * 2, f.fin * 2)); }
     const tex = textura(lienzoFavorito(f.it, f.n, 2), { aniso: 8 }); if (!M.enMano) mat.std('enMano', { map: tex, roughness: 0.52 }, { brillos: true, refl: 0.15 }); M.enMano.map = tex; M.enMano.needsUpdate = true;
@@ -302,11 +313,11 @@ export function init(escena, sitio = {}, opciones = {}) {
     const p = c.clone().addScaledVector(normal, d); p.x = clamp(p.x, S.xL + 0.2, S.xR - 0.2); p.z = clamp(p.z, S.zB + 0.3, S.zF - 0.2); return postura(p.x, p.y, p.z, p.x - normal.x, p.y, p.z - normal.z);
   }
   function mirarCuadro(c) {
-    ocupar('ficha'); conViaje = true; o.suspender?.(); const a = [['Volver', cerrar]]; if (o.irASala && c.id === 'plano') a.push(['Ir al puente', () => { cerrar(); destino = 'puente'; }]); if (o.irASala && c.id === 'izaro') a.push(['Ir a la bitácora', () => { cerrar(); destino = 'bitacora'; }]);
+    ocupar('ficha'); conViaje = true; parar(); const a = [['Volver', cerrar]]; if (o.irASala && c.id === 'plano') a.push(['Ir al puente', () => { cerrar(); destino = 'puente'; }]); if (o.irASala && c.id === 'izaro') a.push(['Ir a la bitácora', () => { cerrar(); destino = 'bitacora'; }]);
     correr((function* () { yield* viaje(encuadrar(c.centro, c.normal, c.w, c.h), 1.0); ui.verFicha(`<div class="cmr-eb">${esc(c.sub)}</div><h3>${esc(c.titulo)}</h3><p class="cmr-txt">${esc(c.texto)}</p>`, a); })());
   }
   function leerCorcho() {
-    ocupar('ficha'); conViaje = true; o.suspender?.(); const c = S.corcho;
+    ocupar('ficha'); conViaje = true; parar(); const c = S.corcho;
     correr((function* () { yield* viaje(encuadrar(new THREE.Vector3(c.x, c.y, c.z + 0.02), new THREE.Vector3(0, 0, 1), c.w, c.h), 0.95); ui.verFicha(`<div class="cmr-eb">Corcho del escritorio</div><h3>Pendientes de la Kallax</h3><p class="cmr-sub">Los pósits que llevan las cajas, pasados a limpio</p><div class="cmr-posits">${POSITS.map((p, i) => `<div class="cmr-posit" style="background:${p.color};--r:${[-1.6, 1.2, 0.7, -0.9, 1.5, -0.6, 0.8][i]}deg"><b>${esc(p.juego)}</b>${esc(p.texto)}</div>`).join('')}</div>`, [['Volver', cerrar], ...(o.irASala ? [['Ir a la sala de juegos', () => { cerrar(); destino = 'juegos'; }]] : [])]); })());
   }
 
@@ -339,7 +350,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function pasoManta(dt, lx, lz) {
     const C = manta.cuerpo; if (C) { C.r += ((C.meta ?? C.r) - C.r) * (1 - Math.exp(-dt * 2.4)); if (C.meta === 0 && C.r < 0.02) manta.cuerpo = null; }
     // el capitán roza la manta al pasar pegado a la cama
-    if (antesJ.ok && dt > 0 && modo === 'libre') { const vx = (lx - antesJ.x) / dt, vz = (lz - antesJ.z) / dt; if (Math.abs(vx) + Math.abs(vz) > 0.4 && lx > -0.6 && lx < 1.4 && lz < S.zA + 0.62) manta.empujar(clamp(lx, -0.3, 1.18), S.zA + 0.06, 0.34, clamp(vx, -2, 2) * 0.5, 0, -0.35 - Math.abs(vx) * 0.1); }
+    if (antesJ.ok && dt > 0 && modo === 'libre') { const vx = (lx - antesJ.x) / dt, vz = (lz - antesJ.z) / dt, v = Math.abs(vx) + Math.abs(vz); if (v > 0.4 && v < 9 && lx > -0.6 && lx < 1.4 && lz < S.zA + 0.62) manta.empujar(clamp(lx, -0.3, 1.18), S.zA + 0.06, 0.34, clamp(vx, -2, 2) * 0.5, 0, -0.35 - Math.abs(vx) * 0.1); }
     antesJ.x = lx; antesJ.z = lz; antesJ.ok = true; if (manta.dormida) { acum = 0; return; }
     acum = Math.min(acum + dt, 0.05); let n = 0; while (acum >= 1 / 60 && n < 3) { manta.paso(1 / 60); acum -= 1 / 60; n++; }
   }
@@ -391,7 +402,7 @@ export function init(escena, sitio = {}, opciones = {}) {
 
   let etiqueta = '';
   function update(dt, player) {
-    if (!vivo) return; dt = Math.min(Math.max(dt || 0, 0), 0.1); if (player) jugador = player; if (!montado) return; t += dt;
+    if (!vivo) return; dt = Math.min(Math.max(dt || 0, 0), 0.1); if (player) jugador = player; if (!montado) return; t += dt; if (puesto.ok && modo !== 'libre' && jugador && Math.hypot(jugador.x - puesto.x, jugador.z - puesto.z) > 0.3) liberar();
     const px = jugador?.x ?? o.camera?.position.x ?? s.x, pz = jugador?.z ?? o.camera?.position.z ?? s.z; v1.set(px, 0, pz).applyMatrix4(aLocal); const lx = v1.x, lz = v1.z;
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
@@ -401,7 +412,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.luzHorneada && M[k].userData.brillos) { if (c === 'baja') delete M[k].defines.BRILLOS; else M[k].defines.BRILLOS = 1; M[k].needsUpdate = true; } }
   function dispose() {
-    if (!vivo) return; vivo = false; if (jugador && modo !== 'libre') jugador.seated = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
+    if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
     grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
   }
 
@@ -418,7 +429,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     await conFuentes; if (!vivo) return null; papel.pintar(); await respiro(); if (!vivo) return null; atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
-    version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, iluminar, setCalidad, dispose, usar: interact,
+    version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,
     get objetivo() { return actual ? { id: actual.id, etiqueta, distancia: actual.dist } : null; }, get etiqueta() { return etiqueta; },
     get modo() { return modo; }, get ocupado() { return modo !== 'libre' || !!guion; }, get durmiendo() { return modo === 'durmiendo' || modo === 'tumbado'; }, get luz() { return LUCES[ambiente].id; }, get descansos() { return descansos; }, get montado() { return montado; },
     get objetivos() { return objetivos.map((q) => ({ id: q.id, caja: q.caja, etiqueta: typeof q.etiqueta === 'function' ? q.etiqueta() : q.etiqueta })); }, get terminal() { return term; },

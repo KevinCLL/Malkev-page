@@ -84,8 +84,10 @@ class Interfaz {
   }
   cerrarFicha() { this.ficha.classList.remove('cmr-on'); this.ficha.inert = true; this.ui.classList.remove('cmr-conficha'); }
   pildora(texto, ms) {
-    if (this.pildoraFuera) { const n = document.createElement('span'); n.textContent = texto; const quitar = this.pildoraFuera('descansado', n); this._q?.(); clearTimeout(this.tPil); this._q = typeof quitar === 'function' ? quitar : null; this.tPil = setTimeout(() => { this._q?.(); this._q = null; }, ms); return; }
+    if (this.pildoraFuera) { const n = document.createElement('span'); n.className = 'cmr-pil'; n.textContent = texto; const quitar = this.pildoraFuera('descansado', n); this._q?.(); clearTimeout(this.tPil); this._q = typeof quitar === 'function' ? quitar : null; this.tPil = setTimeout(() => { this._q?.(); this._q = null; }, ms); return; }
     this.pildoraN.textContent = texto; this.pildoraN.classList.add('cmr-on'); clearTimeout(this.tPil); this.tPil = setTimeout(() => this.pildoraN.classList.remove('cmr-on'), ms);
   }
+  // quita de golpe pista, ficha, párpados y sueño (si alguien se lleva al capitán a medias)
+  despejar() { this.pista(null); this.cerrarFicha(); this.parpados.className = 'cmr-parpados'; this.sueno.className = 'cmr-sueno'; }
   dispose() { clearTimeout(this.tAviso); clearTimeout(this.tPil); this._q?.(); this.ui.remove(); this.parpados.remove(); this.sueno.remove(); if (!--_cssN) { _css.remove(); _css = null; } }
 }
