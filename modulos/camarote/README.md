@@ -129,7 +129,8 @@ enseña, porque dibuja por software y perdona cuentas que una tarjeta de verdad 
 - Los `varying` que se leen en el borde de una pieza son `centroid`, y lo que sale por pantalla pasa por `cmrLimpio`.
 
 `pruebas/t-hdr.mjs [calidad] [ancho] [alto]` imita las cuentas de una tarjeta, recorre 117 vistas de la sala y dice qué pieza da un
-píxel roto. Tiene que acabar en `RESUMEN {}`.
+píxel roto. Tiene que acabar en `RESUMEN {}`. Con `windows` detrás del alto, perdona lo mismo que Chrome en Windows: así se sabe si un
+fallo se ve en un PC o solo en otros equipos.
 
 La fuente por piezas (datos, cuadros, taller de luz, muebles, interacción) está en la rama `claude/project-thread-b94bnb`,
 carpeta `modulos/camarote/fuente/`; `montar.sh` las une en `camarote.js`.

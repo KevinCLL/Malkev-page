@@ -1,9 +1,9 @@
 // Busca píxeles rotos (NaN, infinitos, negativos o disparados) en la imagen HDR con multimuestreo, y dice qué pieza los pinta.
-//   node t-hdr.mjs [calidad] [w] [h] [laxa]
+//   node t-hdr.mjs [calidad] [w] [h] [windows|laxa|-] [raiz]
 import { abrir, S } from './sesion.mjs'; import fs from 'fs';
-const [,, cal = 'alta', w = '480', h = '270', laxa = ''] = process.argv;
-const s = await abrir({ pagina: `completa.html?calidad=${cal}`, w: +w, h: +h, antes: laxa ? 'window.__laxa = 1;' : fs.readFileSync(S + '/prueba/estricta.js', 'utf8') }); const { p } = s;
-console.log(JSON.stringify(await p.evaluate(() => window.info)), 'sombreadores estrictos', await p.evaluate(() => window.__estricta?.n));
+const [,, cal = 'alta', w = '480', h = '270', modo = '', raiz = S + '/camarote'] = process.argv, laxa = modo === 'laxa';
+const s = await abrir({ raiz, pagina: `completa.html?calidad=${cal}`, w: +w, h: +h, antes: laxa ? 'window.__laxa = 1;' : (modo === 'windows' ? 'window.__windows = 1;\n' : '') + fs.readFileSync(S + '/prueba/estricta.js', 'utf8') }); const { p } = s;
+console.log(JSON.stringify(await p.evaluate(() => window.info)), 'sombreadores estrictos', await p.evaluate(() => JSON.stringify(window.__estricta)));
 await p.evaluate(([w, h]) => {
   const gl = renderer.getContext(); window.rtH = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
   const buf = new Uint16Array(w * h * 4), v = (x) => { const s = x & 0x8000 ? -1 : 1, e = (x >> 10) & 31, m = x & 1023; return e === 31 ? (m ? NaN : s * Infinity) : e ? s * 2 ** (e - 15) * (1 + m / 1024) : s * 2 ** -14 * (m / 1024); };
