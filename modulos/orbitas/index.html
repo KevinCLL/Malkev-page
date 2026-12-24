@@ -15,9 +15,25 @@
 import { createSystem, diasDesdeFecha } from './orbitas.js';
 import { planetarium } from './planetario.js';
 import { systemSpec } from '../sistemas-estelares/generador.js';
-const q = new URLSearchParams(location.search), semilla = q.get('semilla') || 'malkevnia';
-const sim = createSystem(systemSpec(semilla), { t0: diasDesdeFecha(), escalaTiempo: 0.25 });
-window.planetario = planetarium(document.getElementById('app'), sim, { calidad: q.get('calidad') || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta') });
+
+const q = new URLSearchParams(location.search);
+const crear = (semilla) => createSystem(systemSpec(semilla), { t0: diasDesdeFecha(), escalaTiempo: 0.25 });
+const planetario = window.planetario = planetarium(document.getElementById('app'), crear(q.get('semilla') || 'malkevnia'), { calidad: q.get('calidad') || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta') });
+
+/* Cambiar de sistema: solo en esta demo, en la nave siempre es el nuestro */
+const SISTEMAS = [['malkevnia', 'El de La Malkevnia'], ['12', 'Un sol como el nuestro'], ['13', 'Dos soles que se eclipsan'], ['14', 'Tres estrellas a la vez'], ['6', 'Enana blanca que roba gas'], ['9', 'Un púlsar y su compañera'], ['17', 'Una supergigante roja']];
+const menu = document.createElement('div'); menu.className = 'cp';
+menu.innerHTML = '<button aria-expanded="false">Sistema</button><div class="pn ep" hidden><ul class="ec"></ul></div>';
+const [boton, panel] = menu.children, ul = panel.firstElementChild, abrir = (si) => { panel.hidden = !si; boton.setAttribute('aria-expanded', String(si)); };
+planetario.el.querySelector('.der').prepend(menu);
+boton.addEventListener('click', () => {
+  if (!ul.children.length) for (const [s, texto] of [...SISTEMAS, [null, 'Otro cualquiera']]) {
+    const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('span'), n = document.createElement('small'); t.textContent = texto; n.textContent = s ? systemSpec(s).nombre : 'Uno al azar, distinto cada vez'; b.append(t, n); li.append(b); ul.append(li);
+    b.addEventListener('click', () => { abrir(false); planetario.cargar(crear(s ?? String(100 + Math.floor(Math.random() * 1e6)))); });
+  }
+  abrir(panel.hidden);
+});
+planetario.el.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) abrir(false); });
 </script>
 </body>
 </html>

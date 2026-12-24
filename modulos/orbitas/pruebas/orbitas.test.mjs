@@ -11,7 +11,7 @@ caso('las fechas van y vuelven', () => { const d = new Date('2026-12-24T07:00:00
 
 caso('las órbitas coinciden con las del generador y el baricentro no se mueve', () => {
   for (const s of SEMILLAS) {
-    const spec = systemSpec(s), sim = createSystem(spec, { t0: 0, perturbaciones: false, relatividad: false });
+    const spec = systemSpec(s), sim = createSystem(spec, { t0: 0, perturbaciones: false, relatividad: false, lunas: false, troyanos: false });
     for (const p of spec.planetas) {
       if (!p.orbita || !sim.cuerpo(p.id) || !sim.cuerpo(sim.cuerpo(p.id).padre)) continue;
       const st = sim.stateAt(0).r, c = sim.cuerpo(p.id), q = sim.cuerpo(c.padre), r = [0, 1, 2].map((k) => st[3 * c.indice + k] - st[3 * q.indice + k]);
