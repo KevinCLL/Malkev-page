@@ -75,7 +75,7 @@ const desdeApi = (p: PostApi): Entrada => ({
   titulo: p.title,
   fecha: new Date(p.published_at),
   descripcion: p.description ?? '',
-  etiquetas: (p.tags ?? []).map((t) => t.slug),
+  etiquetas: (p.tags ?? []).map((t) => t.name),
   portada: localizar(p.cover_url ?? null),
   minutos: p.reading_minutes ?? null,
   html: p.content_html === undefined ? undefined : localizar(p.content_html),
@@ -110,6 +110,8 @@ interface PostJson {
   title: string;
   datetime?: string;
   date: string;
+  year?: number;
+  url?: string;
   description?: string;
   tags?: string[];
   cover?: string | null;
@@ -145,10 +147,11 @@ function desdeJson(): Entrada[] {
 
 /* ------------------------------------------------------------------ Consultas */
 
-export async function listarEntradas(): Promise<Entrada[]> {
+/** Las entradas del catálogo o de PostgreSQL. Null si no hay ninguno de los dos, o si no contestan. */
+async function deLaBase({ conTexto = false } = {}): Promise<Entrada[] | null> {
   if (API) {
     try {
-      const res = await api<{ posts: PostApi[] }>('/posts?limit=500');
+      const res = await api<{ posts: PostApi[] }>(`/posts?limit=500${conTexto ? '&content=true' : ''}`);
       if (res) return res.posts.map(desdeApi);
     } catch (e) {
       avisar('API del catálogo', e);
@@ -157,14 +160,45 @@ export async function listarEntradas(): Promise<Entrada[]> {
   if (db) {
     try {
       const filas = await db<Entrada[]>`
-        select slug, titulo, publicado_en as fecha, descripcion, etiquetas, portada, minutos
+        select slug, titulo, publicado_en as fecha, descripcion, etiquetas, portada, minutos ${conTexto ? db`, html` : db``}
         from entradas where publicado_en <= now() order by publicado_en desc`;
-      if (filas.length) return filas.map((e) => ({ ...e, portada: localizar(e.portada) }));
+      if (filas.length) return filas.map((e) => ({ ...e, portada: localizar(e.portada), html: conTexto ? localizar(e.html ?? '') : undefined }));
     } catch (e) {
       avisar('PostgreSQL', e);
     }
   }
-  return desdeJson().map(({ html: _html, ...e }) => e);
+  return null;
+}
+
+export const listarEntradas = async (): Promise<Entrada[]> =>
+  (await deLaBase()) ?? desdeJson().map(({ html: _html, ...e }) => e);
+
+const DIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * Lo mismo que el posts.json que trae la bitácora 3D de la nave, pero con lo que hay ahora en la base de datos: así
+ * se lee a bordo lo que el capitán acaba de publicar. Null si no hay base de datos; entonces vale ese fichero.
+ */
+export async function postsDeLaNave(): Promise<{ posts: PostJson[] } | null> {
+  const entradas = await deLaBase({ conTexto: true });
+  if (!entradas) return null;
+  // El lector de a bordo abre él mismo los enlaces a otras entradas si llevan la dirección de siempre.
+  const rutas = new Map(entradas.map((e) => [e.slug, `/blog/${DIA.format(e.fecha).replaceAll('-', '/')}/${e.slug}/`]));
+  return {
+    posts: entradas.map((e) => ({
+      id: e.slug,
+      title: e.titulo,
+      date: DIA.format(e.fecha),
+      datetime: e.fecha.toISOString(),
+      year: Number(DIA.format(e.fecha).slice(0, 4)),
+      url: `/bitacora/${e.slug}`,
+      description: e.descripcion,
+      tags: e.etiquetas,
+      cover: e.portada,
+      readingMinutes: e.minutos ?? 1,
+      html: (e.html ?? '').replace(/(href=["'])\/bitacora\/([^"'/?#]+)\/?(?=["'?#])/g, (todo, antes, slug) => (rutas.has(slug) ? antes + rutas.get(slug) : todo)),
+    })),
+  };
 }
 
 export async function leerEntrada(slug: string): Promise<Entrada | null> {
@@ -191,22 +225,28 @@ export async function leerEntrada(slug: string): Promise<Entrada | null> {
 
 /**
  * Traduce una URL antigua (Jekyll /blog/AAAA/MM/DD/slug/ o WordPress /?p=123/) al slug
- * de la entrada. Con la API usa /posts/resolve, que conoce los alias; sin ella, toma
- * el último trozo de la ruta.
+ * de la entrada. Con la API usa /posts/resolve, que conoce los alias; si no la encuentra, o
+ * sin API, toma el último trozo de la ruta.
  */
 export async function resolverUrlAntigua(ruta: string): Promise<string | null> {
+  const final = finalDeJekyll(ruta);
   if (API) {
     try {
       const r = await api<{ slug: string }>(`/posts/resolve?path=${encodeURIComponent(ruta)}`);
-      return r?.slug ?? null;
+      if (r || !final) return r?.slug ?? null;
+      // Hay enlaces con el día de antes o el de después, según la zona horaria con que se escribieron.
+      return (await api<PostApi>(`/posts/${encodeURIComponent(final)}`))?.slug ?? null;
     } catch (e) {
       avisar('API del catálogo', e);
     }
   }
+  return final;
+}
+
+function finalDeJekyll(ruta: string): string | null {
   const m = ruta.match(/^\/blog\/\d{4}\/\d{2}\/\d{2}\/([^/?#]+)\/?$/);
-  if (!m) return null;
   try {
-    return decodeURIComponent(m[1]);
+    return m && decodeURIComponent(m[1]);
   } catch {
     return null;
   }

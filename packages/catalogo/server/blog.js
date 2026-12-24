@@ -43,7 +43,7 @@ export async function listPosts(f = {}, { admin = false } = {}) {
   const total = (await one(`SELECT count(*)::int AS n FROM ${from} ${sql}`, params)).n
   const order = admin ? 'p.status = \'draft\' DESC, p.published_at DESC NULLS FIRST, p.updated_at DESC' : 'p.published_at DESC'
   const posts = await many(
-    `SELECT ${SUMMARY}, ${PATH} AS path FROM ${from} ${sql}
+    `SELECT ${SUMMARY}, ${PATH} AS path${f.content ? ', p.content_html' : ''} FROM ${from} ${sql}
      ORDER BY ${rank}${order} LIMIT ${p(f.limit ?? 12)} OFFSET ${p(f.offset ?? 0)}`, params)
   return { total, posts }
 }

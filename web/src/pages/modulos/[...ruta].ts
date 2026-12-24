@@ -1,7 +1,10 @@
 import type { APIRoute } from 'astro';
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { postsDeLaNave } from '../../lib/bitacora';
 import { DIR_MODULOS } from '../../lib/modulos';
+import { NAVE_UNIFICADA } from '../../lib/salas';
 
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -42,6 +45,9 @@ async function localizar(rel: string): Promise<{ fichero: string; etag: string }
   }
 }
 
+/** Las entradas que lee la bitácora 3D de la nave: en vez del fichero, lo que hay ahora en la base de datos. */
+const POSTS_DE_LA_NAVE = `${NAVE_UNIFICADA}/modulos/bitacora/posts.json`;
+
 // Sirve los ficheros de `modulos/` (la nave unificada y los módulos sueltos) sin salirse de esa
 // carpeta. Con ETag: el navegador revalida y, si no ha cambiado, recibe un 304 sin cuerpo (las
 // láminas de portadas pesan cientos de KB cada una).
@@ -49,6 +55,16 @@ export const GET: APIRoute = async ({ params, request }) => {
   const rel = normalize(params.ruta ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
   const tipo = TIPOS[extname(rel).toLowerCase()];
   if (!tipo || rel.startsWith('..')) return new Response('No encontrado', { status: 404 });
+  if (rel === POSTS_DE_LA_NAVE) {
+    const posts = await postsDeLaNave();
+    if (posts) {
+      const cuerpo = JSON.stringify(posts);
+      const etag = `W/"${createHash('sha256').update(cuerpo).digest('base64url').slice(0, 22)}"`;
+      const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'no-cache', ETag: etag };
+      const igual = request.headers.get('if-none-match') === etag;
+      return new Response(igual ? null : cuerpo, { status: igual ? 304 : 200, headers: cabeceras });
+    }
+  }
   const f = await localizar(rel);
   if (!f) return new Response('No encontrado', { status: 404 });
   const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'public, max-age=300', ETag: f.etag };

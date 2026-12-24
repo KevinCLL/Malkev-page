@@ -87,7 +87,7 @@ export function apiRouter({ uploadsDir }) {
 
   api.get('/posts', cache(60), async (req, res) => {
     const { tag, q, year, category, item } = req.query
-    res.json(await blog.listPosts({ tag, q, year, category, item, ...page(req.query, { def: 12, max: 500 }) }))
+    res.json(await blog.listPosts({ tag, q, year, category, item, content: bool(req.query.content), ...page(req.query, { def: 12, max: 500 }) }))
   })
   api.get('/posts/archive', cache(300), async (req, res) => res.json({ years: await blog.archive() }))
   api.get('/posts/resolve', cache(300), async (req, res) => res.json(await blog.resolvePath(req.query.path)))

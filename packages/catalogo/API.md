@@ -109,7 +109,8 @@ Admite `limit` y `offset` (por defecto devuelve todo, hasta 5000).
 ```
 
 Filtros: `tag`, `q` (texto completo en castellano), `year`, `category`, `item` (id de un item enlazado), `limit`
-(12 por defecto, máximo 500) y `offset`.
+(12 por defecto, máximo 500) y `offset`. Con `content=true`, cada entrada trae además su `content_html` (así lee la
+web todas de una vez para la bitácora 3D de la nave).
 
 `path` es la URL de siempre de Jekyll (`/blog/AAAA/MM/DD/slug/`), así que los enlaces viejos siguen valiendo. Las
 programadas aparecen solas cuando llega su hora.

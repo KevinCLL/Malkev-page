@@ -96,6 +96,14 @@ test.describe('Panel del capitán, por dentro', () => {
     // La web guarda lo que lee del catálogo unos segundos: lo publicado se tiene que ver enseguida.
     await expect.poll(estado, { message: 'lo recién publicado tarda en verse', timeout: 10_000 }).toBe(200);
     await expect(page.getByRole('link', { name: 'ver en la web' })).toHaveAttribute('href', enLaWeb);
+    // Y a bordo: la bitácora 3D de la nave también la recibe.
+    if (FUENTE === 'catalogo') {
+      const aBordo = async () => {
+        const { posts } = await (await page.request.get('/modulos/nave-unificada/modulos/bitacora/posts.json')).json();
+        return posts.find((p: { id: string }) => p.id === entrada.slug)?.html;
+      };
+      await expect.poll(aBordo, { timeout: 10_000 }).toBe('<p>Dungeons &amp; Dragons a bordo.</p>');
+    }
 
     // En una entrada publicada no hay un «Guardar borrador» que la retire sin querer.
     await expect(page.getByRole('button', { name: 'Guardar borrador' })).toHaveCount(0);
