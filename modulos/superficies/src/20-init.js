@@ -42,7 +42,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   // estado del anfitrión que se restaura en dispose()
   const guardado = {
     bg: scene.background, env: scene.environment, fog: scene.fog, tm: renderer.toneMapping, exp: renderer.toneMappingExposure,
-    sombras: renderer.shadowMap.enabled, sombraTipo: renderer.shadowMap.type, near: camera.near, far: camera.far, fov: camera.fov, orden: camera.rotation.order,
+    sombras: renderer.shadowMap.enabled, sombraTipo: renderer.shadowMap.type, sombraAuto: renderer.shadowMap.autoUpdate, near: camera.near, far: camera.far, fov: camera.fov, orden: camera.rotation.order,
     pos: camera.position.clone(), rot: camera.rotation.clone(),
   };
   scene.background = null; scene.fog = null;
@@ -128,7 +128,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
-  const camPos = V3();
+  const camPos = V3(); let tapado = false, hierbaOn = true;
   const extraC = clima ? clima.extra : { nubes: 0 }; extraC.onRayo = (k) => { clima?.rayo(k, camPos); audio?.trueno(k); };
   const extraCielo = (s) => { extraC.sombraCueva = s; return extraC; };
   if (clima) clima.avisar = (a) => { if (estado === 'a-pie') hud?.aviso(a.texto, 'clima'); evento('clima', a); };
@@ -166,6 +166,9 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
     if (cuevas) { cuevas.update(camPos, dt); cuevas.px = (composer ? composer.renderTarget1.height : renderer.domElement.height) / (2 * Math.tan(camera.fov * Math.PI / 360)); const nv = estado === 'a-pie' ? cuevas.novedad() : null; if (nv) { hud?.aviso(nv.nombre, 'cueva'); evento('cueva', { nombre: nv.nombre, tema: nv.tema }); } }
     base.update(pausado ? 0 : dt, camPos, ec);
+    if (cuevas && cuevas.hondo !== tapado) { // en lo hondo de una cueva no se ve nada de fuera: ni se pinta ni proyecta sombras
+      tapado = cuevas.hondo; for (const g of [terreno.grupo, flora?.grupo, hierba?.grupo, fauna?.grupo, clima?.grupo, base.grupo, liquido?.mesh]) if (g) g.visible = !tapado && (g !== hierba?.grupo || hierbaOn); renderer.shadowMap.autoUpdate = !tapado; if (!tapado) renderer.shadowMap.needsUpdate = true;
+    }
     if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
     if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado, clima: clima?.estado, fauna });
     if (estado === 'cargando' && pend === 0 && faseCarga === 0 && !L) faseCarga = 1;
@@ -203,7 +206,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     composer?.dispose?.(); bloom?.dispose?.();
     scene.background = guardado.bg; scene.environment = guardado.env; scene.fog = guardado.fog;
     renderer.toneMapping = guardado.tm; renderer.toneMappingExposure = guardado.exp;
-    renderer.shadowMap.enabled = guardado.sombras; renderer.shadowMap.type = guardado.sombraTipo;
+    renderer.shadowMap.enabled = guardado.sombras; renderer.shadowMap.type = guardado.sombraTipo; renderer.shadowMap.autoUpdate = guardado.sombraAuto;
     camera.near = guardado.near; camera.far = guardado.far; camera.fov = guardado.fov; camera.rotation.order = guardado.orden;
     camera.position.copy(guardado.pos); camera.rotation.copy(guardado.rot);
     camera.updateProjectionMatrix();
@@ -228,7 +231,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
     get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
     /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
-    densidad(k) { flora?.escala(k); if (hierba) hierba.grupo.visible = k > 0.65; },
+    densidad(k) { flora?.escala(k); hierbaOn = k > 0.65; if (hierba) hierba.grupo.visible = hierbaOn && !tapado; },
     get estado() { return estado; },
     get hora() { return hora; },
     setHora(h) { hora = ((Number(h) % 24) + 24) % 24; },

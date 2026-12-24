@@ -6016,12 +6016,12 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     const elige = (donde, sep, cond, clave = 'x') => { const L = sitios[donde]; for (let q = 0; q < 24 && L.length; q++) { const i = L[Math.floor(r() * L.length)], x = malla.pos[i * 3], y = malla.pos[i * 3 + 1], z = malla.pos[i * 3 + 2]; if (cond && !cond(x, y, z)) continue; let libre = true; for (const u of usados) if (u.k === clave && Math.hypot(u.x - x, u.y - y, u.z - z) < sep) { libre = false; break; } if (!libre) continue; usados.push({ k: clave, x, y, z }); return { x, y, z, n: _vn.set(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]).clone() }; } return null; };
     const enLago = (x, z, m = 0.2) => poza && Math.hypot(x - poza.x, z - poza.z) < poza.r + m, paso = (x, z, m) => pl.tramos.some((t) => c.distSeg(x, z, t) < m), alto = (x, y, z, dy) => { let t = 0.4; while (t < 14 && c.en(x, y + dy * t, z) > 0) t += 0.35; return t; };
     const foco = (x, y, z, col, k, R) => luces.push({ x, y, z, r: col.r * k, g: col.g * k, b: col.b * k, R2: R * R }); const cosa = (x, y, z, al, nombre, clase, nota) => cosas.push({ x, y, z, alto: al, nombre, clase, nota });
-    const pal = K.pared, claro = pal.clone().multiplyScalar(1.35), osc2 = pal.clone().multiplyScalar(0.7);
+    const pal = K.pared, claro = pal.clone().multiplyScalar(1.35), osc2 = pal.clone().multiplyScalar(0.7), base2 = mixColor(K.suelo, pal, 0.35);
 
     // estalactitas y estalagmitas
     const aguja = (L, R, col, punta) => (m) => { const n = 5, pts = [], w = r() * 6; for (let i = 0; i <= n; i++) pts.push(V3(Math.sin(i * 1.3 + w) * R * 0.18 * i / n, i / n * L, Math.cos(i * 1.7 + w) * R * 0.18 * i / n)); m.tubo(pts, (t) => R * Math.pow(1 - t, 0.85) * (1 + 0.10 * Math.sin(t * 26 + w)) + 0.012, 6, (t) => mixColor(col, punta, t), { tapa: true }); };
     const hie = tema === 'hielo', nT = Math.round((tema === 'geoda' ? 22 : tema === 'lava' ? 40 : hie ? 130 : 105) * d); for (let i = 0; i < nT; i++) { const q = elige('t', 0.35, null, 'est'); if (!q) break; const h = alto(q.x, q.y - 0.3, q.z, -1), L = Math.min(h * 0.55, r.range(0.25, 1) * (1 + r() * r() * 3.2)); poner(M, aguja(L, clamp(L * r.range(0.07, 0.14), 0.035, 0.36), hie ? K.pared.clone().multiplyScalar(1.5) : claro, hie ? new THREE.Color(0.75, 0.9, 1.0) : pal), q.x, q.y + 0.12, q.z, 1, r() * TAU, V3(0, -1, 0)); }
-    if (tema !== 'geoda') for (let i = 0; i < 44 * d; i++) { const q = elige('s', 0.7, (x, y, z) => !enLago(x, z, 0.1) && !paso(x, z, 1.35), 'esm'); if (!q) break; const L = r.range(0.2, 0.7) * (1 + r() * r() * 2.4); poner(M, aguja(L, clamp(L * r.range(0.16, 0.28), 0.06, 0.42), osc2, claro), q.x, q.y - 0.08, q.z, 1, r() * TAU, null); if (L > 0.7) solidos.push({ x: q.x, y: q.y, z: q.z, r: clamp(L * 0.14, 0.12, 0.3), h: L }); }
+    if (tema !== 'geoda') for (let i = 0; i < 44 * d; i++) { const q = elige('s', 0.7, (x, y, z) => !enLago(x, z, 0.1) && !paso(x, z, 1.35), 'esm'); if (!q) break; const L = r.range(0.2, 0.7) * (1 + r() * r() * 2.4); poner(M, aguja(L, clamp(L * r.range(0.16, 0.28), 0.06, 0.42), base2, claro), q.x, q.y - 0.08, q.z, 1, r() * TAU, null); if (L > 0.7) solidos.push({ x: q.x, y: q.y, z: q.z, r: clamp(L * 0.14, 0.12, 0.3), h: L }); }
 
     // hilos de luz en los techos
     const hilos = tema === 'gruta' ? 330 : tema === 'setas' ? 120 : hie ? 0 : 0; if (hilos) { let n = 0; for (let i = 0; i < hilos * d; i++) { const q = elige('t', 0.12, (x, y, z) => c.senda(x, z) > 20, 'hilo'); if (!q) break; const h = alto(q.x, q.y - 0.2, q.z, -1), L = Math.min(h * 0.4, r.range(0.15, 0.6) + r() * r() * 1.5), col = r() < 0.8 ? K.a : K.b; poner(M, (m) => m.tubo([V3(0, 0, 0), V3(0.01, L * 0.5, 0), V3(0, L, 0)], (t) => 0.005 + 0.013 * Math.pow(t, 6), 3, (t) => mixColor(osc2, col, t), { em: (t) => 0.25 + 3.4 * Math.pow(t, 3), tapa: false }), q.x, q.y + 0.05, q.z, 1, 0, V3(0, -1, 0)); if (n++ % 9 === 0) foco(q.x, q.y - 0.7, q.z, K.a, 0.55, 9); } if (n > 20) cosa(A.x, A.cy + A.ry * 0.62, A.z, 3.4, 'Hilos de luz', 'Colonia', 'Cuelgan del techo y brillan para atraer insectos'); }
@@ -6085,7 +6085,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     const g = mallar(c), nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
     tEsp.mallar += now() - t; t = now(); const A = amueblar(c, g, nor, K); for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } hornear(c, g.pos, nor, 0, nv, A.luces, luz);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aCue', new THREE.BufferAttribute(cue, 4)); geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); geo.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(g.idx), 1) : new THREE.BufferAttribute(new Uint16Array(g.idx), 1)); geo.computeBoundingSphere(); geos.push(geo);
-    const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.40); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t;
+    const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.52); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t;
     const mt = materiales(c, K), G = new THREE.Group(); G.name = 'sp-cueva-' + k; const pon = (gg, m, or = 0) => { const q = new THREE.Mesh(gg, m); q.renderOrder = or; q.matrixAutoUpdate = false; q.updateMatrix(); G.add(q); return q; }; pon(geo, mt.pared).receiveShadow = true; pon(go, mt.cosas).receiveShadow = true; const espejo = [];
     if (mt.espejo) for (const [gg, m] of [[geo, mt.espejo.pared], [go, mt.espejo.cosas]]) { const q = pon(gg, m); q.scale.y = -1; q.position.y = 2 * c.poza.y; q.updateMatrix(); q.frustumCulled = false; espejo.push(q); }
     if (c.poza) { const gd = new THREE.CircleGeometry(c.poza.r + 2.2, 48).rotateX(-Math.PI / 2); geos.push(gd); const m = new THREE.ShaderMaterial({ transparent: !c.poza.lava, depthWrite: !!c.poza.lava, uniforms: { ...U, uGloA: { value: K.a }, uGloB: { value: K.b }, uPz: { value: new THREE.Vector4(c.poza.x, c.poza.z, c.poza.r, c.tema === 'hielo' ? 1 : 0) }, uHondo: { value: c.tema === 'hielo' ? new THREE.Color(0.030, 0.085, 0.13) : new THREE.Color(0.004, 0.012, 0.022).lerp(K.a, 0.012) } }, vertexShader: 'uniform float uCurv;varying vec3 vSpWorld;void main(){vec4 w=modelMatrix*vec4(position,1.0);vSpWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: c.poza.lava ? /* glsl */`
@@ -6135,7 +6135,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
   uPerfil.uNumCap.value = nCap;
 
   /* ---------- consultas ---------- */
-  let dentroJ = null, pisoJ = 0, luzS = 1, camD = null, luzQ = 1, avisada = null; const _g = V3();
+  let dentroJ = null, pisoJ = 0, luzS = 1, camD = null, luzQ = 1, avisada = null, hondo = false; const _g = V3();
   const enCaja = (c, x, z, m = 0) => x > c.caja[0] - m && x < c.caja[2] + m && z > c.caja[1] - m && z < c.caja[3] + m;
   function bajoTierra(c, x, y, z) { // ¿está este punto en el aire de la cueva, por debajo del terreno?
     if (!enCaja(c, x, z) || y < c.caja[4] || y > c.caja[5]) return false; if (c.en(x, y, z) <= 0) return false; if (c.sima && Math.hypot(x - c.sima.x, z - c.sima.z) < c.sima.r + 0.1) return true; return y < campo.altura(x, z) - 0.05;
@@ -6161,7 +6161,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
   function luzEn(p) { for (const c of lista) if (bajoTierra(c, p.x, p.y, p.z)) return clamp(deFuera(c, p.x, p.y, p.z, 0, 1, 0), 0, 1); return 1; }
   const oscuro = new THREE.Color();
   function update(cam, dt, ec, jug) {
-    camD = null; for (const c of lista) { const d = Math.hypot(cam.x - c.pl.x0, cam.z - c.pl.z0), den = bajoTierra(c, cam.x, cam.y, cam.z); if (den) camD = c; c.G.visible = den || d < 240 || (c.sima && Math.hypot(cam.x - c.sima.x, cam.z - c.sima.z) < 90); const lago = den && c.poza && cam.y > c.poza.y && c.senda(cam.x, cam.z) > 18 || (!den && c.sima && Math.hypot(cam.x - c.sima.x, cam.z - c.sima.z) < 25); for (const e of c.espejo) e.visible = !!lago; }
+    camD = null; hondo = false; for (const c of lista) { const d = Math.hypot(cam.x - c.pl.x0, cam.z - c.pl.z0), den = bajoTierra(c, cam.x, cam.y, cam.z); if (den) { camD = c; hondo = c.senda(cam.x, cam.z) > 23 && !(c.sima && Math.hypot(cam.x - c.sima.x, cam.z - c.sima.z) < c.sima.r + 1.5 && cam.y > c.sima.y0 + 1); } c.G.visible = den || d < 240 || (c.sima && Math.hypot(cam.x - c.sima.x, cam.z - c.sima.z) < 90); const lago = den && c.poza && cam.y > c.poza.y && c.senda(cam.x, cam.z) > 18 || (!den && c.sima && Math.hypot(cam.x - c.sima.x, cam.z - c.sima.z) < 25); for (const e of c.espejo) e.visible = !!lago; }
     luzQ = luzEn(cam); luzS = dt > 0 ? lerp(luzS, luzQ, damp(2.6, dt)) : luzQ; const w = U.uFogCueva.value; if (camD) { const K = camD.luces.length ? oscuro.setRGB(0.012, 0.012, 0.020) : oscuro.setRGB(0, 0, 0); w.set(K.r, K.g, K.b, 0.020 * (1 - luzS)); } else w.w = 0;
   }
   const api = {
@@ -6171,7 +6171,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     luzExterior: () => luzS, medir(p) { luzS = luzEn(p); return luzS; },
     /** Los ojos se hacen a la oscuridad: dentro, la exposición deja de depender de la hora. */
     exposicion: (p, ec) => lerp(1.55 / Math.max(0.2, ec?.exposicion ?? 1), 1, smooth(0.05, 0.75, luzS)),
-    get dentro() { return dentroJ; }, get camaraDentro() { return camD; },
+    get dentro() { return dentroJ; }, get hondo() { return hondo; }, get camaraDentro() { return camD; },
     set px(v) { for (const c of lista) if (c.motas) c.motas.uniforms.uPxC.value = v; },
     /** Cueva en la que se acaba de entrar (una vez por visita), para anunciarla. */
     novedad() { const c = dentroJ && dentroJ.senda && luzS < 0.5 ? dentroJ : null; if (!c) { if (!dentroJ) avisada = null; return null; } if (avisada === c) return null; avisada = c; return c; },
@@ -6223,7 +6223,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   // estado del anfitrión que se restaura en dispose()
   const guardado = {
     bg: scene.background, env: scene.environment, fog: scene.fog, tm: renderer.toneMapping, exp: renderer.toneMappingExposure,
-    sombras: renderer.shadowMap.enabled, sombraTipo: renderer.shadowMap.type, near: camera.near, far: camera.far, fov: camera.fov, orden: camera.rotation.order,
+    sombras: renderer.shadowMap.enabled, sombraTipo: renderer.shadowMap.type, sombraAuto: renderer.shadowMap.autoUpdate, near: camera.near, far: camera.far, fov: camera.fov, orden: camera.rotation.order,
     pos: camera.position.clone(), rot: camera.rotation.clone(),
   };
   scene.background = null; scene.fog = null;
@@ -6309,7 +6309,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
-  const camPos = V3();
+  const camPos = V3(); let tapado = false, hierbaOn = true;
   const extraC = clima ? clima.extra : { nubes: 0 }; extraC.onRayo = (k) => { clima?.rayo(k, camPos); audio?.trueno(k); };
   const extraCielo = (s) => { extraC.sombraCueva = s; return extraC; };
   if (clima) clima.avisar = (a) => { if (estado === 'a-pie') hud?.aviso(a.texto, 'clima'); evento('clima', a); };
@@ -6347,6 +6347,9 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
     if (cuevas) { cuevas.update(camPos, dt); cuevas.px = (composer ? composer.renderTarget1.height : renderer.domElement.height) / (2 * Math.tan(camera.fov * Math.PI / 360)); const nv = estado === 'a-pie' ? cuevas.novedad() : null; if (nv) { hud?.aviso(nv.nombre, 'cueva'); evento('cueva', { nombre: nv.nombre, tema: nv.tema }); } }
     base.update(pausado ? 0 : dt, camPos, ec);
+    if (cuevas && cuevas.hondo !== tapado) { // en lo hondo de una cueva no se ve nada de fuera: ni se pinta ni proyecta sombras
+      tapado = cuevas.hondo; for (const g of [terreno.grupo, flora?.grupo, hierba?.grupo, fauna?.grupo, clima?.grupo, base.grupo, liquido?.mesh]) if (g) g.visible = !tapado && (g !== hierba?.grupo || hierbaOn); renderer.shadowMap.autoUpdate = !tapado; if (!tapado) renderer.shadowMap.needsUpdate = true;
+    }
     if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
     if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado, clima: clima?.estado, fauna });
     if (estado === 'cargando' && pend === 0 && faseCarga === 0 && !L) faseCarga = 1;
@@ -6384,7 +6387,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     composer?.dispose?.(); bloom?.dispose?.();
     scene.background = guardado.bg; scene.environment = guardado.env; scene.fog = guardado.fog;
     renderer.toneMapping = guardado.tm; renderer.toneMappingExposure = guardado.exp;
-    renderer.shadowMap.enabled = guardado.sombras; renderer.shadowMap.type = guardado.sombraTipo;
+    renderer.shadowMap.enabled = guardado.sombras; renderer.shadowMap.type = guardado.sombraTipo; renderer.shadowMap.autoUpdate = guardado.sombraAuto;
     camera.near = guardado.near; camera.far = guardado.far; camera.fov = guardado.fov; camera.rotation.order = guardado.orden;
     camera.position.copy(guardado.pos); camera.rotation.copy(guardado.rot);
     camera.updateProjectionMatrix();
@@ -6409,7 +6412,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
     get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
     /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
-    densidad(k) { flora?.escala(k); if (hierba) hierba.grupo.visible = k > 0.65; },
+    densidad(k) { flora?.escala(k); hierbaOn = k > 0.65; if (hierba) hierba.grupo.visible = hierbaOn && !tapado; },
     get estado() { return estado; },
     get hora() { return hora; },
     setHora(h) { hora = ((Number(h) % 24) + 24) % 24; },
