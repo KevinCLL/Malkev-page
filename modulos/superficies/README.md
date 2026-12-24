@@ -71,12 +71,13 @@ liquido, particulas, clima, relieve, rugosidad, niebla, cielo }`, manda sobre lo
 | `hora` | Hora local al llegar (0 a 24; 16,6 si no se dice). `escalaTiempo`: horas locales por segundo real. |
 | `llegada: 'directa'` | Sin la secuencia de aterrizaje. |
 | `onReturn({ perfil })` | La nave ha despegado: toca cerrar. |
+| `cancelado()` | Solo en `explorar`. Se pregunta en cada respiro de la carga; si devuelve `true`, lo desmonta todo ahí mismo. |
 | `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `clima { tipo, texto }`, `cueva { nombre, tema }`, `regreso`. |
 | `estrella`, `visual` | Color de la estrella y uniforms del planeta visto desde el espacio, para que cuadren los colores. |
 | `controles` | El módulo `controles-moviles` (su espacio de nombres) para el joystick táctil. |
 | `audio` | `{ contexto, ambiente, efectos, musica }`: el AudioContext y las salidas de la nave. Sin él, crea el suyo al primer gesto. |
 | `hud: false`, `sonido: false`, `render: false` | Quitar la interfaz, el sonido o el pintado propio. |
-| `cuevas: false` | Sin cuevas (la carga baja entre 0,15 y 0,5 s). |
+| `cuevas: false` | Sin cuevas (la carga baja entre 0,1 y 0,3 s). |
 | `botonVolver: true` | Botón «Volver a la nave» propio (la nave unificada ya pone el suyo). |
 
 ### En marcha
@@ -98,6 +99,9 @@ perfil, destinos(), cerrar(), abierta, instancia }`. Se llega desde la lanzadera
 del universo, del vuelo libre, de la cartografía estelar y del atlas de mundos exóticos, la orden `superficie <semilla>` del
 ordenador y los enlaces `#superficie` y `#superficie-<semilla>`. Emite `land` al aterrizar y `landmark` al catalogar un hito o entrar en una cueva.
 
+El planeta empieza a cargar en cuanto se pide, en un lienzo que todavía no está en la página, mientras la nave funde a negro (0,6 s). Cuando la nave
+crea el modo, ese lienzo se cuelga donde toca. Si se sale a mitad de la carga, `cancelado` la para y no queda nada en marcha.
+
 ## Pruebas
 
 ```sh
@@ -112,7 +116,9 @@ node pruebas/direct3d/ronda.mjs /tmp/r "seed=rocio&tipo=vergel&cal=media"   # qu
 TODO=1 node pruebas/direct3d/tirones.mjs "seed=rocio&tipo=vergel&cal=media" # con lluvia, noche, cuevas y despegue: qué se dibuja por primera vez tarde
 N=150 node pruebas/rotos/rotos.mjs "seed=rocio&tipo=vergel&cal=media"      # píxeles rotos: el navegador falla como una tarjeta de verdad, y dice qué material los pinta
 node pruebas/rotos/destellos.mjs "seed=rocio&tipo=vergel&cal=media"        # la bajada fotograma a fotograma: lo que se pone negro un instante y los huecos sin pintar
+node pruebas/rotos/numeros.mjs "seed=rocio&tipo=vergel"                    # la visita entera sin pintar, en 15 s: que ningún número que va a la tarjeta sea NaN
 node pruebas/negro.mjs "seed=rocio&tipo=vergel&cal=media"                  # con el bucle en marcha: cambiar de resolución o de ventana no enseña ningún fotograma negro
+node pruebas/saltos.mjs "seed=rocio&tipo=vergel&cal=media"                 # un minuto corriendo sin pintar: qué fotogramas dan demasiado trabajo a JavaScript, y qué función se lo da
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -135,11 +141,21 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
 - En lo hondo de una cueva (`cuevas.hondo`) no se pinta nada de fuera ni se rehacen las sombras. Lo nuevo que se añada al paisaje tiene que entrar en esa lista de `update()`.
 - El suelo de las cuevas queda siempre por encima del nivel del mar, porque el agua es un plano infinito y se colaría dentro. En mundos llanos se levanta un cerro para que quepan (`campo.lomas`).
 - Un `pow(dot, 420)` con un vector que mida 1,05 da un brillo infinito, y el halo deja la pantalla entera en negro. Todo brillo lleva tope: `clamp(dot, 0, 1)` y el color final entre 0 y 48.
+- El mapa de sombras solo cubre un cuadrado de 100 a 140 m alrededor de la cámara. Lo que da sombra desde más lejos son las montañas, y esa sombra la calcula `crearSombraRelieve()`
+  barriendo las alturas desde el lado del sol, en una textura que cubre todo el paisaje. Sin ella, al bajar se veía deslizarse por el suelo un cuadrado oscuro de bordes rectos.
+- Antes de abrir solo se levantan los trozos de terreno que se ven al empezar a bajar. Los del sitio donde se aterriza (`jugador.sitio`) se hacen en el primer segundo de la bajada, y saltarla
+  espera a que estén. En un equipo lento se siguen haciendo antes de abrir. Lo que se coloque sobre el terreno tiene que preguntar a `campo`, no a la malla.
+- Lo que se construye mientras se anda (terreno, mapa del entorno, plantas) comparte un presupuesto por fotograma, `Q.presupuesto`: cada uno gasta lo que deja el anterior. Un trabajo que
+  no quepa tiene que poder dejarse a medias, como `alturas(limite)`, que va por filas. Hacer cuatro trozos de golpe sale más barato en total, pero se nota al correr.
 - Una pieza más estrecha que una celda de la malla (una grieta, un borde) sale en dientes de sierra. Mínimo, dos o tres celdas.
 - La plataforma tiene que quedar siempre por encima del líquido, hielo incluido: si no, no se puede volver a la nave.
 - Un solo píxel NaN o infinito que entre en el resplandor sale convertido en un cuadrado negro de más de mil píxeles de lado: cada nivel del desenfoque lo agranda. `pow()` con
   base negativa da NaN en una tarjeta de verdad, pero en el navegador de pruebas da un número normal y no se ve nada; `pruebas/rotos/tarjeta.js` lo hace fallar igual. Toda base
   lleva `max(…, 0.0)` o `clamp`, también `1.0 - vU.y`: con multimuestreo, un `varying` se sale de su rango en el borde de los triángulos finos. `haloRedondo()` pone además un corte.
+- El NaN también puede venir calculado de JavaScript: `Math.pow(1 - k, 1.4)` con `k` un poco mayor que 1 dejaba en negro el último fotograma de la polvareda. `numeros.mjs` lo encuentra en segundos.
+- En Direct3D, `atan(y, x)` con los dos a cero es 0/0. Pasa en el centro exacto de una pompa o de un remolino: aquí todo `atan` de dos valores lleva `x + 1e-7`.
+- `max(color, 0.0)` no siempre quita un NaN: si el compilador de Direct3D deduce que el color nunca es negativo, borra el `max`. Es seguro sobre lo leído de una textura; sobre un color
+  calculado, hay que arreglar la fórmula o mirar los bits (`floatBitsToUint(x) & 0x7f800000u`).
 - Cambiar el tamaño del lienzo lo borra. Si se hace después de pintar, ese fotograma se enseña entero en negro: en `cuadro()`, `medir()` y `adaptar()` van siempre antes de `sup.update()`.
 - La resolución se ajusta con la media sin el quinto de fotogramas más lento. Con la media normal, un tirón suelto de 200 ms la bajaba, y cada cambio de resolución es otro tirón.
 - Cada material pasa por `parchear()`; la clave tiene que ser distinta para cada parche distinto o Three reutiliza el programa equivocado.

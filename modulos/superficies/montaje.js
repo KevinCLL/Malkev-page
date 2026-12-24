@@ -19,6 +19,7 @@ import * as controles from '../controles-moviles/controles-moviles.js';
 const MODO = 'superficie';
 const COMANDOS = new Set(['superficie', 'superficies', 'bajar', 'aterrizar', 'explorar']);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const pintado = () => new Promise((r) => { const f = () => { clearTimeout(t); r(); }, t = setTimeout(f, 120); requestAnimationFrame(() => requestAnimationFrame(f)); }); // cuando ya se ha visto el último cambio
 
 // Los mundos del viaje por el universo, tal y como se ven desde el espacio (id de universo-3d).
 const UNIVERSO = {
@@ -113,32 +114,35 @@ export default async function montar(M) {
       const planeta = await resolver(destino); const perfil = planeta && perfilSuperficie(planeta); if (!perfil) { M.showPanel?.('Lanzadera', 'Aquí no hay dónde posarse', 'Ese destino no tiene superficie en la que aterrizar. Prueba con otro mundo.'); return; }
       const panel = document.getElementById('panel'); if (panel && !panel.hidden) document.getElementById('pClose')?.click();
       const velo = document.createElement('div'); velo.className = 'sp-carga'; velo.style.opacity = 0; velo.setAttribute('role', 'status'); velo.innerHTML = '<b></b><span></span><i></i>'; velo.querySelector('b').textContent = perfil.nombre; velo.querySelector('span').textContent = perfil.tipoNombre; document.body.appendChild(velo); requestAnimationFrame(() => { velo.style.opacity = 1; });
-      const quitarVelo = () => { velo.style.opacity = 0; setTimeout(() => velo.remove(), 550); };
+      let fuera = false; const quitarVelo = () => { velo.style.opacity = 0; setTimeout(() => velo.remove(), 550); };
       try {
-        const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS, id = op.id || idDe(destino) || perfil.seed; const base = A && (A.espacio || A.puente);
+        // el planeta se empieza a levantar ya, en un lienzo que aún no está en la página, mientras se funde la pantalla y se cierra el modo de antes: es medio segundo largo que no se espera después
+        const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0'; const lienzo = document.createElement('canvas'); lienzo.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; caja.appendChild(lienzo);
+        let salirDe = null; const audio = () => (M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null), id = op.id || idDe(destino) || perfil.seed;
+        const viene = pintado().then(() => explorar(lienzo, planeta, {
+          calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
+          onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
+          onReturn: () => salirDe?.(), onError: (e) => { console.warn('[superficies]', e); salirDe?.(); },
+          onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
+        })); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
+        const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS; const base = A && (A.espacio || A.puente);
         if (base && !A['sup-' + id]) A['sup-' + id] = { ...base, name: 'Superficie · ' + perfil.nombre, mood: 'Al aire libre', engine: 0, air: 0.12, airCutoff: 900, music: 0.55, reverb: 0.85, texture: null, events: {} };
-        const crear = async ({ canvas, contenedor, salir, calidad }) => {
-          salirModo = salir; listo();
-          instancia = await explorar(canvas, planeta, {
-            calidad: calidad ?? M.calidad?.() ?? 'alta', contenedor, controles, zTactil: 32, hora: op.hora ?? destino?.hora, estrella: op.estrella,
-            audio: M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null,
-            onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
-            onReturn: () => salir(), onError: (e) => { console.warn('[superficies]', e); salir(); },
-            onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
-          });
-          quitarVelo(); return instancia;
+        const crear = async ({ contenedor, salir }) => {
+          salirModo = salirDe = salir; contenedor.prepend(caja); listo(); const i = await viene;
+          if (!contenedor.isConnected) { i?.dispose(); return new Promise(() => {}); } // se han arrepentido mientras cargaba: la nave ya está a otra cosa y no tiene que anunciar un modo que no se ha abierto
+          instancia = i; quitarVelo(); return i;
         };
-        if (M.modos?.entrar) await M.modos.entrar(MODO, { idDestino: id, lienzo: true, crear });
+        if (M.modos?.entrar) await M.modos.entrar(MODO, { idDestino: id, lienzo: false, crear });
         else await aMano(crear);
       } catch (e) { console.warn('[superficies]', e); velo.remove(); document.documentElement.classList.remove('mk-negro'); if (!M.modos?.entrar) M.showPanel?.('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta. Inténtalo más tarde.'); }
-      finally { velo.remove(); instancia = null; salirModo = null; }
+      finally { fuera = true; velo.remove(); instancia = null; salirModo = null; }
     })().finally(() => { abierta = null; });
     return abierta;
   }
   async function aMano(crear) { // nave sin la capa unificada
-    const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000'; const c = document.createElement('canvas'); c.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; w.appendChild(c); document.body.appendChild(w); M.suspend?.(); M.movil?.setEnabled?.(false); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))(MODO, null);
+    const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000'; document.body.appendChild(w); M.suspend?.(); M.movil?.setEnabled?.(false); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))(MODO, null);
     let fin; const vuelta = new Promise((r) => { fin = r; }); const tecla = (e) => { if (e.code === 'Escape') fin(); }; addEventListener('keydown', tecla); let i = null;
-    try { i = await crear({ canvas: c, contenedor: w, salir: fin, calidad: M.calidad?.() }); i.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
+    try { i = await crear({ contenedor: w, salir: fin }); i?.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
   }
 
   /* ---------- la lanzadera del puente y el planeta de proa ---------- */

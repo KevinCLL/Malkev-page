@@ -188,9 +188,10 @@ function* montar(renderer, scene, camera, planeta, opts) {
     const cargando = estado === 'cargando';
     const enCurso = !cargando && !L && jugador.enSecuencia(); // aterrizaje o despegue: el detalle, alrededor de la plataforma
     const sitio = (cargando || enCurso) && !L && !jugador.directo ? jugador.sitio : null; // al bajar, lo que rodea a la plataforma se va haciendo por el camino: para abrir basta con lo que se ve desde arriba
-    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.5) : Q.presupuesto, sitio);
+    const t1 = now(), resto = (ms) => (cargando || enCurso ? ms : Math.max(0.4, Math.min(ms, Q.presupuesto - now() + t1))); // andando, el terreno, el mapa y las plantas se reparten un solo presupuesto: si no, coincidían los tres y ese fotograma se notaba
+    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.1) : Q.presupuesto * (terreno.pendientes > 16 ? 1 : 0.5), sitio);
     if (cargando && sitio && pend === 0 && terreno.faltan(sitio) * terreno.coste > 900) pend = 1; // en un equipo lento no daría tiempo durante la bajada
-    pend += mapa.update(sitio || camPos, cargando ? 14 : 1.5);
+    pend += mapa.update(sitio || camPos, cargando ? 14 : resto(1.5));
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
     const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt);
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos, ec) ?? 1);
@@ -198,7 +199,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : 2.2, sitio);
+    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : resto(2.2), sitio);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
@@ -317,7 +318,8 @@ function* montar(renderer, scene, camera, planeta, opts) {
 
 /**
  * Todo montado en un lienzo: renderer, bucle, tamaño, carga con progreso y resolución adaptable.
- * opts: las de init() más { onCarga(0..1, texto), contenedor, adaptar = true }.
+ * opts: las de init() más { onCarga(0..1, texto), contenedor, adaptar = true, cancelado() }. Si `cancelado()` da true durante la carga, lo suelta todo y devuelve null.
+ * El lienzo puede estar aún fuera de la página: así se empieza a cargar antes de enseñarlo.
  * Devuelve { renderer, scene, camera, composer, bloom, superficie, rendimientoPropio, start, stop, dispose }.
  */
 export async function explorar(canvas, planeta, opts = {}) {
@@ -328,14 +330,15 @@ export async function explorar(canvas, planeta, opts = {}) {
   let sup = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
   const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
+  const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; };
   try {
-    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); const P = crearPerfil(planeta, opts);
-    if (P) await calentarHorno(renderer, P, () => vivo, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!vivo) return null;
+    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
+    if (P) await calentarHorno(renderer, P, sigue, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
     const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now();
-    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!vivo) return null; t = now(); } }
+    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!sigue()) return null; t = now(); } }
     sup.adelantar(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
-    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
-    if (!vivo) return null; await sup.precalentar((k) => opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada')); opts.onCarga?.(1, 'Listo');
+    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
+    if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada'); }); if (!sigue()) return null; opts.onCarga?.(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
   let ant = 0, tanda = [], suma = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;

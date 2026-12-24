@@ -360,8 +360,8 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true, dad
  */
 function crearFamilia(campo, p, res) {
   const paso = p.size / 2 / res, NS = res + 5, m = 2 * res + 5, mb = 2 * res + 1, n = res + 1, H = new Float32Array(m * m), bio = new Float32Array(mb * mb * 4), hecho = new Uint8Array(mb * mb), t = [0, 0, 0, 0];
-  for (let j = 0; j < m; j++) { const z = p.z0 + (j - 2) * paso; for (let i = 0; i < m; i++) H[j * m + i] = p.H && !(i & 1) && !(j & 1) ? p.H[(1 + j / 2) * NS + 1 + i / 2] : campo.altura(p.x0 + (i - 2) * paso, z); }
-  return { quedan: 4, de(cx, cz) {
+  let fila = 0; // las alturas de los cuatro son mucho trabajo para un solo fotograma: van por filas, y se siguen en el siguiente
+  return { quedan: 4, alturas(limite) { while (fila < m) { const j = fila++, z = p.z0 + (j - 2) * paso; for (let i = 0; i < m; i++) H[j * m + i] = p.H && !(i & 1) && !(j & 1) ? p.H[(1 + j / 2) * NS + 1 + i / 2] : campo.altura(p.x0 + (i - 2) * paso, z); if (now() > limite) break; } return fila >= m; }, de(cx, cz) {
     const h = new Float32Array(NS * NS), a = cx * res, b = cz * res; for (let j = 0; j < NS; j++) h.set(H.subarray((j + b) * m + a, (j + b) * m + a + NS), j * NS);
     return { H: h, bio(i, j, out) { i += a; j += b; const k = j * mb + i, o = k * 4;
       if (!hecho[k]) { hecho[k] = 1; if (p.bio && !(i & 1) && !(j & 1)) { const q = ((j >> 1) * n + (i >> 1)) * 4; for (let c = 0; c < 4; c++) bio[o + c] = p.bio[q + c]; } else { campo.bio(p.x0 + i * paso, p.z0 + j * paso, t); for (let c = 0; c < 4; c++) bio[o + c] = t[c]; } }
@@ -377,7 +377,7 @@ function crearTerreno(campo, mat, cfg) {
   const niveles = cfg.niveles;
   const rootSize = minSize * Math.pow(2, niveles);
   campo.pasoFino = minSize / res;
-  let marca = 0, pendientes = 0, generados = 0, tiempoTrozos = 0;
+  let marca = 0, pendientes = 0, generados = 0, tiempoTrozos = 0, montar1 = 0.5; // montar1: lo que tarda en montarse un trozo cuando ya tiene las alturas
   const clave = (s, ix, iz) => s + ':' + ix + ':' + iz;
   function nodo(size, ix, iz, padre) {
     const k = clave(size, ix, iz);
@@ -421,10 +421,12 @@ function crearTerreno(campo, mat, cfg) {
     };
     raices(c, (n) => mirar(n, n.size, n.x0, n.z0, n.minY, n.maxY)); return s;
   }
-  function construir(n) {
+  /** Hace un trozo; devuelve false si no ha dado tiempo antes de `limite` y hay que seguir en el próximo fotograma. */
+  function construir(n, limite) {
     const s = n.size;
     const mEnd = 2 * F * s * 0.985, mStart = mEnd * 0.72;
-    const p = n.padre, f = p && (p.familia ||= crearFamilia(campo, p, res)), r = generarTrozo(campo, n.x0, n.z0, s, res, mStart, mEnd, true, f ? f.de(n.ix & 1, n.iz & 1) : null);
+    const p = n.padre, f = p && (p.familia ||= crearFamilia(campo, p, res)); if (f && !f.alturas(limite)) return false;
+    const t0 = now(), r = generarTrozo(campo, n.x0, n.z0, s, res, mStart, mEnd, true, f ? f.de(n.ix & 1, n.iz & 1) : null);
     if (f && !--f.quedan) p.familia = null; if (s > minSize) { n.H = r.H; n.bio = r.bio; }
     const m = new THREE.Mesh(r.geo, mat);
     m.matrixAutoUpdate = false; m.updateMatrix();
@@ -434,7 +436,7 @@ function crearTerreno(campo, mat, cfg) {
     m.userData.nodo = n;
     n.mesh = m; n.minY = r.minY; n.maxY = r.maxY;
     grupo.add(m);
-    generados++;
+    generados++; montar1 = lerp(montar1, now() - t0, 0.1); return true;
   }
   function quitar(n) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = n.H = n.bio = n.familia = null; }
   /** `luego`: otro sitio cuyos trozos conviene ir teniendo (la llegada, durante la bajada). Se hacen cuando ya no falta ninguno de los que se ven desde `c`. */
@@ -449,11 +451,11 @@ function crearTerreno(campo, mat, cfg) {
     let nuevos = 0;
     if (cola.size) {
       const lista = [...cola].sort((a, b) => (a.prio - b.prio) || (b.size - a.size));
-      const t0 = now();
+      const t0 = now(), limite = t0 + presupuestoMs;
       for (const n of lista) {
         if (n.uso !== marca) { cola.delete(n); continue; }
-        construir(n); cola.delete(n); if (n.prio < lejosDe) nuevos++;
-        if (now() - t0 > presupuestoMs) break;
+        if (!construir(n, limite)) break; cola.delete(n); if (n.prio < lejosDe) nuevos++;
+        if (now() + montar1 > limite) break; // el siguiente ya no cabe
       }
       tiempoTrozos += now() - t0;
     }
