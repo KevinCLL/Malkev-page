@@ -628,6 +628,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
 
   // ---------- DOM
   ensureFonts();
+  const lettering = document.fonts?.load && Promise.all(['700 31px Orbitron', '600 17px "JetBrains Mono"'].map((f) => document.fonts.load(f))).catch(() => {});   // the name on the hull is painted only once
   if (!document.querySelector('style[data-uv]')) { const st = document.createElement('style'); st.dataset.uv = '1'; st.textContent = CSS; document.head.appendChild(st); }
   const root = document.createElement('div');
   root.className = 'uv-root'; root.hidden = true;                 // shown by start()
@@ -1290,7 +1291,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     const flat = new THREE.PlaneGeometry(2, 2), pane = (m) => new THREE.Mesh(flat, m), alone = [...partsOf(sky.group), dust, tunnel], to = composer.renderTarget2;
     const base = [...launchPrograms(partsOf(sky.nebulaScene()), to), ...launchPrograms(bloom.materials.map(pane), to), ...launchPrograms([pane(lens.material)], null), ...launchPrograms(alone, to)];
     mark('lanzado'); await build(FIRST); submit(FIRST, true); if (disposed) return;
-    mark('destino'); const makeShip = await files.ship; if (disposed) return;
+    mark('destino'); const makeShip = await files.ship; await Promise.race([lettering, pause(600)]); if (disposed) return;
     try {
       shipApi = makeShip(THREE); const light = shipLight();
       sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; if (o.material?.isMeshStandardMaterial) { o.material.envMap = light; o.material.envMapIntensity = 0.75; } });

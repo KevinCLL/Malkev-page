@@ -192,14 +192,14 @@ export default function createShip(THREE) {
         xC.translate(W * 0.30, a * H);
         if (flip) xC.rotate(Math.PI);
         xC.scale(1, 0.95);
-        xC.font = '600 34px "Inter Display", Inter, "DejaVu Sans", sans-serif';
+        xC.font = '700 31px Orbitron, "Exo 2", sans-serif';
         xC.textAlign = 'center'; xC.textBaseline = 'middle';
         if (xC.letterSpacing !== undefined) xC.letterSpacing = '10px';
         xC.fillStyle = '#3b2a63'; xC.fillText(name, 0, 0);
         xC.restore();
         // registry mark
         xC.save(); xC.translate(W * 0.52, a * H); if (flip) xC.rotate(Math.PI);
-        xC.font = '500 18px "Inter", "DejaVu Sans", sans-serif'; xC.textAlign = 'center'; xC.textBaseline = 'middle';
+        xC.font = '600 17px "JetBrains Mono", monospace'; xC.textAlign = 'center'; xC.textBaseline = 'middle';
         xC.fillStyle = '#6b6480'; xC.fillText('MKV-01  ·  EXPLORACIÓN PROFUNDA', 0, 0);
         xC.restore();
       };
