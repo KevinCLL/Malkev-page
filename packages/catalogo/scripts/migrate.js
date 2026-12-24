@@ -11,10 +11,11 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'db', 'migration
 export async function migrate({ log = console.log } = {}) {
   const client = await pool.connect()
   try {
+    // Evita que dos procesos migren a la vez (p. ej. dos contenedores arrancando). Va lo primero: también
+    // crear la tabla puede fallar si lo hacen dos a la vez.
+    await client.query('SELECT pg_advisory_lock(727274)')
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`)
-    // Evita que dos procesos migren a la vez (p. ej. dos contenedores arrancando).
-    await client.query('SELECT pg_advisory_lock(727274)')
     const done = new Set((await client.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name))
     const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
     let applied = 0

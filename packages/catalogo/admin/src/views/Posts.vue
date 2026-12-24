@@ -12,8 +12,13 @@ const f = reactive({ status: route.query.status || '', q: route.query.q || '', t
 const LIMIT = 30
 const data = ref({ total: 0, posts: [] })
 
+let turn = 0
 async function load() {
-  try { data.value = await api.posts({ ...f, limit: LIMIT }) } catch (e) { toast(e.message, 'error') }
+  const mine = ++turn
+  try {
+    const page = await api.posts({ ...f, limit: LIMIT })
+    if (mine === turn) data.value = page // si no, llega tarde: ya se ha pedido otra búsqueda
+  } catch (e) { toast(e.message, 'error') }
 }
 function sync() {
   router.replace({ query: Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v !== 0)) })

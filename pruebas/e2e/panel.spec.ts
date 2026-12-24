@@ -162,6 +162,38 @@ test.describe('Panel del capitán, por dentro', () => {
     await expect(portada).toHaveJSProperty('tagName', 'IMG');
   });
 
+  test('una búsqueda que tarda no pisa a la siguiente', async ({ page }) => {
+    const lenta = await api.crear('/admin/items', { kind: 'film', title: unico('Lenta') });
+    const rapida = await api.crear('/admin/items', { kind: 'film', title: unico('Rápida') });
+    const busca = (titulo: string, url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      return pathname.endsWith('/admin/items') && searchParams.get('q') === titulo;
+    };
+    let soltar = () => {};
+    const retenida = new Promise<void>((ok) => (soltar = ok));
+    await page.route((url) => busca(lenta.title, url.href), async (ruta) => {
+      const respuesta = await ruta.fetch();
+      await retenida;
+      await ruta.fulfill({ response: respuesta });
+    });
+
+    await page.goto('/admin/catalogo');
+    const buscador = page.getByPlaceholder('Buscar por título, autor, director…');
+    const pedida = page.waitForRequest((r) => busca(lenta.title, r.url()));
+    await buscador.fill(lenta.title);
+    await pedida;
+    await buscador.fill(rapida.title);
+    const filas = page.locator('.table tbody tr');
+    await expect(filas).toHaveCount(1);
+    await expect(filas).toContainText(rapida.title);
+
+    const tarde = page.waitForResponse((r) => busca(lenta.title, r.url()));
+    soltar();
+    await (await tarde).finished();
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    await expect(filas).toContainText(rapida.title);
+  });
+
   test('una colección guarda a la vez el orden y los datos, y avisa si se sale sin guardar', async ({ page }) => {
     const marca = unico('');
     const col = await api.crear('/admin/collections', { name: `Mesa${marca}`, kind: 'list' });

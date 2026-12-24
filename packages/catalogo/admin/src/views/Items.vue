@@ -20,12 +20,16 @@ const data = ref({ total: 0, items: [] })
 const loading = ref(false)
 const selected = ref(new Set())
 
+let turn = 0
 async function load() {
+  const mine = ++turn
   loading.value = true
   try {
-    data.value = await api.items({ ...f, limit: LIMIT })
+    const page = await api.items({ ...f, limit: LIMIT })
+    if (mine !== turn) return // llega tarde: ya se ha pedido otra búsqueda
+    data.value = page
     selected.value = new Set()
-  } catch (e) { toast(e.message, 'error') } finally { loading.value = false }
+  } catch (e) { toast(e.message, 'error') } finally { if (mine === turn) loading.value = false }
 }
 let timer = 0
 watch(() => [f.kind, f.status, f.hidden, f.sort, f.tag, f.review], () => { f.offset = 0; sync() })

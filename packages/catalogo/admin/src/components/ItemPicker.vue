@@ -10,15 +10,15 @@ const emit = defineEmits(['pick'])
 const q = ref('')
 const results = ref([])
 let timer = 0
+let turn = 0
 
 watch(q, (value) => {
   clearTimeout(timer)
+  const mine = ++turn // lo que llega tarde no pisa a lo de ahora, ni reabre la lista después de elegir
   if (value.trim().length < 2) { results.value = []; return }
   timer = setTimeout(async () => {
-    try {
-      const { items } = await api.items({ q: value.trim(), kind: props.kinds, limit: 12 })
-      results.value = items
-    } catch { results.value = [] }
+    const found = await api.items({ q: value.trim(), kind: props.kinds, limit: 12 }).then((r) => r.items, () => [])
+    if (mine === turn) results.value = found
   }, 220)
 })
 
