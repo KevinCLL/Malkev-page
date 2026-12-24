@@ -47,13 +47,13 @@ function crearBase(P, U, campo, opts, uPerfil, Q) {
       cN=texture2D(uTexN,vSpLoc.xz*0.043)*0.6+texture2D(uTexN,vSpLoc.zx*0.21+0.3)*0.4;
       // planchas: anillos y radios, con junta fina
       const float PL=${(flota ? 2.6 : R / 6).toFixed(4)},BORDE=${(R - 1.25 * Math.sqrt(f)).toFixed(3)};
-      float an=atan(vSpLoc.z,vSpLoc.x)/6.2831853; float ani=floor(cr/PL); float nr=max(6.0,floor(ani*6.0)); vec2 pl=vec2(fract(cr/PL)*PL,fract(an*nr+ani*0.37)*6.2831853*cr/nr); vec2 fin=vec2(PL,6.2831853*cr/nr)-pl; vec2 aw=fwidth(vSpLoc.xz)*1.2;
+      float an=atan(vSpLoc.z,vSpLoc.x+1e-7)/6.2831853; float ani=floor(cr/PL); float nr=max(6.0,floor(ani*6.0)); vec2 pl=vec2(fract(cr/PL)*PL,fract(an*nr+ani*0.37)*6.2831853*cr/nr); vec2 fin=vec2(PL,6.2831853*cr/nr)-pl; vec2 aw=fwidth(vSpLoc.xz)*1.2;
       float junta=1.0-smoothstep(0.012,0.028+aw.x+aw.y,min(min(pl.x,pl.y),min(fin.x,fin.y))); junta*=1.0-smoothstep(0.05,0.35,aw.x+aw.y);
       float idp=fract(sin(ani*17.3+floor(an*nr+ani*0.37)*7.7)*4375.5);
       vec3 base=mix(vec3(0.085,0.080,0.115),vec3(0.150,0.140,0.190),idp)*(0.65+0.7*cN.g);
       base=mix(base,vec3(0.02),junta*0.62);
       float bar=step(BORDE,cr)*step(0.5,fract(an*${flota ? 96 : 60}.0)); base=mix(base,mix(vec3(0.02),vec3(0.55,0.42,0.10),bar),step(BORDE,cr)*0.75);
-      float dA=distance(vSpLoc.xz,uAsc.xz); float ba2=step(0.5,fract((atan(vSpLoc.z-uAsc.z,vSpLoc.x-uAsc.x)/6.2831853)*24.0)); base=mix(base,mix(vec3(0.02),vec3(0.5,0.45,0.75),ba2),smoothstep(1.12,1.08,dA)*smoothstep(0.80,0.84,dA)*0.85);
+      float dA=distance(vSpLoc.xz,uAsc.xz); float ba2=step(0.5,fract((atan(vSpLoc.z-uAsc.z,vSpLoc.x-uAsc.x+1e-7)/6.2831853)*24.0)); base=mix(base,mix(vec3(0.02),vec3(0.5,0.45,0.75),ba2),smoothstep(1.12,1.08,dA)*smoothstep(0.80,0.84,dA)*0.85);
       base=mix(base,vec3(0.62,0.60,0.72)*(0.6+0.5*cN.r),cDec.r*(0.55+0.45*smoothstep(0.25,0.5,cN.b)));
       base=mix(base,base*0.6+uZenith*0.02,smoothstep(${(9 * f).toFixed(1)},${(2 * f).toFixed(1)},cr)*0.4);
       diffuseColor.rgb=base;`,
@@ -106,7 +106,7 @@ function crearBase(P, U, campo, opts, uPerfil, Q) {
     update(dt, cam, ec) {
       tEx += dt; lib.update(dt, tEx, est, cam); est.act = lerp(est.act, est.posada ? 0 : 1, damp(2, dt)); uC.uAct.value = est.act;
       const d = _v.set(cam.x, 0, cam.z).length(); matH.uniforms.uK.value = smooth(45, 170, d) * lerp(0.22, 0.5, U.uNight.value); haz.visible = matH.uniforms.uK.value > 0.005; haz.scale.x = haz.scale.z = clamp(d / 260, 0.6, 5);
-      if (est.tPolvo < 5) { est.tPolvo += dt; const k = est.tPolvo / 5; matPol.uniforms.uK.value = easeOut(k); matPol.uniforms.uF.value = smooth(0, 0.08, k) * Math.pow(1 - k, 1.4); } else polvo.visible = false;
+      if (est.tPolvo < 5) { est.tPolvo += dt; const k = Math.min(1, est.tPolvo / 5); matPol.uniforms.uK.value = easeOut(k); matPol.uniforms.uF.value = smooth(0, 0.08, k) * Math.pow(1 - k, 1.4); } else polvo.visible = false;
     },
     dispose() { for (const b of basura) b.dispose?.(); lib.dispose(); },
   };

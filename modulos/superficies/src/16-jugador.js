@@ -166,14 +166,15 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   }
   const PUESTO = V3(); { let mejor = -1e9; for (let i = 0; i < 24; i++) { const a = base.rumbo + i / 24 * TAU, x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6; const n = -Math.abs(Math.cos(a) * adelante.x + Math.sin(a) * adelante.z) * 3 - (Math.cos(a) * visAd.x + Math.sin(a) * visAd.z) * 1.5; if (n > mejor) { mejor = n; PUESTO.set(x, base.yD + 1.25, z); } } }
   const OJO0 = V3(base.puerta.x, 0, base.puerta.z), CAB = V3(1.0, 0.1, -1.5).applyAxisAngle(V3(0, 1, 0), base.rumbo).add(V3(0, yB, 0)); // junto a la cabina: por ahí se sale y se entra
+  const salta = () => T.saltar && (!opts._lista || opts._lista()); // el suelo de la llegada se hace durante la bajada: quien la salta espera a que esté
   function reglas(dt) {
     t += dt; const n = base.nave, e = base.est;
     if (modo === 'entrada') {
       const D = 6.4, k = clamp(t / D, 0, 1), kk = 1 - Math.pow(1 - k, 1.7); e.posada = false; e.tren = 0; e.rampa = 0; e.cola = 1; e.vel = lerp(0.55, 0.12, kk); e.alas = smooth(0.42, 0.98, k); camEntrada(kk, dt, t === dt); const calor = clamp(P.densAtmo, 0, 1) * smooth(0.02, 0.12, k) * (1 - smooth(0.32, 0.52, k)); hud?.cine({ texto: calor > 0.25 ? 'Entrada atmosférica' : `Piloto automático · aproximación a ${P.nombre}`, sub: calor > 0.25 ? `Casco a ${fmtNum(900 + 1400 * calor)} °C` : `Altitud ${fmtNum(Math.max(0, n.position.y - base.yD - base.EJE))} m`, calor });
-      const sac = calor * 0.35 + 0.02; camera.position.x += (Math.random() - 0.5) * sac; camera.position.y += (Math.random() - 0.5) * sac; audio?.motor?.(0.5 + calor * 0.5); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'descenso');
+      const sac = calor * 0.35 + 0.02; camera.position.x += (Math.random() - 0.5) * sac; camera.position.y += (Math.random() - 0.5) * sac; audio?.motor?.(0.5 + calor * 0.5); if (k >= 1 || salta()) return fase(salta() ? 'a-tierra' : 'descenso');
     } else if (modo === 'descenso') {
       const D = 4.4, k = clamp(t / D, 0, 1), kk = easeOut(k); e.posada = false; e.tren = smooth(0.12, 0.5, k); e.alas = 1; e.rampa = 0; e.cola = 1 - 0.55 * smooth(0.7, 1, k); e.vel = lerp(0.34, 0.04, k); n.position.set(0, yB + 19 * (1 - kk), 0); n.rotation.set(0.06 * (1 - k), base.rumbo + 0.5 * lado * (1 - ease(k)), Math.sin(t * 1.7) * 0.035 * (1 - k), 'YXZ'); if (k > 0.36 && !T.polvo) { T.polvo = true; base.levantarPolvo(); }
-      camera.position.copy(PUESTO); camera.position.y += Math.sin(t * 0.7) * 0.03; MIR.copy(n.position); MIR.y -= 0.35; mirarA(MIR); hud?.cine({ texto: 'La Libélula saca las patas', sub: `Altitud ${fmtNum(19 * (1 - kk), 1)} m · ${P.nombre}` }); audio?.motor?.(0.75 * (1 - k * 0.6)); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'desembarco');
+      camera.position.copy(PUESTO); camera.position.y += Math.sin(t * 0.7) * 0.03; MIR.copy(n.position); MIR.y -= 0.35; mirarA(MIR); hud?.cine({ texto: 'La Libélula saca las patas', sub: `Altitud ${fmtNum(19 * (1 - kk), 1)} m · ${P.nombre}` }); audio?.motor?.(0.75 * (1 - k * 0.6)); if (k >= 1 || salta()) return fase(salta() ? 'a-tierra' : 'desembarco');
     } else if (modo === 'desembarco') {
       const D = 2.8, k = clamp(t / D, 0, 1), kk = ease(k); e.rampa = smooth(0, 0.2, k); pos.set(OJO0.x, base.yD, OJO0.z); st.ojo = pos.y; _a.set(pos.x, pos.y + OJO, pos.z); camera.position.copy(CAB).lerp(_a, kk); camera.position.y += Math.sin(kk * Math.PI) * 0.22; camera.rotation.set(st.pitch, st.yaw, 0); hud?.cine({ texto: P.nombre, sub: P.tipoNombre, grande: true }); if (k >= 1 || (T.saltar && t > 0.3)) return fase('a-tierra');
     } else if (modo === 'embarque') { // por la escalerilla, hasta la cabina
@@ -216,7 +217,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     st, pos, descubiertos,
     get modo() { return modo; }, get embarcado() { return !terrenal(); }, get mira() { return mira.obj; }, get escaneo() { return escaneo; }, get cercaNave() { return terrenal() && juntoPuerta(); }, get totalEspecies() { return Math.max(totalEsp, descubiertos.size); },
     /** Dónde interesa tener el detalle cargado (la plataforma, durante las secuencias). */
-    foco(fase0) { return modo === 'cargando' ? (fase0 ? _c.set(0, base.yD + 2, 0) : null) : null; }, sitio: V3(0, base.yD + 3, 0),
+    sitio: V3(0, base.yD + 3, 0), directo, get prisa() { return T.saltar && !salta(); },
     enSecuencia: () => !terrenal() && modo !== 'desembarco',
     empezar() { if (directo) { fase('a-tierra'); return 'a-pie'; } if (hud) hud.cine({ texto: `Piloto automático · aproximación a ${P.nombre}`, sub: '' }); return fase('entrada'); },
     update(dt, estado) {

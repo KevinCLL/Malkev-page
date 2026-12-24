@@ -100,7 +100,7 @@ void main(){
     float lat=dot(n,uPadreAxis);
     vec3 e1=normalize(cross(uPadreAxis,vec3(0.31,0.12,0.94)));
     vec3 e2=cross(uPadreAxis,e1);
-    float u0=atan(dot(n,e2),dot(n,e1))*0.15915494;
+    float u0=atan(dot(n,e2),dot(n,e1)+1e-7)*0.15915494;
     float u1=fract(u0+0.5)-0.5; u0=fract(u0);
     float uu=fwidth(u0)<fwidth(u1)+1e-4?u0:u1;
     float lt=asin(clamp(lat,-1.0,1.0))*0.6366;
@@ -114,7 +114,7 @@ void main(){
     vec3 pc=spRamp6(tt)*(0.82+0.36*a2.g);
     // tormenta ovalada
     vec2 tq=vec2(fract(uu-0.18+uT*0.0004)-0.5,lt+0.28); float td=length(tq*vec2(5.2,11.0));
-    float gi=0.5+0.5*sin(td*16.0-atan(tq.y*2.0,tq.x)*2.0+a2.r*4.0);
+    float gi=0.5+0.5*sin(td*16.0-atan(tq.y*2.0,tq.x+1e-7)*2.0+a2.r*4.0);
     pc=mix(pc,mix(uPadreCols[0],uPadreCols[4],0.35+0.5*gi)*1.15,smoothstep(1.0,0.72,td)*0.85);
     float ndl=dot(n,uSunDir);
     float luz=smoothstep(-0.10,0.45,ndl)*0.95+0.025;
@@ -428,7 +428,7 @@ function crearCielo(P, U, cfg) {
   const dirNoche = luzGal.clone();
   const colNoche = new THREE.Color(0.55, 0.60, 1.0);
 
-  const _sd = V3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = V3(), _up = V3(), _c = V3(), _luz = V3(), _gr = new THREE.Color();
+  const _sd = V3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = V3(), _up = V3(), _c = V3(), _luz = V3(), _fo = V3(), _fd = V3(), _gr = new THREE.Color();
   const estado = { dia: 1, elev: 0, eclipse: 0, flash: 0, crep: 0, siguienteRayo: 4 + rng() * 10, exposicion: 1 };
   function direccionCuerpo(H, decl, out) {
     // H: ángulo horario (0 = mediodía). Sur en el meridiano: M = (0, cos lat, sin lat)
@@ -503,7 +503,8 @@ function crearCielo(P, U, cfg) {
     // la luz sigue al jugador para las sombras, a saltos de un téxel para que no tiemblen
     _r.set(0, 1, 0).cross(_luz).normalize(); _up.copy(_luz).cross(_r).normalize();
     const texel = (2 * extS) / (cfg.sombras || 1024);
-    const a = Math.round(cam.dot(_r) / texel) * texel, b = Math.round(cam.dot(_up) / texel) * texel, c = cam.dot(_luz);
+    _fo.copy(cam); if (extra.foco) { _fd.copy(extra.foco).sub(cam); _fd.addScaledVector(_luz, -_fd.dot(_luz)); _fo.addScaledVector(_fd, Math.min(1, 0.4 * extS / Math.max(1e-3, _fd.length()))); } // al bajar, corrida hacia la plataforma: caben la lanzadera y el sitio donde se posa
+    const a = Math.round(_fo.dot(_r) / texel) * texel, b = Math.round(_fo.dot(_up) / texel) * texel, c = _fo.dot(_luz);
     _c.set(0, 0, 0).addScaledVector(_r, a).addScaledVector(_up, b).addScaledVector(_luz, c);
     sol.position.copy(_c).addScaledVector(_luz, 420);
     sol.target.position.copy(_c);
@@ -567,5 +568,5 @@ function crearCielo(P, U, cfg) {
     for (const l of lunas) l.m.material.dispose();
     sol.shadow?.map?.dispose?.(); sol.dispose?.(); hemi.dispose?.();
   }
-  return { grupo, sol, hemi, domo, actualizar, relampago, dispose, estado, eje, uniforms: u, padreDir, lunas };
+  return { grupo, sol, hemi, domo, actualizar, relampago, dispose, estado, eje, uniforms: u, padreDir, lunas, luz: _luz };
 }

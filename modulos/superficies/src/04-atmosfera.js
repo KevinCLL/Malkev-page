@@ -38,6 +38,7 @@ function crearUniformsComunes() {
     uCloudH: { value: 1500 },
     uCloudCov: { value: 0 },
     uSombraNube: { value: 0 },
+    uSombraRel: { value: null }, uSombraRelP: { value: new THREE.Vector4(0, 0, 0, 1) }, uSombraRelQ: { value: new THREE.Vector2() }, // sombra del relieve (05-sombra.js)
     uPtN: { value: 0 },
     uPtPos: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Vector4(0, -1e5, 0, 1)) },
     uPtCol: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Color(0, 0, 0)) },
@@ -118,20 +119,30 @@ vec3 spLampara(vec3 wp,vec3 n,vec3 albedo){
 }
 `;
 
-// Sombra de las nubes sobre el paisaje (la misma densidad que se ve en el cielo).
+// Sombra de las nubes (la misma densidad que se ve en el cielo) y del relieve lejano sobre el paisaje.
 const GLSL_SOMBRA_NUBE = /* glsl */`
 uniform sampler2D uTexN;
 uniform vec2 uCloudOff;
 uniform float uCloudH;
 uniform float uCloudCov;
 uniform float uSombraNube;
+uniform sampler2D uSombraRel;
+uniform vec4 uSombraRelP;
+uniform vec2 uSombraRelQ;
+float spSombraRelieve(vec3 wp){
+  vec2 q=(wp.xz-uSombraRelP.xy)*uSombraRelP.z; float b=max(abs(q.x),abs(q.y));
+  vec2 s=texture2D(uSombraRel,q+0.5).xy,d=wp.xz-cameraPosition.xz;
+  float y=wp.y+dot(d,d)*uSombraRelQ.y-uSombraRelQ.x-mix(s.x,s.y,uSombraRelP.w);
+  return mix(1.0,smoothstep(-4.0,-0.5,y),smoothstep(0.5,0.42,b));
+}
 float spSombraNube(vec3 wp){
-  if(uSombraNube<0.01)return 1.0;
+  float re=spSombraRelieve(wp);
+  if(uSombraNube<0.01)return re;
   vec2 p=(wp.xz-cameraPosition.xz+uSunDir.xz/max(uSunDir.y,0.15)*max(uCloudH-wp.y,60.0))*0.000105+uCloudOff;
   vec4 a=texture2D(uTexN,p);
   float n=a.r*0.56+a.g*0.30+texture2D(uTexN,p*4.7+0.31).g*0.14;
   float th=mix(0.80,0.40,uCloudCov);
-  return 1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube;
+  return re*(1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube);
 }
 `;
 
@@ -167,6 +178,10 @@ vec4 mvPosition=viewMatrix*spW;
 gl_Position=projectionMatrix*mvPosition;
 `;
 
+// el mapa de sombras cercano se apaga hacia su borde: si no, el corte se ve como un cuadrado que se mueve con la cámara
+const LUCES_CON_BORDE = THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? )(getShadow\( directionalShadowMap\[ i \][^;]*?\))( : 1\.0;)/, '$1mix(1.0,$2,spBordeSombra(vDirectionalShadowCoord[ i ]))$3');
+const GLSL_BORDE_SOMBRA = 'float spBordeSombra(vec4 c){ vec2 q=abs(c.xy/c.w-0.5)*2.0; return smoothstep(1.0,0.72,max(q.x,q.y)); }\n';
+
 /**
  * Parchea un material de Three para que use la atmósfera, la curvatura y las luces propias.
  * o = { uniforms, vertPars, vertNormal, vertBegin, mundo, vertFin, fragPars, color, rough, normal, emis, luz, final, sinLampara }
@@ -183,7 +198,8 @@ function parchear(mat, U, clave, o = {}) {
     if (o.vertBegin) vs = vs.replace('#include <begin_vertex>', o.vertBegin);
     if (o.vertNormal) vs = vs.replace('#include <beginnormal_vertex>', o.vertNormal);
     if (o.vertFin) vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + o.vertFin);
-    fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vSpWorld;\nuniform float uT;\nuniform float uDia;\n' + (o.ruido ? GLSL_RUIDO : '') + GLSL_ATMO + GLSL_SOMBRA_NUBE + GLSL_LAMPARA + (o.fragPars || ''));
+    fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vSpWorld;\nuniform float uT;\nuniform float uDia;\n' + (o.ruido ? GLSL_RUIDO : '') + GLSL_ATMO + GLSL_SOMBRA_NUBE + GLSL_BORDE_SOMBRA + GLSL_LAMPARA + (o.fragPars || ''));
+    fs = fs.replace('#include <lights_fragment_begin>', LUCES_CON_BORDE);
     if (o.color) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + o.color);
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);

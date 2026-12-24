@@ -76,18 +76,18 @@ const ESTILO_GLSL = {
     col=mix(cl,os,par); float fi=smoothstep(0.4915,0.4935,max(f.x,f.y))*step(0.9,wn.y); col=mix(col,vec3(0.83,0.57,0.20),fi); spEmisT+=vec3(1.0,0.62,0.22)*fi*(0.02+0.55*uNight);
     spRoughK=0.10; spRefK=0.50; spNW=wn; cav=1.0; }`,
   pixel: /* glsl */`
-  { vec2 bq=floor(q*0.5+1e-3); vec2 px=floor(q*4.0); float hp=spH2(px),hb=spH2(bq); float lado=1.0-smoothstep(0.80,0.97,wn.y); vec3 tp=mix(land/max(tono,0.12),uNieve*0.95,step(uSnow,vSpH+hb*6.0))*(0.84+0.30*hp)*(0.92+0.16*hb); { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; wn=normalize(mix(wn,fn,smoothstep(160.0,60.0,camD))); lado=1.0-smoothstep(0.90,0.985,wn.y); }
+  { vec2 bq=floor(q*0.5+1e-3); vec2 px=floor(q*4.0); float hp=spH2(px),hb=spH2(bq); float lado=1.0-smoothstep(0.80,0.97,wn.y); vec3 tp=mix(land/max(tono,0.12),uNieve*0.95,step(uSnow,vSpH+hb*6.0))*(0.84+0.30*hp)*(0.92+0.16*hb); { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))+vec3(0.0,1e-12,0.0)); if(fn.y<0.0)fn=-fn; wn=normalize(mix(wn,fn,smoothstep(160.0,60.0,camD))); lado=1.0-smoothstep(0.90,0.985,wn.y); }
     float yb=floor(vSpH*4.0); vec2 lv=abs(wn.x)>abs(wn.z)?vec2(floor(q.y*4.0),yb):vec2(floor(q.x*4.0),yb); float hl=spH2(lv); vec3 dr=mix(vec3(0.36,0.23,0.13),uRoca*1.4,smoothstep(0.35,0.6,m1.r+vSpH*0.004))*(0.75+0.45*hl);
     float cesped=step(fract(vSpH+0.001),1.0)*smoothstep(0.62,0.66,fract(vSpH)+0.12*hl); col=mix(tp,mix(dr,tp*0.9,cesped),lado); vec2 fe=abs(fract(q*0.5)-0.5); col*=1.0-0.18*smoothstep(0.485,0.497,max(fe.x,fe.y))*(1.0-lado); spNW=wn; spRoughK=0.95; cav=1.0; }`,
   papel: /* glsl */`
-  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; float hh=spFaceta(q,17.0);
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))+vec3(0.0,1e-12,0.0)); if(fn.y<0.0)fn=-fn; float hh=spFaceta(q,17.0);
     col=mix(mix(uC0,uC3,0.35+0.4*hh),hh>0.66?uC1:uC2,hh>0.45?0.62:0.0)*(0.94+0.10*m3.g+0.05*nC); col=mix(col,vec3(dot(col,vec3(0.333)))*1.15,0.12); spNW=normalize(fn+vec3(nC,0.0,m3.g-0.5)*0.05); spRoughK=0.88; cav=1.0; }`,
   vitral: /* glsl */`
   { vec2 p=vec2(q.x+vSpH*0.35,q.y-vSpH*0.25)/3.6,ip=floor(p),fp=p-ip; float d1=9.0,d2=9.0; vec2 im=vec2(0.0); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=vec2(spH2(ip+g),spH2(ip+g+41.0)); float d=distance(g+o,fp); if(d<d1){d2=d1;d1=d;im=ip+g;}else if(d<d2)d2=d; }
     float hh=spH2(im+7.0),aw=fwidth(p.x)+fwidth(p.y); float vd=smoothstep(0.05,0.09+aw,d2-d1); vec3 cc=0.5+0.5*cos(6.2831*(hh*0.85+m1.r*0.6+vec3(0.0,0.33,0.67))); cc=mix(cc,spRamp4(uC0,uC1,uC2,uC3,hh)*1.6,0.45); cc*=0.75+0.5*m3.g;
     col=mix(vec3(0.018,0.016,0.022),cc*0.62,vd); spEmisT+=cc*vd*(0.05+0.42*uNight)*(0.6+0.4*sin(uT*0.4+hh*40.0)); spRoughK=mix(0.7,0.07,vd); spRefK=0.40*vd; spNW=normalize(mix(wn,normalize(wn+vec3(hh-0.5,0.0,fract(hh*7.0)-0.5)*0.25),vd)); cav=1.0; }`,
   tinta: /* glsl */`
-  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float an=atan(wn.z,wn.x)*1.27324,i0=floor(an)*0.785398,i1=i0+0.785398,ond=nC*2.4+nB*3.0; float fq=max(length(dFdx(q)),length(dFdy(q)))*0.73; float tr=mix(sin(dot(q,vec2(-sin(i0),cos(i0)))*4.6+ond),sin(dot(q,vec2(-sin(i1),cos(i1)))*4.6+ond),smoothstep(0.35,0.65,fract(an)))*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
+  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float an=atan(wn.z,wn.x+1e-7)*1.27324,i0=floor(an)*0.785398,i1=i0+0.785398,ond=nC*2.4+nB*3.0; float fq=max(length(dFdx(q)),length(dFdy(q)))*0.73; float tr=mix(sin(dot(q,vec2(-sin(i0),cos(i0)))*4.6+ond),sin(dot(q,vec2(-sin(i1),cos(i1)))*4.6+ond),smoothstep(0.35,0.65,fract(an)))*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
     float tr2=smoothstep(som*1.15,som*1.15-0.25,tr)*step(0.12,som); float man=smoothstep(0.56,0.72,m1.r*0.55+m2.g*0.5+slope*0.4); vec3 pap=vec3(0.86,0.84,0.77)*(0.94+0.08*m3.g+0.03*nC); float tin=clamp(max(cont*0.42*smoothstep(700.0,60.0,camD),mix(som*0.55,tr2*0.72,smoothstep(0.42,0.16,fq)*smoothstep(170.0,50.0,camD)))+man*0.30+smoothstep(0.35,0.8,slope)*0.35,0.0,0.96);
     col=mix(pap,vec3(0.020,0.020,0.030),tin); spNW=wn; spRoughK=0.95; cav=1.0; }`,
   acuarela: /* glsl */`
@@ -98,7 +98,7 @@ const ESTILO_GLSL = {
   metal: /* glsl */`
   { float lm=dot(col,vec3(0.3,0.59,0.11)),mt=uMetal.w; col=mix(mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45),uMetal.rgb*(0.35+1.05*lm),mt); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5)*(1.0-0.75*mt); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(mix(0.34,0.30+0.22*s2.b,mt),0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(mix(0.34,0.95,mt),0.9,ox); spNW=normalize(mix(wn,spNW,mix(0.40,0.62,mt))); }`,
   diamante: /* glsl */`
-  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))+vec3(0.0,1e-12,0.0)); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
     col=mix(col,vec3(0.70,0.82,0.95),0.62)*(0.58+0.60*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
   hexa: /* glsl */`
   { float a=2.9; vec2 h=vec2((q.x*0.57735-q.y/3.0)/a,q.y*2.0/3.0/a); vec3 c3=vec3(h.x,h.y,-h.x-h.y),rn=round(c3),df=abs(rn-c3); if(df.x>df.y&&df.x>df.z)rn.x=-rn.y-rn.z; else if(df.y>df.z)rn.y=-rn.x-rn.z; vec2 cn=vec2(a*1.73205*(rn.x+rn.y*0.5),a*1.5*rn.y); vec2 dl=abs(q-cn); float eh=max(dl.x,dl.x*0.5+dl.y*0.866)/(a*0.866); float hx=spH2(rn.xy);
@@ -270,10 +270,10 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
 }
 
 /* --- generación de un trozo --- */
-function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
+function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true, dado = null) {
   const n = res + 1, B = 2, NS = n + 2 * B, step = size / res;
-  const H = new Float32Array(NS * NS);
-  for (let j = 0; j < NS; j++) {
+  const H = dado ? dado.H : new Float32Array(NS * NS);
+  if (!dado) for (let j = 0; j < NS; j++) {
     const z = z0 + (j - B) * step;
     for (let i = 0; i < NS; i++) H[j * NS + i] = campo.altura(x0 + (i - B) * step, z);
   }
@@ -310,7 +310,7 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
     // oclusión por concavidad: los valles y las grietas quedan más oscuros que las crestas
     const lap = (hAt(i - 2, j) + hAt(i + 2, j) + hAt(i, j - 2) + hAt(i, j + 2)) * 0.25 - y;
     lod[k * 3] = mStart; lod[k * 3 + 1] = mEnd; lod[k * 3 + 2] = clamp(0.92 - lap / (step * 2) * 0.9, 0, 1);
-    if (conBio) campo.bio(x, z, tmpBio);
+    if (dado) dado.bio(i, j, tmpBio); else if (conBio) campo.bio(x, z, tmpBio);
     bio[k * 4] = tmpBio[0]; bio[k * 4 + 1] = tmpBio[1]; bio[k * 4 + 2] = tmpBio[2]; bio[k * 4 + 3] = tmpBio[3];
   }
   // faldones: copia del borde hundida
@@ -351,7 +351,22 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
   g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
   // el radio crece con la curvatura (los trozos lejanos bajan): margen amplio para no recortarlos de más
   g.boundingSphere.radius += size * 0.15 + 30;
-  return { geo: g, minY, maxY };
+  return { geo: g, minY, maxY, H, bio };
+}
+
+/**
+ * Alturas y biomas de los cuatro hijos de un trozo, en una sola rejilla: entre ellos comparten los bordes, y uno de cada cuatro puntos ya lo calculó el padre.
+ * Son un tercio menos de cuentas que hacerlos sueltos, y calcular alturas es casi todo lo que cuesta un trozo.
+ */
+function crearFamilia(campo, p, res) {
+  const paso = p.size / 2 / res, NS = res + 5, m = 2 * res + 5, mb = 2 * res + 1, n = res + 1, H = new Float32Array(m * m), bio = new Float32Array(mb * mb * 4), hecho = new Uint8Array(mb * mb), t = [0, 0, 0, 0];
+  for (let j = 0; j < m; j++) { const z = p.z0 + (j - 2) * paso; for (let i = 0; i < m; i++) H[j * m + i] = p.H && !(i & 1) && !(j & 1) ? p.H[(1 + j / 2) * NS + 1 + i / 2] : campo.altura(p.x0 + (i - 2) * paso, z); }
+  return { quedan: 4, de(cx, cz) {
+    const h = new Float32Array(NS * NS), a = cx * res, b = cz * res; for (let j = 0; j < NS; j++) h.set(H.subarray((j + b) * m + a, (j + b) * m + a + NS), j * NS);
+    return { H: h, bio(i, j, out) { i += a; j += b; const k = j * mb + i, o = k * 4;
+      if (!hecho[k]) { hecho[k] = 1; if (p.bio && !(i & 1) && !(j & 1)) { const q = ((j >> 1) * n + (i >> 1)) * 4; for (let c = 0; c < 4; c++) bio[o + c] = p.bio[q + c]; } else { campo.bio(p.x0 + i * paso, p.z0 + j * paso, t); for (let c = 0; c < 4; c++) bio[o + c] = t[c]; } }
+      out[0] = bio[o]; out[1] = bio[o + 1]; out[2] = bio[o + 2]; out[3] = bio[o + 3]; } };
+  } };
 }
 
 function crearTerreno(campo, mat, cfg) {
@@ -362,13 +377,13 @@ function crearTerreno(campo, mat, cfg) {
   const niveles = cfg.niveles;
   const rootSize = minSize * Math.pow(2, niveles);
   campo.pasoFino = minSize / res;
-  let usados = 0, marca = 0, pendientes = 0, generados = 0;
+  let marca = 0, pendientes = 0, generados = 0, tiempoTrozos = 0;
   const clave = (s, ix, iz) => s + ':' + ix + ':' + iz;
   function nodo(size, ix, iz, padre) {
     const k = clave(size, ix, iz);
     let n = nodos.get(k);
     if (!n) {
-      n = { k, size, ix, iz, x0: ix * size, z0: iz * size, mesh: null, minY: padre ? padre.minY : campo.hMin - 50, maxY: padre ? padre.maxY : campo.hMax + 50, uso: 0, prio: 0 };
+      n = { k, size, ix, iz, x0: ix * size, z0: iz * size, padre, mesh: null, H: null, bio: null, familia: null, minY: padre ? padre.minY : campo.hMin - 50, maxY: padre ? padre.maxY : campo.hMax + 50, uso: 0, prio: 0, pedido: 0 };
       nodos.set(k, n);
     }
     return n;
@@ -380,9 +395,12 @@ function crearTerreno(campo, mat, cfg) {
     const dy = Math.max(n.minY - c.y, 0, c.y - n.maxY);
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
-  function pedir(n, d) { if (!n.mesh) { n.prio = d; cola.add(n); } }
+  function pedir(n, d) { if (n.mesh) return; n.prio = n.pedido === marca ? Math.min(n.prio, d) : d; n.pedido = marca; cola.add(n); }
   const visibles = [];
-  function visitar(n, c) {
+  const RD = Math.ceil(cfg.vista / rootSize) + 1;
+  function raices(c, fn) { const cx = Math.floor(c.x / rootSize), cz = Math.floor(c.z / rootSize); for (let iz = cz - RD; iz <= cz + RD; iz++) for (let ix = cx - RD; ix <= cx + RD; ix++) fn(nodo(rootSize, ix, iz, null), c); }
+  const lejosDe = 1e6; // lo de `luego` va detrás de todo lo que se ve
+  function visitar(n, c, extra = 0) {
     const d = distCaja(n, c);
     if (d > cfg.vista) return;
     n.uso = marca;
@@ -390,15 +408,24 @@ function crearTerreno(campo, mat, cfg) {
     if (partir) {
       const h = n.size / 2, ix = n.ix * 2, iz = n.iz * 2;
       const hijos = [nodo(h, ix, iz, n), nodo(h, ix + 1, iz, n), nodo(h, ix, iz + 1, n), nodo(h, ix + 1, iz + 1, n)];
-      if (hijos.every((x) => x.mesh)) { for (const x of hijos) visitar(x, c); return; }
-      for (const x of hijos) { x.uso = marca; pedir(x, distCaja(x, c)); }
+      if (hijos.every((x) => x.mesh)) { for (const x of hijos) visitar(x, c, extra); return; }
+      for (const x of hijos) { x.uso = marca; pedir(x, distCaja(x, c) + extra); }
     }
-    if (n.mesh) visibles.push(n); else pedir(n, d);
+    if (n.mesh) visibles.push(n); else pedir(n, d + extra);
+  }
+  /** Trozos que faltan por hacer para ver el terreno entero desde `c`, con todo su detalle. */
+  function faltan(c) {
+    let s = 0; const mirar = (n, size, x0, z0, minY, maxY) => {
+      if (n) ({ minY, maxY } = n); const dx = Math.max(x0 - c.x, 0, c.x - x0 - size), dz = Math.max(z0 - c.z, 0, c.z - z0 - size), dy = Math.max(minY - c.y, 0, c.y - maxY), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d > cfg.vista) return; if (!n?.mesh) s++; if (size > minSize && d < F * size) { const h = size / 2; for (let k = 0; k < 4; k++) { const x = x0 + (k & 1) * h, z = z0 + (k >> 1) * h; mirar(nodos.get(clave(h, Math.round(x / h), Math.round(z / h))), h, x, z, minY, maxY); } }
+    };
+    raices(c, (n) => mirar(n, n.size, n.x0, n.z0, n.minY, n.maxY)); return s;
   }
   function construir(n) {
     const s = n.size;
     const mEnd = 2 * F * s * 0.985, mStart = mEnd * 0.72;
-    const r = generarTrozo(campo, n.x0, n.z0, s, res, mStart, mEnd);
+    const p = n.padre, f = p && (p.familia ||= crearFamilia(campo, p, res)), r = generarTrozo(campo, n.x0, n.z0, s, res, mStart, mEnd, true, f ? f.de(n.ix & 1, n.iz & 1) : null);
+    if (f && !--f.quedan) p.familia = null; if (s > minSize) { n.H = r.H; n.bio = r.bio; }
     const m = new THREE.Mesh(r.geo, mat);
     m.matrixAutoUpdate = false; m.updateMatrix();
     m.receiveShadow = true;
@@ -409,45 +436,35 @@ function crearTerreno(campo, mat, cfg) {
     grupo.add(m);
     generados++;
   }
-  let ultima = null;
-  function update(c, presupuestoMs = cfg.presupuesto ?? 5) {
+  function quitar(n) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = n.H = n.bio = n.familia = null; }
+  /** `luego`: otro sitio cuyos trozos conviene ir teniendo (la llegada, durante la bajada). Se hacen cuando ya no falta ninguno de los que se ven desde `c`. */
+  function update(c, presupuestoMs = cfg.presupuesto ?? 5, luego = null) {
     marca++;
     visibles.length = 0;
-    const R = Math.ceil(cfg.vista / rootSize) + 1;
-    const cx = Math.floor(c.x / rootSize), cz = Math.floor(c.z / rootSize);
-    for (let iz = cz - R; iz <= cz + R; iz++) for (let ix = cx - R; ix <= cx + R; ix++) visitar(nodo(rootSize, ix, iz, null), c);
+    raices(c, visitar);
     for (const ch of grupo.children) ch.visible = false;
     for (const n of visibles) n.mesh.visible = true;
+    if (luego) { const v = visibles.length; raices(luego, (n, l) => visitar(n, l, lejosDe)); visibles.length = v; }
     // generar por prioridad (cercanos primero; los niveles gruesos antes que sus hijos)
-    pendientes = cola.size;
     let nuevos = 0;
     if (cola.size) {
       const lista = [...cola].sort((a, b) => (a.prio - b.prio) || (b.size - a.size));
       const t0 = now();
       for (const n of lista) {
         if (n.uso !== marca) { cola.delete(n); continue; }
-        construir(n); cola.delete(n); nuevos++;
+        construir(n); cola.delete(n); if (n.prio < lejosDe) nuevos++;
         if (now() - t0 > presupuestoMs) break;
       }
-      pendientes = cola.size;
+      tiempoTrozos += now() - t0;
     }
-    pendientes += nuevos;
+    pendientes = nuevos; for (const n of cola) if (n.prio < lejosDe) pendientes++;
     // liberar trozos que no se usan desde hace rato
     if (nodos.size > cfg.maxNodos) {
       const viejos = [...nodos.values()].filter((n) => n.mesh && marca - n.uso > 90).sort((a, b) => a.uso - b.uso);
-      for (const n of viejos.slice(0, nodos.size - cfg.maxNodos)) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; nodos.delete(n.k); }
+      for (const n of viejos.slice(0, nodos.size - cfg.maxNodos)) { quitar(n); nodos.delete(n.k); }
       for (const [k, n] of nodos) if (!n.mesh && marca - n.uso > 90) nodos.delete(k);
     }
-    ultima = c.clone();
     return pendientes;
-  }
-  function regenerarZona(x, z, radio) {
-    // tras tallar cuevas: rehacer los trozos que tocan la zona
-    for (const n of nodos.values()) {
-      if (!n.mesh) continue;
-      const dx = Math.max(n.x0 - x, 0, x - (n.x0 + n.size)), dz = Math.max(n.z0 - z, 0, z - (n.z0 + n.size));
-      if (Math.hypot(dx, dz) < radio) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; }
-    }
   }
   function dispose() {
     for (const n of nodos.values()) if (n.mesh) n.mesh.geometry.dispose();
@@ -455,7 +472,9 @@ function crearTerreno(campo, mat, cfg) {
     grupo.clear();
   }
   return {
-    grupo, update, dispose, regenerarZona,
+    grupo, update, dispose, faltan,
+    /** Lo que tarda de media un trozo en este equipo, en milisegundos. */
+    get coste() { return generados ? tiempoTrozos / generados : 0; },
     get pendientes() { return pendientes; }, get generados() { return generados; },
     get visibles() { return visibles.length; }, rootSize,
   };

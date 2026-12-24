@@ -65,7 +65,7 @@ void main(){
   else if(uTipo==1)a=smoothstep(1.0,0.25,r);
   else if(uTipo==2){ a=exp(-r*r*9.0)+exp(-r*r*2.6)*0.22-0.02; }
   else if(uTipo==3){ float w=0.55*(1.0-vQ.y*vQ.y); a=smoothstep(w,w-0.08,abs(vQ.x)); c*=0.8+0.4*smoothstep(0.02,0.07,abs(vQ.x)); }
-  else if(uTipo==4){ float an=atan(vQ.y,vQ.x); a=smoothstep(0.62,0.93,r)*smoothstep(1.0,0.95,r)*0.75+smoothstep(0.22,0.05,length(vQ-vec2(-0.35,0.4)))*0.9+smoothstep(1.0,0.9,r)*0.05; c*=0.55+0.75*(0.5+0.5*cos(6.2831*(r*1.6+an*0.25+uT*0.12+vH)+vec3(0.0,2.1,4.2))); }
+  else if(uTipo==4){ float an=atan(vQ.y,vQ.x+1e-7); a=smoothstep(0.62,0.93,r)*smoothstep(1.0,0.95,r)*0.75+smoothstep(0.22,0.05,length(vQ-vec2(-0.35,0.4)))*0.9+smoothstep(1.0,0.9,r)*0.05; c*=0.55+0.75*(0.5+0.5*cos(6.2831*(r*1.6+an*0.25+uT*0.12+vH)+vec3(0.0,2.1,4.2))); }
   else { float x=abs(vQ.x),y=abs(vQ.y),ro=smoothstep(0.30,0.24,x+y*0.75); a=ro+exp(-(x*y)*160.0)*exp(-r*4.2)*0.8; c=mix(c,c*3.2,exp(-r*7.0)); }
   a*=vC.a*uAlfa; if(a<0.004)discard;
   gl_FragColor=vec4(mix(spAtmo(c,vSpWorld),c,vAd),1.0);

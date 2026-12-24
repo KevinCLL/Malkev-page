@@ -117,7 +117,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const terreno = crearTerreno(campo, matTerreno, { res: Q.res, minSize: Q.minSize, niveles: Q.niveles, vista: Q.vista, maxNodos: Q.maxNodos, presupuesto: Q.presupuesto });
   raiz.add(terreno.grupo);
   if (cuevas) raiz.add(cuevas.grupo);
-  const mapa = crearMapaLocal(campo, Q.mapa); yield;
+  const mapa = crearMapaLocal(campo, Q.mapa); yield; const sombraRel = crearSombraRelieve(campo, U); yield;
   const cielo = crearCielo(P, U, { tex, radio: camera.far * 0.9, estrellas: Q.estrellas, sombras: Q.sombras, sombraExt: Q.sombraExt, px: renderer.getPixelRatio() > 1.2 ? 2.0 : 1.6 });
   raiz.add(cielo.grupo); yield;
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
@@ -137,7 +137,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
   const audio = opts.sonido === false ? null : crearAudio(P, opts);
   const evento = (tipo, detalle = {}) => { try { opts.onEvento?.(tipo, detalle); } catch (e) { console.warn(e); } };
-  opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar();
+  opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar(); opts._lista = () => terreno.faltan(jugador.sitio) === 0;
   const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
 
   /* --- render --- */
@@ -160,14 +160,14 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const escalaTiempo = opts.escalaTiempo ?? (24 / 1440) * clamp(Math.pow(24 / P.duracionDia, 0.35), 0.45, 2.2);
   let multTiempo = 1;
   let tiempo = 0;
-  let pausado = false, destruido = false, faseCarga = 0, terminado = false;
+  let pausado = false, destruido = false, terminado = false;
   let estado = 'cargando';
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
   const camPos = V3(); let tapado = false, hierbaOn = true, tPie = 0;
   const extraC = clima ? clima.extra : { nubes: 0 }; extraC.onRayo = (k) => { clima?.rayo(k, camPos); audio?.trueno(k); };
-  const extraCielo = (s) => { extraC.sombraCueva = s; return extraC; };
+  const extraCielo = (s, foco) => { extraC.sombraCueva = s; extraC.foco = foco; return extraC; };
   if (clima) clima.avisar = (a) => { if (estado === 'a-pie') hud?.aviso(a.texto, 'clima'); evento('clima', a); };
 
   function update(dtIn, o = {}) {
@@ -187,17 +187,18 @@ function* montar(renderer, scene, camera, planeta, opts) {
     // terreno y cielo
     const cargando = estado === 'cargando';
     const enCurso = !cargando && !L && jugador.enSecuencia(); // aterrizaje o despegue: el detalle, alrededor de la plataforma
-    if (cargando && faseCarga === 0 && !L) camPos.copy(jugador.sitio); // primero la plataforma y luego el punto de partida de la cámara
-    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? Q.presupuesto * 1.5 : Q.presupuesto);
-    pend += mapa.update(camPos, cargando ? 14 : 1.5);
+    const sitio = (cargando || enCurso) && !L && !jugador.directo ? jugador.sitio : null; // al bajar, lo que rodea a la plataforma se va haciendo por el camino: para abrir basta con lo que se ve desde arriba
+    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.5) : Q.presupuesto, sitio);
+    if (cargando && sitio && pend === 0 && terreno.faltan(sitio) * terreno.coste > 900) pend = 1; // en un equipo lento no daría tiempo durante la bajada
+    pend += mapa.update(sitio || camPos, cargando ? 14 : 1.5);
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
-    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva));
+    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt);
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos, ec) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : 2.2, enCurso ? jugador.sitio : null);
+    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : 2.2, sitio);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
@@ -212,8 +213,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
     }
     if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
     if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado, clima: clima?.estado, fauna });
-    if (estado === 'cargando' && pend === 0 && faseCarga === 0 && !L) faseCarga = 1;
-    else if (estado === 'cargando' && pend === 0) {
+    if (estado === 'cargando' && pend === 0) {
       estado = jugador.empezar();
       evento('listo', { ms: Math.round(now() - t0) });
       resolverListo({ ms: Math.round(now() - t0), perfil: P });
@@ -241,7 +241,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
     destruido = true;
     jugador.dispose(); hud?.dispose(); audio?.dispose();
     terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); hierba?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
-    matTerreno.dispose(); mapa.dispose(); tex.dispose();
+    matTerreno.dispose(); mapa.dispose(); sombraRel.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
     composer?.dispose?.(); bloom?.dispose?.(); for (const m of Object.values(matProf)) m.dispose();
@@ -294,7 +294,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const api = {
     ready, update, render, dispose, adelantar, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
     /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
-    get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
+    get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (mapa.pendientes ? 1 : 0); },
     /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
     densidad(k) { flora?.escala(k); hierbaOn = k > 0.65; if (hierba) hierba.grupo.visible = hierbaOn && !tapado; },
     get estado() { return estado; },
@@ -338,12 +338,13 @@ export async function explorar(canvas, planeta, opts = {}) {
     if (!vivo) return null; await sup.precalentar((k) => opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada')); opts.onCarga?.(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
-  let ant = 0, suma = 0, n = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
+  let ant = 0, tanda = [], suma = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
   function adaptar(ms, t) {
     if (opts.adaptar === false || document.hidden) return; if (ms > 250 && ++largos < 3) return; if (ms <= 250) largos = 0; // un parón suelto no cuenta; varios seguidos son un equipo lento
-    suma += Math.min(ms, 400); if (++n < 40 && suma < 1400) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
-    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 60 ? 0.62 : m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
-    else if (m < 17.6 && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
+    tanda.push(ms); suma += ms; if (tanda.length < 40 && suma < 1400) return; // la media, sin el quinto más lento: tres tirones en una tanda no dicen que la tarjeta no llegue, y bajar la resolución por ellos daba otro tirón más
+    tanda.sort((a, b) => a - b); const k = Math.ceil(tanda.length * 0.8), m = tanda.slice(0, k).reduce((a, b) => a + b, 0) / k, holgada = tanda[Math.floor(tanda.length * 0.94)] < m * 1.5, desde = t - tCambio; tanda = []; suma = 0;
+    if (m > 18.4 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 60 ? 0.62 : m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
+    else if (m < 17.6 && holgada && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
   }
   const cuadro = (t) => { if (!vivo) return; const ms = ant ? t - ant : 16; ant = t; if (canvas.clientWidth !== W || canvas.clientHeight !== H) medir(); adaptar(ms, t); sup.update(Math.min(ms / 1000, 0.1)); }; // el tamaño, siempre antes de pintar: cambiarlo borra el lienzo y ese fotograma se vería negro
   return { renderer, scene, camera, superficie: sup, get composer() { return sup.composer; }, get bloom() { return sup.bloom; }, rendimientoPropio: true, get resolucion() { return pr; }, get densidad() { return dens; }, start() { ant = 0; tCambio = now(); rodando = true; renderer.setAnimationLoop(cuadro); }, stop() { rodando = false; renderer.setAnimationLoop(null); }, dispose: cerrar };

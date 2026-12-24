@@ -217,7 +217,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
         if(uObra.y>0.5){ float vt=texture2D(uTexN,vSpLoc.xy*0.05+vSpLoc.zz*0.031+og*0.12).b; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.45+0.12,smoothstep(0.35,0.95,vt)*0.55); }
         if(vSpDat.w>1.9&&abs(vSpLN.y)<0.5){
           // fachada: plantas de 3,4 m y ventanas de 2,2 m
-          float lado=abs(vSpLN.x)>0.707?vSpLoc.z:vSpLoc.x; if(abs(abs(vSpLN.x)-0.5)<0.45&&abs(vSpLN.z)>0.1&&abs(vSpLN.x)>0.1)lado=atan(vSpLoc.z,vSpLoc.x)*length(vSpLoc.xz);
+          float lado=abs(vSpLN.x)>0.707?vSpLoc.z:vSpLoc.x; if(abs(abs(vSpLN.x)-0.5)<0.45&&abs(vSpLN.z)>0.1&&abs(vSpLN.x)>0.1)lado=atan(vSpLoc.z,vSpLoc.x+1e-7)*length(vSpLoc.xz);
           vec2 cu=vec2(lado/2.2,vSpAlt/3.4); vec2 ci=floor(cu),cf=fract(cu); vec2 aw=fwidth(cu);
           float ma=smoothstep(0.10-aw.x,0.10+aw.x,cf.x)*smoothstep(0.90+aw.x,0.90-aw.x,cf.x)*smoothstep(0.22-aw.y,0.22+aw.y,cf.y)*smoothstep(0.86+aw.y,0.86-aw.y,cf.y);
           float lejos=smoothstep(0.35,1.1,max(aw.x,aw.y)); ma=mix(ma,0.5,lejos);

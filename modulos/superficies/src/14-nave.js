@@ -82,7 +82,7 @@ function crearLibelula(P, U, uP, Q) {
       float pz=vDat.w,rug=vDat.x; vec4 cN=texture2D(uTexN,vSpLoc.xz*0.23+vSpLoc.y*0.13)*0.55+texture2D(uTexN,vSpLoc.zy*0.87+0.3)*0.45;
       float aw=length(fwidth(vSpLoc))*0.8;
       if(pz>0.5&&pz<1.5){ // chapa: anillos, costuras y remaches
-        float rr=length(vSpLoc.xy),an=atan(vSpLoc.y,vSpLoc.x);
+        float rr=length(vSpLoc.xy),an=atan(vSpLoc.y,vSpLoc.x+1e-7);
         float dz=abs(fract(vSpLoc.z/0.47+0.11)-0.5)*0.47,da=abs(fract(an*1.2732395+0.5)-0.5)*0.7853982*rr;
         float cerca=1.0-smoothstep(0.012,0.05,aw),j=(1.0-smoothstep(0.004,0.005+aw*1.3,min(dz,da)))*cerca;
         float re=smoothstep(0.0065+aw,0.004,length(vec2((fract(an*rr/0.062)-0.5)*0.062,dz-0.026)))*(1.0-smoothstep(0.004,0.011,aw));

@@ -110,6 +110,9 @@ node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin ta
 node pruebas/demo.mjs <carpeta de capturas> todo        # la demo entera: elegir, semillas, bajar, cancelar, volver, móvil
 node pruebas/direct3d/ronda.mjs /tmp/r "seed=rocio&tipo=vergel&cal=media"   # qué sombreadores se compilan, cuándo, y si alguno para la página
 TODO=1 node pruebas/direct3d/tirones.mjs "seed=rocio&tipo=vergel&cal=media" # con lluvia, noche, cuevas y despegue: qué se dibuja por primera vez tarde
+N=150 node pruebas/rotos/rotos.mjs "seed=rocio&tipo=vergel&cal=media"      # píxeles rotos: el navegador falla como una tarjeta de verdad, y dice qué material los pinta
+node pruebas/rotos/destellos.mjs "seed=rocio&tipo=vergel&cal=media"        # la bajada fotograma a fotograma: lo que se pone negro un instante y los huecos sin pintar
+node pruebas/negro.mjs "seed=rocio&tipo=vergel&cal=media"                  # con el bucle en marcha: cambiar de resolución o de ventana no enseña ningún fotograma negro
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
 
@@ -134,5 +137,9 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
 - Un `pow(dot, 420)` con un vector que mida 1,05 da un brillo infinito, y el halo deja la pantalla entera en negro. Todo brillo lleva tope: `clamp(dot, 0, 1)` y el color final entre 0 y 48.
 - Una pieza más estrecha que una celda de la malla (una grieta, un borde) sale en dientes de sierra. Mínimo, dos o tres celdas.
 - La plataforma tiene que quedar siempre por encima del líquido, hielo incluido: si no, no se puede volver a la nave.
-- En GLSL, `pow()` con base negativa da NaN y el bloom lo convierte en cuadros negros: siempre con `max(…, 0.0)`.
+- Un solo píxel NaN o infinito que entre en el resplandor sale convertido en un cuadrado negro de más de mil píxeles de lado: cada nivel del desenfoque lo agranda. `pow()` con
+  base negativa da NaN en una tarjeta de verdad, pero en el navegador de pruebas da un número normal y no se ve nada; `pruebas/rotos/tarjeta.js` lo hace fallar igual. Toda base
+  lleva `max(…, 0.0)` o `clamp`, también `1.0 - vU.y`: con multimuestreo, un `varying` se sale de su rango en el borde de los triángulos finos. `haloRedondo()` pone además un corte.
+- Cambiar el tamaño del lienzo lo borra. Si se hace después de pintar, ese fotograma se enseña entero en negro: en `cuadro()`, `medir()` y `adaptar()` van siempre antes de `sup.update()`.
+- La resolución se ajusta con la media sin el quinto de fotogramas más lento. Con la media normal, un tirón suelto de 200 ms la bajaba, y cada cambio de resolución es otro tirón.
 - Cada material pasa por `parchear()`; la clave tiene que ser distinta para cada parche distinto o Three reutiliza el programa equivocado.
