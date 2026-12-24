@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banco · paseo completo</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
-<style>html,body{margin:0;height:100%;background:#05030c;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#capa{position:fixed;inset:0;pointer-events:none}#capa>*{pointer-events:auto}</style>
+<style>html,body{margin:0;height:100%;background:#05030c;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#capa{position:fixed;inset:0;pointer-events:none}</style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body>
 <canvas id="c"></canvas><div id="capa"></div>
 <script type="module">
@@ -17,7 +17,7 @@ Object.assign(window, { P, p, THREE, renderer, scene, camera, V: (x, y, z) => ne
 p.tasks.on('mensaje', m => reg.push(`${m.de}: ${m.texto}`));
 p.eva.on('bump', d => reg.push('golpe ' + (d?.fuerza ?? 0).toFixed(2)));
 const tecla = (c, b) => window.dispatchEvent(new KeyboardEvent(b ? 'keydown' : 'keyup', { code: c, bubbles: true }));
-window.tecla = tecla;
+window.tecla = tecla; window.P = p;
 window.sim = (seg, teclas = [], hz = 60) => { teclas.forEach(k => tecla(k, true)); const n = Math.round(seg * hz); for (let i = 0; i < n; i++) { t += 1 / hz; p.update(1 / hz); } teclas.forEach(k => tecla(k, false)); return st(); };
 window.st = () => { const s = p.eva.state; return `${p.tasks.phase} · pos ${s.position.toArray().map(v => v.toFixed(2))} v ${s.speed.toFixed(2)} cable ${s.tether.length.toFixed(1)}${s.tether.attached ? '' : ' (suelto)'} O2 ${(s.oxygen * 100).toFixed(1)} prop ${(s.fuel * 100).toFixed(0)} dentro ${s.inside} · prompt ${p.tasks.prompt ? p.tasks.prompt.texto + ' ' + (p.tasks.prompt.progreso ?? '') : '-'} · ${p.tasks.list.map(x => x.id + ':' + x.estado).join(' ')}`; };
 window.foto = (n = 1) => { for (let i = 0; i < n; i++) p.update(1 / 60); p.env.render(); };

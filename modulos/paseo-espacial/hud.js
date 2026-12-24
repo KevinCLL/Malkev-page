@@ -35,7 +35,7 @@ const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 const C_LILAC = [185, 156, 255], C_CYAN = [127, 227, 255], C_AMBER = [255, 194, 122], C_ROSE = [255, 106, 213];
 
 const CSS = `
-.pe-root{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:var(--f-body,"Exo 2","Segoe UI",system-ui,sans-serif);color:var(--pe-ink);-webkit-font-smoothing:antialiased;line-height:1.25;text-rendering:optimizeLegibility;
+.pe-root{position:absolute;inset:0;pointer-events:none!important;overflow:hidden;font-family:var(--f-body,"Exo 2","Segoe UI",system-ui,sans-serif);color:var(--pe-ink);-webkit-font-smoothing:antialiased;line-height:1.25;text-rendering:optimizeLegibility;
   --pe-ink:#efe9ff;--pe-dim:#cbc1e8;--pe-mute:rgba(203,193,232,.80);--pe-lilac:var(--accent,#b59bff);--pe-cyan:var(--glow,#7fd6ff);--pe-amber:#ffc27a;--pe-rose:#ff6ad5;--pe-violet:#7a4fd0;
   --pe-edge:rgba(196,172,255,.17);--pe-display:var(--f-display,"Orbitron","Exo 2",system-ui,sans-serif);--pe-data:var(--f-mono,"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace);   /* las letras de la nave */
   --pe-t:calc(16px + env(safe-area-inset-top,0px));--pe-b:calc(16px + env(safe-area-inset-bottom,0px));
@@ -261,7 +261,8 @@ const CSS = `
 .pe-help h2{margin:6px 0 16px;font-family:var(--pe-display);font-weight:400;font-size:19px;letter-spacing:.12em;text-shadow:0 0 24px rgba(185,156,255,.5)}
 .pe-help-x{all:unset;position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--pe-dim);font-size:18px;line-height:1}
 .pe-help-x:hover{background:rgba(185,156,255,.14);color:var(--pe-ink)}
-.pe-help-g{display:grid;grid-template-columns:1.25fr 1fr;gap:10px 30px}
+.pe-help-g{display:grid;grid-template-columns:1fr;gap:10px 30px}
+.pe-help .pe-help-kb dl{grid-template-columns:max-content 1fr max-content 1fr}
 .pe-help h3{margin:0 0 8px;font-family:var(--pe-data);font-weight:400;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--pe-lilac)}
 .pe-help dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;align-items:center}
 .pe-help dt{display:flex;gap:4px;flex-wrap:wrap}
@@ -271,8 +272,9 @@ const CSS = `
 .pe-help kbd.pe-t{border-radius:999px;color:#e6dcff;background:rgba(122,79,208,.28)}
 .pe-help-f{margin:16px 0 0;padding-top:12px;border-top:1px solid rgba(196,172,255,.12);font-size:13px;line-height:1.5;color:var(--pe-dim)}
 .pe-help-f b{color:var(--pe-ink);font-weight:600}
-.pe-root.pe-touch .pe-help-g{grid-template-columns:1fr 1.25fr}
-.pe-root.pe-touch .pe-help-kb{order:2}
+.pe-root.pe-touch .pe-help-g{grid-template-columns:1fr}
+.pe-root.pe-touch .pe-help-kb,.pe-root:not(.pe-touch) .pe-help-tc{display:none}
+.pe-root.pe-touch .pe-help-in{width:min(430px,100%)}
 
 /* fundido */
 .pe-fade{position:absolute;inset:0;z-index:80;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,#0d0720,#030208 75%);transition:opacity .6s ease}
@@ -323,7 +325,7 @@ const CSS = `
 .pe-narrow .pe-sub-t{text-align:left;font-size:14px}
 .pe-narrow .pe-prompt-t{font-size:13px;white-space:normal}
 .pe-narrow .pe-warn-b{font-size:12px}
-.pe-narrow .pe-help-g{grid-template-columns:1fr}
+.pe-narrow .pe-help .pe-help-kb dl{grid-template-columns:max-content 1fr}
 .pe-narrow .pe-help-in{padding:18px 18px 14px}
 .pe-narrow .pe-help h2{font-size:16px}
 .pe-narrow .pe-help dd{font-size:13px}
@@ -403,7 +405,7 @@ const CSS = `
 .pe-touch .pe-guia{left:calc(var(--pe-l) + 4px);right:auto;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 154px);transform:none;flex-direction:column;align-items:flex-start;gap:3px;max-width:205px;padding:4px 10px;font-size:12px}
 .pe-touch .pe-guia.pe-gone{transform:translateY(8px)}
 /* la lista de tareas se despliega sobre su botón, centrada entre las dos manos */
-.pe-touch .pe-tasks{left:50%;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);transform:translateX(-50%);width:246px;padding:0 4px}
+.pe-touch .pe-tasks{z-index:4;left:50%;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);transform:translateX(-50%);width:246px;padding:0 4px}
 .pe-touch .pe-tasks::after{display:none}
 .pe-touch .pe-tasks-h{min-height:40px}
 .pe-touch .pe-tasks ol{position:absolute;left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 28px));bottom:calc(100% + 6px);padding:12px 14px;border-radius:14px;max-height:44vh;overflow:auto;
@@ -472,8 +474,8 @@ function helpHTML() {
     <div class="pe-help-k">TRAJE · MANUAL DE A BORDO</div>
     <h2 id="pe-help-t-$ID">Controles del traje</h2>
     <div class="pe-help-g">
-      <section class="pe-help-kb"><h3>Teclado y ratón</h3><dl>${rows(HELP_KB, false)}</dl></section>
-      <section class="pe-help-tc"><h3>Pantalla táctil</h3><dl>${rows(HELP_TOUCH, true)}</dl></section>
+      <section class="pe-help-kb"><dl>${rows(HELP_KB, false)}</dl></section>
+      <section class="pe-help-tc"><dl>${rows(HELP_TOUCH, true)}</dl></section>
     </div>
     <p class="pe-help-f">Con la <b>asistencia</b> encendida el traje estabiliza el giro y amortigua la deriva. Sin ella, cada impulso se conserva: así es el vacío. El cable te une a la esclusa; si llega al límite, recógelo.</p>
   </div>`;
@@ -1148,7 +1150,7 @@ export function createHUD({ container, opts = {} } = {}) {
 
   layoutClasses(); buildVisor(); setLocked(true);
   root.classList.add('pe-boot'); { const t = setTimeout(() => { timers.delete(t); root.classList.remove('pe-boot'); }, 3200); timers.add(t); }
-  if (W < 640 || H < 600) { narrowDefaultApplied = true; setTasksOpen(false); }
+  if (W < 640 || H < 600 || touch) { narrowDefaultApplied = true; setTasksOpen(false); }
 
   return {
     root, update, message, toast, guia, toggleHelp, setHelp, onExit, setLocked, setVisible, fade, dispose,

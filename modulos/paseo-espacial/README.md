@@ -8,7 +8,7 @@ Sales de la nave por la esclusa con el traje puesto, flotas en gravedad cero con
 - **HUD del casco** en español: oxígeno, propulsor, cable, velocidad, distancia a la esclusa, tareas, avisos y radio del ordenador.
 - **Entorno**: cielo casi negro con la Vía Láctea y cinco nebulosas, Thalassa ocupando medio cielo bajo la nave con nubes, islas y tormentas de noche, sol con destello que el casco tapa, reflejos del cielo en el casco y un ojo que se adapta a la luz.
 
-Demo: ver el enlace del Artifact en el hilo «Exterior de la nave y paseo espacial» (fuente: `index.html` del banco; la misma página sirve en local).
+Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-espacial/`); el enlace del Artifact está en el hilo «Exterior de la nave y paseo espacial».
 
 ## Ficheros
 
@@ -17,6 +17,7 @@ Demo: ver el enlace del Artifact en el hilo «Exterior de la nave y paseo espaci
 | `paseo-espacial.js` | Punto de entrada: `init / update / dispose`, `crearMirador`, re-exporta `buildHull` y compañía |
 | `casco.js` | `buildHull(layout)` y `buildHatchDoor(hatch)`: el exterior de la nave |
 | `traje.js` | `createEVA(...)`: entrada, física 0 g, propulsores, asideros, cable, cámara, astronauta |
+| `astronauta.js` | Las piezas del traje: `piezasTraje`, `trajeDePie` (los de la taquilla), `cascoSuelto`, `guantesSueltos` |
 | `esclusa.js` | `buildAirlockRoom(layout)`: la esclusa por dentro (para el paseo y para la nave) |
 | `tareas.js` | `createTasks(...)`: ciclo de la esclusa y reparaciones |
 | `hud.js` | `createHUD(...)`: HUD del casco |
@@ -46,7 +47,8 @@ const paseo = init(renderer, scene, camera, {
   container,              // dónde va el HUD (por defecto el padre del canvas)
   calidad: 'alta',        // 'alta' | 'media' | 'baja' (por defecto 'media' en táctil)
   planeta: 'thalassa',    // id de universo-3d para el planeta de fondo (null = sin planeta)
-  audio: { context, destination },   // audio compartido de la nave (si no, crea el suyo tras un gesto)
+  audio: { context, destination,     // audio compartido de la nave (si no, crea el suyo tras un gesto)
+           muted, musica },          // en silencio · música de fondo propia (por defecto solo si el audio es suyo)
   render: true,           // false: update() simula pero no pinta (pintas tú)
   cable: 90, oxigeno: 1200, // metros de cable y segundos de oxígeno
   resolucion: { cielo: 1024, planeta: 4096 },   // tamaño de lo horneado (por defecto, según la calidad)
@@ -87,9 +89,12 @@ Necesita luz (un sol direccional) y, para que el casco brille como aquí, `scene
 ### Mirador: la nave vista desde fuera, sin traje
 
 ```js
-const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: false });
+const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: false, encuadre: [.3, 0] });
 // cada frame: m.update(dt)   ·   m.setInteractivo(true) para girarla con el ratón o el dedo   ·   m.dispose()
+// encuadre / m.setEncuadre([x, y]): deja la nave a un lado para que quepa texto (fracción de media pantalla)
 ```
+
+Lo que se hornea (cielo y planeta) y las texturas de chapa se comparten por renderer: el mirador y el paseo sobre el mismo renderer no lo repiten. Si vas a tirar ese renderer, llama antes a `liberarCompartido(renderer)`: para el horneado y suelta las texturas.
 
 ## En la nave (versión unificada)
 
@@ -97,7 +102,8 @@ const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: 
 
 - `M.registerModule('esclusa', …, { replace: true })`: trajes EVA, banco, panel de presión, carrete del cable y la hoja de la compuerta en la sala `esclusa` del hilo de la nave. Interacciones «Ponerse el traje · paseo espacial» y «Compuerta exterior · salir al espacio».
 - Abre el modo `'paseo'` con `M.modos.entrar('paseo', { ambiente: 'paseo', crear, botonSalir: false, salirConEsc: false })`: la capa hace el fundido, para la nave y la devuelve al salir; el botón «⟵ Volver a la nave» y Esc los pone el HUD del traje, que vuelve por la esclusa. Sin capa unificada hace lo mismo a mano (como el universo).
-- `montar(M)` devuelve `{ entrar(), dispose() }`: `entrar()` abre el paseo desde cualquier sitio (por ejemplo un comando del ordenador).
+- `montar(M)` devuelve `{ entrar(), dispose() }`: `entrar()` abre el paseo desde cualquier sitio (por ejemplo un comando del ordenador). También entra con el evento `malkevnia:destino` (`{ modo: 'paseo' }`) y con el enlace `#paseo`.
+- El modo usa su propio renderer mientras dura y lo suelta entero al volver.
 
 ## Controles
 
@@ -115,10 +121,12 @@ const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: 
 | H | Ayuda |
 | Esc | Volver a la nave |
 
-Táctil: joystick para desplazarte, arrastrar para mirar y botones Subir, Bajar, Usar, Agarrar, Frenar, Cable y Cámara.
+Táctil: pulgar izquierdo para desplazarte, arrastrar a la derecha para mirar y un racimo de botones junto al pulgar derecho (Usar, Agarrar, Subir, Bajar, Frenar y Cable; «Usar» se ilumina cuando hay algo que hacer). Asistencia, linterna, cámara y ayuda son píldoras arriba. Colocado para vertical, apaisado y tableta.
 
 ## Notas
 
 - Todo es procedural: sin texturas ni sonidos externos.
 - Luces: el sol (con sombra) y pocas luces locales (linterna, arco de soldadura, esclusa y dos focos). El resto del brillo es emisivo con bloom.
-- `'baja'` = sin sombras, sin bloom y menos partículas; `'media'` = sombras de 2048 y sin MSAA.
+- `'baja'` = sin sombras, sin bloom y menos partículas; `'media'` = sombras de 2048 y MSAA ×2; `'alta'` = sombras de 4096 y MSAA ×4.
+- Letras y colores: los de la nave (`--f-display`, `--f-body`, `--f-mono`, `--accent`, `--glow`); si la página no los define, usa los mismos valores de respaldo.
+- Los uniformes de los materiales parcheados llevan prefijo propio (`uSolOjo`…) para no chocar con los que añade el módulo de iluminación.

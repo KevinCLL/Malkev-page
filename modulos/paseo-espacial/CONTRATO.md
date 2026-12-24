@@ -7,6 +7,7 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 |---|---|---|
 | `casco.js` | Casco exterior generado desde `layout.json` (`buildHull`, `buildHatchDoor`) | casco |
 | `traje.js` | Traje: entrada, física 0 g con inercia, propulsores, asideros, cable, cámara, astronauta, linterna | traje |
+| `astronauta.js` | Piezas del traje compartidas: `TRAMOS`, `piezasTraje(calidad, { celda })`, `materialVisor()`, `trajeDePie(calidad)` → `{ geo, geoVisor, alto }`, `guantesSueltos(calidad)`, `cascoSuelto(calidad)`; las usan `traje.js` y `esclusa.js` | traje |
 | `esclusa.js` | Sala de la esclusa por dentro (`buildAirlockRoom`), compartida por el paseo y la nave | tareas |
 | `tareas.js` | Ciclo de la esclusa (salida y regreso) y reparaciones (soldar fisuras, cambiar el módulo de sensores), con sus efectos | tareas |
 | `hud.js` | HUD del casco del traje (DOM) | hud |
@@ -96,7 +97,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts }) → eva
 | `dispose()` | |
 
 Teclas (las enseña el HUD): ratón mirar (clic para capturar), botón izquierdo mantenido o **E** mantenida = usar · **W/S** adelante/atrás · **A/D** lados · **Espacio** subir · **Mayús** bajar · **Z/C** girar sobre el eje de la vista (con asistencia apagada) · **F** agarrar/soltar asidero · **X** frenar · **R** mantenida = recoger cable · **L** linterna · **V** cámara casco/exterior · **T** asistencia (estabilizador + amortiguación suave) · **H** ayuda · **Esc** volver a la nave (lo gestiona el orquestador).
-Táctil (controles-moviles, `../controles-moviles/controles-moviles.js`): joystick = desplazarse, arrastrar = mirar, botones Subir, Bajar, Usar (mantener), Agarrar, Frenar, Cable, Cámara.
+Táctil (controles-moviles, `../controles-moviles/controles-moviles.js`): joystick = desplazarse, arrastrar = mirar, botones Usar (mantener), Agarrar, Subir, Bajar, Frenar, Cable. Asistencia, linterna, cámara y ayuda: píldoras del HUD, que avisan con `opts.onToggle('asistencia' | 'linterna' | 'camara')`. La raíz de los controles lleva la clase `pe-cm`, y `hud.js` la coloca y la viste.
 
 ## 5. `esclusa.js` y `tareas.js`
 
@@ -135,7 +136,10 @@ export function createHUD({ container, opts }) → hud
 // hud.onExit(fn) (botón «⟵ Volver a la nave», arriba a la derecha) · hud.setLocked(b) (aviso «Haz clic para controlar el traje»)
 // hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.dispose()
 
-export function createAudio({ context, destination, opts }) → audio
+// opts del HUD: { onRequestLock(), onToggle(k), touch: 'auto' | true | false, ubicacion }
+// .pe-root nunca recibe el puntero (none !important); solo sus botones. Si no, taparía el joystick y el gesto de mirar.
+
+export function createAudio({ context, destination, opts: { muted, musica } }) → audio
 // audio.update(dt, { thrust, exertion, oxygen, pressure (1 aire … 0 vacío), welding, reeling, tension })
 // audio.cue('radio'|'clic'|'agarre'|'golpe'|'alarma'|'completado'|'cerrojo'|'escotilla'|'error'|'ok')
 // audio.resume() (tras un gesto) · audio.setMuted(b) · audio.dispose()
