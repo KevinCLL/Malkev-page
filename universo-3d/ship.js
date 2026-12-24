@@ -89,6 +89,15 @@ export default function createShip(THREE) {
 
   // -------------------------------------------------------- canvas textures
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  // The grime: every pixel a hair lighter or darker, with the next numbers of `rnd`. Two million of them, so in whole numbers (Schrage's division), several times faster than `%`.
+  function grime(x, W, H) {
+    const id = x.getImageData(0, 0, W, H), d = id.data, end = d.length; let s = seed;
+    for (let i = 0; i < end; i += 4) {
+      const hi = (s / 127773) | 0; s = (16807 * (s - hi * 127773) - 2836 * hi) | 0; if (s <= 0) s += 2147483647;
+      const n = ((s - 1) / 2147483646 - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n;
+    }
+    seed = s; x.putImageData(id, 0, 0);
+  }
   function tex(c, srgb) {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -101,7 +110,7 @@ export default function createShip(THREE) {
   function panelSet(opts) {
     const W = opts.w || 2048, H = opts.h || 1024;
     const cC = canvas(W, H), cR = canvas(W, H), cB = canvas(W, H), cE = canvas(W, H);
-    const xC = cC.getContext('2d'), xR = cR.getContext('2d'), xB = cB.getContext('2d'), xE = cE.getContext('2d');
+    const xC = cC.getContext('2d', { willReadFrequently: true }), xR = cR.getContext('2d'), xB = cB.getContext('2d'), xE = cE.getContext('2d');
     xC.fillStyle = opts.base; xC.fillRect(0, 0, W, H);
     xR.fillStyle = `rgb(${opts.rough},${opts.rough},${opts.rough})`; xR.fillRect(0, 0, W, H);
     xB.fillStyle = '#808080'; xB.fillRect(0, 0, W, H);
@@ -146,9 +155,7 @@ export default function createShip(THREE) {
     }
     if (opts.extra) opts.extra({ xC, xR, xB, xE, W, H });
     // grime / subtle noise
-    const id = xC.getImageData(0, 0, W, H), d = id.data;
-    for (let i = 0; i < d.length; i += 4) { const n = (rnd() - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-    xC.putImageData(id, 0, 0);
+    grime(xC, W, H);
     return { map: tex(cC, true), roughnessMap: tex(cR, false), bumpMap: tex(cB, false), emissiveMap: tex(cE, true) };
   }
 

@@ -1271,22 +1271,24 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     }
     progress();
   }
+  const mark = (name) => { try { performance.mark('universo:' + name); } catch (e) { /* only for whoever measures */ } };
   let readyOk, builtOk; const ready = new Promise((r) => { readyOk = r; }), built = new Promise((r) => { builtOk = r; });
   const complete = (async () => {
     // all that the first picture needs is launched together, and so is the world that will be flown to first
     const flat = new THREE.PlaneGeometry(2, 2), pane = (m) => new THREE.Mesh(flat, m), alone = [...partsOf(sky.group), dust, tunnel], to = composer.renderTarget2;
     const base = [...launchPrograms(partsOf(sky.nebulaScene()), to), ...launchPrograms(bloom.materials.map(pane), to), ...launchPrograms([pane(lens.material)], null), ...launchPrograms(alone, to)];
-    await build(FIRST); submit(FIRST, true); if (disposed) return;
-    const makeShip = await files.ship; if (disposed) return;
+    mark('lanzado'); await build(FIRST); submit(FIRST, true); if (disposed) return;
+    mark('destino'); const makeShip = await files.ship; if (disposed) return;
     try { shipApi = makeShip(THREE); sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene)); } catch (e) { console.error('ship', e); }
+    mark('nave');
     // the others are built while the driver compiles; one that arrives late takes its place in the route then
     const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (EAGER) submit(s, true); await pause(); } builtOk(); })();
     await Promise.all([Promise.race([rest, pause(1500)]), whenLinked(base, 15000)]); if (disposed) return;
-    sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
-    drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose();
+    mark('compilado'); sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
+    mark('cielo'); drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose(); mark('primer dibujo');
     // if the first world only has to be drawn, it is worth the wait: the trip starts with the jump
     if (!running && FIRST.job?.link.every(linked)) while (!disposed && !FIRST.ready) await advance(FIRST);
-    root.classList.remove('uv-loading'); layout(); readyOk();
+    root.classList.remove('uv-loading'); layout(); mark('listo'); readyOk();
     for (;;) {
       if (el.go?.disabled && (FIRST.p ? FIRST.ready : stopList.some((s) => s.ready))) openIntro();
       if (disposed) return;
@@ -1394,7 +1396,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     set _timeScale(v) { timeScale = +v || 1; },
     _step(dt = 1 / 60, paint = false) { step(dt); if (paint) draw(dt); },
     _state: () => ({ T, W, H, pr, current, pending, waiting, drawable, done: stopList.filter((s) => s.ready).map((s) => s.id), travel: travel && { i: travel.i, t: travel.t, turn: travel.turn, dur: travel.dur }, warp, cruise, tunnelI, viewShift, sun: lens.uniforms.uSun.value.toArray(), exposure: renderer.toneMappingExposure, ship: shipApi?.object, adaptive: { ...ad, lv, lad } }),
-    _adapt: adapt, _controls: controls,
+    _adapt: adapt, _controls: controls, _where: (id) => ROUTE.find((s) => s.id === id).pos,
   };
   return api;
 }

@@ -30,9 +30,11 @@ async function visit(cx, page, planet, label) {
     u.on('jump', (e) => out.hitos.push(['salto a ' + e.to, T()])); u.on('planet', (e) => out.hitos.push(['llega a ' + e.id, T()]));
     await u.ready; out.hitos.push(['ready', T()]); let ended = false; u.complete.then(() => { ended = true; out.hitos.push(['los siete', T()]); }); const done = [];
     const limit = performance.now() + 240000; while ((!ended || !out.hitos.some((h) => h[0].startsWith('llega'))) && performance.now() < limit) { const s = u._state(); for (const id of s.done || []) if (!done.includes(id)) { done.push(id); out.mundos.push([id, T()]); } await wait(30); }
+    out.marcas = performance.getEntriesByType('mark').filter((m) => m.name.startsWith('universo:')).map((m) => [m.name.slice(9), Math.round(m.startTime - t1)]);
     await open; const L = window.__L, z = (l) => l.filter((x) => (x[0] ?? x) >= t1 - 5).map((x) => Array.isArray(x) ? [Math.round(x[0] - t1), Math.round(x[1]), ...x.slice(2)] : Math.round(x - t1)); out.links = z(L.links); out.slow = z(L.slow); out.stops = z(L.stops); out.frames = z(L.frames); window.__close?.(); return out; }, planet).catch((e) => ({ fallo: e.message }));
   console.log('\n### ' + label); if (r.fallo) { console.log('FALLO', r.fallo); await pg.close(); return; }
   console.log('  ' + r.gpu); console.log('  hitos    ' + r.hitos.map((x) => x.join(' ')).join(' · ')); if (r.mundos.length) console.log('  listos   ' + r.mundos.map((x) => x.join(' ')).join(' · '));
+  if (r.marcas?.length) console.log('  carga    ' + r.marcas.map((x) => x.join(' ')).join(' · '));
   const cut = r.hitos.find((h) => h[0] === 'ready')[1], jump = r.hitos.find((h) => h[0].startsWith('salto'))?.[1] ?? 1e9, land = r.hitos.find((h) => h[0].startsWith('llega'))?.[1] ?? 1e9;
   const stage = (t) => t < cut ? 'antes de verse' : t < jump ? 'esperando' : t < land ? 'primer salto' : 'después';
   for (const s of ['antes de verse', 'esperando', 'primer salto', 'después']) {
@@ -42,11 +44,29 @@ async function visit(cx, page, planet, label) {
   console.log('  paradas  ' + r.stops.filter((x) => x[0] < land + 6000).slice(0, 40).map((x) => x.join('+')).join(' ')); if (errs.length) console.log('  CONSOLA  ' + [...new Set(errs)].join('\n           '));
   await pg.close();
 }
+async function programs(cx) {
+  const pg = await cx.newPage(); await pg.route(/fonts\.g(oogleapis|static)\.com/, (r) => r.abort()); await pg.goto(base + 'embed.html', { waitUntil: 'load' });
+  const r = await pg.evaluate(async () => {
+    const { createUniverse } = await import('./universo.js'), stage = document.getElementById('stage'), c = stage.appendChild(document.createElement('canvas')), u = createUniverse({ canvas: c, container: stage, intro: false });   // never started: nothing else is going on
+    const R = u.renderer, gl = R.getContext(), par = R.extensions.has('KHR_parallel_shader_compile'), out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)); await u.complete;
+    const rt = u.composer.renderTarget2, tiny = rt.clone(); tiny.setSize(64, 36); const round = () => { const t = performance.now(); gl.getProgramParameter(cur.program, 0x91B1); return performance.now() - t; }; let cur = null, k = 0;
+    const fence = async () => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); const t = performance.now(); while (gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED) await wait(1); gl.deleteSync(f); return performance.now() - t; };
+    for (const pass of [0, 1]) for (const s of u.planets()) {
+      const w = u.scene.children.find((o) => o.position.equals(u._where(s.id))), parts = []; w.traverse((o) => { if (o.material?.isShaderMaterial && o.geometry) parts.push(o); });
+      for (const o of parts) {
+        const old = o.material, m = old.clone(); m.defines = { ...old.defines, ['VUELTA_' + (pass ? 'X' : 'Y') + k++]: 1 }; m.uniforms = old.uniforms; o.material = m; const vis = o.visible, fc = o.frustumCulled; o.visible = true; o.frustumCulled = false; await fence();
+        const t0 = performance.now(); R.setRenderTarget(tiny); R.compile({ traverse: (f) => f(o), traverseVisible() {} }, u.camera, null); R.setRenderTarget(null); const js = performance.now() - t0; cur = [...R.properties.get(m).programs.values()][0]; const gpu = round(); const t1 = performance.now(); while (par && !gl.getProgramParameter(cur.program, 0x91B1)) await wait(4); const link = performance.now() - t1; if (pass) await wait(400);
+        const t2 = performance.now(); R.debug.checkShaderErrors = false; R.setRenderTarget(tiny); R.render(o, u.camera); R.setRenderTarget(null); const draw = performance.now() - t2; const done = await fence(); out.push([s.id + (pass ? ' +400' : ''), o.type, js, gpu, link, draw, done].map((x) => typeof x === 'number' ? +x.toFixed(1) : x)); o.material = old; m.dispose(); o.visible = vis; o.frustumCulled = fc;
+      } }
+    return out; }).catch((e) => [['FALLO ' + e.message]]);
+  console.log('\n### Cada programa por separado (ms): página al lanzarlo · proceso gráfico al lanzarlo · compilar · página al dibujarlo por primera vez · tarjeta hasta acabar'); for (const x of r) console.log('  ' + x.join(' ')); await pg.close();
+}
 const args = ['--ignore-gpu-blocklist', '--enable-gpu', `--use-angle=${angle}`, ...(angle === 'swiftshader' ? ['--use-gl=angle', '--enable-unsafe-swiftshader'] : [])];
 for (const c of cases) {
   const [page, cores, planet, visits] = c.split(':'), user = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || '/tmp', 'perfil-'));   // a new profile each time: nothing compiled beforehand
   let cx = null; for (const channel of process.platform === 'win32' ? ['chrome', 'msedge'] : [undefined]) { try { cx = await chromium.launchPersistentContext(user, { channel, args, headless: true, viewport: { width: size[0], height: size[1] } }); break; } catch (e) { console.log(String(e.message).split('\n')[0]); } }
   await cx.addInitScript(probe, +cores || 0); if (c === cases[0]) console.log('Chrome', cx.browser()?.version() ?? '', '·', angle);
+  if (page === 'programas') { await programs(cx); await cx.close(); continue; }
   for (let i = 0; i < +(visits || 1); i++) await visit(cx, page, planet && planet !== '-' ? planet : null, `${page} · ${cores} núcleos · ${planet || '-'} · visita ${i + 1}`);
   await cx.close();
 }
