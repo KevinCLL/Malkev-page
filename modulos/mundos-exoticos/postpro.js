@@ -19,7 +19,7 @@ const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0
 
 const BAJAR = /* glsl */`
 varying vec2 vUv;uniform sampler2D tSrc;uniform vec2 uTexel;uniform float uUmbral;uniform float uCodo;
-vec3 S(vec2 o){return min(texture2D(tSrc,vUv+o*uTexel).rgb,vec3(24.0));}
+vec3 S(vec2 o){vec3 c=texture2D(tSrc,vUv+o*uTexel).rgb;return any(isnan(c))?vec3(0.0):clamp(c,0.0,24.0);} // un píxel roto no debe florecer
 float lum(vec3 c){return dot(c,vec3(0.2126,0.7152,0.0722));}
 vec3 karis(vec3 c){return c/(1.0+lum(c));}
 void main(){
@@ -62,7 +62,7 @@ vec3 comprimir(vec3 c){
 }
 float ruido(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){
-  vec3 c=texture2D(tEscena,vUv).rgb;
+  vec3 c=texture2D(tEscena,vUv).rgb;c=any(isnan(c))?vec3(0.0):max(c,vec3(0.0));
   c+=texture2D(tBrillo,vUv).rgb*uFuerza;
   c*=uExposicion;
   vec2 q=(vUv-0.5)*vec2(min(uRes.x/uRes.y,1.6),1.0);

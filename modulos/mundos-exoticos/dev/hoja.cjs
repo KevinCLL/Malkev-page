@@ -52,6 +52,7 @@ const server = http.createServer((req, res) => {
       if (err.length) malos++;
       j.lbl = `${j.t} · ${j.s} · ${j.v}${m?.extras?.Variante ? ' · ' + m.extras.Variante : ''} · civ${m?.civilizacion?.nivel ?? '?'}${err.length ? ' ✗' : ''}`;
       console.log(`${err.length ? '✗' : '✓'} ${j.lbl} · ${m?.nombre ?? ''} · draw ${inf.i?.drawCalls} · tris ${inf.i?.triangles} · ${inf.i?.renderMs} ms (${Date.now() - t0})`);
+      if (inf.i?.hdr) console.log('    hdr ' + JSON.stringify(inf.i.hdr.total) + inf.i.hdr.mallas.map(m => '\n      ' + JSON.stringify(m)).join(''));
       for (const e of err) console.log('    ' + e.replace(/\n/g, '\n    ').slice(0, 1200));
     }
   }

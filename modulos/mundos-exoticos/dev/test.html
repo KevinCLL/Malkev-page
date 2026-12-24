@@ -28,6 +28,7 @@
 //   dist: distancia de cámara (por defecto según extent), moons=0, lightColor=ffaa66
 //   civ=0..5, lunas=N, temp=°C, lock=1  (overrides de opts)
 //   bloom=0 desactiva el posprocesado (HDR + brillo + compresión de altas luces, el mismo de la galería)
+//   hdr=1: comprueba píxeles rotos o disparados malla a malla (hdrtodo=1: informa de todas)
 //   dt=segundos: además del instante t, deja correr dt con la cámara orbitando (no hace falta casi nunca)
 import * as THREE from 'three';
 import { crearPostpro } from '../postpro.js';
@@ -101,6 +102,24 @@ try {
     drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
     programs: renderer.info.programs?.length, glError: err,
   };
+  // hdr=1: busca píxeles rotos (NaN, infinito, negativos) o disparados, y dice qué malla los pinta
+  if (q.get('hdr') === '1') {
+    const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }), bu = new Uint16Array(W * H * 4), tabla = Float32Array.from({ length: 65536 }, (_, i) => THREE.DataUtils.fromHalfFloat(i)), fondo = scene.background; scene.background = null;
+    const mide = () => {
+      renderer.setRenderTarget(rt); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt, 0, 0, W, H, bu); renderer.setRenderTarget(null);
+      const o = { nan: 0, inf: 0, neg: 0, max: 0, mas4: 0 };
+      for (let i = 0; i < bu.length; i++) { if (i % 4 === 3) continue; const x = (bu[i] & 0x7c00) === 0x7c00 ? ((bu[i] & 0x3ff) ? NaN : Infinity) : tabla[bu[i]]; if (x !== x) o.nan++; else if (!isFinite(x)) o.inf++; else { if (x < -0.002) o.neg++; if (x > o.max) o.max = x; if (x > 4) o.mas4++; } }
+      o.max = +o.max.toFixed(2); return o;
+    };
+    const r = { total: mide(), mallas: [] }, hojas = []; p.group.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine) && o.visible) hojas.push(o); });
+    if (r.total.nan || r.total.inf || r.total.neg || r.total.max > 9 || q.get('hdrtodo') === '1') {
+      for (const h of hojas) h.visible = false;
+      hojas.forEach((h, i) => { h.visible = true; const m = mide(); h.visible = false; if (m.nan || m.inf || m.neg || m.max > 9 || q.get('hdrtodo') === '1') r.mallas.push([i, h.name || h.parent?.name || h.type, h.material?.name || '', m]); });
+      for (const h of hojas) h.visible = true;
+    }
+    scene.background = fondo; rt.dispose(); window.__info.hdr = r;
+    if (r.total.nan || r.total.inf || r.total.neg || r.total.max > 40) window.__errors.push('hdr ' + JSON.stringify(r));
+  }
   // dispose test
   if (q.get('dispose') === '1') { p.dispose(); window.__info.disposed = true; window.__info.geomsAfter = renderer.info.memory.geometries; window.__info.texsAfter = renderer.info.memory.textures; }
   window.__done = true;
