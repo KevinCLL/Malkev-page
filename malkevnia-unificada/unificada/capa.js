@@ -229,7 +229,8 @@ export default async function capa(N) {
 
   /* ---------- ¿hay otra interfaz encima de la nave? ---------- */
   const visible = el => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
-  const hayModal = () => modos.actual !== 'nave' || visible($('panel')) || visible($('pause')) || visible($('start'))
+  const escribiendo = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };   // la consola del ordenador, por ejemplo
+  const hayModal = () => modos.actual !== 'nave' || escribiendo() || visible($('panel')) || visible($('pause')) || visible($('start'))
     || !!N.modules?.bitacora?.reader?.isOpen || !!N.modules?.kallax?.isOpen || !!N.modules?.libreria?.abierto
     || !!M.player?.seated || !!N.modules?.mapa?.isExpanded?.()
     || [...document.querySelectorAll('[aria-modal="true"]')].some(visible);
@@ -250,6 +251,8 @@ export default async function capa(N) {
     if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450) return;
     pausa.abrir();
   });
+  // la E que te sienta a la consola pone el foco en su línea de órdenes, y esa misma «e» acababa escrita allí
+  addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey && document.activeElement !== e.target && escribiendo()) e.preventDefault(); });
   if ($('help') && !N.TOUCH) new MutationObserver(() => { const h = $('help'); if (h.innerHTML && !/Esc/.test(h.textContent)) h.insertAdjacentHTML('beforeend', ' · <b>Esc</b> pausa'); }).observe($('help'), { childList: true });
   try { const mapa = N.modules?.mapa, salas = M.layout?.rooms || []; if (mapa?.teleportTo && salas.length) crearListaSalas({ mapa, salas, actual: () => N.lastRoom?.id }); } catch (e) { console.warn('lista de salas', e); }
   if (N.TOUCH) {

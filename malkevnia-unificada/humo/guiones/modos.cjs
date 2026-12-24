@@ -21,7 +21,7 @@ module.exports = async ({ page, foto, pasos, espera, seg, movil }) => {
   console.log('     textos:', JSON.stringify(pistas));
   // salir: el botón de volver del modo, o Esc
   if (process.env.ESC) await page.keyboard.press('Escape');
-  const boton = await ev(() => { const b = [...document.querySelectorAll('.mk-modo button, #uniWrap button, body > div button')].filter(b => b.offsetParent && /volver a la nave|volver al puente/i.test(b.textContent + (b.getAttribute('aria-label') || '')))[0]; if (b) b.click(); return b ? b.textContent.trim() || b.getAttribute('aria-label') : null; });
+  const boton = await ev(() => { const b = document.querySelector('#uniWrap [data-a="exit"], #uniWrap [data-k="exit"]') || [...document.querySelectorAll('.mk-modo button, #uniWrap button, body > div button')].filter(b => b.offsetParent && /volver a la nave|volver al puente/i.test(b.textContent + (b.getAttribute('aria-label') || '')))[0]; if (b) b.click(); return b ? b.textContent.trim() || b.getAttribute('aria-label') : null; });
   const t1 = Date.now(); let fuera = false;
   for (let i = 0; i < 300 && Date.now() - t1 < 30000; i++) { await pasos(1); await espera(100); if ((await estado()).modo === 'nave') { fuera = true; break; } }
   await pasos(3); await espera(900); await pasos(2); const despues = await estado();

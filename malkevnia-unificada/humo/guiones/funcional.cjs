@@ -53,7 +53,7 @@ module.exports = async ({ page, foto, pasos, espera, movil }) => {
     di(await ev(() => document.getElementById('roomName').textContent) === 'Biblioteca', 'tocar «Biblioteca» lleva a la biblioteca', await ev(() => document.getElementById('roomName').textContent));
     await espera(1200); await pasos(3); await foto('biblioteca-movil');
     if (!await ev(() => window.Malkevnia.modules?.mapa?.isExpanded?.() ?? window.__mapa.isExpanded())) { await page.tap('#mk-barra [data-k="plano"]'); await espera(400); await pasos(2); }
-    const cerrado = await ev(() => { const n = window.Malkevnia; const b = [...document.querySelectorAll('button')].find(b => b.offsetParent && /cerrar|volver|✕|×/i.test(b.textContent + (b.getAttribute('aria-label') || ''))); b?.click(); return b ? (b.getAttribute('aria-label') || b.textContent) : null; });
+    const cerrado = await ev(() => { const n = window.Malkevnia; const b = [...document.querySelectorAll('.mn-overlay button')].find(b => b.offsetParent && /cerrar|volver|✕|×/i.test(b.textContent + (b.getAttribute('aria-label') || ''))); b?.click(); return b ? (b.getAttribute('aria-label') || b.textContent) : null; });
     await espera(400); await pasos(2);
     di(await ev(() => !window.Malkevnia.modal), 'y se cierra con su botón', cerrado);
   }
