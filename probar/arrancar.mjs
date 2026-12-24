@@ -204,7 +204,7 @@ async function paso(texto, fn) {
   const desde = performance.now();
   process.stdout.write(`  … ${texto}${process.stdout.isTTY ? '\r' : '\n'}`);
   const resultado = await fn();
-  console.log(`  ✓ ${texto} (${((performance.now() - desde) / 1000).toFixed(1)} s)`);
+  if (!cerrando) console.log(`  ✓ ${texto} (${((performance.now() - desde) / 1000).toFixed(1)} s)`);
   return resultado;
 }
 
