@@ -11,7 +11,7 @@ const ENTRADA = '/bitacora/proyecto-arca-trasfondo';
 
 async function abrirComentarios(page: Page) {
   await page.goto(ENTRADA);
-  const zona = page.getByRole('region', { name: 'Transmisiones de la tripulación' });
+  const zona = page.getByRole('region', { name: 'Transmisiones recibidas' });
   await zona.scrollIntoViewIfNeeded(); // la isla Vue se hidrata al verse (client:visible)
   await expect(zona.getByRole('button', { name: 'Enviar' })).toBeVisible();
   return zona;

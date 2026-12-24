@@ -12,7 +12,7 @@ test.describe('Puente de mando', () => {
     const res = await page.goto('/');
     expect(res?.status()).toBe(200);
     await expect(page).toHaveTitle('La Malkevnia');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bienvenido a bordo');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Te damos la bienvenida a bordo');
 
     const panel = page.getByRole('region', { name: 'Salas de la nave' });
     await expect(panel.getByRole('link')).toHaveCount(destinos.length);
@@ -32,7 +32,7 @@ test.describe('Puente de mando', () => {
 
   test('enseña las últimas entradas de la bitácora', async ({ page }) => {
     await page.goto('/');
-    const ultimas = page.getByRole('region', { name: 'Últimas entradas de la bitácora' }).getByRole('listitem');
+    const ultimas = page.getByRole('region', { name: 'Últimas anotaciones' }).getByRole('listitem');
     await expect(ultimas).toHaveCount(3);
     // Si sale la entrada testigo, la web lee de PostgreSQL o del catálogo. No tiene por qué ser la primera: las
     // pruebas del panel publican las suyas a la vez.
@@ -75,8 +75,8 @@ test.describe('Servidor', () => {
   test('una ruta que no existe da la página 404', async ({ page }) => {
     const res = await page.goto('/sector-que-no-existe');
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Este sector no aparece en las cartas');
-    await expect(page.getByRole('link', { name: 'Vuelve al puente' })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sector sin cartografiar');
+    await expect(page.getByRole('link', { name: 'Volver al puente', exact: true })).toHaveAttribute('href', '/');
   });
 
   test('el RSS de siempre sigue vivo', async ({ request }) => {

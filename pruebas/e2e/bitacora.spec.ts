@@ -65,7 +65,7 @@ test.describe('Bitácora', () => {
     await expect(page.locator(cuerpo).getByRole('link', { name: 'Enlace antiguo' })).toHaveAttribute('href', '/bitacora/proyecto-arca-trasfondo');
     if (FUENTE === 'catalogo') {
       // Con el catálogo detrás, las entradas llevan comentarios (contra /api/v1, en el mismo origen)
-      const comentarios = page.getByRole('region', { name: 'Transmisiones de la tripulación' });
+      const comentarios = page.getByRole('region', { name: 'Transmisiones recibidas' });
       await comentarios.scrollIntoViewIfNeeded(); // la isla Vue se hidrata al verse (client:visible)
       await expect(comentarios.getByText('Aún no hay comentarios.')).toBeVisible();
     }
@@ -98,7 +98,7 @@ test.describe('Bitácora', () => {
   test('una entrada que no existe da 404', async ({ page }) => {
     const res = await page.goto('/bitacora/esta-entrada-no-existe');
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Este sector no aparece en las cartas');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sector sin cartografiar');
   });
 });
 
