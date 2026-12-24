@@ -190,7 +190,7 @@ export function crearVisor(raiz, opciones = {}) {
       vertexShader: `attribute float aFin;attribute vec3 aCol;uniform float uSalto;uniform float uAvance;varying vec3 vC;
         void main(){float z=mod(position.z+uAvance+900.0,1800.0)-900.0-900.0;z-=aFin*uSalto*uSalto*340.0;vec4 p=vec4(position.xy,min(z,-1.0),1.0);
         vC=aCol*(1.0-aFin)*uSalto*smoothstep(-1800.0,-900.0,z)*1.5;gl_Position=projectionMatrix*p;}`,
-      fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}',
+      fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(max(vC,vec3(0.0)),1.0);}', // en la punta de la línea el color se extrapola y llega a bajar de cero
     }));
     const estelas = new THREE.LineSegments(lg, lm); estelas.name = 'estelas'; estelas.frustumCulled = false; estelas.renderOrder = -4;
     scene.add(estelas); scene.userData.estelas = estelas;

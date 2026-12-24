@@ -262,7 +262,7 @@ function pxMallar(THREE, capas, o = {}) {
   G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   G.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(nor), 4, true));
   G.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 3));
-  G.setAttribute('aInf', new THREE.BufferAttribute(Uint8Array.from(inf), 4, false));
+  G.setAttribute('aInf', new THREE.BufferAttribute(Uint8Array.from(inf), 4, true)); // normalizado: con bytes sin normalizar, Direct3D compila otro sombreador al dibujar cada malla
   G.setAttribute('aOcl', new THREE.BufferAttribute(Uint8Array.from(ocl), 4, true));
   G.setIndex(idx);
   return G;
@@ -305,7 +305,7 @@ function* pxMallaRejilla(THREE, G, nivel, o) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
   g.setAttribute('aUv', new THREE.BufferAttribute(uv, 3));
-  g.setAttribute('aInf', new THREE.BufferAttribute(inf, 4, false));
+  g.setAttribute('aInf', new THREE.BufferAttribute(inf, 4, true));
   g.setAttribute('aOcl', new THREE.BufferAttribute(ocl, 4, true));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
@@ -320,7 +320,7 @@ attribute vec4 aIns;
 uniform vec3 uLightDir;uniform float uTime;
 varying vec3 vUvB;varying vec4 vInf;varying vec4 vOcl;varying vec3 vWN;varying vec3 vWP;varying vec3 vRad;varying vec3 vPo;varying vec3 vNo;varying vec3 vLo;
 void main(){
-  vec3 p=position,n=normal;vUvB=aUv;vInf=aInf;vOcl=aOcl;
+  vec3 p=position,n=normal;vUvB=aUv;vec4 inf=floor(aInf*255.0+0.5);vInf=inf;vOcl=aOcl;
   #ifdef OBJ
     #if ANIM==1
       // moneda u objeto que gira: 12 poses por vuelta, con un saltito
@@ -336,8 +336,8 @@ void main(){
       float fr=floor(uTime*6.0);float al=0.5+0.5*sin(fr*0.55+aIns.x*40.0)*cos(fr*0.31+aIns.x*23.0);
       p.y*=max(1.0,floor(al*aIns.z*8.0+0.5));
     #endif
-    vInf.w=fract(aIns.x*7.31+aInf.w/255.0)*255.0;vInf.z=aIns.w*255.0;
-    if(aIns.y>0.5){ if(abs(aInf.x-11.0)<0.5)vInf.x=aIns.y>1.5?16.0:14.0; if(abs(aInf.x-8.0)<0.5)vInf.x=28.0; }
+    vInf.w=fract(aIns.x*7.31+inf.w/255.0)*255.0;vInf.z=aIns.w*255.0;
+    if(aIns.y>0.5){ if(abs(inf.x-11.0)<0.5)vInf.x=aIns.y>1.5?16.0:14.0; if(abs(inf.x-8.0)<0.5)vInf.x=28.0; }
     p=(instanceMatrix*vec4(p,1.0)).xyz;n=normalize(mat3(instanceMatrix)*n);
   #endif
   vPo=p;vNo=n;vec4 w=modelMatrix*vec4(p,1.0);vWP=w.xyz;vWN=mat3(modelMatrix)*n;

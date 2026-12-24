@@ -221,6 +221,7 @@ Para tocar un sombreador o la forma de construir un mundo sin romper nada:
 | `node dev/banco.mjs lejos - todos` | ¿Se amontona algo al ver el mundo de lejos? |
 | `node dev/negros.mjs --parte 1/5` | Recorre el atlas entero, viajes incluidos, y mira cada fotograma: ni píxeles rotos ni cuadrados negros. |
 | `node dev/saltos.mjs --via nave --pasos "abrir; sig; otra; civ 4"` | ¿Qué para la imagen al abrir y al viajar? Programas que se estrenan a la vista, esperas al compilador, subidas y cálculo. |
+| `node dev/atributos.mjs` | ¿Hay algún atributo de geometría que obligue a Direct3D a compilar otro sombreador al dibujarlo? |
 | `node dev/viajes-test.mjs --semilla 3` | Un mono que toca todos los mandos a destiempo. |
 | `node dev/montaje-test.mjs --raiz dist/modulo` | Abre y cierra el atlas como lo hace la nave. |
 | `D3D=<carpeta> bash dev/direct3d/mide.sh vivo` | Lo que tardan sus sombreadores en el compilador de Windows, con Wine. Lo prepara `montar.sh`, en `modulos/superficies/pruebas/direct3d/`. `ver.sh` dice en qué se va el tiempo. |

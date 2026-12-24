@@ -103,6 +103,7 @@ Chrome en Windows traduce cada sombreador a Direct3D, y ese compilador copia cad
 - **`mxRuido(p, oct, cresta)`** vale por `fbm` y por `ridged` con una sola copia, para pedir los dos desde el mismo bucle.
 - Las variantes de un tipo, con `#define` y no con un `uniform`: así cada programa lleva solo lo suyo.
 - Dentro de un bucle, `textureLod` y no `texture2D`: Direct3D no admite derivadas ahí y despliega el bucle entero.
+- Los atributos de geometría, en `Float32Array` o, si van en bytes, normalizados y de cuatro en cuatro (`new BufferAttribute(bytes, 4, true)`, y en el sombreador `floor(aDato * 255.0 + 0.5)`). Con bytes sin normalizar, Direct3D compila otro sombreador la primera vez que dibuja cada malla. Lo vigila `node dev/atributos.mjs`.
 
 ## Construir sin parar la imagen
 
