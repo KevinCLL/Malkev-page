@@ -136,6 +136,13 @@ const lookupSource = computed(() => ({
   book: 'Open Library', rpg: 'Open Library', manga: 'AniList', film: 'TMDB', series: 'TMDB', boardgame: 'BoardGameGeek', videogame: null,
 })[form.kind])
 
+async function uploadCover(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  try { form.cover_url = (await api.upload(file)).url } catch (err) { toast(err.message, 'error') }
+  e.target.value = ''
+}
+
 /* ---------- Nota ---------- */
 const pendingRating = ref('')
 const score = ref(7)
@@ -265,6 +272,7 @@ const publicUrl = computed(() => item.value && `/api/v1/items/${item.value.kind}
         <section class="panel panel-pad cover-box">
           <Cover :item="{ title: form.title || '?', cover_url: form.cover_url, color: form.color }" :size="150" />
           <label class="field" style="width: 100%"><span>URL de la portada</span><input v-model="form.cover_url" class="input" placeholder="https://…" /></label>
+          <label class="btn btn-sm"><AppIcon name="upload" :size="14" /> Subir imagen<input type="file" accept="image/*" hidden @change="uploadCover" /></label>
           <label class="field" style="width: 100%">
             <span>Color (lomos y cajas)</span>
             <div class="lookup-row">

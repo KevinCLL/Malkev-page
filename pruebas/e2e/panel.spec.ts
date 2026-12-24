@@ -169,6 +169,12 @@ test.describe('Panel del capitán, por dentro', () => {
     await expect(portada).toHaveJSProperty('tagName', 'SPAN');
     await url.fill(subida);
     await expect(portada).toHaveJSProperty('tagName', 'IMG');
+
+    // Y se puede subir desde la propia ficha.
+    await url.fill('');
+    await page.locator('.cover-box input[type=file]').setInputFiles({ name: 'cartel.png', mimeType: 'image/png', buffer: await foto(page, '#8be3e0') });
+    await expect(url).toHaveValue(/^\/uploads\/.*cartel-.*\.png$/);
+    await expect(portada).toHaveJSProperty('tagName', 'IMG');
   });
 
   test('una búsqueda que tarda no pisa a la siguiente', async ({ page }) => {

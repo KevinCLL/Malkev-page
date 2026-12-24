@@ -84,6 +84,15 @@ test('crear, puntuar, ocultar y buscar items', { skip }, async () => {
   assert.equal((await call('GET', '/items?kind=nope')).status, 400)
 })
 
+test('la portada que cambia el capitán queda apuntada en su ficha', { skip }, async () => {
+  const { data } = await call('POST', '/admin/items', { kind: 'film', title: 'Nostalgia', cover_url: 'https://una.example/a.jpg', meta: { runtime: 125 } })
+  const guardar = async (cambios) => (await call('PATCH', `/admin/items/${data.id}`, cambios)).data.meta
+  assert.deepEqual(await guardar({ year: 1983, cover_url: 'https://una.example/a.jpg' }), { runtime: 125 }, 'guardar sin cambiarla no cuenta')
+  assert.deepEqual(await guardar({ cover_url: '/uploads/otra.png' }), { runtime: 125, portada: 'capitan' })
+  // El panel manda siempre los datos extra: si los que tiene son de antes, la marca no se pierde.
+  assert.deepEqual(await guardar({ cover_url: '/uploads/otra.png', meta: { runtime: 126 } }), { runtime: 126, portada: 'capitan' })
+})
+
 test('colecciones con huecos', { skip }, async () => {
   const col = await call('POST', '/admin/collections', { name: 'Kallax de prueba', kind: 'kallax', rows: 4, cols: 4 })
   assert.equal(col.status, 201)

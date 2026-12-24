@@ -74,6 +74,7 @@ el panel, en Ajustes. `ADMIN_PASSWORD` solo cuenta mientras no haya cuenta: camb
   cambios en bloque (ocultar, destacar, borrar).
 - **Ficha**: al añadir algo se busca por título en Open Library, TMDB, AniList o BoardGameGeek y se rellenan portada,
   autoría, año y sinopsis. Tú pones la nota (con historial y reseña), el estado, las fechas, las etiquetas y dónde va.
+  La portada también se puede subir.
 - **Colecciones**: el mueble hueco a hueco (respeta los huecos dobles de las Kallax), lo que hay dentro, reordenar
   arrastrando y añadir desde el catálogo.
 - **Etiquetas**: renombrar, color, fusionar y borrar.

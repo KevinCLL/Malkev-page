@@ -62,19 +62,39 @@ async function tmdb(kind, q) {
   const type = kind === 'series' ? 'tv' : 'movie'
   // Admite tanto la clave v3 como el token v4 (que empieza por "eyJ").
   const isBearer = key.startsWith('eyJ')
-  const url = `https://api.themoviedb.org/3/search/${type}?query=${encodeURIComponent(q)}&language=es-ES${isBearer ? '' : `&api_key=${key}`}`
-  const data = await getJson(url, isBearer ? { headers: { Authorization: `Bearer ${key}` } } : {})
-  return (data.results || []).slice(0, 8).map((r) => ({
-    title: r.title || r.name,
-    original_title: (r.original_title || r.original_name) !== (r.title || r.name) ? (r.original_title || r.original_name) : null,
-    creator: '',
-    synopsis: r.overview || '',
-    year: Number((r.release_date || r.first_air_date || '').slice(0, 4)) || null,
-    cover_url: r.poster_path ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : null,
-    external_ids: { tmdb: r.id },
-    meta: {},
+  const get = (path, params) => {
+    const qs = new URLSearchParams({ language: 'es-ES', ...params, ...(isBearer ? {} : { api_key: key }) })
+    return getJson(`https://api.themoviedb.org/3${path}?${qs}`, isBearer ? { headers: { Authorization: `Bearer ${key}` } } : {})
+  }
+  const { results = [] } = await get(`/search/${type}`, { query: q })
+  // La búsqueda no dice quién la dirige ni cuánto dura: eso está en la página de cada una. Si alguna falla, vale lo que hay.
+  return Promise.all(results.slice(0, 8).map(async (found) => {
+    const r = await get(`/${type}/${found.id}`, { append_to_response: 'credits,external_ids' }).catch(() => found)
+    const title = r.title || r.name
+    const original = r.original_title || r.original_name
+    const people = kind === 'series' ? r.created_by : r.credits?.crew?.filter((c) => c.job === 'Director')
+    return {
+      title,
+      original_title: original !== title ? original : null,
+      creator: (people || []).slice(0, 2).map((p) => p.name).join(', '),
+      synopsis: r.overview || '',
+      year: Number((r.release_date || r.first_air_date || '').slice(0, 4)) || null,
+      cover_url: r.poster_path ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : null,
+      external_ids: withValue({ tmdb: r.id, imdb: r.external_ids?.imdb_id }),
+      // Con los nombres que usan los importadores: de aquí salen los créditos y el fotograma de la sala de cine.
+      meta: withValue({
+        genres: r.genres?.map((g) => g.name),
+        runtime: r.runtime,
+        tagline: r.tagline,
+        seasons: r.number_of_seasons,
+        episodes: r.number_of_episodes,
+        backdrop_url: r.backdrop_path && `https://image.tmdb.org/t/p/w1280${r.backdrop_path}`,
+      }),
+    }
   }))
 }
+
+const withValue = (fields) => Object.fromEntries(Object.entries(fields).filter(([, v]) => (Array.isArray(v) ? v.length : v)))
 
 function xmlAttr(xml, tag, attr = 'value') {
   const m = xml.match(new RegExp(`<${tag}[^>]*\\b${attr}="([^"]*)"`))

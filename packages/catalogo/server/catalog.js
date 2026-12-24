@@ -189,8 +189,11 @@ export async function saveItem(id, body) {
   return tx(async (client) => {
     let current = null
     if (id != null) {
-      current = (await client.query('SELECT id, kind, slug, title FROM items WHERE id = $1', [id])).rows[0]
+      current = (await client.query('SELECT id, kind, slug, title, cover_url, meta FROM items WHERE id = $1', [id])).rows[0]
       if (!current) throw httpError(404, 'No encuentro eso en el catálogo.')
+      // La nave lleva empaquetadas sus portadas: la que cambia el capitán se apunta en la ficha para que valga más.
+      const changed = 'cover_url' in data && data.cover_url !== current.cover_url
+      if (changed || current.meta.portada === 'capitan') data.meta = { ...(data.meta ?? current.meta), portada: 'capitan' }
     } else {
       if (!data.kind) throw httpError(400, 'Falta el tipo.')
       if (!data.title) throw httpError(400, 'Falta el título.')

@@ -97,8 +97,8 @@ los ficheros de datos de la nave con lo que hay en él; sin catálogo, o si no c
 | `modulos/kallax-3d/kallax-data.js` | Las cajas de las dos Kallax, cada una en su hueco | `src/lib/coleccion.ts` |
 | `modulos/ordenador-abordo/datos-base.js` | Dónde está cada juego, para el ordenador | `src/lib/coleccion.ts` |
 
-Lo que ya traía la build conserva sus portadas, que van empaquetadas en ella; en el cine, un cartel subido desde la consola
-sustituye al suyo. Lo nuevo sale con la portada del catálogo en el cine, y con una dibujada en la biblioteca y las Kallax.
+Lo que ya traía la build conserva sus portadas, que van empaquetadas en ella, hasta que el capitán ponga otra en la ficha.
+De momento las portadas del catálogo solo se ven en el cine: en la biblioteca y las Kallax, lo nuevo sale con una dibujada.
 
 > **Ojo con el tamaño del repo.** La nave son unos 38 MB, casi todo láminas de portadas, y cada
 > versión nueva de una lámina se queda en el historial de git. Sincroniza cuando haya algo que

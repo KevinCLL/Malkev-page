@@ -15,6 +15,10 @@ Solo se ve desde tu ordenador, y no toca malkevnia.com. Lo que escribas, comente
 Lo que cambies en la consola se ve también a bordo: una entrada en la bitácora, una peli en el cine, un libro en la
 biblioteca o un juego en su hueco de la Kallax. Si tienes la nave abierta, recárgala.
 
+Al añadir una peli o una serie, la consola la busca en TMDB y rellena la ficha. Para eso necesita tu clave en
+`TMDB_API_KEY`: en PowerShell, `$env:TMDB_API_KEY = 'tu clave'` antes de `node probar`. Los libros y los mangas se buscan
+sin clave.
+
 ## Si ya tienes el repo y no quieres mover tu rama
 
 ```bash

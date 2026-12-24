@@ -83,9 +83,10 @@ test.describe('Con el catálogo', () => {
     const kallax1 = collections.find((c: { slug: string }) => c.slug === 'kallax-1').id;
 
     // Cine: una con otra nota y otro cartel, una que se oculta y una nueva.
-    const cartel = await api.subir(await foto(page, '#a184ff'));
-    await api.cambiar(await busca('film', 'Primer'), { rating: 4, cover_url: cartel });
+    const otro = 'https://image.tmdb.org/t/p/w500/otro-cartel.jpg';
+    await api.cambiar(await busca('film', 'Primer'), { rating: 4, cover_url: otro });
     await api.cambiar(await busca('film', 'El club de la lucha'), { hidden: true });
+    const cartel = await api.subir(await foto(page, '#a184ff'));
     const peli = await api.crear('/admin/items', { kind: 'film', title: unico('Stalker'), creator: 'Andréi Tarkovski', year: 2031, rating: 10, cover_url: cartel });
     // Biblioteca: uno que se acaba y uno que se empieza.
     await api.cambiar(await busca('book', 'La biblioteca de Babel'), { status: 'done', rating: 9 });
@@ -101,7 +102,7 @@ test.describe('Con el catálogo', () => {
       const encontrar = <T, K extends keyof T>(lista: T[], campo: K, valor: T[K]) => lista.find((x) => x[campo] === valor);
 
       expect(ahora.cine[0], 'la mejor nota y la más reciente, la primera').toMatchObject({ title: peli.title, director: 'Andréi Tarkovski', rating: 10, poster: cartel });
-      expect(encontrar(ahora.cine, 'title', 'Primer'), 'el resto de su ficha no cambia').toEqual({ ...encontrar(build.cine, 'title', 'Primer'), rating: 4, poster: cartel });
+      expect(encontrar(ahora.cine, 'title', 'Primer'), 'el resto de su ficha no cambia').toEqual({ ...encontrar(build.cine, 'title', 'Primer'), rating: 4, poster: `${otro}?nave` });
       expect(ahora.cine.map((p) => p.title)).not.toContain('El club de la lucha');
 
       const babel = 'La biblioteca de Babel';

@@ -189,7 +189,7 @@ de 64 KB (`413`); con sesión, 5 MB.
 | `DELETE /auth/sessions/:id` | Cierra esa sesión (si es la tuya, es cerrar sesión) |
 | `GET /auth/events` | Los 30 últimos intentos: `outcome` es `ok`, `ok_recovery`, `password_ok` (contraseña correcta, pero no pasó del código), `bad_password`, `bad_code` o `blocked` |
 | `GET /admin/stats` | Como `/stats`, con borradores, programadas, comentarios pendientes y `to_review` (fichas por revisar, ver abajo) |
-| `GET /admin/lookup?kind=&q=` | Autocompletado: Open Library (libros, rol), TMDB (pelis, series; necesita `TMDB_API_KEY`), AniList (manga), BoardGameGeek |
+| `GET /admin/lookup?kind=&q=` | Autocompletado: Open Library (libros, rol), TMDB (pelis, series; necesita `TMDB_API_KEY`), AniList (manga), BoardGameGeek. De las pelis trae también dirección, géneros, duración, frase y fotograma |
 | `GET /admin/items` | Como el público, más `hidden=true` / `hidden=false` y `review=true` (por revisar, ver abajo), y con `notes` y `hidden` en cada item (máx. 500) |
 | `POST /admin/items` | Crea. Campos de Item más `tags: ["nombre"…]` y `collections: ["slug"…]` |
 | `GET/PATCH/DELETE /admin/items/:id` | `PATCH` cambia solo los campos que mandes |
@@ -220,3 +220,6 @@ ficha con TMDB, Open Library o AniList (`{ provider, estado, score }`). `review=
 (o elige la obra buena en el panel), el panel guarda `meta.revisado = { estado, en }` con el estado aceptado: va fuera
 de `meta.import`, que el importador reescribe en cada pasada, y la ficha solo vuelve a salir si una importación
 posterior da otro estado.
+
+**Portadas.** Al cambiar `cover_url` con un `PATCH`, la ficha guarda `meta.portada = "capitan"`. La nave lleva empaquetadas
+las portadas de lo que ya estaba, y así sabe cuándo tiene que enseñar otra.

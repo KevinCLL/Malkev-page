@@ -42,6 +42,7 @@ interface Ficha {
     origin?: string;
     sticker?: string;
     doubt?: unknown;
+    portada?: string;
   };
 }
 
@@ -105,8 +106,18 @@ const cambiados = (campos: object, build: object) => {
   const igual = new Map(Object.entries(build).map(([k, v]) => [k, JSON.stringify(v)]));
   return Object.fromEntries(Object.entries(campos).filter(([k, v]) => JSON.stringify(v ?? null) !== (igual.get(k) ?? 'null')));
 };
-/** Las portadas de la build valen más que las de otras webs, pero no más que una que haya subido el capitán. */
-const portadaSubida = (x: Ficha) => (x.cover_url?.startsWith('/uploads/') ? x.cover_url : null);
+/**
+ * La portada que ha puesto el capitán en lugar de la que trae la build. Las de Filmaffinity y Goodreads no: son las que
+ * venían con la colección, y esas webs no dejan usar sus imágenes desde otra.
+ */
+const portadaPropia = (x: Ficha) =>
+  x.meta.portada === 'capitan' && !/^https?:\/\/(pics\.filmaffinity|i\.gr-assets)\.com\//.test(x.cover_url ?? '') ? x.cover_url : null;
+
+/**
+ * TMDB solo da permiso para dibujar una imagen en 3D si se le pide, y la consola la enseña sin pedirlo. Con la dirección
+ * algo distinta, el navegador no le pasa a la nave la copia que guardó de la consola, que ahí no sirve.
+ */
+const paraDibujar = (url?: string | null) => url?.replace(/^https:\/\/image\.tmdb\.org\/[^?]+$/, '$&?nave');
 
 const CABECERA = '// Lo contesta la web con lo que hay ahora en la consola del capitán (web/src/lib/coleccion.ts).\n';
 
@@ -158,8 +169,8 @@ async function cine(): Promise<string | null> {
   const lista = actuales.map((x) => {
     const p = build.get(x);
     const cambios = p
-      ? cambiados({ ...datosDePelicula(x), ...conValor({ poster: portadaSubida(x) }) }, p)
-      : { ...datosDePelicula(x), ...conValor({ poster: x.cover_url, backdrop: x.meta.backdrop_url?.replace('/t/p/w1280/', '/t/p/w780/') }) };
+      ? cambiados({ ...datosDePelicula(x), ...conValor({ poster: paraDibujar(portadaPropia(x)) }) }, p)
+      : { ...datosDePelicula(x), ...conValor({ poster: paraDibujar(x.cover_url), backdrop: paraDibujar(x.meta.backdrop_url?.replace('/t/p/w1280/', '/t/p/w780/')) }) };
     return { sitio: p ? sitio.get(p)! : null, cambios, nota: x.rating ?? 0, anio: x.year ?? 0 };
   });
   // El mismo orden que la build: por nota y por año. Los empates, como están en ella, y lo nuevo detrás.
@@ -228,7 +239,7 @@ async function biblioteca(): Promise<string | null> {
   const conocidos = LIBROS.flatMap((l) => {
     const x = ficha.get(l);
     // El color de los mangas lo puso AniList: el lomo se queda con el de su portada.
-    return x ? [{ ...l, ...datosDeLibro(x), ...conValor({ color: l.tipo === 'manga' ? null : x.color, imagen: portadaSubida(x) }) }] : [];
+    return x ? [{ ...l, ...datosDeLibro(x), ...conValor({ color: l.tipo === 'manga' ? null : x.color, imagen: portadaPropia(x) }) }] : [];
   });
   const nuevos = actuales.filter((x) => !build.has(x)).map((x) => ({
     id: `c${x.id}`,
