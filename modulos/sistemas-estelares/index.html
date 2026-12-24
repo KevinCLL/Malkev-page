@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartografía estelar</title>
+<meta name="claude:search" content="Simulador 3D de sistemas estelares de La Malkevnia. Escribes una semilla o eliges un destino y sale un sistema entero con sus estrellas, planetas, lunas, cometas y asteroides: agujeros negros, agujeros de gusano que se cruzan, púlsares, nebulosas y civilizaciones. Se gira y se acerca con el ratón o el dedo, se cambia la velocidad del tiempo y se sigue a cada cuerpo. Fondo oscuro, paneles violeta. Parecido a un planetario, a Space Engine o a un explorador del universo.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Todo el diseño del visor vive en visor.js (prefijo .mkv-carto). Aspecto único y oscuro, a propósito. */
+:root{ --void:#07051a; color-scheme:dark }
+html,body{height:100%;margin:0;background:var(--void)}
+#espera{position:fixed;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#a99bd0;font:500 14px/1.6 system-ui,sans-serif;letter-spacing:.06em}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<p id="espera" role="status">Calculando órbitas…</p>
+<script type="module">
+const espera = document.getElementById('espera');
+try {
+  const { crearVisor } = await import('./visor.js');
+  crearVisor({ usarHash: true, portada: { semilla: 'crisol' } });
+  espera.remove();
+} catch (e) {
+  console.error(e);
+  espera.textContent = 'No se ha podido abrir la vista 3D. Hace falta un navegador con WebGL 2 y conexión para cargar Three.js.';
+  document.querySelectorAll('.mkv-carto').forEach((x) => x.remove());
+}
+</script>
+</body>
+</html>

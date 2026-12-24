@@ -1,0 +1,33 @@
+# Mide la cartografía estelar en Windows, con el Chrome de la máquina y el Direct3D que no necesita tarjeta gráfica: allí los
+# sombreadores se compilan y las cuentas imposibles fallan como en un ordenador de verdad. Solo corre en esta rama de trabajo.
+# Qué se mide en cada parte: modulos/sistemas-estelares/pruebas/windows.sh
+name: Cartografía en Windows
+on:
+  push:
+    branches: [claude/project-thread-ziwg2y]
+    paths: ['modulos/sistemas-estelares/**', '.github/workflows/cartografia-windows.yml']
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [esperas, exoticos, negros-antes, negros-ahora]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      # la nave construida está en la rama de las pruebas: de ella salen los planetas, los mundos exóticos y la cartografía de antes
+      - uses: actions/checkout@v7
+        with:
+          ref: claude/ci-tests-oiy0tm
+          path: nueva
+          sparse-checkout: web/modulos
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bash modulos/sistemas-estelares/pruebas/windows.sh ${{ matrix.parte }}

@@ -1,0 +1,53 @@
+// Prueba en la nave unificada real: consola del puente, abrir, recargar, Esc x2, volver, enlace profundo
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const T3 = path.join(__dirname, 'node_modules/three');
+const modo = process.argv[2] || 'consola';
+(async () => {
+  const browser = await chromium.launch(require('./navegador.cjs'));
+  const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
+  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => { const f = path.join(T3, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')); r.fulfill({ path: f, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
+  await page.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
+  const logs = []; page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 240)); }); page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+  await page.addInitScript(() => { window.__ev = []; for (const n of ['mode', 'modeready', 'loaded', 'start']) addEventListener('malkevnia:' + n, (e) => __ev.push([n, e.detail?.mode ?? null, e.detail?.id ?? null, e.detail?.prev ?? null, n === 'loaded' ? JSON.stringify(e.detail) : !!e.detail?.instancia?.scene])); });
+  const t0 = Date.now(); const T = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
+  await page.goto('http://localhost:' + (process.env.PUERTO || 8932) + '/index.html?intro=0' + (modo === 'enlace' ? '#sistema-crisol' : ''));
+  await page.waitForFunction(() => __ev.some((e) => e[0] === 'loaded'), null, { timeout: 80000 });
+  console.log(T(), 'cargada', (await page.evaluate(() => __ev.find((e) => e[0] === 'loaded')[4])).slice(0, 700));
+  console.log(T(), 'consola', JSON.stringify(await page.evaluate(() => { const c = Malkevnia.sistemasEstelares?.consola; return { api: !!Malkevnia.sistemasEstelares, c: c && { x: c.x, z: c.z }, ints: __nave.interact.filter((i) => i.x > 54).map((i) => [typeof i.label === 'string' ? i.label : 'fn', +i.x.toFixed(1), +i.z.toFixed(1), i.r]) }; })));
+  await page.evaluate(() => document.getElementById('go').click());
+  await page.waitForFunction(() => __ev.some((e) => e[0] === 'start'), null, { timeout: 20000 });
+  if (modo === 'consola') {
+    await page.evaluate(() => Malkevnia.teleport(61.2, 16.9, -Math.PI / 2 + 0.15)); await page.waitForTimeout(2500);
+    await (process.env.FOTO === '0' ? Promise.reject() : page.screenshot({ path: 'nave-consola.png', timeout: 25000 })).then(() => console.log(T(), 'captura de la consola'), () => console.log(T(), 'sin captura del puente: el navegador de pruebas va muy lento'));
+    await page.evaluate(() => { Malkevnia.teleport(62.6, 16.4, -Math.PI / 2); }); await page.waitForTimeout(700);
+    console.log(T(), 'aviso', await page.evaluate(() => document.getElementById('prompt')?.textContent));
+    await page.evaluate(() => { window.__p = __nave.interact.find((i) => /Cartograf/.test(i.label)).run(); __p?.then?.(() => { window.__vuelto = true; }); });
+  }
+  await page.waitForSelector('.mkv-carto canvas', { timeout: 60000 }); await page.waitForTimeout(3000);
+  console.log(T(), 'abierto', JSON.stringify(await page.evaluate(() => ({ seed: Malkevnia.sistemasEstelares.visor?.sistema?.spec.seed, modo: Malkevnia.modos?.actual, ev: __ev.filter((e) => e[0].startsWith('mode')), frames: Malkevnia.renderer.info.render.frame, botones: document.querySelectorAll('.mk-salir').length, exit: !document.querySelector('.mkv-carto [data-act="exit"]').hidden }))));
+  // Puede quedar trabajo de arranque de la nave: se mira hasta que lleve un segundo quieta
+  let f1 = -1, f2 = await page.evaluate(() => Malkevnia.renderer.info.render.frame), v = 0;
+  while (f1 !== f2 && v++ < 25) { await page.waitForTimeout(1000); f1 = f2; f2 = await page.evaluate(() => Malkevnia.renderer.info.render.frame); }
+  console.log(T(), 'la nave deja de renderizar:', f1 === f2, `(en ${v} s)`);
+  await page.screenshot({ path: `nave-${modo}-abierto.png`, timeout: 60000 });
+  await page.evaluate(() => { const v = Malkevnia.sistemasEstelares.visor; v.enfocar(v.sistema.spec.planetas[0].id); });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  console.log(T(), 'Esc 1 (cierra ficha): abierto =', await page.evaluate(() => Malkevnia.sistemasEstelares.abierto));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.mkv-carto') && Malkevnia.modos.actual === 'nave', null, { timeout: 20000 }); await page.waitForTimeout(900);
+  console.log(T(), 'cerrado', JSON.stringify(await page.evaluate(() => ({ abierto: Malkevnia.sistemasEstelares.abierto, vuelto: window.__vuelto, capas: document.querySelectorAll('.mk-modo').length, ev: __ev.filter((e) => e[0] === 'mode').slice(-1) }))));
+  const g1 = await page.evaluate(() => Malkevnia.renderer.info.render.frame); await page.waitForTimeout(900); const g2 = await page.evaluate(() => Malkevnia.renderer.info.render.frame);
+  console.log(T(), 'la nave vuelve a renderizar:', g2 > g1);
+  if (modo === 'consola') { // reabrir para comprobar que no queda nada colgado
+    await page.evaluate(() => dispatchEvent(new CustomEvent('malkevnia:command', { detail: { name: 'sistema', args: ['kepler', '22'] } })));
+    await page.waitForSelector('.mkv-carto canvas', { timeout: 30000 }); await page.waitForTimeout(1200);
+    console.log(T(), 'orden del ordenador:', await page.evaluate(() => Malkevnia.sistemasEstelares.visor.sistema.spec.seed));
+    await page.click('.mkv-carto [data-act="exit"]'); await page.waitForFunction(() => !document.querySelector('.mkv-carto'), null, { timeout: 20000 }); console.log(T(), 'botón de volver: bien');
+    await page.waitForFunction(() => Malkevnia.modos.actual === 'nave' && !Malkevnia.sistemasEstelares.abierto, null, { timeout: 30000 }); await page.waitForTimeout(1500);
+    await page.evaluate(() => { Malkevnia.sistemasEstelares.abrir(); });
+    await page.waitForSelector('.mkv-carto canvas', { timeout: 60000 }); await page.waitForTimeout(800);
+    console.log(T(), 'al volver a abrir, sigue en:', await page.evaluate(() => Malkevnia.sistemasEstelares.visor.sistema.spec.seed));
+  }
+  console.log('avisos', logs.filter((l) => !/GPU stall|swiftshader|GL_CLOSE_PATH|fallback|GroupMarker|ERR_FAILED|AudioContext/i.test(l)).slice(0, 10));
+  await browser.close();
+})().catch((e) => { console.error('FALLO', e.message); process.exit(1); });

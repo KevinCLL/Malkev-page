@@ -1,0 +1,126 @@
+[
+ {
+  "semilla": "crisol",
+  "titulo": "El agujero negro de {}",
+  "texto": "Una gigante roja se deja llevar por un agujero negro, entre los restos de la supernova que lo creó."
+ },
+ {
+  "semilla": "leteo",
+  "titulo": "La noche de {AB-c}",
+  "texto": "Un planeta entero convertido en ciudad, con un agujero negro en el cielo.",
+  "llegada": {
+   "id": "AB-c",
+   "contraluz": 0.55
+  }
+ },
+ {
+  "semilla": "itaca",
+  "titulo": "La puerta de {}",
+  "texto": "Un agujero de gusano. Dentro se ve el cielo de otro sistema, y se puede cruzar."
+ },
+ {
+  "semilla": "icaro",
+  "titulo": "El diamante de {AB-c}",
+  "texto": "Un mundo de diamante con vistas a un agujero negro que se está comiendo a su compañera.",
+  "llegada": {
+   "id": "AB-c",
+   "contraluz": 0.42
+  }
+ },
+ {
+  "semilla": "eclipse",
+  "titulo": "{}, recién nacido",
+  "texto": "Una protoestrella envuelta aún en su disco de polvo, con dos planetas abriendo surcos."
+ },
+ {
+  "semilla": "margarita",
+  "titulo": "El corro de {CD-e}",
+  "texto": "Tres planetas gigantes que giran en corro, dos de ellos con anillos.",
+  "llegada": {
+   "id": "CD-e"
+  }
+ },
+ {
+  "semilla": "gargantua",
+  "titulo": "La burbuja de {}",
+  "texto": "Una Wolf-Rayet se arranca la piel a soplidos y la deja flotando a su alrededor."
+ },
+ {
+  "semilla": "sueno",
+  "titulo": "{A-d} no duerme",
+  "texto": "Una ciudad de neón del tamaño de un mundo, con anillos y una gigante roja por sol.",
+  "llegada": {
+   "id": "A-d",
+   "contraluz": 0.62
+  }
+ },
+ {
+  "semilla": "nostromo",
+  "titulo": "El imán de {}",
+  "texto": "Un magnetar, lo más magnético que hay ahí fuera, junto a una gigante roja."
+ },
+ {
+  "semilla": "enjambre",
+  "titulo": "El enjambre de {}",
+  "texto": "Alguien ha rodeado su estrella de paneles para quedarse con toda la luz."
+ },
+ {
+  "semilla": "fragata",
+  "titulo": "El abrazo de {A-e}",
+  "texto": "Un mundo de lava y otro de hielo, tan cerca el uno del otro que se tocan.",
+  "llegada": {
+   "id": "A-e"
+  }
+ },
+ {
+  "semilla": "faro",
+  "titulo": "El faro de {}",
+  "texto": "Una enana blanca enciende la nebulosa que soltó al morir. Detrás, la galaxia entera."
+ },
+ {
+  "semilla": "ambar",
+  "titulo": "{A-b} se deshace",
+  "texto": "Un mundo de lava tan pegado a su gigante roja que se evapora y deja cola de cometa."
+ },
+ {
+  "semilla": "bruma",
+  "titulo": "La violeta de {}",
+  "texto": "No debería existir una estrella violeta. Esta no lo sabe."
+ },
+ {
+  "semilla": "despina",
+  "titulo": "{AB-d} y sus dos sombras",
+  "texto": "Un mundo de diamante y dos de obsidiana que se persiguen sin alcanzarse.",
+  "llegada": {
+   "id": "AB-d",
+   "contraluz": -0.55,
+   "dist": 9,
+   "sube": 0.27
+  }
+ },
+ {
+  "semilla": "crepusculo",
+  "titulo": "La supergigante de {}",
+  "texto": "Azul, enorme y con prisa: vivirá unos pocos millones de años."
+ },
+ {
+  "semilla": "eliseo",
+  "titulo": "El latido de {}",
+  "texto": "Dos estrellas y un púlsar que gira entre los restos de su propia explosión."
+ },
+ {
+  "semilla": "brujula",
+  "titulo": "La estrella imposible de {}",
+  "texto": "Una estrella de quarks: en teoría podrían existir, pero nadie ha visto ninguna."
+ },
+ {
+  "semilla": "winter",
+  "titulo": "La brasa de {}",
+  "texto": "Una supergigante roja al final de su vida, muy lejos de todo."
+ },
+ {
+  "semilla": "malkevnia",
+  "titulo": "{nombre}",
+  "texto": "Lo que sale si escribes el nombre de la nave: dos soles rojos, {planetas} planetas y {lunas} lunas."
+ }
+]

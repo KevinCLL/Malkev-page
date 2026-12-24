@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>estrellas</title>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>html,body{margin:0;background:#000}</style><script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Resplandor } from './modulos/sistemas-estelares/resplandor.js';
+import { createBackdrop } from './modulos/sistemas-estelares/cielo.js';
+import { createStar, LensingShader, lensUniformsFrom } from './modulos/sistemas-estelares/estrellas.js';
+import { colorEstrella } from './modulos/sistemas-estelares/generador.js';
+const q = new URLSearchParams(location.search);
+// clase:distancia(en radios):nebulosa:T:radio:entorno
+const lista = q.get('l').split(',').map((s) => s.split(':')), cols = +(q.get('cols') || 3), W = innerWidth, H = innerHeight, w = W / cols, h = H / Math.ceil(lista.length / cols);
+const r = new THREE.WebGLRenderer(); r.setSize(w, h); document.body.appendChild(r.domElement); r.toneMapping = THREE.ACESFilmicToneMapping;
+const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(c2); const x = c2.getContext('2d');
+let i = 0;
+for (const [clase, d, neb, T, rad, ent, elev] of lista) {
+  const cam = new THREE.PerspectiveCamera(50, w / h, 0.1, 30000); const D = +d; { const e = (elev ? +elev : 14) * Math.PI / 180; cam.position.set(0, Math.sin(e) * D, Math.cos(e) * D); } cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  const s = new THREE.Scene(); const b = createBackdrop({ seed: 'e' + clase + i }, { entorno: ent || 'disco', stars: 5000, resolucion: 384 }); s.add(b.group); b.hornear(r); b.update(cam, h / (2 * Math.tan(25 * Math.PI / 180)));
+  const st = createStar({ clase, seed: 'x' + i, radio: +rad || undefined, temperaturaK: +T || undefined, color: +T ? colorEstrella(+T, clase) : undefined, actividad: 0.6, flags: { nebulosa: neb || null, manchas: true, jets: false, discoAcrecion: null } }, { detail: q.get('c') || 'media', escalaNebulosa: 0.6, cielo: { value: b.textura } });
+  s.add(st.group);
+  const comp = new EffectComposer(r); comp.addPass(new RenderPass(s, cam)); comp.addPass(new Resplandor({ fuerza: 0.95, umbral: 0.85 })); const L = new ShaderPass(LensingShader); comp.addPass(L); comp.addPass(new OutputPass());
+  if (st.lens) lensUniformsFrom([{ position: new THREE.Vector3(), ...st.lens }], cam, L.uniforms);
+  for (let k = 0; k < 20; k++) { st.update(0.1, k, cam); if (k > 17) comp.render(); }
+  for (let k = 0; k < (neb ? 40 : 0); k++) { r.setRenderTarget(null); comp.render(); await new Promise((f) => setTimeout(f, 0)); }
+  comp.render(); x.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h); x.fillStyle = '#fff'; x.font = '12px sans-serif'; x.fillText([clase, d, neb, T].join(' '), (i % cols) * w + 8, Math.floor(i / cols) * h + 16);
+  st.dispose(); b.dispose(); i++;
+}
+window.listo = true;
+</script>

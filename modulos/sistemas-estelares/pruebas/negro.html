@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>negro</title>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>html,body{margin:0;background:#000}</style><script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Resplandor } from './modulos/sistemas-estelares/resplandor.js';
+import { createBackdrop } from './modulos/sistemas-estelares/cielo.js';
+import { crearAgujeroNegro, crearAgujeroDeGusano } from './modulos/sistemas-estelares/curvatura.js';
+const q = new URLSearchParams(location.search);
+// vista: elevación,distancia,temperatura,entorno  separadas por |
+const vistas = (q.get('v') || '8,22,7000,disco|18,22,5600,nucleo|40,24,11000,brazo|80,26,7000,halo|3,14,16000,cumulo-globular|12,60,7000,vivero').split('|').map((s) => s.split(','));
+const cols = +(q.get('cols') || 2), W = innerWidth, H = innerHeight, w = W / cols, h = H / Math.ceil(vistas.length / cols), cal = q.get('c') || 'media';
+const r = new THREE.WebGLRenderer(); r.setSize(w, h); document.body.appendChild(r.domElement); r.toneMapping = THREE.ACESFilmicToneMapping;
+const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(c2); const x = c2.getContext('2d');
+vistas.forEach(([el, d, T, ent, tipo], i) => {
+  const cam = new THREE.PerspectiveCamera(50, w / h, 0.1, 30000); const e = el * Math.PI / 180; cam.position.set(0, Math.sin(e) * d, Math.cos(e) * d); cam.lookAt(0, 0, 0);
+  const s = new THREE.Scene(); const b = createBackdrop({ seed: 'n' + ent }, { entorno: ent, stars: 7000, resolucion: 512 }); s.add(b.group); b.hornear(r); b.update(cam, h / (2 * Math.tan(25 * Math.PI / 180)));
+  const R = 1.25; let o;
+  if (tipo === 'gusano') { const b2 = createBackdrop({ seed: 'otro' }, { entorno: 'vivero', stars: 7000, resolucion: 512, estrellasEnCubo: true }); b2.hornear(r); o = crearAgujeroDeGusano({ R: 3.2, calidad: cal, cielo: { value: b.textura }, otroCielo: { value: b2.textura } }); }
+  else o = crearAgujeroNegro({ R, interior: 3 * R, exterior: 9 * R, temperatura: +T, calidad: cal, disco: tipo !== 'desnudo', cielo: { value: b.textura }, tiempo: { value: 40 }, semilla: 3.3 });
+  s.add(o.mesh, o.ocultador);
+  const comp = new EffectComposer(r); comp.addPass(new RenderPass(s, cam)); comp.addPass(new Resplandor({ fuerza: +(q.get('f') || 0.8) })); comp.addPass(new OutputPass()); comp.render();
+  x.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h);
+});
+window.listo = true;
+</script>

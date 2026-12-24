@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>cielos</title>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>html,body{margin:0;background:#000}</style><script type="module">
+import * as THREE from 'three';
+import { createBackdrop } from './modulos/sistemas-estelares/cielo.js';
+const q = new URLSearchParams(location.search);
+const lista = (q.get('l') || 'disco,brazo,nucleo,halo,cumulo-globular,vivero,cumulo-abierto,nube-oscura').split(',');
+const cols = +(q.get('cols') || 2), W = innerWidth, H = innerHeight, filas = Math.ceil(lista.length / cols);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.setScissorTest(true);
+const w = W / cols, h = H / filas;
+const { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');
+const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
+const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 50), w / h, 0.1, 30000);
+cam.position.set(0, 0.55, 1.05); cam.lookAt(0, 0, 0);
+const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(c2); const x = c2.getContext('2d');
+r.setScissorTest(false); r.setSize(w, h); const comp = new EffectComposer(r); 
+let i = 0;
+for (const e of lista) {
+  const [ent, sem] = e.split(':');
+  const s = new THREE.Scene(); const b = createBackdrop({ seed: sem || ('prueba-' + ent) }, { entorno: ent, stars: 7000, resolucion: +(q.get('r') || 512) });
+  s.add(b.group); b.update(cam, h / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2))); b.hornear(r);
+  comp.passes.length = 0; comp.addPass(new RenderPass(s, cam)); comp.addPass(new OutputPass()); comp.render();
+  x.drawImage(r.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h); x.fillStyle = '#fff'; x.font = '13px sans-serif'; x.fillText(e, (i % cols) * w + 8, Math.floor(i / cols) * h + 18);
+  b.dispose(); i++;
+}
+window.listo = true;
+</script>

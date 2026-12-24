@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Montaje a mano, sin capa unificada</title>
+<style>html,body{margin:0;height:100%;background:#000}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import montar from './modulos/sistemas-estelares/montaje.js';
+const L = {}; window.ev = []; window.pasos = [];
+const bus = { on(n, f) { (L[n] ||= new Set()).add(f); return () => L[n].delete(f); }, once(n, f) { const off = bus.on(n, (d) => { off(); f(d); }); return off; }, emit(n, d) { ev.push([n, d?.mode ?? d?.modo ?? null, d?.id ?? null, !!d?.instancia?.scene]); [...(L[n] || [])].forEach((f) => f(d)); } };
+const M = { bus, suspend: () => pasos.push('suspend'), resume: () => pasos.push('resume'), setAway: (v) => pasos.push('away ' + v), audio: { ambiente: (a) => pasos.push('ambiente ' + a) }, calidad: () => 'baja' };
+window.M = M; window.ext = await montar(M); window.listo = true;
+</script>

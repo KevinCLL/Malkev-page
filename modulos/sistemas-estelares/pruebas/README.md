@@ -1,0 +1,80 @@
+# Pruebas de la cartografía estelar
+
+Guiones de Playwright con Chromium. No viajan a la build de la nave (`construir.py` se salta las carpetas `pruebas`).
+
+Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (la 0.160.0) y `modulos/sistemas-estelares`, `modulos/planetas-procedurales` y `modulos/mundos-exoticos` dentro (copias o enlaces). Servirla en el puerto 8931, y una copia de la build de la nave en el 8933 (`PUERTO=8933 node nave.cjs consola`).
+
+| Guion | Qué comprueba |
+|---|---|
+| `construye.cjs c 120` | Monta 120 sistemas sin pintarlos: errores y posiciones imposibles. Con `EXO=1` delante, con los mundos exóticos registrados, como en la nave (vale también para `masa.cjs` y `shot.cjs`). |
+| `masa.cjs s 40 media` | Pinta sistemas seguidos durante 40 s. |
+| `saltos.cjs` | Cuánto tarda cada salto, si se sueltan geometrías y texturas, saltos pisados y cierre a media carga. |
+| `cruza.cjs` | Cruzar el agujero de gusano, volver atrás y la hoja de destinos. |
+| `movil.cjs 390 780 mo gargantua` | Interfaz en el móvil (`844 390` para tumbado). |
+| `nave.cjs consola` / `nave.cjs enlace` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
+| `lista.cjs 1280x760 1 L1` | Abre «Destinos», pulsa uno y mira cómo llega: si la estrella sigue detrás en las llegadas a contraluz y si se suelta al tocar. |
+| `monta.mjs s 1500` | Pide la ficha de todos los planetas de 1.500 sistemas con los mundos exóticos registrados y dice qué tipos fallan (unos segundos, sin navegador). |
+| `llegadas.cjs 1280 720 s 100` | Simula las llegadas sin pintarlas y dice en cuáles se cruza algo por delante o la cámara se mete en un cuerpo. Sin prefijo ni número, los veinte destinos. `SEG=40` alarga cada una y `EXO=1` registra los mundos exóticos. |
+| `secuencia.cjs 1280 720 v/ 0.5,4 crisol` | Fotos de la llegada a segundos exactos, como iría en un equipo rápido, con el cielo y los planetas ya pintados. Sin semillas, los veinte destinos. Es la buena para juzgar una primera vista; `DPR=2` para verla a tamaño de pantalla fina. |
+| `delante.cjs d 400` | En los sistemas con agujero negro o de gusano, si la lente sabe qué mundos y lunas tiene delante, también los exóticos y los dobles (si no, saldrían repetidos a su lado). |
+| `giro.cjs crisol B` | Elegir, girar y acercarse a una estrella que tiene otra al lado: la cámara tiene que acompañarlas. |
+| `barra.cjs crisol` | Mira a diecinueve tamaños de pantalla si las piezas de la interfaz se pisan o se salen. |
+| `avisos.cjs 390 780 a` | Dentro de la nave: cuánto tiempo tapan el mapa los avisos de logros y del diario. |
+| `nave-igual.mjs` | Que los destinos sean el mismo sistema con los mundos exóticos y sin ellos. |
+| `compara.mjs <carpeta> <carpeta>` | Qué nombres y tipos cambian entre dos copias del módulo, por ejemplo entre lo subido y lo nuevo. |
+| `hechos.mjs` | Lo que hay de verdad en cada destino, para contrastar su texto. |
+| `fichas.cjs crisol eclipse` | El texto de todas las fichas de un sistema, para leerlo de corrido. |
+| `palabras.mjs ciudad 30` | Busca, entre 800 palabras, sistemas con un tipo de mundo (`ciudad`, `roseta`, `contacto`, `triple`, `mineral`, `civ`…): candidatos a destino. |
+| `mano.cjs` | El montaje sin la capa unificada y en calidad baja. |
+| `pubtest.cjs` (con `python3 csp.py <carpeta>`) | La página del artefacto dentro de un marco aislado y con su política de contenido. |
+| `adapta.cjs` | La página suelta: portada, resolución que baja sola en un equipo lento y «Al azar». |
+| `mini.cjs crisol leteo` | Lo que se ve al llegar, sin interfaz, a 640×400 (`m-crisol.png`…): de ahí salen las miniaturas. |
+| `destinos.py ../se/destinos.js crisol,leteo` | Rehace `destinos.js` a partir de `destinos.json`, con las miniaturas que se nombren y las que ya tenía. |
+| `shot.cjs "crisol\|\|foto.png\|3000"` | Una captura (`W`, `H` y `C=alta` en el entorno). |
+
+El navegador de pruebas dibuja por software: las nebulosas tardan varios segundos en aparecer y los fotogramas por segundo no dicen nada de un equipo real.
+
+`regre.sh` pasa catorce de estas pruebas seguidas (unos quince minutos) y deja el resumen en `regre.txt`.
+
+## Cuadrados negros, tirones y esperas
+
+Para comparar dos copias del módulo, se ponen las dos en `modulos/` y se nombra la carpeta (`se`, `se2`…).
+
+| Guion | Qué comprueba |
+|---|---|
+| `pixeles.cjs 40 crisol leteo` | Recorre los cuerpos de cada sistema desde muchos sitios y busca píxeles imposibles en la imagen HDR: NaN, infinitos, negativos o disparados. Dice de qué pieza salen. Sin semillas, los veinte destinos. Por software esas cuentas no fallan, así que antes mete un guion que las hace fallar: `CUENTAS=tarjeta` (de serie), `CUENTAS=estricto` (como Chrome en Windows) o `CUENTAS=blandas` (ninguno). Un ancho y un alto impares encuentran más: `W=641 H=401`. |
+| `igual.cjs se se2 2,6 crisol` | Si dos copias del módulo pintan la misma imagen a esos segundos de la llegada. Con `FOTOS=prefijo` las guarda. Unas centésimas por ciento de diferencia son ruido: salen también al comparar una copia consigo misma. |
+| `tirones.cjs crisol,itaca` | Qué se queda para después de la cortina en una visita entera: sombreadores que se compilan o se estrenan, texturas y búferes que se suben, y lo que tarda el JS de cada fotograma. Lo único que tiene que salir es `horno:…`, que son los planetas afinándose. |
+| `perfil.cjs vista crisol` | En qué se va el JS, función a función (`carga` en lugar de `vista`, dentro de `cargar()`). |
+| `cruces.cjs 3` | Cruza el agujero de gusano varias veces, mira que no se quede nada sin soltar y lo interrumpe a media caída. |
+| `cuantos.cjs crisol se se2` | Cuántos programas se enlazan hasta que se levanta la cortina, y si alguno se repite. |
+
+### Con los tiempos de Windows
+
+Aquí un sombreador se compila en milisegundos; en Windows, el mismo puede tardar segundos. Estos guiones hacen que el navegador de pruebas tarde lo mismo que el compilador de Direct3D:
+
+| Guion | Qué comprueba |
+|---|---|
+| `espera.cjs se se2` | Cuánto se espera al entrar, al viajar, al volver y al cruzar un agujero de gusano, y dónde se para la página. Con `MUDO=1` no se dibuja nada, que es lo más parecido a una tarjeta rápida. |
+| `cortina.cjs orion` | Cuándo se levanta la cortina, qué piezas faltan todavía y cuándo entran. Con `EXO=1`, como en la nave. |
+| `estrenos.cjs crisol,orion` | Cuántos programas se dibujan por primera vez en cada fotograma. Después de la cortina, como mucho uno o dos. |
+
+Se preparan así, dentro de `t/`:
+
+```sh
+cp -r /mnt/project-files/modulos/superficies/pruebas/direct3d .          # el compilador y cómo llamarlo
+cp /mnt/project-files/modulos/sistemas-estelares/pruebas/direct3d/* direct3d/
+cp /mnt/project-files/modulos/superficies/pruebas/rotos/tarjeta.js /mnt/project-files/herramientas/estricto/estricto.js .
+chmod +x direct3d/*.sh; export D3D=$PWD/direct3d/d; direct3d/montar.sh    # antes, apt-get update
+EXO=1 node programas.cjs prog                                             # la fuente de cada sombreador, en los veinte destinos
+node direct3d/medir.mjs $PWD/prog                                         # los mide: direct3d/d/ms.json
+node direct3d/junta.mjs prog $D3D 25                                      # los más lentos, con su pieza
+```
+
+`medir.mjs` solo mide los que no estén ya en `ms.json`, así que después de cambiar un sombreador basta con repetir las dos órdenes de en medio. Las nubes de puntos no se dejan convertir (`gl_PointCoord`): son cortas y no importan. Para medir solo las piezas de este módulo, sin abrir ningún sistema: `node piezas.cjs sistemas-estelares piezas` y `direct3d/uno.sh piezas`.
+
+## La página del artefacto
+
+Es `index.html` con una sola diferencia: importa `./sistemas-estelares/visor.js` en lugar de `./visor.js`. Va en la raíz, junto a `sistemas-estelares/` (los `.js` del módulo, sin `montaje.js`) y `planetas-procedurales/` (`planetas.js` y `nombres.js`).
+
+Se sube con los nombres del canon, para que cada sistema se llame igual que en la nave: se copian los dos módulos dentro de una carpeta `x/modulos/`, se pasa `python3 /mnt/project-files/lore/aplicar.py x --solo sistemas-estelares,planetas-procedurales` (pone también `nombres.js`) y se suben los `.js` que hayan cambiado.
