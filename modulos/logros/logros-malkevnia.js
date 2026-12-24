@@ -182,7 +182,6 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
   S(15, 'la-cancion', 'estrella', 'La canción de las estrellas', 'Lee el capítulo 29 de Proyecto Arca.', 'Vega y Ada tienen el mismo capítulo favorito de Proyecto Arca.', 'Vega y Ada ya tienen con quién comentarlo.', { evento: 'post', donde: { id: 'proyecto-arca-29-la-cancion-de-las-estrellas' } });
   S(10, 'las-tantas', 'luna', 'Las tantas', 'Sigue a bordo entre las dos y las cinco de la madrugada.', 'En la Tierra hay horas que casi nadie ve.', 'En la Tierra son las tantas. A bordo siempre es ahora.', { evento: ['start', 'room', 'tiempo'], donde: { $hora: { min: 2, max: 4 } } });
   paquete('sala-maquinas', () => S(15, 'apagar-y-encender', 'reactor', 'Apagar y volver a encender', 'Lleva el reactor a parada de emergencia y vuelve a arrancarlo.', 'En máquinas hay una palanca que Tuerca no quiere que toques.', 'Apagar y volver a encender. Con las naves también funciona.', { evento: 'reactor', donde: { evento: 'reactivado' } }));
-  paquete('vr', () => S(10, 'con-gafas', 'gafas', 'Con las manos por delante', 'Embarca con unas gafas de realidad virtual.', 'Hay otra forma de estar a bordo. Se lleva puesta.', 'Cuidado con la mesa del salón. La de tu casa.', { evento: 'vr', donde: { active: true }, bonus: true }));
 
   /* Misiones */
   const paso = (id, texto, regla, pista) => ({ id, texto, ...(pista ? { pista } : {}), ...regla });
@@ -260,7 +259,7 @@ export function contenido({ modulos = null, salas = SALAS, planetas = null } = {
     catalogos: { salas, museos, ruta },
     sistemas: { malkevnia: 'La Hoja Conocida', procedural: 'Los Pliegues', pliegues: 'Los Pliegues' },
     tipos: { rocoso: 'Rocoso', desertico: 'Desértico', oceanico: 'Oceánico', archipielago: 'Archipiélago', vergel: 'Vergel', tundra: 'Tundra', pantanoso: 'Pantanoso', volcanico: 'Volcánico', helado: 'Helado',
-      gaseoso: 'Gigante gaseoso', jupiter_caliente: 'Júpiter caliente', gigante_helado: 'Gigante helado', mini_neptuno: 'Minineptuno' },
+      gaseoso: 'Gigante gaseoso', jupiter_caliente: 'Júpiter caliente', gigante_helado: 'Gigante helado', mini_neptuno: 'Minineptuno', museo: 'Mundo con museo' },
   };
 }
 

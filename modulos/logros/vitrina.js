@@ -6,7 +6,7 @@
   escena.add(v.group);      // mira hacia +Z local; mide 1,6 × 1 m (centro en el origen) y la balda baja hasta −0,82
   v.update(t);              // solo cuando se vea
 
-  Trece llamadas de dibujo y ninguna luz nueva. Las texturas se repintan cuando cambia el progreso, no en cada fotograma.
+  Unas quince llamadas de dibujo y ninguna luz nueva. Las texturas se repintan cuando cambia el progreso, no en cada fotograma.
 */
 import { ICONOS } from './logros.js';
 import { mezclar } from './pintura.js';
@@ -17,7 +17,7 @@ const rgba = (h, a) => { const n = parseInt(String(h).slice(1), 16) || 0; return
 const DISPLAY = '"Orbitron","Exo 2",system-ui,sans-serif', CUERPO = '"Exo 2",system-ui,sans-serif', MONO = '"JetBrains Mono",ui-monospace,monospace';
 
 export function crearVitrina(THREE, logros, op = {}) {
-  const { detalle = 1, escalaMaqueta = .036 } = op;
+  const { detalle = 1, escalaMaqueta = .046 } = op;
   const group = new THREE.Group(); group.name = 'vitrina-logros';
   const T = logros.text, offs = [], liberar = [];
   const usa = (x) => { liberar.push(x); return x; };
@@ -37,8 +37,8 @@ export function crearVitrina(THREE, logros, op = {}) {
   const mLuz = usa(new THREE.MeshBasicMaterial({ toneMapped: false })), tiras = new THREE.InstancedMesh(gCaja, mLuz, 2);
   [[ANCHO - .08, .008, .012, 0, ALTO / 2 - .034, .112], [.94, .006, .006, 0, -.8, .302]].forEach(([sx, sy, sz, x, y, z], i) => tiras.setMatrixAt(i, mt.compose(v3(x, y, z), q0, v3(sx, sy, sz))));
   tiras.computeBoundingSphere(); group.add(tiras);
-  const aro = new THREE.Mesh(usa(new THREE.TorusGeometry(.1, .0035, 6, 40)), mLuz); aro.rotation.x = Math.PI / 2; aro.position.set(0, -.781, .16); group.add(aro);
-  const haz = usa(new THREE.CylinderGeometry(.21, .1, .2, 28, 1, true)); {
+  const aro = new THREE.Mesh(usa(new THREE.TorusGeometry(.12, .0035, 6, 48)), mLuz); aro.rotation.x = Math.PI / 2; aro.position.set(0, -.781, .16); group.add(aro);
+  const haz = usa(new THREE.CylinderGeometry(.25, .12, .2, 32, 1, true)); {
     const p = haz.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = p.getY(i) > 0 ? 0 : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; } haz.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
   const mHaz = usa(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -46,10 +46,10 @@ export function crearVitrina(THREE, logros, op = {}) {
 
   /* ── lienzos ── */
   const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); const t = usa(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d'), t }; };
-  const P = lienzo(W_PANEL * PX, H_INT * PX), C = lienzo(W_MED * PX, H_INT * PX), R = lienzo(640, 44);
+  const P = lienzo(W_PANEL * PX, H_INT * PX), C = lienzo(W_MED * PX, H_INT * PX), R = lienzo(1000, 104);
   const plano = (l, w, h, x, y, z, extra = {}) => { const m = new THREE.Mesh(usa(new THREE.PlaneGeometry(w, h)), usa(new THREE.MeshBasicMaterial({ map: l.t, toneMapped: false, ...extra }))); m.position.set(x, y, z); group.add(m); return m; };
   plano(P, W_PANEL, H_INT, X_PANEL, 0, .052);
-  plano(R, .44, .44 * 44 / 640, 0, -.8, .3025);
+  const placa = plano(R, .5, .052, 0, -.757, .262); placa.rotation.x = -.85;   // inclinada hacia quien mira
   const capa = plano(C, W_MED, H_INT, X_MED, 0, .078, { transparent: true, depthWrite: false }); capa.renderOrder = 1;
 
   /* ── medallas (un hexágono por logro) y monedas (una por misión) ── */
@@ -58,7 +58,7 @@ export function crearVitrina(THREE, logros, op = {}) {
   const mMed = usa(new THREE.MeshStandardMaterial({ roughness: .34, metalness: .62, flatShading: true }));
   function colocar() {
     const ls = logros.list(), ms = logros.missions(), clave = ls.map((x) => x.id).join() + '|' + ms.map((x) => x.id).join();
-    if (clave === ids.clave) return; ids = [...ls, ...ms]; ids.clave = clave; sitios = new Map();
+    const igual = clave === ids.clave; ids = [...ls, ...ms]; ids.clave = clave; if (igual) return; sitios = new Map();
     for (const m of [hexes, monedas]) if (m) { group.remove(m); m.geometry.dispose(); m.dispose(); }
     const altoMed = ms.length ? .6 : .74, y0 = .305; let cols = 9; while ((Math.ceil(ls.length / cols) - 1) * .865 * (W_MED - .04) / (cols + .5) + .12 > altoMed) cols++;
     const px = Math.min(.106, (W_MED - .04) / (cols + .5)), py = px * .872, r = px / Math.sqrt(3) * .95, filas = Math.ceil(ls.length / cols), x0 = X_MED - ((cols - .5) * px) / 2;
@@ -68,7 +68,7 @@ export function crearVitrina(THREE, logros, op = {}) {
     ms.forEach((m, i) => sitios.set(m.id, { i, moneda: true, x: X_MED + (i - (ms.length - 1) / 2) * pm, y: -.37, r: .046 }));
     monedas = ms.length ? new THREE.InstancedMesh(perfil(.046, 24), mMed, ms.length) : null;
     for (const [, s] of sitios) poner(s, 1);
-    for (const m of [hexes, monedas]) if (m) { m.computeBoundingSphere(); group.add(m); }
+    for (const m of [hexes, monedas]) if (m) { m.userData.ilumIgnorar = true; m.computeBoundingSphere(); group.add(m); }
   }
   const giro = new THREE.Quaternion(), eje = new THREE.Vector3(0, 1, 0);
   function poner(s, k, ang = 0) { const m = s.moneda ? monedas : hexes; if (!m) return; m.setMatrixAt(s.i, mt.compose(v3(s.x, s.y, .06 + (k - 1) * .05), giro.setFromAxisAngle(eje, ang), v3(k, k, k))); m.instanceMatrix.needsUpdate = true; }
@@ -115,8 +115,8 @@ export function crearVitrina(THREE, logros, op = {}) {
       m.setColorAt(s.i, col.set(it.hecho ? mezclar(color, '#1a1230', .5) : APAGADA));
       if (it.hecho) { const h = g.createRadialGradient(x, y, 2, x, y, k * 1.25); h.addColorStop(0, rgba(color.startsWith('#') ? color : '#b59bff', .42)); h.addColorStop(1, rgba(color.startsWith('#') ? color : '#b59bff', 0)); g.fillStyle = h; g.fillRect(x - k * 1.3, y - k * 1.3, k * 2.6, k * 2.6); }
       const cc = color.startsWith('#') ? color : '#b59bff'; if (s.moneda) { g.beginPath(); g.arc(x, y, k * .93, 0, Math.PI * 2); } else hexa(g, x, y, k * .93);
-      g.fillStyle = it.hecho ? rgba(cc, .2) : 'rgba(6,3,14,.34)'; g.fill(); g.lineWidth = it.hecho ? 2.6 : 1.6; g.strokeStyle = it.hecho ? cc : rgba(t['--muted'], .3); g.stroke();
-      icono(g, it.oculto && !it.hecho ? 'ojo' : it.icono, x, y, k * 1.02, it.hecho ? mezclar(color.startsWith('#') ? color : '#b59bff', '#ffffff', .45) : rgba(t['--muted'], it.oculto ? .22 : .42), it.hecho ? 2 : 1.6);
+      g.fillStyle = it.hecho ? rgba(cc, .2) : 'rgba(6,3,14,.34)'; g.fill(); g.lineWidth = it.hecho ? 2.6 : 1.6; g.strokeStyle = it.hecho ? cc : rgba(t['--muted'], .42); g.stroke();
+      icono(g, it.oculto && !it.hecho ? 'ojo' : it.icono, x, y, k * 1.02, it.hecho ? mezclar(color.startsWith('#') ? color : '#b59bff', '#ffffff', .45) : rgba(t['--muted'], it.oculto ? .3 : .55), it.hecho ? 2 : 1.6);
     }
     for (const m of [hexes, monedas]) if (m?.instanceColor) m.instanceColor.needsUpdate = true;
     // rótulos y un reflejo de cristal en diagonal
@@ -125,12 +125,19 @@ export function crearVitrina(THREE, logros, op = {}) {
     C.t.needsUpdate = true;
   }
   function dibujarRotulo(t) {
-    const { g, c } = R, u = logros.hangar.equipped('casco'); g.fillStyle = '#0e0a1c'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = t['--text']; g.font = `600 21px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; espaciar(g, '3px'); g.fillText(`LA MALKEVNIA${u ? ' · ' + u.nombre.toUpperCase() : ''}`, c.width / 2, c.height / 2 + 1, c.width - 30); R.t.needsUpdate = true;
+    const { g, c } = R, W = c.width, H = c.height, u = logros.hangar.equipped('casco');
+    g.fillStyle = '#0e0a1c'; g.fillRect(0, 0, W, H); g.strokeStyle = rgba(t['--accent'], .7); g.lineWidth = 5; g.strokeRect(2.5, 2.5, W - 5, H - 5);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = t['--text']; g.font = `600 44px ${CUERPO}`; espaciar(g, '2px'); g.fillText(`La Malkevnia${u ? ' · ' + u.nombre : ''}`, W / 2, H / 2 + 3, W - 60); espaciar(g, '0px');
+    R.t.needsUpdate = true;
   }
 
   /* ── maqueta ── */
-  const maqueta = crearMaqueta(THREE, { escala: escalaMaqueta, detalle, paleta: logros.hangar.equipped('casco')?.paleta }), soporte = new THREE.Group();
-  soporte.position.set(0, -.635, .165); maqueta.group.position.z = .15 * escalaMaqueta; soporte.add(maqueta.group); group.add(soporte);
+  const maqueta = crearMaqueta(THREE, { escala: escalaMaqueta, detalle, brillo: .3, paleta: logros.hangar.equipped('casco')?.paleta }), soporte = new THREE.Group();
+  soporte.position.set(0, -.625, .165); maqueta.group.position.z = .15 * escalaMaqueta; soporte.add(maqueta.group); group.add(soporte);
+
+  // para el módulo de iluminación: materiales ya acabados (sin relieve añadido) y piezas pequeñas fuera de sombras y sondas
+  metal.userData.ilumTipo = mMed.userData.ilumTipo = 'propio';
+  for (const o of [tiras, aro, cono, placa, capa]) o.userData.ilumIgnorar = true;
 
   /* ── vida ── */
   let sucia = true, visto = -1; const pulsos = new Map();
@@ -148,7 +155,7 @@ export function crearVitrina(THREE, logros, op = {}) {
     /** t en segundos. Llamar solo cuando la vitrina pueda verse: lo pendiente se pinta en la siguiente llamada. */
     update(t) {
       if (sucia && t - visto > .25) { visto = t; refrescar(); }
-      soporte.rotation.set(Math.sin(t * .41) * .035, -Math.PI / 2 + Math.sin(t * .23) * .34, 0); maqueta.group.rotation.z = Math.sin(t * .31) * .09; soporte.position.y = -.635 + Math.sin(t * .7) * .006;
+      soporte.rotation.set(Math.sin(t * .41) * .035, -Math.PI / 2 + Math.sin(t * .23) * .34, 0); maqueta.group.rotation.z = Math.sin(t * .31) * .09; soporte.position.y = -.625 + Math.sin(t * .7) * .006;
       maqueta.update(t); mHaz.opacity = .3 + Math.sin(t * .86) * .05;   // 7,3 s por vuelta, como la lámpara del reactor
       for (const [id, t0] of pulsos) {
         const s = sitios.get(id); if (!s) { pulsos.delete(id); continue; } if (t0 == null) { pulsos.set(id, t); continue; }

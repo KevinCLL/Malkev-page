@@ -2,7 +2,7 @@
   maqueta.js · Una Malkevnia en miniatura que luce la pintura equipada.
 
   Mismas cuadernas y mismo desplegado de casco que universo-3d/ship.js, así que las pinturas caen en su sitio, pero
-  en unos 9000 triángulos y seis llamadas de dibujo: cabe en una balda del puente sin que se note.
+  en unos 12.000 triángulos y siete llamadas de dibujo: cabe en una balda del puente sin que se note.
 
   const m = crearMaqueta(THREE, { paleta, escala: 0.034 });
   escena.add(m.group);  m.pintar(paleta);  m.update(t);  m.dispose();
@@ -44,7 +44,7 @@ function texturaPenacho(THREE) {
  * @param {object} op { paleta, escala = 1, detalle = 1 (0.5 en móvil), anchoTextura = 1024, motores = true }
  */
 export function crearMaqueta(THREE, op = {}) {
-  const { escala = 1, detalle = 1, anchoTextura = 1024, motores = true } = op;
+  const { escala = 1, detalle = 1, anchoTextura = 1024, motores = true, brillo = 0 } = op;   // brillo: cuánto se ilumina sola (un holograma, una vitrina)
   const seg = (n) => Math.max(8, Math.round(n * detalle));
   const group = new THREE.Group(); group.name = 'maqueta-malkevnia'; group.scale.setScalar(escala);
   const cv = document.createElement('canvas'); cv.width = anchoTextura; cv.height = anchoTextura / 2;
@@ -59,6 +59,7 @@ export function crearMaqueta(THREE, op = {}) {
     luz: new THREE.MeshBasicMaterial({ toneMapped: false }),
     cristal: new THREE.MeshStandardMaterial({ roughness: .08, metalness: .5, emissiveIntensity: .55 }),
   };
+  for (const m of Object.values(M)) m.userData.ilumTipo = 'propio';   // el módulo de iluminación la alumbra, pero no le añade relieve (a esta escala serían surcos)
   const mover = (g, x, y, z) => { g.translate(x, y, z); return g; };
   const revol = (pts, n = seg(28)) => { const g = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), n); g.rotateX(Math.PI / 2); return g; };   // perfil (radio, z)
   const caja = (sx, sy, sz, x, y, z) => mover(new THREE.BoxGeometry(sx, sy, sz), x, y, z);
@@ -107,16 +108,20 @@ export function crearMaqueta(THREE, op = {}) {
     fuego.renderOrder = 2; group.add(fuego);
   }
 
+  group.traverse((o) => { o.userData.ilumIgnorar = true; });
+
   function pintar(paleta) {
     const p = completar(paleta), x = cv.getContext('2d');
     dibujarCasco(x, cv.width, cv.height, p); map.needsUpdate = true;
     // brillo propio: ventanas cálidas y las cintas de color
     const e = ce.getContext('2d'), W = ce.width, H = ce.height; e.fillStyle = '#000'; e.fillRect(0, 0, W, H);
+    if (brillo > 0) { e.globalAlpha = brillo; e.drawImage(cv, 0, 0, W, H); e.globalAlpha = 1; }
     e.fillStyle = p.franja; for (const a of [.19, .81]) e.fillRect(W * .1, a * H - 1.3, W * .87, 2.6);
     for (const a of [.34, .66, .40, .60]) for (let i = 0; i < 44; i++) { const k = Math.sin(i * 12.99 + a * 78.2) * 43758.5; if (k - Math.floor(k) < .28) continue; e.fillStyle = i % 9 === 4 ? p.cristal : '#ffcf96'; e.fillRect(W * (.2 + i * .0165), a * H - .8, 2, 1.6); }
     emi.needsUpdate = true;
     M.perla.color.set(p.casco); M.grafito.color.set(mezclar(p.placas, '#8a86a0', .16)); M.luz.color.set(mezclar(p.franja, '#ffffff', .18)).multiplyScalar(1.5);
     M.cristal.color.set(mezclar(p.cristal, '#0c0a14', .62)); M.cristal.emissive.set(p.cristal);
+    for (const m of [M.perla, M.grafito]) { m.emissive.copy(m.color); m.emissiveIntensity = brillo; }
     if (fuego) fuego.material.color.set(p.motor).multiplyScalar(1.7);
     return p;
   }

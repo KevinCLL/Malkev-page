@@ -39,7 +39,6 @@ function partida(l) {
   for (const game of ['cinturon', 'kallax', 'flipper', 'pulsar', 'carrera', 'atraque']) l.track('arcade', { game, name: game, score: 9000, record: game === 'pulsar' });
   l.track('marca', { id: 'pulsar', nombre: 'MKV', puntos: 9000, puesto: 0 });
   for (let i = 1; i <= 7; i++) l.track('premio', { color: 'c' + i, total: i });
-  l.track('vr', { active: true });
 }
 
 test('una partida completa consigue todos los logros, todas las misiones y todas las piezas del hangar', () => {
@@ -61,7 +60,7 @@ test('las tantas: solo entre las dos y las cinco, hora local', () => {
 
 test('con los módulos mínimos no queda nada imposible y el rango más alto sigue al alcance', () => {
   const l = nuevo({ contenido: { modulos: [] } }); const ids = l.list().map((x) => x.id);
-  for (const id of ['polizon', 'cabezada', 'unica-ficha', 'de-nada', 'noventa-metros', 'solo-ventanilla', 'a-lapiz', 'con-gafas', 'apagar-y-encender']) assert.ok(!ids.includes(id), id);
+  for (const id of ['polizon', 'cabezada', 'unica-ficha', 'de-nada', 'noventa-metros', 'solo-ventanilla', 'a-lapiz', 'apagar-y-encender']) assert.ok(!ids.includes(id), id);
   partida(l); assert.deepEqual(l.list({ hecho: false }).map((x) => x.id), ['las-tantas']);
   assert.deepEqual(l.hangar.list().filter((u) => !u.desbloqueado).map((u) => u.id), []);
   assert.equal(l.summary().rango.nombre, 'Capitán de honor');

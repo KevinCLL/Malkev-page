@@ -21,7 +21,7 @@ export const PREFIJO = 'malkevnia:';
 
 /** Eventos del contrato que se escuchan en window por defecto. Los propios (achievement, mission, equip) solo se emiten. */
 export const EVENTOS_ESCUCHADOS = ['start', 'room', 'mode', 'pause', 'use', 'teleport', 'command', 'course', 'post', 'item',
-  'screening', 'scan', 'land', 'landmark', 'museum', 'planet', 'jump', 'phenomenon', 'arcade', 'cat', 'crew', 'sleep', 'reactor', 'vr', 'audio'];
+  'screening', 'scan', 'land', 'landmark', 'museum', 'planet', 'jump', 'phenomenon', 'arcade', 'cat', 'crew', 'sleep', 'reactor', 'audio'];
 /** Eventos que genera el propio motor (no viajan por window): sesion {dia}, tiempo {segundos}, achievement {id}, mission {id}.
  *  `sistema` { seed, name, type } no está en el contrato: lo pone el montaje cuando se visita un sistema estelar. */
 export const EVENTOS_INTERNOS = ['sesion', 'tiempo', 'achievement', 'mission'];
@@ -69,7 +69,6 @@ export const ICONOS = {
   museo: 'M3 9 12 4l9 5 M5 9.5V18 M9.7 9.5V18 M14.3 9.5V18 M19 9.5V18 M3 20.5h18',
   bandera: 'M5 21V3.5 M5 4h12l-2.5 4L17 12H5',
   gente: 'M12 7.5a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M3 20a6 6 0 0 1 12 0 M15.5 4.8a3 3 0 0 1 0 5.4 M17.5 14.6A6 6 0 0 1 21 20',
-  gafas: 'M3 8.5h18v6.5a2 2 0 0 1-2 2h-3.8L12 14l-3.2 3H5a2 2 0 0 1-2-2z M7 12h2 M15 12h2',
   cohete: 'M12 2.5c3 2 4.8 5.6 4.8 9.6L15 16H9l-1.8-3.9c0-4 1.8-7.6 4.8-9.6z M12 9.5h.01 M9 16l-2.8 2.6v-4.2 M15 16l2.8 2.6v-4.2 M10.5 19 12 21.5l1.5-2.5',
   reactor: 'M12 3v3 M12 18v3 M4.2 7.5l2.6 1.5 M17.2 15l2.6 1.5 M4.2 16.5l2.6-1.5 M17.2 9l2.6-1.5 M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0z',
   calendario: 'M4 6h16v14H4z M4 10h16 M8 3.5v4 M16 3.5v4 M8 14h.01 M12 14h.01 M16 14h.01',
@@ -820,15 +819,21 @@ export function createLogros(opciones = {}) {
 
   /* ── avisos y sonido ── */
   const sinMovimiento = () => !!win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!(typeof o.calma === 'function' && seguro(o.calma));
-  let avisos = null;
+  let avisos = null, retenidos = false; const mudos = new Set();
   const sonar = crearSonido();
   function anunciar(a) { if (lote) { lote.push(a); return; } mostrar(a); }
   function mostrar(a) {
     // opciones.avisos.diario: false (sin aviso) o fn(entrada, texto) para mandarlo a otro sitio (p. ej. M.hud.toast)
     if (a.tipo === 'diario' && typeof o.avisos?.diario === 'function') { seguro(o.avisos.diario, { ...a.entrada }, T('aviso.diario.titulo', { nombre: a.entrada.nombre })); return; }
-    if (a.tipo !== 'diario' || o.avisos?.diario !== false) sonar(a.tipo);
+    if (a.tipo !== 'diario' || o.avisos?.diario !== false) { if (retenidos) mudos.add(a.tipo); else sonar(a.tipo); }
     if (!avisos) return;
     const v = vistaAviso(a); if (v) avisos.mostrar(v);
+  }
+  // hold(true): los avisos (y su sonido) esperan; hold(false): salen todos, con un solo toque de sonido
+  function retener(v) {
+    retenidos = !!v;
+    if (!retenidos && mudos.size) { sonar(['mision', 'logro', 'varios', 'paso'].find((t) => mudos.has(t)) || [...mudos][0]); mudos.clear(); }
+    avisos?.retener(retenidos);
   }
   function vistaAviso(a) {
     const rec = (lista) => ['casco', 'hud'].map((tipo) => { const l = (lista || []).filter((u) => u.tipo === tipo); return l.length ? T('aviso.recompensa.' + tipo, { lista: l.map((u) => u.nombre).join(', ') }) : ''; }).filter(Boolean).join('. ');
@@ -852,8 +857,9 @@ export function createLogros(opciones = {}) {
     const padre = op.contenedor || doc.body;
     if (!padre) return null;
     padre.append(cont, vivo);
-    const cola = []; let visibles = 0; const max = op.max || 2;
+    const cola = []; let visibles = 0, retenido = false; const max = op.max || 2;
     function bombear() {
+      if (retenido) return;
       if (cola.length > 5) { const sobra = cola.splice(3); cola.push({ tipo: 'info', icono: 'trofeo', eyebrow: T('aviso.varios'), titulo: `+${sobra.length}`, texto: sobra.map((s) => s.titulo).slice(0, 4).join(' · '), abrir: () => tableroActivo?.ask() }); }
       while (visibles < max && cola.length) crear(cola.shift());
     }
@@ -873,7 +879,7 @@ export function createLogros(opciones = {}) {
       if (sinMovimiento()) setTimeout(() => cerrar(el), ms);
     }
     function cerrar(el) { if (el.dataset.out) return; el.dataset.out = '1'; el.classList.add('is-sale'); setTimeout(() => { el.remove(); visibles--; bombear(); }, 330); }
-    return { el: cont, mostrar(a) { cola.push(a); bombear(); }, dispose() { cont.remove(); vivo.remove(); } };
+    return { el: cont, mostrar(a) { cola.push(a); bombear(); }, retener(v) { retenido = !!v; bombear(); }, dispose() { cont.remove(); vivo.remove(); } };
   }
   function crearSonido() {
     let ctx = null, salida = null, fallo = false;
@@ -1236,7 +1242,7 @@ ${e.hitos.length ? `<p class="lg-resumen" style="margin:10px 0 0">${esc(e.hitos.
       const m = misionActual(), r = resumen();
       if (op.compacto) {
         const pasos = m ? pasosDe(m) : []; const h = pasos.filter((x) => hecho(x.c)).length;
-        el.innerHTML = `${svg('trofeo')}<span>${r.logros}/${r.totalLogros}</span>${m ? `<span aria-hidden="true">·</span><span>${esc(txd(m, 'nombre'))} ${h}/${pasos.length}</span>` : ''}`;
+        el.innerHTML = `${svg('trofeo')}<span>${r.logros}/${r.totalLogros}</span>${m ? `<span aria-hidden="true">·</span><span>${esc(txd(m, 'nombre'))} ${h}/${pasos.length}</span>` : ''}${op.tecla ? `<kbd class="lg-kbd" aria-hidden="true">${esc(op.tecla)}</kbd>` : ''}`;
         el.setAttribute('aria-label', `${T('tablero.abrir')}. ${T('resumen', { a: r.logros, b: r.totalLogros })}${m ? `. ${T('rastreo.eyebrow')}: ${txd(m, 'nombre')}` : ''}`);
         return;
       }
@@ -1462,6 +1468,7 @@ ${e.hitos.length ? `<p class="lg-resumen" style="margin:10px 0 0">${esc(e.hitos.
     onUnlock: (f) => suscribir(oy.unlock, f), onProgress: (f) => suscribir(oy.progress, f), onMission, onEquip: (f) => suscribir(oy.equip, f), onChange,
     onEvent: (f) => suscribir(oy.event, f),
     board: crearTablero, tracker: crearRastreador, panel: crearPanel,
+    hold: retener,
     toast(a) { const v = vistaAviso(esObj(a) ? a : { titulo: String(a) }); if (v && avisos) { sonar(v.tipo); avisos.mostrar(v); } },
     save: guardarYa, load: cargar, exportJSON, importJSON, reset,
     get(id) {
@@ -1496,7 +1503,7 @@ ${e.hitos.length ? `<p class="lg-resumen" style="margin:10px 0 0">${esc(e.hitos.
   for (const c of conds) if (!st.c[c.id]) sembrar(c);
   iniciado = true;
   if (o.avisos && doc) {
-    const arrancarAvisos = () => { if (!avisos && !destruido) avisos = crearAvisos(esObj(o.avisos) ? o.avisos : {}); };
+    const arrancarAvisos = () => { if (!avisos && !destruido) { avisos = crearAvisos(esObj(o.avisos) ? o.avisos : {}); if (retenidos) avisos?.retener(true); } };
     if (doc.body) arrancarAvisos(); else doc.addEventListener('DOMContentLoaded', arrancarAvisos, { once: true });
   }
   aplicarHud();
