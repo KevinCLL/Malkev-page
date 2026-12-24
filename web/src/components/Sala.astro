@@ -22,7 +22,7 @@ const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
 {m ? (
   <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug} inmersivo>
     <h1 class="solo-lectores">{s.nombre}</h1>
-    <iframe class="modulo" src={m.src} title={s.nombre} allow="fullscreen; autoplay; gamepad; gyroscope; accelerometer; xr-spatial-tracking; clipboard-write"></iframe>
+    <iframe class="modulo" src={m.src} title={s.nombre} allow="fullscreen; autoplay; gamepad; gyroscope; accelerometer; clipboard-write"></iframe>
     <a class="volver panel" href="/">◂ Puente</a>
     {m.unificada && (
       <script is:inline define:vars={{ paginas, nave, base }}>
