@@ -7,20 +7,20 @@
 // Todo se ilumina en el espacio del cuerpo (vLo = luz, vCo = cámara), así que sirve también para la mitad espejada.
 
 const CRISTALES = {
-  amatista: { nombre: 'Amatista', peso: 3.0, h: 0.757, hs: 0.018, s: 0.62, l: [0.17, 0.44, 0.84], glow: [0.775, 0.95, 0.66],
-    bandas: [0xeae2f2, 0xb7a6d0, 0x8a76b4, 0xf7f2fb, 0x5b4688, 0xd8cbbd, 0xa98f9c, 0x3c2c66], roca: [0x2c2724, 0x5c5149, 0x8d7c6b, 0x6b4a3c], dura: 'basalto' },
+  amatista: { nombre: 'Amatista', peso: 3.0, h: 0.768, hs: 0.018, s: 0.62, l: [0.17, 0.44, 0.84], glow: [0.775, 0.95, 0.66],
+    bandas: [0xeae2f2, 0xb7a6d0, 0x8a76b4, 0xf7f2fb, 0x5b4688, 0xd8cbbd, 0xa98f9c, 0x3c2c66], roca: [0x3d3530, 0x7a6c60, 0xb39f8a, 0x8a5c48], dura: 'basalto' },
   agata: { nombre: 'Ágata azul', peso: 2.4, h: 0.585, hs: 0.015, s: 0.55, l: [0.2, 0.52, 0.9], glow: [0.55, 0.95, 0.64],
-    bandas: [0xeaf4fb, 0x96c2e6, 0x4f8cc6, 0x25579c, 0xcfe2f2, 0x163668, 0xf7fbff, 0x6fa9d8], roca: [0x3a2e26, 0x7a6350, 0xb09678, 0x8a5236], dura: 'arenisca' },
+    bandas: [0xeaf4fb, 0x96c2e6, 0x4f8cc6, 0x25579c, 0xcfe2f2, 0x163668, 0xf7fbff, 0x6fa9d8], roca: [0x4a3a2f, 0x94785f, 0xcdb18e, 0xa8623e], dura: 'arenisca' },
   citrino: { nombre: 'Citrino', peso: 2.0, h: 0.095, hs: 0.012, s: 0.88, l: [0.2, 0.5, 0.84], glow: [0.09, 1.0, 0.58],
-    bandas: [0xfbecd0, 0xf0b85e, 0xd9802c, 0xa84f1c, 0xfff6e4, 0x6a2c14, 0xe8a040, 0xc9b49a], roca: [0x231b1c, 0x4a3a38, 0x75605a, 0x3a2a3e], dura: 'riolita' },
+    bandas: [0xfbecd0, 0xf0b85e, 0xd9802c, 0xa84f1c, 0xfff6e4, 0x6a2c14, 0xe8a040, 0xc9b49a], roca: [0x33292c, 0x64504f, 0x9a8078, 0x54405e], dura: 'riolita' },
   celestina: { nombre: 'Celestina', peso: 1.6, h: 0.56, hs: 0.02, s: 0.5, l: [0.32, 0.68, 0.94], glow: [0.53, 0.85, 0.74],
-    bandas: [0xfafcff, 0xcfe0ea, 0xa8c4d4, 0xe9dfce, 0xd8c6a8, 0xf4efe6, 0x8fb4c8, 0xb9a88c], roca: [0x6e6354, 0xa89a82, 0xd6cab2, 0x9a7a5a], dura: 'caliza' },
+    bandas: [0xfafcff, 0xcfe0ea, 0xa8c4d4, 0xe9dfce, 0xd8c6a8, 0xf4efe6, 0x8fb4c8, 0xb9a88c], roca: [0x7a6e5c, 0xb8aa90, 0xe2d8c2, 0xae8a64], dura: 'caliza' },
   malaquita: { nombre: 'Malaquita', peso: 2.0, h: 0.44, hs: 0.015, s: 0.8, l: [0.12, 0.34, 0.74], glow: [0.44, 0.95, 0.52], ojos: 1,
-    bandas: [0x0a4a36, 0x138058, 0x33b483, 0x86e4b6, 0x06302a, 0x1f9a6c, 0x0f6248, 0x5accA0], roca: [0x2c211c, 0x65452f, 0x966a45, 0x3f7a66], dura: 'cobre viejo' },
+    bandas: [0x0a4a36, 0x138058, 0x33b483, 0x86e4b6, 0x06302a, 0x1f9a6c, 0x0f6248, 0x5accA0], roca: [0x3a2a22, 0x82583a, 0xb98656, 0x4a9a80], dura: 'cobre viejo' },
   rodocrosita: { nombre: 'Rodocrosita', peso: 1.5, h: 0.945, hs: 0.015, s: 0.7, l: [0.24, 0.56, 0.88], glow: [0.93, 0.95, 0.66], ojos: 0.45,
-    bandas: [0xfbe6e6, 0xf0a3ae, 0xd9607c, 0xfdf4f2, 0xb0365c, 0xf6c9c4, 0x7c1f44, 0xe88096], roca: [0x2a2430, 0x544a5c, 0x857890, 0x6a4058], dura: 'gneis' },
+    bandas: [0xfbe6e6, 0xf0a3ae, 0xd9607c, 0xfdf4f2, 0xb0365c, 0xf6c9c4, 0x7c1f44, 0xe88096], roca: [0x393142, 0x6e617a, 0xa698b2, 0x8a5474], dura: 'gneis' },
   medianoche: { nombre: 'Medianoche', peso: 1.4, h: 0.7, hs: 0.025, s: 0.66, l: [0.14, 0.42, 0.86], glow: [0.72, 1.0, 0.7],
-    bandas: [0x17113c, 0x2c2470, 0x5646b4, 0x0d0a24, 0xe2b65c, 0x8672dc, 0x1f1a52, 0xc8b8f6], roca: [0x17151f, 0x363246, 0x5e586f, 0x7a6234], dura: 'pizarra negra' },
+    bandas: [0x17113c, 0x2c2470, 0x5646b4, 0x0d0a24, 0xe2b65c, 0x8672dc, 0x1f1a52, 0xc8b8f6], roca: [0x262333, 0x4d4766, 0x857d9c, 0x9c7c40], dura: 'pizarra negra' },
 };
 const MODOS = {
   canones: { nombre: 'Cañones', peso: 30 },
@@ -90,7 +90,7 @@ export default {
       tot += w;
     }
     const radioKm = Math.round(rng.range(2200, 8200) / 10) * 10;
-    const ancho = rng.range(0.05, 0.095), hondo = rng.range(0.10, 0.17);
+    const ancho = rng.range(0.062, 0.115), hondo = rng.range(0.11, 0.18);
     const rc = modo === 'libro' ? rng.range(0.4, 0.56) : rng.range(0.4, 0.54);
     const cristalMax = rng.range(0.3, 0.55);
     const civ = rng.weighted([[0, 36], [1, 20], [2, 18], [3, 14], [4, 8], [5, 4]]);
@@ -188,7 +188,9 @@ export default {
         atmo: cortado ? null : { color: hsl(K.glow[0], 0.55, 0.62), strength: 0.42, shell: 1.09 },
         rings: modo === 'libro' ? false : cortado ? 0.1 : 0.16,
         ringHue: h,
-        extent: modo === 'libro' ? 1.58 : 1,
+        extent: modo === 'libro' ? 1.36 : 1,
+        ...(modo === 'libro' ? { radioGravedad: 1.5 } : {}),
+        radioSombras: 1.022,
         spin: cortado ? 0 : rng.range(0.03, 0.06),
         tilt: cortado ? rng.range(-0.22, 0.22) : rng.range(-0.4, 0.4),
       },
@@ -218,11 +220,11 @@ export default {
       const w = rRed() < pCerrado ? 0 : v.ancho * (0.5 + 0.95 * Math.pow(rRed(), 1.4)) * (v.modo === 'canones' ? 1 : 0.7);
       DIS[i * N + j] = DIS[j * N + i] = d; ANC[i * N + j] = ANC[j * N + i] = w;
     }
-    const bocas = [];
+    const bocas = [], aBoca = rRed() * 6.28318;
     for (let i = 0, g = 0; i < v.nBocas && g < 400; g++) {
-      const u = rRed() * 2 - 1, a = rRed() * 6.28318, s = Math.sqrt(1 - u * u);
-      // la primera mira hacia la cámara de la galería al empezar; el resto, donde quepan
-      const c = [s * Math.cos(a), u * 0.9, s * Math.sin(a)], r = i === 0 ? 0.42 + rRed() * 0.12 : 0.1 + 0.26 * Math.pow(rRed(), 1.5);
+      // tres grandes repartidas en longitud (siempre se ve alguna) y el resto donde quepan
+      const gr = v.modo === 'bocas' && i < 3, u = gr ? (rRed() - 0.5) * 1.1 : rRed() * 2 - 1, a = gr ? (i + 0.3 * rRed()) * 2.0944 + aBoca : rRed() * 6.28318, s = Math.sqrt(1 - u * u);
+      const c = [s * Math.cos(a), u, s * Math.sin(a)], r = gr ? 0.34 + rRed() * 0.17 : 0.09 + 0.22 * Math.pow(rRed(), 1.5);
       const l = Math.hypot(...c); c[0] /= l; c[1] /= l; c[2] /= l;
       if (bocas.some(b => Math.hypot(b.c[0] - c[0], b.c[1] - c[1], b.c[2] - c[2]) < (b.r + r) * 1.02)) continue;
       bocas.push({ c, r, D: r * (0.62 + rRed() * 0.2) }); i++;
@@ -258,13 +260,15 @@ export default {
         }
       }
       // relieve de la meseta: suave, con cráteres viejos y un labio en el borde
-      let h = 0.012 * n3(x * 2.6 + 20, y * 2.6, z * 2.6) + 0.008 * n3(x * 6.3, y * 6.3 + 20, z * 6.3) + 0.004 * n3(x * 14, y * 14, z * 14 + 20);
-      for (const c of crateres) {
-        const k = Math.hypot(x - c.c[0], y - c.c[1], z - c.c[2]) / c.r;
-        if (k < 1.6) h += k < 1 ? 0.1 * c.r * (k * k - 1) + 0.04 * c.r : 0.04 * c.r * (1 - paso(1, 1.6, k));
-      }
-      h += 0.007 * Math.exp(-Math.pow((xx - 1.12) / 0.16, 2));
       const m = paso(1.02, 0.8, xx);
+      let h = 0;
+      if (m < 1) {
+        h = 0.012 * n3(x * 2.6 + 20, y * 2.6, z * 2.6) + 0.008 * n3(x * 6.3, y * 6.3 + 20, z * 6.3) + 0.004 * n3(x * 14, y * 14, z * 14 + 20) + 0.007 * Math.exp(-Math.pow((xx - 1.12) / 0.16, 2));
+        for (const c of crateres) {
+          const k = Math.hypot(x - c.c[0], y - c.c[1], z - c.c[2]) / c.r;
+          if (k < 1.6) h += k < 1 ? 0.1 * c.r * (k * k - 1) + 0.04 * c.r : 0.04 * c.r * (1 - paso(1, 1.6, k));
+        }
+      }
       const t = gx * x + gy * y + gz * z; gx -= t * x; gy -= t * y; gz -= t * z; const l = Math.hypot(gx, gy, gz) || 1;
       o.r = 1 + h * (1 - m) - d; o.d = d; o.e = e; o.W = W; o.gx = gx / l; o.gy = gy / l; o.gz = gz / l;
       return o;
@@ -299,7 +303,7 @@ export default {
     };
     let T = [];
     {
-      const f = cortado ? (alta ? 44 : baja ? 14 : 26) : (alta ? 36 : baja ? 13 : 21), t = (1 + Math.sqrt(5)) / 2;
+      const f = cortado ? (alta ? 44 : baja ? 14 : 26) : (alta ? 34 : baja ? 13 : 17), t = (1 + Math.sqrt(5)) / 2;
       const B = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
       const F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
       const mapa = new Map();
@@ -424,6 +428,12 @@ ${ctx.UTIL_GLSL}
 ${ctx.CITY_GLSL}
 ${COMUN}
 varying vec3 vNo;varying vec3 vA;varying vec3 vG;
+// bultos de geoda: ruido plegado (lomas redondas con surcos finos)
+float rug(vec3 p,float f){float a=abs(snoise(p*5.5+uSeed.zxy)),b=abs(snoise(p*13.0+uSeed));return 1.7*a-0.4+(0.62*b-0.16)*f
+  #ifdef ALTA
+  +(0.26*abs(snoise(p*31.0-uSeed))-0.07)*f*f
+  #endif
+  ;}
 void main(){
   #ifdef CORTADO
   if(corte(vObj)>0.0)discard;
@@ -434,12 +444,21 @@ void main(){
   float fondo=smoothstep(0.72,0.38,x)*step(0.001,d);
   // roca mate: manchas grandes, grano y grietas viejas
   float m=fbm(u*2.3+uSeed,OCT)*0.5+0.5;
-  float g=fbm(u*11.0+uSeed.zxy,3)*0.5+0.5;
-  float fino=mxDetalle(u,26.0);
+  float fino=mxDetalle(u,24.0);
+  // relieve por diferencias: la altura en el punto y en dos vecinos (como mínimo a un píxel de distancia)
+  vec3 Nn=normalize(vNo);vec3 t1=normalize(cross(Nn,abs(Nn.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0)));vec3 t2=cross(Nn,t1);
+  float ep=max(0.0035,length(fwidth(u))*0.8);
+  float r0=rug(vObj,fino);
+  #ifndef BAJA
+  vec3 Nr=normalize(Nn-(0.0165-0.005*dentro)*((rug(vObj+t1*ep,fino)-r0)*t1+(rug(vObj+t2*ep,fino)-r0)*t2)/ep);
+  #else
+  vec3 Nr=Nn;
+  #endif
+  float g=clamp(r0*0.55+0.42,0.0,1.0);
   vec3 col=mix(uRoca[0],uRoca[1],smoothstep(0.28,0.62,m));
   col=mix(col,uRoca[2],smoothstep(0.55,0.85,m*0.65+g*0.4));
   col=mix(col,uRoca[3],smoothstep(0.58,0.78,snoise(u*3.4-uSeed)*0.5+0.5)*0.55);
-  col*=0.74+0.5*g;
+  col*=0.52+0.8*g;
   // estratos en las paredes
   float est=snoise(vec3(d*46.0+uSeed.x,u.xz*1.4+uSeed.yz))*0.5+0.5;
   float est2=snoise(vec3(d*120.0,u.yx*2.0))*0.5+0.5;
@@ -447,10 +466,6 @@ void main(){
   pared=mix(pared,uRoca[3],smoothstep(0.62,0.8,est2)*0.6);
   pared=mix(pared,mix(uC1,uC2,0.35)*0.75,smoothstep(0.72,0.9,est*0.6+est2*0.4)*0.5);
   col=mix(col,pared,dentro);
-  // relieve fino
-  float hh=(g*0.7+m*0.3)*0.05*(1.0-0.6*dentro);
-  vec3 Nn=normalize(vNo);
-  vec3 Nr=mxRelieve(Nn,vObj,hh*fino,0.9);
   float nl=dot(Nr,L),ndl=max(nl,0.0);
   float sl=dot(u,L);
   // sombra del sol dentro del cañón: altura de la pared del lado del sol frente a la elevación
@@ -458,7 +473,7 @@ void main(){
   float libre=(c>0.0?(W-vA.y)/max(c,0.05):(W+vA.y)/max(-c,0.05));
   float sombra=mix(1.0,smoothstep(0.55,1.25,max(libre,0.0)*(se/ll)/max(d,1e-3)),smoothstep(0.004,0.02,d));
   float ao=mix(1.0,0.32+0.68*smoothstep(0.35,1.05,x),smoothstep(0.0,0.03,d));
-  vec3 lit=col*(ndl*sombra*0.98*uLightColor+0.022*ao)*mix(1.0,ao,0.55);
+  vec3 lit=col*(ndl*sombra*1.3*uLightColor+0.026*ao)*mix(1.0,ao,0.5);
   // brillo raso en el borde del día (roca seca)
   lit+=col*uLightColor*pow(1.0-max(dot(Nr,V),0.0),4.0)*smoothstep(-0.05,0.3,sl)*0.35;
   // drusa del fondo y luz que sube por las paredes
@@ -471,23 +486,27 @@ void main(){
   vec3 vd=vec3(0.4,0.6,0.5);float gema=0.35;
   #endif
   vec3 dr=mix(uC0,uC1,0.25+0.75*vd.z);
-  lit=mix(lit,dr*(0.1+0.9*ndl*sombra)*uLightColor*0.8+dr*0.03,fondo);
-  emis+=mix(uGlow,uC2,gema*0.4)*fondo*(0.18+1.25*gema*(0.35+0.65*vd.z))*onda*(0.6+0.55*noche);
+  vec3 Nd=normalize(u+(hash33(vec3(vd.z*91.0,vd.z*37.0,3.0))-0.5)*1.3);
+  lit=mix(lit,dr*(0.1+0.9*max(dot(Nd,L),0.0)*sombra)*uLightColor*0.8+dr*0.03,fondo);
+  emis+=mix(uGlow,uC2,gema*0.35)*fondo*(0.05+0.24*max(dot(Nd,V),0.0)*vd.z+1.5*gema*vd.z*vd.z)*onda*(0.55+0.6*noche);
   float w=clamp((x-0.42)/0.62,0.0,1.4);
   float sube=exp(-w*3.1)*dentro*smoothstep(0.01,0.05,d);
   emis+=uGlow*(col*2.2+0.05)*sube*onda*(0.85+0.75*noche);
   emis+=uGlow*exp(-max(x-1.0,0.0)*W*26.0)*step(1.0,x)*0.05*onda*(0.4+noche);  // halo en el borde
   // civilización: faroles en los bordes, luces en la meseta
   if(uCiv>0.5){
-    float reg=snoise(u*1.7+uSeed*0.31)*0.5+0.5;float thr=0.7-uCiv*0.075;float zona=smoothstep(thr,thr+0.12,reg);
+    float reg=snoise(u*1.9+uSeed*0.31)*0.5+0.5;float thr=0.74-uCiv*0.07;float zona=smoothstep(thr,thr+0.2,reg);
     float rim=(x-1.0)*W;
-    vec3 vc=voronoi(u*(uCiv<2.5?46.0:58.0)+uSeed);
-    float luz=smoothstep(0.34,0.06,vc.x)*step(uCiv<1.5?0.9:0.42,vc.z);
-    float orilla=smoothstep(-0.012,0.004,rim)*smoothstep(0.055+0.012*uCiv,0.0,rim)*step(x,2.6);
-    float k=orilla*luz*zona*(uCiv<1.5?0.5:1.7);
-    if(uCiv>2.5)k+=civLights(u,uCiv,uSeed*0.21)*(1.0-dentro)*0.75;
-    emis+=uCivColor*k*noche*1.35;
-    emis+=uCivColor*orilla*zona*0.10*step(1.5,uCiv)*noche;
+    // pueblos en la meseta: granos de luz, más juntos en el centro y en la orilla de los cañones
+    float orilla=smoothstep(-0.006,0.004,rim)*smoothstep(0.034,0.004,rim);
+    float barrio=snoise(u*8.5+uSeed*0.7)*0.5+0.5;
+    float dens=zona*clamp((uCiv<1.5?0.12:0.85)*orilla+step(2.5,uCiv)*smoothstep(0.52,0.95,barrio)*(0.35+0.11*uCiv),0.0,0.9);
+    vec3 vc=voronoi(u*82.0+uSeed);float af=mxDetalle(u,60.0);
+    float luz=mix(0.16,smoothstep(0.42,0.1,vc.x)*1.7,af)*step(1.0-dens,vc.z)*(1.0-dentro);
+    // casas en las paredes: ventanas en hileras, como las ciudades de los acantilados
+    vec3 q=vObj*150.0;vec3 cq=abs(fract(q)-0.5);float ve=step(max(cq.x,max(cq.y,cq.z)),0.36)*step(1.0-0.09*uCiv*zona,hash13(floor(q)+7.0));
+    luz+=ve*dentro*(1.0-fondo)*step(1.5,uCiv)*smoothstep(0.55,0.75,x)*1.2;
+    emis+=uCivColor*luz*(0.06+0.94*noche)*1.5+uCivColor*zona*orilla*0.05*noche*step(1.5,uCiv);
   }
   gl_FragColor=vec4(lit+emis,1.0);
   #include <colorspace_fragment>
@@ -512,7 +531,7 @@ void main(){
       vertexShader: /* glsl */`
 ${LOCAL}
 attribute float aK;attribute vec4 aI;attribute vec3 aGi;
-varying vec3 vPl;varying vec3 vCl;varying vec4 vI;varying vec3 vGi;varying float vY;
+varying vec3 vPl;varying vec3 vCl;varying vec4 vI;varying vec3 vGi;varying float vY;varying vec3 vRel;
 float h1(float x){return fract(sin(x*127.1)*43758.5453);}
 void main(){
   vec3 X=instanceMatrix[0].xyz,Y=instanceMatrix[1].xyz,Z=instanceMatrix[2].xyz;
@@ -520,27 +539,27 @@ void main(){
   vec3 p=position;float pt=clamp(1.25*r/l,0.12,0.62);
   if(p.y>1.5)p=vec3((h1(aI.x*91.0+3.0)-0.5)*0.55,1.0,(h1(aI.x*91.0+5.0)-0.5)*0.55);
   else if(p.y>0.5)p.y=1.0-pt*(0.68+0.62*h1(aI.x*57.0+aK*3.1));
-  vec4 q=instanceMatrix*vec4(p,1.0);vObj=q.xyz;vPl=p;vI=aI;vGi=aGi;vY=p.y;aLocal();
+  vRel=mat3(instanceMatrix)*p;vec4 q=vec4(vRel+instanceMatrix[3].xyz,1.0);vObj=q.xyz;vPl=p;vI=aI;vGi=aGi;vY=p.y;aLocal();
   vec3 dq=vCo-instanceMatrix[3].xyz;vCl=vec3(dot(X,dq)/(r*r),dot(Y,dq)/(l*l),dot(Z,dq)/(r*r));
   gl_Position=projectionMatrix*modelViewMatrix*q;
 }`,
       fragmentShader: /* glsl */`
 ${ctx.NOISE_GLSL}
 ${COMUN}
-varying vec3 vPl;varying vec3 vCl;varying vec4 vI;varying vec3 vGi;varying float vY; // vI: azar, (profundidad, eje, semiancho) del cañón
+varying vec3 vPl;varying vec3 vCl;varying vec4 vI;varying vec3 vGi;varying float vY;varying vec3 vRel; // vI: azar, (profundidad, eje, semiancho) del cañón
 void main(){
   #ifdef CORTADO
   if(corte(vObj)>0.0)discard;
   #endif
   vec3 L=normalize(vLo),V=normalize(vCo-vObj);
-  vec3 N=normalize(cross(dFdx(vObj),dFdy(vObj)));if(dot(N,V)<0.0)N=-N;
-  float s=vI.x;
+  vec3 N=normalize(cross(dFdx(vRel)*64.0,dFdy(vRel)*64.0));if(dot(N,V)<0.0)N=-N; // relativo a la raíz: más precisión
+  float s=(floor(vI.x*2048.0)+0.5)/2048.0; // cuantizada: un varying constante trae error de redondeo y el hash lo amplifica
   // sol: en la cavidad entra por el corte; en los cañones, según la pared del lado del sol
   vec3 u=normalize(vObj);float sl=dot(u,L);float sol,noche,abierto;
   #ifdef CORTADO
   sol=solDentro(vObj,L);noche=1.0-sol;abierto=0.5;
   #else
-  {float prof=max(vI.y-(1.0-0.0)+length(vObj),0.0);prof=max(1.0-length(vObj),0.0);
+  {float prof=max(1.0-length(vObj),0.0);
    float se=max(sl,0.0);vec3 lt=L-u*sl;float ll=max(length(lt),1e-3);float c=dot(lt/ll,vGi);
    float libre=(c>0.0?(vI.w-vI.z)/max(c,0.05):(vI.w+vI.z)/max(-c,0.05));
    sol=smoothstep(-0.02,0.1,sl)*mix(1.0,smoothstep(0.5,1.3,max(libre,0.0)*(se/ll)/max(prof,1e-3)),smoothstep(0.0,0.03,prof));
@@ -560,23 +579,24 @@ void main(){
      float t=(0.866*sign(de)-dot(pp,h))/(abs(de)<1e-3?1e-3:de);if(t<t1){t2=t1;t1=t;id=float(k)+3.0*step(0.0,de);}else t2=min(t2,t);}
    fac=h1(s*31.0+id*7.7);ar=smoothstep(0.16,0.0,t2-t1);}
   #endif
-  vec3 dentro=cu*(0.35+0.85*fac)+uC2*ar*0.22;
-  vec3 col=dentro*(0.06+(0.25+0.75*ndl)*sol*0.85)*uLightColor;
+  vec3 dentro=cu*(0.3+0.95*fac)+uC2*ar*0.22;
+  float raiz=mix(0.2,1.0,smoothstep(0.0,0.7,vY));   // abajo, entre los vecinos, llega poca luz
+  vec3 col=dentro*(0.05+(0.16+0.95*ndl)*sol*0.92)*uLightColor*raiz;
   // reflejo: un entorno oscuro con vetas del propio color y el sol
   vec3 R=reflect(-V,N);float F=0.05+0.95*pow(1.0-ndv,5.0);
   float er=snoise(R*2.3+s*3.0)*0.5+0.5;
   vec3 env=mix(uC0*0.35,uC2*0.9,er*er*er)*(0.35+0.65*sol)+uLightColor*pow(max(dot(R,L),0.0),42.0)*sol*2.6;
-  col+=env*(F*0.9+0.06);
+  col+=env*(F*0.9+0.06)*raiz;
   col+=uLightColor*mix(vec3(1.0),uC2,0.4)*pow(max(dot(N,normalize(L+V)),0.0),64.0)*sol*0.9;
   // luz propia: sube desde la raíz y se queda en las aristas y la punta
   float late=0.82+0.18*sin(uTime*0.45+s*39.0);
-  vec3 emis=uGlow*(exp(-vY*3.4)*0.75+0.16+0.5*pow(1.0-ndv,2.6))*(0.42+0.7*noche)*late;
+  vec3 emis=uGlow*(exp(-vY*3.4)*0.62+0.09+0.45*pow(1.0-ndv,2.6))*(0.42+0.7*noche)*late*(0.55+0.75*fac);
   emis+=mix(uGlow,uC2,0.6)*(ar*0.3+smoothstep(0.86,1.0,vY)*0.5)*(0.35+0.75*noche)*late;
   #ifdef CORTADO
   // la lumbre del centro de la cavidad
   {vec3 q=uCen-vObj;float l2=dot(q,q);vec3 Lc=normalize(q);
-   float k=max(dot(N,Lc),0.0)*0.8+0.2+pow(max(dot(R,Lc),0.0),18.0)*2.2;
-   emis+=mix(uGlow,uC2,0.45)*(cu+0.08)*k*uLumbre*0.16/(l2+0.05);}
+   float k=max(dot(N,Lc),0.0)*1.1+0.05+pow(max(dot(R,Lc),0.0),18.0)*2.6;
+   emis+=mix(uGlow,uC2,0.45)*(cu+0.08)*k*uLumbre*0.17/(l2+0.05);}
   if(seccion){col=mix(uC1,uC2,0.5)*(0.05+0.62*ndl)*uLightColor*(0.75+0.35*h1(s*3.0));emis=uGlow*(0.2+0.2*noche)*(0.7+0.5*h1(s*5.0));}
   #endif
   // ventanas en los cristales habitados
@@ -612,7 +632,7 @@ void main(){
       // en el fondo de cañones y bocas, sobre los propios vértices de la malla
       const cand = [];
       for (let i = 0; i < nV; i++) if (dat[i * 7 + 1] > 0.03 && dat[i * 7 + 2] / dat[i * 7 + 3] < 0.93) cand.push(i);
-      const n = Math.min(cand.length, alta ? 3000 : baja ? 420 : 1150);
+      const n = Math.min(cand.length, alta ? 3000 : baja ? 420 : 1000);
       for (let k = 0; k < n; k++) {
         const j = k + Math.floor(rCri() * (cand.length - k)); const i = cand[j]; cand[j] = cand[k];
         const a = i * 7, r = dat[a], d = dat[a + 1], e = dat[a + 2], W = dat[a + 3], xx = e / W, g = [dat[a + 4], dat[a + 5], dat[a + 6]];
@@ -631,7 +651,7 @@ void main(){
     inst.forEach((q, i) => {
       eje.set(q[3], q[4], q[5]).normalize(); Q.setFromUnitVectors(Y, eje); Qy.setFromAxisAngle(Y, rCri() * 6.28318); Q.multiply(Qy);
       M.compose(po.set(q[0], q[1], q[2]), Q, E.set(q[7], q[6], q[7])); cristales.setMatrixAt(i, M);
-      aI[i * 4] = rCri(); aI[i * 4 + 1] = q[8]; aI[i * 4 + 2] = q[9]; aI[i * 4 + 3] = q[10]; aGi[i * 3] = q[11]; aGi[i * 3 + 1] = q[12]; aGi[i * 3 + 2] = q[13];
+      aI[i * 4] = (Math.floor(rCri() * 2048) + 0.5) / 2048; aI[i * 4 + 1] = q[8]; aI[i * 4 + 2] = q[9]; aI[i * 4 + 3] = q[10]; aGi[i * 3] = q[11]; aGi[i * 3 + 1] = q[12]; aGi[i * 3 + 2] = q[13];
     });
     gPrisma.setAttribute('aI', new THREE.InstancedBufferAttribute(aI, 4));
     gPrisma.setAttribute('aGi', new THREE.InstancedBufferAttribute(aGi, 3));
@@ -680,6 +700,7 @@ void main(){
   vec3 vf=voronoi(normalize(p)*5.2+uSeed);
   float s=s0+medio*(snoise(p*1.9+uSeed)*0.085+snoise(p*5.1+uSeed.zxy)*0.022);
   s+=(0.42-vf.x)*0.17*smoothstep(0.02,0.1,s0)*(1.0-smoothstep(0.12,0.55,s0));
+  float sc=s; // las calles siguen las bandas anchas, no los ojos
   if(uOjos>0.0){ // malaquita: nódulos con anillos propios que se empujan
     vec3 vo=voronoi(p*3.1+uSeed.yzx);
     s=mix(s,0.08+vo.x*0.95,uOjos*smoothstep(0.03,0.2,s0)*smoothstep(0.95,0.7,s0)*smoothstep(0.75,0.45,vo.x*(1.0+0.6*(1.0-uOjos))));
@@ -703,22 +724,19 @@ void main(){
   // corteza al canto
   float pi=1.0-smoothstep(0.012,0.03,s0+0.008*snoise(p*16.0));
   col=mix(col,uRoca[0]*(0.8+0.5*vf.z),pi);tr*=1.0-pi;
-  // vetas curadas
-  float gi=smoothstep(0.016,0.0,abs(snoise(p*2.1+uSeed.yzx*1.7)))*0.35*(1.0-kq);
-  col=mix(col,vec3(0.92,0.9,0.86),gi*step(0.05,s0));
   float ndl=max(dot(N,L),0.0);
   vec3 lit=col*(0.018+0.72*ndl)*uLightColor;
   lit+=col*tr*0.16*smoothstep(-0.7,0.5,dot(N,L))*uLightColor;
   // pulido: brillo del sol ancho y nítido, y un barrido de cielo
   vec3 Np=normalize(N+0.012*vec3(snoise(p*3.0),snoise(p*3.0+7.0),0.0));
-  vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=0.04+0.96*pow(1.0-max(dot(N,V),0.0),5.0);
-  lit+=uLightColor*(pow(nh,520.0)*2.6+pow(nh,36.0)*0.10)*step(0.0,dot(N,L));
+  vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=min(0.04+0.96*pow(1.0-max(dot(N,V),0.0),5.0),0.3);
+  lit+=uLightColor*(pow(nh,9000.0)*3.0+pow(nh,420.0)*0.16+pow(nh,30.0)*0.035)*smoothstep(0.0,0.25,dot(N,L));
   float ci=snoise(R*1.5+uSeed*0.1)*0.5+0.5;
   lit+=mix(uC2,vec3(1.0),0.5)*F*(0.12+0.8*ci*ci)*(0.25+0.75*smoothstep(-0.4,0.4,dot(N,L)));
   // contraluz: la lámpara de la cavidad se filtra por las bandas más claras
   float dc=max(ro-Rc,0.0);float noche=1.0-smoothstep(-0.2,0.35,dot(N,L));
   float late=0.9+0.1*sin(uTime*0.4);
-  vec3 emis=uGlow*(exp(-dc/0.028)*1.0+exp(-dc/0.10)*0.42)*(0.35+0.85*tr)*(0.5+0.7*noche)*late;
+  vec3 emis=uGlow*(exp(-dc/0.02)*0.62+exp(-dc/0.085)*0.26)*(0.3+0.8*tr)*mix(1.0,0.3+1.0*vq.z*vq.z+0.5*smoothstep(0.1,0.0,vq.y-vq.x),kq)*(0.5+0.6*noche)*late;
   emis+=(col+B2.rgb*0.35)*mix(uGlow,vec3(1.0),0.25)*exp(-dc/0.24)*tr*(0.12+1.05*noche)*late;
   emis+=col*mix(uGlow,vec3(1.0),0.35)*tr*0.10*noche;
   // civilización: calles que siguen las bandas y avenidas que bajan al borde de la cavidad
@@ -726,13 +744,16 @@ void main(){
     vec3 e1=normalize(cross(N,vec3(0.0,1.0,0.03)));vec3 e2=cross(N,e1);float an=atan(dot(q,e2),dot(q,e1));
     float reg=smoothstep(0.62-uCiv*0.09,0.86-uCiv*0.09,snoise(p*2.3+uSeed*0.7)*0.5+0.5);
     float cal=0.0;
-    for(int i=0;i<4;i++){float fi=float(i);float sk=0.22+0.165*fi+0.03*h1(fi+uSeed.x);
-      float ln=1.0-smoothstep(0.0055,0.0055+fs*1.5,abs(s-sk));float pt=step(0.35,fract(an*(46.0+22.0*fi)*ro))*step(0.3,h1(floor(an*(46.0+22.0*fi)*ro)+fi*7.0));
-      cal+=ln*pt*step(fi+0.5,uCiv*1.4);}
+    float px1=length(fwidth(p))*0.75;
+    for(int i=0;i<4;i++){float fi=float(i);float sk=0.2+0.17*fi+0.03*h1(fi+uSeed.x);
+      float nk=floor(120.0+90.0*fi);float al=an/6.28318*nk;float lon=6.28318*mix(0.95,0.45,sk)/nk;
+      float dd=length(vec2((fract(al)-0.5)*lon,(sc-sk)*gr*0.8));float rr=max(0.0052,px1);
+      cal+=(1.0-smoothstep(rr*0.45,rr*1.25,dd))*min(1.0,0.0052/rr*1.2)*step(0.22,h1(floor(al)+fi*7.0))*step(fi+0.5,uCiv*1.4);
+      cal+=exp(-pow((sc-sk)*gr/0.016,2.0))*0.04*step(fi+0.5,uCiv*1.4);}
     float pueblo=smoothstep(0.7,0.98,s0)*step(0.55,hash13(floor(p*95.0)))*smoothstep(1.03,0.95,s0);
     float av=(1.0-smoothstep(0.004,0.004+fwidth(an)*ro*1.5,abs(fract(an*1.2732+0.13*snoise(p*2.0))-0.5)*ro*0.785))*step(2.5,uCiv)*step(0.1,s0)*step(0.4,fract(ro*60.0));
-    float k=uCiv<1.5?pueblo*0.25*reg:(cal*1.5+pueblo*0.75+av*0.8)*reg;
-    emis+=uCivColor*k*(0.12+1.15*noche);
+    float k=uCiv<1.5?pueblo*0.25*reg:(cal*1.7+pueblo*0.6+av*0.5)*reg;
+    emis+=uCivColor*k*(0.25+1.1*noche);
   }
   gl_FragColor=vec4(lit+emis,1.0);
   #include <colorspace_fragment>
@@ -911,29 +932,28 @@ void main(){
 
     // cortado: marco propio que se demora con la cara pulida hacia delante y pasa deprisa por la espalda
     const fixed = new THREE.Group(), giro = new THREE.Group(); fixed.add(giro);
-    const r0 = azar(v.semilla + 409), fase = (r0() - 0.5) * 0.7, sentido = r0() < 0.5 ? -1 : 1, balA = -0.16 - 0.14 * r0(), balB = -0.1 - 0.22 * r0();
+    const r0 = azar(v.semilla + 409), fase = (r0() - 0.5) * 0.7, sentido = r0() < 0.5 ? -1 : 1, balA = -0.66 - 0.2 * r0(), balB = -0.12 + 0.36 * r0();
     let mitades = null;
     if (v.modo === 'libro') {
       const espejo = cuerpo.clone(); // comparte geometrías y materiales
       const A = new THREE.Group(), B = new THREE.Group();
       A.add(cuerpo); B.add(espejo); espejo.scale.x = -1;
       mitades = [A, B]; giro.add(A, B);
-      fixed.rotation.x = 0.12;
+      fixed.rotation.x = -0.46;
     } else {
       const base = new THREE.Group(); base.rotation.set(balA, balB, 0); base.add(cuerpo); giro.add(base);
     }
     let t = 0;
     const update = (dt) => {
       t += dt;
-      const f = fase + t * 0.055 * sentido;
+      const f = fase + t * 0.055 * sentido; // despacio de cara, deprisa de espaldas
       giro.rotation.y = f - 0.82 * Math.sin(f);
-      if (corazon) cuerpo.traverse(() => {});
       if (corazon) corazon.userData.gema.rotation.y = t * 0.25;
       if (mitades) {
-        const ab = 0.36 + 0.1 * Math.sin(t * 0.13), k = 0.76;
+        const ab = 0.56 + 0.1 * Math.sin(t * 0.13), k = 0.8;
         mitades[0].scale.setScalar(k); mitades[1].scale.setScalar(k);
         mitades[0].rotation.y = ab; mitades[1].rotation.y = -ab;
-        mitades[0].position.set(-0.8 - 0.02 * Math.sin(t * 0.13), 0, 0.05); mitades[1].position.set(0.8 + 0.02 * Math.sin(t * 0.13), 0, 0.05);
+        const x = 0.76 + 0.015 * Math.sin(t * 0.13); mitades[0].position.set(-x, 0, 0); mitades[1].position.set(x, 0, 0);
       }
     };
     update(0);

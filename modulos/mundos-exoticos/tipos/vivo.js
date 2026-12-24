@@ -7,12 +7,12 @@
 const PALETAS = [
   { id: 'lavanda', nombre: 'lavanda', peso: 14, piel: [0x6c50ad, 0xa78bdf, 0xdccbf8], sub: 0xff7fa6, vena: 0x7a4fc4, glow: [0xb48aff, 0x7cecff], mof: 0xff7fb0, pest: 0x24143f, atmo: 0xa98cff, warm: 0xff8f8a, iris: ['miel', 'laguna', 'menta'] },
   { id: 'indigo', nombre: 'anochecer', peso: 11, piel: [0x2a2368, 0x4d43a0, 0x8b80d8], sub: 0xc45cf0, vena: 0x7a6cff, glow: [0x7f9bff, 0xff8fe6], mof: 0xe070e8, pest: 0x0e0a28, atmo: 0x7a7cff, warm: 0xd878e8, iris: ['miel', 'laguna', 'frambuesa'] },
-  { id: 'coral', nombre: 'coral', peso: 15, piel: [0xb04a54, 0xf08a78, 0xffcfb4], sub: 0xff5a48, vena: 0xd0486a, glow: [0xffa070, 0xff6fb8], mof: 0xff5f74, pest: 0x431522, atmo: 0xff9c8c, warm: 0xffb060, iris: ['laguna', 'menta', 'violeta'] },
+  { id: 'coral', nombre: 'coral', peso: 15, piel: [0xc05262, 0xff9480, 0xffdcc4], sub: 0xff8a70, vena: 0xe0607a, glow: [0xffb27c, 0xff86c6], mof: 0xff5f74, pest: 0x431522, atmo: 0xff9c8c, warm: 0xffb060, iris: ['laguna', 'menta', 'violeta'] },
   { id: 'menta', nombre: 'menta', peso: 14, piel: [0x2f8a7c, 0x7fd0b4, 0xd2f5de], sub: 0xffa07c, vena: 0x2f9c98, glow: [0x6cffd0, 0xfff09a], mof: 0xff9f8c, pest: 0x0f3a38, atmo: 0x86efc8, warm: 0xffc08a, iris: ['violeta', 'miel', 'frambuesa'] },
-  { id: 'crema', nombre: 'crema', peso: 14, piel: [0xb07a5c, 0xeac8a0, 0xfff0d8], sub: 0xff7a5e, vena: 0xd08a70, glow: [0xffcf8a, 0xff9ab0], mof: 0xff8a7a, pest: 0x4a2a20, atmo: 0xffdcb0, warm: 0xff9468, iris: ['violeta', 'laguna', 'menta'] },
+  { id: 'crema', nombre: 'crema', peso: 14, piel: [0xc98a68, 0xf6d3ac, 0xfff3e0], sub: 0xff9a7c, vena: 0xd89a80, glow: [0xffcf8a, 0xff9ab0], mof: 0xff8a7a, pest: 0x4a2a20, atmo: 0xffdcb0, warm: 0xff9468, iris: ['violeta', 'laguna', 'menta'] },
   { id: 'cielo', nombre: 'cielo de verano', peso: 12, piel: [0x3a6fb8, 0x86bcea, 0xdaf0ff], sub: 0xff9ac0, vena: 0x4a84d8, glow: [0x86d8ff, 0xffb8f0], mof: 0xff9cc0, pest: 0x142a52, atmo: 0x8cc8ff, warm: 0xffa890, iris: ['miel', 'frambuesa', 'violeta'] },
   { id: 'chicle', nombre: 'orquídea', peso: 10, piel: [0x9a3f92, 0xe088cc, 0xffd4ee], sub: 0xff5a94, vena: 0xb04cc0, glow: [0xff8fe8, 0x9ad0ff], mof: 0xff6a9c, pest: 0x3a1038, atmo: 0xf09ae0, warm: 0xff9a8c, iris: ['menta', 'laguna', 'miel'] },
-  { id: 'mandarina', nombre: 'mandarina', peso: 10, piel: [0xb4541e, 0xf6a04c, 0xffe0a4], sub: 0xff4a3a, vena: 0xe06a30, glow: [0xffc45c, 0xff7a8a], mof: 0xff5a4a, pest: 0x42200c, atmo: 0xffb878, warm: 0xff6a50, iris: ['laguna', 'violeta', 'menta'] },
+  { id: 'mandarina', nombre: 'mandarina', peso: 10, piel: [0xb4541e, 0xf6a04c, 0xffe0a4], sub: 0xff8a50, vena: 0xe87a3c, glow: [0xffcc6c, 0xff92a4], mof: 0xff5a4a, pest: 0x42200c, atmo: 0xffb878, warm: 0xff6a50, iris: ['laguna', 'violeta', 'menta'] },
 ];
 
 const IRIS = {
@@ -48,6 +48,7 @@ export default {
   lunas: [0, 3],
   lunaPesos: { exotica: 4, rocosa: 3, oceano: 2, helada: 1 },
   civilizacion: [34, 12, 20, 16, 11, 7],
+  zonasGravedad: ['oscilante', 'ligera', 'oscilante'], // respira: la gravedad también
 
   spec(rng, base) {
     const VA = rng.weighted(VARIANTES.map(x => [x, x.peso]));
@@ -75,7 +76,7 @@ export default {
     const lado = rng.sign();
     if (VA.id === 'ciclope') {
       ojo(0, 0.04, rng.range(0.47, 0.56), { pes: rng.int(9, 13), ti: rng.range(0.62, 0.7) });
-      if (rng.chance(0.45)) boca = { w: rng.range(0.1, 0.16), y: -0.66, c: rng.range(1.2, 2.2), g: 0.012, ab: 0 };
+      if (rng.chance(0.5)) boca = { w: rng.range(0.1, 0.16), y: -0.66, c: rng.range(1.2, 2.2), g: 0.012, ab: 0 };
     } else if (VA.id === 'ojitos') {
       ojo(0, 0.02, rng.range(0.25, 0.31), { pes: rng.int(5, 7), ti: 0.72 });
       const n = rng.int(5, 8);
@@ -88,19 +89,20 @@ export default {
           const c = Math.sin(o.pitch) * Math.sin(pitch) + Math.cos(o.pitch) * Math.cos(pitch) * Math.cos(o.yaw - yaw);
           return Math.acos(Math.min(1, c)) > (o.a + a) * 1.42;
         });
-        if (ok) ojo(yaw, pitch, a, { sal: a * rng.range(0.45, 0.8) + 0.02, pes: a > 0.16 ? rng.int(3, 5) : 0, ti: rng.range(0.7, 0.8), up: rng.range(0.8, 1.02), iris: rng.chance(0.3) ? rng.pick(P.iris) : irisId });
+        if (ok) ojo(yaw, pitch, a, { sal: a * rng.range(0.5, 0.85) + 0.02, tor: 0.42, pes: a > 0.16 ? rng.int(3, 5) : 0, ti: rng.range(0.72, 0.82), up: rng.range(1.0, 1.16), lo: rng.range(0.5, 0.62), xc: 0.88, iris: rng.chance(0.3) ? rng.pick(P.iris) : irisId });
       }
     } else if (VA.id === 'dormido') {
       const dos = rng.chance(0.55);
-      const cerrado = { f0: rng.range(-0.34, -0.24), cur: rng.range(0.5, 0.75), pes: rng.int(7, 10), lp: rng.range(0.38, 0.5) };
+      const cerrado = { f0: rng.range(-0.46, -0.36), cur: rng.range(0.85, 1.1), pes: rng.int(8, 11), lp: rng.range(0.42, 0.52), cerrado: 1 };
       if (dos) { const a = rng.range(0.27, 0.33), s = rng.range(0.42, 0.5); ojo(-s, 0.06, a, { ...cerrado, sal: a * 0.24 }); ojo(s, 0.06, a, { ...cerrado, sal: a * 0.24, fase: ojos[0].fase, per: ojos[0].per }); }
       else ojo(0, 0.04, rng.range(0.44, 0.52), { ...cerrado, pes: rng.int(10, 14) });
       boca = { w: rng.range(0.07, 0.11), y: dos ? -0.3 : -0.62, c: rng.range(1.8, 3.0), g: 0.011, ab: 0 };
     } else {
-      const a = rng.range(0.22, 0.29), s = rng.range(0.4, 0.5), feliz = rng.chance(0.3);
-      const e = feliz ? { up: 0.62, lo: 0.1, f0: 0.02, cur: -0.15, pes: 5 } : { pes: rng.int(3, 6), ti: 0.74, up: 1.0, lo: 0.52 };
-      ojo(-s, 0.2, a, { ...e, inc: 0.05 }); ojo(s, 0.2, a, { ...e, inc: -0.05, fase: ojos[0].fase, per: ojos[0].per, ti: ojos[0].ti, up: ojos[0].up, lo: ojos[0].lo, xc: ojos[0].xc, cur: ojos[0].cur, sal: ojos[0].sal, lp: ojos[0].lp });
-      boca = { w: rng.range(0.26, 0.38), y: rng.range(-0.3, -0.24), c: rng.range(0.55, 0.95), g: 0.016, ab: rng.range(0.1, 0.19) };
+      const a = rng.range(0.23, 0.30), s = rng.range(0.42, 0.52), feliz = rng.chance(0.3);
+      const e = feliz ? { up: 0.80, lo: 0.62, f0: 0.20, cur: -0.95, pes: rng.int(4, 6), ti: 0.74, lp: 0.42, cerrado: 2 } : { pes: rng.int(3, 6), ti: 0.74, up: 1.0, lo: 0.44, cur: rng.range(-0.1, 0.1) };
+      ojo(-s, 0.2, a, { ...e }); ojo(s, 0.2, a, { ...e, fase: ojos[0].fase, per: ojos[0].per, ti: ojos[0].ti, up: ojos[0].up, lo: ojos[0].lo, xc: ojos[0].xc, cur: ojos[0].cur, sal: ojos[0].sal, lp: ojos[0].lp });
+      boca = rng.chance(0.62) ? { w: rng.range(0.28, 0.42), y: rng.range(-0.38, -0.3), c: rng.range(0.7, 1.15), g: 0.012, ab: 0, cuentas: rng.int(9, 15) }
+        : { w: rng.range(0.15, 0.22), y: rng.range(-0.27, -0.22), c: rng.range(0.7, 1.2), g: 0.012, ab: rng.range(0.11, 0.16) };
     }
     const dosOjos = ojos.length === 2;
     const mof = VA.id === 'ojitos' ? { x: 0.52, y: -0.42, r: 0.17 } : dosOjos ? { x: Math.sin(ojos[1].yaw) + ojos[1].a * 0.75, y: ojos[1].pitch - ojos[1].a * 1.15 - 0.06, r: 0.16 } : { x: ojos[0].a * 1.12, y: -ojos[0].a * 1.08, r: 0.17 };
@@ -186,8 +188,9 @@ export default {
         ox: lado * (vari === 'ciclope' || vari === 'dormido' ? rng.range(0.1, 0.24) : rng.range(0.04, 0.16)), oy: vari === 'ciclope' ? rng.range(-0.02, 0.1) : rng.range(-0.04, 0.06),
         giro: lado * rng.range(-0.05, 0.2), respira, latido: rng.range(0.5, 0.64), ventas: rng.range(0.7, 1.2),
         seed3: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)],
-        atmo: { color: P.atmo, strength: 0.42, shell: 1.2, nightGlow: 0.05, warm: P.warm },
-        rings: ap === 'terciopelo' || ap === 'cilios' ? 0.07 : 0, ringHue: 0.8,
+        atmo: null, // el halo va detrás del cuerpo: delante velaría el brillo húmedo de los ojos
+        radioGravedad: 1.2,
+        rings: ap === 'terciopelo' ? 0.05 : 0, ringHue: 0.8,
         extent: { terciopelo: 1.1, cilios: 1.12, ajolote: 1.32, antenas: 1.36, flequillo: 1.22 }[ap],
         spin: rng.range(0.008, 0.016) * rng.sign(), tilt: rng.range(-0.18, 0.18),
         civColor: rng.pick([0xffc46b, 0xffd98a, 0xffb070]), noOrbitalCiv: true,
@@ -210,29 +213,33 @@ export default {
       uTime: ctx.uTime, uLightColor: ctx.uLightColor,
       uCam: { value: new V3(0, 0, 4) }, uL: { value: new V3(1, 0, 0) }, uCDer: { value: new V3(1, 0, 0) }, uCArr: { value: new V3(0, 1, 0) },
       uR2F: { value: new THREE.Matrix3() }, uCara: { value: new THREE.Matrix3() },
-      uMarco: { value: v.ojos.map(() => new THREE.Matrix3()) },
+      uMarco: { value: v.ojos.map(() => new THREE.Matrix3()) }, uMarcoB: { value: v.ojos.map(() => new THREE.Matrix3()) }, uCentro: { value: v.ojos.map(() => new V3()) },
       uOjo: { value: v.ojos.map(o => new THREE.Vector4(1 + o.sal - o.a, o.a, o.up, o.lo)) },
       uForma: { value: v.ojos.map(o => new THREE.Vector4(o.xc, o.f0, o.cur, o.inc)) },
       uMira: { value: v.ojos.map(() => new THREE.Vector4(0, 0, 1, 0.4)) },
       uCuenca: { value: v.ojos.map(o => {
         const a = o.a, d = 1 + o.sal - a, b = a * (1 + GR + 0.015);
-        const ai = Math.acos(Math.min(1, Math.max(-1, (1 + d * d - b * b) / (2 * d))));
-        return new THREE.Vector4(1.3, 1.12, 1.02, ai * 1.25 + 0.06 + a * 0.06);
+        const ai = Math.acos(Math.min(1, Math.max(-1, (1 + d * d - b * b) / (2 * d))));   // donde el párpado corta la esfera
+        const gi = Math.atan2(Math.sin(ai), Math.cos(ai) - d);                            // lo mismo, visto desde el centro del globo
+        const am = Math.asin(Math.min(0.99, b / d)), sa = Math.min(1, Math.max(0, (o.sal / a - 0.32) / 0.4));
+        const mx = 1.12 + 0.5 * sa;                                                            // en los saltones el párpado asoma más
+        return new THREE.Vector4(Math.min(mx, gi * 0.95), Math.min(mx, gi * (0.86 + 0.08 * sa)), Math.min(mx, gi * 0.93), Math.max(ai * 1.3, am * 0.9) + 0.06 + a * (0.1 + 0.7 * sa));
       }) },
       uSeed: { value: new V3(...v.seed3) },
       uP0: { value: C(P.piel[0]) }, uP1: { value: C(P.piel[1]) }, uP2: { value: C(P.piel[2]) }, uSub: { value: C(P.sub) }, uVena: { value: C(P.vena) },
       uGlowA: { value: C(P.glow[0]) }, uGlowB: { value: C(P.glow[1]) }, uMofC: { value: C(P.mof) },
       uMof: { value: new THREE.Vector4(v.mof.x, v.mof.y, v.mof.r, v.mof.manga) },
-      uBoca: { value: v.boca ? new THREE.Vector4(v.boca.w, v.boca.y, v.boca.c, v.boca.g) : new THREE.Vector4(0, 0, 0, 0) }, uBocaAb: { value: v.boca ? v.boca.ab : 0 },
+      uBoca: { value: v.boca ? new THREE.Vector4(v.boca.w, v.boca.y, v.boca.c, v.boca.g) : new THREE.Vector4(0, 0, 0, 0) }, uBocaAb: { value: v.boca ? v.boca.ab : 0 }, uCuentas: { value: v.boca?.cuentas || 0 },
       uLatido: { value: v.latido }, uVenas: { value: v.ventas }, uCiv: { value: civ }, uCivColor: { value: C(v.civColor) },
-      uIrisGlow: { value: C(IRIS[v.ojos[0].iris].c[1]) }, uPx: { value: 300 },
+      uIrisGlow: { value: C(IRIS[v.ojos[0].iris].c[1]) }, uPx: { value: 300 }, uAtmo: { value: C(P.atmo) }, uWarm: { value: C(P.warm) },
+      uSuave: { value: v.ojos.map(o => { const sa = Math.min(1, Math.max(0, (o.sal / o.a - 0.32) / 0.4)); return new THREE.Vector2(o.a * (0.26 + 0.5 * sa), o.cerrado === 2 ? 0.12 : 1 - 0.85 * sa); }) },
     };
 
     // ------------------------------------------------------------------ GLSL común
     const OJOS_GLSL = /* glsl */`
       #define NE ${NE}
       #define GR ${GR.toFixed(4)}
-      uniform mat3 uMarco[NE]; uniform vec4 uOjo[NE]; uniform vec4 uForma[NE]; uniform vec4 uMira[NE]; uniform vec4 uCuenca[NE];
+      uniform mat3 uMarco[NE]; uniform mat3 uMarcoB[NE]; uniform vec3 uCentro[NE]; uniform vec4 uOjo[NE]; uniform vec4 uForma[NE]; uniform vec4 uMira[NE]; uniform vec4 uCuenca[NE]; uniform vec2 uSuave[NE];
     `;
     // ángulo (alrededor del eje horizontal del ojo) de los bordes superior e inferior en la columna x
     const BORDES_GLSL = /* glsl */`
@@ -244,33 +251,32 @@ export default {
     const PIEL_DECL = /* glsl */`
       uniform vec3 uCam; uniform vec3 uL; uniform vec3 uLightColor; uniform float uTime; uniform vec3 uSeed;
       uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2; uniform vec3 uSub; uniform vec3 uVena; uniform vec3 uGlowA; uniform vec3 uGlowB; uniform vec3 uMofC;
-      uniform vec4 uMof; uniform vec4 uBoca; uniform float uBocaAb; uniform float uLatido; uniform float uVenas; uniform mat3 uCara; uniform vec3 uIrisGlow;
+      uniform vec4 uMof; uniform vec4 uBoca; uniform float uBocaAb; uniform float uCuentas; uniform float uLatido; uniform float uVenas; uniform mat3 uCara; uniform vec3 uIrisGlow;
       uniform float uCiv; uniform vec3 uCivColor;
-      varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec3 vPl;
+      varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec4 vPl;
     `;
     const PIEL_GLSL = /* glsl */`
       ${ctx.NOISE_GLSL}
-      ${ctx.UTIL_GLSL}
-      float latido(float x){ float f = fract(x); return exp(-f * 6.0) + 0.6 * exp(-abs(f - 0.2) * 16.0); }
+      float mxDetalle(vec3 p, float f){ return 1.0 - smoothstep(0.35, 0.9, length(fwidth(p)) * f); }
+      float latido(float x){ float f = fract(x); return smoothstep(0.0, 0.16, f) * exp(-f * 5.0) * 1.9 + smoothstep(0.18, 0.32, f) * exp(-(f - 0.18) * 7.0) * 1.0; }  // pum… pum
       void main(){
         vec3 n = normalize(vR), dF = normalize(vF), Ng = normalize(vNf), N = Ng, V = normalize(uCam - vF), L = uL;
         vec3 fc = dF * uCara;                                    // x derecha, y arriba, z hacia fuera de la cara
         float dc = acos(clamp(fc.z, -1.0, 1.0));
         vec3 p = n * 1.35 + uSeed;
         float w1 = snoise(p), w2 = snoise(p + vec3(7.3, 2.1, 4.4));
-        vec3 q = p + 0.42 * vec3(w1, w2, w1 * w2);
-        float tono = fbm(q * 1.5 + 2.0, OCT) * 0.5 + 0.5;
+        vec3 q = p + 0.30 * vec3(w1, w2, w1 * w2);
+        float tono = fbm(p * 0.9 + 0.12 * vec3(w2, w1, w2) + 2.0, OCT) * 0.5 + 0.5;
 
         // ---- venas bajo la piel, con el latido viajando desde la cara ----
-        float r1 = 1.0 - abs(snoise(q * 1.45 + 3.0));
-        float r2 = 1.0 - abs(snoise(q * 3.1 - 5.0));
-        float vena = smoothstep(0.88, 1.0, r1) + 0.5 * smoothstep(0.90, 1.0, r2) * smoothstep(0.5, 0.95, r1 + 0.2 * w2);
+        float r1 = snoise(q * 1.35 + 3.0), r2 = snoise(q * 2.8 - 5.0);
+        float vena = exp(-r1 * r1 * 95.0) + 0.55 * exp(-r2 * r2 * 60.0) * exp(-r1 * r1 * 7.0) * smoothstep(-0.5, 0.3, w2);
         vena *= uVenas;
         float pulso = latido(uTime * uLatido - dc * 0.42);
 
         // ---- color base ----
-        vec3 alb = mix(uP1, uP2, smoothstep(0.42, 0.86, tono + 0.12 * w1));
-        alb = mix(alb, mix(uP0, uP1, 0.42), smoothstep(0.52, 0.16, tono) * 0.75);
+        vec3 alb = mix(uP1, uP2, smoothstep(0.40, 0.95, tono + 0.10 * w1) * 0.85);
+        alb = mix(alb, mix(uP0, uP1, 0.45), smoothstep(0.50, 0.12, tono) * 0.70);
         float brillo = 0.0;                                      // bioluminiscencia (0..1+)
         vec3 cBri = uGlowA;
         #if MOTIVO == 1
@@ -284,11 +290,11 @@ export default {
           alb = mix(alb, mix(uP0, uVena, 0.25), ry * 0.5);
           brillo += smoothstep(0.90, 1.0, ra) * smoothstep(0.45, 1.0, dc) * 0.32;
         #elif MOTIVO == 3
-          vec3 vm = voronoi(n * 6.2 + uSeed * 0.3);
-          float est = smoothstep(0.16, 0.03, vm.x) * step(0.25, vm.z);
-          float lin = smoothstep(0.05, 0.0, vm.y - vm.x) * smoothstep(0.1, 0.5, w2);
-          alb = mix(alb, uP2, est * 0.7);
-          brillo += est * (0.5 + 0.9 * step(0.7, vm.z)) + lin * 0.22; cBri = mix(uGlowA, uGlowB, step(0.62, vm.z));
+          vec3 vm = voronoi(vec3(n.x, n.y * 1.5, n.z) * 4.6 + 0.35 * vec3(w1, w2, w1) + uSeed * 0.3);
+          float tam = 0.10 + 0.13 * fract(vm.z * 7.1), est = smoothstep(tam, tam * 0.62, vm.x) * step(0.22, vm.z);
+          float halo = exp(-vm.x * vm.x * 26.0) * step(0.22, vm.z);
+          alb = mix(alb, mix(uP2, uGlowA, 0.25), est * 0.75);
+          brillo += est * (0.42 + 0.8 * step(0.7, vm.z)) + halo * 0.12; cBri = mix(uGlowA, uGlowB, step(0.62, vm.z));
         #endif
         // pecas: sobre los mofletes y salpicadas
         vec2 mj = (vec2(abs(fc.x), fc.y) - uMof.xy) / vec2(1.25, 0.9);
@@ -305,10 +311,10 @@ export default {
           float ray = smoothstep(0.16, 0.05, abs(fract(h.x / uMof.z * 1.55 + 0.5) - 0.5)) * step(abs(h.x) / uMof.z, 0.95) * smoothstep(0.62, 0.45, abs(h.y) / uMof.z) * frente;
           alb = mix(alb, uMofC * vec3(0.85, 0.55, 0.62), ray * 0.6); brillo += ray * 0.0;
         }
-        alb = mix(alb, uVena, clamp(vena, 0.0, 1.0) * 0.26);
+        alb = mix(alb, uVena, clamp(vena, 0.0, 1.0) * 0.20);
 
         // ---- relieve suave: abombado del moflete y surco de la boca ----
-        float surco = 0.0, dentro = 0.0, orilla = 0.0;
+        float surco = 0.0, dentro = 0.0, orilla = 0.0, cuenta = 0.0, lengua = 0.0;
         if (uBoca.x > 0.0 && fc.z > 0.0) {
           float xk = clamp(fc.x, -uBoca.x, uBoca.x), u = xk / uBoca.x;
           float ys = uBoca.y + uBoca.z * xk * xk;
@@ -321,25 +327,32 @@ export default {
           float dLin = min(dSup, dInf);
           surco = exp(-dLin * dLin / (g * g));
           orilla = exp(-dLin * dLin / (g * g * 9.0));
+          if (uCuentas > 0.5) {                                  // sonrisa de cuentas de luz, como las de un calamar luciérnaga
+            float kc = floor((fc.x / uBoca.x * 0.5 + 0.5) * (uCuentas - 1.0) + 0.5), uc = clamp(kc / (uCuentas - 1.0) * 2.0 - 1.0, -1.0, 1.0);
+            vec2 pc = vec2(uc * uBoca.x, uBoca.y + uBoca.z * uc * uc * uBoca.x * uBoca.x);
+            float rc = uBoca.x / uCuentas * (0.95 - 0.42 * uc * uc), dcu = length(fc.xy - pc) / rc;
+            cuenta = (smoothstep(1.0, 0.55, dcu) + 0.35 * exp(-dcu * dcu * 0.55)) * (0.72 + 0.28 * sin(uTime * 1.1 - kc * 0.55));
+            surco *= 0.35;
+          }
+          if (uBocaAb > 0.0) { vec2 le = (fc.xy - vec2(0.0, uBoca.y - uBocaAb * 1.02)) / vec2(uBoca.x * 0.62, uBocaAb * 0.52); lengua = smoothstep(1.0, 0.75, length(le)); }
           // hoyuelos en las comisuras
           vec2 co = vec2(abs(fc.x) - uBoca.x, fc.y - (uBoca.y + uBoca.z * uBoca.x * uBoca.x));
           float ho = exp(-dot(co, co) / 0.0011); surco = max(surco, ho);
         }
         vec3 cm = uCara * normalize(vec3(sign(fc.x) * uMof.x, uMof.y, sqrt(max(1.0 - dot(uMof.xy, uMof.xy), 0.05))));
         N = normalize(N + (dF - cm) * 2.6 * (1.0 - smoothstep(0.0, 1.6, dm)) * frente);
-        N = mxRelieve(N, vF, -0.012 * surco - 0.010 * clamp(vena, 0.0, 1.2) * -0.18 + 0.0012 * tono, 1.0);
 
         // ---- oclusión de pliegues y párpados ----
         float ao = 1.0;
         #ifdef CUENCA
-          ao = mix(0.34, 1.0, smoothstep(0.02, 0.24, vPl.x));
-          alb = mix(alb, mix(uSub, uP1, 0.5), (1.0 - smoothstep(0.04, 0.4, vPl.x)) * 0.35);
+          ao = mix(mix(1.0, 0.55, vPl.y), 1.0, smoothstep(0.02, 0.20, vPl.x));
+          alb = mix(alb, mix(uSub, uP1, 0.55), (1.0 - smoothstep(0.0, 0.55, vPl.x)) * 0.28 * vPl.y);
         #endif
         #ifdef PARPADO
           float bo = vPl.x;                                      // 0 en el filo … 1 fondo
-          ao = mix(0.42, 1.0, smoothstep(0.02, 0.22, bo)) * mix(1.0, 0.62, smoothstep(0.55, 0.95, bo));
-          alb = mix(alb, mix(uP0, uSub, 0.55), (1.0 - smoothstep(0.12, 0.62, bo)) * 0.42);
-          alb = mix(alb, uSub * 0.55, 1.0 - smoothstep(0.03, 0.13, bo));
+          ao = mix(0.55, 1.0, smoothstep(0.02, 0.22, bo)) * mix(1.0, 0.72, smoothstep(0.62, 0.95, bo) * step(0.0, vPl.w));
+          alb = mix(alb, mix(uP1, uSub, 0.55), (1.0 - smoothstep(0.12, 0.70, bo)) * 0.38);
+          alb = mix(alb, mix(uP1, uMofC, 0.6) * 0.82, (1.0 - smoothstep(0.03, 0.15, bo)) * (0.25 + 0.75 * vPl.y));
           brillo *= 0.35; vena *= 0.55;
         #endif
 
@@ -347,8 +360,8 @@ export default {
         float ndl = dot(N, L), ndg = dot(Ng, L), nv = clamp(dot(N, V), 0.0, 1.0);
         float d0 = max(ndl, 0.0), d1 = max((ndl + 0.32) / 1.32, 0.0), d2 = max((ndl + 0.72) / 1.72, 0.0);
         float pelusa = 0.8 + 0.4 * snoise(n * 60.0) * mxDetalle(n, 60.0);
-        vec3 col = alb * (d0 * 0.62 + d1 * d1 * 0.38) * ao * uLightColor * 0.98;
-        col += uSub * mix(vec3(1.0), alb, 0.5) * max(d2 * d2 - d0 * 0.9, 0.0) * 0.42 * ao * uLightColor;    // luz bajo la piel
+        vec3 col = alb * (d0 * 0.60 + d1 * d1 * 0.40) * ao * uLightColor * 1.22;
+        col += uSub * mix(vec3(1.0), alb, 0.5) * max(d2 * d2 - d0 * 0.85, 0.0) * 0.50 * ao * uLightColor;    // luz bajo la piel
         float borde = pow(1.0 - nv, 2.6);
         col += mix(alb, vec3(1.0), 0.35) * borde * d1 * 0.36 * pelusa * ao * uLightColor;                    // pelusa de melocotón
         float detras = pow(max(dot(-V, L), 0.0), 3.0);
@@ -360,24 +373,27 @@ export default {
         // ---- luz propia ----
         float noche = 1.0 - smoothstep(-0.16, 0.22, ndg);
         float vis = 0.05 + 0.95 * noche;
-        col += mix(uGlowA, uGlowB, 0.25 + 0.25 * w2) * clamp(vena, 0.0, 1.3) * (0.10 + 0.95 * pulso) * vis * 0.62;
+        vec3 cv = mix(uGlowA, uGlowB, 0.25 + 0.25 * w2); cv = mix(cv, cv * cv, 0.45);
+        col += cv * clamp(vena, 0.0, 1.2) * (0.14 + 0.86 * pulso) * vis * 0.50;
         col += cBri * brillo * vis * (0.65 + 0.35 * sin(uTime * 0.7 + w1 * 5.0));
         col += mix(uGlowB, uGlowA, vp.z) * peca * vis * (0.45 + 0.55 * sin(uTime * 0.9 + vp.z * 40.0) * 0.5 + 0.25) * 1.1;
-        col += uMofC * moflete * noche * 0.16;
+        col += uMofC * moflete * noche * 0.22;
         col += alb * uGlowA * noche * 0.035 * (0.6 + 0.6 * pulso);
         // boca
         vec3 cb = mix(uGlowB, uGlowA, 0.35);
-        col = mix(col, col * 0.45, surco * (1.0 - dentro) * 0.8);
-        col = mix(col, uSub * 0.22 * (0.4 + d1), dentro * 0.7);
+        col = mix(col, col * mix(vec3(0.42), uSub, 0.25), surco * (1.0 - dentro) * 0.75);
         if (uBocaAb > 0.0) {
-          float lat = 0.82 + 0.18 * pulso;
           float yy = clamp((uBoca.y + uBoca.z * fc.x * fc.x - fc.y) / uBocaAb, 0.0, 1.0);
-          col += mix(vec3(1.0, 0.86, 0.62), cb, smoothstep(0.0, 0.9, yy)) * dentro * (0.75 + 0.75 * noche) * lat * (0.85 + 0.25 * snoise(vec3(fc.xy * 9.0, uTime * 0.12)));
-          col += cb * orilla * (1.0 - dentro) * (0.10 + 0.45 * noche) * lat;
-        } else col += cb * surco * noche * 0.55;
+          vec3 cav = mix(uP0 * 0.10, uSub * 0.30, yy) * (0.25 + 0.75 * d1 * uLightColor);
+          cav = mix(cav, uMofC * (0.10 + 0.62 * d1 * uLightColor), lengua * 0.85);
+          cav += mix(cb, vec3(1.0, 0.82, 0.55), 0.35) * (0.10 + 0.55 * noche) * smoothstep(0.1, 1.0, yy) * (0.85 + 0.15 * pulso);
+          col = mix(col, cav, dentro);
+          col += cb * orilla * (1.0 - dentro) * 0.30 * noche;
+        } else col += cb * surco * noche * 0.45;
+        col += mix(cb, vec3(1.0), 0.18) * cuenta * (0.50 + 0.95 * noche);
         #ifdef PARPADO
           col += uIrisGlow * exp(-bo * 7.0) * noche * 0.22 * vPl.y;
-          col += mix(uGlowA, uGlowB, vPl.z) * vPl.z * (0.05 + 0.5 * noche);
+          col += mix(uGlowB, uGlowA, clamp(vPl.z, 0.0, 1.0)) * vPl.z * smoothstep(0.1, 0.35, bo) * (0.05 + 0.34 * noche);
         #endif
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -393,12 +409,58 @@ export default {
 
     // ------------------------------------------------------------------ piel (esfera que gira)
     const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, Math.max(16, detail.seg / 2))), matPiel(/* glsl */`
-      uniform mat3 uR2F; varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec3 vPl;
+      uniform mat3 uR2F; varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec4 vPl;
       void main(){
-        vR = position; vF = uR2F * position; vNf = uR2F * normalize(position); vPl = vec3(1.0, 0.0, 0.0);
+        vR = position; vF = uR2F * position; vNf = uR2F * normalize(position); vPl = vec4(1.0, 0.0, 0.0, 0.0);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`));
     poner(mesh, root, 'superficie');
+
+    // halo detrás del cuerpo: distancia del rayo de visión al centro
+    {
+      const h = poner(new THREE.Mesh(track(new THREE.SphereGeometry(1.34, 48, 32)), track(new THREE.ShaderMaterial({
+        uniforms: U, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying vec3 vF; void main(){ vF = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: /* glsl */`
+          uniform vec3 uCam; uniform vec3 uL; uniform vec3 uLightColor; uniform vec3 uAtmo; uniform vec3 uWarm; varying vec3 vF;
+          void main(){
+            vec3 rd = normalize(vF - uCam), pc = uCam - rd * dot(uCam, rd); float b = length(pc), mu = dot(pc / max(b, 1e-3), uL);
+            float d = (exp(-max(b - 1.0, 0.0) / 0.036) * 0.75 + exp(-max(b - 1.0, 0.0) / 0.11) * 0.25) * smoothstep(1.34, 1.12, b);
+            float tras = pow(max(dot(rd, uL), 0.0), 5.0);
+            vec3 c = mix(uWarm, uAtmo, smoothstep(-0.15, 0.45, mu)) * uLightColor * smoothstep(-0.45, 0.5, mu) * (0.62 + 1.3 * tras) + uAtmo * 0.07;
+            gl_FragColor = vec4(c * d, 1.0);
+            #include <colorspace_fragment>
+          }`,
+      }))), fixed, 'halo');
+      h.renderOrder = 1;
+    }
+    // pelusa de melocotón: unas pocas capas de pelillos cortos que solo se notan hacia el borde
+    if (v.ap === 'terciopelo' && !baja) {
+      const N = media ? 4 : 7, largo = 0.034, gp = track(new THREE.SphereGeometry(1, media ? 48 : 88, media ? 24 : 44));
+      for (let k = 1; k <= N; k++) {
+        const f = k / N, h = poner(new THREE.Mesh(gp, track(new THREE.ShaderMaterial({
+          uniforms: { ...U, uH: { value: f }, uR: { value: 1 + largo * f } }, transparent: true, depthWrite: false,
+          vertexShader: /* glsl */`
+            uniform mat3 uR2F; uniform float uR; uniform float uH; uniform float uTime; varying vec3 vF; varying vec3 vR;
+            void main(){ vR = position; vec3 p = position + 0.010 * uH * uH * vec3(sin(uTime * 0.7 + position.y * 5.0), 0.0, cos(uTime * 0.6 + position.x * 5.0)); vF = uR2F * normalize(p) * uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(normalize(p) * uR, 1.0); }`,
+          fragmentShader: /* glsl */`
+            uniform vec3 uCam; uniform vec3 uL; uniform vec3 uLightColor; uniform vec3 uP1; uniform vec3 uP2; uniform vec3 uSub; uniform float uH; varying vec3 vF; varying vec3 vR;
+            ${ctx.NOISE_GLSL}
+            void main(){
+              vec3 n = normalize(vF), V = normalize(uCam - vF); float nv = clamp(dot(n, V), 0.0, 1.0), bor = smoothstep(0.18, 0.95, 1.0 - nv);
+              if (bor < 0.01) discard;
+              vec3 g = normalize(vR) * 64.0, id = floor(g), h = hash33(id); float d = length(fract(g) - 0.5 - (h - 0.5) * 0.55), fino = length(fwidth(g));
+              float r = 0.46 * (1.0 - 0.72 * uH * (0.65 + 0.5 * h.x)); float a = smoothstep(r, r - 0.10 - fino * 0.5, d) * step(uH, 0.55 + 0.45 * h.y + 0.02);
+              a = mix(a, 0.35 * (1.0 - uH), smoothstep(0.8, 2.2, fino)) * bor;
+              float nl = dot(n, uL), dif = max((nl + 0.45) / 1.45, 0.0);
+              vec3 c = mix(uP1, uP2, 0.35 + 0.6 * uH) * (dif * dif * 0.82 + 0.02) * uLightColor + uSub * exp(-(nl + 0.05) * (nl + 0.05) * 9.0) * 0.30 * uLightColor + uSub * pow(max(dot(-V, uL), 0.0), 3.0) * 0.8 * uLightColor;
+              gl_FragColor = vec4(c, a * 0.9 * clamp(0.12 + 1.6 * max(c.r, max(c.g, c.b)), 0.0, 1.0));
+              #include <colorspace_fragment>
+            }`,
+        }))), root, 'pelusa');
+        h.renderOrder = 2 + k * 0.01;
+      }
+    }
 
     // malla (u,v) en 0..1 que cada shader dobla a su gusto
     const rejilla = (nu, nv) => {
@@ -418,7 +480,7 @@ export default {
       inst(g, 'aId', v.ojos.map((_, i) => i), 1);
       poner(new THREE.Mesh(g, matPiel(/* glsl */`
         ${OJOS_GLSL}
-        uniform mat3 uR2F; attribute float aId; varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec3 vPl;
+        uniform mat3 uR2F; attribute float aId; varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec4 vPl;
         vec3 cuenca(int i, float ps, float w){
           vec4 O = uOjo[i], K = uCuenca[i]; float d = O.x, a = O.y, b = a * (1.0 + GR + 0.015);
           float cs = cos(ps), sn = sin(ps), gy = mix(K.z, K.y, smoothstep(-0.3, 0.3, sn));
@@ -427,10 +489,11 @@ export default {
           float al = ai + (K.w - ai) * pow(w, 1.3);
           float sa = sin(al), ca = cos(al);
           float R = d * ca + sqrt(max(b * b - d * d * sa * sa, 0.0));
-          float k = a * 0.26, h = max(k - abs(R - 1.0), 0.0) / k;
+          float k = uSuave[i].x, h = max(k - abs(R - 1.0), 0.0) / k;
           float r = max(R, 1.0) + h * h * k * 0.25;
           r = mix(r, 1.0003, smoothstep(0.7, 1.0, w));
-          r += a * 0.045 * exp(-(w - 0.11) * (w - 0.11) / 0.006) - a * 0.17 * (1.0 - smoothstep(0.0, 0.07, w));
+          float pl = smoothstep(-0.25, 0.6, sn) * uSuave[i].y * (0.3 + 0.7 * smoothstep(0.1, 0.9, O.z + O.w));   // arriba hay pliegue; abajo la piel continúa en el párpado
+          r += a * 0.034 * pl * exp(-(w - 0.10) * (w - 0.10) / 0.007) - a * 0.11 * pl * (1.0 - smoothstep(0.0, 0.08, w));
           return vec3(sa * cs, sa * sn, ca) * r;
         }
         void main(){
@@ -438,7 +501,7 @@ export default {
           vec3 p = cuenca(i, ps, w), a = cuenca(i, ps + 0.01, w), b = cuenca(i, ps, w + 0.006);
           vec3 nr = normalize(cross(b - p, a - p)); if (dot(nr, p) < 0.0) nr = -nr;
           nr = normalize(mix(nr, normalize(p), smoothstep(0.75, 1.0, w)));
-          vF = uMarco[i] * p; vNf = uMarco[i] * nr; vR = vF * uR2F; vPl = vec3(w, 0.0, 0.0);
+          vF = uMarcoB[i] * p; vNf = uMarcoB[i] * nr; vR = vF * uR2F; vPl = vec4(w, smoothstep(-0.25, 0.6, sin(ps)) * uSuave[i].y * (0.3 + 0.7 * smoothstep(0.1, 0.9, uOjo[i].z + uOjo[i].w)), 0.0, 0.0);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(vF, 1.0);
         }`, { CUENCA: 1 }, THREE.DoubleSide)), fixed, 'cuencas');
     }
@@ -456,7 +519,7 @@ export default {
         float fi = bo + sg * GR * 0.85 * (1.0 - cos(an));
         fi += (fin - fi) * pow(u, 1.35);
         float r = 0.985 + (GR + 0.015) * sin(an), db = abs(fi - bo);
-        r += 0.028 * exp(-(db - 0.34) * (db - 0.34) / 0.05);
+        r += (sg > 0.0 ? 0.028 : 0.006) * exp(-(db - 0.34) * (db - 0.34) / 0.05);
         float yz = sqrt(max(1.0 - x * x, 0.0));
         vec3 q = vec3(x, yz * sin(fi), yz * cos(fi));
         r += 0.06 * smoothstep(0.80, 1.0, dot(q, uMira[i].xyz));
@@ -468,24 +531,24 @@ export default {
       inst(g, 'aOjo', d, 2);
       poner(new THREE.Mesh(g, matPiel(/* glsl */`
         ${PARPADO_VERT}
-        uniform mat3 uR2F; uniform float uTime; attribute vec2 aOjo; varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec3 vPl;
+        uniform mat3 uR2F; uniform float uTime; attribute vec2 aOjo; varying vec3 vF; varying vec3 vNf; varying vec3 vR; varying vec4 vPl;
         void main(){
           int i = int(aOjo.x + 0.5); float s = position.x * 2.7 - 1.35, t = position.y;
           vec3 p = parpado(i, s, t, aOjo.y), a = parpado(i, s + 0.01, t, aOjo.y), b = parpado(i, s, t + 0.01, aOjo.y);
           vec3 nr = normalize(cross(a - p, b - p)); if (dot(nr, p) < 0.0 && t > 0.1) nr = -nr;
           nr *= t <= 0.1 ? sign(dot(nr, vec3(0.0, -aOjo.y, 1.2)) + 1e-5) : 1.0;
           vec4 O = uOjo[i];
-          vF = uMarco[i] * (p * O.y + vec3(0.0, 0.0, O.x)); vNf = uMarco[i] * nr; vR = vF * uR2F;
+          vF = uMarco[i] * (p * O.y) + uCentro[i]; vNf = uMarco[i] * nr; vR = vF * uR2F;
           // luces de sueño: tres manchas que se mueven bajo el párpado
           float sue = 0.0;
           #ifdef SUENO
             for (int k = 0; k < 3; k++) {
-              float f = float(k) * 2.1 + float(i) * 1.3; vec3 c = normalize(vec3(sin(uTime * 0.21 + f) * 0.6, 0.12 + 0.3 * sin(uTime * 0.27 + f * 1.7), 1.0));
-              sue += smoothstep(0.90, 1.0, dot(normalize(p), c)) * (0.6 + 0.4 * sin(uTime * 0.5 + f * 3.0));
+              float f = float(k) * 2.1 + float(i) * 1.3; vec3 c = normalize(vec3(sin(uTime * 0.21 + f) * 0.7, 0.22 + 0.42 * sin(uTime * 0.27 + f * 1.7), 1.0));
+              float e = max(dot(normalize(p), c), 0.0); sue += pow(e, 46.0) * (0.55 + 0.45 * sin(uTime * 0.5 + f * 3.0));
             }
           #endif
           float ab = clamp((O.z + O.w) * 0.8, 0.0, 1.0);
-          vPl = vec3(t, ab, sue);
+          vPl = vec4(t, ab, sue, aOjo.y);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(vF, 1.0);
         }`, { PARPADO: 1, ...(v.variante === 'dormido' ? { SUENO: 1 } : {}) }, THREE.DoubleSide)), fixed, 'parpados');
     }
@@ -517,9 +580,9 @@ export default {
             vec3 p = position; float x = min(acos(clamp(p.z, -1.0, 1.0)) / (aId.y * 1.16), 1.0);
             p *= 1.0 + 0.075 * (1.0 - x * x) * (1.0 - x * x);
             vE = p; vO = G * p;
-            vec3 pf = M * (vO * O.y + vec3(0.0, 0.0, O.x));
+            vec3 pf = M * (vO * O.y) + uCentro[i];
             mat3 A = M * G;                                       // mirada -> marco fijo (ortonormal)
-            vCE = (uCam - M * vec3(0.0, 0.0, O.x)) * A / O.y; vLE = uL * A; vDE = uCDer * A; vUE = uCArr * A;
+            vCE = (uCam - uCentro[i]) * A / O.y; vLE = uL * A; vDE = uCDer * A; vUE = uCArr * A;
             vFo = uForma[i]; vAp = vec4(O.zw, uMira[i].w, aId.x); vTi = aId.y; vI0 = aI0; vI1 = aI1; vI2 = aI2;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(pf, 1.0);
           }`,
@@ -529,6 +592,7 @@ export default {
           varying vec3 vI0; varying vec3 vI1; varying vec3 vI2; varying float vTi;
           ${ctx.NOISE_GLSL}
           ${BORDES_GLSL}
+          float gau(float x){ return exp(-x * x); }
           void main(){
             vec3 p = normalize(vE), L = normalize(vLE);
             float th = acos(clamp(p.z, -1.0, 1.0)), tc = vTi * 1.16, x = min(th / tc, 1.0), sp = max(length(p.xy), 1e-4);
@@ -545,7 +609,7 @@ export default {
 
             // blanco del ojo
             vec3 col = vec3(0.80, 0.755, 0.76) * (uLightColor * dia * 0.9 + vec3(0.040, 0.034, 0.062));
-            col += uSub * 0.10 * exp(-pow((ndl + 0.05) / 0.28, 2.0)) * uLightColor;
+            col += uSub * 0.10 * gau((ndl + 0.05) / 0.28) * uLightColor;
             col = mix(col, col * mix(vec3(1.0), uSub, 0.55), (1.0 - som) * 0.75);
             col += vI1 * 0.20 * exp(-max(th - vTi, 0.0) * 5.0) * noche;
 
@@ -559,7 +623,7 @@ export default {
             vec3 ir = mix(vI0, vI1, smoothstep(0.02, 0.6, k + 0.15 * fa));
             ir *= mix(0.40, 1.25, smoothstep(-0.45, 0.85, fb + 0.45 * fa));
             ir += vI0 * 0.55 * pow(max(fc, 0.0), 1.5) * smoothstep(0.02, 0.25, k) * (1.0 - k);
-            ir = mix(ir, vI0 * 1.15, exp(-pow((k - 0.13 - 0.04 * fb) / 0.055, 2.0)) * 0.55);
+            ir = mix(ir, vI0 * 1.15, gau((k - 0.13 - 0.04 * fb) / 0.055) * 0.55);
             ir = mix(ir, vI2, smoothstep(0.66, 0.98, k + 0.05 * fb));
             float lz = smoothstep(-0.25, 0.6, L.z), ll = length(L.xy);
             float caus = pow(max(dot(dq, -L.xy / max(ll, 1e-3)), 0.0), 1.8) * smoothstep(0.12, 0.75, rh) * ll;
@@ -582,13 +646,13 @@ export default {
             col += uLightColor * (pow(max(dot(N, H), 0.0), 320.0) * 2.0 + pow(max(dot(N, H), 0.0), 36.0) * 0.10) * sol * vs;
             vec2 nv = vec2(dot(N, normalize(vDE)), dot(N, normalize(vUE)));
             float hx = 0.30 * (dot(L, vDE) < 0.0 ? -1.0 : 1.0);
-            float b1 = smoothstep(0.150, 0.118, length((nv - vec2(hx, 0.33)) * vec2(1.0, 0.86)));
+            float b1 = smoothstep(0.156, 0.112, length((nv - vec2(hx, 0.33)) * vec2(1.0, 0.86)));
             float b2 = smoothstep(0.066, 0.046, length(nv - vec2(-hx * 0.62, -0.27)));
             float b3 = smoothstep(0.034, 0.020, length(nv - vec2(hx * 1.55, 0.06)));
-            col += mix(vec3(1.0), uLightColor, 0.6) * (b1 * 0.92 + b2 * 0.42 + b3 * 0.34) * vs * mix(1.0, 0.55, noche);
-            float fr = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+            col += mix(mix(vec3(1.0), uLightColor, 0.6), mix(uGlowA, vec3(1.0), 0.5), noche) * (b1 * (0.70 + 0.9 * nv.y) + b2 * 0.42 + b3 * 0.34) * vs * mix(1.0, 0.48, noche);
+            float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
             col += mix(uGlowA, vec3(1.0), 0.4) * fr * (0.05 + 0.35 * dia * uLightColor) * vs;
-            col += (uLightColor * (0.1 + 0.6 * sol) + vI1 * 0.3 * noche) * exp(-pow((dl - 0.055) / 0.020, 2.0)) * 0.55 * smoothstep(1.0, 0.75, abs(o.x) / vFo.x);
+            col += (uLightColor * (0.1 + 0.6 * sol) + vI1 * 0.3 * noche) * gau((dl - 0.055) / 0.020) * 0.55 * smoothstep(1.0, 0.75, abs(o.x) / vFo.x);
             gl_FragColor = vec4(col, 1.0);
             #include <colorspace_fragment>
           }`,
@@ -609,7 +673,8 @@ export default {
         vec4 F = uForma[i], O = uOjo[i]; float sg = aPes.y, x = columna(F, aPes.z); vec2 b = bordes(F, O.zw, x);
         float fi = (sg > 0.0 ? b.x : b.y) + sg * 0.035, yz = sqrt(max(1.0 - x * x, 0.0));
         vec3 nu = vec3(x, yz * sin(fi), yz * cos(fi)), ta = vec3(0.0, cos(fi), -sin(fi)) * sg, xi = vec3(aPes.z, 0.0, 0.0);
-        vec3 d0 = normalize(nu * 0.85 - ta * 0.42 + xi * 0.32), d1 = ta * 0.95 + nu * 0.10 + xi * 0.55;
+        float ci = 1.0 - smoothstep(0.05, 0.6, O.z);
+        vec3 d0 = normalize(nu * mix(0.85, 0.55, ci) - ta * mix(0.42, 1.15, ci) * (aPes.y > 0.0 ? 1.0 : mix(1.0, -0.4, ci)) + xi * mix(0.32, 0.55, ci)), d1 = ta * mix(0.95, 0.30, ci) + nu * mix(0.10, 0.30, ci) + xi * mix(0.55, 0.5, ci);
         float vai = 0.05 * sin(uTime * 0.9 + aPes.z * 4.0);
         tang = d0 + 2.0 * d1 * t * (1.0 + vai);
         return nu * (1.0 + GR * 0.55) + aPes.w * (d0 * t + d1 * t * t * (1.0 + vai));
@@ -626,8 +691,8 @@ export default {
             int i = int(aPes.x + 0.5); vec3 tg; float t = position.y; vec3 c = pestana(i, t, tg); tg = normalize(tg);
             vec3 e1 = normalize(cross(tg, vec3(0.03, 0.2, 1.0))), e2 = cross(tg, e1); float an = position.x * 6.2831853;
             vec3 nr = e1 * cos(an) + e2 * sin(an); vec4 O = uOjo[i];
-            float r = (aPes.y > 0.0 ? 0.030 : 0.017) * (0.35 + 0.65 * smoothstep(0.0, 0.12, t)) * pow(max(1.0 - t, 0.0), 0.75) + 0.0008;
-            vF = uMarco[i] * ((c + nr * r) * O.y + vec3(0.0, 0.0, O.x)); vNf = uMarco[i] * nr; vT = t;
+            float r = (aPes.y > 0.0 ? 0.034 : 0.017) * (0.35 + 0.65 * smoothstep(0.0, 0.12, t)) * pow(max(1.0 - t, 0.0), 0.75) + 0.0008;
+            vF = uMarco[i] * ((c + nr * r) * O.y) + uCentro[i]; vNf = uMarco[i] * nr; vT = t;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(vF, 1.0);
           }`,
         fragmentShader: /* glsl */`
@@ -649,12 +714,12 @@ export default {
     const TENT_VERT = /* glsl */`
       ${OJOS_GLSL}
       attribute vec3 aBase; attribute vec3 aDir; attribute vec3 aCur; attribute vec4 aPar; attribute vec4 aMadre; attribute vec2 aTono;
-      uniform mat3 uMarcoT; uniform float uTime; uniform float uEsconde;
+      uniform mat3 uMarcoT; uniform mat3 uCara; uniform float uTime; uniform float uEsconde;
       varying vec3 vF; varying vec3 vNf; varying float vT; varying vec2 vTo; varying vec3 vRaiz;
       void main(){
         float t = position.y, an = position.x * 6.2831853;
         vec3 bas = normalize(aBase); float esc = 1.0;
-        if (uEsconde > 0.5) { vec3 bf = uMarcoT * bas; for (int i = 0; i < NE; i++) { float a = acos(clamp(dot(bf, uMarco[i][2]), -1.0, 1.0)); esc *= smoothstep(uCuenca[i].w * 0.92, uCuenca[i].w * 1.35, a); } }
+        if (uEsconde > 0.5) { vec3 bf = uMarcoT * bas; for (int i = 0; i < NE; i++) { float a = acos(clamp(dot(bf, uMarcoB[i][2]), -1.0, 1.0)); esc *= smoothstep(uCuenca[i].w * 0.92, uCuenca[i].w * 1.35, a); } if (uEsconde > 1.5) esc *= smoothstep(0.72, 1.12, acos(clamp(dot(bf, normalize(uCara * vec3(0.0, -0.18, 1.0))), -1.0, 1.0))); }
         vec3 lat = normalize(cross(bas, aDir + vec3(0.013, 0.02, 0.007)));
         float f = uTime * (0.55 + 0.25 * fract(aPar.w)) + aPar.w * 6.2831853;
         vec3 vai = lat * sin(f - t * 1.7) + cross(lat, bas) * 0.6 * cos(f * 0.8 - t * 1.4);
@@ -662,7 +727,7 @@ export default {
         vec3 c = aBase + len * (aDir * t + aCur * t * t + vai * 0.13 * t * t) + aMadre.xyz * sin(uTime * 0.62 + aMadre.w);
         vec3 tg = normalize(aDir + 2.0 * aCur * t + vai * 0.26 * t);
         vec3 e1 = normalize(cross(tg, vec3(0.31, 0.83, 0.46))), e2 = cross(tg, e1), nr = e1 * cos(an) + e2 * sin(an);
-        float bul = aPar.z * sqrt(max(1.0 - pow((t - 0.93) / 0.07, 2.0), 0.0));
+        float tb = (t - 0.93) / 0.07, bul = aPar.z * sqrt(max(1.0 - tb * tb, 0.0));
         float r = max(aPar.y * (1.25 - 0.85 * t) * (t > 0.995 ? 0.0 : 1.0), bul) * (0.2 + 0.8 * esc);
         vF = uMarcoT * (c + nr * r); vNf = uMarcoT * normalize(nr + tg * (aPar.z > 0.0 ? (t - 0.93) * 12.0 * step(0.86, t) : 0.25)); vT = t; vTo = aTono; vRaiz = uMarcoT * bas;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(vF, 1.0);
@@ -672,11 +737,11 @@ export default {
       varying vec3 vF; varying vec3 vNf; varying float vT; varying vec2 vTo; varying vec3 vRaiz;
       void main(){
         vec3 N = normalize(vNf), V = normalize(uCam - vF), L = uL; if (dot(N, V) < 0.0) N = -N;
-        float ndl = dot(N, L), nv = max(dot(N, V), 0.0), sr = smoothstep(-0.25, 0.3, dot(vRaiz, L));
+        float ndl = dot(N, L), nv = clamp(dot(N, V), 0.0, 1.0), sr = smoothstep(-0.25, 0.3, dot(vRaiz, L));
         vec3 g = mix(uGlowA, uGlowB, vTo.x);
-        vec3 alb = mix(mix(uP1, uP0, 0.25), mix(uSub, uP2, 0.35), smoothstep(0.1, 0.9, vT) * vTo.y);
+        vec3 alb = mix(mix(uP1, uP0, 0.25), mix(uSub, uP2, 0.35), clamp(smoothstep(0.1, 0.9, vT) * vTo.y + max(vTo.y - 1.0, 0.0), 0.0, 1.0));
         float d = max((ndl + 0.5) / 1.5, 0.0);
-        vec3 col = alb * (d * d * 0.8 + 0.1) * uLightColor * sr + alb * vec3(0.026, 0.021, 0.044);
+        vec3 col = alb * (d * d * 0.85 + 0.22) * uLightColor * (0.12 + 0.88 * sr) + alb * vec3(0.026, 0.021, 0.044);
         col += mix(uSub, alb, 0.4) * pow(1.0 - nv, 2.0) * 0.42 * sr * uLightColor;                          // se transparenta por el borde
         col += uSub * pow(max(dot(-V, L), 0.0), 3.0) * pow(1.0 - nv, 1.2) * 0.9 * uLightColor;
         float pu = 0.75 + 0.25 * sin(uTime * 0.8 + vRaiz.x * 9.0 + vRaiz.y * 7.0);
@@ -693,7 +758,7 @@ export default {
       inst(g, 'aBase', lista.flatMap(l => l.b), 3); inst(g, 'aDir', lista.flatMap(l => l.d), 3); inst(g, 'aCur', lista.flatMap(l => l.c), 3);
       inst(g, 'aPar', lista.flatMap(l => [l.len, l.r, l.bola || 0, l.f ?? rng()]), 4); inst(g, 'aMadre', lista.flatMap(l => l.m || [0, 0, 0, 0]), 4); inst(g, 'aTono', lista.flatMap(l => [l.t0 ?? rng(), l.t1 ?? 1]), 2);
       poner(new THREE.Mesh(g, track(new THREE.ShaderMaterial({
-        uniforms: { ...U, uMarcoT: marco, uEsconde: { value: esconde ? 1 : 0 } }, vertexShader: TENT_VERT, fragmentShader: TENT_FRAG, side: THREE.DoubleSide,
+        uniforms: { ...U, uMarcoT: marco, uEsconde: { value: esconde ? (v.boca || NE === 2 ? 2 : 1) : 0 } }, vertexShader: TENT_VERT, fragmentShader: TENT_FRAG, side: THREE.DoubleSide,
         defines: { PUNTA: punta.toFixed(3), LUZ: luz.toFixed(3) },
       }))), fixed, nombre);
     }
@@ -714,24 +779,25 @@ export default {
       }
       tentaculos(l, { marco: U.uCara, radial: baja ? 5 : 8, tramos: baja ? 9 : 16, punta: 0.72, luz: 1.0, nombre: 'flequillo' });
     } else if (v.ap === 'ajolote') {
-      const tallos = [], fil = [], nf = baja ? 6 : media ? 11 : 15;
+      const tallos = [], fil = [], nf = baja ? 6 : media ? 13 : 22;
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
         const yaw = s * rng.range(1.18, 1.26), pit = 0.52 - k * 0.42, b = dirCara(yaw, pit);
         const d = b.clone().add(new V3(s * 0.2, 0.28 - k * 0.12, -0.05)).normalize(), len = rng.range(0.34, 0.42) * (k === 1 ? 1.08 : 0.94);
         const c = new V3(s * 0.05, 0.34 - k * 0.3, 0.22), f = rng();
         const bb = b.clone().multiplyScalar(0.985);
-        tallos.push({ b: arr(bb), d: arr(d), c: arr(c), len, r: 0.026, t0: 0.4, t1: 1, f });
-        const lat = b.clone().cross(d.clone().add(new V3(0.013, 0.02, 0.007))).normalize();
-        for (let j = 0; j < nf; j++) for (const e of [-1, 1]) {
-          const t = 0.16 + 0.84 * (j / (nf - 1));
+        tallos.push({ b: arr(bb), d: arr(d), c: arr(c), len, r: 0.028, t0: 0.4, t1: 1.45, f });
+                const nn = nf * 3;
+        for (let j = 0; j < nn; j++) {
+          const t = Math.min(1, 0.12 + 0.9 * ((j + rng()) / nn)), e = j % 2 ? 1 : -1;
           const pt = bb.clone().addScaledVector(d, len * t).addScaledVector(c, len * t * t), tg = d.clone().addScaledVector(c, 2 * t).normalize();
-          const sal = new V3(0, 0, 1).cross(tg).normalize().multiplyScalar(e).addScaledVector(tg, 0.55).normalize();
-          const mv = lat.clone().multiplyScalar(0); // el tallo casi no se mece: el filamento sí
-          fil.push({ b: arr(pt), d: arr(sal), c: arr(tg.clone().multiplyScalar(0.5).add(new V3(0, 0, rng.range(-0.1, 0.35)))), len: (0.115 - 0.06 * Math.abs(t - 0.45)) * rng.range(0.85, 1.12), r: 0.0062, t0: rng.range(0.2, 0.9), t1: 1, f: f + t * 0.6, m: [mv.x, mv.y, mv.z, 0] });
+          const la = new V3(0, 0, 1).cross(tg).normalize(), fr = tg.clone().cross(la), an = rng.range(-0.85, 0.85);
+          const sal = la.multiplyScalar(e * Math.cos(an)).addScaledVector(fr, Math.sin(an)).addScaledVector(tg, rng.range(0.35, 0.8)).normalize();
+          fil.push({ b: arr(pt), d: arr(sal), c: arr(tg.clone().multiplyScalar(rng.range(0.25, 0.7)).add(new V3(rng.range(-0.15, 0.15), rng.range(-0.25, 0.1), rng.range(-0.15, 0.25)))),
+            len: (0.15 - 0.10 * Math.abs(t - 0.42)) * rng.range(0.65, 1.15), r: rng.range(0.0058, 0.0085), bola: rng.chance(0.35) ? 0.0095 : 0, t0: rng.range(0.2, 0.9), t1: 1.6, f: rng() });
         }
       }
       tentaculos(tallos, { marco: U.uCara, radial: baja ? 6 : 10, tramos: baja ? 8 : 16, punta: 0.75, luz: 0.35, nombre: 'branquias' });
-      tentaculos(fil, { marco: U.uCara, radial: 4, tramos: baja ? 3 : 6, punta: 0.45, luz: 0.75, nombre: 'filamentos' });
+      tentaculos(fil, { marco: U.uCara, radial: 4, tramos: baja ? 3 : 7, punta: 0.45, luz: 0.85, nombre: 'filamentos' });
     } else if (v.ap === 'cilios') {
       const n = baja ? 170 : media ? 520 : 1050, l = [], largo = rng.range(0.06, 0.1), g = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < n; i++) {
@@ -858,7 +924,7 @@ export default {
           uniform float uPx; uniform vec3 uL; varying vec2 vA;
           void main(){
             int i = int(aPes.x + 0.5); vec3 tg; vec3 c = pestana(i, 1.0, tg); vec4 O = uOjo[i];
-            vec3 pf = uMarco[i] * (c * O.y + vec3(0.0, 0.0, O.x)); float tam = O.y * 0.115;
+            vec3 pf = uMarco[i] * (c * O.y) + uCentro[i]; float tam = O.y * 0.115;
             vA = vec2(mix(0.45, 1.1, 1.0 - smoothstep(-0.2, 0.3, dot(normalize(pf), uL))) * (0.85 + 0.15 * sin(uTime * 1.7 + aPes.z * 9.0)), 0.0);
             ${PUNTO_FIN}
           }`, FAROL_FRAG, [['position', new Float32Array(n * 3), 3], ['aPes', pes, 4]], 'faroles-pestana', {}, 5);
@@ -916,7 +982,7 @@ export default {
         const cs = sel.map(o => { const d = dirCara(o.yaw, o.pitch); return new V3(d.x * 1.04, d.y * 1.04, z - 0.12 * Math.abs(o.yaw)); });
         sel.forEach((o, i) => {
           const R = o.a * (sel.length > 1 ? 1.16 : 1.1);
-          poner(new THREE.Mesh(cero(new THREE.TorusGeometry(R, 0.026, baja ? 6 : 10, baja ? 48 : 110), arr(cs[i])), mm), fixed, 'gafas');
+          poner(new THREE.Mesh(cero(new THREE.TorusGeometry(R, 0.021, baja ? 6 : 10, baja ? 48 : 110), arr(cs[i])), mm), fixed, 'gafas');
           const lente = matS({ ...metal }, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fs: /* glsl */`
             uniform vec3 uCam; uniform vec3 uL; uniform vec3 uLightColor; uniform vec3 uGlowB; uniform float uTime; uniform float uHecho; varying vec3 vF; varying vec3 vNf; varying vec2 vUv; varying vec3 vCa;
             void main(){
@@ -944,7 +1010,7 @@ export default {
         }
       } else {
         // móvil de cuna: aro inclinado sobre la frente con estrellas, lunas y planetas que giran despacio
-        const c = [0, 1.36, 0.42], R = 0.4, giro = { value: 0 }; metal.uGiro = giro;
+        const c = [0, 1.27, 0.48], R = 0.42, giro = { value: 0 }; metal.uGiro = giro;
         const mm = matS(metal), aro = new THREE.TorusGeometry(R, 0.012, baja ? 5 : 8, baja ? 40 : 90); aro.rotateX(Math.PI / 2);
         poner(new THREE.Mesh(cero(aro, c), mm), fixed, 'movil');
         const forma = (puntas, r0, r1) => { const s = new THREE.Shape(); for (let i = 0; i <= puntas * 2; i++) { const a = (i / (puntas * 2)) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? r1 : r0; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return s; };
@@ -967,7 +1033,7 @@ export default {
     }
 
     // ------------------------------------------------------------------ mirada, parpadeo y respiración
-    const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), camF = new V3(), der = new V3(), arrC = new V3(), luz = new V3(), Z = new V3(), X = new V3(), Y = new V3();
+    const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), camF = new V3(), der = new V3(), arrC = new V3(), luz = new V3(), Z = new V3(), X = new V3(), Y = new V3(), tY = new V3();
     const qObj = new THREE.Quaternion(), qCara = new THREE.Quaternion(), qR = new THREE.Quaternion(), mB = new THREE.Matrix4(), ejeZ = new V3(0, 0, 1), tmp = new V3(), v2 = new THREE.Vector2();
     const est = v.ojos.map((o, i) => { const d = dirCara(o.yaw, o.pitch), x = new V3(0, 1, 0).cross(d).normalize(), y = d.clone().cross(x); return { d, x, y, g: new V3(0, 0, 1), pu: 0.4, i, o, ab: 1 }; });
     let visto = false, pend = 0, tiempo = 0;
@@ -1005,24 +1071,30 @@ export default {
       for (const e of est) {
         const o = e.o, O = U.uOjo.value[e.i], M = U.uMarco.value[e.i], m = U.uMira.value[e.i];
         X.copy(e.x).applyQuaternion(qCara); Y.copy(e.y).applyQuaternion(qCara); Z.copy(e.d).applyQuaternion(qCara);
-        M.set(X.x, Y.x, Z.x, X.y, Y.y, Z.y, X.z, Y.z, Z.z);
+        M.set(X.x, Y.x, Z.x, X.y, Y.y, Z.y, X.z, Y.z, Z.z); U.uMarcoB.value[e.i].copy(M); U.uCentro.value[e.i].copy(Z).multiplyScalar(O.x);
+        const luzOjo = suave(-0.35, 0.65, Z.dot(U.uL.value));
         // mirada en el marco del ojo: hacia la cámara, con microsaltos y alguna distracción
         tmp.copy(camF).addScaledVector(Z, -O.x).normalize();
+        if (o.tor) { // los saltones se estiran hacia quien mira, como los de un caracol
+          Z.lerp(tmp, o.tor).normalize(); tY.set(0, 1, 0).applyQuaternion(qCara); X.crossVectors(tY, Z).normalize(); Y.crossVectors(Z, X);
+          M.set(X.x, Y.x, Z.x, X.y, Y.y, Z.y, X.z, Y.z, Z.z);
+        }
         let gx = tmp.dot(X), gy = tmp.dot(Y), gz = Math.max(tmp.dot(Z), 0.05);
         const k = Math.floor(t / 2.7 + e.i * 0.37); gx += (azar(k + e.i * 7) - 0.5) * 0.09; gy += (azar(k * 1.7 + 3 + e.i) - 0.5) * 0.07;
         const c = (t + e.i * 5.3 * (v.variante === 'ojitos' ? 1 : 0)) % 17; if (c > 12.5 && c < 14.6) { const kk = Math.floor(t / 17); gx += (azar(kk + e.i * 3) - 0.5) * 1.1; gy += (azar(kk * 3 + 1 + e.i) - 0.35) * 0.6; }
         if (dormido) { gx = 0.42 * Math.sin(t * 0.5 + e.i * 0.2) * Math.sin(t * 0.13); gy = 0.12 * Math.sin(t * 0.37); gz = 1; }
-        const lim = 0.62, l = Math.hypot(gx, gy) / gz; if (l > lim) { gx *= lim / l; gy *= lim / l; }
+        const lim = o.tor ? 0.85 : 0.62, l = Math.hypot(gx, gy) / gz; if (l > lim) { gx *= lim / l; gy *= lim / l; }
         tmp.set(gx, gy, gz).normalize();
         if (!visto) e.g.copy(tmp); else e.g.lerp(tmp, 1 - Math.exp(-dt * 8)).normalize();
         // pupila: se abre en la sombra y un poco más si te acercas (le caes bien)
-        const luzOjo = suave(-0.35, 0.65, Z.dot(U.uL.value)), cerca = 1 - suave(1.8, 3.2, camF.length());
+        const cerca = 1 - suave(1.8, 3.2, camF.length());
         const pu = 0.66 - 0.27 * luzOjo + 0.06 * cerca + 0.012 * Math.sin(t * 1.7 + e.i);
         e.pu = visto ? e.pu + (pu - e.pu) * (1 - Math.exp(-dt * 1.6)) : pu;
         m.set(e.g.x, e.g.y, e.g.z, e.pu);
         // párpados
         let ab = 1 - parpadeo(o, t);
-        if (dormido) { const s = (t + 6) % 34; ab = 0.34 * suave(24, 26.5, s) * (1 - suave(29, 31, s)); } // cada medio minuto entreabre un poco
+        if (o.cerrado === 1) { const s = (t + 6) % 34; ab = 0.34 * suave(24, 26.5, s) * (1 - suave(29, 31, s)); }                 // cada medio minuto entreabre un poco
+        else if (o.cerrado === 2) { const s = t % 19; ab = suave(10, 10.7, s) * (1 - suave(17.6, 18.3, s)) * ab; }            // cierra los ojos de contento y los abre a ratos
         const baja2 = e.g.y * 0.35; O.z = Math.max(0, (o.up + baja2) * ab); O.w = Math.max(0, (o.lo - baja2 * 0.6) * ab);
       }
       visto = true;

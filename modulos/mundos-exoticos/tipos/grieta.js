@@ -18,6 +18,7 @@ export default {
   lunas: [0, 4],
   lunaPesos: { rocosa: 4, exotica: 4, cristal: 2, helada: 2 },
   civilizacion: [34, 16, 16, 16, 11, 7],
+  zonasGravedad: ['invertida', 'ligera', 'oscilante'], // en el borde las cosas dudan entre caer aquí o allí
 
   spec(rng, base) {
     const hsl = base.hsl;
@@ -77,7 +78,7 @@ export default {
     /* ---------- trazado de la grieta: arcos con marco propio (X = punto central, Y = avance) ---------- */
     const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const uni = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-    const az = rng.range(-0.2, 0.2), el = rng.range(0.04, 0.3);
+    const az = 0.15 + rng.range(-0.12, 0.12), el = 0.22 + rng.range(-0.1, 0.1);
     const X = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; // hacia +Z: la vista de frente
     const E = uni(cruz([0, 1, 0], X)), Nn = cruz(X, E);
     const rumbo = (a) => uni(E.map((e, i) => e * Math.cos(a) + Nn[i] * Math.sin(a)));
@@ -96,10 +97,10 @@ export default {
     const incl = rng.range(0.4, 2.74); // de diagonal a vertical
     const nombreForma = { tajo: 'tajo largo', rayo: 'zigzag de relámpago', estrella: 'estrella de cristal roto', ojo: 'ojo entreabierto', boquete: 'boquete redondo', monda: 'monda de naranja', sonrisa: 'sonrisa', ese: 'ese perezosa' }[forma];
     if (forma === 'tajo') {
-      const p = senda({ Y: rumbo(incl), ua: -rng.range(1.2, 1.75) * (cosida ? 0.66 : 1), ub: rng.range(1.2, 1.75) * (cosida ? 0.66 : 1), W: cosida ? rng.range(0.088, 0.112) : rng.range(0.16, 0.225), A: rng.range(0.06, 0.16), k: rng.range(1.3, 2.4), fi: rng.range(-0.5, 0.5) + (rng.chance(0.5) ? Math.PI : 0), zig: cosida ? 0 : rng.range(0.025, 0.05), pw: rng.range(0.55, 0.8) });
+      const p = senda({ Y: rumbo(incl), ua: -rng.range(1.2, 1.75) * (cosida ? 0.66 : 1), ub: rng.range(1.2, 1.75) * (cosida ? 0.66 : 1), W: cosida ? rng.range(0.125, 0.155) : rng.range(0.16, 0.225), A: rng.range(0.06, 0.16), k: rng.range(1.3, 2.4), fi: rng.range(-0.3, 0.3) + (rng.chance(0.5) ? Math.PI : 0), zig: cosida ? 0 : rng.range(0.025, 0.05), pw: rng.range(0.55, 0.8) });
       if (!cosida) for (let i = 0, n = rng.int(1, 2); i < n; i++) rama(p, (i ? -1 : 1) * rng.range(0.25, 0.6), rng.range(0.7, 1.15) * rng.sign(), rng.range(0.45, 0.8), rng.range(0.045, 0.07));
     } else if (forma === 'rayo') {
-      const p = senda({ Y: rumbo(incl), ua: -rng.range(1.3, 1.9), ub: rng.range(1.3, 1.9), W: rng.range(0.115, 0.15), zig: rng.range(0.13, 0.18), fz: rng.range(1.5, 2.1), pw: rng.range(0.5, 0.7) });
+      const p = senda({ Y: rumbo(incl), ua: -rng.range(1.3, 1.9), ub: rng.range(1.3, 1.9), W: rng.range(0.145, 0.185), zig: rng.range(0.13, 0.18), fz: rng.range(1.5, 2.1), pw: rng.range(0.5, 0.7) });
       for (let i = 0, n = rng.int(3, 4); i < n; i++) rama(p, -0.85 + (i + rng.range(0.2, 0.8)) * 1.7 / n, rng.range(0.6, 1.1) * (i % 2 ? 1 : -1), rng.range(0.4, 0.85), rng.range(0.04, 0.06));
     } else if (forma === 'estrella') {
       const n = rng.int(5, 7), a0 = rng.range(0, 6.283);
@@ -117,13 +118,18 @@ export default {
       const g = { Y: rumbo(rng.range(-0.35, 0.35) + (rng.chance(0.3) ? Math.PI / 2 : 0)), ua: -rng.range(4.6, 6.4), ub: rng.range(4.6, 6.4), W: rng.range(0.1, 0.13), pend: rng.range(0.15, 0.19) * rng.sign(), zig: 0.03, fz: 2.4, sem: rng.int(200, 900), pw: 0.4 };
       for (const o of [0, -2 * Math.PI, 2 * Math.PI]) senda({ ...g, off: o });
     } else if (forma === 'sonrisa') {
-      senda({ Y: rumbo(rng.range(-0.14, 0.14)), ua: -rng.range(0.88, 1.08), ub: rng.range(0.88, 1.08), W: rng.range(0.084, 0.106), A: rng.range(0.3, 0.38), k: rng.range(1.15, 1.45), fi: -Math.PI / 2, zig: 0, pw: 0.6 });
+      senda({ Y: rumbo(rng.range(-0.14, 0.14)), ua: -rng.range(0.88, 1.08), ub: rng.range(0.88, 1.08), W: rng.range(0.118, 0.146), A: rng.range(0.3, 0.38), k: rng.range(1.15, 1.45), fi: -Math.PI / 2, zig: 0, pw: 0.6 });
     } else {
-      senda({ Y: rumbo(rng.range(0.35, 1.3) * rng.sign()), ua: -rng.range(0.95, 1.15), ub: rng.range(0.95, 1.15), W: rng.range(0.082, 0.104), A: rng.range(0.2, 0.29), k: rng.range(2.2, 2.9), fi: rng.chance(0.5) ? Math.PI : 0, zig: 0, pw: 0.6 });
+      senda({ Y: rumbo(rng.range(0.35, 1.3) * rng.sign()), ua: -rng.range(0.95, 1.15), ub: rng.range(0.95, 1.15), W: rng.range(0.115, 0.142), A: rng.range(0.2, 0.29), k: rng.range(2.2, 2.9), fi: rng.chance(0.5) ? Math.PI : 0, zig: 0, pw: 0.6 });
     }
     const Wmax = Math.max(...sendas.map(s => s.W));
 
     /* ---------- lo que hay al otro lado ---------- */
+    const tilt = rng.range(-0.3, 0.3);
+    // el planeta de dentro se coloca detrás del centro de la grieta visto de frente (en ejes del mundo, sin el giro)
+    const M0 = punto(sendas[0], sendas[0].off), Mw = [M0[0] * Math.cos(tilt) - M0[1] * Math.sin(tilt), M0[0] * Math.sin(tilt) + M0[1] * Math.cos(tilt), M0[2]];
+    const mira = uni([Mw[0] - 0.68, Mw[1] - 1.13, Mw[2] - 4.5]), fondo = rng.range(0.95, 1.25);
+    const dentro = [0, 1, 2].map(i => Mw[i] + mira[i] * fondo + rng.range(-0.035, 0.035));
     const conAnillo = rng.chance(0.55), nebN = { violeta: 'rosa', dorada: 'color miel', verde: 'verde menta', roja: 'escarlata', cosida: 'de algodón' }[vk];
     const civNivel = rng.weighted(this.civilizacion.map((w, i) => [i, w]));
     const radioKm = Math.round(rng.range(3500, 11000));
@@ -131,21 +137,22 @@ export default {
     const visual = {
       variante: vk, forma, cosida,
       sendas,
-      grosor: Math.min(0.17, 0.09 + Wmax * 0.28), estrecha: Math.min(0.04, Wmax * 0.2),
+      grosor: cosida ? 0.05 : Math.min(0.15, 0.075 + Wmax * 0.22), estrecha: cosida ? 0.012 : Math.min(0.04, Wmax * 0.2),
       alza: cosida ? 0.022 : rng.range(0.035, 0.058),
       roca: pal.roca || pal.tela.slice(0, 3), tela: pal.tela || null, mar: pal.mar ?? 0, nivelMar: conMar ? rng.range(-0.18, 0.02) : -9,
       freq: cosida ? rng.range(1.9, 2.5) : rng.range(1.5, 2.5), mont: rng.range(0.45, 0.95), relieve: rng.range(0.75, 1.15),
       luz: pal.luz, neb: pal.neb, nebF: rng.range(5.5, 9.5),
       // planeta del otro lado: x, y, z (respecto al centro) y radio
-      otro: [rng.range(-0.05, 0.05), rng.range(-0.05, 0.05), rng.range(-0.3, -0.05), Math.max(0.1, Math.min(0.21, Wmax * (cosida ? 1.2 : 0.9))) * rng.range(0.92, 1.12)],
+      otro: [dentro[0], dentro[1], dentro[2], Math.max(0.1, Math.min(0.21, Wmax * (cosida ? 0.95 : 0.9))) * rng.range(0.92, 1.12)],
       otroCol: [pal.neb[3], pal.neb[2]], otroAnillo: conAnillo, otroEje: uni([rng.range(-0.6, 0.6), 1, rng.range(0.25, 0.75)]), otroLuz: uni([rng.range(0.5, 1) * rng.sign(), rng.range(0.1, 0.7), rng.range(0.15, 0.55)]),
       giroU: [rng.range(0, 6.283), rng.range(0, 6.283), rng.range(0, 6.283)],
-      paso: cosida ? rng.range(0.125, 0.16) : 0, puntada: cosida ? rng.pick(['simple', 'cruz', 'zigzag']) : null,
+      paso: cosida ? rng.range(0.15, 0.19) : 0, puntada: cosida ? rng.pick(['simple', 'cruz', 'zigzag']) : null,
       semilla: [rng.range(-40, 40), rng.range(-40, 40), rng.range(-40, 40)],
       atmo: { color: pal.atmo, strength: cosida ? 0.5 : rng.range(0.5, 0.75), shell: 1.1, nightGlow: 0.03 },
       rings: cosida ? 0.08 : 0.14, ringHue: rng.range(0.6, 0.95),
-      extent: cosida ? 1.36 : 1.2,
-      spin: rng.range(0.018, 0.035) * rng.sign(), tilt: rng.range(-0.3, 0.3),
+      extent: cosida ? 1.36 : 1.2, radioGravedad: 1.085, sombras: true, radioSombras: cosida ? 1.036 : 1.062,
+      // la monda da la vuelta entera y puede girar; las demás se mecen (update) para no dar nunca la espalda
+      spin: forma === 'monda' ? rng.range(0.018, 0.035) * rng.sign() : 0, vaiven: forma === 'monda' ? 0 : rng.range(0.38, 0.55), ritmo: rng.range(0.035, 0.05) * rng.sign(), tilt,
       civColor: pal.civ,
     };
 
@@ -242,15 +249,15 @@ export default {
     const rng = ctx.rng, civ = v.civ | 0;
     const V3 = THREE.Vector3;
     const C = (hex) => new THREE.Color(hex);
+    const tmpBlanco = new THREE.Color(1, 1, 1), tmpGris = new THREE.Color(0.36, 0.36, 0.4);
     const root = new THREE.Group();
-    const cuerpo = new THREE.Group();
-    // el centro de la grieta empieza mirando al frente: se descuenta el giro inicial aleatorio del núcleo
-    const giro0 = ctx.tilt?.children?.[0]?.rotation.y ?? 0;
-    cuerpo.rotation.y = v.acopladoMarea ? 2.79 : -giro0;
-    root.add(cuerpo);
+    // el centro de la grieta empieza mirando al frente: los datos se giran para descontar el giro inicial aleatorio
+    // del núcleo (así el suelo comparte ejes con las zonas gravitatorias, sin nodos intermedios)
+    const giradora = ctx.tilt?.children?.[0], giro0 = giradora?.rotation.y ?? 0, giroD = v.acopladoMarea ? 2.79 : -giro0;
+    const EJE_Y = new V3(0, 1, 0), deFrente = (n) => n.applyAxisAngle(EJE_Y, giroD), aFrente = (n) => n.clone().applyAxisAngle(EJE_Y, -giroD);
 
     /* ---------- la misma senda en JS ---------- */
-    const S = v.sendas.map(p => { const X = new V3(...p.X), Y = new V3(...p.Y); return { ...p, X, Y, Z: X.clone().cross(Y) }; });
+    const S = v.sendas.map(p => { const X = deFrente(new V3(...p.X)), Y = deFrente(new V3(...p.Y)); return { ...p, X, Y, Z: X.clone().cross(Y) }; });
     const NP = S.length;
     const fr = (x) => x - Math.floor(x);
     const h1 = (x) => { x = fr(x * 0.1031); x *= x + 33.33; x *= x + x; return fr(x); };
@@ -355,7 +362,7 @@ void main(){
 #define PI 3.14159265
 uniform vec3 uLightColor;uniform float uTime;uniform vec3 uSeed;uniform vec3 uG;
 uniform vec3 uR0;uniform vec3 uR1;uniform vec3 uR2;uniform vec3 uMarCol;uniform float uMar;uniform float uF;uniform float uMont;uniform float uRel;uniform float uAlza;
-uniform vec3 uN0;uniform vec3 uN1;uniform vec3 uN2;uniform vec3 uN3;uniform float uNebF;uniform mat3 uGiroU;
+uniform vec3 uN0;uniform vec3 uN1;uniform vec3 uN2;uniform vec3 uN3;uniform float uNebF;uniform float uNebK;uniform mat3 uGiroU;
 uniform float uGrosor;uniform float uEstrecha;
 uniform vec4 uQ;uniform vec3 uQA;uniform vec3 uQB;uniform vec3 uQe;uniform vec3 uQl;uniform float uQanillo;
 uniform float uCiv;uniform vec3 uCivColor;
@@ -387,8 +394,8 @@ vec3 universo(vec3 ro,vec3 rd){
   float cor=exp(-im*im/0.16);
   vec3 gas=mix(uN1,uN3,smoothstep(0.05,0.65,w.z));
   vec3 c=uN0*(0.4+0.8*d);
-  c+=gas*pow(d,1.7)*(0.28+0.62*cor);
-  c+=uN2*(pow(f1,7.0)*d*0.55+pow(d,6.0)*0.45)*(0.3+0.8*cor);
+  c+=gas*pow(d,1.7)*(uNebK*0.42+0.62*cor);
+  c+=uN2*(pow(f1,7.0)*d*0.55+pow(d,6.0)*0.45)*(uNebK*0.42+0.8*cor);
   float polvo=smoothstep(0.35,0.95,1.0-abs(snoise(p*0.95+w*1.7-9.0)))*smoothstep(0.95,0.25,a+0.35);
   c*=1.0-0.82*polvo;
   float vela=(1.0-0.55*polvo)*(1.0-0.3*d);
@@ -441,8 +448,14 @@ vec3 dentro(vec3 p0,vec3 rd,vec3 n,vec2 us,vec3 L,float pul){
     float g=snoise(np*31.0+uSeed+s*2.0);
     float es=fract(s*5.0+g*0.35);float estr=0.55+0.45*smoothstep(0.0,0.25,es)*smoothstep(1.0,0.8,es);
     vec3 roca=mix(uR0,uR1,0.35+0.4*g)*estr;
+    #ifdef TELA
+    roca=mix(vec3(0.62,0.56,0.5),vec3(0.9,0.86,0.8),0.5+0.5*g)*(0.55+0.45*estr); // guata de algodón
+    #endif
     vec3 c=roca*(max(dot(np,L),0.0)*uLightColor*0.55*(1.0-s)+0.02);
     float cal=exp(-(1.0-s)*2.2);
+    #ifdef TELA
+    return c+uG*roca*(0.16+0.75*s*s)*pul+mix(uG,vec3(1.0),0.4)*cal*cal*cal*0.55*pul;
+    #endif
     float ven=pow(1.0-abs(snoise(np*24.0-uSeed+vec3(0.0,s*3.0-uTime*0.05,0.0))),7.0);
     c+=uG*roca*(0.25+1.6*s)*pul;
     c+=mix(uG,vec3(1.0),0.6*cal*cal)*(cal*cal*1.5*estr+ven*(0.08+s*s)*0.6)*pul;
@@ -454,14 +467,13 @@ vec3 dentro(vec3 p0,vec3 rd,vec3 n,vec2 us,vec3 L,float pul){
 }
 /* ----- terreno ----- */
 #ifdef TELA
-// retales: Voronoi que además devuelve el centro de la celda
-void retal(vec3 p,out float d1,out float d2,out vec3 c1){
-  vec3 b=floor(p),f=p-b;d1=8.0;d2=8.0;c1=p;
+// retales: Voronoi que devuelve los vectores al centro propio y al del retal vecino
+void retal(vec3 p,out vec3 r1,out vec3 r2){
+  vec3 b=floor(p),f=p-b;float d1=8.0,d2=8.0;r1=vec3(1.0);r2=vec3(2.0);
   for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
     vec3 g=vec3(float(i),float(j),float(k)),r=g+0.12+0.76*hash33(b+g)-f;float d=dot(r,r);
-    if(d<d1){d2=d1;d1=d;c1=b+f+r;}else if(d<d2)d2=d;
+    if(d<d1){d2=d1;r2=r1;d1=d;r1=r;}else if(d<d2){d2=d;r2=r;}
   }
-  d1=sqrt(d1);d2=sqrt(d2);
 }
 vec3 tono(float i){i=mod(i,5.0);return i<0.5?uT[0]:i<1.5?uT[1]:i<2.5?uT[2]:i<3.5?uT[3]:uT[4];}
 #else
@@ -477,8 +489,8 @@ vec3 terreno(vec3 n,vec3 L,vec3 V,float dj,float ds,vec3 pc,vec2 us,float pul){
   vec3 N=n,alb;float esp=0.0,mar=0.0;
   #ifdef TELA
   vec3 p=n*uF+uSeed+0.16*vec3(snoise(n*2.0+uSeed.zxy),snoise(n*2.0+5.0),snoise(n*2.0+uSeed.yzx));
-  float d1,d2;vec3 c1;retal(p,d1,d2,c1);
-  float e=d2-d1,id=floor(hash13(c1*3.7)*5.0),k2=hash13(c1*5.1+3.0);
+  vec3 r1,r2;retal(p,r1,r2);vec3 c1=p+r1,ve=normalize(r2-r1);
+  float e=dot(0.5*(r1+r2),ve),id=floor(hash13(c1*3.7)*5.0),k2=hash13(c1*5.1+3.0); // e: distancia a la costura
   vec3 cn=normalize(c1-uSeed),a1=normalize(cross(cn,vec3(0.31,0.9,0.27))),a2=cross(cn,a1),r=p-c1;
   float an=k2*6.283;vec2 q=vec2(dot(r,a1),dot(r,a2));q=vec2(q.x*cos(an)-q.y*sin(an),q.x*sin(an)+q.y*cos(an));
   float fp=gPx*uF;
@@ -490,12 +502,12 @@ vec3 terreno(vec3 n,vec3 L,vec3 V,float dj,float ds,vec3 pc,vec2 us,float pul){
   pat*=smoothstep(0.09,0.02,fp);
   alb=mix(alb,alb2,pat);
   // pespunte alrededor de cada retal y pliegue de la costura
-  float ang=atan(q.y,q.x),li=smoothstep(0.018+fp,0.008,abs(e-0.105))*smoothstep(-0.1,0.1,sin(ang*26.0));
-  alb=mix(alb,vec3(0.96,0.92,0.84),li*0.85*smoothstep(0.05,0.015,fp));
-  alb*=0.5+0.5*smoothstep(0.0,0.07,e);
+  float lc=dot(r1+r2,normalize(cross(cn,ve)))*26.0,li=smoothstep(0.013+fp,0.007,abs(e-0.062))*smoothstep(-0.35-fp*20.0,-0.1+fp*20.0,sin(lc));
+  alb=mix(alb,vec3(0.96,0.92,0.84),li*0.8*smoothstep(0.05,0.015,fp));
+  alb*=0.45+0.55*smoothstep(0.0,0.035,e);
   alb*=0.93+0.14*hash13(floor(n*330.0))*smoothstep(0.02,0.005,gPx);
   vec3 rr=r-n*dot(r,n);
-  N=normalize(n+normalize(rr+1e-4)*(1.0-smoothstep(0.0,0.42,e))*0.5+(t1*snoise(n*9.0+uSeed)+t2*snoise(n*9.0-uSeed))*0.1);
+  vec3 bv=ve-n*dot(ve,n);N=normalize(n+bv*(1.0-smoothstep(0.0,0.2,e))*0.62+rr*0.16+(t1*snoise(n*9.0+uSeed)+t2*snoise(n*9.0-uSeed))*0.045);
   // frunces hacia cada puntada
   vec3 lon=cross(n,tc);
   N=normalize(N+lon*cos(2.0*PI*us.x/max(uPaso,0.01)*1.0+PI)*exp(-max(ds,0.0)/0.06)*0.7-tc*exp(-max(ds,0.0)/0.045)*0.8);
@@ -529,10 +541,15 @@ vec3 terreno(vec3 n,vec3 L,vec3 V,float dj,float ds,vec3 pc,vec2 us,float pul){
   vec3 Lr=normalize(tc+n*0.5);float g=0.3+0.7*max(dot(N,Lr),0.0);
   float der=1.0*exp(-max(dj,0.0)/0.02)+0.42*exp(-max(ds,0.0)/0.07)+0.1*exp(-max(ds,0.0)/0.24);
   c+=(alb*0.95+0.05)*uG*der*g*pul*1.25;
+  #ifdef TELA
+  c+=mix(uG,vec3(1.0),0.4)*exp(-max(dj,0.0)/max(0.003,gPx*0.8))*0.7*pul;
+  #else
   c+=mix(uG,vec3(1.0),0.4)*exp(-max(dj,0.0)/max(0.0045,gPx*0.8))*1.15*pul;
-  #ifndef TELA
   float jn=smoothstep(0.03+gPx*8.0,0.0,vc.y-vc.x)*(1.0-mar)*smoothstep(0.35,0.75,cerca+g7*0.22+(vc.z-0.5)*0.35);
   c+=mix(uG,vec3(1.0),0.3*cerca)*jn*cerca*1.15*pul;
+  // fisuras capilares que recorren el resto del planeta: la grieta tiene parientes
+  float ca=abs(snoise(n*2.3+uSeed.yzx+vec3(g7,-g7,g7)*0.16)),tr=smoothstep(0.0,0.5,h*0.8+g7*0.45+0.12)*(1.0-mar);
+  c+=uG*(smoothstep(0.012+gPx*2.2,0.0,ca)*0.75+smoothstep(0.09,0.0,ca)*0.07)*tr*pul;
   #endif
   // civilización: farolas en el paseo del borde y ciudades que crecen hacia dentro
   if(uCiv>0.5){
@@ -542,7 +559,7 @@ vec3 terreno(vec3 n,vec3 L,vec3 V,float dj,float ds,vec3 pc,vec2 us,float pul){
     float reg=smoothstep(0.55-0.1*uCiv,0.95-0.1*uCiv,snoise(n*5.0+uSeed.zxy)*0.5+0.5+orilla*0.25);
     float vent=smoothstep(0.2,0.02,vs.x)*step(0.62-0.07*uCiv,vs.z)*reg*orilla;
     if(uCiv<1.5)vent*=0.25;
-    vent+=civLights(n,uCiv,uSeed*0.3)*(uCiv>2.5?0.35+0.65*smoothstep(0.7,0.1,ds):0.3);
+    vent+=civLights(n,uCiv,uSeed*0.3)*(uCiv>2.5?0.12+0.06*(uCiv-3.0)+0.8*smoothstep(0.5,0.08,ds):0.25)*(0.12+1.35*smoothstep(0.42,0.08,vs.x)*step(0.3,vs.z));
     if(uCiv>2.5){float fa=smoothstep(0.42,0.12,length(vec2(fract(us.x*62.0)-0.5,(ds-0.028)*62.0)));vent+=fa*1.1*smoothstep(0.012,0.004,gPx)*step(0.0,ds)*step(0.004,dj);}
     c+=uCivColor*vent*(1.0-mar)*(0.06+1.35*noche);
   }
@@ -570,7 +587,7 @@ void main(){
         ...comunes, ...US,
         uR0: { value: C(v.roca[0]) }, uR1: { value: C(v.roca[1]) }, uR2: { value: C(v.roca[2]) }, uMarCol: { value: C(v.mar) }, uMar: { value: v.nivelMar },
         uF: { value: v.freq }, uMont: { value: v.mont }, uRel: { value: v.relieve },
-        uN0: { value: C(v.neb[0]) }, uN1: { value: C(v.neb[1]) }, uN2: { value: C(v.neb[2]) }, uN3: { value: C(v.neb[3]) }, uNebF: { value: v.nebF }, uGiroU: { value: giroU },
+        uN0: { value: C(v.neb[0]) }, uN1: { value: C(v.neb[1]) }, uN2: { value: C(v.neb[2]) }, uN3: { value: C(v.neb[3]) }, uNebF: { value: v.nebF }, uNebK: { value: v.cosida ? 1.9 : 1 }, uGiroU: { value: giroU },
         uGrosor: { value: v.grosor }, uEstrecha: { value: v.estrecha },
         uQ: { value: new THREE.Vector4(...v.otro) }, uQA: { value: C(v.otroCol[0]) }, uQB: { value: C(v.otroCol[1]) }, uQe: { value: new V3(...v.otroEje) }, uQl: { value: new V3(...v.otroLuz) }, uQanillo: { value: v.otroAnillo ? 1 : 0 },
         uCiv: { value: civ }, uCivColor: { value: C(v.civColor) },
@@ -594,8 +611,530 @@ void main(){
     })();
     const surf = new THREE.Mesh(malla, surfMat);
     surf.name = 'grieta';
-    cuerpo.add(surf);
+    root.add(surf);
 
-    return { root, mesh: surf };
+    /* ================= geometría que sobresale ================= */
+    const UP = new V3(0, 1, 0), tA = new V3(), tB = new V3(), tC = new V3(), M4 = new THREE.Matrix4();
+    const inst = (geo, mat, n, nombre) => { const m = ctx.track(new THREE.InstancedMesh(geo, mat, n)); m.name = nombre; m.frustumCulled = false; root.add(m); return m; };
+    // punto al azar sobre la grieta (dentro si lat = 0..1 de la semianchura), con más probabilidad donde es ancha
+    const pesos = S.map(p => (p.tap > 1.5 ? p.W * 2.4 : (p.ub - p.ua) * p.W * (Math.abs(p.off) > 1 ? 0.5 : 1)));
+    const pesoT = pesos.reduce((a, b) => a + b, 0);
+    const azar = (lat, out) => {
+      let x = rng() * pesoT, i = 0;
+      while (i < NP - 1 && (x -= pesos[i]) > 0) i++;
+      const p = S[i];
+      if (p.tap > 1.5) { const ang = rng.range(-Math.PI, Math.PI), l = lat * anchoJ(p, 0, 1, ang); enSenda(p, Math.cos(ang) * l, centro(p, 0) + Math.sin(ang) * l, out); return { p, u: 0, w: p.W }; }
+      let u = 0; for (let k = 0; k < 8; k++) { u = rng.range(p.ua, p.ub); if (ancho(p, u) > p.W * rng()) break; }
+      const sg = rng.sign(); enSenda(p, u, centro(p, u) + sg * lat * anchoJ(p, u, sg), out);
+      return { p, u, w: ancho(p, u) };
+    };
+    // dirección tangente en n que se aleja de la grieta (gradiente de la distancia)
+    const afuera = (n, out) => {
+      const e = 0.012; tA.crossVectors(Math.abs(n.y) < 0.9 ? UP : tB.set(1, 0, 0), n).normalize(); tB.crossVectors(n, tA);
+      const d0 = dist(n), dx = dist(tC.copy(n).addScaledVector(tA, e).normalize()) - d0, dy = dist(tC.copy(n).addScaledVector(tB, e).normalize()) - d0;
+      return out.copy(tA).multiplyScalar(dx).addScaledVector(tB, dy).normalize();
+    };
+    const recorrido = (cb, paso) => { // recorre los dos bordes de todas las sendas
+      for (const p of S) {
+        if (p.tap > 1.5) { const n = Math.max(6, Math.round(6.283 * p.W / paso)); for (let i = 0; i < n; i++) { const a = (i + rng.range(-0.3, 0.3)) / n * 6.283 - Math.PI, l = anchoJ(p, 0, 1, a); cb(p, Math.cos(a) * l, centro(p, 0) + Math.sin(a) * l, p.W); } continue; }
+        for (let u = p.ua + paso * rng(); u < p.ub; u += paso * rng.range(0.7, 1.3)) { if (Math.abs(p.off) > 1 && Math.abs(u - p.off) > 3.2) continue; if (Math.abs(p.off) < 1 && Math.abs(u) > 3.2) continue; for (const sg of [-1, 1]) cb(p, u + rng.range(-0.3, 0.3) * paso, centro(p, u) + sg * anchoJ(p, u, sg), ancho(p, u)); }
+      }
+    };
+
+    /* ---------- losas y fragmentos de corteza ---------- */
+    if (!v.cosida) {
+      // bloque irregular: tapa plana con terreno, costados y punta inferior
+      const bloque = (n, alto, punta) => {
+        const pos = [], tapa = [], ring = (f, y, j) => Array.from({ length: n }, (_, i) => { const a = (i + rng.range(-0.34, 0.34)) / n * 6.283, k = f * rng.range(0.58, 1.18); return [Math.cos(a) * k, y + rng.range(-j, j), Math.sin(a) * k]; });
+        const A = ring(1, alto, 0.05), B = A.map(q => [q[0] * rng.range(0.72, 0.98), -alto * rng.range(0.2, 0.7), q[2] * rng.range(0.72, 0.98)]), c = [rng.range(-0.3, 0.3), alto * rng.range(1.25, 1.7), rng.range(-0.3, 0.3)], d = [rng.range(-0.25, 0.25), -punta, rng.range(-0.25, 0.25)];
+        const tri = (a, b, e, t) => { pos.push(...a, ...b, ...e); tapa.push(t, t, t); };
+        for (let i = 0; i < n; i++) { const k = (i + 1) % n; tri(c, A[k], A[i], 1); tri(A[i], A[k], B[k], 0); tri(A[i], B[k], B[i], 0); tri(d, B[i], B[k], 0); }
+        const g = ctx.track(new THREE.BufferGeometry());
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('aTapa', new THREE.Float32BufferAttribute(tapa, 1));
+        g.computeVertexNormals();
+        return g;
+      };
+      const rocaMat = ctx.track(new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`
+${OBJ}
+uniform float uTime;
+attribute vec4 aMov;attribute vec4 aLuz;attribute float aTapa;
+varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;varying float vTapa;varying vec4 vLu;varying float vTono;varying vec3 vLoc;
+vec3 rot(vec3 v,vec3 k,float a){return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.0-cos(a));}
+void main(){
+  vec3 c=instanceMatrix[3].xyz,up=normalize(c),eje=normalize(vec3(sin(aMov.x*7.0),0.35,cos(aMov.x*5.0)));
+  float a=aMov.w>1.0?uTime*aMov.y+aMov.x:aMov.w*sin(uTime*aMov.y+aMov.x);
+  vec3 lp=rot(position,eje,a),ln=rot(normal,eje,a);
+  mat3 I=mat3(instanceMatrix);
+  vP=c+I*lp+up*aMov.z*sin(uTime*0.33+aMov.x*3.0);
+  vec3 s2=vec3(dot(I[0],I[0]),dot(I[1],I[1]),dot(I[2],I[2]));
+  vN=normalize(I*(ln/s2));
+  vL=normalize(aObj(uLightDir));vC=aObj(cameraPosition-modelMatrix[3].xyz);
+  vTapa=aTapa;vLu=aLuz;vTono=fract(aMov.x*1.7);vLoc=position;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(vP,1.0);
+}`,
+        fragmentShader: /* glsl */`
+uniform vec3 uLightColor;uniform float uTime;uniform vec3 uSeed;uniform vec3 uG;uniform vec3 uR0;uniform vec3 uR1;uniform vec3 uR2;
+varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;varying float vTapa;varying vec4 vLu;varying float vTono;varying vec3 vLoc;
+${ctx.NOISE_GLSL}
+void main(){
+  vec3 N=normalize(vN),L=normalize(vL),V=normalize(vC-vP),up=normalize(vP);
+  float g=snoise(vP*26.0+vTono*20.0)*0.5+0.5;
+  vec3 a=mix(mix(uR0,uR1,0.25+0.6*g),mix(uR1,uR2,0.1+0.75*g),vTapa*0.9);a*=0.62+0.45*vTono;
+  float dia=smoothstep(-0.12,0.14,dot(up,L)),d=max(dot(N,L),0.0)*dia;
+  vec3 c=a*(d*uLightColor*1.0+0.018);
+  float r=max(dot(N,normalize(vLu.xyz)),0.0);
+  c+=(a*0.9+0.08)*uG*(r*1.5+0.12)*vLu.w;
+  c+=uG*(1.0-vTapa)*smoothstep(0.1,-0.9,vLoc.y)*0.35*vLu.w;
+  c+=mix(uG,uLightColor,0.5)*pow(1.0-max(dot(N,V),0.0),3.0)*0.12*(dia+vLu.w*0.4);
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`,
+        uniforms: { ...comunes, uR0: surfMat.uniforms.uR0, uR1: surfMat.uniforms.uR1, uR2: surfMat.uniforms.uR2 },
+      }));
+      const ex = new V3(), ey = new V3(), ez = new V3(), n = new V3(), out = new V3(), q = new THREE.Quaternion();
+      const montar = (geo, lista, nombre) => {
+        const m = inst(geo, rocaMat, Math.max(1, lista.length), nombre), mov = new Float32Array(lista.length * 4), lu = new Float32Array(lista.length * 4);
+        lista.forEach((o, i) => { m.setMatrixAt(i, o.m); mov.set(o.mov, i * 4); lu.set(o.luz, i * 4); });
+        m.count = lista.length;
+        geo.setAttribute('aMov', new THREE.InstancedBufferAttribute(mov, 4));
+        geo.setAttribute('aLuz', new THREE.InstancedBufferAttribute(lu, 4));
+        m.instanceMatrix.needsUpdate = true;
+      };
+      const losas = [];
+      recorrido((p, u, vv, w) => {
+        if (w < 0.02 || losas.length >= por(420, 220, 70)) return;
+        enSenda(p, u, vv, n);
+        const d = dist(n); if (d < -0.006 || d > 0.03) return;
+        afuera(n, out);
+        const t = rng(), s = (0.016 + 0.044 * t * t) * (0.55 + 0.45 * Math.min(1, w / 0.14)), th = rng.range(0.3, 0.95);
+        n.addScaledVector(out, s * rng.range(0.1, 0.55)).normalize();
+        ex.crossVectors(out, n).normalize();
+        q.setFromAxisAngle(n, rng.range(-0.55, 0.55)); ex.applyQuaternion(q); out.applyQuaternion(q);
+        ey.copy(n).multiplyScalar(Math.cos(th)).addScaledVector(out, Math.sin(th)); // la cara de la grieta queda en alto
+        ez.crossVectors(ex, ey);
+        M4.makeBasis(ex.multiplyScalar(s * rng.range(0.8, 1.5)), ey.multiplyScalar(s * rng.range(0.8, 1.2)), ez.multiplyScalar(s * rng.range(0.9, 1.4)));
+        M4.setPosition(tC.copy(n).multiplyScalar(1 + v.alza * 0.72 + s * 0.22));
+        afuera(n, out);
+        losas.push({ m: M4.clone(), mov: [rng.range(0, 40), 0, 0, 0], luz: [-out.x - n.x * 0.25, -out.y - n.y * 0.25, -out.z - n.z * 0.25, rng.range(0.8, 1.15)] });
+      }, por(0.036, 0.055, 0.13));
+      montar(bloque(6, 0.34, 0.75), losas.filter((_, i) => i % 2), 'losas');
+      montar(bloque(5, 0.42, 0.9), losas.filter((_, i) => !(i % 2)), 'losas');
+      // islotes grandes (pocos, hacia los bordes para no tapar la ventana) y esquirlas pequeñas
+      const islas = [], esq = [];
+      const nI = por(26, 18, 8), nE = por(150, 80, 22);
+      for (let i = 0; i < nI + nE; i++) {
+        const isla = i < nI, t = rng();
+        const { w } = azar(isla ? rng.range(0.72, 1.25) : Math.sqrt(rng()) * 1.1, n);
+        if (w < 0.03) continue;
+        const h = isla ? rng.range(0.05, 0.13) + 0.07 * t : 0.03 + 0.24 * Math.pow(rng(), 1.7);
+        const s = isla ? (0.013 + 0.036 * t * t) * (0.6 + 0.4 * Math.min(1, w / 0.14)) : 0.0035 + 0.0085 * Math.pow(rng(), 2);
+        ex.set(...rng.dir()).cross(n).normalize(); ey.copy(n).addScaledVector(ex, rng.range(-0.25, 0.25)).normalize(); ex.crossVectors(ey, tB.set(...rng.dir())).normalize(); ez.crossVectors(ex, ey);
+        M4.makeBasis(ex.multiplyScalar(s * rng.range(0.8, 1.35)), ey.multiplyScalar(s * rng.range(0.8, 1.3)), ez.multiplyScalar(s * rng.range(0.8, 1.35)));
+        M4.setPosition(tC.copy(n).multiplyScalar(1 + h));
+        const f = Math.exp(-h / 0.16);
+        (isla ? islas : esq).push({ m: M4.clone(), mov: [rng.range(0, 40), isla ? rng.range(0.12, 0.3) : rng.range(0.08, 0.35) * rng.sign(), rng.range(0.004, 0.012), isla ? rng.range(0.06, 0.18) : 2], luz: [-n.x, -n.y, -n.z, f * 0.95] });
+      }
+      montar(bloque(8, 0.3, 1.3), islas.filter((_, i) => i % 2), 'islotes');
+      montar(bloque(7, 0.24, 1.0), islas.filter((_, i) => !(i % 2)), 'islotes');
+      montar(bloque(4, 0.5, 0.9), esq, 'esquirlas');
+    }
+
+    /* ---------- cortina de luz que se derrama hacia fuera ---------- */
+    {
+      const pos = [], dat = [], idx = [], n = new V3(), out = new V3(), alto = v.cosida ? 0.13 : 0.25;
+      const tira = (f, m, cerrada) => { // f(i) -> { dir, w }
+        let prev = -1;
+        for (let i = 0; i <= m; i++) {
+          const o = f(i / m); let k = Math.min(1, o.w / 0.09); if (dist(o.dir) < -0.02) k = 0;
+          afuera(n.copy(o.dir), out);
+          const b = pos.length / 3;
+          for (const h of [0, 0.45, 1]) { tC.copy(o.dir).addScaledVector(out, h * h * 0.055).normalize().multiplyScalar(0.995 + h * alto * (0.55 + 0.45 * k)); pos.push(tC.x, tC.y, tC.z); dat.push(o.t, h, k); }
+          if (prev >= 0) for (const j of [0, 1]) idx.push(prev + j, b + j, b + j + 1, prev + j, b + j + 1, prev + j + 1);
+          prev = b;
+        }
+      };
+      const paso = por(0.022, 0.04, 0.09);
+      for (const p of S) {
+        if (p.tap > 1.5) { tira((s) => { const a = s * 6.28318 - Math.PI, l = anchoJ(p, 0, 1, a); return { dir: enSenda(p, Math.cos(a) * l, centro(p, 0) + Math.sin(a) * l), w: p.W, t: s * 6.283 * p.W }; }, Math.ceil(6.283 * p.W / paso)); continue; }
+        const ua = Math.max(p.ua, p.off - Math.PI), ub = Math.min(p.ub, p.off + Math.PI);
+        if (ub - ua < 0.1) continue;
+        for (const sg of [-1, 1]) tira((s) => { const u = ua + (ub - ua) * s; return { dir: enSenda(p, u, centro(p, u) + sg * anchoJ(p, u, sg)), w: ancho(p, u), t: u + sg * 20 }; }, Math.ceil((ub - ua) / paso));
+      }
+      const g = ctx.track(new THREE.BufferGeometry());
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('aDat', new THREE.Float32BufferAttribute(dat, 3));
+      g.setIndex(idx);
+      const m = ctx.track(new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`
+attribute vec3 aDat;uniform float uTime;varying vec3 vD;varying vec3 vW;varying vec3 vCc;
+void main(){vD=aDat;vec3 p=position*(1.0+aDat.y*0.02*sin(aDat.x*7.0+uTime*0.3));vec4 w=modelMatrix*vec4(p,1.0);vW=w.xyz;vCc=modelMatrix[3].xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+        fragmentShader: /* glsl */`
+uniform vec3 uG;uniform float uTime;varying vec3 vD;varying vec3 vW;varying vec3 vCc;
+${ctx.NOISE_GLSL}
+void main(){
+  float a=snoise(vec3(vD.x*7.0,vD.y*0.6-uTime*0.05,uTime*0.06))*0.5+0.5,b=snoise(vec3(vD.x*31.0,vD.y*0.8-uTime*0.09,3.0+uTime*0.04))*0.5+0.5;
+  float h=vD.y,k=pow(1.0-h,2.3)*(0.12+1.1*a*a*(0.35+0.65*b))*vD.z;
+  // de frente (mirando por la ventana) casi desaparece; de perfil, en el limbo, se enciende
+  float per=1.0-abs(dot(normalize(vW-vCc),normalize(cameraPosition-vW)));
+  gl_FragColor=vec4(mix(uG,vec3(1.0),0.3*pow(1.0-h,6.0))*k*(0.05+0.62*per*per),1.0);
+  #include <colorspace_fragment>
+}`,
+        uniforms: { uG, uTime: ctx.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      const c = new THREE.Mesh(g, m); c.name = 'cortina'; c.renderOrder = 4; root.add(c);
+    }
+
+    /* ---------- motas que escapan o caen dentro, despacio ---------- */
+    const uAlto = { value: 600 };
+    const medir = (o) => { o.onBeforeRender = (rnd) => { const t = rnd.getRenderTarget(); uAlto.value = t ? t.height : rnd.domElement.height; }; return o; };
+    {
+      const N = por(620, 320, 90), pos = new Float32Array(N * 3), aux = new Float32Array(N * 3), d = new Float32Array(N * 4), n = new V3();
+      for (let i = 0; i < N; i++) {
+        const cae = rng.chance(0.35);
+        azar(cae ? rng.range(1.1, 2.1) : Math.sqrt(rng()), n);
+        pos.set([n.x, n.y, n.z], i * 3); afuera(n, tC.set(0, 0, 0)); const f = cae ? -0.16 : rng.range(-0.05, 0.05);
+        aux.set([tC.x * f, tC.y * f, tC.z * f], i * 3);
+        d.set([rng(), rng.range(0.018, 0.05), rng.range(0.5, 1.25) * (rng.chance(0.08) ? 2 : 1), cae ? 1 : 0], i * 4);
+      }
+      const g = ctx.track(new THREE.BufferGeometry());
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aDer', new THREE.BufferAttribute(aux, 3)); g.setAttribute('aDat', new THREE.BufferAttribute(d, 4));
+      const m = ctx.track(new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`
+attribute vec3 aDer;attribute vec4 aDat;uniform float uTime;uniform float uAlto;varying float vA;
+void main(){
+  float l=fract(uTime*aDat.y+aDat.x),s=l*l*(3.0-2.0*l);
+  float r=aDat.w>0.5?mix(1.16,0.9,l*l):0.94+0.42*pow(l,0.85);
+  vec3 b=normalize(position),t=normalize(cross(b,vec3(0.3,0.9,0.2)));
+  vec3 p=normalize(b+aDer*s+t*0.012*sin(uTime*0.4+aDat.x*30.0))*r;
+  vA=sin(3.14159*l)*(0.75+0.25*sin(uTime*1.3+aDat.x*50.0));
+  vec4 mv=modelViewMatrix*vec4(p,1.0);
+  float e=length(modelMatrix[0].xyz);
+  gl_PointSize=clamp(aDat.z*0.0125*e*projectionMatrix[1][1]*uAlto*0.5/-mv.z,1.5,24.0);
+  gl_Position=projectionMatrix*mv;
+}`,
+        fragmentShader: /* glsl */`
+uniform vec3 uG;uniform vec3 uN2;varying float vA;
+void main(){float d=length(gl_PointCoord-0.5)*2.0;float a=exp(-d*d*5.0)*smoothstep(1.0,0.7,d);gl_FragColor=vec4(mix(uG,uN2,0.45)*a*vA*1.7,1.0);
+#include <colorspace_fragment>
+}`,
+        uniforms: { uG, uN2: surfMat.uniforms.uN2, uTime: ctx.uTime, uAlto }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      const c = medir(new THREE.Points(g, m)); c.name = 'motas'; c.renderOrder = 5; c.frustumCulled = false; root.add(c);
+    }
+
+    /* ---------- utilidades para tubos y cintas (hilo, aguja, puentes) ---------- */
+    const acum = () => ({ pos: [], nor: [], dat: [], idx: [] });
+    const malla2 = (a, mat, nombre) => {
+      const g = ctx.track(new THREE.BufferGeometry());
+      g.setAttribute('position', new THREE.Float32BufferAttribute(a.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(a.nor, 3));
+      g.setAttribute('aDat', new THREE.Float32BufferAttribute(a.dat, 4));
+      g.setIndex(a.idx);
+      const m = new THREE.Mesh(g, mat); m.name = nombre; root.add(m); return m;
+    };
+    // tubo de sección redonda (o aplanada si se da «arriba»): dat = [tipo, avance 0..1, longitud, al azar]
+    const tubo = (a, pts, radio, lados, tipo, az = 0, arriba = null, alto = 1) => {
+      const m = pts.length, T = new V3(), N = new V3(), B = new V3(), base = a.pos.length / 3;
+      let L = 0;
+      N.set(0.31, 0.87, 0.38);
+      for (let i = 0; i < m; i++) {
+        T.subVectors(pts[Math.min(m - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+        if (i) L += pts[i].distanceTo(pts[i - 1]);
+        if (arriba) N.copy(pts[i]).normalize();
+        N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N);
+        const r = typeof radio === 'function' ? radio(i / (m - 1)) : radio;
+        for (let k = 0; k <= lados; k++) {
+          const an = (k + (arriba ? 0.5 : 0)) / lados * 6.28318, c = Math.cos(an), sn = Math.sin(an);
+          const nx = N.x * c * alto + B.x * sn, ny = N.y * c * alto + B.y * sn, nz = N.z * c * alto + B.z * sn;
+          a.pos.push(pts[i].x + nx * r, pts[i].y + ny * r, pts[i].z + nz * r);
+          a.nor.push(N.x * c + B.x * sn, N.y * c + B.y * sn, N.z * c + B.z * sn);
+          a.dat.push(tipo, i / (m - 1), L, az);
+        }
+      }
+      for (let i = 0; i < m - 1; i++) for (let k = 0; k < lados; k++) { const p0 = base + i * (lados + 1) + k, p1 = p0 + lados + 1; a.idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1); }
+    };
+    // arco sobre la superficie entre dos direcciones: radio r0 en los extremos y r0 + alto en el centro
+    const arco = (A, B, r0, alto, n, k = 0.8, s0 = 0, s1 = 1) => Array.from({ length: n + 1 }, (_, i) => { const s = s0 + (s1 - s0) * i / n; return new V3().copy(A).lerp(B, s).normalize().multiplyScalar(r0 + alto * Math.pow(Math.max(Math.sin(Math.PI * s), 0), k)); });
+
+    const OBRA_VERT = /* glsl */`
+${OBJ}
+attribute vec4 aDat;varying vec4 vD;varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;
+void main(){vD=aDat;vN=normal;vP=position;vL=normalize(aObj(uLightDir));vC=aObj(cameraPosition-modelMatrix[3].xyz);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+
+    /* ---------- grieta cosida: puntadas de hilo de luz, aguja y botones ---------- */
+    if (v.cosida) {
+      const p = S[0], hilo = acum(), metal = acum(), lados = por(7, 6, 4), nArc = por(12, 9, 5);
+      const k0 = Math.ceil((p.ua + 0.07) / v.paso), k1 = Math.floor((p.ub - 0.07) / v.paso), rH = 0.0115;
+      const orilla = (u, sg) => centro(p, u) + sg * (p.W * Math.pow(Math.max(0, 4 * (u - p.ua) * (p.ub - u)) / Math.pow(p.ub - p.ua, 2), p.pw) * 0.62 + 0.05);
+      const punta = (u, sg) => enSenda(p, lim(u, p.ua, p.ub), orilla(lim(u, p.ua, p.ub), sg));
+      const puntada = (A, B) => tubo(hilo, arco(A, B, 0.99, 0.05 + 0.1 * A.distanceTo(B), nArc, 0.55), rH, lados, 0, rng());
+      for (let k = k0; k <= k1; k++) {
+        const u = k * v.paso;
+        if (v.puntada === 'simple') { const d = v.paso * 0.16; puntada(punta(u - d, -1), punta(u + d, 1)); }
+        else if (v.puntada === 'cruz') { const d = v.paso * 0.3; puntada(punta(u - d, -1), punta(u + d, 1)); puntada(punta(u + d, -1), punta(u - d, 1)); }
+        else { puntada(punta(u, 1), punta(u + v.paso * 0.5, -1)); if (k < k1) puntada(punta(u + v.paso * 0.5, -1), punta(u + v.paso, 1)); }
+      }
+      // el extremo más a la vista lleva la aguja; el otro, el nudo
+      const vista = (n) => { const f = aFrente(n); return f.y * 0.9 + f.x * 0.5 + f.z * 0.3; }, E0 = enSenda(p, p.ua, centro(p, p.ua)), E1 = enSenda(p, p.ub, centro(p, p.ub));
+      const alFinal = vista(E1) > vista(E0), Ea = alFinal ? E1 : E0, En = alFinal ? E0 : E1, uFin = alFinal ? k1 * v.paso : k0 * v.paso;
+      const sig = enSenda(p, uFin, centro(p, uFin)), av = new V3().subVectors(Ea, sig); av.addScaledVector(Ea, -av.dot(Ea)).normalize();
+      const lado = new V3().crossVectors(Ea, av);
+      const eje = new V3().copy(av).multiplyScalar(0.62).addScaledVector(Ea, 0.62).add(deFrente(new V3(0.1, 0.45, 0.12))).normalize();
+      const ojo = new V3().copy(Ea).multiplyScalar(1.13).addScaledVector(av, 0.1).addScaledVector(lado, 0.03 * rng.sign());
+      const largo = 0.5, pt = (t) => new V3().copy(ojo).addScaledVector(eje, t * largo), nT = por(23, 15, 7);
+      tubo(metal, Array.from({ length: nT + 1 }, (_, i) => pt(0.1 + 0.9 * i / nT)), (t) => 0.0105 * Math.pow(1 - t, 0.55) + 0.0004, por(10, 8, 5), 1);
+      { // el ojo de la aguja: un anillo alargado
+        const w = new V3().crossVectors(eje, Ea).normalize(), nO = por(22, 16, 10);
+        tubo(metal, Array.from({ length: nO + 1 }, (_, i) => { const an = i / nO * 6.28318; return pt(0.055).addScaledVector(eje, Math.cos(an) * 0.034).addScaledVector(w, Math.sin(an) * 0.0145); }), 0.0052, por(7, 6, 4), 1);
+      }
+      // hilo de la última puntada al ojo, con una vuelta perezosa, y cabo suelto
+      const lz = (a, b, c) => new V3().copy(Ea).multiplyScalar(a).addScaledVector(av, b).addScaledVector(lado, c);
+      const curva = new THREE.CatmullRomCurve3([sig.clone().multiplyScalar(1.02), lz(1.07, 0.02, 0.03), lz(1.13, 0.09, 0.1), lz(1.2, 0.03, 0.09), lz(1.17, -0.02, 0.0), pt(0.05), lz(1.24, 0.06, -0.1), lz(1.17, 0.02, -0.17), lz(1.2, -0.06, -0.2)]);
+      tubo(hilo, curva.getPoints(por(90, 56, 26)), (t) => rH * 0.72 * (t > 0.97 ? (1 - t) / 0.03 + 0.15 : 1), lados, 0, 0.3);
+      // nudo del principio
+      for (let i = 0; i < 2; i++) { const c = En.clone().multiplyScalar(1.012), a1 = new V3().crossVectors(En, UP).normalize(), a2 = new V3().crossVectors(En, a1); tubo(hilo, Array.from({ length: 13 }, (_, j) => { const an = j / 12 * 6.28318; return c.clone().addScaledVector(a1, Math.cos(an) * 0.02 * (i ? 0.5 : 1)).addScaledVector(a2, Math.sin(an) * 0.02).addScaledVector(En, (i ? 0.012 : 0) + 0.006 * Math.sin(an * 2)); }), rH * 1.15, lados, 0, 0.7); }
+
+      const hiloMat = ctx.track(new THREE.ShaderMaterial({
+        vertexShader: OBRA_VERT, fragmentShader: /* glsl */`
+uniform vec3 uG;uniform float uTime;varying vec4 vD;varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;
+void main(){
+  vec3 N=normalize(vN),V=normalize(vC-vP);float nv=max(dot(N,V),0.0);
+  // hebras retorcidas y un pulso tranquilo que recorre el hilo
+  float he=0.5+0.5*sin(vD.z*420.0+atan(N.y,N.x)*2.0);he=mix(0.75,he,smoothstep(0.004,0.0015,length(fwidth(vP))));
+  float pu=0.85+0.3*exp(-pow((fract(vD.z*0.6+vD.w-uTime*0.05)-0.5)*6.0,2.0));
+  vec3 c=mix(uG*(0.5+0.5*uG),mix(uG,vec3(1.0),0.78),smoothstep(0.2,0.9,nv)*(0.5+0.5*he))*(0.7+0.5*he)*(0.5+1.2*nv*nv)*pu*1.5;
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`, uniforms: { ...comunes } }));
+      malla2(hilo, hiloMat, 'puntadas');
+      const metalMat = ctx.track(new THREE.ShaderMaterial({
+        vertexShader: OBRA_VERT, fragmentShader: /* glsl */`
+uniform vec3 uG;uniform vec3 uLightColor;varying vec4 vD;varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;
+void main(){
+  vec3 N=normalize(vN),V=normalize(vC-vP),L=normalize(vL),R=reflect(-V,N),up=normalize(vP);
+  float d=max(dot(N,L),0.0),ho=dot(R,up);
+  vec3 env=mix(vec3(0.05,0.05,0.09),vec3(0.42,0.44,0.56),smoothstep(-0.25,0.5,ho)*0.6+0.4*smoothstep(0.1,0.0,abs(ho-0.15)));
+  vec3 c=env*0.6+vec3(0.72,0.74,0.82)*d*0.4*uLightColor+uLightColor*pow(max(dot(R,L),0.0),26.0)*1.5+uG*max(-dot(N,up),0.0)*0.4+uG*0.05;
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`, uniforms: { ...comunes } }));
+      malla2(metal, metalMat, 'aguja');
+      // botones cosidos en los retales
+      const nB = por(15, 11, 6), bg = ctx.track(new THREE.CylinderGeometry(1, 1.04, 0.34, por(28, 20, 10), 1)), tono = new Float32Array(nB * 4);
+      const bMat = ctx.track(new THREE.ShaderMaterial({
+        vertexShader: /* glsl */`
+${OBJ}
+attribute vec4 aTono;varying vec4 vT;varying vec3 vLoc;varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;
+void main(){vT=aTono;vLoc=position;vN=normalize(mat3(instanceMatrix)*normal);vec4 p=instanceMatrix*vec4(position,1.0);vP=p.xyz;vL=normalize(aObj(uLightDir));vC=aObj(cameraPosition-modelMatrix[3].xyz);gl_Position=projectionMatrix*modelViewMatrix*p;}`,
+        fragmentShader: /* glsl */`
+uniform vec3 uG;uniform vec3 uLightColor;varying vec4 vT;varying vec3 vLoc;varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;
+void main(){
+  vec3 N=normalize(vN),L=normalize(vL),V=normalize(vC-vP),up=normalize(vP);
+  float r=length(vLoc.xz),px=length(fwidth(vLoc))*0.7,tapa=step(0.1,vLoc.y);
+  // reborde redondeado, hoyuelo, agujeros e hilo que los cruza
+  float bo=smoothstep(0.7,0.76,r)*smoothstep(1.0,0.94,r);
+  vec2 q=vLoc.xz;float ag=1.0,hi=0.0;
+  if(vT.w>0.5){vec2 a=abs(q)-0.25;ag=smoothstep(0.1-px,0.1+px,length(a));hi=smoothstep(0.055+px,0.055,min(abs(q.x-q.y),abs(q.x+q.y))*0.707)*step(max(abs(q.x),abs(q.y)),0.27);}
+  else{vec2 a=vec2(abs(q.x)-0.26,q.y);ag=smoothstep(0.12-px,0.12+px,length(a));hi=smoothstep(0.06+px,0.06,abs(q.y))*step(abs(q.x),0.27);}
+  vec3 a=vT.xyz*(0.85+0.3*bo-0.25*smoothstep(0.76,0.6,r)*smoothstep(0.45,0.6,r))*mix(0.16,1.0,mix(1.0,ag,tapa));
+  a=mix(a,vec3(0.95,0.92,0.84),hi*tapa);
+  float dia=smoothstep(-0.1,0.12,dot(up,L));
+  vec3 c=a*(max(dot(N,L),0.0)*dia*uLightColor+0.03)+uLightColor*pow(max(dot(N,normalize(L+V)),0.0),50.0)*0.45*dia*mix(1.0,ag,tapa)+uG*a*0.05;
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`, uniforms: { ...comunes } }));
+      const bi = inst(bg, bMat, nB, 'botones'), n = new V3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), puestos = [], cT = new THREE.Color();
+      for (let i = 0, tr = 0; i < nB && tr < 900; tr++) {
+        n.set(...rng.dir()); if (i < 5) { n.z = Math.abs(n.z) + 0.25; n.normalize(); deFrente(n); }
+        const r = rng.range(0.045, 0.09);
+        if (dist(n) < 0.13 + r || puestos.some(o => o.n.angleTo(n) < o.r + r + 0.12)) continue;
+        puestos.push({ n: n.clone(), r });
+        q1.setFromUnitVectors(UP, n); q2.setFromAxisAngle(UP, rng() * 6.283);
+        M4.compose(tC.copy(n).multiplyScalar(1 + r * 0.1), q1.multiply(q2), tB.set(r, r, r)); bi.setMatrixAt(i, M4);
+        cT.set(rng.pick(v.tela)).lerp(tmpBlanco, rng.range(0, 0.25)).multiplyScalar(rng.range(0.7, 1)); tono.set([cT.r, cT.g, cT.b, rng.chance(0.6) ? 1 : 0], i * 4);
+        i++; bi.count = i;
+      }
+      bg.setAttribute('aTono', new THREE.InstancedBufferAttribute(tono, 4));
+      bi.instanceMatrix.needsUpdate = true;
+    }
+
+    /* ---------- civilización del borde: puentes, casas, faros y puerto ---------- */
+    if (civ >= 1) {
+      const obra = acum(), n = new V3(), out = new V3(), base = 1 + v.alza * (v.cosida ? 0.45 : 0.62);
+      // sitios para puentes: donde la grieta no es ni muy ancha ni muy estrecha, y repartidos
+      const cand = [];
+      for (const p of S) {
+        if (p.tap > 1.5 || Math.abs(p.off) > 1) continue;
+        for (let u = Math.max(p.ua, -2.6) + 0.06; u < Math.min(p.ub, 2.6) - 0.06; u += 0.045) {
+          const A = enSenda(p, u, centro(p, u) - anchoJ(p, u, -1) - 0.012), B = enSenda(p, u, centro(p, u) + anchoJ(p, u, 1) + 0.012), L = A.distanceTo(B);
+          if (L < 0.07 || L > 0.52 || dist(A) < 0 || dist(B) < 0) continue;
+          cand.push({ A, B, L, u, x: rng() - Math.abs(u) * 0.22 + (p === S[0] ? 0.2 : 0) });
+        }
+      }
+      cand.sort((a, b) => b.x - a.x);
+      const nP = Math.max(1, Math.round([0, 3, 4, 7, 9, 14][civ] * por(1, 0.8, 0.5))), puentes = [];
+      for (const c of cand) { if (puentes.length >= nP) break; if (puentes.every(q => q.A.distanceTo(c.A) > 0.17)) puentes.push(c); }
+      const g = por(1, 1, 1.35);
+      for (const b of puentes) {
+        const r0 = base + 0.004, al = 0.012 + b.L * 0.1, nS = por(16, 12, 7), az = rng();
+        if (civ === 1) { // ruinas: el tablero se quedó a medias por los dos lados
+          tubo(obra, arco(b.A, b.B, r0, al, 5, 1, 0, rng.range(0.22, 0.4)), 0.0052 * g, 4, 0, az, true, 0.45);
+          tubo(obra, arco(b.B, b.A, r0, al, 5, 1, 0, rng.range(0.18, 0.34)), 0.0052 * g, 4, 0, az, true, 0.45);
+          continue;
+        }
+        tubo(obra, arco(b.A, b.B, r0, al, nS, 1), (civ === 2 ? 0.0034 : 0.0062) * g, 4, civ === 2 ? 1 : 2, az, true, 0.42);
+        if (civ >= 3) { // torres y cables
+          const tr = arco(b.A, b.B, r0, al, 10, 1), h = 0.028 + b.L * 0.17, T1 = tr[2], T2 = tr[8], c1 = T1.clone().multiplyScalar(1 + h), c2 = T2.clone().multiplyScalar(1 + h);
+          for (const [a, c] of [[T1, c1], [T2, c2]]) tubo(obra, [a.clone().multiplyScalar(0.985), c], (t) => 0.0042 * g * (1 - 0.35 * t), 4, 3, az);
+          const med = tr[5].clone().multiplyScalar(1 + h * 0.14), cab = (a, c, m, k) => tubo(obra, Array.from({ length: k + 1 }, (_, i) => { const t = i / k; return a.clone().lerp(c, t).addScaledVector(m, 4 * t * (1 - t)); }), 0.0017 * g, 3, 4, az);
+          const flecha = med.clone().sub(c1.clone().lerp(c2, 0.5)), cero = new V3();
+          if (!baja) { cab(c1, c2, flecha, 10); cab(b.A.clone().multiplyScalar(r0), c1, cero, 2); cab(c2, b.B.clone().multiplyScalar(r0), cero, 2); }
+        }
+      }
+      // puerto: aros sobre el sitio más ancho, con muelles hacia la orilla; en el nivel 5, un marco a lo largo de la grieta
+      const pp = S.find(p => p.tap > 1.5) || S[0], w0 = pp.tap > 1.5 ? pp.W : ancho(pp, 0), ancha = w0 > 0.24, lp = ancha ? w0 * 0.66 : 0;
+      const ap = pp.tap > 1.5 ? -0.7 : Math.PI / 2, cen = enSenda(pp, Math.cos(ap) * lp, centro(pp, 0) + Math.sin(ap) * lp), wC = ancha ? 0.085 : w0;
+      const aro = (c, r, alt, tipo, gr) => { const a1 = new V3().crossVectors(c, UP).normalize(), a2 = new V3().crossVectors(c, a1), m = por(56, 36, 18); tubo(obra, Array.from({ length: m + 1 }, (_, i) => { const an = i / m * 6.28318; return c.clone().multiplyScalar(alt).addScaledVector(a1, Math.cos(an) * r).addScaledVector(a2, Math.sin(an) * r); }), gr, por(6, 5, 4), tipo, rng()); return [a1, a2]; };
+      let puerto = null;
+      if (civ >= 4) {
+        const r = ancha ? 0.105 : Math.min(0.2, Math.max(0.1, wC * 0.9)), alt = 1.095;
+        const [a1, a2] = aro(cen, r, alt, 5, 0.0085 * g); aro(cen, r * 0.8, alt + 0.03, 5, 0.004 * g);
+        for (let i = 0; i < 4; i++) { const an = i / 4 * 6.283 + 0.6, d = a1.clone().multiplyScalar(Math.cos(an)).addScaledVector(a2, Math.sin(an)), A = cen.clone().multiplyScalar(alt).addScaledVector(d, r), B = cen.clone().addScaledVector(d, r + wC * 0.55 + 0.06).normalize().multiplyScalar(base); tubo(obra, [B, B.clone().lerp(A, 0.5).multiplyScalar(1.012), A], 0.0032 * g, 4, 3, rng()); }
+        puerto = { r, alt };
+        if (civ === 5) for (const p of S) {
+          if (p.tap > 1.5 || Math.abs(p.off) > 1) continue;
+          for (let u = Math.max(p.ua, -2.4) + 0.2; u < Math.min(p.ub, 2.4) - 0.1; u += por(0.26, 0.3, 0.5)) {
+            const w = ancho(p, u); if (w < 0.035 || Math.abs(u) < 0.32) continue;
+            const A = enSenda(p, u, centro(p, u) - w * 1.35 - 0.02), B = enSenda(p, u, centro(p, u) + w * 1.35 + 0.02); if (dist(A) < 0 || dist(B) < 0) continue;
+            tubo(obra, arco(A, B, 0.995, 0.05 + w * 0.95, por(14, 10, 6), 0.55), 0.0046 * g, por(5, 4, 4), 5, rng());
+          }
+        }
+      }
+      if (obra.idx.length) malla2(obra, ctx.track(new THREE.ShaderMaterial({
+        vertexShader: OBRA_VERT, fragmentShader: /* glsl */`
+uniform vec3 uG;uniform vec3 uLightColor;uniform vec3 uCivColor;uniform vec3 uPiedra;varying vec4 vD;varying vec3 vN;varying vec3 vP;varying vec3 vL;varying vec3 vC;
+void main(){
+  vec3 N=normalize(vN),L=normalize(vL),V=normalize(vC-vP),up=normalize(vP);
+  float nl=dot(up,L),dia=smoothstep(-0.12,0.14,nl),noche=1.0-smoothstep(-0.12,0.12,nl),px=length(fwidth(vP));
+  vec3 c=uPiedra*(max(dot(N,L),0.0)*dia*uLightColor+0.03)+uPiedra*uG*max(-dot(N,up),0.0)*0.9+uLightColor*pow(max(dot(N,normalize(L+V)),0.0),40.0)*0.3*dia;
+  float t=vD.x,on=0.22+1.5*noche,luz=0.0;
+  // farolas espaciadas; de lejos se funden en una línea tenue en vez de parpadear
+  float paso=t<1.5?0.045:t<2.5?0.017:t<4.5?0.03:0.02,f=abs(fract(vD.z/paso)-0.5)*paso;
+  float punto=mix(smoothstep(0.0042,0.0016,f),0.3,smoothstep(paso*0.25,paso*0.6,px));
+  if(t>0.5&&t<1.5)luz=punto*0.7;else if(t<2.5&&t>1.5)luz=punto;else if(t>2.5&&t<3.5)luz=smoothstep(0.93,0.97,vD.y)*1.2;else if(t>4.5)luz=punto*0.9+0.12;
+  c+=uCivColor*luz*on*1.1;
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`, uniforms: { ...comunes, uCivColor: surfMat.uniforms.uCivColor, uPiedra: { value: C(v.cosida ? 0xcfc4b4 : v.roca[2]).lerp(tmpGris, 0.45) } } })), 'puentes');
+
+      // casas y torres en las cabezas de los puentes (cajas instanciadas con ventanas)
+      const focos = puentes.flatMap(b => [b.A, b.B]);
+      const nC = civ < 2 ? 0 : Math.round([0, 0, 50, 220, 320, 460][civ] * por(1, 0.55, 0.2));
+      if (nC && focos.length) {
+        const bg = ctx.track(new THREE.BoxGeometry(1, 1, 1)); bg.translate(0, 0.5, 0);
+        const m = ctx.track(new THREE.ShaderMaterial({
+          vertexShader: /* glsl */`
+${OBJ}
+attribute float aAz;varying float vZ;varying vec3 vLoc;varying vec3 vN;varying vec3 vP;varying vec3 vL;
+void main(){vZ=aAz;vLoc=position;vN=normalize(mat3(instanceMatrix)*normal);vec4 p=instanceMatrix*vec4(position,1.0);vP=p.xyz;vL=normalize(aObj(uLightDir));gl_Position=projectionMatrix*modelViewMatrix*p;}`,
+          fragmentShader: /* glsl */`
+uniform vec3 uG;uniform vec3 uLightColor;uniform vec3 uCivColor;uniform vec3 uPiedra;varying float vZ;varying vec3 vLoc;varying vec3 vN;varying vec3 vP;varying vec3 vL;
+float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+void main(){
+  vec3 N=normalize(vN),L=normalize(vL),up=normalize(vP);float nl=dot(up,L),dia=smoothstep(-0.12,0.14,nl),noche=1.0-smoothstep(-0.12,0.12,nl);
+  vec3 c=uPiedra*(0.7+0.5*vZ)*(max(dot(N,L),0.0)*dia*uLightColor+0.03)+uPiedra*uG*0.1;
+  float lado=1.0-step(0.9,vLoc.y);vec2 g=vec2((vLoc.x+vLoc.z)*3.0,vLoc.y*(3.0+vZ*4.0));
+  float ve=step(0.25,fract(g.x))*step(0.3,fract(g.y))*step(0.35,hh(floor(g)+vZ*37.0)),px=max(fwidth(g.x),fwidth(g.y));
+  ve=mix(ve,0.42,smoothstep(0.4,1.1,px))*lado+(1.0-lado)*0.12;
+  c+=uCivColor*ve*(0.1+1.45*noche);
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`, uniforms: { ...comunes, uCivColor: surfMat.uniforms.uCivColor, uPiedra: { value: C(v.cosida ? 0xd8cbbb : v.roca[2]).lerp(tmpGris, 0.4) } } }));
+        const ci = inst(bg, m, nC, 'casas'), az = new Float32Array(nC), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+        let i = 0;
+        for (let tr = 0; tr < nC * 6 && i < nC; tr++) {
+          const f = focos[Math.floor(rng() * focos.length)], rr = 0.012 + 0.095 * Math.pow(rng(), 1.4);
+          n.set(...rng.dir()).multiplyScalar(rr).add(f).normalize(); const d = dist(n); if (d < 0.012) continue;
+          const torre = civ >= 3 && rng.chance(0.16), w = rng.range(0.0048, 0.0095), h = (torre ? rng.range(0.022, 0.05) : rng.range(0.005, 0.014)) * (civ === 5 ? 1.25 : 1);
+          q1.setFromUnitVectors(UP, n); q2.setFromAxisAngle(UP, rng() * 6.283);
+          M4.compose(tC.copy(n).multiplyScalar(0.999 + v.alza * 0.85 * Math.exp(-d / 0.075)), q1.multiply(q2), tB.set(w * g, h, w * g * rng.range(0.7, 1.4))); ci.setMatrixAt(i, M4); az[i] = rng(); i++;
+        }
+        ci.count = i; bg.setAttribute('aAz', new THREE.InstancedBufferAttribute(az, 1)); ci.instanceMatrix.needsUpdate = true;
+      }
+      // faros con dos haces que giran sin prisa
+      const nF = [0, 0, 2, 5, 7, 9][civ], faros = [];
+      recorrido((p, u, vv, w) => { if (w > 0.05) { enSenda(p, u, vv, n); if (dist(n) > -0.004) { afuera(n, out); faros.push({ n: n.clone().addScaledVector(out, 0.03).normalize(), x: rng() - Math.max(0, -aFrente(n).z) }); } } }, 0.1);
+      faros.sort((a, b) => b.x - a.x);
+      const eleg = []; for (const f of faros) { if (eleg.length >= nF) break; if (eleg.every(o => o.n.distanceTo(f.n) > 0.3)) eleg.push(f); }
+      if (eleg.length) {
+        const fa = acum(), haz = { pos: [], dat: [], idx: [] };
+        eleg.forEach((f, i) => {
+          const h = rng.range(0.06, 0.095), top = f.n.clone().multiplyScalar(base + h);
+          tubo(fa, [f.n.clone().multiplyScalar(0.99), top], (t) => 0.0085 * (1 - 0.45 * t) * g, por(8, 6, 4), 0, i * 0.37);
+          tubo(fa, [top.clone(), top.clone().addScaledVector(f.n, 0.005), top.clone().addScaledVector(f.n, 0.01), top.clone().addScaledVector(f.n, 0.0145)], (t) => 0.0088 * Math.sqrt(Math.max(0.02, 1 - t * t)) * g, por(8, 6, 4), 6, i * 0.37);
+          const c = top.clone().addScaledVector(f.n, 0.007);
+          for (const d of [1, -1]) for (const pl of [0, 1]) { const b = haz.pos.length / 3; for (const [t, sd] of [[0, -1], [0, 1], [1, -1], [1, 1]]) { haz.pos.push(c.x, c.y, c.z); haz.dat.push(d, sd, pl, i * 1.7, f.n.x, f.n.y, f.n.z, t); } haz.idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+        });
+        malla2(fa, ctx.track(new THREE.ShaderMaterial({ vertexShader: OBRA_VERT, fragmentShader: /* glsl */`
+uniform vec3 uG;uniform vec3 uLightColor;uniform vec3 uCivColor;varying vec4 vD;varying vec3 vN;varying vec3 vP;varying vec3 vL;
+void main(){
+  vec3 N=normalize(vN),L=normalize(vL),up=normalize(vP);float nl=dot(up,L),dia=smoothstep(-0.12,0.14,nl),noche=1.0-smoothstep(-0.12,0.12,nl);
+  vec3 a=mix(vec3(0.78,0.75,0.72),vec3(0.42,0.1,0.12),step(0.5,fract(vD.y*2.5)));
+  vec3 c=vD.x>5.5?mix(uCivColor,vec3(1.0),0.4)*(0.9+1.3*noche):a*(max(dot(N,L),0.0)*dia*uLightColor+0.04)+a*uG*0.12;
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`, uniforms: { ...comunes, uCivColor: surfMat.uniforms.uCivColor } })), 'faros');
+        const nv = haz.pos.length / 3, d1 = new Float32Array(nv * 4), d2 = new Float32Array(nv * 4), hg = ctx.track(new THREE.BufferGeometry());
+        for (let i = 0; i < nv; i++) for (let k = 0; k < 4; k++) { d1[i * 4 + k] = haz.dat[i * 8 + k]; d2[i * 4 + k] = haz.dat[i * 8 + 4 + k]; }
+        hg.setAttribute('position', new THREE.Float32BufferAttribute(haz.pos, 3)); hg.setAttribute('aDat', new THREE.BufferAttribute(d1, 4)); hg.setAttribute('aArr', new THREE.BufferAttribute(d2, 4)); hg.setIndex(haz.idx);
+        const hm = new THREE.Mesh(hg, ctx.track(new THREE.ShaderMaterial({
+          vertexShader: /* glsl */`
+${OBJ}
+attribute vec4 aDat;attribute vec4 aArr;uniform float uTime;varying vec2 vH;varying float vNo;
+void main(){
+  vec3 u=aArr.xyz,a1=normalize(cross(u,vec3(0.0,1.0,0.0))),a2=cross(u,a1);float an=uTime*0.22+aDat.w,t=aArr.w;
+  vec3 h=(a1*cos(an)+a2*sin(an))*aDat.x,s=mix(cross(u,h),u,aDat.z);
+  vH=vec2(t,aDat.y);vNo=1.0-smoothstep(-0.15,0.2,dot(u,normalize(aObj(uLightDir))));
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position+(h+u*0.1)*t*0.3+s*aDat.y*(0.003+0.032*t),1.0);
+}`,
+          fragmentShader: /* glsl */`
+uniform vec3 uCivColor;varying vec2 vH;varying float vNo;
+void main(){float b=1.0-abs(vH.y);gl_FragColor=vec4(uCivColor*pow(1.0-vH.x,1.6)*b*b*(0.12+0.5*vNo),1.0);
+#include <colorspace_fragment>
+}`, uniforms: { ...comunes, uCivColor: surfMat.uniforms.uCivColor }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
+        hm.name = 'haces'; hm.renderOrder = 5; hm.frustumCulled = false; root.add(hm);
+      }
+      // naves que entran y salen por el puerto
+      if (puerto) {
+        const N = por(civ === 5 ? 70 : 40, 26, 10), pos = new Float32Array(N * 3), dat = new Float32Array(N * 4);
+        const a1 = new V3().crossVectors(cen, UP).normalize(), a2 = new V3().crossVectors(cen, a1);
+        for (let i = 0; i < N; i++) { const an = rng() * 6.283, l = puerto.r * 0.62 * Math.sqrt(rng()); tC.copy(cen).addScaledVector(a1, Math.cos(an) * l).addScaledVector(a2, Math.sin(an) * l); pos.set([tC.x, tC.y, tC.z], i * 3); dat.set([rng(), rng.range(0.012, 0.035) * rng.sign(), an, rng.range(0.1, 0.45)], i * 4); }
+        const ng = ctx.track(new THREE.BufferGeometry()); ng.setAttribute('position', new THREE.BufferAttribute(pos, 3)); ng.setAttribute('aDat', new THREE.BufferAttribute(dat, 4));
+        const nm = medir(new THREE.Points(ng, ctx.track(new THREE.ShaderMaterial({
+          vertexShader: /* glsl */`
+attribute vec4 aDat;uniform float uTime;uniform float uAlto;uniform vec3 uCen;varying float vA;
+void main(){
+  float l=fract(uTime*aDat.y+aDat.x),f=max(l-0.35,0.0)/0.65;vec3 a1=normalize(cross(uCen,vec3(0.0,1.0,0.0))),a2=cross(uCen,a1);
+  vec3 p=position*(0.86+0.24*min(l/0.35,1.0))+uCen*f*0.34+(a1*cos(aDat.z)+a2*sin(aDat.z))*f*f*aDat.w;
+  vA=smoothstep(0.0,0.12,l)*smoothstep(1.0,0.8,l);vec4 mv=modelViewMatrix*vec4(p,1.0);
+  gl_PointSize=clamp(0.013*length(modelMatrix[0].xyz)*projectionMatrix[1][1]*uAlto*0.5/-mv.z,1.8,14.0);gl_Position=projectionMatrix*mv;
+}`,
+          fragmentShader: /* glsl */`
+uniform vec3 uCivColor;varying float vA;
+void main(){float d=length(gl_PointCoord-0.5)*2.0;gl_FragColor=vec4(mix(uCivColor,vec3(1.0),0.4)*exp(-d*d*6.0)*smoothstep(1.0,0.7,d)*vA*2.0,1.0);
+#include <colorspace_fragment>
+}`, uniforms: { uCivColor: surfMat.uniforms.uCivColor, uTime: ctx.uTime, uAlto, uCen: { value: cen } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))));
+        nm.name = 'naves'; nm.renderOrder = 5; nm.frustumCulled = false; root.add(nm);
+      }
+    }
+
+    const fase = rng.range(-0.25, 0.25);
+    return {
+      root, mesh: surf,
+      // vaivén: el planeta se mece alrededor de la vista de frente (se mueve el nodo del día para que rejilla y suelo vayan juntos)
+      update(dt, t) { if (v.vaiven && giradora) giradora.rotation.y = v.acopladoMarea ? giradora.rotation.y + 0.12 * Math.sin(t * v.ritmo + fase) : giro0 + v.vaiven * Math.sin(t * v.ritmo + fase); },
+    };
   },
 };

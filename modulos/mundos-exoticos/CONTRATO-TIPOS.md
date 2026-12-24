@@ -16,6 +16,8 @@ export default {
   lunaPesos: { cristal: 5, rocosa: 2 }, // opcional: rocosa | helada | volcanica | cristal | exotica | metalica | oceano
   civilizacion: [40, 25, 15, 10, 6, 4], // pesos de los niveles 0..5 (ninguna, ruinas, incipiente, planetaria, orbital, ascendida)
   acopladoMarea: false,             // opcional: true si el tipo siempre da la misma cara al sol
+  zonasGravedad: ['invertida', 'remolino'], // opcional: qué zonas gravitatorias tiene SIEMPRE (si falta, 0-7 al azar)
+                                    // clases: densa | ligera | invertida | oscilante | remolino | corredor (columna hasta una luna)
 
   spec(rng, base) {
     // PURO y barato: sin Three.js, sin GPU, solo rng (determinista). Se puede llamar miles de veces.
@@ -45,6 +47,9 @@ export default {
         civColor: 0xffcc66,// opcional: color de las luces de civilización
         noOrbitalCiv: false,// true si el tipo dibuja su propia civilización orbital
         lockAngle: 0,      // opcional, solo si acopladoMarea
+        radioGravedad: 1.4,// opcional: radio de la rejilla del campo gravitatorio (si falta: 1,045 en cuerpos redondos, 0,98·extent si no)
+        sombras: true,     // opcional: fuerza/quita la sombra de lunas y anillos sobre el planeta (por defecto, cuerpos redondos con atmósfera)
+        radioSombras: 1.014,// opcional: radio de esa capa de sombra (súbelo si el relieve la atraviesa)
       },
     };
   },
@@ -84,6 +89,12 @@ export default {
 - **HDR**: lo que emite luz de verdad puede pasar de 1.0 (hasta ~2.5): el visor le añade brillo. Las superficies iluminadas, por debajo de ~0.8.
 - `SPHERE_VERT` declara los varyings `vObj` (posición en objeto), `vNormalV`, `vViewPos`, `vWorldPos`, `vWorldN`. En el fragment están disponibles `cameraPosition` y `viewMatrix`, pero **no `modelMatrix`**.
 - Sin DOM, sin texturas externas, sin `CanvasTexture` (puede correr sin `document`); `DataTexture` sí.
+
+## Zonas gravitatorias y sombras (las pone el núcleo)
+
+El núcleo crea `meta.zonasGravitatorias` (con nombre, clase, dirección local, tamaño, gravedad y una frase) y una capa opcional que las dibuja: rejilla deformada, anillos por zona, partículas y corredores hasta las lunas. No hay que hacer nada, salvo elegir `zonasGravedad` si el tipo pide unas concretas (p. ej. un mundo hueco: `['invertida', 'ligera', 'corredor']`) y `visual.radioGravedad` si el cuerpo no es una esfera de radio 1. Para verla en el banco: `--q "grav=1"`.
+
+`mxRelieve(N, Pw, h, k)` usa derivadas: `Pw` tiene que ser una posición **sin dividir por nada que cambie de un píxel a otro** (dividir por `length(vObj)` produce moteado). Si el detalle de `h` es más fino que un píxel, apágalo con `mxDetalle`.
 
 ## `meta.superficie`: pistas para explorar el mundo a pie (obligatorio)
 

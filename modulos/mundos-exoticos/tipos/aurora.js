@@ -20,13 +20,13 @@ export default {
   spec(rng, base) {
     // Luz: franja inferior, cuerpo, altura media y punta de los rayos
     const LUCES = {
-      verde: { n: 'verde boreal', r: [0xff7ab8, 0x35ff84, 0x1fd6b4, 0x6c4cff], civ: 0xffc27a, s: ['azul', 'petroleo', 'basalto'] },
-      turquesa: { n: 'turquesa', r: [0xd4fff4, 0x2cf0dc, 0x2a9cff, 0x5a48ff], civ: 0xffb870, s: ['azul', 'basalto', 'violeta'] },
-      violeta: { n: 'violeta', r: [0x86ecff, 0xa858ff, 0x7434ff, 0xff4cc4], civ: 0xffdc98, s: ['violeta', 'azul', 'ciruela'] },
-      rosa: { n: 'rosa', r: [0xfff2cc, 0xff62b0, 0xf0368e, 0x8842ff], civ: 0xa8f0ff, s: ['ciruela', 'violeta', 'rosado'] },
-      dorada: { n: 'dorada', r: [0xfff8d8, 0xffbe3e, 0xff7434, 0xe03a78], civ: 0x9fe8ff, s: ['basalto', 'rosado', 'petroleo'] },
-      jade: { n: 'jade y oro', r: [0xffe48c, 0x4cff74, 0xa6ee44, 0xffa236], civ: 0xffe0b0, s: ['petroleo', 'basalto', 'azul'] },
-      indigo: { n: 'índigo', r: [0x9cf8ff, 0x4a78ff, 0x5a32ff, 0xd048ff], civ: 0xffc98a, s: ['azul', 'violeta', 'basalto'] },
+      verde: { n: 'verde boreal', a: 0x2fbfb4, r: [0xff7ab8, 0x35ff84, 0x1fd6b4, 0x6c4cff], civ: 0xffc27a, s: ['azul', 'petroleo', 'basalto'] },
+      turquesa: { n: 'turquesa', a: 0x3f9cff, r: [0xd4fff4, 0x2cf0dc, 0x2a9cff, 0x5a48ff], civ: 0xffb870, s: ['azul', 'basalto', 'violeta'] },
+      violeta: { n: 'violeta', a: 0x7c5cff, r: [0x86ecff, 0xa858ff, 0x7434ff, 0xff4cc4], civ: 0xffdc98, s: ['violeta', 'azul', 'ciruela'] },
+      rosa: { n: 'rosa', a: 0xb452b4, r: [0xfff2cc, 0xff62b0, 0xf0368e, 0x8842ff], civ: 0xa8f0ff, s: ['ciruela', 'violeta', 'rosado'] },
+      dorada: { n: 'dorada', a: 0xb46a9a, r: [0xfff8d8, 0xffbe3e, 0xff7434, 0xe03a78], civ: 0x9fe8ff, s: ['basalto', 'rosado', 'petroleo'] },
+      jade: { n: 'jade y oro', a: 0x45b088, r: [0xffe48c, 0x4cff74, 0xa6ee44, 0xffa236], civ: 0xffe0b0, s: ['petroleo', 'basalto', 'azul'] },
+      indigo: { n: 'índigo', a: 0x5a62ff, r: [0x9cf8ff, 0x4a78ff, 0x5a32ff, 0xd048ff], civ: 0xffc98a, s: ['azul', 'violeta', 'basalto'] },
     };
     // Suelo: mar profundo, hielo en sombra, hielo, nieve
     const SUELOS = {
@@ -188,10 +188,11 @@ export default {
         thLluvia: vk === 'cinturon' ? 0.3 : 0.45,
         escala: rng.range(1.2, 1.9), placa: terreno === 'hielo' ? rng.range(4.5, 7) : rng.range(8, 13), banquisa: { hielo: 1.6, mar: rng.range(0.25, 0.5), tundra: 0.35 }[terreno],
         mar: { hielo: rng.range(0.02, 0.2), mar: rng.range(0.22, 0.34), tundra: rng.range(-0.12, 0.04) }[terreno],
-        montes: { hielo: 0.45, mar: 0.6, tundra: 1 }[terreno], lineas: { hielo: 1, mar: 0.25, tundra: 0.35 }[terreno],
+        montes: { hielo: 0.45, mar: 0.6, tundra: 1 }[terreno], lineas: { hielo: 1, mar: 0.25, tundra: 0.35 }[terreno], canal: { hielo: rng.range(0.07, 0.13), mar: 0.12, tundra: 0.08 }[terreno],
         offs: [rng.range(-60, 60), rng.range(-60, 60), rng.range(-60, 60)],
-        atmo: { color: Lz.r[2], strength: rng.range(0.38, 0.5), shell: rng.range(1.07, 1.1), nightGlow: 0.05, warm: Lz.r[3] },
+        atmo: { color: Lz.a, strength: rng.range(0.34, 0.46), shell: rng.range(1.07, 1.1), nightGlow: 0.05, warm: Lz.r[3] },
         extent: 1 + altoMax * 0.55,
+        inclinacion: rng.range(0.16, 0.44), // el polo norte se asoma hacia quien mira
         rings: 0.06,
         spin: rng.range(0.02, 0.045),
         civColor: Lz.civ,
@@ -206,6 +207,7 @@ export default {
     const col = (h) => new THREE.Color(h);
     const V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
     const NC = v.cortinas.length;
+    if (ctx.tilt) ctx.tilt.rotation.x = v.inclinacion;
     const K = v.cortinas;
 
     const comunes = {
@@ -268,14 +270,14 @@ vec3 deforma(vec3 p){return vec3(snoise(p*1.1),snoise(p*1.1+vec3(7.3,2.1,4.4)),s
     const uniforms = {
       ...comunes, ...uTerr, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor,
       uC0: { value: col(v.suelo[0]) }, uC1: { value: col(v.suelo[1]) }, uC2: { value: col(v.suelo[2]) }, uC3: { value: col(v.suelo[3]) },
-      uPlaca: { value: v.placa }, uBanq: { value: v.banquisa }, uMont: { value: v.montes }, uLineas: { value: v.lineas },
+      uPlaca: { value: v.placa }, uBanq: { value: v.banquisa }, uMont: { value: v.montes }, uLineas: { value: v.lineas }, uCanal: { value: v.canal },
       uCiv: { value: v.civ || 0 }, uCivCol: { value: col(v.civColor) },
       uArpa: { value: v.arpas.map(a => V4(...a.eje, a.th)) },
       uGA: { value: v.arcos.slice(0, baja ? 6 : 12).map(a => V4(a[0], a[1], a[2], a[3])) }, uGB: { value: v.arcos.slice(0, baja ? 6 : 12).map(a => V4(a[4], a[5], a[6], a[7])) },
     };
     const frag = /* glsl */`
 uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;
-uniform float uPlaca;uniform float uBanq;uniform float uMont;uniform float uLineas;uniform float uCiv;uniform vec3 uCivCol;uniform vec3 uCamO;
+uniform float uPlaca;uniform float uBanq;uniform float uMont;uniform float uLineas;uniform float uCiv;uniform vec3 uCivCol;uniform vec3 uCamO;uniform vec3 uSolO;uniform float uCanal;
 uniform vec4 uArpa[${NA}];
 #define NG ${baja ? 6 : 12}
 uniform vec4 uGA[NG];uniform vec4 uGB[NG];
@@ -317,14 +319,17 @@ void main(){
   float bd=v.y-v.x;
   float cobertura=uBanq+0.75*(abs(n.y)-0.55)+0.3*w.x;
   float hay=smoothstep(v.z-0.03,v.z+0.03,cobertura);
-  float canal=smoothstep(0.015,0.015+max(0.055,fwidth(bd)*1.6),bd);
+  float ancho=mix(0.010,uCanal,smoothstep(0.05,0.7,w.z)); // casi todas son finas; algunas, canales navegables
+  float canal=smoothstep(ancho*0.4,ancho+fwidth(bd)*1.3,bd);
   float placa=hay*canal;
+  float fisura=0.0;
 #ifdef FINO
   vec3 v2=voronoi(n*uPlaca*3.1+w*1.3+uSeed*1.7);
-  float dt2=mxDetalle(n,uPlaca*4.5);
+  float dt2=mxDetalle(n,uPlaca*4.5);float bd2=v2.y-v2.x;
   float cob2=cobertura*0.9+0.12;
-  float trozos=mix(clamp(cob2,0.0,1.0)*0.6,smoothstep(v2.z-0.05,v2.z+0.05,cob2)*smoothstep(0.02,0.1,v2.y-v2.x),dt2);
+  float trozos=mix(clamp(cob2,0.0,1.0)*0.6,smoothstep(v2.z-0.05,v2.z+0.05,cob2)*smoothstep(0.02,0.1,bd2),dt2);
   placa=max(placa,trozos*(1.0-hay)*0.8);
+  fisura=mxLinea(bd2,0.022)*dt2*hay*smoothstep(-0.25,0.35,w.x+0.3*fract(v.z*3.7));
 #endif
   // grietas larguísimas, casi rectas, que cruzan el hielo de lado a lado (dobles, como raíles)
   float lin=0.0,aura=0.0;
@@ -339,11 +344,21 @@ void main(){
     }
   }
   lin*=uLineas;aura*=uLineas;
-  float r=ridged(p*2.3+w*0.45,OCR);
+  vec3 q=p*2.3+w*0.45;float r=ridged(q,OCR);
+#ifdef BAJA
+  vec2 gr=vec2(0.0);vec3 t1=vec3(0.0),t2=vec3(0.0);
+#else
+  // relieve por diferencias finitas en espacio local: limpio, sin los bloques de las derivadas de pantalla
+  vec3 t1=normalize(cross(vec3(0.012,1.0,0.0),n)),t2=cross(n,t1);
+  const float EPS=0.011;
+  vec2 gr=(vec2(ridged(q+t1*EPS*uEsc*2.3,OCR),ridged(q+t2*EPS*uEsc*2.3,OCR))-r)/EPS;
+#endif
   float nieve=clamp(0.25+1.1*(r-0.35)+0.5*(h-uMar),0.0,1.0);
   vec3 mar=mix(uC0,uC1,0.30*smoothstep(-0.5,0.2,h-uMar)+costa*0.30);
-  vec3 hielo=mix(mix(uC1,uC2,0.7),mix(uC2,uC3,0.45),clamp(0.25+0.45*fract(v.z*7.3)+0.35*w.y+0.4*(r-0.4),0.0,1.0));
-  hielo=mix(mix(uC1,uC0,0.3),hielo,0.35+0.65*smoothstep(0.0,0.22,bd));
+  vec3 hielo=mix(mix(uC1,uC2,0.75),mix(uC2,uC3,0.62),clamp(0.25+0.5*fract(v.z*7.3)+0.35*w.y+0.4*(r-0.4),0.0,1.0));
+  hielo=mix(mix(uC1,uC2,0.35),hielo,0.45+0.55*smoothstep(0.0,0.30,bd));
+  hielo=mix(hielo,uC3,0.55*exp(-abs(bd-ancho*1.5)*34.0)*mxDetalle(n,uPlaca*4.0)); // crestas de presión
+  hielo=mix(hielo,mix(uC0,uC1,0.8),fisura*0.75);
   vec3 alb=mix(mar,hielo,placa);
   vec3 roca=mix(uC1*0.45,uC1*1.1,r);
   vec3 campo=mix(mix(uC1,uC2,0.75),uC3,clamp(0.35+0.5*w.z+0.7*(r-0.45),0.0,1.0));
@@ -353,24 +368,25 @@ void main(){
   float agua=(1.0-tierra)*(1.0-placa);
   float brillante=agua+(1.0-tierra)*placa*0.22;
 
-  vec3 Nw=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
+  // toda la luz, en el espacio local del planeta
+  vec3 Nw=n;vec3 V=normalize(uCamO-n);vec3 L=uSolO;
   float mu=max(dot(Nw,V),0.0);
-  float alt=smoothstep(uMar-0.01,uMar+0.16,h)*(0.006+0.016*r*(0.35+0.65*uMont));
-  vec3 N=mxRelieve(Nw,vWorldPos,alt,0.85*smoothstep(0.05,0.35,mu));
+  float masa=smoothstep(uMar-0.02,uMar+0.10,h);
+  vec3 N=normalize(n-(t1*gr.x+t2*gr.y)*masa*(0.010+0.030*uMont));
   float ndl0=dot(Nw,L);
   float lam=max(dot(N,L),0.0)*smoothstep(-0.05,0.15,ndl0);
-  vec3 c=alb*lam*uLightColor*0.66;
+  vec3 c=alb*lam*uLightColor*0.98;
   c+=alb*uC2*smoothstep(-0.2,0.6,ndl0)*0.10*uLightColor;
   vec3 H=normalize(L+V);
   float nh=max(dot(mix(N,Nw,0.75),H),0.0);
-  c+=uLightColor*(pow(nh,160.0)*0.9+pow(nh,22.0)*0.10)*brillante*step(0.0,ndl0);
+  c+=uLightColor*(pow(nh,360.0)*0.9+pow(nh,60.0)*0.07)*brillante*step(0.0,ndl0);
 
   // la aurora ilumina el suelo (de noche es casi la única luz) y se cuela por las grietas del hielo
   float dia=smoothstep(-0.12,0.35,ndl0);
   vec3 la=luzAurora(n);
   float relAur=clamp(1.0+3.0*dot(N-Nw,V),0.5,1.6);
   c+=(alb*0.8+0.015)*la*(0.55-0.36*dia)*relAur;
-  float rendija=max(lin,hay*(1.0-canal)*(1.0-tierra)*0.55);
+  float rendija=max(lin,(hay*(1.0-canal)*0.6+fisura*0.3)*(1.0-tierra));
   c+=(la*0.5+mix(uR1,uR2,0.5)*(0.10+0.10*w.y))*rendija*(0.9-0.75*dia);
   c+=mix(uR2,uR1,0.3)*aura*0.035*(1.0-dia);
   c+=alb*uR2*0.03*(1.0-dia);

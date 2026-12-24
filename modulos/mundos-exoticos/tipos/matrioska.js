@@ -44,7 +44,7 @@ const PALETAS = {
   ] },
 };
 const CORAZONES = [
-  { id: 'sol', nombre: 'un sol dorado', a: [0.105, 1, 0.62], b: [0.05, 1, 0.52], w: 5 },
+  { id: 'sol', nombre: 'un sol dorado', a: [0.122, 1, 0.6], b: [0.07, 1, 0.5], w: 5 },
   { id: 'rosa', nombre: 'una estrella rosa', a: [0.93, 0.95, 0.72], b: [0.86, 0.95, 0.56], w: 3 },
   { id: 'azul', nombre: 'una enana azul', a: [0.55, 0.95, 0.72], b: [0.61, 0.95, 0.58], w: 3 },
   { id: 'violeta', nombre: 'una perla violeta', a: [0.76, 0.95, 0.76], b: [0.73, 0.95, 0.6], w: 3 },
@@ -237,7 +237,7 @@ const FRAG = /* glsl */`
 uniform vec3 uLightColor;uniform float uTime;
 uniform vec4 uW[NM];uniform vec3 uPal[NM4];uniform vec3 uRoca[NM];uniform vec3 uAire[NM];uniform vec3 uCorL;
 uniform vec4 uCor;uniform vec3 uCorA;uniform vec3 uCorB;uniform vec3 uMarco;uniform float uMetal;
-uniform float uCiv;uniform vec3 uCivColor;uniform vec3 uSeed;uniform float uCenefa;uniform float uNiebla;
+uniform float uCiv;uniform vec3 uCivColor;uniform vec3 uSeed;uniform float uCenefa;uniform vec3 uHazC;
 varying vec3 vPos;varying vec3 vCam;varying vec3 vL;varying vec3 vClip;
 #RUIDO
 #RUIDOG
@@ -311,11 +311,11 @@ float ciudad(vec3 n,float nv,vec3 se,float fp){
   vec3 p=n*(nv<2.5?6.5:5.5)+se;vec3 v=voronoi(p);
   float hay=step(nv<1.5?0.8:nv<2.5?0.6:nv<3.5?0.42:nv<4.5?0.25:0.1,fract(v.z*17.31));
   float tam=mix(0.13,0.30,fract(v.z*7.77))*(nv<1.5?0.7:nv<2.5?0.8:nv<4.5?1.0:1.25);
-  float d=v.x/tam;
-  vec3 g=n*62.0,c=floor(g),l=fract(g)-0.5;float h=hash13(c+se);
+  float d=v.x/tam+0.4*snoise(n*13.0+se.zxy);
+  vec3 g=n*78.0,c=floor(g),l=fract(g)-0.5;float h=hash13(c+se);
   float pt=step(0.22+0.55*smoothstep(0.1,1.1,d),h)*smoothstep(0.52,0.12,length(l));
-  pt=mix(0.28,pt,1.0-smoothstep(0.4,1.1,fp*62.0));
-  float r=hay*(exp(-d*d*2.2)*0.5+(1.0-smoothstep(0.75,1.25,d))*pt*1.15);
+  pt=mix(0.16,pt,1.0-smoothstep(0.4,1.2,fp*78.0));
+  float r=hay*(exp(-d*d*3.0)*0.16+(1.0-smoothstep(0.75,1.25,d))*pt*1.1);
   if(nv>2.5){float ca=smoothstep(0.03,0.0,v.y-v.x)*smoothstep(0.5,0.2,fp*30.0);r+=ca*(0.35+0.65*step(0.45,fract(dot(p,vec3(3.1,2.3,1.7))*3.0)))*(nv>3.5?0.45:0.26);}
   return r*(nv<1.5?0.4:1.0);
 }
@@ -324,7 +324,7 @@ vec3 nucleo(vec3 p,vec3 rd){
   vec4 g=snG(n*3.6+vec3(0.0,uTime*0.06,0.0));vec4 g2=snG(n*8.0+g.xyz*0.12-vec3(uTime*0.04,0.0,0.0));
   float w=0.5+0.5*(g.w*0.6+g2.w*0.4);
   vec3 c=mix(uCorB,uCorA,smoothstep(0.25,0.75,w))*(0.9+0.75*w);
-  c=mix(c,vec3(1.0),0.35*mu*mu*w);
+  c=mix(c,vec3(1.0),0.18*mu*mu*w);
   return c*(1.35+0.5*mu)*(0.96+0.04*sin(uTime*0.8));
 }
 float pxg;
@@ -392,11 +392,12 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   float amb=uGeo[k].w*(h.w<0.5?1.0:0.8);
   if(pared)amb+=0.10*(1.0-(r-ri)/(R-ri));
   vec3 lz=uLightColor*sol*1.08+uCorL*(cor*cae*1.1+amb);
-  vec3 col=alb*lz;
+  vec3 col=alb*(lz+vec3(0.012,0.012,0.02));
   if(h.w<0.5){float fr=pow(1.0-max(-dot(d,rd),0.0),3.0);col+=uAire[m]*fr*(uLightColor*0.55*smoothstep(-0.25,0.5,dot(d,L))*mix(1.0,vis,step(0.01,uGeo[k].w))+uCorL*uGeo[k].w*1.6)*(1.0-metal*0.7);}
   // reflejos: del sol y del corazón (los marcos y el agua)
   vec3 H=normalize(L-rd);float es=pow(max(dot(N,H),0.0),mix(48.0,90.0,metal));
-  col+=uLightColor*es*esp*0.55*vis*mix(vec3(1.0),uMarco*1.8,metal)*step(0.0,nl);
+  vec3 tn=mix(vec3(1.0),alb*1.7,step(3.5,uW[m].x)*step(uW[m].x,4.5));
+  col+=uLightColor*es*esp*0.5*vis*mix(tn,uMarco*1.8,metal)*step(0.0,nl);
   if(metal>0.01){
     vec3 Rf=reflect(rd,N);float hz=0.5+0.5*dot(Rf,L);
     col+=uMarco*metal*(uLightColor*(0.04+0.22*hz*hz*(0.25+0.75*vis))+uCorA*(amb*1.2+0.12*max(dot(Rf,C),0.0)));
@@ -458,10 +459,16 @@ void main(){
     float bb=sqrt(b2+0.004);float ha=(atan((tf+bc)/bb)-atan((te+bc)/bb))/bb;
     float dt=(tf-te)/float(PASOS);
     float ji=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+    float gl=ha*0.016*smoothstep(1.0,0.35,sqrt(b2));
+    #ifndef ABIERTA
     float su=0.0;
-    for(int i=0;i<PASOS;i++){vec3 p=ro+rd*(te+(float(i)+ji)*dt);vec3 c=p-uCor.xyz;su+=radial(p,0.06)/(0.05+dot(c,c));}
-    float gl=su*dt*0.055+ha*0.012;
-    col+=uCorA*gl*uNiebla;al=max(al,clamp(gl*uNiebla*0.35,0.0,1.0));
+    for(int i=0;i<PASOS;i++){vec3 p=ro+rd*(te+(float(i)+0.2+0.6*ji)*dt);vec3 c=p-uCor.xyz;su+=radial(p,0.06)/(0.12+dot(c,c));}
+    gl+=su*dt*0.17;
+    #endif
+    #ifdef SIN_HACES
+    gl*=smoothstep(1.0,0.45,sqrt(b2));
+    #endif
+    col+=uHazC*gl;al=max(al,clamp(gl*0.3,0.0,1.0));
   }
   if(al<0.004)discard;
   // profundidad real del punto visto (para que lo que flota entre capas quede bien colocado)
@@ -483,7 +490,7 @@ void main(){
   for(int k=0;k<NP;k++){
     vec3 o=ro-uCen[k].xyz;float q=dot(o,rd);float d=q*q-dot(o,o)+uGeo[k].x*uGeo[k].x;
     if(d>0.0){float t=-q-sqrt(d);
-      #ifdef MUNECA
+      #ifdef ABIERTA
       if(t>0.0&&t<t1&&sdk(k,(o+rd*t)/uGeo[k].x)>0.0)t1=t;
       #else
       if(t>0.0)t1=min(t1,t);
@@ -495,18 +502,17 @@ void main(){
   float ji=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
   for(int i=0;i<PASOS;i++){
     vec3 p=ro+rd*(t0+(float(i)+0.25+0.5*ji)*dt);float r=length(p-uCor.xyz);
-    #ifdef MUNECA
-    float v=radial(p,0.16);
+    #ifdef ABIERTA
+    float v=radial(p,0.14);
     #else
     // la primera capa recorta el haz; las de dentro lo encienden más o menos según se alineen
     float v=1.0,v0=1.0;vec3 n=p/r;
-    for(int j=0;j<NP;j++){float a=1.0-smoothstep(-0.10,0.05,sdk(j,n));if(j==0)v0=a;else v*=a;}
-    v=v0*(0.22+0.78*v);
+    for(int j=0;j<NP;j++){float a=1.0-smoothstep(-0.09,0.04,sdk(j,n));if(j==0)v0=a;else v*=a;}
+    v=v0*(0.45+2.6*v);
     #endif
-    float x=max(r-1.0,0.0);
-    su+=v*smoothstep(uRe,uRe*0.6,r)*(0.25+0.9*exp(-x*5.0));
+    su+=v*smoothstep(uRe,uRe*0.6,r)*exp(-max(r-1.0,0.0)*2.6)/(0.12+r*r);
   }
-  vec3 col=uHazC*su*dt*uFz*smoothstep(uRe,uRe*1.25,sqrt(c));
+  vec3 col=uHazC*su*dt*0.2*uFz*smoothstep(uRe,uRe*1.25,sqrt(c));
   gl_FragColor=vec4(1.0-exp(-col),1.0);
   #include <colorspace_fragment>
 }`;
@@ -525,6 +531,7 @@ export default {
   lunas: [0, 4],
   lunaPesos: { rocosa: 4, helada: 3, cristal: 2, metalica: 2, exotica: 1 },
   civilizacion: [22, 18, 20, 20, 12, 8],
+  zonasGravedad: ['invertida', 'ligera', 'invertida', 'corredor'], // en la cara de dentro de cada capa, abajo es arriba
 
   spec(rng, base) {
     const hsl = base.hsl;
@@ -618,8 +625,11 @@ export default {
       let az = rng.range(0, 6.28);
       capas.forEach((_, i) => {
         masks.push({ t: 'anillo', w: rng.range(0.13, 0.19) * (1 + i * 0.12), cruz: i > 0 && rng.chance(0.25) });
-        az += rng.range(0.9, 1.6);
-        piezas.push({ R: radios[i], r: radios[i] - grosor, c: [0, 0, 0], m: i, ch: Math.min(i, 3), ej: [Math.cos(az), 0, Math.sin(az)], vel: (0.07 + 0.025 * i) * (i % 2 ? -1 : 1), q: [rng.range(0.3, 1.3) * rng.sign(), rng.range(0, 6.28), rng.range(-0.5, 0.5)] });
+        const th = i === 0 ? rng.range(0.2, 0.5) : rng.range(0.6, 1.35);
+        const n = [Math.sin(th) * Math.cos(az), Math.cos(th), Math.sin(th) * Math.sin(az)];
+        const e = [-Math.sin(az + 0.6), rng.range(-0.3, 0.3), Math.cos(az + 0.6)]; // eje de cabeceo, casi en el plano del aro
+        az += rng.range(2.0, 2.8);
+        piezas.push({ R: radios[i], r: radios[i] - grosor, c: [0, 0, 0], m: i, ch: Math.min(i, 3), ej: e, vel: (0.06 + 0.022 * i) * (i % 2 ? -1 : 1), n, q: [0, rng.range(0, 6.28), 0] });
       });
       if (masks.length > 4) masks.length = 4;
     }
@@ -631,7 +641,7 @@ export default {
       tilt: rng.range(-0.22, 0.22), civColor: jit(cor.id === 'sol' ? [0.5, 0.7, 0.75] : [0.11, 0.9, 0.7]),
       mundos, piezas, masks, corR, corY: variante === 'muneca' ? -lift / 2 + 0.09 : 0,
       corA: jit(cor.a, 0.01, 0.01), corB: jit(cor.b, 0.01, 0.01), marco: jit(marco.c, 0.008, 0.02), metal: marco.m,
-      anchoM: variante === 'astrolabio' ? 0.032 : rng.range(0.022, 0.034), cenefa, haces: variante === 'astrolabio' ? 0.32 : rng.range(0.7, 1.0),
+      anchoM: variante === 'astrolabio' ? 0.032 : rng.range(0.022, 0.034), cenefa, haces: variante === 'astrolabio' ? rng.range(0.38, 0.5) : rng.range(0.85, 1.25),
       seedOff: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)],
     };
 
@@ -714,7 +724,8 @@ export default {
     };
     const uCor = { value: new THREE.Vector4(0, v.corY, 0, v.corR) }, uCorA = { value: C(v.corA) };
     // la luz que baña las superficies es más blanca que el color del corazón (así cada mundo conserva su paleta)
-    const mezcla = (k) => ({ value: C(v.corA).lerp(new THREE.Color(1, 1, 1), k) });
+    const abierta = !low && (v.variante === 'muneca' || v.variante === 'astrolabio') ? { ABIERTA: 1 } : {};
+    const mezcla = (k) => ({ value: C(v.corA).lerp(new THREE.Color(1, 1, 1), k) }), uHazC = mezcla(0.2);
     const montar = (src) => src.replace('#RUIDO\n', ctx.NOISE_GLSL).replace('#RUIDOG\n', RUIDO_G).replace('#PIEZAS\n', PIEZAS_GLSL);
 
     const geo = track(v.variante === 'muneca'
@@ -722,14 +733,14 @@ export default {
       : new THREE.SphereGeometry(1, ctx.detail.seg, ctx.detail.seg / 2));
     const mat = track(new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: montar(FRAG),
-      defines: { NP, NM, NM4: NM * 4, OCT: { alta: 6, media: 4, baja: 3 }[nivel], PASOS: { alta: 11, media: 7, baja: 4 }[nivel] },
+      defines: { NP, NM, NM4: NM * 4, OCT: { alta: 6, media: 4, baja: 3 }[nivel], PASOS: { alta: 11, media: 7, baja: 4 }[nivel], ...abierta, ...(low && (v.variante === 'muneca' || v.variante === 'astrolabio') ? { SIN_HACES: 1 } : {}) },
       uniforms: {
         ...uP, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uTime: ctx.uTime,
         uW: { value: v.mundos.map((m, i) => new THREE.Vector4(m.k, m.f * (0.55 + 0.45 * (1 - i * 0.18)), m.fv * (0.5 + 0.5 * (1 - i * 0.18)), m.s)) },
         uPal: { value: v.mundos.flatMap(m => m.c.map(C)) }, uRoca: { value: v.mundos.map(m => C(m.roca)) }, uAire: { value: v.mundos.map(m => C(m.aire)) },
         uCor, uCorA, uCorL: mezcla(0.5), uCorB: { value: C(v.corB) }, uMarco: { value: C(v.marco) }, uMetal: { value: v.metal },
         uCiv: { value: v.civ }, uCivColor: { value: C(v.civColor) }, uSeed: { value: new THREE.Vector3(...v.seedOff) },
-        uCenefa: { value: v.cenefa }, uNiebla: { value: v.variante === 'astrolabio' ? 0.7 : 1 },
+        uCenefa: { value: v.cenefa }, uHazC,
       },
       transparent: true, premultipliedAlpha: true, depthWrite: true,
     }));
@@ -741,8 +752,8 @@ export default {
     if (!low) {
       const re = v.variante === 'muneca' ? v.extent * 1.1 : 1.6;
       const hz = new THREE.Mesh(track(new THREE.SphereGeometry(re, 48, 24)), track(new THREE.ShaderMaterial({
-        vertexShader: VERT, fragmentShader: montar(FRAG_HACES), defines: { NP, PASOS: nivel === 'alta' ? 14 : 8, ...(v.variante === 'muneca' ? { MUNECA: 1 } : {}) },
-        uniforms: { ...uP, uLightDir: ctx.uLightDir, uTime: ctx.uTime, uCor, uHazC: mezcla(0.22), uRe: { value: re }, uFz: { value: v.haces } },
+        vertexShader: VERT, fragmentShader: montar(FRAG_HACES), defines: { NP, PASOS: nivel === 'alta' ? 14 : 8, ...abierta },
+        uniforms: { ...uP, uLightDir: ctx.uLightDir, uTime: ctx.uTime, uCor, uHazC, uRe: { value: re }, uFz: { value: v.haces } },
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       })));
       hz.name = 'haces'; hz.renderOrder = 2;
@@ -791,12 +802,14 @@ export default {
     }
 
     /* ---------- giro de cada cascarón ---------- */
-    const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4();
+    const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(), m4 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0), nr = new THREE.Vector3();
     const ejes = P.map(p => new THREE.Vector3(...p.ej).normalize());
     function update(dt, t) {
       for (let i = 0; i < NP; i++) {
         const p = P[i];
-        qa.setFromAxisAngle(ejes[i], t * p.vel).multiply(qb.setFromEuler(e.set(p.q[0], p.q[1], p.q[2])));
+        qa.setFromAxisAngle(ejes[i], t * p.vel);
+        if (p.n) qa.multiply(qb.setFromUnitVectors(Y, nr.set(p.n[0], p.n[1], p.n[2])));
+        qa.multiply(qb.setFromEuler(e.set(p.q[0], p.q[1], p.q[2])));
         if (v.variante === 'muneca') qa.setFromEuler(e.set(p.q[0], 0, p.q[2])).multiply(qb.setFromAxisAngle(ejes[i], p.q[1] + t * p.vel));
         m4.makeRotationFromQuaternion(qa.invert());
         uP.uRot.value[i].setFromMatrix4(m4);
