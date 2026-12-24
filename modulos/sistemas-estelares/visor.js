@@ -349,7 +349,7 @@ export function crearVisor(opts = {}) {
 
   /* ---------- Semilla ---------- */
   const seedInput = $('.seed input');
-  const go = (s) => { if (!s) return; if (opts.usarHash && s !== decodeURIComponent(location.hash.slice(1))) location.hash = encodeURIComponent(s); else if (!opts.usarHash || s !== sys?.spec.seed) cargar(s); };
+  const go = (s) => { if (!s) return; if (opts.usarHash && s !== decodeURIComponent(location.hash.slice(1))) location.hash = encodeURIComponent(s); else if (!opts.usarHash || s !== sys?.spec.seed) viaja(s); };
   $('[data-act="go"]').onclick = () => go(seedInput.value.trim());
   seedInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { go(seedInput.value.trim()); seedInput.blur(); } else if (e.key === 'Escape') { seedInput.value = sys?.spec.seed ?? ''; seedInput.blur(); } e.stopPropagation(); });
   $('[data-act="next"]').onclick = () => go(randomSeed());
@@ -382,7 +382,7 @@ export function crearVisor(opts = {}) {
   };
   const exitBtn = $('[data-act="exit"]');
   if (opts.alSalir) { exitBtn.hidden = false; exitBtn.onclick = () => opts.alSalir(); }
-  const onHash = () => { const s = decodeURIComponent(location.hash.slice(1)); if (s && s !== sys?.spec.seed) cargar(s); };
+  const onHash = () => { const s = decodeURIComponent(location.hash.slice(1)); if (s && s !== sys?.spec.seed) viaja(s); };
   if (opts.usarHash) addEventListener('hashchange', onHash);
   const sysPanel = $('.sys'), toggleSys = $('.toggleSys');
   toggleSys.onclick = () => { const o = sysPanel.classList.toggle('open'); toggleSys.setAttribute('aria-expanded', String(o)); if (o) closeInfo(); else updateViewOffset(); };
@@ -412,9 +412,16 @@ export function crearVisor(opts = {}) {
     cielo.value = f.textura;
     return { seed, spec, sys: s, backdrop: f, soltar() { s.dispose(); f.dispose(); } };
   }
+  // Montar un sistema para la página un momento. Se hace con la imagen ya apagándose, que eso lo mueve la tarjeta: si no, se queda congelada a la vista
+  let viaje = 0;
+  function viaja(seed) {
+    if (velando || !listo) { cargar(seed); return; }
+    const mio = ++viaje; root.classList.add('saltando');
+    requestAnimationFrame(() => setTimeout(() => { if (!disposed && mio === viaje) cargar(seed); }, 30));
+  }
   let reserva = null;          // el del otro lado del agujero de gusano, que se monta mientras se cae
   function cargar(seed, llegada) {
-    seed ||= 'malkevnia';
+    seed ||= 'malkevnia'; viaje++;
     const r = reserva; reserva = null; if (r && r.seed !== seed) r.soltar();
     if (sys) { sys.dispose(); sys = null; }
     if (backdrop) { backdrop.dispose(); backdrop = null; }
@@ -455,23 +462,28 @@ export function crearVisor(opts = {}) {
     scene.traverse(guarda);
     programas = renderer.info.programs.length;
   }
-  // Prepara lo que cuelga de unas escenas y lo que pintan aparte (el cielo se hornea fuera), sin que la página se pare. Los programas se mandan
-  // compilar de pocos en pocos: cincuenta de golpe dejan a la tarjeta sin atender a nadie. Con `estrena`, cada uno se dibuja además una vez en un
-  // destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno al
-  // girar la cámara, sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe
+  // Prepara lo que cuelga de unas escenas y lo que pintan aparte (el cielo se hornea fuera), sin que la página se pare. En Windows cada programa tarda, y
+  // Chrome compila los suyos (el texto, los paneles) con los mismos hilos: con cincuenta nuestros en la cola, la página entera se queda parada hasta que le
+  // toca el turno. Así que hay pocos en marcha a la vez, siempre menos que hilos, y los de `luego` van los últimos. Con `estrena`, cada uno se dibuja además
+  // una vez en un destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno
+  // al girar la cámara, sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe
+  const nucleos = navigator.hardwareConcurrency || 4;
   const estrenados = new WeakSet(), probeta = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples });
   const programasDe = (m) => [...renderer.properties.get(m).programs?.values() || []], todas = new THREE.Layers(); todas.enableAll();
-  function compila(escenas, { tanda = 6, estrena = true, sigue = () => true, alPasar = () => {}, alAcabar = () => {} } = {}) {
-    const gl = renderer.getContext(), cola = [], faltan = new Set(), vistos = new Set(), ensayos = new Map(); let aviso = null, desde = 0;
+  function compila(escenas, { luego = null, estrena = true, sigue = () => true, alPasar = () => {}, alAcabar = () => {} } = {}) {
+    const gl = renderer.getContext(), cola = [], enMarcha = new Set(), faltan = new Set(), vistos = new Map(), ensayos = new Map(); let aviso = null, desde = 0;
     const mete = (e, c) => e.traverse((o) => {
       for (const m of [o.material].flat()) {
         if (!m) continue;
-        const k = [m.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, Object.keys(o.geometry?.attributes || {})].join(); if (vistos.has(k)) continue;
-        vistos.add(k); cola.push({ o, m, c, e, p: [] });
+        const k = [m.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, Object.keys(o.geometry?.attributes || {})].join(), ya = vistos.get(k);
+        if (ya) { if (luego?.has(ya.o) && !luego.has(o)) ya.o = o; continue; }
+        const q = { o, m, c, e, p: [], bucles: (m.fragmentShader?.match(/\bfor\s*\(/g) || []).length }; vistos.set(k, q); cola.push(q);
       }
     });
     for (const e of escenas) e.traverse((o) => { for (const [e2, c] of o.userData.sombreadores?.(renderer) || []) mete(e2, c); });      // primero lo que más tarda
     for (const e of escenas) mete(e, camera);
+    // Lo que alarga un sombreador en Windows son sus bucles. De lo que se va a ver, primero lo que más tarda; de lo demás, al revés, para que un mundo lento no haga esperar a los otros
+    if (luego) cola.sort((a, b) => luego.has(a.o) - luego.has(b.o) || (luego.has(a.o) ? a.bucles - b.bucles : b.bucles - a.bucles));
     const doble = (o, mas) => Object.create(o, { children: { value: [] }, visible: { value: true }, frustumCulled: { value: false }, ...mas }), nada = { value() {} };
     const dibuja = ({ o, c, e }) => {
       let q = ensayos.get(e);          // una copia de su escena que solo tiene las luces y lo que toca: así sale el mismo programa
@@ -481,12 +493,14 @@ export function crearVisor(opts = {}) {
     };
     const vuelta = () => {
       if (disposed || !sigue()) return;
-      const antes = renderer.getRenderTarget(), n0 = renderer.info.programs.length, t0 = performance.now(); let n = 0;
-      const tapado = !listo;          // ya a la vista, con más calma
+      const antes = renderer.getRenderTarget(), t0 = performance.now(); let n = 0;
+      const tapado = !listo, caben = tapado ? Math.max(2, Math.min(12, nucleos - 2)) : Math.max(2, Math.min(4, nucleos >> 2));          // ya a la vista, con más calma
+      for (const p of enMarcha) if (!renderer.info.programs.includes(p) || p.isReady()) enMarcha.delete(p);
       renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
-      while (cola.length && renderer.info.programs.length - n0 < tanda && performance.now() - t0 < 6) {
-        const q = cola.shift();
+      while (cola.length && enMarcha.size < caben && performance.now() - t0 < 6) {
+        const q = cola.shift(), n1 = renderer.info.programs.length;
         renderer.compile({ traverse: (f) => f(q.o), traverseVisible() {} }, q.c, q.e);          // solo él, con las luces de su escena
+        for (const p of renderer.info.programs.slice(n1)) enMarcha.add(p);
         guarda(q.o); q.p = programasDe(q.m).filter((p) => !estrenados.has(p)); if (estrena && q.p.length) faltan.add(q);
       }
       if (faltan.size && (!aviso || gl.getSyncParameter(aviso, gl.SYNC_STATUS) === gl.SIGNALED)) {
@@ -509,9 +523,9 @@ export function crearVisor(opts = {}) {
       alAcabar();
     };
     vuelta();
-    return {          // lo que falta: algo que no cuelga de esa escena (el cielo, el posproceso), algo ya compilado que solo espera turno para estrenarse, o una pieza
+    return {          // lo que falta: algo que no cuelga de esa escena (el cielo, el posproceso), algo que es cosa de poco o que ya solo espera turno para estrenarse, o una pieza
       fuera: (e) => cola.some((q) => q.e !== e) || [...faltan].some((q) => q.e !== e),
-      turno: () => cola.length > 0 || [...faltan].some((q) => q.p.every((p) => p.isReady())),
+      turno: () => [...cola, ...faltan].some((q) => q.bucles < 5 || (q.p.length && q.p.every((p) => p.isReady()))),
       pieza() { const M = new Set(cola.map((q) => q.m)), P = new Set([...faltan].flatMap((q) => q.p)); return (o) => [o.material].flat().some((m) => m && (M.has(m) || programasDe(m).some((p) => P.has(p)))); },
     };
   }
@@ -521,15 +535,16 @@ export function crearVisor(opts = {}) {
     // Si se llega a un planeta, se hornea antes que los demás (el horno de planetas.js atiende por orden de llegada)
     const asa = focus?.asa; asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
     let desde = 0, compilado = false; apartados.clear();
-    const falta = compila([scene, efectos], {
+    const lejos = new Set();          // lo que puede llegar después: los demás planetas y las lunas del que se viene a ver
+    for (const b of sys.bodies) if (b.tipo === 'planeta') b.object3D.traverse((o) => { if (b !== focus) lejos.add(o); else if (o.name.startsWith('luna:')) o.traverse((q) => lejos.add(q)); });
+    const falta = compila([efectos, scene], { luego: lejos,
       sigue: () => mio === turno, alAcabar: () => { compilado = true; },
       alPasar: () => { if (!apartados.size) return; const f = falta.pieza(); for (const [o, capas] of apartados) if (!f(o)) { o.layers.mask = capas; apartados.delete(o); } },
     });
-    // Hay mundos raros con un sombreador que en Windows tarda segundos. Si no es el que se viene a ver, pasado un segundo no se le espera más: se queda sin pintar y entra en cuanto está
+    // Hay mundos raros con un sombreador que en Windows tarda segundos. Pasado un segundo no se espera más por lo que está lejos: se queda sin pintar y entra en cuanto está
     const sinEsperar = (ms) => {
       if (ms < 1000 || falta.fuera(scene) || (ms < 2000 && falta.turno())) return false;
-      const lejos = new Set(), aparte = [], f = falta.pieza(); let bien = true;
-      for (const b of sys.bodies) if (b.tipo === 'planeta') b.object3D.traverse((o) => { if (b !== focus) lejos.add(o); else if (o.name.startsWith('luna:')) o.traverse((q) => lejos.add(q)); });
+      const aparte = [], f = falta.pieza(); let bien = true;
       scene.traverse((o) => { if (bien && o.material && f(o)) { if (lejos.has(o)) aparte.push(o); else bien = false; } });
       if (bien) for (const o of aparte) { apartados.set(o, o.layers.mask); o.layers.mask = 0; }
       return bien;
@@ -720,7 +735,7 @@ export function crearVisor(opts = {}) {
     try {
       const m = reserva = montar(b.destino.seed), antesala = new THREE.Scene(); antesala.add(m.sys.group, m.backdrop.group);
       m.sys.getBody(m.sys.portada().id)?.asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
-      compila([antesala], { tanda: 1, estrena: false, sigue: () => cruzando === suyo && reserva === m });
+      compila([antesala], { estrena: false, sigue: () => cruzando === suyo && reserva === m });
     } catch (e) { reserva = null; }
     marca = 0;          // lo que se haya tardado en montarlo no cuenta como caída
   }
@@ -834,7 +849,7 @@ export function crearVisor(opts = {}) {
   }
 
   /* ---------- Mapa ---------- */
-  const map = $('.map'); const mctx = map.getContext('2d');
+  const map = $('.map'); const mctx = map.getContext('2d', { willReadFrequently: true });          // lo dibuja el procesador: en la tarjeta, Chrome compila un sombreador suyo, se pone a la cola de los nuestros y para todo hasta que le toca
   function mapTransform() {
     const ext = sys.extension, R = map.width / 2 - 8, k = Math.max(ext * 0.04, 6);
     return (x, z) => { const r = Math.hypot(x, z); if (r < 1e-6) return [map.width / 2, map.height / 2]; const rr = R * Math.log(1 + r / k) / Math.log(1 + ext / k); return [map.width / 2 + x / r * rr, map.height / 2 + z / r * rr]; };
