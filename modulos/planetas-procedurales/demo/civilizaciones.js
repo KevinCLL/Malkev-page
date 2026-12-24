@@ -159,7 +159,10 @@ const TITULOS = ['Concordia de {x}', 'Mancomunidad de {x}', 'Coro de {x}', 'Hege
 const SILABAS = ['ka', 'vo', 'ri', 'sha', 'um', 'tel', 'ix', 'or', 'na', 'zu', 'qe', 'lu', 'mi', 'dra', 'sel', 'va', 'ek', 'tho', 'ai', 'ren', 'ol', 'sy', 'mae', 'kor', 'ith', 'yl', 'ze', 'ba', 'nu', 'gha'];
 const SUFIJOS = ['i', 'ari', 'ones', 'eos', 'ith', 'ar', 'ini', 'otes', 'anos', 'enses'];
 
-function word(rng, a = 2, b = 3) {
+import * as canon from './nombres.js';
+// El nombre del canon sale del viejo: así cada semilla gasta el mismo azar y da el mismo pueblo.
+const word = (rng, a = 2, b = 3) => canon.makeWord(makeRng(palabraVieja(rng, a, b), 'palabra'), a, b);
+function palabraVieja(rng, a, b) {
   const n = rng.int(a, b);
   let s = '';
   for (let i = 0; i < n; i++) s += rng.pick(SILABAS);
@@ -355,7 +358,7 @@ export function civilizationSpec(seedIn, planetMeta = {}, opts = {}) {
   const paleta2 = PALETAS[cultura.multicolor ? rng.pick(Object.keys(PALETAS).filter((k) => k !== paletaId)) : paletaId];
 
   const raiz = cap(word(rng, 2, 3));
-  const especie = raiz.replace(/[aeiou]$/, '') + rng.pick(SUFIJOS);
+  const especie = canon.pueblo(makeRng(raiz + rng.pick(SUFIJOS), 'nombre'), raiz).replace(/^los /, '');
   const nombreCiv = imp?.nombre || fill(rng.pick(TITULOS), { x: rng.chance(0.55) ? planeta : raiz });
   const antig = rng.int(3, 900) * 10;
   const megaPref = cultura.mega.slice();
@@ -418,7 +421,7 @@ function describir(meta, nivel, estado) {
   if (estado === 'ninguna' || nivel < 0.05) {
     frases.push(meta.existe
       ? `En ${meta.planeta} todavía no hay nadie mirando al cielo. Quizá dentro de unos millones de años.`
-      : `${meta.planeta} está en silencio: ni luces, ni señales, ni ruinas. Solo viento.`);
+      : `${meta.planeta} está en silencio: ni luces, ni señales, ni un felpudo. Solo viento.`);
   } else {
     const plantillas = meta.origen === 'colonia' ? ORIGENES_COLONIA : ORIGENES;
     frases.push(fill(r.pick(plantillas), vars));
