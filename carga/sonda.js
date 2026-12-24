@@ -7,6 +7,8 @@
   try { new PerformanceObserver((l) => { for (const x of l.getEntries()) S.tareas.push([Math.round(x.startTime), Math.round(x.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* sin longtask */ }
   // cuándo se oscurece la imagen y cuándo vuelve: un viaje no se ha abierto hasta que se ve
   addEventListener('DOMContentLoaded', () => { const f = document.getElementById('fade'); if (f) new MutationObserver(() => S.fundido.push([Math.round(performance.now()), f.style.opacity])).observe(f, { attributes: true, attributeFilter: ['style'] }); });
+  // sin ventana, el ratón atrapado inunda la página de movimientos que nadie ha hecho, y a bordo va a un fotograma por segundo
+  Element.prototype.requestPointerLock = function () { return Promise.resolve(); };
   const P = WebGL2RenderingContext.prototype, NOMBRES = { 0x91b1: '¿listo?', 0x8b82: 'LINK_STATUS', 0x8b86: 'ACTIVE_UNIFORMS', 0x8b89: 'ACTIVE_ATTRIBUTES' };
   Error.stackTraceLimit = 40;   // con las 10 líneas de siempre, a menudo solo se ve Three
   const quien = () => (new Error().stack || '').split('\n').slice(3).map((l) => l.match(/([\w.-]+\.(?:js|html)):(\d+)/)).filter((m) => m && !/^(three|sonda|listos)/.test(m[1])).slice(0, 4).map((m) => `${m[1]}:${m[2]}`).join(' ← ');
@@ -49,6 +51,8 @@
     for (const k of ['width', 'height', 'toBlob', 'toDataURL']) envolver(HTMLCanvasElement.prototype, k, `lienzo ${k}`);
     for (const k of ['getItem', 'setItem']) envolver(Storage.prototype, k, `almacén ${k}`);
     for (const L of [HTMLCanvasElement, window.OffscreenCanvas]) { const g = L?.prototype.getContext; if (g) L.prototype.getContext = function (...a) { const t = performance.now(), c = g.apply(this, a); return medir(`lienzo getContext ${a[0]}`, t, c); }; }
+    for (const k of ['createObjectURL', 'revokeObjectURL']) envolver(URL, k, k);   // las dos preguntan al proceso del navegador
+    { const H = window.Worker; if (H) window.Worker = class extends H { constructor(...a) { const t = performance.now(); super(...a); medir('new Worker', t); } }; }
     const oir = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (que, ...a) { if (que !== 'storage') return oir.call(this, que, ...a); const t = performance.now(); oir.call(this, que, ...a); medir('oír storage', t); };
   }

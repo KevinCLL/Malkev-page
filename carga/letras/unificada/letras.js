@@ -5,12 +5,14 @@
 // en 0,5 a 2,5 s cada vez. Lo que se pide una vez queda para toda la página, así que se piden aquí, nada más abrirla.
 //
 // Son las que usan los módulos al montarse. Si falta alguna no se rompe nada: solo espera como antes.
-const SISTEMA = 'system-ui, sans-serif', MONO = 'ui-monospace, monospace', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…';
+// Las nuestras también van: vienen de la web, pero `document.fonts.check` le pregunta antes al ordenador si él tiene una que se llame igual.
+const SISTEMA = 'system-ui, sans-serif', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…', SIGNOS = '★✦✕◆▲▼◀▶▸−→↗₂═║╔╗╚╝╠╣╦╩Ωマンガゴドボラルンー世紀少年漫画만화';
 const LETRAS = [
-  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, '₂世紀少年ドラゴンボール'], ['italic 300', `"Segoe UI", ${SISTEMA}`, ''], ['700', 'sans-serif', ''],
-  ['400 500 600', `ui-monospace, Consolas, monospace`, '−→✦₂★◀▶▲▼'], ['400', '"IBM Plex Mono", "Cascadia Mono", Consolas, monospace', '◆▸╔╦╗═║╠╣╩╚╝'], ['400 600', `"DejaVu Sans Mono", ${MONO}`, '₂'],
-  ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', 'Ω'], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
-  ['500 600', 'Inter, "DejaVu Sans", sans-serif', ''], ['700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', 'マンガ만화漫画'],
+  ...['Orbitron', '"Exo 2"', '"JetBrains Mono"', 'VT323', 'Caveat', 'Jura', 'Inter', '"IBM Plex Mono"'].map(f => ['400', `${f}, sans-serif`, SIGNOS]),
+  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, SIGNOS], ['italic 300 400', `"Segoe UI", ${SISTEMA}`, ''], ['400 700', 'sans-serif', SIGNOS],
+  ['400 500 600 700', 'ui-monospace, Consolas, monospace', SIGNOS], ['400', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"DejaVu Sans", sans-serif', ''],
+  ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', SIGNOS], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
+  ['400 700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', SIGNOS],
 ];
 
 function pedir(letras, latino) {
