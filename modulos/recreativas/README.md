@@ -151,6 +151,15 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
   una, la que más tiempo lleva esperando.
 - **Creación a ratos.** Los seis juegos y los carteles son 0,35 s de trabajo. En la nave se hace en trozos de unos milisegundos
   mientras el navegador no tiene otra cosa (`aplazar`), así que no alarga la carga.
+- **La sala, por tandas.** `montaje.js` la crea con `await crearSalaPorTandas(opciones, ms = 8)`: los mismos objetos que `crearSala`,
+  hechos en más de doscientos pasos que sueltan la página cada pocos milisegundos. Lo más largo seguido son unos 30 ms, el primer
+  rótulo de neón (`crearSala`, de una vez, son unos 160). Quien añada algo a la sala, que lo escriba en su generador (`hacerSala`,
+  `crearDecorado`) con un `yield` entre pieza y pieza.
+- **Pocos sombreadores.** Cada material distinto cuesta en Windows entre 0,4 y 1 s la primera vez, y Three reutiliza el sombreador si
+  dos materiales tienen las mismas opciones (mapas, transparente, caras, instancias…). El cristal de la pinza va por una cara, con
+  cada hoja puesta dos veces, porque un transparente de dos caras son dos sombreadores y dos dibujos. Los peluches del sofá son
+  mallas sueltas con el color en una textura, para usar el sombreador de los muebles. Un material repartido entre mallas sueltas y
+  mallas con instancias obliga a Three a cambiar de sombreador en cada fotograma: mejor una copia para cada caso.
 - **Nada caro a media partida.** Lo que un juego vaya a necesitar después se calcula antes, a ratos. En `carrera.js` el cielo y
   el planeta del sector siguiente se montan mientras se corre el actual; hacerlo al llegar costaba 35-50 ms de golpe.
 - **Trampa: colores por vértice y suavizado de bordes.** En un triángulo muy fino, la gráfica saca el color de fuera de su
@@ -169,6 +178,8 @@ node pruebas/probar.mjs kallax            # un juego: título, partida, piloto, 
 node pruebas/resistencia.mjs kallax       # ocho minutos con el piloto, al azar y sin tocar nada
 node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras]
 node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [--enlace]
+node pruebas/ritmo.mjs carrera             # tirones: en cuántos trozos se crea y qué fotogramas de una partida se salen
+node pruebas/iguales.mjs kallax --antes DIR   # la misma partida en dos copias del módulo: dice qué momentos cambian
 ```
 
 `nave.mjs` monta el módulo encima de una copia de la nave sin modificarla.
