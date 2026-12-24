@@ -216,8 +216,6 @@ html .lib3d-ficha dl{font:400 12px var(--f-mono)}
 html .lib3d-ficha a,html .lib3d-ficha button{font:700 11px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;border-radius:999px;
   background:transparent;border-color:var(--line);color:var(--text);padding:10px 16px}
 html .lib3d-ficha a:hover,html .lib3d-ficha button:hover{background:var(--accent-suave);border-color:var(--accent);color:var(--glow)}
-html .lib3d-ficha .acc button{background:var(--accent);border-color:var(--accent);color:var(--void);box-shadow:0 0 20px rgba(181,155,255,.4)}
-html .lib3d-ficha .acc button:hover{background:var(--accent-claro);border-color:var(--accent-claro);color:var(--void)}
 html .lib3d-ficha .x{width:36px;height:36px;padding:0;display:grid;place-items:center;font:400 14px/1 var(--f-body);letter-spacing:0}
 html .lib3d-ficha .cab>div:last-child{padding-right:30px}  /* el título largo no se mete bajo la ✕ */
 html .lib3d-ficha :focus-visible{outline:2px solid var(--glow);outline-offset:3px}

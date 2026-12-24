@@ -13,6 +13,8 @@ import { catalogo as planetas } from './planetas.js';
 import { crearHud, crearPausa, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
+import { crearVisibilidad } from './visibilidad.js';
+import { preparar } from './preparar.js';
 import EXTENSIONES from './extensiones.js';
 
 const VERSION = '1.1.0';
@@ -248,6 +250,10 @@ export default async function capa(N) {
     if (ayuda) { ayuda.textContent = 'Arriba a la derecha'; ayuda.nextElementSibling.textContent = 'Plano (toca una sala para ir), pausa y ajustes'; }
   }
 
+  /* ---------- lo que tapa una puerta cerrada no se dibuja ---------- */
+  let visibilidad = null;
+  try { visibilidad = crearVisibilidad({ M }); } catch (e) { console.warn('visibilidad por salas', e); }
+
   /* ---------- amplía la API pública ---------- */
   const ampliar = (obj, extra) => {
     for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(extra))) {
@@ -260,7 +266,7 @@ export default async function capa(N) {
   const PROPIOS_NAVE = { movil: 1, captures: 1, fadeTo: 1 };
   ampliar(M, {
     unificada: VERSION, bus, hud: { toast: hud.toast, pildora: hud.pildora }, pausa, audio, calidad, planetas, datos, i18n, modos,
-    descender, atenuar, irASala: id => N.goRoom?.(id),
+    descender, atenuar, visibilidad, irASala: id => N.goRoom?.(id),
     get movil() { return window.__cm || N.modules?.controles || null; },
     get capturas() { return N.captures; },
     get captures() { return N.captures; },
@@ -351,9 +357,15 @@ export default async function capa(N) {
   // no bloquea el arranque de la nave: las extensiones se montan en paralelo y avisan al terminar
   Promise.allSettled(EXTENSIONES.map(cargar)).then(() => {
     const todos = [...new Set([...(M.failed || []), ...fallos])];
+    const listo = todos.length ? `Sistemas en línea, salvo: ${todos.join(', ')}` : 'Todos los sistemas en línea';
     carga.terminar();
-    carga.texto(todos.length ? `Sistemas en línea, salvo: ${todos.join(', ')}` : 'Todos los sistemas en línea');
+    carga.texto(listo);
     bus.emit('loaded', { ok, fallos: todos, version: VERSION });
+    // con todo montado, se adelanta el trabajo de la tarjeta gráfica mientras se lee la pantalla de inicio
+    M.preparada = preparar({
+      M, RP, jugando: () => !!$('start')?.hidden,
+      alAvanzar: f => { if (!$('start')?.hidden) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); },
+    }).catch(e => { console.warn('preparar', e); carga.texto(listo); return null; });
   });
 
   console.info(`[Malkevnia] capa unificada ${VERSION} · ${EXTENSIONES.length} extensiones`);

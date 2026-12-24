@@ -13,6 +13,7 @@ const extensiones = [
   { id: 'superficies', nombre: 'Superficies a pie', entrada: '../modulos/superficies/montaje.js' },
   { id: 'paseo-espacial', nombre: 'Paseo espacial', entrada: '../modulos/paseo-espacial/montaje.js' },
   // a bordo
+  { id: 'libreria-3d', nombre: 'Biblioteca', entrada: '../modulos/libreria-3d/montaje.js' },
   { id: 'iluminacion', nombre: 'Iluminación', entrada: '../modulos/iluminacion/montaje.js' },
   { id: 'camarote', nombre: 'Camarote del capitán', entrada: '../modulos/camarote/montaje.js' },
   { id: 'sala-maquinas', nombre: 'Reactor', entrada: '../modulos/sala-maquinas/montaje.js' },
