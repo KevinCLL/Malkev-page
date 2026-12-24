@@ -21,6 +21,8 @@ Lo que se está probando, cada cosa en una carpeta que se pone por encima de la 
 
 - `nave-1.9/`: los ficheros de la 1.9 a medias que no son iguales en la 1.8. Los saca `encima.sh`; se borran cuando la 1.9 esté en la web.
 - `suelo/`: el suelo del camarote, pintado sin preguntar nada a la tarjeta gráfica.
+- `guardar/`: Chrome guarda en la primera visita todos los sombreadores compilados. Con la extensión `KHR_parallel_shader_compile` pedida
+  desde el principio pierde entre un tercio y tres cuartas partes; el porqué está en `guardar/unificada/listos.js`.
 - `casa/`: el resultado de `terceros.patch` (le falta `terceros/`, que lo copia `ronda.sh`).
 - `precalor/`: los sombreadores se compilan en otro hilo desde que se abre la página, antes de que la nave los pida.
 
