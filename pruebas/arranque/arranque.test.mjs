@@ -1,0 +1,89 @@
+// `node probar`: la web entera en el ordenador de cualquiera con una orden, desde el repo recién clonado.
+// El CI lo prueba también en Windows. Guarda sus datos en una carpeta temporal: no toca los de probar/datos.
+import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+
+const RAIZ = join(import.meta.dirname, '..', '..');
+const DATOS = mkdtempSync(join(tmpdir(), 'malkevnia probar ')); // con espacios, como muchas carpetas de Windows
+const SITIO = 'http://127.0.0.1:4470';
+
+async function arrancar(...args) {
+  const p = fork(join(RAIZ, 'probar', 'arrancar.mjs'), ['--sin-navegador', '--puerto', '4470', '--datos', DATOS, ...args], { silent: true });
+  let salida = '';
+  for (const flujo of [p.stdout, p.stderr]) flujo.setEncoding('utf8').on('data', (t) => { salida += t; });
+  const cierre = once(p, 'exit').then(([codigo]) => codigo);
+  const cuenta = await Promise.race([
+    once(p, 'message').then(([m]) => m),
+    cierre.then((codigo) => { throw new Error(`se ha cerrado sin arrancar (código ${codigo}):\n${salida}`); }),
+  ]);
+  console.log(salida);
+  return { cuenta, cerrar: () => { p.send('cerrar'); return cierre; } };
+}
+
+const pedir = (ruta, opciones) => fetch(SITIO + ruta, { redirect: 'manual', signal: AbortSignal.timeout(15_000), ...opciones });
+
+describe('La web entera con «node probar»', { timeout: 600_000 }, () => {
+  let copia;
+  before(async () => { copia = await arrancar(); });
+  after(async () => {
+    await copia?.cerrar();
+    rmSync(DATOS, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  });
+
+  it('sirve las salas, la nave, los archivos de las entradas y la consola', async () => {
+    for (const ruta of ['/', '/nave', '/biblioteca', '/bitacora', '/bitacora/proyecto-arca-trasfondo', '/modulos/nave-unificada/index.html', '/assets/img/Malkevnia.png', '/admin/']) {
+      assert.equal((await pedir(ruta)).status, 200, ruta);
+    }
+    assert.equal((await (await pedir('/api/salud')).json()).catalogo, 'ok');
+  });
+
+  it('trae la bitácora, la colección y las Kallax', async () => {
+    const total = async (ruta) => (await (await pedir(ruta)).json()).total;
+    assert.ok(await total('/api/v1/posts?limit=1') >= 100, 'faltan entradas');
+    assert.ok(await total('/api/v1/items?limit=1') >= 3900, 'faltan cosas de la colección');
+    const { collections } = await (await pedir('/api/v1/collections')).json();
+    assert.ok(collections.find((c) => c.slug === 'kallax-1').item_count > 0, 'la Kallax está vacía');
+  });
+
+  it('el capitán entra con la cuenta que se le enseña, publica y se le encuentra', async () => {
+    const entrar = await pedir('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: copia.cuenta.usuario, password: copia.cuenta.clave }),
+    });
+    assert.equal(entrar.status, 200);
+    const { csrf } = await entrar.json();
+    const publicar = await pedir('/api/v1/admin/posts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, Cookie: entrar.headers.get('set-cookie').split(';')[0] },
+      body: JSON.stringify({ title: 'Ávila y el ÑANDÚ', content_html: '<p>Escrito en esta copia.</p>', status: 'published' }),
+    });
+    assert.equal(publicar.status, 201);
+    assert.match(await (await pedir('/bitacora/avila-y-el-nandu')).text(), /Escrito en esta copia/);
+    // Las tildes y las mayúsculas dan igual también con el PostgreSQL empaquetado.
+    for (const q of ['ávila', 'NANDU']) {
+      const { posts } = await (await pedir(`/api/v1/posts?q=${encodeURIComponent(q)}`)).json();
+      assert.ok(posts.some((p) => p.slug === 'avila-y-el-nandu'), `no sale al buscar «${q}»`);
+    }
+  });
+
+  it('al cerrarla no deja nada en marcha, y lo escrito sigue ahí al volver', async () => {
+    assert.equal(await copia.cerrar(), 0);
+    assert.equal(existsSync(join(DATOS, 'postgres', 'postmaster.pid')), false, 'PostgreSQL sigue en marcha');
+    await assert.rejects(pedir('/'), 'el puerto sigue ocupado');
+    copia = await arrancar();
+    assert.equal((await pedir('/bitacora/avila-y-el-nandu')).status, 200);
+  });
+
+  it('con --de-cero vuelve a estar como el primer día', async () => {
+    await copia.cerrar();
+    copia = await arrancar('--de-cero');
+    assert.equal((await pedir('/bitacora/avila-y-el-nandu')).status, 404);
+    assert.equal((await pedir('/bitacora/proyecto-arca-trasfondo')).status, 200);
+  });
+});

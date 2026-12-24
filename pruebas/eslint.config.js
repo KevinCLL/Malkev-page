@@ -57,7 +57,7 @@ export default defineConfig(
     files: [
       'packages/**',
       'web/scripts/**', 'web/integraciones/**', 'web/*.mjs',
-      'pruebas/**',
+      'pruebas/**', 'probar/**',
     ],
     languageOptions: { globals: globals.node },
   },

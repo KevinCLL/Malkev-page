@@ -3,7 +3,7 @@
 //
 //   node pruebas/jekyll/comparar.mjs <repo-base> <repo-pr> <sitio-base> <sitio-pr>
 //
-//  - Lo nuevo (web/, packages/, pruebas/ o cualquier otra carpeta que se añada) no se publica en ella.
+//  - Lo nuevo (web/, packages/, pruebas/, probar/ o cualquier otra carpeta que se añada) no se publica en ella.
 //  - Si el PR no toca nada de la web actual, la página tiene que salir idéntica.
 //  - Si la toca (una entrada nueva, un estilo), lista lo que cambia, sin fallar.
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ if (!sitioPr) {
 }
 
 /** Carpetas del repo que no son de la web actual. */
-const NUEVAS = ['web', 'packages', 'pruebas'];
+const NUEVAS = ['web', 'packages', 'pruebas', 'probar'];
 /** Carpetas que todavía no publica la web actual y que sí se quieren publicar en ella (p. ej. una sección nueva). */
 const PERMITIDAS = [];
 

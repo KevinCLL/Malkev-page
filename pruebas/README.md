@@ -10,6 +10,7 @@ Lo que se comprueba en cada pull request (`.github/workflows/ci.yml`) y cómo la
 | Nave y módulos 3D | Al entrar por la ruta de cada sala y embarcar, la nave arranca, dibuja, no da errores y te deja en esa sala | `npm run modulos` |
 | Lighthouse | La portada sigue siendo ligera, rápida y accesible | `npm run lighthouse` |
 | Docker | El despliegue de `web/DESPLIEGUE.md`, con las imágenes y los docker-compose de verdad | `npm run docker` |
+| Arranque | `node probar`, en Linux y en Windows: arranca desde cero, guarda lo escrito y se cierra bien | `npm run arranque` |
 | Web actual | malkevnia.com (Jekyll) sale idéntica y no publica nada de lo nuevo | solo en el CI |
 
 Todo se lanza desde esta carpeta (`pruebas/`), salvo las unitarias.

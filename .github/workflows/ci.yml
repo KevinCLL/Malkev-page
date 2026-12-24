@@ -1,4 +1,4 @@
-# Pruebas de la nueva malkevnia.com: web/ (Astro), packages/ y los módulos 3D de la nave.
+# Pruebas de la nueva malkevnia.com: web/ (Astro), packages/, probar/ y los módulos 3D de la nave.
 # No publica nada ni toca la web actual (Jekyll en GitHub Pages): el trabajo «Web actual» comprueba
 # justo eso, que salga idéntica.
 # Cómo lanzar cada parte en tu ordenador: pruebas/README.md
@@ -9,7 +9,7 @@ on:
   push:
     branches: [master]
     # Las entradas nuevas del blog actual no pasan por aquí
-    paths: ['web/**', 'packages/**', 'pruebas/**', '.github/**']
+    paths: ['web/**', 'packages/**', 'pruebas/**', 'probar/**', '.github/**']
   workflow_dispatch:
 
 permissions:
@@ -214,6 +214,28 @@ jobs:
       - run: npm run docker
         working-directory: pruebas
 
+  arranque:
+    name: Arranque con una orden · ${{ matrix.sistema }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            probar/package-lock.json
+            web/package-lock.json
+            packages/catalogo/package-lock.json
+      # `node probar` como en un ordenador recién clonado: instala, construye, carga los datos y arranca
+      - run: npm run arranque
+        working-directory: pruebas
+
   jekyll:
     name: Web actual (Jekyll) sin cambios
     if: github.event_name == 'pull_request'
@@ -244,7 +266,7 @@ jobs:
   todo:
     name: Todo en verde
     if: always()
-    needs: [lint, web, paquetes, unitarias, e2e, modulos, lighthouse, docker, jekyll]
+    needs: [lint, web, paquetes, unitarias, e2e, modulos, lighthouse, docker, arranque, jekyll]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
