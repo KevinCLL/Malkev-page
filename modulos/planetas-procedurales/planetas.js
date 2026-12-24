@@ -171,9 +171,8 @@ function resolveTipo(seed, opts) {
   return r.weighted((core.length ? core : Object.entries(PLANET_TYPES)).map(([k, t]) => [k, t.peso]));
 }
 
-/* ================================================================== */
-/*  Nombres                                                             */
-/* ================================================================== */
+/* ---------- Nombres de la versión anterior ---------- */
+// Ya no se enseñan: gastan el azar de siempre y de ellos sale el nombre de ahora (src/12-nombres.js).
 
 const ONSETS = ['k', 'v', 'th', 'z', 's', 'm', 'n', 'l', 'r', 'd', 't', 'g', 'br', 'kr', 'dr', 'x', 'y', 'f', 'h', 'qu', 'sh', 'c', 'b', 'p', 'tr', 'vr', 'ss', 'ç'];
 const ONSETS_MID = ONSETS.filter((o) => o !== 'ç');
@@ -181,8 +180,7 @@ const VOWELS = ['a', 'e', 'i', 'o', 'u', 'a', 'e', 'o', 'ae', 'ia', 'io', 'ei', 
 const CODAS = ['', '', '', '', 'n', 'r', 's', 'l', 'th', 'x', 'm', 'nd', 'rn', 'sk', 'z'];
 const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'IX'];
 
-/** Palabra inventada pronunciable y capitalizada. */
-export function makeWord(rng, minSyl = 2, maxSyl = 3) {
+function palabraVieja(rng, minSyl = 2, maxSyl = 3) {
   const n = rng.int(minSyl, maxSyl);
   let w = '';
   for (let i = 0; i < n; i++) {
@@ -194,375 +192,13 @@ export function makeWord(rng, minSyl = 2, maxSyl = 3) {
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
-function makePlanetName(rng) {
-  const base = makeWord(rng, 2, 3);
-  const suf = rng.weighted([['', 40], [' Prime', 9], ['roman', 18], [' Menor', 7], [' Mayor', 7], ['guion', 10], [' de los Vientos', 2], [' Silente', 2], [' Lejano', 2], [' del Alba', 2]]);
+function planetaViejo(rng) {
+  const base = palabraVieja(rng, 2, 3);
+  const suf = rng.weighted([['', 40], [' Prima', 9], ['roman', 18], [' Menor', 7], [' Mayor', 7], ['guion', 10], [' de los Vientos', 2], [' Silente', 2], [' del Confín', 2], [' del Alba', 2]]);
   if (suf === 'roman') return `${base} ${rng.pick(ROMAN)}`;
   if (suf === 'guion') return `${base}-${makeWord(rng, 1, 1)}`;
   return base + suf;
 }
-
-/* ================================================================== */
-/*  Lore                                                                */
-/* ================================================================== */
-
-const SONDAS = ['Lirio', 'Paciencia', 'Farolillo', 'Vigía-3', 'Marea Lenta', 'Cometa Azul', 'Grulla', 'Errante', 'Duermevela', 'Linterna'];
-const ORIGEN = [
-  'Catalogado por primera vez en el ciclo {ciclo} por la sonda {sonda}.',
-  'Las cartas estelares de La Malkevnia lo marcan con un círculo y una nota a lápiz: «volver con calma».',
-  'Apareció en el radar un martes cualquiera, mientras sonaba algo tranquilo en el puente.',
-  'Nadie recuerda quién le puso nombre, pero el ordenador de a bordo se niega a cambiarlo.',
-  'Su señal llegó antes que su luz: un pulso suave cada {pulso} segundos.',
-  'Figura en un mapa antiguo encontrado dentro de una caja de juego de segunda mano.',
-  'La sonda {sonda} pasó a su lado sin detenerse y solo dejó una foto borrosa y una palabra: «precioso».',
-  'Lo encontró la tripulación buscando otra cosa, como pasa con las mejores cosas.',
-];
-
-const DESCR = {
-  rocoso: [
-    'Es un mundo de mesetas grises y cañones que se pierden en sombra.',
-    'Su corteza está rota en placas que crujen al amanecer, cuando el frío cede.',
-    'Llanuras de basalto y cráteres antiguos, quietos desde hace millones de años.',
-  ],
-  desertico: [
-    'Dunas que cambian de forma cada noche y un cielo que nunca termina de estar limpio.',
-    'Un océano de arena teñida de óxido donde el viento escribe y borra caminos.',
-    'Sus desiertos guardan ruinas cristalizadas que brillan cuando el sol está bajo.',
-  ],
-  oceanico: [
-    'Un único océano lo cubre casi todo, con un puñado de islas como migas en un mantel.',
-    'Mareas lentas y enormes recorren su superficie, empujadas por {lunasTxt}.',
-    'Bajo el agua hay luz: algo allí abajo brilla en tonos que no tienen nombre.',
-  ],
-  archipielago: [
-    'Miles de islas salpican mares poco profundos de color turquesa.',
-    'Un rosario de islas volcánicas, playas claras y arrecifes que se ven desde la órbita.',
-    'Aquí el mar nunca está lejos: ninguna isla es más grande que un país pequeño.',
-  ],
-  continental: [
-    'Selvas, desiertos, praderas y glaciares conviven en un mismo planeta, como un atlas abierto.',
-    'Cada continente tiene su propio clima: se puede pasar de la nieve a la jungla en un solo vuelo.',
-    'Un mundo variado y generoso, con estaciones marcadas y océanos que lo templan todo.',
-  ],
-  vergel: [
-    'Bosques templados, ríos anchos y un clima que invita a quedarse una temporada.',
-    'Continentes verdes y mares tranquilos; de noche el silencio es casi total.',
-    'Huele a lluvia incluso desde la órbita, o eso dice siempre la tripulación.',
-  ],
-  tundra: [
-    'Llanuras frías de musgo y liquen bajo un sol que nunca sube del todo.',
-    'Un mundo de veranos cortos, lagos helados y glaciares que bajan casi hasta el ecuador.',
-    'Viento constante, hierba rala y una luz dorada que dura horas en cada atardecer.',
-  ],
-  pantanoso: [
-    'Ciénagas, manglares y nieblas que no se levantan nunca del todo.',
-    'Agua tibia y poco profunda por todas partes, y un zumbido de vida que no cesa.',
-    'Sus nubes bajas descargan tormentas eléctricas casi cada tarde.',
-  ],
-  volcanico: [
-    'Ríos de lava trazan su superficie como venas encendidas bajo una costra negra.',
-    'Volcanes en erupción perpetua iluminan su cara nocturna como brasas.',
-    'La roca aquí está viva: se agrieta, se funde y vuelve a cerrarse en horas.',
-  ],
-  magma: [
-    'Un océano de roca fundida cubre el planeta entero; solo flotan placas de costra que se rompen y se vuelven a soldar.',
-    'Brilla por sí mismo: de noche se ve como una brasa suspendida en el vacío.',
-    'Aquí todavía no ha terminado de formarse nada: todo es fuego lento y corrientes de magma.',
-  ],
-  invernadero: [
-    'Nubes espesas de ácido lo envuelven por completo; bajo ellas, el suelo hierve en silencio.',
-    'Un efecto invernadero desbocado convirtió este mundo en un horno amable solo desde lejos.',
-    'Desde la órbita parece un caramelo de nubes; abajo, la presión aplastaría un submarino.',
-  ],
-  metano: [
-    'Una bruma naranja esconde lagos negros de metano y dunas de hielo y hollín.',
-    'Llueve metano despacio sobre ríos que nunca se congelan del todo.',
-    'Su cielo es de color miel y sus mares, oscuros y quietos como el aceite.',
-  ],
-  helado: [
-    'Una capa de hielo de kilómetros cubre un mar escondido que nunca ha visto el sol.',
-    'Glaciares azules y grietas tan profundas que el eco tarda minutos en volver.',
-    'Escarcha fina como azúcar y un silencio que se puede oír desde la cápsula.',
-  ],
-  gaseoso: [
-    'Un gigante de bandas lentas y tormentas del tamaño de continentes.',
-    'Sus nubes giran en franjas de color que nunca se repiten del todo.',
-    'Más que un planeta, un cielo sin suelo que se hunde en presión y calor.',
-  ],
-  jupiter_caliente: [
-    'Un gigante que orbita pegado a su estrella; su cara nocturna brilla de puro calor.',
-    'Vientos de miles de kilómetros por hora arrastran nubes de hierro vaporizado.',
-    'Está tan cerca de su sol que su atmósfera se escapa poco a poco al espacio.',
-  ],
-  gigante_helado: [
-    'Un gigante azul y sereno, de agua, amoníaco y metano bajo nubes altas.',
-    'Su color frío esconde vientos supersónicos y un manto de hielos calientes.',
-    'Desde lejos parece una canica de vidrio; de cerca, un océano de nubes sin fin.',
-  ],
-  mini_neptuno: [
-    'Demasiado grande para ser rocoso y demasiado pequeño para ser gigante: un mundo de brumas.',
-    'Una envoltura espesa de hidrógeno y vapor cubre lo que sea que haya debajo.',
-    'Su cielo es una neblina pálida que difumina el sol en un halo enorme.',
-  ],
-  hierro: [
-    'Un núcleo desnudo: lo que queda de un planeta que perdió su manto, todo hierro y níquel.',
-    'Llanuras de metal oxidado brillan con reflejos violetas bajo la luz de las estrellas.',
-    'La brújula de la nave se vuelve loca cada vez que pasamos cerca.',
-  ],
-  oro: [
-    'Un planeta de oro nativo, pulido por el viento estelar durante millones de años.',
-    'Toda su superficie refleja la luz como una joya; los mineros de la galaxia lo consideran una leyenda.',
-    'Demasiado blando para tener montañas altas: el oro se pliega en ondas suaves.',
-  ],
-  cobre: [
-    'Cobre rojizo cubierto de pátina verde allí donde alguna vez hubo agua.',
-    'Sus llanuras metálicas pasan del rojo al turquesa según la humedad de cada estación.',
-    'Un mundo que parece una moneda vieja olvidada en el bolsillo del cosmos.',
-  ],
-  diamante: [
-    'Un planeta de carbono: costras de grafito negro sobre un manto de diamante.',
-    'Cuando el sol lo alcanza en el ángulo justo, la superficie se enciende con miles de destellos de colores.',
-    'Bajo la presión de su interior, el carbono se ordenó en cristales del tamaño de montañas.',
-  ],
-  obsidiana: [
-    'Vidrio volcánico negro hasta donde alcanza la vista, con reflejos de aceite.',
-    'Sus llanuras de obsidiana son tan lisas que reflejan las estrellas como un lago en calma.',
-    'Un mundo afilado: cada grieta es un borde de cristal.',
-  ],
-  sal: [
-    'Salares blancos infinitos, partidos en hexágonos perfectos, y lagunas de salmuera de colores.',
-    'El suelo cruje como azúcar y el horizonte se confunde con el cielo.',
-    'Lo que fue un océano se evaporó y dejó atrás un desierto de sal deslumbrante.',
-  ],
-  azufre: [
-    'Amarillo, naranja y blanco: un mundo de azufre salpicado de volcanes que escupen penachos azules.',
-    'Huele a cerilla recién encendida incluso a través del casco.',
-    'Las mareas lo amasan sin descanso y lo mantienen hirviendo por dentro.',
-  ],
-  malaquita: [
-    'Bandas de verde y negro, como una piedra pulida a escala planetaria.',
-    'Sus colinas tienen vetas que parecen ondas en el agua congeladas en piedra.',
-    'Los geólogos de la nave lo llaman «el planeta joya» y se niegan a explicar por qué.',
-  ],
-  ambar: [
-    'Resina fósil dorada a escala planetaria, con sombras de cosas atrapadas dentro.',
-    'La luz lo atraviesa y sale cálida por el otro lado, como una lámpara de miel.',
-    'Dicen que en su interior hay bosques enteros detenidos en el tiempo.',
-  ],
-  amatista: [
-    'Una geoda abierta del tamaño de un mundo, con prismas violetas que se alzan kilómetros.',
-    'De cerca es un bosque de cristales; de lejos, una uva luminosa colgada en la oscuridad.',
-    'Cuando sale el sol, todo el horizonte se enciende en violeta a la vez.',
-  ],
-  opalo: [
-    'Su superficie lechosa esconde fuegos de todos los colores que cambian según desde dónde se mire.',
-    'Agua y sílice en capas finísimas: el planeta entero juega con la luz.',
-    'Nadie se pone de acuerdo sobre su color, y todos tienen razón.',
-  ],
-  bismuto: [
-    'Escaleras de metal que nadie construyó, oxidadas en todos los colores del arcoíris.',
-    'Sus cristales crecen en espirales cuadradas, como si el planeta hubiera sido diseñado con regla.',
-    'Parece la maqueta de una ciudad imposible, pero solo es bismuto enfriándose muy despacio.',
-  ],
-  marmol: [
-    'Mármol pulido por el viento, con vetas que recorren continentes enteros.',
-    'Una escultura sin terminar: valles lisos, cantos suaves y venas de oro.',
-    'Las cuevas son tan blancas que las linternas sobran.',
-  ],
-  mercurio: [
-    'Un océano de metal líquido sin orillas, tan brillante que refleja la nave entera.',
-    'Las olas son lentas y pesadas, y cada una lleva dentro una copia del cielo.',
-    'No hay suelo: solo un espejo que tiembla.',
-  ],
-  ciudad: [
-    'No queda ni un metro sin tejado: la ciudad da la vuelta al planeta y se encuentra consigo misma.',
-    'De noche es más brillante que de día. Las avenidas se siguen con el dedo desde la órbita.',
-    'Tiene tantos barrios que nadie ha vivido lo suficiente para verlos todos.',
-  ],
-};
-
-/** Una frase para cada variante: el lore cuenta lo que se ve. */
-const LORE_VARIANTE = {
-  rocoso: {
-    lunar: 'Los mares oscuros son lava antigua que se enfrió en silencio; los rayos claros, cicatrices recientes.',
-    mercurio: 'Hay cráteres dentro de cráteres dentro de cráteres, y ninguno se ha borrado nunca.',
-    placas: 'Su corteza está rota en placas que crujen al amanecer, cuando el frío cede.',
-    bicolor: 'Una mitad es clara como la ceniza y la otra oscura como el café, y nadie sabe por qué.',
-    montanoso: 'Cordilleras sin aire ni nieve, afiladas como el primer día, porque aquí nada las desgasta.',
-    erosionado: 'Por estos valles corrió agua una vez. Ya no se acuerda nadie, salvo las piedras.',
-  },
-  desertico: {
-    marciano: 'Un cañón más largo que un continente parte el óxido en dos, y los volcanes asoman por encima del polvo.',
-    dunas: 'Dunas que cambian de forma cada noche y un viento que nunca termina de contar lo que sabe.',
-    mesas: 'Cada estrato es un millón de años; las mesetas son estanterías llenas de tiempo.',
-    palido: 'Un desierto casi blanco, tan luminoso que la cabina se atenúa sola al acercarse.',
-    negro: 'Arena volcánica negra, tibia al tacto, con vetas de óxido que parecen brasas apagadas.',
-    oasis: 'Alrededor de cada mar pequeño crece un anillo verde, y entre uno y otro, días de camino.',
-  },
-  oceanico: {
-    global: 'No hay orillas: solo horizonte, y alguna cima solitaria que asoma para tomar aire.',
-    plancton: 'El plancton florece en remolinos de miles de kilómetros y tiñe el mar como una acuarela.',
-    tormentoso: 'Sus huracanes tienen nombre propio y llevan siglos dando vueltas sin prisa.',
-    banquisa: 'La mitad del año el mar se cierra en placas de hielo que se saludan al chocar.',
-  },
-  archipielago: {
-    volcanico: 'Miles de islas volcánicas, cada una con su playa negra y su nube particular.',
-    atolones: 'Atolones y lagunas turquesa hasta donde alcanza la vista; el fondo se ve desde la órbita.',
-    laberinto: 'Canales y estrechos que se cruzan sin plan alguno: perderse aquí es parte del viaje.',
-  },
-  continental: {
-    templado: 'Selvas, desiertos, praderas y glaciares conviven en un mismo planeta, como un atlas abierto.',
-    pangea: 'Un único supercontinente: verde en las costas, y en el centro un desierto que no conoce el mar.',
-    tectonico: 'Las cordilleras dibujan los bordes de las placas, como costuras de una colcha.',
-    sabana: 'Hierba dorada hasta el horizonte y tardes que duran lo que uno quiera.',
-  },
-  vergel: {
-    selva: 'La selva lo cubre casi todo, y los ríos son la única forma de orientarse.',
-    lagos: 'Tiene más lagos que nombres; los mapas se rinden y ponen números.',
-    floral: 'La vegetación florece por continentes, y el planeta cambia de color según la estación.',
-  },
-  tundra: {
-    lagos: 'Lagos helados como espejos rotos, y un sol que nunca sube del todo.',
-    glaciar: 'Los glaciares avanzan un palmo al día, con toda la calma del mundo.',
-    estepa: 'Hierba rala, viento constante y una luz dorada que dura horas en cada atardecer.',
-  },
-  pantanoso: {
-    cienaga: 'Agua oscura, juncos y un zumbido de vida que no cesa ni de noche.',
-    manglar: 'Ríos lentos que se dividen y vuelven a juntarse, como si dudaran del camino.',
-    niebla: 'La niebla no se levanta nunca; sus habitantes, si los hay, no deben de saber que existen las estrellas.',
-  },
-  volcanico: {
-    calderas: 'Volcanes escudo tan anchos que desde la cima no se ve la ladera, solo más volcán.',
-    coladas: 'Ríos de lava trazan su superficie como venas encendidas bajo una costra negra.',
-    grietas: 'El suelo se abre en grietas ardientes que se ven a simple vista desde la órbita.',
-    ceniza: 'Nieva ceniza, despacio y sin ruido, sobre un paisaje que parece dibujado a lápiz.',
-  },
-  magma: {
-    oceano: 'Un océano de roca fundida cubre el planeta entero; de noche es una brasa suspendida en el vacío.',
-    placas: 'Placas de costra negra flotan a la deriva, se rompen y se vuelven a soldar.',
-    hemisferio: 'Media cara es piedra y la otra media, fuego. La frontera entre las dos no para quieta.',
-  },
-  invernadero: {
-    acido: 'Nubes espesas de ácido lo envuelven por completo; bajo ellas, el suelo hierve en silencio.',
-    coral: 'Desde la órbita parece un caramelo de coral; abajo, la presión aplastaría un submarino.',
-    verdoso: 'Su cielo es verde pálido y huele a piscina, según el sensor más optimista de la nave.',
-    violeta: 'Capas de nubes violetas resbalan unas sobre otras, y nadie ha visto nunca lo que hay debajo.',
-  },
-  metano: {
-    bruma: 'Una bruma naranja lo tapa todo; por encima flota un velo violeta finísimo.',
-    lagos: 'Llueve metano despacio sobre lagos negros y quietos como el aceite.',
-    dunas: 'Dunas de hollín oscuro rodean el planeta como líneas de pentagrama.',
-  },
-  helado: {
-    europa: 'Grietas rojizas cruzan el hielo de lado a lado; debajo hay un mar que nunca ha visto el sol.',
-    encelado: 'Del polo sur salen géiseres de hielo que llegan al espacio y se quedan ahí, brillando.',
-    pluton: 'Una llanura clara de hielo de nitrógeno late muy despacio, bajo capas de bruma azul.',
-    triton: 'El casquete rosado se arruga como la piel de un melón y suelta penachos oscuros al amanecer.',
-    ganimedes: 'Terrenos viejos y oscuros, surcos claros y cráteres que salpican hielo limpio.',
-    glaciar: 'Glaciares azules y grietas tan profundas que el eco tarda minutos en volver.',
-  },
-  ciudad: {
-    dorada: 'De noche, las avenidas de luz dorada se siguen con el dedo desde la órbita.',
-    neon: 'Los letreros de neón se ven desde el espacio, y alguno parece que nos guiña.',
-    jardin: 'Entre barrio y barrio dejaron bosques y embalses, y juraron no tocarlos nunca.',
-    industrial: 'Una bruma cobriza cubre las fábricas; dicen que cada tarde regala el mejor atardecer del sector.',
-  },
-  gaseoso: {
-    joviano: 'Bandas crema y canela que se empujan unas a otras, y una tormenta más vieja que cualquier idioma.',
-    saturnal: 'Un gigante pálido y sereno, tan ligero que flotaría en una bañera lo bastante grande.',
-    tormenta: 'Nubes de color pizarra revueltas hasta el fondo; el radar solo devuelve truenos.',
-    pastel: 'Colores de helado que se mezclan sin prisa y nunca llegan a ser uno solo.',
-    purpura: 'Púrpura en todas sus versiones. La tripulación votó, y es el favorito de la nave.',
-    esmeralda: 'Verde musgo y oro viejo, como la tapa de un libro encuadernado en piel.',
-    carbon: 'Casi negro: se lo traga todo salvo unas vetas de brasa que asoman entre las nubes.',
-  },
-  gigante_helado: {
-    neptuniano: 'Azul profundo, con cirros blancos que corren más que el sonido.',
-    uraniano: 'Gira tumbado, como si se hubiera cansado de estar de pie hace mucho.',
-    lavanda: 'Un gigante lavanda que huele a silencio, o eso dice la nariz electrónica de a bordo.',
-    marino: 'Remolinos verde mar que se abren y se cierran como si respirasen.',
-  },
-  jupiter_caliente: {
-    brasa: 'Su cara nocturna brilla de puro calor, con nubes negras flotando sobre la brasa.',
-    zafiro: 'Azul precioso y engañoso: allí llueve vidrio, y llueve de lado.',
-    hinchado: 'El calor lo ha inflado como un globo; tiene el tamaño de un gigante y el peso de casi nada.',
-  },
-  mini_neptuno: {
-    crema: 'Una neblina color crema difumina el sol en un halo enorme.',
-    celeste: 'Demasiado grande para ser rocoso y demasiado pequeño para ser gigante: un mundo de brumas celestes.',
-    malva: 'Bruma malva de arriba abajo; el horizonte es solo una opinión.',
-    agua: 'Un océano hirviente bajo kilómetros de vapor; no hay superficie, solo un punto en el que dejas de caer.',
-  },
-};
-
-const LEYENDAS = [
-  'Se dice que, al pasar cerca, la radio de la nave capta una canción de cuna en un idioma desconocido.',
-  'Un faro abandonado en {lugar} sigue emitiendo tres notas y un silencio.',
-  'Los viejos registros hablan de una biblioteca enterrada en {lugar}, con libros que nadie ha abierto.',
-  'Hay quien jura haber visto una sala de recreativas encendida en {lugar}, sin nadie dentro.',
-  'Cuenta la bitácora que alguien dejó aquí una partida a medias, y que la ficha sigue en la casilla.',
-  'Las lecturas muestran estructuras geométricas en {lugar}; el ordenador las clasifica como «probablemente nada».',
-  'Su órbita es tan regular que la tripulación la usa para poner los relojes en hora.',
-  'Aquí se proyectó una película al aire libre hace siglos; la pantalla, gigantesca, aún sigue en pie en {lugar}.',
-  'Nadie ha aterrizado todavía. Quizá sea mejor así.',
-  'En {lugar} hay una baliza con un mensaje grabado: «Volved cuando queráis. La puerta está abierta».',
-  'Los sensores detectan cada noche, siempre a la misma hora, un destello breve en {lugar}.',
-  'Una vieja guía de viaje lo describe como «ideal para leer sin prisa».',
-];
-
-const LUGARES = {
-  rocoso: ['el fondo de un cañón', 'la cara oculta', 'un cráter polar'],
-  desertico: ['las dunas del ecuador', 'un oasis de cristal', 'una meseta solitaria'],
-  oceanico: ['la isla más pequeña', 'una fosa abisal', 'un arrecife luminoso'],
-  archipielago: ['una isla sin nombre', 'el atolón del sur', 'una laguna turquesa'],
-  continental: ['la gran cordillera', 'un delta selvático', 'el desierto central'],
-  vergel: ['un bosque de copas violetas', 'la desembocadura del gran río', 'un valle con niebla'],
-  tundra: ['un lago helado', 'la llanura de los vientos', 'una colina de piedras apiladas'],
-  pantanoso: ['un manglar sin fondo', 'una isla de juncos', 'la ciénaga mayor'],
-  volcanico: ['la ladera del volcán mayor', 'una isla de roca fría', 'una cueva de obsidiana'],
-  magma: ['la placa de costra más grande', 'un remolino de lava', 'el polo menos caliente'],
-  invernadero: ['la capa alta de nubes', 'una meseta bajo la niebla', 'el polo de las tormentas'],
-  metano: ['un lago negro del norte', 'las dunas de hollín', 'una costa de hielo'],
-  helado: ['el casquete norte', 'una grieta azul', 'un lago bajo el hielo'],
-  gaseoso: ['la gran tormenta', 'la banda ecuatorial', 'una de sus lunas'],
-  jupiter_caliente: ['el punto más caliente', 'la cara nocturna', 'su cola de gas'],
-  gigante_helado: ['el polo que mira al sol', 'la mancha oscura', 'uno de sus anillos'],
-  mini_neptuno: ['la capa de bruma alta', 'el borde del día', 'su luna mayor'],
-  hierro: ['un cráter de metal', 'la llanura oxidada', 'una cresta pulida'],
-  oro: ['una ladera dorada', 'el valle de los reflejos', 'una veta oscura'],
-  cobre: ['un campo de pátina', 'la meseta roja', 'un antiguo lecho de río'],
-  diamante: ['un risco de diamante', 'la llanura de grafito', 'una grieta luminosa'],
-  obsidiana: ['un espejo de obsidiana', 'el campo de cuchillas', 'una colada antigua'],
-  sal: ['una laguna rosa', 'el salar del ecuador', 'un hexágono perfecto'],
-  azufre: ['el volcán azul', 'un lago de azufre fundido', 'la escarcha blanca del polo'],
-  malaquita: ['una colina veteada', 'el círculo verde', 'una cueva pulida'],
-  ambar: ['una burbuja atrapada', 'el bosque detenido', 'la zona más clara'],
-  amatista: ['el prisma más alto', 'una geoda sin abrir', 'el valle violeta'],
-  opalo: ['una veta de fuego verde', 'la llanura lechosa', 'el charco de colores'],
-  bismuto: ['la escalera mayor', 'una espiral cuadrada', 'la terraza azul'],
-  marmol: ['una cantera olvidada', 'la veta de oro', 'la columna caída'],
-  mercurio: ['el centro del espejo', 'una ola inmóvil', 'la gota más grande'],
-  ciudad: ['la azotea más alta', 'el barrio de los relojes', 'una estación de metro sin nombre'],
-};
-
-const CONSEJOS = [
-  'Recomendación del capitán: bajar despacio y con música.',
-  'Recomendación del capitán: mirar el amanecer desde órbita al menos una vez.',
-  'Recomendación del capitán: no tocar nada que brille.',
-  'Recomendación del capitán: traer termo y manta.',
-  'Recomendación del capitán: apuntar las coordenadas y volver otro día.',
-  'Recomendación del capitán: ideal para una partida larga en la sala de juegos mientras orbitamos.',
-  'Recomendación del capitán: poner una peli en la sala de proyección y dejar que el planeta gire de fondo.',
-];
-
-const RASGO_AURORA = ['Sus auroras {aurora} se ven desde la órbita como cortinas lentas.', 'De noche, los polos se encienden con auroras {aurora}.'];
-const RASGO_RAYOS = ['Las tormentas eléctricas encienden sus nubes en destellos breves.', 'Desde la nave se ven relámpagos recorriendo la cara nocturna.'];
-const RASGO_ANILLOS = ['Sus anillos proyectan una sombra fina sobre la superficie.', 'Un sistema de anillos lo rodea como un disco de vinilo.'];
-const RASGO_MUCHAS_LUNAS = ['Lo acompaña un pequeño cortejo de {n} lunas.', 'Tiene {n} lunas, y cada una cuenta su propia historia.'];
-const RASGO_HURACAN = ['Un huracán del tamaño de un continente gira sobre uno de sus hemisferios.', 'Desde la órbita se ven ciclones enroscándose sobre el océano.'];
-const RASGO_POLVO = ['Una tormenta de polvo cubre ahora mismo una región entera.', 'El polvo levantado por el viento tiñe el cielo durante semanas.'];
-
-function fill(tpl, vars) { return tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''); }
 
 /* ================================================================== */
 /*  Física aproximada                                                   */
@@ -647,6 +283,879 @@ function gravityLabel(g) {
   if (g < 2) return 'Intensa';
   if (g < 3.2) return 'Aplastante';
   return 'Extrema';
+}
+
+/* ================================================================== */
+/*  Nombres                                                             */
+/* ================================================================== */
+// Copia de lore/nombres.js, el generador de nombres de toda la nave (el porqué de cada regla está en lore/07-nombres.md).
+const NOMBRES = (() => {
+const VOCAL = [...'aaaaeeeiiooou'], DIPTONGO = ['ia', 'ia', 'io', 'ei', 'au', 'ae'];
+const SUAVE = [...'llllrrrrnnnmmddddttvvvszzbfpk'];
+const ABRE = ['br', 'dr', 'tr', 'gr', 'gl', 'fl', 'cr'];
+const UNE = ['nd', 'nd', 'rn', 'rv', 'lv', 'ld', 'rd', 'st', 'nt', 'rt', 'sm', 'rm', 'lm', 'mb', 'nv', 'dr', 'br', 'tr', 'x'];
+const FINAL = ['', '', '', '', '', '', '', 'n', 'n', 'r', 'r', 's', 'l', 'l'];
+const TILDE = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
+const RESERVA = ['Zorela', 'Navela', 'Tornal', 'Ondira', 'Mirolda', 'Sovela', 'Darnel', 'Ruvena'];
+
+/** Cuatro primeras letras de los mundos de la Hoja Conocida: ningún nombre generado empieza así. */
+const RESERVADAS = 'malk izar thal nixa aure bras geli umbr verd carm ceni lume opal duna lira anfi albo veli viol resc cand fond abis cali vigi apsi briz corc fich nive esca crit pifi pabi'.split(' ');
+
+// Trozos que no puede llevar un nombre, escritos como suenan: sin haches, b por v, s por z y ce/ci, k por c y qu, j por ge/gi.
+const TROZOS = (
+  'put mierd kag kak kul koj kono kona koni jod foll foia poll poia choch chup chumi chich pij pich pito nabo rabo teta teto tetu tetam ojet anal anus sex porn orgas orgi semen esperm pene penis falo bulb klitor peson berga fursi sorr perr guarr marran serd gorrin puerk kochin pedo peda peder meada mead meon mear pipi moko bomit nause diarr pustul sarna sobak baban gargaj eskup letrin orin bragas ladill piojo garrapat kukarach ratas gusan asko nalg kapad kastr bukak mastur korr kornu retret basur '
+  + 'idiot imbesil tonto tonta bobo boba subnor retras mongol tarad mamon mamad mamel mamell kabro kapull marik jilip gilip negr sudak moro jitan gitan panchi charneg polak gabach estup kretin bastard bruja paleto kateto feo fea gorda gordo enano enana koger golf goli burr borrik asno besti dement '
+  + 'merd kollon fotr fotu fotim titol tita pix figa faba parrus kard bagas meuk marfant gosa truj pork tanok babau totxo xona xoxo xup xarneg xin mamella mugr natja natges kabron ruka sapastr kaka pudent lladr brut putx fetor femer sodom '
+  + 'fuk faku kunt bibrad kok nig fag rape slut krap puss dumb boob biatch '
+  + 'muert mort matan matar matad sangr asesin suisid suiki kadab tumb funer kanser kanker sida ebola kobid pest plaga kolera lepr tumor abort abus akos agoni gerr bomba terror tortur odi esklab koka eroin porr farlop opio drog nasi arian itler gestap fasis frank gulag stalin satan diabl demon malar tifus rabi luto ataud mori pena krimen karsel lapid trombo emboli'
+).trim().split(/\s+/);
+
+// Palabras corrientes que no le harían un favor a un planeta.
+const VETADOS = new Set((
+  'liada liado liadas liados trola trolas trole troles lerda lerdas lerdo lerdos flato flatos fetal fetos fetus fetar ebria ebrias ebrio ebrios doler dolor letal fatal temer temor temen temes temido necia necias necio malas malos males rapar rapan rapas rapen robar roban robas robes robos ladra ladran ladras ladre ladro ladrado '
+  + 'padre padres madre madres mozos mozas podre vicio vicios vicia vician viciar viril viral virus senes venal vendo vende venden vender vendes miasma miasmas mofar mofan mofen mofes miada miadas miado miados miara miare miaron dandi dandis lamer lamen lames lamerte pelma pelmas peludo sucia sucias sucio sucios sudan sudas sudor zafia zafias zafio zombi zombis '
+  + 'trapo trapos venas vilos viles tedio tedios gripe gripes gripal fobia fobias lipoma edema enema glioma gliosa asmas asmar paria parias mafia mafias mulato kurda kurdo zamba zambas zambo zambos india indias indio indios indiana indiano romana romano rumano siria sirias sirio tibia toser tosen tosan toces biliar miope mentir sorda sordo taxis motel trauma traumas traumada sobra sobras sobar soban larva larvas larval '
+  + 'nabal nabas tarta tortada revenda restara minio minar bidete lavabo velorio fosas fosan diana dianas marido maridos novia novias novio novios suegra lavar lavan lavado lavada tomba tombal venoma dropo favela fanta sapos sapor resal banda bando ostia ostias copia copias gratis porte postal dental dentar dentado dardo bedel erial arial tasador sudario penal'
+).split(' '));
+
+const llano = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const oido = (s) => llano(s).replace(/ch/g, '1').replace(/[^a-z1]|h/g, '').replace(/1/g, 'ch')
+  .replace(/qu(?=[ei])/g, 'k').replace(/c(?=[ei])|z/g, 's').replace(/c(?!h)/g, 'k').replace(/g(?=[ei])/g, 'j').replace(/gu(?=[ei])/g, 'g')
+  .replace(/v/g, 'b').replace(/y/g, 'i').replace(/([^lr])\1+/g, '$1');
+const RESERVADAS_OIDAS = RESERVADAS.map(oido);
+const ENLACE = new Set('de del la el los las alfa beta gamma delta epsilon zeta eta theta iota kappa lambda sigma tau omicron faro velo'.split(' '));
+const ROMANO = /^[ivx]+$/;
+const TARTAMUDEO = /([^aeiou])[aeiou]+\1/;
+// Grupos que no se dicen a la primera en español.
+const RARO = /[^c]h|y(?![aeiou])|[aeiou]{3}|([^lr])\1|[^aeiou]{2}[^aeioulr]|[^aeiou]{2}$|[^aeiounrslzdx]$|^[^aeiou](?=[^aeiou])(?!(?<=[bcdfgkpt])[lr]|(?<=c)h|(?<=l)l)/;
+
+function nombreValido(nombre) {
+  if (!nombre || /[çwü]/i.test(nombre)) return false;
+  const piezas = llano(nombre).split(/[ -]/).filter((p) => p && !ENLACE.has(p) && !ROMANO.test(p) && !/^\d+$/.test(p));
+  if (!piezas.length || (piezas.join('').match(/[kx]/g) || []).length > 1) return false;
+  return piezas.every((p) => {
+    const o = oido(p);
+    return p !== 'nix' && !RESERVADAS_OIDAS.some((r) => o.startsWith(r)) && !VETADOS.has(p) && !RARO.test(p) && !TROZOS.some((t) => o.includes(t));
+  });
+}
+
+function makeWord(rng, minSyl = 2, maxSyl = 3) {
+  for (let intento = 0; intento < 40; intento++) {
+    const n = rng.int(minSyl, maxSyl), grupo = rng.int(0, n + 1), dip = rng.int(0, n * 2), s = [];
+    for (let i = 0; i < n; i++) {
+      const vocalica = i === 0 && rng.chance(0.15);
+      s.push((vocalica ? '' : rng.pick(i === grupo ? (i ? UNE : ABRE) : SUAVE)) + rng.pick(i === dip && !vocalica ? DIPTONGO : VOCAL));
+    }
+    if (n > 2 && rng.chance(0.15)) s[n - 3] = s[n - 3].replace(/[aeo]|[iu]$/, (v) => TILDE[v]);
+    const w = (s.join('') + rng.pick(FINAL)).replace(/z(?=[eiéí])/g, 'c');
+    if (w.length > 9 || w.length < (maxSyl > 1 ? 5 : 2)) continue;
+    if (TARTAMUDEO.test(llano(w)) || /(au|ei|ae)[nrsl]?$|u$|itis$|osis$|emia$/.test(llano(w))) continue;   // ni tartamudeos, ni finales en «-au» o en «-u», ni nombres de enfermedad
+    if (nombreValido(w)) return w.charAt(0).toUpperCase() + w.slice(1);
+  }
+  return rng.pick(RESERVA);
+}
+
+const SUFIJOS = [' Mayor', ' Menor', ' Prima', ' Austral', ' Boreal', ' del Alba', ' de los Vientos', ' Silente', ' del Confín'];
+const ROMANOS = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'IX'];
+
+/** Cinco de cada diez, la palabra sola; tres, con apellido; dos, con número. Los epítetos del tipo de mundo son opcionales. */
+function nombrePlaneta(rng, epitetos) {
+  const base = makeWord(rng, 2, 3), d = rng.int(1, 10);
+  if (d <= 5) return base;
+  if (d <= 7) return `${base} ${rng.pick(ROMANOS)}`;
+  return epitetos?.length && rng.chance(0.6) ? `${base} ${rng.pick(epitetos)}` : base + rng.pick(SUFIJOS);
+}
+
+const nombreLuna = (rng) => makeWord(rng, 2, 2);
+return { makeWord, nombrePlaneta, nombreLuna };
+})();
+
+// Cada nombre sale del que daba la versión anterior: así cada semilla gasta el mismo azar y da el mismo planeta, y se llama igual que en la nave.
+/** Palabra inventada que se dice a la primera. rng: el de makeRng. */
+export const makeWord = (rng, min = 2, max = 3) => NOMBRES.makeWord(makeRng(palabraVieja(rng, min, max), 'palabra'), min, max);
+const nombraPlaneta = (rng) => NOMBRES.nombrePlaneta(makeRng(planetaViejo(rng), 'nombre'));
+const nombraLuna = (rng, planeta, i) => NOMBRES.nombreLuna(makeRng(rng.chance(0.5) ? palabraVieja(rng, 2, 2) : `${planeta} ${i}`, 'luna'));
+
+/* ================================================================== */
+/*  Textos de la ficha                                                  */
+/* ================================================================== */
+// Hechos y tono: lore/04-civilizaciones-y-eras.md y lore/08-estilo.md. Un dato antes que un adjetivo, sin sustos y el chiste al final.
+// Lo que va {entre llaves} lo rellena redacta(). {lugar} puede empezar por «el»: fill() lo contrae detrás de «de» y de «a».
+
+const NAVES = ['La Sobremesa', 'El Ovillo', 'La Regadera', 'El Quinto Pino', 'La Tostadora', 'El Paraguas', 'La Lupa', 'El Cuaderno Azul', 'La Merienda', 'El Domingo', 'La Siesta', 'El Botijo', 'La Mecedora', 'El Dedal', 'La Percha', 'El Rodeo', 'La Posdata', 'El Despiste'];
+
+/** Cómo llegó al mapa. */
+const ORIGEN = [
+  'Lo apuntó la sonda Lirio en el ciclo {ciclo}, y su ficha empieza por cómo era la luz.',
+  'En el ciclo {ciclo}, la sonda Lirio abrió aquí sus seis paneles y tardó tres días en volver a cerrarlos.',
+  'La sonda Paciencia le tomó la temperatura en el ciclo {ciclo}. Once veces, por si acaso.',
+  'La ficha es de Paciencia, ciclo {ciclo}: cuatro páginas de medidas y una sola opinión, «precioso».',
+  'Farolillo, la sonda más pequeña, pasó en el ciclo {ciclo} por el lado de la noche con la bombilla encendida.',
+  'Lo encontró Farolillo en el ciclo {ciclo}. En la foto salen el planeta y, en una esquina, su propia lucecita.',
+  'La sonda Vigía-3 lo observó cuarenta días en el ciclo {ciclo} y resumió: «Es un planeta. Precioso.»',
+  'La ficha es de Vigía-3, ciclo {ciclo}, y no contiene ninguna broma.',
+  'La sonda Marea Lenta llegó en el ciclo {ciclo}, escuchó un rato y se fue sin hacer ruido.',
+  'Según Marea Lenta, que pasó en el ciclo {ciclo}, lo mejor de este sitio es que todo tarda.',
+  'Cometa Azul lo cruzó tan deprisa en el ciclo {ciclo} que la foto salió movida. Lo de «precioso» se lee bien.',
+  'La sonda Cometa Azul llegó en el ciclo {ciclo}, antes de que nadie hubiera preguntado por él.',
+  'La sonda Grulla repartió su hoja del Atlas en el ciclo {ciclo}, y todavía se nota por dónde iba doblada.',
+  'Grulla apareció por aquí en el ciclo {ciclo} al desdoblarse. Iba a otro sitio, pero se quedó a verlo.',
+  'La sonda Errante lo descubrió en el ciclo {ciclo} buscando otra cosa, como pasa con las mejores cosas.',
+  'Errante lo ha descubierto tres veces, la primera en el ciclo {ciclo}. Las tres le pareció precioso.',
+  'La ficha es de Duermevela, ciclo {ciclo}, así que hubo que venir a comprobar que existía.',
+  'La sonda Duermevela lo apuntó en el ciclo {ciclo} entre dos cabezadas, y acertó hasta en el color.',
+  'La sonda Linterna vino en el ciclo {ciclo} a ver qué tenía dentro. Se fue contenta y sin dar explicaciones.',
+  'En el ciclo {ciclo}, Linterna lo alumbró de polo a polo y dejó escrito que faltaba por mirar debajo.',
+  'La sonda Nana pasó por aquí en el ciclo {ciclo}. La radio todavía pilla a veces un trozo de su canción.',
+  'Nana le cantó una órbita entera en el ciclo {ciclo}, y en la ficha pone que el planeta no se quejó.',
+  'La sonda Polilla lo vio brillar desde dos sistemas más allá, y en el ciclo {ciclo} ya estaba dando vueltas alrededor.',
+  'La ficha es de Polilla, ciclo {ciclo}, y habla sobre todo de la estrella.',
+  'La sonda Sextante comprobó su posición en el ciclo {ciclo} y la dio por buena a la primera, que no es poco.',
+  'En el ciclo {ciclo}, Sextante lo encontró a un palmo de donde ponía el mapa. Movió el mapa.',
+  'En el Atlas lleva un círculo a lápiz y una nota al margen: «volver con calma».',
+  'Su hoja del Atlas llevaba {doblada} ciclos sin desdoblarse. La abrimos buscando otra.',
+  'En el margen de su panel hay dos letras distintas: una dice «bonito» y la otra, «muy bonito».',
+  'Su nota del Atlas está escrita con la letra que pone lunas en lugar de puntos sobre las íes.',
+  'Está en un panel del Atlas donde alguien apoyó una taza. El cerco le hace de órbita.',
+  'Lo dibujaron dos veces en la misma hoja del Atlas, de frente y de perfil, como en los carnés.',
+  'Venía en un mapa doblado dentro de una caja de juego de segunda mano, entre dos reglamentos.',
+  'Apareció en el radar un martes cualquiera, mientras en el puente sonaba algo tranquilo.',
+  'Su señal llegó antes que su luz: un pulso suave cada {pulso} segundos.',
+  'Nadie recuerda quién le puso el nombre, pero MALK-OS no deja que se lo cambien.',
+  'MALK-OS lo tenía apuntado desde el principio y esperaba a que alguien preguntara.',
+  'Ada lo encontró en una ficha mal archivada, entre «nebulosas» y «natillas».',
+  'Vega siguió una línea del mapa que resultó ser un doblez. El planeta estaba dentro.',
+  'Tuerca lo vio por el ventanal, dijo «hmpf» y lo apuntó él mismo en la carta.',
+  'Sputnik señaló el ventanal con la pata, y allí estaba. Luego se lavó la pata.',
+  'Lo vimos de paso, a la salida de un salto, y hubo que dar la vuelta.',
+  '{nave} nos pasó las coordenadas en el ciclo {reciente}, con una nota: «no se lo digáis a todo el mundo».',
+  'Lo recomendó {nave} por radio en el ciclo {reciente}. Solo dijo: «Vosotros id».',
+];
+
+/** Qué se ve. Por variante o, en los mundos de un solo material, para todo el tipo. */
+const RETRATO = {
+  rocoso: {
+    lunar: [
+      'Los mares oscuros son lava antigua que se enfrió en silencio; los rayos claros, golpes recientes. «Recientes» son cien millones de años.',
+      'No hay aire que borre nada: una pisada dura aquí más que la bota.',
+    ],
+    mercurio: [
+      'Hay cráteres dentro de cráteres dentro de cráteres, y ninguno se ha borrado nunca.',
+      'Tiene más cráteres que nombres de cráter. El último de la lista se llama «otro».',
+    ],
+    placas: [
+      'Su corteza está rota en placas que crujen al amanecer, cuando el frío cede.',
+      'Desde arriba parece una vajilla pegada con paciencia. Las juntas tienen kilómetros de hondo.',
+    ],
+    bicolor: [
+      'Una mitad es clara como la ceniza y la otra, oscura como el café, y nadie sabe por qué.',
+      'La frontera entre el lado claro y el oscuro es tan limpia que se puede tener un pie en cada uno.',
+    ],
+    montanoso: [
+      'Cordilleras sin nieve ni lluvia, afiladas como el primer día, porque aquí nada las desgasta.',
+      'Las cumbres pasan de los diez kilómetros. Lo único que sube por ellas es la luz de la mañana.',
+    ],
+    erosionado: [
+      'Por estos valles corrió agua una vez. Ya no se acuerda nadie, salvo las piedras.',
+      'Los cauces secos siguen bajando hacia un mar que ya no está. Quedan cantos rodados perfectos para hacer la rana, y ninguna orilla.',
+    ],
+  },
+  desertico: {
+    marciano: [
+      'Un cañón más largo que un continente parte el óxido en dos, y los volcanes asoman por encima del polvo.',
+      'El polvo es tan fino que los atardeceres salen azules. El resto del día, todo es del color de un ladrillo.',
+    ],
+    dunas: [
+      'Las dunas cambian de sitio cada noche, y el viento no termina nunca de contar lo que sabe.',
+      'Una duna normal mide aquí lo que una torre de treinta pisos y camina un metro al año, siempre hacia el mismo lado.',
+    ],
+    mesas: [
+      'Cada estrato es un millón de años; las mesetas son estanterías llenas de tiempo.',
+      'Todas las mesetas acaban a la misma altura, como si alguien hubiera pasado una regla y se hubiera llevado lo demás.',
+    ],
+    palido: [
+      'Un desierto casi blanco, tan luminoso que la cabina se atenúa sola al acercarse.',
+      'La arena es de yeso, blanca y fresca aunque pegue el sol. Se puede andar descalzo.',
+    ],
+    negro: [
+      'Arena volcánica negra, con vetas de óxido que parecen brasas apagadas.',
+      'La arena negra guarda el calor hasta bien entrada la noche. Sputnik preguntaría por el alquiler.',
+    ],
+    oasis: [
+      'Alrededor de cada mar pequeño crece un anillo verde, y entre uno y otro hay días de camino.',
+      'Desde la órbita, los oasis parecen botones cosidos a una manta de color arena.',
+    ],
+  },
+  oceanico: {
+    global: [
+      'No hay orillas: solo horizonte, y alguna cima solitaria que asoma para tomar aire.',
+      'Una ola puede dar la vuelta entera sin tropezar con nada. Las hay que van ya por la tercera.',
+    ],
+    plancton: [
+      'El plancton florece en remolinos de miles de kilómetros y tiñe el mar como una acuarela.',
+      'De noche el agua se enciende donde algo la mueve, así que todo lo que nada va firmando el camino.',
+    ],
+    tormentoso: [
+      'Sus huracanes tienen nombre propio y llevan siglos dando vueltas sin prisa.',
+      'Hay siempre cuatro o cinco huracanes a la vez. Se conocen, y procuran no coincidir.',
+    ],
+    banquisa: [
+      'La mitad del año el mar se cierra en placas de hielo que se saludan al chocar.',
+      'El hielo avanza en invierno y en verano lo devuelve todo, salvo algún iceberg que se ha aficionado a viajar.',
+    ],
+  },
+  archipielago: {
+    volcanico: [
+      'Miles de islas volcánicas, cada una con su playa negra y su nube particular.',
+      'Cada pocos años sale una isla nueva. Los mapas llevan un hueco al final, por si acaso.',
+    ],
+    atolones: [
+      'Atolones y lagunas turquesa hasta donde alcanza la vista. El fondo se ve desde la órbita.',
+      'Los atolones son volcanes que se hundieron despacio mientras el coral iba subiendo. Quedó la corona.',
+    ],
+    laberinto: [
+      'Los canales se cruzan sin plan alguno: perderse aquí es parte del viaje.',
+      'Entre dos islas cualesquiera hay al menos seis caminos por agua, y ninguno es recto.',
+    ],
+  },
+  continental: {
+    templado: [
+      'Selvas, desiertos, praderas y glaciares conviven en un mismo planeta, como un atlas abierto.',
+      'Se puede desayunar en la nieve, comer en la selva y ver ponerse el sol en un desierto, todo en el mismo vuelo.',
+    ],
+    pangea: [
+      'Un único supercontinente: verde en las costas, y en el centro un desierto que no conoce el mar.',
+      'Toda la tierra está junta en un lado y todo el mar en el otro, como una habitación a medio ordenar.',
+    ],
+    tectonico: [
+      'Las cordilleras dibujan los bordes de las placas, como costuras de una colcha.',
+      'Los continentes se separan dos dedos al año. Ninguno tiene prisa por llegar.',
+    ],
+    sabana: [
+      'Hierba dorada hasta el horizonte y tardes que duran lo que uno quiera.',
+      'Hay un árbol cada dos kilómetros y, debajo de cada uno, sombra para todo el que venga.',
+    ],
+  },
+  vergel: {
+    selva: [
+      'La selva lo cubre casi todo, y los ríos son la única forma de orientarse.',
+      'Las copas se tocan de costa a costa: en teoría se podría cruzar un continente sin bajar al suelo.',
+    ],
+    lagos: [
+      'Tiene más lagos que nombres; los mapas se rinden y ponen números.',
+      'La niebla del amanecer tapa los mil lagos y luego los va devolviendo uno a uno.',
+    ],
+    floral: [
+      'Florece por continentes, y el planeta cambia de color según la estación.',
+      'Cuando florece el norte descansa el sur, y a mitad de año se cambian el turno.',
+    ],
+  },
+  tundra: {
+    lagos: [
+      'Lagos helados como espejos, y un sol que nunca sube del todo.',
+      'El hielo de los lagos canta al partirse: una nota larga que baja hasta que se acaba el lago.',
+    ],
+    glaciar: [
+      'Los glaciares avanzan un palmo al día, con toda la calma del mundo.',
+      'Los glaciares bajan cargados de piedras de muy lejos y las dejan en fila al llegar, como quien vacía los bolsillos.',
+    ],
+    estepa: [
+      'Hierba rala, viento constante y una luz dorada que dura horas en cada atardecer.',
+      'El verano dura tres semanas, y en esas tres semanas florece todo a la vez.',
+    ],
+  },
+  pantanoso: {
+    cienaga: [
+      'Agua oscura, juncos y un zumbido de vida que no cesa ni de noche.',
+      'En medio planeta el agua no pasa de la rodilla. En la otra mitad, nadie lo ha comprobado.',
+    ],
+    manglar: [
+      'Ríos lentos que se dividen y vuelven a juntarse, como si dudaran del camino.',
+      'Los manglares andan: echan raíces hacia el mar y en un siglo han movido la costa.',
+    ],
+    niebla: [
+      'La niebla no se levanta nunca. Si vive alguien debajo, no debe de saber que existen las estrellas.',
+      'La niebla no se levanta nunca, así que aquí las distancias se miden de oído.',
+    ],
+  },
+  volcanico: {
+    calderas: [
+      'Volcanes tan anchos que desde la cima no se ve la ladera, solo más volcán.',
+      'Cada caldera tiene dentro otra más joven, y en la última todavía se mueve algo naranja.',
+    ],
+    coladas: [
+      'Ríos de lava trazan su superficie como venas encendidas bajo una costra negra.',
+      'La lava baja a paso de paseo. Se puede ir delante sin correr, pero no conviene pararse a atarse los cordones.',
+    ],
+    grietas: [
+      'El suelo se abre en grietas ardientes que se ven a simple vista desde la órbita.',
+      'De noche las grietas alumbran desde abajo, y se lee sin forzar la vista.',
+    ],
+    ceniza: [
+      'Nieva ceniza, despacio y sin ruido, sobre un paisaje que parece dibujado a lápiz.',
+      'Todo lo que se deja quieto una semana amanece gris. Pulcro ha pedido que no bajemos.',
+    ],
+  },
+  magma: {
+    oceano: [
+      'Un océano de roca fundida cubre el planeta entero; de noche es una brasa suspendida en el vacío.',
+      'Todavía no ha decidido dónde van los continentes. Cada semana prueba con uno y lo vuelve a fundir.',
+    ],
+    placas: [
+      'Placas de costra negra flotan a la deriva, se rompen y se vuelven a soldar.',
+      'Las placas se encuentran despacio, una pasa por debajo de la otra y al rato ya es mar otra vez.',
+    ],
+    hemisferio: [
+      'Medio planeta es piedra y el otro medio, fuego. La frontera entre los dos no para quieta.',
+      'En un lado se podría patinar y en el otro se funde el cobre. La temperatura media sale muy razonable.',
+    ],
+  },
+  invernadero: {
+    acido: [
+      'Lo envuelven nubes espesas de ácido; debajo, el suelo hierve en silencio.',
+      'La lluvia es de ácido, pero hace tanto calor que se evapora antes de llegar abajo. Nunca ha mojado a nadie.',
+    ],
+    coral: [
+      'Desde la órbita parece un caramelo de coral; abajo, la presión arrugaría un submarino.',
+      'Las nubes altas van mucho más deprisa que el suelo. Nadie le ha explicado al suelo adónde van.',
+    ],
+    verdoso: [
+      'Su cielo es verde pálido y huele a piscina, según el sensor más optimista de la nave.',
+      'Con tanto cloro en el aire no queda una mota en todo el planeta. Pulcro lo tiene en favoritos.',
+    ],
+    violeta: [
+      'Capas de nubes violetas resbalan unas sobre otras, y nadie ha visto nunca lo que hay debajo.',
+      'Hay siete capas de nubes, y entre la tercera y la cuarta se está francamente bien.',
+    ],
+  },
+  metano: {
+    bruma: [
+      'Una bruma naranja lo tapa todo; por encima flota un velo violeta finísimo.',
+      'El aire es tan espeso y se pesa tan poco que se podría volar con dos bandejas bien agarradas.',
+    ],
+    lagos: [
+      'Llueve metano despacio sobre lagos negros y quietos como el aceite.',
+      'Las gotas de lluvia son gordas y caen a la velocidad de la nieve. Da tiempo a apartarse.',
+    ],
+    dunas: [
+      'Dunas de hollín oscuro rodean el planeta como líneas de pentagrama.',
+      'Las dunas son de algo parecido al poso del café y huelen a gasolinera.',
+    ],
+  },
+  helado: {
+    europa: [
+      'Grietas rojizas cruzan el hielo de lado a lado; debajo hay un mar que nunca ha visto el sol.',
+      'Debajo de la costra hay un mar tibio y a oscuras, como un baño con la luz apagada.',
+    ],
+    encelado: [
+      'Del polo sur salen géiseres de hielo que llegan al espacio y se quedan ahí, brillando.',
+      'Lo que sueltan los géiseres vuelve a caer en forma de nieve. Lleva nevando agua de mar desde antes de los mapas.',
+    ],
+    pluton: [
+      'Una llanura clara de hielo de nitrógeno se mueve muy despacio, bajo capas de bruma azul.',
+      'Tiene una llanura clara con forma de algo. Cada cual ve una cosa; Sputnik, un cojín.',
+    ],
+    triton: [
+      'El casquete rosado se arruga como la piel de un melón y suelta penachos oscuros al amanecer.',
+      'El hielo rosa es nitrógeno con un poco de metano. A lo que más se parece es a un helado de fresa visto de muy cerca.',
+    ],
+    ganimedes: [
+      'Terrenos viejos y oscuros, surcos claros y cráteres que salpican hielo limpio.',
+      'Cada golpe destapa el hielo limpio de debajo, como quien rasca un boleto.',
+    ],
+    glaciar: [
+      'Hay grietas tan profundas que el eco tarda minutos en volver.',
+      'El hielo es tan viejo que se ha vuelto azul. Las burbujas que lleva dentro son aire de otra época.',
+    ],
+  },
+  ciudad: {
+    dorada: [
+      'De noche, las avenidas de luz dorada se siguen con el dedo desde la órbita.',
+      'Las luces se encienden por barrios, de este a oeste, y cuando acaban ya toca apagar las primeras.',
+    ],
+    neon: [
+      'Los letreros de neón se ven desde el espacio, y alguno parece que nos guiña.',
+      'Hay un letrero de setenta kilómetros que pone «abierto». Lleva encendido desde que hay registros.',
+    ],
+    jardin: [
+      'Entre barrio y barrio dejaron bosques y embalses, y prometieron no tocarlos nunca.',
+      'Cada azotea tiene su huerto, y en verano el planeta entero huele a tomatera.',
+    ],
+    industrial: [
+      'Una bruma cobriza cubre las fábricas; dicen que cada tarde regala el mejor atardecer del sector.',
+      'Las fábricas paran todas a la misma hora para merendar, y durante veinte minutos se ven las estrellas.',
+    ],
+  },
+  gaseoso: {
+    joviano: [
+      'Bandas crema y canela que se empujan unas a otras, y una tormenta más vieja que cualquier idioma.',
+      'La gran mancha da una vuelta cada seis días. Las demás nubes la rodean con educación.',
+    ],
+    saturnal: [
+      'Un gigante pálido y sereno, con las bandas tan suaves que hay que mirarlo dos veces para encontrarlas.',
+      'Va todo en tonos crema y sin levantar la voz. MALK-OS lo usa para probar los monitores.',
+    ],
+    tormenta: [
+      'Nubes de color pizarra revueltas hasta el fondo; el radar solo devuelve truenos.',
+      'Cada tormenta se come a la de al lado, y al terminar el día vuelve a haber las mismas.',
+    ],
+    pastel: [
+      'Colores de helado que se mezclan sin prisa y nunca llegan a ser uno solo.',
+      'Las bandas van del melocotón al pistacho. Es mejor no mirarlo antes de cenar.',
+    ],
+    purpura: [
+      'Púrpura en todas sus versiones. Se votó cuál era el más bonito y ganó por unanimidad: votaba uno.',
+      'Es del color de las paredes de la nave. Al acercarse no se sabe dónde acaba la ventana.',
+    ],
+    esmeralda: [
+      'Verde musgo y oro viejo, como la tapa de un libro encuadernado en piel.',
+      'Verde y dorado de polo a polo. Ada dice que, si tuviera lomo, sabría en qué balda ponerlo.',
+    ],
+    carbon: [
+      'Casi negro: se lo traga todo salvo unas vetas de brasa que asoman entre las nubes.',
+      'Refleja menos luz que el carbón, y por eso casi todo el mundo pasa de largo sin verlo.',
+    ],
+  },
+  gigante_helado: {
+    neptuniano: [
+      'Azul profundo, con cirros blancos que corren más que el sonido.',
+      'Los cirros dan sombra sobre el azul de debajo, y por ahí se nota lo altos que van.',
+    ],
+    uraniano: [
+      'Gira tumbado, como si se hubiera cansado de estar de pie hace mucho.',
+      'Como gira tumbado, cada polo pasa medio año al sol y el otro medio esperando turno.',
+    ],
+    lavanda: [
+      'Un gigante lavanda que huele a silencio, o eso dice la nariz electrónica de a bordo.',
+      'Es del color exacto del traje de Sputnik. Él sostiene que el planeta le copia.',
+    ],
+    marino: [
+      'Remolinos verde mar que se abren y se cierran como si respirasen.',
+      'Es verde mar por arriba y, doscientos kilómetros más abajo, también. No hay playa.',
+    ],
+  },
+  jupiter_caliente: {
+    brasa: [
+      'Su cara nocturna brilla de puro calor, con nubes negras flotando sobre la brasa.',
+      'Está tan cerca de su estrella que hasta la noche alumbra. Nadie ha encontrado todavía las persianas.',
+    ],
+    zafiro: [
+      'Azul precioso y engañoso: allí llueve vidrio, y llueve de lado.',
+      'El azul no es de agua, es de vidrio molido. El paraguas no ayuda.',
+    ],
+    hinchado: [
+      'El calor lo ha inflado como un globo; tiene el tamaño de un gigante y el peso de casi nada.',
+      'Ha subido como un bizcocho. Si alguien abriera el horno de golpe, se vendría abajo.',
+    ],
+  },
+  mini_neptuno: {
+    crema: [
+      'Una neblina color crema difumina el sol en un halo enorme.',
+      'Es crema por fuera y, hasta donde llega el radar, también por dentro.',
+    ],
+    celeste: [
+      'Demasiado grande para ser rocoso y demasiado pequeño para ser gigante: un mundo de brumas celestes.',
+      'Es el tipo de planeta más corriente de la galaxia, y en casa no teníamos ninguno.',
+    ],
+    malva: [
+      'Bruma malva de arriba abajo; el horizonte es solo una opinión.',
+      'La bruma sube tanto que el planeta no tiene borde, solo un sitio donde deja de haber planeta.',
+    ],
+    agua: [
+      'Un océano caliente bajo kilómetros de vapor. Entre uno y otro no hay raya: se va bajando y en algún momento ya es agua.',
+      'Es una olla con la tapa puesta desde hace mil millones de años. Por lo que se oye, va a fuego lento.',
+    ],
+  },
+  hierro: [
+    'Un núcleo desnudo: lo que queda de un planeta que perdió su manto, todo hierro y níquel.',
+    'Sus llanuras de metal oxidado tienen reflejos violetas a la luz de las estrellas.',
+    'La brújula de la nave da vueltas al pasar. Errante decía que por fin alguien la entendía.',
+    'Un martillazo se oiría en las antípodas. Tuerca ha preguntado si se puede probar.',
+  ],
+  oro: [
+    'Un planeta de oro nativo, pulido por el viento de su estrella durante millones de años.',
+    'Hay tanto oro que no vale nada. Por eso sigue aquí.',
+    'Es demasiado blando para tener montañas altas: el oro se pliega en ondas suaves.',
+    'Con el sol bajo, el reflejo pinta de amarillo el techo del puente durante media órbita.',
+  ],
+  cobre: [
+    'Cobre rojizo, con una pátina verde allí donde alguna vez hubo agua.',
+    'Sus llanuras pasan del rojo al turquesa según la humedad de cada estación.',
+    'Parece una moneda vieja olvidada en el bolsillo de un abrigo.',
+    'Conduce tan bien que una chispa en un polo se nota en el otro. Tuerca lo llama «el enchufe».',
+  ],
+  diamante: [
+    'Un planeta de carbono: costras de grafito negro sobre un manto de diamante.',
+    'Cuando el sol lo alcanza en el ángulo justo, el suelo se enciende en miles de destellos de colores.',
+    'La presión de dentro ordenó el carbono en cristales del tamaño de montañas.',
+    'Está hecho de lo mismo que la mina de un lápiz, pero con más paciencia.',
+  ],
+  obsidiana: [
+    'Vidrio volcánico negro hasta donde alcanza la vista, con reflejos de aceite.',
+    'Sus llanuras de obsidiana son tan lisas que reflejan las estrellas como un lago en calma.',
+    'Cada grieta tiene filo. Se mira todo y no se toca nada.',
+    'La lava se enfrió tan deprisa que no le dio tiempo a hacerse piedra. Se quedó en vidrio.',
+  ],
+  sal: [
+    'Salares blancos partidos en hexágonos, y lagunas de salmuera de colores.',
+    'El suelo cruje como azúcar y el horizonte se confunde con el cielo.',
+    'El océano se evaporó sin prisa y dejó puesta la sal.',
+    'Cuando llueve, el salar se cubre con un dedo de agua y se anda sobre el cielo.',
+  ],
+  azufre: [
+    'Amarillo, naranja y blanco: un mundo de azufre salpicado de volcanes que sueltan penachos azules.',
+    'Huele a cerilla recién encendida incluso a través del casco.',
+    'Las mareas lo amasan sin descanso y lo mantienen hirviendo por dentro.',
+    'Parece una pizza, y no es una opinión: Ada ha encontrado tres fichas que dicen lo mismo.',
+  ],
+  malaquita: [
+    'Bandas de verde y negro, como una piedra pulida a escala de planeta.',
+    'Sus colinas tienen vetas como las ondas de un estanque que llevara un millón de años quieto.',
+    'Los anillos verdes se cuentan como los de un árbol. Pulcro va por el 40.112.',
+    'Si se partiera por la mitad, saldrían dos mesitas para un salón muy elegante.',
+  ],
+  ambar: [
+    'Resina fósil de polo a polo, con burbujas, hojas y sombras quietas dentro.',
+    'La luz lo atraviesa y sale cálida por el otro lado, como una lámpara de miel.',
+    'Dicen que en su interior hay bosques enteros con la tarde parada.',
+    'Frotándolo con un jersey se le pegarían los papelitos. Haría falta un jersey grande.',
+  ],
+  amatista: [
+    'Una geoda abierta del tamaño de un mundo, con prismas violetas de kilómetros de alto.',
+    'De cerca es un bosque de cristales; de lejos, una uva luminosa colgada en la oscuridad.',
+    'Cuando sale el sol, todo el horizonte se enciende en violeta a la vez.',
+    'Es del color de las paredes de la nave, y a bordo se le tiene cariño por eso.',
+  ],
+  opalo: [
+    'Esconde fuegos de todos los colores, que cambian según desde dónde se mire.',
+    'Agua y sílice en capas finísimas: el planeta entero juega con la luz.',
+    'Nadie se pone de acuerdo sobre su color, y todos tienen razón.',
+    'En cada órbita es de otro color. El parte de Pulcro ocupa ya cuatro páginas.',
+  ],
+  bismuto: [
+    'Escaleras de metal que nadie construyó, oxidadas en todos los colores del arcoíris.',
+    'Sus cristales crecen en espirales cuadradas, como dibujados con regla.',
+    'Parece la maqueta de una ciudad imposible, pero solo es bismuto enfriándose muy despacio.',
+    'Hay escaleras que suben, escaleras que bajan y un rellano de ochenta kilómetros.',
+  ],
+  marmol: [
+    'Mármol pulido por el viento, con vetas que recorren continentes enteros.',
+    'Una escultura sin terminar: valles lisos, cantos suaves y ninguna firma.',
+    'Las cuevas son tan blancas que las linternas sobran.',
+    'Está frío en verano y frío en invierno, como la encimera de una abuela.',
+  ],
+  mercurio: [
+    'Un océano de metal líquido sin orillas, tan brillante que refleja la nave entera.',
+    'Las olas son lentas y pesadas, y cada una lleva dentro una copia del cielo.',
+    'No hay suelo: solo un espejo que tiembla.',
+    'Un ancla flotaría. Costó mucho explicárselo a Tuerca.',
+  ],
+};
+
+const LUGARES = {
+  rocoso: ['el fondo de un cañón', 'el cráter más viejo', 'un cráter polar', 'una llanura sin nombre', 'la sombra de un risco'],
+  desertico: ['las dunas del ecuador', 'una meseta solitaria', 'un cauce seco', 'la sombra de un arco de piedra', 'el llano más quieto'],
+  oceanico: ['la isla más pequeña', 'un islote redondo', 'un arrecife luminoso', 'una playa sin estrenar', 'una roca con vistas'],
+  archipielago: ['una isla sin nombre', 'el atolón del sur', 'una laguna turquesa', 'la última isla', 'una cala orientada al sur'],
+  continental: ['la gran cordillera', 'el delta del río más largo', 'el desierto central', 'un valle con niebla', 'una costa de acantilados'],
+  vergel: ['un bosque de copas altas', 'la desembocadura del gran río', 'un valle con niebla', 'una pradera en cuesta', 'un claro del bosque'],
+  tundra: ['la orilla de un lago helado', 'la llanura de los vientos', 'una colina de piedras apiladas', 'el borde del glaciar', 'un valle de musgo'],
+  pantanoso: ['el manglar más viejo', 'una isla de juncos', 'la ciénaga mayor', 'un recodo del río', 'una pasarela de raíces'],
+  volcanico: ['la ladera del volcán mayor', 'una isla de roca fría', 'una cueva de obsidiana', 'el cráter dormido', 'un campo de ceniza'],
+  magma: ['la placa de costra más grande', 'la única orilla que no quema', 'el polo menos caliente', 'una isla de piedra negra'],
+  invernadero: ['una meseta bajo la niebla', 'el polo de las tormentas', 'la ladera de un volcán tapado', 'un llano que no ve el sol'],
+  metano: ['la orilla de un lago negro', 'las dunas de hollín', 'una costa de hielo', 'la desembocadura de un río de metano', 'una isla con bruma'],
+  helado: ['el casquete norte', 'una grieta azul', 'una llanura recién nevada', 'el pie de un glaciar', 'la orilla de un lago de hielo'],
+  gaseoso: ['la banda ecuatorial', 'el borde de la noche', 'las nubes más altas', 'el polo sur', 'un claro entre dos bandas'],
+  jupiter_caliente: ['la cara nocturna', 'el borde del amanecer', 'las nubes de hierro', 'el lado de sombra', 'el polo menos caliente'],
+  gigante_helado: ['el polo que mira al sol', 'las nubes más altas', 'la banda más clara', 'el borde de la noche', 'un remolino del sur'],
+  mini_neptuno: ['la capa de bruma alta', 'el borde del día', 'un claro entre brumas', 'el polo sur', 'el lado de la noche'],
+  hierro: ['un cráter de metal', 'la llanura oxidada', 'una cresta pulida', 'un valle imantado', 'el risco más alto'],
+  oro: ['una ladera dorada', 'el valle de los reflejos', 'una veta oscura', 'una loma de pepitas', 'un hoyuelo del ecuador'],
+  cobre: ['un campo de pátina', 'la meseta roja', 'un antiguo lecho de río', 'la costa turquesa', 'una loma bruñida'],
+  diamante: ['un risco de diamante', 'la llanura de grafito', 'una grieta luminosa', 'el prisma mayor', 'un valle de esquirlas'],
+  obsidiana: ['un espejo de obsidiana', 'el campo de láminas', 'una colada antigua', 'la orilla de vidrio', 'una burbuja abierta'],
+  sal: ['la orilla de una laguna rosa', 'el salar del ecuador', 'un hexágono perfecto', 'una isla de sal', 'la llanura más blanca'],
+  azufre: ['el volcán azul', 'la orilla de un lago de azufre', 'la escarcha blanca del polo', 'una ladera naranja', 'el cráter amarillo'],
+  malaquita: ['una colina veteada', 'el círculo verde', 'una cueva pulida', 'la banda más oscura', 'un valle en espiral'],
+  ambar: ['una burbuja muy antigua', 'el bosque detenido', 'la zona más clara', 'una hoja del tamaño de un lago', 'el lado que da al sol'],
+  amatista: ['el prisma más alto', 'una geoda sin abrir', 'el valle violeta', 'una cueva de cristales', 'la punta más clara'],
+  opalo: ['una veta de fuego verde', 'la llanura más lisa', 'un charco de colores', 'una loma que cambia de color', 'la grieta azul'],
+  bismuto: ['la escalera mayor', 'una espiral cuadrada', 'la terraza azul', 'el último peldaño', 'un patio sin puertas'],
+  marmol: ['una cantera tranquila', 'la veta más larga', 'una columna a medio tallar', 'el valle pulido', 'una cueva fresca'],
+  mercurio: ['el centro del espejo', 'una ola inmóvil', 'la gota más grande', 'la orilla que no existe'],
+  ciudad: ['la azotea más alta', 'el barrio de los relojes', 'una estación de metro sin nombre', 'el mercado de los tejados', 'la plaza donde se cruzan todas las calles'],
+};
+
+/** Lo que se cuenta de él. 'todos' vale en cualquier sitio; lo demás, según haya suelo, nubes o calles. */
+const LEYENDAS = {
+  todos: [
+    'Al pasar cerca, la radio pilla una canción de cuna cada 41\u00a0segundos. Es Nana, que anda por el barrio.',
+    'Cada noche, siempre a la misma hora, sale un destello breve de {lugar}. Contestamos con las luces de navegación.',
+    'Su órbita es tan regular que a bordo se usa para poner los relojes en hora.',
+    'Una vieja guía de viaje lo describe como «ideal para leer sin prisa».',
+    'Los sensores ven formas geométricas en {lugar}. MALK-OS las clasifica como «probablemente nada».',
+    'En órbita hay una baliza farera que marca el compás cada 7,3\u00a0s. Nadie le ha dicho que pare, y mejor.',
+    'Cada vez que pasamos, el tiempo mejora en {lugar}. MALK-OS dice que es estadística.',
+    'Sputnik lo mira fijo en cada aproximación. No ha querido explicar por qué.',
+    'En los Pliegues se dice que quien lo ve salir por el ventanal encuentra esa semana lo que había perdido.',
+    'Pulcro ha contado {cuenta} manchas distintas en el disco. Pide que no se muevan.',
+    'Vega dice su nombre en voz alta cada vez que salimos de su sombra. Por educación.',
+    'Tuerca asegura que zumba en fa. Nadie más lo oye, pero nadie le lleva la contraria.',
+    'Ada guarda tres descripciones suyas, de tres ciclos distintos, y las tres terminan en «habrá que volver».',
+    'Alguien dibujó una tetera junto a su nombre en el Atlas. No consta el motivo.',
+    'Su hoja del Atlas tiene una miga dentro del doblez. Se ha decidido no tocarla.',
+    'En la carta lleva pegado un pósit: «preguntar por {lugar}». No pone a quién.',
+    'Dicen que visto desde {lugar} el cielo dibuja una cara. Depende mucho de la cara que uno lleve.',
+    'Errante pasa de vez en cuando, saluda y pregunta dónde está. Luego se va hacia el otro lado.',
+    'Hay dos versiones de cómo consiguió su nombre, y las dos acaban con alguien tropezando.',
+    'Figura en una lista titulada «sitios para cuando haya tiempo». Es una lista larga.',
+    'Un cometa lo visita cada {rato} ciclos y siempre llega tarde.',
+    'En el puente hay una apuesta abierta sobre lo que brilla en {lugar}. El premio es un café.',
+    'Si se pone la oreja en el casco se oye un rumor. Puede ser el planeta o la cafetera.',
+    'Por la radio llegan de vez en cuando tres notas y un silencio. Son los Fareros, o lo que dejaron puesto.',
+    '{nave} paró aquí a descansar un rato en el ciclo {reciente} y tardó dos semanas en irse.',
+    'En órbita hay una baliza con un recado de {nave}: «Guardadnos sitio».',
+    '{nave} lo tiene de fondo en la cabina. Lo sabemos porque nos mandó la foto.',
+  ],
+  suelo: [
+    'Un faro apagado en {lugar} sigue llevando el compás por radio: tres notas y un silencio.',
+    'En {lugar} hay una biblioteca con la puerta entornada. El libro de visitas tiene una sola firma, y es la huella de un gato.',
+    'Hay quien jura haber visto una sala de recreativas encendida en {lugar}. No llevaba cambio.',
+    'Alguien dejó una partida a medias en {lugar}. Las fichas siguen en su casilla y le toca al azul.',
+    'Aquí se proyectó una película al aire libre. La pantalla sigue en pie en {lugar}, y las sillas, plegadas.',
+    'En {lugar} hay una baliza con un mensaje grabado: «Volved cuando queráis. La puerta está abierta.»',
+    'Un pueblo entero se mudó de {lugar} hace {rato} ciclos. Barrieron antes de salir.',
+    'En {lugar} hay un banco de piedra mirando al oeste. No hay otro en mil kilómetros a la redonda.',
+    'Linterna asomó el foco en {lugar} y dejó escrito: «por dentro también es bonito».',
+    'En {lugar} el suelo suena a hueco. Hay teorías; la de Sputnik es que debajo hay una caja.',
+    'En {lugar} crece una sola flor, o algo que se le parece mucho. Nadie ha querido arrancarla para salir de dudas.',
+    'Las piedras de {lugar} están puestas en fila, de menor a mayor. Pulcro dice que no ha sido él.',
+    'Una tetera de barro espera boca abajo en {lugar}, como se dejan las teteras limpias.',
+    'Unas huellas salen de {lugar}, dan un paseo y vuelven. Tienen {rato} ciclos y van sin prisa.',
+    'El eco de {lugar} devuelve la voz con un poco más de ánimo.',
+    'En {lugar} hay un buzón. Está vacío, pero con la banderita levantada.',
+    'Grulla dejó en {lugar} una hoja doblada en forma de pájaro. Todavía no ha aprendido a volar.',
+    'Un cartel en {lugar} avisa: «Precaución, paisaje». Le falta un tornillo, y Tuerca lo sabe.',
+    'Dicen que en {lugar} el tiempo pasa más despacio. El reloj de la Libélula dice que no, pero poco convencido.',
+    'Algunas noches, una hilera de faroles cruza {lugar}. Debe de ser una caravana que se ha ido lejos.',
+    'Hay un columpio en {lugar}. Las cuerdas suben hasta donde no llega la linterna.',
+    'En {lugar} hay un montón de piedras. Cada visita añade una, y ya van {piedras}.',
+    'Hay una puerta sola, con su marco, en {lugar}. Está abierta por los dos lados.',
+  ],
+  gas: [
+    'Una plataforma farera flota en {lugar}, con sus siete amarres libres.',
+    'Quien ha bajado hasta {lugar} cuenta que el cielo sigue por debajo.',
+    'Linterna bajó hasta donde dejó de verse la luz de arriba y avisó: «aquí también hay nubes».',
+    'Algo muy grande y muy tranquilo sube a respirar en {lugar} de vez en cuando.',
+    'Las sondas que cruzan {lugar} salen un poco más limpias. Pulcro ha pedido los planos.',
+    'Una cometa de papel lleva {rato} ciclos volando en {lugar}. Nadie ha encontrado el otro extremo del hilo.',
+    'En {lugar} se forma a veces una nube con forma de butaca. Dura lo que una película.',
+    'El viento de {lugar} silba siempre las mismas cuatro notas. Vega las tiene apuntadas.',
+    'Polilla se acercó a {lugar} persiguiendo un reflejo, y tuvo que esperar al siguiente.',
+    'No hay suelo donde poner un buzón, así que el correo se suelta en {lugar} y llega cuando llega.',
+    'Un globo de colores da vueltas por {lugar}. Dentro hay una cesta, una manta y nadie con prisa.',
+  ],
+  ciudad: [
+    'En {lugar} hay una cafetería que no cierra. Nadie sabe dónde está la llave.',
+    'El metro da la vuelta al planeta. La línea circular es, de verdad, circular.',
+    'Todo el mundo sabe llegar a {lugar}; explicarlo es otra cosa.',
+    'Hay una ventana que se apaga siempre la última. Desde la órbita se ve, y se le dan las buenas noches.',
+    'El callejero ocupa {pulso} tomos, y el último está en blanco por si construyen.',
+    'Las palomas, o lo que haga aquí de palomas, también cogen el metro.',
+    'Una vez al ciclo apagan todas las luces durante un minuto para ver las estrellas. Luego aplauden.',
+    'En {lugar} se alquilan sillas para ver pasar naves. Hoy han alquilado unas cuantas.',
+    'Hay un cine en cada esquina y todos ponen la misma película a distinta hora, así que nadie llega tarde.',
+    'Un ascensor de {lugar} tiene un botón que nadie ha pulsado. Pone «más arriba».',
+  ],
+};
+
+/** Quien habla cambia: el capitán, el equipo, el gato y el ordenador. 'templado' pide poder bajar sin traje ignífugo; 'horno', lo contrario. */
+const CONSEJOS = {
+  todos: [
+    'Nota del capitán: mirar el amanecer desde la órbita al menos una vez.',
+    'Nota del capitán: apuntar las coordenadas y volver otro día.',
+    'Nota del capitán: ideal para dar tres vueltas y no decidir nada.',
+    'Nota del capitán: poner una película y dejar que el planeta gire de fondo.',
+    'Vega sugiere apagar las luces del puente al pasar por la cara nocturna.',
+    'Vega sugiere una órbita alta y ninguna prisa.',
+    'Vega aconseja mirarlo primero por la claraboya.',
+    'Tuerca pide que no se acelere cerca. No es por el planeta, es por el café.',
+    'Pulcro solicita permiso para limpiar el ventanal antes de la foto.',
+    'Ada recomienda acompañarlo con un poema corto.',
+    'Ada ha dejado un libro en el sillón para la tercera vuelta.',
+    'MALK-OS calcula un 98\u00a0% de probabilidades de querer quedarse.',
+    'MALK-OS no ve motivos para marcharse. Los ha buscado.',
+    'Sputnik lo ha inspeccionado desde la consola y lo aprueba con reservas.',
+    'Sputnik informa de que en la cuarta vuelta es cuando mejor se duerme.',
+    'Se ve mejor a media luz y con algo caliente en la mano.',
+    'Mejor hora para la visita: la que sea.',
+    'Conviene llegar sin planes.',
+    'Conviene avisar en casa de que se va a llegar tarde.',
+    'Sale bien en la foto desde cualquier lado. Aun así, haremos doce.',
+  ],
+  templado: [
+    'Nota del capitán: traer termo y manta.',
+    'Nota del capitán: bajar despacio y con música.',
+    'Nota del capitán: no tocar nada que brille. Bueno, una cosa.',
+    'Nota del capitán: dejarlo todo como estaba, y la puerta entornada.',
+    'Para bajar: botas, chaqueta y un bolsillo libre para una piedra.',
+    'Tuerca pone una condición para bajar: que la Libélula vuelva entera.',
+    'Pulcro ruega sacudirse las botas a la vuelta. Por favor.',
+    'Si se baja, que sea por la tarde: hay mejor luz y el café ya ha hecho efecto.',
+  ],
+  horno: [
+    'Nota del capitán: este se mira desde arriba, que también es una manera de visitarlo.',
+    'Tuerca ha escondido las llaves de la Libélula hasta que pasemos de largo.',
+    'Sputnik ha pedido acercarse un poco más. Dice que da calorcito.',
+  ],
+  gas: [
+    'Nota del capitán: no hay dónde posarse, así que se mira y se dan las gracias.',
+    'Nota del capitán: acercarse hasta que el ventanal sea todo nube, y quedarse un rato.',
+    'Tuerca recuerda que la Libélula no flota. Él tampoco.',
+  ],
+  ciudad: [
+    'Nota del capitán: dejar la nave en órbita y bajar en ascensor.',
+    'Nota del capitán: pedir lo mismo que la mesa de al lado.',
+    'Para moverse, el metro. Para perderse, también.',
+    'Tuerca pregunta si hay ferreterías. Hay cuatro mil.',
+  ],
+};
+
+const RASGOS = {
+  aurora: [
+    'Sus auroras {aurora} se ven desde la órbita como cortinas lentas.',
+    'De noche, los polos se encienden con auroras {aurora}.',
+    'Las auroras {aurora} se mueven como una cortina con la ventana abierta.',
+    'Cada vez que la estrella estornuda, los polos se llenan de auroras {aurora}.',
+    'Las auroras de aquí son {aurora}. Empiezan sin avisar y nadie se ha quejado.',
+  ],
+  rayos: [
+    'Hay tormenta: las nubes se encienden por dentro y se vuelven a apagar.',
+    'Los relámpagos van de nube en nube y casi nunca bajan.',
+    'De noche se cuentan los relámpagos desde la nave, como quien cuenta ovejas.',
+    'Las tormentas se ven y no se oyen. El trueno se queda allí abajo.',
+    'Cuando empieza una tormenta, la de al lado contesta.',
+  ],
+  anillos: [
+    'Los anillos le dibujan encima una sombra fina, como la raya de una libreta.',
+    'Los anillos lo rodean como un disco de vinilo. Suena la cara B.',
+    'Los anillos miden {anillos}\u00a0km de ancho y, de grosor, lo que una casa de tres pisos.',
+    'Cada piedra de los anillos lleva su propia órbita, y aun así no se empujan.',
+    'Vistos de canto, los anillos desaparecen. Luego vuelven.',
+  ],
+  lunas: [
+    'Lo acompaña un pequeño cortejo de {n} lunas.',
+    'Tiene {n} lunas, y casi siempre hay alguna despierta.',
+    'Con {n} lunas, siempre hay una tapando a otra.',
+    'Sus {n} lunas solo se ponen en fila de vez en cuando. Es buen momento para la foto.',
+  ],
+  huracan: [
+    'Un huracán del tamaño de un país gira sin salirse de su hemisferio.',
+    'Desde la órbita se ven los ciclones enroscarse sobre el mar.',
+    'El ojo del huracán está despejado, y por él se ve el mar, muy tranquilo.',
+    'Hay un huracán en marcha. No va a ningún sitio en particular.',
+  ],
+  polvo: [
+    'Una tormenta de polvo cubre ahora mismo una región entera.',
+    'El polvo que levanta el viento tiñe el cielo durante semanas.',
+    'Hay una tormenta de polvo del tamaño de un país. Pulcro no ha querido mirar.',
+    'Cuando pasa la tormenta de polvo, el paisaje es otro y nadie lo comenta.',
+  ],
+  geiser: [
+    'Los géiseres sueltan agua al espacio, y el hielo se queda en órbita una temporada.',
+    'Los géiseres saltan cada pocas horas. Se podría poner una tetera en hora con ellos.',
+  ],
+  penacho: [
+    'Los penachos de los volcanes suben cientos de kilómetros y caen abiertos como un paraguas.',
+    'Los volcanes van dibujando un anillo de ceniza a su alrededor, como quien fuma en pipa.',
+  ],
+  bruma: [
+    'Por encima flotan varias capas de bruma, finas como papel de calco.',
+    'De perfil se cuentan las capas de bruma, una encima de otra.',
+  ],
+  caras: [
+    'Siempre muestra la misma cara a su estrella: en un lado es de día y en el otro, de noche, y así llevan toda la vida.',
+    'Una cara vive de día y la otra, de noche. No se han visto nunca.',
+  ],
+};
+
+/* ---------- Frases calculadas con los datos de cada planeta ---------- */
+
+const num = (x, dec = 0) => x.toLocaleString('es-ES', { maximumFractionDigits: dec });
+const grados = (t) => `${t < 0 ? '−' : ''}${num(Math.abs(t))}\u00a0°C`;
+const FIRMES = new Set(['rocoso', 'desertico', 'tundra', 'volcanico', 'helado', 'hierro', 'oro', 'cobre', 'diamante', 'obsidiana', 'sal', 'azufre', 'malaquita', 'ambar', 'amatista', 'opalo', 'bismuto', 'marmol']);
+/** [peso, frase]. La función devuelve algo falso si no viene a cuento. Pesan menos las que valen para casi cualquier mundo. d: lo que recibe redacta(). */
+const DATOS = [
+  [3, (d) => !d.gas && d.g < 0.35 && `Con la gravedad que hay, un salto corriente sube a ${num(0.5 / d.g, 1)}\u00a0m. Bajar es otro rato.`],
+  [3, (d) => !d.gas && d.g < 0.35 && `Un kilo de café pesa aquí ${num(Math.max(1, Math.round(d.g * 1000)))}\u00a0g y dura lo mismo.`],
+  [3, (d) => !d.gas && d.g >= 0.35 && d.g < 0.86 && `Aquí todo pesa un ${Math.round((1 - d.g) * 100)}\u00a0% menos, también las cajas de la mudanza.`],
+  [3, (d) => !d.gas && d.g > 0.92 && d.g < 1.08 && 'La gravedad es casi la de casa: una taza de café pesa lo que una taza de café.'],
+  [3, (d) => !d.gas && d.g > 1.3 && `Aquí todo pesa ${num(d.g, 1)} veces lo que en casa. La siesta deja de ser opcional.`],
+  [1, (d) => !d.gas && d.escape > 0.4 && d.escape < 14 && `Para despegar hacen falta ${num(d.escape, 1)}\u00a0km/s. La Libélula los da al segundo intento.`],
+  [3, (d) => FIRMES.has(d.tipo) && d.radioKm >= 1700 && `Dar la vuelta a pie, sin parar a merendar, lleva ${num((2 * Math.PI * d.radioKm) / 120)} días.`],
+  [3, (d) => FIRMES.has(d.tipo) && d.radioKm < 1700 && `El horizonte queda a ${num(Math.sqrt(2 * d.radioKm * 0.0017), 1)}\u00a0km. Da tiempo a ir a mirar qué hay detrás y volver con el café caliente.`],
+  [3, (d) => d.tipo === 'ciudad' && `Cruzarla en metro de punta a punta son ${num((Math.PI * d.radioKm) / 1920)} días, sin contar los transbordos.`],
+  [3, (d) => !d.fijo && d.dia < 16 && `Amanece cada ${num(d.dia, 1)}\u00a0h. A la segunda vez ya no pilla por sorpresa.`],
+  [3, (d) => !d.fijo && d.dia >= 16 && d.dia < 22 && `El día dura ${num(d.dia, 1)}\u00a0h. Las que faltan se quitan de los recados.`],
+  [3, (d) => !d.fijo && d.dia >= 22 && d.dia < 27 && `El día dura ${num(d.dia, 1)}\u00a0h, casi como en casa. Cuesta no quedarse.`],
+  [2, (d) => !d.fijo && d.dia >= 27 && d.dia < 72 && `El día dura ${num(d.dia, 1)}\u00a0h, y las ${num(d.dia - 24, 1)} que sobran van enteras a la sobremesa.`],
+  [3, (d) => !d.fijo && d.dia >= 72 && `Un día dura aquí ${num(d.dia / 24, 1)} de los de casa. Se madruga una vez y ya está hecho.`],
+  [3, (d) => !d.gas && d.t <= -120 && `Hace ${grados(d.t)}. El aliento no hace nube: tintinea.`],
+  [3, (d) => !d.gas && d.t > -120 && d.t < -8 && `Hace ${grados(d.t)}. Nada que no arreglen dos mantas y una sopa.`],
+  [3, (d) => !d.gas && d.t >= 14 && d.t <= 27 && `Hace ${grados(d.t)}: manga corta, y una chaqueta por si refresca.`],
+  [3, (d) => !d.gas && d.t > 48 && d.t <= 200 && `Hace ${grados(d.t)} a la sombra. Falta encontrar la sombra.`],
+  [3, (d) => !d.gas && d.t > 330 && d.t < 800 && `Hace ${grados(d.t)}. El plomo sería aquí un refresco.`],
+  [3, (d) => !d.gas && d.t >= 800 && `Hace ${grados(d.t)}. El pan se tuesta solo, y por los dos lados a la vez.`],
+  [2, (d) => d.gas && d.t < 0 && `En lo alto de las nubes hace ${grados(d.t)}, y corre el aire.`],
+  [3, (d) => /respirable/.test(d.aire) && !/casi/.test(d.aire) && 'El aire se respira sin casco. MALK-OS recomienda casco de todas formas.'],
+  [3, (d) => d.gas && d.densidad < 1 && `Pesa tan poco para su tamaño que flotaría en una bañera. Habría que encontrar una de ${num(Math.ceil(d.radioKm / 4500) * 10000)}\u00a0km.`],
+  [3, (d) => d.gas && d.radioKm > 30000 && `Dentro cabrían ${num(Math.round((d.radioKm / 6371) ** 3))} Tierras, y quedaría sitio para las llaves.`],
+  [3, (d) => d.lunas.length === 1 && `Su única luna se llama ${d.lunas[0].nombre} y enseña siempre la misma cara, la buena.`],
+  [3, (d) => d.lunas.length === 2 && `Sus dos lunas, ${d.lunas[0].nombre} y ${d.lunas[1].nombre}, se adelantan por turnos y ninguna lleva la cuenta.`],
+  [3, (d) => {
+    if (d.lunas.length < 3) return null;
+    const mayor = d.lunas.reduce((a, b) => (b.radio > a.radio ? b : a)), veloz = d.lunas[0];
+    return `De sus ${d.lunas.length} lunas, ${mayor.nombre} es la más grande ${mayor === veloz ? 'y también la que más corre' : `y ${veloz.nombre}, la que más corre`}.`;
+  }],
+  [2, (d) => !d.gas && d.tipo !== 'ciudad' && !d.lunas.length && !d.anillos && !d.acompanado && !d.fijo && 'No tiene lunas, así que la noche es noche de verdad y se ve todo lo demás.'],
+];
+
+function fill(tpl, vars) {
+  return tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '').replace(/(?<!\p{L})([Dd]e|[Aa]) el(?!\p{L})/gu, '$1l');
+}
+
+/**
+ * Las frases de la ficha. Todo sale de un azar propio, para que cambiar un texto no cambie el planeta.
+ * d: { tipo, variante, gas, g, escape, radioKm, densidad, t, dia, fijo, aire, lunas, anillos, anchoAnillos, acompanado, aurora, rasgos, anomalia, contexto }
+ */
+function redacta(seed, d) {
+  const r = makeRng(seed, 'lore');
+  const ciclo = r.int(212, 989);
+  const v = {
+    ciclo, doblada: 1026 - ciclo, reciente: r.int(1010, 1025), nave: r.pick(NAVES), pulso: r.int(3, 41), cuenta: num(r.int(1200, 98000)), rato: r.int(40, 700), piedras: r.int(12, 940),
+    lugar: r.pick(LUGARES[d.tipo]), aurora: d.aurora, n: d.lunas.length, anillos: num(d.anchoAnillos),
+  };
+  const di = (lista) => fill(r.pick(lista), v);
+  const donde = d.gas ? 'gas' : d.tipo === 'ciudad' ? 'ciudad' : 'suelo';
+  const R = RETRATO[d.tipo];
+  const origen = di(ORIGEN);
+  const retrato = di(Array.isArray(R) ? R : R[d.variante] ?? Object.values(R)[0]);
+  const rasgo = d.rasgos.length && r.chance(0.7) ? di(RASGOS[r.pick(d.rasgos)]) : null;
+  const datos = DATOS.map(([peso, f]) => [f(d), peso]).filter(([frase]) => frase);
+  const dato = datos.length ? r.weighted(datos) : null;
+  // La mitad de las veces habla el sitio y la otra mitad, cualquiera
+  const leyenda = di(LEYENDAS[r.chance(0.5) ? donde : 'todos']);
+  const bajada = donde !== 'suelo' ? donde : d.t > 150 ? 'horno' : 'templado';
+  const consejo = di(CONSEJOS[r.chance(0.4) ? bajada : 'todos']);
+  // El final y el orden también cambian: con el mismo esqueleto, todas las fichas suenan igual
+  const lleno = !!d.anomalia && !!rasgo;
+  const final = r.weighted(lleno ? [[[leyenda], 4], [[dato], 3], [[consejo], 2]] : [[[dato, leyenda], 5], [[leyenda, consejo], 3], [[dato, consejo], 3], [[leyenda], 2]]);
+  const orden = r();
+  const frases = orden < 0.5 ? [origen, retrato, d.anomalia, rasgo, d.contexto, ...final]
+    : orden < 0.8 || !d.anomalia ? [retrato, d.anomalia, rasgo, origen, d.contexto, ...final]
+      : [d.anomalia, retrato, rasgo, origen, d.contexto, ...final];
+  return frases.filter(Boolean);
 }
 
 /* ================================================================== */
@@ -1244,21 +1753,54 @@ const OPUESTOS = {
 };
 
 const ANOMALIAS = {
-  binario: { nombre: 'Planeta doble', descr: 'Orbita junto a {comp}, un compañero de tamaño parecido, alrededor de un centro común. Los dos se muestran siempre la misma cara.' },
-  triple: { nombre: 'Sistema triple', descr: 'Forma un trío con {comp} y {comp2}, encajados en órbitas que en teoría no deberían ser estables.' },
-  roseta: { nombre: 'Roseta de Klemperer', descr: 'Tres mundos casi gemelos giran en formación de triángulo perfecto, como un tiovivo celeste.' },
-  contacto: { nombre: 'Planetas en contacto', descr: 'Está fundido con {comp}: dos mundos que se tocan y comparten un cinturón de niebla.' },
-  puente: { nombre: 'Puente de materia', descr: 'Un río de materia fluye de {comp} hacia él a través del vacío.' },
-  cola: { nombre: 'Cola de evaporación', descr: 'Su estrella le arranca la atmósfera y la estira en una cola larga, como la de un cometa.' },
-  anilloPolar: { nombre: 'Anillo polar', descr: 'Sus anillos giran de polo a polo, algo que ningún modelo sabe explicar.' },
-  dobleAnillo: { nombre: 'Anillos cruzados', descr: 'Tiene dos sistemas de anillos con inclinaciones distintas que se cruzan en el cielo.' },
-  impacto: { nombre: 'Gran cuenca de impacto', descr: 'Una cuenca de impacto gigantesca, rodeada de anillos de montañas, domina un hemisferio.' },
-  hexagono: { nombre: 'Hexágono polar', descr: 'Sobre su polo norte gira una corriente en chorro con forma de hexágono perfecto.' },
-  retrogrado: { nombre: 'Rotación retrógrada', descr: 'Gira al revés que casi todos sus vecinos: allí el sol sale por el oeste.' },
-  ojo: { nombre: 'Mundo ojo', descr: 'Mira siempre a su estrella: un ojo de mar y desierto rodeado de hielo, con toda la vida en el borde del párpado.' },
-  informe: { nombre: 'Mundo sin redondear', descr: 'Es tan pequeño que su gravedad no ha podido redondearlo: más patata que planeta, con todo el cariño.' },
+  binario: ['Planeta doble',
+    'Orbita junto a {comp}, un compañero de tamaño parecido, alrededor de un centro común. Los dos se muestran siempre la misma cara.',
+    '{comp} está siempre en el mismo punto de su cielo, muy grande y muy quieto.',
+    'No es un planeta con luna: {comp} y él giran uno alrededor del otro, como quien baila agarrado.',
+    'Es la mitad de una pareja. La otra mitad es {comp}, y ninguno de los dos se ha adelantado nunca.'],
+  triple: ['Sistema triple',
+    'Forma un trío con {comp} y {comp2}, en unas órbitas que en teoría no deberían ser estables.',
+    '{comp} y {comp2} giran con él. MALK-OS recalcula las tres órbitas cada mañana, y cada mañana se sorprende.',
+    'En su cielo hay dos mundos más, {comp} y {comp2}, y siempre se queda uno de guardia.'],
+  roseta: ['Roseta de Klemperer',
+    'Tres mundos casi gemelos giran en formación de triángulo perfecto, como un tiovivo.',
+    'Él, {comp} y {comp2} giran en triángulo y siempre a la misma distancia. Ninguno ha alcanzado nunca a otro.'],
+  contacto: ['Planetas en contacto',
+    'Está fundido con {comp}: dos mundos que se tocan y comparten un cinturón de niebla.',
+    '{comp} y él se tocan por el ecuador. Se podría ir de uno a otro sin nave, con calma y buenos zapatos.'],
+  puente: ['Puente de materia',
+    'Un río de materia fluye de {comp} hacia él a través del vacío.',
+    'Un hilo de gas va de {comp} hasta él. Lleva tanto tiempo que ya parece un camino.'],
+  cola: ['Cola de evaporación',
+    'Su estrella le va soplando la atmósfera y la estira en una cola larga, como la de un cometa.',
+    'Va dejando detrás una cola de gas, como quien pasea con una bufanda larga.'],
+  anilloPolar: ['Anillo polar',
+    'Sus anillos giran de polo a polo, algo que ningún modelo sabe explicar.',
+    'Los anillos le pasan por los polos, como el aro de un llavero.'],
+  dobleAnillo: ['Anillos cruzados',
+    'Tiene dos sistemas de anillos con inclinaciones distintas que se cruzan en el cielo.',
+    'Dos juegos de anillos se cruzan en ángulo. De lejos parece un átomo de los de los dibujos.'],
+  impacto: ['Gran cuenca de impacto',
+    'Una cuenca de impacto enorme, rodeada de anillos de montañas, ocupa buena parte de un hemisferio.',
+    'Algo grande cayó aquí hace mucho, y las montañas siguen puestas en corro alrededor.'],
+  hexagono: ['Hexágono polar',
+    'Sobre su polo norte gira una corriente en chorro con forma de hexágono perfecto.',
+    'Tiene un hexágono de nubes en el polo. En la sala de juegos se ha comentado mucho.'],
+  retrogrado: ['Rotación retrógrada',
+    'Gira al revés que casi todos sus vecinos: allí el sol sale por el oeste.',
+    'Da vueltas al revés que los demás. Vega dice que es zurdo.',
+    'El sol sale por el oeste y se pone por el este. Con el primer café no se nota.'],
+  ojo: ['Mundo ojo',
+    'Mira siempre a su estrella: un ojo de mar y desierto rodeado de hielo, con toda la vida en el borde del párpado.',
+    'Una cara está siempre al sol y la otra, siempre de noche. En la raya entre las dos atardece desde que hay registros.'],
+  informe: ['Mundo sin redondear',
+    'Es tan pequeño que su gravedad no ha podido redondearlo: más patata que planeta, con todo el cariño.',
+    'No llegó a hacerse redondo. A cambio tiene más esquinas donde apoyarse que ningún otro.'],
 };
-const anom = (k, vars = {}) => ({ clave: k, nombre: ANOMALIAS[k].nombre, descripcion: fill(ANOMALIAS[k].descr, vars) });
+function anom(seed, clave, vars = {}) {
+  const [nombre, ...frases] = ANOMALIAS[clave];
+  return { clave, nombre, descripcion: fill(makeRng(seed, `anomalia-${clave}`).pick(frases), vars) };
+}
 
 function companionTipo(arng, tipo, gas) {
   const rel = arng.weighted([['gemelo', 3], ['opuesto', 4], ['libre', 4]]);
@@ -1371,7 +1913,6 @@ const MOON_COUNT = {
   jupiter_caliente: [[0, 6], [1, 1]],
   mini_neptuno: [[0, 3], [1, 3], [2, 2], [3, 1]],
 };
-/** Clases de tamaño con nombre propio. */
 /** «Mundo de ópalo» + «de ópalo lechoso» -> «Mundo de ópalo lechoso»; «Mundo de metano» + «de lagos…» -> «con lagos…». */
 function describe(tipo, variante) {
   if (!variante) return tipo;
@@ -1393,7 +1934,7 @@ function moonSpec(rng, planetName, i, giant) {
   const tipo = rng.weighted([['rocoso', 6], ['helado', giant ? 7 : 2.5], ['volcanico', giant ? 1 : 0.5], ['desertico', 1], ['tundra', giant ? 0.5 : 0.3],
     ['oceanico', 0.3], ['azufre', giant ? 2 : 0.3], ['metano', giant ? 1 : 0.1], ['hierro', 0.4], ['sal', 0.3], ['diamante', 0.2], ['amatista', 0.2], ['ciudad', 0.15]]);
   const r = giant ? rng.range(0.04, 0.16) : rng.range(0.08, 0.27);
-  const nombre = rng.chance(0.5) ? makeWord(rng, 2, 2) : `${planetName.split(' ')[0]} ${String.fromCharCode(98 + i)}`;
+  const nombre = nombraLuna(rng, planetName, i);
   return { nombre, tipo, radio: r, distancia: 0, periodo: 0, inclinacion: rng.range(-0.3, 0.3) + (rng.chance(0.08) ? rng.range(0.5, 1.2) : 0), fase: rng.range(0, Math.PI * 2), seed: Math.floor(rng() * 1e9).toString(36) };
 }
 
@@ -1409,9 +1950,9 @@ export function planetSpec(seedIn, opts = {}) {
   const T = PLANET_TYPES[tipo];
   const P = PHYS[tipo];
   const rng = makeRng(seed, 'meta');
-  const nombre = makePlanetName(rng);
+  const nombre = nombraPlaneta(rng);
   const designacion = `MKV-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f'])}`;
-  const sector = `${makeWord(rng, 2, 2)}-${rng.int(1, 12)}`;
+  const sector = `${makeWord(rng, 2, 2)}-${rng.int(1, 40)}`;
   const gas = T.gas;
 
   let radioKm = Math.round(rng.logRange(P.r[0], P.r[1]));
@@ -1458,8 +1999,8 @@ export function planetSpec(seedIn, opts = {}) {
       if (modo) {
         multiple = buildMultiple(modo, { seed, tipo, gas, radioKm, masaTierras: masaRaw, arng, opts, nombre, alcance });
         loreVars = multiple.vars;
-        anomalias.push(anom(modo, loreVars));
-        if (multiple.visual.puente) anomalias.push(anom('puente', loreVars));
+        anomalias.push(anom(seed, modo, loreVars));
+        if (multiple.visual.puente) anomalias.push(anom(seed, 'puente', loreVars));
         acopladoMarea = true;
         visual.spin = 0;
       }
@@ -1468,42 +2009,42 @@ export function planetSpec(seedIn, opts = {}) {
     if (arng.chance(tailChance)) {
       const tc = arng.pick([0xffb347, 0xff7fbf, 0x9fd8ff, visual.atm.color]);
       visual.cola = { color: tc, longitud: Math.min(arng.range(4, 9), Math.max(3.5, alcance)), cantidad: arng.int(1000, 1700) };
-      anomalias.push(anom('cola'));
+      anomalias.push(anom(seed, 'cola'));
     }
     if (visual.anillos.length && arng.chance(0.06)) {
       visual.anillos[0].tilt = Math.PI / 2 + arng.range(-0.15, 0.15);
-      anomalias.push(anom('anilloPolar'));
+      anomalias.push(anom(seed, 'anilloPolar'));
     } else if (!visual.anillos.length && arng.chance(0.02)) {
       const R = anillo(arng, arng.pick(['gema', 'hielo', 'roca']));
       R.tilt = Math.PI / 2 + arng.range(-0.15, 0.15);
       visual.anillos.push(R);
-      anomalias.push(anom('anilloPolar'));
+      anomalias.push(anom(seed, 'anilloPolar'));
     }
     if (visual.anillos.length === 1 && arng.chance(0.08)) {
       const R0 = visual.anillos[0], R = anillo(arng, arng.pick(['gema', 'hielo', 'polvo', 'roca']));
       R.inner = R0.outer + arng.range(0.1, 0.4); R.outer = R.inner + arng.range(0.3, 0.8);
       R.tilt = R0.tilt + arng.range(0.5, 1.1) * (arng.chance(0.5) ? 1 : -1); R.yaw = arng.range(0, Math.PI);
       visual.anillos.push(R);
-      anomalias.push(anom('dobleAnillo'));
+      anomalias.push(anom(seed, 'dobleAnillo'));
     }
     if (!gas && !vivos && visual.suelo.cuerpo !== 'ciudad' && !visual.relieve.fac && !visual.forma && arng.chance(0.09)) {
       visual.relieve.cuenca = [...randomDir(arng, -0.6, 0.6), arng.range(0.28, 0.5)];
-      anomalias.push(anom('impacto'));
+      anomalias.push(anom(seed, 'impacto'));
     }
-    if (visual.gasP?.hexa[1]) anomalias.push(anom('hexagono'));
+    if (visual.gasP?.hexa[1]) anomalias.push(anom(seed, 'hexagono'));
     if (vivos && !multiple && !acopladoMarea && arng.chance(0.08)) acopladoMarea = true;
     if (!acopladoMarea && arng.chance(0.06)) {
       visual.spin = -Math.abs(visual.spin);
-      anomalias.push(anom('retrogrado'));
+      anomalias.push(anom(seed, 'retrogrado'));
     }
   }
   // Mundos acoplados con clima: el punto que mira a la estrella es el más cálido
   if (acopladoMarea && vivos && !multiple && !opts._companero) {
     visual.suelo.ojo = [1, 0, 0, 1];
     visual.suelo.clima = [Math.max(0.5, visual.suelo.clima[0]), 0, visual.suelo.clima[2], visual.suelo.clima[3]];
-    anomalias.push(anom('ojo'));
+    anomalias.push(anom(seed, 'ojo'));
   }
-  if (visual.forma) anomalias.push(anom('informe'));
+  if (visual.forma) anomalias.push(anom(seed, 'informe'));
   if (acopladoMarea) visual.spin = 0;
   if (multiple) nLunas = Math.min(nLunas, 2);
   // Sitio para las lunas: por fuera de los anillos y de los compañeros, y dentro del alcance
@@ -1514,33 +2055,38 @@ export function planetSpec(seedIn, opts = {}) {
   compat(visual);
 
   const lunas = [];
-  for (let i = 0; i < nLunas; i++) lunas.push(moonSpec(rng, nombre, i, giant));
+  for (let i = 0; i < nLunas; i++) {
+    const l = moonSpec(rng, nombre, i, giant);
+    for (let k = 0; l.nombre === nombre || lunas.some((o) => o.nombre === l.nombre); k++) l.nombre = NOMBRES.nombreLuna(makeRng(`${seed} ${i} ${k}`, 'luna'));
+    lunas.push(l);
+  }
 
   const periodoOrbital = opts.contexto?.periodoDias;
   const duracionDia = multiple ? +multiple.meta.periodoHoras.toFixed(1)
     : acopladoMarea ? +((periodoOrbital ?? rng.range(3, 40)) * 24).toFixed(1) : diaRand;
 
-  // Lore
-  const lunasTxt = nLunas === 0 ? 'nada que se vea' : nLunas === 1 ? 'su única luna' : `sus ${nLunas} lunas`;
-  const vars = { ciclo: rng.int(212, 989), sonda: rng.pick(SONDAS), pulso: rng.int(3, 41), lugar: rng.pick(LUGARES[tipo]), lunasTxt, aurora: visual.auroraNombre, n: nLunas, ...loreVars };
-  const generica = fill(rng.pick(DESCR[tipo]), vars);
-  const lore = [fill(rng.pick(ORIGEN), vars), LORE_VARIANTE[tipo]?.[visual.variante] ?? generica];
-  if (anomalias.length) lore.push(anomalias[0].descripcion);
+  // Textos
   const rasgos = [];
-  if (visual.auroras) rasgos.push(RASGO_AURORA);
-  if (visual.rayos) rasgos.push(RASGO_RAYOS);
-  if (visual.anillos.length) rasgos.push(RASGO_ANILLOS);
-  if (nLunas >= 4) rasgos.push(RASGO_MUCHAS_LUNAS);
-  if (visual.nubes?.cic.length) rasgos.push(RASGO_HURACAN);
-  if (visual.nubes?.polvo) rasgos.push(RASGO_POLVO);
-  if (rasgos.length && rng.chance(0.75)) lore.push(fill(rng.pick(rng.pick(rasgos)), vars));
+  if (visual.auroras) rasgos.push('aurora');
+  if (visual.rayos) rasgos.push('rayos');
+  if (visual.anillos.length) rasgos.push('anillos');
+  if (nLunas >= 4) rasgos.push('lunas');
+  if (visual.nubes?.cic.length) rasgos.push('huracan');
+  if (visual.nubes?.polvo) rasgos.push('polvo');
+  if (visual.penachos) rasgos.push(visual.penachos[0].tipo ? 'penacho' : 'geiser');
+  if (visual.brumaAlta) rasgos.push('bruma');
+  const caraFija = acopladoMarea && !multiple && !opts._companero;
+  let contexto = null;
   if (opts.contexto?.estrella) {
     const c = opts.contexto;
-    const dist = Number.isFinite(c.aUA) ? ` a ${c.aUA.toLocaleString('es-ES', { maximumFractionDigits: 2 })} UA` : '';
-    lore.push(acopladoMarea && !multiple ? `Orbita ${c.estrella}${dist} mostrándole siempre la misma cara.` : `Orbita ${c.estrella}${dist}${c.periodoDias ? `, con un año de ${Math.round(c.periodoDias).toLocaleString('es-ES')} días` : ''}.`);
-  } else if (acopladoMarea && !multiple && !opts._companero && !visual.suelo.ojo) lore.push('Siempre muestra la misma cara a su estrella: un lado de día eterno y otro de noche sin fin.');
-  lore.push(fill(rng.pick(LEYENDAS), vars));
-  if (rng.chance(0.55)) lore.push(rng.pick(CONSEJOS));
+    const lejos = Number.isFinite(c.aUA) ? ` a ${num(c.aUA, 2)}\u00a0UA` : '';
+    contexto = acopladoMarea && !multiple ? `Orbita ${c.estrella}${lejos} mostrándole siempre la misma cara.` : `Orbita ${c.estrella}${lejos}${c.periodoDias ? `, con un año de ${num(Math.round(c.periodoDias))} días` : ''}.`;
+  } else if (caraFija && !visual.suelo.ojo) contexto = makeRng(seed, 'caras').pick(RASGOS.caras);
+  const lore = redacta(seed, {
+    tipo, variante: visual.variante, gas, g: gravedad, escape: velocidadEscape, radioKm, densidad, t: temperatura, dia: duracionDia, fijo: acopladoMarea, aire: atmosfera,
+    lunas, anillos: visual.anillos.length > 0, anchoAnillos: visual.anillos.length ? Math.round((visual.anillos[0].outer - visual.anillos[0].inner) * radioKm / 100) * 100 : 0,
+    acompanado: !!multiple || !!opts._companero, aurora: visual.auroraNombre, rasgos, anomalia: anomalias[0]?.descripcion, contexto,
+  });
 
   const etiquetas = [];
   const clase = claseTamano(radioKm, gas);
