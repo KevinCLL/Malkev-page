@@ -5,18 +5,18 @@
 
 const PANT_VERT = /* glsl */`
 precision highp samplerCube;
-uniform vec3 uLightDir;
+uniform vec3 uLightDir;uniform float uRadG;
 varying vec3 vObj;varying vec3 vW;varying vec3 vCam;varying vec3 vLuz;
 #ifdef FORMA
 uniform samplerCube uRelieve;uniform vec4 uForma;
 #endif
 void main(){
-  vObj=position;vec3 p=position;
+  vObj=position/uRadG;vec3 p=position;
 #ifdef FORMA
   p*=1.0+uForma.x*uForma.w*(textureLod(uRelieve,normalize(position),uForma.z).a-uForma.y);
 #endif
   vLuz=uLightDir*mat3(modelMatrix);
-  vCam=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz;
+  vCam=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz/uRadG;
   vec4 w=modelMatrix*vec4(p,1.0);vW=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;

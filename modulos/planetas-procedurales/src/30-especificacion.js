@@ -1,0 +1,319 @@
+/* ================================================================== */
+/*  Anomalías y sistemas múltiples                                       */
+/* ================================================================== */
+
+const OPUESTOS = {
+  volcanico: ['helado', 'oceanico'], helado: ['volcanico', 'magma'], magma: ['helado', 'oceanico'], desertico: ['oceanico', 'vergel'],
+  oceanico: ['desertico', 'volcanico'], vergel: ['desertico', 'sal'], continental: ['rocoso', 'desertico'], tundra: ['pantanoso', 'desertico'],
+  pantanoso: ['tundra', 'sal'], rocoso: ['continental', 'vergel'], archipielago: ['desertico', 'helado'], invernadero: ['helado'], metano: ['volcanico'],
+  gaseoso: ['gigante_helado'], gigante_helado: ['gaseoso', 'jupiter_caliente'], jupiter_caliente: ['gigante_helado'], mini_neptuno: ['gaseoso'],
+  hierro: ['oro', 'sal'], oro: ['hierro', 'obsidiana'], cobre: ['malaquita'], diamante: ['obsidiana'], obsidiana: ['diamante', 'sal'],
+  sal: ['obsidiana', 'oceanico'], azufre: ['helado'], malaquita: ['cobre', 'marmol'], ambar: ['obsidiana'], amatista: ['oro', 'marmol'], opalo: ['obsidiana'],
+  bismuto: ['mercurio'], marmol: ['obsidiana', 'malaquita'], mercurio: ['bismuto', 'oro'], ciudad: ['vergel', 'rocoso'],
+};
+
+const ANOMALIAS = {
+  binario: { nombre: 'Planeta doble', descr: 'Orbita junto a {comp}, un compañero de tamaño parecido, alrededor de un centro común. Los dos se muestran siempre la misma cara.' },
+  triple: { nombre: 'Sistema triple', descr: 'Forma un trío con {comp} y {comp2}, encajados en órbitas que en teoría no deberían ser estables.' },
+  roseta: { nombre: 'Roseta de Klemperer', descr: 'Tres mundos casi gemelos giran en formación de triángulo perfecto, como un tiovivo celeste.' },
+  contacto: { nombre: 'Planetas en contacto', descr: 'Está fundido con {comp}: dos mundos que se tocan y comparten un cinturón de niebla.' },
+  puente: { nombre: 'Puente de materia', descr: 'Un río de materia fluye de {comp} hacia él a través del vacío.' },
+  cola: { nombre: 'Cola de evaporación', descr: 'Su estrella le arranca la atmósfera y la estira en una cola larga, como la de un cometa.' },
+  anilloPolar: { nombre: 'Anillo polar', descr: 'Sus anillos giran de polo a polo, algo que ningún modelo sabe explicar.' },
+  dobleAnillo: { nombre: 'Anillos cruzados', descr: 'Tiene dos sistemas de anillos con inclinaciones distintas que se cruzan en el cielo.' },
+  impacto: { nombre: 'Gran cuenca de impacto', descr: 'Una cuenca de impacto gigantesca, rodeada de anillos de montañas, domina un hemisferio.' },
+  hexagono: { nombre: 'Hexágono polar', descr: 'Sobre su polo norte gira una corriente en chorro con forma de hexágono perfecto.' },
+  retrogrado: { nombre: 'Rotación retrógrada', descr: 'Gira al revés que casi todos sus vecinos: allí el sol sale por el oeste.' },
+  ojo: { nombre: 'Mundo ojo', descr: 'Mira siempre a su estrella: un ojo de mar y desierto rodeado de hielo, con toda la vida en el borde del párpado.' },
+  informe: { nombre: 'Mundo sin redondear', descr: 'Es tan pequeño que su gravedad no ha podido redondearlo: más patata que planeta, con todo el cariño.' },
+};
+const anom = (k, vars = {}) => ({ clave: k, nombre: ANOMALIAS[k].nombre, descripcion: fill(ANOMALIAS[k].descr, vars) });
+
+function companionTipo(arng, tipo, gas) {
+  const rel = arng.weighted([['gemelo', 3], ['opuesto', 4], ['libre', 4]]);
+  if (rel === 'gemelo') return { tipo, rel };
+  if (rel === 'opuesto' && OPUESTOS[tipo]) return { tipo: arng.pick(OPUESTOS[tipo]), rel };
+  const pool = Object.entries(listPlanetTypes()).filter(([, t]) => !!t.gas === !!gas);
+  return { tipo: arng.weighted(pool.map(([k, t]) => [k, t.peso ?? 1])), rel: 'libre' };
+}
+
+function buildMultiple(modo, ctx) {
+  const { seed, tipo, gas, radioKm, masaTierras, arng, opts, nombre } = ctx;
+  const nComp = modo === 'roseta' || modo === 'triple' ? 2 : 1;
+  const comps = [];
+  for (let i = 0; i < nComp; i++) {
+    const { tipo: ct, rel } = companionTipo(arng, tipo, gas);
+    const rr = modo === 'roseta' ? arng.range(0.82, 1.0) : modo === 'contacto' ? arng.range(0.5, 0.95) : i === 0 ? arng.range(0.4, 1.0) : arng.range(0.25, 0.7);
+    const cseed = `${seed}-${String.fromCharCode(98 + i)}`;
+    const copts = { tipo: ct, radioKm: Math.round(radioKm * rr), lunas: 0, _companero: true, acopladoMarea: true, contexto: opts.contexto ?? null };
+    if (Number.isFinite(opts.temperatura)) copts.temperatura = opts.temperatura;
+    const cs = planetSpec(cseed, copts);
+    const realRatio = cs.meta?.radioKm ? cs.meta.radioKm / radioKm : rr;
+    comps.push({ seed: cseed, tipo: ct, rel, opts: copts, spec: cs, escala: Math.min(1.2, Math.max(0.25, realRatio)), registrado: !!OWNER[ct] });
+  }
+  const c0 = comps[0];
+  let geo;
+  if (modo === 'contacto') {
+    const d = (1 + c0.escala) * arng.range(0.84, 0.92);
+    geo = [{ distancia: d, angulo: 0, orbita: 'interna' }];
+  } else if (modo === 'roseta') {
+    const d = (1 + Math.max(c0.escala, comps[1].escala)) * arng.range(1.9, 2.6);
+    geo = [{ distancia: d, angulo: 0, orbita: 'interna' }, { distancia: d, angulo: Math.PI / 3, orbita: 'interna' }];
+  } else if (modo === 'triple') {
+    const d1 = (1 + c0.escala) * arng.range(1.7, 2.4);
+    geo = [{ distancia: d1, angulo: 0, orbita: 'interna' }, { distancia: d1 * arng.range(1.9, 2.4) + comps[1].escala, angulo: arng.range(0, Math.PI * 2), orbita: 'externa' }];
+  } else {
+    geo = [{ distancia: (1 + c0.escala) * arng.range(1.7, 3.0), angulo: 0, orbita: 'interna' }];
+  }
+  comps.forEach((c, i) => Object.assign(c, geo[i]));
+
+  const periodoInterno = modo === 'contacto' ? arng.range(110, 160) : modo === 'roseta' ? arng.range(70, 110) : arng.range(60, 110);
+  const periodoExterno = arng.range(150, 240);
+  const inclinacion = arng.range(-0.22, 0.22);
+  const inclinacionExterna = arng.range(-0.4, 0.4);
+
+  // Periodo físico del par interno (Kepler)
+  const m1 = masaTierras * 5.972e24;
+  const m2 = (c0.spec.meta?.masaTierras ?? masaTierras * c0.escala ** 3) * 5.972e24;
+  const aKm = c0.distancia * radioKm;
+  const periodoHoras = (2 * Math.PI * Math.sqrt(aKm ** 3 / (6.674e-20 * (m1 + m2)))) / 3600;
+
+  let puente = null;
+  if ((modo === 'binario' && c0.distancia < (1 + c0.escala) * 2.5 && arng.chance(0.45)) || (modo === 'contacto' && arng.chance(0.3))) {
+    const dv = c0.spec.visual;
+    let color = 0x99ccff;
+    if (dv) {
+      if (dv.emissive) color = dv.emissive;
+      else if (dv.type === 6) color = dv.gasPal?.[4] ?? dv.atmoColor;
+      else if (dv.sea > 0) color = 0xa8dcff;
+      else color = dv.atmoColor ?? color;
+    }
+    puente = { donante: 0, color, velocidad: arng.range(0.05, 0.10) };
+  }
+
+  const n0 = c0.spec.meta?.nombre ?? 'su gemelo';
+  const n1 = comps[1]?.spec.meta?.nombre ?? '';
+  const nombreSistema = modo === 'roseta' ? `Roseta de ${nombre}` : modo === 'triple' ? `Trío de ${nombre}` : modo === 'contacto' ? `${nombre.split(' ')[0]}-${n0.split(' ')[0]}` : `${nombre} y ${n0}`;
+  return {
+    meta: {
+      modo, nombre: nombreSistema,
+      separacionKm: Math.round(aKm), periodoHoras: +periodoHoras.toFixed(1),
+      miembros: comps.map((c) => ({ ...c.spec.meta, relacion: c.rel, distanciaRadios: +c.distancia.toFixed(2) })),
+      puenteDeMateria: !!puente,
+    },
+    visual: {
+      modo, inclinacion, inclinacionExterna, periodoInterno, periodoExterno, puente,
+      bloqueado: true,
+      companeros: comps.map((c) => ({ seed: c.seed, tipo: c.tipo, opts: c.opts, visual: c.spec.visual ?? null, meta: c.spec.meta, registrado: c.registrado, escala: c.escala, distancia: c.distancia, angulo: c.angulo, orbita: c.orbita })),
+    },
+    vars: { comp: n0, comp2: n1 },
+  };
+}
+
+/* ================================================================== */
+/*  Especificación pura (meta + visual)                                 */
+/* ================================================================== */
+
+const MOON_COUNT = {
+  gaseoso: [[0, 1], [1, 1], [2, 2], [3, 2], [4, 3], [5, 3], [6, 2], [7, 2], [8, 2]],
+  gigante_helado: [[0, 1], [1, 2], [2, 2], [3, 3], [4, 2], [5, 2], [6, 1]],
+  jupiter_caliente: [[0, 6], [1, 1]],
+  mini_neptuno: [[0, 3], [1, 3], [2, 2], [3, 1]],
+};
+/** Clases de tamaño con nombre propio. */
+function claseTamano(radioKm, gas) {
+  if (gas) return radioKm > 90000 ? 'Supergigante' : radioKm > 40000 ? 'Gigante' : radioKm > 23000 ? 'Gigante menor' : 'Subneptuno';
+  return radioKm < 620 ? 'Asteroide mayor' : radioKm < 1700 ? 'Mundo enano' : radioKm < 4200 ? 'Mundo menor' : radioKm < 8000 ? 'Tamaño terrestre' : 'Supertierra';
+}
+
+function moonSpec(rng, planetName, i, giant) {
+  const tipo = rng.weighted([['rocoso', 6], ['helado', giant ? 7 : 2.5], ['volcanico', giant ? 1 : 0.5], ['desertico', 1], ['tundra', giant ? 0.5 : 0.3],
+    ['oceanico', 0.3], ['azufre', giant ? 2 : 0.3], ['metano', giant ? 1 : 0.1], ['hierro', 0.4], ['sal', 0.3], ['diamante', 0.2], ['amatista', 0.2], ['ciudad', 0.15]]);
+  const r = giant ? rng.range(0.04, 0.16) : rng.range(0.08, 0.27);
+  const nombre = rng.chance(0.5) ? makeWord(rng, 2, 2) : `${planetName.split(' ')[0]} ${String.fromCharCode(98 + i)}`;
+  return { nombre, tipo, radio: r, distancia: 0, periodo: 0, inclinacion: rng.range(-0.3, 0.3) + (rng.chance(0.08) ? rng.range(0.5, 1.2) : 0), fase: rng.range(0, Math.PI * 2), seed: Math.floor(rng() * 1e9).toString(36) };
+}
+
+/**
+ * Especificación de un planeta sin crear nada en GPU.
+ * opts: { tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias }
+ */
+export function planetSpec(seedIn, opts = {}) {
+  const seed = normalizeSeed(seedIn);
+  const tipo = resolveTipo(seed, opts);
+  if (OWNER[tipo]) return OWNER[tipo].planetSpec(seed, { ...opts, tipo });
+
+  const T = PLANET_TYPES[tipo];
+  const P = PHYS[tipo];
+  const rng = makeRng(seed, 'meta');
+  const nombre = makePlanetName(rng);
+  const designacion = `MKV-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f'])}`;
+  const sector = `${makeWord(rng, 2, 2)}-${rng.int(1, 12)}`;
+  const gas = T.gas;
+
+  let radioKm = Math.round(rng.logRange(P.r[0], P.r[1]));
+  if (Number.isFinite(opts.radioKm) && opts.radioKm > 0) radioKm = Math.round(opts.radioKm);
+  const densidad = +rng.range(...P.d).toFixed(2);
+  const rRel = radioKm / 6371;
+  const masaRaw = (densidad / 5.514) * rRel ** 3;
+  const masaTierras = +masaRaw.toFixed(masaRaw > 50 ? 0 : masaRaw < 0.01 ? 5 : 2);
+  const gravedad = +((densidad / 5.514) * rRel).toFixed(2);
+  const velocidadEscape = +(11.19 * Math.sqrt(masaRaw / rRel)).toFixed(1);
+  const tRand = Math.round(rng.range(...P.t));
+  const temperatura = Number.isFinite(opts.temperatura) ? Math.round(opts.temperatura) : tRand;
+  let acopladoMarea = !!opts.acopladoMarea;
+  const diaRand = +rng.range(...P.dia).toFixed(1);
+  let nLunas = rng.weighted(MOON_COUNT[tipo] ?? [[0, 5], [1, 4], [2, 2], [3, 1]]);
+  if (radioKm < 620) nLunas = Math.min(nLunas, 1);
+  if (Number.isFinite(opts.lunas)) nLunas = Math.max(0, Math.min(8, Math.round(opts.lunas)));
+
+  const habBase = P.hab + rng.range(-8, 8);
+  const tempFactor = gas ? 1 : Math.exp(-(((temperatura - 15) / 38) ** 2));
+  const gravFactor = gas ? 1 : Math.exp(-(((Math.log2(Math.max(gravedad, 0.05))) / 1.6) ** 2));
+  const habitabilidad = gas ? rng.int(0, 2) : Math.max(0, Math.min(99, Math.round(habBase * tempFactor * gravFactor)));
+  const estado = tipo === 'ciudad' ? rng.pick(['Habitado', 'Habitado', 'Habitado, con visita pendiente']) : rng.pick(['Sin explorar', 'Sin explorar', 'Observado desde órbita', 'Sondeado', 'Visitado una vez']);
+  const atmosfera = rng.pick(ATMOS[tipo]);
+  const giant = gas && tipo !== 'mini_neptuno';
+
+  // Aspecto (flujo aleatorio propio)
+  const vrng = makeRng(seed, 'visual');
+  const visual = aspectoDe(tipo, vrng, false, { temperatura: Number.isFinite(opts.temperatura) ? temperatura : undefined, radioKm, variante: opts.variante });
+  visual.rot0 = makeRng(seed, 'rot')() * Math.PI * 2;
+
+  // Anomalías (flujo aleatorio propio)
+  const anomalias = [];
+  let multiple = null;
+  let loreVars = {};
+  const vivos = visual.suelo.cuerpo === 'clima' && !gas;
+  if (!opts._companero && opts.anomalias !== false) {
+    const arng = makeRng(seed, 'anomalia');
+    const roll = arng();
+    if (opts.multiple !== false && (radioKm >= 620 || opts.multiple)) {
+      const forzado = ['contacto', 'roseta', 'triple', 'binario'].includes(opts.multiple) ? opts.multiple : null;
+      const modo = forzado ?? (opts.multiple === true ? arng.weighted([['binario', 5], ['triple', 3], ['roseta', 2], ['contacto', 2]]) : roll < 0.02 ? 'contacto' : roll < 0.04 ? 'roseta' : roll < 0.07 ? 'triple' : roll < 0.18 ? 'binario' : null);
+      if (modo) {
+        multiple = buildMultiple(modo, { seed, tipo, gas, radioKm, masaTierras: masaRaw, arng, opts, nombre });
+        loreVars = multiple.vars;
+        anomalias.push(anom(modo, loreVars));
+        if (multiple.visual.puente) anomalias.push(anom('puente', loreVars));
+        acopladoMarea = true;
+        visual.spin = 0;
+      }
+    }
+    const tailChance = tipo === 'jupiter_caliente' ? 0.6 : tipo === 'magma' ? 0.35 : tipo === 'volcanico' ? 0.12 : temperatura > 450 ? 0.2 : 0;
+    if (arng.chance(tailChance)) {
+      const tc = arng.pick([0xffb347, 0xff7fbf, 0x9fd8ff, visual.atm.color]);
+      visual.cola = { color: tc, longitud: arng.range(4, 9), cantidad: arng.int(1000, 1700) };
+      anomalias.push(anom('cola'));
+    }
+    if (visual.anillos.length && arng.chance(0.06)) {
+      visual.anillos[0].tilt = Math.PI / 2 + arng.range(-0.15, 0.15);
+      anomalias.push(anom('anilloPolar'));
+    } else if (!visual.anillos.length && arng.chance(0.02)) {
+      const R = anillo(arng, arng.pick(['gema', 'hielo', 'roca']));
+      R.tilt = Math.PI / 2 + arng.range(-0.15, 0.15);
+      visual.anillos.push(R);
+      anomalias.push(anom('anilloPolar'));
+    }
+    if (visual.anillos.length === 1 && arng.chance(0.08)) {
+      const R0 = visual.anillos[0], R = anillo(arng, arng.pick(['gema', 'hielo', 'polvo', 'roca']));
+      R.inner = R0.outer + arng.range(0.1, 0.4); R.outer = R.inner + arng.range(0.3, 0.8);
+      R.tilt = R0.tilt + arng.range(0.5, 1.1) * (arng.chance(0.5) ? 1 : -1); R.yaw = arng.range(0, Math.PI);
+      visual.anillos.push(R);
+      anomalias.push(anom('dobleAnillo'));
+    }
+    if (!gas && !vivos && visual.suelo.cuerpo !== 'ciudad' && !visual.relieve.fac && !visual.forma && arng.chance(0.09)) {
+      visual.relieve.cuenca = [...randomDir(arng, -0.6, 0.6), arng.range(0.28, 0.5)];
+      anomalias.push(anom('impacto'));
+    }
+    if (visual.gasP?.hexa[1]) anomalias.push(anom('hexagono'));
+    if (vivos && !multiple && !acopladoMarea && arng.chance(0.08)) acopladoMarea = true;
+    if (!acopladoMarea && arng.chance(0.06)) {
+      visual.spin = -Math.abs(visual.spin);
+      anomalias.push(anom('retrogrado'));
+    }
+  }
+  // Mundos acoplados con clima: el punto que mira a la estrella es el más cálido
+  if (acopladoMarea && vivos && !multiple && !opts._companero) {
+    visual.suelo.ojo = [1, 0, 0, 1];
+    visual.suelo.clima = [Math.max(0.5, visual.suelo.clima[0]), 0, visual.suelo.clima[2], visual.suelo.clima[3]];
+    anomalias.push(anom('ojo'));
+  }
+  if (visual.forma) anomalias.push(anom('informe'));
+  if (acopladoMarea) visual.spin = 0;
+  if (multiple) nLunas = Math.min(nLunas, 2);
+  compat(visual);
+
+  const lunas = [];
+  for (let i = 0; i < nLunas; i++) lunas.push(moonSpec(rng, nombre, i, giant));
+
+  const periodoOrbital = opts.contexto?.periodoDias;
+  const duracionDia = multiple ? +multiple.meta.periodoHoras.toFixed(1)
+    : acopladoMarea ? +((periodoOrbital ?? rng.range(3, 40)) * 24).toFixed(1) : diaRand;
+
+  // Lore
+  const lunasTxt = nLunas === 0 ? 'nada que se vea' : nLunas === 1 ? 'su única luna' : `sus ${nLunas} lunas`;
+  const vars = { ciclo: rng.int(212, 989), sonda: rng.pick(SONDAS), pulso: rng.int(3, 41), lugar: rng.pick(LUGARES[tipo]), lunasTxt, aurora: visual.auroraNombre, n: nLunas, ...loreVars };
+  const generica = fill(rng.pick(DESCR[tipo]), vars);
+  const lore = [fill(rng.pick(ORIGEN), vars), LORE_VARIANTE[tipo]?.[visual.variante] ?? generica];
+  if (anomalias.length) lore.push(anomalias[0].descripcion);
+  const rasgos = [];
+  if (visual.auroras) rasgos.push(RASGO_AURORA);
+  if (visual.rayos) rasgos.push(RASGO_RAYOS);
+  if (visual.anillos.length) rasgos.push(RASGO_ANILLOS);
+  if (nLunas >= 4) rasgos.push(RASGO_MUCHAS_LUNAS);
+  if (visual.nubes?.cic.length) rasgos.push(RASGO_HURACAN);
+  if (visual.nubes?.polvo) rasgos.push(RASGO_POLVO);
+  if (rasgos.length && rng.chance(0.75)) lore.push(fill(rng.pick(rng.pick(rasgos)), vars));
+  if (opts.contexto?.estrella) {
+    const c = opts.contexto;
+    const dist = Number.isFinite(c.aUA) ? ` a ${c.aUA.toLocaleString('es-ES', { maximumFractionDigits: 2 })} UA` : '';
+    lore.push(acopladoMarea && !multiple ? `Orbita ${c.estrella}${dist} mostrándole siempre la misma cara.` : `Orbita ${c.estrella}${dist}${c.periodoDias ? `, con un año de ${Math.round(c.periodoDias).toLocaleString('es-ES')} días` : ''}.`);
+  } else if (acopladoMarea && !multiple && !opts._companero && !visual.suelo.ojo) lore.push('Siempre muestra la misma cara a su estrella: un lado de día eterno y otro de noche sin fin.');
+  lore.push(fill(rng.pick(LEYENDAS), vars));
+  if (rng.chance(0.55)) lore.push(rng.pick(CONSEJOS));
+
+  const etiquetas = [];
+  const clase = claseTamano(radioKm, gas);
+  if (clase !== 'Tamaño terrestre' && clase !== 'Gigante') etiquetas.push(clase);
+  if (acopladoMarea && !multiple) etiquetas.push('Acoplado por marea');
+  if (visual.anillos.length) etiquetas.push('Con anillos');
+  if (visual.auroras) etiquetas.push(`Auroras ${visual.auroraNombre}`);
+  if (visual.rayos) etiquetas.push('Tormentas eléctricas');
+  if (visual.nubes?.cic.length) etiquetas.push('Huracanes');
+  if (visual.nubes?.polvo) etiquetas.push('Tormentas de polvo');
+  if (visual.penachos) etiquetas.push(visual.penachos[0].tipo ? 'Penachos volcánicos' : 'Géiseres');
+  if (visual.brumaAlta) etiquetas.push('Capas de bruma');
+  if (vivos) etiquetas.push('Varios biomas');
+
+  const meta = {
+    seed, nombre, designacion, sector, tipo, tipoNombre: T.nombre, familia: T.familia, origen: 'nucleo',
+    variante: visual.variante, varianteNombre: visual.varianteNombre, descripcionTipo: `${T.nombre} ${visual.varianteNombre}`.trim(),
+    composicion: P.comp, relieve: gas ? null : visual.varianteNombre,
+    radioKm, radioTierras: +rRel.toFixed(rRel < 1 ? 3 : 2), escalaVisual: +Math.min(3.4, Math.max(0.28, rRel ** 0.42)).toFixed(3), claseTamano: clase,
+    densidad, masaTierras, gravedad, gravedadDesc: gravityLabel(gravedad), velocidadEscape,
+    temperatura, duracionDia, duracionDiaTexto: duracionDia >= 72 ? `${(duracionDia / 24).toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : `${duracionDia.toLocaleString('es-ES')} h`,
+    acopladoMarea, rotacionRetrograda: visual.spin < 0, atmosfera, habitabilidad, estado,
+    lunas: [], anillos: visual.anillos.length > 0, auroras: !!visual.auroras, tormentasElectricas: !!visual.rayos,
+    anomalias, sistemaMultiple: multiple ? multiple.meta : null,
+    etiquetas, lore: lore.join(' '), loreFrases: lore,
+    contexto: opts.contexto ?? null, civilizacion: opts.civilizacion ?? null,
+  };
+  if (multiple) visual.multiple = multiple.visual;
+
+  // Lunas: órbitas en radios del planeta (planeta = 1); con compañeros, por fuera de ellos
+  let dist = visual.anillos.length ? Math.max(...visual.anillos.map((r) => r.outer)) + 0.35 : 1.75;
+  if (multiple) dist = Math.max(dist, ...multiple.visual.companeros.map((c) => c.distancia + c.escala)) + 0.9;
+  visual.moons = lunas.map((m) => {
+    dist += vrng.range(0.45, 0.85) + m.radio * 2;
+    m.distancia = +dist.toFixed(2);
+    m.periodo = +(Math.pow(dist, 1.5) * vrng.range(9, 14)).toFixed(1); // segundos de animación por vuelta
+    const mr = Math.round(radioKm * m.radio);
+    const mv = aspectoDe(m.tipo, makeRng(m.seed, 'visual'), true, { radioKm: mr < 420 ? mr : 0 });
+    mv.nubes = null; mv.rayos = null; mv.auroras = null; mv.trafico = null; mv.anillos = []; mv.atm.fuerza *= 0.35; mv.spin = 0.02; mv.tilt = 0;
+    compat(mv);
+    meta.lunas.push({ nombre: m.nombre, tipo: m.tipo, tipoNombre: PLANET_TYPES[m.tipo].nombre, descripcionTipo: `${PLANET_TYPES[m.tipo].nombre} ${mv.varianteNombre}`.trim(), radioKm: mr, periodoDias: +(m.periodo * 0.9).toFixed(1), distanciaRadios: m.distancia });
+    return { ...m, visual: mv };
+  });
+  return { meta, visual };
+}
