@@ -108,7 +108,7 @@ export default async function montar(M) {
           salirModo = salir; listo();
           instancia = await explorar(canvas, planeta, {
             calidad: calidad ?? M.calidad?.() ?? 'alta', contenedor, controles, zTactil: 32, hora: op.hora, estrella: op.estrella,
-            audio: M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos') } : null,
+            audio: M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null,
             onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
             onReturn: () => salir(), onError: (e) => { console.warn('[superficies]', e); salir(); },
             onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if (t === 'descubrimiento' && d.hito) emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
