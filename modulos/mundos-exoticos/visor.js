@@ -690,7 +690,7 @@ export function crearVisor(raiz, opciones = {}) {
       const fa = (S.detalle?.fauna?.length ? S.detalle.fauna : S.fauna || []).filter(x => x !== 'ninguna'); if (fa.length) p.push(`Fauna: ${fa.join(', ')}.`);
       $('.mx-sup').textContent = p.join(' ');
       $('.mx-sup-paleta').innerHTML = (S.paleta || []).map(c => `<i style="background:${hex(c)}"></i>`).join('');
-      $('.mx-bajar').hidden = !opciones.alBajar;
+      const b = $('.mx-bajar'); b.hidden = !opciones.alBajar && !b.dataset.superficies; // superficies le pone su propia orden: ya no se esconde
     }
     $('.mx-lore').innerHTML = (meta.loreFrases || [meta.lore]).map(p => `<p>${esc(p)}</p>`).join('');
     $('.mx-codigo').textContent = clave();
