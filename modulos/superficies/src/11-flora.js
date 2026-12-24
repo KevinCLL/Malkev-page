@@ -352,9 +352,9 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil) {
     }
     for (const L of lotes) { const m = L.mesh; m.count = L.n; m.visible = L.n > 0; if (L.n) { if (m.instanceMatrix.addUpdateRange) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, L.n * 16); } m.instanceMatrix.needsUpdate = true; } }
   }
-  function update(cam, dt, pausado, ms = 2.5) {
+  function update(cam, dt, pausado, ms = 2.5, foco = null) {
     let pend = 0; const t0 = now();
-    for (const c of [CAPAS.x, CAPAS.g, CAPAS.m, CAPAS.c]) { if (!c.esp.length) continue; pedir(c, cam); }
+    for (const c of [CAPAS.x, CAPAS.g, CAPAS.m, CAPAS.c]) { if (!c.esp.length) continue; pedir(c, foco || cam); }
     // primero lo cercano de todas las capas
     while (now() - t0 < ms) { let mejor = null; for (const c of Object.values(CAPAS)) if (c.cola.length && (!mejor || c.cola[0][0] / c.radio < mejor.cola[0][0] / mejor.radio)) mejor = c; if (!mejor) break; const [, ix, iz] = mejor.cola.shift(); const q = construir(mejor, ix, iz); mejor.casillas.set(kk(ix, iz), q); if (q.n) gen++; }
     for (const c of Object.values(CAPAS)) pend += c.cola.length;

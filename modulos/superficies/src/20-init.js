@@ -82,13 +82,15 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   if (fauna) raiz.add(fauna.grupo);
   const clima = crearParticulas(P, U, campo, Q);
   if (clima) raiz.add(clima.grupo);
-  const base = crearBase(P, U, campo, opts);
+  const base = crearBase(P, U, campo, opts, uPerfil);
   raiz.add(base.grupo);
 
   const listeners = [];
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
   const audio = opts.sonido === false ? null : crearAudio(P, opts);
-  const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q });
+  const evento = (tipo, detalle = {}) => { try { opts.onEvento?.(tipo, detalle); } catch (e) { console.warn(e); } };
+  opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar();
+  const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
 
   /* --- render --- */
   let composer = null, bloom = null;
@@ -110,9 +112,8 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const escalaTiempo = opts.escalaTiempo ?? (24 / 1440) * clamp(Math.pow(24 / P.duracionDia, 0.35), 0.45, 2.2);
   let multTiempo = 1;
   let tiempo = 0;
-  let pausado = false, destruido = false;
+  let pausado = false, destruido = false, faseCarga = 0, terminado = false;
   let estado = 'cargando';
-  const evento = (tipo, detalle = {}) => { try { opts.onEvento?.(tipo, detalle); } catch (e) { console.warn(e); } };
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
@@ -134,23 +135,26 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     camPos.copy(camera.position);
     // terreno y cielo
     const cargando = estado === 'cargando';
-    let pend = terreno.update(camPos, cargando ? 34 : Q.presupuesto);
+    const enCurso = !cargando && !L && jugador.enSecuencia(); // aterrizaje o despegue: el detalle, alrededor de la plataforma
+    if (cargando && faseCarga === 0 && !L) camPos.copy(jugador.sitio); // primero la plataforma y luego el punto de partida de la cámara
+    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? Q.presupuesto * 1.5 : Q.presupuesto);
     pend += mapa.update(camPos, cargando ? 14 : 1.5);
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
-    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, { sombraCueva, onRayo: (k) => audio?.trueno(k) });
+    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, { sombraCueva, niebla: clima?.niebla?.(), nubes: clima?.nubes?.(), onRayo: (k) => { clima?.rayo?.(k, camPos); audio?.trueno(k); } });
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : 2.2);
+    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : 2.2, enCurso ? jugador.sitio : null);
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec);
     if (cuevas) cuevas.update(camPos, dt);
     base.update(pausado ? 0 : dt, camPos, ec);
-    if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado });
+    if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
     if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado });
-    if (estado === 'cargando' && pend === 0) {
+    if (estado === 'cargando' && pend === 0 && faseCarga === 0 && !L) faseCarga = 1;
+    else if (estado === 'cargando' && pend === 0) {
       estado = jugador.empezar();
       evento('listo', { ms: Math.round(now() - t0) });
       resolverListo({ ms: Math.round(now() - t0), perfil: P });
@@ -168,6 +172,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   }
 
   function terminar() {
+    if (terminado) return; terminado = true;
     evento('regreso', { planeta: P.nombre });
     if (typeof opts.onReturn === 'function') { try { opts.onReturn({ perfil: P }); } catch (e) { console.error(e); } }
   }
