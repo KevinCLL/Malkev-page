@@ -110,6 +110,19 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
     } catch (e) { console.warn('preparar: shaders', e); } finally { clearInterval(dibujos); }
   }
 
+  /* --- luz rebotada: se calculó con la nave a medio montar --- */
+  // El módulo de iluminación la rehace solo a los 12 s de llegar los últimos muebles, y detrás van las fotos de los reflejos de
+  // toda la nave: eran unos cinco segundos de trabajo doble recién embarcado. Se adelanta aquí, mientras compila la gráfica.
+  async function rehacerLuz() {
+    const mo = luz()?.motor; if (!mo?.hornear || !mo.sondas?.avanzar || jugando()) return;
+    try {
+      mo.escanear?.(); if (!mo.sondas.horneando && !(mo.estado?.nuevos > 2)) return;
+      const fin = mo.hornear(), t = performance.now();
+      while (mo.sondas.horneando && !jugando() && performance.now() - t < 8000) { mo.sondas.avanzar(TURNO.inicio); await respiro(); }
+      if (!mo.sondas.horneando) await fin;
+    } catch (e) { console.warn('preparar: luz', e); }
+  }
+
   /* --- texturas: se decodifican fuera del hilo principal y se suben unas pocas por turno --- */
   async function subirTexturas(desde, hasta) {
     const todas = texturasDe(scene).filter(cargada);
@@ -131,16 +144,31 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
     } finally { player.x = j.x; player.z = j.z; camera.position.copy(pos); camera.rotation.copy(rot); camera.updateMatrixWorld(); M.visibilidad?.colocar?.(); }
   };
   const salas = M.layout?.rooms || [];
-  const vistas = salas.flatMap(r => r.spawn ? [{ sala: r.id, x: r.spawn.x, z: r.spawn.z, yaw: r.spawn.yaw }, { sala: r.id, x: r.spawn.x, z: r.spawn.z, yaw: r.spawn.yaw + Math.PI }] : []);
+  const vistas = salas.flatMap(r => r.spawn ? [{ sala: r.id, x: r.spawn.x, z: r.spawn.z, yaw: r.spawn.yaw }] : []);
+  // Una vuelta por todas las salas para que la tarjeta gráfica tenga ya cada geometría, textura y sombreador. Para que con
+  // una mirada por sala baste, se dibuja también lo que queda a la espalda y lo que cada módulo tiene escondido hasta que
+  // alguien se acerca (la sala de máquinas son 25 MB que se subían de golpe al abrir su puerta).
+  function sinRecortes(fn) {
+    const piezas = [], grupos = [];
+    scene.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) piezas.push(o); });
+    const mira = o => {
+      if (o.visible) return void o.children.forEach(mira);
+      let n = 0, luz = false; o.traverse(q => { if (q.isLight) luz = true; else if (q.isMesh || q.isPoints) n++; });
+      if (n >= 10 && !luz) grupos.push(o);        // con luces dentro no: cambiaría su número y se recompilaría la nave
+    };
+    scene.children.forEach(mira);
+    for (const o of piezas) o.frustumCulled = false; for (const g of grupos) g.visible = true;
+    try { fn(); } finally { for (const o of piezas) o.frustumCulled = true; for (const g of grupos) g.visible = false; }
+  }
   async function pasearASolas(de, a) {
-    const il = luz(); il?.set?.({ carasPorFrame: 6 });       // las fotos de reflejo, de paso: una sala por fotograma
+    const il = luz(), total = vistas.length;
     try {
-      const quedan = () => il?.motor?.reflejos?.pendientes || 0;
-      for (let i = 0; !jugando() && (i < vistas.length || (quedan() && i < 90)); i++) {
-        const v = vistas[i % vistas.length]; if (v) desde(v, () => telon.pintar()); else telon.pintar();
-        alAvanzar(de + (a - de) * Math.min(1, i / vistas.length));
-        await respiro();
-      }
+      il?.set?.({ carasPorFrame: 0 });
+      for (let i = 0; !jugando() && i < total; i++) { desde(vistas[i], () => sinRecortes(() => telon.pintar())); alAvanzar(de + (a - de) * .7 * (i + 1) / total); await respiro(); }
+      // y las fotos de los reflejos, de paso: un cubo entero por fotograma
+      il?.set?.({ carasPorFrame: 6 });
+      const quedan = () => il?.motor?.reflejos?.pendientes || 0, n = quedan();
+      for (let i = 0; !jugando() && quedan() && i < 90; i++) { desde(vistas[i % total], () => telon.pintar()); alAvanzar(de + (a - de) * (.7 + .3 * Math.min(1, (i + 1) / n))); await respiro(); }
     } finally { il?.set?.({ carasPorFrame: null }); }
   }
 
@@ -164,7 +192,7 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
     return peor;
   }
 
-  await compilar();
+  await Promise.all([compilar(), rehacerLuz()]);
   await subirTexturas(.7, .85);
   // en un equipo que dibuja por software cada fotograma cuesta segundos y ya va en «bajo»: no hay nada que medir
   if (!jugando() && telon && (!equipo.software || window.MALKEVNIA_MEDIR)) {

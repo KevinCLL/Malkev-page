@@ -14,7 +14,7 @@ import { crearHud, crearCarga, crearBarraTactil, crearListaSalas } from './hud.j
 import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
-import { amueblar } from './retoques.js';
+import { amueblar, fundirEstructura } from './retoques.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
 import EXTENSIONES from './extensiones.js';
@@ -277,6 +277,7 @@ export default async function capa(N) {
   /* ---------- muebles de verdad donde la nave tenía cajas provisionales ---------- */
   // antes de la visibilidad por salas y de las extensiones: las dos cuentan con ellos
   try { M.muebles = amueblar({ M, baja: calidad() === 'baja' }); } catch (e) { console.warn('muebles', e); }
+  try { fundirEstructura({ M }); } catch (e) { console.warn('estructura', e); }
 
   /* ---------- lo que tapa una puerta cerrada no se dibuja ---------- */
   let visibilidad = null;

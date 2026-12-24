@@ -3,6 +3,8 @@
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
 //                        [--preset auto --equipo alto] [--con-intro]     (--movil con --ancho 750 --alto 340: en horizontal)
+//                        [--medir]  con el nivel fijo, hace también el paseo a escondidas de antes de embarcar, que por
+//                                   software se salta: es como lo encuentra quien tiene tarjeta gráfica
 //
 // SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
 // avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
@@ -32,8 +34,9 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   page.on('pageerror', e => apunta('excepción: ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
   page.on('response', r => { if (r.status() >= 400) apunta('http ' + r.status() + ' ' + r.url()); });
   // --preset auto --equipo alto: como un visitante cualquiera, con la medida de la tarjeta gráfica partiendo de ese nivel
-  await page.addInitScript(([p, equipo]) => {
+  await page.addInitScript(([p, equipo, medir]) => {
     try {
+      if (medir) window.MALKEVNIA_MEDIR = true;
       if (p !== 'auto') localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: p, dinamica: false }));
       else { window.MALKEVNIA_MEDIR = true; if (equipo) localStorage.setItem('malkevnia.equipo.v1', JSON.stringify({ gpu: 'SwiftShader', nivel: equipo, ms: 1 })); }
     } catch { /* sin almacenamiento */ }
@@ -47,7 +50,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     window.__ev = [];
     const od = window.dispatchEvent.bind(window);
     window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail, (k, v) => (v && typeof v === 'object' && (v.isObject3D || v.isWebGLRenderer || v instanceof Node)) ? '·' : v)); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
-  }, [preset, op('equipo', null)]);
+  }, [preset, op('equipo', null), a.includes('--medir')]);
   if (a.includes('--sin-captura')) await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('no permitido', 'NotAllowedError')); });
   const pasos = n => page.evaluate(n => window.__pasos(n), n);
   const espera = ms => page.waitForTimeout(ms);

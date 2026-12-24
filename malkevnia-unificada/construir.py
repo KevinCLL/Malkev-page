@@ -45,6 +45,9 @@ PARCHES = [
     ('modulos/ordenador-abordo/ordenador-abordo.js', "const baseUrl = opts.baseUrl ?? 'https://malkevnia.com';",
      "const enLaWeb = (() => { try { return window.parent !== window && window.parent.location.origin === location.origin; } catch { return false; } })();\n  const baseUrl = opts.baseUrl ?? (enLaWeb ? location.origin : 'https://malkevnia.com');",
      'dentro de la web, «abrir» lleva a la entrada en esa misma web'),
+    ('index.html', "{ pr.hidden = false; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; $('act').hidden = !TOUCH; }",
+     "{ pr.hidden = false; if (pr._l !== nearest.label) { pr._l = nearest.label; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; } $('act').hidden = !TOUCH; }",
+     'el aviso de la mirilla se volvía a escribir en cada fotograma, y con él se recolocaba la página'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
