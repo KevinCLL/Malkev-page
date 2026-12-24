@@ -1588,7 +1588,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.pon(M.capitone, g, {}, { color: 0x6a4d9e });
     // aro, tubo hasta el cristal y tornillos
     T.pon(M.metal, geoTorno([[0.715, -0.005], [0.705, 0.03], [0.67, 0.05], [0.6, 0.044], [0.568, 0.02], [0.558, -0.004]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x8f84b0 });
-    T.pon(M.mate, geoTorno([[0.558, -0.002], [0.556, -0.03], [0.556, -0.1], [0.556, -0.16], [0.556, -0.215]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x3a3056 });
+    T.pon(M.mate, geoTorno([[0.558, -0.004], [0.556, -0.03], [0.556, -0.1], [0.556, -0.16], [0.556, -0.215]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x3a3056 });
     T.pon(M.metal, new THREE.TorusGeometry(0.578, 0.011, 10, 80), { x: ojo.x, y: ojo.y, z: zP + 0.036 }, { color: LATON });
     for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; T.pon(M.metal, new THREE.CylinderGeometry(0.0125, 0.0145, 0.014, 6), { x: ojo.x + Math.cos(a) * 0.65, y: ojo.y + Math.sin(a) * 0.65, z: zP + 0.053, rx: Math.PI / 2, orden: 'XYZ' }, { color: LATON }); }
     T.disco(G_OJO, [ojo.x, ojo.y, zP + 0.02], [0, 0, 1], 0.5, 1.15, { alcance: 5 });
