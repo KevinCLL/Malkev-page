@@ -91,6 +91,13 @@ function buildMultiple(modo, ctx) {
   const aKm = c0.distancia * radioKm;
   const periodoHoras = (2 * Math.PI * Math.sqrt(aKm ** 3 / (6.674e-20 * (m1 + m2)))) / 3600;
 
+  // Los compañeros giran mirando al vecino: su día dura lo que una vuelta
+  comps.forEach((c) => {
+    if (!c.spec.meta || c.registrado) return;
+    const h = c.orbita === 'externa' ? periodoHoras * (c.distancia / c0.distancia) ** 1.5 : periodoHoras;
+    c.spec.meta.duracionDia = +h.toFixed(1); c.spec.meta.duracionDiaTexto = textoDia(c.spec.meta.duracionDia);
+  });
+
   let puente = null;
   if ((modo === 'binario' && c0.distancia < (1 + c0.escala) * 2.5 && arng.chance(0.45)) || (modo === 'contacto' && arng.chance(0.3))) {
     const dv = c0.spec.visual;
@@ -143,6 +150,8 @@ function describe(tipo, variante) {
   const resto = v.slice(1).join(' ');
   return /mercurio|obsidiana|ámbar/.test(tipo) ? `${tipo}, ${resto}` : `${tipo} con ${resto}`;
 }
+
+const textoDia = (h) => (h >= 72 ? `${(h / 24).toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : `${h.toLocaleString('es-ES')} h`);
 
 function claseTamano(radioKm, gas) {
   if (gas) return radioKm > 90000 ? 'Supergigante' : radioKm > 40000 ? 'Gigante' : radioKm > 23000 ? 'Gigante menor' : 'Subneptuno';
@@ -202,6 +211,7 @@ export function planetSpec(seedIn, opts = {}) {
   const vrng = makeRng(seed, 'visual');
   const visual = aspectoDe(tipo, vrng, false, { temperatura: Number.isFinite(opts.temperatura) ? temperatura : undefined, radioKm, variante: opts.variante });
   visual.rot0 = makeRng(seed, 'rot')() * Math.PI * 2;
+  if (tipo === 'mercurio') visual.forma = null; // un líquido siempre acaba redondo
 
   // Anomalías (flujo aleatorio propio)
   const alcance = opts.alcance > 1.5 ? +opts.alcance : ALCANCE;
@@ -305,7 +315,7 @@ export function planetSpec(seedIn, opts = {}) {
   const etiquetas = [];
   const clase = claseTamano(radioKm, gas);
   if (clase !== 'Tamaño terrestre' && clase !== 'Gigante') etiquetas.push(clase);
-  if (acopladoMarea && !multiple) etiquetas.push('Acoplado por marea');
+  if (acopladoMarea && !multiple && !opts._companero) etiquetas.push('Acoplado por marea');
   if (visual.anillos.length) etiquetas.push('Con anillos');
   if (visual.auroras) etiquetas.push(`Auroras ${visual.auroraNombre}`);
   if (visual.rayos) etiquetas.push('Tormentas eléctricas');
@@ -317,11 +327,11 @@ export function planetSpec(seedIn, opts = {}) {
 
   const meta = {
     seed, nombre, designacion, sector, tipo, tipoNombre: T.nombre, familia: T.familia, origen: 'nucleo',
-    variante: visual.variante, varianteNombre: visual.varianteNombre, descripcionTipo: describe(T.nombre, visual.varianteNombre),
+    variante: visual.variante, varianteNombre: visual.varianteNombre, descripcionTipo: visual.forma ? T.nombre.replace(/^Mundo/, 'Asteroide') : describe(T.nombre, visual.varianteNombre),
     composicion: P.comp, relieve: gas ? null : visual.varianteNombre,
     radioKm, radioTierras: +rRel.toFixed(rRel < 1 ? 3 : 2), escalaVisual: +Math.min(3.4, Math.max(0.28, rRel ** 0.42)).toFixed(3), claseTamano: clase,
     densidad, masaTierras, gravedad, gravedadDesc: gravityLabel(gravedad), velocidadEscape,
-    temperatura, duracionDia, duracionDiaTexto: duracionDia >= 72 ? `${(duracionDia / 24).toLocaleString('es-ES', { maximumFractionDigits: 1 })} días` : `${duracionDia.toLocaleString('es-ES')} h`,
+    temperatura, duracionDia, duracionDiaTexto: textoDia(duracionDia),
     acopladoMarea, rotacionRetrograda: visual.spin < 0, atmosfera, habitabilidad, estado,
     lunas: [], anillos: visual.anillos.length > 0, auroras: !!visual.auroras, tormentasElectricas: !!visual.rayos,
     anomalias, sistemaMultiple: multiple ? multiple.meta : null,

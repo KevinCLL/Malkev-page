@@ -86,7 +86,7 @@ Lo mismo sin crear nada en la GPU. Tarda una décima de milisegundo: sirve para 
   atmosfera, habitabilidad /* 0-99 */, estado,
   lunas: [{ nombre, tipo, tipoNombre, descripcionTipo, radioKm, periodoDias, distanciaRadios }],
   anillos, auroras, tormentasElectricas,
-  anomalias: [{ id, nombre, descripcion }], sistemaMultiple /* null o { modo, companeros… } */,
+  anomalias: [{ clave /* 'binario', 'cola', 'ojo'… */, nombre, descripcion }], sistemaMultiple /* null o { modo, companeros… } */,
   etiquetas, lore, loreFrases, contexto, civilizacion,
   superficie /* pistas para bajar a pie (modulos/superficies) en los tipos que aquel módulo no conoce; null en los demás */
 }
