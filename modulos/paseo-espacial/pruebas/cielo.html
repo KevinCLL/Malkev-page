@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Banco · cielo y planeta</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+// Cielo y planeta solos, sin casco ni postproceso. mira(yaw°, elevación°, fov) y foto().
+import * as THREE from 'three';
+import { crearCielo } from '/modulos/paseo-espacial/cielo.js';
+const Q = new URLSearchParams(location.search), renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92; renderer.autoClear = false;
+const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .1, 6000), sky = new THREE.Scene(), bg = new THREE.Scene(), sun = new THREE.Vector3(.62, .55, .56).normalize(), t0 = performance.now();
+const C = crearCielo(renderer, sky, { calidad: Q.get('calidad') || 'alta', sunDir: sun, lado: +Q.get('lado') || undefined }); await C.listo; console.log('cielo', Math.round(performance.now() - t0), 'ms');
+let P = null; if (Q.get('planeta') !== '0') { const m = await import('/modulos/paseo-espacial/planeta.js').catch(e => (console.log('sin planeta: ' + e.message), null)); if (m) { const t1 = performance.now(); P = m.crearPlaneta(renderer, bg, { calidad: Q.get('calidad') || 'alta', sunDir: sun, lado: +Q.get('mapa') || undefined, giro: +Q.get('giro') || undefined }); await P.listo; console.log('planeta', Math.round(performance.now() - t1), 'ms'); } }
+Object.assign(window, { THREE, renderer, cam, C, P });
+window.mira = (yaw, el, fov = 70) => { cam.fov = fov; cam.updateProjectionMatrix(); const a = yaw * Math.PI / 180, e = el * Math.PI / 180; cam.lookAt(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }; // yaw 0 = babor (−Z), 90 = proa, 180 = estribor
+window.foto = (t = 0) => { C.update(t, cam); P?.update(0, t); renderer.clear(); renderer.render(sky, cam); renderer.render(bg, cam); };
+mira(0, 20); foto(); window.__listo = true;
+</script></body></html>
