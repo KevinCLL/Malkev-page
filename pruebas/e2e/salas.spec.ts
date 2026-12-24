@@ -41,6 +41,29 @@ for (const s of salas.filter((x) => x.slug !== 'puente' && !(x.slug === 'consola
   });
 }
 
+// Los módulos sueltos llevan en su dirección el mundo que enseñan, y la de la web va siempre a la par.
+for (const s of salas.filter((x) => x.nave === undefined && montajeEsperado(x))) {
+  test(`${s.ruta}: cada mundo tiene su enlace`, async ({ page }) => {
+    const modulo = page.frameLocator('iframe.modulo').locator(':root');
+    const suHash = () => modulo.evaluate(() => location.hash);
+    await page.goto(`${s.ruta}#uno`);
+    await expect.poll(suHash, 'el enlace llega al módulo').toBe('#uno');
+
+    await modulo.evaluate(() => { location.hash = 'dos'; });
+    await expect(page, 'viaja a otro mundo').toHaveURL(`${s.ruta}#dos`);
+    await modulo.evaluate(() => history.replaceState(null, '', '#tres'));
+    await expect(page, 'y también si no deja rastro en el historial').toHaveURL(`${s.ruta}#tres`);
+
+    await page.evaluate(() => { location.hash = 'cuatro'; });
+    await expect.poll(suHash, 'cambia la dirección de la web').toBe('#cuatro');
+    await page.reload();
+    await expect.poll(suHash, 'al recargar sigue ahí').toBe('#cuatro');
+
+    await modulo.evaluate(() => history.replaceState(null, '', location.pathname));
+    await expect(page, 'sale del mundo').toHaveURL(s.ruta);
+  });
+}
+
 test('no falta en web/modulos/ nada de lo que montan las salas', () => {
   const vacias = salas.filter((s) => (s.nave !== undefined || s.modulo) && !montajeEsperado(s)).map((s) => s.slug);
   expect(vacias, 'salas en obras porque no está su módulo: npm run modulos:sync').toEqual([]);

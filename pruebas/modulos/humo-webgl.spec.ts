@@ -58,6 +58,27 @@ for (const { modulo, sala, url } of casos()) {
   });
 }
 
+test('el enlace de un planeta lo abre, y al viajar a otro cambia la dirección', async ({ page }) => {
+  const fallos = vigilarFallos(page);
+  await page.goto('/planetas#duna', { waitUntil: 'load' });
+  const modulo = await marcoDe(page);
+  const planeta = () => modulo.evaluate(() => (window as unknown as { visor?: { P?: { semilla: string } } }).visor?.P?.semilla);
+  await expect.poll(planeta, { message: 'no abre el del enlace', timeout: 60_000 }).toBe('duna');
+  await modulo.getByRole('button', { name: 'Siguiente planeta' }).click({ timeout: 60_000 });
+  await expect.poll(planeta, { message: 'no viaja', timeout: 60_000 }).not.toBe('duna');
+  await expect(page).toHaveURL(`/planetas#${encodeURIComponent((await planeta())!)}`);
+  expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
+});
+
+test('el enlace de un museo aterriza en él, y al despegar vuelve a la entrada', async ({ page }) => {
+  const fallos = vigilarFallos(page);
+  await page.goto('/museos#thalassa', { waitUntil: 'load' });
+  const modulo = await marcoDe(page);
+  await modulo.locator('#volver').click({ timeout: 60_000 });
+  await expect(page).toHaveURL('/museos');
+  expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
+});
+
 /** El documento que hay dentro del iframe de la sala. */
 async function marcoDe(page: Page): Promise<Frame> {
   const marco = await (await page.locator('iframe.modulo').elementHandle())?.contentFrame();
