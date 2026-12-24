@@ -285,10 +285,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { que: ruidos 1, orden: "node fluidez/banco.mjs http://127.0.0.1:4650 d3d11-warp 'planetas#duna' 'planetas#tizon' 'planetas#oasis'" }
-          - { que: ruidos 2, orden: "node fluidez/banco.mjs http://127.0.0.1:4650 d3d11-warp 'planetas#gigante' 'planetas#prisma' 'planetas#pino' 'planetas#atolon'" }
-          - { que: plano tal cual, orden: 'npx playwright test --project=modulos -g /plano --repeat-each=3 --retries=0' }
-          - { que: plano con tarjeta, orden: 'npx playwright test --project=modulos -g /plano --repeat-each=3 --retries=0', args: '--enable-gpu' }
+          - { que: plano tal cual, orden: 'npx playwright test --project=modulos -g plano --repeat-each=3 --retries=0' }
+          - { que: plano con tarjeta, orden: 'npx playwright test --project=modulos -g plano --repeat-each=3 --retries=0', args: '--enable-gpu' }
+          - { que: clic como en la prueba, orden: 'node fluidez/clic.mjs http://127.0.0.1:4650 d3d11-warp plano' }
     runs-on: windows-latest
     continue-on-error: true
     timeout-minutes: 40
