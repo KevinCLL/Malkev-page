@@ -286,9 +286,9 @@ export class Navegante {
         }
         poner(tr, b);
       } else {
-        const P0 = tr.tipo === 'orbita' ? periodoDe(tr) : Infinity, fin = Math.min(b, a + P0), n = tr.tipo === 'motor' ? 220 : tr.tipo === 'orbita' ? 160 : 2;
+        const P0 = tr.tipo === 'orbita' ? periodoDe(tr) : Infinity, fin = Math.min(b, a + P0), n = tr.tipo === 'motor' ? 320 : tr.tipo === 'orbita' ? 160 : 2;
         for (let k = 0; k <= n; k++) {
-          let s = k / n; if (tr.tipo === 'motor') s = s * s * (3 - 2 * s); // más puntos cerca de los extremos
+          let s = k / n; if (tr.tipo === 'motor') s = s < 0.5 ? 4 * s ** 3 : 1 - 4 * (1 - s) ** 3; // más puntos cerca de los extremos
           poner(tr, a + (fin - a) * s);
         }
       }

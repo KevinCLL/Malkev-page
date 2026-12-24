@@ -106,28 +106,56 @@ export class Mapa {
     return this._D;
   }
 
-  /** Punto físico -> pantalla, visto desde el nodo i y bajando hacia los cuerpos cercanos. */
+  /** Radio en pantalla del borde físico (alm.ext) del subsistema k. */
+  _borde(k) { const { alm } = this.sim; return alm.comp[k] && !alm.sats[k].length ? this.escalaPar[k] * alm.ext[k] : this._f(k, alm.ext[k]); }
+
+  /**
+   * Punto físico -> pantalla, visto desde el nodo i y bajando hacia los cuerpos cercanos. Dentro de la
+   * esfera de influencia de un satélite manda su mapa, que ocupa mucho más de lo que le tocaría; fuera,
+   * el mapa general se aparta para dejarle sitio, de modo que acercarse a un cuerpo siempre es acercarse.
+   */
   _punto(i, r, R, D, out) {
-    const { alm } = this.sim, q = 3 * i, x = r[0] - R[q], y = r[1] - R[q + 1], z = r[2] - R[q + 2], d = Math.sqrt(x * x + y * y + z * z), c = alm.comp[i];
-    let f;
-    if (c) {
-      const S = this.escalaPar[i], sep = Math.hypot(R[3 * c[1]] - R[3 * c[0]], R[3 * c[1] + 1] - R[3 * c[0] + 1], R[3 * c[1] + 2] - R[3 * c[0] + 2]);
-      f = S;
-      if (alm.sats[i].length && d > 0) f = S + (this._f(i, d) / d - S) * smooth(0.8 * sep, 2 * sep, d);
-    } else f = d > 0 ? this._f(i, d) / d : 0;
-    out[0] = D[q] + x * f; out[1] = D[q + 1] + y * f; out[2] = D[q + 2] + z * f;
-    // ¿Hay algún satélite (o estrella del par) cerca? Su mapa local se impone poco a poco
-    let mejor = -1, w = 0;
-    const mirar = (s, cerca, lejos) => {
-      const p = 3 * s, e = Math.hypot(r[0] - R[p], r[1] - R[p + 1], r[2] - R[p + 2]);
-      if (e >= lejos) return;
-      const u = e <= cerca ? 1 : 1 - smooth(0, 1, Math.log(e / cerca) / Math.log(lejos / cerca));
-      if (u > w) { w = u; mejor = s; }
-    };
-    if (c) for (const s of c) { const otra = c[0] === s ? c[1] : c[0], sep = Math.hypot(R[3 * otra] - R[3 * s], R[3 * otra + 1] - R[3 * s + 1], R[3 * otra + 2] - R[3 * s + 2]); mirar(s, Math.min(Math.max(1.3 * alm.ext[s], 0.12 * sep), 0.3 * sep), 0.48 * sep); }
-    for (const s of alm.masivos[i]) { const a = Math.abs(alm.orb[s].a), soi = alm.soi[s]; mirar(s, 0.6 * soi, Math.max(0.35 * a, 1.2 * soi)); }
-    if (mejor >= 0) { const l = this._punto(mejor, r, R, D, [0, 0, 0]); for (let k = 0; k < 3; k++) out[k] += (l[k] - out[k]) * w; }
+    const { alm } = this.sim, q = 3 * i, c = alm.comp[i], cerca = [];
+    if (c) this._entreDos(i, c, r, R, D, out);
+    else {
+      const x = r[0] - R[q], y = r[1] - R[q + 1], z = r[2] - R[q + 2], d = Math.sqrt(x * x + y * y + z * z), f = d > 0 ? this._f(i, d) / d : 0;
+      out[0] = D[q] + x * f; out[1] = D[q + 1] + y * f; out[2] = D[q + 2] + z * f;
+    }
+    for (const s of alm.masivos[i]) {
+      const p = 3 * s, gx = out[0] - D[p], gy = out[1] - D[p + 1], gz = out[2] - D[p + 2], a = Math.hypot(gx, gy, gz);
+      if (a > 4 * this.alcance[s]) continue; // a partir de ahí el empujón es inapreciable
+      const x = r[0] - R[p], y = r[1] - R[p + 1], z = r[2] - R[p + 2], e = Math.hypot(x, y, z), soi = alm.soi[s], k = e > soi ? soi / e : 1;
+      const l = this._punto(s, [R[p] + x * k, R[p + 1] + y * k, R[p + 2] + z * k], R, D, [0, 0, 0]), lx = l[0] - D[p], ly = l[1] - D[p + 1], lz = l[2] - D[p + 2], b = Math.hypot(lx, ly, lz);
+      if (!(b > 0)) { cerca.push([0, -gx, -gy, -gz]); continue; }
+      // Distancia: máximo suave de las dos; rumbo: del mapa que manda
+      const a4 = a ** 4, b4 = b ** 4, rho = (a4 + b4) ** 0.25, wa = a > 0 ? a4 / a : 0, wb = b4 / b;
+      let ux = lx * wb + gx * wa, uy = ly * wb + gy * wa, uz = lz * wb + gz * wa; const u = Math.hypot(ux, uy, uz) || 1;
+      ux *= rho / u; uy *= rho / u; uz *= rho / u;
+      cerca.push([smooth(1, 4, e / soi), ux - gx, uy - gy, uz - gz]);
+    }
+    for (let k = 0; k < cerca.length; k++) {
+      let w = 1; for (let j = 0; j < cerca.length; j++) if (j !== k) w *= cerca[j][0]; // dentro del dominio de otro, este no opina
+      out[0] += w * cerca[k][1]; out[1] += w * cerca[k][2]; out[2] += w * cerca[k][3];
+    }
     return out;
+  }
+
+  /** Entre dos estrellas: cada una con su maqueta, y el hueco que las separa repartido entre ambas. */
+  _entreDos(i, c, r, R, D, out) {
+    const { alm } = this.sim, q = 3 * i, S = this.escalaPar[i], [A, B] = c, sep = Math.hypot(R[3 * B] - R[3 * A], R[3 * B + 1] - R[3 * A + 1], R[3 * B + 2] - R[3 * A + 2]);
+    const xA = Math.min(alm.ext[A], 0.45 * sep), xB = Math.min(alm.ext[B], 0.45 * sep), hueco = Math.max(S * sep - this._borde(A) - this._borde(B), 0.05 * S * sep) / Math.max(sep - xA - xB, 0.05 * sep);
+    const e = c.map((s) => Math.hypot(r[0] - R[3 * s], r[1] - R[3 * s + 1], r[2] - R[3 * s + 2])), fA = Math.max(e[0] - xA, 0), fB = Math.max(e[1] - xB, 0), wB = fA + fB > 0 ? smooth(0, 1, fA / (fA + fB)) : 0;
+    const local = (s, d, x, w, o) => {
+      if (w <= 0) return;
+      const p = 3 * s, k = d > x ? x / d : 1, l = this._punto(s, [R[p] + (r[0] - R[p]) * k, R[p + 1] + (r[1] - R[p + 1]) * k, R[p + 2] + (r[2] - R[p + 2]) * k], R, D, [0, 0, 0]);
+      const m = d > x ? Math.hypot(l[0] - D[p], l[1] - D[p + 1], l[2] - D[p + 2]) : 0, g = m > 0 ? 1 + (hueco * (d - x)) / m : 1;
+      for (let j = 0; j < 3; j++) o[j] += w * (D[p + j] + (l[j] - D[p + j]) * g);
+    };
+    const o = [0, 0, 0]; local(A, e[0], xA, 1 - wB, o); local(B, e[1], xB, wB, o);
+    // Lejos de las dos manda la escala del par (o la de sus planetas, si gira algo alrededor)
+    const x = r[0] - R[q], y = r[1] - R[q + 1], z = r[2] - R[q + 2], d = Math.sqrt(x * x + y * y + z * z);
+    const w = smooth(1.3, 2.6, (e[0] + e[1]) / sep) * smooth(0, 0.3 * sep, Math.min(fA, fB)), f = alm.sats[i].length && d > 0 ? S + (this._f(i, d) / d - S) * smooth(0.8 * sep, 2 * sep, d) : S;
+    out[0] = o[0] + (D[q] + x * f - o[0]) * w; out[1] = o[1] + (D[q + 1] + y * f - o[1]) * w; out[2] = o[2] + (D[q + 2] + z * f - o[2]) * w;
   }
 
   /* ---------------- API ---------------- */

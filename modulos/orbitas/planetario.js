@@ -112,10 +112,10 @@ const CSS = `
 .mkor .pn{position:absolute;background:var(--pn);border:1px solid var(--ln);border-radius:14px;z-index:4;scrollbar-width:thin;scrollbar-color:var(--ln) transparent}
 .mkor .cab{position:absolute;z-index:4;left:max(20px,env(safe-area-inset-left,0px));top:calc(18px + env(safe-area-inset-top,0px));max-width:min(420px,52vw);pointer-events:none}
 .mkor h1{font:700 24px/1.15 var(--fd);letter-spacing:.02em;margin:5px 0 4px;text-wrap:balance}
-.mkor .cab p{margin:0;color:var(--mu);font-size:13.5px}
+.mkor .cab p{margin:0;color:var(--mu);font-size:13.5px}.mkor::before{content:'';position:absolute;z-index:3;inset:0 0 auto;height:150px;pointer-events:none;background:linear-gradient(rgba(5,3,12,.78),rgba(5,3,12,.4) 55%,transparent)}
 .mkor .der{position:absolute;z-index:6;right:max(20px,env(safe-area-inset-right,0px));top:calc(18px + env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:flex-start}
 .mkor .der>button,.mkor .der .cp>button{background:var(--pn)}
-.mkor .cp{position:relative}.mkor .cp .pn{right:0;top:calc(100% + 8px);width:236px;padding:8px;z-index:9}
+.mkor .cp{position:relative}.mkor .cp .pn{right:0;top:calc(100% + 8px);width:236px;padding:8px;z-index:9}.mkor .cp .ep{width:min(330px,calc(100vw - 28px));padding:10px;max-height:min(440px,60vh);overflow:auto}.mkor .ep p{margin:6px 8px;color:var(--mu)}
 .mkor .cp label{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}.mkor .cp label:hover{background:rgba(181,155,255,.1)}
 .mkor input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;margin:0}
 .mkor .ls{left:max(20px,env(safe-area-inset-left,0px));top:calc(112px + env(safe-area-inset-top,0px));width:268px;max-height:calc(100% - 262px);overflow:auto;padding:8px}
@@ -128,7 +128,7 @@ const CSS = `
 .mkor .fi .sub{color:var(--mu);margin:0 0 12px}.mkor dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px;font-size:13.5px}.mkor dt{color:var(--mu)}.mkor dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .mkor .fi h3{font:600 10.5px var(--fm);letter-spacing:.22em;text-transform:uppercase;color:var(--mu);margin:16px 0 8px}
 .mkor .fi p{margin:0 0 12px;color:#d5caf5}.mkor .av{border:1px solid rgba(255,194,122,.4);background:rgba(255,194,122,.08);border-radius:10px;padding:9px 12px;font-size:13px;color:#ffdcae!important}
-.mkor .fila{display:flex;gap:8px;flex-wrap:wrap}.mkor .fila .pri{flex:1}
+.mkor .cuerpo{margin:0 0 14px}.mkor .fila{display:flex;gap:8px;flex-wrap:wrap}.mkor .fila .pri{flex:1}
 .mkor .ec{list-style:none;margin:0;padding:0;display:grid;gap:4px}.mkor .ec button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;border-radius:10px;font:400 13.5px/1.35 var(--fb);letter-spacing:0;padding:8px 11px}.mkor .ec small{color:var(--mu);font-size:12.5px;grid-column:1}.mkor .ec em{font:600 11px var(--fm);color:var(--gl);grid-row:1/3;grid-column:2;align-self:center}
 .mkor .op{display:grid;gap:8px;margin:0 0 12px}.mkor .op button{border-radius:12px;text-align:left;padding:11px 14px;font:400 13px/1.4 var(--fb);letter-spacing:0;color:var(--mu)}.mkor .op b{display:block;font:600 14.5px var(--fb);color:var(--tx)}.mkor .op button[aria-checked=true] b{color:var(--gl)}
 .mkor .ti{left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:grid;grid-template-columns:auto auto minmax(150px,210px) auto;gap:8px 14px;align-items:center;padding:11px 18px;border-radius:18px;white-space:nowrap}
@@ -139,18 +139,18 @@ const CSS = `
 .mkor .mo{position:absolute;z-index:4;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));display:flex;background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:3px}.mkor .mo button{border-color:transparent;padding:8px 13px}
 .mkor .vi{left:50%;top:calc(18px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:10px 18px;border-radius:16px;min-width:300px;text-align:center;font-size:13.5px}
 .mkor .vi b{color:var(--am);font-weight:600}.mkor .vi .ba{height:3px;border-radius:9px;background:rgba(255,194,122,.18);margin-top:8px;overflow:hidden}.mkor .vi .ba i{display:block;height:100%;background:var(--am);transform-origin:0 50%}
-.mkor .cl{left:max(20px,env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:218px;padding:12px;text-align:center}.mkor .cl canvas{width:192px;height:192px;border-radius:12px;display:block}.mkor .cl p{margin:9px 0 0;font-size:12.5px;color:var(--mu)}.mkor .cl b{color:var(--tx);font-weight:600}
+.mkor .cl{left:max(20px,env(safe-area-inset-left,0px));top:calc(112px + env(safe-area-inset-top,0px));width:268px;padding:12px}.mkor .cl canvas{width:100%;aspect-ratio:1;border-radius:9px;display:block}.mkor .cl p{margin:10px 2px;font-size:13px;color:var(--mu)}.mkor .cl b{display:block;color:var(--tx);font:600 14.5px/1.3 var(--fb)}.mkor .cl button{width:100%}.mkor.mirando .ls,.mkor.mirando .fi{display:none}
 .mkor .ns{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}.mkor .ns span{position:absolute;left:0;top:0;white-space:nowrap;font:500 12px/1 var(--fb);letter-spacing:.02em;color:#cfc3f5;text-shadow:0 0 5px #05030c,0 0 2px #05030c,0 0 10px #05030c;will-change:transform;transition:opacity .25s;opacity:0}
 .mkor .ns .es{color:#ffe2b8;font-weight:600;font-size:13px}.mkor .ns .lu{font-size:11px;color:#a99cd6}.mkor .ns .na{color:var(--am);font-weight:600}.mkor .ns .de{color:var(--me);font-weight:600}.mkor .ns .el{color:var(--gl);font-weight:600}.mkor .ns .lg{color:var(--gl);font:600 11px var(--fm)}
 .mkor .to{position:absolute;z-index:8;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:9px 18px;font-size:13.5px;opacity:0;transition:.35s;pointer-events:none;text-align:center;max-width:calc(100vw - 32px)}.mkor .to.on{opacity:1;transform:translate(-50%,0)}
-.mkor .so{display:none}.mkor [hidden]{display:none!important}
-@media (max-width:1180px){.mkor .mo{bottom:calc(112px + env(safe-area-inset-bottom,0px))}.mkor .ls{max-height:calc(100% - 330px)}.mkor .cl{bottom:calc(160px + env(safe-area-inset-bottom,0px))}}
+.mkor .so,.mkor .mm{display:none}.mkor [hidden]{display:none!important}
+@media (max-width:1180px){.mkor .mo{bottom:calc(112px + env(safe-area-inset-bottom,0px))}.mkor .ls{max-height:calc(100% - 330px)}}
 @media (max-width:760px){
-  .mkor h1{font-size:18px}.mkor .cab{left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));max-width:calc(100vw - 150px)}.mkor .cab p{font-size:12.5px}.mkor .der{right:max(12px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));flex-direction:column;align-items:flex-end}
-  .mkor .so{display:block}.mkor .ls,.mkor .fi{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(122px + env(safe-area-inset-bottom,0px));max-height:46%}.mkor .ls:not(.ab){display:none}
+  .mkor h1{font-size:18px}.mkor .cab{left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));max-width:calc(100vw - 28px)}.mkor .cab p{font-size:12.5px}.mkor.volver .cab{max-width:calc(100vw - 200px)}.mkor.volver .cab p{white-space:nowrap}.mkor .der{right:auto;left:max(12px,env(safe-area-inset-left,0px));top:calc(80px + env(safe-area-inset-top,0px))}.mkor .der [data-a=salir]{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px))}.mkor .cp{position:static}.mkor .cp .pn{left:0;right:auto}
+  .mkor .so{display:block}.mkor .ls,.mkor .fi{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(130px + env(safe-area-inset-bottom,0px));max-height:min(46%,400px)}.mkor .ls:not(.ab){display:none}
   .mkor .ti{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:none;grid-template-columns:auto 1fr auto;gap:4px 10px;padding:9px 12px}.mkor .fe{min-width:0;text-align:right;grid-column:2/4;grid-row:1}.mkor .fe b{font-size:13px}.mkor .ti .bt{grid-row:1}.mkor .ve{grid-column:1/3;grid-row:2}.mkor .ah{grid-column:3;grid-row:2}
-  .mkor .mo{bottom:auto;left:max(14px,env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px))}.mkor .mo button{padding:7px 10px;font-size:11px}
-  .mkor .vi{top:calc(128px + env(safe-area-inset-top,0px));min-width:0;width:calc(100vw - 28px);padding:9px 14px}.mkor .cl{left:max(10px,env(safe-area-inset-left,0px));bottom:auto;top:calc(132px + env(safe-area-inset-top,0px));width:142px;padding:8px}.mkor .cl canvas{width:124px;height:124px}.mkor .to{bottom:calc(128px + env(safe-area-inset-bottom,0px));border-radius:16px}
+  .mkor .mo{display:none}.mkor .mm{display:flex;gap:6px;padding:8px 4px 4px;border-top:1px solid var(--ln);margin-top:6px}.mkor .mm button{flex:1;padding:8px}
+  .mkor .vk{display:none}.mkor .vi{top:calc(138px + env(safe-area-inset-top,0px));min-width:0;width:calc(100vw - 28px);padding:9px 14px}.mkor .cl{left:max(10px,env(safe-area-inset-left,0px));top:calc(138px + env(safe-area-inset-top,0px));width:152px;padding:8px}.mkor .cl p{margin:8px 2px;font-size:12px}.mkor .cl b{font-size:13px}.mkor .to{bottom:calc(128px + env(safe-area-inset-bottom,0px));border-radius:16px}
 }
 @media (pointer:coarse){.mkor button{min-height:44px}.mkor .ls li>button{min-height:44px}.mkor .ti .bt button{width:44px;height:44px}.mkor .fi .x{width:44px;min-height:44px}.mkor .cp label{min-height:44px}}
 @media (prefers-reduced-motion:reduce){.mkor .to{transition:none}}
@@ -160,11 +160,11 @@ const HTML = `
 <canvas class="mkor-c" aria-label="Maqueta tridimensional del sistema. Arrastra para girar y toca un cuerpo para ver su ficha."></canvas>
 <div class="ns" aria-hidden="true"></div>
 <header class="cab"><div class="ey">Planetario</div><h1></h1><p></p></header>
-<div class="der"><button class="so" data-a="lista" aria-expanded="false">Destinos</button><div class="cp"><button data-a="capas" aria-expanded="false">Capas</button><div class="pn" hidden></div></div><button data-a="salir" hidden>⟵ Volver a la nave</button></div>
+<div class="der"><button class="so" data-a="lista" aria-expanded="false">Destinos</button><div class="cp"><button data-a="eclipses" aria-expanded="false">Eclipses</button><div class="pn ep" hidden></div></div><div class="cp"><button data-a="capas" aria-expanded="false">Capas</button><div class="pn ca" hidden></div></div><button data-a="salir" hidden>⟵ Volver a la nave</button></div>
 <nav class="pn ls" aria-label="Cuerpos del sistema"><ul></ul></nav>
 <aside class="pn fi" aria-live="polite" hidden></aside>
 <div class="pn vi" hidden><span></span><div class="ba"><i></i></div></div>
-<div class="pn cl" hidden><canvas width="384" height="384"></canvas><p></p></div>
+<div class="pn cl" hidden><canvas width="384" height="384"></canvas><p><b></b><span></span></p><button data-a="dejar">Dejar de mirar</button></div>
 <div class="mo" role="group" aria-label="Cálculo de las órbitas"><button data-m="kepler" title="Órbitas exactas con sus precesiones. Puedes ir a cualquier fecha.">Kepler</button><button data-m="n-cuerpos" title="Todos tiran de todos: puede haber choques, capturas y fugas.">N-cuerpos</button></div>
 <div class="pn ti" role="group" aria-label="Tiempo"><div class="bt"><button data-a="atras" aria-label="Invertir el tiempo" title="Invertir el tiempo (R)">⇄</button><button data-a="pausa" aria-label="Pausa" title="Pausa (espacio)"></button></div><div class="fe"><b></b><span></span></div><div class="ve"><input type="range" min="0" max="${NIVELES.length - 1}" step="1" aria-label="Velocidad del tiempo"><span></span></div><button class="ah" data-a="ahora" title="Volver a la fecha de hoy">Ahora</button></div>
 <div class="to" role="status"></div>`;
@@ -179,10 +179,11 @@ const NOMBRE_TIPO = { gaseoso: 'Gigante gaseoso', jupiter_caliente: 'Júpiter ca
 const NOMBRE_LUNA = { rocoso: 'Luna rocosa', helado: 'Luna helada', volcanico: 'Luna volcánica', desertico: 'Luna desértica', tundra: 'Luna de tundra', oceanico: 'Luna oceánica' };
 const ECLIPSE = { solar: 'Eclipse', lunar: 'Eclipse de luna', estelar: 'Eclipse entre estrellas' }, CLASE = { total: 'total', anular: 'anular', parcial: 'parcial', penumbral: 'penumbral', transito: 'tránsito' };
 
-export function textoFecha(t, hora = true) {
-  const d = fechaDesdeDias(t);
+/** `actual` (otro instante) quita el año cuando es el mismo. */
+export function textoFecha(t, hora = true, actual = null) {
+  const d = fechaDesdeDias(t), mismo = d && actual !== null && fechaDesdeDias(actual)?.getUTCFullYear() === d.getUTCFullYear();
   if (!d || Math.abs(t) > 2.9e6) return `Año ${nf(2000 + t / 365.2425, 0)}`;
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/\./g, '') + (hora ? `, ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}` : '');
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(mismo ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(/\./g, '') + (hora ? `, ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}` : '');
 }
 
 function enPantalla(contenedor, simInicial, opts) {
@@ -203,20 +204,20 @@ function enPantalla(contenedor, simInicial, opts) {
   let composer = null, bloom = null;
   if (calidad !== 'baja') {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: calidad === 'alta' ? 4 : 2 }));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.65, 0.72);
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.6, 0.95);
     composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
   }
   let holo = null, rejilla = null, foco = null, vuelo = null, quieto = 0; const objetivo = new THREE.Vector3(), antes = new THREE.Vector3(), v = new THREE.Vector3();
   const capas = { nombres: true }; let ancho = 1, alto = 1;
 
   /* ---------------- Interfaz ---------------- */
-  const ficha = $('.fi'), lista = $('.ls'), reloj = { fecha: $('.fe b'), nota: $('.fe span'), vel: $('.ve span'), barra: $('.ve input') }, pausa = $('[data-a=pausa]'), caja = $('.cp .pn'), nombres = $('.ns'), viaje = $('.vi'), cielo = $('.cl');
+  const ficha = $('.fi'), lista = $('.ls'), reloj = { fecha: $('.fe b'), nota: $('.fe span'), vel: $('.ve span'), barra: $('.ve input') }, pausa = $('[data-a=pausa]'), caja = $('.ca'), cajaE = $('.ep'), nombres = $('.ns'), viaje = $('.vi'), cielo = $('.cl');
   let sentido = 1, nivel = 4, seleccion = null, propuesta = null, autom = null, vista = null, avisoT = 0, limitado = 0;
   const etiquetas = new Map(), bajas = [];
 
   const CAPAS = [['orbitas', 'Órbitas'], ['nombres', 'Nombres'], ['zona', 'Zona habitable'], ['cinturones', 'Cinturones y troyanos'], ['lagrange', 'Puntos de Lagrange'], ['esferas', 'Esfera de influencia'], ['sombras', 'Cono de sombra'], ['real', 'Distancias reales']];
   const activas = { orbitas: true, nombres: true, zona: true, cinturones: true, lagrange: true, esferas: false, sombras: true, real: false };
-  caja.innerHTML = CAPAS.map(([k, n]) => `<label><input type="checkbox" data-c="${k}" ${activas[k] ? 'checked' : ''}>${n}</label>`).join('');
+  caja.innerHTML = CAPAS.map(([k, n]) => `<label><input type="checkbox" data-c="${k}" ${activas[k] ? 'checked' : ''}>${n}</label>`).join('') + `<div class="mm">${$('.mo').innerHTML}</div>`;
   caja.addEventListener('change', (e) => { const k = e.target.dataset.c; activas[k] = e.target.checked; ponerCapas(); });
   function ponerCapas() {
     if (!holo) return; Object.assign(holo.capas, { orbitas: activas.orbitas, zona: activas.zona, cinturones: activas.cinturones, lagrange: activas.lagrange, esferas: activas.esferas, sombras: activas.sombras }); capas.nombres = activas.nombres;
@@ -228,7 +229,7 @@ function enPantalla(contenedor, simInicial, opts) {
   function pintarTiempo() {
     pausa.textContent = sim.pausado ? '▶' : '❚❚'; pausa.setAttribute('aria-label', sim.pausado ? 'Reanudar' : 'Pausa');
     reloj.barra.value = nivel; $('[data-a=atras]').setAttribute('aria-pressed', sentido < 0);
-    for (const b of el.querySelectorAll('.mo button')) b.setAttribute('aria-pressed', b.dataset.m === sim.modo);
+    for (const b of el.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === sim.modo);
   }
   function ponerVelocidad(k, s = sentido, manual = true) { nivel = clamp(k, 0, NIVELES.length - 1); sentido = s; if (manual) autom = null; sim.setEscalaTiempo(NIVELES[nivel].dias * sentido); pintarTiempo(); }
 
@@ -279,46 +280,63 @@ function enPantalla(contenedor, simInicial, opts) {
     const c = seleccion ? sim.cuerpo(seleccion) : null;
     if (!c || c.destruido) { ficha.hidden = true; ficha._id = null; return; }
     const aqui = sim.nave.dominante === c.id && sim.nave.estadoViaje === 'aparcada', est = sim.estabilidad().cuerpos[c.id], mismo = ficha._id === c.id && !ficha.hidden, y = ficha.scrollTop;
-    ficha._id = c.id; ficha.hidden = false; ficha.innerHTML = `<div class="ey"></div><button class="x" data-a="cerrar" aria-label="Cerrar">✕</button><h2></h2><p class="sub"></p><p class="av" hidden></p><dl></dl><div class="cuerpo"></div>`;
+    ficha._id = c.id; ficha.hidden = false; ficha.innerHTML = `<div class="ey"></div><button class="x" data-a="cerrar" aria-label="Cerrar">✕</button><h2></h2><p class="sub"></p><p class="av" hidden></p><div class="cuerpo"></div><dl></dl><div class="ecl"></div>`;
     ficha.querySelector('.ey').textContent = TIPO[c.tipo]; ficha.querySelector('h2').textContent = c.nombre; ficha.querySelector('.sub').textContent = subtitulo(c);
     if (est?.estado === 'inestable') { const a = ficha.querySelector('.av'); a.hidden = false; a.textContent = `Órbita inestable: ${est.motivo}.`; }
-    const dl = ficha.querySelector('dl'); for (const [k, x] of datosDe(c)) { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = x; dl.append(t, d); }
+    const dl = ficha.querySelector('dl'); if (propuesta?.id === c.id) dl.remove(); else for (const [k, x] of datosDe(c)) { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = x; dl.append(t, d); }
     const q = ficha.querySelector('.cuerpo');
     if (propuesta?.id === c.id) pintarPropuesta(q);
     else {
       const enCurso = sim.nave.plan && sim.nave.estadoViaje !== 'aparcada', va = enCurso && sim.nave.plan.destino === c.id;
-      q.innerHTML = `<div class="fila"><button class="pri" data-a="destino" ${aqui || enCurso ? 'disabled' : ''}>${aqui ? 'Estamos aquí' : va ? 'En camino' : 'Fijar destino'}</button><button data-a="centrar">Centrar</button></div><div class="ecl"></div>`;
-      if (c.tipo === 'planeta' || c.tipo === 'luna' || c.tipo === 'estrella') setTimeout(() => { if (vivo && ficha._id === c.id && !propuesta) pintarEclipses(c, q.querySelector('.ecl')); }, 40);
+      q.innerHTML = `<div class="fila"><button class="pri" data-a="destino" ${aqui || enCurso ? 'disabled' : ''}>${aqui ? 'Estamos aquí' : va ? 'En camino' : 'Fijar destino'}</button><button data-a="centrar">Centrar</button></div>`;
+      if (c.tipo === 'planeta' || c.tipo === 'luna' || c.tipo === 'estrella') setTimeout(() => { if (vivo && ficha._id === c.id && !propuesta) pintarEclipses(c, ficha.querySelector('.ecl')); }, 40);
     }
     ficha.scrollTop = mismo ? y : 0;
   }
 
-  let ultEclipses = [];
+  const buscarEclipses = (o) => { try { return sim.proximosEclipses({ minimo: 0.004, ...o }).filter((e) => e.fin > sim.t); } catch (e) { console.warn('eclipses', e); return []; } };
+  /** Los primeros `n`, dando paso antes a parejas distintas que a repeticiones. */
+  const variados = (ev, n, clave = (e) => `${e.ocultador}|${e.receptor}|${e.tipo}`) => { const vistos = new Map(); return ev.map((e) => { const k = clave(e), i = vistos.get(k) || 0; vistos.set(k, i + 1); return [i, e]; }).sort((a, b) => a[0] - b[0] || (b[1].clase === 'total') - (a[1].clase === 'total') || a[1].maximo - b[1].maximo).slice(0, n).map((x) => x[1]).sort((a, b) => a.maximo - b.maximo); };
+  function ponerEclipses(q, ev, conSitio) {
+    q.innerHTML = `<ul class="ec">${ev.map(() => '<li><button><span></span><small></small><em>Ver</em></button></li>').join('')}</ul>`;
+    q.querySelectorAll('button').forEach((b, i) => {
+      const e = ev[i], n = (id) => sim.cuerpo(id).nombre, cl = CLASE[e.clase] ?? e.clase ?? ''; b._e = e;
+      b.querySelector('span').textContent = e.tipo === 'solar' ? `${n(e.ocultador)} tapa a ${n(e.estrella)}` : e.tipo === 'lunar' ? `${n(e.receptor)} entra en la sombra` : `${n(e.ocultador)} pasa ante ${n(e.estrella)}`;
+      b.querySelector('small').textContent = `${conSitio && e.tipo === 'solar' ? `Desde ${n(e.receptor)}, ` : ''}${textoFecha(e.maximo, true, sim.t)} · ${cl}${e.clase !== 'total' && e.fraccionMax < 0.995 ? ` ${nf(e.fraccionMax * 100, 0)} %` : ''}`;
+    });
+  }
   function pintarEclipses(c, q) {
     if (!q) return;
-    const ops = c.tipo === 'estrella' ? { tipos: ['estelar'], hasta: sim.t + 40000 } : { cuerpo: c.id, hasta: sim.t + 14610 };
-    let ev = []; try { ev = sim.proximosEclipses({ max: 12, porPareja: 3, minimo: 0.004, ...ops }); } catch (e) { console.warn('eclipses', e); }
-    ev = (c.tipo === 'estrella' ? ev.filter((e) => e.estrella === c.id || e.ocultador === c.id) : ev.filter((e) => e.receptor === c.id || e.tipo !== 'lunar')).filter((e) => e.fin > sim.t).slice(0, 4);
-    ultEclipses = ev; if (!ev.length) { q.innerHTML = ''; return; }
-    q.innerHTML = `<h3>Próximos eclipses</h3><ul class="ec">${ev.map((e, i) => `<li><button data-e="${i}"><span></span><small></small><em>Ver</em></button></li>`).join('')}</ul>`;
-    q.querySelectorAll('button').forEach((b, i) => { const e = ev[i], n = (id) => sim.cuerpo(id).nombre, cl = CLASE[e.clase] ?? e.clase ?? '';
-      b.firstChild.textContent = e.tipo === 'solar' ? `${n(e.ocultador)} tapa a ${n(e.estrella)}` : e.tipo === 'lunar' ? `${n(e.receptor)} entra en la sombra` : `${n(e.ocultador)} pasa ante ${n(e.estrella)}`;
-      b.querySelector('small').textContent = `${textoFecha(e.maximo)} · ${cl}${e.clase !== 'total' && e.fraccionMax < 0.995 ? ` ${nf(e.fraccionMax * 100, 0)} %` : ''}`; });
+    const ev = c.tipo === 'estrella' ? buscarEclipses({ tipos: ['estelar'], hasta: sim.t + 40000, max: 24, porPareja: 4 }).filter((e) => e.estrella === c.id || e.ocultador === c.id) : buscarEclipses({ cuerpo: c.id, hasta: sim.t + 14610, max: 24, porPareja: 4 }).filter((e) => e.receptor === c.id || e.tipo !== 'lunar');
+    if (!ev.length) { q.innerHTML = ''; return; }
+    q.innerHTML = '<h3>Próximos eclipses</h3><div></div>'; ponerEclipses(q.lastChild, variados(ev, 4));
+  }
+  function pintarEclipsesSistema() {
+    cajaE.innerHTML = '<p>Buscando sombras…</p>';
+    setTimeout(() => {
+      if (!vivo || cajaE.hidden) return;
+      const ev = buscarEclipses({ tipos: ['solar', 'estelar'], hasta: sim.t + 730, max: 60, porPareja: 1 });
+      ev.sort((a, b) => (b.clase === 'total') - (a.clase === 'total') || a.maximo - b.maximo); // los totales son los que más se ven
+      if (ev.length) ponerEclipses(cajaE, variados(ev, 6, (e) => e.receptor), true); else cajaE.innerHTML = '<p>Ninguno en los próximos dos años.</p>';
+    }, 30);
   }
 
   /* ---------------- Eclipse: ir a verlo y cómo se ve desde el suelo ---------------- */
   function verEclipse(e) {
     const d = e.fin - e.inicio, base = e.tipo === 'lunar' ? e.ocultador : e.receptor; autom = null; sim.setPausa(false);
     sim.setTime(e.inicio - 0.06 * d); sentido = 1; sim.setEscalaTiempo(d / 26); nivel = masCerca(d / 26);
-    let lugar = e.lugar; if (!lugar) { const a = sim.pos(e.tipo === 'lunar' ? e.receptor : e.estrella), b = sim.pos(base), st = sim.stateAt(e.maximo), i = 3 * sim.cuerpo(e.tipo === 'lunar' ? e.receptor : e.estrella).indice, j = 3 * sim.cuerpo(base).indice; void a; void b; lugar = sim.geografia(base, [0, 1, 2].map((k) => st.r[i + k] - st.r[j + k]), e.maximo); }
-    vista = { e, lugar, base }; cielo.hidden = false; if (matchMedia('(max-width:760px)').matches) { seleccion = null; ficha.hidden = true; }
-    enfocar(e.tipo === 'estelar' ? e.receptor : e.receptor, false, e.tipo === 'solar' ? 5.2 : 6.5, e); pintarTiempo();
+    let lugar = e.lugar;
+    if (!lugar) { const { r } = sim.stateAt(e.maximo), i = 3 * sim.cuerpo(e.tipo === 'lunar' ? e.receptor : e.estrella).indice, j = 3 * sim.cuerpo(base).indice; lugar = sim.geografia(base, [0, 1, 2].map((k) => r[i + k] - r[j + k]), e.maximo); }
+    vista = { e, lugar, base }; mirar(true); cerrarCapas();
+    enfocar(e.receptor, false, e.tipo === 'solar' ? 5.2 : 6.5, e); pintarTiempo();
   }
+  /** Entra o sale del modo de mirar un eclipse, con la pantalla despejada. */
+  function mirar(si) { cielo.hidden = !si; el.classList.toggle('mirando', si); if (!si) vista = null; medirZonas(); }
   const masCerca = (d) => NIVELES.reduce((m, x, i) => (Math.abs(Math.log(x.dias / d)) < Math.abs(Math.log(NIVELES[m].dias / d)) ? i : m), 0);
   function pintarCielo() {
     if (!vista) return; const { e, lugar } = vista, t = sim.t;
-    if (t > e.fin + 0.12 * (e.fin - e.inicio) || t < e.inicio - 0.2 * (e.fin - e.inicio)) { if (t > e.fin) { sim.setEscalaTiempo(NIVELES[nivel = 3].dias); pintarTiempo(); } vista = null; cielo.hidden = true; return; }
-    const q = sim.cieloEclipse(e, lugar.lat, lugar.lon), x = cielo.querySelector('canvas').getContext('2d'), W = 384, R = Math.min(62, 150 / Math.max(1, q.r * 0.5)), cx = W / 2, cy = W / 2, S = sim.cuerpo(e.estrella), O = sim.cuerpo(e.ocultador);
+    if (t > e.fin + 0.12 * (e.fin - e.inicio) || t < e.inicio - 0.2 * (e.fin - e.inicio)) { if (t > e.fin) { sim.setEscalaTiempo(NIVELES[nivel = 3].dias); pintarTiempo(); } mirar(false); if (seleccion) { pintarFicha(); enfocar(seleccion); } return; }
+    const q = sim.cieloEclipse(e, lugar.lat, lugar.lon), x = cielo.querySelector('canvas').getContext('2d'), W = 384, R = clamp(136 / Math.max(q.r, 1), 13, 72), cx = W / 2, cy = W / 2, S = sim.cuerpo(e.estrella);
     const sep = Math.hypot(q.x, q.y), tapa = q.lunar ? 0 : clamp((1 + q.r - sep) / 2, 0, 1) * Math.min(1, q.r), noche = q.lunar ? 1 : Math.pow(tapa, 3), g = x.createLinearGradient(0, 0, 0, W), aire = rgb(sim.cuerpo(vista.base).datos?.meta?.atmosfera === 'ninguna' ? 0x0a0714 : 0x6a8fd8);
     const mezcla = (a, b, f) => `#${rgb(a).lerp(rgb(b), f).getHexString()}`; g.addColorStop(0, mezcla(aire.getHex(), 0x05030c, 0.45 + 0.55 * noche)); g.addColorStop(1, mezcla(aire.clone().lerp(rgb(0xffb48a), 0.45).getHex(), 0x1a1030, 0.25 + 0.7 * noche));
     x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillRect(0, 0, W, W);
@@ -332,7 +350,7 @@ function enPantalla(contenedor, simInicial, opts) {
       disco(cx, cy, R, mezcla(S.color, 0xffffff, 0.7)); disco(px, py, q.r * R, mezcla(0x0a0714, aire.getHex(), 0.28 * (1 - noche)));
     }
     const f = q.lunar ? null : sim.eclipseDesdeLugar(e, lugar.lat, lugar.lon).fraccion;
-    cielo.querySelector('p').innerHTML = `Así se ve desde <b></b>${f != null ? `<br>${nf(f * 100, 0)} % de luz tapada` : ''}`; cielo.querySelector('p b').textContent = sim.cuerpo(vista.base).nombre; void O;
+    cielo.querySelector('b').textContent = `El cielo de ${sim.cuerpo(vista.base).nombre}`; cielo.querySelector('span').textContent = f != null ? `${sim.cuerpo(e.ocultador).nombre} tapa el ${nf(f * 100, 0)} % de la luz` : `${sim.cuerpo(e.receptor).nombre} cruza la sombra`;
   }
 
   /* ---------------- Viajes ---------------- */
@@ -360,7 +378,7 @@ function enPantalla(contenedor, simInicial, opts) {
     const p = propuesta?.planes?.[propuesta.modo]; if (!p || p.error) return;
     const id = propuesta.id; propuesta = null;
     if (!sim.ejecutar(p)) { aviso('La ventana de salida ha pasado. Calculo la ruta otra vez.'); return proponer(id); }
-    sim.setPausa(false); sentido = 1; autom = p; vista = null; cielo.hidden = true; rutaActual(); emitir('destino', { id, plan: p }); pintarFicha(); pintarTiempo(); pintarLista();
+    sim.setPausa(false); sentido = 1; autom = p; mirar(false); rutaActual(); emitir('destino', { id, plan: p }); pintarFicha(); pintarTiempo(); pintarLista();
     aviso(`Rumbo a ${sim.cuerpo(id).nombre}`);
     if (matchMedia('(max-width:760px)').matches) seleccionar(null);
     enfocar(null, false);
@@ -374,7 +392,7 @@ function enPantalla(contenedor, simInicial, opts) {
   }
   function pintarViaje() {
     const nv = sim.nave, p = nv.plan, on = !!p && nv.estadoViaje !== 'aparcada'; viaje.hidden = !on; if (!on) return;
-    const n = sim.cuerpo(p.destino).nombre, fase = sim.t < p.salida; viaje.querySelector('span').innerHTML = fase ? `Rumbo a <b></b> · salida en ${textoDuracion(p.salida - sim.t)}` : `Rumbo a <b></b> · llegada en ${textoDuracion(p.llegada - sim.t)} · ${nf(norm(sub(nv.v, sim.vel(sim.cuerpo(p.destino)))) * 1731.4568, 0)} km/s`;
+    const n = sim.cuerpo(p.destino).nombre, fase = sim.t < p.salida; viaje.querySelector('span').innerHTML = fase ? `Rumbo a <b></b> · salida en ${textoDuracion(p.salida - sim.t)}` : `Rumbo a <b></b> · llegada en ${textoDuracion(p.llegada - sim.t)}<span class="vk"> · ${nf(norm(sub(nv.v, sim.vel(sim.cuerpo(p.destino)))) * 1731.4568, 0)} km/s</span>`;
     viaje.querySelector('b').textContent = n; viaje.querySelector('i').style.transform = `scaleX(${fase ? 0 : clamp((sim.t - p.salida) / p.duracion, 0, 1)})`;
   }
 
@@ -385,10 +403,13 @@ function enPantalla(contenedor, simInicial, opts) {
     const base = c ?? nucleoVista(), i = base.indice, m = holo.mapa, estr = base.tipo === 'estrella' || base.virtual, ratio = Math.min(1, camera.aspect * 1.05);
     let d = estr && !c ? m.extensionDe(base.id) * 2.05 : c.tipo === 'estrella' ? Math.max(m.radio(c) * 9, 3) : radios ? m.radio(c) * radios : c.tipo === 'planeta' ? Math.max(Math.min(m.alcance[i] * 3, m.radio(c) * 16), m.radio(c) * 6.5) : m.radio(c) * 8;
     if (m.modo === 'real' && c) d = Math.max(m.extensionDe(c.id) * 2.4, m.radio(c) * 8);
+    medirZonas(); if (c) d /= Math.sqrt(libre.f);
     d /= ratio; mandos.minDistance = Math.max((c ? m.radio(c) : 1) * 1.6, 1e-4); mandos.maxDistance = Math.max(m.extension * 6, 200);
     let dir;
     if (ecl && ecl.tipo !== 'estelar') { // del lado del sol, algo ladeado, para ver llegar la sombra
-      const a = sim.pos(ecl.estrella), b = sim.pos(ecl.receptor), s = a.map((x, k) => x - b[k]), n = norm(s); dir = new THREE.Vector3(s[0] / n, s[1] / n + 0.35, s[2] / n).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5);
+      const a = sim.pos(ecl.estrella), b = sim.pos(ecl.receptor), s = a.map((x, k) => x - b[k]), n = norm(s), h = vista?.lugar && ecl.tipo === 'solar' ? sim.direccionDe(ecl.receptor, vista.lugar.lat, vista.lugar.lon, ecl.maximo) : [0, 0.3, 0];
+      dir = new THREE.Vector3((0.4 * s[0]) / n + h[0], (0.4 * s[1]) / n + h[1] + 0.12, (0.4 * s[2]) / n + h[2]).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5);
+      const p = m.posicion(ecl.estrella), k = m.posicion(ecl.receptor), sol = norm(sub(p, k)); d = Math.max(Math.min(d, 0.72 * sol), m.radio(c) * 3.2);
     } else { dir = v.copy(camera.position).sub(mandos.target).normalize().clone(); if (!Number.isFinite(dir.x) || dir.lengthSq() < 0.1) dir.set(0.35, 0.55, 1).normalize(); if (!c) { dir.y = clamp(dir.y, 0.42, 0.8); dir.normalize(); } }
     vuelo = { t: seco ? 1 : 0, d0: camera.position.distanceTo(mandos.target), d1: d, dir0: v.copy(camera.position).sub(mandos.target).normalize().clone(), dir1: dir, o0: mandos.target.clone() };
     if (seco) { camera.position.copy(puntoFoco(objetivo)).addScaledVector(dir, d); mandos.target.copy(objetivo); vuelo = null; }
@@ -405,6 +426,17 @@ function enPantalla(contenedor, simInicial, opts) {
     antes.copy(objetivo); quieto += dt; mandos.autoRotate = quieto > 9 && !vuelo && !reducido; mandos.update(dt);
   }
   const reducido = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  /** La escena se centra en el hueco que dejan los paneles, no en el lienzo. */
+  const libre = { x: 0, y: 0, tx: 0, ty: 0, f: 1 };
+  function centrarHueco() {
+    const b = el.getBoundingClientRect(), caja = (q) => { const e = $(q); return !e.hidden && e.offsetWidth ? e.getBoundingClientRect() : null; }, li = caja('.ls') || caja('.cl'), fi = caja('.fi');
+    if (ancho > 760) { const l = li ? li.right - b.left : 0, r = fi ? fi.left - b.left : ancho; libre.tx = ancho > 1000 ? (l + r - ancho) / 2 : 0; libre.ty = 0; libre.f = 1; }
+    else { const hoja = fi || (li && lista.classList.contains('ab') ? li : null), y0 = 130, y1 = hoja ? hoja.top - b.top : alto - 130; libre.tx = 0; libre.ty = (y0 + y1 - alto) / 2; libre.f = clamp((y1 - y0) / (alto - 260), 0.3, 1); }
+  }
+  function aplicarHueco(dt) {
+    const k = 1 - Math.exp(-dt * 5); libre.x += (libre.tx - libre.x) * k; libre.y += (libre.ty - libre.y) * k;
+    if (Math.abs(libre.x) + Math.abs(libre.y) > 0.5) camera.setViewOffset(ancho, alto, -libre.x, -libre.y, ancho, alto); else if (camera.view) camera.clearViewOffset();
+  }
 
   function seleccionar(id, centrar = false) {
     if (propuesta && propuesta.id !== id) descartar(true);
@@ -428,41 +460,45 @@ function enPantalla(contenedor, simInicial, opts) {
   lienzo.addEventListener('wheel', () => { quieto = 0; vuelo = null; }, { passive: true });
   mandos.addEventListener('start', () => { vuelo = null; quieto = 0; });
 
-  const cerrarCapas = () => { caja.hidden = true; $('[data-a=capas]').setAttribute('aria-expanded', 'false'); };
+  const cerrarCapas = () => { for (const [k, c] of [['capas', caja], ['eclipses', cajaE]]) { c.hidden = true; $(`[data-a=${k}]`).setAttribute('aria-expanded', 'false'); } };
+  const alternar = (k, c) => { const abrir = c.hidden; cerrarCapas(); if (abrir) { c.hidden = false; $(`[data-a=${k}]`).setAttribute('aria-expanded', 'true'); } medirZonas(); return abrir; };
   const ACCIONES = {
     pausa: () => { if (propuesta) descartar(); sim.setPausa(!sim.pausado); pintarTiempo(); },
-    atras: () => ponerVelocidad(nivel, -sentido), ahora: () => { autom = null; vista = null; cielo.hidden = true; if (sim.nave.plan) sim.cancelarPlan(); sim.setTime(diasDesdeFecha()); rutaActual(); pintarFicha(); aviso('De vuelta a hoy'); },
-    capas: () => { caja.hidden = !caja.hidden; $('[data-a=capas]').setAttribute('aria-expanded', String(!caja.hidden)); },
+    atras: () => ponerVelocidad(nivel, -sentido), ahora: () => { autom = null; mirar(false); if (sim.nave.plan) sim.cancelarPlan(); sim.setTime(diasDesdeFecha()); rutaActual(); pintarFicha(); aviso('De vuelta a hoy'); },
+    capas: () => alternar('capas', caja), eclipses: () => { if (alternar('eclipses', cajaE)) pintarEclipsesSistema(); }, dejar: () => { mirar(false); ponerVelocidad(3, 1); if (seleccion) { pintarFicha(); enfocar(seleccion); } },
     lista: () => { const a = lista.classList.toggle('ab'); $('[data-a=lista]').setAttribute('aria-expanded', String(a)); if (a) { ficha.hidden = true; pintarLista(); } },
     cerrar: () => { descartar(true); seleccionar(null); }, centrar: () => enfocar(seleccion), destino: () => proponer(seleccion), partir, descartar: () => descartar(), salir: () => salir(),
   };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; quieto = 0;
-    if (b.dataset.a) ACCIONES[b.dataset.a]?.(); else if (b.dataset.id) seleccionar(b.dataset.id, true); else if (b.dataset.e) verEclipse(ultEclipses[b.dataset.e]);
+    if (b.dataset.a) ACCIONES[b.dataset.a]?.(); else if (b.dataset.id) seleccionar(b.dataset.id, true); else if (b._e) verEclipse(b._e);
     else if (b.dataset.r) { propuesta.modo = b.dataset.r; verPropuesta(); pintarFicha(); } else if (b.dataset.m) { sim.setModo(b.dataset.m); pintarTiempo(); aviso(b.dataset.m === 'kepler' ? 'Órbitas de Kepler con sus precesiones' : 'Ahora todos los cuerpos tiran de todos'); }
     if (e.detail) b.blur();
   });
   reloj.barra.addEventListener('input', () => { sim.setPausa(false); ponerVelocidad(+reloj.barra.value); });
   const salir = () => { if (!opts.alSalir) return; emitir('salir'); opts.alSalir(); };
-  if (opts.alSalir) $('[data-a=salir]').hidden = false;
+  if (opts.alSalir) { $('[data-a=salir]').hidden = false; el.classList.add('volver'); }
   const tecla = (e) => {
     if (!enMarcha || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
     const k = e.key;
-    if (k === 'Escape') { if (!caja.hidden) cerrarCapas(); else if (propuesta) descartar(); else if (seleccion) seleccionar(null); else if (opts.alSalir) salir(); else return; } else if (k === ' ') { if (e.target.tagName === 'BUTTON') return; ACCIONES.pausa(); } else if (k === ',') ponerVelocidad(nivel - 1); else if (k === '.') ponerVelocidad(nivel + 1); else if (k === 'r' || k === 'R') ACCIONES.atras(); else return;
+    if (k === 'Escape') { if (!caja.hidden || !cajaE.hidden) cerrarCapas(); else if (vista) ACCIONES.dejar(); else if (propuesta) descartar(); else if (seleccion) seleccionar(null); else if (opts.alSalir) salir(); else return; } else if (k === ' ') { if (e.target.tagName === 'BUTTON') return; ACCIONES.pausa(); } else if (k === ',') ponerVelocidad(nivel - 1); else if (k === '.') ponerVelocidad(nivel + 1); else if (k === 'r' || k === 'R') ACCIONES.atras(); else return;
     e.preventDefault(); e.stopPropagation();
   };
   addEventListener('keydown', tecla, true); bajas.push(() => removeEventListener('keydown', tecla, true));
 
   /* ---------------- Nombres ---------------- */
+  let zonas = [];
+  function medirZonas() { const b = el.getBoundingClientRect(); zonas = [...el.querySelectorAll('.cab,.pn,.mo,.der>button,.cp>button')].filter((e) => e.offsetWidth && !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return [r.left - b.left - 4, r.top - b.top - 4, r.right - b.left + 4, r.bottom - b.top + 4]; }); centrarHueco(); }
   function pintarNombres() {
-    const pon = [], usado = new Set();
+    const pon = [], usado = new Set(), grandes = [];
+    for (const n of holo.visibles()) { const R = n.radio * n.px; if (R < 9) continue; const q = proyectar(n.grupo.position, v); if (q) grandes.push([q[0], q[1], R * 0.97, n.grupo.position.distanceTo(camera.position) - n.radio, n.c.id]); }
     if (capas.nombres) {
-      for (const n of holo.visibles()) { const c = n.c, r = n.radio * n.px, el1 = c.id === seleccion, de = c.id === holo.destino; if (c.tipo === 'luna' && !el1 && !de && r < 2.2 && n.alfa < 0.99) continue; pon.push({ k: c.id, t: c.nombre, p: n.grupo.position, r: Math.max(r, n.orbita || c.tipo === 'estrella' ? 3 : 0), cl: de ? 'de' : el1 ? 'el' : c.tipo === 'estrella' ? 'es' : c.tipo === 'luna' ? 'lu' : '', w: (el1 || de ? 1e3 : 0) + (c.tipo === 'estrella' ? 60 : c.tipo === 'planeta' ? 40 + r : 5 + r) }); }
+      for (const n of holo.visibles()) { const c = n.c, r = n.radio * n.px, el1 = c.id === seleccion, de = c.id === holo.destino; if (c.tipo === 'luna' && !el1 && !de && r < 2.2 && n.alfa < 0.99) continue; pon.push({ k: c.id, t: c.nombre, p: n.grupo.position, r: el1 || de ? r * 1.22 + 9 : Math.max(r, 3), cl: de ? 'de' : el1 ? 'el' : c.tipo === 'estrella' ? 'es' : c.tipo === 'luna' ? 'lu' : '', w: (el1 || de ? 1e3 : 0) + (c.tipo === 'estrella' ? 60 : c.tipo === 'planeta' ? 40 + r : 5 + r) }); }
       pon.push({ k: '#nave', t: 'La Malkevnia', p: holo.nave.position, r: 9, cl: 'na', w: 900 }); for (const s of holo.puntosL) if (s.visible) pon.push({ k: `#${s.userData.nombre}`, t: s.userData.nombre, p: s.position, r: 7, cl: 'lg', w: 30 });
     }
-    pon.sort((a, b) => b.w - a.w); const cajas = [];
+    pon.sort((a, b) => b.w - a.w); const cajas = zonas.slice();
     for (const o of pon) {
-      const q = proyectar(o.p, v); if (!q) continue; let e = etiquetas.get(o.k);
+      const q = proyectar(o.p, v); if (!q) continue; const lejos = o.p.distanceTo(camera.position); if (grandes.some((g) => g[4] !== o.k && lejos > g[3] + 1e-3 && Math.hypot(q[0] - g[0], q[1] - g[1]) < g[2])) continue; let e = etiquetas.get(o.k);
       if (!e) { e = document.createElement('span'); e.textContent = o.t; nombres.appendChild(e); e._w = e.offsetWidth; etiquetas.set(o.k, e); }
       if (e.textContent !== o.t) { e.textContent = o.t; e._w = e.offsetWidth; } if (e.className !== o.cl) { e.className = o.cl; e._w = e.offsetWidth; }
       const w = e._w, sitios = [[o.r + 7, -6], [-o.r - 7 - w, -6], [-w / 2, o.r + 7], [-w / 2, -o.r - 19]]; let s = null;
@@ -476,7 +512,7 @@ function enPantalla(contenedor, simInicial, opts) {
   /* ---------------- Cargar un sistema ---------------- */
   function cargar(nuevo, { destino } = {}) {
     sim = nuevo; bajasSim.splice(0).forEach((f) => f()); if (holo) { scene.remove(holo.group); holo.dispose(); }
-    etiquetas.forEach((e) => e.remove()); etiquetas.clear(); propuesta = null; autom = null; vista = null; cielo.hidden = true; seleccion = null; foco = null; nivel = sim.escalaTiempo ? masCerca(Math.abs(sim.escalaTiempo)) : nivel; sentido = sim.escalaTiempo < 0 ? -1 : 1;
+    etiquetas.forEach((e) => e.remove()); etiquetas.clear(); propuesta = null; autom = null; vista = null; cielo.hidden = true; el.classList.remove('mirando'); seleccion = null; foco = null; nivel = sim.escalaTiempo ? masCerca(Math.abs(sim.escalaTiempo)) : nivel; sentido = sim.escalaTiempo < 0 ? -1 : 1;
     holo = new Holograma(sim, { detalle: 'pantalla', calidad }); scene.add(holo.group); api.holo = holo; api.sim = sim;
     const n = nucleoDe(sim), R = holo.mapa.extensionDe(n.id) * 1.08; rejilla = holo.crearRejilla(R, 0.3); rejilla.scale.setScalar(R); holo.group.add(rejilla); rejilla.userData.id = n.id;
     ponerCapas(); rutaActual(); cabecera(); pintarLista(); pintarFicha(); pintarTiempo();
@@ -492,18 +528,18 @@ function enPantalla(contenedor, simInicial, opts) {
     renderer.setPixelRatio(dpr); renderer.setSize(ancho, alto, false); if (composer) { composer.setPixelRatio(dpr); composer.setSize(ancho, alto); }
   }
   const ro = new ResizeObserver(medir); ro.observe(contenedor); medir();
-  let previo = 0, tareas = 0, media = 16, cuenta = 0;
+  let previo = 0, tareas = 0, vueltas = 0, media = 16, cuenta = 0;
   function cuadro(ahora) {
     if (!enMarcha) return; const bruto = (ahora - previo) / 1000; previo = ahora; paso(clamp(bruto, 0, 0.1));
     if (!opts.rendimientoExterno && bruto < 0.5) { media += (bruto * 1000 - media) * 0.05; if (++cuenta > 90 && media > 30 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); cuenta = 0; medir(); } }
   }
   function paso(dt) {
     ritmo(); if (!opts.simExterno) sim.step(dt); else opts.simExterno(dt);
-    holo.update(dt, camera, alto); moverCamara(dt); holo.group.updateMatrixWorld(); fondo.g.position.copy(camera.position); fondo.u.uT.value += dt;
+    aplicarHueco(dt); holo.update(dt, camera, alto); moverCamara(dt); holo.group.updateMatrixWorld(); fondo.g.position.copy(camera.position); fondo.u.uT.value += dt;
     const p = holo.mapa.posicion(rejilla.userData.id); rejilla.position.set(p[0], p[1], p[2]);
     pintarNombres();
     if ((tareas -= dt) < 0) {
-      tareas = 0.12; const d = Math.abs(sim.escalaTiempo); reloj.fecha.textContent = textoFecha(sim.t); reloj.nota.textContent = sim.pausado ? 'En pausa' : autom ? 'Al ritmo del viaje' : vista ? 'Al ritmo del eclipse' : sentido < 0 ? 'Hacia atrás' : Math.abs(sim.t - diasDesdeFecha()) < 0.02 ? 'Ahora mismo' : 'Hora de la nave';
+      tareas = 0.12; if (!(++vueltas % 4)) medirZonas(); const d = Math.abs(sim.escalaTiempo); reloj.fecha.textContent = textoFecha(sim.t); reloj.nota.textContent = sim.pausado ? 'En pausa' : autom ? 'Al ritmo del viaje' : vista ? 'Al ritmo del eclipse' : sentido < 0 ? 'Hacia atrás' : Math.abs(sim.t - diasDesdeFecha()) < 0.02 ? 'Ahora mismo' : 'Hora de la nave';
       const lento = performance.now() - limitado < 700; reloj.vel.textContent = lento ? 'El cálculo no da para más' : autom || vista ? `${textoDuracion(d)} por segundo` : NIVELES[nivel].etiqueta.replace('/s', ' por segundo'); reloj.vel.classList.toggle('li', lento);
       pintarViaje(); pintarCielo(); if (avisoT && performance.now() > avisoT) { $('.to').classList.remove('on'); avisoT = 0; }
     }
