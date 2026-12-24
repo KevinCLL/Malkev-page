@@ -60,6 +60,15 @@ float cu(float x){return x*x;}
 float h1(float x){return fract(sin(x*91.7)*4375.85);}
 `;
 
+// Los ruidos de cada variante, todos en el mismo bucle (ver ruidosGLSL). Antes de pedirlos hay que tener p, w y f0
+const RUIDOS = (V, oct) => [
+  ['g1', 'vec3(pa*26.0,1.7)'], ...(oct > 2 ? [['g2', 'vec3(pa*70.0,4.1)']] : []), ['cerda', 'n*vec3(3.0,34.0,3.0)+uOff'], ['nf', 'vec3(pa*vec2(2.6,3.4)+uOff.xy,uOff.z)'],
+  ...(V !== 2 ? [['ta', 'vec3(normalize(pa+1e-5)*2.4,uOff.z)'], ['nci', 'n*2.1+uOff', 1, '', 'uCiv>1.5']] : [['nci', 'n*13.0+uOff', 1, '', 'uCiv>1.5']]),
+  ...(V === 0 || V === 3 ? [['m1', 'vec3(cs*3.0,(f0+0.006*g1)*4.0)'], ['m2', 'vec3(cs*2.2,(f0+0.006*g1)*2.1)+uOff'], ['m3', 'n*1.7+uOff+vec3(0.0,uTime*0.01,0.0)']]
+    : V === 1 ? [['w.x', 'p+vec3(0.0,t,0.0)', 'OCT-1'], ['w.y', 'p+vec3(5.2,1.3,t)', 'OCT-1'], ['w.z', 'p+vec3(1.7,-t,9.2)', 'OCT-1'], ['f', 'p+w*1.75', 'OCT'], ['m1', 'p*1.9+w*2.6'], ['m2', 'p*4.4+w*4.2']]
+    : V === 2 ? [['w.x', 'p*1.5'], ['w.y', 'p*1.5+7.0'], ['w.z', 'p*1.5+13.0'], ['m1', 'p*7.0'], ['m2', 'p*7.0+3.0'], ['m3', 'n*5.0+uOff'], ['m4', 'p*0.8+w*0.3'], ['m5', 'p*0.95+20.0+w*0.35'], ['m6', 'p*2.7+w*0.4+9.0']]
+    : [['w.x', 'p*0.9'], ['w.y', 'p*0.9+7.0'], ['h', 'p+w*0.5', 'OCT'], ['a', 'p*2.3+w*0.8+5.0'], ['m1', 'n*3.1+uOff'], ['m2', 'n*4.0'], ['m3', 'n*vec3(5.0,9.0,5.0)'], ['m4', 'n*24.0+uOff']]),
+];
 const FRAG = /* glsl */`
 uniform float uFre;uniform float uPaso;uniform float uAlto;uniform vec3 uSol;uniform float uSolR;uniform vec3 uSello[3];uniform float uCiv;
 varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVista;varying vec4 vCen;
@@ -67,40 +76,47 @@ varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVist
 #UTIL
 #CIUDAD
 #PAPEL
-#if VAR==0||VAR==3
-float cresta(vec2 cs,float i,float cb){
-  vec3 q=vec3(cs.x*cb,i*3.7+uOff.x,cs.y*cb)*uFre;float a=1.0-abs(snoise(q));float b=1.0-abs(snoise(q*2.35+4.0));float r=a*a*0.70+b*b*0.24;
-  #if OCT>2
-  r+=0.075*snoise(q*6.3+9.0);
-  #endif
-  #if OCT>3
-  r+=0.035*snoise(q*14.0);
-  #endif
-  return r;
-}
-#endif
 void main(){
   vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
-  vec2 pa=enPapel(vVista,vCen);float fp=length(fwidth(pa));float g1=snoise(vec3(pa*26.0,1.7));float g2=OCT>2?snoise(vec3(pa*70.0,4.1))*(1.0-smoothstep(0.004,0.012,fp)):0.0;float gr=g1*0.5+g2*0.6;
-  float cerda=snoise(n*vec3(3.0,34.0,3.0)+uOff);float dl=dot(N,L)+0.10*cerda+0.03*g1;float noche=smoothstep(0.10,-0.12,dl);
-  float fib=mxLinea(snoise(vec3(pa*vec2(2.6,3.4)+uOff.xy,uOff.z)),0.006)*0.5;
+  vec2 pa=enPapel(vVista,vCen);float fp=length(fwidth(pa));
+  #if VAR==0||VAR==3
+  float f0=asin(clamp(n.y,-1.0,1.0));vec2 cs=normalize(n.xz+1e-5);
+  #elif VAR==1
+  vec3 p=n*uFre*0.72+uOff,w=vec3(0.0);float t=uTime*0.010;
+  #else
+  vec3 p=n*uFre*0.62+uOff,w=vec3(0.0);
+  #endif
+  #RUIDOS
+  #if OCT>2
+  g2*=1.0-smoothstep(0.004,0.012,fp);
+  #else
+  float g2=0.0;
+  #endif
+  float gr=g1*0.5+g2*0.6;
+  float dl=dot(N,L)+0.10*cerda+0.03*g1;float noche=smoothstep(0.10,-0.12,dl);
+  float fib=mxLinea(nf,0.006)*0.5;
   vec3 r;float mu=max(dot(N,V),0.0);float b=sqrt(max(1.0-mu*mu,0.0));
   #if VAR==0||VAR==3
     // sierras: de la más cercana (abajo) a la más lejana
-    float fi=asin(clamp(n.y,-1.0,1.0))+0.006*g1;vec2 cs=normalize(n.xz+1e-5);float i0=floor(fi/uPaso);float D=0.0;float vis=1.0;float bd=9.0;
-    for(int k=0;k<5;k++){
+    float fi=f0+0.006*g1;float i0=floor(fi/uPaso);float D=0.0;float vis=1.0;float bd=9.0;
+    #define CAPAS (OCT>3?4:OCT>2?3:2)
+    for(int k=uMxCero;k<5;k++){
       float i=i0-3.0+float(k);float hh=h1(i*1.31+uOff.y);if(hh<0.26)continue;
-      float cb=max(cos(i*uPaso),0.12);float re=i*uPaso+uAlto*uPaso*(0.55+0.75*h1(i+3.3))*cresta(cs,i,cb);
+      float cb=max(cos(i*uPaso),0.12),re=0.0,cr=0.0,tr=0.0;vec3 q=vec3(cs.x*cb,i*3.7+uOff.x,cs.y*cb)*uFre;
+      for(int o=uMxCero;o<=CAPAS;o++){ // el perfil de la sierra, capa a capa; si tapa este punto, una vuelta más para el trazo del pincel
+        if(o==CAPAS){re=i*uPaso+uAlto*uPaso*(0.55+0.75*h1(i+3.3))*cr;if(re<=fi)break;}
+        float x=snoise(o==CAPAS?vec3(cs*cb*uFre*9.0,fi*7.0+i):o==0?q:o==1?q*2.35+4.0:o==2?q*6.3+9.0:q*14.0);
+        if(o==CAPAS)tr=0.5+0.5*x;else if(o<2){x=1.0-abs(x);cr+=x*x*(o==0?0.70:0.24);}else cr+=(o==2?0.075:0.035)*x;
+      }
       if(re>fi){
         float d=(re-fi)/uPaso;bd=d;float tono=mix(0.42,1.25,hh);
-        float tr=0.5+0.5*snoise(vec3(cs*cb*uFre*9.0,fi*7.0+i));
         D=tono*(1.30*exp(-d*1.35)+0.75*exp(-d*13.0)*(0.7+0.3*g1)+0.55*exp(-d*3.2)*smoothstep(0.45,0.85,tr));
         vis=smoothstep(0.45,1.7,d);break;
       }
     }
     // agua: unas rayas de pincel donde solo hay niebla
-    float ag=mxLinea(fract(fi*13.0+0.35*snoise(vec3(cs*3.0,fi*4.0)))-0.5,0.05)*smoothstep(0.30,0.55,snoise(vec3(cs*2.2,fi*2.1)+uOff))*vis;
-    D+=ag*0.55;D*=1.0+0.30*gr;D+=0.10*smoothstep(0.1,0.6,snoise(n*1.7+uOff+vec3(0.0,uTime*0.01,0.0)))*vis;
+    float ag=mxLinea(fract(fi*13.0+0.35*m1)-0.5,0.05)*smoothstep(0.30,0.55,m2)*vis;
+    D+=ag*0.55;D*=1.0+0.30*gr;D+=0.10*smoothstep(0.1,0.6,m3)*vis;
     float so=acos(clamp(dot(n,uSol),-1.0,1.0));float sol=smoothstep(0.012,-0.012,so-uSolR-0.010*g1)*vis*(0.86+0.10*g1+0.10*cerda);
     #if VAR==0
       r=uP*(1.0-0.10*fib-0.03*g2);r=mix(r,uA*0.92,sol);r=r*pig(mix(uT,uB,smoothstep(0.7,0.1,D)*0.75),D*0.92);
@@ -117,8 +133,7 @@ void main(){
     }
   #elif VAR==1
     // gota de tinta abriéndose en agua: ruido que se arrastra a sí mismo
-    vec3 p=n*uFre*0.72+uOff;float t=uTime*0.010;vec3 w=vec3(fbm(p+vec3(0.0,t,0.0),OCT-1),fbm(p+vec3(5.2,1.3,t),OCT-1),fbm(p+vec3(1.7,-t,9.2),OCT-1));
-    float f=fbm(p+w*1.75,OCT);float he=1.0-abs(snoise(p*1.9+w*2.6));float hb=1.0-abs(snoise(p*4.4+w*4.2));
+    float he=1.0-abs(m1);float hb=1.0-abs(m2);
     float D=smoothstep(-0.18,0.62,f)*1.35+he*he*he*0.62*smoothstep(-0.35,0.25,f)+cu(cu(hb))*0.30*smoothstep(-0.2,0.3,f);
     D+=0.7*exp(-abs(f+0.10)*34.0)*smoothstep(-0.1,0.4,w.y);D*=1.0+0.14*gr;D=max(D-0.05,0.0);
     vec3 ti=mix(uB,uT,smoothstep(0.15,0.95,D+0.35*w.x));r=uP*(1.0-0.08*fib)*pig(ti,D*1.05);
@@ -126,23 +141,24 @@ void main(){
     r*=mix(vec3(1.0),pig(mix(uT,uB,0.35),1.15),noche);r*=pig(uB,0.26*smoothstep(0.42,0.10,dl)*(1.0-noche));
   #elif VAR==2
     // cuenco reparado: trozos grandes, alguno prestado de otra vajilla, y juntas de oro en relieve
-    vec3 p=n*uFre*0.62+uOff;vec3 w=vec3(snoise(p*1.5),snoise(p*1.5+7.0),snoise(p*1.5+13.0));vec3 q=p+w*0.16+0.030*vec3(snoise(p*7.0),snoise(p*7.0+3.0),0.0);
-    vec3 v=voronoi(q);float gro=0.018+0.020*(0.5+0.5*snoise(n*5.0+uOff));float e=v.y-v.x;
+    vec3 q=p+w*0.16+0.030*vec3(m1,m2,0.0);
+    #CELDAS
+    float gro=0.018+0.020*(0.5+0.5*m3);float e=v.y-v.x;
     float sec=1.0;
     #if OCT>2
-    vec3 v2=voronoi(q*2.9+3.0);sec=mix(1.0,v2.y-v2.x,step(0.62,v.z));
+    sec=mix(1.0,v2.y-v2.x,step(0.62,v.z));
     #endif
     float dj=min(e,sec*0.42+0.012);float fw=fwidth(dj)+0.002;float oro=smoothstep(gro+fw,gro-fw,dj);
     float tipo=fract(v.z*7.13);float lleno=step(0.945,tipo);oro=max(oro,lleno);
     float prest=step(0.80,tipo)*(1.0-lleno);
     vec3 e1=normalize(cross(vec3(0.3,1.0,0.1),n));float fi=asin(clamp(n.y,-1.0,1.0));vec2 u=vec2(atan(n.z,n.x),fi);
-    vec3 esm=mix(uP,uP*0.72,smoothstep(-0.2,0.6,snoise(p*0.8+w*0.3))*0.55);
+    vec3 esm=mix(uP,uP*0.72,smoothstep(-0.2,0.6,m4)*0.55);
     // decoración pintada bajo el esmalte
-    float ra=1.0-abs(snoise(p*0.95+20.0+w*0.35));float de=smoothstep(0.93,0.985,ra)+smoothstep(0.62,0.70,snoise(p*2.7+w*0.4+9.0))*smoothstep(0.75,0.95,ra)*0.8;
+    float ra=1.0-abs(m5);float de=smoothstep(0.93,0.985,ra)+smoothstep(0.62,0.70,m6)*smoothstep(0.75,0.95,ra)*0.8;
     esm=esm*pig(uT,clamp(de,0.0,1.0)*0.55);
     vec3 pre=uB*pig(uT,0.75*max(mxLinea(fract(fi*11.0+0.12*sin(u.x*24.0))-0.5,0.10),mxLinea(fract(fi*2.2)-0.5,0.05)));esm=mix(esm,pre,prest);
     #if OCT>2
-    vec3 cr=voronoi(n*17.0+w*0.6);esm*=1.0-0.20*smoothstep(0.05,0.0,cr.y-cr.x)*mxDetalle(n,26.0);
+    esm*=1.0-0.20*smoothstep(0.05,0.0,cr.y-cr.x)*mxDetalle(n,26.0);
     #endif
     float alt=exp(-cu(dj/(gro*1.15)))*0.011*(1.0-lleno)+smoothstep(0.0,0.10,dj)*0.006;vec3 Nr=mxRelieve(N,vWorldPos/vCen.w,alt,1.0);
     vec3 Np=normalize(Nr+(hash33(vec3(v.z*91.0))-0.5)*0.10*(1.0-oro));vec3 H=normalize(L+V);
@@ -150,37 +166,35 @@ void main(){
     vec3 lit=esm*(di*0.86*uLightColor+0.035)+uLightColor*(sp*1.6*step(0.0,dot(N,L))+fr*0.10*smoothstep(-0.2,0.4,dot(N,L)));
     float mt=pow(max(dot(Nr,H),0.0),18.0);vec3 Ro=reflect(-V,Nr);float env=0.35+0.65*smoothstep(-0.3,0.9,Ro.y+0.35*sin(Ro.x*4.0));
     vec3 or=uO*(uLightColor*(di*0.52+mt*1.15)+env*0.16*smoothstep(-0.35,0.3,dot(N,L))+0.045)+mix(uA,uO,0.7)*0.05;
-    float cl=uCiv>1.5?smoothstep(0.42,0.95,snoise(n*13.0+uOff)*0.5+0.5+0.10*uCiv-0.12):0.0;or+=uCivColor*cl*noche*1.5+uO*noche*0.05*(1.0+0.6*sin(uTime*0.4+v.z*20.0));
+    float cl=uCiv>1.5?smoothstep(0.42,0.95,nci*0.5+0.5+0.10*uCiv-0.12):0.0;or+=uCivColor*cl*noche*1.5+uO*noche*0.05*(1.0+0.6*sin(uTime*0.4+v.z*20.0));
     r=mix(lit,or,oro);
   #else
     // manga: planos blancos, dos tramas de puntos, negros y rayado de plumilla
-    vec3 p=n*uFre*0.62+uOff;vec3 w=vec3(snoise(p*0.9),snoise(p*0.9+7.0),0.0);float h=fbm(p+w*0.5,OCT);float a=snoise(p*2.3+w*0.8+5.0);
     float f=fwidth(h)+0.004;float tie=smoothstep(-f,f,h);
     float tono=mix(0.30,0.0,tie)+0.26*tie*smoothstep(-0.02,0.02,a-0.18)+0.22*smoothstep(-0.02,0.02,-0.26-h);
     float som=smoothstep(0.02,-0.02,dl-0.16);tono=max(tono,som*0.52);
     vec2 tr=mat2(0.7071,0.7071,-0.7071,0.7071)*pa*38.0;float dd=length(fract(tr)-0.5);float ra=sqrt(tono*0.62);float aw=fwidth(tr.x)*0.8+0.02;
     float pun=mix(smoothstep(aw,-aw,dd-ra)*step(0.02,tono),tono,smoothstep(0.35,0.8,fwidth(tr.x)));
     // línea que engorda y adelgaza
-    float gl=0.010+0.016*(0.5+0.5*snoise(n*3.1+uOff));float li=mxLinea(h,gl)+mxLinea(a-0.18,0.030)*tie*smoothstep(0.0,0.3,snoise(n*4.0))*0.9;
-    float ab=cos(h*46.0);li+=smoothstep(0.86,0.98,ab)*smoothstep(-0.02,-0.05,h)*smoothstep(-0.24,-0.10,h)*step(0.0,snoise(n*vec3(5.0,9.0,5.0)))*0.8;
+    float gl=0.010+0.016*(0.5+0.5*m1);float li=mxLinea(h,gl)+mxLinea(a-0.18,0.030)*tie*smoothstep(0.0,0.3,m2)*0.9;
+    float ab=cos(h*46.0);li+=smoothstep(0.86,0.98,ab)*smoothstep(-0.02,-0.05,h)*smoothstep(-0.24,-0.10,h)*step(0.0,m3)*0.8;
     // sombra: negro plano que entra a trazos
     vec3 Lt=normalize(L-N*dot(N,L)+1e-4);float ry=dot(n,normalize(cross(uSol,vec3(0.2,1.0,0.1))))*46.0;float pinc=abs(fract(ry)-0.5)*2.0;float neg=smoothstep(0.03,-0.03,dl+0.10-0.30*(1.0-pinc)*h1(floor(ry)));
     float tin=max(max(pun,clamp(li,0.0,1.0)),neg);
     float so=acos(clamp(dot(n,uSol),-1.0,1.0));float acento=smoothstep(0.01,-0.01,so-uSolR*0.8)*(1.0-tie);
     r=mix(mix(uP*0.80,uA*0.85,acento),uT*0.55,tin);
-    float bri=neg*smoothstep(0.80,0.83,snoise(n*24.0+uOff));r=mix(r,uP*0.7,bri*mxDetalle(n,26.0));
+    float bri=neg*smoothstep(0.80,0.83,m4);r=mix(r,uP*0.7,bri*mxDetalle(n,26.0));
     r=mix(r,uB*0.55,neg*(1.0-bri)*0.16);
   #endif
   #if VAR!=2
     r*=mix(uLightColor,vec3(0.9,0.92,1.0),noche)*0.94;
     // contorno
-    float ta=snoise(vec3(normalize(pa+1e-5)*2.4,uOff.z));
     #if VAR==4
     r=mix(r,uT*0.4,smoothstep(0.976-0.012*ta,0.982-0.012*ta,b));
     #elif VAR!=3
     r*=mix(1.0,0.45,mxLinea(b-0.984-0.005*ta,0.004)*smoothstep(-0.5,0.2,ta+0.2*g1));
     #endif
-    if(uCiv>1.5){float ci=min(civLights(n,min(uCiv,3.0),uOff),1.0)*smoothstep(0.30,0.55,snoise(n*2.1+uOff)+0.07*uCiv);r=mix(r,uCivColor*1.3,ci*noche*0.6*mix(0.3,1.0,mxDetalle(n,22.0)));}
+    if(uCiv>1.5){float ci=min(civLights(n,min(uCiv,3.0),uOff),1.0)*smoothstep(0.30,0.55,nci+0.07*uCiv);r=mix(r,uCivColor*1.3,ci*noche*0.6*mix(0.3,1.0,mxDetalle(n,22.0)));}
   #endif
   gl_FragColor=vec4(r,1.0);
   #include <colorspace_fragment>
@@ -349,7 +363,8 @@ export default {
     const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#PAPEL', PAPEL);
     const root = new THREE.Group(), comunes = { uP: { value: C(P.p) }, uT: { value: C(P.t) }, uA: { value: C(P.a) }, uB: { value: C(P.b) }, uO: { value: C(P.o) }, uOff: { value: V3(v.off) }, uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) } };
     const defs = { VAR: v.k, OCT: [4, 3, 2][N], NEG: v.k === 3 ? 1 : 0, HALO: ['0.88', '0.0', '0.0', '0.0', '0.95'][v.k] };
-    const mat = track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: inc(FRAG), defines: defs, uniforms: { ...comunes, uFre: { value: v.fre }, uPaso: { value: v.paso }, uAlto: { value: v.alto }, uSol: { value: V3(v.sol) }, uSolR: { value: v.solR }, uSello: { value: v.sellos.map(V3) }, uCiv: { value: v.civ } } }));
+    const frag = FRAG.replace('#RUIDOS', ctx.ruidosGLSL(RUIDOS(v.k, defs.OCT))).replace('#CELDAS', ctx.celdasGLSL([['v', 'q'], ...(defs.OCT > 2 ? [['v2', 'q*2.9+3.0'], ['cr', 'n*17.0+w*0.6']] : [])]));
+    const mat = track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: inc(frag), defines: defs, uniforms: { ...comunes, uFre: { value: v.fre }, uPaso: { value: v.paso }, uAlto: { value: v.alto }, uSol: { value: V3(v.sol) }, uSolR: { value: v.solR }, uSello: { value: v.sellos.map(V3) }, uCiv: { value: v.civ } } }));
     const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, detail.seg / 2)), mat); root.add(mesh);
 
     const tg = track(new THREE.PlaneGeometry(2, 2)); tg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.2);

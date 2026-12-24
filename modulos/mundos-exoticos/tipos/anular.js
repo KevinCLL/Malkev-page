@@ -199,25 +199,24 @@ ${ctx.CITY_GLSL}
 void main(){
   float phi=atan(vObj.z,vObj.x);
   float yv=vObj.y/(uW*0.5);
-  float bare=0.0;
-  if(uGapL>0.0){
-    float ga=mod(phi-uGapS,6.2831853);
-    if(ga<uGapL)discard;
-    float de=min(ga-uGapL,6.2831853-ga);
-    bare=1.0-smoothstep(0.04,0.32,de+0.06*snoise(vObj*9.0));
-  }
-  vec3 p=vec3(vObj.x,vObj.y*1.25,vObj.z)*uScale+uSeed;
-  vec3 wv=vec3(snoise(p*0.55),snoise(p*0.55+vec3(5.2,1.3,2.8)),snoise(p*0.55+vec3(9.1,4.7,7.3)));
-  float h=fbm(p+wv*0.5,min(uOct,5))*0.5+0.5+0.035*fbm(p*6.0,3);
-  float mtn=ridged(p*2.2+wv,3);
+  float bare=0.0,ga=1e3;
+  if(uGapL>0.0){ga=mod(phi-uGapS,6.2831853);if(ga<uGapL)discard;}
+  vec3 p=vec3(vObj.x,vObj.y*1.25,vObj.z)*uScale+uSeed,wv=vec3(0.0);
+  float ca=uTime*0.004;
+  vec3 q=vec3(cos(ca)*vObj.x-sin(ca)*vObj.z,vObj.y*3.2,sin(ca)*vObj.x+cos(ca)*vObj.z)*uScale*1.6+uSeed.zxy;
+  // bo: borde del tramo sin acabar; h, hf y mtn: relieve; tn: tono de la tierra; c1, c2 y cl: nubes
+  ${ctx.ruidosGLSL([['bo', 'vObj*9.0', 1, '', 'uGapL>0.0'], ['wv.x', 'p*0.55'], ['wv.y', 'p*0.55+vec3(5.2,1.3,2.8)'], ['wv.z', 'p*0.55+vec3(9.1,4.7,7.3)'], ['h', 'p+wv*0.5', 'min(uOct,5)'], ['hf', 'p*6.0', 3], ['mtn', 'p*2.2+wv', 3, 'cresta'],
+    ['moist', 'p*1.5+vec3(3.0,7.0,1.0)'], ['tn', 'p*4.0+3.1'], ['c1', 'q*0.8'], ['c2', 'q*0.8+4.0'], ['cl', 'q+vec3(c1,0.0,c2)*0.35', 'min(uOct,5)']])}
+  if(uGapL>0.0)bare=1.0-smoothstep(0.04,0.32,min(ga-uGapL,6.2831853-ga)+0.06*bo);
+  h=h*0.5+0.5+0.035*hf;
   h+=0.08*uRough*(mtn-0.5)*smoothstep(uSea-0.02,uSea+0.1,h);
-  float moist=snoise(p*1.5+vec3(3.0,7.0,1.0))*0.5+0.5;
+  moist=moist*0.5+0.5;
   float land=smoothstep(uSea-0.004,uSea+0.004,h);
   float e=clamp((h-uSea)/(1.0-uSea)*2.6,0.0,1.0);
   vec3 veg=mix(uL0,uL1,smoothstep(0.3,0.7,moist));
   vec3 lc=mix(veg,uL2,smoothstep(0.42,0.75,e));
   lc=mix(lc,uL3,smoothstep(0.84,0.97,e));
-  lc*=0.94+0.12*snoise(p*4.0+3.1);
+  lc*=0.94+0.12*tn;
   float dep=clamp((uSea-h)*9.0,0.0,1.0);
   vec3 sc=mix(uS0,uS1,smoothstep(0.0,0.65,dep));
   vec3 base=mix(sc,lc,land);
@@ -226,10 +225,7 @@ void main(){
   vec3 plate=vec3(0.32,0.33,0.36)*(0.8+0.3*hash13(vec3(floor(pg),1.0)))*(1.0-0.45*smoothstep(0.42,0.5,max(pf.x,pf.y)));
   base=mix(base,plate,bare);land=mix(land,1.0,bare);
   // nubes que derivan despacio a lo largo de la banda
-  float ca=uTime*0.004;
-  vec3 q=vec3(cos(ca)*vObj.x-sin(ca)*vObj.z,vObj.y*3.2,sin(ca)*vObj.x+cos(ca)*vObj.z)*uScale*1.6+uSeed.zxy;
-  q+=vec3(snoise(q*0.8),0.0,snoise(q*0.8+4.0))*0.35;
-  float cl=fbm(q,min(uOct,5))*0.5+0.5;
+  cl=cl*0.5+0.5;
   float clouds=smoothstep(0.62-uClouds*0.22,0.76-uClouds*0.18,cl)*(1.0-bare);
   // luz de la estrella central y franjas de noche de las pantallas
   vec3 N=-normalize(vWorldN);
