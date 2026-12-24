@@ -51,10 +51,13 @@ float eclipse(vec3 P){
 uniform sampler2D uAnT[ANILLOS];uniform vec3 uAnC;uniform vec3 uAnN[ANILLOS];uniform vec3 uAnR[ANILLOS];
 float unAnillo(vec3 P,vec3 Lw,sampler2D T,vec3 nr,vec3 r){
   float de=dot(Lw,nr);if(abs(de)<2e-3)return 1.0;
-  float t=dot(uAnC-P,nr)/de;if(t<=0.0)return 1.0;
-  float d=(length(P+Lw*t-uAnC)-r.x)/(r.y-r.x);
-  if(d<0.0||d>1.0)return 1.0;
-  return mix(1.0,exp(-texture2D(T,vec2(d,0.5)).a*r.z*1.5/max(abs(de),0.3)),smoothstep(0.012,0.075,abs(de)));
+  float t=dot(uAnC-P,nr)/de;
+  float d=(length(P+Lw*t-uAnC)-r.x)/(r.y-r.x),w=max(fwidth(d),1e-4);
+  // con el sol casi en el plano, el anillo entero cae en un píxel o dos: se pesa la parte que cubre, para que no haga escalones
+  float cu=clamp((min(d+0.5*w,1.0)-max(d-0.5*w,0.0))/w,0.0,1.0);
+  if(t<=0.0||cu<=0.0)return 1.0;
+  float a=textureLod(T,vec2(clamp(d,0.0,1.0),0.5),log2(max(w*1024.0,1.0))).a*cu;
+  return mix(1.0,exp(-a*r.z*1.5/max(abs(de),0.3)),smoothstep(0.012,0.075,abs(de)));
 }
 float sombraAnillos(vec3 P){
   vec3 Lw=normalize(uLightDir);
@@ -400,24 +403,28 @@ float sombraP(float X,float h,float c){
 }
 void main(){
   vec3 ro=vCam,rd=normalize(vP-vCam),L=normalize(vLuz);
+  // Lo que mide un píxel en el borde del planeta: de lejos, el aire y sus capas son más finos que él y saldrían a puntos
+  float bo=length(cross(ro,rd)),px=length(vec2(dFdx(bo),dFdy(bo)));
   float b=dot(ro,rd),r2=dot(ro,ro);
   float da=b*b-r2+uAtm.y*uAtm.y;if(da<=0.0)discard;
   float sa=sqrt(da);float t0=max(-b-sa,0.0),t1=-b+sa;
   float dp=b*b-r2+1.0;bool suelo=false;
   if(dp>0.0){float tp=-b-sqrt(dp);if(tp>0.0){t1=tp;suelo=true;}}
-  float X=uAtm.x;float od=0.0;vec3 su=vec3(0.0);
+  float X=min(uAtm.x,1.0/max(px,1e-6)),Xn=X/(1.0-exp((1.0-uAtm.y)*X));float od=0.0;vec3 su=vec3(0.0);
   for(int i=0;i<PASOS;i++){
     float s=(float(i)+0.5)/float(PASOS);float t,dt;
     if(suelo){float u=1.0-s;t=t1-(t1-t0)*u*u;dt=(t1-t0)*2.0*u/float(PASOS);}
     else{float v=2.0*s-1.0;float ha=0.5*(t1-t0);t=t0+ha+ha*v*abs(v);dt=ha*4.0*abs(v)/float(PASOS);}
     vec3 p=ro+rd*t;float r=length(p);float h=max(r-1.0,0.0)*X;
-    float de=exp(-h)*dt*X;float mu=dot(p,L)/r;
+    float de=exp(-h)*dt*Xn;float mu=dot(p,L)/r;
     vec3 vis=exp(-uExtV*(od+0.5*de));
     vec3 tr=exp(-uExt*chap(X,h,mu))*sombraP(X,h,mu);
     // luz de crepúsculo: algo de dispersión múltiple
     tr=(tr+0.05*smoothstep(-0.13,0.22,mu))*vis;
     su+=de*tr;od+=de;
   }
+  // el rayo que pasa rozando cruza el doble de aire que el que toca suelo: en el píxel del borde se pasa de uno a otro sin salto
+  float lej=clamp((bo-1.0)/max(px,1e-6)+0.5,0.0,1.0);lej=suelo?1.0+lej:0.5+0.5*lej;su*=lej;od*=lej;
   // mirando hacia abajo hay poco aire por medio: los colores del suelo llegan limpios y el velo queda para el borde
   float vel=suelo?mix(0.40,1.0,max(smoothstep(1.2,6.5,od),step(1.2,uAtm.w))):1.0;su*=vel;od*=vel;
   float cs=dot(rd,L);float g=uAtm.z;
@@ -425,13 +432,13 @@ void main(){
   vec3 c=uLightColor*su*(uDisp*pR+uMie*pM);
   float a=1.0-exp(-dot(uExtV,vec3(0.333))*od*uAtm.w);
   if(uCapaN>0){
-    float rm=suelo?0.0:sqrt(max(r2-b*b,0.0));
+    float rm=suelo?0.0:bo;
     vec3 pm=normalize(ro+rd*max(-b,0.0));float hz=dot(pm,L);
     float dia=smoothstep(-0.18,0.22,hz),noc=smoothstep(0.12,-0.22,hz);
     for(int i=0;i<4;i++){
       if(i>=uCapaN)break;
-      vec4 k=uCapa[i];float x=(rm-1.0-k.x)/k.y;
-      float br=exp(-x*x)+0.20*exp(x*0.16)*step(x,0.0)*step(0.5,rm);
+      vec4 k=uCapa[i];float an=sqrt(k.y*k.y+0.6*px*px),x=(rm-1.0-k.x)/an;
+      float br=(exp(-x*x)+0.20*exp(x*0.16)*step(x,0.0)*step(0.5,rm))*k.y/an;
       c+=uCapaC[i]*k.z*br*(k.w>0.5?vec3(noc):uLightColor*dia*(0.5+pM*1.2));
     }
   }
