@@ -5934,7 +5934,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
       const a = r() * TAU, dd = lerp(dMin, dMax, Math.pow(r(), 0.8)), x0 = (loma ? loma.x : 0) + Math.cos(a) * dd, z0 = (loma ? loma.z : 0) + Math.sin(a) * dd, d = Math.hypot(x0, z0); if (d < campo.pad.r + 55) continue; if (otra && Math.hypot(x0 - otra.x0, z0 - otra.z0) < 240) continue;
       const h0 = campo.altura(x0, z0); if (h0 < lim + 3.5) continue; const e = 6, gx = (campo.altura(x0 + e, z0) - campo.altura(x0 - e, z0)) / (2 * e), gz = (campo.altura(x0, z0 + e) - campo.altura(x0, z0 - e)) / (2 * e), pe = Math.hypot(gx, gz); if (pe > 1.3) continue;
       const b = r() * TAU, dx = pe > 0.1 ? gx / pe : Math.cos(b), dz = pe > 0.1 ? gz / pe : Math.sin(b); let techo = 1e9; for (const v of [-3, 0, 3]) for (const u of [3.2, 5.6]) techo = Math.min(techo, campo.altura(x0 + dx * u - dz * v, z0 + dz * u + dx * v));
-      const f0 = Math.min(h0 - 0.8, techo - 5.9), hondo = h0 - f0; if (f0 < lim + 0.6 || hondo > 8.2) continue; const largo = clamp(hondo * 3.3, 8, 27), hi = campo.altura(x0 - dx * largo, z0 - dz * largo); if ((hi - f0) / largo > 0.40) continue;
+      const f0 = Math.min(h0 - 0.8, techo - 5.9), hondo = h0 - f0; if (f0 < lim + 0.6 || hondo > 8.2) continue; const largo = clamp(hondo * 3.3, 8, 27), hi = campo.altura(x0 - dx * largo, z0 - dz * largo); if ((hi - f0) / largo > 0.40 || (f0 - hi) / largo > 0.22) continue;
       let cuelga = 0; for (let k = 1; k <= 6; k++) { const u = k / 6 * largo; cuelga = Math.max(cuelga, lerp(f0, hi, k / 6) - campo.altura(x0 - dx * u, z0 - dz * u)); } if (cuelga > 0.45) continue;
       probadas++; for (const [pen, corta] of [[0.10, false], [0.18, false], [0.26, false], [0.34, false], [0.18, true], [0.32, true]]) {
         const pl = trazar(makeRng(P.seed, `traza${sal}:${i}`), x0, z0, dx, dz, f0, pen, corta); if (pl.fMin < lim) continue; if (cubierta(pl) < 2.4) continue; let choca = false; for (const s of pl.salas) if (Math.hypot(s.x, s.z) < campo.pad.r + 40) choca = true; if (choca) continue;
@@ -6148,7 +6148,7 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     if (!enCaja(c, x, z) || y < c.caja[4] || y > c.caja[5]) return false; if (c.en(x, y, z) <= 0) return false; if (enBoca(c, x, y, z, Math.max(uBoca, 0.4))) return true; if (c.sima && Math.hypot(x - c.sima.x, z - c.sima.z) < c.sima.r + 0.1) return true; return y < campo.altura(x, z) - 0.05;
   }
   function suelo(x, z, pie) {
-    for (const c of lista) { if (!enCaja(c, x, z)) continue; let y = pie + 1.0; const umbral = enBoca(c, x, pie + 0.5, z, uBoca - 1.5); if (!umbral && !bajoTierra(c, x, y, z)) { y = pie + 1.7; if (!bajoTierra(c, x, y, z)) { if (dentroJ === c && pie < campo.altura(x, z) - 1.2) return pisoJ; continue; } }
+    for (const c of lista) { if (!enCaja(c, x, z)) continue; let y = pie + 1.0; const umbral = enBoca(c, x, pie + 0.5, z, uBoca - 0.1); if (!umbral && !bajoTierra(c, x, y, z)) { y = pie + 1.7; if (!bajoTierra(c, x, y, z)) { if (dentroJ === c && pie < campo.altura(x, z) - 1.2) return pisoJ; continue; } }
       let v = c.en(x, y, z), ant = v, ya = y; for (let i = 0; i < 900 && v > 0; i++) { ant = v; ya = y; y -= clamp(v * 0.7, 0.06, 0.5); if (y < c.caja[4]) return c.caja[4]; v = c.en(x, y, z); } const t = v > 0 ? 1 : ant / (ant - v || 1); y = ya + (y - ya) * t; if (dentroJ === c) pisoJ = y; return y; }
     return null;
   }
