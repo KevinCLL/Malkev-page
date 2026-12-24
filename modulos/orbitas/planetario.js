@@ -229,7 +229,7 @@ function enPantalla(contenedor, simInicial, opts) {
   let composer = null, bloom = null;
   if (calidad !== 'baja') {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: calidad === 'alta' ? 4 : 2 }));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.6, 0.95);
+    bloom = haloRedondo(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.6, 0.95));
     composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
   }
   let holo = null, rejilla = null, foco = null, vuelo = null, quieto = 0; const objetivo = new THREE.Vector3(), antes = new THREE.Vector3(), v = new THREE.Vector3();
@@ -478,8 +478,9 @@ function enPantalla(contenedor, simInicial, opts) {
   }
   let pulsado = null;
   const enPunto = (e) => { const r = lienzo.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  lienzo.addEventListener('pointerdown', (e) => { quieto = 0; pulsado = [...enPunto(e), performance.now()]; cerrarCapas(); });
-  lienzo.addEventListener('pointerup', (e) => { if (!pulsado) return; const [x, y] = enPunto(e), corto = Math.hypot(x - pulsado[0], y - pulsado[1]) < 7 && performance.now() - pulsado[2] < 450; pulsado = null; if (!corto) return; const id = bajo(x, y, e.pointerType === 'touch' ? 22 : 12); if (id) seleccionar(id, id === seleccion || holo.porId.get(id).px * holo.porId.get(id).radio < 5); else if (!propuesta) seleccionar(null); });
+  lienzo.addEventListener('pointerdown', (e) => { quieto = 0; pulsado = [...enPunto(e), performance.now(), e.pointerType]; cerrarCapas(); });
+  // Con el clic y no al soltar: en el móvil la ficha se abre bajo el dedo y el mismo toque pulsaría su botón
+  lienzo.addEventListener('click', (e) => { if (!pulsado) return; const [x, y] = enPunto(e), dedo = pulsado[3] === 'touch', corto = Math.hypot(x - pulsado[0], y - pulsado[1]) < (dedo ? 12 : 7) && performance.now() - pulsado[2] < 500; pulsado = null; if (!corto) return; const id = bajo(x, y, dedo ? 22 : 12); if (id) seleccionar(id, id === seleccion || holo.porId.get(id).px * holo.porId.get(id).radio < 5); else if (!propuesta) seleccionar(null); });
   lienzo.addEventListener('pointermove', (e) => { if (e.buttons) quieto = 0; else if (e.pointerType === 'mouse') lienzo.classList.toggle('sobre', !!bajo(...enPunto(e), 10)); });
   lienzo.addEventListener('dblclick', (e) => { const id = bajo(...enPunto(e), 14); enfocar(id); });
   lienzo.addEventListener('wheel', () => { quieto = 0; vuelo = null; }, { passive: true });
@@ -574,7 +575,9 @@ function enPantalla(contenedor, simInicial, opts) {
   const api = {
     el, scene, camera, renderer, composer, bloom, holo: null, sim, mandos,
     /** Compila los shaders antes de enseñar nada (promesa). */
-    async preparar() { paso(0); try { await renderer.compileAsync?.(scene, camera); } catch (e) { console.warn('planetario', e); } },
+    async preparar() { // como compileAsync, que en r160 lanza un error suelto si se cierra a medias
+      paso(0); try { const mats = [...(renderer.compile(scene, camera) || [])], fin = performance.now() + 9000, falta = (m) => { const p = renderer.properties.get(m).currentProgram; return p && !p.isReady(); }; while (vivo && performance.now() < fin && mats.some(falta)) await new Promise((r) => setTimeout(r, 12)); } catch (e) { console.warn('planetario', e); }
+    },
     start() { if (enMarcha || !vivo) return; enMarcha = true; previo = performance.now(); renderer.setAnimationLoop(cuadro); },
     stop() { enMarcha = false; renderer.setAnimationLoop(null); },
     update: paso, cargar, seleccionar: (id) => seleccionar(id, true), enfocar, proponer, setCapas(c) { Object.assign(activas, c); for (const i of caja.querySelectorAll('input')) i.checked = activas[i.dataset.c]; ponerCapas(); }, verEclipse, setCalidad() {},
@@ -583,6 +586,12 @@ function enPantalla(contenedor, simInicial, opts) {
   };
   cargar(sim, { destino: opts.destino }); if (opts.arrancar !== false) api.start();
   return api;
+}
+
+/** UnrealBloomPass corta la gaussiana en 1 sigma y deja un cuadrado alrededor de lo muy brillante; con estos pesos sale redondo. */
+function haloRedondo(pase, corte = 2.3) {
+  for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = (0.39894 * Math.exp((-0.5 * i * i) / (s * s))) / s; }
+  return pase;
 }
 
 /** Cielo profundo: nebulosa tenue y estrellas. */
