@@ -193,7 +193,6 @@ function parchear(mat, U, clave, o = {}) {
     fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + luz);
     fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=clamp(spAtmo(outgoingLight,vSpWorld),0.0,48.0);\n#include <opaque_fragment>');
     sh.vertexShader = vs; sh.fragmentShader = fs;
-    mat.userData.shader = sh;
   };
   mat.customProgramCacheKey = () => 'sp-' + clave;
   return mat;

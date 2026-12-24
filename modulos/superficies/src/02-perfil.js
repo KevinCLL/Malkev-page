@@ -197,7 +197,7 @@ function crearPerfil(entrada, opts = {}) {
     const padreColores = (visual?.colors || src.colores || src.paleta || sup?.paleta || []).map((c) => toColor(c));
     padre = {
       nombre, colores: padreColores.length ? padreColores : [hsl(0.08, 0.4, 0.35), hsl(0.07, 0.45, 0.5), hsl(0.1, 0.35, 0.65), hsl(0.06, 0.3, 0.75), hsl(0.09, 0.4, 0.45), hsl(0.1, 0.2, 0.85)],
-      bandas: visual?.bands || rng.range(8, 20), atmo: toColor(visual?.atmoColor ?? src.atmosfera ?? src.atmo ?? 0xffd9a0),
+      bandas: visual?.bands || rng.range(8, 20), atmo: toColor(visual?.atmoColor ?? [src.atmosfera, src.atmo].find((c) => c != null && (typeof c !== 'string' || /^(#|0x|rgb|hsl)/i.test(c))) ?? 0xffd9a0), // «atmosfera» puede traer su color o su descripción
       anillos: visual?.rings || (meta.anillos || src.anillos ? { inner: 1.35, outer: 2.3, opacity: 0.7, colorA: 0xd8c8a8, colorB: 0x8a7a6a, freq: 60, tilt: 0.1, g: [0.3, 0.6, 0.2, 0.8, 0.5, 0.4] } : null),
       tipo: tipoCrudo, emisivo: visual?.emissive ? toColor(visual.emissive) : null, termico: visual?.thermal || 0,
     };
