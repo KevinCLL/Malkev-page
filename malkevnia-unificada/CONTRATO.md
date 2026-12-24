@@ -1,4 +1,4 @@
-# Contrato de módulos · La Malkevnia unificada (v1.3, nave v4)
+# Contrato de módulos · La Malkevnia unificada (v1.7, nave v4)
 
 Este documento es el punto de encuentro de todos los hilos que meten cosas en la nave.
 Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie toque su código.
@@ -60,16 +60,17 @@ De la capa unificada (todo opcional: compruébalo con `?.`):
 |---|---|
 | `M.bus.on(evento, fn) → off`, `M.bus.emit(evento, detalle)`, `M.bus.once` | Eventos `malkevnia:<evento>` sobre `window` (sección 4). |
 | `M.hud.toast(texto, { icono, ms })` | Aviso breve abajo en el centro, con el estilo de la nave. |
-| `M.hud.pildora(id, nodo) → quitar()` | Hueco para indicadores pequeños (abajo a la izquierda). |
-| `M.pausa.seccion(titulo, nodo)` | Añade un bloque al menú de pausa (ajustes de tu módulo). |
+| `M.hud.pildora(id, nodo) → quitar()` | Hueco para indicadores pequeños (a la izquierda, bajo el nombre de la sala). |
+| `M.pausa.seccion(titulo, nodo, { lugar: 'ajustes'\|'ir', orden })` | Añade un bloque plegable al menú de pausa (ajustes de tu módulo) o, con `lugar: 'ir'`, una acción a la izquierda. Usa `label`, `input`, `select` y `button` sin estilo propio: la hoja común les da el mismo aspecto a todos. |
 | `M.audio.context()`, `M.audio.bus(capa)`, `M.audio.beep('ok'\|'error')`, `M.audio.ambiente(id)`, `M.audio.airlock('out'\|'in')`, `M.audio.duck(capa, nivel)` | Audio compartido (sección 1.3). `ambiente(id)` cambia el ambiente sonoro: salas de la nave (también `camarote` y `esclusa`) o `espacio`, `paseo`, `vuelo`, `superficie:<museo>`. `airlock` suena la compuerta de la esclusa y devuelve su duración en segundos. |
 | `M.calidad()` | `'alta' \| 'media' \| 'baja'`, según el modo rendimiento. Evento `quality` cuando cambia. |
 | `M.planetas` | Catálogo único de planetas: `lista`, `porId(id)`, `museo(id)`, `deUniverso(id)`, `deVuelo(id)` (sección 6). |
 | `M.datos.get(ruta, respaldo)` | Lee la API del catálogo (`/api/v1/...` en malkevnia.com) y, si no hay, devuelve el respaldo embebido. |
 | `M.movil` | Controles táctiles (`setButtons`, `setEnabled`) o `null` en escritorio. |
 | `M.atenuar(sala, factor, { tipo = 'techo' }) → restaurar()` | Baja (o sube) las luces de una sala sin pisarse con otros módulos: multiplica la intensidad y el panel de las entradas de `M.luces` de esa sala. El multiplicador vigente queda en `entrada.factor`; quien recalcule intensidades (iluminación) debe multiplicar por él. Emite `lights`. |
-| `M.visibilidad` | La nave no dibuja las salas que tapa una puerta cerrada. `ve(id)` dice si una sala se ve ahora (para saltarte animaciones caras cuando no) y `visibles` las lista. Si tu módulo mueve algo de una sala a otra, marca su raíz con `userData.movil = true`. Si necesitas la nave entera encendida (hornear luces, verla desde fuera), `pausar()` y al acabar `reanudar()`. Si cambias muchas piezas de golpe, `actualizar()`. Puede ser `null`. |
-| `M.preparada` | Promesa: cuando se cumple, los shaders y las texturas de todas las salas ya están en la tarjeta gráfica. Lo que montes antes de que terminen las extensiones entra en esa preparación; lo que crees después dará un tirón la primera vez que se vea. |
+| `M.visibilidad` | La nave dibuja solo lo que se puede ver desde donde está el jugador: su sala entera y, de las demás, lo que cae dentro del hueco de una puerta abierta. `ve(id)` dice si una sala se ve ahora: **si repintas un canvas o mueves muchas piezas, pregúntalo y no trabajes para nadie**. `visibles` las lista y `exterior` dice si hay alguna ventana a la vista. Si tu módulo mueve algo de una sala a otra, marca su raíz con `userData.movil = true`. Si necesitas la nave entera encendida (hornear luces, verla desde fuera), `pausar()` y al acabar `reanudar()`. Si cambias muchas piezas de golpe, `actualizar()`. |
+| `M.muebles` | Los muebles que pone la capa en juegos, biblioteca, ordenador, bitácora y puente (`retoques.js`). Si tu módulo trae el suyo, quítalos de ahí en vez de taparlos. |
+| `M.preparada` | Promesa: cuando se cumple, los shaders y las texturas de todas las salas ya están en la tarjeta gráfica. Lo que montes antes de que terminen las extensiones entra en esa preparación, aunque esté con `visible = false`; lo que crees después dará un tirón la primera vez que se vea. |
 | `M.pausa.abrir()` | Abre el menú de pausa (en móvil lo abre el botón de arriba a la derecha). |
 | `M.modos.actual`, `M.modos.id`, `M.modos.entrar(id, opciones) → Promise`, `M.modos.instancia` | Modos a pantalla completa (sección 5). `instancia` es lo que devolvió el `crear` del modo activo (o la instancia del universo / vuelo cuando la nave la expone). |
 | `M.modal` | Solo lectura: `true` si hay algo encima de la nave (modo a pantalla completa, panel, pausa, pantalla de inicio, lector de la bitácora, Kallax, librería, butaca, plano ampliado o cualquier `[aria-modal="true"]` visible). Para no abrir lo tuyo encima. |
@@ -104,6 +105,7 @@ Nombres acordados con el hilo de Logros (son los oficiales). Quien no pueda emit
 | `jump` | universo, vuelo | `{ from, to }` |
 | `quality` | capa unificada | `{ preset, calidad }` |
 | `audio` | capa unificada | `{ muted }` |
+| `recreativas:premio`, `recreativas:record` | recreativas | `{ color, total }` y `{ id, nombre, puntos, puesto }` |
 | `achievement` | logros | `{ id, name, reward }` |
 | `mission` | logros | `{ id, step, done }` |
 | `equip` | logros | `{ slot: 'casco'\|'hud', id, palette }` (los temas de HUD reescriben las variables CSS) |
@@ -174,3 +176,14 @@ Hay tres sistemas con nombres que se pisan (universo-3d, vuelo-libre y planetas-
 Pantalla de carga reutilizable (para el hilo de intro): si tu módulo exporta
 `crearCarga({ titulo }) → { paso(id, texto), estado(id, 'cargando'|'listo'|'error'), progreso(0..1), terminar() → Promise }`,
 la capa unificada la usa en lugar de la suya.
+
+## 8. Trampas ya pisadas
+
+- **Shaders propios.** La iluminación mete los suyos (`uLuz`, `uOrigen`, `uSol`, `uPlano`…) en los materiales de la nave: pon un prefijo
+  a los `uniform` que añadas con `onBeforeCompile`.
+- **Luces.** No crees ni quites luces con la nave en marcha, ni cambies su `visible`: Three recompila todos los shaders. Baja la `intensity` a 0.
+- **Un texto que cambia en cada fotograma** (`innerHTML`, `textContent`) recoloca la página: escribe solo si es distinto.
+- **`userData` con texturas.** `Material.clone()` pasa `userData` por JSON, y una textura se serializa entera.
+- **Escribir en la consola del ordenador** cuenta como modal (`M.modal`): las letras son suyas, no atajos.
+- **Letras en un canvas.** Espera a `document.fonts.load('600 20px "Exo 2"')` antes de pintar, o saldrán con la letra del sistema.
+- **Móvil.** No hay teclado: todo modo necesita salida y mandos en pantalla, y un aviso no puede medir más de una línea.

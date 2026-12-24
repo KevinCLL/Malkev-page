@@ -182,7 +182,7 @@ export function crearVisibilidad({ M }) {
   };
 
   /* ---------- qué salas se ven desde aquí ---------- */
-  let pausada = 0, tReparto = 0, turno = 0, verFuera = true, todoVisible = true, tEspejo = 0, espejo = null;
+  let pausada = 0, tReparto = 0, turno = 0, verFuera = true, todoVisible = true, tEspejo = 0, espejo = null, foto = null;
   const comunicadas = new Set();       // con alguna puerta abierta de por medio: su sombra cuenta
   const cunas = new Map();             // sala → cuñas por las que se ve, o ENTERA
   const ENTERA = [];                   // la del jugador (y la de al lado, en el umbral): ahí basta con el encuadre
@@ -197,19 +197,20 @@ export function crearVisibilidad({ M }) {
     comunicadas.clear(); cunas.clear(); todoVisible = false;
     const todo = () => { todoVisible = true; verFuera = true; for (const r of salas) { comunicadas.add(r.id); cunas.set(r.id, ENTERA); } };
     if (!fiable || pausada) return todo();
-    const cam = M.camera, c = cam.position;
-    if (Math.hypot(c.x - player.x, c.z - player.z) > 1.5 || c.y > 3.2 || c.y < 0) return todo();   // cámara suelta: cinemáticas, exterior
+    const cam = M.camera, c = cam.position, yo = foto || player;
+    if (!foto && (Math.hypot(c.x - player.x, c.z - player.z) > 1.5 || c.y > 3.2 || c.y < 0)) return todo();   // cámara suelta: cinemáticas, exterior
     cam.updateMatrixWorld();
-    const ab = puertas.filter(abierta), aqui = en(player.x, player.z), inicio = new Set(aqui ? [aqui.id] : []);
-    const encima = d => Math.hypot(player.x - d.cx, player.z - d.cz) < S * 1.4;                    // en el umbral
+    const ab = puertas.filter(abierta), aqui = en(yo.x, yo.z), inicio = new Set(aqui ? [aqui.id] : []);
+    const encima = d => Math.hypot(yo.x - d.cx, yo.z - d.cz) < S * 1.4;                    // en el umbral
     for (const d of ab) if (encima(d)) { inicio.add(d.a.id); inicio.add(d.b.id); }
     if (!inicio.size) return todo();
     // las que se comunican, se vean o no
     let cola = [...inicio];
     while (cola.length) { const id = cola.pop(); if (comunicadas.has(id)) continue; comunicadas.add(id); for (const d of ab) { if (d.a.id === id) cola.push(d.b.id); else if (d.b.id === id) cola.push(d.a.id); } }
-    if (cercaDeEspejo()) { for (const id of comunicadas) cunas.set(id, ENTERA); verFuera = true; return; }
+    if (!foto && cercaDeEspejo()) { for (const id of comunicadas) cunas.set(id, ENTERA); verFuera = true; return; }
     // y por dónde se ve cada una
-    const [v0, v1] = encuadre(cam); verFuera = false;
+    const [v0, v1] = foto ? [-Math.PI, Math.PI] : encuadre(cam); verFuera = false;
+    if (foto) { cx = foto.x; cz = foto.z; fx = 0; fz = -1; }
     cola = [];
     const mira = (id, a0, a1, por, salto) => {
       if (!verFuera) { if (conCielo.has(id) || !sabeVentanas) verFuera = true; else for (const w of ventanas.get(id) || []) cortar(w, a0, a1, () => { verFuera = true; }); }
@@ -272,7 +273,7 @@ export function crearVisibilidad({ M }) {
   function paso(dt = .016) {
     if ((tReparto += dt) > 2) { tReparto = 0; repartir(); }
     calcular();
-    const t = performance.now(); for (const id of cunas.keys()) vista.set(id, t);
+    if (!foto) { const t = performance.now(); for (const id of cunas.keys()) vista.set(id, t); }
     aplicar(); aplicarMoviles((turno = (turno + 1) % 8) === 0);
   }
 
@@ -291,6 +292,9 @@ export function crearVisibilidad({ M }) {
     /** Enciende la nave entera hasta que se llame a reanudar() tantas veces como a pausar(). */
     pausar() { pausada++; paso(0); },
     reanudar() { pausada = Math.max(0, pausada - 1); paso(0); },
+    /** Lo que se vería dando la vuelta entera en (x, z): para la foto de un reflejo. Sin argumentos, vuelve a lo del jugador. */
+    fotografiar(x, z) { foto = x === undefined ? null : { x, z }; paso(0); },
+    get fotografiando() { return !!foto; },
     /** Decide ya qué se ve desde donde está el jugador, sin esperar al siguiente fotograma. */
     colocar() { paso(0); },
     /** Un módulo ha cambiado muchas piezas de golpe y no quiere esperar al repaso de cada 2 s. */

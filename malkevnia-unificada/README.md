@@ -10,6 +10,7 @@ de carga.
 - Fuente: rama `claude/project-thread-by5xvo` de `KevinCLL/Malkev-page`, carpeta `malkevnia-unificada/`, con copia en
   `/mnt/project-files/malkevnia-unificada/` (este README, `CONTRATO.md`, `construir.py`, `unificada/`, `datos/`, `qa/`, `humo/`).
 - Contrato para los módulos: [`CONTRATO.md`](CONTRATO.md).
+- En claude.ai: https://claude.ai/artifact/3vdhvDrH3BPtYg8g9Gxgx7 (qué versión hay y con qué ficheros, en `artefacto-publicado.json`).
 
 ## Capas
 
@@ -34,9 +35,11 @@ de carga.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-La capa no modifica ningún fichero de la nave ni de los módulos: `construir.py` copia cada pieza tal cual
-y solo añade, en `index.html`, la hoja de estilo y `previo.js` justo después del importmap. Así la nave y
-cada módulo siguen evolucionando en su hilo y la versión unificada se rehace con un comando.
+La capa no modifica ningún fichero de la nave ni de los módulos en su sitio. Los cambios se hacen solo en la copia construida,
+y son de tres clases: la hoja de estilo y `previo.js` detrás del importmap de `index.html`; los arreglos cortos de la lista
+`PARCHES` de `construir.py`, cada uno con su motivo; y los nombres y textos del canon (`/mnt/project-files/lore/aplicar.py`).
+Así la nave y cada módulo siguen evolucionando en su hilo y la versión unificada se rehace con un comando. Al construir hay que
+mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito un texto del canon) y «extensión omitida».
 
 ## Ficheros de `unificada/`
 
@@ -45,13 +48,15 @@ cada módulo siguen evolucionando en su hilo y la versión unificada se rehace c
 | `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA` y lee el destino del enlace. |
 | `capa.js` | La capa en sí: API pública ampliada, HUD, pausa, carga, audio, calidad, modos a pantalla completa (`M.modos.entrar`), enlaces, puente con la web y cargador de extensiones. Con la nave v4 no imita eventos: la nave ya emite todos los del contrato. |
 | `audio.js` | Un solo interruptor de sonido para todo: el botón «Sonido» de la nave suspende o reanuda cada `AudioContext` de la página (universo, vuelo, cine…). Añade a audio-nave los ambientes `espacio`, `paseo`, `vuelo` y `sup-<museo>`, y vuelve al ambiente de la sala al regresar a la nave. |
-| `hud.js` | Avisos (`M.hud.toast`), píldoras de estado, sección propia en la pausa (`M.pausa.seccion`), la barra de carga con la lista de sistemas y, en pantallas táctiles, los botones de plano y pausa (sin teclado no hay M ni Esc). |
+| `hud.js` | Avisos (`M.hud.toast`), píldoras de estado, la barra de carga con la lista de sistemas, los botones de plano y pausa de las pantallas táctiles (sin teclado no hay M ni Esc) y el «⟵ Volver a la nave» del universo y del vuelo libre. |
 | `enlaces.js` | Enlaces profundos (`#sala=`, `#modo=universo&planeta=`, `#modo=vuelo`, `#museo=`, `#plano`) y puente `postMessage` con la web cuando la nave va en un iframe del mismo origen. |
 | `planetas.js` | Catálogo único de planetas: enlaza los ids del universo, del vuelo libre y de los museos de aficiones. |
 | `universo-extra.js` | En el universo emite `planet` y `jump` y pone en la ficha del planeta el botón «Descender a …», que lleva a su museo. |
 | `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, biblioteca, tripulación y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
-| `preparar.js` | Mientras se lee la pantalla de inicio compila los shaders de todas las salas y sube sus texturas, para que ninguna dé un tirón la primera vez que se entra. No bloquea: EMBARCAR funciona siempre. |
-| `visibilidad.js` | No dibuja lo que queda detrás de una puerta cerrada (en el pasillo, de unas 350 piezas por fotograma a unas 100). Usa `layers`, así que no pisa el `visible` de nadie ni cambia el número de luces. |
+| `arranque.js` | El telón: no se dibuja nada hasta que están todos los módulos; entonces compila los shaders una sola vez, sube las texturas, rehace la luz rebotada con todo montado, dibuja cada sala una vez a escondidas y mide la tarjeta gráfica para elegir la calidad. Quien pulsa EMBARCAR antes de tiempo ve lo que falta y entra solo (30 s como mucho). |
+| `pausa.js` | El menú de pausa: acciones a la izquierda y bloques plegables a la derecha. Los módulos meten sus ajustes con `M.pausa.seccion`. |
+| `retoques.js` | Los muebles de juegos, biblioteca, ordenador, bitácora y puente (`M.muebles`), y `fundirEstructura`, que junta en una las piezas sueltas de la nave con el mismo material. |
+| `visibilidad.js` | Qué se dibuja: de la sala en la que estás, todo; de las demás, solo lo que cae dentro del hueco de una puerta abierta visto desde la cámara; el exterior, solo si hay una ventana a la vista. De unas 300 piezas por mirada a unas 110. Usa `layers`, así que no pisa el `visible` de nadie ni cambia el número de luces. |
 | `estilo.css` | Tokens y componentes comunes (púrpura, calma, sci-fi) para que todos los paneles se vean de la misma familia. |
 
 La nave se vive en solitario y en la pantalla: Malkev descartó el multijugador y la realidad virtual el 24 de diciembre
@@ -66,8 +71,9 @@ python3 construir.py --artefacto artefacto/   # y además la copia preparada par
 cd dist && python3 -m http.server 8810   # probar en http://localhost:8810/
 ```
 
-La build trae solo lo que se ejecuta (sin demos, capturas ni generadores) y escribe `version.json` con la
-huella de la nave y la fecha de cada módulo. Pesa unos 39 MB, casi todo pósters y fotogramas de la
+La build trae solo lo que se ejecuta (sin demos, capturas ni generadores) y escribe `version.json` con la hora de construcción,
+la huella de la nave, la fecha de cada módulo y el resultado del canon. El `index.html` lleva una línea `modulepreload` por cada
+fichero del arranque, para que se pidan de golpe. Pesa unos 46 MB, casi todo pósters y fotogramas de la
 filmoteca y portadas de los libros, que se cargan perezosamente al acercarse.
 
 ## Dentro de la web (malkevnia.com/nave)
@@ -89,8 +95,27 @@ estaba al salir.
 
 ## Pruebas
 
-- `node humo/humo.cjs http://localhost:8810/index.html`: carga, sistemas en línea, eventos, recorrido por todas las salas, universo ida y vuelta, contextos WebGL.
-- `node humo/visita.cjs http://localhost:8810/index.html --preset alto`: visita guiada con capturas de cada sala a la calidad que se pida. Avanza los fotogramas a mano, así que en una máquina sin GPU las capturas salen con la calidad de un equipo real. Con `--guion humo/guiones/<x>.cjs` comprueba una interacción concreta (descenso a un museo, tripulación, móvil).
-- `node qa/qa.mjs http://localhost:8810/index.html`: QA completa en escritorio y en móvil (Pixel 7, iPhone 14), con capturas y un informe.
+Chromium sin tarjeta gráfica (SwiftShader): los milisegundos solo sirven para comparar entre sí. **Nadie ha medido aún la nave en
+una tarjeta gráfica real.**
 
-Se prueban con Chromium sin GPU (SwiftShader), así que los tiempos y los FPS son peores que en un equipo real.
+- `node humo/visita.cjs http://localhost:8810/index.html --preset medio`: recorre las salas con una foto de cada una. Avanza los
+  fotogramas a mano y espera a que cada uno termine de dibujarse (sin esperar, el navegador guarda en cola todo lo que sube y se
+  cierra al llegar a unos 7 GB). Opciones: `--movil` (con `--ancho 750 --alto 340`, en horizontal), `--salas`, `--giros`,
+  `--hash modo=vuelo` (enlace directo), `--medir` (hace también el paseo a escondidas y la medida de antes de embarcar, que por
+  software se saltan: así la encuentra quien tiene tarjeta gráfica), `--con-intro` y `--pila "texto"` (de dónde sale un aviso de
+  consola). La cinemática se quita con `?intro=0`, que ya va puesto.
+- `--guion humo/guiones/<x>.cjs` comprueba una cosa concreta e imprime «ok» o «FALLO»: `funcional` (pausa, Esc, ajustes), `modos`
+  (`MODO=superficie|atlas|paseo|universo|sistema|orbitas|vuelo`), `museos`, `intro`, `avisos` (móvil), `camarote`, `biblioteca`,
+  `ordenador`, `recreativas`, `entradas`.
+- Rendimiento: `dibujos` (quién dibuja en una sala), `estreno` (qué ve la tarjeta gráfica por primera vez al entrar en cada sala: con
+  `--medir` debe salir 0), `horneados` (si la luz se rehace durante el paseo), `visibilidad` (compara píxel a píxel la criba con la
+  nave entera, `PARTE=0/4`), `visibilidad-detalle` (qué pieza falta en una mirada), `memoria`, `subidas`, `ram`.
+- `humo/cola.sh lista.txt` pasa una lista de pruebas de dos en dos. Con tres navegadores a la vez se acaba la memoria.
+- `node qa/qa.mjs http://localhost:8810/index.html`: QA completa en escritorio y en móvil (Pixel 7, iPhone 14), con capturas e informe.
+
+## Lo que pesa y lo que desentona
+
+- La sala de máquinas es la más pesada: unos 720.000 triángulos en media y otros tantos en baja. Las demás no llegan a la mitad.
+- En baja, las texturas ocupan unos 350 MB de memoria gráfica; las mayores son los lomos de la Kallax (43 MB) y de los libros (60 MB).
+- Las letras de imprenta de los museos (Georgia) y los lomos de libros y cajas son a propósito: imitan papel. Todo lo demás va en
+  Orbitron, Exo 2 y JetBrains Mono, con los colores de `estilo.css`.

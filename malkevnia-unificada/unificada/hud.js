@@ -60,6 +60,28 @@ export function crearHud() {
   return { toast, pildora, visible, el: { toasts, pildoras } };
 }
 
+/**
+ * «Volver a la nave» en los dos modos que abre la propia nave. El universo solo tenía una flecha entre los mandos y el vuelo
+ * libre, la opción de su pausa, que se abre con Esc: en un móvil no había forma de salir. La píldora pulsa el botón del módulo.
+ */
+export function vigilarVolver(bus) {
+  const RAICES = { universo: ['.uv-root', '[data-k="exit"]'], vuelo: ['.vl-root', '[data-a="exit"]'] };
+  let obs = null;
+  const poner = modo => {
+    const [raiz, salida] = RAICES[modo], r = document.querySelector('#uniWrap ' + raiz), b = r?.querySelector(salida); if (!b) return false;
+    if (r.querySelector('.mk-volver')) return true;
+    const p = document.createElement('button'); p.type = 'button'; p.className = 'mk-salir mk-volver'; p.textContent = '⟵ Volver a la nave'; p.title = 'Volver a la nave (Esc)';
+    // el vuelo escucha el ratón y el dedo en toda la pantalla para dirigir la nave
+    for (const e of ['pointerdown', 'mousedown', 'touchstart']) p.addEventListener(e, x => x.stopPropagation(), { passive: true });
+    p.addEventListener('click', e => { e.stopPropagation(); b.click(); });
+    r.appendChild(p); r.classList.add('mk-con-volver'); return true;
+  };
+  bus.on('mode', d => {
+    obs?.disconnect(); obs = null; const m = d?.mode; if (!RAICES[m] || poner(m)) return;
+    obs = new MutationObserver(() => { if (poner(m)) { obs?.disconnect(); obs = null; } }); obs.observe(document.body, { childList: true, subtree: true });
+  });
+}
+
 /** Botones de arriba a la derecha en pantallas táctiles: sin teclado no hay M ni Esc para el plano y la pausa. */
 export function crearBarraTactil({ plano, menu }) {
   const nav = document.createElement('div'); nav.id = 'mk-barra'; nav.hidden = true;

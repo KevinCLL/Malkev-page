@@ -3,6 +3,9 @@
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
 //                        [--preset auto --equipo alto] [--con-intro]     (--movil con --ancho 750 --alto 340: en horizontal)
+//                        [--hash modo=vuelo]  abre con ese enlace directo
+//                        [--antes fichero.js]  lo mete en la página antes que nada (humo/sondas/)
+//                        [--pila "texto"]  imprime la pila de los avisos de consola que lo contengan
 //                        [--medir]  con el nivel fijo, hace también el paseo a escondidas de antes de embarcar, que por
 //                                   software se salta: es como lo encuentra quien tiene tarjeta gráfica
 //
@@ -16,7 +19,7 @@ const path = require('path'), fs = require('fs');
 const a = process.argv.slice(2);
 const op = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : (a[i + 1] ?? true); };
 // la cinemática sale la primera vez en cada navegador, y aquí siempre lo es: se quita salvo con --con-intro
-const url = (u => { const x = new URL(u); if (!x.searchParams.has('intro') && !process.argv.includes('--con-intro')) x.searchParams.set('intro', '0'); return x.href; })(a.find(x => /^https?:/.test(x)) || 'http://localhost:8810/index.html');
+const url = (u => { const x = new URL(u); if (!x.searchParams.has('intro') && !process.argv.includes('--con-intro')) x.searchParams.set('intro', '0'); if (op('hash', null)) x.hash = op('hash'); return x.href; })(a.find(x => /^https?:/.test(x)) || 'http://localhost:8810/index.html');
 const out = path.resolve(op('out', path.join(__dirname, 'visita')));
 const preset = op('preset', 'alto'), movil = a.includes('--movil');
 const ancho = +op('ancho', 1280), alto = +op('alto', 720);
@@ -52,9 +55,14 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     window.__libre = v => { libre = v; if (v) { const l = [...cola.values()]; cola.clear(); for (const f of l) nativo(f); } };
     window.__ev = [];
     const od = window.dispatchEvent.bind(window);
-    window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail, (k, v) => (v && typeof v === 'object' && (v.isObject3D || v.isWebGLRenderer || v instanceof Node)) ? '·' : v)); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
+    // copia corta del detalle de cada evento; JSON.stringify solo ya no sirve: una textura se pone a serializarse entera (toJSON)
+    const llano = (v, n = 0) => { if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v; if (n > 3 || v.isObject3D || v.isTexture || v.isMaterial || v.isBufferGeometry || v.isWebGLRenderer || v instanceof Node || v instanceof Event) return '·'; if (Array.isArray(v)) return v.slice(0, 12).map(x => llano(x, n + 1)); const o = {}; for (const k of Object.keys(v).slice(0, 24)) o[k] = llano(v[k], n + 1); return o; };
+    window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = llano(e.detail); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
   }, [preset, op('equipo', null), a.includes('--medir')]);
+  if (op('antes', null)) await page.addInitScript({ path: path.resolve(op('antes')) });
   if (a.includes('--sin-captura')) await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('no permitido', 'NotAllowedError')); });
+  // --pila "texto": de dónde sale un aviso de consola que contenga ese texto
+  if (op('pila', null)) await page.addInitScript(b => { window.__pilas = []; for (const k of ['warn', 'error']) { const f = console[k].bind(console); console[k] = (...a) => { const t = a.map(String).join(' '); if (t.includes(b)) { const s = (new Error().stack || '').split('\n').slice(2, 11).join('\n'), q = window.__pilas.find(p => p.s === s); if (q) q.n++; else window.__pilas.push({ n: 1, t: t.slice(0, 160), s }); } f(...a); }; } }, op('pila'));
   const pasos = n => page.evaluate(n => window.__pasos(n), n);
   const espera = ms => page.waitForTimeout(ms);
   const foto = async nombre => { const f = path.join(out, nombre + '.png'); await page.screenshot({ path: f, timeout: 90000 }); console.log(seg(), 'foto', nombre); return f; };
@@ -85,6 +93,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   }
   console.log('eventos', (await page.evaluate(() => window.__ev.map(e => e[0]))).join(','));
   console.log(`AVISOS (${logs.size}):`); for (const [t, n] of logs) console.log(`  ×${n} ${t}`);
+  for (const p of await page.evaluate(() => window.__pilas || [])) console.log(`PILA ×${p.n} ${p.t}\n${p.s}`);
   await browser.close();
   console.log(seg(), 'fin');
 })().catch(e => { console.error('ERROR', e); process.exit(1); });

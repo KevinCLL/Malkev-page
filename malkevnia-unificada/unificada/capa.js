@@ -10,16 +10,18 @@
 import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
-import { crearHud, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
+import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver } from './hud.js';
 import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import { amueblar, fundirEstructura } from './retoques.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
+import { vigilar } from './calidad.js';
+import { crearDiagnostico, empieza, acaba } from './diagnostico.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -42,7 +44,7 @@ export default async function capa(N) {
   const derivar = (ev, d) => { if (nativos.has(ev)) return; imitando = true; try { bus.emit(ev, d); } finally { imitando = false; } };
 
   /* ---------- HUD, pausa y carga ---------- */
-  const hud = crearHud();
+  const hud = crearHud(); vigilarVolver(bus);
   const pausa = crearPausa();
   const carga = crearCarga({ alAvanzar: f => elEmbarque()?.avance(f) });
 
@@ -89,14 +91,14 @@ export default async function capa(N) {
     const i = d?.instancia;
     if (!RP?.applyPreset || !i || i.rendimientoPropio || CON_GESTOR_PROPIO.has(d.mode)) return;
     if (!i.renderer || i.renderer === M.renderer || !i.scene || !i.composer) return;
-    try { RP.applyPreset(i.renderer, i.scene, 'auto', { composer: i.composer, bloom: i.bloom, overrides: { sombras: false } }); RP.autoTune(i.renderer, 60); gestorFuera = true; }
+    gestorFuera = true;      // solo la resolución: si bajara de nivel aquí, al volver habría que recompilar la nave
+    try { RP.applyPreset(i.renderer, i.scene, 'auto', { composer: i.composer, bloom: i.bloom, overrides: { sombras: false } }); RP.autoTune(i.renderer, 60, { cambiarPreset: false }); }
     catch (e) { console.warn('rendimiento en', d.mode, e); }
   });
   bus.on('mode', d => {
     if (!gestorFuera || (d?.mode || 'nave') !== 'nave') return;
-    gestorFuera = false;
     try { RP.applyPreset(M.renderer, M.scene, 'auto', { composer: M.composer, bloom: M.bloom, overrides: { sombras: !!M.sombras } }); afinador = afinar(RP, M.renderer); }
-    catch (e) { console.warn('rendimiento de vuelta a la nave', e); }
+    catch (e) { console.warn('rendimiento de vuelta a la nave', e); } finally { gestorFuera = false; }
   });
 
   /* ---------- luces: atenuar una sala sin pisarse entre módulos ---------- */
@@ -268,7 +270,7 @@ export default async function capa(N) {
   }
   if (N.TOUCH) {
     const barra = crearBarraTactil({ plano: () => { if (!hayModal()) N.modules?.mapa?.expand?.(); }, menu: () => pausa.abrir() });
-    const revisar = () => { barra.mostrar(!!$('start')?.hidden && modos.actual === 'nave'); barra.conPlano(!!N.modules?.mapa && !!$('mini')?.hidden); };
+    const revisar = () => { barra.mostrar(!!$('start')?.hidden && modos.actual === 'nave'); barra.conPlano(!!N.modules?.mapa && !!$('mini') && getComputedStyle($('mini')).display === 'none'); };
     bus.on('start', () => setTimeout(revisar, 0)); bus.on('mode', revisar); addEventListener('resize', revisar); revisar();
     const ayuda = [...document.querySelectorAll('#ctrls dt')].find(d => /plano/i.test(d.textContent));
     if (ayuda) { ayuda.textContent = 'Arriba a la derecha'; ayuda.nextElementSibling.textContent = 'Plano (toca una sala para ir), pausa y ajustes'; }
@@ -295,7 +297,7 @@ export default async function capa(N) {
   const PROPIOS_NAVE = { movil: 1, captures: 1, fadeTo: 1 };
   ampliar(M, {
     unificada: VERSION, bus, hud: { toast: hud.toast, pildora: hud.pildora }, pausa, audio, calidad, planetas, datos, i18n, modos,
-    descender, atenuar, visibilidad, irASala: id => N.goRoom?.(id),
+    diagnostico: crearDiagnostico({ M, sala: () => N.lastRoom?.id || null, modo: () => modos.actual }), descender, atenuar, visibilidad, irASala: id => N.goRoom?.(id),
     get movil() { return window.__cm || N.modules?.controles || null; },
     get capturas() { return N.captures; },
     get captures() { return N.captures; },
@@ -372,7 +374,7 @@ export default async function capa(N) {
   const ok = [], fallos = [];
   const cargar = async ext => {
     if (ext.activa && !ext.activa()) return;
-    carga.paso(ext.id, ext.nombre);
+    carga.paso(ext.id, ext.nombre); empieza('  ' + ext.id);
     try {
       const url = new URL(ext.entrada, import.meta.url).href;
       const mod = await Promise.race([import(url), new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo agotado')), ext.espera || 60000))]);
@@ -382,12 +384,14 @@ export default async function capa(N) {
       (M.extensiones ||= {})[ext.id] = h || true;
       ok.push(ext.id); carga.estado(ext.id, 'listo');
     } catch (e) { console.warn('extensión', ext.id, e); fallos.push(ext.id); carga.estado(ext.id, 'error'); }
+    acaba('  ' + ext.id);
   };
   // no bloquea el arranque de la nave: las extensiones se montan en paralelo y avisan al terminar
+  empieza('módulos');
   Promise.allSettled(EXTENSIONES.map(cargar)).then(() => {
     const todos = [...new Set([...(M.failed || []), ...fallos])];
     const listo = todos.length ? `Sistemas en línea, salvo: ${todos.join(', ')}` : 'Todos los sistemas en línea';
-    carga.terminar();
+    acaba('módulos'); carga.terminar();
     carga.texto(listo);
     bus.emit('loaded', { ok, fallos: todos, version: VERSION });
     const extra = N.TOUCH ? [] : [ok.includes('logros') && ['L', 'Logros y misiones'], ok.includes('cuerpo-fps') && ['H', 'Mirar el reloj'], ok.includes('cuerpo-fps') && ['G', 'Saludar']].filter(Boolean);
@@ -395,9 +399,11 @@ export default async function capa(N) {
     // con todo montado se compila, se sube y se mide una sola vez; después se levanta el telón
     const jugando = () => !!$('start')?.hidden;
     const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
-    M.preparada = preparar({ M, RP, jugando, alAvanzar: avanzar }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
+    const avisarNivel = (nivel, enMarcha) => hud.toast(enMarcha ? `Ajustando la nave a calidad «${nivel}»…` : `Calidad «${nivel}», lista`, { ms: 2600 });
+    M.preparada = preparar({ M, RP, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
       const soltar = () => setTimeout(() => { afinador?.pausar?.(false); afinador?.reiniciar?.(); }, 1500);
       try { if (modos.actual === 'nave') afinador = afinar(RP, M.renderer, { pausado: true }); } catch { /* sin rendimiento */ }
+      vigilar({ RP, info: RP?.detect?.(M.renderer), afinador: () => afinador, aBordo: () => jugando() && !gestorFuera && !hayModal() && modos.actual === 'nave', cambiarYa: n => RP.applyPreset(null, null, n) });
       if (jugando()) soltar(); else bus.once('start', soltar);
       elTelon()?.abrir(); elEmbarque()?.terminar();
       return r;
