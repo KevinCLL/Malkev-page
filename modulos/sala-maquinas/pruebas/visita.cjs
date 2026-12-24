@@ -22,7 +22,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await browser.newContext(movil ? { ...devices['Pixel 7'], deviceScaleFactor: 1.5, locale: 'es-ES' } : { viewport: { width: ancho, height: alto }, deviceScaleFactor: 1, locale: 'es-ES' });
+  const ctx = await browser.newContext(movil ? { ...devices[process.env.APAISADO ? 'Pixel 7 landscape' : 'Pixel 7'], deviceScaleFactor: 1, locale: 'es-ES' } : { viewport: { width: ancho, height: alto }, deviceScaleFactor: 1, locale: 'es-ES' });
   const page = await ctx.newPage();
   // Three.js local: las pruebas no dependen de la red
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => r.fulfill({ path: '/tmp/claude-0/-home-user/36ceb4ce-d31c-51e3-be1e-14c808eb2f31/scratchpad/sm/node_modules/three/' + new URL(r.request().url()).pathname.split('three@0.160.0/')[1], headers: { 'access-control-allow-origin': '*' } }));
