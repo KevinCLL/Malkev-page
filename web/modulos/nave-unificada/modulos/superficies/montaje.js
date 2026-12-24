@@ -74,7 +74,7 @@ const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px
 .sp-carga b{font:700 clamp(20px,3.2vw,34px) var(--f-display,sans-serif);letter-spacing:.06em}
 .sp-carga span{font:500 13px var(--f-mono,monospace);color:var(--muted,#a99cd6)}
 .sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
-.sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .25s}
+.sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .1s linear}
 @media (pointer:coarse){.sp-bajar,.sp-lanz input{min-height:44px}}
 @media (prefers-reduced-motion:reduce){.sp-lanz .sp-rej i{transform:none!important;transition:none}}`;
 

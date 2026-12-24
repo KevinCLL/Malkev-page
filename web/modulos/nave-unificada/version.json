@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T14:04:53",
+ "construida": "2026-12-24T15:02:28",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,7 +7,7 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-12-24T04:26:04"
+   "modificado": "2026-12-24T14:59:16"
   },
   "audio-nave": {
    "ficheros": 1,
@@ -23,7 +23,7 @@
   },
   "civilizaciones": {
    "ficheros": 2,
-   "modificado": "2026-12-24T07:22:53"
+   "modificado": "2026-12-24T14:37:26"
   },
   "controles-moviles": {
    "ficheros": 1,
@@ -35,7 +35,7 @@
   },
   "fenomenos": {
    "ficheros": 19,
-   "modificado": "2026-12-24T04:29:15"
+   "modificado": "2026-12-24T14:57:40"
   },
   "iluminacion": {
    "ficheros": 17,
@@ -83,7 +83,7 @@
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-24T13:58:46"
+   "modificado": "2026-12-24T14:37:26"
   },
   "recreativas": {
    "ficheros": 13,
@@ -107,7 +107,7 @@
   },
   "superficies": {
    "ficheros": 3,
-   "modificado": "2026-12-24T14:00:26"
+   "modificado": "2026-12-24T14:53:20"
   },
   "tripulacion": {
    "ficheros": 7,
@@ -115,7 +115,7 @@
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-11-06T20:52:14"
+   "modificado": "2026-12-24T14:57:40"
   }
  },
  "parches": [
@@ -123,6 +123,9 @@
   "integracion.js",
   "integracion.js",
   "modulos/ordenador-abordo/ordenador-abordo.js",
+  "index.html",
+  "index.html",
+  "index.html",
   "index.html",
   "modulos/kallax-3d/kallax-3d.js",
   "modulos/kallax-3d/kallax-3d.js",
@@ -164,5 +167,5 @@
  ],
  "omitidas": {},
  "canon": "canon: 157 cambios hechos en 40 ficheros, 0 ya estaban, 0 saltados",
- "precargas": 170
+ "precargas": 172
 }

@@ -127,6 +127,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/planetas-procedurales/planetas.js">
 <link rel="modulepreload" href="modulos/civilizaciones/civilizaciones.js">
 <link rel="modulepreload" href="unificada/capa.js">
+<link rel="modulepreload" href="unificada/sano.js">
+<link rel="modulepreload" href="unificada/lienzos.js">
 <link rel="modulepreload" href="unificada/audio.js">
 <link rel="modulepreload" href="unificada/enlaces.js">
 <link rel="modulepreload" href="unificada/arranque.js">
@@ -1050,7 +1052,7 @@ function tick() {
     a.clearUpdateRanges?.(); a.addUpdateRange?.(0, n * 3); a.needsUpdate = true;
   }
   planet.rotation.y = t * .01; planet.material.uniforms.t.value = t;
-  for (const a of anim) a(t, dt);
+  for (const a of anim) { const h = performance.now(); a(t, dt); if (a !== anim.ganchos) window.MALKEVNIA_CRONO?.(a, performance.now() - h); }
   // compartimento actual
   const r = roomOf(player.x, player.z);
   if (r && r !== lastRoom) { const prev = lastRoom; lastRoom = r; $('roomName').textContent = r.name; $('roomSub').textContent = r.sub; dispatchEvent(new CustomEvent('malkevnia:room', { detail: { id: r.id, prev: prev?.id } })); }
@@ -1081,7 +1083,7 @@ if (TOUCH) $('ctrls').innerHTML = '<dt>Pulgar izquierdo</dt><dd>Caminar</dd><dt>
 
 /* ---------- API de módulos (ver README.md) ---------- */
 const frameHooks = new Set();
-anim.push((t, dt) => { for (const f of frameHooks) { try { f(t, dt); } catch (e) { console.error(e); frameHooks.delete(f); } } });
+anim.push(anim.ganchos = (t, dt) => { const c = window.MALKEVNIA_CRONO; for (const f of frameHooks) { const a = performance.now(); try { f(t, dt); } catch (e) { console.error(e); frameHooks.delete(f); } c?.(f, performance.now() - a); } });
 const roomsWorld = Object.fromEntries(ROOMS.map(r => { const b = rb(r.id); return [r.id, { id: r.id, name: r.name, sub: r.sub, color: r.color, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, cx: b.cx, cz: b.cz, height: H }]; }));
 const inRect = (x, z, r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 function clearRoom(id) {
@@ -1090,7 +1092,7 @@ function clearRoom(id) {
   for (let i = colliders.length - 1; i >= 0; i--) { const c = colliders[i]; if (inRect((c[0] + c[2]) / 2, (c[1] + c[3]) / 2, r)) colliders.splice(i, 1); }
   for (let i = interact.length - 1; i >= 0; i--) if (!interact[i].module && inRect(interact[i].x, interact[i].z, r)) interact.splice(i, 1);
 }
-const onFrame = fn => { frameHooks.add(fn); return () => frameHooks.delete(fn); };
+const onFrame = fn => { frameHooks.add(fn); window.MALKEVNIA_FIRMA?.(fn); return () => frameHooks.delete(fn); };
 const suspend = () => { modal = true; if (locked) document.exitPointerLock(); for (const k in keys) keys[k] = false; };
 const resume = () => { modal = false; lock(); };
 async function registerModule(roomId, mod, opts = {}) {

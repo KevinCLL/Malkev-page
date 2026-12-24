@@ -10,18 +10,18 @@
 import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
-import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver } from './hud.js';
+import { crearHud, crearCarga, crearBarraTactil, crearListaSalas, vigilarVolver, vigilarLogros } from './hud.js';
 import { crearPausa, botonPlano, ajustesSonido, listaControles } from './pausa.js';
 import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import { amueblar, fundirEstructura } from './retoques.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
-import { vigilar } from './calidad.js';
+import { vigilar, timon, recordado, anotar, topeDe } from './calidad.js';
 import { crearDiagnostico, empieza, acaba } from './diagnostico.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -44,7 +44,7 @@ export default async function capa(N) {
   const derivar = (ev, d) => { if (nativos.has(ev)) return; imitando = true; try { bus.emit(ev, d); } finally { imitando = false; } };
 
   /* ---------- HUD, pausa y carga ---------- */
-  const hud = crearHud(); vigilarVolver(bus);
+  const hud = crearHud(); vigilarVolver(bus); vigilarLogros(bus);
   const pausa = crearPausa();
   const carga = crearCarga({ alAvanzar: f => elEmbarque()?.avance(f) });
 
@@ -69,9 +69,8 @@ export default async function capa(N) {
   /* ---------- calidad (modo rendimiento) ---------- */
   let RP = null;
   try { RP = await import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href); } catch { RP = null; }
-  // la resolución dinámica no opina mientras se cargan módulos: sus tirones no dicen nada del equipo (arranque.js)
   let afinador = null;
-  try { afinador = afinar(RP, M.renderer, { pausado: true }); } catch (e) { console.warn('resolución dinámica', e); }
+  try { afinador = afinar(RP, M.renderer); } catch (e) { console.warn('resolución dinámica', e); }
   const presetActual = () => { try { return RP?.ajustes?.()?.preset || RP?.ajustes?.()?.nombre || null; } catch { return null; } };
   const calidad = () => {
     const p = String(presetActual() || '').toLowerCase();
@@ -100,6 +99,24 @@ export default async function capa(N) {
     try { RP.applyPreset(M.renderer, M.scene, 'auto', { composer: M.composer, bloom: M.bloom, overrides: { sombras: !!M.sombras } }); afinador = afinar(RP, M.renderer); }
     catch (e) { console.warn('rendimiento de vuelta a la nave', e); } finally { gestorFuera = false; }
   });
+
+  // La resolución a bordo: la mueve `timon` con lo que tarda cada fotograma, y solo mientras se pasea por la nave. Recién embarcado, al
+  // volver de un viaje o al cerrar un menú espera un poco, porque esos fotogramas no dicen nada del equipo.
+  function gobernar(jugando) {
+    if (!RP?.setEscala) return;
+    const info = RP.detect?.(M.renderer) || {}, sinMandar = () => RP.preferencias?.()?.dinamica === false;
+    const aBordo = () => jugando() && !gestorFuera && !hayModal() && modos.actual === 'nave' && !document.hidden;
+    let rumbo = null, dentro = false, sitio = '', quieto = 0;
+    const empezar = () => { rumbo = timon({ escala: RP.escala(), minima: RP.ajustes()?.escalaMin, tope: topeDe(recordado(info.gpu)), poner: v => RP.setEscala(v), alCambiar: ({ escala, tope }) => anotar(info.gpu, { nivel: recordado(info.gpu)?.nivel || RP.ajustes()?.nombre, escala, ...(tope < 1 ? { tope, topeT: Date.now() } : {}) }) }); rumbo.descansar(2500); };
+    empezar(); RP.onChange?.(ev => { if (ev?.tipo === 'preset' && !gestorFuera) empezar(); });
+    M.diagnostico?.oir?.(({ dt, cpu }) => {
+      const p = M.player, s = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.yaw.toFixed(3)} ${(p.pitch || 0).toFixed(3)}`; quieto = s === sitio ? quieto + dt : 0; sitio = s;
+      if (!aBordo() || sinMandar()) { dentro = false; return; }
+      if (!dentro) { dentro = true; rumbo.descansar(2500); }
+      rumbo.fotograma({ dt, cpu, quieto, meta: 1000 / (afinador?.objetivoEfectivo || 60) });
+    });
+    vigilar({ RP, info, aBordo, cambiarYa: n => RP.applyPreset(null, null, n), afinador: () => afinador && { fps: afinador.fps, objetivoEfectivo: afinador.objetivoEfectivo, pausado: !dentro } });
+  }
 
   /* ---------- luces: atenuar una sala sin pisarse entre módulos ---------- */
   // M.atenuar('camarote', .35) → restaurar(). Trabaja por cocientes sobre la intensidad actual y deja el
@@ -401,10 +418,7 @@ export default async function capa(N) {
     const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
     const avisarNivel = (nivel, enMarcha) => hud.toast(enMarcha ? `Ajustando la nave a calidad «${nivel}»…` : `Calidad «${nivel}», lista`, { ms: 2600 });
     M.preparada = preparar({ M, RP, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
-      const soltar = () => setTimeout(() => { afinador?.pausar?.(false); afinador?.reiniciar?.(); }, 1500);
-      try { if (modos.actual === 'nave') afinador = afinar(RP, M.renderer, { pausado: true }); } catch { /* sin rendimiento */ }
-      vigilar({ RP, info: RP?.detect?.(M.renderer), afinador: () => afinador, aBordo: () => jugando() && !gestorFuera && !hayModal() && modos.actual === 'nave', cambiarYa: n => RP.applyPreset(null, null, n) });
-      if (jugando()) soltar(); else bus.once('start', soltar);
+      try { gobernar(jugando); } catch (e) { console.warn('resolución a bordo', e); }
       elTelon()?.abrir(); elEmbarque()?.terminar();
       return r;
     });

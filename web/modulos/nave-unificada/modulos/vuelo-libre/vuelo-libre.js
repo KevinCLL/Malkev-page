@@ -134,8 +134,8 @@ void main(){
   }
   float nl=dot(N,L); float diff=smoothstep(-.12,.7,nl);
   vec3 lit=col*(.025+diff*1.15);
-  vec3 Hh=normalize(L+V); lit+=vec3(1.,.95,.85)*pow(max(dot(N,Hh),0.),rough)*spec*smoothstep(0.,.2,nl);
-  float fres=pow(1.-max(dot(N,V),0.),3.); lit+=uAtm*fres*smoothstep(-.25,.5,nl)*.5;
+  vec3 Hh=L+V; Hh/=max(length(Hh),1e-4); lit+=vec3(1.,.95,.85)*pow(max(dot(N,Hh),0.),rough)*spec*smoothstep(0.,.2,nl);
+  float fres=pow(clamp(1.-dot(N,V),0.,1.),3.); lit+=uAtm*fres*smoothstep(-.25,.5,nl)*.5;
   float alt=max(length(cameraPosition-uCenter)-uR,0.); float haze=smoothstep(uR*.02,0.,alt)*smoothstep(uR*.003,uR*.12,camD);
   lit=mix(lit,uAtm*(.06+diff*.45),haze*.28);
   gl_FragColor=vec4(lit+emis,1.);
@@ -210,7 +210,7 @@ ${NOISE}
 void main(){
   #include <logdepthbuf_fragment>
   vec3 d=normalize(vDir);
-  float band=exp(-pow(dot(d,normalize(vec3(.35,1.,.15)))*3.2,2.));
+  float bz=dot(d,normalize(vec3(.35,1.,.15)))*3.2; float band=exp(-bz*bz);
   float n=fbm(d*2.2,6)*.5+.5; float n2=fbm(d*4.5+7.,5)*.5+.5; float n3=fbm(d*9.+2.,4);
   vec3 base=vec3(.012,.008,.03);
   vec3 purple=vec3(.30,.12,.55)*smoothstep(.45,.85,n)*(.35+band*.9);
@@ -252,7 +252,7 @@ const FS_FLAME = /* glsl */`
 uniform vec3 uCore,uEdge; uniform float uTime,uPower; varying vec2 vUv; varying vec3 vNV;
 void main(){
   #include <logdepthbuf_fragment>
-  float t=vUv.y; float rim=pow(abs(vNV.z),1.5);
+  float t=clamp(vUv.y,0.,1.); float rim=pow(min(abs(vNV.z),1.),1.5);
   float flick=.85+.15*sin(uTime*60.+t*12.);
   float a=pow(t,1.6)*rim*flick*uPower;
   vec3 col=mix(uEdge,uCore,pow(t,3.));
@@ -264,7 +264,7 @@ const FS_BEAM = /* glsl */`
 uniform vec3 uColor; uniform float uTime,uFade; varying vec2 vUv; varying vec3 vNV;
 void main(){
   #include <logdepthbuf_fragment>
-  float rim=pow(abs(vNV.z),2.); float a=pow(1.-vUv.y,2.2)*rim*(.6+.4*sin(uTime*2.-vUv.y*30.))*uFade;
+  float t=clamp(vUv.y,0.,1.); float a=pow(1.-t,2.2)*vNV.z*vNV.z*(.6+.4*sin(uTime*2.-t*30.))*uFade;
   gl_FragColor=vec4(uColor*a*1.6,a);
 }`;
 const FS_HEAT = /* glsl */`
@@ -274,7 +274,7 @@ uniform float uI,uTime; varying vec3 vNV; varying vec3 vPos;
 ${NOISE}
 void main(){
   #include <logdepthbuf_fragment>
-  float f=pow(1.-abs(vNV.z),2.); float front=smoothstep(.2,-1.,normalize(vPos).z);
+  float f=max(1.-abs(vNV.z),0.); f*=f; float front=smoothstep(.2,-1.,normalize(vPos).z);
   float n=snoise(vPos*1.2+vec3(0.,0.,uTime*8.))*.5+.5;
   float a=(f*.7+front*.6)*uI*(.5+.5*n);
   gl_FragColor=vec4(mix(vec3(1.,.35,.08),vec3(1.,.85,.5),front)*a*2.,a);

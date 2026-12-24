@@ -292,7 +292,7 @@ void main(){
     Nw=normalize(p-gw);
   }
   vec3 H=normalize(L+V);
-  float NdV=max(dot(Nw,V),1e-3), NdH=max(dot(Nw,H),0.0), VdH=max(dot(V,H),0.0), NdLw=max(dot(Nw,L),0.0);
+  float NdV=clamp(dot(Nw,V),1e-3,1.0), NdH=clamp(dot(Nw,H),0.0,1.0), VdH=clamp(dot(V,H),0.0,1.0), NdLw=max(dot(Nw,L),0.0);
   float F=0.02+0.98*pow(1.0-VdH,5.0);
   float Fv=0.02+0.98*pow(1.0-NdV,5.0);
   float D=0.65*ggx(NdH,rough)+0.35*ggx(NdH,rough*0.3);
@@ -453,7 +453,7 @@ void main(){
     if(uKind<0.5){
       float vv=abs(fract(vUv.y+0.25)-0.5);
       float strip=1.0-smoothstep(0.0,0.035,abs(vv-0.25));
-      float chase=pow(0.5+0.5*sin((vUv.x*24.0-uTime*0.08)*6.28318),24.0);
+      float chase=pow(max(0.5+0.5*sin((vUv.x*24.0-uTime*0.08)*6.28318),0.0),24.0);
       em+=vec3(0.65,0.45,1.0)*strip*(0.6+2.5*chase);
     }
   } else {
