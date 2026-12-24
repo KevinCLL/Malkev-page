@@ -1,10 +1,11 @@
 // montaje.js · extensión de «fenómenos» para La Malkevnia unificada (malkevnia-unificada/CONTRATO.md)
 //   export default async function montar(M) → { dispose }
 // Crea M.fenomenos = { adjuntar(host, opts) → soltar, soltar(), spawn(tipo, params), clima(on, opts), tipos, actual }.
-// `host` es cualquier objeto con { scene, camera } y opcionales { renderer, ship | nave, composer, sol, escala, state, renderContext() }:
+// `host` es cualquier objeto con { scene, camera } y opcionales { renderer, ship | nave, composer, sol, escala, state, enSalto, on(), renderContext() }:
 // la API que devuelven vuelo-libre.init() y createUniverse() vale tal cual. Se adjunta solo con el evento `modeready`
 // ({ mode: 'vuelo' | 'universo', instancia }) y se suelta con `mode` → 'nave' (contrato de la nave unificada).
-// En el vuelo libre no hay fenómenos durante saltos, aterrizajes ni en tierra (host.state distinto de 'vuelo').
+// En el vuelo libre no hay fenómenos durante saltos, aterrizajes ni en tierra (host.state distinto de 'vuelo'); en el universo,
+// tampoco entre su evento 'jump' y el 'planet' de la llegada.
 import { init, TIPOS } from './fenomenos.js';
 import { crearPaseEfectos } from './pase.js';
 
@@ -24,6 +25,14 @@ function leerPrefs() {
 }
 function guardarPrefs(p) { try { localStorage.setItem(CLAVE, JSON.stringify(p)); } catch { } }
 
+/** Dónde entra el pase de efectos: justo antes del que pinta en pantalla (OutputPass o equivalente), con la imagen aún lineal.
+ *  Si fuera el último, el pase de salida del modo dejaría de aplicar su mapa de tonos y todo se vería oscuro. */
+function indiceSalida(passes) {
+  const i = passes.findIndex((p) => p.constructor?.name === 'OutputPass'); if (i >= 0) return i;
+  let j = passes.length - 1; while (j > 0 && !passes[j].enabled) j--;
+  return /Render|Bloom|Glow/.test(passes[j]?.constructor?.name || '') ? j + 1 : Math.max(0, j);
+}
+
 export default async function montar(M) {
   const prefs = leerPrefs();
   let actual = null; // { fen, pase, composer, offs: [] }
@@ -34,12 +43,14 @@ export default async function montar(M) {
     const rc = host.renderContext?.() || {}, modo = MODOS[o.modo] || {};
     const renderer = o.renderer || host.renderer || rc.renderer || null;
     const pausa = () => (FRECUENCIAS[prefs.frecuencia] || FRECUENCIAS.normal).map((s) => s * (modo.ritmo || 1));
-    const puede = () => typeof host.state !== 'string' || host.state === 'vuelo';
+    let saltando = false;   // el universo avisa con 'jump' al salir hacia otro mundo y con 'planet' al llegar
+    const puede = () => !saltando && !host.enSalto && (typeof host.state !== 'string' || host.state === 'vuelo');
     const audio = !prefs.sonido ? false : (M.audio?.context ? { context: M.audio.context(), destino: M.audio.bus?.('efectos') } : true);
     const fen = init(host.scene, host.camera, {
       nave: o.nave || host.ship || host.nave || host.scene.getObjectByName?.('LaMalkevnia') || null,
       renderer, escala: o.escala ?? host.escala ?? modo.escala ?? 1,
-      sol: o.sol ?? host.sol ?? modo.sol,   // sin ninguno, la dirección sale de la luz direccional de la escena
+      sol: o.sol ?? (typeof host.sol === 'function' ? () => host.sol() : host.sol) ?? modo.sol,   // sin ninguno, la dirección sale de la luz direccional de la escena
+      hiperespacio: () => !!host.enSalto,
       calidad: M.calidad?.() ?? 'alta',
       audio,
       hud: o.hud ?? renderer?.domElement?.parentElement ?? undefined,
@@ -51,10 +62,13 @@ export default async function montar(M) {
     const opcionesClima = () => ({ pausa: pausa(), puede, ...(modo.tipos ? { tipos: modo.tipos } : {}) });
     fen.clima(prefs.clima, { ...opcionesClima(), primero: 12 * (modo.ritmo || 1) });
     const offs = [];
+    if (typeof host.on === 'function') {
+      for (const [ev, fn] of [['jump', () => { saltando = true; fen.terminarTodos(); }], ['planet', () => { saltando = false; }]]) { try { offs.push(host.on(ev, fn)); } catch { } }
+    }
     // efectos de pantalla como postproceso si el modo expone su composer
     let pase = null; const composer = o.composer || host.composer || rc.composer;
     if (composer?.passes) {
-      try { pase = crearPaseEfectos(fen); const i = composer.passes.findIndex((p) => p.constructor?.name === 'OutputPass'); i >= 0 ? composer.insertPass(pase, i) : composer.addPass(pase); }
+      try { pase = crearPaseEfectos(fen); composer.insertPass(pase, indiceSalida(composer.passes)); }
       catch (e) { console.warn('fenomenos: sin pase de postproceso', e); pase = null; }
     }
     // eventos al bus de la nave (nombre propuesto al hilo de integración: `phenomenon`)
@@ -73,7 +87,7 @@ export default async function montar(M) {
 
   function soltar() {
     if (!actual) return;
-    for (const off of actual.offs) { try { off?.(); } catch { } }
+    for (const off of actual.offs) { if (typeof off === 'function') try { off(); } catch { } }
     if (actual.pase && actual.composer) { try { actual.composer.removePass(actual.pase); actual.pase.dispose?.(); } catch { } }
     actual.fen.dispose(); actual = null;
   }

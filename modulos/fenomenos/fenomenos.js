@@ -90,7 +90,7 @@ export function init(scene, camera, opts = {}) {
     cuaternion: new THREE.Quaternion(), rapidez: 0, radio: opts.radioNave ?? Math.max(radios.x, radios.y, radios.z) * 0.85,
     radios, centro: centroLocal, objeto: naveObj, salto: false, hiperespacio: false,
   };
-  const prevPos = V3(); let primerFrame = true;
+  const prevPos = V3(); let primerFrame = true, ultimoCuadro = -Infinity;
   const _a = V3(), _b = V3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4();
 
   function leerNave(dt, posArg) {
@@ -113,7 +113,7 @@ export function init(scene, camera, opts = {}) {
       else nave.velocidad.lerp(_b.copy(d).divideScalar(dt), N.amortiguar(10, dt));
     }
     nave.rapidez = nave.velocidad.length();
-    nave.hiperespacio = nave.rapidez > (opts.velocidadHiperespacio ?? 2500 * U);
+    nave.hiperespacio = !!opts.hiperespacio?.() || nave.rapidez > (opts.velocidadHiperespacio ?? 2500 * U);
     prevPos.copy(nave.posicion);
   }
 
@@ -359,6 +359,7 @@ export function init(scene, camera, opts = {}) {
     const def = cargados.get(tipo);
     const crear = (d) => {
       if (disposed || h._pendienteFin) { h._vivo = false; return h; }
+      if (performance.now() - ultimoCuadro > 250) { leerNave(0); leerSol(); }   // aún sin fotogramas (o parados hace rato): la nave, donde esté ahora
       try { crearInstancia(h, d, params); } catch (e) { console.error('fenomenos: error al crear', tipo, e); h._vivo = false; emitir({ tipo: 'error', fenomeno: tipo, id: h.id, error: String(e?.message || e) }); }
       return h;
     };
@@ -441,7 +442,7 @@ export function init(scene, camera, opts = {}) {
   const tinteAcum = new THREE.Color(), cargaAcum = new THREE.Color();
   function update(dt = 1 / 60, posNave) {
     if (disposed) return;
-    dt = N.clamp(dt || 0, 0, 0.1);
+    dt = N.clamp(dt || 0, 0, 0.1); ultimoCuadro = performance.now();
     leerNave(dt, posNave);
     if (pausado) { hud?.update(0, efectos); return; }
     tiempo += dt;

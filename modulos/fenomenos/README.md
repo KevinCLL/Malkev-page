@@ -115,7 +115,7 @@ que merece la pena mirar en el cometa, el pecio, el púlsar y la estrella que es
 | `escudo` | medido de la nave | `{ radios: [x, y, z], centro: [x, y, z] }` del elipsoide del escudo en coordenadas de la nave. |
 | `clima` | `false` | `true` o `{ pausa: [s, s], tipos, intensidad: [a, b], primero, puede }`: director que lanza fenómenos al azar. `puede()` devuelve `false` cuando no toca (saltos, aterrizajes): entonces no lanza nada y despide lo que hubiera. |
 | `luz` | `true` | Una única `PointLight` compartida para relámpagos y destellos (se crea una vez para no recompilar materiales). |
-| `velocidadHiperespacio` | `2500` u/s | Por encima, los fenómenos se apagan y no hay impactos. |
+| `velocidadHiperespacio`, `hiperespacio` | `2500` u/s, — | Por encima de esa velocidad, o cuando la función `hiperespacio()` devuelve `true`, los fenómenos se apagan y no hay impactos. |
 | `danoImpacto`, `recargaEscudos` | `0.1`, `0.06/s` | Cuánto gasta un impacto de los escudos y cuánto recargan tras 3 s sin golpes. |
 
 Posición del HUD, con variables CSS en el contenedor: `--fx-x`, `--fx-top` y `--fx-ancho` (avisos); `--fx-panel-top`,
@@ -190,9 +190,15 @@ Si además expusiera su `composer`, los efectos de pantalla irían en postproces
 
 ### Universo (`universo-3d/`)
 
-Necesita que `createUniverse` exponga `scene` y `camera`, como hace la versión nueva (también `renderContext()`, de donde sale el
-composer). La nave se busca por su nombre (`LaMalkevnia`). Allí la nave está quieta ante cada mundo, así que el director solo lanza
-los que se mueven por sí mismos: asteroides, cometa, púlsar y erupción.
+La instancia de `createUniverse` ya trae todo lo que lee `montaje.js`: `scene`, `camera`, `renderer`, `composer`, `ship`, `sol()`,
+`enSalto` y los eventos `jump` y `planet`. Allí la nave está quieta ante cada mundo, así que el director solo lanza los que se mueven
+por sí mismos (asteroides, cometa, púlsar y erupción), y al saltar a otro mundo se retira lo que hubiera hasta la llegada.
+
+### Dónde va el pase de efectos
+
+Siempre **antes** del pase que pinta en pantalla (`OutputPass` o el que haga de tal), con la imagen aún lineal. Si se añade el último,
+el mapa de tonos del anfitrión deja de aplicarse y todo se ve oscuro. `montaje.js` busca el sitio solo. Cuando no hay ningún efecto
+que pintar, el pase se desactiva y no cuesta nada.
 
 ### Halos cuadrados del bloom
 
