@@ -23,7 +23,7 @@ import { Almanaque } from './almanaque.js';
 import { construirCuerpos, densidadDe, esGaseosoTipo } from './cuerpos.js';
 import { Hermite } from './integrador.js';
 import { Mapa } from './mapa.js';
-import { Navegante, textoDuracion } from './viajes.js';
+import { Navegante, deUnTiron, textoDuracion } from './viajes.js';
 
 const { G, UA_KM, L_SOL_W, C_UA_DIA } = CONST;
 const LIMBO = FEN.OSCURECIMIENTO_LIMBO;
@@ -374,6 +374,7 @@ export class Sistema {
   colocarNave(op) { return this.navegante.colocar(op); }
   predict(nave, horizonte, opts) { return this.navegante.predict(nave, horizonte, opts); }
   planificar(destinoId, opts) { return this.navegante.planificar(destinoId, opts); }
+  planificarPorPartes(destinoId, opts) { return this.navegante.planificarPorPartes(destinoId, opts); }
   ejecutar(plan) { return this.navegante.ejecutar(plan); }
   cancelarPlan() { this.navegante.cancelar(); }
   orbitaNave(n, out) { return this.navegante.orbita(n, out); }
@@ -446,16 +447,19 @@ export class Sistema {
    * fraccionMax, magnitudMax, lugar? }. Filtros: `receptor`, `cuerpo` (como receptor u ocultador),
    * `tipos`, `porPareja` (como mucho n por pareja) y `minimo` (fracción tapada mínima).
    */
-  proximosEclipses({ desde = this.t, hasta, max = 8, receptor, cuerpo, tipos, porPareja = max, minimo = 0 } = {}) {
+  proximosEclipses(o) { return deUnTiron(this.proximosEclipsesPorPartes(o)); }
+
+  /** Lo mismo como generador, para repartir la búsqueda entre fotogramas. */
+  *proximosEclipsesPorPartes({ desde = this.t, hasta, max = 8, receptor, cuerpo, tipos, porPareja = max, minimo = 0 } = {}) {
     const alm = this._alDia(), tope = hasta ?? desde + 3 * 365.25, posicion = (id, t, out) => alm.estado(this.porId.get(id).indice, t, out);
     let res = [];
     for (const c of this._candidatosEclipse()) {
       if ((receptor && c.receptor !== receptor) || (cuerpo && c.receptor !== cuerpo && c.ocultador !== cuerpo) || (tipos && !tipos.includes(c.tipo))) continue;
-      const ev = FEN.buscarEclipses({ posicion, candidatos: [c], desde, hasta: Math.min(tope, desde + Math.max(400 * c.periodo, 800)), maxEventos: minimo > 0 ? 4 * porPareja : porPareja, u: LIMBO });
+      const ev = yield* FEN.buscarEclipsesPorPartes({ posicion, candidatos: [c], desde, hasta: Math.min(tope, desde + Math.max(400 * c.periodo, 800)), maxEventos: minimo > 0 ? 4 * porPareja : porPareja, u: LIMBO });
       res.push(...ev.filter((e) => e.fraccionMax >= minimo).slice(0, porPareja));
     }
     res = res.sort((a, b) => a.maximo - b.maximo).slice(0, max);
-    for (const e of res) { e.fraccion = e.fraccionMax; e.magnitud = e.magnitudMax; if (e.tipo === 'solar') e.lugar = this.lugarEclipse(e, e.maximo); }
+    for (const e of res) { e.fraccion = e.fraccionMax; e.magnitud = e.magnitudMax; if (e.tipo === 'solar') { e.lugar = this.lugarEclipse(e, e.maximo); yield; } }
     return res;
   }
 

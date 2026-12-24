@@ -15,6 +15,7 @@
 // también salen en esa captura, pero su luz no pasa por él. Se quitan del fondo, o se verían repetidos en la lente.
 
 import * as THREE from 'three';
+import { SEGURO_GLSL } from './seguro.js';
 
 const ORDEN = 7;           // después de coronas y nebulosas (1-6), antes de chorros (8)
 const DELANTE = 6;         // cuántos planetas y lunas de delante se quitan del fondo: los que más bulto hacen
@@ -34,9 +35,8 @@ precision highp float;
 uniform vec3 uRo; uniform mat3 uW2L, uL2W; uniform mat4 uP;
 uniform sampler2D uFondo; uniform samplerCube uCielo;
 uniform float uCaptura, uHayCielo, uVela, uBmax, uPix, uT;
-uniform vec4 uDelante[${DELANTE}]; uniform int uCuantos;     // lo que hay entre la cámara y el agujero: hacia dónde cae y el coseno de lo que abulta
-varying vec3 vDir;
-float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+uniform vec4 uDelante[${DELANTE}]; uniform int uCuantos; uniform int uCero;     // lo que hay entre la cámara y el agujero: hacia dónde cae y el coseno de lo que abulta
+varying vec3 vDir;${SEGURO_GLSL}float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // Luz que llega de una dirección del fondo (dL en ejes locales); a = 0 si no hay de dónde sacarla.
 // Lecturas con el nivel a mano (no hay mipmaps): si usaran derivadas, el compilador de Windows (D3D) no podría
 // saltarse las ramas y lanzaría los rayos extra del anillo en todos los píxeles.
@@ -53,13 +53,13 @@ vec4 fondo(vec3 dL){
   vec3 dV = mat3(viewMatrix) * dW;
   if (uVela > 0.5) {      // dentro de una nebulosa, que en el cubo del cielo no está: lo que cae un poco fuera de la pantalla sale de ella, reflejada en los bordes
     vec4 ce = uP * vec4(dV.xy, min(dV.z, -0.25 * length(dV.xy) - 1e-4), 0.0); vec2 n = ce.xy / ce.w, sale = max(abs(n) - 1.0, 0.0) / vec2(uP[0][0], uP[1][1]);
-    vec3 c = textureLod(uFondo, clamp(1.0 - abs(mod(n * 0.5 + 0.5, 2.0) - 1.0), 0.002, 0.998), 0.0).rgb; float l = length(sale);
+    vec3 c = limpio(textureLod(uFondo, clamp(1.0 - abs(mod(n * 0.5 + 0.5, 2.0) - 1.0), 0.002, 0.998), 0.0).rgb); float l = length(sale);
     return vec4(mix(cub.rgb, min(c, vec3(l > 0.0 ? 2.0 : 24.0)), 1.0 - smoothstep(0.05, 0.9, l)), 1.0);
   }
   if (dV.z > -0.03) return uHayCielo > 0.5 ? cub : vec4(0.0, 0.0, 0.0, 1.0);
   vec4 cl = uP * vec4(dV, 0.0); vec2 uv = cl.xy / cl.w * 0.5 + 0.5;
   vec2 m = min(uv, 1.0 - uv); float e = smoothstep(0.0, 0.06, min(m.x, m.y));
-  vec3 pan = mix(min(textureLod(uFondo, clamp(uv, 0.002, 0.998), 0.0).rgb, vec3(24.0)), cub.rgb, tapa);
+  vec3 pan = mix(min(limpio(textureLod(uFondo, clamp(uv, 0.002, 0.998), 0.0).rgb), vec3(24.0)), cub.rgb, tapa);
   return vec4(mix(uHayCielo > 0.5 ? cub.rgb : pan * 0.6, pan, e), 1.0);
 }
 `;
@@ -83,7 +83,7 @@ float rv(vec2 p, float per){
 // Hebras del disco: ruido estirado a lo largo del giro. lod = celdas por píxel (se apagan las que no caben)
 float vetas(float vuelta, float lr, float lod){
   float s = 0.0, a = 0.5, per = 3.0, y = lr * 6.0 + uSem, fy = 6.0; vuelta = fract(vuelta);
-  for (int i = 0; i < OCT; i++) {
+  for (int i = uCero; i < OCT; i++) {
     s += a * mix(0.5, rv(vec2(vuelta * per, y), per), smoothstep(1.1, 0.3, lod * fy));
     per *= 2.0; y = y * 2.17 + 5.1; fy *= 2.17; a *= 0.60;
   }
@@ -102,7 +102,7 @@ vec4 disco(vec3 p, vec3 v){
   float om = uGiro * pow(x, -1.5) / 6.2831853;       // rotación kepleriana en dos fases, para que la cizalla no se acumule
   float P = 16.0, f1 = fract(uT / P), f2 = fract(uT / P + 0.5), m = 1.0 - abs(2.0 * f1 - 1.0);
   float esp = lr * 0.42 * sign(uGiro);
-  float st = mix(vetas(vu + esp - om * f2 * P, lr + 3.7, lod), vetas(vu + esp - om * f1 * P, lr, lod), m);
+  float st = 0.0; for (int j = uCero; j < 2; j++) st += vetas(vu + esp - om * (j == 0 ? f2 : f1) * P, j == 0 ? lr + 3.7 : lr, lod) * (j == 0 ? 1.0 - m : m);
   float hebra = smoothstep(0.32, 0.98, st);
   float borde = smoothstep(1.0, 1.10, x) * (1.0 - smoothstep(0.42, 1.0, (r - uIn) / (uOut - uIn) + 0.22 * (st - 0.6)));
   float g = desplazamiento(p, r, v), Tn = perfil(x);
@@ -161,18 +161,20 @@ vec4 traza(vec3 rd){
 }
 void main(){
   vec3 dx = dFdx(vDir), dy = dFdy(vDir);   // fuera de toda rama
-  vec3 d = normalize(vDir), rd = normalize(uW2L * d);
-  vec4 c = traza(rd);
-  if (c.a < 0.0) discard;
+  vec3 rd = normalize(uW2L * normalize(vDir)); int rayos = 1;
 #if MUESTRAS > 1
-  // El anillo de fotones es finísimo: ahí (y solo ahí) se lanzan más rayos por píxel
+  // El anillo de fotones es finísimo: ahí (y solo ahí) se lanzan más rayos por píxel. En un bucle desde uCero, que siempre vale 0:
+  // el compilador de Windows copiaría el trazado cuatro veces y tardaría dos segundos (ver cielo.js)
   float dist = length(uRo), b = length(cross(uRo, rd)), px = uPix * dist;
-  if (dot(uRo, rd) < 0.0 && abs(b - 2.62) < 0.06 + 1.6 * px && px < 0.9) {
-    c += traza(normalize(uW2L * normalize(vDir + dx * 0.25 + dy * 0.5))) + traza(normalize(uW2L * normalize(vDir - dx * 0.5 + dy * 0.25))) + traza(normalize(uW2L * normalize(vDir + dx * 0.5 - dy * 0.25)));
-    c *= 0.25;
-  }
+  if (dot(uRo, rd) < 0.0 && abs(b - 2.62) < 0.06 + 1.6 * px && px < 0.9) rayos = MUESTRAS;
 #endif
-  gl_FragColor = c;
+  vec4 c = vec4(0.0);
+  for (int i = uCero; i < rayos; i++) {
+    vec2 o = i == 0 ? vec2(0.0) : i == 1 ? vec2(0.25, 0.5) : i == 2 ? vec2(-0.5, 0.25) : vec2(0.5, -0.25);
+    c += traza(i == 0 ? rd : normalize(uW2L * normalize(vDir + dx * o.x + dy * o.y)));
+  }
+  if (c.a < 0.0) discard;
+  gl_FragColor = c / float(rayos);
 }`;
 
 /* ---------------- Agujero de gusano (Ellis) ---------------- */
@@ -207,7 +209,7 @@ void main(){
     luz = uHayOtro > 0.5 ? textureLod(uOtro, uGiroOtro * d, 0.0).rgb * 3.6 : vec3(0.02, 0.02, 0.05);
   }
   // En la garganta la luz da vueltas antes de decidirse: un cerco finísimo
-  float cerco = 0.7 * exp(-pow((b - 1.0) / 0.014, 2.0)) + 0.06 * exp(-pow((b - 1.0) / 0.12, 2.0));
+  float cerco = 0.7 * exp(-cuad((b - 1.0) / 0.014)) + 0.06 * exp(-cuad((b - 1.0) / 0.12));
   float on = 0.75 + 0.25 * sin(atan(dot(rd, vec3(0.3, 0.9, 0.1)), dot(rd, vec3(0.9, -0.2, 0.4))) * 9.0 + uT * 0.6);
   luz += mix(vec3(0.42, 0.62, 1.0), vec3(0.80, 0.55, 1.0), 0.5 + 0.5 * sin(uT * 0.23)) * cerco * on * 0.55;
   gl_FragColor = vec4(luz, max(a, clamp(cerco, 0.0, 1.0)));

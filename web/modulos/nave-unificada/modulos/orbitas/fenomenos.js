@@ -200,7 +200,10 @@ const MINUTO = 1 / 1440;
  * En los de tipo 'solar' (la sombra de una luna sobre su planeta) cuenta el planeta entero: el eclipse
  * existe si la penumbra toca su disco. En el resto se mira desde el centro del receptor.
  */
-export function buscarEclipses({ posicion, candidatos, desde, hasta, maxEventos = 50, u = OSCURECIMIENTO_LIMBO } = {}) {
+export function buscarEclipses(o) { let x; const g = buscarEclipsesPorPartes(o); do x = g.next(); while (!x.done); return x.value; }
+
+/** La misma búsqueda como generador: cede el paso tras cada sicigia, para repartirla entre fotogramas. */
+export function* buscarEclipsesPorPartes({ posicion, candidatos, desde, hasta, maxEventos = 50, u = OSCURECIMIENTO_LIMBO } = {}) {
   const S = [0, 0, 0], O = [0, 0, 0], R = [0, 0, 0], obs = [0, 0, 0];
   const res = [];
   const q = {};
@@ -324,14 +327,14 @@ export function buscarEclipses({ posicion, candidatos, desde, hasta, maxEventos 
       let t = mejorT;
       for (let guard = 0; guard < 2e5 && t < hasta + 0.1 * P && mios < maxEventos; guard++) {
         const tc = probar(t, 0.12 * P);
-        t = (tc ?? t) + P;
+        t = (tc ?? t) + P; if (!(guard % 4)) yield;
       }
     } else {
       let ta = desde, ha = medir(ta), tb = ta + paso, hb = medir(tb);
       if (ha <= hb) probar(ta, paso);
       while (tb < hasta && mios < maxEventos) {
         const tc = tb + paso, hc = medir(tc);
-        if (hb <= ha && hb <= hc) probar(tb, paso);
+        if (hb <= ha && hb <= hc) { probar(tb, paso); yield; }
         ta = tb; ha = hb; tb = tc; hb = hc;
       }
       void ta;

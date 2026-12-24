@@ -3,8 +3,32 @@
 // COMUN sirve tanto en los materiales de la escena como en los pases a pantalla completa (sondas, bruma…):
 // sabe en qué sala está un punto, qué luces le llegan (sin atravesar muros y contando las puertas) y cuánta
 // luz rebotada hay. MAT_* son las piezas que motor.js inserta en los materiales de Three.
-// Todas las lecturas dentro de bucles usan texelFetch o textureLod (nada de derivadas): así el compilador de
-// Windows (ANGLE/D3D) no desenrolla los bucles ni se queja.
+// Pensado para el compilador de Windows (ANGLE/Direct3D), que copia cada función en cada sitio donde se la llama y tarda en
+// proporción a lo que sale: una sola llamada dentro de un bucle en vez de dos sueltas, cuentas de tres en tres en un vec3 y
+// bucles que empiezan en uIlumCero (vale 0, pero él no lo sabe y no los despliega). Nunca se escribe en un vector con índice
+// variable, y dentro de los bucles sólo se lee con texelFetch o textureLod (nada de derivadas).
+
+/**
+ * Píxeles rotos (NaN o infinito). Uno solo, lo pinte el módulo que lo pinte, se reparte con el resplandor y con los mipmaps
+ * hasta un cuadrado negro de cientos de píxeles. Se reconocen por sus bits: comparar o hacer min/max con un NaN da una cosa
+ * distinta en cada tarjeta. Va delante de cualquier paso que reparta un píxel entre sus vecinos.
+ */
+export const ROTO = /* glsl */`
+bool ilumRoto( const in vec3 c ) { return any( equal( floatBitsToUint( c ) & uvec3( 0x7f800000u ), uvec3( 0x7f800000u ) ) ); }
+`;
+export const SANO = ROTO + /* glsl */`
+vec3 ilumTope( const in vec3 c, const in float tope ) { vec3 v = max( c, vec3( 0.0 ) ); float m = max( v.r, max( v.g, v.b ) ); return m > tope ? v * ( tope / m ) : v; }
+// el texel t con el brillo recortado sin cambiarle el tono; si está roto, la media de los sanos que lo rodean
+vec3 ilumSano( sampler2D s, const in ivec2 t, const in float tope ) {
+	vec3 c = texelFetch( s, t, 0 ).rgb;
+	if ( ilumRoto( c ) ) {
+		float n = 0.0; ivec2 m = textureSize( s, 0 ) - 1; c = vec3( 0.0 );
+		for ( int i = 0; i < 9; i ++ ) { vec3 v = texelFetch( s, clamp( t + ivec2( i % 3, i / 3 ) - 1, ivec2( 0 ), m ), 0 ).rgb; if ( ! ilumRoto( v ) ) { c += ilumTope( v, tope ); n += 1.0; } }
+		c /= max( n, 1.0 );
+	}
+	return ilumTope( c, tope );
+}
+`;
 
 /** Uniformes y funciones que necesita cualquier shader que use el motor. */
 export const COMUN = /* glsl */`
@@ -19,6 +43,8 @@ uniform vec4 uTamVis;            // ancho, fondo (texeles), fila de salas, fila 
 uniform vec3 uOrigen;            // esquina del plano en el mundo
 uniform vec4 uSol;               // color·intensidad, activo
 uniform vec3 uSolDir;            // hacia el sol
+uniform int uIlumCero;           // siempre 0
+vec4 ilumEje( const in int i ) { return vec4( equal( ivec4( i ), ivec4( 0, 1, 2, 3 ) ) ); }     // máscara de la componente i
 
 int ilumSala( const in vec3 q ) {
 	vec2 u = q.xz * uPlano.xy;
@@ -41,17 +67,16 @@ float ilumSolPlano( const in vec3 q ) {
 	return s;
 }
 
-// Paso por la puerta de una sala: abertura y dintel (el rayo tiene que pasar por debajo).
-float ilumPaso( const in int sala, const in vec3 p, const in vec3 l ) {
-	vec4 d = texelFetch( uLuz, ivec2( 1, int( uTamVis.z ) + sala ), 0 );   // abierta, eje (0 x, 1 z), plano, dintel
-	if ( d.w <= 0.0 ) return 1.0;
-	float a = d.y < 0.5 ? p.x : p.z, b = d.y < 0.5 ? l.x : l.z;
-	float c = d.z + ( b > d.z ? uPlano.w : - uPlano.w );
-	float t = clamp( ( c - b ) / ( abs( a - b ) < 0.001 ? 0.001 : a - b ), 0.0, 1.0 );
-	return d.x * smoothstep( d.w + 0.03, d.w - 0.14, mix( l.y, p.y, t ) );
-}
+// Paso por las puertas de dos salas (las dos cuentas a la vez): abertura y dintel, porque el rayo tiene que pasar por debajo.
 float ilumPuertas( const in int sp, const in int sl, const in vec3 p, const in vec3 l ) {
-	return sp == sl ? 1.0 : ilumPaso( sp, p, l ) * ilumPaso( sl, p, l );
+	if ( sp == sl ) return 1.0;
+	vec4 d = texelFetch( uLuz, ivec2( 1, int( uTamVis.z ) + sp ), 0 ), e = texelFetch( uLuz, ivec2( 1, int( uTamVis.z ) + sl ), 0 );   // abierta, eje (0 x, 1 z), plano, dintel
+	vec2 eje = step( 0.5, vec2( d.y, e.y ) ), a = mix( p.xx, p.zz, eje ), b = mix( l.xx, l.zz, eje ), pl = vec2( d.z, e.z ), din = vec2( d.w, e.w ), r = a - b;
+	r = mix( r, vec2( 0.001 ), step( abs( r ), vec2( 0.001 ) ) );
+	vec2 t = clamp( ( pl + uPlano.w * mix( vec2( -1.0 ), vec2( 1.0 ), step( pl, b ) ) - b ) / r, 0.0, 1.0 );
+	vec2 k = clamp( ( din + 0.03 - mix( l.yy, p.yy, t ) ) / 0.17, 0.0, 1.0 );
+	k = mix( vec2( d.x, e.x ) * k * k * ( 3.0 - 2.0 * k ), vec2( 1.0 ), step( din, vec2( 0.0 ) ) );
+	return k.x * k.y;
 }
 
 // Luz i en el punto P (mundo). Q: el mismo punto separado de la superficie, en coordenadas del plano.
@@ -106,7 +131,12 @@ float ilumGeo( const in vec4 s, const in vec3 n ) {
 	float p = 1.0 + 2.0 * r, a = ( 1.0 - r ) / ( 1.0 + r );
 	return r0 * ( a + ( 1.0 - a ) * ( p + 1.0 ) * pow( max( q, 0.0001 ), p ) );
 }
-vec3 ilumIrr( const in vec4 R, const in vec4 G, const in vec4 B, const in vec3 n ) { return vec3( ilumGeo( R, n ), ilumGeo( G, n ), ilumGeo( B, n ) ); }
+vec3 ilumIrr( const in vec4 R, const in vec4 G, const in vec4 B, const in vec3 n ) {     // ilumGeo de los tres colores a la vez
+	vec3 r0 = max( vec3( R.x, G.x, B.x ), vec3( 0.000001 ) ), l1 = sqrt( vec3( dot( R.yzw, R.yzw ), dot( G.yzw, G.yzw ), dot( B.yzw, B.yzw ) ) ), r = min( l1 / r0, vec3( 0.98 ) );
+	vec3 q = 0.5 + 0.5 * vec3( dot( R.yzw, n ), dot( G.yzw, n ), dot( B.yzw, n ) ) / max( l1, vec3( 0.000001 ) );
+	vec3 p = 1.0 + 2.0 * r, a = ( 1.0 - r ) / ( 1.0 + r );
+	return r0 * ( a + ( 1.0 - a ) * ( p + 1.0 ) * pow( max( q, vec3( 0.0001 ) ), p ) );
+}
 // Radiancia muy borrosa en una dirección (reflejos de materiales rugosos)
 vec3 ilumRad( const in vec4 R, const in vec4 G, const in vec4 B, const in vec3 d, const in float nitidez ) {
 	vec3 b = vec3( R.x, G.x, B.x ), l = vec3( dot( R.yzw, d ), dot( G.yzw, d ), dot( B.yzw, d ) );
@@ -141,12 +171,6 @@ vec3 ilumDesOcta( vec2 u ) {
 export const ATLAS_REFLEJO = /* glsl */`
 uniform sampler2D uRefl;
 uniform vec4 uReflPar;           // 1/ancho atlas, 1/alto atlas, listo, intensidad
-vec3 ilumNivelRefl( const in vec2 base, const in float n, const in vec2 o ) {
-	float lado = 128.0 * exp2( - n );
-	vec2 esq = n < 0.5 ? vec2( 0.0 ) : vec2( 128.0, 128.0 - lado * 2.0 );
-	vec2 t = base + esq + 1.0 + o * ( lado - 2.0 );
-	return textureLod( uRefl, t * uReflPar.xy, 0.0 ).rgb;
-}
 `;
 
 /** Sombras propias: atlas de profundidad con huecos en perspectiva (luces de techo) y uno ortográfico (sol). */
@@ -161,56 +185,38 @@ float ilumProf( const in int h, const in vec2 u ) {
 	vec4 r = uHuecoRect[ h ];
 	return textureLod( uSomb, r.xy + clamp( u, 0.002, 0.998 ) * r.zw, 0.0 ).r;
 }
-// PCSS: busca bloqueadores, estima la penumbra con el tamaño real de la luz y filtra con un disco de Vogel girado por píxel.
+// PCSS: busca lo que tapa, estima la penumbra con el tamaño real de la luz y filtra con un disco de Vogel girado por píxel.
+// Las dos fases van en el mismo bucle y el sol es un hueco más: con una sola copia, Windows tarda la mitad en compilarlo.
+// Huecos 0 a 3, lámparas en perspectiva; hueco 4, el sol, ortográfico y con la penumbra que crece al alejarse del marco.
 float ilumSombra( const in int h, const in vec3 P, const in vec3 N, const in vec3 L, const in float radio, const in float ruido ) {
-	vec4 par = uHuecoPar[ h ];
-	float dl = 1.0 - clamp( dot( N, L ), 0.0, 1.0 );
-	vec4 c = uHuecoMat[ h ] * vec4( P + N * ( 0.012 + 0.05 * dl ), 1.0 );
-	if ( c.w <= 0.0 ) return 1.0;
+	bool sol = h > 3;
+	vec4 par = uHuecoPar[ h ];                                      // lámpara: cerca, lejos, tangente del semiángulo, texel · sol: alto del encuadre, lejos, ancho, texel
+	float dl = 1.0 - clamp( dot( N, L ), 0.0, 1.0 ), n = uSombPar.x, giro = ruido * 6.2831853;
+	vec4 c = uHuecoMat[ h ] * vec4( P + N * ( ( sol ? 0.015 : 0.012 ) + 0.05 * dl ), 1.0 );
 	vec3 q = c.xyz / c.w * 0.5 + 0.5;
-	if ( q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0 || q.z >= 1.0 ) return 1.0;
-	float zr = c.w, n = uSombPar.x, giro = ruido * 6.2831853;
-	float a = par.x * par.y, b = par.y - par.x;                 // z lineal = a / ( lejos − d·b )
-	float busca = min( 0.10, 0.55 * radio / ( zr * par.z ) );
-	float s = 0.0, m = 0.0;
-	int nb = int( n * 0.5 );
-	for ( int i = 0; i < 12; i ++ ) {
-		if ( i >= nb ) break;
-		float z = a / ( par.y - ilumProf( h, q.xy + ilumVogel( i, float( nb ), giro ) * busca ) * b );
-		if ( z < zr - 0.03 ) { s += z; m += 1.0; }
+	if ( c.w <= 0.0 || min( q.x, q.y ) <= 0.0 || max( max( q.x, q.y ), q.z ) >= 1.0 ) return sol ? 0.0 : 1.0;
+	// profundidad en metros: a / ( lejos − d·b ) en una lámpara, d·lejos en el sol
+	vec4 k = vec4( par.x * par.y, 0.0, par.y, par.x - par.y );
+	vec2 esc = vec2( min( 0.10, 0.55 * radio / ( c.w * par.z ) ) );
+	float zr = c.w, borde = 0.03, sesgo = 0.010 + 0.02 * dl, duro = 60.0, nb = floor( n * 0.5 ), nf = ceil( n );
+	if ( sol ) { k = vec4( 0.0, par.y, 1.0, 0.0 ); esc = 0.17 / par.zx; zr = q.z * par.y; borde = 0.0008 * par.y; sesgo = borde; duro = 1e5; nb = 8.0; nf = ceil( clamp( n * 1.5, 8.0, 28.0 ) ); }
+	float s = 0.0, m = 0.0, luz = 0.0, base = 0.0, num = nb;
+	for ( int i = uIlumCero; i < 41; i ++ ) {
+		float j = float( i ) - base;
+		if ( j >= num ) {
+			if ( base > 0.0 ) break;
+			// casi todo está a plena luz o (con el sol) en plena sombra: sólo el borde merece todas las muestras
+			if ( m < 0.5 ) { luz = nf; break; }
+			if ( sol && m > 7.5 ) break;
+			float zb = s / m;
+			esc = sol ? esc * ( clamp( ( zr - zb ) * 0.022, 0.015, 0.16 ) / 0.17 ) : vec2( clamp( radio * ( zr - zb ) / zb / ( 2.0 * zr * par.z ), 1.5 * par.w, esc.x ) );
+			base = nb; num = nf; j = 0.0;
+		}
+		float r = sqrt( ( j + 0.5 ) / num ), a = j * 2.399963 + giro;
+		float d = ilumProf( h, q.xy + r * vec2( cos( a ), sin( a ) ) * esc ), z = ( k.x + k.y * d ) / ( k.z + k.w * d );
+		if ( base > 0.0 ) luz += clamp( ( z - zr + sesgo ) * duro + 1.0, 0.0, 1.0 );
+		else if ( z < zr - borde ) { s += z; m += 1.0; }
 	}
-	if ( m < 0.5 ) return 1.0;
-	float zb = s / m;
-	float pen = clamp( radio * ( zr - zb ) / zb / ( 2.0 * zr * par.z ), 1.5 * par.w, busca );
-	float luz = 0.0, sesgo = 0.010 + 0.02 * dl;
-	for ( int i = 0; i < 24; i ++ ) {
-		if ( float( i ) >= n ) break;
-		float z = a / ( par.y - ilumProf( h, q.xy + ilumVogel( i, n, giro ) * pen ) * b );
-		luz += clamp( ( z - zr + sesgo ) * 60.0 + 1.0, 0.0, 1.0 );
-	}
-	return luz / n;
-}
-// Sol: ortográfica, penumbra que crece con la distancia al marco.
-float ilumSombraSol( const in vec3 P, const in vec3 N, const in float ruido ) {
-	vec4 par = uHuecoPar[ 4 ];                                      // alto del encuadre, lejos, ancho del encuadre, texel
-	float dl = 1.0 - clamp( dot( N, uSolDir ), 0.0, 1.0 );
-	vec3 q = ( uHuecoMat[ 4 ] * vec4( P + N * ( 0.015 + 0.05 * dl ), 1.0 ) ).xyz * 0.5 + 0.5;
-	if ( q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0 || q.z >= 1.0 ) return 0.0;
-	float n = clamp( uSombPar.x * 1.5, 8.0, 28.0 ), giro = ruido * 6.2831853, s = 0.0, m = 0.0;
-	vec2 esc = vec2( 1.0 / par.z, 1.0 / par.x );                    // metros → uv
-	for ( int i = 0; i < 8; i ++ ) {
-		float z = ilumProf( 4, q.xy + ilumVogel( i, 8.0, giro ) * esc * 0.17 );
-		if ( z < q.z - 0.0008 ) { s += z; m += 1.0; }
-	}
-	// casi todo el suelo está a pleno sol o en plena sombra: sólo el borde merece todas las muestras
-	if ( m < 0.5 ) return 1.0;
-	if ( m > 7.5 ) return 0.0;
-	float pen = clamp( ( q.z - s / m ) * par.y * 0.022, 0.015, 0.16 );
-	float luz = 0.0;
-	for ( int i = 0; i < 28; i ++ ) {
-		if ( float( i ) >= n ) break;
-		luz += step( q.z - 0.0008, ilumProf( 4, q.xy + ilumVogel( i, n, giro ) * esc * pen ) );
-	}
-	return luz / n;
+	return luz / nf;
 }
 `;

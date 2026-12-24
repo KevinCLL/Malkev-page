@@ -2,6 +2,7 @@
 // Llega de frente, pasa cerca y se coloca entre la estrella y la nave: así su cola, que siempre apunta en contra de la estrella,
 // barre la nave (cruzarCola). El polvo sigue el modelo de fuente: sale hacia la luz y la presión de radiación lo dobla hacia atrás.
 import * as THREE from 'three';
+import { previoRuido2D } from '../nucleo.js';
 import { crearEstelas, crearNubes, crearHalos, quad } from '../particulas.js';
 import { geometriaRoca, materialRoca } from '../roca.js';
 
@@ -14,6 +15,9 @@ export default {
   id: 'cometa',
   nombre: 'Cometa',
   defaults: { intensidad: 0.75, duracion: 30, aviso: 9, cruzarCola: null, paso: 540, radioNucleo: 26 },
+
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo() { yield* previoRuido2D(); },
 
   crear(ctx, p) {
     const { grupo, U, nave, util, rnd, glsl, uniformes, sol } = ctx;

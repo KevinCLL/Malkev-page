@@ -4,7 +4,8 @@
 // y si la nave frena el pecio se queda quieto para poder curiosear. Lo que toca el escudo rebota.
 import * as THREE from 'three';
 import { crearEstelas, crearChispas, crearNubes, quad, DESVIO, uniformesNave, ponerNave } from '../particulas.js';
-import { crearPecio, geometriasResto, COLORES_CARGA } from '../pecio.js';
+import { crearPecio, geometriasResto, previoPecio, previoRestos, previoPaneles, COLORES_CARGA } from '../pecio.js';
+import { previoRuido2D } from '../nucleo.js';
 
 const TIPOS = ['plancha', 'celosia', 'tubo', 'contenedor', 'bloque', 'esquirla'];
 const TONOS = [0xcfc8b8, 0x9d98a4, 0xb7b0a4, 0x7f6cb4, 0x7d8d9a, 0xb48c52, 0x8c8791];
@@ -12,11 +13,15 @@ const PECIOS = [
   ['Hespérides', 'Nos hemos cambiado de nave. Coged lo que queráis.'], ['Hespérides', 'La carga puede esperar. Nosotros no.'],
   ['Galatea', 'Cierren la escotilla al salir, por favor.'], ['Santa Elena', 'Todos a salvo. Queda café en la cocina.'], ['Nomeolvides', 'Si nos lees, dile al puerto que llegamos.'],
 ];
+const semillaRestos = (semilla) => (semilla % 9973) + 1;
 
 export default {
   id: 'chatarra',
   nombre: 'Campo de chatarra',
   defaults: { intensidad: 0.6, duracion: 44, aviso: 8, paso: 235, golpes: null, pecio: null },
+
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo(semilla) { yield* previoRuido2D(); yield* previoPaneles(); yield* previoPecio(semilla); yield* previoRestos(semillaRestos(semilla)); },
 
   crear(ctx, p) {
     const { grupo, U, nave, util, rnd, glsl, uniformes, sol } = ctx;
@@ -39,7 +44,7 @@ export default {
     pecio.update(0, 0);
 
     /* ---- restos: una malla instanciada por tipo; las piezas importantes van primero (en calidad baja se pierden las últimas) */
-    const geos = geometriasResto((ctx.semilla % 9973) + 1), piezas = [], porTipo = TIPOS.map(() => []);
+    const geos = geometriasResto(semillaRestos(ctx.semilla)), piezas = [], porTipo = TIPOS.map(() => []);
     const pieza = (k, capa, tam, o = {}) => { const a = { k, capa, tam: tam * U, rel: V(), vel: V(), deriva: V(), eje: rnd.esfera(V()), ang: rnd() * 6.283, w: rnd.rango(-1, 1) * 1.5 / Math.sqrt(1 + tam * 0.5), umbral: rnd(), frio: 0, ...o }; piezas.push(a); porTipo[k].push(a); return a; };
     const dirigidas = Array.from({ length: 6 }, (_, i) => pieza([0, 2, 4, 1, 0, 2][i], 3, [2.6, 3.4, 1.7, 4.6, 1.8, 2.2][i], { activa: false, t: 0, objetivo: V() }));
     const racimo = (k, tam, r) => { const a = pieza(k, 2, tam); a.rel.set(rnd.gauss() * r * 1.15 + 25, rnd.gauss() * r * 0.8, rnd.gauss() * r * 0.8); const l = Math.hypot(a.rel.y, a.rel.z), m = 42 + tam * 0.6; if (l < m) { a.rel.y *= m / Math.max(l, 1); a.rel.z *= m / Math.max(l, 1); } a.rel.applyQuaternion(pecio.grupo.quaternion).multiplyScalar(U); a.deriva.copy(a.rel).normalize().multiplyScalar(rnd.rango(0.4, 3.2) * U); return a; };

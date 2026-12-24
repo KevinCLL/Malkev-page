@@ -196,7 +196,7 @@ export function crearPlanetaOrbital(id, { radio = 1, luz = new THREE.Vector3(-1,
         vec3 N = normalize(vN); float d = dot(N, normalize(uLight));
         col *= smoothstep(-.18, .65, d)*1.05 + .035;
         vec3 V = normalize(cameraPosition - vW);
-        float fr = pow(1. - max(dot(N, V), 0.), 3.);
+        float fr = pow(clamp(1. - dot(N, V), 0., 1.), 3.);
         col += uAtmo * fr * .9 * smoothstep(-.35, .4, d);
         gl_FragColor = vec4(col, 1.);
       }`,
@@ -266,8 +266,8 @@ function cielo(ctx, o) {
           float w = sin(d.x*5. + uTime*.25 + sin(d.z*3.7 + uTime*.18)*2.3) * .5 + .5;
           float w2 = sin(d.z*7. - uTime*.21 + sin(d.x*2.9)*1.7) * .5 + .5;
           float band = smoothstep(.08, .3, h) * smoothstep(.8, .38, h);
-          float cortina = pow(w, 3.) * (.6 + .4*sin(d.x*90. + d.z*40. + uTime));
-          c += mix(uAurA, uAurB, w2) * (cortina + pow(w2,5.)*.5) * band * uAur * .9;
+          float cortina = w*w*w * (.6 + .4*sin(d.x*90. + d.z*40. + uTime));
+          c += mix(uAurA, uAurB, w2) * (cortina + pow(max(w2,0.),5.)*.5) * band * uAur * .9;
         }
         gl_FragColor = vec4(c, 1.);
       }`,
@@ -680,7 +680,7 @@ ESCENAS.thalassa = (ctx) => {
     vertexShader: `uniform float uTime; varying vec3 vW; varying float vH;\n#include <fog_pars_vertex>\nvoid main(){ vec3 p = position; float h = sin(p.x*.05 + uTime*.8)*.6 + sin(p.z*.07 + uTime*1.1)*.5 + sin((p.x+p.z)*.13 + uTime*1.7)*.25; p.y += h; vH = h;
       vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `uniform vec3 cHondo,cAlto,cLuz; uniform float uTime; varying vec3 vW; varying float vH;\n#include <fog_pars_fragment>\nvoid main(){ vec3 n = normalize(vec3(-cos(vW.x*.05+uTime*.8)*.03 - cos((vW.x+vW.z)*.13+uTime*1.7)*.032, 1., -cos(vW.z*.07+uTime*1.1)*.035));
-      vec3 v = normalize(cameraPosition - vW); float fr = pow(1.-max(dot(n,v),0.), 4.);
+      vec3 v = normalize(cameraPosition - vW); float fr = pow(clamp(1.-dot(n,v), 0., 1.), 4.);
       vec3 c = mix(cHondo, cAlto, smoothstep(-1.,1.2,vH)*.5 + fr*.6);
       vec3 l = normalize(vec3(.6,.35,-.7)); vec3 hv = normalize(l+v); c += cLuz * pow(max(dot(n,hv),0.), 120.) * 1.5;
       vec3 l2 = normalize(vec3(0., .25, -1.)); c += vec3(.6,.7,1.) * pow(max(dot(n, normalize(l2+v)),0.), 60.) * .6;
@@ -1210,6 +1210,7 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
 
   let sup = null, t = 0, vuelo = null, raf = 0, ultimoT = performance.now(), pausado = false;
   let muestras = 0, acumulado = 0, calentando = 1.5; // para la calidad adaptable
+  let ancho = 0, alto = 0, pintado = false;
   const ray = new THREE.Raycaster(); const ptr = new THREE.Vector2();
 
   // En pantallas estrechas (móvil en vertical) la cámara se aleja para que el hito quepa a lo ancho.
@@ -1235,10 +1236,14 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
     opts.onPlaneta?.(sup.planeta);
   }
   function resize() {
-    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height; if (!w || !h) return;
+    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height; if (!w || !h) return; ancho = w; alto = h;
     renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  const ro = new ResizeObserver(resize); ro.observe(canvas);
+  // Dar tamaño a un lienzo lo borra, y el ResizeObserver avisa con el fotograma ya pintado: se repinta en el acto, o la pantalla sale en negro
+  const ro = new ResizeObserver(() => {
+    if ((canvas.clientWidth || canvas.width) === ancho && (canvas.clientHeight || canvas.height) === alto) return;
+    resize(); if (sup && pintado) composer.render(0);
+  }); ro.observe(canvas);
 
   // Calidad adaptable: si tras calentar va por debajo de ~28 fps, baja la resolución y, en último caso, quita sombras.
   function adaptar(crudo, dt) {
@@ -1284,8 +1289,8 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
     const crudo = dt; dt = Math.min(dt, 0.1); t += dt;
     if (vuelo) { vuelo.k = Math.min(1, vuelo.k + dt / vuelo.dur); const e = vuelo.k < 0.5 ? 4 * vuelo.k ** 3 : 1 - (-2 * vuelo.k + 2) ** 3 / 2;
       camera.position.lerpVectors(vuelo.p0, vuelo.p1, e); controls.target.lerpVectors(vuelo.t0, vuelo.t1, e); if (vuelo.k >= 1) vuelo = null; }
-    controls.update(dt); sup.update(t, dt); composer.render(dt);
-    adaptar(crudo, dt);
+    adaptar(crudo, dt);                              // antes de pintar: si baja la resolución, borra el lienzo
+    controls.update(dt); sup.update(t, dt); composer.render(dt); pintado = true;
   }
   function bucle(now) { raf = requestAnimationFrame(bucle); const dt = (now - ultimoT) / 1000; ultimoT = now; update(dt); }
   function pausar() { pausado = true; cancelAnimationFrame(raf); raf = 0; }

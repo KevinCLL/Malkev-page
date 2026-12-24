@@ -1,13 +1,28 @@
 // roca.js · rocas procedurales (asteroides, núcleo de cometa): geometría tallada + material con relieve y vetas
 import * as THREE from 'three';
-import { azar, ruido3, suave, texturaRuido2D } from './nucleo.js';
+import { azar, ruido3, suave, texturaRuido2D, guardado, tomar, adelantar } from './nucleo.js';
+
+/** Icosaedro subdividido con cada vértice una sola vez (Three los repite en cada cara): { dirs, indice }. */
+const bola = (det) => guardado('bola' + det, function* () {
+  const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position.array, n = p.length / 3, indice = new Uint16Array(n), ya = new Map(), dirs = []; g.dispose();
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], l = Math.hypot(x, y, z), k = (Math.round(x / l * 4096) * 16384 + Math.round(y / l * 4096)) * 16384 + Math.round(z / l * 4096);
+    let q = ya.get(k); if (q === undefined) { ya.set(k, q = dirs.length / 3); dirs.push(x / l, y / l, z / l); } indice[i] = q;
+  }
+  return { dirs, indice };
+});
 
 /**
  * Geometría de una roca de radio ~1: se talla con planos (caras de fractura), se abolla con cráteres y se arruga con ruido.
  * Normales suaves calculadas sobre la propia función, así que no se ven facetas del icosaedro.
  * o: { semilla, detalle (subdivisiones), alarga:[x,y,z], cortes, crateres, rugosidad, redondez 0..1 }
  */
-export function geometriaRoca(o = {}) {
+export const geometriaRoca = (o = {}) => tomar(claveRoca(o), () => tallar(o));
+/** Va tallando por partes la roca que luego pedirá `geometriaRoca` con las mismas opciones. */
+export const previoRoca = (o) => adelantar(claveRoca(o), () => tallar(o));
+const claveRoca = (o) => 'roca' + JSON.stringify(o);
+
+function* tallar(o) {
   const sem = o.semilla ?? 1, rnd = azar(sem * 7919 + 13), ru = ruido3(sem * 31 + 5);
   const det = o.detalle ?? 4, al = o.alarga ?? [1, 0.82, 0.74], rug = o.rugosidad ?? 0.16, red = o.redondez ?? 0.35;
   const planos = [], v = new THREE.Vector3();
@@ -27,22 +42,17 @@ export function geometriaRoca(o = {}) {
     }
     return Math.max(0.35, r);
   };
-  const g = new THREE.IcosahedronGeometry(1, det), pos = g.attributes.position, n = pos.count, nor = new Float32Array(n * 3);
-  const cache = new Map(), d = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), e = 0.9 / (det + 2) * 0.35;
+  const { dirs, indice } = bola(det), n = dirs.length / 3, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  const d = new THREE.Vector3(), d0 = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), e = 0.9 / (det + 2) * 0.35;
   const punto = (q, out) => { q.normalize(); const r = radio(q.x, q.y, q.z); return out.set(q.x * r * al[0], q.y * r * al[1], q.z * r * al[2]); };
   for (let i = 0; i < n; i++) {
-    d.fromBufferAttribute(pos, i).normalize();
-    const k = Math.round(d.x * 4096) + '_' + Math.round(d.y * 4096) + '_' + Math.round(d.z * 4096);
-    let s = cache.get(k);
-    if (!s) {
-      t1.set(0, 1, 0); if (Math.abs(d.y) > 0.9) t1.set(1, 0, 0); t1.cross(d).normalize(); t2.crossVectors(d, t1);
-      const d0 = d.clone(); punto(d0, P);
-      punto(d0.copy(d).addScaledVector(t1, e), A).sub(P); punto(d0.copy(d).addScaledVector(t2, e), B).sub(P); A.cross(B).normalize();
-      s = [P.x, P.y, P.z, A.x, A.y, A.z]; cache.set(k, s);
-    }
-    pos.setXYZ(i, s[0], s[1], s[2]); nor[i * 3] = s[3]; nor[i * 3 + 1] = s[4]; nor[i * 3 + 2] = s[5];
+    d.fromArray(dirs, i * 3);
+    t1.set(0, 1, 0); if (Math.abs(d.y) > 0.9) t1.set(1, 0, 0); t1.cross(d).normalize(); t2.crossVectors(d, t1);
+    punto(d0.copy(d), P).toArray(pos, i * 3);
+    punto(d0.copy(d).addScaledVector(t1, e), A).sub(P); punto(d0.copy(d).addScaledVector(t2, e), B).sub(P); A.cross(B).normalize().toArray(nor, i * 3);
+    if (i % 200 === 199) yield;
   }
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.deleteAttribute('uv');
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(indice, 1));
   g.computeBoundingSphere(); g.computeBoundingBox(); return g;
 }
 

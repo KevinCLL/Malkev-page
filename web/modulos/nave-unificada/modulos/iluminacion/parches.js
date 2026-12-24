@@ -75,15 +75,17 @@ export const tieneParche = (material, id) => !!registro.get(material)?.parches.h
 export const parchesDe = material => [...(registro.get(material)?.parches.keys() || [])];
 
 /**
- * Añade una sola vez `varying vec3 vIlumPosMundo;` (posición en mundo, con instancing y batching)
+ * Añade una sola vez `centroid varying vec3 vIlumPosMundo;` (posición en mundo, con instancing y batching)
  * a un shader de material de Three (Standard, Physical, Lambert, Phong, Basic…).
+ * Es «centroid» porque con multimuestreo un varying normal se calcula en el centro del píxel aunque el triángulo no lo tape: en
+ * una pared vista de canto, el punto cae a metros de ella o detrás de la cámara. (Lo mismo le pasa a vViewPosition, de Three.)
  * Llamar desde dentro de un parche. En el fragment shader queda disponible `vIlumPosMundo`.
  * Para la normal en mundo dentro del fragment usa:  inverseTransformDirection( normal, viewMatrix ).
  */
 export function asegurarPosMundo(shader) {
   if (shader.vertexShader.includes('vIlumPosMundo')) return;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vIlumPosMundo;')
+    .replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;')
     .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 	{
 		vec4 ilumP = vec4( transformed, 1.0 );
@@ -95,7 +97,7 @@ export function asegurarPosMundo(shader) {
 		#endif
 		vIlumPosMundo = ( modelMatrix * ilumP ).xyz;
 	}`);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIlumPosMundo;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;');
 }
 
 /** Recorre los materiales de una escena (o de un objeto) una vez cada uno. */

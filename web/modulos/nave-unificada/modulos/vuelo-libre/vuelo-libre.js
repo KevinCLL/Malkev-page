@@ -10,9 +10,12 @@
    ===================================================================== */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+// el cielo, el revelado de la imagen y el ajuste a la potencia del equipo son los del paseo espacial: fuera de la nave se ve lo mismo a pie que a los mandos
+import { crearCielo, liberarCompartido } from '../paseo-espacial/cielo.js';
+import { compilarSinParar, crearRitmo, densidad } from '../paseo-espacial/ritmo.js';
+import { Revelado, haloRedondo, sinResolver } from '../paseo-espacial/revelado.js';
 
 /* ---------------------------------------------------------------------
    Planetas por defecto: uno por afición de Malkev.
@@ -49,6 +52,8 @@ const TIPOS = { oceano: 0, bosque: 1, hielo: 2, lava: 3, gas: 4, desierto: 5 };
 const SUN_POS = new THREE.Vector3(62000, 26000, 24000);
 const SUN_R = 2600;
 const KM = 10; // 1 unidad = 10 km en el HUD
+// suma luz sin tocar el alfa de la imagen, que marca dónde hay algo sólido y dónde solo cielo (lo usa el revelado)
+const SUMA = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 /* ---------------------------------------------------------------------
    GLSL compartido
@@ -77,7 +82,8 @@ float snoise(vec3 v){
   vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;
   return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }
-float fbm(vec3 p,int oct){float a=.5,s=0.;for(int i=0;i<9;i++){if(i>=oct)break;s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+uniform int uCero;   // siempre 0: así Direct3D no despliega el bucle y compila en una fracción del tiempo
+float fbm(vec3 p,int oct){float a=.5,s=0.;for(int i=uCero;i<oct;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
 `;
 
 const VS_WORLD = /* glsl */`
@@ -86,7 +92,7 @@ const VS_WORLD = /* glsl */`
 varying vec3 vObj; varying vec3 vW; varying vec3 vN;
 void main(){
   vObj=position; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal);
-  gl_Position=projectionMatrix*viewMatrix*w;
+  gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
   #include <logdepthbuf_vertex>
 }`;
 
@@ -159,7 +165,7 @@ const VS_ATM = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 vNV; varying vec3 vW;
-void main(){ vNV=normalize(normalMatrix*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
+void main(){ vNV=normalize(normalMatrix*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.));
   #include <logdepthbuf_vertex>
 }`;
 const FS_ATM = /* glsl */`
@@ -217,26 +223,7 @@ void main(){
   vec3 teal=vec3(.05,.22,.35)*smoothstep(.55,.9,n2)*(.25+band*.6);
   vec3 pink=vec3(.45,.10,.35)*smoothstep(.62,.92,n*n2*1.5)*.5;
   vec3 col=base+purple+teal+pink; col*=.8+.25*n3; col+=vec3(.6,.5,.85)*band*.05;
-  gl_FragColor=vec4(col*.55,1.);
-}`;
-
-const VS_STARS = /* glsl */`
-#include <common>
-#include <logdepthbuf_pars_vertex>
-attribute float aSize; attribute vec3 aColor; attribute float aPhase;
-uniform float uPR,uTime; varying vec3 vC; varying float vTw;
-void main(){ vC=aColor; vTw=.75+.25*sin(uTime*(1.+aPhase*2.)+aPhase*40.);
-  vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=aSize*uPR;
-  #include <logdepthbuf_vertex>
-}`;
-const FS_STARS = /* glsl */`
-#include <common>
-#include <logdepthbuf_pars_fragment>
-varying vec3 vC; varying float vTw;
-void main(){
-  #include <logdepthbuf_fragment>
-  vec2 c=gl_PointCoord-.5; float d=length(c); float a=smoothstep(.5,0.,d); a=a*a;
-  gl_FragColor=vec4(vC*vTw*a*1.6,a);
+  gl_FragColor=vec4(col*2.2+vec3(.05,.04,.09),1.);
 }`;
 
 const VS_SIMPLE = /* glsl */`
@@ -264,7 +251,7 @@ const FS_BEAM = /* glsl */`
 uniform vec3 uColor; uniform float uTime,uFade; varying vec2 vUv; varying vec3 vNV;
 void main(){
   #include <logdepthbuf_fragment>
-  float t=clamp(vUv.y,0.,1.); float a=pow(1.-t,2.2)*vNV.z*vNV.z*(.6+.4*sin(uTime*2.-t*30.))*uFade;
+  float t=clamp(vUv.y,0.,1.),z=min(abs(vNV.z),1.); float a=pow(1.-t,2.2)*z*z*(.6+.4*sin(uTime*2.-t*30.))*uFade;
   gl_FragColor=vec4(uColor*a*1.6,a);
 }`;
 const FS_HEAT = /* glsl */`
@@ -298,12 +285,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-const easeOut = t => 1 - Math.pow(1 - t, 3);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-function bezier(p0, p1, p2, p3, t, out = V()) {
-  const u = 1 - t;
-  return out.set(0, 0, 0).addScaledVector(p0, u * u * u).addScaledVector(p1, 3 * u * u * t).addScaledVector(p2, 3 * u * t * t).addScaledVector(p3, t * t * t);
-}
+/** Temblor continuo entre -1 y 1: un número al azar en cada fotograma se ve como un parpadeo. */
+const temblor = (t, k) => Math.sin(t * 61 + k * 2.1) * .5 + Math.sin(t * 97 + k * 4.7) * .3 + Math.sin(t * 151 + k * 1.3) * .2;
 function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
 function fmtDist(u) { const km = u * KM; return km >= 1e5 ? (km / 1e6).toFixed(2).replace('.', ',') + ' millones de km' : Math.round(km).toLocaleString('es-ES') + ' km'; }
 function fmtTime(s) { if (!isFinite(s) || s > 5999) return '—'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
@@ -364,7 +348,7 @@ function buildShip() {
 
   // motores
   const nozzles = [];
-  const flameMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_FLAME, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  const flameMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_FLAME, transparent: true, depthWrite: false, ...SUMA,
     uniforms: { uCore: { value: new THREE.Color(1.2, 1.15, 1.4) }, uEdge: { value: new THREE.Color(.55, .3, 1.) }, uTime: { value: 0 }, uPower: { value: 1 } } });
   const flames = [];
   const engines = [[-1.35, -.12, 2.6, .44], [1.35, -.12, 2.6, .44], [0, .05, 3.55, .5]];
@@ -392,7 +376,7 @@ function buildShip() {
 
   // escudo térmico (entrada atmosférica)
   const heatG = new THREE.SphereGeometry(1, 32, 16); heatG.scale(5.4, 2.6, 6.2);
-  const heatMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_HEAT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uI: { value: 0 }, uTime: { value: 0 } } });
+  const heatMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_HEAT, transparent: true, depthWrite: false, ...SUMA, uniforms: { uI: { value: 0 }, uTime: { value: 0 } } });
   const heat = new THREE.Mesh(heatG, heatMat); heat.visible = false; heat.renderOrder = 6; g.add(heat);
 
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
@@ -402,7 +386,7 @@ function buildShip() {
 /* ---------------------------------------------------------------------
    Planetas
    --------------------------------------------------------------------- */
-function buildPlanet(def, i, quality) {
+function buildPlanet(def, i, quality, esferas) {
   const R = def.radio || 500;
   const seed = hashStr(def.id || def.nombre || String(i)) * 100;
   const cols = (def.colores || ['#223', '#446', '#668', '#99a']).map(c => new THREE.Color(c));
@@ -411,21 +395,20 @@ function buildPlanet(def, i, quality) {
   const group = new THREE.Group(); group.position.copy(center);
   const tilt = new THREE.Group(); tilt.rotation.z = (seed % 1 - .5) * .5 + (def.tipo === 'gas' ? .25 : 0); group.add(tilt);
   const spin = new THREE.Group(); tilt.add(spin);
-  const segs = quality === 'baja' ? 96 : 192;
   const type = TIPOS[def.tipo] ?? 1;
   const mat = new THREE.ShaderMaterial({ vertexShader: VS_WORLD, fragmentShader: FS_PLANET, uniforms: {
     uSun: { value: SUN_POS }, uC1: { value: cols[0] }, uC2: { value: cols[1] }, uC3: { value: cols[2] }, uC4: { value: cols[3] }, uAtm: { value: atm },
     uCenter: { value: center }, uType: { value: type }, uSeed: { value: seed % 37 }, uTime: { value: 0 }, uR: { value: R }, uDetail: { value: quality === 'baja' ? 0 : 1 } } });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, segs, segs / 2), mat); spin.add(mesh);
+  const mesh = new THREE.Mesh(esferas.fina, mat); mesh.scale.setScalar(R); spin.add(mesh);
   let clouds = null;
   if (type <= 2) {
     const cm = new THREE.ShaderMaterial({ vertexShader: VS_WORLD, fragmentShader: FS_CLOUDS, transparent: true, depthWrite: false,
       uniforms: { uSun: { value: SUN_POS }, uCenter: { value: center }, uTime: { value: 0 }, uSeed: { value: seed % 11 }, uCov: { value: type === 2 ? -.12 : 0 }, uFade: { value: 1 } } });
-    clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, segs, segs / 2), cm); tilt.add(clouds);
+    clouds = new THREE.Mesh(esferas.fina, cm); clouds.scale.setScalar(R * 1.012); clouds.renderOrder = 1; tilt.add(clouds);
   }
-  const am = new THREE.ShaderMaterial({ vertexShader: VS_ATM, fragmentShader: FS_ATM, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  const am = new THREE.ShaderMaterial({ vertexShader: VS_ATM, fragmentShader: FS_ATM, side: THREE.BackSide, transparent: true, depthWrite: false, ...SUMA,
     uniforms: { uAtm: { value: atm }, uSun: { value: SUN_POS }, uCenter: { value: center }, uInside: { value: 0 }, uPow: { value: type === 4 ? 3 : 2.2 }, uR: { value: R * .985 }, uRs: { value: R * (type === 4 ? 1.06 : 1.13) } } });
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * (type === 4 ? 1.06 : 1.13), 96, 48), am); group.add(atmo);
+  const atmo = new THREE.Mesh(esferas.aire, am); atmo.scale.setScalar(R * (type === 4 ? 1.06 : 1.13)); atmo.renderOrder = 2; group.add(atmo);
   let ring = null;
   if (def.anillos) {
     const rIn = R * 1.45, rOut = R * 2.5;
@@ -447,7 +430,7 @@ function buildPlanet(def, i, quality) {
 }
 
 function buildMuseum(def, atm, R, type) {
-  const m = new THREE.Group();
+  const todo = new THREE.Group(), m = new THREE.Group(); todo.add(m);   // m: lo que solo se ve de cerca
   const accent = new THREE.Color(def.atmosfera || '#b59bff');
   const metal = new THREE.MeshStandardMaterial({ color: 0x2a2148, metalness: .7, roughness: .35 });
   const light = new THREE.MeshStandardMaterial({ color: 0x0b0718, emissive: accent, emissiveIntensity: 3 });
@@ -456,12 +439,12 @@ function buildMuseum(def, atm, R, type) {
     // estación flotante en las nubes del gigante gaseoso
     const disk = new THREE.Mesh(new THREE.CylinderGeometry(18, 12, 4, 48), metal); disk.position.y = 10; m.add(disk);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(3, 1.5, 20, 16), metal); stem.position.y = -2; m.add(stem);
-    m.userData.padH = 12.2;
+    todo.userData.padH = 12.2;
   } else {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(15, 16.5, 2.4, 48), metal); pad.position.y = -.6; m.add(pad);
-    m.userData.padH = .62;
+    todo.userData.padH = .62;
   }
-  const h = m.userData.padH;
+  const h = todo.userData.padH;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(13.2, .22, 8, 64), light); ring.rotation.x = Math.PI / 2; ring.position.y = h + .02; m.add(ring);
   const ring2 = new THREE.Mesh(new THREE.TorusGeometry(6, .12, 8, 48), light); ring2.rotation.x = Math.PI / 2; ring2.position.y = h + .02; m.add(ring2);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; const b = new THREE.Mesh(new THREE.SphereGeometry(.28, 8, 6), cy); b.position.set(Math.cos(a) * 14.8, h + .15, Math.sin(a) * 14.8); m.add(b); }
@@ -475,12 +458,11 @@ function buildMuseum(def, atm, R, type) {
   sign.scale.set(26, 8.1, 1); sign.position.set(30, h + 16, -6); m.add(sign);
   // pilar de luz visible desde órbita
   const beamH = R * .9;
-  const beamMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_BEAM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  const beamMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_BEAM, transparent: true, depthWrite: false, ...SUMA, side: THREE.DoubleSide,
     uniforms: { uColor: { value: accent }, uTime: { value: 0 }, uFade: { value: 1 } } });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, beamH, 24, 1, true), beamMat); beam.position.set(30, h + beamH / 2, -6); m.add(beam);
-  const lamp = new THREE.PointLight(accent, 600, 120, 2); lamp.position.set(0, h + 10, 0); m.add(lamp);
-  m.userData.beacon = beacon; m.userData.beamMat = beamMat;
-  return m;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, beamH, 24, 1, true), beamMat); beam.position.set(30, h + beamH / 2, -6); todo.add(beam);
+  Object.assign(todo.userData, { beacon, beamMat, detalle: m, luz: accent });
+  return todo;
 }
 
 /* ---------------------------------------------------------------------
@@ -490,7 +472,7 @@ const CSS = `
 .vl-root{position:absolute;inset:0;pointer-events:none;font-family:"Exo 2",system-ui,sans-serif;color:#e9e2ff;overflow:hidden;z-index:6;user-select:none;-webkit-user-select:none}
 .vl-root.vl-fixed{position:fixed}
 .vl-root *{box-sizing:border-box}
-.vl-panel{background:rgba(16,10,34,.62);border:1px solid rgba(170,140,255,.28);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.vl-panel{background:rgba(14,9,30,.74);border:1px solid rgba(170,140,255,.28);border-radius:10px}
 .vl-eb{font:600 10px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;color:#a99cd6}
 .vl-mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .vl-tl{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));padding:10px 14px;min-width:200px}
@@ -508,7 +490,7 @@ const CSS = `
 .vl-spd .vl-u{font:500 10px "JetBrains Mono",monospace;color:#a99cd6;letter-spacing:.18em}
 .vl-bar{width:120px}
 .vl-bar .vl-track{height:6px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;margin-top:6px}
-.vl-bar .vl-fill{height:100%;width:50%;background:linear-gradient(90deg,#8f6bff,#7fd6ff);border-radius:3px;transition:background .3s}
+.vl-bar .vl-fill{height:100%;width:100%;transform:scaleX(.5);transform-origin:0 50%;background:linear-gradient(90deg,#8f6bff,#7fd6ff);border-radius:3px;transition:background .3s}
 .vl-radar{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px}
 .vl-radar canvas{display:block;width:150px;height:150px}
 .vl-help{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:9px 12px;font:400 11px "JetBrains Mono",monospace;color:#a99cd6;line-height:1.75;letter-spacing:.02em}
@@ -516,7 +498,7 @@ const CSS = `
 .vl-cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid rgba(233,226,255,.55);border-radius:50%}
 .vl-cross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#e9e2ff;box-shadow:0 0 8px #b59bff}
 .vl-stick{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border:1.5px solid #7fd6ff;border-radius:50%;box-shadow:0 0 8px #7fd6ff}
-.vl-stickline{position:absolute;left:50%;top:50%;height:1.5px;background:linear-gradient(90deg,rgba(127,214,255,.0),rgba(127,214,255,.5));transform-origin:0 50%}
+.vl-stickline{position:absolute;left:50%;top:50%;width:100px;height:1.5px;background:linear-gradient(90deg,rgba(127,214,255,.0),rgba(127,214,255,.5));transform-origin:0 50%}
 .vl-mk{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font:500 11px "JetBrains Mono",monospace;color:#cbbff0;white-space:nowrap;text-align:center;will-change:transform}
 .vl-mk .vl-d{width:9px;height:9px;border:1.5px solid currentColor;transform:rotate(45deg);margin:0 auto 4px;opacity:.85}
 .vl-mk .vl-n{opacity:.75}
@@ -525,7 +507,7 @@ const CSS = `
 .vl-br{position:absolute;left:0;top:0;border:1.5px solid #b59bff;border-radius:8px;box-shadow:0 0 14px rgba(181,155,255,.45),inset 0 0 14px rgba(181,155,255,.18);transform:translate(-50%,-50%);display:none}
 .vl-arrow{position:absolute;left:0;top:0;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:18px solid #b59bff;filter:drop-shadow(0 0 6px #b59bff);display:none}
 .vl-prompts{position:absolute;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)}
-.vl-btn{pointer-events:auto;cursor:pointer;padding:9px 16px;background:rgba(16,10,34,.72);border:1px solid #b59bff;border-radius:999px;color:#e9e2ff;font:600 13px "JetBrains Mono",monospace;letter-spacing:.04em;white-space:nowrap;backdrop-filter:blur(6px);transition:background .2s,transform .2s}
+.vl-btn{pointer-events:auto;cursor:pointer;padding:9px 16px;background:rgba(16,10,34,.72);border:1px solid #b59bff;border-radius:999px;color:#e9e2ff;font:600 13px "JetBrains Mono",monospace;letter-spacing:.04em;white-space:nowrap;transition:background .2s,transform .2s}
 .vl-btn:hover{background:rgba(70,48,140,.75);transform:translateY(-1px)}
 .vl-btn:focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
 .vl-btn kbd{display:inline-block;border:1px solid #b59bff;border-radius:4px;padding:0 6px;margin-right:8px;color:#7fd6ff;font:inherit}
@@ -550,6 +532,8 @@ const CSS = `
 .vl-touch{position:absolute;inset:0;pointer-events:none;display:none}
 .vl-touch .vl-tb{position:absolute;pointer-events:auto;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font:600 11px "JetBrains Mono",monospace;letter-spacing:.06em;background:rgba(16,10,34,.6);border:1px solid rgba(170,140,255,.5);color:#e9e2ff;touch-action:none}
 .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
+.vl-tierra .vl-help{display:none}
+@media (max-width:1130px){.vl-help{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:720px){.vl-help{display:none}.vl-radar canvas{width:110px;height:110px}.vl-tr{width:190px}.vl-tl{min-width:0}.vl-bc{gap:12px;padding:8px 12px}.vl-bar{width:84px}}
 @media (prefers-reduced-motion:reduce){.vl-flash,.vl-toast,.vl-cine{transition:none}}
 `;
@@ -619,6 +603,12 @@ function buildAudio() {
   return A;
 }
 
+/** Primer pase: el cielo y, encima, el sistema. */
+class EscenasPass extends Pass {
+  constructor(pintar) { super(); this.pintar = pintar; this.needsSwap = false; }
+  render(renderer, _, destino) { const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(this.renderToScreen ? null : destino); this.pintar(renderer); renderer.autoClear = ac; }
+}
+
 /* ---------------------------------------------------------------------
    init
    --------------------------------------------------------------------- */
@@ -631,63 +621,70 @@ export function init(canvasOrOpts, maybeOpts = {}) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* --- render --- */
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'baja', logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-  const PR = Math.min(window.devicePixelRatio || 1, quality === 'alta' ? 1.75 : 1.25);
-  renderer.setPixelRatio(PR);
+  // el suavizado va en la imagen intermedia (MSAA) y en el revelado, no en el lienzo
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = !!globalThis.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);   // mirar el registro de cada programa hace esperar a la tarjeta
+  renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(68, 1, .25, 4e6);
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .5, .78);
-  if (quality !== 'baja') composer.addPass(bloom);
-  composer.addPass(new OutputPass());
 
-  /* --- cielo: nebulosa + estrellas (siguen a la cámara) --- */
-  const sky = new THREE.Group(); scene.add(sky);
-  const neb = new THREE.Mesh(new THREE.SphereGeometry(1.6e6, 64, 32), new THREE.ShaderMaterial({ vertexShader: VS_DIR, fragmentShader: FS_NEBULA, side: THREE.BackSide, depthWrite: false }));
-  neb.renderOrder = -10; sky.add(neb);
-  const NS = quality === 'baja' ? 5000 : 11000, sp = new Float32Array(NS * 3), ss = new Float32Array(NS), sc = new Float32Array(NS * 3), sph = new Float32Array(NS);
-  const bandN = V(.35, 1, .15).normalize(); const tmp = V();
-  const starCols = [[.75, .8, 1], [1, .95, .9], [1, .85, .7], [.85, .75, 1], [.7, .9, 1]];
-  for (let i = 0; i < NS; i++) {
-    tmp.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
-    if (i < NS * .45) { tmp.addScaledVector(bandN, -tmp.dot(bandN) * (.85 + Math.random() * .15)).normalize(); }
-    tmp.multiplyScalar(1.4e6); sp.set([tmp.x, tmp.y, tmp.z], i * 3);
-    const r = Math.random(); ss[i] = r < .9 ? 1 + Math.random() * 1.6 : 2.6 + Math.random() * 2.8;
-    const c = starCols[(Math.random() * starCols.length) | 0], b = .5 + Math.random() * .7; sc.set([c[0] * b, c[1] * b, c[2] * b], i * 3); sph[i] = Math.random();
+  /* --- cielo: el mismo del paseo espacial, horneado una vez (en su propia escena, que se pinta antes) --- */
+  const skyScene = new THREE.Scene(), skyCam = new THREE.PerspectiveCamera(68, 1, .5, 6000);
+  const cielo = crearCielo(renderer, skyScene, { calidad: quality, sunDir: SUN_POS.clone().normalize(), lado: opts.resolucion?.cielo, alfa: 0 });
+  cielo.object.remove(cielo.sol, cielo.luna);   // aquí el sol es un astro más, y esa luna es la del cielo de Thalassa
+  cielo.setLuz(1.25);
+
+  /* --- imagen: escenas → resplandor → revelado --- */
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality === 'alta' ? 4 : quality === 'media' ? 2 : 0 }));
+  composer.addPass(new EscenasPass(r => { r.clear(); sinResolver(r, () => r.render(skyScene, skyCam)); r.render(scene, camera); }));
+  const bloom = haloRedondo(new UnrealBloomPass(new THREE.Vector2(256, 256), .6, .5, .82)); bloom.enabled = quality !== 'baja';
+  const revelado = new Revelado(bloom);
+  composer.addPass(bloom); composer.addPass(revelado); composer.setPixelRatio(1);   // el tamaño se da ya en píxeles
+  const ritmo = crearRitmo(quality, { fijo: opts.adaptar === false, ocupado: () => !st.running || cielo.avance < 1 });
+  let esc = 1;
+  function pinta() {
+    ritmo.fotograma(); const w = renderer.domElement.width, h = renderer.domElement.height; esc = ritmo.escala(w * h);
+    if (composer._w !== w || composer._h !== h || composer._e !== esc) {
+      if (opts.adaptar !== false && quality !== 'baja') for (const r of [composer.renderTarget1, composer.renderTarget2]) if (r.samples !== ritmo.muestras) { r.samples = ritmo.muestras; r.dispose(); }
+      composer.setSize(Math.max(2, Math.round(w * esc)), Math.max(2, Math.round(h * esc))); revelado.escala = esc; composer._w = w; composer._h = h; composer._e = esc;
+      trMat.uniforms.uPR.value = renderer.getPixelRatio() * esc;
+    }
+    composer.render();
   }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('aSize', new THREE.BufferAttribute(ss, 1));
-  sg.setAttribute('aColor', new THREE.BufferAttribute(sc, 3)); sg.setAttribute('aPhase', new THREE.BufferAttribute(sph, 1));
-  const starMat = new THREE.ShaderMaterial({ vertexShader: VS_STARS, fragmentShader: FS_STARS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPR: { value: PR }, uTime: { value: 0 } } });
-  const stars = new THREE.Points(sg, starMat); stars.renderOrder = -9; stars.frustumCulled = false; sky.add(stars);
 
   /* --- sol --- */
   const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 64, 32), new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, fragmentShader: FS_SUN, uniforms: { uTime: { value: 0 } } }));
   sun.position.copy(SUN_POS); scene.add(sun);
-  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,214,170,1)', 'rgba(255,140,90,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,214,170,1)', 'rgba(255,140,90,0)'), ...SUMA, depthWrite: false, transparent: true }));
   sunGlow.scale.setScalar(SUN_R * 9); sunGlow.position.copy(SUN_POS); scene.add(sunGlow);
   const sunLight = new THREE.DirectionalLight(0xfff1e0, 2.6); scene.add(sunLight, sunLight.target);
   scene.add(new THREE.HemisphereLight(0x9c88e8, 0x1c1236, 1.1));
 
-  // mapa de entorno para los metales de la nave, a partir de la nebulosa
+  // mapa de entorno para los metales de la nave, a partir de la nebulosa: se dibuja en preparar(). Hasta entonces hay un
+  // hueco del mismo tamaño, para que los materiales compilen ya con reflejos
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({ vertexShader: VS_DIR, fragmentShader: FS_NEBULA.replace('gl_FragColor=vec4(col*.55,1.);', 'gl_FragColor=vec4(col*2.2+vec3(.05,.04,.09),1.);'), side: THREE.BackSide })));
+  const envScene = new THREE.Scene(), envCam = new THREE.PerspectiveCamera(90, 1, .1, 200);
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({ vertexShader: VS_DIR, fragmentShader: FS_NEBULA, side: THREE.BackSide })));
   const envSun = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 12, 10) })); envSun.position.copy(SUN_POS).normalize().multiplyScalar(80); envScene.add(envSun);
-  const envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture;
+  pmrem._setSize(256); let envRT = pmrem._allocateTargets(); scene.environment = envRT.texture;
 
   /* --- planetas --- */
-  const planets = planetDefs.map((d, i) => buildPlanet(d, i, quality));
+  const segs = quality === 'baja' ? 96 : 192, esferas = { fina: new THREE.SphereGeometry(1, segs, segs / 2), aire: new THREE.SphereGeometry(1, 96, 48) };
+  const planets = planetDefs.map((d, i) => buildPlanet(d, i, quality, esferas));
   planets.forEach(p => scene.add(p.group));
+  // una sola lámpara, que va al museo del planeta más cercano: con una por planeta, cada píxel de la nave calculaba ocho
+  const lampara = new THREE.PointLight(0xffffff, 4200, 160, 2); scene.add(lampara);   // a un lado y en alto: encima de la pista, la nave la atravesaba al despegar y el casco se quemaba
+  // luz de reserva para los destellos de otros módulos (fenómenos): añadir una luz a mitad del vuelo obliga a recompilar todos los materiales
+  const luzLibre = new THREE.PointLight(0xffffff, 0, 100, 2); luzLibre.name = 'fenomenos-luz'; scene.add(luzLibre);
 
   /* --- nave --- */
   const S = buildShip();
   const ship = new THREE.Group(); const shipVis = new THREE.Group(); shipVis.add(S.group); ship.add(shipVis); scene.add(ship);
-  const engineLight = new THREE.PointLight(0x9c7bff, 40, 30, 2); engineLight.position.set(0, 0, 5); ship.add(engineLight);
+  const engineLight = new THREE.PointLight(0x9c7bff, 40, 30, 2); engineLight.position.set(0, .3, 6.8); ship.add(engineLight);   // en la estela: pegada a la tobera quemaba el casco
 
   /* --- túnel de salto --- */
-  const tunnelMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+  const tunnelMat = new THREE.ShaderMaterial({ vertexShader: VS_SIMPLE, transparent: true, depthWrite: false, ...SUMA, side: THREE.BackSide,
     uniforms: { uTime: { value: 0 }, uI: { value: 0 } },
     fragmentShader: `#include <common>
 #include <logdepthbuf_pars_fragment>
@@ -710,13 +707,14 @@ void main(){
   const dustOff = new Float32Array(DUST * 3); for (let i = 0; i < DUST * 3; i++) dustOff[i] = Math.random() * BOX;
   const dustPos = new Float32Array(DUST * 6), dustCol = new Float32Array(DUST * 6);
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dustPos, 3).setUsage(THREE.DynamicDrawUsage)); dg.setAttribute('color', new THREE.BufferAttribute(dustCol, 3).setUsage(THREE.DynamicDrawUsage));
-  const dustMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false });
+  const dustMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, ...SUMA, depthWrite: false });
+  dustMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= clamp(vColor, 0., 1.);'); };   // el multimuestreo lee el color fuera de la línea y podía salir negativo
   const dust = new THREE.LineSegments(dg, dustMat); dust.frustumCulled = false; scene.add(dust);
 
   /* --- estela de partículas --- */
   const TR = 420, trPos = new Float32Array(TR * 3), trVel = new Float32Array(TR * 3), trLife = new Float32Array(TR), trSize = new Float32Array(TR); let trHead = 0;
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(trPos, 3).setUsage(THREE.DynamicDrawUsage)); tg.setAttribute('aLife', new THREE.BufferAttribute(trLife, 1).setUsage(THREE.DynamicDrawUsage));
-  const trMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPR: { value: PR }, uScale: { value: 1 } },
+  const trMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...SUMA, uniforms: { uPR: { value: 1 }, uScale: { value: 1 } },
     vertexShader: `#include <common>
 #include <logdepthbuf_pars_vertex>
 attribute float aLife; uniform float uPR,uScale; varying float vL; void main(){ vL=aLife; vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=clamp(uScale*uPR*(3.5*aLife+1.)*(24./-mv.z),0.,18.);
@@ -734,7 +732,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     state: 'vuelo', running: false, paused: false, time: 0,
     vel: V(), ang: V(), stick: new THREE.Vector2(), mouse: new THREE.Vector2(), mouseIn: false,
     thr: 0, boost: 0, energy: 1, energyWait: 0, assist: true, cam: 'tercera', target: 0, help: true, hud: opts.hud !== false,
-    shake: 0, fovKick: 0, warpVis: 0, cinema: false,
+    shake: 0, warpVis: 0, cinema: false, llama: 0,   // llama: el empuje que se ve y se oye, que sigue al de verdad sin escalones
     seq: null, landed: null, warn: 0, lastNear: null,
   };
   // posición inicial: frente al primer planeta
@@ -744,8 +742,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   ship.lookAt(p0.center); ship.rotateY(Math.PI); // lookAt de Object3D mira con +Z; la nave apunta a -Z
   if (opts.startPosition) ship.position.fromArray(opts.startPosition);
   st.vel.set(0, 0, -40).applyQuaternion(ship.quaternion);
-  const camRel = V(0, 3, 13).applyQuaternion(ship.quaternion);
-  camera.position.copy(ship.position).add(camRel); camera.quaternion.copy(ship.quaternion);
+  camera.position.set(0, 3, 13).applyQuaternion(ship.quaternion).add(ship.position); camera.quaternion.copy(ship.quaternion);
 
   /* --- HUD --- */
   const parent = canvas.parentElement || document.body;
@@ -762,7 +759,8 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   function toast(msg, secs = 2.6) { H.toast.textContent = msg; H.toast.classList.add('vl-show'); toastT = secs; }
   function flash(o = 1) { H.flash.style.transition = 'none'; H.flash.style.opacity = o; requestAnimationFrame(() => { H.flash.style.transition = 'opacity 1.2s'; H.flash.style.opacity = 0; }); }
   function setCinema(on) { st.cinema = on; H.root.classList.toggle('vl-cinema', on); }
-  const setK = (k, v) => { if (H.k[k] && H.k[k].textContent !== v) H.k[k].textContent = v; };
+  const setK = (k, v) => { const n = H.k[k]; if (n && n._v !== v) { n._v = v; n.textContent = v; } };
+  const pon = (n, k, v) => { const s = n._s ||= {}; if (s[k] !== v) { s[k] = v; n.style[k] = v; } };   // solo toca el estilo cuando cambia
 
   /* --- audio --- */
   let audio = null;
@@ -833,35 +831,65 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     planets.forEach((p, i) => { const d = p.center.clone().sub(camera.position).normalize().dot(f); if (d > best) { best = d; bi = i; } });
     st.target = bi; toast('Objetivo: ' + planets[bi].def.nombre, 1.6);
   }
-  const nearestPlanet = () => { let b = null, bd = Infinity; for (const p of planets) { const d = p.center.distanceTo(ship.position) - p.R; if (d < bd) { bd = d; b = p; } } return { p: b, alt: bd }; };
+  const cerca = { p: planets[0], alt: 0 };   // el planeta más cercano y a qué altura se está sobre él (se mide al empezar cada fotograma)
+  function mideCerca() { let bd = Infinity; for (const p of planets) { const d = p.center.distanceTo(ship.position) - p.R; if (d < bd) { bd = d; cerca.p = p; } } cerca.alt = bd; }
   const siteWorld = (p, out = V()) => { p.group.updateMatrixWorld(true); return out.copy(p.siteL).multiplyScalar(p.R + (p.museum.userData.padH || 0)).applyMatrix4(p.spin.matrixWorld); };
   const siteNormal = (p, out = V()) => out.copy(p.siteL).transformDirection(p.spin.matrixWorld);
 
   /* --- salto (warp) --- */
+  const obstaculos = [...planets.map(p => ({ p, c: p.center, R: p.R })), { p: null, c: SUN_POS, R: SUN_R }];
+  /** Lo más cerca que pasa del centro de `o` la recta a→b: { u: por dónde (0–1), m: a qué distancia, w: hacia dónde queda la recta }. */
+  function roce(a, b, o) {
+    const ab = b.clone().sub(a), L = ab.length(), u = clamp(o.c.clone().sub(a).dot(ab) / (L * L), 0, 1), w = a.clone().addScaledVector(ab, u).sub(o.c), m = w.length();
+    if (m < o.R * .02) w.set(0, 1, 0).applyQuaternion(ship.quaternion).addScaledVector(ab, -w.dot(ab) / (L * L)); return { u, m, w: w.normalize() };
+  }
   function startWarp() {
     if (st.state !== 'vuelo') return;
-    const p = planets[st.target]; const dist = p.center.distanceTo(ship.position);
+    const p = planets[st.target], c = p.center, dist = c.distanceTo(ship.position);
     if (dist < p.R * 7) { toast('Demasiado cerca para saltar', 1.8); return; }
-    const dir = p.center.clone().sub(ship.position).normalize();
-    // evitar atravesar otros planetas: se ignora (el salto es "hiperespacial")
-    const end = p.center.clone().addScaledVector(dir, -p.R * 3.4).addScaledVector(V(0, 1, 0).applyQuaternion(ship.quaternion), p.R * .6);
-    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(ship.position, p.center, V(0, 1, 0).applyQuaternion(ship.quaternion)));
-    st.state = 'salto'; st.seq = { t: 0, phase: 'carga', from: ship.position.clone(), end, q0: ship.quaternion.clone(), q1, dur: clamp(dist / 9000, 2.4, 5), p };
+    const up = V(0, 1, 0).applyQuaternion(ship.quaternion), from = ship.position.clone(), fin = a => c.clone().addScaledVector(c.clone().sub(a).normalize(), -p.R * 3.4).addScaledVector(up, p.R * .6);
+    // si el planeta que se deja atrás tapa el camino, primero se rodea; los que quedan de paso se esquivan sobre la marcha
+    let rodeo = null; const tapa = obstaculos.find(o => o.p !== p && o.c.distanceTo(from) < o.R * 9 && roce(from, fin(from), o).m < o.R * 1.35);
+    if (tapa) {
+      const d0 = from.clone().sub(tapa.c), r0 = d0.length(); d0.normalize(); const hacia = c.clone().sub(from).normalize();
+      const w = d0.clone().addScaledVector(hacia, -d0.dot(hacia)); if (w.lengthSq() < 1e-4) w.copy(up).addScaledVector(hacia, -up.dot(hacia)); w.normalize();
+      const ang = Math.acos(clamp(d0.dot(w), -1, 1)), r1 = Math.max(tapa.R * 1.75, Math.min(r0, tapa.R * 2.4));
+      rodeo = { c: tapa.c, eje: d0.clone().cross(w).normalize(), d0, r0, ang, r1, v0: st.vel.clone().clampLength(0, 400) }; if (ang < .02) rodeo.eje.copy(up);
+      from.copy(tapa.c).addScaledVector(w, r1);
+    }
+    const end = fin(from), desvios = [];
+    for (const o of obstaculos) if (o.p !== p && o !== tapa) { const q = roce(from, end, o); if (q.m < o.R * 1.6 && q.u > .02 && q.u < .98) desvios.push({ ...q, k: o.R * 1.9 - q.m }); }
+    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(from, c, up));
+    st.state = 'salto'; st.seq = { t: 0, phase: 'carga', T: rodeo ? clamp(rodeo.ang * (rodeo.r0 + rodeo.r1) / 1100, 2.4, 4.4) : 1.6, rodeo, desvios, from, end, fwd: V(0, 0, -1).applyQuaternion(q1), q1, dur: clamp(from.distanceTo(end) / 9000, 2.4, 5), p };
     toast('Calculando salto a ' + p.def.nombre + '…', 2);
   }
+  const puntoRodeo = (r, e, out = V()) => out.copy(r.d0).applyAxisAngle(r.eje, r.ang * e).multiplyScalar(r.r0 + (r.r1 - r.r0) * e).add(r.c);
+  /** Frenada de lo que se llevaba puesto: el piloto automático no para la nave en seco. */
+  const inercia = (v0, t, k, tau = .7) => tau * (1 - Math.exp(-t / tau)) * (1 - smooth(0, .4, k));
+  const _e = new THREE.Euler();
+  const gira = dt => ship.quaternion.multiply(_q.setFromEuler(_e.set(st.ang.x * dt, st.ang.y * dt, st.ang.z * dt, 'XYZ'))).normalize();
+  function apagaGiro(dt) { if (st.ang.lengthSq() < 1e-8) return; st.ang.multiplyScalar(Math.exp(-3 * dt)); st.stick.multiplyScalar(Math.exp(-3 * dt)); gira(dt); }
   function stepWarp(dt) {
-    const s = st.seq; s.t += dt;
+    const s = st.seq; s.t += dt; apagaGiro(dt); st.boost *= Math.exp(-3 * dt);
     if (s.phase === 'carga') {
-      const k = clamp(s.t / 1.6, 0, 1);
-      ship.quaternion.slerpQuaternions(s.q0, s.q1, ease(k)); st.vel.multiplyScalar(Math.exp(-2 * dt));
-      ship.position.addScaledVector(st.vel, dt); st.warpVis = -k * .35; st.shake = k * .25; st.thr = k;
+      const k = clamp(s.t / s.T, 0, 1), prev = _s.copy(ship.position);
+      if (s.rodeo) {
+        const e = ease(k), r = s.rodeo; puntoRodeo(r, e, ship.position).addScaledVector(r.v0, inercia(r.v0, s.t, k));
+        const d = _v.copy(ship.position).sub(r.c), L = d.length(); if (L < r.r1 * .62) ship.position.addScaledVector(d, r.r1 * .62 / L - 1);
+        const tang = puntoRodeo(r, Math.min(1, e + .02), _w).sub(puntoRodeo(r, Math.max(0, e - .02), _u)).normalize().lerp(s.fwd, smooth(.45, .95, k)).normalize();
+        ship.quaternion.slerp(lookQuat(tang, _u.set(0, 1, 0).applyQuaternion(ship.quaternion), _q), damp(1.5 + 5 * k, dt)); st.vel.copy(ship.position).sub(prev).divideScalar(Math.max(dt, 1e-4));
+      } else { ship.quaternion.slerp(s.q1, damp(6 * smooth(0, 1, k), dt)); st.vel.multiplyScalar(Math.exp(-2 * dt)); ship.position.addScaledVector(st.vel, dt); }
+      const c = s.rodeo ? smooth(.55, 1, k) : k; st.warpVis = -c * .35; st.shake = c * .25; st.thr = c;
       if (k >= 1) { s.phase = 'viaje'; s.t = 0; s.from.copy(ship.position); flash(.55); }
     } else if (s.phase === 'viaje') {
-      const k = clamp(s.t / s.dur, 0, 1), e = ease(k);
-      const prev = ship.position.clone(); ship.position.lerpVectors(s.from, s.end, e);
+      const k = clamp(s.t / s.dur, 0, 1), e = ease(k), prev = _s.copy(ship.position);
+      // el destino avanza a 160 al llegar: la nave entra en el vuelo normal con la velocidad que ya trae
+      ship.position.copy(s.end).addScaledVector(s.fwd, 160 * (s.t - s.dur)).sub(s.from).multiplyScalar(e).add(s.from);
+      for (const d of s.desvios) { const x = (e - d.u) / .16; ship.position.addScaledVector(d.w, d.k * Math.exp(-x * x) * smooth(0, .05, e) * smooth(1, .95, e)); }
+      ship.quaternion.slerp(s.q1, damp(6, dt));
       st.vel.copy(ship.position).sub(prev).divideScalar(Math.max(dt, 1e-4));
       st.warpVis = Math.sin(k * Math.PI); st.shake = .35 * st.warpVis; st.thr = 1;
-      if (k >= 1) { st.state = 'vuelo'; st.seq = null; st.vel.set(0, 0, -160).applyQuaternion(ship.quaternion); st.warpVis = 0; flash(.85); toast('Llegada a ' + s.p.def.nombre, 2.4); audio?.chime(); }
+      if (k >= 1) { st.state = 'vuelo'; st.seq = null; st.vel.copy(s.fwd).multiplyScalar(160); st.warpVis = 0; flash(.85); toast('Llegada a ' + s.p.def.nombre, 2.4); audio?.chime(); }
     }
   }
 
@@ -869,57 +897,63 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   function landOn(id) {
     if (st.state !== 'vuelo') return false;
     let p = id != null ? planets.find(x => x.def.id === id) : null;
-    if (!p) { const n = nearestPlanet(); p = n.p; if (n.alt > p.R * 4 && id == null) { toast('Acércate más a un planeta para aterrizar', 2); return false; } }
+    if (!p) { mideCerca(); p = cerca.p; if (cerca.alt > p.R * 4 && id == null) { toast('Acércate más a un planeta para aterrizar', 2); return false; } }
     st.target = planets.indexOf(p);
     p.spinOn = false; p.group.updateMatrixWorld(true);
-    const S0 = siteWorld(p), n = siteNormal(p);
-    const P0 = ship.position.clone();
-    // dirección de llegada: tangente desde la nave hacia el sitio
-    const toSite = S0.clone().sub(P0); const f = toSite.clone().addScaledVector(n, -toSite.dot(n));
-    if (f.lengthSq() < 1) f.set(1, 0, 0).addScaledVector(n, -n.x); f.normalize();
-    const hover = S0.clone().addScaledVector(n, 55).addScaledVector(f, -30);
-    const P1 = P0.clone().addScaledVector(V(0, 0, -1).applyQuaternion(ship.quaternion), Math.min(P0.distanceTo(hover) * .3, p.R * 1.2));
-    const P2 = hover.clone().addScaledVector(n, p.R * .35).addScaledVector(f, -p.R * .55);
-    const dist = P0.distanceTo(hover);
+    // Se llega por el círculo máximo que une la nave con el museo, de modo que nunca se corta por dentro del planeta:
+    // d(φ) es la dirección desde el centro a φ radianes del museo, por detrás; la altura baja sola hasta el punto de espera
+    const S0 = siteWorld(p), n = siteNormal(p), P0 = ship.position.clone(), d0 = P0.clone().sub(p.center), r0 = d0.length(); d0.divideScalar(r0);
+    const f = n.clone().multiplyScalar(d0.dot(n)).sub(d0); if (f.lengthSq() < 1e-6) f.set(0, 0, -1).applyQuaternion(ship.quaternion).addScaledVector(n, -f.dot(n)); if (f.lengthSq() < 1e-6) f.set(1, 0, 0).addScaledVector(n, -n.x); f.normalize();
+    const hover = S0.clone().addScaledVector(n, 55).addScaledVector(f, -30), alto = S0.distanceTo(p.center) + 55, a0 = Math.acos(clamp(d0.dot(n), -1, 1));
+    const ruta = { c: p.center, n, f, r0, r1: Math.hypot(alto, 30), a0, a1: Math.atan2(30, alto), atras: Math.max(0, .5 - a0), salto: p.R * .3 * a0 / Math.PI }, largo = a0 * (r0 + ruta.r1) / 2 + Math.abs(r0 - ruta.r1);
     st.state = 'aterrizaje';
-    st.seq = { t: 0, phase: 'aprox', p, P0, P1, P2, hover, f, n, S0, dur: clamp(dist / 260, 5, 10), q0: ship.quaternion.clone(), qEnd: null, prev: P0.clone() };
+    st.seq = { t: 0, phase: 'aprox', p, ruta, hover, f, n, S0, dur: clamp(largo / 260, 5.5, 11), v0: st.vel.clone().clampLength(0, 500) };
+    const cae = -st.seq.v0.dot(d0), tope = Math.max(0, r0 - p.R) * .7; if (cae > tope) st.seq.v0.addScaledVector(d0, cae - tope);   // en picado y cerca del suelo, la frenada es más corta
     setCinema(true); toast('Piloto automático · aproximación a ' + p.def.nombre, 2.6);
     opts.onApproach?.(p.def);
     return true;
   }
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = V(), _w = V(), _u = V();
+  /** Punto de la aproximación (e de 0 a 1). */
+  function puntoRuta(r, e, out = V()) {
+    const q = 1 - e, a = r.a1 + (r.a0 - r.a1) * q + r.atras * 6.75 * e * q * q, h = r.r1 + (r.r0 - r.r1) * q * q + r.salto * Math.sin(Math.PI * e) ** 2;
+    return out.copy(r.n).multiplyScalar(Math.cos(a)).addScaledVector(r.f, -Math.sin(a)).multiplyScalar(h).add(r.c);
+  }
+  /** Hacia dónde queda el museo, siguiendo la curva del planeta, desde donde está la nave. */
+  function rumboMuseo(r, out = V()) { const d = _r.copy(ship.position).sub(r.c), a = Math.atan2(-d.dot(r.f), d.dot(r.n)); return out.copy(r.n).multiplyScalar(Math.sin(a)).addScaledVector(r.f, Math.cos(a)); }
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = V(), _w = V(), _u = V(), _s = V(), _r = V();
   // orientación de la nave (morro = -Z) mirando hacia fwd con 'up' como vertical
   function lookQuat(fwd, up, out = new THREE.Quaternion()) { _m.lookAt(V(), fwd, up); return out.setFromRotationMatrix(_m); }
   function stepLanding(dt) {
-    const s = st.seq; s.t += dt; const p = s.p;
+    const s = st.seq; s.t += dt; const p = s.p, prev = _s.copy(ship.position); apagaGiro(dt); st.boost *= Math.exp(-3 * dt);
     if (s.phase === 'aprox') {
       const k = clamp(s.t / s.dur, 0, 1), e = ease(k);
-      const pos = bezier(s.P0, s.P1, s.P2, s.hover, e, _v);
-      const prev = ship.position.clone(); ship.position.copy(pos);
-      st.vel.copy(pos).sub(prev).divideScalar(Math.max(dt, 1e-4));
-      const tang = bezier(s.P0, s.P1, s.P2, s.hover, clamp(e + .02, 0, 1), _w).sub(pos);
-      const radial = ship.position.clone().sub(p.center).normalize();
-      const fwd = k > .9 ? s.f.clone().lerp(tang.normalize(), (1 - k) * 10).normalize() : tang.normalize();
-      const up = V(0, 1, 0).applyQuaternion(ship.quaternion).lerp(radial, smooth(.2, .8, k)).normalize();
-      ship.quaternion.slerp(lookQuat(fwd, up, _q), damp(3.5, dt));
+      puntoRuta(s.ruta, e, ship.position).addScaledVector(s.v0, inercia(s.v0, s.t, k));
+      const d = _v.copy(ship.position).sub(p.center), L = d.length(), suelo = p.R + 6; if (L < suelo) ship.position.addScaledVector(d, suelo / L - 1);
+      st.vel.copy(ship.position).sub(prev).divideScalar(Math.max(dt, 1e-4));
+      // el morro va siempre hacia el museo y cabecea con la pendiente: aunque haya que retroceder para coger la entrada, la nave no da la vuelta
+      const radial = _u.copy(ship.position).sub(p.center).normalize(), fwd = rumboMuseo(s.ruta, _w), v = st.vel.length();
+      const cabeceo = v > 1 ? clamp(st.vel.dot(radial) / v, -.8, .4) * smooth(5, 60, v) * smooth(1, .86, k) : 0;
+      fwd.multiplyScalar(Math.sqrt(1 - cabeceo * cabeceo)).addScaledVector(radial, cabeceo);
+      const up = _v.set(0, 1, 0).applyQuaternion(ship.quaternion).lerp(radial, smooth(0, .4, k)).normalize();
+      ship.quaternion.slerp(lookQuat(fwd, up, _q), damp(3.2 * smooth(0, 1.4, s.t), dt));
       const alt = ship.position.distanceTo(p.center) - p.R;
       const heat = p.type === 4 ? smooth(p.R * .25, p.R * .05, alt) * .6 : smooth(p.R * .22, p.R * .06, alt) * smooth(.95, .7, k);
       S.heat.visible = heat > .01; S.heatMat.uniforms.uI.value = heat; st.shake = heat * .5; st.thr = .4 + heat * .4;
       if (heat > .3 && !s.heatMsg) { s.heatMsg = true; toast('Entrada atmosférica', 2); }
       if (k >= 1) { s.phase = 'descenso'; s.t = 0; s.q0 = ship.quaternion.clone(); S.gear.visible = true; toast('Desplegando tren de aterrizaje', 2); }
     } else if (s.phase === 'descenso') {
-      const T = 4.2, k = clamp(s.t / T, 0, 1), e = easeOut(k);
+      const T = 4.8, k = clamp(s.t / T, 0, 1), e = k * k * k * (k * (k * 6 - 15) + 10);
       const S0 = siteWorld(p, _u); const n = siteNormal(p, _w);
-      const rest = S0.clone().addScaledVector(n, 1.45 + 0.0);
+      const rest = S0.clone().addScaledVector(n, 1.45);
       ship.position.lerpVectors(s.hover, rest, e);
-      st.vel.set(0, 0, 0);
+      st.vel.copy(ship.position).sub(prev).divideScalar(Math.max(dt, 1e-4));
       ship.quaternion.slerpQuaternions(s.q0, lookQuat(s.f, n, _q), smooth(0, .6, k));
       S.gear.scale.y = clamp(k * 2.2, .01, 1); S.heat.visible = false; st.thr = .35 * (1 - k); st.shake = (1 - k) * .04;
-      if (k >= 1) { s.phase = 'fin'; st.state = 'aterrizado'; st.landed = p; st.shake = .25; audio?.thump(); showLanded(p); opts.onLand?.(p.def); }
+      if (k >= 1) { s.phase = 'fin'; st.state = 'aterrizado'; st.landed = p; st.vel.set(0, 0, 0); st.shake = .25; audio?.thump(); showLanded(p); opts.onLand?.(p.def); }
     }
   }
   function showLanded(p) {
-    const c = H.k.land; setK('ln', p.def.nombre); setK('lm', (p.def.museo || 'Museo') + ' · ' + (p.def.tema || ''));
+    H.root.classList.add('vl-tierra'); const c = H.k.land; setK('ln', p.def.nombre); setK('lm', (p.def.museo || 'Museo') + ' · ' + (p.def.tema || ''));
     setK('ld', p.def.descripcion || ''); c.style.display = 'block';
     setTimeout(() => c.querySelector('[data-a="visit"]').focus({ preventScroll: true }), 50);
   }
@@ -930,7 +964,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   }
   function takeoff() {
     if (st.state !== 'aterrizado') return;
-    const p = st.landed; H.k.land.style.display = 'none';
+    const p = st.landed; H.k.land.style.display = 'none'; H.root.classList.remove('vl-tierra');
     const n = siteNormal(p); const f = V(0, 0, -1).applyQuaternion(ship.quaternion);
     st.state = 'despegue'; st.seq = { t: 0, p, n, f, P0: ship.position.clone() };
     toast('Despegando de ' + p.def.nombre, 2); opts.onTakeoff?.(p.def);
@@ -939,7 +973,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const s = st.seq; s.t += dt; const p = s.p;
     if (s.t < 3) {
       const k = s.t / 3, e = k * k;
-      ship.position.copy(s.P0).addScaledVector(s.n, 1 + e * 60);
+      ship.position.copy(s.P0).addScaledVector(s.n, e * 60);
       S.gear.scale.y = clamp(1 - k * 2, .01, 1); st.thr = .6; st.shake = .08 * (1 - k);
       if (k > .5) S.gear.visible = false;
       st.vel.copy(s.n).multiplyScalar(40 * k);
@@ -948,9 +982,10 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       const dir = s.f.clone().multiplyScalar(1).add(s.n.clone().multiplyScalar(.9)).normalize();
       const fwd = s.f.clone().lerp(dir, smooth(0, .4, k)).normalize();
       ship.quaternion.slerp(lookQuat(fwd, s.n, _q), damp(2, dt));
-      const speed = 30 + k * k * 380; st.vel.copy(V(0, 0, -1).applyQuaternion(ship.quaternion)).multiplyScalar(speed);
+      // lo que subía se va apagando mientras entra el empuje hacia delante
+      st.vel.set(0, 0, -1).applyQuaternion(ship.quaternion).multiplyScalar(380 * k * k + 30 * smooth(0, .5, k)).addScaledVector(s.n, 40 * (1 - smooth(0, .5, k)));
       ship.position.addScaledVector(st.vel, dt); st.thr = .5 + k * .5; st.shake = .05;
-      if (k >= 1) { st.state = 'vuelo'; st.seq = null; st.landed = null; p.spinOn = true; setCinema(false); st.thr = 0; toast('Control manual', 1.6); }
+      if (k >= 1) { st.state = 'vuelo'; st.seq = null; st.landed = null; p.spinOn = true; setCinema(false); toast('Control manual', 1.6); }
     }
   }
 
@@ -967,7 +1002,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const rollIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
     const tgt = _w.set(-pitchIn * 1.25, -yawIn * 1.0, rollIn * 2.2);
     st.ang.lerp(tgt, damp(3.2, dt));
-    _q.setFromEuler(new THREE.Euler(st.ang.x * dt, st.ang.y * dt, st.ang.z * dt, 'XYZ')); ship.quaternion.multiply(_q).normalize();
+    gira(dt);
 
     const fwd = V(0, 0, -1).applyQuaternion(ship.quaternion), right = V(1, 0, 0).applyQuaternion(ship.quaternion), up = V(0, 1, 0).applyQuaternion(ship.quaternion);
     const thrustF = (keys.KeyW || touch.thrust ? 1 : 0) - (keys.KeyS ? 1 : 0);
@@ -1002,62 +1037,77 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   }
 
   /* --- cámara --- */
-  const camQ = camera.quaternion.clone();
+  // Cada modo dice dónde querría estar la cámara (p), hacia dónde mirar (q), con qué brío llega (kp, kq), cuánto acompaña a la nave
+  // (sigue) y el zoom. Al cambiar de modo se mezclan el de antes y el nuevo durante segundo y medio: nunca hay un salto. La cabina
+  // va fija a la nave, y entrar o salir de ella es un corte.
+  const cam = { modo: 'detras', antes: null, s: 1, p: camera.position.clone(), q: camera.quaternion.clone(), nave: ship.position.clone(), giro: 0, eje: V(1, 0, 0), ref: planets[0], f: V(0, 0, -1) };   // ref y f: el planeta y el rumbo de la última maniobra
+  const nuevoObjetivo = () => ({ p: V(), q: new THREE.Quaternion(), kp: 5, kq: 7, sigue: 1, fov: 66 }), OA = nuevoObjetivo(), OB = nuevoObjetivo(), _f = V(), _l = V(), _a = V();
+  const mira = (o, hacia, arriba) => { _m.lookAt(cam.p, hacia, arriba); o.q.setFromRotationMatrix(_m); };
+  const MODOS = {
+    detras(o) {   // detrás de la nave, algo por encima
+      const q = ship.quaternion, rapido = clamp(st.vel.length() / 1500, 0, 1);
+      o.p.set(-st.stick.x * 1.2, 3.6 + st.boost * .4 - st.stick.y * .8, 15 + st.boost * 4 + rapido * 3).applyQuaternion(q).add(ship.position);
+      mira(o, _l.set(0, 1.2, -28).applyQuaternion(q).add(ship.position), _a.set(0, 1, 0).applyQuaternion(q));
+      o.kp = 5; o.kq = 7; o.sigue = 1; o.fov = 66 + st.boost * 12 + rapido * 6 + st.warpVis * 38;
+    },
+    planeta(o) {   // detrás de la nave y mirando hacia el horizonte: cuanto más alto se va, más abajo queda y más se inclina la cámara
+      const s = st.seq, radial = _a.copy(ship.position).sub(cam.ref.center), r = radial.length(); radial.divideScalar(r);
+      if (s?.phase === 'aprox') rumboMuseo(s.ruta, cam.f); else if (s?.f) cam.f.copy(s.f);
+      _f.copy(cam.f).addScaledVector(radial, -cam.f.dot(radial)).normalize();
+      const sube = st.state === 'aterrizaje' ? 0 : smooth(0, 1.5, (s?.t ?? 9) - 3), baja = Math.max(.34, Math.acos(clamp(cam.ref.R / r, 0, 1)) * .86);
+      const b = baja + (.12 - Math.asin(clamp(_l.set(0, 0, -1).applyQuaternion(ship.quaternion).dot(radial), -1, 1)) - baja) * sube, c = Math.cos(b), n = Math.sin(b);   // al despegar, acompaña al morro
+      const alto = _l.copy(_f).multiplyScalar(n).addScaledVector(radial, c), dir = _f.multiplyScalar(c).addScaledVector(radial, -n);
+      o.p.copy(ship.position).addScaledVector(dir, -27).addScaledVector(alto, 3.2);
+      mira(o, dir.multiplyScalar(60).add(ship.position).addScaledVector(alto, 3.2), alto);
+      o.kp = 1.6; o.kq = 2.5; o.sigue = 1; o.fov = 60;
+    },
+    museo(o, dt) {   // da la vuelta despacio alrededor del museo, empezando desde donde ya estaba
+      const n = siteNormal(cam.ref, _a), S0 = siteWorld(cam.ref, _f); cam.giro += .07 * dt;
+      _l.copy(cam.eje).addScaledVector(n, -cam.eje.dot(n)).normalize(); o.p.copy(S0).addScaledVector(n, 23).addScaledVector(_l, 47 * Math.cos(cam.giro)).addScaledVector(_l.cross(n), 47 * Math.sin(cam.giro));
+      mira(o, _l.copy(ship.position).addScaledVector(n, 2), n);
+      o.kp = st.state === 'aterrizado' ? 1.2 : 1.8; o.kq = 3; o.sigue = 0; o.fov = 56;
+    },
+  };
+  function modoCamara() {
+    if (st.state === 'aterrizado' || (st.state === 'aterrizaje' && st.seq.phase !== 'aprox') || (st.state === 'despegue' && st.seq.t < 3)) return 'museo';
+    if (st.state === 'aterrizaje' || st.state === 'despegue') return 'planeta';
+    return st.cam === 'cabina' ? 'cabina' : 'detras';
+  }
   function stepCamera(dt) {
-    const q = ship.quaternion;
-    const spd01 = clamp(st.vel.length() / 1500, 0, 1);
-    let fovT = 66 + st.boost * 12 + spd01 * 6 + st.warpVis * 38;
-    if (st.state === 'aterrizaje' && st.seq.phase === 'descenso' || st.state === 'aterrizado' || (st.state === 'despegue' && st.seq.t < 3)) {
-      // cámara cinemática orbitando el museo
-      const p = st.landed || st.seq.p; const n = siteNormal(p, _w); const S0 = siteWorld(p, _u);
-      const a = st.time * .07; const t1 = st.seq?.f || V(1, 0, 0); const t2 = n.clone().cross(t1).normalize();
-      const dir = t1.clone().multiplyScalar(-Math.cos(a)).addScaledVector(t2, Math.sin(a));
-      const want = S0.clone().addScaledVector(n, 21).addScaledVector(dir, 44);
-      camera.position.lerp(want, damp(st.state === 'aterrizado' ? 1.2 : 1.8, dt));
-      // no atravesar el suelo
-      const cd = camera.position.clone().sub(p.center); if (cd.length() < p.R + 4) camera.position.copy(p.center).addScaledVector(cd.normalize(), p.R + 4);
-      _m.lookAt(camera.position, ship.position.clone().addScaledVector(n, 2), n); camQ.slerp(_q.setFromRotationMatrix(_m), damp(3, dt));
-      fovT = 56;
-      S.canopy.visible = true; S.group.visible = true;
-    } else if (st.cam === 'cabina' && st.state === 'vuelo') {
-      camera.position.copy(ship.position).add(V(0, .82, -1.25).applyQuaternion(q));
-      camQ.copy(q).multiply(_q.setFromEuler(new THREE.Euler(0, 0, shipVis.rotation.z * .4)));
-      camRel.copy(camera.position).sub(ship.position);
-      S.canopy.visible = false;
-    } else {
-      S.canopy.visible = true;
-      const cine = st.state === 'aterrizaje' || st.state === 'despegue';
-      const cp = cine ? (st.landed || st.seq?.p) : null;
-      if (cp) {
-        // cámara de aproximación: detrás y por encima respecto a la vertical del planeta, con el horizonte a la vista
-        const radial = ship.position.clone().sub(cp.center).normalize();
-        const fwd = V(0, 0, -1).applyQuaternion(q); const fl = fwd.clone().addScaledVector(radial, -fwd.dot(radial)); if (fl.lengthSq() < 1e-4) fl.copy(fwd); fl.normalize();
-        const want = fl.clone().multiplyScalar(-26).addScaledVector(radial, 9);
-        camRel.lerp(want, damp(1.6, dt)); camera.position.copy(ship.position).add(camRel);
-        const look = ship.position.clone().addScaledVector(fl, 14).addScaledVector(radial, -5);
-        _m.lookAt(camera.position, look, radial); camQ.slerp(_q.setFromRotationMatrix(_m), damp(2.5, dt));
-        camera.quaternion.copy(camQ); camera.fov += (60 - camera.fov) * damp(3, dt); camera.updateProjectionMatrix(); st.shake *= Math.exp(-3 * dt);
-        if (st.shake > .001 && !reduceMotion) { const s = st.shake * .35; camera.position.add(V((Math.random() - .5) * s, (Math.random() - .5) * s, (Math.random() - .5) * s)); }
-        return;
-      }
-      const back = cine ? 24 : 15 + st.boost * 4 + spd01 * 3, height = cine ? 6 : 3.6 + st.boost * .4;
-      const want = V(-st.stick.x * 1.2, height - st.stick.y * .8, back).applyQuaternion(q);
-      camRel.lerp(want, damp(cine ? 2 : 5, dt));
-      camera.position.copy(ship.position).add(camRel);
-      const look = ship.position.clone().addScaledVector(V(0, 0, -1).applyQuaternion(q), 28).addScaledVector(V(0, 1, 0).applyQuaternion(q), 1.2);
-      _m.lookAt(camera.position, look, V(0, 1, 0).applyQuaternion(q)); camQ.slerp(_q.setFromRotationMatrix(_m), damp(cine ? 3 : 7, dt));
+    cam.ref = st.landed || st.seq?.p || cam.ref; const modo = modoCamara(), avance = _v.copy(ship.position).sub(cam.nave); cam.nave.copy(ship.position);
+    if (modo !== cam.modo) {
+      if (modo === 'museo') { cam.eje.copy(cam.p).sub(siteWorld(cam.ref, _l)); cam.giro = 0; }
+      if (cam.modo === 'cabina') { cam.p.set(0, 3.4, 7).applyQuaternion(ship.quaternion).add(ship.position); cam.q.copy(ship.quaternion); cam.antes = null; cam.s = 1; }
+      else { cam.antes = modo === 'cabina' ? null : cam.modo; cam.s = cam.antes ? 0 : 1; }
+      cam.modo = modo;
     }
-    camera.quaternion.copy(camQ);
-    if (st.shake > .001 && !reduceMotion) { const s = st.shake * .35; camera.position.add(V((Math.random() - .5) * s, (Math.random() - .5) * s, (Math.random() - .5) * s)); camera.rotateZ((Math.random() - .5) * st.shake * .01); }
+    let fov = 66, k = 4;
+    if (modo === 'cabina') {
+      const q = ship.quaternion; cam.p.set(0, .82, -1.25).applyQuaternion(q).add(ship.position);
+      cam.q.copy(q).multiply(_q.setFromEuler(_e.set(0, 0, shipVis.rotation.z * .4))); fov = 66 + st.boost * 12 + clamp(st.vel.length() / 1500, 0, 1) * 6 + st.warpVis * 38;
+    } else {
+      let o = OB; MODOS[modo](OB, dt);
+      if (cam.antes) {
+        cam.s = Math.min(1, cam.s + dt / 1.5); const s = smooth(0, 1, cam.s), a = OA;
+        if (cam.s >= 1) cam.antes = null;
+        else { MODOS[cam.antes](OA, dt); a.p.lerp(o.p, s); a.q.slerp(o.q, s); for (const x of ['kp', 'kq', 'sigue', 'fov']) a[x] += (o[x] - a[x]) * s; o = a; }
+      }
+      cam.p.addScaledVector(avance, o.sigue).lerp(o.p, damp(o.kp, dt)); cam.q.slerp(o.q, damp(o.kq, dt)); fov = o.fov;
+      const { p } = cerca, d = _l.copy(cam.p).sub(p.center), L = d.length(); if (L < p.R + 3.5) cam.p.addScaledVector(d, (p.R + 3.5) / L - 1);   // nunca bajo el suelo
+    }
+    S.canopy.visible = modo !== 'cabina';
+    camera.position.copy(cam.p); camera.quaternion.copy(cam.q);
+    if (st.shake > .001 && !reduceMotion) { const t = st.time, a = st.shake * .2; camera.position.add(_l.set(temblor(t, 1), temblor(t, 2), temblor(t, 3)).multiplyScalar(a)); camera.rotateZ(temblor(t, 4) * st.shake * .006); }
     st.shake *= Math.exp(-3 * dt);
-    camera.fov += (fovT - camera.fov) * damp(4, dt); camera.updateProjectionMatrix();
+    camera.fov += (fov - camera.fov) * damp(k, dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
   /* --- efectos por frame --- */
+  let ralenti = .25, faltaEstela = 0, brilloPolvo = 1;
   function stepEffects(dt) {
-    const t = st.time;
-    sky.position.copy(camera.position);
-    starMat.uniforms.uTime.value = t; sun.material.uniforms.uTime.value = t;
+    const t = st.time, luzT = st.state === 'aterrizado' ? 0 : 1; st.llama += (st.thr - st.llama) * damp(8, dt);
+    cielo.update(t, null, esc); skyCam.quaternion.copy(camera.quaternion); if (skyCam.fov !== camera.fov || skyCam.aspect !== camera.aspect) { skyCam.fov = camera.fov; skyCam.aspect = camera.aspect; skyCam.updateProjectionMatrix(); }
+    sun.material.uniforms.uTime.value = t;
     const wv = Math.max(st.warpVis, 0); tunnel.visible = wv > .02; tunnelMat.uniforms.uI.value = wv; tunnelMat.uniforms.uTime.value = t;
     // nave: alabeo visual, luces
     const bankT = st.state === 'vuelo' ? clamp(st.ang.y * .55 - st.ang.z * 0, -.8, .8) : 0;
@@ -1065,10 +1115,10 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     shipVis.rotation.x += ((st.state === 'vuelo' ? -st.ang.x * .08 : 0) - shipVis.rotation.x) * damp(4, dt);
     shipVis.position.y = st.state === 'aterrizado' ? 0 : Math.sin(t * 1.3) * .05;
     const blink = (t % 1.4) < .12; S.nav[0].visible = S.nav[1].visible = blink || (t % 1.4 > .25 && t % 1.4 < .3); S.nav[2].visible = (t % 2) < .08;
-    const pw = st.state === 'aterrizado' ? .08 : .25 + st.thr * .9 + st.boost * .9 + Math.max(st.warpVis, 0) * 1.2;
+    ralenti += ((luzT ? .25 : .08) - ralenti) * damp(3, dt); const pw = ralenti + st.llama * .9 * luzT + st.boost * .9 + wv * 1.2;
     S.flameMat.uniforms.uTime.value = t; S.flameMat.uniforms.uPower.value = clamp(pw, 0, 1.6);
-    S.flames.forEach((f, i) => { f.scale.set(1, 1, .25 + pw * 1.1 + Math.sin(t * 40 + i) * .04); });
-    engineLight.intensity = 8 + pw * 22;
+    S.flames.forEach((f, i) => { f.scale.z = .25 + pw * 1.1 + Math.sin(t * 40 + i) * .04; });
+    engineLight.intensity = 12 + pw * 32;
     S.heatMat.uniforms.uTime.value = t;
     // sol
     _v.copy(SUN_POS).sub(ship.position).normalize(); sunLight.position.copy(ship.position).addScaledVector(_v, 100); sunLight.target.position.copy(ship.position);
@@ -1081,11 +1131,13 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       if (p.clouds) p.clouds.material.uniforms.uFade.value = smooth(p.R * 1.02, p.R * 1.05, cd); // bajo las nubes no taparlas
       const mu = p.museum.userData; mu.beamMat.uniforms.uTime.value = t; mu.beamMat.uniforms.uFade.value = smooth(p.R * .6, p.R * 1.6, ship.position.distanceTo(p.center) - p.R) * .9 + .1;
       mu.beacon.visible = (t + p.R) % 1.6 < .9;
+      mu.detalle.visible = cd < p.R * 12;   // más lejos mide menos de cinco píxeles
     }
+    if (lampara.userData.p !== cerca.p || cerca.alt < cerca.p.R) { const m = cerca.p.museum; lampara.userData.p = cerca.p; m.updateWorldMatrix(true, false); lampara.position.set(-18, m.userData.padH + 20, 15).applyMatrix4(m.matrixWorld); lampara.color.copy(m.userData.luz); }
     // polvo espacial
     const v = st.vel, spd = v.length(); const streak = clamp(.012 + spd / 1400 * .05 + Math.max(st.warpVis, 0) * .08, 0, .2);
-    const cp = camera.position, half = BOX / 2;
-    const bright = clamp(.15 + spd / 600, .15, 1) * (st.state === 'aterrizado' ? 0 : 1);
+    const cp = camera.position, half = BOX / 2; brilloPolvo += (luzT - brilloPolvo) * damp(2, dt);
+    const bright = clamp(.15 + spd / 600, .15, 1) * brilloPolvo;
     for (let i = 0; i < DUST; i++) {
       const o = i * 3;
       const x = cp.x + (((dustOff[o] - cp.x) % BOX + BOX) % BOX) - half, y = cp.y + (((dustOff[o + 1] - cp.y) % BOX + BOX) % BOX) - half, z = cp.z + (((dustOff[o + 2] - cp.z) % BOX + BOX) % BOX) - half;
@@ -1095,32 +1147,33 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       dustCol[j] = .8 * a; dustCol[j + 1] = .75 * a; dustCol[j + 2] = 1 * a; dustCol[j + 3] = .35 * a * .3; dustCol[j + 4] = .25 * a * .3; dustCol[j + 5] = .7 * a * .3;
     }
     dg.attributes.position.needsUpdate = true; dg.attributes.color.needsUpdate = true;
-    // estela
-    const emit = st.state === 'aterrizado' ? 0 : Math.round((st.thr * 2 + st.boost * 3) * 2);
-    for (let e = 0; e < emit; e++) for (const nz of S.nozzles) {
-      const w = nz.clone().applyMatrix4(S.group.matrixWorld); const i = trHead; trHead = (trHead + 1) % TR;
-      trPos[i * 3] = w.x; trPos[i * 3 + 1] = w.y; trPos[i * 3 + 2] = w.z;
-      const back = V(0, 0, 1).applyQuaternion(ship.quaternion).multiplyScalar(18 + Math.random() * 10);
-      trVel[i * 3] = v.x * .92 + back.x + (Math.random() - .5) * 3; trVel[i * 3 + 1] = v.y * .92 + back.y + (Math.random() - .5) * 3; trVel[i * 3 + 2] = v.z * .92 + back.z + (Math.random() - .5) * 3;
-      trLife[i] = 1;
+    // estela: la misma cantidad por segundo a cualquier refresco, repartida a lo largo de lo recorrido en el fotograma
+    faltaEstela = Math.min(6, faltaEstela + luzT * (st.llama * 2 + st.boost * 3) * 120 * dt); const emit = Math.floor(faltaEstela); faltaEstela -= emit;
+    if (emit) {
+      S.group.updateWorldMatrix(true, false); const q = ship.quaternion;
+      for (let e = 0; e < emit; e++) for (const nz of S.nozzles) {
+        const f = Math.random() * dt, w = _v.copy(nz).applyMatrix4(S.group.matrixWorld).addScaledVector(v, -f), i = trHead; trHead = (trHead + 1) % TR;
+        const back = _w.set(0, 0, 1).applyQuaternion(q).multiplyScalar(18 + Math.random() * 10);
+        trVel[i * 3] = v.x * .92 + back.x + (Math.random() - .5) * 3; trVel[i * 3 + 1] = v.y * .92 + back.y + (Math.random() - .5) * 3; trVel[i * 3 + 2] = v.z * .92 + back.z + (Math.random() - .5) * 3;
+        trPos[i * 3] = w.x + trVel[i * 3] * f; trPos[i * 3 + 1] = w.y + trVel[i * 3 + 1] * f; trPos[i * 3 + 2] = w.z + trVel[i * 3 + 2] * f; trLife[i] = 1;
+      }
     }
     for (let i = 0; i < TR; i++) { if (trLife[i] <= 0) continue; trLife[i] = Math.max(0, trLife[i] - dt * 1.6); trPos[i * 3] += trVel[i * 3] * dt; trPos[i * 3 + 1] += trVel[i * 3 + 1] * dt; trPos[i * 3 + 2] += trVel[i * 3 + 2] * dt; }
     tg.attributes.position.needsUpdate = true; tg.attributes.aLife.needsUpdate = true;
-    trail.visible = st.cam === 'tercera' || st.state !== 'vuelo';
+    trail.visible = cam.modo !== 'cabina';
     // audio
-    if (audio) audio.set(st.thr, clamp(spd / 1500, 0, 1), st.boost, Math.max(st.warpVis, 0));
+    if (audio) audio.set(st.llama, clamp(spd / 1500, 0, 1), st.boost, wv);
   }
 
   /* --- HUD por frame --- */
   const _p = V();
   function stepHUD(dt) {
     if (!st.hud) return;
-    const r = canvas.getBoundingClientRect(), W = r.width, Hh = r.height;
+    const W = lienzo.w, Hh = lienzo.h;
     const spd = st.vel.length() * KM;
     setK('spd', spd >= 10000 ? (spd / 1000).toFixed(1).replace('.', ',') + 'k' : Math.round(spd).toLocaleString('es-ES'));
-    H.k.thr.style.width = (st.thr * 100).toFixed(1) + '%';
-    H.k.nrg.style.width = (st.energy * 100).toFixed(1) + '%';
-    H.k.nrg.style.background = st.energy < .2 ? 'linear-gradient(90deg,#ff6a8a,#ffb36a)' : '';
+    pon(H.k.thr, 'transform', `scaleX(${st.llama.toFixed(3)})`); pon(H.k.nrg, 'transform', `scaleX(${st.energy.toFixed(3)})`);
+    pon(H.k.nrg, 'background', st.energy < .2 ? 'linear-gradient(90deg,#ff6a8a,#ffb36a)' : '');
     setK('asist', st.assist ? 'sí' : 'no'); setK('cam', st.cam === 'tercera' ? 'exterior' : 'cabina'); setK('snd', audio && audio.on ? 'sí' : 'no');
     const T = planets[st.target]; const dist = Math.max(0, T.center.distanceTo(ship.position) - T.R);
     setK('tn', T.def.nombre); setK('tt', (T.def.tema ? T.def.tema + ' · ' : '') + (T.def.museo || ''));
@@ -1130,9 +1183,9 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     // stick
     const sx = st.stick.x * Math.min(W, Hh) * .36, sy = st.stick.y * Math.min(W, Hh) * .36;
     const showStick = st.state === 'vuelo' && st.cam !== 'nada';
-    H.stick.style.display = H.stickLine.style.display = showStick ? '' : 'none';
-    H.stick.style.transform = `translate(${sx}px,${sy}px)`;
-    const sl = Math.hypot(sx, sy); H.stickLine.style.width = sl + 'px'; H.stickLine.style.transform = `rotate(${Math.atan2(sy, sx)}rad)`;
+    pon(H.stick, 'display', showStick ? '' : 'none'); pon(H.stickLine, 'display', showStick ? '' : 'none');
+    pon(H.stick, 'transform', `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`);
+    pon(H.stickLine, 'transform', `rotate(${Math.atan2(sy, sx).toFixed(3)}rad) scaleX(${(Math.hypot(sx, sy) / 100).toFixed(3)})`);
     // marcadores de planetas
     const camF = V(0, 0, -1).applyQuaternion(camera.quaternion);
     planets.forEach((p, i) => {
@@ -1142,24 +1195,24 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       const d = toP.length(); const angR = Math.atan(p.R / Math.max(d, 1)) / (camera.fov * Math.PI / 360) * Hh / 2;
       let hid = false; for (const o of planets) { if (o === p) continue; const oc = _u.copy(o.center).sub(camera.position); const tt = oc.dot(toP) / d; if (tt > 0 && tt < d && oc.lengthSq() - tt * tt < o.R * o.R) { hid = true; break; } }
       const show = on && !hid && !st.cinema && angR < Hh * .35;
-      m.el.style.display = show ? '' : 'none';
-      if (show) { m.el.style.transform = `translate(${x}px,${y - (angR > 14 ? angR + 34 : 0)}px) translate(-50%,-50%)`; m.el.classList.toggle('vl-on', isT); const ds = fmtDist(Math.max(0, d - p.R)); if (ds !== m.last) { m.dd.textContent = ds; m.last = ds; } }
+      pon(m.el, 'display', show ? '' : 'none');
+      if (show) { pon(m.el, 'transform', `translate(${x.toFixed(1)}px,${(y - (angR > 14 ? angR + 34 : 0)).toFixed(1)}px) translate(-50%,-50%)`); if (m.on !== isT) { m.on = isT; m.el.classList.toggle('vl-on', isT); } const ds = fmtDist(Math.max(0, d - p.R)); if (ds !== m.last) { m.dd.textContent = ds; m.last = ds; } }
       if (isT) {
-        if (on && !st.cinema) { const s = Math.max(angR * 2 + 16, 30); H.br.style.display = 'block'; H.br.style.width = H.br.style.height = s + 'px'; H.br.style.transform = `translate(${x - s / 2}px,${y - s / 2}px)`; H.arrow.style.display = 'none'; }
+        if (on && !st.cinema && angR < Hh * .75) { const s = Math.round(Math.max(angR * 2 + 16, 30) / 2) * 2; pon(H.br, 'display', 'block'); pon(H.br, 'width', s + 'px'); pon(H.br, 'height', s + 'px'); pon(H.br, 'transform', `translate(${(x - s / 2).toFixed(1)}px,${(y - s / 2).toFixed(1)}px)`); pon(H.arrow, 'display', 'none'); }
         else {
-          H.br.style.display = 'none';
-          if (st.cinema) { H.arrow.style.display = 'none'; return; }
+          pon(H.br, 'display', 'none');
+          if (st.cinema || on) { pon(H.arrow, 'display', 'none'); return; }
           // flecha en el borde hacia el objetivo
           const loc = toP.clone().applyQuaternion(camera.quaternion.clone().invert()); let ax = loc.x, ay = -loc.y; const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
           const R = Math.min(W, Hh) * .42; const ex = W / 2 + ax * R, ey = Hh / 2 + ay * R;
-          H.arrow.style.display = 'block'; H.arrow.style.transform = `translate(${ex - 10}px,${ey - 9}px) rotate(${Math.atan2(ay, ax) + Math.PI / 2}rad)`;
+          pon(H.arrow, 'display', 'block'); pon(H.arrow, 'transform', `translate(${(ex - 10).toFixed(1)}px,${(ey - 9).toFixed(1)}px) rotate(${(Math.atan2(ay, ax) + Math.PI / 2).toFixed(3)}rad)`);
         }
       }
     });
     // indicaciones contextuales
     let prompts = '';
     if (st.state === 'vuelo') {
-      const n = nearestPlanet();
+      const n = cerca;
       if (n.alt < n.p.R * 4) prompts += `<button class="vl-btn" data-a="land"><kbd>L</kbd>Aterrizar en ${n.p.def.nombre}</button>`;
       const dT = T.center.distanceTo(ship.position);
       if (dT > T.R * 7) prompts += `<button class="vl-btn" data-a="warp"><kbd>J</kbd>Salto a ${T.def.nombre}</button>`;
@@ -1193,19 +1246,58 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   }
 
   /* --- tamaño --- */
+  // el tamaño nuevo se apunta y se aplica al pintar: cambiarlo antes borraría el lienzo y se vería un fotograma en negro
+  const lienzo = { w: 0, h: 0, nuevo: true };
+  function mide() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (w === lienzo.w && h === lienzo.h) return; lienzo.w = w; lienzo.h = h; lienzo.nuevo = true; }
   function resize() {
-    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w, h);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (!lienzo.nuevo) return; lienzo.nuevo = false; const { w, h } = lienzo;
+    renderer.setPixelRatio(densidad(quality, w, h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+  const ro = new ResizeObserver(mide); ro.observe(canvas); mide(); resize();
+
+  /* --- preparación: lo que se va a ver en todo el viaje se compila en paralelo y se dibuja una vez, a oscuras, antes del primer fotograma --- */
+  let listo = false, vivo = true;
+  const mini = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples }), CAPA = 31, camPlano = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  /** Dibuja `objeto` entero, también lo escondido, en un destino diminuto: es entonces cuando la tarjeta acaba de preparar cada programa. */
+  function estrena(objeto) {
+    const antes = [], ojo = camera.clone(); ojo.layers.set(CAPA);
+    scene.traverse(o => { if (o.isLight) o.layers.enable(CAPA); });
+    objeto.traverse(o => { antes.push([o, o.visible, o.frustumCulled, o.layers.mask]); o.visible = true; o.frustumCulled = false; o.layers.enable(CAPA); });
+    const suelto = objeto !== scene && !objeto.parent, rt0 = renderer.getRenderTarget(); if (suelto) scene.add(objeto);
+    try { renderer.setRenderTarget(mini); renderer.render(scene, ojo); } finally { renderer.setRenderTarget(rt0); if (suelto) scene.remove(objeto); for (const [o, v, f, m] of antes) { o.visible = v; o.frustumCulled = f; o.layers.mask = m; } }
+  }
+  const seguir = () => vivo, encargos = new Set();
+  /** Para lo que añadan otros módulos (fenómenos): se compila sin parar el juego y se estrena, y ya puede salir en escena sin tirón.
+   *  `aparte`: no va en la escena, se dibuja solo (un pase de pantalla, un gas volumétrico), así que no lleva sus luces. */
+  function preparar(objeto, { aparte = false } = {}) {
+    const p = (async () => {
+      await compilarSinParar(renderer, [aparte ? [objeto, camPlano] : [objeto, camera, , scene]], { rt: composer.readBuffer, vivo: seguir }); if (!vivo) return;
+      if (aparte) { const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(mini); renderer.render(objeto, camPlano); renderer.setRenderTarget(rt0); } else estrena(objeto);
+      await cielo.horno.turno();
+    })().catch(e => console.warn('vuelo: preparar', e)).finally(() => encargos.delete(p));
+    encargos.add(p); return p;
+  }
+  async function prepararTodo() {
+    const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
+    aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
+    await compilarSinParar(renderer, [[scene, camera], [skyScene, skyCam], [envScene, envCam], [aparte, camera], [enDestino, camera], [enLienzo, camera, null]], { rt: composer.readBuffer, vivo: seguir });
+    if (!vivo) return;
+    const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
+    await cielo.horno.turno(); if (!vivo) return;
+    estrena(scene); await cielo.horno.turno(); if (!vivo) return;
+    await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
+    cielo.enciende();
+    listo = true; update(0); await cielo.horno.turno();
+  }
+  let preparado = prepararTodo().catch(e => { console.warn('vuelo: preparar', e); listo = true; });
 
   /* --- bucle --- */
   let raf = 0, last = 0;
   function update(dt) {
-    dt = clamp(dt ?? 1 / 60, 0, .05);
+    if (!listo || !vivo) return;
+    dt = clamp(dt ?? 1 / 60, 0, .05); resize();
     if (!st.paused) {
-      st.time += dt;
+      st.time += dt; mideCerca();
       if (st.running) {
         if (st.state === 'vuelo') stepFlight(dt);
         else if (st.state === 'salto') stepWarp(dt);
@@ -1217,14 +1309,22 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
       stepCamera(dt); stepEffects(dt);
     }
     stepHUD(dt);
-    composer.render();
+    pinta();
   }
   function frame(ts) { raf = requestAnimationFrame(frame); const dt = last ? (ts - last) / 1000 : 1 / 60; last = ts; update(dt); }
 
   const api = {
-    get state() { return st.state; },
-    get ship() { return ship; }, scene, camera, renderer, planets: planets.map(p => p.def),
-    start() { st.running = true; ensureAudio(); audio?.ac.resume(); if (!raf) { last = 0; raf = requestAnimationFrame(frame); } toast('Control manual · buen viaje, capitán', 2.4); return api; },
+    get state() { return st.state; }, get enSalto() { return st.state === 'salto'; },
+    get ship() { return ship; }, scene, camera, renderer, composer, bloom, planets: planets.map(p => p.def),
+    sol: { posicion: SUN_POS, radio: SUN_R }, rendimientoPropio: true, preparar, get escalaImagen() { return esc; },
+    /** Se cumple cuando se puede enseñar. Tras start(), también con lo que otros módulos hayan metido en la escena. */
+    get preparado() { return preparado; },
+    start() {
+      st.running = true; ensureAudio(); audio?.ac.resume(); if (!raf) { last = 0; raf = requestAnimationFrame(frame); } toast('Control manual · buen viaje, capitán', 2.4);
+      // lo que otros módulos hayan metido en la escena mientras tanto se compila también antes de volver a pintar
+      if (listo) { listo = false; preparado = Promise.all([...encargos, compilarSinParar(renderer, [[scene, camera]], { rt: composer.readBuffer, vivo: seguir })]).then(() => { listo = true; last = 0; }); }
+      return api;
+    },
     stop() { cancelAnimationFrame(raf); raf = 0; audio?.ac.suspend?.(); return api; },
     preview() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } return api; },
     update,
@@ -1235,25 +1335,21 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     warpTo(id) { api.setTarget(id); startWarp(); },
     setSound(on) { ensureAudio(); if (audio) { audio.on = on; audio.ac.resume(); } },
     dispose() {
-      api.stop(); ro.disconnect();
+      if (!vivo) return; api.stop(); vivo = false; ro.disconnect();
       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('blur', onBlur);
       window.removeEventListener('pointermove', onMove); document.removeEventListener('mouseleave', onLeave);
       canvas.removeEventListener('touchstart', onTouchStart); canvas.removeEventListener('touchmove', onTouchMove); canvas.removeEventListener('touchend', onTouchEnd); canvas.removeEventListener('touchcancel', onTouchEnd);
       H.root.remove(); audio?.dispose();
-      scene.traverse(o => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { m.map?.dispose?.(); m.dispose?.(); }); });
-      envRT.dispose(); pmrem.dispose(); composer.dispose?.(); renderer.dispose();
+      for (const e of [scene, envScene]) e.traverse(o => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { m.map?.dispose?.(); m.dispose?.(); }); });
+      cielo.dispose(); liberarCompartido(renderer); mini.dispose(); envRT.dispose(); pmrem.dispose(); revelado.dispose(); bloom.dispose(); composer.dispose(); renderer.dispose();
+      if (opts.propio) renderer.forceContextLoss();   // el lienzo es solo para este viaje: se devuelve ya la memoria de la gráfica
     },
   };
   return api;
 }
 
-/* Alias para el integrador de la nave (misma firma que el módulo del universo) */
+/** Para la nave: como init, pero espera a que esté todo listo para verse. El lienzo tiene que ser nuevo; al cerrar no se puede volver a usar. */
 export async function createFlight({ canvas, onExit, ...rest } = {}) {
-  const v = init(canvas, { onExit, ...rest }), r = v.renderer, t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-  try {
-    r.setRenderTarget(t); r.compile(v.scene, v.camera); r.setRenderTarget(null);
-    for (const fin = performance.now() + 15000; performance.now() < fin && r.info.programs.some(p => !p.isReady());) await new Promise(ok => setTimeout(ok, 12));
-  } catch (e) { console.warn('vuelo: compilar', e); } finally { r.setRenderTarget(null); t.dispose(); }
-  return v;
+  const v = init(canvas, { propio: true, onExit, ...rest }); await v.preparado; return v;
 }
 export default init;

@@ -2,12 +2,16 @@
 // La estrella del sistema (ctx.sol) fulgura, lanza una burbuja de plasma que crece hasta tragarse la nave y, durante un rato, el
 // viento solar pasa rozando los escudos: arco de choque, radiación, tirones de sistemas y partículas de alta energía.
 import * as THREE from 'three';
+import { previoRuido2D, previoRuido3D } from '../nucleo.js';
 import { crearEstelas, crearHalos, quad } from '../particulas.js';
 
 export default {
   id: 'erupcion',
   nombre: 'Erupción solar',
   defaults: { intensidad: 0.75, duracion: 18, aviso: 11, clase: null },
+
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo() { yield* previoRuido2D(); yield* previoRuido3D(); },
 
   crear(ctx, p) {
     const { grupo, U, nave, util, rnd, glsl, uniformes, sol } = ctx;

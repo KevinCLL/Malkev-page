@@ -7,11 +7,12 @@
 // pinta con hebras que se alejan del núcleo: de lejos es un velo continuo y de cerca no se ven puntos.
 
 import * as THREE from 'three';
+import { SEGURO_GLSL } from './seguro.js';
 
-const RUIDO = /* glsl */`
-float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+const RUIDO = /* glsl */`${SEGURO_GLSL}float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(3.1, 1.7); a *= 0.5; } return s; }
+uniform int uCero;       // siempre vale 0: así el compilador de Windows no despliega los bucles (ver cielo.js)
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = uCero; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(3.1, 1.7); a *= 0.5; } return s; }
 `;
 
 const VERT_COLA = /* glsl */`
@@ -33,23 +34,23 @@ uniform vec3 uCol, uCol2; uniform float uOpac, uReal, uSem, uTipo;
 varying vec2 vQ; varying float vCanto;
 ${RUIDO}
 void main(){
-  float t = vQ.x, y = vQ.y;
+  float t = clamp(vQ.x, 0.0, 1.0), y = vQ.y;       // en la punta de la cola se sale de 0 a 1: ver seguro.js
   float I;
   if (uTipo < 0.5) {
     // Iones: chorros rectos y finos que arrancan juntos y se abren; nudos que se escapan con el viento solar
     float hilos = 0.0;
-    for (int k = 0; k < 6; k++) {
+    for (int k = uCero; k < 6; k++) {
       float f = float(k), y0 = (h12(vec2(f, uSem)) - 0.5) * 1.5, ond = (vn(vec2(t * 5.0 - uReal * 0.22 + f * 7.0, f + uSem)) - 0.5) * 0.30 * t;
       float w = 0.05 + 0.07 * h12(vec2(uSem, f * 3.1)) + 0.05 * t;
-      hilos += exp(-pow((y - y0 * (0.25 + 0.75 * t) - ond) / w, 2.0)) * (0.45 + 0.75 * h12(vec2(f * 1.7, uSem + 4.0)));
+      hilos += exp(-cuad((y - y0 * (0.25 + 0.75 * t) - ond) / w)) * (0.45 + 0.75 * h12(vec2(f * 1.7, uSem + 4.0)));
     }
     float nudos = 0.55 + 0.9 * smoothstep(0.35, 0.8, fbm(vec2(t * 7.0 - uReal * 0.35, y * 2.5 + uSem)));
-    I = (hilos * 0.55 * nudos + exp(-y * y * 5.0) * 0.30) * pow(1.0 - t, 1.5);
+    I = (hilos * 0.55 * nudos + exp(-y * y * 5.0) * 0.30) * elev(1.0 - t, 1.5);
   } else {
     // Polvo: abanico ancho con estrías que nacen todas del núcleo
     float n = fbm(vec2(y * 7.0 + uSem, t * 1.6 - uReal * 0.05)), m = fbm(vec2(y * 19.0 - uSem, t * 2.2 - uReal * 0.07));
-    float perfil = exp(-pow((y - 0.12) * 1.75, 2.0)) * smoothstep(1.0, 0.72, abs(y));
-    I = perfil * (0.30 + 0.85 * n * n * 1.7 + 0.30 * m) * pow(1.0 - t, uTipo > 1.5 ? 1.1 : 1.35);
+    float perfil = exp(-cuad((y - 0.12) * 1.75)) * smoothstep(1.0, 0.72, abs(y));
+    I = perfil * (0.30 + 0.85 * n * n * 1.7 + 0.30 * m) * elev(1.0 - t, uTipo > 1.5 ? 1.1 : 1.35);
     I *= 0.8 + uTipo * 0.12;
   }
   I *= smoothstep(1.0, 0.86, abs(y)) * smoothstep(0.0, 0.015, t);

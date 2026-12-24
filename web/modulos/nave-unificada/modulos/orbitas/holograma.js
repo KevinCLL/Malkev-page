@@ -19,15 +19,26 @@ export const COLOR = { orbita: 0x8f78e8, luna: 0x7f74b8, estrella: 0xffd9a0, com
 /*  Sombreadores                                                        */
 /* ================================================================== */
 
-const RUIDO = /* glsl */`
-float azar(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+// uCero vale siempre 0. Un bucle que empieza en un uniform no lo despliega el compilador de Direct3D, que si no
+// copia el ruido entero en cada octava y tarda medio segundo por planeta la primera vez que se carga la nave.
+export const RUIDO_BASE = /* glsl */`
+uniform int uCero;
+// Ruido de valor. Las ocho esquinas de la celda se sortean de cuatro en cuatro: la tercera parte de instrucciones
 float ruido(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
-  return mix(mix(mix(azar(i),azar(i+vec3(1,0,0)),f.x),mix(azar(i+vec3(0,1,0)),azar(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(azar(i+vec3(0,0,1)),azar(i+vec3(1,0,1)),f.x),mix(azar(i+vec3(0,1,1)),azar(i+vec3(1,1,1)),f.x),f.y),f.z); }
-float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<OCTAVAS;i++){ s+=a*ruido(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
+  vec4 X=fract((i.x+vec4(0,1,0,1))*.1031), Y=fract((i.y+vec4(0,0,1,1))*.103), S=X+Y, Q=2.*X*Y+33.33*S; vec2 Z=fract((i.z+vec2(0,1))*.0973), z=Z*(Z+33.33);
+  vec4 a=Q+z.x, b=Q+z.y, h=mix(fract((S+2.*a)*(Z.x+a)),fract((S+2.*b)*(Z.y+b)),f.z); vec2 c=mix(h.xz,h.yw,f.x); return mix(c.x,c.y,f.y); }`;
+// Las octavas también van en un uniform: así una luna y un planeta de la misma familia comparten programa
+const RUIDO = /* glsl */`${RUIDO_BASE}
+uniform int uOctavas;
+float fbm(vec3 p){ float a=.5,s=0.; for(int i=uCero;i<uOctavas;i++){ s+=a*ruido(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
+// Direct3D da NaN donde el navegador de pruebas perdona: pow de una base negativa (basta el redondeo de 1.-dot),
+// atan(0,0). Un solo píxel así, repartido por el resplandor, son cuadrados negros o la pantalla entera en negro.
+// Las cuentas van protegidas una a una y esto es la red: clamp quita NaN e infinitos y pone techo al brillo.
 const FIN = /* glsl */`
 #include <tonemapping_fragment>
-#include <colorspace_fragment>`;
+#include <colorspace_fragment>
+gl_FragColor=clamp(gl_FragColor,vec4(0.),vec4(48.,48.,48.,1.));`;
+const ANG = /* glsl */`float ang(vec2 v){ return dot(v,v)>1e-12?atan(v.y,v.x):0.; }`;
 
 const VERT_ESFERA = /* glsl */`
 varying vec3 vP,vNw,vVw,vVo;
@@ -37,7 +48,7 @@ void main(){ vP=normalize(position); vec4 w=modelMatrix*vec4(position,1.); vNw=n
 const SOLES = /* glsl */`
 uniform vec4 uSol[${MAX_SOLES}]; uniform vec3 uLuz[${MAX_SOLES}]; uniform vec4 uOcl[${MAX_OCL}];
 float visible(vec3 P,int s){ float v=1.; vec3 S=uSol[s].xyz; float rs=uSol[s].w;
-  for(int j=0;j<${MAX_OCL};j++){ if(uOcl[j].w<=0.) continue; vec3 d=uOcl[j].xyz-P; float L=length(d); d/=L; if(dot(d,S)<=0.) continue;
+  for(int j=uCero;j<${MAX_OCL};j++){ if(uOcl[j].w<=0.) continue; vec3 d=uOcl[j].xyz-P; float L=length(d); d/=L; if(dot(d,S)<=0.) continue;
     float ang=asin(clamp(length(cross(d,S)),0.,1.)), ro=asin(min(uOcl[j].w/L,1.)), a=rs+ro, b=abs(ro-rs);
     float k=clamp((a-ang)/max(a-b,1e-6),0.,1.); v*=1.-k*k*(3.-2.*k)*min(1.,(ro*ro)/(rs*rs)); }
   return v; }`;
@@ -71,14 +82,14 @@ void main(){ vec3 P=normalize(vP); // con MSAA, en el borde vP llega estirado
   if(uLuces>0.) ciudad=1.;
 #endif
   vec3 luz=vec3(0.),V=normalize(vVw),N=normalize(vNw); float dia=0.;
-  for(int k=0;k<${MAX_SOLES};k++){ float nl=dot(P,uSol[k].xyz), v=smoothstep(-.04,.3,nl)*(.35+.65*max(nl,0.)); if(v>0.){ v*=visible(P,k); luz+=uLuz[k]*v; dia=max(dia,v); } }
+  for(int k=uCero;k<${MAX_SOLES};k++){ float nl=dot(P,uSol[k].xyz), v=smoothstep(-.04,.3,nl)*(.35+.65*max(nl,0.)); if(v>0.){ v*=visible(P,k); luz+=uLuz[k]*v; dia=max(dia,v); } }
   if(ciudad>0.) emis+=vec3(1.,.7,.36)*ciudad*smoothstep(.62,.86,ruido(p*52.+s))*smoothstep(.42,.75,ruido(p*6.-s))*uLuces*1.6*smoothstep(.2,.0,dia);
   col=mix(col,vec3(.9),nube);
   vec3 c=col*(luz*1.02+vec3(.042,.036,.075))+emis*(1.-dia*.9);
 #if FAMILIA==1
-  for(int k=0;k<${MAX_SOLES};k++){ vec3 H=normalize(uSol[k].xyz+vVo); c+=uLuz[k]*pow(max(dot(P,H),0.),70.)*agua*(1.-nube)*.55*step(0.,dot(P,uSol[k].xyz)); }
+  for(int k=uCero;k<${MAX_SOLES};k++){ vec3 H=uSol[k].xyz+vVo; H/=max(length(H),1e-4); c+=uLuz[k]*pow(max(dot(P,H),0.),70.)*agua*(1.-nube)*.55*step(0.,dot(P,uSol[k].xyz)); }
 #endif
-  float borde=pow(1.-max(dot(N,V),0.),2.6);
+  float borde=pow(clamp(1.-dot(N,V),0.,1.),2.6);
   c+=uAtm*borde*(.1+.8*dia);
   c=mix(c,vec3(dot(c,vec3(.3,.55,.15)))*vec3(.92,.8,1.35),.28*uHolo)+vec3(.36,.28,.85)*borde*.55*uHolo;
   c*=1.-.07*uHolo*(.5+.5*sin(gl_FragCoord.y*1.7+uT*4.));
@@ -91,7 +102,7 @@ ${RUIDO}
 ${SOLES}
 void main(){ float r=length(vP), x=(r-1.35)/1.05; if(x<0.||x>1.) discard;
   float b=ruido(vec3(x*34.,uSem,.5))*.6+ruido(vec3(x*90.,uSem,1.5))*.4, a=smoothstep(0.,.08,x)*smoothstep(1.,.86,x)*(.25+.75*b)*(1.-.92*smoothstep(.03,.012,abs(x-.62)));
-  float l=.08; for(int k=0;k<${MAX_SOLES};k++){ vec3 S=uSol[k].xyz; float d=length(cross(vQ,S)), t=dot(vQ,S)<0.?smoothstep(.985,1.02,d):1.; l+=dot(uLuz[k],vec3(.33))*t; }
+  float l=.08; for(int k=uCero;k<${MAX_SOLES};k++){ vec3 S=uSol[k].xyz; float d=length(cross(vQ,S)), t=dot(vQ,S)<0.?smoothstep(.985,1.02,d):1.; l+=dot(uLuz[k],vec3(.33))*t; }
   gl_FragColor=vec4(mix(uPal[1],uPal[2],b)*(.35+l)*uApaga,a*.85); ${FIN}
 }`;
 
@@ -111,7 +122,8 @@ void main(){ vU=position.xy*2.; float e=length(modelMatrix[0].xyz); vec4 c=viewM
 const FRAG_CORONA = /* glsl */`
 uniform vec3 uColor; uniform float uT,uSem,uR,uFuerza; varying vec2 vU;
 ${RUIDO}
-void main(){ float r=length(vU); if(r>1.) discard; float a=atan(vU.y,vU.x), x=max(r-uR,0.)/(1.-uR);
+${ANG}
+void main(){ float r=length(vU); if(r>1.) discard; float a=ang(vU), x=max(r-uR,0.)/(1.-uR);
   float rayos=.65+.7*ruido(vec3(cos(a)*3.2,sin(a)*3.2,uT*.12+uSem))*ruido(vec3(cos(a)*8.,sin(a)*8.,uSem-uT*.07));
   float k=(exp(-10.*x)*.8+exp(-3.4*x)*.2*rayos)*smoothstep(1.,.5,r);
   gl_FragColor=vec4(uColor*k*uFuerza,1.); ${FIN}
@@ -119,8 +131,9 @@ void main(){ float r=length(vU); if(r>1.) discard; float a=atan(vU.y,vU.x), x=ma
 const FRAG_AGUJERO = /* glsl */`
 uniform vec3 uColor; uniform float uT,uFuerza; varying vec2 vU;
 ${RUIDO}
+${ANG}
 // Disco de acreción con su imagen doblada por encima y por debajo de la sombra
-void main(){ float r=length(vU)*3.2; if(r>3.2) discard; float a=atan(vU.y,vU.x); vec2 q=vec2(vU.x,vU.y*3.6)*3.2; float d=length(q), o=atan(q.y,q.x)-uT*.5;
+void main(){ float r=length(vU)*3.2; if(r>3.2) discard; float a=ang(vU); vec2 q=vec2(vU.x,vU.y*3.6)*3.2; float d=length(q), o=ang(q)-uT*.5;
   float banda=.55+.6*ruido(vec3(cos(o)*2.6,sin(o)*2.6,d*3.4)); float delante=step(vU.y,0.)+step(1.05,r);
   float disco=smoothstep(1.35,1.6,d)*smoothstep(3.1,1.8,d)*banda*min(delante,1.), arco=smoothstep(.16,0.,abs(r-1.26))*(.5+.6*banda), foton=smoothstep(.05,0.,abs(r-1.06));
   float dop=1.+.55*cos(a); float k=disco*dop*1.3+arco*dop*.8+foton*.9; float negro=smoothstep(1.03,1.,r)*(1.-disco);
@@ -144,23 +157,26 @@ void main(){ float b=smoothstep(1.,1.-2./(uAncho+1.),abs(vLado)), k=1.;
 
 const FRAG_REJILLA = /* glsl */`
 uniform vec3 uColor; uniform float uT,uR,uAlfa; varying vec2 vU;
-void main(){ float r=length(vU); if(r>1.) discard; float x=r*uR, w=fwidth(x)*1.2, a=atan(vU.y,vU.x)/6.2831853;
-  float anillos=smoothstep(w,0.,abs(fract(x/uPaso-.5)-.5)*uPaso), rad=smoothstep(fwidth(a*24.)*1.3,0.,abs(fract(a*24.)-.5))*step(.06,r);
+${ANG}
+void main(){ float r=length(vU); if(r>1.) discard; float px=max(length(fwidth(vU))*.7,1e-6), x=r*uR, w=px*uR*1.2, a=ang(vU)/6.2831853;
+  float anillos=smoothstep(w,0.,abs(fract(x/uPaso-.5)-.5)*uPaso), rad=smoothstep(px*5./max(r,.01),0.,abs(fract(a*24.)-.5))*step(.06,r);
   float barrido=pow(fract(a-uT*.02),10.)*.35, onda=smoothstep(.016,0.,abs(r-fract(uT*.045)))*uOnda;
   float k=(anillos*.45+rad*.16+barrido*.18+onda+.05)*smoothstep(1.,.55,r)*smoothstep(0.,.05,r);
-  k+=smoothstep(max(fwidth(r)*1.8,.0016),0.,abs(r-.985))*.8;
+  k+=smoothstep(max(px*1.8,.0016),0.,abs(r-.985))*.8;
   gl_FragColor=vec4(uColor*k*uAlfa,1.); ${FIN}
 }`.replace('uniform vec3 uColor;', 'uniform vec3 uColor; uniform float uPaso,uOnda;');
 
 const FRAG_FRESNEL = /* glsl */`
 uniform vec3 uColor; uniform float uAlfa; varying vec3 vP,vNw,vVw;
-void main(){ float f=1.-abs(dot(normalize(vNw),normalize(vVw))); float m=smoothstep(.96,1.,abs(sin(vP.y*14.)))*.12; gl_FragColor=vec4(uColor*(pow(f,3.)*.9+m*f)*uAlfa,1.); ${FIN} }`;
+void main(){ float f=clamp(1.-abs(dot(normalize(vNw),normalize(vVw))),0.,1.); float m=smoothstep(.96,1.,abs(sin(vP.y*14.)))*.12; gl_FragColor=vec4(uColor*(pow(f,3.)*.9+m*f)*uAlfa,1.); ${FIN} }`;
 const FRAG_ANCHA = /* glsl */`
 uniform vec3 uColor; uniform float uAlfa,uDentro; varying vec2 vU;
 void main(){ float r=length(vU), x=(r-uDentro)/(1.-uDentro); if(x<0.||x>1.) discard; gl_FragColor=vec4(uColor*(.35+.65*pow(abs(x*2.-1.),4.))*uAlfa,1.); ${FIN} }`;
 const VERT_PLANO = /* glsl */`varying vec2 vU; void main(){ vU=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
 const aditivo = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+// Con nombre, para saber de quién son en las listas de sombreadores de la nave
+const NOMBRES = new Map([[FRAG_PLANETA, 'planeta'], [FRAG_ANILLO, 'anillo'], [FRAG_ESTRELLA, 'estrella'], [FRAG_CORONA, 'corona'], [FRAG_AGUJERO, 'agujero'], [FRAG_REJILLA, 'rejilla'], [FRAG_FRESNEL, 'esfera'], [FRAG_ANCHA, 'zona']]);
 const rgb = (h) => new THREE.Color(h);
 const V = () => new THREE.Vector3();
 
@@ -208,7 +224,7 @@ class Cinta {
     for (const k of ['position', 'ant', 'sig']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(6 * n), 3).setUsage(THREE.DynamicDrawUsage));
     for (let i = 0; i < n; i++) { dato.set([-1, i / (cerrada ? n : n - 1), 1, i / (cerrada ? n : n - 1)], 4 * i); const a = 2 * i, b = 2 * ((i + 1) % n); if (i < n - 1 || cerrada) idx.push(a, a + 1, b, b, a + 1, b + 1); }
     g.setAttribute('dato', new THREE.BufferAttribute(dato, 2)); g.setIndex(idx);
-    this.mat = new THREE.ShaderMaterial({ ...aditivo, side: THREE.DoubleSide, vertexShader: VERT_CINTA, fragmentShader: FRAG_CINTA, uniforms: { uColor: { value: rgb(color) }, uAlfa: { value: alfa }, uAncho: { value: ancho }, uRes: { value: new THREE.Vector2(1000, 800) }, uFase: { value: -1 }, uMin: { value: minimo }, uTrazos: { value: trazos }, uT: { value: 0 }, uHasta: { value: -1 } } });
+    this.mat = new THREE.ShaderMaterial({ ...aditivo, name: 'orbitas:cinta', side: THREE.DoubleSide, vertexShader: VERT_CINTA, fragmentShader: FRAG_CINTA, uniforms: { uColor: { value: rgb(color) }, uAlfa: { value: alfa }, uAncho: { value: ancho }, uRes: { value: new THREE.Vector2(1000, 800) }, uFase: { value: -1 }, uMin: { value: minimo }, uTrazos: { value: trazos }, uT: { value: 0 }, uHasta: { value: -1 } } });
     this.malla = new THREE.Mesh(g, this.mat); this.malla.frustumCulled = false; this.malla.renderOrder = 2;
     this.malla.onBeforeRender = (r) => r.getDrawingBufferSize(this.mat.uniforms.uRes.value);
     this.puntos = new Float32Array(3 * n);
@@ -256,7 +272,7 @@ export class Holograma {
   }
 
   _r(x) { this._res.push(x); return x; }
-  _mat(o) { return this._r(new THREE.ShaderMaterial(o)); }
+  _mat(o) { return this._r(new THREE.ShaderMaterial({ name: `orbitas:${NOMBRES.get(o.fragmentShader) ?? 'marca'}`, ...o })); }
 
   _crear() {
     const { sim } = this, g = this.raiz, geoP = this._r(new THREE.SphereGeometry(1, this.puente ? 28 : 56, this.puente ? 20 : 40)), geoL = this._r(new THREE.SphereGeometry(1, 22, 16));
@@ -285,12 +301,12 @@ export class Holograma {
     const c = nodo.c, clase = c.subtipo, compacta = clase === 'neutrones' || clase === 'pulsar' || clase === 'magnetar' || clase === 'estrella-quark', sem = (c.indice * 7.31) % 50;
     const col = rgb(c.color); col.lerp(col.clone().multiply(col), 0.5); // el tono se lava al brillar: se carga antes
     if (clase === 'agujero-negro') {
-      const m = this._mat({ transparent: true, depthWrite: false, vertexShader: VERT_CARTEL, fragmentShader: FRAG_AGUJERO, defines: { OCTAVAS: 3 }, uniforms: { uTam: { value: 6.4 }, uColor: { value: rgb(0xffb070) }, uT: { value: 0 }, uFuerza: { value: 1.6 } } });
+      const m = this._mat({ transparent: true, depthWrite: false, vertexShader: VERT_CARTEL, fragmentShader: FRAG_AGUJERO, uniforms: { uOctavas: { value: 3 }, uTam: { value: 6.4 }, uColor: { value: rgb(0xffb070) }, uT: { value: 0 }, uFuerza: { value: 1.6 } } });
       const s = new THREE.Mesh(this._plano, m); s.frustumCulled = false; s.renderOrder = 3; nodo.grupo.add(s); nodo.mats = [m];
       return;
     }
-    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_ESTRELLA, defines: { OCTAVAS: Math.min(4, this.octavas) }, uniforms: { uColor: { value: col }, uT: { value: 0 }, uSem: { value: sem }, uNucleo: { value: compacta ? 1.4 : 0.12 }, uBrillo: { value: compacta ? 1.6 : 1.12 } } });
-    const mu = 4.4, k = this._mat({ ...aditivo, vertexShader: VERT_CARTEL, fragmentShader: FRAG_CORONA, defines: { OCTAVAS: 2 }, uniforms: { uTam: { value: 2 * mu }, uColor: { value: col.clone() }, uT: { value: 0 }, uSem: { value: sem }, uR: { value: 0.96 / mu }, uFuerza: { value: compacta ? 1.5 : 1 } } });
+    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_ESTRELLA, uniforms: { uOctavas: { value: Math.min(4, this.octavas) }, uColor: { value: col }, uT: { value: 0 }, uSem: { value: sem }, uNucleo: { value: compacta ? 1.4 : 0.12 }, uBrillo: { value: compacta ? 1.6 : 1.12 } } });
+    const mu = 4.4, k = this._mat({ ...aditivo, vertexShader: VERT_CARTEL, fragmentShader: FRAG_CORONA, uniforms: { uOctavas: { value: 2 }, uTam: { value: 2 * mu }, uColor: { value: col.clone() }, uT: { value: 0 }, uSem: { value: sem }, uR: { value: 0.96 / mu }, uFuerza: { value: compacta ? 1.5 : 1 } } });
     const halo = new THREE.Mesh(this._plano, k); halo.frustumCulled = false; halo.renderOrder = 1;
     nodo.malla = new THREE.Mesh(geo, m); nodo.grupo.add(nodo.malla, halo); nodo.mats = [m, k]; nodo.halo = k; nodo.fuerza = k.uniforms.uFuerza.value;
     if (compacta) {
@@ -309,11 +325,11 @@ export class Holograma {
       uSol: { value: Array.from({ length: MAX_SOLES }, () => new THREE.Vector4(0, 0, 0, 0.01)) }, uLuz: { value: Array.from({ length: MAX_SOLES }, () => rgb(0)) }, uOcl: { value: Array.from({ length: MAX_OCL }, () => new THREE.Vector4()) },
     };
     if (c.tipo === 'luna') u.uF.value.z *= a.fam === 1 ? 0.5 : 1;
-    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_PLANETA, defines: { OCTAVAS: c.tipo === 'luna' ? 3 : this.octavas, FAMILIA: a.fam }, uniforms: u });
+    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_PLANETA, defines: { FAMILIA: a.fam }, uniforms: { uOctavas: { value: c.tipo === 'luna' ? 3 : this.octavas }, ...u } });
     nodo.malla = new THREE.Mesh(geo, m); nodo.grupo.add(nodo.malla);
     if (c.datos?.anillos) {
       const gr = this._anillo || (this._anillo = this._r(new THREE.RingGeometry(1.35, 2.4, 96, 1)));
-      const ma = this._mat({ transparent: true, side: THREE.DoubleSide, depthWrite: false, defines: { OCTAVAS: 2 }, uniforms: { uPal: u.uPal, uSem: u.uSem, uSol: u.uSol, uLuz: u.uLuz, uOcl: u.uOcl, uApaga: u.uApaga, uEje: { value: new THREE.Matrix3() } },
+      const ma = this._mat({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uOctavas: { value: 2 }, uPal: u.uPal, uSem: u.uSem, uSol: u.uSol, uLuz: u.uLuz, uOcl: u.uOcl, uApaga: u.uApaga, uEje: { value: new THREE.Matrix3() } },
         vertexShader: 'uniform mat3 uEje; varying vec3 vP,vQ; void main(){ vP=position; vQ=uEje*position; gl_Position=projectionMatrix*modelViewMatrix*vec4(vQ,1.); }', fragmentShader: FRAG_ANILLO });
       nodo.anillo = new THREE.Mesh(gr, ma); nodo.anillo.frustumCulled = false; nodo.anillo.renderOrder = 1; nodo.grupo.add(nodo.anillo);
     }
@@ -323,7 +339,7 @@ export class Holograma {
     const m = this._r(new THREE.MeshBasicMaterial({ color: 0xe8f6ff }));
     nodo.malla = new THREE.Mesh(geo, m); nodo.grupo.add(nodo.malla);
     const cola = nodo.cola = this._r(new Cinta(24, { color: COLOR.cometa, ancho: 7, alfa: 0.5, cerrada: false }));
-    cola.mat.fragmentShader = `uniform vec3 uColor; uniform float uAlfa; varying float vLado,vFase; void main(){ float k=pow(1.-vFase,2.2)*exp(-5.*vLado*vLado*(1.+2.*(1.-vFase))); gl_FragColor=vec4(uColor*k*uAlfa,1.); ${FIN} }`;
+    cola.mat.fragmentShader = `uniform vec3 uColor; uniform float uAlfa; varying float vLado,vFase; void main(){ float c=clamp(1.-vFase,0.,1.), k=pow(c,2.2)*exp(-5.*vLado*vLado*(1.+2.*c)); gl_FragColor=vec4(uColor*k*uAlfa,1.); ${FIN} }`;
     this.raiz.add(cola.malla);
   }
 
@@ -384,7 +400,7 @@ export class Holograma {
   }
 
   _marcas() {
-    const aro = `uniform vec3 uColor; uniform float uT,uPx; varying vec2 vU; void main(){ float r=length(vU), a=atan(vU.y,vU.x)+uT*.35, w=1.5/uPx, g=smoothstep(.5,.5+6./uPx,abs(sin(a*1.5))), f=clamp(130./uPx,.3,1.); gl_FragColor=vec4(uColor*(smoothstep(w*1.6,w*.4,abs(r-.92))*g+smoothstep(w*1.2,0.,abs(r-.92+5./uPx))*.4)*f,1.); ${FIN} }`;
+    const aro = `uniform vec3 uColor; uniform float uT,uPx; varying vec2 vU; ${ANG} void main(){ float r=length(vU), a=ang(vU)+uT*.35, w=1.5/uPx, g=smoothstep(.5,.5+6./uPx,abs(sin(a*1.5))), f=clamp(130./uPx,.3,1.); gl_FragColor=vec4(uColor*(smoothstep(w*1.6,w*.4,abs(r-.92))*g+smoothstep(w*1.2,0.,abs(r-.92+5./uPx))*.4)*f,1.); ${FIN} }`;
     this.aro = this._cartel(aro, COLOR.brillo, 1); this.aro.visible = false; this.raiz.add(this.aro);
     this.aroDestino = this._cartel(aro, COLOR.destino, 1); this.aroDestino.visible = false; this.raiz.add(this.aroDestino);
     const rombo = `uniform vec3 uColor; varying vec2 vU; void main(){ float d=abs(vU.x)+abs(vU.y); gl_FragColor=vec4(uColor*(smoothstep(.1,.02,abs(d-.7))+smoothstep(.28,.1,d)),1.); ${FIN} }`;
@@ -409,7 +425,7 @@ export class Holograma {
   /*  Actualización                                                     */
   /* ================================================================ */
 
-  setModo(m) { this.mapa.setModo(m); this._refrescarOrbitas(true); this.ponerRuta(this._pred); }
+  setModo(m) { this.mapa.setModo(m); this._refrescarOrbitas(true); this.ponerRuta(this._pred, this._maniobras); }
 
   _refrescarOrbitas(todas = false) {
     const conOrbita = this.nodos.filter((n) => n.orbita && !n.c.destruido), poner = (n) => n.orbita.poner(this.mapa.orbita(n.c, N_ORBITA));
@@ -532,7 +548,8 @@ export class Holograma {
     if (o.malla.visible) { const q = _p; mapa.posicion(dom, q); o.malla.position.set(q[0], q[1], q[2]); if (this._domNave !== dom.id || !((this._cadaNave = (this._cadaNave || 0) + 1) % 20)) { o.poner(mapa.orbita('nave', 96)); this._domNave = dom.id; } o.seguir(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
     // Ruta prevista
     const r = this.ruta;
-    r.malla.visible = !!this._pred && this.capas.ruta;
+    if (this._trazo) { const tope = performance.now() + (this.puente ? 1.2 : 3); do { if (this._trazo.next().done) { this._trazo = null; break; } } while (performance.now() < tope); }
+    r.malla.visible = !!this._pred && !this._trazo && this.capas.ruta;
     if (r.malla.visible) {
       const c = mapa.posicion(this._centroRuta, _p); r.malla.position.set(c[0], c[1], c[2]); r.mat.uniforms.uT.value = this.t * 0.7;
       const T = this._pred.tiempos; r.mat.uniforms.uHasta.value = buscarFase(T, this._fases, sim.t);
@@ -540,18 +557,20 @@ export class Holograma {
     } else for (const h of this._hitos) h.s.visible = false;
   }
 
-  /** Dibuja una predicción (plan.prediccion o sim.predict) o la quita con null. */
+  /** Dibuja una predicción (plan.prediccion o sim.predict) o la quita con null. Aparece en unos pocos fotogramas: se traza a ratos, desde update. */
   ponerRuta(pred, maniobras = []) {
-    this._pred = pred && pred.tiempos?.length > 1 ? pred : null;
+    this._pred = pred && pred.tiempos?.length > 1 ? pred : null; this._maniobras = maniobras;
     for (const h of this._hitos) { this.raiz.remove(h.s); h.s.material.dispose(); }
-    this._hitos = [];
-    if (!this._pred) return;
+    this._hitos = []; this._trazo = this._pred ? this._trazar(this._pred, maniobras) : null;
+  }
+
+  *_trazar(pred, maniobras) {
     const { sim, mapa } = this, T = pred.tiempos, n = T.length;
     // Se dibuja respecto al cuerpo que domina la mayor parte del viaje
     const cuenta = new Map(); for (const d of pred.dominantes) cuenta.set(d, (cuenta.get(d) || 0) + 1);
     let id = [...cuenta].sort((a, b) => b[1] - a[1])[0][0]; id = typeof id === 'number' ? sim.cuerpos[id].id : id;
     const c = sim.cuerpo(id); this._centroRuta = c && (c.tipo === 'estrella' || c.virtual) ? c.id : c?.padre || sim.raiz.id;
-    const q = mapa.trayectoria(pred, this._centroRuta), m = this.ruta.n, out = new Float32Array(3 * m), largo = new Float64Array(n);
+    const q = yield* mapa.trayectoriaPorPartes(pred, this._centroRuta), m = this.ruta.n, out = new Float32Array(3 * m), largo = new Float64Array(n);
     for (let i = 1; i < n; i++) largo[i] = largo[i - 1] + Math.hypot(q[3 * i] - q[3 * i - 3], q[3 * i + 1] - q[3 * i - 2], q[3 * i + 2] - q[3 * i - 1]);
     const L = largo[n - 1] || 1; this._fases = largo.map((x) => x / L); let i = 0; const punto = (s) => { while (i < n - 2 && largo[i + 1] < s) i++; const h = largo[i + 1] - largo[i], f = h > 0 ? clamp((s - largo[i]) / h, 0, 1) : 0; return [0, 1, 2].map((k) => q[3 * i + k] + (q[3 * i + 3 + k] - q[3 * i + k]) * f); };
     for (let k = 0; k < m; k++) out.set(punto((L * k) / (m - 1)), 3 * k);

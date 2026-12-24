@@ -62,7 +62,7 @@ export function crearVolumen(ctx, o) {
         if (tt.y > tt.x) {
           float largo = tt.y - tt.x, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           float ant = 0.0;
-          for (int i = 0; i < PASOS; i++) {
+          for (int i = uCero; i < PASOS; i++) {                    // desde uCero: ver GLSL.ruido3DTex
             float k = (float(i) + jit) / float(PASOS), s = k * (uCurva + (1.0 - uCurva) * k);
             float ds = largo * (uCurva + 2.0 * (1.0 - uCurva) * k) / float(PASOS), t = tt.x + largo * s;
             #if PUNTOS > 0
@@ -101,6 +101,7 @@ export function crearVolumen(ctx, o) {
   });
   const escVol = new THREE.Scene(), escFil = new THREE.Scene(), camVol = new THREE.Camera();
   const mv = new THREE.Mesh(tri, matVol), mf = new THREE.Mesh(tri, matFil); mv.frustumCulled = mf.frustumCulled = false; escVol.add(mv); escFil.add(mf); escVol.matrixWorldAutoUpdate = escFil.matrixWorldAutoUpdate = false;
+  ctx.aparte?.(escVol); ctx.aparte?.(escFil);
 
   // composición en la escena del anfitrión: un triángulo de pantalla completa situado a la profundidad de vista pedida
   const uc = { tVol: { value: rtF.texture }, uProf: { value: 1000 * U } };

@@ -1,7 +1,7 @@
 // Qué nivel de calidad le toca a cada equipo y cómo se recuerda.
 //
 // Medir antes de embarcar engaña: una tarjeta que va sobrada baja sola de velocidad y tarda lo mismo haciendo menos trabajo. Una
-// RTX 3090 salía con 19 ms por fotograma, bajaba de «ultra» a «medio» y no volvía. Por eso:
+// de gama alta salía con 19 ms por fotograma, bajaba de «ultra» a «medio» y no volvía. Por eso:
 //   1. si se reconoce el modelo de la tarjeta, se empieza en el nivel que le toca y no se mide nada;
 //   2. si el navegador lo oculta o no se conoce, se mide una sola vez, con la tarjeta caliente, y se recuerda;
 //   3. a bordo solo se mueve la resolución, y muy pocas veces (`timon`). Lo que cuenta para el nivel son los fotogramas de verdad,

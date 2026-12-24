@@ -30,6 +30,22 @@ export function colorear(geo, color, brillo = 1) {
   return geo;
 }
 
+/**
+ * Colores de vértice a prueba de multimuestreo. Una tira de neón vista de lejos es más fina que un píxel, y ahí la
+ * gráfica lee el color fuera del triángulo: puede salir un número disparado que el resplandor de la nave convierte en
+ * una mancha o en un cuadro negro. Con `centroid` se lee siempre dentro, y el tope quita lo que quede.
+ */
+export function colorSeguro(material) {
+  const dentro = t => t.replaceAll('varying', 'centroid varying');
+  material.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <color_pars_vertex>', dentro(THREE.ShaderChunk.color_pars_vertex));
+    s.fragmentShader = s.fragmentShader.replace('#include <color_pars_fragment>', dentro(THREE.ShaderChunk.color_pars_fragment))
+      .replace('#include <color_fragment>', THREE.ShaderChunk.color_fragment.replaceAll('vColor', 'clamp(vColor, 0.0, 4.0)'));
+  };
+  material.customProgramCacheKey = () => 'recreativas:color-seguro';
+  return material;
+}
+
 /** Junta geometrías (con o sin índice) que tengan los mismos atributos y suelta las originales. */
 export function unir(geos) {
   const planas = geos.map(g => (g.index ? g.toNonIndexed() : g));

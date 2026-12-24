@@ -8,6 +8,7 @@
 // También vale como ?sala=… en la query, y en forma corta: #puente, #universo-izaro, #museo-verdanza, #sistema-<semilla>, #plano.
 // Dentro de la web (iframe del mismo origen) la nave avisa al padre con
 // postMessage { fuente: 'malkevnia', evento, detalle } y acepta { fuente: 'malkevnia-web', orden: 'sala', id }.
+// Con la nave ya cargada, la web la mueve con Malkevnia.ir(enlace) (ir.js) y la duerme con Malkevnia.dormir(si) (siesta.js).
 
 const SALAS = ['pasillo', 'maquinas', 'recreativa', 'proyeccion', 'bitacora', 'camarote', 'juegos', 'biblioteca', 'ordenador', 'esclusa', 'puente'];
 const ALIAS = { cine: 'proyeccion', kallax: 'juegos', libreria: 'biblioteca', libros: 'biblioteca', blog: 'bitacora', 'sala-de-juegos': 'juegos', 'sala-recreativa': 'recreativa', 'sala-de-proyeccion': 'proyeccion', 'sala-de-maquinas': 'maquinas', motor: 'maquinas', consola: 'ordenador', terminal: 'ordenador', capitan: 'camarote', 'camarote-del-capitan': 'camarote', airlock: 'esclusa', compuerta: 'esclusa' };

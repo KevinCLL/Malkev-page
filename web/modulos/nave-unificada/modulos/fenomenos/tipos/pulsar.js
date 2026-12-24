@@ -2,6 +2,7 @@
 // Está anclado al cielo de la nave. El eje de giro se elige para que uno de los dos haces pase por la nave una vez por vuelta:
 // entonces la burbuja se enciende, las pantallas se llenan de estática y un viento de partículas cruza el casco.
 import * as THREE from 'three';
+import { previoRuido2D } from '../nucleo.js';
 import { crearEstelas, crearHalos, quad } from '../particulas.js';
 
 const RAD = Math.PI / 180;
@@ -10,6 +11,9 @@ export default {
   id: 'pulsar',
   nombre: 'Púlsar',
   defaults: { intensidad: 0.75, duracion: 30, aviso: 6, periodo: 2.6, direccion: null, distancia: 9000, apertura: 4.6 },
+
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo() { yield* previoRuido2D(); },
 
   crear(ctx, p) {
     const { grupo, U, nave, util, rnd, glsl, uniformes } = ctx;

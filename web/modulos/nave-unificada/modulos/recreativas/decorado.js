@@ -8,7 +8,7 @@
  *   d.actualizar(dt)
  */
 import * as THREE from 'three';
-import { lienzo, texturaDe, fijar, colorear, unir, tubo } from './piezas.js';
+import { lienzo, texturaDe, fijar, colorear, colorSeguro, unir, tubo } from './piezas.js';
 import { rgba, crearSonido, asegurarAudio, limitar } from './nucleo.js';
 
 const TITULO = '"Orbitron", "Exo 2", system-ui, sans-serif';
@@ -295,7 +295,7 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   const cPinza = lienzo(512, 648); pintarPinza(cPinza);
   const texPinza = texturaDe(cPinza), matPinza = new THREE.MeshBasicMaterial({ map: texPinza, toneMapped: false }); matPinza.color.setScalar(0.92);
   const matCristal = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.09, roughness: 0.08, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
-  const matDentro = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const matDentro = colorSeguro(new THREE.MeshBasicMaterial({ name: 'recreativas:pinza', vertexColors: true, toneMapped: false }));
   disponer.push(texPinza, matPinza, matCristal, matDentro);
   pieza(pinza, new THREE.BoxGeometry(an, suelo, an), mats.cuerpo, 0, suelo / 2, 0);
   pieza(pinza, new THREE.BoxGeometry(an, 0.3, an), mats.cuerpo, 0, techo + 0.15, 0);
@@ -329,7 +329,7 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
       monton.push({ x, z, y: suelo + capa * 0.085, giro: azar() * TAU, ladeo: (azar() - 0.5) * 0.9, color: Math.floor(azar() * COLORES.length), arriba: capa > 0 });
     }
   }
-  const matPeluches = matDentro.clone(); disponer.push(matPeluches);   // aparte: una malla con ejemplares compila otro programa
+  const matPeluches = colorSeguro(matDentro.clone()); disponer.push(matPeluches);   // aparte: una malla con ejemplares compila otro programa
   const peluches = new THREE.InstancedMesh(geoPeluche, matPeluches, monton.length);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), UNO = new THREE.Vector3(1, 1, 1), NADA = new THREE.Vector3(0, 0, 0);
   const colocar = (malla, i, p, escala = UNO) => { Q.setFromEuler(E.set(p.ladeo || 0, p.giro || 0, (p.ladeo || 0) * 0.6)); malla.setMatrixAt(i, M4.compose(P.set(p.x, p.y, p.z), Q, escala)); malla.instanceMatrix.needsUpdate = true; };
@@ -346,7 +346,7 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   const V = (x, y) => new THREE.Vector3(x, y, 0);
   const geoGarfio = tubo([V(0, 0), V(0.048, -0.045), V(0.05, -0.085), V(0.014, -0.125)], 0.0055, 7), garfios = [];
   for (let i = 0; i < 3; i++) { const eje = new THREE.Group(); eje.rotation.y = i * TAU / 3 + 0.5; const g = new THREE.Mesh(geoGarfio, matGarra); g.position.set(0.022, -0.02, 0); eje.add(g); cabeza.add(eje); garfios.push(g); }
-  const matCarga = matDentro.clone(); const carga = new THREE.Mesh(geoPeluche, matCarga); carga.visible = false; pinza.add(carga);
+  const matCarga = colorSeguro(matDentro.clone()); const carga = new THREE.Mesh(geoPeluche, matCarga); carga.visible = false; pinza.add(carga);
   pinza.add(rail, carro, cable, cabeza);
   disponer.push(rail.geometry, carro.geometry, cable.geometry, tapa.geometry, geoGarfio, matCarga, peluches);
   const g = { x: 0.1, z: -0.05, y: ALTO, abierta: 1 };
@@ -361,7 +361,7 @@ export function crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nul
   /* ----- peluches ganados: se sientan en el sofá */
   const leer = () => { try { const v = JSON.parse(localStorage.getItem(CLAVE) || '[]'); return Array.isArray(v) ? v.filter(n => COLORES[n]).slice(0, SITIOS) : []; } catch { return []; } };
   let ganados = leer();
-  const matSuave = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: 0x1a1026 }); disponer.push(matSuave);
+  const matSuave = colorSeguro(new THREE.MeshStandardMaterial({ name: 'recreativas:peluches', vertexColors: true, roughness: 0.95, emissive: 0x1a1026 })); disponer.push(matSuave);
   const zS = -D + 1.45;
   const sitios = [[-0.72, 0.5, 0.1, 0.35], [0.7, 0.5, 0.06, -0.3], [-0.3, 0.5, 0.02, 0.1], [0.26, 0.5, 0.14, -0.15], [-1.04, 0.62, -0.05, 0.6], [1.04, 0.62, 0.02, -0.5], [0.05, 0.82, -0.33, 0]].map(([x, y, z, giro]) => ({ x, y, z: zS + z, giro, ladeo: 0 }));
   const enSofa = new THREE.InstancedMesh(geoPeluche, matSuave, SITIOS); enSofa.frustumCulled = false; grupo.add(enSofa); disponer.push(enSofa);

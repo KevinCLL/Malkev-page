@@ -1,18 +1,23 @@
-// Arranque: el telón, la preparación de las salas y la elección de la calidad.
+// Arranque: el telón, la preparación de la nave y la elección de la calidad.
 //
 // La nave empezaba a pintar en cuanto arrancaba, con los módulos todavía llegando. Cada módulo trae luces y
 // materiales, y cada cambio obligaba a la tarjeta gráfica a compilar otra vez casi toda la nave detrás de la
 // pantalla de inicio (187 programas compilados para usar 77). Ahora:
 //
 //   1. con el telón echado no se dibuja nada hasta que todos los módulos están en su sitio;
-//   2. se compilan los shaders una sola vez, se suben las texturas y se dibuja cada sala una vez a escondidas, que
-//      es lo que quita los tirones de la primera visita;
-//   3. la calidad es la que le toca a la tarjeta gráfica o la que aguantó en la última visita (calidad.js); solo se mide una
+//   2. la tarjeta compila mientras se montan (adelanto.js). A la vez se calcula la luz, se manda la geometría y otros hilos
+//      hacen las texturas de paredes y suelos. Nadie estrena un sombreador hasta que la cola se ha vaciado;
+//   3. cada pieza se dibuja una vez a escondidas, en pequeño, y se hacen las fotos de los reflejos (estreno.js): es lo que quita
+//      los tirones de la primera visita a cada sala;
+//   4. la calidad es la que le toca a la tarjeta gráfica o la que aguantó en la última visita (calidad.js); solo se mide una
 //      tarjeta que nadie conoce. Durante la visita se mueve la resolución: cambiar de nivel recompila la nave y se nota;
-//   4. se levanta el telón. Quien pulse EMBARCAR antes de tiempo entra solo en cuanto esté lista.
+//   5. se levanta el telón. Quien pulse EMBARCAR antes de tiempo entra solo en cuanto esté lista.
 
 import { NIVELES, recordado, anotar, enAuto, desconocida, techo, escalaInicial } from './calidad.js';
 import { empieza, acaba, hito, apuntar } from './diagnostico.js';
+import { aplazarReflejos } from './adelanto.js';
+import { crearEstreno } from './estreno.js';
+import { comprobarTarjeta } from './tarjeta.js';
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 // ceder el turno: setTimeout(0) espera 4 ms cada vez en cuanto se encadenan unos cuantos, y aquí hay cientos
@@ -43,29 +48,13 @@ export function echarTelon(M) {
     if (RP) RP.render(M.renderer, M.scene, M.camera, c); else if (c) c.render(); else M.renderer.render(M.scene, M.camera);
   };
   M.setRender = fn => { propio = typeof fn === 'function' ? fn : null; };
-  // preguntar a la tarjeta por los errores de cada sombreador la hace esperar cuatro veces por programa; solo en las pruebas
-  M.renderer.debug.checkShaderErrors = !!window.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);
-  try { calentarReflejos(M); } catch (e) { console.warn('reflejos', e); }
+  try { aplazarReflejos(M.THREE, M.renderer); } catch (e) { console.warn('reflejos', e); }
   ponerEnNave((dt, t) => { tiempo = t; if (!abierto || retenido) return; const a = performance.now(); pintar(dt, t); apuntar('dibujar', performance.now() - a); });
   raiz.classList.add('mk-telon');
   const abrir = () => { if (abierto) return; abierto = true; clearTimeout(seguro); requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('mk-telon'))); };
   const seguro = setTimeout(abrir, 90000);                       // si la capa no llegara a cargar
   addEventListener('malkevnia:start', abrir, { once: true });
   return telon = { pintar, abrir, get abierto() { return abierto; }, retener(v) { retenido = !!v; } };
-}
-
-/**
- * Tres módulos preparan fotos de reflejo con el PMREMGenerator de Three mientras se cargan. Cada uno lo creaba, lo usaba y lo tiraba, y su
- * programa se compilaba otra vez detrás de todos los de la nave, con la página esperando. Con uno vivo desde el principio ya está hecho
- * cuando lo piden: Three reutiliza los programas iguales.
- */
-function calentarReflejos({ THREE: T, renderer }) {
-  const g = new T.PMREMGenerator(renderer), escena = new T.Scene(), tono = renderer.toneMapping, destino = renderer.getRenderTarget();
-  g._setSize(256); const papel = g._allocateTargets(), plano = new T.PlaneGeometry();
-  escena.add(new T.Mesh(plano, g._blurMaterial), new T.Mesh(plano, new T.MeshBasicMaterial({ name: 'PMREM.Background', side: T.BackSide, depthWrite: false, depthTest: false })));
-  renderer.toneMapping = T.NoToneMapping; renderer.setRenderTarget(papel);
-  try { renderer.compile(escena, new T.PerspectiveCamera()); } finally { renderer.toneMapping = tono; renderer.setRenderTarget(destino); }
-  papel.dispose();
 }
 
 /* ---------- 2 · EMBARCAR antes de tiempo ---------- */
@@ -95,23 +84,24 @@ export function vigilarEmbarque(boton, { tope = 30000 } = {}) {
 /* ---------- 3 · preparación ---------- */
 const TURNO = { inicio: 14, jugando: 3 };   // ms por turno: con la pantalla de inicio delante y ya a bordo
 
-const texturasDe = escena => {
+const texturasDe = (escena, renderer) => {
   const l = new Set();
   const mete = t => { if (t?.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture) l.add(t); };
   escena.traverse(o => {
     for (const m of [].concat(o.material || [])) {
       for (const k in m) mete(m[k]);
-      if (m.uniforms) for (const u of Object.values(m.uniforms)) { if (Array.isArray(u?.value)) u.value.forEach(mete); else mete(u?.value); }
+      const u = m.uniforms || renderer.properties.get(m).uniforms;       // las que pone un parche al compilar solo salen ahí
+      for (const k in u) { const v = u[k]?.value; if (Array.isArray(v)) v.forEach(mete); else mete(v); }
     }
   });
   return [...l];
 };
 const cargada = t => { const i = t.image; if (!i || t.version === 0) return false; if (i.complete === false) return false; return Array.isArray(i) ? i.every(x => x && x.complete !== false) : (i.width ?? i.videoWidth ?? 1) > 0; };
 
-export async function preparar({ M, RP, jugando = () => false, alAvanzar = () => {}, alCambiar = () => {}, fuera = () => false }) {
+export async function preparar({ M, RP, adelanto = null, jugando = () => false, alAvanzar = () => {}, alCambiar = () => {}, fuera = () => false }) {
   const { renderer, scene, camera, player } = M, gl = renderer.getContext(), T = M.THREE;
   const t0 = performance.now(), res = { nivel: null, ms: 0, programas: 0, texturas: 0, medidas: [] };
-  const equipo = RP?.detect?.(renderer) || {};
+  let equipo = RP?.detect?.(renderer) || {};
   const respiro = () => (jugando() ? espera(60) : turno());
   // hasta que la tarjeta gráfica haya acabado lo pedido. Sin esperarla, una modesta acumula la nave entera en la cola y se
   // congela justo al embarcar, con la barra ya en el 100 %
@@ -123,20 +113,28 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
   const luz = () => M.extensiones?.iluminacion?.pipeline || null;
   const nivelActual = () => RP?.ajustes?.()?.nombre || 'medio';
 
+  // ¿Están los sombreadores? Se pregunta empezando por el último: el navegador solo lleva la cuenta de los 128 más nuevos, y por los demás
+  // pregunta a la tarjeta, que para la página hasta que vacía su cola. Cuando los nuevos están, la cola ya ha pasado.
+  async function listos(tope = 60000) {
+    for (const t1 = performance.now(); performance.now() - t1 < tope;) {
+      const l = renderer.info.programs || []; let i = l.length - 1;
+      while (i >= 0 && (!l[i].isReady || l[i].isReady())) i--;
+      if (i < 0) return; alAvanzar(.7 * (1 - (i + 1) / l.length)); await espera(8);
+    }
+  }
+
   /* --- shaders: el programa depende de a dónde se pinte (búfer lineal con postproceso, pantalla sin él) --- */
   async function compilar() {
-    const dibujos = setInterval(() => { const l = renderer.info.programs || []; if (l.length) alAvanzar(.7 * l.filter(p => !p.isReady || p.isReady()).length / l.length); }, 250);
     try {
-      const il = luz(); let promesa;
-      if (il?.preparar) promesa = il.preparar();
-      else {
-        const conPost = !!M.composer && RP?.ajustes?.()?.postproceso !== false, destino = renderer.getRenderTarget();
-        const bufer = conPost ? new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }) : null;   // basta uno mínimo del mismo tipo
-        try { renderer.setRenderTarget(bufer); promesa = renderer.compileAsync ? renderer.compileAsync(scene, camera) : void renderer.compile(scene, camera); }
-        finally { renderer.setRenderTarget(destino); bufer?.dispose(); }
-      }
-      await Promise.race([Promise.resolve(promesa), espera(60000)]);
-    } catch (e) { console.warn('preparar: shaders', e); } finally { clearInterval(dibujos); }
+      const il = luz();
+      if (il?.objetivoHDR || !il) {
+        const conPost = conHDR(), destino = renderer.getRenderTarget();
+        const bufer = conPost ? (il ? il.objetivoHDR() : new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })) : null;   // basta uno mínimo del mismo tipo
+        il?.pedirInternos?.();                     // los de sus pases, que no cuelgan de ninguna pieza
+        try { renderer.setRenderTarget(bufer); renderer.compile(scene, camera); } finally { renderer.setRenderTarget(destino); if (!il) bufer?.dispose(); }
+      } else await il.preparar?.();
+      await listos();
+    } catch (e) { console.warn('preparar: shaders', e); }
   }
 
   /* --- luz rebotada: se calculó con la nave a medio montar --- */
@@ -153,8 +151,9 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
   }
 
   /* --- texturas: se decodifican fuera del hilo principal y se suben unas pocas por turno --- */
+  // Van detrás de los sombreadores: mientras la tarjeta compila no recoge imágenes, y con el búfer lleno la página se quedaba parada
   async function subirTexturas(desde, hasta) {
-    const todas = texturasDe(scene).filter(cargada);
+    const todas = texturasDe(scene, renderer).filter(cargada);
     await Promise.race([Promise.allSettled(todas.map(t => (t.image instanceof HTMLImageElement && t.image.decode ? t.image.decode() : null))), espera(6000)]);
     for (let i = 0; i < todas.length;) {
       const t1 = performance.now(), tope = jugando() ? TURNO.jugando : TURNO.inicio;
@@ -174,30 +173,16 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
   };
   const salas = M.layout?.rooms || [];
   const vistas = salas.flatMap(r => r.spawn ? [{ sala: r.id, x: r.spawn.x, z: r.spawn.z, yaw: r.spawn.yaw }] : []);
-  // Una vuelta por todas las salas para que la tarjeta gráfica tenga ya cada geometría, textura y sombreador. Para que con
-  // una mirada por sala baste, se dibuja también lo que queda a la espalda y lo que cada módulo tiene escondido hasta que
-  // alguien se acerca (la sala de máquinas son 25 MB que se subían de golpe al abrir su puerta).
-  function sinRecortes(fn) {
-    const piezas = [], grupos = [];
-    scene.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) piezas.push(o); });
-    const mira = o => {
-      if (o.visible) return void o.children.forEach(mira);
-      let n = 0, luz = false; o.traverse(q => { if (q.isLight) luz = true; else if (q.isMesh || q.isPoints) n++; });
-      if (n >= 10 && !luz) grupos.push(o);        // con luces dentro no: cambiaría su número y se recompilaría la nave
-    };
-    scene.children.forEach(mira);
-    for (const o of piezas) o.frustumCulled = false; for (const g of grupos) g.visible = true;
-    try { fn(); } finally { for (const o of piezas) o.frustumCulled = true; for (const g of grupos) g.visible = false; }
-  }
+  const conHDR = () => { const il = luz(); return il ? !!il.rasgos.hdr : !!M.composer && RP?.ajustes?.()?.postproceso !== false; };
+  const estreno = crearEstreno(M, { respiro, acabe, jugando, conHDR, comunes: () => adelanto?.comunes || [] });
+  /** Cada pieza dibujada una vez, un fotograma de verdad (pone la luz al día), las fotos de los reflejos y otro fotograma con ellas. */
   async function pasearASolas(de, a) {
-    const il = luz(), total = vistas.length;
+    const il = luz(), tramo = (x, y) => f => alAvanzar(de + (a - de) * (x + (y - x) * f));
     try {
       il?.set?.({ carasPorFrame: 0 });
-      for (let i = 0; !jugando() && i < total; i++) { desde(vistas[i], () => sinRecortes(() => telon.pintar())); await acabe(); alAvanzar(de + (a - de) * .7 * (i + 1) / total); }
-      // y las fotos de los reflejos, de paso: un cubo entero por fotograma
-      il?.set?.({ carasPorFrame: 6 });
-      const quedan = () => il?.motor?.reflejos?.pendientes || 0, n = quedan();
-      for (let i = 0; !jugando() && quedan() && i < 90; i++) { desde(vistas[i % total], () => telon.pintar()); await acabe(); alAvanzar(de + (a - de) * (.7 + .3 * Math.min(1, (i + 1) / n))); }
+      Object.assign(res, await estreno.piezas({ alAvanzar: tramo(0, .55) }));
+      if (!jugando()) { telon.pintar(); await acabe(); res.fotos = await estreno.fotos({ alAvanzar: tramo(.55, 1) }); }
+      if (!jugando()) { telon.pintar(); await acabe(); }
     } finally { il?.set?.({ carasPorFrame: null }); }
   }
 
@@ -218,8 +203,18 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
     return peor;
   }
 
-  empieza('sombreadores'); empieza('luz');
-  await Promise.all([compilar().then(() => acaba('sombreadores')), rehacerLuz().then(() => acaba('luz'))]);
+  /** Las texturas de paredes y suelos las genera la iluminación en otro hilo. Si llegaran a bordo, cada una sería un tirón. */
+  async function obra(tope = 9000) { const m = M.extensiones?.iluminacion?.materiales; if (m?.pendientes) await Promise.race([m.listas(), espera(tope)]); }
+  const fase = (nombre, promesa) => { empieza(nombre); return Promise.resolve(promesa).catch(e => console.warn('preparar:', nombre, e)).then(() => acaba(nombre)); };
+
+  // mientras la tarjeta compila, el procesador calcula la luz y manda la geometría
+  await Promise.all([
+    fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); })),
+    fase('luz', rehacerLuz().then(() => fase('geometría', jugando() ? null : estreno.geometrias().then(n => { res.geometrias = n; })))),
+    fase('obra', obra()),
+  ]);
+  // con la cola vacía preguntar es gratis. Si no era la tarjeta de la última visita, se empieza de nuevo con la buena
+  if (comprobarTarjeta(gl)) { equipo = RP?.detect?.(renderer) || {}; if (enAuto(RP) && !jugando()) { RP.applyPreset(null, null, recordado(equipo.gpu)?.nivel || equipo.recomendado); await compilar(); } }
   empieza('texturas'); await subirTexturas(.7, .85); acaba('texturas');
   // por software cada fotograma cuesta segundos y ya va en «bajo»: ni se pasea ni se mide
   if (!jugando() && telon && (!equipo.software || window.MALKEVNIA_MEDIR)) {
@@ -233,7 +228,7 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
           const ms = (await medir()) / (escala * escala); if (jugando()) break;      // referido a la resolución completa
           res.medidas.push({ nivel, ms: +ms.toFixed(2) });
           const cabe = Math.sqrt(HOLGURA / Math.max(ms, .1));
-          const cambiar = async n => { RP.applyPreset(null, null, n); await compilar(); await subirTexturas(.7, .9); await pasearASolas(.9, .97); };
+          const cambiar = async n => { RP.applyPreset(null, null, n); estreno.olvidar(); await compilar(); await subirTexturas(.7, .9); await pasearASolas(.9, .97); };
           if (cabe < minima && i > 0) { await cambiar(NIVELES[i - 1]); continue; }     // ni con la resolución al mínimo
           if (ms < 4 && i < NIVELES.indexOf(techo(equipo)) && !res.medidas.some(m => NIVELES.indexOf(m.nivel) > i)) { await cambiar(NIVELES[i + 1]); continue; }
           RP.setEscala?.(Math.min(1, Math.max(minima, cabe)));

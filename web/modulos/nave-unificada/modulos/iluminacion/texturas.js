@@ -9,7 +9,7 @@
 // Las texturas son periódicas (se repiten sin costuras).
 //
 // El núcleo es una función autocontenida: se ejecuta en el hilo principal (generación síncrona) y también,
-// convertida a texto, dentro de un Worker (generación asíncrona al cambiar de nivel de calidad).
+// convertida a texto, dentro de unos cuantos Workers (generación asíncrona al cargar y al cambiar de nivel de calidad).
 import * as THREE from 'three';
 
 /* ======================================================================================================
@@ -657,16 +657,16 @@ function nucleo() {
  * Parte que sí depende de THREE: catálogo, caché, Worker y conversión a texturas.
  * ==================================================================================================== */
 
-/** Tamaño físico de cada tipo (m) y relación de resolución con el nivel (resTextura · factor). */
+/** Tamaño físico de cada tipo (m), relación de resolución con el nivel (resTextura · factor) y tope: con 1024 ya hay más detalle del que se ve desde donde uno puede ponerse. */
 export const CATALOGO = {
   pared: { ancho: 1.5, alto: 3.0, factor: 1, aspecto: 0.5 },   // W = N/2, H = N
   casco: { ancho: 2.0, alto: 2.0, factor: 1 },
-  pintura: { ancho: 1.0, alto: 1.0, factor: 1 },
+  pintura: { ancho: 1.0, alto: 1.0, factor: 1, tope: 1024 },
   cepillado: { ancho: 0.6, alto: 0.6, factor: 0.5 },
   suelo: { ancho: 3.0, alto: 3.0, factor: 1 },
-  techo: { ancho: 1.5, alto: 1.5, factor: 1 },
+  techo: { ancho: 1.5, alto: 1.5, factor: 1, tope: 1024 },
   terciopelo: { ancho: 0.4, alto: 0.4, factor: 0.5 },
-  lacado: { ancho: 1.2, alto: 1.2, factor: 1 },
+  lacado: { ancho: 1.2, alto: 1.2, factor: 1, tope: 1024 },
   laminado: { ancho: 0.6, alto: 0.6, factor: 0.25 },
   panelLuz: { ancho: 1.2, alto: 1.2, factor: 0.5 },
   polvo: { ancho: 1.0, alto: 1.0, factor: 0.25 },
@@ -678,7 +678,7 @@ const nucleoLocal = () => (_nucleo ||= nucleo());
 /** Resolución (W, H) de un tipo para una resTextura dada. Mínimo 64 texeles. */
 export function tamano(tipo, resTextura) {
   const c = CATALOGO[tipo] || { factor: 1 };
-  const H = Math.max(64, Math.round(resTextura * c.factor));
+  const H = Math.max(64, Math.min(c.tope || 4096, Math.round(resTextura * c.factor)));
   const W = Math.max(32, Math.round(H * (c.aspecto || 1)));
   return { W, H };
 }
@@ -686,41 +686,48 @@ export function tamano(tipo, resTextura) {
 /** Genera los datos de un tipo en el hilo principal (síncrono). */
 export function generarDatos(tipo, W, H, params = {}) { return nucleoLocal().generar(tipo, W, H, params); }
 
-// ---------- Worker (generación sin bloquear el hilo principal) ----------
-let worker = null, workerFallo = false, siguienteId = 1;
-const pendientes = new Map();
-function obtenerWorker() {
-  if (worker || workerFallo) return worker;
+// ---------- Workers (generación sin bloquear el hilo principal) ----------
+// Un corro: en ultra cada textura son uno o dos segundos de procesador y la nave usa nueve. La cola es nuestra, con lo más grande
+// delante, y un encargo que ya no hace falta (ha cambiado el nivel de calidad) se cae de ella sin hacerse.
+const CORRO = Math.max(1, Math.min(6, (globalThis.navigator?.hardwareConcurrency || 4) - 2));
+let corro = [], cola = [], fuente = null, workerFallo = false, avisado = false, jubilar = 0;
+const enCasa = q => setTimeout(() => { try { q.si(generarDatos(q.tipo, q.W, q.H, q.p)); } catch (e) { q.no(e); } }, 0);
+function contratar() {
   try {
     if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') throw 0;
-    const codigo = `const N=(${nucleo.toString()})();
-self.onmessage=e=>{const{id,tipo,W,H,p}=e.data;try{const r=N.generar(tipo,W,H,p);const t=[];for(const k of['color','normal','orm','emisivo','datos','a','b'])if(r[k])t.push(r[k].buffer);self.postMessage({id,r},t);}catch(err){self.postMessage({id,error:String(err&&err.message||err)});}};`;
-    const url = URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' }));
-    worker = new Worker(url);
-    URL.revokeObjectURL(url);
-    worker.onmessage = e => { const pz = pendientes.get(e.data.id); if (!pz) return; pendientes.delete(e.data.id); e.data.error ? pz.no(new Error(e.data.error)) : pz.si(e.data.r); };
-    worker.onerror = () => { workerFallo = true; for (const pz of pendientes.values()) pz.reintentar(); pendientes.clear(); try { worker.terminate(); } catch (_) {} worker = null; };
-  } catch (_) { workerFallo = true; worker = null; }
-  return worker;
+    fuente ||= URL.createObjectURL(new Blob([`const N=(${nucleo.toString()})();
+self.onmessage=e=>{const{tipo,W,H,p}=e.data;try{const r=N.generar(tipo,W,H,p);const t=[];for(const k of['color','normal','orm','emisivo','datos','a','b'])if(r[k])t.push(r[k].buffer);self.postMessage({r},t);}catch(err){self.postMessage({error:String(err&&err.message||err)});}};`], { type: 'text/javascript' }));
+    const w = new Worker(fuente); w.q = null;
+    w.onmessage = e => { const q = w.q; w.q = null; if (q) e.data.error ? q.no(new Error(e.data.error)) : q.si(e.data.r); repartir(); };
+    w.onerror = () => { workerFallo = true; cerrarWorker(); };
+    corro.push(w); return w;
+  } catch (_) { workerFallo = true; return null; }
+}
+function repartir() {
+  avisado = false; clearTimeout(jubilar);
+  while (cola.length && !workerFallo) {
+    const w = corro.find(x => !x.q) || (corro.length < CORRO ? contratar() : null); if (!w) break;
+    const { tipo, W, H, p } = w.q = cola.shift(); w.postMessage({ tipo, W, H, p });
+  }
+  if (workerFallo) cerrarWorker();
+  else if (corro.length && corro.every(x => !x.q)) jubilar = setTimeout(cerrarWorker, 4000);      // cada uno guarda decenas de MB
 }
 
-/** Genera los datos fuera del hilo principal si se puede (si no, en un setTimeout). Devuelve una promesa. */
+/** Genera los datos fuera del hilo principal si se puede (si no, en un setTimeout). Promesa; null si otro encargo del mismo tipo lo releva antes de empezar. */
 export function generarDatosAsync(tipo, W, H, params = {}) {
   return new Promise((si, no) => {
-    const local = () => setTimeout(() => { try { si(generarDatos(tipo, W, H, params)); } catch (e) { no(e); } }, 0);
-    const w = obtenerWorker();
-    if (!w) return local();
-    const id = siguienteId++;
-    pendientes.set(id, { si, no, reintentar: local });
-    w.postMessage({ id, tipo, W, H, p: params });
+    cola = cola.filter(q => q.tipo !== tipo || q.si(null));
+    cola.push({ tipo, W, H, p: params, si, no }); cola.sort((a, b) => b.W * b.H - a.W * a.H);
+    if (!avisado) { avisado = true; queueMicrotask(repartir); }
   });
 }
 
-/** Detiene el Worker y rechaza nada: las promesas pendientes se resuelven en el hilo principal. */
-export function cerrarWorker() {
-  if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }
-  for (const pz of pendientes.values()) pz.reintentar();
-  pendientes.clear();
+/** Detiene los Workers. Lo que estuviera a medias se resuelve en el hilo principal, o se olvida. */
+export function cerrarWorker(olvidar = false) {
+  clearTimeout(jubilar); const quedan = [...corro.map(w => w.q).filter(Boolean), ...cola.splice(0)];
+  for (const w of corro.splice(0)) { try { w.terminate(); } catch (_) {} }
+  if (fuente) { URL.revokeObjectURL(fuente); fuente = null; }
+  quedan.forEach(olvidar === true ? q => q.si(null) : enCasa);
 }
 
 // ---------- conversión a texturas de THREE ----------

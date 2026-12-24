@@ -2,6 +2,7 @@
 // Un frente de nubes cargadas envuelve a la nave: masas oscuras calculadas por raymarching, venas de plasma, relámpagos que las
 // iluminan desde dentro, rayos ramificados entre nubes y descargas sobre el escudo que dejan los sistemas parpadeando.
 import * as THREE from 'three';
+import { previoRuido3D } from '../nucleo.js';
 import { crearVolumen } from '../volumen.js';
 import { crearEstelas, crearChispas } from '../particulas.js';
 import { crearRayos, pulso } from '../rayos.js';
@@ -50,6 +51,9 @@ export default {
   id: 'tormenta',
   nombre: 'Tormenta iónica',
   defaults: { intensidad: 0.7, duracion: 30, aviso: 6.5, descargasPorMinuto: 9, radio: 1500, viento: 26 },
+
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo() { yield* previoRuido3D(); },
 
   crear(ctx, p) {
     const { grupo, U, nave, util, rnd, sol } = ctx;

@@ -14,6 +14,7 @@ const CAPA_OCULTA = 31;
 const TIPO = { punto: 0, foco: 1, direccional: 2, panel: 3 };
 const _p = new THREE.Vector3(), _q = new THREE.Vector3();
 const luma = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722;
+const sano = x => (Number.isFinite(x) ? x : 0);          // una intensidad o un color rotos de otro módulo apagan su luz, no la nave
 
 export function crearLuces(scene, plano) {
   const filas = MAX_LUCES + MAX_SALAS + MAX_SONDAS;
@@ -89,8 +90,9 @@ export function crearLuces(scene, plano) {
       const l = e.luz;
       _p.setFromMatrixPosition(l.matrixWorld);
       e.pos.copy(_p);
-      const I = l.intensity, on = I > 0.0005 && visibleDeVerdad(l);
-      const r = on ? l.color.r * I : 0, g = on ? l.color.g * I : 0, b = on ? l.color.b * I : 0;
+      if (!Number.isFinite(_p.x + _p.y + _p.z)) _p.set(0, -1e3, 0);
+      const I = sano(l.intensity), on = I > 0.0005 && visibleDeVerdad(l);
+      const r = on ? sano(l.color.r * I) : 0, g = on ? sano(l.color.g * I) : 0, b = on ? sano(l.color.b * I) : 0;
       const lum = luma(r, g, b), dif = Math.abs(lum - e.lum) / (Math.max(lum, e.lum) + 0.05);
       if (dif > cambio) cambio = dif;
       e.acum = (e.acum || 0) + dif;

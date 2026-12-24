@@ -66,13 +66,19 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   // superficies que en la nave son un color plano y piden más: huecos de puerta, consolas del puente y visores
   const luminosos = [], porClave = new Map(), S = M.tile || 1.5;
   function encender(o) {
-    const m = o.material, g = o.geometry?.parameters; if (!g || !m.isMeshBasicMaterial || m.map || m.transparent || vistos.has(o)) return; vistos.add(o);
+    const m = o.material, g = o.geometry?.parameters; if (!m.isMeshBasicMaterial || m.map || m.transparent || vistos.has(o)) return; vistos.add(o);
     const cerca = (a, b, e = .03) => Math.abs(a - b) < e; let nuevo = null;
     const de = (clave, hacer, hdr, sdr) => { let q = porClave.get(clave); if (!q) { q = hacer(); porClave.set(clave, q); if (hdr) luminosos.push({ m: q, hdr, sdr }); } return q; };
-    if (o.geometry.type === 'BoxGeometry') {
+    if (!g) {
+      // la capa junta las tres cajas de cada marco en una malla, con las coordenadas de la nave
+      if (!o.userData.structural || o.geometry?.attributes.position?.count !== 72) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const { min: a, max: b } = o.geometry.boundingBox, eje = cerca(b.x - a.x, S + .02, .015) ? 'x' : cerca(b.z - a.z, S + .02, .015) ? 'z' : null;
+      if (eje && b.y - a.y > 2 && b[eje === 'x' ? 'z' : 'x'] - a[eje === 'x' ? 'z' : 'x'] >= S * .9) nuevo = de('marco|' + o.id, () => materiales.marcoLuz({ color: m.color, eje, fondo: S + .02, centro: (a[eje] + b[eje]) / 2 }), 3.2, 1.5);
+    } else if (o.geometry.type === 'BoxGeometry') {
       const eje = cerca(g.width, S + .02, .015) ? 'x' : cerca(g.depth, S + .02, .015) ? 'z' : null, fino = eje === 'x' ? g.depth : g.width;
       if (eje && (cerca(fino, .06, .01) && g.height > 2 || cerca(g.height, .06, .01) && fino >= S * .9)) nuevo = de(`marco|${eje}|${m.color.getHexString()}`, () => materiales.marcoLuz({ color: m.color, eje, fondo: S + .02 }), 3.2, 1.5);
-    } else if (o.geometry.type === 'PlaneGeometry' && cerca(g.width, 1.7) && cerca(g.height, .45)) {
+    } else if (o.geometry.type === 'PlaneGeometry' && (cerca(g.width, 1.7) && cerca(g.height, .45) || cerca(g.width, 1.4) && cerca(g.height, .4))) {   // consolas del puente · la de la lanzadera
       nuevo = de('inst|' + o.id, () => materiales.instrumentos({ color: m.color, proporcion: g.width / g.height, semilla: (o.id * .37) % 1 }), 3.4, 1.7);
     } else if (o.geometry.type === 'SphereGeometry' && cerca(g.radius, .14, .01) && cerca(o.scale.y, .72, .02)) nuevo = de('visor', () => materiales.visor());
     if (nuevo) { o.material = nuevo; deshacer.push(() => { o.material = m; }); }

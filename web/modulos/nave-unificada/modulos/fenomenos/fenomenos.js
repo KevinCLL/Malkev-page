@@ -12,10 +12,11 @@
 import * as THREE from 'three';
 import * as N from './nucleo.js';
 import { crearEscudo, medirNave } from './escudo.js';
+import { estrenar } from './estreno.js';
 import { crearHUD } from './hud.js';
 import { crearAudio, SOSTENIDOS } from './audio.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.1';
 
 /** Catálogo de tipos (metadatos para menús). El código de cada uno vive en ./tipos/<id>.js */
 export const TIPOS = [
@@ -28,6 +29,10 @@ export const TIPOS = [
   { id: 'chatarra', nombre: 'Campo de chatarra', corto: 'Chatarra', descripcion: 'Restos de un pecio a la deriva con placas, vigas y contenedores.' },
 ];
 const IDS = TIPOS.map((t) => t.id);
+const nuevaSemilla = () => (Math.random() * 2 ** 32) >>> 0;
+// Semilla del próximo fenómeno de cada tipo: al saberla de antemano se pueden ir haciendo sus rocas, su carguero… Es de la página, no de un viaje: lo que
+// quede preparado al volver a la nave sirve para la salida siguiente.
+const proximas = new Map();
 
 export const CALIDADES = {
   baja: { nivel: 0, nombre: 'baja', particulas: 0.25 },
@@ -189,8 +194,9 @@ export function init(scene, camera, opts = {}) {
   function onda(intensidad = 0.6) { efectos.onda.t = 0; efectos.onda.intensidad = N.clamp(intensidad, 0, 1); }
 
   /* ---------------- luz compartida para destellos (se crea una vez: cambiar el número de luces recompila todo) */
-  const luz = opts.luz === false ? null : new THREE.PointLight(0xffffff, 0, 100 * U, 2);
-  if (luz) { luz.name = 'fenomenos-luz'; raiz.add(luz); }
+  const luzDeCasa = scene.getObjectByName('fenomenos-luz');   // si el anfitrión ya tiene una con ese nombre se usa esa, y la cuenta de luces no cambia al llegar ni al marcharnos
+  const luz = opts.luz === false ? null : luzDeCasa || new THREE.PointLight(0xffffff, 0, 100 * U, 2);
+  if (luz && !luzDeCasa) { luz.name = 'fenomenos-luz'; raiz.add(luz); }
   let luzPedida = null;
   function pedirLuz(posicion, color = 0xffffff, intensidad = 1, alcance = 100 * U) {
     if (!luz) return;
@@ -248,8 +254,8 @@ export function init(scene, camera, opts = {}) {
 
   function crearInstancia(h, def, params) {
     const grupo = new THREE.Group(); grupo.name = 'fenomeno-' + h.tipo + '-' + h.id;
-    const semilla = params.semilla ?? ((Math.random() * 2 ** 32) >>> 0);
-    const reg = { h, def, grupo, inst: null, estado: { fase: 'aviso', intensidad: 0, dentro: false, distancia: null }, tinte: null, carga: null, avisos: new Set(), medidores: new Set(), terminado: false, nombre: def.nombre || h.tipo, mostrado: false, previos: [], cola: [] };
+    const semilla = params.semilla ?? nuevaSemilla();
+    const reg = { h, def, grupo, inst: null, estado: { fase: 'aviso', intensidad: 0, dentro: false, distancia: null }, tinte: null, carga: null, avisos: new Set(), medidores: new Set(), terminado: false, nombre: def.nombre || h.tipo, mostrado: false, previos: [], sueltos: [], cola: [] };
     const ctx = {
       THREE, scene, camera, renderer, grupo, U, nave, sol, uniformes, glsl: N.GLSL, util: N,
       get calidad() { return calidad; },
@@ -298,8 +304,10 @@ export function init(scene, camera, opts = {}) {
         sonar('impacto', { clave: h.id, fenomeno: h.tipo, intensidad, material, pan: panDe(p) });
         emitir({ tipo: 'impacto', fenomeno: h.tipo, id: h.id, intensidad, punto: p, color: new THREE.Color(color).getHex(), material, normal, escudos });
       },
-      /** Ejecuta fn(renderer, camera) justo antes de cada render del anfitrión, con la cámara definitiva (se quita solo al terminar). */
-      antesDeRenderizar(fn) { previos.add(fn); reg.previos.push(fn); },
+      /** Ejecuta fn(renderer, camera) justo antes de cada render del anfitrión, con la cámara definitiva (desde que el fenómeno se ve y hasta que termina). */
+      antesDeRenderizar(fn) { reg.previos.push(fn); },
+      /** Avisa de una escena que el fenómeno dibuja por su cuenta en otra imagen (el gas volumétrico): también se prepara antes de salir. */
+      aparte(escena) { reg.sueltos.push(escena); },
       /** Ejecuta fn() dentro de `seg` segundos de simulación (se cancela solo si el fenómeno termina antes). */
       luego(seg, fn) { reg.cola.push({ t: tiempo + seg, fn }); },
       terminado() { reg.terminado = true; },
@@ -314,35 +322,66 @@ export function init(scene, camera, opts = {}) {
     activos.push(reg);
     // Compilación asíncrona de sombreadores (evita tirones): el grupo entra en escena cuando está listo.
     const meter = () => { if (!reg.terminado && !reg.quitado) { raiz.add(grupo); reg.mostrado = true; } };
-    if (renderer?.compileAsync && opts.compilarAsync !== false) compilar(grupo, meter); else meter();
+    if (renderer?.compileAsync && opts.compilarAsync !== false) compilar(grupo, reg.sueltos, () => !reg.quitado).then(meter); else meter();
     emitir({ tipo: 'inicio', fenomeno: h.tipo, id: h.id, nombre: reg.nombre, params: p });
     return reg;
   }
 
-  /** Como renderer.compileAsync, pero sin la excepción suelta que lanza Three si el grupo se retira mientras compila. */
-  function compilar(grupo, alListo) {
-    let mats; try { mats = renderer.compile(grupo, camera, scene); } catch (e) { console.warn('fenomenos: compilar', e); }
-    if (!(mats instanceof Set) || !renderer.properties) { alListo(); return; }
-    const limite = performance.now() + 9000;
-    const mirar = () => {
-      for (const m of mats) { const pr = renderer.properties.has?.(m) === false ? null : renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); }
-      if (!mats.size || performance.now() > limite) alListo(); else setTimeout(mirar, 10);
-    };
-    if (renderer.extensions?.has?.('KHR_parallel_shader_compile')) mirar(); else setTimeout(mirar, 10);
+  /* ---------------- preparar en la tarjeta lo que va a salir */
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  /** Espera, sin parar la página, a que la tarjeta acabe lo que tiene pedido. */
+  async function turno() {
+    const gl = renderer.getContext(), f = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!f) return; gl.flush();
+    for (const fin = performance.now() + 4000; !disposed && gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < fin;) await espera(4);
+    gl.deleteSync(f);
   }
+  /**
+   * Compila y estrena un grupo antes de que entre en escena, sin parar la página. Si el anfitrión sabe hacerlo, lo hace él: `opts.preparar(objeto, { aparte })`,
+   * con `aparte` para lo que se dibuja solo, sin las luces de la escena. Si no, aquí: `opts.destino()` dice en qué imagen se pinta la escena, porque con un
+   * composer no es el lienzo, y un programa preparado para el lienzo no sirve (Three compilaría otro en el primer fotograma, de golpe).
+   */
+  async function compilar(grupo, sueltos = [], vivo = () => true) {
+    try {
+      if (opts.preparar) { await Promise.all([grupo && opts.preparar(grupo), ...sueltos.map((e) => opts.preparar(e, { aparte: true }))]); return; }
+      const rt0 = renderer.getRenderTarget(), destino = opts.destino?.() || null, mats = [];
+      // sus luces cuentan si aún no cuelga de la escena; si ya cuelga (el escudo), three las contaría dos veces y el programa sería otro
+      const pieza = grupo && { traverse: (f) => grupo.traverse(f), traverseVisible: (f) => { if (!dentro(grupo)) grupo.traverseVisible(f); } };
+      try { if (pieza) { renderer.setRenderTarget(destino); mats.push(...renderer.compile(pieza, camera, scene)); } if (sueltos.length) { renderer.setRenderTarget(cuadrito()); for (const e of sueltos) mats.push(...renderer.compile(e, camera)); } } finally { renderer.setRenderTarget(rt0); }
+      let faltan = []; for (const m of mats) for (const p of renderer.properties?.get(m).programs?.values() ?? []) faltan.push(p);
+      for (const fin = performance.now() + 9000; ; await espera(10)) { faltan = faltan.filter((p) => renderer.info.programs.includes(p) && !p.isReady()); if (!faltan.length || disposed || performance.now() > fin) break; }
+      if (disposed || !vivo()) return;
+      // y se dibuja una vez, por tandas, también lo que empieza escondido: es entonces cuando la tarjeta acaba de preparar cada programa y sube mallas y texturas
+      const sigue = () => !disposed && vivo();
+      if (destino && grupo) await estrenar(renderer, scene, camera, { objetos: grupo, destino: cuadrito(destino.samples), turno, vivo: sigue });
+      if (destino) for (const e of sueltos) if (sigue()) await estrenar(renderer, e, ojo0, { destino: cuadrito(), turno, vivo: sigue });
+    } catch (e) { console.warn('fenomenos: preparar', e); }
+  }
+  const dentro = (o) => { for (; o; o = o.parent) if (o === scene) return true; return false; };
+  const minis = new Map(), ojo0 = new THREE.Camera();   // imágenes de 4×4 donde se estrena, una por número de muestras
+  const cuadrito = (muestras = 0) => { let m = minis.get(muestras); if (!m) minis.set(muestras, m = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: muestras })); return m; };
+
+  /* ---------------- trabajo adelantado: ruidos, rocas, el carguero… se hacen por partes, entre fotograma y fotograma */
+  const horno = [];
+  function hornear() {
+    for (const fin = performance.now() + 3; horno.length && performance.now() < fin;) { try { if (horno[0].next().done) horno.shift(); } catch (e) { console.warn('fenomenos: previo', e); horno.shift(); } }
+  }
+  function adelantarTipo(tipo) {
+    cargarTipo(tipo).then((def) => { if (disposed || !def.previo) return; if (!proximas.has(tipo)) proximas.set(tipo, nuevaSemilla()); horno.push(def.previo(proximas.get(tipo))); }).catch(() => {});
+  }
+  if (renderer) horno.push(N.previoRuido2D(), N.previoRuido3D());
 
   function quitar(reg, motivo = 'fin') {
     if (reg.quitado) return;
     reg.quitado = true;
     const i = activos.indexOf(reg); if (i >= 0) activos.splice(i, 1);
-    for (const fn of reg.previos) previos.delete(fn);
+    reg.previos.length = 0;
     try { reg.inst.dispose?.(); } catch (e) { console.error('fenomenos: dispose', reg.h.tipo, e); }
     raiz.remove(reg.grupo); N.liberar(reg.grupo);
     for (const k of reg.avisos) if (!k.endsWith('#s')) hud?.quitarAviso(k, true);
     for (const k of reg.medidores) hud?.medidor(k, null);
     audio?.soltar?.(reg.h.id);
     for (const k of [...sostenidos.keys()]) if (k.endsWith(':' + reg.h.id)) { sostenidos.delete(k); emitir({ tipo: 'sonido', nombre: k.split(':')[0], sostenido: true, nivel: 0, fenomeno: reg.h.tipo, clave: reg.h.id }); }
-    reg.h._vivo = false;
+    reg.h._vivo = false; if (clima.activo && !disposed) adelantarTipo(reg.h.tipo);
     emitir({ tipo: 'fin', fenomeno: reg.h.tipo, id: reg.h.id, motivo });
   }
 
@@ -356,15 +395,21 @@ export function init(scene, camera, opts = {}) {
       get instancia() { return this._reg?.inst || null; },
       terminar() { if (this._reg) { try { this._reg.inst.terminar ? this._reg.inst.terminar() : (this._reg.terminado = true); } catch (e) { this._reg.terminado = true; } } else this._pendienteFin = true; },
     };
-    const def = cargados.get(tipo);
+    const semilla = params.semilla ?? proximas.get(tipo) ?? nuevaSemilla(); if (params.semilla == null) proximas.delete(tipo);
     const crear = (d) => {
       if (disposed || h._pendienteFin) { h._vivo = false; return h; }
       if (performance.now() - ultimoCuadro > 250) { leerNave(0); leerSol(); }   // aún sin fotogramas (o parados hace rato): la nave, donde esté ahora
-      try { crearInstancia(h, d, params); } catch (e) { console.error('fenomenos: error al crear', tipo, e); h._vivo = false; emitir({ tipo: 'error', fenomeno: tipo, id: h.id, error: String(e?.message || e) }); }
+      try { crearInstancia(h, d, { ...params, semilla }); } catch (e) { console.error('fenomenos: error al crear', tipo, e); h._vivo = false; emitir({ tipo: 'error', fenomeno: tipo, id: h.id, error: String(e?.message || e) }); }
       return h;
     };
-    if (def) { crear(def); h.listo = Promise.resolve(h); }
-    else h.listo = cargarTipo(tipo).then(crear, (e) => { console.error('fenomenos: no se pudo cargar', tipo, e); h._vivo = false; emitir({ tipo: 'error', fenomeno: tipo, id: h.id, error: String(e?.message || e) }); return h; });
+    // lo que no estuviera ya adelantado se hace ahora, a trozos; con todo a punto, el fenómeno se crea en el acto
+    const def = cargados.get(tipo), previo = def?.previo?.(semilla);
+    if (def && (!previo || previo.next().done)) { crear(def); h.listo = Promise.resolve(h); }
+    else h.listo = cargarTipo(tipo).then(async (d) => {
+      const g = previo || d.previo?.(semilla);
+      for (let fin = performance.now() + 4; g && !g.next().done;) if (performance.now() > fin) { await espera(0); fin = performance.now() + 4; }
+      return crear(d);
+    }).catch((e) => { console.error('fenomenos: no se pudo cargar', tipo, e); h._vivo = false; emitir({ tipo: 'error', fenomeno: tipo, id: h.id, error: String(e?.message || e) }); return h; });
     return h;
   }
 
@@ -377,6 +422,7 @@ export function init(scene, camera, opts = {}) {
     if (o.pausa) clima.pausa = o.pausa;
     if (o.intensidad) clima.intensidad = o.intensidad;
     if (o.puede !== undefined) clima.puede = o.puede;      // () => boolean: si devuelve false no se lanza nada y lo que haya se despide
+    if (clima.activo) clima.tipos.forEach(adelantarTipo);
     clima.siguiente = tiempo + (o.primero ?? N.lerp(clima.pausa[0], clima.pausa[1], Math.random()) * 0.4);
   }
   function pasoClima() {
@@ -401,7 +447,6 @@ export function init(scene, camera, opts = {}) {
   const camGuardada = { p: V3(), q: new THREE.Quaternion(), activa: false };
   const prevAntes = scene.onBeforeRender, prevDespues = scene.onAfterRender;
   let ultimoAuto = 0;
-  const previos = new Set();     // funciones (renderer, camera) que los fenómenos quieren ejecutar justo antes de cada render
   const amplitud = { pos: (opts.sacudida?.posicion ?? 0.12) * U, rot: opts.sacudida?.rotacion ?? 0.028 };
   function nSuave(t, f, s) { return Math.sin(t * f + s) * 0.6 + Math.sin(t * f * 2.17 + s * 1.7) * 0.3 + Math.sin(t * f * 4.31 + s * 0.3) * 0.1; }
   scene.onBeforeRender = function (rend, sc, cam, target) {
@@ -412,11 +457,14 @@ export function init(scene, camera, opts = {}) {
     }
     if (cam !== camera || disposed) return;
     aplicarSacudida();
-    if (previos.size) {   // pases previos de los fenómenos (raymarching a menor resolución) con la cámara definitiva del fotograma
-      const rt = rend.getRenderTarget(), ac = rend.autoClear;
-      for (const fn of previos) { try { fn(rend, cam); } catch (e) { console.error('fenomenos: pase previo', e); previos.delete(fn); } }
-      rend.autoClear = ac; rend.setRenderTarget(rt);
+    // pases previos de los fenómenos (raymarching a menor resolución) con la cámara definitiva del fotograma. Los que aún se están preparando no
+    // dibujan: usar un programa a medio compilar deja la página parada hasta que la tarjeta lo acaba
+    let rt, ac;
+    for (const r of activos) if (r.mostrado) for (let i = r.previos.length; i--;) {
+      if (rt === undefined) { rt = rend.getRenderTarget(); ac = rend.autoClear; }
+      try { r.previos[i](rend, cam); } catch (e) { console.error('fenomenos: pase previo', e); r.previos.splice(i, 1); }
     }
+    if (rt !== undefined) { rend.autoClear = ac; rend.setRenderTarget(rt); }
   };
   function aplicarSacudida() {
     if (!sacudirCamara) return;
@@ -507,6 +555,7 @@ export function init(scene, camera, opts = {}) {
     hud?.update(dt, efectos);
     audio?.update?.(dt);
     raiz.updateMatrixWorld(true);
+    if (horno.length) hornear();
   }
 
   /* ---------------- API */
@@ -524,6 +573,8 @@ export function init(scene, camera, opts = {}) {
     get sacudida() { return Math.max(efectos.trauma, efectos.temblorHasta > tiempo ? efectos.temblor : 0); },
     spawn,
     update,
+    /** Compila y estrena sin parar la página algo que saldrá más tarde: `aparte` si se dibuja por su cuenta (el pase de efectos) y no con la escena. */
+    preparar: (objeto, { aparte = false } = {}) => (renderer?.compileAsync ? (aparte ? compilar(null, [objeto]) : compilar(objeto)) : Promise.resolve()),
     onEvent(cb) { oyentes.add(cb); return () => oyentes.delete(cb); },
     precargar(tipos = IDS) { return Promise.all(tipos.map((t) => cargarTipo(t).catch((e) => { console.warn('fenomenos: precarga', t, e); return null; }))); },
     activos() { return activos.map((r) => r.h); },
@@ -545,7 +596,9 @@ export function init(scene, camera, opts = {}) {
       if (scene.onBeforeRender && prevAntes !== undefined) scene.onBeforeRender = prevAntes || function () {};
       if (scene.onAfterRender && prevDespues !== undefined) scene.onAfterRender = prevDespues || function () {};
       quitarRend?.();
-      escudo.dispose(); scene.remove(raiz); N.liberar(raiz);
+      if (luzDeCasa) luz.intensity = 0;
+      horno.length = 0; for (const m of minis.values()) m.dispose();
+      escudo.dispose(); scene.remove(raiz); N.liberar(raiz); N.soltarCompartidas();
       hud?.dispose(); audio?.dispose?.();
       oyentes.clear();
     },

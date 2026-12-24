@@ -16,7 +16,7 @@ const VERT_PANT = /* glsl */`varying vec2 vP; void main(){ vP = position.xy; gl_
 
 const FRAG_VOLUMEN = /* glsl */`
 precision highp float; precision highp int;
-varying vec2 vP; uniform float uZ;
+varying vec2 vP; uniform float uZ; uniform int uCero;       // uCero siempre vale 0: los bucles que empiezan en él no los despliega el compilador de Windows (ver cielo.js)
 vec3 grad(vec3 p){
   uvec3 q = uvec3(ivec3(p) + 7) * uvec3(1597334673U, 3812015801U, 2798796415U); uint n = q.x ^ q.y ^ q.z; n = (n ^ (n >> 15)) * 2246822519U; n ^= n >> 13;
   uvec3 r = n * uvec3(1597334673U, 3812015801U, 2798796415U); return -1.0 + 2.0 * vec3(r >> 1) * (1.0 / 2147483647.0);
@@ -30,17 +30,25 @@ float pn(vec3 x, float per, float sal){
 }
 float nube(vec3 p, float per, float sal, int oct){
   float a = 0.5, s = 0.0;
-  for (int i = 0; i < 7; i++) { if (i >= oct) break; s += a * pn(p * per, per, sal + float(i) * 17.0); per *= 2.0; a *= 0.53; }
+  for (int i = uCero; i < oct; i++) { s += a * pn(p * per, per, sal + float(i) * 17.0); per *= 2.0; a *= 0.53; }
   return s;
 }
 void main(){
   vec3 p = vec3(vP * 0.5 + 0.5, uZ);
-  vec3 w = vec3(nube(p, 3.0, 11.0, 4), nube(p, 3.0, 53.0, 4), nube(p, 3.0, 97.0, 4));
-  vec3 q = p + w * 0.11, q2 = p + w.yzx * 0.075;
-  float a1 = abs(pn(q * 4.0, 4.0, 131.0)), a2 = abs(pn(q * 4.0, 4.0, 211.0)), b1 = abs(pn(q2 * 9.0, 9.0, 307.0)), b2 = abs(pn(q2 * 9.0, 9.0, 401.0));
+  // Nueve ruidos de una sentada, para que el código del ruido esté una sola vez. Los tres primeros (w) tuercen las coordenadas de los demás:
+  // dos cruces de láminas (h), las nubes y las nubes grandes (N)
+  vec3 w = vec3(0.0); vec4 h = vec4(0.0); vec2 N = vec2(0.0);
+  for (int k = uCero; k < 9; k++) {
+    bool t = k < 3, l = !t && k < 7; vec4 e = vec4(equal(ivec4(t ? k : l ? k - 3 : k - 7), ivec4(0, 1, 2, 3)));
+    float per = t ? 3.0 : l ? (k < 5 ? 4.0 : 9.0) : k == 7 ? 4.0 : 2.0, sal = t ? dot(e.xyz, vec3(11.0, 53.0, 97.0)) : l ? dot(e, vec4(131.0, 211.0, 307.0, 401.0)) : k == 7 ? 503.0 : 601.0;
+    vec3 x = t ? p : l ? (k < 5 ? p + w * 0.11 : p + w.yzx * 0.075) : k == 7 ? p + w * 0.05 : p;
+    float v = nube(x, per, sal, l ? 1 : k == 7 ? 6 : 4);
+    if (t) w += e.xyz * v; else if (l) h += e * abs(v * 2.0); else N += e.xy * v;       // nube() con una octava es medio ruido
+  }
+  float a1 = h.x, a2 = h.y, b1 = h.z, b2 = h.w;
   float hilo = exp(-(a1 * a1 + a2 * a2) * 170.0) + 0.65 * exp(-(b1 * b1 + b2 * b2) * 90.0);
   float velo = exp(-a1 * 24.0) * (0.5 + 0.5 * smoothstep(0.35, 0.05, a2)) + 0.45 * exp(-b1 * 15.0);
-  float n = 0.5 + 1.05 * nube(p + w * 0.05, 4.0, 503.0, 6), g = 0.5 + 1.15 * nube(p, 2.0, 601.0, 4);
+  float n = 0.5 + 1.05 * N.x, g = 0.5 + 1.15 * N.y;
   gl_FragColor = clamp(vec4(hilo, n, velo, g), 0.0, 1.0);
 }`;
 
@@ -85,7 +93,7 @@ const FRAG_GAS = /* glsl */`
 precision highp float; precision highp sampler3D;
 varying vec2 vP;
 uniform sampler3D uVol; uniform mat4 uInvPV, uMundoAObj; uniform vec3 uCam, uSem, uColA, uColB, uColC, uLado;
-uniform float uForma, uBip, uGrano;
+uniform float uForma, uBip, uGrano; uniform int uCero;
 vec4 V(vec3 p, float l){ return textureLod(uVol, p, l); }
 vec3 gas(vec3 p){
   float rp = length(p);
@@ -108,8 +116,9 @@ vec3 gas(vec3 p){
   // Burbuja de Wolf-Rayet: el viento barre el gas y lo deja en una cáscara grumosa con una piel azul de oxígeno
   vec4 g = V(p * 0.33 + uSem, 0.0), f = V(p * 0.92 + uSem.yzx, 0.3), e = V(p * 2.1 + uSem.zxy, 0.7);
   float d = length(p - uLado * 0.10) * (1.0 + 0.46 * (g.g - 0.5) + 0.12 * (f.g - 0.5)), lado = 0.22 + 0.95 * smoothstep(-0.7, 0.9, dot(p / rp, uLado));
+  // El paréntesis de f.g * (f.g * f.g) no sobra: sin él, el compilador de Windows tarda medio segundo más en ordenar los factores
   float cas = smoothstep(0.50, 0.70, d) * smoothstep(0.86, 0.76, d), piel = smoothstep(0.74, 0.83, d) * smoothstep(0.93, 0.85, d);
-  vec3 c = mix(uColB, uColC, smoothstep(0.35, 0.75, f.g)) * cas * (0.015 + 2.1 * f.r + 0.70 * f.b * e.b + 1.9 * e.r * f.g + 0.22 * f.g * f.g * f.g) * smoothstep(0.24, 0.62, g.a + 0.25 * (f.g - 0.5)) * lado * 1.35;
+  vec3 c = mix(uColB, uColC, smoothstep(0.35, 0.75, f.g)) * cas * (0.015 + 2.1 * f.r + 0.70 * f.b * e.b + 1.9 * e.r * f.g + 0.22 * f.g * (f.g * f.g)) * smoothstep(0.24, 0.62, g.a + 0.25 * (f.g - 0.5)) * lado * 1.35;
   c += uColA * piel * (0.06 + 0.90 * f.b + 0.22 * f.g) * (0.35 + 0.65 * lado) * 0.62;
   c += uColA * smoothstep(0.75, 0.0, d) * (0.3 + 0.7 * g.g) * 0.035;
   return c;
@@ -133,7 +142,7 @@ void main(){
   if (t1 <= t0) { gl_FragColor = vec4(0.0); return; }
   float dt = (t1 - t0) / float(PASOS), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 c = vec3(0.0);
-  for (int i = 0; i < PASOS; i++) { vec3 p = ro + rd * (t0 + (float(i) + j) * dt); c += gas(p) * smoothstep(1.0, 0.9, length(p)); }
+  for (int i = uCero; i < PASOS; i++) { vec3 p = ro + rd * (t0 + (float(i) + j) * dt); c += gas(p) * smoothstep(1.0, 0.9, length(p)); }
   gl_FragColor = vec4(c * dt, 1.0);
 }`;
 

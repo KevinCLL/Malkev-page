@@ -78,7 +78,7 @@ function vigilarModos(M) {
     if (!AVISAN.has(modo) && !document.querySelector('.mk-modo')) return;   // nadie diría cuándo quitarla
     const [titulo, texto] = MODOS[modo] || ['Un momento', 'Preparando…'];
     const planeta = d.id ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
-    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: 400 });
+    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: 900 });
     tope = setTimeout(cerrar, 25000);
   });
   const offListo = M.bus.on('modeready', () => cerrar());

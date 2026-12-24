@@ -3,7 +3,8 @@
 // Un frame en los niveles alto y ultra:
 //   1. antesDeRender de los sistemas registrados: el motor de luz (rebote, sombras, reflejos, oclusión)
 //   2. la escena en HDR lineal (HalfFloat, MSAA)
-//   3. el aire: haces y niebla recorridos a media resolución (volumetricos.js)
+//   3. el aire: haces y niebla recorridos a media resolución (volumetricos.js), y la limpieza de píxeles rotos (glsl.js, SANO):
+//      lo que sale de aquí es siempre un número entre 0 y TOPE, haya pintado lo que haya pintado cualquier módulo
 //   4. bloom físico (cadena de mips 13 taps / tienda) con umbral suave, ajustado por sala
 //   5. salida: exposición → ACES (el mismo de Three) → sRGB → gradación de color → viñeta,
 //      aberración, grano y tramado, directo a pantalla (respeta el scissor del renderer)
@@ -11,6 +12,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U } from './parches.js';
+import { SANO } from './glsl.js';
 import { nivel as aNivel, RASGOS } from './niveles.js';
 
 /* ------------------------------------------------------------------ */
@@ -136,17 +138,18 @@ const VERT = /* glsl */`
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`;
 
-// Composición en HDR lineal: el aire (luz dispersada y transmitancia) a media resolución, ampliado sin halos.
-const FRAG_COMP = /* glsl */`
+// Composición en HDR lineal: limpia la imagen y le pone el aire (luz dispersada y transmitancia), que viene a media resolución.
+const TOPE = 64;             // lo que más puede brillar un píxel: el ACES ya da blanco puro mucho antes
+const FRAG_COMP = SANO + /* glsl */`
 uniform sampler2D tColor; uniform sampler2D tAire; uniform float uAire;
 varying vec2 vUv;
 void main() {
-	vec3 col = texture2D( tColor, vUv ).rgb;
+	vec3 col = ilumSano( tColor, ivec2( gl_FragCoord.xy ), ${TOPE.toFixed(1)} );
 	if ( uAire > 0.0 ) {
-
 		vec4 v = texture2D( tAire, vUv );
-		col = col * v.a + v.rgb * uAire;
+		if ( ! ilumRoto( v.rgb + v.a ) ) col = col * v.a + v.rgb * uAire;
 	}
+	// lo de aquí entra en el resplandor: ni negativos (su media de Karis se dispara) ni píxeles rotos
 	gl_FragColor = vec4( max( col, vec3( 0.0 ) ), 1.0 );
 }`;
 
@@ -389,7 +392,7 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
     }
     if (w !== estado.ancho || h !== estado.alto) { estado.ancho = w; estado.alto = h; if (rt.comp) rt.comp.setSize(w, h); if (rt.ldr) rt.ldr.setSize(w, h); for (const m of rt.mips) m.dispose(); rt.mips.length = 0; }
     const conAire = aire && r.volumetricos === 'completo';
-    if (conAire && !rt.comp) { rt.comp = new THREE.WebGLRenderTarget(w, h, rtOpts); rt.comp.texture.name = 'ilum.comp'; } else if (!conAire && rt.comp) { liberar('comp'); aire?.soltar(); }
+    if (!rt.comp) { rt.comp = new THREE.WebGLRenderTarget(w, h, rtOpts); rt.comp.texture.name = 'ilum.comp'; } if (!conAire) aire?.soltar();
     if (r.bloom && !rt.mips.length) {
       let mw = w, mh = h;
       for (let i = 0; i < 6; i++) { mw = Math.max(1, Math.ceil(mw / 2)); mh = Math.max(1, Math.ceil(mh / 2)); const m = new THREE.WebGLRenderTarget(mw, mh, rtOpts); m.texture.name = 'ilum.bloom' + i; rt.mips.push(m); if (mw <= 2 && mh <= 2) break; }
@@ -457,11 +460,10 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
       }
       const conAire = asegurarObjetivos();
       renderer.setRenderTarget(rt.hdr); renderer.render(scene, camera);
-      let fuente = rt.hdr.texture, tAire = null;
-      if (conAire && (tAire = aire.pasar(camera, { pasos: r.pasosVolumen, densidad: actual.aire.densidad * (r.fuerzaAire ?? 1), haz: actual.aire.haz, sol: actual.aire.sol, tiempo: estado.tiempo }))) {
-        mComp.uniforms.tColor.value = fuente; mComp.uniforms.tAire.value = tAire; mComp.uniforms.uAire.value = 1;
-        quad.material = mComp; renderer.setRenderTarget(rt.comp); quad.render(renderer); fuente = rt.comp.texture;
-      }
+      const tAire = conAire ? aire.pasar(camera, { pasos: r.pasosVolumen, densidad: actual.aire.densidad * (r.fuerzaAire ?? 1), haz: actual.aire.haz, sol: actual.aire.sol, tiempo: estado.tiempo }) : null;
+      mComp.uniforms.tColor.value = rt.hdr.texture; mComp.uniforms.tAire.value = tAire; mComp.uniforms.uAire.value = tAire ? 1 : 0;
+      quad.material = mComp; renderer.setRenderTarget(rt.comp); quad.render(renderer);
+      const fuente = rt.comp.texture;
       const texBloom = r.bloom && rt.mips.length ? pasarBloom(fuente) : null;
       const v = estado.vista !== 'final' && opts.vistas?.(estado.vista);
       if (estado.vista === 'bloom' && texBloom) ver(texBloom, 2);
@@ -528,10 +530,16 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
     setExposicionBase(e) { estado.exposicionBase = e; },
     /** Búfer HDR principal (lo crea si hace falta): sirve para compilar por adelantado. */
     objetivoHDR() { if (!rt.hdr) { if (estado.r.hdr) asegurarObjetivos(); else { rt.hdr = new THREE.WebGLRenderTarget(4, 4, { ...rtOpts, depthBuffer: true }); estado.ancho = 0; } } return rt.hdr; },
+    /** Materiales de los pases de imagen (ver pipeline.internos). */
+    propios() {
+      const r = estado.r; if (!r.hdr || !hdrPosible) return [];
+      const im = [mComp, ...(r.bloom ? [mBaja, mSube] : []), ...(r.volumetricos === 'completo' ? aire?.internos || [] : []), ...(r.bordes ? [mFinal] : [])];
+      return [...im.map(material => ({ material, tipo: 'imagen' })), { material: r.bordes ? mBordes : mFinal, tipo: estado.destino ? 'imagen' : 'pantalla' }];
+    },
     get objetivos() { return rt; }, get hdrPosible() { return hdrPosible; }, get tiempo() { return estado.tiempo; },
     dispose() {
       for (const s of sistemas) { try { s.dispose?.(); } catch (e) { console.warn(e); } } sistemas.clear();
-      liberar('hdr'); liberar('comp'); for (const m of rt.mips) m.dispose(); rt.mips.length = 0;
+      liberar('hdr'); liberar('comp'); liberar('ldr'); for (const m of rt.mips) m.dispose(); rt.mips.length = 0;
       aire?.dispose?.(); aire = null; for (const m of [mComp, mBaja, mSube, mFinal, mBordes, mCopia]) m.dispose(); quad.dispose();
     },
   };

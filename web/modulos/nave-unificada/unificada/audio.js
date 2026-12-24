@@ -12,6 +12,8 @@ const Nativo = window.AudioContext || window.webkitAudioContext;
 const contextos = new Set();
 let principal = null;              // el contexto de audio-nave
 let sonidoOn = false;              // lo que dice el botón «Sonido» de la nave
+let dormida = false;               // con la nave dormida (siesta.js) no suena nada
+const callados = new Set();        // los que sonaban al dormirse: al despertar recuperan la voz
 let salidaExterna = null;          // por aquí pasan todos los M.audio.bus(): es lo que calla «Sonido: no»
 const oyentes = new Set();
 
@@ -21,7 +23,7 @@ export function instalarRegistro() {
     constructor(...args) {
       super(...args);
       contextos.add(this);
-      try { this.addEventListener('statechange', () => { if (this.state === 'closed') contextos.delete(this); }); } catch { /* Safari antiguo */ }
+      try { this.addEventListener('statechange', () => { if (this.state === 'closed') contextos.delete(this); else if (dormida && this.state === 'running') callar(this); }); } catch { /* Safari antiguo */ }
       // si el capitán tiene el sonido quitado, lo nuevo nace callado (salvo audio-nave, que lo lleva la nave)
       queueMicrotask(() => { if (!sonidoOn && !esPrincipal(this) && this.state !== 'closed') this.suspend().catch(() => {}); });
     }
@@ -44,6 +46,15 @@ function aplicar() {
   if (salidaExterna) salidaExterna.gain.setTargetAtTime(sonidoOn ? 1 : 0, salidaExterna.context.currentTime, .03);
   for (const f of oyentes) try { f(sonidoOn); } catch (e) { console.warn(e); }
   dispatchEvent(new CustomEvent('malkevnia:audio', { detail: { muted: !sonidoOn } }));
+}
+
+const callar = ctx => { callados.add(ctx); ctx.suspend().catch(() => {}); };
+/** Calla todo mientras la nave duerme, también lo que empiece a sonar entonces. */
+export function silenciar(si) {
+  dormida = si;
+  if (si) { for (const ctx of contextos) if (ctx.state === 'running') callar(ctx); return; }
+  for (const ctx of callados) if (ctx.state !== 'closed' && (sonidoOn || esPrincipal(ctx))) ctx.resume().catch(() => {});
+  callados.clear();
 }
 
 /** Sigue el botón «Sonido: sí/no» de la nave (lo único que el capitán toca). */

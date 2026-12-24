@@ -11,7 +11,10 @@ export default function create(THREE, { sunDir }) {
   const L = sunDir.clone().normalize();
 
   // ------------------------------------------------------------------ GLSL común
+  // Direct3D (Chrome en Windows) copia el cuerpo de una función en cada sitio donde se llama: con el ruido escrito cuarenta veces, el océano tardaba 3,5 s en compilar.
+  // Por eso aquí cada grupo de ruidos sale de una sola llamada dentro de un bucle, y los bucles empiezan en uCero, un uniforme que siempre vale 0, para que no los despliegue.
   const NOISE = /* glsl */`
+  uniform int uCero;
   vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
   vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
   vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
@@ -36,14 +39,11 @@ export default function create(THREE, { sunDir }) {
     vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
     return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
   }
+  vec3 uno3(int i){ return vec3(i==0,i==1,i==2); }
+  vec4 uno4(int i){ return vec4(i==0,i==1,i==2,i==3); }
   float fbm(vec3 p,int oct){
     float a=0.5,s=0.0;
-    for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*snoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
-    return s;
-  }
-  float ridged(vec3 p,int oct){
-    float a=0.5,s=0.0,w=1.0;
-    for(int i=0;i<6;i++){ if(i>=oct) break; float n=1.0-abs(snoise(p)); n*=n; s+=a*n*w; w=clamp(n*1.6,0.0,1.0); p=p*2.11+vec3(4.1,1.3,7.7); a*=0.5; }
+    for(int i=uCero;i<oct;i++){ s+=a*snoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
     return s;
   }
   vec3 hash33(vec3 p){ p=fract(p*vec3(0.1031,0.1030,0.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
@@ -65,10 +65,15 @@ export default function create(THREE, { sunDir }) {
     cyc+=cyclone(q,normalize(vec3(-0.25, 0.48,-0.84)), 1.0,0.15,eye);
     cyc+=cyclone(q,normalize(vec3( 0.80,-0.42,-0.43)),-1.0,0.13,eye);
     float lat=p.y;
-    vec3 s=q*vec3(2.3,3.7,2.3);
-    vec3 w=vec3(snoise(s*0.6+vec3(0.0,0.0,t*0.012)),snoise(s*0.6+vec3(5.2,1.3,-t*0.010)),snoise(s*0.6+vec3(2.7,8.1,t*0.011)));
-    float n=fbm(s*1.15+w*0.75+vec3(t*0.004,0.0,0.0),oct);
-    if(oct>4){ n+=0.22*fbm(q*16.0+w*1.5,3)*smoothstep(-0.2,0.3,n); }
+    vec3 s=q*vec3(2.3,3.7,2.3), w=vec3(0.0), x=s; float n=0.0, n2=0.0, a=0.5;
+    for(int i=uCero;i<oct+(oct>4?6:3);i++){             // 0-2: deformación · luego, oct octavas de nube · con oct>4, tres más de detalle
+      if(i<3) x=s*0.6+(i==0?vec3(0.0,0.0,t*0.012):i==1?vec3(5.2,1.3,-t*0.010):vec3(2.7,8.1,t*0.011));
+      else if(i==3) x=s*1.15+w*0.75+vec3(t*0.004,0.0,0.0);
+      else if(i==oct+3){ x=q*16.0+w*1.5; a=0.5; }
+      float v=snoise(x);
+      if(i<3) w+=v*uno3(i); else { if(i<oct+3) n+=a*v; else n2+=a*v; x=x*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
+    }
+    n+=0.22*n2*smoothstep(-0.2,0.3,n);
     float bands=0.5+0.5*cos(lat*3.14159*3.2);          // ITCZ + corrientes de latitudes medias
     float subtrop=smoothstep(0.15,0.35,abs(lat))*smoothstep(0.55,0.35,abs(lat)); // franja subtropical despejada
     float d=n*1.0+bands*0.20-subtrop*0.20+cyc*0.40-0.16;
@@ -102,17 +107,24 @@ export default function create(THREE, { sunDir }) {
     ${NOISE}
     ${CLOUDS}
     const float RP=${R.toFixed(1)};
+    // ruidos sueltos (desplazamiento y escala): 0 arrecife · 1 viento · 2 espuma · 3 flora · 4 hielo · 5-7 corrientes · 8 costa y 9 matiz del plancton · 10 pueblos · 11-12 ciudades
+    const vec4 PT[13]=vec4[13](vec4(0.0,0.0,0.0,140.0),vec4(0.0,0.0,0.0,5.0),vec4(0.0,0.0,0.0,420.0),vec4(4.0,4.0,4.0,9.0),vec4(0.0,0.0,0.0,12.0),vec4(0.0,0.0,0.0,2.0),vec4(9.0,9.0,9.0,2.0),
+      vec4(19.0,19.0,19.0,2.0),vec4(0.0,0.0,0.0,14.0),vec4(31.0,31.0,31.0,4.5),vec4(77.0,77.0,77.0,6.0),vec4(0.0,0.0,0.0,260.0),vec4(5.0,5.0,5.0,700.0));
 
     float terrain(vec3 p, float fp, out float detail){
-      vec3 q=p*1.7;
-      vec3 w=vec3(snoise(q*0.9+3.1),snoise(q*0.9+7.7),snoise(q*0.9+1.3));
-      q+=w*0.55;
-      float c=fbm(q,6);
-      float arcs=ridged(p*3.2+w*0.8,4);                 // arcos volcánicos de islas
-      float h=c*0.85+arcs*0.55-0.62;
-      detail=fbm(p*22.0,fp<0.12?4:3);                   // la 4ª octava es sub-píxel a distancia
-      h+=detail*0.07;
-      return h;
+      vec3 q=p*1.7, w=vec3(0.0), x=q; float c=0.0, arcs=0.0, a=0.5, wr=1.0; detail=0.0;
+      int fin=fp<0.12?17:16;                            // la 4ª octava del detalle es sub-píxel a distancia
+      for(int i=uCero;i<fin;i++){                       // 0-2: deformación · 3-8: continentes · 9-12: arcos volcánicos de islas · 13-16: detalle
+        if(i<3) x=q*0.9+(i==0?3.1:i==1?7.7:1.3);
+        else if(i==3) x=q+w*0.55;
+        else if(i==9){ x=p*3.2+w*0.8; a=0.5; }
+        else if(i==13){ x=p*22.0; a=0.5; }
+        float v=snoise(x);
+        if(i<3) w+=v*uno3(i);
+        else if(i>8 && i<13){ v=1.0-abs(v); v*=v; arcs+=a*v*wr; wr=clamp(v*1.6,0.0,1.0); x=x*2.11+vec3(4.1,1.3,7.7); a*=0.5; }
+        else { if(i<9) c+=a*v; else detail+=a*v; x=x*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
+      }
+      return c*0.85+arcs*0.55-0.62+detail*0.07;
     }
     vec3 sunTint(float mu){
       float am=1.0/(max(mu,0.0)*0.92+0.08);
@@ -146,9 +158,17 @@ export default function create(THREE, { sunDir }) {
       vec3 sunCol=vec3(1.0,0.96,0.92)*2.7*tint*cloudShadow*moonSh;
       vec3 skyAmb=vec3(0.020,0.028,0.060)*smoothstep(-0.25,0.35,mu0)+vec3(0.003,0.002,0.006);
 
+      float depth=clamp(-h,0.0,1.0), night=smoothstep(0.04,-0.22,mu0);
+      bool olas=mu0>-0.12 && land<0.999, mar=night>0.001 && land<0.999, islas=night>0.001 && land>0.001;
+      vec4 nA=vec4(0.0), nB=nA, nC=nA; float nD=0.0;
+      for(int i=uCero;i<13;i++){                        // cada uno, solo donde hace falta
+        if(i==0 && depth>=0.06 || i==1 && !olas || i==2 && depth>=0.012 || i>4 && i<10 && !mar || i>9 && !islas || i==12 && fp>=0.12) continue;
+        vec3 x=p*PT[i].w+PT[i].xyz; if(i==1) x.z+=uTime*0.004; else if(i==2) x+=uTime*0.4; else if(i==5) x+=uTime*0.01;
+        float v=snoise(x); if(i<4) nA+=v*uno4(i); else if(i<8) nB+=v*uno4(i-4); else if(i<12) nC+=v*uno4(i-8); else nD=v;
+      }
+
       vec3 col;
       // ==================== OCÉANO
-      float depth=clamp(-h,0.0,1.0);
       vec3 deep=vec3(0.003,0.016,0.075);
       vec3 mid=vec3(0.004,0.045,0.150);
       vec3 shelf=vec3(0.020,0.200,0.230);
@@ -156,7 +176,7 @@ export default function create(THREE, { sunDir }) {
       vec3 water=mix(mid,deep,smoothstep(0.05,0.45,depth));
       water=mix(water,mix(vec3(0.004,0.03,0.09),vec3(0.03,0.02,0.10),0.5),smoothstep(0.55,0.95,abs(p.y))*0.6);
       float shallow=smoothstep(0.16,0.0,depth);
-      float reefPat=depth<0.06?0.5+0.5*snoise(p*140.0)*smoothstep(0.5,0.2,fp):0.5;
+      float reefPat=0.5+0.5*nA.x*smoothstep(0.5,0.2,fp);
       water=mix(water,shelf,shallow*0.9);
       water=mix(water,reef*(0.75+0.5*reefPat),smoothstep(0.06,0.0,depth)*0.85);
       // olas: normales animadas. Una octava solo entra cuando su longitud de onda ocupa >~16 px:
@@ -164,11 +184,17 @@ export default function create(THREE, { sunDir }) {
       // aliasing. La pendiente que no se resuelve pasa a rugosidad (lóbulo más ancho, estilo Toksvig).
       float f1=smoothstep(0.24,0.12,fp), f2=smoothstep(0.08,0.04,fp);
       vec3 No=N; float tt=uTime*0.35; float wind=0.5;
-      if(mu0>-0.12 && land<0.999){                      // de noche/en tierra no hay reflejo que perturbar
-        wind=0.5+0.5*snoise(p*5.0+vec3(0.0,0.0,uTime*0.004));   // manchas de viento/calma en el reflejo
-        vec3 wn=vec3(snoise(p*18.0+uTime*0.02),snoise(p*18.0+11.0),snoise(p*18.0+23.0))*0.35;
-        if(f1>0.0){ vec3 wp=p*42.0; wn+=0.6*f1*vec3(snoise(wp+vec3(tt,0.0,0.0)),snoise(wp+vec3(0.0,tt,5.2)),snoise(wp+vec3(9.1,0.0,tt))); }
-        if(f2>0.0){ vec3 wp2=p*120.0; wn+=0.35*f2*vec3(snoise(wp2+vec3(0.0,-tt,1.0)),snoise(wp2+vec3(3.3,tt,0.0)),snoise(wp2+vec3(tt,7.1,0.0))); }
+      if(olas){                                         // de noche/en tierra no hay reflejo que perturbar
+        wind=0.5+0.5*nA.y;                              // manchas de viento/calma en el reflejo
+        vec3 wn=vec3(0.0);
+        for(int i=uCero;i<9;i++){                       // tres tamaños de ola × tres componentes
+          int k=i/3, j=i-k*3; float am=k==0?0.35:k==1?0.6*f1:0.35*f2; if(am<=0.0) continue;
+          vec3 x=p*(k==0?18.0:k==1?42.0:120.0);
+          if(k==0) x+=j==0?uTime*0.02:j==1?11.0:23.0;
+          else if(k==1) x+=j==0?vec3(tt,0.0,0.0):j==1?vec3(0.0,tt,5.2):vec3(9.1,0.0,tt);
+          else x+=j==0?vec3(0.0,-tt,1.0):j==1?vec3(3.3,tt,0.0):vec3(tt,7.1,0.0);
+          wn+=am*snoise(x)*uno3(j);
+        }
         wn=M*wn;
         No=normalize(N+(wn-N*dot(wn,N))*0.09);
       }
@@ -184,7 +210,7 @@ export default function create(THREE, { sunDir }) {
       oceanCol=mix(oceanCol,skyRefl,F*0.9);
       oceanCol+=sunCol*spec*(0.25+F)*step(0.0,mu0)*smoothstep(0.0,0.05,mu0);
       // espuma en arrecifes y costas
-      float foam=depth<0.012?smoothstep(0.012,0.0,depth)*(0.5+0.5*snoise(p*420.0+uTime*0.4)*smoothstep(0.2,0.08,fp)):0.0;
+      float foam=smoothstep(0.012,0.0,depth)*(0.5+0.5*nA.z*smoothstep(0.2,0.08,fp));
       oceanCol+=foam*0.35*sunCol*max(mu0,0.0)*0.5;
 
       // ==================== TIERRA
@@ -194,7 +220,7 @@ export default function create(THREE, { sunDir }) {
       vec3 violetFlora=vec3(0.075,0.035,0.090);
       vec3 rock=vec3(0.13,0.11,0.13);
       vec3 basalt=vec3(0.035,0.03,0.04);
-      float floraMix=smoothstep(-0.2,0.4,snoise(p*9.0+4.0));
+      float floraMix=smoothstep(-0.2,0.4,nA.w);
       vec3 landCol=mix(jungle,violetFlora,floraMix*0.7);
       landCol*=0.75+0.5*(0.5+0.5*det);
       landCol=mix(sand,landCol,smoothstep(0.0,0.035,elev));
@@ -212,24 +238,27 @@ export default function create(THREE, { sunDir }) {
       col=mix(oceanCol,landLit,land);
 
       // ==================== hielo polar
-      float ice=smoothstep(0.86,0.93,abs(p.y)+snoise(p*12.0)*0.05);
+      float ice=smoothstep(0.86,0.93,abs(p.y)+nB.x*0.05);
       vec3 iceCol=vec3(0.62,0.70,0.85)*(sunCol*max(mu0,0.0)+skyAmb*2.0);
       col=mix(col,iceCol,ice);
 
       // ==================== lado nocturno (solo se evalúa donde hay noche)
-      float night=smoothstep(0.04,-0.22,mu0);
       if(night>0.001){
         float sea=(1.0-land)*(1.0-ice);
         if(sea>0.001){
           // bioluminiscencia del plancton: manchas y "ríos" que siguen las mismas corrientes (dominio deformado)
-          vec3 bq=p*3.3+vec3(snoise(p*2.0+uTime*0.01),snoise(p*2.0+9.0),snoise(p*2.0+19.0))*0.6;
-          float blob=smoothstep(0.18,0.62,fbm(bq,4));
-          float fil=pow(1.0-abs(snoise(bq*7.0+vec3(0.0,uTime*0.03,0.0))),6.0);
+          vec3 bq=p*3.3+nB.yzw*0.6, x=bq;
           float fineF=smoothstep(0.5,0.22,fp);              // filamentos finos solo si se resuelven
-          float fil2=fineF>0.0?pow(1.0-abs(snoise(bq*19.0+3.3)),8.0)*fineF:0.0;
+          float blob=0.0, fil=0.0, fil2=0.0, a=0.5; int fin=fineF>0.0?6:5;
+          for(int i=uCero;i<fin;i++){                       // 0-3: manchas · 4: filamentos · 5: filamentos finos
+            if(i==4) x=bq*7.0+vec3(0.0,uTime*0.03,0.0); else if(i==5) x=bq*19.0+3.3;
+            float v=snoise(x);
+            if(i<4){ blob+=a*v; x=x*2.03+vec3(1.7,9.2,3.1); a*=0.5; } else if(i==4) fil=pow(max(1.0-abs(v),0.0),6.0); else fil2=pow(max(1.0-abs(v),0.0),8.0)*fineF;
+          }
+          blob=smoothstep(0.18,0.62,blob);
           float coastal=smoothstep(0.14,0.0,depth)*0.9;
-          float bloom=blob*(0.10+1.6*fil+0.9*fil2)+coastal*(0.10+0.8*fil+0.8*fil2)*smoothstep(0.0,0.5,snoise(p*14.0));
-          float hue=0.5+0.5*snoise(p*4.5+31.0);
+          float bloom=blob*(0.10+1.6*fil+0.9*fil2)+coastal*(0.10+0.8*fil+0.8*fil2)*smoothstep(0.0,0.5,nC.x);
+          float hue=0.5+0.5*nC.y;
           vec3 bioCol=mix(vec3(0.05,1.0,0.85),vec3(1.0,0.12,0.75),smoothstep(0.35,0.75,hue));
           bioCol=mix(bioCol,vec3(0.25,0.5,1.0),smoothstep(0.5,0.0,hue)*0.4);
           float pulse=0.72+0.28*sin(uTime*0.9+hue*14.0+blob*6.0);
@@ -238,9 +267,9 @@ export default function create(THREE, { sunDir }) {
         if(land>0.001){
           // luces de asentamientos en las islas
           float coastBand=smoothstep(0.16,0.0,elev)*land;
-          float pop=smoothstep(0.0,0.5,snoise(p*6.0+77.0));
-          float cityA=smoothstep(0.55,0.95,snoise(p*260.0));
-          float cityB=fp<0.12?smoothstep(0.65,1.0,snoise(p*700.0+5.0))*smoothstep(0.12,0.05,fp):0.0;
+          float pop=smoothstep(0.0,0.5,nC.z);
+          float cityA=smoothstep(0.55,0.95,nC.w);
+          float cityB=smoothstep(0.65,1.0,nD)*smoothstep(0.12,0.05,fp);
           float cities=(cityA*0.6+cityB)*coastBand*(0.35+pop);
           col+=vec3(1.0,0.66,0.32)*cities*1.1*night*(1.0-0.7*cover);
         }
@@ -369,8 +398,8 @@ export default function create(THREE, { sunDir }) {
     // derivadas de pantalla, así que no aparecen bloques de 2x2 píxeles en el terminador.
     vec4 craters(vec3 p){
       vec3 i=floor(p), f=fract(p); float h=0.0; vec3 gr=vec3(0.0);
-      for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){
-        vec3 g=vec3(float(x),float(y),float(z)); vec3 o=hash33(i+g);
+      for(int k=uCero;k<27;k++){
+        vec3 g=vec3(float(k/9),float(k/3%3),float(k%3))-1.0; vec3 o=hash33(i+g);
         if(o.y<0.35) continue;
         vec3 r=g+0.15+o*0.7-f; float dd=length(r);
         float rad=0.22+0.22*o.x; float q=dd/rad;
@@ -388,11 +417,11 @@ export default function create(THREE, { sunDir }) {
     void main(){
       vec3 p=vObj;
       float fpm=length(fwidth(p));
-      vec4 H=craters(p*2.6)*vec4(vec3(2.6),1.0)*0.9*lodW(2.6,fpm);
-      float w2=lodW(6.5,fpm), w3=lodW(15.0,fpm), w4=lodW(36.0,fpm);
-      if(w2>0.0) H+=craters(p*6.5+3.1)*vec4(vec3(6.5),1.0)*0.45*w2;
-      if(w3>0.0) H+=craters(p*15.0+7.7)*vec4(vec3(15.0),1.0)*0.22*w3;
-      if(w4>0.0) H+=craters(p*36.0+1.9)*vec4(vec3(36.0),1.0)*0.09*w4;
+      vec4 H=vec4(0.0);
+      for(int i=uCero;i<4;i++){                         // cuatro tamaños de cráter: escala, desplazamiento y altura
+        vec3 k=i==0?vec3(2.6,0.0,0.9):i==1?vec3(6.5,3.1,0.45):i==2?vec3(15.0,7.7,0.22):vec3(36.0,1.9,0.09);
+        float w=lodW(k.x,fpm); if(w>0.0) H+=craters(p*k.x+k.y)*vec4(vec3(k.x),1.0)*k.z*w;
+      }
       float maria=smoothstep(0.05,0.35,fbm(p*1.6+2.0,4));
       // normal perturbada en espacio objeto: n - grad_superficie(altura en unidades de mundo)
       vec3 Gs=H.xyz-p*dot(H.xyz,p);

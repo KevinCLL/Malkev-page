@@ -109,6 +109,9 @@ function rng(seed) {
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// Lienzo del que luego se leen los píxeles. Sin avisar, el navegador lo guarda en la tarjeta gráfica, y leerlo obliga a esperar a todo
+// lo que ella tenga en cola: al arrancar la nave, los sombreadores de todas las salas.
+const lienzoLeido = (w, h) => { const c = lienzo(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const hexNum = (h) => typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16);
 const rgba = (h, a) => { const n = hexNum(h); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 const mixHex = (a, b, t) => {
@@ -125,15 +128,17 @@ function textura(c, { srgb = true, rep = null, aniso = 8 } = {}) {
   t.anisotropy = aniso;
   return t;
 }
-// Mapa de normales a partir de un lienzo de alturas (gris), con bordes cíclicos para que se pueda repetir.
+// Mapa de normales a partir de un lienzo de alturas (gris) o de { width, height, alturas }, con bordes cíclicos para que se pueda repetir.
 function normalDesdeAltura(src, fuerza = 2.5) {
-  const w = src.width, h = src.height, s = src.getContext('2d').getImageData(0, 0, w, h).data;
-  const c = lienzo(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data;
-  const H = (x, y) => s[((((y + h) % h) * w) + ((x + w) % w)) * 4] / 255;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (H(x + 1, y) - H(x - 1, y)) * fuerza, dy = (H(x, y + 1) - H(x, y - 1)) * fuerza;
-    const nz = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-    o[i] = (-dx * nz * 0.5 + 0.5) * 255; o[i + 1] = (dy * nz * 0.5 + 0.5) * 255; o[i + 2] = (nz * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  const w = src.width, h = src.height; let H = src.alturas;
+  if (!H) { const s = src.getContext('2d').getImageData(0, 0, w, h).data; H = new Uint8Array(w * h); for (let i = 0; i < H.length; i++) H[i] = s[i * 4]; }
+  const c = lienzoLeido(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data, k = fuerza / 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
+    for (let x = 0; x < w; x++, i += 4) {
+      const dx = (H[f + (x < w - 1 ? x + 1 : 0)] - H[f + (x ? x - 1 : w - 1)]) * k, dy = (H[abajo + x] - H[arriba + x]) * k, nz = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      o[i] = 127.5 - dx * nz; o[i + 1] = 127.5 + dy * nz; o[i + 2] = 127.5 + nz; o[i + 3] = 255;
+    }
   }
   g.putImageData(out, 0, 0);
   return c;
@@ -149,8 +154,9 @@ function trama(g, w, h, a = 0.05) {
   g.restore();
 }
 function textoAjustado(g, texto, maxW, tam, peso = 600, familia = FONT_B, min = 10) {
-  let s = tam;
-  do { g.font = `${peso} ${s}px ${familia}`; if (g.measureText(texto).width <= maxW) break; s -= 1; } while (s > min);
+  // el ancho crece casi en proporción al cuerpo: se salta cerca del bueno y se afina, en vez de bajar de uno en uno
+  const mide = (s) => { g.font = `${peso} ${s}px ${familia}`; return g.measureText(texto).width; }, w = mide(tam); if (w <= maxW) return tam;
+  let s = tam - Math.max(1, Math.min(Math.ceil(tam * (1 - maxW / w)) - 1, Math.ceil(tam - min))); while (s > min && mide(s) > maxW) s -= 1;
   return s;
 }
 function lineas(g, texto, maxW) {
@@ -310,6 +316,14 @@ function pintarCorazon(c) {
   g.fillStyle = 'rgba(230,240,160,.35)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(w * (0.3 + i * 0.1), h * (0.35 + (i % 2) * 0.2), w * 0.06, h * 0.02, 0.6, 0, TAU); g.fill(); }
   g.strokeStyle = 'rgba(220,255,200,.5)'; g.lineWidth = w * 0.02; g.beginPath(); g.moveTo(w / 2, h * 0.92); g.lineTo(w / 2, h * 0.26); g.stroke();
 }
+/* ------------------------------------------------------------------------------------------------
+   La manta ya caída sobre la litera, para no repetir su caída en cada visita: son 150 pasos de física que siempre acaban igual.
+   Clave: medidas de la sala y de la malla. La genera pruebas/poso.mjs; si no hay para esas medidas, la tela cae al montar la sala.
+   ------------------------------------------------------------------------------------------------ */
+const POSO = {
+  '9x7.5x3:34x36': '1224,-0.33095842599868774,0.1615724265575409,-3.4779999256134033,0.000023574554248069693,0.000006866877544860304,0.000021727770701092823|2AJ17QAA3Qp17QQAlxJ17QoAGxp17QAAlyF17VkAYCl17WUAQzF17WAABTl17XQArUB17bUAa0h17f0A8k917V4AfFd17SIABl917QAAj2Z17QAAGm517QYAw3V17QAAxXx17QAAA4R17QAAf4t17QAAw5J17QAAJZp17QAAqqF17QAAD6l17QAAY7B17RcAEbh17RwAvb917UEARsd17bwA18517ewAkNZ17f0ASt517QcBLuZ17SUBQ+517foAN/Z17W4AMf547QAAwgJ17awImwp17e4IhxJ17RUJLxp17UYJ5SF17XgJsyl17bwJUTF17bYJCTl17dYJxUB17fsJdkh17QYKLlB17b0Jv1d17WgJel917TIJ2GZ17e4IQW517ewIyHV17fUI33x17dEII4R17bcIdot17a8IyZJ17cEIDpp17dYIXaF17bYIyah17eUIQLB17QMJ+7d17TsJkr917Y0JIMd17SEKzc517S8KedZ17VQKcN517UcKguZ17TAKt+517f4JtfZ17cgJr/6N7fYIhAJ17eARdAp17RYSSRJ17UQSMBp17WASAiJ17csSryl17c8SZjF17egSJjl17Q4T4kB17RsTpEh17RYTP1B17boS9Fd17ZISn1917WIS62Z17RkSWW517f4R0nV17RMS7Hx17eIRI4R17cgRXot17aQRv5J17c4RD5p17ewRWqF17QESr6h17TASPbB17SsS2rd17W0SWr917eAS68Z17UwTuM517VYTodZ17WUT49517UMT9eZ17TETSO917RATePd17acS///R6PcRmAJ17QYbcQp17WQbVRJ17WwbJBp17Z0b+iF17dUbwil17fYbkjF17R4cOzl17SkcukB17Uocj0h17QccO1B17dMbyVd17XkbWF917UUb9GZ17TQbW2517SMbmXV17fca7Hx27eoaRoR17ekaSovk7fIaY5J17dYa+5l27fwabqF17Rgb3qh17UMbZLB17Ygb4rd17Z4bZ7917fMb5sZ17WIc58517Vgc6tZ17UgcGN917TYcP+d17Rocnu917fcbyPd17bYb//8z5xwbogJ17VAkhwp17XYkZBJ17Z0kPxp17dAkESJ17fUk8yl17SEluzF17SolfTl17UQlPUF17Tclu0h17QklQFB17cokvFd17YEkR1917TAkqGZ17RckE2517fIjgHV37eYjA3117e4jMISB7QgkUIuP+MsjJJJ17dgjypl17e4ja6F17SMk5ah17U8kWrB17Y4kprd17cMkbr917RclHsd17TYlBc917UAlDNd17TMlO9917RklYud17f4ktO917ewk3/d17Z8k//+J5Q4klwJ17XItcwp17ZMtdBJ17bwtXhp17fctMyJ17SAuDCp17SYu3zF17SguzDl17TAuSEF17S8u00h17QYuVlB17dAt9Vd17ZotMV917TIte2Z17f0s3m117dEsSnV17dksxnx17b0su4MY+34snYoa7nQsI5J17aMs05l57eQsbqF17RUtGql17XgtcrB17ZMts7d17eQtaL917TEuOsd17SQuF8917S0uOdd17Qwufd917ecty+d17b0tBPB17a0tQPh17VQt///R4/cspgJ17ZA2mAp17Yo2iBJ17bU2Yxp17fE2XSJ17Rw3ESp17QM36TF17Sg3pzl17S43TEF17RI3zUh17eo2R1B17bk2pVd17Xo29F517UA2V2Z17ew1rW117b417nR17Zo1p3x17UY1tYMK+8w1o4p17VU1EJJ17Y41zpl37co1cKF17Qg2Jql17Sg2e7B17aI27rd17QQ3tL917Q43bMd17Qw3Ss917RU3ctd17dQ2oN917aY2/ed17YA2OfB17WA2Xvh17SM2//+e4tk1CgN17VQ/3gp17Yk/thJ17a4/ohp17d8/UyJ17eE/CSp17fI/xjF17eI/nTl17QJATUF17fI/zEh17dY/O1B17bA/pVd17X8/9l517Q0/T2Z17d4+n2117ag+CHV17VU+bHx17Qg+foP87Rw+kYp17XM+SpJ47YI+1Jl17bs+WKF17fk+56h17UE/WrB17YI/Q7h17ck//7917fY/wsd17ek/iM917dE/sdd17Zc/1N917WM/J+h17T8/X/B17Rc/kfh17fQ+///d4bg+PwN17VxIDQt17WlI8BJ17a5ImBp17aZIYiJ17cFILCp17SFJyTF17bpIfjl17Z9IP0F17bVIyEh17bxINVB17ZlIjFd17SxI6F527eRHO2Z17dxHoW117aVHtnTv7YFHxXt17QRHQYN17fZGz4p17U9HVJJ27WtH4Zl17b5HYaF17e5H/ah17TNIr7B17WlIYLh17atI7b917QxJ+Md17bpI6M917YZIydd17WFI9d917SxILuh17QJIRvB17elHc/h17dFH//+c4YlH0wJ17W9R0wp17V9RzhJ17W9RoBp17XxRfCJ17bVRXip17cBRFDJ17cNRhzl27WVRJEF17VxR0Uh17X9RNFB17ThRoVd37QZR5F517b5QKmaE7ZhQem117UlQgnTm+FNQent17R1QKYN17QtQvIp27TJQUZJ17VZQz5l17ZFQa6F17edQE6l17RVRw7B17UxRVbh17apRPsB17c9R+sd17ZtREdB17UBR+dd17SFRKuB17eZQWuh17cBQhvB17aNQjfh17YBQ//9v4E1QRwN17YJaAwt17UVa4hJ17T1ayBp17V5auCKt7S9aWyor9zZa2zGr7SlaoTl17S1aJ0F17Rtavkh17RBaWFB17epZ6Vd17cdZml917YpZMmYJ/ahYs2zi7QRZK3SM7dpYkHt17eFYNoN57f1YzIp17R5ZaZJ17fVYGpp17XhZlqF17cdZMql17f9ZtrB17Sta0biQ7S9ao8D/9DpabcjE7QpaedB27edZidh17cRZm+B17aJZs+h17XxZxfB67VtZ4fh17TRZ//8R3xpZYQN17UtjTgt17TRjCxN17fli8Rp17e5i+SJ17dBiwyp17Z5iPDJ17fFiqjl17ehiPkF17eFi0Uh17b9ifVB17YpiNFh17VVi+V917SRiGmaA/9thHGx17bRh/3N17ZNhmHt47cNhL4N27eRhsYp17QNibJJ17RViCJp17WFiv6F17aBiaql17eBiGrF17fNitLh17dViwMB17atioch17alie9B17ZhihNh17Wliu+B17V1i1Oh17Tpi4vB87Rhi//h17QFi//983u9hRAN17b5rSAt17bVrPxN17b5rABt17alrxyJ37ZJrnyp17VprGzJ27aprsjl27bVrQ0F27ZprAkl17YVraFB17SprIFh17fdq1V917fNq62V3//1q9mt27YZqynN17T9qjnt27Y5qLYN17c9q0op17eRqaZJ17QxrMJp17Tpr4aF17XRrg6l17dBrXLF27cBrK7l27bBrGsF17Z1r0ch27W5rstB17UZrfth17RdrxuB17RJr3uh17fhq4fB87dxq7vh17bJq//9w3sZqkQN17SR0qgt17T10iRN17X90Pxt17Y50wyJ17WJ0bip17VN0FzJ27Wl0yjl47Yd0ZUF17WV0g0h17UB05k947d1zSld17a5z516h7WVzpWUX/Rh0SWx17R1zGXR17TBzr3t17VtzWIN17Yxz+Ip17bhzrZJ17eNzXJp17RB0FaJ17U10ual17ZF0dbF17Y50RLl17Yl0CMF17WF02sh17S10rtB17RV0m9h17bZz2OB17ctz6Oh17bNz4/B87atz3vh17Xdz//9n3p9zhQN17e18SAt17S19ORN17VB9Mht17WB9BiN17Up9ZCp17Sl9FTJ27SV91zl17Sh9skF17bh9Vkis/E98/0447ph8mFZ17TN8312j7UZ8EmV17ch7i2x17bV7L3R87QJ81Ht17Sl8fYN17Vl8Iot17Yp8z5J17bx8gZp17eZ8VqJ37ft8AKp09jl9jrGA7VN9XLl17Yh9G8F17TZ90sh17fB8ydB17YF8y9h17U586uB17ZJ89uh17Yl87/B+7YJ88fh17Up8//9E3oR8/wJ17diFBQt17fyFCRN17Q2G6Rp17SiGhyJ17QeGNip17fqF4TF17dCFujl17dGFVEDv/H+FO0j//42FIE517R6FGVZ17TaFmF137SaF/GR17bOEnmx67dOEO3R37daE23t17eyEiIN17TOFKot17V2FwZJ17aCFoJp27aKFhaJ17baF86l17deFp7F17TeGe7l17TuGOsF17RSG/ch17cKFvdB17VeFuth17SqF5OB17WGF8+h17WmF7fB+7WWF6fh17SaF//903nyF5QJ17bWO9Qp17cOO5BJ17e6Orxp17c+OWyJ17cuOEip17cGO2zF17X6OxDl17XyO4T9T/7COp0e+/LOOJE517cCN3FV17bONeF127f+ND2V17c6Np2x17biNLnR17YqN6nt17aqNl4N17ROOQ4t17TCO2JJ17VuOi5p17U6OWqJ37ZOOF6p17bqO2LF27faOobl17T6PTcF17QaPE8l17Z+Ot9B17T+Oqth17QqO1eB17TeO5Oh17UWO3vB97U+O3vh17TSO///b3oaO/gJ17Z+X3gp17aiXvxJ17Z2Xfxp17Y+XKCJ17ZGX2Cl17ZaXijF17UaXETl17fyW2j+l+/KXokZ17ayWSU517bSW3FV97fOWeF117eWWFGV17Y6Wt2x17XGWanR17X+WGnx17e6Wz4N17cuWjot17fGWC5NS9U+XlZp17SqXSaJ17UGXFKp17ZuX5bF17dyXurl17eOXVMF17cOX98h17WuX2NB17VKXkNh17fiWruB17RKXvOh17SGXufB77UCXvvh17TWX///W36yXtQJ17X2goAp17YGgcxJ17W2gShp17VOg5CF17Tyggil17YagCzF17XygZjh17Tmguj8f7jigC0d17dmfe0567R6gAFZ27Q6gj1117cKfLmV17ZKf1mx17ZyfgXR17Z+fMnx17QCg3YN17S+ggIt17RGgG5N17RegvJp17TKgaqJ17ZCgKqp17U2g/7F17Vmgd7lH9bagT8Ey9aegwMh17USgl9B17Syge9h17TmgUeB17eafVeh17eifYfB17TGgaPh17UKg//8P4uSgggJ17WCpagp17VSpMxJ17V2p7Bl17VypmiF17WupRil17W6pxDB17a2pPDh17X2psT917T+pIEd17SapnU527XOpIFZ17Q2ptV117fKoVGV17e6o9Gx17fKolHR17euoP3x17fyo6oN17WGpiot17X6pK5N17V+pyJp17ZqpdKJ17a+pIKp17b6pwrF17Y6parl17XCpCMF17V6push17Wmpg9B27YCpSdh17V6pDuB17RCp9ud17SGp8O917TSp6fd17Wap///s5SSqTQJ17YiyKAp17aiyBRJ17YyysBl17aSyWyF17aiy+Ch17bKyjjB17b6yHDh17eeyoj917bCyJkd17cKytU517cKyQVZ17Xey1l117ViycmV17TmyEG117UWysXR17VGyVXx17Wqy+4N17XqymYt17cyyOpN17ayy1Jp17eiyfaJ17b6yGap17f2yurF17fKyVLl17bey9MB17a2yo8h17eCyWNB17b+yBth17Xuyw9917WGykOd17WCyde917aCyUPd17ayyPf917RqzJQJ17eO7+wl17Qa8zBF17fK7fhl17RS8JyF17Su8xyh17SW8YTB17SS89jd17SK8iD917R28G0d17QW8sk517Qa8S1Z17fO75F117dq7g2V17cm7IG117cy7wHR17bu7ZHx17eW7BYR17QO8pIt17Su8QJN17TO84Zp17Ry8eqJ17SC8EKp17TG8pbF17Si8Orl17TS81sB17Ry8e8h17Sa8GNB17e+7xNd17du7d9917ce7O+d17dS7Cu917e273vZ17QO83f527Xe8AgJ17V3F0Al17XrFmRF17XXFSxl17aHF+iB17afFnCh17bTFPTB17bHF2Td17aXFbj917aDFCEd17YjFpE517ZPFQFZ17XnF3V117WbFf2V17VLFIG117UrFw3R17VrFYnx17X7FB4R17XnFo4t17Z7FO5N17a7F1Jp17anFaKJ17b3F/al17bLFjLF17aDFHLl17aDFr8B17ZjFS8h17YnF5s917WHFjdd17VXFP9917VnF8uZ17U/FsO517VHFhfZ17XXFbf517bXF3wF17drOpwl17QDPcBF17fXOJhl17Q3P0iB17SjPeyh17SfPHzB17R7PvTd17R/PVj917RvP90Z17QXPlk517RHPNlZ17fvO11117e7Od2V17ePOGG117c3OuHR17ezOWnx17QDP+IN17RLPkot17TfPK5N17THPwZp17TzPVKJ17SvP5al17UDPdbF17T/PBrl17TfPlsB17RTPK8h17QfPzc917fXOZdd17dPOEd917c7O2+Z17ebOi+517fnOVvZ17QvPJv517RvPnwF17XvYbQl17Y3YNRF17Z7Y9Rh17bTYqyB17cfYWyh17dPYBDB17drYqTd17dvYSz917dfY60Z17c7YjE517cPYLFZ17bHYy1117aLYamV17ZfYCG117ZfYqXR17aDYSnx17bLY6YN17cfYiIt17d7YI5N17erYvZp17fHYVaJ17fPY7ql17fbYhrF17fLYHrl17efYuMB17dLYVch17bzY98917aPYntd17Y7YT9917X3YFOd17X3Y2O517YfYqPZ17Y7Yf/517YzYgQF17QriUAl17Q3iHxF17R/i3Rh17TvimCB17VHiRSh17WDi8C917Wnimjd17WriPT917Wni4EZ17WHigU517VXiIlZ17T7ixF117TDiY2V17SbiAm117Srio3R17TXiRHx17Uji4oN17Vzigot17XDiH5N17Xziu5p17YPiVqJ17Ybi86l17Yfij7F17YPiKbl17XniwMB17WHiX8h17Uji/M917Sjiptd17RPiYN917QHiI+d17e7h9u517QfizPZ17QPiof517QLigwF/7Y3rRAl+7ZDrCRF97ZDr0xh+7avrgyB+7cPrNyh+7cvr5y9/7dnrkTd/7eTrNj9/7eDr3EZ/7d3rfU5/7dDrIFZ+7cnru11+7cLrW2V+7bjr+mx+7b7rm3R+7b3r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',
+  '9x7.5x3:24x24': '576,-0.3401646614074707,0.10502637922763824,-3.4779999256134033,0.000023715032395758455,0.0000075990840209433565,0.00002195809465383441|/QKk8wAASA6k8wAAtxmk8wAAHyWk8wAAfzCk8wAA1Tuk8wAA9Uak8yYA6FGk8wAAZlyk8wAA+Wal8wAApXGl8wAAdHyk8wAArYa08wAAM5Gk8wAALZyl8wAACqel8wAAybGk8wAACb2k8wAAWMik8wAA/dOk8wAAb9+k8wAAzeqv8wAAJvak8wAA//8K3wAADQOk80kNTA6k8wcNuRmk89gMISWk8xcNiTCk8xwN2Tuk80oNyUak83INlVGk81YNSFyl814NBGel80kN4HGk8xgNRXyk81ENv4b//ygNAJGk89sM3Zuk8/YMDqel80MNJLKk81ENKL2k81ENhMik82ININSk84wNlN+k85AN9eqy84QNYvak81gN//9W3l8NIgOk89Majw6k86sa0Bmk85YaNCWk87YamzCk89QawDuk8/kas0ak8/wadFGl8wgbQVyl8wAbKGek8+YalnGk8/8a+3uM/+gaNIak82Ia7pCk838aApym88ga/aal898a3rGk898aKr2k8/gatcik8xUbS9Sk80Abw9+l80obLOu180EbpPak8+8a//+33RUbWQOk83MonQ6k81Mo/Bmk81soVSWk81conTCk82soyjuk86AojUak850oc1Gl86soalyk86EoJWek83woUXE4/sMolHuk8zYoOoak8zsoH5Gn83Mo/5ul84Ioz6ak83co67Gk84coT72k86Io0sik87wocdSk8/ko69+l8wspV+u48wUp3Pak888o//9C3eIomwOk8+c1CQ+k8ws2KBqk8/o1hSWk8/01qzCk8/41vDuk8zA2qEak81A2W1Gl81k2Elyl83M2vWak8zY2QnHV8042s3uk8zs2eIam81U2MJGl81o21Zuk8yk26qak8z02F7Kk80Y2hb2k8182/8ik83k2ldSk87c2CeCl89o2aOu589o24Pak86g2//8L3cg2wAOk879D6g6k87BDRxqk86RDiyWk84ZDmTCk84hDrTuk87tDlkak89xDQVGk8w9E7lul80pEo2ak80hEVHGk8x9E1nuk80NEkIal81JEOJGk8zREFZyk8yFEFqek8wtEUrKk8xhErr2k8yNEH8mk8zJEnNSk82NEHeCl87tEceu688ZE2fak84dE//8L3cJElQOk83xRAQ+k81dRPhqk815RSiWk84ZRXTCk84FRVTuk861RSEak89BRD1Gk8/lRx1uk8y1ShWak8w1SKnGk81xS3nuk81lSjYak8zRSYZGk8ztSTpyk8yBSX6ek8xVSkbKk8wxS5L2k8xFSRsmk8xJStdSk80RSL+Cl87BSfuu888VS4/ak851S//8G3c1SwwOk8zBf9Q6k80tfARqk83RfCiWk84xfATCk87Ff+jqk881f6kWk8+xfxFCk8yBgnFuk8zJgZ2ak80RgCHGk821gu3uk805gk4ak81FgfpGk80tgd5yk8ypgkKek8xlgzbKk8yVgFb6k8xhgasmk8yJg09Sk81dgOOCl87tgheu8889g7fak87lg//8B3eFgZAOk8ydtfg6k835tpBmk84NtniSk871tnS+k89JtmDqk8/NtkUWk8wZug1Ck8yFuVFuk819uOGak81Bu7XCk85Nus3uk825uoIak825ulZGk81Zum5yk8zZuxKek80hu+rKk8zduQb6k80tujsmk805u3NSk82ZuPOCl89Nuhuu98+du5fak87lu//8m3f5u8AKk8097FA6k8557Khmk88Z7NCSk8+V7OC+k8wF8Mzqk8yh8LEWk8018IlCk83J8DVuk86N8+WWk84B80HCk87l8snuk86N8qIak85F8qZGk86l8v5yk83t86aek83N8HLOk82h8Xb6k82l8ocmk84F89NSk86Z8PuCl8/V8g+u98wt93fak8+p8//9h3SR9hgKk85KJqg2k892Jxhik8/+J1COk8x+K3C6k8z2K3Tmk82CK2kSk84WK1k+k86KK0Fqk88GKxWWk89aKuXCk8+WKqHuk89+KrYak89KKuJGk87uKzpyk86iK+6ek85WKL7Ok87mKbb6k86+Kqsmk86eK89Sk88KKOOCl8x+LeOu88zaLy/ak8yeL//+v3VCLNgKk8/+XWg2k8yyYdBik8yqYhCOk80yYjC6k846YmDmk87KYmUSk88KYn0+k8+yYn1qk8wqZoWWk8wyZoXCk8waZnnuk8/+Ysoak8xSZzJGk8wiZ7Jyk8/eYEaik8+WYPLOk89qYdL6k8/uYrcmk8/uY7NSk8xKZKOCl81SZauu782yZsvak82OZ//8M3n+ZBwKk83qmJQ2k842mQRik86qmUyOk88umZC6k8+emazmk8xOnc0Sk8zOne0+k80yng1qk82SnimWk83mnmHCk84Snp3uk83qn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',
+};
 
 /* ------------------------------------------------------------------------------------------------
    Cuadros (pintados en canvas)
@@ -617,6 +631,8 @@ function pintarSputnik(c) {
    cristal y lo prolonga hacia fuera: estrellas lejanas por dirección, capas de estrellas cercanas que pasan
    (más rápido cuanto más cerca) y, de vez en cuando, un planeta que cruza despacio. No necesita un hueco
    en la pared ni casillas de ventana.
+   Los bucles empiezan en uCero, que siempre vale 0: el compilador de Windows (Direct3D) copia el ruido en cada vuelta de los bucles
+   que sabe contar, y así tardaba casi un segundo solo con este sombreador. Con esto y los ruidos pedidos en bucle, menos de un tercio.
    ------------------------------------------------------------------------------------------------ */
 const OJO_VERT = /* glsl */`
 varying vec3 vWorld;
@@ -628,6 +644,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const OJO_FRAG = /* glsl */`
+uniform int uCero;
 uniform float uTime, uRadius, uBright, uSpeed;
 uniform vec3 uCenter, uRight, uUp, uNormal, uFlow, uTint;
 uniform vec3 uPlanetDir, uPlanetCol, uSun;
@@ -643,7 +660,7 @@ float vnoise(vec3 x) {
   return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = uCero; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 vec3 starCol(float t) { return mix(vec3(1.0, 0.8, 0.66), vec3(0.74, 0.82, 1.0), t); }
 
 float pix;      // radianes por píxel: ninguna estrella baja de un píxel, así no parpadean al moverse
@@ -656,14 +673,14 @@ vec3 farStars(vec3 d) {
   else uv = d.xy / a.z + vec2(sign(d.z) * 13.0, 3.0);
   float via = galaxia(d), denso = exp(-via * via * 9.0);
   vec3 col = vec3(0.0);
-  for (int k = 0; k < 3; k++) {
+  for (int k = uCero; k < 3; k++) {
     float dens = k == 0 ? 40.0 : (k == 1 ? 105.0 : 210.0), corte = k == 0 ? 0.88 : (k == 1 ? mix(0.94, 0.86, denso) : mix(0.985, 0.86, denso));
     vec2 g = uv * dens; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
     float n = h21(id + float(k) * 31.7);
     if (n > corte) {
       float w = max(k == 0 ? 0.05 : 0.075, pix * dens * 0.8), r = length(f - (h22(id) - 0.5) * 0.86), m = fract(n * 113.7);
       float b = k == 0 ? 0.25 + 2.3 * m * m * m : (k == 1 ? 0.12 + 0.6 * m * m : 0.05 + 0.2 * m);
-      col += starCol(fract(n * 57.3)) * b * (0.84 + 0.16 * sin(uTime * (0.8 + m * 2.0) + n * 40.0)) * smoothstep(w, 0.0, r);
+      col += starCol(fract(n * 57.3)) * b * (0.84 + 0.16 * sin(uTime * (0.8 + m * 2.0) + n * 40.0)) * (1.0 - smoothstep(0.0, w, r));
     }
   }
   return col;
@@ -673,7 +690,8 @@ vec3 nebula(vec3 d) {
   float via = galaxia(d); vec3 c = vec3(0.0020, 0.0013, 0.0068);
 #ifdef NEBULOSA
   vec3 q = d * 2.2 + vec3(3.1, 7.7, uTime * 0.0012);
-  float n = fbm(q), m = fbm(q * 2.1 + n * 1.6 + 5.0), banda = exp(-via * via * 11.0), polvo = smoothstep(0.42, 0.64, fbm(q * 1.9 + 21.0)) * exp(-via * via * 46.0);
+  float n = 0.0, m = 0.0, w = 0.0; for (int k = uCero; k < 3; k++) { float s = fbm(k == 0 ? q : k == 1 ? q * 2.1 + n * 1.6 + 5.0 : q * 1.9 + 21.0); if (k == 0) n = s; else if (k == 1) m = s; else w = s; }
+  float banda = exp(-via * via * 11.0), polvo = smoothstep(0.42, 0.64, w) * exp(-via * via * 46.0);
   c += banda * (0.12 + 1.25 * m * m) * mix(vec3(0.085, 0.03, 0.14), vec3(0.036, 0.052, 0.15), n) * (1.0 - 0.82 * polvo);
   c += pow(smoothstep(0.47, 0.84, n), 1.6) * vec3(0.20, 0.018, 0.15) * (0.3 + banda);
   c += pow(smoothstep(0.50, 0.86, m), 1.4) * vec3(0.006, 0.075, 0.105) * (0.4 + 0.6 * banda);
@@ -686,7 +704,7 @@ vec3 nebula(vec3 d) {
 vec3 nearStars(vec3 ro, vec3 rd, float dn) {
   vec3 col = vec3(0.0);
   vec2 flow = vec2(dot(uFlow, uRight), dot(uFlow, uUp)), fl = normalize(flow + vec2(1e-5, 0.0)), fn = vec2(-fl.y, fl.x);
-  for (int i = 0; i < CAPAS; i++) {
+  for (int i = uCero; i < CAPAS; i++) {
     float fi = float(i), depth = 7.0 * pow(1.85, fi), t = depth / dn, cell = depth * 0.2;
     vec3 P = ro + rd * t - uCenter;
     vec2 uv = vec2(dot(P, uRight), dot(P, uUp)), g = vec2((dot(uv, fl) - uTime * uSpeed) / (cell * 1.6), dot(uv, fn) / cell + fi * 3.7), id = floor(g), q = fract(g) - 0.5;
@@ -694,9 +712,9 @@ vec3 nearStars(vec3 ro, vec3 rd, float dn) {
     if (n > 0.7) {
       float m = fract(n * 91.7), ancho = max(0.0075, pix * t / cell * 0.8), cola = clamp(uSpeed * (0.25 + 0.3 * m) / cell, 0.02, 0.5);
       q -= (h22(id + 3.7) - 0.5) * vec2(0.26, 0.8); q.x *= 1.6;
-      float largo = q.x > 0.0 ? smoothstep(ancho, 0.0, q.x) : pow(clamp(1.0 + q.x / cola, 0.0, 1.0), 2.4) * 0.6;
+      float largo = q.x > 0.0 ? 1.0 - smoothstep(0.0, ancho, q.x) : pow(clamp(1.0 + q.x / cola, 0.0, 1.0), 2.4) * 0.6;
       float halo = exp(-dot(q, q) / (ancho * ancho * 3.0));
-      col += starCol(fract(n * 53.3)) * (0.35 + 1.5 * m * m) / (1.0 + fi * 0.3) * (largo * smoothstep(ancho, 0.0, abs(q.y)) + halo * 0.8);
+      col += starCol(fract(n * 53.3)) * (0.35 + 1.5 * m * m) / (1.0 + fi * 0.3) * (largo * (1.0 - smoothstep(0.0, ancho, abs(q.y))) + halo * 0.8);
     }
   }
   return col;
@@ -715,7 +733,7 @@ vec3 planeta(vec3 d, inout float occl) {
   if (uRing > 0.5) {
     vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2);
     float rl = length(pr);
-    ringMask = smoothstep(1.35, 1.45, rl) * smoothstep(2.25, 2.1, rl) * (0.55 + 0.45 * sin(rl * 22.0));
+    ringMask = smoothstep(1.35, 1.45, rl) * (1.0 - smoothstep(2.1, 2.25, rl)) * (0.55 + 0.45 * sin(rl * 22.0));
     ringCol = mix(uPlanetCol, vec3(1.0, 0.86, 0.72), 0.35) * ringMask * 0.26;
     bool delante = pr.y < 0.0;
     if (!delante || l > 1.0) col += ringCol;
@@ -723,13 +741,14 @@ vec3 planeta(vec3 d, inout float occl) {
   if (l < 1.0) {
     vec3 n = vec3(p, sqrt(1.0 - l * l));
     float diff = clamp(dot(n, L), 0.0, 1.0);
-    float bands = 0.5 + 0.5 * sin(n.y * 17.0 + fbm(n * vec3(2.4, 7.0, 2.4) + 2.0) * 6.0);
-    vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * fbm(n * 9.0));
+    float ondas = 0.0, grano = 0.0; for (int k = uCero; k < 2; k++) { float s = fbm(k == 0 ? n * vec3(2.4, 7.0, 2.4) + 2.0 : n * 9.0); if (k == 0) ondas = s; else grano = s; }
+    float bands = 0.5 + 0.5 * sin(n.y * 17.0 + ondas * 6.0);
+    vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * grano);
     col = surf * (0.006 + diff * 0.62) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.4;
     if (uRing > 0.5) { vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2); if (pr.y < 0.0) col += ringCol; }
-    occl = smoothstep(1.0, 0.96, l);
+    occl = 1.0 - smoothstep(0.96, 1.0, l);
   }
-  col += uPlanetCol * 0.12 * smoothstep(1.16, 1.0, l) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
+  col += uPlanetCol * 0.12 * (1.0 - smoothstep(1.0, 1.16, l)) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
   return col * uPlanetVis;
 }
 void main() {
@@ -740,10 +759,10 @@ void main() {
   vec3 col = (nebula(rd) + farStars(rd)) * (1.0 - occl * uPlanetVis) + pl;
   col += nearStars(vWorld, rd, dn);
   float rr = length(vLocal) / uRadius;
-  col *= mix(0.4, 1.0, smoothstep(1.0, 0.7, rr)) * uBright;
+  col *= mix(0.4, 1.0, 1.0 - smoothstep(0.7, 1.0, rr)) * uBright;
   float fres = pow(1.0 - clamp(dot(-rd, uNormal), 0.0, 1.0), 4.0);
   col += uTint * (0.004 + 0.2 * fres);
-  col += vec3(0.8, 0.74, 1.0) * smoothstep(0.09, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.52)) * 0.011;
+  col += vec3(0.8, 0.74, 1.0) * (1.0 - smoothstep(0.0, 0.09, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.52))) * 0.011;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -774,16 +793,30 @@ class Manta {
     }
     // un poco más de tela que de cama: al posarse salen arrugas naturales
     if (o.holgura) { const h = o.holgura, q = o.R || Math.random; for (let c = 0; c < L.length; c++) L[c] *= h; for (let k = 0; k < N; k++) p[k * 3 + 1] += (q() - 0.35) * 0.07 + 0.035 * Math.sin(p[k * 3] * 7 + p[k * 3 + 2] * 4.3); this.q.set(p); }
-    this.ca = new Int32Array(A); this.cl = new Float32Array(L); this.cs = new Float32Array(S);
+    // Los hilos vecinos comparten nudo, y en fila cada cuenta tendría que esperar a la anterior: se ordenan por tandas que no se pisan
+    const tanda = (c) => { const a = A[c * 2], b = A[c * 2 + 1], i = a % nx, j = (a - i) / nx, dx = (b % nx) - i, dz = Math.floor(b / nx) - j, par = !dx ? (dz === 2 ? j >> 1 : j) : dx === 2 ? i >> 1 : i; return (dz ? (dx ? (dx < 0 ? 6 : 4) : dz === 1 ? 2 : 10) : dx === 1 ? 0 : 8) + (par & 1); };
+    const orden = L.map((_, c) => [tanda(c), c]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[1]);
+    this.ca = new Int32Array(orden.flatMap((c) => [A[c * 2] * 3, A[c * 2 + 1] * 3])); this.cl = new Float32Array(orden.map((c) => L[c])); this.cs = new Float32Array(orden.map((c) => S[c]));
     const geo = new THREE.BufferGeometry();
     const pos = new THREE.BufferAttribute(this.p, 3); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
     const uv = new Float32Array(N * 2); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { uv[(j * nx + i) * 2] = i / (nx - 1); uv[(j * nx + i) * 2 + 1] = j / (nz - 1); }
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     const idx = []; for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1); idx.push(a, c, b, b, c, d); }
-    geo.setIndex(idx); geo.computeVertexNormals();
-    this.geo = geo;
+    geo.setIndex(idx); this.idx = geo.index.array; geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo = geo; this.pinta();
     this.mesh = new THREE.Mesh(geo, o.material); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.dormida = false; this.quieta = 0; this.cuerpo = null; this.reposo = null; this.tras = 0; this.impulsos = [];
+  }
+  // Coloca la tela ya caída a partir de la caída guardada (ver POSO). Devuelve false si no es la de esta manta.
+  posar(txt) {
+    if (!txt) return false; const [caja, b64] = txt.split('|'), [n, ...c] = caja.split(',').map(Number); if (n !== this.N) return false;
+    const t = atob(b64); for (let i = 0; i < n * 3; i++) { const k = i % 3; this.p[i] = c[k] + (t.charCodeAt(i * 2) | (t.charCodeAt(i * 2 + 1) << 8)) * c[k + 3]; }
+    this.pinta(); return true;
+  }
+  // El resultado de la caída, para guardarlo: número de vértices, esquina y paso de cada eje, y las posiciones en 16 bits
+  poso() {
+    const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; this.p.forEach((v, i) => { const k = i % 3; a[k] = Math.min(a[k], v); b[k] = Math.max(b[k], v); }); const s = a.map((v, k) => (b[k] - v) / 65535);
+    let t = ''; this.p.forEach((v, i) => { const k = i % 3, q = Math.round((v - a[k]) / s[k]); t += String.fromCharCode(q & 255, q >> 8); }); return [this.N, ...a, ...s].join(',') + '|' + btoa(t);
   }
   // Guarda cómo ha quedado posada: tras una sacudida o una siesta vuelve sola a este sitio
   fijarReposo() { this.reposo = this.p.slice(); this.q.set(this.p); this.dormida = true; }
@@ -814,21 +847,31 @@ class Manta {
     let mov = 0;
     for (let i = 0; i < N * 3; i += 3) { const d = (p[i] - q[i]) ** 2 + (p[i + 1] - q[i + 1]) ** 2 + (p[i + 2] - q[i + 2]) ** 2; if (d > mov) mov = d; }
     if (!this.reposo && mov < 4e-10) { if (++this.quieta > 45) this.dormida = true; } else this.quieta = 0;
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.computeVertexNormals();
     return true;
+  }
+  // Manda la tela a la tarjeta gráfica, con sus normales. Una vez por fotograma, aunque la física haya dado varios pasos
+  pinta() {
+    const { p, idx, geo } = this, n = geo.attributes.normal.array; n.fill(0);
+    for (let c = 0, l = idx.length; c < l; c += 3) {
+      const a = idx[c] * 3, b = idx[c + 1] * 3, d = idx[c + 2] * 3, x = p[b], y = p[b + 1], z = p[b + 2];
+      const ux = p[d] - x, uy = p[d + 1] - y, uz = p[d + 2] - z, vx = p[a] - x, vy = p[a + 1] - y, vz = p[a + 2] - z;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      n[a] += nx; n[a + 1] += ny; n[a + 2] += nz; n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; n[d] += nx; n[d + 1] += ny; n[d + 2] += nz;
+    }
+    for (let i = 0, l = n.length; i < l; i += 3) { const m = 1 / (Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1); n[i] *= m; n[i + 1] *= m; n[i + 2] *= m; }
+    geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
   }
   // último tramo: se acomoda despacio en su sitio, sin física, y se duerme (así no gasta nada mientras nadie la toca)
   asentar() {
     const { p, q, N, reposo: o } = this; let lejos = 0;
     for (let i = 0; i < N * 3; i++) { const d = o[i] - p[i]; p[i] += d * 0.09; if (Math.abs(d) > lejos) lejos = Math.abs(d); }
     if (lejos < 0.0006) { p.set(o); this.dormida = true; }
-    q.set(p); this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals(); return true;
+    q.set(p); return true;
   }
   restricciones() {
     const { p, ca, cl, cs } = this;
     for (let c = 0, n = cl.length; c < n; c++) {
-      const a = ca[c * 2] * 3, b = ca[c * 2 + 1] * 3;
+      const a = ca[c * 2], b = ca[c * 2 + 1];
       const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
       let k = (d - cl[c]) / d * 0.5 * cs[c];
@@ -890,13 +933,15 @@ function dibujarSueno(g, w, h, tema, t, R) {
     g.globalCompositeOperation = 'lighter';
     const r = m * 0.06, rot = t * 0.03, z = 1 + t * 0.012;
     g.save(); g.translate(cx, cy); g.rotate(rot); g.scale(z, z);
+    // el panal se traza por anillos de la misma luz, de una tacada cada uno; las celdas que se encienden, una a una
+    const filas = [], celda = (x, y) => { for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU, px = x + Math.cos(a) * r * 0.95, py = y + Math.sin(a) * r * 0.95; k ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); };
     for (let row = -9; row <= 9; row++) for (let q = -12; q <= 12; q++) {
-      const x = q * r * 1.5, y = row * r * 1.732 + (q & 1) * r * 0.866, d = Math.hypot(x, y) / (m * 0.6);
+      const x = q * r * 1.5, y = row * r * 1.732 + (q & 1) * r * 0.866, d = Math.hypot(x, y) / (m * 0.6); if (d > 1.42 || Math.hypot(x, y) * z > Math.hypot(w, h) / 2 + r * 2) continue;
+      (filas[Math.floor(d * 8)] ||= []).push([x, y]);
       const seed = Math.sin(q * 12.9898 + row * 78.233) * 43758.5453 % 1, on = Math.max(0, Math.sin(t * 0.8 + seed * 20)) ** 8;
-      g.strokeStyle = `rgba(150,255,220,${0.18 * (1 - d * 0.7)})`; g.lineWidth = 1.2;
-      g.beginPath(); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; g.lineTo(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95); } g.closePath(); g.stroke();
-      if (on > 0.05) { g.fillStyle = `rgba(255,230,150,${on * 0.35})`; g.fill(); }
+      if (on > 0.05) { g.fillStyle = `rgba(255,230,150,${on * 0.35})`; g.beginPath(); celda(x, y); g.fill(); }
     }
+    g.lineWidth = 1.2; filas.forEach((l, i) => { g.strokeStyle = `rgba(150,255,220,${0.18 * (1 - (i + 0.5) / 8 * 0.7)})`; g.beginPath(); for (const [x, y] of l) celda(x, y); g.stroke(); });
     g.restore();
     const ojo = Math.max(0, Math.sin(t * 0.35 - 1.2)) ** 4;
     if (ojo > 0.01) for (const s of [-1, 1]) { const gg = g.createRadialGradient(cx + s * m * 0.05, cy - m * 0.1, 0, cx + s * m * 0.05, cy - m * 0.1, m * 0.03); gg.addColorStop(0, `rgba(255,240,170,${ojo})`); gg.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = gg; g.fillRect(0, 0, w, h); }
@@ -907,9 +952,10 @@ function dibujarSueno(g, w, h, tema, t, R) {
       const f = ((k / 14) + t * 0.045) % 1, s = Math.pow(f, 2.2) * m * 1.6, a = Math.min(1, f * 3) * (1 - f) * 0.9;
       g.strokeStyle = `rgba(255,200,120,${a * 0.5})`; g.lineWidth = 1 + f * 3;
       g.beginPath(); for (let i = 0; i < 6; i++) { const ang = (i / 6) * TAU + Math.PI / 6; g.lineTo(cx + Math.cos(ang) * s, cy + Math.sin(ang) * s); } g.closePath(); g.stroke();
-      for (let i = 0; i < 6; i++) {
-        const a0 = (i / 6) * TAU + Math.PI / 6, a1 = a0 + TAU / 6;
-        for (let b = 1; b < 10; b++) { const u = b / 10, x = cx + lerp(Math.cos(a0), Math.cos(a1), u) * s, y = cy + lerp(Math.sin(a0), Math.sin(a1), u) * s; g.fillStyle = `rgba(255,${150 + (b * 13) % 80},${90 + (b * 29) % 90},${a * 0.45})`; g.fillRect(x, y - s * 0.03, Math.max(1, s * 0.008), s * 0.06); }
+      for (let b = 1; b < 10; b++) {
+        g.fillStyle = `rgba(255,${150 + (b * 13) % 80},${90 + (b * 29) % 90},${a * 0.45})`; g.beginPath();
+        for (let i = 0; i < 6; i++) { const a0 = (i / 6) * TAU + Math.PI / 6, a1 = a0 + TAU / 6, u = b / 10; g.rect(cx + lerp(Math.cos(a0), Math.cos(a1), u) * s, cy + lerp(Math.sin(a0), Math.sin(a1), u) * s - s * 0.03, Math.max(1, s * 0.008), s * 0.06); }
+        g.fill();
       }
     }
   } else if (tema === 'abismo') {
@@ -1048,8 +1094,8 @@ const CSS = `
 .cmr-pildora.cmr-on{opacity:1}
 .cmr-pil{display:inline-flex;align-items:center;gap:7px;background:var(--panel,rgba(18,12,36,.72));border:1px solid var(--line,rgba(170,140,255,.28));border-radius:999px;padding:7px 13px;font:600 12px var(--f-mono,"JetBrains Mono",monospace);letter-spacing:.04em;color:var(--text,#e9e2ff)}
 .cmr-pil::before{content:"";width:7px;height:7px;border-radius:50%;background:#6affc8;box-shadow:0 0 8px #6affc8}
-.cmr-parpados{position:fixed;inset:0;z-index:70;overflow:hidden;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px);transition:-webkit-backdrop-filter 2.6s ease,backdrop-filter 2.6s ease}
-.cmr-parpados.cmr-on{opacity:1}
+.cmr-parpados{position:fixed;inset:0;z-index:70;overflow:hidden;pointer-events:none;visibility:hidden}
+.cmr-parpados.cmr-on{visibility:visible;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px);transition:-webkit-backdrop-filter 2.6s ease,backdrop-filter 2.6s ease}
 .cmr-parpados.cmr-medio i:first-child{transform:translateY(-52%)}.cmr-parpados.cmr-medio i:last-child{transform:translateY(52%)}.cmr-parpados.cmr-medio i{transition-duration:.9s}
 .cmr-parpados.cmr-cerrando{-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}.cmr-parpados.cmr-cerrando i:first-child,.cmr-parpados.cmr-cerrando i:last-child{transform:none}
 .cmr-parpados i{position:absolute;left:-5%;right:-5%;height:52%;background:#000;transition:transform 2.2s cubic-bezier(.6,0,.2,1)}
@@ -1057,6 +1103,7 @@ const CSS = `
 .cmr-parpados i:last-child{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0;transform:translateY(102%)}
 .cmr-parpados.cmr-cerrado{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:none}
 .cmr-parpados.cmr-cerrado i{transform:none!important;transition:none}
+.cmr-parpados.cmr-tapado{visibility:hidden}.cmr-ligera .cmr-parpados,.cmr-parpados.cmr-ligera{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .cmr-sueno{position:fixed;inset:0;z-index:71;cursor:pointer;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 1.3s ease,visibility 0s 1.3s;background:#000;-webkit-user-select:none;user-select:none}
 .cmr-sueno.cmr-on{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
 .cmr-sueno canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
@@ -1078,13 +1125,16 @@ const CSS = `
      aLuz  = irradiancia de cada grupo (x tiras, y luz cálida, z flexo del escritorio, w ojo de buey)
      aSomb = (oclusión ambiental, visibilidad de la luz de techo)
    Cada grupo tiene su color en un uniform, así que se encienden, se apagan y se atenúan sin recalcular nada.
-   El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote.
+   El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote, y pinta los reflejos:
+   tiras, panel del techo y ojo de buey se buscan en el propio sombreador (cmrReflejo). No hay mapa de entorno que
+   preparar: hacerlo durante la carga obligaba a esperar a que la tarjeta gráfica compilase toda la nave.
    ------------------------------------------------------------------------------------------------ */
+const N_REFLEJOS = 10;
 const G_TIRAS = 0, G_CALIDA = 1, G_FLEXO = 2, G_OJO = 3;
 const codo = (v) => (v <= 0.9 ? v : 0.9 + 1.1 * (1 - Math.exp(-(v - 0.9) / 1.1)));      // junto a una lámpara la luz no pasa de 2: si no, se quema
 
 function crearUniformes() {
-  const v = (n) => Array.from({ length: n }, () => new THREE.Vector3());
+  const v = (n) => Array.from({ length: n }, () => new THREE.Vector3()), v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4());
   return {
     uLuzCol: { value: v(4) },                 // color × intensidad de cada grupo
     uEspPos: { value: v(4) },                 // focos para los brillos (espacio de vista)
@@ -1092,20 +1142,40 @@ function crearUniformes() {
     uVistaSala: { value: new THREE.Matrix4() },
     uSalaC: { value: new THREE.Vector3() }, uSalaH: { value: new THREE.Vector3() },
     uAmb: { value: 1 }, uTiempo: { value: 0 }, uAire: { value: 1 },
+    uRefA: { value: v4(N_REFLEJOS) }, uRefB: { value: v4(N_REFLEJOS) }, uRefCol: { value: v(N_REFLEJOS) }, uRefAmb: { value: new THREE.Vector3() },   // A = extremo + radio, B = vector hasta el otro extremo + su largo al cuadrado
   };
 }
+// Dos defensas contra los píxeles rotos (en la nave, un solo NaN o negativo llega al resplandor y se ve como un cuadrado negro):
+//  - con multimuestreo, un `varying` se calcula también fuera del triángulo y una luz de 0 a 2 sale negativa en el canto: `centroid` y tope
+//  - cmrLimpio deja en negro lo que no sea un número. La comparación va así a propósito: con NaN es falsa en todas las tarjetas
 const FRAG_CABECERA = /* glsl */`
-varying vec4 vLuz; varying vec2 vSomb;
+centroid varying vec4 vLuz; centroid varying vec2 vSomb;
 uniform vec3 uLuzCol[4]; uniform vec3 uEspPos[4]; uniform vec3 uEspCol[4];
 uniform mat4 uVistaSala; uniform vec3 uSalaC; uniform vec3 uSalaH; uniform float uAmb;
 bool cmrDentro(vec3 pv) { vec3 d = abs((uVistaSala * vec4(pv, 1.0)).xyz - uSalaC) - uSalaH; return max(d.x, max(d.y, d.z)) <= 0.0; }
+vec3 cmrLimpio(vec3 c) { return mix(vec3(0.0), min(c, vec3(24.0)), greaterThan(c, vec3(0.0))); }
+vec3 cmrNormal(vec3 n) { float l = dot(n, n); return l > 1e-12 ? n * inversesqrt(l) : vec3(0.0, 0.0, 1.0); }
+#ifdef REFLEJOS
+uniform float uRefl; uniform vec4 uRefA[${N_REFLEJOS}]; uniform vec4 uRefB[${N_REFLEJOS}]; uniform vec3 uRefCol[${N_REFLEJOS}]; uniform vec3 uRefAmb;
+// Luz de la sala vista por reflejo desde p hacia r: cada tira es un segmento grueso, más borroso cuanto más áspera es la superficie
+vec3 cmrReflejo(vec3 p, vec3 r, float rug) {
+  float s = min(1.2 * rug * rug, 0.55) + 0.012, s2 = s * s; vec3 c = vec3(0.0);
+  for (int i = 0; i < REFLEJOS; i++) {
+    vec3 a = uRefA[i].xyz - p, l = uRefB[i].xyz; float rl = dot(r, l);
+    a += l * clamp((dot(a, r) * rl - dot(a, l)) / max(uRefB[i].w - rl * rl, 1e-3), 0.0, 1.0);
+    float id = inversesqrt(max(dot(a, a), 1e-3)), ra = uRefA[i].w * id, w = s2 + ra * ra, m = w / (w + max(1.0 - dot(a, r) * id, 0.0)), f = ra * inversesqrt(w);
+    c += uRefCol[i] * (m * m * f * (uRefB[i].w > 0.0 ? 1.0 : f));
+  }
+  return c;
+}
+#endif
 `;
-function parchear(U, brillos) {
-  return function (shader) {
-    Object.assign(shader.uniforms, U);
+function parchear(U) {
+  return function (shader, refl = 0) {
+    Object.assign(shader.uniforms, U); shader.uniforms.uRefl = { value: refl };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec4 aLuz; attribute vec2 aSomb; varying vec4 vLuz; varying vec2 vSomb;
+attribute vec4 aLuz; attribute vec2 aSomb; centroid varying vec4 vLuz; centroid varying vec2 vSomb;
 #ifdef VAIVEN
 attribute vec2 aVaiven; uniform float uTiempo; uniform float uAire;
 #endif`)
@@ -1121,25 +1191,35 @@ vLuz = aLuz; vSomb = aSomb;
       if (!luces.includes(info)) continue;
       const i0 = luces.indexOf(info), llamada = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', i1 = luces.indexOf(llamada, i0);
       if (i1 < 0) continue;
-      luces = luces.slice(0, i0) + `if ( cmrDentro( ${tipo}Light.position ) ) {\n` + luces.slice(i0, i1) + 'directLight.color *= vSomb.y;\n' + llamada + '\n}' + luces.slice(i1 + llamada.length);
+      luces = luces.slice(0, i0) + `if ( cmrDentro( ${tipo}Light.position ) ) {\n` + luces.slice(i0, i1) + 'directLight.color *= sombH.y;\n' + llamada + '\n}' + luces.slice(i1 + llamada.length);
     }
     luces += /* glsl */`
-irradiance *= vSomb.x * uAmb;
-irradiance += vLuz.x * uLuzCol[0] + vLuz.y * uLuzCol[1] + vLuz.z * uLuzCol[2] + vLuz.w * uLuzCol[3];
+irradiance *= sombH.x * uAmb;
+irradiance += luzH.x * uLuzCol[0] + luzH.y * uLuzCol[1] + luzH.z * uLuzCol[2] + luzH.w * uLuzCol[3];
 #ifdef BRILLOS
 {
-  vec4 vis = smoothstep(vec4(0.0), vec4(0.25, 0.25, 0.12, 0.12), vec4(vLuz.y, vLuz.y, vLuz.z, vLuz.w));
+  vec4 vis = smoothstep(vec4(0.0), vec4(0.25, 0.25, 0.12, 0.12), luzH.yyzw);
   for (int i = 0; i < 4; i++) {
-    vec3 cl = uEspPos[i] + vViewPosition; float d2 = dot(cl, cl); cl *= inversesqrt(d2);
+    vec3 cl = uEspPos[i] + vViewPosition; float d2 = max(dot(cl, cl), 1e-5); cl *= inversesqrt(d2);
     float nl = saturate(dot(normal, cl)), v = i == 0 ? vis.x : i == 1 ? vis.y : i == 2 ? vis.z : vis.w;
     if (nl * v > 0.0) reflectedLight.directSpecular += (nl * v / (d2 + 0.03)) * uEspCol[i] * BRDF_GGX(cl, geometryViewDir, normal, material);
   }
 }
 #endif`;
+    const C = THREE.ShaderChunk;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_CABECERA)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = max(vec3(0.0), diffuseColor.rgb); vec4 luzH = clamp(vLuz, 0.0, 6.0); vec2 sombH = clamp(vSomb, 0.0, 1.0);')
+      .replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace('normalize( vNormal )', 'cmrNormal( vNormal )'))
+      .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replace('normalize( tbn * mapN )', 'cmrNormal( tbn * mapN )'))
       .replace('#include <lights_fragment_begin>', luces)
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= vSomb.x; radiance *= mix(0.25, 1.0, vSomb.x);');
+      .replace('#include <lights_fragment_maps>', /* glsl */`#include <lights_fragment_maps>
+#ifdef REFLEJOS
+{ mat3 g = mat3(uVistaSala); vec3 n = g * normal, r = reflect(-geometryViewDir, normal); r = g * normalize(mix(r, normal, material.roughness * material.roughness)); float a = n.y * 0.5 + 0.5;
+  radiance += uRefl * cmrReflejo((uVistaSala * vec4(-vViewPosition, 1.0)).xyz, r, material.roughness); iblIrradiance += (uRefl * a * a) * uRefAmb; }
+#endif
+iblIrradiance *= sombH.x; radiance *= mix(0.25, 1.0, sombH.x);`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = cmrLimpio(gl_FragColor.rgb);');
   };
 }
 
@@ -1284,7 +1364,8 @@ class Taller {
   }
   // Calcula aLuz y aSomb para una geometría en coordenadas de la sala.
   // Es un generador: cada `yield` deja respirar al navegador (la sala se hornea durante la carga).
-  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {
+  // Si la nave trae la luz ya calculada (window.MALKEVNIA_HORNO), se lee y no se calcula nada.
+  *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 500 } = {}) {
     const hecho = globalThis.MALKEVNIA_HORNO?.leer?.('camarote', geo); if (hecho) { geo.setAttribute('aLuz', new THREE.BufferAttribute(hecho.luz, 4)); geo.setAttribute('aSomb', new THREE.BufferAttribute(hecho.somb, 2)); geo.userData.hecha = true; return geo; }
     const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, luz = new Float32Array(n * 4), somb = new Float32Array(n * 2), L = this.limites, AOD = 0.95, cerca = [], cache = new Map();
     for (let i = 0; i < n; i++) {
@@ -1352,7 +1433,7 @@ class Taller {
     return geo;
   }
   // Un rebote: toma muestras de las superficies ya horneadas y las usa como emisores difusos cercanos.
-  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {
+  *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2, tanda = 1000 } = {}) {
     const faltan = geos.filter((g) => !g.userData.hecha); if (!faltan.length) return;
     const E = [];
     let total = 0; for (const g of geos) total += g.attributes.position.count;
@@ -1362,7 +1443,7 @@ class Taller {
     for (const g of faltan) {
       const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, s = g.attributes.aSomb, cache = new Map();
       for (let i = 0; i < p.count; i++) {
-        if (i % 1500 === 1499) yield;
+        if (i % tanda === tanda - 1) yield;
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), ao = s.getX(i);
         const clave = ((x * 60) | 0) + ',' + ((y * 60) | 0) + ',' + ((z * 60) | 0) + ',' + ((nx * 4) | 0) + ',' + ((ny * 4) | 0) + ',' + ((nz * 4) | 0); let r = cache.get(clave);
         if (!r) {
@@ -1404,7 +1485,7 @@ class Taller {
    ------------------------------------------------------------------------------------------------ */
 function pintarTarima(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(77), filas = 12, fh = h / filas;
-  const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
+  const vetas = [0, 1, 2].map((i) => { const c = lienzoLeido(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
   a.fillStyle = '#b0b0b0'; a.fillRect(0, 0, w, h);
   for (let f = 0; f < filas; f++) {
     const y = f * fh, corte = R() * w * 0.6; let x = corte - w; const cortes = [];
@@ -1462,50 +1543,34 @@ function pintarOpalia(c) {
   g.putImageData(im, 0, 0);
 }
 function alturasPixel(n, f) {
-  const c = lienzo(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = clamp(f(x / n, y / n)) * 255, i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
-  g.putImageData(im, 0, 0); return c;
+  const d = new Uint8Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d[y * n + x] = clamp(f(x / n, y / n)) * 255 + 0.5;
+  return { width: n, height: n, alturas: d };
 }
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
-// Un pequeño entorno para los reflejos (metal, barniz, cerámica). Necesita el renderer.
-function crearReflejos(renderer) {
-  if (!renderer) return null;
-  try {
-    const s = new THREE.Scene(), g = new THREE.BoxGeometry(1, 1, 1), mats = [];
-    const cubo = (x, y, z, w, h, d, c, i = 1, lado = THREE.FrontSide) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: lado }); mats.push(m); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(w, h, d); s.add(o); };
-    cubo(0, 0, 0, 9, 3, 7.5, '#2a1d3f', 0.35, THREE.BackSide);
-    cubo(0, -1.45, 0, 8.8, 0.05, 7.3, '#5a3726', 0.35);
-    for (const x of [-4.1, 4.1]) cubo(x, 1.3, 0, 0.12, 0.08, 6.5, '#a070ff', 7);
-    cubo(-2.8, 1.3, -3.4, 2.8, 0.08, 0.12, '#a070ff', 7); cubo(2.8, 1.3, -3.4, 2.8, 0.08, 0.12, '#a070ff', 7);
-    cubo(0, 1.45, 0, 1.2, 0.05, 1.2, '#f0dcff', 3);
-    cubo(0, -0.1, -3.6, 1.1, 1.1, 0.05, '#6f7bd8', 1.6);
-    cubo(-3.2, -0.2, -3.1, 0.25, 0.2, 0.25, '#ffc78a', 14); cubo(3.8, 0.1, -2.9, 0.35, 0.3, 0.35, '#ffb56e', 9); cubo(-1.1, -0.2, -3.0, 0.12, 0.12, 0.12, '#ffb56e', 16);
-    const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, 0.035); p.dispose(); g.dispose(); mats.forEach((m) => m.dispose());
-    return rt;
-  } catch (e) { console.warn('camarote: sin reflejos', e); return null; }
+// Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
+function conCalidad(m, calidad) {
+  const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
+  if (brillos) d.BRILLOS = 1; if (refl) d.REFLEJOS = calidad === 'alta' ? N_REFLEJOS : 6;
 }
 
-function crearMateriales(U, { calidad, renderer }) {
+function crearMateriales(U, { calidad }) {
   const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
-  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; };
-  const reflejos = alta ? crearReflejos(renderer) : null, env = reflejos?.texture || null;
+  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
-    if (env && refl) { m.envMap = env; m.envMapIntensity = refl; }
-    if (brillos && alta) m.defines.BRILLOS = 1; if (vaiven) m.defines.VAIVEN = 1;
-    m.userData.brillos = brillos; m.onBeforeCompile = parche; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
+    if (vaiven) m.defines.VAIVEN = 1; Object.assign(m.userData, { brillos, refl }); conCalidad(m, calidad); m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
   const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cv(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
+  const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
   std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
-  const ct = lienzo(tx(1024), tx(1024)), at = lienzo(ct.width, ct.height); pintarTarima(ct, at);
+  const ct = lienzoLeido(tx(1024), tx(1024)), at = lienzoLeido(ct.width, ct.height); pintarTarima(ct, at);
   std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
-  const cl = lienzo(tx(512), tx(512)), al = lienzo(cl.width, cl.height); pintarListones(cl, al);
+  const cl = lienzo(tx(512), tx(512)), al = lienzoLeido(cl.width, cl.height); pintarListones(cl, al);
   std('liston', { map: T(cl, { rep }), normalMap: T(normalDesdeAltura(al, 1.4), { srgb: false, rep }), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
-  const ce = cv(512, 512, pintarEstuco);
+  const ce = cvLeido(512, 512, pintarEstuco);
   std('pared', { map: T(ce, { rep }), normalMap: T(normalDesdeAltura(ce, 0.9), { srgb: false, rep }), normalScale: N(0.5), roughness: 0.93 });
   std('capitone', { normalMap: T(normalDesdeAltura(alturasPixel(tx(256), capitone), 7), { srgb: false, rep }), normalScale: N(1), roughness: 0.78 }, { brillos: true });
   const nt = T(normalDesdeAltura(alturasPixel(128, urdimbre), 1.6), { srgb: false, rep });
@@ -1520,15 +1585,15 @@ function crearMateriales(U, { calidad, renderer }) {
   std('corcho', { map: T(cv(512, 256, pintarCorcho)), roughness: 1 });
   const cs = cv(256, 256, pintarSabana);
   std('sabana', { map: T(cs, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
-  const cp = lienzo(tx(512), tx(512)), ap = lienzo(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzo(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
+  const cp = lienzo(tx(512), tx(512)), ap = lienzoLeido(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzoLeido(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
   std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
   { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
   return {
-    M, texturas, reflejos, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
-    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); reflejos?.dispose(); },
+    M, texturas, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
+    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }
 
@@ -1977,7 +2042,15 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda Errante', 'Ciento ochenta y ocho grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
   if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de Proyecto Arca, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
 
-  return { xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
+  // lo que brilla en los reflejos, de más a menos visto: [extremo a, extremo b, radio, grupo de luz (4 = panel del techo), color]
+  const NEON = [2.46, 1.13, 7], refleja = [
+    ...[-1, 1].map((s) => { const x = s * (W / 2 - cornisa + 0.043); return [[x, yC + 0.1, zB + 0.1], [x, yC + 0.1, zF - 0.1], 0.05, G_TIRAS, NEON]; }),
+    [[-0.75, H - 0.035, 0], [0.75, H - 0.035, 0], 0.42, 4, [2.6, 2.15, 3]], [[ojo.x, ojo.y, zP], [ojo.x, ojo.y, zP], ojo.r, G_OJO, [0.26, 0.32, 1.1]],
+    [[-0.96, 2.152, zA - 0.14], [0.96, 2.152, zA - 0.14], 0.02, G_TIRAS, NEON], [[-1.3, 2.24, zA + 0.016], [1.3, 2.24, zA + 0.016], 0.018, G_CALIDA, [3.2, 1.8, 0.8]],
+    ...[-1, 1].map((s) => [[s * (W / 2 - 0.027), 1.062, zB + 0.05], [s * (W / 2 - 0.027), 1.062, zF - 0.05], 0.012, G_TIRAS, NEON]),
+    [[-1.18, 0.081, zA - 0.1], [1.18, 0.081, zA - 0.1], 0.012, G_TIRAS, NEON], [[ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.012, G_CALIDA, [3.4, 2, 0.9]],
+  ];
+  return { refleja, xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
 }
 /* ------------------------------------------------------------------------------------------------
    Papeles: cuadros, pósits, fotos, pegatinas y números del dado van juntos en una sola textura.
@@ -1991,9 +2064,10 @@ class Atlas {
     if (this.y + this.fila > this.h) console.warn('camarote: el atlas se queda corto');
     this.partes.push({ r, pinta }); return r;
   }
-  pintar() {
+  // generador: cede el paso tras cada recorte
+  *pintar() {
     const g = this.c.getContext('2d'), e = this.esc;
-    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); }
+    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
     if (this.t) this.t.needsUpdate = true;
   }
   // [u0, v0, u1, v1] de un recorte (o de una parte de él en fracciones)
@@ -2110,16 +2184,16 @@ uniform float uTiempo, uFuerza; uniform vec3 uCol; varying vec2 vUv;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  float t = uTiempo, y = vUv.y; vec2 p = vUv; p.x += (n(vec2(y * 2.2 - t * 0.28, 3.0)) - 0.5) * 0.75 * y;
-  float a = 0.0; for (int i = 0; i < 2; i++) { float s = float(i); float cx = 0.5 + (s - 0.5) * 0.22 + (n(vec2(y * 3.1 - t * 0.42 + s * 9.0, s * 5.0)) - 0.5) * 0.34 * (0.25 + y); float w = mix(0.05, 0.2, y); a += exp(-pow((p.x - cx) / w, 2.0)) * (0.45 + 0.75 * n(vec2(p.x * 5.0, y * 3.4 - t * 0.75 + s * 7.0))); }
-  a *= smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+  vec2 uv = clamp(vUv, 0.0, 1.0); float t = uTiempo, y = uv.y; vec2 p = uv; p.x += (n(vec2(y * 2.2 - t * 0.28, 3.0)) - 0.5) * 0.75 * y;
+  float a = 0.0; for (int i = 0; i < 2; i++) { float s = float(i); float cx = 0.5 + (s - 0.5) * 0.22 + (n(vec2(y * 3.1 - t * 0.42 + s * 9.0, s * 5.0)) - 0.5) * 0.34 * (0.25 + y); float q = (p.x - cx) / mix(0.05, 0.2, y); a += exp(-q * q) * (0.45 + 0.75 * n(vec2(p.x * 5.0, y * 3.4 - t * 0.75 + s * 7.0))); }
+  a *= smoothstep(0.0, 0.16, y) * pow(1.0 - y, 1.5) * smoothstep(0.0, 0.12, uv.x) * (1.0 - smoothstep(0.88, 1.0, uv.x));
   gl_FragColor = vec4(uCol, a * uFuerza);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 const UV_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 function crearVapor(w, h, fuerza) {
-  const m = new THREE.ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: VAPOR_FRAG, uniforms: { uTiempo: { value: 0 }, uFuerza: { value: fuerza }, uCol: { value: new THREE.Color(0.86, 0.8, 0.95) } }, transparent: true, depthWrite: false });
+  const m = new THREE.ShaderMaterial({ name: 'camarote:vapor', vertexShader: UV_VERT, fragmentShader: VAPOR_FRAG, uniforms: { uTiempo: { value: 0 }, uFuerza: { value: fuerza }, uCol: { value: new THREE.Color(0.86, 0.8, 0.95) } }, transparent: true, depthWrite: false });
   const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); const o = new THREE.Mesh(g, m); o.renderOrder = 5; return o;
 }
 function crearPolvo(n, caja, foco) {
@@ -2127,12 +2201,13 @@ function crearPolvo(n, caja, foco) {
   for (let i = 0; i < n; i++) { p[i * 3] = lerp(caja[0], caja[1], R()); p[i * 3 + 1] = lerp(caja[2], caja[3], R()); p[i * 3 + 2] = lerp(caja[4], caja[5], R()); s[i * 4] = R() * TAU; s[i * 4 + 1] = 0.3 + R(); s[i * 4 + 2] = 0.5 + R() * 0.8; s[i * 4 + 3] = R(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 4));
   const m = new THREE.ShaderMaterial({
+    name: 'camarote:polvo',
     uniforms: { uTiempo: { value: 0 }, uAlto: { value: 720 }, uFuerza: { value: 1 }, uFoco: { value: foco } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec4 aS; uniform float uTiempo, uAlto; uniform vec3 uFoco; varying float vA;
       void main() { vec3 p = position + vec3(sin(uTiempo * 0.11 * aS.y + aS.x), sin(uTiempo * 0.07 * aS.y + aS.x * 2.0) * 0.6, cos(uTiempo * 0.09 * aS.y + aS.x * 1.3)) * 0.22;
-        vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; float d = max(0.2, -v.z); gl_PointSize = clamp(0.0042 * aS.z * uAlto / d, 1.0, 9.0);
-        vA = (0.35 + 0.65 * exp(-pow(distance(p, uFoco) / 1.3, 2.0))) * (0.55 + 0.45 * sin(uTiempo * 0.6 * aS.y + aS.x * 5.0)) * smoothstep(0.25, 0.8, d) * smoothstep(6.0, 2.5, d); }`,
-    fragmentShader: `uniform float uFuerza; varying float vA; void main() { float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.86, 0.76, 1.0), smoothstep(0.5, 0.05, r) * vA * 0.3 * uFuerza);
+        vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; float d = max(0.2, -v.z), f = distance(p, uFoco) / 1.3; gl_PointSize = clamp(0.0042 * aS.z * uAlto / d, 1.0, 9.0);
+        vA = (0.35 + 0.65 * exp(-f * f)) * (0.55 + 0.45 * sin(uTiempo * 0.6 * aS.y + aS.x * 5.0)) * smoothstep(0.25, 0.8, d) * (1.0 - smoothstep(2.5, 6.0, d)); }`,
+    fragmentShader: `uniform float uFuerza; varying float vA; void main() { float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.86, 0.76, 1.0), (1.0 - smoothstep(0.05, 0.5, r)) * vA * 0.3 * uFuerza);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -2291,18 +2366,19 @@ export function init(escena, sitio = {}, opciones = {}) {
   const ui = new Interfaz({ raiz: o.raiz, aviso: o.aviso, pildora: o.pildora });
   const U = crearUniformes(), objetivos = [], tirar = [];
   let mat, M, T, S, papel, atlasFav, favs = [], manta, ojos = [], taza, dado, vapor, polvo, pantalla, term = null, texTerm = null, mano = null, mallas = [], geoFav = null, posFav = null;
-  let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, ultimoSueno = null, descansos = 0;
+  let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, tapado = false, ultimoSueno = null, descansos = 0;
   const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
   const colliders = [];
 
   /* ================================================================ montaje (por tandas) */
   function* montar() {
-    mat = crearMateriales(U, { calidad, renderer: o.renderer }); M = mat.M; yield 0.12;
+    mat = crearMateriales(U, { calidad }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
     papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
-    mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
+    mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('enMano', { map: atlasFav.t, roughness: 0.52 }, { brillos: true, refl: 0.15 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
     S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
+    S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
     colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell });
     // favoritos en la balda: van fundidos en una malla y se «sacan» al cogerlos
@@ -2316,32 +2392,30 @@ export function init(escena, sitio = {}, opciones = {}) {
     T.mancha(S.ax0 + 0.21, S.b2 + 0.0008, S.zB + 0.155, 0.2, 0.17, 0.6);
     // taza, dado
     const etq = papel.pon(480, 128, pintarEtiquetaTaza), dd = crearD20(0.024, papel); yield 0.24;
-    papel.pintar(); yield 0.3; atlasFav.pintar(); yield 0.34;
     // luz de techo de la sala: muestras del panel para la sombra
     T.techo = { M: [], ocl: T.ocl }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) T.techo.M.push([i * 0.4, H - 0.1, j * 0.4]);
     T.preparar(); yield 0.36;
     const geos = [], lotes = [...T.lotes]; let tot = 0, hecho = 0; for (const [, p] of lotes) for (const q of p) tot += q.geo.attributes.position.count;
     for (const [m, piezas] of lotes) {
-      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 700)) / tot; geos.push(g); } hecho += n;
+      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
     if (calidad !== 'baja') { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
-    globalThis.MALKEVNIA_HORNO?.guardar?.('camarote', geos);
-    // manchas de contacto
+    // sombras de contacto
     { const c = lienzo(64, 64); pintarSombra(c); const m = new THREE.MeshBasicMaterial({ map: mat.T(c), transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'camarote:sombras'; M.sombras = m; const malla = new THREE.Mesh(geoSombras(T.sombras), m); malla.renderOrder = 1; malla.matrixAutoUpdate = false; grupo.add(malla); }
     yield 0.9;
-    /* ---- manta: se deja caer y se hornea ya posada ---- */
+    /* ---- manta: se pone como quedó al dejarla caer; si la sala no mide lo de siempre, se deja caer ahora ---- */
     { const c = S.cama, frente = S.zA + 0.034, nx = calidad === 'baja' ? 24 : 34, nz = calidad === 'baja' ? 24 : 36;
       manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.fijarReposo();
-      const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; grupo.add(manta.mesh); }
+      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) { for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.pinta(); } manta.fijarReposo();
+      const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; geos.push(manta.geo); grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
     const ojo = (q, capas, vel) => {
-      const m = new THREE.ShaderMaterial({ vertexShader: OJO_VERT, fragmentShader: OJO_FRAG, defines: calidad === 'baja' ? { CAPAS: 2 } : { CAPAS: capas, NEBULOSA: 1 }, uniforms: { uTime: { value: 0 }, uRadius: { value: q.r }, uBright: { value: 1.25 }, uSpeed: { value: vel }, uCenter: { value: new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(aMundo) }, uRight: { value: D1.clone() }, uUp: { value: UP.clone() }, uNormal: { value: N.clone() }, uFlow: { value: flujo }, uTint: { value: new THREE.Vector3(0.5, 0.36, 0.9) }, uPlanetDir: { value: N.clone().negate() }, uPlanetCol: { value: new THREE.Vector3(1, 1, 1) }, uSun: { value: N.clone() }, uPlanetR: { value: 0.2 }, uPlanetVis: { value: 0 }, uRing: { value: 0 } } });
+      const m = new THREE.ShaderMaterial({ vertexShader: OJO_VERT, fragmentShader: OJO_FRAG, defines: calidad === 'baja' ? { CAPAS: 2 } : { CAPAS: capas, NEBULOSA: 1 }, uniforms: { uCero: { value: 0 }, uTime: { value: 0 }, uRadius: { value: q.r }, uBright: { value: 1.25 }, uSpeed: { value: vel }, uCenter: { value: new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(aMundo) }, uRight: { value: D1.clone() }, uUp: { value: UP.clone() }, uNormal: { value: N.clone() }, uFlow: { value: flujo }, uTint: { value: new THREE.Vector3(0.5, 0.36, 0.9) }, uPlanetDir: { value: N.clone().negate() }, uPlanetCol: { value: new THREE.Vector3(1, 1, 1) }, uSun: { value: N.clone() }, uPlanetR: { value: 0.2 }, uPlanetVis: { value: 0 }, uRing: { value: 0 } } });
       m.name = 'camarote:ojo'; const malla = new THREE.Mesh(new THREE.CircleGeometry(q.r, 64), m); malla.position.set(q.x, q.y, q.z); malla.name = 'camarote:ojo-de-buey'; grupo.add(malla); ojos.push(m); return m;
     };
     ojo(S.ojo, 4, 0.9); if (S.ojo2) { if (ojos.length) ojo(S.ojo2, 3, 0.9); }
@@ -2349,7 +2423,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const p = S.pant, g = geoParam(16, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * p.w / 2, y * p.h / 2, 0.012 * (1 - x * x) * (1 - y * y)]; }), reposo = lienzo(512, 320);
       const pintaReposo = () => { const c = reposo.getContext('2d'); c.fillStyle = '#0a0614'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#d2c0ff'; c.font = `700 30px ${FONT_D}`; c.textAlign = 'center'; c.fillText('LA MALKEVNIA', 256, 140); c.fillStyle = '#ff9be6'; c.font = `500 17px ${FONT_M}`; c.fillText('camarote · todo en calma', 256, 180); };
       pintaReposo(); tirar.push(pintaReposo); texTerm = mat.T(reposo, { aniso: 4 });
-      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.05, 0.045, 0.075) * smoothstep(0.55, 0.0, abs(q.x * 0.55 + q.y - 0.62)); }'); };
+      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.05, 0.045, 0.075) * (1.0 - smoothstep(0.0, 0.55, abs(q.x * 0.55 + q.y - 0.62))); }'); };
       pantalla = new THREE.Mesh(g, m); pantalla.position.set(p.x, p.y, p.z - 0.012); pantalla.name = 'camarote:pantalla'; grupo.add(pantalla);
       if (o.ordenador?.init) try { abrirTerminal(); } catch (e) { console.warn('camarote: terminal', e); } }
     yield 0.965;
@@ -2357,7 +2431,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const [u0, v0, u1, v1u] = papel.uv(etq), liso = [lerp(u0, u1, 0.47), lerp(v0, v1u, 0.6)], ext = geoParam(40, 5, (u, v) => { const a = -u * TAU, r = lerp(0.0385, 0.0415, smooth(v * 3)); return [Math.cos(a) * r, 0.006 + v * 0.088, Math.sin(a) * r]; }, { uv: (u, v) => [lerp(u0, u1, u), lerp(v0, v1u, v)] });
       const uvLiso = (g) => { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, ...liso); return g; }, asa = new THREE.TorusGeometry(0.026, 0.0052, 9, 22, Math.PI * 1.06); asa.scale(0.92, 1.12, 1); asa.rotateZ(-Math.PI * 0.53); asa.translate(0.039, 0.05, 0);
       const cuerpo = T.unir([ext, uvLiso(geoTorno([[0.001, 0.0], [0.034, 0.0], [0.0385, 0.006]], 40)), uvLiso(geoTorno([[0.0415, 0.094], [0.0408, 0.0965], [0.039, 0.0965], [0.0382, 0.094], [0.0365, 0.02], [0.03, 0.008], [0.001, 0.007]], 40)), uvLiso(asa)].map((geo) => ({ geo, col: [1, 1, 1] })));
-      const [px, py, pz] = S.P.taza; cuerpo.rotateY(-0.5); cuerpo.translate(px, py + 0.004, pz); agotar(T.hornear(cuerpo)); cuerpo.translate(-px, -py - 0.004, -pz);
+      const [px, py, pz] = S.P.taza; cuerpo.rotateY(-0.5); const enSala = cuerpo.clone().translate(px, py + 0.004, pz); agotar(T.hornear(enSala)); for (const k of ['aLuz', 'aSomb']) cuerpo.setAttribute(k, enSala.attributes[k]); geos.push(enSala);
+      globalThis.MALKEVNIA_HORNO?.guardar?.('camarote', geos);
       const g = new THREE.Group(); g.position.set(px, py + 0.004, pz); const malla = new THREE.Mesh(cuerpo, M.ceramica); malla.onBeforeRender = alPintar; g.add(malla);
       const cafeG = vestir(new THREE.CircleGeometry(0.0378, 30).rotateX(-Math.PI / 2), [0.35, 0.6, 0.25, 0.2], [0.8, 0.5], 0x2a130a), cafe = new THREE.Mesh(cafeG, M.cafe); cafe.onBeforeRender = alPintar; g.add(cafe); grupo.add(g);
       vapor = crearVapor(0.085, 0.2, 0.34); vapor.position.y = 0.09; g.add(vapor); const vapor2 = crearVapor(0.09, 0.2, 0.0); vapor2.position.set(...S.P.hervidor); vapor2.position.x += 0.01; grupo.add(vapor2);
@@ -2399,6 +2474,10 @@ export function init(escena, sitio = {}, opciones = {}) {
     const a = nivel[0] / 1.45; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.45)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
     U.uAmb.value = 0.95 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
     const techo = L.techo * lerp(0.1, 1, amortigua), fin = L.techo * lerp(0.1, 1, amortiguaObj); if (Math.abs(techo - techoUlt) > 0.03 || (Math.abs(techo - fin) < 0.004 && Math.abs(techoUlt - fin) > 0.0041)) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
+    // los reflejos siguen a las luces: con todo apagado, el barniz solo devuelve el ojo de buey
+    const am = lerp(0.25, 1, amortigua), pesos = [a, nivel[1] / 2.45, 0, 0, lerp(0.3, 1, techo) * am];
+    S.refleja.forEach(([, , , g, c], i) => { if (g === G_OJO) U.uRefCol.value[i].copy(U.uLuzCol.value[g]).multiplyScalar(0.42); else U.uRefCol.value[i].set(...c).multiplyScalar(pesos[g]); });
+    U.uRefAmb.value.set(1.5, 1.25, 1.8).multiplyScalar(lerp(0.85, 1, techo) * am).add(v3.set(0.09, 0.04, 0.25).multiplyScalar(a));
   }
 
   /* ================================================================ ojo de buey: planetas que pasan */
@@ -2448,8 +2527,8 @@ export function init(escena, sitio = {}, opciones = {}) {
   // Algo de fuera se ha llevado al capitán (el plano, un enlace, otro módulo): se suelta todo donde esté, sin mover la cámara
   function liberar() {
     if (modo === 'libre' && !guion) return; const era = modo, sueno = era === 'durmiendo'; try { guion?.return?.(); } catch {} guion = null; saltar = false; destino = null; conViaje = false;
-    ui.despejar(); if (sueno) son()?.sueno(false); if (era === 'durmiendo' || era === 'tumbado' || era === 'levantandose') { arropar(false); amortiguaObj = 1; } if (era === 'terminal') { term?.blur?.(); entrada?.blur(); }
-    if (mano) { rangoFav(mano.f, true); grupo.remove(mano.malla); mano.malla.geometry.dispose(); mano.tex.dispose(); mano = null; }
+    ui.despejar(); tapado = false; if (sueno) son()?.sueno(false); if (era === 'durmiendo' || era === 'tumbado' || era === 'levantandose') { arropar(false); amortiguaObj = 1; } if (era === 'terminal') { term?.blur?.(); entrada?.blur(); }
+    if (mano) { rangoFav(mano.f, true); grupo.remove(mano.malla); mano.malla.geometry.dispose(); mano = null; }
     soltarJugador(); seguir(); if (sueno) emitir('sleep', { phase: 'wake', dream: ultimoSueno });
   }
   let antes = null;
@@ -2476,19 +2555,19 @@ export function init(escena, sitio = {}, opciones = {}) {
     yield* viaje(POSE.tumbado(), 1.9, { arco: 0.05 }); mandoCamara.libre = [0.5, 0.7, 0.4, 0.4];
     yield* esperar(o.quieto ? 0.4 : 1.7);
     // pesan los párpados: medio cierre, se abren, y a dormir
-    P.classList.add('cmr-on'); if (!o.quieto) { P.classList.add('cmr-medio'); yield* esperar(1.05); P.classList.remove('cmr-medio'); yield* esperar(1.15); }
+    P.classList.toggle('cmr-ligera', calidad === 'baja'); P.classList.add('cmr-on'); if (!o.quieto) { P.classList.add('cmr-medio'); yield* esperar(1.05); P.classList.remove('cmr-medio'); yield* esperar(1.15); }
     P.classList.add('cmr-cerrando'); yield* esperar(o.quieto ? 0.4 : 2.3); P.classList.add('cmr-cerrado');
     // el sueño
     const s2 = ui.sueno, c = ui.lienzo, g = c.getContext('2d'), R = rng(hashStr(sueno.id)); ui.frases.innerHTML = ''; const ps = sueno.lineas.map((l) => { const p = document.createElement('p'); p.textContent = l; ui.frases.append(p); return p; });
     ui.saltarN.textContent = o.tactil ? 'Toca para despertar' : 'E o clic para despertar'; s2.classList.add('cmr-on'); emitir('sleep', { phase: 'dream', dream: sueno.id }); son()?.sueno(true); saltar = false;
     const pinta = (u) => { const e = Math.min(1, 1280 / Math.max(innerWidth, innerHeight)) * (calidad === 'baja' ? 0.6 : 1), w = Math.round(innerWidth * e), h = Math.round(innerHeight * e); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } dibujarSueno(g, w, h, sueno.tema, u, R); };
     let u = 0, hecho = false; const saltarSueno = (e) => { e?.preventDefault?.(); saltar = true; }; addEventListener('pointerdown', saltarSueno, true); pinta(2);
-    try { while (u < 14.6 && !saltar) { u += yield; if (!hecho && u > 0.7) { s2.classList.add('cmr-viendo'); hecho = true; } if (!o.quieto || u < 0.1) pinta(u + 2); ps.forEach((p, i) => { if (u > 1.5 + i * 3.6) p.classList.add('cmr-on'); }); } }
+    try { while (u < 14.6 && !saltar) { u += yield; if (!hecho && u > 0.7) { s2.classList.add('cmr-viendo'); hecho = true; } if (u > 1.5 && !tapado) { tapado = true; P.classList.add('cmr-tapado'); } if (!o.quieto || u < 0.1) pinta(u + 2); ps.forEach((p, i) => { if (u > 1.5 + i * 3.6) p.classList.add('cmr-on'); }); } }
     finally { removeEventListener('pointerdown', saltarSueno, true); }
     // despertar: el sueño se apaga, café recién hecho y los ojos se abren despacio
     saltar = false; son()?.sueno(false); s2.classList.remove('cmr-viendo'); ps.forEach((p) => p.classList.remove('cmr-on')); taza.nivel = 0.95; taza.calor = 1; descansos++;
     let w = 0; while (w < (o.quieto ? 0.2 : 1.25)) { w += yield; sujetarCamara(); }
-    s2.classList.remove('cmr-on'); amortiguaObj = 0.85; emitir('sleep', { phase: 'wake', dream: sueno.id }); son()?.campana();
+    tapado = false; P.classList.remove('cmr-tapado'); s2.classList.remove('cmr-on'); amortiguaObj = 0.85; emitir('sleep', { phase: 'wake', dream: sueno.id }); son()?.campana();
     P.classList.remove('cmr-cerrado'); void P.offsetWidth; P.classList.remove('cmr-cerrando'); w = 0; while (w < (o.quieto ? 0.2 : 2.2)) { w += yield; sujetarCamara(1); }
     P.classList.remove('cmr-on'); modo = 'tumbado'; mandoCamara.libre = [0.9, 1.9, 0.75, 0.8]; ui.pista(o.tactil ? 'Unas horas después, todo sigue en calma.' : 'Unas horas después, todo sigue en calma. E para levantarte', levantarse, 'Levantarse');
   }
@@ -2511,7 +2590,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
-      onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
+      onRender: () => { termSucia = true; },
       onNavigate: (id) => salir(() => { if (id === 'camarote') return; emitir('teleport', { id, via: 'ordenador' }); if (o.irASala) o.irASala(id); else ui.aviso('En la nave, esto te llevaría a otra sala.', { icono: '🚪' }); }),
       onCourse: (id, p) => { emitir('course', { id }); if (o.alRumbo && p?.universo !== null) salir(() => o.alRumbo(p?.universo || id)); }, onCommand: (name, args) => emitir('command', { name, args }),
       onOpenUrl: (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
@@ -2523,7 +2602,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     });
     const viejo = texTerm; texTerm = mat.T(term.canvas, { aniso: 8 }); M.pantalla.map = texTerm; M.pantalla.needsUpdate = true; viejo?.dispose(); term.blur?.();
   }
-  let termSucia = false;
+  let termSucia = false, termT = -9;
   const salasTerminal = (O) => { const b = (O.ROOMS || O.salas || null); if (!b) return undefined; return b.some((r) => r.id === 'camarote') ? b : [...b, { id: 'camarote', name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['cama', 'litera', 'dormitorio', 'habitacion'] }]; };
   function usarTerminal() {
     if (!term) { ui.aviso('La terminal está en reposo.', { icono: '💤' }); return; }
@@ -2549,14 +2628,27 @@ export function init(escena, sitio = {}, opciones = {}) {
     const texto = it.donde ? `Su sitio de siempre: ${it.donde}.${it.posit ? ' Lleva el pósit de la estrella.' : ''}` : it.nota === 10 ? 'Uno de los dieces del capitán.' : it.tipo === 'manga' ? 'Leído de principio a fin. Aquí solo caben los primeros tomos.' : 'De los que se quedan cerca de la cama.';
     return `<div class="cmr-eb">${esc(k.nombre)}</div><h3>${esc(it.titulo)}</h3>${sub ? `<p class="cmr-sub">${esc(sub)}</p>` : ''}<div class="cmr-datos">${datosDe(it).map((d) => `<span>${esc(d)}</span>`).join('')}</div><p class="cmr-txt">${esc(texto)}</p>`;
   }
+  // La portada grande se prepara mientras se mira el libro: un fotograma para pintarla y otro para subirla a la tarjeta. Todo de golpe, al
+  // cogerlo, daba un tirón. Se guardan unas pocas, por si se vuelve a por la misma.
+  const portadas = new Map(), mirando = { f: null, t: 0 };
+  function portada(f) {
+    let p = portadas.get(f); if (p) { portadas.delete(f); portadas.set(f, p); return p; }
+    p = { tex: textura(lienzoFavorito(f.it, f.n, 2), { aniso: 8 }), subida: false }; portadas.set(f, p);
+    for (const [k, q] of portadas) { if (portadas.size <= (calidad === 'alta' ? 4 : 2)) break; if (k !== f && mano?.f !== k) { q.tex.dispose(); portadas.delete(k); } }
+    return p;
+  }
+  function pasoPortadas(dt) {
+    const f = actual?.fav ?? null; if (f !== mirando.f) { mirando.f = f; mirando.t = 0; return; } if (!f) return; mirando.t += dt;
+    const p = portadas.get(f); if (!p) { if (mirando.t > 0.12) portada(f); } else if (!p.subida) { p.subida = true; o.renderer?.initTexture?.(p.tex); }
+  }
   function rangoFav(f, ver) { const a = geoFav.attributes.position; for (let i = f.ini * 3; i < f.fin * 3; i++) a.array[i] = ver ? posFav[i] : -50; a.addUpdateRange ? a.addUpdateRange(f.ini * 3, (f.fin - f.ini) * 3) : (a.updateRange = { offset: f.ini * 3, count: (f.fin - f.ini) * 3 }); a.needsUpdate = true; }
   function coger(f) {
     ocupar('ficha'); parar(); son()?.roce();
     const n = f.fin - f.ini, g = T.unir(geoFavorito(f.it, f.f).map((geo) => ({ geo, col: [1, 1, 1] }))), l = geoFav.attributes.aLuz.array, q = geoFav.attributes.aSomb.array; vestir(g, [0.4, 0.5, 0.05, 0.1], [0.9, 0.4]);
     if (n === g.attributes.position.count) { g.attributes.aLuz.array.set(l.subarray(f.ini * 4, f.fin * 4)); g.attributes.aSomb.array.set(q.subarray(f.ini * 2, f.fin * 2)); }
-    const tex = textura(lienzoFavorito(f.it, f.n, 2), { aniso: 8 }); if (!M.enMano) mat.std('enMano', { map: tex, roughness: 0.52 }, { brillos: true, refl: 0.15 }); M.enMano.map = tex; M.enMano.needsUpdate = true;
+    M.enMano.map = portada(f).tex;
     const malla = new THREE.Mesh(g, M.enMano); malla.onBeforeRender = alPintar; malla.matrixAutoUpdate = true; malla.frustumCulled = false; grupo.add(malla); rangoFav(f, false);
-    const p0 = new THREE.Vector3(), r0 = new THREE.Quaternion(); f.m.decompose(p0, r0, v3); mano = { f, malla, tex, p0, r0, u: 0, meta: 1, gy: 0, gp: 0, vy: 0, l0: g.attributes.aLuz.array.slice(), s0: g.attributes.aSomb.array.slice() }; pasoMano(0);
+    const p0 = new THREE.Vector3(), r0 = new THREE.Quaternion(); f.m.decompose(p0, r0, v3); mano = { f, malla, p0, r0, u: 0, meta: 1, gy: 0, gp: 0, vy: 0, l0: g.attributes.aLuz.array.slice(), s0: g.attributes.aSomb.array.slice() }; pasoMano(0);
     const it = f.it, k = TIPO[it.tipo], acc = [['Dejar en la balda', cerrar]]; if (o.irASala && k.salaId !== 'camarote') acc.push([`Ir a la ${k.sala}`.replace('la Sala', 'la sala'), () => { const id = k.salaId; cerrar(); destino = id; }]);
     ui.verFicha(fichaFavorito(it) + `<p class="cmr-txt cmr-mini">${o.tactil ? 'Desliza' : 'Arrastra'} para darle la vuelta${o.tactil ? '' : ' · E o Esc para dejarlo'}</p>`, acc); if (k.evento) emitir('item', { kind: k.evento, id: it.id, title: it.titulo });
     mandoCamara.p = o.camera?.position.clone() ?? new THREE.Vector3(); mandoCamara.yaw = jugador?.yaw ?? 0; mandoCamara.pitch = jugador?.pitch ?? 0; mandoCamara.roll = 0; mandoCamara.libre = null;
@@ -2573,7 +2665,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     v2.set(0, 0, 1).applyQuaternion(m.r0).multiplyScalar(0.2 * Math.sin(Math.min(1, m.u * 1.6) * Math.PI)); m.malla.position.lerpVectors(m.p0, v1, e).add(v2); m.malla.quaternion.slerpQuaternions(m.r0, q1, e); m.malla.scale.setScalar(lerp(1, k, e));
     if (dt === 0 || m.pint !== m.u) { const L = m.malla.geometry.attributes.aLuz, Q = m.malla.geometry.attributes.aSomb, z = [0.34, 0.62, 0.05, 0.12]; for (let i = 0; i < L.array.length; i++) L.array[i] = lerp(m.l0[i], z[i & 3], e); for (let i = 0; i < Q.array.length; i++) Q.array[i] = lerp(m.s0[i], i & 1 ? 0.5 : 0.95, e); L.needsUpdate = Q.needsUpdate = true; m.pint = m.u; }
   }
-  function* soltar() { const m = mano; m.meta = 0; m.gy = angDiff(0, m.gy); son()?.roce(); let g = 0; while (m.u > 0.012 && g < 2) { const dt = yield; g += dt; m.gy *= Math.exp(-dt * 7); m.gp *= Math.exp(-dt * 7); m.vy = 0; sujetarCamara(); } rangoFav(m.f, true); grupo.remove(m.malla); m.malla.geometry.dispose(); m.tex.dispose(); mano = null; }
+  function* soltar() { const m = mano; m.meta = 0; m.gy = angDiff(0, m.gy); son()?.roce(); let g = 0; while (m.u > 0.012 && g < 2) { const dt = yield; g += dt; m.gy *= Math.exp(-dt * 7); m.gp *= Math.exp(-dt * 7); m.vy = 0; sujetarCamara(); } rangoFav(m.f, true); grupo.remove(m.malla); m.malla.geometry.dispose(); mano = null; }
   // Acerca la cámara a algo plano de la pared, dejando sitio a la ficha
   function encuadrar(centro, normal, w, h) {
     const F = campo(), est = estrecho(), d = clamp(Math.max(h / 2 * (est ? 2.1 : 1.22) / F.v, w / 2 * (est ? 1.1 : 1.72) / F.h), 0.45, 2.5), der = new THREE.Vector3().crossVectors(UP, normal), c = centro.clone(); if (est) c.y -= d * F.v * 0.42; else c.addScaledVector(der, d * F.h * 0.34);
@@ -2611,7 +2703,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     if (dado.t >= 0) { dado.t += dt / 1.25; const u = Math.min(1, dado.t), b = u < 0.5 ? Math.sin(u / 0.5 * Math.PI) * 0.15 : u < 0.78 ? Math.sin((u - 0.5) / 0.28 * Math.PI) * 0.045 : u < 0.92 ? Math.sin((u - 0.78) / 0.14 * Math.PI) * 0.012 : 0, k = 1 - Math.pow(1 - u, 2.4); dado.malla.position.set(lerp(dado.p0.x, dado.p1[0], k), dado.y + b, lerp(dado.p0.z, dado.p1[1], k)); q1.slerpQuaternions(dado.q0, dado.q1, smooth(u * 1.05)); q2.setFromAxisAngle(dado.eje, (1 - k) * 17); dado.malla.quaternion.copy(q2).multiply(q1); bañarDado(); if (u >= 1) { dado.t = -1; dado.malla.quaternion.copy(dado.q1); bañarDado(); const v = dado.valor; ui.aviso(v === 20 ? '¡Un 20! Crítico. Hoy la nave se pilota sola.' : v === 1 ? 'Un 1. Mejor quedarse en la cama.' : `Ha salido un ${v}.`, { icono: '🎲', ms: 3200 }); } }
     aire.v += (1 - aire.v) * (1 - Math.exp(-dt * 0.9)); U.uAire.value = o.quieto ? 0.15 : aire.v; U.uTiempo.value = t;
     if (polvo) { polvo.material.uniforms.uTiempo.value = t; polvo.material.uniforms.uAlto.value = o.renderer ? o.renderer.getDrawingBufferSize(v2).y || innerHeight : innerHeight; polvo.material.uniforms.uFuerza.value = 0.25 + 0.75 * amortigua; }
-    if (termSucia && texTerm && cerca) { termSucia = false; texTerm.needsUpdate = true; }
+    if (termSucia && texTerm && cerca && (modo === 'terminal' || t - termT > 2)) { termSucia = false; termT = t; texTerm.needsUpdate = true; }
   }
   let acum = 0; const antesJ = { x: 0, z: 0, ok: false };
   function pasoManta(dt, lx, lz) {
@@ -2619,7 +2711,9 @@ export function init(escena, sitio = {}, opciones = {}) {
     // el capitán roza la manta al pasar pegado a la cama
     if (antesJ.ok && dt > 0 && modo === 'libre') { const vx = (lx - antesJ.x) / dt, vz = (lz - antesJ.z) / dt, v = Math.abs(vx) + Math.abs(vz); if (v > 0.4 && v < 9 && lx > -0.6 && lx < 1.4 && lz < S.zA + 0.62) manta.empujar(clamp(lx, -0.3, 1.18), S.zA + 0.06, 0.34, clamp(vx, -2, 2) * 0.5, 0, -0.35 - Math.abs(vx) * 0.1); }
     antesJ.x = lx; antesJ.z = lz; antesJ.ok = true; if (manta.dormida) { acum = 0; return; }
-    acum = Math.min(acum + dt, 0.05); let n = 0; while (acum >= 1 / 60 && n < 3) { manta.paso(1 / 60); acum -= 1 / 60; n++; }
+    // hasta tres pasos por fotograma, pero nunca más de 5 ms: en un equipo lento la tela cae más despacio en vez de frenar la nave
+    acum = Math.min(acum + dt, 0.05); let n = 0; const t0 = performance.now();
+    while (acum >= 1 / 60 && n < 3) { manta.paso(1 / 60); acum -= 1 / 60; n++; if (performance.now() - t0 > 5) acum = 0; } if (n) manta.pinta();
   }
 
   /* ================================================================ objetivos: lo que hay bajo la mira */
@@ -2674,13 +2768,13 @@ export function init(escena, sitio = {}, opciones = {}) {
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
     if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; if (typeof d === 'function') d(); else { emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
-    if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); pasoManta(dt, lx, lz);
-    actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : '';
+    if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); if (!tapado) pasoManta(dt, lx, lz);
+    actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : ''; pasoPortadas(dt);
   }
-  function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.luzHorneada && M[k].userData.brillos) { if (c === 'baja') delete M[k].defines.BRILLOS; else M[k].defines.BRILLOS = 1; M[k].needsUpdate = true; } }
+  function setCalidad(c) { if (!['alta', 'media', 'baja'].includes(c) || c === calidad) return; calidad = c; if (!montado) return; manta.iter = c === 'alta' ? 7 : 5; if (polvo) { polvo.visible = c !== 'baja'; polvo.geometry.setDrawRange(0, c === 'alta' ? 150 : 70); } for (const m of ojos) { m.defines = c === 'baja' ? { CAPAS: 2 } : { CAPAS: m === ojos[0] ? 4 : 3, NEBULOSA: 1 }; m.needsUpdate = true; } for (const k in M) if (M[k].userData.brillos || M[k].userData.refl) { conCalidad(M[k], c); M[k].needsUpdate = true; } }
   function dispose() {
     if (!vivo) return; if (montado) liberar(); vivo = false; try { term?.dispose(); } catch {} sonidos?.dispose(); ui.dispose(); removeEventListener('pointerdown', pdown); removeEventListener('pointermove', pmove); removeEventListener('pointerup', pup); removeEventListener('pointercancel', pup);
-    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); mano?.tex.dispose(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
+    grupo.removeFromParent(); grupo.traverse((n) => { n.geometry?.dispose?.(); }); for (const m of ojos) m.dispose(); taza?.vapor.material.dispose(); taza?.vapor2.material.dispose(); polvo?.material.dispose(); for (const p of portadas.values()) p.tex.dispose(); portadas.clear(); M?.panel?.map.dispose(); mat?.dispose(); oyentes.clear(); enlace?.remove();
   }
 
   /* ================================================================ fuentes y arranque */
@@ -2690,10 +2784,13 @@ export function init(escena, sitio = {}, opciones = {}) {
     await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
   }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
+  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 12) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
+  // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
+  function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   const listo = (async () => {
-    const conFuentes = fuentes(); const g = montar(); let t0 = performance.now();
-    for (;;) { const r = g.next(); if (r.done) break; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 14) { await respiro(); t0 = performance.now(); } if (!vivo) return null; }
-    await conFuentes; if (!vivo) return null; papel.pintar(); await respiro(); if (!vivo) return null; atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; o.progreso?.(1); emitir('listo', null); return api;
+    let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
+    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

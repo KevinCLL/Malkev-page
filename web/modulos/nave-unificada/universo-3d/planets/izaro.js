@@ -125,7 +125,10 @@ export default function create(THREE, { sunDir, renderer }) {
   tilt.updateMatrixWorld(true);
 
   // ---------- GLSL común ----------
+  // Direct3D (Chrome en Windows) copia el cuerpo de una función en cada sitio donde se llama, y el ruido y las celdas son largos: aquí cada sombreador los llama
+  // una sola vez, dentro de un bucle que recorre todos los puntos que necesita. Los bucles empiezan en uCero, un uniforme que siempre vale 0, para que no los despliegue.
   const NOISE = /* glsl */`
+  uniform int uCero;
   vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
   vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
   vec4 permute(vec4 x){return mod289(((x*34.0)+10.0)*x);}
@@ -149,17 +152,12 @@ export default function create(THREE, { sunDir, renderer }) {
     vec4 m=max(0.5-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
     return 105.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
   }
-  float fbm3(vec3 p){float s=0.0,a=0.5;for(int i=0;i<3;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return s;}
-  float fbm4(vec3 p){float s=0.0,a=0.5;for(int i=0;i<4;i++){s+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return s;}
-  float fbm6(vec3 p){float s=0.0,a=0.5;for(int i=0;i<6;i++){s+=a*snoise(p);p=p*2.02+vec3(4.1,2.7,7.3);a*=0.5;}return s;}
-  // fbm6 con nivel de detalle: lod = octavas útiles (las que miden > ~2 px); la última se funde.
-  float fbm6L(vec3 p,float lod){float s=0.0,a=0.5;for(int i=0;i<6;i++){float fi=float(i);if(fi>=lod)break;s+=a*snoise(p)*min(lod-fi,1.0);p=p*2.02+vec3(4.1,2.7,7.3);a*=0.5;}return s;}
   float sq(float x){return x*x;}
   float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
   vec3 hash33(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
   vec2 worley(vec3 p){vec3 ip=floor(p),fp=fract(p);float d1=8.0;float id=0.0;
-    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
-      vec3 o=vec3(float(x),float(y),float(z)); vec3 hh=hash33(ip+o+71.0); vec3 r=o+hh-fp; float d=dot(r,r);
+    for(int k=uCero;k<27;k++){
+      vec3 o=vec3(float(k/9),float(k/3%3),float(k%3))-1.0; vec3 hh=hash33(ip+o+71.0); vec3 r=o+hh-fp; float d=dot(r,r);
       if(d<d1){d1=d;id=hh.z;}
     } return vec2(sqrt(d1),id);}
   float hg(float g,float c){float g2=g*g;return (1.0-g2)/pow(max(1.0+g2-2.0*g*c,1e-4),1.5);}
@@ -212,7 +210,7 @@ export default function create(THREE, { sunDir, renderer }) {
   ${NOISE}
   #define PI 3.14159265
   float om(float lat){ return 0.010*cos(lat*8.0)+0.004*cos(lat*15.0+0.7); }
-  vec3 pal(float lat){ vec3 c=texture2D(uPal,vec2(clamp(lat/PI+0.5,0.0,1.0),0.5)).rgb; return c*c; }
+  vec3 pal(float lat){ vec3 c=textureLod(uPal,vec2(clamp(lat/PI+0.5,0.0,1.0),0.5),0.0).rgb; return c*c; }   // sin mipmaps, y se lee dentro de un bucle
   float wrapPi(float x){ return x-6.2831853*floor((x+PI)/6.2831853); }
   vec2 vwarp(vec2 ll, vec4 v, float twist, float spin, float ph, out float m){
     float dl=wrapPi(ll.y-v.y); float cl=max(cos(ll.x),0.05);
@@ -227,17 +225,24 @@ export default function create(THREE, { sunDir, renderer }) {
   // globals for storm local frame
   float gSr, gSth;
   vec4 clouds(vec2 ll0, float ph, float lod, out float nOut){
-    vec2 ll=ll0; float ms; ll=vwarp(ll,uStorm,3.4,0.028,ph,ms);   // giro lento: las dos fases del fundido se parecen (sin doble imagen)
-    float mv=0.0, omv=0.0, vidx=0.0;
-    for(int i=0;i<${NV};i++){ float mi; float sg=mod(float(i),2.0)<0.5?1.0:-1.0;
-      ll=vwarp(ll,uVort[i],2.2*sg,0.08*sg,ph,mi);
-      if(mi>mv){mv=mi; omv=om(uVort[i].x); vidx=float(i);} }
+    vec2 ll=ll0; float ms=0.0, mv=0.0, omv=0.0, vidx=0.0;
+    // la gran tormenta (-1, con giro lento: las dos fases del fundido se parecen y no hay doble imagen) y los vórtices
+    for(int i=uCero-1;i<${NV};i++){ float mi; float sg=(i&1)==0?1.0:-1.0;
+      vec4 vo=i<0?uStorm:uVort[max(i,0)];
+      ll=vwarp(ll,vo,i<0?3.4:2.2*sg,i<0?0.028:0.08*sg,ph,mi);
+      if(i<0) ms=mi; else if(mi>mv){mv=mi; omv=om(vo.x); vidx=float(i);} }
     float omE=mix(om(ll.x),om(uStorm.x),ms); omE=mix(omE,omv,mv);
     float lonS=ll.y+omE*ph; float la=ll.x;
     vec3 p=vec3(cos(la)*cos(lonS),sin(la)*2.4,cos(la)*sin(lonS));
-    vec2 wq=vec2(fbm4(p*1.7),fbm4(p*1.7+vec3(5.2,1.3,2.8)));
-    vec3 pw=p*3.3+vec3(wq.x,wq.y*0.3,wq.y)*2.2;
-    float n=fbm6L(pw,lod);
+    // 0-7 deformación (dos componentes de cuatro octavas) · 8-13 nubes: hasta seis octavas, las que miden más de ~2 px (lod); la última se funde
+    vec2 wq=vec2(0.0); float n=0.0, am=0.5; vec3 x=p;
+    for(int i=uCero;i<14;i++){
+      int j=i<8?i&3:i-8; if(i>7&&float(j)>=lod) break;
+      if(j==0){ x=i==0?p*1.7:i==4?p*1.7+vec3(5.2,1.3,2.8):p*3.3+vec3(wq.x,wq.y*0.3,wq.y)*2.2; am=0.5; }
+      float v=am*snoise(x); am*=0.5;
+      if(i<8){ wq+=i<4?vec2(v,0.0):vec2(0.0,v); x=x*2.03+vec3(1.7,9.2,3.1); }
+      else { n+=v*min(lod-float(j),1.0); x=x*2.02+vec3(4.1,2.7,7.3); }
+    }
     nOut=n;
     float latW=la+n*0.05+wq.x*0.065;
     vec3 c=pal(latW);
@@ -277,15 +282,17 @@ export default function create(THREE, { sunDir, renderer }) {
     // storm local frame (unwarped)
     { float dl=wrapPi(lon-uStorm.y); vec2 q=vec2(dl*cos(lat)/uStorm.z,(lat-uStorm.x)/uStorm.w); gSr=length(q); gSth=atan(q.y,q.x+1e-9); }
     const float T=26.0;
-    float f0=fract(uTime/T), f1=fract(uTime/T+0.5);
-    float w=abs(f0-0.5)*2.0;
-    float n0,n1;
-    vec4 c0=clouds(vec2(lat,lon),(f0-0.5)*T,lod,n0);
-    vec4 c1=clouds(vec2(lat,lon),(f1-0.5)*T,lod,n1);
-    vec3 alb=mix(c0.rgb,c1.rgb,w); float n=mix(n0,n1,w);
+    float w=abs(fract(uTime/T)-0.5)*2.0;
+    // dos fases que se funden, para no enrollar las nubes sin fin
+    vec3 alb=vec3(0.0); float n=0.0;
+    for(int i=uCero;i<2;i++){
+      float ni, k=i==0?1.0-w:w; vec4 c=clouds(vec2(lat,lon),(fract(uTime/T+0.5*float(i))-0.5)*T,lod,ni);
+      alb+=c.rgb*k; n+=ni*k;
+    }
     // fine detail (static, close-up only: a distancia es sub-píxel y solo parpadea)
     if(px<0.0035){
-      float det=snoise(dir*vec3(70.0,190.0,70.0))*0.5+snoise(dir*vec3(150.0,420.0,150.0))*0.25*smoothstep(0.0018,0.0009,px);
+      float det=0.0;
+      for(int i=uCero;i<2;i++) det+=snoise(dir*(i==0?vec3(70.0,190.0,70.0):vec3(150.0,420.0,150.0)))*(i==0?0.5:0.25*smoothstep(0.0018,0.0009,px));
       alb*=1.0+det*0.06*smoothstep(0.0035,0.0018,px);
     }
     // polar hexagon (north) + south polar vortex
@@ -432,7 +439,7 @@ export default function create(THREE, { sunDir, renderer }) {
         E+=alb*a*vec3(0.010,0.008,0.016);
         gl_FragColor=vec4(E,a);
       }`,
-    side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
     blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor
@@ -474,7 +481,8 @@ export default function create(THREE, { sunDir, renderer }) {
     }`;
   const surfIo = /* glsl */`
     void surf(vec3 d,out vec3 alb,out float h,out vec3 em,out float spc){
-      float n=fbm4(d*3.0), n2=fbm4(d*8.0+3.0);
+      float n=0.0, n2=0.0, am=0.5; vec3 x=d*3.0;   // dos ruidos de cuatro octavas
+      for(int i=uCero;i<8;i++){ if(i==4){ x=d*8.0+3.0; am=0.5; } float v=am*snoise(x); if(i<4) n+=v; else n2+=v; x=x*2.03+vec3(1.7,9.2,3.1); am*=0.5; }
       alb=mix(vec3(0.80,0.66,0.18),vec3(0.93,0.89,0.62),smoothstep(-0.15,0.35,n));
       alb=mix(alb,vec3(0.80,0.40,0.10),smoothstep(0.2,0.55,n2)*0.75);
       alb=mix(alb,vec3(0.95,0.95,0.86),smoothstep(0.35,0.6,-n2)*0.5);
@@ -497,39 +505,42 @@ export default function create(THREE, { sunDir, renderer }) {
     }`;
   const surfIce = /* glsl */`
     void surf(vec3 d,out vec3 alb,out float h,out vec3 em,out float spc){
-      float n=fbm4(d*2.4);
+      // 0-3 color · 4-7 caos · 8-10 grano · 11-14 líneas · 15 bloques del caos
+      float n=0.0, ch=0.0, gr=0.0, cn=0.0, am=0.5, lines=0.0, ridge=0.0; vec3 x=d*2.4;
+      for(int i=uCero;i<16;i++){ float fi=float(i-11);
+        if(i==4){ x=d*5.0+11.0; am=0.5; } else if(i==8){ x=d*20.0; am=0.5; } else if(i==15) x=d*38.0; else if(i>10) x=d*(1.6+fi*1.3)+vec3(fi*7.1,fi*3.3,fi*1.7);
+        float v=snoise(x);
+        if(i<4) n+=am*v; else if(i<8) ch+=am*v; else if(i<11) gr+=am*v; else if(i==15) cn=v;
+        else { float l=abs(v); lines=max(lines,smoothstep(0.028-fi*0.004,0.004,l)); ridge=max(ridge,smoothstep(0.012,0.0,abs(l-0.02))); }
+        x=x*2.03+vec3(1.7,9.2,3.1); am*=0.5;
+      }
       alb=mix(vec3(0.88,0.90,0.93),vec3(0.80,0.70,0.58),smoothstep(0.1,0.55,n));
       alb=mix(alb,vec3(0.76,0.86,0.96),smoothstep(-0.15,-0.55,n)*0.6);
-      float lines=0.0, ridge=0.0;
-      for(int i=0;i<4;i++){ float fi=float(i);
-        float l=abs(snoise(d*(1.6+fi*1.3)+vec3(fi*7.1,fi*3.3,fi*1.7)));
-        lines=max(lines,smoothstep(0.028-fi*0.004,0.004,l));
-        ridge=max(ridge,smoothstep(0.012,0.0,abs(l-0.02)));
-      }
       alb=mix(alb,vec3(0.56,0.30,0.17),lines*0.8);
       alb=mix(alb,vec3(0.97,0.97,1.0),ridge*0.4);
-      float ch=smoothstep(0.42,0.68,fbm4(d*5.0+11.0));
-      float cn=snoise(d*38.0);
+      ch=smoothstep(0.42,0.68,ch);
       alb=mix(alb,vec3(0.62,0.42,0.30)*(0.75+0.5*cn),ch*0.65);
       vec2 w=worley(d*6.0); float cr=0.1*step(0.85,w.y);
       float ray=smoothstep(cr*2.5,0.0,w.x)*step(0.85,w.y);
       alb=mix(alb,vec3(0.98,0.99,1.0),ray*0.5);
-      h=-lines*0.4+ridge*0.3+ch*cn*0.35+fbm3(d*20.0)*0.12;
+      h=-lines*0.4+ridge*0.3+ch*cn*0.35+gr*0.12;
       em=vec3(0.0); spc=0.55*(1.0-ch);
     }`;
   const surfDark = /* glsl */`
     void surf(vec3 d,out vec3 alb,out float h,out vec3 em,out float spc){
-      float n=fbm4(d*3.0);
+      // 0-3 manchas · 4-6 grano · 7 quiebro de la cresta
+      float n=0.0, gr=0.0, qr=0.0, am=0.5; vec3 x=d*3.0;
+      for(int i=uCero;i<8;i++){ if(i==4){ x=d*30.0; am=0.5; } else if(i==7) x=d*6.0; float v=snoise(x); if(i<4) n+=am*v; else if(i<7) gr+=am*v; else qr=v; x=x*2.03+vec3(1.7,9.2,3.1); am*=0.5; }
       float side=d.z;
       float darkM=smoothstep(-0.22,0.12,side+n*0.35-pow(abs(d.y),1.5)*0.55);
-      float c1=crater(d,3.2,0.75), c2=crater(d,7.5,0.7), c3=crater(d,17.0,0.65);
-      float cr=c1*1.0+c2*0.55+c3*0.3;
+      vec3 cc=vec3(0.0); for(int i=uCero;i<3;i++) cc+=crater(d,i==0?3.2:i==1?7.5:17.0,0.75-0.05*float(i))*vec3(i==0,i==1,i==2);
+      float cr=dot(cc,vec3(1.0,0.55,0.3));
       vec3 bright=vec3(0.70,0.66,0.60), dark=vec3(0.040,0.029,0.024);
       alb=mix(bright,dark,darkM);
-      float floorD=smoothstep(-0.1,-0.5,c1+c2);
+      float floorD=smoothstep(-0.1,-0.5,cc.x+cc.y);
       alb=mix(alb,dark*2.0,floorD*(1.0-darkM)*0.7);
-      alb*=0.85+0.3*(fbm3(d*30.0)*0.5+0.5);
-      float ridge=exp(-sq((d.y+snoise(d*6.0)*0.01)/0.035))*smoothstep(-0.3,0.4,side+n*0.3);
+      alb*=0.85+0.3*(gr*0.5+0.5);
+      float ridge=exp(-sq((d.y+qr*0.01)/0.035))*smoothstep(-0.3,0.4,side+n*0.3);
       alb=mix(alb,alb*1.6+0.02,ridge*0.3);
       h=cr*0.55+ridge*1.4+n*0.2;
       em=vec3(0.0); spc=0.0;

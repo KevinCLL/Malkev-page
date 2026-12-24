@@ -2,7 +2,9 @@
 // Tuberías opacas y de vidrio con refrigerante animado, conductos de plasma, depósitos, fuga a presión,
 // penacho de la válvula de alivio y chispas. Todo el movimiento va en los shaders: la CPU solo avanza fases.
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO, GLSL_RAMPA_PLASMA } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO } from './comun.js';
+import { opaco, GLSL_PULSOS } from './acabados.js';
+import { encargar } from './fuera.js';
 
 const GRAVEDAD = 9.81;
 const fract = x => x - Math.floor(x);
@@ -15,8 +17,8 @@ const NEGRO = [0, 0, 0];
 let texRuido = null, texMetal = null, usuarios = 0;
 function tomarTexturas() {
   usuarios++;
-  texRuido ||= crearTexturaRuido();
-  texMetal ||= crearTexturaMetal();
+  texRuido ||= texturaEncargada('liquidos', 256);
+  texMetal ||= texturaEncargada('metal', 256);
   return { ruido: texRuido, metal: texMetal };
 }
 function soltarTexturas() {
@@ -28,78 +30,12 @@ function azar(semilla) {
   let a = semilla >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-// Ruido de gradiente 2D periódico (una baldosa = 0..1) y su suma de octavas
-function ruidoPeriodico(nx, ny, rnd) {
-  const g = new Float32Array(nx * ny * 2);
-  for (let i = 0; i < nx * ny; i++) { const a = rnd() * Math.PI * 2; g[i * 2] = Math.cos(a); g[i * 2 + 1] = Math.sin(a); }
-  const q = t => t * t * t * (t * (t * 6 - 15) + 10);
-  const d = (i, j, x, y) => { const k = (j * nx + i) * 2; return g[k] * x + g[k + 1] * y; };
-  return (x, y) => {
-    const X = x * nx, Y = y * ny, i = Math.floor(X), j = Math.floor(Y), fx = X - i, fy = Y - j, u = q(fx), v = q(fy);
-    const i0 = ((i % nx) + nx) % nx, i1 = (i0 + 1) % nx, j0 = ((j % ny) + ny) % ny, j1 = (j0 + 1) % ny;
-    const a = d(i0, j0, fx, fy), b = d(i1, j0, fx - 1, fy), c = d(i0, j1, fx, fy - 1), e = d(i1, j1, fx - 1, fy - 1);
-    return a + (b - a) * u + (c - a) * v + (a - b - c + e) * u * v;
-  };
-}
-function fbmPeriodico(nx, ny, octavas, rnd) {
-  const capas = Array.from({ length: octavas }, (_, o) => ruidoPeriodico(nx << o, ny << o, rnd));
-  return (x, y) => { let s = 0, a = 0.5; for (const f of capas) { s += a * f(x, y); a *= 0.5; } return s; };
-}
-
-// R: vetas estiradas en u · G: cáusticas · B: nubes · A: burbujas (cúpulas de altura variable)
-function crearTexturaRuido() {
-  const N = 256, rnd = azar(20261107), n2 = N * N;
-  const datos = new Uint8Array(n2 * 4), canal = [new Float32Array(n2), new Float32Array(n2), new Float32Array(n2), new Float32Array(n2)];
-  const vetas = fbmPeriodico(3, 11, 4, rnd), nubes = fbmPeriodico(4, 4, 5, rnd), ux = fbmPeriodico(3, 3, 2, rnd), uy = fbmPeriodico(3, 3, 2, rnd);
-  // celdas para las cáusticas: distancia al segundo vecino menos la del primero
-  const cx = 6, cy = 6, px = new Float32Array(cx * cy * 2);
-  for (let i = 0; i < px.length; i++) px[i] = 0.12 + rnd() * 0.76;
-  const celda = (x, y) => {
-    const X = x * cx, Y = y * cy, i = Math.floor(X), j = Math.floor(Y); let f1 = 9, f2 = 9;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-      const k = ((((j + b) % cy) + cy) % cy * cx + (((i + a) % cx) + cx) % cx) * 2;
-      const dx = i + a + px[k] - X, dy = j + b + px[k + 1] - Y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
-    }
-    return f2 - f1;
-  };
-  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
-    const x = i / N, y = j / N;
-    canal[0][k] = vetas(x, y);
-    const wx = ux(x, y) * 0.16, wy = uy(x, y) * 0.16;
-    const c1 = 1 - Math.min(1, celda(x + wx, y + wy) / 0.42), c2 = 1 - Math.min(1, celda(x * 2 + wy * 1.7 + 0.31, y * 2 - wx * 1.7) / 0.5);
-    canal[1][k] = Math.pow(c1, 3.2) + 0.45 * Math.pow(c2, 3.5);
-    canal[2][k] = nubes(x, y);
-  }
-  for (let b = 0; b < 120; b++) {
-    const r = 2.5 + Math.pow(rnd(), 2.2) * 9, x0 = rnd() * N, y0 = rnd() * N, rango = 0.3 + rnd() * 0.7, R = Math.ceil(r);
-    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
-      const X = Math.floor(x0) + i, Y = Math.floor(y0) + j, dx = X - x0, dy = Y - y0, h = 1 - (dx * dx + dy * dy) / (r * r);
-      if (h <= 0) continue;
-      const k = (((Y % N) + N) % N) * N + ((X % N) + N) % N;
-      canal[3][k] = Math.max(canal[3][k], rango * h);
-    }
-  }
-  for (let c = 0; c < 4; c++) {
-    let a = Infinity, b = -Infinity; for (const v of canal[c]) { if (v < a) a = v; if (v > b) b = v; }
-    if (c === 3) { a = 0; b = 1; }
-    for (let k = 0; k < n2; k++) datos[k * 4 + c] = 255 * clamp01((canal[c][k] - a) / (b - a));
-  }
-  return texturaDatos(datos, N);
-}
-// G: rugosidad (marcas de torno y roces) · B: metalicidad
-function crearTexturaMetal() {
-  const N = 256, rnd = azar(77), datos = new Uint8Array(N * N * 4), torno = fbmPeriodico(48, 2, 2, rnd), roces = fbmPeriodico(4, 3, 4, rnd);
-  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
-    const x = i / N, y = j / N, v = 0.74 + torno(x, y) * 0.34 + roces(x, y) * 0.6;
-    datos[k * 4] = 255; datos[k * 4 + 1] = 255 * Math.min(1, Math.max(0.35, v)); datos[k * 4 + 2] = 255; datos[k * 4 + 3] = 255;
-  }
-  return texturaDatos(datos, N);
-}
-function texturaDatos(datos, N) {
-  const t = new THREE.DataTexture(datos, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
+// el dibujo se calcula en fuera.js y llega después
+function texturaEncargada(tarea, N) {
+  const t = new THREE.DataTexture(null, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; t.userData.compartido = true; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = 4; t.userData.compartido = true;
+  encargar(tarea, {}, ({ datos }) => { t.image.data = datos; t.needsUpdate = true; });
   return t;
 }
 
@@ -258,20 +194,9 @@ class Malla {
 }
 const seccionCircular = K => Array.from({ length: K }, (_, j) => [0, 1].map(d => { const g = (j + d) / K * Math.PI * 2, c = Math.cos(g), s = Math.sin(g); return [c, s, c, s]; }));
 
-// Metal con color y emisión por vértice. smqEmi multiplica la emisión; glsl permite añadir código (conducto de energía).
-function materialMetal({ entorno, textura, rugosidad = 0.5, metalico = 0.86, uniforms = {}, vert = '', fragPars = '', frag = 'totalEmissiveRadiance += vEmi * smqEmi;', clave = '' }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosidad, metalness: metalico, roughnessMap: textura, envMap: entorno || null, envMapIntensity: 0.9 });
-  const u = { smqEmi: { value: new THREE.Color(1, 1, 1) }, ...uniforms };
-  m.userData.u = u;
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEmi;\nvarying vec3 vEmi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmi = aEmi;' + vert);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 smqEmi;\nvarying vec3 vEmi;\n' + fragPars).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + frag);
-  };
-  m.customProgramCacheKey = () => 'fluidos-metal-' + clave;
-  m.userData.ilumTipo = 'propio';                      // acabado propio: que el módulo de iluminación no le ponga otra textura
-  return m;
-}
+// Metal con color y emisión por vértice. smqEmi multiplica la emisión.
+const materialMetal = ({ entorno, textura, rugosidad = 0.5, clase = 'metal', u = {} }) =>
+  opaco(clase, { entorno, reflejo: 0.9, textura, roughness: rugosidad, metalness: 0.86, u: { smqEmi: { value: new THREE.Color(1, 1, 1) }, ...u } });
 
 const METAL = { claro: lin(0x9a90c4), medio: lin(0x6f659c), base: lin(0x574d80), oscuro: lin(0x2b2446), goma: lin(0x120e1e), tornillo: lin(0xb4abd8), soldadura: lin(0x8a7fb6) };
 
@@ -510,7 +435,7 @@ void main(){
   if (smqHayGas > 0.5) {
     if (tI >= 0.0) {
       float sI = s0 + ds * tI, h0 = altura(sI), h1 = altura(sI + 0.25);
-      vec3 n = normalize(F1 * gArr.x + F2 * gArr.y - T * (h1 - h0) * 4.0 * max(gW, 0.25));
+      vec3 n = normalize(F1 * gArr.x + F2 * gArr.y - T * ((h1 - h0) * 4.0 * max(gW, 0.25) + 1e-4));      // en un tubo vertical con la superficie en calma, la normal es el propio eje
       float frente = -dot(n, d), fr = 0.05 + 0.95 * pow(1.0 - abs(frente), 4.0);
       vec3 w = reflect(d, frente < 0.0 ? -n : n);
       col += (reflejo(w) * 0.8 + claro * 0.55) * fr + claro * 0.10;
@@ -585,19 +510,6 @@ export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bri
 /* =====================================================================================
    Conducto de energía
    ===================================================================================== */
-// Tren de pulsos por longitud de arco: x = brillo, y = cabeza del pulso
-const GLSL_PULSOS = GLSL_RAMPA_PLASMA + /* glsl */`
-uniform float smqFase, smqPot, smqTemp, smqInest, smqVivo, smqTP;
-float azarP(float n){ return fract(sin(n * 91.345 + 4.7) * 47453.545); }
-vec2 pulsos(float s){
-  float x = (s - smqFase) / 1.25 + smqInest * 0.10 * sin(s * 6.0 + smqTP * 11.0);
-  float id = mod(floor(x), 64.0), f = fract(x);
-  float amp = mix(1.0, 0.25 + 1.5 * azarP(id), clamp(0.18 + smqInest, 0.0, 1.0));
-  float cola = exp(-(0.88 - f) * 5.5) * step(f, 0.88), cab = smoothstep(0.80, 0.88, f) * smoothstep(0.935, 0.89, f);
-  float parp = 1.0 - smqInest * 0.75 * step(0.55, azarP(floor(smqTP * 17.0) + id * 3.0));
-  return vec2(cola, cab) * amp * parp * smqVivo;
-}
-`;
 
 export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, entorno = null, calidad = 'alta' } = {}) {
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('conducto-energia');
@@ -651,11 +563,7 @@ export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, e
   // el blindaje recibe la luz de los pulsos en los labios de las ranuras
   const g = malla.geometria(), aS = new Float32Array(g.attributes.position.count); for (let i = 0; i < aS.length; i++) aS[i] = g.attributes.uv.getX(i) / 1.6;
   g.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
-  const blindaje = new THREE.Mesh(g, materialMetal({ entorno, textura: tx.metal, rugosidad: 0.55, uniforms: u, clave: 'conducto',
-    vert: '\nvS = aS;', fragPars: 'varying float vS;\n' + GLSL_PULSOS,
-    frag: 'if (vEmi.x > 0.0) { vec2 pe = pulsos(vS); totalEmissiveRadiance += rampaPlasma(smqTemp * 0.8 + 0.1) * vEmi.x * (0.05 * smqVivo + (pe.x * 0.55 + pe.y * 0.9) * (0.25 + 0.75 * smqPot)); }' }));
-  const antes = blindaje.material.onBeforeCompile;
-  blindaje.material.onBeforeCompile = sh => { antes(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS;\nvarying float vS;'); };
+  const blindaje = new THREE.Mesh(g, materialMetal({ entorno, textura: tx.metal, rugosidad: 0.55, clase: 'conducto', u }));
 
   const plasma = new THREE.Mesh(geoTubo(cam, radio * 0.80, Math.max(12, seg >> 1), porCuarto), new THREE.ShaderMaterial({
     uniforms: u, toneMapped: false,
@@ -814,7 +722,7 @@ void main(){
   if (tS > 0.0 && smqHay > 0.5) {
     vec2 s = P.xz + d.xz * tS; float h0 = ola(s);
     vec3 n = normalize(vec3(h0 - ola(s + vec2(0.012, 0.0)), 0.012, h0 - ola(s + vec2(0.0, 0.012))));
-    float cosT = abs(dot(n, d)), fr = 0.03 + 0.97 * pow(1.0 - cosT, arriba ? 4.5 : 1.6);
+    float cosT = min(abs(dot(n, d)), 1.0), fr = 0.03 + 0.97 * pow(1.0 - cosT, arriba ? 4.5 : 1.6);
     vec3 w = reflect(d, arriba ? n : -n);
     float tela = textureLod(smqRuido, vec2(cg * s.x - sg * s.y, sg * s.x + cg * s.y) * 1.6 + smqT * 0.013, lod).g;
     vec3 sup = arriba ? reflejo(w) * fr * 1.3 + claro * (0.10 + 0.38 * tela) : claro * (0.22 + 0.55 * tela) * (0.35 + fr) + reflejo(w) * 0.2;

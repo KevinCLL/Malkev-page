@@ -107,6 +107,7 @@ const CSS = `
 .mkv-carto .loading{position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:var(--void);font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);transition:opacity .6s}
 .mkv-carto .loading.hide{opacity:0;pointer-events:none;background:transparent}
 .mkv-carto.saltando .loading.hide{opacity:1;transition:opacity .4s .8s}
+.mkv-carto.velando .loading{color:#2f2163}
 .mkv-carto .toggleSys,.mkv-carto .capasBtn{display:none}
 .mkv-carto .derecha{display:flex;gap:6px;align-items:center}
 .mkv-carto .entorno{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 8px}
@@ -276,6 +277,18 @@ export function crearVisor(opts = {}) {
   renderer.setPixelRatio(calidad === 'baja' ? 1 : Math.min(devicePixelRatio, calidad === 'media' ? 1.25 : 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  // Preguntar por los errores de cada sombreador para la página hasta que la tarjeta contesta, tres veces por programa. Donde se compila en segundo plano, no se pregunta
+  renderer.debug.checkShaderErrors = !renderer.extensions.has('KHR_parallel_shader_compile');
+  // Los mapas de los planetas se hornean con compileAsync. El de three sigue preguntando por sus programas aunque ya se haya cerrado todo, y falla; este lo deja
+  renderer.compileAsync = (objetos, cam, destino = null) => new Promise((ya) => {
+    let faltan = [...renderer.compile(objetos, cam, destino)].map((m) => renderer.properties.get(m).currentProgram);
+    const mira = () => {
+      if (disposed) return;
+      faltan = faltan.filter((q) => renderer.info.programs.includes(q) && !q.isReady());
+      if (faltan.length) setTimeout(mira, 10); else ya(objetos);
+    };
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) mira(); else setTimeout(mira, 10);
+  });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 30000);
   const controls = new OrbitControls(camera, canvas);
@@ -289,9 +302,14 @@ export function crearVisor(opts = {}) {
   if (bloom) composer.addPass(bloom);
   const lensPass = new ShaderPass(LensingShader);
   composer.addPass(lensPass);
-  composer.addPass(new OutputPass());
+  const salida = new OutputPass();
+  salida._outputColorSpace = renderer.outputColorSpace; salida._toneMapping = renderer.toneMapping;      // lo pone él en su primer fotograma; puesto ya, se compila con los demás
+  salida.material.defines = { SRGB_TRANSFER: '', ACES_FILMIC_TONE_MAPPING: '' };
+  composer.addPass(salida);
+  // Los efectos no cuelgan de la escena: aquí tienen cada uno su cuadrado, para compilarlos a la vez que ella y no de uno en uno en el primer fotograma
+  const efectos = new THREE.Scene(), cuadrado = new THREE.PlaneGeometry(2, 2);
+  for (const m of [...(bloom ? bloom.materiales : []), lensPass.material, salida.material]) efectos.add(new THREE.Mesh(cuadrado, m));
 
-  const cielo = { value: null };          // cubo del fondo: lo comparten los agujeros negros y de gusano
   let sys = null, backdrop = null, focus = null, labels = [], showLabels = true, flight = null, speedIdx = PASO_NORMAL, disposed = false, cruzando = null;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const prevFocusPos = new THREE.Vector3();
@@ -341,7 +359,7 @@ export function crearVisor(opts = {}) {
 
   /* ---------- Semilla ---------- */
   const seedInput = $('.seed input');
-  const go = (s) => { if (!s) return; if (opts.usarHash) location.hash = encodeURIComponent(s); else cargar(s); };
+  const go = (s) => { if (!s) return; if (opts.usarHash && s !== decodeURIComponent(location.hash.slice(1))) location.hash = encodeURIComponent(s); else if (!opts.usarHash || s !== sys?.spec.seed) viaja(s); };
   $('[data-act="go"]').onclick = () => go(seedInput.value.trim());
   seedInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { go(seedInput.value.trim()); seedInput.blur(); } else if (e.key === 'Escape') { seedInput.value = sys?.spec.seed ?? ''; seedInput.blur(); } e.stopPropagation(); });
   $('[data-act="next"]').onclick = () => go(randomSeed());
@@ -374,7 +392,7 @@ export function crearVisor(opts = {}) {
   };
   const exitBtn = $('[data-act="exit"]');
   if (opts.alSalir) { exitBtn.hidden = false; exitBtn.onclick = () => opts.alSalir(); }
-  const onHash = () => { const s = decodeURIComponent(location.hash.slice(1)); if (s && s !== sys?.spec.seed) cargar(s); };
+  const onHash = () => { const s = decodeURIComponent(location.hash.slice(1)); if (s && s !== sys?.spec.seed) viaja(s); };
   if (opts.usarHash) addEventListener('hashchange', onHash);
   const sysPanel = $('.sys'), toggleSys = $('.toggleSys');
   toggleSys.onclick = () => { const o = sysPanel.classList.toggle('open'); toggleSys.setAttribute('aria-expanded', String(o)); if (o) closeInfo(); else updateViewOffset(); };
@@ -394,17 +412,32 @@ export function crearVisor(opts = {}) {
   addEventListener('keydown', onKey);
 
   /* ---------- Carga ---------- */
-  function cargar(seed, llegada) {
-    if (sys) { sys.dispose(); sys = null; }
-    if (backdrop) { backdrop.dispose(); backdrop = null; }
-    const spec = generateSystem(seed || 'malkevnia');
+  // Un sistema con su cielo, todavía sin enseñar
+  function montar(seed) {
+    const spec = generateSystem(seed), cielo = { value: null };          // cubo del fondo: lo comparten los agujeros negros y de gusano
     // Los planetas se afinan solos según lo grandes que se vean, así que pueden ir un escalón por encima del resto
     const planetas = calidad === 'alta' ? { planetDetail: spec.planetas.length > 9 ? 'media' : 'alta', planetResolucion: 1024 } : { planetDetail: calidad };
-    sys = buildSystem(spec, { detail, ...planetas, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
-    scene.add(sys.group);
-    backdrop = createBackdrop(spec, { stars: calidad === 'baja' ? 3500 : 7000 });
-    scene.add(backdrop.group);
-    cielo.value = backdrop.textura;
+    const s = buildSystem(spec, { detail, ...planetas, timeScale: SPEEDS[speedIdx][0], viewportHeight: innerHeight * renderer.getPixelRatio(), cielo, crearCivilizacion: opts.crearCivilizacion });
+    const f = createBackdrop(spec, { stars: calidad === 'baja' ? 3500 : 7000 });
+    cielo.value = f.textura;
+    return { seed, spec, sys: s, backdrop: f, soltar() { s.dispose(); f.dispose(); } };
+  }
+  // Montar un sistema para la página un momento. Se hace con la imagen ya apagándose, que eso lo mueve la tarjeta: si no, se queda congelada a la vista
+  let viaje = 0;
+  function viaja(seed) {
+    if (velando || !listo) { cargar(seed); return; }
+    const mio = ++viaje; root.classList.add('saltando');
+    requestAnimationFrame(() => setTimeout(() => { if (!disposed && mio === viaje) cargar(seed); }, 30));
+  }
+  let reserva = null;          // el del otro lado del agujero de gusano, que se monta mientras se cae
+  function cargar(seed, llegada) {
+    seed ||= 'malkevnia'; viaje++;
+    const r = reserva; reserva = null; if (r && r.seed !== seed) r.soltar();
+    if (sys) { sys.dispose(); sys = null; }
+    if (backdrop) { backdrop.dispose(); backdrop = null; }
+    const m = r?.seed === seed ? r : montar(seed), spec = m.spec;
+    sys = m.sys; backdrop = m.backdrop; scene.add(sys.group, backdrop.group);
+    sys.setViewportHeight((root.clientHeight || innerHeight) * renderer.getPixelRatio());
     root.querySelectorAll('[data-layer]').forEach((b) => { const k = b.dataset.layer; if (k !== 'etiquetas') sys.setVisible({ [k]: b.getAttribute('aria-pressed') === 'true' }); });
     pauseBtn.setAttribute('aria-pressed', 'false'); pauseBtn.textContent = '❚❚';
     seedInput.value = spec.seed;
@@ -428,33 +461,115 @@ export function crearVisor(opts = {}) {
   let listo = false, turno = 0, saltoDesde = 0, programas = 0;
   const guardados = new WeakSet();
   // Three borra un programa cuando se suelta el último material que lo usa: el primero de cada clase no se suelta
-  function guardaProgramas(...raices) {
-    if (renderer.info.programs.length === programas && !raices.length) return;
-    for (const r of raices.length ? raices : [scene]) r.traverse((o) => {
-      for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
-        let nuevo = false; renderer.properties.get(m).programs?.forEach((p) => { if (!guardados.has(p)) { guardados.add(p); nuevo = true; } });
-        if (nuevo) m.dispose = () => {};
-      }
-    });
+  const guarda = (o) => {
+    for (const m of o.material ? [o.material].flat() : []) {
+      let nuevo = false; renderer.properties.get(m).programs?.forEach((p) => { if (!guardados.has(p)) { guardados.add(p); nuevo = true; } });
+      if (nuevo) m.dispose = () => {};
+    }
+  };
+  function guardaProgramas() {
+    if (renderer.info.programs.length === programas) return;
+    scene.traverse(guarda);
     programas = renderer.info.programs.length;
   }
+  // Prepara lo que cuelga de unas escenas y lo que pintan aparte (el cielo se hornea fuera), sin que la página se pare. En Windows cada programa tarda, y
+  // Chrome compila los suyos (el texto, los paneles) con los mismos hilos: con cincuenta nuestros en la cola, la página entera se queda parada hasta que le
+  // toca el turno. Así que hay tantos en marcha como hilos y ninguno esperando detrás, y los de `luego` van los últimos. Con `estrena`, cada uno se dibuja además
+  // una vez en un destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno
+  // al girar la cámara, sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe
+  const nucleos = navigator.hardwareConcurrency || 4;
+  const estrenados = new WeakSet(), probeta = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples });
+  const programasDe = (m) => [...renderer.properties.get(m).programs?.values() || []], todas = new THREE.Layers(); todas.enableAll();
+  function compila(escenas, { luego = null, estrena = true, sigue = () => true, alPasar = () => {}, alAcabar = () => {} } = {}) {
+    const gl = renderer.getContext(), cola = [], enMarcha = new Set(), faltan = new Set(), vistos = new Map(), ensayos = new Map(); let aviso = null, desde = 0;
+    const mete = (e, c) => e.traverse((o) => {
+      for (const m of [o.material].flat()) {
+        if (!m) continue;
+        const k = [m.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, Object.keys(o.geometry?.attributes || {})].join(), ya = vistos.get(k);
+        if (ya) { if (luego?.has(ya.o) && !luego.has(o)) ya.o = o; continue; }
+        const q = { o, m, c, e, p: [], bucles: (m.fragmentShader?.match(/\bfor\s*\(/g) || []).length }; vistos.set(k, q); cola.push(q);
+      }
+    });
+    for (const e of escenas) e.traverse((o) => { for (const [e2, c] of o.userData.sombreadores?.(renderer) || []) mete(e2, c); });      // primero lo que más tarda
+    for (const e of escenas) mete(e, camera);
+    // Lo que alarga un sombreador en Windows son sus bucles. De lo que se va a ver, primero lo que más tarda; de lo demás, al revés, para que un mundo lento no haga esperar a los otros
+    if (luego) cola.sort((a, b) => luego.has(a.o) - luego.has(b.o) || (luego.has(a.o) ? a.bucles - b.bucles : b.bucles - a.bucles));
+    const doble = (o, mas) => Object.create(o, { children: { value: [] }, visible: { value: true }, frustumCulled: { value: false }, ...mas }), nada = { value() {} };
+    const dibuja = ({ o, c, e }) => {
+      let q = ensayos.get(e);          // una copia de su escena que solo tiene las luces y lo que toca: así sale el mismo programa
+      if (!q) { ensayos.set(e, q = { luces: [], e: Object.create(e, { children: { value: null, writable: true }, matrixWorldAutoUpdate: { value: false } }) }); e.traverseVisible((l) => { if (l.isLight) q.luces.push(doble(l)); }); }
+      q.e.children = [...q.luces, doble(o, { count: { value: 1 }, layers: { value: todas }, onBeforeRender: nada, onAfterRender: nada })];
+      renderer.setRenderTarget(probeta); renderer.render(q.e, c);
+    };
+    const vuelta = () => {
+      if (disposed || !sigue()) return;
+      const antes = renderer.getRenderTarget(), t0 = performance.now(); let n = 0;
+      const tapado = !listo, caben = tapado ? Math.max(3, Math.min(12, nucleos - 1)) : Math.max(2, Math.min(4, nucleos >> 2));          // ya a la vista, con más calma
+      for (const p of enMarcha) if (!renderer.info.programs.includes(p) || p.isReady()) enMarcha.delete(p);
+      renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
+      while (cola.length && enMarcha.size < caben && performance.now() - t0 < 6) {
+        const q = cola.shift(), n1 = renderer.info.programs.length;
+        renderer.compile({ traverse: (f) => f(q.o), traverseVisible() {} }, q.c, q.e);          // solo él, con las luces de su escena
+        for (const p of renderer.info.programs.slice(n1)) enMarcha.add(p);
+        guarda(q.o); q.p = programasDe(q.m).filter((p) => !estrenados.has(p)); if (estrena && q.p.length) faltan.add(q);
+      }
+      if (faltan.size && (!aviso || gl.getSyncParameter(aviso, gl.SYNC_STATUS) === gl.SIGNALED)) {
+        if (aviso) { gl.deleteSync(aviso); aviso = null; }
+        for (const q of faltan) {
+          if (n === (tapado ? 4 : 1) || (n && performance.now() - t0 > 8)) break;
+          q.p = q.p.filter((p) => !estrenados.has(p) && renderer.info.programs.includes(p)); if (!q.p.every((p) => p.isReady())) continue;
+          faltan.delete(q); if (!q.p.length || ![q.o.material].flat().includes(q.m)) continue;
+          for (const p of q.p) { p.getUniforms(); estrenados.add(p); } dibuja(q); n++;
+        }
+        if (n) { aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+      }
+      renderer.setRenderTarget(antes);
+      // Un equipo muy lento no espera a estrenarlo todo: lo que falte, al verse
+      if (!desde && !cola.length && [...faltan].every((q) => q.p.every((p) => p.isReady()))) desde = t0;
+      const sigo = cola.length || (faltan.size && !(desde && t0 - desde > 1200)); if (!sigo) faltan.clear();
+      alPasar();
+      if (sigo) { setTimeout(vuelta, tapado ? 4 : 24); return; }
+      if (aviso) gl.deleteSync(aviso);
+      alAcabar();
+    };
+    vuelta();
+    return {          // lo que falta: algo que no cuelga de esa escena (el cielo, el posproceso), algo que es cosa de poco o que ya solo espera turno para estrenarse, o una pieza
+      fuera: (e) => cola.some((q) => q.e !== e) || [...faltan].some((q) => q.e !== e),
+      turno: () => [...cola, ...faltan].some((q) => q.bucles < 5 || (q.p.length && q.p.every((p) => p.isReady()))),
+      pieza() { const M = new Set(cola.map((q) => q.m)), P = new Set([...faltan].flatMap((q) => q.p)); return (o) => [o.material].flat().some((m) => m && (M.has(m) || programasDe(m).some((p) => P.has(p)))); },
+    };
+  }
+  const apartados = new Map();          // piezas que esperan su sombreador sin pintarse, con sus capas
   function preparar() {
     const mio = ++turno; listo = false; saltoDesde = performance.now(); root.classList.add('saltando');
-    const lista = [[scene, camera]];
-    scene.traverse((o) => { const f = o.userData.sombreadores; if (f) lista.push(...f(renderer)); });
-    const antes = renderer.getRenderTarget();
-    renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
-    for (const [e, c] of lista) renderer.compile(e, c);
-    renderer.setRenderTarget(antes); guardaProgramas(...lista.map(([e]) => e));
+    // Recién abierta, la página aún no se ha pintado: primero ella, y sus sombreadores no se encuentran los hilos ocupados con los nuestros
+    if (!pintada) { pintada = true; requestAnimationFrame(() => setTimeout(() => { if (!disposed && mio === turno) prepara(mio); })); } else prepara(mio);
+  }
+  let pintada = false;
+  function prepara(mio) {
     // Si se llega a un planeta, se hornea antes que los demás (el horno de planetas.js atiende por orden de llegada)
     const asa = focus?.asa; asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
-    let desde = 0;
+    let desde = 0, compilado = false; apartados.clear();
+    const lejos = new Set();          // lo que puede llegar después: los demás planetas y las lunas del que se viene a ver
+    for (const b of sys.bodies) if (b.tipo === 'planeta') b.object3D.traverse((o) => { if (b !== focus) lejos.add(o); else if (o.name.startsWith('luna:')) o.traverse((q) => lejos.add(q)); });
+    const falta = compila([efectos, scene], { luego: lejos,
+      sigue: () => mio === turno, alAcabar: () => { compilado = true; },
+      alPasar: () => { if (!apartados.size) return; const f = falta.pieza(); for (const [o, capas] of apartados) if (!f(o)) { o.layers.mask = capas; apartados.delete(o); } },
+    });
+    // Hay mundos raros con un sombreador que en Windows tarda segundos. Pasado un segundo no se espera más por lo que está lejos: se queda sin pintar y entra en cuanto está
+    const sinEsperar = (ms) => {
+      if (ms < 1000 || falta.fuera(scene) || (ms < 1500 && falta.turno())) return false;
+      const aparte = [], f = falta.pieza(); let bien = true;
+      scene.traverse((o) => { if (bien && o.material && f(o)) { if (lejos.has(o)) aparte.push(o); else bien = false; } });
+      if (bien) for (const o of aparte) { apartados.set(o, o.layers.mask); o.layers.mask = 0; }
+      return bien;
+    };
     const mira = () => {
       if (disposed || mio !== turno) return;
       const ya = performance.now();
-      if (ya - saltoDesde < 12000 && !renderer.info.programs.every((p) => p.isReady())) { setTimeout(mira, 20); return; }
+      if (!compilado && ya - saltoDesde < 12000 && !sinEsperar(ya - saltoDesde)) { setTimeout(mira, 12); return; }
       if (asa && asa.listo === false && ya - (desde ||= ya) < 1500) { setTimeout(mira, 20); return; }
-      listo = true; clock.getDelta();
+      listo = true; marca = 0;
     };
     mira();
   }
@@ -630,6 +745,14 @@ export function crearVisor(opts = {}) {
     if (cruzando || !b?.destino) return;
     closeInfo(); setFocus(b); flight = null; controls.enabled = false; controls.minDistance = 0;
     cruzando = { t: 0, b, de: camera.position.clone(), semilla: b.destino.seed };
+    // El sistema del otro lado se monta y se compila ya, mientras se cae: al salir está listo
+    const suyo = cruzando;
+    try {
+      const m = reserva = montar(b.destino.seed), antesala = new THREE.Scene(); antesala.add(m.sys.group, m.backdrop.group);
+      m.sys.getBody(m.sys.portada().id)?.asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
+      compila([antesala], { estrena: false, sigue: () => cruzando === suyo && reserva === m });
+    } catch (e) { reserva = null; }
+    marca = 0;          // lo que se haya tardado en montarlo no cuenta como caída
   }
   function updateCamera(dt) {
     if (focus) {
@@ -662,7 +785,7 @@ export function crearVisor(opts = {}) {
       velo.style.opacity = String(Math.max(0, (c.t - 0.86) / 0.14));
       if (c.t >= 1) {
         const s = c.semilla; cruzando = null; controls.enabled = true;
-        go(s); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0';
+        velando = true; root.classList.add('velando'); velo.style.opacity = '1'; go(s);
       }
       return;
     }
@@ -678,7 +801,7 @@ export function crearVisor(opts = {}) {
     // Cerca de un cuerpo las órbitas son rayas que estorban: se apagan casi del todo
     if (sys) { const ext = Math.min(sys.extension, 700); sys.setAtenuacion(0.12 + 0.88 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), ext * 0.10, ext * 0.62)); }
   }
-  const velo = $('.velo');
+  const velo = $('.velo'); let velando = false;
   const suelta = () => { flight = acompasa = null; controls.autoRotate = false; };
   canvas.addEventListener('pointerdown', suelta); canvas.addEventListener('wheel', suelta, { passive: true });
 
@@ -741,7 +864,7 @@ export function crearVisor(opts = {}) {
   }
 
   /* ---------- Mapa ---------- */
-  const map = $('.map'); const mctx = map.getContext('2d');
+  const map = $('.map'); const mctx = map.getContext('2d', { willReadFrequently: true });          // lo dibuja el procesador: en la tarjeta, Chrome compila un sombreador suyo, se pone a la cola de los nuestros y para todo hasta que le toca
   function mapTransform() {
     const ext = sys.extension, R = map.width / 2 - 8, k = Math.max(ext * 0.04, 6);
     return (x, z) => { const r = Math.hypot(x, z); if (r < 1e-6) return [map.width / 2, map.height / 2]; const rr = R * Math.log(1 + r / k) / Math.log(1 + ext / k); return [map.width / 2 + x / r * rr, map.height / 2 + z / r * rr]; };
@@ -792,8 +915,10 @@ export function crearVisor(opts = {}) {
   /* ---------- Bucle ---------- */
   const clockEl = $('.clock'), fechaEl = $('.mapa-f');
   const clockText = (t) => { const y = Math.floor(t / 365.25), d = Math.floor(t - y * 365.25); return `Año ${y.toLocaleString('es-ES')} · día ${d}`; };
+  // Cambiar el tamaño de un lienzo lo borra: se hace al empezar un fotograma, justo antes de volver a pintarlo, y no se ve ningún parpadeo
+  let otroTam = false;
   function resize() {
-    const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+    otroTam = false; const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
     renderer.setSize(w, h, false); composer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     updateViewOffset();
@@ -802,28 +927,41 @@ export function crearVisor(opts = {}) {
   }
   const cabEl = $('.top'), barraEl = $('.bottom');
   const mide = () => { altoCab = cabEl.offsetHeight; root.style.setProperty('--cab', `${altoCab}px`); root.style.setProperty('--barra', `${barraEl.offsetHeight}px`); };
-  const ro = new ResizeObserver(() => { mide(); resize(); }); ro.observe(root);
+  const ro = new ResizeObserver(() => { mide(); otroTam = true; }); ro.observe(root);
   const roBarras = new ResizeObserver(mide); roBarras.observe(cabEl); roBarras.observe(barraEl);
-  const clock = new THREE.Clock();
-  let mapT = 0, corriendo = false;
+  // El tiempo sale de la marca que da el navegador a cada fotograma, no de la hora a la que le toca el turno a este código: esa baila unos milisegundos y el movimiento temblaría
+  let mapT = 0, corriendo = false, marca = 0, pintado = 0, calma = 0;
+  const paso = (t) => { const d = marca && t > marca ? (t - marca) / 1000 : 0; marca = t; return d; };
   // Si el equipo va justo se baja la resolución poco a poco (los agujeros negros y las nebulosas llenan la pantalla de cuentas)
   const prBase = renderer.getPixelRatio();
-  let escala = 1, media = 16, tMedida = 0, subidas = 0, parones = 0;
+  let escala = 1, tMedida = 0, subidas = 0, parones = 0, malas = 0, buenas = 0, vuelta0 = null; const tiempos = [];
+  const ponSuavizado = (n) => { composer.renderTarget1.samples = n; composer.renderTarget1.dispose(); };
+  const ponEscala = (e) => { escala = e; renderer.setPixelRatio(prBase * e); composer.setPixelRatio(prBase * e); resize(); };
   function ajustaResolucion(bruto) {
     if (opts.resolucionFija) return;
     if (bruto <= 0.4) parones = 0; else if (++parones < 3) return; else bruto = 0.4;   // un parón suelto no cuenta; varios seguidos, sí
-    media += (bruto * 1000 - media) * 0.06; tMedida += bruto;
+    tiempos.push(bruto * 1000); tMedida += bruto;
     if (tMedida < 1.6) return;
-    tMedida = 0;
-    if (media > 33 && composer.renderTarget1.samples > 0) { composer.renderTarget1.samples = 0; composer.renderTarget1.dispose(); media = 20; return; }   // lo primero, el antialias
-    const nueva = media > 33 && escala > 0.5 ? Math.max(0.5, escala * (media > 60 ? 0.7 : 0.84)) : media < 14 && escala < 1 && subidas < 3 ? (subidas++, Math.min(1, escala * 1.15)) : escala;
-    if (media > 45 && escala <= 0.5 && bloom?.enabled) bloom.enabled = false;            // ya no hay más que bajar: fuera el resplandor
-    if (nueva !== escala) { escala = nueva; renderer.setPixelRatio(prBase * escala); composer.setPixelRatio(prBase * escala); resize(); media = 20; }
+    // Manda el fotograma de en medio, no la media: un tirón (un planeta que se hornea, otra ventana) no dice nada de lo que puede el equipo
+    const ms = tiempos.sort((a, b) => a - b)[tiempos.length >> 1], suave = composer.renderTarget1.samples > 0; tiempos.length = tMedida = 0;
+    if (ms > 33) { malas++; buenas = 0; } else { malas = 0; buenas = ms < 17.5 ? buenas + 1 : 0; }
+    if (vuelta0 && ms > 20) { vuelta0(); vuelta0 = null; subidas = 9; malas = 0; return; }   // se probó a subir y no podía: como estaba, y ya no se prueba más
+    vuelta0 = null;
+    if (malas > (ms > 60 ? 0 : 1)) {
+      malas = 0;
+      if (suave) ponSuavizado(0);                                                      // lo primero, el antialias
+      else if (escala > 0.5) ponEscala(Math.max(0.5, escala * (ms > 60 ? 0.7 : 0.84)));
+      else if (ms > 45 && bloom?.enabled) bloom.enabled = false;                       // ya no hay más que bajar: fuera el resplandor
+    } else if (buenas > 3 && subidas < 3 && (escala < 1 || (!suave && calidad !== 'baja'))) {
+      buenas = 0; subidas++; const e0 = escala;
+      if (e0 < 1) { ponEscala(Math.min(1, e0 * 1.15)); vuelta0 = () => ponEscala(e0); } else { ponSuavizado(4); vuelta0 = () => ponSuavizado(0); }
+    }
   }
-  const frame = () => {
+  const frame = (t = performance.now()) => {
+    if (otroTam) resize();
     if (disposed || !sys || !listo) return;
-    const bruto = clock.getDelta(), dt = Math.min(bruto, 0.1);
-    ajustaResolucion(bruto);
+    const bruto = paso(t), dt = Math.min(bruto, 0.1);
+    if (saltoDesde) calma = 0; else if ((calma += bruto) > 1) ajustaResolucion(bruto);      // al llegar se hornean el cielo y los planetas: eso no dice nada de lo que puede el equipo
     sys.update(dt, camera);
     updateCamera(dt);
     if (!cruzando) controls.update(dt);
@@ -831,12 +969,16 @@ export function crearVisor(opts = {}) {
     lensUniformsFrom(sys.lenses, camera, lensPass.uniforms); lensPass.enabled = lensPass.uniforms.uCount.value > 0;
     composer.readBuffer = composer.renderTarget1; composer.writeBuffer = composer.renderTarget2;
     composer.render(); guardaProgramas();
-    if (saltoDesde && (backdrop.completo || performance.now() - saltoDesde > 6000) && performance.now() - saltoDesde > 280) { saltoDesde = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); }
+    if (saltoDesde) {
+      const ya = performance.now(); pintado ||= ya;
+      if (!backdrop.completo && ya - pintado > 4000) backdrop.hornear(renderer);        // equipo muy lento: el resto del cielo, de una vez
+      if (backdrop.completo && ya - saltoDesde > 280) { saltoDesde = pintado = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); if (velando) { velando = false; root.classList.remove('velando'); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0'; } }
+    }
     updateLabels();
     if ((mapT += dt) > 0.1) { mapT = 0; drawMap(); clockEl.textContent = fechaEl.textContent = clockText(sys.time); }
   };
   // start()/stop(): para el bucle sin soltar nada (la capa unificada los llama al pausar)
-  const start = () => { if (disposed || corriendo) return; corriendo = true; clock.getDelta(); renderer.setAnimationLoop(frame); };
+  const start = () => { if (disposed || corriendo) return; corriendo = true; marca = 0; renderer.setAnimationLoop(frame); };
   const stop = () => { corriendo = false; renderer.setAnimationLoop(null); };
   start();
 
@@ -851,10 +993,10 @@ export function crearVisor(opts = {}) {
     removeEventListener('keydown', onKey);
     if (opts.usarHash) removeEventListener('hashchange', onHash);
     ro.disconnect(); roBarras.disconnect();
-    sys?.dispose(); backdrop?.dispose();
+    sys?.dispose(); backdrop?.dispose(); reserva?.soltar();
     controls.dispose();
     composer.passes.forEach((p) => p.dispose?.());
-    composer.renderTarget1?.dispose(); composer.renderTarget2?.dispose();
+    composer.renderTarget1?.dispose(); composer.renderTarget2?.dispose(); probeta.dispose(); cuadrado.dispose();
     renderer.dispose(); renderer.forceContextLoss();
     root.remove();
   }

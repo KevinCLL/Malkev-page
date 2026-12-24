@@ -369,16 +369,17 @@ export default async function integrar(N) {
       $('panel').hidden = true; N.setModal(false);
       try { PH = PH || await load('modulos/planetas-hobby/planetas-hobby.js'); }
       catch (e) { console.warn(e); N.showPanel('Lanzadera', 'Descenso cancelado', 'El módulo de aterrizaje no responde. Inténtalo más tarde.'); return; }
-      $('fade').style.opacity = 1; await wait(600);
+      const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();
       if (document.pointerLockElement) document.exitPointerLock();
       N.setAway(true); cm()?.setEnabled(false); mode('superficie', id);
-      const wrap = document.createElement('div'); wrap.id = 'surf';
+      const wrap = document.createElement('div'); wrap.id = 'surf'; wrap.style.opacity = 0;
       wrap.innerHTML = `<canvas></canvas><div class="s-card s-top"><div class="eb"></div><h2></h2><p></p></div><button class="s-back">⟵ Volver a la nave</button><div class="s-card s-hitos" aria-label="Hitos"></div><div class="s-card s-txt" hidden></div>`;
       document.body.appendChild(wrap);
       const txt = wrap.querySelector('.s-txt');
       let ctrl;
       try {
-        ctrl = PH.init(wrap.querySelector('canvas'), id, { calidad: N.TOUCH ? 'media' : 'alta', onHito: h => { emit('landmark', { planet: id, id: h.id, name: h.nombre }); txt.hidden = false; txt.innerHTML = ''; const b = document.createElement('b'); b.textContent = h.nombre; txt.append(b, h.texto); } });
+        ctrl = PH.init(wrap.querySelector('canvas'), id, { calidad: window.Malkevnia.calidad?.() || (N.TOUCH ? 'media' : 'alta'), onHito: h => { emit('landmark', { planet: id, id: h.id, name: h.nombre }); txt.hidden = false; txt.innerHTML = ''; const b = document.createElement('b'); b.textContent = h.nombre; txt.append(b, h.texto); } });
+        await window.Malkevnia.ensayar?.(ctrl); await luz.negro; wrap.style.opacity = '';
       } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); mode('nave', N.lastRoom?.id); $('fade').style.opacity = 0; N.showPanel('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta.'); return; }
       const pl = ctrl.planeta || PH.PLANETAS.find(p => p.id === id) || {};
       emit('modeready', { mode: 'superficie', id, instancia: ctrl });
@@ -392,7 +393,7 @@ export default async function integrar(N) {
       const leave = async () => {
         if (leaving) return; leaving = true;
         removeEventListener('keydown', onKey, true);
-        $('fade').style.opacity = 1; await wait(600);
+        await window.MALKEVNIA_FUNDIDO.aNegro();
         try { ctrl.dispose(); } catch {}
         wrap.remove(); N.setAway(false); cm()?.setEnabled(true); mode('nave', N.lastRoom?.id); $('fade').style.opacity = 0; N.lock();
       };
@@ -423,14 +424,14 @@ export default async function integrar(N) {
       if (flying) return; flying = true;
       try { V = V || await load('modulos/vuelo-libre/vuelo-libre.js'); }
       catch (e) { flying = false; console.warn(e); N.showPanel('Mandos', 'Mandos bloqueados', 'El módulo de vuelo no responde. Inténtalo más tarde.'); return; }
-      $('fade').style.opacity = 1; await wait(600);
+      const luz = await window.MALKEVNIA_FUNDIDO.oscurecer();
       if (document.pointerLockElement) document.exitPointerLock();
       N.setAway(true); cm()?.setEnabled(false); window.AudioNave?.setMuted(true); mode('vuelo');
-      const wrap = document.createElement('div'); wrap.id = 'uniWrap'; const c = document.createElement('canvas'); wrap.appendChild(c); document.body.appendChild(wrap);
+      const wrap = document.createElement('div'); wrap.id = 'uniWrap'; wrap.style.opacity = 0; const c = document.createElement('canvas'); wrap.appendChild(c); document.body.appendChild(wrap);
       let v = null, leaving = false;
       const leave = async room => {
         if (leaving) return; leaving = true;
-        $('fade').style.opacity = 1; await wait(600);
+        await window.MALKEVNIA_FUNDIDO.aNegro();
         try { v?.stop?.(); v?.dispose?.(); } catch {}
         wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false;
         mode('nave', room || N.lastRoom?.id);
@@ -440,7 +441,7 @@ export default async function integrar(N) {
         $('fade').style.opacity = 0; N.lock();
       };
       try {
-        v = await V.createFlight({ canvas: c, onExit: () => leave(), calidad: N.TOUCH ? 'media' : 'alta',
+        v = await V.createFlight({ canvas: c, onExit: () => leave(), calidad: window.Malkevnia.calidad?.() || (N.TOUCH ? 'media' : 'alta'),
           onLand: p => { if (p) emit('land', { id: p.id, name: p.nombre, type: p.tipo || null, system: p.sistema || 'vuelo-libre' }); },
           onVisit: async planet => {
             if (planet) emit('museum', { id: planet.id, name: planet.museo || planet.nombre });
@@ -448,9 +449,10 @@ export default async function integrar(N) {
             await leave(museo ? null : RUTA[planet?.ruta] || null);
             if (museo) modules.lanzadera.descend(museo);
           } });
+        await luz.negro; if (!wrap.isConnected) { v.stop?.(); v.dispose?.(); return; } wrap.style.opacity = '';
         emit('modeready', { mode: 'vuelo', id: null, instancia: v });
-        v.start();
-      } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false; mode('nave', N.lastRoom?.id); N.showPanel('Mandos', 'Fallo de los mandos', 'No se pudo iniciar el vuelo libre.'); }
+        v.start(); await Promise.race([v.preparado, wait(9000)]); if (!wrap.isConnected) return;
+      } catch (e) { if (!wrap.isConnected) return; console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false; mode('nave', N.lastRoom?.id); N.showPanel('Mandos', 'Fallo de los mandos', 'No se pudo iniciar el vuelo libre.'); }
       $('fade').style.opacity = 0;
     };
     const b = rooms.puente;
