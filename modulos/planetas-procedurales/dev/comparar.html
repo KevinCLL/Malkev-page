@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8"><title>Dos versiones, píxel a píxel</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import * as P from '../planetas.js';
+// Lo lanza dev/comparar.cjs, que sirve la versión anterior como anterior.js.
+const S = 220, R = new T.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true }), gl = R.getContext(), camara = new T.PerspectiveCamera(45, 1, 0.05, 400);
+R.setSize(S, S); R.setClearColor(0x05030a, 1); R.debug.checkShaderErrors = true;
+const cuadro = () => new Promise(requestAnimationFrame);
+let V, C, variantes = [];
+const civs = [[0.02, 'viva'], [0.3, 'viva'], [0.62, 'viva'], [0.85, 'viva'], [1.02, 'viva'], [1.2, 'viva'], [1.42, 'viva'], [1.8, 'viva'], [2.2, 'viva'], [2.6, 'viva'], [2.95, 'viva'], [3, 'viva'], [0.5, 'extinta'], [1.4, 'extinta'], [2.9, 'extinta']]
+  .flatMap(([nivel, estado]) => ['continental', 'desertico', 'gaseoso', 'oceanico'].map((tipo, i) => ({ nivel, estado, tipo, i })));
+
+window.prepara = async (modo) => {
+  if (modo === 'civ') { C = [await import('../../civilizaciones/anterior.js'), await import('../../civilizaciones/civilizaciones.js')]; return civs.length; }
+  if (modo === 'ratos') return Infinity;
+  V = [await import('../anterior.js'), P];
+  if (modo === 'planetas') return Infinity;
+  const vistas = new Map(); for (let i = 0; i < 6000; i++) { const m = P.planetSpec('p' + i).meta, k = m.tipo + '/' + m.variante; if (!vistas.has(k)) vistas.set(k, { seed: 'p' + i, tipo: m.tipo, variante: m.variante }); }
+  variantes = [...vistas.values()]; return variantes.length;
+};
+window.resto = () => ({ ...R.info.memory, programas: R.info.programs.length });
+
+function foto(escena, x, y, z, centro) {
+  camara.position.set(x, y, z); if (centro) camara.position.add(centro);
+  camara.lookAt(centro ?? new T.Vector3()); camara.updateMatrixWorld(); R.render(escena, camara);
+  const q = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, q); return q;
+}
+function difiere(A, B, que) { let max = 0, n = 0; A.forEach((q, v) => q.forEach((a, i) => { const d = Math.abs(a - B[v][i]); if (d) { n++; if (d > max) max = d; } })); return { que, max, n }; }
+const luz = (F) => Math.round(F.reduce((s, q) => s + q.reduce((a, b) => a + b, 0), 0) / F.length / S / S / 4);
+const escenaCon = (p) => { const e = new T.Scene(); e.add(p.group); return e; };
+
+const MODOS = {
+  variantes(i, cara) {
+    const { seed, tipo, variante } = variantes[i];
+    const F = V.map((M) => { const p = M.generatePlanet(seed, { detail: 'alta', tipo, variante, multiple: false, moons: false }), e = escenaCon(p); p.preparar(R, { cara }); p.setLightDirection(new T.Vector3(0.6, 0.4, 0.7)); p.update(0.1); const f = [foto(e, 0, 0, 3.6)]; p.dispose(); return f; });
+    return { nombre: `${tipo}/${variante}`, luz: luz(F[0]), difs: [difiere(F[0], F[1])] };
+  },
+  planetas(i, cara) {
+    let nombre;
+    const F = V.map((M) => {
+      const p = M.generatePlanet('entero' + i, { detail: ['alta', 'media', 'baja'][i % 3], radius: i % 4 === 1 ? 2.5 : 1 }), e = escenaCon(p), f = []; p.preparar(R, { cara });
+      nombre = `${p.meta.tipo}, ${p.companions.length} compañeros, ${p.moons.length} lunas, ${p.visual.anillos.length} anillos`; const enc = p.encuadre(), d = enc.radio * 3;
+      for (const [dt, x, y, z] of [[0.1, 0.3, 0.3, 1], [9, -0.8, 0.5, -0.6], [1, 0.1, 0.05, 0.42]]) { p.update(dt); f.push(foto(e, x * d, y * d, z * d, enc.centro)); }
+      p.dispose(); return f;
+    });
+    return { nombre, luz: luz(F[0]), difs: [difiere(F[0], F[1])] };
+  },
+  async ratos(i, cara) { // el primero sale con mapas pequeños, lo que dé tiempo a tener enseguida; el segundo se pinta de ese mismo tamaño
+    let nombre; const F = [];
+    for (const poco of [true, false]) {
+      const p = P.generatePlanet('ratos' + i, { detail: 'alta', multiple: false, moons: false }), e = escenaCon(p); p.setLightDirection(new T.Vector3(0.6, 0.4, 0.7)); nombre = p.meta.tipo;
+      if (poco) {
+        p.preparar(R, { sincrono: false, cara });
+        for (let k = 0; k < 1500 && !p.listo; k++) await cuadro();
+        cara = p.uniforms.uColor.value.image[0].width;
+      } else p.preparar(R, { cara });
+      p.update(0.1); if (p.uniforms.uListo) p.uniforms.uListo.value = 1; await new Promise((ok) => setTimeout(ok, 480)); // el fundido
+      F.push([foto(e, 0, 0, 3.6)]); p.dispose();
+    }
+    return { nombre: `${nombre} a ${cara}`, luz: luz(F[0]), difs: [difiere(F[0], F[1])] };
+  },
+  async civ(i) {
+    const { nivel, estado, tipo, i: k } = civs[i], semilla = `civ-${tipo}-${nivel}`, r = tipo === 'desertico' ? 3 : 1, detalle = ['alta', 'media', 'alta', 'baja'][k];
+    const p = P.generatePlanet(semilla, { tipo, multiple: false, detail: detalle, radius: r }), e = escenaCon(p); p.preparar(R, { cara: 64 }); p.update(0.016);
+    const saca = async (M, como) => {
+      const c = M.createCivilization(semilla, p.meta, { nivel: como === 'subiendo' || como === 'por adelantado' ? 0.01 : nivel, estado, detalle, star: tipo === 'oceanico' ? { position: new T.Vector3(30, 8, 12), radius: 4 } : undefined });
+      c.attach(p, { scene: e, porPartes: como === 'a trozos' }); c.setResolution(S);
+      if (como === 'subiendo') for (let n = 0.01; n < nivel; n += 0.13) c.setNivel(n);
+      if (como === 'por adelantado') c.anticipar?.(3);
+      if (como === 'a trozos') await c.anticipar?.(nivel, async () => c.update(0));
+      if (como === 'subiendo' || como === 'por adelantado') c.setNivel(nivel);
+      c.update(0.5); const f = [[0, 1.2, 6.5], [2.4, 0.6, -1.8], [0.4, 0.2, 1.3], [-9, 3, 5]].map(([x, y, z]) => foto(e, x * r, y * r, z * r)); c.dispose(); return f;
+    };
+    const A = await saca(C[0], 'de golpe'), difs = []; for (const como of ['de golpe', 'subiendo', 'por adelantado', 'a trozos']) difs.push(difiere(A, await saca(C[1], como), como));
+    p.dispose(); return { nombre: `${tipo}, nivel ${nivel}, ${estado}`, luz: luz(A), difs };
+  },
+};
+window.caso = (modo, i, cara) => MODOS[modo](i, cara);
+</script>
