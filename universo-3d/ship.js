@@ -534,14 +534,14 @@ export default function createShip(THREE) {
     void main(){
       float facing = abs(dot(normalize(vN), normalize(vV)));
       float core = pow(facing, 2.2);
-      float t = vT;
+      float t = clamp(vT, 0.0, 1.0);                             // multisampling extrapolates varyings past the rim: 1 - t went below zero, and pow of that is NaN on Direct3D
       float fall = pow(1.0 - t, mix(3.0, 1.15, uSpeed)) * smoothstep(0.0, 0.03, t + 0.01);
       float flick = 0.8 + 0.2*n1(uTime*18.0 + uSeed*7.0) + 0.1*n1(uTime*37.0 - t*9.0 + uSeed);
       // streaming turbulence
       float ang = atan(vXY.y, vXY.x);
       float stream = 0.75 + 0.25*n1(ang*3.0 + t*14.0 - uTime*(8.0+30.0*uSpeed) + uSeed*13.0);
       // shock diamonds at higher thrust
-      float shock = 1.0 + uSpeed*0.55*pow(0.5+0.5*cos(t*mix(18.0,60.0,uSpeed) - uTime*2.0), 6.0) * (1.0 - t);
+      float shock = 1.0 + uSpeed*0.55*pow(0.50001+0.5*cos(t*mix(18.0,60.0,uSpeed) - uTime*2.0), 6.0) * (1.0 - t);
       vec3 col = mix(uEdge, uCore, clamp(core*(1.0-t*0.8)*1.2, 0.0, 1.0));
       float a = core * fall * flick * stream * shock * uIntensity;
       gl_FragColor = vec4(col * a, 1.0);

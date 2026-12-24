@@ -175,8 +175,8 @@ export default function create(THREE, { sunDir }) {
       float rough=clamp((1.0-0.5*f1-0.2*f2)*(0.72+0.56*wind),0.0,1.0);
       float NoL=max(dot(No,Ls),0.0);
       vec3 H=normalize(Ls+V);
-      float NoH=max(dot(No,H),0.0);
-      float NoV=max(dot(No,V),0.0);
+      float NoH=clamp(dot(No,H),0.0,1.0);
+      float NoV=clamp(dot(No,V),0.0,1.0);
       float F=0.02+0.98*pow(1.0-NoV,5.0);
       float e1=mix(1400.0,260.0,rough); float spec=pow(NoH,e1)*(e1*0.012)+pow(NoH,90.0)*0.35+pow(NoH,16.0)*0.02;
       vec3 oceanCol=water*(sunCol*max(mu0,0.0)*0.9+skyAmb*2.0);
@@ -247,7 +247,7 @@ export default function create(THREE, { sunDir }) {
       }
 
       // ==================== bruma atmosférica sobre el disco
-      float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+      float rim=pow(1.0-clamp(dot(N,V),0.0,1.0),3.0);
       col=mix(col,vec3(0.06,0.08,0.26)*tint*lit,rim*0.25);
 
       gl_FragColor=vec4(col,1.0);
@@ -284,7 +284,7 @@ export default function create(THREE, { sunDir }) {
       float am=1.0/(max(mu,0.0)*0.92+0.08);
       vec3 tint=exp(-vec3(0.06,0.22,0.55)*(am-1.0)*0.55);
       float wrap=clamp((mu+0.12)/1.12,0.0,1.0);
-      float NoV=max(dot(N,V),0.0);
+      float NoV=clamp(dot(N,V),0.0,1.0);
       float silver=pow(max(dot(-V,Ls),0.0),8.0)*(1.0-d)*1.5;
       vec3 col=vec3(1.0,0.98,1.0)*1.55*tint*wrap*self*(0.85+0.15*d);
       col+=vec3(1.0,0.85,0.75)*silver*tint*wrap;
@@ -376,7 +376,7 @@ export default function create(THREE, { sunDir }) {
         float rad=0.22+0.22*o.x; float q=dd/rad;
         if(q>3.2) continue;                                   // fuera del alcance del perfil
         float bowl=q<1.0?(q*q-1.0):0.0, dbowl=q<1.0?2.0*q:0.0;
-        float rim=exp(-pow((q-1.0)*3.5,2.0))*0.30, drim=-24.5*(q-1.0)*rim;
+        float rq=(q-1.0)*3.5, rim=exp(-rq*rq)*0.30, drim=-24.5*(q-1.0)*rim;
         float ej=q>1.0?exp(-(q-1.0)*2.5)*0.05:0.0, dej=-2.5*ej;
         h+=(bowl*0.9+rim+ej)*rad;
         gr-=(0.9*dbowl+drim+dej)*r/max(dd,1e-5);

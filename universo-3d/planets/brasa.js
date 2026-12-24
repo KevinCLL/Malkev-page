@@ -448,7 +448,7 @@ export default function create(THREE, { sunDir }) {
         float gloss = mix(22.0, 70.0, glassy);                 // roca rugosa; costra vítrea apenas satinada
         float specAmt = mix(0.025, 0.032, glassy) * (1.0 - moltenM);
         float spec = pow(max(dot(Nb,Hh),0.0), gloss) * specAmt * (gloss+8.0)/25.0;
-        float fres = pow(1.0 - max(dot(N,V),0.0), 5.0);
+        float fres = pow(1.0 - clamp(dot(N,V),0.0,1.0), 5.0);
 
         float sunK = terminator * ringShadow;
         vec3 col = albedo * uSunCol * diff * sunK;

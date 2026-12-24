@@ -215,8 +215,9 @@ export default function create(THREE, { sunDir }) {
           deep += vec3(0.15,0.5,0.75)*fissure*0.22 + vec3(0.5,0.8,1.0)*bubbles*0.08;
           float sssSea = smoothstep(-0.2, 0.7, ndlG);
           vec3 seaCol = deep * uSunCol * (0.04 + 1.0*sssSea);
-          float fres = 0.04 + 0.96*pow(1.0-max(dot(Ng,V),0.0), 5.0);
-          vec3 sky = mix(vec3(0.02,0.03,0.08), vec3(0.35,0.65,0.85), pow(1.0-max(dot(Ng,V),0.0),2.0)) * term;
+          float gz = 1.0-clamp(dot(Ng,V),0.0,1.0);
+          float fres = 0.04 + 0.96*pow(gz, 5.0);
+          vec3 sky = mix(vec3(0.02,0.03,0.08), vec3(0.35,0.65,0.85), gz*gz) * term;
           vec3 Ns = normalize(mix(Ng, N, 0.25));
           float glint = pow(max(dot(Ns,H),0.0), 900.0) * 40.0 + pow(max(dot(Ns,H),0.0), 120.0)*0.8;
           seaCol = mix(seaCol, sky, fres*0.5) + uSunCol*glint*term;
@@ -245,17 +246,17 @@ export default function create(THREE, { sunDir }) {
         vec3 tp = vec3(p.x*cos(uSpin)+p.z*sin(uSpin), p.y, -p.x*sin(uSpin)+p.z*cos(uSpin));
         float alat = abs(tp.y);
         float ang = atan(tp.z, tp.x + 1e-9);   // atan(0,0) no definido en el polo
-        float band = exp(-pow((alat-0.935)/0.045, 2.0));
+        float db = (alat-0.935)/0.045, band = exp(-db*db);
         band *= 0.55 + 0.45*sin(ang*5.0 + uTime*0.25 + sign(tp.y)*2.0);
         band *= 0.7 + 0.3*sin(uTime*0.9 + ang*13.0);
         float night = 1.0 - smoothstep(-0.25, 0.1, ndlG);
         vec3 auroraGlow = mix(vec3(0.05,0.9,0.4), vec3(0.45,0.25,1.0), 0.5+0.5*sin(ang*2.0+uTime*0.1));
-        float broad = exp(-pow((alat-0.93)/0.11, 2.0));          // resplandor difuso del óvalo auroral
+        float dw = (alat-0.93)/0.11, broad = exp(-dw*dw);          // resplandor difuso del óvalo auroral
         col += auroraGlow * (band*0.11 + broad*0.022) * (0.25+0.75*night) * (0.45+0.55*snowMask) * (1.0-sea*0.6);
         col += vec3(0.0060,0.0072,0.0175) * night * alb * (1.0-sea*0.85);  // luz estelar/lunas sobre el hielo (tono lavanda)
 
         // ----- bruma atmosférica (Rayleigh) en el limbo
-        float mu = max(dot(Ng,V),0.0);
+        float mu = clamp(dot(Ng,V),0.0,1.0);
         float rim = pow(1.0-mu, 3.0);
         float atmLit = smoothstep(-0.3, 0.4, ndlG);
         vec3 rayleigh = vec3(0.30,0.68,0.95);
@@ -547,7 +548,7 @@ export default function create(THREE, { sunDir }) {
             shadow = smoothstep(uPR*0.96, uPR*1.06, closest);
           }
           vec3 V = normalize(cameraPosition - vWorld);
-          float rim = pow(1.0-max(dot(Ng,V),0.0),4.0);
+          float rim = pow(1.0-clamp(dot(Ng,V),0.0,1.0),4.0);
           vec3 col = alb*uSunCol*d*shadow*0.9;
           col += vec3(0.05,0.3,0.45)*smoothstep(-0.2,0.5,dot(Ng,L))*0.06*shadow; // subsuperficie
           col += vec3(0.004,0.006,0.012); // luz reflejada por Gélida

@@ -1,0 +1,13 @@
+// finds which mesh gives the runaway value: node drive.js nan2.js W H DPR MOB local.html id view views
+module.exports = async ({ pg, open, log, args }) => {
+  const id = args[6], v0 = +args[7], n = +args[8], msaa = +(process.env.MSAA ?? 4);
+  await open(); await pg.evaluate(() => window.__u.complete);
+  await pg.evaluate((msaa) => { const u = window.__u, r = u.renderer; r.setAnimationLoop(null); u.setPixelRatio(1); const rt = u.composer.renderTarget2; if (rt.samples !== msaa) { rt.samples = msaa; rt.dispose(); }
+    const gl = r.getContext(); let buf = null;
+    window.__lee = () => { r.setRenderTarget(rt); r.clear(); r.render(u.scene, u.camera); gl.bindFramebuffer(gl.FRAMEBUFFER, r.properties.get(rt).__webglFramebuffer); const w = rt.width, h = rt.height; if (!buf || buf.length !== w * h * 4) buf = new Float32Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, buf); r.state.reset(); r.setRenderTarget(null); let mx = 0, at = 0, bad = 0; for (let i = 0; i < buf.length; i++) { if (i % 4 === 3) continue; const x = buf[i]; if (x !== x || Math.abs(x) > 60000) bad++; if (x > mx) { mx = x; at = i >> 2; } } return { mx, at: [at % w, Math.floor(at / w)], bad, px: Array.from(buf.slice(at * 4, at * 4 + 4)) }; }; }, msaa);
+  await pg.evaluate((id) => window.__u.goToPlanet(id, { instant: true }), id);
+  for (let v = 0; v <= v0; v++) { const o = await pg.evaluate(([v, n]) => { const u = window.__u, ctl = u._controls; u._step(1 / 60); const tgt = ctl.target, a = v * 2.39996, y = 0.92 * Math.cos(Math.PI * (v + 0.5) / n), rr = Math.sqrt(1 - y * y), d = v % 3 === 0 ? ctl.minDistance * 1.02 : v % 3 === 1 ? (ctl.minDistance + ctl.maxDistance) * 0.35 : ctl.maxDistance * 0.8;
+    u.camera.position.set(tgt.x + Math.cos(a) * rr * d, tgt.y + y * d, tgt.z + Math.sin(a) * rr * d); u.camera.lookAt(tgt); ctl.update(0); for (let k = 0; k < 3; k++) u._step(1 / 60); return window.__lee(); }, [v, n]); if (v === v0 || o.mx > 60 || o.bad) log('vista', v, JSON.stringify(o)); }
+  const q = await pg.evaluate(() => { const u = window.__u, L = []; u.scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { let p = o, vis = true; while (p) { if (!p.visible) vis = false; p = p.parent; } if (vis) L.push(o); } }); const out = [], b = window.__lee(); out.push(['base', b.mx, b.at, b.px]); L.forEach((m, i) => { const k = m.layers.mask; m.layers.mask = 0; const r2 = window.__lee(); m.layers.mask = k; if (Math.abs(r2.mx - b.mx) > b.mx * 0.2) out.push([i, m.name || m.parent?.name, m.type, m.geometry?.type, m.material?.type, m.geometry?.attributes?.position?.count, 'sin ella', r2.mx]); }); return out; });
+  for (const l of q) log(JSON.stringify(l));
+};

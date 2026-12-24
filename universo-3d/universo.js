@@ -273,6 +273,24 @@ const ROUTE_DEF = [
   { id: 'abismo',   ly: 1240, exp: 0.95, sun: [0.0, 1.0, 0.0],    view: [0.15, 0.16, 1.0],  sky: [0x40136e, 0xb0502a, 0x7a2cff], shine: 0xc070ff, glow: 1, chord: [-9, -2, 3, 6, 10, 14] },
 ];
 
+// ============================================================ no broken pixels
+// One sample that is not a number, or larger than a half float can hold, comes out as a black dot, and any glow turns the dot into a black square. The known sources are fixed
+// where they were (pow of a base a hair below zero is NaN on Direct3D, and only there); this filter ends every material of the ship and the worlds, before multisampling averages the damage.
+const SANE = 'vec4 uvSane(vec4 c){ return any(equal(floatBitsToUint(c) & 0x7f800000u, uvec4(0x7f800000u))) ? vec4(0.0) : vec4(clamp(c.rgb, 0.0, 64.0), c.a); }';
+const BUMP = 'return normalize( abs( fDet ) * surf_norm - vGrad );';
+function saneBuiltIn(shader) {   // three's own lit materials; its bump mapping normalizes a zero vector on slivers
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + SANE)
+    .replace('#include <bumpmap_pars_fragment>', THREE.ShaderChunk.bumpmap_pars_fragment.replace(BUMP, 'vec3 nb = abs( fDet ) * surf_norm - vGrad; float nl = dot( nb, nb ); return nl > 1e-20 ? nb * inversesqrt( nl ) : surf_norm;'))
+    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor = uvSane( gl_FragColor );');
+}
+function sane(object) {
+  object.traverse((o) => { for (const m of [].concat(o.material || [])) {
+    if (m.isShaderMaterial) { if (!m.fragmentShader.includes('uvSane')) m.fragmentShader = m.fragmentShader.replace(/void\s+main\s*\(\s*(void)?\s*\)/, SANE + '\nvoid uvMain()') + '\nvoid main(){ uvMain(); gl_FragColor = uvSane(gl_FragColor); }'; }
+    else if (m.isMeshStandardMaterial) m.onBeforeCompile = saneBuiltIn;
+  } });
+  return object;
+}
+
 // ============================================================ post-processing
 // Soft bloom: 13-tap downsample chain + tent upsample (round halos, no square kernels), with a soft threshold and firefly taming.
 class GlowPass extends Pass {
@@ -355,10 +373,10 @@ class OutputPass extends Pass {
         vec2 asp = vec2(uAspect, 1.0), c = vUv - 0.5; float r = length(c*asp);
         float n = ign(gl_FragCoord.xy + uSeed*5.588238);
         float ab = 0.0016 + uWarp*0.012*r;
-        vec3 col = vec3(texture2D(tDiffuse, vUv - c*ab).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + c*ab).b);
+        vec3 col = clamp(vec3(texture2D(tDiffuse, vUv - c*ab).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + c*ab).b), 0.0, 64.0);
         if (uWarp > 0.01) {                                     // radial motion blur, jittered so 12 taps look continuous
           vec3 acc = vec3(0.0); float ws = 0.0, amt = uWarp*0.22*smoothstep(0.05, 0.6, r);
-          for (int i = 0; i < 12; i++) { float k = (float(i) + n)/12.0, w = 1.0 - k*0.6; acc += min(texture2D(tDiffuse, 0.5 + c*(1.0 - k*amt)).rgb, vec3(24.0))*w; ws += w; }
+          for (int i = 0; i < 12; i++) { float k = (float(i) + n)/12.0, w = 1.0 - k*0.6; acc += clamp(texture2D(tDiffuse, 0.5 + c*(1.0 - k*amt)).rgb, 0.0, 24.0)*w; ws += w; }
           col = mix(col, acc/ws, smoothstep(0.0, 0.5, uWarp));
           col += vec3(0.35, 0.25, 0.9)*uWarp*uWarp*smoothstep(0.2, 0.9, r)*0.18;
         }
@@ -1151,7 +1169,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     const files = { ship: get('ship.js') }; for (const s of ROUTE) files[s.id] = get('planets/' + s.id + '.js');
     say('Preparando la nave…');
     const makeShip = await files.ship; if (disposed) return;
-    try { shipApi = makeShip(THREE); shipApi.object.traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); } catch (e) { console.error('ship', e); }
+    try { shipApi = makeShip(THREE); sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); } catch (e) { console.error('ship', e); }
     await whenCompiled(scene, 8000); if (disposed) return;
     if (!running) { step(0); draw(0); }                        // first frame behind the scenes: uploads the ship and compiles the post-processing
     tick(); readyOk();
@@ -1160,7 +1178,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
       try {
         const p = make(THREE, { sunDir: s.sunDir.clone(), renderer });
         p.object.position.copy(s.pos); p.object.visible = false;
-        scene.add(p.object);
+        scene.add(sane(p.object));
         s.starCol.set(p.info?.estrella?.color ?? 0xffffff);
         s.ctx = { camera, sunDir: s.sunDir, renderer, scene };
         s.p = p; refreshStops();
@@ -1282,7 +1300,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     set _timeScale(v) { timeScale = +v || 1; },
     _step(dt = 1 / 60, paint = false) { step(dt); if (paint) draw(dt); },
     _state: () => ({ T, W, H, pr, current, pending, travel: travel && { i: travel.i, t: travel.t, turn: travel.turn, dur: travel.dur }, warp, cruise, tunnelI, viewShift, sun: lens.uniforms.uSun.value.toArray(), exposure: renderer.toneMappingExposure, ship: shipApi?.object, adaptive: { ...ad, lv, lad } }),
-    _adapt: adapt,
+    _adapt: adapt, _controls: controls,
   };
   return api;
 }

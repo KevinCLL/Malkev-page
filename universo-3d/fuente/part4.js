@@ -595,7 +595,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     const files = { ship: get('ship.js') }; for (const s of ROUTE) files[s.id] = get('planets/' + s.id + '.js');
     say('Preparando la nave…');
     const makeShip = await files.ship; if (disposed) return;
-    try { shipApi = makeShip(THREE); shipApi.object.traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); } catch (e) { console.error('ship', e); }
+    try { shipApi = makeShip(THREE); sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); } catch (e) { console.error('ship', e); }
     await whenCompiled(scene, 8000); if (disposed) return;
     if (!running) { step(0); draw(0); }                        // first frame behind the scenes: uploads the ship and compiles the post-processing
     tick(); readyOk();
@@ -604,7 +604,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
       try {
         const p = make(THREE, { sunDir: s.sunDir.clone(), renderer });
         p.object.position.copy(s.pos); p.object.visible = false;
-        scene.add(p.object);
+        scene.add(sane(p.object));
         s.starCol.set(p.info?.estrella?.color ?? 0xffffff);
         s.ctx = { camera, sunDir: s.sunDir, renderer, scene };
         s.p = p; refreshStops();
@@ -726,7 +726,7 @@ export function createUniverse({ canvas, container, onExit, intro, baseUrl, adap
     set _timeScale(v) { timeScale = +v || 1; },
     _step(dt = 1 / 60, paint = false) { step(dt); if (paint) draw(dt); },
     _state: () => ({ T, W, H, pr, current, pending, travel: travel && { i: travel.i, t: travel.t, turn: travel.turn, dur: travel.dur }, warp, cruise, tunnelI, viewShift, sun: lens.uniforms.uSun.value.toArray(), exposure: renderer.toneMappingExposure, ship: shipApi?.object, adaptive: { ...ad, lv, lad } }),
-    _adapt: adapt,
+    _adapt: adapt, _controls: controls,
   };
   return api;
 }
