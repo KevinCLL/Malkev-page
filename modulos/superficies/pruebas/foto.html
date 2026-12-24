@@ -28,7 +28,8 @@ window.cargar = async () => { let listo = false; sup.ready.then(() => { listo = 
 window.vista = async (v) => {
   if (v.hora != null) sup.setHora(v.hora);
   if (v.antes) await (0, eval)('(async()=>{' + v.antes + '})()');
-  if (v.cat) console.log('[sp] ' + window.catalogo(v.cat === true ? null : v.cat, v.lod || 0, v.fila || 8));
+  if (v.bichos) console.log('[sp] ' + window.bestiario(v.lod || 0, v.fila || 4, v.giro ?? 2.2));
+  else if (v.cat) console.log('[sp] ' + window.catalogo(v.cat === true ? null : v.cat, v.lod || 0, v.fila || 8));
   else if (v.libre !== false) sup.debug.libre = { x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, pitch: v.pitch ?? -0.05, alt: v.alt ?? 1.7, y: v.y };
   else sup.debug.libre = null;
   const lim = performance.now() + 25000; let k = 0;
@@ -48,6 +49,12 @@ window.catalogo = (ids, lod = 0, porFila = 6) => {
   piezas.forEach(([e, v], i) => { const L = e.lotes[v][Math.min(lod, e.niveles - 1)]; const m = new THREE.InstancedMesh(L.geo, L.mat, 1); L.geo.computeBoundingBox(); const bb = L.geo.boundingBox, alto = Math.max(bb.max.y, (bb.max.x - bb.min.x) * 0.9, (bb.max.z - bb.min.z) * 0.9); const s = 1.6 / alto; const c = i % porFila, f = Math.floor(i / porFila); const M = new THREE.Matrix4().compose(new THREE.Vector3((c - (porFila - 1) / 2) * 2.1, Y - f * 2.2 - Math.min(0, 0), -6), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); m.setMatrixAt(0, M); m.frustumCulled = false; expo.add(m); });
   const filas = Math.ceil(piezas.length / porFila); sup.debug.libre = { x: 0, z: 0, y: Y + 0.8 - (filas - 1) * 1.1, yaw: 0, pitch: 0, alt: 0 };
   return piezas.map(([e, v], i) => `${i}:${e.nombre}${v ? "'" : ''} [${e.lotes[v].map((L) => L.geo.index.count / 3).join('/')}]`).join(' · ');
+};
+// bestiario: todas las especies de fauna en fila, a su escala, a medio paso
+window.bestiario = (lod = 0, porFila = 4, yaw = 2.2) => {
+  if (expo) scene.remove(expo); expo = new THREE.Group(); scene.add(expo); const F = sup.debug.fauna; if (!F) return 'sin fauna'; const Y = 3000;
+  F.especies.forEach((e, i) => { const L = e.lod[Math.min(lod, e.lod.length - 1)], g = L.geo.clone(); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array([0.18, 1, 0, 0.3]), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array([0.5, 0, 0, 0]), 4)); g.computeBoundingBox(); const bb = g.boundingBox, tam = Math.max(bb.max.y - bb.min.y, (bb.max.z - bb.min.z) * 0.85, (bb.max.x - bb.min.x) * 0.85), s = 1.7 / tam, m = new THREE.InstancedMesh(g, L.mesh.material, 1), c = i % porFila, f = Math.floor(i / porFila); m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3((c - (porFila - 1) / 2) * 2.2, Y - f * 2.2 - (bb.max.y + bb.min.y) / 2 * s, -5.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(e.plan === 'tierra' ? 0.06 : 0.35, yaw, 0, 'YXZ')), new THREE.Vector3(s, s, s))); m.frustumCulled = false; expo.add(m); });
+  const filas = Math.ceil(F.especies.length / porFila); sup.debug.libre = { x: 0, z: 0, y: Y - (filas - 1) * 1.1, yaw: 0, pitch: 0, alt: 0 }; return F.especies.map((e, i) => `${i}:${e.nombre} (${e.tipo}, ${e.alto.toFixed(1)} m) [${e.lod.map((L) => L.geo.index.count / 3).join('/')}]`).join(' · ');
 };
 window.__pagina = true;
 </script></body></html>

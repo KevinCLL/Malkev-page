@@ -89,7 +89,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
   const hierba = crearHierba(P, U, Q, uPerfil, mapa);
   if (hierba) raiz.add(hierba.grupo);
-  const fauna = crearFauna(P, U, campo, Q);
+  const fauna = crearFauna(P, U, campo, Q, flora);
   if (fauna) raiz.add(fauna.grupo);
   const clima = crearParticulas(P, U, campo, Q);
   if (clima) raiz.add(clima.grupo);
