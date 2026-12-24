@@ -109,7 +109,7 @@ function lienzoFavorito(it, n, esc) { return esCaja(it) ? atlasCaja(it, { esc })
 
 // Coloca todo en las dos baldas. Devuelve [{ it, n, f, m (matriz), geo:[…] }]
 function colocarFavoritos({ zB, b1, b2, ax0, ax1 }) {
-  const out = [], frente = zB + 0.268, por = (id) => FAVORITOS.find((f) => f.id === id);
+  const out = [], frente = zB + 0.238, por = (id) => FAVORITOS.find((f) => f.id === id);
   const pon = (it, n, f, x, y, z, o = {}) => out.push({ it, n, f, m: matriz({ x, y, z, ...o }) });
   let x = ax0 + 0.024 + 0.055;                              // tras el sujetalibros
   const fila = [['clan-malkavian', 1], ['invariantes', 1], ['ultima-respuesta', 1], ['ultima-humanidad', 1], ['monster', 1], ['monster', 2], ['monster', 3], ['20th-century-boys', 1], ['20th-century-boys', 2], ['20th-century-boys', 3], ['dragon-ball', 1], ['dragon-ball', 2]];

@@ -47,9 +47,19 @@ function pintarEstuco(c) {
   g.fillStyle = '#d9d6e2'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 260; i++) {
     const x = R() * w, y = R() * h, r = 12 + R() * 60, v = R() < 0.5;
-    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx + r < 0 || x + dx - r > w || y + dy + r < 0 || y + dy - r > h) continue; const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, v ? 'rgba(255,255,255,.05)' : 'rgba(30,20,60,.05)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { if (x + dx + r < 0 || x + dx - r > w || y + dy + r < 0 || y + dy - r > h) continue; const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, v ? 'rgba(255,255,255,.016)' : 'rgba(30,20,60,.018)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }
   }
   for (let i = 0; i < w * h / 14; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.045)' : 'rgba(255,255,255,.06)'; g.fillRect(R() * w, R() * h, 1.4, 1.4); }
+}
+// Opalia en miniatura: bandas de gigante gaseoso que encajan consigo mismas al dar la vuelta
+function pintarOpalia(c) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const k = new THREE.Color(x); return [k.r, k.g, k.b].map((v) => Math.pow(v, 1 / 2.2) * 255); });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = (x / w) * TAU, v = y / h, o = 0.02 * Math.sin(a * 3 + v * 22) + 0.012 * Math.sin(a * 7 - v * 41) + 0.007 * Math.sin(a * 13 + v * 70), q = ((v + o) * 11 + 40) % tonos.length, i = Math.floor(q), f = smooth((q - i) * 1.6 - 0.3), A = tonos[i], B = tonos[(i + 1) % tonos.length];
+    const m = Math.exp(-Math.pow((((x / w + 0.5) % 1) - 0.62) / 0.045, 2) - Math.pow((v - 0.63) / 0.05, 2)), k = (y * w + x) * 4;
+    for (let j = 0; j < 3; j++) d[k + j] = lerp(lerp(A[j], B[j], clamp(f)), [255, 150, 190][j], m * 0.75); d[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
 }
 function alturasPixel(n, f) {
   const c = lienzo(n, n), g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
@@ -114,6 +124,7 @@ function crearMateriales(U, { calidad, renderer }) {
   std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
+  { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
   return {
     M, texturas, reflejos, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),

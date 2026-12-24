@@ -40,6 +40,7 @@ function colocarPapeles({ T, M, S, atlas, layout, concha }) {
     g.attributes.uv.array.forEach((v, j, a) => { a[j] = j % 2 ? lerp(v0, v1, v) : lerp(u0, u1, v); });
     const b = S.P.baul; T.pon(M.papel, g, arriba ? { x: b.x + (i === 4 ? -0.08 : 0.07), y: 0.5015, z: b.z + (i === 4 ? -0.1 : 0.12), rx: -Math.PI / 2, rz: 1.2 + i, orden: 'YXZ', ry: -Math.PI / 2 } : { x: b.x0 - 0.0015, y: [0.24, 0.17, 0.27, 0.16][i], z: b.z + [-0.17, 0.0, 0.13, -0.04][i] + (i === 3 ? 0.27 : 0), ry: -Math.PI / 2, rz: [0.2, -0.3, 0.1, 0.4][i], orden: 'YXZ' });
   });
+  if (S.P.foto) { const f = S.P.foto, r = atlas.pon(230, 173, pintarSputnik); T.pon(M.papel, geoLamina(f.w, f.h, atlas.uv(r), { seg: 3, z: 0.0025 }), { x: f.x, y: f.y, z: f.z, rx: f.rx, ry: f.ry }); }
   if (concha) { const r = atlas.pon(640, 74, pintarRotulo); T.pon(M.papel, geoLamina(2.1, 0.225, atlas.uv(r), { seg: 12, segV: 2 }), { x: 0, y: 2.53, z: S.zF - 0.0765, ry: Math.PI }); }
 }
 

@@ -16,14 +16,14 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const LV = [1.056, 1.09, 1.15, 1.25, 1.4], techoV = [yT - 0.06, yT - 0.16, yT - 0.32, yT - 0.55];
   // muro a lo largo de un eje: `u` es el eje horizontal (0 = x, 2 = z), `f` la cota fija y `s` hacia dónde mira
   const muro = (u, f, s, a, b, { alto = yT, desde = 0, led = true } = {}) => {
-    const U = rango(a, b, 0.24), o = u === 0 ? 2 : 0, cj = (h0, h1, grueso, mat, op) => { const X = [0, 0], F = s > 0 ? [f - 0.02, f - 0.02 + grueso] : [f + 0.02 - grueso, f + 0.02]; X[0] = a; X[1] = b; return u === 0 ? T.caja(mat, X, [h0, h1], F, { ocl: false, ...op }) : T.caja(mat, F, [h0, h1], X, { ocl: false, ...op }); };
+    const U = rango(a, b, calidad === 'baja' ? 0.24 : 0.15), o = u === 0 ? 2 : 0, cj = (h0, h1, grueso, mat, op) => { const X = [0, 0], F = s > 0 ? [f - 0.02, f - 0.02 + grueso] : [f + 0.02 - grueso, f + 0.02]; X[0] = a; X[1] = b; return u === 0 ? T.caja(mat, X, [h0, h1], F, { ocl: false, ...op }) : T.caja(mat, F, [h0, h1], X, { ocl: false, ...op }); };
     if (desde <= 0) {
       cj(0, 0.09, 0.045, M.madera, { color: NOGAL_OSC, r: 0.006, paso: 0.5 });
       T.pon(M.liston, geoRejilla(U, rango(0.09, 1.02, 0.16), f + s * 0.012, u, 1, s), {}, { uv: (x, y) => [x / 0.4, y] });
       cj(1.02, 1.05, 0.062, M.madera, { r: 0.008, paso: 0.4 });
       if (led) { const e = s > 0 ? [f, f + 0.014] : [f - 0.014, f]; u === 0 ? T.caja(M.neonTiras, [a + 0.02, b - 0.02], [1.05, 1.074], e, { ocl: false, r: 0, paso: 9 }) : T.caja(M.neonTiras, e, [1.05, 1.074], [a + 0.02, b - 0.02], { ocl: false, r: 0, paso: 9 }); const q = f + s * 0.05; T.tira(G_TIRAS, u === 0 ? [a, 1.07, q] : [q, 1.07, a], u === 0 ? [b, 1.07, q] : [q, 1.07, b], 0.085, { alcance: 1.5 }); }
     }
-    T.pon(M.pared, geoRejilla(U, rango(Math.max(desde, 1.05), alto, 0.2, [...LV, ...techoV]), f, u, 1, s, { esc: 1.7 }), {}, { color: VIOLETA_PARED });
+    T.pon(M.pared, geoRejilla(U, rango(Math.max(desde, 1.05), alto, calidad === 'baja' ? 0.2 : 0.13, [...LV, ...techoV]), f, u, 1, s, { esc: 1.7 }), {}, { color: VIOLETA_PARED });
   };
   muro(0, zB + 0.02, 1, xL, -A); muro(0, zB + 0.02, 1, A, xR);
   muro(2, xL + 0.02, 1, zB, zF); muro(2, xR - 0.02, -1, zB, zF);
@@ -56,7 +56,8 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     const p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i) / 0.62, p.getY(i) / 0.31); n.setXYZ(i, 0, 0, 1); }
     T.pon(M.capitone, g, {}, { color: 0x6a4d9e });
     // aro, tubo hasta el cristal y tornillos
-    T.pon(M.metal, geoTorno([[0.715, -0.005], [0.705, 0.03], [0.67, 0.05], [0.6, 0.044], [0.568, 0.02], [0.556, -0.01], [0.556, -0.1], [0.556, -0.22]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0xa79bc6 });
+    T.pon(M.metal, geoTorno([[0.715, -0.005], [0.705, 0.03], [0.67, 0.05], [0.6, 0.044], [0.568, 0.02], [0.558, -0.004]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x8f84b0 });
+    T.pon(M.mate, geoTorno([[0.558, -0.002], [0.556, -0.03], [0.556, -0.1], [0.556, -0.16], [0.556, -0.215]], 72), { x: ojo.x, y: ojo.y, z: zP, rx: Math.PI / 2 }, { color: 0x3a3056 });
     T.pon(M.metal, new THREE.TorusGeometry(0.578, 0.011, 10, 80), { x: ojo.x, y: ojo.y, z: zP + 0.036 }, { color: LATON });
     for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; T.pon(M.metal, new THREE.CylinderGeometry(0.0125, 0.0145, 0.014, 6), { x: ojo.x + Math.cos(a) * 0.65, y: ojo.y + Math.sin(a) * 0.65, z: zP + 0.053, rx: Math.PI / 2, orden: 'XYZ' }, { color: LATON }); }
     T.disco(G_OJO, [ojo.x, ojo.y, zP + 0.02], [0, 0, 1], 0.5, 1.15, { alcance: 5 });
@@ -103,6 +104,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
       return [x * rx, y * ry + arruga * ry * 1.6, z * rz];
     }, { uv: (u, v) => [u * 4, v * 3], invertir: true });
     T.pon(mat, g, { x: cx, y: cy, z: cz, ...t }, { color });
+    if (!hueco2) for (const s of [-1, 1]) { const b = new THREE.SphereGeometry(0.0125, 14, 8); b.scale(1, 0.5, 1); b.translate(0, s * ry * 0.985, 0); T.pon(M.tejido, b, { x: cx, y: cy, z: cz, ...t }, { color: new THREE.Color(color).multiplyScalar(0.62) }); }
   };
   const almo = { cx: -0.73, cy: 0.635, cz: zB + 0.92, rx: 0.215, ry: 0.085, rz: 0.36 };
   almohada(almo.cx, almo.cy, almo.cz, almo.rx, almo.ry, almo.rz, 0.45, M.sabana, 0xf1eafa, { rz: 0.1, ry: 0.04 });
@@ -117,8 +119,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     }, { uv: (u, v) => [u * 6, v * 10], invertir: s > 0 });
     T.pon(M.tejido, g, {}, { color: CIRUELA });
     T.pon(M.metal, new THREE.TorusGeometry(0.055, 0.007, 8, 26), { x: s * 1.148, y: 1.18, z: zA - 0.215, rx: Math.PI / 2, s: [1, 0.72, 1] }, { color: LATON });
-    T.ocluye(s * 1.12, 1.4, zA - 0.215, 0.07, 0.7, 0.03);
-  }
+      }
   T.pon(M.metal, geoTubo([[-1.2, 2.13, zA - 0.215], [0, 2.13, zA - 0.215], [1.2, 2.13, zA - 0.215]], 0.008, { seg: 6, lados: 8 }), {}, { color: LATON });
   // aplique de lectura
   P.aplique = [-1.1, 1.36, zB + 0.62];
@@ -216,8 +217,8 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   for (const x of [ax0, ax1 - 0.024]) T.caja(M.madera, [x, x + 0.024], [b1, b2 - 0.026], bz, { paso: 0.12, color: NOGAL_CLARO, veta: 1 });
   T.pon(M.pared, geoRejilla(rango(ax0, ax1, 0.11), rango(b1, b2 - 0.026, 0.09), zB + 0.029, 0, 1, 1, { esc: 1.7 }), {}, { color: 0x3a2a5e });
   T.caja(M.madera, [ax0, ax1], [b2 - 0.052, b2 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
-  T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b2 - 0.04, b2 - 0.026], [zB + 0.262, zB + 0.286], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.7, 1.15, 0.66) });
-  T.tira(G_CALIDA, [ax0 + 0.05, b2 - 0.05, zB + 0.255], [ax1 - 0.05, b2 - 0.05, zB + 0.255], 0.26, { alcance: 1.7, n: [0, -0.9, -0.42] });
+  T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b2 - 0.04, b2 - 0.026], [zB + 0.274, zB + 0.292], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.7, 1.15, 0.66) });
+  T.tira(G_CALIDA, [ax0 + 0.05, b2 - 0.05, zB + 0.284], [ax1 - 0.05, b2 - 0.05, zB + 0.284], 0.32, { alcance: 1.7, n: [0, -0.88, -0.47] });
   T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b1 - 0.04, b1 - 0.026], [zB + 0.25, zB + 0.274], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.0, 0.56) });
   T.caja(M.madera, [ax0, ax1], [b1 - 0.052, b1 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
   T.tira(G_CALIDA, [ax0 + 0.05, b1 - 0.05, zB + 0.25], [ax1 - 0.05, b1 - 0.05, zB + 0.25], 0.17, { alcance: 1.7, n: [0, -0.92, -0.3] });
@@ -245,13 +246,45 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   T.en({ x: P.maqueta[0], y: yA, z: P.maqueta[2], ry: 0.35 }, () => {
     T.pon(M.madera, new THREE.CylinderGeometry(0.075, 0.085, 0.02, 32), { y: 0.01 }, { color: NOGAL_OSC }); T.pon(M.metal, new THREE.CylinderGeometry(0.003, 0.003, 0.13, 8), { y: 0.085 }, { color: LATON });
     T.en({ y: 0.17, rz: 0.08 }, () => {
-      const casco = geoTorno([[0.001, -0.17], [0.012, -0.165], [0.026, -0.14], [0.033, -0.08], [0.036, 0], [0.034, 0.06], [0.024, 0.115], [0.011, 0.15], [0.001, 0.16]], 24); T.pon(M.satin, casco, { rz: -Math.PI / 2, s: [0.72, 1, 1.35] }, { color: 0xd9d2ea });
+      const casco = geoTorno([[0.001, -0.17], [0.012, -0.165], [0.026, -0.14], [0.033, -0.08], [0.036, 0], [0.034, 0.06], [0.024, 0.115], [0.011, 0.15], [0.001, 0.16]], 24); T.pon(M.satin, casco, { rz: -Math.PI / 2, s: [0.72, 1, 1.35] }, { color: 0x8d83ab });
       T.pon(M.satin, geoCaja(0.15, 0.012, 0.17, { r: 0.005, paso: 1 }), { x: -0.05, y: -0.004 }, { color: 0x6b5aa5 }); T.pon(M.satin, geoCaja(0.07, 0.03, 0.045, { r: 0.012, seg: 2, paso: 1 }), { x: 0.035, y: 0.026 }, { color: 0x4a3f78 });
-      for (const s of [-1, 1]) { T.pon(M.satin, geoTorno([[0.001, -0.075], [0.011, -0.07], [0.016, -0.03], [0.0155, 0.05], [0.012, 0.07], [0.001, 0.07]], 18), { x: -0.08, y: -0.004, z: s * 0.09, rz: -Math.PI / 2 }, { color: 0xb9add6 }); T.pon(M.neonFijo, new THREE.CylinderGeometry(0.0095, 0.0095, 0.003, 16), { x: -0.157, y: -0.004, z: s * 0.09, rz: Math.PI / 2, orden: 'XYZ' }, { color: new THREE.Color(0.8, 0.45, 2.2) }); }
+      for (const s of [-1, 1]) { T.pon(M.satin, geoTorno([[0.001, -0.075], [0.011, -0.07], [0.016, -0.03], [0.0155, 0.05], [0.012, 0.07], [0.001, 0.07]], 18), { x: -0.08, y: -0.004, z: s * 0.09, rz: -Math.PI / 2 }, { color: 0x74699a }); T.pon(M.neonFijo, new THREE.CylinderGeometry(0.0095, 0.0095, 0.003, 16), { x: -0.157, y: -0.004, z: s * 0.09, rz: Math.PI / 2, orden: 'XYZ' }, { color: new THREE.Color(0.8, 0.45, 2.2) }); }
       for (let i = 0; i < 7; i++) for (const s of [-1, 1]) T.pon(M.neonFijo, new THREE.SphereGeometry(0.0019, 6, 4), { x: -0.06 + i * 0.022, y: 0.004, z: s * 0.0475 }, { color: new THREE.Color(1.9, 1.5, 1.0) });
     });
     T.mancha(0, 0.001, 0, 0.13, 0.13, 0.6);
   });
+
+  // Opalia en miniatura (la superficie gira sola), una foto enmarcada, el cubilete y sus dados
+  P.opalia = [ax0 + aAncho * 0.385, b1 + 0.142, zB + 0.158];
+  if (aAncho > 1.5) {
+    const [x, y, z] = P.opalia, eje = 0.38;
+    T.pon(M.madera, geoTorno([[0.001, 0], [0.052, 0], [0.054, 0.006], [0.05, 0.016], [0.03, 0.02], [0.001, 0.021]], 32), { x, y: b1, z }, { color: NOGAL_OSC });
+    T.pon(M.metal, geoTubo([[x, b1 + 0.02, z], [x + 0.004, b1 + 0.045, z], [x + 0.026, y - 0.062, z]], 0.0028, { seg: 8, lados: 6 }), {}, { color: LATON });
+    T.pon(M.opalia, new THREE.SphereGeometry(0.066, 40, 26), { x, y, z, rz: eje }, { color: 0xffffff });
+    for (const s of [1, -1]) T.pon(M.satin, geoParam(56, 3, (u, v) => { const r = lerp(0.086, 0.118, v); return [Math.cos(u * TAU) * r, s * 0.0008, Math.sin(u * TAU) * r]; }, { invertir: s < 0 }), { x, y, z, rz: eje }, { color: 0xc9a8cf });
+    T.pon(M.satin, new THREE.TorusGeometry(0.103, 0.0022, 6, 60), { x, y, z, rz: eje, rx: Math.PI / 2, orden: 'ZYX' }, { color: 0x6d5488 });
+    T.ocluye(x, y, z, 0.045, 0.045, 0.045); T.mancha(x, b1 + 0.0008, z, 0.075, 0.075, 0.6);
+    P.foto = { x: ax0 + aAncho * 0.725, y: b1 + 0.088, z: zB + 0.13, w: 0.17, h: 0.128, rx: -0.16, ry: -0.2 };
+    T.en({ x: P.foto.x, y: P.foto.y, z: P.foto.z, rx: P.foto.rx, ry: P.foto.ry }, () => {
+      const { w, h } = P.foto, g = 0.013; for (const [X, Y] of [[[-w / 2 - g, w / 2 + g], [h / 2, h / 2 + g]], [[-w / 2 - g, w / 2 + g], [-h / 2 - g, -h / 2]], [[-w / 2 - g, -w / 2], [-h / 2, h / 2]], [[w / 2, w / 2 + g], [-h / 2, h / 2]]]) T.caja(M.metal, X, Y, [-0.006, 0.01], { color: LATON, r: 0.003, paso: 1, ocl: false });
+      T.caja(M.mate, [-w / 2 - 0.004, w / 2 + 0.004], [-h / 2 - 0.004, h / 2 + 0.004], [-0.009, -0.001], { color: 0x241a33, r: 0.001, paso: 1 }); T.caja(M.mate, [-0.02, 0.02], [-h / 2 - 0.01, h * 0.2], [-0.05, -0.046], { color: 0x241a33, r: 0.001, paso: 1, ocl: false });
+    });
+    T.mancha(P.foto.x, b1 + 0.0008, P.foto.z, 0.13, 0.05, 0.5);
+    const cx = ax0 + aAncho * 0.875, cz = zB + 0.15;
+    T.pon(M.tejido, geoTorno([[0.001, 0.006], [0.031, 0.006], [0.036, 0.085], [0.04, 0.089], [0.0425, 0.086], [0.037, 0.0], [0.001, 0]].reverse(), 28), { x: cx, y: b1, z: cz }, { color: 0x7a3f33 });
+    for (const y of [0.012, 0.076]) T.pon(M.metal, new THREE.TorusGeometry(0.0385 + y * 0.045, 0.0014, 6, 34), { x: cx, y: b1 + y, z: cz, rx: Math.PI / 2 }, { color: LATON });
+    T.ocluye(cx, b1 + 0.045, cz, 0.026, 0.042, 0.026); T.mancha(cx, b1 + 0.0008, cz, 0.066, 0.066, 0.6);
+    const pieza = (g, X, Y, Z, col, t = {}) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); T.pon(M.satin, g, { x: X, y: b1 + Y, z: Z, ...t }, { color: col }); T.mancha(X, b1 + 0.0009, Z, 0.02, 0.02, 0.5); };
+    pieza(new THREE.OctahedronGeometry(0.0145), cx - 0.068, 0.0086, cz + 0.055, 0xe0a24a, { rx: 0.955, ry: 0.5 }); pieza(new THREE.DodecahedronGeometry(0.0125), cx - 0.035, 0.0099, cz + 0.082, 0x49b59f, { rx: 0.55, ry: 0.9 }); pieza(new THREE.BoxGeometry(0.0165, 0.0165, 0.0165), cx + 0.012, 0.0083, cz + 0.088, 0xd05c86, { ry: 0.6 }); pieza(new THREE.TetrahedronGeometry(0.0135), cx + 0.052, 0.0046, cz + 0.066, 0x8d6be0, { rx: -0.615, rz: 0.785, orden: 'XZY' });
+  }
+  {
+    const x = ax0 + aAncho * 0.6, y = 2.17, z = zB + 0.055, r = 0.165, q = 0.128, dx = 0.078, xi = (r * r - q * q + dx * dx) / (2 * dx), yi = Math.sqrt(r * r - xi * xi), a = Math.atan2(yi, xi), b = Math.atan2(yi, xi - dx), pts = [], tilt = -0.42;
+    for (let i = 0; i <= 40; i++) { const t = lerp(a, TAU - a, i / 40); pts.push([Math.cos(t) * r, Math.sin(t) * r]); } for (let i = 1; i < 30; i++) { const t = lerp(TAU - b, b, i / 30); pts.push([dx + Math.cos(t) * q, Math.sin(t) * q]); }
+    const P3 = pts.map(([u, v]) => [x + u * Math.cos(tilt) - v * Math.sin(tilt), y + u * Math.sin(tilt) + v * Math.cos(tilt), z]);
+    T.pon(M.neonFijo, geoTubo([...P3, P3[0]], 0.0068, { seg: 150, lados: 8 }), {}, { color: new THREE.Color(1.55, 1.05, 2.3) });
+    for (const k of [4, 20, 36]) T.pon(M.metal, new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), { x: P3[k][0], y: P3[k][1], z: zB + 0.036, rx: Math.PI / 2, orden: 'XYZ' }, { color: ACERO });
+    T.punto(G_OJO, [x - 0.07, y, z + 0.03], 0.085, { r: 0.13, alcance: 2.4, muestras: 7 }); P.luna = [x, y, z];
+  }
 
   /* ---- plantas ---- */
   const hojaG = (l, a, caida, seg = 7) => { const g = new THREE.PlaneGeometry(a, l, 4, seg); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) / l + 0.5, x = p.getX(i); p.setXYZ(i, x, (v) * l * (1 - caida * v * 0.25), -caida * l * v * v * 0.55 - Math.abs(x) * 0.28 + Math.sin(v * 9 + x * 20) * 0.004); } g.computeVertexNormals(); return g; };
@@ -330,25 +363,48 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     for (const z of [c0 + 0.2, c1 - 0.2]) { T.caja(M.metal, [bx0 - 0.012, bx0 + 0.006], [0.03, 0.5], [z - 0.022, z + 0.022], { color: LATON, r: 0.003, ocl: false, paso: 1 }); T.caja(M.metal, [bx0 - 0.026, bx0 - 0.01], [0.37, 0.44], [z - 0.03, z + 0.03], { color: LATON, r: 0.005, ocl: false, paso: 1 }); }
     for (const z of [c0, c1]) for (const y of [0.05, 0.48]) T.pon(M.metal, geoCaja(0.05, 0.05, 0.05, { r: 0.012, seg: 2, paso: 1 }), { x: bx0 + 0.016, y, z: z + (z === c0 ? 0.016 : -0.016) }, { color: LATON });
     colisiona(bx0 - 0.02, c0, bx1, c1); P.baul = { x: (bx0 + bx1) / 2, y: 0.5, z: (c0 + c1) / 2, x0: bx0 };
-    // percha con la gorra
-    const px = -hueco - 0.42; T.caja(M.madera, [px - 0.26, px + 0.26], [1.66, 1.75], [zF - 0.045, zF - 0.02], { r: 0.01, ocl: false, color: NOGAL_CLARO });
-    for (const s of [-0.17, 0.17]) { T.pon(M.metal, geoTubo([[px + s, 1.71, zF - 0.045], [px + s, 1.69, zF - 0.11], [px + s, 1.73, zF - 0.125]], 0.0075, { seg: 10 }), {}, { color: LATON }); T.pon(M.metal, new THREE.SphereGeometry(0.012, 10, 8), { x: px + s, y: 1.735, z: zF - 0.126 }, { color: LATON }); }
-    T.en({ x: px + 0.17, y: 1.72, z: zF - 0.1, rx: -1.18, orden: 'XYZ' }, () => {
-      T.pon(M.tejido, geoTorno([[0.105, 0], [0.108, 0.035], [0.135, 0.075], [0.132, 0.092], [0.09, 0.1], [0.001, 0.096]], 34), {}, { color: 0x2d2560 });
-      T.pon(M.satin, new THREE.CylinderGeometry(0.1085, 0.1065, 0.03, 34, 1, true), { y: 0.017 }, { color: 0x15112b }); T.pon(M.metal, new THREE.TorusGeometry(0.1088, 0.0022, 6, 40), { y: 0.034, rx: Math.PI / 2 }, { color: LATON });
-      T.pon(M.satin, geoParam(18, 5, (u, v) => { const a = lerp(-0.95, 0.95, u), r = 0.105 + v * 0.052 * Math.cos(a * 1.35); return [Math.sin(a) * r, 0.004 - v * 0.018, Math.cos(a) * r]; }, { invertir: false }), {}, { color: 0x0e0b18 });
-      T.pon(M.metal, new THREE.OctahedronGeometry(0.013, 0), { y: 0.062, z: 0.123, s: [1, 1.2, 0.5] }, { color: LATON });
-    });
-    P.gorra = [px + 0.17, 1.72, zF - 0.14];
+    // luz de armario: baña las puertas de arriba abajo
+    T.caja(M.metal, [xi, xi + 0.1], [2.586, 2.602], [z0 + 0.08, z1 - 0.08], { color: LATON, r: 0.004, ocl: false, paso: 0.4 }); T.caja(M.neonCalida, [xi + 0.078, xi + 0.092], [2.578, 2.587], [z0 + 0.12, z1 - 0.12], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.02, 0.6) });
+    T.tira(G_CALIDA, [xi + 0.12, 2.56, z0 + 0.12], [xi + 0.12, 2.56, z1 - 0.12], 0.24, { alcance: 3.2, n: [-0.3, -0.95, 0] });
+    // percha con repisa: la gorra de plato arriba y la bufanda en un gancho
+    const px = -hueco - 0.6; T.caja(M.madera, [px - 0.27, px + 0.27], [1.6, 1.69], [zF - 0.045, zF - 0.02], { r: 0.01, ocl: false, color: NOGAL_CLARO }); T.caja(M.madera, [px - 0.27, px + 0.27], [1.735, 1.755], [zF - 0.27, zF - 0.02], { r: 0.006, color: NOGAL_CLARO, paso: 0.12 });
+    for (const s of [-0.2, 0.2]) T.caja(M.madera, [px + s - 0.01, px + s + 0.01], [1.66, 1.736], [zF - 0.2, zF - 0.02], { r: 0.004, ocl: false, color: NOGAL_OSC, paso: 0.2 });
+    for (const s of [-0.12, 0.12]) { T.pon(M.metal, geoTubo([[px + s, 1.645, zF - 0.045], [px + s, 1.62, zF - 0.1], [px + s, 1.655, zF - 0.118]], 0.0075, { seg: 10 }), {}, { color: LATON }); T.pon(M.metal, new THREE.SphereGeometry(0.012, 10, 8), { x: px + s, y: 1.66, z: zF - 0.119 }, { color: LATON }); }
+    T.en({ x: px + 0.02, y: 1.756, z: zF - 0.145, ry: Math.PI - 0.32 }, () => {
+      T.pon(M.satin, new THREE.CylinderGeometry(0.1, 0.099, 0.036, 40, 1, true), { y: 0.018 }, { color: 0x1c1638 });
+      T.pon(M.tejido, geoTorno([[0.099, 0.034], [0.106, 0.05], [0.137, 0.082], [0.1395, 0.091], [0.128, 0.101], [0.08, 0.107], [0.001, 0.109]], 40), { rx: -0.09 }, { color: 0xd9cfe9 });
+      T.pon(M.metal, new THREE.TorusGeometry(0.139, 0.0024, 6, 48), { y: 0.0895, z: -0.008, rx: Math.PI / 2 - 0.09 }, { color: LATON }); for (const y of [0.034, 0.029]) T.pon(M.metal, new THREE.TorusGeometry(0.1008, 0.0022, 6, 44), { y, rx: Math.PI / 2 }, { color: LATON });
+      for (const s of [1, -1]) T.pon(M.satin, geoParam(24, 6, (u, v) => { const a = lerp(-1.02, 1.02, u), r = 0.0985 + v * 0.056 * Math.cos(a * 1.3); return [Math.sin(a) * r, 0.012 - v * 0.024 - (s < 0 ? 0.0022 : 0), Math.cos(a) * r]; }, { invertir: s < 0 }), {}, { color: 0x120d24 });
+      T.pon(M.metal, new THREE.OctahedronGeometry(0.0165, 0), { y: 0.066, z: 0.128, s: [1, 1.25, 0.42] }, { color: 0xffc873 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) T.pon(M.metal, new THREE.SphereGeometry(0.005 - i * 0.0008, 8, 6), { x: s * (0.018 + i * 0.0105), y: 0.063 + i * 0.0035, z: 0.1265 - i * 0.0035, s: [1.7, 0.8, 0.6] }, { color: LATON });
+      T.ocluye(0, 0.055, 0, 0.07, 0.045, 0.07);
+    }); T.mancha(px + 0.02, 1.7565, zF - 0.145, 0.15, 0.13, 0.6);
+    // bufanda: dos cabos de punto colgados del gancho
+    for (const [k, largo, dz, dxb] of [[0, 0.62, 0.028, 0.02], [1, 0.47, 0.008, -0.035]]) T.pon(M.tejido, geoParam(16, 26, (u, v) => { const a = lerp(0.028, 0.076, smooth(v * 2.6)), on = Math.sin(u * Math.PI * 5 + k) * lerp(0.011, 0.006, v); return [px - 0.12 + dxb * smooth(v * 2) + (u - 0.5) * 2 * a, 1.672 - v * largo - 0.012 * Math.pow(Math.abs(u - 0.5) * 2, 2) * (1 - v), zF - 0.108 + dz * -1 * smooth(v * 3 + 0.2) + on + 0.05 * smooth(v * 1.2)]; }, { uv: (u, v) => [u * 5, v * 20], invertir: true }), {}, { color: k ? 0xa8672f : 0xc98a3c });
+    // telescopio de latón apuntando al ojo de buey
+    if (W >= 8.6) {
+      const tx = xR - 0.86, tz = zF - 0.92, ry = Math.atan2(-tx, zB - tz), yA2 = 1.18; P.catalejo = [tx, 1.36, tz];
+      T.en({ x: tx, z: tz, ry }, () => {
+        for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.52, pie = [Math.cos(a) * 0.36, 0.02, Math.sin(a) * 0.36], arr = [Math.cos(a) * 0.045, yA2, Math.sin(a) * 0.045], med = arr.map((v, j) => lerp(v, pie[j], 0.52)); T.pon(M.madera, geoTubo([arr, med], 0.0155, { seg: 3, lados: 8 }), {}, { color: NOGAL_CLARO }); T.pon(M.madera, geoTubo([med, pie], 0.0115, { seg: 3, lados: 8 }), {}, { color: NOGAL_CLARO }); T.pon(M.metal, new THREE.SphereGeometry(0.019, 12, 8), { x: med[0], y: med[1], z: med[2] }, { color: LATON }); T.pon(M.metal, new THREE.SphereGeometry(0.0155, 10, 8), { x: pie[0], y: 0.026, z: pie[2] }, { color: LATON }); T.pon(M.metal, geoTubo([med, [0, med[1] - 0.02, 0]], 0.0035, { seg: 2, lados: 5 }), {}, { color: LATON }); T.mancha(pie[0], 0.0135, pie[2], 0.05, 0.05, 0.6); }
+        T.pon(M.metal, geoTorno([[0.001, -0.02], [0.05, -0.02], [0.056, 0], [0.05, 0.02], [0.024, 0.03], [0.02, 0.1], [0.001, 0.104]], 26), { y: yA2 }, { color: LATON }); for (const s of [-1, 1]) T.caja(M.metal, [s * 0.056 - 0.006, s * 0.056 + 0.006], [yA2 + 0.07, yA2 + 0.2], [-0.02, 0.02], { color: LATON, r: 0.004, ocl: false, paso: 1 }); T.caja(M.metal, [-0.06, 0.06], [yA2 + 0.066, yA2 + 0.08], [-0.02, 0.02], { color: LATON, r: 0.004, ocl: false, paso: 1 });
+        T.en({ y: yA2 + 0.185, rx: 0.055 }, () => {
+          const g = (perfil, mat, col) => T.pon(mat, geoTorno(perfil, 30), { rx: Math.PI / 2 }, { color: col });
+          g([[0.046, -0.3], [0.046, -0.1], [0.046, 0.1], [0.046, 0.3]], M.satin, 0x4a2d5e); g([[0.0475, 0.3], [0.05, 0.302], [0.057, 0.33], [0.058, 0.47], [0.055, 0.474], [0.052, 0.47], [0.05, 0.35], [0.001, 0.35]], M.metal, LATON); for (const z of [-0.3, 0, 0.28]) g([[0.0462, z - 0.014], [0.0495, z - 0.012], [0.0495, z + 0.012], [0.0462, z + 0.014]], M.metal, LATON);
+          g([[0.001, -0.47], [0.02, -0.47], [0.023, -0.464], [0.023, -0.43], [0.018, -0.425], [0.018, -0.34], [0.03, -0.335], [0.0465, -0.312]], M.metal, LATON); T.pon(M.metal, new THREE.CylinderGeometry(0.011, 0.011, 0.075, 14), { y: -0.03, z: -0.375, rz: Math.PI / 2, orden: 'XYZ' }, { color: ACERO }); T.pon(M.metal, new THREE.CylinderGeometry(0.0085, 0.0085, 0.2, 12), { y: 0.066, z: -0.16, rx: Math.PI / 2 }, { color: LATON }); for (const z of [-0.22, -0.1]) T.pon(M.metal, new THREE.CylinderGeometry(0.003, 0.003, 0.03, 8), { y: 0.052, z }, { color: LATON });
+          T.ocluye(0, 0, 0.04, 0.035, 0.035, 0.38);
+        });
+      });
+      colisiona(tx - 0.26, tz - 0.26, tx + 0.26, tz + 0.26);
+    }
+    P.gorra = [px + 0.02, 1.81, zF - 0.16]; P.bufanda = [px - 0.12, 1.36, zF - 0.1];
   }
   // apliques de pared a los lados de la puerta: bañan la pared hacia arriba y hacia abajo
   P.paredes = [];
   for (const s of [-1, 1]) {
-    const x = s * (hueco + 0.4), y = 2.12, z = zF - 0.1;
+    const x = s * (hueco + 0.2), y = 2.14, z = zF - 0.1;
     T.caja(M.metal, [x - 0.018, x + 0.018], [y - 0.05, y + 0.05], [zF - 0.055, zF - 0.02], { color: LATON, r: 0.006, seg: 2, ocl: false, paso: 1 });
     T.pon(M.metal, geoTorno([[0.047, -0.11], [0.05, -0.108], [0.05, 0.108], [0.047, 0.11], [0.044, 0.108], [0.044, -0.108], [0.047, -0.11]], 28), { x, y, z }, { color: LATON });
     for (const k of [-1, 1]) T.pon(M.neonCalida, new THREE.CircleGeometry(0.044, 22), { x, y: y + k * 0.095, z, rx: k > 0 ? -Math.PI / 2 : Math.PI / 2 }, { color: new THREE.Color(2.2, 1.5, 0.85) });
-    T.punto(G_CALIDA, [x, y + 0.13, z], 0.36, { r: 0.035, n: [0, 1, 0], cono: [0.75, 0.05], alcance: 2.6 }); T.punto(G_CALIDA, [x, y - 0.13, z], 0.95, { r: 0.035, n: [0, -1, -0.12], cono: [0.72, -0.02], alcance: 5 });
+    T.punto(G_CALIDA, [x, y + 0.14, z - 0.03], 0.42, { r: 0.05, n: [0, 1, -0.1], cono: [0.85, -0.35], alcance: 3 }); T.punto(G_CALIDA, [x, y - 0.14, z - 0.03], 1.25, { r: 0.05, n: [0, -1, -0.2], cono: [0.85, -0.45], alcance: 5.6 });
     P.paredes.push([x, y, z]);
   }
   // interruptor junto a la puerta
@@ -377,7 +433,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
       T.pon(M.metal, geoTubo([[0, h / 2 + 0.05, 0.0], [0, h / 2 + 0.12, 0.05], [0, h / 2 + 0.115, 0.13]], 0.005, { seg: 10, lados: 6 }), {}, { color: LATON });
       T.pon(M.metal, new THREE.CylinderGeometry(0.0125, 0.0125, Math.min(0.42, w * 0.4), 14), { y: h / 2 + 0.115, z: 0.135, rz: Math.PI / 2, orden: 'XYZ' }, { color: LATON });
       T.caja(M.neonCalida, [-Math.min(0.2, w * 0.19), Math.min(0.2, w * 0.19)], [h / 2 + 0.1, h / 2 + 0.104], [0.13, 0.14], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.9, 1.35, 0.8) });
-      T.tira(G_CALIDA, [-Math.min(0.2, w * 0.19), h / 2 + 0.09, 0.15], [Math.min(0.2, w * 0.19), h / 2 + 0.09, 0.15], 0.5, { alcance: 2.6, n: [0, -0.92, -0.4] });
+      T.tira(G_CALIDA, [-Math.min(0.2, w * 0.19), h / 2 + 0.09, 0.15], [Math.min(0.2, w * 0.19), h / 2 + 0.1, 0.17], 0.36, { alcance: 2.8, n: [0, -0.92, -0.4] });
     });
     const m = T.base.clone().multiply(matriz({ x: base[0], y, z: base[1], ry: yaw }));
     cuadros.push({ id, titulo, sub, texto, w, h, m, centro: new THREE.Vector3(0, 0, 0.03).applyMatrix4(m), normal: new THREE.Vector3(0, 0, 1).transformDirection(m) });

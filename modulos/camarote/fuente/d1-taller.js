@@ -9,6 +9,7 @@
    El mismo parche hace que las luces de otras salas no atraviesen las paredes del camarote.
    ------------------------------------------------------------------------------------------------ */
 const G_TIRAS = 0, G_CALIDA = 1, G_FLEXO = 2, G_OJO = 3;
+const codo = (v) => (v <= 0.9 ? v : 0.9 + 1.1 * (1 - Math.exp(-(v - 0.9) / 1.1)));      // junto a una lámpara la luz no pasa de 2: si no, se quema
 
 function crearUniformes() {
   const v = (n) => Array.from({ length: n }, () => new THREE.Vector3());
@@ -268,7 +269,7 @@ class Taller {
           E[l.g] += e / M.length;
         }
       }
-      for (let k = 0; k < 4; k++) luz[i * 4 + k] = E[k] + relleno * this.tono[k] * ao;
+      for (let k = 0; k < 4; k++) luz[i * 4 + k] = codo(E[k]) + relleno * this.tono[k] * ao;
       somb[i * 2] = ao;
       // luz de techo: panel de 1,2 × 1,2 m
       let v = 0; if (this.techo) { const T = this.techo; for (const q of T.M) if (this.libre(x, y, z, q[0], q[1], q[2], T.ocl)) v++; v /= T.M.length; } else v = ao;

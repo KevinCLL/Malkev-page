@@ -1,11 +1,11 @@
 /* ------------------------------------------------------------------------------------------------
    init(escena, sitio, opciones) → camarote
    ------------------------------------------------------------------------------------------------ */
-const COLOR_LUZ = [[0.66, 0.33, 1.0], [1.0, 0.69, 0.4], [1.0, 0.82, 0.6], [0.55, 0.62, 1.0]];
+const COLOR_LUZ = [[0.70, 0.40, 1.0], [1.0, 0.69, 0.4], [1.0, 0.82, 0.6], [0.55, 0.62, 1.0]];
 // Tres ambientes de luz. `techo` es el factor de la luz de techo de la sala (la pone la nave).
 export const LUCES = [
-  { id: 'penumbra', nombre: 'Penumbra', niveles: [1.15, 2.1, 1.3, 1.7], techo: 0.2 },
-  { id: 'lectura', nombre: 'Luz de lectura', niveles: [0.7, 3.5, 1.6, 1.5], techo: 0.75 },
+  { id: 'penumbra', nombre: 'Penumbra', niveles: [1.45, 2.45, 1.3, 1.9], techo: 0.12 },
+  { id: 'lectura', nombre: 'Luz de lectura', niveles: [0.9, 3.9, 1.6, 1.7], techo: 0.75 },
   { id: 'estrellas', nombre: 'Solo las estrellas', niveles: [0.16, 0.05, 0, 2.6], techo: 0 },
 ];
 const PLANETAS = [[[0.35, 0.62, 1.0], 0.2, 0], [[1.0, 0.55, 0.34], 0.13, 0], [[0.78, 0.56, 1.0], 0.26, 1], [[0.62, 0.9, 1.0], 0.16, 0], [[1.0, 0.78, 0.46], 0.22, 1], [[0.5, 0.95, 0.68], 0.12, 0]];
@@ -31,7 +31,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   const U = crearUniformes(), objetivos = [], tirar = [];
   let mat, M, T, S, papel, atlasFav, favs = [], manta, ojos = [], taza, dado, vapor, polvo, pantalla, term = null, texTerm = null, mano = null, mallas = [], geoFav = null, posFav = null;
   let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, ultimoSueno = null, descansos = 0;
-  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 };
+  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
   const colliders = [];
 
@@ -115,7 +115,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function alPintar(renderer, _e, camara) {
     const f = renderer.info.render.frame; if (camUlt === camara && cuadroUlt === f) return; camUlt = camara; cuadroUlt = f;
     U.uVistaSala.value.multiplyMatrices(aLocal, camara.matrixWorld);
-    const P = S.P, ps = [P.aplique, P.pie || P.aplique, P.flexo, [0, 1.37, S.zP + 0.12]], I = [0.32, 0.75, 0.5, 0.4];
+    const P = S.P, ps = [P.aplique, P.pie || P.aplique, P.flexo, [0, 1.37, S.zP - 0.3]], I = [0.32, 0.75, 0.5, 0.34];
     for (let i = 0; i < 4; i++) { const g = i < 2 ? 1 : i; U.uEspPos.value[i].set(...ps[i]).applyMatrix4(aMundo).applyMatrix4(camara.matrixWorldInverse); U.uEspCol.value[i].copy(U.uLuzCol.value[g]).multiplyScalar(I[i]); }
   }
   function iluminar(cual, ya = false) {
@@ -129,14 +129,14 @@ export function init(escena, sitio = {}, opciones = {}) {
       const am = g === 3 ? lerp(1, amortigua, 0.25) : amortigua, meta = L.niveles[g] * am * (g === 2 && !flexoOn ? 0 : 1); nivel[g] += (meta - nivel[g]) * k;
       const c = U.uLuzCol.value[g].copy(colores[g]); if (g === 3 && planeta.vis > 0) c.lerp(planeta.col, 0.62 * planeta.vis).multiplyScalar(1 + 1.5 * planeta.vis); c.multiplyScalar(nivel[g]);
     }
-    const a = nivel[0] / 1.15; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.1)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
-    U.uAmb.value = 0.8 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
+    const a = nivel[0] / 1.45; M.neonTiras.color.setRGB(0.46, 0.13, 1).multiplyScalar(1.7 * a); M.neonCalida.color.setScalar(Math.min(1.35, nivel[1] / 2.45)); M.neonFlexo.color.setScalar(Math.min(1.2, nivel[2] / 1.3) + 0.02);
+    U.uAmb.value = 0.95 * lerp(0.45, 1, amortigua) * (ambiente === 2 ? 0.55 : 1);
     const techo = L.techo * lerp(0.1, 1, amortigua), fin = L.techo * lerp(0.1, 1, amortiguaObj); if (Math.abs(techo - techoUlt) > 0.03 || (Math.abs(techo - fin) < 0.004 && Math.abs(techoUlt - fin) > 0.0041)) { techoUlt = techo; if (M.panel) M.panel.color.setRGB(0.6, 0.45, 1).multiplyScalar(techo * 1.4 + 0.01); o.alTecho?.(techo); }
   }
 
   /* ================================================================ ojo de buey: planetas que pasan */
   function pasoCielo(dt) {
-    for (const m of ojos) m.uniforms.uTime.value = t;
+    for (const m of ojos) m.uniforms.uTime.value = t; opalia.v += (0.012 - opalia.v) * (1 - Math.exp(-dt * 0.55)); if (M.opalia.map) M.opalia.map.offset.x = (M.opalia.map.offset.x - opalia.v * dt + 1) % 1;
     if (planeta.t < 0) { planeta.sig -= dt; if (planeta.sig <= 0) { planeta.cfg = PLANETAS[Math.floor(Math.random() * PLANETAS.length)]; planeta.t = 0; planeta.dur = o.quieto ? 90 : 46; planeta.alto = -0.02 + Math.random() * 0.26; planeta.col.set(...planeta.cfg[0]); for (const m of ojos) { m.uniforms.uPlanetCol.value.copy(planeta.col); m.uniforms.uPlanetR.value = planeta.cfg[1]; m.uniforms.uRing.value = planeta.cfg[2]; } } return; }
     planeta.t += dt; const u = planeta.t / planeta.dur; if (u >= 1) { planeta.t = -1; planeta.sig = 50 + Math.random() * 60; planeta.vis = 0; for (const m of ojos) m.uniforms.uPlanetVis.value = 0; return; }
     const az = lerp(1.25, -1.25, u); planeta.vis = smooth(u / 0.16) * smooth((1 - u) / 0.16);
@@ -366,8 +366,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     add('interruptor', cubo(P.interruptor, 0.09, 0.1, 0.06), () => `Cambiar la luz · ${LUCES[(ambiente + 1) % LUCES.length].nombre}`, () => { const l = iluminar((ambiente + 1) % LUCES.length); son()?.clic(); ui.aviso(l.nombre, { icono: '💡', ms: 1800 }); }, { fino: 1 });
     const regar = (n) => () => { aire.v = 5; son()?.gotas(); ui.aviso(n === 'm' ? 'La monstera, regada. Ha sacado una hoja nueva.' : 'El potus, regado. Sigue empeñado en llegar al suelo.', { icono: '🌿' }); };
     if (P.monstera) add('monstera', [S.xL + 0.05, S.xL + 0.95, 0.05, 1.5, S.zB + 0.05, S.zB + 1.0], 'Regar la monstera', regar('m'), { peso: 0.1 }); add('potus', cubo([P.potus[0], P.potus[1] + 0.01, P.potus[2]], 0.12, 0.13), 'Regar el potus', regar('p'));
-    if (P.butaca) add('butaca', cubo([P.butaca[0], 0.5, P.butaca[2]], 0.44, 0.45), 'Sentarse a leer', sentarse); if (P.gorra) add('gorra', cubo([P.gorra[0], P.gorra[1], P.gorra[2]], 0.17, 0.16, 0.14), 'La gorra del capitán', () => ui.aviso('La gorra se queda en la percha: aquí dentro no hay que mandar nada.', { icono: '🧢' }));
-    add('maqueta', cubo(P.maqueta, 0.19, 0.17, 0.15), 'Mirar la maqueta', () => ui.aviso('La Malkevnia a escala 1:200. La de verdad mide 67,5 metros.', { icono: '🚀' })); add('amatista', cubo([S.ax0 + S.aAncho * 0.52, S.yA + 0.08, S.zB + 0.23], 0.1, 0.1), 'Mirar la amatista', () => ui.aviso('Amatista de Opalia. Brilla sola cuando apagas la luz.', { icono: '💜' }));
+    if (P.butaca) add('butaca', cubo([P.butaca[0], 0.5, P.butaca[2]], 0.44, 0.45), 'Sentarse a leer', sentarse); if (P.gorra) add('gorra', cubo([P.gorra[0], P.gorra[1], P.gorra[2]], 0.17, 0.16, 0.14), 'La gorra del capitán', () => ui.aviso('La gorra se queda en la repisa: aquí dentro no hay que mandar nada.', { icono: '🧢' })); if (P.catalejo) add('telescopio', cubo(P.catalejo, 0.3, 0.2, 0.3), 'Mirar por el telescopio', () => ui.aviso('Apunta al ojo de buey. Con la nave en marcha, todo sale movido.', { icono: '🔭' }));
+    add('maqueta', cubo(P.maqueta, 0.19, 0.17, 0.15), 'Mirar la maqueta', () => ui.aviso('La Malkevnia a escala 1:200. La de verdad mide 67,5 metros.', { icono: '🚀' })); if (P.foto) { add('opalia', cubo(P.opalia, 0.12, 0.09, 0.12), 'Girar Opalia', () => { opalia.v = Math.min(1.6, opalia.v + 0.55); son()?.roce(); }, { fino: 1 }); add('foto', cubo([P.foto.x, P.foto.y, P.foto.z], 0.1, 0.08, 0.04), 'Mirar la foto', () => ui.aviso('Sputnik en su primer viaje. Desde entonces media litera es suya.', { icono: '🐈' }), { fino: 1 }); } add('amatista', cubo([S.ax0 + S.aAncho * 0.52, S.yA + 0.08, S.zB + 0.23], 0.1, 0.1), 'Mirar la amatista', () => ui.aviso('Amatista de Opalia. Brilla sola cuando apagas la luz.', { icono: '💜' }));
     if (P.baul) add('baul', [P.baul.x0 - 0.02, S.xR, 0, 0.52, P.baul.z - 0.52, P.baul.z + 0.52], 'Baúl de viaje', () => ui.aviso('Una pegatina por cada planeta visitado. Aún queda sitio en la tapa.', { icono: '🧳' })); if (S.amplia) add('armario', [S.xL, S.xL + 0.6, 0.05, 2.6, S.zF - 3.35, S.zF - 0.62], 'Abrir el armario', () => { son()?.puerta(); ui.aviso('Doce uniformes iguales. Una decisión menos cada vez que te levantas.', { icono: '👔' }); });
     add('libro', cubo([-1.1, 0.7, S.zB + 0.62], 0.1, 0.05, 0.13), 'El libro de cabecera', () => ui.aviso('El marcapáginas lleva semanas en la misma página. Siempre te duermes antes.', { icono: '📖' }), { fino: 1 });
     for (const q of S.cuadros) { const m = Math.abs(q.normal.x) > 0.5; add('cuadro:' + q.id, [q.centro.x - (m ? 0.06 : q.w / 2), q.centro.x + (m ? 0.06 : q.w / 2), q.centro.y - q.h / 2, q.centro.y + q.h / 2, q.centro.z - (m ? q.w / 2 : 0.06), q.centro.z + (m ? q.w / 2 : 0.06)], `Mirar «${q.titulo}»`, () => mirarCuadro(q), { alcance: 3 }); }

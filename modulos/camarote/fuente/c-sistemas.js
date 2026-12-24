@@ -33,56 +33,57 @@ float vnoise(vec3 x) {
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 vec3 starCol(float t) { return mix(vec3(1.0, 0.8, 0.66), vec3(0.74, 0.82, 1.0), t); }
 
+float pix;      // radianes por píxel: ninguna estrella baja de un píxel, así no parpadean al moverse
+float galaxia(vec3 d) { return dot(d, uUp) * 0.9 - dot(d, uRight) * 0.44 + 0.03; }
+
 vec3 farStars(vec3 d) {
   vec3 a = abs(d); vec2 uv;
   if (a.x > a.y && a.x > a.z) uv = d.yz / a.x + vec2(sign(d.x) * 7.0, 0.0);
   else if (a.y > a.z) uv = d.xz / a.y + vec2(0.0, sign(d.y) * 7.0);
   else uv = d.xy / a.z + vec2(sign(d.z) * 13.0, 3.0);
+  float via = galaxia(d), denso = exp(-via * via * 9.0);
   vec3 col = vec3(0.0);
-  for (int k = 0; k < 2; k++) {
-    float dens = k == 0 ? 55.0 : 150.0;
+  for (int k = 0; k < 3; k++) {
+    float dens = k == 0 ? 40.0 : (k == 1 ? 105.0 : 210.0), corte = k == 0 ? 0.88 : (k == 1 ? mix(0.94, 0.86, denso) : mix(0.985, 0.86, denso));
     vec2 g = uv * dens; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
     float n = h21(id + float(k) * 31.7);
-    if (n > (k == 0 ? 0.84 : 0.9)) {
-      vec2 o = (h22(id) - 0.5) * 0.7; float r = length(f - o);
-      float b = pow(fract(n * 13.7), 3.0) * (k == 0 ? 1.7 : 0.75);
-      float tw = 0.78 + 0.22 * sin(uTime * (1.0 + n * 3.0) + n * 40.0);
-      col += starCol(fract(n * 7.3)) * b * tw * smoothstep(k == 0 ? 0.1 : 0.14, 0.0, r);
+    if (n > corte) {
+      float w = max(k == 0 ? 0.05 : 0.075, pix * dens * 0.8), r = length(f - (h22(id) - 0.5) * 0.86), m = fract(n * 113.7);
+      float b = k == 0 ? 0.25 + 2.3 * m * m * m : (k == 1 ? 0.12 + 0.6 * m * m : 0.05 + 0.2 * m);
+      col += starCol(fract(n * 57.3)) * b * (0.84 + 0.16 * sin(uTime * (0.8 + m * 2.0) + n * 40.0)) * smoothstep(w, 0.0, r);
     }
   }
   return col;
 }
+// Vía Láctea con sus vetas de polvo, un velo magenta y otro verdeazulado; el resto, negro de verdad
 vec3 nebula(vec3 d) {
+  float via = galaxia(d); vec3 c = vec3(0.0020, 0.0013, 0.0068);
 #ifdef NEBULOSA
-  float n = fbm(d * 2.1 + vec3(0.0, 0.0, uTime * 0.0015));
-  float m = fbm(d * 4.3 + 5.0);
-  vec3 c = mix(vec3(0.17, 0.06, 0.32), vec3(0.04, 0.16, 0.3), m);
-  return c * smoothstep(0.42, 0.86, n) * 0.6 + vec3(0.012, 0.008, 0.03);
+  vec3 q = d * 2.2 + vec3(3.1, 7.7, uTime * 0.0012);
+  float n = fbm(q), m = fbm(q * 2.1 + n * 1.6 + 5.0), banda = exp(-via * via * 11.0), polvo = smoothstep(0.42, 0.64, fbm(q * 1.9 + 21.0)) * exp(-via * via * 46.0);
+  c += banda * (0.12 + 1.25 * m * m) * mix(vec3(0.085, 0.03, 0.14), vec3(0.036, 0.052, 0.15), n) * (1.0 - 0.82 * polvo);
+  c += pow(smoothstep(0.47, 0.84, n), 1.6) * vec3(0.20, 0.018, 0.15) * (0.3 + banda);
+  c += pow(smoothstep(0.50, 0.86, m), 1.4) * vec3(0.006, 0.075, 0.105) * (0.4 + 0.6 * banda);
 #else
-  return vec3(0.014, 0.01, 0.035);
+  c += exp(-via * via * 11.0) * vec3(0.026, 0.012, 0.05);
 #endif
+  return c;
 }
+// Estrellas cercanas: un punto que deja una estela fina hacia atrás. Van en capas y pasan más rápido cuanto más cerca
 vec3 nearStars(vec3 ro, vec3 rd, float dn) {
   vec3 col = vec3(0.0);
-  vec2 flow = vec2(dot(uFlow, uRight), dot(uFlow, uUp));
-  vec2 fl = normalize(flow + vec2(1e-5, 0.0));
+  vec2 flow = vec2(dot(uFlow, uRight), dot(uFlow, uUp)), fl = normalize(flow + vec2(1e-5, 0.0)), fn = vec2(-fl.y, fl.x);
   for (int i = 0; i < CAPAS; i++) {
-    float fi = float(i);
-    float depth = 2.2 * pow(2.05, fi);
-    float t = depth / dn;
-    vec3 P = ro + rd * t;
-    vec2 uv = vec2(dot(P - uCenter, uRight), dot(P - uCenter, uUp));
-    uv -= flow * uTime * uSpeed;
-    float cell = depth * 0.5;
-    vec2 g = uv / cell; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+    float fi = float(i), depth = 7.0 * pow(1.85, fi), t = depth / dn, cell = depth * 0.2;
+    vec3 P = ro + rd * t - uCenter;
+    vec2 uv = vec2(dot(P, uRight), dot(P, uUp)), g = vec2((dot(uv, fl) - uTime * uSpeed) / (cell * 1.6), dot(uv, fn) / cell + fi * 3.7), id = floor(g), q = fract(g) - 0.5;
     float n = h21(id + fi * 13.1);
     if (n > 0.7) {
-      vec2 q = f - (h22(id + 3.7) - 0.5) * 0.6;
-      float streak = clamp(uSpeed * 0.5 / cell, 0.0, 0.32);
-      float along = max(abs(dot(q, fl)) - streak, 0.0), across = dot(q, vec2(-fl.y, fl.x));
-      float r = length(vec2(along, across));
-      float b = (0.55 + 1.5 * pow(fract(n * 9.1), 2.0)) / (1.0 + fi * 0.3) / (1.0 + streak * 4.0);
-      col += starCol(fract(n * 5.3)) * b * smoothstep(0.05, 0.0, r);
+      float m = fract(n * 91.7), ancho = max(0.0075, pix * t / cell * 0.8), cola = clamp(uSpeed * (0.25 + 0.3 * m) / cell, 0.02, 0.5);
+      q -= (h22(id + 3.7) - 0.5) * vec2(0.26, 0.8); q.x *= 1.6;
+      float largo = q.x > 0.0 ? smoothstep(ancho, 0.0, q.x) : pow(clamp(1.0 + q.x / cola, 0.0, 1.0), 2.4) * 0.6;
+      float halo = exp(-dot(q, q) / (ancho * ancho * 3.0));
+      col += starCol(fract(n * 53.3)) * (0.35 + 1.5 * m * m) / (1.0 + fi * 0.3) * (largo * smoothstep(ancho, 0.0, abs(q.y)) + halo * 0.8);
     }
   }
   return col;
@@ -102,24 +103,24 @@ vec3 planeta(vec3 d, inout float occl) {
     vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2);
     float rl = length(pr);
     ringMask = smoothstep(1.35, 1.45, rl) * smoothstep(2.25, 2.1, rl) * (0.55 + 0.45 * sin(rl * 22.0));
-    ringCol = mix(uPlanetCol, vec3(1.0, 0.92, 0.85), 0.5) * ringMask * 0.55;
+    ringCol = mix(uPlanetCol, vec3(1.0, 0.86, 0.72), 0.35) * ringMask * 0.26;
     bool delante = pr.y < 0.0;
     if (!delante || l > 1.0) col += ringCol;
   }
   if (l < 1.0) {
     vec3 n = vec3(p, sqrt(1.0 - l * l));
     float diff = clamp(dot(n, L), 0.0, 1.0);
-    float bands = 0.5 + 0.5 * sin(n.y * 16.0 + fbm(n * 3.0 + 2.0) * 5.0);
-    vec3 surf = mix(uPlanetCol * 0.5, uPlanetCol * 1.15, bands);
-    col = surf * (0.02 + diff * 1.05) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.7;
+    float bands = 0.5 + 0.5 * sin(n.y * 17.0 + fbm(n * vec3(2.4, 7.0, 2.4) + 2.0) * 6.0);
+    vec3 surf = mix(uPlanetCol * uPlanetCol * 0.42, uPlanetCol * 0.95, bands * 0.75 + 0.25 * fbm(n * 9.0));
+    col = surf * (0.006 + diff * 0.62) + uPlanetCol * pow(1.0 - n.z, 3.0) * diff * 0.4;
     if (uRing > 0.5) { vec2 pr = vec2(p.x * 0.96 + p.y * 0.28, (p.y * 0.96 - p.x * 0.28) * 4.2); if (pr.y < 0.0) col += ringCol; }
     occl = smoothstep(1.0, 0.96, l);
   }
-  col += uPlanetCol * 0.22 * smoothstep(1.22, 1.0, l) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
+  col += uPlanetCol * 0.12 * smoothstep(1.16, 1.0, l) * step(1.0, l) * (0.3 + 0.7 * clamp(dot(normalize(vec3(p, 0.2)), L), 0.0, 1.0));
   return col * uPlanetVis;
 }
 void main() {
-  vec3 rd = normalize(vWorld - cameraPosition);
+  vec3 rd = normalize(vWorld - cameraPosition); pix = max(length(dFdx(rd)), length(dFdy(rd)));
   float dn = max(dot(rd, -uNormal), 0.06);
   float occl = 0.0;
   vec3 pl = planeta(rd, occl);
@@ -128,8 +129,8 @@ void main() {
   float rr = length(vLocal) / uRadius;
   col *= mix(0.4, 1.0, smoothstep(1.0, 0.7, rr)) * uBright;
   float fres = pow(1.0 - clamp(dot(-rd, uNormal), 0.0, 1.0), 4.0);
-  col += uTint * (0.02 + 0.22 * fres);
-  col += vec3(0.8, 0.74, 1.0) * smoothstep(0.1, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.38)) * 0.03;
+  col += uTint * (0.004 + 0.2 * fres);
+  col += vec3(0.8, 0.74, 1.0) * smoothstep(0.09, 0.0, abs((vLocal.x * 0.7 + vLocal.y * 0.7) / uRadius - 0.52)) * 0.011;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

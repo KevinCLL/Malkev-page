@@ -28,7 +28,7 @@ const FONT_H = 'Caveat, "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'
    - Pelis y series: datos/importacion-ejemplo/fichas.json (sus notas de 10).
    ------------------------------------------------------------------------------------------------ */
 export const FAVORITOS = [
-  { id: 'invariantes', tipo: 'libro', titulo: 'Invariantes', autor: 'Dr. Kevin Caracuel Llabrés', nota: 10, estado: 'Leído', color: '#17121f', paginas: 219 },
+  { id: 'invariantes', tipo: 'libro', titulo: 'Invariantes', autor: 'Dr. Kevin Caracuel Llabrés', estado: 'Lo escribió el capitán', color: '#17121f', paginas: 219 },
   { id: 'ultima-respuesta', tipo: 'libro', titulo: 'La última respuesta', autor: 'Isaac Asimov', anio: 1980, nota: 10, estado: 'Leído', color: '#1d1626' },
   { id: 'ultima-humanidad', tipo: 'libro', titulo: 'La última y la primera humanidad', autor: 'Olaf Stapledon', anio: 1930, nota: 8, estado: 'Leído', color: '#b76fb1' },
   { id: 'monster', tipo: 'manga', titulo: 'Monster', original: 'MONSTER', autor: 'Naoki Urasawa', anio: 1994, capitulos: 162, estado: 'Leído entero', color: '#465e96', tomos: 3 },

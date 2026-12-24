@@ -57,14 +57,14 @@ function pintarGelida(c) {
   estrellas(g, w, h, 260, R, hz * 0.8);
   // auroras: cortinas de líneas verticales a lo largo de curvas suaves
   g.globalCompositeOperation = 'lighter';
-  const cortinas = [['#5effc4', 0.22, 0.9], ['#a98cff', 0.3, 0.7], ['#62d6ff', 0.4, 0.55]];
+  const cortinas = [['#4dffb8', 0.34, 1], ['#b07dff', 0.27, 0.85], ['#54e0ff', 0.45, 0.8], ['#4dffb8', 0.5, 0.7]];
   for (const [col, y0, a] of cortinas) {
     const ph = R() * TAU, k = 1 + R() * 1.5;
     for (let x = 0; x < w; x += 2) {
       const yb = h * y0 + Math.sin((x / w) * TAU * k + ph) * h * 0.06 + Math.sin((x / w) * TAU * 3.3 + ph) * h * 0.015;
-      const alto = h * (0.12 + 0.08 * Math.sin((x / w) * 9 + ph));
+      const alto = h * (0.2 + 0.09 * Math.sin((x / w) * 9 + ph)), rayo = 0.72 + 0.28 * Math.sin(x * 0.21 + Math.sin(x * 0.043 + ph) * 5);
       const gv = g.createLinearGradient(0, yb - alto, 0, yb);
-      gv.addColorStop(0, rgba(col, 0)); gv.addColorStop(0.75, rgba(col, 0.1 * a)); gv.addColorStop(1, rgba(col, 0.32 * a));
+      gv.addColorStop(0, rgba(col, 0)); gv.addColorStop(0.6, rgba(col, 0.2 * a * rayo)); gv.addColorStop(0.92, rgba(col, 0.62 * a * rayo)); gv.addColorStop(1, rgba(col, 0));
       g.fillStyle = gv; g.fillRect(x, yb - alto, 2, alto);
     }
   }
@@ -78,11 +78,11 @@ function pintarGelida(c) {
     g.strokeStyle = rgba(luzc, 0.55); g.lineWidth = 1.5;
     for (const [px, py] of picos) { g.beginPath(); g.moveTo(px, py); g.lineTo(px - 14 - R() * 20, py + 26 + R() * 30); g.stroke(); }
   }
-  gr = g.createLinearGradient(0, hz + 12, 0, h); gr.addColorStop(0, '#9fbbe0'); gr.addColorStop(1, '#3f5a86');
+  gr = g.createLinearGradient(0, hz + 12, 0, h); gr.addColorStop(0, '#6f8dbb'); gr.addColorStop(1, '#26395c');
   g.fillStyle = gr; g.fillRect(0, hz + 14, w, h - hz - 14);
   for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.25})`; g.fillRect(R() * w, hz + 14 + R() * (h - hz), 10 + R() * 50, 1); }
   // reflejo verde de la aurora sobre la nieve
-  gr = g.createLinearGradient(0, hz + 14, 0, h); gr.addColorStop(0, 'rgba(94,255,196,.18)'); gr.addColorStop(1, 'rgba(94,255,196,0)');
+  gr = g.createLinearGradient(0, hz + 14, 0, h); gr.addColorStop(0, 'rgba(77,255,184,.42)'); gr.addColorStop(1, 'rgba(77,255,184,.05)');
   g.fillStyle = gr; g.fillRect(0, hz + 14, w, h - hz - 14);
   trama(g, w, h, 0.045);
 }
@@ -108,7 +108,10 @@ function pintarRuta(c) {
   pts.forEach(([x, y, [nombre, col]], i) => {
     const r = i === pts.length - 1 ? 15 : 9 + (i % 3) * 3;
     const gp = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r); gp.addColorStop(0, '#fff'); gp.addColorStop(0.35, col); gp.addColorStop(1, mixHex(col, '#000000', 0.6));
-    if (i === pts.length - 1) { g.strokeStyle = 'rgba(255,190,120,.8)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, r * 2, r * 0.6, -0.3, 0, TAU); g.stroke(); g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    if (i === pts.length - 1) {      // El Abismo: sombra negra, anillo de fotones y disco visto casi de canto
+      g.save(); g.translate(x, y); g.rotate(-0.24); const R0 = r * 1.05; let q = g.createRadialGradient(0, 0, R0, 0, 0, R0 * 3.4); q.addColorStop(0, 'rgba(255,170,90,.55)'); q.addColorStop(0.35, 'rgba(255,110,70,.16)'); q.addColorStop(1, 'rgba(255,90,60,0)'); g.fillStyle = q; g.fillRect(-R0 * 4, -R0 * 4, R0 * 8, R0 * 8);
+      const disco = (a0, a1) => { for (const [k, gr2, c2] of [[2.6, 1.5, 'rgba(200,80,50,.7)'], [2.15, 2.4, 'rgba(255,140,70,.9)'], [1.7, 2.4, 'rgba(255,225,170,1)']]) { g.strokeStyle = c2; g.lineWidth = gr2; g.beginPath(); g.ellipse(0, 0, R0 * k, R0 * k * 0.2, 0, a0, a1); g.stroke(); } };
+      disco(Math.PI, TAU); g.fillStyle = '#000'; g.beginPath(); g.arc(0, 0, R0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,214,150,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R0 * 1.08, 0, TAU); g.stroke(); disco(0, Math.PI); g.restore(); }
     else { g.fillStyle = gp; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
     if (i < pts.length - 1) { g.strokeStyle = rgba(col, 0.4); g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, r * 2.3, r * 0.8, -0.35, 0, TAU); g.stroke(); }
     // el nombre lleva un halo del color del fondo: la línea de ruta no lo cruza
@@ -277,4 +280,22 @@ function atlasCaja(item, { esc: E = 1 } = {}) {
   g.fillStyle = luz(col, -0.25); g.fillRect(0, 512, 512, 128);
   g.fillStyle = '#fff'; g.font = `800 64px ${FONT_D}`; textoAjustado(g, item.titulo.toUpperCase(), 470, 64, 800, FONT_D, 20); g.fillText(item.titulo.toUpperCase(), 256, 598);
   return c;
+}
+
+// Sputnik, el gato de a bordo, con su traje: la foto enmarcada de la balda
+function pintarSputnik(c) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, R = rng(64), cx = w * 0.5, cy = h * 0.56, r = h * 0.3;
+  const gr = g.createRadialGradient(cx, cy, r * 0.4, cx, cy, w * 0.75); gr.addColorStop(0, '#5a3f96'); gr.addColorStop(0.6, '#2c1c57'); gr.addColorStop(1, '#130c2b'); g.fillStyle = gr; g.fillRect(0, 0, w, h); estrellas(g, w, h, 70, R, h * 0.8);
+  // traje
+  g.fillStyle = '#b9a6ff'; g.beginPath(); g.ellipse(cx, h * 1.12, r * 1.45, r * 0.95, 0, 0, TAU); g.fill(); g.fillStyle = '#d8ccff'; g.beginPath(); g.ellipse(cx, cy + r * 0.93, r * 0.98, r * 0.24, 0, 0, TAU); g.fill(); g.fillStyle = '#7f68d6'; g.beginPath(); g.ellipse(cx, cy + r * 0.9, r * 0.8, r * 0.14, 0, 0, TAU); g.fill();
+  g.fillStyle = '#ff8ec9'; g.beginPath(); g.arc(cx + r * 0.62, h * 0.95, r * 0.13, 0, TAU); g.fill();
+  // orejas y cabeza
+  for (const s of [-1, 1]) { g.fillStyle = '#efe7dc'; g.beginPath(); g.moveTo(cx + s * r * 0.95, cy - r * 0.25); g.quadraticCurveTo(cx + s * r * 1.02, cy - r * 1.2, cx + s * r * 0.8, cy - r * 1.24); g.quadraticCurveTo(cx + s * r * 0.45, cy - r * 1.05, cx + s * r * 0.2, cy - r * 0.8); g.closePath(); g.fill(); g.fillStyle = '#f2a9c4'; g.beginPath(); g.moveTo(cx + s * r * 0.82, cy - r * 0.5); g.quadraticCurveTo(cx + s * r * 0.88, cy - r * 1.0, cx + s * r * 0.76, cy - r * 1.04); g.quadraticCurveTo(cx + s * r * 0.55, cy - r * 0.92, cx + s * r * 0.42, cy - r * 0.74); g.closePath(); g.fill(); }
+  const gc = g.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.1, cx, cy, r * 1.1); gc.addColorStop(0, '#fffaf2'); gc.addColorStop(1, '#ddd0c4'); g.fillStyle = gc; g.beginPath(); g.ellipse(cx, cy, r * 1.04, r * 0.88, 0, 0, TAU); g.fill();
+  // cara
+  for (const s of [-1, 1]) { g.fillStyle = '#1c1428'; g.beginPath(); g.ellipse(cx + s * r * 0.42, cy - r * 0.02, r * 0.15, r * 0.2, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + s * r * 0.42 - r * 0.05, cy - r * 0.1, r * 0.055, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,140,180,.35)'; g.beginPath(); g.ellipse(cx + s * r * 0.68, cy + r * 0.3, r * 0.16, r * 0.09, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(120,100,120,.6)'; g.lineWidth = Math.max(1, r * 0.018); for (const k of [-0.05, 0.08, 0.2]) { g.beginPath(); g.moveTo(cx + s * r * 0.5, cy + r * (0.3 + k * 0.4)); g.lineTo(cx + s * r * 1.22, cy + r * (0.22 + k)); g.stroke(); } }
+  g.fillStyle = '#ff8fb0'; g.beginPath(); g.moveTo(cx - r * 0.085, cy + r * 0.2); g.lineTo(cx + r * 0.085, cy + r * 0.2); g.lineTo(cx, cy + r * 0.3); g.closePath(); g.fill(); g.strokeStyle = '#6b4a5e'; g.lineWidth = Math.max(1.2, r * 0.03); for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * r * 0.11, cy + r * 0.32, r * 0.11, s > 0 ? 0.3 : 0.2, s > 0 ? Math.PI - 0.2 : Math.PI - 0.3); g.stroke(); }
+  // brillo del casco
+  g.strokeStyle = 'rgba(220,210,255,.5)'; g.lineWidth = r * 0.05; g.beginPath(); g.arc(cx, cy - r * 0.05, r * 1.42, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = r * 0.09; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy - r * 0.05, r * 1.28, -2.5, -1.95); g.stroke();
+  g.fillStyle = 'rgba(255,190,120,.08)'; g.fillRect(0, 0, w, h);
 }
