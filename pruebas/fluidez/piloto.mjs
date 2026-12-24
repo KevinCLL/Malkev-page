@@ -5,7 +5,7 @@
 export function piloto() {
   const P = (window.__piloto = { cuadros: [], largos: [], marcas: [], extra: null });
   const raf = window.requestAnimationFrame.bind(window), M = () => window.Malkevnia;
-  let sitio = '', sitios = [];
+  let sitio = ''; const sitios = (P.sitios = []);
   /** Lo que venga a partir de ahora se cuenta aparte, con este nombre. Sin nombre, en la sala o el viaje en que se esté. */
   P.en = (nombre = '') => { sitio = nombre; P.marcas.push([performance.now(), nombre]); };
   const salaDe = (x, z) => M().layout.rooms.find((r) => x >= r.x && x <= r.x + r.width && z >= r.z && z <= r.z + r.depth)?.id ?? 'pasillo';
@@ -25,6 +25,36 @@ export function piloto() {
       for (const e of l.getEntries()) P.largos.push({ t: e.startTime, ms: e.duration, quien: (e.scripts || []).filter((s) => s.duration > 5).sort((a, b) => b.duration - a.duration).slice(0, 3).map((s) => [`${s.sourceFunctionName || s.invoker} ${s.sourceURL.split('/').slice(-2).join('/')}:${s.sourceCharPosition}`, Math.round(s.duration), Math.round(s.forcedStyleAndLayoutDuration)]) });
     }).observe({ type: 'long-animation-frame', buffered: true });
   } catch { /* otro navegador */ }
+
+  // La primera vez que se usa cada programa: es cuando la tarjeta termina de prepararlo, aunque se compilara antes. Se apunta lo que
+  // pasa por delante, sin preguntarle nada a la tarjeta: hasta la pregunta más tonta la haría esperar a que acabe lo que tiene en cola.
+  P.estrenos = [];
+  const G = window.WebGL2RenderingContext?.prototype, nombres = new WeakMap(), vistos = new WeakSet();
+  if (G) {
+    const { createShader, shaderSource, attachShader, linkProgram, useProgram } = G, deColor = new WeakSet(), enlazados = new WeakMap();
+    G.createShader = function (tipo) { const s = createShader.call(this, tipo); if (s && tipo === 0x8b30) deColor.add(s); return s; };
+    G.shaderSource = function (s, t) {
+      if (deColor.has(s)) {
+        const de = (x) => t.match(new RegExp(`#define ${x} (\\w+)`))?.[1] ?? '', tipo = de('SHADER_TYPE').replace(/^(Raw)?ShaderMaterial$/, '').replace(/^Mesh|Material$/g, '');
+        const suyos = [...t.matchAll(/^[ \t]*uniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+(u[A-Z0-9]\w*|t[A-Z0-9]\w*)/gm)].slice(0, 3).map((m) => m[1]).join(','); // los que no tienen nombre se conocen por sus uniformes
+        nombres.set(s, de('SHADER_NAME') || [tipo, suyos].filter(Boolean).join(' ') || '?');
+      }
+      return shaderSource.call(this, s, t);
+    };
+    G.attachShader = function (pr, s) { if (deColor.has(s)) nombres.set(pr, nombres.get(s)); return attachShader.call(this, pr, s); };
+    G.linkProgram = function (pr) { enlazados.set(pr, performance.now()); return linkProgram.call(this, pr); };
+    G.useProgram = function (pr) { if (pr && !vistos.has(pr)) { vistos.add(pr); P.estrenos.push([performance.now(), nombres.get(pr) ?? '?', enlazados.get(pr) ?? 0]); } return useProgram.call(this, pr); };
+  }
+
+  /** Los fotogramas de más de `min` ms desde esa hora: dónde, entre qué dos momentos, qué programas se estrenaron y cuáles se compilaron ahí mismo. */
+  P.parones = (desde, min = 50) => {
+    const l = [];
+    for (let i = 1; i < P.cuadros.length; i++) {
+      const a = P.cuadros[i - 1][0], b = P.cuadros[i][0], donde = sitios[P.cuadros[i][1]];
+      if (b >= desde && b - a > min && donde !== 'preparar') l.push({ sitio: donde, a, b, estrenos: P.estrenos.filter((e) => e[0] >= a && e[0] < b).map((e) => (e[2] >= a ? '*' : '') + e[1]) });
+    }
+    return l;
+  };
 
   const cadaCuadro = (f) => new Promise((bien) => { const g = (t) => { if (f(t) === true) { tareas.delete(g); bien(); } }; tareas.add(g); });
   P.esperar = (ms) => { const t0 = performance.now(); return cadaCuadro(() => performance.now() - t0 >= ms); };

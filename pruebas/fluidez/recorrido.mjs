@@ -1,22 +1,24 @@
 // La nave entera como la vive un visitante, en una ventana de verdad y al ritmo de la pantalla: anda de sala en sala, mira, usa
-// lo que encuentra, abre los menús y los viajes. Apunta cada fotograma que llega tarde y qué lo provocó.
+// lo que encuentra, abre los menús y los viajes. Apunta cada fotograma que llega tarde y qué lo provocó: de los de más de 50 ms
+// dice qué función se llevó el tiempo (perfil.mjs) y qué sombreadores se estrenaron en ese momento.
 //
 //   npm run recorrido                                todo, unos diez minutos
 //   npm run recorrido -- salas menus                 solo esas partes: salas, menus, viajes, una sala (biblioteca) o un viaje (universo)
-//   npm run recorrido -- --web http://…  --salida carpeta  --sin-ventana  --pantalla 3440x1440  --calidad ultra
+//   npm run recorrido -- --web http://…  --salida carpeta  --sin-ventana  --pantalla 3440x1440  --calidad ultra  --sin-perfil
 //
 // La ventana se mueve sola y no captura el ratón. Lo que falsea la medida es taparla entera, minimizarla o jugar a algo a la vez.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { arrastrar, embarcar, navegador, pedirViaje, sinCandado, volver } from './comun.mjs';
+import { grabador } from './perfil.mjs';
 import { piloto } from './piloto.mjs';
 
 const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, salida: { type: 'string', default: 'recorrido' }, 'sin-ventana': { type: 'boolean' }, pantalla: { type: 'string', default: '1920x1080' },
-    calidad: { type: 'string' }, angle: { type: 'string' }, viaje: { type: 'string', default: '20' },
+    calidad: { type: 'string' }, angle: { type: 'string' }, viaje: { type: 'string', default: '20' }, 'sin-perfil': { type: 'boolean' },
   },
 });
 const VIAJES = ['superficie', 'universo', 'vuelo', 'sistema', 'orbitas', 'atlas', 'paseo', 'museo'];
@@ -48,31 +50,48 @@ async function recoger() {
   saltos.push(...(await p.evaluate(() => { const d = window.Malkevnia.diagnostico; if (!d?.saltos) return []; const l = [...d.saltos, ...d.tirones].map((x) => ({ ...x })); d.saltos.length = d.tirones.length = 0; return l; })));
 }
 
-/* ---------- las salas, andando ---------- */
-// una cosa de cada sala, de las que se abren y se cierran sin salir de la nave
-const USAR = { puente: /vitrina de logros/i, bitacora: /leer la entrada/i, proyeccion: /encender el proyector/i, juegos: /coger la caja/i, biblioteca: /apunta a un libro/i, ordenador: /sentarse en la consola/i, recreativa: /jugar a/i, maquinas: /v[aá]lvula de refrigerante/i };
-async function salas() {
-  for (const id of pedidas(ORDEN, 'salas')) {
-    const { nota, cosa } = await p.evaluate(async ([sala, re]) => {
-      const P = window.__piloto, M = window.Malkevnia, j = M.player, s = M.layout.rooms.find((x) => x.id === sala), nota = [];
-      const dentro = () => j.x >= s.x && j.x <= s.x + s.width && j.z >= s.z && j.z <= s.z + s.depth;
-      if (!dentro()) await P.ir(s.spawn.x, s.spawn.z); if (!dentro()) return { nota: ['no se llega andando'] };
-      await P.mirar(Math.PI * 0.8, 5000);
-      for (const [x, z] of P.rincones(sala)) { if (!(await P.ir(x, z, { correr: s.width * s.depth > 120 }))) nota.push('un rincón sin alcanzar'); await P.mirar(1.2, 2600); }
-      const c = re && window.__nave.interact.find((i) => new RegExp(re, 'i').test(typeof i.label === 'string' ? i.label : ''));
-      if (c) { await P.ir(c.x, c.z); await P.encarar(c.x, c.z); await P.esperar(400); }
-      return { nota, cosa: c?.label };
-    }, [id, USAR[id]?.source]);
-    if (cosa) {
-      await en(`${id}: usar`); await p.keyboard.press('KeyE'); await esperar(3500);
-      if (await libre()) nota.push(`«${cosa}» no abre nada`);
-      for (let i = 0; i < 5 && !(await libre()); i++) { await p.keyboard.press(i % 2 ? 'KeyE' : 'Escape'); await esperar(1300); }
-      if (!(await libre())) nota.push(`«${cosa}» no se cierra`);
-      await en('');
-    } else if (USAR[id]) nota.push('no encuentra qué usar');
-    if (nota.length) console.log(`  ${id}: ${nota.join(', ')}`);
-    await recoger();
+const perfil = op['sin-perfil'] ? null : await grabador(p), parones = [];
+/** Hace algo con el perfil en marcha y explica cada parón. Encenderlo y apagarlo también para la página: eso no se cuenta. */
+async function medir(nombre, f) {
+  await en('preparar'); await perfil?.empezar(); await esperar(400); await en('');
+  const desde = await p.evaluate(() => performance.now());
+  try { await f(); } finally {
+    await en('preparar');
+    const g = await perfil?.parar(), l = await p.evaluate((d) => window.__piloto.parones(d), desde);
+    for (const { sitio, a, b: hasta, estrenos } of l) {
+      const r = g?.entre(a, hasta, 5);
+      parones.push({ sitio, ms: Math.round(hasta - a), a, desde: +((a - desde) / 1000).toFixed(1), ocupado: r?.ocupado, modulos: r?.modulos.slice(0, 4), funciones: r?.funciones, estrenos });
+    }
+    if (g && l.some((x) => x.b - x.a > 200)) writeFileSync(join(salida, `${nombre}.cpuprofile`), JSON.stringify(g.perfil));
+    await en('');
   }
+}
+
+/* ---------- las salas, andando ---------- */
+// una cosa de cada sala, de las que se abren y se cierran sin salir de la nave (el proyector solo se enciende)
+const USAR = { puente: /vitrina de logros/i, bitacora: /leer la entrada/i, proyeccion: /encender el proyector/i, juegos: /coger la caja/i, ordenador: /sentarse en la consola/i, recreativa: /jugar a/i, maquinas: /v[aá]lvula de refrigerante/i };
+async function sala(id) {
+  const { nota, cosa } = await p.evaluate(async ([sala, re]) => {
+    const P = window.__piloto, M = window.Malkevnia, j = M.player, s = M.layout.rooms.find((x) => x.id === sala), nota = [];
+    const dentro = () => j.x >= s.x && j.x <= s.x + s.width && j.z >= s.z && j.z <= s.z + s.depth;
+    // el sitio de llegada de algunas salas está casi en la puerta: se sigue hasta el centro
+    for (const [x, z] of [[s.spawn.x, s.spawn.z], [s.x + s.width / 2, s.z + s.depth / 2]]) if (!dentro()) await P.ir(x, z);
+    if (!dentro()) return { nota: ['no se llega andando'] };
+    await P.mirar(Math.PI * 0.8, 5000);
+    for (const [x, z] of P.rincones(sala)) { if (!(await P.ir(x, z, { correr: s.width * s.depth > 120 }))) nota.push('un rincón sin alcanzar'); await P.mirar(1.2, 2600); }
+    const c = re && window.__nave.interact.find((i) => new RegExp(re, 'i').test(typeof i.label === 'string' ? i.label : ''));
+    if (c) { await P.ir(c.x, c.z); await P.encarar(c.x, c.z); await P.esperar(400); }
+    return { nota, cosa: c?.label };
+  }, [id, USAR[id]?.source]);
+  if (cosa) {
+    await en(`${id}: usar`); await p.keyboard.press('KeyE'); await esperar(3500);
+    if (id !== 'proyeccion' && (await libre())) nota.push(`«${cosa}» no abre nada`);
+    for (let i = 0; i < 5 && !(await libre()); i++) { await p.keyboard.press(i % 2 ? 'KeyE' : 'Escape'); await esperar(1300); }
+    if (!(await libre())) nota.push(`«${cosa}» no se cierra`);
+    await en('');
+  } else if (USAR[id]) nota.push('no encuentra qué usar');
+  if (nota.length) console.log(`  ${id}: ${nota.join(', ')}`);
+  await recoger();
 }
 /** A bordo y sin nada abierto. */
 const libre = () => p.evaluate(() => { const M = window.Malkevnia; return M.modos.actual === 'nave' && !M.modal && !M.player.seated; });
@@ -128,7 +147,8 @@ async function viaje(id) {
   const t1 = await p.evaluate(() => performance.now()); await volver(p); const t2 = await p.evaluate(() => performance.now());
   await esperar(2500); await en(''); await recoger();
   const s = (v) => (v ? +((v - t0) / 1000).toFixed(1) : undefined);
-  entradas.push({ viaje: id, 'se abre s': s(x.listo), 'se ve la nave s': s(x.visible), 'primer salto s': s(x.salta), 'llega s': s(x.llega), 'volver s': +((t2 - t1) / 1000).toFixed(1) });
+  const enElSalto = x.salta && (await p.evaluate(([d, h]) => window.__piloto.parones(d).filter((q) => q.a < h).map((q) => Math.round(q.b - q.a)).join(' '), [x.salta, x.llega ?? Infinity]));
+  entradas.push({ viaje: id, 'se abre s': s(x.listo), 'se ve la nave s': s(x.visible), 'primer salto s': s(x.salta), 'llega s': s(x.llega), 'más de 50 ms en el salto': enElSalto || undefined, 'volver s': +((t2 - t1) / 1000).toFixed(1) });
 }
 
 const probar = async (nombre, f) => {
@@ -139,16 +159,17 @@ const probar = async (nombre, f) => {
   }
 };
 await esperar(3000); await recoger();
-const empieza = await p.evaluate(() => performance.now());
-await probar('salas', salas);
-if (partes.includes('menus')) await probar('menus', menus);
-for (const v of pedidas(VIAJES, 'viajes')) await probar(v, () => viaje(v));
+const alEmbarcar = saltos.splice(0), empieza = await p.evaluate(() => performance.now());
+for (const id of pedidas(ORDEN, 'salas')) await probar(id, () => medir(`sala-${id}`, () => sala(id)));
+if (partes.includes('menus')) await probar('menus', () => medir('menus', menus));
+for (const v of pedidas(VIAJES, 'viajes')) await probar(v, () => medir(`viaje-${v}`, () => viaje(v)));
 
 /* ---------- lo que ha salido ---------- */
 await recoger();
-const { resumen, cuadros, largos, marcas, fin } = await p.evaluate((d) => { const P = window.__piloto; return { resumen: P.resumen(d), cuadros: P.cuadros.map((c) => [Math.round(c[0] * 10) / 10, c[1]]), largos: P.largos, marcas: P.marcas, salas: window.Malkevnia.diagnostico?.salas }; }, empieza).then(async (r) => ({ ...r, fin: await estado() }));
-writeFileSync(join(salida, 'recorrido.json'), JSON.stringify({ inicio, fin, resumen, saltos, largos, marcas, entradas, cuadros }));
-const { periodo, por } = resumen;
+const fin = await estado(), datos = await p.evaluate((d) => { const P = window.__piloto, D = window.Malkevnia.diagnostico; return { resumen: P.resumen(d), cuadros: P.cuadros.map((c) => [Math.round(c[0] * 10) / 10, c[1]]), sitios: P.sitios, estrenos: P.estrenos, largos: P.largos, marcas: P.marcas, salas: D?.salas, arranque: D?.arranque, texto: D?.resumen?.() }; }, empieza);
+writeFileSync(join(salida, 'recorrido.json'), JSON.stringify({ inicio, fin, ...datos, parones, alEmbarcar, saltos, entradas }));
+const { largos, resumen: { periodo, por } } = datos;
+delete por.preparar;
 console.log(`\nLa pantalla da un fotograma cada ${periodo.toFixed(1)} ms (${Math.round(1000 / periodo)} por segundo). Al acabar: calidad ${fin.calidad} ${fin.escala} %, lienzo ${fin.lienzo}`);
 console.table(Object.entries(por).map(([sitio, s]) => ({ sitio, s: Math.round(s.ms / 1000), fps: Math.round((1000 * s.cuadros) / s.ms), 'llegan tarde': s.tarde, 'por minuto': Math.round((60_000 * s.tarde) / s.ms), 'más de 100 ms': s.tirones, 'peor ms': Math.round(s.peor), 'el paso tiembla %': s.temblor == null ? '' : Math.round(s.temblor * 100) })));
 if (entradas.length) console.table(entradas);
@@ -166,14 +187,27 @@ const causa = (x) => {
   if (!l.length && x.quien?.length) l.push(`${x.quien[0].f} (${x.quien[0].donde})`);
   return l.join(' + ') || 'sin saber';
 };
-const grupos = {};
-for (const x of saltos) { const k = `${x.modo === 'nave' ? x.sala || 'pasillo' : x.modo} · ${causa(x)}`, g = (grupos[k] ??= { n: 0, peor: 0, ms: 0, uno: x }); g.n++; g.ms += x.ms - periodo; if (x.ms > g.peor) { g.peor = x.ms; g.uno = x; } }
-console.log(`\nPor qué (${saltos.length} fotogramas tardíos que apuntó la nave), de lo que más tiempo quita a lo que menos:`);
-for (const [k, g] of Object.entries(grupos).sort((x, y) => y[1].ms - x[1].ms).slice(0, 40)) console.log(`  ${String(g.n).padStart(4)}×  peor ${String(Math.round(g.peor)).padStart(4)} ms  ${k}${g.uno.trabajos?.length ? `   [${g.uno.trabajos.slice(0, 3).map(([q, v]) => `${q} ${v}`).join(' · ')}; dibujar ${g.uno.dibujar}]` : ''}`);
-const lentos = {};
-for (const l of largos.filter((x) => x.t >= empieza)) for (const [q, ms] of l.quien.slice(0, 1)) { const g = (lentos[q] ??= { n: 0, peor: 0, ms: 0 }); g.n++; g.ms += ms; g.peor = Math.max(g.peor, ms); }
-console.log('\nFotogramas de más de 50 ms, según el navegador:');
-for (const [q, g] of Object.entries(lentos).sort((x, y) => y[1].ms - x[1].ms).slice(0, 25)) console.log(`  ${String(g.n).padStart(4)}×  peor ${String(g.peor).padStart(4)} ms  ${q}`);
+const agrupar = (l) => {
+  const grupos = {};
+  for (const x of l) { const k = `${x.modo === 'nave' ? x.sala || 'pasillo' : x.modo} · ${causa(x)}`, g = (grupos[k] ??= { n: 0, peor: 0, ms: 0, uno: x }); g.n++; g.ms += x.ms - periodo; if (x.ms > g.peor) { g.peor = x.ms; g.uno = x; } }
+  return Object.entries(grupos).sort((x, y) => y[1].ms - x[1].ms).slice(0, 30).map(([k, g]) => `  ${String(g.n).padStart(4)}×  peor ${String(Math.round(g.peor)).padStart(4)} ms  ${k}${g.uno.trabajos?.length ? `   [${g.uno.trabajos.slice(0, 3).map(([q, v]) => `${q} ${v}`).join(' · ')}; dibujar ${g.uno.dibujar}]` : ''}`).join('\n');
+};
+console.log(`\nPor qué, según la nave (${saltos.length} fotogramas tardíos), de lo que más tiempo quita a lo que menos:\n${agrupar(saltos)}`);
+if (!perfil) {
+  const lentos = {};
+  for (const l of largos.filter((x) => x.t >= empieza)) for (const [q, ms] of l.quien.slice(0, 1)) { const g = (lentos[q] ??= { n: 0, peor: 0, ms: 0 }); g.n++; g.ms += ms; g.peor = Math.max(g.peor, ms); }
+  console.log('\nFotogramas de más de 50 ms, según el navegador:');
+  for (const [q, g] of Object.entries(lentos).sort((x, y) => y[1].ms - x[1].ms).slice(0, 25)) console.log(`  ${String(g.n).padStart(4)}×  peor ${String(g.peor).padStart(4)} ms  ${q}`);
+} else {
+  console.log(`\nCada parón de más de 50 ms (${parones.length}) y qué se hacía. «Libre» es que la página no hacía nada: esperaba a la tarjeta o al navegador.`);
+  for (const x of parones.sort((q, r) => r.ms - q.ms).slice(0, 60)) {
+    const nombres = Object.entries(x.estrenos.reduce((o, n) => ({ ...o, [n]: (o[n] ?? 0) + 1 }), {})).map(([n, v]) => (v > 1 ? `${n} ×${v}` : n));
+    console.log(`  ${String(x.ms).padStart(5)} ms  ${x.sitio}, a los ${x.desde} s · ${x.ocupado < x.ms * 0.4 ? `libre (${x.ocupado} ms ocupada)` : (x.modulos ?? []).filter(([, v]) => v >= 5).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    for (const [k, v, q] of (x.funciones ?? []).filter(([, v]) => v >= Math.max(5, x.ms * 0.08))) console.log(`           ${String(v).padStart(5)}  ${k}${q ? `   ← ${q}` : ''}`);
+    if (nombres.length) console.log(`           estrena ${x.estrenos.length} sombreadores, ${x.estrenos.filter((n) => n[0] === '*').length} sin compilar antes (*): ${nombres.slice(0, 16).join(' · ')}${nombres.length > 16 ? ' …' : ''}`);
+  }
+}
+if (alEmbarcar.length) console.log(`\nAntes, mientras embarcaba (${alEmbarcar.length}); de eso se encarga carga.mjs:\n${agrupar(alEmbarcar.filter((x) => x.ms > 100)).split('\n').slice(0, 12).join('\n')}`);
 if (errores.length) console.log('Errores de la página:\n  ' + [...new Set(errores)].join('\n  '));
 console.log(`\nLos datos, en ${salida}`);
 await b.close();

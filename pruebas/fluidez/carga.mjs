@@ -5,13 +5,14 @@
 //   npm run carga -- --web http://…  --pantalla 3440x1440  --visitas 2  --viajes superficie,universo  --salida carpeta
 //
 // De cada tramo dice lo que esperó a la red, lo que tuvo parada la página y qué módulo y qué función se llevaron el tiempo
-// (perfil de V8). `(program)` es el navegador por dentro, casi siempre esperando a la tarjeta gráfica; `(idle)`, sin hacer nada.
+// (perfil.mjs).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { pedirViaje, sinCandado, volver } from './comun.mjs';
+import { fichero, resumir } from './perfil.mjs';
 
 const { values: op } = parseArgs({
   options: {
@@ -40,27 +41,6 @@ function sondas() {
 }
 
 /* ---------- el perfil del procesador, resumido ---------- */
-const fichero = (u) => (u || '').split('?')[0].replace(/^https?:\/\/[^/]+\//, '').replace(/^modulos\/nave-unificada\//, '').replace(/^npm\/three@[^/]+\/(build|examples\/jsm)\//, 'three/');
-const modulo = (f) => f.match(/^modulos\/([^/]+)\//)?.[1] ?? f.match(/^(unificada|universo-3d|three)\//)?.[1] ?? (f ? 'nave' : '');
-function resumir(p, desde = 0, hasta = Infinity) {
-  const nodos = new Map(p.nodes.map((n) => [n.id, n])), padre = new Map();
-  for (const n of p.nodes) for (const h of n.children ?? []) padre.set(h, n.id);
-  const propio = new Map(); let t = p.startTime;
-  p.samples.forEach((id, i) => { t += p.timeDeltas[i]; const ms = (p.timeDeltas[i + 1] ?? 0) / 1000, x = (t - p.startTime) / 1000; if (x >= desde && x < hasta) propio.set(id, (propio.get(id) ?? 0) + ms); });
-  const mods = new Map(), funs = new Map(), quien = new Map(), sumar = (m, k, v) => m.set(k, (m.get(k) ?? 0) + v); let total = 0, parado = 0;
-  for (const [id, ms] of propio) {
-    const n = nodos.get(id), c = n.callFrame, f = fichero(c.url); total += ms;
-    if (c.functionName === '(idle)') { parado += ms; continue; }
-    // el módulo que lo pidió: el primero, desde aquí hacia arriba, que no sea three ni el navegador
-    let m = '', q = id, dueño = null; while (q) { const x = nodos.get(q).callFrame, y = modulo(fichero(x.url)); if (y && y !== 'three') { m = y; dueño = x; break; } q = padre.get(q); }
-    sumar(mods, m || (/^\(/.test(c.functionName) ? c.functionName : f ? modulo(f) : '(navegador)'), ms);
-    const nombre = `${c.functionName || '(anónima)'}${f ? ` ${f}:${c.lineNumber + 1}` : ''}`; sumar(funs, nombre, ms);
-    if (dueño && dueño !== c) { const k = `${dueño.functionName || '(anónima)'} ${fichero(dueño.url)}:${dueño.lineNumber + 1}`; quien.set(nombre, sumarEn(quien.get(nombre), k, ms)); }
-  }
-  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, Math.round(v)]);
-  return { total: Math.round(total), ocupado: Math.round(total - parado), modulos: top(mods, 16), funciones: top(funs, N).map(([k, v]) => [k, v, quien.has(k) ? top(quien.get(k), 2).map(([a, b]) => `${a} ${b}`).join(' | ') : '']) };
-}
-const sumarEn = (m = new Map(), k, v) => m.set(k, (m.get(k) ?? 0) + v);
 const pintar = (titulo, r) => {
   console.log(`\n  ${titulo}: ${(r.total / 1000).toFixed(1)} s, de ellos ${(r.ocupado / 1000).toFixed(1)} con el procesador ocupado`);
   console.log('    por módulo  ' + r.modulos.filter(([, v]) => v >= 20).map(([k, v]) => `${k} ${v}`).join(' · '));
@@ -102,7 +82,7 @@ for (let v = 1; v <= Number(op.visitas); v++) {
   console.log('    página parada  ' + (parones(d.latidos, 0, Infinity).join(' · ') || 'nunca más de 100 ms'));
   // el perfil empieza antes que la página: se alinean por el final
   const fin = await p.evaluate(() => performance.now()), largo = (profile.endTime - profile.startTime) / 1000, corr = largo - fin;
-  const r1 = resumir(profile, 0, Math.max(0, corr) + aBordo), r2 = resumir(profile, Math.max(0, corr) + aBordo);
+  const r1 = resumir(profile, 0, Math.max(0, corr) + aBordo, N), r2 = resumir(profile, Math.max(0, corr) + aBordo, Infinity, N);
   pintar('hasta estar a bordo', r1); pintar('los 6 s siguientes', r2);
   writeFileSync(join(salida, `visita-${v}.json`), JSON.stringify({ ...d, boton, aBordo, r1, r2 }));
   writeFileSync(join(salida, `visita-${v}.cpuprofile`), JSON.stringify(profile));
@@ -117,7 +97,7 @@ for (let v = 1; v <= Number(op.visitas); v++) {
       const listo = await p.evaluate(() => performance.now());
       await p.waitForTimeout(3000);
       const perfilViaje = (await cdp.send('Profiler.stop')).profile, e = await p.evaluate((x) => ({ l: window.__carga.latidos.filter((t) => t >= x - 100), R: performance.getEntriesByType('resource').filter((r) => r.startTime >= x).map((r) => ({ u: r.name, a: r.startTime, b: r.responseEnd, k: r.transferSize })) }), t0);
-      const r = resumir(perfilViaje, 0, listo - t0 + 50);
+      const r = resumir(perfilViaje, 0, listo - t0 + 50, N);
       const paradas = e.l.slice(1).map((t, i) => t - e.l[i]);
       console.log(`\n  ─── ${id}: ${((listo - t0) / 1000).toFixed(1)} s hasta que se abre · ${e.R.length} ficheros, ${Math.round(e.R.reduce((s, x) => s + x.k, 0) / 1024)} KB${e.R.length ? `, el último a los ${((Math.max(...e.R.map((x) => x.b)) - t0) / 1000).toFixed(1)} s` : ''}`);
       console.log('    página parada  ' + (parones(e.l, t0, Infinity).map((x) => x.replace(/a los ([\d.]+) s/, (_, n) => `a los ${(n - t0 / 1000).toFixed(1)} s`)).join(' · ') || 'nunca más de 100 ms'));
