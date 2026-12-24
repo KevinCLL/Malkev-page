@@ -163,14 +163,16 @@ jobs:
       matrix:
         # Windows no es repetir lo mismo: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su manera
         include:
-          - { sistema: ubuntu-latest, parte: 1/5 }
-          - { sistema: ubuntu-latest, parte: 2/5 }
-          - { sistema: ubuntu-latest, parte: 3/5 }
-          - { sistema: ubuntu-latest, parte: 4/5 }
-          - { sistema: ubuntu-latest, parte: 5/5 }
-          - { sistema: windows-latest, parte: 1/3 }
-          - { sistema: windows-latest, parte: 2/3 }
-          - { sistema: windows-latest, parte: 3/3 }
+          - { sistema: ubuntu-latest, parte: salas 1/4, cuales: --grep-invert=@viajes --shard=1/4 }
+          - { sistema: ubuntu-latest, parte: salas 2/4, cuales: --grep-invert=@viajes --shard=2/4 }
+          - { sistema: ubuntu-latest, parte: salas 3/4, cuales: --grep-invert=@viajes --shard=3/4 }
+          - { sistema: ubuntu-latest, parte: salas 4/4, cuales: --grep-invert=@viajes --shard=4/4 }
+          - { sistema: ubuntu-latest, parte: viajes 1/3, cuales: --grep=@viajes --shard=1/3 }
+          - { sistema: ubuntu-latest, parte: viajes 2/3, cuales: --grep=@viajes --shard=2/3 }
+          - { sistema: ubuntu-latest, parte: viajes 3/3, cuales: --grep=@viajes --shard=3/3 }
+          - { sistema: windows-latest, parte: 1/3, cuales: --shard=1/3 }
+          - { sistema: windows-latest, parte: 2/3, cuales: --shard=2/3 }
+          - { sistema: windows-latest, parte: 3/3, cuales: --shard=3/3 }
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 20
     env:
@@ -180,7 +182,7 @@ jobs:
       - uses: ./.github/actions/preparar
         with:
           navegador: ${{ matrix.sistema != 'windows-latest' }} # en Windows usa el Chrome que ya trae la máquina
-      - run: npm run modulos -- --shard=${{ matrix.parte }}
+      - run: npm run modulos -- ${{ matrix.cuales }}
         working-directory: pruebas
       # El informe lleva una captura de cada módulo
       - uses: actions/upload-artifact@v7

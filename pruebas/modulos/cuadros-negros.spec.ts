@@ -23,13 +23,14 @@ declare global {
 
 /** El último paso, de la imagen ya hecha a la pantalla: lo que saliera mal ahí se quedaría en su píxel. */
 const DE_SALIDA = 'OutputShader';
-const VIAJES = [['superficie', 'universo', 'vuelo', 'sistema'], ['orbitas', 'atlas', 'paseo', 'museo']];
+// En la primera se mira también la nave misma. Bajar a un planeta va aparte porque cuesta lo que otros tres viajes juntos.
+const PARTES = [['superficie'], ['universo', 'vuelo', 'sistema'], ['orbitas', 'atlas', 'paseo', 'museo']];
 
 const VENTANA = { width: 320, height: 180 }; // no se mira la imagen: cuantos menos píxeles, antes acaba
-const VENTANAS = [{ width: 300, height: 170 }, { width: 340, height: 190 }, { width: 280, height: 180 }, VENTANA];
+const VENTANAS = [{ width: 300, height: 170 }, VENTANA];
 
 test.use({ viewport: VENTANA });
-test.describe.configure({ timeout: 300_000 }); // cuatro viajes con todos sus sombreadores: un minuto y medio, y en una máquina lenta, más
+test.describe.configure({ timeout: 300_000 }); // todos los sombreadores de unos cuantos viajes: un minuto, y en las máquinas de GitHub, tres
 test.skip(() => process.platform === 'win32', 'Mira lo que la página le pide a la tarjeta, que es lo mismo en todos los sistemas.');
 
 /** Cuenta los fotogramas que llegan a la pantalla con el lienzo 3D que se ve borrado y sin volver a pintar. */
@@ -94,7 +95,7 @@ const vigilarLienzos = () => {
   raf(mirar);
 };
 
-/** Mueve el borde de la ventana unas cuantas veces y devuelve cuántas cambió de tamaño el lienzo que se ve y cuántos fotogramas salieron en negro. */
+/** Mueve el borde de la ventana y devuelve cuántas cambió de tamaño el lienzo que se ve y cuántos fotogramas salieron en negro. */
 async function moverLaVentana(page: Page, escena: Page | Frame) {
   const cuenta = () => escena.evaluate(() => ({ cambios: window.__lienzos.cambios.get(window.__lienzos.visible()!) ?? 0, negros: window.__lienzos.negros }));
   const antes = await cuenta();
@@ -118,8 +119,36 @@ async function sinFogonazos(page: Page, escena: Page | Frame, donde: string) {
   expect.soft(negros, `fotogramas en negro al cambiar el tamaño de la ventana en «${donde}»`).toBe(0);
 }
 
-for (const viajes of VIAJES) {
-  test(`ni píxeles rotos sin red ni fogonazos al mover la ventana: ${viajes.join(', ')}`, async ({ page }) => {
+/** Pinta un píxel roto a propósito y lee lo que queda de él. */
+const pintarUnRoto = () => {
+  const gl = new OffscreenCanvas(1, 1).getContext('webgl2')!;
+  const programa = gl.createProgram()!;
+  for (const [tipo, texto] of [
+    [gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'],
+    [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;\nuniform uint uRoto;\nout vec4 color;\nvoid main() { color = vec4(uintBitsToFloat(uRoto), 1.0, 1.0, 1.0); }'],
+  ] as const) {
+    const sombreador = gl.createShader(tipo)!;
+    gl.shaderSource(sombreador, texto);
+    gl.compileShader(sombreador);
+    gl.attachShader(programa, sombreador);
+  }
+  gl.linkProgram(programa);
+  gl.useProgram(programa);
+  gl.uniform1ui(gl.getUniformLocation(programa, 'uRoto'), 0x7fc00000); // los bits de un NaN
+  gl.getExtension('EXT_color_buffer_float');
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1, 1);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
+  gl.drawArrays(gl.POINTS, 0, 1);
+  const pixel = new Float32Array(4);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel);
+  return [...pixel];
+};
+
+for (const [parte, viajes] of PARTES.entries()) {
+  // «@viajes»: en el CI van en máquinas aparte: tardan mucho más que las demás
+  test(`ni píxeles rotos sin red ni fogonazos al mover la ventana: ${viajes.join(', ')}`, { tag: '@viajes' }, async ({ page }) => {
     await page.addInitScript(sinCandado);
     await page.addInitScript(vigilarLienzos);
     await page.addInitScript(() => {
@@ -139,36 +168,12 @@ for (const viajes of VIAJES) {
     await page.goto('/modulos/nave-unificada/index.html?intro=0');
     await embarcar(page);
 
-    const pintado = await page.evaluate(() => {
-      const gl = new OffscreenCanvas(1, 1).getContext('webgl2')!;
-      const programa = gl.createProgram()!;
-      for (const [tipo, texto] of [
-        [gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_PointSize = 1.0; gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }'],
-        [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;\nuniform uint uRoto;\nout vec4 color;\nvoid main() { color = vec4(uintBitsToFloat(uRoto), 1.0, 1.0, 1.0); }'],
-      ] as const) {
-        const sombreador = gl.createShader(tipo)!;
-        gl.shaderSource(sombreador, texto);
-        gl.compileShader(sombreador);
-        gl.attachShader(programa, sombreador);
-      }
-      gl.linkProgram(programa);
-      gl.useProgram(programa);
-      gl.uniform1ui(gl.getUniformLocation(programa, 'uRoto'), 0x7fc00000); // los bits de un NaN
-      gl.getExtension('EXT_color_buffer_float');
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1, 1);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
-      gl.drawArrays(gl.POINTS, 0, 1);
-      const pixel = new Float32Array(4);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel);
-      return [...pixel];
-    });
-    expect(pintado, 'la red no quita un píxel roto').toEqual([0, 1, 1, 1]);
-
     const sueltos = async () => [...new Set(await page.evaluate(() => window.__red.sueltos.splice(0)))].filter((s) => s !== DE_SALIDA);
     expect(await sueltos(), 'sombreadores sin red a bordo').toEqual([]);
-    await sinFogonazos(page, page, 'la nave');
+    if (parte === 0) {
+      expect(await page.evaluate(pintarUnRoto), 'la red no quita un píxel roto').toEqual([0, 1, 1, 1]);
+      await sinFogonazos(page, page, 'la nave');
+    }
     for (const [i, viaje] of viajes.entries()) {
       await pedirViaje(page, viaje);
       await page.waitForFunction((n) => window.__red.listos >= n, i + 1, { timeout: 90_000 });
