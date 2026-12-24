@@ -145,7 +145,7 @@ function colocarMundos() {
   const sep = movil ? 1.9 : 2.6;
   mundos.forEach((m, i) => { m.userData.sep = sep; });
 }
-function resizeSel() { r.setSize(cSel.clientWidth, cSel.clientHeight, false); colocarMundos(); }
+function resizeSel() { r.setSize(cSel.clientWidth, cSel.clientHeight, false); colocarMundos(); r.render(escena, cam); }
 new ResizeObserver(resizeSel).observe(cSel);
 
 const lista = $('#lista');

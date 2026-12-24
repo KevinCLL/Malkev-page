@@ -1210,6 +1210,7 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
 
   let sup = null, t = 0, vuelo = null, raf = 0, ultimoT = performance.now(), pausado = false;
   let muestras = 0, acumulado = 0, calentando = 1.5; // para la calidad adaptable
+  let ancho = 0, alto = 0, pintado = false;
   const ray = new THREE.Raycaster(); const ptr = new THREE.Vector2();
 
   // En pantallas estrechas (móvil en vertical) la cámara se aleja para que el hito quepa a lo ancho.
@@ -1235,10 +1236,14 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
     opts.onPlaneta?.(sup.planeta);
   }
   function resize() {
-    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height; if (!w || !h) return;
+    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height; if (!w || !h) return; ancho = w; alto = h;
     renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  const ro = new ResizeObserver(resize); ro.observe(canvas);
+  // Dar tamaño a un lienzo lo borra, y el ResizeObserver avisa con el fotograma ya pintado: se repinta en el acto, o la pantalla sale en negro
+  const ro = new ResizeObserver(() => {
+    if ((canvas.clientWidth || canvas.width) === ancho && (canvas.clientHeight || canvas.height) === alto) return;
+    resize(); if (sup && pintado) composer.render(0);
+  }); ro.observe(canvas);
 
   // Calidad adaptable: si tras calentar va por debajo de ~28 fps, baja la resolución y, en último caso, quita sombras.
   function adaptar(crudo, dt) {
@@ -1284,8 +1289,8 @@ export function init(canvas, planetId = 'verdanza', opts = {}) {
     const crudo = dt; dt = Math.min(dt, 0.1); t += dt;
     if (vuelo) { vuelo.k = Math.min(1, vuelo.k + dt / vuelo.dur); const e = vuelo.k < 0.5 ? 4 * vuelo.k ** 3 : 1 - (-2 * vuelo.k + 2) ** 3 / 2;
       camera.position.lerpVectors(vuelo.p0, vuelo.p1, e); controls.target.lerpVectors(vuelo.t0, vuelo.t1, e); if (vuelo.k >= 1) vuelo = null; }
-    controls.update(dt); sup.update(t, dt); composer.render(dt);
-    adaptar(crudo, dt);
+    adaptar(crudo, dt);                              // antes de pintar: si baja la resolución, borra el lienzo
+    controls.update(dt); sup.update(t, dt); composer.render(dt); pintado = true;
   }
   function bucle(now) { raf = requestAnimationFrame(bucle); const dt = (now - ultimoT) / 1000; ultimoT = now; update(dt); }
   function pausar() { pausado = true; cancelAnimationFrame(raf); raf = 0; }

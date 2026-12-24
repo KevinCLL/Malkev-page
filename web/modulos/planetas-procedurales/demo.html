@@ -231,8 +231,8 @@ import { generatePlanet, planetSpec, randomSeed, normalizeSeed, makeRng, PLANET_
 const VECINOS = './demo/';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const num = (n, d = 0) => Number(n).toLocaleString('es-ES', { maximumFractionDigits: d }).replace('-', '−');
-const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const cifras = {}, num = (n, d = 0) => (cifras[d] ??= new Intl.NumberFormat('es-ES', { maximumFractionDigits: d })).format(Number(n)).replace('-', '−');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms)), otroCuadro = () => new Promise(requestAnimationFrame);
 const suave = (t) => t * t * (3 - 2 * t);
 const tope = (x, a, b) => Math.min(b, Math.max(a, x));
 const hex = (n) => `#${new THREE.Color(n).getHexString()}`;
@@ -256,6 +256,7 @@ try { R = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPrefer
   $('#carga').innerHTML = '<b>Sin vista 3D</b><p>Este navegador no ha podido abrir la vista 3D (WebGL 2). Prueba con otro navegador o activa la aceleración por hardware.</p>';
   throw e;
 }
+R.debug.checkShaderErrors = !!globalThis.MK_DEPURAR; // revisar cada programa al estrenarlo hace esperar a la tarjeta
 lienzo.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const c = $('#carga'); c.innerHTML = '<b>Se ha cortado la imagen</b><p>El navegador ha cerrado la vista 3D, seguramente por falta de memoria.</p><button class="principal">Volver a abrirla</button>'; c.classList.remove('fuera'); $('button', c).onclick = () => location.reload(); });
 const FOV = 36;
 const escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(FOV, 1, 0.02, 900);
@@ -386,16 +387,26 @@ let CIV = null;    // módulo de civilizaciones, si está
 const vistos = (() => { try { return new Set(JSON.parse(localStorage.getItem('mk-planetas-vistos') || '[]')); } catch { return new Set(); } })();
 function apuntaVisto(s) { vistos.add(s); try { localStorage.setItem('mk-planetas-vistos', JSON.stringify([...vistos].slice(-200))); } catch { /* sin almacenamiento */ } }
 
-/** Una semilla al azar cuyo planeta cumpla `vale`. Mirar una cuesta una décima de milisegundo. */
+/** Una semilla al azar cuyo planeta cumpla `vale`. Mirar una cuesta un cuarto de milisegundo, y una rareza sale en una de cada cien. */
 function busca(vale, evita = []) {
   for (let i = 0; i < 60000; i++) { const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) return s; }
   return null;
 }
-function proxima() {
-  const reciente = historial.slice(-4);
-  if (filtro) return busca(filtro.vale, historial) ?? randomSeed();
-  return ESCAPARATE.find((s) => !vistos.has(s) && !historial.includes(s)) ?? busca((m) => !reciente.some((s) => planetSpec(s).meta.tipo === m.tipo)) ?? randomSeed();
+/** Lo mismo, dos milisegundos por fotograma, para no parar el planeta que se está mirando. */
+async function buscaPoco(vale, evita, sigue) {
+  for (let i = 0, t0 = performance.now(); i < 60000; i++) {
+    const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) return s;
+    if (performance.now() - t0 > 2) { await otroCuadro(); if (!sigue()) return null; t0 = performance.now(); }
+  }
+  return null;
 }
+/** Qué planeta toca después: una semilla del escaparate o lo que hay que buscar. */
+function rumbo() {
+  if (filtro) return { vale: filtro.vale, evita: historial };
+  const semilla = ESCAPARATE.find((s) => !vistos.has(s) && !historial.includes(s)); if (semilla) return { semilla };
+  const tipos = historial.slice(-4).map((s) => planetSpec(s).meta.tipo); return { vale: (m) => !tipos.includes(m.tipo), evita: [] };
+}
+const proxima = () => { const q = rumbo(); return q.semilla ?? busca(q.vale, q.evita) ?? randomSeed(); };
 
 /* ------------------------------------------------------------------ */
 /*  Crear, montar y viajar                                              */
@@ -405,21 +416,40 @@ let P = null, reserva = null, turno = 0, viaje = null, pausado = false;
 const balsa = new THREE.Group(); escena.add(balsa);
 const calidad = tactil ? 'media' : 'alta';
 
-function crea(semilla) {
+function crea(semilla, despacio = !!P) {
   const planeta = generatePlanet(semilla, { detail: calidad }), estrella = estrellaDe(semilla);
   planeta.setLightColor(estrella.luz);
-  const N = { semilla, planeta, estrella, meta: planeta.meta, visual: planeta.visual, gas: !!PLANET_TYPES[planeta.meta.tipo]?.gas, civ: null };
-  N.lista = Promise.race([Promise.all([planeta.preparar(R, { sincrono: false }), R.compileAsync(planeta.group, camara, escena)]), espera(12000)]).catch(() => {}).then(() => N);
+  const N = { semilla, planeta, estrella, meta: planeta.meta, visual: planeta.visual, gas: !!PLANET_TYPES[planeta.meta.tipo]?.gas, civ: null, fuera: new THREE.Group() }; // fuera: lo que va en la escena y no en el planeta
+  N.lista = Promise.race([dejaListo(N, despacio), espera(12000)]).catch((e) => console.warn('[planeta]', e)).then(() => N);
   return N;
 }
-const suelta = (N) => N.lista.then(() => { N.civ?.dispose(); N.planeta.dispose(); });
+/** Mapas, civilización y sombreadores, todo hecho antes de que se vea. Con `despacio`, un poco en cada fotograma. */
+async function dejaListo(N, despacio) {
+  const mapas = N.planeta.preparar(R, { sincrono: false });
+  if (despacio) await otroCuadro();
+  if (!N.suelto) ponCivilizacion(N, { porPartes: despacio });
+  if (despacio) await N.civ?.anticipar?.(N.civ.nivel, otroCuadro);
+  await Promise.all([mapas, compila(N, despacio)]);
+}
+async function compila(N, despacio) {
+  const piezas = new Map(), todo = []; let t0 = performance.now();
+  const turnoDe = async () => { if (despacio && performance.now() - t0 > 2) { await otroCuadro(); t0 = performance.now(); } return !N.suelto; };
+  for (const g of [N.planeta.group, N.fuera]) g.traverse((o) => { if (o.material) piezas.set(o.material, o); });
+  for (const o of piezas.values()) if (await turnoDe()) todo.push(R.compileAsync({ traverse: (f) => f(o), traverseVisible: (f) => f(o) }, camara, escena)); // esa pieza sola, sin sus hijas
+  await Promise.all(todo);
+  for (const m of piezas.keys()) if (await turnoDe()) R.properties.get(m).currentProgram?.getUniforms(); // la primera consulta espera a la tarjeta: mejor ahora que al llegar
+}
+function suelta(N) { N.suelto = true; Promise.all([N.lista, N.historia]).then(() => { N.civ?.dispose(); N.fuera.removeFromParent(); N.planeta.dispose(); }); }
 
 /** Mientras se mira un planeta, se deja listo el siguiente. */
-function reservaSiguiente() {
+let busqueda = 0;
+async function reservaSiguiente() {
   if (reserva || document.hidden || pausado) return;
-  reserva = crea(proxima());
+  const yo = ++busqueda, sigue = () => yo === busqueda && !reserva && !viaje && !pausado, q = rumbo();
+  const s = q.semilla ?? await buscaPoco(q.vale, q.evita, sigue);
+  if (sigue()) reserva = crea(s ?? randomSeed());
 }
-function tiraReserva() { if (reserva) { suelta(reserva); reserva = null; } }
+function tiraReserva() { busqueda++; if (reserva) { suelta(reserva); reserva = null; } }
 
 async function viajar(semilla, { sitio = null } = {}) {
   semilla = normalizeSeed(semilla);
@@ -470,12 +500,12 @@ function encuadra() {
 function llega(N) {
   const viejo = P; P = N;
   if (viejo) { balsa.remove(viejo.planeta.group); suelta(viejo); }
-  balsa.position.set(0, 0, 0); balsa.add(N.planeta.group);
+  balsa.position.set(0, 0, 0); balsa.add(N.planeta.group); escena.add(N.fuera);
   const rng = makeRng(N.semilla, 'cielo-demo'), par = rng.pick(NEBULOSAS);
   uCielo.uA.value.set(par[0]); uCielo.uB.value.set(par[1]);
   cielo.rotation.set(rng() * 6.28, rng() * 6.28, rng() * 6.28);
   sol.material.uniforms.uCol.value.set(N.estrella.color);
-  if (CIV) ponCivilizacion(N);
+  ponCivilizacion(N); N.civ?.setResolution(H * pr);
   const t = toma(N);
   N.planeta.update(0); N.planeta.group.updateMatrixWorld(true); N.planeta.encuadre(ultimoEncuadre);
   const dir = tA.set(...t.camara).normalize();
@@ -488,7 +518,8 @@ function llega(N) {
   mando.minDistance = ultimoEncuadre.radio * 0.3; mando.maxDistance = distancia * 6;
   viaje = { fase: 'llegada', t: 0 };
   if (quieto) { lienzo.style.opacity = 1; viaje.t = 9; }
-  pintaFicha(); $('#pie').hidden = N.gas; if (NAVE) $('#pie').href = `${NAVE}${N.meta.tipo}--${N.semilla}`;
+  if (viejo && !quieto) otroCuadro().then(() => { if (P === N) pintaFicha(); }); else pintaFicha(); // la ficha está escondida al llegar: no hace falta en el mismo fotograma
+  $('#pie').hidden = N.gas; if (NAVE) $('#pie').href = `${NAVE}${N.meta.tipo}--${N.semilla}`;
   apuntaVisto(N.semilla);
   callaHash = true; location.hash = N.semilla; setTimeout(() => { callaHash = false; }, 60);
   setTimeout(() => $('#carga').classList.add('fuera'), 60);
@@ -531,12 +562,20 @@ function cuerpos() {
 /* ------------------------------------------------------------------ */
 const pideCiv = import(VECINOS + 'civilizaciones.js').then((m) => { CIV = m; if (P && !P.civ) { ponCivilizacion(P); pintaCiv(); } }).catch(() => {});
 const habitado = (meta, semilla) => !!(meta.civilizacion || CIV?.civilizationSpec(semilla, meta).existe);
-function ponCivilizacion(N, forzada = false) {
-  if (!CIV || N.civ || !(forzada || habitado(N.meta, N.semilla))) return;
+function ponCivilizacion(N, { forzada = false, porPartes = false } = {}) {
+  if (!CIV || N.civ || (N.desierto && !forzada)) return;
+  if (!forzada && !habitado(N.meta, N.semilla)) { N.desierto = true; return; }
   try {
     N.civ = CIV.createCivilization(N.semilla, N.meta, { star: { position: sol.position, radius: 9 }, detalle: calidad });
-    N.civ.attach(N.planeta, { scene: escena }); N.civ.setResolution(R.getDrawingBufferSize(new THREE.Vector2()).y);
+    N.civ.attach(N.planeta, { scene: N.fuera, porPartes }); N.civ.setResolution(H * pr);
   } catch (e) { console.warn('[civilizaciones]', e); N.civ = null; }
+}
+/** Deja hecho y compilado, escondido, todo lo que enseñará su historia al avanzar. Una vez por planeta. */
+function historiaLista(N) {
+  return N.historia ??= (async () => {
+    await N.civ.anticipar?.(3, otroCuadro);
+    await Promise.race([compila(N, true), espera(5000)]);
+  })().catch((e) => console.warn('[civilizaciones]', e));
 }
 
 /* ------------------------------------------------------------------ */
@@ -603,8 +642,9 @@ function pintaCiv() {
   if (!P.civ) {
     caja.innerHTML = `<h2>Civilización</h2><p>Aquí no vive nadie, que se sepa.</p><div class="fila"><button>Sembrar una civilización</button></div>`;
     $('button', caja).onclick = () => {
-      ponCivilizacion(P, true); if (!P.civ) return nota('Esta vez no ha prendido.');
-      P.civ.setEstado('viva'); P.civ.setNivel(0.02); pintaCiv(); sube = { n: 0.02, fin: 1.7 }; if (!noche) cambiaNoche(true);
+      ponCivilizacion(P, { forzada: true }); if (!P.civ) return nota('Esta vez no ha prendido.');
+      P.civ.setEstado('viva'); P.civ.setNivel(0.02); pintaCiv(); if (!noche) cambiaNoche(true);
+      const va = sube = { n: 0.02, fin: 1.7, espera: true }; historiaLista(P).then(() => { va.espera = false; });
     };
     return;
   }
@@ -612,7 +652,8 @@ function pintaCiv() {
     <label for="historia">Su historia, de las primeras hogueras a las estrellas</label><input id="historia" type="range" min="0" max="3" step="0.01"><div class="hitos"><span>Hogueras</span><span>Planeta</span><span>Estrella</span><span>Galaxia</span></div>
     <div class="fila"><button data-ruinas aria-pressed="false">Ver la casa vacía</button></div>`;
   const r = $('#historia'); r.value = P.civ.nivel;
-  r.oninput = () => { sube = null; P.civ.setNivel(+r.value); textosCiv(); };
+  const N = P; caja.onpointerenter = r.onfocus = () => historiaLista(N);
+  r.oninput = async () => { sube = null; await historiaLista(N); if (P === N && !sube) { N.civ.setNivel(+r.value); textosCiv(); } };
   $('[data-ruinas]', caja).onclick = (e) => { const ex = P.civ.estado !== 'extinta'; P.civ.setEstado(ex ? 'extinta' : 'viva'); e.target.setAttribute('aria-pressed', String(ex)); textosCiv(); };
   $('[data-ruinas]', caja).setAttribute('aria-pressed', String(P.civ.estado === 'extinta'));
   textosCiv();
@@ -746,7 +787,7 @@ function cuadro(t) {
     }
   }
   if (giroLuz) { giroLuz.t += dt / (quieto ? 0.01 : 2.2); const k = suave(Math.min(1, giroLuz.t)); ponLuz(tA.copy(giroLuz.ini).applyAxisAngle(giroLuz.eje, giroLuz.ang * k)); if (giroLuz.t >= 1) giroLuz = null; }
-  if (sube && P?.civ) { sube.n = Math.min(sube.fin, sube.n + dt * 0.28); P.civ.setNivel(sube.n); const r = $('#historia'); if (r) r.value = sube.n; if ((sube.c = (sube.c ?? 0) + dt) > 0.5 || sube.n >= sube.fin) { sube.c = 0; textosCiv(); } if (sube.n >= sube.fin) sube = null; }
+  if (sube && !sube.espera && P?.civ) { sube.n = Math.min(sube.fin, sube.n + dt * 0.28); P.civ.setNivel(sube.n); const r = $('#historia'); if (r) r.value = sube.n; if ((sube.c = (sube.c ?? 0) + dt) > 0.5 || sube.n >= sube.fin) { sube.c = 0; textosCiv(); } if (sube.n >= sube.fin) sube = null; }
   if (P) { P.planeta.update(dt); P.civ?.update(dt); }
 
   // la cámara acompaña a lo que se mira, que se mueve
@@ -804,7 +845,7 @@ addEventListener('keydown', (e) => {
 let callaHash = false;
 const deHash = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* dirección rota */ } return h ? normalizeSeed(h) : ''; };
 addEventListener('hashchange', () => { if (callaHash || paseando) return; const s = deHash(); if (s && s !== P?.semilla) { const i = historial.lastIndexOf(s); viajar(s, i >= 0 ? { sitio: i } : {}); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) antes = 0; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; antes = 0; if (P && !viaje) reservaSiguiente(); });
 
 arranca();
 globalThis.visor = { get P() { return P; }, get viaje() { return viaje; }, get resolucion() { return pr; }, R, escena, camara, mando, viajar, siguiente, enfoca, cuerpos, busca, planetSpec, cambiaNoche, aPie, abreCatalogo };
