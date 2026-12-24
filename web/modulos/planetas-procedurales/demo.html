@@ -136,7 +136,7 @@ button:disabled{opacity:.4;cursor:default}
 .paseo .carga i::after{animation:none;width:calc(var(--k,0)*100%);transition:width .3s}
 
 /* Pantallas estrechas: la ficha pasa a ser una hoja que se despliega y los mandos bajan al pulgar */
-@media (max-width:820px){
+@media (max-width:560px),(max-width:820px) and (min-height:481px){
   :root{--barra:calc(56px + env(safe-area-inset-bottom,0px))}
   .marca{font-size:11px;letter-spacing:.14em}
   .mandos{position:fixed;left:0;right:0;bottom:0;padding:6px var(--der) calc(8px + env(safe-area-inset-bottom,0px)) var(--izq);background:linear-gradient(transparent,rgba(7,5,15,.85) 40%)}
@@ -171,7 +171,14 @@ button:disabled{opacity:.4;cursor:default}
 }
 @media (min-width:821px){.hoja .semilla{display:none}}
 @media (min-width:821px) and (max-width:1060px){.mandos .semilla input{width:7.5em}.marca i,.marca span{display:none}}
-@media (min-width:821px) and (max-height:480px){.ficha{width:280px}:root{--ficha:280px}}
+/* Móvil tumbado: hay poca altura, así que la ficha va al lado y el planeta se queda con el resto */
+@media (min-width:561px) and (max-height:480px){:root{--ficha:clamp(232px,34vw,280px)}.ficha{width:var(--ficha)}.pista{display:none}}
+@media (min-width:561px) and (max-width:820px) and (max-height:480px){
+  .marca i,.marca span,.mandos .semilla{display:none}
+  .acciones{flex-wrap:nowrap}
+  .acciones span{display:none}
+  #noche::after{content:"Noche"}#pie::after{content:"A pie"}#ocultar::after{content:"Ocultar"}#ocultar.ver::after{content:"Mostrar"}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01s!important;animation:none!important}#lienzo{transition:opacity .35s!important}}
 </style>
 </head>
@@ -229,7 +236,7 @@ const hex = (n) => `#${new THREE.Color(n).getHexString()}`;
 const colorDe = (v) => { const c = new THREE.Color(v?.colorMedio ?? 0x9988cc), h = c.getHSL({}, THREE.SRGBColorSpace); return c.setHSL(h.h, h.s, Math.max(h.l, 0.42), THREE.SRGBColorSpace); };
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tactil = matchMedia('(pointer: coarse)').matches;
-const estrecha = matchMedia('(max-width: 820px)');
+const estrecha = matchMedia('(max-width: 560px), (max-width: 820px) and (min-height: 481px)'), tumbada = matchMedia('(min-width: 561px) and (max-height: 480px)');
 const V3 = THREE.Vector3;
 try { if (parent !== self && parent.location.origin === location.origin) document.documentElement.classList.add('en-web'); } catch { /* dentro de otra página */ }
 
@@ -691,7 +698,7 @@ function marco() {
     const f = $('#ficha'), alto = limpia ? 0 : f.classList.contains('abierta') ? Math.min(H * 0.62, 560) : 104, abajo = 56 + alto, arriba = 64;
     return { W, H, libreW: W, libreH: Math.max(120, H - abajo - arriba), dx: 0, dy: (arriba - abajo) / 2 };
   }
-  const izq = limpia ? 0 : Math.min(tope(W * 0.27, 300, 380) + 16, W * 0.45);
+  const izq = limpia ? 0 : Math.min((tumbada.matches ? tope(W * 0.34, 232, 280) : tope(W * 0.27, 300, 380)) + 16, W * 0.45);
   return { W, H, libreW: W - izq, libreH: H - 96, dx: izq / 2, dy: 4 };
 }
 const corre = { x: 0, y: 0, listo: false };
