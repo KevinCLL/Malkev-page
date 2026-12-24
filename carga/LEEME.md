@@ -12,9 +12,13 @@ máquina y perfil del navegador vacío cada vez.
 - `sonda.js`: se mete en la página y cronometra lo que la hace esperar a la tarjeta gráfica.
 - `ronda.sh`: lo que mide `.github/workflows/medir-carga.yml` en una máquina Windows de GitHub cada vez que esto cambia.
 
-Con `--viajes universo,vuelo,museo,sistema,orbitas,atlas,paseo,superficie` entra además en cada uno y vuelve. Con `--mudo` la tarjeta gráfica no
-dibuja, solo compila y recibe datos: en un ordenador sin tarjeta, dibujar tapa todo lo demás. `node carga/resumen.mjs medidas-carga/tabla.json` da
-la mediana de cada caso.
+- `nave-1.9/`: los ficheros de la 1.9 a medias que no son iguales en la 1.8, para medir una contra otra. Los saca `encima.sh`; se borran cuando la
+  1.9 esté en la web.
+
+Con `--viajes universo,vuelo,museo,sistema,orbitas,atlas,paseo,superficie` entra además en cada uno y vuelve; un viaje se da por abierto cuando la
+imagen vuelve del fundido. En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás: con `--punto` se dibuja recortado a un píxel, así que
+cada sombreador se estrena de verdad y casi no cuesta, y con `--mudo` no se dibuja nada. `node carga/resumen.mjs medidas-carga/tabla.json` da la
+mediana de cada caso.
 
 En Linux el navegador trae apagada la compilación en paralelo, y sin ella la nave no pregunta por los sombreadores. `medir.mjs` la
 enciende con `--enable-angle-features=enableParallelCompileAndLink`.

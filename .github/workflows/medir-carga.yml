@@ -8,13 +8,14 @@ on:
     paths: ['carga/**', '.github/workflows/medir-carga.yml']
 permissions:
   contents: read
-concurrency:
-  group: medir-carga
-  cancel-in-progress: false
 jobs:
   medir:
     runs-on: windows-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [arranque, arranque-mudo, viajes-1, viajes-2]
     defaults:
       run:
         shell: bash
@@ -32,10 +33,10 @@ jobs:
       - run: npm install --no-save --no-package-lock --prefix carga playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: bash carga/ronda.sh nueva/web/modulos/nave-unificada
+      - run: bash carga/ronda.sh nueva/web/modulos/nave-unificada ${{ matrix.parte }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: medidas-carga
+          name: medidas-${{ matrix.parte }}
           path: medidas-carga
           retention-days: 7

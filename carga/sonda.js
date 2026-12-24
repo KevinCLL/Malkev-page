@@ -1,10 +1,12 @@
 // Se mete en la página antes que nada. Cronometra las preguntas a la tarjeta gráfica que hacen esperar a la página, cuenta los
 // programas y apunta los fotogramas, para saber cuánto y por qué estuvo parada.
 (() => {
-  const S = (window.__sonda = { h: {}, clases: {}, caras: [], enlaces: [], latidos: [], tareas: [] });
+  const S = (window.__sonda = { h: {}, clases: {}, caras: [], enlaces: [], latidos: [], tareas: [], usos: [], fundido: [], tarjeta: null });
   for (const e of ['ready', 'modules', 'loaded', 'mode', 'modeready']) addEventListener(`malkevnia:${e}`, () => { (S.h[e] ||= []).push(Math.round(performance.now())); });
   const raf = requestAnimationFrame.bind(window), latir = (t) => { S.latidos.push(Math.round(t)); raf(latir); }; raf(latir);
   try { new PerformanceObserver((l) => { for (const x of l.getEntries()) S.tareas.push([Math.round(x.startTime), Math.round(x.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* sin longtask */ }
+  // cuándo se oscurece la imagen y cuándo vuelve: un viaje no se ha abierto hasta que se ve
+  addEventListener('DOMContentLoaded', () => { const f = document.getElementById('fade'); if (f) new MutationObserver(() => S.fundido.push([Math.round(performance.now()), f.style.opacity])).observe(f, { attributes: true, attributeFilter: ['style'] }); });
   const P = WebGL2RenderingContext.prototype, NOMBRES = { 0x91b1: '¿listo?', 0x8b82: 'LINK_STATUS', 0x8b86: 'ACTIVE_UNIFORMS', 0x8b89: 'ACTIVE_ATTRIBUTES' };
   Error.stackTraceLimit = 40;   // con las 10 líneas de siempre, a menudo solo se ve Three
   const quien = () => (new Error().stack || '').split('\n').slice(3).map((l) => l.match(/([\w.-]+\.(?:js|html)):(\d+)/)).filter((m) => m && !/^(three|sonda|listos)/.test(m[1])).slice(0, 4).map((m) => `${m[1]}:${m[2]}`).join(' ← ');
@@ -16,11 +18,30 @@
   };
   const { linkProgram, getProgramParameter } = P;
   P.linkProgram = function (p) { S.enlaces.push(Math.round(performance.now())); return linkProgram.call(this, p); };
-  P.getProgramParameter = function (p, q) { const t = performance.now(), r = getProgramParameter.call(this, p, q); return medir(NOMBRES[q] || 'otro parámetro', t, r); };
-  for (const k of ['getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getProgramInfoLog', 'getShaderInfoLog', 'getUniformBlockIndex', 'readPixels', 'finish', 'getError', 'checkFramebufferStatus', 'clientWaitSync', 'getSyncParameter', 'getQueryParameter', 'getBufferSubData', 'getParameter', 'texImage2D', 'texSubImage2D', 'texStorage2D', 'bufferData', 'compileShader', 'drawElements', 'drawArrays', 'useProgram']) {
+  // la primera vez que Three pide los uniformes de un programa es su primer uso, y ahí la página espera a la cola entera
+  const usados = new WeakSet();
+  P.getProgramParameter = function (p, q) {
+    const t = performance.now(), r = getProgramParameter.call(this, p, q);
+    if (q === 0x8b86 && !usados.has(p)) { usados.add(p); S.usos.push([Math.round(t), Math.round((performance.now() - t) * 10) / 10, quien()]); }
+    return medir(NOMBRES[q] || 'otro parámetro', t, r);
+  };
+  for (const k of ['getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getProgramInfoLog', 'getShaderInfoLog', 'getUniformBlockIndex', 'readPixels', 'finish', 'getError', 'checkFramebufferStatus', 'clientWaitSync', 'getSyncParameter', 'getQueryParameter', 'getBufferSubData', 'getParameter', 'texImage2D', 'texSubImage2D', 'texStorage2D', 'texImage3D', 'texSubImage3D', 'texStorage3D', 'copyTexSubImage2D', 'generateMipmap', 'bufferData', 'bufferSubData', 'createProgram', 'shaderSource', 'compileShader', 'attachShader', 'drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer', 'useProgram', 'fenceSync', 'flush', 'getExtension']) {
     const f = P[k]; if (f) P[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); return medir(k, t, r); };
   }
+  // lo que se lee de un lienzo normal o se copia de él también puede esperar a la tarjeta
+  const C = CanvasRenderingContext2D.prototype;
+  for (const k of ['getImageData', 'putImageData', 'drawImage']) { const f = C[k]; C[k] = function (...a) { const t = performance.now(), r = f.apply(this, a); return medir('2D ' + k, t, r); }; }
+  // La nave se salta el paseo por las salas si la tarjeta gráfica va por software, y no guarda su nombre de una visita a otra. Aquí no hay
+  // tarjeta, así que se le da el de una que no existe; la pregunta se hace igual, que también espera.
+  const preguntar = P.getParameter;
+  P.getParameter = function (q) { const v = preguntar.call(this, q); if (q !== 0x9246 || !v) return v; S.tarjeta = v; return /basic render|swiftshader|llvmpipe/i.test(v) ? 'ANGLE (Tarjeta de pruebas Direct3D11 vs_5_0 ps_5_0, D3D11)' : v; };
   // «mudo»: la tarjeta compila y recibe datos, pero no dibuja nada. En un ordenador sin tarjeta gráfica es la única forma de ver lo que
   // tarda la página de verdad: allí un fotograma de la nave cuesta medio segundo, que con tarjeta son unos milisegundos.
   if (window.__mudo) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'blitFramebuffer', 'generateMipmap', 'clear', 'clearBufferfv', 'invalidateFramebuffer']) P[k] = () => {};
+  // «punto»: se dibuja todo, pero recortado a un solo píxel. Cuesta poco sin tarjeta y, al revés que mudo, cada sombreador se estrena.
+  if (window.__punto) {
+    const TIJERA = 0x0c11, { enable, disable, scissor } = P, vistos = new WeakSet();
+    P.disable = function (que) { if (que !== TIJERA) disable.call(this, que); }; P.scissor = () => {};
+    for (const L of [HTMLCanvasElement, window.OffscreenCanvas]) { const g = L?.prototype.getContext; if (g) L.prototype.getContext = function (...a) { const c = g.apply(this, a); if (c instanceof WebGL2RenderingContext && !vistos.has(c)) { vistos.add(c); enable.call(c, TIJERA); scissor.call(c, 0, 0, 1, 1); } return c; }; }
+  }
 })();

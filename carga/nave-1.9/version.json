@@ -1,0 +1,184 @@
+{
+ "construida": "2026-12-24T17:38:07",
+ "piezas": {
+  "nave-3d": {
+   "index.html": "0cbed05ce2",
+   "integracion.js": "2c3999a578"
+  },
+  "universo-3d": {
+   "ficheros": 9,
+   "modificado": "2026-12-24T14:59:16"
+  },
+  "audio-nave": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:27:31"
+  },
+  "bitacora": {
+   "ficheros": 2,
+   "modificado": "2026-11-06T21:29:08"
+  },
+  "camarote": {
+   "ficheros": 2,
+   "modificado": "2026-12-24T17:29:49"
+  },
+  "civilizaciones": {
+   "ficheros": 2,
+   "modificado": "2026-12-24T15:23:39"
+  },
+  "controles-moviles": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T20:53:43"
+  },
+  "cuerpo-fps": {
+   "ficheros": 3,
+   "modificado": "2026-12-24T07:15:06"
+  },
+  "fenomenos": {
+   "ficheros": 19,
+   "modificado": "2026-12-24T17:33:10"
+  },
+  "iluminacion": {
+   "ficheros": 17,
+   "modificado": "2026-12-24T17:14:39"
+  },
+  "intro": {
+   "ficheros": 6,
+   "modificado": "2026-12-24T07:08:59"
+  },
+  "kallax-3d": {
+   "ficheros": 2,
+   "modificado": "2026-11-06T21:30:31"
+  },
+  "libreria-3d": {
+   "ficheros": 23,
+   "modificado": "2026-12-23T21:20:11"
+  },
+  "logros": {
+   "ficheros": 6,
+   "modificado": "2026-12-24T07:42:19"
+  },
+  "mapa-nave": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:05:37"
+  },
+  "mundos-exoticos": {
+   "ficheros": 6,
+   "modificado": "2026-12-24T08:46:52"
+  },
+  "orbitas": {
+   "ficheros": 12,
+   "modificado": "2026-12-24T17:20:32"
+  },
+  "ordenador-abordo": {
+   "ficheros": 2,
+   "modificado": "2026-12-24T07:23:25"
+  },
+  "paseo-espacial": {
+   "ficheros": 17,
+   "modificado": "2026-12-24T17:33:11"
+  },
+  "planetas-hobby": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T20:58:20"
+  },
+  "planetas-procedurales": {
+   "ficheros": 1,
+   "modificado": "2026-12-24T15:23:39"
+  },
+  "recreativas": {
+   "ficheros": 13,
+   "modificado": "2026-12-24T03:44:03"
+  },
+  "rendimiento": {
+   "ficheros": 1,
+   "modificado": "2026-11-06T21:14:58"
+  },
+  "sala-cine": {
+   "ficheros": 160,
+   "modificado": "2026-11-06T21:32:05"
+  },
+  "sala-maquinas": {
+   "ficheros": 15,
+   "modificado": "2026-12-24T17:08:18"
+  },
+  "sistemas-estelares": {
+   "ficheros": 13,
+   "modificado": "2026-12-24T17:32:11"
+  },
+  "superficies": {
+   "ficheros": 3,
+   "modificado": "2026-12-24T14:53:20"
+  },
+  "tripulacion": {
+   "ficheros": 7,
+   "modificado": "2026-12-24T04:18:35"
+  },
+  "vuelo-libre": {
+   "ficheros": 1,
+   "modificado": "2026-12-24T17:33:11"
+  }
+ },
+ "parches": [
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js",
+  "index.html",
+  "index.html",
+  "index.html",
+  "index.html",
+  "modulos/kallax-3d/kallax-3d.js",
+  "modulos/kallax-3d/kallax-3d.js",
+  "integracion.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/iluminacion/montaje.js",
+  "modulos/iluminacion/montaje.js",
+  "modulos/iluminacion/sondas.js",
+  "modulos/iluminacion/reflejos.js",
+  "universo-3d/universo.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/iluminacion/texturas.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/sala-cine/sala-cine.js",
+  "modulos/sala-cine/sala-cine.js",
+  "index.html",
+  "index.html",
+  "index.html",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "integracion.js",
+  "modulos/intro/montaje.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js"
+ ],
+ "extensiones": [
+  "intro",
+  "civilizaciones",
+  "sistemas-estelares",
+  "mundos-exoticos",
+  "fenomenos",
+  "superficies",
+  "paseo-espacial",
+  "libreria-3d",
+  "iluminacion",
+  "camarote",
+  "sala-maquinas",
+  "orbitas",
+  "recreativas",
+  "tripulacion",
+  "cuerpo-fps",
+  "logros"
+ ],
+ "omitidas": {},
+ "canon": "canon: 138 cambios hechos en 38 ficheros, 19 ya estaban, 0 saltados",
+ "precargas": 180
+}

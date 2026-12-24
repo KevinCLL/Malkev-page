@@ -7,4 +7,4 @@ const casos = [...new Set(filas.map((f) => f.caso))], tabla = (que, campos) => {
   console.table(Object.fromEntries(claves.map((k) => [k, Object.fromEntries(campos.flatMap((c) => casos.map((caso) => { const v = mediana(filas.filter((f) => f.caso === caso && `${f.viaje ?? 'embarcar'} · visita ${f.visita}` === k).map((f) => n(f[c]))); return [`${c} (${caso})`, Number.isNaN(v) ? '—' : +v.toFixed(2)]; })))])));
 };
 tabla('embarcar', ['módulos listos', 'sala lista', 'página parada', 'peor parón']);
-if (filas.some((f) => f.viaje)) tabla('viaje', ['se abre', 'peor parón', 'peor ya abierto', 'compila después']);
+if (filas.some((f) => f.viaje)) tabla('viaje', ['se abre', 'peor parón', 'peor ya abierto', 'compila después', 'estrena después']);

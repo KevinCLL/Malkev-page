@@ -1,9 +1,10 @@
 // Mide la carga de la nave con y sin unos cambios, uno detrás de otro en la misma máquina.
 //
 //   node carga/medir.mjs --nave <carpeta> --caso antes --caso despues=carga/parche [--veces 2] [--visitas 2] [--nivel ultra]
-//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo]
+//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo | --punto]
 //
-// --mudo: la tarjeta gráfica no dibuja, solo compila y recibe datos. Sin tarjeta, dibujar tapa todo lo demás.
+// En un ordenador sin tarjeta gráfica, dibujar tapa todo lo demás. Con --mudo no se dibuja nada, solo se compila y se mandan datos; con
+// --punto se dibuja todo, pero recortado a un píxel: cada sombreador se estrena de verdad y casi no cuesta.
 //
 // Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual). Cada vez empieza con el perfil del
 // navegador vacío; las visitas siguientes lo reutilizan. En Linux hay que abrir el navegador con la compilación en paralelo, que
@@ -20,7 +21,7 @@ const lista = (v) => (v ?? '').split(',').filter(Boolean);
 const { values: op } = parseArgs({
   options: {
     nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '2' }, visitas: { type: 'string', default: '2' }, nivel: { type: 'string', default: 'ultra' },
-    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false },
+    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false }, punto: { type: 'boolean', default: false },
   },
 });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
@@ -45,6 +46,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
     p.on('pageerror', (e) => errores.push(e.message.slice(0, 200)));
     p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 200)); });
     if (op.mudo) await p.addInitScript(() => { window.__mudo = true; });
+    if (op.punto) await p.addInitScript(() => { window.__punto = true; });
     await p.addInitScript({ path: path.join(aqui, 'sonda.js') });
     await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);
     // three sale de una copia local si se le da: sin red, o para que la descarga no cuente
@@ -54,13 +56,13 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       await p.goto(`http://localhost:${caso.puerto}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120_000 });
       await p.waitForFunction(() => window.__sonda.h.loaded, null, { timeout: 400_000 });
       await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 60_000 });
-      await p.evaluate(() => window.Malkevnia.preparada);
+      const res = await p.evaluate(async () => { const r = await window.Malkevnia.preparada; try { return JSON.stringify({ ...r, adelanto: window.Malkevnia.adelanto?.res }); } catch { return ''; } });
       const lista = await p.evaluate(() => Math.round(performance.now()));
       await p.evaluate(() => document.getElementById('go').click());
       await p.waitForFunction(() => document.querySelector('#start')?.hidden, null, { timeout: 120_000 });
       const aBordo = await p.evaluate(() => Math.round(performance.now()));
       await p.waitForTimeout(Number(op.espera));
-      const r = await p.evaluate(() => { const M = window.Malkevnia, gl = M.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return { ...window.__sonda, arranque: M.diagnostico?.arranque, version: M.unificada, tarjeta: e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL), paralelo: !!gl.getExtension('KHR_parallel_shader_compile'), programas: M.renderer.info.programs?.length, navegador: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], hilos: navigator.hardwareConcurrency }; });
+      const r = await p.evaluate(() => { const M = window.Malkevnia, gl = M.renderer.getContext(); return { ...window.__sonda, arranque: M.diagnostico?.arranque, version: M.unificada, paralelo: !!gl.getExtension('KHR_parallel_shader_compile'), programas: M.renderer.info.programs?.length, navegador: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], hilos: navigator.hardwareConcurrency }; });
       if (!filas.length) console.log(`nave ${r.version} · ${r.navegador} · ${r.tarjeta} · ${r.hilos} hilos · compilación en paralelo: ${r.paralelo ? 'sí' : 'no'}`);
       const q = r.clases['¿listo?'] ?? { n: 0, ms: 0, peor: 0 }, par = paradas(r.latidos, 0, lista, 100), tras = paradas(r.latidos, aBordo, aBordo + Number(op.espera), 60);
       const antesDePreguntar = r.enlaces.filter((t) => t < (r.arranque?.find((f) => f.fase.trim() === 'módulos')?.desde ?? 0) + (r.arranque?.find((f) => f.fase.trim() === 'módulos')?.ms ?? 0)).length;
@@ -69,6 +71,10 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       if (r.arranque) console.log('   fases  ' + r.arranque.slice().sort((a, b) => a.desde - b.desde).map((f) => `${f.fase.trim()} ${s(f.desde)}${f.ms ? `+${(f.ms / 1000).toFixed(2)}` : ''}`).join(' · '));
       console.log('   esperas  ' + Object.entries(r.clases).filter(([, x]) => x.ms > 15).sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k} ${Math.round(x.ms)} ms en ${x.n} (peor ${Math.round(x.peor)})`).join(' · '));
       console.log('   las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, d, k, w]) => `${d} ms a los ${s(t)} ${k} ${w}`).join(' | '));
+      // quién estrena sombreadores, desde cuándo y cuánto espera
+      const por = new Map(); for (const [t, d, w] of r.usos) { const x = por.get(w) ?? [t, 0, 0]; x[1]++; x[2] += d; por.set(w, x); }
+      console.log(`   estrenos  ${r.usos.length} programas  ` + [...por].sort((a, b) => a[1][0] - b[1][0]).slice(0, 16).map(([w, [t, n, d]]) => `${n} a los ${s(t)} (${Math.round(d)} ms) ${w || 'la nave'}`).join(' | '));
+      if (res && res !== '{}') console.log('   preparación  ' + res.slice(0, 1800));
       console.log('   página parada  ' + par.map(([t, d]) => `${d} ms a los ${s(t)}`).join(' · '));
       console.log('   ya a bordo, parones de más de 60 ms  ' + (tras.map(([t, d]) => `${d} ms a los ${s(t - aBordo)}`).join(' · ') || 'ninguno'));
       if (errores.length) console.log('   ERRORES  ' + [...new Set(errores)].slice(0, 6).join(' | '));
@@ -90,18 +96,19 @@ async function viajar(p, id, caso, vez, visita) {
     await p.waitForFunction(() => { const l = window.__sonda.latidos.slice(-20); return l.length === 20 && l[19] - l[0] < 1000 && performance.now() - l[19] < 100; }, null, { timeout: 20_000 }).catch(() => console.log(`   (la nave no llega a ir fluida antes de ${id})`));
     const t0 = await p.evaluate((x) => {
       const M = window.Malkevnia, usar = (re) => window.__nave.interact.find((i) => re.test(typeof i.label === 'string' ? i.label : ''))?.run(), S = window.__sonda, ya = performance.now();
-      S.h.modeready = []; S.clases = {}; S.caras = [];
+      S.h.modeready = []; S.clases = {}; S.caras = []; S.usos = []; S.fundido = [];
       if (x === 'universo') M.openUniverse(); else if (x === 'vuelo') usar(/vuelo libre/i); else if (x === 'museo') M.descender('verdanza'); else M.bus.emit('destino', { modo: x, id: null });
       return ya;
     }, id);
     await p.waitForFunction(() => window.__sonda.h.modeready?.length, null, { timeout: 240_000 });
-    const listo = await p.evaluate(() => window.__sonda.h.modeready[0]);
+    // abierto es cuando la imagen vuelve, no cuando el viaje dice que está
+    const listo = await p.evaluate(async () => { const S = window.__sonda, dicho = S.h.modeready[0], hay = () => S.fundido.find(([t, o]) => t >= dicho - 60 && o === '0'); for (const t = performance.now(); !hay() && performance.now() - t < 20000;) await new Promise((r) => setTimeout(r, 30)); return Math.max(dicho, hay()?.[0] ?? dicho); });
     await p.waitForTimeout(3500);
-    const r = await p.evaluate(() => ({ ...window.__sonda })), par = paradas(r.latidos, t0, listo + 3500, 60);
+    const r = await p.evaluate(() => ({ ...window.__sonda })), nuevos = r.usos.filter(([t]) => t > listo + 50).length, par = paradas(r.latidos, t0, listo + 3500, 60);
     // lo que se compila con el viaje ya abierto es un tirón a la vista de todos
     const antes = r.enlaces.filter((t) => t >= t0 && t <= listo).length, tarde = r.enlaces.filter((t) => t > listo).length, vistos = paradas(r.latidos, listo + 50, listo + 3500, 60);
-    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), 'peor ya abierto': s(Math.max(0, ...vistos.map(([, d]) => d))), 'compila antes': antes, 'compila después': tarde });
-    console.log(`   ─ ${id}: ${s(listo - t0)} s hasta que se abre · ${antes} programas antes y ${tarde} después · parones ${par.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'ninguno'}`);
+    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), 'peor ya abierto': s(Math.max(0, ...vistos.map(([, d]) => d))), 'compila antes': antes, 'compila después': tarde, 'estrena después': nuevos });
+    console.log(`   ─ ${id}: ${s(listo - t0)} s hasta que se abre · ${antes} programas antes y ${tarde} después; ${nuevos} se estrenan ya abierto · parones ${par.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'ninguno'}`);
     console.log('       las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, d, k, w]) => `${d} ms a los ${s(t - t0)} ${k} ${w}`).join(' | '));
     for (let i = 0; i < 4 && (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')); i++) {
       await p.evaluate(() => { const M = window.Malkevnia; if (M.modos.actual === 'superficie' && M.superficies?.abierta) return M.superficies.cerrar(); (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click(); });
