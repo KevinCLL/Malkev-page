@@ -6,7 +6,7 @@
   "description": "Levanta la nueva malkevnia.com entera en tu ordenador con una orden (node probar), sin Docker.",
   "main": "arrancar.mjs",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=18"
   },
   "optionalDependencies": {
     "@embedded-postgres/darwin-arm64": "17.12.0-beta.19",

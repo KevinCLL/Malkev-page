@@ -219,14 +219,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sistema: [ubuntu-latest, windows-latest]
+        include:
+          - sistema: ubuntu-latest
+            node: 22
+          # Más antiguo que el que pide la web, como el de cualquiera que no lo actualice: se las tiene que arreglar
+          - sistema: windows-latest
+            node: 22.15.0
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: |
             probar/package-lock.json

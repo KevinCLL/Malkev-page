@@ -1,5 +1,5 @@
 // Levanta la nueva malkevnia.com entera en tu ordenador: web, nave, catálogo, consola del capitán y base de datos.
-// Desde la raíz del repo, con Node 22.12 o posterior y sin instalar nada más:
+// Desde la raíz del repo, sin instalar nada:
 //
 //   node probar
 //
@@ -19,12 +19,9 @@ import { createServer } from 'node:net';
 import { join, relative, resolve } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { conNodeAlDia } from './node.mjs';
 
-const [mayor, menor] = process.versions.node.split('.').map(Number);
-if (mayor < 22 || (mayor === 22 && menor < 12)) {
-  console.error(`Hace falta Node 22.12 o posterior, y tienes el ${process.versions.node}. Está en https://nodejs.org`);
-  process.exit(1);
-}
+await conNodeAlDia();
 
 const { values: opciones } = parseArgs({
   options: {
@@ -148,7 +145,9 @@ async function baseDeDatos() {
   const claveBd = join(DATOS, 'clave-postgres.txt');
   // Si la vez anterior se cerró de golpe, puede haberse quedado en marcha.
   await pararPostgres({ pg_ctl, carpeta });
-  if (opciones['de-cero']) for (const f of readdirSync(DATOS)) if (f !== 'registros') rmSync(join(DATOS, f), { recursive: true, force: true });
+  if (opciones['de-cero']) {
+    for (const f of readdirSync(DATOS)) if (f !== 'registros' && f !== 'node') rmSync(join(DATOS, f), { recursive: true, force: true });
+  }
   if (!existsSync(join(DATOS, 'postgres-listo'))) {
     rmSync(carpeta, { recursive: true, force: true });
     writeFileSync(claveBd, randomBytes(18).toString('base64url'), { mode: 0o600 });
@@ -192,7 +191,9 @@ function cerrar(codigo = 0) {
   return cerrando;
 }
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { if (!cerrando) console.log('\n  Cerrando…'); cerrar(); });
-process.on('message', (m) => { if (m === 'cerrar') cerrar(); }); // las pruebas: en Windows no hay otra forma de avisar
+// Quien la ha lanzado (las pruebas, o el Node antiguo de node.mjs) avisa así: en Windows no hay otra forma.
+process.on('message', (m) => { if (m === 'cerrar') cerrar(); });
+process.on('disconnect', () => cerrar()); // y si desaparece sin avisar, tampoco se queda nada en marcha
 
 function abrirNavegador(url) {
   if (opciones['sin-navegador'] || !process.stdout.isTTY) return;

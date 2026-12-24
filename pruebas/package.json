@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Pruebas de la nueva malkevnia.com: extremo a extremo con Playwright, humo WebGL de los módulos, Lighthouse, despliegue con Docker y lint de todo el repo.",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.23.4"
   },
   "scripts": {
     "lint": "cd .. && eslint -c pruebas/eslint.config.js --max-warnings=0 .",
