@@ -18,7 +18,7 @@ const FONT_D = '"Orbitron","Exo 2",system-ui,sans-serif';
 const FONT_B = '"Exo 2",system-ui,sans-serif';
 const FONT_M = '"JetBrains Mono",ui-monospace,monospace';
 // orden de dibujo: balizas < etiquetas y avisos < paneles < rayo y manos < punto del rayo < viñeta < aviso de pared
-const ORDEN = { arco: 900, baliza: 1150, etiqueta: 1240, aviso: 1250, toast: 1260, panel: 1300, menu: 1310, muneca: 1320, rayo: 1380, mano: 1390, retic: 1400, vineta: 2000, muro: 2100 };
+const ORDEN = { arco: 900, baliza: 1150, etiqueta: 1240, aviso: 1250, toast: 1260, panel: 1300, menu: 1310, pies: 1320, rayo: 1380, mano: 1390, muneca: 1395, retic: 1400, vineta: 2000, muro: 2100 };
 const C = { void: '#07050f', text: '#e9e2ff', muted: '#a99cd6', accent: '#b59bff', glow: '#7fd6ff', warn: '#ff8fb1', line: 'rgba(170,140,255,.42)' };
 
 /* ---------- Ajustes de confort ---------- */
@@ -291,7 +291,7 @@ export function init(renderer, scene, camera, opciones = {}) {
   const FLOOR_Y = o.floorY ?? 0;
   const ajustes = cargarAjustes();
   if (o.ajustes) Object.assign(ajustes, o.ajustes);
-  const oyentes = { enter: new Set(), exit: new Set(), select: new Set(), change: new Set(), teleport: new Set(), panel: new Set(), block: new Set() };
+  const oyentes = { enter: new Set(), exit: new Set(), select: new Set(), change: new Set(), teleport: new Set(), panel: new Set(), block: new Set(), slow: new Set() };
   const emit = (ev, d) => { for (const f of oyentes[ev] || []) { try { f(d); } catch (e) { console.error('[vr]', e); } } };
   const sonido = tipo => { try { o.sonido?.(tipo); } catch { /* opcional */ } };
 
@@ -338,8 +338,8 @@ export function init(renderer, scene, camera, opciones = {}) {
   const aviso = new Lienzo(1024, 136, 0.56, ORDEN.aviso);
   const toast = new Lienzo(1024, 184, 0.72, ORDEN.toast);
   const etiqueta = new Lienzo(1024, 128, 0.66, ORDEN.etiqueta);
-  const muneca = new Lienzo(480, 160, 0.13, ORDEN.muneca);
-  const pies = new Lienzo(640, 168, 0.5, ORDEN.muneca);
+  const muneca = new Lienzo(480, 160, 0.13, ORDEN.muneca); muneca.mat.depthTest = true;   // por delante de tu muñeca y por detrás del dedo que la toca
+  const pies = new Lienzo(640, 168, 0.5, ORDEN.pies);
   const muro = new Lienzo(768, 176, 0.62, ORDEN.muro);
   const LIENZOS = [panel, lector, menu, aviso, toast, etiqueta, muneca, pies, muro];
   for (const l of LIENZOS) raiz.add(l.mesh);
@@ -443,11 +443,12 @@ export function init(renderer, scene, camera, opciones = {}) {
   function colocarPanel() {
     const p = panelAbierto; if (!p) return;
     const s = p.sitio || {}, lec = p.lienzo === lector, d = s.dist ?? distLibre(lec ? 1.2 : 1.25);
-    colocarDelante(p.lienzo, d, s.dy ?? (lec ? -0.1 : -0.08), 1, s.lado ?? 0);
-    p.lienzo.mesh.scale.setScalar((s.escala ?? 1) * d / 1.25);
+    colocarDelante(p.lienzo, d, s.dy ?? (lec ? -0.1 : -0.08), 1, (s.lado ?? 0) * lupa());
+    p.lienzo.mesh.scale.setScalar((s.escala ?? 1) * lupa() * d / 1.25);
     if (s.inclina) p.lienzo.mesh.rotateX(-s.inclina);   // recostado, como un atril
   }
-  const colocarMenu = () => { const d = distLibre(1.1); colocarDelante(menu, d, -0.12); menu.mesh.scale.setScalar(d / 1.1); };
+  const lupa = () => (modo === 'carton' ? 1.25 : 1);   // un móvil tiene menos detalle por grado que un casco: textos más grandes
+  const colocarMenu = () => { const d = distLibre(1.1); colocarDelante(menu, d, -0.12); menu.mesh.scale.setScalar(lupa() * d / 1.1); };
 
   // Panel principal (equivalente a showPanel de la nave). Dos tamaños: normal y de lectura.
   const PIE = 112, BH = 72, LINEA = 42, UTIL = 904, NAV = 188;   // UTIL: ancho aprovechable; NAV: botones de pasar página
@@ -773,9 +774,11 @@ export function init(renderer, scene, camera, opciones = {}) {
     return Math.hypot(mx, mz);
   }
   const T_CERRAR = 0.08, T_ABRIR = 0.2;
-  function parpadeo(fn) {   // fundido corto a negro para saltar sin mareo; si ya se está cerrando, se juntan los dos
-    if (fundido?.fase === 'out') { const a = fundido.fn; fundido.fn = () => { try { a?.(); } finally { fn?.(); } }; return; }
-    fundido = { fase: 'out', t: T_CERRAR * fadeVal, fn };
+  // Fundido corto a negro para saltar sin mareo; si ya se está cerrando, se juntan los dos.
+  // `hasta(dt)`: sigue en negro mientras devuelva true (2,5 s como mucho), para lo que mueve la cámara poco a poco.
+  function parpadeo(fn, { hasta = null } = {}) {
+    if (fundido?.fase === 'out') { const a = fundido.fn; fundido.fn = () => { try { a?.(); } finally { fn?.(); } }; fundido.hasta = hasta || fundido.hasta; return; }
+    fundido = { fase: 'out', t: T_CERRAR * fadeVal, fn, hasta: hasta || fundido?.hasta || null, negro: fundido?.negro || 0 };
   }
   function saltarA(x, z, giro = 0) {   // teletransporte con parpadeo; `giro` mantiene de frente lo que mirabas
     parpadeo(() => { girar(giro, true); moverCabezaA(x, z); emit('teleport', { x, z }); });
@@ -816,6 +819,7 @@ export function init(renderer, scene, camera, opciones = {}) {
     if (h?.tipo === 'ui') return h.dedo ? undefined : clickUI(h);
     if (p.largo || panelAbierto || menuAbierto) return;
     if (h?.tipo === 'item') return usarHit(h, 'rayo', c);
+    if (captura) return;
     if (rayo === 'transient-pointer') { const s = sueloRayo(c.origen, c.dir); if (s?.ok && !parado()) { saltarA(s.p.x, s.p.z); return; } }
     const cerca = masCercano();
     if (cerca) seleccionar(cerca, 'cerca', c);
@@ -1193,7 +1197,10 @@ export function init(renderer, scene, camera, opciones = {}) {
   const composers = () => { try { const c = typeof o.composer === 'function' ? o.composer() : o.composer; return [].concat(c || []).filter(k => typeof k?.render === 'function'); } catch { return []; } };
   function interceptarDibujo() {
     const render0 = dib.render0 = renderer.render, destino0 = dib.destino0 = renderer.setRenderTarget;
-    const vista = s => (modo === 'carton' ? renderCarton(s, camVR) : render0.call(renderer, s, camVR));
+    const vista = s => {
+      const fuera = (o.ocultar?.() || []).filter(n => n?.visible); for (const n of fuera) n.visible = false;
+      try { return modo === 'carton' ? renderCarton(s, camVR) : render0.call(renderer, s, camVR); } finally { for (const n of fuera) n.visible = true; }
+    };
     renderer.setRenderTarget = function (rt, ...mas) { return destino0.call(renderer, rt === null && dib.casco && sesion ? dib.casco : rt, ...mas); };
     renderer.render = function (s, c) {
       if (!modo || carton.enStereo) return render0.call(renderer, s, c);
@@ -1223,6 +1230,20 @@ export function init(renderer, scene, camera, opciones = {}) {
   }
 
   /* =================== Entrar y salir =================== */
+  // El visor de cartón amplía la pantalla del móvil: lleva su propia nitidez, no la que la página haya bajado para ir
+  // fluida, y la página cree que hay un casco (renderer.xr.isPresenting) para que nadie cambie el tamaño del dibujo ni
+  // pinte efectos de pantalla que no sirven para dos ojos.
+  function tomarPantalla() {
+    const poner0 = renderer.setPixelRatio, tamano0 = renderer.setSize, dpr = window.devicePixelRatio || 1;
+    const sinCasco = fn => (...a) => { const era = renderer.xr.isPresenting; renderer.xr.isPresenting = false; try { return fn.apply(renderer, a); } finally { renderer.xr.isPresenting = era; } };
+    const nitidez = sinCasco(poner0); let pagina = renderer.getPixelRatio();
+    renderer.setSize = sinCasco(tamano0); renderer.setPixelRatio = v => { if (v) pagina = v; };
+    carton.nitidezMin = Math.min(dpr, o.nitidezCarton?.[0] ?? 1.2); carton.nitidezMax = Math.max(carton.nitidezMin, Math.min(dpr, o.nitidezCarton?.[1] ?? 2));
+    carton.nitidez = v => { carton.pr = v; nitidez(v); };
+    renderer.xr.isPresenting = true;
+    carton.nitidez(resol.escala = Math.min(carton.nitidezMax, Math.max(carton.nitidezMin, 1.6))); resol.escala /= carton.nitidezMax;
+    carton.soltarPantalla = () => { carton.soltarPantalla = null; renderer.xr.isPresenting = false; renderer.setPixelRatio = poner0; renderer.setSize = tamano0; renderer.setPixelRatio(pagina); };
+  }
   function capturarCamara() {
     prevCam.pos.copy(camera.position); prevCam.quat.copy(camera.quaternion);
     camVR.near = camera.near; camVR.far = camera.far; camVR.updateProjectionMatrix();
@@ -1241,7 +1262,8 @@ export function init(renderer, scene, camera, opciones = {}) {
     colocar = { x: pl?.x ?? head.x ?? 0, z: pl?.z ?? head.z ?? 0, yaw: pl?.yaw ?? 0 };
     ojosPrev = undefined; ojosMeta = null; alturaRig = 0; calibrar = 0; ultimoSync.x = NaN;
     soloMirada = false; sinMandosT = 0; ultimaMano = null; mirada.hit = mirada.objetivo = mirada.suelo = null; mirada.t = mirada.sueloT = 0;
-    resol.escala = 1; resol.suma = resol.n = resol.buenos = 0; resol.antes = 0;
+    resol.escala = resol.techo = 1; resol.suma = resol.n = resol.buenos = resol.malos = 0; resol.antes = 0; resol.subida = -1e9;
+    captura = null; if (nuevo === 'carton') tomarPantalla();
     capturarCamara(); interceptarDibujo();
     for (const l of LIENZOS) l.mesh.visible = false;
     muneca.redibujar();
@@ -1265,18 +1287,23 @@ export function init(renderer, scene, camera, opciones = {}) {
   }
   function onReset() { if (modo === 'xr' && headOk) { colocar = { x: head.x, z: head.z, yaw: headYaw }; if (ojosMeta !== null) calibrar = 0.4; } }
   // Resolución dinámica: si el casco no llega a su ritmo de imagen se baja el tamaño de cada vista y se vuelve a subir cuando sobra
-  const resol = { activa: o.resolucionDinamica !== false, escala: 1, suma: 0, n: 0, buenos: 0, antes: 0 };
+  const resol = { activa: o.resolucionDinamica !== false, escala: 1, techo: 1, suma: 0, n: 0, buenos: 0, malos: 0, antes: 0, subida: -1e9 };
   function ajustarResolucion() {
     if (!resol.activa) return;
-    const ahora = performance.now(), dtR = resol.antes ? (ahora - resol.antes) / 1000 : 0; resol.antes = ahora;
+    const ahora = performance.now(), dtR = resol.antes ? (ahora - resol.antes) / 1000 : 0, enCasco = modo === 'xr'; resol.antes = ahora;
     if (dtR > 0 && dtR < 0.5) { resol.suma += dtR; resol.n++; }
     if (resol.suma > 0.9) {
-      const meta = 1 / (sesion?.frameRate || 72);
-      if (resol.suma / resol.n > meta * 1.22) { resol.escala = Math.max(0.55, resol.escala - 0.1); resol.buenos = 0; }
-      else if (++resol.buenos >= 6 && resol.escala < 1) { resol.escala = Math.min(1, resol.escala + 0.05); resol.buenos = 3; }
+      const media = resol.suma / resol.n, meta = enCasco ? 1 / (sesion?.frameRate || 72) : 1 / 52;   // un móvil no siempre llega a 60: con 43 se queda como está
+      const min = enCasco ? 0.55 : carton.nitidezMin / carton.nitidezMax; let e = resol.escala;
+      if (media > meta * 1.22) {
+        if (ahora - resol.subida < 6000) resol.techo = Math.max(min, e - 0.05);   // lo último que se subió no cabe: ahí queda el techo
+        if (e > min + 0.005) e = Math.max(min, e - (enCasco ? 0.1 : 0.14)); else if (++resol.malos >= 3) { resol.malos = 0; emit('slow', { fps: Math.round(1 / media), meta: Math.round(1 / meta) }); }
+        resol.buenos = 0;
+      } else { resol.malos = 0; if (++resol.buenos >= 6 && e < resol.techo) { e = Math.min(resol.techo, e + 0.05); resol.buenos = 2; resol.subida = ahora; } }
+      if (e !== resol.escala) { resol.escala = e; if (!enCasco) carton.nitidez(carton.nitidezMax * e); }
       resol.suma = resol.n = 0;
     }
-    try { for (const v of renderer.xr.getFrame?.()?.getViewerPose(renderer.xr.getReferenceSpace())?.views || []) v.requestViewportScale?.(resol.escala); } catch { resol.activa = false; }
+    if (enCasco) try { for (const v of renderer.xr.getFrame?.()?.getViewerPose(renderer.xr.getReferenceSpace())?.views || []) v.requestViewportScale?.(resol.escala); } catch { resol.activa = false; }
   }
   const onSesionInicio = () => inicioComun('xr');
   const onSesionFin = () => { if (modo === 'xr') finComun(); };
@@ -1306,8 +1333,8 @@ export function init(renderer, scene, camera, opciones = {}) {
       try { screen.orientation?.unlock?.(); } catch { /* nada */ }
     }
     sincronizarJugador(true);
-    modo = null; headOk = false; colocar = null;
-    soltarDibujo(); soltarCamara();
+    modo = null; headOk = false; colocar = null; captura = null;
+    soltarDibujo(); carton.soltarPantalla?.(); soltarCamara();
     emit('exit', { modo: era });
   }
   function soltarTodo() {
@@ -1356,7 +1383,7 @@ export function init(renderer, scene, camera, opciones = {}) {
     if (modo === 'carton') orientarCarton();
     if (!leerCabeza()) return;
     actualizarAltura(dt); calcularCabeza();
-    if (modo === 'xr') ajustarResolucion();
+    ajustarResolucion();
     if (colocar && (modo !== 'carton' || carton.sensor || t > 0.6)) { colocarRig(colocar.x, colocar.z, colocar.yaw); colocar = null; }
     cambiosExternos(); posarCamara();
     bloqueoMov = Math.max(0, bloqueoMov - dt);
@@ -1364,7 +1391,7 @@ export function init(renderer, scene, camera, opciones = {}) {
     const modal = !!panelAbierto || menuAbierto;
 
     if (modo === 'xr') {
-      const manoAnda = ajustes.mano === 'diestra' ? 'left' : 'right', manoGira = manoAnda === 'left' ? 'right' : 'left';
+      const manoAnda = ajustes.mano === 'diestra' ? 'left' : 'right', manoGira = manoAnda === 'left' ? 'right' : 'left', cedidos = {};
       for (const c of ctls) {
         if (!c.src) continue;
         if (c.pulsando) {
@@ -1377,6 +1404,10 @@ export function init(renderer, scene, camera, opciones = {}) {
         let sx = ax.length >= 4 ? ax[2] : (ax[0] || 0), sy = ax.length >= 4 ? ax[3] : (ax[1] || 0);
         if (Math.abs(sx) < 0.15) sx = 0; if (Math.abs(sy) < 0.15) sy = 0;
         const btnA = !!b[4]?.pressed, btnB = !!b[5]?.pressed;
+        if (captura) {   // el gatillo es del juego salvo si al apretarlo se apuntaba a un botón
+          cedidos[c.mano] = { x: sx, y: sy, a: btnA, b: btnB, gatillo: pulsado(b, 0) && !c.pulsando?.objetivo, agarre: pulsado(b, 1), stick: pulsado(b, 3) };
+          c.prev.a = btnA; c.prev.b = btnB; continue;
+        }
         if (btnA && !c.prev.a) {   // A / X: usar lo cercano o cerrar
           if (panelAbierto) cerrarPanel(true); else if (menuAbierto) cerrarMenu();
           else { const cerca = masCercano(); if (cerca) { ultimaMano = c; seleccionar(cerca, 'cerca', c); } }
@@ -1391,10 +1422,7 @@ export function init(renderer, scene, camera, opciones = {}) {
               let fx, fz;
               if (ajustes.direccion === 'mando') { _dirM.set(0, 0, -1).transformDirection(c.ray.matrixWorld); fx = _dirM.x; fz = _dirM.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; }
               else { fx = -Math.sin(headYaw); fz = -Math.cos(headYaw); }
-              const mag = Math.min(1, Math.hypot(sx, sy)), sp = VELOCIDAD[ajustes.velocidad] * dt;
-              let mvx = (fx * -sy + -fz * sx), mvz = (fz * -sy + fx * sx);
-              const l = Math.hypot(mvx, mvz) || 1; mvx = mvx / l * mag * sp; mvz = mvz / l * mag * sp;
-              movimiento = Math.max(movimiento, moverCon(mvx, mvz) / Math.max(1e-6, VELOCIDAD.normal * dt));
+              andar(sx, sy, fx, fz, dt);
             }
           } else gestionarArcoStick(c, sx, sy, modal);
         }
@@ -1408,6 +1436,7 @@ export function init(renderer, scene, camera, opciones = {}) {
           gestionarArcoStick(c, 0, sy, modal);
         }
       }
+      if (captura) ceder(cedidos, dt);
       // rayos, hover y arcos
       rig.updateMatrixWorld(true);
       for (const c of ctls) {
@@ -1424,7 +1453,7 @@ export function init(renderer, scene, camera, opciones = {}) {
         hoverItem(c, hit?.tipo === 'item' ? hit.item : null);
         if (hit) { ponerRetic(c.retic, hit, hit.dist); c.laser.scale.set(1, 1, hit.dist); }
         else { c.retic.visible = false; c.laser.scale.set(1, 1, c.esMano ? 0.6 : 2.2); }
-        c.laser.visible = visible && !c.arco && !hit?.dedo && rayo === 'tracked-pointer';
+        c.laser.visible = visible && !c.arco && !hit?.dedo && rayo === 'tracked-pointer' && !(captura && !hit);
         c.laser.material.uniforms.uColor.value.set(hit ? C.glow : C.accent);
         c.laser.material.uniforms.uAlpha.value = hit ? 0.95 : (c.esMano ? 0.35 : 0.55);
         if (c.arco) {
@@ -1446,6 +1475,7 @@ export function init(renderer, scene, camera, opciones = {}) {
       soloMirada = !conPuntero && !punteroTransitorio && (ctls.some(c => c.src) || sinMandosT > 3);
       if (soloMirada && !antes) mostrarToast('Mira fijo lo que quieras usar', 'Sin mandos a la vista', 3600);
     }
+    if (modo === 'carton') actualizarPad(dt, modal);
     const conMirada = modo === 'carton' || soloMirada;
     actualizarPies(conMirada);
     if (conMirada) actualizarMirada(dt, modal); else { miradaRetic.visible = false; mirada.hit = null; }
@@ -1457,7 +1487,7 @@ export function init(renderer, scene, camera, opciones = {}) {
     const apuntado = conMirada ? (mirada.hit?.tipo === 'item' ? mirada.hit : null) : ctls.find(c => c.hover?.tipo === 'item')?.hover || null;
     const vecino = !modal && !apuntado ? masCercano() : null, cerca = vecino?.aviso === false ? null : vecino, txt = cerca ? String(cerca.label || 'Usar') : '';
     if (cerca !== avisoItem || txt !== avisoTexto) { avisoItem = cerca; avisoTexto = txt; aviso.redibujar(); }
-    if (cerca) { colocarDelante(aviso, distLibre(0.9), -0.34, aviso.mesh.visible ? Math.min(1, dt * 6) : 1); aviso.mesh.visible = true; }
+    if (cerca) { colocarDelante(aviso, distLibre(0.9), -0.34, aviso.mesh.visible ? Math.min(1, dt * 6) : 1); aviso.mesh.scale.setScalar(lupa()); aviso.mesh.visible = true; }
     else aviso.mesh.visible = false;
     const itApunt = apuntado?.item || null, txtA = itApunt?.label ? (apuntado.lejos ? 'Acercarse · ' : '') + itApunt.label : '';
     if (itApunt !== etiquetaItem || txtA !== etiquetaTexto) { etiquetaItem = itApunt; etiquetaTexto = txtA; etiqueta.redibujar(); }
@@ -1466,7 +1496,7 @@ export function init(renderer, scene, camera, opciones = {}) {
       else if (!itApunt.object) etiqueta.mesh.position.copy(apuntado.punto).addScaledVector(apuntado.normal, 0.05).y += 0.1 + 0.03 * apuntado.dist;
       else { const bb = _bb.setFromObject(itApunt.object); etiqueta.mesh.position.set((bb.min.x + bb.max.x) / 2, bb.max.y + 0.14, (bb.min.z + bb.max.z) / 2); }
       etiqueta.mesh.lookAt(head.x, etiqueta.mesh.position.y, head.z);
-      const d = head.distanceTo(etiqueta.mesh.position); etiqueta.mesh.scale.setScalar(THREE.MathUtils.clamp(d / 1.6, 0.8, 3));
+      const d = head.distanceTo(etiqueta.mesh.position); etiqueta.mesh.scale.setScalar(lupa() * THREE.MathUtils.clamp(d / 1.6, 0.8, 3));
       etiqueta.mesh.visible = true;
     } else etiqueta.mesh.visible = false;
     actualizarBalizas(dt, apuntado, modal);
@@ -1475,7 +1505,7 @@ export function init(renderer, scene, camera, opciones = {}) {
     if (toastDatos) {
       toastT -= dt;
       const a = THREE.MathUtils.clamp(Math.min(toastT / 0.4, (toastDatos.ms / 1000 - toastT) / 0.25), 0, 1);
-      toast.mat.opacity = a; colocarDelante(toast, 1.5, 0.28, toast.mesh.visible ? Math.min(1, dt * 3) : 1); toast.mesh.visible = a > 0.01;
+      toast.mat.opacity = a; colocarDelante(toast, 1.5, 0.28, toast.mesh.visible ? Math.min(1, dt * 3) : 1); toast.mesh.scale.setScalar(lupa()); toast.mesh.visible = a > 0.01;
       if (toastT <= 0) { toastDatos = null; toast.mesh.visible = false; }
     }
 
@@ -1487,8 +1517,9 @@ export function init(renderer, scene, camera, opciones = {}) {
     // parpadeo de teletransporte
     if (fundido) {
       fundido.t += dt;
-      if (fundido.fase === 'out') { fadeVal = Math.min(1, fundido.t / T_CERRAR); if (fundido.t >= T_CERRAR) { try { fundido.fn?.(); } catch (e) { console.error(e); } fundido = { fase: 'in', t: 0 }; } }
-      else { fadeVal = Math.max(0, 1 - fundido.t / T_ABRIR); if (fundido.t >= T_ABRIR) fundido = null; }
+      if (fundido.fase === 'out') { fadeVal = Math.min(1, fundido.t / T_CERRAR); if (fundido.t >= T_CERRAR) { const f = fundido; fundido = { fase: 'in', t: 0, hasta: f.hasta, negro: f.negro }; try { f.fn?.(); } catch (e) { console.error(e); } } }
+      else if (fundido.hasta && (fundido.negro += dt) < 2.5 && fundido.hasta(dt)) { fundido.t = 0; fadeVal = 1; }
+      else { fundido.hasta = null; fadeVal = Math.max(0, 1 - fundido.t / T_ABRIR); if (fundido.t >= T_ABRIR) fundido = null; }
     } else fadeVal = 0;
     // viñeta
     const vin = VINETA[ajustes.vineta];
@@ -1505,6 +1536,36 @@ export function init(renderer, scene, camera, opciones = {}) {
 
     sincronizarJugador(); posarCamara();
   }
+
+  // Mando Bluetooth con el visor de cartón: stick izquierdo anda, el derecho gira y salta, A usa, B vuelve atrás o abre los ajustes
+  const pad = { sel: false, atras: false, armado: true };
+  function leerPad() {
+    try { for (const g of navigator.getGamepads?.() || []) if (g?.connected && g.mapping === 'standard' && g.axes.length >= 2) return g; } catch { /* la página no lo permite */ }
+    return null;
+  }
+  const quieto = v => (Math.abs(v || 0) < 0.15 ? 0 : v), pulsado = (b, i) => !!b[i]?.pressed;
+  function actualizarPad(dt, modal) {
+    const g = leerPad(); pad.hay = !!g; if (!g) { if (captura) ceder({}, dt); return; }
+    const a = g.axes, b = g.buttons, sel = pulsado(b, 0), atras = pulsado(b, 1), x = quieto(a[0]) || pulsado(b, 15) - pulsado(b, 14), y = quieto(a[1]) || pulsado(b, 13) - pulsado(b, 12);
+    const antes = { ...pad }; pad.sel = sel; pad.atras = atras;
+    if (captura) { ceder({ left: { x, y, a: sel || pulsado(b, 2), b: atras || pulsado(b, 3), gatillo: pulsado(b, 7), agarre: pulsado(b, 6), stick: pulsado(b, 9) } }, dt); if (!modal) return; }
+    if (sel && !antes.sel && !captura) toqueMirada();
+    if (atras && !antes.atras && !captura) { if (panelAbierto) cerrarPanel(true); else menuAbierto ? cerrarMenu() : abrirMenu(); }
+    if (captura || modal || (fundido && fundido.fase === 'out')) return;
+    if ((x || y) && bloqueoMov <= 0 && !parado()) andar(x, y, -Math.sin(headYaw), -Math.cos(headYaw), dt);
+    const gx = quieto(a[2]), gy = quieto(a[3]);
+    if (pad.armado && Math.abs(gx) > 0.7) { girar(-Math.sign(gx) * rad(ajustes.giro === '45' ? 45 : 30)); pad.armado = false; }
+    else if (pad.armado && gy < -0.7) { pad.armado = false; const s = mirada.suelo; if (s?.ok && !parado()) saltarA(s.p.x, s.p.z); }
+    if (Math.abs(gx) < 0.3 && Math.abs(gy) < 0.3) pad.armado = true;
+  }
+  function andar(sx, sy, fx, fz, dt) {   // (fx, fz): hacia dónde es «adelante»
+    const mag = Math.min(1, Math.hypot(sx, sy)), sp = VELOCIDAD[ajustes.velocidad] * dt;
+    let mvx = (fx * -sy + -fz * sx), mvz = (fz * -sy + fx * sx);
+    const l = Math.hypot(mvx, mvz) || 1; mvx = mvx / l * mag * sp; mvz = mvz / l * mag * sp;
+    movimiento = Math.max(movimiento, moverCon(mvx, mvz) / Math.max(1e-6, VELOCIDAD.normal * dt));
+  }
+  let captura = null;   // quien recibe los mandos en vez de la locomoción: capture(fn)
+  function ceder(mandos, dt) { try { captura(mandos, dt); } catch (e) { console.error('[vr] capture', e); captura = null; } }
 
   let fueraT = 0;
   function vigilarPaneles(dt) {   // si te das la vuelta con un panel abierto, vuelve a ponerse delante
@@ -1634,7 +1695,9 @@ export function init(renderer, scene, camera, opciones = {}) {
   return {
     update, onSelect, on, dispose, render, teleport, set, enter: entrar, exit: salir,
     showPanel: abrirPanel, updatePanel: actualizarPanel, hidePanel: () => cerrarPanel(false), toast: mostrarToast,
-    openMenu: abrirMenu, closeMenu: () => cerrarMenu(), recenter: recentrar, blink: parpadeo, gazeDistance: distanciaVista,
+    openMenu: abrirMenu, closeMenu: () => cerrarMenu(), recenter: recentrar, blink: parpadeo,
+    /** Cede sticks y botones a fn({ left, right }, dt) mientras dure un juego; capture(null) los devuelve. */
+    capture(fn) { captura = modo && typeof fn === 'function' ? fn : null; }, gazeDistance: distanciaVista,
     get active() { return modo; },
     get presenting() { return modo !== null; },
     get settings() { return { ...ajustes }; },
@@ -1647,8 +1710,10 @@ export function init(renderer, scene, camera, opciones = {}) {
       return c ? { origin: c.origen.clone(), direction: c.dir.clone(), mano: c.mano } : { origin: head.clone(), direction: new V3(0, 0, -1).applyQuaternion(headQ), mano: null };
     },
     get dynamicResolution() { return resol.activa; }, set dynamicResolution(v) { resol.activa = !!v; if (!v) resol.escala = 1; },
+    /** ¿Hay sticks y botones? Mandos del casco o, en el visor de cartón, un mando Bluetooth. */
+    get gamepad() { return modo === 'carton' ? !!leerPad() : ctls.some(c => c.src?.gamepad && !c.esMano); },
     get inputs() { return ctls.filter(c => c.src).map(c => ({ mano: c.mano, esMano: c.esMano, apunta: c.hover?.item?.label ?? (c.hover?.boton?.label || null), agarra: c.agarre?.item?.label ?? null, arco: c.arco })); },
-    rig, controllers: ctls, soporte,
+    rig, world: raiz, controllers: ctls, soporte,
     get _interno() { return { panel, lector, menu, aviso, toast, etiqueta, muneca, pies, muro, marcador, arco, vineta, ctls, carton, balizas, mirada, miradaRetic, resol, get panelAbierto() { return panelAbierto; }, get soloMirada() { return soloMirada; }, get altura() { return { alturaRig, ojosMeta, calibrar, refTipo }; } }; },
   };
 }

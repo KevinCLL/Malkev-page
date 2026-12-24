@@ -6,6 +6,7 @@
    · cada interacción {x, z, r, label, run} lleva una marca a la que se apunta;
    · el rayo del mando hace de mirilla en las Kallax, la biblioteca, la bitácora y el cine;
    · la caja o el libro que coges va en tu mano;
+   · las recreativas se juegan con los sticks y los botones del casco;
    · los paneles y fichas HTML que abren la nave y los demás módulos se leen dentro del casco.
    Emite malkevnia:vr { active, tipo } y malkevnia:mode con mode: 'xr'. Publica M.vr (ver README.md).
    ===================================================================== */
@@ -54,7 +55,7 @@ export default async function montar(M, N = M) {
   const altoDe = it => ALTO_TRIPULANTE[it.tripulante] ?? 1.75;
   const envolver = it => {
     let w = envueltos.get(it); if (w) return w;
-    const l = rotulo(it), poster = /^Ver «/.test(l), mira = MIRILLA.find(m => m[0].test(l));
+    const l = rotulo(it), poster = /^Ver «/.test(l) || !!it.maquina, mira = MIRILLA.find(m => m[0].test(l));   // carteles y máquinas: se apunta a la pieza, sin marca
     const lejos = () => Math.hypot(vr.head.x - it.x, vr.head.z - it.z) >= (it.r ?? 1.5);
     w = {
       get x() { return it.x; }, get z() { return it.z; }, get r() { return it.r; }, get disabled() { return !!it.disabled; },
@@ -67,7 +68,7 @@ export default async function montar(M, N = M) {
   };
   let lista = [], listaHasta = 0;
   const interactuables = () => {
-    if (player.seated) return asiento();
+    if (player.seated) return recre()?.sala?.activa ? [] : asiento();
     const t = performance.now(); if (t < listaHasta) return lista;
     listaHasta = t + 250; lista = (N.interact || []).map(envolver);
     if (sala() === 'bitacora') lista = lista.concat(paginasBitacora());
@@ -78,11 +79,12 @@ export default async function montar(M, N = M) {
     const l = rotulo(it), hacer = () => { emitir('use', { label: l, sala: sala(), via: 'vr' }); it.run(); };
     manoUso = info?.mano ?? null;
     if (FUERA.test(l)) { preguntarSalida(l.split(' · ')[0], hacer); return; }
+    if (it.maquina) { sentarseAJugar(it, hacer); return; }
     hacer();
     if (/consola del capit/i.test(l)) abrirConsola();
   }
   const teclaEsc = () => ({ code: 'Escape', key: 'Escape', preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} });
-  const levantarse = () => { try { return (N.captures || []).some(f => f(teclaEsc())); } catch (e) { console.warn('VR: levantarse', e); return false; } };
+  const levantarse = () => { if (recre()?.sala?.activa) { dejarMaquina(); return true; } try { return (N.captures || []).some(f => f(teclaEsc())); } catch (e) { console.warn('VR: levantarse', e); return false; } };
 
   /* ---------- sentado en el cine (u otra butaca) ---------- */
   let ancla = null;
@@ -96,6 +98,38 @@ export default async function montar(M, N = M) {
     }
     return ancla;
   };
+
+  /* ---------- recreativas: los sticks y los botones van a la máquina ---------- */
+  const recre = () => { const x = M.extensiones?.recreativas; return x?.sala ? x : null; };
+  const pausaNegra = s => { let q = s; return dt => (q -= dt) > 0; };   // la nave acerca la cámara poco a poco: con el casco puesto eso marea, así que se hace a oscuras
+  let maquina = null;
+  function sentarseAJugar(it, hacer) {
+    if (!vr.gamepad) {
+      setTimeout(() => vr.showPanel('Sala recreativa', rotulo(it).replace(/^Jugar a /, ''), vr.active === 'carton' ? 'Para jugar con el visor de cartón hace falta un mando Bluetooth. Sin él, sal del visor y juega con los botones de la pantalla.' : 'Las máquinas se juegan con los mandos del casco: cógelos y vuelve a intentarlo.', { cierre: 'VALE' }), 0);
+      return;
+    }
+    const sala = recre()?.sala, m = sala?.maquinas?.find(q => q.id === it.maquina), fov = camera.fov;
+    vr.blink(() => {
+      // la distancia a la pantalla la calcula la máquina con el campo de visión: se le pide la de unos 62 cm
+      if (m?.tamPantalla) camera.fov = 2 * Math.atan(Math.max(m.tamPantalla.alto * 0.66, m.tamPantalla.ancho * 0.7 / camera.aspect) / 0.62) * 180 / Math.PI;
+      try { hacer(); } finally { camera.fov = fov; }
+    }, { hasta: pausaNegra(0.85) });
+  }
+  function dejarMaquina() { const x = recre(); if (x) vr.blink(() => x.salir(), { hasta: pausaNegra(0.7) }); }
+  const BOTON_MAQUINA = { a: 'Gatillo, A o X', b: 'Agarre, B o Y' };
+  function vigilarMaquina() {   // sentarse y levantarse también puede venir de fuera: un enlace, Esc o cambiar de sala
+    const sala = recre()?.sala, a = sala?.activa || null; if (a === maquina) return;
+    const antes = maquina; maquina = a;
+    if (!a) { vr.capture(null); if (antes) vr.hidePanel(); return; }
+    const pulsados = new Set(), poner = (b, si) => { if (si === pulsados.has(b)) return; si ? pulsados.add(b) : pulsados.delete(b); sala.input({ type: si ? 'down' : 'up', button: b }); };
+    vr.capture(({ left: i = {}, right: d = {} }) => {
+      const x = Math.abs(i.x || 0) > Math.abs(d.x || 0) ? i.x : d.x || 0, y = Math.abs(i.y || 0) > Math.abs(d.y || 0) ? i.y : d.y || 0;
+      poner('left', x < -0.45); poner('right', x > 0.45); poner('up', y < -0.45); poner('down', y > 0.45);
+      poner('a', !!(i.a || d.a || i.gatillo || d.gatillo)); poner('b', !!(i.b || d.b || i.agarre || d.agarre)); poner('start', !!(i.stick || d.stick));
+    });
+    const b = a.info?.mando?.botones || {}, pad = vr.active === 'carton', filas = ['Stick: mover', ...['a', 'b'].filter(k => b[k]).map(k => `${pad ? k.toUpperCase() : BOTON_MAQUINA[k]}: ${b[k].toLowerCase()}`), pad ? 'START: empezar y pausa' : 'Pulsar el stick: empezar y pausa'];
+    setTimeout(() => { if (vr.active && maquina === a) vr.showPanel('Sala recreativa', a.info?.titulo || 'Recreativa', filas.join('\n'), { cierre: 'LEVANTARSE', sitio: { dist: 0.72, dy: -0.12, lado: -0.72, escala: 0.95 }, onClose: () => { if (maquina === a) dejarMaquina(); } }); }, 1000);
+  }
 
   /* ---------- páginas del arco de la bitácora ---------- */
   let paginas = null;
@@ -162,6 +196,12 @@ export default async function montar(M, N = M) {
       const h = probar(r => m.bitacora.wall.pick(r)); if (!h) return null;
       return { ...h, item: accion('bit:' + h.r.id, `Leer «${h.r.title}»`, () => { usoComo('Leer la entrada del holopanel'); m.bitacora.wall.focus(h.r); m.bitacora.reader.open(h.r); }) };
     }
+    if (s === 'recreativa' && recre()?.sala.enRayo) {
+      const sr = recre().sala; rc.set(origen, dir); const h = sr.enRayo(rc.ray, 4), k = h?.maquina || h?.extra; if (!k) return null;
+      const it = h.maquina ? sr.interacciones.find(q => q.maquina === k.id) : sr.extras.find(q => q.id === k.id) || k, c = h.maquina ? k.centro : null; if (!it?.run) return null;
+      const d = Math.max(0.3, c ? _p.copy(c).sub(origen).dot(dir) : Math.hypot(it.x - origen.x, it.z - origen.z) * 0.8);
+      return { dist: d, normal: _d.copy(dir).negate().setY(0).normalize().clone(), item: accion('rec:' + k.id, rotulo(it), () => usar(it, { mano: manoUso }), 4) };
+    }
     if (s === 'proyeccion' && m.cine?.pick) {
       const h = probar(r => { const c = m.cine.pick(r); return c?.type === 'poster' && c.film ? c : null; }); if (!h) return null;
       return { ...h, item: accion('cine:' + h.r.index, `Ver «${h.r.film.title}»`, () => { usoComo(`Ver «${h.r.film.title}»`); m.cine.select(h.r.index); }, 9) };
@@ -177,8 +217,13 @@ export default async function montar(M, N = M) {
     eyeHeight: OJOS, wallHeight: N.H || 3, radio: 0.32,
     ojos: () => (player.seated ? player.eye ?? null : null),
     puedeMoverse: () => !player.seated && !enConsola,
-    composer: () => M.composer,
+    composer: () => M.composer, ocultar: () => cuerpo,
   });
+  // Unas piezas invisibles y lejanísimas evitan que la nave tome los paneles y las manos por muebles de una sala y los apague al salir de ella
+  for (const g of [vr.rig, vr.world]) { const lejos = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3))); lejos.position.set(1e4, 0, 1e4); lejos.visible = false; lejos.name = 'vr-lejos'; g.add(lejos); }
+  // manos y cuerpo de la vista en primera persona: en VR ya tienes los tuyos
+  let cuerpo = [], cuerpoT = 0;
+  const buscarCuerpo = () => { cuerpoT = 1; cuerpo = camera.children.filter(n => !n.isLight); for (const n of scene.children) if (n.userData.sinVR || /^cuerpo-fps/.test(n.name)) cuerpo.push(n); };
   vr.on('block', () => levantarse());
   vr.on('teleport', d => { if (d?.id) emitir('teleport', { id: d.id, via: 'vr' }); });
 
@@ -386,43 +431,45 @@ export default async function montar(M, N = M) {
   // Con un número fijo encendido no hay que recompilar materiales al cambiar de sala.
   const MAX_LUCES = esMovil() || /Quest|OculusBrowser|Pico|Android/i.test(navigator.userAgent) ? 6 : 0;
   let luces = null, lucesT = 0;
-  const ponerLuces = () => { if (!MAX_LUCES) return; luces = []; scene.traverse(l => { if ((l.isPointLight || l.isSpotLight) && l.visible) luces.push({ l, d: 0 }); }); if (luces.length <= MAX_LUCES) luces = null; lucesT = 0; };
+  const luzNueva = () => { const x = M.extensiones?.iluminacion; return !!(x && x !== true ? x.activa ?? true : x); };   // la iluminación nueva ya reparte las luces por salas
+  const ponerLuces = () => { if (!MAX_LUCES || luzNueva()) return; luces = []; scene.traverse(l => { if ((l.isPointLight || l.isSpotLight) && l.visible) luces.push({ l, d: 0 }); }); if (luces.length <= MAX_LUCES) luces = null; lucesT = 0; };
   function elegirLuces(dt) {
     if (!luces || (lucesT -= dt) > 0) return; lucesT = 0.35; const h = vr.head;
     for (const e of luces) { e.l.getWorldPosition(_p); e.d = Math.hypot(_p.x - h.x, _p.z - h.z) - (e.on ? 0.6 : 0); }
     luces.sort((a, b) => a.d - b.d).forEach((e, i) => { e.on = i < MAX_LUCES; e.l.visible = e.on; });
   }
   const quitarLuces = () => { for (const e of luces || []) e.l.visible = true; luces = null; };
+  // con otro número de luces cambian los shaders: en un casco autónomo se compilan antes de entrar, no al ponértelo
+  async function compilarCasco() {
+    if (!MAX_LUCES || !sop.xr || vr.active || luzNueva() || !renderer.compileAsync) return;
+    ponerLuces(); if (!luces) return; elegirLuces(1); let p = null;
+    try { p = renderer.compileAsync(scene, camera); } catch (e) { console.warn('VR: shaders', e); } finally { quitarLuces(); }
+    await p?.catch?.(() => {});
+  }
+
+  /* ---------- calidad: si el casco no llega a su ritmo ni con la resolución al mínimo, baja un nivel; al salir, vuelve ---------- */
+  let RP = null, nivelAntes = null;
+  vr.on('slow', async () => {
+    RP ||= await import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).catch(() => null);
+    const n = RP?.ajustes?.()?.nombre, i = RP?.NIVELES?.indexOf(n) ?? -1; if (!vr.active || i <= 0 || (RP.preferencias?.().preset ?? 'auto') !== 'auto') return;
+    nivelAntes ||= n; vr.blink(() => RP.applyPreset(null, null, RP.NIVELES[i - 1]));
+  });
+  const devolverCalidad = () => { if (!nivelAntes) return; const n = nivelAntes; nivelAntes = null; try { RP.applyPreset(null, null, n); } catch (e) { console.warn('VR: calidad', e); } };
 
   /* ---------- entrar y salir ---------- */
   const lienzo = renderer.domElement;
   const soltarRaton = si => { if (si) lienzo.requestPointerLock = () => Promise.reject(new DOMException('En realidad virtual no se captura el ratón', 'NotAllowedError')); else delete lienzo.requestPointerLock; };
-  let dibujo = null, conocido = false, puesto = false;
-  const setRender0 = M.setRender;
-  if (setRender0) {   // el dibujo a medida de la nave (iluminación) se guarda y vuelve al salir
-    const mio = fn => { dibujo = typeof fn === 'function' ? fn : null; conocido = true; if (!puesto) setRender0(dibujo); };
-    M.setRender = mio; bajas.push(() => { if (M.setRender === mio) M.setRender = setRender0; });
-  }
-  const pintar = (dt, t) => {
-    if (!dibujo) { renderer.render(scene, camera); return; }
-    if (vr.active !== 'carton') { dibujo(dt, t); return; }
-    renderer.xr.isPresenting = true;   // así un postprocesado que respeta el casco dibuja directo también para el visor
-    try { dibujo(dt, t); } finally { renderer.xr.isPresenting = false; }
-  };
   const movil = { setEnabled: null, valor: true };
   const callarMovil = si => {
     const c = M.movil; if (!c?.setEnabled) return;
     if (si && !movil.setEnabled) { movil.setEnabled = c.setEnabled; movil.valor = true; c.setEnabled.call(c, false); c.setEnabled = v => { movil.valor = v; }; }
     else if (!si && movil.setEnabled) { c.setEnabled = movil.setEnabled; movil.setEnabled = null; c.setEnabled(movil.valor); }
   };
-  const colgados = [];   // lo que otros módulos cuelgan de la cámara (manos dibujadas, visores…) no va en VR
   let ayudaT = 0;
 
   vr.on('enter', ({ modo }) => {
     raiz.classList.add('vr-dentro', modo === 'carton' ? 'vr-carton' : 'vr-casco'); volver = fuera = false;
-    ponerRayo(); ponerLuces(); callarMovil(true); engancharEstanterias();
-    if (setRender0 && (conocido || !M.extensiones?.iluminacion)) { puesto = true; setRender0(pintar); }
-    for (const h of camera.children) if (!h.isLight && h.visible) { h.visible = false; colgados.push(h); }
+    ponerRayo(); ponerLuces(); callarMovil(true); engancharEstanterias(); buscarCuerpo();
     ancla = null; enConsola = false; listaHasta = 0; ayudaT = visto() ? 0 : 1.4;
     (M.setMode || N.setMode)?.('xr', sala()); emitir('vr', { active: true, tipo: modo });
     const r = M.rooms?.[sala()]; vr.toast(r?.name || 'La Malkevnia', 'A bordo', 3000);
@@ -430,9 +477,7 @@ export default async function montar(M, N = M) {
   });
   vr.on('exit', ({ modo }) => {
     raiz.classList.remove('vr-dentro', 'vr-carton', 'vr-casco');
-    quitarRayo(); quitarLuces(); callarMovil(false); soltarRaton(false); soltarEspejo(false);
-    if (puesto) { puesto = false; setRender0(dibujo); }
-    for (const h of colgados.splice(0)) h.visible = true;
+    quitarRayo(); quitarLuces(); devolverCalidad(); maquina = null; callarMovil(false); soltarRaton(false); soltarEspejo(false);
     if (enConsola) { enConsola = false; levantarse(); }
     pasos(false); player.pitch = 0;
     N.setModal?.(!!buscarDialogo());
@@ -476,7 +521,7 @@ export default async function montar(M, N = M) {
     if (!player.seated) ancla = null;
     vr.update(dt);
     if (!vr.active) return;
-    pasos(vr.moving); elegirLuces(dt);
+    pasos(vr.moving); elegirLuces(dt); vigilarMaquina(); if ((cuerpoT -= dt) <= 0) buscarCuerpo();
     if ((dialogoT -= dt) <= 0) { dialogoT = 0.1; mirarDialogos(); }
     if (ayudaT > 0 && (ayudaT -= dt) <= 0) ayuda();
   };
@@ -527,6 +572,7 @@ html.vr-carton body>:not(#c,#termIn,[data-vr]),html.vr-carton body>:not(#c,#term
     } catch (e) { console.warn('VR: emulador', e); bEmu.disabled = false; estado.textContent = 'No se ha podido cargar el casco simulado. Hace falta conexión a internet.'; return false; }
   }
   await revisar();
+  oir('loaded', () => { Promise.resolve(M.preparada).then(compilarCasco); });
   const alCambiar = () => revisar(); navigator.xr?.addEventListener?.('devicechange', alCambiar); bajas.push(() => navigator.xr?.removeEventListener?.('devicechange', alCambiar));
   oir('pause', d => { if (d?.paused) revisar(); });
 
