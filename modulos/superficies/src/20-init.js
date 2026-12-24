@@ -157,10 +157,16 @@ function* montar(renderer, scene, camera, planeta, opts) {
   montarComposer();
 
   /* --- tiempo --- */
-  let hora = Number.isFinite(opts.hora) ? opts.hora : 16.6;
   // horas locales por segundo real: un día ≈ 24 min, algo más corto o más largo según lo que dure en el planeta
   const escalaTiempo = opts.escalaTiempo ?? (24 / 1440) * clamp(Math.pow(24 / P.duracionDia, 0.35), 0.45, 2.2);
   let multTiempo = 1;
+  let hora = Number.isFinite(opts.hora) ? opts.hora : horaDeLlegada();
+  /** La última hora de la tarde, hasta las 16,6, en la que a la plataforma le queda un minuto de sol después de bajar. Con una montaña a poniente se llega antes, y así no se pisa el suelo ya a oscuras. */
+  function horaDeLlegada() {
+    const { x, z } = campo.pad, y = campo.suelo(x, z) + 1.6, L = V3(), ritmo = P.acopladoMarea && !P.esLuna ? 0 : escalaTiempo * (P.esLuna ? 0.5 : 1);
+    const daElSol = (h) => { cielo.haciaSol(h, L); if (L.y < 0.05) return false; for (let d = 12; d < 4000; d = d * 1.04 + 2) if (campo.altura(x + L.x * d, z + L.z * d) - d * d * U.uCurv.value > y + L.y * d) return false; return true; };
+    let h = 16.6; while (h > 12 && ![20, 45, 70].every((s) => daElSol(h + s * ritmo))) h -= 0.2; return h;
+  }
   let tiempo = 0;
   let pausado = false, destruido = false, terminado = false;
   let estado = 'cargando', lento = false; // lento: el equipo no daría abasto a hacer durante la bajada el terreno de la llegada, y se hace antes de abrir

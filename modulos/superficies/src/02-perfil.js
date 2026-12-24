@@ -262,6 +262,8 @@ function crearPerfil(entrada, opts = {}) {
   if (!tierra && Array.isArray(src.paleta) && src.paleta.length >= 2) tierra = rampa4(src.paleta);
   const pSem = paletaPorSemilla(arqSup, rng);
   if (!tierra) tierra = pSem.tierra;
+  // nada en la naturaleza es más oscuro que el carbón: con un suelo casi negro, en cuanto baja el sol no se ve por dónde se anda. La tinta y el ajedrez sí lo quieren negro
+  if (!['tinta', 'tablero'].includes(ESTILO_TIPO[tipoCrudo])) tierra = tierra.map((c) => { const l = Math.max(1e-3, c.r * 0.3 + c.g * 0.59 + c.b * 0.11); return c.clone().multiplyScalar(Math.hypot(l, arqSup === 'volcan' ? 0.065 : 0.03) / l); });
   if (!mar) mar = pSem.mar;
   if (visualSup?.atmoColor != null) atmo = toColor(visualSup.atmoColor);
   else if (src.atmosfera && /^#|^0x/.test(String(src.atmosfera))) atmo = toColor(src.atmosfera);

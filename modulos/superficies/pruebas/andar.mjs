@@ -5,6 +5,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 async function una(query) {
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } }); const logs = [];
   await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, (route) => { const rel = route.request().url().split('three@0.160.0/')[1]; try { route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(DEPS + rel) }); } catch { route.fulfill({ status: 404, body: '' }); } });
+  if (process.env.MOD) await page.route('**/modulos/superficies/superficies.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(process.env.MOD) })); // medir otra versión
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   page.on('console', (m) => { const x = m.text(); if (/GPU stall|GL Driver/.test(x)) return; if (['error', 'warning'].includes(m.type())) logs.push(`[${m.type()}] ${x.slice(0, 400)}`); }); page.on('pageerror', (e) => logs.push('[pageerror] ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
   await page.goto(`http://localhost:${PUERTO}/test/foto.html?${query}&hud=1&tex=128&neb=64&bloom=0`, { waitUntil: 'load' });

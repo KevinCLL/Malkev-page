@@ -67,7 +67,7 @@ function crearHierba(P, U, Q, uPerfil, mapa, campo) {
       emis: 'totalEmissiveRadiance+=uLuzH*uBrillo*smoothstep(0.55,1.0,vHT.x)*(0.08+uNight)*(0.4+0.6*fract(vHT.y*7.0));',
       luz: `
         #if NUM_DIR_LIGHTS > 0
-        reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*pow(max(dot(-geometryViewDir,directLight.direction),0.0),3.0)*1.1*vHT.x*spSombraNube(vSpWorld);
+        reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*pow(max(dot(-geometryViewDir,directLight.direction),0.0),3.0)*1.1*vHT.x*spSo;
         #endif` });
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; grupo.add(m); mats.push(mat); mallas.push(m);
   }

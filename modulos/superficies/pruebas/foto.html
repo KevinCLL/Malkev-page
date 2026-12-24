@@ -18,7 +18,7 @@ renderer.info.autoReset = false;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1000);
 const errores = [];
-const sup = init(renderer, scene, camera, spec, { calidad: q.get('cal') || 'alta', hora: +(q.get('hora') ?? 15), render: q.get('bloom') === '0' ? false : undefined, hud: q.get('hud') === '1', sonido: false, ajustes: { texturas: +(q.get('tex') || 384), nebulosa: +(q.get('neb') || 256) }, onEvento: (t, d) => console.log('[sp] ev', t, JSON.stringify(d).slice(0, 200)) });
+const sup = init(renderer, scene, camera, spec, { calidad: q.get('cal') || 'alta', hora: q.get('hora') === 'auto' ? undefined : +(q.get('hora') ?? 15), render: q.get('bloom') === '0' ? false : undefined, hud: q.get('hud') === '1', sonido: false, ajustes: { texturas: +(q.get('tex') || 384), nebulosa: +(q.get('neb') || 256) }, onEvento: (t, d) => console.log('[sp] ev', t, JSON.stringify(d).slice(0, 200)) });
 window.sup = sup; window.THREE = THREE; window.camera = camera; window.renderer = renderer; window.scene = scene;
 const P = sup.perfil;
 console.log('[sp]', P.arq, P.nombre, '|', P.tipoNombre, '| g', P.gravedad, '| T', P.temperatura, '| atm', P.densAtmo.toFixed(2), '| liq', P.liquido && P.liquido.tipo, '| flora', P.flora.tipos.join(','), P.flora.densidad.toFixed(2), '| rocas', P.rocas.tipos.join(','), '| fauna', P.fauna.tipos.join(','), P.fauna.vida.toFixed(2), '| part', P.particulas.join(','));

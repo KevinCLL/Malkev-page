@@ -68,7 +68,7 @@ liquido, particulas, clima, relieve, rugosidad, niebla, cielo }`, manda sobre lo
 | Opción | Para qué |
 |---|---|
 | `calidad` | `'alta'`, `'media'` o `'baja'`. Sin ella: media en pantallas táctiles, alta en el resto. |
-| `hora` | Hora local al llegar (0 a 24; 16,6 si no se dice). `escalaTiempo`: horas locales por segundo real. |
+| `hora` | Hora local al llegar (0 a 24). Si no se dice, la última de la tarde, hasta las 16,6, en la que a la plataforma le queda un minuto de sol al bajar de la lanzadera. `escalaTiempo`: horas locales por segundo real. |
 | `llegada: 'directa'` | Sin la secuencia de aterrizaje. |
 | `onReturn({ perfil })` | La nave ha despegado: toca cerrar. |
 | `cancelado()` | Solo en `explorar`. Se pregunta en cada respiro de la carga; si devuelve `true`, lo desmonta todo ahí mismo. |
@@ -117,6 +117,7 @@ TODO=1 node pruebas/direct3d/tirones.mjs "seed=rocio&tipo=vergel&cal=media" # co
 N=150 node pruebas/rotos/rotos.mjs "seed=rocio&tipo=vergel&cal=media"      # píxeles rotos: el navegador falla como una tarjeta de verdad, y dice qué material los pinta
 node pruebas/rotos/destellos.mjs "seed=rocio&tipo=vergel&cal=media"        # la bajada fotograma a fotograma: lo que se pone negro un instante y los huecos sin pintar
 node pruebas/rotos/numeros.mjs "seed=rocio&tipo=vergel"                    # la visita entera sin pintar, en 15 s: que ningún número que va a la tarjeta sea NaN
+node pruebas/dentro.mjs "seed=pino&tipo=tundra"                            # anda contra cada clase de planta, roca y ruina: la cámara no acaba dentro de ninguna
 node pruebas/negro.mjs "seed=rocio&tipo=vergel&cal=media"                  # con el bucle en marcha: cambiar de resolución o de ventana no enseña ningún fotograma negro
 node pruebas/saltos.mjs "seed=rocio&tipo=vergel&cal=media"                 # un minuto corriendo sin pintar: qué fotogramas dan demasiado trabajo a JavaScript, y qué función se lo da
 node pruebas/carga.mjs "seed=rocio&tipo=vergel&cal=alta"                 # la carga: cuánto dura cada fase y qué función hay detrás de cada parón de la página

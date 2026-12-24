@@ -140,7 +140,7 @@ function crearFauna(P, U, campo, Q, flora) {
       emis: 'totalEmissiveRadiance+=vColor*vSpDat.y*(0.22+1.5*uNight+vSpI.z)*(0.8+0.2*sin(uT*1.4+vSpI.x*30.0+vSpLoc.z))+uColL*spDib*uPat.w*(uNight*0.55+vSpI.z*0.4)*(0.55+0.45*sin(uT*1.1+vSpLoc.z*2.5+vSpI.x*20.0));',
       luz: /* glsl */`
         #if NUM_DIR_LIGHTS > 0
-        { float spTr=max(dot(-normal,directLight.direction),0.0)*0.6+pow(max(dot(-geometryViewDir,directLight.direction),0.0),4.0)*0.7; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*spTr*vSpDat.z*RECIPROCAL_PI*1.2*spSombraNube(vSpWorld); }
+        { float spTr=max(dot(-normal,directLight.direction),0.0)*0.6+pow(max(dot(-geometryViewDir,directLight.direction),0.0),4.0)*0.7; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*spTr*vSpDat.z*RECIPROCAL_PI*1.2*spSo; }
         #endif`,
       final: gel ? /* glsl */`
         { vec3 gN=inverseTransformDirection(normal,viewMatrix),gV=normalize(vSpWorld-cameraPosition); float ri=pow(clamp(1.0-abs(dot(gN,gV)),0.0,1.0),1.5);

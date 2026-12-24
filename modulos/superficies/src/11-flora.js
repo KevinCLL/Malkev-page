@@ -158,7 +158,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
       emis: 'totalEmissiveRadiance+=vColor*uTinte*vSpDat.y*(0.10+1.55*uNight)*(0.75+0.25*sin(uT*1.1+vSpH0*25.0+vSpLoc.y*1.5));',
       luz: /* glsl */`
         #if NUM_DIR_LIGHTS > 0
-        { float spTr=max(dot(-normal,directLight.direction),0.0)*0.55+pow(max(dot(-geometryViewDir,directLight.direction),0.0),4.0)*0.6; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.05,1.0,0.7)*spTr*vSpDat.z*RECIPROCAL_PI*1.25*spSombraNube(vSpWorld); }
+        { float spTr=max(dot(-normal,directLight.direction),0.0)*0.55+pow(max(dot(-geometryViewDir,directLight.direction),0.0),4.0)*0.6; reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(1.05,1.0,0.7)*spTr*vSpDat.z*RECIPROCAL_PI*1.25*spSo; }
         #endif` };
     parchear(m, U, 'planta', o); m.userData.prof = guardar(profundidad(U, 'planta', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA })); m.userData.prof.side = THREE.DoubleSide;
     return guardar(m);
@@ -241,6 +241,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
   };
 }
 
+const SIN_SILUETA = /^(arcos|ruinas|fosiles|islas|manglar|torres|antenas)$/; // lo que tiene huecos por los que se pasa, o paredes con su propio choque
 /* --- reparto por casillas --- */
 function* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const grupo = new THREE.Group(); grupo.name = 'sp-flora';
@@ -368,8 +369,25 @@ function* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
 
   /* --- consultas: colisiones y escáner --- */
   function cercanas(x, z, R, fn) { for (const c of Object.values(CAPAS)) { if (!c.esp.length) continue; const L = c.lado, a = Math.floor((x - R) / L), b2 = Math.floor((x + R) / L), d = Math.floor((z - R) / L), f = Math.floor((z + R) / L); for (let j = d; j <= f; j++) for (let i = a; i <= b2; i++) { const q = c.casillas.get(kk(i, j)); if (q) for (const it of q.it) fn(it, q, c); } } }
-  function colisiones(x, z, R, out) { // cuerpos sólidos cerca: cilindros, domos y cajas
-    out.length = 0; cercanas(x, z, R + 40, (it) => { const cs = it.e.col; if (!cs) return; for (let k = 0; k < it.p.length; k += 6) { const px = it.p[k], py = it.p[k + 1], pz = it.p[k + 2], s = it.p[k + 3], g = it.p[k + 4], sy = it.p[k + 5]; const dd = Math.hypot(px - x, pz - z); if (dd > R + it.e.talla * s * 1.5 + 30) continue; const cg = Math.cos(g), sg = Math.sin(g); for (const c of cs) { const lx = (c.x || 0) * s, lz = (c.z || 0) * s, cx = px + lx * cg + lz * sg, cz = pz - lx * sg + lz * cg, r = (c.r || Math.hypot(c.hx, c.hz)) * s; if (Math.hypot(cx - x, cz - z) > R + r) continue; out.push({ t: c.t, x: cx, z: cz, y: py + (c.y || 0) * sy, r, h: c.h * sy, hx: (c.hx || 0) * s, hz: (c.hz || 0) * s, cg, sg, e: it.e }); } } }); return out;
+  /** Hasta dónde llega una planta o una roca en cada dirección, medido en cortes de su malla a varias alturas: con eso la cámara no se mete dentro. Lo que se mece mucho (hojas, lianas) no cuenta. */
+  function silueta(e, v) {
+    const g = e.lotes[v][0].geo, p = g.attributes.position.array, sw = g.attributes.aDat.array, ix = g.index.array, bb = g.boundingBox, blando = e.palabra === 'globos' ? 9 : 0.34;
+    const n = clamp(Math.round(TAU * 2 * Math.hypot(Math.max(-bb.min.x, bb.max.x), Math.max(-bb.min.z, bb.max.z))), 24, 128), S = new Float32Array(25 * n), kl = 8 / Math.log(Math.max(4.4, bb.max.y) / 4); let rMax = 0;
+    const nivel = (y) => (y < 4 ? y * 4 : 16 + Math.log(y / 4) * kl), altura = (i) => (i <= 16 ? i / 4 : 4 * Math.exp((i - 16) / kl)); // cada 25 cm hasta los 4 m, y luego cada vez más separados
+    const marca = (i, x, z) => { const d = Math.hypot(x, z), s0 = Math.floor((Math.atan2(z, x) / TAU + 1) * n) % n, a = i * n + s0, b2 = i * n + (s0 + 1) % n; if (d > S[a]) S[a] = d; if (d > S[b2]) S[b2] = d; if (d > rMax) rMax = d; };
+    for (let k = 0; k < ix.length; k += 3) {
+      const t = [ix[k], ix[k + 1], ix[k + 2]]; if ((sw[t[0] * 4] + sw[t[1] * 4] + sw[t[2] * 4]) / 3 > blando) continue; const Y = t.map((q) => p[q * 3 + 1]);
+      for (let q = 0; q < 3; q++) if (Y[q] > -0.1) marca(Math.min(24, Math.round(nivel(Math.max(0, Y[q])))), p[t[q] * 3], p[t[q] * 3 + 2]);
+      for (let i = Math.ceil(nivel(Math.max(0, Math.min(...Y)))), fi = Math.min(24, nivel(Math.max(0, ...Y))); i <= fi; i++) {
+        const y = altura(i); let x0 = 0, z0 = 0, m = 0; for (let q = 0; q < 3; q++) { const w = (q + 1) % 3; if ((Y[q] - y) * (Y[w] - y) > 0 || Y[q] === Y[w]) continue; const u = (y - Y[q]) / (Y[w] - Y[q]), a = t[q] * 3, c = t[w] * 3, x = p[a] + (p[c] - p[a]) * u, z = p[a + 2] + (p[c + 2] - p[a + 2]) * u; if (m++) for (let l = Math.ceil(Math.hypot(x - x0, z - z0) / 0.3), o = 0; o <= l; o++) marca(i, x0 + (x - x0) * o / (l || 1), z0 + (z - z0) * o / (l || 1)); x0 = x; z0 = z; }
+      }
+    }
+    return { r: rMax, radio(x, y, z) { const f = nivel(y); if (y < 0 || f >= 24) return 0; const q = (Math.atan2(z, x) / TAU + 1) * n, a = Math.floor(f) * n, i = Math.floor(q) % n, j = (i + 1) % n; return lerp(Math.max(S[a + i], S[a + n + i]), Math.max(S[a + j], S[a + n + j]), q - Math.floor(q)); } };
+  }
+  function colisiones(x, z, R, out) { // cuerpos sólidos cerca: cilindros, domos, cajas y siluetas
+    let nuevas = 0; out.length = 0; cercanas(x, z, R + 40, (it) => {
+      if (!SIN_SILUETA.test(it.e.palabra)) { const e = it.e, bs = e.lotes[it.v][0].geo.boundingSphere, rb = Math.hypot(bs.center.x, bs.center.z) + bs.radius; let S = (e.sil ||= [])[it.v]; for (let k = 0; k < it.p.length; k += 6) { const s = it.p[k + 3], dd = Math.hypot(it.p[k] - x, it.p[k + 2] - z); if (dd > R + (S ? S.r : rb) * s) continue; if (!S) { if (nuevas++) break; S = e.sil[it.v] = silueta(e, it.v); } out.push({ t: 'silueta', x: it.p[k], y: it.p[k + 1], z: it.p[k + 2], S, s, sy: it.p[k + 5], cg: Math.cos(it.p[k + 4]), sg: Math.sin(it.p[k + 4]), e }); } }
+      const cs = it.e.col; if (!cs) return; for (let k = 0; k < it.p.length; k += 6) { const px = it.p[k], py = it.p[k + 1], pz = it.p[k + 2], s = it.p[k + 3], g = it.p[k + 4], sy = it.p[k + 5]; const dd = Math.hypot(px - x, pz - z); if (dd > R + it.e.talla * s * 1.5 + 30) continue; const cg = Math.cos(g), sg = Math.sin(g); for (const c of cs) { const lx = (c.x || 0) * s, lz = (c.z || 0) * s, cx = px + lx * cg + lz * sg, cz = pz - lx * sg + lz * cg, r = (c.r || Math.hypot(c.hx, c.hz)) * s; if (Math.hypot(cx - x, cz - z) > R + r) continue; out.push({ t: c.t, x: cx, z: cz, y: py + (c.y || 0) * sy, r, h: c.h * sy, hx: (c.hx || 0) * s, hz: (c.hz || 0) * s, cg, sg, e: it.e }); } } }); return out;
   }
   function mirar(ori, dir, alcance) { // lo que hay en el punto de mira
     let mejor = null, nota = 1e9; cercanas(ori.x, ori.z, alcance, (it) => { const e = it.e; if (e.palabra === 'cantos') return; for (let k = 0; k < it.p.length; k += 6) { const s = it.p[k + 3], h = e.talla * it.p[k + 5]; const vx = it.p[k] - ori.x, vz = it.p[k + 2] - ori.z, vy0 = it.p[k + 1] - ori.y; const dh = Math.hypot(vx, vz); if (dh > alcance + h) continue; const yy = clamp(ori.y + dir.y / Math.max(0.05, Math.hypot(dir.x, dir.z)) * dh, it.p[k + 1] + h * 0.1, it.p[k + 1] + h * 0.95) - ori.y; const l = Math.hypot(vx, yy, vz) || 1, ca = (vx * dir.x + yy * dir.y + vz * dir.z) / l; const an = Math.acos(clamp(ca, -1, 1)), tam = Math.atan2(Math.max(0.35, h * 0.3), l); if (an > tam + 0.03) continue; const n = l * (0.6 + an / tam); if (n < nota) { nota = n; mejor = { e, x: it.p[k], y: it.p[k + 1] + h * 0.55, z: it.p[k + 2], alto: h, dist: l }; } } }); return mejor;

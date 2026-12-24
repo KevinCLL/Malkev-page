@@ -29,7 +29,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     return h;
   }
   function alturaCol(c, x, z) { // altura de la parte de arriba de un obstáculo en (x, z); −∞ si no está debajo
-    const dx = x - c.x, dz = z - c.z;
+    if (c.t === 'silueta') return -Infinity; const dx = x - c.x, dz = z - c.z;
     if (c.t === 'caja') { const lx = dx * c.cg - dz * c.sg, lz = dx * c.sg + dz * c.cg; return Math.abs(lx) <= c.hx + 0.1 && Math.abs(lz) <= c.hz + 0.1 ? c.y + c.h : -Infinity; }
     const d = Math.hypot(dx, dz); if (d > c.r + (c.t === 'domo' ? 0 : 0.12)) return -Infinity;
     if (c.t === 'domo') { const k = d / c.r, s = Math.sqrt(Math.max(0, 1 - k * k)); c._p = c.h / c.r * k / Math.max(s, 0.05); return c.y + c.h * s; }
@@ -38,6 +38,11 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   function empujar(p) { // saca el cuerpo de los obstáculos que no se pueden pisar
     let toca = false;
     for (const c of cols) {
+      if (c.t === 'silueta') { // la cámara, fuera de abetos, sombreros de seta y rocas que se abren por arriba; si se cae dentro desde arriba, sale poco a poco
+        const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 1e-3; if (d > c.S.r * c.s + 0.25) continue;
+        const r = c.S.radio(dx * c.cg - dz * c.sg, (p.y + OJO - c.y) / c.sy, dx * c.sg + dz * c.cg) * c.s, hondo = r + 0.25 - d; if (r < 0.05 || hondo <= 0) continue;
+        const m = hondo < 0.6 ? hondo : Math.max(0, Math.hypot(pos.x - c.x, pos.z - c.z) - d) + 0.045; p.x += dx / d * m; p.z += dz / d * m; toca = true; continue;
+      }
       const arriba = c.y + (c.alto || c.h); if (c.t === 'disco' || arriba <= p.y + ESC && c.t !== 'domo' || c.y >= p.y + ALTO) continue;
       const dx = p.x - c.x, dz = p.z - c.z;
       if (c.t === 'caja') {

@@ -435,6 +435,9 @@ function crearCielo(P, U, cfg) {
     const cH = Math.cos(H), sH = Math.sin(H), cD = Math.cos(decl);
     return out.set(-cD * sH, eje.y * Math.sin(decl) + Math.cos(lat) * cD * cH, eje.z * Math.sin(decl) + Math.sin(lat) * cD * cH).normalize();
   }
+  const decl = P.inclinacion * Math.sin(P.estacion);
+  /** Dirección hacia el sol a una hora local. */
+  function haciaSol(hora, out) { return direccionCuerpo((hora / 24 - 0.5) * TAU, decl, out); }
   function relampago(k = 1) {
     estado.flash = 0.6 + rng() * 0.6;
     const a = rng() * TAU, r = 0.35 + rng() * 0.6; u.uFlashDir.value.set(Math.cos(a) * r, Math.sin(a) * r);
@@ -442,9 +445,7 @@ function crearCielo(P, U, cfg) {
   }
   function actualizar(hora, dt, cam, extra = {}) {
     // hora: 0..24 local
-    const H = (hora / 24 - 0.5) * TAU;
-    const decl = P.inclinacion * Math.sin(P.estacion);
-    direccionCuerpo(H, decl, _sd);
+    haciaSol(hora, _sd);
     U.uSunDir.value.copy(_sd);
     const e = _sd.y;
     estado.elev = e;
@@ -497,8 +498,11 @@ function crearCielo(P, U, cfg) {
     hemi.color.copy(zen).lerp(hor, 0.55).multiplyScalar(1.25);
     if (P.luzAmbiente) hemi.color.lerp(P.luzAmbiente, 0.4 * dia);
     hemi.groundColor.copy(sueloCol).multiplyScalar(0.30 + 0.60 * dia);
-    hemi.intensity = lerp(0.6, 1.35, dia) * lerp(0.42, 1, visDens) + (1 - dia) * 0.75;
+    // con el sol bajo casi toda la luz del suelo viene del cielo, que sigue claro: sin esto, el paisaje se queda en silueta negra
+    hemi.intensity = lerp(0.6, 1.35, dia) * lerp(0.42, 1, visDens) * (1 + 0.9 * visDens * smooth(0.42, 0.12, e) * smooth(-0.24, -0.05, e) * (1 - ecl)) + (1 - dia) * 0.75;
     hemi.color.lerp(new THREE.Color(0.20, 0.20, 0.42), (1 - dia) * 0.75);
+    // y lo que tapa una montaña recibe algo más, pero nunca tanto como lo que está al sol
+    { const l = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11; U.uFondo.value = visDens * Math.min(0.7, 0.7 * sol.intensity * _luz.y * l(sol.color) / Math.max(0.02, l(hemi.color) * hemi.intensity)); }
     if (padre) hemi.color.addScaledVector?.(padre.atmo, 0);
     // la luz sigue al jugador para las sombras, a saltos de un téxel para que no tiemblen
     _r.set(0, 1, 0).cross(_luz).normalize(); _up.copy(_luz).cross(_r).normalize();
@@ -545,7 +549,7 @@ function crearCielo(P, U, cfg) {
     const rot = (hora / 24) * TAU;
     for (const l of lunas) {
       const L = l.L;
-      const Hl = H + L.fase + U.uT.value * TAU / (L.periodo * 60);
+      const Hl = (hora / 24 - 0.5) * TAU + L.fase + U.uT.value * TAU / (L.periodo * 60);
       direccionCuerpo(Hl, L.incl * 0.8 + decl * 0.3, l.dir);
       const d = radio * 0.82;
       l.m.position.copy(cam).addScaledVector(l.dir, d);
@@ -568,5 +572,5 @@ function crearCielo(P, U, cfg) {
     for (const l of lunas) l.m.material.dispose();
     sol.shadow?.map?.dispose?.(); sol.dispose?.(); hemi.dispose?.();
   }
-  return { grupo, sol, hemi, domo, actualizar, relampago, dispose, estado, eje, uniforms: u, padreDir, lunas, luz: _luz };
+  return { grupo, sol, hemi, domo, actualizar, haciaSol, relampago, dispose, estado, eje, uniforms: u, padreDir, lunas, luz: _luz };
 }

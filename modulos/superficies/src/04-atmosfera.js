@@ -39,6 +39,7 @@ function crearUniformsComunes() {
     uCloudCov: { value: 0 },
     uSombraNube: { value: 0 },
     uSombraRel: { value: null }, uSombraRelP: { value: new THREE.Vector4(0, 0, 0, 1) }, uSombraRelQ: { value: new THREE.Vector2() }, // sombra del relieve (05-sombra.js)
+    uFondo: { value: 0 }, // luz del cielo de más donde el relieve tapa el sol
     uPtN: { value: 0 },
     uPtPos: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Vector4(0, -1e5, 0, 1)) },
     uPtCol: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Color(0, 0, 0)) },
@@ -129,21 +130,22 @@ uniform float uSombraNube;
 uniform sampler2D uSombraRel;
 uniform vec4 uSombraRelP;
 uniform vec2 uSombraRelQ;
+uniform float uFondo;
 float spSombraRelieve(vec3 wp){
   vec2 q=(wp.xz-uSombraRelP.xy)*uSombraRelP.z; float b=max(abs(q.x),abs(q.y));
   vec2 s=texture2D(uSombraRel,q+0.5).xy,d=wp.xz-cameraPosition.xz;
   float y=wp.y+dot(d,d)*uSombraRelQ.y-uSombraRelQ.x-mix(s.x,s.y,uSombraRelP.w);
   return mix(1.0,smoothstep(-4.0,-0.5,y),smoothstep(0.5,0.42,b));
 }
-float spSombraNube(vec3 wp){
-  float re=spSombraRelieve(wp);
-  if(uSombraNube<0.01)return re;
+float spNubes(vec3 wp){
+  if(uSombraNube<0.01)return 1.0;
   vec2 p=(wp.xz-cameraPosition.xz+uSunDir.xz/max(uSunDir.y,0.15)*max(uCloudH-wp.y,60.0))*0.000105+uCloudOff;
   vec4 a=texture2D(uTexN,p);
   float n=a.r*0.56+a.g*0.30+texture2D(uTexN,p*4.7+0.31).g*0.14;
   float th=mix(0.80,0.40,uCloudCov);
-  return re*(1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube);
+  return 1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube;
 }
+float spSombraNube(vec3 wp){ return spSombraRelieve(wp)*spNubes(wp); }
 `;
 
 // reflejo barato del cielo en metales, cristales y agua tranquila
@@ -204,7 +206,8 @@ function parchear(mat, U, clave, o = {}) {
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);
     if (o.emis) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emis);
-    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);{ vec3 es=reflectedLight.directSpecular*spSombraNube(vSpWorld); reflectedLight.directSpecular=es/(1.0+max(es.r,max(es.g,es.b))*0.11); }\n' + (o.luz || '');
+    // spSo: sol que llega entre el relieve y las nubes (lo usan también los parches de cada material). En la sombra de una montaña se ve más el cielo, como cuando el ojo se acostumbra
+    let luz = 'float spRe=spSombraRelieve(vSpWorld),spSo=spRe*spNubes(vSpWorld); reflectedLight.directDiffuse*=spSo; reflectedLight.indirectDiffuse*=1.0+uFondo*(1.0-spRe);\n{ vec3 es=reflectedLight.directSpecular*spSo; reflectedLight.directSpecular=es/(1.0+max(es.r,max(es.g,es.b))*0.11); }\n' + (o.luz || '');
     if (!o.sinLampara) luz += '\nreflectedLight.directDiffuse+=spLampara(vSpWorld,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);';
     fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + luz);
     fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=clamp(spAtmo(outgoingLight,vSpWorld),0.0,48.0);\n#include <opaque_fragment>');
