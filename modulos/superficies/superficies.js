@@ -3606,7 +3606,7 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil) {
     out.length = 0; cercanas(cam.x, cam.z, 26, (it) => { const e = it.e; if (!e.luz) return; for (let k = 0; k < it.p.length; k += 6) { const h = e.talla * it.p[k + 5], dx = it.p[k] - cam.x, dy = it.p[k + 1] + h * 0.6 - cam.y, dz = it.p[k + 2] - cam.z, d = Math.hypot(dx, dy, dz); if (d > 34) continue; const f = e.luz * Math.min(2.2, 0.5 + h * 0.16) / (1 + d * d * 0.012); out.push({ f, x: it.p[k], y: it.p[k + 1] + h * 0.6, z: it.p[k + 2], r: clamp(5 + h * 1.6, 5, 22), k: e.luz, c: (e.mat === 'cristal' ? C.cristal[1] : e.i % 2 ? C.luz2 : C.luz) }); } }); out.sort((a, b2) => b2.f - a.f); if (out.length > n) out.length = n; return out;
   }
   function dispose() { for (const L of lotes) { L.mesh.dispose(); L.geo.dispose(); } mats.dispose(); for (const c of Object.values(CAPAS)) c.casillas.clear(); }
-  return { grupo, update, dispose, especies, colores: C, colisiones, mirar, luces, usarCamara(c) { camara = c; }, get pendientes() { return Object.values(CAPAS).reduce((s, c) => s + c.cola.length, 0); }, lotes, CAPAS, construir, materiales: mats, refrescar() { ult.gen = -1; ult.x = 1e9; } };
+  return { grupo, update, dispose, especies, colores: C, colisiones, mirar, luces, usarCamara(c) { camara = c; }, get pendientes() { return Object.values(CAPAS).reduce((s, c) => s + c.cola.length, 0); }, lotes, CAPAS, construir, materiales: mats, escala(k) { for (const c of Object.values(CAPAS)) { c.radio0 ??= c.radio; c.radio = c.radio0 * (c.id === 'x' ? Math.max(0.7, k) : k); c.ci = null; } ult.gen = -1; }, refrescar() { ult.gen = -1; ult.x = 1e9; } };
 }
 
 /* ---------------------------------------------------------------------
@@ -4991,8 +4991,8 @@ function crearAudio() { return null; }
    init(): monta la superficie en la escena del anfitrión.
    --------------------------------------------------------------------- */
 const CALIDADES = {
-  alta:  { texturas: 1024, nebulosa: 768, mapa: 256, res: 32, minSize: 16, niveles: 9, vista: 7000, maxNodos: 1100, presupuesto: 6, sombras: 2048, sombraExt: 70, bloom: true, pr: 1.6, estrellas: 5200, flora: 1, hierba: 1, fauna: 1, particulas: 1, radioFlora: 520, radioHierba: 70 },
-  media: { texturas: 1024, nebulosa: 512, mapa: 128, res: 24, minSize: 24, niveles: 8, vista: 5000, maxNodos: 700, presupuesto: 4, sombras: 1024, sombraExt: 50, bloom: true, pr: 1.25, estrellas: 3200, flora: 0.7, hierba: 0.55, fauna: 0.75, particulas: 0.6, radioFlora: 380, radioHierba: 48 },
+  alta:  { texturas: 1024, nebulosa: 768, mapa: 256, res: 32, minSize: 16, niveles: 9, vista: 7000, maxNodos: 1100, presupuesto: 6, sombras: 2048, sombraExt: 70, bloom: true, muestras: 4, pr: 1.6, estrellas: 5200, flora: 1, hierba: 1, fauna: 1, particulas: 1, radioFlora: 520, radioHierba: 70 },
+  media: { texturas: 1024, nebulosa: 512, mapa: 128, res: 24, minSize: 24, niveles: 8, vista: 5000, maxNodos: 700, presupuesto: 4, sombras: 1024, sombraExt: 50, bloom: true, muestras: 2, pr: 1.25, estrellas: 3200, flora: 0.7, hierba: 0.55, fauna: 0.75, particulas: 0.6, radioFlora: 380, radioHierba: 48 },
   baja:  { texturas: 512, nebulosa: 256, mapa: 64, res: 16, minSize: 32, niveles: 7, vista: 3500, maxNodos: 450, presupuesto: 3, sombras: 0, sombraExt: 40, bloom: false, pr: 1, estrellas: 1800, flora: 0.45, hierba: 0, fauna: 0.5, particulas: 0.3, radioFlora: 260, radioHierba: 0 },
 };
 const esTactil = () => typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches));
@@ -5086,7 +5086,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   function montarComposer() {
     if (composer || opts.render === false || !Q.bloom) return;
     renderer.getSize(tam);
-    composer = new EffectComposer(renderer);
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(Math.max(1, tam.x), Math.max(1, tam.y), { type: THREE.HalfFloatType, samples: Q.muestras ?? 4 }));
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(tam.clone(), 0.42, 0.6, 1.0);
     composer.addPass(bloom);
@@ -5183,9 +5183,25 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
+  /** Compila los shaders y sube las texturas antes de enseñar nada: sin tirones al empezar. */
+  async function precalentar() {
+    if (destruido || opts.render === false) return;
+    const p0 = camera.position.clone(), r0 = camera.rotation.clone();
+    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
+    for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
+      if (destruido) return; const x = Math.sin(a) * 30, z = Math.cos(a) * 30; camera.position.set(x, (P.arq === 'nubes' ? base.yD : campo.altura(x, z)) + 3, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); if (flora) { flora.refrescar(); flora.update(camera.position, 0, true, 0); }
+      render(); await new Promise((r) => setTimeout(r));
+    }
+    camera.position.copy(p0); camera.rotation.copy(r0); camera.updateMatrixWorld(); flora?.refrescar();
+  }
+
   Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, hierba, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
   const api = {
-    ready, update, render, dispose, perfil: P, campo,
+    ready, update, render, dispose, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
+    /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
+    get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
+    /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
+    densidad(k) { flora?.escala(k); if (hierba) hierba.grupo.visible = k > 0.65; },
     get estado() { return estado; },
     get hora() { return hora; },
     setHora(h) { hora = ((Number(h) % 24) + 24) % 24; },
@@ -5200,6 +5216,36 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     debug,
   };
   return api;
+}
+
+/**
+ * Todo montado en un lienzo: renderer, bucle, tamaño, carga con progreso y resolución adaptable.
+ * opts: las de init() más { onCarga(0..1, texto), contenedor, adaptar = true }.
+ * Devuelve { renderer, scene, camera, composer, bloom, superficie, rendimientoPropio, start, stop, dispose }.
+ */
+export async function explorar(canvas, planeta, opts = {}) {
+  const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta'); const Q = { ...CALIDADES[calidad], ...(opts.ajustes || {}) };
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja' && !Q.bloom, powerPreference: 'high-performance' }); const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(opts.fov || 72, 1, 0.1, 1000);
+  const caja = opts.contenedor || canvas.parentElement || document.body; let vivo = true, prMax = Math.min(globalThis.devicePixelRatio || 1, Q.pr), pr = prMax, W = 0, H = 0;
+  const medir = () => { const w = Math.max(1, canvas.clientWidth || caja.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || caja.clientHeight || innerHeight); if (w === W && h === H && renderer.getPixelRatio() === pr) return; W = w; H = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sup?.composer?.setPixelRatio?.(pr); };
+  let sup = null; medir(); let ro = null; try { ro = new ResizeObserver(medir); ro.observe(caja); } catch { addEventListener('resize', medir); }
+  const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
+  const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', medir); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
+  try {
+    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); sup = init(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja });
+    let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); let t = now();
+    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.08 + 0.72 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
+    if (!vivo) return null; opts.onCarga?.(0.85, 'Preparando la entrada'); await sup.precalentar(); opts.onCarga?.(1, 'Listo');
+  } catch (e) { cerrar(); throw e; }
+  // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
+  let ant = 0, suma = 0, n = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
+  function adaptar(ms, t) {
+    if (opts.adaptar === false || ms > 250 || document.hidden) return; suma += ms; if (++n < 40) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
+    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
+    else if (m < 17.6 && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
+  }
+  const cuadro = (t) => { if (!vivo) return; const ms = ant ? t - ant : 16; ant = t; if (canvas.clientWidth !== W || canvas.clientHeight !== H) medir(); sup.update(Math.min(ms / 1000, 0.1)); adaptar(ms, t); };
+  return { renderer, scene, camera, superficie: sup, get composer() { return sup.composer; }, get bloom() { return sup.bloom; }, rendimientoPropio: true, get resolucion() { return pr; }, get densidad() { return dens; }, start() { ant = 0; tCambio = now(); renderer.setAnimationLoop(cuadro); }, stop() { renderer.setAnimationLoop(null); }, dispose: cerrar };
 }
 
 export default init;
