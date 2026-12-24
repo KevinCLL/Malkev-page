@@ -1,0 +1,10 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Saltos del atlas</title>
+<style>html, body { margin: 0; height: 100%; background: #000; }</style>
+<script type="importmap">{ "imports": { "three": "/lib/three.module.js", "three/addons/": "/lib/addons/" } }</script></head><body>
+<!-- Página de dev/saltos.mjs: abre el atlas como lo abre la nave y deja el visor en window.visor. -->
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  window.traer = () => import('../visor.js');
+  window.abrir = async (o = {}) => { const { crearVisor } = await window.traer(); window.visor = crearVisor(document.body, { modo: q.get('modo') || 'nave', adaptable: false, calidad: q.get('calidad') || 'alta', alBajar() {}, ...o }); await window.visor.listo; return window.visor.meta?.tipo; };
+  window.listo = true;
+</script></body></html>

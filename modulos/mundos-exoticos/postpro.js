@@ -7,6 +7,8 @@
 //   pp.ajustes.fuerza = 0.6;              // brillo; umbral, radio, vineta, exposicion, velo
 //   pp.dispose();
 //
+//   const prep = crearPreparador(renderer, () => vivo);   // compila y estrena programas sin parar la página (abajo del todo)
+//
 // Qué hace: pinta la escena en un búfer de media precisión con antialias (MSAA), extrae lo que brilla
 // (valores > umbral), lo difumina por niveles (bajar/subir de tamaño, filtro de 13 muestras + tienda 3×3),
 // lo suma, comprime solo las altas luces (los colores por debajo de ~0,75 quedan intactos), viñeta y tramado
@@ -19,7 +21,7 @@ const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0
 
 const BAJAR = /* glsl */`
 varying vec2 vUv;uniform sampler2D tSrc;uniform vec2 uTexel;uniform float uUmbral;uniform float uCodo;
-vec3 S(vec2 o){vec3 c=texture2D(tSrc,vUv+o*uTexel).rgb;return any(isnan(c))?vec3(0.0):clamp(c,0.0,24.0);} // un píxel roto no debe florecer
+vec3 S(vec2 o){vec3 c=texture2D(tSrc,vUv+o*uTexel).rgb;return any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800000u)))?vec3(0.0):clamp(c,0.0,24.0);} // un píxel roto (NaN o infinito) no debe florecer
 float lum(vec3 c){return dot(c,vec3(0.2126,0.7152,0.0722));}
 vec3 karis(vec3 c){return c/(1.0+lum(c));}
 void main(){
@@ -62,7 +64,7 @@ vec3 comprimir(vec3 c){
 }
 float ruido(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){
-  vec3 c=texture2D(tEscena,vUv).rgb;c=any(isnan(c))?vec3(0.0):max(c,vec3(0.0));
+  vec3 c=texture2D(tEscena,vUv).rgb;c=any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800000u)))?vec3(0.0):max(c,vec3(0.0));
   c+=texture2D(tBrillo,vUv).rgb*uFuerza;
   c*=uExposicion;
   vec2 q=(vUv-0.5)*vec2(min(uRes.x/uRes.y,1.6),1.0);
@@ -134,9 +136,111 @@ export function crearPostpro(renderer, { calidad = 'alta', fuerza = 0.55, umbral
     renderer.autoClear = autoClear;
   }
 
+  /** Manda compilar los tres programas, cada uno con el destino en el que de verdad pinta (three hace otro si cambia). Devuelve sus materiales. */
+  function lanzar(prep) {
+    const L = []; for (const [m, d] of [[mBajar, mips[0]], [mSubir, mips[0]], [mFinal, null]]) { quad.material = m; L.push(...prep.lanzar(sc, cam, sc, d)); }
+    return L;
+  }
+  /** Los dibuja por primera vez en pequeño. El último pinta en el lienzo, así que solo vale antes del primer fotograma. */
+  function estrenar() {
+    const a = mips[NIVELES - 2], b = mips[NIVELES - 1], limpiar = renderer.autoClear, ver = renderer.getViewport(new THREE.Vector4());
+    for (const m of [a, b]) { renderer.setRenderTarget(m); renderer.clear(); }
+    renderer.autoClear = false;
+    mBajar.uniforms.tSrc.value = a.texture; pasar(mBajar, b); mSubir.uniforms.tSrc.value = b.texture; pasar(mSubir, a);
+    renderer.setRenderTarget(escena); renderer.clear(); renderer.setRenderTarget(null); renderer.setViewport(0, 0, 4, 4); pasar(mFinal, null); renderer.setViewport(ver);
+    renderer.autoClear = limpiar;
+  }
+
   function dispose() {
     escena.dispose(); for (const m of mips) m.dispose();
     geo.dispose(); mBajar.dispose(); mSubir.dispose(); mFinal.dispose();
   }
-  return { render, setSize, dispose, ajustes, objetivo: escena };
+  return { render, setSize, lanzar, estrenar, dispose, ajustes, objetivo: escena };
+}
+
+/**
+ * Prepara programas y geometría sin parar la página ni la animación.
+ *
+ * Direct3D tarda en compilar cada programa, y la tarjeta no termina de prepararlo hasta que lo dibuja: si todo eso pasa en el fotograma en que
+ * aparece un mundo, la imagen se queda quieta casi medio segundo. Aquí se mandan compilar todos a la vez (`lanzar`), y según van estando se
+ * dibujan en un cuadro de 4×4, uno en cada tanda, esperando a la tarjeta entre tanda y tanda (`estrenar`). Al enseñar el mundo ya no queda nada nuevo.
+ */
+export function crearPreparador(renderer, vivo = () => true) {
+  const gl = renderer.getContext(), CAPA = 31, KB_TANDA = 1500, LIMITE = 20000;
+  const estrenados = new WeakSet(), subidas = new WeakSet(); // programas y geometrías que ya se han dibujado alguna vez
+  const despensa = new Map();       // programa → material que lo mantiene vivo, del más antiguo al más reciente
+  const programas = (m) => [...(renderer.properties.get(m).programs?.values() || [])];
+  const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** Manda compilar lo que necesita `raiz` para pintarse en `destino`, sin esperar. Devuelve sus materiales. */
+  function lanzar(raiz, camara, escena, destino) {
+    const antes = renderer.getRenderTarget(), cara = renderer.getActiveCubeFace(), nivel = renderer.getActiveMipmapLevel();
+    try { renderer.setRenderTarget(destino); return renderer.compile(raiz, camara, escena); } finally { renderer.setRenderTarget(antes, cara, nivel); }
+  }
+
+  /** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página. */
+  async function despejar() {
+    if (gl.isContextLost()) return;
+    const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), fin = performance.now() + 3000; gl.flush();
+    do await pausa(4); while (f && vivo() && performance.now() < fin && !gl.isContextLost() && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED);
+    if (f && !gl.isContextLost()) gl.deleteSync(f);
+  }
+
+  function dibujar(objetos, escena, camara, destino) {
+    const antes = [], pon = (o, k, v) => { if (o[k] !== v) { antes.push([o, k, o[k]]); o[k] = v; } };
+    for (const o of objetos) { // también lo que está escondido o vacío: si no, el tirón llegaría el día que saliera
+      o.layers.enable(CAPA); pon(o, 'frustumCulled', false);
+      if (o.isInstancedMesh && !o.count) pon(o, 'count', 1);
+      if (o.geometry.instanceCount === 0) pon(o.geometry, 'instanceCount', 1);
+      for (let q = o; q; q = q.parent) pon(q, 'visible', true);
+    }
+    const rt = renderer.getRenderTarget();
+    try { renderer.setRenderTarget(destino); renderer.render(escena, camara); } finally {
+      renderer.setRenderTarget(rt); for (const [o, k, v] of antes.reverse()) o[k] = v; for (const o of objetos) o.layers.disable(CAPA);
+    }
+  }
+
+  /**
+   * Dibuja en `destino` (un cuadro de 4×4 con el mismo formato que el de verdad) lo que hay de nuevo en `escena`, por tandas: en cada una, un
+   * programa nuevo como mucho y no más de 1,5 MB de geometría por subir. Los programas que aún se están compilando se dejan para después.
+   * `sigue` devuelve false si ya no hace falta. Resuelve en true si se ha estrenado todo.
+   */
+  async function estrenar(escena, camara, destino, sigue = () => true) {
+    const piezas = [], cam = camara.clone(), fin = performance.now() + LIMITE; cam.layers.set(CAPA);
+    escena.traverse((o) => {
+      if (!o.geometry || !o.material) return; const P = [].concat(o.material).flatMap(programas); if (subidas.has(o.geometry) && P.every((p) => estrenados.has(p))) return;
+      let kb = o.geometry.index ? o.geometry.index.array.byteLength : 0; for (const a of Object.values(o.geometry.attributes)) kb += (a.array || a.data?.array)?.byteLength || 0;
+      piezas.push({ o, P, kb: subidas.has(o.geometry) ? 0 : kb / 1024 }); subidas.add(o.geometry);
+    });
+    while (piezas.length && performance.now() < fin) {
+      const tanda = []; let nuevos = 0, kb = 0;
+      for (let i = 0; i < piezas.length; i++) {
+        const q = piezas[i], N = q.P.filter((p) => !estrenados.has(p));
+        if (tanda.length && ((N.length && nuevos) || kb + q.kb > KB_TANDA) || N.some((p) => !p.isReady())) continue;
+        tanda.push(q.o); nuevos += N.length; kb += q.kb; for (const p of N) estrenados.add(p); piezas.splice(i--, 1);
+      }
+      if (tanda.length) { dibujar(tanda, escena, cam, destino); await despejar(); } else await pausa(8);
+      if (!vivo() || !sigue()) return false;
+    }
+    return true;
+  }
+
+  /** Espera a que estén compilados, sin dibujarlos. */
+  async function esperar(materiales) {
+    const faltan = new Set(); for (const m of materiales) for (const p of programas(m)) if (!estrenados.has(p)) faltan.add(p);
+    for (const fin = performance.now() + LIMITE; vivo() && performance.now() < fin;) { for (const p of faltan) if (p.isReady()) faltan.delete(p); if (!faltan.size) return; await pausa(8); }
+  }
+
+  /**
+   * three borra un programa cuando se va el último material que lo usa, y al volver a ese tipo de mundo habría que compilarlo otra vez.
+   * El primer material de cada programa se queda aquí en vez de morirse, hasta que haya más de `tope` programas guardados.
+   */
+  function conservar(materiales, tope = 140) {
+    for (const m of materiales) for (const p of programas(m)) {
+      const d = despensa.get(p) || m; despensa.delete(p); despensa.set(p, d);
+      if (!d.userData.guardado) { d.userData.guardado = true; d.dispose = () => { d.userData.sobra = true; }; }
+    }
+    for (const [p, m] of despensa) { if (despensa.size <= tope) break; if (!m.userData.sobra) continue; for (const q of programas(m)) despensa.delete(q); despensa.delete(p); THREE.Material.prototype.dispose.call(m); }
+  }
+  return { lanzar, estrenar, esperar, despejar, conservar };
 }

@@ -558,7 +558,7 @@ export function planetSpec(seedIn, opts = {}) {
 // uMxCero siempre vale 0 (nadie le da valor). Direct3D, el compilador de Chrome en Windows, copia una función en cada sitio donde se llama y despliega
 // los bucles cuyas vueltas conoce; un bucle que empieza en uMxCero se queda en una sola copia. Con dos o tres llamadas a una función larga,
 // `for(int i=uMxCero;i<3;i++)` compila varias veces más rápido y da lo mismo.
-export const CERO_GLSL = '#ifndef MX_CERO\n#define MX_CERO\nuniform int uMxCero;\n#endif\n';
+export const CERO_GLSL = '\n#ifndef MX_CERO\n#define MX_CERO\nuniform int uMxCero;\n#endif\n'; // el salto del principio, para poder pegarlo detrás de otra línea
 export const NOISE_GLSL = CERO_GLSL + /* glsl */`
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -1047,11 +1047,6 @@ function geometriaLuna(m, detail) {
 
 const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oct: 5, nivel: 'media' }, baja: { seg: 32, oct: 3, nivel: 'baja' } };
 
-/**
- * Genera un mundo exótico completo.
- * @param {string|number} seed
- * @param {{radius?:number, detail?:'alta'|'media'|'baja', lightDirection?:THREE.Vector3, moons?:boolean, tipo?:string}} [opts]
- */
 // Red de seguridad de todos los materiales: un solo píxel infinito o NaN se convierte en una mancha enorme al pasar por el bloom.
 // Mira los bits del exponente (a tope = infinito o NaN) en vez de usar isnan: con isnan, Chrome en Windows compila todo el sombreador en modo estricto, un 20 % más
 // largo. Un max(color, 0.0) no basta: si Direct3D ve que el color no puede ser negativo, lo quita, y el NaN sale convertido en un punto a tope de brillo.
@@ -1059,8 +1054,31 @@ const SALIDA = /#include <colorspace_fragment>/, GUARDIA = `/*red*/{vec4 q=gl_Fr
   #include <colorspace_fragment>`;
 const asegura = (m) => { if (m && m.isShaderMaterial && !m.userData.seguro) { m.userData.seguro = true; m.fragmentShader = m.fragmentShader.replace(SALIDA, GUARDIA); } return m; };
 
-export function generatePlanet(seed, opts = {}) {
-  const { meta, visual } = planetSpec(seed, opts);
+/**
+ * Genera un mundo exótico completo.
+ * @param {string|number} seed
+ * @param {{radius?:number, detail?:'alta'|'media'|'baja', lightDirection?:THREE.Vector3, moons?:boolean, tipo?:string}} [opts]
+ */
+export function generatePlanet(seed, opts = {}) { const g = montar(seed, opts); let p; do p = g.next(); while (!p.done); return p.value; }
+
+/**
+ * Lo mismo que generatePlanet, repartido en ratos de unos `ms` milisegundos para no parar la imagen: la geometría de algunos mundos (la geoda, los
+ * de bloques) lleva entre 50 y 300 ms de cálculo. Resuelve en null si `sigue` devuelve false a medio camino.
+ */
+export async function generatePlanetPorPasos(seed, opts = {}, { ms = 6, sigue = () => true } = {}) {
+  const g = montar(seed, opts); let t = performance.now();
+  for (;;) {
+    const p = g.next(); if (p.done) return p.value;
+    if (performance.now() - t > ms) { await new Promise((r) => setTimeout(r)); if (!sigue()) return null; t = performance.now(); }
+  }
+}
+
+/** Los pasos de generatePlanetPorPasos, para quien quiera repartirlos a su manera (`next()` hasta que `done`). */
+export const pasosDe = (seed, opts = {}) => montar(seed, opts);
+
+// Cada `yield` es un sitio donde se puede parar a respirar. El `build` de un tipo puede ser una función corriente o, si calcula mucho, una generadora.
+function* montar(seed, opts) {
+  const { meta, visual } = planetSpec(seed, opts); yield;
   const T = BY_ID[meta.tipo];
   const detail = DETAIL[opts.detail] || DETAIL.alta;
   const radius = opts.radius ?? 1;
@@ -1088,7 +1106,7 @@ export function generatePlanet(seed, opts = {}) {
     THREE, NOISE_GLSL, CERO_GLSL, ruidosGLSL, celdasGLSL, SPHERE_VERT, LIGHT_GLSL, CITY_GLSL, lightDir, lightColor, uTime, uLightDir, uLightColor, detail, track,
     UTIL_GLSL, rng: makeRng(meta.seed, 'build:' + meta.tipo), col, hsl, meta, radius, tilt, group,
   };
-  const built = T.build(visual, ctx) || {};
+  const hecho = T.build(visual, ctx), built = (typeof hecho?.next === 'function' ? yield* hecho : hecho) || {}; yield;
   const root = built.root || new THREE.Group();
   if (built.fixed) tilt.add(built.fixed); // partes que no giran con el día (p. ej. sol interior, tormentas fijas)
   spinner.add(root);
@@ -1204,7 +1222,7 @@ export function generatePlanet(seed, opts = {}) {
   const uBrilloPlaneta = { value: new THREE.Color(visual.atmo ? visual.atmo.color : 0x8f86c8).multiplyScalar(0.8) };
   if (opts.moons !== false) {
     for (const m of visual.moons) {
-      const pivot = new THREE.Group();
+      yield; const pivot = new THREE.Group();
       pivot.rotation.z = m.inclinacion + visual.tilt * 0.5;
       const orbit = new THREE.Group();
       orbit.rotation.y = m.fase;
@@ -1327,6 +1345,8 @@ export function generatePlanet(seed, opts = {}) {
   const gravedad = {
     zonas,
     get visible() { return gVisible; },
+    /** Hace la capa sin enseñarla, para poder compilarla antes. */
+    preparar() { if (!capaG) { capaG = crearCapaGravedad(); capaG.grupo.visible = false; for (const l of capaG.lineas) l.visible = false; } },
     /** Enseña u oculta la capa (aparece y se va con un fundido). */
     mostrar(v = true) { gVisible = !!v; if (gVisible && !capaG) capaG = crearCapaGravedad(); return gVisible; },
     /** Posición en mundo del centro de la zona i, un poco por encima del suelo (para etiquetas). */
