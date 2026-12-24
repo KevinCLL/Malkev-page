@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [esperas-previa, esperas-ahora, esperas-menos1, traza-ahora, traza-exo-ahora]
+        parte: [esperas, exoticos, traza-exo-ahora]
     defaults:
       run:
         shell: bash

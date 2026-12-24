@@ -1,5 +1,6 @@
 // node espera.cjs <carpeta del módulo>…: cuánto se espera y dónde se para la página al entrar, al viajar, al volver y al cruzar un agujero de gusano, y en los segundos que siguen a la cortina.
 // En Linux, con los ms que tarda en Windows cada sombreador (MS=ms.json, de medir.mjs; con cuatro hilos de compilación); en Windows, de verdad, y dice qué llamada para la página.
+// VECES=3: repite alternando las carpetas y al final da la mediana de cada una (en la misma máquina, que de una a otra cambia mucho)
 // ENTRA=itaca VIAJA=gargantua,orion SEG=5 (cuánto se mira después de la cortina) · EXO=1 · C=alta · CORTE=40 (desde cuántos ms es un parón) · PERFIL=1: en qué función se va cada parón
 // MUDO=1 no dibuja nada: se ve solo lo que cuestan la página y los sombreadores. PUNTO=1 dibuja un solo píxel: cada sombreador se estrena y casi no cuesta (para Windows sin tarjeta).
 // Sin ninguno de los dos, lo que se hornea no se pinta: aquí tarda segundos y en una tarjeta, milisegundos.
@@ -7,7 +8,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
 (async () => {
   const D = path.join(__dirname, 'direct3d/'), windows = process.platform === 'win32', E = process.env, ENTRA = E.ENTRA || 'itaca', VIAJA = (E.VIAJA || 'gargantua').split(','), SEG = +(E.SEG || 5), CORTE = +(E.CORTE || 40);
   const espia = windows ? null : `window.__ms = ${fs.readFileSync(E.MS || D + 'd/ms.json', 'utf8')}; ${fs.readFileSync(D + 'fisgon.js', 'utf8')}`;
-  for (const mod of process.argv.slice(2)) {
+  const mods = process.argv.slice(2), VECES = +(E.VECES || 1), tabla = new Map(), apunta = (que, mod, r) => { const f = tabla.get(que) || {}; tabla.set(que, f); (f[mod] ||= []).push({ ms: r.ms, tras: Math.max(0, ...r.hasta.largas.filter(([t, d]) => t + d > r.hasta.a + 300).map((q) => q[1])), luego: Math.max(0, ...r.luego.largas.map((q) => q[1])), foto: Math.max(0, ...r.luego.fot.map((q) => q[1])), cola: Math.max(0, ...r.luego.cola.map((q) => q[1])) }); };
+  for (let vez = 0; vez < VECES; vez++) for (const mod of mods) {
     const browser = await chromium.launch(require('./navegador.cjs'));
     const page = await browser.newPage({ viewport: { width: +(E.W || 200), height: +(E.H || 130) } }); const logs = []; page.on('pageerror', (e) => logs.push('pageerror ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) logs.push(m.text().slice(0, 200)); });
     await page.addInitScript(`window.__mudo = ${!!E.MUDO}; window.__punto = ${!!E.PUNTO};`);
@@ -43,12 +45,14 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
         return camino.slice(-5).join(' > '); };
     };
     const lista = (c, busca) => { const l = c.largas.filter(([, d]) => d >= CORTE); return `peor parón ${Math.round(Math.max(0, ...c.largas.map((q) => q[1])))} · esperando a la tarjeta ${c.espera}${l.length ? ' · ' + l.map(([t, d]) => `${Math.round(d)}@${Math.round(t - c.a)}`).join(' ') : ''}` + (c.quien.length && windows ? `\n        esperas: ${c.quien.join(' | ')}` : '') + (cdp ? l.map(([t, d]) => `\n        ${Math.round(d)}@${Math.round(t - c.a)}: ${busca(t, d)}`).join('') : ''); };
-    const cuenta = (que, [r, p]) => { const b = culpable(p); console.log(`  ${que.padEnd(20)} ${r.ms} ms hasta verlo · ${lista(r.hasta, b)}`); console.log(`      los ${SEG} s siguientes: ${lista(r.luego, b)}${r.luego.fot.length ? `\n        fotogramas largos: ${r.luego.fot.map(([t, d]) => `${Math.round(d)}@${Math.round(t - r.luego.a)}`).join(' ')}` : ''}${r.luego.cola.length ? `\n        cola de la tarjeta: ${r.luego.cola.map(([t, d]) => `${Math.round(d)}@${Math.round(t - r.luego.a)}`).join(' ')}` : ''}${r.fuera.length ? `\n        ${r.fuera.join(' · ')}` : ''}`); };
+    const cuenta = (que, [r, p]) => { apunta(que, mod, r); if (VECES > 1) return; const b = culpable(p); console.log(`  ${que.padEnd(20)} ${r.ms} ms hasta verlo · ${lista(r.hasta, b)}`); console.log(`      los ${SEG} s siguientes: ${lista(r.luego, b)}${r.luego.fot.length ? `\n        fotogramas largos: ${r.luego.fot.map(([t, d]) => `${Math.round(d)}@${Math.round(t - r.luego.a)}`).join(' ')}` : ''}${r.luego.cola.length ? `\n        cola de la tarjeta: ${r.luego.cola.map(([t, d]) => `${Math.round(d)}@${Math.round(t - r.luego.a)}`).join(' ')}` : ''}${r.fuera.length ? `\n        ${r.fuera.join(' · ')}` : ''}`); };
     await page.goto(`http://localhost:8931/test.html?mod=${mod}&c=${E.C || 'alta'}${E.EXO ? '&exo=1' : ''}#${ENTRA}`); const primera = await graba(() => page.evaluate((seg) => __paso(null, seg), SEG));
-    if (windows) console.log('  ' + await page.evaluate(() => { const g = visor.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return `${g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)} · compila en segundo plano: ${g.getExtension('KHR_parallel_shader_compile') ? 'sí' : 'no'} · ${navigator.userAgent.match(/Chrome\/\S+/)}`; }));
-    console.log(mod); cuenta(`entrar en ${ENTRA}`, primera);
+    if (windows && !vez && mod === mods[0]) console.log('  ' + await page.evaluate(() => { const g = visor.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return `${g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)} · compila en segundo plano: ${g.getExtension('KHR_parallel_shader_compile') ? 'sí' : 'no'} · ${navigator.userAgent.match(/Chrome\/\S+/)}`; }));
+    if (VECES < 2) console.log(mod); cuenta(`entrar en ${ENTRA}`, primera);
     for (const s of [...VIAJA, ENTRA]) cuenta((s === ENTRA ? 'volver a ' : 'viajar a ') + s, await graba(() => page.evaluate(([s, seg]) => __paso(() => visor.cargar(s), seg), [s, SEG])));
-    const [r, p] = await graba(() => page.evaluate((seg) => __cruce(seg), SEG)); if (r) { console.log(`  cruzar el agujero    caída de ${r.caida} ms: ${lista(r.cayendo, culpable(p))}`); cuenta('al otro lado', [r, p]); }
-    console.log('  programas', await page.evaluate(() => __prog.length), logs.length ? JSON.stringify(logs.slice(0, 3)) : '· sin errores'); await browser.close();
+    const [r, p] = await graba(() => page.evaluate((seg) => __cruce(seg), SEG)); if (r) { if (VECES < 2) console.log(`  cruzar el agujero    caída de ${r.caida} ms: ${lista(r.cayendo, culpable(p))}`); cuenta('al otro lado', [r, p]); }
+    if (VECES > 1) { if (logs.length) console.log(mod, JSON.stringify(logs.slice(0, 3))); } else console.log('  programas', await page.evaluate(() => __prog.length), logs.length ? JSON.stringify(logs.slice(0, 3)) : '· sin errores'); await browser.close();
   }
+  const media = (l) => Math.round(l.sort((a, b) => a - b)[l.length >> 1]); if (VECES > 1) console.log('  ' + 'mediana de ' + VECES + ' (ms)'.padEnd(12) + mods.map((m) => m.padEnd(46)).join(''));
+  if (VECES > 1) for (const [que, f] of tabla) console.log(`  ${que.padEnd(22)}${mods.map((m) => { const l = f[m] || []; return `espera ${media(l.map((q) => q.ms))} [${l.map((q) => q.ms).join(' ')}] · parón después ${media(l.map((q) => q.luego))} · fotograma ${media(l.map((q) => q.foto))} · cola ${media(l.map((q) => q.cola))}`; }).map((t) => t.padEnd(46)).join('  |  ')}`);
 })().catch((e) => { console.error('FALLO', e.message); process.exit(1); });

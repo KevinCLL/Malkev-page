@@ -464,7 +464,7 @@ export function crearVisor(opts = {}) {
   }
   // Prepara lo que cuelga de unas escenas y lo que pintan aparte (el cielo se hornea fuera), sin que la página se pare. En Windows cada programa tarda, y
   // Chrome compila los suyos (el texto, los paneles) con los mismos hilos: con cincuenta nuestros en la cola, la página entera se queda parada hasta que le
-  // toca el turno. Así que hay pocos en marcha a la vez, siempre menos que hilos, y los de `luego` van los últimos. Con `estrena`, cada uno se dibuja además
+  // toca el turno. Así que hay tantos en marcha como hilos y ninguno esperando detrás, y los de `luego` van los últimos. Con `estrena`, cada uno se dibuja además
   // una vez en un destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno
   // al girar la cámara, sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe
   const nucleos = navigator.hardwareConcurrency || 4;
@@ -494,7 +494,7 @@ export function crearVisor(opts = {}) {
     const vuelta = () => {
       if (disposed || !sigue()) return;
       const antes = renderer.getRenderTarget(), t0 = performance.now(); let n = 0;
-      const tapado = !listo, caben = tapado ? Math.max(2, Math.min(12, nucleos - 2)) : Math.max(2, Math.min(4, nucleos >> 2));          // ya a la vista, con más calma
+      const tapado = !listo, caben = tapado ? Math.max(3, Math.min(12, nucleos - 1)) : Math.max(2, Math.min(4, nucleos >> 2));          // ya a la vista, con más calma
       for (const p of enMarcha) if (!renderer.info.programs.includes(p) || p.isReady()) enMarcha.delete(p);
       renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
       while (cola.length && enMarcha.size < caben && performance.now() - t0 < 6) {
