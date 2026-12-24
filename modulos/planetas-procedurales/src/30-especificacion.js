@@ -43,6 +43,13 @@ const ANOMALIAS = {
   impacto: ['Gran cuenca de impacto',
     'Una cuenca de impacto enorme, rodeada de anillos de montañas, ocupa buena parte de un hemisferio.',
     'Algo grande cayó aquí hace mucho, y las montañas siguen puestas en corro alrededor.'],
+  // El mismo impacto en un mundo líquido
+  ondas: ['Ondas de un impacto',
+    'Algo grande cayó aquí hace mucho, y las ondas todavía no se han parado.',
+    'Una vez cayó una piedra del tamaño de una isla. El planeta sigue haciendo círculos.'],
+  lago: ['Lago de impacto',
+    'Algo grande cayó aquí hace mucho. El hueco se llenó de lava y quedó un lago redondo.',
+    'Tiene un lago de lava tan redondo que parece hecho con compás. Lo hizo una piedra, de un solo intento.'],
   hexagono: ['Hexágono polar',
     'Sobre su polo norte gira una corriente en chorro con forma de hexágono perfecto.',
     'Tiene un hexágono de nubes en el polo. En la sala de juegos se ha comentado mucho.'],
@@ -57,8 +64,8 @@ const ANOMALIAS = {
     'Es tan pequeño que su gravedad no ha podido redondearlo: más patata que planeta, con todo el cariño.',
     'No llegó a hacerse redondo. A cambio tiene más esquinas donde apoyarse que ningún otro.'],
 };
-function anom(seed, clave, vars = {}) {
-  const [nombre, ...frases] = ANOMALIAS[clave];
+function anom(seed, clave, vars = {}, texto = clave) {
+  const [nombre, ...frases] = ANOMALIAS[texto];
   return { clave, nombre, descripcion: fill(makeRng(seed, `anomalia-${clave}`).pick(frases), vars) };
 }
 
@@ -289,7 +296,7 @@ export function planetSpec(seedIn, opts = {}) {
     }
     if (!gas && !vivos && visual.suelo.cuerpo !== 'ciudad' && !visual.relieve.fac && !visual.forma && arng.chance(0.09)) {
       visual.relieve.cuenca = [...randomDir(arng, -0.6, 0.6), arng.range(0.28, 0.5)];
-      anomalias.push(anom(seed, 'impacto'));
+      anomalias.push(anom(seed, 'impacto', {}, { mercurio: 'ondas', magma: 'lago' }[tipo]));
     }
     if (visual.gasP?.hexa[1]) anomalias.push(anom(seed, 'hexagono'));
     if (vivos && !multiple && !acopladoMarea && arng.chance(0.08)) acopladoMarea = true;
