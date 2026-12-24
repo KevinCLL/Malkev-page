@@ -823,7 +823,7 @@ void main(){
   vA=sin(3.14159*l)*(0.75+0.25*sin(uTime*1.3+aDat.x*50.0));
   vec4 mv=modelViewMatrix*vec4(p,1.0);
   float e=length(modelMatrix[0].xyz);
-  gl_PointSize=clamp(aDat.z*0.0125*e*projectionMatrix[1][1]*uAlto*0.5/-mv.z,1.5,24.0);
+  mxPunto(aDat.z*0.0125*e*projectionMatrix[1][1]*uAlto*0.5/-mv.z,1.5,24.0);
   gl_Position=projectionMatrix*mv;
 }`,
         fragmentShader: /* glsl */`
@@ -1131,7 +1131,7 @@ void main(){
   float l=fract(uTime*aDat.y+aDat.x),f=max(l-0.35,0.0)/0.65;vec3 a1=normalize(cross(uCen,vec3(0.0,1.0,0.0))),a2=cross(uCen,a1);
   vec3 p=position*(0.86+0.24*min(l/0.35,1.0))+uCen*f*0.34+(a1*cos(aDat.z)+a2*sin(aDat.z))*f*f*aDat.w;
   vA=smoothstep(0.0,0.12,l)*smoothstep(1.0,0.8,l);vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=clamp(0.013*length(modelMatrix[0].xyz)*projectionMatrix[1][1]*uAlto*0.5/-mv.z,1.8,14.0);gl_Position=projectionMatrix*mv;
+  mxPunto(0.013*length(modelMatrix[0].xyz)*projectionMatrix[1][1]*uAlto*0.5/-mv.z,1.8,14.0);gl_Position=projectionMatrix*mv;
 }`,
           fragmentShader: /* glsl */`
 uniform vec3 uCivColor;varying float vA;

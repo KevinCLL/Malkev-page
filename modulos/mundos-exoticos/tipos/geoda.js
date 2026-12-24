@@ -876,7 +876,7 @@ void main(){
   #else
   p=normalize(p)*(length(p)+f*(0.10+aB.y))+0.012*vec3(sin(uTime*0.3+aB.x*50.0),0.0,cos(uTime*0.27+aB.z*50.0));vK=sin(f*3.14159)*0.85;
   #endif
-  vec4 m=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp((0.5+aB.w)*length(modelMatrix[0].xyz)*13.0/-m.z,1.0,7.0);gl_Position=projectionMatrix*m;
+  vec4 m=modelViewMatrix*vec4(p,1.0);mxPunto((0.5+aB.w)*length(modelMatrix[0].xyz)*13.0/-m.z,1.0,7.0);gl_Position=projectionMatrix*m;
 }`,
         fragmentShader: /* glsl */`
 uniform vec3 uGlow;uniform vec3 uC2;varying float vK;

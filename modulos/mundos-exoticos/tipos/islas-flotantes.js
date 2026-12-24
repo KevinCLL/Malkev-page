@@ -219,7 +219,7 @@ void main(){
   vec3 p=position+aIsla.xyz*mece(aIsla.w);vA=1.0;vT=aG.x;vec3 up=normalize(position);
   if(aG.x>0.5){float k=fract(uTime*aG.y+aG.z);p+=up*k*0.20+0.012*vec3(sin(uTime*0.4+aG.z*50.0),cos(uTime*0.31+aG.z*31.0),sin(uTime*0.27+aG.z*77.0));vA=smoothstep(0.0,0.08,k)*smoothstep(1.0,0.6,k);}
   float dia=smoothstep(-0.15,0.2,dot(normalize(mat3(modelMatrix)*up),normalize(uLightDir)));if(aG.x<1.5)vA*=mix(1.0,0.35,dia);
-  vec4 mv=viewMatrix*modelMatrix*vec4(p,1.0);gl_PointSize=clamp(aG.w*uPx*projectionMatrix[1][1]/-mv.z,1.2,26.0);gl_Position=projectionMatrix*mv;
+  vec4 mv=viewMatrix*modelMatrix*vec4(p,1.0);mxPunto(aG.w*uPx*projectionMatrix[1][1]/-mv.z,1.2,26.0);gl_Position=projectionMatrix*mv;
 }`;
 const LUZ_FRAG = /* glsl */`
 uniform vec3 uCivColor;uniform vec3 uPetalo;uniform vec3 uLightColor;varying float vA;varying float vT;

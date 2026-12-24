@@ -107,7 +107,7 @@ attribute vec4 aR;uniform vec3 uLightDir;uniform float uPx;uniform float uSalto;
 void main(){
   vec3 n=normalize(position);float vi=fract(aR.x+uTime*aR.y);vec4 g=campo(n);for(int i=0;i<2;i++){n=normalize(n-g.xyz*g.w/(dot(g.xyz,g.xyz)+5.0)*smoothstep(0.0,0.8,vi)*0.62);g=campo(n);}
   float br=abs(sin(uTime*(1.6+1.4*aR.z)+aR.x*50.0));vec3 p=n*(1.004+uAmp*g.w*cos(uTime*uW)+(uSalto*min(abs(g.w),1.2)+0.010*uAgita)*br*(0.35+0.65*aR.w));float d=dot(normalize(mat3(modelMatrix)*n),normalize(uLightDir));
-  vA=vec2(smoothstep(0.0,0.08,vi)*smoothstep(1.0,0.88,vi),0.14+0.86*smoothstep(-0.10,0.30,d));vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp((0.0045+0.0050*aR.w)*uPx*projectionMatrix[1][1]/-mv.z,1.2,14.0);gl_Position=projectionMatrix*mv;}`;
+  vA=vec2(smoothstep(0.0,0.08,vi)*smoothstep(1.0,0.88,vi),0.14+0.86*smoothstep(-0.10,0.30,d));vec4 mv=modelViewMatrix*vec4(p,1.0);mxPunto((0.0045+0.0050*aR.w)*uPx*projectionMatrix[1][1]/-mv.z,1.2,14.0);gl_Position=projectionMatrix*mv;}`;
 const G_FRAG = /* glsl */`
 uniform vec3 uB;uniform vec3 uLuz;uniform vec3 uLightColor;varying vec2 vA;
 void main(){vec2 q=gl_PointCoord-0.5;float d=length(q);if(d>0.5)discard;float z=sqrt(max(0.25-d*d,0.0))*2.0;

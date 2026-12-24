@@ -554,7 +554,7 @@ void main(){
   vec4 mv=modelViewMatrix*vec4((a*ct+(e1*cos(ph)+e2*sin(ph))*st)*r,1.0);
   float vis=smoothstep(0.0,0.3,q)*(1.0-smoothstep(0.88,1.0,q));
   vC=mix(uB,uA,smoothstep(0.25,0.95,q))*vis*(0.22+1.0*aR.z);
-  gl_PointSize=uTam*(1.5+2.6*aR.z)*(4.6/-mv.z);
+  mxPunto(uTam*(1.5+2.6*aR.z)*(4.6/-mv.z),1.0,1e3);
   gl_Position=projectionMatrix*mv;
 }`,
       fragmentShader: /* glsl */`

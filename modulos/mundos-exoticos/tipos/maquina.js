@@ -165,7 +165,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 const NOTA_VERT = /* glsl */`
-attribute vec2 aE;uniform float uPx;varying float vA;void main(){vA=aE.x;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(aE.y*uPx*projectionMatrix[1][1]/-mv.z,1.0,30.0);gl_Position=projectionMatrix*mv;}`;
+attribute vec2 aE;uniform float uPx;varying float vA;void main(){vA=aE.x;vec4 mv=modelViewMatrix*vec4(position,1.0);mxPunto(aE.y*uPx*projectionMatrix[1][1]/-mv.z,1.0,30.0);gl_Position=projectionMatrix*mv;}`;
 const NOTA_FRAG = /* glsl */`
 uniform vec3 uLuz;varying float vA;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=smoothstep(0.16,0.06,d)*1.6+pow(max(1.0-d*2.0,0.0),2.4)*0.8;gl_FragColor=vec4(mix(uLuz,vec3(1.0),0.25)*a*vA,1.0);
   #include <colorspace_fragment>

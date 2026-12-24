@@ -338,7 +338,7 @@ void main(){
   vec3 fire=hsv(fract(aRnd.w*3.7+uTime*0.02),0.5,1.0);
   vCol=mix(uGlint,fire,uFire*step(0.72,aRnd.w))*mix(vec3(1.0),uLightColor,lit);
   vCol=mix(mix(uHaze,uGlint,0.5),vCol,lit);
-  gl_PointSize=uSize*(0.55+pow(max(aRnd.z,0.0),3.0)*2.4)*(0.7+0.9*tw)*(22.0/-mv.z);
+  mxPunto(uSize*(0.55+pow(max(aRnd.z,0.0),3.0)*2.4)*(0.7+0.9*tw)*(22.0/-mv.z),1.0,1e3);
   gl_Position=projectionMatrix*mv;
 }`,
       fragmentShader: SPARK_FRAG,
@@ -393,7 +393,7 @@ void main(){
   vec3 fire=hsv(fract(aRnd.w*5.1+uTime*0.03),0.5,1.0);
   vCol=mix(uGlint,fire,uFire*step(0.7,aRnd.w))*uLightColor;
   vec4 mv=viewMatrix*w;
-  gl_PointSize=uSize*(0.5+aRnd.z)*(0.6+1.0*tw)*(22.0/-mv.z);
+  mxPunto(uSize*(0.5+aRnd.z)*(0.6+1.0*tw)*(22.0/-mv.z),1.0,1e3);
   gl_Position=projectionMatrix*mv;
 }`,
         fragmentShader: SPARK_FRAG,

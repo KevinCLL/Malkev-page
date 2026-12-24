@@ -515,7 +515,7 @@ void main(){
   float tw=0.55+0.45*sin(uTime*(0.8+aPh)+aPh*40.0);
   vI=sp*day*tw;
   vec4 mv=viewMatrix*w;
-  gl_PointSize=vI>0.02?uSize*(0.45+0.8*vI)*(300.0/-mv.z):0.0;
+  mxPunto(vI>0.02?uSize*(0.45+0.8*vI)*(300.0/-mv.z):0.0,1.0,1e3);
   gl_Position=projectionMatrix*mv;
 }`,
       fragmentShader: /* glsl */`

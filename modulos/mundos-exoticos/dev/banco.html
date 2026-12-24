@@ -39,5 +39,14 @@ window.rotos = (tipo, seed, vista, o = {}) => {
     if (!r.mallas.length) { for (const q of h) q.layers.mask = 1; for (const q of h) { q.layers.mask = 0; const c = cuenta(pinta(E)); q.layers.mask = 1; if (!mala(c)) r.mallas.push(['sin ' + (q.name || q.parent?.name || q.type) + ' no pasa', c]); } } }
   E.m.dispose(); return r;
 };
+/** Aleja un mundo y mide, por cada radio en píxeles, el brillo máximo y el medio por unidad de disco. Si la media crece al alejarse, algo se amontona. */
+window.lejos = (tipo, seed, vista, o = {}) => {
+  const E = escena(B, tipo, seed, vista, o), dir = E.cam.position.clone().normalize(), P = E.cam.projectionMatrix.elements[5] * H / 2, r = [];
+  for (const R of o.radios || [110, 40, 15, 6, 2.5]) {
+    E.cam.position.copy(dir).multiplyScalar(P / R); E.cam.near = Math.max(0.01, P / R - 60); E.cam.far = P / R + 60; E.cam.lookAt(0, 0, 0); E.cam.updateProjectionMatrix(); E.cam.updateMatrixWorld();
+    const p = pinta(E); let s = 0, mx = 0; for (let i = 0; i < p.length; i += 4) { const q = Math.max(p[i], p[i + 1], p[i + 2]); if (!(q >= 0)) continue; s += q; if (q > mx) mx = q; } r.push([R, +mx.toFixed(2), +(s / (Math.PI * R * R)).toFixed(3)]);
+  }
+  E.m.dispose(); return { error: window.__malo, r };
+};
 window.listo = true;
 </script>

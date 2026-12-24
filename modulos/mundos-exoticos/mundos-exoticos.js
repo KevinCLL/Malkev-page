@@ -896,7 +896,7 @@ void main(){
   if(aOrb.w>1.5){float s=fract(aOrb.x*0.159+uTime*aOrb.y*0.35);p*=mix(0.985/aOrb.z*1.0,1.0,smoothstep(0.0,0.5,s)*(1.0-smoothstep(0.5,1.0,s)));}
   vec4 mv=modelViewMatrix*vec4(p,1.0);
   vK=aOrb.w;vA=aOrb.w>0.5&&aOrb.w<1.5?1.0:0.55+0.45*step(0.35,fract(uTime*0.45+aOrb.x*3.7));
-  gl_PointSize=clamp(aTam*uPx*projectionMatrix[1][1]/-mv.z,1.6,26.0);
+  mxPunto(aTam*uPx*projectionMatrix[1][1]/-mv.z,1.6,26.0);
   gl_Position=projectionMatrix*mv;
 }`;
 const SAT_FRAG = /* glsl */`
@@ -1018,7 +1018,7 @@ void main(){
     pos=d*mix(uR0,dm,p*(0.55+0.45*p))+(u*cos(g)+v*sin(g))*w;a=smoothstep(0.0,0.06,p)*smoothstep(1.0,0.93,p);tam=0.9;
   }
   vec4 mv=modelViewMatrix*vec4(pos,1.0);
-  gl_PointSize=clamp(0.013*tam*uPx*projectionMatrix[1][1]/-mv.z,1.3,9.0);vC=aColor;vA=a*uVis;
+  mxPunto(0.013*tam*uPx*projectionMatrix[1][1]/-mv.z,1.3,9.0);vC=aColor;vA=a*uVis;
   gl_Position=projectionMatrix*mv;
 }`;
 const GRAV_P_FRAG = 'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-0.5);float a=smoothstep(0.5,0.0,d)*vA;if(a<0.01)discard;gl_FragColor=vec4(vC*a*1.7,1.0);\n#include <colorspace_fragment>\n}';
@@ -1145,7 +1145,17 @@ const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oc
 // largo. Un max(color, 0.0) no basta: si Direct3D ve que el color no puede ser negativo, lo quita, y el NaN sale convertido en un punto a tope de brillo.
 const SALIDA = /#include <colorspace_fragment>/, GUARDIA = `/*red*/{vec4 q=gl_FragColor;if(any(equal(floatBitsToUint(q)&0x7f800000u,uvec4(0x7f800000u))))q=vec4(0.0);q=vec4(max(q.rgb,0.0),clamp(q.a,0.0,1.0));gl_FragColor=vec4(q.rgb*min(1.0,12.0/max(max(q.r,max(q.g,q.b)),1e-3)),q.a);}/*/red*/
   #include <colorspace_fragment>`;
-const asegura = (m) => { if (m && m.isShaderMaterial && !m.userData.seguro) { m.userData.seguro = true; m.fragmentShader = m.fragmentShader.replace(SALIDA, GUARDIA); } return m; };
+// Un punto no puede medir menos de un píxel: al alejarse, los de una nube dejan de encoger y su luz se amontona hasta hacer una mancha blanca. Con
+// `mxPunto(tamaño, mínimo, máximo)` en vez de `gl_PointSize=`, lo que un punto no puede encoger se le quita de brillo, y la nube vista de lejos brilla lo suyo.
+const PUNTO = 'varying float mxTenue;\n', PUNTO_VERT = PUNTO + 'void mxPunto(float s,float m,float M){gl_PointSize=clamp(s,m,M);mxTenue=min(1.0,s*s/(m*m));}\n';
+function asegura(m) {
+  if (!m?.isShaderMaterial || m.userData.seguro) return m; m.userData.seguro = true; let tenue = '';
+  if (m.vertexShader.includes('mxPunto(')) {
+    m.vertexShader = PUNTO_VERT + m.vertexShader; m.fragmentShader = PUNTO + m.fragmentShader;
+    tenue = `gl_FragColor${m.blending === THREE.AdditiveBlending ? '.rgb' : m.blending === THREE.CustomBlending && m.blendSrc === THREE.OneFactor ? '' : '.a'}*=mxTenue;\n  `; // en las mezclas con alfa ya aplicado, las dos cosas
+  }
+  m.fragmentShader = m.fragmentShader.replace(SALIDA, tenue + GUARDIA); return m;
+}
 
 /**
  * Genera un mundo exótico completo.

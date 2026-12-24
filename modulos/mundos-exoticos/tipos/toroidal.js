@@ -179,7 +179,7 @@ void main(){float h=0.0;for(int i=uMxCero;i<2;i++)h+=snoise(i==0?vP:vP*2.7)*(i==
 const T_VERT = /* glsl */`
 attribute vec4 aK;attribute vec2 aT;uniform float uPx;varying float vT;varying float vA;
 #LAZO
-void main(){vec3 p;vA=1.0;if(aT.y<1.5)p=lazo(aK);else{float k=fract(aK.w+uTime*aK.z);k=abs(k*2.0-1.0);p=mix(vec3(aK.x,aK.y,position.x),vec3(0.0,position.y,0.0),k*0.93);vA=0.9;}vT=aT.y;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(aT.x*uPx*projectionMatrix[1][1]/-mv.z,1.3,22.0);gl_Position=projectionMatrix*mv;}`;
+void main(){vec3 p;vA=1.0;if(aT.y<1.5)p=lazo(aK);else{float k=fract(aK.w+uTime*aK.z);k=abs(k*2.0-1.0);p=mix(vec3(aK.x,aK.y,position.x),vec3(0.0,position.y,0.0),k*0.93);vA=0.9;}vT=aT.y;vec4 mv=modelViewMatrix*vec4(p,1.0);mxPunto(aT.x*uPx*projectionMatrix[1][1]/-mv.z,1.3,22.0);gl_Position=projectionMatrix*mv;}`;
 const T_FRAG = /* glsl */`
 uniform vec3 uCivColor;uniform vec3 uLuzV;varying float vT;varying float vA;
 void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=smoothstep(0.16,0.06,d)*1.7+pow(max(1.0-d*2.0,0.0),2.6)*0.6;gl_FragColor=vec4(mix(uCivColor,uLuzV,vT<0.5?0.0:vT<1.5?0.8:0.2)*a*vA,1.0);

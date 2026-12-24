@@ -434,7 +434,7 @@ void main(){
   vec3 p=vec3(c*position.x+s*position.z,position.y,-s*position.x+c*position.z);
   vec4 mv=modelViewMatrix*vec4(p,1.0);
   float sc=length(modelMatrix[0].xyz);
-  gl_PointSize=uSize*sc*(30.0/-mv.z);
+  mxPunto(uSize*sc*(30.0/-mv.z),1.0,1e3);
   vA=0.55+0.45*sin(uTime*1.7+aD.y*40.0);
   gl_Position=projectionMatrix*mv;
 }`;

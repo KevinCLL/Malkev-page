@@ -147,7 +147,7 @@ attribute vec3 aE;attribute vec3 aU;attribute vec4 aC;attribute vec4 aD;attribut
 void main(){
   float s=fract(aG.x+uTime*aG.y);vec3 p=camino(aE,aU,aC,aD,s);p*=1.0+aG.z*0.35;vec4 w=modelMatrix*vec4(p,1.0);vec3 N=normalize(mat3(modelMatrix)*p);vec3 V=normalize(cameraPosition-w.xyz);vec3 L=normalize(uLightDir);
   vDia=smoothstep(-0.15,0.2,dot(N,L));vec3 f=normalize(N+0.55*vec3(sin(aG.w*61.0),sin(aG.w*37.0),sin(aG.w*83.0)));vB=pow(max(dot(f,normalize(L+V)),0.0),16.0);vG=aG;
-  vec4 mv=viewMatrix*w;gl_PointSize=clamp(aG.z*uPx*projectionMatrix[1][1]/-mv.z*(aG.y==0.0?2.6:3.4),1.5,30.0);gl_Position=projectionMatrix*mv;
+  vec4 mv=viewMatrix*w;mxPunto(aG.z*uPx*projectionMatrix[1][1]/-mv.z*(aG.y==0.0?2.6:3.4),1.5,30.0);gl_Position=projectionMatrix*mv;
 }`;
 const GOTA_FRAG = /* glsl */`
 uniform vec3 uEsp;uniform vec3 uLuz;uniform vec3 uCivColor;uniform vec3 uLightColor;uniform float uTime;varying vec4 vG;varying float vB;varying float vDia;

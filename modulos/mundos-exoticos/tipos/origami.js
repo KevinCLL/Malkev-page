@@ -200,7 +200,7 @@ attribute vec4 aD;uniform float uTime;uniform float uPx;varying float vA;
 void main(){
   float s=fract(uTime*0.012*(0.6+aD.w*0.8)+aD.w*13.7);vec3 d=normalize(position+0.05*vec3(sin(s*9.0+aD.x*30.0),0.0,cos(s*8.0+aD.w*30.0)));
   vec4 mv=modelViewMatrix*vec4(d*(1.04+0.42*s),1.0);vA=smoothstep(0.0,0.08,s)*smoothstep(1.0,0.7,s)*(0.8+0.2*sin(uTime*1.3+aD.w*50.0));
-  gl_PointSize=clamp(0.019*uPx*projectionMatrix[1][1]/-mv.z,2.0,22.0);gl_Position=projectionMatrix*mv;
+  mxPunto(0.019*uPx*projectionMatrix[1][1]/-mv.z,2.0,22.0);gl_Position=projectionMatrix*mv;
 }`;
 const FAROL_FRAG = /* glsl */`
 uniform vec3 uCivColor;varying float vA;

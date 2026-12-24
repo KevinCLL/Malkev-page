@@ -448,7 +448,7 @@ void main(){
   vec3 p=vec3(cos(th)*rr,y,sin(th)*rr);
   vec4 mv=modelViewMatrix*vec4(p,1.0);
   float sc=length(modelMatrix[0].xyz);
-  gl_PointSize=uSize*sc*(0.6+1.4*u)*(30.0/-mv.z);
+  mxPunto(uSize*sc*(0.6+1.4*u)*(30.0/-mv.z),1.0,1e3);
   vA=sea*sin(3.14159*u)*(0.5+0.5*aD.z);
   vec3 wn=normalize(mat3(modelMatrix)*vec3(cos(th),0.2,sin(th)));
   vLit=0.3+0.7*max(dot(wn,normalize(uLightDir)),0.0);
@@ -709,7 +709,7 @@ void main(){
   float ang=aD.x*uTime;float c=cos(ang),s=sin(ang);
   vec3 p=vec3(c*position.x+s*position.z,position.y,-s*position.x+c*position.z);
   vec4 mv=modelViewMatrix*vec4(p,1.0);
-  gl_PointSize=uSize*length(modelMatrix[0].xyz)*(30.0/-mv.z);
+  mxPunto(uSize*length(modelMatrix[0].xyz)*(30.0/-mv.z),1.0,1e3);
   vA=0.55+0.45*sin(uTime*1.9+aD.y*50.0);
   gl_Position=projectionMatrix*mv;
 }`;

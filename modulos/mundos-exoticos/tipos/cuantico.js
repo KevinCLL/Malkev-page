@@ -69,7 +69,7 @@ void main(){vec3 a=position,b=aB.xyz;float sg=mix(aR.w,aB.w,step(0.5,uOrb));vec3
   #else
     p=mix(p,n*uRc*1.01,uNit*uNit);
   #endif
-  float bo=step(0.80,aR.x);float vi=fract(uTime*(0.05+0.08*aR.y)+aR.z);float f=smoothstep(0.0,0.3,vi)*smoothstep(1.0,0.55,vi);vC=vec4(sg>0.0?uT1:uT2,f*(1.0-0.92*uNit)*mix(0.45+0.70*aR.x,0.050,bo));vB=bo;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(mix(0.0090+0.0110*aR.y*aR.y,0.150+0.17*aR.y,bo)*uPx*projectionMatrix[1][1]/-mv.z,1.3,200.0);gl_Position=projectionMatrix*mv;}`;
+  float bo=step(0.80,aR.x);float vi=fract(uTime*(0.05+0.08*aR.y)+aR.z);float f=smoothstep(0.0,0.3,vi)*smoothstep(1.0,0.55,vi);vC=vec4(sg>0.0?uT1:uT2,f*(1.0-0.92*uNit)*mix(0.45+0.70*aR.x,0.050,bo));vB=bo;vec4 mv=modelViewMatrix*vec4(p,1.0);mxPunto(mix(0.0090+0.0110*aR.y*aR.y,0.150+0.17*aR.y,bo)*uPx*projectionMatrix[1][1]/-mv.z,1.3,200.0);gl_Position=projectionMatrix*mv;}`;
 const N_FRAG = /* glsl */`
 varying vec4 vC;varying float vB;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float x=1.0-d*2.0;float a=mix(smoothstep(0.20,0.04,d)*0.9+x*x*x*0.55,x*x*x,vB);gl_FragColor=vec4(mix(vC.rgb,vec3(1.0),0.16*(1.0-vB))*a*vC.a,1.0);
   #include <colorspace_fragment>

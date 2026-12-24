@@ -826,7 +826,7 @@ export default {
       }`;
     const PUNTO_FIN = /* glsl */`
       vec4 mv = modelViewMatrix * vec4(pf, 1.0); float px = tam * projectionMatrix[1][1] * uPx / -mv.z;
-      vA.x *= clamp(px / 2.0, 0.15, 1.0); gl_PointSize = max(px, 2.0); gl_Position = projectionMatrix * mv;`;
+      vA.x *= clamp(px / 2.0, 0.0, 1.0) * min(1.0, px); gl_PointSize = max(px, 2.0); gl_Position = projectionMatrix * mv;`;
     if (v.variante === 'dormido') {
       const n = baja ? 26 : 64, d = [];
       for (let i = 0; i < n; i++) d.push(rng(), rng(), rng(), rng());

@@ -658,7 +658,7 @@ export default {
         vMix = aPar.w; vRot = aPar.y * 6.283 + uTime * aPar.x * 20.0;
         vec4 mv = viewMatrix * wp;
         float sz = aPar.z * projectionMatrix[1][1] * uPx / -mv.z;
-        vA *= clamp(sz / 1.5, 0.0, 1.0);
+        vA *= clamp(sz / 1.5, 0.0, 1.0) * clamp(sz / 0.75, 0.0, 1.0);
         gl_PointSize = max(sz, 1.5);
         gl_Position = projectionMatrix * mv;
       }`;

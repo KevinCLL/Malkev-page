@@ -794,7 +794,7 @@ export default {
             vec3 p=vec3(d.x*c+d.z*q,d.y,-d.x*q+d.z*c)*r+vec3(0.0,aB.w,0.0);
             vB=0.6+0.4*sin(uTime*1.3+aA.w*40.0);
             vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;
-            float es=length(modelMatrix[0].xyz);gl_PointSize=clamp(es*projectionMatrix[1][1]*7.5/-mv.z,1.5,9.0);
+            float es=length(modelMatrix[0].xyz);mxPunto(es*projectionMatrix[1][1]*7.5/-mv.z,1.5,9.0);
           }`,
         fragmentShader: /* glsl */`
           uniform vec3 uColor;varying float vB;

@@ -592,7 +592,7 @@ export default {
       const far = new THREE.Points(gp, track(new THREE.ShaderMaterial({
         vertexShader: `attribute vec2 aF;uniform float uTime;varying float vB;
           void main(){vec3 p=position*(1.0+0.006*sin(uTime*0.4+aF.y*30.0));vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;vB=aF.x*(0.8+0.2*sin(uTime*1.1+aF.y*40.0));
-          gl_PointSize=clamp(length(modelMatrix[0].xyz)*projectionMatrix[1][1]*7.0/-mv.z,1.3,9.0);}`,
+          mxPunto(length(modelMatrix[0].xyz)*projectionMatrix[1][1]*7.0/-mv.z,1.3,9.0);}`,
         fragmentShader: 'uniform vec3 uColor;varying float vB;void main(){float d=length(gl_PointCoord-0.5)*2.0;float a=exp(-d*d*5.0)-0.007;if(a<=0.0)discard;gl_FragColor=vec4(uColor*a*vB*1.7,1.0);\n#include <colorspace_fragment>\n}',
         uniforms: { uTime: ctx.uTime, uColor: { value: C(v.civColor) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       })));

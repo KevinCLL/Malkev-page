@@ -552,7 +552,7 @@ void main(){
   float dia=smoothstep(-0.1,0.3,dot(normalize(p),luzLocal()));
   vec4 mv=modelViewMatrix*vec4(p,1.0);float esc=length(modelMatrix[0].xyz);
   float px=aE.x*esc*uPx/-mv.z;gl_PointSize=clamp(px,1.6,14.0);
-  vBr=aE.z*br*min(1.0,(px*px)/(1.6*1.6)+0.25)*(1.0-0.5*dia);vCo=aE.y;
+  vBr=aE.z*br*min(1.0,(px*px)/(1.6*1.6)+0.25*min(1.0,px*px))*(1.0-0.5*dia);vCo=aE.y;
   gl_Position=projectionMatrix*mv;
 }`;
 const TRAF_FRAG = /* glsl */`

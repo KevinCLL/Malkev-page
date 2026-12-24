@@ -177,7 +177,7 @@ void main(){
   else if(aK.x<1.5){float s=fract(aK.y+uTime*aK.z);float k=s<0.5?s*2.0:2.0-s*2.0;k=k*k*(3.0-2.0*k);p=normalize(mix(position,aB,k))*mix(length(position),length(aB),k)*(1.0+0.09*sin(k*3.14159));c=mix(uCivColor,vec3(1.0),0.3);a=0.9;}
   else if(aK.x<2.5){float u=uTime*11.0+aK.y*70.0;a=sol*step(0.35,h11(floor(u)))*(0.6+0.8*h11(floor(u)+0.5));c=vec3(0.62,0.80,1.0)*1.9;}
   else{float s=fract(aK.y+uTime*aK.z);p+=aB*s*(1.2-0.4*s);a=sol*(1.0-s)*(1.0-s)*1.4;c=mix(vec3(1.0,0.55,0.20),vec3(1.0,0.92,0.75),1.0-s);}
-  vC=vec4(c,a);vT=aK.x;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(t*uPx*projectionMatrix[1][1]/-mv.z,1.2,46.0);gl_Position=a<0.01?vec4(2.0,2.0,2.0,1.0):projectionMatrix*mv;
+  vC=vec4(c,a);vT=aK.x;vec4 mv=modelViewMatrix*vec4(p,1.0);mxPunto(t*uPx*projectionMatrix[1][1]/-mv.z,1.2,46.0);gl_Position=a<0.01?vec4(2.0,2.0,2.0,1.0):projectionMatrix*mv;
 }`;
 const PUN_FRAG = /* glsl */`
 varying vec4 vC;varying float vT;void main(){vec2 q=gl_PointCoord-0.5;float d=length(q);if(d>0.5)discard;float x=max(1.0-d*2.0,0.0);float a=smoothstep(0.15,0.05,d)*1.5+x*x*x*0.7;if(vT>1.5&&vT<2.5){float cr=max(smoothstep(0.030,0.0,abs(q.y))*(1.0-abs(q.x)*2.0),smoothstep(0.030,0.0,abs(q.x))*(1.0-abs(q.y)*2.0));a+=max(cr,0.0)*x*1.3;}gl_FragColor=vec4(vC.rgb*a*vC.a,1.0);

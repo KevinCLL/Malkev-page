@@ -479,7 +479,7 @@ export default {
           void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vec3 c = (modelMatrix * vec4(0.0,0.0,0.0,1.0)).xyz;
             float night = 1.0 - smoothstep(-0.2, 0.15, dot(normalize(wp.xyz - c), normalize(uLightDir)));
             vA = night * (0.4 + 0.6 * pow(0.5 + 0.5 * sin(uTime * 0.9 + aP.x * 60.0), 3.0));
-            vec4 mv = viewMatrix * wp; float sz = aP.y * projectionMatrix[1][1] * uPx / -mv.z; vA *= clamp(sz / 1.5, 0.0, 1.0);
+            vec4 mv = viewMatrix * wp; float sz = aP.y * projectionMatrix[1][1] * uPx / -mv.z; vA *= clamp(sz / 1.5, 0.0, 1.0) * clamp(sz / 0.75, 0.0, 1.0);
             gl_PointSize = max(sz, 1.5); gl_Position = projectionMatrix * mv; }`,
         fragmentShader: `uniform vec3 uCol; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(uCol * pow(max(1.0 - d, 0.0), 2.0) * vA, 1.0);
           #include <colorspace_fragment>
