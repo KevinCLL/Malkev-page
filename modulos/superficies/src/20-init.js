@@ -267,10 +267,11 @@ export async function explorar(canvas, planeta, opts = {}) {
     if (!vivo) return null; opts.onCarga?.(0.85, 'Preparando la entrada'); await sup.precalentar(); opts.onCarga?.(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
-  let ant = 0, suma = 0, n = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
+  let ant = 0, suma = 0, n = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
   function adaptar(ms, t) {
-    if (opts.adaptar === false || ms > 250 || document.hidden) return; suma += ms; if (++n < 40) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
-    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
+    if (opts.adaptar === false || document.hidden) return; if (ms > 250 && ++largos < 3) return; if (ms <= 250) largos = 0; // un parón suelto no cuenta; varios seguidos son un equipo lento
+    suma += Math.min(ms, 400); if (++n < 40 && suma < 1400) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
+    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 60 ? 0.62 : m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
     else if (m < 17.6 && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
   }
   const cuadro = (t) => { if (!vivo) return; const ms = ant ? t - ant : 16; ant = t; if (canvas.clientWidth !== W || canvas.clientHeight !== H) medir(); sup.update(Math.min(ms / 1000, 0.1)); adaptar(ms, t); };

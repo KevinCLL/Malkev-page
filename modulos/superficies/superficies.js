@@ -1596,7 +1596,7 @@ const ESTILO_GLSL = {
   { float lm=dot(col,vec3(0.3,0.59,0.11)); col=mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(0.34,0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(0.34,0.9,ox); spNW=normalize(mix(wn,spNW,0.40)); }`,
   diamante: /* glsl */`
   { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
-    col=mix(col,vec3(0.55,0.68,0.80),0.55)*(0.45+0.7*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
+    col=mix(col,vec3(0.70,0.82,0.95),0.62)*(0.58+0.60*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
   hexa: /* glsl */`
   { float a=2.9; vec2 h=vec2((q.x*0.57735-q.y/3.0)/a,q.y*2.0/3.0/a); vec3 c3=vec3(h.x,h.y,-h.x-h.y),rn=round(c3),df=abs(rn-c3); if(df.x>df.y&&df.x>df.z)rn.x=-rn.y-rn.z; else if(df.y>df.z)rn.y=-rn.x-rn.z; vec2 cn=vec2(a*1.73205*(rn.x+rn.y*0.5),a*1.5*rn.y); vec2 dl=abs(q-cn); float eh=max(dl.x,dl.x*0.5+dl.y*0.866)/(a*0.866); float hx=spH2(rn.xy);
     float arr=smoothstep(0.75,0.95,wn.y); col=mix(rock*(0.75+0.5*sin(vSpH*7.0+hx*9.0)*0.2),mix(uRoca,uC2,0.35)*(0.70+0.65*hx)*tono,arr); col*=1.0-0.65*smoothstep(0.93,0.985,eh)*arr; float mi=step(0.93,hx)*arr; col=mix(col,uC3*1.1,mi*0.7); spEmisT+=uC3*mi*(0.10+0.8*uNight)*(0.6+0.4*sin(uT+hx*50.0)); spNW=normalize(mix(spNW,wn,arr*0.55)); }`,
@@ -2366,6 +2366,7 @@ function crearCielo(P, U, cfg) {
   grupo.add(sol, sol.target, hemi);
 
   const est = P.cielo.estrella.color.clone();
+  { const l = Math.max(est.r, est.g, est.b); est.lerp(new THREE.Color(l, l, l), 0.42); } // el ojo se acostumbra al color de la estrella: el suelo conserva el suyo
   const atmo = P.cielo.atmo.clone();
   const aH = colorHSL(atmo);
   const dens = P.densAtmo;
@@ -5678,7 +5679,7 @@ function crearParticulas(P, U, campo, Q, mapa) {
   const v = Object.fromEntries(CAMPOS_TIEMPO.map((c) => [c, 0])); v.viento = 0.5; const bruma = { k: 0, vis: 1500, caida: 0.004, suelo: 0 }, tinte = { c: colores.niebla.clone(), k: 0 }; let ahora = 'calma', reloj = 24 + rng() * 40, fijo = false, avisar = null, mojado = 0, cobijo = 1;
   const elegir = () => { let s = 0; for (const p of menu.values()) s += p; let q = rng() * s; for (const [t, p] of menu) if ((q -= p) <= 0) return t; return 'calma'; };
   function poner(t, avisa = true) { if (!TIEMPOS[t] || t === ahora) return; const antes = ahora; ahora = t; if (avisa) avisar?.(t === 'calma' ? { tipo: t, texto: { lluvia: 'Deja de llover', tormenta: 'La tormenta se aleja', electrica: 'La tormenta se aleja', nevada: 'Deja de nevar', ventisca: 'La ventisca amaina', arena: 'La tormenta de arena pasa', ceniza: 'La ceniza deja de caer', niebla: 'La niebla se levanta', diamantes: 'Dejan de caer diamantes' }[antes] || 'El tiempo se calma' } : { tipo: t, texto: TIEMPOS[t].aviso }); }
-  const explicito = P.clima.length > 0; if (menu.size && (P.clima.includes('tormenta') || (explicito && rng.chance(0.55)) || rng.chance(0.18))) { ahora = elegir(); reloj = 70 + rng() * 60; const o = TIEMPOS[ahora]; for (const c of CAMPOS_TIEMPO) v[c] = (o[c] || 0) || (c === 'viento' ? 0.5 : 0); bruma.k = o.bruma || 0; bruma.vis = o.vis || 1500; bruma.caida = o.caida || 0.004; mojado = o.lluvia ? 0.8 : 0; if (o.color) tinte.c.copy(colores[o.color]); }
+  const explicito = P.clima.length > 0; if (menu.size && (P.clima.includes('tormenta') || (explicito && rng.chance(0.5)))) { ahora = elegir(); reloj = 70 + rng() * 60; const o = TIEMPOS[ahora]; for (const c of CAMPOS_TIEMPO) v[c] = (o[c] || 0) || (c === 'viento' ? 0.5 : 0); bruma.k = o.bruma || 0; bruma.vis = o.vis || 1500; bruma.caida = o.caida || 0.004; mojado = o.lluvia ? 0.8 : 0; if (o.color) tinte.c.copy(colores[o.color]); }
   const extra = { niebla: 1, nubes: 0, gris: 0, bruma, tinte, rayos: 0, onRayo: null }, estado = { tipo: ahora, lluvia: 0, nieve: 0, arena: 0, viento: 0.5, tormenta: 0 };
 
   function update(cam, dt, ec, fuera = 1) {
@@ -5837,7 +5838,7 @@ function crearAudio(P, opts) {
     const liq = campo.liquido?.tipo, ola = 0.55 + 0.45 * Math.sin(t * 0.55) * Math.sin(t * 0.21 + 1); if (liq === 'agua' || liq === 'exotico') { va(N.aG.gain, orilla * 0.34 * fuera, 0.8); va(N.aM.gain, 0.35 + 0.65 * ola, 0.5); } if (liq === 'lava') va(N.rG.gain, 0.25 + orilla * 0.9, 0.8);
     const pr = st?.propulsor || 0; va(N.pG.gain, pr * 0.15, 0.05); va(N.pF.frequency, 380 + 900 * pr, 0.08); va(N.pS.gain, pr * 0.05, 0.06); if (N.pO) va(N.pO.frequency, 52 + 26 * pr, 0.1);
     motorT += dt; if (motorT > 0.25) motorK = 0; N.mk = lerp(N.mk || 0, motorK, damp(3, dt)); va(N.mG.gain, N.mk * 0.62, 0.08); va(N.mF.frequency, 90 + 420 * N.mk, 0.1); va(N.mS.gain, N.mk * 0.055, 0.08); N.hueco = 1 - fuera; va(N.eco.gain, lerp(0.30, 0.95, N.hueco), 0.4);
-    if ((acorde -= dt) < 0) { acorde = 9 + Math.random() * 8; N.voces.forEach((m, i) => va(m.gain, Math.random() < (i === 0 ? 0.95 : 0.55) ? 0.10 + Math.random() * 0.12 : 0, 3.5)); } va(N.cG.gain, 0.058, 2);
+    if ((acorde -= dt) < 0) { acorde = 9 + Math.random() * 8; N.voces.forEach((m, i) => va(m.gain, Math.random() < (i === 0 ? 0.95 : 0.55) ? 0.10 + Math.random() * 0.12 : 0, 3.5)); } va(N.cG.gain, ext ? 0 : 0.058, 2); // en la nave ya suena su música
   }
   return {
     update, pisada, trueno, pitido, voz, arrancar, get contexto() { return C; },
@@ -6119,10 +6120,11 @@ export async function explorar(canvas, planeta, opts = {}) {
     if (!vivo) return null; opts.onCarga?.(0.85, 'Preparando la entrada'); await sup.precalentar(); opts.onCarga?.(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
-  let ant = 0, suma = 0, n = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
+  let ant = 0, suma = 0, n = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
   function adaptar(ms, t) {
-    if (opts.adaptar === false || ms > 250 || document.hidden) return; suma += ms; if (++n < 40) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
-    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
+    if (opts.adaptar === false || document.hidden) return; if (ms > 250 && ++largos < 3) return; if (ms <= 250) largos = 0; // un parón suelto no cuenta; varios seguidos son un equipo lento
+    suma += Math.min(ms, 400); if (++n < 40 && suma < 1400) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
+    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 60 ? 0.62 : m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
     else if (m < 17.6 && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
   }
   const cuadro = (t) => { if (!vivo) return; const ms = ant ? t - ant : 16; ant = t; if (canvas.clientWidth !== W || canvas.clientHeight !== H) medir(); sup.update(Math.min(ms / 1000, 0.1)); adaptar(ms, t); };

@@ -10,6 +10,7 @@ let spec;
 const seed = q.get('seed') || 'malkevnia', tipo = q.get('tipo') || undefined;
 if (q.get('exo')) { const e = await import('../exo/modulos/mundos-exoticos/mundos-exoticos.bundle.js'); spec = e.planetSpec(seed, q.get('exo') !== '1' ? { tipo: q.get('exo') } : {}); }
 else spec = mod.planetSpec(seed, tipo ? { tipo } : {});
+if (q.get('arq')) spec = { ...spec, meta: { ...spec.meta, superficie: { ...(spec.meta.superficie || {}), arq: q.get('arq') } } };
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: q.get('aa') !== '0', preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight, false);

@@ -94,7 +94,7 @@ function crearAudio(P, opts) {
     const liq = campo.liquido?.tipo, ola = 0.55 + 0.45 * Math.sin(t * 0.55) * Math.sin(t * 0.21 + 1); if (liq === 'agua' || liq === 'exotico') { va(N.aG.gain, orilla * 0.34 * fuera, 0.8); va(N.aM.gain, 0.35 + 0.65 * ola, 0.5); } if (liq === 'lava') va(N.rG.gain, 0.25 + orilla * 0.9, 0.8);
     const pr = st?.propulsor || 0; va(N.pG.gain, pr * 0.15, 0.05); va(N.pF.frequency, 380 + 900 * pr, 0.08); va(N.pS.gain, pr * 0.05, 0.06); if (N.pO) va(N.pO.frequency, 52 + 26 * pr, 0.1);
     motorT += dt; if (motorT > 0.25) motorK = 0; N.mk = lerp(N.mk || 0, motorK, damp(3, dt)); va(N.mG.gain, N.mk * 0.62, 0.08); va(N.mF.frequency, 90 + 420 * N.mk, 0.1); va(N.mS.gain, N.mk * 0.055, 0.08); N.hueco = 1 - fuera; va(N.eco.gain, lerp(0.30, 0.95, N.hueco), 0.4);
-    if ((acorde -= dt) < 0) { acorde = 9 + Math.random() * 8; N.voces.forEach((m, i) => va(m.gain, Math.random() < (i === 0 ? 0.95 : 0.55) ? 0.10 + Math.random() * 0.12 : 0, 3.5)); } va(N.cG.gain, 0.058, 2);
+    if ((acorde -= dt) < 0) { acorde = 9 + Math.random() * 8; N.voces.forEach((m, i) => va(m.gain, Math.random() < (i === 0 ? 0.95 : 0.55) ? 0.10 + Math.random() * 0.12 : 0, 3.5)); } va(N.cG.gain, ext ? 0 : 0.058, 2); // en la nave ya suena su música
   }
   return {
     update, pisada, trueno, pitido, voz, arrancar, get contexto() { return C; },

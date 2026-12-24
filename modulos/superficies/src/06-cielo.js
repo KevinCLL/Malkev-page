@@ -408,6 +408,7 @@ function crearCielo(P, U, cfg) {
   grupo.add(sol, sol.target, hemi);
 
   const est = P.cielo.estrella.color.clone();
+  { const l = Math.max(est.r, est.g, est.b); est.lerp(new THREE.Color(l, l, l), 0.42); } // el ojo se acostumbra al color de la estrella: el suelo conserva el suyo
   const atmo = P.cielo.atmo.clone();
   const aH = colorHSL(atmo);
   const dens = P.densAtmo;
