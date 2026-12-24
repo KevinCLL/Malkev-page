@@ -177,3 +177,12 @@ renderer.setAnimationLoop(() => {
 - Los mapas se piden cuando el planeta se dibuja: uno que no está en cámara no gasta nada.
 - Si un planeta pasa mucho rato viéndose pequeño, libera los mapas grandes él solo.
 - `renderer.compileAsync(escena, camara)` antes de enseñarlo evita el tirón de compilar los shaders la primera vez.
+
+## Si tocas los sombreadores
+
+Las fuentes están en `src/7*.js` y `src/8*.js`. Chrome en Windows las traduce a Direct3D, y dos fallos solo salen allí:
+
+- **Cuadrados negros.** `pow()` de un número negativo, aunque sea −0,0000001 por un redondeo, no da un número; `log(0)`, `atan(0,0)` y `normalize(vec3(0))` tampoco. Un solo píxel así, al pasar por el resplandor, se ve como un cuadrado negro. La base de un `pow` va siempre con `max(…,0.0)`, los cosenos con `sat(dot(…))` y los cuadrados con `cuad(…)`. Una capa que suma luz tampoco puede bajar de cero.
+- **Planetas que tardan en aparecer.** Direct3D copia el ruido entero en cada sitio donde se llama, y cada copia cuesta una décima de segundo al compilar. Un ruido nuevo del relieve o de las rocas se apunta en su tabla de `src/90-cuerpo.js` y se pide con `RUIDO(R_…)` en el bucle del principio, que empieza en `uCero` para que el compilador no lo despliegue.
+
+Lo primero se prueba sin Windows con `node dev/rotos.cjs planetas` y `node dev/rotos.cjs civ` (en la rama), que imitan sus cuentas y dicen qué pieza falla. Lo segundo se mide con el compilador de Direct3D que hay en `modulos/superficies/pruebas/direct3d/`.

@@ -14,7 +14,7 @@ function servidor() {
     }).listen(0, '127.0.0.1', () => ok({ s, url: `http://127.0.0.1:${s.address().port}` }));
   });
 }
-async function abrir(ruta, { w = 1280, h = 760, dpr = 1, movil = false } = {}) {
+async function abrir(ruta, { w = 1280, h = 760, dpr = 1, movil = false, antes = null } = {}) {
   const { s, url } = await servidor();
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: movil, isMobile: movil });
@@ -28,6 +28,7 @@ async function abrir(ruta, { w = 1280, h = 760, dpr = 1, movil = false } = {}) {
     return ruta2.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });
   });
   page.setDefaultTimeout(600000);
+  if (antes) await page.addInitScript(antes);
   await page.goto(url + ruta);
   return { page, consola, cerrar: async () => { await b.close(); s.close(); } };
 }

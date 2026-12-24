@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><title>Píxeles rotos</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+// Dos renderers: uno con las cuentas normales y otro con las estrictas. Lo lanza dev/rotos.cjs.
+const renderer = () => { const r = new T.WebGLRenderer(); r.setSize(8, 8); r.extensions.get('EXT_color_buffer_float'); return r; };
+const R = { normal: renderer(), estricto: renderer() }, destinos = {};
+const con = (cual) => { window.__estricto.activo = cual === 'estricto'; return R[cual]; };
+let P, C, variantes, semilla = 12345; const azar = () => { semilla = (semilla * 1103515245 + 12345) & 0x7fffffff; return semilla / 0x7fffffff; };
+const NIVELES = [[0.2, 'viva'], [0.45, 'viva'], [0.7, 'viva'], [0.9, 'viva'], [1.2, 'viva'], [1.7, 'viva'], [2.1, 'viva'], [2.6, 'viva'], [3, 'viva'], [0.9, 'extinta'], [1.7, 'extinta'], [2.6, 'extinta'], [3, 'extinta']];
+const civs = NIVELES.flatMap(([nivel, estado]) => ['continental', 'desertico', 'oceanico', 'gaseoso'].flatMap((tipo) => ['a', 'b'].map((s) => ({ nivel, estado, tipo, seed: `civ-${s}-${tipo}-${nivel}` }))));
+
+window.prepara = async (fp, fc) => {
+  P = await import('../' + fp); C = await import('../../civilizaciones/' + fc);
+  const vistas = new Map(); for (let i = 0; i < 6000; i++) { const m = P.planetSpec('p' + i).meta, k = m.tipo + '/' + m.variante; if (!vistas.has(k)) vistas.set(k, { seed: 'p' + i, tipo: m.tipo, variante: m.variante }); }
+  variantes = [...vistas.values()]; return { planetas: variantes.length, civ: civs.length };
+};
+
+function pinta(cual, escena, camara, lado, muestras) {
+  const r = con(cual), t = (destinos[cual + lado] ||= new T.WebGLRenderTarget(lado, lado, { type: T.HalfFloatType, samples: muestras })), gl = r.getContext();
+  r.setRenderTarget(t); r.setClearColor(0, 1); r.clear(); r.render(escena, camara);
+  // readRenderTargetPixels de three falla con media precisión, y sin avisar parece que todo está limpio
+  const b = (t.leido ||= new Float32Array(lado * lado * 4)); r.state.bindFramebuffer(gl.FRAMEBUFFER, r.properties.get(t).__webglFramebuffer); gl.readPixels(0, 0, lado, lado, gl.RGBA, gl.FLOAT, b); r.setRenderTarget(null); return b;
+}
+function mira(e, n) {
+  const c = { nan: 0, infinito: 0, negativo: 0, cambia: 0 };
+  for (let i = 0; i < e.length; i++) { const v = e[i]; if (v !== v) c.nan++; else if (Math.abs(v) === Infinity) c.infinito++; else if (v < -1e-4) c.negativo++; else if ((i & 3) < 3 && n && Math.abs(v - n[i]) > 0.08 * Math.max(1, Math.abs(n[i]))) c.cambia++; }
+  return c;
+}
+const piezas = (e) => { const l = []; e.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine) l.push(o); }); return l; };
+/** Pieza a pieza, cuál lo pinta. */
+function culpables(par, camara, lado, muestras) {
+  const [A, B] = par.map(piezas), antes = B.map((o) => o.layers.mask), out = []; for (const o of [...A, ...B]) o.layers.set(5);
+  B.forEach((o, i) => { if (!o.visible) return; A[i].layers.mask = o.layers.mask = antes[i]; const c = mira(pinta('estricto', par[1], camara, lado, muestras), pinta('normal', par[0], camara, lado, muestras)); A[i].layers.set(5); o.layers.set(5); for (const k in c) if (c[k]) out.push(`${k} en ${o.name || o.parent?.name || '?'}`); });
+  B.forEach((o, i) => { A[i].layers.mask = o.layers.mask = antes[i]; }); return out;
+}
+function recorre(par, res, vistas, mueve, { escala = 1, lejos = 12, centro = new T.Vector3() } = {}) {
+  const cam = new T.PerspectiveCamera(36, 1, 0.0005, 400), v = new T.Vector3(), L = new T.Vector3();
+  const dir = () => v.set(azar() * 2 - 1, azar() * 1.6 - 0.8, azar() * 2 - 1).normalize();
+  const pon = (d) => { cam.up.set(0, 1, 0); cam.position.copy(dir()).multiplyScalar(d * escala).add(centro); cam.lookAt(centro); };
+  const prueba = (lado, muestras) => { cam.updateMatrixWorld(); res.vistas++; const c = mira(pinta('estricto', par[1], cam, lado, muestras), pinta('normal', par[0], cam, lado, muestras)); if (Object.values(c).some(Boolean)) for (const k of culpables(par, cam, lado, muestras)) res.rotos[k] = (res.rotos[k] || 0) + 1; };
+  // el píxel del centro, a muchas distancias: ahí dot(N,V) pasa de 1. Tiene que ser una imagen de lado impar
+  for (let i = 0; i < vistas; i++) { mueve(L.copy(dir()), 0.21); pon(1.03 * lejos ** (i / vistas)); prueba(33, 0); }
+  // el sol detrás, a la espalda y rasante, también desde dentro del aire, y con multimuestreo, que saca los varying de su sitio en los bordes
+  for (let i = 0; i < 12; i++) { pon([1.02, 1.6, 3.6, 9][i % 4]); L.copy(v); if (i % 4 === 0) { cam.up.copy(v); cam.lookAt(new T.Vector3(v.z, 0.02, -v.x).add(cam.position)); } if (i < 4) L.negate(); else if (i > 7) L.set(-L.z, 0, L.x); mueve(L, 0.3); prueba(97, 4); }
+}
+window.caso = (que, i, vistas) => {
+  const res = { rotos: {}, vistas: 0 }, civ = que === 'civ' ? civs[i] : null, v = civ || variantes[i];
+  const lados = ['normal', 'estricto'].map((cual) => {
+    const r = con(cual), p = P.generatePlanet(v.seed, { tipo: v.tipo, variante: v.variante, multiple: false, moons: false, detail: civ ? 'media' : 'alta' }), escena = new T.Scene();
+    p.preparar(r, { cara: 128 }); p.uniforms.uListo && (p.uniforms.uListo.value = 1); escena.add(p.group);
+    const c = civ && C.createCivilization(v.seed, p.meta, { nivel: v.nivel, estado: v.estado, detalle: 'alta' }); c?.attach(p, { scene: escena }); return { p, c, escena };
+  });
+  const par = lados.map((l) => l.escena), mueve = (L, dt) => { for (const { p, c } of lados) { p.setLightDirection(L); p.update(dt); c?.update(dt); } };
+  recorre(par, res, vistas, mueve);
+  // y de frente a lo que no está en el centro del planeta: la puerta estelar, los faros, los anillos
+  if (civ) { const caja = new T.Box3(), aparte = []; par[1].updateMatrixWorld(true);
+    par[1].traverse((o) => { if (!/^civ:/.test(o.name) || /superficie|bruma/.test(o.name)) return; caja.setFromObject(o); const c = caja.getCenter(new T.Vector3()); if (!caja.isEmpty() && isFinite(caja.max.x) && c.length() > 0.3 && c.length() < 60) aparte.push([c, Math.max(0.3, caja.getSize(new T.Vector3()).length() * 0.55)]); });
+    for (const [centro, escala] of aparte.slice(0, 6)) recorre(par, res, 16, mueve, { escala, lejos: 6, centro }); }
+  for (const { p, c } of lados) { c?.dispose?.(); p.dispose(); } for (const r of Object.values(R)) r.renderLists.dispose();
+  return { ...res, nombre: civ ? `${v.nivel} ${v.estado} ${v.tipo}` : `${v.tipo}/${v.variante}` };
+};
+/** Una esfera con el fallo de siempre. Si aquí no sale, la prueba no ve nada. */
+window.control = () => {
+  const e = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 0.0005, 400); let n = 0;
+  e.add(new T.Mesh(new T.SphereGeometry(1, 96, 48), new T.ShaderMaterial({ vertexShader: 'varying vec3 vN,vV;void main(){vec4 m=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-m.xyz;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec3 vN,vV;void main(){float f=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),2.6);gl_FragColor=vec4(f+.2,.3,.4,1.);}' })));
+  for (let i = 0; i < 150; i++) { cam.position.set(azar() - 0.5, azar() - 0.5, azar() - 0.5).setLength(1.03 * 12 ** (i / 150)); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); if (mira(pinta('estricto', e, cam, 33, 0)).nan) n++; }
+  return n;
+};
+</script>
