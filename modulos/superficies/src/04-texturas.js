@@ -232,7 +232,7 @@ function calentarHorno(renderer, P, vivo, alAvanzar) {
   const suelo = materialSuelo(P), claves = new Set(['ruido', 'relieve', 'nebulosa', 'm' + MODO_SUELO[suelo].m, 'm' + MODO_SUELO[materialRoca(P, suelo)].m]);
   if (P.liquido && P.liquido.tipo !== 'lava') claves.add(P.liquido.tipo === 'hielo' ? 'm' + MODO_SUELO.hielo.m : 'm7');
   const esc = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2); for (const k of claves) esc.add(new THREE.Mesh(g, piezaHorno(renderer, k)));
-  return compilar(renderer, esc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), vivo, alAvanzar).finally(() => g.dispose());
+  const mats = renderer.compile(esc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); g.dispose(); return esperarProgramas(renderer, mats instanceof Set ? mats : [], vivo, alAvanzar);
 }
 function soltarHorno(renderer) { const H = HORNOS.get(renderer); if (H) { for (const m of H.values()) m.dispose(); HORNOS.delete(renderer); } }
 

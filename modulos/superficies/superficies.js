@@ -1394,7 +1394,7 @@ function calentarHorno(renderer, P, vivo, alAvanzar) {
   const suelo = materialSuelo(P), claves = new Set(['ruido', 'relieve', 'nebulosa', 'm' + MODO_SUELO[suelo].m, 'm' + MODO_SUELO[materialRoca(P, suelo)].m]);
   if (P.liquido && P.liquido.tipo !== 'lava') claves.add(P.liquido.tipo === 'hielo' ? 'm' + MODO_SUELO.hielo.m : 'm7');
   const esc = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2); for (const k of claves) esc.add(new THREE.Mesh(g, piezaHorno(renderer, k)));
-  return compilar(renderer, esc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), vivo, alAvanzar).finally(() => g.dispose());
+  const mats = renderer.compile(esc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); g.dispose(); return esperarProgramas(renderer, mats instanceof Set ? mats : [], vivo, alAvanzar);
 }
 function soltarHorno(renderer) { const H = HORNOS.get(renderer); if (H) { for (const m of H.values()) m.dispose(); HORNOS.delete(renderer); } }
 
@@ -5259,7 +5259,8 @@ reflectedLight.directDiffuse*=vCD.y;reflectedLight.directSpecular*=vCD.y;reflect
 { float pu=0.90+0.10*sin(uT*0.7+cW.x*0.23+cW.z*0.19); reflectedLight.indirectDiffuse+=diffuseColor.rgb*(vCL*pu+vec3(0.010,0.010,0.016))*mix(0.35,1.0,vCD.x); reflectedLight.directDiffuse+=spLampara(cW,cN,diffuseColor.rgb)*mix(0.55,1.0,vCD.x); }
 `;
 
-function crearCuevas(P, U, campo, Q, uPerfil) {
+/** Generador: cede el paso entre trozo y trozo para que la pantalla de carga no se quede quieta (ver montar() en 20-init.js). */
+function* crearCuevas(P, U, campo, Q, uPerfil) {
   if (P.arq === 'nubes' || P.plataforma || SIN_CUEVAS.has(P.estilo)) return null;
   const cel = Q.minSize ? Q.minSize / Q.res : 0.5, uBoca = 1.4 - cel; // ancho de celda del terreno: la pared de la entrada ocupa una celda
   const N = campo.ruido, liq = campo.liquido, lim = liq ? 1.3 : -1e9;
@@ -5446,12 +5447,12 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
       luz: LUZ_CUEVA, final: 'outgoingLight+=spBrilloCueva(cN,cHum)*mix(vec3(0.6),vColor*1.4+0.25,cCri);if(cCri>0.5){ vec3 ojo=cameraPosition; if(uVuelta.y>0.5)ojo.y=2.0*uVuelta.x-ojo.y; vec3 V=normalize(ojo-cW); float cF=pow(1.0-abs(dot(cN,V)),4.0); outgoingLight+=vColor*(vCL*0.75+uGloA*0.05)*(0.25+0.95*cInt)+(vCL+uGloB*0.16)*cF*0.95; }' }); mats.push(m); return m; };
     return { u, pared: pared(u), cosas: cosas(u), espejo: c.espejoOk ? (() => { const v = { ...u, uVuelta: { value: new THREE.Vector2(c.poza.y, 1) } }; return { pared: pared(v), cosas: cosas(v) }; })() : null };
   }
-  function levantar(pl, k) {
-    let t = now(); const c = construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; t = now();
+  function* levantar(pl, k) {
+    let t = now(); const c = construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
     const g = mallar(c), nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
-    tEsp.mallar += now() - t; t = now(); const A = amueblar(c, g, nor, K); for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } hornear(c, g.pos, nor, 0, nv, A.luces, luz);
+    tEsp.mallar += now() - t; yield; t = now(); const A = amueblar(c, g, nor, K); yield; for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } yield; for (let i = 0; i < nv; i += 3000) { hornear(c, g.pos, nor, i, Math.min(nv, i + 3000), A.luces, luz); yield; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aCue', new THREE.BufferAttribute(cue, 4)); geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); geo.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(g.idx), 1) : new THREE.BufferAttribute(new Uint16Array(g.idx), 1)); geo.computeBoundingSphere(); geos.push(geo);
-    const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.52); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t;
+    const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.52); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t; yield;
     const mt = materiales(c, K), G = new THREE.Group(); G.name = 'sp-cueva-' + k; const pon = (gg, m, or = 0) => { const q = new THREE.Mesh(gg, m); q.renderOrder = or; q.matrixAutoUpdate = false; q.updateMatrix(); G.add(q); return q; }; pon(geo, mt.pared).receiveShadow = true; pon(go, mt.cosas).receiveShadow = true; const espejo = [];
     if (mt.espejo) for (const [gg, m] of [[geo, mt.espejo.pared], [go, mt.espejo.cosas]]) { const q = pon(gg, m); q.scale.y = -1; q.position.y = 2 * c.poza.y; q.updateMatrix(); q.frustumCulled = false; espejo.push(q); }
     if (c.poza) { const gd = new THREE.CircleGeometry(c.poza.r + 2.2, 48).rotateX(-Math.PI / 2); geos.push(gd); const m = new THREE.ShaderMaterial({ transparent: !c.poza.lava, depthWrite: !!c.poza.lava, uniforms: { ...U, uGloA: { value: K.a }, uGloB: { value: K.b }, uPz: { value: new THREE.Vector4(c.poza.x, c.poza.z, c.poza.r, c.tema === 'hielo' ? 1 : 0) }, uEsp: { value: c.espejoOk ? 1 : 0 }, uHondo: { value: c.tema === 'hielo' ? new THREE.Color(0.030, 0.085, 0.13) : new THREE.Color(0.004, 0.012, 0.022).lerp(K.a, 0.012) } }, vertexShader: 'uniform float uCurv;varying vec3 vSpWorld;void main(){vec4 w=modelMatrix*vec4(position,1.0);vSpWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: c.poza.lava ? /* glsl */`
@@ -5488,16 +5489,16 @@ function crearCuevas(P, U, campo, Q, uPerfil) {
     for (let i = 0; i < 90; i++) { const a = r() * TAU, d = r.range(campo.pad.r + 95, campo.pad.r + 215), x = Math.cos(a) * d, z = Math.sin(a) * d, h = campo.altura(x, z); if (h < (nada ? -9 : 1.5)) continue; let seco = 1e9; for (let k = 1; k < 9; k++) seco = Math.min(seco, campo.altura(x * k / 9, z * k / 9)); if (seco < (nada ? -9 : 1)) continue; L.push({ x, z, r: r.range(66, 76), h: Math.max(h, 1.5) + r.range(17, 21), n: (seco < -0.9 ? 30 : 0) + Math.abs(d - campo.pad.r - 130) / 20 + (h < 0.5 ? 15 : 0) + r() * 4 }); }
     L.sort((a, b) => a.n - b.n); for (const l of L.slice(0, 5)) { campo.lomas.push(l); campo.invalidarCache(); const pl = buscar(0, 22, l.r + 2, null, l); if (pl) return pl; campo.lomas.pop(); } campo.invalidarCache(); return null;
   }
-  const planes = []; { const a = buscar(0, campo.pad.r + 62, 330, null) || conLoma(); if (a) planes.push(a); if (Q.nivelCueva !== 'baja') { const b = buscar(1, 380, 900, a); if (b) planes.push(b); } }
+  const planes = []; { const a = buscar(0, campo.pad.r + 62, 330, null) || conLoma(); if (a) planes.push(a); yield; if (Q.nivelCueva !== 'baja') { const b = buscar(1, 380, 900, a); if (b) planes.push(b); } } yield;
   if (!planes.length) return null;
   const capA = uPerfil.uCapA.value, capB = uPerfil.uCapB.value; let nCap = 0;
   // primero se levantan (con el relieve sin tocar) y después se talla todo a la vez
   for (const p of planes) p.ancho = 3.1; const ficha = (p) => ({ cx: p.salas[0].x, cz: p.salas[0].z, radio: Math.hypot(p.salas[0].x - p.x0, p.salas[0].z - p.z0) + 20, boca: 0, ex: p.x0, ez: p.z0, corredor: { x0: p.x0, z0: p.z0, dx: p.dx, dz: p.dz, largo: p.largo, ancho: p.ancho, suelo0: p.f0, suelo1: p.hi } });
   planes.forEach((p, k) => { campo.cuevas.push(ficha(p)); campo.invalidarCache(); });
-  planes.forEach((p, k) => {
-    const c = levantar(p, k), f = campo.cuevas[k], t0 = p.tramos[0]; lista.push(c); f.nombre = c.nombre; f.boca = c.sima ? c.sima.r + 2.2 : 0; if (c.sima) { f.cx = c.sima.x; f.cz = c.sima.z; f.radio = Math.hypot(c.sima.x - p.x0, c.sima.z - p.z0) + 16; }
+  for (const [k, p] of planes.entries()) {
+    const c = yield* levantar(p, k), f = campo.cuevas[k], t0 = p.tramos[0]; lista.push(c); f.nombre = c.nombre; f.boca = c.sima ? c.sima.r + 2.2 : 0; if (c.sima) { f.cx = c.sima.x; f.cz = c.sima.z; f.radio = Math.hypot(c.sima.x - p.x0, c.sima.z - p.z0) + 16; }
     const t1 = p.tramos[1], k0 = (uBoca + 1.6) / 3.4; capA[nCap].set(lerp(t0.ax, t0.bx, k0), lerp(t0.ay, t0.by, k0), lerp(t0.az, t0.bz, k0), t0.ra); capB[nCap].set(t1.bx, t1.by, t1.bz, t0.ra * 0.74 + 0.36); nCap++; if (c.sima) { capA[nCap].set(c.sima.x, c.sima.y0, c.sima.z, c.sima.r); capB[nCap].set(c.sima.x, c.sima.y1 + 1, c.sima.z, 1e4); nCap++; }
-  });
+  }
   uPerfil.uNumCap.value = nCap;
 
   /* ---------- consultas ---------- */
@@ -5563,16 +5564,42 @@ function haloRedondo(pase, corte = 2.3) {
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
   return pase;
 }
-/** Como renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra mientras compila. */
-function compilar(renderer, scene, camera, vivo, alAvanzar) {
-  const mats = renderer.compile(scene, camera); if (!(mats instanceof Set) || !renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
-  const limite = now() + 60000, total = mats.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } alAvanzar?.(1 - mats.size / total); if (!mats.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
+const LADO_SOMBRA = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+/**
+ * Lanza a la vez todos los programas que va a pedir un fotograma (escena, sombras y postproceso) y devuelve sus materiales sin esperar a que terminen.
+ * En Windows el navegador los traduce a Direct3D y cada uno puede tardar medio segundo: si se piden al pintar, se para la página.
+ */
+function lanzarProgramas(renderer, scene, camera, composer, prof) {
+  const mats = new Set(), antes = renderer.getRenderTarget(), reunir = (e, c) => { const l = renderer.compile(e, c); if (l instanceof Set) for (const m of l) mats.add(m); };
+  let suelto = null;
+  try {
+    if (composer) { const pintar = renderer.render; renderer.render = reunir; try { composer.render(0); } finally { renderer.render = pintar; } } // cada pase pide lo suyo con el destino que de verdad usa
+    else { renderer.setRenderTarget(null); reunir(scene, camera); }
+    if (renderer.shadowMap.enabled) { // los de sombra: three los elige al pintar (WebGLShadowMap), según la cara y el mapa del material y el tipo de malla
+      const L = [], clases = new Map(), lado = (m) => m.shadowSide ?? LADO_SOMBRA[m.side]; scene.traverse((o) => { if (!o.castShadow || !o.geometry || !o.material || Array.isArray(o.material)) return; L.push(o); if (!o.customDepthMaterial) clases.set(lado(o.material) + (o.material.map ? 'm' : ''), o.material); });
+      for (const [k, m] of clases) prof[k] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: lado(m), map: m.map || null });
+      const piezas = [], pieza = (o, m) => piezas.push(Object.create(o, { material: { value: m } })); for (const o of L) { const d = o.customDepthMaterial; if (d) { d.side = lado(o.material); d.map = o.material.map; pieza(o, d); } else for (const k of clases.keys()) pieza(o, prof[k]); }
+      renderer.setRenderTarget(composer ? composer.readBuffer : (suelto = new THREE.WebGLRenderTarget(1, 1)));
+      reunir({ isScene: true, background: null, fog: null, environment: null, overrideMaterial: null, traverse: (f) => piezas.forEach(f), traverseVisible: (f) => scene.traverseVisible(f) }, camera);
+    }
+  } finally { renderer.setRenderTarget(antes); suelto?.dispose(); }
+  return mats;
+}
+/** Espera a que terminen de compilarse sin parar la página. Hace lo que renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra a medias. */
+function esperarProgramas(renderer, mats, vivo, alAvanzar) {
+  if (!renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
+  const faltan = new Set(); for (const m of mats) for (const p of renderer.properties.get(m).programs?.values() || []) faltan.add(p);
+  const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
 /** Perfil del planeta sin montar nada (para fichas, listados o comprobar si se puede aterrizar). */
 export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planeta, opts); }
 
-export function init(renderer, scene, camera, planeta, opts = {}) {
+const deUnTiron = (g) => { let p; do p = g.next(); while (!p.done); return p.value; };
+export function init(renderer, scene, camera, planeta, opts = {}) { return deUnTiron(montar(renderer, scene, camera, planeta, opts)); }
+
+/** init() por pasos: explorar() respira entre uno y otro para que la pantalla de carga no se quede quieta. */
+function* montar(renderer, scene, camera, planeta, opts) {
   if (!renderer || !scene || !camera) throw new Error('superficies.init(renderer, scene, camera, planeta, opciones)');
   const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta');
   const Q = { ...CALIDADES[calidad], nivelCueva: calidad, ...(opts.ajustes || {}) };
@@ -5609,7 +5636,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const emis = (pal.emisivo || (P.biolum > 0.3 ? hsl(colorHSL(pal.atmo).h + 0.35, 0.9, 0.6) : hsl(0.78, 0.8, 0.6))).clone();
   const capA = Array.from({ length: 6 }, () => new THREE.Vector4()), capB = Array.from({ length: 6 }, () => new THREE.Vector4());
   const umbralRoca = { desierto: 0.25, vergel: 0.23, hongos: 0.25, oceano: 0.23, archipielago: 0.23, tundra: 0.19, pantano: 0.34, volcan: 0.20, hielo: 0.26, rocoso: 0.18, cristal: 0.16, nubes: 9 }[P.arq] ?? 0.22;
-  const tex = hornearTexturas(renderer, P, Q);
+  yield; const tex = hornearTexturas(renderer, P, Q); yield;
   U.uTexN.value = tex.ruido;
   U.uWind.value.set(campo.viento.x, campo.viento.z);
   const uPerfil = {
@@ -5622,28 +5649,28 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     uHMin: { value: campo.hMin }, uHMax: { value: campo.hMax }, uSnow: { value: campo.nieve }, uArq: { value: campo.arqId }, uRug: { value: P.rug },
     uVeg: { value: P.flora.densidad }, uCapA: { value: capA }, uCapB: { value: capB }, uNumCap: { value: 0 },
   };
-  const matTerreno = crearMaterialTerreno(U, P, campo, uPerfil);
+  const matTerreno = crearMaterialTerreno(U, P, campo, uPerfil); yield;
 
   /* --- piezas --- */
-  const cuevas = opts.cuevas === false ? null : crearCuevas(P, U, campo, Q, uPerfil);
+  const cuevas = opts.cuevas === false ? null : yield* crearCuevas(P, U, campo, Q, uPerfil); yield;
   const terreno = crearTerreno(campo, matTerreno, { res: Q.res, minSize: Q.minSize, niveles: Q.niveles, vista: Q.vista, maxNodos: Q.maxNodos, presupuesto: Q.presupuesto });
   raiz.add(terreno.grupo);
   if (cuevas) raiz.add(cuevas.grupo);
-  const mapa = crearMapaLocal(campo, Q.mapa);
+  const mapa = crearMapaLocal(campo, Q.mapa); yield;
   const cielo = crearCielo(P, U, { tex, radio: camera.far * 0.9, estrellas: Q.estrellas, sombras: Q.sombras, sombraExt: Q.sombraExt, px: renderer.getPixelRatio() > 1.2 ? 2.0 : 1.6 });
-  raiz.add(cielo.grupo);
+  raiz.add(cielo.grupo); yield;
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
-  if (liquido) raiz.add(liquido.mesh);
+  if (liquido) raiz.add(liquido.mesh); yield;
   const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
-  if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
+  if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); } yield;
   const hierba = crearHierba(P, U, Q, uPerfil, mapa, campo);
-  if (hierba) raiz.add(hierba.grupo);
+  if (hierba) raiz.add(hierba.grupo); yield;
   const fauna = crearFauna(P, U, campo, Q, flora);
-  if (fauna) raiz.add(fauna.grupo);
+  if (fauna) raiz.add(fauna.grupo); yield;
   const clima = crearParticulas(P, U, campo, Q, mapa);
-  if (clima) raiz.add(clima.grupo);
+  if (clima) raiz.add(clima.grupo); yield;
   const base = crearBase(P, U, campo, opts, uPerfil, Q);
-  raiz.add(base.grupo);
+  raiz.add(base.grupo); yield;
 
   const listeners = [];
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
@@ -5653,7 +5680,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
 
   /* --- render --- */
-  let composer = null, bloom = null;
+  let composer = null, bloom = null; const matProf = {}; // matProf: los de profundidad que comparten programa con los de three
   const tam = new THREE.Vector2();
   function montarComposer() {
     if (composer || opts.render === false || !Q.bloom) return;
@@ -5756,7 +5783,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     matTerreno.dispose(); mapa.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
-    composer?.dispose?.(); bloom?.dispose?.();
+    composer?.dispose?.(); bloom?.dispose?.(); for (const m of Object.values(matProf)) m.dispose();
     scene.background = guardado.bg; scene.environment = guardado.env; scene.fog = guardado.fog;
     renderer.toneMapping = guardado.tm; renderer.toneMappingExposure = guardado.exp;
     renderer.shadowMap.enabled = guardado.sombras; renderer.shadowMap.type = guardado.sombraTipo; renderer.shadowMap.autoUpdate = guardado.sombraAuto;
@@ -5766,21 +5793,26 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
-  /** Compila los shaders y sube las texturas antes de enseñar nada: sin tirones al empezar. */
-  async function precalentar() {
+  /** Empieza a compilar los sombreadores sin esperar: así van saliendo mientras se levanta el terreno. */
+  function adelantar() {
+    if (destruido || opts.render === false) return new Set(); const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; raiz.add(suelo); // al principio aún no hay ningún trozo de terreno
+    try { return lanzarProgramas(renderer, scene, camera, composer, matProf); } catch (e) { console.warn('superficies: compilación previa', e); return new Set(); } finally { raiz.remove(suelo); }
+  }
+  /** Deja compilados los sombreadores y subidas las texturas antes de enseñar nada: sin tirones al empezar. `alAvanzar(0..1)` */
+  async function precalentar(alAvanzar) {
     if (destruido || opts.render === false) return;
-    const p0 = camera.position.clone(), r0 = camera.rotation.clone();
-    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await compilar(renderer, scene, camera, () => !destruido); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
+    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(k * 0.7)); if (destruido) return;
+    const p0 = camera.position.clone(), r0 = camera.rotation.clone(); let n = 0;
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
       if (destruido) return; const x = Math.sin(a) * 30, z = Math.cos(a) * 30; camera.position.set(x, (P.arq === 'nubes' ? base.yD : campo.altura(x, z)) + 3, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); if (flora) { flora.refrescar(); flora.update(camera.position, 0, true, 0); }
-      render(); await new Promise((r) => setTimeout(r));
+      render(); alAvanzar?.(0.7 + 0.1 * ++n); await new Promise((r) => setTimeout(r));
     }
     camera.position.copy(p0); camera.rotation.copy(r0); camera.updateMatrixWorld(); flora?.refrescar();
   }
 
   Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, hierba, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
   const api = {
-    ready, update, render, dispose, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
+    ready, update, render, dispose, adelantar, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
     /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
     get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
     /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
@@ -5819,10 +5851,11 @@ export async function explorar(canvas, planeta, opts = {}) {
   try {
     opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); const P = crearPerfil(planeta, opts);
     if (P) await calentarHorno(renderer, P, () => vivo, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!vivo) return null;
-    sup = init(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P });
-    let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); let t = now();
-    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.08 + 0.72 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
-    if (!vivo) return null; opts.onCarga?.(0.85, 'Preparando la entrada'); await sup.precalentar(); opts.onCarga?.(1, 'Listo');
+    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now();
+    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!vivo) return null; t = now(); } }
+    sup.adelantar(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
+    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
+    if (!vivo) return null; await sup.precalentar((k) => opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada')); opts.onCarga?.(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
   let ant = 0, suma = 0, n = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
@@ -5839,4 +5872,4 @@ export async function explorar(canvas, planeta, opts = {}) {
 export default init;
 
 /* Acceso interno (pruebas y depuración). No forma parte de la API estable. */
-export const _interno = { crearCuevas, crearUniformsComunes, crearPerfil, crearCampo, crearTerreno, crearMaterialTerreno, crearUniformsComunes, generarTrozo, crearRuido, makeRng, crearEspecies, crearAudio, Malla, V3, THREE };
+export const _interno = { crearCuevas: (...a) => deUnTiron(crearCuevas(...a)), crearPerfil, crearCampo, crearTerreno, crearMaterialTerreno, crearUniformsComunes, generarTrozo, crearRuido, makeRng, crearEspecies, crearAudio, Malla, V3, THREE };

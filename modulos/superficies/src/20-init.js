@@ -14,16 +14,42 @@ function haloRedondo(pase, corte = 2.3) {
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
   return pase;
 }
-/** Como renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra mientras compila. */
-function compilar(renderer, scene, camera, vivo, alAvanzar) {
-  const mats = renderer.compile(scene, camera); if (!(mats instanceof Set) || !renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
-  const limite = now() + 60000, total = mats.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } alAvanzar?.(1 - mats.size / total); if (!mats.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
+const LADO_SOMBRA = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+/**
+ * Lanza a la vez todos los programas que va a pedir un fotograma (escena, sombras y postproceso) y devuelve sus materiales sin esperar a que terminen.
+ * En Windows el navegador los traduce a Direct3D y cada uno puede tardar medio segundo: si se piden al pintar, se para la página.
+ */
+function lanzarProgramas(renderer, scene, camera, composer, prof) {
+  const mats = new Set(), antes = renderer.getRenderTarget(), reunir = (e, c) => { const l = renderer.compile(e, c); if (l instanceof Set) for (const m of l) mats.add(m); };
+  let suelto = null;
+  try {
+    if (composer) { const pintar = renderer.render; renderer.render = reunir; try { composer.render(0); } finally { renderer.render = pintar; } } // cada pase pide lo suyo con el destino que de verdad usa
+    else { renderer.setRenderTarget(null); reunir(scene, camera); }
+    if (renderer.shadowMap.enabled) { // los de sombra: three los elige al pintar (WebGLShadowMap), según la cara y el mapa del material y el tipo de malla
+      const L = [], clases = new Map(), lado = (m) => m.shadowSide ?? LADO_SOMBRA[m.side]; scene.traverse((o) => { if (!o.castShadow || !o.geometry || !o.material || Array.isArray(o.material)) return; L.push(o); if (!o.customDepthMaterial) clases.set(lado(o.material) + (o.material.map ? 'm' : ''), o.material); });
+      for (const [k, m] of clases) prof[k] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: lado(m), map: m.map || null });
+      const piezas = [], pieza = (o, m) => piezas.push(Object.create(o, { material: { value: m } })); for (const o of L) { const d = o.customDepthMaterial; if (d) { d.side = lado(o.material); d.map = o.material.map; pieza(o, d); } else for (const k of clases.keys()) pieza(o, prof[k]); }
+      renderer.setRenderTarget(composer ? composer.readBuffer : (suelto = new THREE.WebGLRenderTarget(1, 1)));
+      reunir({ isScene: true, background: null, fog: null, environment: null, overrideMaterial: null, traverse: (f) => piezas.forEach(f), traverseVisible: (f) => scene.traverseVisible(f) }, camera);
+    }
+  } finally { renderer.setRenderTarget(antes); suelto?.dispose(); }
+  return mats;
+}
+/** Espera a que terminen de compilarse sin parar la página. Hace lo que renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra a medias. */
+function esperarProgramas(renderer, mats, vivo, alAvanzar) {
+  if (!renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
+  const faltan = new Set(); for (const m of mats) for (const p of renderer.properties.get(m).programs?.values() || []) faltan.add(p);
+  const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
 /** Perfil del planeta sin montar nada (para fichas, listados o comprobar si se puede aterrizar). */
 export function perfilSuperficie(planeta, opts = {}) { return crearPerfil(planeta, opts); }
 
-export function init(renderer, scene, camera, planeta, opts = {}) {
+const deUnTiron = (g) => { let p; do p = g.next(); while (!p.done); return p.value; };
+export function init(renderer, scene, camera, planeta, opts = {}) { return deUnTiron(montar(renderer, scene, camera, planeta, opts)); }
+
+/** init() por pasos: explorar() respira entre uno y otro para que la pantalla de carga no se quede quieta. */
+function* montar(renderer, scene, camera, planeta, opts) {
   if (!renderer || !scene || !camera) throw new Error('superficies.init(renderer, scene, camera, planeta, opciones)');
   const calidad = CALIDADES[opts.calidad] ? opts.calidad : (esTactil() ? 'media' : 'alta');
   const Q = { ...CALIDADES[calidad], nivelCueva: calidad, ...(opts.ajustes || {}) };
@@ -60,7 +86,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const emis = (pal.emisivo || (P.biolum > 0.3 ? hsl(colorHSL(pal.atmo).h + 0.35, 0.9, 0.6) : hsl(0.78, 0.8, 0.6))).clone();
   const capA = Array.from({ length: 6 }, () => new THREE.Vector4()), capB = Array.from({ length: 6 }, () => new THREE.Vector4());
   const umbralRoca = { desierto: 0.25, vergel: 0.23, hongos: 0.25, oceano: 0.23, archipielago: 0.23, tundra: 0.19, pantano: 0.34, volcan: 0.20, hielo: 0.26, rocoso: 0.18, cristal: 0.16, nubes: 9 }[P.arq] ?? 0.22;
-  const tex = hornearTexturas(renderer, P, Q);
+  yield; const tex = hornearTexturas(renderer, P, Q); yield;
   U.uTexN.value = tex.ruido;
   U.uWind.value.set(campo.viento.x, campo.viento.z);
   const uPerfil = {
@@ -73,28 +99,28 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     uHMin: { value: campo.hMin }, uHMax: { value: campo.hMax }, uSnow: { value: campo.nieve }, uArq: { value: campo.arqId }, uRug: { value: P.rug },
     uVeg: { value: P.flora.densidad }, uCapA: { value: capA }, uCapB: { value: capB }, uNumCap: { value: 0 },
   };
-  const matTerreno = crearMaterialTerreno(U, P, campo, uPerfil);
+  const matTerreno = crearMaterialTerreno(U, P, campo, uPerfil); yield;
 
   /* --- piezas --- */
-  const cuevas = opts.cuevas === false ? null : crearCuevas(P, U, campo, Q, uPerfil);
+  const cuevas = opts.cuevas === false ? null : yield* crearCuevas(P, U, campo, Q, uPerfil); yield;
   const terreno = crearTerreno(campo, matTerreno, { res: Q.res, minSize: Q.minSize, niveles: Q.niveles, vista: Q.vista, maxNodos: Q.maxNodos, presupuesto: Q.presupuesto });
   raiz.add(terreno.grupo);
   if (cuevas) raiz.add(cuevas.grupo);
-  const mapa = crearMapaLocal(campo, Q.mapa);
+  const mapa = crearMapaLocal(campo, Q.mapa); yield;
   const cielo = crearCielo(P, U, { tex, radio: camera.far * 0.9, estrellas: Q.estrellas, sombras: Q.sombras, sombraExt: Q.sombraExt, px: renderer.getPixelRatio() > 1.2 ? 2.0 : 1.6 });
-  raiz.add(cielo.grupo);
+  raiz.add(cielo.grupo); yield;
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
-  if (liquido) raiz.add(liquido.mesh);
+  if (liquido) raiz.add(liquido.mesh); yield;
   const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
-  if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
+  if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); } yield;
   const hierba = crearHierba(P, U, Q, uPerfil, mapa, campo);
-  if (hierba) raiz.add(hierba.grupo);
+  if (hierba) raiz.add(hierba.grupo); yield;
   const fauna = crearFauna(P, U, campo, Q, flora);
-  if (fauna) raiz.add(fauna.grupo);
+  if (fauna) raiz.add(fauna.grupo); yield;
   const clima = crearParticulas(P, U, campo, Q, mapa);
-  if (clima) raiz.add(clima.grupo);
+  if (clima) raiz.add(clima.grupo); yield;
   const base = crearBase(P, U, campo, opts, uPerfil, Q);
-  raiz.add(base.grupo);
+  raiz.add(base.grupo); yield;
 
   const listeners = [];
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
@@ -104,7 +130,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
 
   /* --- render --- */
-  let composer = null, bloom = null;
+  let composer = null, bloom = null; const matProf = {}; // matProf: los de profundidad que comparten programa con los de three
   const tam = new THREE.Vector2();
   function montarComposer() {
     if (composer || opts.render === false || !Q.bloom) return;
@@ -207,7 +233,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     matTerreno.dispose(); mapa.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
-    composer?.dispose?.(); bloom?.dispose?.();
+    composer?.dispose?.(); bloom?.dispose?.(); for (const m of Object.values(matProf)) m.dispose();
     scene.background = guardado.bg; scene.environment = guardado.env; scene.fog = guardado.fog;
     renderer.toneMapping = guardado.tm; renderer.toneMappingExposure = guardado.exp;
     renderer.shadowMap.enabled = guardado.sombras; renderer.shadowMap.type = guardado.sombraTipo; renderer.shadowMap.autoUpdate = guardado.sombraAuto;
@@ -217,21 +243,26 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
-  /** Compila los shaders y sube las texturas antes de enseñar nada: sin tirones al empezar. */
-  async function precalentar() {
+  /** Empieza a compilar los sombreadores sin esperar: así van saliendo mientras se levanta el terreno. */
+  function adelantar() {
+    if (destruido || opts.render === false) return new Set(); const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; raiz.add(suelo); // al principio aún no hay ningún trozo de terreno
+    try { return lanzarProgramas(renderer, scene, camera, composer, matProf); } catch (e) { console.warn('superficies: compilación previa', e); return new Set(); } finally { raiz.remove(suelo); }
+  }
+  /** Deja compilados los sombreadores y subidas las texturas antes de enseñar nada: sin tirones al empezar. `alAvanzar(0..1)` */
+  async function precalentar(alAvanzar) {
     if (destruido || opts.render === false) return;
-    const p0 = camera.position.clone(), r0 = camera.rotation.clone();
-    try { if (composer) renderer.setRenderTarget(composer.readBuffer); await compilar(renderer, scene, camera, () => !destruido); } catch (e) { console.warn('superficies: compilación previa', e); } finally { renderer.setRenderTarget(null); }
+    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(k * 0.7)); if (destruido) return;
+    const p0 = camera.position.clone(), r0 = camera.rotation.clone(); let n = 0;
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
       if (destruido) return; const x = Math.sin(a) * 30, z = Math.cos(a) * 30; camera.position.set(x, (P.arq === 'nubes' ? base.yD : campo.altura(x, z)) + 3, z); camera.rotation.set(0, a, 0); camera.updateMatrixWorld(); if (flora) { flora.refrescar(); flora.update(camera.position, 0, true, 0); }
-      render(); await new Promise((r) => setTimeout(r));
+      render(); alAvanzar?.(0.7 + 0.1 * ++n); await new Promise((r) => setTimeout(r));
     }
     camera.position.copy(p0); camera.rotation.copy(r0); camera.updateMatrixWorld(); flora?.refrescar();
   }
 
   Object.assign(debug, { terreno, cielo, campo, U, jugador, flora, hierba, fauna, cuevas, base, liquido, mapa, tex, clima, P, uPerfil });
   const api = {
-    ready, update, render, dispose, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
+    ready, update, render, dispose, adelantar, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
     /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
     get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
     /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
@@ -270,10 +301,11 @@ export async function explorar(canvas, planeta, opts = {}) {
   try {
     opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); const P = crearPerfil(planeta, opts);
     if (P) await calentarHorno(renderer, P, () => vivo, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!vivo) return null;
-    sup = init(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P });
-    let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); let t = now();
-    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.08 + 0.72 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
-    if (!vivo) return null; opts.onCarga?.(0.85, 'Preparando la entrada'); await sup.precalentar(); opts.onCarga?.(1, 'Listo');
+    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now();
+    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!vivo) return null; t = now(); } }
+    sup.adelantar(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
+    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
+    if (!vivo) return null; await sup.precalentar((k) => opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada')); opts.onCarga?.(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
   let ant = 0, suma = 0, n = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
