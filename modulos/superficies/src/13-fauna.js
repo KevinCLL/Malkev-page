@@ -189,6 +189,7 @@ function crearFauna(P, U, campo, Q, flora) {
   function andarHacia(i, tx, tz, vmax, dt, cerca) {
     const e = i.e; let dx = tx - i.x, dz = tz - i.z; const d = Math.hypot(dx, dz);
     for (const o of i.g.m) if (o !== i) { const ax = i.x - o.x, az = i.z - o.z, R = e.radio * 1.5 * (i.esc + o.esc) / e.esc * 0.5 + 0.2, q = ax * ax + az * az; if (q < R * R && q > 1e-5) { const l = Math.sqrt(q); dx += ax / l * (R - l) * 5; dz += az / l * (R - l) * 5; } }
+    if (i.g.modo === 'huir') { const jx = i.x - jug.x, jz = i.z - jug.z, l = Math.hypot(jx, jz) || 1, q = 7 + e.radio * 2; if (l < q) { dx += jx / l * (q - l) * 9; dz += jz / l * (q - l) * 9; } } // nunca por encima del jugador
     if (i.tDesvio > 0) { i.tDesvio -= dt; const c = Math.cos(i.desvio), s = Math.sin(i.desvio), x = dx * c - dz * s; dz = dx * s + dz * c; dx = x; }
     const giro = difAng(Math.atan2(-dx, -dz), i.yaw), gm = (e.gigante ? 0.22 : e.reptil ? 3.2 : 2.0) * (vmax > e.v[0] * 2 ? 1.7 : 1) * dt; const obj = d < (e.gigante ? 6 : 0.5) ? 0 : Math.min(vmax, d * 1.3) * (Math.abs(giro) > 1.1 ? 0.3 : 1); if (obj > 0 || i.v > 0.2) i.yaw += clamp(giro, -gm, gm);
     i.v = lerp(i.v, obj, damp(e.gigante ? 0.6 : vmax > e.v[0] * 2 ? 4 : 2.2, dt)); if (obj === 0 && i.v < 0.02) i.v = 0;
