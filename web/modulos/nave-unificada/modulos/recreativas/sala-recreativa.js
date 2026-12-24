@@ -651,6 +651,7 @@ export function crearSala(opciones = {}) {
     const geo = new THREE.PlaneGeometry(3.6, 1.05);
     disponer.push(texNeon, mat, geo);
     const neon = new THREE.Mesh(geo, mat); neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);
+    const tabla = new THREE.Mesh(new THREE.BoxGeometry(0.024, 1.1, 3.72), new THREE.MeshStandardMaterial({ color: 0x140a26, roughness: 0.55, metalness: 0.3 })); tabla.position.set(-W + 0.013, 2.43, -0.3); grupo.add(tabla); disponer.push(tabla.geometry, tabla.material);
   }
 
   /* ----- Salón de la fama (pared derecha, sobre las máquinas) */

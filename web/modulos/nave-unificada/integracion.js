@@ -230,7 +230,7 @@ export default async function integrar(N) {
 
   /* ---------- Kallax 3D ---------- */
   await mount('Kallax', async () => {
-    const { init } = await pre.kal;
+    const { init } = await pre.kal; await fontsReady(['600 22px "Exo 2"', '700 40px "Exo 2"']);
     const r = rooms.juegos;
     for (const o of [...scene.children]) if (o.name === 'kallax-provisional') scene.remove(o);
     const k = init(scene, {

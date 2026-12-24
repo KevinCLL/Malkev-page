@@ -4283,8 +4283,8 @@ return {
     const VA = rng.weighted(VARIANTES.map(x => [x, x.peso]));
     let P = rng.weighted(PALETAS.map(x => [x, x.peso]));
     const t0 = base.temperatura;
-    if (t0 != null && t0 < -25 && rng.chance(0.6)) P = PALETAS.find(p => p.id === rng.pick(['cielo', 'indigo', 'lavanda']));
-    if (t0 != null && t0 > 45 && rng.chance(0.6)) P = PALETAS.find(p => p.id === rng.pick(['mandarina', 'coral', 'crema']));
+    if (t0 != null && t0 < -25 && rng.chance(0.6)) { const id = rng.pick(['cielo', 'indigo', 'lavanda']); P = PALETAS.find(p => p.id === id); } // la tirada va fuera: dentro del find saldría otra por paleta
+    if (t0 != null && t0 > 45 && rng.chance(0.6)) { const id = rng.pick(['mandarina', 'coral', 'crema']); P = PALETAS.find(p => p.id === id); } // la tirada va fuera: dentro del find saldría otra por paleta
     const irisId = rng.pick(P.iris);
     const ap = rng.weighted({
       ciclope: [['terciopelo', 26], ['cilios', 24], ['ajolote', 18], ['antenas', 16], ['flequillo', 16]],
@@ -7219,7 +7219,7 @@ return {
           biomas: [cr ? 'bosque de cristales' : ce ? 'bosque de cerezos' : ot ? 'bosque de otoño' : 'pradera colgante', 'acantilados sobre las nubes', 'lagos con cascada'], liquido: { tipo: 'agua', color: pal.ag, nivel: 0.22 },
           cielo: { dia: pal.ci, horizonte: pal.oc, noche: 0x141030, estrellasDeDia: false }, niebla: { color: pal.n, densidad: 0.35 }, luzAmbiente: pal.so,
           emisivo: cr ? { color: pal.a[0], intensidad: 0.6 } : null, flora: cr ? ['cristales', 'hierba azul'] : [ce ? 'arboles de cerezo' : 'arboles', 'hierba', 'flores'], rocas: ['islas flotantes', 'arcos de piedra', ru ? 'columnas en ruinas' : 'agujas de roca'],
-          particulas: [ce ? 'petalos' : ot ? 'hojas secas' : cr ? 'destellos' : 'polen'], clima: ['arcoiris', 'niebla de cascada'], sonido: ['agua que cae lejos', 'viento'], fauna: ['pajaros voladores', 'mariposas voladoras'], vida: 0.75,
+          particulas: [ce ? 'petalos' : ot ? 'hojas secas' : cr ? 'destellos' : 'polen'], clima: ['arcoíris', 'niebla de cascada'], sonido: ['agua que cae lejos', 'viento'], fauna: ['pájaros voladores', 'mariposas voladoras'], vida: 0.75,
         },
       },
       visual: {
@@ -13296,7 +13296,7 @@ return {
           'Viven en cúpulas finas como pompas y llaman antes de entrar, con mucho cuidado.',
           'Su alfabeto son tonos; una carta de amor es un degradado.',
           'Dan la hora por el color de la pared: quedamos en el naranja.',
-          'Tienen treinta y dos palabras para "brilla" y ninguna para "deslumbra".',
+          'Tienen treinta y dos palabras para «brilla» y ninguna para «deslumbra».',
           'Nadie viste de gris, salvo en las bodas, para que se note.',
         ],
         extras: { Variante: V.nombre, 'Grosor de la película': `${nm} nm`, 'Color dominante hoy': rng.pick(['turquesa', 'magenta', 'verde limón', 'violeta', 'oro rosa', 'azul cobalto', 'uno sin nombre']), 'Fragilidad': id === 'pompa' ? 'mucha, no soplar' : rng.pick(['engaña', 'ninguna', 'moderada']) },
@@ -13304,7 +13304,7 @@ return {
           caminable: id !== 'pompa', plataforma: id === 'pompa' ? 'película de jabón' : null, suelo: id === 'nacar' ? 'nácar' : id === 'aceite' ? 'espejo líquido' : id === 'opalo' ? 'ópalo' : 'cristal', paleta: [pal.b, base.hsl(rng(), 0.45, 0.6), pal.t, pal.e], rugosidad: id === 'prisma' ? 0.5 : 0.12, relieve: id === 'prisma' ? 0.55 : 0.2,
           biomas: ['llanura irisada', 'bancos de color', 'espejos tranquilos'], liquido: id === 'aceite' ? { tipo: 'aceite', color: 0x120c20, nivel: 0.6 } : null,
           cielo: { dia: 0x8a78d8, horizonte: 0xf0c8ff, noche: 0x0c0a20, estrellasDeDia: true }, niebla: { color: pal.t, densidad: 0.12 }, luzAmbiente: 0x5a4c90,
-          emisivo: null, flora: ['juncos de cristal', 'burbujas'], rocas: [id === 'prisma' ? 'prismas tallados' : 'laminas curvas', 'arcos irisados', 'cupulas transparentes'], particulas: ['destellos', 'burbujas'], clima: ['halos de arcoiris'], sonido: ['copas de cristal', 'tintineo'], fauna: ['medusas de luz', 'peces voladores'], vida: 0.3,
+          emisivo: null, flora: ['juncos de cristal', 'burbujas'], rocas: [id === 'prisma' ? 'prismas tallados' : 'laminas curvas', 'arcos irisados', 'cupulas transparentes'], particulas: ['destellos', 'burbujas'], clima: ['halos de arcoíris'], sonido: ['copas de cristal', 'tintineo'], fauna: ['medusas de luz', 'peces voladores'], vida: 0.3,
         },
       },
       visual: {
@@ -19731,7 +19731,7 @@ return {
         lugares: ['la Cordillera del Doblez', 'el Mar de Acordeón', 'la Esquina Suelta', 'el Valle del Abanico', 'las Mil y Una Grullas', 'el Cabo de la Pajarita', 'la Meseta Sin Pegamento'],
         leyendas: [
           'Quien dobla mil grullas en {lugar} puede pedir un deseo. La mayoría pide más papel.',
-          'Dicen que el planeta entero cabe, desplegado, en la mesa del comedor de La Malkevnia.',
+          'Dicen que el planeta entero cabe, desplegado, en la mesa de la sala de juegos.',
           'Una de las grullas lleva escrito un final distinto para tu libro favorito. Hay que pedírselo con educación.',
           'En {lugar} hay un pliegue que nadie recuerda haber hecho, y que cada año avanza un centímetro.',
           'Los navegantes dejan aquí las hojas de personaje que ya no usan. Al día siguiente son barcos.',
@@ -23319,7 +23319,7 @@ return {
         'Su superficie refleja las estrellas tan bien que los navegantes se orientan mirando hacia abajo.',
         'Una película finísima tiñe el océano de arcoíris cuando el sol lo roza; el resto del tiempo es negro, muy negro, elegantemente negro.',
         'En {lugar} el campo es tan intenso que las espinas forman anillos que se alejan despacio, como ondas en un estanque que no termina de congelarse.',
-        'Los imanes de la nave se ponen de punta cada vez que pasamos cerca; en la cocina faltan ya tres cucharas.',
+        'Los imanes de la nave se ponen de punta cada vez que pasamos cerca; en la cambusa faltan ya tres cucharas.',
       ],
       lugares: ['el Polo Erizado', 'la Corona Norte', 'el Mar de Azabache', 'el Archipiélago de Magnetita', 'la Anomalía de los Cien Anillos', 'el Estrecho Espejo', 'la Bahía de las Agujas'],
       leyendas: [

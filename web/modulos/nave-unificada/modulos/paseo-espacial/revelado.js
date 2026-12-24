@@ -10,7 +10,7 @@ const FRAG_TONO = /* glsl */`
 #include <tonemapping_pars_fragment>
 uniform highp sampler2D tImagen, tHalo; uniform float uHalo; varying vec2 vUv;
 void main(){
-  vec4 t = texture2D(tImagen, vUv);
+  vec4 t = max(texture2D(tImagen, vUv), 0.);
   vec3 c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(t.rgb + texture2D(tHalo, vUv).rgb*uHalo), 1.)).rgb;
   float trama = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5;   // sin escalones en los degradados casi negros
   gl_FragColor = vec4(c + trama/255., clamp(t.a, 0., 1.));
@@ -46,9 +46,11 @@ void main(){
   gl_FragColor = vec4(lee(vUv + (plano ? vec2(0., mueve) : vec2(mueve, 0.))).rgb, 1.);
 }`;
 
-/** UnrealBloomPass (r160) corta la gaussiana a una sigma y deja un cuadrado alrededor de cada luz fuerte. Con estos pesos el halo sale redondo. */
+/** UnrealBloomPass (r160) corta la gaussiana a una sigma y deja un cuadrado alrededor de cada luz fuerte. Con estos pesos el halo sale redondo.
+ *  Además pone techo a lo que entra en el resplandor (el disco del sol ronda 46): un píxel suelto disparado no enciende media pantalla. */
 export function haloRedondo(bloom, corte = 2.3) {
   for (const m of bloom.separableBlurMaterials) { const c = m.uniforms.gaussianCoefficients.value, s = m.defines.KERNEL_RADIUS / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
+  const f = bloom.materialHighPassFilter; f.fragmentShader = f.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = clamp( texture2D( tDiffuse, vUv ), 0., 48. );'); f.needsUpdate = true;
   return bloom;
 }
 

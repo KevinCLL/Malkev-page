@@ -29,6 +29,15 @@ export function crearHud() {
   const toasts = document.createElement('div'); toasts.id = 'mk-toasts'; toasts.setAttribute('aria-live', 'polite'); document.body.appendChild(toasts);
   const pildoras = document.createElement('div'); pildoras.id = 'mk-pildoras'; document.body.appendChild(pildoras);
 
+  // los avisos del visor abierto (la ayuda del atlas) salen en el mismo sitio: los de la nave se ponen encima
+  function colocar() {
+    toasts.style.bottom = '';
+    const yo = toasts.getBoundingClientRect(); if (!yo.height) return;
+    for (const a of document.querySelectorAll('.mx-aviso:not([hidden])')) {
+      const r = a.getBoundingClientRect();
+      if (r.height && r.top < yo.bottom + 8 && r.bottom > yo.top - 8) toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
+    }
+  }
   function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
     const el = document.createElement('div'); el.className = 'mk-toast';
     if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
@@ -36,6 +45,7 @@ export function crearHud() {
     const s = document.createElement('span'); s.textContent = texto; el.appendChild(s);
     toasts.appendChild(el);
     while (toasts.children.length > 3) toasts.firstChild.remove();
+    colocar(); setTimeout(colocar, 350);
     requestAnimationFrame(() => el.classList.add('on'));
     setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
     return el;
@@ -48,6 +58,28 @@ export function crearHud() {
   // los indicadores no tienen sentido fuera de la nave ni con la pantalla de inicio delante
   const visible = v => { pildoras.style.display = v ? '' : 'none'; };
   return { toast, pildora, visible, el: { toasts, pildoras } };
+}
+
+/**
+ * «Volver a la nave» en los dos modos que abre la propia nave. El universo solo tenía una flecha entre los mandos y el vuelo
+ * libre, la opción de su pausa, que se abre con Esc: en un móvil no había forma de salir. La píldora pulsa el botón del módulo.
+ */
+export function vigilarVolver(bus) {
+  const RAICES = { universo: ['.uv-root', '[data-k="exit"]'], vuelo: ['.vl-root', '[data-a="exit"]'] };
+  let obs = null;
+  const poner = modo => {
+    const [raiz, salida] = RAICES[modo], r = document.querySelector('#uniWrap ' + raiz), b = r?.querySelector(salida); if (!b) return false;
+    if (r.querySelector('.mk-volver')) return true;
+    const p = document.createElement('button'); p.type = 'button'; p.className = 'mk-salir mk-volver'; p.textContent = '⟵ Volver a la nave'; p.title = 'Volver a la nave (Esc)';
+    // el vuelo escucha el ratón y el dedo en toda la pantalla para dirigir la nave
+    for (const e of ['pointerdown', 'mousedown', 'touchstart']) p.addEventListener(e, x => x.stopPropagation(), { passive: true });
+    p.addEventListener('click', e => { e.stopPropagation(); b.click(); });
+    r.appendChild(p); r.classList.add('mk-con-volver'); return true;
+  };
+  bus.on('mode', d => {
+    obs?.disconnect(); obs = null; const m = d?.mode; if (!RAICES[m] || poner(m)) return;
+    obs = new MutationObserver(() => { if (poner(m)) { obs?.disconnect(); obs = null; } }); obs.observe(document.body, { childList: true, subtree: true });
+  });
 }
 
 /** Botones de arriba a la derecha en pantallas táctiles: sin teclado no hay M ni Esc para el plano y la pausa. */

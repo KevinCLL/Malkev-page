@@ -392,3 +392,28 @@ export function amueblar({ M, baja = false }) {
   }
   return hechas;
 }
+
+/**
+ * La estructura de la nave son un par de cientos de cajitas y cristales sueltos (cuadernas, montantes, marcos de puerta) que
+ * comparten material: se juntan en una malla por material y así todas las ventanas de la nave son un solo dibujo.
+ * Se quedan fuera las hojas de las puertas (se mueven), los carteles y los paneles de luz (cada uno con lo suyo).
+ */
+export function fundirEstructura({ M }) {
+  const { scene } = M, paneles = new Set((M.luces || []).map(l => l.panel).filter(Boolean)), lotes = new Map();
+  for (const o of scene.children) {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.userData.structural || o.userData.module || o.userData.s || o.children.length || !o.visible) continue;
+    if (paneles.has(o) || Array.isArray(o.material) || !o.geometry?.index || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) continue;
+    const g = o.geometry.attributes; if (Object.keys(g).sort().join() !== 'normal,position,uv') continue;
+    const k = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, o.layers.mask].join('|');
+    if (!lotes.has(k)) lotes.set(k, []); lotes.get(k).push(o);
+  }
+  let antes = 0, ahora = 0;
+  for (const l of lotes.values()) {
+    if (l.length < 2) continue;
+    const gs = l.map(o => { o.updateMatrix(); return o.geometry.clone().applyMatrix4(o.matrix); }), g = mergeGeometries(gs); gs.forEach(x => x.dispose()); if (!g) continue;
+    const u = new THREE.Mesh(g, l[0].material); u.name = 'estructura'; u.castShadow = l[0].castShadow; u.receiveShadow = l[0].receiveShadow; u.renderOrder = l[0].renderOrder; u.layers.mask = l[0].layers.mask;
+    u.userData = { ...l[0].userData }; u.matrixAutoUpdate = false; g.computeBoundingSphere(); g.computeBoundingBox();
+    for (const o of l) scene.remove(o); scene.add(u); antes += l.length; ahora++;
+  }
+  return { antes, ahora };
+}

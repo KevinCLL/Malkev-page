@@ -130,6 +130,8 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/audio.js">
 <link rel="modulepreload" href="unificada/enlaces.js">
 <link rel="modulepreload" href="unificada/arranque.js">
+<link rel="modulepreload" href="unificada/diagnostico.js">
+<link rel="modulepreload" href="unificada/horno.js">
 <link rel="modulepreload" href="datos/filmoteca.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js">
 <link rel="modulepreload" href="modulos/ordenador-abordo/datos-base.js">
@@ -142,6 +144,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/universo-extra.js">
 <link rel="modulepreload" href="unificada/retoques.js">
 <link rel="modulepreload" href="unificada/visibilidad.js">
+<link rel="modulepreload" href="unificada/calidad.js">
 <link rel="modulepreload" href="unificada/extensiones.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
@@ -252,6 +255,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/logros/maqueta.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sistemas-estelares/nebulosa.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/pintura.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/paseo-espacial/libelula.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/astronauta.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/planeta.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/revelado.js" fetchpriority="low">
@@ -1055,7 +1059,7 @@ function tick() {
   nearest = null; let best = 1e9;
   for (const it of interact) { const dd = Math.hypot(player.x - it.x, player.z - it.z); if (dd < it.r && dd < best) { best = dd; nearest = it; } }
   const pr = $('prompt');
-  if (nearest && running && !modal && !player.seated) { pr.hidden = false; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; $('act').hidden = !TOUCH; }
+  if (nearest && running && !modal && !player.seated) { pr.hidden = false; if (pr._l !== nearest.label) { pr._l = nearest.label; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; } $('act').hidden = !TOUCH; }
   else { pr.hidden = true; $('act').hidden = true; }
   if (!mapa && !$('mini').hidden && (miniT += dt) > .1) { miniT = 0; drawMini(); }
   if (customRender) { try { customRender(dt, t); return; } catch (e) { console.error('setRender', e); customRender = null; } }

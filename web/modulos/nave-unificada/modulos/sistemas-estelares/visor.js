@@ -135,6 +135,7 @@ const CSS = `
   .mkv-carto .layers button{text-align:left}
 }
 @media (max-width: 1100px){ .mkv-carto{--mapa:168px} .mkv-carto .brand{font-size:11px;letter-spacing:.14em} .mkv-carto .seed input{width:7.5em} .mkv-carto .copy{display:none} .mkv-carto .clock{min-width:8.5em} }
+@media (max-width: 1100px) and (min-width: 761px){ .mkv-carto .help{left:calc((100% + 294px - var(--mapa)) / 2);width:max-content;max-width:calc(100% - 294px - var(--mapa) - 64px)} }
 @media (max-height: 640px){ .mkv-carto{--mapa:140px} }
 @media (max-width: 760px){
   .mkv-carto{--mapa:104px}
@@ -239,6 +240,7 @@ const fmt = (x, d = 2) => {
   const [m, e] = x.toExponential(1).split('e'); return `${m.replace('.', ',')} × 10${[...String(+e)].map((c) => c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')}`;
 };
 const ecc = (e) => e.toLocaleString('es-ES', { maximumFractionDigits: 3 });
+const cuantasLunas = (n) => (n ? `${n} ${n === 1 ? 'luna' : 'lunas'}` : 'sin lunas');
 const uds = (x, uno, varios, d) => { const t = fmt(x, d); return `${t} ${t === '1' ? uno : varios}`; };   // «1 sol», «2,3 soles»
 const fmtDias = (d) => d < 2 ? `${fmt(d * 24, 1)} h` : d < 800 ? `${fmt(d, 1)} días` : `${fmt(d / 365.25, 1)} años`;
 const minus = (s) => (s ? s[0].toLowerCase() + s.slice(1) : '');
@@ -249,7 +251,7 @@ const puntoDe = (p) => {
   const c = [16, 8, 0].map((k) => (p.color >> k) & 255), m = Math.max(...c, 1), f = Math.max(1, 205 / m), g = m < 60 ? 0.35 : 0.08;
   return `rgb(${c.map((x) => Math.round(Math.min(255, x * f) * (1 - g) + 214 * g)).join(',')})`;
 };
-const SPEEDS = [[0.25, '¼ d/s'], [2, '2 d/s'], [10, '10 d/s'], [60, '2 meses/s'], [365, '1 año/s'], [3650, '10 años/s']];
+const SPEEDS = [[1 / 24, '1 h/s'], [0.25, '¼ d/s'], [2, '2 d/s'], [10, '10 d/s'], [60, '2 meses/s'], [365, '1 año/s'], [3650, '10 años/s']], PASO_NORMAL = 2;
 function randomSeed() { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; const b = crypto.getRandomValues(new Uint32Array(7)); for (const v of b) s += c[v % c.length]; return s; }
 
 /**
@@ -290,7 +292,7 @@ export function crearVisor(opts = {}) {
   composer.addPass(new OutputPass());
 
   const cielo = { value: null };          // cubo del fondo: lo comparten los agujeros negros y de gusano
-  let sys = null, backdrop = null, focus = null, labels = [], showLabels = true, flight = null, speedIdx = 1, disposed = false, cruzando = null;
+  let sys = null, backdrop = null, focus = null, labels = [], showLabels = true, flight = null, speedIdx = PASO_NORMAL, disposed = false, cruzando = null;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const prevFocusPos = new THREE.Vector3();
   const detail = calidad === 'alta' ? 'media' : 'baja';
@@ -298,7 +300,6 @@ export function crearVisor(opts = {}) {
   /* ---------- Tiempo ---------- */
   const speedsEl = $('.speeds');
   let pasoPrevio = null;       // el paso que llevaba el reloj antes de aflojarlo por acercarse a un planeta
-  const GRADOS_COMODOS = 8;    // lo más que puede avanzar un planeta por su órbita en un segundo mientras se le mira
   function ponVelocidad(i, solo = false) {
     if (!solo) pasoPrevio = null;
     speedIdx = i; sys?.setTimeScale(SPEEDS[i][0]); if (!solo && sys?.state.paused) togglePause();
@@ -308,13 +309,20 @@ export function crearVisor(opts = {}) {
   // mientras se le mira, y al dejarlo vuelve al paso que llevaba
   function acomodaReloj(b) {
     if (pasoPrevio !== null) { const i = pasoPrevio; pasoPrevio = null; ponVelocidad(i, true); }
-    if (b?.tipo !== 'planeta') return;
-    const o = b.datos.orbita, grados = 360 / (o.periodoVisualDias ?? o.periodoDias); let i = speedIdx;
-    while (i > 0 && SPEEDS[i][0] * grados > GRADOS_COMODOS) i--;
+    if (!b || (b.tipo !== 'planeta' && !acompasa)) return;
+    const i = pasoComodo(b, speedIdx);
     if (i !== speedIdx) { const antes = speedIdx; ponVelocidad(i, true); pasoPrevio = antes; }
   }
+  // El paso más rápido, sin pasar de `i`, con el que mirar a ese cuerpo no marea. En grados de órbita por segundo: si la
+  // cámara gira con él, lo que da vueltas es el cielo entero, y se nota antes
+  function pasoComodo(b, i) {
+    const o = b.tipo === 'planeta' ? b.datos.orbita : b.tipo === 'estrella' ? findPair(sys.spec.jerarquia, b.id)?.orbita : null;
+    const grados = o ? 360 / (o.periodoVisualDias ?? o.periodoDias) : 0, tope = acompasa ? 3 : b.tipo === 'planeta' ? 8 : 20;
+    while (i > 0 && SPEEDS[i][0] * grados > tope) i--;
+    return i;
+  }
   SPEEDS.forEach(([v, l], i) => {
-    const b = document.createElement('button'); b.textContent = l; b.title = `${v} días por segundo`;
+    const b = document.createElement('button'); b.textContent = l; b.title = v < 0.1 ? 'una hora por segundo' : `${fmt(v)} días por segundo`;
     b.setAttribute('aria-pressed', String(i === speedIdx));
     b.onclick = () => ponVelocidad(i === speedIdx && !sys?.state.paused && matchMedia('(max-width: 760px), (max-height: 480px)').matches ? (i + 1) % SPEEDS.length : i);
     speedsEl.appendChild(b);
@@ -457,13 +465,13 @@ export function crearVisor(opts = {}) {
     const groups = {};
     for (const p of spec.planetas) (groups[p.orbita.alrededorDe] ||= []).push(p);
     const multi = spec.estrellas.length > 1;
-    const planets = Object.entries(groups).map(([hostId, ps]) => `${multi ? `<li class="sec">${hostId.length > 1 ? `Circumbinarios de ${hostId.split('').join(' y ')}` : `En torno a ${hostId}`}</li>` : ''}` + ps.map((p) => `<li><button data-focus="${p.id}"><span class="dot" style="color:${puntoDe(p)};background:${puntoDe(p)}"></span><span class="li-main"><span class="li-name">${esc(p.nombre)} <span class="li-sub" style="display:inline">· ${esc(p.letra)}</span></span><span class="li-sub">${esc(p.tipoNombre)} · ${fmt(p.orbita.aUA)} UA · ${p.lunas} ${p.lunas === 1 ? 'luna' : 'lunas'}</span></span>${p.civilizacion ? `<span class="li-badge" title="${esc(p.civilizacion.nivelNombre)}">${p.civilizacion.extinta ? '☖' : '✦'.repeat(Math.max(1, p.civilizacion.nivel))}</span>` : ''}</button></li>`).join('')).join('');
+    const planets = Object.entries(groups).map(([hostId, ps]) => `${multi ? `<li class="sec">${hostId.length > 1 ? `Circumbinarios de ${hostId.split('').join(' y ')}` : `En torno a ${hostId}`}</li>` : ''}` + ps.map((p) => `<li><button data-focus="${p.id}"><span class="dot" style="color:${puntoDe(p)};background:${puntoDe(p)}"></span><span class="li-main"><span class="li-name">${esc(p.nombre)} <span class="li-sub" style="display:inline">· ${esc(p.letra)}</span></span><span class="li-sub">${esc(p.tipoNombre)} · ${fmt(p.orbita.aUA)} UA · ${cuantasLunas(p.lunas)}</span></span>${p.civilizacion ? `<span class="li-badge" title="${esc(p.civilizacion.nivelNombre)}">${p.civilizacion.extinta ? '☖' : '✦'.repeat(Math.max(1, p.civilizacion.nivel))}</span>` : ''}</button></li>`).join('')).join('');
     const extra = [...spec.cometas.map((c) => ({ id: c.id, n: c.nombre, s: `Cometa · e = ${ecc(c.orbita.e)}` })), ...spec.anomalias.filter((a) => a.distanciaEscena).map((a) => ({ id: a.id, n: a.nombre, s: 'Anomalía' }))];
     el.innerHTML = `
       <div class="desig">${esc(spec.designacion)} · ${esc(spec.arquitecturaNombre)}</div>
       <h1>${esc(spec.nombre)}</h1>
       <div class="tags">${spec.etiquetas.filter((t) => t !== spec.arquitecturaNombre).map((t) => `<span class="tag ${/[Cc]ivilizaci/.test(t) ? 'civ' : spec.rarezas?.includes(t) || spec.anomalias.some((a) => a.nombre === t) ? 'anom' : ''}">${esc(t)}</span>`).join('')}
-        <span class="tag">${spec.planetas.length} ${spec.planetas.length === 1 ? 'planeta' : 'planetas'}</span><span class="tag">${spec.totalLunas} ${spec.totalLunas === 1 ? 'luna' : 'lunas'}</span></div>
+        <span class="tag">${spec.planetas.length} ${spec.planetas.length === 1 ? 'planeta' : 'planetas'}</span><span class="tag">${cuantasLunas(spec.totalLunas)}</span></div>
       <p class="nota">«${esc(spec.notaCapitan)}»</p>
       ${spec.entorno ? `<p class="entorno"><b>${esc(spec.entorno.nombre)}.</b> ${esc(spec.entorno.descripcion)}</p>` : ''}
       <div class="sec">Estrellas</div><ul class="list">${stars}</ul>
@@ -518,7 +526,7 @@ export function crearVisor(opts = {}) {
         <dt>Órbita</dt><dd>${fmt(d.orbita.aUA, 3)} UA · e ${ecc(d.orbita.e)}</dd><dt>Año</dt><dd>${fmtDias(d.orbita.periodoDias)}</dd>
         <dt>Temperatura</dt><dd>${fmt(d.temperaturaC, 0)} °C</dd><dt>Radio</dt><dd>${fmt(d.radioKm, 0)} km</dd>
         <dt>Gravedad</dt><dd>${fmt(d.gravedad)} g</dd><dt>Masa</dt><dd>${uds(d.masaTierra, 'Tierra', 'Tierras')}</dd>
-        <dt>Lunas</dt><dd>${d.lunas}${d.lunasMenores ? ` (${uds(d.lunasPrincipales, 'grande', 'grandes')})` : ''}</dd>
+        <dt>Lunas</dt><dd>${d.lunas || 'ninguna'}${d.lunasMenores ? ` (${uds(d.lunasPrincipales, 'grande', 'grandes')})` : ''}</dd>
         <dt>Esfera de Hill</dt><dd>${d.hillUA * 149.6 < 0.1 ? `${fmt(+(d.hillUA * 149.6e6).toPrecision(2), 0)} km` : uds(d.hillUA * 149.6, 'millón de km', 'millones de km')}</dd><dt>Límite de Roche</dt><dd>${fmt(d.limiteRocheKm, 0)} km</dd>
         ${m.atmosfera ? `<dt>Atmósfera</dt><dd>${esc(m.atmosfera)}</dd>` : ''}
       </dl>`;
@@ -551,36 +559,65 @@ export function crearVisor(opts = {}) {
   function dirActual(out) { out.copy(camera.position).sub(controls.target); return out.lengthSq() < 1e-6 ? out.set(0, 0.4, 1).normalize() : out.normalize(); }
   // En pantallas anchas los cuerpos caben con holgura; en vertical hay que alejarse para que no se salgan
   const holgura = () => { const a = (root.clientWidth || innerWidth) / (root.clientHeight || innerHeight); return a < 1 ? 1 / Math.max(a, 0.5) * 0.8 : 1; };
-  let acompasa = null;         // a contraluz, la cámara gira con el planeta para que su estrella siga detrás; al tocar la vista, se suelta
   const gira = (p, a) => { const x = p.x, c = Math.cos(a), s = Math.sin(a); p.x = x * c + p.z * s; p.z = p.z * c - x * s; };
+  const vuelta = (a) => Math.atan2(Math.sin(a), Math.cos(a));   // un ángulo, entre -π y π
+  // La estrella que puede cruzarse entre la cámara y un cuerpo: la que lo alumbra o, si es una estrella, su compañera.
+  // `hacia` es hacia dónde queda (en un planeta con dos soles, el centro de los dos), `D` a qué distancia y `R` lo que abulta.
+  const _vec = { hacia: new THREE.Vector3(), D: 0, R: 0 };
+  function vecina(b) {
+    if (!sys || !b || !['planeta', 'estrella', 'cometa', 'lagrange'].includes(b.tipo)) return null;
+    const par = b.tipo === 'estrella' ? findPair(sys.spec.jerarquia, b.id) : null, otras = par && (par.a.id === b.id ? par.b : par.a).id;
+    if (b.tipo === 'estrella' && !par) return null;
+    let cerca = null;
+    for (const s of sys.bodies) {
+      if (s.tipo !== 'estrella' || s === b || (otras && !otras.includes(s.id))) continue;
+      const D = s.position.distanceTo(b.position), R = s.radioVista || s.radio;
+      if (!cerca || D - 1.6 * R < _vec.D - 1.6 * _vec.R) { cerca = s; _vec.D = D; _vec.R = R; }
+    }
+    if (!cerca) return null;
+    if (b.asa) _vec.hacia.copy(b.asa.lightDirection); else _vec.hacia.copy(otras?.length > 1 ? barycenter(otras) : cerca.position).sub(b.position);
+    return _vec;
+  }
+  // Si la cámara, a `d` del cuerpo, llega hasta esa estrella, tarde o temprano pasaría por delante o nos meteríamos en ella.
+  // Desde mucho más lejos no hay que seguirla: se ve la pareja entera dar vueltas, y así tiene que ser.
+  const alcanza = (v, d) => d > v.D - 1.6 * v.R, cabe = (v, d) => d < v.D * 2.2;
+  // La cámara gira con el cuerpo para que su estrella se quede donde está: a contraluz, detrás; con una estrella cerca, a un
+  // lado. Mientras nadie toca, se mece despacio sin dejar que el ángulo entre las dos (0: la estrella a la espalda) baje de `min` ni pase de `max`.
+  let acompasa = null;
   function setFocus(b, o = {}) {
-    focus = b; acompasa = o.contraluz && b?.asa ? { ang: null } : null;
-    controls.autoRotate = false;
+    focus = b; acompasa = null; controls.autoRotate = false;
+    const dist = b ? (o.dist ?? distDe(b)) * holgura() : 0, v = vecina(b), junto = !!v && cabe(v, dist) && alcanza(v, dist * (o.llegada ? 1.9 : 1.2));
+    if (o.contraluz && b?.asa) acompasa = { ang: null, min: 2.5, max: 4 };
+    else if (junto) acompasa = b.tipo === 'estrella' ? { ang: null, min: 1.75, max: 4 } : { ang: null, min: 0.75, max: 2.2 };
     if (!o.llegada) acomodaReloj(b);
     if (!b) return;
     prevFocusPos.copy(b.position);
     controls.minDistance = Math.max(0.12, (b.cerca || b.radioVista || b.radio || 0.3) * 1.15);
     const dir = dirActual(new THREE.Vector3());
+    if (junto && b.tipo === 'estrella') conCompa(v, dist, dir, o.llegada);
     if (b.vista && o.contraluz) b.vista(dir, null, Math.PI + Math.atan(o.contraluz * Math.tan(camera.fov * Math.PI / 360) * camera.aspect), o.sube ?? 0.12);
     else if (b.vista) b.vista(dir, _dir.copy(dir)); else { dir.y = Math.max(dir.y, 0.22); dir.normalize(); }
-    flight = { t: 0, dur: o.dur ?? 1.4, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), tgt: null, dir, dist: (o.dist ?? distDe(b)) * holgura() };
+    flight = { t: 0, dur: o.dur ?? 1.4, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), tgt: null, dir, dist };
+  }
+  // Junto a otra estrella, la cámara se pone donde la compañera asoma detrás y a un lado: a tres cuartos de media pantalla del
+  // centro, o casi en el borde si la pantalla es estrecha. Al llegar, por la derecha, que por la izquierda está la lista.
+  function conCompa(v, dist, dir, llegando) {
+    const k = (camera.aspect < 1 ? 0.95 : 0.75) * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+    const abre = Math.PI - Math.atan(k) - Math.asin(Math.min(0.5, k * dist / v.D / Math.hypot(1, k))), ang = Math.atan2(v.hacia.x, v.hacia.z);
+    const a = ang + (llegando || vuelta(Math.atan2(dir.x, dir.z) - ang) < 0 ? -abre : abre);
+    dir.set(Math.sin(a), 0, Math.cos(a));
   }
   // Llegada a un sistema: directo a lo más llamativo, acercándose despacio.
   // l = { id, dist, contraluz, sube }. contraluz: el planeta delante y su estrella detrás, a esa fracción de media pantalla
   // hacia la derecha (0.6) o la izquierda (-0.6), y `sube` la altura de la cámara.
   function llegar(l) {
     const P = l || sys.portada(), b = sys.getBody(P.id) || sys.bodies[0];
-    setFocus(b, { dist: P.dist, contraluz: P.contraluz, sube: P.sube, dur: quieto ? 0 : 3.2, llegada: true }); velocidadComoda(b);
+    setFocus(b, { dist: P.dist, contraluz: P.contraluz, sube: P.sube, dur: quieto ? 0 : 3.2, llegada: true });
+    ponVelocidad(pasoComodo(b, PASO_NORMAL));   // el reloj, al paso que pide el sitio: una binaria de tres días a 2 d/s marea
     const f = flight; f.fromTgt.copy(b.position); f.fromPos.copy(b.position).addScaledVector(f.dir, f.dist * (quieto ? 1 : 1.9)); f.suave = true;
     camera.position.copy(f.fromPos); controls.target.copy(b.position);
-    controls.autoRotate = !quieto; controls.autoRotateSpeed = acompasa ? 0.06 : 0.22;
+    controls.autoRotate = !quieto; controls.autoRotateSpeed = 0.22;
     root.querySelectorAll('.sys [data-focus]').forEach((x) => x.toggleAttribute('aria-current', x.dataset.focus === b.id));
-  }
-  // Al llegar, el reloj va al paso que pide el sitio: una binaria de tres días a 2 d/s marea
-  function velocidadComoda(b) {
-    const par = b.tipo === 'estrella' ? findPair(sys.spec.jerarquia, b.id) : null;
-    const o = par?.orbita ?? (b.tipo === 'planeta' ? b.datos.orbita : null), P = o ? o.periodoVisualDias ?? o.periodoDias : 1e3;
-    ponVelocidad(720 / P > (acompasa ? 3 : b.tipo === 'planeta' ? GRADOS_COMODOS : 20) ? 0 : 1);
   }
   function vistaGeneral() {
     if (!sys || cruzando) return;
@@ -602,10 +639,22 @@ export function crearVisor(opts = {}) {
       if (cruzando) cruzando.de.add(delta);
       prevFocusPos.copy(focus.position);
     }
-    if (acompasa) {
-      const l = focus.asa.lightDirection, ang = Math.atan2(l.x, l.z), g = ang - (acompasa.ang ?? ang); acompasa.ang = ang;
-      if (g) for (const p of flight ? [camera.position, flight.fromPos] : [camera.position]) { p.sub(focus.position); gira(p, g); p.add(focus.position); }
-      if (g && flight) gira(flight.dir, g);
+    const v = vecina(focus);
+    if (v && !flight) {        // al acercarse o alejarse a mano también cambia lo que puede ponerse en medio
+      const d = camera.position.distanceTo(focus.position);
+      if (acompasa && d > v.D * 3) acompasa = null; else if (!acompasa && cabe(v, d) && alcanza(v, d * 1.2)) acompasa = { ang: null, min: 0, max: 4 };
+    }
+    if (acompasa && v) {
+      const ang = Math.atan2(v.hacia.x, v.hacia.z), g = vuelta(ang - (acompasa.ang ?? ang)); acompasa.ang = ang;
+      if (g && Math.abs(g) < 0.7 * dt) {           // con el reloj muy deprisa no se sigue: el cielo daría vueltas como una peonza
+        for (const p of flight ? [camera.position, flight.fromPos] : [camera.position]) { p.sub(focus.position); gira(p, g); p.add(focus.position); }
+        if (flight) gira(flight.dir, g);
+      }
+      if (controls.autoRotate) {
+        const a = vuelta(Math.atan2(camera.position.x - focus.position.x, camera.position.z - focus.position.z) - ang), m = Math.abs(a);
+        if (m < acompasa.min) acompasa.sentido = Math.sign(a); else if (m > acompasa.max) acompasa.sentido = -Math.sign(a);
+        controls.autoRotateSpeed = -0.08 * (acompasa.sentido ??= Math.sign(a) || 1);
+      }
     }
     if (cruzando) {
       const c = cruzando; c.t = Math.min(1, c.t + dt / 2.4);
@@ -650,11 +699,17 @@ export function crearVisor(opts = {}) {
     labels.sort((A, B) => A.prio - B.prio || (B.b.radio || 0) - (A.b.radio || 0));
   }
   const _p = new THREE.Vector3();
-  const placed = [];
+  const placed = [], tapan = []; let altoCab = 0;
   function updateLabels() {
     const w = root.clientWidth, h = root.clientHeight;
     const zonas = sys.visible.zonas;
-    placed.length = 0;
+    placed.length = 0; tapan.length = 0;
+    if (showLabels) for (const { b } of labels) {          // lo que se ve lo bastante grande como para tapar a los que tiene detrás
+      const R = b.tipo === 'estrella' ? (b.radioVista ? b.radioVista / 1.75 : b.radio) : b.tipo === 'planeta' || b.tipo === 'anomalia' ? b.radio : 0;
+      _p.copy(b.position).applyMatrix4(sys.group.matrixWorld);
+      const dist = _p.distanceTo(camera.position), r = R / dist * h;
+      if (r > 9 && _p.project(camera).z < 1) tapan.push([(_p.x * 0.5 + 0.5) * w, (-_p.y * 0.5 + 0.5) * h, r * r, dist]);
+    }
     for (const L of labels) {
       const { b, d } = L;
       let show = showLabels && (b.tipo !== 'lagrange' || zonas);
@@ -669,10 +724,12 @@ export function crearVisor(opts = {}) {
         if ((b.tipo === 'lagrange' || b.tipo === 'cinturon') && dist > 900) show = false;
         if (show) {
           const off = Math.min(Math.max(pr * 1.12 + 6, 9), h * 0.42);
-          const x = (_p.x * 0.5 + 0.5) * w, y = (-_p.y * 0.5 + 0.5) * h + off;
+          const x = (_p.x * 0.5 + 0.5) * w, yc = (-_p.y * 0.5 + 0.5) * h, y = yc + off;
+          if (y < altoCab - 8) show = false;                 // en la fila de arriba van el título y los botones
+          for (const q of tapan) if (dist > q[3] * 1.001 && (x - q[0]) ** 2 + (yc - q[1]) ** 2 < q[2]) { show = false; break; }
           // Si choca con un nombre más importante ya colocado, se esconde
           const x0 = x - L.w / 2, x1 = x + L.w / 2, y0 = y, y1 = y + 16;
-          for (const q of placed) if (x0 < q[2] && x1 > q[0] && y0 < q[3] && y1 > q[1]) { show = false; break; }
+          if (show) for (const q of placed) if (x0 < q[2] && x1 > q[0] && y0 < q[3] && y1 > q[1]) { show = false; break; }
           if (show) {
             placed.push([x0, y0, x1, y1]);
             if (Math.abs(x - L.x) > 0.3 || Math.abs(y - L.y) > 0.3) { d.style.transform = `translate(${x - L.w / 2}px, ${y}px)`; L.x = x; L.y = y; }
@@ -744,7 +801,7 @@ export function crearVisor(opts = {}) {
     lensPass.uniforms.uAspect.value = w / h;
   }
   const cabEl = $('.top'), barraEl = $('.bottom');
-  const mide = () => { root.style.setProperty('--cab', `${cabEl.offsetHeight}px`); root.style.setProperty('--barra', `${barraEl.offsetHeight}px`); };
+  const mide = () => { altoCab = cabEl.offsetHeight; root.style.setProperty('--cab', `${altoCab}px`); root.style.setProperty('--barra', `${barraEl.offsetHeight}px`); };
   const ro = new ResizeObserver(() => { mide(); resize(); }); ro.observe(root);
   const roBarras = new ResizeObserver(mide); roBarras.observe(cabEl); roBarras.observe(barraEl);
   const clock = new THREE.Clock();
@@ -769,7 +826,7 @@ export function crearVisor(opts = {}) {
     ajustaResolucion(bruto);
     sys.update(dt, camera);
     updateCamera(dt);
-    if (!cruzando) controls.update();
+    if (!cruzando) controls.update(dt);
     backdrop.update(camera, renderer.getPixelRatio() * (root.clientHeight || innerHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
     lensUniformsFrom(sys.lenses, camera, lensPass.uniforms); lensPass.enabled = lensPass.uniforms.uCount.value > 0;
     composer.readBuffer = composer.renderTarget1; composer.writeBuffer = composer.renderTarget2;

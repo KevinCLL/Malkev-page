@@ -142,7 +142,7 @@ class Atlas {
 }
 
 const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;   // c en lineal
-const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
+const FONT = '"Exo 2", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
 // reserve: { side: 'left' | 'right', frac } deja libre la zona donde va pegado el pósit
 function drawSpine(g, x, y, w, h, item, color, reserve) {
   const k = h / 48, r = rng(hash(item.name));
@@ -824,7 +824,7 @@ export function init(target, opts = {}) {
     const { w, h, d } = rec.dims;
     const aspect = rec.coverFace === 2 ? w / d : rec.coverFace === 0 ? d / h : w / h;
     const tex = coverTexture(rec, aspect, Q.cover); disposables.add(tex);
-    const m = M(new THREE.MeshStandardMaterial({ map: tex, roughness: .82 }));
+    const m = M(new THREE.MeshStandardMaterial({ color: '#8c8c8c', map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .7, roughness: .82 }));
     const base = rec.mesh.material;
     rec.coverMats = [base, base, base, base, base, base]; rec.coverMats[rec.coverFace] = m;
     const faces = rec.coverFace === 0 ? [0, 1] : [rec.coverFace];   // libro: contraportada igual

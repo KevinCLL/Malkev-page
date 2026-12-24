@@ -4,17 +4,20 @@
 // agujero negro, de Ellis para el de gusano). De ahí salen solos la sombra, el anillo de fotones, el
 // disco doblado por encima y por debajo, y las estrellas del fondo estiradas en arcos.
 //
-//   crearAgujeroNegro({ R, interior, exterior, temperatura, disco, sentido, calidad, semilla, tiempo, cielo })
-//   crearAgujeroDeGusano({ R, otroCielo, calidad, tiempo, cielo })
+//   crearAgujeroNegro({ R, interior, exterior, temperatura, disco, sentido, calidad, semilla, tiempo, cielo, nebulosa, delante })
+//   crearAgujeroDeGusano({ R, otroCielo, calidad, tiempo, cielo, delante })
 //     -> { mesh, ocultador, radioSombra, dispose() }   (mesh y ocultador se cuelgan en el centro del objeto)
 //
 // `cielo` y `otroCielo` son uniforms { value: samplerCube } (los de createBackdrop().textura).
 // Lo que ya está pintado en pantalla (estrellas, compañera, nebulosas) se captura justo antes de
 // dibujar y se usa como fondo de los rayos; lo que cae fuera de pantalla sale del cubo del cielo.
+// `delante` es la lista viva de planetas y lunas, [{ position (mundo), radio }]: los que están más cerca que el agujero
+// también salen en esa captura, pero su luz no pasa por él. Se quitan del fondo, o se verían repetidos en la lente.
 
 import * as THREE from 'three';
 
 const ORDEN = 7;           // después de coronas y nebulosas (1-6), antes de chorros (8)
+const DELANTE = 6;         // cuántos planetas y lunas de delante se quitan del fondo: los que más bulto hacen
 
 const VERT = /* glsl */`
 uniform vec4 uRect; uniform float uZ; uniform mat4 uInvP; uniform mat3 uCamR;
@@ -30,7 +33,8 @@ const COMUN = /* glsl */`
 precision highp float;
 uniform vec3 uRo; uniform mat3 uW2L, uL2W; uniform mat4 uP;
 uniform sampler2D uFondo; uniform samplerCube uCielo;
-uniform float uCaptura, uHayCielo, uBmax, uPix, uT;
+uniform float uCaptura, uHayCielo, uVela, uBmax, uPix, uT;
+uniform vec4 uDelante[${DELANTE}]; uniform int uCuantos;     // lo que hay entre la cámara y el agujero: hacia dónde cae y el coseno de lo que abulta
 varying vec3 vDir;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // Luz que llega de una dirección del fondo (dL en ejes locales); a = 0 si no hay de dónde sacarla.
@@ -40,11 +44,22 @@ vec4 fondo(vec3 dL){
   vec3 dW = uL2W * dL;
   vec4 cub = uHayCielo > 0.5 ? vec4(textureLod(uCielo, dW, 0.0).rgb, 1.0) : vec4(0.0);
   if (uCaptura < 0.5) return cub;
+  float tapa = 0.0;
+  for (int i = 0; i < uCuantos; i++) {
+    vec4 q = uDelante[i]; float c = dot(dW, q.xyz); if (c <= q.w) continue;
+    if (uVela < 0.5) { tapa = max(tapa, smoothstep(q.w, mix(q.w, 1.0, 0.12), c)); continue; }        // detrás está el cielo del cubo
+    vec3 o = dW - q.xyz * c; float s = max(length(o), 1e-4), g = 2.0 * acos(q.w) - atan(s, c); dW = q.xyz * cos(g) + o / s * sin(g);   // en una nebulosa, la nube de alrededor, reflejada
+  }
   vec3 dV = mat3(viewMatrix) * dW;
+  if (uVela > 0.5) {      // dentro de una nebulosa, que en el cubo del cielo no está: lo que cae un poco fuera de la pantalla sale de ella, reflejada en los bordes
+    vec4 ce = uP * vec4(dV.xy, min(dV.z, -0.25 * length(dV.xy) - 1e-4), 0.0); vec2 n = ce.xy / ce.w, sale = max(abs(n) - 1.0, 0.0) / vec2(uP[0][0], uP[1][1]);
+    vec3 c = textureLod(uFondo, clamp(1.0 - abs(mod(n * 0.5 + 0.5, 2.0) - 1.0), 0.002, 0.998), 0.0).rgb; float l = length(sale);
+    return vec4(mix(cub.rgb, min(c, vec3(l > 0.0 ? 2.0 : 24.0)), 1.0 - smoothstep(0.05, 0.9, l)), 1.0);
+  }
   if (dV.z > -0.03) return uHayCielo > 0.5 ? cub : vec4(0.0, 0.0, 0.0, 1.0);
   vec4 cl = uP * vec4(dV, 0.0); vec2 uv = cl.xy / cl.w * 0.5 + 0.5;
   vec2 m = min(uv, 1.0 - uv); float e = smoothstep(0.0, 0.06, min(m.x, m.y));
-  vec3 pan = min(textureLod(uFondo, clamp(uv, 0.002, 0.998), 0.0).rgb, vec3(24.0));
+  vec3 pan = mix(min(textureLod(uFondo, clamp(uv, 0.002, 0.998), 0.0).rgb, vec3(24.0)), cub.rgb, tapa);
   return vec4(mix(uHayCielo > 0.5 ? cub.rgb : pan * 0.6, pan, e), 1.0);
 }
 `;
@@ -203,11 +218,12 @@ void main(){
 const _c = new THREE.Vector3(), _cam = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), _n = new THREE.Vector3(), _p = new THREE.Vector3();
 const _m4 = new THREE.Matrix4(), _tam = new THREE.Vector2(), _cero = new THREE.Vector2();
 
-function mallaCurva({ frag, defines, uniforms, R, alcance, frente, cielo }) {
+function mallaCurva({ frag, defines, uniforms, R, alcance, frente, cielo, delante }) {
   const u = {
     uRect: { value: new THREE.Vector4(-1, -1, 1, 1) }, uZ: { value: 0 }, uInvP: { value: new THREE.Matrix4() }, uCamR: { value: new THREE.Matrix3() },
     uRo: { value: new THREE.Vector3() }, uW2L: { value: new THREE.Matrix3() }, uL2W: { value: new THREE.Matrix3() }, uP: { value: new THREE.Matrix4() },
-    uFondo: { value: null }, uCaptura: { value: 0 }, uHayCielo: { value: 0 }, uCielo: cielo || { value: null },
+    uFondo: { value: null }, uCaptura: { value: 0 }, uHayCielo: { value: 0 }, uVela: { value: 0 }, uCielo: cielo || { value: null },
+    uDelante: { value: Array.from({ length: DELANTE }, () => new THREE.Vector4(0, 0, -1, 2)) }, uCuantos: { value: 0 },
     uBmax: { value: alcance }, uPix: { value: 0.001 }, ...uniforms,
   };
   const mat = new THREE.ShaderMaterial({
@@ -240,6 +256,23 @@ function mallaCurva({ frag, defines, uniforms, R, alcance, frente, cielo }) {
     return true;
   }
 
+  // Los de delante, de mayor a menor. Cerca del plano del agujero se van encogiendo, para que al cruzarlo no cambie nada de golpe
+  function apartaDelante(dist) {
+    const lista = u.uDelante.value; let n = 0;
+    if (delante && dist > 1e-6) {
+      _n.copy(_c).sub(_cam).divideScalar(dist);
+      for (const b of delante) {
+        _p.copy(b.position).sub(_cam); const d = _p.length();
+        const seno = Math.min(b.radio / d, 0.98) * (1 - THREE.MathUtils.smoothstep(_p.dot(_n), dist * 0.94, dist));
+        if (!(seno > 0.002) || (n === DELANTE && seno <= lista[n - 1].seno)) continue;
+        let i = n < DELANTE ? n++ : n - 1; const v = lista[i];
+        for (; i > 0 && lista[i - 1].seno < seno; i--) lista[i] = lista[i - 1];
+        lista[i] = v; v.seno = seno; v.set(_p.x / d, _p.y / d, _p.z / d, Math.sqrt(1 - seno * seno));
+      }
+    }
+    u.uCuantos.value = n;
+  }
+
   mesh.onBeforeRender = (renderer, scene, camera) => {
     mesh.matrixWorld.decompose(_c, _q, _s);
     camera.getWorldPosition(_cam);
@@ -248,6 +281,7 @@ function mallaCurva({ frag, defines, uniforms, R, alcance, frente, cielo }) {
     u.uRo.value.copy(_cam).sub(_c).divideScalar(Rw).applyMatrix3(u.uW2L.value);
     u.uP.value.copy(camera.projectionMatrix); u.uInvP.value.copy(camera.projectionMatrixInverse); u.uCamR.value.setFromMatrix4(camera.matrixWorld);
     if (!rect(camera, dist, Rw)) { u.uRect.value.set(2, 2, 2, 2); return; }
+    apartaDelante(dist);
     // Profundidad: un poco por delante del centro, para que lo que pase por delante siga tapando
     const av = frente * Rw;
     if (dist > av * 1.3) { _p.copy(_cam).sub(_c).setLength(av).add(_c).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix); u.uZ.value = THREE.MathUtils.clamp(_p.z, -0.9999, 0.9999); } else u.uZ.value = -0.9999;
@@ -280,24 +314,24 @@ const CAL = {
   alta: { PASOS: 150, PASO: '0.105', OCT: 6, MUESTRAS: 4 }, media: { PASOS: 104, PASO: '0.145', OCT: 5, MUESTRAS: 4 }, baja: { PASOS: 64, PASO: '0.21', OCT: 4, MUESTRAS: 1 },
 };
 
-export function crearAgujeroNegro({ R = 1, interior = 3, exterior = 9, temperatura = 7200, disco = true, sentido = 1, calidad = 'media', semilla = 0, tiempo = { value: 0 }, cielo = null, brillo = 1.25 } = {}) {
+export function crearAgujeroNegro({ R = 1, interior = 3, exterior = 9, temperatura = 7200, disco = true, sentido = 1, calidad = 'media', semilla = 0, tiempo = { value: 0 }, cielo = null, nebulosa = false, delante = null, brillo = 1.25 } = {}) {
   const ext = disco ? exterior / R : 0, ent = Math.max(interior / R, 2.35);
   const alcance = Math.max(disco ? ext * 1.35 : 0, 13);
   const m = mallaCurva({
-    frag: FRAG_NEGRO, defines: { ...(CAL[calidad] || CAL.media), ...(disco ? { DISCO: 1 } : {}) }, R, alcance, frente: 2.7, cielo,
+    frag: FRAG_NEGRO, defines: { ...(CAL[calidad] || CAL.media), ...(disco ? { DISCO: 1 } : {}) }, R, alcance, frente: 2.7, cielo, delante,
     uniforms: { uT: tiempo, uIn: { value: ent }, uOut: { value: ext }, uT0: { value: temperatura }, uBrillo: { value: brillo }, uGiro: { value: 1.15 * sentido }, uSem: { value: semilla }, uHalo: { value: 0.10 } },
   });
-  m.mesh.name = 'agujero-negro';
+  m.mesh.name = 'agujero-negro'; m.uniforms.uVela.value = nebulosa ? 1 : 0;
   // Esfera invisible que solo escribe profundidad: tapa lo que se dibuje después por detrás de la sombra
   const ocultador = new THREE.Mesh(new THREE.SphereGeometry(R * 2.3, 32, 20), new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true }));
   ocultador.renderOrder = ORDEN + 0.1; ocultador.name = 'sombra-profundidad';
   return { mesh: m.mesh, ocultador, uniforms: m.uniforms, radioSombra: R * 2.598, alcance: alcance * R, dispose() { m.dispose(); ocultador.geometry.dispose(); ocultador.material.dispose(); } };
 }
 
-export function crearAgujeroDeGusano({ R = 3, otroCielo = null, calidad = 'media', tiempo = { value: 0 }, cielo = null } = {}) {
+export function crearAgujeroDeGusano({ R = 3, otroCielo = null, calidad = 'media', tiempo = { value: 0 }, cielo = null, delante = null } = {}) {
   const P = { alta: { PASOS: 110, PASO: '0.09' }, media: { PASOS: 80, PASO: '0.125' }, baja: { PASOS: 52, PASO: '0.19' } }[calidad] || { PASOS: 80, PASO: '0.125' };
   const m = mallaCurva({
-    frag: FRAG_GUSANO, defines: P, R, alcance: 6.5, frente: 1.05, cielo,
+    frag: FRAG_GUSANO, defines: P, R, alcance: 6.5, frente: 1.05, cielo, delante,
     uniforms: { uT: tiempo, uOtro: otroCielo || { value: null }, uHayOtro: { value: 0 }, uGiroOtro: { value: new THREE.Matrix3() } },
   });
   m.mesh.name = 'agujero-de-gusano';

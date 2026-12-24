@@ -1285,6 +1285,7 @@ class Taller {
   // Calcula aLuz y aSomb para una geometría en coordenadas de la sala.
   // Es un generador: cada `yield` deja respirar al navegador (la sala se hornea durante la carga).
   *hornear(geo, { minimo = 0.1, relleno = 0.05, sesgo = 0.014, tanda = 700 } = {}) {
+    const hecho = globalThis.MALKEVNIA_HORNO?.leer?.('camarote', geo); if (hecho) { geo.setAttribute('aLuz', new THREE.BufferAttribute(hecho.luz, 4)); geo.setAttribute('aSomb', new THREE.BufferAttribute(hecho.somb, 2)); geo.userData.hecha = true; return geo; }
     const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, luz = new Float32Array(n * 4), somb = new Float32Array(n * 2), L = this.limites, AOD = 0.95, cerca = [], cache = new Map();
     for (let i = 0; i < n; i++) {
       if (i % tanda === tanda - 1) yield;
@@ -1352,12 +1353,13 @@ class Taller {
   }
   // Un rebote: toma muestras de las superficies ya horneadas y las usa como emisores difusos cercanos.
   *rebote(geos, { muestras = 420, fuerza = 2.4, alcance = 4.2 } = {}) {
+    const faltan = geos.filter((g) => !g.userData.hecha); if (!faltan.length) return;
     const E = [];
     let total = 0; for (const g of geos) total += g.attributes.position.count;
     const salto = Math.max(1, Math.floor(total / muestras)); let k = 0;
     for (const g of geos) { const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, c = g.attributes.color; for (let i = 0; i < p.count; i++, k++) { if (k % salto) continue; const s = l.getX(i) + l.getY(i) + l.getZ(i) + l.getW(i); if (s < 0.25) continue; const a = 0.35 + 0.3 * ((c.getX(i) + c.getY(i) + c.getZ(i)) / 3); E.push([p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), Math.min(6, l.getX(i)) * a, Math.min(6, l.getY(i)) * a, Math.min(6, l.getZ(i)) * a, Math.min(6, l.getW(i)) * a]); } }
     const area = fuerza * 0.32;
-    for (const g of geos) {
+    for (const g of faltan) {
       const p = g.attributes.position, n = g.attributes.normal, l = g.attributes.aLuz, s = g.attributes.aSomb, cache = new Map();
       for (let i = 0; i < p.count; i++) {
         if (i % 1500 === 1499) yield;
@@ -2325,6 +2327,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       yield 0.36 + 0.5 * hecho / tot;
     }
     if (calidad !== 'baja') { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
+    globalThis.MALKEVNIA_HORNO?.guardar?.('camarote', geos);
     // manchas de contacto
     { const c = lienzo(64, 64); pintarSombra(c); const m = new THREE.MeshBasicMaterial({ map: mat.T(c), transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'camarote:sombras'; M.sombras = m; const malla = new THREE.Mesh(geoSombras(T.sombras), m); malla.renderOrder = 1; malla.matrixAutoUpdate = false; grupo.add(malla); }
     yield 0.9;

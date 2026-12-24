@@ -39,13 +39,53 @@ float vnoise(vec3 p){
 float fbm3(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++){ s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 `;
 
+// El chorro de gas que cae en un agujero negro. La lente de curvatura.js dobla lo que ya está pintado como si viniera de lejísimos,
+// y al chorro, que acaba tan cerca como el propio agujero, lo apartaría del disco. Por eso va en dos copias: lo que queda detrás se
+// pinta antes, corrido hacia dentro justo lo que la lente va a sacarlo de más; lo demás, después y sin doblar.
+const NEGRO_GLSL = /* glsl */`
+uniform vec4 uNegro;      // en el eje del par, dónde está; radio de Schwarzschild; alcance de su lente; radio donde el chorro toca el disco
+uniform vec3 uEje;        // eje del disco, en los ejes del par
+uniform float uLado;      // 1: la copia de detrás; -1: la de delante
+varying float vCopia;     // con el signo de la copia a la que le toca pintar el punto
+vec3 cae(vec3 p){         // el disco está algo inclinado: al llegar, el gas baja o sube hasta él
+  vec2 d = vec2(p.x - uNegro.x, p.z);
+  p.y -= dot(uEje.xz, d) / uEje.y * (1.0 - smoothstep(uNegro.w, uNegro.w * 2.6, length(d)));
+  return p;
+}
+float desvio(float a, float D){   // lo que la lente tuerce un rayo que pasa a ese ángulo del agujero (como en curvatura.js: se apaga hacia el borde)
+  float h = max(D * sin(a), uNegro.y * 2.6), k = uNegro.y / h;
+  return 2.0 * k * (1.0 + 1.47 * k) * (1.0 - smoothstep(0.5, 1.0, h / uNegro.z));
+}
+vec4 dobla(vec4 mv){
+  vec3 c = (modelViewMatrix * vec4(uNegro.x, 0.0, 0.0, 1.0)).xyz; float D = -c.z, z = -mv.z, detras = z - D; vCopia = -1.0;
+  if (D < 0.1 || z < 0.1) return mv;
+  vec2 b = mv.xy / z - c.xy / D; float m = max(length(b), 1e-4), a = atan(m), q = max(detras, 0.0) / z, ve = a;
+  for (int i = 0; i < 4; i++) ve = 0.5 * (a + sqrt(a * a + 4.0 * q * desvio(ve, D) * ve));   // dónde se ve, con lo cerca que está
+  float s = desvio(ve, D);
+  vCopia = min(detras / (0.05 * D), (ve - 1.7 * s) * 10.0);
+  mv.xy = (c.xy / D + b / m * tan(uLado > 0.0 ? ve - s : ve)) * z;
+  return mv;
+}`;
+const HILO_VERT = /* glsl */`${NEGRO_GLSL}
+void main(){ gl_Position = projectionMatrix * dobla(modelViewMatrix * vec4(cae(position), 1.0)); }`;
+const HILO_FRAG = /* glsl */`
+uniform vec4 uColor; uniform float uLado; varying float vCopia;
+void main(){ if (vCopia * uLado < 0.0) discard; gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }`;
+
 // Puntos con tamaño en píxeles atenuado por distancia (uPx = altura_px / (2 tan(fov/2)))
 const GLOW_POINTS_VERT = /* glsl */`
+#ifdef NEGRO
+${NEGRO_GLSL}
+#endif
 attribute float aSize; attribute vec3 aColor; attribute float aPhase;
 uniform float uPx; uniform float uTime; uniform float uMax; uniform float uFino;
 varying vec3 vColor; varying float vPhase;
 void main(){
+#ifdef NEGRO
+  vec4 mv = dobla(modelViewMatrix * vec4(cae(position), 1.0));
+#else
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
+#endif
   float s = aSize * uPx / max(-mv.z, 0.001);
   // granos finos (polvo, meteoroides): de cerca se desvanecen en vez de volverse bolas borrosas
   vColor = aColor * mix(1.0, 1.0 - smoothstep(uMax * 2.5, uMax * 9.0, s), uFino); vPhase = aPhase;
@@ -55,7 +95,13 @@ void main(){
 const GLOW_POINTS_FRAG = /* glsl */`
 uniform float uTime; uniform float uBlink; uniform float uOpacity; uniform float uShape;
 varying vec3 vColor; varying float vPhase;
+#ifdef NEGRO
+uniform float uLado; varying float vCopia;
+#endif
 void main(){
+#ifdef NEGRO
+  if (vCopia * uLado < 0.0) discard;
+#endif
   vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q);
   float a;
   if (uShape > 0.5) { // rombo hueco (marcadores de Lagrange)
@@ -69,10 +115,10 @@ void main(){
   gl_FragColor = vec4(vColor * a * blink * uOpacity, a * blink * uOpacity);
 }`;
 
-function glowPointsMaterial({ blink = 0, opacity = 1, shape = 0, max = 96, fino = false } = {}) {
+function glowPointsMaterial({ blink = 0, opacity = 1, shape = 0, max = 96, fino = false, negro = null } = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: GLOW_POINTS_VERT, fragmentShader: GLOW_POINTS_FRAG,
-    uniforms: { uPx: { value: 600 }, uTime: { value: 0 }, uBlink: { value: blink }, uOpacity: { value: opacity }, uShape: { value: shape }, uMax: { value: max }, uFino: { value: fino ? 1 : 0 } },
+    uniforms: { uPx: { value: 600 }, uTime: { value: 0 }, uBlink: { value: blink }, uOpacity: { value: opacity }, uShape: { value: shape }, uMax: { value: max }, uFino: { value: fino ? 1 : 0 }, ...negro }, defines: negro ? { NEGRO: 1 } : {},
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
@@ -392,6 +438,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
   const planetDetail = opts.planetDetail ?? (spec.planetas.length > 14 && detail === 'alta' ? 'media' : detail);
   const rng = makeRng(spec.seed, 'escena');
   const cielo = opts.cielo || { value: null };
+  const delante = [];      // planetas y lunas, para que los que pasen por delante de un agujero no salgan repetidos en su lente
+  const hayAgujero = spec.estrellas.some((s) => s.clase === 'agujero-negro') || spec.anomalias.some((x) => x.tipo === 'agujero-de-gusano');
   const tiempoReal = { value: 0 };
   const atenua = { value: 1 };            // brillo de las órbitas (setAtenuacion)
   const orbitas = [];                     // líneas con estela que avanzan con el tiempo
@@ -461,7 +509,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Estrellas ---------------- */
   const stars = [];
   for (const s of spec.estrellas) {
-    const h = createStar(s, { detail, escalaNebulosa: opts.escalaNebulosa ?? 0.6, cielo });
+    const h = createStar(s, { detail, escalaNebulosa: opts.escalaNebulosa ?? 0.6, cielo, delante });
     h.group.name = `estrella:${s.id}`;
     group.add(h.group);
     let light = null;
@@ -562,27 +610,36 @@ export function buildSystem(seedOrSpec, opts = {}) {
       const sep0 = n.orbita.aEscena;
       const stopR = (acc.flags.discoAcrecion?.exterior ?? 1) / sep0 * 0.8;
       const path = massStreamPath(mu, L.L1[0], stopR);
-      const N = detail === 'baja' ? 900 : 1800;
-      const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N);
+      const N = detail === 'baja' ? 900 : 1800, gas = 260;       // granos y, además, bocanadas grandes y tenues que le dan cuerpo
+      const pos = new Float32Array((N + gas) * 3), col = new Float32Array((N + gas) * 3), size = new Float32Array(N + gas);
       const donorCol = new THREE.Color(first.estrella.color), hot = new THREE.Color(0xbfd4ff);
       const params = [];
-      for (let i = 0; i < N; i++) { params.push([rng(), 0.04 + rng() * 0.05, (rng() - 0.5) * 0.02, (rng() - 0.5) * 0.012]); size[i] = 0.1 + Math.pow(rng(), 3) * 0.25; }
+      for (let i = 0; i < N; i++) { params.push([rng(), 0.04 + rng() * 0.05, (rng() - 0.5) * 0.026, (rng() - 0.5) * 0.016, 1]); size[i] = 0.1 + Math.pow(rng(), 3) * 0.25; }
+      for (let i = N; i < N + gas; i++) { params.push([(i - N + 0.5) / gas, 0.05, Math.sin(i * 2.4) * 0.012, Math.sin(i * 1.7) * 0.008, 0.055 + 0.02 * Math.sin(i * 0.37)]); size[i] = (0.030 + 0.012 * Math.sin(i * 5.1)) * sep0; }
+      // El gas acelera al caer: los granos se separan solos, pero las bocanadas se reparten por igual a lo largo del camino
+      const largo = [0]; for (let k = 1; k < path.length; k++) largo.push(largo[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
+      const igual = Array.from({ length: 65 }, (_, i) => { const s = i / 64 * largo.at(-1); let k = 1; while (k < largo.length - 1 && largo[k] < s) k++; return (k - 1 + (s - largo[k - 1]) / (largo[k] - largo[k - 1])) / (path.length - 1); });
+      // Con un agujero negro van en dos copias, una por detrás de él y otra por delante (ver NEGRO_GLSL)
+      const negro = acc.clase === 'agujero-negro' ? stars.find((s) => s.star === acc).handle : null, uEje = { value: new THREE.Vector3(0, 1, 0) };
+      const comunes = negro && { uNegro: { value: new THREE.Vector4(1 - mu, negro.lens.R, negro.lens.alcance, stopR) }, uEje };
+      const copias = (hace) => (negro ? [1, -1] : [0]).forEach((lado) => { const o = hace(lado ? { ...comunes, uLado: { value: lado } } : null); if (lado < 0) o.renderOrder = 8; o.frustumCulled = false; frame.add(o); trackObj(o); });
       stream = glowPoints(pos, col, size, { opacity: 0.7 });
       // Hilo continuo del chorro
-      const core = new THREE.Line(new THREE.BufferGeometry().setFromPoints(path.map(([x, y]) => new THREE.Vector3(x, 0, y))),
-        new THREE.LineBasicMaterial({ color: 0xffd0b0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-      frame.add(core); trackObj(core);
-      pxMaterials.push(stream.material);
-      frame.add(stream);
-      const hs = glowPoints([path[path.length - 1][0], 0, path[path.length - 1][1]], [1.4, 1.5, 2.2], [1.2], { opacity: 1 }); // punto caliente donde el chorro choca con el disco
-      pxMaterials.push(hs.material); realTimeUniforms.push(hs.material.uniforms.uTime);
-      frame.add(hs); trackObj(stream); trackObj(hs);
+      const hilo = new THREE.BufferGeometry().setFromPoints(path.map(([x, y]) => new THREE.Vector3(x, 0, y)));
+      copias((u) => new THREE.Line(hilo, u ? new THREE.ShaderMaterial({ vertexShader: HILO_VERT, fragmentShader: HILO_FRAG, uniforms: { ...u, uColor: { value: new THREE.Vector4(...new THREE.Color(0xffd0b0).toArray(), 0.55) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+        : new THREE.LineBasicMaterial({ color: 0xffd0b0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })));
+      const golpe = path[path.length - 1], hs = glowPoints([golpe[0], 0, golpe[1]], [1.4, 1.5, 2.2], [Math.min(1.2, sep0 * 0.04)], {}); // punto caliente donde el chorro choca con el disco
+      for (const p of [stream, hs]) copias((u) => {
+        const m = glowPointsMaterial({ opacity: p === hs ? 1 : 0.7, negro: u }); pxMaterials.push(m); if (p === hs) realTimeUniforms.push(m.uniforms.uTime);
+        return new THREE.Points(p.geometry, m);
+      });
+      stream.material.dispose(); hs.material.dispose();
       // El chorro vive en la capa de estrellas (siempre visible), no en la de zonas
       layers.zonas.remove(frame);
       const fz = new THREE.Group(); fz.matrixAutoUpdate = false; fz.add(lob, outer, lpts); layers.zonas.add(fz);
       group.add(frame);
       pairFrames.push({ n, first, second, frame: fz, marks });
-      stream.userData = { path, params, donorCol, hot };
+      stream.userData = { path, params, donorCol, hot, uEje, eje: negro?.eje, igual, granos: N };
     }
     pairFrames.push({ n, first, second, frame, marks, stream });
   }
@@ -600,19 +657,20 @@ export function buildSystem(seedOrSpec, opts = {}) {
       pf.frame.matrix.copy(_M4); pf.frame.matrixWorldNeedsUpdate = true;
       if (pf.marks) for (const m of pf.marks) m.position.copy(m.local).applyMatrix4(_M4);
       if (pf.stream) {
-        const { path, params, donorCol, hot } = pf.stream.userData;
+        const { path, params, donorCol, hot, uEje, eje, igual, granos } = pf.stream.userData;
+        if (eje) uEje.value.set(eje.dot(_X), eje.dot(_Y), eje.dot(_Z));
         const P = pf.stream.geometry.attributes.position.array, C = pf.stream.geometry.attributes.aColor.array;
         const last = path.length - 1;
         for (let i = 0; i < params.length; i++) {
-          const [ph, sp, ox, oy] = params[i];
-          const u = (ph + state.real * sp) % 1;
-          const f = u * last, k = Math.floor(f), t = f - k;
+          const [ph, sp, ox, oy, luz] = params[i];
+          const u = (ph + state.real * sp) % 1, w = u * 64, j = Math.floor(w);
+          const f = (i < granos ? u : igual[j] + (igual[j + 1] - igual[j]) * (w - j)) * last, k = Math.floor(f), t = f - k;
           const p0 = path[k], p1 = path[Math.min(k + 1, last)];
           P[i * 3] = p0[0] + (p1[0] - p0[0]) * t + ox * (1 - u);
           P[i * 3 + 1] = oy * (1 - u);
           P[i * 3 + 2] = p0[1] + (p1[1] - p0[1]) * t + ox * (1 - u);
           const c = donorCol.clone().lerp(hot, u);
-          const br = 0.45 + u * 0.9;
+          const br = (0.18 + u * 1.15) * luz;
           C[i * 3] = c.r * br; C[i * 3 + 1] = c.g * br; C[i * 3 + 2] = c.b * br;
         }
         pf.stream.geometry.attributes.position.needsUpdate = true; pf.stream.geometry.attributes.aColor.needsUpdate = true;
@@ -625,7 +683,12 @@ export function buildSystem(seedOrSpec, opts = {}) {
   for (const p of spec.planetas) {
     const host = nodeById.get(p.orbita.alrededorDe);
     const popts = { radius: p.radio, detail: planetDetail, ...(opts.planetResolucion ? { resolucion: opts.planetResolucion } : {}), ...(p.planetOpts || {}) };
-    const h = PL.generatePlanet(p.planetSeed, popts);
+    let h;
+    try { h = PL.generatePlanet(p.planetSeed, popts); } catch (e) {
+      // un tipo de otro módulo que falla al montarse no deja sin abrir el sistema: en su lugar sale un mundo de roca
+      console.warn(`sistemas-estelares: ${p.id} (${popts.tipo}) no se ha podido montar`, e);
+      h = PL.generatePlanet(p.planetSeed, { ...popts, tipo: 'rocoso' });
+    }
     h.group.name = `planeta:${p.id}`;
     group.add(h.group);
     if (typeof h.setLightColor === 'function') h.setLightColor(lightColor(host));
@@ -719,6 +782,13 @@ export function buildSystem(seedOrSpec, opts = {}) {
       asa: h, encuadre: p.radio * Math.max(p.anomalia === 'anillo-gigante' ? 11 : p.anomalia ? 9 : 6.2, junto * 2.6) + (p.anomalia ? 2 : 0.4), cerca: p.radio * junto };
     bodies.push(b);
     entry.body = b;
+    if (hayAgujero) {
+      const con = (nodo, abulta) => delante.push({ nodo, abulta, position: v3(), radio: 0 });
+      const parejas = h.companions || [];   // en un planeta doble el grupo es el punto de equilibrio, no el planeta
+      con(parejas.length ? h.mesh : h.group, Math.max(1.1, p.hueco > 1.05 && !parejas.length ? p.hueco * 1.04 : 0, civ?.rasgos.includes('anillo-orbital') ? 1.55 : 0));
+      for (const c of parejas) con(c.group, 1.1);
+      for (const l of h.moons || []) con(l.group || l, (l.radio ?? l.userData?.luna?.radio ?? 0.3) * 1.1);   // los mundos exóticos dan cada luna como malla suelta
+    }
   }
 
   function buildCivilization(entry, civ) {
@@ -1086,7 +1156,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
       let destino = null; try { destino = systemSpec(a.destino || spec.seed + '-gusano'); } catch (e) { /* sin destino: se ve oscuro */ }
       const otro = destino ? track(createBackdrop(destino, { stars: detail === 'baja' ? 1800 : 3600, resolucion: 512, estrellasEnCubo: true })) : null;
       const uOtro = { value: null };
-      const ag = track(crearAgujeroDeGusano({ R, calidad: detail, tiempo: tiempoReal, cielo, otroCielo: uOtro }));
+      const ag = track(crearAgujeroDeGusano({ R, calidad: detail, tiempo: tiempoReal, cielo, delante, otroCielo: uOtro }));
       const pintar = ag.mesh.onBeforeRender;
       if (otro) ag.mesh.userData.sombreadores = otro.sombreadores;
       ag.mesh.onBeforeRender = (renderer, ...r) => { if (otro && !uOtro.value && otro.hornear(renderer, 1)) uOtro.value = otro.textura; pintar(renderer, ...r); };
@@ -1265,6 +1335,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     // Lentes gravitatorias (posiciones en mundo)
     lenses.length = 0;
     group.updateMatrixWorld();
+    for (const d of delante) { d.nodo.getWorldPosition(d.position); d.radio = d.nodo.getWorldScale(_tmp).x * d.abulta; }
     for (const s of stars) if (s.handle.lens) lenses.push({ position: s.handle.group.getWorldPosition(v3()), radius: s.handle.lens.radius, strength: s.handle.lens.strength, id: s.star.id });
     for (const an of anomalies) if (an.b.lens) lenses.push({ position: an.g.getWorldPosition(v3()), radius: an.b.lens.radius, strength: an.b.lens.strength, id: an.a.id });
   }

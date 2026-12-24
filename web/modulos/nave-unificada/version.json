@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T08:25:29",
+ "construida": "2026-12-24T14:04:53",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -63,7 +63,7 @@
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-24T08:25:21"
+   "modificado": "2026-12-24T08:46:52"
   },
   "orbitas": {
    "ficheros": 12,
@@ -74,8 +74,8 @@
    "modificado": "2026-12-24T07:23:25"
   },
   "paseo-espacial": {
-   "ficheros": 16,
-   "modificado": "2026-12-24T08:06:50"
+   "ficheros": 17,
+   "modificado": "2026-12-24T08:40:32"
   },
   "planetas-hobby": {
    "ficheros": 1,
@@ -83,7 +83,7 @@
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-24T07:28:10"
+   "modificado": "2026-12-24T13:58:46"
   },
   "recreativas": {
    "ficheros": 13,
@@ -103,11 +103,11 @@
   },
   "sistemas-estelares": {
    "ficheros": 12,
-   "modificado": "2026-12-24T08:20:19"
+   "modificado": "2026-12-24T12:16:07"
   },
   "superficies": {
-   "ficheros": 2,
-   "modificado": "2026-12-24T08:24:13"
+   "ficheros": 3,
+   "modificado": "2026-12-24T14:00:26"
   },
   "tripulacion": {
    "ficheros": 7,
@@ -122,6 +122,26 @@
   "integracion.js",
   "integracion.js",
   "integracion.js",
+  "modulos/ordenador-abordo/ordenador-abordo.js",
+  "index.html",
+  "modulos/kallax-3d/kallax-3d.js",
+  "modulos/kallax-3d/kallax-3d.js",
+  "integracion.js",
+  "modulos/recreativas/sala-recreativa.js",
+  "modulos/camarote/montaje.js",
+  "modulos/camarote/camarote.js",
+  "modulos/camarote/camarote.js",
+  "modulos/camarote/camarote.js",
+  "modulos/camarote/camarote.js",
+  "modulos/iluminacion/montaje.js",
+  "modulos/iluminacion/reflejos.js",
+  "modulos/iluminacion/reflejos.js",
+  "modulos/iluminacion/reflejos.js",
+  "modulos/iluminacion/motor.js",
+  "modulos/iluminacion/montaje.js",
+  "modulos/libreria-3d/libreria-3d.js",
+  "modulos/iluminacion/nave.js",
+  "modulos/vuelo-libre/vuelo-libre.js",
   "modulos/ordenador-abordo/ordenador-abordo.js"
  ],
  "extensiones": [
@@ -143,6 +163,6 @@
   "logros"
  ],
  "omitidas": {},
- "canon": "canon: 162 cambios hechos en 44 ficheros, 5 ya estaban, 0 saltados",
- "precargas": 166
+ "canon": "canon: 157 cambios hechos en 40 ficheros, 0 ya estaban, 0 saltados",
+ "precargas": 170
 }

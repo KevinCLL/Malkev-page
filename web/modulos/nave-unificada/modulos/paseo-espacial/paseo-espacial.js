@@ -64,7 +64,7 @@ class Paseo {
     camera.fov = 70; camera.near = 0.05; camera.far = 6000; camera.updateProjectionMatrix();
 
     // ---------- piezas
-    this.hull = buildHull(this.layout, { calidad: this.calidad, ventanas: opts.ventanas || 'interior', pintura: opts.pintura });
+    this.hull = buildHull(this.layout, { calidad: this.calidad, ventanas: opts.ventanas || 'interior', pintura: opts.pintura, sol: opts.sunDir || SUN_DIR });
     scene.add(this.hull.object);
     this.room = buildAirlockRoom(this.layout, { paredes: true, luces: true, calidad: this.calidad });
     scene.add(this.room.object);
@@ -220,7 +220,7 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = calidad !== 'baja'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.background = null;
   camera.fov = 50; camera.near = 0.1; camera.far = 6000; camera.updateProjectionMatrix();
-  const hull = buildHull(layout, { calidad, ventanas: 'interior', pintura: opts.pintura });
+  const hull = buildHull(layout, { calidad, ventanas: 'interior', pintura: opts.pintura, sol: opts.sunDir || SUN_DIR });
   scene.add(hull.object);
   const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion, adaptar: opts.adaptar });
   let puede = false; const compilado = env.compilar().then(() => { puede = !disposed; });

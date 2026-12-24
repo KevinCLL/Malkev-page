@@ -1,7 +1,7 @@
 // montaje.js · Extensión para La Malkevnia unificada: superficies planetarias a pie.
 // Sigue /mnt/project-files/malkevnia-unificada/CONTRATO.md (secciones 2, 4, 5 y 6).
 //
-//   - Modo a pantalla completa `superficie` con M.modos.entrar: aterrizaje en La Malkevnia, paseo a pie y despegue.
+//   - Modo a pantalla completa `superficie` con M.modos.entrar: aterrizaje en la Libélula, paseo a pie y despegue.
 //   - Se llega desde: la lanzadera del puente (sección «Explorar a pie»), el planeta de proa (al escanearlo),
 //     el viaje por el universo, el vuelo libre (al aterrizar), la cartografía estelar y el atlas de mundos exóticos
 //     (un botón «Bajar a pie» en la ficha de cada planeta), el ordenador (orden `superficie <semilla>`) y el
@@ -32,6 +32,7 @@ const UNIVERSO = {
 const COLOR_ESTRELLA = { thalassa: 0xfff2e2, verdalia: 0xffd98a, brasa: 0xff8a4a, gelida: 0xdbe8ff, opalia: 0xcfdcff, izaro: 0xfff0dd };
 
 // Mundos que ofrece la lanzadera. `exo`: tipo de mundos-exoticos (si ese módulo no está a bordo, no salen).
+// El orden es el de la lámina de miniaturas, fotos/destinos.webp (5 por fila). La saca demo/fotos.py.
 const DESTINOS = [
   { nombre: 'Vergel', nota: 'bosques, lagos y manadas', tipo: 'vergel', semilla: 'rocio' },
   { nombre: 'Selva de setas', nota: 'brilla de noche', tipo: 'pantanoso', semilla: 'micelio', hora: 20, cambios: { tipoNombre: 'Selva de setas', superficie: { arq: 'hongos' } } },
@@ -48,18 +49,23 @@ const DESTINOS = [
   { nombre: 'Tablero', nota: 'ajedrez a escala de planeta', exo: 'tablero', semilla: 'malkevnia' },
   { nombre: 'Mundo de cristal', nota: 'agujas y destellos', exo: 'cristalino', semilla: 'malkevnia' },
   { nombre: 'Tinta china', nota: 'un cuadro que se pisa', exo: 'tinta', semilla: 'malkevnia' },
-  { nombre: 'Planeta máquina', nota: 'engranajes y latón', exo: 'maquina', semilla: 'malkevnia' },
+  { nombre: 'Planeta máquina', nota: 'engranajes y latón', exo: 'maquina', semilla: 'laton' },
   { nombre: 'Bloques', nota: 'todo son cubos', exo: 'pixelado', semilla: 'malkevnia' },
 ];
 
+const LAMINA = new URL('./fotos/destinos.webp', import.meta.url).href; // miniaturas de los destinos, en su orden, de cinco en cinco
 const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px solid var(--line,rgba(170,140,255,.28))}
 .sp-lanz h3{margin:0 0 4px;font:700 15px var(--f-display,sans-serif);letter-spacing:.05em;color:var(--text,#e9e2ff)}
 .sp-lanz p{margin:0 0 12px;font:400 14px/1.45 var(--f-body,sans-serif);color:var(--muted,#a99cd6)}
-.sp-lanz .sp-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
-.sp-lanz .sp-rej button{display:block;width:100%;text-align:left;padding:10px 13px;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:rgba(181,155,255,.07);color:var(--text,#e9e2ff);font:600 13px var(--f-mono,monospace);cursor:pointer}
-.sp-lanz .sp-rej button:hover{border-color:var(--accent,#b59bff);background:rgba(181,155,255,.16)}
+.sp-lanz .sp-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(154px,46%),1fr));gap:10px}
+.sp-lanz .sp-rej button{position:relative;display:flex;flex-direction:column;justify-content:flex-end;width:100%;min-width:0;aspect-ratio:16/10;padding:10px 12px;overflow:hidden;text-align:left;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:linear-gradient(200deg,#5b3f9e,#1a1033 70%);color:var(--text,#e9e2ff);font:700 13px/1.2 var(--f-display,sans-serif);letter-spacing:.02em;text-shadow:0 1px 8px rgba(7,5,15,.9);cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.sp-lanz .sp-rej button::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(7,5,15,.90) 0,rgba(7,5,15,.62) 34%,rgba(7,5,15,0) 72%)}
+.sp-lanz .sp-rej i{position:absolute;inset:0;background-size:500% 400%;transition:transform .6s cubic-bezier(.2,.7,.3,1)}
+.sp-lanz .sp-rej button:hover{border-color:var(--accent,#b59bff);box-shadow:0 6px 24px rgba(150,110,255,.35)}
+.sp-lanz .sp-rej button:hover i{transform:scale(1.07)}
 .sp-lanz .sp-rej button:focus-visible,.sp-lanz input:focus-visible,.sp-bajar:focus-visible{outline:2px solid var(--glow,#7fd6ff);outline-offset:2px}
-.sp-lanz .sp-rej small{display:block;margin-top:3px;font:400 12px var(--f-body,sans-serif);color:var(--muted,#a99cd6)}
+.sp-lanz .sp-rej span,.sp-lanz .sp-rej small{position:relative;z-index:1}
+.sp-lanz .sp-rej small{display:block;margin-top:3px;font:400 12px/1.3 var(--f-body,sans-serif);letter-spacing:0;color:#d3c8f0}
 .sp-lanz form{display:flex;gap:8px;margin-top:10px}
 .sp-lanz input{flex:1;min-width:0;padding:10px 13px;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:rgba(8,5,18,.55);color:var(--text,#e9e2ff);font:500 13px var(--f-mono,monospace)}
 .sp-bajar{font:700 12px var(--f-display,sans-serif);letter-spacing:.08em;color:var(--void,#07050f);background:var(--accent,#b59bff);border:0;border-radius:999px;padding:11px 18px;cursor:pointer}
@@ -69,7 +75,8 @@ const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px
 .sp-carga span{font:500 13px var(--f-mono,monospace);color:var(--muted,#a99cd6)}
 .sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
 .sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .25s}
-@media (pointer:coarse){.sp-lanz .sp-rej button,.sp-bajar,.sp-lanz input{min-height:44px}}`;
+@media (pointer:coarse){.sp-bajar,.sp-lanz input{min-height:44px}}
+@media (prefers-reduced-motion:reduce){.sp-lanz .sp-rej i{transform:none!important;transition:none}}`;
 
 export default async function montar(M) {
   let instancia = null, abierta = null, salirModo = null; const offs = [];
@@ -137,8 +144,8 @@ export default async function montar(M) {
   /* ---------- la lanzadera del puente y el planeta de proa ---------- */
   const boton = (txt, fn, clase = 'sp-bajar') => { const b = document.createElement('button'); b.type = 'button'; b.className = clase; b.textContent = txt; b.dataset.superficies = '1'; b.onclick = (e) => { e.stopPropagation(); fn(); }; return b; };
   function seccionLanzadera() {
-    const d = document.createElement('div'); d.className = 'extra sp-lanz'; d.innerHTML = '<h3>Explorar a pie</h3><p>Aterriza con La Malkevnia y baja a caminar. Cada mundo tiene su gravedad, su cielo y su fauna.</p><div class="sp-rej"></div><form><input type="text" aria-label="Semilla del planeta" placeholder="Escribe una semilla y descubre qué hay" maxlength="60"></form>';
-    const r = d.querySelector('.sp-rej'); const poner = (n, nota, dest, op) => { const b = boton(n, () => bajar(dest, op), ''); const s = document.createElement('small'); s.textContent = nota; b.appendChild(s); r.appendChild(b); return b; };
+    const d = document.createElement('div'); d.className = 'extra sp-lanz'; d.innerHTML = '<h3>Explorar a pie</h3><p>La Libélula te deja en tierra y te espera con las alas abiertas. Cada mundo tiene su gravedad, su cielo y su fauna.</p><div class="sp-rej"></div><form><input type="text" aria-label="Semilla del planeta" placeholder="Escribe una semilla y descubre qué hay" maxlength="60"></form>';
+    const r = d.querySelector('.sp-rej'); const poner = (n, nota, dest, op) => { const b = boton('', () => bajar(dest, op), ''), t = document.createElement('span'), s = document.createElement('small'), k = DESTINOS.indexOf(dest); t.textContent = n; s.textContent = nota; if (k >= 0) { const f = document.createElement('i'); f.style.backgroundImage = `url("${LAMINA}")`; f.style.backgroundPosition = `${k % 5 * 25}% ${Math.floor(k / 5) / 3 * 100}%`; b.append(f); } b.append(t, s); r.appendChild(b); return b; };
     const proa = M.modules?.planetaProa?.meta; if (proa && puedeBajar(proa)) poner(proa.nombre || 'Planeta de proa', 'el planeta que se ve por el ventanal', { meta: proa, visual: M.modules.planetaProa.visual }, { sistema: 'proa' });
     const porTipo = []; for (const x of DESTINOS) if (!x.exo || M.exoticos?.EXOTIC_TYPES?.[x.exo]) { const b = poner(x.nombre, x.nota, x); if (x.tipo) porTipo.push([x.tipo, b]); }
     generador().then((g) => { for (const [t, b] of porTipo) if (g.PLANET_TYPES && !g.PLANET_TYPES[t]) b.remove(); }).catch(() => {}); // con un generador antiguo, los tipos que no conoce no salen
@@ -158,7 +165,7 @@ export default async function montar(M) {
     if (d.mode === 'universo') vigilar(() => { const c = document.querySelector('#uniWrap [data-k="card"]'), n = nombrePlano(c?.querySelector('[data-k="nombre"]')?.textContent); if (!c) return; const id = Object.keys(UNIVERSO).find((k) => nombrePlano(UNIVERSO[k].nombre) === n) || null; let b = c.querySelector('[data-superficies]'); if (!id) { b?.remove(); return; } if (!b) { b = boton('', () => {}); b.style.cssText = 'margin-top:10px;justify-self:start'; c.appendChild(b); } if (b.dataset.id !== id) { b.dataset.id = id; b.textContent = `Bajar a pie a ${UNIVERSO[id].nombre}`; b.onclick = () => bajar(id, { sistema: 'universo' }); } });
     else if (d.mode === 'vuelo') vigilar(() => { const c = document.querySelector('#uniWrap .vl-card[data-k="land"]'), b = c?.querySelector('.vl-btns'); if (!b || getComputedStyle(c).display === 'none' || !ultimoVuelo || b.querySelector('[data-superficies]')) return; b.appendChild(boton('Bajar a pie', async () => { const V = await import('../vuelo-libre/vuelo-libre.js').catch(() => null); const p = V?.PLANETAS_POR_DEFECTO?.find((q) => q.id === ultimoVuelo.id); bajar(p || ultimoVuelo.id, { id: ultimoVuelo.id, sistema: 'vuelo-libre' }); }, 'vl-btn')); });
     else if (d.mode === 'sistema') vigilar(() => { const s = M.modos?.instancia?.sistema || M.sistemasEstelares?.instancia?.sistema; const h = [...document.querySelectorAll('.mkv-carto .panel.open h2, .mkv-carto .panel h2')].find((x) => x.closest('.panel')?.querySelector('.desig')); const p = h && s?.spec?.planetas?.find((q) => q.nombre === h.textContent); const f = h?.closest('.panel'); if (!p?.meta || !f || f.querySelector('[data-superficies]') || !puedeBajar(p.meta)) return; const b = boton('Bajar a pie', () => bajar({ meta: p.meta, visual: p.visual }, { sistema: s.spec.nombre || 'cartografía' })); b.style.marginTop = '12px'; f.appendChild(b); });
-    else if (d.mode === 'atlas') vigilar(() => { const b = document.querySelector('.mx-bajar'), m = M.exoticos?.visor?.meta; if (!b || b.dataset.superficies || !m) return; b.dataset.superficies = '1'; b.hidden = false; b.addEventListener('click', () => { const q = M.exoticos?.visor?.meta; if (q) bajar(q, { sistema: 'atlas' }); }); });
+    else if (d.mode === 'atlas') vigilar(() => { const b = document.querySelector('.mx-bajar'), m = M.exoticos?.visor?.meta; if (!b || !m) return; if (b.hidden) b.hidden = false; /* el atlas lo esconde en cada cambio de mundo */ if (b.dataset.superficies) return; b.dataset.superficies = '1'; b.addEventListener('click', () => { const q = M.exoticos?.visor?.meta; if (q) bajar(q, { sistema: 'atlas' }); }); });
   });
 
   /* ---------- ordenador y enlaces directos ---------- */

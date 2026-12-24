@@ -169,8 +169,22 @@ html #uniWrap .vl-radar canvas{width:150px;height:150px}
   /* el radar cede esa esquina y pasa abajo a la izquierda (no recibe toques: deja pasar el arrastre de dirección) */
   html .vl-radar{right:auto;left:max(16px,env(safe-area-inset-left,0px))}
 }
+/* pantallas pequeñas: lo que solo se cambia con el teclado sobra, y el rótulo de salida no cae sobre los paneles */
+@media (pointer:coarse) and (max-width:720px),(pointer:coarse) and (max-height:500px){
+  html .vl-tl .vl-st,html .vl-tr .vl-tt{display:none}
+  html .vl-tl,html .vl-tr{padding:8px 12px}
+  html .vl-tr{width:176px}
+  html .vl-tr .vl-tn{font-size:16px}
+  html .vl-prompts kbd{display:none}
+}
+@media (pointer:coarse) and (max-width:720px){html .vl-toast{top:calc(196px + env(safe-area-inset-top,0px))}}
 @media (pointer:coarse) and (max-height:500px){
   html #uniWrap .vl-radar canvas{width:96px;height:96px}
+  html .vl-bc{left:calc(136px + max(16px,env(safe-area-inset-left,0px)));transform:none;gap:10px;padding:8px 10px}
+  html .vl-bar{width:70px}
+  html .vl-spd{min-width:72px}
+  html .vl-spd .vl-big{font-size:24px}
+  html .vl-toast{top:34%;font-size:11px}
 }
 @media (pointer:coarse) and (max-width:720px){
   /* velocímetro compacto a la izquierda, radar encima y los avisos (aterrizar, saltar) por encima de todo */
@@ -341,6 +355,16 @@ html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html 
 html .mk-salir:hover,html .sp-salir:hover,html #surf .s-back:hover,html .mx-visor .mx-volver:hover,html .pe-exit:hover{border-color:var(--accent);color:var(--glow)}
 html .mk-salir:focus-visible,html .sp-salir:focus-visible,html .mx-visor .mx-volver:focus-visible,html .pe-exit:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{min-height:var(--toque)}}
+html .mx-visor .mx-volver svg{display:none}
+html .mx-visor .mx-volver::before{content:'⟵'}
+/* universo y vuelo libre (vigilarVolver, hud.js): arriba a la derecha como los demás, y el panel de esa esquina baja un hueco */
+html .mk-volver{position:absolute;z-index:6;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));pointer-events:auto;transition:opacity .6s}
+html .mk-con-volver .uv-dock [data-k="exit"]{display:none}
+html .mk-con-volver.uv-idle .mk-volver:not(:focus-visible){opacity:0}
+html .mk-con-volver .uv-route{top:calc(64px + var(--uv-t))}
+html .mk-con-volver .vl-tr{top:calc(62px + env(safe-area-inset-top,0px))}
+@media (pointer:coarse){html .mk-con-volver .uv-route{top:calc(72px + var(--uv-t))}html .mk-con-volver .vl-tr{top:calc(66px + env(safe-area-inset-top,0px))}}
+@media (max-width:640px){html .mk-con-volver .uv-brand{max-width:calc(100% - 206px);overflow:hidden;text-overflow:ellipsis}html .mk-con-volver .uv-brand span{display:none}}
 
 /* ---------- 12 · Menú de pausa (pausa.js): acciones a la izquierda, ajustes plegables a la derecha ---------- */
 html #pause .card.mk-p{max-width:1000px;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:0 clamp(28px,6vw,76px);align-items:start}
@@ -438,4 +462,25 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
   html .vl-btn,html .vl-btn:hover{transition:none;transform:none}
   html #c,html #help,html details.mk-sec>summary::after,html .mk-cont input[type=checkbox],html .mk-cont input[type=checkbox]::before{transition:none}
   html .vl-flash{display:none}                     /* destello blanco del salto: solo decorativo */
+}
+
+/* ---------- 13 · Pantallas pequeñas: avisos en una línea y plano plegado ---------- */
+/* Un aviso de logro mide 100 px y dura 6 s: en un móvil tapaba el título de cada modo. Aquí se queda en icono y nombre; lo
+   demás está en el diario, y los lectores de pantalla lo siguen oyendo entero. La raya .lg-t no se puede quitar: lo cierra. */
+@media (max-width:640px),(max-height:480px){
+  html .lg-avisos{width:max-content;max-width:min(400px,calc(100vw - 32px));gap:6px;justify-items:center}
+  html .lg-aviso{grid-template-columns:auto minmax(0,1fr);gap:9px;max-width:100%;box-sizing:border-box;padding:5px 16px 5px 5px;border-radius:999px}
+  html .lg-aviso .lg-ico{width:30px;height:30px;border-radius:50%}
+  html .lg-aviso .lg-ico svg{width:17px;height:17px}
+  html .lg-aviso b{margin:0;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html .lg-aviso :is(.lg-eb,p,.lg-x,.lg-kbd){display:none}
+  html .lg-aviso .lg-t{animation-duration:3.6s!important}      /* en línea; con una sola línea que leer basta con la mitad */
+}
+/* en vertical, a la derecha: a la izquierda están el nombre de la sala y los títulos de los modos */
+@media (max-width:640px) and (min-height:481px){html .lg-avisos{left:auto;right:12px;transform:none;top:calc(68px + env(safe-area-inset-top,0px));justify-items:end}}
+/* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
+@media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(101px + env(safe-area-inset-top,0px));left:calc(124px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
+/* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */
+@media (pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:480px){
+  html #mini{display:none!important}               /* en línea: el módulo del plano lo vuelve a enseñar */
 }
