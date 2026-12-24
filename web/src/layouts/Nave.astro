@@ -6,10 +6,12 @@ interface Props {
   titulo: string;
   descripcion?: string;
   sala?: string;
-  /** Sin cabecera ni pie: para módulos a pantalla completa. */
+  /** A pantalla completa, para lo que se monta en un iframe: sin estrellas ni pie. */
   inmersivo?: boolean;
+  /** La cabecera con el menú de salas; por defecto, en todo lo que no es inmersivo. */
+  cabecera?: boolean;
 }
-const { titulo, descripcion = 'Notas, pensamientos y comentarios de Malkev, a bordo de La Malkevnia.', sala, inmersivo = false } = Astro.props;
+const { titulo, descripcion = 'Notas, pensamientos y comentarios de Malkev, a bordo de La Malkevnia.', sala, inmersivo = false, cabecera = !inmersivo } = Astro.props;
 const tituloCompleto = titulo === 'La Malkevnia' ? titulo : `${titulo} · La Malkevnia`;
 const canonica = new URL(Astro.url.pathname, Astro.site);
 // Las que más se usan van siempre a la vista; el menú tiene todas, agrupadas por zona.
@@ -42,7 +44,7 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
   </head>
   <body class:list={{ inmersivo }}>
     {!inmersivo && <Estrellas />}
-    {!inmersivo && (
+    {cabecera && (
       <header class="casco">
         <a class="marca" href="/" aria-label="Volver al puente">
           <span class="punto" aria-hidden="true"></span>LA MALKEVNIA
@@ -90,10 +92,11 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
     --f-display: 'Orbitron', 'Exo 2', system-ui, sans-serif;
     --f-body: 'Exo 2', system-ui, sans-serif;
     --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --casco: 60px; /* alto de la cabecera */
     color-scheme: dark;
   }
   *, *::before, *::after { box-sizing: border-box; }
-  html { background: var(--void); scroll-padding-top: 76px; }
+  html { background: var(--void); scroll-padding-top: calc(var(--casco) + 16px); }
   body {
     margin: 0;
     min-height: 100dvh;
@@ -115,7 +118,7 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
   .casco {
     position: sticky; top: 0; z-index: 10;
     display: flex; gap: 24px; align-items: center;
-    height: 60px; padding: 0 16px; background: rgba(7, 5, 15, 0.82); border-bottom: 1px solid var(--line);
+    height: var(--casco); padding: 0 16px; background: rgba(7, 5, 15, 0.82); border-bottom: 1px solid var(--line);
     backdrop-filter: blur(8px);
   }
   .marca { font: 700 15px var(--f-display); letter-spacing: 0.18em; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 10px; }
@@ -129,11 +132,13 @@ const actual = (s: (typeof salas)[number]) => (s.slug === sala ? 'page' : undefi
   .menu button:hover { border-color: var(--accent); }
   .menu button::after { content: ''; width: 6px; height: 6px; margin-top: -4px; border: solid var(--glow); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .menu [popover] {
-    position: fixed; inset: 68px 16px auto auto; margin: 0; padding: 18px;
-    width: min(660px, calc(100vw - 32px)); max-height: calc(100dvh - 84px); overflow-y: auto; overscroll-behavior: contain;
+    position: fixed; inset: calc(var(--casco) + 8px) 16px auto auto; margin: 0; padding: 18px;
+    width: min(660px, calc(100vw - 32px)); max-height: calc(100dvh - var(--casco) - 24px); overflow-y: auto; overscroll-behavior: contain;
     color: var(--text); background: #120c24f7; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
   }
   .menu [popover]::backdrop { background: rgba(7, 5, 15, 0.55); }
+  /* Un clic dentro de un iframe no le llega a la página: así, también ahí cierra el menú. */
+  body:has(#menu-salas:popover-open) iframe { pointer-events: none; }
   .menu .etiqueta { margin: 0 0 4px 10px; }
   .menu div + div { margin-top: 16px; }
   .menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
