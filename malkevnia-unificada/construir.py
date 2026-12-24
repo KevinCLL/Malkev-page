@@ -75,6 +75,9 @@ PARCHES = [
     ('modulos/libreria-3d/libreria-3d.js', "const medir = (s, size) => { ctx.font = `${peso} ${size}px ${fam}`; return ctx.measureText(s).width; };",
      "const anchos = new Map(), medir = (s, size) => { let a = anchos.get(s); if (a === undefined) { ctx.font = `${peso} 64px ${fam}`; anchos.set(s, a = ctx.measureText(s).width / 64); } return a * size; };",
      'cada título se mide una vez y no una por tamaño'),
+    # Son 24 MB: en mitad de los sombreadores paraban la página hasta 0,7 s en Windows. La cortina las sube luego, con las demás.
+    ('modulos/libreria-3d/libreria-3d.js', "      listo.then(() => { if (vivo) for (const t of [...texAtlas, ...paginasLomo.map(p => p.tex)]) renderer.initTexture?.(t); });\n", "      // (las sube la cortina de la nave)\n",
+     'las portadas se suben cuando los sombreadores han terminado (lo midió el hilo de la carga)'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
      'dentro de la web el catálogo cambia y ese total era fijo'),
     # Los carteles del cine: a cada película se le pintaba un cartel inventado mientras llegaba el suyo (medio segundo en la primera visita).

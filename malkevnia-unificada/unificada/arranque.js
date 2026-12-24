@@ -151,8 +151,9 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
   }
 
   /* --- texturas: se decodifican fuera del hilo principal y se suben unas pocas por turno --- */
+  // Van detrás de los sombreadores: mientras la tarjeta compila no recoge imágenes, y con el búfer lleno la página se quedaba parada
   async function subirTexturas(desde, hasta) {
-    const todas = texturasDe(scene, renderer).filter(t => cargada(t) && adelanto?.subidas.get(t) !== t.version);
+    const todas = texturasDe(scene, renderer).filter(cargada);
     await Promise.race([Promise.allSettled(todas.map(t => (t.image instanceof HTMLImageElement && t.image.decode ? t.image.decode() : null))), espera(6000)]);
     for (let i = 0; i < todas.length;) {
       const t1 = performance.now(), tope = jugando() ? TURNO.jugando : TURNO.inicio;

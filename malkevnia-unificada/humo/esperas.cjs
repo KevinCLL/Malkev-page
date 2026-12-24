@@ -34,7 +34,7 @@ function sonda() {
   await b.close(); if (op('guardar')) fs.writeFileSync(op('guardar'), JSON.stringify(d));
   const s = x => (x / 1000).toFixed(2) + ' s';
   console.log('FASES  ' + d.fases.map(f => `${f.fase.trim()} ${s(f.desde)}${f.ms ? '+' + s(f.ms) : ''}`).join(' · ')); console.log('LUCES ', JSON.stringify(d.luces));
-  if (d.adelanto) console.log('ADELANTO', d.adelanto.tandas.map(t => `${t.id} ${t.programas}p ${t.imagenes}i ${t.ms}ms`).join(' · ')); console.log('PREPARADA', JSON.stringify(d.preparada));
+  if (d.adelanto) console.log('ADELANTO', d.adelanto.tandas.map(t => `${t.id} ${t.programas}p ${t.ms}ms`).join(' · ')); console.log('PREPARADA', JSON.stringify(d.preparada));
   console.log('\nPREGUNTAS (todas)', Object.entries(d.totales).sort((x, y) => y[1].ms - x[1].ms).map(([k, v]) => `${k} ${v.n}× ${v.ms.toFixed(0)} ms`).join(' · '));
   console.log('\nLAS QUE PARAN (más de 20 ms)'); for (const p of d.preguntas.filter(p => p.ms > 20).sort((x, y) => x.t - y.t)) console.log(`  ${s(p.t)}  ${p.ms.toFixed(0).padStart(5)} ms  ${p.k}${p.a ? '(' + p.a + ')' : ''}  ${p.q}`);
   const porQ = new Map(); for (const p of d.programas) { const k = `${p.q}`; const e = porQ.get(k) || { n: 0, desde: p.t, sin: 0 }; e.n++; if (p.estreno === null) e.sin++; porQ.set(k, e); }

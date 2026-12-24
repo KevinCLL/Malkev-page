@@ -1,11 +1,11 @@
 // La tarjeta gráfica trabaja mientras se montan los módulos, y nadie la espera por el camino.
 //
-// La nave usa unos 190 sombreadores. Se pedían todos juntos cuando ya estaba montada, y quien estrenaba uno antes de tiempo (o solo
+// La nave usa unos 175 sombreadores. Se pedían todos juntos cuando ya estaba montada, y quien estrenaba uno antes de tiempo (o solo
 // preguntaba si estaba) paraba la página hasta que la tarjeta acababa la cola entera: en un Windows, 9 de los 17 segundos que se
 // tardaba en embarcar la primera vez. El navegador prepara los sombreadores en otro proceso, así que esa espera sobra si se pide todo
 // pronto y no se pregunta nada hasta el final:
 //
-//   1. en cuanto llega un módulo se piden los sombreadores de sus piezas y se mandan sus imágenes, sin esperar respuesta;
+//   1. en cuanto llega un módulo se piden los sombreadores de sus piezas, sin esperar respuesta. Sus imágenes van al final (arranque.js);
 //   2. los de los pases internos (sombras, oclusión, reflejos, aire, resplandor…) no cuelgan de ninguna pieza: los enseña la iluminación
 //      (`pedirInternos`), y lo que quede sale con un «cuadro fantasma», un fotograma normal en el que dibujar se ha cambiado por compilar;
 //   3. los reflejos que algunos módulos preparan al montarse (PMREM) necesitan estrenar sombreadores: se les da ya su imagen, vacía, y
@@ -48,7 +48,7 @@ const firma = o => {
 
 export function crearAdelanto(M, { pintar }) {
   const { THREE: T, renderer, scene, camera } = M, vacia = new T.Scene();
-  const pedidos = [new WeakMap(), new WeakMap()], subidas = new WeakMap(), vistos = new WeakSet(), res = { tandas: [], fantasmas: 0, reflejos: 0 };
+  const pedidos = [new WeakMap(), new WeakMap()], res = { tandas: [], fantasmas: 0, reflejos: 0 };
   const luz = () => M.extensiones?.iluminacion?.pipeline || null, cuantos = () => renderer.info.programs?.length || 0;
   const retenidos = new Set(), hechos = new Set(), comunes = []; let acabado = false, empezado = false, pmrem = null;
 
@@ -79,30 +79,11 @@ export function crearAdelanto(M, { pintar }) {
     try { hacer(); } catch (e) { console.warn('cuadro fantasma', e); } finally { renderer.render = dibujar; }
   }
 
-  /** Manda las imágenes que aún no están en la tarjeta (o que han cambiado). */
-  function subir(todas) {
-    let n = 0;
-    const mete = t => {
-      if (!t?.isTexture || t.isRenderTargetTexture || t.isVideoTexture || t.version === 0 || subidas.get(t) === t.version) return;
-      const i = t.image; if (!i || i.complete === false || (Array.isArray(i) && !i.every(x => x && x.complete !== false)) || !((i.width ?? i.videoWidth ?? 1) > 0)) return;
-      subidas.set(t, t.version); try { renderer.initTexture(t); n++; } catch { /* rara: ya la subirá Three */ }
-    };
-    const deUniformes = u => { for (const k in u) { const v = u[k]?.value; if (Array.isArray(v)) v.forEach(mete); else mete(v); } };
-    scene.traverse(o => {
-      if (!o.material) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (!m || (!todas && vistos.has(m))) continue; vistos.add(m);
-        for (const k in m) mete(m[k]); deUniformes(m.uniforms || renderer.properties.get(m).uniforms);      // las de los parches solo salen en estos últimos
-      }
-    });
-    return n;
-  }
-
   /** La nebulosa del cielo se calcula una vez, con un sombreador que se tira al acabar: se pide ya, se guarda y se calcula cuando esté. */
   function cielos() { scene.traverse(o => { const h = o.userData.hornear; if (typeof h === 'function' && !hechos.has(o)) { hechos.add(o); fantasma(() => h(renderer), true); } }); }
 
   return {
-    res, subidas,
+    res,
     /** Los materiales con los que se pinta la nave entera en los pases de profundidad, y las capas que mira cada uno. */
     comunes,
     /** Tras montar un módulo. Hasta que la iluminación está puesta no se pide nada: vestiría los materiales después y habría que repetirlos. */
@@ -119,8 +100,8 @@ export function crearAdelanto(M, { pintar }) {
           fantasma(() => pintarReflejo(pmrem, { ...aplazados[0], destino: new T.WebGLRenderTarget(4, 4) }), true);
         }
         empezado = true;
-        const imagenes = subir(ultimo); renderer.getContext().flush();
-        res.tandas.push({ id, programas: cuantos() - antes, imagenes, ms: Math.round(ahora() - t) });
+        renderer.getContext().flush();
+        res.tandas.push({ id, programas: cuantos() - antes, ms: Math.round(ahora() - t) });
       } catch (e) { console.warn('adelanto', id, e); } finally { renderer.setRenderTarget(destino); }
     },
     /** Lo que falte y los reflejos aplazados. `listos` y `acabe` esperan a la tarjeta sin parar la página. */
