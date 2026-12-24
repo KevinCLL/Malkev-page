@@ -1,7 +1,9 @@
 // Mide la carga de la nave con y sin unos cambios, uno detrás de otro en la misma máquina.
 //
 //   node carga/medir.mjs --nave <carpeta> --caso antes --caso despues=carga/parche [--veces 2] [--visitas 2] [--nivel ultra]
-//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta]
+//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta] [--mudo]
+//
+// --mudo: la tarjeta gráfica no dibuja, solo compila y recibe datos. Sin tarjeta, dibujar tapa todo lo demás.
 //
 // Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual). Cada vez empieza con el perfil del
 // navegador vacío; las visitas siguientes lo reutilizan. En Linux hay que abrir el navegador con la compilación en paralelo, que
@@ -18,7 +20,7 @@ const lista = (v) => (v ?? '').split(',').filter(Boolean);
 const { values: op } = parseArgs({
   options: {
     nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '2' }, visitas: { type: 'string', default: '2' }, nivel: { type: 'string', default: 'ultra' },
-    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' },
+    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' }, mudo: { type: 'boolean', default: false },
   },
 });
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
@@ -42,6 +44,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
     const c = await abrir(perfil), p = c.pages()[0] ?? (await c.newPage()), errores = [];
     p.on('pageerror', (e) => errores.push(e.message.slice(0, 200)));
     p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 200)); });
+    if (op.mudo) await p.addInitScript(() => { window.__mudo = true; });
     await p.addInitScript({ path: path.join(aqui, 'sonda.js') });
     await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);
     // three sale de una copia local si se le da: sin red, o para que la descarga no cuente
@@ -83,6 +86,8 @@ function lista_(v) { return lista(v); }
 /** Entra en un viaje, espera a que se abra, mira unos segundos y vuelve a la nave. */
 async function viajar(p, id, caso, vez, visita) {
   try {
+    // con la nave ya tranquila: si la tarjeta va con retraso, el viaje pagaría lo que no es suyo
+    await p.waitForFunction(() => { const l = window.__sonda.latidos.slice(-20); return l.length === 20 && l[19] - l[0] < 1000 && performance.now() - l[19] < 100; }, null, { timeout: 20_000 }).catch(() => console.log(`   (la nave no llega a ir fluida antes de ${id})`));
     const t0 = await p.evaluate((x) => {
       const M = window.Malkevnia, usar = (re) => window.__nave.interact.find((i) => re.test(typeof i.label === 'string' ? i.label : ''))?.run(), S = window.__sonda, ya = performance.now();
       S.h.modeready = []; S.clases = {}; S.caras = [];

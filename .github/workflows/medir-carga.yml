@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: medir-carga
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   medir:
     runs-on: windows-latest

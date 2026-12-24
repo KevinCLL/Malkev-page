@@ -5,6 +5,7 @@ import { Clock } from 'three';
 import { ponerRed } from './sano.js';
 import { sinParpadeo, cuadro } from './lienzos.js';
 import { preguntarSinEsperar } from './listos.js';
+import { ponerFundido, adelantarViajes } from './fundido.js';
 import { instalarRegistro } from './audio.js';
 import { leerDestino } from './enlaces.js';
 import { echarTelon, vigilarEmbarque } from './arranque.js';
@@ -15,6 +16,7 @@ import * as FILMOTECA from '../datos/filmoteca.js';
 ponerRed();                    // antes de que nadie compile un sombreador
 sinParpadeo();                 // y antes de que nadie cree su lienzo ni pida fotogramas
 preguntarSinEsperar();         // ni pregunte si ya está compilado
+ponerFundido();
 ponerCronometro();
 // El reloj de Three da la hora en que le toca a cada módulo, y esa baila varios milisegundos según lo ocupado que esté el
 // procesador: con 60 fotogramas por segundo clavados, el paso medía 12, 21, 15 ms… y al andar se notaba como un temblor. La hora
@@ -34,7 +36,7 @@ window.MALKEVNIA_EXTRA = [...(window.MALKEVNIA_EXTRA || []), './unificada/capa.j
 window.MALKEVNIA_DESTINO = leerDestino();
 // la nave avisa justo antes de su primer fotograma
 hito('capa pedida');
-addEventListener('malkevnia:start', () => hito('a bordo'), { once: true });
+addEventListener('malkevnia:start', () => { hito('a bordo'); adelantarViajes(); }, { once: true });
 addEventListener('malkevnia:ready', e => { hito('nave creada'); try { echarTelon(e.detail); } catch (x) { console.warn('telón', x); } }, { once: true });
 vigilarEmbarque(document.getElementById('go'));
 // la cinemática se engancha a EMBARCAR y se prepara a la vez que la nave (modulos/intro, sin Three.js hasta que toca)
