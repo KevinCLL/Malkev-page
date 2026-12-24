@@ -88,6 +88,9 @@ void main(){
 const NUCLEO_VERT = /* glsl */`
 varying vec3 vVo;varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;uniform float uAlarga;
 void main(){vVo=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz-position;vObj=position;vec3 p=position;p.y*=uAlarga;vec3 n=normalize(vec3(position.x,position.y/uAlarga,position.z));vWorldN=normalize(mat3(modelMatrix)*n);vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+// Los ruidos del núcleo en un solo bucle (ver ruidosGLSL). w1 y w2: ondulación de la seda; re: respiración de la luz; ca a ce: la costura, solo en el que está a punto de abrirse
+const RUIDOS = (k) => [['w1', 'n*2.2+uOff'], ['w2', 'n*3.1+uOff.yzx'], ['re', 'n*1.3+uOff+vec3(0.0,uTime*0.03,0.0)'],
+  ...(k === 3 ? [['ca', 'vec3(n.y*2.4,uOff.x,0.0)'], ['cb', 'vec3(n.y*8.0,uOff.y,3.0)'], ['cc', 'vec3(n.y*23.0,uOff.z,7.0)'], ['cd', 'vec3(n.y*11.0,uOff)'], ['ce', 'vec3(an*7.0,n.y*5.0,uOff.x)']] : [])];
 const NUCLEO_FRAG = /* glsl */`
 uniform vec3 uSeda;uniform vec3 uOsc;uniform vec3 uLuz;uniform vec3 uEsp;uniform vec3 uEje[5];uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform vec3 uCivColor;uniform float uCiv;uniform vec3 uAla;
 varying vec3 vVo;varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
@@ -95,10 +98,14 @@ varying vec3 vVo;varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
 #UTIL
 void main(){
   vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
-  float w1=snoise(n*2.2+uOff);float w2=snoise(n*3.1+uOff.yzx);
+  float an=0.0;
+  #if VAR==3
+    an=atan(n.x*sign(n.z+1e-5),abs(n.z)); // una costura delante y otra detrás
+  #endif
+  #MANCHAS
   // borra de seda: madejas en cinco direcciones, unas tapan a otras
   float tapa=0.0;float br=0.0;vec3 Tm=uEje[0];float de=mxDetalle(n,42.0);
-  for(int i=0;i<HEBRAS;i++){
+  for(int i=uMxCero;i<HEBRAS;i++){
     vec3 e=uEje[i];float a=asin(clamp(dot(n,e),-1.0,1.0));float f=a*FREC+w1*1.5+float(i)*3.7;float h=0.5+0.5*sin(f)*0.6+0.4*sin(f*2.7+w2*3.0)*0.5;
     float m=smoothstep(CUBRE,CUBRE+0.32,h+0.28*snoise(n*1.7+float(i)*9.0+uOff));float fino=0.72+0.28*sin(a*330.0+w2*6.0)*de;
     if(m>0.01){br=mix(br,fino*(0.55+0.09*float(i)),m);Tm=mix(Tm,cross(e,n),m);tapa=max(tapa,m*(0.82+0.18*fino));}
@@ -107,11 +114,10 @@ void main(){
   vec3 c=mix(uOsc*0.8,uSeda*0.72,br);
   vec3 r=c*(uLightColor*max(ra+0.10,0.0)*0.62+0.022);
   // luz interior: respira despacio y se cuela por los huecos
-  float mu=max(dot(N,V),0.0);float res=0.86+0.14*sin(uTime*0.42);float lam=0.5+0.5*sin(dot(N,vec3(3.1,2.3,-2.7))+uTime*0.10);float lu=(0.25+0.75*lam)*(0.62+0.38*snoise(n*1.3+uOff+vec3(0.0,uTime*0.03,0.0)));
+  float mu=max(dot(N,V),0.0);float res=0.86+0.14*sin(uTime*0.42);float lam=0.5+0.5*sin(dot(N,vec3(3.1,2.3,-2.7))+uTime*0.10);float lu=(0.25+0.75*lam)*(0.62+0.38*re);
   float hue=1.0-tapa;vec3 den=mix(uLuz,vec3(1.0),0.18*lu)*(0.18+1.75*lu)*res;
   #if VAR==3
     // al trasluz, algo más adentro: alas plegadas a los lados de la costura, que se mueven apenas
-    float an=atan(n.x*sign(n.z+1e-5),abs(n.z)); // una costura delante y otra detrás
     vec3 ni=normalize(n-normalize(vVo)*0.34);float ai=atan(ni.x*sign(ni.z+1e-5),abs(ni.z));vec2 q=vec2(max(abs(ai)*0.62-0.04,0.0),ni.y*0.84+0.02);float te=atan(q.y,q.x)+0.035*sin(uTime*0.35)*sign(q.y),ro=length(q);
     float r1=0.94*sqrt(max(sin((te+0.10)*2.05),0.0))*(0.80+0.20*cos((te-0.72)*3.0)),r2=0.70*sqrt(max(sin((0.04-te)*1.95),0.0))*(1.0+0.035*cos(te*34.0));float rm=te>0.0?r1:r2;float d=ro/max(rm,0.02);
     float al=smoothstep(1.02,0.97,d)*step(0.04,rm);float ner=mxLinea(sin(te*(te>0.0?10.5:12.5))*0.095*ro,0.0055)*smoothstep(0.05,0.2,ro);ner=max(ner,mxLinea(d-0.50-0.05*sin(te*21.0),0.012));
@@ -120,16 +126,16 @@ void main(){
     ala=mix(ala,uOsc*0.05,clamp(mar+ner,0.0,1.0)*0.92);ala=mix(ala,uEsp*1.1,pu*mar);
     den*=0.26+0.34*mu*mu;den=mix(den,ala*(0.8+0.2*res),al);float cu=smoothstep(0.075,0.05,abs(ai)*0.74+0.30*max(abs(ni.y)-0.34,0.0));den=mix(den,uOsc*0.05,cu);
     // la costura por la que va a abrirse: una grieta de luz con ramas cortas
-    float s1=0.10*snoise(vec3(n.y*2.4,uOff.x,0.0))+0.045*snoise(vec3(n.y*8.0,uOff.y,3.0))+0.018*snoise(vec3(n.y*23.0,uOff.z,7.0));float cr=abs(an-s1);
-    float largo=smoothstep(0.86,0.30,abs(n.y-0.16));float gri=smoothstep(1.0,0.35,cr/(0.010+0.040*largo*(0.7+0.3*snoise(vec3(n.y*11.0,uOff))))) *step(0.02,largo);
-    float rama=mxLinea(snoise(vec3(an*7.0,n.y*5.0,uOff.x)),0.028)*smoothstep(0.42*largo,0.02,cr)*largo;gri=max(gri,rama*0.8);
+    float s1=0.10*ca+0.045*cb+0.018*cc;float cr=abs(an-s1);
+    float largo=smoothstep(0.86,0.30,abs(n.y-0.16));float gri=smoothstep(1.0,0.35,cr/(0.010+0.040*largo*(0.7+0.3*cd))) *step(0.02,largo);
+    float rama=mxLinea(ce,0.028)*smoothstep(0.42*largo,0.02,cr)*largo;gri=max(gri,rama*0.8);
     float halo=exp(-cr*6.5)*largo;r=mix(r,r*0.55,smoothstep(0.10,0.03,cr)*largo);r+=uLuz*halo*0.34*res*(1.0-0.5*dia);r+=mix(uLuz,vec3(1.0),0.55)*gri*2.3*res;hue=max(hue,0.86);
   #elif VAR==1
     hue=0.30+0.45*hue;den*=0.055*(0.30+0.70*mu*mu);
-    vec3 v=voronoi(n*3.4+uOff);float lu2=step(0.42,v.z)*(0.6+0.4*sin(uTime*0.5+v.z*30.0));den+=uLuz*lu2*(0.30*pow(clamp(1.0-v.x*1.9,0.0,1.0),2.0)+1.1*pow(clamp(1.0-v.x*3.6,0.0,1.0),3.0)); // candiles dentro
+    float lu2=step(0.42,v.z)*(0.6+0.4*sin(uTime*0.5+v.z*30.0));den+=uLuz*lu2*(0.30*pow(clamp(1.0-v.x*1.9,0.0,1.0),2.0)+1.1*pow(clamp(1.0-v.x*3.6,0.0,1.0),3.0)); // candiles dentro
   #endif
   r+=den*hue*(1.0-0.45*dia)*(0.45+0.55*mu);r+=uSeda*uLuz*(0.02+0.10*lu)*tapa*(1.0-0.6*dia);
-  if(uCiv>1.5){vec3 z=voronoi(n*19.0+uOff);r+=uCivColor*smoothstep(0.17,0.05,z.x)*step(1.0-0.11*uCiv,z.z)*(1.0-0.8*dia)*1.3*mix(0.35,1.0,mxDetalle(n,18.0));}
+  if(uCiv>1.5){r+=uCivColor*smoothstep(0.17,0.05,z.x)*step(1.0-0.11*uCiv,z.z)*(1.0-0.8*dia)*1.3*mix(0.35,1.0,mxDetalle(n,18.0));}
   gl_FragColor=vec4(r,1.0);
   #include <colorspace_fragment>
 }`;
@@ -245,7 +251,7 @@ export default {
     const ejes = [], eje0 = V3();
     for (let i = 0; i < 5; i++) ejes.push(v.k === 3 ? new THREE.Vector3(rng.range(-0.5, 0.5), rng.range(0.6, 1), rng.range(-0.5, 0.5)).normalize() : i === 0 ? eje0 : V3());
     const nuc = track(new THREE.ShaderMaterial({
-      vertexShader: NUCLEO_VERT, fragmentShader: inc(NUCLEO_FRAG), defines: { VAR: v.k, HEBRAS: v.k === 1 ? 2 : [5, 4, 3][N], FREC: v.k === 1 ? '9.0' : '15.0', CUBRE: ['0.42', '0.86', '0.42', '0.50'][v.k] },
+      vertexShader: NUCLEO_VERT, fragmentShader: inc(NUCLEO_FRAG.replace('#MANCHAS', () => ctx.ruidosGLSL(RUIDOS(v.k)) + ctx.celdasGLSL([...(v.k === 1 ? [['v', 'n*3.4+uOff']] : []), ['z', 'n*19.0+uOff', 'uCiv>1.5']]))), defines: { VAR: v.k, HEBRAS: v.k === 1 ? 2 : [5, 4, 3][N], FREC: v.k === 1 ? '9.0' : '15.0', CUBRE: ['0.42', '0.86', '0.42', '0.50'][v.k] },
       uniforms: { ...com, uEje: { value: ejes }, uOff: { value: new THREE.Vector3(...v.off) }, uAla: { value: C(v.pal.a ?? v.pal.l) }, uCiv: { value: v.civ } },
     }));
     const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(0.985, Math.round(detail.seg * 0.75), Math.round(detail.seg * 0.375))), nuc); root.add(mesh);

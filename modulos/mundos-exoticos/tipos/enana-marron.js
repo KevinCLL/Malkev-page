@@ -82,13 +82,17 @@ void main(){
   vec3 rd=normalize(vQ);float b=length(cross(rd,vCen))/vR;       // distancia del rayo al centro, en radios
   vec3 cer=(rd*dot(vCen,rd)-vCen)/vR;vec3 d=normalize(cer+1e-5);
   float h=max(b-1.0,0.0);if(h>1.75)discard;
-  float n=0.6+0.4*snoise(d*2.6+vec3(0.0,0.0,uTime*0.03));float ra=0.5+0.5*snoise(d*7.0+vec3(uTime*0.02));
+  #MANCHAS
+  float n=0.6+0.4*co1;float ra=0.5+0.5*co2;
   float i=exp(-h*11.0)*0.62+exp(-h*3.1)*0.2*(0.55+0.45*n)+exp(-h*1.7)*0.09*ra*n;
   i*=smoothstep(1.75,0.9,h);
   gl_FragColor=vec4(mix(uA,uB,exp(-h*7.0)*0.7)*i*uI,1.0);
   #include <colorspace_fragment>
 }`;
 
+// Los ruidos en un solo bucle (ver ruidosGLSL). w1 y w2: bandas; nf: nubes; on y rr: cortina y rayos de la aurora
+const RUIDOS = [['w1', 'p', 'OA'], ['w2', 'p*2.3+vec3(w1*1.5,uTime*0.01,-w1)+5.0', 'OB'], ['nf', 'q*vec3(1.9,uBanda*0.95,1.9)+uOff*1.7+vec3(w2*0.8,0.0,uTime*0.008)', 'OB'], ['on', 'tg*2.2+vec3(0.0,uTime*0.05,0.0)', 1, '', 'polar'], ['rr', 'tg*11.0+vec3(uTime*0.12,am*5.0,0.0)', 1, '', 'polar']];
+const RUIDOS_CORONA = [['co1', 'd*2.6+vec3(0.0,0.0,uTime*0.03)'], ['co2', 'd*7.0+vec3(uTime*0.02)']];
 const CUERPO_FRAG = /* glsl */`
 uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uAur;uniform vec3 uMag;uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;
 uniform vec4 uTor[NT];uniform vec4 uAct[NA];uniform float uTime;uniform float uBanda;uniform float uTurb;uniform float uNube;uniform float uBri;uniform float uCiv;uniform vec3 uCivColor;
@@ -108,7 +112,8 @@ void main(){
   float lat=q.y;float gi=0.42*sin(uTime*0.011+lat*7.0)+0.22*sin(lat*17.0+2.0);float cs=cos(gi),sn=sin(gi);
   q=vec3(q.x*cs-q.z*sn,q.y,q.x*sn+q.z*cs);
   vec3 p=q*vec3(1.3,uBanda*0.62,1.3)+uOff;
-  float w1=fbm(p,OA);float w2=fbm(p*2.3+vec3(w1*1.5,uTime*0.01,-w1)+5.0,OB);
+  float am=acos(clamp(abs(dot(n,uMag)),0.0,1.0));bool polar=am<0.72;vec3 tg=polar?normalize(n-uMag*dot(n,uMag)+1e-7):n;
+  #MANCHAS
   float fr=sin(lat*uBanda*2.1+w1*uTurb*2.4+w2*0.7);
   float calor=0.47+0.24*fr+0.42*w2+0.22*ojo;
   float act=0.0;
@@ -122,7 +127,7 @@ void main(){
   vec3 c=mix(uC0*0.7,uC1,smoothstep(0.02,0.36,calor));c=mix(c,uC2,smoothstep(0.32,0.66,calor));c=mix(c,uC3,smoothstep(0.68,1.08,calor));
   vec3 e=c*(0.34+1.35*smoothstep(0.2,1.0,calor))*uBri;
   // nubes de hierro y silicatos: tapan el calor, con el canto encendido
-  float nf=fbm(q*vec3(1.9,uBanda*0.95,1.9)+uOff*1.7+vec3(w2*0.8,0.0,uTime*0.008),OB)*0.5+0.5;
+  nf=nf*0.5+0.5;
   nf+=0.16*sin(lat*uBanda*2.1+1.9+w1*2.0)-act*0.22;
   float nub=smoothstep(uNube-0.03,uNube+0.13,nf);float canto=nub*(1.0-nub)*4.0;
   float rel=smoothstep(uNube,uNube+0.35,nf)+0.1*w2;
@@ -133,10 +138,8 @@ void main(){
   // limbo oscurecido y enrojecido
   float mu=max(dot(N,V),0.0);e*=mix(0.30,1.0,pow(max(mu,0.0),0.55));e+=uC1*pow(max(1.0-mu,0.0),3.0)*0.42*uBri;
   // auroras alrededor de los polos magnéticos
-  float am=acos(clamp(abs(dot(n,uMag)),0.0,1.0));
-  if(am<0.72){
-    vec3 tg=normalize(n-uMag*dot(n,uMag));float on=snoise(tg*2.2+vec3(0.0,uTime*0.05,0.0));
-    float ra=0.5+0.5*snoise(tg*11.0+vec3(uTime*0.12,am*5.0,0.0));
+  if(polar){
+    float ra=0.5+0.5*rr;
     float ani=am-0.36-0.07*on;float cor=exp(-ani*ani*(ani>0.0?900.0:120.0));
     e+=uAur*cor*(0.25+0.95*ra*ra)*0.95;
   }
@@ -251,7 +254,7 @@ export default {
     const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#LUZ', ctx.LIGHT_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#UTIL', ctx.UTIL_GLSL);
     const col = v.pal.map(C);
     const mat = track(new THREE.ShaderMaterial({
-      vertexShader: ctx.SPHERE_VERT, fragmentShader: inc(CUERPO_FRAG),
+      vertexShader: ctx.SPHERE_VERT, fragmentShader: inc(CUERPO_FRAG.replace('#MANCHAS', () => ctx.ruidosGLSL(RUIDOS))),
       defines: { NT: 3, NA: v.act.length, OA: [4, 3, 2][N], OB: [5, 4, 2][N], GRANO: N < 2 ? 1 : 0 },
       uniforms: {
         uC0: { value: col[0] }, uC1: { value: col[1] }, uC2: { value: col[2] }, uC3: { value: col[3] }, uAur: { value: C(v.aur) }, uMag: { value: new THREE.Vector3(...v.mag) },
@@ -294,7 +297,7 @@ export default {
     const bucles = new THREE.Mesh(bg, bm); bucles.name = 'bucles'; bucles.renderOrder = 4; root.add(bucles);
 
     // Corona propia (tarjeta que mira a cámara; la intensidad sale de la distancia del rayo al centro)
-    const cm = track(new THREE.ShaderMaterial({ vertexShader: CORONA_VERT, fragmentShader: inc(CORONA_FRAG), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    const cm = track(new THREE.ShaderMaterial({ vertexShader: CORONA_VERT, fragmentShader: inc(CORONA_FRAG.replace('#MANCHAS', () => ctx.ruidosGLSL(RUIDOS_CORONA))), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { uA: { value: col[1].clone().lerp(col[2], 0.35) }, uB: { value: col[2].clone().lerp(col[3], 0.3) }, uI: { value: v.corona }, uTime: ctx.uTime } }));
     const cg = track(new THREE.PlaneGeometry(2, 2)); cg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
     const corona = new THREE.Mesh(cg, cm); corona.name = 'corona'; corona.renderOrder = 2;

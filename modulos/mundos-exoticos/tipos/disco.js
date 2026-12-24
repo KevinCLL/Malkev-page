@@ -221,17 +221,19 @@ export default {
     const TERRAIN = /* glsl */`
 uniform float uRd;uniform float uLayout;uniform float uK;uniform float uTwist;uniform float uSea;uniform vec3 uSeedD;
 uniform float uAmp;uniform float uPeak;uniform float uPeakW;
-float terrain(vec2 p,int oct){
+float relieve(vec2 p,float n,float w){ // n y w: los dos ruidos del punto, ver enDisco
   float r=length(p)/uRd;
   float th=atan(p.y,p.x);
-  vec3 q=vec3(p*1.7,0.0)+uSeedD;
-  float n=fbm(q,oct);
-  float w=snoise(q*0.6+3.0);
   float s;
   if(uLayout<0.5){s=cos(uK*th+w*1.3)*smoothstep(0.1,0.42,r);}
   else if(uLayout<1.5){s=cos(r*uK*6.2831853+w*1.6);}
   else{s=cos(uK*th+uTwist*r*6.2831853+w*1.2)*smoothstep(0.06,0.32,r);}
   return n*0.8+s*0.33+0.3*(1.0-smoothstep(0.0,0.28,r))-0.5*smoothstep(0.7,0.93,r)-uSea+0.04;
+}
+vec3 enDisco(vec2 p){return vec3(p*1.7,0.0)+uSeedD;}
+float terrain(vec2 p,int oct){
+  ${ctx.ruidosGLSL([['n', 'enDisco(p)', 'oct'], ['w', 'enDisco(p)*0.6+3.0']])}
+  return relieve(p,n,w);
 }
 float heightAt(vec2 p,float t){
   float r=length(p)/uRd;
@@ -248,11 +250,8 @@ ${NOISE}
 ${TERRAIN}
 void main(){
   vec2 p=position.xz;
-  float t=terrain(p,4);
-  float h=heightAt(p,t);
-  float e=0.006;
-  float hx=heightAt(p+vec2(e,0.0),terrain(p+vec2(e,0.0),4));
-  float hz=heightAt(p+vec2(0.0,e),terrain(p+vec2(0.0,e),4));
+  float e=0.006,h=0.0,hx=0.0,hz=0.0; // la altura aquí y a un paso hacia cada lado
+  for(int j=uMxCero;j<3;j++){vec2 a=p+(j==1?vec2(e,0.0):j==2?vec2(0.0,e):vec2(0.0));float b=heightAt(a,terrain(a,4));if(j==0)h=b;else if(j==1)hx=b;else hz=b;}
   vec3 n=normalize(vec3(-(hx-h)/e,1.0,-(hz-h)/e));
   vec3 pos=vec3(p.x,h,p.y);
   vObj=pos;vH=h;vN=n;
@@ -271,20 +270,23 @@ ${TERRAIN}
 ${ctx.CITY_GLSL}
 void main(){
   vec2 p=vObj.xz;float r=length(p)/uRd;float th=atan(p.y,p.x);
-  float t=terrain(p,uOct);
+  // moist: humedad; gra: grano; rio: ríos; esp: espuma; lva: lava; vet: vetas
+  ${ctx.ruidosGLSL([['n1', 'enDisco(p)', 'uOct'], ['n2', 'enDisco(p)*0.6+3.0'], ['moist', 'vec3(p*2.2,5.0)+uSeedD'], ['gra', 'vec3(p*9.0,2.0)'], ['rio', 'vec3(p*2.4,9.0)+uSeedD*0.5'], ['esp', 'vec3(th*70.0,r*50.0-uTime*0.9,1.0)'],
+    ['lva', 'vec3(p*6.0,uTime*0.06)', 1, '', 'uEmisMar>0.0'], ['vet', 'vec3(p*7.0,4.0)+uSeedD', 1, '', 'uEmisMar>0.0']])}
+  moist=moist*0.5+0.5;
+  float t=relieve(p,n1,n2);
   float land=smoothstep(-0.004,0.004,t);
-  float moist=snoise(vec3(p*2.2,5.0)+uSeedD)*0.5+0.5;
   float e=clamp(vH/(uAmp*0.9+uPeak*0.55),0.0,1.0);
   vec3 veg=mix(uL0,uL1,smoothstep(0.3,0.7,moist));
   float slope=1.0-normalize(vN).y;
   vec3 lc=mix(veg,uL2,clamp(smoothstep(0.42,0.72,e)+smoothstep(0.25,0.55,slope),0.0,1.0));
   lc=mix(lc,uL3,smoothstep(0.78,0.95,e)*(1.0-smoothstep(0.35,0.7,slope)));
-  lc*=0.92+0.16*snoise(vec3(p*9.0,2.0));
-  float rv=smoothstep(0.03,0.0,abs(snoise(vec3(p*2.4,9.0)+uSeedD*0.5)))*land*smoothstep(0.6,0.25,e)*uRivers*smoothstep(0.98,0.9,r);
+  lc*=0.92+0.16*gra;
+  float rv=smoothstep(0.03,0.0,abs(rio))*land*smoothstep(0.6,0.25,e)*uRivers*smoothstep(0.98,0.9,r);
   float dep=clamp(-t*3.5,0.0,1.0);
   vec3 sc=mix(uS0,uS1,smoothstep(0.0,0.75,dep));
   float flow=smoothstep(0.935,0.998,r)*(1.0-land);
-  float foam=flow*smoothstep(0.45,0.8,snoise(vec3(th*70.0,r*50.0-uTime*0.9,1.0))*0.5+0.5);
+  float foam=flow*smoothstep(0.45,0.8,esp*0.5+0.5);
   sc=mix(sc,uFoam,foam*0.7+flow*0.1);
   vec3 base=mix(sc,lc,land);
   base=mix(base,uS0*1.1,rv*0.85);
@@ -297,10 +299,10 @@ void main(){
   float night=1.0-smoothstep(-0.05,0.25,dot(N,L));
   // lava (mar de magma) y ríos encendidos
   float lava=(1.0-land)*uEmisMar;
-  float lv=0.65+0.35*snoise(vec3(p*6.0,uTime*0.06));
+  float lv=0.65+0.35*lva;
   col=mix(col,sc*(1.1+0.5*lv),lava);
   col+=uS0*rv*uEmisMar*1.2;
-  col+=uVetas*smoothstep(0.02,0.0,abs(snoise(vec3(p*7.0,4.0)+uSeedD)))*land*uEmisMar*0.6;
+  col+=uVetas*smoothstep(0.02,0.0,abs(vet))*land*uEmisMar*0.6;
   // costas bioluminiscentes
   col+=uVetas*smoothstep(0.03,0.0,abs(t))*uCosta*(0.25+night*0.9)*(0.6+0.4*sin(uTime*0.8+th*9.0));
   // ciudades y faros del borde
@@ -508,16 +510,17 @@ varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${NOISE}
 void main(){
   float y=vObj.y;
-  float n=snoise(vObj*4.0+uSeedD);
+  vec3 re=vec3(0.0);
+  ${ctx.ruidosGLSL([['n', 'vObj*4.0+uSeedD'], ['gra', 'vObj*9.0'], ['re.x', 'vObj*14.0'], ['re.y', 'vObj*14.0+3.0'], ['re.z', 'vObj*14.0+7.0'], ['vet', 'vObj*3.5+uSeedD.zxy', 1, '', 'uVetasK>0.0']])}
   float layer=sin(y*48.0+n*2.5)*0.5+0.5;
-  vec3 rock=mix(uRock0,uRock1,layer*0.7+0.3*(snoise(vObj*9.0)*0.5+0.5));
+  vec3 rock=mix(uRock0,uRock1,layer*0.7+0.3*(gra*0.5+0.5));
   rock*=0.8+0.2*smoothstep(-1.6,-0.1,y);
-  vec3 N=normalize(vWorldN+0.35*vec3(snoise(vObj*14.0),snoise(vObj*14.0+3.0),snoise(vObj*14.0+7.0)));
+  vec3 N=normalize(vWorldN+0.35*re);
   vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
   float ndl=max(dot(N,L),0.0);
   float rimL=pow(max(1.0-max(dot(normalize(vWorldN),V),0.0),0.0),3.0);
   vec3 col=rock*(ndl*uLightColor*1.15+0.04)+rock*uLightColor*rimL*0.35;
-  float vein=smoothstep(0.035,0.0,abs(snoise(vObj*3.5+uSeedD.zxy)))*uVetasK;
+  float vein=smoothstep(0.035,0.0,abs(vet))*uVetasK;
   float night=1.0-smoothstep(-0.1,0.3,dot(normalize(vWorldN),L));
   col+=uVetas*vein*(0.35+0.65*night)*(0.75+0.25*sin(uTime*0.7+y*12.0));
   gl_FragColor=vec4(col,1.0);

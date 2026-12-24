@@ -205,7 +205,7 @@ void main(){
   // tormentas oscuras (giran sobre sí mismas) con nubes brillantes de compañía
   float spot=0.0,comp=0.0;
   vec3 m=n;
-  for(int i=0;i<3;i++){
+  for(int i=uMxCero;i<3;i++){
     if(i>=uStormN)break;
     vec4 S=uStorm[i];
     float r=abs(S.w);
@@ -225,14 +225,13 @@ void main(){
   }
   float lat=m.y;
   vec3 q=vec3(m.x,m.y*3.2,m.z);
-  float w=fbm(q*1.7+uSeed+vec3(0.0,0.0,uTime*0.003),uOct)*uTurb;
-  float w2=fbm(vec3(m.x*2.2,m.y*18.0,m.z*2.2)+uSeed*1.7,3);
-  float bb=lat+w;
+  ${ctx.ruidosGLSL([['w', 'q*1.7+uSeed+vec3(0.0,0.0,uTime*0.003)', 'uOct'], ['w2', 'vec3(m.x*2.2,m.y*18.0,m.z*2.2)+uSeed*1.7', 3], ['co', 'n*9.0+uSeed*2.3', 3]])}
+  float bb=lat+w*uTurb;
   float band=0.52+0.2*sin(bb*uBandK+uBandPh.x)+0.13*sin(bb*uBandK*2.13+uBandPh.y)+0.09*sin(bb*uBandK*0.47+uBandPh.z)+w2*uStreak;
   vec3 col=pal(band);
   col=mix(col,mix(uP1,uP2,0.5),smoothstep(0.78,0.97,abs(n.y))*0.55);
   col=mix(col,uP0*0.8,spot*0.85);
-  float puffs=smoothstep(0.1,0.5,fbm(n*9.0+uSeed*2.3,3)*0.5+0.5);
+  float puffs=smoothstep(0.1,0.5,co*0.5+0.5);
   col=mix(col,uP4*1.05,comp*puffs);
 
   vec3 Nw=normalize(vWorldN);

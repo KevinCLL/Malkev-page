@@ -313,13 +313,14 @@ vec4 snG(vec3 v){
   vec4 px=vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3));vec4 t=m2*m*px;
   return 105.0*vec4(-8.0*(t.x*x0+t.y*x1+t.z*x2+t.w*x3)+m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3,dot(m4,px));
 }
-vec4 fbmG(vec3 p){
+vec4 fbmG(vec3 p,int oct){
   vec4 s=vec4(0.0);float a=0.5,n=0.0,f=1.0;
-  for(int i=0;i<OCT;i++){vec4 g=snG(p);s+=a*vec4(g.xyz*f,g.w);n+=a;p=p*2.03+vec3(1.7,9.2,4.1);f*=1.5;a*=0.5;}
+  for(int i=0;i<oct;i++){vec4 g=snG(p);s+=a*vec4(g.xyz*f,g.w);n+=a;p=p*2.03+vec3(1.7,9.2,4.1);f*=1.5;a*=0.5;}
   return s/n;
 }
 `;
 
+const RUIDOS = [['w.x', 'p*0.9'], ['w.y', 'p*0.9+vec3(4.1,2.7,8.3)'], ['w.z', 'p*0.9+vec3(9.7,5.3,1.9)'], ['nu', 'vec3(n.x,n.y*1.9,n.z)*2.3+w*0.55+uSeed.yzx+vec3(uTime*0.006,0.0,0.0)', 'NUB'], ['ciu', 'n*13.0+uSeed.zxy', 1, '', 'uCiv>0.5']];
 const FRAG_PLANETA = /* glsl */`
 uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform vec3 uSeed;uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;
 uniform float uMar;uniform float uCiv;uniform vec3 uCivColor;uniform vec3 uGA;uniform vec3 uGB;uniform vec3 uGC;uniform vec3 uStN[NS];uniform vec3 uStC[NS];uniform float uStI[NS];
@@ -328,12 +329,12 @@ varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorl
 #RUIDOG
 uniform mat3 uGiro;
 // ciudades: núcleos con trama de calles, halo y carreteras; fp = tamaño del píxel en radianes
-float ciudad(vec3 n,float nv,vec3 se,float fp){
+float ciudad(vec3 n,float nv,vec3 se,float fp,float borde){
   if(nv<0.5)return 0.0;
   vec3 p=n*(nv<2.5?6.5:5.5)+se;vec3 v=voronoi(p);
   float hay=step(nv<1.5?0.8:nv<2.5?0.6:nv<3.5?0.42:nv<4.5?0.25:0.1,fract(v.z*17.31));
   float tam=mix(0.13,0.30,fract(v.z*7.77))*(nv<1.5?0.7:nv<2.5?0.8:nv<4.5?1.0:1.25);
-  float d=v.x/tam+0.4*snoise(n*13.0+se.zxy);
+  float d=v.x/tam+0.4*borde;
   vec3 g=n*78.0,c=floor(g),l=fract(g)-0.5;float h=hash13(c+se);
   float pt=step(0.22+0.55*smoothstep(0.1,1.1,d),h)*smoothstep(0.52,0.12,length(l));
   pt=mix(0.2,pt,1.0-smoothstep(0.4,1.2,fp*78.0));
@@ -344,11 +345,13 @@ float ciudad(vec3 n,float nv,vec3 se,float fp){
 void main(){
   vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
   vec3 p=n*1.7+uSeed;
-  vec3 w=vec3(snoise(p*0.9),snoise(p*0.9+vec3(4.1,2.7,8.3)),snoise(p*0.9+vec3(9.7,5.3,1.9)));
-  vec4 hg=fbmG(p+w*0.22);float h=hg.w*0.5+0.5;
+  vec3 w=vec3(0.0);vec4 hg=vec4(0.0),f2=vec4(0.0); // nu: nubes; ciu: borde de las ciudades; hg y f2: relieve grande y fino, con su pendiente
+  #MANCHAS
+  for(int j=uMxCero;j<2;j++){vec4 g=fbmG(j==0?p+w*0.22:n*15.0+uSeed.zxy,j==0?OCT:1);if(j==0)hg=g;else f2=g;}
+  float h=hg.w*0.5+0.5;
   float fp=max(length(dFdx(n)),length(dFdy(n)));
   float ti=smoothstep(uMar-0.004-fp*0.5,uMar+0.006+fp*0.5,h);
-  vec4 f2=snG(n*15.0+uSeed.zxy);float fi=f2.w*(1.0-smoothstep(0.03,0.08,fp));
+  float fi=f2.w*(1.0-smoothstep(0.03,0.08,fp));
   vec3 mar=mix(uC1,uC0,smoothstep(uMar,uMar-0.22,h))+uC1*0.35*smoothstep(uMar-0.05,uMar,h);
   float alt=(h-uMar)/max(1.0-uMar,0.2);vec3 tie=mix(uC2*mix(1.35,0.72,smoothstep(0.0,0.10,alt)),uC3,smoothstep(0.16,0.42,alt+0.05*fi));
   tie*=0.9+0.22*fi;
@@ -356,7 +359,6 @@ void main(){
   vec3 gr=uGiro*(hg.xyz*0.16+f2.xyz*0.028*(1.0-smoothstep(0.03,0.08,fp)))*ti;
   vec3 Nb=normalize(N-(gr-N*dot(gr,N)));
   // nubes teñidas por el gas
-  float nu=fbm(vec3(n.x,n.y*1.9,n.z)*2.3+w*0.55+uSeed.yzx+vec3(uTime*0.006,0.0,0.0),NUB);
   float cl=smoothstep(0.08,0.55,nu);alb=mix(alb,vec3(0.72,0.7,0.78),cl*0.85);Nb=normalize(mix(Nb,N,cl));
   float nl=max(dot(Nb,L),0.0);float dia=smoothstep(-0.1,0.15,dot(N,L));
   // luz de las estrellas de la nebulosa y resplandor general del gas
@@ -368,7 +370,7 @@ void main(){
   col+=uLightColor*pow(max(dot(Nb,normalize(L+V)),0.0),70.0)*agua*0.5*dia+re*0.45;
   float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),3.0);col+=mix(uGA,uGC,0.25)*fr*(0.32+0.25*dia);
   float noche=1.0-smoothstep(-0.05,0.2,dot(N,L));
-  col+=uCivColor*ciudad(n,uCiv,uSeed,fp)*ti*(1.0-cl*0.6)*noche*1.5;
+  col+=uCivColor*ciudad(n,uCiv,uSeed,fp,ciu)*ti*(1.0-cl*0.6)*noche*1.5;
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
 }`;
@@ -526,7 +528,7 @@ export default {
     /* ---------- planeta ---------- */
     const uStN = { value: lum.map(() => new THREE.Vector3()) }, uGiro = { value: new THREE.Matrix3() };
     const mat = track(new THREE.ShaderMaterial({
-      vertexShader: ctx.SPHERE_VERT, fragmentShader: FRAG_PLANETA.replace('#RUIDO\n', ctx.NOISE_GLSL).replace('#RUIDOG\n', RUIDO_G),
+      vertexShader: ctx.SPHERE_VERT, fragmentShader: FRAG_PLANETA.replace('#MANCHAS', () => ctx.ruidosGLSL(RUIDOS)).replace('#RUIDO\n', ctx.NOISE_GLSL).replace('#RUIDOG\n', RUIDO_G),
       defines: { NS, OCT: { alta: 6, media: 5, baja: 3 }[nivel], NUB: { alta: 4, media: 3, baja: 2 }[nivel] },
       uniforms: {
         uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uTime: ctx.uTime, uSeed: { value: new THREE.Vector3(...v.seedOff) },

@@ -264,12 +264,12 @@ export default {
         vec3 fc = dF * uCara;                                    // x derecha, y arriba, z hacia fuera de la cara
         float dc = acos(clamp(fc.z, -1.0, 1.0));
         vec3 p = n * 1.35 + uSeed;
-        float w1 = snoise(p), w2 = snoise(p + vec3(7.3, 2.1, 4.4));
-        vec3 q = p + 0.30 * vec3(w1, w2, w1 * w2);
-        float tono = fbm(p * 0.9 + 0.12 * vec3(w2, w1, w2) + 2.0, OCT) * 0.5 + 0.5;
+        // w1 y w2: deformación; tono: manchas; r1 y r2: venas; pel: pelusa; vm: dibujo de la piel; vp: pecas
+        ${ctx.ruidosGLSL([['w1', 'p'], ['w2', 'p+vec3(7.3,2.1,4.4)'], ['tono', 'p*0.9+0.12*vec3(w2,w1,w2)+2.0', 'OCT'], ['r1', '(p+0.30*vec3(w1,w2,w1*w2))*1.35+3.0'], ['r2', '(p+0.30*vec3(w1,w2,w1*w2))*2.8-5.0'], ['pel', 'n*60.0']])}
+        ${ctx.celdasGLSL([['vm', 'MOTIVO==1?n*2.7+uSeed*0.3+0.16*vec3(w2,w1,w2):vec3(n.x,n.y*1.5,n.z)*4.6+0.35*vec3(w1,w2,w1)+uSeed*0.3', 'MOTIVO==1||MOTIVO==3'], ['vp', 'n*15.0+uSeed']])}
+        tono = tono * 0.5 + 0.5;
 
         // ---- venas bajo la piel, con el latido viajando desde la cara ----
-        float r1 = snoise(q * 1.35 + 3.0), r2 = snoise(q * 2.8 - 5.0);
         float vena = exp(-r1 * r1 * 95.0) + 0.55 * exp(-r2 * r2 * 60.0) * exp(-r1 * r1 * 7.0) * smoothstep(-0.5, 0.3, w2);
         vena *= uVenas;
         float pulso = latido(uTime * uLatido - dc * 0.42);
@@ -280,7 +280,6 @@ export default {
         float brillo = 0.0;                                      // bioluminiscencia (0..1+)
         vec3 cBri = uGlowA;
         #if MOTIVO == 1
-          vec3 vm = voronoi(n * 2.7 + uSeed * 0.3 + 0.16 * vec3(w2, w1, w2));
           float lun = smoothstep(0.40, 0.33, vm.x) * step(0.42, vm.z) * smoothstep(0.25, 0.75, dc);
           alb = mix(alb, mix(uP0, uVena, 0.35), lun * 0.62);
           brillo += lun * 0.10 + smoothstep(0.045, 0.0, abs(vm.x - 0.385)) * step(0.42, vm.z) * smoothstep(0.25, 0.75, dc) * 0.4;
@@ -290,7 +289,6 @@ export default {
           alb = mix(alb, mix(uP0, uVena, 0.25), ry * 0.5);
           brillo += smoothstep(0.90, 1.0, ra) * smoothstep(0.45, 1.0, dc) * 0.32;
         #elif MOTIVO == 3
-          vec3 vm = voronoi(vec3(n.x, n.y * 1.5, n.z) * 4.6 + 0.35 * vec3(w1, w2, w1) + uSeed * 0.3);
           float tam = 0.10 + 0.13 * fract(vm.z * 7.1), est = smoothstep(tam, tam * 0.62, vm.x) * step(0.22, vm.z);
           float halo = exp(-vm.x * vm.x * 26.0) * step(0.22, vm.z);
           alb = mix(alb, mix(uP2, uGlowA, 0.25), est * 0.75);
@@ -301,7 +299,6 @@ export default {
         float dm = length(mj) / uMof.z;
         float frente = smoothstep(-0.05, 0.25, fc.z);
         float moflete = (1.0 - smoothstep(0.15, 1.25, dm)) * frente;
-        vec3 vp = voronoi(n * 15.0 + uSeed);
         float peca = smoothstep(0.27, 0.12, vp.x) * step(0.45, vp.z) * clamp((1.0 - smoothstep(0.8, 1.9, dm)) * frente + smoothstep(0.35, 0.75, w1) * 0.7, 0.0, 1.0) * mxDetalle(n, 15.0);
         alb = mix(alb, mix(uP0, uSub, 0.4), peca * 0.5);
         alb = mix(alb, uMofC, moflete * 0.55);
@@ -359,7 +356,7 @@ export default {
         // ---- luz ----
         float ndl = dot(N, L), ndg = dot(Ng, L), nv = clamp(dot(N, V), 0.0, 1.0);
         float d0 = max(ndl, 0.0), d1 = max((ndl + 0.32) / 1.32, 0.0), d2 = max((ndl + 0.72) / 1.72, 0.0);
-        float pelusa = 0.8 + 0.4 * snoise(n * 60.0) * mxDetalle(n, 60.0);
+        float pelusa = 0.8 + 0.4 * pel * mxDetalle(n, 60.0);
         vec3 col = alb * (d0 * 0.60 + d1 * d1 * 0.40) * ao * uLightColor * 1.22;
         col += uSub * mix(vec3(1.0), alb, 0.5) * max(d2 * d2 - d0 * 0.85, 0.0) * 0.50 * ao * uLightColor;    // luz bajo la piel
         float borde = pow(max(1.0 - nv,0.0), 2.6);

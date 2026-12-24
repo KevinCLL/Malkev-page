@@ -224,10 +224,8 @@ vec3 vorB(vec3 p,out vec3 cc){
   return vec3(sqrt(md),bd,hash13(b+mg));
 }
 vec3 film(float x){return 0.5+0.5*cos(6.28318*(x+vec3(0.0,0.33,0.67)));}
-vec3 skyEnv(vec3 R,vec3 L){
-  float s=max(dot(R,L),0.0);
-  float n=snoise(R*1.6+uSeed*0.05)*0.5+0.5;
-  float n2=snoise(R*4.1-uSeed*0.03)*0.5+0.5;
+vec3 skyEnv(vec3 R,vec3 L,float n,float n2){
+  float s=max(dot(R,L),0.0);n=n*0.5+0.5;n2=n2*0.5+0.5;
   vec3 c=mix(uSkyB,uSkyA,smoothstep(0.3,0.8,n))*(0.02+0.42*n*n*n)*(0.6+0.8*n2);
   c+=uLightColor*(pow(max(s,0.0),8.0)*0.08+pow(max(s,0.0),60.0)*0.5+pow(max(s,0.0),900.0)*4.0);
   return c;
@@ -255,21 +253,24 @@ void main(){
     druse=max(druse,smoothstep(cos(uClR[i]*1.7),cos(uClR[i]*0.25),dot(n,uClD[i])));
   }
 
+  // rdo: vista refractada hacia dentro, en espacio objeto; R: reflejo
+  vec3 rd=refract(-V,N,0.66),rdo=normalize(vec3(dot(vM0,rd),dot(vM1,rd),dot(vM2,rd))),R=reflect(-V,N),sd=uSeed*0.37;
+  // zo: zonas de dos colores; ve: velos; ci1 y ci2: cielo reflejado; re: dónde hay ciudades
+  ${ctx.ruidosGLSL([['zo', 'n*1.5+uSeed*0.11', 1, '', 'uBi>0.5'], ['ve', 'n*uScale*1.4+rdo*0.35', 3], ['ci1', 'R*1.6+uSeed*0.05'], ['ci2', 'R*4.1-uSeed*0.03'], ['re', 'n*2.1+sd', 1, '', 'uCiv>0.5']])}
+  ${ctx.celdasGLSL([['vi', '(n+rdo*0.07)*uScale*2.3+uSeed*1.7'], ['vd', 'n*40.0+sd', 'uCiv>0.5']])}
+
   // cuerpo del cristal
   float hId=hash13(cc*5.3+0.7);
   vec3 body=mix(uDeep,uBase,0.12+0.88*hId);
-  if(uBi>0.5){float zone=smoothstep(-0.12,0.12,snoise(n*1.5+uSeed*0.11)+0.4*(hId-0.5));body=mix(body,uAlt*mix(0.55,1.1,hId),zone);}
+  if(uBi>0.5){float zone=smoothstep(-0.12,0.12,zo+0.4*(hId-0.5));body=mix(body,uAlt*mix(0.55,1.1,hId),zone);}
   else body=mix(body,uAlt,step(0.84,hash13(cc*3.7))*0.7);
   float zoning=(0.5+0.5*sin(vb.y*42.0+hId*6.28))*smoothstep(0.02,0.1,vb.y);
   body*=0.9+0.2*zoning;
   body=mix(body,uLight,druse*0.3);
 
-  // vetas internas vistas con paralaje (refracción hacia dentro)
-  vec3 rd=refract(-V,N,0.66);
-  vec3 rdo=normalize(vec3(dot(vM0,rd),dot(vM1,rd),dot(vM2,rd)));
-  vec3 vi=voronoi((n+rdo*0.07)*uScale*2.3+uSeed*1.7);
+  // vetas internas vistas con paralaje
   float inner=smoothstep(0.08,0.0,vi.y-vi.x);
-  float veil=fbm(n*uScale*1.4+rdo*0.35,3)*0.5+0.5;
+  float veil=ve*0.5+0.5;
 
   // luz transmitida: las facetas de cara al sol se encienden por dentro
   vec3 trans=body*(0.04+1.0*ndl)*day;
@@ -278,11 +279,10 @@ void main(){
   trans*=uLightColor*(1.0-0.9*uDark);
 
   // reflejo del cielo (cada faceta, un color) y destello del sol
-  vec3 R=reflect(-V,N);
   float F0=mix(0.05,0.10,uDark);
   float F=F0+(1.0-F0)*pow(max(1.0-NdV,0.0),5.0);
   vec3 fl=film(id*2.7+NdV*1.3+veil*0.6);
-  vec3 env=skyEnv(R,L)*max(mix(vec3(1.0),fl*1.5,uIrid),0.0);
+  vec3 env=skyEnv(R,L,ci1,ci2)*max(mix(vec3(1.0),fl*1.5,uIrid),0.0);
   float up=smoothstep(-0.1,0.25,dot(R,Ns));
   env=mix(body*0.25*day,env,up);
   vec3 refl=env*(F*1.1+0.05+0.35*uDark)*mix(0.45,1.0,day);
@@ -310,11 +310,9 @@ void main(){
   // ciudades de cristal: guirnaldas de luz a lo largo de las aristas y salones encendidos
   float city=0.0;
   if(uCiv>0.5){
-    vec3 sd=uSeed*0.37;
-    float reg=snoise(n*2.1+sd)*0.5+0.5;
+    float reg=re*0.5+0.5;
     float thr=0.74-uCiv*0.06;
     float area=smoothstep(thr,thr+0.10,reg);
-    vec3 vd=voronoi(n*40.0+sd);
     float dots=smoothstep(0.36,0.08,vd.x)*step(0.4,vd.z);
     float along=smoothstep(0.12,0.0,vb.y);
     if(uCiv<1.5){city=dots*step(0.9,vd.z)*area*0.5;}
