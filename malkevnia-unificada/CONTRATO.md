@@ -186,4 +186,10 @@ la capa unificada la usa en lugar de la suya.
 - **`userData` con texturas.** `Material.clone()` pasa `userData` por JSON, y una textura se serializa entera.
 - **Escribir en la consola del ordenador** cuenta como modal (`M.modal`): las letras son suyas, no atajos.
 - **Letras en un canvas.** Espera a `document.fonts.load('600 20px "Exo 2"')` antes de pintar, o saldrán con la letra del sistema.
+- **El primer fotograma de un modo.** Pide los shaders de golpe (`renderer.compile`) y espera a que `renderer.info.programs` estén todos
+  `isReady()` antes de dibujar: si no, la página se congela hasta que acaba el último. Hazlo con el fundido delante.
+- **Windows (Direct3D) despliega los bucles cortos.** `for (int k = 0; k < 3; k++)` alrededor de una función larga la compila tres veces: un
+  horno de texturas tardaba un minuto. Con `uniform int uCero;` sin darle valor y `for (int k = uCero; k < 3; k++)` no puede.
+- **Medir la tarjeta gráfica engaña.** Si va sobrada baja de velocidad y tarda lo mismo haciendo menos. No elijas calidad por los ms: usa
+  `M.calidad()`.
 - **Móvil.** No hay teclado: todo modo necesita salida y mandos en pantalla, y un aviso no puede medir más de una línea.

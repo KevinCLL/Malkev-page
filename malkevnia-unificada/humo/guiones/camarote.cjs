@@ -7,7 +7,7 @@ module.exports = async ({ page, foto, pasos, espera }) => {
   di((await c()).montado, 'el camarote nuevo está puesto', JSON.stringify(await c()));
   await ev(() => { window.__sueno = []; window.Malkevnia.bus.on('sleep', d => window.__sueno.push(d.phase)); window.Malkevnia.extensiones.camarote.dormir('thalassa'); });
   const hasta = async (f, n = 160) => { for (let i = 0; i < n; i++) { if (await ev(f)) return true; await pasos(1); await espera(60); } return false; };
-  di(await hasta(() => window.__sueno.includes('dream')), 'se duerme y empieza el sueño'); for (let i = 0; i < 12; i++) { await pasos(1); await espera(60); } if (!process.env.SIN_FOTOS) await foto('camarote-sueno');
+  di(await hasta(() => window.__sueno.includes('dream'), 420), 'se duerme y empieza el sueño'); for (let i = 0; i < 12; i++) { await pasos(1); await espera(60); } if (!process.env.SIN_FOTOS) await foto('camarote-sueno');
   await ev(() => window.Malkevnia.extensiones.camarote.camarote.despertar());
   di(await hasta(() => window.__sueno.includes('wake')), 'despierta', JSON.stringify(await ev(() => window.__sueno))); for (let i = 0; i < 30; i++) { await pasos(1); await espera(40); }
   await ev(() => window.Malkevnia.extensiones.camarote.camarote.levantarse());
