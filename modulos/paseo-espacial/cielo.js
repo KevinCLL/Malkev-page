@@ -2,6 +2,7 @@
 // Todo procedural. Lo caro (nebulosas y galaxia) se hornea una vez en un mapa cúbico, por teselas y sin bloquear la página;
 // después el cielo entero cuesta una lectura de textura por píxel.
 import * as THREE from 'three';
+import { compilarSinParar } from './ritmo.js';
 
 // ============================================================ ruido en textura 3D (R, G, B: ruido de valor; A: celdas de Worley invertidas)
 const NR = 64;
@@ -60,6 +61,7 @@ export function crearHorno(renderer) {
     ruido, turno,
     /** Hornea `mat` en `rt` (todas las caras si es cúbico). Con `vivo()` falso se abandona. */
     async cocer(rt, mat, { caras = 1, tesela = 512, vivo = () => true, avance } = {}) {
+      malla.material = mat; await compilarSinParar(renderer, [[escena, cam]], { rt, vivo });   // estos programas son los más largos: que no paren la página
       const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0;
       for (let c = 0; c < caras; c++) {
         if (mat.uniforms.uCara) mat.uniforms.uCara.value = c;
@@ -134,7 +136,8 @@ vec3 cielo(vec3 d){
   // cirro galáctico: velo violeta apenas visible que une el conjunto
   float velo = pow(fbm(q*.8 + w*2. + 55., 7), 3.2);
   col += vec3(.095, .055, .19)*velo*(.18 + .7*ancho);
-  return max(col, 0.) + vec3(.0011, .0009, .0019);
+  col = max(col, 0.); col = max(mix(vec3(dot(col, vec3(.30, .55, .15))), col, 1.34), 0.);   // un punto más de color
+  return col + vec3(.0011, .0009, .0019);
 }`;
 
 function hornearCielo(renderer, horno, lado, vivo, avance) {
@@ -230,8 +233,8 @@ export function crearCielo(renderer, scene, { calidad = 'alta', sunDir, sol = ne
     object: group, luna, dirLuna: dirL, sol: disco, listo: mapa.listo, get avance() { return mapa.avance; }, ruido: horno.ruido, horno,
     setLuz(k) { uLuz.value = k; }, get luz() { return uLuz.value; },
     /** Mientras se hornea solo hay estrellas; la Vía Láctea y las nebulosas aparecen poco a poco cuando están enteras. */
-    update(t, cam) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
-      uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900); if (cam) group.position.copy(cam.position); },
+    update(t, cam, escala = 1) { if (mapa.completo && uVer.value < 1) uVer.value = Math.min(1, uVer.value + Math.min(0.05, Math.max(0, t - uT.value)) / 1.8);
+      uT.value = t; uPx.value = renderer.getPixelRatio() * Math.max(1, renderer.domElement.height / renderer.getPixelRatio() / 900) * escala; if (cam) group.position.copy(cam.position); },
     dispose() { scene.remove(group); for (const x of [gB, mB, gE, mE, gS, mS, gL, mL]) x.dispose(); },
   };
 }

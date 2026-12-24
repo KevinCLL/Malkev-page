@@ -3,7 +3,7 @@
 //   const hud = createHUD({ container, opts })
 //   hud.update(dt, { eva: eva.state, tasks, camera, markers, ubicacion })
 //   hud.message(texto, { de, ms }) · hud.toast(texto) · hud.toggleHelp() · hud.setHelp(b)
-//   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.dispose()
+//   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.espera(texto | null) · hud.dispose()
 // opts: { onRequestLock(), onToggle('asistencia' | 'linterna' | 'camara'), touch: 'auto' | true | false, ubicacion }
 // Todo el DOM cuelga de un solo nodo .pe-root (prefijo pe-) con su <style> dentro. Sin requestAnimationFrame propio:
 // lo que se anima en JS avanza en update(dt); lo demás son transiciones CSS.
@@ -279,6 +279,11 @@ const CSS = `
 /* fundido */
 .pe-fade{position:absolute;inset:0;z-index:80;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,#0d0720,#030208 75%);transition:opacity .6s ease}
 
+.pe-fade{display:grid;place-items:center}
+.pe-fade span{font-family:var(--pe-data);font-size:12px;letter-spacing:.12em;color:var(--pe-dim)}
+.pe-fade.pe-esp span{opacity:0;animation:pe-esp 1.6s .5s ease-in-out infinite alternate}
+@keyframes pe-esp{from{opacity:.25}to{opacity:.95}}
+
 .pe-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- pantallas medianas y móviles ---------- */
@@ -288,6 +293,7 @@ const CSS = `
 .pe-root.pe-bajo .pe-life{top:39%}
 .pe-root.pe-bajo .pe-nav{top:52%}
 .pe-root.pe-bajo .pe-sub{bottom:calc(var(--pe-b) + 92px)}
+.pe-root.pe-bajo .pe-lock,.pe-root.pe-short .pe-lock,.pe-root.pe-narrow .pe-lock{place-items:center;padding-bottom:0}
 .pe-root.pe-narrow{--pe-l:max(14px,calc(env(safe-area-inset-left,0px) + 8px));--pe-r:max(14px,calc(env(safe-area-inset-right,0px) + 8px));--pe-t:calc(12px + env(safe-area-inset-top,0px))}
 .pe-narrow .pe-brand{max-width:calc(100% - 150px);gap:3px}
 .pe-narrow .pe-title{font-size:9.5px;letter-spacing:.24em;line-height:1.55}
@@ -605,7 +611,7 @@ const HTML = `
   </button>
 </div>
 <div class="pe-help pe-gone" data-k="help" aria-hidden="true">${helpHTML()}</div>
-<div class="pe-fade" data-k="fade"></div>`;
+<div class="pe-fade" data-k="fade"><span data-k="fadeT"></span></div>`;
 
 // ---------------------------------------------------------------- utilidades del DOM (escriben solo si cambia)
 const setT = (n, v) => { if (n._t !== v) { n._t = v; n.textContent = v; } };
@@ -987,6 +993,11 @@ export function createHUD({ container, opts = {} } = {}) {
       timers.add(fadeTimer);
     });
   }
+  /** Pantalla en negro con un texto mientras se prepara la escena; con null se aparta. */
+  function espera(texto) {
+    if (texto != null) { N.fadeT.textContent = texto; N.fade.classList.add('pe-esp'); return fade(1, 0); }
+    return fade(0, 900).then(() => { N.fade.classList.remove('pe-esp'); N.fadeT.textContent = ''; });
+  }
   function setVisible(b) { visible = !!b; root.classList.toggle('pe-hide', !visible); }
 
   // ---------------- update
@@ -1153,7 +1164,7 @@ export function createHUD({ container, opts = {} } = {}) {
   if (W < 640 || H < 600 || touch) { narrowDefaultApplied = true; setTasksOpen(false); }
 
   return {
-    root, update, message, toast, guia, toggleHelp, setHelp, onExit, setLocked, setVisible, fade, dispose,
+    root, update, message, toast, guia, toggleHelp, setHelp, onExit, setLocked, setVisible, fade, espera, dispose,
     get helpVisible() { return helpOn; },
     get visible() { return visible; },
     setTouch(b) { touch = !!b; layoutClasses(); updLock(); lastPromptKey = null; },

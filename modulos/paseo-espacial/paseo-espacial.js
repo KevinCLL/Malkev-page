@@ -67,7 +67,7 @@ class Paseo {
     scene.add(this.hull.object);
     this.room = buildAirlockRoom(this.layout, { paredes: true, luces: true, calidad: this.calidad });
     scene.add(this.room.object);
-    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion });
+    this.env = createEnvironment(renderer, scene, camera, { calidad: this.calidad, planeta: opts.planeta, hull: this.hull, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar });
     this.eva = createEVA({ scene, camera, dom: renderer.domElement, container, hull: this.hull,
       opts: { sunDir: opts.sunDir || SUN_DIR, tether: { max: opts.cable ?? 90 }, oxygen: opts.oxigeno ?? 1200, calidad: this.calidad, movil: opts.movil ?? 'auto', invertY: !!opts.invertirY } });
     const h = this.hull.anchors.hatch;
@@ -76,7 +76,10 @@ class Paseo {
     this.tasks = createTasks({ scene, camera, hull: this.hull, room: this.room, eva: this.eva, opts: { calidad: this.calidad, listo: () => this.listo } });
     this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch: !!this.eva.input?.touch, onToggle: k => this._conmutar(k) } });
     this.audio = createAudio({ context: opts.audio?.context, destination: opts.audio?.destination, opts: { muted: opts.audio?.muted, musica: opts.audio?.musica } });
-    this.ready = this.env.ready.catch(() => false).then(v => { this.listo = true; return v; });
+    // los sombreadores se preparan sin congelar la página; mientras, el visor está en negro
+    this._puede = false; this.hud.espera('Preparando el traje…');
+    this.compilado = this.env.compilar().then(() => { if (this.disposed) return; this._puede = true; this.hud.espera(null); });
+    this.ready = Promise.all([this.env.ready.catch(() => false), this.compilado]).then(([v]) => { this.listo = true; return v; });
 
     // ---------- avisos entre piezas
     const offs = this._offs = [];
@@ -136,7 +139,7 @@ class Paseo {
   }
 
   update(dt = 1 / 60) {
-    if (this.disposed) return;
+    if (this.disposed || !this._puede) return;
     dt = Math.min(Math.max(dt, 0), 0.05); this.t += dt;
     const { eva, tasks, hull, room, env, hud, audio, camera } = this;
     eva.update(dt);
@@ -189,7 +192,7 @@ export function dispose() { actual?.dispose(); actual = null; }
 
 /**
  * Mirador: la nave vista desde fuera, sin traje (pantalla de título, cinemáticas, «ver el exterior»).
- * crearMirador(renderer, scene, camera, { layout, calidad, planeta, interactivo, encuadre }) → { ready, update(dt), setInteractivo(b), setEncuadre(x, y), dispose() }
+ * crearMirador(renderer, scene, camera, { layout, calidad, planeta, interactivo, encuadre }) → { compilado, ready, update(dt), setInteractivo(b), setEncuadre(x, y), dispose() }
  * encuadre [x, y]: hacia dónde se aparta la nave del centro de la pantalla (−1…1), para dejar sitio a un panel.
  * Sin interacción, la cámara orbita despacio alrededor de la nave; con `interactivo` se maneja con el ratón o el dedo.
  */
@@ -205,7 +208,8 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   camera.fov = 50; camera.near = 0.1; camera.far = 6000; camera.updateProjectionMatrix();
   const hull = buildHull(layout, { calidad, ventanas: 'interior' });
   scene.add(hull.object);
-  const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion });
+  const env = createEnvironment(renderer, scene, camera, { calidad, planeta: opts.planeta, hull, universoUrl: opts.universoUrl, resolucion: opts.resolucion, adaptar: opts.adaptar });
+  let puede = false; const compilado = env.compilar().then(() => { puede = !disposed; });
   const c = hull.bounds.getCenter(new THREE.Vector3());
   const L = hull.dims?.L || layout.ship.width;
   let t = opts.t0 ?? 0, controls = null, disposed = false; const enc = { x: opts.encuadre?.[0] || 0, y: opts.encuadre?.[1] || 0, mx: opts.encuadre?.[0] || 0, my: opts.encuadre?.[1] || 0 };
@@ -219,12 +223,12 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
   }
   setInteractivo(!!opts.interactivo);
   return {
-    hull, env, ready: env.ready.catch(() => false),
+    hull, env, compilado, ready: Promise.all([env.ready.catch(() => false), compilado]).then(([v]) => v),
     get interactivo() { return !!controls; },
     setInteractivo,
     setEncuadre(x = 0, y = 0) { enc.mx = x; enc.my = y; },
     update(dt = 1 / 60) {
-      if (disposed) return;
+      if (disposed || !puede) return;
       dt = Math.min(Math.max(dt, 0), 0.05); t += dt;
       if (controls) controls.update();
       else {

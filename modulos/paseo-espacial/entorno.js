@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { crearCielo } from './cielo.js';
 import { crearPlaneta } from './planeta.js';
+import { compilarSinParar, crearRitmo } from './ritmo.js';
 
 // Hacia el sol: proa, por encima y a estribor (ilumina el lomo y el flanco de la esclusa; el planeta queda en cuarto).
 export const SUN_DIR = new THREE.Vector3(0.62, 0.55, 0.56).normalize();
@@ -30,8 +31,8 @@ function lienzo(n, dibujar) {
 
 /**
  * createEnvironment(renderer, scene, camera, opts) → env
- * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para la sombra y la adaptación del ojo), sunDir, resolucion: { cielo, planeta } }
- * env: { ready (Promise), bgScene, bgCamera, sun, sunDir, planetInfo, update(dt, t), render(), setSize(w, h), dispose() }
+ * opts: { calidad, planeta ('thalassa'|… ids de universo-3d | null), universoUrl, hull (para la sombra y la adaptación del ojo), sunDir, resolucion: { cielo, planeta }, adaptar (false: resolución fija) }
+ * env: { ready (Promise), compilar() (Promise), avance, ritmo, bgScene, bgCamera, sun, sunDir, planetInfo, update(dt, t), render(), dispose() }
  */
 export function createEnvironment(renderer, scene, camera, opts = {}) {
   const calidad = opts.calidad || 'alta';
@@ -135,7 +136,12 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
     scene.environment = envRT.texture;
     old?.dispose();
   }
-  rehacerReflejos();
+  { // de entrada, un cielo de dos tonos: barato, y basta para que los materiales compilen ya con reflejos (el de verdad se hace en compilar() y al acabar de hornear)
+    const g = new THREE.SphereGeometry(50, 16, 12), n = g.attributes.normal, c = new Float32Array(n.count * 3), v = new THREE.Vector3(), s = new THREE.Scene();
+    for (let i = 0; i < n.count; i++) { const k = THREE.MathUtils.smoothstep(v.fromBufferAttribute(n, i).dot(planetDir), 0.35, 0.8); c.set([0.01 + 0.12 * k, 0.008 + 0.24 * k, 0.018 + 0.44 * k], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false }); s.add(new THREE.Mesh(g, m));
+    envRT = pmrem.fromScene(s, 0.035, 0.5, 5000); scene.environment = envRT.texture; g.dispose(); m.dispose();
+  }
 
   // ---------- postproceso
   let composer = null, bloom = null;
@@ -162,9 +168,20 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
       } catch (e) { console.warn('[paseo] no se pudo cargar el planeta ' + planetaId + '; uso Thalassa', e); planet = crearPlaneta(renderer, bgScene, { calidad, sunDir, sol: starColor, dir: planetDir, lado: opts.resolucion?.planeta }); planetInfo = planet.info; }
     }
     await Promise.all([sky.listo, planet?.listo]);
-    if (vivo) rehacerReflejos();
+    await compilado; if (vivo) rehacerReflejos();
     return true;
   })();
+
+  // ---------- fluidez: compilar sin congelar, resolución que se adapta y sombras a la mitad de ritmo
+  let avisar, pedido = null; const compilado = new Promise(r => { avisar = r; });
+  /** Con la escena ya montada: prepara todos los programas sin parar la página. Hasta que se resuelve no conviene pintar. */
+  function compilar() {
+    return pedido ||= compilarSinParar(renderer, [[skyScene, bgCamera], [bgScene, bgCamera], [scene, camera], ...(flare ? [[flare.fScene, flare.fCam]] : [])], { rt: composer ? composer.readBuffer : null, vivo: () => vivo })
+      .then(() => { if (vivo) rehacerReflejos(); avisar(); });
+  }
+  const horneando = () => (planet && planet.avance !== undefined ? Math.min(sky.avance, planet.avance) : sky.avance) < 1;
+  const ritmo = crearRitmo(calidad, { ocupado: horneando, fijo: opts.adaptar === false });
+  sun.shadow.autoUpdate = false; let cuadro = 0, esc = 1, prBase = renderer.getPixelRatio(), prPuesto = prBase;
 
   // ---------- adaptación del ojo: con el planeta de día, el sol o el casco iluminado delante, el fondo se apaga; hacia la oscuridad, se abre
   const ojo = { luz: 0.6, k: 0.6, i: 0, m: new Float32Array(9) }, rd = new THREE.Vector3(), rp = new THREE.Vector3(), rn = new THREE.Vector3();
@@ -199,7 +216,7 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
   const ctxPlaneta = { camera: bgCamera, sunDir, renderer, scene: bgScene };
   let t = 0;
   return {
-    ready, bgScene, skyScene, bgCamera, sun, hemi, sunDir, composer, bloom,
+    ready, compilar, ritmo, bgScene, skyScene, bgCamera, sun, hemi, sunDir, composer, bloom,
     get planetInfo() { return planetInfo; },
     /** Cuánto falta de hornear (0–1), para una barra de carga. */
     get avance() { return planet && planet.avance !== undefined ? sky.avance * 0.35 + planet.avance * 0.65 : sky.avance; },
@@ -212,22 +229,32 @@ export function createEnvironment(renderer, scene, camera, opts = {}) {
       if (bgCamera.fov !== camera.fov || bgCamera.aspect !== camera.aspect) { bgCamera.fov = camera.fov; bgCamera.aspect = camera.aspect; bgCamera.updateProjectionMatrix(); }
       bgCamera.updateMatrixWorld();
       mirarLuz(dt, !!extra.dentro, extra.visor);
-      sky.update(t, bgCamera);
+      sky.update(t, bgCamera, composer ? esc : 1);
       planet?.update?.(dt, t, ctxPlaneta);
       flare?.update(dt, camera, camPos);
     },
     render() {
-      const w = renderer.domElement.width, h = renderer.domElement.height;
-      if (composer && (composer._w !== w || composer._h !== h)) {
-        const s = renderer.getSize(new THREE.Vector2());
-        composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(s.x, s.y); composer._w = w; composer._h = h;
+      ritmo.fotograma();
+      if (!pedido) { pedido = Promise.resolve(); avisar(); }   // quien pinta sin llamar a compilar() no espera a nadie
+      sun.shadow.needsUpdate = (cuadro++ & 1) === 0;           // el sol no se mueve: la sombra se rehace un fotograma sí y otro no
+      const s = renderer.getSize(size);
+      if (composer) {   // la imagen se calcula más pequeña y el último paso la lleva al lienzo
+        const w = renderer.domElement.width, h = renderer.domElement.height; esc = ritmo.escala(w * h);
+        if (composer._w !== w || composer._h !== h || composer._e !== esc) {
+          for (const r of [composer.renderTarget1, composer.renderTarget2]) if (r.samples !== ritmo.muestras && opts.adaptar !== false) { r.samples = ritmo.muestras; r.dispose(); }
+          composer.setPixelRatio(renderer.getPixelRatio() * esc); composer.setSize(s.x, s.y); composer._w = w; composer._h = h; composer._e = esc;
+        }
+      } else {          // sin postproceso se encoge el propio lienzo
+        const pr = renderer.getPixelRatio(); if (pr !== prPuesto) prBase = pr;   // lo cambió el anfitrión (otro tamaño de ventana)
+        const q = Math.round(prBase * ritmo.escala(s.x * s.y * prBase * prBase) * 100) / 100; if (Math.abs(q - pr) > 0.005) renderer.setPixelRatio(q); prPuesto = renderer.getPixelRatio();
       }
       if (composer) composer.render();
       else { const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null); pintar(renderer); renderer.autoClear = ac; }
     },
     setBloom(on) { if (bloom) bloom.enabled = on; },
     dispose() {
-      vivo = false; renderer.toneMappingExposure = exposicion;
+      vivo = false; avisar(); renderer.toneMappingExposure = exposicion;
+      if (!composer && renderer.getPixelRatio() === prPuesto && prPuesto !== prBase) renderer.setPixelRatio(prBase);
       scene.remove(sun, sun.target, hemi); sun.dispose?.();
       flare?.dispose();
       sky?.dispose?.();

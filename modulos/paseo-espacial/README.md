@@ -26,6 +26,7 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 | `entorno.js` | `createEnvironment(...)`: sol, destello, reflejos, adaptación del ojo y postproceso |
 | `cielo.js` | Vía Láctea, nebulosas, estrellas y la luna Ápside: se hornean una vez en un cubemap |
 | `planeta.js` | Thalassa vista desde la órbita: nubes, islas, mar y atmósfera, horneadas una vez en texturas |
+| `ritmo.js` | Fluidez: compilar sombreadores sin congelar la página (`compilarSinParar`) y resolución interna que se adapta (`crearRitmo`) |
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
 
@@ -52,8 +53,10 @@ const paseo = init(renderer, scene, camera, {
   render: true,           // false: update() simula pero no pinta (pintas tú)
   cable: 90, oxigeno: 1200, // metros de cable y segundos de oxígeno
   resolucion: { cielo: 1024, planeta: 4096 },   // tamaño de lo horneado (por defecto, según la calidad)
+  adaptar: true,          // false: resolución interna fija (capturas y pruebas)
 });
-await paseo.ready;        // opcional: cielo y planeta horneados (la compuerta no se abre antes; paseo.env.avance va de 0 a 1)
+await paseo.compilado;    // opcional: sombreadores listos (hasta entonces update() no pinta y el visor está en negro con «Preparando el traje…»)
+await paseo.ready;        // opcional: además, cielo y planeta horneados (la compuerta no se abre antes; paseo.env.avance va de 0 a 1)
 // cada frame:
 update(dt);               // o paseo.update(dt)
 // al terminar:
@@ -91,7 +94,7 @@ Necesita luz (un sol direccional) y, para que el casco brille como aquí, `scene
 ```js
 const m = crearMirador(renderer, scene, camera, { layout, calidad, interactivo: false, encuadre: [.3, 0] });
 // cada frame: m.update(dt)   ·   m.setInteractivo(true) para girarla con el ratón o el dedo   ·   m.dispose()
-// encuadre / m.setEncuadre([x, y]): deja la nave a un lado para que quepa texto (fracción de media pantalla)
+// encuadre / m.setEncuadre(x, y): deja la nave a un lado para que quepa texto (fracción de media pantalla)
 ```
 
 Lo que se hornea (cielo y planeta) y las texturas de chapa se comparten por renderer: el mirador y el paseo sobre el mismo renderer no lo repiten. Si vas a tirar ese renderer, llama antes a `liberarCompartido(renderer)`: para el horneado y suelta las texturas.
@@ -128,5 +131,6 @@ Táctil: pulgar izquierdo para desplazarte, arrastrar a la derecha para mirar y 
 - Todo es procedural: sin texturas ni sonidos externos.
 - Luces: el sol (con sombra) y pocas luces locales (linterna, arco de soldadura, esclusa y dos focos). El resto del brillo es emisivo con bloom.
 - `'baja'` = sin sombras, sin bloom y menos partículas; `'media'` = sombras de 2048 y MSAA ×2; `'alta'` = sombras de 4096 y MSAA ×4.
+- Fluidez: si los fotogramas bajan de unos 48 por segundo, la resolución interna baja por peldaños (hasta el 54 %) y vuelve a subir cuando hay margen; el HUD siempre va a resolución completa. La sombra del sol se rehace un fotograma sí y otro no. `node pruebas/ritmo.test.mjs` prueba esa lógica con equipos de mentira.
 - Letras y colores: los de la nave (`--f-display`, `--f-body`, `--f-mono`, `--accent`, `--glow`); si la página no los define, usa los mismos valores de respaldo.
 - Los uniformes de los materiales parcheados llevan prefijo propio (`uSolOjo`…) para no chocar con los que añade el módulo de iluminación.

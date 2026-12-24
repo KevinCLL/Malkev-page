@@ -84,7 +84,7 @@ function crearNube(kit, max) {
   }));
   const object = new THREE.Points(g, mat); object.frustumCulled = false; object.renderOrder = 5; object.name = 'particulas';
   const v2 = new THREE.Vector2();
-  object.onBeforeRender = (renderer, scene, camera) => { renderer.getDrawingBufferSize(v2); mat.uniforms.uScale.value = v2.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov || 60) / 2)); };
+  object.onBeforeRender = (renderer, scene, camera) => { mat.uniforms.uScale.value = (renderer.getRenderTarget()?.height || renderer.getDrawingBufferSize(v2).y) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov || 60) / 2)); };
   const P = new Float32Array(max * 3), V = new Float32Array(max * 3), L = new Float32Array(max), ML = new Float32Array(max);
   const S0 = new Float32Array(max), S1 = new Float32Array(max), C = new Float32Array(max * 3), A = new Float32Array(max), K = new Uint8Array(max), DR = new Float32Array(max), TW = new Float32Array(max);
   let n = 0;

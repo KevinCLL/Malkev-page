@@ -17,7 +17,8 @@
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--vacio); color: var(--tinta); font: 400 17px/1.55 var(--ui); overflow: hidden; -webkit-font-smoothing: antialiased; }
-#escena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#escena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; opacity: 0; transition: opacity 1.2s ease; }
+#escena.lista { opacity: 1; }
 #capa { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 [hidden] { display: none !important; }
 
@@ -127,7 +128,7 @@ const params = new URLSearchParams(location.search);
 const recuerda = { lee: k => { try { return localStorage.getItem('malkevnia.paseo.' + k); } catch { return null; } }, pon: (k, v) => { try { localStorage.setItem('malkevnia.paseo.' + k, v); } catch { /* sin almacenamiento */ } } };
 let calidad = params.get('calidad') || recuerda.lee('calidad'); if (!['alta', 'media', 'baja'].includes(calidad)) calidad = tactil ? 'media' : 'alta';
 let sonido = recuerda.lee('sonido') !== 'no';
-const resolucion = params.has('mapa') ? { cielo: +params.get('cielo') || 384, planeta: +params.get('mapa') } : undefined;   // solo para pruebas
+const resolucion = params.has('mapa') ? { cielo: +params.get('cielo') || 384, planeta: +params.get('mapa') } : undefined, adaptar = params.get('adaptar') !== '0';   // solo para pruebas
 
 // la misma página vale en la raíz del artefacto y dentro de modulos/paseo-espacial/
 const RAIZ = new URL(/\/modulos\/paseo-espacial\/[^/]*$/.test(location.pathname) ? '../../' : './', location.href).href;
@@ -149,8 +150,10 @@ function ajustar() {
 ajustar(); addEventListener('resize', ajustar);
 
 function abrirMirador() {
-  const m = mirador = P.crearMirador(renderer, new THREE.Scene(), camera, { layout, calidad, resolucion, interactivo: mirando, encuadre: encuadre(), t0: 8 });
+  canvas.classList.remove('lista');
+  const m = mirador = P.crearMirador(renderer, new THREE.Scene(), camera, { layout, calidad, resolucion, adaptar, interactivo: mirando, encuadre: encuadre(), t0: 8 });
   $('carga').classList.remove('fuera');
+  m.compilado.then(() => { if (m === mirador) canvas.classList.add('lista'); });
   m.ready.then(() => { if (m === mirador) { $('carga').classList.add('fuera'); $('salir').disabled = false; } });
 }
 abrirMirador();
@@ -178,9 +181,9 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && mirando) mirar(fal
 function salir() {
   if (paseo) return;
   for (const id of ['inicio', 'final', 'velo']) $(id).classList.add('fuera');
-  mirador?.dispose(); mirador = null;
+  mirador?.dispose(); mirador = null; canvas.classList.add('lista');
   const t0 = performance.now();
-  paseo = P.init(renderer, new THREE.Scene(), camera, { layout, container: capa, calidad, resolucion, audio: { muted: !sonido }, onReturn: r => volver(r, t0) });
+  paseo = P.init(renderer, new THREE.Scene(), camera, { layout, container: capa, calidad, resolucion, adaptar, audio: { muted: !sonido }, onReturn: r => volver(r, t0) });
   paseo.capturar();   // captura el ratón (en táctil no hace falta) y enciende el sonido con este mismo clic
 }
 function volver(r, t0) {
