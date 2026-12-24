@@ -1,6 +1,7 @@
 ---
 import Nave from '../layouts/Nave.astro';
-import { NAVE_UNIFICADA, sala as buscarSala, salas } from '../lib/salas';
+import Marco from './Marco.astro';
+import { sala as buscarSala } from '../lib/salas';
 import { montaje } from '../lib/modulos';
 
 /**
@@ -8,76 +9,25 @@ import { montaje } from '../lib/modulos';
  * abierta en esta sala, a pantalla completa, o el módulo suelto bajo la cabecera de la web;
  * si aún no hay nada, enseña un marcador y lo que haya en el slot (contenido provisional
  * servido desde Astro).
+ *
+ * La nave va fuera de la página (slot «nave» del layout) y sigue cargada al cambiar a otra:
+ * de eso, y de que la dirección siga al visitante, se ocupa scripts/nave-viva.ts.
  */
 interface Props { slug: string }
 const s = buscarSala(Astro.props.slug);
 const m = montaje(s);
-
-// Para la nave unificada: sitio de la nave (como en `nave`: "sala=juegos", "modo=universo"…) → ruta
-// y título de la web. Lo que no tiene ruta propia (el pasillo, un museo…) es /nave, que abre en el puente.
-const pagina = (x: typeof s) => ({ ruta: x.ruta, titulo: `${x.nombre} · La Malkevnia` });
-const nave = pagina(buscarSala('nave'));
-const paginas = { 'sala=puente': nave, ...Object.fromEntries(salas.filter((x) => x.nave).map((x) => [x.nave, pagina(x)])) };
-const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
 ---
 {m ? (
   <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug} inmersivo cabecera={!m.unificada}>
     <h1 class="solo-lectores">{s.nombre}</h1>
-    <iframe class:list={['modulo', { suelto: !m.unificada }]} src={m.src} title={s.nombre} autofocus allow="fullscreen; autoplay; gamepad; gyroscope; accelerometer; clipboard-write"></iframe>
-    {m.unificada && <a class="volver panel" href="/">◂ Puente</a>}
     {m.unificada && (
-      <script is:inline define:vars={{ paginas, nave, base, propio: s.nave }}>
-        const marco = document.querySelector('iframe.modulo');
-        // Enlace profundo: /nave#museo=thalassa abre la nave justo ahí, también si ya se estaba en /nave.
-        if (location.hash.length > 1) marco.src = base + location.hash;
-        addEventListener('hashchange', () => location.reload());
-
-        // La nave avisa de por dónde va el visitante y la dirección y el título le siguen: si la
-        // recarga o la comparte, se abre en el mismo sitio.
-        const entrada = location.href;
-        const seguir = (sitio, enlace = paginas[sitio] ? '' : `#${sitio}`) => {
-          if (sitio === propio && location.href === entrada) return; // ha llegado a lo que pedía la dirección
-          const p = paginas[sitio] ?? nave;
-          history.replaceState(null, '', p.ruta + enlace);
-          document.title = p.titulo;
-        };
-        let aBordo = false; // antes de embarcar la nave ya está en marcha, con el visitante en el puente
-        let sala = 'puente'; // la última que ha pisado: a ella se vuelve de cada viaje
-        addEventListener('message', ({ origin, source, data }) => {
-          if (origin !== location.origin || source !== marco.contentWindow || data?.fuente !== 'malkevnia') return;
-          const { evento, detalle } = data;
-          if (evento === 'room') sala = detalle.id;
-          if (evento === 'start') {
-            aBordo = true;
-            document.querySelector('.volver').hidden = true; // a bordo, la vuelta a la web está en la pausa
-          }
-          if (!aBordo) return;
-          if (evento === 'room' || (evento === 'mode' && detalle.mode === 'nave')) return seguir(`sala=${sala}`);
-          if (evento !== 'mode' || !detalle.enlace) return; // sin enlace no es un sitio: es la cinemática
-          const { mode, id, enlace } = detalle; // el enlace vuelve a ese mismo mundo
-          if (enlace.startsWith('#museo=')) seguir(enlace.slice(1));
-          else seguir(`modo=${mode}`, id ? enlace : undefined);
-        });
-      </script>
+      <div id="nave-viva" slot="nave" data-nave={s.nave}>
+        <Marco src={m.src} titulo={s.nombre} />
+        <a class="volver panel" href="/">◂ Puente</a>
+      </div>
     )}
-    {!m.unificada && (
-      <script is:inline>
-        // El módulo lleva en su dirección el planeta o el museo que enseña (#duna, #thalassa). La de la web se la pasa
-        // al abrir y luego la copia: si se recarga o se comparte /planetas#duna, se vuelve a ese mundo.
-        const suelto = document.querySelector('iframe.modulo');
-        if (location.hash.length > 1) suelto.src += location.hash;
-        addEventListener('hashchange', () => { suelto.contentWindow.location.hash = location.hash; });
-        const copiar = () => {
-          const { hash } = suelto.contentWindow.location;
-          if (hash !== location.hash) history.replaceState(null, '', hash || location.pathname);
-        };
-        suelto.addEventListener('load', () => {
-          copiar();
-          suelto.contentWindow.addEventListener('hashchange', copiar);
-          suelto.contentWindow.navigation?.addEventListener('currententrychange', copiar); // con replaceState no hay hashchange
-        });
-      </script>
-    )}
+    {!m.unificada && <Marco src={m.src} titulo={s.nombre} class="suelto" />}
+    {!m.unificada && <script>import '../scripts/modulo-suelto';</script>}
   </Nave>
 ) : (
   <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug}>
@@ -98,10 +48,6 @@ const base = `/modulos/${NAVE_UNIFICADA}/index.html`;
 
 <style>
   .solo-lectores { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .modulo { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; outline: 0; display: block; z-index: 1; }
-  .suelto { top: var(--casco); height: calc(100% - var(--casco)); }
-  .volver[hidden] { display: none; }
-  .volver { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 8px 14px; color: var(--text); text-decoration: none; font: 600 13px var(--f-mono); }
   .cabecera h1 { font-size: clamp(28px, 5vw, 44px); margin: 6px 0 8px; }
   .resumen { color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
   .obras { margin-top: 32px; padding: 16px 18px; border-style: dashed; }

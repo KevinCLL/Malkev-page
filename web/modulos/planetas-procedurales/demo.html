@@ -727,6 +727,7 @@ let antes = 0, warp = 0, ultimaAccion = 0;
 const aux = { centro: new V3(), radio: 1 };
 function cuadro(t) {
   const ms = antes ? t - antes : 16; antes = t; const dt = Math.min(ms / 1000, 0.05);
+  adapta(ms, t); // antes de pintar: al cambiar de resolución el lienzo se borra, y hecho después se vería un fotograma en negro
   // el viaje
   const fuerza = viaje && viaje.fase !== 'llegada' && !quieto ? 1 : 0;
   warp += (fuerza - warp) * (1 - Math.exp(-dt * (fuerza ? 5 : 3.2))); if (warp < 0.002) warp = 0;
@@ -763,7 +764,6 @@ function cuadro(t) {
   camara.setViewOffset(W, H, -corre.x * (1 - warp), -corre.y * (1 - warp), W, H);
   cielo.position.copy(camara.position); uCielo.uK.value += ((uCielo.uMapa.value ? 1 : 0) - uCielo.uK.value) * (1 - Math.exp(-dt * 2));
   R.render(escena, camara);
-  adapta(ms, t);
 }
 const arranca = () => { pausado = false; antes = 0; mide(); R.setAnimationLoop(cuadro); };
 const para = () => { pausado = true; R.setAnimationLoop(null); };
