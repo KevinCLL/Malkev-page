@@ -1,14 +1,14 @@
 // Cómo de fluida va la nave en este ordenador, con su tarjeta gráfica: lo que no puede medir el CI, que no tiene.
 //
 //   npm run fluidez                           todas las salas de http://localhost:4480, la de «node probar»
-//   npm run fluidez -- /biblioteca /nave      solo esas
+//   npm run fluidez -- biblioteca nave        solo esas
 //   npm run fluidez -- --pantalla 2560x1440   en otro tamaño (por defecto, 1920x1080)
 //   npm run fluidez -- --web http://…         otra copia de la web
 //
 // Usa el Chrome o el Edge instalados, sin enseñar ninguna ventana y con un perfil vacío. En cada sala embarca, da una
 // vuelta mirando alrededor y apunta los fotogramas por segundo y lo que tarda cada uno en el procesador y en la tarjeta.
 import { parseArgs } from 'node:util';
-import { chromium } from '@playwright/test';
+import { navegador, sitios } from './comun.mjs';
 
 const { values: opciones, positionals: pedidas } = parseArgs({
   allowPositionals: true,
@@ -17,29 +17,6 @@ const { values: opciones, positionals: pedidas } = parseArgs({
 const base = opciones.web;
 const [width, height] = opciones.pantalla.split('x').map(Number);
 const SEGUNDOS = 5;
-
-/** Las rutas que enlaza el puente y lo que monta cada una. La cinemática se salta: aquí solo interesan las salas. */
-async function sitios() {
-  const pagina = async (ruta) => (await fetch(base + ruta)).text();
-  const rutas = pedidas.length ? pedidas : new Set([...(await pagina('/')).matchAll(/href="(\/[a-z][a-z-]*)"/g)].map((m) => m[1]));
-  const lista = [];
-  for (const ruta of rutas) {
-    const src = (await pagina(ruta)).match(/<iframe[^>]* src="(\/modulos\/[^"]+)"/)?.[1];
-    if (src) lista.push({ ruta, src: src.replace('/nave-unificada/index.html', '/nave-unificada/index.html?intro=0') });
-  }
-  return lista;
-}
-
-async function navegador() {
-  const args = ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])];
-  for (const channel of ['chrome', 'msedge', undefined]) {
-    try {
-      return await chromium.launch({ channel, args });
-    } catch (e) {
-      if (!channel) throw e;
-    }
-  }
-}
 
 /** Se mete en la página antes que nada: cronometra cada fotograma en el procesador y, si el navegador deja, en la tarjeta. */
 function sondas() {
@@ -126,7 +103,7 @@ if (!pedidas.length && /SwiftShader|Basic Render|llvmpipe|sin WebGL/i.test(tarje
 }
 await contexto.addInitScript(sondas);
 const filas = [];
-for (const { ruta, src } of await sitios()) {
+for (const { ruta, src } of await sitios(base, pedidas)) {
   const p = await contexto.newPage();
   const errores = [];
   p.on('pageerror', (e) => errores.push(e.message.slice(0, 120)));
@@ -163,6 +140,12 @@ for (const { ruta, src } of await sitios()) {
       errores: errores.join(' · ') || undefined,
     });
     console.log(`${ruta}  ${filas.at(-1).fps} fps`);
+    // Lo que apunta la propia nave: cuánto dura cada fase del arranque y de dónde sale cada tirón
+    const d = await p.evaluate(() => {
+      const { arranque, tirones } = window.Malkevnia?.diagnostico ?? {};
+      return arranque || tirones ? JSON.stringify({ arranque, tirones: [...(tirones ?? [])].sort((a, c) => c.ms - a.ms).slice(0, 5) }) : '';
+    });
+    if (d) console.log(`  ${d}`);
   } catch (e) {
     filas.push({ ruta, errores: e.message.split('\n')[0] });
   }

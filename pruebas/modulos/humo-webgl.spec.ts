@@ -1,11 +1,11 @@
 import { expect, test, type Frame, type Page } from '@playwright/test';
-import { capturar, dejarCorrer, esperarArranque, mensajesDeLaNave, ponerSondas, vigilarFallos } from '../lib/humo';
+import { VACIO, capturar, dejarCorrer, esperarArranque, mensajesDeLaNave, ponerSondas, vigilarFallos } from '../lib/humo';
 import { casos, salas, type Sala } from '../lib/salas';
 
 /*
  * Prueba de humo de los módulos: cada carpeta de web/modulos/ se abre en Chromium sin GPU
- * (WebGL por software con SwiftShader, como en el CI) desde el servidor de la web, se deja
- * correr unos segundos y no puede haber errores en la consola, excepciones sin capturar,
+ * (WebGL por software: SwiftShader o, en Windows, el Direct3D de WARP) desde el servidor de la web,
+ * se deja correr unos segundos y no puede haber errores en la consola, excepciones sin capturar,
  * peticiones fallidas ni contextos WebGL perdidos. Tampoco puede quedarse la escena vacía.
  *
  * Se entra por donde entra el visitante: por la ruta de cada sala que lo monta (web/src/lib/salas.ts),
@@ -18,7 +18,7 @@ import { casos, salas, type Sala } from '../lib/salas';
 
 test.beforeEach(({ page }) => ponerSondas(page));
 
-test('Chromium tiene WebGL por software (SwiftShader)', async ({ page }, info) => {
+test('el navegador tiene WebGL por software', async ({ page }, info) => {
   await page.goto('/api/salud');
   const gpu = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -52,8 +52,7 @@ for (const { modulo, sala, url } of casos()) {
     await capturar(page, escena, info);
 
     expect(humo.perdidos, 'contextos WebGL perdidos').toBe(0);
-    // En blanco o en negro sale 1. El módulo que menos tiene (audio-nave, que solo dibuja el volumen) da 10.
-    if (humo.contextos.length) expect(humo.colores, 'colores en el lienzo: la escena sale vacía').toBeGreaterThan(4);
+    if (humo.contextos.length) expect(humo.colores, 'colores en el lienzo: la escena sale vacía').toBeGreaterThan(VACIO);
     expect(fallos.peticiones, 'peticiones que fallan').toEqual([]);
     expect(fallos.consola, 'errores en la consola').toEqual([]);
   });

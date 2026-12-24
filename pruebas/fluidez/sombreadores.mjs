@@ -1,7 +1,7 @@
 // Qué sombreadores tardan en compilarse, sala por sala. En Windows los navegadores los pasan a Direct3D, y ahí uno grande
 // puede tener la página parada un minuto aunque en Linux o en Mac salga al momento.
 //
-//   npm run sombreadores -- /superficies          los de esa ruta en http://localhost:4480, la de «node probar»
+//   npm run sombreadores -- superficies           los de esa ruta en http://localhost:4480, la de «node probar»
 //   npm run sombreadores                          los de todas
 //   npm run sombreadores -- --web http://…        otra copia de la web
 //   npm run sombreadores -- --angle d3d11-warp    con el Direct3D que no necesita tarjeta gráfica (el CI)

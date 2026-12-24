@@ -157,25 +157,36 @@ jobs:
           retention-days: 14
 
   modulos:
-    name: Módulos 3D (WebGL) · parte ${{ matrix.parte }}
+    name: Módulos 3D (WebGL) · ${{ matrix.sistema }} · ${{ matrix.parte }}
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+        # Windows no es repetir lo mismo: allí los navegadores dibujan con Direct3D, que compila los sombreadores a su manera
+        include:
+          - { sistema: ubuntu-latest, parte: 1/5 }
+          - { sistema: ubuntu-latest, parte: 2/5 }
+          - { sistema: ubuntu-latest, parte: 3/5 }
+          - { sistema: ubuntu-latest, parte: 4/5 }
+          - { sistema: ubuntu-latest, parte: 5/5 }
+          - { sistema: windows-latest, parte: 1/3 }
+          - { sistema: windows-latest, parte: 2/3 }
+          - { sistema: windows-latest, parte: 3/3 }
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
     env:
       FUENTE: json
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - run: npm run modulos -- --shard=${{ matrix.parte }}/${{ strategy.job-total }}
+        with:
+          navegador: ${{ matrix.sistema != 'windows-latest' }} # en Windows usa el Chrome que ya trae la máquina
+      - run: npm run modulos -- --shard=${{ matrix.parte }}
         working-directory: pruebas
       # El informe lleva una captura de cada módulo
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: informe-modulos-${{ matrix.parte }}
+          name: informe-modulos-${{ matrix.sistema }}-${{ strategy.job-index }}
           path: pruebas/informe
           retention-days: 14
 
@@ -273,7 +284,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: [banco, superficies, viajes, humo-1, humo-2, humo-3]
+        include:
+          - { que: superficies, rutas: superficies nave }
+          - { que: viajes, rutas: vuelo-libre paseo-espacial cartografia planetario atlas rumbo museos }
+          - { que: planetas, rutas: 'planetas#duna planetas#oasis planetas#tizon planetas#prisma planetas#gigante planetas#malkevnia planetas#pino planetas#atolon' }
     runs-on: windows-latest
     continue-on-error: true
     timeout-minutes: 40
@@ -284,31 +298,16 @@ jobs:
       - uses: ./.github/actions/preparar
         with:
           navegador: false
-      - if: matrix.que == 'banco'
-        run: node fluidez/banco.mjs d3d11-warp
-        working-directory: pruebas
-      - if: matrix.que == 'superficies' || matrix.que == 'viajes'
-        working-directory: pruebas
+      - working-directory: pruebas
         run: |
           (cd ../web && HOST=127.0.0.1 PORT=4650 NODE_ENV=production TZ=Europe/Madrid node dist/server/entry.mjs > "$RUNNER_TEMP/web.log" 2>&1) &
           sleep 4
-          node fluidez/sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp ${{ matrix.que == 'superficies' && '/superficies /nave' || '/vuelo-libre /paseo-espacial /cartografia /planetario /atlas /rumbo /planetas /museos' }}
-      - if: startsWith(matrix.que, 'humo')
-        working-directory: pruebas
-        run: |
-          q=${{ matrix.que }}
-          npm run modulos -- --shard=${q#humo-}/3
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && startsWith(matrix.que, 'humo') }}
-        with:
-          name: experimento-${{ matrix.que }}
-          path: pruebas/informe
-          retention-days: 3
+          node fluidez/sombreadores.mjs --web http://127.0.0.1:4650 --angle d3d11-warp ${{ matrix.rutas }}
 
   # Un solo resultado que mirar (y que exigir para fusionar, si se protege la rama)
   todo:
     name: Todo en verde
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [lint, web, paquetes, unitarias, e2e, modulos, lighthouse, docker, arranque, jekyll]
     runs-on: ubuntu-latest
     timeout-minutes: 5

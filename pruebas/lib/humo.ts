@@ -40,6 +40,10 @@ declare global {
 /** Fotogramas que tiene que pintar una escena para darla por arrancada, y cuánto se deja correr después. */
 const FOTOGRAMAS = 10;
 const CORRER_MS = 4_000;
+/** Lo que se espera a que una escena enseñe algo. */
+const CARGA_MS = 60_000;
+/** En blanco o en negro sale un color. El módulo que menos tiene (audio-nave, que solo dibuja el volumen) da 10. */
+export const VACIO = 4;
 /**
  * Lo más que puede tardar un fotograma. Sin GPU, al embarcar se compilan de golpe los shaders de media nave,
  * y una máquina lenta del CI pasa más de 20 s en ese fotograma: va despacio, no está parada.
@@ -180,17 +184,25 @@ export async function esperarArranque(escena: Frame, fallos: Fallos): Promise<vo
   await escena.evaluate(() => { window.__humo.paron = 0; });
 }
 
-/** Deja correr la escena un rato (hay errores que salen al animar), mira lo que hay pintado y devuelve el recuento. */
+/**
+ * Deja correr la escena un rato (hay errores que salen al animar), mira lo que hay pintado y devuelve el recuento.
+ * Un viaje puede seguir con su «Calculando órbitas…» cuando la nave ya lo da por abierto: se mira hasta que se ve algo.
+ */
 export async function dejarCorrer(page: Page, escena: Frame): Promise<Omit<Sondas, 'ultimo' | 'muestras' | 'listos' | 'mensajes'>> {
   await page.waitForTimeout(CORRER_MS);
-  let quedan = 12;
-  await escena.evaluate((n) => { window.__humo.muestras = n; }, quedan);
-  while (quedan > 0) {
-    const antes = quedan;
-    await expect
-      .poll(async () => (quedan = await escena.evaluate(() => window.__humo.muestras)), { message: 'deja de pintar', timeout: FOTOGRAMA_MS })
-      .toBeLessThan(antes);
-  }
+  const limite = Date.now() + CARGA_MS;
+  let vacia: boolean;
+  do {
+    let quedan = 12;
+    await escena.evaluate((n) => { window.__humo.muestras = n; }, quedan);
+    while (quedan > 0) {
+      const antes = quedan;
+      await expect
+        .poll(async () => (quedan = await escena.evaluate(() => window.__humo.muestras)), { message: 'deja de pintar', timeout: FOTOGRAMA_MS })
+        .toBeLessThan(antes);
+    }
+    vacia = await escena.evaluate((n) => window.__humo.contextos.length > 0 && window.__humo.colores <= n, VACIO);
+  } while (vacia && Date.now() < limite);
   return escena.evaluate(() => {
     const { contextos, fotogramas, perdidos, paron, colores, compilando, sombreador } = window.__humo;
     return { contextos, fotogramas, perdidos, paron, colores, compilando, sombreador };

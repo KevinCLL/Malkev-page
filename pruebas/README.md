@@ -72,7 +72,7 @@ Con la web abierta (`node probar`), en un ordenador con tarjeta gráfica:
 
 ```bash
 npm run fluidez                      # todas las salas, unos 5 minutos
-npm run fluidez -- /biblioteca       # solo una
+npm run fluidez -- biblioteca        # solo una
 ```
 
 Usa el Chrome o el Edge instalados, sin abrir ninguna ventana. En cada sala embarca, da una vuelta mirando alrededor y
