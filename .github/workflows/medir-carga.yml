@@ -1,0 +1,41 @@
+# Mide lo que tarda en cargar la nave en Windows, con el Chrome de la máquina y el Direct3D que no necesita tarjeta gráfica:
+# es donde los sombreadores se compilan como en un ordenador de verdad. Solo corre en la rama de trabajo de la carga.
+# Qué se mide en cada ronda: carga/ronda.sh
+name: Medir la carga
+on:
+  push:
+    branches: [claude/project-thread-4ptda8]
+    paths: ['carga/**', '.github/workflows/medir-carga.yml']
+permissions:
+  contents: read
+concurrency:
+  group: medir-carga
+  cancel-in-progress: true
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      # la nave construida está en la rama de las pruebas
+      - uses: actions/checkout@v7
+        with:
+          ref: claude/ci-tests-oiy0tm
+          path: nueva
+          sparse-checkout: web/modulos
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --prefix carga playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: bash carga/ronda.sh nueva/web/modulos/nave-unificada
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: medidas-carga
+          path: medidas-carga
+          retention-days: 7

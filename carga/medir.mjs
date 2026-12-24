@@ -1,0 +1,110 @@
+// Mide la carga de la nave con y sin unos cambios, uno detrás de otro en la misma máquina.
+//
+//   node carga/medir.mjs --nave <carpeta> --caso antes --caso despues=carga/parche [--veces 2] [--visitas 2] [--nivel ultra]
+//                        [--viajes universo,museo] [--angle d3d11-warp] [--pantalla 640x360] [--salida carpeta] [--three carpeta]
+//
+// Cada caso es una carpeta con los ficheros cambiados (sin carpeta, la nave tal cual). Cada vez empieza con el perfil del
+// navegador vacío; las visitas siguientes lo reutilizan. En Linux hay que abrir el navegador con la compilación en paralelo, que
+// allí viene apagada: si no, la nave no pregunta por los sombreadores y no se parece a Windows.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { parseArgs } from 'node:util';
+import { servir } from './servidor.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const lista = (v) => (v ?? '').split(',').filter(Boolean);
+const { values: op } = parseArgs({
+  options: {
+    nave: { type: 'string' }, caso: { type: 'string', multiple: true }, veces: { type: 'string', default: '2' }, visitas: { type: 'string', default: '2' }, nivel: { type: 'string', default: 'ultra' },
+    viajes: { type: 'string' }, angle: { type: 'string' }, pantalla: { type: 'string', default: '640x360' }, salida: { type: 'string', default: 'medidas-carga' }, three: { type: 'string' }, puerto: { type: 'string', default: '4600' }, espera: { type: 'string', default: '6000' },
+  },
+});
+const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, salida = path.resolve(op.salida);
+fs.mkdirSync(salida, { recursive: true });
+const casos = (op.caso ?? ['antes']).map((c, i) => { const [nombre, ...dir] = c.split('='); return { nombre, encima: dir.join('=').split('+').filter(Boolean), puerto: Number(op.puerto) + i }; });
+for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
+
+const abrir = async (perfil) => {
+  const args = ['--ignore-gpu-blocklist', ...(op.angle ? [`--use-angle=${op.angle}`] : windows ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-angle-features=enableParallelCompileAndLink'])];
+  const opciones = { headless: true, viewport: { width, height }, locale: 'es-ES', args };
+  for (const channel of windows ? ['chrome', 'msedge', undefined] : [undefined]) {
+    try { return await chromium.launchPersistentContext(perfil, { ...opciones, channel }); } catch (e) { if (!channel) throw e; }
+  }
+};
+const s = (ms) => (ms === undefined || ms === null ? '—' : (ms / 1000).toFixed(1)), filas = [];
+const paradas = (l, a, b, min) => l.slice(1).map((t, i) => [l[i], t - l[i]]).filter(([t, d]) => d >= min && t + d > a && t < b);
+
+for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
+  const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'carga-'));
+  for (let visita = 1; visita <= Number(op.visitas); visita++) {
+    const c = await abrir(perfil), p = c.pages()[0] ?? (await c.newPage()), errores = [];
+    p.on('pageerror', (e) => errores.push(e.message.slice(0, 200)));
+    p.on('console', (m) => { if (m.type() === 'error') errores.push(m.text().slice(0, 200)); });
+    await p.addInitScript({ path: path.join(aqui, 'sonda.js') });
+    await p.addInitScript((preset) => { try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset, dinamica: false })); } catch { /* sin almacén */ } }, op.nivel);
+    // three sale de una copia local si se le da: sin red, o para que la descarga no cuente
+    if (op.three) await p.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => r.fulfill({ path: path.join(op.three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
+    const etiqueta = `${caso.nombre} · vez ${vez} · visita ${visita}`;
+    try {
+      await p.goto(`http://localhost:${caso.puerto}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120_000 });
+      await p.waitForFunction(() => window.__sonda.h.loaded, null, { timeout: 400_000 });
+      await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 60_000 });
+      await p.evaluate(() => window.Malkevnia.preparada);
+      const lista = await p.evaluate(() => Math.round(performance.now()));
+      await p.evaluate(() => document.getElementById('go').click());
+      await p.waitForFunction(() => document.querySelector('#start')?.hidden, null, { timeout: 120_000 });
+      const aBordo = await p.evaluate(() => Math.round(performance.now()));
+      await p.waitForTimeout(Number(op.espera));
+      const r = await p.evaluate(() => { const M = window.Malkevnia, gl = M.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return { ...window.__sonda, arranque: M.diagnostico?.arranque, version: M.unificada, tarjeta: e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL), paralelo: !!gl.getExtension('KHR_parallel_shader_compile'), programas: M.renderer.info.programs?.length, navegador: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], hilos: navigator.hardwareConcurrency }; });
+      if (!filas.length) console.log(`nave ${r.version} · ${r.navegador} · ${r.tarjeta} · ${r.hilos} hilos · compilación en paralelo: ${r.paralelo ? 'sí' : 'no'}`);
+      const q = r.clases['¿listo?'] ?? { n: 0, ms: 0, peor: 0 }, par = paradas(r.latidos, 0, lista, 100), tras = paradas(r.latidos, aBordo, aBordo + Number(op.espera), 60);
+      const antesDePreguntar = r.enlaces.filter((t) => t < (r.arranque?.find((f) => f.fase.trim() === 'módulos')?.desde ?? 0) + (r.arranque?.find((f) => f.fase.trim() === 'módulos')?.ms ?? 0)).length;
+      filas.push({ caso: caso.nombre, vez, visita, 'nave creada': s(r.h.ready?.[0]), 'módulos listos': s(r.h.loaded?.[0]), 'sala lista': s(lista), 'preguntas ms': Math.round(q.ms), 'la peor ms': Math.round(q.peor), 'página parada': s(par.reduce((x, [, d]) => x + d, 0)), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), programas: r.programas });
+      console.log(`\n── ${etiqueta}: nave creada ${s(r.h.ready?.[0])} · módulos ${s(r.h.loaded?.[0])} · lista ${s(lista)} · ${r.programas} programas (${antesDePreguntar} enlazados antes de acabar los módulos)`);
+      if (r.arranque) console.log('   fases  ' + r.arranque.slice().sort((a, b) => a.desde - b.desde).map((f) => `${f.fase.trim()} ${s(f.desde)}${f.ms ? `+${(f.ms / 1000).toFixed(2)}` : ''}`).join(' · '));
+      console.log('   esperas  ' + Object.entries(r.clases).filter(([, x]) => x.ms > 15).sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k} ${Math.round(x.ms)} ms en ${x.n} (peor ${Math.round(x.peor)})`).join(' · '));
+      console.log('   las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, d, k, w]) => `${d} ms a los ${s(t)} ${k} ${w}`).join(' | '));
+      console.log('   página parada  ' + par.map(([t, d]) => `${d} ms a los ${s(t)}`).join(' · '));
+      console.log('   ya a bordo, parones de más de 60 ms  ' + (tras.map(([t, d]) => `${d} ms a los ${s(t - aBordo)}`).join(' · ') || 'ninguno'));
+      if (errores.length) console.log('   ERRORES  ' + [...new Set(errores)].slice(0, 6).join(' | '));
+      fs.writeFileSync(path.join(salida, `${caso.nombre}-${vez}-${visita}.json`), JSON.stringify(r));
+      for (const id of lista_(op.viajes)) await viajar(p, id, caso, vez, visita);
+    } catch (e) {
+      console.log(`\n── ${etiqueta}: FALLO ${e.message.split('\n')[0]} ${errores.slice(0, 3).join(' | ')}`);
+    }
+    await c.close();
+  }
+  fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+}
+function lista_(v) { return lista(v); }
+
+/** Entra en un viaje, espera a que se abra, mira unos segundos y vuelve a la nave. */
+async function viajar(p, id, caso, vez, visita) {
+  try {
+    const t0 = await p.evaluate((x) => {
+      const M = window.Malkevnia, usar = (re) => window.__nave.interact.find((i) => re.test(typeof i.label === 'string' ? i.label : ''))?.run(), S = window.__sonda, ya = performance.now();
+      S.h.modeready = []; S.clases = {}; S.caras = [];
+      if (x === 'universo') M.openUniverse(); else if (x === 'vuelo') usar(/vuelo libre/i); else if (x === 'museo') M.descender('verdanza'); else M.bus.emit('destino', { modo: x, id: null });
+      return ya;
+    }, id);
+    await p.waitForFunction(() => window.__sonda.h.modeready?.length, null, { timeout: 240_000 });
+    const listo = await p.evaluate(() => window.__sonda.h.modeready[0]);
+    await p.waitForTimeout(3500);
+    const r = await p.evaluate(() => ({ ...window.__sonda })), par = paradas(r.latidos, t0, listo + 3500, 60);
+    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))) });
+    console.log(`   ─ ${id}: ${s(listo - t0)} s hasta que se abre · parones ${par.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'ninguno'}`);
+    console.log('       las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, d, k, w]) => `${d} ms a los ${s(t - t0)} ${k} ${w}`).join(' | '));
+    for (let i = 0; i < 4 && (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')); i++) {
+      await p.evaluate(() => { const M = window.Malkevnia; if (M.modos.actual === 'superficie' && M.superficies?.abierta) return M.superficies.cerrar(); (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click(); });
+      await p.waitForTimeout(2500);
+      if (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')) await p.keyboard.press('Escape');
+      await p.waitForTimeout(800);
+    }
+  } catch (e) { console.log(`   ─ ${id}: FALLO ${e.message.split('\n')[0]}`); }
+}
+console.log('');
+console.table(filas);
+fs.writeFileSync(path.join(salida, 'tabla.json'), JSON.stringify(filas, null, 1));
+process.exit(0);
