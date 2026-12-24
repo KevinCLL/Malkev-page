@@ -3,8 +3,9 @@
 Generador de planetas infinitos a partir de una semilla. La misma semilla (con las mismas opciones) da siempre el mismo planeta: nombre, designación, lore, tamaño, relieve, biomas, nubes, anillos, lunas y anomalías.
 
 - `planetas.js`: módulo ES autocontenido. Solo depende de `three` (**three@0.160.0**, el mismo que usa la nave).
-- `demo.html`: visor de ejemplo. Para abrirlo en local hay que servir la carpeta (`npx serve .` o `python -m http.server`), porque los módulos ES no cargan desde `file://`.
-- `src/` y `construir.mjs` (en la rama `claude/project-thread-a3mem9`): las fuentes. `planetas.js` se genera con `node construir.mjs`; no se edita a mano.
+- `demo.html`: la página «Planetas sin fin», con viaje de un planeta a otro, ficha, catálogo, civilizaciones y paseo a pie. Para abrirla en local hay que servir la carpeta (`npx serve .` o `python -m http.server`), porque los módulos ES no cargan desde `file://`. Se puede enlazar un planeta con `demo.html#semilla`.
+- `demo/`: lo que solo usa esa página (miniaturas del catálogo y copias de los módulos hermanos). La nave no necesita esta carpeta.
+- `src/`, `construir.mjs` y `dev/` (en la rama `claude/project-thread-a3mem9`): las fuentes y las hojas de prueba. `planetas.js` se genera con `node construir.mjs`; no se edita a mano.
 
 ## Qué trae la v3
 
@@ -12,6 +13,7 @@ Generador de planetas infinitos a partir de una semilla. La misma semilla (con l
 - **Tamaños de verdad**: de asteroides sin forma de esfera a supergigantes. `meta.radioTierras`, `meta.claseTamano` y `meta.escalaVisual` ayudan a compararlos en escena.
 - **Sistemas múltiples y anomalías**: planetas dobles y triples que se orbitan, rosetas, mundos en contacto que comparten el cielo, puentes de gas, colas de evaporación, anillos polares o cruzados, mundos ojo, hexágonos polares, impactos gigantes y giro retrógrado.
 - **Atmósfera**: bancos de nubes con sombra y huracanes, brumas en capas, géiseres, penachos volcánicos, polvo, auroras con volumen y **rayos ramificados** que nacen dentro de la nube y la iluminan.
+- **Fichas que no se repiten**: unas 400 frases, entre ellas 28 que se calculan con los datos de cada planeta, y el orden cambia de una ficha a otra.
 - **Más detalle y más barato**: el relieve, el color y las nubes se calculan una sola vez en la GPU y se guardan en mapas cúbicos; cada fotograma solo los ilumina. La resolución sube y baja sola según el tamaño con el que se ve el planeta.
 
 La API de la v2 sigue funcionando sin tocar nada. **Las mismas semillas dan otros planetas**, porque el catálogo ha cambiado.
@@ -38,6 +40,7 @@ La API de la v2 sigue funcionando sin tocar nada. **Las mismas semillas dan otro
 | `visual` | Parámetros visuales usados. Solo lectura. |
 | `uniforms` | Uniforms de la superficie. Siguen los de la v2 (`uCity`, `uCityThr`, `uCityColor`, `uSea`, `uSeedOffset`…) y se añaden `uRelieve` (mapa cúbico: normal en `rgb`, altura en `a`), `uNiveles` (percentiles 3, 50 y 97 de altura, y nivel del mar o −9) y `uListo`. |
 | `companions` | `[{ meta, mesh, group }]` de los planetas compañeros. Vacío si está solo. |
+| `moons` | `[{ meta, mesh, group, radio }]` de las lunas, para seguirlas con la cámara o detectar que se pulsan. |
 | `update(dt)` | Llamar cada frame con los segundos transcurridos. |
 | `encuadre(o?)` | `{ centro, radio }` en coordenadas de la escena: la esfera que abarca el planeta **y sus compañeros**. Úsala para colocar la cámara o para no chocar. Acepta un objeto para reutilizar. |
 | `preparar(renderer, o?)` | Hornea ya los mapas (miniaturas, capturas, pantallas de carga). Con `{ sincrono: false }` no bloquea y devuelve una promesa que se cumple cuando hay algo nítido que enseñar. `cara` fija la resolución. No es obligatorio llamarla. |
@@ -72,7 +75,7 @@ La API de la v2 sigue funcionando sin tocar nada. **Las mismas semillas dan otro
 
 ## `planetSpec(seed, opts?)` → `{ meta, visual }`
 
-Lo mismo sin crear nada en la GPU. Tarda una décima de milisegundo: sirve para mapas, listados o fichas.
+Lo mismo sin crear nada en la GPU. Tarda unas décimas de milisegundo: sirve para mapas, listados o fichas.
 
 ### `meta`
 
@@ -86,7 +89,7 @@ Lo mismo sin crear nada en la GPU. Tarda una décima de milisegundo: sirve para 
   atmosfera, habitabilidad /* 0-99 */, estado,
   lunas: [{ nombre, tipo, tipoNombre, descripcionTipo, radioKm, periodoDias, distanciaRadios }],
   anillos, auroras, tormentasElectricas,
-  anomalias: [{ id, nombre, descripcion }], sistemaMultiple /* null o { modo, companeros… } */,
+  anomalias: [{ clave /* 'binario', 'cola', 'ojo'… */, nombre, descripcion }], sistemaMultiple /* null o { modo, companeros… } */,
   etiquetas, lore, loreFrases, contexto, civilizacion,
   superficie /* pistas para bajar a pie (modulos/superficies) en los tipos que aquel módulo no conoce; null en los demás */
 }
@@ -139,6 +142,12 @@ registerPlanetTypes(REGISTRO_EXOTICOS);
 ```
 
 Después, `planetSpec(seed)` y `generatePlanet(seed)` mandan un 35 % de las semillas a tipos registrados y delegan en ese módulo (con `opts.tipo`). `listPlanetTypes()` devuelve el catálogo completo con `origen: 'nucleo' | 'registrado'`. Para que una semilla sea reproducible, registra siempre los mismos módulos y antes de generar. Los handles de tipos registrados no traen `encuadre`, `companions` ni `preparar`: llama con `?.`.
+
+## Nombres y textos
+
+- Los nombres de planetas, lunas y sectores siguen `lore/07-nombres.md`, y `src/12-nombres.js` es una copia de `lore/nombres.js`. Cada semilla se llama igual aquí que en la nave.
+- Los textos están en `src/14-textos.js`. Salen de un azar propio (`makeRng(seed, 'lore')`), así que se pueden añadir, quitar o cambiar frases sin que cambie ningún planeta.
+- `meta.loreFrases` trae las frases por separado. Si el planeta tiene anomalías, una de ellas es la `descripcion` de la primera: quien ya la enseñe aparte puede quitarla de ahí.
 
 ## Utilidades exportadas
 

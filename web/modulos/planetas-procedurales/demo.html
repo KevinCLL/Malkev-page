@@ -1,247 +1,804 @@
-<title>Cartografía Malkevnia</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Planetas sin fin</title>
+<meta name="claude:search" content="Visor 3D de planetas inventados. Cada planeta sale de una semilla y tiene su nombre, su leyenda, sus lunas y sus rarezas: dobles, triples, ciudades enteras, mundos de oro o de ópalo. Se viaja de uno a otro, se busca en un catálogo con miniaturas y se puede bajar a caminar. Estética de nave espacial tranquila, en morados. También: generador de planetas procedurales, explorador espacial.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07050f">
+<!-- «Explorar a pie» abre el módulo de superficies en esta misma página. Si aquí se pone la dirección de la nave, enlaza a ella. -->
+<meta name="suelo" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Spectral:ital,wght@0,400;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-/* Layout: lienzo a pantalla completa; ficha del planeta flotando a la izquierda (abajo en móvil), mandos arriba. */
-:root{
-  --void:#08061a;          /* fondo del espacio */
-  --hull:rgba(22,16,48,.72);/* cristal de la ficha */
-  --line:rgba(176,156,255,.22);
-  --ink:#ece8ff;
-  --muted:#a59cd3;
-  --violet:#b69cff;
-  --glow:#e4d6ff;
-  --font-ui:"Chakra Petch",ui-monospace,"Segoe UI",system-ui,sans-serif;
-  --font-lore:"Spectral",Georgia,"Times New Roman",serif;
-  color-scheme:dark;
+/* Mismos tokens que la nave (unificada/estilo.css). Con :where valen de reserva: si la página ya los trae, mandan los suyos. */
+:where(:root){--void:#07050f;--panel:rgba(18,12,36,.72);--panel-denso:rgba(18,12,36,.9);--line:rgba(170,140,255,.28);--line-strong:rgba(181,155,255,.55);--text:#e9e2ff;--muted:#a99cd6;--accent:#b59bff;--accent-claro:#c7b4ff;--accent-suave:rgba(181,155,255,.14);--glow:#7fd6ff;--claro:#d9ccff;--teal:#6ff0c0;--gold:#ffd27a;--rose:#ff8aa8;
+  --f-display:"Orbitron","Exo 2",system-ui,sans-serif;--f-body:"Exo 2",system-ui,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,monospace}
+:root{--izq:max(16px,env(safe-area-inset-left,0px));--der:max(16px,env(safe-area-inset-right,0px));--sup:calc(12px + env(safe-area-inset-top,0px));--inf:calc(14px + env(safe-area-inset-bottom,0px));--ficha:clamp(300px,27vw,380px)}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--void);color:var(--text);font:400 14.5px/1.55 var(--f-body);overflow:hidden;overscroll-behavior:none;color-scheme:dark;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
+#lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab;transition:opacity .35s}
+#lienzo:active{cursor:grabbing}
+#lienzo.apunta{cursor:pointer}
+button,.boton,input{font:500 12.5px/1 var(--f-mono);letter-spacing:.03em;color:var(--text)}
+button,.boton{cursor:pointer;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:11px 15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);-webkit-tap-highlight-color:transparent;transition:border-color .2s,background .2s}
+button:hover,.boton:hover{border-color:var(--accent)}
+:is(button,.boton,input,.cuerpo):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.principal{background:var(--accent);border-color:var(--accent);color:var(--void);box-shadow:0 0 18px rgba(181,155,255,.35)}
+button.principal:hover{background:var(--accent-claro);border-color:var(--accent-claro)}
+button[aria-pressed=true]{background:rgba(181,155,255,.18);border-color:var(--accent);color:var(--glow)}
+button:disabled{opacity:.4;cursor:default}
+
+.arriba{position:fixed;z-index:5;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--sup) var(--der) 8px var(--izq);pointer-events:none}
+.arriba>*{pointer-events:auto}
+.marca{font:500 11.5px/1.2 var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.marca b{color:var(--accent);font-weight:700}
+.en-web .marca b,.en-web .marca i{display:none}
+.marca i{font-style:normal}
+.mandos{display:flex;gap:8px;align-items:center}
+.flecha{font-size:16px;padding:9px 14px}
+.semilla{display:flex}
+.semilla input{width:10em;background:var(--panel);border:1px solid var(--line);border-right:0;border-radius:999px 0 0 999px;padding:11px 8px 11px 15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.semilla input::placeholder{color:var(--muted);opacity:1}
+.semilla button{border-radius:0 999px 999px 0}
+
+.ficha{position:fixed;z-index:4;left:var(--izq);top:calc(var(--sup) + 50px);width:var(--ficha);max-height:calc(100% - var(--sup) - 50px - var(--inf));display:flex;background:var(--panel-denso);border:1px solid var(--line);border-radius:14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden;transition:opacity .45s,transform .45s}
+.cuerpo{flex:1;overflow:auto;padding:16px 17px 22px;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent);scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent;outline:none}
+.asa{display:none}
+.desig{font:500 11px/1.45 var(--f-mono);letter-spacing:.09em;color:var(--muted);text-transform:uppercase}
+.ficha h1{font:700 23px/1.2 var(--f-display);letter-spacing:.03em;color:#fff;margin:5px 0 3px;overflow-wrap:anywhere}
+.ficha h1.largo{font-size:19px}
+.tipo{color:var(--claro);font-size:15px;line-height:1.4}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:11px 0 0}
+.tag{font-size:11.5px;line-height:1.35;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--claro);background:rgba(150,118,255,.12)}
+.lore{margin:12px 0 0;line-height:1.58;color:var(--text)}
+.aviso{border-left:2px solid var(--rose);background:rgba(255,138,168,.07);padding:7px 11px 8px;margin:11px 0 0;font-size:13.5px;line-height:1.48;border-radius:0 8px 8px 0}
+.aviso b{display:block;font-weight:600;color:#ffb3c6}
+.aviso.oro{border-color:var(--gold);background:rgba(255,210,122,.06)}
+.aviso.oro b{color:var(--gold)}
+.ficha h2{font:500 11px/1.4 var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:19px 0 7px}
+.escala svg{display:block;width:100%;height:auto;overflow:visible}
+.escala text{font:500 10.5px var(--f-mono);fill:var(--muted);text-anchor:middle}
+.escala text.yo{fill:var(--claro)}
+.escala p{font-size:13px;color:var(--claro);margin-top:3px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13.5px;line-height:1.4}
+.kv dt{color:var(--muted)}
+.kv dd{text-align:right;font-variant-numeric:tabular-nums}
+.barra{display:inline-block;vertical-align:middle;width:64px;height:4px;border-radius:9px;background:rgba(170,140,255,.2);margin-right:8px;overflow:hidden}
+.barra i{display:block;height:100%;border-radius:9px;background:var(--teal)}
+.lista{list-style:none;margin:0 -7px}
+.lista button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:7px;border-radius:9px;background:transparent;border-color:transparent;font:400 13.5px/1.3 var(--f-body);letter-spacing:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.lista button:hover,.lista button[aria-pressed=true]{background:var(--accent-suave);border-color:var(--line);color:var(--text)}
+.lista small{display:block;font-size:12px;color:var(--muted)}
+.punto{flex:none;width:12px;height:12px;border-radius:50%;box-shadow:inset -2px -2px 4px rgba(0,0,0,.45)}
+.civ label{display:block;font-size:13px;color:var(--claro);margin:10px 0 0}
+.civ input[type=range]{width:100%;margin:9px 0 3px;accent-color:var(--gold);height:22px;cursor:pointer}
+.hitos{display:flex;justify-content:space-between;font:400 11px/1.3 var(--f-mono);color:var(--muted)}
+.fila{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.fila button,.pie button{-webkit-backdrop-filter:none;backdrop-filter:none}
+.pie{margin-top:18px;padding-top:13px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pie code{font:500 12px var(--f-mono);color:var(--muted)}
+
+.abajo{position:fixed;z-index:4;right:var(--der);bottom:var(--inf);left:calc(var(--izq) + var(--ficha) + 16px);display:flex;align-items:flex-end;justify-content:space-between;gap:14px;pointer-events:none}
+.abajo>*{pointer-events:auto}
+.acciones{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}
+.filtro{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--claro);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.filtro button{padding:7px 11px}
+.pista{position:fixed;z-index:3;right:var(--der);left:calc(var(--izq) + var(--ficha) + 16px);bottom:calc(var(--inf) + 54px);text-align:center;font-size:13px;color:var(--claro);text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:none;opacity:0;transition:opacity .8s}
+.pista.on{opacity:.92}
+.rumbo{position:fixed;z-index:3;left:0;right:0;top:50%;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+.rumbo span{display:block;font:500 11.5px/1.5 var(--f-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.rumbo b{font:500 19px/1.4 var(--f-display);letter-spacing:.1em;color:var(--claro);text-shadow:0 0 16px rgba(120,90,255,.8)}
+.viajando .rumbo{opacity:1;transition:opacity .5s .25s}
+.viajando .ficha{opacity:0;transform:translateX(-16px);pointer-events:none}
+.viajando .abajo{opacity:0;pointer-events:none}
+.abajo{transition:opacity .4s}
+.limpia :is(.ficha,.marca,.semilla,.abajo .filtro,.pista){opacity:0!important;pointer-events:none!important}
+.etiqueta{position:fixed;z-index:6;left:0;top:0;pointer-events:none;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel-denso);font-size:13px;white-space:nowrap;opacity:0;transition:opacity .15s}
+.etiqueta.on{opacity:1}
+.nota{position:fixed;z-index:30;left:50%;bottom:calc(var(--inf) + 66px);transform:translate(-50%,8px);max-width:min(460px,calc(100% - 32px));background:var(--panel-denso);border:1px solid var(--line-strong);border-radius:10px;padding:10px 16px;font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.nota.on{opacity:1;transform:translate(-50%,0)}
+
+.carga{position:fixed;z-index:20;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:var(--void);transition:opacity .9s}
+.carga.fuera{opacity:0;pointer-events:none}
+.carga b{font:700 17px/1.4 var(--f-display);letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
+.carga p{max-width:44ch;color:var(--muted)}
+.carga i{display:block;width:180px;height:2px;border-radius:9px;background:rgba(170,140,255,.18);overflow:hidden}
+.carga i::after{content:"";display:block;width:40%;height:100%;background:var(--accent);border-radius:9px;animation:va 1.5s ease-in-out infinite alternate}
+@keyframes va{from{transform:translateX(-40%)}to{transform:translateX(190%)}}
+
+.catalogo{position:fixed;z-index:10;inset:0;display:grid;place-items:center;padding:calc(var(--sup) + 2px) 16px var(--inf);background:rgba(5,3,18,.62)}
+.hoja{width:min(1180px,100%);max-height:100%;overflow:auto;background:rgb(12,8,27);border:1px solid var(--line-strong);border-radius:16px;padding:0 18px 22px;scrollbar-width:thin;scrollbar-color:rgba(176,156,255,.3) transparent;overscroll-behavior:contain}
+.hoja>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 -18px;padding:14px 18px 11px;background:rgb(12,8,27)}
+.hoja>header h2{font:700 18px/1.2 var(--f-display);letter-spacing:.05em;color:#fff}
+.hoja .intro{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center}
+.hoja .intro p{flex:1 1 260px;color:var(--muted);font-size:14px;line-height:1.5;max-width:76ch}
+.hoja h3{font:500 11.5px/1.4 var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:20px 0 9px}
+.hoja .semilla input{background:rgba(26,18,58,.6)}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:11px}
+.carta{display:flex;flex-direction:column;text-align:left;padding:0 0 11px;overflow:hidden;border-radius:10px;background:rgba(26,18,58,.55);letter-spacing:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.carta .mini{display:block;width:100%;aspect-ratio:8/5;background:#07040f url(demo/miniaturas.webp) no-repeat;background-size:800% 600%;transition:transform .5s}
+.carta:hover .mini{transform:scale(1.07)}
+.carta b,.carta small{display:block;padding:0 11px;position:relative}
+.carta b{font:600 14px/1.3 var(--f-body);color:#fff;margin:9px 0 3px}
+.carta small{font:400 12.5px/1.42 var(--f-body);color:var(--muted)}
+.carta[aria-pressed=true]{border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips button{-webkit-backdrop-filter:none;backdrop-filter:none}
+
+.paseo{position:fixed;inset:0;z-index:15;background:#000}
+.paseo canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.paseo .carga{position:absolute;z-index:3}
+.paseo .carga i::after{animation:none;width:calc(var(--k,0)*100%);transition:width .3s}
+
+/* Pantallas estrechas: la ficha pasa a ser una hoja que se despliega y los mandos bajan al pulgar */
+@media (max-width:820px){
+  :root{--barra:calc(56px + env(safe-area-inset-bottom,0px))}
+  .marca{font-size:11px;letter-spacing:.14em}
+  .mandos{position:fixed;left:0;right:0;bottom:0;padding:6px var(--der) calc(8px + env(safe-area-inset-bottom,0px)) var(--izq);background:linear-gradient(transparent,rgba(7,5,15,.85) 40%)}
+  .mandos .semilla{display:none}
+  .mandos button{padding:13px 15px}
+  .mandos .principal{flex:1}
+  .ficha{left:var(--izq);right:var(--der);width:auto;top:auto;bottom:var(--barra);max-height:none;height:104px;transition:opacity .45s,transform .45s,height .4s cubic-bezier(.3,.8,.3,1)}
+  .ficha.abierta{height:min(62vh,560px)}
+  .cuerpo{padding:22px 15px 14px;overflow:hidden}
+  .ficha.abierta .cuerpo{overflow:auto;overscroll-behavior:contain}
+  .asa{display:block;position:absolute;z-index:2;inset:0 0 auto;height:100%;width:100%;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .ficha.abierta .asa{height:24px;background:linear-gradient(rgb(18,12,36) 65%,transparent)}
+  .asa::before{content:"";position:absolute;left:50%;top:9px;width:38px;height:4px;margin-left:-19px;border-radius:9px;background:var(--line-strong)}
+  .ficha:not(.abierta) .cuerpo{-webkit-mask-image:none;mask-image:none}
+  .ficha:not(.abierta) .cuerpo>*:not(.desig,h1,.tipo){display:none}
+  .ficha:not(.abierta) :is(h1,.tipo,.desig){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ficha h1{font-size:19px}
+  .viajando .ficha{transform:translateY(14px)}
+  .abajo{left:var(--izq);bottom:auto;top:calc(var(--sup) + 24px)}
+  .acciones{flex-wrap:nowrap}
+  .acciones :is(button,.boton){padding:11px 14px}
+  .acciones span{display:none}
+  #noche::after{content:"Noche"}#pie::after{content:"A pie"}#ocultar::after{content:"Ocultar"}#ocultar.ver::after{content:"Mostrar"}
+  .filtro{position:fixed;left:var(--izq);bottom:calc(var(--barra) + 114px)}
+  .pista{left:16px;right:16px;bottom:calc(var(--barra) + 116px)}
+  .nota{bottom:calc(var(--barra) + 116px)}
+  .hoja{padding:0 13px 18px;border-radius:14px}
+  .hoja>header{margin:0 -13px;padding:12px 13px 10px}
+  .catalogo{background:rgba(5,3,18,.94);padding:calc(var(--sup) - 4px) 8px calc(var(--inf) - 6px)}
+  .rejilla{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:9px}
+  .limpia .mandos :is(.flecha,#abreCatalogo){opacity:0;pointer-events:none}
 }
-*,*::before,*::after{box-sizing:border-box}
-html,body{height:100%}
-body{background:var(--void);color:var(--ink);font-family:var(--font-ui);overflow:hidden}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .35s ease}
-#c.jump{filter:brightness(2.2) blur(2px)}
-.top{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;
-  padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:10px;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
-  pointer-events:none;z-index:3}
-.top>*{pointer-events:auto}
-.brand{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
-.brand b{color:var(--violet);font-weight:600}
-.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-button,.seed input{font:500 13px/1 var(--font-ui);color:var(--ink);background:var(--hull);border:1px solid var(--line);border-radius:4px;
-  padding:9px 12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-button{cursor:pointer;letter-spacing:.06em}
-button:hover{border-color:var(--violet)}
-button:focus-visible,.seed input:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
-button.primary{background:rgba(150,118,255,.28);border-color:rgba(182,156,255,.6);color:#fff}
-.seed{display:flex;gap:0}
-.seed input{width:9.5em;border-radius:4px 0 0 4px;font-variant-numeric:tabular-nums;letter-spacing:.08em}
-.seed button{border-radius:0 4px 4px 0;border-left:none}
-.card{position:fixed;z-index:2;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));
-  width:min(400px,calc(100% - 32px));max-height:calc(100% - 120px);overflow:auto;background:var(--hull);border:1px solid var(--line);
-  border-radius:6px;padding:20px 22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:14px}
-.desig{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-h1{margin:0;font-weight:600;font-size:clamp(28px,4vw,40px);line-height:1.02;letter-spacing:.02em;color:var(--glow);text-wrap:balance}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:4px 8px;border:1px solid var(--line);border-radius:999px;color:var(--violet)}
-.lore{font-family:var(--font-lore);font-size:16px;line-height:1.55;color:#d9d3f5;margin:0}
-.lore em{color:var(--muted)}
-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding-top:12px;border-top:1px solid var(--line)}
-dl div{min-width:0}
-dt{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
-dd{margin:2px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
-.moons{font-size:13px;color:var(--muted);line-height:1.5}
-.moons strong{color:var(--ink);font-weight:500}
-.hint{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));font-size:11px;letter-spacing:.12em;color:var(--muted);z-index:2}
-.toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--hull);border:1px solid var(--line);
-  padding:8px 14px;border-radius:4px;font-size:12px;letter-spacing:.08em;z-index:4}
-@media (max-width:720px){
-  .card{max-height:44%;padding:16px;gap:10px}
-  h1{font-size:26px}
-  .lore{font-size:15px}
-  .hint{display:none}
-  .brand{display:none}
-  .controls{width:100%}
-  .seed{flex:1}.seed input{flex:1;width:auto;min-width:0}
-}
-@media (prefers-reduced-motion:reduce){#c{transition:none}}
+@media (min-width:821px){.hoja .semilla{display:none}}
+@media (min-width:821px) and (max-width:1060px){.mandos .semilla input{width:7.5em}.marca i,.marca span{display:none}}
+@media (min-width:821px) and (max-height:480px){.ficha{width:280px}:root{--ficha:280px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01s!important;animation:none!important}#lienzo{transition:opacity .35s!important}}
 </style>
+</head>
+<body class="viajando">
+<canvas id="lienzo" tabindex="0" aria-label="Planeta en 3D. Arrastra para girar a su alrededor y usa la rueda o dos dedos para acercarte."></canvas>
 
-<canvas id="c" aria-label="Planeta generado"></canvas>
-<header class="top">
-  <div class="brand"><b>La Malkevnia</b> · cartografía estelar</div>
-  <div class="controls">
-    <button id="prev" type="button" title="Planeta anterior (←)">←</button>
-    <button id="next" type="button" class="primary">Siguiente planeta</button>
-    <form class="seed" id="seedForm">
-      <label for="seedInput" hidden>Semilla</label>
-      <input id="seedInput" autocomplete="off" spellcheck="false" placeholder="semilla">
-      <button type="submit">Ir</button>
-    </form>
-    <button id="copy" type="button">Copiar semilla</button>
-  </div>
+<header class="arriba">
+  <div class="marca"><b>La Malkevnia</b><i> · </i><span>Planetas sin fin</span></div>
+  <nav class="mandos" aria-label="Viajar">
+    <button id="anterior" class="flecha" title="Planeta anterior (←)" aria-label="Planeta anterior" disabled>‹</button>
+    <button id="siguiente" class="principal" title="Siguiente planeta (→ o espacio)">Siguiente planeta</button>
+    <button id="abreCatalogo" title="Catálogo de mundos (C)" aria-haspopup="dialog">Catálogo</button>
+    <form class="semilla"><input id="semillaA" aria-label="Semilla del planeta" placeholder="Tu palabra" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="40"><button>Ir</button></form>
+  </nav>
 </header>
-<article class="card" id="card" aria-live="polite">
-  <div class="desig"><span id="desig">MKV-0000b</span><span id="sector">Sector</span></div>
-  <h1 id="name">Planeta</h1>
-  <div class="chips" id="chips"></div>
-  <p class="lore" id="lore"></p>
-  <dl id="data"></dl>
-  <div class="moons" id="moons"></div>
-</article>
-<div class="hint">Espacio: siguiente · ← anterior · arrastra para girar</div>
-<div class="toast" id="toast" hidden></div>
 
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
+<aside id="ficha" class="ficha" aria-label="Ficha del planeta"><button id="asa" class="asa" aria-expanded="false" aria-label="Desplegar la ficha"></button><div class="cuerpo" tabindex="-1"></div></aside>
+
+<div class="rumbo" aria-live="polite"><span>Rumbo a</span><b></b></div>
+<p class="pista" id="pista"></p>
+
+<div class="abajo">
+  <div class="filtro" id="filtro" hidden><span>Solo <b></b></span><button aria-label="Quitar el filtro">Quitar</button></div>
+  <div class="acciones">
+    <button id="noche" aria-pressed="false" title="Pone el sol detrás del planeta (N)" aria-label="Cara nocturna"><span>Cara nocturna</span></button>
+    <button id="pie" title="Aterriza y camina por este mundo" aria-label="Explorar a pie"><span>Explorar a pie</span></button>
+    <button id="ocultar" aria-pressed="false" title="Deja solo el planeta (H)" aria-label="Ocultar textos"><span>Ocultar textos</span></button>
+  </div>
+</div>
+
+<div id="catalogo" class="catalogo" role="dialog" aria-modal="true" aria-label="Catálogo de mundos" hidden><div class="hoja"></div></div>
+<div id="paseo" class="paseo" hidden></div>
+<div id="etiqueta" class="etiqueta"></div>
+<div id="nota" class="nota" role="status"></div>
+<div id="carga" class="carga"><b>Planetas sin fin</b><p>Trazando la ruta…</p><i></i></div>
+
 <script type="module">
 import * as THREE from 'three';
-import { generatePlanet, randomSeed, normalizeSeed } from './planetas.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { generatePlanet, planetSpec, randomSeed, normalizeSeed, makeRng, PLANET_TYPES, NOISE_GLSL } from './planetas.js';
 
-const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x08061a);
-const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 400);
-camera.position.set(0, 1.2, 6.4);
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.enablePan = false;
-controls.minDistance = 2.2; controls.maxDistance = 16;
-controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; controls.autoRotateSpeed = 0.25;
+/* ------------------------------------------------------------------ */
+/*  Utilidades                                                          */
+/* ------------------------------------------------------------------ */
+// Copias de los módulos hermanos que usa esta página: así funciona igual en la web, suelta y publicada.
+const VECINOS = './demo/';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const num = (n, d = 0) => Number(n).toLocaleString('es-ES', { maximumFractionDigits: d }).replace('-', '−');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const suave = (t) => t * t * (3 - 2 * t);
+const tope = (x, a, b) => Math.min(b, Math.max(a, x));
+const hex = (n) => `#${new THREE.Color(n).getHexString()}`;
+/** El color medio de un mundo, aclarado lo justo para que un punto pequeño se vea sobre el panel. */
+const colorDe = (v) => { const c = new THREE.Color(v?.colorMedio ?? 0x9988cc), h = c.getHSL({}, THREE.SRGBColorSpace); return c.setHSL(h.h, h.s, Math.max(h.l, 0.42), THREE.SRGBColorSpace); };
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tactil = matchMedia('(pointer: coarse)').matches;
+const estrecha = matchMedia('(max-width: 820px)');
+const V3 = THREE.Vector3;
+try { if (parent !== self && parent.location.origin === location.origin) document.documentElement.classList.add('en-web'); } catch { /* dentro de otra página */ }
 
-// Fondo: estrellas + nebulosa suave teñida por el planeta
-const starGeo = new THREE.BufferGeometry();
+let tNota = 0;
+function nota(texto) { const n = $('#nota'); n.textContent = texto; n.classList.add('on'); clearTimeout(tNota); tNota = setTimeout(() => n.classList.remove('on'), 3600); }
+
+/* ------------------------------------------------------------------ */
+/*  Escena                                                              */
+/* ------------------------------------------------------------------ */
+const lienzo = $('#lienzo');
+let R;
+try { R = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+  $('#carga').innerHTML = '<b>Sin vista 3D</b><p>Este navegador no ha podido abrir la vista 3D (WebGL 2). Prueba con otro navegador o activa la aceleración por hardware.</p>';
+  throw e;
+}
+lienzo.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const c = $('#carga'); c.innerHTML = '<b>Se ha cortado la imagen</b><p>El navegador ha cerrado la vista 3D, seguramente por falta de memoria.</p><button class="principal">Volver a abrirla</button>'; c.classList.remove('fuera'); $('button', c).onclick = () => location.reload(); });
+const FOV = 36;
+const escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(FOV, 1, 0.02, 900);
+escena.background = new THREE.Color(0x05030c);
+escena.add(camara);
+const mando = new OrbitControls(camara, lienzo);
+Object.assign(mando, { enableDamping: true, dampingFactor: 0.06, enablePan: false, rotateSpeed: 0.55, zoomSpeed: 0.7, enabled: false, autoRotateSpeed: 0.22, autoRotate: false });
+
+const AZAR = 'float azar(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}';
+const EJE_BANDA = 'vec3(.28,.93,.22)';
+
+/* ---------- cielo: nebulosa (se pinta una vez) y estrellas ---------- */
+const cielo = new THREE.Group(); escena.add(cielo);
+const uCielo = { uMapa: { value: null }, uA: { value: new THREE.Color(0x6a3df0) }, uB: { value: new THREE.Color(0x2f8cf0) }, uK: { value: 0 } };
 {
-  const n = 4000, pos = new Float32Array(n * 3), colA = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 150, s = Math.sqrt(1 - u * u);
-    pos.set([r * s * Math.cos(t), r * u, r * s * Math.sin(t)], i * 3);
-    const c = new THREE.Color().setHSL(0.62 + Math.random() * 0.2, 0.5, 0.6 + Math.random() * 0.4);
-    colA.set([c.r, c.g, c.b], i * 3);
+  const cara = 'vec3 dirCubo(int f,vec2 p){if(f==0)return vec3(1.,-p.y,-p.x);if(f==1)return vec3(-1.,-p.y,p.x);if(f==2)return vec3(p.x,1.,p.y);if(f==3)return vec3(p.x,-1.,-p.y);if(f==4)return vec3(p.x,-p.y,1.);return vec3(-p.x,-p.y,-1.);}';
+  const destino = new THREE.WebGLCubeRenderTarget(tactil ? 320 : 512, { type: THREE.HalfFloatType, generateMipmaps: false });
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uCara: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv;void main(){vUv=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform int uCara;varying vec2 vUv;${NOISE_GLSL}${cara}
+void main(){
+  vec3 n=normalize(dirCubo(uCara,vUv));
+  vec3 w=vec3(fbm(n*1.5+vec3(3.1),4),fbm(n*1.5+vec3(11.7),4),fbm(n*1.5-vec3(7.3),4));
+  float lat=dot(n,normalize(${EJE_BANDA}))+w.x*.24,banda=exp(-lat*lat*6.5);
+  float a=fbm(n*2.1+w*1.25,7),b=fbm(n*2.9+w*1.6+vec3(20.),7),p=fbm(n*4.5+w*2.1-vec3(9.),7);
+  float A=smoothstep(-.12,.62,a+banda*.26-.10),B=smoothstep(-.02,.66,b+banda*.30-.12);
+  float hilo=pow(max(1.-abs(fbm(n*4.6+w*1.9+vec3(4.),6)),0.),8.);
+  gl_FragColor=vec4(A*A*(.25+banda)+hilo*.22*A,B*B*(.18+banda),smoothstep(.0,.42,p+banda*.18)*banda,banda*(.35+.65*smoothstep(-.4,.5,p)));
+}`,
+  });
+  const plano = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); plano.frustumCulled = false;
+  const cam0 = new THREE.Camera(); let i = 0;
+  const paso = () => {
+    mat.uniforms.uCara.value = i; R.setRenderTarget(destino, i); R.render(plano, cam0); R.setRenderTarget(null);
+    if (++i < 6) requestAnimationFrame(paso); else { uCielo.uMapa.value = destino.texture; mat.dispose(); plano.geometry.dispose(); }
+  };
+  requestAnimationFrame(paso);
+  const fondo = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
+    uniforms: uCielo, side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform samplerCube uMapa;uniform vec3 uA,uB;uniform float uK;varying vec3 vD;${AZAR}
+void main(){
+  vec4 c=textureCube(uMapa,normalize(vD));
+  vec3 col=(uA*c.r*.21+uB*c.g*.17)*(1.-c.b*.78)+vec3(.62,.55,.9)*c.a*.020*(1.-c.b*.6);
+  gl_FragColor=vec4(col*uK+vec3(.0022,.0016,.0052),1.);
+  #include <colorspace_fragment>
+  gl_FragColor.rgb+=(azar(gl_FragCoord.xy)-.5)/255.;
+}`,
+  }));
+  fondo.renderOrder = -10; cielo.add(fondo);
+
+  const N = tactil ? 2600 : 4400, pos = new Float32Array(N * 3), tam = new Float32Array(N), col = new Float32Array(N * 3);
+  const g = makeRng('cielo', 'estrellas'), eje = new V3(0.28, 0.93, 0.22).normalize(), v = new V3(), c = new THREE.Color(), tonos = [0xffffff, 0xe6ddff, 0xcfe0ff, 0xffe6cc, 0xffd0b0, 0xbfd0ff];
+  for (let k = 0; k < N; k++) {
+    do v.set(g() * 2 - 1, g() * 2 - 1, g() * 2 - 1); while (v.lengthSq() > 1 || v.lengthSq() < 0.02);
+    v.normalize(); if (k % 5 < 2) v.addScaledVector(eje, -v.dot(eje) * (0.55 + 0.4 * g())).normalize();
+    v.multiplyScalar(380).toArray(pos, k * 3);
+    const m = g() ** 9; tam[k] = 1.1 + g() * 0.9 + m * 5.5;
+    c.set(tonos[Math.floor(g() * tonos.length)]).multiplyScalar(0.22 + 0.5 * g() ** 2 + m * 0.9).toArray(col, k * 3);
   }
-  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  starGeo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(tam, 1)); geo.setAttribute('aC', new THREE.BufferAttribute(col, 3));
+  const estrellas = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: { uPx: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute float aT;attribute vec3 aC;uniform float uPx;varying vec3 vC;varying float vT;void main(){vC=aC;vT=aT;gl_PointSize=max(aT*uPx*1.6,1.6);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec3 vC;varying float vT;void main(){float d=length(gl_PointCoord-.5)*2.;float a=exp(-d*d*(vT>3.?14.:5.))+(vT>3.?.16*exp(-d*3.5):0.);if(a<.01)discard;gl_FragColor=vec4(vC*a,1.);\n#include <colorspace_fragment>\n}',
+  }));
+  estrellas.renderOrder = -9; estrellas.frustumCulled = false; estrellas.name = 'estrellas'; cielo.add(estrellas); cielo.userData.px = estrellas.material.uniforms.uPx;
 }
-scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 0.5, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.85 })));
-const nebMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false,
-  uniforms: { uA: { value: new THREE.Color(0x3a2470) }, uB: { value: new THREE.Color(0x0d2a4a) } },
-  vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: `uniform vec3 uA; uniform vec3 uB; varying vec3 vP;
-    float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
-    float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
-      return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
-                 mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
-    void main(){ vec3 p=vP*2.5; float a=n3(p)*0.5+n3(p*2.1)*0.3+n3(p*4.3)*0.2;
-      float b=n3(p*1.3+7.0); vec3 c=uA*smoothstep(0.45,0.85,a)*0.22+uB*smoothstep(0.5,0.9,b)*0.18;
-      gl_FragColor=vec4(c,1.0);
-      #include <colorspace_fragment>
-    }`,
-});
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), nebMat));
+const NEBULOSAS = [[0x6a3df0, 0x2f8cf0], [0xa048e0, 0x3a46d8], [0x8a3bd6, 0x1fa8a0], [0xd0508f, 0x5a35d8], [0x5a48e8, 0xb868e0], [0x3f6be0, 0x8f3fd8]];
 
-// Estado
-let planet = null;
-const visited = [];
-let histIndex = -1;
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmt = (n) => n.toLocaleString('es-ES');
+/* ---------- la estrella ---------- */
+const sol = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+  uniforms: { uCol: { value: new THREE.Color(1, 1, 1) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec2 vUv;void main(){vUv=position.xy*2.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy*150.;gl_Position=projectionMatrix*c;}',
+  fragmentShader: `uniform vec3 uCol;varying vec2 vUv;void main(){
+  float d=length(vUv);if(d>1.)discard;float b=smoothstep(1.,.55,d);
+  float nuc=smoothstep(.030,.022,d),halo=.016/(d*d+.010)*.16+.20*exp(-d*7.);
+  float raya=exp(-abs(vUv.y)*120.)*exp(-abs(vUv.x)*4.2)*.22;
+  gl_FragColor=vec4((vec3(1.)*nuc*2.+mix(uCol,vec3(1.),exp(-d*26.)*.8)*(halo+raya))*b,1.);
+  #include <colorspace_fragment>
+}`,
+}));
+sol.renderOrder = -5; sol.frustumCulled = false; escena.add(sol);
+const ESTRELLAS = [['Enana roja', 0xffdfcc, 0xff7a48, 2], ['Enana naranja', 0xffefdd, 0xffa050, 3], ['Estrella amarilla', 0xfff9f0, 0xffd890, 4], ['Estrella blanca', 0xffffff, 0xe8ecff, 3], ['Estrella azul', 0xe8f0ff, 0x86aaff, 2], ['Gigante roja', 0xffd9c6, 0xff5a34, 1]];
+function estrellaDe(semilla) { const r = makeRng(semilla, 'estrella-demo'); let k = r() * ESTRELLAS.reduce((s, e) => s + e[3], 0); const e = ESTRELLAS.find((x) => (k -= x[3]) <= 0) ?? ESTRELLAS[2]; return { nombre: e[0], luz: e[1], color: e[2] }; }
 
-function render(meta) {
-  $('desig').textContent = meta.designacion;
-  $('sector').textContent = `Sector ${meta.sector}`;
-  $('name').textContent = meta.nombre;
-  const chips = [meta.tipoNombre, meta.estado, ...(meta.etiquetas || [])];
-  if (meta.lunas.length) chips.push(meta.lunas.length === 1 ? '1 luna' : `${meta.lunas.length} lunas`);
-  $('chips').innerHTML = chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('');
-  $('lore').textContent = meta.lore;
-  const rows = [
-    ['Radio', `${fmt(meta.radioKm)} km`], ['Masa', `${fmt(meta.masaTierras)} Tierras`],
-    ['Gravedad', `${meta.gravedad.toLocaleString('es-ES')} g · ${meta.gravedadDesc.toLowerCase()}`], ['Velocidad de escape', `${meta.velocidadEscape.toLocaleString('es-ES')} km/s`],
-    ['Temperatura media', `${fmt(meta.temperatura)} °C`], ['Duración del día', meta.duracionDiaTexto],
-    ['Atmósfera', meta.atmosfera], ['Habitabilidad', `${meta.habitabilidad} %`],
+/* ---------- estelas del salto ---------- */
+const uSalto = { uAv: { value: 0 }, uF: { value: 0 } };
+{
+  const N = tactil ? 500 : 900, a = new Float32Array(N * 8), g = makeRng('cielo', 'salto');
+  for (let i = 0; i < N; i++) { const an = g() * Math.PI * 2, ra = 1.2 + 13 * Math.sqrt(g()), z = g(), k = g(); for (let j = 0; j < 2; j++) a.set([an, ra, z, k * 2 + j + (k >= 1 ? 0 : 0)], (i * 2 + j) * 4); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); geo.setAttribute('aE', new THREE.BufferAttribute(a, 4));
+  const punta = new Float32Array(N * 2); for (let i = 0; i < N * 2; i++) punta[i] = i % 2; geo.setAttribute('aP', new THREE.BufferAttribute(punta, 1));
+  const lineas = new THREE.LineSegments(geo, new THREE.ShaderMaterial({
+    uniforms: uSalto, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 aE;attribute float aP;uniform float uAv,uF;varying vec4 vC;void main(){
+  float z=fract(aE.z+uAv)*90.;vec3 p=vec3(cos(aE.x)*aE.y,sin(aE.x)*aE.y,-90.+z-aP*uF*(4.+mod(aE.w,1.)*9.));
+  vC=vec4(mix(vec3(.62,.5,1.),vec3(.5,.84,1.),fract(aE.w*7.3)),uF*smoothstep(0.,26.,z)*(1.-aP)*(.25+.6*fract(aE.w*3.7)));
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader: 'varying vec4 vC;void main(){gl_FragColor=vec4(vC.rgb*vC.a,1.);\n#include <colorspace_fragment>\n}',
+  }));
+  lineas.frustumCulled = false; lineas.renderOrder = 60; lineas.visible = false; camara.add(lineas); uSalto.malla = lineas;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Qué planeta toca                                                    */
+/* ------------------------------------------------------------------ */
+// Las primeras paradas, elegidas para que cada salto sorprenda. Después, al azar para siempre.
+const ESCAPARATE = 'lavanda yggdrasil nube ambar otono orbita granada camarote fenix fundacion limon hyperion menta galleta malkevnia dune solaris deriva norte jengibre trantor eldorado higo cenit miel kraken aurora esfinge leviatan camelot ada vela solsticio portal tuerca hogar'.split(' ');
+const RAREZAS = {
+  binario: ['Planeta doble', 'Dos mundos que siempre se miran'], triple: ['Sistema triple', 'Tres mundos en órbitas imposibles'], roseta: ['Roseta', 'Un triángulo perfecto que gira'], contacto: ['Planetas en contacto', 'Dos mundos que se tocan'],
+  puente: ['Puente de materia', 'Un río de gas entre dos mundos'], cola: ['Cola de evaporación', 'Como la de un cometa'], anilloPolar: ['Anillo polar', 'Anillos que van de polo a polo'], dobleAnillo: ['Anillos cruzados', 'Dos anillos con dos inclinaciones'],
+  impacto: ['Gran impacto', 'La cicatriz de un choque enorme'], hexagono: ['Hexágono polar', 'Una tormenta de seis lados'], retrogrado: ['Giro retrógrado', 'El sol sale por el oeste'], ojo: ['Mundo ojo', 'Mira siempre a su estrella'], informe: ['Asteroide', 'Demasiado pequeño para ser redondo'],
+};
+const LEMAS = {
+  rocoso: 'Cráteres, mares de basalto y placas partidas', desertico: 'Dunas, mesetas, cañones y algún oasis', oceanico: 'Agua de polo a polo y huracanes', archipielago: 'Atolones, islas volcánicas y estrechos', continental: 'Sabanas, selvas y supercontinentes', vergel: 'Mil lagos, selva o flores sin fin', tundra: 'Estepas frías, lagos helados y glaciares', pantanoso: 'Manglares, ciénagas y niebla',
+  volcanico: 'Grietas ardientes, calderas y ceniza', magma: 'Roca fundida con placas a la deriva', invernadero: 'Nubes espesas que nunca se abren', metano: 'Lagos de metano bajo bruma naranja', helado: 'Géiseres, glaciares y hielo agrietado', gaseoso: 'Bandas, tormentas y manchas gigantes', jupiter_caliente: 'Tan caliente que brilla de noche', gigante_helado: 'Azules, verdes y lavandas muy fríos', mini_neptuno: 'Brumas suaves sobre un mar sin fondo',
+  hierro: 'Metal desnudo con óxido en los valles', oro: 'Una pepita del tamaño de un planeta', cobre: 'Crestas rojas y pátina verde', diamante: 'Facetas que parten la luz', obsidiana: 'Vidrio negro recién enfriado', sal: 'Salares blancos y lagunas de colores', azufre: 'Amarillos, naranjas y volcanes', malaquita: 'Bandas verdes como las de una joya', ambar: 'Resina fósil que deja pasar la luz', amatista: 'Geodas moradas abiertas al cielo', opalo: 'Cambia de color según lo mires', bismuto: 'Cristales en escalera, casi arcoíris', marmol: 'Vetas que parecen dibujadas', mercurio: 'Un espejo líquido que no se está quieto',
+  ciudad: 'Luces de un polo al otro',
+};
+const TAMANOS = ['Asteroide mayor', 'Mundo enano', 'Mundo menor', 'Tamaño terrestre', 'Supertierra', 'Subneptuno', 'Gigante menor', 'Gigante', 'Supergigante'];
+const ORDEN_MINIS = [...Object.keys(PLANET_TYPES), ...Object.keys(RAREZAS), 'habitado'];
+
+let filtro = null; // { nombre, vale(meta, semilla) }
+let CIV = null;    // módulo de civilizaciones, si está
+const vistos = (() => { try { return new Set(JSON.parse(localStorage.getItem('mk-planetas-vistos') || '[]')); } catch { return new Set(); } })();
+function apuntaVisto(s) { vistos.add(s); try { localStorage.setItem('mk-planetas-vistos', JSON.stringify([...vistos].slice(-200))); } catch { /* sin almacenamiento */ } }
+
+/** Una semilla al azar cuyo planeta cumpla `vale`. Mirar una cuesta una décima de milisegundo. */
+function busca(vale, evita = []) {
+  for (let i = 0; i < 60000; i++) { const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) return s; }
+  return null;
+}
+function proxima() {
+  const reciente = historial.slice(-4);
+  if (filtro) return busca(filtro.vale, historial) ?? randomSeed();
+  return ESCAPARATE.find((s) => !vistos.has(s) && !historial.includes(s)) ?? busca((m) => !reciente.some((s) => planetSpec(s).meta.tipo === m.tipo)) ?? randomSeed();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Crear, montar y viajar                                              */
+/* ------------------------------------------------------------------ */
+const historial = []; let puesto = -1;
+let P = null, reserva = null, turno = 0, viaje = null, pausado = false;
+const balsa = new THREE.Group(); escena.add(balsa);
+const calidad = tactil ? 'media' : 'alta';
+
+function crea(semilla) {
+  const planeta = generatePlanet(semilla, { detail: calidad }), estrella = estrellaDe(semilla);
+  planeta.setLightColor(estrella.luz);
+  const N = { semilla, planeta, estrella, meta: planeta.meta, visual: planeta.visual, gas: !!PLANET_TYPES[planeta.meta.tipo]?.gas, civ: null };
+  N.lista = Promise.race([Promise.all([planeta.preparar(R, { sincrono: false }), R.compileAsync(planeta.group, camara, escena)]), espera(12000)]).catch(() => {}).then(() => N);
+  return N;
+}
+const suelta = (N) => N.lista.then(() => { N.civ?.dispose(); N.planeta.dispose(); });
+
+/** Mientras se mira un planeta, se deja listo el siguiente. */
+function reservaSiguiente() {
+  if (reserva || document.hidden || pausado) return;
+  reserva = crea(proxima());
+}
+function tiraReserva() { if (reserva) { suelta(reserva); reserva = null; } }
+
+async function viajar(semilla, { sitio = null } = {}) {
+  semilla = normalizeSeed(semilla);
+  if (P && P.semilla === semilla && !viaje) { cierraCatalogo(); return nota('Ya estamos en ese planeta.'); }
+  const yo = ++turno, t0 = performance.now();
+  cierraCatalogo(); enfoque = null; etiqueta(null);
+  $('.rumbo b').textContent = planetSpec(semilla).meta.designacion;
+  document.body.classList.add('viajando'); $('#ficha').classList.remove('abierta'); $('#asa').setAttribute('aria-expanded', 'false');
+  if (!viaje || viaje.fase === 'llegada') viaje = { fase: P ? 'salida' : 'crucero', t: 0 };
+  if (quieto) lienzo.style.opacity = 0;
+  mando.enabled = false;
+  let N;
+  if (reserva?.semilla === semilla) { N = reserva; reserva = null; } else { tiraReserva(); N = crea(semilla); }
+  await N.lista;
+  await espera(Math.max(0, (quieto ? 380 : P ? 1150 : 0) - (performance.now() - t0)));
+  if (yo !== turno) { suelta(N); return; }
+  if (sitio == null) { historial.splice(puesto + 1); historial.push(semilla); puesto = historial.length - 1; } else puesto = sitio;
+  $('#anterior').disabled = puesto < 1;
+  llega(N);
+}
+
+const base = { r: new V3(), u: new V3(), f: new V3() }; // ejes de la cámara al llegar
+const tA = new V3(), tB = new V3(), tC = new V3(), luz = new V3(0.7, 0.3, 0.6).normalize();
+let distancia = 5, ultimoEncuadre = { centro: new V3(), radio: 1 };
+
+/** Desde dónde se mira cada mundo para que se vea lo que lo hace especial. */
+function toma(N) {
+  const claves = new Set(N.meta.anomalias.map((a) => a.clave)), v = N.visual;
+  const t = { camara: [0, 0.24, 1], sol: [0.74, 0.33, 0.6], hacia: null };
+  if (claves.has('hexagono')) t.camara = [0, 0.95, 0.62];
+  if (v.penachos?.length && !v.penachos[0].tipo) t.camara = [0, -0.2, 1]; // géiseres del polo sur
+  if (claves.has('ojo')) t.sol = [0.4, 0.26, 0.88];
+  if (claves.has('cola')) t.sol = [0.86, 0.2, 0.42];
+  if (claves.has('impacto')) t.hacia = v.relieve.cuenca;
+  if (N.meta.tipo === 'ciudad' || (N.civ?.meta.existe && N.civ.meta.nivel > 0.6)) t.sol = [0.86, 0.3, 0.12];
+  return t;
+}
+
+function encuadra() {
+  // Tamaño en pantalla según el tamaño real: un asteroide se ve pequeño y un gigante impone
+  const { H, libreW, libreH } = marco(), k = Math.log10(P.meta.radioTierras);
+  let px = Math.min(libreW * 0.9, libreH) / 2 * tope(0.74 + 0.17 * k, 0.5, 0.92);
+  if (P.meta.sistemaMultiple) px = Math.min(libreW * 0.47, libreH * 0.62) * tope(0.9 + 0.1 * k, 0.7, 1); // los sistemas dobles y triples son apaisados
+  else for (const a of P.visual.anillos) if (!a.polar) px = Math.min(px, (libreW * 0.53) / a.outer); // que los anillos quepan
+  return ultimoEncuadre.radio / Math.sin(Math.atan((px / (H / 2)) * Math.tan((FOV * Math.PI) / 360)));
+}
+
+function llega(N) {
+  const viejo = P; P = N;
+  if (viejo) { balsa.remove(viejo.planeta.group); suelta(viejo); }
+  balsa.position.set(0, 0, 0); balsa.add(N.planeta.group);
+  const rng = makeRng(N.semilla, 'cielo-demo'), par = rng.pick(NEBULOSAS);
+  uCielo.uA.value.set(par[0]); uCielo.uB.value.set(par[1]);
+  cielo.rotation.set(rng() * 6.28, rng() * 6.28, rng() * 6.28);
+  sol.material.uniforms.uCol.value.set(N.estrella.color);
+  if (CIV) ponCivilizacion(N);
+  const t = toma(N);
+  N.planeta.update(0); N.planeta.group.updateMatrixWorld(true); N.planeta.encuadre(ultimoEncuadre);
+  const dir = tA.set(...t.camara).normalize();
+  if (t.hacia) N.planeta.mesh.rotation.y = Math.atan2(dir.x, dir.z) - Math.atan2(t.hacia[0], t.hacia[2]);
+  distancia = encuadra();
+  mando.target.copy(ultimoEncuadre.centro); camara.position.copy(ultimoEncuadre.centro).addScaledVector(dir, distancia); camara.up.set(0, 1, 0); camara.lookAt(mando.target);
+  base.f.copy(dir).negate(); base.r.crossVectors(base.f, camara.up).normalize(); base.u.crossVectors(base.r, base.f);
+  N.toma = t; noche = false; $('#noche').setAttribute('aria-pressed', 'false'); giroLuz = null;
+  ponLuz(dirSol(t.sol));
+  mando.minDistance = ultimoEncuadre.radio * 0.3; mando.maxDistance = distancia * 6;
+  viaje = { fase: 'llegada', t: 0 };
+  if (quieto) { lienzo.style.opacity = 1; viaje.t = 9; }
+  pintaFicha(); $('#pie').hidden = N.gas; if (NAVE) $('#pie').href = `${NAVE}${N.meta.tipo}--${N.semilla}`;
+  apuntaVisto(N.semilla);
+  callaHash = true; location.hash = N.semilla; setTimeout(() => { callaHash = false; }, 60);
+  setTimeout(() => $('#carga').classList.add('fuera'), 60);
+  setTimeout(() => { if (P === N) document.body.classList.remove('viajando'); }, quieto ? 60 : 900);
+  setTimeout(() => { if (P === N) reservaSiguiente(); }, 3600);
+}
+
+const dirSol = (v) => new V3().addScaledVector(base.r, v[0]).addScaledVector(base.u, v[1]).addScaledVector(base.f, -v[2]).normalize();
+function ponLuz(d) { luz.copy(d); P?.planeta.setLightDirection(luz); sol.position.copy(luz).multiplyScalar(330); }
+
+let noche = false, giroLuz = null;
+function cambiaNoche(v = !noche) {
+  if (!P) return;
+  noche = v; $('#noche').setAttribute('aria-pressed', String(noche));
+  // se calcula desde donde se está mirando ahora
+  camara.updateMatrixWorld(); base.f.setFromMatrixColumn(camara.matrixWorld, 2).negate(); base.r.setFromMatrixColumn(camara.matrixWorld, 0); base.u.setFromMatrixColumn(camara.matrixWorld, 1);
+  const fin = dirSol(noche ? [0.6, 0.34, -0.72] : P.toma.sol), ini = luz.clone(), eje = tC.crossVectors(ini, fin).clone();
+  if (eje.lengthSq() < 1e-6) eje.copy(base.u); eje.normalize();
+  giroLuz = { ini, eje, ang: ini.angleTo(fin), t: 0 };
+}
+
+/* ---------- mirar una luna o un compañero ---------- */
+let enfoque = null, vuelo = null;
+function enfoca(c) {
+  if (!P || viaje) return;
+  enfoque = c; vuelo = { t: 0, de: mando.target.clone(), d0: camara.position.distanceTo(mando.target) };
+  const r = c ? c.radio() : ultimoEncuadre.radio;
+  vuelo.d1 = c ? r / Math.sin((FOV * Math.PI) / 360) / 0.62 : encuadra();
+  mando.minDistance = r * (c ? 1.3 : 0.3); mando.maxDistance = Math.max(vuelo.d0, encuadra() * 6);
+  $$('#ficha [data-cuerpo]').forEach((b) => b.setAttribute('aria-pressed', String(!!c && +b.dataset.cuerpo === c.i)));
+}
+function cuerpos() {
+  if (!P) return [];
+  const e = new V3(), hace = (x, i, clase) => ({ i, clase, meta: x.meta, mesh: x.mesh, sitio: x.group, centro: (o) => x.group.getWorldPosition(o), radio: () => (x.radio ?? 1) * x.group.getWorldScale(e).x });
+  return P.cuerpos ??= [...(P.planeta.companions ?? []).map((c, i) => hace(c, i, 'compañero')), ...(P.planeta.moons ?? []).map((c, i) => hace(c, i + 10, 'luna'))];
+}
+
+/* ------------------------------------------------------------------ */
+/*  Civilizaciones                                                      */
+/* ------------------------------------------------------------------ */
+const pideCiv = import(VECINOS + 'civilizaciones.js').then((m) => { CIV = m; if (P && !P.civ) { ponCivilizacion(P); pintaCiv(); } }).catch(() => {});
+const habitado = (meta, semilla) => !!(meta.civilizacion || CIV?.civilizationSpec(semilla, meta).existe);
+function ponCivilizacion(N, forzada = false) {
+  if (!CIV || N.civ || !(forzada || habitado(N.meta, N.semilla))) return;
+  try {
+    N.civ = CIV.createCivilization(N.semilla, N.meta, { star: { position: sol.position, radius: 9 }, detalle: calidad });
+    N.civ.attach(N.planeta, { scene: escena }); N.civ.setResolution(R.getDrawingBufferSize(new THREE.Vector2()).y);
+  } catch (e) { console.warn('[civilizaciones]', e); N.civ = null; }
+}
+
+/* ------------------------------------------------------------------ */
+/*  La ficha                                                            */
+/* ------------------------------------------------------------------ */
+const REFERENCIAS = [['Júpiter', 11.21, '#e6c9a0', '#8d6242'], ['Tierra', 1, '#69b1ee', '#173f77'], ['Luna', 0.2727, '#d3d0dc', '#6d6980']];
+function dibujaEscala(m, v) {
+  const R0 = m.radioTierras, col = colorDe(v), osc = col.clone().multiplyScalar(0.2);
+  const lista = [[m.nombre.split(/[ -]/)[0], R0, hex(col), hex(osc), 1], ...REFERENCIAS.filter(([n]) => n === 'Tierra' || (n === 'Júpiter' ? R0 > 3.2 : R0 < 0.55))];
+  const mayor = Math.max(...lista.map((x) => x[1])), letra = 6.5; let esc1 = 40 / mayor;
+  const anchos = () => lista.map((x) => Math.max(x[1] * esc1 * 2, x[0].length * letra)); let total = () => anchos().reduce((s, a) => s + a, 0) + 16 * (lista.length - 1);
+  while (total() > 306 && esc1 * mayor > 12) esc1 *= 0.94;
+  const A = anchos(), alto = mayor * esc1 * 2; let x = (306 - total()) / 2;
+  const formas = lista.map(([n, r, c1, c2, yo], i) => {
+    const px = Math.max(1.1, r * esc1), cx = x + A[i] / 2; x += A[i] + 16;
+    return `<radialGradient id="es${i}" cx=".68" cy=".34" r=".85"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient><circle cx="${cx.toFixed(1)}" cy="${(alto - px + 2).toFixed(1)}" r="${px.toFixed(1)}" fill="url(#es${i})"/><text x="${cx.toFixed(1)}" y="${(alto + 17).toFixed(1)}"${yo ? ' class="yo"' : ''}>${esc(n)}</text>`;
+  }).join('');
+  const caben = R0 >= 1 ? R0 ** 3 : 1 / R0 ** 3, frase = R0 > 0.93 && R0 < 1.07 ? 'Casi idéntico a la Tierra en tamaño.' : R0 >= 1.07 ? (caben < 1.95 ? `Es ${num(R0, 2)} veces más ancho que la Tierra.` : `Dentro cabrían ${num(redondea(caben))} Tierras.`) : (caben < 1.95 ? `Es algo más pequeño que la Tierra.` : `En la Tierra cabrían ${num(redondea(caben))} como este.`);
+  return `<div class="escala"><svg viewBox="0 0 306 ${(alto + 22).toFixed(0)}" role="img" aria-label="${esc(m.nombre)} mide ${num(R0, 2)} veces la Tierra">${formas}</svg><p>${frase}</p></div>`;
+}
+const redondea = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; };
+
+function pintaFicha() {
+  const { meta: m, visual: v } = P, caja = $('#ficha .cuerpo');
+  const lore = m.loreFrases.filter((f) => !m.anomalias.some((a) => a.descripcion === f)).join(' ');
+  const etiquetas = [...m.etiquetas]; if (m.tipo !== 'ciudad') etiquetas.push(m.estado);
+  const comp = m.sistemaMultiple?.miembros ?? [], colC = v.multiple?.companeros ?? [];
+  const boton = (i, x, v, clase) => `<li><button data-cuerpo="${i}" aria-pressed="false" title="Acercarse"><span class="punto" style="background:${hex(colorDe(v))}"></span><span>${esc(x.nombre)}<small>${esc(clase)} · ${esc(x.descripcionTipo)}</small></span></button></li>`;
+  const familia = PLANET_TYPES[m.tipo]?.nombre ?? m.tipoNombre;
+  caja.innerHTML = `
+    <p class="desig">${esc(m.designacion)} · Sector ${esc(m.sector)}</p>
+    <h1${m.nombre.length > 14 ? ' class="largo"' : ''}>${esc(m.nombre)}</h1>
+    <p class="tipo">${esc(m.descripcionTipo)}</p>
+    <div class="tags">${etiquetas.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    <p class="lore">${esc(lore)}</p>
+    ${m.anomalias.map((a) => `<div class="aviso"><b>${esc(a.nombre)}</b>${esc(a.descripcion)}</div>`).join('')}
+    ${comp.length || m.lunas.length ? `<h2>${comp.length ? 'A su lado' : m.lunas.length > 1 ? `${m.lunas.length} lunas` : 'Su luna'}</h2><ul class="lista">${comp.map((c, i) => boton(i, c, colC[i]?.visual, 'Compañero')).join('')}${m.lunas.map((l, i) => boton(i + 10, l, v.moons[i]?.visual, 'Luna')).join('')}</ul>` : ''}
+    <h2>Tamaño</h2>${dibujaEscala(m, v)}
+    <h2>Lecturas</h2>
+    <dl class="kv">
+      <dt>Radio</dt><dd>${num(m.radioKm)}\u00a0km</dd>
+      <dt>Gravedad</dt><dd>${num(m.gravedad, 2)}\u00a0g · ${esc(m.gravedadDesc.toLowerCase())}</dd>
+      <dt>Temperatura</dt><dd>${num(m.temperatura)}\u00a0°C</dd>
+      <dt>Día</dt><dd>${esc(m.duracionDiaTexto)}</dd>
+      <dt>Atmósfera</dt><dd>${esc(m.atmosfera)}</dd>
+      <dt>Hecho de</dt><dd>${esc(m.composicion.charAt(0).toLowerCase() + m.composicion.slice(1))}</dd>
+      <dt>Su sol</dt><dd>${esc(P.estrella.nombre.toLowerCase())}</dd>
+      <dt>Habitabilidad</dt><dd><span class="barra"><i style="width:${m.habitabilidad}%"></i></span>${m.habitabilidad}\u00a0%</dd>
+    </dl>
+    <section class="civ" id="civ"></section>
+    <div class="pie"><button data-otro>Otro ${esc(minus(familia))}</button><button data-copia title="Copiar la semilla de este planeta">Semilla: ${esc(P.semilla)}</button></div>`;
+  caja.scrollTop = 0; $('#semillaA').value = '';
+  $('[data-otro]', caja).onclick = () => { const s = busca((x) => x.tipo === m.tipo, historial); if (s) viajar(s); };
+  $('[data-copia]', caja).onclick = async () => { try { await navigator.clipboard.writeText(P.semilla); nota('Semilla copiada. Escríbela en «Tu palabra» y volverás a este planeta.'); } catch { nota(`La semilla es: ${P.semilla}`); } };
+  $$('[data-cuerpo]', caja).forEach((b) => { b.onclick = () => { const c = cuerpos().find((x) => x.i === +b.dataset.cuerpo); enfoca(enfoque?.i === c?.i ? null : c); if (estrecha.matches) abreFicha(false); }; });
+  pintaCiv();
+}
+const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+let sube = null; // la historia de una civilización recién sembrada, avanzando sola
+function pintaCiv() {
+  const caja = $('#civ'); if (!caja || !P || !CIV) return;
+  sube = null;
+  if (!P.civ) {
+    caja.innerHTML = `<h2>Civilización</h2><p>Aquí no vive nadie, que se sepa.</p><div class="fila"><button>Sembrar una civilización</button></div>`;
+    $('button', caja).onclick = () => {
+      ponCivilizacion(P, true); if (!P.civ) return nota('Esta vez no ha prendido.');
+      P.civ.setEstado('viva'); P.civ.setNivel(0.02); pintaCiv(); sube = { n: 0.02, fin: 1.7 }; if (!noche) cambiaNoche(true);
+    };
+    return;
+  }
+  caja.innerHTML = `<h2>Civilización</h2><div class="aviso oro"><b></b><span></span></div><p class="lore"></p>
+    <label for="historia">Su historia, de las primeras hogueras a las estrellas</label><input id="historia" type="range" min="0" max="3" step="0.01"><div class="hitos"><span>Hogueras</span><span>Planeta</span><span>Estrella</span><span>Galaxia</span></div>
+    <div class="fila"><button data-ruinas aria-pressed="false">Ver la casa vacía</button></div>`;
+  const r = $('#historia'); r.value = P.civ.nivel;
+  r.oninput = () => { sube = null; P.civ.setNivel(+r.value); textosCiv(); };
+  $('[data-ruinas]', caja).onclick = (e) => { const ex = P.civ.estado !== 'extinta'; P.civ.setEstado(ex ? 'extinta' : 'viva'); e.target.setAttribute('aria-pressed', String(ex)); textosCiv(); };
+  $('[data-ruinas]', caja).setAttribute('aria-pressed', String(P.civ.estado === 'extinta'));
+  textosCiv();
+}
+function textosCiv() {
+  const caja = $('#civ'), c = P?.civ?.meta; if (!caja || !c || !$('.aviso b', caja)) return;
+  $('.aviso b', caja).textContent = c.nombre ?? 'Alguien vive aquí';
+  $('.aviso span', caja).textContent = `${c.eraNombre ?? ''}${c.kardashev && c.kardashev !== '—' ? ` (${c.kardashev})` : ''}${c.poblacion && c.estado !== 'extinta' ? `. Población: ${c.poblacion}` : ''}`;
+  $('.lore', caja).textContent = c.lore ?? '';
+}
+
+function abreFicha(si = !$('#ficha').classList.contains('abierta')) { $('#ficha').classList.toggle('abierta', si); const a = $('#asa'); a.setAttribute('aria-expanded', String(si)); a.setAttribute('aria-label', si ? 'Plegar la ficha' : 'Desplegar la ficha'); if (!si) $('.cuerpo').scrollTop = 0; }
+$('#asa').onclick = () => abreFicha();
+
+/* ------------------------------------------------------------------ */
+/*  Catálogo                                                            */
+/* ------------------------------------------------------------------ */
+let opciones = [];
+function haceCatalogo() {
+  const tipos = (f) => Object.entries(PLANET_TYPES).filter(([, t]) => t.familia === f).map(([k, t]) => ({ clave: k, nombre: t.nombre, texto: LEMAS[k] ?? '', vale: (m) => m.tipo === k }));
+  const secciones = [
+    ['Mundos', tipos('natural')], ['Gigantes y brumas', tipos('gas')], ['Hechos de un solo material', tipos('mineral')],
+    ['Con alguien dentro', [...tipos('ciudad'), ...(CIV ? [{ clave: 'habitado', nombre: 'Mundos habitados', texto: 'Luces en la noche y alguien que saluda', vale: (m, s) => m.tipo !== 'ciudad' && habitado(m, s) }] : [])]],
+    ['Rarezas', Object.entries(RAREZAS).map(([k, [nombre, texto]]) => ({ clave: k, nombre, texto, vale: (m) => m.anomalias.some((a) => a.clave === k) }))],
   ];
-  $('data').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
-  $('moons').innerHTML = meta.lunas.length
-    ? 'Lunas: ' + meta.lunas.map((l) => `<strong>${esc(l.nombre)}</strong> (${esc(l.tipoNombre.toLowerCase())}, ${fmt(l.radioKm)} km)`).join(' · ')
-    : 'Sin lunas conocidas.';
-  $('seedInput').value = meta.seed;
-  document.title = `${meta.nombre} · Cartografía Malkevnia`;
+  const tamanos = TAMANOS.map((t) => ({ clave: t, nombre: t, vale: (m) => m.claseTamano === t }));
+  opciones = [...secciones.flatMap((s) => s[1]), ...tamanos]; let i = 0;
+  const carta = (o) => { const k = ORDEN_MINIS.indexOf(o.clave); return `<button class="carta" data-i="${i++}" aria-pressed="${filtro?.clave === o.clave}"><span class="mini" style="background-position:${(k % 8) / 7 * 100}% ${Math.floor(k / 8) / 5 * 100}%"></span><b>${esc(o.nombre)}</b><small>${esc(o.texto)}</small></button>`; };
+  $('.hoja').innerHTML = `<header><h2>Catálogo</h2><button data-cierra>Cerrar</button></header>
+    <div class="intro"><p>Elige una clase y saltamos a un mundo así. «Siguiente planeta» seguirá buscando de esa clase hasta que quites el filtro.</p>
+      <form class="semilla"><input id="semillaB" aria-label="Semilla del planeta" placeholder="Tu palabra" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="40"><button>Ir</button></form></div>
+    ${secciones.map(([t, l]) => `<h3>${t}</h3><div class="rejilla">${l.map(carta).join('')}</div>`).join('')}
+    <h3>Por tamaño</h3><div class="chips">${tamanos.map((o) => `<button data-i="${i++}" aria-pressed="${filtro?.clave === o.clave}">${o.nombre}</button>`).join('')}</div>`;
+  $('[data-cierra]').onclick = cierraCatalogo;
+  $$('.hoja [data-i]').forEach((b) => { b.onclick = () => { const o = opciones[+b.dataset.i], s = busca(o.vale, historial); if (!s) return nota('No he encontrado ninguno. Prueba otra vez.'); ponFiltro(o); viajar(s); }; });
+  $$('.hoja form').forEach(conSemilla);
 }
-
-function show(seed, push = true) {
-  seed = normalizeSeed(seed);
-  canvas.classList.add('jump');
-  setTimeout(() => canvas.classList.remove('jump'), 180);
-  if (planet) planet.dispose();
-  planet = generatePlanet(seed, { detail: innerWidth < 720 ? 'media' : 'alta' });
-  scene.add(planet.group);
-  const a = new THREE.Color(0x3a2470);
-  if (planet.visual?.atmoColor != null) a.lerp(new THREE.Color(planet.visual.atmoColor), 0.35);
-  nebMat.uniforms.uA.value.copy(a);
-  render(planet.meta);
-  if (push) { visited.splice(histIndex + 1); visited.push(seed); histIndex = visited.length - 1; }
-  if (location.hash.slice(1) !== seed) { try { window.history.replaceState(null, '', '#' + seed); } catch { location.hash = seed; } }
-  const far = planet.meta.lunas.length || planet.meta.anillos;
-  controls.maxDistance = far ? 22 : 14;
-}
-
-function next() {
-  if (histIndex < visited.length - 1) { histIndex++; show(visited[histIndex], false); }
-  else show(randomSeed());
-}
-function prev() { if (histIndex > 0) { histIndex--; show(visited[histIndex], false); } }
-
-let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2200); }
-
-$('next').addEventListener('click', next);
-$('prev').addEventListener('click', prev);
-$('seedForm').addEventListener('submit', (e) => { e.preventDefault(); show($('seedInput').value); });
-$('copy').addEventListener('click', async () => {
-  const s = planet.meta.seed;
-  try { await navigator.clipboard.writeText(s); toast(`Semilla «${s}» copiada`); }
-  catch { const i = $('seedInput'); i.focus(); i.select(); toast('Selecciona y copia la semilla'); }
+let antesFoco = null;
+function abreCatalogo() { haceCatalogo(); antesFoco = document.activeElement; $('#catalogo').hidden = false; $('.hoja').scrollTop = 0; $('[data-cierra]').focus({ preventScroll: true }); }
+function cierraCatalogo() { if ($('#catalogo').hidden) return; $('#catalogo').hidden = true; antesFoco?.focus?.({ preventScroll: true }); }
+$('#catalogo').addEventListener('pointerdown', (e) => { if (e.target.id === 'catalogo') cierraCatalogo(); });
+$('#catalogo').addEventListener('keydown', (e) => { // el foco no se escapa del catálogo
+  if (e.key !== 'Tab') return; const f = $$('.hoja :is(button,input)').filter((x) => x.offsetParent), a = f[0], z = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
 });
+function ponFiltro(o) { filtro = o; tiraReserva(); const c = $('#filtro'); c.hidden = !o; if (o) $('b', c).textContent = minus(o.nombre); }
+$('#filtro button').onclick = () => ponFiltro(null);
+
+/* ------------------------------------------------------------------ */
+/*  Explorar a pie                                                      */
+/* ------------------------------------------------------------------ */
+let paseando = null;
+const NAVE = $('meta[name=suelo]')?.content;
+if (NAVE) { const a = document.createElement('a'); Object.assign(a, { id: 'pie', className: 'boton', target: '_blank', rel: 'noopener', title: 'Aterriza en este mundo con la Libélula, dentro de la nave' }); a.innerHTML = '<span>Explorar a pie</span>'; $('#pie').replaceWith(a); }
+async function aPie() {
+  if (!P || P.gas || viaje || paseando) return;
+  const capa = $('#paseo'), { meta, visual, estrella } = P; paseando = {};
+  capa.innerHTML = `<canvas></canvas><div class="carga"><b>${esc(meta.nombre)}</b><p>Bajando con la Libélula…</p><i></i></div>`; capa.hidden = false;
+  const velo = $('.carga', capa); let vista = null, acabado = false;
+  const volver = (motivo) => {
+    if (acabado) return; acabado = true; paseando = null;
+    try { vista?.dispose(); } catch (e) { console.warn('[a pie]', e); }
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    capa.hidden = true; capa.replaceChildren(); arranca(); if (motivo) nota(motivo);
+  };
+  paseando.volver = volver; para();
+  try {
+    const [S, C] = await Promise.all([import(VECINOS + 'superficies.js'), import(VECINOS + 'controles-moviles.js').catch(() => null)]);
+    vista = await S.explorar($('canvas', capa), { meta, visual }, {
+      calidad, contenedor: capa, controles: C, zTactil: 6, botonVolver: true, estrella: estrella.color,
+      onCarga: (k, t) => { velo.style.setProperty('--k', k); if (t) $('p', velo).textContent = t; },
+      onReturn: () => volver(), _salir: () => volver(), onError: (e) => { console.warn('[a pie]', e); volver('Se ha perdido la imagen y hemos vuelto a la órbita.'); },
+    });
+    if (acabado || !vista) { vista?.dispose?.(); return; }
+    vista.start(); velo.classList.add('fuera'); setTimeout(() => velo.remove(), 1000);
+  } catch (e) { console.warn('[a pie]', e); volver('Aquí no hemos podido aterrizar. Prueba con otro mundo.'); }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Marco, bucle y resolución                                           */
+/* ------------------------------------------------------------------ */
+let W = 1, H = 1, pr = 1; const prMax = Math.min(devicePixelRatio || 1, 2); pr = prMax;
+/** Hueco que dejan libre los paneles, en píxeles, y hacia dónde hay que correr el centro. */
+function marco() {
+  const limpia = document.body.classList.contains('limpia');
+  if (estrecha.matches) {
+    const f = $('#ficha'), alto = limpia ? 0 : f.classList.contains('abierta') ? Math.min(H * 0.62, 560) : 104, abajo = 56 + alto, arriba = 64;
+    return { W, H, libreW: W, libreH: Math.max(120, H - abajo - arriba), dx: 0, dy: (arriba - abajo) / 2 };
+  }
+  const izq = limpia ? 0 : Math.min(tope(W * 0.27, 300, 380) + 16, W * 0.45);
+  return { W, H, libreW: W - izq, libreH: H - 96, dx: izq / 2, dy: 4 };
+}
+const corre = { x: 0, y: 0, listo: false };
+function mide() {
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  R.setPixelRatio(pr); R.setSize(W, H, false); camara.aspect = W / H; camara.updateProjectionMatrix();
+  cielo.userData.px.value = pr; P?.civ?.setResolution(H * pr);
+}
+addEventListener('resize', () => { mide(); if (P && !viaje && !enfoque) { distancia = encuadra(); camara.position.sub(mando.target).setLength(distancia).add(mando.target); } });
+
+let mal = 0, suma = 0, n = 0, tCambio = 0, subidas = 0;
+function adapta(ms, t) {
+  if (globalThis.MK_FIJO || document.hidden || viaje || !P?.planeta.listo) { suma = n = 0; return; }
+  if (ms > 250 && ++mal < 3) return; if (ms <= 250) mal = 0; // un parón suelto no cuenta; varios seguidos son un equipo lento
+  suma += Math.min(ms, 400); if (++n < 45 && suma < 1500) return;
+  const m = suma / n; suma = n = 0;
+  if (m > 21 && pr > 0.6 && t - tCambio > 900) { pr = Math.max(0.6, pr * (m > 45 ? 0.65 : 0.85)); tCambio = t; mide(); }
+  else if (m < 14.5 && pr < prMax - 0.02 && t - tCambio > 6000 && subidas < 3) { pr = Math.min(prMax, pr * 1.12); subidas++; tCambio = t; mide(); }
+}
+
+let antes = 0, warp = 0, ultimaAccion = 0;
+const aux = { centro: new V3(), radio: 1 };
+function cuadro(t) {
+  const ms = antes ? t - antes : 16; antes = t; const dt = Math.min(ms / 1000, 0.05);
+  // el viaje
+  const fuerza = viaje && viaje.fase !== 'llegada' && !quieto ? 1 : 0;
+  warp += (fuerza - warp) * (1 - Math.exp(-dt * (fuerza ? 5 : 3.2))); if (warp < 0.002) warp = 0;
+  uSalto.uF.value = warp; uSalto.uAv.value += dt * (0.25 + 1.5 * warp); uSalto.malla.visible = warp > 0;
+  if (viaje) {
+    viaje.t += dt;
+    if (viaje.fase === 'salida') {
+      // el planeta queda atrás: pasa por un lado de la nave
+      const k = Math.min(1, viaje.t / 0.8), e = k * k * k; camara.getWorldDirection(tA); tB.setFromMatrixColumn(camara.matrixWorld, 0);
+      const d = camara.position.distanceTo(mando.target);
+      balsa.position.copy(tA).multiplyScalar(-0.92 * d * e).addScaledVector(tB, 0.95 * d * e); if (k >= 1) { viaje.fase = 'crucero'; balsa.visible = false; }
+    } else if (viaje.fase === 'llegada') {
+      balsa.visible = true; const k = Math.min(1, viaje.t / 2.1), e = (1 - k) ** 4;
+      balsa.position.copy(base.f).multiplyScalar(distancia * 16 * e);
+      if (k >= 1) { viaje = null; balsa.position.set(0, 0, 0); mando.enabled = true; ultimaAccion = t; if (primera) { primera = false; ensenaPista(); } }
+    }
+  }
+  if (giroLuz) { giroLuz.t += dt / (quieto ? 0.01 : 2.2); const k = suave(Math.min(1, giroLuz.t)); ponLuz(tA.copy(giroLuz.ini).applyAxisAngle(giroLuz.eje, giroLuz.ang * k)); if (giroLuz.t >= 1) giroLuz = null; }
+  if (sube && P?.civ) { sube.n = Math.min(sube.fin, sube.n + dt * 0.28); P.civ.setNivel(sube.n); const r = $('#historia'); if (r) r.value = sube.n; if ((sube.c = (sube.c ?? 0) + dt) > 0.5 || sube.n >= sube.fin) { sube.c = 0; textosCiv(); } if (sube.n >= sube.fin) sube = null; }
+  if (P) { P.planeta.update(dt); P.civ?.update(dt); }
+
+  // la cámara acompaña a lo que se mira, que se mueve
+  if (P && !viaje) {
+    if (enfoque) { enfoque.centro(aux.centro); aux.radio = enfoque.radio(); } else P.planeta.encuadre(aux);
+    if (vuelo) {
+      vuelo.t += dt / (quieto ? 0.01 : 1.5); const k = suave(Math.min(1, vuelo.t)); tA.copy(camara.position).sub(mando.target).normalize();
+      mando.target.lerpVectors(vuelo.de, aux.centro, k); camara.position.copy(mando.target).addScaledVector(tA, vuelo.d0 * (vuelo.d1 / vuelo.d0) ** k); if (vuelo.t >= 1) vuelo = null;
+    } else { tB.copy(aux.centro).sub(mando.target); if (!enfoque) tB.multiplyScalar(1 - Math.exp(-dt * 2.5)); mando.target.add(tB); camara.position.add(tB); }
+    mando.autoRotate = !quieto && !vuelo && t - ultimaAccion > 6000;
+    mando.update(dt);
+  }
+  const fov = FOV + warp * 26; if (Math.abs(camara.fov - fov) > 0.01) camara.fov = fov;
+  const q = marco(), a = corre.listo ? 1 - Math.exp(-dt * 6) : 1; corre.x += (q.dx - corre.x) * a; corre.y += (q.dy - corre.y) * a; corre.listo = true;
+  camara.setViewOffset(W, H, -corre.x * (1 - warp), -corre.y * (1 - warp), W, H);
+  cielo.position.copy(camara.position); uCielo.uK.value += ((uCielo.uMapa.value ? 1 : 0) - uCielo.uK.value) * (1 - Math.exp(-dt * 2));
+  R.render(escena, camara);
+  adapta(ms, t);
+}
+const arranca = () => { pausado = false; antes = 0; mide(); R.setAnimationLoop(cuadro); };
+const para = () => { pausado = true; R.setAnimationLoop(null); };
+
+let primera = true;
+function ensenaPista() { const p = $('#pista'); p.textContent = tactil ? 'Arrastra para girar, pellizca para acercarte. Toca la ficha para saber más.' : 'Arrastra para girar y usa la rueda para acercarte. Las lunas también se pueden visitar.'; p.classList.add('on'); setTimeout(() => p.classList.remove('on'), 7000); }
+
+/* ---------- señalar y pulsar lunas y compañeros ---------- */
+const rayo = new THREE.Raycaster(), raton = new THREE.Vector2(); let tRaton = 0, baja = null;
+function bajoElRaton(e) {
+  if (!P || viaje) return null;
+  raton.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2); rayo.setFromCamera(raton, camara);
+  const L = cuerpos(), mallas = [P.planeta.mesh, ...L.map((c) => c.mesh)], h = rayo.intersectObjects(mallas, false)[0];
+  return h ? L.find((c) => c.mesh === h.object) ?? 'planeta' : null;
+}
+function etiqueta(c, e) { const x = $('#etiqueta'), si = !!c && c !== 'planeta'; x.classList.toggle('on', si); lienzo.classList.toggle('apunta', si); if (si) { x.textContent = c.meta?.nombre ?? ''; x.style.transform = `translate(${Math.min(e.clientX + 14, W - 190)}px,${e.clientY + 14}px)`; } }
+lienzo.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || e.buttons || performance.now() - tRaton < 60) return; tRaton = performance.now(); etiqueta(bajoElRaton(e), e); });
+lienzo.addEventListener('pointerleave', () => etiqueta(null));
+lienzo.addEventListener('pointerdown', (e) => { baja = { x: e.clientX, y: e.clientY, t: performance.now() }; ultimaAccion = performance.now(); etiqueta(null); if (estrecha.matches && $('#ficha').classList.contains('abierta')) abreFicha(false); });
+lienzo.addEventListener('pointerup', (e) => { ultimaAccion = performance.now(); if (!baja || Math.hypot(e.clientX - baja.x, e.clientY - baja.y) > 7 || performance.now() - baja.t > 400) return; const c = bajoElRaton(e); if (c === 'planeta') { if (enfoque) enfoca(null); } else if (c) enfoca(c); });
+lienzo.addEventListener('wheel', () => { ultimaAccion = performance.now(); vuelo = null; }, { passive: true });
+
+/* ---------- mandos ---------- */
+const siguiente = () => { if (puesto < historial.length - 1) return viajar(historial[puesto + 1], { sitio: puesto + 1 }); return viajar(reserva && !viaje ? reserva.semilla : proxima()); };
+const anterior = () => { if (puesto > 0) viajar(historial[puesto - 1], { sitio: puesto - 1 }); };
+function conSemilla(f) { f.onsubmit = (e) => { e.preventDefault(); const i = $('input', f), s = normalizeSeed(i.value); if (!i.value.trim() || !s) return i.focus(); i.blur(); i.value = ''; viajar(s); }; }
+$$('.arriba form').forEach(conSemilla);
+$('#siguiente').onclick = siguiente; $('#anterior').onclick = anterior; $('#abreCatalogo').onclick = abreCatalogo; $('#noche').onclick = () => cambiaNoche(); if (!NAVE) $('#pie').onclick = aPie;
+function limpia(v = !document.body.classList.contains('limpia')) { document.body.classList.toggle('limpia', v); const b = $('#ocultar'); b.setAttribute('aria-pressed', String(v)); b.firstChild.textContent = v ? 'Mostrar textos' : 'Ocultar textos'; b.setAttribute('aria-label', b.textContent); b.classList.toggle('ver', v); if (P && !viaje && !enfoque) enfoca(null); }
+$('#ocultar').onclick = () => limpia();
 addEventListener('keydown', (e) => {
-  if (e.target.closest && e.target.closest('input,button,form')) return;
-  if (e.code === 'Space' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
-  if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+  if (paseando || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;
+  const abierto = !$('#catalogo').hidden;
+  if (e.key === 'Escape') { if (abierto) cierraCatalogo(); else if (document.body.classList.contains('limpia')) limpia(false); else if (enfoque) enfoca(null); e.target.blur?.(); return; }
+  if (abierto || e.repeat) return;
+  if (e.key === 'ArrowRight' || (e.key === ' ' && e.target.tagName !== 'BUTTON')) { e.preventDefault(); siguiente(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); anterior(); } else if (/^c$/i.test(e.key)) abreCatalogo(); else if (/^h$/i.test(e.key)) limpia(); else if (/^n$/i.test(e.key)) cambiaNoche();
 });
-addEventListener('hashchange', () => { const s = location.hash.slice(1); if (s && planet && s !== planet.meta.seed) show(s); });
+let callaHash = false;
+const deHash = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* dirección rota */ } return h ? normalizeSeed(h) : ''; };
+addEventListener('hashchange', () => { if (callaHash || paseando) return; const s = deHash(); if (s && s !== P?.semilla) { const i = historial.lastIndexOf(s); viajar(s, i >= 0 ? { sitio: i } : {}); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) antes = 0; });
 
-function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  // En pantallas estrechas alejamos la cámara para que el planeta quepa
-  const want = w / h < 0.9 ? 6.4 / Math.max(0.55, (w / h) * 1.1) : 6.4;
-  if (Math.abs(camera.position.length() - want) > 0.5 && !resize.done) camera.position.setLength(want);
-  resize.done = true;
-  // Desplaza el encuadre para que el planeta no quede bajo la ficha
-  if (w >= 720) camera.setViewOffset(w, h, -Math.min(220, w * 0.16), 0, w, h);
-  else camera.setViewOffset(w, h, 0, h * 0.17, w, h);
-  camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize);
-resize();
-
-show(location.hash.length > 1 ? location.hash.slice(1) : 'malkevnia');
-
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
-  controls.update();
-  planet?.update(dt);
-  renderer.render(scene, camera);
-});
+arranca();
+globalThis.visor = { get P() { return P; }, get viaje() { return viaje; }, get resolucion() { return pr; }, R, escena, camara, mando, viajar, siguiente, enfoca, cuerpos, busca, planetSpec, cambiaNoche, aPie, abreCatalogo };
+await Promise.race([pideCiv, espera(1500)]);
+viajar(deHash() || proxima());
 </script>
+</body>
+</html>
