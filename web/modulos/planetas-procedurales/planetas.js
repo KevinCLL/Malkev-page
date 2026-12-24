@@ -2328,6 +2328,9 @@ vec3 rotEje(vec3 v,vec3 e,float a){float c=cos(a),s=sin(a);return v*c+cross(e,v)
 
 const CUBO_GLSL = /* glsl */`
 uniform int uCara;uniform float uTam;varying vec2 vUv;
+// Siempre vale 0. En Windows los sombreadores pasan por Direct3D, que copia el cuerpo de un bucle tantas veces como
+// vueltas sabe que da: un planeta tardaba hasta 16 s en compilar. Si el bucle empieza aquí, no lo sabe y lo mete una vez.
+uniform int uCero;
 vec3 dirCubo(int f,vec2 p){
   if(f==0)return vec3(1.0,-p.y,-p.x);
   if(f==1)return vec3(-1.0,-p.y,p.x);
@@ -2638,12 +2641,14 @@ void main(){
   vec3 n=normalize(dirCubo(uCara,vUv));
   vec3 t1,t2;base2(n,t1,t2);
   float e=max(1.7/uTam,0.0012);
-  float H[3];
-  for(int k=0;k<3;k++){
-    vec3 m=n;if(k==1)m=normalize(n+t1*e);if(k==2)m=normalize(n+t2*e);
-    H[k]=altura(m);
+  float h0=0.0;vec3 g=vec3(0.0);
+  for(int k=uCero;k<3;k++){
+    vec3 t=k==0?vec3(0.0):k==1?t1:t2;
+    float h=altura(k==0?n:normalize(n+t*e));
+    if(k==0)h0=h;
+    g+=(h-h0)*t;
   }
-  gl_FragColor=vec4(((H[1]-H[0])*t1+(H[2]-H[0])*t2)/e,H[0]);
+  gl_FragColor=vec4(g/e,h0);
 }`;
 
 /* ================================================================== */
@@ -3245,15 +3250,14 @@ vec4 pinta(vec3 n){
   return vec4(clamp(c,0.0,1.0),clamp(0.15+0.7*al-0.35*torm,0.0,1.0));
 }
 void main(){
+  // en los mapas pequeños los filamentos caben en menos de un téxel: con una sola muestra salían granulados
+  int N=uTam>300.0?1:4;
   vec4 s=vec4(0.0);
-  if(uTam>300.0)s=pinta(normalize(dirCubo(uCara,vUv)));
-  else{
-    // en los mapas pequeños los filamentos caben en menos de un téxel: con una sola muestra salían granulados
-    for(int k=0;k<4;k++){
-      vec2 o=k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);
-      s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)))*0.25;
-    }
+  for(int k=uCero;k<N;k++){
+    vec2 o=N==1?vec2(0.0):k==0?vec2(-0.25,-0.75):k==1?vec2(0.75,-0.25):k==2?vec2(0.25,0.75):vec2(-0.75,0.25);
+    s+=pinta(normalize(dirCubo(uCara,vUv+o/uTam)));
   }
+  s/=float(N);
   gl_FragColor=vec4(sqrt(s.rgb),s.a);
 }`;
 
@@ -3400,7 +3404,7 @@ class Horno {
     const clave = pase.tipo + '|' + Object.keys(defs).sort().map((k) => `${k}=${defs[k]}`).join(',') + '|' + (pase.variante || '');
     let m = this.moldes.get(clave);
     if (!m) {
-      const uniforms = { uCara: { value: 0 }, uTam: { value: 64 } };
+      const uniforms = { uCara: { value: 0 }, uTam: { value: 64 }, uCero: { value: 0 } };
       for (const k in pase.params) uniforms[k] = { value: pase.params[k] };
       m = {
         clave, listo: false, espera: null,
