@@ -281,7 +281,7 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
 
   const b = [0, 0, 0, 0], _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = V3(), _s = V3(), _n = V3(), _up = V3(0, 1, 0);
   function vetado(x, z, R) {
-    if (Math.hypot(x, z) < campo.pad.r + 5 + R) return true;
+    if (Math.hypot(x, z) < (R < 0.9 ? campo.pad.cubierta + 5 : campo.pad.r + 5) + R) return true; // lo grande, más lejos: que no tape las vistas
     for (const c of campo.cuevas) { const k = c.corredor; if (Math.hypot(x - c.cx, z - c.cz) < (c.boca || 8) + R) return true; if (k) { const rx = x - k.x0, rz = z - k.z0, u = rx * k.dx + rz * k.dz, v = -rx * k.dz + rz * k.dx; if (u > -k.largo - 5 - R && u < 3 + R && Math.abs(v) < k.ancho + 1.5 + R) return true; } }
     return false;
   }

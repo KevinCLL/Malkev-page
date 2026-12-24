@@ -87,13 +87,13 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
   if (liquido) raiz.add(liquido.mesh);
   const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
   if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); }
-  const hierba = crearHierba(P, U, Q, uPerfil, mapa);
+  const hierba = crearHierba(P, U, Q, uPerfil, mapa, campo);
   if (hierba) raiz.add(hierba.grupo);
   const fauna = crearFauna(P, U, campo, Q, flora);
   if (fauna) raiz.add(fauna.grupo);
   const clima = crearParticulas(P, U, campo, Q, mapa);
   if (clima) raiz.add(clima.grupo);
-  const base = crearBase(P, U, campo, opts, uPerfil);
+  const base = crearBase(P, U, campo, opts, uPerfil, Q);
   raiz.add(base.grupo);
 
   const listeners = [];

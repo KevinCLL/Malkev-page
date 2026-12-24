@@ -1,6 +1,6 @@
 # Superficies planetarias a pie
 
-Aterriza con La Malkevnia en cualquier planeta del proyecto, baja y explóralo andando en primera persona. El paisaje sale
+Baja en la Libélula, la lanzadera de La Malkevnia, a cualquier planeta del proyecto y explóralo andando en primera persona. El paisaje sale
 de la semilla y de los datos del planeta: mismo planeta, mismo paisaje, siempre.
 
 Terreno procedural con detalle progresivo hasta el horizonte, cielo y atmósfera con los colores del planeta (soles, lunas,
@@ -27,9 +27,9 @@ planeta. Un enlace como `#tundra--pino` abre ese mundo.
 |---|---|
 | `superficies.js` | El módulo, en un solo fichero ES. **Generado**: no se edita, se construye con `./build.sh`. |
 | `montaje.js` | Extensión para la nave unificada (`export default montar(M)`). |
-| `fotos/` | Fotos de los destinos de la lanzadera, hechas dentro del propio juego: una por mundo para la carga y `destinos.webp`, la lámina de miniaturas. |
+| `fotos/destinos.webp` | Lámina con las miniaturas de los destinos que ofrece la lanzadera, hechas dentro del propio juego. |
 | `src/` | Las piezas del módulo, en orden. Es lo que se edita. |
-| `build.sh` | Une `src/` en `superficies.js`. `./build.sh nave <ship.js>` vuelve a copiar la nave por fuera desde `universo-3d`. |
+| `build.sh` | Une `src/` en `superficies.js`. |
 | `pruebas/` | Fotos automáticas, recorrido completo y comprobación de fugas. No viaja con la nave. |
 | `demo/` | La página de la demo (solo en la rama del repositorio). `demo/empaquetar.sh <carpeta>` la junta con los módulos, lista para publicar; `demo/fotos.py` saca las fotos. |
 

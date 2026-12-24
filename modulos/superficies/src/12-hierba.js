@@ -5,7 +5,7 @@
    del mapa local, así que nace pegada al suelo y con su mismo tono.
    Según el planeta son briznas, hifas luminosas, púas de cristal…
    --------------------------------------------------------------------- */
-function crearHierba(P, U, Q, uPerfil, mapa) {
+function crearHierba(P, U, Q, uPerfil, mapa, campo) {
   const grupo = new THREE.Group(); grupo.name = 'sp-hierba';
   const F = P.flora.tipos, rng = makeRng(P.seed, 'hierba');
   const tiene = F.some((t) => /hierba|pradera|flores|arbol|bosque|helecho|arbusto|conif|setas|hongos|manglar|junco|palmer|bulbo|cristal/.test(t));
@@ -31,7 +31,7 @@ function crearHierba(P, U, Q, uPerfil, mapa) {
     const of = new Float32Array(n * 4), lado = Math.ceil(Math.sqrt(n)); for (let k = 0; k < n; k++) { of[k * 4] = ((k % lado) + r()) / lado * S; of[k * 4 + 1] = (Math.floor(k / lado) + r()) / lado * S; of[k * 4 + 2] = r(); of[k * 4 + 3] = r(); }
     g.setAttribute('aMata', new THREE.InstancedBufferAttribute(of, 4)); g.instanceCount = n;
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: cris ? 0.25 : 0.75, metalness: 0, side: THREE.DoubleSide });
-    parchear(mat, U, 'hierba', { uniforms: { ...uC, ...mapa.uniforms, uForma: { value: forma }, uAnillo: { value: new THREE.Vector4(S, r0, r1, 1) }, uKh: { value: new THREE.Vector2(kAlto, kAncho) }, uPunta: { value: punta }, uUmb: { value: new THREE.Vector2(...umbral) }, uBrillo: { value: (hifa ? 0.9 : cris ? 0.45 : P.biolum * 0.22) }, uLuzH: { value: P.florCol.luz }, uPadR: { value: 36 } },
+    parchear(mat, U, 'hierba', { uniforms: { ...uC, ...mapa.uniforms, uForma: { value: forma }, uAnillo: { value: new THREE.Vector4(S, r0, r1, 1) }, uKh: { value: new THREE.Vector2(kAlto, kAncho) }, uPunta: { value: punta }, uUmb: { value: new THREE.Vector2(...umbral) }, uBrillo: { value: (hifa ? 0.9 : cris ? 0.45 : P.biolum * 0.22) }, uLuzH: { value: P.florCol.luz }, uPadR: { value: campo.pad.cubierta + 3.5 } },
       vertPars: GLSL_MAPA + GLSL_TIERRA + 'attribute vec4 aMata;attribute vec4 aHoja;\nuniform vec4 uForma;uniform vec4 uAnillo;uniform vec2 uKh;uniform vec2 uUmb;uniform vec2 uWind;uniform float uWindK;uniform vec3 uPie;uniform float uPadR;uniform float uSnow;\nvarying vec3 vHC;varying vec3 vHN;varying vec2 vHT;\n',
       vertBegin: 'vec3 transformed=position;',
       mundo: /* glsl */`

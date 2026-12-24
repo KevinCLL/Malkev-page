@@ -282,7 +282,7 @@ function crearCampo(P) {
     get pasoFino() { return pasoFino; }, set pasoFino(v) { pasoFino = v; invalidarCache(); },
     nivelLiquido: hayLiq ? 0 : (arq === 'nubes' ? -1e5 : -1e5), liquido: hayLiq ? liq : null,
     hMin: est.min, hMax: est.max, nieve,
-    pad: { x: 0, z: 0, y: padY, r: padR }, cuevas, lomas, viento: { x: ca, z: sa },
+    pad: { x: 0, z: 0, y: padY, r: padR, cubierta: arq === 'nubes' ? 26 : 13 }, cuevas, lomas, viento: { x: ca, z: sa },
     ruido: N, ruidoBioma: NB, offset: () => ({ ox, oz }),
   };
 }

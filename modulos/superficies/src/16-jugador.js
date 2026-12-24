@@ -1,6 +1,6 @@
 
 /* ---------------------------------------------------------------------
-   Jugador: aterrizaje y despegue en La Malkevnia, y paseo en primera
+   Jugador: aterrizaje y despegue en la Libélula, y paseo en primera
    persona con la gravedad del planeta (andar, correr, saltar, propulsor
    dorsal, nadar, linterna y escáner). Mismas teclas que la nave.
    --------------------------------------------------------------------- */
@@ -9,7 +9,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   const ESC = P.estilo === 'pixel' ? 1.15 : 0.62, LIM = P.estilo ? Math.max(ESC, 0.78) : 0.78;
   const V_ANDAR = 3.9, V_CORRER = 8.2, V_NADAR = 2.6, V_SALTO = 3.5 + 1.1 * Math.min(1.6, Math.sqrt(G / 9.81));
   const liq = campo.liquido, agua = !!liq && (liq.tipo === 'agua' || liq.tipo === 'exotico'), lava = !!liq && liq.tipo === 'lava', helado = !!liq && liq.tipo === 'hielo';
-  const pos = V3(base.ascensor.x, base.yD + 0.13, base.ascensor.z), vel = V3(); // pos: los pies
+  const pos = V3(base.puerta.x, base.yD, base.puerta.z), vel = V3(); // pos: los pies
   const st = { yaw: base.vista, pitch: -0.03, enSuelo: true, nadando: false, combustible: 1, propulsor: 0, linterna: null, ojo: pos.y, paso: 0, bob: 0, aire: 0, golpe: 0, corriendo: false, rapidez: 0, giro: 0, seguro: pos.clone(), rescates: 0, dentro: false, material: 'suelo' };
   let modo = 'cargando', t = 0, saltar = false, pausado = false, vivo = true, embarcar = false; const T = {}; // modo: fase de la secuencia
   const tecla = new Set(); const tactil = { x: 0, y: 0, salto: false, correr: false }; const cols = [], luz = []; const _a = V3(), _b = V3(), _c = V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -105,7 +105,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     if (st.enSuelo && st.rapidez > 0.4) { const antes = st.paso; st.paso += st.rapidez * dt / (st.corriendo ? 2.25 : 1.55); if (Math.floor(antes) !== Math.floor(st.paso)) audio?.pisada?.(st.material, vadeo > 0.05 ? 1 : 0, st.corriendo ? 1 : 0.6); }
     if (st.nadando && st.rapidez > 0.6) { const antes = st.paso; st.paso += dt * 0.8; if (Math.floor(antes) !== Math.floor(st.paso)) audio?.pisada?.('agua', 1, 0.8); }
   }
-  function rescatar(txt, plataforma) { hud?.fundido?.(); if (plataforma) pos.set(base.ascensor.x * 1.4, base.yD, base.ascensor.z * 1.4); else pos.copy(st.seguro); vel.set(0, 0, 0); st.enSuelo = true; st.rescates = 0; st.ojo = pos.y; hud?.aviso(txt, 'rescate'); }
+  function rescatar(txt, plataforma) { hud?.fundido?.(); if (plataforma) pos.set(base.puerta.x * 1.5, base.yD, base.puerta.z * 1.5); else pos.copy(st.seguro); vel.set(0, 0, 0); st.enSuelo = true; st.rescates = 0; st.ojo = pos.y; hud?.aviso(txt, 'rescate'); }
 
   /* --- mirar, usar y escanear --- */
   const mira = { obj: null, t: 0, dist: 0 }; let escaneo = null;
@@ -114,9 +114,9 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     const a = fauna?.mirar?.(o, _b, 90); if (a) c.push({ clave: a.e.nombre, nombre: a.e.nombre, latin: a.e.latin, clase: a.e.clase, x: a.x, y: a.y, z: a.z, alto: a.alto, dist: a.dist, tipo: 'fauna', nota: a.nota, ref: a });
     const v = cuevas?.mirar?.(o, _b, 40); if (v) c.push({ ...v, tipo: 'cueva' }); c.sort((p, q) => p.dist * (p.tipo === 'fauna' ? 0.4 : 1) - q.dist * (q.tipo === 'fauna' ? 0.4 : 1)); return c[0] || null;
   }
-  const cercaAscensor = () => Math.hypot(pos.x - base.ascensor.x, pos.z - base.ascensor.z) < 2.6 && Math.abs(pos.y - base.yD) < 1.5;
+  const juntoPuerta = () => Math.hypot(pos.x - base.puerta.x, pos.z - base.puerta.z) < 1.9 && Math.abs(pos.y - base.yD) < 1.5;
   function usar() {
-    if (!terrenal() || pausado) return; if (cercaAscensor()) return subir();
+    if (!terrenal() || pausado) return; if (juntoPuerta()) return subir();
     const o = mira.obj || objetivo(); if (!o) { hud?.aviso('Nada que escanear: apunta a una planta, una roca o un animal', 'escaner'); audio?.pitido?.('nada'); return; }
     escaneo = { o, t: 0 }; audio?.pitido?.('escaneo');
   }
@@ -156,41 +156,46 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   function mirarA(obj, k = 1) { _a.copy(obj).sub(camera.position); const yaw = Math.atan2(-_a.x, -_a.z), pi = Math.atan2(_a.y, Math.hypot(_a.x, _a.z)); if (k >= 1) camera.rotation.set(pi, yaw, 0); else { let d = yaw - camera.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); camera.rotation.set(lerp(camera.rotation.x, pi, k), camera.rotation.y + d * k, 0); } }
   const alt = (x, z, m) => Math.max(P.arq === 'nubes' ? -40 : campo.altura(x, z), liq ? 0 : -1e9) + m;
   function curvaEntrada(k, out) { // la nave llega en curva por detrás de la plataforma y se queda encima
-    PA.copy(adelante).multiplyScalar(-1150).addScaledVector(derecha, lado * 420); PA.y = yB + 430; DE.copy(adelante).multiplyScalar(-420).addScaledVector(derecha, lado * 60); DE.y = yB + 150; _c.copy(adelante).multiplyScalar(-120); _c.y = yB + 62; _b.set(0, yB + 46, 0); return bezier(PA, DE, _c, _b, k, out);
+    PA.copy(adelante).multiplyScalar(-900).addScaledVector(derecha, lado * 330); PA.y = yB + 330; DE.copy(adelante).multiplyScalar(-300).addScaledVector(derecha, lado * 40); DE.y = yB + 105; _c.copy(adelante).multiplyScalar(-60); _c.y = yB + 27; _b.set(0, yB + 19, 0); return bezier(PA, DE, _c, _b, k, out);
   }
   const p0 = V3(), p1 = V3();
   function poseEntrada(k) { curvaEntrada(k, p0); curvaEntrada(Math.min(1, k + 0.012), p1); if (k > 0.985) p1.copy(p0).add(adelante); const n = base.nave; n.position.copy(p0); _a.copy(p1).sub(p0).normalize(); const yaw = Math.atan2(-_a.x, -_a.z); let d = yaw - base.rumbo; d = Math.atan2(Math.sin(d), Math.cos(d)); const f = smooth(0.72, 1, k); n.rotation.set(lerp(Math.asin(clamp(_a.y, -1, 1)) * 0.8, 0.06, f), base.rumbo + d * (1 - f), d * 0.35 * (1 - f) + Math.sin(k * 9) * 0.04 * (1 - f), 'YXZ'); return n; }
-  function camEntrada(k, dt, ini) { const n = poseEntrada(k); _c.set(lado * lerp(16, 34, k), lerp(9, 13, k), lerp(62, 50, k)); _c.applyEuler(_e.set(0, n.rotation.y, 0)); _c.add(n.position); _c.y = Math.max(_c.y, alt(_c.x, _c.z, 5)); if (ini) camera.position.copy(_c); else camera.position.lerp(_c, damp(5, dt)); MIR.copy(n.position).addScaledVector(adelante, 26 * k); MIR.y -= 5 + 8 * k; mirarA(MIR); }
-  const PUESTO = V3(); { let mejor = -1e9; for (let i = 0; i < 24; i++) { const a = base.rumbo + i / 24 * TAU, x = Math.cos(a) * 40, z = Math.sin(a) * 40, h = P.arq === 'nubes' ? base.yD - 3 : alt(x, z, 0); const n = -Math.abs(h - base.yD) * 0.6 - Math.abs(Math.cos(a) * adelante.x + Math.sin(a) * adelante.z) * 3 + (Math.cos(a) * visAd.x + Math.sin(a) * visAd.z) * 1.5; if (n > mejor) { mejor = n; PUESTO.set(x, Math.max(h + 2.0, base.yD + 0.6), z); } } }
-  const OJO0 = V3(base.ascensor.x, 0, base.ascensor.z);
+  const TRAS = V3();
+  function camEntrada(k, dt, ini) { // detrás y a un lado, a tres cuerpos de distancia; se suaviza el giro, no el avance
+    const n = poseEntrada(k); _c.set(lado * lerp(3.6, 8.5, k), lerp(2.4, 4.2, k), lerp(13.5, 11.5, k)); _c.applyEuler(_e.set(0, n.rotation.y, 0)); if (ini) TRAS.copy(_c); else TRAS.lerp(_c, damp(3.2, dt)); camera.position.copy(n.position).add(TRAS); camera.position.y = Math.max(camera.position.y, alt(camera.position.x, camera.position.z, 3)); MIR.copy(n.position).addScaledVector(adelante, 7 * k); MIR.y -= 0.4 + 2.6 * k; mirarA(MIR);
+  }
+  const PUESTO = V3(); { let mejor = -1e9; for (let i = 0; i < 24; i++) { const a = base.rumbo + i / 24 * TAU, x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6; const n = -Math.abs(Math.cos(a) * adelante.x + Math.sin(a) * adelante.z) * 3 - (Math.cos(a) * visAd.x + Math.sin(a) * visAd.z) * 1.5; if (n > mejor) { mejor = n; PUESTO.set(x, base.yD + 1.25, z); } } }
+  const OJO0 = V3(base.puerta.x, 0, base.puerta.z), CAB = V3(1.0, 0.1, -1.5).applyAxisAngle(V3(0, 1, 0), base.rumbo).add(V3(0, yB, 0)); // junto a la cabina: por ahí se sale y se entra
   function reglas(dt) {
     t += dt; const n = base.nave, e = base.est;
     if (modo === 'entrada') {
-      const D = 6.4, k = clamp(t / D, 0, 1), kk = 1 - Math.pow(1 - k, 1.7); e.posada = false; e.tren = smooth(0.8, 0.97, k); e.rampa = 0; e.vel = lerp(0.55, 0.12, kk); base.aplicar(); camEntrada(kk, dt, t === dt); const calor = clamp(P.densAtmo, 0, 1) * smooth(0.02, 0.12, k) * (1 - smooth(0.32, 0.52, k)); hud?.cine({ texto: calor > 0.25 ? 'Entrada atmosférica' : `Piloto automático · aproximación a ${P.nombre}`, sub: calor > 0.25 ? `Casco a ${fmtNum(900 + 1400 * calor)} °C` : `Altitud ${fmtNum(Math.max(0, n.position.y - base.yD - base.EJE))} m`, calor });
+      const D = 6.4, k = clamp(t / D, 0, 1), kk = 1 - Math.pow(1 - k, 1.7); e.posada = false; e.tren = 0; e.rampa = 0; e.cola = 1; e.vel = lerp(0.55, 0.12, kk); e.alas = smooth(0.42, 0.98, k); camEntrada(kk, dt, t === dt); const calor = clamp(P.densAtmo, 0, 1) * smooth(0.02, 0.12, k) * (1 - smooth(0.32, 0.52, k)); hud?.cine({ texto: calor > 0.25 ? 'Entrada atmosférica' : `Piloto automático · aproximación a ${P.nombre}`, sub: calor > 0.25 ? `Casco a ${fmtNum(900 + 1400 * calor)} °C` : `Altitud ${fmtNum(Math.max(0, n.position.y - base.yD - base.EJE))} m`, calor });
       const sac = calor * 0.35 + 0.02; camera.position.x += (Math.random() - 0.5) * sac; camera.position.y += (Math.random() - 0.5) * sac; audio?.motor?.(0.5 + calor * 0.5); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'descenso');
     } else if (modo === 'descenso') {
-      const D = 4.6, k = clamp(t / D, 0, 1), kk = easeOut(k); e.posada = false; e.tren = 1; e.rampa = 0; e.vel = lerp(0.34, 0.04, k); base.aplicar(); n.position.set(0, yB + 46 * (1 - kk), 0); n.rotation.set(0.06 * (1 - k), base.rumbo, Math.sin(t * 1.3) * 0.02 * (1 - k), 'YXZ'); if (k > 0.42 && !T.polvo) { T.polvo = true; base.levantarPolvo(); }
-      camera.position.copy(PUESTO); camera.position.y += Math.sin(t * 0.7) * 0.03; MIR.copy(n.position); MIR.y -= 3; mirarA(MIR); hud?.cine({ texto: 'Desplegando tren de aterrizaje', sub: `Altitud ${fmtNum(46 * (1 - kk), 1)} m · ${P.nombre}` }); audio?.motor?.(0.75 * (1 - k * 0.6)); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'desembarco');
+      const D = 4.4, k = clamp(t / D, 0, 1), kk = easeOut(k); e.posada = false; e.tren = smooth(0.12, 0.5, k); e.alas = 1; e.rampa = 0; e.cola = 1 - 0.55 * smooth(0.7, 1, k); e.vel = lerp(0.34, 0.04, k); n.position.set(0, yB + 19 * (1 - kk), 0); n.rotation.set(0.06 * (1 - k), base.rumbo + 0.5 * lado * (1 - ease(k)), Math.sin(t * 1.7) * 0.035 * (1 - k), 'YXZ'); if (k > 0.36 && !T.polvo) { T.polvo = true; base.levantarPolvo(); }
+      camera.position.copy(PUESTO); camera.position.y += Math.sin(t * 0.7) * 0.03; MIR.copy(n.position); MIR.y -= 0.35; mirarA(MIR); hud?.cine({ texto: 'La Libélula saca las patas', sub: `Altitud ${fmtNum(19 * (1 - kk), 1)} m · ${P.nombre}` }); audio?.motor?.(0.75 * (1 - k * 0.6)); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'desembarco');
     } else if (modo === 'desembarco') {
-      const D = 3.4, k = clamp(t / D, 0, 1), kk = ease(k); e.rampa = smooth(0, 0.12, k); base.aplicar(); const y = base.yD + 0.13 + (1 - kk) * (base.ascensor.alto - 2.2); pos.set(OJO0.x, y, OJO0.z); st.ojo = y; camera.position.set(pos.x, y + OJO, pos.z); camera.rotation.set(st.pitch, st.yaw, 0); base.asc.children[1].position.y = y - base.yD - 0.13; hud?.cine({ texto: P.nombre, sub: P.tipoNombre, grande: true }); if (k >= 1 || (T.saltar && t > 0.3)) return fase('a-tierra');
-    } else if (modo === 'embarque') { // el ascensor sube con el capitán dentro
-      const D = 2.6, k = clamp(t / D, 0, 1), y = base.yD + 0.13 + ease(k) * (base.ascensor.alto - 1.6); pos.x = lerp(pos.x, OJO0.x, damp(5, dt)); pos.z = lerp(pos.z, OJO0.z, damp(5, dt)); pos.y = y; base.asc.children[1].position.y = y - base.yD - 0.13; camera.position.set(pos.x, y + OJO, pos.z); camera.rotation.set(st.pitch, st.yaw, 0); hud?.cine({ texto: 'Subiendo a bordo', sub: P.nombre }); if (k >= 1 || T.saltar) { base.asc.children[1].position.y = 0; return fase('despegue'); }
+      const D = 2.8, k = clamp(t / D, 0, 1), kk = ease(k); e.rampa = smooth(0, 0.2, k); pos.set(OJO0.x, base.yD, OJO0.z); st.ojo = pos.y; _a.set(pos.x, pos.y + OJO, pos.z); camera.position.copy(CAB).lerp(_a, kk); camera.position.y += Math.sin(kk * Math.PI) * 0.22; camera.rotation.set(st.pitch, st.yaw, 0); hud?.cine({ texto: P.nombre, sub: P.tipoNombre, grande: true }); if (k >= 1 || (T.saltar && t > 0.3)) return fase('a-tierra');
+    } else if (modo === 'embarque') { // por la escalerilla, hasta la cabina
+      const D = 1.5, k = clamp(t / D, 0, 1), kk = ease(k); _a.set(pos.x, st.ojo + OJO, pos.z); camera.position.copy(_a).lerp(CAB, kk); camera.position.y += Math.sin(kk * Math.PI) * 0.22; camera.rotation.set(st.pitch, st.yaw, 0); hud?.cine({ texto: 'Subiendo a bordo', sub: P.nombre }); if (k >= 1 || T.saltar) return fase('despegue');
     } else if (modo === 'despegue') {
-      const A = 3.0, B = 4.2; e.posada = false; e.rampa = Math.max(0, 1 - t * 3); base.aplicar(); if (!T.polvo2 && t > 0.5) { T.polvo2 = true; base.levantarPolvo(); }
-      if (t < A) { const k = t / A; n.position.set(0, yB + k * k * 60, 0); n.rotation.set(0.02 * k, base.rumbo, Math.sin(t * 2) * 0.01, 'YXZ'); e.vel = 0.25 + k * 0.35; }
-      else { const k = Math.min(1, (t - A) / B), q = k * k; n.position.set(0, yB + 60 + 40 * k + 520 * q * k, 0).addScaledVector(adelante, 60 * k + 1500 * q); n.rotation.set(0.05 + 0.32 * smooth(0, 0.5, k), base.rumbo, 0, 'YXZ'); e.vel = 0.6 + 0.4 * k; e.tren = 1 - smooth(0.05, 0.3, k); }
-      if (t < 0.02 + dt) camera.position.copy(PUESTO); MIR.copy(n.position); MIR.y -= 2; mirarA(MIR, t < 0.05 ? 1 : damp(7, dt)); camera.position.y += Math.random() * 0.02 * smooth(2.5, 0.5, t); hud?.cine({ texto: `Despegando de ${P.nombre}`, sub: `Altitud ${fmtNum(n.position.y - yB)} m` }); audio?.motor?.(Math.min(1, 0.5 + t * 0.2) * (1 - smooth(5.5, 7.2, t))); if (t > A + B - 0.9 && !T.negro) { T.negro = true; hud?.negro?.(true); }
-      if (t > A + B || T.saltar && t > 0.4) return fase('fin');
+      // arranca al segundo intento: la cola se enciende, se apaga, y a la segunda sube
+      const E = 1.9, A = 2.3, B = 4.0, v = t - E; e.posada = t < 0.15; e.rampa = Math.max(0, 1 - t * 3); e.cola = t < 0.75 ? smooth(0.1, 0.6, t) * 0.62 * (1 - smooth(0.62, 0.75, t)) : smooth(0.95, 1.8, t); e.alas = 1; e.tren = 1; if (!T.polvo2 && v > 0) { T.polvo2 = true; base.levantarPolvo(); }
+      if (v < 0) { const r = e.cola * 0.012; n.position.set(0, yB + Math.sin(t * 41) * r, 0); n.rotation.set(0, base.rumbo, Math.sin(t * 37) * r * 0.5, 'YXZ'); e.vel = e.cola * 0.25; }
+      else if (v < A) { const k = v / A; n.position.set(0, yB + k * k * 24, 0); n.rotation.set(0.03 * k, base.rumbo, Math.sin(t * 2.3) * 0.03, 'YXZ'); e.vel = 0.25 + k * 0.35; e.tren = 1 - smooth(0.45, 1, k); }
+      else { const k = Math.min(1, (v - A) / B), q = k * k; n.position.set(0, yB + 24 + 60 * k + 520 * q, 0).addScaledVector(adelante, 30 * k + 780 * q); n.rotation.set(0.03 + 0.62 * smooth(0, 0.45, k), base.rumbo, Math.sin(t * 2.3) * 0.03 * (1 - k), 'YXZ'); e.vel = 0.6 + 0.4 * k; e.tren = 0; e.alas = 1 - smooth(0.12, 0.5, k); }
+      if (t < 0.02 + dt) camera.position.copy(PUESTO); MIR.copy(n.position); MIR.y -= 0.3; mirarA(MIR, t < 0.05 ? 1 : damp(7, dt)); if (v > 0) camera.position.y += Math.random() * 0.012 * smooth(2.5, 0.5, v); hud?.cine(v < -0.95 ? { texto: 'Primer intento', sub: 'La Libélula siempre arranca al segundo' } : v < 0 ? { texto: 'Segundo intento', sub: P.nombre } : { texto: `Despegando de ${P.nombre}`, sub: `Altitud ${fmtNum(Math.max(0, n.position.y - yB))} m` }); audio?.motor?.(v < 0 ? e.cola * 0.6 : Math.min(1, 0.6 + v * 0.2) * (1 - smooth(4.6, 6.2, v))); if (v > A + B - 0.9 && !T.negro) { T.negro = true; hud?.negro?.(true); }
+      if (v > A + B || T.saltar && t > 0.4) return fase('fin');
     }
     return null;
   }
   function fase(m) {
-    t = 0; T.saltar = false; if (m === 'a-tierra') { base.posada(); base.asc.children[1].position.y = 0; pos.set(OJO0.x, base.yD + 0.13, OJO0.z); vel.set(0, 0, 0); st.ojo = pos.y; st.enSuelo = true; st.golpe = 0; m = 'a-pie'; audio?.motor?.(0); hud?.cine(null); hud?.bienvenida?.(); evento('aterrizado', { planeta: P.nombre, seed: P.seed, tipo: P.tipoNombre }); }
+    t = 0; T.saltar = false; if (m === 'a-tierra') { base.posada(); pos.set(OJO0.x, base.yD, OJO0.z); vel.set(0, 0, 0); st.ojo = pos.y; st.enSuelo = true; st.golpe = 0; m = 'a-pie'; audio?.motor?.(0); hud?.cine(null); hud?.bienvenida?.(); evento('aterrizado', { planeta: P.nombre, seed: P.seed, tipo: P.tipoNombre }); }
     if (m === 'desembarco') { base.posada(); st.yaw = base.vista; st.pitch = -0.08; audio?.motor?.(0); } if (m === 'embarque') { T.polvo2 = false; audio?.pitido?.('ok'); if (document.pointerLockElement === el) document.exitPointerLock?.(); }
     if (m === 'despegue') { base.posada(); hud?.fundido?.(); } modo = m; return m;
   }
   function subir() { if (terrenal()) embarcar = true; }
-  function volver() { if (!terrenal()) { T.saltar = true; return; } if (Math.hypot(pos.x, pos.z) < base.R + 8) embarcar = true; else hud?.aviso(`La Malkevnia te espera a ${fmtNum(Math.hypot(pos.x, pos.z))} m. Sigue el haz de luz`, 'lejos'); }
+  function volver() { if (!terrenal()) { T.saltar = true; return; } if (Math.hypot(pos.x, pos.z) < base.R + 8) embarcar = true; else hud?.aviso(`La Libélula te espera a ${fmtNum(Math.hypot(pos.x, pos.z))} m. Sigue el haz de luz`, 'lejos'); }
 
   /* --- cámara --- */
   let tMira = 0;
@@ -209,7 +214,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   const directo = opts.llegada === 'directa';
   return {
     st, pos, descubiertos,
-    get modo() { return modo; }, get embarcado() { return !terrenal(); }, get mira() { return mira.obj; }, get escaneo() { return escaneo; }, get cercaNave() { return terrenal() && cercaAscensor(); }, get totalEspecies() { return Math.max(totalEsp, descubiertos.size); },
+    get modo() { return modo; }, get embarcado() { return !terrenal(); }, get mira() { return mira.obj; }, get escaneo() { return escaneo; }, get cercaNave() { return terrenal() && juntoPuerta(); }, get totalEspecies() { return Math.max(totalEsp, descubiertos.size); },
     /** Dónde interesa tener el detalle cargado (la plataforma, durante las secuencias). */
     foco(fase0) { return modo === 'cargando' ? (fase0 ? _c.set(0, base.yD + 2, 0) : null) : null; }, sitio: V3(0, base.yD + 3, 0),
     enSecuencia: () => !terrenal() && modo !== 'desembarco',
