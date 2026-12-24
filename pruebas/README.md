@@ -100,12 +100,18 @@ npm run cuadros -- vergel--rocio universo     # solo a un planeta y a un viaje
 npm run cuadros -- --todo                     # también los demás viajes y las salas
 ```
 
-En una tarjeta gráfica de verdad, `pow` de un número negativo, `normalize` de un vector nulo o dividir entre cero dan un
-valor roto (NaN o infinito). Un solo píxel así, al pasar por el resplandor, sale como un cuadrado negro de media pantalla.
-El navegador de pruebas dibuja por software y casi nunca lo enseña, así que esto se lanza en un ordenador con tarjeta.
+En una tarjeta gráfica, `pow` de un número negativo, `normalize` de un vector nulo o dividir entre cero dan un valor roto
+(NaN o infinito). Un solo píxel así, al pasar por el resplandor, sale como un cuadrado negro de media pantalla. Mira cada
+fotograma y, si encuentra uno, guarda su imagen y la anterior, dónde estaba la cámara y qué sombreador pinta el píxel.
 
-Mira cada fotograma y, si encuentra uno, guarda su imagen y la anterior, dónde estaba la cámara y qué sombreador pinta el
-píxel roto. Se arregla ahí mismo: `pow(max(x, 0.0), …)`, `normalize(v + 1e-5)`, `max(d, 1e-4)`.
+El navegador dibuja por software en un ordenador sin tarjeta, y ahí esas cuentas salen bien. Para buscarlos así:
+
+```bash
+npm run cuadros -- --estricto --pantalla 401x225 --calidad alto universo vuelo
+```
+
+Casi todos son un `varying` elevado a algo que no es un entero: `pow(1.0 - vUv.y, 1.6)`. En el borde de un triángulo, el
+multimuestreo lo saca un poco de 0 o de 1. Se arregla ahí mismo: `pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6)`.
 
 ## Sombreadores
 

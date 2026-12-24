@@ -6,7 +6,8 @@
 //   npm run cuadros -- --ventana                     a la vista, en vez de sin enseñar nada
 //   npm run cuadros -- --web http://…  --pantalla 3440x1440  --calidad ultra  --andar 25  --salida carpeta
 //
-// Solo tiene sentido en Windows y con tarjeta gráfica: un píxel roto en Direct3D sale bien en el navegador de pruebas.
+// Lo suyo es lanzarlo en Windows y con tarjeta gráfica: un píxel roto en Direct3D sale bien en el navegador de pruebas. Sin
+// tarjeta, con --estricto las cuentas fallan como en una (mejor con --pantalla 480x270 --calidad alto, que va por software).
 // No mide la fluidez, porque mirar cada fotograma cuesta. Cómo mira, en ojo.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,7 +19,7 @@ const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, pantalla: { type: 'string', default: '1920x1080' }, andar: { type: 'string', default: '25' },
-    salida: { type: 'string', default: 'cuadros' }, ventana: { type: 'boolean' }, todo: { type: 'boolean' }, calidad: { type: 'string' }, angle: { type: 'string' }, romper: { type: 'boolean' },
+    salida: { type: 'string', default: 'cuadros' }, ventana: { type: 'boolean' }, todo: { type: 'boolean' }, calidad: { type: 'string' }, angle: { type: 'string' }, estricto: { type: 'boolean' }, romper: { type: 'boolean' },
   },
 });
 const [width, height] = op.pantalla.split('x').map(Number), ANDAR = Number(op.andar) * 1000, salida = resolve(op.salida);
@@ -31,7 +32,7 @@ const contexto = await b.newContext(op.ventana ? { viewport: null, locale: 'es-E
 await contexto.exposeBinding('__guardar', (_, nombre, datos) => writeFileSync(join(salida, nombre), Buffer.from(datos, 'base64')));
 await contexto.addInitScript(sinCandado);
 if (op.calidad) await contexto.addInitScript((preset) => localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset })), op.calidad);
-await contexto.addInitScript(ojo);
+await contexto.addInitScript(ojo, { estricto: op.estricto });
 const p = await contexto.newPage();
 const errores = [];
 p.on('pageerror', (e) => errores.push(e.message.slice(0, 160)));
@@ -64,7 +65,7 @@ async function pasear(ms) {
 
 async function planeta(id) {
   await p.evaluate((x) => { window.Malkevnia.superficies.bajar(x); }, id);
-  await p.waitForFunction(() => { const i = window.Malkevnia.superficies.instancia; if (!i) return false; window.__ojo.vigilar(i.renderer); return i.superficie.estado !== 'cargando'; }, null, { timeout: 240_000 });
+  await p.waitForFunction(() => { const i = window.Malkevnia.superficies.instancia; return !!i && i.superficie.estado !== 'cargando'; }, null, { timeout: 240_000 });
   if (op.romper) await p.evaluate(romper); // para comprobar que esta caza funciona: un píxel roto a propósito
   await p.waitForFunction(() => window.Malkevnia.superficies.instancia?.superficie.estado === 'a-pie', null, { timeout: 120_000 }); // el aterrizaje, entero
   await pasear(ANDAR);
@@ -87,7 +88,6 @@ async function viaje(id) {
     if (x === 'universo') M.openUniverse(); else if (x === 'vuelo') usar(/vuelo libre/i); else if (x.startsWith('museo-')) M.descender(x.slice(6)); else M.bus.emit('destino', { modo: x, id: null });
   }, id);
   await p.waitForFunction(() => window.__listo, null, { timeout: 180_000 }).catch(() => console.log(`  ${id}: no avisa de que está listo`));
-  await p.evaluate(() => window.__ojo.vigilar(window.Malkevnia.modos.instancia?.renderer));
   await esperar(3000);
   await pasear(ANDAR);
   for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, i < 3 ? 600 : -900); await esperar(400); }
@@ -101,7 +101,7 @@ async function viaje(id) {
 }
 
 async function sala(id) {
-  await p.evaluate((x) => { window.__ojo.vigilar(window.Malkevnia.renderer); window.Malkevnia.irASala(x); }, id);
+  await p.evaluate((x) => { window.Malkevnia.irASala(x); }, id);
   await esperar(2500);
   await p.evaluate((ms) => new Promise((bien) => { // una vuelta y media despacio, mirando arriba y abajo
     const j = window.Malkevnia.player, y0 = j.yaw, t0 = performance.now();
@@ -119,14 +119,14 @@ function romper() {
 
 const filas = [];
 for (const id of lista) {
-  const antes = await p.evaluate(() => { const o = window.__ojo; o.activo = true; o.rotos = []; o.negros = []; o.culpables = []; o.destinos = {}; o.revisados = 0; return o.fotos; });
+  const antes = await p.evaluate(() => { const o = window.__ojo; o.activo = true; o.rotos = []; o.negros = []; o.culpables = []; o.revisados = 0; return o.fotos; });
   const t0 = Date.now(); let fallo;
   try { await (SALAS.includes(id) ? sala(id) : VIAJES.includes(id) || id.startsWith('museo-') ? viaje(id) : planeta(id)); } catch (e) { fallo = e.message.split('\n')[0].slice(0, 140); }
-  const r = await p.evaluate(() => { const o = window.__ojo; o.activo = false; return { rotos: o.rotos, negros: o.negros, culpables: o.culpables, destinos: o.destinos, revisados: o.revisados, fotos: o.fotos, error: o.error }; }).catch((e) => ({ rotos: [], negros: [], culpables: [], error: e.message }));
+  const r = await p.evaluate(() => { const o = window.__ojo; o.activo = false; return { rotos: o.rotos, negros: o.negros, culpables: o.culpables, revisados: o.revisados, fotos: o.fotos, error: o.error }; }).catch((e) => ({ rotos: [], negros: [], culpables: [], error: e.message }));
   writeFileSync(join(salida, `${id}.json`), JSON.stringify(r, null, 1));
   filas.push({ sitio: id, s: Math.round((Date.now() - t0) / 1000), fotogramas: r.revisados, 'con píxeles rotos': r.rotos.reduce((s, x) => s + x.veces, 0), 'bloques negros': r.negros.length, fotos: r.fotos - antes, fallo: fallo ?? r.error });
   console.log(`\n${id}  ${r.revisados} fotogramas · ${filas.at(-1)['con píxeles rotos']} con píxeles rotos · ${r.negros.length} bloques negros${fallo ? ` · FALLO ${fallo}` : ''}${r.error ? ` · ERROR ${r.error}` : ''}`);
-  for (const x of r.rotos) console.log(`  roto ×${x.veces} (${x.primero}-${x.ultimo})  ${JSON.stringify(x.estado)}\n    ${x.malos.map((m) => `${m.destino} dibujo ${m.dibujo}: ${m.nan} NaN, ${m.inf} inf, en ${m.en} [${m.quien}]`).join('\n    ')}`);
+  for (const x of r.rotos) console.log(`  roto ×${x.veces} (fotogramas ${x.primero}-${x.ultimo})  ${x.destino}, ${x.celdas} celdas, la primera en ${x.en} [${x.quien}]\n    ${JSON.stringify(x.estado)}`);
   for (const x of r.culpables) console.log(`  CULPABLE  ${JSON.stringify({ ...x, uniformes: undefined, clave: undefined })}\n    uniformes ${JSON.stringify(x.uniformes)}`);
   for (const x of r.negros.sort((x, y) => y.px[2] * y.px[3] - x.px[2] * x.px[3]).slice(0, 6)) console.log(`  negro ${x.px[2]}×${x.px[3]} en ${x.px[0]},${x.px[1]}  antes ${x.antes}, alrededor ${x.borde}  ${JSON.stringify(x.estado)}`);
   if (fallo && (await p.evaluate(() => window.Malkevnia.modos.actual).catch(() => null)) !== 'nave') { // vuelta a empezar para el siguiente
