@@ -81,7 +81,7 @@ El mismo mundo, calculado en ratos cortos para no parar la imagen: de una vez, l
 |---|---|---|
 | `ms` | `6` | Cuánto calcula seguido antes de soltar la página. |
 | `sigue()` | siempre sí | Si devuelve `false` a medio camino, se deja y la promesa da `null`. |
-| `respiro()` | `setTimeout` | Lo que se espera entre rato y rato: una función que devuelve una promesa. Para trabajar sin prisa, un `requestIdleCallback`. |
+| `respiro()` | `setTimeout` | Lo que se espera entre rato y rato: una función que devuelve una promesa. Para trabajar sin prisa, un `requestIdleCallback`. Si la promesa da un número, son los ms del rato siguiente. |
 
 `pasosDe(seed, opts?)` da los pasos a secas (`next()` hasta que `done`) para quien quiera repartirlos a su manera.
 

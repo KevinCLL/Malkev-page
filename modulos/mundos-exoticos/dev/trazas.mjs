@@ -24,7 +24,7 @@ async function recorre(carpeta, detalle) {
   }, !!A.entero);
   await p.goto(`http://127.0.0.1:${srv.address().port}/dev/saltos.html?calidad=${A.calidad || 'alta'}&modo=nave&via=nave`); await p.waitForFunction(() => window.listo, null, { timeout: 60000 });
   if (detalle) console.log(await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), r = `${g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)} · ${navigator.hardwareConcurrency} hilos · compila en segundo plano: ${g.getExtension('KHR_parallel_shader_compile') ? 'sí' : 'no'}`; g.getExtension('WEBGL_lose_context')?.loseContext(); return r; }));
-  for (const paso of PASOS) {
+  for (const [i, paso] of PASOS.entries()) {
     const [o, v = ''] = paso.split(/\s+/); await b.startTracing(p, { categories: CATEGORIAS });
     const r = await p.evaluate(async ([js, v, mira]) => {
       const n0 = window.__programas; performance.mark('mx-sale'); const t0 = performance.now(); await new Function('v', 'visor', 'return ' + js)(v, window.visor); performance.mark('mx-listo'); const listo = performance.now() - t0;
@@ -34,14 +34,14 @@ async function recorre(carpeta, detalle) {
     const ev = JSON.parse((await b.stopTracing()).toString()).traceEvents, hilos = new Map(); for (const e of ev) if (e.ph === 'M' && e.name === 'thread_name') hilos.set(e.pid + ':' + e.tid, e.args.name);
     const hora = (n) => ev.filter((e) => e.name === n).pop()?.ts ?? 0, T0 = hora('mx-sale'), T1 = hora('mx-listo'), T2 = hora('mx-quieto'), T3 = hora('mx-fin'), de = (e) => hilos.get(e.pid + ':' + e.tid) || '?';
     const pilas = new Map(), todos = []; for (const e of ev.filter((e) => e.ts).sort((a, b) => a.ts - b.ts)) { const k = e.pid + ':' + e.tid; if (e.ph === 'X') todos.push({ ...e, dur: e.dur || 0 }); else if (e.ph === 'B') { if (!pilas.has(k)) pilas.set(k, []); pilas.get(k).push(e); } else if (e.ph === 'E') { const q = pilas.get(k)?.pop(); if (q) todos.push({ ...q, args: { ...q.args, ...e.args }, dur: e.ts - q.ts }); } else if (e.ph === 'I' || e.ph === 'i') todos.push({ ...e, dur: 0 }); }
-    if (A.crudo) fs.writeFileSync(`${A.crudo}-${PASOS.indexOf(paso)}.json`, JSON.stringify(ev));
+    if (A.crudo) fs.writeFileSync(`${A.crudo}-${i}.json`, JSON.stringify(ev));
     // desde cuándo se ve: al abrir, cuando se levanta la cortina de la nave; en lo demás, siempre
     const desde = o === 'abrir' ? T1 : T0, S = todos.filter((e) => e.ts + e.dur > T0 && e.ts < T3), sale = S.filter((e) => /SwapBuffers|DrawAndSwap/.test(e.name) && /Gpu|Viz/.test(de(e))), nombre = ['SkiaOutputSurfaceImplOnGpu::SwapBuffers', 'Display::DrawAndSwap'].find((n) => sale.some((e) => e.name === n)) || sale[0]?.name;
     const cuadros = sale.filter((e) => e.name === nombre && e.ts + e.dur > desde).map((e) => e.ts + e.dur).sort((a, b) => a - b), huecos = []; for (let i = 1; i < cuadros.length; i++) huecos.push([cuadros[i - 1], cuadros[i] - cuadros[i - 1]]); if (cuadros.length) huecos.push([cuadros.at(-1), T3 - cuadros.at(-1)]);
     const largas = (hilo) => { const l = S.filter((e) => de(e) === hilo && e.dur >= MIN * 1000).sort((a, b) => a.ts - b.ts || b.dur - a.dur), R = []; let fin = 0; for (const e of l) { if (e.ts < fin) continue; fin = e.ts + e.dur; R.push([e, l.filter((q) => q !== e && q.ts >= e.ts && q.ts + q.dur <= fin + 1)]); } return R; };
     const texto = (q) => `${q.name}${q.args?.src_func ? ' ' + q.args.src_func : ''}${q.args?.data?.functionName ? ' ' + q.args.data.functionName : ''} ${ms(q.dur)}`, cuando = (t) => (t < desde ? `cortina:${ms(t - T0)}` : t < T2 ? `${ms(t - T0)}` : `llegada+${ms(t - T2)}`), peor = (l) => Math.max(0, ...l.map(([e]) => ms(e.dur)));
     const g = largas('CrGpuMain'), j = largas('CrRendererMain'), h = huecos.filter(([, d]) => d >= MIN * 1000), x = { listo: r.listo, quieto: r.quieto, hueco: Math.max(0, ...huecos.map(([, d]) => ms(d))), tarjeta: peor(g), pagina: peor(j), saltos: h.length };
-    const clave = `${PASOS.indexOf(paso)}·${paso}`; if (!tabla.has(clave)) tabla.set(clave, {}); (tabla.get(clave)[carpeta] ||= []).push(x);
+    const clave = `${i}·${paso}`; if (!tabla.has(clave)) tabla.set(clave, {}); (tabla.get(clave)[carpeta] ||= []).push(x);
     if (!detalle) continue;
     console.log(`\n■ ${paso} → ${r.clave} · listo a los ${(r.listo / 1000).toFixed(2)} s, quieto a los ${(r.quieto / 1000).toFixed(2)} s · ${r.nuevos} programas nuevos · ${cuadros.length} fotogramas en pantalla (${nombre || 'sin marcas'})`);
     if (h.length) console.log(`  imagen parada: ${h.map(([t, d]) => `${ms(d)}@${cuando(t)}`).join(' ')}`);

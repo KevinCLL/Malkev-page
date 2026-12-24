@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [saltos, detalle-ahora, detalle-antes, negros-1, negros-2, negros-3, rotos-1, rotos-2, rotos-3]
+        parte: [saltos, aviso, bloques, ventana, detalle-ahora, detalle-antes, negros-1, negros-2, negros-3, rotos-1, rotos-2, rotos-3]
     defaults:
       run:
         shell: bash

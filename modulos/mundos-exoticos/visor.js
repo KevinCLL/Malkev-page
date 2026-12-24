@@ -270,17 +270,17 @@ export function crearVisor(raiz, opciones = {}) {
   };
   const extDe = (v) => Math.max(1, v.extent ?? 1, v.rings ? (v.rings.second?.outer ?? v.rings.outer) * 0.8 : 1);
   /** Construye un mundo a ratos cortos, para que lo que hay en pantalla no se pare, y lo manda compilar. Resuelve en null si `sigue` se desdice a medias. */
-  async function fabricar(e, sigue, respiro) {
+  async function fabricar(e, sigue, respiro, tope) {
     await (respiro?.() ?? pausa(0)); const m = sigue() && await generatePlanetPorPasos(e.seed, { ...opcionesDe(e), lightDirection: lightDir }, { sigue, respiro }); if (!m) return null;
     m.setLightColor(new THREE.Color(ESTRELLAS[estrella].color));
     if (campo) m.gravedad?.mostrar(true);
-    lanzar(m); return m;
+    await lanzar(m, sigue, tope); return m;
   }
   // Todo mundo se compila y se dibuja una vez en pequeño antes de enseñarlo, para que al aparecer no pare la imagen (ver crearPreparador, en postpro.js).
   // `lanzar` manda compilar con el destino HDR puesto, que es para el que valen los programas; `estrenar` los va dibujando según están.
   const destino = () => (pp.ajustes.activo ? pp.objetivo : null), aparte = new THREE.Scene();
   const chico = guardarFondo(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: pp.objetivo.samples }));
-  function lanzar(m) { try { prep.conservar(prep.lanzar(m.group, camera, scene, destino())); } catch (err) { console.warn('[atlas] compilación:', err); } }
+  async function lanzar(m, sigue, tope) { try { prep.conservar(await prep.lanzar(m.group, camera, scene, destino(), { sigue, tope })); } catch (err) { console.warn('[atlas] compilación:', err); } }
   async function estrenar(m, sigue) {
     if (!pp.ajustes.activo) return pausa(0); // sin búfer HDR se pintaría en el lienzo, a la vista
     if (!m.group.parent) aparte.add(m.group);
@@ -289,7 +289,8 @@ export function crearVisor(raiz, opciones = {}) {
   // Lo que se ve siempre (cielo, estrellas, sol y posprocesado). Hasta que no está, no se pinta nada.
   let baseLista = false;
   const base = (async () => {
-    await pausa(0); const mats = [...prep.lanzar(escNeb, camCubo.children[0], escNeb, cubos[0]), ...prep.lanzar(scene, camera, scene, destino()), ...pp.lanzar(prep)];
+    await pausa(0); if (caja.isConnected) await cuadro(); // que la página pinte antes sus paneles
+    const mats = [...await prep.lanzar(escNeb, camCubo.children[0], escNeb, cubos[0]), ...await prep.lanzar(scene, camera, scene, destino()), ...await pp.lanzar(prep)];
     await prep.esperar(mats); if (!vivo) return;
     if (pp.ajustes.activo) { await prep.estrenar(scene, camera, chico); if (!vivo) return; pp.estrenar(); await prep.despejar(); }
   })().catch((err) => console.warn('[atlas] preparación:', err));
@@ -304,10 +305,15 @@ export function crearVisor(raiz, opciones = {}) {
   /* ---------- Viajes ---------- */
   // `listo` se cumple antes de llegar al primer mundo: la nave abre su fundido con el hiperespacio puesto y se le ve venir
   const telon = opciones.telon ?? (enNave ? 350 : 0); let abrirTelon = () => (typeof telon === 'function' ? telon() : telon ? pausa(telon) : null);
+  const SALUDO = tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro';
+  // La primera vez que Chrome pinta un panel así tiene que compilar lo suyo, y en Windows la imagen se para entre 40 y 100 ms. El aviso sale con el mundo ya delante, así
+  // que se ensaya mientras carga, casi transparente.
+  { const a = $('.mx-aviso'); a.textContent = SALUDO; a.classList.add('mx-ensayo'); a.setAttribute('aria-hidden', 'true'); a.hidden = false; }
+  function finEnsayo() { const a = $('.mx-aviso'); if (!a.classList.contains('mx-ensayo')) return; a.hidden = true; a.classList.remove('mx-ensayo'); a.removeAttribute('aria-hidden'); }
   let saludar = () => {
     let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
     // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
-    if (nuevo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro', 6500); }, enNave ? 3600 : 0);
+    if (nuevo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(SALUDO, 6500); }, enNave ? 3600 : 0);
   };
   // fase: quieto | salir (el mundo pasa de largo) | saltar (hiperespacio, mientras se fabrica el siguiente) | llegar
   const viaje = { fase: 'saltar', t: 0, dur: 1, lado: 1, fin: null, promesa: Promise.resolve(), desde: new THREE.Vector3() };
@@ -393,7 +399,7 @@ export function crearVisor(raiz, opciones = {}) {
     await cuadro();
     if (abrirTelon) { avisarListo(m.meta); await abrirTelon(); }
     if (!sigue()) return null; // otro viaje se lo lleva: ya está puesto en la escena y lo quita él
-    abrirTelon = null; caja.classList.remove('mx-viajando'); m.group.visible = true;
+    abrirTelon = null; finEnsayo(); caja.classList.remove('mx-viajando'); m.group.visible = true;
     if (reducido) { viaje.fase = 'quieto'; canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);
     if (sigue()) { setTimeout(reservar, 900); saludar?.(); saludar = null; }
     return m.meta;
@@ -432,14 +438,15 @@ export function crearVisor(raiz, opciones = {}) {
   function reservar() {
     if (!vivo || reserva || viaje.fase !== 'quieto' || calidad === 'baja' || document.hidden) return;
     const rumbo = PASOS[ultimo[0]](ultimo[1]), e = completo(rumbo), r = { paso: ultimo.join(), rumbo, clave: clave(e), campo, sigue: () => vivo, prisa: false };
-    const libre = () => (r.prisa || !globalThis.requestIdleCallback ? pausa(r.prisa ? 0 : 24) : new Promise((f) => requestIdleCallback(f, { timeout: 60 })));
-    reserva = r; r.obra = fabricar(e, () => r.sigue(), libre); r.obra.catch(() => {}); // si falla, se entera quien lo pida
+    // cada rato dura lo que le sobre al fotograma, y se compila con la mitad de los hilos: lo que se está mirando va primero
+    const libre = () => (r.prisa || !globalThis.requestIdleCallback ? pausa(r.prisa ? 0 : 24) : new Promise((f) => requestIdleCallback((d) => f(Math.min(6, d.timeRemaining() - 2)), { timeout: 60 })));
+    reserva = r; r.obra = fabricar(e, () => r.sigue(), libre, () => (r.prisa ? prep.HILOS : Math.max(1, prep.HILOS >> 1))); r.obra.catch(() => {}); // si falla, se entera quien lo pida
   }
   function tomarReserva(k, sigue) {
     const r = reserva; reserva = null; if (!r) return null;
     if (r.clave !== k) { r.sigue = () => false; r.obra.then((m) => m?.dispose(), () => {}); return null; }
     r.sigue = sigue; r.prisa = true;
-    return r.obra.then((m) => { if (m?.gravedad && campo !== r.campo) { m.gravedad.mostrar(campo); lanzar(m); } return m; });
+    return r.obra.then(async (m) => { if (m?.gravedad && campo !== r.campo) { m.gravedad.mostrar(campo); await lanzar(m, sigue); } return m; });
   }
   function atras() { const e = visto.pop(); if (e) irA(e, { recordar: false }); else avisar('No hay nada antes: este es el primer mundo que visitas'); }
 
@@ -763,11 +770,11 @@ export function crearVisor(raiz, opciones = {}) {
   });
 
   /* ---------- Mandos ---------- */
-  function avisar(txt, ms = 2600) { const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
+  function avisar(txt, ms = 2600) { finEnsayo(); const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
   async function ponerCampo(v) {
     campo = !!v; if (!campo) zonaActiva = -1; pintarMandos();
     const m = mundo; if (!m?.gravedad) return;
-    if (campo) { m.gravedad.preparar(); lanzar(m); await estrenar(m, () => vivo && mundo === m); if (!campo || mundo !== m) return; } // la primera vez hay que hacer la capa y compilarla
+    const sigue = () => vivo && mundo === m; if (campo) { m.gravedad.preparar(); await lanzar(m, sigue); await estrenar(m, sigue); if (!campo || mundo !== m) return; } // la primera vez hay que hacer la capa y compilarla
     m.gravedad.mostrar(campo);
   }
   function ponerVel(v) { vel = v; $$('.mx-vel button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.v === v))); }
@@ -1170,6 +1177,7 @@ const CSS = `
 .mx-compacto .mx-cat-abrir { width: auto !important; }
 .mx-compacto .mx-ir { display: none; }
 .mx-compacto .mx-pestanas { display: contents; }
+.mx-aviso.mx-ensayo { opacity: 0.01; animation: none; will-change: opacity; }
 .mx-compacto .mx-aviso { top: auto; bottom: var(--mx-pie, 150px); }
 .mx-compacto .mx-consola > button, .mx-compacto .mx-pestanas button { padding: 0 2px; min-height: 44px; font-size: 13.5px; }
 .mx-compacto .mx-pestanas button[aria-expanded=true] { background: rgba(181, 155, 255, 0.24); border-color: var(--mx-linea2); }
