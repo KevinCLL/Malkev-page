@@ -45,6 +45,7 @@ export default async function montar(M) {
     const pausa = () => (FRECUENCIAS[prefs.frecuencia] || FRECUENCIAS.normal).map((s) => s * (modo.ritmo || 1));
     let saltando = false;   // el universo avisa con 'jump' al salir hacia otro mundo y con 'planet' al llegar
     const puede = () => !saltando && !host.enSalto && (typeof host.state !== 'string' || host.state === 'vuelo');
+    const composer = o.composer || host.composer || rc.composer, preparar = o.preparar || (typeof host.preparar === 'function' ? (x, q) => host.preparar(x, q) : null);
     const audio = !prefs.sonido ? false : (M.audio?.context ? { context: M.audio.context(), destino: M.audio.bus?.('efectos') } : true);
     const fen = init(host.scene, host.camera, {
       nave: o.nave || host.ship || host.nave || host.scene.getObjectByName?.('LaMalkevnia') || null,
@@ -55,6 +56,7 @@ export default async function montar(M) {
       audio,
       hud: o.hud ?? renderer?.domElement?.parentElement ?? undefined,
       modo: o.modo,                       // 'vuelo' | 'universo': coloca avisos y panel en los huecos del HUD de ese modo
+      preparar, destino: () => composer?.readBuffer,   // en qué imagen se pinta la escena de este modo, para compilar lo que toca
       auto: o.auto ?? true,               // se engancha a scene.onBeforeRender: el modo no tiene que llamar a update()
       clima: false,
       ...(o.opciones || {}),
@@ -66,11 +68,13 @@ export default async function montar(M) {
       for (const [ev, fn] of [['jump', () => { saltando = true; fen.terminarTodos(); }], ['planet', () => { saltando = false; }]]) { try { offs.push(host.on(ev, fn)); } catch { } }
     }
     // efectos de pantalla como postproceso si el modo expone su composer
-    let pase = null; const composer = o.composer || host.composer || rc.composer;
+    let pase = null;
     if (composer?.passes) {
       try { pase = crearPaseEfectos(fen); composer.insertPass(pase, indiceSalida(composer.passes)); }
       catch (e) { console.warn('fenomenos: sin pase de postproceso', e); pase = null; }
     }
+    // el escudo y los efectos de pantalla empiezan apagados: se preparan ya, y así el primer impacto no trae un tirón
+    fen.preparar(fen.raiz); if (pase?.dibujo) fen.preparar(pase.dibujo, { aparte: true });
     // eventos al bus de la nave (nombre propuesto al hilo de integración: `phenomenon`)
     offs.push(fen.onEvent((e) => {
       const fase = FASE_BUS[e.tipo]; if (!fase || !e.fenomeno) return;

@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { makeRng, elegirEntorno } from './generador.js';
+import { SEGURO_GLSL } from './seguro.js';
 
 export const RUIDO_GLSL = /* glsl */`
 vec3 mod289(vec3 x){ return x - floor(x * (1.0/289.0)) * 289.0; }
@@ -36,9 +37,31 @@ float snoise(vec3 v){
   vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0); m = m * m;
   return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
 }
-float fbmN(vec3 p, int n){ float a = 0.5, s = 0.0; for (int i = 0; i < 8; i++) { if (i >= n) break; s += a * snoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
-// multifractal con crestas: filamentos, de 0 a 1
-float cresta(vec3 p, int n){ float a = 0.55, s = 0.0, w = 1.0; for (int i = 0; i < 8; i++) { if (i >= n) break; float v = 1.0 - abs(snoise(p)); v *= v * w; w = clamp(v * 1.8, 0.0, 1.0); s += a * v; p = p * 2.07 + vec3(3.3, 1.1, 7.7); a *= 0.52; } return s; }
+// En Windows el navegador pasa los sombreadores a Direct3D, y su compilador copia cada función en cada sitio donde se llama y despliega
+// los bucles que sabe cuánto duran: con el ruido llamado desde veinte sitios, el horno del cielo tardaba casi seis segundos. Por eso
+// los bucles empiezan en uCero (un uniform que siempre vale 0: sin tocarlo ya es 0) y los ruidos se piden en tandas, desde un solo sitio.
+uniform int uCero;
+// fbm o, con crestas, multifractal de filamentos (de 0 a 1)
+float ruido(vec3 p, int n, bool crestas){
+  float a = crestas ? 0.55 : 0.5, s = 0.0, w = 1.0;
+  for (int i = uCero; i < n; i++) {
+    float v = snoise(p);
+    if (crestas) { v = 1.0 - abs(v); v *= v * w; w = clamp(v * 1.8, 0.0, 1.0); }
+    s += a * v; a *= crestas ? 0.52 : 0.5; p = crestas ? p * 2.07 + vec3(3.3, 1.1, 7.7) : p * 2.03 + vec3(1.7, 9.2, 3.1);
+  }
+  return s;
+}
+// Seis ruidos: los tres primeros, en p0 corrido des.x, des.y y des.z, dan w, que tuerce las coordenadas de los otros tres
+// (columnas de P más w por las de F). El último sale con crestas. N: octavas de cada uno; con 0 no se calcula
+vec3 seis(vec3 p0, vec3 des, int n0, mat3 P, mat3 F, ivec3 N, out vec3 w){
+  vec3 r = vec3(0.0); w = r;
+  for (int k = uCero; k < 6; k++) {
+    int j = k < 3 ? k : k - 3; vec3 e = j == 0 ? vec3(1.0, 0.0, 0.0) : j == 1 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+    float v = ruido(k < 3 ? p0 + dot(des, e) : P * e + w * (F * e), k < 3 ? n0 : j == 0 ? N.x : j == 1 ? N.y : N.z, k == 5);
+    if (k < 3) w += e * v; else r += e * v;
+  }
+  return r;
+}
 vec3 hash33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 `;
 
@@ -56,7 +79,7 @@ uniform vec4 uNeb[${MAXN}], uNebA[${MAXN}], uNebB[${MAXN}], uNebC[${MAXN}];
 uniform vec4 uGalaxia; uniform vec3 uGalN;
 uniform vec4 uCumulo;
 uniform vec4 uLej[6]; uniform vec4 uLejB[6];
-${RUIDO_GLSL}
+${RUIDO_GLSL}${SEGURO_GLSL}
 
 float grano(vec3 d, float f, float pot){
   vec3 p = d * f, i = floor(p), o = hash33(i);
@@ -74,48 +97,45 @@ vec3 nebula(vec3 d, vec4 N, vec4 A, vec4 B, vec4 C, inout float tau){
   float ca = cos(C.w), sa = sin(C.w); p = mat2(ca, -sa, sa, ca) * p; p.y *= C.z;
   float r = length(p);
   float corte = smoothstep(1.85, 1.2, th / tam);
-  vec3 q = vec3(p * 1.15, B.w);
-  vec3 w = vec3(fbmN(q * 1.1, 4), fbmN(q * 1.1 + 7.7, 4), fbmN(q * 1.1 + 15.1, 4));
+  bool emite = C.y < 0.5, refleja = !emite && C.y < 1.5;
+  // Los ruidos son los mismos para los tres tipos, cada uno con sus coordenadas. n: el gas · m: los hilos, o el polvo de delante · f: los filamentos
+  vec3 q = vec3(p * (refleja ? 1.15 : 0.95), B.w), w;
+  vec3 R = seis(q * (refleja ? 1.1 : emite ? 0.85 : 0.8), vec3(0.0, 7.7, 15.1), refleja ? 4 : 5,
+    mat3(q * (refleja ? 1.8 : emite ? 1.25 : 1.15), refleja ? vec3(p.x * 0.9, p.y * 5.0, B.w) * 1.3 : q * 1.15 + 31.0, q * 2.6),
+    mat3(vec3(refleja ? 1.0 : emite ? 0.75 : 0.9), refleja ? vec3(0.65, 1.82, 0.0) : vec3(1.05), vec3(0.8)),
+    refleja ? ivec3(5, 6, 0) : emite ? ivec3(8, 8, 7) : ivec3(8, 0, 0), w);
+  float n = R.x, m = R.y, f = R.z;
   vec3 c = vec3(0.0);
-  if (C.y < 0.5) {
+  if (emite) {
     // --- Emisión (tipo Orión o Carina): gas ionizado por un cúmulo central, con polvo por delante
-    vec3 q0 = vec3(p * 0.95, B.w);
-    vec3 w0 = vec3(fbmN(q0 * 0.85, 5), fbmN(q0 * 0.85 + 7.7, 5), fbmN(q0 * 0.85 + 15.1, 5));
-    float n = fbmN(q0 * 1.25 + w0 * 0.75, 8);
-    float f = cresta(q0 * 2.6 + w0 * 0.8, 7);
-    float env = smoothstep(1.35, 0.0, r + n * 0.95 + 0.35 * w0.x);
-    float nuc = exp(-pow(max(r * 1.55 + 0.75 * n + 0.2 * w0.y, 0.0), 2.0));
-    float gas = env * env * (0.30 + 0.85 * smoothstep(-0.45, 0.55, n + 0.25 * w0.z)) * (0.62 + 0.75 * f);
+    float env = smoothstep(1.35, 0.0, r + n * 0.95 + 0.35 * w.x);
+    float nuc = exp(-cuad(max(r * 1.55 + 0.75 * n + 0.2 * w.y, 0.0)));
+    float gas = env * env * (0.30 + 0.85 * smoothstep(-0.45, 0.55, n + 0.25 * w.z)) * (0.62 + 0.75 * f);
     c = A.rgb * gas * 0.80;
     c += mix(B.rgb, A.rgb, 0.25) * nuc * (0.30 + 0.85 * f) * 0.95;
     c += vec3(1.0, 0.90, 0.80) * pow(nuc, 3.0) * (0.25 + f) * 0.55;
-    float po = fbmN(q0 * 1.15 + w0 * 1.05 + 31.0, 8);
-    float dens = smoothstep(0.02, 0.62, po + 0.10 * (f - 0.45) + 0.12 * (r - 0.6)) * smoothstep(1.75, 0.5, r);
-    float canto = smoothstep(-0.02, 0.10, po) * smoothstep(0.24, 0.10, po) * nuc;
+    float dens = smoothstep(0.02, 0.62, m + 0.10 * (f - 0.45) + 0.12 * (r - 0.6)) * smoothstep(1.75, 0.5, r);
+    float canto = smoothstep(-0.02, 0.10, m) * smoothstep(0.24, 0.10, m) * nuc;
     c += (A.rgb * 0.5 + vec3(0.42, 0.26, 0.14)) * canto * 0.22;
     float t = dens * C.x * 2.7 * corte;
     c *= exp(-t * vec3(0.75, 1.05, 1.35)); tau += t + 0.5 * env * corte;
-  } else if (C.y < 1.5) {
+  } else if (refleja) {
     // --- Reflexión (tipo Pléyades): polvo peinado que devuelve la luz azul de su estrella
-    vec3 s = vec3(p.x * 0.9 + w.x * 0.5, p.y * 5.0 + w.y * 1.4, B.w);
-    float hilos = 0.5 + 0.5 * fbmN(s * 1.3, 6);
-    float gas = 0.5 + 0.6 * fbmN(q * 1.8 + w, 5);
+    float hilos = 0.5 + 0.5 * m, gas = 0.5 + 0.6 * n;
     float luz = 1.0 / (0.03 + r * r * 5.0) * smoothstep(1.25, 0.2, r + 0.3 * w.z);
     c = A.rgb * luz * (0.25 + 0.9 * hilos * hilos) * gas * 0.09;
   } else {
     // --- Nube oscura: se ve porque tapa lo de detrás; el canto apenas brilla con luz ajena
-    vec3 q0 = vec3(p * 0.95, B.w);
-    vec3 w0 = vec3(fbmN(q0 * 0.8, 5), fbmN(q0 * 0.8 + 7.7, 5), fbmN(q0 * 0.8 + 15.1, 5));
-    float n = fbmN(q0 * 1.15 + w0 * 0.9, 8);
     float dens = smoothstep(0.55, -0.35, r - 0.45 + n * 1.15);
     float t = dens * dens * C.x * 6.0 * corte;
     tau += t;
-    c = A.rgb * smoothstep(0.02, 0.35, dens) * smoothstep(0.95, 0.35, dens) * (0.5 + 0.8 * n + 0.4 * w0.x);
+    c = A.rgb * smoothstep(0.02, 0.35, dens) * smoothstep(0.95, 0.35, dens) * (0.5 + 0.8 * n + 0.4 * w.x);
   }
   return max(c, 0.0) * A.a * corte;
 }
 
-// Una espiral entera vista desde fuera (para los sistemas del halo)
+#ifdef GALAXIA
+// Una espiral entera vista desde fuera (para los sistemas del halo). Va aparte porque casi ningún cielo la lleva
 vec3 galaxia(vec3 d, vec3 C, float tam, vec3 n){
   float cd = dot(d, C); if (cd < 0.1) return vec3(0.0);
   float k = 1.0 / tam;                                  // la galaxia mide 1 de radio y está a k
@@ -125,7 +145,7 @@ vec3 galaxia(vec3 d, vec3 C, float tam, vec3 n){
   vec3 acc = vec3(0.0); float T = 1.0;
   float dn = dot(d, n), cn = dot(C, n) * k;
   float sg = dn > 0.0 ? 1.0 : -1.0;
-  for (int i = 0; i < 9; i++) {
+  for (int i = uCero; i < 9; i++) {
     float z = (float(i) - 4.0) / 4.0;
     float t = (cn + sg * z * 0.035) / (abs(dn) < 0.02 ? 0.02 * sg : dn);
     if (i == 4) { acc += T * bulbo * 0.6; }             // el bulbo queda a media altura
@@ -135,21 +155,24 @@ vec3 galaxia(vec3 d, vec3 C, float tam, vec3 n){
     if (r > 1.6) continue;
     float a = atan(y, x);
     vec3 q = vec3(x, y, 0.0) * 3.0 + uSem;
-    float wa = fbmN(q, 4);
+    vec4 R = vec4(0.0);                                 // lo que tuerce los brazos, sus grumos, el hidrógeno y el polvo
+    for (int k = uCero; k < 4; k++) { vec4 e = vec4(equal(ivec4(k), ivec4(0, 1, 2, 3))); R += e * ruido(q * dot(e, vec4(1.0, 3.1, 7.0, 4.3)) + dot(e, vec4(0.0, 0.0, 9.0, 3.0)), k == 0 ? 4 : k == 2 ? 3 : 5, false); }
+    float wa = R.x;
     float fase = 2.0 * (a - 3.4 * log(max(r, 0.03))) + wa * 1.6;
-    float br = pow(0.5 + 0.5 * cos(fase), 1.7), br2 = pow(0.5 + 0.5 * cos(fase * 2.0 + 1.1), 3.0) * 0.35;
+    float br = elev(0.5 + 0.5 * cos(fase), 1.7), br2 = elev(0.5 + 0.5 * cos(fase * 2.0 + 1.1), 3.0) * 0.35;
     float peso = exp(-z * z * 2.2);
     float dis = exp(-r * 3.6) * smoothstep(1.35, 0.7, r + 0.25 * wa);
-    float grumo = 0.55 + 0.9 * max(fbmN(q * 3.1, 5) + 0.35, 0.0);
+    float grumo = 0.55 + 0.9 * max(R.y + 0.35, 0.0);
     vec3 vieja = vec3(1.0, 0.83, 0.62) * dis * 0.75, joven = vec3(0.62, 0.76, 1.0) * dis * (br + br2) * grumo * smoothstep(0.08, 0.3, r) * 2.2;
-    float hii = pow(max(fbmN(q * 7.0 + 9.0, 3) + 0.05, 0.0), 2.0) * br * dis * smoothstep(0.12, 0.3, r) * 6.0;
+    float hii = cuad(max(R.z + 0.05, 0.0)) * br * dis * smoothstep(0.12, 0.3, r) * 6.0;
     acc += T * (vieja + joven + vec3(1.0, 0.36, 0.45) * hii) * peso * 0.22;
     // el polvo va por el canto interior de los brazos y en el plano medio
-    float pol = pow(0.5 + 0.5 * cos(fase + 0.95), 3.0) * exp(-z * z * 14.0) * exp(-r * 2.1) * smoothstep(0.04, 0.16, r) * (0.4 + 1.2 * max(fbmN(q * 4.3 + 3.0, 5) + 0.4, 0.0));
+    float pol = elev(0.5 + 0.5 * cos(fase + 0.95), 3.0) * exp(-z * z * 14.0) * exp(-r * 2.1) * smoothstep(0.04, 0.16, r) * (0.4 + 1.2 * max(R.w + 0.4, 0.0));
     T *= exp(-pol * 2.4 / max(abs(dn), 0.22));
   }
   return acc + bulbo * 0.4 * T;
 }
+#endif
 
 void main(){
   vec3 d = normalize(uF + vP.x * uS + vP.y * uT);
@@ -159,20 +182,18 @@ void main(){
   vec3 c = vec3(0.0);
 
   if (uBanda > 0.0) {
-    vec3 q = d * 2.3 + uSem;
-    vec3 w = vec3(fbmN(q, 4), fbmN(q + 17.3, 4), fbmN(q + 41.7, 4));
+    vec3 w, R = seis(d * 2.3 + uSem, vec3(0.0, 17.3, 41.7), 4, mat3(d * 4.6 + uSem * 1.3, d * 3.7 + uSem * 0.7, d * 6.1 - uSem), mat3(vec3(0.8), vec3(1.15), vec3(1.6)), ivec3(7, 8, 6), w);
     float centro = 0.5 + 0.5 * cos(lon);
     float anch = uAncho * (0.7 + 0.6 * centro);
     float al = abs(lat + 0.035 * w.x);
     float disco = exp(-pow(al / anch, 1.25)) * (0.22 + 0.9 * centro * centro);
-    float bul = uBulbo * exp(-1.7 * sqrt(pow(lon / 0.5, 2.0) + pow(lat / 0.3, 2.0)));
-    float nubes = 0.75 + 1.1 * fbmN(d * 4.6 + w * 0.8 + uSem * 1.3, 7);
+    float bul = uBulbo * exp(-1.7 * sqrt(cuad(lon / 0.5) + cuad(lat / 0.3)));
+    float nubes = 0.75 + 1.1 * R.x;
     float L = disco * max(nubes, 0.08) + bul * (0.75 + 0.35 * nubes);
     // polvo: un carril central que serpentea y jirones que se descuelgan
     float lat2 = lat + 0.075 * w.y + 0.035 * w.z;
-    float n1 = fbmN(d * 3.7 + w * 1.15 + uSem * 0.7, 8);
-    float n2 = cresta(d * 6.1 + w * 1.6 - uSem, 6);
-    float carril = exp(-pow(lat2 / (uAncho * 0.40), 2.0));
+    float n1 = R.y, n2 = R.z;
+    float carril = exp(-cuad(lat2 / (uAncho * 0.40)));
     tau += uPolvo * (carril * smoothstep(-0.30, 0.32, n1) * 2.6
          + exp(-al / (anch * 1.2)) * smoothstep(0.02, 0.55, n1 + 0.30 * (n2 - 0.45)) * 2.6);
     float gr = grano(d, 390.0, 9.0) * 1.5 + grano(d.zxy + 3.0, 610.0, 7.0) * 0.8;
@@ -185,8 +206,10 @@ void main(){
     c += vec3(1.0, 0.84, 0.62) * uCumulo.w * (exp(-a * 2.3) * 0.10 + exp(-a * 0.9) * 0.02) * (0.35 + 2.2 * gr);
   }
   c *= exp(-tau * vec3(0.72, 1.0, 1.38));
-  if (uGalaxia.w > 0.0) c += galaxia(d, uGalaxia.xyz, uGalaxia.w, uGalN) * 0.34;
-  for (int i = 0; i < 6; i++) {      // galaxias lejanísimas: manchitas ovaladas
+#ifdef GALAXIA
+  c += galaxia(d, uGalaxia.xyz, uGalaxia.w, uGalN) * 0.34;
+#endif
+  for (int i = uCero; i < 6; i++) {      // galaxias lejanísimas: manchitas ovaladas
     if (uLej[i].w <= 0.0) break;
     float cd = dot(d, uLej[i].xyz); if (cd < 0.98) continue;
     vec3 u = normalize(cross(uLej[i].xyz, vec3(0.2, 0.9, 0.35))), v = cross(uLej[i].xyz, u);
@@ -195,14 +218,13 @@ void main(){
     float r = length(p) / uLej[i].w;
     c += mix(vec3(1.0, 0.84, 0.66), vec3(0.7, 0.8, 1.0), uLejB[i].z) * (exp(-r * 2.6) * 0.10 + exp(-r * r * 40.0) * 0.16);
   }
-  for (int i = 0; i < ${MAXN}; i++) {
-    if (i >= uNN) break;
+  for (int i = uCero; i < uNN; i++) {
     float t0 = tau;
     vec3 e = nebula(d, uNeb[i], uNebA[i], uNebB[i], uNebC[i], tau);
     c = c * exp(-(tau - t0) * vec3(0.8, 1.0, 1.25)) + e;
   }
   c += uFondoBase * vec3(0.8, 0.85, 1.0);
-  gl_FragColor = vec4(max(c, 0.0), exp(-tau * 1.1));
+  gl_FragColor = vec4(limpio(c), clamp(exp(-tau * 1.1), 0.0, 1.0));
 }`;
 
 const VERT_HORNO = /* glsl */`varying vec2 vP; void main(){ vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -393,7 +415,7 @@ export function createBackdrop(specOrOpts = {}, opts = {}) {
     const d = i === 0 ? haciaVista(0.8, 0.35) : alAzar();
     uH.uLej.value[i].set(d.x, d.y, d.z, rng.range(0.004, 0.012)); uH.uLejB.value[i].set(rng.range(0, 6.28), rng.range(0.25, 0.9), rng(), 0);
   }
-  const matHorno = new THREE.ShaderMaterial({ vertexShader: VERT_HORNO, fragmentShader: FRAG_HORNO, uniforms: uH, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  const matHorno = new THREE.ShaderMaterial({ vertexShader: VERT_HORNO, fragmentShader: FRAG_HORNO, uniforms: uH, defines: uH.uGalaxia.value.w > 0 ? { GALAXIA: 1 } : {}, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const escena = new THREE.Scene(), camH = new THREE.Camera(); const mh = new THREE.Mesh(tri, matHorno); mh.frustumCulled = false; escena.add(mh);
   // Bases de cada cara según el convenio de los cubos de OpenGL: dir = F + s·S + t·T

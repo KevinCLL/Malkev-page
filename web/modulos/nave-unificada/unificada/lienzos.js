@@ -40,7 +40,11 @@ export function sinParpadeo() {
     Object.defineProperty(P, lado, { ...d,
       get() { const p = pendientes.get(this); return p ? p[lado] : d.get.call(this); },
       // fuera de un fotograma no hace falta: se pinta antes de que la pantalla lo enseñe
-      set(v) { if (pendientes.has(this) || (dentro && this.isConnected && contexto.has(this) && d.get.call(this) !== Math.trunc(+v))) aplazar(this, lado, v); else d.set.call(this, v); },
+      set(v) {
+        const suyo = dentro && this.isConnected && contexto.has(this);
+        if (pendientes.has(this) || (suyo && d.get.call(this) !== Math.trunc(+v))) aplazar(this, lado, v);
+        else if (!suyo) d.set.call(this, v);   // volver a darle el tamaño que ya tiene también lo borra (lo hace `setPixelRatio`): en medio de un fotograma no se toca
+      },
     });
   }
   const raf = globalThis.requestAnimationFrame.bind(globalThis);
@@ -48,4 +52,7 @@ export function sinParpadeo() {
     if (!dentro && t !== ahora) for (const l of [...pendientes.keys()]) aplicar(l);
     ahora = t; dentro++; try { f(t); } finally { dentro--; }
   });
+  // Un ResizeObserver avisa con el fotograma ya pintado y justo antes de que la pantalla lo enseñe: el tamaño que cambie ahí también espera
+  const RO = globalThis.ResizeObserver;
+  if (RO) globalThis.ResizeObserver = class extends RO { constructor(f) { super((...a) => { dentro++; try { f.apply(this, a); } finally { dentro--; } }); } };
 }

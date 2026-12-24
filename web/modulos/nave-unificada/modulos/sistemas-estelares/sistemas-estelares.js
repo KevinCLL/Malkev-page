@@ -89,6 +89,9 @@ void main(){
   float s = aSize * uPx / max(-mv.z, 0.001);
   // granos finos (polvo, meteoroides): de cerca se desvanecen en vez de volverse bolas borrosas
   vColor = aColor * mix(1.0, 1.0 - smoothstep(uMax * 2.5, uMax * 9.0, s), uFino); vPhase = aPhase;
+#ifdef TENUE
+  vColor *= min(1.0, s * s / 2.25);      // más lejos de lo que da de sí un punto, brilla menos: si no, dos mil granos juntos hacen una mancha
+#endif
   gl_PointSize = clamp(s, 1.5, uMax);
   gl_Position = projectionMatrix * mv;
 }`;
@@ -115,10 +118,10 @@ void main(){
   gl_FragColor = vec4(vColor * a * blink * uOpacity, a * blink * uOpacity);
 }`;
 
-function glowPointsMaterial({ blink = 0, opacity = 1, shape = 0, max = 96, fino = false, negro = null } = {}) {
+function glowPointsMaterial({ blink = 0, opacity = 1, shape = 0, max = 96, fino = false, negro = null, tenue = false } = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: GLOW_POINTS_VERT, fragmentShader: GLOW_POINTS_FRAG,
-    uniforms: { uPx: { value: 600 }, uTime: { value: 0 }, uBlink: { value: blink }, uOpacity: { value: opacity }, uShape: { value: shape }, uMax: { value: max }, uFino: { value: fino ? 1 : 0 }, ...negro }, defines: negro ? { NEGRO: 1 } : {},
+    uniforms: { uPx: { value: 600 }, uTime: { value: 0 }, uBlink: { value: blink }, uOpacity: { value: opacity }, uShape: { value: shape }, uMax: { value: max }, uFino: { value: fino ? 1 : 0 }, ...negro }, defines: { ...(negro && { NEGRO: 1 }), ...(tenue && { TENUE: 1 }) },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
@@ -230,7 +233,7 @@ void main(){
   float r = length(vXY);
   float t = (r - uIn) / (uOut - uIn);
   float body = smoothstep(0.0, 0.18, t) * smoothstep(1.0, 0.82, t);
-  float edge = exp(-pow((t) * 40.0, 2.0)) + exp(-pow((t - 1.0) * 40.0, 2.0));
+  float edge = exp(-t * t * 1600.0) + exp(-(t - 1.0) * (t - 1.0) * 1600.0);
   float waves = 0.75 + 0.25 * sin(atan(vXY.y, vXY.x) * 24.0 + uTime * 0.3 + r * 0.4);
   float a = (body * 0.22 * waves + edge * 0.7) * uOpacity;
   gl_FragColor = vec4(uColor * a, a);
@@ -248,7 +251,7 @@ void main(){
   float swirl = ang + uTime * 0.6 / sqrt(max(r, 1.0)) * 4.0 - log(r) * 2.0;
   float n = fbm3(vec3(cos(swirl) * 3.0, sin(swirl) * 3.0, r * 0.15));
   float d = smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.55, t) * (0.45 + 0.9 * n);
-  for (int i = 0; i < 8; i++) { if (i >= uGapCount) break; float g = uGaps[i]; d *= 1.0 - 0.9 * exp(-pow((r - g) / (0.9 + g * 0.035), 2.0)); }
+  for (int i = 0; i < 8; i++) { if (i >= uGapCount) break; float g = uGaps[i], k = (r - g) / (0.9 + g * 0.035); d *= 1.0 - 0.9 * exp(-k * k); }
   vec3 c = mix(uColA, uColB, smoothstep(0.0, 0.9, t)) * (1.6 - t);
   float a = clamp(d, 0.0, 1.0) * 0.75;
   gl_FragColor = vec4(c * a, a);
@@ -287,7 +290,7 @@ function ellipsePoints(orbita, segments = 256) {
 const ORBITA_VERT = /* glsl */`attribute float aE; varying float vE; varying float vD; void main(){ vE = aE; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const ORBITA_FRAG = /* glsl */`uniform vec3 uColor; uniform float uOpac, uE, uAtenua; varying float vE; varying float vD;
 void main(){
-  float d = fract((uE - vE) / 6.2831853), a = uOpac * (0.20 + 1.15 * pow(1.0 - d, 3.0)) * uAtenua * smoothstep(0.4, 5.0, vD);
+  float d = fract((uE - vE) / 6.2831853), a = uOpac * (0.20 + 1.15 * pow(max(1.0 - d, 0.0), 3.0)) * uAtenua * smoothstep(0.4, 5.0, vD);
   gl_FragColor = vec4(uColor * a, a);
 }`;
 function lineaOrbita(orbita, color, opacidad, atenua, escala = 1, seg = 256) {
@@ -391,7 +394,7 @@ function rocheLobeGeometry(mu, L1x, which, segX = 72, segT = 48) {
 const LOBE_FRAG = /* glsl */`
 uniform vec3 uColor; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
 void main(){
-  float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  float f = max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0);
   float rings = smoothstep(0.035, 0.0, abs(fract(vP.x * 14.0 - uTime * 0.15) - 0.5) - 0.46);
   float a = pow(f, 3.0) * 0.75 + 0.045 + rings * 0.10 * (0.4 + f);
   gl_FragColor = vec4(uColor * a, a);
@@ -630,7 +633,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
         : new THREE.LineBasicMaterial({ color: 0xffd0b0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })));
       const golpe = path[path.length - 1], hs = glowPoints([golpe[0], 0, golpe[1]], [1.4, 1.5, 2.2], [Math.min(1.2, sep0 * 0.04)], {}); // punto caliente donde el chorro choca con el disco
       for (const p of [stream, hs]) copias((u) => {
-        const m = glowPointsMaterial({ opacity: p === hs ? 1 : 0.7, negro: u }); pxMaterials.push(m); if (p === hs) realTimeUniforms.push(m.uniforms.uTime);
+        const m = glowPointsMaterial({ opacity: p === hs ? 1 : 0.7, negro: u, tenue: true }); pxMaterials.push(m); if (p === hs) realTimeUniforms.push(m.uniforms.uTime);
         return new THREE.Points(p.geometry, m);
       });
       stream.material.dispose(); hs.material.dispose();
@@ -726,7 +729,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
         vertexShader: WORM_VERT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         uniforms: { uColor: { value: new THREE.Color(0x8f7bff) } },
         fragmentShader: /* glsl */`uniform vec3 uColor; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-          void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); float lat = abs(fract(atan(vP.z, vP.x) * 3.8197) - 0.5);
+          void main(){ float f = max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0); float lat = abs(fract(atan(vP.z, vP.x) * 3.8197) - 0.5);
             float a = pow(f, 4.0) * 0.55 + smoothstep(0.03, 0.0, lat) * 0.06 * f; gl_FragColor = vec4(uColor * a, a); }`,
       })));
       const roche = new THREE.LineLoop(track(new THREE.BufferGeometry().setFromPoints(circlePoints(2.44, 96))), track(new THREE.LineBasicMaterial({ color: 0xff7a9a, transparent: true, opacity: 0.55, depthWrite: false })));
@@ -1233,7 +1236,6 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Bucle ---------------- */
   const _lc = v3(), _tmp = v3(), _wp = v3(), _fuera = v3(), _vel = v3(), _camL = v3(), _luzL = v3();
   const _inv = new THREE.Matrix4();
-  const _orbTmp = {};
   let pxScale = 600;
   const lenses = [];
 
@@ -1299,13 +1301,16 @@ export function buildSystem(seedOrSpec, opts = {}) {
       // Meteoroides: misma órbita, desfasados en anomalía media
       c.streamGroup.position.copy(c.node._pos);
       const P = c.stream.geometry.attributes.position.array, prm = c.stream.userData.params, o = c.c.orbita;
-      const M0 = o.fase + (2 * Math.PI * t) / o.periodoDias;
+      const M0 = o.fase + (2 * Math.PI * t) / o.periodoDias, e = o.eEscena != null ? o.eEscena : o.e;
+      // La elipse es la misma para todos: con sus dos semiejes ya puestos en su sitio, a cada grano solo le falta saber por dónde va
+      const ej = c.semiejes ??= (() => { const eje = (fase) => keplerPosition({ aEscena: 1, e: 0, fase, periodoDias: 1, argPeri: o.argPeri, inclinacion: o.inclinacion, nodo: o.nodo }, 0, {}); return { a: eje(0), b: eje(Math.PI / 2) }; })(), be = Math.sqrt(1 - e * e);
       for (let i = 0; i < prm.length; i++) {
-        const q = prm[i];
-        _orbTmp.fase = M0 + q.dM; _orbTmp.aEscena = o.aEscena * q.da; _orbTmp.eEscena = o.eEscena; _orbTmp.e = o.e;
-        _orbTmp.argPeri = o.argPeri; _orbTmp.inclinacion = o.inclinacion; _orbTmp.nodo = o.nodo; _orbTmp.periodoDias = 1e30;
-        keplerPosition(_orbTmp, 0, _k);
-        P[i * 3] = _k.x; P[i * 3 + 1] = _k.y + q.dy; P[i * 3 + 2] = _k.z;
+        const q = prm[i], M = M0 + q.dM;
+        let E = M + (q.dE ?? e * Math.sin(M)), sE = 0, cE = 0;          // se empieza donde estaba: con dos vueltas sobra
+        for (let k = 0; k < 6; k++) { sE = Math.sin(E); cE = Math.cos(E); const paso = (E - e * sE - M) / (1 - e * cE); E -= paso; if (Math.abs(paso) < 1e-5) break; }
+        q.dE = E - M;
+        const x = o.aEscena * q.da * (cE - e), y = o.aEscena * q.da * be * sE;
+        P[i * 3] = x * ej.a.x + y * ej.b.x; P[i * 3 + 1] = x * ej.a.y + y * ej.b.y + q.dy; P[i * 3 + 2] = x * ej.a.z + y * ej.b.z;
       }
       c.stream.geometry.attributes.position.needsUpdate = true;
     }

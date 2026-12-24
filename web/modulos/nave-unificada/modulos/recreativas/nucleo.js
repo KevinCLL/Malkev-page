@@ -14,6 +14,10 @@
  *     crear(api) { return { iniciar() {}, actualizar(dt) {}, dibujar(g) {}, piloto(dt) {} }; },
  *   };
  *
+ * Si preparar el juego cuesta (fondos, hojas de imágenes), `*crear(api)` puede ser un generador con un `yield` entre
+ * faena y faena: quien aloje la máquina la crea a ratos, sin parar la página (opts.aplazar y ctl.preparar). Cada `yield`
+ * devuelve true si hay prisa: entonces, lo que no haga falta para empezar se deja para cuando se pida.
+ *
  * Sin dependencias. Solo hace falta un <canvas>.
  */
 
@@ -596,9 +600,11 @@ const ORDINAL = ['1º', '2º', '3º', '4º', '5º'];
 
 /**
  * Monta un juego en un canvas y devuelve su controlador:
- * { update(dt), input(evt), setActive(bool), pause(), setSound(bool), dispose(), state, active, score, info, highscores() }
- * opts: { escala=2, crt=true, sonido=true, semilla, onEstado(estado, anterior),
+ * { update(dt, pintar=true), input(evt), setActive(bool), pause(), setSound(bool), preparar(ms), dispose(), state, active, score, info, highscores() }
+ * opts: { escala=2, crt=true, sonido=true, semilla, aplazar=false, onEstado(estado, anterior),
  *         onFin({ id, titulo, puntos, record }), onRecord({ id, nombre, puntos, puesto }) }
+ * Con `aplazar`, el juego no se crea todavía: lo hace `preparar(ms)`, que trabaja ese rato y devuelve true cuando ya está.
+ * Mientras tanto la máquina enseña su título; si alguien se sienta antes, se termina de golpe.
  * Al acabar cada partida (nunca en la demo) emite en window
  *   CustomEvent('malkevnia:arcade', { detail: { game, name, score, record } }).
  */
@@ -631,6 +637,8 @@ export function crearMaquina(def, canvas, opts = {}) {
     sumar(n) { puntos = Math.max(0, Math.round(puntos + n) || 0); return puntos; },
     get record() { return records[0]?.p ?? 0; },
     get demo() { return enDemo; },
+    /** true si hay alguien sentado a la máquina (aunque aún no haya empezado). */
+    get sentado() { return activo; },
     /** Segundos de la partida en curso. */
     get tiempo() { return tPartida; },
     /** Segundos desde que se creó la máquina (para animar). */
@@ -645,8 +653,38 @@ export function crearMaquina(def, canvas, opts = {}) {
     crearParticulas, crearEstrellas,
   };
 
-  let juego = {};
-  try { juego = def.crear(api) || {}; } catch (e) { averia(e); }
+  /* ----- creación: de una vez, o a ratos si el juego la trae partida en un generador */
+  let juego = {}, creacion = null, creado = false, estrenado = false;
+  function crear(plazo = Infinity) {
+    if (creado) return true;
+    try {
+      if (!creacion) { const r = def.crear(api); creacion = typeof r?.next === 'function' ? r : { next: () => ({ done: true, value: r }) }; if (performance.now() >= plazo) return false; }
+      for (;;) {
+        const p = creacion.next(plazo === Infinity);
+        if (p.done) { juego = p.value || {}; break; }
+        if (performance.now() >= plazo) return false;
+      }
+    } catch (e) { averia(e); }
+    creacion = null; creado = true;
+    return true;
+  }
+  if (!opts.aplazar) crear();
+
+  /**
+   * Adelanta trabajo durante unos `ms` y dice si la máquina ya está lista: crea el juego y pinta un fotograma de la demostración,
+   * para que el primero que se vea no sea también el primero que se dibuja.
+   */
+  function preparar(ms = 4) {
+    if (destruida || estrenado) return true;
+    const plazo = performance.now() + ms, antes = creado;
+    if (!crear(plazo) || (!antes && performance.now() >= plazo)) return false;   // el estreno, en otro rato
+    estrenado = true;
+    if (estado !== 'atraccion' || enDemo || error || typeof juego.piloto !== 'function') return true;
+    try { empezar(true); llamar('actualizar', 0.05); pantalla.inicio(); dibujarDemo(); } catch (e) { averia(e); }
+    finPedido = false; salirDemo(); pagina = 0; tPagina = 0; puntos = 0;
+    update(0);
+    return true;
+  }
 
   function averia(e) {
     if (!error) console.error(`recreativas: «${def.id}» se ha averiado`, e);
@@ -670,6 +708,7 @@ export function crearMaquina(def, canvas, opts = {}) {
   }
 
   function empezar(demo) {
+    crear();
     enDemo = !!demo;
     puntos = 0; tPartida = 0; finPedido = false;
     temblorPx = 0; destelloColor = null;
@@ -875,6 +914,12 @@ export function crearMaquina(def, canvas, opts = {}) {
     pantalla.texto('Tuerca ya va de camino', ancho / 2, alto * 0.38 + 32, { tam: 14, color: PALETA.lila, alinear: 'center', max: ancho - 16 });
   }
 
+  function dibujarDemo() {
+    escenaJuego();
+    g.fillStyle = 'rgba(7,5,15,0.6)'; g.fillRect(0, alto - 20, ancho, 20);
+    if (parpadeo()) pantalla.texto('DEMOSTRACIÓN · PARTIDA GRATIS', ancho / 2, alto - 17, { tam: 14, color: PALETA.cian, alinear: 'center' });
+  }
+
   function dibujar() {
     pantalla.inicio();
     if (error) { dibujarAveria(); pantalla.fin(t); return; }
@@ -883,11 +928,7 @@ export function crearMaquina(def, canvas, opts = {}) {
         const p = PAGINAS()[pagina % PAGINAS().length];
         if (p === 'records') dibujarRecords();
         else if (p === 'titulo' || !enDemo) dibujarTitulo(false);
-        else {
-          escenaJuego();
-          g.fillStyle = 'rgba(7,5,15,0.6)'; g.fillRect(0, alto - 20, ancho, 20);
-          if (parpadeo()) pantalla.texto('DEMOSTRACIÓN · PARTIDA GRATIS', ancho / 2, alto - 17, { tam: 14, color: PALETA.cian, alinear: 'center' });
-        }
+        else dibujarDemo();
         break;
       }
       case 'titulo': dibujarTitulo(true); break;
@@ -918,12 +959,13 @@ export function crearMaquina(def, canvas, opts = {}) {
 
   /* ----------------------------- controlador */
 
-  function update(dt) {
+  /** Avanza dt segundos y pinta. `pintar` = false para ponerse al día en varios pasos: solo se pinta el último. */
+  function update(dt, pintar = true) {
     if (destruida) return;
     dt = Number.isFinite(dt) ? limitar(dt, 0, 0.05) : 0;
     t += dt; tEstado += dt;
     if (!error) paso(dt);
-    try { dibujar(); } catch (e) { averia(e); }
+    if (pintar) { try { dibujar(); } catch (e) { averia(e); } }
     mando.limpiar(); mandoDemo.limpiar();
   }
 
@@ -963,6 +1005,7 @@ export function crearMaquina(def, canvas, opts = {}) {
     activo = v;
     mando.soltarTodo(); mando.limpiar();
     if (v) {
+      crear();
       if (estado === 'atraccion') { salirDemo(); irA('titulo'); }
     } else {
       if (estado === 'jugando') { llamar('pausar'); irA('pausa'); }
@@ -989,7 +1032,8 @@ export function crearMaquina(def, canvas, opts = {}) {
 
   const ctl = {
     id: def.id, info, canvas, pantalla,
-    update, input, setActive, pause, dispose,
+    update, input, setActive, pause, preparar, dispose,
+    get preparada() { return creado; },
     setSound(on) { sonidoOn = !!on; audible(); },
     get state() { return estado; },
     get active() { return activo; },

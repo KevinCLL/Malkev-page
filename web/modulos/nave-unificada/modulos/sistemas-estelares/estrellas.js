@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { crearAgujeroNegro } from './curvatura.js';
 import { crearNebulosa } from './nebulosa.js';
+import { SEGURO_GLSL } from './seguro.js';
 
 /* ------------------------------------------------------------------ */
 /*  Aleatoriedad determinista                                          */
@@ -112,8 +113,7 @@ const DETALLE = {
 /*  GLSL compartido                                                     */
 /* ------------------------------------------------------------------ */
 
-const GLSL_RUIDO = /* glsl */`
-// Ruido simplex 3D (Ashima / Stefan Gustavson)
+const GLSL_RUIDO = /* glsl */`${SEGURO_GLSL}// Ruido simplex 3D (Ashima / Stefan Gustavson)
 vec3 mod289(vec3 x){ return x - floor(x * (1.0/289.0)) * 289.0; }
 vec4 mod289(vec4 x){ return x - floor(x * (1.0/289.0)) * 289.0; }
 vec4 permute(vec4 x){ return mod289(((x*34.0)+1.0)*x); }
@@ -157,10 +157,11 @@ float snoise(vec3 v){
   m = m * m;
   return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
 }
-// fbm con OCT octavas (OCT se define por material según el detalle)
+// fbm con OCT octavas (OCT se define por material según el detalle). uCero siempre vale 0: así el compilador de Windows no despliega el bucle (ver cielo.js)
+uniform int uCero;
 float fbm(vec3 p){
   float a = 0.5, s = 0.0;
-  for (int i = 0; i < OCT; i++) { s += a * snoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
+  for (int i = uCero; i < OCT; i++) { s += a * snoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
   return s;
 }
 vec3 hash33(vec3 p){
@@ -238,7 +239,7 @@ void main(){
   float latm = smoothstep(0.85, 0.35, abs(p.y)) * smoothstep(0.02, 0.14, abs(p.y));
   float pen = smoothstep(0.24, 0.31, sp * latm) * uSpots;
   float umb = smoothstep(0.34, 0.40, sp * latm) * uSpots;
-  float fac = smoothstep(0.1, 0.5, sup) * pow(1.0 - mu, 1.5) * (0.25 + 0.7 * uActivity) * (1.0 - pen);
+  float fac = smoothstep(0.1, 0.5, sup) * elev(1.0 - mu, 1.5) * (0.25 + 0.7 * uActivity) * (1.0 - pen);
   float ld = 1.0 - 0.58 * (1.0 - pow(mu, 0.75));
   float x = clamp((b - 0.42) * 1.55, 0.0, 1.0) * (0.45 + 0.55 * ld);
   vec3 base = mix(uCool, uHot, smoothstep(0.0, 0.92, x));                      // canales anaranjados, gránulos claros
@@ -258,7 +259,7 @@ void main(){
   float ld = 1.0 - 0.52 * (1.0 - pow(mu, 0.55));
   float x = clamp(b * (0.55 + 0.45 * ld), 0.0, 1.15);
   c = mix(uCool * 0.62, uHot, smoothstep(0.02, 0.85, x)) * (0.34 + 0.90 * x) * ld;
-  c += uCool * 0.55 * pow(1.0 - mu, 4.0);                                      // atmósfera hinchada: el borde brilla en rojo en vez de recortarse
+  c += uCool * 0.55 * elev(1.0 - mu, 4.0);                                      // atmósfera hinchada: el borde brilla en rojo en vez de recortarse
   c += uHot * vec3(1.0, 1.35, 1.5) * pow(max(x - 0.55, 0.0), 2.0) * 1.6;      // las cimas de las celdas, casi amarillas
 #elif MODE == 2
   // --- Estrella violeta (ficticia): auroras arremolinadas lentas
@@ -266,14 +267,14 @@ void main(){
   vec3 q = p * 2.2 + uSeed;
   vec3 w1 = vec3(fbm(q + vec3(0.0, tt, 0.0)), fbm(q + vec3(5.2, 1.3, tt)), fbm(q + vec3(tt, 2.8, 7.1)));
   float f = fbm(q * 1.3 + 2.4 * w1 + vec3(0.0, 0.0, tt * 1.5));
-  float bands = pow(1.0 - abs(sin(p.y * 5.0 + f * 3.5 + tt * 3.0)), 6.0);
+  float bands = elev(1.0 - abs(sin(p.y * 5.0 + f * 3.5 + tt * 3.0)), 6.0);
   float swirl = 0.5 + 0.5 * f;
   vec3 deep = uCool, mag = uHot, cian = vec3(0.55, 0.78, 1.0);
   c = mix(deep, mag, smoothstep(0.2, 0.85, swirl));
-  c += cian * bands * 0.5 + vec3(1.0, 0.75, 1.0) * pow(swirl, 4.0) * 0.7;
+  c += cian * bands * 0.5 + vec3(1.0, 0.75, 1.0) * elev(swirl, 4.0) * 0.7;
   float ld = 1.0 - 0.5 * (1.0 - pow(mu, 0.7));
   c *= ld;
-  c += mag * pow(1.0 - mu, 3.0) * 0.6;
+  c += mag * elev(1.0 - mu, 3.0) * 0.6;
 #elif MODE == 3
   // --- Enana marrón: bandas como un gigante gaseoso, tormentas y rotación diferencial
   float lat = p.y;
@@ -339,7 +340,7 @@ void main(){
   // serpentinas de la corona que fluyen hacia fuera
   float n = fbm(vec3(cs * uRayFreq, log(rr) * 1.3 - uTime * 0.035) + uSeed);
   float streak = smoothstep(-0.15, 0.6, n);
-  float fino = pow(snoise(vec3(cs * 22.0, uTime * 0.02 + uSeed.x)) * 0.5 + 0.5, 3.0);
+  float fino = elev(snoise(vec3(cs * 22.0, uTime * 0.02 + uSeed.x)) * 0.5 + 0.5, 3.0);
   float rays = uRays * (streak * 0.5 + fino * 0.18) * exp(-x * 0.75) * smoothstep(0.0, 0.15, x + 0.02);
   // destellos tipo lente (fijos a pantalla)
   float sp = 0.0;
@@ -358,7 +359,7 @@ void main(){
   vec3 c = uCoreColor * inner + tint * (halo + rays) * dust + mix(uCoreColor, vec3(1.0), 0.5) * sp;
   if (uRainbow > 0.0) {
     // halos prismáticos (como de difracción) que giran despacio
-    float ring1 = exp(-pow((r - 0.32) / 0.05, 2.0)), ring2 = exp(-pow((r - 0.55) / 0.035, 2.0)) * 0.6;
+    float ring1 = exp(-cuad((r - 0.32) / 0.05)), ring2 = exp(-cuad((r - 0.55) / 0.035)) * 0.6;
     c += paleta(r * 2.5 + a / 6.2831 + uTime * 0.04) * (ring1 + ring2) * uRainbow * 0.3 * (0.6 + 0.4 * streak);
   }
   c *= uIntensity * (1.0 + uFlare) * uPulse * fade;
@@ -429,11 +430,11 @@ uniform vec3 uColA, uColB, uSeed;
 varying vec3 vObj; varying vec3 vNrmV; varying vec3 vPosV; varying vec2 vUv;
 ${GLSL_RUIDO}
 void main(){
-  float s = vUv.y;        // 0 en la base, 1 en la punta
+  float s = clamp(vUv.y, 0.0, 1.0);        // 0 en la base, 1 en la punta (en el canto de los triángulos se sale: ver seguro.js)
   float edge = pow(abs(dot(normalize(vNrmV), normalize(-vPosV))), 1.6);
   float n = 0.5 + 0.5 * fbm(vec3(vObj.x / uWidth * 1.2, s * 7.0 - uTime * uSpeed, vObj.z / uWidth * 1.2) + uSeed);
-  float k = pow(0.5 + 0.5 * sin((s * uKnotFreq - uTime * uSpeed * 0.12) * 6.2831), 14.0) * uKnots;
-  float fall = pow(1.0 - s, 1.3) * smoothstep(0.0, 0.03, s);
+  float k = elev(0.5 + 0.5 * sin((s * uKnotFreq - uTime * uSpeed * 0.12) * 6.2831), 14.0) * uKnots;
+  float fall = elev(1.0 - s, 1.3) * smoothstep(0.0, 0.03, s);
   float fl = 1.0 + uFlicker * snoise(vec3(uTime * 6.0, s * 3.0, uSeed.x));
   float wisp = smoothstep(0.25, 0.85, n);
   float I = (fall * (0.15 + 1.2 * wisp) + k * (1.0 - 0.6 * s) * (0.5 + n)) * edge * fl;

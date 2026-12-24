@@ -45,7 +45,7 @@ async function cargar(j) {
   j.res = id; j.g = g; enMarcha++;
   try {
     const { W, H } = tamano(j.tipo, res), d = await generarDatosAsync(j.tipo, W, H, { paquete: true });
-    if (j.g !== g || !tipos.has(j.tipo)) return;                 // ha cambiado el nivel mientras tanto
+    if (!d || j.g !== g || !tipos.has(j.tipo)) return;                 // ha cambiado el nivel mientras tanto
     const t = aPaquete(d, j.tipo, { simple }), poner = (u, x) => { if (!x) return; u.value.dispose(); u.value = x; };
     poner(j.u.uMapA, t.a); poner(j.u.uMapB, t.b); poner(j.u.uMapE, t.emisivo);
   } catch (e) { console.warn('[iluminación] textura', j.tipo, e); }
@@ -192,9 +192,8 @@ vec3 ilumIris( float c, float g ) { return 0.5 + 0.5 * cos( 6.2831853 * ( g * c 
 		#if defined( ILUM_MOTOR ) && defined( RE_IndirectDiffuse )
 		if ( uCristal.x > 0.0 && iConGI ) {
 			// refracción: se mira a través del objeto la foto de la sala, un poco separada por colores
-			vec3 vm = - iV, r1 = ilumSalida( vm, iN, uCristal.y ), r2 = ilumSalida( vm, iN, uCristal.y * 1.012 ), r3 = ilumSalida( vm, iN, uCristal.y * 1.024 );
-			vec3 q = iP - uOrigen; float l = iLum;
-			vec3 t = vec3( ilumReflejo( q, iSala, r1, material.roughness, iRad, l, iRuido ).r, ilumReflejo( q, iSala, r2, material.roughness, iRad, l, iRuido ).g, ilumReflejo( q, iSala, r3, material.roughness, iRad, l, iRuido ).b );
+			vec3 t = vec3( 0.0 );
+			for ( int i = uIlumCero; i < 3; i ++ ) t += ilumReflejo( iP - uOrigen, iSala, ilumSalida( - iV, iN, uCristal.y * ( 1.0 + 0.012 * float( i ) ) ), material.roughness, iRad, iLum, iRuido ) * ilumEje( i ).xyz;
 			vec3 absorbe = pow( uTinte, vec3( uCristal.x * ( 0.6 + 1.2 * nv ) ) );
 			brillo += t * absorbe * ( 1.0 - F ); macizo = 1.0;
 		}
@@ -208,8 +207,8 @@ vec3 ilumIris( float c, float g ) { return 0.5 + 0.5 * cos( 6.2831853 * ( g * c 
 	}
 	#include <opaque_fragment>`);
     if (!shader.vertexShader.includes('vIlumPosMundo')) {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIlumPosMundo;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvIlumPosMundo = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIlumPosMundo;');
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvIlumPosMundo = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;');
     }
   }, facetas ? 'gema' : grosor ? 'cristal' : 'hoja');
   if (facetas) m.flatShading = true;
@@ -231,10 +230,10 @@ function dibujar(m, id, pars, cuerpo, uniformes) {
   return m;
 }
 // Hueco de puerta: chapa oscura con dos líneas de luz, y el canto encendido para que se vea de lejos.
-const MARCO_PARS = 'uniform vec3 uMarco;   // eje del fondo (0 x, 2 z), medio fondo, separación de la línea';
+const MARCO_PARS = 'uniform vec4 uMarco;   // eje del fondo (0 x, 2 z), medio fondo, separación de la línea, centro';
 const MARCO = /* glsl */`
 	{
-		float d = uMarco.y - abs( uMarco.x < 1.0 ? vDibP.x : vDibP.z ), w = fwidth( d ) + 0.0005;
+		float d = uMarco.y - abs( ( uMarco.x < 1.0 ? vDibP.x : vDibP.z ) - uMarco.w ), w = fwidth( d ) + 0.0005;
 		float linea = 1.0 - smoothstep( 0.010, 0.010 + w, abs( d - uMarco.z ) );
 		float canto = 1.0 - smoothstep( 0.004, 0.004 + w, d );
 		totalEmissiveRadiance *= max( linea, canto * 0.8 ) + 0.085 * exp( - abs( d - uMarco.z ) * 16.0 ) + 0.012;
@@ -325,11 +324,11 @@ export const materiales = {
     return std({ color: 0x05050a, roughness: .12, metalness: 0, emissive: color, emissiveMap: map, emissiveIntensity: intensidad, ...o });
   },
   /** Hueco de puerta con dos líneas de luz. fondo: medida del hueco en metros; eje: 'x' o 'z', hacia dónde es hondo. */
-  marcoLuz({ color = 0x8f7bff, intensidad = 1.6, fondo = 1.52, eje = 'z', separacion = .11, ...o } = {}) {
+  marcoLuz({ color = 0x8f7bff, intensidad = 1.6, fondo = 1.52, eje = 'z', separacion = .11, centro = 0, ...o } = {}) {
     const m = std({ color: 0x4a4366, roughness: .36, metalness: .85, emissive: color, emissiveIntensity: intensidad, ...o });
     m.userData.ilumEmision = .22;
     texturizar(m, 'cepillado', { normal: .8 });
-    return dibujar(m, 'marco', MARCO_PARS, MARCO, { uMarco: { value: new THREE.Vector3(eje === 'x' ? 0 : 2, fondo / 2, separacion) } });
+    return dibujar(m, 'marco', MARCO_PARS, MARCO, { uMarco: { value: new THREE.Vector4(eje === 'x' ? 0 : 2, fondo / 2, separacion, centro) } });
   },
   /** Cuadro de instrumentos animado (radar, gráficas, barras) para cualquier plano con UV. proporcion = ancho / alto. */
   instrumentos({ color = 0x7fd6ff, intensidad = 1.5, proporcion = 3.6, semilla = 0, ...o } = {}) {
@@ -374,6 +373,6 @@ export const materiales = {
   /** Promesa que se cumple cuando las texturas pendientes están listas. */
   listas() { return enMarcha ? new Promise(r => alAcabar.add(r)) : Promise.resolve(); },
   get pendientes() { return enMarcha; },
-  dispose() { for (const j of tipos.values()) for (const u of Object.values(j.u)) u.value?.dispose?.(); tipos.clear(); vestidos.clear(); for (const m of [...creados]) m.dispose(); creados.clear(); cerrarWorker(); resolucion = 1024; detalle = 2; },
+  dispose() { for (const j of tipos.values()) for (const u of Object.values(j.u)) u.value?.dispose?.(); tipos.clear(); vestidos.clear(); for (const m of [...creados]) m.dispose(); creados.clear(); cerrarWorker(true); resolucion = 1024; detalle = 2; },
 };
 export { MEDIA };

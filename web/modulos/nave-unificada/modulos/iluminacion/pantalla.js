@@ -52,7 +52,7 @@ void main() {
 			c1 = max( c1, mix( dot( a, V ) / la, -1.0, clamp( la * la / ( uRadio * uRadio ), 0.0, 1.0 ) ) );
 			c2 = max( c2, mix( dot( b, V ) / lb, -1.0, clamp( lb * lb / ( uRadio * uRadio ), 0.0, 1.0 ) ) );
 		}
-		float h1 = n + max( - acos( c1 ) - n, -1.5707963 ), h2 = n + min( acos( c2 ) - n, 1.5707963 ), sn = sin( n );
+		float h1 = n + max( - acos( min( c1, 1.0 ) ) - n, -1.5707963 ), h2 = n + min( acos( min( c2, 1.0 ) ) - n, 1.5707963 ), sn = sin( n );      // el redondeo puede pasar de 1
 		ao += l * 0.25 * ( - cos( 2.0 * h1 - n ) + cosN + 2.0 * h1 * sn - cos( 2.0 * h2 - n ) + cosN + 2.0 * h2 * sn );
 	}
 	gl_FragColor = vec4( clamp( ao / float( uCortes ), 0.0, 1.0 ), z, 0.0, 1.0 );
@@ -101,5 +101,5 @@ void main() {
     renderer.setRenderTarget(rt); renderer.autoClear = auto;
     U.uPant.value = rtAO2.texture; U.uPantPar.value.set(1 / W, 1 / H, 1, 1);
   }
-  return { pasar, apagar() { U.uPantPar.value.z = 0; }, get profundidad() { return rtProf?.depthTexture ?? null; }, get ao() { return rtAO2?.texture ?? null; }, get ancho() { return w; }, get alto() { return h; }, dispose() { soltar(); mGTAO.dispose(); mSuave.dispose(); matProf.dispose(); quad.dispose(); } };
+  return { pasar, internos: [mGTAO, mSuave], matProf, apagar() { U.uPantPar.value.z = 0; }, get profundidad() { return rtProf?.depthTexture ?? null; }, get ao() { return rtAO2?.texture ?? null; }, get ancho() { return w; }, get alto() { return h; }, dispose() { soltar(); mGTAO.dispose(); mSuave.dispose(); matProf.dispose(); quad.dispose(); } };
 }

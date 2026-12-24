@@ -16,7 +16,7 @@ const FONT_D = 'Orbitron, "Exo 2", system-ui, sans-serif';
 const FONT_B = '"Exo 2", system-ui, sans-serif';
 const FONT_M = '"JetBrains Mono", ui-monospace, monospace';
 const FORMAT = { '4k': '4K UHD', bluray: 'BLU-RAY', dvd: 'DVD' };
-const C_SCREEN = new THREE.Color(0x9b7bff), C_BEAM = new THREE.Color(0xe9e2ff);
+const C_SCREEN = new THREE.Color(0x9b7bff), C_BEAM = new THREE.Color(0xe9e2ff), C_PAPER = new THREE.Color(0xffffff);
 const TRAILER_LEN = 24;      // segundos del tráiler generado
 const LEADER_LEN = 3.2;      // cuenta atrás 3-2-1 al encender el proyector
 
@@ -149,6 +149,17 @@ function stars(g, x, y, rating, size, color, dim) {
 }
 
 /* ---------------- arte generado: pósters ---------------- */
+// Grano de los pósters dibujados: un mosaico de motas claras y oscuras que se repite. Leer el lienzo entero para sumarle ruido
+// (getImageData) obliga al navegador a esperar a la gráfica: con seis pósters seguidos era un parón de casi medio segundo.
+let motes = null;
+function grainOver(g, W, H) {
+  if (!motes) {
+    motes = canvas(192, 192); const q = motes.getContext('2d'), im = q.createImageData(192, 192), r = rng(41);
+    for (let i = 0; i < im.data.length; i += 4) { const n = (r() - 0.5) * 18; im.data[i] = im.data[i + 1] = im.data[i + 2] = n > 0 ? 255 : 0; im.data[i + 3] = Math.abs(n) * (n > 0 ? 1 : 1.6); }
+    q.putImageData(im, 0, 0);
+  }
+  g.fillStyle = g.createPattern(motes, 'repeat'); g.fillRect(0, 0, W, H);
+}
 function paletteOf(film) {
   const base = film.color || '#5b3fa0';
   const c = new THREE.Color(base); const hsl = {}; c.getHSL(hsl);
@@ -160,8 +171,9 @@ function paletteOf(film) {
 function drawPoster(c, film, img) {
   const g = c.getContext('2d'); const W = c.width, H = c.height; const p = paletteOf(film); const r = rng(hash(film.title + film.year));
   if (img) {
+    const b = 3 * W / 512;   // el filo del marco, igual de ancho con cualquier tamaño de lienzo
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H); cover(g, img, W, H);
-    g.strokeStyle = '#ffffff22'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
+    g.strokeStyle = '#ffffff22'; g.lineWidth = b * 2; g.strokeRect(b, b, W - b * 2, H - b * 2);
     return;
   }
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, p.dark); bg.addColorStop(0.55, p.deep); bg.addColorStop(1, p.dark);
@@ -236,9 +248,7 @@ function drawPoster(c, film, img) {
   const foot = [film.year, FORMAT[film.format] || film.format, film.rating != null ? '★ ' + film.rating : ''].filter(Boolean).join('  ·  ');
   if (foot) spacedFit(g, foot, W / 2, H * 0.955, 2, W * 0.9, 600, FONT_M, Math.round(W * 0.028), Math.round(W * 0.02));
   // grano y marco
-  const img2 = g.getImageData(0, 0, W, H); const d = img2.data;
-  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-  g.putImageData(img2, 0, 0);
+  grainOver(g, W, H);
   g.strokeStyle = '#ffffff22'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
 }
 
@@ -261,6 +271,7 @@ export function init(opts = {}) {
   const track = (x) => { disposables.push(x); return x; };
   const pickables = [];
   const state = { mode: 'sala', index: 0, level: 1, posterPage: 0, time: 0, selTime: 0 };
+  let ranAt = -1e9, drawAcc = 1;   // último update() (en ms) y tiempo desde la última vez que se pintó la pantalla
 
   /* ---- materiales ---- */
   const M = {
@@ -300,6 +311,27 @@ export function init(opts = {}) {
   const scrC = canvas(1280, 544); const sg = scrC.getContext('2d');
   const scrT = track(ctex(scrC));
   const scrMat = track(new THREE.MeshBasicMaterial({ map: scrT, toneMapped: false }));
+  // El grano (superposición al 16 %) y la viñeta de la película los pone la gráfica al dibujar la pantalla. En el lienzo eran dos
+  // pasadas enteras más por fotograma de película.
+  const look = { uFilm: { value: 0 }, uGrain: { value: new THREE.Vector2() }, tGrain: { value: null } };
+  {
+    const c = canvas(320, 136), g = c.getContext('2d'), im = g.createImageData(320, 136), r = rng(99);
+    for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = r() * 255; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = look.tGrain.value = track(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  }
+  scrMat.name = 'cine:pantalla';
+  scrMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, look);
+    s.fragmentShader = 'uniform float uFilm; uniform vec2 uGrain; uniform sampler2D tGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (uFilm > 0.0) {
+        vec3 cq = pow(clamp(diffuseColor.rgb, 0.0, 1.0), vec3(0.4545));
+        float cn = texture2D(tGrain, vMapUv + uGrain).r, cd = length((vMapUv - 0.5) * vec2(1280.0, 544.0));
+        cq = mix(cq, mix(2.0 * cq * cn, 1.0 - 2.0 * (1.0 - cq) * (1.0 - cn), step(0.5, cq)), 0.16);
+        cq *= 1.0 - 0.55 * clamp((cd - 300.0) / 460.0, 0.0, 1.0);
+        diffuseColor.rgb = pow(max(cq, vec3(0.0)), vec3(2.2));
+      }`);
+  };
+  scrMat.customProgramCacheKey = () => 'cine:pantalla';
   const screen = add(new THREE.Mesh(geo(new THREE.PlaneGeometry(SW, SH)), scrMat));
   screen.position.set(0, SY, SZ); screen.userData.salaCine = { type: 'screen' }; pickables.push(screen);
   // marco negro y escenario
@@ -313,7 +345,7 @@ export function init(opts = {}) {
     const cw = Math.max(0.6, (W - SW) / 2 - 0.15), g2 = geo(new THREE.PlaneGeometry(cw, H - 0.05, 36, 6));
     const base = g2.attributes.position.array.slice();
     const m = add(new THREE.Mesh(g2, M.curtain)); m.position.set(s * (SW / 2 + cw / 2 - 0.05), (H - 0.05) / 2, SZ + 0.18);
-    curtains.push({ m, base, s });
+    const c = { m, base, s, seen: true }; m.onBeforeRender = () => { c.seen = true; }; curtains.push(c);
   }
   // bambalina superior
   { const g2 = geo(new THREE.PlaneGeometry(W, 0.32, 60, 1)); const a = g2.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 9) * 0.05); g2.computeVertexNormals(); const m = add(new THREE.Mesh(g2, M.curtain)); m.position.set(0, H - 0.16, SZ + 0.25); }
@@ -369,30 +401,58 @@ export function init(opts = {}) {
     m.rotation.x = -Math.PI / 2; m.position.set(0, 0.006, zFront - 0.7 + len / 2); }
 
   /* ---- pósters retroiluminados en las paredes laterales ---- */
-  const posterCache = new Map();
-  // Caché de pósters con límite (LRU): con cientos de películas no se guardan todos los canvas a la vez.
-  function posterCanvas(i) {
-    const hit = posterCache.get(i);
-    if (hit) { posterCache.delete(i); posterCache.set(i, hit); return hit.c; }
-    const c = canvas(512, 768); const film = films[i]; drawPoster(c, film); const t = ctex(c);
-    posterCache.set(i, { c, t });
-    if (film.poster) {
-      const own = typeof film.poster === 'function';
-      loadImage(film.poster).then(img => {
-        if (posterCache.get(i)?.c !== c) { release(img, own); return; }
-        if (film.colorAuto) { const col = colorFromImage(img); if (col) { film.color = col; film.colorAuto = false; if (i === state.index) trailer = makeTrailer(film, trailer); } }
-        drawPoster(c, film, img); release(img, own); t.needsUpdate = true;
-        if (i === state.index) { drawIdleCache(); drawConsole(); }
-        o.onPosterReady?.(film, i, c);
-      }).catch(() => { /* sin CORS o sin red: se queda el póster generado */ });
-    }
+  // posterCache: película → { i, c, t, stand }. c y t son el lienzo y la textura definitivos: el póster de verdad o, si la película
+  // no tiene (o no carga), el dibujado. Hasta que están, el marco enseña una lámina lisa del color de la película y se enciende al
+  // llegar: antes se dibujaba un póster entero que se tapaba enseguida con el de verdad.
+  // Con límite (LRU): con cientos de películas no se guardan todos los lienzos a la vez.
+  const posterCache = new Map(), queue = [];
+  let queued = 0, gone = false;
+  const sheet = (() => { const c = canvas(64, 96), g = c.getContext('2d'); const gr = g.createRadialGradient(32, 40, 4, 32, 46, 64); gr.addColorStop(0, '#a59dc4'); gr.addColorStop(1, '#3a3450'); g.fillStyle = gr; g.fillRect(0, 0, 64, 96); return track(ctex(c)); })();
+  function posterOf(i) {
+    let e = posterCache.get(i);
+    if (e) { posterCache.delete(i); posterCache.set(i, e); return e; }
+    e = { i, c: null, t: null, stand: null }; posterCache.set(i, e);
+    const { poster } = films[i], own = typeof poster === 'function';
+    if (poster) loadImage(poster).then(img => paintLater(e, img, own), () => paintLater(e));   // sin CORS o sin red: el dibujado
+    else paintLater(e);
     if (posterCache.size > o.maxPosters) {
       const keep = new Set([state.index, ...slots.map(sl => sl.filmIndex)]);
-      for (const [k, v] of posterCache) { if (posterCache.size <= o.maxPosters) break; if (!keep.has(k)) { v.t.dispose(); posterCache.delete(k); } }
+      for (const [k, v] of posterCache) { if (posterCache.size <= o.maxPosters) break; if (!keep.has(k)) { v.t?.dispose(); posterCache.delete(k); } }
     }
-    return c;
+    return e;
   }
-  const posterTex = (i) => { posterCanvas(i); return posterCache.get(i).t; };
+  // Los pósters de una misma lámina llegan todos a la vez: se pintan (y se suben a la gráfica) de uno en uno.
+  function paintLater(e, img = null, own = false) {
+    if (gone || posterCache.get(e.i) !== e) { if (img) release(img, own); return; }
+    queue.push([e, img, own]); queued ||= setTimeout(paintNext);
+  }
+  function paintNext() {
+    queued = 0; const [e, img, own] = queue.shift() || [];
+    if (e && !e.c && posterCache.get(e.i) === e) paintPoster(e, img);
+    if (img) release(img, own);
+    if (queue.length) queued = setTimeout(paintNext, 20);
+  }
+  function paintPoster(e, img) {
+    const film = films[e.i], small = img && imgW(img) <= 300;   // las láminas traen 256 × 384: en un lienzo mayor no se ve más
+    if (img && film.colorAuto) { const col = colorFromImage(img); if (col) { film.color = col; film.colorAuto = false; if (e.i === state.index) { trailer = makeTrailer(film, trailer); cardDirty = true; } } }
+    e.c = small ? canvas(256, 384) : canvas(512, 768); drawPoster(e.c, film, img); e.t = ctex(e.c); e.stand = null;
+    for (const sl of slots) if (sl.filmIndex === e.i) hang(sl, e);
+    if (e.i === state.index) screenDirty = true;
+    if (img) o.onPosterReady?.(film, e.i, e.c);
+  }
+  // El lienzo de un póster, esté o no: mientras llega el de verdad, uno liso con el título.
+  function posterCanvas(i) {
+    const e = posterOf(i), film = films[i];
+    if (!e.c && !film.poster) paintPoster(e, null);
+    if (e.c) return e.c;
+    if (!e.stand) {
+      const p = paletteOf(film), g = (e.stand = canvas(256, 384)).getContext('2d'); const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, p.deep); bg.addColorStop(1, p.dark);
+      g.fillStyle = bg; g.fillRect(0, 0, 256, 384);
+      const tb = titleBlock(g, film.title.toUpperCase(), FONT_D, 26, 216, 4); g.fillStyle = '#ffffffb0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${tb.size}px ${FONT_D}`;
+      tb.lines.forEach((l, k) => g.fillText(l, 128, 192 + (k - (tb.lines.length - 1) / 2) * tb.size * 1.15));
+    }
+    return e.stand;
+  }
   const perWall = Math.max(1, Math.floor((D - 2.4) / 1.3));
   const slots = [];
   const posterStep = perWall > 1 ? (D - 3.0) / (perWall - 1) : 0;
@@ -409,9 +469,9 @@ export function init(opts = {}) {
       const frame = add(new THREE.Mesh(frameGeo, M.dark)); frame.position.set(x, 1.6, z);
       const edgeMat = track(new THREE.MeshStandardMaterial({ color: 0, emissive: 0xb59bff, emissiveIntensity: 1.2 }));
       const edge = add(new THREE.Mesh(edgeGeo, edgeMat)); edge.position.set(x - s * 0.005, 1.6, z);
-      const mat = track(new THREE.MeshBasicMaterial({ map: null, toneMapped: true }));
+      const mat = track(new THREE.MeshBasicMaterial({ map: sheet, toneMapped: true }));   // siempre con mapa: cambiarlo no pide otro programa
       const pm = add(new THREE.Mesh(pGeo, mat)); pm.position.set(x - s * 0.04, 1.6, z); pm.rotation.y = ry;
-      const slot = { mesh: pm, mat, edgeMat, filmIndex: 0, hover: 0, pos: new THREE.Vector3(x - s * 0.6, 0, z) };
+      const slot = { mesh: pm, mat, edgeMat, filmIndex: 0, hover: 0, tone: new THREE.Color(), lit: 1, pos: new THREE.Vector3(x - s * 0.6, 0, z) };
       pm.userData.salaCine = { type: 'poster', slot }; pickables.push(pm); slots.push(slot);
     }
     // apliques entre pósters
@@ -420,8 +480,14 @@ export function init(opts = {}) {
       const wh = Math.min(1.4, H - 1.6), w = add(new THREE.Mesh(washGeo, washMat)); w.position.set(x - s * 0.012, H - 0.05 - wh / 2, z); w.rotation.y = ry;
     }
   }
+  function hang(sl, e) {
+    const t = e.t || sheet; sl.tone.set(films[e.i].color); if (sl.mat.map === t) return;
+    sl.mat.map = t; sl.lit = e.t && (o.reducedMotion || performance.now() - ranAt > 500) ? 1 : 0;   // con la sala parada (cargando, puerta cerrada) no hay a quién encenderle nada
+    if (sl.lit) sl.mat.color.setScalar(1);
+  }
   function fillSlots() {
-    slots.forEach((sl, k) => { sl.filmIndex = (state.posterPage * slots.length + k) % films.length; const t = posterTex(sl.filmIndex); if (sl.mat.map !== t) { sl.mat.map = t; sl.mat.needsUpdate = true; } });
+    slots.forEach((sl, k) => { sl.filmIndex = (state.posterPage * slots.length + k) % films.length; });
+    for (const sl of slots) hang(sl, posterOf(sl.filmIndex));
   }
 
   /* ---- proyector, haz de luz y polvo ---- */
@@ -440,8 +506,13 @@ export function init(opts = {}) {
   const beamGeo = geo(new THREE.BufferGeometry()); beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); beamGeo.setAttribute('t', new THREE.Float32BufferAttribute(bt, 1)); beamGeo.setIndex(bi);
   const beamMat = track(new THREE.ShaderMaterial({
     uniforms: { uStrength: { value: 0 }, uColor: { value: new THREE.Color(0xd9ccff) }, uTime: { value: 0 } },
-    vertexShader: 'attribute float t; varying float vT; varying vec3 vP; void main(){ vT=t; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform float uStrength; uniform vec3 uColor; uniform float uTime; varying float vT; varying vec3 vP;\n float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}\n void main(){ float streak=0.75+0.25*sin(vP.x*7.0+vP.y*5.0+uTime*0.7)*sin(vP.y*11.0-uTime*0.4); float a=uStrength*mix(0.07,0.022,pow(vT,0.5))*streak*smoothstep(0.0,0.08,vT); gl_FragColor=vec4(uColor*a,1.0); }',
+    // centroid y clamp: las caras del haz se ven a menudo casi de canto, y ahí, con suavizado de bordes, vT salía disparado fuera de
+    // 0..1. En una gráfica con Direct3D eso es un píxel infinito, que el resplandor convierte en un cuadro negro o en una mancha.
+    vertexShader: 'attribute float t; centroid varying float vT; centroid varying vec3 vP; void main(){ vT=t; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform float uStrength; uniform vec3 uColor; uniform float uTime; centroid varying float vT; centroid varying vec3 vP;
+      void main(){ float t=clamp(vT,0.0,1.0); vec3 p=clamp(vP,vec3(-30.0),vec3(30.0));
+        float streak=0.75+0.25*sin(p.x*7.0+p.y*5.0+uTime*0.7)*sin(p.y*11.0-uTime*0.4);
+        gl_FragColor=vec4(uColor*uStrength*mix(0.07,0.022,sqrt(t))*streak*smoothstep(0.0,0.08,t),1.0); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   }));
   const beam = add(new THREE.Mesh(beamGeo, beamMat)); beam.renderOrder = 2;
@@ -453,6 +524,10 @@ export function init(opts = {}) {
   const dustTex = (() => { const c = canvas(32, 32), g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return track(ctex(c)); })();
   const dustMat = track(new THREE.PointsMaterial({ size: 0.012, map: dustTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xe9e2ff }));
   const dust = add(new THREE.Points(dustGeo, dustMat));
+  // Los dos empiezan dibujados sin fuerza, hasta que la gráfica los ve una vez: así su programa queda listo con los de la sala y no
+  // a media sesión, al encender el proyector. Llenan la sala, así que no se recortan (y las motas no paran de moverse).
+  let debut = 2;
+  for (const q of [beam, dust]) { q.frustumCulled = false; q.onBeforeRender = () => { q.onBeforeRender = () => {}; debut--; }; }
 
   /* ---- techo estrellado de fibra óptica ---- */
   const SC = Math.round(W * D * 9), sPos = new Float32Array(SC * 3), sPh = new Float32Array(SC);
@@ -497,9 +572,38 @@ export function init(opts = {}) {
   const scrLight = add(new THREE.PointLight(0x9b7bff, 3, 0, 1.4)); scrLight.position.set(0, SY, SZ + 1.6);
 
   /* ---- pantalla: dibujo ---- */
-  const bgStars = Array.from({ length: 160 }, (_, i) => { const r = rng(i * 7 + 1); return { x: r() * 1280, y: r() * 544, z: 0.2 + r() * 0.8 }; });
-  const grain = [0, 1, 2].map(k => { const c = canvas(320, 136), g = c.getContext('2d'); const im = g.createImageData(320, 136); const r = rng(k + 99); for (let i = 0; i < im.data.length; i += 4) { const v = r() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } g.putImageData(im, 0, 0); return c; });
-  let idleCard = null; // canvas con la ficha estática de la película actual
+  const bgStars = Array.from({ length: 160 }, (_, i) => { const r = rng(i * 7 + 1), x = r() * 1280, y = r() * 544, z = 0.2 + r() * 0.8; return { x, y, z, soft: `rgba(233,226,255,${z * 0.8})`, dim: `rgba(233,226,255,${z * 0.6})`, sky: `rgba(255,255,255,${z * 0.7})` }; });
+  // Con la pantalla en reposo, lo que se mueve (estrellas a la deriva y el aviso que late) son dos piezas aparte, delante de ella: las
+  // mueve la gráfica a la velocidad del monitor, y el lienzo de 1280 × 544 solo se repinta al cambiar de película, no 30 veces por segundo.
+  const driftGeo = geo(new THREE.BufferGeometry()); driftGeo.setAttribute('position', new THREE.Float32BufferAttribute(bgStars.flatMap(s => [s.x, s.y, s.z]), 3));
+  const driftMat = track(new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uLevel: { value: 1 }, uHigh: { value: 900 }, uSize: { value: new THREE.Vector2(SW, SH) }, uColor: { value: new THREE.Color(0xe9e2ff) } },
+    vertexShader: `uniform float uTime; uniform float uHigh; uniform vec2 uSize; varying float vA;
+      void main(){
+        float x=mod(position.x-uTime*12.0*position.z,1280.0);
+        vec4 mv=modelViewMatrix*vec4((x/1280.0-0.5)*uSize.x,(0.5-position.y/544.0)*uSize.y,0.0,1.0);
+        float px=position.z*3.1/544.0*uSize.y*projectionMatrix[1][1]*uHigh*0.5/max(0.2,-mv.z);
+        gl_PointSize=max(px,1.6); vA=(0.25+position.z*0.5)*min(1.0,px*px/2.56);
+        gl_Position=projectionMatrix*mv;
+        if(x>78.0&&x<382.0&&position.y>46.0&&position.y<500.0) gl_Position=vec4(2.0,2.0,2.0,1.0);   // pasan por detrás del póster
+      }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uLevel; varying float vA;
+      void main(){ gl_FragColor=vec4(uColor*uLevel,vA*(1.0-smoothstep(0.3,0.5,length(gl_PointCoord-0.5))));
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false,
+  }));
+  driftMat.name = 'cine:estrellas';
+  const drift = add(new THREE.Points(driftGeo, driftMat)); drift.position.set(0, SY, SZ + 0.004); drift.frustumCulled = false;
+  drift.onBeforeRender = (r) => { const t = r.getRenderTarget(); driftMat.uniforms.uHigh.value = t ? t.height : r.domElement.height; };
+  const hintC = canvas(840, 48), hintT = track(ctex(hintC)), hintMat = track(new THREE.MeshBasicMaterial({ map: hintT, transparent: true, depthWrite: false, toneMapped: false }));
+  const hint = add(new THREE.Mesh(geo(new THREE.PlaneGeometry(560 / 1280 * SW, 32 / 544 * SH)), hintMat)); hint.position.set((718 / 1280 - 0.5) * SW, SY + (0.5 - 494 / 544) * SH, SZ + 0.005);
+  function drawHint() {
+    const g = hintC.getContext('2d'); g.clearRect(0, 0, 840, 48); g.fillStyle = '#7fd6ff'; g.font = `600 27px ${FONT_M}`; g.textBaseline = 'alphabetic';
+    spaced(g, 'ENCIENDE EL PROYECTOR PARA VER EL TRÁILER', 3, 33, 3, 'left'); hintT.needsUpdate = true;
+  }
+  let card = null;     // canvas con los textos de la película actual (el póster se pinta debajo)
+  let cardDirty = true, screenDirty = true, consoleDirty = true;   // lo que hay que volver a pintar en el próximo update()
   let trailer = null;  // datos generados del tráiler actual
   let T = 0;           // tiempo dentro del tráiler
   let video = null;
@@ -514,11 +618,14 @@ export function init(opts = {}) {
     const layers = [0, 1, 2].map(() => Array.from({ length: 96 }, () => r()));
     const tr = { film, p, layers, planet: { x: 0.25 + r() * 0.5, y: 0.22 + r() * 0.2, R: 70 + r() * 90, ring: r() < 0.5, moons: Math.floor(r() * 3) },
       cuts: [0, 1, 2, 3].map(() => ({ kind: Math.floor(r() * 4), a: r(), b: r(), fx: 0.2 + r() * 0.6, fy: 0.25 + r() * 0.5, z: 1.5 + r() * 0.8 })),
-      shipY: 0.15 + r() * 0.25, pan: r() < 0.5 ? 1 : -1, still: null, soft: null, own: false, requested: false };
-    if (prev && prev.film === film) { Object.assign(tr, { still: prev.still, soft: prev.soft, own: prev.own, requested: prev.requested }); prev.still = null; }
+      shipY: 0.15 + r() * 0.25, pan: r() < 0.5 ? 1 : -1, still: null, soft: null, own: false, requested: false,
+      // tonos de las escenas, y lo que se dibuja una vez y se reutiliza en cada fotograma (madeOnce)
+      sh: { sky: shade(p.base, -0.25), ridge: [shade(p.base, -0.45), shade(p.base, -0.68), '#04020a'], cut: shade(p.base, -0.7), flash: shade(p.base, -0.4), nebula: shade(p.base, -0.35), lit: mix(p.light, p.base, 0.5), title: mix(shade(p.base, -0.35), '#ffffff', 0.15) }, made: {} };
+    if (prev && prev.film === film) { Object.assign(tr, { still: prev.still, stillAt: prev.stillAt, soft: prev.soft, own: prev.own, requested: prev.requested }); prev.still = null; }
     else if (prev) dropStill(prev);
     return tr;
   }
+  const madeOnce = (tr, key, make) => (key in tr.made ? tr.made[key] : (tr.made[key] = make()));
   function dropStill(tr) { if (tr?.still) { release(tr.still, tr.own); tr.still = null; tr.soft = null; } }
   // El fotograma se pide cuando la película lleva un momento elegida (así no se descargan al pasar deprisa).
   function requestStill(tr) {
@@ -526,15 +633,13 @@ export function init(opts = {}) {
     const own = typeof f.backdrop === 'function';
     loadImage(f.backdrop).then(img => {
       if (trailer !== tr) { release(img, own); return; }
-      tr.still = img; tr.own = own; tr.stillAt = state.time;
+      tr.still = img; tr.own = own; tr.stillAt = state.time; screenDirty = true;
       const soft = canvas(96, 41); const g = soft.getContext('2d'); cover(g, img, 96, 41); tr.soft = soft;   // versión desenfocada barata
-      drawIdleCache();
     }).catch(() => {});
   }
-  function drawIdleCache() {
+  function drawCard() {
     const f = films[state.index]; const p = paletteOf(f);
-    idleCard = canvas(1280, 544); const g = idleCard.getContext('2d');
-    g.drawImage(posterCanvas(state.index), 80, 48, 300, 450);
+    card ||= canvas(1280, 544); const g = card.getContext('2d'); g.clearRect(0, 0, 1280, 544);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     g.fillStyle = '#a99cd6'; g.font = `600 20px ${FONT_M}`; spaced(g, 'A CONTINUACIÓN · SESIÓN DE A BORDO', 440, 92, 3, 'left');
     const tb = titleBlock(g, f.title.toUpperCase(), FONT_D, 64, 760, 2);
@@ -556,146 +661,172 @@ export function init(opts = {}) {
     if (f.format) { g.strokeStyle = '#b59bff'; g.lineWidth = 2; const bx = 452 + 5 * 37 + 110, label = FORMAT[f.format] || f.format; g.font = `600 18px ${FONT_M}`; const w = g.measureText(label).width + 24; g.beginPath(); g.roundRect(bx, yy - 18, w, 32, 6); g.stroke(); g.fillStyle = '#b59bff'; g.fillText(label, bx + 12, yy + 5); }
     g.fillStyle = '#a99cd6'; g.font = `400 18px ${FONT_M}`; g.textAlign = 'right'; g.fillText(`${String(state.index + 1).padStart(2, '0')} / ${String(films.length).padStart(2, '0')}`, 1240, 44);
   }
-  function drawIdle(t) {
-    const f = films[state.index]; const p = paletteOf(f);
-    sg.globalAlpha = 1; sg.shadowBlur = 0; sg.textBaseline = 'alphabetic'; setTint(shade(p.base, -0.25), 1.2);
-    const bg = sg.createRadialGradient(330, 272, 40, 640, 272, 900); bg.addColorStop(0, shade(p.base, -0.45)); bg.addColorStop(1, '#07050f');
-    sg.fillStyle = bg; sg.fillRect(0, 0, 1280, 544);
-    if (trailer?.still) {   // fotograma de fondo, muy oscurecido y con un zoom lento
-      sg.globalAlpha = 0.5 * clamp((state.time - (trailer.stillAt ?? -9)) / 0.8); cover(sg, trailer.still, 1280, 544, 1.04 + 0.03 * Math.sin(t * 0.05), 0.5, 0.4); sg.globalAlpha = 1;
-      const sh = sg.createLinearGradient(0, 0, 1280, 0); sh.addColorStop(0, 'rgba(7,5,15,.92)'); sh.addColorStop(0.55, 'rgba(7,5,15,.78)'); sh.addColorStop(1, 'rgba(7,5,15,.55)');
-      sg.fillStyle = sh; sg.fillRect(0, 0, 1280, 544);
+  const DUSK = sg.createLinearGradient(0, 0, 1280, 0); DUSK.addColorStop(0, 'rgba(7,5,15,.92)'); DUSK.addColorStop(0.55, 'rgba(7,5,15,.78)'); DUSK.addColorStop(1, 'rgba(7,5,15,.55)');
+  const LOW = sg.createLinearGradient(0, 330, 0, 544); LOW.addColorStop(0, 'rgba(0,0,0,0)'); LOW.addColorStop(1, 'rgba(0,0,0,.75)');
+  const fill = (c) => { sg.fillStyle = c; sg.fillRect(0, 0, 1280, 544); };
+  // La pantalla en reposo. Lo que se mueve va aparte (drift y hint): esto solo se pinta cuando algo cambia.
+  function drawIdle() {
+    const f = films[state.index]; const p = paletteOf(f), still = trailer?.still;
+    if (cardDirty) { cardDirty = false; drawCard(); }
+    sg.globalAlpha = 1; sg.shadowBlur = 0; sg.globalCompositeOperation = 'source-over'; setTint(shade(p.base, -0.25), 1.2);
+    const bg = sg.createRadialGradient(330, 272, 40, 640, 272, 900); bg.addColorStop(0, shade(p.base, -0.45)); bg.addColorStop(1, '#07050f'); fill(bg);
+    const a = still ? clamp((state.time - (trailer.stillAt ?? -9)) / 0.8) : 0;
+    if (a > 0) {   // fotograma de fondo, muy oscurecido: entra poco a poco
+      sg.globalAlpha = 0.5 * a; cover(sg, still, 1280, 544, 1.05, 0.5, 0.4); sg.globalAlpha = a; fill(DUSK); sg.globalAlpha = 1;
     }
-    for (const s of bgStars) { const x = ((s.x - t * 12 * s.z) % 1280 + 1280) % 1280; sg.fillStyle = `rgba(233,226,255,${0.25 + s.z * 0.5})`; sg.fillRect(x, s.y, s.z * 2.2, s.z * 2.2); }
     sg.save(); sg.shadowColor = p.glow; sg.shadowBlur = 40; sg.fillStyle = '#000'; sg.fillRect(80, 48, 300, 450); sg.restore();
-    sg.drawImage(idleCard, 0, 0);
-    const a = 0.45 + 0.35 * Math.sin(t * 2);
-    sg.fillStyle = `rgba(127,214,255,${a})`; sg.font = `600 18px ${FONT_M}`; sg.textAlign = 'left'; spaced(sg, 'ENCIENDE EL PROYECTOR PARA VER EL TRÁILER', 440, 500, 2, 'left');
+    sg.drawImage(posterCanvas(state.index), 80, 48, 300, 450); sg.drawImage(card, 0, 0);
+    screenDirty = !!still && a < 1; scrT.needsUpdate = true;
   }
-  function drawStill(T0, tr, f) {
+  // El fotograma teñido con el color de la película: se tiñe una vez, no en cada fotograma del tráiler.
+  const tinted = (tr, key, color, k) => madeOnce(tr, key, () => {
+    const c = canvas(imgW(tr.still), imgH(tr.still)), g = c.getContext('2d'); g.drawImage(tr.still, 0, 0);
+    g.globalCompositeOperation = 'soft-light'; g.globalAlpha = k; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c;
+  });
+  function drawStill(T0, tr) {
     const k = T0 / 5.5, z = 1.06 + 0.12 * k;
-    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1280, 544);
-    cover(sg, tr.still, 1280, 544, z, 0.5 + tr.pan * (0.5 * k - 0.25) * 0.6, 0.45);
-    sg.globalCompositeOperation = 'soft-light'; sg.globalAlpha = 0.35; sg.fillStyle = tr.p.base; sg.fillRect(0, 0, 1280, 544);
-    sg.globalCompositeOperation = 'source-over'; sg.globalAlpha = 1;
-    const low = sg.createLinearGradient(0, 330, 0, 544); low.addColorStop(0, 'rgba(0,0,0,0)'); low.addColorStop(1, 'rgba(0,0,0,.75)'); sg.fillStyle = low; sg.fillRect(0, 330, 1280, 214);
-    taglineOver(T0, f);
+    cover(sg, tinted(tr, 'warm', tr.p.base, 0.35), 1280, 544, z, 0.5 + tr.pan * (0.5 * k - 0.25) * 0.6, 0.45);
+    sg.fillStyle = LOW; sg.fillRect(0, 330, 1280, 214);
+    taglineOver(T0, tr);
   }
-  function taglineOver(T0, f) {
-    const text = blurb(f, 120); if (!text) return;
+  function taglineOver(T0, tr) {
     const a = fadeIO(T0, 0.8, 5.4, 0.7); if (a <= 0) return;
-    sg.globalAlpha = a; sg.fillStyle = '#f4eeff'; sg.textAlign = 'center'; sg.shadowColor = '#000'; sg.shadowBlur = 16;
-    // subtítulo en dos líneas como mucho, a un tamaño que se lea desde las butacas
-    const size = f.tagline ? 38 : 32; sg.font = `italic 300 ${size}px ${FONT_B}`;
-    let lines = wrap(sg, text, 1040);
-    if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = lines[1].replace(/[\s,;:.…]*$/, '') + '…'; }
-    lines.forEach((l, i) => sg.fillText(l, 640, 504 - (lines.length - 1 - i) * size * 1.25));
-    sg.shadowBlur = 0; sg.globalAlpha = 1;
+    const l = madeOnce(tr, 'line', () => {
+      const f = tr.film, text = blurb(f, 120); if (!text) return null;
+      // subtítulo en dos líneas como mucho, a un tamaño que se lea desde las butacas
+      const size = f.tagline ? 38 : 32, font = `italic 300 ${size}px ${FONT_B}`; sg.font = font;
+      let lines = wrap(sg, text, 1040);
+      if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = lines[1].replace(/[\s,;:.…]*$/, '') + '…'; }
+      const lh = size * 1.25, y = 504 - (lines.length - 1) * lh - 48, c = canvas(1160, Math.ceil(544 - y)), g = c.getContext('2d');
+      g.font = font; g.fillStyle = '#f4eeff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 16;
+      lines.forEach((q, i) => g.fillText(q, 580, 48 + i * lh)); return { c, y };
+    });
+    if (l) { sg.globalAlpha = a; sg.drawImage(l.c, 60, l.y); sg.globalAlpha = 1; }
   }
-  function drawLandscape(T0, tr, f) {
-    const p = tr.p; const sky = sg.createLinearGradient(0, 0, 0, 544); sky.addColorStop(0, '#05030c'); sky.addColorStop(0.65, shade(p.base, -0.25)); sky.addColorStop(1, p.light);
-    sg.fillStyle = sky; sg.fillRect(0, 0, 1280, 544);
-    for (const s of bgStars) { if (s.y > 300) continue; sg.fillStyle = `rgba(255,255,255,${s.z * 0.7})`; sg.fillRect((s.x - T0 * 6 * s.z + 1280) % 1280, s.y, 2, 2); }
-    const pl = tr.planet, px = pl.x * 1280 - T0 * 8, py = pl.y * 544 + T0 * 3;
-    const gl = sg.createRadialGradient(px, py, pl.R * 0.5, px, py, pl.R * 2.6); gl.addColorStop(0, p.glow + '66'); gl.addColorStop(1, p.glow + '00'); sg.fillStyle = gl; sg.fillRect(0, 0, 1280, 544);
-    const pg = sg.createLinearGradient(px - pl.R, py - pl.R, px + pl.R, py + pl.R); pg.addColorStop(0, p.light); pg.addColorStop(1, p.deep);
-    sg.fillStyle = pg; sg.beginPath(); sg.arc(px, py, pl.R, 0, TAU); sg.fill();
+  function drawLandscape(T0, tr) {
+    const p = tr.p, pl = tr.planet, px = pl.x * 1280 - T0 * 8, py = pl.y * 544 + T0 * 3;
+    const q = madeOnce(tr, 'land', () => {
+      const sky = sg.createLinearGradient(0, 0, 0, 544); sky.addColorStop(0, '#05030c'); sky.addColorStop(0.65, tr.sh.sky); sky.addColorStop(1, p.light);
+      const halo = sg.createRadialGradient(0, 0, pl.R * 0.5, 0, 0, pl.R * 2.6); halo.addColorStop(0, p.glow + '66'); halo.addColorStop(1, p.glow + '00');
+      const disc = sg.createLinearGradient(-pl.R, -pl.R, pl.R, pl.R); disc.addColorStop(0, p.light); disc.addColorStop(1, p.deep);
+      const jet = sg.createRadialGradient(-44, 0, 0, -44, 0, 22); jet.addColorStop(0, '#7fd6ffee'); jet.addColorStop(1, '#7fd6ff00'); return { sky, halo, disc, jet };
+    });
+    fill(q.sky);
+    for (const s of bgStars) { if (s.y > 300) continue; sg.fillStyle = s.sky; sg.fillRect((s.x - T0 * 6 * s.z + 1280) % 1280, s.y, 2, 2); }
+    sg.save(); sg.translate(px, py); const G = pl.R * 2.6; sg.fillStyle = q.halo; sg.fillRect(-G, -G, G * 2, G * 2);
+    sg.fillStyle = q.disc; sg.beginPath(); sg.arc(0, 0, pl.R, 0, TAU); sg.fill(); sg.restore();
     if (pl.ring) { sg.strokeStyle = p.glow + 'aa'; sg.lineWidth = 3; sg.beginPath(); sg.ellipse(px, py, pl.R * 1.9, pl.R * 0.32, -0.2, 0, TAU); sg.stroke(); }
     for (let m = 0; m < pl.moons; m++) { sg.fillStyle = p.light; sg.beginPath(); sg.arc(px + pl.R * (2.2 + m), py - pl.R * (0.6 - m * 0.5), 8 + m * 4, 0, TAU); sg.fill(); }
     // nave cruzando
     const sx = -100 + T0 * 260, sy = tr.shipY * 544;
-    if (sx < 1400) { sg.fillStyle = '#0a0614'; sg.beginPath(); sg.moveTo(sx, sy); sg.lineTo(sx - 46, sy - 9); sg.lineTo(sx - 38, sy); sg.lineTo(sx - 46, sy + 9); sg.closePath(); sg.fill(); const eg = sg.createRadialGradient(sx - 44, sy, 0, sx - 44, sy, 22); eg.addColorStop(0, '#7fd6ffee'); eg.addColorStop(1, '#7fd6ff00'); sg.fillStyle = eg; sg.fillRect(sx - 70, sy - 22, 50, 44); }
+    if (sx < 1400) { sg.save(); sg.translate(sx, sy); sg.fillStyle = '#0a0614'; sg.beginPath(); sg.moveTo(0, 0); sg.lineTo(-46, -9); sg.lineTo(-38, 0); sg.lineTo(-46, 9); sg.closePath(); sg.fill(); sg.fillStyle = q.jet; sg.fillRect(-70, -22, 50, 44); sg.restore(); }
     tr.layers.forEach((L, li) => {
-      sg.fillStyle = [shade(p.base, -0.45), shade(p.base, -0.68), '#04020a'][li];
+      sg.fillStyle = tr.sh.ridge[li];
       const off = T0 * (14 + li * 26), base = 380 + li * 50, amp = 70 - li * 12;
       sg.beginPath(); sg.moveTo(0, 544);
       for (let x = 0; x <= 1280; x += 20) { const u = (x + off) / 40, i0 = Math.floor(u), fr = u - i0; const a = L[((i0 % 96) + 96) % 96], b = L[(((i0 + 1) % 96) + 96) % 96]; sg.lineTo(x, base - (a + (b - a) * fr) * amp); }
       sg.lineTo(1280, 544); sg.closePath(); sg.fill();
     });
-    taglineOver(T0, f);
+    taglineOver(T0, tr);
   }
   function drawCut(c, tr, k, u) {
-    const p = tr.p; sg.fillStyle = k % 2 ? shade(p.base, -0.7) : '#05030c'; sg.fillRect(0, 0, 1280, 544);
-    if (tr.still) {   // planos cortos: encuadres distintos del mismo fotograma
-      cover(sg, tr.still, 1280, 544, c.z + u * 0.12, c.fx, c.fy);
-      if (k % 2) { sg.globalCompositeOperation = 'soft-light'; sg.globalAlpha = 0.5; sg.fillStyle = p.glow; sg.fillRect(0, 0, 1280, 544); sg.globalCompositeOperation = 'source-over'; sg.globalAlpha = 1; }
-      return;
-    }
+    const p = tr.p;
+    if (tr.still) { cover(sg, k % 2 ? tinted(tr, 'glow', p.glow, 0.5) : tr.still, 1280, 544, c.z + u * 0.12, c.fx, c.fy); return; }   // planos cortos: encuadres distintos del mismo fotograma
+    fill(k % 2 ? tr.sh.cut : '#05030c');
     if (c.kind === 0) { sg.fillStyle = p.glow; sg.beginPath(); sg.arc(640, 272, 190, 0, TAU); sg.fill(); sg.fillStyle = '#05030c'; sg.beginPath(); sg.arc(640 + 40 + c.a * 40, 262, 186, 0, TAU); sg.fill(); }
     else if (c.kind === 1) { for (let i = 0; i < 26; i++) { sg.strokeStyle = i % 3 ? p.accent + '88' : '#ffffffcc'; sg.lineWidth = 1 + (i % 4); sg.beginPath(); sg.moveTo(640, 272); const ang = (i / 26) * TAU + c.a; sg.lineTo(640 + Math.cos(ang) * 1400, 272 + Math.sin(ang) * 1400); sg.stroke(); } }
     else if (c.kind === 2) { sg.strokeStyle = p.accent; sg.lineWidth = 2; for (let i = -12; i <= 12; i++) { sg.beginPath(); sg.moveTo(640 + i * 20, 300); sg.lineTo(640 + i * 160, 544); sg.stroke(); } for (let j = 0; j < 8; j++) { const y = 300 + Math.pow(j / 8, 2) * 244; sg.beginPath(); sg.moveTo(0, y); sg.lineTo(1280, y); sg.stroke(); } sg.fillStyle = p.glow; sg.fillRect(0, 296, 1280, 4); }
     else { const dg = sg.createLinearGradient(0, 0, 0, 544); dg.addColorStop(0, p.light); dg.addColorStop(1, p.glow); sg.fillStyle = dg; sg.fillRect(540, 60, 200, 484); sg.fillStyle = '#05030c'; sg.beginPath(); sg.arc(640, 260, 26, 0, TAU); sg.fill(); sg.fillRect(612, 290, 56, 150); sg.fillRect(616, 440, 20, 104); sg.fillRect(644, 440, 20, 104); }
   }
+  // Las letras del título, cada una con su resplandor en un lienzo pequeño: se separan poco a poco, así que el rótulo no se puede
+  // guardar entero, y escribirlas con sombra en cada fotograma era lo más caro del tráiler.
+  const GLOW = 52;
+  function titleSprites(tr) {
+    const tb = fitSpaced(sg, tr.film.title.toUpperCase(), FONT_D, 96, 1120, 4 + 5.4 * 2.2, 2), font = `700 ${tb.size}px ${FONT_D}`, set = new Map(); sg.font = font;
+    const letter = (ch) => {
+      let s = set.get(ch); if (s) return s; const w = sg.measureText(ch).width; s = { w, c: null }; set.set(ch, s); if (!ch.trim()) return s;
+      s.c = canvas(Math.ceil(w) + GLOW * 2, Math.ceil(tb.size * 1.4) + GLOW * 2); const g = s.c.getContext('2d'); g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = tr.p.glow; g.shadowBlur = 36;
+      g.fillText(ch, GLOW, s.c.height / 2); return s;
+    };
+    return { size: tb.size, lines: tb.lines.map(l => { const L = [...l].map(letter); return { L, w: L.reduce((a, s) => a + s.w, 0) }; }) };
+  }
+  // Ficha final, con el póster: una sola pieza que entra y sale. Si el póster llega más tarde, se rehace.
+  function endCard(tr) {
+    const poster = posterCanvas(state.index); if (tr.made.end?.poster === poster) return tr.made.end.c;
+    const f = tr.film, p = tr.p, c = canvas(1280, 544), g = c.getContext('2d'); tr.made.end = { c, poster };
+    g.save(); g.shadowColor = p.glow; g.shadowBlur = 30; g.drawImage(poster, 250, 92, 240, 360); g.restore(); g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#a99cd6'; g.font = `400 22px ${FONT_M}`; spaced(g, 'EN LA FILMOTECA DE A BORDO', 560, 190, 5, 'left');
+    const tb = titleBlock(g, f.title.toUpperCase(), FONT_D, 46, 560, 2); g.fillStyle = '#f4eeff';
+    tb.lines.forEach((l, i) => { g.font = `700 ${tb.size}px ${FONT_D}`; g.fillText(l, 560, 250 + i * tb.size * 1.1); });
+    const yb = 250 + tb.lines.length * tb.size * 1.1 + 10;
+    g.fillStyle = '#d9ccff'; g.font = `400 24px ${FONT_B}`; g.fillText([f.year, FORMAT[f.format], runtimeText(f.runtime)].filter(Boolean).join('  ·  '), 560, yb);
+    g.fillStyle = '#7fd6ff'; g.font = `400 22px ${FONT_B}`; g.fillText(`Nota del capitán: ${f.rating ?? '–'}/10`, 560, yb + 44);
+    return c;
+  }
+  const filming = () => video && video.readyState >= 2 && T >= LEADER_LEN;   // hay un tráiler en vídeo en pantalla
+  // Color de la escena que toca. Va aparte del dibujo porque la luz de la sala cambia aunque no se mire a la pantalla.
+  function tintAt(T) {
+    const { p, sh } = trailer;
+    if (filming()) return;                                          // con vídeo se mide en update()
+    if (T < LEADER_LEN) setTint(T < 3 ? '#3a2c5c' : '#000000');
+    else if (T < 6.5) setTint('#1a1530');
+    else if (T < 12) setTint(sh.lit, 0.8 * smooth(6.5, 7.2, T));
+    else if (T < 13.6) setTint('#120f20');
+    else if (T < 15.6) { const odd = Math.min(3, Math.floor((T - 13.6) / 0.5)) % 2; setTint(odd ? sh.flash : p.glow, odd ? 1 : 0.6); }
+    else if (T < 21) setTint(sh.title, 0.4 + 0.6 * fadeIO(T, 15.6, 21, 0.5));
+    else setTint('#100d1e');
+  }
   function drawTrailer(T) {
     const f = films[state.index]; const tr = trailer; const p = tr.p;
-    sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.globalAlpha = 1; sg.shadowBlur = 0;
-    if (video && video.readyState >= 2 && T >= LEADER_LEN) {
-      const s = Math.max(1280 / video.videoWidth, 544 / video.videoHeight); sg.fillStyle = '#000'; sg.fillRect(0, 0, 1280, 544);
+    sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.globalAlpha = 1; sg.shadowBlur = 0; sg.globalCompositeOperation = 'source-over';
+    if (filming()) {
+      const s = Math.max(1280 / video.videoWidth, 544 / video.videoHeight); fill('#000');
       sg.drawImage(video, (1280 - video.videoWidth * s) / 2, (544 - video.videoHeight * s) / 2, video.videoWidth * s, video.videoHeight * s);
     } else if (T < LEADER_LEN) { // cuenta atrás
-      setTint(T < 3 ? '#3a2c5c' : '#000000');
-      sg.fillStyle = '#231a38'; sg.fillRect(0, 0, 1280, 544);
+      fill(T < 3 ? '#231a38' : '#000');
       if (T < 3) {
         const fr = T % 1; sg.fillStyle = '#3a2c5c'; sg.beginPath(); sg.moveTo(640, 272); sg.arc(640, 272, 700, -Math.PI / 2, -Math.PI / 2 + fr * TAU); sg.closePath(); sg.fill();
         sg.strokeStyle = '#d9ccff'; sg.lineWidth = 3; for (const R of [190, 230]) { sg.beginPath(); sg.arc(640, 272, R, 0, TAU); sg.stroke(); }
         sg.beginPath(); sg.moveTo(0, 272); sg.lineTo(1280, 272); sg.moveTo(640, 0); sg.lineTo(640, 544); sg.stroke();
         sg.fillStyle = '#f4eeff'; sg.font = `700 230px ${FONT_D}`; sg.fillText(String(3 - Math.floor(T)), 640, 290);
-      } else { sg.fillStyle = '#000'; sg.fillRect(0, 0, 1280, 544); }
+      }
     } else if (T < 6.5) { // presentación
-      setTint('#1a1530');
-      sg.fillStyle = '#05030c'; sg.fillRect(0, 0, 1280, 544);
-      for (const s of bgStars) { const z = s.z + (T - 3.2) * 0.05; sg.fillStyle = `rgba(233,226,255,${s.z * 0.8})`; sg.fillRect(640 + (s.x - 640) * z, 272 + (s.y - 272) * z, 2, 2); }
+      fill('#05030c');
+      for (const s of bgStars) { const z = s.z + (T - 3.2) * 0.05; sg.fillStyle = s.soft; sg.fillRect(640 + (s.x - 640) * z, 272 + (s.y - 272) * z, 2, 2); }
       const a = fadeIO(T, 3.6, 6.4, 0.8); sg.globalAlpha = a; sg.fillStyle = '#d9ccff'; sg.font = `600 34px ${FONT_D}`; spaced(sg, 'LA MALKEVNIA', 640, 252, 14); sg.font = `400 22px ${FONT_M}`; sg.fillStyle = '#a99cd6'; spaced(sg, 'PRESENTA', 640, 304, 10); sg.globalAlpha = 1;
     } else if (T < 12) {
-      if (tr.still) drawStill(T - 6.5, tr, f); else drawLandscape(T - 6.5, tr, f);
-      setTint(mix(p.light, p.base, 0.5), 0.8 * smooth(6.5, 7.2, T));
-      const fi = 1 - smooth(6.5, 7.2, T); if (fi > 0) { sg.fillStyle = `rgba(0,0,0,${fi})`; sg.fillRect(0, 0, 1280, 544); }
+      if (tr.still) drawStill(T - 6.5, tr); else drawLandscape(T - 6.5, tr);
+      const fi = 1 - smooth(6.5, 7.2, T); if (fi > 0) fill(`rgba(0,0,0,${fi})`);
     } else if (T < 13.6) { // dirección
-      setTint('#120f20');
-      sg.fillStyle = '#05030c'; sg.fillRect(0, 0, 1280, 544);
+      fill('#05030c');
       const a = fadeIO(T, 12, 13.6, 0.35); sg.globalAlpha = a; sg.fillStyle = '#a99cd6'; sg.font = `400 24px ${FONT_M}`;
       spaced(sg, f.director ? 'UNA PELÍCULA DE' : 'ESTRENADA EN', 640, 220, 8);
-      if (!tr.credit) tr.credit = creditLines(sg, f.director || String(f.year || ''));
-      sg.fillStyle = '#f4eeff'; sg.font = `700 ${tr.credit.size}px ${FONT_D}`;
-      tr.credit.lines.forEach((l, i) => spaced(sg, l, 640, 290 + i * tr.credit.size * 1.25, 6)); sg.globalAlpha = 1;
+      const cr = madeOnce(tr, 'credit', () => creditLines(sg, f.director || String(f.year || '')));
+      sg.fillStyle = '#f4eeff'; sg.font = `700 ${cr.size}px ${FONT_D}`;
+      cr.lines.forEach((l, i) => spaced(sg, l, 640, 290 + i * cr.size * 1.25, 6)); sg.globalAlpha = 1;
     } else if (T < 15.6) { // cortes rápidos
-      const k = Math.min(3, Math.floor((T - 13.6) / 0.5)); drawCut(tr.cuts[k], tr, k, ((T - 13.6) % 0.5) / 0.5); setTint(k % 2 ? shade(p.base, -0.4) : p.glow, k % 2 ? 1 : 0.6);
-      const fl = 1 - clamp(((T - 13.6) % 0.5) / 0.12); if (fl > 0) { sg.fillStyle = o.reducedMotion ? `rgba(0,0,0,${fl})` : `rgba(255,255,255,${fl * 0.5})`; sg.fillRect(0, 0, 1280, 544); }
+      const k = Math.min(3, Math.floor((T - 13.6) / 0.5)); drawCut(tr.cuts[k], tr, k, ((T - 13.6) % 0.5) / 0.5);
+      const fl = 1 - clamp(((T - 13.6) % 0.5) / 0.12); if (fl > 0) fill(o.reducedMotion ? `rgba(0,0,0,${fl})` : `rgba(255,255,255,${fl * 0.5})`);
     } else if (T < 21) { // título
-      setTint(mix(shade(p.base, -0.35), '#ffffff', 0.15), 0.4 + 0.6 * fadeIO(T, 15.6, 21, 0.5));
-      sg.fillStyle = '#05030c'; sg.fillRect(0, 0, 1280, 544);
-      const neb = sg.createRadialGradient(640, 272, 20, 640, 272, 700); neb.addColorStop(0, shade(p.base, -0.35) + 'ff'); neb.addColorStop(1, '#05030c'); sg.globalAlpha = 0.9; sg.fillStyle = neb; sg.fillRect(0, 0, 1280, 544); sg.globalAlpha = 1;
-      if (tr.soft) { sg.globalAlpha = 0.55; sg.imageSmoothingQuality = 'high'; cover(sg, tr.soft, 1280, 544, 1.1 + (T - 15.6) * 0.01); sg.globalAlpha = 1; sg.fillStyle = 'rgba(5,3,12,.55)'; sg.fillRect(0, 0, 1280, 544); }
-      for (const s of bgStars) { const z = 1 + (T - 15.6) * 0.04 * s.z; sg.fillStyle = `rgba(233,226,255,${s.z * 0.6})`; sg.fillRect(640 + (s.x - 640) * z, 272 + (s.y - 272) * z, 2, 2); }
+      fill('#05030c');
+      sg.globalAlpha = 0.9; fill(madeOnce(tr, 'nebula', () => { const n = sg.createRadialGradient(640, 272, 20, 640, 272, 700); n.addColorStop(0, tr.sh.nebula + 'ff'); n.addColorStop(1, '#05030c'); return n; })); sg.globalAlpha = 1;
+      if (tr.soft) {   // el fotograma desenfocado, que se agranda una sola vez
+        const c = madeOnce(tr, 'blur', () => { const c = canvas(640, 272), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; cover(g, tr.soft, 640, 272); return c; });
+        sg.globalAlpha = 0.55; cover(sg, c, 1280, 544, 1.1 + (T - 15.6) * 0.01); sg.globalAlpha = 1; fill('rgba(5,3,12,.55)');
+      }
+      for (const s of bgStars) { const z = 1 + (T - 15.6) * 0.04 * s.z; sg.fillStyle = s.dim; sg.fillRect(640 + (s.x - 640) * z, 272 + (s.y - 272) * z, 2, 2); }
       const a = fadeIO(T, 15.6, 21, 0.5); sg.globalAlpha = a;
-      const sp = 4 + (T - 15.6) * 2.2;
-      if (!tr.title) tr.title = fitSpaced(sg, f.title.toUpperCase(), FONT_D, 96, 1120, 4 + 5.4 * 2.2, 2);
-      const tb = tr.title;
-      sg.fillStyle = '#ffffff'; sg.shadowColor = p.glow; sg.shadowBlur = 36;
-      const lh = tb.size * 1.1; let y = 250 - (tb.lines.length - 1) * lh / 2;
-      for (const l of tb.lines) { sg.font = `700 ${tb.size}px ${FONT_D}`; spaced(sg, l, 640, y, sp); y += lh; }
-      sg.shadowBlur = 0; sg.fillStyle = '#d9ccff'; sg.font = `400 26px ${FONT_M}`; if (f.year) spaced(sg, `·  ${f.year}  ·`, 640, y + 26, 8);
+      const sp = 4 + (T - 15.6) * 2.2, tb = madeOnce(tr, 'title', () => titleSprites(tr)), lh = tb.size * 1.1; let y = 250 - (tb.lines.length - 1) * lh / 2;
+      for (const { L, w } of tb.lines) { let x = 640 - (w + sp * (L.length - 1)) / 2; for (const s of L) { if (s.c) sg.drawImage(s.c, x - GLOW, y - s.c.height / 2); x += s.w + sp; } y += lh; }
+      sg.fillStyle = '#d9ccff'; sg.font = `400 26px ${FONT_M}`; if (f.year) spaced(sg, `·  ${f.year}  ·`, 640, y + 26, 8);
       stars(sg, 640 - 2.5 * 37 + 15, y + 86, f.rating ?? 0, 30, p.glow, '#ffffff22');
       sg.globalAlpha = 1;
     } else { // cierre
-      setTint('#100d1e');
-      sg.fillStyle = '#05030c'; sg.fillRect(0, 0, 1280, 544);
-      const a = fadeIO(T, 21, TRAILER_LEN, 0.6); sg.globalAlpha = a;
-      sg.save(); sg.shadowColor = p.glow; sg.shadowBlur = 30; sg.drawImage(posterCanvas(state.index), 250, 92, 240, 360); sg.restore();
-      sg.textAlign = 'left';
-      sg.fillStyle = '#a99cd6'; sg.font = `400 22px ${FONT_M}`; spaced(sg, 'EN LA FILMOTECA DE A BORDO', 560, 190, 5, 'left');
-      const tb = titleBlock(sg, f.title.toUpperCase(), FONT_D, 46, 560, 2); sg.fillStyle = '#f4eeff';
-      tb.lines.forEach((l, i) => { sg.font = `700 ${tb.size}px ${FONT_D}`; sg.fillText(l, 560, 250 + i * tb.size * 1.1); });
-      const yb = 250 + tb.lines.length * tb.size * 1.1 + 10;
-      sg.fillStyle = '#d9ccff'; sg.font = `400 24px ${FONT_B}`; sg.fillText([f.year, FORMAT[f.format], runtimeText(f.runtime)].filter(Boolean).join('  ·  '), 560, yb);
-      sg.fillStyle = '#7fd6ff'; sg.font = `400 22px ${FONT_B}`; sg.fillText(`Nota del capitán: ${f.rating ?? '–'}/10`, 560, yb + 44);
-      sg.textAlign = 'center'; sg.globalAlpha = 1;
+      fill('#05030c'); sg.globalAlpha = fadeIO(T, 21, TRAILER_LEN, 0.6); sg.drawImage(endCard(tr), 0, 0); sg.globalAlpha = 1;
     }
-    // grano, rayas y viñeta
-    sg.globalCompositeOperation = 'overlay'; sg.globalAlpha = 0.16; sg.drawImage(grain[Math.floor(state.time * 24) % 3], 0, 0, 1280, 544);
-    sg.globalCompositeOperation = 'source-over'; sg.globalAlpha = 1;
+    // rayas de la copia; el grano y la viñeta los pone el material de la pantalla
     if (!o.reducedMotion && Math.random() < 0.08) { sg.fillStyle = 'rgba(255,255,255,.18)'; sg.fillRect(Math.random() * 1280, 0, 1, 544); }
-    const vg = sg.createRadialGradient(640, 272, 300, 640, 272, 760); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); sg.fillStyle = vg; sg.fillRect(0, 0, 1280, 544);
+    scrT.needsUpdate = true;
   }
 
   /* ---- sonido opcional (WebAudio, sin ficheros) ---- */
@@ -736,14 +867,14 @@ export function init(opts = {}) {
     state.index = ((i % films.length) + films.length) % films.length; state.selTime = 0;
     trailer = makeTrailer(films[state.index], trailer);
     if (o.followPosters && slots.length && !slots.some(sl => sl.filmIndex === state.index)) { state.posterPage = Math.floor(state.index / slots.length); fillSlots(); }
-    drawIdleCache(); drawConsole();
+    cardDirty = screenDirty = consoleDirty = true;   // se pinta en el próximo update(): lo que cuesta no va en el clic
     if (state.mode === 'proyeccion' && restart) { T = LEADER_LEN; loadVideo(); playVideo(); }
     if (notify) o.onSelect?.(films[state.index], state.index);
   }
   const next = () => select(state.index + 1), prev = () => select(state.index - 1);
   function setProjection(on) {
     const mode = on ? 'proyeccion' : 'sala'; if (mode === state.mode) return;
-    state.mode = mode; T = 0; drawConsole(); loadVideo();
+    state.mode = mode; T = 0; drawAcc = 1; screenDirty = consoleDirty = true; loadVideo();
     if (video) { const v = video; setTimeout(() => { if (video === v && state.mode === 'proyeccion') playVideo(); }, LEADER_LEN * 1000); }
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); updateHum();
     o.onModeChange?.(mode);
@@ -777,23 +908,23 @@ export function init(opts = {}) {
   ];
 
   /* ---- bucle ---- */
-  let drawAcc = 1, sampleAcc = 0, lastLevel = -1, beepAt = -1;
+  let sampleAcc = 0, lightAcc = 1, lightDt = 0, lastLevel = -1, beepAt = -1, frame = 0, seen = 0;
   const sample = canvas(4, 2), sampleG = sample.getContext('2d', { willReadFrequently: true });
   const scrAvg = new THREE.Color(0x9b7bff);
+  screen.onBeforeRender = () => { seen = frame; };   // para no pintar la película mientras nadie mira a la pantalla
   function update(dt = 1 / 60) {
-    dt = Math.min(dt, 0.1); state.time += dt;
+    dt = Math.min(dt, 0.1); state.time += dt; frame++; ranAt = performance.now();
     state.selTime += dt; if (trailer && !trailer.requested && (state.selTime > 0.35 || state.mode === 'proyeccion')) requestStill(trailer);
-    const target = state.mode === 'proyeccion' ? 0.05 : 1;
+    const on = state.mode === 'proyeccion', looking = frame - seen < 3;
+    const target = on ? 0.05 : 1;
     state.level += (target - state.level) * Math.min(1, dt * (target < state.level ? 0.9 : 1.6));
     const L = state.level, dark = 1 - L;
-    // luces de sala
-    if (hemi) hemi.intensity = 0.5 * (0.15 + 0.85 * L);
-    roomL.forEach(l => l.intensity = 6 * L);
     M.sconce.emissiveIntensity = 0.2 + 2.8 * L; washMat.opacity = 0.03 + 0.27 * L;
     M.led.emissiveIntensity = 1 + 1.2 * L; M.ledCyan.emissiveIntensity = 1.2 + 0.8 * dark;
     starMat.uniforms.uTime.value = state.time; starMat.uniforms.uBright.value = 0.45 + 0.8 * dark;
     // pantalla
-    if (state.mode === 'proyeccion') {
+    let heavy = false;
+    if (on) {
       const prevT = T; T += dt;
       if (T < 3 && Math.floor(T) !== beepAt) { beepAt = Math.floor(T); sfx('beep'); }
       if (T >= 3) beepAt = -1;
@@ -802,45 +933,63 @@ export function init(opts = {}) {
       if (T >= end) { if (o.autoAdvance) select(state.index + 1); else T = LEADER_LEN; }
       drawAcc += dt;
       if (drawAcc >= 1 / 24) {                               // 24 fotogramas por segundo, como el cine
-        drawAcc %= 1 / 24; drawTrailer(T); scrT.needsUpdate = true;
-        scrMat.color.setScalar(o.reducedMotion ? 1 : 0.94 + Math.random() * 0.06);
+        drawAcc %= 1 / 24; tintAt(T);
+        if (looking) { drawTrailer(T); heavy = true; look.uGrain.value.set(Math.random(), Math.random()); scrMat.color.setScalar(o.reducedMotion ? 1 : 0.94 + Math.random() * 0.06); }
       }
     } else {
-      drawAcc += dt; if (drawAcc > 1 / 30) { drawAcc = 0; drawIdle(state.time); scrT.needsUpdate = true; }
-      scrMat.color.setScalar(0.55 + 0.45 * L);
+      drawAcc += dt; if (screenDirty && drawAcc > 1 / 30) { drawAcc = 0; drawIdle(); heavy = true; }
+      scrMat.color.setScalar(0.55 + 0.45 * L); driftMat.uniforms.uLevel.value = 0.55 + 0.45 * L; hintMat.color.setScalar(0.55 + 0.45 * L);
+      driftMat.uniforms.uTime.value = state.time; hintMat.opacity = 0.45 + 0.35 * Math.sin(state.time * 2);
     }
+    look.uFilm.value = on ? 1 : 0; drift.visible = hint.visible = !on;
+    if (consoleDirty && !heavy) { consoleDirty = false; drawConsole(); }   // cada cosa en su fotograma
     sampleAcc += dt;
-    if (state.mode === 'proyeccion' && video && video.readyState >= 2 && T >= LEADER_LEN) {
+    if (on && filming()) {
       // con vídeo no se sabe qué hay en pantalla: se mide en un canvas diminuto (en CPU) 4 veces por segundo
       if (sampleAcc > 0.25) { sampleAcc = 0; try { sampleG.drawImage(video, 0, 0, 4, 2); const d = sampleG.getImageData(0, 0, 4, 2).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } tint.setRGB(r / 2040, g / 2040, b / 2040, THREE.SRGBColorSpace); } catch { /* vídeo sin CORS */ } }
     }
-    scrAvg.lerp(tint, Math.min(1, dt * 5));
-    scrLight.color.copy(scrAvg).lerp(C_SCREEN, 0.3); scrLight.intensity = 1.5 + 5 * dark;
+    // Las luces cambian como mucho 24 veces por segundo, a la vez que la película: el motor de luz de la nave rehace el rebote de la
+    // sala cada vez que una luz se mueve de su valor.
+    lightAcc += dt; lightDt += dt;
+    if (lightAcc >= 1 / 24) {
+      lightAcc %= 1 / 24; scrAvg.lerp(tint, Math.min(1, lightDt * 5)); lightDt = 0;
+      scrLight.color.copy(scrAvg).lerp(C_SCREEN, 0.3); scrLight.intensity = 1.5 + 5 * dark;
+      if (hemi) hemi.intensity = 0.5 * (0.15 + 0.85 * L);
+      roomL.forEach(l => l.intensity = 6 * L);
+      if (Math.abs(L - lastLevel) > 0.002) { lastLevel = L; o.onDim?.(L); }
+    }
     // proyector
     beamMat.uniforms.uStrength.value = dark * (o.reducedMotion ? 0.92 : 0.85 + Math.random() * 0.15); beamMat.uniforms.uTime.value = state.time;
     beamMat.uniforms.uColor.value.copy(scrAvg).lerp(C_BEAM, 0.55);
-    beam.visible = dark > 0.02; dust.visible = beam.visible;
+    const lit = dark > 0.02; beam.visible = dust.visible = lit || debut > 0;
     lensMat.color.setScalar(0.15 + 0.85 * dark);
-    if (dust.visible) {
-      dustMat.opacity = dark * 0.6;
+    dustMat.opacity = lit ? dark * 0.6 : 0;
+    if (lit) {
       for (let i = 0; i < DUST; i++) {
         const s = dSeed[i]; s.t = (s.t + s.sp * dt) % 1; const t = s.t, u = s.u - 0.5 + Math.sin(state.time * 0.3 + s.ph) * 0.02, v = s.v - 0.5 + Math.cos(state.time * 0.25 + s.ph) * 0.02;
         dPos[i * 3] = LENS.x + (u * SW - LENS.x) * t; dPos[i * 3 + 1] = LENS.y + (SY + v * SH - LENS.y) * t; dPos[i * 3 + 2] = LENS.z + (SZ - LENS.z) * t;
       }
       dustGeo.attributes.position.needsUpdate = true;
     }
-    // telones
-    if (!o.reducedMotion) for (const c of curtains) { const a = c.m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const x = c.base[i * 3], y = c.base[i * 3 + 1]; a.setZ(i, Math.sin(x * 22 + c.s) * 0.06 + Math.sin(state.time * 0.6 + y * 1.5 + x * 3) * 0.012); } a.needsUpdate = true; c.m.geometry.computeVertexNormals(); }
+    // telones: solo el que se está viendo, y con la normal exacta de la onda en vez de recalcularla triángulo a triángulo
+    if (!o.reducedMotion) for (const c of curtains) {
+      if (!c.seen) continue; c.seen = false; const { position: a, normal: q } = c.m.geometry.attributes, w = state.time * 0.6;
+      for (let i = 0; i < a.count; i++) {
+        const x = c.base[i * 3], y = c.base[i * 3 + 1], h = w + y * 1.5 + x * 3, k = Math.cos(h) * 0.012, dx = Math.cos(x * 22 + c.s) * 1.32 + k * 3, dy = k * 1.5, n = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+        a.setZ(i, Math.sin(x * 22 + c.s) * 0.06 + Math.sin(h) * 0.012); q.setXYZ(i, -dx * n, -dy * n, n);
+      }
+      a.needsUpdate = q.needsUpdate = true;
+    }
     // pósters
     for (const sl of slots) {
       sl.hover += ((sl === hovered ? 1 : 0) - sl.hover) * Math.min(1, dt * 8);
       const sel = sl.filmIndex === state.index ? 1 : 0;
       sl.edgeMat.emissiveIntensity = (0.6 + 0.8 * L) + sl.hover * 2 + sel * (1.2 + Math.sin(state.time * 3) * 0.4);
       sl.edgeMat.emissive.setHex(sel ? 0x7fd6ff : 0xb59bff);
-      sl.mat.color.setScalar(0.5 + 0.5 * L + sl.hover * 0.2);
+      sl.lit += ((sl.mat.map === sheet ? 0 : 1) - sl.lit) * Math.min(1, dt * 6);
+      sl.mat.color.copy(sl.tone).lerp(C_PAPER, sl.lit).multiplyScalar(0.5 + 0.5 * L + sl.hover * 0.2);
       sl.mesh.scale.setScalar(1 + sl.hover * 0.04);
     }
-    if (Math.abs(L - lastLevel) > 0.002) { lastLevel = L; o.onDim?.(L); }
   }
 
   function dispose() {
@@ -848,13 +997,17 @@ export function init(opts = {}) {
     if (ac) { ac.close().catch(() => {}); ac = null; hum = null; }
     group.parent?.remove(group);
     for (const d of disposables) d.dispose?.();
-    for (const v of posterCache.values()) v.t.dispose();
+    gone = true; clearTimeout(queued); for (const [, img, own] of queue.splice(0)) if (img) release(img, own);
+    for (const v of posterCache.values()) v.t?.dispose();
     dropStill(trailer);
     posterCache.clear(); pickables.length = 0; slots.length = 0; hovered = null;
   }
 
   // arranque
-  fillSlots(); select(0, { restart: false, notify: false }); drawIdle(0); scrT.needsUpdate = true;
+  fillSlots(); select(0, { restart: false, notify: false }); drawHint(); drawIdle(); drawConsole(); consoleDirty = false;
+  // los rótulos que se pintan una sola vez se repasan si sus letras llegan más tarde
+  const font = `600 27px ${FONT_M}`;
+  if (document.fonts?.check && !document.fonts.check(font)) document.fonts.load(font).then(() => { if (!gone) { drawHint(); cardDirty = screenDirty = consoleDirty = true; } }, () => {});
   if (o.sound) setSound(true);   // el audio arranca suspendido hasta el primer clic (setProjection o setSound)
   group.updateMatrixWorld(true);
 

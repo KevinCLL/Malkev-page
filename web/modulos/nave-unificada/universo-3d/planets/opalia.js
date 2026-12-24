@@ -20,7 +20,10 @@ export default function create(THREE, { sunDir }) {
     vec3 c=0.5-0.5*cos(ph);
     return c*c*(3.-2.*c);
   }`;
+  // Direct3D (Chrome en Windows) copia el cuerpo de una función en cada sitio donde se llama, y el ruido y las celdas son largos: aquí cada sombreador los llama
+  // una sola vez, dentro de un bucle que recorre todos los puntos que necesita. Los bucles empiezan en uCero, un uniforme que siempre vale 0, para que no los despliegue.
   const NOISE = /* glsl */`
+  uniform int uCero;
   vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
   vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
   vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
@@ -45,18 +48,13 @@ export default function create(THREE, { sunDir }) {
     vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.); m=m*m;
     return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
   }
-  float fbm(vec3 p, int oct){
-    float a=0.5, s=0.;
-    for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*snoise(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=0.5; }
-    return s;
-  }
   vec3 hash33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
   float hash13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
   // cellular: returns (F1,F2), nearest cell id and second-nearest cell id
   vec2 voronoi(vec3 x, out vec3 id, out vec3 id2){
     vec3 p=floor(x), f=fract(x); float d1=8., d2=8.; id=p; id2=p;
-    for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
-      vec3 b=vec3(float(i),float(j),float(k));
+    for(int k=uCero;k<27;k++){
+      vec3 b=vec3(float(k%3),float(k/3%3),float(k/9))-1.;
       vec3 r=b+hash33(p+b)*0.85+0.075-f; float d=dot(r,r);
       if(d<d1){ d2=d1; id2=id; d1=d; id=p+b; } else if(d<d2){ d2=d; id2=p+b; }
     }
@@ -143,24 +141,42 @@ export default function create(THREE, { sunDir }) {
         float vis2 = smoothstep(1.5, 5., 0.029/fw);   // micro facets (34 / unit)
         float visG = smoothstep(1.0, 3., 0.011/fw);   // grain (90 / unit)
 
-        // ---- domain warp & regions ----
-        vec3 q = p*1.9;
-        vec3 w = vec3(fbm(q+1.7,3), fbm(q+9.2,3), fbm(q+4.4,3));
-        vec3 pw = p + 0.16*w;
-        float region = fbm(p*1.5 + w*0.7 + 3.3, 5);
+        float subFade = smoothstep(0.4, 1.2, 0.0021/fw) * vis1;   // fine veins between facets
+
+        // ---- every noise and cell of the surface ----
+        // 0-8 domain warp (3 components, 3 octaves) · 9-13 regions (5) · 14-16 cells (rifts, facets, micro facets) · 17-19 grain (3)
+        // 20 energy flow · 21 vein width · 22 dormant rifts · 23 fine veins
+        vec3 q = p*1.9, w = vec3(0.), pw = p, x = q, id0 = vec3(0.), id0b = vec3(0.), id1 = vec3(0.), id2 = vec3(0.);
+        vec2 v0 = vec2(0.), v1 = vec2(0.); vec4 nA = vec4(0.); float region = 0., grain = 0., am = 0.5;
+        for(int i=uCero;i<24;i++){
+          if(i==16 && vis2<=0. || i>16 && i<20 && visG<=0. || i==23 && subFade<=0.) continue;
+          if(i>13 && i<17){
+            vec3 ida, idb; vec2 v = voronoi(i==14 ? pw*3.1 : i==15 ? pw*10.5 + w*0.8 : p*34.0 + w*0.3, ida, idb);
+            if(i==14){ v0 = v; id0 = ida; id0b = idb; } else if(i==15){ v1 = v; id1 = ida; } else id2 = ida;
+            continue;
+          }
+          if(i<9){ if(i%3==0){ x = q + (i==0 ? 1.7 : i==3 ? 9.2 : 4.4); am = 0.5; } }
+          else if(i==9){ pw = p + 0.16*w; x = p*1.5 + w*0.7 + 3.3; am = 0.5; }
+          else if(i==17){ x = p*90.; am = 0.5; }
+          else if(i==20) x = p*4.0 + vec3(0., uTime*0.03, 0.);
+          else if(i==21) x = p*9.+5.;
+          else if(i==22) x = (id0 + id0b)*0.35 + 2.;
+          else if(i==23) x = pw*6. + 11.;
+          float n = snoise(x);
+          if(i<9) w += am*n*vec3(i<3, i>2&&i<6, i>5); else if(i<14) region += am*n; else if(i<20) grain += am*n; else nA += n*vec4(i==20, i==21, i==22, i==23);
+          x = x*2.03 + vec3(1.7,9.2,3.1); am *= 0.5;
+        }
+
+        // ---- regions ----
         float cryst = smoothstep(0.03, 0.24, region);
         float spireNear = 0.;
         for(int i=0;i<8;i++){ spireNear = max(spireNear, smoothstep(0.42, 0.02, distance(p, uClusters[i]))); }
         cryst = max(cryst, spireNear);
 
         // ---- cellular layers ----
-        vec3 id0, id0b; vec2 v0 = voronoi(pw*3.1, id0, id0b);
         float rift = v0.y - v0.x;
-        vec3 id1, id1b; vec2 v1 = voronoi(pw*10.5 + w*0.8, id1, id1b);
         float e1 = v1.y - v1.x;
-        float h1 = hash13(id1);
-        vec3 id2 = vec3(0.); float h2 = 0.5;
-        if(vis2 > 0.){ vec3 idx; voronoi(p*34.0 + w*0.3, id2, idx); h2 = hash13(id2+7.1); }
+        float h1 = hash13(id1), h2 = vis2 > 0. ? hash13(id2+7.1) : 0.5;
         float hE = hash13(id0 + id0b + 0.37);   // symmetric: both walls of a crack agree
         float fRift = fwidth(rift), fE1 = fwidth(e1);
 
@@ -178,8 +194,7 @@ export default function create(THREE, { sunDir }) {
         float groove = 1. - smoothstep(0.0, 0.09 + fRift, rift);
 
         // ---- albedo: near-black glassy obsidian, deep saturated amethyst ----
-        float grain = 0.5;
-        if(visG > 0.) grain = mix(0.5, fbm(p*90., 3)*0.5+0.5, visG);
+        grain = mix(0.5, grain*0.5+0.5, visG);
         vec3 obsidian = mix(vec3(0.0050,0.0042,0.0095), vec3(0.015,0.010,0.024), grain);
         vec3 amethyst = mix(vec3(0.010,0.002,0.030), vec3(0.034,0.005,0.075), h1);
         amethyst = mix(amethyst, vec3(0.016,0.012,0.052), smoothstep(0.75,1.,h2)*0.6);
@@ -242,24 +257,23 @@ export default function create(THREE, { sunDir }) {
         col += env * (F0 + (1.-F0)*Fv) * mix(vec3(1.), film*1.6, cryst*0.5) * 2.;
 
         // ---- energy veins ----
-        float flowN = snoise(p*4.0 + vec3(0., uTime*0.03, 0.));
+        float flowN = nA.x;
         vec3 edgeDir = hash33(id0 + id0b + 1.3) - 0.5;
         edgeDir *= inversesqrt(max(dot(edgeDir,edgeDir), 1e-6));
         float pulse = 0.55 + 0.45*sin(dot(p, edgeDir)*26. - uTime*1.1 + hE*6.283);
         pulse *= 0.75 + 0.25*sin(uTime*0.45 + hE*12.);
         vec3 violet = vec3(0.62,0.16,1.0), cyan = vec3(0.10,0.85,1.0);
         vec3 vcol = mix(violet, cyan, smoothstep(-0.4,0.6,flowN + (hE-0.5)));
-        float veinW = 0.030*(0.7+0.6*snoise(p*9.+5.));
+        float veinW = 0.030*(0.7+0.6*nA.y);
         float vein = aaLine(rift, veinW, fRift);
         float core = aaLine(rift, veinW*0.3, fRift);
         float halo = 1. - smoothstep(0.0, 0.16, rift);
-        float riftOn = smoothstep(-0.35, 0.1, snoise((id0 + id0b)*0.35 + 2.));  // some rifts dormant
+        float riftOn = smoothstep(-0.35, 0.1, nA.z);  // some rifts dormant
         vec3 emis = vcol * (vein*0.9 + core*3.4) * pulse * riftOn;
         emis += vcol * halo*halo * 0.07 * riftOn * (0.6+0.4*pulse);
         // fine veins between facets, only once they are resolvable
-        float subFade = smoothstep(0.4, 1.2, 0.0021/fw) * vis1;
         if(subFade > 0.){
-          float subOn = smoothstep(0.35, 0.75, snoise(pw*6. + 11.)) * (0.4 + 0.6*cryst);
+          float subOn = smoothstep(0.35, 0.75, nA.w) * (0.4 + 0.6*cryst);
           float sub = aaLine(e1, 0.022, fE1) * subOn;
           float subPulse = 0.5+0.5*sin(uTime*0.8 + h1*30. + dot(p,vec3(13.,7.,-9.)));
           emis += mix(vcol, vec3(0.7,0.5,1.0), 0.4) * sub * (0.35 + 0.9*subPulse) * subFade;
@@ -481,8 +495,10 @@ export default function create(THREE, { sunDir }) {
         float d = beltDensity(r);
         if(d <= 0.001) discard;
         float ang = atan(vLocal.z, vLocal.x);
-        float clump = 0.55 + 0.45*fbm(vec3(r*0.18, cos(ang)*2.5, sin(ang)*2.5), 4);
-        float fine = 0.7 + 0.3*sin(r*3.1 + snoise(vec3(r*0.5,0.,0.))*3.);
+        float clump = 0., fine = 0., am = 0.5; vec3 x = vec3(r*0.18, cos(ang)*2.5, sin(ang)*2.5);
+        for(int i=uCero;i<5;i++){ if(i==4) x = vec3(r*0.5,0.,0.); float n = snoise(x); if(i<4) clump += am*n; else fine = n; x = x*2.03+vec3(1.7,9.2,3.1); am *= 0.5; }
+        clump = 0.55 + 0.45*clump;
+        fine = 0.7 + 0.3*sin(r*3.1 + fine*3.);
         d *= clump*fine;
         // planet shadow
         vec3 oc = vCenter - vWorld; float tca = dot(oc, uSun);
@@ -497,7 +513,7 @@ export default function create(THREE, { sunDir }) {
         if(any(isnan(col))) col = vec3(0.);
         gl_FragColor = vec4(min(col, vec3(14.)), 1.);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
   });
   const dust = new THREE.Mesh(ringGeo, dustMat);
   beltGroup.add(dust);

@@ -98,6 +98,7 @@ void main() {
       return b.texture;
     },
     soltar() { a?.dispose(); b?.dispose(); a = b = null; },
+    internos: [m, suave],
     dispose() { a?.dispose(); b?.dispose(); m.dispose(); suave.dispose(); quad.dispose(); a = b = null; },
   };
 }
@@ -142,7 +143,8 @@ void main() {
   anillo(radio * 1.62, .32, radio * .010, color2); anillo(radio * 1.95, -.18, radio * .007, color);
   const luna = new THREE.Mesh(new THREE.SphereGeometry(radio * .09, 16, 12), new THREE.ShaderMaterial({ ...base, vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 uC2; uniform float uI; varying vec3 vN; varying vec3 vV; void main() { float f = 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ); gl_FragColor = vec4( uC2 * ( 0.35 + 1.5 * f * f ) * uI, 1.0 ); }' })); g.add(luna);
   if (haz > 0) {
-    const cono = new THREE.Mesh(new THREE.CylinderGeometry(radio * 1.05, radio * .5, haz, 48, 1, true), new THREE.ShaderMaterial({ ...base, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 uC; uniform float uI; uniform float uT; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { float f = abs( dot( normalize( vN ), normalize( vV ) ) ); float r = 0.7 + 0.3 * sin( vUv.x * 150.0 + sin( uT * 0.7 ) * 2.0 ); gl_FragColor = vec4( uC * 0.34 * pow( 1.0 - vUv.y, 1.6 ) * f * f * r * uI, 1.0 ); }' }));
+    // con multimuestreo, vUv se sale de 0 a 1 en los bordes: sin el clamp, pow da NaN en una tarjeta de verdad
+    const cono = new THREE.Mesh(new THREE.CylinderGeometry(radio * 1.05, radio * .5, haz, 48, 1, true), new THREE.ShaderMaterial({ ...base, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 uC; uniform float uI; uniform float uT; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { float f = abs( dot( normalize( vN ), normalize( vV ) ) ); float r = 0.7 + 0.3 * sin( vUv.x * 150.0 + sin( uT * 0.7 ) * 2.0 ); gl_FragColor = vec4( uC * 0.34 * pow( clamp( 1.0 - vUv.y, 0.0, 1.0 ), 1.6 ) * f * f * r * uI, 1.0 ); }' }));
     cono.position.y = -radio * .55 - haz / 2; g.add(cono);
   }
   g.traverse(o => { o.userData.ilumIgnorar = true; o.renderOrder = 4; });

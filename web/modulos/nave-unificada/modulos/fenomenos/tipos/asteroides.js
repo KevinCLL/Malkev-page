@@ -4,17 +4,31 @@
 // dirigidas a la nave: golpean el escudo, se hacen añicos y sacuden el casco. Si maniobras en el último segundo, se esquivan.
 import * as THREE from 'three';
 import { crearEstelas, crearChispas, crearNubes } from '../particulas.js';
-import { geometriaRoca, materialRoca } from '../roca.js';
+import { geometriaRoca, previoRoca, materialRoca } from '../roca.js';
+import { azar, previoRuido2D } from '../nucleo.js';
 
 const TONOS = [0x8d8078, 0x9a8c80, 0x6f6964, 0x7c6a5c, 0xa79a8d, 0x5e5a63, 0x86766e, 0x746f80];
+
+/** Las rocas de una tormenta, por semilla: así se pueden ir tallando antes de que empiece. */
+function piedras(semilla) {
+  const r = azar(semilla ^ 0x2f6e), varias = (detalle) => [0, 1, 2].map((k) => ({ semilla: semilla % 997 + k * 37 + detalle, detalle, alarga: [1, r.rango(0.62, 0.95), r.rango(0.55, 0.9)], crateres: detalle > 3 ? 5 : 2 }));
+  return {
+    cantos: varias(2), rocas: varias(4), bloques: varias(7),
+    titanes: [{ semilla: semilla % 733 + 5, detalle: 18, alarga: [1, 0.7, 0.62], crateres: 11, cortes: 16, rugosidad: 0.13 }, { semilla: semilla % 733 + 9, detalle: 18, alarga: [0.86, 0.9, 0.74], crateres: 13, cortes: 11, rugosidad: 0.13 }],
+    dirigida: { semilla: semilla % 541 + 3, detalle: 7, crateres: 6 }, anico: { semilla: 77, detalle: 1, cortes: 9, crateres: 0, rugosidad: 0.3 },
+  };
+}
 
 export default {
   id: 'asteroides',
   nombre: 'Tormenta de asteroides',
   defaults: { intensidad: 0.7, duracion: 34, aviso: 6, direccion: null, velocidadRocas: 70, titanes: 3, golpesPorMinuto: null },
 
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo(semilla) { yield* previoRuido2D(); for (const o of Object.values(piedras(semilla)).flat()) yield* previoRoca(o); },
+
   crear(ctx, p) {
-    const { grupo, U, nave, util, rnd } = ctx;
+    const { grupo, U, nave, util, rnd } = ctx, piedra = piedras(ctx.semilla);
     const estado = { fase: 'aviso', intensidad: 0, dentro: false, distancia: null, texto: '' };
     const V = () => new THREE.Vector3();
     const tmp = V(), tmp2 = V(), tmp3 = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V();
@@ -34,11 +48,11 @@ export default {
 
     /* ---- enjambres: rocas en un cubo que acompaña a la nave, quietas en el mundo salvo la corriente */
     const enjambres = [];
-    function enjambre({ variantes, n, L, tam, expo, detalle, detalleTex }) {
+    function enjambre({ formas, n, L, tam, expo, detalleTex }) {
       const e = { L, rocas: [], mallas: [], n };
-      const porVar = Math.ceil(n / variantes);
-      for (let k = 0; k < variantes; k++) {
-        const geo = geometriaRoca({ semilla: ctx.semilla % 997 + k * 37 + detalle, detalle, alarga: [1, rnd.rango(0.62, 0.95), rnd.rango(0.55, 0.9)], crateres: detalle > 3 ? 5 : 2 });
+      const porVar = Math.ceil(n / formas.length);
+      for (const forma of formas) {
+        const geo = geometriaRoca(forma);
         const az = new Float32Array(porVar * 4);
         const m = new THREE.InstancedMesh(geo, matRoca, porVar); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         const c = new THREE.Color();
@@ -54,15 +68,15 @@ export default {
       enjambres.push(e); return e;
     }
     const alcance = 960 * U + nave.rapidez * 1.0;
-    const cantos = enjambre({ variantes: 3, n: 780, L: 250 * U, tam: [0.3, 2.2], expo: 2.2, detalle: 2, detalleTex: 1.0 });
-    enjambre({ variantes: 3, n: 560, L: 540 * U + nave.rapidez * 0.25, tam: [1.6, 9], expo: 2.4, detalle: 4, detalleTex: 1.3 });
-    enjambre({ variantes: 3, n: 330, L: alcance, tam: [6, 34], expo: 2.6, detalle: 7, detalleTex: 1.8 });
+    const cantos = enjambre({ formas: piedra.cantos, n: 780, L: 250 * U, tam: [0.3, 2.2], expo: 2.2, detalleTex: 1.0 });
+    enjambre({ formas: piedra.rocas, n: 560, L: 540 * U + nave.rapidez * 0.25, tam: [1.6, 9], expo: 2.4, detalleTex: 1.3 });
+    enjambre({ formas: piedra.bloques, n: 330, L: alcance, tam: [6, 34], expo: 2.6, detalleTex: 1.8 });
 
     /* ---- titanes: pasan a distancia segura, a su hora */
     const titanes = [];
     {
       const n = Math.max(0, Math.min(5, p.titanes | 0));
-      const geos = [geometriaRoca({ semilla: ctx.semilla % 733 + 5, detalle: 18, alarga: [1, 0.7, 0.62], crateres: 11, cortes: 16, rugosidad: 0.13 }), geometriaRoca({ semilla: ctx.semilla % 733 + 9, detalle: 18, alarga: [0.86, 0.9, 0.74], crateres: 13, cortes: 11, rugosidad: 0.13 })];
+      const geos = piedra.titanes.map(geometriaRoca);
       geos.forEach((geo, g) => {
         const mios = []; for (let k = g; k < n; k += 2) mios.push(k);
         const cap = Math.max(1, mios.length), az = new Float32Array(cap * 4), m = new THREE.InstancedMesh(geo, matTitan, cap); m.count = mios.length; m.frustumCulled = false;
@@ -82,13 +96,13 @@ export default {
     /* ---- rocas dirigidas a la nave */
     const dirigidas = [];
     {
-      const geo = geometriaRoca({ semilla: ctx.semilla % 541 + 3, detalle: 7, crateres: 6 }), N = 8, az = new Float32Array(N * 4), m = new THREE.InstancedMesh(geo, matRoca, N); m.frustumCulled = false;
+      const geo = geometriaRoca(piedra.dirigida), N = 8, az = new Float32Array(N * 4), m = new THREE.InstancedMesh(geo, matRoca, N); m.frustumCulled = false;
       for (let i = 0; i < N; i++) { az.set([1.5, rnd() * 40, i % 3 === 0 ? 1 : 0, rnd()], i * 4); m.setColorAt(i, new THREE.Color(rnd.elegir(TONOS))); dirigidas.push({ m, i, activa: false, r: 1, rel: V(), vel: V(), objetivo: V(), eje: rnd.esfera(V()), ang: 0, w: 1, t: 0, grande: false, libre: false, cerca: 1e9 }); }
       geo.setAttribute('aRoca', new THREE.InstancedBufferAttribute(az, 4)); grupo.add(m);
     }
 
     /* ---- añicos, chispas, polvo */
-    const NF = 110, geoF = geometriaRoca({ semilla: 77, detalle: 1, cortes: 9, crateres: 0, rugosidad: 0.3 }), azF = new Float32Array(NF * 4), anicos = new THREE.InstancedMesh(geoF, matRoca, NF); anicos.frustumCulled = false;
+    const NF = 110, geoF = geometriaRoca(piedra.anico), azF = new Float32Array(NF * 4), anicos = new THREE.InstancedMesh(geoF, matRoca, NF); anicos.frustumCulled = false;
     const ancla = nave.posicion.clone(), frag = [];
     for (let i = 0; i < NF; i++) { azF.set([0.9, rnd() * 40, 0, 0], i * 4); anicos.setColorAt(i, new THREE.Color(rnd.elegir(TONOS)).multiplyScalar(1.15)); anicos.setMatrixAt(i, M.makeScale(0, 0, 0)); frag.push({ vivo: false, p: V(), v: V(), eje: rnd.esfera(V()), ang: 0, w: 0, r: 0, t: 0, vida: 1 }); }
     geoF.setAttribute('aRoca', new THREE.InstancedBufferAttribute(azF, 4)); anicos.position.copy(ancla); grupo.add(anicos);

@@ -43,10 +43,11 @@ export function crearSombras(renderer, scene, plano, luces, U) {
 
   const visible = (cam, e) => { _v.copy(e.pos).sub(cam.position); return _v.length(); };
 
+  /** false si no se ha pintado: al cargar, la nave cambia renderer.render por otro que sólo compila. */
   function pintar(cam, x, y, w, h) {
-    atlas.viewport.set(x, y, w, h); atlas.scissor.set(x, y, w, h);
+    const f = renderer.info.render.frame; atlas.viewport.set(x, y, w, h); atlas.scissor.set(x, y, w, h);
     renderer.setRenderTarget(atlas); renderer.clear(false, true, false);
-    renderer.render(scene, cam);
+    renderer.render(scene, cam); return renderer.info.render.frame !== f;
   }
 
   /** Reparte los huecos entre las luces de techo más cercanas (con histéresis) y repinta lo que toque. */
@@ -75,6 +76,7 @@ export function crearSombras(renderer, scene, plano, luces, U) {
     let toca = null, peor = -1;
     for (let i = 0; i < nHuecos; i++) { const q = huecos[i]; if (!q.e) continue; const edad = q.pintado < 0 ? 1e6 : cuadro - q.pintado; if (edad > peor) { peor = edad; toca = q; } }
     const pintarSol = solActivo && tamSol && s0 && plano.salas[s0]?.sol && (salaSol !== s0 || cuadro % 24 === 0);
+    if (pintarSol && salaSol === s0 && peor < 1e6) peor = -1;           // el sol se repinta en vez de una lámpara, no además
     if ((!toca || peor < cada) && !pintarSol) { desvanecer(); return; }
     scene.background = null; scene.overrideMaterial = matProf; scene.fog = null; renderer.autoClear = false;
     try {
@@ -82,16 +84,16 @@ export function crearSombras(renderer, scene, plano, luces, U) {
         const q = huecos[i]; if (!q.e || (q !== toca && q.pintado >= 0)) continue;
         q.cam.position.copy(q.e.pos); q.cam.up.set(0, 0, -1); q.cam.lookAt(q.e.pos.x, q.e.pos.y - 1, q.e.pos.z);
         q.cam.far = 12; q.cam.updateProjectionMatrix(); q.cam.updateMatrixWorld();
-        pintar(q.cam, q.rect[0], q.rect[1], q.rect[2], q.rect[2]);
+        if (!pintar(q.cam, q.rect[0], q.rect[1], q.rect[2], q.rect[2])) continue;
         U.uHuecoMat.value[i].multiplyMatrices(q.cam.projectionMatrix, q.cam.matrixWorldInverse);
         q.pintado = cuadro;
       }
       if (pintarSol) {
         const s = plano.salas[s0]; encuadrarSol(s, solDir);
-        pintar(camSol, 0, nHuecos ? huecos[0].rect[2] : 0, tamSol[0], tamSol[1]);
+        const hecho = pintar(camSol, 0, nHuecos ? huecos[0].rect[2] : 0, tamSol[0], tamSol[1]);
         U.uHuecoMat.value[4].multiplyMatrices(camSol.projectionMatrix, camSol.matrixWorldInverse);
         U.uHuecoPar.value[4].set(camSol.top - camSol.bottom, camSol.far - camSol.near, camSol.right - camSol.left, 1 / tamSol[0]);
-        salaSol = s0;
+        salaSol = hecho ? s0 : -1;
       }
     } finally {
       scene.background = fondo; scene.overrideMaterial = om; scene.fog = niebla; renderer.autoClear = auto; renderer.setRenderTarget(rt);
@@ -112,7 +114,7 @@ export function crearSombras(renderer, scene, plano, luces, U) {
   }
 
   return {
-    preparar, antesDeRender,
+    preparar, antesDeRender, matProf,
     set activo(v) { activo = v; U.uSombPar.value.w = v ? 1 : 0; if (!v) for (const e of luces.entradas.values()) { e.hueco = -1; e.fSombra = 0; } if (!v) for (const q of huecos) q.e = null; },
     get activo() { return activo; }, get solListo() { return activo && salaSol >= 0; }, get salaSol() { return salaSol; },
     /** Obliga a repintar todo (al cambiar el mobiliario). */

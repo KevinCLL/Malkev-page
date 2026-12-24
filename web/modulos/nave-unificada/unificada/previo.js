@@ -1,9 +1,13 @@
 // Se ejecuta ANTES que el script de la nave (construir.py lo inserta tras el importmap).
 // Prepara lo que la nave lee al arrancar: datos reales, la capa unificada como extra,
 // el registro de audio compartido, el destino de un enlace profundo, el telón y el botón EMBARCAR.
-import { Clock } from 'three';
+import { Clock, WebGLRenderer } from 'three';
+import { ponerSiesta } from './siesta.js';
 import { ponerRed } from './sano.js';
 import { sinParpadeo, cuadro } from './lienzos.js';
+import { preguntarSinEsperar } from './listos.js';
+import { recordarTarjeta } from './tarjeta.js';
+import { ponerFundido, adelantarViajes } from './fundido.js';
 import { instalarRegistro } from './audio.js';
 import { leerDestino } from './enlaces.js';
 import { echarTelon, vigilarEmbarque } from './arranque.js';
@@ -11,8 +15,12 @@ import { hito, ponerCronometro } from './diagnostico.js';
 import { crearHorno } from './horno.js';
 import * as FILMOTECA from '../datos/filmoteca.js';
 
+ponerSiesta();                 // lo primero: por aquí pasa cada fotograma que se pide
 ponerRed();                    // antes de que nadie compile un sombreador
 sinParpadeo();                 // y antes de que nadie cree su lienzo ni pida fotogramas
+preguntarSinEsperar();         // ni pregunte si ya está compilado o qué tarjeta hay
+recordarTarjeta();
+ponerFundido();
 ponerCronometro();
 // El reloj de Three da la hora en que le toca a cada módulo, y esa baila varios milisegundos según lo ocupado que esté el
 // procesador: con 60 fotogramas por segundo clavados, el paso medía 12, 21, 15 ms… y al andar se notaba como un temblor. La hora
@@ -23,6 +31,10 @@ Clock.prototype.getDelta = function () {
   const n = cuadro(), d = Math.max(0, n - this.oldTime) / 1000;
   this.oldTime = n; this.elapsedTime += d; return d;
 };
+// Preguntar a la tarjeta por los errores de cada sombreador la hace esperar cuatro veces por programa, con la página parada. Three lo
+// hace en cada dibujante nuevo, y casi todos los viajes traen el suyo: solo se pregunta en las pruebas (?depurar=1).
+const depurar = !!window.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);
+Object.defineProperty(WebGLRenderer.prototype, 'debug', { configurable: true, get() { return this.mkDebug; }, set(v) { if (v) v.checkShaderErrors = depurar; this.mkDebug = v; } });
 instalarRegistro();
 window.MALKEVNIA_HORNO = crearHorno();
 
@@ -32,7 +44,7 @@ window.MALKEVNIA_EXTRA = [...(window.MALKEVNIA_EXTRA || []), './unificada/capa.j
 window.MALKEVNIA_DESTINO = leerDestino();
 // la nave avisa justo antes de su primer fotograma
 hito('capa pedida');
-addEventListener('malkevnia:start', () => hito('a bordo'), { once: true });
+addEventListener('malkevnia:start', () => { hito('a bordo'); adelantarViajes(); }, { once: true });
 addEventListener('malkevnia:ready', e => { hito('nave creada'); try { echarTelon(e.detail); } catch (x) { console.warn('telón', x); } }, { once: true });
 vigilarEmbarque(document.getElementById('go'));
 // la cinemática se engancha a EMBARCAR y se prepara a la vez que la nave (modulos/intro, sin Three.js hasta que toca)

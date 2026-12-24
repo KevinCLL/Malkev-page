@@ -28,6 +28,8 @@ export function crearPlano({ grid, S = 1.5, H = 3, salas = [], pasillo = 'pasill
   const porId = Object.fromEntries(lista.filter(Boolean).map(r => [r.id, r]));
   const iPasillo = porId[pasillo]?.i ?? 0;
   const celda = (x, z) => (z >= 0 && z < ROWS && x >= 0 && x < COLS ? grid[z][x] : 0);
+  // la misma rejilla con un borde de exterior: los rayos de seVen la recorren sin comprobar los límites en cada paso
+  const A = COLS + 2, tipos = new Uint8Array(A * (ROWS + 2)); for (let z = 0; z < ROWS; z++) for (let x = 0; x < COLS; x++) tipos[(z + 1) * A + x + 1] = grid[z][x];
   // sala a la que pertenece cada casilla transitable
   const salaCasilla = new Uint8Array(COLS * ROWS);
   for (let z = 0; z < ROWS; z++) for (let x = 0; x < COLS; x++) {
@@ -102,19 +104,18 @@ export function crearPlano({ grid, S = 1.5, H = 3, salas = [], pasillo = 'pasill
 
   /** ¿Se ven en planta (ax, az) y (bx, bz)? Recorre casillas; sólo paran los muros. */
   function seVen(ax, az, bx, bz) {
-    let x = Math.floor(ax / S), z = Math.floor(az / S);
-    const x1 = Math.floor(bx / S), z1 = Math.floor(bz / S);
+    const x = Math.floor(ax / S), z = Math.floor(az / S), x1 = Math.floor(bx / S), z1 = Math.floor(bz / S);
+    if (x < 0 || z < 0 || x >= COLS || z >= ROWS || x1 < 0 || z1 < 0 || x1 >= COLS || z1 >= ROWS) return false;
     const dx = bx - ax, dz = bz - az, px = dx > 0 ? 1 : -1, pz = dz > 0 ? 1 : -1;
     const tx = dx ? Math.abs(S / dx) : Infinity, tz = dz ? Math.abs(S / dz) : Infinity;
     let nx = dx ? ((dx > 0 ? (x + 1) * S - ax : ax - x * S) / Math.abs(dx)) : Infinity;
     let nz = dz ? ((dz > 0 ? (z + 1) * S - az : az - z * S) / Math.abs(dz)) : Infinity;
-    let dentro = celda(x, z) === MURO;              // la luz puede estar empotrada en un muro
+    const fin = (z1 + 1) * A + x1 + 1, pA = pz * A; let q = (z + 1) * A + x + 1, dentro = tipos[q] === MURO;     // la luz puede estar empotrada en un muro
     for (let k = 0; k < 96; k++) {
-      if (x === x1 && z === z1) return true;
-      if (nx < nz) { x += px; nx += tx; } else { z += pz; nz += tz; }
-      const t = celda(x, z);
-      if (t === MURO) { if (!dentro && !(x === x1 && z === z1)) return false; } else dentro = false;
-      if (t === 0) return false;
+      if (q === fin) return true;
+      if (nx < nz) { q += px; nx += tx; } else { q += pA; nz += tz; }
+      const t = tipos[q];
+      if (t === MURO) { if (!dentro && q !== fin) return false; } else if (t === 0) return false; else dentro = false;
     }
     return false;
   }

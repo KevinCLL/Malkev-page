@@ -4,7 +4,7 @@
 //   crearPecio(ctx, { nombre })       popa con bodega desgarrada, proa a la deriva, baliza, cables que chispean y fuga de gas
 // Sin luces propias: la baliza, los chispazos y las luces de emergencia iluminan el casco dentro del shader.
 import * as THREE from 'three';
-import { azar, unir, GLSL } from './nucleo.js';
+import { azar, unir, suave, guardado, tomar, adelantar, GLSL } from './nucleo.js';
 import { crearHalos } from './particulas.js';
 
 /* Códigos de superficie (uv.y de cada vértice; uv.x = daño 0..1) */
@@ -12,9 +12,8 @@ export const SUP = { PANEL: 0, VENTANA: 1, EMERGENCIA: 2, CRISTAL: 3, CASCO: 4, 
 const R = 28.5, X0 = -88, X1 = 47;                                               // bodega: radio y extremos de la chapa (u)
 
 /* ------------------------------------------------------------------ textura de paneles (R tono, G altura, B suciedad) */
-let _paneles = null;
-export function texturaPaneles() {
-  if (_paneles) return _paneles;
+export const texturaPaneles = () => guardado('paneles', hacerPaneles), previoPaneles = () => adelantar('paneles', hacerPaneles);
+function* hacerPaneles() {
   const N = 512, r = azar(4417), T = new Float32Array(N * N).fill(0.86), H = new Float32Array(N * N).fill(0.5), S = new Float32Array(N * N).fill(0.35);
   const I = (x, y) => (((y % N) + N) % N) * N + (((x % N) + N) % N);
   const rect = (A, x, y, w, h, f) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = I(x + i, y + j); A[k] = f(A[k], i, j); } };
@@ -30,13 +29,13 @@ export function texturaPaneles() {
     else if (q < 0.46) { const l = 6 + Math.round(9 * r()); rect(H, x + 9, y + 8, l * 2, l, (v) => v + 0.22); rect(T, x + 9, y + 8, l * 2, l, (v) => v * 0.82); }        // caja saliente
     else if (q < 0.54) rect(T, x + 2, y + ((h * 0.4) | 0), w - 4, 5, (v, i) => (((i / 6) | 0) % 2 ? 0.34 : 1.05));                                                    // franja
   };
-  for (let y = 0; y < N;) { let h = Math.min(N - y, 26 + Math.round(54 * r())); if (N - y - h < 24) h = N - y; const o = Math.round(N * r()); for (let x = 0; x < N;) { let w = Math.min(N - x, 34 + Math.round(120 * r() * r())); if (N - x - w < 30) w = N - x; panel(x + o, y, w, h); x += w; } y += h; }
-  for (let k = 0; k < 210; k++) { const x = Math.round(N * r()), y = Math.round(N * r()), l = 18 + Math.round(100 * r()), a = 0.25 + 0.5 * r(), w = 1 + Math.round(3 * r()); rect(S, x, y, w, l, (v, i, j) => v + a * (1 - j / l)); rect(T, x, y, w, l, (v, i, j) => v * (1 - 0.30 * a * (1 - j / l))); }   // churretes
+  for (let y = 0; y < N;) { let h = Math.min(N - y, 26 + Math.round(54 * r())); if (N - y - h < 24) h = N - y; const o = Math.round(N * r()); for (let x = 0; x < N;) { let w = Math.min(N - x, 34 + Math.round(120 * r() * r())); if (N - x - w < 30) w = N - x; panel(x + o, y, w, h); x += w; } y += h; yield; }
+  for (let k = 0; k < 210; k++) { const x = Math.round(N * r()), y = Math.round(N * r()), l = 18 + Math.round(100 * r()), a = 0.25 + 0.5 * r(), w = 1 + Math.round(3 * r()); rect(S, x, y, w, l, (v, i, j) => v + a * (1 - j / l)); rect(T, x, y, w, l, (v, i, j) => v * (1 - 0.30 * a * (1 - j / l))); if (k % 70 === 69) yield; }   // churretes
   for (let k = 0; k < 160; k++) { let x = N * r(), y = N * r(); const an = r() * 6.28, l = 8 + 40 * r(); for (let i = 0; i < l; i++) { const q = I(Math.round(x), Math.round(y)); T[q] = Math.min(1.1, T[q] + 0.22); H[q] -= 0.06; x += Math.cos(an); y += Math.sin(an); } }   // arañazos
-  const d = new Uint8Array(N * N * 4), u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  yield; const d = new Uint8Array(N * N * 4), u8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (let i = 0; i < N * N; i++) { d[i * 4] = u8(T[i] / 1.1); d[i * 4 + 1] = u8(H[i]); d[i * 4 + 2] = u8(S[i]); d[i * 4 + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  t.userData.compartida = true; _paneles = t; return t;
+  t.userData.compartida = true; return t;
 }
 
 /* ------------------------------------------------------------------ material */
@@ -166,7 +165,8 @@ function taller() {
 function celosia(T, a, b, l, w, paso, o) { for (const [y, z] of [[-l, -l], [-l, l], [l, l], [l, -l]]) T.viga([a, y, z], [b, y, z], w, o); let s = 1; for (let x = a; x < b - 0.01; x += paso) { const x2 = Math.min(b, x + paso); for (const [p, q] of [[[-l, -l], [-l, l]], [[-l, l], [l, l]], [[l, l], [l, -l]], [[l, -l], [-l, -l]]]) { const A = s > 0 ? p : q, B = s > 0 ? q : p; T.viga([x, ...A], [x2, ...B], w * 0.6, o); } s = -s; } }
 
 /* ------------------------------------------------------------------ restos sueltos (dimensión mayor = 1) */
-export function geometriasResto(semilla = 1) {
+export const geometriasResto = (semilla = 1) => tomar('restos' + semilla, () => hacerRestos(semilla)), previoRestos = (semilla) => adelantar('restos' + semilla, () => hacerRestos(semilla));
+function* hacerRestos(semilla) {
   const r = azar(semilla), GRIS = 0xffffff, L = SUP.LISO;
   const plancha = () => {
     const T = taller(), g = new THREE.PlaneGeometry(1, 0.72, 14, 10), p = g.attributes.position, c = r.rango(0.5, 1.1), t = r.rango(-0.7, 0.7);
@@ -180,7 +180,7 @@ export function geometriasResto(semilla = 1) {
   const contenedor = () => { const T = taller(), h = 0.29; T.caja(0.97, h * 0.95, h * 0.95, { color: GRIS, sup: SUP.CONTENEDOR }); for (const y of [-1, 1]) for (const z of [-1, 1]) T.caja(1, 0.028, 0.028, { p: [0, y * h / 2, z * h / 2], color: 0xb9b5b0, sup: L }); for (const x of [-0.49, 0.49]) { for (const s of [-1, 1]) { T.caja(0.028, h, 0.028, { p: [x, 0, s * h / 2], color: 0xb9b5b0, sup: L }); T.caja(0.028, 0.028, h, { p: [x, s * h / 2, 0], color: 0xb9b5b0, sup: L }); } } for (const z of [-0.07, 0.07]) T.caja(0.01, h * 0.9, 0.012, { p: [0.492, 0, z], color: 0x55525c, sup: L }); return T.unir(); };
   const bloque = () => { const T = taller(); for (let i = 0; i < 8; i++) { const w = r.rango(0.16, 0.5), h = r.rango(0.12, 0.34), d = r.rango(0.12, 0.34), p = [r.rango(-0.24, 0.24), r.rango(-0.16, 0.16), r.rango(-0.16, 0.16)]; if (r() < 0.3) T.cil(h * 0.45, h * 0.45, w, 10, { p, color: r.elegir([GRIS, 0xa8a4b0, 0xc7b89a]), sup: L }); else T.caja(w, h, d, { p, color: r.elegir([GRIS, 0xb5b0ba, 0x8a8792]), sup: r() < 0.5 ? 0 : L }); } return T.unir(); };
   const esquirla = () => { const g = new THREE.BufferGeometry(), a = r.rango(0.1, 0.3), b = r.rango(-0.12, 0.12); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.1, 0, 0.05, -0.22, a * 0.4, 0.02, 0.2, b, 0.05, -0.22, a * 0.4, 0.5, 0.05, a, 0.02, 0.2, b, -0.5, -0.1, 0, 0.02, 0.2, b, -0.3, 0.16, -a * 0.5], 3)); const T = taller(); g.computeVertexNormals(); T.pon(g, { color: GRIS, sup: L }); return T.unir(); };
-  return { plancha: plancha(), celosia: reja(), tubo: tubo(), contenedor: contenedor(), bloque: bloque(), esquirla: esquirla() };
+  const g = {}; for (const [n, f] of Object.entries({ plancha, celosia: reja, tubo, contenedor, bloque, esquirla })) { g[n] = f(); yield; } return g;
 }
 
 export const COLORES_CARGA = [0xc08038, 0x2f8088, 0xa04436, 0xd0c4a4, 0x65549c, 0x5b6c82, 0x7d8b4c];
@@ -195,42 +195,62 @@ function rotulo(nombre, rnd) {
 }
 
 /* ------------------------------------------------------------------ el carguero */
-/** → { grupo, popa, proa, radio, baliza (Vector3 mundo), luces, update(dt, vel), chispazo(fn), dispose } en unidades u, centrado en la rotura. */
-export function crearPecio(ctx, o = {}) {
-  const { U, util, uniformes, sol, glsl } = ctx, rnd = azar((ctx.semilla ^ 0x51ed) >>> 0), nombre = o.nombre ?? 'Hespérides';
-  const luces = { pos: { value: [new THREE.Vector4(0, 0, 0, 62 * U), new THREE.Vector4(0, 0, 0, 44 * U), new THREE.Vector4(0, 0, 0, 30 * U)] }, color: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(0.55, 0.13, 0.03)] }, parpadeo: { value: 1 } };
-  const matP = materialCasco(ctx, { casco: true, luces, semilla: rnd() }), matR = materialCasco(ctx, { luces });
-  const HUESO = 0xcfc8b8, OSCURO = 0x7f7b86, MORADO = 0x6a4fa3, HIERRO = 0x8d8991, L = SUP.LISO, grupo = new THREE.Group(); grupo.scale.setScalar(U);
+/** Las dos mallas del carguero y las puntas de los cables que chispean, por partes. */
+function* armar(semilla) {
+  const rnd = azar(semilla), HUESO = 0xcfc8b8, OSCURO = 0x7f7b86, MORADO = 0x6a4fa3, HIERRO = 0x8d8991, L = SUP.LISO;
 
   /* ---- popa: motores, radiadores, espina y bodega */
   const A = taller(), oct = Math.PI / 8;
   A.cil(27, 24, 46, 8, { p: [-111, 0, 0], gira: oct, plana: true, color: HUESO }); A.cil(27.6, 27.6, 7, 8, { p: [-94, 0, 0], gira: oct, plana: true, color: MORADO }); A.cil(24, 17, 9, 8, { p: [-138.4, 0, 0], gira: oct, plana: true, color: OSCURO }); A.cil(26, 26, 3, 8, { p: [-119, 0, 0], gira: oct, plana: true, color: OSCURO, s: [1, 1.06, 1.06] });
   const perfil = [[3.2, 0], [4.6, 2.5], [6.9, 7], [8.8, 13], [9.6, 18], [9.0, 18], [8.1, 13], [6.2, 7], [3.6, 2.2], [0.05, 1.6]].map(([x, y]) => new THREE.Vector2(x, y));
   for (const [y, z] of [[9.5, 9.5], [9.5, -9.5], [-9.5, 9.5], [-9.5, -9.5]]) { A.pon(new THREE.LatheGeometry(perfil, 22).rotateZ(Math.PI / 2), { p: [-142, y, z], color: 0x6b6470, sup: L }); A.pon(new THREE.CircleGeometry(4.2, 16).rotateY(-Math.PI / 2), { p: [-145.4, y, z], color: 0x201a1e, sup: y > 0 && z > 0 ? SUP.ASCUA : L }); for (let k = 0; k < 3; k++) A.aro(7.4 + k * 0.9, 0.28, 6.283, 0, 0, { p: [-149.6 - k * 3.4, y, z], color: HIERRO, sup: L }); }
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, y = Math.cos(a) * 33, z = Math.sin(a) * 33, rota = k === 3; A.pon(new THREE.CapsuleGeometry(7.6, 25, 6, 18).rotateZ(Math.PI / 2), { p: [-113, y, z], color: k % 2 ? 0xb9b6bd : 0xd9d2c2, dano: rota ? (x) => 0.62 * util.suave(-2, 15, x) : 0 }); for (const x of [-124, -102]) A.viga([x, y * 0.62, z * 0.62], [x, y, z], 2.2, { color: OSCURO, sup: L }); for (const x of [-121, -105]) A.aro(7.9, 0.45, 6.283, 0, 0, { p: [x, y, z], color: HIERRO, sup: L }); }
+  yield;
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, y = Math.cos(a) * 33, z = Math.sin(a) * 33, rota = k === 3; A.pon(new THREE.CapsuleGeometry(7.6, 25, 6, 18).rotateZ(Math.PI / 2), { p: [-113, y, z], color: k % 2 ? 0xb9b6bd : 0xd9d2c2, dano: rota ? (x) => 0.62 * suave(-2, 15, x) : 0 }); for (const x of [-124, -102]) A.viga([x, y * 0.62, z * 0.62], [x, y, z], 2.2, { color: OSCURO, sup: L }); for (const x of [-121, -105]) A.aro(7.9, 0.45, 6.283, 0, 0, { p: [x, y, z], color: HIERRO, sup: L }); }
   for (const s of [-1, 1]) { const rota = s < 0; A.caja(50, 0.8, 58, { p: [-112, 0, s * 58], color: 0x3a3644, sup: SUP.RADIADOR, dano: rota ? 0 : 0 }); for (const x of [-134, -112, -90]) A.viga([x, 0, s * 24], [x, 0, s * (rota ? 70 : 88)], 1.5, { color: HIERRO, sup: L }); A.viga([-137, 0, s * 87.4], [-87, 0, s * 87.4], 1.4, { color: HUESO, sup: L }); }
   A.cil(4.4, 4.4, 146, 12, { p: [-20, 0, 0], color: OSCURO, sup: L }); for (const [y, z, r] of [[6.2, 1.5, 1.2], [-3, 6, 0.9], [-2.6, -6.1, 1.4], [4.4, -5.0, 0.7]]) A.cil(r, r, 128, 8, { p: [-28, y, z], color: rnd.elegir([0xb98a4a, HIERRO, 0x7c8b96]), sup: L });
+  yield;
   for (let i = 0; i < 7; i++) { const x = -86 + i * 21.4, roto = i > 4; if (!roto) A.aro(27, 1.15, 6.283, 0, x, { color: HUESO, sup: L }); else { A.aro(27, 1.15, rnd.rango(1.6, 2.7), rnd() * 6, x, { color: HUESO, sup: L }); A.aro(27.6, 1.0, rnd.rango(0.7, 1.4), rnd() * 6, x + 1, { color: OSCURO, sup: L }); } for (let k = 0; k < 4; k++) { if (roto && rnd() < 0.4) continue; const a = k * Math.PI / 2; A.viga([x, Math.cos(a) * 4, Math.sin(a) * 4], [x, Math.cos(a) * 26.6, Math.sin(a) * 26.6], 1.1, { color: OSCURO, sup: L }); } if (i < 6) A.caja(5, 0.5, 0.5, { p: [x + 6, 5.2, -1.5], sup: SUP.EMERGENCIA, color: 0x140604 }); }
+  yield;
   for (let k = 0; k < 12; k++) { const a = (k + 0.5) * Math.PI / 6, y = Math.cos(a) * 26.4, z = Math.sin(a) * 26.4, fin = 22 + 28 * rnd(); A.viga([-88, y, z], [fin, y, z], 1.15, { color: HUESO, sup: L }); const u = 1 + 0.5 * rnd(), w = rnd.rango(-9, 9); A.tubo([[fin, y, z], [fin + 7, y * 1.02, z * 1.02], [fin + 14, y * u + w * 0.4, z * u - w * 0.4], [fin + 20, y * (u + 0.25) + w, z * (u + 0.25) - w]], 0.6, { color: HIERRO, lados: 4, tramos: 8 }); }
-  const cargas = []; for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { if (rnd() < 0.06 + 0.13 * i) continue; const x = -75 + i * 21.4, y = k & 1 ? 10.4 : -10.4, z = k & 2 ? 10.4 : -10.4, c = rnd.elegir(COLORES_CARGA), t = i > 3 ? 0.09 : 0.012, e = new THREE.Euler(rnd.rango(-t, t), rnd.rango(-t, t), rnd.rango(-t, t)), q = new THREE.Quaternion().setFromEuler(e); cargas.push(c); const m = new THREE.Matrix4().compose(new THREE.Vector3(x + rnd.rango(-t, t) * 14, y, z), q, new THREE.Vector3(1, 1, 1)); const p = (g, d) => A.pon(g, { matriz: m, ...d }); p(new THREE.BoxGeometry(18.2, 11.4, 11.4), { color: c, sup: SUP.CONTENEDOR }); for (const yy of [-5.8, 5.8]) for (const zz of [-5.8, 5.8]) p(new THREE.BoxGeometry(18.8, 0.7, 0.7).translate(0, yy, zz), { color: 0x9a979c, sup: L }); for (const xx of [-9.2, 9.2]) p(new THREE.BoxGeometry(0.6, 12.2, 0.7).translate(xx, 0, 5.8), { color: 0x9a979c, sup: L }); }
+  yield;
+  for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { if (rnd() < 0.06 + 0.13 * i) continue; const x = -75 + i * 21.4, y = k & 1 ? 10.4 : -10.4, z = k & 2 ? 10.4 : -10.4, c = rnd.elegir(COLORES_CARGA), t = i > 3 ? 0.09 : 0.012, e = new THREE.Euler(rnd.rango(-t, t), rnd.rango(-t, t), rnd.rango(-t, t)), q = new THREE.Quaternion().setFromEuler(e); const m = new THREE.Matrix4().compose(new THREE.Vector3(x + rnd.rango(-t, t) * 14, y, z), q, new THREE.Vector3(1, 1, 1)); const p = (g, d) => A.pon(g, { matriz: m, ...d }); p(new THREE.BoxGeometry(18.2, 11.4, 11.4), { color: c, sup: SUP.CONTENEDOR }); for (const yy of [-5.8, 5.8]) for (const zz of [-5.8, 5.8]) p(new THREE.BoxGeometry(18.8, 0.7, 0.7).translate(0, yy, zz), { color: 0x9a979c, sup: L }); for (const xx of [-9.2, 9.2]) p(new THREE.BoxGeometry(0.6, 12.2, 0.7).translate(xx, 0, 5.8), { color: 0x9a979c, sup: L }); }
+  yield;
   A.pon(new THREE.CylinderGeometry(R, R, X1 - X0, 132, 96, true).rotateZ(-Math.PI / 2), { p: [(X0 + X1) / 2, 0, 0], color: HUESO, sup: SUP.CASCO });
+  yield;
   for (let i = 0; i < 74; i++) { const a = Math.floor(rnd() * 8) * Math.PI / 4 + oct * 0 + rnd.rango(-0.26, 0.26), x = rnd.rango(-131, -97), rr = 24.6 + (x + 134) * 0.055, h = rnd.rango(0.8, 2.6); A.caja(rnd.rango(1.5, 7), h, rnd.rango(1.5, 6), { p: [x, Math.cos(a) * rr, Math.sin(a) * rr], r: [a, 0, 0], color: rnd.elegir([HUESO, OSCURO, 0xa9a29a, 0x8a8490]), sup: rnd() < 0.5 ? 0 : L }); }
   A.viga([-106, 25, 0], [-106, 47, 0], 1.0, { color: HUESO, sup: L }); A.viga([-106, 40, -5], [-106, 40, 5], 0.6, { color: HUESO, sup: L }); A.caja(2.2, 1.6, 2.2, { p: [-106, 47.4, 0], color: 0x3a1512, sup: L });
+  yield;
   const puntas = []; for (let k = 0; k < 9; k++) { const a = rnd() * 6.283, r0 = rnd.rango(4, 23), x0 = rnd.rango(24, 42), y = Math.cos(a) * r0, z = Math.sin(a) * r0, l = rnd.rango(16, 46), c = rnd.esfera(new THREE.Vector3()).multiplyScalar(l * 0.35); const f = [x0 + l, y * 1.25 + c.y, z * 1.25 + c.z]; A.tubo([[x0 - 8, y, z], [x0, y, z], [x0 + l * 0.35, y + c.z * 0.8, z - c.y * 0.7], [x0 + l * 0.72, y * 1.1 - c.y * 0.5, z * 1.1 + c.z], f], rnd.rango(0.28, 0.62), { color: rnd.elegir([0x2c2a33, 0x8a3b2c, 0x3b4a5c, 0xa8853c]), tramos: 26 }); if (k < 5) puntas.push({ p: new THREE.Vector3(...f), a: new THREE.Vector3(x0 + 4, y * 1.05 + rnd.rango(-6, 6), z * 1.05 + rnd.rango(-6, 6)) }); }
-  const popa = new THREE.Mesh(A.unir(), matP); popa.name = 'pecio-popa'; grupo.add(popa);
+  yield; const popa = A.unir(); yield;
 
   /* ---- proa: cuello roto, cuerpo achaflanado, puente, ventanas, parabólica */
   const B = taller();
-  B.pon(new THREE.CylinderGeometry(R * 0.96, R * 0.96, 26, 72, 18, true).rotateZ(-Math.PI / 2), { p: [9, 0, 0], color: HUESO, dano: (x, y, z) => 0.86 * util.suave(9, -13, x + 5 * Math.sin(Math.atan2(z, y) * 3)) }); for (const x of [2, 12]) B.aro(26, 1.1, x < 6 ? 3.6 : 6.283, 1, x, { color: HUESO, sup: L });
+  B.pon(new THREE.CylinderGeometry(R * 0.96, R * 0.96, 26, 72, 18, true).rotateZ(-Math.PI / 2), { p: [9, 0, 0], color: HUESO, dano: (x, y, z) => 0.86 * suave(9, -13, x + 5 * Math.sin(Math.atan2(z, y) * 3)) }); for (const x of [2, 12]) B.aro(26, 1.1, x < 6 ? 3.6 : 6.283, 1, x, { color: HUESO, sup: L });
+  yield;
   B.cil(26.5, 26.5, 7, 8, { p: [21, 0, 0], gira: oct, plana: true, color: MORADO }); B.cil(4.2, 4.2, 30, 10, { p: [8, 0, 0], color: OSCURO, sup: L });
   const sh = new THREE.Shape([[22, -21], [22, 19], [58, 19], [75, 10], [88, -1], [90, -8], [80, -16], [60, -21]].map(([x, y]) => new THREE.Vector2(x, y)));
   B.pon(new THREE.ExtrudeGeometry(sh, { depth: 34, bevelEnabled: true, bevelThickness: 4.5, bevelSize: 3, bevelSegments: 1, curveSegments: 1 }).translate(0, 0, -17), { plana: true, color: HUESO });
   B.caja(40, 5, 44.4, { p: [44, -10, 0], color: MORADO }); B.caja(20, 9, 24, { p: [45, 24.5, 0], color: HUESO }); B.caja(14, 6, 19, { p: [43, 31.5, 0], color: OSCURO }); B.caja(17, 0.8, 27, { p: [44.6, 35, 0], color: HUESO, sup: L });
   for (let i = -3; i <= 3; i++) B.caja(0.5, 3.4, 2.2, { p: [50.1, 31.6, i * 2.65], sup: i === 1 ? SUP.VENTANA : SUP.CRISTAL, color: 0x0a0d14 }); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) B.caja(2.3, 3.2, 0.5, { p: [38.4 + i * 3.1, 31.6, s * 9.6], sup: SUP.CRISTAL, color: 0x0a0d14 });
+  yield;
   for (const s of [-1, 1]) for (let f = 0; f < 2; f++) for (let i = 0; i < 11; i++) { if (rnd() < 0.18) continue; B.caja(1.5, 1.1, 0.4, { p: [27 + i * 3.6, 12.4 - f * 4.4, s * 21.6], sup: (s > 0 ? i === 7 && f === 1 : i === 3 && f === 0) ? SUP.VENTANA : SUP.CRISTAL, color: 0x0a0d14 }); }
+  yield;
   for (let i = 0; i < 64; i++) { const arriba = rnd() < 0.5, s = rnd.signo(); B.caja(rnd.rango(1.2, 6.5), arriba ? rnd.rango(0.8, 2.4) : rnd.rango(1, 4), arriba ? rnd.rango(1, 6) : rnd.rango(0.6, 1.8), { p: arriba ? [rnd.rango(24, 57), s > 0 ? 22.4 : -24.2, rnd.rango(-17, 17)] : [rnd.rango(26, 66), rnd.rango(-19, -14), s * 21.8], color: rnd.elegir([HUESO, OSCURO, 0xa39c96]), sup: rnd() < 0.5 ? 0 : L }); }
   B.viga([31, 22, 9], [29, 37, 11], 1.0, { color: HIERRO, sup: L }); B.pon(new THREE.SphereGeometry(9, 24, 8, 0, 6.283, 0, 0.95).translate(0, -9, 0), { p: [28.6, 39, 11.4], r: [2.5, 0.3, 0.7], color: 0xd6d0c4, sup: L, dano: 0.18 }); for (const [x, z, h] of [[52, -7, 22], [38, -9, 15], [60, 4, 12]]) B.viga([x, 20, z], [x - 1, 22 + h, z], 0.45, { color: HIERRO, sup: L });
-  const proa = new THREE.Mesh(B.unir(), matR); proa.name = 'pecio-proa'; proa.position.set(92, 13, -16); proa.rotation.set(0.42, 0.24, 0.13); grupo.add(proa);
+  yield; return { popa, proa: B.unir(), puntas };
+}
+const semillaPecio = (semilla) => (semilla ^ 0x51ed) >>> 0;
+/** Va armando por partes el carguero que luego pedirá `crearPecio` con esa semilla. */
+export const previoPecio = (semilla) => { const s = semillaPecio(semilla); return adelantar('pecio' + s, () => armar(s)); };
+
+/** → { grupo, popa, proa, radio, baliza (Vector3 mundo), luces, update(dt, vel), chispazo(fn), dispose } en unidades u, centrado en la rotura. */
+export function crearPecio(ctx, o = {}) {
+  const { U, util, uniformes, sol, glsl } = ctx, sem = semillaPecio(ctx.semilla), rnd = azar(sem + 1), nombre = o.nombre ?? 'Hespérides', forma = tomar('pecio' + sem, () => armar(sem)), puntas = forma.puntas;
+  const luces = { pos: { value: [new THREE.Vector4(0, 0, 0, 62 * U), new THREE.Vector4(0, 0, 0, 44 * U), new THREE.Vector4(0, 0, 0, 30 * U)] }, color: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(0.55, 0.13, 0.03)] }, parpadeo: { value: 1 } };
+  const matP = materialCasco(ctx, { casco: true, luces, semilla: rnd() }), matR = materialCasco(ctx, { luces });
+  const grupo = new THREE.Group(); grupo.scale.setScalar(U);
+  const popa = new THREE.Mesh(forma.popa, matP); popa.name = 'pecio-popa'; grupo.add(popa);
+  const proa = new THREE.Mesh(forma.proa, matR); proa.name = 'pecio-proa'; proa.position.set(92, 13, -16); proa.rotation.set(0.42, 0.24, 0.13); grupo.add(proa);
 
   // rótulos: dos en la proa y uno en el bloque de motores
   const tex = rotulo(nombre, rnd), planos = []; const G = (w, h, m) => { const g = new THREE.PlaneGeometry(w, h); g.applyMatrix4(m); planos.push(g); };

@@ -12,11 +12,13 @@
 // La fase 0 de los anillos apunta a +X y crece hacia +Z: un láser vertical de referencia marca allí la posición alineada.
 import * as THREE from 'three';
 import { PALETA, GLSL_RAMPA_PLASMA, clamp01, lerp, liberar, porCalidad, nivelCalidad, suavizar } from './comun.js';
+import { opaco, R_ANILLO } from './acabados.js';
+import { encargar } from './fuera.js';
 
 /* ---------- Medidas ---------- */
 const TAU = Math.PI * 2;
 const grados = g => g * Math.PI / 180;
-const Y_ANILLO = [0.95, 1.5, 2.05], R_ANILLO = 0.92;
+const Y_ANILLO = [0.95, 1.5, 2.05];
 const Y_BAJA = 0.5, Y_ALTA = 2.5, R_VASIJA = 0.6, R_INTERIOR = 0.585;
 const R_BOQUILLA = 1.12;               // cara exterior de las bridas
 const R_BARANDILLA = 1.85;
@@ -24,52 +26,14 @@ const R_LASER = 1.055;
 // ángulos en planta: a → (cos a, sin a) = (x, z)
 const BOQUILLAS = { refrigerante: [grados(-115), grados(-65)], combustible: grados(90), conductos: [grados(-135), grados(135)] };
 
-/* ---------- Ruido 3D teselable (64³ RGBA) ---------- */
-// R y G: dos campos suaves independientes (su cruce por cero dibuja filamentos). B: jirones. A: detalle fino.
+/* ---------- Ruido 3D que se repite (se calcula en fuera.js) ---------- */
 function crearRuido3D(N = 64) {
-  let semilla = 90210;
-  const azar = () => (semilla = (Math.imul(semilla, 1664525) + 1013904223) >>> 0) / 2147483648 - 1;
-  const datos = new Uint8Array(N * N * N * 4);
-  // una octava: retícula P³ al azar ampliada a N³ con B-splines cúbicas periódicas (tres pasadas separables)
-  const octava = (P, peso, suma) => {
-    const w = new Float32Array(N * 4), id = new Uint8Array(N * 4);
-    for (let i = 0; i < N; i++) {
-      const x = i * P / N, b = Math.floor(x), f = x - b, f2 = f * f, f3 = f2 * f;
-      w[i * 4] = (1 - f) ** 3 / 6; w[i * 4 + 1] = (3 * f3 - 6 * f2 + 4) / 6; w[i * 4 + 2] = (-3 * f3 + 3 * f2 + 3 * f + 1) / 6; w[i * 4 + 3] = f3 / 6;
-      for (let k = 0; k < 4; k++) id[i * 4 + k] = (b - 1 + k + P) % P;
-    }
-    const a = new Float32Array(P * P * P), b = new Float32Array(N * P * P), c = new Float32Array(N * N * P);
-    for (let i = 0; i < a.length; i++) a[i] = azar();
-    for (let z = 0; z < P; z++) for (let y = 0; y < P; y++) for (let i = 0; i < N; i++) {
-      const o = (z * P + y) * P, j = i * 4;
-      b[(z * P + y) * N + i] = a[o + id[j]] * w[j] + a[o + id[j + 1]] * w[j + 1] + a[o + id[j + 2]] * w[j + 2] + a[o + id[j + 3]] * w[j + 3];
-    }
-    for (let z = 0; z < P; z++) for (let i = 0; i < N; i++) {
-      const j = i * 4, o = z * P * N, o0 = o + id[j] * N, o1 = o + id[j + 1] * N, o2 = o + id[j + 2] * N, o3 = o + id[j + 3] * N, d = (z * N + i) * N;
-      for (let x = 0; x < N; x++) c[d + x] = b[o0 + x] * w[j] + b[o1 + x] * w[j + 1] + b[o2 + x] * w[j + 2] + b[o3 + x] * w[j + 3];
-    }
-    const N2 = N * N;
-    for (let i = 0; i < N; i++) {
-      const j = i * 4, o0 = id[j] * N2, o1 = id[j + 1] * N2, o2 = id[j + 2] * N2, o3 = id[j + 3] * N2, d = i * N2;
-      for (let x = 0; x < N2; x++) suma[d + x] += peso * (c[o0 + x] * w[j] + c[o1 + x] * w[j + 1] + c[o2 + x] * w[j + 2] + c[o3 + x] * w[j + 3]);
-    }
-  };
-  const canales = [[[4, 1], [8, 0.5]], [[4, 1], [8, 0.5]], [[4, 1], [8, 0.6], [16, 0.35]], [[8, 1], [16, 0.7], [32, 0.4]]];
-  canales.forEach((octavas, canal) => {
-    const s = new Float32Array(N * N * N);
-    for (const [P, peso] of octavas) octava(P, peso, s);
-    let m = 0, d = 0;
-    for (let i = 0; i < s.length; i++) m += s[i];
-    m /= s.length;
-    for (let i = 0; i < s.length; i++) d += (s[i] - m) ** 2;
-    d = 1 / (3 * Math.sqrt(d / s.length));      // desviación típica → 1/3 del rango
-    for (let i = 0; i < s.length; i++) datos[i * 4 + canal] = Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * (s[i] - m) * d)));
-  });
-  const t = new THREE.Data3DTexture(datos, N, N, N);
+  const t = new THREE.Data3DTexture(null, N, N, N);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
-  t.unpackAlignment = 1; t.needsUpdate = true;
+  t.unpackAlignment = 1;
+  encargar('plasma', { N }, ({ datos }) => { t.image.data = datos; t.needsUpdate = true; });
   return t;
 }
 
@@ -526,7 +490,7 @@ void main(){
     float rc = .060*(1. + .3*n.z), dn = abs(dm + n.x*.02);
     vec3 dentro = smqC2*exp(-cuad(dn/rc))*3.6 + smqC1*exp(-dn/(rc*3.))*1.1 + smqC0*(.30 + .55*smoothstep(-.3, .7, nh.z))*(.25 + .75*nvC);
     col = dentro*smqPlasmaI*(1. - .93*poste);
-    col += smqTira*nv*.10*pow(1. - nvC, 2.) + vec3(.10, .085, .17)*poste*(smqTira*bano*1.6 + amb*6.);
+    col += smqTira*nv*.10*cuad(1. - nvC) + vec3(.10, .085, .17)*poste*(smqTira*bano*1.6 + amb*6.);
   } else if (id == 3) {
     float cuerpo = raya(fract(th/TAU*120.) - .5, .16, fa*120./TAU);
     vec3 alb = mix(vec3(.20, .165, .32), vec3(.07, .055, .12), cuerpo*step(RL + .035, r)*step(r, smqR - .03));
@@ -675,7 +639,7 @@ const FRAG_ONDA = /* glsl */`
 varying vec2 vQ; varying float vF;
 void main(){
   float r = length(vQ)*1.75, frente = .98 + (1. - vF)*.72;
-  float o = exp(-pow((r - frente)*18., 2.)) + .35*smoothstep(frente - .4, frente, r)*step(r, frente);
+  float k = (r - frente)*18., o = exp(-k*k) + .35*smoothstep(frente - .4, frente, r)*step(r, frente);
   o *= smoothstep(1.75, 1.5, r)*smoothstep(.90, .99, r);
   gl_FragColor = vec4(vec3(.55, .95, .95)*o*vF*vF*1.5, 1.);
   ${GLSL_SALIDA}
@@ -721,60 +685,6 @@ void main(){
   gl_FragColor = vec4(smqColor*exp(-d*d*4.)*smoothstep(1., .7, d)*vI, 1.);
   ${GLSL_SALIDA}
 }`;
-
-/* ---------- Metal: acabado por vértice, bobinado en el shader y luz lineal de la columna de plasma ---------- */
-function materialMetal(u, entorno) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap: entorno || null, envMapIntensity: 0.95 });
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { smqRuido: u.smqRuido, smqOrigen: u.smqOrigen, smqLineal: u.smqLineal, smqDetalle: u.smqDetalle });
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aAcabado; varying vec3 vAcabado; varying vec3 vObj; varying vec3 vTang;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAcabado = aAcabado; vObj = position; vTang = normalMatrix*vec3(-position.z, 0., position.x);');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', /* glsl */`#include <common>
-        precision highp sampler3D;
-        varying vec3 vAcabado; varying vec3 vObj; varying vec3 vTang;
-        uniform sampler3D smqRuido; uniform vec3 smqOrigen, smqLineal; uniform float smqDetalle;`)
-      .replace('#include <roughnessmap_fragment>', /* glsl */`
-        float rObj = length(vObj.xz);
-        vec4 suc = textureLod(smqRuido, vObj*vec3(1.7, 2.3, 1.7), 0.)*2. - 1.;                      // manchas suaves
-        float torneado = textureLod(smqRuido, vec3(rObj*9., vObj.y*9., .4), 0.).a*2. - 1.;           // surcos de torno
-        float roughnessFactor = clamp(vAcabado.x*(1. + .22*suc.z + .16*suc.w + .22*torneado), .08, 1.);
-        diffuseColor.rgb *= 1. + .10*suc.w + .07*torneado;`)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vAcabado.y;')
-      .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
-        if (vAcabado.z > .5) {
-          float hilo = atan(vObj.z, vObj.x)*216. + atan(vObj.y, rObj - ${R_ANILLO.toFixed(2)});
-          float px = length(fwidth(vObj))*216./${R_ANILLO.toFixed(2)};
-          float ve = 1. - smoothstep(1.2, 3.6, px), s = sin(hilo)*.85*ve;
-          normal = normalize(normal*sqrt(1. - s*s) + normalize(vTang)*s);
-          diffuseColor.rgb *= mix(.72, .42 + .58*(.5 + .5*cos(hilo)), ve);
-        }`)
-      .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
-        {
-          vec3 P = -vViewPosition, Vv = normalize(vViewPosition);
-          vec3 e0 = (viewMatrix*vec4(smqOrigen + vec3(0., .62, 0.), 1.)).xyz - P, ed = (viewMatrix*vec4(0., 1.76, 0., 0.)).xyz;
-          float l2 = dot(ed, ed);
-          vec3 ld = e0 + ed*clamp(-dot(e0, ed)/l2, 0., 1.); float dd = length(ld);
-          float nl = clamp((dot(normal, ld)/dd + .18)/1.18, 0., 1.);
-          vec3 luzL = diffuseColor.rgb*nl*nl*(1. - .55*metalnessFactor)*.55/(dd + .35);
-          if (smqDetalle > .5) {
-            vec3 Rr = reflect(-Vv, normal); float re = dot(Rr, ed);
-            vec3 ls = e0 + ed*clamp((dot(Rr, e0)*re - dot(e0, ed))/max(l2 - re*re, 1e-3), 0., 1.);
-            float ds = length(ls); ls /= ds;
-            float al = max(roughnessFactor*roughnessFactor, .02), al2 = min(al + .05/ds, 1.);
-            vec3 Hh = normalize(ls + Vv); float nh = clamp(dot(normal, Hh), 0., 1.), dg = nh*nh*(al*al - 1.) + 1.;
-            vec3 F0 = mix(vec3(.04), diffuseColor.rgb, metalnessFactor);
-            F0 += (1. - F0)*pow(1. - clamp(dot(Hh, Vv), 0., 1.), 5.);
-            luzL += F0*(al/al2)*al*al/(3.1416*dg*dg)*clamp(dot(normal, ls), 0., 1.)*.16/(ds + .2);
-          }
-          totalEmissiveRadiance += min(luzL, vec3(3.))*smqLineal;
-        }`);
-  };
-  m.customProgramCacheKey = () => 'reactor-metal';
-  m.userData.ilumTipo = 'propio';                      // acabado propio (módulo de iluminación)
-  return m;
-}
 
 /* =====================================================================================
    Geometría
@@ -965,7 +875,8 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
 
   /* ---- metal y luces fijas ---- */
   const fijo = construirEstatico(radioPozo);
-  const metal = materialMetal(u, entorno);
+  // acabado por vértice, bobinado en el shader y luz lineal de la columna de plasma
+  const metal = opaco('reactor', { entorno, reflejo: 0.95, u: { smqVolumen: u.smqRuido, smqOrigen: u.smqOrigen, smqLineal: u.smqLineal, smqDetalle: u.smqDetalle } });
   malla(fijo.metal, metal);
   const canales = Array.from({ length: 7 }, () => new THREE.Color(0));
   malla(fijo.neon, new THREE.ShaderMaterial({ vertexShader: VERT_NEON, fragmentShader: FRAG_NEON, uniforms: { smqCanal: { value: canales }, smqT: u.smqT }, side: THREE.DoubleSide, toneMapped: false }));

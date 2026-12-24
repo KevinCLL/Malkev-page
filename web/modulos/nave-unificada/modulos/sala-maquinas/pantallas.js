@@ -38,7 +38,8 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
   const { ui, crearHolo } = P;
   const piezas = [];
   const raiz = C.raiz;
-  const lista = [];                       // { holo, dibujar, cada, t, clave } redibujado con turno rotatorio
+  const lista = [];                       // { holo, dibujar, cada, t, clave, vista } redibujado con turno rotatorio
+  let ahora = 0;                          // s; `vista` guarda la última vez que cada pantalla se dibujó de verdad
   let ultimosConsejos = consejos(e, sim, NOMBRES);
 
   /* ---------- historial en orden (el búfer de la simulación es circular) ---------- */
@@ -55,7 +56,8 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     if (quat) holo.group.quaternion.copy(quat); else holo.group.rotation.y = rotY;
     padre.add(holo.group);
     piezas.push(holo);
-    const item = { holo, dibujar, cada, t: Math.random() * cada, clave, valorClave: null };
+    const item = { holo, dibujar, cada, t: Math.random() * cada, clave, valorClave: null, vista: 0 };
+    holo.mesh.onBeforeRender = () => { item.vista = ahora; };
     lista.push(item);
     holo.redibujar(dibujar);
     return item;
@@ -115,7 +117,7 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     }
   }
   const A = C.anclas;
-  const pPrincipal = anadir({ ancho: A.principal.ancho, alto: A.principal.alto, color: PALETA.cian, marco: true, emisor: false }, principal, { cada: 0.34, pos: A.principal.pos, rotY: A.principal.rotY });
+  const pPrincipal = anadir({ ancho: A.principal.ancho, alto: A.principal.alto, color: PALETA.cian, marco: true, emisor: false }, principal, { cada: 0.4, clave: () => [e.nivel, e.historial.indice, modoTexto(), pct(e.enParada ? 1 - e.scram * 0.98 : e.estabilidad), UNIDADES.temperatura(e.temperatura), UNIDADES.potencia(e.potencia), UNIDADES.caudal(e.caudal), UNIDADES.presion(e.presion), pct(e.refrigerante), pct(e.contencion), pct(e.demanda), ...ultimosConsejos.slice(0, 3).map(c => c.texto)].join('|'), pos: A.principal.pos, rotY: A.principal.rotY });
 
   /* ---------- banda que gira alrededor del collarín superior ---------- */
   const textoBanda = () => {
@@ -189,9 +191,9 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     if (fuga) return { texto: 'Hay una fuga: el nivel bajará', color: PALETA.ambar };
     return { texto: 'Circuito en equilibrio', color: PALETA.turquesa };
   }
-  if (A.refrigerante) anadir({ ancho: A.refrigerante.ancho, alto: A.refrigerante.alto, color: PALETA.cian }, refrigerante, { cada: 0.4, pos: A.refrigerante.pos, rotY: A.refrigerante.rotY || 0, padre: A.refrigerante.padre || raiz });
-  if (A.inyector) anadir({ ancho: A.inyector.ancho, alto: A.inyector.alto, color: PALETA.magenta }, inyector, { cada: 0.4, pos: A.inyector.pos, rotY: A.inyector.rotY || 0, padre: A.inyector.padre || raiz });
-  const pCampo = !A.contencion ? null : anadir({ ancho: A.contencion.ancho, alto: A.contencion.alto, color: PALETA.lavanda }, contencion, { cada: 0.12, pos: A.contencion.pos, rotY: A.contencion.rotY || 0, padre: A.contencion.padre || raiz });
+  if (A.refrigerante) anadir({ ancho: A.refrigerante.ancho, alto: A.refrigerante.alto, color: PALETA.cian }, refrigerante, { cada: 0.4, clave: () => [UNIDADES.caudal(e.caudal), UNIDADES.presion(e.presion), pct(e.refrigerante), consejoEstacion('refrigerante').texto].join('|'), pos: A.refrigerante.pos, rotY: A.refrigerante.rotY || 0, padre: A.refrigerante.padre || raiz });
+  if (A.inyector) anadir({ ancho: A.inyector.ancho, alto: A.inyector.alto, color: PALETA.magenta }, inyector, { cada: 0.4, clave: () => [UNIDADES.potencia(e.potencia), pct(e.potencia), pct(e.demanda), consejoEstacion('inyector').texto].join('|'), pos: A.inyector.pos, rotY: A.inyector.rotY || 0, padre: A.inyector.padre || raiz });
+  const pCampo = !A.contencion ? null : anadir({ ancho: A.contencion.ancho, alto: A.contencion.alto, color: PALETA.lavanda }, contencion, { cada: 0.12, clave: () => [pct(e.contencion), !!e.enParada, ...e.anillos.map(a => (a.desalineacion > 0 ? 's' : 'f') + Math.round(a.fase * 300))].join('|'), pos: A.contencion.pos, rotY: A.contencion.rotY || 0, padre: A.contencion.padre || raiz });
 
   /* ---------- pantallas embutidas en la consola ---------- */
   const ranura = {
@@ -233,8 +235,14 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     },
   };
   const orden = [ranura.sistemas, ranura.turno, ranura.grafica, ranura.mensajes];
+  const claves = [
+    () => [e.bomba.atascada, pct(e.bomba.rpm), e.averias.some(a => a.tipo === 'fuga'), pct(e.refrigerante), e.anillos.some(a => a.desalineacion > 0), pct(e.contencion), !!e.enParada, pct(e.valvulas.inyector)].join('|'),
+    () => (e.turno?.activo ? mmss(e.turno.duracion - e.turno.tiempo) + Math.round(e.turno.puntos) : 'm' + e.mejorTurno),
+    () => String(e.historial.indice),
+    () => e.mensajes.map(m => m.tipo + m.texto).join('|'),
+  ];
   (C.consola?.ranuras || []).slice(0, 4).forEach((r, i) => {
-    anadir({ ancho: r.ancho, alto: r.alto, pxPorMetro: 620, color: PALETA.lavanda, marco: false, emisor: false }, orden[i], { cada: 0.5, pos: r.pos, quat: r.quat, padre: C.consola.group });
+    anadir({ ancho: r.ancho, alto: r.alto, pxPorMetro: 620, color: PALETA.lavanda, marco: false, emisor: false }, orden[i], { cada: 0.5, clave: claves[i], pos: r.pos, quat: r.quat, padre: C.consola.group });
   });
 
   /* ---------- balizas: señalan dónde está cada avería ---------- */
@@ -249,7 +257,7 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
     });
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.93, 0.32), mat);
-    m.position.copy(pos); m.renderOrder = 7; m.visible = false; m.userData.y = pos.y; raiz.add(m); matBaliza.push(mat);
+    m.position.copy(pos); m.renderOrder = 7; m.visible = false; m.userData.y = pos.y; m.userData.ilumIgnorar = true; raiz.add(m); matBaliza.push(mat);      // la luz de la nave no la tiene en cuenta
     balizas[id] = m;
   }
   crearBaliza('sobrecalentamiento', 'llave', 'BOMBA P-1', PALETA.ambar, C.bombaPos.clone().setY(1.95));
@@ -261,21 +269,20 @@ export function crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
   const v3 = new THREE.Vector3(), op = { alerta: 0, encendido: 1, desplazamiento: 0 };
   return {
     consejos: () => ultimosConsejos,
-    // se llama a ~8 Hz: como mucho redibuja dos pantallas por llamada
+    // Se llama a ~8 Hz. Dibujar un lienzo y subirlo a la gráfica es caro: como mucho uno por llamada, y solo si ha cambiado algo de lo
+    // que enseña. Las pantallas que no se están viendo van más despacio; al volver a mirarlas se ponen al día enseguida.
     redibujar(dt) {
       ultimosConsejos = consejos(e, sim, NOMBRES);
-      let hechas = 0;
       for (const it of lista) it.t += dt;
-      for (let k = 0; k < lista.length && hechas < 2; k++) {
+      for (let k = 0; k < lista.length; k++) {
         const it = lista[(cursor + k) % lista.length];
-        if (it.t < it.cada) continue;
-        it.t = 0;
-        if (it.clave) { const c = it.clave(); if (c === it.valorClave) continue; it.valorClave = c; }
-        it.holo.redibujar(it.dibujar); hechas++;
-        cursor = (cursor + k + 1) % lista.length;
+        if (it.t < (ahora - it.vista > 0.4 ? 2.5 : it.cada)) continue;
+        it.t = 0; const c = it.clave(); if (c === it.valorClave) continue; it.valorClave = c;
+        it.holo.redibujar(it.dibujar); cursor = (cursor + k + 1) % lista.length; return;
       }
     },
     update(dt, t, vis, { presente = false, camera = null, modo = null } = {}) {
+      ahora = t;
       const enc = e.enParada ? 0.75 : 1;
       for (const it of lista) {
         op.alerta = it === pPrincipal || it === pBanda ? vis.alerta : vis.alerta * 0.35;

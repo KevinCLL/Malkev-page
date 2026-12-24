@@ -91,7 +91,7 @@ export function crearEscudo({ raiz, radios, centro, U = 1 }) {
         if (uCargaI > 0.001){
           // filamentos de plasma que reptan por la burbuja, no un relleno: la nave se sigue viendo
           vec3 q = vL * 2.6 + vec3(0.0, uTiempo * 0.55, uTiempo * 0.3); q += 0.35 * fx_snoise(vL * 1.7 - uTiempo * 0.4);
-          float n = 1.0 - abs(fx_snoise(q)), n2 = 1.0 - abs(fx_snoise(vL * 4.6 - vec3(uTiempo * 1.3, 0.0, uTiempo * 0.7)));
+          float n = max(1.0 - abs(fx_snoise(q)), 0.0), n2 = max(1.0 - abs(fx_snoise(vL * 4.6 - vec3(uTiempo * 1.3, 0.0, uTiempo * 0.7))), 0.0);   // el ruido puede pasar un pelo de 1
           float hilo = pow(n, 26.0) * 1.3 + pow(n2, 34.0) * 0.55;
           float e = uCargaI * (fr * 0.75 + hilo * (0.30 + 1.1 * fr) + hex * fr * 0.45);
           col += uCarga * e; a += e;

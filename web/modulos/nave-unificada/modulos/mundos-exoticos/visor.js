@@ -1,5 +1,5 @@
 // visor.js · Atlas de mundos exóticos («Cartografía de lo imposible»)
-// Lo usan la galería suelta (galeria.html), el Artifact y el modo a pantalla completa de la nave (montaje.js).
+// Lo usan la galería suelta (index.html), el Artifact y el modo a pantalla completa de la nave (montaje.js).
 //
 //   import { crearVisor } from './visor.js';
 //   const visor = crearVisor(document.body, { hash: true });
@@ -15,18 +15,24 @@
 //   miniaturas               URL de la hoja de miniaturas del catálogo (por defecto, la de este módulo)
 //   onMundo(meta)            cada vez que se llega a un mundo
 //   alBajar(meta)            si existe, la ficha enseña «Bajar a pie» y llama aquí
+//   telon                    lo que espera, ya con todo listo, antes de llegar al primer mundo: ms (en la nave, 350, lo que tarda en abrirse el
+//                            fundido) o una función que devuelve una promesa
+//   depurar                  true = three comprueba cada sombreador (para la página en cada estreno: solo para desarrollar)
+//
+// `raiz` puede no estar todavía en la página: así la nave lo va preparando mientras funde a negro. El primer mundo no llega hasta que se cuelga.
+// `visor.listo` se cumple en cuanto se puede enseñar: con el hiperespacio en marcha y el primer mundo compilado, justo antes de verlo llegar.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as API from './mundos-exoticos.js';
-import { crearPostpro } from './postpro.js';
+import { crearPostpro, crearPreparador } from './postpro.js';
 import { ESCAPARATE, MINIATURAS } from './escaparate.js';
 
 const CLAVE_ATLAS = 'malkevnia:atlas';
 const LLEGADA = 1.35, SALIDA = 0.62; // segundos
 
 export function crearVisor(raiz, opciones = {}) {
-  const { generatePlanet, planetSpec, EXOTIC_TYPES, FAMILIAS, CIVILIZACIONES, normalizeSeed, randomSeed, pickExoticType, NOISE_GLSL } = API;
+  const { generatePlanetPorPasos, planetSpec, EXOTIC_TYPES, FAMILIAS, CIVILIZACIONES, normalizeSeed, randomSeed, pickExoticType, NOISE_GLSL, ruidosGLSL } = API;
   const enNave = opciones.modo === 'nave';
   const usarHash = !!opciones.hash;
   const TIPOS = Object.values(EXOTIC_TYPES);
@@ -35,13 +41,13 @@ export function crearVisor(raiz, opciones = {}) {
   const tactil = matchMedia('(pointer: coarse)').matches;
   const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pequeno = Math.min(innerWidth, innerHeight) < 620;
-  const calidad = opciones.calidad || (tactil || pequeno ? 'media' : 'alta');
+  const calidad = ({ ultra: 'alta', alto: 'alta', alta: 'alta', medio: 'media', media: 'media', bajo: 'baja', baja: 'baja' })[opciones.calidad] || (tactil || pequeno ? 'media' : 'alta');
   const limpiezas = [];
   const on = (obj, ev, fn, o) => { obj.addEventListener(ev, fn, o); limpiezas.push(() => obj.removeEventListener(ev, fn, o)); };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pausa = (ms) => new Promise(r => setTimeout(r, ms));
-  let vivo = true;
+  let vivo = true, avisarPagina, avisarListo; const listo = new Promise((r) => { avisarListo = r; }), enPagina = new Promise((r) => { avisarPagina = r; }); // la segunda se cumple cuando la caja está en la página y ya tiene tamaño
 
   /* ---------- Estilos y tipografías (una vez por documento) ---------- */
   if (!document.getElementById('mx-visor-css')) {
@@ -79,7 +85,8 @@ export function crearVisor(raiz, opciones = {}) {
   const prMax = Math.min(devicePixelRatio || 1, calidad === 'baja' ? 1 : tactil ? 1.6 : 2);
   let pr = prMax;
   renderer.setPixelRatio(pr);
-  const pp = crearPostpro(renderer, { calidad, fuerza: 0.6 });
+  renderer.debug.checkShaderErrors = !!opciones.depurar; // preguntar por los errores obliga a la página a esperar al compilador en cada estreno
+  const pp = crearPostpro(renderer, { calidad, fuerza: 0.6 }), prep = crearPreparador(renderer, () => vivo);
   if (!renderer.extensions.has('EXT_color_buffer_float') && !renderer.extensions.has('EXT_color_buffer_half_float')) pp.ajustes.activo = false;
 
   const FOV = 40;
@@ -98,11 +105,11 @@ export function crearVisor(raiz, opciones = {}) {
     vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: `varying vec3 vD;uniform vec3 uOff;uniform vec3 uEje;uniform vec3 uA;uniform vec3 uB;${NOISE_GLSL}
       void main(){
-        vec3 d=normalize(vD);vec3 q=d*1.35+uOff;
-        vec3 w=vec3(fbm(q,4),fbm(q+vec3(5.2,1.3,8.1),4),fbm(q+vec3(9.7,4.4,2.6),4));
-        float n=fbm(d*1.9+uOff+w*0.85,6)*0.5+0.5;
+        vec3 d=normalize(vD);vec3 q=d*1.35+uOff;vec3 w=vec3(0.0);
+        ${ruidosGLSL([['w.x', 'q', 4], ['w.y', 'q+vec3(5.2,1.3,8.1)', 4], ['w.z', 'q+vec3(9.7,4.4,2.6)', 4], ['nube', 'd*1.9+uOff+w*0.85', 6], ['humo', 'd*4.2+uOff*1.7+w*1.1', 5]])}
+        float n=nube*0.5+0.5;
         float lat=dot(d,uEje)*2.3+w.x*0.4;float banda=exp(-lat*lat);
-        float polvo=smoothstep(0.42,0.78,fbm(d*4.2+uOff*1.7+w*1.1,5)*0.5+0.5);
+        float polvo=smoothstep(0.42,0.78,humo*0.5+0.5);
         float dens=smoothstep(0.34,0.96,n)*(0.3+0.95*banda);
         vec3 c=vec3(0.0065,0.0048,0.0155);
         c+=uA*dens*dens*0.105;
@@ -114,16 +121,36 @@ export function crearVisor(raiz, opciones = {}) {
   }));
   const escNeb = new THREE.Scene();
   escNeb.add(new THREE.Mesh(guardarFondo(new THREE.BoxGeometry(10, 10, 10)), nebMat));
-  const cubo = guardarFondo(new THREE.WebGLCubeRenderTarget(calidad === 'alta' ? 640 : 384, { type: THREE.HalfFloatType, generateMipmaps: false }));
-  const camCubo = new THREE.CubeCamera(0.1, 50, cubo);
-  scene.background = cubo.texture;
-  function hornearCielo(semilla) {
+  // dos cubos: en uno está el cielo que se ve y en el otro se hornea el siguiente; luego se funden
+  const cubos = [0, 1].map(() => guardarFondo(new THREE.WebGLCubeRenderTarget(calidad === 'alta' ? 640 : 384, { type: THREE.HalfFloatType, generateMipmaps: false })));
+  const camCubo = new THREE.CubeCamera(0.1, 50, cubos[0]);
+  camCubo.coordinateSystem = renderer.coordinateSystem; camCubo.updateCoordinateSystem(); camCubo.updateMatrixWorld(true);
+  const cieloMat = guardarFondo(new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { tA: { value: cubos[0].texture }, tB: { value: cubos[1].texture }, uMezcla: { value: 0 } },
+    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.0)).xyww;}',
+    fragmentShader: 'varying vec3 vD;uniform samplerCube tA;uniform samplerCube tB;uniform float uMezcla;void main(){gl_FragColor=vec4(mix(textureCube(tA,vD).rgb,textureCube(tB,vD).rgb,uMezcla),1.0);}',
+  }));
+  const cielo = new THREE.Mesh(guardarFondo(new THREE.BoxGeometry(1, 1, 1)), cieloMat);
+  cielo.name = 'cielo'; cielo.frustumCulled = false; cielo.renderOrder = -10; scene.add(cielo);
+  let cuboVisto = 0, fundiendo = false;
+  function cambiarCielo() { // el cubo recién horneado pasa a ser el que se ve
+    cuboVisto = 1 - cuboVisto; fundiendo = false; const u = cieloMat.uniforms;
+    u.tA.value = cubos[cuboVisto].texture; u.tB.value = cubos[1 - cuboVisto].texture; u.uMezcla.value = 0;
+  }
+  function animarCielo(dt) { if (fundiendo && (cieloMat.uniforms.uMezcla.value += dt / 0.5) >= 1) cambiarCielo(); }
+  /** Hornea la nebulosa de un mundo en el cubo que no se ve, una cara por fotograma para no parar la imagen. */
+  async function hornearCielo(semilla, sigue) {
+    if (fundiendo) cambiarCielo();
     const h = hash(semilla), a = (k) => ((h >>> k) & 255) / 255;
     nebMat.uniforms.uOff.value.set(a(0) * 40, a(8) * 40, a(16) * 40);
     nebMat.uniforms.uEje.value.set(a(3) * 1.4 - 0.7, 0.75, a(11) * 1.4 - 0.7).normalize();
     nebMat.uniforms.uA.value.setHSL(0.71 + a(5) * 0.1, 0.62, 0.5);
     nebMat.uniforms.uB.value.setHSL([0.48, 0.53, 0.6, 0.86, 0.93, 0.06][h % 6], 0.7, 0.5);
-    camCubo.update(renderer, escNeb);
+    for (let i = 0; i < 6; i++) {
+      const antes = renderer.getRenderTarget(); renderer.setRenderTarget(cubos[1 - cuboVisto], i); renderer.render(escNeb, camCubo.children[i]); renderer.setRenderTarget(antes);
+      await cuadro(); if (!sigue()) return false;
+    }
+    return true;
   }
 
   /* ---------- Estrellas: puntos que titilan y, en el salto, estelas ---------- */
@@ -148,7 +175,7 @@ export function crearVisor(raiz, opciones = {}) {
         void main(){vC=aCol*(0.55+0.45*sin(uTiempo*0.7+aCfg.x))*min(1.6,0.35+aCfg.y*0.42)*(1.0-uSalto*0.8);gl_PointSize=max(1.6,aCfg.y*1.9)*uPx;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);}`,
       fragmentShader: 'varying vec3 vC;void main(){float d=length(gl_PointCoord-0.5)*2.0;float a=exp(-d*d*5.0)*step(d,1.0);gl_FragColor=vec4(vC*a*1.5,1.0);}',
     }));
-    const estrellas = new THREE.Points(g, m); estrellas.frustumCulled = false; estrellas.renderOrder = -5; scene.add(estrellas);
+    const estrellas = new THREE.Points(g, m); estrellas.name = 'estrellas'; estrellas.frustumCulled = false; estrellas.renderOrder = -5; scene.add(estrellas);
 
     const L = calidad === 'baja' ? 500 : 1100, lp = new Float32Array(L * 6), lf = new Float32Array(L * 2), lc = new Float32Array(L * 6);
     for (let i = 0; i < L; i++) {
@@ -163,10 +190,10 @@ export function crearVisor(raiz, opciones = {}) {
       vertexShader: `attribute float aFin;attribute vec3 aCol;uniform float uSalto;uniform float uAvance;varying vec3 vC;
         void main(){float z=mod(position.z+uAvance+900.0,1800.0)-900.0-900.0;z-=aFin*uSalto*uSalto*340.0;vec4 p=vec4(position.xy,min(z,-1.0),1.0);
         vC=aCol*(1.0-aFin)*uSalto*smoothstep(-1800.0,-900.0,z)*1.5;gl_Position=projectionMatrix*p;}`,
-      fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}',
+      fragmentShader: 'varying vec3 vC;void main(){gl_FragColor=vec4(max(vC,vec3(0.0)),1.0);}', // en la punta de la línea el color se extrapola y llega a bajar de cero
     }));
-    const estelas = new THREE.LineSegments(lg, lm); estelas.frustumCulled = false; estelas.renderOrder = -4;
-    estelas.onBeforeRender = () => {}; scene.add(estelas); scene.userData.estelas = estelas;
+    const estelas = new THREE.LineSegments(lg, lm); estelas.name = 'estelas'; estelas.frustumCulled = false; estelas.renderOrder = -4;
+    scene.add(estelas); scene.userData.estelas = estelas;
   }
 
   /* ---------- La estrella ---------- */
@@ -178,7 +205,7 @@ export function crearVisor(raiz, opciones = {}) {
       gl_FragColor=vec4((mix(uColor,vec3(1.0),0.75)*disco*6.0+uColor*halo)*uFuerza,1.0);}`,
   }));
   const sol = new THREE.Mesh(guardarFondo(new THREE.PlaneGeometry(1, 1)), solMat);
-  sol.scale.setScalar(320);
+  sol.name = 'sol'; sol.scale.setScalar(320);
   scene.add(sol);
 
   const lightDir = new THREE.Vector3(-1, 0.35, 0.55).normalize();
@@ -242,22 +269,30 @@ export function crearVisor(raiz, opciones = {}) {
     return o;
   };
   const extDe = (v) => Math.max(1, v.extent ?? 1, v.rings ? (v.rings.second?.outer ?? v.rings.outer) * 0.8 : 1);
-  function fabricar(e) {
-    const m = generatePlanet(e.seed, { ...opcionesDe(e), lightDirection: lightDir });
+  /** Construye un mundo a ratos cortos, para que lo que hay en pantalla no se pare, y lo manda compilar. Resuelve en null si `sigue` se desdice a medias. */
+  async function fabricar(e, sigue, respiro) {
+    await (respiro?.() ?? pausa(0)); const m = sigue() && await generatePlanetPorPasos(e.seed, { ...opcionesDe(e), lightDirection: lightDir }, { sigue, respiro }); if (!m) return null;
     m.setLightColor(new THREE.Color(ESTRELLAS[estrella].color));
     if (campo) m.gravedad?.mostrar(true);
-    return m;
+    lanzar(m); return m;
   }
-  // Compila los shaders sin parar la animación. Con el destino HDR puesto, para que valgan los mismos programas al pintar.
-  async function compilar(m) {
-    const antes = renderer.getRenderTarget();
-    try {
-      if (pp.ajustes.activo) renderer.setRenderTarget(pp.objetivo);
-      const p = renderer.compileAsync ? renderer.compileAsync(m.group, camera, scene) : null;
-      renderer.setRenderTarget(antes);
-      if (p) await Promise.race([p, pausa(9000)]);
-    } catch (err) { renderer.setRenderTarget(antes); console.warn('[atlas] compilación:', err); }
+  // Todo mundo se compila y se dibuja una vez en pequeño antes de enseñarlo, para que al aparecer no pare la imagen (ver crearPreparador, en postpro.js).
+  // `lanzar` manda compilar con el destino HDR puesto, que es para el que valen los programas; `estrenar` los va dibujando según están.
+  const destino = () => (pp.ajustes.activo ? pp.objetivo : null), aparte = new THREE.Scene();
+  const chico = guardarFondo(new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: pp.objetivo.samples }));
+  function lanzar(m) { try { prep.conservar(prep.lanzar(m.group, camera, scene, destino())); } catch (err) { console.warn('[atlas] compilación:', err); } }
+  async function estrenar(m, sigue) {
+    if (!pp.ajustes.activo) return pausa(0); // sin búfer HDR se pintaría en el lienzo, a la vista
+    if (!m.group.parent) aparte.add(m.group);
+    try { await prep.estrenar(m.group.parent === aparte ? aparte : scene, camera, chico, sigue); } catch (err) { console.warn('[atlas] estreno:', err); }
   }
+  // Lo que se ve siempre (cielo, estrellas, sol y posprocesado). Hasta que no está, no se pinta nada.
+  let baseLista = false;
+  const base = (async () => {
+    await pausa(0); const mats = [...prep.lanzar(escNeb, camCubo.children[0], escNeb, cubos[0]), ...prep.lanzar(scene, camera, scene, destino()), ...pp.lanzar(prep)];
+    await prep.esperar(mats); if (!vivo) return;
+    if (pp.ajustes.activo) { await prep.estrenar(scene, camera, chico); if (!vivo) return; pp.estrenar(); await prep.despejar(); }
+  })().catch((err) => console.warn('[atlas] preparación:', err));
   function quitar() { if (mundo) { mundo.dispose(); mundo = null; } }
   function poner(m) {
     quitar();
@@ -267,6 +302,13 @@ export function crearVisor(raiz, opciones = {}) {
   }
 
   /* ---------- Viajes ---------- */
+  // `listo` se cumple antes de llegar al primer mundo: la nave abre su fundido con el hiperespacio puesto y se le ve venir
+  const telon = opciones.telon ?? (enNave ? 350 : 0); let abrirTelon = () => (typeof telon === 'function' ? telon() : telon ? pausa(telon) : null);
+  let saludar = () => {
+    let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
+    // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
+    if (nuevo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro', 6500); }, enNave ? 3600 : 0);
+  };
   // fase: quieto | salir (el mundo pasa de largo) | saltar (hiperespacio, mientras se fabrica el siguiente) | llegar
   const viaje = { fase: 'saltar', t: 0, dur: 1, lado: 1, fin: null, promesa: Promise.resolve(), desde: new THREE.Vector3() };
   uSalto.value = reducido ? 0 : 1;
@@ -276,7 +318,7 @@ export function crearVisor(raiz, opciones = {}) {
     viaje.promesa = new Promise(r => { viaje.fin = r; });
     return viaje.promesa;
   }
-  const cuadro = () => new Promise(r => requestAnimationFrame(() => r()));
+  const cuadro = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); // con la pestaña escondida no hay fotogramas
   const vFrente = new THREE.Vector3(), vLado = new THREE.Vector3(), vTmp = new THREE.Vector3(), vTmp2 = new THREE.Vector3();
   function animarViaje(dt) {
     viaje.t += dt;
@@ -303,15 +345,21 @@ export function crearVisor(raiz, opciones = {}) {
     if (Math.abs(f - camera.fov) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
   }
 
-  /** Viaja a un mundo: { tipo?, seed, civ?, lunas? }. Sin tipo, lo decide la semilla. */
-  async function irA(destino, { recordar = true } = {}) {
-    const mio = ++turno;
-    const seed = normalizeSeed(destino.seed);
-    const nuevo = { tipo: EXOTIC_TYPES[destino.tipo] ? destino.tipo : pickExoticType(seed), seed, civ: destino.civ ?? null, lunas: destino.lunas ?? null, n: destino.n ?? null };
+  const completo = (rumbo) => { const seed = normalizeSeed(rumbo.seed); return { tipo: EXOTIC_TYPES[rumbo.tipo] ? rumbo.tipo : pickExoticType(seed), seed, civ: rumbo.civ ?? null, lunas: rumbo.lunas ?? null, n: rumbo.n ?? null }; };
+
+  /** Viaja a un mundo: { tipo?, seed, civ?, lunas? }. Sin tipo, lo decide la semilla. Se cumple al llegar, con su ficha, o en null si otro viaje se lo lleva. */
+  async function irA(rumbo, { recordar = true } = {}) {
+    const mio = ++turno, sigue = () => mio === turno && vivo, nuevo = completo(rumbo), seed = nuevo.seed;
+    const antes = mundo && clave() !== clave(nuevo) ? { ...est } : null;
     if (recordar && mundo) { visto.push({ ...est }); if (visto.length > 60) visto.shift(); }
     est = nuevo;
     caja.classList.add('mx-viajando');
     pintarRumbo();
+    // en mitad de otro viaje espera un poco por si llega otra orden: así no se fabrican mundos que nadie va a ver
+    if (baseLista && viaje.fase !== 'quieto') { await pausa(150); if (!sigue()) return null; }
+    // mientras el de ahora se aleja, el nuevo se fabrica, se compila y se estrena, y se hornea su cielo
+    const obra = (tomarReserva(clave(nuevo), sigue) || fabricar(nuevo, sigue)).catch((err) => { console.error('[atlas]', err); return null; }), dejarlo = () => { obra.then((m) => m?.dispose()); return null; };
+    const estreno = obra.then((m) => m && sigue() && estrenar(m, sigue)), nubes = baseLista && hornearCielo(seed, sigue).then((ok) => { if (ok && sigue()) fundiendo = true; });
     if (reducido) {
       if (mundo) { canvas.style.opacity = '0'; await pausa(260); }
     } else if (viaje.fase === 'salir') await viaje.promesa;
@@ -320,43 +368,47 @@ export function crearVisor(raiz, opciones = {}) {
       if (foco) { foco = null; }
       await fase('salir', SALIDA);
     }
-    if (mio !== turno || !vivo) return null;
+    if (!sigue()) return dejarlo();
     if (reducido) quitar();
     viaje.fase = 'saltar';
-    await cuadro(); await cuadro();
-    if (mio !== turno || !vivo) return null;
-    let m;
-    try { m = fabricar(nuevo); } catch (err) {
-      console.error('[atlas]', err); avisar('Ese mundo no se deja cartografiar. Prueba con otro.');
-      caja.classList.remove('mx-viajando'); return null;
+    if (!baseLista) { // el primer viaje: en cuanto hay cielo, se ve el hiperespacio
+      await base; if (sigue() && await hornearCielo(seed, sigue)) { cambiarCielo(); baseLista = true; }
     }
-    hornearCielo(seed);
-    await compilar(m);
-    if (mio !== turno || !vivo) { m.dispose(); return null; }
-    poner(m);
+    const m = await obra; await estreno; await nubes; await enPagina;
+    if (!sigue()) return dejarlo();
+    if (!m) { // no debería pasar con ninguna semilla; si pasa, se vuelve al mundo de antes
+      avisar('Ese mundo no se deja cartografiar. Prueba con otro.', 5000);
+      if (antes) return irA(antes, { recordar: false }); avisarListo(null); return null;
+    }
+    // el mundo ya está listo: se coloca escondido y se escriben sus textos, que es lo que más ocupa a la página, antes de que empiece a llegar
+    m.group.visible = false; poner(m);
     tiempo = 0; foco = null; seguir = 1; giro = null;
     controls.target.set(0, 0, 0); centroViejo.set(0, 0, 0);
     encuadrar(true);
     camera.position.copy(DIR_CAMARA).multiplyScalar(distObjetivo);
     controls.update();
     pintarTodo();
-    caja.classList.remove('mx-viajando');
     if (usarHash) { try { history.replaceState(null, '', '#' + clave()); } catch { /* sin historial: se queda el hash anterior */ } }
     opciones.onMundo?.(m.meta);
+    await cuadro();
+    if (abrirTelon) { avisarListo(m.meta); await abrirTelon(); }
+    if (!sigue()) return null; // otro viaje se lo lleva: ya está puesto en la escena y lo quita él
+    abrirTelon = null; caja.classList.remove('mx-viajando'); m.group.visible = true;
     if (reducido) { viaje.fase = 'quieto'; canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);
+    if (sigue()) { setTimeout(reservar, 900); saludar?.(); saludar = null; }
     return m.meta;
   }
 
   /** Mismo mundo con otros mandos (civilización, lunas): se cambia en el sitio, sin salto. */
   async function rehacer() {
+    if (viaje.fase === 'salir' || viaje.fase === 'saltar') return irA(est, { recordar: false }); // aún no se ha llegado: que llegue ya cambiado
     const mio = ++turno;
     pintarMandos();
-    let m;
-    try { m = fabricar(est); } catch (err) { console.error('[atlas]', err); return; }
-    m.update(tiempo);
-    await compilar(m);
-    if (mio !== turno || !vivo) { m.dispose(); return; }
-    if (viaje.fase !== 'quieto') { viaje.fase = 'quieto'; viaje.fin?.(); }
+    const sigue = () => mio === turno && vivo, m = await fabricar(est, sigue).catch((err) => { console.error('[atlas]', err); return null; }); if (!m) return;
+    const puesto = tiempo; m.update(puesto);
+    await estrenar(m, sigue); if (viaje.fase === 'llegar') await viaje.promesa;
+    if (!sigue()) { m.dispose(); return; }
+    m.update(tiempo - puesto); // lo que ha girado el de ahora mientras se preparaba: si no, al cambiarlos se vería un salto atrás
     poner(m);
     if (foco && !m.moons[foco.i]) salirDeLuna();
     pintarTodo();
@@ -364,16 +416,31 @@ export function crearVisor(raiz, opciones = {}) {
     opciones.onMundo?.(m.meta);
   }
 
-  function siguiente(d = 1) {
-    const i = Math.max(0, RECORRIDO.findIndex(t => t.id === est.tipo));
-    const t = RECORRIDO[(i + d + RECORRIDO.length) % RECORRIDO.length].id;
-    return irA({ tipo: t, seed: semillaDe(t, 0), n: 0 });
+  // Los pasos que se pueden repetir: otro tipo, otra versión del mismo o cualquiera
+  const PASOS = {
+    siguiente(d) { const i = Math.max(0, RECORRIDO.findIndex(t => t.id === est.tipo)), t = RECORRIDO[(i + d + RECORRIDO.length) % RECORRIDO.length].id; return { tipo: t, seed: semillaDe(t, 0), n: 0 }; },
+    otra(d) { const n = est.n == null ? (d > 0 ? 0 : -1) : est.n + d; return { tipo: est.tipo, seed: semillaDe(est.tipo, n), n }; },
+    azar() { return { seed: randomSeed() }; },
+  };
+  let ultimo = ['siguiente', 1];
+  function dar(...paso) { ultimo = paso; return irA(reserva?.paso === paso.join() ? reserva.rumbo : PASOS[paso[0]](paso[1])); }
+  const siguiente = (d = 1) => dar('siguiente', d), otra = (d = 1) => dar('otra', d), azar = () => dar('azar', 0);
+
+  // Mientras se mira un mundo, el que vendría al repetir el último paso se fabrica y se compila en los ratos libres, y al pedirlo ya está. No se dibuja
+  // hasta el salto: el primer dibujo ocupa a la tarjeta, y ahí se notaría. Si al final se va a otro sitio, se tira.
+  let reserva = null;
+  function reservar() {
+    if (!vivo || reserva || viaje.fase !== 'quieto' || calidad === 'baja' || document.hidden) return;
+    const rumbo = PASOS[ultimo[0]](ultimo[1]), e = completo(rumbo), r = { paso: ultimo.join(), rumbo, clave: clave(e), campo, sigue: () => vivo, prisa: false };
+    const libre = () => (r.prisa || !globalThis.requestIdleCallback ? pausa(r.prisa ? 0 : 24) : new Promise((f) => requestIdleCallback(f, { timeout: 60 })));
+    reserva = r; r.obra = fabricar(e, () => r.sigue(), libre); r.obra.catch(() => {}); // si falla, se entera quien lo pida
   }
-  function otra(d = 1) {
-    const n = est.n == null ? (d > 0 ? 0 : -1) : est.n + d;
-    return irA({ tipo: est.tipo, seed: semillaDe(est.tipo, n), n });
+  function tomarReserva(k, sigue) {
+    const r = reserva; reserva = null; if (!r) return null;
+    if (r.clave !== k) { r.sigue = () => false; r.obra.then((m) => m?.dispose(), () => {}); return null; }
+    r.sigue = sigue; r.prisa = true;
+    return r.obra.then((m) => { if (m?.gravedad && campo !== r.campo) { m.gravedad.mostrar(campo); lanzar(m); } return m; });
   }
-  const azar = () => irA({ seed: randomSeed() });
   function atras() { const e = visto.pop(); if (e) irA(e, { recordar: false }); else avisar('No hay nada antes: este es el primer mundo que visitas'); }
 
   /* ---------- Cámara: encuadre, lunas y zonas ---------- */
@@ -623,7 +690,7 @@ export function crearVisor(raiz, opciones = {}) {
       const fa = (S.detalle?.fauna?.length ? S.detalle.fauna : S.fauna || []).filter(x => x !== 'ninguna'); if (fa.length) p.push(`Fauna: ${fa.join(', ')}.`);
       $('.mx-sup').textContent = p.join(' ');
       $('.mx-sup-paleta').innerHTML = (S.paleta || []).map(c => `<i style="background:${hex(c)}"></i>`).join('');
-      $('.mx-bajar').hidden = !opciones.alBajar;
+      const b = $('.mx-bajar'); b.hidden = !opciones.alBajar && !b.dataset.superficies; // superficies le pone su propia orden: ya no se esconde
     }
     $('.mx-lore').innerHTML = (meta.loreFrases || [meta.lore]).map(p => `<p>${esc(p)}</p>`).join('');
     $('.mx-codigo').textContent = clave();
@@ -697,7 +764,12 @@ export function crearVisor(raiz, opciones = {}) {
 
   /* ---------- Mandos ---------- */
   function avisar(txt, ms = 2600) { const a = $('.mx-aviso'); a.textContent = txt; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, ms); }
-  function ponerCampo(v) { campo = !!v; mundo?.gravedad?.mostrar(campo); if (!campo) zonaActiva = -1; pintarMandos(); }
+  async function ponerCampo(v) {
+    campo = !!v; if (!campo) zonaActiva = -1; pintarMandos();
+    const m = mundo; if (!m?.gravedad) return;
+    if (campo) { m.gravedad.preparar(); lanzar(m); await estrenar(m, () => vivo && mundo === m); if (!campo || mundo !== m) return; } // la primera vez hay que hacer la capa y compilarla
+    m.gravedad.mostrar(campo);
+  }
   function ponerVel(v) { vel = v; $$('.mx-vel button').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.v === v))); }
   function abrirPanel(p) { // solo en pantallas estrechas: ficha | lab | null
     if (p && caja.dataset.panel === p) p = null;
@@ -763,7 +835,7 @@ export function crearVisor(raiz, opciones = {}) {
     else if (k === ' ' && !e.target.closest?.('button')) { e.preventDefault(); ponerVel(vel ? 0 : 1); }
   };
   if (enNave) {
-    on(window, 'keydown', (e) => { if (!caja.contains(e.target)) { tecla(e); e.stopImmediatePropagation(); } }, true);
+    on(window, 'keydown', (e) => { if (caja.isConnected && !caja.contains(e.target)) { tecla(e); e.stopImmediatePropagation(); } }, true);
     on(caja, 'keydown', (e) => { tecla(e); e.stopPropagation(); });
   } else on(window, 'keydown', tecla);
   // flechas dentro de los grupos de opciones
@@ -778,15 +850,17 @@ export function crearVisor(raiz, opciones = {}) {
   $('.mx-cat-n').textContent = String(TIPOS.length);
 
   /* ---------- Tamaño y resolución adaptable ---------- */
+  const medida = { W: 0, H: 0, pr: 0, en: false };
   function redimensionar() {
     const W = caja.clientWidth || innerWidth, H = caja.clientHeight || innerHeight;
+    const en = caja.isConnected; if (W === medida.W && H === medida.H && pr === medida.pr && en === medida.en) return; Object.assign(medida, { W, H, pr, en }); // el observador avisa también al empezar
     const antes = compacto; compacto = W < 1120 || H < 560;
     apaisado = compacto && W > H * 1.45; caja.classList.toggle('mx-apaisado', apaisado); // teléfono tumbado o ventana baja: el título y los paneles van a los lados
     caja.classList.toggle('mx-compacto', compacto); if (antes && !compacto) delete caja.dataset.panel;
     renderer.setPixelRatio(pr); renderer.setSize(W, H, false); pp.setSize(W * pr, H * pr); uPx.value = pr;
     camera.aspect = W / H; encuadrar(true); if (mundo && !Number.isNaN(distObjetivo)) camera.position.setLength(distObjetivo);
   }
-  const ro = new ResizeObserver(() => redimensionar()); ro.observe(caja);
+  const ro = new ResizeObserver(() => { redimensionar(); if (caja.isConnected) avisarPagina(); }); ro.observe(caja);
   const roTitulo = new ResizeObserver(medirTitulo); roTitulo.observe($('.mx-titulo')); // cambia con cada nombre y al llegar las letras
   const ritmo = { s: 0, n: 0, bien: 0, techo: Infinity, libre: 0 };
   function adaptar(dt) {
@@ -805,28 +879,24 @@ export function crearVisor(raiz, opciones = {}) {
     const real = reloj.getDelta(), dt = Math.min(real, opciones.pasoMax || 0.1);
     uTiempo.value += dt;
     animarViaje(dt);
+    animarCielo(dt);
     animarCamara(dt);
     sol.position.copy(camera.position).addScaledVector(lightDir, 1400); sol.quaternion.copy(camera.quaternion);
     solMat.uniforms.uFuerza.value = 1 - uSalto.value;
     if (mundo) { mundo.update(dt * vel); tiempo += dt * vel; }
-    if (cat.hidden) { pintar(); animarMarcas(); } // con el catálogo delante no hace falta pintar el mundo
+    if (cat.hidden && baseLista && medida.en) { pintar(); animarMarcas(); } // con el catálogo delante no hace falta pintar el mundo
     adaptar(real);
   });
 
   /* ---------- Arranque ---------- */
   const inicial = (usarHash && leerClave(location.hash)) || (opciones.seed || opciones.semilla || opciones.tipo ? { tipo: opciones.tipo, seed: opciones.seed || opciones.semilla || semillaDe(opciones.tipo, 0) } : null);
-  const listo = irA(inicial || { tipo: RECORRIDO[0].id, seed: semillaDe(RECORRIDO[0].id, 0), n: 0 }, { recordar: false }).then((m) => {
-    let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
-    // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
-    if (nuevo && vivo) setTimeout(() => { if (vivo && cat.hidden && !caja.classList.contains('mx-limpio')) avisar(tactil ? 'Arrastra para girar el mundo y toca una luna para visitarla' : 'Arrastra para girar el mundo, pulsa una luna para visitarla y usa ← → para saltar a otro', 6500); }, enNave ? 3600 : 0);
-    return m;
-  });
+  irA(inicial || { tipo: RECORRIDO[0].id, seed: semillaDe(RECORRIDO[0].id, 0), n: 0 }, { recordar: false });
 
   function dispose() {
-    if (!vivo) return; vivo = false; turno++;
+    if (!vivo) return; vivo = false; turno++; avisarPagina(); avisarListo(null);
     renderer.setAnimationLoop(null); clearInterval(relojC); clearTimeout(avisar.t); clearTimeout(cambiarLunas.t); viaje.fin?.();
     ro.disconnect(); roTitulo.disconnect(); for (const f of limpiezas) f();
-    quitar(); controls.dispose(); pp.dispose(); for (const o of fondo) o.dispose();
+    quitar(); tomarReserva(); controls.dispose(); pp.dispose(); for (const o of fondo) o.dispose();
     renderer.dispose(); renderer.forceContextLoss(); caja.remove();
   }
 

@@ -196,7 +196,7 @@ export function crearChispas(ctx, o = {}) {
           vec2 uv = vQ * 0.22 + vec2(vSem * 5.0, vSem * 11.0);
           vec4 n = texture2D(tRuido, uv + vK * 0.05);
           float den = smoothstep(0.25 + 0.4 * vK, 0.95, n.r * 0.65 + n.a * 0.5 + 0.35 * (1.0 - d)) * (1.0 - smoothstep(0.2, 1.0, d));
-          col = vCol * den * smoothstep(0.0, 0.06, vK) * pow(1.0 - vK, 1.6);
+          col = vCol * den * smoothstep(0.0, 0.06, vK) * pow(max(1.0 - vK, 0.0), 1.6);
         } else {
           float a = 1.0 - smoothstep(0.1, 1.0, d);
           float cola = clamp(0.5 + 0.5 * vQ.y / (vMedio + 1.0), 0.0, 1.0);    // la cabeza (y = -1) brilla más que la cola

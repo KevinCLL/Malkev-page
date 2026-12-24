@@ -31,6 +31,7 @@ export default async function montar(M) {
     intensidadLuz: () => nucleo?.factor ?? 1, intensidadSala: () => techo?.factor ?? 1,
   });
 
+  await sala.lista;                 // texturas y niveles de detalle que se calculan en otro hilo mientras se montan los demás módulos
   const montado = await M.registerModule('maquinas', {
     mount(c) {
       ctx = c;

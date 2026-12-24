@@ -11,13 +11,14 @@ import { crearSondas } from './sondas.js';
 import { crearSombras } from './sombras.js';
 import { crearPantalla } from './pantalla.js';
 import { crearReflejos } from './reflejos.js';
-import { COMUN, OCTA, ATLAS_REFLEJO, SOMBRAS } from './glsl.js';
+import { abrirFotos } from './guardado.js';
+import { COMUN, OCTA, ATLAS_REFLEJO, SOMBRAS, ROTO } from './glsl.js';
 import { parchear, quitarParche, tieneParche, asegurarPosMundo, CAPAS } from './parches.js';
 
 /* ------------------------------------------------------------------ */
 /* GLSL que se inserta en los materiales                               */
 /* ------------------------------------------------------------------ */
-const PARS = COMUN + OCTA + ATLAS_REFLEJO + /* glsl */`
+const PARS = COMUN + OCTA + ATLAS_REFLEJO + ROTO + /* glsl */`
 #define ILUM_MOTOR
 uniform vec4 uMotor;             // nivel 0..3, pase (0 imagen, 1 foto de sonda, 2 espejo), brillo de lo emisivo, sol fuera de la nave
 uniform highp sampler2D uPant;   // oclusión y profundidad lineal a media resolución
@@ -29,45 +30,39 @@ uniform sampler2D uPlanar; uniform mat4 uPlanarMat; uniform vec4 uPlanarPar;
 ILUM_QUAD( float )
 ILUM_QUAD( vec3 )
 ILUM_QUAD( vec4 )
+// z: distancia de frente a la cámara. Si llegara negativa (ver asegurarPosMundo), la exponencial se iría a infinito y el píxel saldría roto.
 float ilumPantAO( const in float z ) {
-	vec2 t = vec2( textureSize( uPant, 0 ) ), p = gl_FragCoord.xy * uPantPar.xy * t - 0.5, f = fract( p ); ivec2 b = ivec2( floor( p ) ), m = ivec2( t ) - 1;
-	float s = 0.0, w = 0.0;
-	for ( int i = 0; i < 4; i ++ ) {
-		ivec2 o = ivec2( i & 1, i >> 1 );
-		vec2 q = texelFetch( uPant, clamp( b + o, ivec2( 0 ), m ), 0 ).rg;
-		float k = ( o.x == 1 ? f.x : 1.0 - f.x ) * ( o.y == 1 ? f.y : 1.0 - f.y ) * exp( - abs( q.g - z ) / ( 0.02 * z + 0.004 ) );
-		s += q.r * k; w += k;
-	}
-	return w > 0.0005 ? s / w : 1.0;
-}
-bool ilumFoto( const in int s, const in vec3 q, const in vec3 d, const in float n, const in float lum, out vec3 col ) {
-	col = vec3( 0.0 );
-	if ( s > 200 ) return false;
-	int f = int( uTamVis.w ) + s;
-	vec4 a = texelFetch( uLuz, ivec2( 0, f ), 0 );
-	if ( a.w < 0.5 ) return false;
-	vec4 b = texelFetch( uLuz, ivec2( 1, f ), 0 ), c = texelFetch( uLuz, ivec2( 2, f ), 0 );
-	// paralaje: el rayo choca con la caja de la sala y se mira desde el centro de la foto
-	vec3 p = clamp( q, b.xyz + 0.01, c.xyz - 0.01 ), iv = 1.0 / ( d + vec3( lessThan( abs( d ), vec3( 0.0001 ) ) ) * 0.0002 );
-	vec3 tm = max( ( b.xyz - p ) * iv, ( c.xyz - p ) * iv );
-	vec3 dir = p + d * min( min( tm.x, tm.y ), tm.z ) - a.xyz;
-	vec2 o = ilumOcta( normalize( dir ) ), base = vec2( b.w * 192.0, c.w * 128.0 );
-	float n0 = min( floor( n ), 3.0 );
-	col = mix( ilumNivelRefl( base, n0, o ), ilumNivelRefl( base, n0 + 1.0, o ), n - n0 );
-	vec3 ref = texelFetch( uRefl, ivec2( base ) + ivec2( 168, 120 ), 0 ).rgb;
-	col *= clamp( lum / max( dot( ref, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0001 ), 0.1, 2.5 );
-	return true;
+	vec2 t = vec2( textureSize( uPant, 0 ) ), p = gl_FragCoord.xy * uPantPar.xy * t - 0.5, f = fract( p );
+	ivec4 e = clamp( ivec4( floor( p.xyxy ) + vec4( 0.0, 0.0, 1.0, 1.0 ) ), ivec4( 0 ), ivec4( t, t ) - 1 );
+	vec2 a = texelFetch( uPant, e.xy, 0 ).rg, b = texelFetch( uPant, e.zy, 0 ).rg, c = texelFetch( uPant, e.xw, 0 ).rg, d = texelFetch( uPant, e.zw, 0 ).rg;
+	vec4 k = vec4( 1.0 - f.x, f.x, 1.0 - f.x, f.x ) * vec4( 1.0 - f.yy, f.yy ) * exp( - abs( vec4( a.g, b.g, c.g, d.g ) - z ) / ( 0.02 * max( z, 0.0 ) + 0.004 ) );
+	float w = k.x + k.y + k.z + k.w;
+	return w > 0.0005 ? dot( k, vec4( a.r, b.r, c.r, d.r ) ) / w : 1.0;
 }
 vec3 ilumReflejo( const in vec3 q, const in int sala, const in vec3 d, const in float rug, const in vec3 rad, const in float lum, const in float ruido ) {
 	if ( uReflPar.z < 0.5 || uReflPar.w < 0.5 ) return rad;
 	ivec2 t = ivec2( clamp( q.xz * uPlano.xy, 0.0, 0.9999 ) * uTamVis.xy );
-	float n = rug < 0.2 ? ( rug - 0.06 ) / 0.14 : rug < 0.4 ? 1.0 + ( rug - 0.2 ) / 0.2 : rug < 0.65 ? 2.0 + ( rug - 0.4 ) / 0.25 : 3.0 + ( rug - 0.65 ) / 0.35;
-	n = clamp( n, 0.0, 4.0 );
-	vec3 c1, c2;
-	if ( ! ilumFoto( int( texelFetch( uVis, ivec3( t, 1 ), 0 ).r * 255.0 + 0.5 ), q, d, n, lum, c1 ) ) return rad;
-	float w = texelFetch( uVis, ivec3( t, 5 ), 0 ).r;                       // cerca de la frontera se mezclan dos fotos
-	if ( w < 0.99 && ilumFoto( int( texelFetch( uVis, ivec3( t, 4 ), 0 ).r * 255.0 + 0.5 ), q, d, n, lum, c2 ) ) c1 = mix( c2, c1, w );
-	return c1;
+	// rugosidad → nivel de la foto: 0,06 → 0 · 0,2 → 1 · 0,4 → 2 · 0,65 → 3 · 1 → 4
+	float n = dot( clamp( ( vec4( rug ) - vec4( 0.06, 0.2, 0.4, 0.65 ) ) * vec4( 7.142857, 5.0, 4.0, 2.857143 ), 0.0, 1.0 ), vec4( 1.0 ) ), n0 = min( floor( n ), 3.0 );
+	float l0 = 128.0 * exp2( - n0 ), l1 = l0 * 0.5, w = 1.0;
+	vec2 e0 = n0 < 0.5 ? vec2( 1.0 ) : vec2( 129.0, 129.0 - l0 * 2.0 ), e1 = vec2( 129.0, 129.0 - l0 );
+	vec3 col = rad, iv = 1.0 / ( d + vec3( lessThan( abs( d ), vec3( 0.0001 ) ) ) * 0.0002 );
+	// la foto de su zona y, cerca de la frontera, también la vecina
+	for ( int j = uIlumCero; j < 2; j ++ ) {
+		int s = int( texelFetch( uVis, ivec3( t, 1 + 3 * j ), 0 ).r * 255.0 + 0.5 ), f = int( uTamVis.w ) + s;
+		if ( s > 200 ) break;
+		vec4 a = texelFetch( uLuz, ivec2( 0, f ), 0 ), b = texelFetch( uLuz, ivec2( 1, f ), 0 ), c = texelFetch( uLuz, ivec2( 2, f ), 0 );
+		if ( a.w < 0.5 ) break;
+		// paralaje: el rayo choca con la caja de la sala y se mira desde el centro de la foto
+		vec3 p = clamp( q, b.xyz + 0.01, c.xyz - 0.01 ), tm = max( ( b.xyz - p ) * iv, ( c.xyz - p ) * iv );
+		vec2 o = ilumOcta( p + d * min( min( tm.x, tm.y ), tm.z ) - a.xyz ), base = vec2( b.w * 192.0, c.w * 128.0 );
+		vec3 k = mix( textureLod( uRefl, ( base + e0 + o * ( l0 - 2.0 ) ) * uReflPar.xy, 0.0 ).rgb, textureLod( uRefl, ( base + e1 + o * ( l1 - 2.0 ) ) * uReflPar.xy, 0.0 ).rgb, n - n0 );
+		k *= clamp( lum / max( dot( texelFetch( uRefl, ivec2( base ) + ivec2( 168, 120 ), 0 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.0001 ), 0.1, 2.5 );
+		col = j == 0 ? k : mix( k, col, w );
+		w = texelFetch( uVis, ivec3( t, 5 ), 0 ).r;
+		if ( w >= 0.99 ) break;
+	}
+	return col;
 }
 `;
 
@@ -113,26 +108,48 @@ const LUZ = /* glsl */`
 	#ifdef ILUM_SOMBRAS
 		vec4 iSomb = vec4( 1.0 ); float iSombSol = 1.0;
 		if ( uMotor.y < 0.5 && uSombPar.w > 0.5 && iSala > 0 ) {
-			for ( int h = 0; h < 4; h ++ ) {
-				int i = int( uHuecoLuz[ h ] );
-				if ( i < 0 ) continue;
-				vec4 a = texelFetch( uLuz, ivec2( 0, i ), 0 ), e = texelFetch( uLuz, ivec2( 3, i ), 0 );
-				vec3 d = a.xyz - iP; float l = length( d );
-				if ( l > a.w || dot( iNg, d ) < - 0.1 * l || ( int( e.w ) != iSala && ( e.z < 0.0 || ilumVis( e.z, iQ ) < 0.01 ) ) ) continue;
-				iSomb[ h ] = ilumSombra( h, iP, iNg, d / l, min( texelFetch( uLuz, ivec2( 4, i ), 0 ).y, 0.32 ), iRuido );
+			for ( int h = uIlumCero; h < 5; h ++ ) {
+				vec4 q = ilumEje( h ); vec3 d = uSolDir; float r = 0.0;
+				if ( h == 4 ) { if ( uSol.w <= 0.0 || iCab.y <= 0.0 || int( uSombPar.w ) - 2 != iSala || dot( iN, d ) <= 0.0 ) break; }
+				else {
+					int i = int( dot( uHuecoLuz, q ) );
+					if ( i < 0 ) continue;
+					vec4 a = texelFetch( uLuz, ivec2( 0, i ), 0 ), e = texelFetch( uLuz, ivec2( 3, i ), 0 );
+					d = a.xyz - iP; float l = length( d );
+					if ( l > a.w || dot( iNg, d ) < - 0.1 * l || ( int( e.w ) != iSala && ( e.z < 0.0 || ilumVis( e.z, iQ ) < 0.01 ) ) ) continue;
+					d /= l; r = min( texelFetch( uLuz, ivec2( 4, i ), 0 ).y, 0.32 );
+				}
+				r = ilumSombra( h, iP, iNg, d, r, iRuido );
+				if ( h == 4 ) iSombSol = r; else iSomb = mix( iSomb, vec4( r ), q );
 			}
-			if ( uSol.w > 0.0 && iCab.y > 0.0 && int( uSombPar.w ) - 2 == iSala && dot( iN, uSolDir ) > 0.0 ) iSombSol = ilumSombraSol( iP, iNg, iRuido );
 		}
 		iSomb = clamp( ilumQuad( iSomb ), 0.0, 1.0 ); iSombSol = clamp( ilumQuad( iSombSol ), 0.0, 1.0 );
 	#endif
-	for ( int k = 0; k < 16; k ++ ) {
-		if ( k >= int( iCab.x ) ) break;
-		int i = int( texelFetch( uLuz, ivec2( 2 + k / 4, iFila ), 0 )[ k % 4 ] );
-		vec3 iL, iC; float iDist; vec4 iEx;
-		if ( ! ilumLuz( i, iSala, iP, iQ, iL, iDist, iC, iEx ) ) continue;
-		#ifdef ILUM_SOMBRAS
-			if ( iEx.x > -0.5 ) iC *= mix( 1.0, iSomb[ int( iEx.x + 0.5 ) ], iEx.w );
-		#endif
+	// el sol: por las ventanas (o fuera de la nave), si la cara mira hacia él
+	float iSol = 0.0;
+	if ( uSol.w > 0.0 && dot( iN, uSolDir ) > 0.0 ) {
+		iSol = iSala == 0 ? uMotor.w : iCab.y;
+		if ( iSol > 0.0 && iSala > 0 ) {
+			#ifdef ILUM_SOMBRAS
+				if ( int( uSombPar.w ) - 2 == iSala && uMotor.y < 0.5 ) iSol *= iSombSol; else
+			#endif
+			iSol *= ilumSolPlano( iP - uOrigen + iNg * 0.04 );
+		}
+	}
+	// las luces de la sala y, en la última vuelta, el sol
+	int iNum = min( int( iCab.x ), 16 );
+	for ( int k = uIlumCero; k < 17; k ++ ) {
+		if ( k > iNum ) break;
+		vec3 iL = uSolDir, iC = uSol.rgb * iSol; float iDist = 1000.0; vec4 iEx = vec4( 0.0 ); vec2 iEsc = vec2( 1.0 );
+		if ( k == iNum ) { if ( iSol <= 0.002 ) break; }
+		else {
+			int i = int( dot( texelFetch( uLuz, ivec2( 2 + ( k >> 2 ), iFila ), 0 ), ilumEje( k & 3 ) ) );
+			if ( ! ilumLuz( i, iSala, iP, iQ, iL, iDist, iC, iEx ) ) continue;
+			#ifdef ILUM_SOMBRAS
+				if ( iEx.x > -0.5 ) iC *= mix( 1.0, dot( iSomb, ilumEje( int( iEx.x + 0.5 ) ) ), iEx.w );
+			#endif
+			iEsc = uAmbGI.w * ( iEx.z < 0.0 ? - iEx.z * vec2( iMate, iMateC ) : iEx.z * vec2( iFino, 1.0 ) );
+		}
 		directLight.color = iC; directLight.direction = normalize( ( viewMatrix * vec4( iL, 0.0 ) ).xyz ); directLight.visible = true;
 		#ifdef STANDARD
 			vec3 iD0 = directLight.direction * iDist, iIrr = saturate( dot( geometryNormal, directLight.direction ) ) * iC;
@@ -143,28 +160,15 @@ const LUZ = /* glsl */`
 			// luz con tamaño: el brillo se calcula hacia el punto de la lámpara más cercano al reflejo (Karis)
 			vec3 iPr = dot( iD0, iRv ) * iRv - iD0; vec3 iLs = normalize( iD0 + iPr * saturate( iEx.y / max( length( iPr ), 0.0001 ) ) );
 			float iAn = iAlfa / saturate( iAlfa + iEx.y / ( 3.0 * iDist ) );
-			reflectedLight.directSpecular += saturate( dot( geometryNormal, iLs ) ) * iC * ( ( iEx.z < 0.0 ? - iEx.z * iMate : iEx.z * iFino ) * uAmbGI.w * iAn * iAn ) * BRDF_GGX( iLs, geometryViewDir, geometryNormal, material );
+			reflectedLight.directSpecular += saturate( dot( geometryNormal, iLs ) ) * iC * ( iEsc.x * iAn * iAn ) * BRDF_GGX( iLs, geometryViewDir, geometryNormal, material );
 			#ifdef USE_CLEARCOAT
 				iPr = dot( iD0, iRc ) * iRc - iD0; iLs = normalize( iD0 + iPr * saturate( iEx.y / max( length( iPr ), 0.0001 ) ) );
 				iAn = iAlfaC / saturate( iAlfaC + iEx.y / ( 3.0 * iDist ) );
-				clearcoatSpecularDirect += saturate( dot( geometryClearcoatNormal, iLs ) ) * iC * ( ( iEx.z < 0.0 ? - iEx.z * iMateC : iEx.z ) * uAmbGI.w * iAn * iAn ) * BRDF_GGX_Clearcoat( iLs, geometryViewDir, geometryClearcoatNormal, material );
+				clearcoatSpecularDirect += saturate( dot( geometryClearcoatNormal, iLs ) ) * iC * ( iEsc.y * iAn * iAn ) * BRDF_GGX_Clearcoat( iLs, geometryViewDir, geometryClearcoatNormal, material );
 			#endif
 		#else
 			RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		#endif
-	}
-	if ( uSol.w > 0.0 ) {
-		float iS = iSala == 0 ? uMotor.w : iCab.y;
-		if ( iS > 0.0 && dot( iN, uSolDir ) > 0.0 ) {
-			if ( iSala > 0 ) {
-				#ifdef ILUM_SOMBRAS
-					if ( int( uSombPar.w ) - 2 == iSala && uMotor.y < 0.5 ) iS *= iSombSol; else
-				#endif
-				iS *= ilumSolPlano( iP - uOrigen + iNg * 0.04 );
-			}
-			directLight.color = uSol.rgb * iS; directLight.direction = normalize( ( viewMatrix * vec4( uSolDir, 0.0 ) ).xyz ); directLight.visible = true;
-			if ( iS > 0.002 ) RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-		}
 	}
 	vec3 iRad = vec3( 0.0 );
 	bool iConGI = false;
@@ -178,7 +182,7 @@ const LUZ = /* glsl */`
 			float h = textureLod( uPlanar, u, 3.5 ).a * 4.0, dr = h / max( iD.y, 0.12 ), dv = length( vViewPosition );
 			float r = iAlfa * 1.15 * dr / ( dr + dv ) * uPlanarPar.y, lod = max( log2( max( r, 0.5 ) ) - 0.6, 0.0 );
 			vec2 px = r * 0.75 / vec2( textureSize( uPlanar, 0 ) );
-			for ( int i = 0; i < 5; i ++ ) iPlanar += min( textureLod( uPlanar, u + ilumVogel( i, 5.0, iRuido * 1.3 ) * px, lod ).rgb, vec3( 12.0 ) );
+			for ( int i = uIlumCero; i < 5; i ++ ) iPlanar += textureLod( uPlanar, u + ilumVogel( i, 5.0, iRuido * 1.3 ) * px, lod ).rgb;
 			iPlanar *= 0.2; iPlanarW = 1.0 - smoothstep( 0.5, 0.8, material.roughness );
 		}
 		iPlanar = max( ilumQuad( iPlanar ), vec3( 0.0 ) );
@@ -195,15 +199,22 @@ const LUZ = /* glsl */`
 				iblIrradiance += PI * iE;
 				vec3 iD = normalize( mix( reflect( - iV, iN ), iN, iAlfa * 0.5 ) );
 				iRad = ilumRad( iR, iG, iB, iD, 1.0 - 0.6 * material.roughness ) * uRejilla.w + uAmbGI.rgb;
-				iRad = ilumReflejo( iP - uOrigen + iNg * 0.03, iSala, iD, material.roughness, iRad, iLum, iRuido );
+				#ifdef USE_CLEARCOAT
+					// el material y su barniz, en dos vueltas del mismo bucle
+					vec3 iDc = reflect( - iV, normalize( inverseTransformDirection( geometryClearcoatNormal, viewMatrix ) ) ), iRadC = ilumRad( iR, iG, iB, iDc, 0.9 ) * uRejilla.w, iAhora = iRad;
+					float iRug = material.roughness;
+					for ( int j = uIlumCero; j < 2; j ++ ) {
+						iAhora = ilumReflejo( iP - uOrigen + iNg * 0.03, iSala, iD, iRug, iAhora, iLum, iRuido );
+						if ( j == 0 ) { iRad = iAhora; iAhora = iRadC; iD = iDc; iRug = material.clearcoatRoughness; }
+					}
+					clearcoatRadiance += iAhora;
+				#else
+					iRad = ilumReflejo( iP - uOrigen + iNg * 0.03, iSala, iD, material.roughness, iRad, iLum, iRuido );
+				#endif
 				#ifdef ILUM_PLANAR
 					iRad = mix( iRad, iPlanar, iPlanarW );
 				#endif
 				radiance += iRad;
-				#ifdef USE_CLEARCOAT
-					vec3 iNc = normalize( inverseTransformDirection( geometryClearcoatNormal, viewMatrix ) );
-					clearcoatRadiance += ilumReflejo( iP - uOrigen + iNg * 0.03, iSala, reflect( - iV, iNc ), material.clearcoatRoughness, ilumRad( iR, iG, iB, reflect( - iV, iNc ), 0.9 ) * uRejilla.w, iLum, iRuido );
-				#endif
 			#else
 				irradiance += PI * iE;
 			#endif
@@ -344,7 +355,7 @@ const OCLUSION = /* glsl */`
 		#ifdef ILUM_ORM
 			ao = ilumOcl;
 		#endif
-		if ( uPantPar.z > 0.5 && uMotor.y < 0.5 ) ao *= mix( 1.0, ilumPantAO( vViewPosition.z ), uPantPar.w );
+		if ( uPantPar.z > 0.5 && uMotor.y < 0.5 ) ao *= mix( 1.0, ilumPantAO( - ( viewMatrix * vec4( iP, 1.0 ) ).z ), uPantPar.w );
 		vec3 al = min( material.diffuseColor, vec3( 0.9 ) );
 		reflectedLight.indirectDiffuse *= max( vec3( ao ), ( ( ao * ( 2.0404 * al - 0.3324 ) + ( - 4.7951 * al + 0.6417 ) ) * ao + ( 2.7552 * al + 0.6903 ) ) * ao );
 		reflectedLight.directDiffuse *= mix( 1.0, ao, 0.3 );
@@ -383,6 +394,7 @@ const BASICO = /* glsl */`
 				outgoingLight *= pow( iA, 1.4 ) / max( iB, 0.0001 ); diffuseColor.a = iB;
 			#endif
 		#else
+			outgoingLight = max( outgoingLight, vec3( 0.0 ) );        // con multimuestreo, el color de los vértices puede bajar un poco de 0
 			float iM = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) );
 			outgoingLight = pow( outgoingLight / max( iM, 0.0001 ), vec3( 1.4 ) ) * iM * uMotor.z;
 		#endif
@@ -442,8 +454,11 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   });
   const sombras = crearSombras(renderer, scene, plano, luces, U), pantalla = crearPantalla(renderer, scene, U), reflejos = crearReflejos(renderer, scene, plano, luces, U);
 
-  const est = { n: 2, r: {}, familia: '', cuadro: 0, tEscaneo: 0, tGI: 0, gi: 1, activo: true, mallas: new Set(), t: 0, hijos: -1, nuevos: 0, tNuevo: 0, tHorno: 0 };
+  const est = { n: 2, r: {}, familia: '', cuadro: 0, tEscaneo: 0, tGI: 0, gi: 1, activo: true, mallas: new Set(), t: 0, hijos: -1, nuevos: 0, tNuevo: 0, tHorno: 0, guardada: false, auto: o.autoHorno !== false };
   const pendientes = new Map();          // sala → pasadas de rebote que le faltan
+  // Luz rebotada y fotos hechas al construir la nave (guardado.js). Puede ser una promesa: se empieza a leer ya.
+  let guardado = null, imagen = null;
+  let guardadas = null, llega = o.horno ? Promise.resolve(o.horno).then(h => { guardado = h || null; imagen = h?.fotos ? abrirFotos(h.fotos.imagen).catch(() => null) : null; }).catch(() => {}) : null;
   const materiales = new Set();
   const ESPEJO = new Set(o.espejo || []);
 
@@ -470,6 +485,10 @@ export function crearMotor(renderer, scene, camera, o = {}) {
           .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + (f === 's' ? LUZ : LUZ_RAPIDA))
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + OCLUSION)
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+	#if defined( RE_Direct ) && ! defined( ILUM_RAPIDO )
+		// un brillo mayor que esto no se ve distinto, pero en un borde con multimuestreo hace un punto blanco
+		gl_FragColor.rgb = ilumRoto( gl_FragColor.rgb ) ? vec3( 0.0 ) : min( gl_FragColor.rgb, vec3( 64.0 ) );
+	#endif
 	#if defined( RE_Direct ) && defined( OPAQUE )
 		if ( uMotor.y > 1.5 ) gl_FragColor.a = clamp( ( vIlumPosMundo.y - uOrigen.y ) * 0.25, 0.02, 1.0 );
 	#endif`);
@@ -534,19 +553,45 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   }
   function prepararReflejos() {
     if (!reflejos.sondas.length) reflejos.repartir(sondas.sondas);
-    reflejos.pedir(camLocal());
+    if (est.guardada && imagen) imagen.then(cargarFotos); else reflejos.pedir(camLocal());
+  }
+  /** Las fotos guardadas, menos las de las salas donde lo que se ve cambia de una visita a otra (`o.variables`). */
+  function cargarFotos(im) {
+    if (!est.activo) return;
+    if (!im || !reflejos.cargar(guardado.fotos, im)) return reflejos.pedir(camLocal());
+    for (const s of plano.salas) if (s && o.variables?.includes(s.id)) reflejos.pedir(camLocal(), s.i);
   }
   const _c = new THREE.Vector3();
   const camLocal = () => _c.setFromMatrixPosition(camera.matrixWorld).sub(U.uOrigen.value);
 
-  /** Hornea el rebote. Se puede repetir cuando cambie el mobiliario. */
-  async function hornear({ inmediato = false } = {}) {
-    const p = sondas.hornear({ inmediato });
-    const r = await p;
-    U.uRejilla.value.w = est.intensidadGI ?? 1; est.nuevos = 0; est.tHorno = est.t;
+  /** Hornea el rebote, o pone el que viene hecho. Se puede repetir cuando cambie el mobiliario (con `forzar`, calculándolo). */
+  function hornear({ inmediato = false, forzar = false } = {}) {
+    if (!llega || forzar) { guardadas = null; return calcular(inmediato); }
+    est.nuevos = 0; est.tHorno = est.t;
+    return guardadas ??= poner();
+  }
+  function acabado() { U.uRejilla.value.w = est.intensidadGI ?? 1; est.nuevos = 0; est.tHorno = est.t; sombras.invalidar(); }
+  async function calcular(inmediato) {
+    est.guardada = false; const r = await sondas.hornear({ inmediato }); acabado();
     if (reflejos.activo) { reflejos.repartir(sondas.sondas); reflejos.pedir(camLocal()); }
-    sombras.invalidar();
     return r;
+  }
+  async function poner() {
+    sondas.esperando = true; await llega; sondas.esperando = false;
+    est.guardada = !!guardado && sondas.importar(guardado);
+    if (!est.guardada) { llega = guardadas = null; return calcular(false); }
+    acabado(); if (reflejos.activo) { reflejos.repartir(sondas.sondas); cargarFotos(await imagen); }
+    return { sondas: sondas.total, guardado: true };
+  }
+  /** Hasta `caras` caras de las fotos que faltan (6 = una foto). */
+  function fotografiar(caras = 1) {
+    if (!reflejos.activo || !sondas.listo) return 0;
+    sondas.cebar(); reflejos.ponerFotos();
+    const q = reflejos.siguiente; if (!q) return 0;
+    // cada foto es de una sala: si la app esconde las que no se ven, que enseñe ésa mientras tanto
+    o.mostrarTodo?.(true, [q.x + plano.origen[0], q.z + plano.origen[2]]);
+    try { reflejos.avanzar(caras); } finally { o.mostrarTodo?.(false); }
+    return reflejos.pendientes;
   }
 
   /* --- por frame --- */
@@ -560,7 +605,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     est.cuadro++; est.t += dt;
     if ((est.tEscaneo -= dt) <= 0 || scene.children.length !== est.hijos) { est.tEscaneo = 1; est.hijos = scene.children.length; escanear(); }
     // muebles nuevos (un módulo que se acaba de montar): se rehace el rebote cuando dejan de llegar
-    if (est.nuevos > 2 && !sondas.horneando && est.t - est.tNuevo > 1.5 && est.t - est.tHorno > 12) hornear();
+    if (est.auto && !est.guardada && est.nuevos > 2 && !sondas.horneando && est.t - est.tNuevo > 1.5 && est.t - est.tHorno > 12) hornear();
     o.puertas?.(plano.puertas);
     for (const p of plano.puertas) if (Math.abs((p._v ?? -1) - p.abierta) > .02) { p._v = p.abierta; for (const s of [p.s1, p.s2]) { luces.cambiadas.add(s); luces.sucias.add(s); } }
     luces.actualizar({ maxVis: est.cuadro < 5 ? 99 : 2 });
@@ -568,6 +613,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     U.uMotor.value.w = conSol && scene.userData.ilumSolExterior !== false && ![...luces.entradas.keys()].some(l => l.isDirectionalLight && l.visible) ? 1 : 0;
     sondas.avanzar(est.r.msHorneado ?? 3);
     if (sondas.listo) {
+      sondas.cebar(); reflejos.ponerFotos();
       if (U.uRejilla.value.w === 0) U.uRejilla.value.w = est.intensidadGI ?? 1;
       rebotar(cam, dt);
     }
@@ -575,8 +621,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     U.uSombPar.value.w = sombras.activo ? (sombras.solListo ? 2 + sombras.salaSol : 1) : 0;
     if (reflejos.activo && sondas.listo && !sondas.horneando) {
       if (!reflejos.sondas.length) prepararReflejos();
-      // las fotos son de todas las salas: si la app esconde las que no se ven, que las enseñe mientras tanto
-      if (reflejos.pendientes) { const q = reflejos.siguiente; o.mostrarTodo?.(true, q && [q.x + plano.origen[0], q.z + plano.origen[2]]); try { reflejos.avanzar(est.r.carasPorFrame ?? 1); } finally { o.mostrarTodo?.(false); } }
+      if (reflejos.pendientes) fotografiar(est.r.carasPorFrame ?? 1);
     }
     if (!xr) {
       if (est.r.reflejoPlano && est.familia === 's' && ESPEJO.size) reflejos.espejo(cam, [...ESPEJO], est.r.reflejoPlano, plano.origen[1]);
@@ -602,9 +647,14 @@ export function crearMotor(renderer, scene, camera, o = {}) {
 
   return {
     U, plano, luces, sondas, sombras, pantalla, reflejos, materiales, estado: est,
-    setNivel, escanear, hornear, antesDeRender, parchearMaterial,
+    setNivel, escanear, hornear, fotografiar, antesDeRender, parchearMaterial,
+    /** Materiales del motor que no cuelgan de ninguna pieza (ver pipeline.internos). */
+    internos() {
+      const im = [...sondas.internos, ...(reflejos.activo ? reflejos.internos : []), ...(est.r.ao ? pantalla.internos : [])];
+      return [...im.map(material => ({ material, tipo: 'imagen' })), ...(est.r.ao || sombras.activo ? [{ material: est.r.ao ? pantalla.matProf : sombras.matProf, tipo: 'mallas' }] : [])];
+    },
     /** Obliga a rehacer el rebote y las fotos (por ejemplo tras montar muebles). */
-    invalidar() { return hornear(); },
+    invalidar() { return hornear({ forzar: true }); },
     set intensidadGI(v) { est.intensidadGI = v; if (sondas.listo) U.uRejilla.value.w = v; }, get intensidadGI() { return est.intensidadGI ?? 1; },
     espejos: ESPEJO, solDir,
     dispose() {

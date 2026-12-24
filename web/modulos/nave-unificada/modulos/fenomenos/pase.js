@@ -40,9 +40,10 @@ const SHADER = {
       // aberración cromática (impactos e interferencia), más fuerte en los bordes
       float ab = (uAberr * 0.009 + uInterf * 0.007) * (0.35 + r);
       vec2 dir = (ca / max(r, 1e-4)) * vec2(1.0 / uAspect, 1.0);
+      vec4 base = texture2D(tDiffuse, uv);
       vec3 col = ab > 0.00005
-        ? vec3(texture2D(tDiffuse, uv + dir * ab).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir * ab).b)
-        : texture2D(tDiffuse, uv).rgb;
+        ? vec3(texture2D(tDiffuse, uv + dir * ab).r, base.g, texture2D(tDiffuse, uv - dir * ab).b)
+        : base.rgb;
       // estática y líneas de barrido
       if (uInterf > 0.001) {
         float s = h(floor(uv * vec2(420.0, 240.0)) + tq * 7.0);
@@ -59,7 +60,7 @@ const SHADER = {
       if (uVinetaI > 0.001) { float v = smoothstep(0.3, 1.0, r); col = mix(col, uVineta * 0.35 + col * 0.45, v * uVinetaI * 0.8); }
       // destello
       col += uFlash * uFlashI * 2.4;
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, base.a);   // el alfa se conserva: algunos modos guardan ahí por dónde no hay que suavizar
     }`,
 };
 
@@ -95,6 +96,8 @@ export function crearPaseEfectos(fen) {
   };
   // sin nada que pintar, el composer se salta el pase entero (los efectos ya están al día: update corre antes o durante el render de la escena)
   const hay = () => { const e = ef(); return e.destello.intensidad > 0.001 || e.tinte.intensidad > 0.001 || e.vineta.intensidad > 0.001 || e.interferencia > 0.001 || e.aberracion > 0.001 || (e.onda.intensidad > 0.001 && e.onda.t < 3); };
+  /** El dibujo del pase, para compilarlo y estrenarlo antes de que haga falta (si no, la primera sacudida trae un tirón). */
+  pase.dibujo = pase.fsQuad?._mesh || null;
   let encendido = true;
   Object.defineProperty(pase, 'enabled', { configurable: true, get: () => encendido && hay(), set: (v) => { encendido = !!v; } });
   const disposeOriginal = pase.dispose?.bind(pase);

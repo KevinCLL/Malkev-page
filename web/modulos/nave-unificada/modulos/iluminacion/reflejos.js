@@ -7,14 +7,16 @@
 //   y la altura de lo reflejado (un pie se refleja nítido y el techo, borroso).
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { OCTA } from './glsl.js';
+import { OCTA, SANO } from './glsl.js';
 import { CAPAS } from './parches.js';
 import { FILA_SONDAS, MAX_SONDAS } from './luces.js';
+import { guardarFotos, matFotos } from './guardado.js';
 
 const VERT = 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 const COLS_ATLAS = 6, TW = 192, TH = 128, RUG = [0.06, 0.2, 0.4, 0.65, 1.0];
 
 export function crearReflejos(renderer, scene, plano, luces, U) {
+  let porPoner = null, mFotos = null;               // fotos ya hechas (guardado.js), a la espera de pasar al atlas
   let directo = false, sondas = [], atlas = null, cubo = null, cubeCam = null, cola = [], enCurso = null, cara = 0, activo = false;
   const quad = new FullScreenQuad(null);
   const mPre = new THREE.ShaderMaterial({
@@ -65,6 +67,19 @@ void main() {
 	gl_FragColor = vec4( s / max( w, 0.001 ), 1.0 );
 }` });
 
+  // Las caras de las fotos y el espejo del suelo se pintan aparte y se copian limpias antes de hacerles los mipmaps: un solo píxel
+  // roto dejaría un cuadrado en el suelo, o la foto de la sala entera inservible hasta la visita siguiente.
+  let rtCara = null, rtCrudo = null;
+  const mLimpia = new THREE.ShaderMaterial({
+    vertexShader: VERT, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tFuente: { value: null }, uTope: { value: 1 } },
+    fragmentShader: SANO + /* glsl */`
+uniform sampler2D tFuente; uniform float uTope;
+void main() {
+	ivec2 t = ivec2( gl_FragCoord.xy ); float a = texelFetch( tFuente, t, 0 ).a;
+	gl_FragColor = vec4( ilumSano( tFuente, t, uTope ), ilumRoto( vec3( a ) ) ? 0.5 : clamp( a, 0.0, 1.0 ) );
+}` });
+  const copiarLimpio = (de, a, tope, cara) => { mLimpia.uniforms.tFuente.value = de.texture; mLimpia.uniforms.uTope.value = tope; quad.material = mLimpia; renderer.setRenderTarget(a, cara); quad.render(renderer); };
+
   /** Reparte sondas: una por sala y varias en las largas. `libres` = posiciones con aire alrededor (sondas de luz). */
   function repartir(libres = []) {
     sondas = []; cola = []; enCurso = null; cara = 0;
@@ -106,27 +121,51 @@ void main() {
     for (const s of l) if (!cola.includes(s) && enCurso !== s) cola.push(s);
   }
 
+  /** Fotos ya hechas: { n, w, h } y su imagen. Se dan por listas; al atlas pasan al pintar, cuando su sombreador ya está. */
+  function cargar(q, imagen) {
+    if (!atlas || !imagen || q.n !== sondas.length || q.w !== atlas.width || q.h !== atlas.height) return false;
+    const t = new THREE.Texture(imagen); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+    porPoner?.dispose(); porPoner = t; cola = []; enCurso = null;
+    for (const s of sondas) { s.lista = true; escribir(s); }
+    return true;
+  }
+  function ponerFotos() {
+    if (!porPoner || !atlas) return;
+    mFotos ??= matFotos(); mFotos.uniforms.tFotos.value = porPoner;
+    const rt = renderer.getRenderTarget(), auto = renderer.autoClear, f = renderer.info.render.frame; renderer.autoClear = false;
+    atlas.viewport.set(0, 0, atlas.width, atlas.height); atlas.scissor.copy(atlas.viewport);
+    quad.material = mFotos; renderer.setRenderTarget(atlas); quad.render(renderer); renderer.setRenderTarget(rt); renderer.autoClear = auto;
+    if (renderer.info.render.frame === f) return;                    // al cargar, la nave cambia renderer.render por otro que sólo compila
+    porPoner.dispose(); porPoner = null; U.uReflPar.value.z = 1;
+  }
+
   /** Avanza las fotos pendientes: como mucho `caras` caras de cubo en este frame. */
   function avanzar(caras = 1) {
-    if (!activo || (!enCurso && !cola.length)) return false;
+    if (!activo) return false;
+    ponerFotos();
+    if (!enCurso && !cola.length) return false;
     if (!cubo) {
       cubo = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
       cubo.texture.userData = { rendimiento: { ignorar: true } };
+      rtCara = new THREE.WebGLRenderTarget(128, 128, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
       cubeCam = new THREE.CubeCamera(0.05, 2500, cubo); cubeCam.coordinateSystem = renderer.coordinateSystem; cubeCam.updateCoordinateSystem();
       cubeCam.layers.enable(CAPAS.VOLUMEN);
     }
     const rt = renderer.getRenderTarget(), auto = renderer.autoClear, pase = U.uMotor.value.y, pl = U.uPlanarPar.value.x;
     // Three elige la salida del shader por estas dos marcas: con ellas usa la misma que en pantalla
-    cubo.isXRRenderTarget = directo; cubo.texture.colorSpace = directo ? renderer.outputColorSpace : THREE.NoColorSpace; mPre.uniforms.uDecod.value = directo ? renderer.toneMappingExposure : 0;
+    rtCara.isXRRenderTarget = directo; rtCara.texture.colorSpace = directo ? renderer.outputColorSpace : THREE.NoColorSpace; mPre.uniforms.uDecod.value = directo ? renderer.toneMappingExposure : 0;
     renderer.autoClear = true; U.uMotor.value.y = 1; U.uPlanarPar.value.x = 0;
+    // quien anda por la nave (la tripulación) no sale en las fotos: se quedaría ahí parado para siempre
+    const andan = scene.children.filter(o => o.visible && o.userData.movil); andan.forEach(o => { o.visible = false; });
     try {
       for (let c = 0; c < caras; c++) {
         if (!enCurso) { enCurso = cola.shift(); cara = 0; if (!enCurso) break; cubeCam.position.set(enCurso.x + plano.origen[0], enCurso.y + plano.origen[1], enCurso.z + plano.origen[2]); cubeCam.updateMatrixWorld(true); }
-        cubo.texture.generateMipmaps = cara === 5;
-        renderer.setRenderTarget(cubo, cara); renderer.render(scene, cubeCam.children[cara]);
+        const f = renderer.info.render.frame; renderer.setRenderTarget(rtCara); renderer.render(scene, cubeCam.children[cara]);
+        if (renderer.info.render.frame === f) break;                     // sólo se ha compilado: la cara sigue pendiente
+        cubo.texture.generateMipmaps = cara === 5; copiarLimpio(rtCara, cubo, 60, cara);
         if (++cara === 6) { filtrar(enCurso); enCurso.lista = true; escribir(enCurso); enCurso = null; U.uReflPar.value.z = 1; break; }
       }
-    } finally { U.uMotor.value.y = pase; U.uPlanarPar.value.x = pl; renderer.setRenderTarget(rt); renderer.autoClear = auto; }
+    } finally { andan.forEach(o => { o.visible = true; }); U.uMotor.value.y = pase; U.uPlanarPar.value.x = pl; renderer.setRenderTarget(rt); renderer.autoClear = auto; }
     return true;
   }
   function filtrar(s) {
@@ -148,8 +187,9 @@ void main() {
     renderer.getDrawingBufferSize(tam);
     const w = Math.max(2, Math.round(tam.x * factor)), h = Math.max(2, Math.round(tam.y * factor));
     if (!rtPlano || rtPlano.width !== w || rtPlano.height !== h) {
-      rtPlano?.dispose();
-      rtPlano = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+      rtPlano?.dispose(); rtCrudo?.dispose();
+      rtCrudo = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      rtPlano = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
       rtPlano.texture.name = 'ilum.suelo';
     }
     pr.set(0, y0, 0);
@@ -168,19 +208,26 @@ void main() {
     const rt = renderer.getRenderTarget(), auto = renderer.autoClear, pase = U.uMotor.value.y;
     const vis = ocultar.map(o => o.visible); ocultar.forEach(o => { o.visible = false; });
     U.uMotor.value.y = 2; U.uPlanarPar.value.x = 0; renderer.autoClear = true;
-    try { renderer.setRenderTarget(rtPlano); renderer.render(scene, virt); }
+    try { renderer.setRenderTarget(rtCrudo); renderer.render(scene, virt); copiarLimpio(rtCrudo, rtPlano, 12); }
     finally { ocultar.forEach((o, i) => { o.visible = vis[i]; }); U.uMotor.value.y = pase; renderer.setRenderTarget(rt); renderer.autoClear = auto; }
     U.uPlanar.value = rtPlano.texture; U.uPlanarPar.value.set(1, h / (2 / camera.projectionMatrix.elements[5]), Math.log2(Math.max(w, h)), y0);
     return true;
   }
 
   return {
-    repartir, pedir, avanzar, espejo,
-    apagarEspejo() { U.uPlanarPar.value.x = 0; if (rtPlano) { rtPlano.dispose(); rtPlano = null; } },
+    repartir, pedir, cargar, ponerFotos, avanzar, espejo,
+    /** El atlas entero en una imagen, para no repetir las fotos en cada visita. null si falta alguna. */
+    async exportar() {
+      if (!atlas || !sondas.length || !sondas.every(s => s.lista)) return null;
+      const { width: w, height: h } = atlas, px = new Uint16Array(w * h * 4); renderer.readRenderTargetPixels(atlas, 0, 0, w, h, px);
+      return { n: sondas.length, w, h, imagen: await guardarFotos(px, w, h) };
+    },
+    get internos() { return [mPre, mLimpia, mFotos ??= matFotos()]; },
+    apagarEspejo() { U.uPlanarPar.value.x = 0; if (rtPlano) { rtPlano.dispose(); rtCrudo.dispose(); rtPlano = rtCrudo = null; } },
     get sondas() { return sondas; }, get pendientes() { return cola.length + (enCurso ? 1 : 0); }, get siguiente() { return enCurso || cola[0] || null; }, get atlas() { return atlas; }, get plano() { return rtPlano; },
     set activo(v) { activo = v; U.uReflPar.value.w = v ? 1 : 0; }, get activo() { return activo; },
     /** true: las fotos se pintan con la salida de pantalla (niveles sin HDR), así no se compila una variante más de cada material. */
     set directo(v) { if (v !== directo) { directo = v; if (enCurso) { cola.unshift(enCurso); enCurso = null; } } }, get directo() { return directo; },
-    dispose() { atlas?.dispose(); cubo?.dispose(); rtPlano?.dispose(); mPre.dispose(); quad.dispose(); atlas = cubo = rtPlano = null; cola = []; enCurso = null; },
+    dispose() { for (const t of [atlas, cubo, rtCara, rtPlano, rtCrudo, mPre, mLimpia, mFotos, porPoner, quad]) t?.dispose(); atlas = cubo = rtCara = rtPlano = rtCrudo = porPoner = null; cola = []; enCurso = null; },
   };
 }

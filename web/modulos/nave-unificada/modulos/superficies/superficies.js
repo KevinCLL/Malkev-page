@@ -988,6 +988,7 @@ function crearUniformsComunes() {
     uCloudH: { value: 1500 },
     uCloudCov: { value: 0 },
     uSombraNube: { value: 0 },
+    uSombraRel: { value: null }, uSombraRelP: { value: new THREE.Vector4(0, 0, 0, 1) }, uSombraRelQ: { value: new THREE.Vector2() }, // sombra del relieve (05-sombra.js)
     uPtN: { value: 0 },
     uPtPos: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Vector4(0, -1e5, 0, 1)) },
     uPtCol: { value: Array.from({ length: MAX_PUNTOS }, () => new THREE.Color(0, 0, 0)) },
@@ -1068,20 +1069,30 @@ vec3 spLampara(vec3 wp,vec3 n,vec3 albedo){
 }
 `;
 
-// Sombra de las nubes sobre el paisaje (la misma densidad que se ve en el cielo).
+// Sombra de las nubes (la misma densidad que se ve en el cielo) y del relieve lejano sobre el paisaje.
 const GLSL_SOMBRA_NUBE = /* glsl */`
 uniform sampler2D uTexN;
 uniform vec2 uCloudOff;
 uniform float uCloudH;
 uniform float uCloudCov;
 uniform float uSombraNube;
+uniform sampler2D uSombraRel;
+uniform vec4 uSombraRelP;
+uniform vec2 uSombraRelQ;
+float spSombraRelieve(vec3 wp){
+  vec2 q=(wp.xz-uSombraRelP.xy)*uSombraRelP.z; float b=max(abs(q.x),abs(q.y));
+  vec2 s=texture2D(uSombraRel,q+0.5).xy,d=wp.xz-cameraPosition.xz;
+  float y=wp.y+dot(d,d)*uSombraRelQ.y-uSombraRelQ.x-mix(s.x,s.y,uSombraRelP.w);
+  return mix(1.0,smoothstep(-4.0,-0.5,y),smoothstep(0.5,0.42,b));
+}
 float spSombraNube(vec3 wp){
-  if(uSombraNube<0.01)return 1.0;
+  float re=spSombraRelieve(wp);
+  if(uSombraNube<0.01)return re;
   vec2 p=(wp.xz-cameraPosition.xz+uSunDir.xz/max(uSunDir.y,0.15)*max(uCloudH-wp.y,60.0))*0.000105+uCloudOff;
   vec4 a=texture2D(uTexN,p);
   float n=a.r*0.56+a.g*0.30+texture2D(uTexN,p*4.7+0.31).g*0.14;
   float th=mix(0.80,0.40,uCloudCov);
-  return 1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube;
+  return re*(1.0-smoothstep(th-0.03,th+0.17,n)*uSombraNube);
 }
 `;
 
@@ -1117,6 +1128,10 @@ vec4 mvPosition=viewMatrix*spW;
 gl_Position=projectionMatrix*mvPosition;
 `;
 
+// el mapa de sombras cercano se apaga hacia su borde: si no, el corte se ve como un cuadrado que se mueve con la cámara
+const LUCES_CON_BORDE = THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= \( directLight\.visible && receiveShadow \) \? )(getShadow\( directionalShadowMap\[ i \][^;]*?\))( : 1\.0;)/, '$1mix(1.0,$2,spBordeSombra(vDirectionalShadowCoord[ i ]))$3');
+const GLSL_BORDE_SOMBRA = 'float spBordeSombra(vec4 c){ vec2 q=abs(c.xy/c.w-0.5)*2.0; return smoothstep(1.0,0.72,max(q.x,q.y)); }\n';
+
 /**
  * Parchea un material de Three para que use la atmósfera, la curvatura y las luces propias.
  * o = { uniforms, vertPars, vertNormal, vertBegin, mundo, vertFin, fragPars, color, rough, normal, emis, luz, final, sinLampara }
@@ -1133,7 +1148,8 @@ function parchear(mat, U, clave, o = {}) {
     if (o.vertBegin) vs = vs.replace('#include <begin_vertex>', o.vertBegin);
     if (o.vertNormal) vs = vs.replace('#include <beginnormal_vertex>', o.vertNormal);
     if (o.vertFin) vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + o.vertFin);
-    fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vSpWorld;\nuniform float uT;\nuniform float uDia;\n' + (o.ruido ? GLSL_RUIDO : '') + GLSL_ATMO + GLSL_SOMBRA_NUBE + GLSL_LAMPARA + (o.fragPars || ''));
+    fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vSpWorld;\nuniform float uT;\nuniform float uDia;\n' + (o.ruido ? GLSL_RUIDO : '') + GLSL_ATMO + GLSL_SOMBRA_NUBE + GLSL_BORDE_SOMBRA + GLSL_LAMPARA + (o.fragPars || ''));
+    fs = fs.replace('#include <lights_fragment_begin>', LUCES_CON_BORDE);
     if (o.color) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + o.color);
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);
@@ -1546,6 +1562,41 @@ function crearMapaLocal(campo, n = 256) {
   }
   return { uniforms: { uMapa: uT, uMapaP: uP }, update, radio: mitad * paso, dispose() { tex.dispose(); }, get pendientes() { return cola.length; } };
 }
+/* ---------------------------------------------------------------------
+   Sombra del relieve: hasta qué altura tapa el paisaje la luz en cada
+   punto, en un cuadro de unos tres kilómetros. El mapa de sombras de Three
+   solo cubre cien metros alrededor de la cámara: sin esto, la sombra de
+   una montaña se cortaba en línea recta y por el suelo se veía moverse un
+   cuadrado oscuro. Se calcula de una pasada, desde el lado de la luz
+   hacia el otro, y se rehace cuando el sol se ha movido un poco.
+   --------------------------------------------------------------------- */
+function crearSombraRelieve(campo, U, n = 192, paso = 16) {
+  // dos estados, uno por canal: el sombreador pasa del uno al otro poco a poco mientras el sol avanza, y el nuevo siempre se calcula en el que no se ve
+  let alt = null, ci = 0, cj = 0, v = 0, k = 1, dur = 1, lleva = 0, obra = null; const S = new Float32Array(n * n), luces = [V3(), V3()], y0 = Math.round(campo.suelo(0, 0));
+  const datos = new Uint16Array(n * n * 2), tex = new THREE.DataTexture(datos, n, n, THREE.RGFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; U.uSombraRel.value = tex; U.uSombraRelQ.value.set(y0, U.uCurv.value);
+  /** Las alturas de otro cuadro, por filas: conserva las que siguen dentro. */
+  function alturas(o, limite) { while (o.j < n) { const j = o.j++, b = j + o.cj - cj; for (let i = 0; i < n; i++) { const a = i + o.ci - ci; o.H[j * n + i] = alt && a >= 0 && a < n && b >= 0 && b < n ? alt[b * n + a] : campo.altura((o.ci + i) * paso, (o.cj + j) * paso); } if (now() > limite) break; } return o.j >= n; }
+  function poner(o) { alt = o.H; ci = o.ci; cj = o.cj; obra = null; }
+  function barrer(luz, canal) { // cada línea se apoya en la anterior, la que está más cerca de la luz
+    const porX = Math.abs(luz.x) >= Math.abs(luz.z), p = porX ? luz.x : luz.z, q = (porX ? luz.z : luz.x) / Math.max(1e-6, Math.abs(p)), sg = p >= 0 ? 1 : -1, baja = paso * Math.hypot(1, q) * luz.y / Math.max(1e-6, Math.hypot(luz.x, luz.z)), salto = Math.floor(q), f = q - salto, di = porX ? 1 : n, dj = porX ? n : 1;
+    for (let a = 0; a < n; a++) { const i = sg > 0 ? n - 1 - a : a, u = (i + sg) * di;
+      for (let j = 0; j < n; j++) { const o = i * di + j * dj, w = j + salto; if (!a || w < 0 || w > n - 2) { S[o] = -1e4; continue; } const o0 = u + w * dj, o1 = o0 + dj, x = Math.max(alt[o0], S[o0]), y = Math.max(alt[o1], S[o1]); S[o] = x + (y - x) * f - baja; } }
+    for (let i = 0; i < n * n; i++) datos[i * 2 + canal] = THREE.DataUtils.toHalfFloat(clamp(S[i] - y0, -9000, 9000)); tex.needsUpdate = true; luces[canal].copy(luz);
+  }
+  /** c: centro del cuadro; luz: dirección hacia el sol o la luna. Con `ms`, el primer cuadro se hace por partes: devuelve 1 mientras no esté. */
+  function update(c, luz, dt, ms = Infinity) {
+    const ni = Math.round(c.x / paso) - n / 2, nj = Math.round(c.z / paso) - n / 2, lejos = alt ? Math.max(Math.abs(ni - ci), Math.abs(nj - cj)) : 1e9, giro = 1 - luz.dot(luces[v]); lleva += dt;
+    if (lejos > n / 4 || giro > 6e-4) { // al llegar a otro sitio, o si han cambiado la hora (más de dos grados de golpe): entero y ya
+      if (lejos > 0) { if (obra?.ci !== ni || obra.cj !== nj) obra = { ci: ni, cj: nj, j: 0, H: new Float32Array(n * n) }; if (!alturas(obra, now() + ms)) return 1; poner(obra); } barrer(luz, v); k = 1; lleva = 0;
+    } else {
+      if (!obra && lejos > 9) obra = { ci: ni, cj: nj, j: 0, H: new Float32Array(n * n) }; const lista = obra && (obra.j >= n || alturas(obra, now() + 0.6)); k = Math.min(1, k + dt / dur);
+      if (k >= 1 && lista) { poner(obra); barrer(luces[v], v ^= 1); } // el mismo sol en el cuadro nuevo: no se nota el cambio
+      else if (k >= 1 && giro > 5e-6) { barrer(luz, v ^= 1); dur = clamp(lleva, 0.05, 3); lleva = 0; k = 0; } // un paso más
+    }
+    U.uSombraRelP.value.set((ci + (n - 1) / 2) * paso, (cj + (n - 1) / 2) * paso, 1 / (n * paso), v ? k : 1 - k); return 0;
+  }
+  return { update, dispose() { tex.dispose(); U.uSombraRel.value = null; } };
+}
 
 /* ---------------------------------------------------------------------
    Terreno con LOD: quadtree de trozos (chunks) alineados a una rejilla
@@ -1624,18 +1675,18 @@ const ESTILO_GLSL = {
     col=mix(cl,os,par); float fi=smoothstep(0.4915,0.4935,max(f.x,f.y))*step(0.9,wn.y); col=mix(col,vec3(0.83,0.57,0.20),fi); spEmisT+=vec3(1.0,0.62,0.22)*fi*(0.02+0.55*uNight);
     spRoughK=0.10; spRefK=0.50; spNW=wn; cav=1.0; }`,
   pixel: /* glsl */`
-  { vec2 bq=floor(q*0.5+1e-3); vec2 px=floor(q*4.0); float hp=spH2(px),hb=spH2(bq); float lado=1.0-smoothstep(0.80,0.97,wn.y); vec3 tp=mix(land/max(tono,0.12),uNieve*0.95,step(uSnow,vSpH+hb*6.0))*(0.84+0.30*hp)*(0.92+0.16*hb); { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; wn=normalize(mix(wn,fn,smoothstep(160.0,60.0,camD))); lado=1.0-smoothstep(0.90,0.985,wn.y); }
+  { vec2 bq=floor(q*0.5+1e-3); vec2 px=floor(q*4.0); float hp=spH2(px),hb=spH2(bq); float lado=1.0-smoothstep(0.80,0.97,wn.y); vec3 tp=mix(land/max(tono,0.12),uNieve*0.95,step(uSnow,vSpH+hb*6.0))*(0.84+0.30*hp)*(0.92+0.16*hb); { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))+vec3(0.0,1e-12,0.0)); if(fn.y<0.0)fn=-fn; wn=normalize(mix(wn,fn,smoothstep(160.0,60.0,camD))); lado=1.0-smoothstep(0.90,0.985,wn.y); }
     float yb=floor(vSpH*4.0); vec2 lv=abs(wn.x)>abs(wn.z)?vec2(floor(q.y*4.0),yb):vec2(floor(q.x*4.0),yb); float hl=spH2(lv); vec3 dr=mix(vec3(0.36,0.23,0.13),uRoca*1.4,smoothstep(0.35,0.6,m1.r+vSpH*0.004))*(0.75+0.45*hl);
     float cesped=step(fract(vSpH+0.001),1.0)*smoothstep(0.62,0.66,fract(vSpH)+0.12*hl); col=mix(tp,mix(dr,tp*0.9,cesped),lado); vec2 fe=abs(fract(q*0.5)-0.5); col*=1.0-0.18*smoothstep(0.485,0.497,max(fe.x,fe.y))*(1.0-lado); spNW=wn; spRoughK=0.95; cav=1.0; }`,
   papel: /* glsl */`
-  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; float hh=spFaceta(q,17.0);
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))+vec3(0.0,1e-12,0.0)); if(fn.y<0.0)fn=-fn; float hh=spFaceta(q,17.0);
     col=mix(mix(uC0,uC3,0.35+0.4*hh),hh>0.66?uC1:uC2,hh>0.45?0.62:0.0)*(0.94+0.10*m3.g+0.05*nC); col=mix(col,vec3(dot(col,vec3(0.333)))*1.15,0.12); spNW=normalize(fn+vec3(nC,0.0,m3.g-0.5)*0.05); spRoughK=0.88; cav=1.0; }`,
   vitral: /* glsl */`
   { vec2 p=vec2(q.x+vSpH*0.35,q.y-vSpH*0.25)/3.6,ip=floor(p),fp=p-ip; float d1=9.0,d2=9.0; vec2 im=vec2(0.0); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)); vec2 o=vec2(spH2(ip+g),spH2(ip+g+41.0)); float d=distance(g+o,fp); if(d<d1){d2=d1;d1=d;im=ip+g;}else if(d<d2)d2=d; }
     float hh=spH2(im+7.0),aw=fwidth(p.x)+fwidth(p.y); float vd=smoothstep(0.05,0.09+aw,d2-d1); vec3 cc=0.5+0.5*cos(6.2831*(hh*0.85+m1.r*0.6+vec3(0.0,0.33,0.67))); cc=mix(cc,spRamp4(uC0,uC1,uC2,uC3,hh)*1.6,0.45); cc*=0.75+0.5*m3.g;
     col=mix(vec3(0.018,0.016,0.022),cc*0.62,vd); spEmisT+=cc*vd*(0.05+0.42*uNight)*(0.6+0.4*sin(uT*0.4+hh*40.0)); spRoughK=mix(0.7,0.07,vd); spRefK=0.40*vd; spNW=normalize(mix(wn,normalize(wn+vec3(hh-0.5,0.0,fract(hh*7.0)-0.5)*0.25),vd)); cav=1.0; }`,
   tinta: /* glsl */`
-  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float an=atan(wn.z,wn.x)*1.27324,i0=floor(an)*0.785398,i1=i0+0.785398,ond=nC*2.4+nB*3.0; float fq=max(length(dFdx(q)),length(dFdy(q)))*0.73; float tr=mix(sin(dot(q,vec2(-sin(i0),cos(i0)))*4.6+ond),sin(dot(q,vec2(-sin(i1),cos(i1)))*4.6+ond),smoothstep(0.35,0.65,fract(an)))*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
+  { float cur=vSpH/7.0+nB*0.22; float aw=fwidth(cur); float cont=smoothstep(0.05+aw,0.02,abs(fract(cur)-0.5)-0.0*aw); float an=atan(wn.z,wn.x+1e-7)*1.27324,i0=floor(an)*0.785398,i1=i0+0.785398,ond=nC*2.4+nB*3.0; float fq=max(length(dFdx(q)),length(dFdy(q)))*0.73; float tr=mix(sin(dot(q,vec2(-sin(i0),cos(i0)))*4.6+ond),sin(dot(q,vec2(-sin(i1),cos(i1)))*4.6+ond),smoothstep(0.35,0.65,fract(an)))*0.5+0.5; float som=clamp(0.34-dot(wn,uSunDir)*0.55+slope*1.25+(r2.b-0.5)*0.7,0.0,1.0);
     float tr2=smoothstep(som*1.15,som*1.15-0.25,tr)*step(0.12,som); float man=smoothstep(0.56,0.72,m1.r*0.55+m2.g*0.5+slope*0.4); vec3 pap=vec3(0.86,0.84,0.77)*(0.94+0.08*m3.g+0.03*nC); float tin=clamp(max(cont*0.42*smoothstep(700.0,60.0,camD),mix(som*0.55,tr2*0.72,smoothstep(0.42,0.16,fq)*smoothstep(170.0,50.0,camD)))+man*0.30+smoothstep(0.35,0.8,slope)*0.35,0.0,0.96);
     col=mix(pap,vec3(0.020,0.020,0.030),tin); spNW=wn; spRoughK=0.95; cav=1.0; }`,
   acuarela: /* glsl */`
@@ -1646,7 +1697,7 @@ const ESTILO_GLSL = {
   metal: /* glsl */`
   { float lm=dot(col,vec3(0.3,0.59,0.11)),mt=uMetal.w; col=mix(mix(col,vec3(lm)*vec3(0.95,0.98,1.06),0.45),uMetal.rgb*(0.35+1.05*lm),mt); float ox=smoothstep(0.56,0.74,m2.g*0.6+m1.r*0.5)*(1.0-0.75*mt); col=mix(col,uC2*vec3(0.95,0.62,0.42)*0.8,ox*0.35); spRoughK=mix(mix(0.34,0.30+0.22*s2.b,mt),0.7,ox); spRefK=mix(0.80,0.15,ox)*(0.55+0.45*s1.a); col*=mix(mix(0.34,0.95,mt),0.9,ox); spNW=normalize(mix(wn,spNW,mix(0.40,0.62,mt))); }`,
   diamante: /* glsl */`
-  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
+  { vec3 fn=normalize(cross(dFdx(vSpWorld),dFdy(vSpWorld))+vec3(0.0,1e-12,0.0)); if(fn.y<0.0)fn=-fn; vec3 vv=normalize(vSpWorld-cameraPosition); spNW=normalize(fn+0.18*(spNW-wn)); float hh=spFaceta(q,11.0); vec3 dis=0.5+0.5*cos(6.2831*(hh+dot(fn,vv)*2.0+vec3(0.0,0.33,0.67)));
     col=mix(col,vec3(0.70,0.82,0.95),0.62)*(0.58+0.60*hh)+dis*0.10; vec2 ce=floor(q*6.0); float ch=spH2(ce); float gl=step(0.975,fract(ch*91.7+dot(vv,vec3(23.0,17.0,29.0))+uT*0.05))*smoothstep(0.30,0.05,length(fract(q*6.0)-0.5)); spEmisT+=mix(vec3(1.0),dis,0.5)*gl*4.0*(0.25+0.75*uDia)*smoothstep(70.0,4.0,camD); spRoughK=0.05; spRefK=0.80; }`,
   hexa: /* glsl */`
   { float a=2.9; vec2 h=vec2((q.x*0.57735-q.y/3.0)/a,q.y*2.0/3.0/a); vec3 c3=vec3(h.x,h.y,-h.x-h.y),rn=round(c3),df=abs(rn-c3); if(df.x>df.y&&df.x>df.z)rn.x=-rn.y-rn.z; else if(df.y>df.z)rn.y=-rn.x-rn.z; vec2 cn=vec2(a*1.73205*(rn.x+rn.y*0.5),a*1.5*rn.y); vec2 dl=abs(q-cn); float eh=max(dl.x,dl.x*0.5+dl.y*0.866)/(a*0.866); float hx=spH2(rn.xy);
@@ -1818,10 +1869,10 @@ function crearMaterialTerreno(U, P, campo, perfilU) {
 }
 
 /* --- generación de un trozo --- */
-function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
+function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true, dado = null) {
   const n = res + 1, B = 2, NS = n + 2 * B, step = size / res;
-  const H = new Float32Array(NS * NS);
-  for (let j = 0; j < NS; j++) {
+  const H = dado ? dado.H : new Float32Array(NS * NS);
+  if (!dado) for (let j = 0; j < NS; j++) {
     const z = z0 + (j - B) * step;
     for (let i = 0; i < NS; i++) H[j * NS + i] = campo.altura(x0 + (i - B) * step, z);
   }
@@ -1858,7 +1909,7 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
     // oclusión por concavidad: los valles y las grietas quedan más oscuros que las crestas
     const lap = (hAt(i - 2, j) + hAt(i + 2, j) + hAt(i, j - 2) + hAt(i, j + 2)) * 0.25 - y;
     lod[k * 3] = mStart; lod[k * 3 + 1] = mEnd; lod[k * 3 + 2] = clamp(0.92 - lap / (step * 2) * 0.9, 0, 1);
-    if (conBio) campo.bio(x, z, tmpBio);
+    if (dado) dado.bio(i, j, tmpBio); else if (conBio) campo.bio(x, z, tmpBio);
     bio[k * 4] = tmpBio[0]; bio[k * 4 + 1] = tmpBio[1]; bio[k * 4 + 2] = tmpBio[2]; bio[k * 4 + 3] = tmpBio[3];
   }
   // faldones: copia del borde hundida
@@ -1899,7 +1950,22 @@ function generarTrozo(campo, x0, z0, size, res, mStart, mEnd, conBio = true) {
   g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
   // el radio crece con la curvatura (los trozos lejanos bajan): margen amplio para no recortarlos de más
   g.boundingSphere.radius += size * 0.15 + 30;
-  return { geo: g, minY, maxY };
+  return { geo: g, minY, maxY, H, bio };
+}
+
+/**
+ * Alturas y biomas de los cuatro hijos de un trozo, en una sola rejilla: entre ellos comparten los bordes, y uno de cada cuatro puntos ya lo calculó el padre.
+ * Son un tercio menos de cuentas que hacerlos sueltos, y calcular alturas es casi todo lo que cuesta un trozo.
+ */
+function crearFamilia(campo, p, res) {
+  const paso = p.size / 2 / res, NS = res + 5, m = 2 * res + 5, mb = 2 * res + 1, n = res + 1, H = new Float32Array(m * m), bio = new Float32Array(mb * mb * 4), hecho = new Uint8Array(mb * mb), t = [0, 0, 0, 0];
+  let fila = 0; // las alturas de los cuatro son mucho trabajo para un solo fotograma: van por filas, y se siguen en el siguiente
+  return { quedan: 4, alturas(limite) { while (fila < m) { const j = fila++, z = p.z0 + (j - 2) * paso; for (let i = 0; i < m; i++) H[j * m + i] = p.H && !(i & 1) && !(j & 1) ? p.H[(1 + j / 2) * NS + 1 + i / 2] : campo.altura(p.x0 + (i - 2) * paso, z); if (now() > limite) break; } return fila >= m; }, de(cx, cz) {
+    const h = new Float32Array(NS * NS), a = cx * res, b = cz * res; for (let j = 0; j < NS; j++) h.set(H.subarray((j + b) * m + a, (j + b) * m + a + NS), j * NS);
+    return { H: h, bio(i, j, out) { i += a; j += b; const k = j * mb + i, o = k * 4;
+      if (!hecho[k]) { hecho[k] = 1; if (p.bio && !(i & 1) && !(j & 1)) { const q = ((j >> 1) * n + (i >> 1)) * 4; for (let c = 0; c < 4; c++) bio[o + c] = p.bio[q + c]; } else { campo.bio(p.x0 + i * paso, p.z0 + j * paso, t); for (let c = 0; c < 4; c++) bio[o + c] = t[c]; } }
+      out[0] = bio[o]; out[1] = bio[o + 1]; out[2] = bio[o + 2]; out[3] = bio[o + 3]; } };
+  } };
 }
 
 function crearTerreno(campo, mat, cfg) {
@@ -1910,13 +1976,13 @@ function crearTerreno(campo, mat, cfg) {
   const niveles = cfg.niveles;
   const rootSize = minSize * Math.pow(2, niveles);
   campo.pasoFino = minSize / res;
-  let usados = 0, marca = 0, pendientes = 0, generados = 0;
+  let marca = 0, pendientes = 0, generados = 0, tiempoTrozos = 0, montar1 = 0.5; // montar1: lo que tarda en montarse un trozo cuando ya tiene las alturas
   const clave = (s, ix, iz) => s + ':' + ix + ':' + iz;
   function nodo(size, ix, iz, padre) {
     const k = clave(size, ix, iz);
     let n = nodos.get(k);
     if (!n) {
-      n = { k, size, ix, iz, x0: ix * size, z0: iz * size, mesh: null, minY: padre ? padre.minY : campo.hMin - 50, maxY: padre ? padre.maxY : campo.hMax + 50, uso: 0, prio: 0 };
+      n = { k, size, ix, iz, x0: ix * size, z0: iz * size, padre, mesh: null, H: null, bio: null, familia: null, minY: padre ? padre.minY : campo.hMin - 50, maxY: padre ? padre.maxY : campo.hMax + 50, uso: 0, prio: 0, pedido: 0 };
       nodos.set(k, n);
     }
     return n;
@@ -1928,9 +1994,12 @@ function crearTerreno(campo, mat, cfg) {
     const dy = Math.max(n.minY - c.y, 0, c.y - n.maxY);
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
-  function pedir(n, d) { if (!n.mesh) { n.prio = d; cola.add(n); } }
+  function pedir(n, d) { if (n.mesh) return; n.prio = n.pedido === marca ? Math.min(n.prio, d) : d; n.pedido = marca; cola.add(n); }
   const visibles = [];
-  function visitar(n, c) {
+  const RD = Math.ceil(cfg.vista / rootSize) + 1;
+  function raices(c, fn) { const cx = Math.floor(c.x / rootSize), cz = Math.floor(c.z / rootSize); for (let iz = cz - RD; iz <= cz + RD; iz++) for (let ix = cx - RD; ix <= cx + RD; ix++) fn(nodo(rootSize, ix, iz, null), c); }
+  const lejosDe = 1e6; // lo de `luego` va detrás de todo lo que se ve
+  function visitar(n, c, extra = 0) {
     const d = distCaja(n, c);
     if (d > cfg.vista) return;
     n.uso = marca;
@@ -1938,15 +2007,26 @@ function crearTerreno(campo, mat, cfg) {
     if (partir) {
       const h = n.size / 2, ix = n.ix * 2, iz = n.iz * 2;
       const hijos = [nodo(h, ix, iz, n), nodo(h, ix + 1, iz, n), nodo(h, ix, iz + 1, n), nodo(h, ix + 1, iz + 1, n)];
-      if (hijos.every((x) => x.mesh)) { for (const x of hijos) visitar(x, c); return; }
-      for (const x of hijos) { x.uso = marca; pedir(x, distCaja(x, c)); }
+      if (hijos.every((x) => x.mesh)) { for (const x of hijos) visitar(x, c, extra); return; }
+      for (const x of hijos) { x.uso = marca; pedir(x, distCaja(x, c) + extra); }
     }
-    if (n.mesh) visibles.push(n); else pedir(n, d);
+    if (n.mesh) visibles.push(n); else pedir(n, d + extra);
   }
-  function construir(n) {
+  /** Trozos que faltan por hacer para ver el terreno entero desde `c`, con todo su detalle. */
+  function faltan(c) {
+    let s = 0; const mirar = (n, size, x0, z0, minY, maxY) => {
+      if (n) ({ minY, maxY } = n); const dx = Math.max(x0 - c.x, 0, c.x - x0 - size), dz = Math.max(z0 - c.z, 0, c.z - z0 - size), dy = Math.max(minY - c.y, 0, c.y - maxY), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d > cfg.vista) return; if (!n?.mesh) s++; if (size > minSize && d < F * size) { const h = size / 2; for (let k = 0; k < 4; k++) { const x = x0 + (k & 1) * h, z = z0 + (k >> 1) * h; mirar(nodos.get(clave(h, Math.round(x / h), Math.round(z / h))), h, x, z, minY, maxY); } }
+    };
+    raices(c, (n) => mirar(n, n.size, n.x0, n.z0, n.minY, n.maxY)); return s;
+  }
+  /** Hace un trozo; devuelve false si no ha dado tiempo antes de `limite` y hay que seguir en el próximo fotograma. */
+  function construir(n, limite) {
     const s = n.size;
     const mEnd = 2 * F * s * 0.985, mStart = mEnd * 0.72;
-    const r = generarTrozo(campo, n.x0, n.z0, s, res, mStart, mEnd);
+    const p = n.padre, f = p && (p.familia ||= crearFamilia(campo, p, res)); if (f && !f.alturas(limite)) return false;
+    const t0 = now(), r = generarTrozo(campo, n.x0, n.z0, s, res, mStart, mEnd, true, f ? f.de(n.ix & 1, n.iz & 1) : null);
+    if (f && !--f.quedan) p.familia = null; if (s > minSize) { n.H = r.H; n.bio = r.bio; }
     const m = new THREE.Mesh(r.geo, mat);
     m.matrixAutoUpdate = false; m.updateMatrix();
     m.receiveShadow = true;
@@ -1955,47 +2035,37 @@ function crearTerreno(campo, mat, cfg) {
     m.userData.nodo = n;
     n.mesh = m; n.minY = r.minY; n.maxY = r.maxY;
     grupo.add(m);
-    generados++;
+    generados++; montar1 = lerp(montar1, now() - t0, 0.1); return true;
   }
-  let ultima = null;
-  function update(c, presupuestoMs = cfg.presupuesto ?? 5) {
+  function quitar(n) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = n.H = n.bio = n.familia = null; }
+  /** `luego`: otro sitio cuyos trozos conviene ir teniendo (la llegada, durante la bajada). Se hacen cuando ya no falta ninguno de los que se ven desde `c`. */
+  function update(c, presupuestoMs = cfg.presupuesto ?? 5, luego = null) {
     marca++;
     visibles.length = 0;
-    const R = Math.ceil(cfg.vista / rootSize) + 1;
-    const cx = Math.floor(c.x / rootSize), cz = Math.floor(c.z / rootSize);
-    for (let iz = cz - R; iz <= cz + R; iz++) for (let ix = cx - R; ix <= cx + R; ix++) visitar(nodo(rootSize, ix, iz, null), c);
+    raices(c, visitar);
     for (const ch of grupo.children) ch.visible = false;
     for (const n of visibles) n.mesh.visible = true;
+    if (luego) { const v = visibles.length; raices(luego, (n, l) => visitar(n, l, lejosDe)); visibles.length = v; }
     // generar por prioridad (cercanos primero; los niveles gruesos antes que sus hijos)
-    pendientes = cola.size;
     let nuevos = 0;
     if (cola.size) {
       const lista = [...cola].sort((a, b) => (a.prio - b.prio) || (b.size - a.size));
-      const t0 = now();
+      const t0 = now(), limite = t0 + presupuestoMs;
       for (const n of lista) {
         if (n.uso !== marca) { cola.delete(n); continue; }
-        construir(n); cola.delete(n); nuevos++;
-        if (now() - t0 > presupuestoMs) break;
+        if (!construir(n, limite)) break; cola.delete(n); if (n.prio < lejosDe) nuevos++;
+        if (now() + montar1 > limite) break; // el siguiente ya no cabe
       }
-      pendientes = cola.size;
+      tiempoTrozos += now() - t0;
     }
-    pendientes += nuevos;
+    pendientes = nuevos; for (const n of cola) if (n.prio < lejosDe) pendientes++;
     // liberar trozos que no se usan desde hace rato
     if (nodos.size > cfg.maxNodos) {
       const viejos = [...nodos.values()].filter((n) => n.mesh && marca - n.uso > 90).sort((a, b) => a.uso - b.uso);
-      for (const n of viejos.slice(0, nodos.size - cfg.maxNodos)) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; nodos.delete(n.k); }
+      for (const n of viejos.slice(0, nodos.size - cfg.maxNodos)) { quitar(n); nodos.delete(n.k); }
       for (const [k, n] of nodos) if (!n.mesh && marca - n.uso > 90) nodos.delete(k);
     }
-    ultima = c.clone();
     return pendientes;
-  }
-  function regenerarZona(x, z, radio) {
-    // tras tallar cuevas: rehacer los trozos que tocan la zona
-    for (const n of nodos.values()) {
-      if (!n.mesh) continue;
-      const dx = Math.max(n.x0 - x, 0, x - (n.x0 + n.size)), dz = Math.max(n.z0 - z, 0, z - (n.z0 + n.size));
-      if (Math.hypot(dx, dz) < radio) { grupo.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; }
-    }
   }
   function dispose() {
     for (const n of nodos.values()) if (n.mesh) n.mesh.geometry.dispose();
@@ -2003,7 +2073,9 @@ function crearTerreno(campo, mat, cfg) {
     grupo.clear();
   }
   return {
-    grupo, update, dispose, regenerarZona,
+    grupo, update, dispose, faltan,
+    /** Lo que tarda de media un trozo en este equipo, en milisegundos. */
+    get coste() { return generados ? tiempoTrozos / generados : 0; },
     get pendientes() { return pendientes; }, get generados() { return generados; },
     get visibles() { return visibles.length; }, rootSize,
   };
@@ -2110,7 +2182,7 @@ void main(){
     float lat=dot(n,uPadreAxis);
     vec3 e1=normalize(cross(uPadreAxis,vec3(0.31,0.12,0.94)));
     vec3 e2=cross(uPadreAxis,e1);
-    float u0=atan(dot(n,e2),dot(n,e1))*0.15915494;
+    float u0=atan(dot(n,e2),dot(n,e1)+1e-7)*0.15915494;
     float u1=fract(u0+0.5)-0.5; u0=fract(u0);
     float uu=fwidth(u0)<fwidth(u1)+1e-4?u0:u1;
     float lt=asin(clamp(lat,-1.0,1.0))*0.6366;
@@ -2124,7 +2196,7 @@ void main(){
     vec3 pc=spRamp6(tt)*(0.82+0.36*a2.g);
     // tormenta ovalada
     vec2 tq=vec2(fract(uu-0.18+uT*0.0004)-0.5,lt+0.28); float td=length(tq*vec2(5.2,11.0));
-    float gi=0.5+0.5*sin(td*16.0-atan(tq.y*2.0,tq.x)*2.0+a2.r*4.0);
+    float gi=0.5+0.5*sin(td*16.0-atan(tq.y*2.0,tq.x+1e-7)*2.0+a2.r*4.0);
     pc=mix(pc,mix(uPadreCols[0],uPadreCols[4],0.35+0.5*gi)*1.15,smoothstep(1.0,0.72,td)*0.85);
     float ndl=dot(n,uSunDir);
     float luz=smoothstep(-0.10,0.45,ndl)*0.95+0.025;
@@ -2438,7 +2510,7 @@ function crearCielo(P, U, cfg) {
   const dirNoche = luzGal.clone();
   const colNoche = new THREE.Color(0.55, 0.60, 1.0);
 
-  const _sd = V3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = V3(), _up = V3(), _c = V3(), _luz = V3(), _gr = new THREE.Color();
+  const _sd = V3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _r = V3(), _up = V3(), _c = V3(), _luz = V3(), _fo = V3(), _fd = V3(), _gr = new THREE.Color();
   const estado = { dia: 1, elev: 0, eclipse: 0, flash: 0, crep: 0, siguienteRayo: 4 + rng() * 10, exposicion: 1 };
   function direccionCuerpo(H, decl, out) {
     // H: ángulo horario (0 = mediodía). Sur en el meridiano: M = (0, cos lat, sin lat)
@@ -2513,7 +2585,8 @@ function crearCielo(P, U, cfg) {
     // la luz sigue al jugador para las sombras, a saltos de un téxel para que no tiemblen
     _r.set(0, 1, 0).cross(_luz).normalize(); _up.copy(_luz).cross(_r).normalize();
     const texel = (2 * extS) / (cfg.sombras || 1024);
-    const a = Math.round(cam.dot(_r) / texel) * texel, b = Math.round(cam.dot(_up) / texel) * texel, c = cam.dot(_luz);
+    _fo.copy(cam); if (extra.foco) { _fd.copy(extra.foco).sub(cam); _fd.addScaledVector(_luz, -_fd.dot(_luz)); _fo.addScaledVector(_fd, Math.min(1, 0.4 * extS / Math.max(1e-3, _fd.length()))); } // al bajar, corrida hacia la plataforma: caben la lanzadera y el sitio donde se posa
+    const a = Math.round(_fo.dot(_r) / texel) * texel, b = Math.round(_fo.dot(_up) / texel) * texel, c = _fo.dot(_luz);
     _c.set(0, 0, 0).addScaledVector(_r, a).addScaledVector(_up, b).addScaledVector(_luz, c);
     sol.position.copy(_c).addScaledVector(_luz, 420);
     sol.target.position.copy(_c);
@@ -2577,7 +2650,7 @@ function crearCielo(P, U, cfg) {
     for (const l of lunas) l.m.material.dispose();
     sol.shadow?.map?.dispose?.(); sol.dispose?.(); hemi.dispose?.();
   }
-  return { grupo, sol, hemi, domo, actualizar, relampago, dispose, estado, eje, uniforms: u, padreDir, lunas };
+  return { grupo, sol, hemi, domo, actualizar, relampago, dispose, estado, eje, uniforms: u, padreDir, lunas, luz: _luz };
 }
 
 /* ---------------------------------------------------------------------
@@ -3515,7 +3588,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
         if(uObra.y>0.5){ float vt=texture2D(uTexN,vSpLoc.xy*0.05+vSpLoc.zz*0.031+og*0.12).b; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.45+0.12,smoothstep(0.35,0.95,vt)*0.55); }
         if(vSpDat.w>1.9&&abs(vSpLN.y)<0.5){
           // fachada: plantas de 3,4 m y ventanas de 2,2 m
-          float lado=abs(vSpLN.x)>0.707?vSpLoc.z:vSpLoc.x; if(abs(abs(vSpLN.x)-0.5)<0.45&&abs(vSpLN.z)>0.1&&abs(vSpLN.x)>0.1)lado=atan(vSpLoc.z,vSpLoc.x)*length(vSpLoc.xz);
+          float lado=abs(vSpLN.x)>0.707?vSpLoc.z:vSpLoc.x; if(abs(abs(vSpLN.x)-0.5)<0.45&&abs(vSpLN.z)>0.1&&abs(vSpLN.x)>0.1)lado=atan(vSpLoc.z,vSpLoc.x+1e-7)*length(vSpLoc.xz);
           vec2 cu=vec2(lado/2.2,vSpAlt/3.4); vec2 ci=floor(cu),cf=fract(cu); vec2 aw=fwidth(cu);
           float ma=smoothstep(0.10-aw.x,0.10+aw.x,cf.x)*smoothstep(0.90+aw.x,0.90-aw.x,cf.x)*smoothstep(0.22-aw.y,0.22+aw.y,cf.y)*smoothstep(0.86+aw.y,0.86-aw.y,cf.y);
           float lejos=smoothstep(0.35,1.1,max(aw.x,aw.y)); ma=mix(ma,0.5,lejos);
@@ -3540,7 +3613,7 @@ function crearMateriales(P, U, uPerfil, mapa) {
 }
 
 /* --- reparto por casillas --- */
-function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
+function* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const grupo = new THREE.Group(); grupo.name = 'sp-flora';
   const rng = makeRng(P.seed, 'flora');
   const { lista: especies, C } = crearEspecies(P, rng);
@@ -3555,7 +3628,7 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
   const lotes = []; // uno por especie·variante·nivel
   for (const [id, c] of Object.entries(CAPAS)) { c.id = id; c.sal = { x: 11, g: 22, m: 33, c: 44 }[id]; c.esp = []; c.casillas = new Map(); c.cola = []; c.listas = 0; }
   const libre = P.estilo === 'tablero' ? 1 : 0;
-  especies.forEach((e, i) => {
+  for (const [i, e] of especies.entries()) {
     e.i = i; const c = CAPAS[e.capa]; const corto = e.capa === 'c' || e.capa === 'm'; const mat = mats.para(e, c.radio, corto && !['roca', 'cristal', 'obra', 'hueso', 'plano', 'metal', 'marmol'].includes(e.mat));
     const D0 = clamp(e.talla * 5.2, 11, 150) * lerp(0.6, 1, K); e.d0 = D0; e.d1 = D0 * 3.4; e.niveles = c.radio > e.d1 * 1.02 ? 3 : c.radio > D0 * 1.02 ? 2 : 1;
     e.lotes = [];
@@ -3567,8 +3640,8 @@ function crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa) {
       }
       e.lotes.push(lod);
     }
-    c.esp.push(e);
-  });
+    c.esp.push(e); yield;
+  }
   function crecer(L, cap) {
     const viejo = L.mesh; const m = new THREE.InstancedMesh(L.geo, L.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (viejo) { m.instanceMatrix.array.set(viejo.instanceMatrix.array.subarray(0, L.n * 16)); grupo.remove(viejo); viejo.dispose(); }
@@ -4362,7 +4435,7 @@ function crearLibelula(P, U, uP, Q) {
       float pz=vDat.w,rug=vDat.x; vec4 cN=texture2D(uTexN,vSpLoc.xz*0.23+vSpLoc.y*0.13)*0.55+texture2D(uTexN,vSpLoc.zy*0.87+0.3)*0.45;
       float aw=length(fwidth(vSpLoc))*0.8;
       if(pz>0.5&&pz<1.5){ // chapa: anillos, costuras y remaches
-        float rr=length(vSpLoc.xy),an=atan(vSpLoc.y,vSpLoc.x);
+        float rr=length(vSpLoc.xy),an=atan(vSpLoc.y,vSpLoc.x+1e-7);
         float dz=abs(fract(vSpLoc.z/0.47+0.11)-0.5)*0.47,da=abs(fract(an*1.2732395+0.5)-0.5)*0.7853982*rr;
         float cerca=1.0-smoothstep(0.012,0.05,aw),j=(1.0-smoothstep(0.004,0.005+aw*1.3,min(dz,da)))*cerca;
         float re=smoothstep(0.0065+aw,0.004,length(vec2((fract(an*rr/0.062)-0.5)*0.062,dz-0.026)))*(1.0-smoothstep(0.004,0.011,aw));
@@ -4479,13 +4552,13 @@ function crearBase(P, U, campo, opts, uPerfil, Q) {
       cN=texture2D(uTexN,vSpLoc.xz*0.043)*0.6+texture2D(uTexN,vSpLoc.zx*0.21+0.3)*0.4;
       // planchas: anillos y radios, con junta fina
       const float PL=${(flota ? 2.6 : R / 6).toFixed(4)},BORDE=${(R - 1.25 * Math.sqrt(f)).toFixed(3)};
-      float an=atan(vSpLoc.z,vSpLoc.x)/6.2831853; float ani=floor(cr/PL); float nr=max(6.0,floor(ani*6.0)); vec2 pl=vec2(fract(cr/PL)*PL,fract(an*nr+ani*0.37)*6.2831853*cr/nr); vec2 fin=vec2(PL,6.2831853*cr/nr)-pl; vec2 aw=fwidth(vSpLoc.xz)*1.2;
+      float an=atan(vSpLoc.z,vSpLoc.x+1e-7)/6.2831853; float ani=floor(cr/PL); float nr=max(6.0,floor(ani*6.0)); vec2 pl=vec2(fract(cr/PL)*PL,fract(an*nr+ani*0.37)*6.2831853*cr/nr); vec2 fin=vec2(PL,6.2831853*cr/nr)-pl; vec2 aw=fwidth(vSpLoc.xz)*1.2;
       float junta=1.0-smoothstep(0.012,0.028+aw.x+aw.y,min(min(pl.x,pl.y),min(fin.x,fin.y))); junta*=1.0-smoothstep(0.05,0.35,aw.x+aw.y);
       float idp=fract(sin(ani*17.3+floor(an*nr+ani*0.37)*7.7)*4375.5);
       vec3 base=mix(vec3(0.085,0.080,0.115),vec3(0.150,0.140,0.190),idp)*(0.65+0.7*cN.g);
       base=mix(base,vec3(0.02),junta*0.62);
       float bar=step(BORDE,cr)*step(0.5,fract(an*${flota ? 96 : 60}.0)); base=mix(base,mix(vec3(0.02),vec3(0.55,0.42,0.10),bar),step(BORDE,cr)*0.75);
-      float dA=distance(vSpLoc.xz,uAsc.xz); float ba2=step(0.5,fract((atan(vSpLoc.z-uAsc.z,vSpLoc.x-uAsc.x)/6.2831853)*24.0)); base=mix(base,mix(vec3(0.02),vec3(0.5,0.45,0.75),ba2),smoothstep(1.12,1.08,dA)*smoothstep(0.80,0.84,dA)*0.85);
+      float dA=distance(vSpLoc.xz,uAsc.xz); float ba2=step(0.5,fract((atan(vSpLoc.z-uAsc.z,vSpLoc.x-uAsc.x+1e-7)/6.2831853)*24.0)); base=mix(base,mix(vec3(0.02),vec3(0.5,0.45,0.75),ba2),smoothstep(1.12,1.08,dA)*smoothstep(0.80,0.84,dA)*0.85);
       base=mix(base,vec3(0.62,0.60,0.72)*(0.6+0.5*cN.r),cDec.r*(0.55+0.45*smoothstep(0.25,0.5,cN.b)));
       base=mix(base,base*0.6+uZenith*0.02,smoothstep(${(9 * f).toFixed(1)},${(2 * f).toFixed(1)},cr)*0.4);
       diffuseColor.rgb=base;`,
@@ -4538,7 +4611,7 @@ function crearBase(P, U, campo, opts, uPerfil, Q) {
     update(dt, cam, ec) {
       tEx += dt; lib.update(dt, tEx, est, cam); est.act = lerp(est.act, est.posada ? 0 : 1, damp(2, dt)); uC.uAct.value = est.act;
       const d = _v.set(cam.x, 0, cam.z).length(); matH.uniforms.uK.value = smooth(45, 170, d) * lerp(0.22, 0.5, U.uNight.value); haz.visible = matH.uniforms.uK.value > 0.005; haz.scale.x = haz.scale.z = clamp(d / 260, 0.6, 5);
-      if (est.tPolvo < 5) { est.tPolvo += dt; const k = est.tPolvo / 5; matPol.uniforms.uK.value = easeOut(k); matPol.uniforms.uF.value = smooth(0, 0.08, k) * Math.pow(1 - k, 1.4); } else polvo.visible = false;
+      if (est.tPolvo < 5) { est.tPolvo += dt; const k = Math.min(1, est.tPolvo / 5); matPol.uniforms.uK.value = easeOut(k); matPol.uniforms.uF.value = smooth(0, 0.08, k) * Math.pow(1 - k, 1.4); } else polvo.visible = false;
     },
     dispose() { for (const b of basura) b.dispose?.(); lib.dispose(); },
   };
@@ -4711,14 +4784,15 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   }
   const PUESTO = V3(); { let mejor = -1e9; for (let i = 0; i < 24; i++) { const a = base.rumbo + i / 24 * TAU, x = Math.cos(a) * 9.6, z = Math.sin(a) * 9.6; const n = -Math.abs(Math.cos(a) * adelante.x + Math.sin(a) * adelante.z) * 3 - (Math.cos(a) * visAd.x + Math.sin(a) * visAd.z) * 1.5; if (n > mejor) { mejor = n; PUESTO.set(x, base.yD + 1.25, z); } } }
   const OJO0 = V3(base.puerta.x, 0, base.puerta.z), CAB = V3(1.0, 0.1, -1.5).applyAxisAngle(V3(0, 1, 0), base.rumbo).add(V3(0, yB, 0)); // junto a la cabina: por ahí se sale y se entra
+  const salta = () => T.saltar && (!opts._lista || opts._lista()); // el suelo de la llegada se hace durante la bajada: quien la salta espera a que esté
   function reglas(dt) {
     t += dt; const n = base.nave, e = base.est;
     if (modo === 'entrada') {
       const D = 6.4, k = clamp(t / D, 0, 1), kk = 1 - Math.pow(1 - k, 1.7); e.posada = false; e.tren = 0; e.rampa = 0; e.cola = 1; e.vel = lerp(0.55, 0.12, kk); e.alas = smooth(0.42, 0.98, k); camEntrada(kk, dt, t === dt); const calor = clamp(P.densAtmo, 0, 1) * smooth(0.02, 0.12, k) * (1 - smooth(0.32, 0.52, k)); hud?.cine({ texto: calor > 0.25 ? 'Entrada atmosférica' : `Piloto automático · aproximación a ${P.nombre}`, sub: calor > 0.25 ? `Casco a ${fmtNum(900 + 1400 * calor)} °C` : `Altitud ${fmtNum(Math.max(0, n.position.y - base.yD - base.EJE))} m`, calor });
-      const sac = calor * 0.35 + 0.02; camera.position.x += (Math.random() - 0.5) * sac; camera.position.y += (Math.random() - 0.5) * sac; audio?.motor?.(0.5 + calor * 0.5); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'descenso');
+      const sac = calor * 0.35 + 0.02; camera.position.x += (Math.random() - 0.5) * sac; camera.position.y += (Math.random() - 0.5) * sac; audio?.motor?.(0.5 + calor * 0.5); if (k >= 1 || salta()) return fase(salta() ? 'a-tierra' : 'descenso');
     } else if (modo === 'descenso') {
       const D = 4.4, k = clamp(t / D, 0, 1), kk = easeOut(k); e.posada = false; e.tren = smooth(0.12, 0.5, k); e.alas = 1; e.rampa = 0; e.cola = 1 - 0.55 * smooth(0.7, 1, k); e.vel = lerp(0.34, 0.04, k); n.position.set(0, yB + 19 * (1 - kk), 0); n.rotation.set(0.06 * (1 - k), base.rumbo + 0.5 * lado * (1 - ease(k)), Math.sin(t * 1.7) * 0.035 * (1 - k), 'YXZ'); if (k > 0.36 && !T.polvo) { T.polvo = true; base.levantarPolvo(); }
-      camera.position.copy(PUESTO); camera.position.y += Math.sin(t * 0.7) * 0.03; MIR.copy(n.position); MIR.y -= 0.35; mirarA(MIR); hud?.cine({ texto: 'La Libélula saca las patas', sub: `Altitud ${fmtNum(19 * (1 - kk), 1)} m · ${P.nombre}` }); audio?.motor?.(0.75 * (1 - k * 0.6)); if (k >= 1 || T.saltar) return fase(T.saltar ? 'a-tierra' : 'desembarco');
+      camera.position.copy(PUESTO); camera.position.y += Math.sin(t * 0.7) * 0.03; MIR.copy(n.position); MIR.y -= 0.35; mirarA(MIR); hud?.cine({ texto: 'La Libélula saca las patas', sub: `Altitud ${fmtNum(19 * (1 - kk), 1)} m · ${P.nombre}` }); audio?.motor?.(0.75 * (1 - k * 0.6)); if (k >= 1 || salta()) return fase(salta() ? 'a-tierra' : 'desembarco');
     } else if (modo === 'desembarco') {
       const D = 2.8, k = clamp(t / D, 0, 1), kk = ease(k); e.rampa = smooth(0, 0.2, k); pos.set(OJO0.x, base.yD, OJO0.z); st.ojo = pos.y; _a.set(pos.x, pos.y + OJO, pos.z); camera.position.copy(CAB).lerp(_a, kk); camera.position.y += Math.sin(kk * Math.PI) * 0.22; camera.rotation.set(st.pitch, st.yaw, 0); hud?.cine({ texto: P.nombre, sub: P.tipoNombre, grande: true }); if (k >= 1 || (T.saltar && t > 0.3)) return fase('a-tierra');
     } else if (modo === 'embarque') { // por la escalerilla, hasta la cabina
@@ -4761,7 +4835,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
     st, pos, descubiertos,
     get modo() { return modo; }, get embarcado() { return !terrenal(); }, get mira() { return mira.obj; }, get escaneo() { return escaneo; }, get cercaNave() { return terrenal() && juntoPuerta(); }, get totalEspecies() { return Math.max(totalEsp, descubiertos.size); },
     /** Dónde interesa tener el detalle cargado (la plataforma, durante las secuencias). */
-    foco(fase0) { return modo === 'cargando' ? (fase0 ? _c.set(0, base.yD + 2, 0) : null) : null; }, sitio: V3(0, base.yD + 3, 0),
+    sitio: V3(0, base.yD + 3, 0), directo, get prisa() { return T.saltar && !salta(); },
     enSecuencia: () => !terrenal() && modo !== 'desembarco',
     empezar() { if (directo) { fase('a-tierra'); return 'a-pie'; } if (hud) hud.cine({ texto: `Piloto automático · aproximación a ${P.nombre}`, sub: '' }); return fase('entrada'); },
     update(dt, estado) {
@@ -4961,7 +5035,7 @@ void main(){
   else if(uTipo==1)a=smoothstep(1.0,0.25,r);
   else if(uTipo==2){ a=exp(-r*r*9.0)+exp(-r*r*2.6)*0.22-0.02; }
   else if(uTipo==3){ float w=0.55*(1.0-vQ.y*vQ.y); a=smoothstep(w,w-0.08,abs(vQ.x)); c*=0.8+0.4*smoothstep(0.02,0.07,abs(vQ.x)); }
-  else if(uTipo==4){ float an=atan(vQ.y,vQ.x); a=smoothstep(0.62,0.93,r)*smoothstep(1.0,0.95,r)*0.75+smoothstep(0.22,0.05,length(vQ-vec2(-0.35,0.4)))*0.9+smoothstep(1.0,0.9,r)*0.05; c*=0.55+0.75*(0.5+0.5*cos(6.2831*(r*1.6+an*0.25+uT*0.12+vH)+vec3(0.0,2.1,4.2))); }
+  else if(uTipo==4){ float an=atan(vQ.y,vQ.x+1e-7); a=smoothstep(0.62,0.93,r)*smoothstep(1.0,0.95,r)*0.75+smoothstep(0.22,0.05,length(vQ-vec2(-0.35,0.4)))*0.9+smoothstep(1.0,0.9,r)*0.05; c*=0.55+0.75*(0.5+0.5*cos(6.2831*(r*1.6+an*0.25+uT*0.12+vH)+vec3(0.0,2.1,4.2))); }
   else { float x=abs(vQ.x),y=abs(vQ.y),ro=smoothstep(0.30,0.24,x+y*0.75); a=ro+exp(-(x*y)*160.0)*exp(-r*4.2)*0.8; c=mix(c,c*3.2,exp(-r*7.0)); }
   a*=vC.a*uAlfa; if(a<0.004)discard;
   gl_FragColor=vec4(mix(spAtmo(c,vSpWorld),c,vAd),1.0);
@@ -5310,7 +5384,7 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
   }
 
   /* ---------- el campo de distancias y su rejilla ---------- */
-  function construir(pl, k) {
+  function* construir(pl, k) {
     const r = makeRng(P.seed, 'dentro' + k), tema = temaDe(r), A = pl.salas[0], vox = { alta: 0.5, media: 0.62, baja: 0.85 }[Q.nivelCueva] || 0.55, amp = { hielo: 0.75, lava: 0.65, gruta: 1.15, setas: 1.1, geoda: 0.95 }[tema];
     const conLago = tema !== 'lava' && (tema === 'hielo' || (P.temperatura > -20 && P.temperatura < 110)) && P.estilo !== 'metal'; const pr = Math.min(A.rx, A.rz) * r.range(0.40, 0.52), pa = Math.atan2(A.s, A.c) + r.range(1.9, 4.3), poza = conLago || tema === 'lava' ? { x: A.x + Math.cos(pa) * A.rx * 0.36, z: A.z + Math.sin(pa) * A.rz * 0.36, r: pr, y: A.f - 0.22, lava: tema === 'lava' } : null;
     let sima = null; { const xs = A.x + (poza ? (poza.x - A.x) * 0.8 : r.range(-2, 2)), zs = A.z + (poza ? (poza.z - A.z) * 0.8 : r.range(-2, 2)), h = campo.altura(xs, zs), alto = A.cy + A.ry; if (h - alto < 17 && Math.hypot(xs - pl.x0, zs - pl.z0) > 14) sima = { x: xs, z: zs, r: r.range(1.7, 2.4), y0: A.cy, y1: h + 2.5, h }; }
@@ -5325,19 +5399,32 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
       for (const s of pl.salas) { const ex = x - s.x, ez = z - s.z, lx = ex * s.c + ez * s.s, lz = -ex * s.s + ez * s.c, ly = y - s.cy, k0 = Math.sqrt((lx / s.rx) ** 2 + (ly / s.ry) ** 2 + (lz / s.rz) ** 2), k1 = Math.sqrt((lx / (s.rx * s.rx)) ** 2 + (ly / (s.ry * s.ry)) ** 2 + (lz / (s.rz * s.rz)) ** 2); a = smaxK(a, k0 < 1e-4 ? s.ry : k0 * (1 - k0) / k1, 2.4); }
       if (sima && y > sima.y0) a = smaxK(a, sima.r + 0.14 - Math.hypot(x - sima.x, z - sima.z), 1.3); return a;
     }
-    function paso(x, y, z) { // por aquí siempre se cabe, diga lo que diga el ruido
-      let a = -9; for (const t of pl.tramos) { const ux = t.bx - t.ax, uy = t.fb - t.fa, uz = t.bz - t.az, h = clamp(((x - t.ax) * ux + (y - t.fa - 1.2) * uy + (z - t.az) * uz) / (ux * ux + uy * uy + uz * uz), 0, 1), ex = x - t.ax - ux * h, ey = y - t.fa - 1.2 - uy * h, ez = z - t.az - uz * h, d = 1.42 - Math.sqrt(ex * ex + ey * ey * 0.8 + ez * ez); if (d > a) a = d; } return a;
-    }
     // suelo: el del tramo o la sala más cercanos, fundidos, con el hueco del lago
     const piso = new Float32Array(nx * nz), sd = new Float32Array(nx * nz); for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) { const x = x0 + a * vox, z = z0 + c * vox; let sw = 0, sf = 0, ss = 0; for (const t of pl.tramos) { const ux = t.bx - t.ax, uz = t.bz - t.az, h = clamp(((x - t.ax) * ux + (z - t.az) * uz) / (ux * ux + uz * uz || 1), 0, 1), d = Math.hypot(x - t.ax - ux * h, z - t.az - uz * h), w = 1 / Math.pow(0.35 + Math.max(0, d - 0.6), 4); sw += w; sf += w * lerp(t.fa, t.fb, h); ss += w * lerp(t.s0, t.s1, h); } for (const s of pl.salas) { const d = Math.max(0, Math.hypot(x - s.x, z - s.z) - Math.min(s.rx, s.rz) * 0.6), w = 1 / Math.pow(0.35 + d, 4); sw += w; sf += w * s.f; ss += w * s.s0; } const s = ss / sw, m = smooth(4, 9, s); let f = sf / sw + (N.n2(x / 3.3, z / 3.3) * 0.17 + N.n2(x / 1.15, z / 1.15) * 0.05) * m; if (poza) f -= 1.2 * smooth(poza.r, poza.r * 0.5, Math.hypot(x - poza.x, z - poza.z) + N.n2(x / 4.1 + 3, z / 4.1) * 1.3); piso[c * nx + a] = f; sd[c * nx + a] = s; }
-    const F = new Float32Array(nx * ny * nz), B = 5, rb = B * vox * 0.87, Umb = rb + amp * 1.4 + 0.9; const f3 = { hielo: 7.5, lava: 6.5, geoda: 4.6 }[tema] || 6.2, techoS = sima ? sima.h : 1e9;
-    for (let kz = 0; kz < nz; kz += B) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
-      const cx = x0 + (kx + B / 2) * vox, cy = y0 + (ky + B / 2) * vox, cz = z0 + (kz + B / 2) * vox, d = hueco(cx, cy, cz); const X = Math.min(nx, kx + B), Y = Math.min(ny, ky + B), Z = Math.min(nz, kz + B); const lejos = d < -Umb;
-      for (let c = kz; c < Z; c++) for (let b = ky; b < Y; b++) for (let a = kx; a < X; a++) {
-        const o = (c * ny + b) * nx + a; if (lejos) { F[o] = -2; continue; } const x = x0 + a * vox, y = y0 + b * vox, z = z0 + c * vox, u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; const m = (u < 9 ? smooth(1.5, 8, Math.max(u, (sd[c * nx + a] - 3) * 0.8)) : 1) * (sima ? smooth(0.2, 3, techoS - y) * (y > sima.y0 ? smooth(0.2, 3.2, Math.hypot(x - sima.x, z - sima.z) - sima.r) : 1) : 1); let v = hueco(x, y, z);
-        if (v > -Umb) { let q = N.n3(x / f3, y / (f3 * 0.8), z / f3) * amp + N.n3(x / 2.3, y / 1.9, z / 2.3) * amp * 0.34; if (tema === 'geoda') q = q * 0.7 + (Math.abs(N.n3(x / 3.1, y / 3.1, z / 3.1)) - 0.3) * 0.9; else if (tema === 'lava') q += Math.sin(y * 3.1 + N.n2(x / 5, z / 5)) * 0.10; v += q * m; if (v < 1.4) v = smaxK(v, paso(x, y, z), 0.5); }
-        v = sminK(v, y - piso[c * nx + a], 0.12 + 0.75 * m); for (const k of cols) { const hx = x - k.x, hz = z - k.z, dd = hx * hx + hz * hz; if (dd > 9) continue; const t = clamp((y - k.f) / k.h, 0, 1), rc = k.r * (0.55 + 1.25 * Math.pow(Math.abs(2 * t - 1), 2.3)) + Math.sin(y * 4 + k.w) * 0.05 + N.n3(x / 1.3, y / 2.2, z / 1.3) * 0.13; v = sminK(v, Math.sqrt(dd) - rc, 0.7); }
-        F[o] = clamp(v, -2, 3);
+    // por columnas de la planta: cuánto ruido se deja, lo lejos que cae la sima y si hay un pilar cerca
+    const F = new Float32Array(nx * ny * nz).fill(-2), B = 5, rb = B * vox * 0.87, Qm = amp * 1.4 + 0.9, f3 = { hielo: 7.5, lava: 6.5, geoda: 4.6 }[tema] || 6.2, techoS = sima ? sima.h : 1e9;
+    const mP = new Float64Array(nx * nz), dS = new Float64Array(nx * nz), mS = new Float64Array(nx * nz), hayCol = new Uint8Array(nx * nz); for (let c = 0; c < nz; c++) for (let a = 0; a < nx; a++) { const q = c * nx + a, x = x0 + a * vox, z = z0 + c * vox, u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; mP[q] = u < 9 ? smooth(1.5, 8, Math.max(u, (sd[q] - 3) * 0.8)) : 1; if (sima) { dS[q] = Math.hypot(x - sima.x, z - sima.z); mS[q] = smooth(0.2, 3.2, dS[q] - sima.r); } for (const k of cols) if ((x - k.x) ** 2 + (z - k.z) ** 2 <= 9) hayCol[q] = 1; }
+    // por bloques: los que quedan lejos de todo hueco son roca maciza, y en los demás solo cuentan los tramos que llegan hasta ellos
+    const nT = pl.tramos.length, W = 14, T = new Float64Array(nT * W), cerca = new Int32Array(nT), enC = new Float64Array(nT); pl.tramos.forEach((t, i) => { const ux = t.bx - t.ax, uy = t.by - t.ay, uz = t.bz - t.az, uf = t.fb - t.fa, l2 = ux * ux + uy * uy + uz * uz; T.set([t.ax, t.ay, t.az, ux, uy, uz, l2, t.ra, t.rb - t.ra, t.fa, uf, ux * ux + uf * uf + uz * uz, rb * (1 + Math.abs(t.rb - t.ra) / Math.sqrt(l2))], i * W); });
+    const nS = pl.salas.length, SL = new Float64Array(nS * 4);
+    for (let kz = 0; kz < nz; kz += B, yield) for (let ky = 0; ky < ny; ky += B) for (let kx = 0; kx < nx; kx += B) {
+      const cx = x0 + (kx + B / 2) * vox, cy = y0 + (ky + B / 2) * vox, cz = z0 + (kz + B / 2) * vox; if (hueco(cx, cy, cz) < -rb - Qm) continue; const X = Math.min(nx, kx + B), Y = Math.min(ny, ky + B), Z = Math.min(nz, kz + B);
+      let alMenos = -1e3, n = 0; for (let i = 0, p = 0; i < nT; i++, p += W) { const ax = cx - T[p], ay = cy - T[p + 1], az = cz - T[p + 2], h = clamp((ax * T[p + 3] + ay * T[p + 4] + az * T[p + 5]) / T[p + 6], 0, 1), ex = ax - T[p + 3] * h, ey = ay - T[p + 4] * h, ez = az - T[p + 5] * h; enC[i] = T[p + 7] + T[p + 8] * h - Math.sqrt(ex * ex + ey * ey + ez * ez); alMenos = Math.max(alMenos, enC[i] - T[p + 12]); } for (let i = 0; i < nT; i++) if (enC[i] + T[i * W + 12] > alMenos - 3) cerca[n++] = i * W;
+      for (let c = kz; c < Z; c++) for (let a = kx; a < X; a++) {
+        const q = c * nx + a, x = x0 + a * vox, z = z0 + c * vox, f = piso[q], col = hayCol[q] === 1; for (let i = 0; i < nS; i++) { const s = pl.salas[i], ex = x - s.x, ez = z - s.z, lx = ex * s.c + ez * s.s, lz = -ex * s.s + ez * s.c; SL[i * 4] = (lx / s.rx) ** 2; SL[i * 4 + 1] = (lz / s.rz) ** 2; SL[i * 4 + 2] = (lx / (s.rx * s.rx)) ** 2; SL[i * 4 + 3] = (lz / (s.rz * s.rz)) ** 2; }
+        for (let b = Math.max(ky, Math.ceil((f - 2 - y0) / vox)), o = (c * ny + b) * nx + a; b < Y; b++, o += nx) {
+          const y = y0 + b * vox, yp = y - f, m = sima ? mP[q] * (smooth(0.2, 3, techoS - y) * (y > sima.y0 ? mS[q] : 1)) : mP[q]; let v = -1e3;
+          for (let i = 0; i < n; i++) { const p = cerca[i], ax = x - T[p], ay = y - T[p + 1], az = z - T[p + 2]; let h = (ax * T[p + 3] + ay * T[p + 4] + az * T[p + 5]) / T[p + 6]; h = h < 0 ? 0 : h > 1 ? 1 : h; const ex = ax - T[p + 3] * h, ey = ay - T[p + 4] * h, ez = az - T[p + 5] * h; v = smaxK(v, T[p + 7] + T[p + 8] * h - Math.sqrt(ex * ex + ey * ey + ez * ez), 1.5); }
+          for (let i = 0, j = 0; i < nS; i++, j += 4) { const s = pl.salas[i], ly = y - s.cy, k0 = Math.sqrt(SL[j] + (ly / s.ry) ** 2 + SL[j + 1]), k1 = Math.sqrt(SL[j + 2] + (ly / (s.ry * s.ry)) ** 2 + SL[j + 3]); v = smaxK(v, k0 < 1e-4 ? s.ry : k0 * (1 - k0) / k1, 2.4); }
+          if (sima && y > sima.y0) v = smaxK(v, sima.r + 0.14 - dS[q], 1.3);
+          if (!col && v - Qm > yp + 0.87) { F[o] = yp > 3 ? 3 : yp; continue; } // en medio del aire y pegado al suelo, manda el suelo
+          if (v > -Qm) { // más adentro de la roca, el ruido ya no puede abrir nada
+            let w = N.n3(x / f3, y / (f3 * 0.8), z / f3) * amp + N.n3(x / 2.3, y / 1.9, z / 2.3) * amp * 0.34; if (tema === 'geoda') w = w * 0.7 + (Math.abs(N.n3(x / 3.1, y / 3.1, z / 3.1)) - 0.3) * 0.9; else if (tema === 'lava') w += Math.sin(y * 3.1 + N.n2(x / 5, z / 5)) * 0.10; v += w * m;
+            if (v < 1.4) { let d = -9; for (let i = 0; i < n; i++) { const p = cerca[i], ax = x - T[p], ay = y - T[p + 9] - 1.2, az = z - T[p + 2], h = clamp((ax * T[p + 3] + ay * T[p + 10] + az * T[p + 5]) / T[p + 11], 0, 1), ex = ax - T[p + 3] * h, ey = ay - T[p + 10] * h, ez = az - T[p + 5] * h; d = Math.max(d, 1.42 - Math.sqrt(ex * ex + ey * ey * 0.8 + ez * ez)); } v = smaxK(v, d, 0.5); } // por aquí siempre se cabe, diga lo que diga el ruido
+          }
+          v = sminK(v, yp, 0.12 + 0.75 * m); if (col) for (const k of cols) { const hx = x - k.x, hz = z - k.z, dd = hx * hx + hz * hz; if (dd > 9) continue; const t = clamp((y - k.f) / k.h, 0, 1), rc = k.r * (0.55 + 1.25 * Math.pow(Math.abs(2 * t - 1), 2.3)) + Math.sin(y * 4 + k.w) * 0.05 + N.n3(x / 1.3, y / 2.2, z / 1.3) * 0.13; v = sminK(v, Math.sqrt(dd) - rc, 0.7); }
+          F[o] = clamp(v, -2, 3);
+        }
       }
     }
     const en = (x, y, z) => { const gx = (x - x0) / vox, gy = (y - y0) / vox, gz = (z - z0) / vox, i = Math.floor(gx), j = Math.floor(gy), l = Math.floor(gz); if (i < 0 || j < 0 || l < 0 || i >= nx - 1 || j >= ny - 1 || l >= nz - 1) return -2; const fx = gx - i, fy = gy - j, fz = gz - l, o = (l * ny + j) * nx + i, p = o + nx, q = o + nx * ny, w = q + nx; return (((F[o] * (1 - fx) + F[o + 1] * fx) * (1 - fy) + (F[p] * (1 - fx) + F[p + 1] * fx) * fy) * (1 - fz) + ((F[q] * (1 - fx) + F[q + 1] * fx) * (1 - fy) + (F[w] * (1 - fx) + F[w + 1] * fx) * fy) * fz); };
@@ -5347,16 +5434,17 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
   }
 
   /** Redes de superficie: un vértice por celda cortada, un cuadrado por arista que cambia de signo. */
-  function mallar(c) {
+  function* mallar(c) {
     const { F, nx, ny, nz, x0, y0, z0, vox, pl } = c, id = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], sob = []; const S = nx * ny;
-    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-      const o = k * S + j * nx + i; let m = 0; const v = [F[o], F[o + 1], F[o + nx], F[o + nx + 1], F[o + S], F[o + S + 1], F[o + S + nx], F[o + S + nx + 1]]; for (let q = 0; q < 8; q++) if (v[q] > 0) m |= 1 << q; if (m === 0 || m === 255) continue; let X = 0, Y = 0, Z = 0, n = 0;
+    const lado = (o) => (F[o] > 0 ? 1 : 0) + (F[o + nx] > 0 ? 1 : 0) + (F[o + S] > 0 ? 1 : 0) + (F[o + S + nx] > 0 ? 1 : 0); // cuántas de las cuatro esquinas de ese lado están en el aire
+    for (let k = 0; k < nz - 1; k++, yield) for (let j = 0; j < ny - 1; j++) for (let i = 0, o = k * S + j * nx, der = lado(o); i < nx - 1; i++, o++) {
+      const izq = der; der = lado(o + 1); if (izq + der === 0 || izq + der === 8) continue; const v = [F[o], F[o + 1], F[o + nx], F[o + nx + 1], F[o + S], F[o + S + 1], F[o + S + nx], F[o + S + nx + 1]]; let X = 0, Y = 0, Z = 0, n = 0;
       const ar = (a, b, ax, ay, az, bx, by, bz) => { if ((v[a] > 0) === (v[b] > 0)) return; const t = v[a] / (v[a] - v[b]); X += ax + (bx - ax) * t; Y += ay + (by - ay) * t; Z += az + (bz - az) * t; n++; };
       ar(0, 1, 0, 0, 0, 1, 0, 0); ar(2, 3, 0, 1, 0, 1, 1, 0); ar(4, 5, 0, 0, 1, 1, 0, 1); ar(6, 7, 0, 1, 1, 1, 1, 1); ar(0, 2, 0, 0, 0, 0, 1, 0); ar(1, 3, 1, 0, 0, 1, 1, 0); ar(4, 6, 0, 0, 1, 0, 1, 1); ar(5, 7, 1, 0, 1, 1, 1, 1); ar(0, 4, 0, 0, 0, 0, 0, 1); ar(1, 5, 1, 0, 0, 1, 0, 1); ar(2, 6, 0, 1, 0, 0, 1, 1); ar(3, 7, 1, 1, 0, 1, 1, 1);
       const x = x0 + (i + X / n) * vox, y = y0 + (j + Y / n) * vox, z = z0 + (k + Z / n) * vox; id[o] = pos.length / 3; pos.push(x, y, z); const u = (x - pl.x0) * pl.dx + (z - pl.z0) * pl.dz; let s = -5; if (u < 6) s = y - campo.altura(x + pl.dx * (cel + 0.4), z + pl.dz * (cel + 0.4)); else if (c.sima && y > c.sima.y0 + 2 && Math.hypot(x - c.sima.x, z - c.sima.z) < c.sima.r + 3) s = y - campo.altura(x, z) - 0.02; sob.push(u < -3.2 ? 5 : s);
     }
     const cara = (a, b, d, e, inv) => { const A = id[a], B = id[b], C = id[d], D = id[e]; if (A < 0 || B < 0 || C < 0 || D < 0) return; if (Math.min(sob[A], sob[B], sob[C], sob[D]) > 0.05) return; if (inv) idx.push(A, C, B, A, D, C); else idx.push(A, B, C, A, C, D); };
-    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = k * S + j * nx + i, a = F[o] > 0; if (a !== F[o + 1] > 0) cara(o - nx - S, o - S, o, o - nx, a); if (a !== F[o + nx] > 0) cara(o - 1 - S, o - 1, o, o - S, a); if (a !== F[o + S] > 0) cara(o - 1 - nx, o - nx, o, o - 1, a); }
+    for (let k = 1; k < nz - 1; k++, yield) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = k * S + j * nx + i, a = F[o] > 0; if (a !== F[o + 1] > 0) cara(o - nx - S, o - S, o, o - nx, a); if (a !== F[o + nx] > 0) cara(o - 1 - S, o - 1, o, o - S, a); if (a !== F[o + S] > 0) cara(o - 1 - nx, o - nx, o, o - 1, a); }
     return { pos: new Float32Array(pos), idx, sob };
   }
 
@@ -5451,8 +5539,8 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
     return { u, pared: pared(u), cosas: cosas(u), espejo: c.espejoOk ? (() => { const v = { ...u, uVuelta: { value: new THREE.Vector2(c.poza.y, 1) } }; return { pared: pared(v), cosas: cosas(v) }; })() : null };
   }
   function* levantar(pl, k) {
-    let t = now(); const c = construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
-    const g = mallar(c), nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
+    let t = now(); const c = yield* construir(pl, k), K = colores(c); K.C = { talo: new THREE.Color(0.50, 0.44, 0.52), sombrero: [K.b.clone().multiplyScalar(0.28), mixColor(K.b, new THREE.Color(0.6, 0.45, 0.6), 0.4).multiplyScalar(0.7)], mota: new THREE.Color(0.9, 0.86, 0.95), lamina: K.a.clone() }; c.espejoOk = !!c.poza && !c.poza.lava && Q.nivelCueva !== 'baja'; tEsp.rejilla += now() - t; yield; t = now();
+    const g = yield* mallar(c); yield; const nv = g.pos.length / 3, nor = new Float32Array(nv * 3), cue = new Float32Array(nv * 4), luz = new Float32Array(nv * 3), v = V3(); for (let i = 0; i < nv; i++) { c.grad(g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2], v, c.vox * 0.8); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
     tEsp.mallar += now() - t; yield; t = now(); const A = amueblar(c, g, nor, K); yield; for (let i = 0; i < nv; i++) { const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2]; const ao = clamp(0.28 + 0.36 * clamp(c.en(x + nx * 0.7, y + ny * 0.7, z + nz * 0.7) / 0.7, 0, 1) + 0.36 * clamp(c.en(x + nx * 1.9, y + ny * 1.9, z + nz * 1.9) / 1.7, 0, 1), 0, 1); cue[i * 4] = ao; cue[i * 4 + 1] = deFuera(c, x, y, z, nx, ny, nz); cue[i * 4 + 2] = 0; cue[i * 4 + 3] = g.sob[i]; } yield; for (let i = 0; i < nv; i += 3000) { hornear(c, g.pos, nor, i, Math.min(nv, i + 3000), A.luces, luz); yield; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('aCue', new THREE.BufferAttribute(cue, 4)); geo.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); geo.setIndex(nv > 65535 ? new THREE.BufferAttribute(new Uint32Array(g.idx), 1) : new THREE.BufferAttribute(new Uint16Array(g.idx), 1)); geo.computeBoundingSphere(); geos.push(geo);
     const go = A.M.geo(), n2 = A.M.nv, p2 = go.attributes.position.array, q2 = go.attributes.normal.array, dat = go.attributes.aDat.array, cu2 = new Float32Array(n2 * 4), lu2 = new Float32Array(n2 * 3); for (let i = 0; i < n2; i++) { const ex = i >= A.nEx; cu2[i * 4] = ex ? 0.9 : 0.85; cu2[i * 4 + 1] = ex ? 1 : deFuera(c, p2[i * 3], p2[i * 3 + 1], p2[i * 3 + 2], q2[i * 3], q2[i * 3 + 1], q2[i * 3 + 2]); cu2[i * 4 + 2] = !ex && dat[i * 4 + 2] > 0.9 ? 1 : 0; cu2[i * 4 + 3] = -5; } hornear(c, p2, q2, 0, A.nEx, A.luces, lu2, 0.52); go.setAttribute('aCue', new THREE.BufferAttribute(cu2, 4)); go.setAttribute('aLuz', new THREE.BufferAttribute(lu2, 3)); geos.push(go); tEsp.hornear += now() - t; yield;
@@ -5465,7 +5553,7 @@ function* crearCuevas(P, U, campo, Q, uPerfil) {
       }` : /* glsl */`
       uniform float uT;uniform sampler2D uTexN;uniform vec3 uGloA,uGloB,uHondo;uniform vec4 uPz;uniform float uEsp;varying vec3 vSpWorld;float h1(float n){return fract(sin(n*91.37)*43758.5453);}
       void main(){ vec2 p=vSpWorld.xz,g=vec2(0.0); float an=0.0; for(int i=0;i<3;i++){ float fi=float(i),t=uT/(3.4+fi)+fi*0.37,k=floor(t),f=fract(t); vec2 q=uPz.xy+(vec2(h1(k+fi*17.0),h1(k*1.7+fi*31.0))-0.5)*uPz.z*1.4; float d=distance(p,q),r=f*(3.4+fi)*0.85,w=exp(-(d-r)*(d-r)*25.0)*(1.0-f)*(1.0-f)*exp(-d*0.12); g+=(p-q)/max(d,0.05)*w*sin((d-r)*22.0); an+=w; }
-      g*=1.0-uPz.w; an*=1.0-uPz.w; g+=(texture2D(uTexN,p*0.30+uT*0.010*(1.0-uPz.w)).ga-0.5)*mix(0.05,0.10,uPz.w); vec3 n=normalize(vec3(-g.x*0.35,1.0,-g.y*0.35)),V=normalize(cameraPosition-vSpWorld); float F=0.16+0.84*pow(1.0-clamp(dot(n,V),0.0,1.0),2.6); float cr=uPz.w*smoothstep(0.45,1.0,texture2D(uTexN,p*0.075).b); vec3 c=uHondo+uGloA*an*0.22+cr*uGloA*0.10; F*=1.0-0.75*cr; if(uEsp>0.5)gl_FragColor=vec4(c/max(1.0-F,0.05)*0.6,1.0-F); else gl_FragColor=vec4(mix(c,uGloA*0.16+uHondo,F*0.8)+uGloA*0.05*smoothstep(0.45,0.8,texture2D(uTexN,p*0.06+g).r),0.96);
+      g*=1.0-uPz.w; an*=1.0-uPz.w; g+=(texture2D(uTexN,p*0.30+uT*0.010*(1.0-uPz.w)).ga-0.5)*mix(0.05,0.10,uPz.w); vec3 n=normalize(vec3(-g.x*0.35,1.0,-g.y*0.35)),V=normalize(cameraPosition-vSpWorld); float F=0.16+0.84*pow(1.0-clamp(dot(n,V),0.0,1.0),2.6); float cr=uPz.w*smoothstep(0.45,1.0,texture2D(uTexN,p*0.075).b); vec3 c=uHondo+uGloA*max(an,0.0)*0.22+cr*uGloA*0.10; F*=1.0-0.75*cr; if(uEsp>0.5)gl_FragColor=vec4(c/max(1.0-F,0.05)*0.6,1.0-F); else gl_FragColor=vec4(mix(c,uGloA*0.16+uHondo,F*0.8)+uGloA*0.05*smoothstep(0.45,0.8,texture2D(uTexN,p*0.06+g).r),0.96);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` }); mats.push(m); const q = pon(gd, m, 2); q.position.set(c.poza.x, c.poza.y, c.poza.z); q.updateMatrix(); }
@@ -5599,6 +5687,8 @@ function esperarProgramas(renderer, mats, vivo, alAvanzar) {
   const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
 }
 
+/** Suelta la página para que pinte y atienda, y sigue enseguida: con setTimeout, el navegador añade 4 ms a cada vuelta, y en una carga son cuarenta. */
+const respiro = () => new Promise((r) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); r(); }; port2.postMessage(0); });
 /** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página: así la pantalla de carga puede pintarse entre un encargo y otro. */
 async function despejar(renderer, vivo) {
   const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), limite = now() + 4000; gl.flush();
@@ -5670,12 +5760,12 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const terreno = crearTerreno(campo, matTerreno, { res: Q.res, minSize: Q.minSize, niveles: Q.niveles, vista: Q.vista, maxNodos: Q.maxNodos, presupuesto: Q.presupuesto });
   raiz.add(terreno.grupo);
   if (cuevas) raiz.add(cuevas.grupo);
-  const mapa = crearMapaLocal(campo, Q.mapa); yield;
+  const mapa = crearMapaLocal(campo, Q.mapa); yield; const sombraRel = crearSombraRelieve(campo, U); yield;
   const cielo = crearCielo(P, U, { tex, radio: camera.far * 0.9, estrellas: Q.estrellas, sombras: Q.sombras, sombraExt: Q.sombraExt, px: renderer.getPixelRatio() > 1.2 ? 2.0 : 1.6 });
   raiz.add(cielo.grupo); yield;
   const liquido = crearLiquido(P, U, campo, { radio: Q.vista * 1.15, tex, mapa });
   if (liquido) raiz.add(liquido.mesh); yield;
-  const flora = crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
+  const flora = yield* crearFlora(P, U, campo, Q, cuevas, uPerfil, mapa);
   if (flora) { raiz.add(flora.grupo); flora.usarCamara(camera); } yield;
   const hierba = crearHierba(P, U, Q, uPerfil, mapa, campo);
   if (hierba) raiz.add(hierba.grupo); yield;
@@ -5690,7 +5780,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
   const audio = opts.sonido === false ? null : crearAudio(P, opts);
   const evento = (tipo, detalle = {}) => { try { opts.onEvento?.(tipo, detalle); } catch (e) { console.warn(e); } };
-  opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar();
+  opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar(); opts._lista = () => terreno.faltan(jugador.sitio) === 0;
   const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
 
   /* --- render --- */
@@ -5713,14 +5803,14 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const escalaTiempo = opts.escalaTiempo ?? (24 / 1440) * clamp(Math.pow(24 / P.duracionDia, 0.35), 0.45, 2.2);
   let multTiempo = 1;
   let tiempo = 0;
-  let pausado = false, destruido = false, faseCarga = 0, terminado = false;
-  let estado = 'cargando';
+  let pausado = false, destruido = false, terminado = false;
+  let estado = 'cargando', lento = false; // lento: el equipo no daría abasto a hacer durante la bajada el terreno de la llegada, y se hace antes de abrir
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
   const camPos = V3(); let tapado = false, hierbaOn = true, tPie = 0;
   const extraC = clima ? clima.extra : { nubes: 0 }; extraC.onRayo = (k) => { clima?.rayo(k, camPos); audio?.trueno(k); };
-  const extraCielo = (s) => { extraC.sombraCueva = s; return extraC; };
+  const extraCielo = (s, foco) => { extraC.sombraCueva = s; extraC.foco = foco; return extraC; };
   if (clima) clima.avisar = (a) => { if (estado === 'a-pie') hud?.aviso(a.texto, 'clima'); evento('clima', a); };
 
   function update(dtIn, o = {}) {
@@ -5740,17 +5830,20 @@ function* montar(renderer, scene, camera, planeta, opts) {
     // terreno y cielo
     const cargando = estado === 'cargando';
     const enCurso = !cargando && !L && jugador.enSecuencia(); // aterrizaje o despegue: el detalle, alrededor de la plataforma
-    if (cargando && faseCarga === 0 && !L) camPos.copy(jugador.sitio); // primero la plataforma y luego el punto de partida de la cámara
-    let pend = terreno.update(camPos, cargando ? 34 : enCurso ? Q.presupuesto * 1.5 : Q.presupuesto);
-    pend += mapa.update(camPos, cargando ? 14 : 1.5);
+    const sitio = (cargando || enCurso) && !L && !jugador.directo ? jugador.sitio : null; // al bajar, lo que rodea a la plataforma se va haciendo por el camino: para abrir basta con lo que se ve desde arriba
+    const t1 = now(), resto = (ms) => (enCurso ? ms : cargando ? Math.max(1, 24 - now() + t1) : Math.max(0.4, Math.min(ms, Q.presupuesto - now() + t1))); // el terreno, el mapa y las plantas se reparten un solo presupuesto: si no, coincidían los tres y ese fotograma se notaba
+    let pend = terreno.update(camPos, cargando ? 24 : enCurso ? (jugador.prisa ? 16 : Q.presupuesto * 1.1) : Q.presupuesto * (terreno.pendientes > 16 ? 1 : 0.5), cargando && !lento ? null : sitio);
+    pend += mapa.update(sitio || camPos, resto(1.5));
     const sombraCueva = cuevas ? cuevas.luzExterior(camPos) : 1;
-    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva));
+    const ec = cielo.actualizar(hora, pausado ? 0 : dt, camPos, extraCielo(sombraCueva, sitio)); pend += sombraRel.update(sitio || camPos, cielo.luz, pausado ? 0 : dt, cargando ? resto() : Infinity);
     debug.exposicion = ec.exposicion * (opts.exposicion ?? 1) * (cuevas?.exposicion(camPos, ec) ?? 1);
     renderer.toneMappingExposure = cargando ? debug.exposicion : lerp(renderer.toneMappingExposure, debug.exposicion, damp(2, dt));
     U.uLampPos.value.copy(camPos);
     camera.getWorldDirection(U.uLampDir.value);
     if (liquido) liquido.update(camPos, cielo);
-    if (flora) pend += flora.update(camPos, dt, pausado, cargando ? 20 : enCurso ? 5 : 2.2, enCurso ? jugador.sitio : null);
+    if (flora) pend += flora.update(camPos, dt, pausado, enCurso ? 5 : resto(2.2), sitio);
+    if (cargando && sitio && !pend && (lento = terreno.faltan(sitio) * terreno.coste > 900)) pend = 1;
+    if (cargando && pend && o.pintar === false) return; // cargando sin pintar, lo demás solo hace falta una vez, al final
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
@@ -5765,8 +5858,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
     }
     if (hud) hud.update(dt, { P, hora, jugador, campo, base, cuevas, fauna, pend, ec, estado, camara: camera });
     if (audio) audio.update(dt, { jugador, ec, camPos, campo, estado, pausado, clima: clima?.estado, fauna });
-    if (estado === 'cargando' && pend === 0 && faseCarga === 0 && !L) faseCarga = 1;
-    else if (estado === 'cargando' && pend === 0) {
+    if (estado === 'cargando' && pend === 0) {
       estado = jugador.empezar();
       evento('listo', { ms: Math.round(now() - t0) });
       resolverListo({ ms: Math.round(now() - t0), perfil: P });
@@ -5794,7 +5886,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
     destruido = true;
     jugador.dispose(); hud?.dispose(); audio?.dispose();
     terreno.dispose(); cielo.dispose(); liquido?.dispose(); flora?.dispose(); hierba?.dispose(); fauna?.dispose(); clima?.dispose(); cuevas?.dispose(); base.dispose();
-    matTerreno.dispose(); mapa.dispose(); tex.dispose();
+    matTerreno.dispose(); mapa.dispose(); sombraRel.dispose(); tex.dispose();
     scene.remove(raiz);
     raiz.traverse((o) => { if (o.geometry && !o.geometry.disposed) o.geometry.dispose?.(); });
     composer?.dispose?.(); bloom?.dispose?.(); for (const m of Object.values(matProf)) m.dispose();
@@ -5847,7 +5939,7 @@ function* montar(renderer, scene, camera, planeta, opts) {
   const api = {
     ready, update, render, dispose, adelantar, precalentar, perfil: P, campo, get composer() { return composer; }, get bloom() { return bloom; },
     /** Trabajo que falta para tener el paisaje listo (para barras de carga). */
-    get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (faseCarga === 0 ? 1 : 0); },
+    get pendiente() { return (terreno.pendientes || 0) + (flora?.pendientes || 0) + (mapa.pendientes ? 1 : 0); },
     /** Baja la cantidad de plantas y hierba cuando el equipo no llega (0,4 a 1). */
     densidad(k) { flora?.escala(k); hierbaOn = k > 0.65; if (hierba) hierba.grupo.visible = hierbaOn && !tapado; },
     get estado() { return estado; },
@@ -5870,7 +5962,8 @@ function* montar(renderer, scene, camera, planeta, opts) {
 
 /**
  * Todo montado en un lienzo: renderer, bucle, tamaño, carga con progreso y resolución adaptable.
- * opts: las de init() más { onCarga(0..1, texto), contenedor, adaptar = true }.
+ * opts: las de init() más { onCarga(0..1, texto), contenedor, adaptar = true, cancelado() }. Si `cancelado()` da true durante la carga, lo suelta todo y devuelve null.
+ * El lienzo puede estar aún fuera de la página: así se empieza a cargar antes de enseñarlo.
  * Devuelve { renderer, scene, camera, composer, bloom, superficie, rendimientoPropio, start, stop, dispose }.
  */
 export async function explorar(canvas, planeta, opts = {}) {
@@ -5881,22 +5974,24 @@ export async function explorar(canvas, planeta, opts = {}) {
   let sup = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
   const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
+  const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; }; let lleva = 0; const avisar = (k, texto) => opts.onCarga?.(lleva = Math.max(lleva, k), texto); // la barra nunca va hacia atrás
   try {
-    opts.onCarga?.(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); const P = crearPerfil(planeta, opts);
-    if (P) await calentarHorno(renderer, P, () => vivo, (k) => opts.onCarga?.(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!vivo) return null;
-    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now();
-    for (let n = 1; !sup; n++) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { opts.onCarga?.(0.2 - 0.12 * Math.exp(-n / 14), 'Leyendo la superficie'); await new Promise((r) => setTimeout(r)); if (!vivo) return null; t = now(); } }
-    sup.adelantar(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
-    while (!listo && vivo) { sup.update(1 / 60, { pintar: false }); if (now() - t > 28) { const p = sup.pendiente; maximo = Math.max(maximo, p); opts.onCarga?.(0.2 + 0.6 * (1 - p / maximo), 'Levantando el terreno'); await new Promise((r) => setTimeout(r)); t = now(); } }
-    if (!vivo) return null; await sup.precalentar((k) => opts.onCarga?.(0.8 + 0.2 * k, 'Preparando la entrada')); opts.onCarga?.(1, 'Listo');
+    avisar(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
+    if (P) await calentarHorno(renderer, P, sigue, (k) => avisar(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
+    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
+    while (!sup) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { avisar(0.45 - 0.37 * Math.exp((t0 - now()) / 600), 'Leyendo la superficie'); await respiro(); if (!sigue()) return null; t = now(); } }
+    sup.adelantar(); await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
+    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
+    if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) avisar(0.78 + 0.22 * k, 'Preparando la entrada'); }); if (!sigue()) return null; avisar(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia
-  let ant = 0, suma = 0, n = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
+  let ant = 0, tanda = [], suma = 0, largos = 0, tCambio = 0, techo = prMax, dens = 1, subidas = 0;
   function adaptar(ms, t) {
     if (opts.adaptar === false || document.hidden) return; if (ms > 250 && ++largos < 3) return; if (ms <= 250) largos = 0; // un parón suelto no cuenta; varios seguidos son un equipo lento
-    suma += Math.min(ms, 400); if (++n < 40 && suma < 1400) return; const m = suma / n; suma = 0; n = 0; const desde = t - tCambio;
-    if (m > 20.5 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 60 ? 0.62 : m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
-    else if (m < 17.6 && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
+    tanda.push(ms); suma += ms; if (tanda.length < 40 && suma < 1400) return; // la media, sin el quinto más lento: tres tirones en una tanda no dicen que la tarjeta no llegue, y bajar la resolución por ellos daba otro tirón más
+    tanda.sort((a, b) => a - b); const k = Math.ceil(tanda.length * 0.8), m = tanda.slice(0, k).reduce((a, b) => a + b, 0) / k, holgada = tanda[Math.floor(tanda.length * 0.94)] < m * 1.5, desde = t - tCambio; tanda = []; suma = 0;
+    if (m > 18.4 && desde > 900) { if (pr > prMax * 0.62 + 0.01 && pr > 0.6) { if (desde < 5000 && subidas) techo = pr * 0.93; pr = Math.max(0.6, prMax * 0.6, pr * (m > 60 ? 0.62 : m > 32 ? 0.78 : 0.88)); medir(); tCambio = t; } else if (m > 26 && dens > 0.45) { dens = Math.max(0.4, dens - 0.2); sup.densidad(dens); tCambio = t; } }
+    else if (m < 17.6 && holgada && desde > 6000 && pr < techo - 0.02 && subidas < 4) { pr = Math.min(techo, pr * 1.1); subidas++; medir(); tCambio = t; }
   }
   const cuadro = (t) => { if (!vivo) return; const ms = ant ? t - ant : 16; ant = t; if (canvas.clientWidth !== W || canvas.clientHeight !== H) medir(); adaptar(ms, t); sup.update(Math.min(ms / 1000, 0.1)); }; // el tamaño, siempre antes de pintar: cambiarlo borra el lienzo y ese fotograma se vería negro
   return { renderer, scene, camera, superficie: sup, get composer() { return sup.composer; }, get bloom() { return sup.bloom; }, rendimientoPropio: true, get resolucion() { return pr; }, get densidad() { return dens; }, start() { ant = 0; tCambio = now(); rodando = true; renderer.setAnimationLoop(cuadro); }, stop() { rodando = false; renderer.setAnimationLoop(null); }, dispose: cerrar };
@@ -5905,4 +6000,4 @@ export async function explorar(canvas, planeta, opts = {}) {
 export default init;
 
 /* Acceso interno (pruebas y depuración). No forma parte de la API estable. */
-export const _interno = { crearCuevas: (...a) => deUnTiron(crearCuevas(...a)), crearPerfil, crearCampo, crearTerreno, crearMaterialTerreno, crearUniformsComunes, generarTrozo, crearRuido, makeRng, crearEspecies, crearAudio, Malla, V3, THREE };
+export const _interno = { crearCuevas: (...a) => deUnTiron(crearCuevas(...a)), crearPerfil, crearCampo, crearTerreno, crearMaterialTerreno, crearUniformsComunes, generarTrozo, crearSombraRelieve, crearRuido, makeRng, crearEspecies, crearAudio, Malla, V3, THREE };

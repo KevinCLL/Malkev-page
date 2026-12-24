@@ -2,6 +2,7 @@
 // Gas calculado por raymarching: envoltura irregular, filamentos retorcidos, calles de polvo oscuro y estrellas jóvenes que
 // iluminan el gas que las rodea. Está fija en el mundo; dentro baja la visibilidad y las motas del gas pasan junto al casco.
 import * as THREE from 'three';
+import { previoRuido3D } from '../nucleo.js';
 import { crearVolumen, muestreador } from '../volumen.js';
 import { crearEstelas } from '../particulas.js';
 
@@ -58,6 +59,9 @@ export default {
   id: 'nebulosa',
   nombre: 'Nebulosa',
   defaults: { intensidad: 0.75, duracion: 26, aviso: 8, paleta: 'violeta', radio: null },
+
+  /** Trabajo que se puede adelantar por partes (ver nucleo.js, «trabajo repartido»). */
+  * previo() { yield* previoRuido3D(); },
 
   crear(ctx, p) {
     const { grupo, U, nave, util, rnd } = ctx;

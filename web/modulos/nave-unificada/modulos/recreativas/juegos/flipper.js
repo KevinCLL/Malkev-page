@@ -313,7 +313,8 @@ export default {
   ],
   records: [2500000, 1500000, 900000, 500000, 300000],
 
-  crear(api) {
+  // La mesa, el disco del agujero y el fondo del título se calculan una sola vez: cada `yield` es un sitio donde se puede parar
+  *crear(api) {
     const { ancho, alto } = api;
     const C = api.PALETA, az = api.azar, son = api.sonido, limitar = api.limitar, rgba = api.rgba;
     const E = Math.max(1, Math.round((api.pantalla && api.pantalla.escala) || 2));
@@ -938,6 +939,7 @@ export default {
     }
     for (const [x, y, col] of [[16.5, 240, C.rojo], [33, 236, C.verde], [191, 236, C.verde], [207.5, 240, C.rojo]]) L_CALLE.push(inserto(x, y, 8, col, boton(2.6, col)));
     const LUZ = new Float32Array(luz.length), META = new Float32Array(luz.length);
+    yield;
 
     /* ---------- la mesa */
     const [lMesa, m] = lienzo(ancho, alto);
@@ -1042,6 +1044,7 @@ export default {
       m.save(); m.beginPath(); m.rect(0, 20, ancho, alto); m.clip(); neon(m, contorno, C.violeta, 2.4); m.restore();
     }
 
+    yield;
     /* ---------- bombillas del marco */
     const BOMB = [];
     for (let y = 286; y > 100; y -= 12) BOMB.push(3.5, y);
@@ -1067,6 +1070,7 @@ export default {
       fa.translate(EJE, 321); fa.scale(1, 0.42); fa.fillStyle = gr; fa.fillRect(-52, -52, 104, 104);
     }
 
+    yield;
     /* ---------- planetas */
     function pintarPlaneta(c, x, y, r, color, tipo, encendido) {
       c.save(); c.translate(x, y);
@@ -1108,6 +1112,7 @@ export default {
       lp.restore();
     }
 
+    yield;
     /* ---------- bola plateada */
     const [lBola, bo] = lienzo(12, 12);
     {
@@ -1128,7 +1133,9 @@ export default {
       }
       return T;
     }
-    const HEBRAS = [hebras(3, 5, 0.4), hebras(4, 4.2, 2.1), hebras(5, 3.4, 4.4)], VUELTAS_H = [1, 0.5, 0.2];
+    const HEBRAS = [], VUELTAS_H = [1, 0.5, 0.2];
+    for (const [simetria, torsion, s] of [[3, 5, 0.4], [4, 4.2, 2.1], [5, 3.4, 4.4]]) { yield; HEBRAS.push(hebras(simetria, torsion, s)); }
+    yield;
     /** Color del disco según brillo b (0..1+) y calor (1 = borde interior): violeta → rosa → casi blanco. */
     function brasas(d, o, b, calor) {
       const u = Math.min(1, b * (0.42 + 0.72 * calor));
@@ -1144,7 +1151,7 @@ export default {
         ri[y * n + x] = Math.hypot(dx, dy); ai[y * n + x] = Math.floor((Math.atan2(dy, dx) / TAU + 1) * NA) % NA;
       }
       const im = ld.createImageData(n, n), d = im.data;
-      for (let f = 0; f < N_DISCO; f++) {
+      const postura = f => {
         const of = VUELTAS_H.map(v => NA - Math.round(f / N_DISCO * v * NA) % NA);
         for (let i = 0; i < n * n; i++) {
           const r = ri[i], o = i * 4;
@@ -1159,8 +1166,10 @@ export default {
           brasas(d, o, b, calor);
         }
         ld.putImageData(im, (f % 8) * n, Math.floor(f / 8) * n);
-      }
+      };
+      for (let f = 0; f < N_DISCO; f++) { yield; postura(f); }
     }
+    yield;
 
     /* ---------- fondo del título: el disco visto casi de canto, con su imagen doblada por encima del agujero */
     const TW = 212, TH = 70, TX = 120, TY = 232, TS = 15, N_T = 36;
@@ -1189,7 +1198,7 @@ export default {
         }
       }
       const im = c.createImageData(TW, TH), d = im.data;
-      for (let f = 0; f < N_T; f++) {
+      const postura = f => {
         const o1 = NA - Math.round(f / N_T * 0.5 * NA) % NA, o2 = NA - Math.round(f / N_T * 0.2 * NA) % NA;
         for (let i = 0; i < n; i++) {
           const o = i * 4;
@@ -1200,8 +1209,10 @@ export default {
           if (sombra[i]) { const k = d[o + 3] / 255; d[o] = d[o] * k + 3 * (1 - k); d[o + 1] = d[o + 1] * k + 1 * (1 - k); d[o + 2] = d[o + 2] * k + 8 * (1 - k); d[o + 3] = 255; }
         }
         c.putImageData(im, (f % 6) * TW, Math.floor(f / 6) * TH);
-      }
+      };
+      for (let f = 0; f < N_T; f++) { yield; postura(f); }
     }
+    yield;
     const [lFondo, fo] = lienzo(ancho, alto);
     {
       let gr = fo.createLinearGradient(0, 0, 0, alto);
@@ -1221,6 +1232,7 @@ export default {
       neon(fo, contorno, C.violeta, 1.6, 0.34);
       pintarPlaneta(fo, 66, 46, 9.5, C.cian, 1, false); pintarPlaneta(fo, 184, 44, 6, C.ambar, 2, false); pintarPlaneta(fo, 47, 128, 5, C.rosa, 0, false);
     }
+    yield;
     const CAEN = [];
     for (let i = 0; i < 46; i++) CAEN.push({ f: hash(i * 3.3), v: 0.05 + 0.05 * hash(i * 7.1), a: hash(i * 5.7) * TAU, c: [C.lila, C.rosa, C.blanco, C.cian][i % 4] });
 
