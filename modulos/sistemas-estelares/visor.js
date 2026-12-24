@@ -279,6 +279,16 @@ export function crearVisor(opts = {}) {
   renderer.toneMappingExposure = 1.0;
   // Preguntar por los errores de cada sombreador para la página hasta que la tarjeta contesta, tres veces por programa. Donde se compila en segundo plano, no se pregunta
   renderer.debug.checkShaderErrors = !renderer.extensions.has('KHR_parallel_shader_compile');
+  // Los mapas de los planetas se hornean con compileAsync. El de three sigue preguntando por sus programas aunque ya se haya cerrado todo, y falla; este lo deja
+  renderer.compileAsync = (objetos, cam, destino = null) => new Promise((ya) => {
+    let faltan = [...renderer.compile(objetos, cam, destino)].map((m) => renderer.properties.get(m).currentProgram);
+    const mira = () => {
+      if (disposed) return;
+      faltan = faltan.filter((q) => renderer.info.programs.includes(q) && !q.isReady());
+      if (faltan.length) setTimeout(mira, 10); else ya(objetos);
+    };
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) mira(); else setTimeout(mira, 10);
+  });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 30000);
   const controls = new OrbitControls(camera, canvas);

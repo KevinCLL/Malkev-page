@@ -2,7 +2,7 @@
 
 Guiones de Playwright con Chromium. No viajan a la build de la nave (`construir.py` se salta las carpetas `pruebas`).
 
-Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (la 0.160.0) y `modulos/sistemas-estelares`, `modulos/planetas-procedurales` y `modulos/mundos-exoticos` dentro (copias o enlaces). Servirla en el puerto 8931, y una copia de la build de la nave en el 8933 (`PUERTO=8933 node nave.cjs consola`).
+Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (la 0.160.0) y `modulos/sistemas-estelares`, `modulos/planetas-procedurales` y `modulos/mundos-exoticos` dentro (copias o enlaces). Servirla en el puerto 8931 (`node servidor.cjs 8931`), y una copia de la build de la nave en el 8933 (`PUERTO=8933 node nave.cjs consola`).
 
 | Guion | Qué comprueba |
 |---|---|
@@ -32,7 +32,7 @@ Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (l
 | `destinos.py ../se/destinos.js crisol,leteo` | Rehace `destinos.js` a partir de `destinos.json`, con las miniaturas que se nombren y las que ya tenía. |
 | `shot.cjs "crisol\|\|foto.png\|3000"` | Una captura (`W`, `H` y `C=alta` en el entorno). |
 
-El navegador de pruebas dibuja por software: las nebulosas tardan varios segundos en aparecer y los fotogramas por segundo no dicen nada de un equipo real.
+`navegador.cjs` dice cómo se abre el navegador, y lo usan todos. En Linux dibuja por software: las nebulosas tardan varios segundos en aparecer y los fotogramas por segundo no dicen nada de un equipo real.
 
 `regre.sh` pasa catorce de estas pruebas seguidas (unos quince minutos) y deja el resumen en `regre.txt`.
 
@@ -48,6 +48,8 @@ Para comparar dos copias del módulo, se ponen las dos en `modulos/` y se nombra
 | `perfil.cjs vista crisol` | En qué se va el JS, función a función (`carga` en lugar de `vista`, dentro de `cargar()`). |
 | `cruces.cjs 3` | Cruza el agujero de gusano varias veces, mira que no se quede nada sin soltar y lo interrumpe a media caída. |
 | `cuantos.cjs crisol se se2` | Cuántos programas se enlazan hasta que se levanta la cortina, y si alguno se repite. |
+| `apaga.cjs` | Al viajar desde los botones, la imagen se apaga antes de montar el sistema; y qué pasa al pulsar dos veces, pedir otro a media espera o cerrar. |
+| `atributos.cjs crisol z4` | Atributos de enteros que Direct3D no sabe leer con el sombreador ya compilado. |
 
 ### Con los tiempos de Windows
 
@@ -55,7 +57,8 @@ Aquí un sombreador se compila en milisegundos; en Windows, el mismo puede tarda
 
 | Guion | Qué comprueba |
 |---|---|
-| `espera.cjs se se2` | Cuánto se espera al entrar, al viajar, al volver y al cruzar un agujero de gusano, y dónde se para la página. Con `MUDO=1` no se dibuja nada, que es lo más parecido a una tarjeta rápida. |
+| `espera.cjs se se2` | Cuánto se espera al entrar, al viajar, al volver y al cruzar un agujero de gusano, y dónde se para la página. Con `MUDO=1` no se dibuja nada, que es lo más parecido a una tarjeta rápida. `VECES=4` alterna las carpetas y da la mediana de cada una; `PERFIL=1` dice en qué función se va cada parón; `ENTRA=` y `VIAJA=` eligen los sistemas. |
+| `cierra.cjs` | Cerrar la cartografía en distintos momentos de una llegada no deja errores, que es cuando quedan sombreadores a medias. |
 | `cortina.cjs orion` | Cuándo se levanta la cortina, qué piezas faltan todavía y cuándo entran. Con `EXO=1`, como en la nave. |
 | `estrenos.cjs crisol,orion` | Cuántos programas se dibujan por primera vez en cada fotograma. Después de la cortina, como mucho uno o dos. |
 
@@ -72,6 +75,23 @@ node direct3d/junta.mjs prog $D3D 25                                      # los 
 ```
 
 `medir.mjs` solo mide los que no estén ya en `ms.json`, así que después de cambiar un sombreador basta con repetir las dos órdenes de en medio. Las nubes de puntos no se dejan convertir (`gl_PointCoord`): son cortas y no importan. Para medir solo las piezas de este módulo, sin abrir ningún sistema: `node piezas.cjs sistemas-estelares piezas` y `direct3d/uno.sh piezas`.
+
+### En un Windows de verdad
+
+Lo anterior imita los tiempos, pero no enseña lo que hace Chrome por dentro. Para eso está la rama `claude/project-thread-ziwg2y`: al subir un cambio de esta carpeta, `.github/workflows/cartografia-windows.yml` lanza en GitHub las partes de `windows.sh` que nombre su `matrix`. Usa el Chrome de la máquina con el Direct3D que no necesita tarjeta gráfica, así que los sombreadores tardan lo suyo y las cuentas imposibles dan NaN. Compara la cartografía que lleva la nave construida (`antes`) con la de esta carpeta (`ahora`); una copia con cambios en `pruebas/variantes/<nombre>/` se mide igual.
+
+| Parte | Qué mide |
+|---|---|
+| `esperas`, `exoticos` | `espera.cjs`, alternando las dos versiones cuatro veces; la segunda, con los mundos exóticos. |
+| `traza-ahora`, `traza-exo-ahora` | `traza.cjs`: qué tiene parado a cada hilo del navegador, con la hora desde que se levanta la cortina, y qué compila Direct3D y dónde. |
+| `perfil-ahora` | `espera.cjs` con el perfil de JavaScript de cada parón. |
+| `negros-ahora` | `pixeles.cjs` sin simular nada: los píxeles imposibles que salen de verdad. |
+
+Cómo leerlo:
+
+- Lo que de verdad congela la pantalla es lo que para `CrGpuMain`. Un `RasterDecoderImpl::DoEndRasterCHROMIUM` largo ahí es un lienzo 2D o un panel esperando a que acaben nuestros sombreadores.
+- Son máquinas de cuatro hilos, y mientras Direct3D compila dejan a la página sin procesador 30-200 ms. Salen parones en llamadas que no cuestan nada (`uniform1f`): no son del código.
+- De una máquina a otra los tiempos cambian hasta un 50 %. Dos versiones solo se comparan en la misma parte.
 
 ## La página del artefacto
 
