@@ -2,7 +2,7 @@
 //
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
-//                        [--preset auto --equipo alto] [--con-intro]     (--movil con --ancho 750 --alto 340: en horizontal)
+//                        [--preset auto --gpu "Intel UHD Graphics" --equipo bajo] [--con-intro]     (--movil con --ancho 750 --alto 340: en horizontal)
 //                        [--hash modo=vuelo]  abre con ese enlace directo
 //                        [--antes fichero.js]  lo mete en la página antes que nada (humo/sondas/)
 //                        [--pila "texto"]  imprime la pila de los avisos de consola que lo contengan
@@ -36,12 +36,14 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message|GPU stall/.test(m.text())) apunta(m.type() + ': ' + m.text().slice(0, 400)); });
   page.on('pageerror', e => apunta('excepción: ' + e.message + ' ' + (e.stack || '').split('\n')[1]));
   page.on('response', r => { if (r.status() >= 400) apunta('http ' + r.status() + ' ' + r.url()); });
-  // --preset auto --equipo alto: como un visitante cualquiera, con la medida de la tarjeta gráfica partiendo de ese nivel
-  await page.addInitScript(([p, equipo, medir]) => {
+  // --preset auto: como un visitante cualquiera. --gpu "NVIDIA GeForce RTX 3090" hace creer que hay esa tarjeta; --equipo alto, que en la
+  // última visita aguantó ese nivel
+  await page.addInitScript(([p, equipo, medir, gpu]) => {
     try {
       if (medir) window.MALKEVNIA_MEDIR = true;
       if (p !== 'auto') localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: p, dinamica: false }));
-      else { window.MALKEVNIA_MEDIR = true; if (equipo) localStorage.setItem('malkevnia.equipo.v1', JSON.stringify({ gpu: 'SwiftShader', nivel: equipo, ms: 1 })); }
+      if (gpu) { const P = WebGL2RenderingContext.prototype, g = P.getParameter; P.getParameter = function (k) { return k === 0x9246 ? `ANGLE (Prueba, ${gpu} Direct3D11 vs_5_0 ps_5_0, D3D11)` : k === 0x9245 ? 'Google Inc. (Prueba)' : g.call(this, k); }; }
+      if (equipo && !localStorage.getItem('malkevnia.equipo.v2')) localStorage.setItem('malkevnia.equipo.v2', JSON.stringify({ [`${gpu || 'SwiftShader'} @${Math.log2(innerWidth * innerHeight * devicePixelRatio ** 2 / 1e6).toFixed(2)}`]: { nivel: equipo, escala: 1, t: Date.now() } }));
     } catch { /* sin almacenamiento */ }
     // cola de fotogramas: nadie pinta hasta que se piden pasos
     const cola = new Map(); let id = 0, libre = false;
@@ -58,7 +60,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
     // copia corta del detalle de cada evento; JSON.stringify solo ya no sirve: una textura se pone a serializarse entera (toJSON)
     const llano = (v, n = 0) => { if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v; if (n > 3 || v.isObject3D || v.isTexture || v.isMaterial || v.isBufferGeometry || v.isWebGLRenderer || v instanceof Node || v instanceof Event) return '·'; if (Array.isArray(v)) return v.slice(0, 12).map(x => llano(x, n + 1)); const o = {}; for (const k of Object.keys(v).slice(0, 24)) o[k] = llano(v[k], n + 1); return o; };
     window.dispatchEvent = e => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = llano(e.detail); } catch { d = '…'; } window.__ev.push([e.type.slice(10), JSON.stringify(d)?.slice(0, 200)]); } return od(e); };
-  }, [preset, op('equipo', null), a.includes('--medir')]);
+  }, [preset, op('equipo', null), a.includes('--medir'), op('gpu', null)]);
   if (op('antes', null)) await page.addInitScript({ path: path.resolve(op('antes')) });
   if (a.includes('--sin-captura')) await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('no permitido', 'NotAllowedError')); });
   // --pila "texto": de dónde sale un aviso de consola que contenga ese texto

@@ -15,6 +15,9 @@ import { NIVELES, recordado, anotar, enAuto, desconocida, techo } from './calida
 import { empieza, acaba, hito } from './diagnostico.js';
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
+// ceder el turno: setTimeout(0) espera 4 ms cada vez en cuanto se encadenan unos cuantos, y aquí hay cientos
+const canal = new MessageChannel(), enEspera = []; canal.port1.onmessage = () => enEspera.shift()?.();
+const turno = () => new Promise(r => { enEspera.push(r); canal.port2.postMessage(0); });
 const HOLGURA = 13;                      // ms de tarjeta gráfica por fotograma: deja sitio para llegar a 60 por segundo
 
 /* ---------- 1 · el telón ---------- */
@@ -90,7 +93,14 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
   const { renderer, scene, camera, player } = M, gl = renderer.getContext(), T = M.THREE;
   const t0 = performance.now(), res = { nivel: null, ms: 0, programas: 0, texturas: 0, medidas: [] };
   const equipo = RP?.detect?.(renderer) || {};
-  const respiro = () => espera(jugando() ? 60 : 0);
+  const respiro = () => (jugando() ? espera(60) : turno());
+  // hasta que la tarjeta gráfica haya acabado lo pedido. Sin esperarla, una modesta acumula la nave entera en la cola y se
+  // congela justo al embarcar, con la barra ya en el 100 %
+  const acabe = () => new Promise(ok => {
+    const s = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return ok(); gl.flush(); const t1 = performance.now();
+    const mira = () => { const e = gl.clientWaitSync(s, 0, 0), t = performance.now() - t1; if (e === gl.TIMEOUT_EXPIRED && t < 4000) return void (t < 6 ? turno().then(mira) : setTimeout(mira, 4)); gl.deleteSync(s); ok(); };
+    turno().then(mira);
+  });
   const luz = () => M.extensiones?.iluminacion?.pipeline || null;
   const nivelActual = () => RP?.ajustes?.()?.nombre || 'medio';
 
@@ -164,20 +174,15 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
     const il = luz(), total = vistas.length;
     try {
       il?.set?.({ carasPorFrame: 0 });
-      for (let i = 0; !jugando() && i < total; i++) { desde(vistas[i], () => sinRecortes(() => telon.pintar())); alAvanzar(de + (a - de) * .7 * (i + 1) / total); await respiro(); }
+      for (let i = 0; !jugando() && i < total; i++) { desde(vistas[i], () => sinRecortes(() => telon.pintar())); await acabe(); alAvanzar(de + (a - de) * .7 * (i + 1) / total); }
       // y las fotos de los reflejos, de paso: un cubo entero por fotograma
       il?.set?.({ carasPorFrame: 6 });
       const quedan = () => il?.motor?.reflejos?.pendientes || 0, n = quedan();
-      for (let i = 0; !jugando() && quedan() && i < 90; i++) { desde(vistas[i % total], () => telon.pintar()); alAvanzar(de + (a - de) * (.7 + .3 * Math.min(1, (i + 1) / n))); await respiro(); }
+      for (let i = 0; !jugando() && quedan() && i < 90; i++) { desde(vistas[i % total], () => telon.pintar()); await acabe(); alAvanzar(de + (a - de) * (.7 + .3 * Math.min(1, (i + 1) / n))); }
     } finally { il?.set?.({ carasPorFrame: null }); }
   }
 
   /* --- cuánto tarda una tarjeta gráfica que nadie conoce --- */
-  const acabe = () => new Promise(ok => {
-    const s = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return ok(); gl.flush(); const t1 = performance.now();
-    const mira = () => { const e = gl.clientWaitSync(s, 0, 0); if (e === gl.TIMEOUT_EXPIRED && performance.now() - t1 < 4000) return void setTimeout(mira, 0); gl.deleteSync(s); ok(); };
-    setTimeout(mira, 0);
-  });
   async function medir() {
     // las tres vistas que más cuestan: el puente con sus ventanales, el pasillo entero y una sala llena
     const p = M.rooms?.pasillo, sitios = [vistas.find(v => v.sala === 'puente'), p && { x: p.x0 + 6, z: p.cz, yaw: -Math.PI / 2 }, vistas.find(v => v.sala === 'recreativa')].filter(Boolean);

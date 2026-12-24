@@ -12,15 +12,21 @@
 export const NIVELES = ['bajo', 'medio', 'alto', 'ultra'];
 const CLAVE = 'malkevnia.equipo.v2', VETO = 15 * 864e5;
 
-/** Tamaño de la ventana en saltos de media potencia de dos: 1920×1080 y 3440×1440 van aparte, y estirarla un poco no cuenta. */
-export const pantalla = () => (Math.round(Math.log2(Math.max(1e5, innerWidth * innerHeight * (devicePixelRatio || 1) ** 2) / 1e6) * 2) / 2).toFixed(1);
+/** Píxeles de la ventana, en potencias de dos. */
+export const pantalla = () => Math.log2(Math.max(1e5, innerWidth * innerHeight * (devicePixelRatio || 1) ** 2) / 1e6);
 const leer = () => { try { const o = JSON.parse(localStorage.getItem(CLAVE)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
-const id = gpu => `${gpu} @${pantalla()}`;
+// «tarjeta @tamaño». Vale la apuntada que más se le parezca: 1920×1080 y 3440×1440 llevan cuentas aparte, pero estirar la ventana o
+// ponerla a pantalla completa no abre otra
+function cual(o, gpu) {
+  const yo = pantalla(); let k = null, d = .5;
+  for (const x of Object.keys(o)) { const c = x.lastIndexOf(' @'), e = Math.abs(+x.slice(c + 2) - yo); if (x.slice(0, c) === gpu && e < d) { d = e; k = x; } }
+  return k;
+}
 
 /** Lo que se sabe de este equipo con esta pantalla: { nivel, escala, medido, vetos }, o null. */
-export const recordado = gpu => { const r = leer()[id(gpu)]; return r && NIVELES.includes(r.nivel) ? r : null; };
+export const recordado = gpu => { const o = leer(), r = o[cual(o, gpu)]; return r && NIVELES.includes(r.nivel) ? r : null; };
 export function anotar(gpu, cambios) {
-  const o = leer(), k = id(gpu); o[k] = { ...o[k], ...cambios, t: Date.now() };
+  const o = leer(), k = cual(o, gpu) || `${gpu} @${pantalla().toFixed(2)}`; o[k] = { ...o[k], ...cambios, t: Date.now() };
   const ks = Object.keys(o).sort((a, b) => (o[b].t || 0) - (o[a].t || 0)); for (const x of ks.slice(8)) delete o[x];
   try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { /* sin almacenamiento */ }
 }

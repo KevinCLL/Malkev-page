@@ -94,6 +94,18 @@ PARCHES = [
     ('modulos/libreria-3d/libreria-3d.js', "const medir = (s, size) => { ctx.font = `${peso} ${size}px ${fam}`; return ctx.measureText(s).width; };",
      "const anchos = new Map(), medir = (s, size) => { let a = anchos.get(s); if (a === undefined) { ctx.font = `${peso} 64px ${fam}`; anchos.set(s, a = ctx.measureText(s).width / 64); } return a * size; };",
      'cada título se mide una vez y no una por tamaño'),
+    ('modulos/iluminacion/nave.js', "materiales.cristal({ tipo: 'ventana' })", "materiales.cristal({ tipo: 'ventana', roughness: .22 })",
+     'el reflejo de la sala en los ventanales salía como una lluvia de rombos blancos (los píxeles de la foto): ahora es un brillo suave'),
+    ('modulos/vuelo-libre/vuelo-libre.js', "export async function createFlight({ canvas, onExit, ...rest } = {}) { return init(canvas, { onExit, ...rest }); }",
+     """export async function createFlight({ canvas, onExit, ...rest } = {}) {
+  const v = init(canvas, { onExit, ...rest }), r = v.renderer, t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  try {
+    r.setRenderTarget(t); r.compile(v.scene, v.camera); r.setRenderTarget(null);
+    for (const fin = performance.now() + 15000; performance.now() < fin && r.info.programs.some(p => !p.isReady());) await new Promise(ok => setTimeout(ok, 12));
+  } catch (e) { console.warn('vuelo: compilar', e); } finally { r.setRenderTarget(null); t.dispose(); }
+  return v;
+}""",
+     'los sombreadores del vuelo se compilan en paralelo con el fundido delante: congelaban dos segundos el primer fotograma'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', " piezas con nombre, de 310{/}", " piezas con nombre{/}",
      'dentro de la web el catálogo cambia y ese total era fijo'),
 ]
