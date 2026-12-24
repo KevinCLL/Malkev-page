@@ -45,7 +45,6 @@ html.mk-cine-sale .hud,html.mk-cine-sale #mk-barra,html.mk-cine-sale #mk-pildora
 function toca() {
   const url = introEnURL();
   if (url != null) return url;
-  if (intenta(() => M().renderer?.xr?.isPresenting)) return false;
   const d = window.MALKEVNIA_DESTINO;
   if (d && !d.vacio) {
     if (d.modo || d.museo || d.plano) return false;           // un enlace directo a un modo va directo
@@ -55,6 +54,15 @@ function toca() {
 }
 
 // ------------------------------------------------------------ preparación (descarga, sombreadores y ensayo) en segundo plano
+/** Calidad según la nave. Al abrir la página la capa aún no ha publicado M.calidad(): se pregunta al módulo de rendimiento, que ya conoce la tarjeta gráfica. */
+async function calidadDeLaNave() {
+  if (typeof M().calidad === 'function') return M().calidad();
+  try {
+    const RP = await import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href);
+    const nivel = RP.ajustes?.()?.nombre || RP.detect?.(M().renderer)?.recomendado;
+    return { bajo: 'baja', medio: 'media', alto: 'alta', ultra: 'alta' }[nivel] || 'auto';
+  } catch { return 'auto'; }
+}
 function preparar() {
   if (prep) return prep;
   if (!document.querySelector('style[data-mk-intro]')) { const s = document.createElement('style'); s.dataset.mkIntro = '1'; s.textContent = CSS; document.head.appendChild(s); }
@@ -64,10 +72,11 @@ function preparar() {
   const p = { marco, canvas, intro: null, lista: false, fallo: null, avance: 0 };
   prep = p;
   p.listo = (async () => {
-    const { prepararIntro } = await import('./intro.js');
+    const [{ prepararIntro }, calidad] = await Promise.all([import('./intro.js'), calidadDeLaNave()]);
     if (p.descartada) throw new Error('descartada');
     p.intro = prepararIntro(canvas, {
       container: marco,
+      calidad,
       audio: audioDeLaNave,
       sonido,
       zIndex: 31,
@@ -245,7 +254,8 @@ const textoNave = () => ($('loadStatus')?.textContent || '').trim() || 'Poniendo
 
 // ------------------------------------------------------------ enganche
 function alEmbarcar() {
-  if (activa || !toca()) { descartar(); return; }
+  if (activa) return;
+  if (!toca()) { descartar(); return; }
   reproducir({ aterrizar: true, alEmbarcar: true });
 }
 function enganchar() {

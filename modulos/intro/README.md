@@ -42,8 +42,9 @@ Qué pasa al pulsar EMBARCAR:
 
 1. `malkevnia:start` → el lienzo de la cinemática (z 30) tapa el puente dentro del mismo clic. La nave se para
    (`M.suspend()`, `M.setAway(true)`), suelta el ratón y emite `mode` con `mode: 'intro'`.
-2. Si la nave o la cinemática aún están cargando, sale la pantalla de carga (z 90) con el progreso real, y un enlace
-   «Entrar sin cinemática».
+2. Con la capa 1.3, quien pulsa antes de tiempo espera en el botón («Preparando la nave · N %») y la cinemática empieza sola
+   cuando la nave está lista. Si aun así algo sigue cargando, sale la pantalla de carga (z 90) con el progreso real y un
+   enlace «Entrar sin cinemática».
 3. La música entra en `M.audio.bus('musica')`; el ambiente de la nave queda en silencio con `duck`. El botón «Sonido» de la
    cinemática es el mismo interruptor que el de la nave.
 4. Al acabar o saltar (botón, Esc, Intro o espacio), la nave se enciende debajo del fundido, emite `mode: 'nave'` y la cámara
@@ -61,7 +62,7 @@ Desde otros módulos: `M.extensiones.intro.ver()` la repite.
 ### Cuándo sale
 
 Por defecto, **solo la primera vez** en cada navegador (`localStorage`, clave `malkevnia.intro.v1`). No sale con enlaces
-directos (`#biblioteca`, `#modo=universo`…) ni en realidad virtual. La URL manda sobre lo guardado:
+directos (`#biblioteca`, `#modo=universo`…). La URL manda sobre lo guardado:
 
 - `?intro=0` no la enseña (para pruebas automáticas);
 - `?intro=1`, `#intro` o `#modo=intro` la enseñan siempre.
@@ -80,10 +81,10 @@ destaparla. `prepararIntro` es lo mismo sin arrancar: carga todo y espera a `int
 Opciones principales: `container`, `audio` (`true`, `false`, `{ context, destino, volumen }` o una función que lo devuelve al
 arrancar), `sonido` (interruptor externo), `calidad` (`'alta' | 'media' | 'baja' | 'auto'`), `nave` (URL de `ship.js` o función
 `createShip`), `saltar`, `colorFundido`, `fundidoSalida`, `movimientoReducido`, `textos`, `i18n`, `zIndex`, `renderer`,
-`onProgress(p, texto)`, `onStart`, `onCue(nombre)`.
+`escala` (fija la resolución, de 0,5 a 1, para capturas), `onProgress(p, texto)`, `onStart`, `onCue(nombre)`.
 
-Controlador: `ready`, `finished` (promesas), `state`, `time`, `duration`, `calidad`, `start()`, `skip()`, `pause()`,
-`resume()`, `setMuted(bool)`, `seek(segundos)` y `dispose()`.
+Controlador: `ready`, `finished` (promesas), `state`, `time`, `duration`, `calidad`, `resolucion`, `start()`, `skip()`,
+`pause()`, `resume()`, `setMuted(bool)`, `seek(segundos)` y `dispose()`.
 
 ```js
 import { loadingScreen, crearCarga, conCarga } from './modulos/intro/carga.js';
@@ -118,7 +119,13 @@ Con «reducir movimiento» activado en el sistema sale una versión corta de 14 
 
 ## Rendimiento
 
-- `alta`: bloom, rayos de luz y antialias; `media`: resolución y nubes reducidas; `baja`: sin bloom ni rayos. En la nave
-  manda `M.calidad()`. En todas, la resolución baja sola si los fotogramas tardan demasiado.
-- Todo se compila y se ensaya antes de empezar, así que no hay tirones a mitad de plano.
+- `alta`: bloom, rayos de luz y supermuestreo (hasta 3,7 millones de píxeles); `media`: menos resolución, nubes y polvo;
+  `baja`: sin bloom ni rayos (hasta 1,1 millones de píxeles). `alta` y `media` alisan los bordes con FXAA si la pantalla no es
+  de alta densidad. En la nave manda `M.calidad()` y, si aún no existe, lo que diga el módulo de rendimiento.
+- Todo se compila y se ensaya antes de empezar, así que no hay tirones a mitad de plano. En ese ensayo se cronometra el plano
+  más pesado: si no cabe en 12 ms, la cinemática empieza ya con menos resolución. Durante la película se ajusta sola.
+- El reloj es el de la música: si un equipo va muy justo se saltan fotogramas, pero imagen y sonido siguen juntos.
 - Al terminar libera su contexto WebGL, geometrías y texturas. Sin WebGL sale una versión solo con textos.
+
+Trampas para quien toque esto: los programas de Three.js dependen del destino de dibujo (hay que compilar con el búfer del
+posproceso puesto, no con la pantalla) y el multimuestreo no alisa bordes con luces muy intensas (de ahí el supermuestreo).
