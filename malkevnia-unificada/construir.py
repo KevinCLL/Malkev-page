@@ -26,10 +26,10 @@ MODULOS = PF / 'modulos'
 
 # lo que no viaja en la build: demos, pruebas, capturas, generadores
 EXCLUIR_NOMBRE = re.compile(r'^(_.*|demo.*|index\.html|ejemplo.*\.html|.*\.playwright\.js|prueba.*|test.*|.*\.py|.*\.md|.*\.d\.ts|captura.*|.*\.png|.*\.html)$', re.I)
-EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out', 'dev', 'trabajo'}
+EXCLUIR_DIR = {'capturas', 'demo', 'prueba', 'pruebas', 'test', 'tests', 'node_modules', '__pycache__', 'build', 'dist', 'out', 'dev', 'trabajo', 'src', 'fuente', 'scripts'}
 PERMITIDAS = {'.js', '.mjs', '.json', '.jpg', '.jpeg', '.webp', '.css', '.woff2', '.glb', '.gltf', '.bin', '.ktx2', '.svg', '.txt'}
 # módulos que viven en otro sitio, que no son de la nave o que se han descartado (la nave se vive en solitario)
-NO_COPIAR = {'nave-unificada', 'i18n', 'multijugador'}
+NO_COPIAR = {'nave-unificada', 'multijugador'}
 # arreglos de una línea que ya se han pedido al hilo del módulo: (fichero de la build, texto roto, texto bueno, motivo).
 # En cuanto el módulo trae el suyo, el texto roto deja de aparecer y el parche no hace nada (se puede borrar).
 PARCHES = []
@@ -205,16 +205,6 @@ def main():
                                             for f in dist.rglob('*.js') if carpeta not in f.parents):
                 shutil.rmtree(carpeta)
                 reg['piezas'].pop(nombre, None)
-
-    # cadenas compartidas de la web (hilo de i18n), si ya existen
-    i18n = MODULOS / 'i18n'
-    if i18n.is_dir() and any(i18n.glob('*.json')):
-        (dist / 'i18n').mkdir(exist_ok=True)
-        for j in i18n.glob('*.json'):
-            shutil.copy2(j, dist / 'i18n' / j.name)
-        principal = 'es.json' if (dist / 'i18n' / 'es.json').exists() else sorted(p.name for p in (dist / 'i18n').glob('*.json'))[0]
-        with open(dist / 'unificada' / 'previo.js', 'a', encoding='utf-8') as f:
-            f.write(f"window.MALKEVNIA_I18N = 'i18n/{principal}';\n")
 
     # 4. index.html con la capa
     idx = dist / 'index.html'

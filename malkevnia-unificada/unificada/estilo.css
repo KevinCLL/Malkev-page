@@ -169,8 +169,6 @@ html .fx-hud{--fx-info:var(--accent);--fx-bg:var(--panel);--fx-borde:var(--line)
 html .fx-aviso,html .fx-panel{border-radius:14px}
 html .fx-tit,html .fx-ph,html .fx-is,html .fx-ml,html .fx-cta{font-family:var(--f-mono)}
 html .fx-tit,html .fx-ph{letter-spacing:.22em}
-/* los avisos van arriba en el centro; si la pantalla no da para los tres paneles en fila, bajan una */
-@media (max-width:1120px){html #uniWrap{--fx-top:calc(104px + env(safe-area-inset-top,0px))}}
 
 /* ---------- 4 · Kallax 3D (.kx-*) ---------- */
 html .kx-ui{font-family:var(--f-body);color:var(--text)}

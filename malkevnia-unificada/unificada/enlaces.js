@@ -19,14 +19,16 @@ const EXTRA = { sistema: 'Cartografía estelar', atlas: 'Atlas de mundos exótic
 // Forma corta, sin «=» (la única que deja pasar el visor de Artifacts): #puente, #biblioteca, #universo,
 // #universo-izaro, #vuelo, #museo-verdanza, #plano.
 function corto(hash) {
-  const n = hash.replace(/^#/, '').trim().toLowerCase();
-  if (!n || /[=&?/]/.test(n)) return null;
+  let crudo = hash.replace(/^#/, '').trim();
+  if (!crudo || /[=&?/]/.test(crudo)) return null;
+  try { crudo = decodeURIComponent(crudo); } catch { /* un % suelto */ }
+  const n = crudo.toLowerCase();
   if (n === 'plano') return 'plano';
   if (n === 'universo' || n === 'vuelo') return 'modo=' + n;
   if (n.startsWith('universo-')) return 'modo=universo&planeta=' + n.slice(9);
   if (n.startsWith('museo-')) return 'museo=' + n.slice(6);
   const m = /^([a-z]+)(?:-(.+))?$/.exec(n);
-  if (m && EXTRA[m[1]]) return 'modo=' + m[1] + (m[2] ? '&id=' + encodeURIComponent(m[2]) : '');
+  if (m && EXTRA[m[1]]) return 'modo=' + m[1] + (m[2] ? '&id=' + encodeURIComponent(crudo.slice(m[1].length + 1)) : '');   // la semilla distingue mayúsculas
   return 'sala=' + n;
 }
 
@@ -56,6 +58,13 @@ export function rotuloDestino(d, planetas) {
   if (EXTRA[d.modo]) return EXTRA[d.modo];
   if (d.plano) return 'Plano de la nave';
   return null;
+}
+
+/** Enlace que abre un modo de la nave base (los de modos.entrar traen el suyo: #<modo>-<id>). */
+export function enlaceDe(modo, id) {
+  if (modo === 'universo') return '#modo=universo' + (id ? '&planeta=' + encodeURIComponent(id) : '');
+  if (modo === 'superficie') return id ? '#museo=' + encodeURIComponent(id) : null;
+  return '#modo=' + modo;
 }
 
 export function mismoOrigenPadre() {

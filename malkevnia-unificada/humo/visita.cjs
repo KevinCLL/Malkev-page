@@ -2,7 +2,7 @@
 //
 //   node humo/visita.cjs <url> [--out dir] [--preset bajo|medio|alto|ultra] [--movil] [--ancho 1280] [--alto 720]
 //                        [--salas puente,cine…] [--giros 0,180] [--fotogramas 4] [--guion fichero.cjs] [--sin-captura]
-//                        [--preset auto --equipo alto]
+//                        [--preset auto --equipo alto] [--con-intro]
 //
 // SwiftShader tarda segundos por fotograma, así que aquí requestAnimationFrame no corre solo: se encola y se
 // avanza a mano (`pasos(n)`). Las capturas salen al momento y con la calidad que se pida, no con la que aguante
@@ -13,7 +13,8 @@ const { chromium, devices } = require('playwright');
 const path = require('path'), fs = require('fs');
 const a = process.argv.slice(2);
 const op = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : (a[i + 1] ?? true); };
-const url = a.find(x => /^https?:/.test(x)) || 'http://localhost:8810/index.html';
+// la cinemática sale la primera vez en cada navegador, y aquí siempre lo es: se quita salvo con --con-intro
+const url = (u => { const x = new URL(u); if (!x.searchParams.has('intro') && !process.argv.includes('--con-intro')) x.searchParams.set('intro', '0'); return x.href; })(a.find(x => /^https?:/.test(x)) || 'http://localhost:8810/index.html');
 const out = path.resolve(op('out', path.join(__dirname, 'visita')));
 const preset = op('preset', 'alto'), movil = a.includes('--movil');
 const ancho = +op('ancho', 1280), alto = +op('alto', 720);

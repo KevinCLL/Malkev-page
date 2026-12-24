@@ -41,7 +41,8 @@ const opt = { url: null, out: null, solo: null, rapido: false };
     else uso('sobra el argumento: ' + x);
   }
   if (!opt.url) uso('falta la URL');
-  try { opt.url = new URL(opt.url).href; } catch { uso('URL no válida: ' + opt.url); }
+  // sin la cinemática de arranque (cada pasada es un navegador nuevo y saldría siempre)
+  try { const u = new URL(opt.url); if (!u.searchParams.has('intro')) u.searchParams.set('intro', '0'); opt.url = u.href; } catch { uso('URL no válida: ' + opt.url); }
   if (opt.solo) {
     opt.solo = opt.solo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     if (!['escritorio', 'movil'].includes(opt.solo)) uso('--solo admite «escritorio» o «movil»');

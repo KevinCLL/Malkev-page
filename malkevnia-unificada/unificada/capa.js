@@ -11,7 +11,7 @@ import AudioNave from '../modulos/audio-nave/audio-nave.js';
 import { crearAudio, vigilarBoton } from './audio.js';
 import { catalogo as planetas } from './planetas.js';
 import { crearHud, crearPausa, crearCarga, crearBarraTactil, crearListaSalas } from './hud.js';
-import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre } from './enlaces.js';
+import { leerDestino, rotuloDestino, crearPuente, mismoOrigenPadre, enlaceDe } from './enlaces.js';
 import { vigilarUniverso } from './universo-extra.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
@@ -46,7 +46,15 @@ export default async function capa(N) {
 
   /* ---------- modos ---------- */
   const modos = { actual: 'nave', id: null, instancia: null };
-  bus.on('mode', d => { const prev = modos.actual; modos.actual = d?.mode || 'nave'; modos.id = d?.id ?? null; if (d && d.prev === undefined) d.prev = prev; if (modos.actual === 'nave') modos.instancia = null; hud.visible(modos.actual === 'nave'); });
+  let enlaceModo = null;   // enlace del modo que se está abriendo con modos.entrar
+  bus.on('mode', d => {
+    const prev = modos.actual; modos.actual = d?.mode || 'nave'; modos.id = d?.id ?? null;
+    if (d && d.prev === undefined) d.prev = prev;
+    // el enlace que vuelve a este mismo sitio: la web lo pone en la barra de direcciones (los museos y las superficies a pie comparten modo)
+    if (d && d.enlace === undefined) d.enlace = modos.actual === 'nave' || modos.actual === 'intro' ? null : enlaceModo || enlaceDe(modos.actual, modos.id);
+    if (modos.actual === 'nave') modos.instancia = null;
+    hud.visible(modos.actual === 'nave');
+  });
   bus.on('modeready', d => { if (d?.mode === modos.actual) modos.instancia = d.instancia ?? null; });
 
   /* ---------- audio compartido ---------- */
@@ -176,7 +184,8 @@ export default async function capa(N) {
     if (document.pointerLockElement) document.exitPointerLock();
     N.setAway?.(true); M.movil?.setEnabled?.(!!op.botones); if (op.botones) M.movil?.setButtons?.(op.botones);
     const muteAntes = (() => { try { return AudioNave.getState().muted; } catch { return true; } })();
-    ponerModo(id, op.idDestino ?? null);
+    enlaceModo = op.enlace || '#' + id + (op.idDestino ? '-' + encodeURIComponent(op.idDestino) : '');
+    try { ponerModo(id, op.idDestino ?? null); } finally { enlaceModo = null; }
     if (op.ambiente) setTimeout(() => audio.ambiente(op.ambiente), 60);
     const wrap = document.createElement('div'); wrap.className = 'mk-modo'; wrap.dataset.modo = id;
     wrap.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000';

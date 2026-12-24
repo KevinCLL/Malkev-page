@@ -6,6 +6,7 @@
 // entrada comentada en la build. `requiere` lista lo que se carga con rutas calculadas, que no puede rastrear.
 // `espera`: milisegundos antes de darla por perdida (15000 si no se dice nada).
 const extensiones = [
+  { id: 'intro', nombre: 'Cinemática de arranque', entrada: '../modulos/intro/montaje.js', requiere: ['../universo-3d/ship.js'] },
   // exploración
   { id: 'civilizaciones', nombre: 'Civilizaciones', entrada: '../modulos/civilizaciones/montaje.js' },
   { id: 'sistemas-estelares', nombre: 'Cartografía estelar', entrada: '../modulos/sistemas-estelares/montaje.js' },

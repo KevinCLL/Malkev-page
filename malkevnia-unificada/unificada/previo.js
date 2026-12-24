@@ -15,3 +15,5 @@ window.MALKEVNIA_DESTINO = leerDestino();
 // la nave avisa justo antes de su primer fotograma
 addEventListener('malkevnia:ready', e => { try { echarTelon(e.detail); } catch (x) { console.warn('telón', x); } }, { once: true });
 vigilarEmbarque(document.getElementById('go'));
+// la cinemática se engancha a EMBARCAR y se prepara a la vez que la nave (modulos/intro, sin Three.js hasta que toca)
+window.MALKEVNIA_APERTURA = import('../modulos/intro/apertura.js').catch(() => null);
