@@ -31,7 +31,7 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 
 | Ruta | Sala | Qué se monta |
 | --- | --- | --- |
-| `/` | Puente de mando (portada) | página Astro |
+| `/` | Puente de mando (portada) | página Astro, con el plano de la nave para entrar en cada estancia |
 | `/nave` | Paseo por la nave en 3D | nave, desde el puente |
 | `/bitacora`, `/bitacora/<slug>` | Bitácora del capitán | páginas Astro (API del catálogo, PostgreSQL o `bitacora/posts.json`) |
 | `/sala-de-juegos` | Las Kallax con los juegos de mesa | nave `#sala=juegos` |
