@@ -54,14 +54,16 @@ monta como **módulo suelto**. Si falta lo que toca montar, la página enseña "
 | `/esclusa` | Compuerta al exterior | nave `#sala=esclusa` |
 | `/consola` | Panel de administración (`/admin` del catálogo) | — |
 
-Un fragmento en la URL de la web pasa tal cual a la nave: `/nave#museo=thalassa` aterriza en ese
-museo y `/sala-recreativa#recreativas-flipper` sienta al visitante en esa máquina. La nave avisa
-por `postMessage` de por dónde va el visitante (`{ fuente: 'malkevnia', evento, detalle }`, con los
-eventos `room` y `mode`) y la URL y el título de la web le siguen: al recargar o compartir la
-dirección se abre en el mismo sitio. En los modos a pantalla completa, `detalle.enlace` es el
-fragmento que vuelve a ese mundo (`/superficies#superficie-brasa`). Los sitios sin ruta propia
-quedan como `/nave#sala=pasillo` o `/nave#museo=thalassa`. Si un módulo navega a una página de la
-web, esa página sale del iframe; para incrustarla a propósito, añade `?embebido` a su URL.
+Un fragmento en la URL de la web pasa tal cual a lo que monta la sala: `/nave#museo=thalassa` aterriza
+en ese museo, `/sala-recreativa#recreativas-flipper` sienta al visitante en esa máquina y
+`/planetas#duna` abre ese planeta. La nave avisa por `postMessage` de por dónde va el visitante
+(`{ fuente: 'malkevnia', evento, detalle }`, con los eventos `room` y `mode`) y la URL y el título de
+la web le siguen: al recargar o compartir la dirección se abre en el mismo sitio. En los modos a
+pantalla completa, `detalle.enlace` es el fragmento que vuelve a ese mundo
+(`/superficies#superficie-brasa`). Los sitios sin ruta propia quedan como `/nave#sala=pasillo` o
+`/nave#museo=thalassa`. Los módulos sueltos no avisan: la web copia el fragmento de su dirección
+(`/planetas#duna`, `/museos#thalassa`). Si un módulo navega a una página de la web, esa página sale
+del iframe; para incrustarla a propósito, añade `?embebido` a su URL.
 
 El registro está en [`src/lib/salas.ts`](src/lib/salas.ts) (sin dependencias, se puede
 importar desde las pruebas). Cada ruta tiene su página en `src/pages/<ruta>.astro`.
