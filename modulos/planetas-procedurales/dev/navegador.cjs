@@ -15,6 +15,7 @@ function servidor() {
   });
 }
 async function abrir(ruta, { w = 1280, h = 760, dpr = 1, movil = false, antes = null, args = [] } = {}) {
+  if (!fs.existsSync(path.join(NM, 'three/build/three.module.js'))) throw new Error(`Falta three@0.160.0 en ${NM}. Di dónde está con NM=/ruta/node_modules.`);
   const { s, url } = await servidor();
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...args] });
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: movil, isMobile: movil });

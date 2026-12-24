@@ -172,11 +172,13 @@ renderer.setAnimationLoop(() => {
 
 ## Rendimiento
 
-- El horno trabaja a ratos, entre fotogramas, y nunca manda más trabajo antes de que la GPU acabe el anterior. Hay un horno por `renderer`, compartido por todos los planetas.
+- El horno trabaja a ratos, entre fotogramas, y nunca manda más trabajo antes de que la GPU acabe el anterior. En cada paso estrena un sombreador como mucho. Hay un horno por `renderer`, compartido por todos los planetas.
+- Leer algo de la tarjeta para la página hasta que Chrome despacha todo lo que tiene en cola, aunque el dato lleve rato listo. Preguntar por las variables de un programa nuevo, también. El horno hace las dos cosas en `atiende` (`src/80-horno.js`): entre fotogramas, de una en una y cuando la tarjeta contesta enseguida, o a los tres segundos si no hay manera. Cualquier otra pregunta a la tarjeta (`get…`, `read…`) tiene que ir por ahí.
+- Un planeta sale igual se pinte de una vez o entre fotogramas. Sus alturas de referencia (`uNiveles`: las del 3, 50 y 97 % de la superficie y el nivel del mar) se miden siempre en la misma muestra, seis caras de 64 píxeles, sea cual sea el tamaño de los mapas.
 - Un planeta recién creado se ve primero con su color medio, a los pocos fotogramas con mapas de 128 y después se afina. Para que no se note, créalo un poco antes de enseñarlo o espera a `planet.preparar(renderer, { sincrono: false })`.
 - Los mapas se piden cuando el planeta se dibuja: uno que no está en cámara no gasta nada.
 - Si un planeta pasa mucho rato viéndose pequeño, libera los mapas grandes él solo.
-- `renderer.compileAsync(escena, camara)` antes de enseñarlo evita el tirón de compilar los shaders la primera vez.
+- `renderer.compileAsync(escena, camara)` antes de enseñarlo evita el tirón de compilar los shaders la primera vez. Aun así, la tarjeta termina de preparar cada uno cuando lo dibuja por primera vez. Si son muchos, conviene estrenarlos antes de enseñar el planeta, de uno en uno, como hace `ensaya` en `demo.html`.
 - `generatePlanet` tarda unos 2 ms en la página, sin contar los mapas, así que se puede llamar con la imagen en marcha. Las esferas salen de `src/88-geometria.js`, que calcula cada tamaño una sola vez: hacer una con `THREE.SphereGeometry` a 160×80 cuesta 5 ms.
 - `dispose()` no suelta el último material de cada sombreador. three borra el programa con él, y el siguiente planeta tendría que compilarlo otra vez. Las texturas y la geometría se liberan siempre.
 
@@ -188,3 +190,16 @@ Las fuentes están en `src/7*.js` y `src/8*.js`. Chrome en Windows las traduce a
 - **Planetas que tardan en aparecer.** Direct3D copia el ruido entero en cada sitio donde se llama, y cada copia cuesta una décima de segundo al compilar. Un ruido nuevo del relieve o de las rocas se apunta en su tabla de `src/90-cuerpo.js` y se pide con `RUIDO(R_…)` en el bucle del principio, que empieza en `uCero` para que el compilador no lo despliegue.
 
 Lo primero se prueba sin Windows con `node dev/rotos.cjs planetas` y `node dev/rotos.cjs civ` (en la rama), que imitan sus cuentas y dicen qué pieza falla. Lo segundo se mide con el compilador de Direct3D que hay en `modulos/superficies/pruebas/direct3d/`.
+
+## Pruebas
+
+Están en `dev/`, en la rama. Necesitan Playwright y una carpeta con three@0.160.0, que se les dice con `NM=/ruta/node_modules`. Todas dibujan por software: sus tiempos solo sirven para comparar dos versiones entre sí.
+
+| Prueba | Qué contesta |
+| --- | --- |
+| `node dev/comparar.cjs variantes HEAD` | ¿Se ve igual que en otra versión, píxel a píxel? Con `planetas`, los mundos enteros, con lunas y compañeros; con `civ`, las civilizaciones. En vez de `HEAD` vale cualquier versión de git o un fichero. |
+| `node dev/comparar.cjs ratos` | ¿Sale igual un planeta pintado entre fotogramas que de una vez? |
+| `node dev/cola.cjs HEAD` | ¿Se para la página al pintar un planeta con la tarjeta ocupada, como al cargar la nave? |
+| `node dev/saltos.cjs` | ¿Cuánto se para la demo al viajar y mientras se mira un planeta? |
+| `node dev/rotos.cjs planetas` | ¿Hay píxeles que en Windows, Mac o móviles saldrían como cuadrados negros? |
+| `node dev/hoja.cjs salida.png lista.json` | Una hoja con muchos planetas, para mirarlos de un vistazo. |

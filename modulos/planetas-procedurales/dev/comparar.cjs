@@ -14,7 +14,8 @@ const { execFileSync } = require('child_process');
 const { abrir } = require('./navegador.cjs');
 
 (async () => {
-  const [modo = 'variantes', otra = 'HEAD', ini = 0, fin = Infinity] = process.argv.slice(2);
+  const [modo = 'variantes', otra = 'HEAD', ini = 0, fin = { planetas: 30, ratos: 10 }[modo] ?? Infinity] = process.argv.slice(2);
+  if (!['variantes', 'planetas', 'civ', 'ratos'].includes(modo)) throw new Error(`No hay ningún «${modo}»: variantes, planetas, civ o ratos.`);
   const fichero = modo === 'civ' ? '../civilizaciones/civilizaciones.js' : './planetas.js';
   const aqui = path.resolve(__dirname, '..');
   const antes = modo === 'ratos' ? '' : fs.existsSync(otra) ? fs.readFileSync(otra, 'utf8') : execFileSync('git', ['show', `${otra}:${fichero}`], { cwd: aqui, encoding: 'utf8', maxBuffer: 1e8 });
