@@ -1294,7 +1294,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
   let cajas = [], cajasT = 0;   // lo que ocupan los paneles y los botones, para no escribir debajo; se mide de vez en cuando y al cambiar de tamaño
   function mideCajas() {
     const r0 = H.root.getBoundingClientRect(); cajas = [];
-    for (const n of [...H.root.querySelectorAll('.vl-panel,.vl-tb,button'), ...parent.querySelectorAll('.vl-toast.vl-show,.fx-aviso.fx-on,.fx-panel.fx-on')]) {   // también los avisos de los fenómenos
+    for (const n of [...H.root.querySelectorAll('.vl-panel,.vl-tb,button'), ...document.querySelectorAll('.vl-toast.vl-show,.fx-aviso.fx-on,.fx-panel.fx-on,.lg-aviso')]) {   // también los avisos de los fenómenos y los de la nave
       const r = n.getBoundingClientRect(); if (r.width > 0 && !n.closest('.vl-pause')) cajas.push([r.left - r0.left - 2, r.top - r0.top - 2, r.right - r0.left + 2, r.bottom - r0.top + 2]);
     }
   }
