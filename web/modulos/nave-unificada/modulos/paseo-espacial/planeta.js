@@ -172,8 +172,9 @@ export function crearPlaneta(renderer, scene, { calidad = 'alta', sunDir, sol = 
     const m = { N: rt(W, H, THREE.MirroredRepeatWrapping), G: rt(W / 2, H / 2, THREE.MirroredRepeatWrapping), D: rt(1024, 1024, THREE.RepeatWrapping), vivo: true, avance: 0 };
     const mat = (f, w, h) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT_PLANO, fragmentShader: RUIDO + PUNTO + f, uniforms: { uR: { value: horno.ruido }, uTam: { value: new THREE.Vector2(w, h) }, uMapa: { value: new THREE.Vector4(FRANJA.l0, FRANJA.l1, FRANJA.f0, FRANJA.f1) } } });
     m.listo = (async () => {
-      for (const [t, f, ts, a, b] of [[m.D, GLSL_DETALLE, 512, 0, 0.05], [m.G, GLSL_SUELO, 512, 0.05, 0.30], [m.N, GLSL_NUBES, calidad === 'alta' ? 512 : 384, 0.30, 1]]) { const M = mat(f, t.width, t.height); const ok = await horno.cocer(t, M, { tesela: ts, vivo: () => m.vivo, avance: k => { m.avance = a + (b - a) * k; } }); M.dispose(); if (!ok) return false; }
-      return true;
+      const vivo = () => m.vivo, pasos = [[m.D, GLSL_DETALLE, 512, 0, 0.05], [m.G, GLSL_SUELO, 512, 0.05, 0.30], [m.N, GLSL_NUBES, calidad === 'alta' ? 512 : 384, 0.30, 1]].map(([t, f, ts, a, b]) => { const M = mat(f, t.width, t.height); horno.pide(t, M, vivo); return [t, M, ts, a, b]; });   // los tres programas se piden ya
+      let ok = true; for (const [t, M, ts, a, b] of pasos) { ok &&= await horno.cocer(t, M, { tesela: ts, vivo, avance: k => { m.avance = a + (b - a) * k; } }); M.dispose(); }
+      return ok;
     })();
     m.listo.then(ok => { m.completo = ok; });
     m.dispose = () => { m.vivo = false; m.N.dispose(); m.G.dispose(); m.D.dispose(); };

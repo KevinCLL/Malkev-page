@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materialChapa } from './casco.js';
-import { trajeDePie, cascoSuelto, guantesSueltos, materialVisor } from './astronauta.js';
+import { deUnaVez } from './ritmo.js';
+import { vestirTraje, cascoSuelto, guantesSueltos, materialVisor } from './astronauta.js';
 
 export const PALETA = { perla: 0xe9e6ef, grafito: 0x2e2c38, violeta: 0x7a4fd0, violetaOscuro: 0x5d34a8, lila: 0xb89cf0, cian: 0x7fe3ff, ambar: 0xffc27a, rosa: 0xff6ad5 };
 const FUENTE_TITULO = 'Orbitron, "Segoe UI", system-ui, sans-serif';
@@ -242,7 +243,9 @@ function soldador(kit, M) {
 }
 
 // ---------- la sala ----------
-export function buildAirlockRoom(layout, opts = {}) {
+export const buildAirlockRoom = (layout, opts) => deUnaVez(tallarEsclusa(layout, opts));
+/** La misma sala, por partes: para montarla sin parar la página. */
+export function* tallarEsclusa(layout, opts = {}) {
   const paredes = opts.paredes ?? true, luces = opts.luces ?? true, calidad = opts.calidad || 'alta';
   const trajes = opts.trajes ?? (paredes ? 1 : 2);   // en el paseo, el traje 01 lo lleva puesto el capitán
   const kit = crearKit(calidad);
@@ -280,6 +283,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     g.fillStyle = '#6b4fd8'; g.fillRect(0, 376, w, 3);
     g.fillStyle = '#8a74ff'; g.fillRect(28, 60, 6, 40); g.fillRect(40, 60, 6, 40);
   }, { repeat: [1, 1] });
+  yield;
   const pisada = gris => (g, w, h) => {
     g.fillStyle = gris ? '#000' : '#1c1731'; g.fillRect(0, 0, w, h);
     for (let y = 0, r = 0; y < h; y += 22, r++) for (let x = (r % 2) * 11; x < w; x += 22) {
@@ -293,8 +297,11 @@ export function buildAirlockRoom(layout, opts = {}) {
       g.fillStyle = gris ? '#888' : '#3d3466'; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill();
     }
   };
+  yield;
   const floorMap = kit.canvas(512, 512, pisada(false), { repeat: [1, 1] });
+  yield;
   const floorBump = kit.canvas(512, 512, pisada(true), { repeat: [1, 1], srgb: false });
+  yield;
   const ceilMap = kit.canvas(256, 256, (g, w, h) => {
     g.fillStyle = '#1d1736'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#0c0a18'; g.lineWidth = 6; g.strokeRect(0, 0, w, h);
@@ -343,6 +350,7 @@ export function buildAirlockRoom(layout, opts = {}) {
   const colliders = [];
   const col = (ax, az, bx, bz) => colliders.push([Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]);
 
+  yield;
   // ================= estructura (solo en el paseo) =================
   if (paredes) {
     const rect = (cara, a0, a1, y0, y1) => {
@@ -363,6 +371,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     ];
     const mg = mergeGeometries(muros); muros.forEach(g => g.dispose());
     add(mg, M.wall, 0, 0, 0);
+    yield;
     // suelo y techo (UV en metros: 3 m por textura, como la nave)
     const suelo = plano(x1 - x0, z1 - z0, M.floor, cx, 0, cz, 0, -Math.PI / 2);
     const techo = plano(x1 - x0, z1 - z0, M.ceil, cx, H, cz, 0, Math.PI / 2);
@@ -384,6 +393,7 @@ export function buildAirlockRoom(layout, opts = {}) {
       for (const s of [-1, 1]) caja(0.06, hh, 0.1, hx + s * (hw / 2 - e - 0.03), 0, z, M.metal);
       caja(hw - 2 * e, 0.06, 0.1, hx, hh - e - 0.06, z, M.metal);
     }
+    yield;
     // puerta interior sellada (estilo de las puertas de la nave)
     const pw = pX1 - pX0;
     const mPuerta = std({ color: 0x4a3f78, roughness: 0.4, metalness: 0.7, emissive: 0xdfe6ff, emissiveIntensity: 0.06 });
@@ -398,6 +408,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     decal(texPlantilla(kit, 'SELLADA DURANTE EL PASEO', { color: '#ff8a96', w: 1024, h: 128, size: 80 }), 1.9, 0.24, pCx, 1.42, z0 + 0.135, 0, 0, { brillo: 0.6 });
     const cartel = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(2.2, 0.55)), kit.mat(new THREE.MeshBasicMaterial({ map: texCartel(kit, 'Pasillo central', 'Puerta interior · sellada', 0xa48bff), transparent: true, toneMapped: false })));
     cartel.position.set(pCx, (DOOR_H + H) / 2, z0 + 0.01); estatico.add(cartel);
+    yield;
     // paneles de luz del techo
     for (const s of [-1, 1]) {
       caja(2.6, 0.06, 0.8, cx + s * 2.2, H - 0.06, cz, M.dark);
@@ -413,6 +424,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     for (const s of [-1, 1]) { const r = add(new THREE.CylinderGeometry(0.022, 0.022, 1.6, 10), M.ambarRiel, hx + s * (hw / 2 + 0.32), 1.25, z1 - 0.09); }
   }
 
+  yield;
   // ================= marco interior de la compuerta (las dos versiones) =================
   {
     const fz = z1 - 0.05;
@@ -422,6 +434,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     }
     caja(hw + 0.32, 0.16, 0.1, hx, hh, fz, M.grafito);
     caja(hw + 0.1, 0.035, 0.02, hx, hh + 0.06, fz - 0.06, mTira);
+    yield;
     // rayas de peligro en el suelo y plantilla
     plano(hw + 0.8, 0.5, std({ map: texRayas(kit), roughness: 0.8, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }), hx, 0.004, z1 - 0.3, 0, -Math.PI / 2);
     decal(texPlantilla(kit, 'ZONA DE CICLO', { color: '#ffc27a', w: 1024, h: 160, size: 110 }), 2.4, 0.375, hx, 0.005, z1 - 1.0, Math.PI, -Math.PI / 2, { op: 0.85 });
@@ -429,8 +442,9 @@ export function buildAirlockRoom(layout, opts = {}) {
     decal(texPlantilla(kit, 'ESCLUSA 1 · ESTRIBOR', { color: '#b89cf0', w: 1024, h: 128, size: 90 }), 2.4, 0.3, x1 - 0.01, 2.62, cz + 1.2, -Math.PI / 2, 0, { brillo: 0.3 });
   }
 
+  yield;
   // ================= taquilla de trajes (pared −X) =================
-  const deTraje = trajeDePie(calidad), deCasco = cascoSuelto(calidad), mTela = kit.mat(tune(materialChapa(calidad))), mVisor = kit.mat(tune(materialVisor())); mVisor.emissive.set(0x3c2208);   // dentro hay poco que reflejar: un fondo dorado
+  const deTraje = yield* vestirTraje(calidad); yield; const deCasco = cascoSuelto(calidad), mTela = kit.mat(tune(materialChapa(calidad))), mVisor = kit.mat(tune(materialVisor())); mVisor.emissive.set(0x3c2208);   // dentro hay poco que reflejar: un fondo dorado
   for (const x of [deTraje, deCasco]) { kit.geo(x.geo); kit.geo(x.geoVisor); }
   const tqZ = z0 + 2.75, tqW = 2.3;
   {
@@ -441,7 +455,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     caja(d + 0.04, 0.32, tqW + 0.04, fx + d / 2, 2.4, tqZ, M.grafito);              // cabecero
     decal(texPlantilla(kit, 'TRAJES EVA', { color: '#e9e6ef', w: 1024, h: 160, size: 112 }), 1.3, 0.2, fx + d + 0.025, 2.56, tqZ, Math.PI / 2, 0, { brillo: 0.5 });
     for (const [k, s] of [[0, -1], [1, 1]]) {
-      const bz = tqZ + s * (tqW / 4);
+      yield; const bz = tqZ + s * (tqW / 4);
       add(new THREE.BoxGeometry(0.02, 2.1, 0.02), M.violeta, fx + 0.045, 1.2, bz - 0.5);
       add(new THREE.BoxGeometry(0.02, 2.1, 0.02), M.violeta, fx + 0.045, 1.2, bz + 0.5);
       add(new THREE.BoxGeometry(0.02, 0.02, 1.0), M.violeta, fx + 0.045, 2.25, bz);
@@ -460,6 +474,7 @@ export function buildAirlockRoom(layout, opts = {}) {
   }
   const interactPoint = new THREE.Vector3(x0 + 1.5, 0, tqZ);
 
+  yield;
   // ================= banco (pared −X, junto a la compuerta) =================
   {
     const bz0 = tqZ + tqW / 2 + 0.45, bz1 = z1 - 0.55, bl = bz1 - bz0, bc = (bz0 + bz1) / 2;
@@ -475,6 +490,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     const gt = new THREE.Mesh(kit.geo(guantesSueltos(calidad)), mTela); gt.name = 'guantes-de-repuesto'; gt.castShadow = gt.receiveShadow = true; gt.position.set(x0 + 0.29, 0.54, bc - 0.28); dinamico.add(gt);
   }
 
+  yield;
   // ================= repuestos (pared +X) =================
   const repuestos = [];
   {
@@ -485,13 +501,14 @@ export function buildAirlockRoom(layout, opts = {}) {
     for (const y of [0.14, 0.82, 1.5]) add(new THREE.BoxGeometry(0.012, 0.012, rw - 0.12), M.violeta, fx - d + 0.006, y, rz);
     decal(texPlantilla(kit, 'REPUESTOS · MÓDULOS MS-4', { color: '#b89cf0', w: 1024, h: 128, size: 76 }), 1.4, 0.175, fx - 0.035, 2.06, rz, -Math.PI / 2, 0, { brillo: 0.45 });
     for (const y of [0.14, 0.82]) {
-      const m = buildSensorModule({ estado: 'nuevo', calidad, interior: paredes });
+      yield; const m = buildSensorModule({ estado: 'nuevo', calidad, interior: paredes });
       m.object.position.set(fx - 0.06, y + 0.175 + 0.0, rz); m.object.rotation.y = -Math.PI / 2;
       m.setLeds('espera'); dinamico.add(m.object); repuestos.push(m);
     }
     col(fx - d, rz - rw / 2, x1, rz + rw / 2);
   }
 
+  yield;
   // ================= herramientas (pared +X) =================
   {
     const hz = z0 + 3.95, rw = 1.5, fx = x1 - 0.03;
@@ -514,6 +531,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     col(fx - 0.2, hz - rw / 2, x1, hz + rw / 2);
   }
 
+  yield;
   // ================= panel de control de presión (pared +Z, a un lado de la compuerta) =================
   const panelX = hx - hw / 2 - 0.95;
   const pantalla = { canvas: null, tex: null, dirty: true, ultimo: '', t: 0 };
@@ -535,6 +553,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     col(panelX - 0.62, z1 - 0.2, panelX + 0.62, z1);
   }
 
+  yield;
   // ================= carrete del cable de seguridad (al otro lado de la compuerta) =================
   const reelX = hx + hw / 2 + 0.78;
   let tambor;
@@ -561,6 +580,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     col(reelX - 0.45, z1 - 0.45, reelX + 0.45, z1);
   }
 
+  yield;
   // ================= balizas giratorias ámbar =================
   const balizas = [];
   const texHaz = kit.canvas(128, 64, (g, w, h) => {
@@ -569,7 +589,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     const gv = g.createLinearGradient(0, 0, 0, h); gv.addColorStop(0, 'rgba(0,0,0,1)'); gv.addColorStop(0.5, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(0,0,0,1)');
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = gv; g.fillRect(0, 0, w, h);
   });
-  const mHaz = kit.mat(new THREE.MeshBasicMaterial({ map: texHaz, color: new THREE.Color(PALETA.ambar).multiplyScalar(1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  const mHaz = kit.mat(new THREE.MeshBasicMaterial({ map: texHaz, color: new THREE.Color(PALETA.ambar).multiplyScalar(1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }));
   const mCupula = kit.mat(new THREE.MeshStandardMaterial({ color: 0xffb04a, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.75, emissive: 0xff9a2a, emissiveIntensity: 0.05 }));
   const mBombilla = kit.mat(new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }));
   const geoHaz = kit.geo(new THREE.PlaneGeometry(0.9, 0.26)); geoHaz.translate(0.47, 0, 0);
@@ -586,6 +606,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     rotor.visible = false; balizas.push({ rotor, fase: Math.random() * 6 });
   }
 
+  yield;
   // ================= luces =================
   const lucesSala = [];
   if (luces) {
@@ -596,8 +617,9 @@ export function buildAirlockRoom(layout, opts = {}) {
 
   if (paredes) estatico.traverse(o => { if (o.isMesh) { o.receiveShadow = false; o.castShadow = false; } });
   else estatico.traverse(o => { if (o.isMesh) { o.receiveShadow = true; o.userData.sala = 'esclusa'; } });
-  fusionar(estatico, kit);
+  yield; fusionar(estatico, kit); yield;
 
+  yield;
   // ================= estado =================
   const EST = {
     presurizada: { luz: new THREE.Color(0xece6ff), int: 11, panel: new THREE.Color(0.95, 0.92, 1.0).multiplyScalar(1.7), tira: new THREE.Color(PALETA.lila).multiplyScalar(1.3), muro: new THREE.Color(1, 1, 1), listo: new THREE.Color(0, 0, 0) },
@@ -640,6 +662,7 @@ export function buildAirlockRoom(layout, opts = {}) {
     g.fillText(estado === 'ciclo' ? 'Bombas de vacío en marcha' : estado === 'vacio' ? 'Puedes salir · cable enganchado' : 'O₂ 21 % · 22 °C · sin fugas', 28, 360, w - 56);
     pantalla.tex.needsUpdate = true;
   }
+  yield;
   dibujarPantalla();
 
   let vivo = true;

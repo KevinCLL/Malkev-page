@@ -3,6 +3,7 @@
 //   buildHatchDoor(hatch, opts)              → { object, setOpen(t), dispose() }
 // Todo sale del plano: flancos a ras de los muros interiores, ventanas y claraboya con la sala de verdad detrás, compuerta de la esclusa…
 import * as THREE from 'three';
+import { deUnaVez } from './ritmo.js';
 import { prepararPintura } from './pintura.js';
 import { ponLibelula } from './libelula.js';
 
@@ -480,7 +481,8 @@ function trazos(txt) {
   }
   return { seg, ancho: Math.max(0.1, x - 2.05) };
 }
-function atlasRotulos(items, AN = 2048) { // items: [{ t, px (alto de mayúscula en píxeles), g (medio grosor en unidades) }]
+let atlasHecho = null;   // el último, por página: todas las naves llevan los mismos rótulos
+function* tallarAtlas(items, AN = 2048) { // items: [{ t, px (alto de mayúscula en píxeles), g (medio grosor en unidades) }]
   const M = 1.3, pos = new Map(); let x = 0, y = 0, fila = 0;
   const prep = items.map(it => ({ ...it, ...trazos(it.t) })).sort((a, b) => b.px - a.px);
   for (const it of prep) { const e = it.px / 6; it.e = e; it.w = Math.ceil((it.ancho + 2 * M) * e); it.h = Math.ceil((6 + 2.2 + 2 * M) * e); if (x + it.w > AN) { x = 0; y += fila + 1; fila = 0; } it.x = x; it.y = y; x += it.w + 1; fila = Math.max(fila, it.h); }
@@ -492,11 +494,16 @@ function atlasRotulos(items, AN = 2048) { // items: [{ t, px (alto de mayúscula
       const x0 = ox + ax * e, y0 = oy + ay * e, dx = (bx - ax) * e, dy = (by - ay) * e, l2 = dx * dx + dy * dy || 1;
       const i0 = Math.max(it.x, Math.floor(Math.min(x0, x0 + dx) - r)), i1 = Math.min(it.x + it.w - 1, Math.ceil(Math.max(x0, x0 + dx) + r)), j0 = Math.max(it.y, Math.floor(Math.min(y0, y0 + dy) - r)), j1 = Math.min(it.y + it.h - 1, Math.ceil(Math.max(y0, y0 + dy) + r));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = clamp(((i + 0.5 - x0) * dx + (j + 0.5 - y0) * dy) / l2, 0, 1), q = Math.hypot(i + 0.5 - x0 - dx * t, j + 0.5 - y0 - dy * t) / e - it.g, k = j * AN + i; if (q < D[k]) D[k] = q; }
+      yield;
     }
     pos.set(it.t, { u0: it.x / AN, v0: it.y / AL, u1: (it.x + it.w) / AN, v1: (it.y + it.h) / AL, w: it.w / it.px, h: it.h / it.px, ox: M / 6, cy: 0.5 - 0 });
   }
-  const px = new Uint8Array(AN * AL); for (let i = 0; i < px.length; i++) px[i] = clamp(0.5 - D[i] / (2 * M), 0, 1) * 255;
-  const tex = new THREE.DataTexture(px, AN, AL, THREE.RedFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; tex.unpackAlignment = 1; tex.needsUpdate = true;
+  const px = new Uint8Array(AN * AL); for (let i = 0; i < px.length; i++) { px[i] = clamp(0.5 - D[i] / (2 * M), 0, 1) * 255; if ((i & 262143) === 262143) yield; }
+  return { px, AN, AL, pos };
+}
+function* atlasRotulos(items) {
+  const clave = JSON.stringify(items); if (atlasHecho?.clave !== clave) atlasHecho = { clave, ...(yield* tallarAtlas(items)) };
+  const { px, AN, AL, pos } = atlasHecho, tex = new THREE.DataTexture(px, AN, AL, THREE.RedFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; tex.unpackAlignment = 1; tex.needsUpdate = true;
   return { tex, pos };
 }
 class Rotulos {
@@ -615,7 +622,9 @@ export function buildHatchDoor(hatch, opts = {}) {
 // ======================================================================================
 // Casco completo
 // ======================================================================================
-export function buildHull(layout, opts = {}) {
+/** buildHull(layout, opts) → hull (ver CONTRATO.md). `*tallarCasco` hace lo mismo por partes, para no parar la página. */
+export const buildHull = (layout, opts) => deUnaVez(tallarCasco(layout, opts));
+export function* tallarCasco(layout, opts = {}) {
   const calidad = opts.calidad || 'alta', modoV = opts.ventanas || 'interior', baja = calidad === 'baja', alta = calidad === 'alta';
   const pin = opts.pintura?.paleta ? prepararPintura(opts.pintura, calidad) : null, MAT = pin ? pin.acabados(ACABADOS) : ACABADOS, tono = pin ? pin.tono : h => h;   // la pintura elegida en el hangar
   const P = leerPlano(layout), { L, W, H } = P, zc = W / 2, hw = W / 2, h = P.compuerta, hx = h.x, sk = P.claraboya || { x0: P.puente.x0 + 2.5, x1: P.puente.x1 - 2, z0: zc - 3.5, z1: zc + 3.5, y: H };
@@ -645,6 +654,7 @@ export function buildHull(layout, opts = {}) {
     [xP1, yR, hw - 2.4, hw, yS, yI, hw - 3.5, yB], [xF, yR - 0.04, hw - 2.4, hw, yS, yI, hw - 3.5, yB], [L, H + 0.62, hw - 2.9, hw - 0.9, H + 0.45, -0.5, hw - 3.9, -2.2],
   ], { canto, sem: 1, tapas: [true, false], mats: { 3: MAT.grafito, 4: MAT.grafito, 5: MAT.grafito }, omite: (f, x) => ((f === 2 || f === 6) && x > 0 && x < xF) || (f === 0 && x > xP1 && x < xF) });
 
+  yield;
   // ventanas y compuerta: huecos en los flancos y en la cara de proa
   const vE = P.ventanas.filter(v => v.cara === '+z'), vB = P.ventanas.filter(v => v.cara === '-z'), vP = P.ventanas.filter(v => v.cara === '+x');
   const loc = { x: hx + 3.2, y: 1.2, w: 0.46, h: 0.33, d: 0.78 }; // taquilla de repuestos
@@ -657,6 +667,7 @@ export function buildHull(layout, opts = {}) {
   flanco(V(0, 0, 0), V(-1, 0, 0), -xF, 0, huB, 22);
   const huP = vP.map(v => ({ u0: -v.z1, u1: -v.z0, w0: v.y0, w1: v.y1 }));
   T.usa(MAT.grafito, 23); T.rejilla(V(L, 0, 0), V(0, 0, -1), EY, cortes(-(zc + hw - 0.95), -(zc - hw + 0.95), paso, huP.flatMap(q => [q.u0, q.u1])), cortes(0.3, H + 0.4, paso, huP.flatMap(q => [q.w0, q.w1])), { huecos: huP });
+  yield;
   // techo del puente con el hueco de la claraboya
   const pen = V(xF - xP1, -0.04, 0).normalize(), lr = Math.hypot(xF - xP1, 0.04), aT = hw - 2.4 - canto, yTecho = x => yR - 0.04 * (x - xP1) / (xF - xP1);
   T.usa(MAT.perla, 24); T.rejilla(V(xP1, yR, 0), EZ, pen, cortes(zc - aT, zc + aT, paso, [sk.z0, sk.z1]), cortes(0, lr, paso, [sk.x0 - xP1, sk.x1 - xP1]), { huecos: [{ u0: sk.z0, u1: sk.z1, w0: sk.x0 - xP1, w1: sk.x1 - xP1 }], sw: xP1 });
@@ -675,15 +686,16 @@ export function buildHull(layout, opts = {}) {
     cristal(f, N, sala);
     return pt;
   }
-  for (const v of vE) vano(V(0, 0, W), EX, EZ, v.x0, v.x1, v.y0, v.y1, v.room);
-  for (const v of vB) vano(V(0, 0, 0), V(-1, 0, 0), V(0, 0, -1), -v.x1, -v.x0, v.y0, v.y1, v.room);
-  for (const v of vP) vano(V(L, 0, 0), V(0, 0, -1), EX, -v.z1, -v.z0, v.y0, v.y1, v.room, { prof: 0.35 });
+  for (const v of vE) { vano(V(0, 0, W), EX, EZ, v.x0, v.x1, v.y0, v.y1, v.room); yield; }
+  for (const v of vB) { vano(V(0, 0, 0), V(-1, 0, 0), V(0, 0, -1), -v.x1, -v.x0, v.y0, v.y1, v.room); yield; }
+  for (const v of vP) { vano(V(L, 0, 0), V(0, 0, -1), EX, -v.z1, -v.z0, v.y0, v.y1, v.room, { prof: 0.35 }); yield; }
   vano(V(0, yTecho(60), 0), EZ, EY, sk.z0, sk.z1, sk.x0, sk.x1, sk.room || 'puente', { prof: yTecho(60) - (sk.y + 0.46), marco: 0.16, W: EX });
   { // cruceta de la claraboya
     T.usa(MAT.metal, 7); const y = sk.y + 0.5; for (let k = 1; k < 5; k++) T.caja(lerp(sk.x0, sk.x1, k / 5), y, (sk.z0 + sk.z1) / 2, 0.04, 0.05, (sk.z1 - sk.z0) / 2, 0.012);
     luzL(V(sk.x0 - 0.3, yTecho(60), sk.z0 - 0.3), V(sk.x1 + 0.3, yTecho(60), sk.z0 - 0.3), 0.035, EY, '#8a5cff', 1.5); luzL(V(sk.x0 - 0.3, yTecho(60), sk.z1 + 0.3), V(sk.x1 + 0.3, yTecho(60), sk.z1 + 0.3), 0.035, EY, '#8a5cff', 1.5);
   }
 
+  yield;
   // ---------- 2. proa: visera y morro ----------
   T.usa(MAT.perla, 31);
   cuerpo([[L - 0.35, H + 0.62, hw - 2.9, hw - 0.9, H + 0.45, H + 0.02, hw - 1.3, H - 0.12], [L + 1.6, H + 0.4, hw - 4.2, hw - 2.1, H + 0.27, H, hw - 2.8, H - 0.1], [L + 2.9, H + 0.17, hw - 6.6, hw - 5.2, H + 0.1, H - 0.02, hw - 5.7, H - 0.07]], { canto: 0.05, sem: 31, tapas: [false, true], mats: { 4: MAT.grafito } });
@@ -707,6 +719,7 @@ export function buildHull(layout, opts = {}) {
     solido(caja6(xs - 0.5, y - 0.15, zc - 0.15, xs + 6.2, y + 0.15, zc + 0.15), (x, yy2, z) => Math.max(Math.hypot(yy2 - y, z - zc) - 0.12, xs - 0.5 - x, x - xs - 6.2));
   }
 
+  yield;
   // ---------- 3. lomo: cubierta de grafito, espina, equipos ----------
   T.usa(MAT.grafito, 51);
   cuerpo([[2, yT + 0.16, 2.9, 3.2, yT + 0.06, yT - 0.2, 3, yT - 0.4], [5.6, yT + 0.2, 5.3, 5.6, yT + 0.08, yT - 0.2, 5.4, yT - 0.4], [xP0 - 7.5, yT + 0.2, 5.3, 5.6, yT + 0.08, yT - 0.2, 5.4, yT - 0.4], [xP0 - 0.7, yT + 0.16, 2.5, 2.8, yT + 0.06, yT - 0.2, 2.6, yT - 0.4]], { canto: 0.03, sem: 51 });
@@ -739,6 +752,7 @@ export function buildHull(layout, opts = {}) {
   }
   for (const [dx, dz, al2] of [[-7.4, 0.5, 4.2], [-8.1, -0.6, 3.1], [-8.9, 0.1, 2.3]]) { T.usa(MAT.metal, 8); const x = xE1 + dx + 0.8; T.cil(V(x, yE - 0.1, zc + dz), V(x, yE + 0.5, zc + dz), 0.06, 0.045, 8); T.cil(V(x, yE + 0.5, zc + dz), V(x, yE + al2, zc + dz), 0.02, 0.008, 6); }
 
+  yield;
   // mástil de sensores (junto al final de la espina), con la cuna del módulo MS-4 mirando a estribor
   const mx = hx + 1.6, my0 = yT + 0.15, ms = V(mx, my0 + 2.15, zc + 0.46);
   {
@@ -751,6 +765,7 @@ export function buildHull(layout, opts = {}) {
     halos.push({ p: V(mx, my0 + 4.72, zc), c: '#a57bff', k: 2.6, r: 0.55, modo: 2, fase: 0.1 });
   }
 
+  yield;
   // antena parabólica orientable
   const dx = xE1 - 11.5, py = yE + 1.15; let disco = null;
   T.usa(MAT.grafitoLiso, 85); T.cil(V(dx, yE - 0.05, zc), V(dx, yE + 0.25, zc), 0.75, 0.6, sg(28)); T.usa(MAT.perlaLisa, 85); T.cil(V(dx, yE + 0.2, zc), V(dx, py, zc), 0.24, 0.17, sg(16));
@@ -766,6 +781,7 @@ export function buildHull(layout, opts = {}) {
     solido(caja6(dx - 2.1, py - 2.1, zc - 2.1, dx + 2.1, py + 2.1, zc + 2.1), (x, y, z) => Math.hypot(x - dx, y - py - 0.2, z - zc) - 1.95);
   }
 
+  yield;
   // ---------- 4. quilla, bodega y depósitos ventrales ----------
   const nPanza = T.nv;
   T.usa(MAT.grafito, 91);
@@ -777,12 +793,14 @@ export function buildHull(layout, opts = {}) {
   }
   luzL(V(12, yB - 0.35, zc + 4.53), V(xP0 - 5, yB - 0.35, zc + 4.53), 0.035, EZ, '#7a4bff', 1.5); luzL(V(12, yB - 0.35, zc - 4.53), V(xP0 - 5, yB - 0.35, zc - 4.53), 0.035, V(0, 0, -1), '#7a4bff', 1.5);
 
+  yield;
   { // domo oscuro de sensores, por delante de la lanzadera
     const x = L - 1.4, y = yB + 0.09; T.con(new THREE.Matrix4().makeTranslation(x, y, zc).multiply(new THREE.Matrix4().makeScale(1.5, 0.66, 1)), () => { T.usa(MAT.grafitoLiso, 97); T.cil(V(0, 0.05, 0), V(0, -0.16, 0), 1.0, 0.95, sg(36)); T.usa({ ...MAT.negro, r: 0.1, m: 0.4 }, 97); T.bola(V(0, -0.1, 0), 0.86, sg(36), sg(20)); });
     solido(caja6(x - 1.5, y - 0.7, zc - 1, x + 1.5, y, zc + 1), (X, Y, Z) => (Math.hypot((X - x) / 1.5, (Y - y + 0.066) / 0.66, Z - zc) - 0.88) * 0.66);
   }
   const lib = ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: L - 6.4, y: yB - 1.62, z: zc, panza: yB }), nPanzaFin = T.nv;
 
+  yield;
   // ---------- 5. popa: motores alineados con las toberas de la sala de máquinas ----------
   const ye = H / 2, motores = [{ z: zc - 7, r: 2.1, x: -5.6, l: 5.6, R: 2.45, g: 0.95 }, { z: zc + 7, r: 2.1, x: -5.6, l: 5.6, R: 2.45, g: 0.95 }, { z: zc, r: 2.35, x: -7, l: 8.2, R: 3.25, g: 1.25 }];
   T.usa(MAT.grafito, 101); T.caja(-5.6, ye - 0.2, zc, 0.55, 2.1, 7.6, 0.2);
@@ -808,6 +826,7 @@ export function buildHull(layout, opts = {}) {
     T.usa(MAT.metal, 113); T.tubo([V(-6.7, ye + 1.2, zc + s * 3.6), V(-6.7, ye - 1.3, zc + s * 3.6)], 0.13, 8); T.tubo([V(-7.6, ye + 0.6, zc + s * 3.4), V(-8.1, ye + 0.5, zc + s * 2.4), V(-9, ye + 0.4, zc + s * 1.9)], 0.1, 8);
   }
 
+  yield;
   // aletas radiador: dos arriba y dos abajo, con franjas violeta (como en el modelo del vuelo)
   for (const s of [-1, 1]) for (const [an, S, y0, xr0, xr1, xt0, xt1] of [[35, 12.6, 2.2, -4.4, 6, -11, -4.6], [-33, 9.4, 0.6, -3.6, 5, -8.6, -3.6]]) {
     const a = an * Math.PI / 180, D = V(0, Math.sin(a), s * Math.cos(a)), N = V(0, Math.cos(a), -s * Math.sin(a)), o = V(0, y0, zc + s * 7.8), esp = 0.11;
@@ -822,6 +841,7 @@ export function buildHull(layout, opts = {}) {
     solido(caja6(mn.x - 0.2, mn.y - 0.2, mn.z - 0.2, mxx.x + 0.2, mxx.y + 0.2, mxx.z + 0.2), (x, y, z) => { const yy2 = y - o.y, zz = z - o.z, b = yy2 * D.y + zz * D.z, c = yy2 * N.y + zz * N.z; return Math.max(Math.abs(c) - 0.13, -b, b - S - 0.1, (xr0 + kA * b - x) * qA - 0.1, (x - xr1 - kB * b) * qB - 0.1); });
   }
 
+  yield;
   { // deriva: la aleta vertical de popa, con el estrobo blanco en lo alto
     const A = [0.9, yT + 0.05], B = [8.3, yT + 1.55], C = [5.2, yT + 3.9], D = [3.3, yT + 3.9], q = ([x, y], n = 0) => V(x, y, zc + n), al1 = y => lerp(0.17, 0.09, (y - yT) / 3.9);
     T.usa(MAT.grafito, 126); for (const s of [1, -1]) { const v = [A, B, C, D].map(k => q(k, s * al1(k[1]))); s > 0 ? T.cuad(...v, { nu: 6, nw: 4 }) : T.cuad(v[1], v[0], v[3], v[2], { nu: 6, nw: 4 }); }
@@ -832,6 +852,7 @@ export function buildHull(layout, opts = {}) {
     halos.push({ p: V(4.1, yT + 4.22, zc), c: '#ffffff', k: 4, r: 1.1, modo: 1, fase: 0 });
   }
 
+  yield;
   // ---------- 6. aro de salto (fijo durante los paseos), unido por cuatro brazos ----------
   const an = { x: 9.6, y: 1.3, R: 20.4, r: 1.05, a: 1.75 };
   {
@@ -856,6 +877,7 @@ export function buildHull(layout, opts = {}) {
     for (const [a0, c, modo] of [[0, '#ffffff', 1], [Math.PI, '#ffffff', 1], [Math.PI / 2, '#39ff9a', 0], [-Math.PI / 2, '#ff3a2e', 0]]) halos.push({ p: V(x, y + Math.cos(a0) * (R + r + 0.25), zc + Math.sin(a0) * (R + r + 0.25)), c, k: modo ? 4 : 1.7, r: modo ? 1.3 : 0.7, modo, fase: 0.25 });
   }
 
+  yield;
   // ---------- 7. detalles de los flancos, RCS y luces ----------
   for (const [z, s, U] of [[W, 1, EX], [0, -1, V(-1, 0, 0)]]) {
     const n = V(0, 0, s), cortesX = [[2, xF - 0.4]], y = 0.24, ocupado = s > 0 ? [[hx - 1.6, loc.x + 1.05]] : [];
@@ -876,6 +898,7 @@ export function buildHull(layout, opts = {}) {
   halos.push({ p: V(xF - 1.2, H + 0.2, W + 0.12), c: '#39ff9a', k: 1.5, r: 0.5 }, { p: V(xF - 1.2, H + 0.2, -0.12), c: '#ff3a2e', k: 1.8, r: 0.5 }, { p: V(34, yB - 1.3, zc), c: '#ffffff', k: 4, r: 1, modo: 1, fase: 0.5 }, { p: V(L + 26.6, -1.29, zc), c: '#a57bff', k: 2.8, r: 0.6, modo: 2, fase: 0.7 });
   for (const [a, b, c] of [[xF - 1.2, H + 0.2, W], [xF - 1.2, H + 0.2, 0]]) { T.usa(MAT.metal, 143); T.caja(a, b, c, 0.14, 0.07, 0.09, 0.02); }
 
+  yield;
   // ---------- 8. esclusa: túnel, marco, foco, anilla del cable y taquilla ----------
   const tether = V(hx + h.width / 2 + 0.3, h.height - 0.28, W + 0.2);
   {
@@ -895,11 +918,20 @@ export function buildHull(layout, opts = {}) {
     T.usa(MAT.perlaLisa, 158); T.con(new THREE.Matrix4().makeTranslation(c.x, b1 + 0.07, W + 0.05).multiply(new THREE.Matrix4().makeRotationX(-0.28)), () => { T.caja(0, 0.33, 0, c.w, 0.31, 0.018, 0.012); }); // tapa abierta hacia arriba
   }
 
+  yield;
   // ---------- distancia analítica ----------
   const es = P.esclusa, ec = [(es.x0 + es.x1) / 2, H / 2, (es.z0 + es.z1) / 2], eh = [(es.x1 - es.x0) / 2, H / 2, (es.z1 - es.z0) / 2], tz0 = h.z - 1.1, tz1 = W + 1.1;
   let hatchT = 0;
   const dCaja = (c, x, y, z) => { const a = Math.max(c[0] - x, 0, x - c[3]), b = Math.max(c[1] - y, 0, y - c[4]), d = Math.max(c[2] - z, 0, z - c[5]); return Math.sqrt(a * a + b * b + d * d); };
-  function bruto(x, y, z) { let d = 1e9; for (let i = 0; i < solidos.length; i++) { const s = solidos[i]; if (dCaja(s.c, x, y, z) >= d) continue; const q = s.f(x, y, z); if (q < d) d = q; } return d; }
+  const minimo = (lista, x, y, z) => { let d = 1e9; for (let i = 0; i < lista.length; i++) { const s = lista[i]; if (dCaja(s.c, x, y, z) >= d) continue; const q = s.f(x, y, z); if (q < d) d = q; } return d; };
+  // cada cubo de 2 m apunta, la primera vez que se pregunta por él, qué sólidos pueden ser los más cercanos desde dentro: se miran unos pocos en vez de todos
+  const CU = 2, Q0 = [-44, -16, zc - 34], QN = [68, 18, 34], cubos = new Array(QN[0] * QN[1] * QN[2]);
+  function bruto(x, y, z) {
+    const i = Math.floor((x - Q0[0]) / CU), j = Math.floor((y - Q0[1]) / CU), k = Math.floor((z - Q0[2]) / CU); if (!(i >= 0 && j >= 0 && k >= 0 && i < QN[0] && j < QN[1] && k < QN[2])) return minimo(solidos, x, y, z);
+    const n = i + QN[0] * (j + QN[1] * k); let l = cubos[n];
+    if (!l) { const cx = Q0[0] + (i + 0.5) * CU, cy = Q0[1] + (j + 0.5) * CU, cz = Q0[2] + (k + 0.5) * CU, D = solidos.map(s => dCaja(s.c, cx, cy, cz)), tope = Math.max(minimo(solidos, cx, cy, cz), Math.min(...D)) + CU * 2.6; l = cubos[n] = solidos.filter((s, q) => D[q] < tope); }
+    return minimo(l, x, y, z);
+  }
   function distancia(x, y, z) {
     const d = bruto(x, y, z); if (d > 0.5) return d;
     let libre = Math.max(Math.abs(x - ec[0]) - eh[0], Math.abs(y - ec[1]) - eh[1], Math.abs(z - ec[2]) - eh[2]);
@@ -909,6 +941,7 @@ export function buildHull(layout, opts = {}) {
   const sdf = p => distancia(p.x, p.y, p.z);
   function normal(p, out = V()) { const e = 0.012, x = p.x, y = p.y, z = p.z; out.set(distancia(x + e, y, z) - distancia(x - e, y, z), distancia(x, y + e, z) - distancia(x, y - e, z), distancia(x, y, z + e) - distancia(x, y, z - e)); const l = out.length(); return l > 1e-6 ? out.divideScalar(l) : out.set(0, 1, 0); }
 
+  yield;
   // ---------- 9. asideros: se pegan a la piel con la distancia analítica ----------
   const rails = [], ALTO = 0.12, xr = hx + h.width / 2 + 0.45, xa = hx - h.width / 2 - 0.45, zr = 6.7;
   const pegar = p => { const n = V(); for (let k = 0; k < 5; k++) { normal(p, n); p.addScaledVector(n, ALTO - sdf(p)); } return p; };
@@ -922,19 +955,19 @@ export function buildHull(layout, opts = {}) {
     return s;
   }
   const zE = W, y3 = H + 0.12, yL = yT, yPu = yR, xb = L - 2.2;
-  carril('flanco-estribor', [[31, y3, zE], [xb - 0.6, y3, zE]]); carril('marco-popa', [[xa, 0.2, zE], [xa, y3, zE]]); carril('marco-proa', [[xr, 0.2, zE], [xr, y3, zE]]); carril('taquilla', [[xr, 0.62, zE], [loc.x + 1.4, 0.62, zE]]);
-  carril('hombro-estribor', [[xr, y3, zE], [xr, yS - 0.1, zE + 0.05], [xr, yS + 0.15, zE - 0.35], [xr, yL - 0.12, zc + hw - 3.5], [xr, yL, zc + hw - 4.1], [xr, yL, zc + zr]]);
-  carril('lomo-estribor', [[1.4, yL, zc + zr], [xP0 - 0.2, yL, zc + zr], [xP1 + 0.2, yPu, zc + zr], [xb, yPu, zc + zr]]); carril('puente-cruce', [[xb, yPu, zc + zr], [xb, yPu, zc - zr]]);
-  carril('lomo-babor', [[xb, yPu, zc - zr], [xP1 + 0.2, yPu, zc - zr], [xP0 - 0.2, yL, zc - zr], [1.4, yL, zc - zr]]); carril('popa-cruce', [[1.4, yL, zc + zr], [1.4, yL, zc - zr]]);
-  carril('mastil-estribor', [[xr, yL, zc + zr], [xr, yL + 0.2, zc + 1]]); carril('mastil-babor', [[xr, yL + 0.2, zc - 1], [xr, yL, zc - zr]]);
-  carril('mastil', [[mx + 0.55, my0 + 0.28, zc + 0.62], [mx + 0.55, my0 + 3.0, zc + 0.42]], { libre: true });
+  yield; carril('flanco-estribor', [[31, y3, zE], [xb - 0.6, y3, zE]]); yield; carril('marco-popa', [[xa, 0.2, zE], [xa, y3, zE]]); yield; carril('marco-proa', [[xr, 0.2, zE], [xr, y3, zE]]); yield; carril('taquilla', [[xr, 0.62, zE], [loc.x + 1.4, 0.62, zE]]);
+  yield; carril('hombro-estribor', [[xr, y3, zE], [xr, yS - 0.1, zE + 0.05], [xr, yS + 0.15, zE - 0.35], [xr, yL - 0.12, zc + hw - 3.5], [xr, yL, zc + hw - 4.1], [xr, yL, zc + zr]]);
+  yield; carril('lomo-estribor', [[1.4, yL, zc + zr], [xP0 - 0.2, yL, zc + zr], [xP1 + 0.2, yPu, zc + zr], [xb, yPu, zc + zr]]); yield; carril('puente-cruce', [[xb, yPu, zc + zr], [xb, yPu, zc - zr]]);
+  yield; carril('lomo-babor', [[xb, yPu, zc - zr], [xP1 + 0.2, yPu, zc - zr], [xP0 - 0.2, yL, zc - zr], [1.4, yL, zc - zr]]); yield; carril('popa-cruce', [[1.4, yL, zc + zr], [1.4, yL, zc - zr]]);
+  yield; carril('mastil-estribor', [[xr, yL, zc + zr], [xr, yL + 0.2, zc + 1]]); yield; carril('mastil-babor', [[xr, yL + 0.2, zc - 1], [xr, yL, zc - zr]]);
+  yield; carril('mastil', [[mx + 0.55, my0 + 0.28, zc + 0.62], [mx + 0.55, my0 + 3.0, zc + 0.42]], { libre: true });
   { T.usa(MAT.grafitoLiso, 163); T.cil(V(mx, my0 + 3.0, zc), V(mx + 0.55, my0 + 3.0, zc + 0.42), 0.02, 0.02, 6); T.cil(V(mx + 0.3, my0 + 0.28, zc + 0.4), V(mx + 0.55, my0 + 0.28, zc + 0.62), 0.02, 0.02, 6); }
-  carril('hombro-babor', [[xr, yL, zc - zr], [xr, yL, zc - hw + 4.1], [xr, yL - 0.12, zc - hw + 3.5], [xr, yS + 0.15, 0.35], [xr, yS - 0.1, -0.05], [xr, y3, 0]]); carril('flanco-babor', [[21, y3, 0], [xb - 0.6, y3, 0]]);
-  carril('vientre', [[xa, 0.2, zE], [xa, yI + 0.1, zE + 0.05], [xa, yI - 0.2, zE - 0.3], [xa, yB + 0.1, zc + hw - 3.3], [xa, yB, zc + hw - 3.9], [xa, yB, zc + 5.2]]);
+  yield; carril('hombro-babor', [[xr, yL, zc - zr], [xr, yL, zc - hw + 4.1], [xr, yL - 0.12, zc - hw + 3.5], [xr, yS + 0.15, 0.35], [xr, yS - 0.1, -0.05], [xr, y3, 0]]); yield; carril('flanco-babor', [[21, y3, 0], [xb - 0.6, y3, 0]]);
+  yield; carril('vientre', [[xa, 0.2, zE], [xa, yI + 0.1, zE + 0.05], [xa, yI - 0.2, zE - 0.3], [xa, yB + 0.1, zc + hw - 3.3], [xa, yB, zc + hw - 3.9], [xa, yB, zc + 5.2]]);
 
   // ---------- 10. rótulos ----------
   const letras = [['LA MALKEVNIA', 92, 0.46], ['MKV-01', 64, 0.5], ['MKV-01 · EXPLORACIÓN PROFUNDA', 34, 0.42], ['ESCLUSA 01', 48, 0.46], ['SALIDA EXTERIOR', 34, 0.42], ['PELIGRO · VACÍO', 34, 0.46], ['ANILLA DE ANCLAJE', 28, 0.42], ['TAQUILLA DE REPUESTOS', 28, 0.42], ['NO PISAR', 34, 0.46], ['CLARABOYA DEL PUENTE', 28, 0.4], ['MÓDULO DE SENSORES MS-4', 28, 0.4], ['ARO DE SALTO', 48, 0.44], ['RCS', 34, 0.46], ['ESTRIBOR', 34, 0.42], ['BABOR', 34, 0.42], ['BODEGA', 48, 0.44], ['LIBÉLULA', 48, 0.44], ['→', 48, 0.5], ['▲', 48, 0.46], ['01', 92, 0.56]].map(([t, px, g]) => ({ t, px, g }));
-  const atlas = atlasRotulos(letras), R = new Rotulos(atlas), tinta = pin ? pin.rotulo : '#3d2b78', gris = pin ? pin.gris : '#4a4658', izq = V(-1, 0, 0), up = EY, mz = V(0, 0, -1);
+  yield; const atlas = yield* atlasRotulos(letras), R = new Rotulos(atlas), tinta = pin ? pin.rotulo : '#3d2b78', gris = pin ? pin.gris : '#4a4658', izq = V(-1, 0, 0), up = EY, mz = V(0, 0, -1);
   const libreE = [vE.filter(v => v.x1 < hx).reduce((m, v) => Math.max(m, v.x1), 20) + 0.7, hx - 5.2], anchoN = (t, h2) => { const q = atlas.pos.get(t); return q ? (q.w - 2 * q.ox) * h2 : 1; }, hN = Math.min(1.3, (libreE[1] - libreE[0]) / anchoN('LA MALKEVNIA', 1)), xNe = (libreE[0] + libreE[1]) / 2;
   R.texto('LA MALKEVNIA', V(xNe, 1.78, W), EX, up, hN, tinta); R.texto('MKV-01 · EXPLORACIÓN PROFUNDA', V(xNe, 0.72, W), EX, up, 0.25, gris);
   const xN = vB.some(v => v.x0 < 44 && v.x1 > 30) ? 47 : 37; R.texto('LA MALKEVNIA', V(xN, 1.78, 0), izq, up, 1.5, tinta); R.texto('MKV-01 · EXPLORACIÓN PROFUNDA', V(xN, 0.72, 0), izq, up, 0.3, gris);
@@ -948,6 +981,7 @@ export function buildHull(layout, opts = {}) {
   R.texto('MKV-01', V(44, yT, zc + 7.6), EX, mz, 0.42, tinta); R.texto('MKV-01', V(12.5, yT, zc - 7.5), izq, EZ, 0.42, tinta); for (const x of [14, 30, 41]) R.texto('NO PISAR', V(x, yD, zc + 5.32), EX, mz, 0.1, '#b9a4e8', 0.8);
   R.texto('BODEGA', V(30, yB - 1.15, zc), EX, EZ, 0.8, tinta); R.texto('MÓDULO DE SENSORES MS-4', V(mx, ms.y - 0.42, zc + 0.35), EX, up, 0.04, '#d9cff5');
   lib.rotulos(R, tinta);
+  yield;
   { // luces de trabajo: tres filas de ventanitas cálidas en cada flanco y las mirillas del aro
     const q = rng(2026), una = (c, U, W2, n, a, b, enc) => { R.solido(c, U, W2, a + 0.035, b + 0.035, '#17141f', 0.92); if (enc) { const fria = q() < 0.14; R.luz(c, U, W2, a, b, fria ? '#cfe6ff' : '#ffc07a', (fria ? 1.2 : 2.1) * (0.75 + 0.5 * q())); } };
     for (const [z, U, n] of [[W, EX, EZ], [0, izq, V(0, 0, -1)]]) for (const [y, x0, x1, pas] of [[2.99, 3, xF - 1.6, 0.9], [0.03, 2.2, xF - 1.2, 0.75], [-0.21, 2.6, xF - 1.2, 0.75]]) {
@@ -959,20 +993,21 @@ export function buildHull(layout, opts = {}) {
 
   // ---------- 11. oclusión ambiental por vértice con la distancia analítica ----------
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  if (!baja) { const pasos = alta ? [0.22, 0.6, 1.5, 3.4] : [0.4, 1.6]; const pesos = alta ? [0.34, 0.3, 0.26, 0.2] : [0.5, 0.45]; for (let i = 0; i < T.nv; i++) { const j = i * 3, x = T.p[j], y = T.p[j + 1], z = T.p[j + 2], nx = T.n[j], ny = T.n[j + 1], nz = T.n[j + 2]; let o = 0; for (let k = 0; k < pasos.length; k++) { const q = pasos[k], d = distancia(x + nx * q, y + ny * q, z + nz * q); o += pesos[k] * clamp(1 - Math.max(d, 0) / q, 0, 1); } T.d[i * 4] = clamp(1 - o, 0.12, 1); } }
+  if (!baja) { const pasos = alta ? [0.22, 0.6, 1.5, 3.4] : [0.4, 1.6]; const pesos = alta ? [0.34, 0.3, 0.26, 0.2] : [0.5, 0.45]; for (let i = 0; i < T.nv; i++) { if ((i & 1023) === 0) yield; const j = i * 3, x = T.p[j], y = T.p[j + 1], z = T.p[j + 2], nx = T.n[j], ny = T.n[j + 1], nz = T.n[j + 2]; let o = 0; for (let k = 0; k < pasos.length; k++) { const q = pasos[k], d = distancia(x + nx * q, y + ny * q, z + nz * q); o += pesos[k] * clamp(1 - Math.max(d, 0) / q, 0, 1); } T.d[i * 4] = clamp(1 - o, 0.12, 1); } }
   // luz de los focos fijos, también por vértice: ilumina la lanzadera sin gastar otra luz de verdad
-  const aLuz = new Float32Array(T.nv), b0 = V(), b1 = V(); for (const f of lib.focos) { b0.copy(f.p).subScalar(f.r); b1.copy(f.p).addScalar(f.r); for (let i = 0; i < T.nv; i++) {
+  const aLuz = new Float32Array(T.nv), b0 = V(), b1 = V(); for (const f of lib.focos) { b0.copy(f.p).subScalar(f.r); b1.copy(f.p).addScalar(f.r); yield; for (let i = 0; i < T.nv; i++) {
     const j = i * 3, x = T.p[j], y = T.p[j + 1], z = T.p[j + 2]; if (x < b0.x || x > b1.x || y < b0.y || y > b1.y || z < b0.z || z > b1.z) continue;
     const dx1 = f.p.x - x, dy1 = f.p.y - y, dz1 = f.p.z - z, d = Math.hypot(dx1, dy1, dz1); if (d > f.r) continue; const c = (dx1 * T.n[j] + dy1 * T.n[j + 1] + dz1 * T.n[j + 2]) / Math.max(d, 1e-3); if (c < -0.2) continue;
     const q = 1 - d / f.r, sombra = clamp(0.35 + distancia(x + dx1 * 0.5 + T.n[j] * 0.1, y + dy1 * 0.5 + T.n[j + 1] * 0.1, z + dz1 * 0.5 + T.n[j + 2] * 0.1) * 3, 0.12, 1); aLuz[i] += f.k * (c * 0.83 + 0.17) * q * q * sombra / (0.6 + d * d * 0.7);
   } }
   const msAO = typeof performance !== 'undefined' ? performance.now() - t0 : 0;
 
+  yield;
   // ---------- mallas ----------
   const uT = { value: 0 }, uMotor = { value: 1 }, uCam = { value: V(L, 10, W + 40) }, uMesa = { value: V(P.puente.x0 + 3.4, 0, zc) };
   const mChapa = materialChapa(calidad), gCasco = T.geometria(); let mCasco = mChapa; gCasco.setAttribute('aLuz', new THREE.BufferAttribute(aLuz, 1));
   if (baja) { // en «Baja» no hay mapa de sombras: lo que cuelga de la panza lleva la del casco por vértice
-    const A = new Float32Array(T.nv); for (let i = nPanza; i < nPanzaFin; i++) { let d = 9; for (const q of [0.5, 1.1, 2, 3.4, 5.5, 8]) d = Math.min(d, distancia(T.p[i * 3] + SOL.x * q, T.p[i * 3 + 1] + SOL.y * q, T.p[i * 3 + 2] + SOL.z * q)); A[i] = clamp(0.5 - d * 2, 0, 1); }
+    const A = new Float32Array(T.nv); for (let i = nPanza; i < nPanzaFin; i++) { if ((i & 1023) === 0) yield; let d = 9; for (const q of [0.5, 1.1, 2, 3.4, 5.5, 8]) d = Math.min(d, distancia(T.p[i * 3] + SOL.x * q, T.p[i * 3 + 1] + SOL.y * q, T.p[i * 3 + 2] + SOL.z * q)); A[i] = clamp(0.5 - d * 2, 0, 1); }
     gCasco.setAttribute('aSol', new THREE.BufferAttribute(A, 1));
   }
   if (pin?.motivo) { // el dibujo de la pintura envuelve el casco: u de proa a popa y v del lomo a la quilla, repartido por el contorno de cada cuaderna
@@ -986,6 +1021,7 @@ export function buildHull(layout, opts = {}) {
     const c = cuaderna(30, false), enV = y => (c.a + c.hombro + c.yS - y) / c.total, hueco = (x, h2) => { const m = anchoN('LA MALKEVNIA', h2) / 2 + 0.7; return [(xp - x - m) / lu, (xp - x + m) / lu, enV(1.78 + h2 / 2 + 0.3), enV(0.42)]; };
     gCasco.setAttribute('aPin', new THREE.BufferAttribute(A, 2)); mCasco = materialChapa(calidad, pin.textura([hueco(xNe, hN), hueco(xN, 1.5)]));
   }
+  yield;
   const casco = new THREE.Mesh(gCasco, mCasco); casco.name = 'chapa'; casco.castShadow = casco.receiveShadow = true; object.add(casco);
   const plato = new THREE.Mesh(TD.geometria(), mChapa); plato.castShadow = plato.receiveShadow = true; plato.position.set(dx, py, zc); plato.rotation.order = 'YZX'; object.add(plato); disco = plato;
   const gE = new THREE.BufferGeometry(); gE.setAttribute('position', new THREE.Float32BufferAttribute(E.p, 3)); gE.setAttribute('aC', new THREE.Float32BufferAttribute(E.c, 4)); gE.setIndex(E.i); const mE = materialLuz({ uT, uMotor }), luces = new THREE.Mesh(gE, mE); luces.name = 'luces'; object.add(luces);
@@ -995,8 +1031,8 @@ export function buildHull(layout, opts = {}) {
     mV = materialCristal(baja && modoV === 'interior' ? 'brillo' : modoV, { uCam, uMesa, uT }); vidrio = new THREE.Mesh(g, mV); vidrio.name = 'cristales'; const inv = new THREE.Matrix4();
     vidrio.onBeforeRender = (r, s, cam) => { inv.copy(vidrio.matrixWorld).invert(); uCam.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(inv); }; object.add(vidrio);
   }
-  const rot = R.malla(); object.add(rot); object.add(lib.alas); const hal = crearHalos(halos, { uT }); object.add(hal);
-  const puerta = buildHatchDoor(h, { material: mChapa, calidad }); object.add(puerta.object);
+  yield; const rot = R.malla(); object.add(rot); yield; object.add(lib.alas); const hal = crearHalos(halos, { uT }); object.add(hal);
+  yield; const puerta = buildHatchDoor(h, { material: mChapa, calidad }); object.add(puerta.object); yield;
   const foco = new THREE.SpotLight(0xe9e0ff, baja ? 0 : 26, 11, 0.85, 0.7, 1.6); foco.position.set(hx, h.height + 0.42, W + 0.62); foco.target.position.set(hx + 0.2, 0.2, W + 2.2); if (!baja) object.add(foco, foco.target);
 
   // ---------- anclajes ----------

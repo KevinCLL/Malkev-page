@@ -3,6 +3,7 @@
 // createTasks({ scene, camera, hull, room, eva, opts }) → tasks (ver CONTRATO.md §5)
 import * as THREE from 'three';
 import { buildSensorModule, crearKit } from './esclusa.js';
+import { deUnaVez } from './ritmo.js';
 
 const P_ATM = 101.3;
 const T = { despres: 7.0, abrir: 2.5, cerrar: 2.5, pres: 6.0, soldar: 6.0, desatornillar: 3.0, instalar: 2.0, coger: 0.5, cerrarHold: 1.0 };
@@ -130,7 +131,9 @@ function texResplandor(kit, nucleo = 0.18) {
 }
 
 // ======================================================================================
-export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
+export const createTasks = cosas => deUnaVez(prepararTareas(cosas));
+/** Lo mismo, por partes: para montarlo sin parar la página. */
+export function* prepararTareas({ scene, camera, hull, room, eva, opts = {} }) {
   const calidad = opts.calidad || 'alta', baja = calidad === 'baja';
   const kit = crearKit(calidad);
   const group = new THREE.Group(); group.name = 'Tareas'; scene.add(group);
@@ -185,6 +188,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
   }
   const distRayo = (O, D, P) => { v4.subVectors(P, O); const t = Math.max(0, v4.dot(D)); return v4.addScaledVector(D, -t).length(); };
 
+  yield;
   // ---------- texturas de las fisuras ----------
   const texHollin = kit.canvas(512, 256, (g, w, h) => {
     const r = rng(77);
@@ -205,7 +209,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
   let ahora = 0;
 
   // ---------- fisuras ----------
-  const fisuras = (A.welds || []).map((w, idx) => {
+  const hacerFisura = (w, idx) => {
     const r = rng(1013 + idx * 7919);
     const C0 = w.position.clone(), Nn = (w.normal ? w.normal.clone() : new THREE.Vector3(0, 1, 0)).normalize();
     const Tn = (w.tangent ? w.tangent.clone() : new THREE.Vector3(1, 0, 0)); Tn.addScaledVector(Nn, -Tn.dot(Nn)).normalize();
@@ -270,14 +274,14 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     const gH = kit.geo(plantarPlano(new THREE.PlaneGeometry(len + 0.55, 0.62, 16, 4), C0, Tn, Bn, Nn, 0.003));
     const halo = new THREE.Mesh(gH, kit.mat(new THREE.MeshStandardMaterial({ map: texHollin, color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.95, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })));
     halo.renderOrder = 1; group.add(halo);
-    const uProgRev = { value: 0 };
+    const uProgRev = { value: 0 }, uTramo = { value: new THREE.Vector2((len + 0.12) / len, 0.06 / len) };
     const mRev = kit.mat(new THREE.MeshStandardMaterial({ map: texRevenido, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }));
     mRev.onBeforeCompile = s => {
-      s.uniforms.uProgRev = uProgRev;
+      s.uniforms.uProgRev = uProgRev; s.uniforms.uTramo = uTramo;
       s.vertexShader = 'varying vec2 vUvRev;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvUvRev = uv;');
-      s.fragmentShader = 'uniform float uProgRev;\nvarying vec2 vUvRev;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(uProgRev + 0.02, uProgRev - 0.02, (vUvRev.x * ' + ((len + 0.12) / len).toFixed(4) + ') - ' + (0.06 / len).toFixed(4) + ') * smoothstep(0.0, 0.08, vUvRev.x) * smoothstep(1.0, 0.92, vUvRev.x);');
+      s.fragmentShader = 'uniform float uProgRev; uniform vec2 uTramo;\nvarying vec2 vUvRev;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(uProgRev + 0.02, uProgRev - 0.02, vUvRev.x * uTramo.x - uTramo.y) * smoothstep(0.0, 0.08, vUvRev.x) * smoothstep(1.0, 0.92, vUvRev.x);');
     };
-    mRev.customProgramCacheKey = () => 'revenido-' + idx;
+    mRev.customProgramCacheKey = () => 'revenido';
     const gR = kit.geo(plantarPlano(new THREE.PlaneGeometry(len + 0.12, 0.125, 24, 2), C0, Tn, Bn, Nn, 0.004));
     const revenido = new THREE.Mesh(gR, mRev); revenido.renderOrder = 2; group.add(revenido);
     // cordón de soldadura: aT = instante en que se soldó cada anillo (−1 = aún no)
@@ -321,7 +325,9 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     const tarea = { id: w.id || 'soldadura-' + n, tipo: 'soldar', titulo: `Soldar la fisura ${n}`, detalle: w.zona || 'Casco exterior', estado: 'pendiente', progreso: 0, objetivo: C0.clone() };
     const marcador = { id: tarea.id, position: C0.clone().addScaledVector(Nn, 0.12), label: `Fisura ${n}`, kind: 'tarea', done: false };
     return { idx, tarea, marcador, C0, Nn, Tn, Bn, len, M, pts: ptsCam, nrms, muestras, grieta, mCr, uProgRev, cordon, aT, ringS, RS, NB, prog: 0, hecha: false, proxGas: r() * 0.3, proxChispa: 1 + r() * 4, r };
-  });
+  };
+  const fisuras = []; for (const [i, w] of (A.welds || []).entries()) { yield; fisuras.push(hacerFisura(w, i)); }
+  yield;
   const puntoFisura = (f, s, out, nOut) => {
     const fi = clamp01(s) * f.M, i0 = Math.floor(fi), i1 = Math.min(f.M, i0 + 1), k = fi - i0;
     out.lerpVectors(f.pts[i0], f.pts[i1], k); if (nOut) nOut.lerpVectors(f.nrms[i0], f.nrms[i1], k).normalize(); return out;
@@ -341,6 +347,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     quatDe(sensorA.normal, sensorA.up, sensorQ);
     roto.object.position.copy(sensorA.position); roto.object.quaternion.copy(sensorQ); group.add(roto.object);
   }
+  yield;
   if (taquillaA) {
     nuevo = buildSensorModule({ estado: 'nuevo', calidad });
     quatDe(taquillaA.normal, UP, taquillaQ);
@@ -350,6 +357,7 @@ export function createTasks({ scene, camera, hull, room, eva, opts = {} }) {
     for (const b of nuevo.pernos) b.position.z = b.userData.base.z + 0.06;
     portador = new THREE.Group(); portador.name = 'modulo-en-mano';
   }
+  yield;
   const modTarea = sensorA && taquillaA ? { id: 'modulo', tipo: 'modulo', titulo: 'Cambiar el módulo de sensores MS-4', detalle: 'Coge un módulo de repuesto de la taquilla junto a la compuerta.', estado: 'pendiente', progreso: 0, objetivo: taquillaA.position.clone() } : null;
   const mod = { cogido: false, sacando: 0, desat: 0, quitado: false, retirando: -1, inst: 0, instalado: false, instalando: false, desde: new THREE.Vector3(), desdeQ: new THREE.Quaternion(), proxChispa: 1.5 };
   const marcadorModulo = sensorA ? { id: 'modulo', position: sensorA.position.clone().addScaledVector(sensorA.normal, 0.25), label: 'Módulo de sensores', kind: 'tarea', done: false } : null;
