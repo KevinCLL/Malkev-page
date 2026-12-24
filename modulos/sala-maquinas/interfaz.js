@@ -52,7 +52,7 @@ const CSS = `
 @media (max-width:640px){.smq-modo{bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:12px}.smq-dial canvas{width:120px;height:120px}.smq-tit{font-size:15px}
   .smq-pildora,.smq-avisos{top:calc(72px + env(safe-area-inset-top,0px))}.smq-con-pildora .smq-avisos{top:calc(114px + env(safe-area-inset-top,0px))}}
 @media (max-height:520px) and (min-aspect-ratio:4/3){.smq-modo{left:auto;right:calc(16px + env(safe-area-inset-right,0px));bottom:50%;transform:translateY(50%);width:min(380px,50vw);max-height:calc(100vh - 24px);overflow:auto;padding:12px}
-  .smq-modo .smq-fila{gap:8px}.smq-modo .smq-btn{padding:12px 9px}
+  .smq-modo .smq-fila{gap:8px}.smq-modo .smq-btn{padding:12px 9px;gap:5px}.smq-btn svg{width:15px;height:15px}
   .smq-dial canvas{width:112px;height:112px}.smq-tit{font-size:15px}.smq-avisos{width:min(400px,calc(100vw - 440px))}}
 @media (prefers-reduced-motion:reduce){.smq-aviso,.smq-aviso.saliendo{animation:none}}
 `;
