@@ -37,12 +37,13 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       APP_SECRET: ${APP_SECRET:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
+      # De aquí saca el seed las entradas del blog: la imagen no las lleva dentro
+      POSTS_DIR: /posts
     ports:
       - "127.0.0.1:4400:4400"
     volumes:
       - uploads:/data/uploads
-      # Las entradas del blog de Jekyll, para `npm run seed`
-      - ../../_posts:/_posts:ro
+      - ../../_posts:/posts:ro
     profiles: ["api"]
 
 volumes:
