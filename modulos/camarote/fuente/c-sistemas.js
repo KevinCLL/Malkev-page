@@ -168,8 +168,8 @@ class Manta {
     if (o.holgura) { const h = o.holgura, q = o.R || Math.random; for (let c = 0; c < L.length; c++) L[c] *= h; for (let k = 0; k < N; k++) p[k * 3 + 1] += (q() - 0.35) * 0.07 + 0.035 * Math.sin(p[k * 3] * 7 + p[k * 3 + 2] * 4.3); this.q.set(p); }
     // Los hilos vecinos comparten nudo, y en fila cada cuenta tendría que esperar a la anterior: se ordenan por tandas que no se pisan
     const tanda = (c) => { const a = A[c * 2], b = A[c * 2 + 1], i = a % nx, j = (a - i) / nx, dx = (b % nx) - i, dz = Math.floor(b / nx) - j, par = !dx ? (dz === 2 ? j >> 1 : j) : dx === 2 ? i >> 1 : i; return (dz ? (dx ? (dx < 0 ? 6 : 4) : dz === 1 ? 2 : 10) : dx === 1 ? 0 : 8) + (par & 1); };
-    const orden = L.map((_, c) => [tanda(c), c]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[1]);
-    this.ca = new Int32Array(orden.flatMap((c) => [A[c * 2] * 3, A[c * 2 + 1] * 3])); this.cl = new Float32Array(orden.map((c) => L[c])); this.cs = new Float32Array(orden.map((c) => S[c]));
+    const tandas = Array.from({ length: 12 }, () => []); for (let c = 0; c < L.length; c++) tandas[tanda(c)].push(c); const orden = tandas.flat(), M = orden.length;
+    this.ca = new Int32Array(M * 2); this.cl = new Float32Array(M); this.cs = new Float32Array(M); for (let k = 0; k < M; k++) { const c = orden[k]; this.ca[k * 2] = A[c * 2] * 3; this.ca[k * 2 + 1] = A[c * 2 + 1] * 3; this.cl[k] = L[c]; this.cs[k] = S[c]; }
     const geo = new THREE.BufferGeometry();
     const pos = new THREE.BufferAttribute(this.p, 3); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
     const uv = new Float32Array(N * 2); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { uv[(j * nx + i) * 2] = i / (nx - 1); uv[(j * nx + i) * 2 + 1] = j / (nz - 1); }

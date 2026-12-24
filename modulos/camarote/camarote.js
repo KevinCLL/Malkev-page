@@ -121,27 +121,33 @@ const mixHex = (a, b, t) => {
 const luz = (h, t) => t >= 0 ? mixHex(h, '#ffffff', t) : mixHex(h, '#000000', -t);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function textura(c, { srgb = true, rep = null, aniso = 8 } = {}) {
-  const t = new THREE.CanvasTexture(c);
+const textura = (c, o) => vestirTextura(new THREE.CanvasTexture(c), o);
+function vestirTextura(t, { srgb = true, rep = null, aniso = 8 } = {}) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   t.anisotropy = aniso;
   return t;
 }
+// Píxeles de un lienzo, de abajo arriba: así suben tal cual a la tarjeta, sin que la página les dé la vuelta.
+function pixeles(c) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, f = w * 4, data = new Uint8Array(d.length);
+  for (let y = 0; y < h; y++) data.set(d.subarray(y * f, (y + 1) * f), (h - 1 - y) * f);
+  return { width: w, height: h, data };
+}
 // Mapa de normales a partir de un lienzo de alturas (gris) o de { width, height, alturas }, con bordes cíclicos para que se pueda repetir.
+// Sale en píxeles, de abajo arriba, como los de `pixeles`.
 function normalDesdeAltura(src, fuerza = 2.5) {
   const w = src.width, h = src.height; let H = src.alturas;
   if (!H) { const s = src.getContext('2d').getImageData(0, 0, w, h).data; H = new Uint8Array(w * h); for (let i = 0; i < H.length; i++) H[i] = s[i * 4]; }
-  const c = lienzoLeido(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data, k = fuerza / 255;
-  for (let y = 0, i = 0; y < h; y++) {
-    const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
+  const o = new Uint8ClampedArray(w * h * 4), k = fuerza / 255;
+  for (let y = 0; y < h; y++) {
+    let i = (h - 1 - y) * w * 4; const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
     for (let x = 0; x < w; x++, i += 4) {
       const dx = (H[f + (x < w - 1 ? x + 1 : 0)] - H[f + (x ? x - 1 : w - 1)]) * k, dy = (H[abajo + x] - H[arriba + x]) * k, nz = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
       o[i] = 127.5 - dx * nz; o[i + 1] = 127.5 + dy * nz; o[i + 2] = 127.5 + nz; o[i + 3] = 255;
     }
   }
-  g.putImageData(out, 0, 0);
-  return c;
+  return { width: w, height: h, data: new Uint8Array(o.buffer) };
 }
 // Trama de lienzo para que los cuadros no parezcan pantallas.
 function trama(g, w, h, a = 0.05) {
@@ -795,8 +801,8 @@ class Manta {
     if (o.holgura) { const h = o.holgura, q = o.R || Math.random; for (let c = 0; c < L.length; c++) L[c] *= h; for (let k = 0; k < N; k++) p[k * 3 + 1] += (q() - 0.35) * 0.07 + 0.035 * Math.sin(p[k * 3] * 7 + p[k * 3 + 2] * 4.3); this.q.set(p); }
     // Los hilos vecinos comparten nudo, y en fila cada cuenta tendría que esperar a la anterior: se ordenan por tandas que no se pisan
     const tanda = (c) => { const a = A[c * 2], b = A[c * 2 + 1], i = a % nx, j = (a - i) / nx, dx = (b % nx) - i, dz = Math.floor(b / nx) - j, par = !dx ? (dz === 2 ? j >> 1 : j) : dx === 2 ? i >> 1 : i; return (dz ? (dx ? (dx < 0 ? 6 : 4) : dz === 1 ? 2 : 10) : dx === 1 ? 0 : 8) + (par & 1); };
-    const orden = L.map((_, c) => [tanda(c), c]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[1]);
-    this.ca = new Int32Array(orden.flatMap((c) => [A[c * 2] * 3, A[c * 2 + 1] * 3])); this.cl = new Float32Array(orden.map((c) => L[c])); this.cs = new Float32Array(orden.map((c) => S[c]));
+    const tandas = Array.from({ length: 12 }, () => []); for (let c = 0; c < L.length; c++) tandas[tanda(c)].push(c); const orden = tandas.flat(), M = orden.length;
+    this.ca = new Int32Array(M * 2); this.cl = new Float32Array(M); this.cs = new Float32Array(M); for (let k = 0; k < M; k++) { const c = orden[k]; this.ca[k * 2] = A[c * 2] * 3; this.ca[k * 2 + 1] = A[c * 2 + 1] * 3; this.cl[k] = L[c]; this.cs[k] = S[c]; }
     const geo = new THREE.BufferGeometry();
     const pos = new THREE.BufferAttribute(this.p, 3); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos);
     const uv = new Float32Array(N * 2); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { uv[(j * nx + i) * 2] = i / (nx - 1); uv[(j * nx + i) * 2 + 1] = j / (nz - 1); }
@@ -1460,9 +1466,10 @@ class Taller {
       }
     }
   }
-  // Une las piezas de cada lote en una sola geometría con todos los atributos.
-  unir(piezas) {
-    let nv = 0, ni = 0; for (const { geo } of piezas) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
+  // Une las piezas de cada lote en una sola geometría con todos los atributos. La madera son veinticinco mil vértices: al montar, por partes.
+  unir(piezas) { return agotar(this.unirPorPartes(piezas)); }
+  *unirPorPartes(piezas) {
+    let nv = 0, ni = 0, van = 0; for (const { geo } of piezas) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const vai = piezas.some((p) => p.geo.attributes.aVaiven) ? new Float32Array(nv * 2) : null;
     let v = 0, k = 0;
@@ -1471,7 +1478,7 @@ class Taller {
       if (vai && geo.attributes.aVaiven) vai.set(geo.attributes.aVaiven.array, v * 2);
       const propio = geo.attributes.color; for (let i = 0; i < n; i++) { const m = (v + i) * 3; if (propio) { col[m] = propio.getX(i) * c[0]; col[m + 1] = propio.getY(i) * c[1]; col[m + 2] = propio.getZ(i) * c[2]; } else { col[m] = c[0]; col[m + 1] = c[1]; col[m + 2] = c[2]; } }
       if (geo.index) { const a = geo.index.array; for (let i = 0; i < a.length; i++) idx[k++] = a[i] + v; } else for (let i = 0; i < n; i++) idx[k++] = i + v;
-      v += n; geo.dispose();
+      v += n; geo.dispose(); if ((van += n) > 4000) { van = 0; yield; }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -1485,7 +1492,7 @@ class Taller {
    ------------------------------------------------------------------------------------------------ */
 function pintarTarima(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(77), filas = 12, fh = h / filas;
-  const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
+  const vetas = [0, 1, 2].map((i) => { const c = lienzoLeido(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
   a.fillStyle = '#b0b0b0'; a.fillRect(0, 0, w, h);
   for (let f = 0; f < filas; f++) {
     const y = f * fh, corte = R() * w * 0.6; let x = corte - w; const cortes = [];
@@ -1510,7 +1517,7 @@ function pintarTarima(col, alt) {
 }
 function pintarListones(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(12), n = 8, lw = w / n;
-  const v = lienzo(h, w); pintarMadera(v, { base: '#4a2f26', oscuro: '#20110b', claro: '#7a5240', seed: 8, vetas: 160 });
+  const v = lienzoLeido(h, w); pintarMadera(v, { base: '#4a2f26', oscuro: '#20110b', claro: '#7a5240', seed: 8, vetas: 160 });
   g.save(); g.translate(w, 0); g.rotate(Math.PI / 2); g.drawImage(v, 0, 0); g.restore();
   a.fillStyle = '#000'; a.fillRect(0, 0, w, h);
   for (let i = 0; i < n; i++) {
@@ -1534,7 +1541,7 @@ function pintarEstuco(c) {
 }
 // Opalia en miniatura: bandas de gigante gaseoso que encajan consigo mismas al dar la vuelta
 function pintarOpalia(c) {
-  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const k = new THREE.Color(x); return [k.r, k.g, k.b].map((v) => Math.pow(v, 1 / 2.2) * 255); });
+  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const n = hexNum(x); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return Math.pow(v < 0.04045 ? v * 0.0773993808 : Math.pow(v * 0.9478672986 + 0.0521327014, 2.4), 1 / 2.2) * 255; }); });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const a = (x / w) * TAU, v = y / h, o = 0.02 * Math.sin(a * 3 + v * 22) + 0.012 * Math.sin(a * 7 - v * 41) + 0.007 * Math.sin(a * 13 + v * 70), q = ((v + o) * 11 + 40) % tonos.length, i = Math.floor(q), f = smooth((q - i) * 1.6 - 0.3), A = tonos[i], B = tonos[(i + 1) % tonos.length];
     const m = Math.exp(-Math.pow((((x / w + 0.5) % 1) - 0.62) / 0.045, 2) - Math.pow((v - 0.63) / 0.05, 2)), k = (y * w + x) * 4;
@@ -1549,6 +1556,47 @@ function alturasPixel(n, f) {
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
+/* ------------------------------------------------------------------------------------------------
+   Las texturas se pintan en otro hilo mientras la página levanta la sala: hacerlo aquí eran de 0,3 a 0,6 s seguidos con la carga parada.
+   Cada obra devuelve los píxeles de sus texturas (el color y, si lleva relieve, el mapa de normales). Una obra solo puede usar lo que
+   está en PINCELES, porque viaja al otro hilo como texto. Si el navegador no deja abrirlo, se pintan aquí con el mismo código, de una en una.
+   ------------------------------------------------------------------------------------------------ */
+const OBRAS = {
+  madera: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); return [pixeles(c), normalDesdeAltura(c, 0.55)]; },
+  suelo: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)), a = lienzoLeido(c.width, c.height); pintarTarima(c, a); return [pixeles(c), normalDesdeAltura(a, 1.1)]; },
+  liston: (tx) => { const c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarListones(c, a); return [pixeles(c), normalDesdeAltura(a, 1.4)]; },
+  pared: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarEstuco(c); return [pixeles(c), normalDesdeAltura(c, 0.9)]; },
+  capitone: (tx) => [normalDesdeAltura(alturasPixel(tx(256), capitone), 7)],
+  tejido: () => [normalDesdeAltura(alturasPixel(128, urdimbre), 1.6)],
+  hojas: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarMonstera(c); return [pixeles(c)]; },
+  potus: (tx) => { const c = lienzoLeido(tx(128), tx(128)); pintarCorazon(c); return [pixeles(c)]; },
+  alfombra: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)); pintarAlfombra(c); return [pixeles(c)]; },
+  corcho: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarCorcho(c); return [pixeles(c)]; },
+  sabana: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarSabana(c); return [pixeles(c)]; },
+  manta: (tx) => {
+    const c0 = lienzoLeido(512, 512), a0 = lienzoLeido(512, 512), c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarPunto(c0, a0);
+    c.getContext('2d').drawImage(c0, 0, 0, c.width, c.height); a.getContext('2d').drawImage(a0, 0, 0, a.width, a.height); return [pixeles(c), normalDesdeAltura(a, 2.2)];
+  },
+  opalia: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarOpalia(c); return [pixeles(c)]; },
+};
+const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
+const cuerpoObras = () => `const lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
+${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
+const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
+onmessage = ({ data: esc }) => { const tx = (n) => Math.max(64, Math.round(n * esc)); for (const n in OBRAS) { const r = OBRAS[n](tx); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
+
+/** Encarga todas las obras y llama a `llega(nombre, texturas)` con cada una. `listas` se cumple con false si el otro hilo no ha podido: entonces hay que recorrer `aqui()`. */
+function encargarObras(esc, llega) {
+  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)); let hilo = null, fin;
+  const listas = new Promise((r) => { fin = r; }), cerrar = () => { hilo?.terminate(); hilo = null; };
+  const recibe = (n, r) => { if (!faltan.delete(n)) return; llega(n, r); if (!faltan.size) { cerrar(); fin(true); } }, seRinde = () => { cerrar(); fin(false); };
+  try {
+    const url = URL.createObjectURL(new Blob([cuerpoObras()], { type: 'text/javascript' })); hilo = new Worker(url); URL.revokeObjectURL(url);
+    hilo.onmessage = (e) => recibe(...e.data); hilo.onerror = (e) => { e.preventDefault?.(); seRinde(); }; hilo.postMessage(esc);
+  } catch { seRinde(); }
+  return { listas, seRinde, cerrar, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
+}
+
 // Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
 function conCalidad(m, calidad) {
   const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
@@ -1556,44 +1604,43 @@ function conCalidad(m, calidad) {
 }
 
 function crearMateriales(U, { calidad }) {
-  const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
+  const esc = calidad === 'baja' ? 0.5 : 1, parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
-  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
+  // texturas vacías que llena el otro hilo: `obra(nombre)` es la del color y `obra(nombre, 1)`, la del relieve
+  const huecos = {}, obra = (n, i = 0, o = {}) => {
+    const t = new THREE.DataTexture(null, 1, 1); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    texturas.push(vestirTextura(t, { aniso: alta ? 8 : 2, ...o })); (huecos[n] ||= [])[i] = t; return t;
+  };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
     if (vaiven) m.defines.VAIVEN = 1; Object.assign(m.userData, { brillos, refl }); conCalidad(m, calidad); m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
-  const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
-  std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
-  const ct = lienzo(tx(1024), tx(1024)), at = lienzoLeido(ct.width, ct.height); pintarTarima(ct, at);
-  std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
-  const cl = lienzo(tx(512), tx(512)), al = lienzoLeido(cl.width, cl.height); pintarListones(cl, al);
-  std('liston', { map: T(cl, { rep }), normalMap: T(normalDesdeAltura(al, 1.4), { srgb: false, rep }), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
-  const ce = cvLeido(512, 512, pintarEstuco);
-  std('pared', { map: T(ce, { rep }), normalMap: T(normalDesdeAltura(ce, 0.9), { srgb: false, rep }), normalScale: N(0.5), roughness: 0.93 });
-  std('capitone', { normalMap: T(normalDesdeAltura(alturasPixel(tx(256), capitone), 7), { srgb: false, rep }), normalScale: N(1), roughness: 0.78 }, { brillos: true });
-  const nt = T(normalDesdeAltura(alturasPixel(128, urdimbre), 1.6), { srgb: false, rep });
+  const rep = [1, 1], N = (v) => new THREE.Vector2(v, v), relieve = { srgb: false, rep };
+  std('madera', { map: obra('madera', 0, { rep }), normalMap: obra('madera', 1, relieve), normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
+  std('suelo', { map: obra('suelo', 0, { rep, aniso: 16 }), normalMap: obra('suelo', 1, relieve), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
+  std('liston', { map: obra('liston', 0, { rep }), normalMap: obra('liston', 1, relieve), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
+  std('pared', { map: obra('pared', 0, { rep }), normalMap: obra('pared', 1, relieve), normalScale: N(0.5), roughness: 0.93 });
+  std('capitone', { normalMap: obra('capitone', 0, relieve), normalScale: N(1), roughness: 0.78 }, { brillos: true });
+  const nt = obra('tejido', 0, relieve);
   std('tejido', { normalMap: nt, normalScale: N(0.55), roughness: 0.96, side: THREE.DoubleSide });
   std('mate', { roughness: 0.75 });
   std('satin', { roughness: 0.34 }, { brillos: true, refl: 0.5 });
   std('metal', { roughness: 0.33, metalness: 0.92 }, { brillos: true, refl: 1 });
-  std('hojas', { map: T(cv(256, 256, pintarMonstera)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.5 }, { brillos: true, vaiven: true });
-  std('potus', { map: T(cv(128, 128, pintarCorazon)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55 }, { brillos: true, vaiven: true });
+  std('hojas', { map: obra('hojas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.5 }, { brillos: true, vaiven: true });
+  std('potus', { map: obra('potus'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55 }, { brillos: true, vaiven: true });
   std('tallos', { roughness: 0.7 }, { vaiven: true });
-  std('alfombra', { map: T(cv(1024, 1024, pintarAlfombra)), roughness: 1 });
-  std('corcho', { map: T(cv(512, 256, pintarCorcho)), roughness: 1 });
-  const cs = cv(256, 256, pintarSabana);
-  std('sabana', { map: T(cs, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
-  const cp = lienzo(tx(512), tx(512)), ap = lienzoLeido(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzoLeido(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
-  std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
+  std('alfombra', { map: obra('alfombra'), roughness: 1 });
+  std('corcho', { map: obra('corcho'), roughness: 1 });
+  std('sabana', { map: obra('sabana', 0, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
+  std('manta', { map: obra('manta', 0, { rep }), normalMap: obra('manta', 1, relieve), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
-  { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
+  { const t = obra('opalia'); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
+  const obras = encargarObras(esc, (n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; }));
   return {
-    M, texturas, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
-    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
+    M, texturas, std, T, obras,
+    dispose() { obras.cerrar(); for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }
 
@@ -1603,7 +1650,8 @@ function crearMateriales(U, { calidad }) {
    ------------------------------------------------------------------------------------------------ */
 const NOGAL = 0xffffff, NOGAL_OSC = 0x9a8a86, NOGAL_CLARO = 0xffe6cf, LATON = 0xd9a866, ACERO = 0x8f86ad, GRAFITO = 0x2a2438, CIRUELA = 0x80587f, OCRE = 0xc98a3c, VIOLETA_PARED = 0x77589a;
 
-function construirSala({ T, M, R, W, D, H, calidad, medio }) {
+// generador: cede el paso entre mueble y mueble
+function* construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const xL = -W / 2, xR = W / 2, zB = -D / 2, zF = D / 2, yT = H - 0.034, A = 1.36, zA = zB + 1.62, zP = zB + 0.26;
   const col = [], P = {};                        // colisiones y puntos de interés
   const colisiona = (x0, z0, x1, z1) => col.push([x0, z0, x1, z1]);
@@ -1629,6 +1677,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   muro(0, zF - 0.02, -1, xL, -hueco); muro(0, zF - 0.02, -1, hueco, xR);
   for (const s of [-1, 1]) T.caja(M.madera, s < 0 ? [-hueco - 0.05, -hueco] : [hueco, hueco + 0.05], [0, yT], [zF - 0.075, zF], { color: NOGAL_OSC, ocl: false, paso: 0.3 });
   for (const [x, z] of [[xL, zB], [xR, zB], [xL, zF], [xR, zF]]) T.caja(M.madera, [x < 0 ? x : x - 0.06, x < 0 ? x + 0.06 : x], [0, yT], [z < 0 ? z : z - 0.06, z < 0 ? z + 0.06 : z], { color: NOGAL_OSC, ocl: false, paso: 0.3 });
+  yield;
   // tarima y techo
   T.pon(M.suelo, geoRejilla(rango(xL, xR, 0.15, [-A - 0.05, A + 0.05]), rango(zB, zF, 0.15, [zA + 0.03, zA + 0.08]), 0.012, 0, 2, 1), {}, { uv: (x, z) => [z / 2.1, x / 2.1] });
   const cornisa = 0.46, yC = 2.62;
@@ -1640,9 +1689,11 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.caja(M.neonTiras, s < 0 ? [i - 0.05, i - 0.035] : [i + 0.035, i + 0.05], [yC + 0.07, yC + 0.094], [zB + 0.1, zF - 0.1], { ocl: false, r: 0, paso: 9 });
     T.tira(G_TIRAS, [i - s * -0.06, yC + 0.11, zB + 0.1], [i - s * -0.06, yC + 0.11, zF - 0.1], 0.5, { alcance: 2.9 });
   }
+  yield;
   // dos vigas que prolongan la alcoba hasta la puerta
   for (const s of [-1, 1]) T.caja(M.madera, s < 0 ? [-A, -A + 0.13] : [A - 0.13, A], [yT - 0.17, yT], [zB + 1.2, zF], { color: NOGAL_OSC, paso: 0.3, r: 0.012 });
 
+  yield;
   /* ---- alcoba ---- */
   const ojo = { x: 0, y: 1.37, z: zB + 0.05, r: 0.56 };
   {
@@ -1660,6 +1711,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; T.pon(M.metal, new THREE.CylinderGeometry(0.0125, 0.0145, 0.014, 6), { x: ojo.x + Math.cos(a) * 0.65, y: ojo.y + Math.sin(a) * 0.65, z: zP + 0.053, rx: Math.PI / 2, orden: 'XYZ' }, { color: LATON }); }
     T.disco(G_OJO, [ojo.x, ojo.y, zP + 0.02], [0, 0, 1], 0.5, 1.15, { alcance: 5 });
   }
+  yield;
   for (const s of [-1, 1]) {
     T.caja(M.madera, s < 0 ? [-1.29, -1.22] : [1.22, 1.29], [0, 2.3], [zB, zA - 0.1], { paso: 0.16, veta: 1 });
     T.caja(M.madera, s < 0 ? [-A, -1.2] : [1.2, A], [0, 2.34], [zA - 0.12, zA], { paso: 0.16, veta: 1, r: 0.012 });
@@ -1669,6 +1721,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     if (s > 0) { g.scale(-1, 1, 1); const ix = g.attributes.position; const a = ix.array, nn = g.attributes.normal.array, uu = g.attributes.uv.array; for (let i = 0; i < ix.count; i += 3) { for (let k = 0; k < 3; k++) { let t = a[(i + 1) * 3 + k]; a[(i + 1) * 3 + k] = a[(i + 2) * 3 + k]; a[(i + 2) * 3 + k] = t; t = nn[(i + 1) * 3 + k]; nn[(i + 1) * 3 + k] = nn[(i + 2) * 3 + k]; nn[(i + 2) * 3 + k] = t; } for (let k = 0; k < 2; k++) { const t = uu[(i + 1) * 2 + k]; uu[(i + 1) * 2 + k] = uu[(i + 2) * 2 + k]; uu[(i + 2) * 2 + k] = t; } } g.computeVertexNormals(); }
     T.pon(M.madera, g, { x: s * 1.2, y: 2.161, z: zA - 0.11 });
   }
+  yield;
   T.pon(M.capitone, geoRejilla(rango(zP, zA - 0.12, 0.12), rango(0.34, 1.12, 0.12), -1.212, 2, 1, 1, {}), {}, { color: 0x6a4d9e, uv: (z, y) => [z / 0.62, y / 0.31] });
   T.caja(M.madera, [-1.222, -1.2], [1.12, 1.15], [zP, zA - 0.12], { ocl: false, color: NOGAL_CLARO });
   T.caja(M.madera, [-1.29, 1.29], [2.16, 2.24], [zB, zA - 0.1], { paso: 0.16 });
@@ -1677,6 +1730,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   // altillo con dos puertas
   T.caja(M.madera, [-A, A], [2.34, yT], [zB, zB + 1.18], { paso: 0.24, color: NOGAL_OSC });
   for (const s of [-1, 1]) { T.caja(M.madera, s < 0 ? [-A + 0.03, -0.006] : [0.006, A - 0.03], [2.365, yT - 0.03], [zB + 1.18, zB + 1.198], { paso: 0.2, r: 0.005, veta: 0 }); T.caja(M.metal, s < 0 ? [-0.2, -0.05] : [0.05, 0.2], [2.41, 2.42], [zB + 1.2, zB + 1.222], { color: LATON, ocl: false, r: 0.004, paso: 1 }); }
+  yield;
   // tiras: bajo el dosel y bajo la cama
   T.caja(M.neonTiras, [-0.96, 0.96], [2.145, 2.16], [zA - 0.16, zA - 0.125], { ocl: false, r: 0, paso: 9 });
   T.tira(G_TIRAS, [-1.15, 2.13, zA - 0.17], [1.15, 2.13, zA - 0.17], 0.34, { alcance: 2.2, n: [0, -0.8, -0.6] });
@@ -1691,6 +1745,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const cama = { x0: -0.965, x1: 1.17, z0: zP + 0.02, z1: zA - 0.052, y1: 0.565 };
   T.pon(M.sabana, geoCaja(cama.x1 - cama.x0, 0.225, cama.z1 - cama.z0, { r: 0.05, seg: 3, paso: 0.09, esc: 0.5 }), { x: (cama.x0 + cama.x1) / 2, y: 0.4525, z: (cama.z0 + cama.z1) / 2 }, { color: 0xe6dcf4 });
   T.ocluye((cama.x0 + cama.x1) / 2, 0.44, (cama.z0 + cama.z1) / 2, 1.06, 0.115, (cama.z1 - cama.z0) / 2 - 0.02);
+  yield;
   // almohadas: superelipsoides con el hueco de la cabeza
   const almohada = (cx, cy, cz, rx, ry, rz, hueco2, mat, color, t = {}) => {
     const g = geoParam(36, 22, (u, v) => {
@@ -1709,6 +1764,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   almohada(-0.72, 0.745, zP + 0.16, 0.2, 0.075, 0.2, 0, M.tejido, OCRE, { rx: 1.2, ry: 0.35, rz: 0.1 });
   almohada(0.74, 0.755, zP + 0.15, 0.18, 0.07, 0.18, 0, M.tejido, 0x3f8f8b, { rx: 1.22, ry: -0.3, rz: -0.12 });
   T.ocluye(-0.73, 0.63, zB + 0.92, 0.17, 0.05, 0.3);
+  yield;
   // cortinas recogidas a los lados
   for (const s of [-1, 1]) {
     const g = geoParam(56, 16, (u, v) => {
@@ -1719,6 +1775,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.pon(M.metal, new THREE.TorusGeometry(0.055, 0.007, 8, 26), { x: s * 1.148, y: 1.18, z: zA - 0.215, rx: Math.PI / 2, s: [1, 0.72, 1] }, { color: LATON });
       }
   T.pon(M.metal, geoTubo([[-1.2, 2.13, zA - 0.215], [0, 2.13, zA - 0.215], [1.2, 2.13, zA - 0.215]], 0.008, { seg: 6, lados: 8 }), {}, { color: LATON });
+  yield;
   // aplique de lectura
   P.aplique = [-1.1, 1.36, zB + 0.62];
   T.pon(M.metal, new THREE.CylinderGeometry(0.045, 0.05, 0.02, 24), { x: -1.205, y: 1.42, z: zB + 0.62, rz: Math.PI / 2, orden: 'XYZ' }, { color: LATON });
@@ -1736,6 +1793,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.tira(G_CALIDA, [-1.28, 2.23, zA + 0.05], [1.28, 2.23, zA + 0.05], 0.17, { alcance: 3.6 }); }
   colisiona(-A, zB, A, zA + 0.03);
 
+  yield;
   /* ---- escritorio ---- */
   const dAncho = Math.min(1.9, W / 2 - A - 0.32), dx1 = -A - 0.2, dx0 = dx1 - dAncho, xm = dx0 + (dAncho - 0.42) / 2 + 0.02, yM = 0.77;
   T.caja(M.madera, [dx0, dx1], [0.735, yM], [zB + 0.025, zB + 0.73], { paso: 0.09, r: 0.01, color: NOGAL_CLARO });
@@ -1754,6 +1812,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   for (let i = 0; i < 2; i++) T.pon(M.satin, new THREE.CylinderGeometry(0.0095, 0.011, 0.012, 16), { x: xm + 0.22 + i * 0.035, y: pant.y - 0.225, z: zB + 0.448, rx: Math.PI / 2, orden: 'XYZ' }, { color: 0x1d182b });
   T.caja(M.satin, [xm - 0.13, xm + 0.13], [yM, yM + 0.022], [zB + 0.2, zB + 0.42], { r: 0.01, seg: 2, color: 0x2e2843 }); T.caja(M.satin, [xm - 0.06, xm + 0.06], [yM + 0.02, 0.88], [zB + 0.24, zB + 0.34], { color: 0x2e2843 });
   T.tira(G_TIRAS, [xm - 0.28, 1.1, zB + 0.5], [xm + 0.28, 1.1, zB + 0.5], 0.045, { alcance: 1.6 });
+  yield;
   // teclado
   T.en({ x: xm, y: yM, z: zB + 0.585, rx: 0.05 }, () => {
     T.caja(M.satin, [-0.215, 0.215], [0, 0.017], [-0.07, 0.07], { r: 0.007, seg: 2, color: 0x2b2540, paso: 0.4 });
@@ -1772,6 +1831,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.punto(G_FLEXO, [t[0] + 0.045, t[1] - 0.08, t[2] + 0.04], 0.3, { r: 0.03, n: [0.3, -1, 0.14], cono: [0.72, 0.3], alcance: 2.6 });
     T.mancha(b[0], yM + 0.001, b[2], 0.13, 0.13, 0.55);
   }
+  yield;
   // cuaderno, boli y bandeja del dado
   T.en({ x: dx0 + 0.36, y: yM, z: zB + 0.56, ry: 0.24 }, () => { T.caja(M.mate, [-0.075, 0.075], [0, 0.012], [-0.105, 0.105], { r: 0.003, color: 0x2f2a55, paso: 1 }); T.caja(M.mate, [-0.071, 0.071], [0.012, 0.0145], [-0.1, 0.1], { r: 0.001, color: 0xefe7d6, paso: 1, ocl: false }); T.pon(M.metal, new THREE.CylinderGeometry(0.0038, 0.0038, 0.135, 10), { x: 0.02, y: 0.019, z: 0, rx: Math.PI / 2, rz: 0.5, orden: 'YXZ' }, { color: LATON }); });
   P.dado = [dx1 - 0.23, yM + 0.006, zB + 0.27];
@@ -1787,6 +1847,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.pon(M.tejido, geoCaja(0.44, 0.46, 0.075, { r: 0.036, seg: 3, paso: 0.12, esc: 0.12 }), { y: 0.83, z: 0.235, rx: 0.13 }, { color: CIRUELA }); T.ocluye(0, 0.83, 0.235, 0.2, 0.21, 0.03);
     T.pon(M.metal, geoTubo([[0, 0.43, 0.1], [0, 0.45, 0.27], [0, 0.75, 0.285]], 0.013, { seg: 10 }), {}, { color: ACERO });
   });
+  yield;
   colisiona(silla.x - 0.24, silla.z - 0.24, silla.x + 0.24, silla.z + 0.27);
   // corcho con marco
   const corcho = { x: xm, y: 1.79, z: zB + 0.03, w: Math.min(1.3, dAncho - 0.3), h: 0.62 };
@@ -1794,6 +1855,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   const marco = (cx, cy, z, w, h, g = 0.028, prof = 0.03, mat = M.madera, color = NOGAL_CLARO) => { T.caja(mat, [cx - w / 2 - g, cx + w / 2 + g], [cy + h / 2, cy + h / 2 + g], [z, z + prof], { color, ocl: false, r: 0.005, paso: 0.3 }); T.caja(mat, [cx - w / 2 - g, cx + w / 2 + g], [cy - h / 2 - g, cy - h / 2], [z, z + prof], { color, ocl: false, r: 0.005, paso: 0.3 }); for (const s of [-1, 1]) T.caja(mat, s < 0 ? [cx - w / 2 - g, cx - w / 2] : [cx + w / 2, cx + w / 2 + g], [cy - h / 2, cy + h / 2], [z, z + prof], { color, ocl: false, r: 0.005, paso: 0.3, veta: 1 }); };
   marco(corcho.x, corcho.y, corcho.z - 0.01, corcho.w, corcho.h, 0.024);
 
+  yield;
   /* ---- segundo ojo de buey, pequeño, sobre la planta ---- */
   const ojo2 = calidad === 'baja' || !amplia ? null : { x: xL + 0.52, y: 1.98, z: zB + 0.034, r: 0.24 };
   if (ojo2) {
@@ -1803,6 +1865,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.disco(G_OJO, [ojo2.x, ojo2.y, zB + 0.09], [0, 0, 1], 0.2, 0.3, { alcance: 2.6, muestras: 4 });
   }
 
+  yield;
   /* ---- aparador, balda y tesoros ---- */
   const aAncho = Math.min(1.75, W / 2 - A - 0.36), ax0 = A + 0.2, ax1 = ax0 + aAncho, yA = 0.745;
   for (const x of [ax0 + 0.06, ax1 - 0.06]) for (const z of [zB + 0.09, zB + 0.42]) T.pon(M.metal, new THREE.CylinderGeometry(0.013, 0.009, 0.11, 10), { x, y: 0.055, z }, { color: LATON });
@@ -1820,6 +1883,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   T.caja(M.neonCalida, [ax0 + 0.05, ax1 - 0.05], [b1 - 0.04, b1 - 0.026], [zB + 0.25, zB + 0.274], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.0, 0.56) });
   T.caja(M.madera, [ax0, ax1], [b1 - 0.052, b1 - 0.004], [zB + 0.295, zB + 0.307], { paso: 0.12, color: NOGAL_CLARO, r: 0.003, ocl: false });
   T.tira(G_CALIDA, [ax0 + 0.05, b1 - 0.05, zB + 0.25], [ax1 - 0.05, b1 - 0.05, zB + 0.25], 0.17, { alcance: 1.7, n: [0, -0.92, -0.3] });
+  yield;
   // hervidor esmaltado y bote de café
   {
     const x = ax0 + 0.26, z = zB + 0.25;
@@ -1839,6 +1903,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     for (let i = 0; i < 15; i++) { const a = Q() * TAU, r = Math.sqrt(Q()) * 0.05, h = lerp(0.115, 0.04, r / 0.05) * (0.75 + Q() * 0.5), g = new THREE.ConeGeometry(0.0085 + Q() * 0.006, h, 6).toNonIndexed(); g.computeVertexNormals(); T.pon(M.satin, g, { x: x + Math.cos(a) * r * 1.25, y: yA + 0.03 + h * 0.42, z: z + Math.sin(a) * r, rx: Math.sin(a) * r * 9, rz: -Math.cos(a) * r * 9 }, { color: i % 3 ? 0xa56bff : 0xd7b0ff }); }
     T.mancha(x, yA + 0.001, z, 0.12, 0.1, 0.55);
   }
+  yield;
   // maqueta de La Malkevnia sobre su peana
   P.maqueta = [ax1 - 0.36, yA + 0.17, zB + 0.25];
   T.en({ x: P.maqueta[0], y: yA, z: P.maqueta[2], ry: 0.35 }, () => {
@@ -1851,6 +1916,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     });
     T.mancha(0, 0.001, 0, 0.13, 0.13, 0.6);
   });
+  yield;
 
   // Opalia en miniatura (la superficie gira sola), una foto enmarcada, el cubilete y sus dados
   P.opalia = [ax0 + aAncho * 0.385, b1 + 0.142, zB + 0.158];
@@ -1875,6 +1941,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     const pieza = (g, X, Y, Z, col, t = {}) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); T.pon(M.satin, g, { x: X, y: b1 + Y, z: Z, ...t }, { color: col }); T.mancha(X, b1 + 0.0009, Z, 0.02, 0.02, 0.5); };
     pieza(new THREE.OctahedronGeometry(0.0145), cx - 0.068, 0.0086, cz + 0.055, 0xe0a24a, { rx: 0.955, ry: 0.5 }); pieza(new THREE.DodecahedronGeometry(0.0125), cx - 0.035, 0.0099, cz + 0.082, 0x49b59f, { rx: 0.55, ry: 0.9 }); pieza(new THREE.BoxGeometry(0.0165, 0.0165, 0.0165), cx + 0.012, 0.0083, cz + 0.088, 0xd05c86, { ry: 0.6 }); pieza(new THREE.TetrahedronGeometry(0.0135), cx + 0.052, 0.0046, cz + 0.066, 0x8d6be0, { rx: -0.615, rz: 0.785, orden: 'XZY' });
   }
+  yield;
   {
     const x = ax0 + aAncho * 0.6, y = 2.17, z = zB + 0.055, r = 0.165, q = 0.128, dx = 0.078, xi = (r * r - q * q + dx * dx) / (2 * dx), yi = Math.sqrt(r * r - xi * xi), a = Math.atan2(yi, xi), b = Math.atan2(yi, xi - dx), pts = [], tilt = -0.42;
     for (let i = 0; i <= 40; i++) { const t = lerp(a, TAU - a, i / 40); pts.push([Math.cos(t) * r, Math.sin(t) * r]); } for (let i = 1; i < 30; i++) { const t = lerp(TAU - b, b, i / 30); pts.push([dx + Math.cos(t) * q, Math.sin(t) * q]); }
@@ -1884,6 +1951,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.punto(G_OJO, [x - 0.07, y, z + 0.03], 0.085, { r: 0.13, alcance: 2.4, muestras: 7 }); P.luna = [x, y, z];
   }
 
+  yield;
   /* ---- plantas ---- */
   const hojaG = (l, a, caida, seg = 7) => { const g = new THREE.PlaneGeometry(a, l, 4, seg); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) / l + 0.5, x = p.getX(i); p.setXYZ(i, x, (v) * l * (1 - caida * v * 0.25), -caida * l * v * v * 0.55 - Math.abs(x) * 0.28 + Math.sin(v * 9 + x * 20) * 0.004); } g.computeVertexNormals(); return g; };
   const vaiven = (g, f, base = 0) => { const p = g.attributes.position, a = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { a[i * 2] = base(i, p); a[i * 2 + 1] = f; } g.setAttribute('aVaiven', new THREE.BufferAttribute(a, 2)); return g; };
@@ -1904,6 +1972,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     }
     colisiona(xL, zB, xL + 0.76, zB + 0.8);
   }
+  yield;
   // potus en la balda de arriba, con ramas que caen por el costado
   {
     const px = ax1 - 0.17, py = b2, pz = zB + 0.16, Q = rng(61); P.potus = [px, py + 0.1, pz];
@@ -1917,6 +1986,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     });
   }
 
+  yield;
   /* ---- butaca de lectura con lámpara de pie ---- */
   if (amplia) {
     const bx = xR - 0.98, bzz = zB + 2.28, giro = -1.95; P.butaca = [bx, 0.6, bzz]; P.butacaGiro = giro;
@@ -1935,6 +2005,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.pon(M.neonCalida, new THREE.CircleGeometry(0.133, 30), { x: lx, y: 1.578, z: lz, rx: -Math.PI / 2 }, { color: new THREE.Color(1.8, 1.25, 0.7) }); T.pon(M.neonCalida, new THREE.CircleGeometry(0.187, 30), { x: lx, y: 1.302, z: lz, rx: Math.PI / 2 }, { color: new THREE.Color(1.5, 1.0, 0.56) });
     T.punto(G_CALIDA, [lx, 1.27, lz], 1.7, { r: 0.13, alcance: 6.4, muestras: 7 }); T.punto(G_CALIDA, [lx, 1.62, lz], 0.8, { r: 0.08, alcance: 3.4, n: [0, 1, 0], cono: [0.5, -0.2] });
     colisiona(lx - 0.13, lz - 0.13, lx + 0.13, lz + 0.13);
+    yield;
     // mesita con libro y vela eléctrica
     const tx = xR - 0.42, tz = zB + 3.18;
     T.pon(M.madera, geoTorno([[0.001, 0.47], [0.2, 0.47], [0.212, 0.478], [0.212, 0.49], [0.204, 0.496], [0.001, 0.496]], 36), { x: tx, z: tz }, { color: NOGAL_CLARO }); T.pon(M.metal, geoTorno([[0.12, 0], [0.122, 0.006], [0.02, 0.018], [0.011, 0.03], [0.011, 0.47]], 24), { x: tx, y: 0.012, z: tz }, { color: LATON }); T.ocluye(tx, 0.483, tz, 0.17, 0.012, 0.17);
@@ -1944,6 +2015,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     colisiona(tx - 0.2, tz - 0.2, tx + 0.2, tz + 0.2);
   }
 
+  yield;
   /* ---- armario empotrado, baúl, percha ---- */
   if (amplia) {
     const z0 = zF - 3.35, z1 = zF - 0.62, xi = xL + 0.58;
@@ -1955,6 +2027,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     }
     T.caja(M.neonTiras, [xi - 0.03, xi - 0.022], [0.066, 0.074], [z0 + 0.03, z1 - 0.03], { ocl: false, r: 0, paso: 9 }); T.tira(G_TIRAS, [xi + 0.01, 0.06, z0 + 0.05], [xi + 0.01, 0.06, z1 - 0.05], 0.1, { alcance: 0.9, n: [0.85, -0.5, 0] });
     colisiona(xL, z0, xi + 0.02, z1);
+    yield;
     // baúl de viaje con cantoneras y pegatinas
     const bx1 = xR - 0.05, bx0 = bx1 - 0.52, c0 = zB + 4.42, c1 = c0 + 1.02;
     T.caja(M.satin, [bx0, bx1], [0.03, 0.4], [c0, c1], { color: 0x6b4330, r: 0.02, seg: 2, paso: 0.16 }); T.caja(M.satin, [bx0 - 0.004, bx1], [0.405, 0.5], [c0 - 0.004, c1 + 0.004], { color: 0x764b36, r: 0.028, seg: 3, paso: 0.16 });
@@ -1964,6 +2037,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     // luz de armario: baña las puertas de arriba abajo
     T.caja(M.metal, [xi, xi + 0.1], [2.586, 2.602], [z0 + 0.08, z1 - 0.08], { color: LATON, r: 0.004, ocl: false, paso: 0.4 }); T.caja(M.neonCalida, [xi + 0.078, xi + 0.092], [2.578, 2.587], [z0 + 0.12, z1 - 0.12], { ocl: false, r: 0, paso: 9, color: new THREE.Color(1.5, 1.02, 0.6) });
     T.tira(G_CALIDA, [xi + 0.12, 2.56, z0 + 0.12], [xi + 0.12, 2.56, z1 - 0.12], 0.24, { alcance: 3.2, n: [-0.3, -0.95, 0] });
+    yield;
     // percha con repisa: la gorra de plato arriba y la bufanda en un gancho
     const px = -hueco - 0.6; T.caja(M.madera, [px - 0.27, px + 0.27], [1.6, 1.69], [zF - 0.045, zF - 0.02], { r: 0.01, ocl: false, color: NOGAL_CLARO }); T.caja(M.madera, [px - 0.27, px + 0.27], [1.735, 1.755], [zF - 0.27, zF - 0.02], { r: 0.006, color: NOGAL_CLARO, paso: 0.12 });
     for (const s of [-0.2, 0.2]) T.caja(M.madera, [px + s - 0.01, px + s + 0.01], [1.66, 1.736], [zF - 0.2, zF - 0.02], { r: 0.004, ocl: false, color: NOGAL_OSC, paso: 0.2 });
@@ -1978,6 +2052,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     }); T.mancha(px + 0.02, 1.7565, zF - 0.145, 0.15, 0.13, 0.6);
     // bufanda: dos cabos de punto colgados del gancho
     for (const [k, largo, dz, dxb] of [[0, 0.62, 0.028, 0.02], [1, 0.47, 0.008, -0.035]]) T.pon(M.manta, geoParam(16, 26, (u, v) => { const a = lerp(0.028, 0.076, smooth(v * 2.6)), on = Math.sin(u * Math.PI * 5 + k) * lerp(0.011, 0.006, v); return [px - 0.12 + dxb * smooth(v * 2) + (u - 0.5) * 2 * a, 1.672 - v * largo - 0.012 * Math.pow(Math.abs(u - 0.5) * 2, 2) * (1 - v), zF - 0.108 + dz * -1 * smooth(v * 3 + 0.2) + on + 0.05 * smooth(v * 1.2)]; }, { uv: (u, v) => [u * 0.36, v * largo / 0.46], invertir: true }), {}, { color: k ? 0xd9a7a0 : 0xffc9b4 });
+    yield;
     // telescopio de latón apuntando al ojo de buey
     if (W >= 8.6) {
       const tx = xR - 0.86, tz = zF - 0.92, ry = Math.atan2(-tx, zB - tz), yA2 = 1.18; P.catalejo = [tx, 1.36, tz];
@@ -1995,6 +2070,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     }
     P.gorra = [px + 0.02, 1.81, zF - 0.16]; P.bufanda = [px - 0.12, 1.36, zF - 0.1];
   }
+  yield;
   // apliques de pared a los lados de la puerta: bañan la pared hacia arriba y hacia abajo
   P.paredes = [];
   for (const s of [-1, 1]) {
@@ -2011,6 +2087,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
   T.pon(M.neonTiras, new THREE.CylinderGeometry(0.008, 0.008, 0.004, 16), { x: P.interruptor[0], y: 1.25, z: zF - 0.036, rx: Math.PI / 2, orden: 'XYZ' });
   T.caja(M.satin, [P.interruptor[0] - 0.022, P.interruptor[0] + 0.022], [1.175, 1.235], [zF - 0.041, zF - 0.032], { r: 0.004, color: 0x6f659a, ocl: false });
 
+  yield;
   /* ---- alfombra y zapatillas ---- */
   const alf = { x: 0, z: zA + 1.28, r: 1.22 };
   T.pon(M.alfombra, geoParam(56, 10, (u, v) => [alf.x + Math.cos(u * TAU) * v * alf.r, 0.026, alf.z + Math.sin(u * TAU) * v * alf.r], { uv: (u, v) => [0.5 + Math.cos(u * TAU) * v * 0.5, 0.5 + Math.sin(u * TAU) * v * 0.5] }));
@@ -2022,6 +2099,7 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     T.mancha(0, 0.001, 0, 0.09, 0.17, 0.6);
   });
 
+  yield;
   /* ---- cuadros: marco, paspartú y aplique ---- */
   const cuadros = [];
   const cuadro = (id, titulo, sub, texto, pared, u, y, w, h) => {
@@ -2037,8 +2115,10 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     cuadros.push({ id, titulo, sub, texto, w, h, m, centro: new THREE.Vector3(0, 0, 0.03).applyMatrix4(m), normal: new THREE.Vector3(0, 0, 1).transformDirection(m) });
   };
   cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera vuelta', 'El planeta océano visto desde la cubierta. El gigante de anillos no está allí: el pintor lo echaba de menos. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
+  yield;
   if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La Hoja Conocida', 'Los siete destinos de la mesa del puente, de Thalassa a El Abismo. El rumbo se traza allí; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
   if (amplia) cuadro('plano', 'Plano de la nave', 'Cubierta principal', 'Todas las salas en una hoja. La que está en rosa es esta.', 'der', zB + 4.95, 1.72, 1.5, 0.78);
+  yield;
   if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda Errante', 'Ciento ochenta y ocho grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
   if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de Proyecto Arca, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
 
@@ -2375,12 +2455,12 @@ export function init(escena, sitio = {}, opciones = {}) {
   function* montar() {
     mat = crearMateriales(U, { calidad }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
-    papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
+    papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 }); yield;
     mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('enMano', { map: atlasFav.t, roughness: 0.52 }, { brillos: true, refl: 0.15 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
-    S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
+    S = yield* construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
     S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
-    colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell });
+    colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell }); yield;
     // favoritos en la balda: van fundidos en una malla y se «sacan» al cogerlos
     const col = colocarFavoritos(S); let vert = 0;
     for (const f of col.lista) {
@@ -2397,7 +2477,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     T.preparar(); yield 0.36;
     const geos = [], lotes = [...T.lotes]; let tot = 0, hecho = 0; for (const [, p] of lotes) for (const q of p) tot += q.geo.attributes.position.count;
     for (const [m, piezas] of lotes) {
-      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
+      const g = yield* T.unirPorPartes(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
@@ -2407,10 +2487,10 @@ export function init(escena, sitio = {}, opciones = {}) {
     yield 0.9;
     /* ---- manta: se pone como quedó al dejarla caer; si la sala no mide lo de siempre, se deja caer ahora ---- */
     { const c = S.cama, frente = S.zA + 0.034, nx = calidad === 'baja' ? 24 : 34, nz = calidad === 'baja' ? 24 : 36;
-      manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
+      manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R }); yield;
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) { for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.pinta(); } manta.fijarReposo();
+      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) { for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.pinta(); } manta.fijarReposo(); yield;
       const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; geos.push(manta.geo); grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
@@ -2418,7 +2498,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       const m = new THREE.ShaderMaterial({ vertexShader: OJO_VERT, fragmentShader: OJO_FRAG, defines: calidad === 'baja' ? { CAPAS: 2 } : { CAPAS: capas, NEBULOSA: 1 }, uniforms: { uCero: { value: 0 }, uTime: { value: 0 }, uRadius: { value: q.r }, uBright: { value: 1.25 }, uSpeed: { value: vel }, uCenter: { value: new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(aMundo) }, uRight: { value: D1.clone() }, uUp: { value: UP.clone() }, uNormal: { value: N.clone() }, uFlow: { value: flujo }, uTint: { value: new THREE.Vector3(0.5, 0.36, 0.9) }, uPlanetDir: { value: N.clone().negate() }, uPlanetCol: { value: new THREE.Vector3(1, 1, 1) }, uSun: { value: N.clone() }, uPlanetR: { value: 0.2 }, uPlanetVis: { value: 0 }, uRing: { value: 0 } } });
       m.name = 'camarote:ojo'; const malla = new THREE.Mesh(new THREE.CircleGeometry(q.r, 64), m); malla.position.set(q.x, q.y, q.z); malla.name = 'camarote:ojo-de-buey'; grupo.add(malla); ojos.push(m); return m;
     };
-    ojo(S.ojo, 4, 0.9); if (S.ojo2) { if (ojos.length) ojo(S.ojo2, 3, 0.9); }
+    ojo(S.ojo, 4, 0.9); if (S.ojo2) { if (ojos.length) ojo(S.ojo2, 3, 0.9); } yield;
     /* ---- pantalla de la terminal ---- */
     { const p = S.pant, g = geoParam(16, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * p.w / 2, y * p.h / 2, 0.012 * (1 - x * x) * (1 - y * y)]; }), reposo = lienzo(512, 320);
       const pintaReposo = () => { const c = reposo.getContext('2d'); c.fillStyle = '#0a0614'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#d2c0ff'; c.font = `700 30px ${FONT_D}`; c.textAlign = 'center'; c.fillText('LA MALKEVNIA', 256, 140); c.fillStyle = '#ff9be6'; c.font = `500 17px ${FONT_M}`; c.fillText('camarote · todo en calma', 256, 180); };
@@ -2437,6 +2517,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       const cafeG = vestir(new THREE.CircleGeometry(0.0378, 30).rotateX(-Math.PI / 2), [0.35, 0.6, 0.25, 0.2], [0.8, 0.5], 0x2a130a), cafe = new THREE.Mesh(cafeG, M.cafe); cafe.onBeforeRender = alPintar; g.add(cafe); grupo.add(g);
       vapor = crearVapor(0.085, 0.2, 0.34); vapor.position.y = 0.09; g.add(vapor); const vapor2 = crearVapor(0.09, 0.2, 0.0); vapor2.position.set(...S.P.hervidor); vapor2.position.x += 0.01; grupo.add(vapor2);
       taza = { g, malla, cafe, nivel: 0.9, calor: 1, base: g.position.clone(), vapor, vapor2, hervor: 0 }; }
+    yield;
     { const g = vestir(dd.geo, [0.4, 0.4, 0.6, 0.2], [0.9, 0.5]), malla = new THREE.Mesh(g, M.ceramica); malla.onBeforeRender = alPintar; const y = S.P.dado[1] + 0.0191 + 0.001; malla.position.set(S.P.dado[0], y, S.P.dado[2]); malla.quaternion.copy(dd.giro(20)).premultiply(q1.setFromAxisAngle(UP, 0.7)); grupo.add(malla); dado = { malla, giro: dd.giro, y, t: -1, valor: 20 }; bañarDado(); }
     if (calidad !== 'baja') { polvo = crearPolvo(calidad === 'alta' ? 150 : 70, [S.xL + 0.3, S.xR - 0.3, 0.2, 2.6, S.zB + 0.4, S.zF - 0.3], new THREE.Vector3(0, 1.3, S.zB + 0.9)); grupo.add(polvo); }
     if (o.shell) {      // panel de techo propio, con la misma rejilla que los de la nave
@@ -2785,12 +2866,14 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
-  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 12) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
+  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 8) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
   // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
+  // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
+  const obrasListas = async () => { const bien = await Promise.race([mat.obras.listas, new Promise((r) => setTimeout(r, 8000, false))]); if (!bien && vivo) { mat.obras.seRinde(); await andar(mat.obras.aqui()); } return vivo; };
   const listo = (async () => {
     let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
-    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); o.progreso?.(1); emitir('listo', null); return api;
+    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obrasListas()) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

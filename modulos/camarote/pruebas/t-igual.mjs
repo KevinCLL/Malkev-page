@@ -1,0 +1,9 @@
+// ¿La sala sale igual que en otra versión, número a número? Geometrías, manta y texturas.   node t-igual.mjs <raizA> [raizB]
+import { abrir, S } from './sesion.mjs'; const [,, A, B = S + '/camarote'] = process.argv; let mal = 0;
+const lee = async (raiz, cal) => { const s = await abrir({ raiz, pagina: 'completa.html?calidad=' + cal, w: 320, h: 180 }); const r = await s.p.evaluate(() => {
+  const h = (a) => { const d = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let x = 2166136261; for (let i = 0; i < d.length; i++) { x ^= d[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16) + '/' + a.length; }, o = {}; let k = 0;
+  C.grupo.traverse((m) => { if (!m.geometry) return; const n = `${k++} ${m.name || m.material?.name || m.type}`; for (const [c, q] of Object.entries(m.geometry.attributes)) o[n + '.' + c] = h(q.array); if (m.geometry.index) o[n + '.índice'] = h(m.geometry.index.array); o[n + '.sitio'] = m.matrixWorld.elements.map((v) => v.toFixed(5)).join(','); });
+  const I = C._interno, T = I.manta; for (const c of ['p', 'q', 'ca', 'cl', 'cs', 'reposo']) if (T[c]) o['manta.' + c] = h(T[c]); for (const [n, m] of Object.entries(I.M)) for (const c of ['map', 'normalMap']) if (m[c]?.isDataTexture) o['textura ' + n + '.' + c] = h(m[c].image.data);
+  o.choques = JSON.stringify(C.colliders.map((c) => c.map((v) => +v.toFixed(4)))); o.objetivos = JSON.stringify(C.objetivos.map((q) => q.id)); return o; }); await s.cerrar(); return r; };
+for (const cal of ['alta', 'media', 'baja']) { const [a, b] = await Promise.all([lee(A, cal), lee(B, cal)]), T = [...new Set([...Object.keys(a), ...Object.keys(b)])], d = T.filter((k) => a[k] !== b[k]); if (d.length) mal++; console.log(cal, 'comparadas', T.length, 'distintas', d.length, d.slice(0, 12).join(' | ')); }
+console.log(mal ? 'NO SON IGUALES' : 'IGUALES');

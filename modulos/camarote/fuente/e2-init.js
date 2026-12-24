@@ -39,12 +39,12 @@ export function init(escena, sitio = {}, opciones = {}) {
   function* montar() {
     mat = crearMateriales(U, { calidad }); M = mat.M; yield 0.12;
     const R = rng(o.semilla), esc = calidad === 'baja' ? 0.5 : 1; T = new Taller(R);
-    papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 });
+    papel = new Atlas(2048, 2176, esc); atlasFav = new Atlas(4096, 1288, calidad === 'alta' ? 0.625 : 0.4); atlasFav.t = mat.T(atlasFav.c, { aniso: 8 }); papel.t = mat.T(papel.c, { aniso: 8 }); yield;
     mat.std('papel', { map: papel.t, roughness: 0.82 }); mat.std('ceramica', { map: papel.t, roughness: 0.3 }, { brillos: true, refl: 0.5 }); mat.std('favoritos', { map: atlasFav.t, roughness: 0.55 }, { brillos: true, refl: 0.12 }); mat.std('enMano', { map: atlasFav.t, roughness: 0.52 }, { brillos: true, refl: 0.15 }); mat.std('cafe', { roughness: 0.07 }, { brillos: true, refl: 1.1 });
-    S = construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
+    S = yield* construirSala({ T, M, R, W, D, H, calidad, medio: calidad !== 'alta' }); yield 0.2;
     S.refleja.forEach(([a, b, r], i) => { v1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); U.uRefA.value[i].set(...a, r); U.uRefB.value[i].set(v1.x, v1.y, v1.z, v1.lengthSq()); });
     if (o.shell) construirConcha({ T, M, S });
-    colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell });
+    colocarPapeles({ T, M, S, atlas: papel, layout: o.layout, concha: o.shell }); yield;
     // favoritos en la balda: van fundidos en una malla y se «sacan» al cogerlos
     const col = colocarFavoritos(S); let vert = 0;
     for (const f of col.lista) {
@@ -61,7 +61,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     T.preparar(); yield 0.36;
     const geos = [], lotes = [...T.lotes]; let tot = 0, hecho = 0; for (const [, p] of lotes) for (const q of p) tot += q.geo.attributes.position.count;
     for (const [m, piezas] of lotes) {
-      const g = T.unir(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
+      const g = yield* T.unirPorPartes(piezas), n = g.attributes.position.count; if (!m.isMeshBasicMaterial) { const h = T.hornear(g); let i = 0; while (!h.next().done) yield 0.36 + 0.5 * (hecho + Math.min(n, ++i * 500)) / tot; geos.push(g); } hecho += n;
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
@@ -71,10 +71,10 @@ export function init(escena, sitio = {}, opciones = {}) {
     yield 0.9;
     /* ---- manta: se pone como quedó al dejarla caer; si la sala no mide lo de siempre, se deja caer ahora ---- */
     { const c = S.cama, frente = S.zA + 0.034, nx = calidad === 'baja' ? 24 : 34, nz = calidad === 'baja' ? 24 : 36;
-      manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R });
+      manta = new Manta({ nx, nz, x0: -0.3, x1: 1.185, z0: S.zP + 0.03, z1: S.zA + 0.36, y: c.y1 + 0.06, iter: calidad === 'alta' ? 7 : 5, colchon: { x0: c.x0, x1: c.x1 + 0.03, z0: c.z0 - 0.1, z1: frente, y1: c.y1 }, almohada: S.almo, paredZ: S.zP, paredX: c.x0, paredX1: 1.212, holgura: 1.07, material: M.manta, R }); yield;
       const uv = manta.geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.485 / 0.46, uv.getY(i) * 1.75 / 0.46);
       vestir(manta.geo); manta.mesh.onBeforeRender = alPintar; manta.mesh.name = 'camarote:manta';
-      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) { for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.pinta(); } manta.fijarReposo();
+      if (!manta.posar(POSO[`${W}x${D}x${H}:${nx}x${nz}`])) { for (let i = 0; i < 150; i++) { manta.paso(1 / 60); if (i % 6 === 5) yield 0.9 + 0.05 * i / 150; } manta.pinta(); } manta.fijarReposo(); yield;
       const h = T.hornear(manta.geo, { sesgo: 0.02 }); while (!h.next().done) yield 0.955; geos.push(manta.geo); grupo.add(manta.mesh); }
     /* ---- ojos de buey ---- */
     const N = v1.set(0, 0, 1).applyQuaternion(giroQ).clone(), D1 = new THREE.Vector3(1, 0, 0).applyQuaternion(giroQ), flujo = D1.clone().negate();
@@ -82,7 +82,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       const m = new THREE.ShaderMaterial({ vertexShader: OJO_VERT, fragmentShader: OJO_FRAG, defines: calidad === 'baja' ? { CAPAS: 2 } : { CAPAS: capas, NEBULOSA: 1 }, uniforms: { uCero: { value: 0 }, uTime: { value: 0 }, uRadius: { value: q.r }, uBright: { value: 1.25 }, uSpeed: { value: vel }, uCenter: { value: new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(aMundo) }, uRight: { value: D1.clone() }, uUp: { value: UP.clone() }, uNormal: { value: N.clone() }, uFlow: { value: flujo }, uTint: { value: new THREE.Vector3(0.5, 0.36, 0.9) }, uPlanetDir: { value: N.clone().negate() }, uPlanetCol: { value: new THREE.Vector3(1, 1, 1) }, uSun: { value: N.clone() }, uPlanetR: { value: 0.2 }, uPlanetVis: { value: 0 }, uRing: { value: 0 } } });
       m.name = 'camarote:ojo'; const malla = new THREE.Mesh(new THREE.CircleGeometry(q.r, 64), m); malla.position.set(q.x, q.y, q.z); malla.name = 'camarote:ojo-de-buey'; grupo.add(malla); ojos.push(m); return m;
     };
-    ojo(S.ojo, 4, 0.9); if (S.ojo2) { if (ojos.length) ojo(S.ojo2, 3, 0.9); }
+    ojo(S.ojo, 4, 0.9); if (S.ojo2) { if (ojos.length) ojo(S.ojo2, 3, 0.9); } yield;
     /* ---- pantalla de la terminal ---- */
     { const p = S.pant, g = geoParam(16, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * p.w / 2, y * p.h / 2, 0.012 * (1 - x * x) * (1 - y * y)]; }), reposo = lienzo(512, 320);
       const pintaReposo = () => { const c = reposo.getContext('2d'); c.fillStyle = '#0a0614'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#d2c0ff'; c.font = `700 30px ${FONT_D}`; c.textAlign = 'center'; c.fillText('LA MALKEVNIA', 256, 140); c.fillStyle = '#ff9be6'; c.font = `500 17px ${FONT_M}`; c.fillText('camarote · todo en calma', 256, 180); };
@@ -101,6 +101,7 @@ export function init(escena, sitio = {}, opciones = {}) {
       const cafeG = vestir(new THREE.CircleGeometry(0.0378, 30).rotateX(-Math.PI / 2), [0.35, 0.6, 0.25, 0.2], [0.8, 0.5], 0x2a130a), cafe = new THREE.Mesh(cafeG, M.cafe); cafe.onBeforeRender = alPintar; g.add(cafe); grupo.add(g);
       vapor = crearVapor(0.085, 0.2, 0.34); vapor.position.y = 0.09; g.add(vapor); const vapor2 = crearVapor(0.09, 0.2, 0.0); vapor2.position.set(...S.P.hervidor); vapor2.position.x += 0.01; grupo.add(vapor2);
       taza = { g, malla, cafe, nivel: 0.9, calor: 1, base: g.position.clone(), vapor, vapor2, hervor: 0 }; }
+    yield;
     { const g = vestir(dd.geo, [0.4, 0.4, 0.6, 0.2], [0.9, 0.5]), malla = new THREE.Mesh(g, M.ceramica); malla.onBeforeRender = alPintar; const y = S.P.dado[1] + 0.0191 + 0.001; malla.position.set(S.P.dado[0], y, S.P.dado[2]); malla.quaternion.copy(dd.giro(20)).premultiply(q1.setFromAxisAngle(UP, 0.7)); grupo.add(malla); dado = { malla, giro: dd.giro, y, t: -1, valor: 20 }; bañarDado(); }
     if (calidad !== 'baja') { polvo = crearPolvo(calidad === 'alta' ? 150 : 70, [S.xL + 0.3, S.xR - 0.3, 0.2, 2.6, S.zB + 0.4, S.zF - 0.3], new THREE.Vector3(0, 1.3, S.zB + 0.9)); grupo.add(polvo); }
     if (o.shell) {      // panel de techo propio, con la misma rejilla que los de la nave
@@ -449,12 +450,14 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
-  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 12) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
+  const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 8) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
   // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
+  // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
+  const obrasListas = async () => { const bien = await Promise.race([mat.obras.listas, new Promise((r) => setTimeout(r, 8000, false))]); if (!bien && vivo) { mat.obras.seRinde(); await andar(mat.obras.aqui()); } return vivo; };
   const listo = (async () => {
     let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
-    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); o.progreso?.(1); emitir('listo', null); return api;
+    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obrasListas()) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

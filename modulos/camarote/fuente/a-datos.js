@@ -121,27 +121,33 @@ const mixHex = (a, b, t) => {
 const luz = (h, t) => t >= 0 ? mixHex(h, '#ffffff', t) : mixHex(h, '#000000', -t);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function textura(c, { srgb = true, rep = null, aniso = 8 } = {}) {
-  const t = new THREE.CanvasTexture(c);
+const textura = (c, o) => vestirTextura(new THREE.CanvasTexture(c), o);
+function vestirTextura(t, { srgb = true, rep = null, aniso = 8 } = {}) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   t.anisotropy = aniso;
   return t;
 }
+// Píxeles de un lienzo, de abajo arriba: así suben tal cual a la tarjeta, sin que la página les dé la vuelta.
+function pixeles(c) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, f = w * 4, data = new Uint8Array(d.length);
+  for (let y = 0; y < h; y++) data.set(d.subarray(y * f, (y + 1) * f), (h - 1 - y) * f);
+  return { width: w, height: h, data };
+}
 // Mapa de normales a partir de un lienzo de alturas (gris) o de { width, height, alturas }, con bordes cíclicos para que se pueda repetir.
+// Sale en píxeles, de abajo arriba, como los de `pixeles`.
 function normalDesdeAltura(src, fuerza = 2.5) {
   const w = src.width, h = src.height; let H = src.alturas;
   if (!H) { const s = src.getContext('2d').getImageData(0, 0, w, h).data; H = new Uint8Array(w * h); for (let i = 0; i < H.length; i++) H[i] = s[i * 4]; }
-  const c = lienzoLeido(w, h), g = c.getContext('2d'), out = g.createImageData(w, h), o = out.data, k = fuerza / 255;
-  for (let y = 0, i = 0; y < h; y++) {
-    const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
+  const o = new Uint8ClampedArray(w * h * 4), k = fuerza / 255;
+  for (let y = 0; y < h; y++) {
+    let i = (h - 1 - y) * w * 4; const f = y * w, arriba = (y ? y - 1 : h - 1) * w, abajo = (y < h - 1 ? y + 1 : 0) * w;
     for (let x = 0; x < w; x++, i += 4) {
       const dx = (H[f + (x < w - 1 ? x + 1 : 0)] - H[f + (x ? x - 1 : w - 1)]) * k, dy = (H[abajo + x] - H[arriba + x]) * k, nz = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
       o[i] = 127.5 - dx * nz; o[i + 1] = 127.5 + dy * nz; o[i + 2] = 127.5 + nz; o[i + 3] = 255;
     }
   }
-  g.putImageData(out, 0, 0);
-  return c;
+  return { width: w, height: h, data: new Uint8Array(o.buffer) };
 }
 // Trama de lienzo para que los cuadros no parezcan pantallas.
 function trama(g, w, h, a = 0.05) {

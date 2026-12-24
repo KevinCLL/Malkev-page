@@ -109,6 +109,13 @@ calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
 - **La luz calculada se puede traer hecha.** Si existe `window.MALKEVNIA_HORNO` (`traer`, `leer` y `guardar`), se lee de ahí. En la nave
   la prepara `humo/hornear.cjs`. Si una pieza ha cambiado, se calcula aquí esa y solo esa.
 - **Cada textura se pinta una vez.** Los lienzos de los que se leen píxeles se crean con `willReadFrequently`.
+- **Las texturas de la sala se pintan en otro hilo** (`OBRAS`, en fuente/d2-materiales.js) mientras la página levanta los muebles: aquí eran de
+  0,3 a 0,6 s seguidos con la carga parada. Suben a la tarjeta como píxeles sueltos, ya de abajo arriba. Si el navegador no deja abrir el otro
+  hilo, se pintan en la página, de una en una. Lo que use una obra tiene que estar en `PINCELES`, porque viaja como texto. `pruebas/t-hilo.mjs`
+  prueba las siete maneras de que ese hilo falle.
+- **La sala se levanta a ratos cortos.** El montaje es un generador con un `yield` entre faena y faena, y suelta la página cada 8 ms para que
+  la cortina de carga no se pare. Detrás de un mueble grande va su `yield`, siempre fuera de los `T.en(…)`, que recuerdan dónde va la pieza.
+  `pruebas/n9-pasos.mjs` dice qué pasos duran más dentro de la nave, y `pruebas/t-igual.mjs`, si la sala sale idéntica a la de otra versión.
 - **El cielo del ojo de buey** pide sus ruidos en bucles que empiezan en `uCero`, un uniform que siempre vale 0. El compilador de Windows
   copia el ruido en cada vuelta de un bucle que sabe contar, y ese sombreador tardaba casi un segundo él solo. No los escribas con un 0.
 

@@ -3,7 +3,7 @@ import { createRequire } from 'module'; const { chromium, devices } = createRequ
 import http from 'http'; import fs from 'fs'; import path from 'path';
 export const S = '/tmp/claude-0/-home-user/7c7aa494-2287-57f4-9c60-65f56fc7648b/scratchpad';
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png' };
-export async function abrirNave({ raiz = S + '/unif', pagina = 'index.html', w = 1280, h = 720, preset = 'alto', movil = false, extra = null, solo = null } = {}) {
+export async function abrirNave({ raiz = S + '/unif', pagina = 'index.html', w = 1280, h = 720, preset = 'alto', movil = false, extra = null, solo = null, raton = false } = {}) {
   const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { if (solo && f.endsWith('unificada/extensiones.js')) d = Buffer.from(String(d).split('\n').filter((l) => !/id: '/.test(l) || solo.some((k) => l.includes(`id: '${k}'`))).join('\n')); r.writeHead(200, { 'content-type': tipos[path.extname(f)] || 'application/octet-stream' }); r.end(d); } }); }).listen(0);
   const port = srv.address().port, t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -24,6 +24,8 @@ export async function abrirNave({ raiz = S + '/unif', pagina = 'index.html', w =
     window.__ev = []; const od = window.dispatchEvent.bind(window);
     window.dispatchEvent = (e) => { if (e.type?.startsWith('malkevnia:')) { let d = null; try { d = JSON.parse(JSON.stringify(e.detail)); } catch { d = '·'; } if (e.type !== 'malkevnia:ready') window.__ev.push([e.type.slice(10), d]); } return od(e); };
   }, preset);
+  // con el ratón capturado, Chromium sin ventana inventa miles de movimientos por segundo y todo va hasta cinco veces más lento
+  if (!raton) await p.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   if (extra) await p.addInitScript(extra);
   await p.goto(`http://localhost:${port}/${pagina}`, { waitUntil: 'load', timeout: 90000 });
   // a oscuras: todo avanza pero no se pinta (con el pintor por software cada fotograma cuesta medio segundo)

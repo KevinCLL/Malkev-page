@@ -4,7 +4,7 @@
    ------------------------------------------------------------------------------------------------ */
 function pintarTarima(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(77), filas = 12, fh = h / filas;
-  const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
+  const vetas = [0, 1, 2].map((i) => { const c = lienzoLeido(w, Math.ceil(h / 4)); pintarMadera(c, { base: ['#5e4531', '#664b36', '#57402e'][i], oscuro: '#2b1b11', claro: '#8f6d4e', seed: 40 + i, vetas: 90 }); return c; });
   a.fillStyle = '#b0b0b0'; a.fillRect(0, 0, w, h);
   for (let f = 0; f < filas; f++) {
     const y = f * fh, corte = R() * w * 0.6; let x = corte - w; const cortes = [];
@@ -29,7 +29,7 @@ function pintarTarima(col, alt) {
 }
 function pintarListones(col, alt) {
   const g = col.getContext('2d'), a = alt.getContext('2d'), w = col.width, h = col.height, R = rng(12), n = 8, lw = w / n;
-  const v = lienzo(h, w); pintarMadera(v, { base: '#4a2f26', oscuro: '#20110b', claro: '#7a5240', seed: 8, vetas: 160 });
+  const v = lienzoLeido(h, w); pintarMadera(v, { base: '#4a2f26', oscuro: '#20110b', claro: '#7a5240', seed: 8, vetas: 160 });
   g.save(); g.translate(w, 0); g.rotate(Math.PI / 2); g.drawImage(v, 0, 0); g.restore();
   a.fillStyle = '#000'; a.fillRect(0, 0, w, h);
   for (let i = 0; i < n; i++) {
@@ -53,7 +53,7 @@ function pintarEstuco(c) {
 }
 // Opalia en miniatura: bandas de gigante gaseoso que encajan consigo mismas al dar la vuelta
 function pintarOpalia(c) {
-  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const k = new THREE.Color(x); return [k.r, k.g, k.b].map((v) => Math.pow(v, 1 / 2.2) * 255); });
+  const g = c.getContext('2d'), w = c.width, h = c.height, im = g.createImageData(w, h), d = im.data, tonos = ['#f3d9ee', '#c79be8', '#8f63c9', '#e9b7d8', '#6f55b8', '#dcb6f2', '#a779d6'].map((x) => { const n = hexNum(x); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return Math.pow(v < 0.04045 ? v * 0.0773993808 : Math.pow(v * 0.9478672986 + 0.0521327014, 2.4), 1 / 2.2) * 255; }); });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const a = (x / w) * TAU, v = y / h, o = 0.02 * Math.sin(a * 3 + v * 22) + 0.012 * Math.sin(a * 7 - v * 41) + 0.007 * Math.sin(a * 13 + v * 70), q = ((v + o) * 11 + 40) % tonos.length, i = Math.floor(q), f = smooth((q - i) * 1.6 - 0.3), A = tonos[i], B = tonos[(i + 1) % tonos.length];
     const m = Math.exp(-Math.pow((((x / w + 0.5) % 1) - 0.62) / 0.045, 2) - Math.pow((v - 0.63) / 0.05, 2)), k = (y * w + x) * 4;
@@ -68,6 +68,47 @@ function alturasPixel(n, f) {
 const capitone = (u, v) => { const a = Math.abs(Math.sin(Math.PI * (u * 2 + v))), b = Math.abs(Math.sin(Math.PI * (u * 2 - v))), h = Math.pow(a * b, 0.42), bt = Math.hypot(((u * 2 + 0.5) % 1) - 0.5, (((v + (Math.floor(u * 2 + 0.5) % 2) * 0) % 1) - 0.5)); return h * (bt < 0.02 ? 0.6 : 1); };
 const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i - 0.5, fy = y - j - 0.5, sobre = (i + j) % 2 === 0; return sobre ? 0.55 + 0.45 * Math.cos(fx * 2.6) * (0.7 + 0.3 * Math.cos(fy * 3)) : 0.35 + 0.45 * Math.cos(fy * 2.6) * (0.7 + 0.3 * Math.cos(fx * 3)); };
 
+/* ------------------------------------------------------------------------------------------------
+   Las texturas se pintan en otro hilo mientras la página levanta la sala: hacerlo aquí eran de 0,3 a 0,6 s seguidos con la carga parada.
+   Cada obra devuelve los píxeles de sus texturas (el color y, si lleva relieve, el mapa de normales). Una obra solo puede usar lo que
+   está en PINCELES, porque viaja al otro hilo como texto. Si el navegador no deja abrirlo, se pintan aquí con el mismo código, de una en una.
+   ------------------------------------------------------------------------------------------------ */
+const OBRAS = {
+  madera: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); return [pixeles(c), normalDesdeAltura(c, 0.55)]; },
+  suelo: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)), a = lienzoLeido(c.width, c.height); pintarTarima(c, a); return [pixeles(c), normalDesdeAltura(a, 1.1)]; },
+  liston: (tx) => { const c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarListones(c, a); return [pixeles(c), normalDesdeAltura(a, 1.4)]; },
+  pared: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarEstuco(c); return [pixeles(c), normalDesdeAltura(c, 0.9)]; },
+  capitone: (tx) => [normalDesdeAltura(alturasPixel(tx(256), capitone), 7)],
+  tejido: () => [normalDesdeAltura(alturasPixel(128, urdimbre), 1.6)],
+  hojas: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarMonstera(c); return [pixeles(c)]; },
+  potus: (tx) => { const c = lienzoLeido(tx(128), tx(128)); pintarCorazon(c); return [pixeles(c)]; },
+  alfombra: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)); pintarAlfombra(c); return [pixeles(c)]; },
+  corcho: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarCorcho(c); return [pixeles(c)]; },
+  sabana: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarSabana(c); return [pixeles(c)]; },
+  manta: (tx) => {
+    const c0 = lienzoLeido(512, 512), a0 = lienzoLeido(512, 512), c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarPunto(c0, a0);
+    c.getContext('2d').drawImage(c0, 0, 0, c.width, c.height); a.getContext('2d').drawImage(a0, 0, 0, a.width, a.height); return [pixeles(c), normalDesdeAltura(a, 2.2)];
+  },
+  opalia: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarOpalia(c); return [pixeles(c)]; },
+};
+const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
+const cuerpoObras = () => `const lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
+${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
+const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
+onmessage = ({ data: esc }) => { const tx = (n) => Math.max(64, Math.round(n * esc)); for (const n in OBRAS) { const r = OBRAS[n](tx); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
+
+/** Encarga todas las obras y llama a `llega(nombre, texturas)` con cada una. `listas` se cumple con false si el otro hilo no ha podido: entonces hay que recorrer `aqui()`. */
+function encargarObras(esc, llega) {
+  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)); let hilo = null, fin;
+  const listas = new Promise((r) => { fin = r; }), cerrar = () => { hilo?.terminate(); hilo = null; };
+  const recibe = (n, r) => { if (!faltan.delete(n)) return; llega(n, r); if (!faltan.size) { cerrar(); fin(true); } }, seRinde = () => { cerrar(); fin(false); };
+  try {
+    const url = URL.createObjectURL(new Blob([cuerpoObras()], { type: 'text/javascript' })); hilo = new Worker(url); URL.revokeObjectURL(url);
+    hilo.onmessage = (e) => recibe(...e.data); hilo.onerror = (e) => { e.preventDefault?.(); seRinde(); }; hilo.postMessage(esc);
+  } catch { seRinde(); }
+  return { listas, seRinde, cerrar, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
+}
+
 // Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
 function conCalidad(m, calidad) {
   const d = m.defines, { brillos, refl } = m.userData; delete d.BRILLOS; delete d.REFLEJOS; if (calidad === 'baja') return;
@@ -75,43 +116,42 @@ function conCalidad(m, calidad) {
 }
 
 function crearMateriales(U, { calidad }) {
-  const esc = calidad === 'baja' ? 0.5 : 1, tx = (n) => Math.max(64, Math.round(n * esc)), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
+  const esc = calidad === 'baja' ? 0.5 : 1, parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
-  const cv = (w, h, f, ...r) => { const c = lienzo(tx(w), tx(h)); f(c, ...r); return c; }, cvLeido = (w, h, f, ...r) => { const c = lienzoLeido(tx(w), tx(h)); f(c, ...r); return c; };
+  // texturas vacías que llena el otro hilo: `obra(nombre)` es la del color y `obra(nombre, 1)`, la del relieve
+  const huecos = {}, obra = (n, i = 0, o = {}) => {
+    const t = new THREE.DataTexture(null, 1, 1); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    texturas.push(vestirTextura(t, { aniso: alta ? 8 : 2, ...o })); (huecos[n] ||= [])[i] = t; return t;
+  };
   const std = (nombre, o = {}, { brillos = false, refl = 0, vaiven = false } = {}) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, ...o });
     if (vaiven) m.defines.VAIVEN = 1; Object.assign(m.userData, { brillos, refl }); conCalidad(m, calidad); m.onBeforeCompile = (sh) => parche(sh, refl); m.customProgramCacheKey = () => 'camarote:luz2'; m.name = 'camarote:' + nombre; m.userData.luzHorneada = true; m.userData.ilumIgnorar = true; M[nombre] = m; return m;
   };
-  const rep = [1, 1], N = (v) => new THREE.Vector2(v, v);
-  const cm = cvLeido(512, 512, pintarMadera, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }), nm = T(normalDesdeAltura(cm, 0.55), { srgb: false, rep });
-  std('madera', { map: T(cm, { rep }), normalMap: nm, normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
-  const ct = lienzo(tx(1024), tx(1024)), at = lienzoLeido(ct.width, ct.height); pintarTarima(ct, at);
-  std('suelo', { map: T(ct, { rep, aniso: 16 }), normalMap: T(normalDesdeAltura(at, 1.1), { srgb: false, rep }), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
-  const cl = lienzo(tx(512), tx(512)), al = lienzoLeido(cl.width, cl.height); pintarListones(cl, al);
-  std('liston', { map: T(cl, { rep }), normalMap: T(normalDesdeAltura(al, 1.4), { srgb: false, rep }), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
-  const ce = cvLeido(512, 512, pintarEstuco);
-  std('pared', { map: T(ce, { rep }), normalMap: T(normalDesdeAltura(ce, 0.9), { srgb: false, rep }), normalScale: N(0.5), roughness: 0.93 });
-  std('capitone', { normalMap: T(normalDesdeAltura(alturasPixel(tx(256), capitone), 7), { srgb: false, rep }), normalScale: N(1), roughness: 0.78 }, { brillos: true });
-  const nt = T(normalDesdeAltura(alturasPixel(128, urdimbre), 1.6), { srgb: false, rep });
+  const rep = [1, 1], N = (v) => new THREE.Vector2(v, v), relieve = { srgb: false, rep };
+  std('madera', { map: obra('madera', 0, { rep }), normalMap: obra('madera', 1, relieve), normalScale: N(0.6), roughness: 0.5 }, { brillos: true, refl: 0.32 });
+  std('suelo', { map: obra('suelo', 0, { rep, aniso: 16 }), normalMap: obra('suelo', 1, relieve), normalScale: N(0.7), roughness: 0.44 }, { brillos: true, refl: 0.3 });
+  std('liston', { map: obra('liston', 0, { rep }), normalMap: obra('liston', 1, relieve), normalScale: N(0.8), roughness: 0.62 }, { brillos: true, refl: 0.14 });
+  std('pared', { map: obra('pared', 0, { rep }), normalMap: obra('pared', 1, relieve), normalScale: N(0.5), roughness: 0.93 });
+  std('capitone', { normalMap: obra('capitone', 0, relieve), normalScale: N(1), roughness: 0.78 }, { brillos: true });
+  const nt = obra('tejido', 0, relieve);
   std('tejido', { normalMap: nt, normalScale: N(0.55), roughness: 0.96, side: THREE.DoubleSide });
   std('mate', { roughness: 0.75 });
   std('satin', { roughness: 0.34 }, { brillos: true, refl: 0.5 });
   std('metal', { roughness: 0.33, metalness: 0.92 }, { brillos: true, refl: 1 });
-  std('hojas', { map: T(cv(256, 256, pintarMonstera)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.5 }, { brillos: true, vaiven: true });
-  std('potus', { map: T(cv(128, 128, pintarCorazon)), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55 }, { brillos: true, vaiven: true });
+  std('hojas', { map: obra('hojas'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.5 }, { brillos: true, vaiven: true });
+  std('potus', { map: obra('potus'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55 }, { brillos: true, vaiven: true });
   std('tallos', { roughness: 0.7 }, { vaiven: true });
-  std('alfombra', { map: T(cv(1024, 1024, pintarAlfombra)), roughness: 1 });
-  std('corcho', { map: T(cv(512, 256, pintarCorcho)), roughness: 1 });
-  const cs = cv(256, 256, pintarSabana);
-  std('sabana', { map: T(cs, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
-  const cp = lienzo(tx(512), tx(512)), ap = lienzoLeido(cp.width, cp.height); { const c0 = lienzo(512, 512), a0 = lienzoLeido(512, 512); pintarPunto(c0, a0); cp.getContext('2d').drawImage(c0, 0, 0, cp.width, cp.height); ap.getContext('2d').drawImage(a0, 0, 0, ap.width, ap.height); }
-  std('manta', { map: T(cp, { rep }), normalMap: T(normalDesdeAltura(ap, 2.2), { srgb: false, rep }), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
+  std('alfombra', { map: obra('alfombra'), roughness: 1 });
+  std('corcho', { map: obra('corcho'), roughness: 1 });
+  std('sabana', { map: obra('sabana', 0, { rep }), normalMap: nt, normalScale: N(0.18), roughness: 0.95, side: THREE.DoubleSide });
+  std('manta', { map: obra('manta', 0, { rep }), normalMap: obra('manta', 1, relieve), normalScale: N(0.9), roughness: 1, side: THREE.DoubleSide });
   // luces a la vista: un material por grupo para poder atenuarlo
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
-  { const t = T(cv(512, 256, pintarOpalia)); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
+  { const t = obra('opalia'); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
+  const obras = encargarObras(esc, (n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; }));
   return {
-    M, texturas, std, T, lienzoEsc: (w, h) => lienzo(tx(w), tx(h)),
-    dispose() { for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
+    M, texturas, std, T, obras,
+    dispose() { obras.cerrar(); for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }

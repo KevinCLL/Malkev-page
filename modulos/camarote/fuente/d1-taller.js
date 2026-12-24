@@ -341,9 +341,10 @@ class Taller {
       }
     }
   }
-  // Une las piezas de cada lote en una sola geometría con todos los atributos.
-  unir(piezas) {
-    let nv = 0, ni = 0; for (const { geo } of piezas) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
+  // Une las piezas de cada lote en una sola geometría con todos los atributos. La madera son veinticinco mil vértices: al montar, por partes.
+  unir(piezas) { return agotar(this.unirPorPartes(piezas)); }
+  *unirPorPartes(piezas) {
+    let nv = 0, ni = 0, van = 0; for (const { geo } of piezas) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const vai = piezas.some((p) => p.geo.attributes.aVaiven) ? new Float32Array(nv * 2) : null;
     let v = 0, k = 0;
@@ -352,7 +353,7 @@ class Taller {
       if (vai && geo.attributes.aVaiven) vai.set(geo.attributes.aVaiven.array, v * 2);
       const propio = geo.attributes.color; for (let i = 0; i < n; i++) { const m = (v + i) * 3; if (propio) { col[m] = propio.getX(i) * c[0]; col[m + 1] = propio.getY(i) * c[1]; col[m + 2] = propio.getZ(i) * c[2]; } else { col[m] = c[0]; col[m + 1] = c[1]; col[m + 2] = c[2]; } }
       if (geo.index) { const a = geo.index.array; for (let i = 0; i < a.length; i++) idx[k++] = a[i] + v; } else for (let i = 0; i < n; i++) idx[k++] = i + v;
-      v += n; geo.dispose();
+      v += n; geo.dispose(); if ((van += n) > 4000) { van = 0; yield; }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
