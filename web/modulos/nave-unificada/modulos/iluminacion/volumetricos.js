@@ -118,24 +118,24 @@ export function holograma({ radio = .42, color = 0x8f7bff, color2 = 0x7fd6ff, ha
     fragmentShader: RUIDO + /* glsl */`
 uniform float uT; uniform vec3 uC; uniform vec3 uC2; uniform float uI; uniform float uR; uniform float uS; varying vec3 vP; varying vec3 vO;
 float fbm( vec3 p ) { return vRuido( p ) * 0.5 + vRuido( p * 2.03 + 7.1 ) * 0.25 + vRuido( p * 4.01 + 3.3 ) * 0.125 + vRuido( p * 8.1 ) * 0.0625; }
+// tierra y retícula en un punto de la corteza
+vec2 cara( vec3 q, mat2 g ) {
+	q.xz = g * q.xz; q = normalize( q ); float lat = asin( clamp( q.y, -1.0, 1.0 ) ), lon = atan( q.z, q.x );
+	return vec2( smoothstep( 0.44, 0.52, fbm( q * 2.1 + uS ) ), max( smoothstep( 0.965, 1.0, abs( cos( lat * 9.0 ) ) ), smoothstep( 0.975, 1.0, abs( cos( lon * 9.0 ) ) ) * step( abs( lat ), 1.35 ) ) );
+}
+// La luz que se acumula al atravesar el planeta sale de una fórmula, sin recorrer el rayo a pasos: la corteza (una capa
+// fina que brilla), la atmósfera que se apaga hacia fuera y el núcleo. Hacia el borde el rayo la cruza de lado y brilla más.
 void main() {
-	vec3 d = normalize( vP - vO ); float b = dot( vO, d ), c = dot( vO, vO ), R = uR * 1.3;
-	float h = b * b - ( c - R * R ); if ( h < 0.0 ) discard; h = sqrt( h );
-	float t0 = max( - b - h, 0.0 ), t1 = - b + h, dt = ( t1 - t0 ) / 28.0, giro = uT * 0.12;
-	float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-	vec3 s = vec3( 0.0 ); mat2 g = mat2( cos( giro ), sin( giro ), - sin( giro ), cos( giro ) );
-	for ( int i = 0; i < 28; i ++ ) {
-		vec3 p = vO + d * ( t0 + ( float( i ) + n ) * dt ); float r = length( p ) / uR; vec3 q = p / uR; q.xz = g * q.xz;
-		float tierra = smoothstep( 0.44, 0.52, fbm( normalize( q ) * 2.1 + uS ) );
-		float cor = exp( - abs( r - 1.0 ) * 46.0 );                                              // corteza
-		float lat = asin( clamp( q.y / max( r, 0.001 ), -1.0, 1.0 ) ), lon = atan( q.z, q.x );
-		float malla = max( smoothstep( 0.965, 1.0, abs( cos( lat * 9.0 ) ) ), smoothstep( 0.975, 1.0, abs( cos( lon * 9.0 ) ) ) * step( abs( lat ), 1.35 ) );
-		s += uC2 * cor * tierra * 1.9 + uC * cor * ( 0.22 + 0.85 * malla );
-		s += uC * 0.42 * exp( - max( r - 1.0, 0.0 ) * 11.0 ) * step( 1.0, r );                     // atmósfera
-		s += mix( uC, uC2, 0.4 ) * 0.10 * exp( - r * 3.2 );                                       // núcleo
-	}
+	vec3 d = normalize( vP - vO ), o = vO / uR; float tm = - dot( o, d ), rm2 = max( dot( o, o ) - tm * tm, 0.0 ), rm = sqrt( rm2 );
+	if ( rm > 1.3 ) discard;
+	float ct = sqrt( max( 1.0 - rm2, 0.0 ) ), fuera = max( rm - 1.0, 0.0 ), giro = uT * 0.12; mat2 g = mat2( cos( giro ), sin( giro ), - sin( giro ), cos( giro ) );
+	float cor = 0.0435 / sqrt( ct * ct + 0.055 ) * exp( - 46.0 * fuera ), aire = 0.0873 / sqrt( ct * ct + 0.0534 ) * exp( - 11.0 * fuera ) * ( 1.0 - smoothstep( 1.1, 1.3, rm ) );
+	float da = step( 0.0, tm - ct ), db = step( 0.0, tm + ct );                                  // la cara que queda detrás de la cámara no cuenta
+	vec2 A = cara( o + d * ( tm - ct ), g ) * da, B = cara( o + d * ( tm + ct ), g ) * db;
+	vec3 s = uC2 * cor * 1.9 * ( A.x + B.x ) + uC * cor * ( 0.22 * ( da + db ) + 0.85 * ( A.y + B.y ) );
+	s += uC * 0.42 * aire * ( da + db ) + mix( uC, uC2, 0.4 ) * 0.0616 * exp( - 2.28 * rm );
 	float linea = 0.82 + 0.18 * sin( ( vP.y + uT * 0.05 ) * 420.0 ), parpadeo = 0.94 + 0.06 * sin( uT * 23.0 ) * sin( uT * 7.3 );
-	gl_FragColor = vec4( s * dt / uR * 3.4 * linea * parpadeo * uI, 1.0 );
+	gl_FragColor = vec4( s * 3.4 * linea * parpadeo * uI, 1.0 );
 }` }));
   g.add(esfera);
   const anillo = (r, inc, ancho, c) => { const m = new THREE.Mesh(new THREE.RingGeometry(r - ancho, r + ancho, 96), new THREE.ShaderMaterial({ ...base, side: THREE.DoubleSide, uniforms: { ...u, uCA: { value: new THREE.Color(c) } }, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float uT; uniform float uI; uniform vec3 uCA; varying vec3 vP; void main() { float a = atan( vP.y, vP.x ), t = 0.35 + 0.65 * step( 0.35, fract( a * 7.6394 ) ); float cab = pow( fract( a / 6.2831853 - uT * 0.06 ), 6.0 ); gl_FragColor = vec4( uCA * ( 0.55 * t + 2.4 * cab ) * uI, 1.0 ); }' })); m.rotation.x = -Math.PI / 2 + inc; g.add(m); return m; };

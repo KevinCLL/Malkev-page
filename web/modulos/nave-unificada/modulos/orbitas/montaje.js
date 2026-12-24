@@ -13,14 +13,15 @@
 
 import { createSystem, diasDesdeFecha } from './orbitas.js';
 import { planetarium, ritmoDeViaje } from './planetario.js';
-import { systemSpec } from '../sistemas-estelares/generador.js';
+import { sistemaDeHoy } from './hoja-conocida.js';
 
-const MODO = 'orbitas', SEMILLA = 'malkevnia', CALMA = 0.05; // días por segundo en el puente
+const MODO = 'orbitas', CALMA = 0.05; // días por segundo en el puente
 const ORDENES = new Set(['planetario', 'orbitas', 'órbitas', 'orbita', 'órbita', 'eclipses']);
 const llano = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[\s_]+/g, '-');
 
 export default async function montar(M) {
-  const sim = createSystem(systemSpec(SEMILLA), { t0: diasDesdeFecha(), escalaTiempo: CALMA });
+  const { sistema, escala } = sistemaDeHoy();   // el de la escala del día, el mismo que dice MALK-OS
+  const sim = createSystem(sistema, { t0: diasDesdeFecha(), escalaTiempo: CALMA, nave: { alrededorDe: escala } });
   const buscar = (txt) => { const q = llano(txt); return q ? sim.cuerpos.find((c) => !c.virtual && !c.destruido && c.tipo !== 'troyano' && (llano(c.id) === q || llano(c.nombre) === q)) ?? null : null; };
   let abierto = null, vista = null, cerrarModo = null, maqueta = null;
 

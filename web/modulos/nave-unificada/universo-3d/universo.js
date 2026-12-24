@@ -513,7 +513,7 @@ const HUD_HTML = (withExit, withIntro) => `
 ${withIntro ? `<div class="uv-intro" data-k="intro"><div class="uv-box">
   <div class="uv-k">BITÁCORA DE LA MALKEVNIA</div>
   <h1>Viaje por el universo</h1>
-  <p>Siete mundos que no salen en ningún mapa. Una nave, el silencio del espacio y todo el tiempo del cosmos.</p>
+  <p>Siete destinos del Atlas. Una nave pequeña, mucho silencio y ninguna prisa.</p>
   <div class="uv-bar"><i data-k="bar"></i></div>
   <div class="uv-status" data-k="status" role="status">Preparando la nave…</div>
   <button type="button" class="uv-go" data-k="go" disabled>Encender motores</button>

@@ -279,7 +279,7 @@ export function init(container, layout, opciones = {}) {
   const title = html('h2', 'mn-title', headTxt);
   title.id = `mn-title-${me}`;
   const headR = html('div', 'mn-headr', head);
-  html('p', 'mn-hint', headR, opt.hint ?? (COARSE ? 'Toca una estancia para teletransportarte.' : 'Haz clic en una estancia para teletransportarte.'));
+  html('p', 'mn-hint', headR, opt.hint ?? (COARSE ? 'Toca una sala para ir.' : 'Haz clic en una sala para ir.'));
   const closeBtn = html('button', 'mn-close', headR, COARSE ? 'Cerrar' : 'Cerrar · Esc');
   closeBtn.type = 'button';
   const bar = html('div', 'mn-bar', frame);

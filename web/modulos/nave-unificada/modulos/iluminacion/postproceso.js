@@ -115,7 +115,7 @@ const P = (o) => ({ ...PERFIL_BASE, ...o, bloom: { ...PERFIL_BASE.bloom, ...(o.b
 /** Perfiles de las salas de La Malkevnia (ids de layout.json). Editables en pipeline.perfiles. */
 export const PERFILES_SALA = {
   defecto: P({}),
-  puente: P({ exposicion: 1.12, gi: 1.5, aire: { densidad: 0.008, haz: 1, sol: 0.9 }, bloom: { intensidad: 0.36, radio: 0.8 }, bruma: { densidad: 0.014, color: [0.016, 0.016, 0.040] } }),
+  puente: P({ exposicion: 1.12, gi: 1.5, aire: { densidad: 0.006, haz: 1, sol: 0.4 }, bloom: { intensidad: 0.36, radio: 0.8 }, bruma: { densidad: 0.014, color: [0.016, 0.016, 0.040] } }),
   pasillo: P({ bloom: { intensidad: 0.45, radio: 0.7 }, bruma: { densidad: 0.02 } }),
   maquinas: P({ exposicion: 1.05, gradacion: 'reactor', aire: { densidad: 0.032, haz: 1 }, bloom: { intensidad: 0.62, umbral: 0.8, radio: 0.85 }, bruma: { densidad: 0.03, color: [0.030, 0.012, 0.070] } }),
   recreativa: P({ gradacion: 'nebulosa', bloom: { intensidad: 0.55, radio: 0.8 }, bruma: { densidad: 0.022, color: [0.040, 0.010, 0.050] } }),

@@ -69,7 +69,7 @@ export default async function montar(M) {
         tNave = t;
         if (++n % 45 === 1) traje.revisar();
         const hdr = p.rasgos.hdr && !renderer.xr?.isPresenting;
-        traje.actualizar(hdr);
+        traje.actualizar(hdr, p.nivel);
         motas.visible = p.nivel >= 2; if (motas.visible) motas.update(t, camera, renderer.domElement.height);
         try { p.frame(dt); malos = 0; }
         catch (e) {
@@ -79,7 +79,7 @@ export default async function montar(M) {
         }
       };
       // los shaders nuevos se compilan en segundo plano (si el navegador sabe) antes de cambiar el render
-      M.setRender(() => {});
+      M.setRender(() => {}); traje.actualizar(p.rasgos.hdr, p.nivel);
       await Promise.race([p.preparar(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});
       M.setRender(pintar);
       const rehacer = () => { traje.revisar(); p.motor.escanear(); };

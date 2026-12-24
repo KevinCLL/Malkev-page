@@ -634,14 +634,14 @@ export default function create(THREE, { sunDir }) {
     info: {
       nombre: 'Opalia',
       tipo: 'Mundo geoda cristalino',
-      descripcion: 'Una geoda del tamaño de un planeta: llanuras de obsidiana quebradas por campos de amatista y ópalo que cambian de color según desde dónde se las mire. Por sus grietas late despacio una energía violeta y cian, y agujas de cristal de kilómetros de altura atrapan la luz de su estrella azul. A su alrededor giran los restos de Iris, la luna que se hizo añicos.',
+      descripcion: 'Una geoda del tamaño de un planeta: llanuras de obsidiana quebradas por campos de amatista y ópalo que cambian de color según desde dónde se las mire. Por sus grietas late despacio una energía violeta y cian, y agujas de cristal de kilómetros de altura atrapan la luz de su estrella azul. A su alrededor giran los fragmentos de Iris, una luna que se fue deshaciendo sin prisa hace muchísimo.',
       datos: [
         ['Gravedad', '0,84 g'],
-        ['Duración del día', '31 h 12 min'],
+        ['Día', '44 h 30 min'],
         ['Temperatura media', '−71 °C'],
         ['Composición', 'Sílice opalino, obsidiana y amatista'],
         ['Agujas más altas', '≈ 9 km'],
-        ['Cinturón de Iris', '≈ 10 500 esquirlas cartografiadas'],
+        ['Cinturón de Iris', 'unos 10.500 fragmentos cartografiados'],
       ],
       estrella: { nombre: 'Vélira', color: 0xcfdcff },
     },

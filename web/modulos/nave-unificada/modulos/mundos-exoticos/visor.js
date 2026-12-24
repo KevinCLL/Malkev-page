@@ -174,7 +174,7 @@ export function crearVisor(raiz, opciones = {}) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uFuerza: { value: 1 } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: `uniform vec3 uColor;uniform float uFuerza;varying vec2 vUv;void main(){vec2 p=vUv-0.5;float d=length(p)*2.0;if(d>1.0)discard;
-      float disco=smoothstep(0.066,0.054,d);float halo=pow(1.0-d,3.6)*0.34+exp(-d*13.0)*0.9;
+      float disco=smoothstep(0.066,0.054,d);float halo=pow(max(1.0-d,0.0),3.6)*0.34+exp(-d*13.0)*0.9;
       gl_FragColor=vec4((mix(uColor,vec3(1.0),0.75)*disco*6.0+uColor*halo)*uFuerza,1.0);}`,
   }));
   const sol = new THREE.Mesh(guardarFondo(new THREE.PlaneGeometry(1, 1)), solMat);
@@ -596,7 +596,7 @@ export function crearVisor(raiz, opciones = {}) {
     $('.mx-datos').innerHTML =
       dato('Radio', `${fmt.format(meta.radioKm)} km`) +
       dato('Gravedad', `${fmt2.format(meta.gravedad)} g`) +
-      dato('Temperatura', `${fmt.format(meta.temperatura)} °C`) +
+      dato('Temperatura', `${fmt.format(meta.temperatura).replace('-', '−')} °C`) +
       dato('Día', esc(meta.duracionDiaTexto || '—')) +
       dato('Habitabilidad', `${meta.habitabilidad} %<span class="mx-barra"><i style="width:${meta.habitabilidad}%"></i></span>`) +
       dato('Estado', esc(meta.estado)) +
@@ -680,7 +680,7 @@ export function crearVisor(raiz, opciones = {}) {
     if (cat.hidden === !v) return;
     cat.hidden = !v;
     for (const e of caja.children) if (e !== cat && e !== canvas) e.inert = v;
-    if (v) { $('#mx-buscar').value = ''; pintarCatalogo(); cat.scrollTop = 0; if (!tactil) $('#mx-buscar').focus(); $('.mx-cat-familias [aria-current=true]')?.scrollIntoView({ block: 'center' }); } else $('.mx-cat-abrir').focus({ preventScroll: true });
+    if (v) { $('.mx-aviso').hidden = true; $('#mx-buscar').value = ''; pintarCatalogo(); cat.scrollTop = 0; if (!tactil) $('#mx-buscar').focus(); $('.mx-cat-familias [aria-current=true]')?.scrollIntoView({ block: 'center' }); } else $('.mx-cat-abrir').focus({ preventScroll: true });
   }
   on($('#mx-buscar'), 'input', pintarCatalogo);
   on($('.mx-buscador'), 'submit', (e) => { e.preventDefault(); const d = leerClave($('#mx-buscar').value); if (d) { abrirCatalogo(false); irA(d); } });
@@ -706,6 +706,7 @@ export function crearVisor(raiz, opciones = {}) {
   function contemplar(v) {
     caja.classList.toggle('mx-limpio', v); clearInterval(relojC);
     if (v) { if (foco) salirDeLuna(); abrirCatalogo(false); relojC = setInterval(() => { if (document.hidden || viaje.fase !== 'quieto') return; siguiente(1); }, 26000); avisar(tactil ? 'Toca la pantalla para volver' : 'Pulsa Esc o la pantalla para volver', 3600); }
+    else $('.mx-aviso').hidden = true;
     distObjetivo = 1; encuadrar();
   }
   function cambiarLunas(d) { est = { ...est, lunas: clamp((est.lunas ?? mundo?.meta.lunas.length ?? 0) + d, 0, 24) }; clearTimeout(cambiarLunas.t); pintarMandos(); cambiarLunas.t = setTimeout(rehacer, 160); }
@@ -1051,7 +1052,8 @@ const CSS = `
 .mx-visor .mx-cat-cerrar { grid-column: 2; grid-row: 1; width: 46px; min-height: 46px; padding: 0; position: sticky; top: 0; }
 .mx-cat-familias { display: grid; gap: 34px; }
 .mx-cat-familias h3 { font-family: var(--mx-titular); font-weight: 500; font-size: 1.12rem; margin: 0 0 12px !important; color: var(--mx-accent); }
-.mx-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 12px; }
+.mx-tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 1060px) { .mx-tipos { grid-template-columns: repeat(6, minmax(0, 1fr)); } } /* seis por familia: filas siempre llenas */
 .mx-visor .mx-tipos button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; align-content: start; gap: 0; text-align: left; white-space: normal; padding: 0 0 13px; border-radius: 12px; overflow: hidden; background: #110d20; width: 100%; height: 100%; }
 .mx-mini { aspect-ratio: 4 / 3; background: #07060d var(--mx-minis) center / cover no-repeat; margin-bottom: 11px; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .mx-tipos button > :not(.mx-mini) { padding: 0 14px; }

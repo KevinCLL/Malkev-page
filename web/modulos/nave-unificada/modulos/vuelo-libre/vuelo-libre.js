@@ -19,24 +19,30 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
    tipo: 'oceano' | 'bosque' | 'hielo' | 'lava' | 'gas' | 'desierto'
    --------------------------------------------------------------------- */
 export const PLANETAS_POR_DEFECTO = [
-  { id: 'izaro', nombre: 'Izaro', tipo: 'bosque', tema: 'Juegos de mesa', museo: 'La Kallax',
-    descripcion: 'Un mundo templado de bosques y mares someros. Bajo su cúpula descansan las 220 cajas de la Kallax, cubo a cubo.',
-    radio: 520, posicion: [0, -200, -6500], colores: ['#0d2a4a', '#1f6f8b', '#3f7a3a', '#a7b56a'], atmosfera: '#7fc4ff', ruta: '/juegos' },
-  { id: 'thalassa', nombre: 'Thalassa', tipo: 'oceano', tema: 'Cine', museo: 'Sala de proyección',
-    descripcion: 'Océano infinito con archipiélagos dispersos. Su museo es una sala de cine flotando sobre el agua.',
+  { id: 'verdalia', nombre: 'Verdalia', tipo: 'bosque', tema: 'Juegos de mesa', museo: 'La Mesa Larga',
+    descripcion: 'La luna jardín de Verdanza: selvas magenta, bosques violeta y mares turquesa. En La Mesa Larga siempre queda un sitio.',
+    radio: 520, posicion: [0, -200, -6500], colores: ['#131a4a', '#3fa7a8', '#7a2f7d', '#c86fb0'], atmosfera: '#c9a8ff', ruta: '/juegos' },
+  { id: 'thalassa', nombre: 'Thalassa', tipo: 'oceano', tema: 'Cine y series', museo: 'El Autocine del Fin del Mundo',
+    descripcion: 'Un océano entero con tres islas y mucha nube. En una de ellas, el autocine proyecta para la playa y para quien mire desde el mar.',
     radio: 640, posicion: [13000, 2200, -21000], colores: ['#061a3d', '#1666a8', '#cdb88a', '#5f8f52'], atmosfera: '#8fd3ff', ruta: '/cine' },
-  { id: 'gelida', nombre: 'Gélida', tipo: 'hielo', tema: 'Libros', museo: 'La gran biblioteca',
-    descripcion: 'Glaciares azules y silencio. Una biblioteca enterrada en el hielo guarda novelas y ensayos.',
+  { id: 'gelida', nombre: 'Gélida', tipo: 'hielo', tema: 'Libros y manga', museo: 'La Biblioteca de Hielo',
+    descripcion: 'Hielo hasta donde alcanza la vista y auroras que cantan. La Biblioteca de Hielo guarda los libros del capitán y una torre de tomos.',
     radio: 470, posicion: [-15500, -2600, -24000], colores: ['#cfe6ff', '#8fb6e8', '#3b6fb0', '#ffffff'], atmosfera: '#bfe3ff', ruta: '/libros' },
-  { id: 'brasa', nombre: 'Brasa Menor', tipo: 'lava', tema: 'Manga y cómic', museo: 'El taller de viñetas',
+  { id: 'brasa-menor', nombre: 'Brasa Menor', tipo: 'lava', tema: 'Manga y cómic', museo: 'El Taller de Viñetas',
     descripcion: 'Corteza negra y ríos de lava. Entre volcanes, un archivo de tomos de manga y cómic.',
     radio: 400, posicion: [9500, -2400, 5200], colores: ['#1a0d0b', '#3a1f1a', '#ff6a1a', '#ffd27a'], atmosfera: '#ff7a3d', ruta: '/manga' },
-  { id: 'aurea', nombre: 'Aurea', tipo: 'gas', tema: 'Bitácora', museo: 'La bitácora del capitán',
-    descripcion: 'Gigante gaseoso de franjas doradas. En su estación orbital se escriben las entradas del blog.',
-    radio: 1500, posicion: [-7000, 4200, -46000], colores: ['#e8c48a', '#b3804a', '#f3e2bd', '#8a5a3a'], atmosfera: '#ffd9a0', anillos: true, ruta: '/bitacora' },
-  { id: 'duna', nombre: 'Duna Violeta', tipo: 'desierto', tema: 'Rol', museo: 'La cripta del rol',
-    descripcion: 'Dunas malvas bajo dos lunas. Una cripta guarda los noventa libros de rol de la tripulación.',
+  { id: 'nix-aurea', nombre: 'Nix Áurea', tipo: 'gas', tema: 'Música', museo: 'El Escenario Dorado',
+    descripcion: 'Bandas de miel y unos anillos que se ven desde cualquier parte. El Escenario Dorado está montado y en silencio, esperando turno.',
+    radio: 1500, posicion: [-7000, 4200, -46000], colores: ['#e8c48a', '#b3804a', '#f3e2bd', '#8a5a3a'], atmosfera: '#ffd9a0', anillos: true },
+  { id: 'duna-violeta', nombre: 'Duna Violeta', tipo: 'desierto', tema: 'Rol', museo: 'La Cripta del Rol',
+    descripcion: 'Dunas malvas bajo dos lunas, Crítico y Pifia. La Cripta guarda los noventa libros de rol del capitán, y la Caravana guarda la Cripta.',
     radio: 560, posicion: [-19500, 1400, 1500], colores: ['#6b4a8c', '#a77fb8', '#3a2652', '#e0b7d9'], atmosfera: '#d7a8ff', ruta: '/rol' },
+  { id: 'lumen', nombre: 'Lumen', tipo: 'hielo', tema: 'Bitácora', museo: 'El Faro de la Bitácora',
+    descripcion: 'Tan pálida que parece una luna. En la llanura hay un faro encendido, y dentro, todo lo que se ha escrito a bordo.',
+    radio: 430, posicion: [23000, 3600, -6500], colores: ['#cfc3e8', '#a89fc4', '#5a5470', '#e4daf6'], atmosfera: '#b9a8e8', ruta: '/bitacora' },
+  { id: 'carmesi', nombre: 'Carmesí', tipo: 'gas', tema: 'Videojuegos', museo: 'El Salón de Neón',
+    descripcion: 'Nubes rosas y un anillo ancho. El Salón de Neón flota a media altura, con las máquinas encendidas aunque no haya nadie.',
+    radio: 1250, posicion: [30000, -5200, -43000], colores: ['#d4648f', '#a3306e', '#f3c6dc', '#3d0f2a'], atmosfera: '#ff9ccf', anillos: true, ruta: '/videojuegos' },
 ];
 
 const TIPOS = { oceano: 0, bosque: 1, hielo: 2, lava: 3, gas: 4, desierto: 5 };
@@ -299,7 +305,7 @@ function bezier(p0, p1, p2, p3, t, out = V()) {
   return out.set(0, 0, 0).addScaledVector(p0, u * u * u).addScaledVector(p1, 3 * u * u * t).addScaledVector(p2, 3 * u * t * t).addScaledVector(p3, t * t * t);
 }
 function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
-function fmtDist(u) { const km = u * KM; return km >= 1e5 ? (km / 1e6).toFixed(2).replace('.', ',') + ' Mkm' : Math.round(km).toLocaleString('es-ES') + ' km'; }
+function fmtDist(u) { const km = u * KM; return km >= 1e5 ? (km / 1e6).toFixed(2).replace('.', ',') + ' millones de km' : Math.round(km).toLocaleString('es-ES') + ' km'; }
 function fmtTime(s) { if (!isFinite(s) || s > 5999) return '—'; s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function textSprite(lines, color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
@@ -557,12 +563,12 @@ function buildHUD(parent, fixed) {
   <div class="vl-br"></div><div class="vl-arrow"></div>
   <div class="vl-stickline vl-hide-cine"></div><div class="vl-cross vl-hide-cine"></div><div class="vl-stick vl-hide-cine"></div>
   <div class="vl-tl vl-panel vl-hide-cine"><div class="vl-eb">La Malkevnia</div><div class="vl-nm">Vuelo libre</div>
-    <div class="vl-st"><span>Asist. <b data-k="asist">ON</b></span><span>Cámara <b data-k="cam">exterior</b></span><span>Sonido <b data-k="snd">sí</b></span></div></div>
+    <div class="vl-st"><span>Asist. <b data-k="asist">sí</b></span><span>Cámara <b data-k="cam">exterior</b></span><span>Sonido <b data-k="snd">sí</b></span></div></div>
   <div class="vl-tr vl-panel vl-hide-cine"><div class="vl-eb">Objetivo</div><div class="vl-tn" data-k="tn">—</div><div class="vl-tt" data-k="tt"></div>
     <div class="vl-row"><span>Distancia</span><b data-k="td">—</b></div><div class="vl-row"><span>Llegada</span><b data-k="te">—</b></div></div>
   <div class="vl-bc vl-panel vl-hide-cine">
     <div class="vl-bar"><div class="vl-eb">Empuje</div><div class="vl-track"><div class="vl-fill" data-k="thr"></div></div></div>
-    <div class="vl-spd"><div class="vl-big" data-k="spd">0</div><div class="vl-u">KM/S</div></div>
+    <div class="vl-spd"><div class="vl-big" data-k="spd">0</div><div class="vl-u">km/s</div></div>
     <div class="vl-bar"><div class="vl-eb">Turbo</div><div class="vl-track"><div class="vl-fill" data-k="nrg"></div></div></div></div>
   <div class="vl-radar vl-panel vl-hide-cine"><div class="vl-eb" style="margin:0 2px 6px">Radar</div><canvas width="300" height="300"></canvas></div>
   <div class="vl-help vl-panel vl-hide-cine">
@@ -573,7 +579,7 @@ function buildHUD(parent, fixed) {
   <div class="vl-toast"></div>
   <div class="vl-cine vl-t"></div><div class="vl-cine vl-b"></div>
   <div class="vl-card vl-panel" data-k="land"><div class="vl-eb">Aterrizaje completado</div><h2 data-k="ln"></h2><div class="vl-sub" data-k="lm"></div><p data-k="ld"></p>
-    <div class="vl-btns"><button class="vl-btn vl-pri" data-a="visit">Entrar al museo</button><button class="vl-btn" data-a="takeoff"><kbd>L</kbd>Despegar</button></div></div>
+    <div class="vl-btns"><button class="vl-btn vl-pri" data-a="visit">Entrar en el museo</button><button class="vl-btn" data-a="takeoff"><kbd>L</kbd>Despegar</button></div></div>
   <div class="vl-pause"><div class="vl-card vl-panel"><div class="vl-eb">Pausa</div><h2>Motores al ralentí</h2><p>La Malkevnia flota a la deriva, tranquila. Tómate tu tiempo.</p>
     <div class="vl-btns"><button class="vl-btn vl-pri" data-a="resume">Continuar</button><button class="vl-btn" data-a="exit" hidden>Volver a la nave</button></div></div></div>
   <div class="vl-flash"></div>
@@ -988,7 +994,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     for (const p of planets) {
       const d = _u.copy(ship.position).sub(p.center); const lim = p.R * (p.type === 4 ? 1.02 : 1) + 3.5;
       const dl = d.length();
-      if (dl < lim) { d.normalize(); ship.position.copy(p.center).addScaledVector(d, lim); const vn = st.vel.dot(d); if (vn < 0) st.vel.addScaledVector(d, -vn * 1.4); st.shake = Math.max(st.shake, .5); if (st.warn <= 0) { toast('¡Superficie demasiado cerca! Pulsa L para aterrizar', 2.4); st.warn = 3; } }
+      if (dl < lim) { d.normalize(); ship.position.copy(p.center).addScaledVector(d, lim); const vn = st.vel.dot(d); if (vn < 0) st.vel.addScaledVector(d, -vn * 1.4); st.shake = Math.max(st.shake, .5); if (st.warn <= 0) { toast('La superficie está muy cerca. Pulsa L para aterrizar.', 2.4); st.warn = 3; } }
     }
     const ds = ship.position.distanceTo(SUN_POS);
     if (ds < SUN_R * 1.6) { const d = ship.position.clone().sub(SUN_POS).normalize(); ship.position.copy(SUN_POS).addScaledVector(d, SUN_R * 1.6); st.vel.addScaledVector(d, -Math.min(st.vel.dot(d), 0) * 1.5); if (st.warn <= 0) { toast('Escudos térmicos al límite', 2.4); st.warn = 3; } }
@@ -1115,7 +1121,7 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     H.k.thr.style.width = (st.thr * 100).toFixed(1) + '%';
     H.k.nrg.style.width = (st.energy * 100).toFixed(1) + '%';
     H.k.nrg.style.background = st.energy < .2 ? 'linear-gradient(90deg,#ff6a8a,#ffb36a)' : '';
-    setK('asist', st.assist ? 'ON' : 'OFF'); setK('cam', st.cam === 'tercera' ? 'exterior' : 'cabina'); setK('snd', audio && audio.on ? 'sí' : 'no');
+    setK('asist', st.assist ? 'sí' : 'no'); setK('cam', st.cam === 'tercera' ? 'exterior' : 'cabina'); setK('snd', audio && audio.on ? 'sí' : 'no');
     const T = planets[st.target]; const dist = Math.max(0, T.center.distanceTo(ship.position) - T.R);
     setK('tn', T.def.nombre); setK('tt', (T.def.tema ? T.def.tema + ' · ' : '') + (T.def.museo || ''));
     setK('td', fmtDist(dist));

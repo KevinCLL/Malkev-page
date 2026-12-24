@@ -431,7 +431,7 @@ function pintarRuta(c) {
     g.strokeStyle = 'rgba(14,11,40,.92)'; g.lineWidth = 9; g.strokeText(nombre, tx, ty); g.fillStyle = '#f3ecff'; g.fillText(nombre, tx, ty);
   });
   g.textAlign = 'left'; g.fillStyle = '#e0a8ff'; g.font = `700 ${Math.round(h * 0.05)}px ${FONT_D}`; g.fillText('CARTA DE NAVEGACIÓN', w * 0.05, h * 0.12);
-  g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('Ruta de La Malkevnia · 7 destinos', w * 0.05, h * 0.18);
+  g.fillStyle = 'rgba(224,214,255,.7)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`; g.fillText('La Hoja Conocida · 7 destinos', w * 0.05, h * 0.18);
   // rosa de los vientos
   g.save(); g.translate(w * 0.9, h * 0.15); g.strokeStyle = 'rgba(224,168,255,.7)'; g.lineWidth = 1.5;
   g.beginPath(); g.arc(0, 0, h * 0.07, 0, TAU); g.stroke();
@@ -1969,11 +1969,11 @@ function construirSala({ T, M, R, W, D, H, calidad, medio }) {
     const m = T.base.clone().multiply(matriz({ x: base[0], y, z: base[1], ry: yaw }));
     cuadros.push({ id, titulo, sub, texto, w, h, m, centro: new THREE.Vector3(0, 0, 0.03).applyMatrix4(m), normal: new THREE.Vector3(0, 0, 1).transformDirection(m) });
   };
-  cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera escala', 'El planeta océano visto desde la cubierta, con el gigante de anillos asomando sobre el agua. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
-  if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La ruta de La Malkevnia', 'Los siete destinos del viaje, de Thalassa a El Abismo. El rumbo se traza en la mesa del puente; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
+  cuadro('thalassa', 'Atardecer en Thalassa', 'Óleo digital · primera vuelta', 'El planeta océano visto desde la cubierta. El gigante de anillos no está allí: el pintor lo echaba de menos. Es lo último que se ve antes de cerrar los ojos.', 'izq', zB + 2.42, 1.74, 1.62, 1.01);
+  if (D >= 6) cuadro('ruta', 'Carta de navegación', 'La Hoja Conocida', 'Los siete destinos de la mesa del puente, de Thalassa a El Abismo. El rumbo se traza allí; esta copia es la de dormir tranquilo.', 'der', zB + 2.62, 1.76, 1.5, 1.0);
   if (amplia) cuadro('plano', 'Plano de la nave', 'Cubierta principal', 'Todas las salas en una hoja. La que está en rosa es esta.', 'der', zB + 4.95, 1.72, 1.5, 0.78);
-  if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda 3', 'Cuarenta grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
-  if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de la bitácora, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
+  if (W >= 8) { cuadro('gelida', 'Auroras de Gélida', 'Fotografía de la sonda Errante', 'Ciento ochenta y ocho grados bajo cero y ni una nube. La sonda solo tuvo que esperar a que el cielo se encendiera.', 'puerta', 3.12, 1.7, 1.26, 0.86); }
+  if (W >= 8) cuadro('izaro', 'Mapa de Izaro', 'Proyecto Arca', 'El primer mapa del mundo de Proyecto Arca, todavía con las esquinas dobladas.', 'puerta', -hueco - 1.42, 1.66, 0.82, 0.66);
 
   return { xL, xR, zB, zF, yT, A, zA, zP, ojo, ojo2, cama, almo, P, col, pant, corcho, silla, cuadros, xm, yM, yA, b1, b2, ax0, ax1, aAncho, dx0, dx1, alf, hueco, amplia, yC };
 }
@@ -2194,7 +2194,7 @@ function colocarPapeles({ T, M, S, atlas, layout, concha }) {
   const hoja = (r, w, h, x, y, giro, curva, col, alto = 0.42) => { const px = C.x + x * k, py = C.y + y; T.pon(M.papel, geoLamina(w, h, atlas.uv(r), { seg: 4, segV: 5, z: 0.0015, curva }), { x: px, y: py, z: z0, rz: giro }); const d = h * alto; chincheta(px - Math.sin(giro) * d, py + Math.cos(giro) * d, col); return [px - Math.sin(giro) * d, py + Math.cos(giro) * d, z0 + 0.013]; };
   const sitios = [[-0.535, 0.185, 0.06], [-0.395, 0.2, -0.05], [-0.25, 0.18, 0.03], [-0.475, 0.035, -0.07], [-0.33, 0.045, 0.05], [-0.19, 0.03, -0.03], [-0.4, -0.12, 0.08]];
   const cols = [0xd8405a, 0x3f8f8b, 0xf0c04a, 0x8a5fd0], cab = POSITS.map((p, i) => hoja(atlas.pon(196, 196, (c) => pintarPosit(c, p, i)), 0.112, 0.112, ...sitios[i], 0.012 + (i % 3) * 0.004, cols[i % 4]));
-  const fotos = [['La botadura', pintarNaveFoto, 0.02, 0.13, -0.08], ['Thalassa, primera escala', pintarThalassa, 0.2, 0.165, 0.06], ['Gélida, sonda 3', pintarGelida, 0.12, -0.06, 0.04]];
+  const fotos = [['La botadura', pintarNaveFoto, 0.02, 0.13, -0.08], ['Thalassa, primera vuelta', pintarThalassa, 0.2, 0.165, 0.06], ['Gélida, por Errante', pintarGelida, 0.12, -0.06, 0.04]];
   const cf = fotos.map(([t, f, x, y, g], i) => hoja(atlas.pon(230, 270, pintarPolaroid(t, f)), 0.128, 0.15, x, y, g, 0.005, cols[(i + 2) % 4], 0.45));
   const cn = hoja(atlas.pon(230, 270, pintarNota), 0.2, 0.235, 0.46, 0.075, -0.035, 0.01, 0xd8405a, 0.46);
   const hilo = (a, b, caida) => T.pon(M.mate, geoTubo([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - caida, a[2] + 0.004], b], 0.0011, { seg: 10, lados: 4 }), {}, { color: 0xc0283f });
@@ -2492,7 +2492,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   function arropar(si) { const c = S.cama, z = S.almo.cz - 0.03; manta.cuerpo = si ? { ax: -0.36, ay: c.y1 + 0.02, az: z, bx: 0.92, by: c.y1 - 0.005, bz: z + 0.03, r: 0.02, meta: 0.125 } : manta.cuerpo && { ...manta.cuerpo, meta: 0 }; manta.despertar(); if (si) manta.empujar(0.4, z, 0.9, -0.9, 1.1, 0.1, 0.8); }
   function levantarse() {
     if (modo !== 'tumbado' || guion) return false; modo = 'levantandose'; ui.pista(null); arropar(false); manta.empujar(0.1, S.zA - 0.5, 0.7, 1.1, 1.2, 0.35, 0.9); son()?.roce(); amortiguaObj = 1;
-    correr((function* () { yield* viaje(POSE.borde(), 1.4); yield* volver(0.95, [0.1, S.zA + 0.66, Math.PI]); ui.aviso('Has dormido unas horas. Te levantas descansado y con el café recién hecho.', { icono: '☕', ms: 5200 }); ui.pildora('Descansado', 90000); })()); return true;
+    correr((function* () { yield* viaje(POSE.borde(), 1.4); yield* volver(0.95, [0.1, S.zA + 0.66, Math.PI]); ui.aviso('Has dormido unas horas, de un tirón. El café está recién hecho.', { icono: '☕', ms: 5200 }); ui.pildora('Sueño al día', 90000); })()); return true;
   }
   function despertar() { if (modo === 'durmiendo') { saltar = true; return true; } return levantarse(); }
 
@@ -2504,13 +2504,13 @@ export function init(escena, sitio = {}, opciones = {}) {
   }
   let entrada = null;
   function abrirTerminal() {
-    const O = o.ordenador, datos = O.datos || O.data || {}, planetas = [['thalassa', 'Thalassa'], ['verdalia', 'Verdalia'], ['brasa', 'Brasa Menor'], ['gelida', 'Gélida'], ['opalia', 'Opalia'], ['izaro', 'Izaro'], ['abismo', 'El Abismo']].map(([id, name]) => ({ id, name, sub: 'destino de la ruta de navegación' }));
+    const O = o.ordenador, datos = O.datos || O.data || {}, planetas = undefined;   // sin lista propia: MALK-OS pone la suya
     const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
       onRender: () => { if (texTerm && (cerca || modo === 'terminal')) texTerm.needsUpdate = true; else termSucia = true; },
       onNavigate: (id) => salir(() => { if (id === 'camarote') return; emitir('teleport', { id, via: 'ordenador' }); if (o.irASala) o.irASala(id); else ui.aviso('En la nave, esto te llevaría a otra sala.', { icono: '🚪' }); }),
-      onCourse: (id) => { emitir('course', { id }); if (o.alRumbo) salir(() => o.alRumbo(id)); }, onCommand: (name, args) => emitir('command', { name, args }),
+      onCourse: (id, p) => { emitir('course', { id }); if (o.alRumbo && p?.universo !== null) salir(() => o.alRumbo(p?.universo || id)); }, onCommand: (name, args) => emitir('command', { name, args }),
       onOpenUrl: (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
       commands: {
         dormir: { group: 'camarote', usage: 'dormir', help: 'apaga las luces y a la litera', run: (_a, k) => { k.print('{d}Bajando las luces del camarote…{/}'); k.print('Buenas noches, capitán.'); setTimeout(() => { if (vivo && modo === 'terminal') salir(() => dormir()); }, 900); } },

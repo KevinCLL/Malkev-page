@@ -439,11 +439,11 @@ export default function create(THREE /* , { sunDir, renderer } */) {
       descripcion:
         'Aquí termina el viaje: un pozo de noche absoluta rodeado de un anillo de fuego que gira a una fracción de la velocidad de la luz. ' +
         'La luz del disco se curva sobre sí misma y dibuja arcos imposibles por encima y por debajo del horizonte, ' +
-        'mientras las estrellas del fondo se deforman en lentes de cristal. Nada que cruce esa frontera vuelve a ser visto.',
+        'mientras las estrellas del fondo se deforman en lentes de cristal. Nada de lo que cruza esa frontera vuelve a verse. El capitán deja aquí la pila de pendientes, por si acaso.',
       datos: [
         ['Masa', '4,1 millones de soles'],
-        ['Horizonte de sucesos', '40 unidades'],
-        ['Disco de acreción', '120 – 460 unidades'],
+        ['Horizonte de sucesos', '12,1 millones de km de radio'],
+        ['Disco de acreción', 'de 36 a 139 millones de km'],
         ['Velocidad interior del disco', '0,41 c'],
         ['Temperatura interior', '≈ 9 millones K'],
         ['Dilatación temporal (ISCO)', '× 1,22'],

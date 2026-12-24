@@ -39,25 +39,25 @@ export const nombreNivel = t => NIVELES[nivel(t)];
  */
 export const RASGOS = [
   { // 0 · bajo: móviles y gráficas integradas antiguas
-    hdr: false, bloom: false, ao: false, ssr: false, reflejoPlano: 0, sondasReflejo: false, carasPorFrame: 1,
+    hdr: false, bloom: false, ao: false, reflejoPlano: 0, sondasReflejo: false, carasPorFrame: 1,
     sombras: false, lucesSombra: 0, tamSombra: 512, muestrasSombra: 6, sombraSol: null,
     volumetricos: 'no', pasosVolumen: 0, resTextura: 256, grano: false, aberracion: false, gbuffer: 0.5, msaa: 0,
     brilloHDR: 1, msHorneado: 2,
   },
   { // 1 · medio: sin postproceso, pero con rebote, fotos de reflejo y una sombra suave
-    hdr: false, bloom: false, ao: false, ssr: false, reflejoPlano: 0, sondasReflejo: true, carasPorFrame: 1,
+    hdr: false, bloom: false, ao: false, reflejoPlano: 0, sondasReflejo: true, carasPorFrame: 1,
     sombras: true, lucesSombra: 1, tamSombra: 1024, muestrasSombra: 10, sombraSol: null,
     volumetricos: 'no', pasosVolumen: 0, resTextura: 512, grano: false, aberracion: false, gbuffer: 0.5, msaa: 0,
     brilloHDR: 1, msHorneado: 3,
   },
   { // 2 · alto
-    hdr: true, bloom: true, ao: true, ssr: false, reflejoPlano: 0.5, sondasReflejo: true, carasPorFrame: 1,
+    hdr: true, bloom: true, ao: true, reflejoPlano: 0.5, sondasReflejo: true, carasPorFrame: 1,
     sombras: true, lucesSombra: 2, tamSombra: 1024, muestrasSombra: 14, sombraSol: [2048, 768],
     volumetricos: 'completo', pasosVolumen: 20, resTextura: 1024, grano: true, aberracion: false, bordes: true, gbuffer: 0.5, msaa: 4,
     brilloHDR: 2.2, msHorneado: 4,
   },
   { // 3 · ultra
-    hdr: true, bloom: true, ao: true, ssr: true, reflejoPlano: 0.75, sondasReflejo: true, carasPorFrame: 2,
+    hdr: true, bloom: true, ao: true, reflejoPlano: 0.75, sondasReflejo: true, carasPorFrame: 2,
     sombras: true, lucesSombra: 4, tamSombra: 1536, muestrasSombra: 22, sombraSol: [4096, 1536],
     volumetricos: 'completo', pasosVolumen: 36, resTextura: 2048, grano: true, aberracion: true, bordes: true, gbuffer: 0.5, msaa: 4,
     brilloHDR: 2.2, msHorneado: 5,

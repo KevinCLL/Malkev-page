@@ -1,5 +1,5 @@
 // mundos-exoticos.js · Mundos exóticos de La Malkevnia en un solo módulo ES. Solo depende de three (r160).
-// GENERADO por build.py: no editar a mano (las fuentes están en dev/fuente/). 29 tipos: cristalino, fracturado, bifronte, espejo, geoda, colmena-basaltica, fungico, vivo, megaflora, coralino, tormentas, lluvia-diamantes, ojo-marea, aurora, vortices, fantasma, caramelo, burbujas, grieta, anular, disco, hueco, ecumenopolis, tablero, pixelado, cometa, matrioska, nebular, ferrofluido
+// GENERADO por build.py: no editar a mano (las fuentes están en dev/fuente/). 42 tipos: cristalino, fracturado, bifronte, espejo, geoda, colmena-basaltica, fungico, vivo, megaflora, coralino, capullo, islas-flotantes, tormentas, lluvia-diamantes, ojo-marea, aurora, vortices, enana-marron, fantasma, caramelo, burbujas, grieta, prismatico, toroidal, anular, disco, hueco, ecumenopolis, maquina, jaula-dyson, tablero, pixelado, origami, acuarela, vitral, tinta, cometa, matrioska, nebular, resonante, ferrofluido, cuantico
 import * as THREE from 'three';
 
 /* ---- tipo: cristalino ---- */
@@ -235,7 +235,7 @@ vec3 skyEnv(vec3 R,vec3 L){
   float n=snoise(R*1.6+uSeed*0.05)*0.5+0.5;
   float n2=snoise(R*4.1-uSeed*0.03)*0.5+0.5;
   vec3 c=mix(uSkyB,uSkyA,smoothstep(0.3,0.8,n))*(0.02+0.42*n*n*n)*(0.6+0.8*n2);
-  c+=uLightColor*(pow(s,8.0)*0.08+pow(s,60.0)*0.5+pow(s,900.0)*4.0);
+  c+=uLightColor*(pow(max(s,0.0),8.0)*0.08+pow(max(s,0.0),60.0)*0.5+pow(max(s,0.0),900.0)*4.0);
   return c;
 }
 void main(){
@@ -279,16 +279,16 @@ void main(){
 
   // luz transmitida: las facetas de cara al sol se encienden por dentro
   vec3 trans=body*(0.04+1.0*ndl)*day;
-  trans+=mix(body,uLight,0.55)*pow(ndl,5.0)*0.45*day;
+  trans+=mix(body,uLight,0.55)*pow(max(ndl,0.0),5.0)*0.45*day;
   trans+=mix(body,uLight,0.4)*inner*0.10*day*(0.25+ndl);
   trans*=uLightColor*(1.0-0.9*uDark);
 
   // reflejo del cielo (cada faceta, un color) y destello del sol
   vec3 R=reflect(-V,N);
   float F0=mix(0.05,0.10,uDark);
-  float F=F0+(1.0-F0)*pow(1.0-NdV,5.0);
+  float F=F0+(1.0-F0)*pow(max(1.0-NdV,0.0),5.0);
   vec3 fl=film(id*2.7+NdV*1.3+veil*0.6);
-  vec3 env=skyEnv(R,L)*mix(vec3(1.0),fl*1.5,uIrid);
+  vec3 env=skyEnv(R,L)*max(mix(vec3(1.0),fl*1.5,uIrid),0.0);
   float up=smoothstep(-0.1,0.25,dot(R,Ns));
   env=mix(body*0.25*day,env,up);
   vec3 refl=env*(F*1.1+0.05+0.35*uDark)*mix(0.45,1.0,day);
@@ -296,7 +296,7 @@ void main(){
   vec3 tg=normalize(cross(N,Ns+vec3(0.0,0.001,0.0)));
   float nh=max(dot(N,H),0.0);
   float nhR=max(dot(normalize(N+tg*uFire),H),0.0),nhB=max(dot(normalize(N-tg*uFire),H),0.0);
-  vec3 lobe=vec3(pow(nhR,180.0),pow(nh,180.0),pow(nhB,180.0))*1.5+vec3(pow(nhR,30.0),pow(nh,30.0),pow(nhB,30.0))*0.10;
+  vec3 lobe=vec3(pow(max(nhR,0.0),180.0),pow(max(nh,0.0),180.0),pow(max(nhB,0.0),180.0))*1.5+vec3(pow(max(nhR,0.0),30.0),pow(max(nh,0.0),30.0),pow(max(nhB,0.0),30.0))*0.10;
   vec3 flash=mix(vec3(1.0),uLight*1.3,0.35)*uLightColor*lobe*mix(vec3(1.0),fl*1.4,0.6*uIrid)*step(0.0,NdL)*day;
   vec3 gc=floor(n*380.0);vec3 gn=normalize(Ns+(hash33(gc)-0.5)*1.2);
   float glint=pow(max(dot(reflect(-L,gn),V),0.0),40.0)*step(0.94,hash13(gc+7.0))*day*1.4;
@@ -415,7 +415,7 @@ vec3 skyEnv(vec3 R,vec3 L){
   float s=max(dot(R,L),0.0);
   float n=snoise(R*1.6+uSeed*0.05)*0.5+0.5;
   vec3 c=mix(uSkyB,uSkyA,smoothstep(0.3,0.8,n))*(0.06+0.32*n*n);
-  c+=uLightColor*(pow(s,8.0)*0.08+pow(s,60.0)*0.5+pow(s,900.0)*4.0);
+  c+=uLightColor*(pow(max(s,0.0),8.0)*0.08+pow(max(s,0.0),60.0)*0.5+pow(max(s,0.0),900.0)*4.0);
   return c;
 }
 void main(){
@@ -430,20 +430,20 @@ void main(){
   float edgeV=smoothstep(0.86,0.99,e)*step(vLoc.y,0.755);
   float tipLine=smoothstep(0.03,0.0,abs(vLoc.y-0.76));
   float ndl=max(NdL,0.0);
-  vec3 diff=(body*(0.10+0.95*ndl)+mix(body,uLight,0.5)*pow(ndl,4.0)*0.4)*lit*uLightColor*(1.0-0.85*uDark);
+  vec3 diff=(body*(0.10+0.95*ndl)+mix(body,uLight,0.5)*pow(max(ndl,0.0),4.0)*0.4)*lit*uLightColor*(1.0-0.85*uDark);
   diff+=body*0.10*lit*uLightColor*(1.0-uDark);
   vec3 R=reflect(-V,N);
-  float F=0.08+0.92*pow(1.0-NdV,4.0);
+  float F=0.08+0.92*pow(max(1.0-NdV,0.0),4.0);
   vec3 fl=film(vSeed*3.1+NdV*1.2+y*0.4);
-  vec3 env=skyEnv(R,L)*mix(vec3(1.0),fl*1.4,uIrid);
+  vec3 env=skyEnv(R,L)*max(mix(vec3(1.0),fl*1.4,uIrid),0.0);
   vec3 refl=env*(F*1.2+0.12+0.25*uDark)*mix(0.35,1.0,lit);
   vec3 H=normalize(L+V);float nh=max(dot(N,H),0.0);
-  vec3 spec=uLightColor*(pow(nh,90.0)*2.4+pow(nh,14.0)*0.15)*lit*step(0.0,NdL)*mix(vec3(1.0),fl*1.3,0.5*uIrid);
+  vec3 spec=uLightColor*(pow(max(nh,0.0),90.0)*2.4+pow(max(nh,0.0),14.0)*0.15)*lit*step(0.0,NdL)*mix(vec3(1.0),fl*1.3,0.5*uIrid);
   float night=1.0-lit;
   float pulse=0.7+0.3*sin(uTime*0.5+vSeed*40.0);
-  vec3 emis=uGlow*(0.04+pow(y,2.0))*(0.22+1.0*night)*pulse*uGlowK;
+  vec3 emis=uGlow*(0.04+pow(abs(y),2.0))*(0.22+1.0*night)*pulse*uGlowK;
   emis+=mix(uGlow,uEdge,0.5)*(edgeV+tipLine)*(0.25+0.9*night)*0.8*uGlowK;
-  emis+=uGlow*pow(1.0-NdV,3.0)*0.45*uGlowK;
+  emis+=uGlow*pow(max(1.0-NdV,0.0),3.0)*0.45*uGlowK;
   // torres habitadas: ventanas en franjas
   float inhab=step(vSeed,0.08*uCiv)*step(1.5,uCiv);
   float win=step(0.55,fract(vLoc.y*46.0))*step(0.35,fract(a*2.0+0.25))*step(vLoc.y,0.72)*step(0.04,vLoc.y);
@@ -879,7 +879,7 @@ void main(){
       col*=1.0-0.6*vEdge;
       float lava=crack+smoothstep(0.80,0.95,ridged(n*7.0-uSeed,3))*0.6;
       emis+=uHot*lava*uHeat*(0.45+0.75*night)*(0.7+0.3*sin(uTime*0.6+det*30.0));
-      emis+=uHot*pow(vEdge,1.6)*uHeat*1.2;
+      emis+=uHot*pow(max(vEdge,0.0),1.6)*uHeat*1.2;
       emis+=uHot*smoothstep(0.62,0.9,det)*sea*uHeat*0.35;
     }else if(uMode<1.5){
       // antiguo: mares helados y escarcha
@@ -896,7 +896,7 @@ void main(){
       col=mix(col,uAcc*0.75,sea*0.9);
       col*=1.0-0.35*crack;
       spec=sea*0.55;
-      emis+=uHot*pow(vEdge,2.5)*uHeat*0.6;
+      emis+=uHot*pow(max(vEdge,0.0),2.5)*uHeat*0.6;
     }
     // ciudades
     float city=civLights(n,uCiv,uSeed*0.3)*(1.0-sea*0.8);
@@ -1063,13 +1063,13 @@ void main(){
   }else if(uMode<1.5){
     float veins=smoothstep(0.07,0.0,vc.y-vc.x);
     float lam=max(dot(N,L),0.0);
-    col=uC0*(0.3+lam*1.2)*uLightColor+uC1*pow(fl,3.0)*0.35+uC2*veins*(0.55+0.45*sin(uTime*0.4+vc.z*20.0));
-    col+=uC2*pow(fr,3.0)*0.35;
+    col=uC0*(0.3+lam*1.2)*uLightColor+uC1*pow(max(fl,0.0),3.0)*0.35+uC2*veins*(0.55+0.45*sin(uTime*0.4+vc.z*20.0));
+    col+=uC2*pow(max(fr,0.0),3.0)*0.35;
   }else{
     vec3 an=abs(n);
     float hexg=smoothstep(0.06,0.0,abs(fract(vc.z*7.0+fl*0.3)-0.5)*0.0+ (vc.y-vc.x));
     col=mix(uC0,uC1,fl)*(0.9+0.5*fr)+uC2*hexg*0.6*(0.6+0.4*sin(uTime*0.8+vc.z*30.0));
-    col+=uC2*pow(fr,2.0)*0.5;
+    col+=uC2*pow(abs(fr),2.0)*0.5;
   }
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
@@ -1232,7 +1232,7 @@ void main(){vec3 N=normalize(vN);vec3 L=normalize(uLightDir);vec3 V=normalize(ca
 float y=clamp(vY,0.0,1.0);vec3 c=mix(uA*0.5,uB,y)*(0.25+0.9*max(dot(N,L),0.0))*uLightColor;
 c+=uB*(0.25+0.9*y*y)*(0.8+0.2*sin(uTime*0.7+vWP.x*20.0));
 c+=uLightColor*pow(max(dot(reflect(-L,N),V),0.0),60.0)*1.5;
-c+=uB*pow(1.0-max(dot(N,V),0.0),3.0)*0.5;
+c+=uB*pow(max(1.0-max(dot(N,V),0.0),0.0),3.0)*0.5;
 gl_FragColor=vec4(c,1.0);
 #include <colorspace_fragment>
 }`,
@@ -1418,7 +1418,7 @@ void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
   float big=fbm(n*1.8+uSeed,4)*0.5+0.5;
   vec3 q=n+0.08*vec3(snoise(n*3.0+uSeed),snoise(n*3.0+uSeed+7.0),snoise(n*3.0-uSeed));
   float d=sin(dot(q,normalize(vec3(0.6,0.25,0.76)))*95.0+fbm(n*2.5+uSeed,3)*6.0);
-  float dune=pow(0.5+0.5*d,1.6);
+  float dune=pow(max(0.5+0.5*d,0.0),1.6);
   float mesa=smoothstep(0.66,0.70,big);
   float salt=smoothstep(0.34,0.3,big);
   col=mix(uB0,uB1,dune*0.7+big*0.3);
@@ -1467,7 +1467,7 @@ void surfB(vec3 n,out vec3 col,out vec3 emis,out float spec,out float h){
   float facet=smoothstep(0.0,0.35,vc.y-vc.x);
   float vein=smoothstep(0.9,0.98,ridged(n*4.0-uSeed,3));
   col=mix(uB0,uB1,m*0.5+vc.z*0.25)*(0.8+0.2*facet);
-  emis=uB2*star*tw*1.1+uB1*vein*0.5+uB1*pow(m,3.0)*0.25;
+  emis=uB2*star*tw*1.1+uB1*vein*0.5+uB1*pow(max(m,0.0),3.0)*0.25;
   spec=0.5;h=m*0.5+facet*0.3;
 }`,
   'primavera-otono': /* glsl */`
@@ -1929,7 +1929,7 @@ return {
         leyendas: [
           'Dicen que en {lugar} el reflejo va un segundo por detrás de la realidad, y que los más rápidos pueden ver lo que acaban de hacer.',
           'Una vieja historia cuenta que un caballero perdió aquí su armadura y que el planeta, por cortesía, se la sigue puliendo.',
-          'Los gatos de la tripulación se pasan horas mirando el planeta; el ordenador sospecha que ven algo que nosotros no.',
+          'Sputnik se pasa horas mirando el planeta; el ordenador sospecha que ve algo que nosotros no.',
           'En {lugar} hay un remolino que gira al revés que todos los demás. Nadie sabe si es un error o una opinión.',
           'Se cuenta que quien mira {lugar} al amanecer ve su reflejo con el peinado que siempre quiso.',
         ],
@@ -2021,11 +2021,11 @@ vec3 sky(vec3 R,vec3 L){
   c+=uNeb0*smoothstep(0.42,0.85,n1)*0.55;
   c+=uNeb1*smoothstep(0.55,0.9,n2)*0.35*n1;
   c+=uNeb2*band*0.6;
-  c+=mix(uNeb2,uLightColor,0.6)*pow(0.5+0.5*dot(R,L),3.0)*0.18;
+  c+=mix(uNeb2,uLightColor,0.6)*pow(max(0.5+0.5*dot(R,L),0.0),3.0)*0.18;
   vec3 cell=floor(R*130.0);vec3 st=hash33(cell);
   float star=smoothstep(0.35,0.0,length(fract(R*130.0)-st))*step(0.86,st.x);
   c+=vec3(0.9,0.88,1.0)*star*(0.5+band*1.5);
-  c+=uLightColor*(pow(s,2200.0)*40.0+pow(s,300.0)*3.0+pow(s,24.0)*0.35+pow(s,4.0)*0.06);
+  c+=uLightColor*(pow(max(s,0.0),2200.0)*40.0+pow(max(s,0.0),300.0)*3.0+pow(max(s,0.0),24.0)*0.35+pow(max(s,0.0),4.0)*0.06);
   return c;
 }
 vec3 film(float x){return 0.5+0.5*cos(6.28318*(x+vec3(0.0,0.33,0.67)));}
@@ -2067,7 +2067,7 @@ void main(){
   vec3 R=reflect(-V,N);
   vec3 F0=uF0;
   if(uIrid>0.5)F0=mix(F0,film(0.15+NdV*0.9+fbm(n*3.0+uSeed,2)*0.4)*0.9,0.75);
-  vec3 F=F0+(1.0-F0)*pow(1.0-NdV,5.0);
+  vec3 F=F0+(1.0-F0)*pow(max(1.0-NdV,0.0),5.0);
   float dayG=smoothstep(-0.2,0.15,dot(Ng,L));
   vec3 env=sky(R,L);
   // el propio planeta tapa el sol en su cara nocturna
@@ -2250,7 +2250,7 @@ return {
           'El interior está forrado de cristales de ' + nombreC + ' del tamaño de cordilleras. El eco de un estornudo tarda diez minutos en marcharse.',
           'Es un mundo tímido: feo por fuera a propósito, para que solo se queden los curiosos.',
           'Desde {lugar} se ve la luz subir por las paredes de roca y teñir las nubes bajas, como si el planeta tuviera una lamparita de noche.',
-          'Los geólogos lo llaman «el cofre». Los gatos de la tripulación, a juzgar por cómo lo miran, lo llaman «caja», que es un elogio mayor.',
+          'Los geólogos lo llaman «el cofre». Sputnik, a juzgar por cómo lo mira, lo llama «caja», que es un elogio mayor.',
         ],
         lugares: cortado
           ? ['el Borde Pulido', 'la Cavidad Mayor', 'la Banda Blanca', 'el Jardín de Puntas', 'la Cornisa de Ágata', 'el Balcón del Corte', 'los Anillos Viejos']
@@ -2533,7 +2533,7 @@ uniform vec4 uP1;uniform vec4 uP2;uniform vec3 uCen;uniform vec4 uCav[${NCAV}];u
 uniform float uCiv;uniform vec3 uCivColor;uniform float uLumbre;
 varying vec3 vObj;varying vec3 vLo;varying vec3 vCo;
 float corte(vec3 p){return min(dot(p,uP1.xyz)-uP1.w,dot(p,uP2.xyz)-uP2.w);}
-float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(s,-0.125)*uRc;}
+float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(max(s,1e-6),-0.125)*uRc;}
 // ¿le llega el sol a un punto de la cavidad? sale por el hueco del corte o choca con la pared
 float solDentro(vec3 p,vec3 L){
   vec3 q=p-uCen;float b=dot(q,L);float t=-b+sqrt(max(b*b-dot(q,q)+uRc*uRc*1.05,0.0));
@@ -2602,13 +2602,13 @@ void main(){
   float ao=mix(1.0,0.32+0.68*smoothstep(0.35,1.05,x),smoothstep(0.0,0.03,d));
   vec3 lit=col*(ndl*sombra*1.3*uLightColor+0.026*ao)*mix(1.0,ao,0.5);
   // brillo raso en el borde del día (roca seca)
-  lit+=col*uLightColor*pow(1.0-max(dot(Nr,V),0.0),4.0)*smoothstep(-0.05,0.3,sl)*0.35;
+  lit+=col*uLightColor*pow(max(1.0-max(dot(Nr,V),0.0),0.0),4.0)*smoothstep(-0.05,0.3,sl)*0.35;
   // drusa del fondo y luz que sube por las paredes
   float noche=1.0-smoothstep(-0.18,0.2,sl);
   float onda=0.72+0.28*snoise(u*2.6+vec3(0.0,uTime*0.05,0.0)+uSeed.yzx);
   vec3 emis=vec3(0.0);
   #ifndef BAJA
-  vec3 vd=voronoi(u*42.0);float gema=pow(1.0-clamp(vd.x,0.0,1.0),3.0);
+  vec3 vd=voronoi(u*42.0);float gema=pow(max(1.0-clamp(vd.x,0.0,1.0),0.0),3.0);
   #else
   vec3 vd=vec3(0.4,0.6,0.5);float gema=0.35;
   #endif
@@ -2675,6 +2675,7 @@ ${ctx.NOISE_GLSL}
 ${COMUN}
 varying vec3 vPl;varying vec3 vCl;varying vec4 vI;varying vec3 vGi;varying float vY;varying vec3 vRel; // vI: azar, (profundidad, eje, semiancho) del cañón
 void main(){
+  float alt=clamp(vY,0.0,1.0); // el MSAA extrapola fuera de las agujas finas
   #ifdef CORTADO
   if(corte(vObj)>0.0)discard;
   #endif
@@ -2697,7 +2698,7 @@ void main(){
   if(seccion){N=(dot(vObj,uP1.xyz)-uP1.w<dot(vObj,uP2.xyz)-uP2.w)?uP1.xyz:uP2.xyz;}
   float ndl=max(dot(N,L),0.0),ndv=max(dot(N,V),0.0);
   // color: lechoso en la raíz, saturado en el cuerpo, claro en la punta
-  vec3 cu=mix(uC0,uC1,smoothstep(0.05,0.65,vY));cu=mix(cu,uC2,smoothstep(0.55,1.0,vY)*0.55+0.12*h1(s*7.0));
+  vec3 cu=mix(uC0,uC1,smoothstep(0.05,0.65,alt));cu=mix(cu,uC2,smoothstep(0.55,1.0,alt)*0.55+0.12*h1(s*7.0));
   // facetas del fondo vistas a través (cruce con las seis caras en el espacio del prisma)
   float fac=0.5,ar=0.0;
   #ifdef ALTA
@@ -2707,18 +2708,18 @@ void main(){
    fac=h1(s*31.0+id*7.7);ar=smoothstep(0.16,0.0,t2-t1);}
   #endif
   vec3 dentro=cu*(0.3+0.95*fac)+uC2*ar*0.22;
-  float raiz=mix(0.2,1.0,smoothstep(0.0,0.7,vY));   // abajo, entre los vecinos, llega poca luz
+  float raiz=mix(0.2,1.0,smoothstep(0.0,0.7,alt));   // abajo, entre los vecinos, llega poca luz
   vec3 col=dentro*(0.05+(0.16+0.95*ndl)*sol*0.92)*uLightColor*raiz;
   // reflejo: un entorno oscuro con vetas del propio color y el sol
-  vec3 R=reflect(-V,N);float F=0.05+0.95*pow(1.0-ndv,5.0);
+  vec3 R=reflect(-V,N);float F=0.05+0.95*pow(max(1.0-ndv,0.0),5.0);
   float er=snoise(R*2.3+s*3.0)*0.5+0.5;
   vec3 env=mix(uC0*0.35,uC2*0.9,er*er*er)*(0.35+0.65*sol)+uLightColor*pow(max(dot(R,L),0.0),42.0)*sol*2.6;
   col+=env*(F*0.9+0.06)*raiz;
   col+=uLightColor*mix(vec3(1.0),uC2,0.4)*pow(max(dot(N,normalize(L+V)),0.0),64.0)*sol*0.9;
   // luz propia: sube desde la raíz y se queda en las aristas y la punta
   float late=0.82+0.18*sin(uTime*0.45+s*39.0);
-  vec3 emis=uGlow*(exp(-vY*3.4)*0.62+0.09+0.45*pow(1.0-ndv,2.6))*(0.42+0.7*noche)*late*(0.55+0.75*fac);
-  emis+=mix(uGlow,uC2,0.6)*(ar*0.3+smoothstep(0.86,1.0,vY)*0.5)*(0.35+0.75*noche)*late;
+  vec3 emis=uGlow*(exp(-alt*3.4)*0.62+0.09+0.45*pow(max(1.0-ndv,0.0),2.6))*(0.42+0.7*noche)*late*(0.55+0.75*fac);
+  emis+=mix(uGlow,uC2,0.6)*(ar*0.3+smoothstep(0.86,1.0,alt)*0.5)*(0.35+0.75*noche)*late;
   #ifdef CORTADO
   // la lumbre del centro de la cavidad
   {vec3 q=uCen-vObj;float l2=dot(q,q);vec3 Lc=normalize(q);
@@ -2729,8 +2730,8 @@ void main(){
   // ventanas en los cristales habitados
   if(uCiv>1.5){
     float hab=step(h1(s*13.7),0.05+0.055*uCiv);
-    float a=atan(vPl.z,vPl.x)*2.8648;float fila=vY*26.0;
-    float ven=step(0.5,fract(fila))*step(0.42,fract(a))*step(vY,0.72)*step(0.08,vY)*step(0.35,hash13(vec3(floor(fila),floor(a),s*50.0)));
+    float a=atan(vPl.z,vPl.x)*2.8648;float fila=alt*26.0;
+    float ven=step(0.5,fract(fila))*step(0.42,fract(a))*step(alt,0.72)*step(0.08,alt)*step(0.35,hash13(vec3(floor(fila),floor(a),s*50.0)));
     emis+=uCivColor*ven*hab*(0.35+1.3*noche);
   }
   gl_FragColor=vec4(col+emis,1.0);
@@ -2856,8 +2857,8 @@ void main(){
   lit+=col*tr*0.16*smoothstep(-0.7,0.5,dot(N,L))*uLightColor;
   // pulido: brillo del sol ancho y nítido, y un barrido de cielo
   vec3 Np=normalize(N+0.012*vec3(snoise(p*3.0),snoise(p*3.0+7.0),0.0));
-  vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=min(0.04+0.96*pow(1.0-max(dot(N,V),0.0),5.0),0.3);
-  lit+=uLightColor*(pow(nh,9000.0)*3.0+pow(nh,420.0)*0.16+pow(nh,30.0)*0.035)*smoothstep(0.0,0.25,dot(N,L));
+  vec3 H=normalize(L+V),R=reflect(-V,Np);float nh=max(dot(Np,H),0.0);float F=min(0.04+0.96*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0),0.3);
+  lit+=uLightColor*(pow(max(nh,0.0),9000.0)*3.0+pow(max(nh,0.0),420.0)*0.16+pow(max(nh,0.0),30.0)*0.035)*smoothstep(0.0,0.25,dot(N,L));
   float ci=snoise(R*1.5+uSeed*0.1)*0.5+0.5;
   lit+=mix(uC2,vec3(1.0),0.5)*F*(0.12+0.8*ci*ci)*(0.25+0.75*smoothstep(-0.4,0.4,dot(N,L)));
   // contraluz: la lámpara de la cavidad se filtra por las bandas más claras
@@ -2876,7 +2877,7 @@ void main(){
       float nk=floor(120.0+90.0*fi);float al=an/6.28318*nk;float lon=6.28318*mix(0.95,0.45,sk)/nk;
       float dd=length(vec2((fract(al)-0.5)*lon,(sc-sk)*gr*0.8));float rr=max(0.0052,px1);
       cal+=(1.0-smoothstep(rr*0.45,rr*1.25,dd))*min(1.0,0.0052/rr*1.2)*step(0.22,h1(floor(al)+fi*7.0))*step(fi+0.5,uCiv*1.4);
-      cal+=exp(-pow((sc-sk)*gr/0.016,2.0))*0.04*step(fi+0.5,uCiv*1.4);}
+      cal+=exp(-pow(abs((sc-sk)*gr/0.016),2.0))*0.04*step(fi+0.5,uCiv*1.4);}
     float pueblo=smoothstep(0.7,0.98,s0)*step(0.55,hash13(floor(p*95.0)))*smoothstep(1.03,0.95,s0);
     float av=(1.0-smoothstep(0.004,0.004+fwidth(an)*ro*1.5,abs(fract(an*1.2732+0.13*snoise(p*2.0))-0.5)*ro*0.785))*step(2.5,uCiv)*step(0.1,s0)*step(0.4,fract(ro*60.0));
     float k=uCiv<1.5?pueblo*0.25*reg:(cal*1.7+pueblo*0.6+av*0.5)*reg;
@@ -2912,7 +2913,7 @@ void main(){
         vertexShader: /* glsl */`
 ${LOCAL}
 uniform vec3 uCen;uniform vec4 uCav[${NCAV}];uniform float uRc;
-float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(s,-0.125)*uRc;}
+float cav(vec3 u){float s=0.0;for(int i=0;i<${NCAV};i++){float x=max(dot(u,uCav[i].xyz)*uCav[i].w,0.0);x*=x;x*=x;x*=x;s+=x;}return pow(max(s,1e-6),-0.125)*uRc;}
 void main(){vec3 u=normalize(position);vObj=uCen+u*cav(u)*1.012;aLocal();gl_Position=projectionMatrix*modelViewMatrix*vec4(vObj,1.0);}`,
         fragmentShader: /* glsl */`
 ${ctx.NOISE_GLSL}
@@ -2925,7 +2926,7 @@ void main(){
   vec3 cu=mix(uC0*0.7,uC1,0.15+0.6*vd.z);
   vec3 col=cu*(0.05+0.8*max(dot(N,L),0.0)*sol)*uLightColor;
   col+=uLightColor*pow(max(dot(reflect(-L,N),V),0.0),30.0)*sol*0.8;
-  float gema=pow(1.0-clamp(vd.x*1.2,0.0,1.0),2.0);
+  float gema=pow(abs(1.0-clamp(vd.x*1.2,0.0,1.0)),2.0);
   vec3 emis=uGlow*(0.10+0.5*gema*vd.z)*(0.6+0.5*(1.0-sol))*(0.85+0.15*sin(uTime*0.4+vd.z*30.0));
   gl_FragColor=vec4(col+emis,1.0);
   #include <colorspace_fragment>
@@ -2955,7 +2956,7 @@ void main(){
         vertexShader: 'varying vec2 vQ;void main(){vQ=position.xy;vec4 m=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);m.xy+=position.xy*0.36*length(modelMatrix[0].xyz);m.z+=0.05*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*m;}',
         fragmentShader: /* glsl */`
 uniform vec3 uGlow;uniform float uTime;varying vec2 vQ;
-void main(){float d=length(vQ);if(d>1.0)discard;float a=pow(1.0-d,3.0)*0.42+exp(-d*d*90.0)*0.5;gl_FragColor=vec4(uGlow*a*(0.92+0.08*sin(uTime*0.7)),1.0);
+void main(){float d=length(vQ);if(d>1.0)discard;float a=pow(max(1.0-d,0.0),3.0)*0.42+exp(-d*d*90.0)*0.5;gl_FragColor=vec4(uGlow*a*(0.92+0.08*sin(uTime*0.7)),1.0);
   #include <colorspace_fragment>
 }` })));
       halo.renderOrder = 4; halo.frustumCulled = false;
@@ -3435,15 +3436,15 @@ vec3 liquido(vec3 p,vec3 L,vec3 V,float orilla){
   vec3 w=q*16.0+uSeed;float o=snoise(w+vec3(uTime*0.05,0.0,uTime*0.03));float o2=snoise(w*2.6-uTime*0.07);
   vec3 Nr=normalize(N+0.05*vec3(o,o2,-o));float pr=clamp(orilla*1.1+0.16*o,0.0,1.0);vec3 c=mix(uL0,uL1,smoothstep(0.02,0.8,pr));
   float ola=sin((orilla*9.0-uTime*0.45)+o*1.7)*0.5+0.5;float esp=smoothstep(0.80,0.97,orilla+0.07*o2)+smoothstep(0.5,0.9,orilla)*smoothstep(0.8,1.0,ola)*0.55;
-  vec3 R=reflect(-V,Nr);float F=0.03+0.97*pow(1.0-max(dot(N,V),0.0),5.0);
+  vec3 R=reflect(-V,Nr);float F=0.03+0.97*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);
   vec3 r=c*(0.02+0.85*max(dot(Nr,L),0.0))*uLightColor+vec3(0.8,0.86,0.86)*esp*(0.02+0.62*ndl)*uLightColor;
   r+=uLightColor*(pow(max(dot(R,L),0.0),160.0)*1.3+pow(max(dot(R,L),0.0),18.0)*0.12)*smoothstep(0.0,0.1,nl)+mix(uL1,vec3(1.0),0.4)*F*0.35*smoothstep(-0.2,0.3,nl)*uLightColor;
   return r+uGlow*noche*(esp*0.5+smoothstep(0.35,1.0,orilla)*0.10)*(0.6+0.4*o2);
   #elif LIQ==4
   // plasma manso: filamentos que se peinan solos
   vec3 w=q*6.0+uSeed+vec3(uTime*0.03,uTime*0.02,0.0);float k=snoise(w*0.7);float a=1.0-abs(snoise(w+0.7*k));float b=1.0-abs(snoise(w*2.3+k-uTime*0.05));
-  float f=pow(a,5.0)+0.55*pow(b,7.0);vec3 c=mix(uL0,uL1,0.25+0.6*a*a);
-  return c*(0.4+0.5*orilla)+mix(uL1,vec3(1.0,0.86,1.0),0.3+0.4*pow(b,9.0))*f*(1.15+0.4*noche);
+  float f=pow(max(a,0.0),5.0)+0.55*pow(max(b,0.0),7.0);vec3 c=mix(uL0,uL1,0.25+0.6*a*a);
+  return c*(0.4+0.5*orilla)+mix(uL1,vec3(1.0,0.86,1.0),0.3+0.4*pow(max(b,0.0),9.0))*f*(1.15+0.4*noche);
   #else
   // leche de luz
   vec3 w=q*4.5+uSeed+vec3(0.0,uTime*0.012,0.0);float a=snoise(w+0.9*snoise(w*0.8))*0.5+0.5;vec3 c=mix(uL0,uL1,0.3+0.6*a+0.2*orilla);
@@ -3458,7 +3459,7 @@ ${COMUN}
 void main(){
   vec3 L=normalize(vLo),V=normalize(vCo-vObj),c=vC.xyz;
   vec3 N=normalize(cross(dFdx(vRel)*64.0,dFdy(vRel)*64.0));if(dot(N,V)<0.0)N=-N;
-  float r=length(vObj),H=vQ.x,Hn=vQ.y,zona=vQ.z,ra=vQ.w,s=(floor(vW.y*2048.0)+0.5)/2048.0,otro=vC.w;
+  float r=length(vObj),H=vQ.x,Hn=vQ.y,zona=vQ.z,ra=clamp(vQ.w,0.0,1.0),s=(floor(vW.y*2048.0)+0.5)/2048.0,otro=vC.w;
   float costado=1.0-step(0.5,zona),plana=step(2.5,zona);           // costado de la columna · tapa (de borde para dentro)
   float s2=h1(s*13.7),s3=h1(s*29.3);
   float nl=dot(c,L),noche=1.0-smoothstep(-0.14,0.16,nl);
@@ -3475,7 +3476,7 @@ void main(){
   float abre=smoothstep(0.0,1.3*uCel,H-Hn);
   float sube=max(r-uMar,0.0);
   float luzL=costado*(exp(-sube/(0.014+0.03*valle+0.008*abre))*(0.75+0.5*valle)+0.32*valle*exp(-sube/0.075));
-  luzL+=(1.0-costado)*(0.16*exp(-max(H-uMar,0.0)/0.035)*pow(ra,5.0)*(0.5+valle));
+  luzL+=(1.0-costado)*(0.16*exp(-max(H-uMar,0.0)/0.035)*pow(max(ra,0.0),5.0)*(0.5+valle));
   vec3 u=vObj;
   vec3 col;float esp=0.1,bri=14.0,trans=0.0;vec3 emis=vec3(0.0);
   float n1=snoise(u*9.0+uSeed+s*3.0);
@@ -3527,15 +3528,15 @@ void main(){
   // obsidiana: vidrio negro con ondas de fractura y reflejo del cielo
   vec3 fr=vec3(sin(dot(u,vec3(61.0,23.0,47.0))+n1*4.0+s*30.0),sin(dot(u,vec3(-31.0,57.0,19.0))+n1*5.0),n1)*0.07;N=normalize(N+fr*(0.4+0.6*costado));
   col=mix(uA,uB,s2*0.7);esp=1.1;bri=190.0;
-  vec3 Rb=reflect(-V,N);float Fb=0.07+0.93*pow(1.0-max(dot(N,V),0.0),5.0);float cb=snoise(Rb*1.9+uSeed)*0.5+0.5;float cb2=snoise(Rb*4.3-uSeed)*0.5+0.5;
-  emis+=mix(uC,uL1,cb2*0.5)*pow(cb,2.5)*(Fb*1.3+0.12)*(0.35+0.65*(1.0-noche))*uLightColor*ao;
+  vec3 Rb=reflect(-V,N);float Fb=0.07+0.93*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);float cb=snoise(Rb*1.9+uSeed)*0.5+0.5;float cb2=snoise(Rb*4.3-uSeed)*0.5+0.5;
+  emis+=mix(uC,uL1,cb2*0.5)*pow(max(cb,0.0),2.5)*(Fb*1.3+0.12)*(0.35+0.65*(1.0-noche))*uLightColor*ao;
   ndl=max(dot(N,L),0.0)*planeta*sombra;
   #endif
   // costados y tapas iluminados
   float env=max(dot(N,L)*0.5+0.5,0.0)*planeta;
   vec3 lit=col*(ndl*0.95+trans*0.30*env*env+0.05*planeta)*uLightColor*mix(0.55,1.0,ao)*ao;
   lit+=col*0.022*ao;
-  vec3 Hh=normalize(L+V);float F=0.35+0.65*pow(1.0-max(dot(V,Hh),0.0),4.0);
+  vec3 Hh=normalize(L+V);float F=0.35+0.65*pow(max(1.0-max(dot(V,Hh),0.0),0.0),4.0);
   lit+=uLightColor*esp*F*pow(max(dot(N,Hh),0.0),bri)*planeta*sombra*ao*(MAT==4?2.0:1.0);
   // rebote del líquido
   #if LIQ==3
@@ -3709,7 +3710,7 @@ return {
     const desc = [
       'Bajo un cielo de color uva, {nombre} late despacio: una red de micelio del tamaño de un continente que se enciende como una ciudad cuando cae la noche.',
       'Las setas de {lugar} son tan altas que tienen clima propio: llueve debajo del sombrero y hace sol encima.',
-      'Cada noche {nombre} brilla en tonos que no salen en ninguna caja de rotuladores. Los científicos de a bordo dicen «bioluminiscencia»; los niños, que el planeta sueña en voz alta.',
+      'Cada noche {nombre} brilla en tonos que no salen en ninguna caja de rotuladores. El ordenador de a bordo dice «bioluminiscencia»; Tuerca, que el planeta sueña en voz alta.',
       'Un mundo húmedo y silencioso donde todo está conectado por hilos: si pisas una seta en {lugar}, otra estornuda en las antípodas.',
       'Desde órbita parece un plano de metro dibujado con tiza luminosa: las líneas de micelio unen anillos de hadas como si fueran estaciones.',
       'El suelo de {nombre} es blando como una alfombra de terciopelo y cruje un poco al pisarlo, como las páginas de un libro viejo.',
@@ -4343,7 +4344,7 @@ return {
       '{nombre} respira. Una vez cada pocos segundos el horizonte sube un palmo y vuelve a bajar, como un gato dormido al sol.',
       'No es que haya vida en {nombre}: es que {nombre} está vivo, y te ha visto llegar.',
       'La piel de {nombre} es suave como la de un melocotón y sigue tibia toda la noche. En {lugar} se oye un corazón del tamaño de una montaña, despacito.',
-      'Cuando la nave pasa por delante, la pupila se ensancha. El ordenador de a bordo lo llama «fototropismo»; la tripulación, «caerle bien a alguien».',
+      'Cuando la nave pasa por delante, la pupila se ensancha. El ordenador de a bordo lo llama «fototropismo»; Tuerca, «caerle bien a alguien».',
       'En {lugar} hay pecas luminosas que se encienden cuando el planeta está contento. Casi siempre están encendidas.',
       'Los mapas de {nombre} incluyen una cordillera de pestañas, dos mofletes y una nota al margen: «por favor, limpiarse los pies antes de aterrizar».',
       'Los geólogos se rindieron pronto con {nombre} y mandaron a un pediatra, a un filósofo y a alguien que sabe silbar.',
@@ -4393,7 +4394,7 @@ return {
           'Dicen que si le cuentas un secreto en {lugar}, el planeta lo guarda; y que si es gracioso, esa noche hay un temblor muy pequeño, de risa contenida.',
           'Cuenta la bitácora que una vez estornudó, y que por eso hay una piedra en órbita donde antes no había ninguna.',
           'Hay quien le ha echado un concurso de miradas a {nombre}. El récord está en once horas; ganó el planeta, y luego pidió la revancha con un parpadeo.',
-          'La tripulación le proyectó una película en la niebla de {lugar}. Solo parpadeó en los créditos.',
+          'Alguien le proyectó una película en la niebla de {lugar}. Solo parpadeó en los créditos.',
           'En {lugar} alguien dejó abierto un libro del tamaño de un campo de fútbol; cada mañana aparece una página más adelante.',
         ],
         civFrases: [
@@ -4590,10 +4591,10 @@ return {
         float pelusa = 0.8 + 0.4 * snoise(n * 60.0) * mxDetalle(n, 60.0);
         vec3 col = alb * (d0 * 0.60 + d1 * d1 * 0.40) * ao * uLightColor * 1.22;
         col += uSub * mix(vec3(1.0), alb, 0.5) * max(d2 * d2 - d0 * 0.85, 0.0) * 0.50 * ao * uLightColor;    // luz bajo la piel
-        float borde = pow(1.0 - nv, 2.6);
+        float borde = pow(max(1.0 - nv,0.0), 2.6);
         col += mix(alb, vec3(1.0), 0.35) * borde * d1 * 0.36 * pelusa * ao * uLightColor;                    // pelusa de melocotón
         float detras = pow(max(dot(-V, L), 0.0), 3.0);
-        col += uSub * (pow(1.0 - nv, 2.2) * smoothstep(-0.7, 0.05, ndg) * (1.0 - smoothstep(0.1, 0.75, ndg)) * 0.5 + pow(1.0 - nv, 1.7) * detras * smoothstep(-0.9, -0.1, ndg) * 1.5) * uLightColor;
+        col += uSub * (pow(max(1.0 - nv,0.0), 2.2) * smoothstep(-0.7, 0.05, ndg) * (1.0 - smoothstep(0.1, 0.75, ndg)) * 0.5 + pow(max(1.0 - nv,0.0), 1.7) * detras * smoothstep(-0.9, -0.1, ndg) * 1.5) * uLightColor;
         vec3 H = normalize(L + V);
         col += uLightColor * pow(max(dot(N, H), 0.0), 18.0) * 0.07 * smoothstep(0.0, 0.2, ndl) * ao;
         col += alb * vec3(0.026, 0.021, 0.044) * ao;
@@ -4714,7 +4715,7 @@ return {
           float cs = cos(ps), sn = sin(ps), gy = mix(K.z, K.y, smoothstep(-0.3, 0.3, sn));
           float ga = 1.0 / sqrt(cs * cs / (K.x * K.x) + sn * sn / (gy * gy));
           float ai = atan(b * sin(ga), d + b * cos(ga));
-          float al = ai + (K.w - ai) * pow(w, 1.3);
+          float al = ai + (K.w - ai) * pow(max(w,0.0), 1.3);
           float sa = sin(al), ca = cos(al);
           float R = d * ca + sqrt(max(b * b - d * d * sa * sa, 0.0));
           float k = uSuave[i].x, h = max(k - abs(R - 1.0), 0.0) / k;
@@ -4745,7 +4746,7 @@ return {
         float bo = sg > 0.0 ? b.x : b.y, fin = sg * 1.5;
         float an = min(t / 0.24, 1.0) * 1.5707963, u = max(t - 0.24, 0.0) / 0.76;
         float fi = bo + sg * GR * 0.85 * (1.0 - cos(an));
-        fi += (fin - fi) * pow(u, 1.35);
+        fi += (fin - fi) * pow(max(u,0.0), 1.35);
         float r = 0.985 + (GR + 0.015) * sin(an), db = abs(fi - bo);
         r += (sg > 0.0 ? 0.028 : 0.006) * exp(-(db - 0.34) * (db - 0.34) / 0.05);
         float yz = sqrt(max(1.0 - x * x, 0.0));
@@ -4772,7 +4773,7 @@ return {
           #ifdef SUENO
             for (int k = 0; k < 3; k++) {
               float f = float(k) * 2.1 + float(i) * 1.3; vec3 c = normalize(vec3(sin(uTime * 0.21 + f) * 0.7, 0.22 + 0.42 * sin(uTime * 0.27 + f * 1.7), 1.0));
-              float e = max(dot(normalize(p), c), 0.0); sue += pow(e, 46.0) * (0.55 + 0.45 * sin(uTime * 0.5 + f * 3.0));
+              float e = max(dot(normalize(p), c), 0.0); sue += pow(max(e,0.0), 46.0) * (0.55 + 0.45 * sin(uTime * 0.5 + f * 3.0));
             }
           #endif
           float ab = clamp((O.z + O.w) * 0.8, 0.0, 1.0);
@@ -4878,7 +4879,7 @@ return {
             float b2 = smoothstep(0.066, 0.046, length(nv - vec2(-hx * 0.62, -0.27)));
             float b3 = smoothstep(0.034, 0.020, length(nv - vec2(hx * 1.55, 0.06)));
             col += mix(mix(vec3(1.0), uLightColor, 0.6), mix(uGlowA, vec3(1.0), 0.5), noche) * (b1 * (0.70 + 0.9 * nv.y) + b2 * 0.42 + b3 * 0.34) * vs * mix(1.0, 0.48, noche);
-            float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+            float fr = pow(max(1.0 - clamp(dot(N, V), 0.0, 1.0),0.0), 4.0);
             col += mix(uGlowA, vec3(1.0), 0.4) * fr * (0.05 + 0.35 * dia * uLightColor) * vs;
             col += (uLightColor * (0.1 + 0.6 * sol) + vI1 * 0.3 * noche) * gau((dl - 0.055) / 0.020) * 0.55 * smoothstep(1.0, 0.75, abs(o.x) / vFo.x);
             gl_FragColor = vec4(col, 1.0);
@@ -4970,8 +4971,8 @@ return {
         vec3 alb = mix(mix(uP1, uP0, 0.25), mix(uSub, uP2, 0.35), clamp(smoothstep(0.1, 0.9, vT) * vTo.y + max(vTo.y - 1.0, 0.0), 0.0, 1.0));
         float d = max((ndl + 0.5) / 1.5, 0.0);
         vec3 col = alb * (d * d * 0.85 + 0.22) * uLightColor * (0.12 + 0.88 * sr) + alb * vec3(0.026, 0.021, 0.044);
-        col += mix(uSub, alb, 0.4) * pow(1.0 - nv, 2.0) * 0.42 * sr * uLightColor;                          // se transparenta por el borde
-        col += uSub * pow(max(dot(-V, L), 0.0), 3.0) * pow(1.0 - nv, 1.2) * 0.9 * uLightColor;
+        col += mix(uSub, alb, 0.4) * pow(abs(1.0 - nv), 2.0) * 0.42 * sr * uLightColor;                          // se transparenta por el borde
+        col += uSub * pow(max(dot(-V, L), 0.0), 3.0) * pow(max(1.0 - nv,0.0), 1.2) * 0.9 * uLightColor;
         float pu = 0.75 + 0.25 * sin(uTime * 0.8 + vRaiz.x * 9.0 + vRaiz.y * 7.0);
         col += g * smoothstep(PUNTA, 1.0, vT) * (0.22 + 1.15 * (1.0 - sr)) * pu * LUZ;
         gl_FragColor = vec4(col, 1.0);
@@ -5050,7 +5051,7 @@ return {
       uniform vec3 uCivColor; varying vec2 vA;
       void main(){
         float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
-        float a = smoothstep(0.42, 0.16, d) * 1.5 + pow(1.0 - d, 2.4) * 0.55;
+        float a = smoothstep(0.42, 0.16, d) * 1.5 + pow(max(1.0 - d,0.0), 2.4) * 0.55;
         gl_FragColor = vec4(mix(uCivColor, vec3(1.0, 0.95, 0.85), smoothstep(0.35, 0.0, d) * 0.5) * a * vA.x, 1.0);
         #include <colorspace_fragment>
       }`;
@@ -5216,7 +5217,7 @@ return {
             void main(){
               vec2 q = vUv * 2.0 - 1.0; float r = length(q); if (uHecho < 1.0) discard;
               float ban = smoothstep(0.10, 0.0, abs(q.x + q.y * 0.55 + 0.30)) * 0.5 + smoothstep(0.035, 0.0, abs(q.x + q.y * 0.55 + 0.08)) * 0.35;
-              vec3 col = uLightColor * ban * 0.10 * smoothstep(1.0, 0.8, r) + mix(uGlowB, vec3(1.0), 0.5) * pow(r, 6.0) * 0.16;
+              vec3 col = uLightColor * ban * 0.10 * smoothstep(1.0, 0.8, r) + mix(uGlowB, vec3(1.0), 0.5) * pow(max(r,0.0), 6.0) * 0.16;
               gl_FragColor = vec4(col, 1.0);
               #include <colorspace_fragment>
             }` });
@@ -5396,7 +5397,7 @@ return {
       'Un bosque que cubre continentes enteros y respira tan hondo que las nubes se mecen al compás.',
       'Desde órbita, {nombre} parece un planeta con pelusa: millones de copas apretadas y, aquí y allá, gigantes que pinchan las nubes.',
       'Dicen que un árbol de {lugar} es tan viejo que recuerda cuando el sol era más joven. No lo cuenta mucho; es de pocas palabras y muchos anillos.',
-      'Las semillas de {nombre} viajan en paracaídas del tamaño de una tienda de campaña. Algunas llegan a la órbita y la tripulación las devuelve con cariño.',
+      'Las semillas de {nombre} viajan en paracaídas del tamaño de una tienda de campaña. Algunas llegan a la órbita y Pulcro las devuelve con cariño.',
       'El viento entre las copas suena como una biblioteca pasando páginas a la vez.',
     ];
     if (V.id === 'violeta') desc.push('El follaje de {nombre} es violeta y, de noche, sus frutos se encienden como farolillos azules colgados por alguien con mucha paciencia.');
@@ -5410,7 +5411,7 @@ return {
       'Los exploradores juran que una copa de {lugar} sobresale tanto que allí arriba ya no hay aire, solo silencio y una vista que no cabe en ninguna foto.',
       'Una antigua historia cuenta que un árbol perdió una partida de ajedrez contra el viento, y desde entonces crece un poco torcido, por si acaso.',
       'En {lugar} hay un columpio colgado de una rama a dos kilómetros de altura. Nadie sabe quién lo colgó. Nadie se ha atrevido a probarlo. Todos quieren.',
-      'Los pilotos de La Malkevnia evitan rozar las copas: una vez una nave se quedó enganchada tres días y volvió con nidos en los alerones.',
+      'El piloto automático de La Malkevnia evita rozar las copas: una vez una nave se quedó enganchada tres días y volvió con nidos en los alerones.',
     ];
     const civFrases = [
       'Sus ciudades cuelgan de las copas como farolillos, unidas por puentes de lianas que se mecen con el viento.',
@@ -5751,7 +5752,7 @@ return {
       void main(){
         vec3 N = normalize(vN); vec3 L = normalize(uLightDir); vec3 V = normalize(cameraPosition - vWP);
         float ndl = dot(N, L);
-        vec3 sunC = uLightColor * vSun * mix(vec3(1.0, 0.5, 0.32), vec3(1.0), smoothstep(-0.25, 0.3, vElev));
+        vec3 sunC = uLightColor * clamp(vSun, 0.0, 1.0) * mix(vec3(1.0, 0.5, 0.32), vec3(1.0), smoothstep(-0.25, 0.3, vElev));
         float night = nightTerm(vUp, L);
         vec3 col; vec3 emis = vec3(0.0);
         if (vKind < 0.5) {
@@ -6239,8 +6240,8 @@ return {
         vec3 w = vec3(snoise(p * 1.2), snoise(p * 1.2 + vec3(3.3, 7.1, 1.7)), snoise(p * 1.2 + vec3(6.2, 2.4, 8.8)));
         float h = fbm(p * 1.1 + w * 0.5, OCT2) * 0.5 + 0.5 + 0.03 * snoise(n * 40.0 + w * 2.0);
         // cadenas de arrecife: crestas largas que suben el fondo hasta la plataforma
-        float ridge = pow(1.0 - abs(snoise(n * 1.9 + w * 0.7 + uSeed * 0.2)), 6.0);
-        float ridge2 = pow(1.0 - abs(snoise(n * 4.3 - w * 0.9 + 7.0)), 10.0);
+        float ridge = pow(max(1.0 - abs(snoise(n * 1.9 + w * 0.7 + uSeed * 0.2)),0.0), 6.0);
+        float ridge2 = pow(max(1.0 - abs(snoise(n * 4.3 - w * 0.9 + 7.0)),0.0), 10.0);
         h += ridge * 0.11 + ridge2 * 0.05 * smoothstep(0.35, 0.6, h);
         // atolones: anillos de arena con laguna, elevan el fondo a su alrededor
         float ringLand = 0.0, lagoon = 0.0;
@@ -6265,7 +6266,7 @@ return {
         vec3 vc = voronoi(n * 24.0 + w * 1.5);
         float lace = 1.0 - abs(snoise(n * 70.0 + w * 3.0));
         float lace2 = 1.0 - abs(snoise(n * 150.0 - w * 4.0));
-        float frac = pow(lace, 5.0) * 0.8 + pow(lace2, 7.0) * 0.5;
+        float frac = pow(max(lace,0.0), 5.0) * 0.8 + pow(max(lace2,0.0), 7.0) * 0.5;
         float brain = 0.5 + 0.5 * sin(snoise(n * 55.0 + w * 2.0) * 9.0);
         vec3 cc = coralCol(vc.z);
         vec3 cc2 = coralCol(fract(vc.z * 7.31));
@@ -6526,9 +6527,10 @@ return {
       void main(){
         vec3 g = mix(uGlow, uGlow2, vJ.w);
         float night = 1.0 - vSun;
+        float t = clamp(vT, 0.0, 1.0);
         float beads = 0.6 + 0.4 * sin(vT * 40.0 - uTime * 2.0 + vJ.y);
         vec3 col = uBell * 0.5 * vSun * uLightColor + g * (0.3 + 1.2 * night) * beads;
-        float a = (1.0 - vT) * (0.45 + 0.3 * night);
+        float a = (1.0 - t) * (0.45 + 0.3 * clamp(night, 0.0, 1.0));
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }`;
@@ -6577,6 +6579,777 @@ return {
       root, mesh,
       update(dt) { if (clouds) clouds.rotation.y += dt * 0.008; },
     };
+  },
+};
+
+})();
+
+/* ---- tipo: capullo ---- */
+const t_capullo = (() => {
+// Mundo capullo · vida
+// Un planeta envuelto en hilo de seda. Cada hilo es una cinta de verdad que da la vuelta entera por encima de unos y por
+// debajo de otros, con el brillo alargado de la seda; por los huecos se escapa la luz tibia de dentro. Hay gotas de
+// rocío, hebras sueltas que se mecen en el espacio y, si vive alguien, casitas-capullo y farolillos que van y vienen
+// por los hilos como teleféricos.
+
+const VARS = [
+  {
+    id: 'dorada', v: 0, nombre: 'Seda dorada', peso: 28, hilos: 270, ancho: [0.0045, 0.0125], rocio: 90, sueltas: 16,
+    pals: [ // seda, seda en sombra, luz de dentro, hilo especial
+      { s: 0xf0c46a, o: 0x8a5a24, l: 0xff9a3c, e: 0xfff0c0 },
+      { s: 0xe8b48c, o: 0x7a4438, l: 0xff7a5a, e: 0xffe4c8 },
+      { s: 0xd9c6ea, o: 0x5a467e, l: 0xffa66a, e: 0xfff0e0 },
+    ],
+  },
+  {
+    id: 'telarana', v: 1, nombre: 'Telaraña con rocío', peso: 24, hilos: 60, ancho: [0.0032, 0.0055], rocio: 620, sueltas: 20,
+    pals: [
+      { s: 0xd4dcf0, o: 0x4a5478, l: 0x7a8cff, e: 0xffffff },
+      { s: 0xd8cdf0, o: 0x54427e, l: 0xb07cff, e: 0xfff0ff },
+      { s: 0xc8e4e0, o: 0x3a6468, l: 0x4ae0c8, e: 0xf0fffa },
+    ],
+  },
+  {
+    id: 'rojo', v: 2, nombre: 'Hilo rojo', peso: 24, hilos: 240, ancho: [0.0045, 0.0115], rocio: 60, sueltas: 12,
+    pals: [
+      { s: 0xeee4da, o: 0x7c6a72, l: 0xff8a7a, e: 0xff2038 },
+      { s: 0xcdbfe4, o: 0x5c4c84, l: 0xf08ac8, e: 0xff2a5a },
+      { s: 0x3c3448, o: 0x17131f, l: 0xc85070, e: 0xff3040 },
+    ],
+  },
+  {
+    id: 'crisalida', v: 3, nombre: 'Crisálida', peso: 24, hilos: 105, ancho: [0.0040, 0.0120], rocio: 70, sueltas: 8,
+    pals: [
+      { s: 0x9ad0a8, o: 0x2c5c4c, l: 0xffe07a, e: 0xf8ffd8, a: 0xff7a2e },
+      { s: 0xc0a0e8, o: 0x50347c, l: 0xffb4e4, e: 0xfff0fa, a: 0x5a6cff },
+      { s: 0x90b8e8, o: 0x2c4478, l: 0x9af0ff, e: 0xf0fcff, a: 0xc850ff },
+    ],
+  },
+];
+
+// Recorrido de un hilo: s va de 0 a 1. aC: radio, separación del ecuador del hilo, amplitud y frecuencia del vaivén arriba-abajo.
+// aD: tipo (0 vuelta, 1 hebra suelta), fase, largo o número de festones, comba de los festones.
+const CAMINO = /* glsl */`
+uniform float uTime;uniform float uAlarga;
+vec3 camino(vec3 e,vec3 u,vec4 c,vec4 d,float s){
+  vec3 v=cross(e,u);vec3 p;
+  if(d.x<0.5){
+    float a=s*6.2831853;float del=clamp(c.y+d.w*(1.0-abs(cos(a*d.z*0.5))),-0.999,0.999);
+    p=((u*cos(a)+v*sin(a))*sqrt(1.0-del*del)+e*del)*(c.x+c.z*sin(a*c.w+d.y));
+  }else{
+    float t=uTime*0.22+d.y;float l=d.z*s;float m=s*s;
+    p=u*(0.985+l*(0.62-0.12*s))+e*(0.55*l*s+0.16*m*sin(t+s*3.4)+0.05*m*sin(t*2.3+s*8.0))+v*(0.15*m*cos(t*0.8+s*2.8)+0.35*l*s*sin(d.y*3.0));
+  }
+  p.y*=uAlarga;return p;
+}`;
+const HILO_VERT = /* glsl */`
+attribute vec3 aE;attribute vec3 aU;attribute vec4 aC;attribute vec4 aD;attribute vec4 aX;varying vec3 vT;varying vec3 vLado;varying vec3 vRad;varying vec3 vW;varying vec2 vS;varying vec4 vX;varying float vR;
+#CAMINO
+void main(){
+  float s=position.x;vec3 p=camino(aE,aU,aC,aD,s);vec3 t=camino(aE,aU,aC,aD,s+0.004)-camino(aE,aU,aC,aD,s-0.004);
+  float R=length(modelMatrix[0].xyz);vec4 w=modelMatrix*vec4(p,1.0);vT=normalize(mat3(modelMatrix)*t);vec3 V=cameraPosition-w.xyz;float di=length(V);vLado=normalize(cross(vT,V));
+  float an=aX.x*R*(aD.x>0.5?(1.0-0.75*s):1.0);float px=di/(projectionMatrix[1][1]*430.0);vR=min(1.0,an/(px*0.62));an=max(an,px*0.62);
+  w.xyz+=vLado*position.y*an;vRad=normalize(mat3(modelMatrix)*p);vW=w.xyz;vS=vec2(s,position.y);vX=aX;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const HILO_FRAG = /* glsl */`
+uniform vec3 uSeda;uniform vec3 uOsc;uniform vec3 uLuz;uniform vec3 uEsp;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform float uTela;varying vec3 vT;varying vec3 vLado;varying vec3 vRad;varying vec3 vW;varying vec2 vS;varying vec4 vX;varying float vR;
+void main(){
+  vec3 V=normalize(cameraPosition-vW);vec3 L=normalize(uLightDir);vec3 T=normalize(vT);float x=clamp(vS.y,-1.0,1.0); // con MSAA la coordenada se sale en los hilos finos
+  vec3 N=normalize(normalize(vLado)*x+V*sqrt(max(1.0-x*x,0.05)));
+  float hebra=0.5+0.5*sin(vS.x*900.0*vX.w+x*3.0);
+  T=normalize(T+vLado*(hebra-0.5)*0.22);
+  float ra=dot(vRad,L);float dia=smoothstep(-0.18,0.30,ra);float tl=dot(T,L);float di=sqrt(max(1.0-tl*tl,0.0))*(0.35+0.65*max(dot(N,L),0.0));
+  vec3 H=normalize(L+V);float th=dot(T,H);float sp=pow(max(1.0-th*th,0.0),46.0);float sp2=pow(max(1.0-th*th,0.0),9.0);
+  vec3 c=mix(uOsc,uSeda,vX.y);c*=0.80+0.20*hebra;c*=1.0-0.35*x*x;
+  vec3 r=c*(uLightColor*(di*0.78+sp2*0.16)*dia+0.030)+uLightColor*mix(uSeda,vec3(1.0),0.45)*sp*0.55*dia*vX.y;
+  // luz de dentro: los hilos hondos la cogen de lleno y los de arriba solo por los cantos
+  float ab=1.0-vX.y;float lam=0.5+0.5*sin(dot(vRad,vec3(3.1,2.3,-2.7))+uTime*0.10);
+  r+=(c*0.55+uLuz*0.10)*uLuz*(0.05+1.35*ab*ab+0.34*x*x)*(0.30+0.95*lam)*(1.0-0.70*dia);
+  r+=(uLuz*0.6+uSeda*0.4)*uTela*(0.05+0.13*lam)*(1.0-dia);
+  float fr=pow(clamp(1.0-max(dot(vRad,V),0.0),0.0,1.0),2.5);r+=c*uLightColor*fr*0.30*smoothstep(-0.5,0.1,ra);
+  if(vX.z>0.5){float pu=0.5+0.5*sin(vS.x*18.0-uTime*0.7);float pul=pu*pu*pu*pu;r=uEsp*(0.42+0.55*di*dia+1.25*pul*(0.55+0.45*(1.0-dia)))+uLightColor*sp*0.35*dia;}
+  r=mix(r,uOsc*0.25*(dia+0.12),(1.0-vR)*0.55*step(vX.z,0.5));
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const NUCLEO_VERT = /* glsl */`
+varying vec3 vVo;varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;uniform float uAlarga;
+void main(){vVo=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz-position;vObj=position;vec3 p=position;p.y*=uAlarga;vec3 n=normalize(vec3(position.x,position.y/uAlarga,position.z));vWorldN=normalize(mat3(modelMatrix)*n);vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const NUCLEO_FRAG = /* glsl */`
+uniform vec3 uSeda;uniform vec3 uOsc;uniform vec3 uLuz;uniform vec3 uEsp;uniform vec3 uEje[5];uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;uniform vec3 uCivColor;uniform float uCiv;uniform vec3 uAla;
+varying vec3 vVo;varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;
+#RUIDO
+#UTIL
+void main(){
+  vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
+  float w1=snoise(n*2.2+uOff);float w2=snoise(n*3.1+uOff.yzx);
+  // borra de seda: madejas en cinco direcciones, unas tapan a otras
+  float tapa=0.0;float br=0.0;vec3 Tm=uEje[0];float de=mxDetalle(n,42.0);
+  for(int i=0;i<HEBRAS;i++){
+    vec3 e=uEje[i];float a=asin(clamp(dot(n,e),-1.0,1.0));float f=a*FREC+w1*1.5+float(i)*3.7;float h=0.5+0.5*sin(f)*0.6+0.4*sin(f*2.7+w2*3.0)*0.5;
+    float m=smoothstep(CUBRE,CUBRE+0.32,h+0.28*snoise(n*1.7+float(i)*9.0+uOff));float fino=0.72+0.28*sin(a*330.0+w2*6.0)*de;
+    if(m>0.01){br=mix(br,fino*(0.55+0.09*float(i)),m);Tm=mix(Tm,cross(e,n),m);tapa=max(tapa,m*(0.82+0.18*fino));}
+  }
+  vec3 T=normalize(mat3(1.0)*Tm+1e-4);float ra=dot(N,L);float dia=smoothstep(-0.18,0.30,ra);
+  vec3 c=mix(uOsc*0.8,uSeda*0.72,br);
+  vec3 r=c*(uLightColor*max(ra+0.10,0.0)*0.62+0.022);
+  // luz interior: respira despacio y se cuela por los huecos
+  float mu=max(dot(N,V),0.0);float res=0.86+0.14*sin(uTime*0.42);float lam=0.5+0.5*sin(dot(N,vec3(3.1,2.3,-2.7))+uTime*0.10);float lu=(0.25+0.75*lam)*(0.62+0.38*snoise(n*1.3+uOff+vec3(0.0,uTime*0.03,0.0)));
+  float hue=1.0-tapa;vec3 den=mix(uLuz,vec3(1.0),0.18*lu)*(0.18+1.75*lu)*res;
+  #if VAR==3
+    // al trasluz, algo más adentro: alas plegadas a los lados de la costura, que se mueven apenas
+    float an=atan(n.x*sign(n.z+1e-5),abs(n.z)); // una costura delante y otra detrás
+    vec3 ni=normalize(n-normalize(vVo)*0.34);float ai=atan(ni.x*sign(ni.z+1e-5),abs(ni.z));vec2 q=vec2(max(abs(ai)*0.62-0.04,0.0),ni.y*0.84+0.02);float te=atan(q.y,q.x)+0.035*sin(uTime*0.35)*sign(q.y),ro=length(q);
+    float r1=0.94*sqrt(max(sin((te+0.10)*2.05),0.0))*(0.80+0.20*cos((te-0.72)*3.0)),r2=0.70*sqrt(max(sin((0.04-te)*1.95),0.0))*(1.0+0.035*cos(te*34.0));float rm=te>0.0?r1:r2;float d=ro/max(rm,0.02);
+    float al=smoothstep(1.02,0.97,d)*step(0.04,rm);float ner=mxLinea(sin(te*(te>0.0?10.5:12.5))*0.095*ro,0.0055)*smoothstep(0.05,0.2,ro);ner=max(ner,mxLinea(d-0.50-0.05*sin(te*21.0),0.012));
+    float mar=smoothstep(0.80,0.87,d);float pu=smoothstep(0.42,0.20,length(vec2(fract(te*(te>0.0?6.7:8.0))-0.5,(d-0.925)*9.0)));float oj=length(vec2((te-(te>0.0?0.78:-0.80))*ro,ro-(te>0.0?0.52:0.44)*1.05));
+    vec3 ala=mix(uAla*0.42,uAla*1.05,smoothstep(0.05,0.75,d));ala=mix(ala,uLuz*1.1,smoothstep(0.105,0.085,oj));ala=mix(ala,uOsc*0.03,smoothstep(0.075,0.060,oj));ala=mix(ala,uEsp*1.3,smoothstep(0.030,0.018,oj));
+    ala=mix(ala,uOsc*0.05,clamp(mar+ner,0.0,1.0)*0.92);ala=mix(ala,uEsp*1.1,pu*mar);
+    den*=0.26+0.34*mu*mu;den=mix(den,ala*(0.8+0.2*res),al);float cu=smoothstep(0.075,0.05,abs(ai)*0.74+0.30*max(abs(ni.y)-0.34,0.0));den=mix(den,uOsc*0.05,cu);
+    // la costura por la que va a abrirse: una grieta de luz con ramas cortas
+    float s1=0.10*snoise(vec3(n.y*2.4,uOff.x,0.0))+0.045*snoise(vec3(n.y*8.0,uOff.y,3.0))+0.018*snoise(vec3(n.y*23.0,uOff.z,7.0));float cr=abs(an-s1);
+    float largo=smoothstep(0.86,0.30,abs(n.y-0.16));float gri=smoothstep(1.0,0.35,cr/(0.010+0.040*largo*(0.7+0.3*snoise(vec3(n.y*11.0,uOff))))) *step(0.02,largo);
+    float rama=mxLinea(snoise(vec3(an*7.0,n.y*5.0,uOff.x)),0.028)*smoothstep(0.42*largo,0.02,cr)*largo;gri=max(gri,rama*0.8);
+    float halo=exp(-cr*6.5)*largo;r=mix(r,r*0.55,smoothstep(0.10,0.03,cr)*largo);r+=uLuz*halo*0.34*res*(1.0-0.5*dia);r+=mix(uLuz,vec3(1.0),0.55)*gri*2.3*res;hue=max(hue,0.86);
+  #elif VAR==1
+    hue=0.30+0.45*hue;den*=0.055*(0.30+0.70*mu*mu);
+    vec3 v=voronoi(n*3.4+uOff);float lu2=step(0.42,v.z)*(0.6+0.4*sin(uTime*0.5+v.z*30.0));den+=uLuz*lu2*(0.30*pow(clamp(1.0-v.x*1.9,0.0,1.0),2.0)+1.1*pow(clamp(1.0-v.x*3.6,0.0,1.0),3.0)); // candiles dentro
+  #endif
+  r+=den*hue*(1.0-0.45*dia)*(0.45+0.55*mu);r+=uSeda*uLuz*(0.02+0.10*lu)*tapa*(1.0-0.6*dia);
+  if(uCiv>1.5){vec3 z=voronoi(n*19.0+uOff);r+=uCivColor*smoothstep(0.17,0.05,z.x)*step(1.0-0.11*uCiv,z.z)*(1.0-0.8*dia)*1.3*mix(0.35,1.0,mxDetalle(n,18.0));}
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Rocío y farolillos: puntos colocados sobre un hilo (los farolillos avanzan por él)
+const GOTA_VERT = /* glsl */`
+attribute vec3 aE;attribute vec3 aU;attribute vec4 aC;attribute vec4 aD;attribute vec4 aG;uniform float uPx;uniform vec3 uLightDir;varying vec4 vG;varying float vB;varying float vDia;
+#CAMINO
+void main(){
+  float s=fract(aG.x+uTime*aG.y);vec3 p=camino(aE,aU,aC,aD,s);p*=1.0+aG.z*0.35;vec4 w=modelMatrix*vec4(p,1.0);vec3 N=normalize(mat3(modelMatrix)*p);vec3 V=normalize(cameraPosition-w.xyz);vec3 L=normalize(uLightDir);
+  vDia=smoothstep(-0.15,0.2,dot(N,L));vec3 f=normalize(N+0.55*vec3(sin(aG.w*61.0),sin(aG.w*37.0),sin(aG.w*83.0)));vB=pow(max(dot(f,normalize(L+V)),0.0),16.0);vG=aG;
+  vec4 mv=viewMatrix*w;gl_PointSize=clamp(aG.z*uPx*projectionMatrix[1][1]/-mv.z*(aG.y==0.0?2.6:3.4),1.5,30.0);gl_Position=projectionMatrix*mv;
+}`;
+const GOTA_FRAG = /* glsl */`
+uniform vec3 uEsp;uniform vec3 uLuz;uniform vec3 uCivColor;uniform vec3 uLightColor;uniform float uTime;varying vec4 vG;varying float vB;varying float vDia;
+void main(){
+  vec2 q=gl_PointCoord-0.5;float d=length(q);if(d>0.5)discard;
+  if(vG.y!=0.0){float a=smoothstep(0.17,0.08,d)*1.7+pow(max(1.0-d*2.0,0.0),2.4)*0.6;gl_FragColor=vec4(uCivColor*a*mix(1.0,0.45,vDia),a);}
+  else{ // gota: borde, brillo arriba y un destello en cruz cuando pilla la luz
+    float cu=smoothstep(0.20,0.17,d);float bo=smoothstep(0.10,0.18,d)*cu;float br=smoothstep(0.07,0.02,length(q-vec2(-0.05,-0.06)));
+    vec2 a=abs(q);float es=(exp(-a.y*90.0)*exp(-a.x*8.0)+exp(-a.x*90.0)*exp(-a.y*8.0))*smoothstep(0.5,0.25,d)*vB*1.6;
+    vec3 c=mix(uLuz*0.25,uEsp*uLightColor,vDia)*(bo*0.35+cu*0.10)+uEsp*uLightColor*(br*0.9*vDia+es*1.4);gl_FragColor=vec4(c,1.0);
+  }
+  #include <colorspace_fragment>
+}`;
+
+const CASA_VERT = /* glsl */`
+varying vec3 vN;varying vec3 vL2;varying vec3 vRad;varying vec3 vW;
+void main(){mat4 m=modelMatrix*instanceMatrix;vL2=position;vN=normalize(mat3(m)*normal);vec4 w=m*vec4(position,1.0);vW=w.xyz;vRad=normalize(w.xyz-modelMatrix[3].xyz);gl_Position=projectionMatrix*viewMatrix*w;}`;
+const CASA_FRAG = /* glsl */`
+uniform vec3 uSeda;uniform vec3 uOsc;uniform vec3 uCivColor;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uViva;varying vec3 vN;varying vec3 vL2;varying vec3 vRad;varying vec3 vW;
+void main(){
+  vec3 L=normalize(uLightDir);float dia=smoothstep(-0.12,0.25,dot(vRad,L));float an=atan(vL2.z,vL2.x);float hi=0.75+0.25*sin(vL2.y*42.0+an*2.0);
+  vec3 c=mix(uOsc,uSeda,hi)*(max(dot(normalize(vN),L),0.0)*uLightColor*dia*0.8+0.04);
+  float ve=smoothstep(0.30,0.24,length(vec2(fract(an*0.4775)-0.5,(vL2.y-0.05)*0.62)));c+=uCivColor*uViva*(ve*mix(1.9,0.7,dia)+hi*0.22*(1.0-dia));
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+
+return {
+  id: 'capullo',
+  nombre: 'Mundo capullo',
+  familia: 'vida',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 6,
+  descripcionCorta: 'Envuelto en seda hasta las cejas, con una luz tibia que se cuela entre los hilos.',
+  epitetos: ['de Seda', 'el Arropado', 'del Ovillo', 'de la Madeja', 'de los Mil Hilos', 'el Tejido', 'de la Rueca', 'del Rocío'],
+  radioKm: [1500, 5600],
+  lunas: [0, 4],
+  lunaPesos: { rocosa: 5, helada: 3, exotica: 3 },
+  civilizacion: [26, 12, 24, 20, 11, 7],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals);
+    const hilos = rng.int(2, 90), km = rng.int(3, 98) * 1000, cri = V.id === 'crisalida', tela = V.id === 'telarana', rojo = V.id === 'rojo';
+    const desc = [
+      'Alguien, o algo, lo envolvió con mucho cuidado y luego se fue sin hacer ruido.',
+      'Los hilos pasan por encima y por debajo unos de otros, y no hay un solo nudo mal hecho.',
+      'La luz de dentro no es lava ni fuego: es más bien como dejar encendida la lámpara del pasillo.',
+      'En {lugar} el viento toca los hilos y el planeta entero afina antes de dormir.',
+      'Si tiras de una hebra suelta, se mueve algo muy lejos, y ese algo te devuelve el tirón con educación.',
+      'Es el sitio más silencioso del sector. Las botas ni suenan: se hunden un poco, como en una manta.',
+    ];
+    if (cri) desc.push('Dentro hay alas. Se mueven poco, lo justo para saber que falta menos que ayer.', 'La grieta de {lugar} ha crecido un palmo este siglo. Nadie tiene prisa, y menos quien está dentro.');
+    if (tela) desc.push('Cada mañana amanece con una gota en cada cruce. Se las conoce por el nombre.');
+    if (rojo) desc.push('Entre tantos hilos pálidos hay uno rojo. No empieza ni acaba aquí: solo pasa.');
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(12, 34)), gravedad: +rng.range(0.15, 0.7).toFixed(2), duracionDia: +rng.range(20, 52).toFixed(1), habitabilidad: rng.int(38, 82),
+        radioKm: Math.round(rng.range(1500, 5600)),
+        atmosfera: 'tibia y mullida, con pelusa en suspensión',
+        descripcion: desc,
+        lugares: ['el Ovillo Mayor', 'el Hilo que Falta', 'el Cruce de las Gotas', 'la Madeja del Sur', 'el Telar Quieto', 'el Hueco de la Lámpara', 'la Hebra Suelta'],
+        leyendas: [
+          'Dicen que si dos personas pisan el mismo hilo en lados opuestos del planeta, se acuerdan la una de la otra.',
+          'En {lugar} hay un botón cosido. Nadie sabe de qué abrigo.',
+          'La polilla que hiló este mundo volvía cada mil años a comprobar los nudos. Va con retraso.',
+          'Los viejos marinos remendaban aquí las velas; el remiendo duraba más que la nave.',
+          'Quien duerme en {lugar} sueña el final de un libro que todavía no ha empezado.',
+        ],
+        civFrases: [
+          'Viven en casitas colgadas de la seda y se visitan deslizándose por los hilos en farolillo.',
+          'Su correo es un tirón: uno, buenos días; dos, hay sopa; tres, ven cuando puedas.',
+          'Tejen sus mapas en vez de dibujarlos, y se los ponen de bufanda.',
+          'Las ciudades se mudan soltando un nudo y atándolo en otro sitio.',
+          'Tienen prohibidas las tijeras en todo el hemisferio norte. En el sur, solo mal vistas.',
+        ],
+        extras: { Variante: V.nombre, Hilo: `${km.toLocaleString('es-ES')} millones de km de seda`, 'Capas': `${hilos}`, [cri ? 'Falta para salir' : 'Nudos encontrados']: cri ? rng.pick(['poco', 'tres siglos o una tarde', 'lo que haga falta', 'ya casi']) : rng.pick(['ninguno', 'uno, y muy bonito', 'dos (uno es un lazo)']) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: 'seda', paleta: [pal.o, base.hsl(rng.range(0.05, 0.9), 0.2, 0.5), pal.s, pal.e === 0xff2038 ? 0xffffff : pal.e], rugosidad: 0.35, relieve: 0.3,
+          biomas: ['llanura de hilos', 'madejas colgantes', tela ? 'telas con rocío' : 'claro de luz interior'], liquido: tela ? { tipo: 'rocío', color: 0xb8d0ff, nivel: 0.08 } : null,
+          cielo: { dia: pal.s, horizonte: pal.l, noche: 0x140e20, estrellasDeDia: false }, niebla: { color: pal.s, densidad: 0.35 }, luzAmbiente: pal.o,
+          emisivo: { color: pal.l, intensidad: 0.7 }, flora: ['hilos que cuelgan', 'bulbos de seda'], rocas: ['columnas de hilo trenzado', 'arcos de seda', 'cupulas capullo'],
+          particulas: ['esporas de pelusa', tela ? 'gotas de rocio' : 'destellos tibios'], clima: ['brisa que afina los hilos'], sonido: ['cuerdas muy suaves', 'viento entre hilos'],
+          fauna: ['polillas voladoras', 'orugas reptantes'], vida: 0.5,
+        },
+      },
+      visual: {
+        k: V.v, pal, hilos: Math.round(V.hilos * rng.range(0.8, 1.15)), ancho: V.ancho, rocio: V.rocio, sueltas: V.sueltas, alarga: cri ? rng.range(1.12, 1.24) : 1,
+        rojos: rojo ? rng.int(5, 11) : V.v === 0 ? 2 : 0, telas: rng.int(5, 8), capas: rng.range(0.03, 0.06), off: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)],
+        atmo: { color: pal.l, strength: [0.20, 0.12, 0.18, 0.22][V.v], shell: 1.14, nightGlow: [0.10, 0.04, 0.10, 0.16][V.v] }, extent: 1.3, radioGravedad: 1.12, rings: 0.05, spin: rng.range(0.025, 0.055), tilt: rng.range(-0.35, 0.35), civColor: rng.pick([0xffd08a, 0xffe0a0, 0xffb878]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), V3 = () => new THREE.Vector3(...rng.dir());
+    const N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), mult = [1, 0.55, 0.28][N];
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CAMINO', CAMINO);
+    const com = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uSeda: { value: C(v.pal.s) }, uOsc: { value: C(v.pal.o) }, uLuz: { value: C(v.pal.l) }, uEsp: { value: C(v.pal.e) }, uAlarga: { value: v.alarga }, uTela: { value: v.k === 1 ? 1 : 0 }, uCivColor: { value: C(v.civColor) },
+    };
+    const ejes = [], eje0 = V3();
+    for (let i = 0; i < 5; i++) ejes.push(v.k === 3 ? new THREE.Vector3(rng.range(-0.5, 0.5), rng.range(0.6, 1), rng.range(-0.5, 0.5)).normalize() : i === 0 ? eje0 : V3());
+    const nuc = track(new THREE.ShaderMaterial({
+      vertexShader: NUCLEO_VERT, fragmentShader: inc(NUCLEO_FRAG), defines: { VAR: v.k, HEBRAS: v.k === 1 ? 2 : [5, 4, 3][N], FREC: v.k === 1 ? '9.0' : '15.0', CUBRE: ['0.42', '0.86', '0.42', '0.50'][v.k] },
+      uniforms: { ...com, uEje: { value: ejes }, uOff: { value: new THREE.Vector3(...v.off) }, uAla: { value: C(v.pal.a ?? v.pal.l) }, uCiv: { value: v.civ } },
+    }));
+    const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(0.985, Math.round(detail.seg * 0.75), Math.round(detail.seg * 0.375))), nuc); root.add(mesh);
+
+    // Lista de hilos: [eje, arranque, C, D, X] con X = ancho, claridad, especial, torsión
+    const H = [];
+    const hilo = (e, C4, D4, X4) => { const a = V3(); const u = a.addScaledVector(e, -a.dot(e)).normalize(); H.push([e, u, C4, D4, X4]); return H[H.length - 1]; };
+    if (v.k === 1) { // telarañas: radios y anillos con comba alrededor de varios centros
+      const cen = []; for (let i = 0; i < v.telas; i++) { let b = V3(), m = -1; for (let k = 0; k < 7; k++) { const d = V3(), s = cen.length ? Math.min(...cen.map(c => 1 - c.dot(d))) : 1; if (s > m) { m = s; b = d; } } cen.push(b); }
+      for (const c of cen) {
+        const K = rng.int(7, 10), alto = rng.range(1.012, 1.05), base = V3().addScaledVector(c, 0); base.addScaledVector(c, -base.dot(c)).normalize();
+        for (let k = 0; k < K; k++) { const e = base.clone().applyAxisAngle(c, k / K * Math.PI); hilo(e, [alto, 0, 0.004, 3, 0], [0, rng() * 6, 0, 0], [rng.range(...v.ancho), 0.9, 0, 0.4]); }
+        const R = Math.round(rng.int(13, 20) * (N === 2 ? 0.6 : 1)), abre = rng.range(0.55, 0.85), u = base.clone().applyAxisAngle(c, Math.PI / 2);
+        for (let r = 1; r <= R; r++) { const a = abre * Math.pow(r / R, 0.85); H.push([c, u, [alto + 0.002, Math.cos(a), 0.0, 1], [0, 0, 2 * K, (1 - Math.cos(a)) * 0.16], [v.ancho[0] * rng.range(0.7, 1), 0.85, 0, 0.3]]); }
+      }
+      for (let i = 0; i < Math.round(v.hilos * mult); i++) hilo(V3(), [rng.range(1.0, 1.05), rng.range(-0.5, 0.5), 0.006, rng.int(2, 5)], [0, rng() * 6, 0, 0], [rng.range(...v.ancho) * 0.8, 0.6, 0, 0.3]);
+    } else {
+      const n = Math.round(v.hilos * mult);
+      for (let i = 0; i < n; i++) {
+        const q = i / n, junto = v.k === 3 && rng.chance(0.74), e = junto ? new THREE.Vector3(1, rng.range(-0.3, 0.3) + rng.range(-0.2, 0.2), rng.range(-0.3, 0.3) + rng.range(-0.2, 0.2)).normalize() : v.k === 3 ? new THREE.Vector3(rng.range(-0.9, 0.9), rng.range(0.35, 1) * rng.sign(), rng.range(-0.9, 0.9)).normalize() : rng.chance(0.55) ? rng.pick(ejes).clone().addScaledVector(V3(), 0.42).normalize() : V3();
+        hilo(e, [0.992 + q * v.capas, junto ? rng.range(0.24, 0.93) * rng.sign() : rng.range(-0.72, 0.72) * Math.sqrt(rng()), rng.range(0.003, 0.010), rng.int(2, 7)], [0, rng() * 6.283, 0, 0], [rng.range(...v.ancho) * (N === 2 ? 1.6 : N === 1 ? 1.25 : 1), 0.45 + 0.55 * q, 0, rng.range(0.6, 1.4)]);
+      }
+      for (let i = 0; i < v.rojos; i++) hilo(V3(), [1.0 + v.capas + rng.range(0.012, 0.05), rng.range(-0.6, 0.6), rng.range(0.006, 0.02), rng.int(2, 5)], [0, rng() * 6.283, 0, 0], [v.ancho[1] * rng.range(0.62, 0.95), 1, 1, 1]);
+    }
+    const vueltas = H.length;
+    for (let i = 0; i < Math.round(v.sueltas * [1, 0.7, 0.5][N]); i++) hilo(V3(), [1, 0, 0, 0], [1, rng() * 6.283, rng.range(0.32, 0.8), 0], [v.ancho[1] * rng.range(0.4, 0.75), 0.95, v.k === 2 && i % 2 === 0 ? 1 : 0, 0.8]);
+    const SEG = [112, 72, 40][N], g = track(new THREE.InstancedBufferGeometry()), pos = new Float32Array((SEG + 1) * 6), ix = [];
+    for (let s = 0; s <= SEG; s++) { pos.set([s / SEG, -1, 0, s / SEG, 1, 0], s * 6); if (s < SEG) { const o = s * 2; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
+    const attr = (lista) => { const n = lista.length, a = { aE: new Float32Array(n * 3), aU: new Float32Array(n * 3), aC: new Float32Array(n * 4), aD: new Float32Array(n * 4) }; lista.forEach((h, i) => { a.aE.set(h[0].toArray(), i * 3); a.aU.set(h[1].toArray(), i * 3); a.aC.set(h[2].slice(0, 4), i * 4); a.aD.set(h[3], i * 4); }); return a; };
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(ix); g.instanceCount = H.length;
+    const A = attr(H); for (const k in A) g.setAttribute(k, new THREE.InstancedBufferAttribute(A[k], k === 'aE' || k === 'aU' ? 3 : 4));
+    g.setAttribute('aX', new THREE.InstancedBufferAttribute(new Float32Array(H.flatMap(h => h[4])), 4)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2);
+    const hm = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: inc(HILO_VERT), fragmentShader: HILO_FRAG, side: THREE.DoubleSide, uniforms: com }))); hm.name = 'hilos'; hm.frustumCulled = false; root.add(hm);
+
+    // rocío (quieto) y farolillos (recorren los hilos altos)
+    const altos = H.slice(Math.floor(vueltas * (v.k === 1 ? 0 : 0.7)), vueltas), sel = [], G4 = [];
+    for (let i = 0; i < Math.round(v.rocio * mult); i++) { sel.push(rng.pick(altos)); G4.push(rng(), 0, rng.range(0.0045, 0.010), rng()); }
+    for (let i = 0; i < Math.round([0, 0, 34, 90, 160, 260][v.civ] * mult); i++) { sel.push(rng.pick(altos)); G4.push(rng(), rng.range(0.002, 0.007) * rng.sign(), rng.range(0.008, 0.013), rng()); }
+    if (sel.length) {
+      const pg = track(new THREE.BufferGeometry()), B = attr(sel); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sel.length * 3), 3));
+      for (const k in B) pg.setAttribute(k, new THREE.BufferAttribute(B[k], k === 'aE' || k === 'aU' ? 3 : 4)); pg.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(G4), 4)); pg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.4);
+      const uPx = { value: 400 }, tam = new THREE.Vector2(), pts = new THREE.Points(pg, track(new THREE.ShaderMaterial({ vertexShader: inc(GOTA_VERT), fragmentShader: GOTA_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...com, uPx } })));
+      pts.onBeforeRender = (r) => { const rt = r.getRenderTarget(); uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; pts.name = 'gotas'; pts.renderOrder = 4; root.add(pts);
+    }
+    // casitas-capullo
+    const nC = Math.round([0, 5, 22, 52, 84, 120][v.civ] * mult);
+    if (nC) {
+      const cg = track(new THREE.SphereGeometry(1, 10, 8)), im = track(new THREE.InstancedMesh(cg, track(new THREE.ShaderMaterial({ vertexShader: CASA_VERT, fragmentShader: CASA_FRAG, uniforms: { ...com, uViva: { value: v.civ > 1 ? 1 : 0 } } })), nC));
+      const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), p = new THREE.Vector3(), foc = Array.from({ length: 2 + v.civ }, V3);
+      for (let i = 0; i < nC; i++) { p.copy(rng.pick(foc)).addScaledVector(V3(), rng.range(0.05, 0.42)).normalize(); Q.setFromUnitVectors(Y, p); const t = rng.range(0.013, 0.024); S.set(t * 0.72, t * 1.25, t * 0.72); p.multiplyScalar(1.0 + v.capas + 0.012); p.y *= v.alarga; M.compose(p, Q, S); im.setMatrixAt(i, M); }
+      im.name = 'casitas'; im.frustumCulled = false; root.add(im);
+    }
+    return { root, mesh };
+  },
+};
+
+})();
+
+/* ---- tipo: islas-flotantes ---- */
+const t_islas_flotantes = (() => {
+// Islas flotantes · vida
+// Un mar de nubes sin fondo y, encima, un archipiélago que nadie sujeta: rocas en cono invertido con prado, árboles, lago
+// y cascadas que se deshacen antes de llegar abajo. Las islas se mecen, dan sombra a las nubes y se unen con arcoíris; si
+// hay vecinos, también con puentes colgantes, molinos, farolillos que suben y barcos de vela que van por el aire.
+
+const VARS = [
+  {
+    id: 'esmeralda', v: 0, nombre: 'Esmeralda', peso: 26, arbol: 'copa',
+    pals: [
+      { n: 0xf4f6ff, so: 0x7c86c8, fo: 0x4c5ab0, oc: 0xffa27a, h1: 0x4e8f3a, h2: 0x9cc453, r1: 0x6e5a4e, r2: 0xb09a84, ag: 0x3fc0c8, a: [0x2f7a3c, 0x5fa83e, 0x8cc04a], ci: 0x8fb8ff },
+      { n: 0xf2f0ff, so: 0x8a78c8, fo: 0x5a48a8, oc: 0xff8fa0, h1: 0x2f8a5c, h2: 0x86d08a, r1: 0x4e4a64, r2: 0x948cb0, ag: 0x4ad0e0, a: [0x1f7a5a, 0x3fa878, 0xa0d870], ci: 0xa89aff },
+    ],
+  },
+  {
+    id: 'cerezo', v: 1, nombre: 'Cerezo en flor', peso: 24, arbol: 'copa',
+    pals: [
+      { n: 0xffeef2, so: 0xb487c0, fo: 0x7a4c9c, oc: 0xff9a86, h1: 0x6a9a4e, h2: 0xb6cf72, r1: 0x5c4a58, r2: 0xa08a98, ag: 0x7ac8e0, a: [0xff9ec4, 0xffc4da, 0xf87ab0], ci: 0xffb4d8 },
+      { n: 0xf6f0ff, so: 0x9a86cc, fo: 0x5c4c9c, oc: 0xffb08a, h1: 0x5c9468, h2: 0xa8d49a, r1: 0x524c60, r2: 0x968ea8, ag: 0x86d0f0, a: [0xffffff, 0xffd4e8, 0xffa8d0], ci: 0xd8b8ff },
+    ],
+  },
+  {
+    id: 'cristal', v: 2, nombre: 'Islas de cristal', peso: 18, arbol: 'cristal',
+    pals: [
+      { n: 0xc8b4ff, so: 0x4c3a94, fo: 0x8a4cff, oc: 0xff7ad0, h1: 0x2c5c74, h2: 0x4aa8a0, r1: 0x2a2244, r2: 0x5c4c8c, ag: 0x8af0ff, a: [0xb07aff, 0x7ae8ff, 0xff8ae0], ci: 0x9a7aff },
+      { n: 0xa8d4f4, so: 0x2c4c8c, fo: 0x2ad0d8, oc: 0xffa0c0, h1: 0x2a4c6c, h2: 0x5c8cc0, r1: 0x1e2a44, r2: 0x4c648c, ag: 0xb0fff0, a: [0x6affd8, 0x8ac0ff, 0xd8a0ff], ci: 0x6ac8ff },
+    ],
+  },
+  {
+    id: 'ruinas', v: 3, nombre: 'Ruinas flotantes', peso: 18, arbol: 'cipres',
+    pals: [
+      { n: 0xffeed0, so: 0x9a7494, fo: 0x6a4a80, oc: 0xff9450, h1: 0x7c8a3e, h2: 0xc8b85c, r1: 0x8c7058, r2: 0xd8c09a, ag: 0x4ab8a8, a: [0x3c6a3c, 0x5c8040, 0x8a9a48], ci: 0xffd09a },
+      { n: 0xf0f0ea, so: 0x6c84a4, fo: 0x40607c, oc: 0xffa078, h1: 0x5c8260, h2: 0xa8b878, r1: 0x787470, r2: 0xc4c0b4, ag: 0x58b8c8, a: [0x2c5c4c, 0x4c7c58, 0x7c9c5c], ci: 0xb0d0e0 },
+    ],
+  },
+  {
+    id: 'otono', v: 4, nombre: 'Otoño', peso: 18, arbol: 'copa',
+    pals: [
+      { n: 0xfff2e2, so: 0x8c80b4, fo: 0x5c5090, oc: 0xff8c5c, h1: 0x64862f, h2: 0xc8b044, r1: 0x5c4a44, r2: 0xa08874, ag: 0x4aa8c8, a: [0xe8702a, 0xf2b03a, 0xc83c34], ci: 0xffc890 },
+      { n: 0xeef2ff, so: 0x7488bc, fo: 0x485c98, oc: 0xffa06a, h1: 0x5a8048, h2: 0xb8b05c, r1: 0x4c4850, r2: 0x928a90, ag: 0x5cb8d8, a: [0xd84a3a, 0xf08a3a, 0xf8cc58], ci: 0xb8ccff },
+    ],
+  },
+];
+
+const NUBES = /* glsl */`
+uniform vec3 uOff;uniform float uTime;
+vec2 mar(vec3 n,int oct){ // cúmulos: lomos redondos y valles marcados. x = altura, y = la misma sin el detalle fino
+  vec3 q=n*1.7+uOff.zxy;float w=snoise(q);vec3 p=n*2.5+uOff+vec3(uTime*0.006,0.0,uTime*0.004)+0.24*vec3(w,snoise(q+5.3),0.0);float s=0.0,g=0.0,a=0.56*(0.50+0.50*smoothstep(-0.45,0.35,w)); // unas zonas llanas y otras de cúmulos
+  
+  for(int i=0;i<5;i++){if(i>=oct)break;g=s;s+=a*abs(snoise(p));p=p*2.17+vec3(1.7,9.2,4.1);a*=0.47;}
+  return vec2(s,g);
+}`;
+const MAR_VERT = /* glsl */`
+#RUIDO
+#NUBES
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying float vEsc;
+void main(){float h=mar(position,2).x;vObj=position;vec3 p=position*(0.976+0.066*h);vWorldN=normalize(mat3(modelMatrix)*position);vEsc=length(modelMatrix[0].xyz);vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const MAR_FRAG = /* glsl */`
+uniform vec3 uNube;uniform vec3 uSombra;uniform vec3 uFondo;uniform vec3 uOcaso;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uLo;uniform vec4 uSom[NS];uniform float uLumi;
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying float vEsc;
+#RUIDO
+#UTIL
+#NUBES
+void main(){
+  vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);float mu=max(dot(N,V),0.0);
+  vec2 hh=mar(n,OCT);float h=hh.x;float hl=mar(normalize(n+uLo*0.035),OCT-1).x;
+  float ra=dot(N,L);float dia=smoothstep(-0.20,0.30,ra);float cu=(hh.y-hl)*sqrt(max(1.0-ra*ra,0.0));float tapa=clamp(-cu*3.4,0.0,1.0);
+  float lam=clamp((ra+cu*3.6)*0.62+0.38,0.0,1.0);float lz=clamp(lam*(1.0-0.62*tapa)*(0.50+0.95*h),0.0,1.0);
+  float som=0.0;for(int i=0;i<NS;i++){vec4 s=uSom[i];if(s.w>0.0){float d=distance(n,s.xyz);som=max(som,smoothstep(s.w*1.22,s.w*0.55,d));}}
+  lz*=1.0-0.60*som;
+  vec3 oc=mix(vec3(1.0),uOcaso*1.18,smoothstep(0.52,0.05,ra)*0.85);
+  vec3 c=mix(uSombra*0.60,uNube*0.74,smoothstep(0.06,0.86,lz))*oc*uLightColor*dia;
+  float hondo=smoothstep(0.34,0.02,h);                                    // luz que sube por los valles entre nubes
+  c+=uFondo*(0.030+uLumi*(0.10+0.62*hondo*hondo)*(0.75+0.25*sin(uTime*0.3+h*9.0)))*(1.0-0.80*dia);
+  c+=uSombra*0.045*(0.5+h)*(1.0-dia);
+  float bor=1.0-mu;c+=uNube*uOcaso*uLightColor*bor*bor*bor*0.34*smoothstep(-0.35,0.25,ra);
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+const VELO_FRAG = /* glsl */`
+uniform vec3 uNube;uniform vec3 uSombra;uniform vec3 uFondo;uniform vec3 uOcaso;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uOff;uniform float uTime;uniform float uLumi;
+varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
+#RUIDO
+void main(){
+  vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);float mu=max(dot(N,V),0.0);float ra=dot(N,normalize(uLightDir));float dia=smoothstep(-0.20,0.30,ra);
+  vec3 p=n*vec3(2.1,3.4,2.1)+uOff.yzx+vec3(uTime*0.012,0.0,-uTime*0.008);float w=snoise(p);float a=snoise(p*2.4+w*0.6)*0.55+w*0.55+snoise(p*5.3+w)*0.22;
+  float al=smoothstep(0.10,0.85,a)*0.80*smoothstep(0.0,0.16,mu);
+  vec3 c=mix(uSombra*0.7,uNube*0.82,smoothstep(0.1,0.9,a))*mix(vec3(1.0),uOcaso*1.15,smoothstep(0.5,0.05,ra)*0.85)*uLightColor*dia+uFondo*0.10*uLumi*(1.0-dia)+uSombra*0.03;
+  gl_FragColor=vec4(c,al*mix(0.45,1.0,dia));
+  #include <colorspace_fragment>
+}`;
+
+const MECE = /* glsl */`
+uniform float uTime;float mece(float f){return 0.0065*sin(uTime*0.45+f)+0.0025*sin(uTime*0.83+f*2.3);}`;
+const ISLA_VERT = /* glsl */`
+attribute float aAgua;attribute vec4 aIsla;attribute vec2 aSem;varying vec3 vP;varying vec3 vNl;varying vec3 vNw;varying vec3 vUp;varying vec3 vW;varying float vAgua;varying vec2 vSem;varying float vEsc;
+#MECE
+void main(){
+  vec4 q=instanceMatrix*vec4(position,1.0);q.xyz+=aIsla.xyz*mece(aIsla.w);vP=position;vNl=normal;vAgua=aAgua;vSem=aSem;vEsc=length(modelMatrix[0].xyz);
+  mat3 I=mat3(instanceMatrix);vec3 n=normal/vec3(dot(I[0],I[0]),dot(I[1],I[1]),dot(I[2],I[2]));vNw=normalize(mat3(modelMatrix)*(I*n));vUp=normalize(mat3(modelMatrix)*aIsla.xyz);
+  vec4 w=modelMatrix*q;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const ISLA_FRAG = /* glsl */`
+uniform vec3 uH1;uniform vec3 uH2;uniform vec3 uR1;uniform vec3 uR2;uniform vec3 uAgua;uniform vec3 uNube;uniform vec3 uSombra;uniform vec3 uOcaso;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCima;uniform float uTime;uniform vec3 uCivColor;uniform float uCiv;
+varying vec3 vP;varying vec3 vNl;varying vec3 vNw;varying vec3 vUp;varying vec3 vW;varying float vAgua;varying vec2 vSem;varying float vEsc;
+#RUIDO
+#UTIL
+void main(){
+  vec3 L=normalize(uLightDir),V=normalize(cameraPosition-vW),U=normalize(vUp);float s=vSem.x;float agu=clamp(vAgua,0.0,1.0);vec3 q=vP*2.6+s*31.0;float px=mxDetalle(vP,9.0);
+  float n1=snoise(q),n2=snoise(q*vec3(3.4,4.6,3.4)+7.0)*px;float ny=normalize(vNl).y;
+  float arriba=smoothstep(0.22,0.50,ny+0.16*n1+0.10*n2)*step(-0.16,vP.y);
+  vec3 N=mxRelieve(normalize(vNw),vW,(mix(n2*0.07+n1*0.12,n1*0.010,arriba))*vSem.y*vEsc,0.8*(1.0-agu)*mxDetalle(vP,5.0));
+  float ra=dot(U,L);float dia=smoothstep(-0.17,0.16,ra);
+  float est=sin(vP.y*21.0+n1*2.2+s*9.0);vec3 roca=mix(uR1,uR2,clamp(0.46+0.26*est+0.34*n2,0.0,1.0));roca*=mix(0.62,1.0,smoothstep(-1.15,-0.10,vP.y));
+  roca=mix(roca,uH1*0.8,smoothstep(-0.42,-0.06,vP.y+0.16*n1+0.14*n2)*0.75);                          // musgo que cuelga del borde
+  vec3 hier=mix(uH1,uH2,smoothstep(0.18,0.82,0.5+0.62*n1+0.10*n2));hier=mix(hier,mix(uR1,uR2,0.6+0.4*n2),smoothstep(0.94,0.76,ny+0.05*n2)*smoothstep(0.10,0.18,vP.y));hier=mix(hier,uCima,smoothstep(0.33,0.38,vP.y+0.035*n2));
+  vec3 c=mix(roca,hier,arriba);c=mix(c,uAgua*0.55,agu*arriba);
+  float dif=max(dot(N,L),0.0);vec3 oc=mix(vec3(1.0),uOcaso*1.15,smoothstep(0.45,0.03,ra)*0.8);
+  float reb=max(-dot(N,U),0.0)*0.55+0.18;                                                            // las nubes devuelven luz por debajo
+  vec3 r=c*(uLightColor*oc*dif*smoothstep(-0.22,0.05,ra)*0.86+uNube*uLightColor*oc*reb*0.42*dia+uSombra*0.075+0.012);
+  float ag=agu*arriba;if(ag>0.01){vec3 Na=normalize(U+0.05*vec3(snoise(q*6.0+uTime*0.5),snoise(q*6.0-uTime*0.4+9.0),0.0));float sp=pow(max(dot(Na,normalize(L+V)),0.0),90.0);float fr=pow(clamp(1.0-max(dot(Na,V),0.0),0.0,1.0),3.0);r+=ag*(uLightColor*sp*1.7*dia+uNube*uLightColor*fr*0.40*dia+uAgua*0.05);}
+  #ifdef BRILLA
+    float ve=mxLinea(snoise(vP*2.1+s*13.0),0.035);r+=uAgua*ve*(1.0-arriba)*(0.16+0.95*(1.0-dia))*(0.75+0.25*sin(uTime*0.6+vP.y*5.0));
+  #endif
+  if(uCiv>1.5&&arriba>0.5){vec3 z=voronoi(vP*vec3(7.0,2.0,7.0)+s*17.0);r+=uCivColor*smoothstep(0.16,0.03,z.x)*step(1.0-0.13*uCiv,z.z)*(1.0-dia)*(1.0-agu)*1.1*px*step(0.05,vSem.y);}
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Árboles, casas, molinos, columnas: una pieza por instancia, posada en su isla
+const FIG_VERT = /* glsl */`
+attribute float aM;attribute vec4 aIsla;attribute vec4 aCol;varying vec3 vN;varying vec3 vUp;varying vec3 vP;varying vec3 vW;varying vec4 vCol;varying float vM;
+#MECE
+void main(){
+  vec3 p=position;
+  #ifdef ASPAS
+    float g=uTime*0.7+aIsla.w*5.0;float cg=cos(g),sg=sin(g);p.xy=vec2(p.x*cg-p.y*sg,p.x*sg+p.y*cg)+vec2(0.0,1.62);
+  #endif
+  #ifdef VIENTO
+    p.xz+=vec2(sin(uTime*0.9+aIsla.w*3.0+aCol.a*20.0),cos(uTime*0.7+aCol.a*30.0))*0.035*p.y*p.y;
+  #endif
+  mat3 I=mat3(instanceMatrix);vec4 q=instanceMatrix*vec4(p,1.0);q.xyz+=aIsla.xyz*mece(aIsla.w);
+  vec3 n=normal/vec3(dot(I[0],I[0]),dot(I[1],I[1]),dot(I[2],I[2]));vN=normalize(mat3(modelMatrix)*(I*n));vUp=normalize(mat3(modelMatrix)*aIsla.xyz);vP=position;vCol=aCol;vM=aM;
+  vec4 w=modelMatrix*q;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const FIG_FRAG = /* glsl */`
+uniform vec3 uMat[3];uniform vec3 uNube;uniform vec3 uSombra;uniform vec3 uOcaso;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;uniform float uTime;
+varying vec3 vN;varying vec3 vUp;varying vec3 vP;varying vec3 vW;varying vec4 vCol;varying float vM;
+void main(){
+  vec3 L=normalize(uLightDir),N=normalize(vN),V=normalize(cameraPosition-vW);float ra=dot(normalize(vUp),L);float dia=smoothstep(-0.17,0.16,ra);
+  vec3 c=vM<0.5?vCol.rgb:vM<1.5?uMat[0]:vM<2.5?uMat[1]:uMat[2];
+  vec3 oc=mix(vec3(1.0),uOcaso*1.15,smoothstep(0.45,0.03,ra)*0.8);float dl=dot(N,L);
+  vec3 r=c*(uLightColor*oc*(max(dl,0.0)*0.72+0.16+0.10*clamp(vP.y,0.0,1.0))*dia+uSombra*0.08+0.012);
+  #ifdef CRISTAL
+    float fr=1.0-max(dot(N,V),0.0);r+=c*(0.24+0.9*fr*fr+0.5*clamp(vP.y,0.0,1.0))*mix(1.25,0.45,dia)*(0.85+0.15*sin(uTime*0.7+vCol.a*40.0));r+=uLightColor*pow(max(dot(N,normalize(L+V)),0.0),40.0)*0.8*dia;
+  #endif
+  #ifdef VENTANAS
+    if(vM>0.5&&vM<1.5){vec2 q=vec2(abs(vP.x)>abs(vP.z)?vP.z:vP.x,vP.y);vec2 f=abs(fract(q*vec2(2.3,2.6)+vec2(0.5,0.2))-0.5);r+=uCivColor*step(f.x,0.17)*step(f.y,0.22)*step(0.08,vP.y)*vCol.a*mix(2.0,0.25,dia);}
+  #endif
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const CASC_VERT = /* glsl */`
+attribute vec3 aP;attribute vec3 aUp;attribute vec3 aOut;attribute vec4 aW;varying vec2 vC;varying float vS;varying float vRa;uniform vec3 uLightDir;
+#MECE
+void main(){
+  float s=position.x;float l=aW.y;vec3 p=aP+aUp*mece(aW.w)+aOut*l*0.16*(1.0-exp(-5.0*s))-aUp*l*s;vec3 t=aOut*l*0.8*exp(-5.0*s)-aUp*l;
+  vec4 w=modelMatrix*vec4(p,1.0);float R=length(modelMatrix[0].xyz);vec3 T=normalize(mat3(modelMatrix)*t);vec3 la=normalize(cross(T,cameraPosition-w.xyz));
+  w.xyz+=la*position.y*aW.x*R*(1.0+0.5*s+3.4*s*s*s);vC=vec2(s,position.y);vS=aW.z;vRa=dot(normalize(mat3(modelMatrix)*aUp),normalize(uLightDir));gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const CASC_FRAG = /* glsl */`
+uniform vec3 uAgua;uniform vec3 uNube;uniform vec3 uOcaso;uniform vec3 uLightColor;uniform float uTime;uniform float uLumi;varying vec2 vC;varying float vS;varying float vRa;
+#RUIDO
+void main(){
+  float x=clamp(vC.y,-1.0,1.0),s=vC.x;float t=s*4.0-uTime*0.75;float n=snoise(vec3(x*2.4+vS*9.0,t,vS*31.0))*0.6+snoise(vec3(x*6.0+vS*5.0,t*1.9,vS*17.0))*0.4;
+  float dia=smoothstep(-0.17,0.16,vRa);float nie=smoothstep(0.45,0.95,s);float a=(0.62+0.38*n)*smoothstep(1.0,0.45-0.35*nie,abs(x))*smoothstep(0.0,0.03,s);a*=mix(1.0,0.55*(0.6+0.4*n),nie)*smoothstep(1.0,0.62,s);
+  vec3 c=mix(uAgua,vec3(1.0),clamp(0.52+0.42*n+0.3*nie,0.0,1.0))*(uLightColor*mix(vec3(1.0),uOcaso,smoothstep(0.45,0.03,vRa)*0.7)*dia*0.80+0.05)+uAgua*uLumi*(0.55+0.45*n)*(1.0-0.75*dia);
+  gl_FragColor=vec4(c,a*0.92);
+  #include <colorspace_fragment>
+}`;
+
+const ARCO_VERT = /* glsl */`
+varying vec2 vUv2;varying float vRa;uniform vec3 uLightDir;
+void main(){vUv2=uv;vec4 w=modelMatrix*vec4(position,1.0);vRa=dot(normalize(mat3(modelMatrix)*position),normalize(uLightDir));gl_Position=projectionMatrix*viewMatrix*w;}`;
+const ARCO_FRAG = /* glsl */`
+uniform vec3 uLightColor;uniform float uTime;varying vec2 vUv2;varying float vRa;
+void main(){
+  float t=vUv2.x,v=clamp(vUv2.y,0.0,1.0);vec3 p=abs(fract(vec3(mix(0.80,0.0,v))+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);vec3 c=mix(vec3(1.0),clamp(p-1.0,0.0,1.0),0.80);
+  float a=smoothstep(0.0,0.16,v)*smoothstep(1.0,0.84,v)*smoothstep(0.0,0.10,t)*smoothstep(1.0,0.90,t);a*=0.75+0.25*sin(t*9.0-uTime*0.35);
+  gl_FragColor=vec4(c*uLightColor*a*(0.03+0.20*smoothstep(-0.12,0.25,vRa)),1.0);
+  #include <colorspace_fragment>
+}`;
+const PUENTE_VERT = /* glsl */`
+attribute vec2 aV;varying vec2 vV;varying float vRa;uniform vec3 uLightDir;
+void main(){vV=aV;vec4 w=modelMatrix*vec4(position,1.0);vRa=dot(normalize(mat3(modelMatrix)*position),normalize(uLightDir));gl_Position=projectionMatrix*viewMatrix*w;}`;
+const PUENTE_FRAG = /* glsl */`
+uniform vec3 uMat[3];uniform vec3 uLightColor;uniform vec3 uCivColor;varying vec2 vV;varying float vRa;
+void main(){float dia=smoothstep(-0.17,0.16,vRa);float y=abs(vV.y);float ta=step(0.32,fract(vV.x));if(y<0.72&&ta<0.5)discard;
+  vec3 c=uMat[0]*(y>0.72?0.7:1.0)*(uLightColor*dia*0.7+0.05);float f=step(0.86,fract(vV.x*0.142))*step(0.72,y);c+=uCivColor*f*mix(1.7,0.25,dia);gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Lo que vuela en órbita: barcos de vela y pájaros
+const VUELO_VERT = /* glsl */`
+attribute float aM;attribute vec3 aEje;attribute vec3 aIni;attribute vec4 aCfg;attribute vec4 aCol;varying vec3 vN;varying vec3 vUp;varying vec3 vP;varying vec3 vW;varying vec4 vCol;varying float vM;uniform float uTime;
+void main(){
+  vec3 p=position,n=normal;float f=aCfg.x*6.2831853;
+  #ifdef AVE
+    float al=sin(uTime*5.5+f*7.0)*0.55;p.y+=abs(p.x)*al;
+  #endif
+  float a=f+uTime*aCfg.z;vec3 J=cross(aEje,aIni);vec3 up=aIni*cos(a)+J*sin(a),fw=(J*cos(a)-aIni*sin(a))*sign(aCfg.z),la=cross(up,fw);
+  vec3 q=up*(aCfg.y+0.007*sin(uTime*0.5+f*3.0))+(la*p.x+up*p.y+fw*p.z)*aCfg.w;vec4 w=modelMatrix*vec4(q,1.0);
+  vN=normalize(mat3(modelMatrix)*(la*n.x+up*n.y+fw*n.z));vUp=normalize(mat3(modelMatrix)*up);vP=position;vW=w.xyz;vCol=aCol;vM=aM;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const LUZ_VERT = /* glsl */`
+attribute vec4 aIsla;attribute vec4 aG;uniform float uPx;varying float vA;varying float vT;uniform vec3 uLightDir;
+#MECE
+void main(){
+  vec3 p=position+aIsla.xyz*mece(aIsla.w);vA=1.0;vT=aG.x;vec3 up=normalize(position);
+  if(aG.x>0.5){float k=fract(uTime*aG.y+aG.z);p+=up*k*0.20+0.012*vec3(sin(uTime*0.4+aG.z*50.0),cos(uTime*0.31+aG.z*31.0),sin(uTime*0.27+aG.z*77.0));vA=smoothstep(0.0,0.08,k)*smoothstep(1.0,0.6,k);}
+  float dia=smoothstep(-0.15,0.2,dot(normalize(mat3(modelMatrix)*up),normalize(uLightDir)));if(aG.x<1.5)vA*=mix(1.0,0.35,dia);
+  vec4 mv=viewMatrix*modelMatrix*vec4(p,1.0);gl_PointSize=clamp(aG.w*uPx*projectionMatrix[1][1]/-mv.z,1.2,26.0);gl_Position=projectionMatrix*mv;
+}`;
+const LUZ_FRAG = /* glsl */`
+uniform vec3 uCivColor;uniform vec3 uPetalo;uniform vec3 uLightColor;varying float vA;varying float vT;
+void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;
+  if(vT>1.5){float a=smoothstep(0.30,0.18,d)*vA*0.9;gl_FragColor=vec4(uPetalo*a*0.75,a);}
+  else{float a=smoothstep(0.18,0.08,d)*1.8+pow(max(1.0-d*2.0,0.0),2.6)*0.7;gl_FragColor=vec4(uCivColor*a*vA,0.0);}
+  #include <colorspace_fragment>
+}`;
+
+const paso = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Una isla de radio 1: prado arriba con colinas y un lago pegado al borde, y roca que se afila hacia abajo
+function crearIsla(THREE, rng, S, T, B) {
+  const F = Array.from({ length: 4 }, (_, k) => [rng.range(0.05, 0.13) / (1 + k * 0.4), rng() * 6.283, k + 2]), borde = (a) => 1 + F.reduce((s, [m, f, k]) => s + m * Math.sin(a * k + f), 0);
+  const la = rng() * 6.283, lb = borde(la) * 0.70, lx = Math.cos(la) * lb, lz = Math.sin(la) * lb, lr = rng.range(0.22, 0.31);
+  const col = Array.from({ length: 3 }, () => { const a = la + Math.PI + rng.range(-1.4, 1.4), d = rng.range(0.12, 0.46); return [Math.cos(a) * d, Math.sin(a) * d, rng.range(0.20, 0.36), rng.range(0.08, 0.46)]; });
+  const agua = (x, z) => 1 - paso(lr * 0.84, lr * 1.02, Math.hypot(x - lx, z - lz));
+  const alto = (x, z) => {
+    const r = Math.hypot(x, z) / borde(Math.atan2(z, x)); let h = 0.05 + 0.025 * Math.sin(x * 7 + F[0][1]) * Math.sin(z * 6 + F[1][1]);
+    for (const [cx, cz, cr, ch] of col) { const g = Math.atan2(z - cz, x - cx); h += ch * Math.exp(-Math.pow(((x - cx) ** 2 + (z - cz) ** 2) / (cr * cr), 0.72) * (1 + 0.30 * Math.sin(g * 5 + F[2][1]) + 0.16 * Math.sin(g * 9 + F[3][1]))); }
+    h *= 1 - paso(0.70, 1, r); const w = 1 - paso(lr * 0.95, lr * 1.5, Math.hypot(x - lx, z - lz)); return h * (1 - w) + 0.012 * w;
+  };
+  const P = [0, alto(0, 0), 0], A = [agua(0, 0)], I = [];
+  const anillo = (f) => { for (let j = 0; j < S; j++) { const [x, y, z, w] = f(j / S * 6.283185); P.push(x, y, z); A.push(w); } };
+  for (let t = 1; t <= T; t++) anillo((a) => { const r = Math.pow(t / T, 0.9) * borde(a), x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, t === T ? 0 : alto(x, z), z, agua(x, z)]; });
+  for (let b = 1; b <= B; b++) anillo((a) => {
+    const t = b / B, k = b === 1 ? 1.03 : Math.pow(1 - t, 0.72) * (1 + 0.15 * Math.sin(a * 5 + b * 1.7 + F[2][1]) + 0.09 * Math.sin(a * 9 + b * 3.1 + F[3][1])) + 0.012, r = borde(a) * k;
+    return [Math.cos(a) * r, b === 1 ? -0.075 : -1.25 * Math.pow(t, 0.92) * (0.84 + 0.17 * Math.sin(a * 3 + F[1][1]) * (1 - t)), Math.sin(a) * r, 0];
+  });
+  for (let j = 0; j < S; j++) I.push(0, 1 + (j + 1) % S, 1 + j);
+  for (let k = 0; k < T + B - 1; k++) for (let j = 0; j < S; j++) { const i = 1 + k * S + j, i2 = 1 + k * S + (j + 1) % S; I.push(i, i2 + S, i + S, i, i2, i2 + S); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aAgua', new THREE.BufferAttribute(new Float32Array(A), 1)); g.setIndex(I); g.computeVertexNormals();
+  return { g, borde, alto, agua, la };
+}
+// Piezas pequeñas: triángulos sueltos con índice de material
+function pieza(THREE) {
+  const P = [], N = [], M = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const o = {
+    tri(p, q, r, m, centro) { a.set(...q).sub(b.set(...p)); c.set(...r).sub(b); const n = a.clone().cross(c).normalize(); for (const v of [p, q, r]) { P.push(...v); const w = centro ? new THREE.Vector3(v[0] - centro[0], v[1] - centro[1], v[2] - centro[2]).normalize() : n; N.push(w.x, w.y, w.z); M.push(m); } return o; },
+    quad(p, q, r, s, m) { return o.tri(p, q, r, m).tri(p, r, s, m); },
+    tubo(n, r0, r1, y0, y1, m, tapa) { for (let i = 0; i < n; i++) { const u = i / n * 6.28318, w = (i + 1) / n * 6.28318, f = (g, r, y) => [Math.cos(g) * r, y, Math.sin(g) * r]; o.tri(f(u, r0, y0), f(u, r1, y1), f(w, r0, y0), m); if (r1 > 1e-4) o.tri(f(w, r0, y0), f(u, r1, y1), f(w, r1, y1), m); if (tapa && r1 > 1e-4) o.tri([0, y1, 0], f(w, r1, y1), f(u, r1, y1), m); } return o; },
+    bola(geo, x, y, z, sx, sy, sz, m) { const q = geo.attributes.position, v = (i) => [q.getX(i) * sx + x, q.getY(i) * sy + y, q.getZ(i) * sz + z]; for (let i = 0; i < q.count; i += 3) o.tri(v(i), v(i + 1), v(i + 2), m, [x, y - sy * 0.25, z]); return o; },
+    caja(x0, x1, y0, y1, z0, z1, m) { const v = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0]; o.quad(v(0, 0, 1), v(1, 0, 1), v(1, 1, 1), v(0, 1, 1), m).quad(v(1, 0, 0), v(0, 0, 0), v(0, 1, 0), v(1, 1, 0), m).quad(v(1, 0, 1), v(1, 0, 0), v(1, 1, 0), v(1, 1, 1), m).quad(v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0), m).quad(v(0, 1, 1), v(1, 1, 1), v(1, 1, 0), v(0, 1, 0), m); return o.quad(v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1), m); },
+    fin() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(M), 1)); return g; },
+  };
+  return o;
+}
+
+return {
+  id: 'islas-flotantes',
+  nombre: 'Islas flotantes',
+  familia: 'vida',
+  zonas: ['habitable', 'interior', 'exterior'],
+  peso: 9,
+  descripcionCorta: 'Un archipiélago sin mar: islas verdes que se mecen sobre las nubes.',
+  epitetos: ['del Aire', 'de las Islas', 'el Ingrávido', 'de la Cascada Alta', 'del Archipiélago', 'sin Suelo', 'de los Arcoíris', 'el Colgado'],
+  radioKm: [3200, 8200],
+  lunas: [0, 5],
+  lunaPesos: { rocosa: 5, oceano: 3, helada: 2, exotica: 2 },
+  civilizacion: [14, 12, 24, 26, 14, 10],
+  zonasGravedad: ['invertida', 'ligera', 'corredor', 'ligera'],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals);
+    const n = rng.int(180, 9400), cr = V.id === 'cristal', ce = V.id === 'cerezo', ru = V.id === 'ruinas', ot = V.id === 'otono';
+    const desc = [
+      'No hay suelo. Se ha buscado con mucho interés y una cuerda muy larga, y no hay suelo.',
+      'Las islas suben y bajan un poco, todas a su ritmo, como si respiraran cada una por su cuenta.',
+      'Las cascadas caen, caen, y a medio camino se lo piensan mejor y se hacen nube.',
+      'En {lugar} se puede ver llover hacia los lados. Nadie se queja: riega igual.',
+      'Los pájaros anidan en la cara de abajo, donde dan más sombra y menos conversación.',
+      'De noche se oye la roca crujir muy bajito. Es la isla buscando postura.',
+      'Hay un arcoíris fijo sobre {lugar}. Han intentado moverlo y siempre vuelve.',
+    ];
+    if (ce) desc.push('En primavera los pétalos no caen: se quedan a la altura de los ojos, esperando a que pase alguien.');
+    if (cr) desc.push('Las islas de cristal suenan cuando se rozan, y las nubes guardan la nota un buen rato.');
+    if (ru) desc.push('Las columnas ya no sujetan ningún techo, pero siguen de pie por educación.');
+    if (ot) desc.push('Aquí siempre es la última semana de octubre, la de las hojas y el jersey bueno.');
+    return {
+      meta: {
+        temperatura: Math.round(ot ? rng.range(8, 16) : rng.range(14, 25)), gravedad: +rng.range(0.28, 0.72).toFixed(2), duracionDia: +rng.range(18, 40).toFixed(1), habitabilidad: rng.int(66, 97),
+        radioKm: Math.round(rng.range(3200, 8200)), atmosfera: cr ? 'clara, con polvo de cuarzo en suspensión' : 'respirable de verdad, con olor a hierba mojada',
+        descripcion: desc,
+        lugares: ['la Isla del Medio', 'el Salto Largo', 'los Tres Escalones', 'la Isla que se Aleja', 'el Puente de Vuelta', 'la Roca del Bostezo', 'el Mirador de Abajo'],
+        leyendas: [
+          'Dicen que las islas flotan porque una vez alguien les dijo que no podían, y se lo tomaron a pecho.',
+          'Cada cien años, {lugar} baja a beber a las nubes. Los vecinos recogen la ropa la noche antes.',
+          'Una isla se marchó hace siglos detrás de una cometa. Aún mandan postales.',
+          'Si dejas caer una piedra en {lugar}, tres días después te la devuelven, limpia.',
+          'El primer puente se hizo con una carta que no llegaba. La carta sigue en medio, por respeto.',
+        ],
+        civFrases: [
+          'Sus barcos llevan velas y ninguna prisa; el puerto es una barandilla con vistas.',
+          'Cuando dos islas se acercan, tienden un puente; cuando se separan, lo dejan puesto por si acaso.',
+          'Los molinos no muelen nada desde hace mucho. Giran porque queda bonito.',
+          'Al anochecer sueltan farolillos para que las otras islas sepan que están bien.',
+          'Miden las distancias en meriendas, y el precio de las casas en vistas.',
+        ],
+        extras: { Variante: V.nombre, 'Islas censadas': n.toLocaleString('es-ES'), 'Isla más alta': `${rng.int(4, 19)} km sobre las nubes`, 'Fondo': rng.pick(['no consta', 'más nubes', 'en estudio', 'nadie ha vuelto a preguntar']) },
+        superficie: {
+          caminable: true, plataforma: 'islas de roca con prado', suelo: cr ? 'cristal' : 'hierba', paleta: [pal.r1, pal.r2, pal.h1, pal.h2], rugosidad: 0.55, relieve: 0.75,
+          biomas: [cr ? 'bosque de cristales' : ce ? 'bosque de cerezos' : ot ? 'bosque de otoño' : 'pradera colgante', 'acantilados sobre las nubes', 'lagos con cascada'], liquido: { tipo: 'agua', color: pal.ag, nivel: 0.22 },
+          cielo: { dia: pal.ci, horizonte: pal.oc, noche: 0x141030, estrellasDeDia: false }, niebla: { color: pal.n, densidad: 0.35 }, luzAmbiente: pal.so,
+          emisivo: cr ? { color: pal.a[0], intensidad: 0.6 } : null, flora: cr ? ['cristales', 'hierba azul'] : [ce ? 'arboles de cerezo' : 'arboles', 'hierba', 'flores'], rocas: ['islas flotantes', 'arcos de piedra', ru ? 'columnas en ruinas' : 'agujas de roca'],
+          particulas: [ce ? 'petalos' : ot ? 'hojas secas' : cr ? 'destellos' : 'polen'], clima: ['arcoiris', 'niebla de cascada'], sonido: ['agua que cae lejos', 'viento'], fauna: ['pajaros voladores', 'mariposas voladoras'], vida: 0.75,
+        },
+      },
+      visual: {
+        k: V.v, pal, arbol: V.arbol, gigantes: rng.int(3, 5), medianas: rng.int(20, 27), pequenas: rng.int(64, 90), off: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)], lumi: cr ? 1 : rng.range(0.28, 0.48),
+        arcos: rng.int(2, 5), atmo: { color: pal.ci, strength: 0.42, shell: 1.18, nightGlow: cr ? 0.10 : 0.05, warm: pal.oc }, extent: 1.42, radioGravedad: 1.3, rings: 0.08, spin: rng.range(0.02, 0.045), tilt: rng.range(-0.3, 0.3),
+        civColor: cr ? rng.pick([0xffe0a0, 0xffc8f0]) : rng.pick([0xffc070, 0xffd890, 0xffb060]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], mult = [1, 0.6, 0.3][N], root = new THREE.Group(), P = v.pal;
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#NUBES', NUBES).replace('#MECE', MECE);
+    const Y = new THREE.Vector3(0, 1, 0), V3 = () => new THREE.Vector3(...rng.dir()), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), NS = [14, 12, 8][N];
+    const U = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uNube: { value: C(P.n) }, uSombra: { value: C(P.so) }, uFondo: { value: C(P.fo) }, uOcaso: { value: C(P.oc) },
+      uH1: { value: C(P.h1) }, uH2: { value: C(P.h2) }, uR1: { value: C(P.r1) }, uR2: { value: C(P.r2) }, uAgua: { value: C(P.ag) }, uCima: { value: C(v.k === 2 ? P.a[1] : v.k === 3 ? P.r2 : 0xf4f4ff) }, uLumi: { value: v.lumi }, uOff: { value: new THREE.Vector3(...v.off) },
+      uLo: { value: new THREE.Vector3(1, 0, 0) }, uSom: { value: Array.from({ length: NS }, () => new THREE.Vector4()) }, uPetalo: { value: C(P.a[0]) }, uMat: { value: [C(v.k === 3 ? 0xd8c8a8 : 0xf0e6d8), C(v.k === 2 ? 0x5a48a0 : v.k === 1 ? 0x6a4a78 : v.k === 0 ? 0xc05a44 : 0x7a4638), C(P.r2)] }, uPx: { value: 400 },
+    };
+    // 1 · mar de nubes y jirones
+    const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, Math.round(detail.seg * 1.25), Math.round(detail.seg * 0.62))), track(new THREE.ShaderMaterial({ vertexShader: inc(MAR_VERT), fragmentShader: inc(MAR_FRAG), defines: { OCT: [5, 5, 4][N], NS }, uniforms: U }))); mesh.name = 'nubes'; root.add(mesh);
+    if (N < 2) { const ve = new THREE.Mesh(track(new THREE.SphereGeometry(1.075, 72, 40)), track(new THREE.ShaderMaterial({ vertexShader: ctx.SPHERE_VERT, fragmentShader: inc(VELO_FRAG), uniforms: U, transparent: true, depthWrite: false }))); ve.name = 'jirones'; ve.renderOrder = 3; root.add(ve); }
+
+    // 2 · archipiélago
+    const formas = [0, 1, 2].map(() => crearIsla(THREE, rng, [28, 20, 14][N], [8, 6, 4][N], [8, 6, 5][N])), formitas = [0, 1].map(() => crearIsla(THREE, rng, N ? 7 : 9, 2, 4)), islas = [];
+    const pon = (d, h, s, ys, f, ch) => { const q = new THREE.Quaternion().setFromUnitVectors(Y, d).multiply(new THREE.Quaternion().setFromAxisAngle(Y, rng() * 6.283)); islas.push({ d, h, s, ys, f, ch, q, pos: d.clone().multiplyScalar(h), fase: rng() * 6.283, sem: rng() }); };
+    const cabe = (d, s, sep, h) => islas.every(o => Math.abs(o.h - h) > 0.09 && o.s < 0.05 || o.d.angleTo(d) > (o.s + s) * sep);
+    for (let i = 0, t = 0; i < v.gigantes && t < 90; t++) { const d = V3(); d.y *= 0.8; d.normalize(); const s = i === 0 ? rng.range(0.30, 0.36) : rng.range(0.2, 0.29); if (cabe(d, s, 1.7, 0)) { pon(d, 1.05 + s * rng.range(0.58, 0.74), s, rng.range(0.56, 0.70), i % 3, 0); i++; } }
+    for (let i = 0, t = 0; i < v.medianas && t < 500; t++) { const d = rng.chance(0.6) ? rng.pick(islas).d.clone().addScaledVector(V3(), rng.range(0.3, 0.75)).normalize() : V3(), s = rng.range(0.065, 0.15) * rng.range(0.8, 1); if (cabe(d, s, 1.28, 0)) { pon(d, 1.035 + s * 0.85 + rng.range(0.02, 0.15), s, rng.range(0.75, 1.05), rng.int(0, 2), 0); i++; } }
+    const grandes = islas.length;
+    for (let i = 0, t = 0; i < v.pequenas * Math.max(mult, 0.5) && t < 900; t++) { const o = islas[Math.floor(rng() * grandes)], d = rng.chance(0.8) ? o.d.clone().addScaledVector(V3(), o.s * rng.range(1.2, 2.4)).normalize() : V3(), s = rng.range(0.018, 0.05), h = rng.range(1.06, 1.28); if (cabe(d, s, 1.1, h)) { pon(d, h, s, rng.range(0.9, 1.4), rng.int(0, 1), 1); i++; } }
+    const chinas = Math.round(150 * mult); for (let i = 0; i < chinas; i++) { const o = islas[Math.floor(rng() * grandes)], d = o.d.clone().addScaledVector(V3(), o.s * rng.range(0.7, 1.7)).normalize(); pon(d, o.h + rng.range(-0.5, 0.35) * o.s, rng.range(0.004, 0.012), rng.range(0.7, 1.2), rng.int(0, 1), 1); }
+    const local = (o, x, y, z) => new THREE.Vector3(x * o.s, y * o.s * o.ys, z * o.s).applyQuaternion(o.q).add(o.pos), forma = (o) => (o.ch ? formitas : formas)[o.f];
+    const matI = track(new THREE.ShaderMaterial({ vertexShader: inc(ISLA_VERT), fragmentShader: inc(ISLA_FRAG), defines: v.k === 2 ? { BRILLA: 1 } : {}, uniforms: U }));
+    for (const ch of [0, 1]) (ch ? formitas : formas).forEach((fo, f) => {
+      const L = islas.filter(o => o.ch === ch && o.f === f); if (!L.length) { track(fo.g); return; }
+      const im = track(new THREE.InstancedMesh(track(fo.g), matI, L.length)), a = new Float32Array(L.length * 4), b = new Float32Array(L.length * 2);
+      L.forEach((o, i) => { M.compose(o.pos, o.q, S.set(o.s, o.s * o.ys, o.s)); im.setMatrixAt(i, M); a.set([o.d.x, o.d.y, o.d.z, o.fase], i * 4); b.set([o.sem, o.s], i * 2); });
+      fo.g.setAttribute('aIsla', new THREE.InstancedBufferAttribute(a, 4)); fo.g.setAttribute('aSem', new THREE.InstancedBufferAttribute(b, 2)); im.name = 'islas'; im.frustumCulled = false; root.add(im);
+    });
+
+    // 3 · lo que se posa en ellas. L = [isla, x, z, escala, estirón, color, luz]
+    const posar = (g, L, nombre, defs, hundir = 0) => {
+      if (!L.length) return; track(g); const im = track(new THREE.InstancedMesh(g, track(new THREE.ShaderMaterial({ vertexShader: inc(FIG_VERT), fragmentShader: FIG_FRAG, defines: defs, uniforms: U, side: defs.ASPAS ? THREE.DoubleSide : THREE.FrontSide })), L.length)), a = new Float32Array(L.length * 4), c = new Float32Array(L.length * 4);
+      L.forEach(([o, x, z, e, y, col, luz], i) => { const p = local(o, x, forma(o).alto(x, z) - 0.004, z).addScaledVector(o.d, -hundir * e); Q.copy(o.q).multiply(new THREE.Quaternion().setFromAxisAngle(Y, ((x * 91 + z * 57) % 1) * 6.283)); M.compose(p, Q, S.set(e, e * y, e)); im.setMatrixAt(i, M); a.set([o.d.x, o.d.y, o.d.z, o.fase], i * 4); c.set([col.r, col.g, col.b, luz], i * 4); });
+      g.setAttribute('aIsla', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aCol', new THREE.InstancedBufferAttribute(c, 4)); im.name = nombre; im.frustumCulled = false; root.add(im);
+    };
+    const sitio = (o, rmax = 0.84) => { const f = forma(o); for (let t = 0; t < 8; t++) { const a = rng() * 6.283, r = Math.sqrt(rng()) * rmax * f.borde(a), x = Math.cos(a) * r, z = Math.sin(a) * r; if (f.agua(x, z) < 0.01 && f.alto(x, z) < 0.22) return [x, z]; } return null; };
+    const conSuelo = islas.filter(o => o.s > 0.015), ico = new THREE.IcosahedronGeometry(1, 0), arb = [], cols = P.a.map(C);
+    for (const o of conSuelo) { const bosque = rng.range(0.35, 1); for (let i = 0, n = Math.round((o.s > 0.18 ? 900 : 1500) * o.s * o.s * bosque * mult + (o.s > 0.03 ? 2 : 0.6)); i < n; i++) { const s = sitio(o); if (!s) continue; const c = rng.pick(cols).clone().offsetHSL(rng.range(-0.015, 0.015), 0, rng.range(-0.05, 0.05)); arb.push([o, s[0], s[1], Math.min(rng.range(0.016, 0.032), o.s * 0.42), v.arbol === 'cipres' ? rng.range(1.7, 2.5) : v.arbol === 'cristal' ? rng.range(1, 2.4) : rng.range(0.85, 1.25), c, rng()]); } }
+    const ga = pieza(THREE);
+    if (v.arbol === 'cristal') { ga.tubo(5, 0.16, 0.24, 0, 0.7, 0).tubo(5, 0.24, 0, 0.7, 1.15, 0); for (const [x, z, h] of [[0.26, 0.1, 0.6], [-0.2, 0.2, 0.45]]) for (let i = 0; i < 4; i++) { const a = i * 1.5708, b = a + 1.5708, f = (g, r) => [x + Math.cos(g) * r, 0, z + Math.sin(g) * r]; ga.tri(f(a, 0.11), [x * 1.5, h, z * 1.5], f(b, 0.11), 0); } }
+    else if (v.arbol === 'cipres') ga.tubo(3, 0.05, 0.04, 0, 0.25, 1).bola(ico, 0, 0.62, 0, 0.24, 0.5, 0.24, 0);
+    else { ga.tubo(3, 0.075, 0.05, 0, 0.5, 1).bola(ico, 0, 0.78, 0, 0.42, 0.36, 0.42, 0); if (N < 2) ga.bola(ico, 0.26, 0.62, 0.12, 0.27, 0.22, 0.27, 0); }
+    posar(ga.fin(), arb, 'arboles', v.arbol === 'cristal' ? { CRISTAL: 1 } : { VIENTO: 1 }, 0.05); ico.dispose();
+
+    // ruinas: corros de columnas, algunas rotas
+    const pilares = [], piedra = C(P.r2).lerp(C(0xffffff), 0.35);
+    if (v.k === 3 || v.civ === 1) for (const o of islas.slice(0, grandes)) if (rng.chance(o.s > 0.18 ? 1 : 0.5)) for (let c = 0, nc = o.s > 0.18 ? 3 : 1; c < nc; c++) { const s = sitio(o, 0.6); if (!s) continue; const n = rng.int(5, 9), r = rng.range(0.018, 0.03) / o.s; for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = s[0] + Math.cos(a) * r, z = s[1] + Math.sin(a) * r; if (Math.hypot(x, z) < 0.86) pilares.push([o, x, z, rng.range(0.016, 0.019), rng.chance(0.35) ? rng.range(0.25, 0.6) : 1.25, piedra, 0]); } }
+    posar(pieza(THREE).tubo(6, 0.17, 0.13, 0, 0.92, 0).caja(-0.2, 0.2, 0.92, 1.0, -0.2, 0.2, 0).fin(), pilares, 'columnas', {}, 0.05);
+
+    // vecinos: casas, molinos, puentes, barcos y luces
+    const luces = [], LI = [], LG = [], luz = (p, o, g) => { luces.push(p.x, p.y, p.z); LI.push(o ? o.d.x : 0, o ? o.d.y : 0, o ? o.d.z : 0, o ? o.fase : 0); LG.push(...g); };
+    if (v.civ >= 2) {
+      const casas = [], moli = [], nC = Math.round([0, 0, 46, 130, 190, 270][v.civ] * mult), viv = islas.slice(0, grandes).filter(o => rng.chance([0, 0, 0.4, 0.7, 0.85, 1][v.civ])); if (!viv.length) viv.push(islas[0]);
+      const peso = viv.map(o => [o, o.s * o.s + 0.004]);
+      for (let i = 0; i < nC; i++) { const o = rng.weighted(peso), s = sitio(o, 0.8); if (!s) continue; const e = rng.range(0.0085, 0.0135); casas.push([o, s[0], s[1], e, rng.range(0.9, 1.7), C(0xffffff), rng.range(0.4, 1)]); if (rng.chance(0.5)) luz(local(o, s[0] + 0.03, forma(o).alto(...s), s[1] + 0.03).addScaledVector(o.d, 0.006), o, [0, 0, rng(), rng.range(0.010, 0.016)]); }
+      const ca = pieza(THREE).caja(-0.5, 0.5, 0, 0.75, -0.62, 0.62, 1); ca.quad([-0.62, 0.7, 0.75], [0.0, 1.3, 0.75], [0.0, 1.3, -0.75], [-0.62, 0.7, -0.75], 2).quad([0.62, 0.7, -0.75], [0.0, 1.3, -0.75], [0.0, 1.3, 0.75], [0.62, 0.7, 0.75], 2).tri([-0.6, 0.7, 0.62], [0.6, 0.7, 0.62], [0, 1.28, 0.62], 1).tri([0.6, 0.7, -0.62], [-0.6, 0.7, -0.62], [0, 1.28, -0.62], 1);
+      posar(ca.fin(), casas, 'casas', { VENTANAS: 1 }, 0.08);
+      for (let i = 0, n = Math.round([0, 0, 5, 10, 13, 16][v.civ] * Math.max(mult, 0.5)); i < n; i++) { const o = rng.weighted(peso), s = sitio(o, 0.62); if (s) moli.push([o, s[0], s[1], rng.range(0.016, 0.022), 1, C(0xffffff), rng.range(0.6, 1)]); }
+      posar(pieza(THREE).tubo(7, 0.42, 0.27, 0, 1.5, 1).tubo(7, 0.34, 0, 1.45, 1.95, 2).fin(), moli, 'molinos', { VENTANAS: 1 }, 0.05);
+      const asp = pieza(THREE); for (let i = 0; i < 4; i++) { const a = i * 1.5708, f = (r, l) => [Math.cos(a) * r - Math.sin(a) * l, Math.sin(a) * r + Math.cos(a) * l, 0.44]; asp.quad(f(0.06, -0.03), f(1.15, -0.03), f(1.15, 0.24), f(0.22, 0.2), 1); } posar(asp.fin(), moli, 'aspas', { ASPAS: 1 }, 0.05);
+      // puentes colgantes entre islas cercanas
+      const pp = [], pv = [], pi = [], hechos = new Set(), top = islas.slice(0, grandes); let np = 0;
+      for (const o of viv) {
+        const r = top.filter(q => q !== o && !hechos.has(islas.indexOf(o) + '-' + islas.indexOf(q))).map(q => [q, q.pos.distanceTo(o.pos) - (q.s + o.s) * 0.85]).filter(([q, d]) => d > 0.03 && d < 0.30).sort((a, b) => a[1] - b[1])[0]; if (!r || np >= [0, 0, 6, 12, 16, 20][v.civ]) continue;
+        const q = r[0]; hechos.add(islas.indexOf(q) + '-' + islas.indexOf(o)); hechos.add(islas.indexOf(o) + '-' + islas.indexOf(q)); np++;
+        const ext = (a, b) => { const t = b.pos.clone().sub(a.pos); t.addScaledVector(a.d, -t.dot(a.d)).normalize(); const l = t.clone().applyQuaternion(a.q.clone().invert()), an = Math.atan2(l.z, l.x), rr = forma(a).borde(an) * 0.95; return local(a, Math.cos(an) * rr, 0.02, Math.sin(an) * rr); };
+        const A = ext(o, q), B = ext(q, o), l = A.distanceTo(B), n = 20, w = new THREE.Vector3().subVectors(B, A).cross(A).normalize().multiplyScalar(0.0048), b0 = pp.length / 3, up = A.clone().add(B).normalize();
+        for (let k = 0; k <= n; k++) { const t = k / n, p = A.clone().lerp(B, t).addScaledVector(up, -l * 0.42 * t * (1 - t)); pp.push(p.x + w.x, p.y + w.y, p.z + w.z, p.x - w.x, p.y - w.y, p.z - w.z); pv.push(t * l * 210, 1, t * l * 210, -1); if (k < n) { const j = b0 + k * 2; pi.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } if (v.civ > 2 && k % 5 === 2) luz(p.clone().addScaledVector(up, 0.004), null, [0, 0, rng(), 0.010]); }
+      }
+      if (pi.length) { const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pp), 3)); g.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(pv), 2)); g.setIndex(pi); const m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: PUENTE_VERT, fragmentShader: PUENTE_FRAG, uniforms: U, side: THREE.DoubleSide }))); m.name = 'puentes'; root.add(m); }
+      // farolillos que suben
+      for (let i = 0, n = Math.round([0, 0, 40, 130, 220, 360][v.civ] * mult); i < n; i++) { const o = rng.pick(viv), a = rng() * 6.283, r = rng.range(0.2, 1.1); luz(local(o, Math.cos(a) * r, 0.12, Math.sin(a) * r), null, [1, rng.range(0.012, 0.03), rng(), rng.range(0.009, 0.016)]); }
+    }
+    // pétalos, hojas o destellos alrededor de las islas
+    if (v.k === 1 || v.k === 4 || v.k === 2) for (let i = 0, n = Math.round(520 * mult); i < n; i++) { const o = islas[Math.floor(rng() * grandes)], a = rng() * 6.283, r = rng.range(0.3, 1.5); luz(local(o, Math.cos(a) * r, rng.range(-0.3, 0.3), Math.sin(a) * r), null, [2, rng.range(0.01, 0.03) * (v.k === 2 ? 1 : 0.7), rng(), rng.range(0.007, 0.012)]); }
+    if (luces.length) {
+      const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(luces), 3)); g.setAttribute('aIsla', new THREE.BufferAttribute(new Float32Array(LI), 4)); g.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(LG), 4));
+      const tam = new THREE.Vector2(), pts = new THREE.Points(g, track(new THREE.ShaderMaterial({ vertexShader: inc(LUZ_VERT), fragmentShader: LUZ_FRAG, uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })));
+      pts.onBeforeRender = (r) => { const rt = r.getRenderTarget(); U.uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; pts.name = 'luces'; pts.renderOrder = 5; pts.frustumCulled = false; root.add(pts);
+    }
+
+    // 4 · cascadas: del lago de cada isla y, en las grandes, alguna más
+    const K = [];
+    for (const o of islas.slice(0, grandes)) { const f = forma(o), n = o.s > 0.18 ? 4 : o.s > 0.09 && rng.chance(0.5) ? 2 : 1; for (let i = 0; i < n; i++) { const a = i === 0 ? f.la + rng.range(-0.04, 0.04) : f.la + rng.range(0.7, 5.5), r = f.borde(a) * 1.0, p = local(o, Math.cos(a) * r, 0.004, Math.sin(a) * r), out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).applyQuaternion(o.q); K.push([p, o.d, out, [o.s * rng.range(0.05, 0.10) * (i ? 0.55 : 1) + 0.0015, Math.max(0.05, Math.min(o.h - 0.992, o.s * rng.range(1.2, 2.0))), rng(), o.fase]]); } }
+    const ns = [18, 12, 8][N], cg = track(new THREE.InstancedBufferGeometry()), cp = [], ci = []; for (let s = 0; s <= ns; s++) { cp.push(s / ns, -1, 0, s / ns, 1, 0); if (s < ns) { const j = s * 2; ci.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } }
+    cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cp), 3)); cg.setIndex(ci); cg.instanceCount = K.length; ['aP', 'aUp', 'aOut'].forEach((k, j) => cg.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(K.flatMap(x => x[j].toArray())), 3))); cg.setAttribute('aW', new THREE.InstancedBufferAttribute(new Float32Array(K.flatMap(x => x[3])), 4));
+    const cas = new THREE.Mesh(cg, track(new THREE.ShaderMaterial({ vertexShader: inc(CASC_VERT), fragmentShader: inc(CASC_FRAG), uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); cas.name = 'cascadas'; cas.frustumCulled = false; cas.renderOrder = 2; root.add(cas);
+
+    // 5 · arcoíris entre islas
+    { const p = [], uv = [], ix = [], top = islas.slice(0, grandes); let n = 0;
+      for (let t = 0; t < 60 && n < v.arcos; t++) { const A = rng.pick(top), B = rng.pick(top), an = A.d.angleTo(B.d); if (A === B || an < 0.35 || an > 1.0) continue; n++; const b0 = p.length / 3, H = an * rng.range(0.30, 0.42), w = rng.range(0.075, 0.115), seg = 40; for (let k = 0; k <= seg; k++) { const u = k / seg, d = A.d.clone().multiplyScalar(Math.sin((1 - u) * an)).addScaledVector(B.d, Math.sin(u * an)).normalize(), r = A.h + (B.h - A.h) * u + H * Math.pow(Math.sin(Math.PI * u), 0.75); for (const s of [0, 1]) { const q = d.clone().multiplyScalar(r + (s - 0.5) * w); p.push(q.x, q.y, q.z); uv.push(u, s); } if (k < seg) { const j = b0 + k * 2; ix.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } } }
+      if (ix.length) { const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(ix); const m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: ARCO_VERT, fragmentShader: ARCO_FRAG, uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }))); m.name = 'arcoiris'; m.renderOrder = 4; root.add(m); } }
+
+    // 6 · barcos de vela y bandadas
+    const vuelo = (g, L, nombre, defs) => {
+      if (!L.length) return; track(g); const n = L.length, a = [[], [], [], []]; for (const [e, i0, cfg, col] of L) { a[0].push(e.x, e.y, e.z); a[1].push(i0.x, i0.y, i0.z); a[2].push(...cfg); a[3].push(...col); }
+      const ig = track(new THREE.InstancedBufferGeometry()); for (const k of ['position', 'normal', 'aM']) ig.setAttribute(k, g.attributes[k]); ['aEje', 'aIni', 'aCfg', 'aCol'].forEach((k, j) => ig.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(a[j]), j < 2 ? 3 : 4))); ig.instanceCount = n;
+      const m = new THREE.Mesh(ig, track(new THREE.ShaderMaterial({ vertexShader: VUELO_VERT, fragmentShader: FIG_FRAG, defines: defs, uniforms: U, side: THREE.DoubleSide }))); m.name = nombre; m.frustumCulled = false; root.add(m);
+    };
+    const orb = () => { const e = V3(); e.y += 0.5 * Math.sign(e.y || 1); e.normalize(); const i = V3(); return [e, i.addScaledVector(e, -i.dot(e)).normalize()]; };
+    const nB = Math.round([0, 0, 4, 12, 18, 26][v.civ] * Math.max(mult, 0.5));
+    if (nB) {
+      const b = pieza(THREE), el = new THREE.SphereGeometry(1, N ? 7 : 10, N ? 5 : 7).toNonIndexed(); b.bola(el, 0, 0.62, 0, 0.30, 0.30, 0.78, 0); el.dispose();
+      b.quad([-0.16, 0.12, -0.45], [-0.16, 0.12, 0.4], [-0.07, -0.08, 0.34], [-0.07, -0.08, -0.4], 1).quad([0.16, 0.12, 0.4], [0.16, 0.12, -0.45], [0.07, -0.08, -0.4], [0.07, -0.08, 0.34], 1).quad([-0.07, -0.08, 0.34], [0.07, -0.08, 0.34], [0.07, -0.08, -0.4], [-0.07, -0.08, -0.4], 1).tri([-0.16, 0.12, 0.4], [0, 0.14, 0.62], [-0.07, -0.08, 0.34], 1).tri([0.16, 0.12, 0.4], [0.07, -0.08, 0.34], [0, 0.14, 0.62], 1).quad([-0.16, 0.12, 0.4], [-0.16, 0.12, -0.45], [0.16, 0.12, -0.45], [0.16, 0.12, 0.4], 1);
+      b.tri([0.28, 0.62, 0.35], [0.95, 0.95, -0.35], [0.28, 0.5, -0.45], 0).tri([-0.28, 0.62, 0.35], [-0.28, 0.5, -0.45], [-0.95, 0.95, -0.35], 0).tri([0, 0.9, -0.45], [0, 1.25, -0.95], [0, 0.62, -0.78], 0);
+      vuelo(b.fin(), Array.from({ length: nB }, () => { const [e, i] = orb(), c = rng.pick([C(0xfff0dc), C(P.a[1]), C(P.a[0]), C(P.oc)]); return [e, i, [rng(), rng.range(1.14, 1.38), rng.range(0.02, 0.045) * rng.sign(), rng.range(0.028, 0.044)], [c.r, c.g, c.b, 1]]; }), 'barcos', { VENTANAS: 1 });
+    }
+    const av = []; for (let b = 0; b < Math.round(7 * Math.max(mult, 0.5)); b++) { const [e, i] = orb(), vel = rng.range(0.05, 0.09) * rng.sign(), al = rng.range(1.12, 1.3), c = rng.chance(0.5) ? C(0xffffff) : C(P.r1); for (let k = 0; k < 9; k++) { const l = k ? (k % 2 ? 1 : -1) : 0, f = Math.ceil(k / 2), d = i.clone().applyAxisAngle(e, -Math.sign(vel) * f * 0.03).addScaledVector(e, l * f * 0.026).normalize(); av.push([e, d, [0, al + rng.range(-0.006, 0.006), vel, rng.range(0.012, 0.016)], [c.r, c.g, c.b, rng()]]); } }
+    vuelo(pieza(THREE).tri([0, 0, 0.35], [1, 0.02, -0.15], [0, 0, -0.2], 0).tri([0, 0, 0.35], [0, 0, -0.2], [-1, 0.02, -0.15], 0).fin(), av, 'pajaros', { AVE: 1 });
+
+    // sombras de las islas mayores sobre las nubes
+    const mayores = islas.slice().sort((a, b) => b.s - a.s).slice(0, NS), q = new THREE.Quaternion(), c = new THREE.Vector3(), Rc = 1.0;
+    const update = () => {
+      const L = U.uLo.value.copy(ctx.uLightDir.value).normalize().applyQuaternion(root.getWorldQuaternion(q).invert());
+      mayores.forEach((o, i) => { const s = U.uSom.value[i], b = o.pos.dot(L), D = b * b - o.h * o.h + Rc * Rc; if (b <= 0.05 || D <= 0) { s.w = 0; return; } c.copy(o.pos).addScaledVector(L, -(b - Math.sqrt(D))).normalize(); s.set(c.x, c.y, c.z, o.s * 1.05); });
+    };
+    update();
+    return { root, mesh, update };
   },
 };
 
@@ -6733,7 +7506,7 @@ return {
         ],
         lugares: ['el Ojo Quieto', 'la Pared del Huracán', 'los Yunques de Plata', 'el Mar de Granizo', 'la Espiral de Medianoche', 'el Pasillo de los Truenos', 'las Torres Pararrayos'],
         leyendas: [
-          'En {lugar} cae un rayo cada noche en el mismo sitio y a la misma hora; la tripulación ha empezado a ponerle la mesa.',
+          'En {lugar} cae un rayo cada noche en el mismo sitio y a la misma hora; en el pueblo de al lado han empezado a ponerle la mesa.',
           'Dicen que en el centro de {lugar} hay un faro que nadie construyó, y que los relámpagos lo encienden por turnos.',
           'Una partida de cartas se juega en {lugar} desde hace mil años; el trueno marca el final de cada turno y nadie se atreve a hacer trampas.',
           'Los pilotos aseguran que, si sobrevuelas {lugar} con la radio encendida, los truenos llevan el compás de tu canción favorita.',
@@ -6954,7 +7727,7 @@ void main(){
   float term=exp(-ndl0*ndl0/0.02);
   col+=uHaze*term*0.12*hi*uLightColor;
   col+=alb*0.012;
-  float fr=pow(1.0-mu,3.0);
+  float fr=pow(max(1.0-mu,0.0),3.0);
   col+=uHaze*fr*smoothstep(-0.25,0.6,ndl0)*uLightColor*0.3;
   float night=nightTerm(Nw,L);
 
@@ -7266,7 +8039,7 @@ return {
         descripcion: [
           'En {nombre} llueven diamantes: nacen del metano a miles de kilómetros de profundidad y caen despacio, titilando, hacia un océano que nadie ha visto.',
           'Visto desde órbita, {nombre} parece un joyero entreabierto: bandas de terciopelo azul y, entre ellas, destellos que se encienden y se apagan.',
-          'Los meteorólogos de a bordo han dejado de dar el parte de {nombre}: siempre dice lo mismo, «chubascos de diamante con intervalos de más diamante».',
+          'El ordenador de a bordo ha dejado de dar el parte de {nombre}: siempre dice lo mismo, «chubascos de diamante con intervalos de más diamante».',
           'Cada destello de su atmósfera es una piedra preciosa en caída libre. El ordenador las contó durante una semana y luego pidió vacaciones.',
           'En {lugar} los diamantes caen tan despacio que dan tiempo a pedir un deseo por cada uno. Hay quien ha pedido tantos que ya no se acuerda.',
           'Sus anillos y sus nubes centellean como si alguien hubiera volcado una caja de purpurina sobre un mapa estelar.',
@@ -7275,7 +8048,7 @@ return {
         lugares: ['la Banda de Terciopelo', 'el Pozo de los Quilates', 'la Mancha Oscura', 'el Velo de Metano', 'la Cascada Lenta', 'el Mirador del Joyero', 'el Mar Profundo de Carbono'],
         leyendas: [
           'Dicen que en el fondo de {lugar} hay un océano de diamante líquido donde flotan icebergs de diamante sólido. Nadie ha bajado a comprobarlo, por si acaso es verdad.',
-          'Un tripulante perdió una ficha de un juego de mesa al asomarse a {lugar}; hoy, según la leyenda, es la gema más grande del planeta.',
+          'Una visita perdió una ficha de un juego de mesa al asomarse a {lugar}; hoy, según la leyenda, es la gema más grande del planeta.',
           'Los viejos mapas marcan {lugar} con una nota: «aquí caen deseos». Alguien añadió debajo, a lápiz: «y algún paraguas».',
           'Hay quien asegura que una nave pirata de cuento se quedó a vivir en {lugar} para siempre, porque no supo elegir con qué diamante quedarse.',
           'Según una vieja novela de aventuras que circula por la nave, el primer joyero del universo aprendió el oficio mirando llover sobre {lugar}.',
@@ -7416,7 +8189,7 @@ void main(){
   float wrap=smoothstep(-0.25,0.9,ndl);
   vec3 lit=col*(lam*0.85+wrap*0.2)*uLightColor*1.15;
   // velo de metano en el limbo
-  float fr=pow(1.0-mu,2.5);
+  float fr=pow(max(1.0-mu,0.0),2.5);
   lit+=uHaze*fr*smoothstep(-0.3,0.6,ndl)*uLightColor*0.45;
   // brillo suave de la neblina de diamante
   vec3 H=normalize(L+V);
@@ -7511,7 +8284,7 @@ void main(){
   vec3 fire=hsv(fract(aRnd.w*3.7+uTime*0.02),0.5,1.0);
   vCol=mix(uGlint,fire,uFire*step(0.72,aRnd.w))*mix(vec3(1.0),uLightColor,lit);
   vCol=mix(mix(uHaze,uGlint,0.5),vCol,lit);
-  gl_PointSize=uSize*(0.55+pow(aRnd.z,3.0)*2.4)*(0.7+0.9*tw)*(22.0/-mv.z);
+  gl_PointSize=uSize*(0.55+pow(max(aRnd.z,0.0),3.0)*2.4)*(0.7+0.9*tw)*(22.0/-mv.z);
   gl_Position=projectionMatrix*mv;
 }`,
       fragmentShader: SPARK_FRAG,
@@ -7553,7 +8326,7 @@ uniform vec3 uGlint;uniform vec3 uHaze;uniform float uFire;
 varying float vB;varying vec3 vCol;
 vec3 hsv(float h,float s,float v){vec3 p=abs(fract(vec3(h)+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return v*mix(vec3(1.0),clamp(p-1.0,0.0,1.0),s);}
 void main(){
-  float a=uTime*0.12/pow(aRnd.y,1.5);
+  float a=uTime*0.12/pow(max(aRnd.y,0.0),1.5);
   float c=cos(a),s=sin(a);
   vec3 p=vec3(c*position.x-s*position.y,s*position.x+c*position.y,position.z);
   vec4 w=modelMatrix*vec4(p,1.0);
@@ -7699,7 +8472,7 @@ return {
           'Aquí nadie pregunta la hora: basta con mirar dónde está el sol, que lleva siglos clavado en el mismo punto del cielo.',
           'El viento sopla siempre desde la noche hacia el día, ordenado como un pasillo de biblioteca, y peina el planeta en líneas radiales.',
           'La esclerótica de {nombre} es un glaciar del tamaño de un hemisferio; en {lugar} brilla tenue, como una lámpara olvidada en el cuarto de al lado.',
-          'En {lugar} el sol se queda eternamente a punto de ponerse. Los fotógrafos de la tripulación lo consideran el paraíso.',
+          'En {lugar} el sol se queda eternamente a punto de ponerse. Quien viaja con cámara lo considera el paraíso.',
         ],
         lugares: ['la Pupila', 'el Anillo Crepuscular', 'la Ceja de Hielo', 'el Collar de Ríos', 'la Orilla del Atardecer', 'el Glaciar de la Medianoche', 'el Mirador del Párpado'],
         leyendas: [
@@ -7783,7 +8556,7 @@ void main(){
   float zH=smoothstep(uRi-0.06,uRi+0.06,r);
   float zS=smoothstep(uRh-0.015,uRh+0.07,r);
   float lb=(r-uRh+0.03)/0.06;float zL=exp(-lb*lb);
-  float coll=exp(-pow((r-uRp*1.9)/(uRp*0.22),2.0))*smoothstep(0.35,0.7,fib2+cren*0.3); // collarete
+  float coll=exp(-pow(abs((r-uRp*1.9)/(uRp*0.22)),2.0))*smoothstep(0.35,0.7,fib2+cren*0.3); // collarete
   vec3 col;float water=0.0;vec3 emis=vec3(0.0);
   // iris interior (abrasado)
   vec3 inner=mix(uIn0,uIn1,smoothstep(0.25,0.85,fib2*0.7+fib*0.35));
@@ -7836,7 +8609,7 @@ void main(){
   float sp=pow(max(dot(Nw,Hh),0.0),70.0)*water*step(0.0,ndl);
   float spw=pow(max(dot(Nw,Hh),0.0),12.0)*water*step(0.0,ndl);
   lit+=uLightColor*(sp*1.4+spw*0.12);
-  float fr=pow(1.0-max(dot(Nw,V),0.0),3.0);
+  float fr=pow(max(1.0-max(dot(Nw,V),0.0),0.0),3.0);
   lit+=uIr1*0.0+uIce0*fr*0.05*wrap*uLightColor;
   float night=nightTerm(Nw,L);
   // la esclerótica brilla tenue de noche (escarcha luminosa)
@@ -7880,7 +8653,7 @@ void main(){
   vec2 yz=q.yz;float l=length(yz);vec2 dir=l>1e-5?yz/l:vec2(1.0,0.0);
   float spokes=fbm(vec3(dir*7.0,rho*2.6-uTime*0.012)+uSeed,4)*0.5+0.5;
   float puff=fbm(q*5.5+uSeed*1.3,4)*0.5+0.5;
-  float ring=exp(-pow((rho-uRp*1.55)/(uRp*0.55),2.0));
+  float ring=exp(-pow(abs((rho-uRp*1.55)/(uRp*0.55)),2.0));
   float outer=smoothstep(uRp*2.2,uRp*3.2,rho)*(1.0-smoothstep(1.2,uRh+0.1,rho));
   float d=ring*(spokes*0.9+puff*0.5)+outer*smoothstep(0.55,0.8,puff*0.6+spokes*0.5)*0.8;
   float a=smoothstep(0.35,0.85,d)*uAmt;
@@ -8232,7 +9005,7 @@ void main(){
   vec3 w=deforma(p);
   float h=fbm(p+w*0.4,OCT);
   float tierra=smoothstep(uMar-0.012,uMar+0.018,h);
-  float costa=exp(-pow((h-uMar)/0.05,2.0));
+  float costa=exp(-pow(abs((h-uMar)/0.05),2.0));
   // banquisa: placas con grietas; cada placa está o no según la latitud y el ruido
   vec3 v=voronoi(n*uPlaca+w*0.55+uSeed);
   float bd=v.y-v.x;
@@ -8298,7 +9071,7 @@ void main(){
   c+=alb*uC2*smoothstep(-0.2,0.6,ndl0)*0.10*uLightColor;
   vec3 H=normalize(L+V);
   float nh=max(dot(mix(N,Nw,0.75),H),0.0);
-  c+=uLightColor*(pow(nh,360.0)*0.9+pow(nh,60.0)*0.07)*brillante*step(0.0,ndl0);
+  c+=uLightColor*(pow(max(nh,0.0),360.0)*0.9+pow(max(nh,0.0),60.0)*0.07)*brillante*step(0.0,ndl0);
 
   // la aurora ilumina el suelo (de noche es casi la única luz) y se cuela por las grietas del hielo
   float dia=smoothstep(-0.12,0.35,ndl0);
@@ -8309,14 +9082,14 @@ void main(){
   c+=(la*0.5+mix(uR1,uR2,0.5)*(0.10+0.10*w.y))*rendija*(0.9-0.75*dia);
   c+=mix(uR2,uR1,0.3)*aura*0.035*(1.0-dia);
   c+=alb*uR2*0.03*(1.0-dia);
-  float fr=pow(1.0-mu,3.0);
+  float fr=pow(max(1.0-mu,0.0),3.0);
   c+=uR2*fr*(0.04+0.08*dia)*0.6;
 
   // pueblos de costa y de grieta, faroles y las carreteras que rodean cada corona
   if(uCiv>0.5){
     float noche=nightTerm(Nw,L);
     float reg=smoothstep(0.74-uCiv*0.075,0.86-uCiv*0.07,snoise(n*2.3+uSeed*0.3)*0.5+0.5);
-    float franja=max(exp(-pow((h-uMar-0.03)/0.045,2.0))*(1.0-0.6*uLineas),aura*0.8);
+    float franja=max(exp(-pow(abs((h-uMar-0.03)/0.045),2.0))*(1.0-0.6*uLineas),aura*0.8);
     vec3 vc=voronoi(n*46.0+uSeed*2.0);
     float dc=mxDetalle(n,46.0);
     float puntos=mix(0.13,smoothstep(0.34,0.06,vc.x)*step(0.62-uCiv*0.09,vc.z),dc);
@@ -8470,7 +9243,7 @@ void main(){
   vec3 a=position.z<0.5?uN:uS;
   vec3 e1=normalize(cross(vec3(0.31,0.0,0.95),a)),e2=cross(a,e1);
   float q=fract(aR.x+uTime*aR.y);
-  float r=mix(2.35,1.03,1.0-pow(1.0-q,1.7));
+  float r=mix(2.35,1.03,1.0-pow(max(1.0-q,0.0),1.7));
   float st=min(sqrt(r)*sin(position.y),0.99),ct=sqrt(1.0-st*st);
   float ph=position.x+0.15*sin(uTime*0.2+position.x*5.0);
   vec4 mv=modelViewMatrix*vec4((a*ct+(e1*cos(ph)+e2*sin(ph))*st)*r,1.0);
@@ -8546,7 +9319,7 @@ void main(){
   float cu=smoothstep(0.10+w,0.05,abs(fract(x)-0.5))*(1.0-smoothstep(0.35,0.9,w))+0.25*smoothstep(0.35,0.9,w);
   float id=floor(x);
   float pul=pow(0.5+0.5*sin(uTime*(0.7+0.35*fract(id*0.618))+id*2.1+vF*20.0),6.0);
-  float sube=exp(-pow((fract(uTime*0.12+fract(id*0.37)+vF)-vUv.y)*7.0,2.0));
+  float sube=exp(-pow(abs((fract(uTime*0.12+fract(id*0.37)+vF)-vUv.y)*7.0),2.0));
   vec3 c=mix(uA,uB,vUv.y)*(cu*(0.55+1.1*pul+1.4*sube)+0.05);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
@@ -8588,7 +9361,7 @@ void main(){
   float d=max(dot(normalize(vN),normalize(uLightDir)),0.0);
   float s=vUv.x*48.0;float vent=step(0.55,fract(s))*step(0.3,fract(vUv.y*4.0));
   vec3 c=vec3(0.30,0.26,0.34)*(d*uLightColor*0.8+0.06)+uCivCol*vent*0.9;
-  c+=uLuz*exp(-pow((fract(vUv.x*3.0-uTime*0.04)-0.5)*9.0,2.0))*1.3;
+  c+=uLuz*exp(-pow(abs((fract(vUv.x*3.0-uTime*0.04)-0.5)*9.0),2.0))*1.3;
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`,
@@ -8598,7 +9371,7 @@ void main(){
           vertexShader: /* glsl */`attribute float aS;varying float vY;varying float vS;void main(){vY=uv.y;vS=aS;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
           fragmentShader: /* glsl */`
 uniform float uTime;uniform vec3 uA;uniform vec3 uB;varying float vY;varying float vS;
-void main(){float p=exp(-pow((fract(uTime*0.09+vS*7.13)-vY)*6.0,2.0));vec3 c=mix(uA,uB,vY)*(0.16+0.9*p);gl_FragColor=vec4(c,1.0);
+void main(){float p=exp(-pow(abs((fract(uTime*0.09+vS*7.13)-vY)*6.0),2.0));vec3 c=mix(uA,uB,vY)*(0.16+0.9*p);gl_FragColor=vec4(c,1.0);
 #include <colorspace_fragment>
 }`,
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -8797,7 +9570,7 @@ return {
           'Las corrientes de {nombre} se deslizan unas contra otras y, donde se rozan, dejan collares de remolinos como quien garabatea mientras habla por teléfono.',
           'Mirado un rato, {nombre} funciona como una película lenta: los vórtices se enrollan, se pasan los colores y nunca repiten el dibujo.',
           'Desde órbita parece que alguien removió el planeta con una cuchara y se marchó antes de probarlo.',
-          'Los meteorólogos de a bordo intentaron numerar los remolinos de {lugar}; cuando iban por el treinta, los primeros ya se habían mudado.',
+          'El ordenador de a bordo intentó numerar los remolinos de {lugar}; cuando iba por el treinta, los primeros ya se habían mudado.',
           'Cada banda de {nombre} viaja a su propia velocidad, así que aquí adelantar por la derecha es cuestión de latitud.',
           'En {lugar} dos corrientes llevan siglos dándose la mano: la espiral que forman cabe en un póster, pero el póster tendría que ser del tamaño de un continente.',
         ],
@@ -8917,7 +9690,7 @@ vec2 polo(vec2 P,float sg,vec4 X,inout float ojo,inout float jet){
   float rr=length(q);float la=atan(q.y,q.x);
   float a=mod(la,s)-0.5*s;            // esquinas en a=0 de cada sector desplazado medio lado
   float b=0.5*s-abs(a);               // ángulo hasta la normal del lado más cercano
-  float H=rr*pow(pow(cos(b),16.0)+pow(max(cos(s-b),0.0),16.0),1.0/16.0);
+  float H=rr*pow(max(pow(max(cos(b),0.0),16.0)+pow(max(cos(s-b),0.0),16.0),0.0),1.0/16.0);
   float x=rr/X.x;
   float win=smoothstep(0.18,0.62,x)*(1.0-smoothstep(1.35,2.05,x));
   float rf=mix(rr,H*1.035,win)+0.016*brazo*cos(3.0*la);
@@ -8943,7 +9716,7 @@ vec2 cadena(vec2 P,int j,inout float ojo,inout float muro){
     e=giro(e,C.z*(0.9+0.6*h2)*f*(1.0+0.10*sin(uTime*0.09+h*20.0)));
     P=vec2(P.x+(e.x/0.86-d.x)/cl,lat+e.y);
     ojo=max(ojo,smoothstep(0.03,0.0,q)*step(0.35,h));
-    muro=max(muro,exp(-pow((sqrt(q)-0.24)*9.0,2.0)));
+    muro=max(muro,exp(-pow(abs((sqrt(q)-0.24)*9.0),2.0)));
   }
   P.y-=sign(C.z)*C.y*0.30*sin(TAU*u)*on*smoothstep(0.3,1.0,q);
   return P;
@@ -9021,7 +9794,7 @@ void main(){
   // costura entre corrientes: fina, clara por un lado y oscura por el otro
   float an=sqrt(1.9e-4+fw*fw*0.6),kf=0.0138/an;
   float cost=exp(-dB*dB/(an*an))*kf;
-  c=mix(c,uChorro,cost*0.30*smoothstep(-an*0.4,an*0.4,dB));c*=1.0-0.32*kf*exp(-pow((dB+0.012)/an,2.0));
+  c=mix(c,uChorro,cost*0.30*smoothstep(-an*0.4,an*0.4,dB));c*=1.0-0.32*kf*exp(-pow(abs((dB+0.012)/an),2.0));
   // hebras claras: solo donde la veta se afila
   float heb=smoothstep(0.80,0.98,vn1(P.y*61.0+w.x*1.5+B.y))*(1.0-smoothstep(0.25,0.7,fw*61.0));
   c=mix(c,mix(cB,uChorro,0.5),heb*0.45*B.w);
@@ -9144,7 +9917,7 @@ void main(){vec3 up=aD(position.x,position.y+position.z*uTime);float f=abs(fract
             fragmentShader: /* glsl */`
 uniform float uTime;uniform vec3 uCivCol;varying float vU;varying float vK;
 void main(){float a=fract(vU*0.5-uTime*0.11),b=fract(-vU*0.5-uTime*0.09+0.3);
-  float k=0.16+0.9*exp(-pow((a-0.5)*16.0,2.0))+0.7*exp(-pow((b-0.5)*18.0,2.0));gl_FragColor=vec4(uCivCol*k*vK,1.0);
+  float k=0.16+0.9*exp(-pow(abs((a-0.5)*16.0),2.0))+0.7*exp(-pow(abs((b-0.5)*18.0),2.0));gl_FragColor=vec4(uCivCol*k*vK,1.0);
   #include <colorspace_fragment>
 }`,
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -9190,7 +9963,7 @@ uniform vec3 uCivCol;varying vec3 vQ;varying float vK;
 void main(){
   float x=vQ.x,y=vQ.y;vec3 c;
   if(vQ.z<0.5){
-    float nuc=exp(-x*x*60.0)*(1.0-y)*(1.0-y)*1.5+exp(-x*x*7.0)*pow(1.0-y,3.0)*0.35;
+    float nuc=exp(-x*x*60.0)*(1.0-y)*(1.0-y)*1.5+exp(-x*x*7.0)*pow(max(1.0-y,0.0),3.0)*0.35;
     float base=exp(-(x*x*9.0+y*y*160.0))*2.2;
     c=mix(uCivCol,vec3(1.0),0.35*exp(-x*x*40.0))*(nuc+base);
   }else c=uCivCol*exp(-x*x*4.5)*(1.0-y)*(1.0-y)*0.42*smoothstep(1.0,0.75,abs(x));
@@ -9217,7 +9990,7 @@ void main(){
   float junta=smoothstep(0.03,0.0,abs(fract(vP.x*16.0)-0.5));
   vec3 c=vec3(0.13,0.125,0.16)*(d*uLightColor+0.06)*(1.0-0.5*junta)+uCivCol*ve*0.9;
   float bor=smoothstep(0.42,0.5,max(abs(vP.y)/vS.y,abs(vP.z)/vS.z));
-  c+=uLuz*bor*(0.07+1.0*exp(-pow((fract(vP.x*0.9-uTime*0.06)-0.5)*7.0,2.0)));
+  c+=uLuz*bor*(0.07+1.0*exp(-pow(abs((fract(vP.x*0.9-uTime*0.06)-0.5)*7.0),2.0)));
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`,
@@ -9248,6 +10021,329 @@ void main(){
       uSolO.value.copy(ctx.lightDir).applyQuaternion(q).normalize();
     }
     return { root: mesh, mesh, update };
+  },
+};
+
+})();
+
+/* ---- tipo: enana-marron ---- */
+const t_enana_marron = (() => {
+// Estrella fallida (enana marrón) · clima
+// No refleja: brilla con su propio calor. Bandas incandescentes que se ven por los huecos de unas nubes de hierro,
+// bucles de plasma que nacen, crecen y se apagan sobre las regiones activas, auroras magnéticas y una corona propia.
+// Las civilizaciones que se atreven viven en parasoles suspendidos sobre las nubes: luz fría contra el rojo.
+
+const VARS = [
+  {
+    id: 'rescoldo', nombre: 'Rescoldo', peso: 30, brillo: [0.95, 1.15], temp: [1050, 1500], corona: 0.9,
+    pals: [
+      { c: [0x14040a, 0x6e1410, 0xe8541c, 0xffc46a], aur: 0x6cf0c8, m: 0 },
+      { c: [0x12030c, 0x7a1020, 0xf03a2a, 0xffa870], aur: 0x7ab8ff, m: 0 },
+      { c: [0x160606, 0x5c2010, 0xd06a2a, 0xffd890], aur: 0xc08cff, m: 0 },
+    ],
+  },
+  {
+    id: 'magenta', nombre: 'Magenta', peso: 28, brillo: [0.9, 1.1], temp: [480, 950], corona: 0.8,
+    pals: [
+      { c: [0x12031a, 0x6a0f52, 0xea3f96, 0xffb4d8], aur: 0x74f4ff, m: 1 },
+      { c: [0x0c0420, 0x4a1478, 0xc04cf0, 0xf4c4ff], aur: 0x8affc4, m: 1 },
+      { c: [0x18040e, 0x861840, 0xff5a7c, 0xffd0c0], aur: 0xb49cff, m: 1 },
+    ],
+  },
+  {
+    id: 'fria', nombre: 'Enana fría', peso: 18, brillo: [0.62, 0.8], temp: [-20, 160], corona: 0.45,
+    pals: [
+      { c: [0x05040f, 0x1e1a56, 0x5a5cd8, 0xb8ccff], aur: 0xff8ae0, m: 1 },
+      { c: [0x040a10, 0x0f3450, 0x2f8cb8, 0xb4f0ff], aur: 0xc49cff, m: 0 },
+      { c: [0x0a0612, 0x33205e, 0x7c5cc8, 0xd8c4ff], aur: 0x7cf8d0, m: 1 },
+    ],
+  },
+  {
+    id: 'dorada', nombre: 'A punto de encenderse', peso: 24, brillo: [1.1, 1.3], temp: [1800, 2300], corona: 1.25,
+    pals: [
+      { c: [0x1c0902, 0x92380a, 0xffa22c, 0xfff0b4], aur: 0xff9ad8, m: 0 },
+      { c: [0x1a0508, 0x9c2a14, 0xff7c38, 0xffe6a0], aur: 0x9cd8ff, m: 0 },
+    ],
+  },
+];
+
+// Cinta que mira a cámara: el vértice trae el parámetro del arco y aquí se le da anchura
+const BUCLE_VERT = /* glsl */`
+attribute vec3 aBase;attribute vec3 aLado;attribute vec4 aForma;attribute vec3 aCfg;
+uniform float uTime;varying float vS;varying float vK;varying float vVida;varying float vF;
+vec3 arco(float s,float g){
+  float a=s*3.14159265;vec3 pie=normalize(aBase+aLado*cos(a)*aForma.x);
+  vec3 atras=cross(aBase,aLado);
+  return pie*(0.992+aForma.y*g*pow(max(sin(a),0.0),0.85))+atras*sin(a)*aForma.z*g;
+}
+void main(){
+  float s=aCfg.x;vF=aForma.w;
+  float ciclo=0.5+0.5*sin(uTime*(0.07+0.06*fract(aForma.w*7.3))+aForma.w*6.2831);
+  float g=0.42+0.58*ciclo;vVida=smoothstep(0.0,0.45,ciclo);
+  vec3 p=arco(s,g);vec3 t=normalize(arco(min(s+0.02,1.0),g)-arco(max(s-0.02,0.0),g));
+  vec3 w=(modelMatrix*vec4(p,1.0)).xyz;vec3 tw=mat3(modelMatrix)*t;
+  vec3 lado=normalize(cross(tw,cameraPosition-w));
+  w+=lado*aCfg.y*aCfg.z*(0.75+0.5*sin(s*3.14159))*length(modelMatrix[0].xyz);
+  vS=s;vK=aCfg.y;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0);
+}`;
+const BUCLE_FRAG = /* glsl */`
+uniform vec3 uA;uniform vec3 uB;uniform float uTime;uniform float uI;varying float vS;varying float vK;varying float vVida;varying float vF;
+void main(){
+  float perfil=exp(-vK*vK*4.2)*0.42+exp(-vK*vK*34.0);
+  float baja=vS<0.5?vS:1.0-vS;                        // el plasma cae por los dos lados
+  float gota=0.5+0.5*sin(baja*34.0-uTime*(0.9+vF)+vF*20.0+vK*0.7);
+  float flujo=0.5+0.75*gota*gota*gota;
+  float fina=mix(1.25,0.55,smoothstep(0.0,0.5,baja));
+  float a=perfil*flujo*fina*vVida*uI*(1.0-smoothstep(0.82,1.0,abs(vK)));
+  gl_FragColor=vec4(mix(uA,uB,clamp(perfil*0.75*gota+0.15,0.0,1.0))*a,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const CORONA_VERT = /* glsl */`
+varying vec3 vQ;varying vec3 vCen;varying float vR;
+void main(){
+  vec4 c=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);vR=length(modelMatrix[0].xyz);vCen=c.xyz;
+  c.xy+=position.xy*3.0*vR;vQ=c.xyz;gl_Position=projectionMatrix*c;
+}`;
+const CORONA_FRAG = /* glsl */`
+uniform vec3 uA;uniform vec3 uB;uniform float uI;uniform float uTime;varying vec3 vQ;varying vec3 vCen;varying float vR;
+#RUIDO
+void main(){
+  vec3 rd=normalize(vQ);float b=length(cross(rd,vCen))/vR;       // distancia del rayo al centro, en radios
+  vec3 cer=(rd*dot(vCen,rd)-vCen)/vR;vec3 d=normalize(cer+1e-5);
+  float h=max(b-1.0,0.0);if(h>1.75)discard;
+  float n=0.6+0.4*snoise(d*2.6+vec3(0.0,0.0,uTime*0.03));float ra=0.5+0.5*snoise(d*7.0+vec3(uTime*0.02));
+  float i=exp(-h*11.0)*0.62+exp(-h*3.1)*0.2*(0.55+0.45*n)+exp(-h*1.7)*0.09*ra*n;
+  i*=smoothstep(1.75,0.9,h);
+  gl_FragColor=vec4(mix(uA,uB,exp(-h*7.0)*0.7)*i*uI,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const CUERPO_FRAG = /* glsl */`
+uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uAur;uniform vec3 uMag;uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;
+uniform vec4 uTor[NT];uniform vec4 uAct[NA];uniform float uTime;uniform float uBanda;uniform float uTurb;uniform float uNube;uniform float uBri;uniform float uCiv;uniform vec3 uCivColor;
+varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
+#RUIDO
+#LUZ
+#CIUDAD
+#UTIL
+vec3 gira(vec3 p,vec3 k,float a){float c=cos(a),s=sin(a);return p*c+cross(k,p)*s+k*dot(k,p)*(1.0-c);}
+void main(){
+  vec3 n=normalize(vObj);vec3 q=n;float ojo=0.0;
+  // óvalos: las bandas se enroscan alrededor de cada tormenta
+  for(int i=0;i<NT;i++){
+    vec3 k=uTor[i].xyz;float r=abs(uTor[i].w);float d=acos(clamp(dot(q,k),-1.0,1.0))/r;
+    if(d<2.4){q=gira(q,k,sign(uTor[i].w)*3.4*exp(-d*d*1.3)+0.05*uTime*sign(uTor[i].w)*exp(-d*d*3.0));ojo=max(ojo,exp(-pow(abs((d-0.62)*3.2),2.0))-0.8*exp(-d*d*9.0));}
+  }
+  float lat=q.y;float gi=0.42*sin(uTime*0.011+lat*7.0)+0.22*sin(lat*17.0+2.0);float cs=cos(gi),sn=sin(gi);
+  q=vec3(q.x*cs-q.z*sn,q.y,q.x*sn+q.z*cs);
+  vec3 p=q*vec3(1.3,uBanda*0.62,1.3)+uOff;
+  float w1=fbm(p,OA);float w2=fbm(p*2.3+vec3(w1*1.5,uTime*0.01,-w1)+5.0,OB);
+  float fr=sin(lat*uBanda*2.1+w1*uTurb*2.4+w2*0.7);
+  float calor=0.47+0.24*fr+0.42*w2+0.22*ojo;
+  float act=0.0;
+  for(int i=0;i<NA;i++){float d=acos(clamp(dot(n,uAct[i].xyz),-1.0,1.0));act+=exp(-d*d*42.0)*(0.55+1.6*pow(max(sin(uTime*0.09+uAct[i].w),0.0),10.0));}
+  // granulación: células de convección que hierven despacio
+  float det=mxDetalle(n,16.0);float gr=0.5;
+  #if GRANO
+  vec3 v=voronoi(q*13.0+w2*0.7+vec3(0.0,uTime*0.035,0.0));gr=mix(0.5,1.0-smoothstep(0.12,0.8,v.x),det);
+  #endif
+  calor+=(gr-0.5)*0.28+act*0.6;
+  vec3 c=mix(uC0*0.7,uC1,smoothstep(0.02,0.36,calor));c=mix(c,uC2,smoothstep(0.32,0.66,calor));c=mix(c,uC3,smoothstep(0.68,1.08,calor));
+  vec3 e=c*(0.34+1.35*smoothstep(0.2,1.0,calor))*uBri;
+  // nubes de hierro y silicatos: tapan el calor, con el canto encendido
+  float nf=fbm(q*vec3(1.9,uBanda*0.95,1.9)+uOff*1.7+vec3(w2*0.8,0.0,uTime*0.008),OB)*0.5+0.5;
+  nf+=0.16*sin(lat*uBanda*2.1+1.9+w1*2.0)-act*0.22;
+  float nub=smoothstep(uNube-0.03,uNube+0.13,nf);float canto=nub*(1.0-nub)*4.0;
+  float rel=smoothstep(uNube,uNube+0.35,nf)+0.1*w2;
+  vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
+  vec3 techo=mix(uC1*0.30,uC0*0.55,smoothstep(0.1,0.8,rel))*uBri;
+  techo+=(uC1*0.16+uC0)*uLightColor*max(dot(N,L),0.0)*0.55;   // la estrella vecina apenas la toca
+  e=mix(e,techo,nub*0.9);e+=mix(uC2,uC3,0.35)*canto*0.30*uBri;
+  // limbo oscurecido y enrojecido
+  float mu=max(dot(N,V),0.0);e*=mix(0.30,1.0,pow(max(mu,0.0),0.55));e+=uC1*pow(max(1.0-mu,0.0),3.0)*0.42*uBri;
+  // auroras alrededor de los polos magnéticos
+  float am=acos(clamp(abs(dot(n,uMag)),0.0,1.0));
+  if(am<0.72){
+    vec3 tg=normalize(n-uMag*dot(n,uMag));float on=snoise(tg*2.2+vec3(0.0,uTime*0.05,0.0));
+    float ra=0.5+0.5*snoise(tg*11.0+vec3(uTime*0.12,am*5.0,0.0));
+    float ani=am-0.36-0.07*on;float cor=exp(-ani*ani*(ani>0.0?900.0:120.0));
+    e+=uAur*cor*(0.25+0.95*ra*ra)*0.95;
+  }
+  if(uCiv>1.5)e+=uCivColor*min(civLights(n,min(uCiv,3.0),uOff),1.0)*smoothstep(0.45,0.95,nub)*mix(0.05,0.30,mxDetalle(n,22.0));
+  gl_FragColor=vec4(e,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const PARASOL_VERT = /* glsl */`
+attribute vec2 aR;varying vec3 vL;varying vec3 vNo;varying float vF;
+void main(){vL=position;vF=aR.x;mat4 m=modelMatrix*instanceMatrix;vNo=normalize(mat3(m)*normal);gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.0);}`;
+const PARASOL_FRAG = /* glsl */`
+uniform vec3 uCalor;uniform vec3 uCivColor;uniform float uTime;uniform float uViva;uniform vec3 uLightDir;uniform vec3 uLightColor;varying vec3 vL;varying vec3 vNo;varying float vF;
+void main(){
+  float r=length(vL.xz);float bajo=step(vL.y,0.02);
+  vec3 c=vec3(0.035,0.03,0.045)+uCalor*0.5*bajo*(0.35+0.65*r)+uLightColor*0.06*max(dot(normalize(vNo),normalize(uLightDir)),0.0);
+  float an=atan(vL.z,vL.x);float vent=step(0.45,fract(an*5.0+vF*7.0))*smoothstep(0.55,0.62,r)*smoothstep(0.93,0.86,r);
+  float faro=smoothstep(0.24,0.0,r)*step(0.02,vL.y);
+  c+=uCivColor*uViva*(vent*1.5+faro*(1.6+0.6*sin(uTime*0.8+vF*30.0))+smoothstep(0.93,1.0,r)*0.8);
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+
+return {
+  id: 'enana-marron',
+  nombre: 'Estrella fallida',
+  familia: 'clima',
+  zonas: ['exterior'],
+  peso: 7,
+  descripcionCorta: 'Quiso ser estrella y se quedó en rescoldo: brilla sola, sin que nadie la ilumine.',
+  epitetos: ['la Casi Estrella', 'del Rescoldo', 'Incandescente', 'la Brasa', 'del Plasma Lento', 'Encendida', 'la Tibia', 'del Hierro Llovido'],
+  radioKm: [62000, 78000],
+  lunas: [3, 11],
+  lunaPesos: { rocosa: 4, helada: 2, volcanica: 4, exotica: 2, oceano: 1 },
+  civilizacion: [46, 16, 12, 13, 8, 5],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso]));
+    const pal = rng.pick(V.pals);
+    const temp = Math.round(rng.range(...V.temp));
+    const nT = rng.int(1, 3), tor = [], act = [];
+    for (let i = 0; i < 3; i++) {
+      const la = rng.range(0.15, 0.85) * rng.sign(), lo = rng.range(0, 6.283);
+      tor.push([Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo), (i < nT ? rng.range(0.13, 0.34) : 0.02) * rng.sign()]);
+    }
+    const nA = 5;
+    for (let i = 0; i < nA; i++) {
+      const la = rng.range(0.05, 0.8) * (i % 2 ? 1 : -1), lo = i * 6.283 / nA + rng.range(-0.45, 0.45);
+      act.push([Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo), rng.range(0, 6.283)]);
+    }
+    const conDisco = rng.chance(V.id === 'fria' ? 0.25 : 0.4);
+    const mt = rng.range(0.12, 0.5), ma = rng.range(0, 6.283);
+    const [c0, c1, c2, c3] = pal.c;
+    const vientos = Math.round(rng.range(9, 38)) * 100;
+    const frio = V.id === 'fria';
+    return {
+      meta: {
+        temperatura: temp, gravedad: +rng.range(8, 34).toFixed(1), duracionDia: +rng.range(1.6, 9).toFixed(1), habitabilidad: frio ? rng.int(4, 12) : rng.int(0, 5),
+        radioKm: Math.round(rng.range(62000, 78000)),
+        atmosfera: frio ? 'de hidrógeno, metano y nubes de agua helada' : 'de hidrógeno espeso, con nubes de hierro y polvo de roca',
+        descripcion: [
+          'Le faltó un poco de masa para ser estrella, y lo lleva bastante bien: calienta lo justo y no molesta a nadie.',
+          'No necesita sol. Brilla con el calor que guardó al nacer, como una brasa a la que nadie sopla.',
+          'Llueve hierro fundido sobre {lugar}, y aun así la vista desde arriba da sueño del bueno.',
+          'Sus bucles de plasma suben, se lo piensan y vuelven a bajar. Se tarda una taza de té en ver uno entero.',
+          'Tiene más lunas que visitas. Todas orbitan cerca, como quien arrima la silla a la chimenea.',
+          'De lejos parece una estrella tímida; de cerca, un planeta con mucho mundo interior.',
+          'El ordenador de a bordo la archivó como «estrella», luego como «planeta» y al final como «buena compañía».',
+        ],
+        lugares: ['el Óvalo de la Lumbre', 'las Bandas del Fuelle', 'el Polo de las Auroras', 'la Fosa del Hierro', 'el Arco de las Nueve', 'las Nubes de Granate', 'la Grieta Encendida'],
+        leyendas: [
+          'Dicen que cada noche intenta encenderse una vez, por si acaso, y que el resplandor que se ve en {lugar} es eso.',
+          'Las estrellas de verdad le mandan postales. Ella las guarda bajo las nubes, donde no se queman.',
+          'Quien escucha su radio oye crepitar una hoguera. Hay grabaciones de ocho horas que ayudan a leer.',
+          'En las cartas de juego de los antiguos navegantes era el comodín: valía por estrella o por planeta, según hiciera falta.',
+          'Un bucle de plasma se quedó quieto once días sobre {lugar}. Los cartógrafos lo usaron de marcapáginas.',
+        ],
+        civFrases: [
+          'Sus habitantes viven en parasoles suspendidos sobre las nubes: la sombra es allí el bien más preciado.',
+          'Pescan hierro líquido con redes de cerámica y hacen con él campanas que suenan a otoño.',
+          'Las ciudades siguen las bandas frías, mudándose sin prisa cuando el viento cambia de color.',
+          'Las luces azules son bibliotecas: el único sitio fresco donde apetece sentarse.',
+          'Han construido balcones para mirar los bucles de plasma, con entradas numeradas y todo.',
+        ],
+        extras: { Variante: V.nombre, 'Calor propio': `${temp.toLocaleString('es-ES')} °C en las nubes altas`, 'Vientos': `${vientos.toLocaleString('es-ES')} km/h`, 'Le faltó para ser estrella': `${rng.int(6, 60)} masas de Júpiter` },
+        superficie: {
+          caminable: false, plataforma: 'parasol suspendido sobre las nubes de hierro', suelo: frio ? 'nube helada' : 'metal templado',
+          paleta: [c0, c1, c2, c3], rugosidad: 0.35, relieve: 0.55,
+          biomas: ['mar de nubes de hierro', 'claros incandescentes', frio ? 'cúmulos de agua helada' : 'cortinas de lluvia metálica'],
+          liquido: frio ? null : { tipo: 'hierro fundido', color: c2, nivel: 0.2 },
+          cielo: { dia: c1, horizonte: c2, noche: c0, estrellasDeDia: true }, niebla: { color: c1, densidad: 0.55 }, luzAmbiente: c1,
+          emisivo: { color: c2, intensidad: frio ? 0.5 : 1 }, flora: [], rocas: ['columnas de nube oscura', 'arcos de plasma', 'torres de los parasoles'],
+          particulas: frio ? ['copos de nieve tibia'] : ['chispas', 'brasas que suben'], clima: ['auroras magnéticas', frio ? 'niebla violeta' : 'tormenta de hierro'],
+          sonido: ['crepitar de hoguera lejana', 'zumbido grave'], fauna: ['flotantes de cristal templado'], vida: frio ? 0.12 : 0.05,
+        },
+      },
+      visual: {
+        v: V.id, pal: pal.c, aur: pal.aur, bri: rng.range(...V.brillo), corona: V.corona, tor, act,
+        banda: rng.range(4.2, 9.5), turb: rng.range(0.5, 1.5), nube: rng.range(0.5, 0.66), off: [rng.range(-40, 40), rng.range(-40, 40), rng.range(-40, 40)],
+        mag: [Math.sin(mt) * Math.cos(ma), Math.cos(mt), Math.sin(mt) * Math.sin(ma)], arcos: rng.range(0.75, 1.25),
+        atmo: null, extent: 1.12, radioGravedad: 1.05, spin: rng.range(0.07, 0.13), civColor: rng.pick([0x9fe8ff, 0xc8f4ff, 0xb8c8ff]),
+        rings: conDisco ? { inner: rng.range(1.75, 1.95), outer: rng.range(2.4, 2.9), opacity: 0.62, colorA: base.hsl(pal.m ? 0.9 : 0.06, 0.4, 0.5), colorB: base.hsl(pal.m ? 0.78 : 0.02, 0.35, 0.22), freq: rng.range(18, 40), tilt: rng.range(-0.15, 0.15), g: [rng(), rng(), rng(), rng(), rng(), rng()], glow: 1 } : false,
+        sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h);
+    const N = { alta: 0, media: 1, baja: 2 }[detail.nivel];
+    const root = new THREE.Group();
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#LUZ', ctx.LIGHT_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#UTIL', ctx.UTIL_GLSL);
+    const col = v.pal.map(C);
+    const mat = track(new THREE.ShaderMaterial({
+      vertexShader: ctx.SPHERE_VERT, fragmentShader: inc(CUERPO_FRAG),
+      defines: { NT: 3, NA: v.act.length, OA: [4, 3, 2][N], OB: [5, 4, 2][N], GRANO: N < 2 ? 1 : 0 },
+      uniforms: {
+        uC0: { value: col[0] }, uC1: { value: col[1] }, uC2: { value: col[2] }, uC3: { value: col[3] }, uAur: { value: C(v.aur) }, uMag: { value: new THREE.Vector3(...v.mag) },
+        uOff: { value: new THREE.Vector3(...v.off) }, uTor: { value: v.tor.map(t => new THREE.Vector4(...t)) }, uAct: { value: v.act.map(t => new THREE.Vector4(...t)) },
+        uBanda: { value: v.banda }, uTurb: { value: v.turb }, uNube: { value: v.nube }, uBri: { value: v.bri }, uCiv: { value: v.civ }, uCivColor: { value: C(v.civColor) },
+        uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor,
+      },
+    }));
+    const cuerpo = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, detail.seg / 2)), mat);
+    root.add(cuerpo);
+
+    // Bucles de plasma: haces de arcos encajados sobre cada región activa
+    const SEG = [40, 28, 16][N], porHaz = [8, 6, 3][N];
+    const P = { b: [], l: [], f: [], c: [], i: [] };
+    let nv = 0;
+    for (const a of v.act) {
+      const n = new THREE.Vector3(a[0], a[1], a[2]);
+      const lado0 = new THREE.Vector3(...rng.dir()); lado0.addScaledVector(n, -lado0.dot(n)).normalize();
+      const nb = Math.max(2, Math.round(porHaz * rng.range(0.6, 1.2))), esc = rng.range(0.7, 1.25) * v.arcos;
+      for (let k = 0; k < nb; k++) {
+        const t = (k + 0.5) / nb, giro = rng.range(-0.16, 0.16) + (t - 0.5) * 0.35;
+        const lado = lado0.clone().applyAxisAngle(n, giro);
+        const cen = n.clone().addScaledVector(new THREE.Vector3().crossVectors(n, lado0), (t - 0.5) * 0.24 * esc + rng.range(-0.02, 0.02)).normalize();
+        lado.addScaledVector(cen, -lado.dot(cen)).normalize();
+        const sep = rng.range(0.07, 0.17) * esc, alt = sep * rng.range(1.0, 1.7), caida = (t - 0.5) * 0.12 + rng.range(-0.02, 0.02), id = rng(), an = rng.range(0.011, 0.024);
+        for (let s = 0; s <= SEG; s++) for (const sg of [-1, 1]) {
+          P.b.push(cen.x, cen.y, cen.z); P.l.push(lado.x, lado.y, lado.z); P.f.push(sep, alt, caida, id); P.c.push(s / SEG, sg, an);
+        }
+        for (let s = 0; s < SEG; s++) { const o = nv + s * 2; P.i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        nv += (SEG + 1) * 2;
+      }
+    }
+    const bg = track(new THREE.BufferGeometry());
+    bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+    bg.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(P.b), 3)); bg.setAttribute('aLado', new THREE.BufferAttribute(new Float32Array(P.l), 3));
+    bg.setAttribute('aForma', new THREE.BufferAttribute(new Float32Array(P.f), 4)); bg.setAttribute('aCfg', new THREE.BufferAttribute(new Float32Array(P.c), 3));
+    bg.setIndex(P.i); bg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.6);
+    const bm = track(new THREE.ShaderMaterial({ vertexShader: BUCLE_VERT, fragmentShader: BUCLE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uA: { value: col[2] }, uB: { value: col[3] }, uTime: ctx.uTime, uI: { value: 1.15 * Math.min(1.1, v.bri) } } }));
+    const bucles = new THREE.Mesh(bg, bm); bucles.name = 'bucles'; bucles.renderOrder = 4; root.add(bucles);
+
+    // Corona propia (tarjeta que mira a cámara; la intensidad sale de la distancia del rayo al centro)
+    const cm = track(new THREE.ShaderMaterial({ vertexShader: CORONA_VERT, fragmentShader: inc(CORONA_FRAG), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uA: { value: col[1].clone().lerp(col[2], 0.35) }, uB: { value: col[2].clone().lerp(col[3], 0.3) }, uI: { value: v.corona }, uTime: ctx.uTime } }));
+    const cg = track(new THREE.PlaneGeometry(2, 2)); cg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
+    const corona = new THREE.Mesh(cg, cm); corona.name = 'corona'; corona.renderOrder = 2;
+
+    // Parasoles habitados
+    const nP = Math.round([0, 9, 16, 60, 120, 210][v.civ] * [1, 0.7, 0.4][N]);
+    if (nP) {
+      const g = track(new THREE.ConeGeometry(1, 0.42, 10, 1)); const r = new Float32Array(nP * 2);
+      const m = track(new THREE.ShaderMaterial({ vertexShader: PARASOL_VERT, fragmentShader: PARASOL_FRAG, uniforms: { uCalor: { value: col[2] }, uCivColor: { value: C(v.civColor) }, uViva: { value: v.civ === 1 ? 0 : 1 }, uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor } }));
+      const im = track(new THREE.InstancedMesh(g, m, nP)), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
+      const cumulos = Array.from({ length: 5 }, () => { const d = rng.dir(); d[1] *= 0.6; return new THREE.Vector3(...d).normalize(); });
+      for (let i = 0; i < nP; i++) {
+        p.copy(rng.pick(cumulos)).addScaledVector(new THREE.Vector3(...rng.dir()), rng.range(0.05, 0.5)).normalize(); q.setFromUnitVectors(up, p);
+        const t = rng.range(0.008, 0.02) * (rng.chance(0.08) ? 2.1 : 1); s.set(t, t, t); r[i * 2] = rng(); r[i * 2 + 1] = 0;
+        M.compose(p.clone().multiplyScalar(rng.range(1.018, 1.055)), q, s); im.setMatrixAt(i, M);
+      }
+      g.setAttribute('aR', new THREE.InstancedBufferAttribute(r, 2)); im.frustumCulled = false; im.name = 'parasoles'; root.add(im);
+    }
+    return { root, mesh: cuerpo, fixed: corona };
   },
 };
 
@@ -9377,7 +10473,7 @@ return {
         'Dicen que en {lugar} se oyen pasos sobre un suelo que no existe; si los sigues, te llevan siempre de vuelta a la nave.',
         'Una vieja sonda juró haber aterrizado aquí. Sus registros solo muestran niebla, una partida de solitario a medias y la palabra «hola».',
         'Cada vez que el planeta reaparece, las estrellas de su anillo cambian de sitio, como si alguien reordenara las fichas de un tablero en silencio.',
-        'Los niños de la tripulación juran que, si apagas todas las luces, desde {lugar} alguien saluda con una linterna.',
+        'Tuerca jura que, si apagas todas las luces, desde {lugar} alguien saluda con una linterna.',
         'Hay quien cree que es un planeta normal que se quedó dormido y soñó que era transparente.',
       ],
       civFrases: [
@@ -9509,13 +10605,13 @@ return {
         }else if(uMode<1.5){
           // velos: filamentos finos en una cáscara
           float n=snoise(q*uFreq+uSeed);
-          float fil=pow(1.0-abs(n),uSharp);
+          float fil=pow(max(1.0-abs(n),0.0),uSharp);
           float n2=snoise(q*uFreq*0.45+uSeed.zxy)*0.5+0.5;
           d=fil*(0.25+n2)*smoothstep(0.2,0.7,r)*smoothstep(1.0,0.86,r)*1.9;
         }else{
           // núcleo: una nebulosa central con hebras
           float n=snoise(q*uFreq+uSeed)*0.65+snoise(q*uFreq*2.1+uSeed.yzx)*0.35;
-          float hebras=pow(1.0-abs(snoise(q*uFreq*1.6+uSeed.zxy)),5.0);
+          float hebras=pow(max(1.0-abs(snoise(q*uFreq*1.6+uSeed.zxy)),0.0),5.0);
           d=smoothstep(-0.2,0.6,n)*exp(-r*r*2.6)*(0.45+hebras)*1.5;
         }
         return d;
@@ -9547,9 +10643,9 @@ return {
         acc*=dt*uDens;
         vec3 col=acc*(0.55+0.35*sunSide+0.9*fwd)+acc*uLightColor*0.25*sunSide;
         // borde de Fresnel: emisivo propio + brillo de la estrella al rozar el limbo
-        float rim=pow(edge,uRimPow);
+        float rim=pow(max(edge,0.0),uRimPow);
         col+=uRim*rim*uRimI*(0.55+0.45*sunSide+1.3*fwd);
-        col+=uLightColor*pow(edge,uRimPow*2.2)*sunSide*0.45;
+        col+=uLightColor*pow(max(edge,0.0),uRimPow*2.2)*sunSide*0.45;
         // faroles de fuego fatuo (civilización)
         if(uCiv>0.5){
           float cl=civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(snoise(n*58.0+uSeed),0.0),1.3));
@@ -9560,7 +10656,7 @@ return {
         float a=uAlpha*(0.55+0.45*rim);
         if(uEclipse>0.5){
           // eclipse: disco negro que tapa las estrellas, con un limbo finísimo
-          col=acc*0.04+uRim*pow(edge,9.0)*1.6*(0.5+0.5*sunSide+1.5*fwd);
+          col=acc*0.04+uRim*pow(max(edge,0.0),9.0)*1.6*(0.5+0.5*sunSide+1.5*fwd);
           if(uCiv>0.5){col+=uCivColor*civLights(n,uCiv,uSeed)*(0.15+0.85*pow(max(snoise(n*58.0+uSeed),0.0),1.3))*1.2*(0.4+0.6*nightTerm(N,L));}
           a=1.0;
         }else{
@@ -9625,11 +10721,11 @@ return {
         vec2 o2=off.xy/max(length(off.xy),1e-5);
         float sunSide=0.5+0.5*dot(o2,Lv.xy);
         float back=max(dot(normalize(Cc),Lv),0.0);
-        float fwdk=pow(back,2.0);
+        float fwdk=pow(abs(back),2.0);
         // anillo de Einstein
         float w=max(uRingW,px*1.5);
         float ringN=0.5+0.5*snoise(vec3(cos(ang)*2.2,sin(ang)*2.2,uTime*0.03)+uSeed);
-        float ring=exp(-pow((b-uRingR)/w,2.0))*(0.08+1.25*pow(ringN,2.2));
+        float ring=exp(-pow(abs((b-uRingR)/w),2.0))*(0.08+1.25*pow(max(ringN,0.0),2.2));
         // arcos tangenciales (galaxias lejanas estiradas por la lente)
         float arcs=0.0;
         {
@@ -9645,7 +10741,7 @@ return {
             float du=abs(u-0.5)/len;
             float aw=max(0.004+0.007*h1,px*1.2);
             float tw=0.65+0.35*sin(uTime*(0.3+h2)+h1*40.0);
-            arcs=smoothstep(1.0,0.2,du)*exp(-pow((b-ar)/aw,2.0))*tw*(0.5+0.5*h3/uArcP);
+            arcs=smoothstep(1.0,0.2,du)*exp(-pow(abs((b-ar)/aw),2.0))*tw*(0.5+0.5*h3/uArcP);
           }
         }
         // destellos puntuales en tres filas
@@ -9677,7 +10773,7 @@ return {
         // corona y resplandor
         float s1=snoise(vec3(cos(ang)*3.0,sin(ang)*3.0,uTime*0.02)+uSeed*2.0);
         float s2=snoise(vec3(cos(ang)*9.0,sin(ang)*9.0,uTime*0.03)+uSeed*3.0);
-        float streak=pow(0.5+0.5*s1,2.0)*0.7+pow(0.5+0.5*s2,4.0)*0.8;
+        float streak=pow(abs(0.5+0.5*s1),2.0)*0.7+pow(max(0.5+0.5*s2,0.0),4.0)*0.8;
         float x=max(b-1.0,0.0);
         float cor=exp(-x*uCoronaFall)*(0.25+streak);
         float glow=exp(-x*9.0);
@@ -10099,15 +11195,15 @@ return {
         vec3 H=normalize(L+V);
         float NH=max(dot(N,H),0.0);
         float shin=mix(uShin,24.0,ice);
-        float spec=pow(NH,shin)*mix(uSpecI,0.35,ice)*step(0.0,NL);
-        float sheen=pow(NH,max(shin*0.08,3.0))*0.12*diff;
-        float fres=pow(1.0-max(dot(N,V),0.0),5.0);
+        float spec=pow(max(NH,0.0),shin)*mix(uSpecI,0.35,ice)*step(0.0,NL);
+        float sheen=pow(max(NH,0.0),max(shin*0.08,3.0))*0.12*diff;
+        float fres=pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);
         vec3 lit=base*mix(diff,wrap,0.55)*uLightColor;
         // caramelo translúcido: el terminador se tiñe de color saturado
         vec3 sat=base*base*1.6;
         lit+=sat*uSSS*smoothstep(-0.35,0.05,NL)*smoothstep(0.4,0.0,NL)*uLightColor*0.55*(1.0-ice);
         // azúcar que centellea
-        float gl=step(0.985,hash13(floor(n*420.0+uSeed)))*pow(NH,8.0)*diff;
+        float gl=step(0.985,hash13(floor(n*420.0+uSeed)))*pow(max(NH,0.0),8.0)*diff;
         lit+=uLightColor*(spec+sheen)+uLightColor*gl*(uGlitter+ice*0.8)*1.4;
         lit+=fres*vec3(0.32,0.28,0.42)*0.35*(0.25+0.75*diff);
         lit+=base*0.03;
@@ -10226,8 +11322,8 @@ return {
           vec3 q=p*uScale+uSeed+vec3(uTime*0.004,0.0,-uTime*0.002);
           q+=vec3(snoise(p*1.7+uSeed),snoise(p*1.7+uSeed.yzx+4.0),snoise(p*1.7+uSeed.zxy+8.0))*0.55;
           vec3 v1=voronoi(q);
-          float h=1.0-pow(min(v1.x*1.15,1.0),2.0);
-          if(oct>1){vec3 v2=voronoi(q*2.3+7.3);h=h*0.6+(1.0-pow(min(v2.x*1.15,1.0),2.0))*0.4;}
+          float h=1.0-pow(abs(min(v1.x*1.15,1.0)),2.0);
+          if(oct>1){vec3 v2=voronoi(q*2.3+7.3);h=h*0.6+(1.0-pow(abs(min(v2.x*1.15,1.0)),2.0))*0.4;}
           return h;
         }`;
       const CL_VERT = /* glsl */`
@@ -10268,7 +11364,7 @@ return {
           vec3 c=mix(mix(uC0,uC1,smoothstep(0.38,0.48,k)),uC2,smoothstep(0.64,0.74,k));
           vec3 col=c*wrap*ao*uLightColor;
           // translucidez del azúcar hilado: bordes encendidos y contraluz
-          float rim=pow(1.0-max(dot(n,V),0.0),2.2);
+          float rim=pow(max(1.0-max(dot(n,V),0.0),0.0),2.2);
           col+=mix(c,vec3(1.0),0.4)*uLightColor*rim*smoothstep(-0.2,0.5,nl0)*0.5;
           col+=c*uLightColor*pow(max(dot(-V,L),0.0),4.0)*rim*1.2;
           col+=uLightColor*step(0.992,hash13(floor(n*380.0)))*pow(max(dot(N,normalize(L+V)),0.0),12.0)*smoothstep(0.0,0.3,nl0)*1.2;
@@ -10318,7 +11414,7 @@ return {
           float d=max(dot(N,L),0.0);
           vec3 H=normalize(L+V);
           float spec=pow(max(dot(N,H),0.0),90.0)*step(0.0,dot(N,L));
-          float fres=pow(1.0-ndv,2.5);
+          float fres=pow(max(1.0-ndv,0.0),2.5);
           float back=pow(max(dot(-V,L),0.0),2.0);
           vec3 c=uCol*(0.35+0.65*d)*uLightColor*0.8+uLightColor*spec*1.2;
           c+=uCol*uLightColor*back*0.5;
@@ -10579,7 +11675,7 @@ return {
       vec3 spaceEnv(vec3 R){
         float neb=fbm(R*2.2+uSeed*0.1,3)*0.5+0.5;
         float st=step(0.985,hash13(floor(R*90.0)));
-        return uSky*(0.03+0.5*pow(neb,3.0))+vec3(st*0.6);
+        return uSky*(0.03+0.5*pow(max(neb,0.0),3.0))+vec3(st*0.6);
       }
       void main(){
         vec3 n=normalize(vObj);
@@ -10614,21 +11710,21 @@ return {
         float NH=max(dot(N,H),0.0);
         float ndv=max(dot(N,V),0.0);
         float F0=uVar>1.5&&uVar<2.5?0.75:0.02;
-        float fres=F0+(1.0-F0)*pow(1.0-ndv,5.0);
+        float fres=F0+(1.0-F0)*pow(max(1.0-ndv,0.0),5.0);
         // cielo reflejado (gradiente) y sol
         vec3 R=reflect(-V,N);
         float up=dot(R,n);
         vec3 env=mix(uSky*0.25,uSky,smoothstep(-0.2,0.6,up))*smoothstep(-0.3,0.4,nl0);
-        if(uVar>1.5&&uVar<2.5){env=spaceEnv(R)+uSky*0.35*smoothstep(-0.2,0.6,nl0)*pow(1.0-ndv,1.5);}
-        float spec=pow(NH,uVar>1.5&&uVar<2.5?400.0:220.0)*4.0+pow(NH,40.0)*0.25;
+        if(uVar>1.5&&uVar<2.5){env=spaceEnv(R)+uSky*0.35*smoothstep(-0.2,0.6,nl0)*pow(max(1.0-ndv,0.0),1.5);}
+        float spec=pow(max(NH,0.0),uVar>1.5&&uVar<2.5?400.0:220.0)*4.0+pow(max(NH,0.0),40.0)*0.25;
         vec3 col;
         if(uVar>1.5&&uVar<2.5){ // mercurio: espejo
           col=albedo*diff*0.12*uLightColor+env*fres*uTint*1.5+uLightColor*spec*step(0.0,NL)*1.6;
           float rip=sin(length(n.xz-vec2(0.3,-0.2))*80.0-uTime*0.8)*0.5+0.5;
-          col+=uTint*uLightColor*pow(NH,30.0)*rip*0.25;
+          col+=uTint*uLightColor*pow(max(NH,0.0),30.0)*rip*0.25;
         }else{
           col=albedo*(diff*0.85+0.04)*uLightColor+env*fres*0.8*(1.0-isl)+uLightColor*spec*step(0.0,NL)*(1.0-isl)*(uVar>2.5?0.6:1.0);
-          if(uVar>0.5&&uVar<1.5){col+=film(ndv,350.0+250.0*swirl)*uLightColor*pow(NH,12.0)*0.35*(1.0-foam);}
+          if(uVar>0.5&&uVar<1.5){col+=film(ndv,350.0+250.0*swirl)*uLightColor*pow(max(NH,0.0),12.0)*0.35*(1.0-foam);}
           if(uVar>2.5){col+=uTint*uLightColor*smoothstep(-0.25,0.05,nl0)*smoothstep(0.35,0.0,nl0)*0.35;}
         }
         // cáusticas de las gotas grandes: luz enfocada en el centro y sombra suave alrededor
@@ -10640,7 +11736,7 @@ return {
           if(al>0.0){
             float perp=length(D-L*al);
             float r=b.w;
-            lens+=exp(-pow(perp/(r*0.28),2.0))*1.6;
+            lens+=exp(-pow(abs(perp/(r*0.28)),2.0))*1.6;
             shade*=1.0-0.35*smoothstep(r*0.25,r*0.8,perp)*(1.0-smoothstep(r*0.85,r*1.05,perp));
           }
         }
@@ -10655,7 +11751,7 @@ return {
         }
         // noche: plancton luminoso (agua), espuma tenue (jabón), ciudades-balsa
         float night=1.0-smoothstep(-0.12,0.12,nl0);
-        if(uVar<0.5){float cur=1.0-abs(snoise(n*3.5+uSeed.yzx+vec3(0.0,uTime*0.01,0.0)));float pl=pow(cur,16.0)*smoothstep(0.15,0.75,snoise(n*1.6+uSeed))*(0.6+0.4*snoise(n*30.0+uSeed));col+=uGlow*pl*night*0.55;}
+        if(uVar<0.5){float cur=1.0-abs(snoise(n*3.5+uSeed.yzx+vec3(0.0,uTime*0.01,0.0)));float pl=pow(max(cur,0.0),16.0)*smoothstep(0.15,0.75,snoise(n*1.6+uSeed))*(0.6+0.4*snoise(n*30.0+uSeed));col+=uGlow*pl*night*0.55;}
         if(uVar>0.5&&uVar<1.5){col+=uGlow*foam*night*0.25;}
         if(uVar>2.5){col+=uGlow*pow(max(swirl,0.0),2.0)*night*0.18;}
         if(uCiv>0.5){col+=uCivColor*civLights(n,uCiv,uSeed)*night*1.2;}
@@ -10726,8 +11822,8 @@ return {
         }
         float s=max(dot(R,L),0.0);
         float neb=snoise(R*2.2+vPh*0.0)*0.5+0.5;
-        vec3 dome=uSky*(uVar>1.5&&uVar<2.5?0.05+0.45*pow(neb,2.5)+0.2*pow(s,3.0):0.03*(0.5+0.5*R.y));
-        return uLightColor*(pow(s,900.0)*14.0+pow(s,30.0)*0.12)+dome;
+        vec3 dome=uSky*(uVar>1.5&&uVar<2.5?0.05+0.45*pow(max(neb,0.0),2.5)+0.2*pow(max(s,0.0),3.0):0.03*(0.5+0.5*R.y));
+        return uLightColor*(pow(max(s,0.0),900.0)*14.0+pow(max(s,0.0),30.0)*0.12)+dome;
       }
       vec3 film(float c,float d){
         vec3 ph=2.0*3.14159*(2.0*1.33*d*c)/vec3(650.0,520.0,440.0);
@@ -10749,11 +11845,11 @@ return {
         vec3 col;float a;
         if(uVar>1.5&&uVar<2.5){
           // mercurio: espejo opaco
-          float F=0.7+0.3*pow(1.0-ndv,5.0);
+          float F=0.7+0.3*pow(max(1.0-ndv,0.0),5.0);
           col=refl*uTint*F*1.25*sh+uLightColor*spec*3.0*sh+uTint*0.02;
           a=1.0;
         }else{
-          float F=0.02+0.98*pow(1.0-ndv,5.0);
+          float F=0.02+0.98*pow(max(1.0-ndv,0.0),5.0);
           // rayo refractado: imagen invertida del entorno y cáusticas en la pared del fondo
           vec3 Rt=refract(-V,N,1.0/1.33);
           vec3 Rout=normalize(Rt-N*0.9);
@@ -10771,7 +11867,7 @@ return {
           }else if(uVar<1.5){
             float d=380.0+300.0*snoise(loc*1.6+vPh*5.0+vec3(0.0,uTime*0.05,0.0))-160.0*loc.y;
             vec3 fc=film(ndv,d);
-            float rim=pow(1.0-ndv,1.6);
+            float rim=pow(max(1.0-ndv,0.0),1.6);
             col=fc*(0.02+refl*1.1+rim*0.55*lit)*uLightColor*(0.25+0.75*lit)+uLightColor*spec*4.0*sh;
             col+=trans*0.03;
             a=clamp(rim*0.16+0.015,0.0,1.0);
@@ -10788,7 +11884,7 @@ return {
         if(uCiv>1.5&&vPh.z>0.5){
           vec3 loc=normalize(vLoc);
           float core=pow(max(dot(-normalize(V),-loc)*0.5+0.5,0.0),1.0);
-          float g=pow(ndv,3.0);
+          float g=pow(max(ndv,0.0),3.0);
           float sp=step(0.75,fract(sin(dot(floor(loc*9.0),vec3(12.9898,78.233,37.719)))*43758.5453));
           col+=uCivColor*(g*0.55+g*sp*0.8)*(0.35+0.2*uCiv)*(0.6+0.4*sin(uTime*0.8+vPh.x*9.0));
           a=max(a,g*0.5);
@@ -11241,8 +12337,8 @@ vec3 universo(vec3 ro,vec3 rd){
   float cor=exp(-im*im/0.16);
   vec3 gas=mix(uN1,uN3,smoothstep(0.05,0.65,w.z));
   vec3 c=uN0*(0.4+0.8*d);
-  c+=gas*pow(d,1.7)*(uNebK*0.42+0.62*cor);
-  c+=uN2*(pow(f1,7.0)*d*0.55+pow(d,6.0)*0.45)*(uNebK*0.42+0.8*cor);
+  c+=gas*pow(max(d,0.0),1.7)*(uNebK*0.42+0.62*cor);
+  c+=uN2*(pow(max(f1,0.0),7.0)*d*0.55+pow(max(d,0.0),6.0)*0.45)*(uNebK*0.42+0.8*cor);
   float polvo=smoothstep(0.35,0.95,1.0-abs(snoise(p*0.95+w*1.7-9.0)))*smoothstep(0.95,0.25,a+0.35);
   c*=1.0-0.82*polvo;
   float vela=(1.0-0.55*polvo)*(1.0-0.3*d);
@@ -11270,7 +12366,7 @@ vec3 universo(vec3 ro,vec3 rd){
     float ban=snoise(vec3(lat*5.0,lat*2.0,1.0)+snoise(pn*3.0+uSeed)*0.35+uSeed.zxy)*0.5+0.5;
     float l=smoothstep(-0.12,0.9,dot(pn,uQl));
     vec3 cp=mix(uQA*0.7,uQB,ban)*(l*0.95+0.035);
-    float f=pow(1.0-max(dot(pn,-rd),0.0),3.0);
+    float f=pow(max(1.0-max(dot(pn,-rd),0.0),0.0),3.0);
     cp+=uQB*f*(0.25+0.9*l);
     if(uQanillo>0.5&&ta>tq){c=mix(c,an,aa);aa=0.0;}
     c=mix(c,cp,mask);
@@ -11303,7 +12399,7 @@ vec3 dentro(vec3 p0,vec3 rd,vec3 n,vec2 us,vec3 L,float pul){
     #ifdef TELA
     return c+uG*roca*(0.16+0.75*s*s)*pul+mix(uG,vec3(1.0),0.4)*cal*cal*cal*0.55*pul;
     #endif
-    float ven=pow(1.0-abs(snoise(np*24.0-uSeed+vec3(0.0,s*3.0-uTime*0.05,0.0))),7.0);
+    float ven=pow(max(1.0-abs(snoise(np*24.0-uSeed+vec3(0.0,s*3.0-uTime*0.05,0.0))),0.0),7.0);
     c+=uG*roca*(0.25+1.6*s)*pul;
     c+=mix(uG,vec3(1.0),0.6*cal*cal)*(cal*cal*1.5*estr+ven*(0.08+s*s)*0.6)*pul;
     return c;
@@ -11534,7 +12630,7 @@ void main(){
   float r=max(dot(N,normalize(vLu.xyz)),0.0);
   c+=(a*0.9+0.08)*uG*(r*1.5+0.12)*vLu.w;
   c+=uG*(1.0-vTapa)*smoothstep(0.1,-0.9,vLoc.y)*0.35*vLu.w;
-  c+=mix(uG,uLightColor,0.5)*pow(1.0-max(dot(N,V),0.0),3.0)*0.12*(dia+vLu.w*0.4);
+  c+=mix(uG,uLightColor,0.5)*pow(max(1.0-max(dot(N,V),0.0),0.0),3.0)*0.12*(dia+vLu.w*0.4);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`,
@@ -11622,10 +12718,10 @@ uniform vec3 uG;uniform float uTime;varying vec3 vD;varying vec3 vW;varying vec3
 ${ctx.NOISE_GLSL}
 void main(){
   float a=snoise(vec3(vD.x*7.0,vD.y*0.6-uTime*0.05,uTime*0.06))*0.5+0.5,b=snoise(vec3(vD.x*31.0,vD.y*0.8-uTime*0.09,3.0+uTime*0.04))*0.5+0.5;
-  float h=vD.y,k=pow(1.0-h,2.3)*(0.12+1.1*a*a*(0.35+0.65*b))*vD.z;
+  float h=clamp(vD.y,0.0,1.0),k=pow(max(1.0-h,0.0),2.3)*(0.12+1.1*a*a*(0.35+0.65*b))*clamp(vD.z,0.0,1.0);
   // de frente (mirando por la ventana) casi desaparece; de perfil, en el limbo, se enciende
   float per=1.0-abs(dot(normalize(vW-vCc),normalize(cameraPosition-vW)));
-  gl_FragColor=vec4(mix(uG,vec3(1.0),0.3*pow(1.0-h,6.0))*k*(0.05+0.62*per*per),1.0);
+  gl_FragColor=vec4(mix(uG,vec3(1.0),0.3*pow(max(1.0-h,0.0),6.0))*k*(0.05+0.62*per*per),1.0);
   #include <colorspace_fragment>
 }`,
         uniforms: { uG, uTime: ctx.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -11652,7 +12748,7 @@ void main(){
 attribute vec3 aDer;attribute vec4 aDat;uniform float uTime;uniform float uAlto;varying float vA;
 void main(){
   float l=fract(uTime*aDat.y+aDat.x),s=l*l*(3.0-2.0*l);
-  float r=aDat.w>0.5?mix(1.16,0.9,l*l):0.94+0.42*pow(l,0.85);
+  float r=aDat.w>0.5?mix(1.16,0.9,l*l):0.94+0.42*pow(max(l,0.0),0.85);
   vec3 b=normalize(position),t=normalize(cross(b,vec3(0.3,0.9,0.2)));
   vec3 p=normalize(b+aDer*s+t*0.012*sin(uTime*0.4+aDat.x*30.0))*r;
   vA=sin(3.14159*l)*(0.75+0.25*sin(uTime*1.3+aDat.x*50.0));
@@ -11750,7 +12846,7 @@ void main(){
   vec3 N=normalize(vN),V=normalize(vC-vP);float nv=max(dot(N,V),0.0);
   // hebras retorcidas y un pulso tranquilo que recorre el hilo
   float he=0.5+0.5*sin(vD.z*420.0+atan(N.y,N.x)*2.0);he=mix(0.75,he,smoothstep(0.004,0.0015,length(fwidth(vP))));
-  float pu=0.85+0.3*exp(-pow((fract(vD.z*0.6+vD.w-uTime*0.05)-0.5)*6.0,2.0));
+  float pu=0.85+0.3*exp(-pow(abs((fract(vD.z*0.6+vD.w-uTime*0.05)-0.5)*6.0),2.0));
   vec3 c=mix(uG*(0.5+0.5*uG),mix(uG,vec3(1.0),0.78),smoothstep(0.2,0.9,nv)*(0.5+0.5*he))*(0.7+0.5*he)*(0.5+1.2*nv*nv)*pu*1.5;
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
@@ -11948,7 +13044,7 @@ void main(){
 }`,
           fragmentShader: /* glsl */`
 uniform vec3 uCivColor;varying vec2 vH;varying float vNo;
-void main(){float b=1.0-abs(vH.y);gl_FragColor=vec4(uCivColor*pow(1.0-vH.x,1.6)*b*b*(0.12+0.5*vNo),1.0);
+void main(){float b=1.0-abs(vH.y);gl_FragColor=vec4(uCivColor*pow(max(1.0-vH.x,0.0),1.6)*b*b*(0.12+0.5*vNo),1.0);
 #include <colorspace_fragment>
 }`, uniforms: { ...comunes, uCivColor: surfMat.uniforms.uCivColor }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })));
         hm.name = 'haces'; hm.renderOrder = 5; hm.frustumCulled = false; root.add(hm);
@@ -11983,6 +13079,572 @@ void main(){float d=length(gl_PointCoord-0.5)*2.0;gl_FragColor=vec4(mix(uCivColo
       // vaivén: el planeta se mece alrededor de la vista de frente (se mueve el nodo del día para que rejilla y suelo vayan juntos)
       update(dt, t) { if (v.vaiven && giradora) giradora.rotation.y = v.acopladoMarea ? giradora.rotation.y + 0.12 * Math.sin(t * v.ritmo + fase) : giro0 + v.vaiven * Math.sin(t * v.ritmo + fase); },
     };
+  },
+};
+
+})();
+
+/* ---- tipo: prismatico ---- */
+const t_prismatico = (() => {
+// Mundo prismático · cósmico
+// Luz partida en colores. La iridiscencia sale de la interferencia en una película fina de verdad (los colores de Newton:
+// dependen del grosor, que fluye en remolinos, y del ángulo con el que miras), más un entorno inventado que se refleja.
+// Pompa de jabón, nácar, ópalo con fuego dentro, aceite sobre agua negra y un prisma que abre la luz en abanico.
+
+const VARS = [
+  { id: 'pompa', v: 0, nombre: 'Pompa de jabón', peso: 25, g: [330, 210, 250], pals: [{ b: 0x2a2450, t: 0xffffff, e: 0xd8c8ff }, { b: 0x1c3050, t: 0xeafcff, e: 0xc0f0ff }, { b: 0x40204a, t: 0xffeefa, e: 0xffc8ec }] },
+  { id: 'nacar', v: 1, nombre: 'Nácar', peso: 21, g: [270, 60, 210], pals: [{ b: 0xf0e6ea, t: 0xfff6f0, e: 0xffd8e8 }, { b: 0x2c5a68, t: 0x9ae0d0, e: 0xb08cff }, { b: 0xe4d8f0, t: 0xf6f0ff, e: 0xd0c0ff }, { b: 0x3a3450, t: 0xa098c8, e: 0xff9ad0 }] },
+  { id: 'opalo', v: 2, nombre: 'Ópalo', peso: 22, g: [380, 0, 160], pals: [{ b: 0xcfd6e4, t: 0xf4f0f8, e: 0xffffff }, { b: 0x0e1224, t: 0x2c3c6c, e: 0x7ad8ff }, { b: 0xd8602a, t: 0xffb45a, e: 0xffe08a }] },
+  { id: 'aceite', v: 3, nombre: 'Aceite sobre agua negra', peso: 17, g: [260, 40, 420], pals: [{ b: 0x05060c, t: 0x141a2c, e: 0xb8a0ff }, { b: 0x070510, t: 0x20143c, e: 0xff90d8 }] },
+  { id: 'prisma', v: 4, nombre: 'Prisma tallado', peso: 15, g: [300, 0, 0], pals: [{ b: 0xb8c4f0, t: 0xffffff, e: 0xffffff }, { b: 0xd0b8f0, t: 0xfff0ff, e: 0xf4e0ff }, { b: 0xa8e0e4, t: 0xf0ffff, e: 0xd8fff8 }] },
+];
+
+const PELI = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
+// Interferencia en película fina: d = grosor en nm, ct = coseno del ángulo de visión, n = índice. Los órdenes altos se lavan a pastel.
+vec3 pelicula(float d,float ct,float n){float st=(1.0-ct*ct)/(n*n);vec3 m=2.0*n*max(d,0.0)*sqrt(max(1.0-st,0.0))/vec3(645.0,530.0,452.0);return 0.5-0.5*cos(6.2831853*m)*exp(-m*m*0.028);}
+// Mármol: una suma de senos que se doblan unos a otros. Da remolinos largos sin gastar ruido.
+float remolino(vec3 p,float t){for(int i=1;i<7;i++){float k=float(i);p+=0.66/k*sin(p.yzx*k*1.32+t*(0.7+0.3*k)+vec3(0.0,1.7,3.1)*k);}return sin(p.x*1.3+p.y*1.1+p.z*0.9);}
+// Entorno inventado: nebulosa violeta, dos claros de luz y la estrella
+vec3 cielo(vec3 r,vec3 L){
+  float a=sin(r.x*2.1+r.y*3.3+1.0)*sin(r.z*2.7-r.y*1.3+2.0),b=sin(r.y*4.1+r.x*1.7)*sin(r.z*3.1+r.x*2.3+4.0);vec3 c=mix(vec3(0.030,0.024,0.080),vec3(0.105,0.075,0.225),r.y*0.5+0.5);
+  c+=vec3(0.20,0.08,0.28)*smoothstep(0.15,0.95,a)+vec3(0.03,0.15,0.22)*smoothstep(0.2,0.95,b);float s=max(dot(r,L),0.0);float s2=s*s,s8=s2*s2*s2*s2;
+  return c+uLightColor*(0.36*s2*s2+1.1*s8*s8*s8+9.0*smoothstep(0.9975,0.9992,s));
+}`;
+const V_BASE = /* glsl */`
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vCo;varying vec3 vLo;uniform vec3 uLightDir;uniform float uTime;uniform float uOnda;
+void main(){
+  vec3 n=normalize(position);float o=uOnda*(0.55*sin(n.y*3.0+uTime*0.9)*cos(n.x*2.0+uTime*0.7)+0.45*(n.x*n.z*2.0)*sin(uTime*1.13+1.0)+0.35*(3.0*n.y*n.y-1.0)*0.5*sin(uTime*0.61));
+  vec3 p=position*(1.0+o);mat4 inv=inverse(modelMatrix);vCo=(inv*vec4(cameraPosition,1.0)).xyz;vLo=(inv*vec4(uLightDir,0.0)).xyz;
+  vObj=p;vWorldN=normalize(mat3(modelMatrix)*normalize(n-vec3(0.0,o*n.y*2.0,0.0)));vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const F_BASE = /* glsl */`
+uniform vec3 uBase;uniform vec3 uTono;uniform vec3 uBrillo;uniform vec3 uG;uniform vec3 uOff;uniform vec3 uCivColor;uniform float uCiv;
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vCo;varying vec3 vLo;
+#PELI
+#RUIDO
+#CIUDAD
+#UTIL
+vec3 fold(vec3 p){const vec3 nc=vec3(-0.5,-0.809017,0.309017);for(int i=0;i<5;i++){p.xy=abs(p.xy);p-=2.0*min(0.0,dot(p,nc))*nc;}return p;}
+void main(){
+  vec3 n=normalize(vObj);vec3 L=normalize(vLo);vec3 rd=normalize(vObj-vCo);vec3 V=-rd;vec3 Lw=normalize(uLightDir);vec3 col=vec3(0.0);float al=1.0;float t=uTime*0.06;
+  #if VAR==4
+    vec3 Nw=normalize(cross(dFdx(vWorldPos),dFdy(vWorldPos)));vec3 Vw=normalize(cameraPosition-vWorldPos);if(dot(Nw,Vw)<0.0)Nw=-Nw;vec3 e1=normalize(cross(vec3(0.31,0.9,0.2),n)),e2=cross(n,e1);
+    vec3 Ng=normalize(vWorldN);vec3 N=normalize(n+(e1*dot(Nw-Ng,normalize(cross(vec3(0.31,0.9,0.2),Ng)))+e2*dot(Nw-Ng,cross(Ng,normalize(cross(vec3(0.31,0.9,0.2),Ng))))));
+  #else
+    vec3 N=n;
+  #endif
+  float mu=clamp(dot(N,V),0.0,1.0);float F=0.04+0.96*pow(max(1.0-mu,0.0),5.0);float ra=dot(n,L);float dia=smoothstep(-0.20,0.30,ra);
+  #if VAR==0
+    // pompa: la cara de delante y, a través, la de atrás
+    float tt=-2.0*dot(n,rd);vec3 nb=normalize(n+rd*max(tt,0.0));
+    float g1=uG.x+uG.y*(-n.y)+uG.z*(remolino(n*1.5+uOff,t)*0.62+0.30*snoise(vec3(n.x*2.0,n.y*5.0+t*2.0,n.z*2.0)+uOff));
+    float g2=uG.x+uG.y*(-nb.y)+uG.z*remolino(nb*1.5+uOff,t)*0.8;
+    vec3 f1=pelicula(g1,mu,1.33),f2=pelicula(g2,mu,1.33);vec3 R1=reflect(rd,n),R2=reflect(rd,-nb);
+    float bo=pow(max(1.0-mu,0.0),2.6);vec3 am=mix(uBrillo,vec3(1.0),0.6)*(0.10+0.20*smoothstep(-0.7,0.8,ra));
+    col=f1*(cielo(R1,L)*(0.26+1.0*bo)+am*(0.17+2.3*bo))+f2*(cielo(R2,L)*(0.18+0.6*bo)+am*(0.09+1.0*bo))*0.8;
+    col+=uLightColor*(smoothstep(0.990,0.9985,dot(R1,L))*1.6+smoothstep(0.986,0.997,dot(R2,L))*0.7); // los dos soles: el de fuera y el del revés
+    al=clamp(0.03+bo*0.40+dot(col,vec3(0.13)),0.0,0.85);
+  #elif VAR==1
+    // nácar: láminas de crecimiento; cada una un poco más gruesa que la anterior
+    float w=remolino(n*0.85+uOff,0.0);float w2=snoise(n*2.4+uOff);float c=w*3.1+w2*0.9+n.y*2.2;float fc=fract(c);float lam=smoothstep(0.0,0.10,fc)*(1.0-0.55*smoothstep(0.10,1.0,fc));float px=1.0/max(fwidth(c)*6.0,1.0);
+    float fino=sin(c*46.0+w2*3.0)*mxDetalle(n,70.0);vec3 Nr=normalize(N+0.10*(fc-0.5)*px*normalize(cross(n,vec3(0.3,1.0,0.2)))+0.012*fino);
+    float mr=clamp(dot(Nr,V),0.0,1.0);float g=uG.x+uG.z*(0.5*sin(c*1.7)+0.35*fc+0.06*fino)+130.0*(1.0-mr);vec3 f=pelicula(g,mr,1.53);
+    vec3 cu=mix(uBase,uTono,0.5+0.5*w)*(0.86+0.14*lam);vec3 iri=mix(vec3(dot(f,vec3(0.33))),f,0.80);float di=clamp(dot(Nr,L)*0.75+0.25,0.0,1.0)*dia;
+    float cl=smoothstep(0.35,0.8,dot(uBase,vec3(0.33)));                       // el claro es pastel; el oscuro, encendido
+    col=mix(cu*(0.30+0.95*iri),cu*(0.62+0.62*iri),cl)*uLightColor*di*0.80;
+    vec3 R=reflect(rd,Nr);col+=mix(iri,vec3(1.0),0.25)*cielo(R,L)*(0.10+0.55*F)*(0.35+0.65*dia);float sp=max(dot(R,L),0.0);col+=uLightColor*mix(vec3(1.0),iri*1.4,0.5)*(pow(max(sp,0.0),14.0)*0.24+pow(max(sp,0.0),120.0)*0.7)*dia;
+    col+=cu*iri*uBrillo*(0.045+0.16*pow(abs(1.0-mu),2.0))*(1.0-0.7*dia);
+  #elif VAR==2
+    // ópalo: lascas de color a varias profundidades, que se encienden según cómo les dé la luz
+    vec3 d=refract(rd,n,1.0/1.45);vec3 fu=vec3(0.0);float ba=dot(uBase,vec3(0.33));vec3 H=normalize(L+V);
+    for(int k=0;k<CAPAS;k++){float kk=float(k);vec3 p=n+d*(0.03+0.12*kk);float fz=k==0?3.6:k==1?8.5:k==2?5.6:15.0;vec3 q=p*fz*vec3(1.0,1.35,1.0)+uOff+kk*7.0+0.55*vec3(snoise(p*2.6+uOff),snoise(p*2.6+uOff+5.0),0.0);vec3 v=voronoi(q);
+      vec3 fn=normalize(vec3(sin(v.z*91.0),sin(v.z*57.0+1.0),sin(v.z*131.0+2.0)));float an=dot(fn,H*0.70+V*0.30);float en=pow(smoothstep(0.55,1.0,abs(sin(an*3.4+v.z*20.0+uTime*0.04))),1.6);
+      float gd=dot(q-floor(q),fn);vec3 c=pelicula(215.0+330.0*v.z+150.0*an+60.0*gd,0.70+0.30*abs(an),1.45);c=mix(vec3(dot(c,vec3(0.3333))),c,1.35);c=max(c,0.0);float bo=smoothstep(0.0,0.42,v.y-v.x);float gr=0.80+0.20*sin(dot(q,fn)*17.0)*mxDetalle(p,40.0);
+      fu+=c*en*bo*gr*(0.55+0.85*smoothstep(0.3,0.9,gd+0.5))/(1.0+0.35*kk);}
+    float le=0.5+0.5*snoise(n*1.6+uOff);float tr=clamp(dot(n,L)*0.6+0.4,0.0,1.0);vec3 cu=mix(uBase,uTono,le);
+    col=cu*uLightColor*(tr*tr*0.62)+fu*uLightColor*(0.10+0.80*dia)*mix(1.0,0.55,ba)+fu*uBrillo*0.12*(1.0-dia)+cu*0.030;
+    vec3 R=reflect(rd,n);col+=cielo(R,L)*(0.05+0.8*F);col+=uLightColor*pow(max(dot(R,L),0.0),220.0)*1.3;col+=uTono*uLightColor*pow(max(1.0-mu,0.0),3.0)*0.26*smoothstep(-0.6,0.4,ra);
+  #elif VAR==3
+    // aceite: agua negra que hace de espejo, con la mancha estirándose encima
+    float w=remolino(n*1.25+uOff,t*1.3),w3=remolino(n.zxy*2.3+uOff+w*0.35,t);float ma=smoothstep(-0.75,0.10,w+0.45*w3);float g=ma*(uG.x+uG.z*(0.5+0.5*w3)*(0.55+0.45*w)+uG.y);
+    float o1=snoise(n*26.0+vec3(uTime*0.12,0.0,0.0)),o2=snoise(n*9.0-vec3(0.0,uTime*0.08,0.0));float de=mxDetalle(n,26.0);vec3 Nr=normalize(n+0.010*de*vec3(o1,-o1,o2)+0.016*vec3(o2,o1*de,-o2));
+    float mr=clamp(dot(Nr,V),0.0,1.0);vec3 f=pelicula(g,mr,1.42);f=mix(vec3(dot(f,vec3(0.3333))),f,1.08);f=max(f,0.0);vec3 R=reflect(rd,Nr);float Fr=0.04+0.96*pow(max(1.0-mr,0.0),5.0);
+    vec3 en=min(cielo(R,L),4.0)+uBrillo*0.05;float li=smoothstep(-0.35,0.55,ra);
+    col=uBase*0.5+uTono*0.05*dia+en*Fr*0.8+f*f*ma*(en*1.05+uLightColor*li*0.30+uBrillo*0.040);float sp=max(dot(R,L),0.0);col+=uLightColor*(pow(max(sp,0.0),60.0)*0.35+smoothstep(0.9965,0.9992,sp)*2.2)*mix(vec3(1.0),f*1.6,ma*0.6);
+    col+=f*ma*pow(max(1.0-mu,0.0),3.0)*0.30*(0.35+0.65*li);
+  #else
+    // prisma: cada color se dobla distinto al entrar; dentro, espejos en simetría de icosaedro
+    vec3 su=vec3(0.0);
+    for(int k=0;k<3;k++){float ior=1.46+0.055*float(k);vec3 d=refract(rd,N,1.0/ior);float tt=-2.0*dot(n,d);vec3 p2=normalize(n+d*max(tt,0.05));vec3 q=fold(p2),dq=fold(d);vec3 r=reflect(d,-normalize(q*0.55+p2));
+      float fa=0.5+0.5*sin(dot(q,vec3(9.0,13.0,7.0))+float(k)*0.55);float ch=pow(clamp(0.5+0.5*dot(r,L),0.0,1.0),5.0);vec3 ci=cielo(normalize(r+dq*0.35),L)+vec3(0.05,0.045,0.07);
+      float x=ci[k]*(0.55+0.7*fa)+ch*(0.16+0.42*fa)*uLightColor[k]+smoothstep(0.93,0.985,dot(normalize(q+0.2*dq),normalize(vec3(0.32,0.18,0.93))))*0.55*(0.25+0.75*ch);if(k==0)su.r=x;else if(k==1)su.g=x;else su.b=x;}
+    vec3 R=reflect(rd,N);    su=min(su,1.25);su=su*su*1.75+su*0.24;col=mix(uBase,vec3(1.0),0.35)*su*0.85+cielo(R,L)*(0.10+0.9*F)+uLightColor*smoothstep(0.955,0.9995,dot(R,L))*0.75;
+    vec3 ar=pelicula(uG.x+260.0*(0.5+0.5*dot(N,vec3(0.6,0.5,0.3)))+120.0*mu,mu,1.4);col+=ar*(0.05+0.30*pow(abs(1.0-mu),2.0))*(0.35+0.65*dia);
+  #endif
+  #if VAR==1 || VAR==2 || VAR==3
+    if(uCiv>0.5)col+=uCivColor*civLights(n,uCiv,uOff)*(1.0-dia)*(VAR==3?0.30:0.50);
+  #endif
+  gl_FragColor=vec4(max(col,0.0),al);
+  #include <colorspace_fragment>
+}`;
+
+// Pompas sueltas y cúpulas: la misma película en pequeño
+const POMPA_VERT = /* glsl */`
+attribute vec4 aB;attribute vec4 aO;varying vec3 vN;varying vec3 vW;varying float vS;varying float vLuz;uniform float uTime;
+void main(){
+  vec3 c=aO.xyz;float a=uTime*aB.y;c.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*c.xz;c+=normalize(c+1e-4)*0.018*sin(uTime*0.4+aB.z*40.0)*step(0.0001,abs(aB.y));
+  vec4 w=modelMatrix*vec4(c+position*aB.x,1.0);vN=normalize(mat3(modelMatrix)*position);vW=w.xyz;vS=aB.z;vLuz=aB.w;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const POMPA_FRAG = /* glsl */`
+uniform vec3 uBrillo;uniform vec3 uCivColor;varying vec3 vN;varying vec3 vW;varying float vS;varying float vLuz;
+#PELI
+void main(){
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);float mu=clamp(dot(N,V),0.0,1.0);float bo=pow(max(1.0-mu,0.0),2.2);vec3 f=pelicula(240.0+420.0*fract(vS*7.0)-150.0*N.y+90.0*sin(N.x*3.0+uTime*0.3+vS*30.0),mu,1.33);
+  vec3 R=reflect(-V,N);vec3 c=f*(cielo(R,L)*(0.35+bo)+uBrillo*(0.05+0.55*bo));c+=uLightColor*smoothstep(0.975,0.996,dot(R,L))*1.3;float lu=pow(max(mu,0.0),3.0);c+=uCivColor*vLuz*(lu*0.35+smoothstep(0.90,0.985,mu)*1.4);
+  gl_FragColor=vec4(c,clamp(0.05+0.45*bo+0.25*vLuz*lu,0.0,0.9));
+  #include <colorspace_fragment>
+}`;
+const PERLA_VERT = /* glsl */`
+varying vec3 vN;varying vec3 vW;varying vec3 vC;varying float vS;
+void main(){mat4 m=modelMatrix*instanceMatrix;vN=normalize(mat3(m)*normal);vec4 w=m*vec4(position,1.0);vW=w.xyz;vC=modelMatrix[3].xyz;vS=fract(instanceMatrix[3].x*37.0+instanceMatrix[3].z*19.0);gl_Position=projectionMatrix*viewMatrix*w;}`;
+const PERLA_FRAG = /* glsl */`
+uniform vec3 uBase;uniform vec3 uTono;varying vec3 vN;varying vec3 vW;varying vec3 vC;varying float vS;uniform float uRad;
+#PELI
+void main(){
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);vec3 q=vW-vC;float b=dot(q,L);float som=b<0.0?smoothstep(uRad*0.97,uRad*1.03,length(q-L*b)):1.0;float mu=clamp(dot(N,V),0.0,1.0);
+  vec3 f=pelicula(300.0+260.0*vS+240.0*(1.0-mu),mu,1.5);vec3 c=mix(uBase,uTono,vS)*(0.55+0.65*f);float di=clamp(dot(N,L)*0.8+0.2,0.0,1.0)*som;vec3 R=reflect(-V,N);
+  vec3 r=c*(uLightColor*di*0.72+0.035)+uLightColor*pow(max(dot(R,L),0.0),70.0)*0.9*som+cielo(R,L)*0.10*(0.3+0.7*som);gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Halo irisado: un anillo de luz alrededor, como el que se ve con niebla fina
+const HALO_VERT = /* glsl */`
+varying vec3 vP;varying vec3 vC;varying float vR;
+void main(){vC=modelMatrix[3].xyz;vR=length(modelMatrix[0].xyz);vec3 z=normalize(cameraPosition-vC),x=normalize(cross(vec3(0.0,1.0,0.0001),z)),y=cross(z,x);vec3 w=vC+(x*position.x+y*position.y)*1.9*vR;vP=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0);}`;
+const HALO_FRAG = /* glsl */`
+uniform float uFuerza;varying vec3 vP;varying vec3 vC;varying float vR;
+#PELI
+void main(){
+  vec3 rd=normalize(vP-cameraPosition),oc=vC-cameraPosition;vec3 q=cameraPosition+rd*dot(oc,rd)-vC;float b=length(q)/vR;if(b<0.99)discard;vec3 L=normalize(uLightDir);float s=dot(q/(b*vR),L);
+  float x=(b-1.20)/0.20;float ani=smoothstep(0.0,0.18,x)*smoothstep(1.0,0.82,x);vec3 h=clamp(abs(fract(vec3(mix(0.0,0.76,1.0-x))+vec3(0.0,0.6667,0.3333))*6.0-3.0)-1.0,0.0,1.0);
+  float ar=smoothstep(0.35,0.98,s)*0.62+smoothstep(0.55,1.0,-s)*0.30;vec3 c=mix(vec3(1.0),h,0.72)*ani*0.26*ar+vec3(0.55,0.5,0.9)*exp(-(b-1.0)*11.0)*0.11*(0.3+0.7*smoothstep(-0.6,0.8,s));
+  gl_FragColor=vec4(c*uLightColor*uFuerza,1.0);
+  #include <colorspace_fragment>
+}`;
+// Abanico del prisma: entra un rayo blanco y sale abierto en colores por el lado contrario a la estrella
+const ABA_VERT = /* glsl */`
+uniform vec3 uLightDir;varying vec2 vC;varying float vF;
+void main(){
+  vec3 c=modelMatrix[3].xyz;float R=length(modelMatrix[0].xyz);vec3 L=normalize(uLightDir),V=normalize(cameraPosition-c);vec3 k=cross(L,V);float s=length(k);k=s>1e-3?k/s:vec3(0.0,1.0,0.0);float e=position.y,t=position.x;
+  vec3 w;if(position.z<0.5){float an=mix(0.05,0.80,e*0.5+0.5);vec3 d=normalize(-L*cos(an)+k*sin(an));w=d*R*(0.70+t*2.15);}else w=L*R*(0.86+t*2.6)+k*e*R*0.040+(-k*0.02*R);
+  vC=vec2(t,e);vF=smoothstep(0.10,0.55,s);gl_Position=projectionMatrix*viewMatrix*vec4(c+w,1.0);
+}`;
+const ABA_FRAG = /* glsl */`
+uniform vec3 uLightColor;uniform float uTime;uniform float uRayo;varying vec2 vC;varying float vF;
+void main(){
+  float t=clamp(vC.x,0.0,1.0),e=clamp(vC.y,-1.0,1.0);vec3 c;float a;
+  if(uRayo<0.5){float x=e*0.5+0.5;vec3 h=clamp(abs(fract(vec3(x*0.80)+vec3(0.0,0.6667,0.3333))*6.0-3.0)-1.0,0.0,1.0);h=mix(vec3(dot(h,vec3(0.3333))),h,0.92);
+    float ra=0.72+0.18*sin(x*47.0+uTime*0.13)+0.10*sin(x*113.0-uTime*0.21);a=smoothstep(0.0,0.10,x)*smoothstep(1.0,0.90,x)*pow(max(1.0-t,0.0),1.7)*smoothstep(0.0,0.06,t)*ra*0.85;c=h*(1.0+0.6*(1.0-t));}
+  else{a=smoothstep(1.0,0.2,abs(e))*pow(max(1.0-t,0.0),1.3)*0.55;c=vec3(1.0);}
+  gl_FragColor=vec4(c*uLightColor*a*vF,1.0);
+  #include <colorspace_fragment>
+}`;
+
+return {
+  id: 'prismatico',
+  nombre: 'Mundo prismático',
+  familia: 'cosmico',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 8,
+  descripcionCorta: 'La luz entra blanca y sale contando todo lo que llevaba dentro.',
+  epitetos: ['de los Siete Colores', 'el Irisado', 'del Prisma', 'de la Pompa', 'el Tornasol', 'de Nácar', 'del Reflejo', 'el Leve'],
+  radioKm: [1800, 7600],
+  lunas: [0, 5],
+  lunaPesos: { cristal: 4, helada: 3, exotica: 3, rocosa: 2 },
+  civilizacion: [34, 12, 22, 16, 9, 7],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals), id = V.id, nm = rng.int(180, 640);
+    const desc = [
+      'Cambia de color según desde dónde lo mires, y nunca discute con nadie por eso.',
+      'La luz llega blanca de la estrella, da una vuelta por aquí y se va con recuerdos.',
+      'En {lugar} hay un verde que no existe en ningún otro sitio. Está en la lista de cosas pendientes de nombrar.',
+      'Los mapas se hacen por colores y caducan a los veinte minutos.',
+      'No es que brille: es que no sabe guardarse nada.',
+      'De cerca se oye un tintineo muy flojito. Son los colores altos.',
+    ];
+    if (id === 'pompa') desc.push(`La pared mide ${nm} nanómetros. Lleva así desde siempre y nadie se atreve a estornudar.`, 'Es una pompa. Por dentro no hay nada, y es una nada muy bien iluminada.');
+    if (id === 'nacar') desc.push('Una capa por cada año tranquilo. Las capas son muchísimas.');
+    if (id === 'opalo') desc.push('Tiene fuego dentro, pero del que no quema: del que se queda mirándote.');
+    if (id === 'aceite') desc.push('El mar es negro y liso, con una mancha de colores encima que nadie ha querido limpiar.');
+    if (id === 'prisma') desc.push('Por un lado entra un rayo y por el otro sale un arcoíris de cuarenta mil kilómetros.');
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(-30, 30)), gravedad: +(id === 'pompa' ? rng.range(0.02, 0.12) : rng.range(0.2, 1.0)).toFixed(2), duracionDia: +rng.range(9, 36).toFixed(1), habitabilidad: id === 'pompa' ? rng.int(5, 28) : rng.int(12, 60),
+        radioKm: Math.round(rng.range(1800, 7600)), atmosfera: 'finísima, con polvo de luz',
+        descripcion: desc,
+        lugares: ['la Costa del Tornasol', 'el Séptimo Color', 'la Orilla que Cambia', 'el Mirador del Violeta', 'la Lámina Quieta', 'el Remolino Claro', 'el Borde del Arcoíris'],
+        leyendas: [
+          'Cuentan que el primer arcoíris se escapó de {lugar} y que por eso siempre se le ve de lejos.',
+          'Quien pide un deseo aquí lo recibe en el color de al lado.',
+          'Hay un octavo color en {lugar}. Los que lo han visto vuelven contentos y no saben explicarlo.',
+          'Dicen que una niña sopló y salió este mundo. Y que aún está apuntando.',
+          'Los faros de {lugar} no avisan de las rocas: avisan de que hoy el azul está especialmente bien.',
+        ],
+        civFrases: [
+          'Viven en cúpulas finas como pompas y llaman antes de entrar, con mucho cuidado.',
+          'Su alfabeto son tonos; una carta de amor es un degradado.',
+          'Dan la hora por el color de la pared: quedamos en el naranja.',
+          'Tienen treinta y dos palabras para "brilla" y ninguna para "deslumbra".',
+          'Nadie viste de gris, salvo en las bodas, para que se note.',
+        ],
+        extras: { Variante: V.nombre, 'Grosor de la película': `${nm} nm`, 'Color dominante hoy': rng.pick(['turquesa', 'magenta', 'verde limón', 'violeta', 'oro rosa', 'azul cobalto', 'uno sin nombre']), 'Fragilidad': id === 'pompa' ? 'mucha, no soplar' : rng.pick(['engaña', 'ninguna', 'moderada']) },
+        superficie: {
+          caminable: id !== 'pompa', plataforma: id === 'pompa' ? 'película de jabón' : null, suelo: id === 'nacar' ? 'nácar' : id === 'aceite' ? 'espejo líquido' : id === 'opalo' ? 'ópalo' : 'cristal', paleta: [pal.b, base.hsl(rng(), 0.45, 0.6), pal.t, pal.e], rugosidad: id === 'prisma' ? 0.5 : 0.12, relieve: id === 'prisma' ? 0.55 : 0.2,
+          biomas: ['llanura irisada', 'bancos de color', 'espejos tranquilos'], liquido: id === 'aceite' ? { tipo: 'aceite', color: 0x120c20, nivel: 0.6 } : null,
+          cielo: { dia: 0x8a78d8, horizonte: 0xf0c8ff, noche: 0x0c0a20, estrellasDeDia: true }, niebla: { color: pal.t, densidad: 0.12 }, luzAmbiente: 0x5a4c90,
+          emisivo: null, flora: ['juncos de cristal', 'burbujas'], rocas: [id === 'prisma' ? 'prismas tallados' : 'laminas curvas', 'arcos irisados', 'cupulas transparentes'], particulas: ['destellos', 'burbujas'], clima: ['halos de arcoiris'], sonido: ['copas de cristal', 'tintineo'], fauna: ['medusas de luz', 'peces voladores'], vida: 0.3,
+        },
+      },
+      visual: {
+        k: V.v, pal, g: [V.g[0] * rng.range(0.85, 1.2), V.g[1], V.g[2] * rng.range(0.85, 1.15)], off: [rng.range(-9, 9), rng.range(-9, 9), rng.range(-9, 9)], onda: id === 'pompa' ? rng.range(0.012, 0.022) : 0, halo: { pompa: 0.75, nacar: 0.42, opalo: 0.40, aceite: 0.28, prisma: 0.14 }[id] * rng.range(0.7, 1.1), perlas: id === 'nacar' ? rng.int(90, 170) : 0,
+        atmo: id === 'pompa' || id === 'prisma' ? null : { color: id === 'opalo' ? pal.e : 0xb8a0ff, strength: 0.28, shell: 1.09, nightGlow: 0.05 }, extent: V.v === 1 ? 1.35 : 1.12, radioGravedad: 1.06, rings: id === 'nacar' ? false : 0.1, spin: rng.range(0.03, 0.07), tilt: rng.range(-0.4, 0.4), civColor: rng.pick([0xffe0a8, 0xfff0d0, 0xffd0a0]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), fixed = new THREE.Group(), mult = [1, 0.6, 0.35][N];
+    const inc = (s) => s.replace('#PELI', PELI).replace('#RUIDO', ctx.NOISE_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#UTIL', ctx.UTIL_GLSL);
+    const U = { uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uBase: { value: C(v.pal.b) }, uTono: { value: C(v.pal.t) }, uBrillo: { value: C(v.pal.e) }, uG: { value: new THREE.Vector3(...v.g) }, uOff: { value: new THREE.Vector3(...v.off) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uOnda: { value: v.onda }, uFuerza: { value: v.halo }, uRad: { value: ctx.radius ?? 1 } };
+    let geo;
+    if (v.k === 4) { // tallado: icosfera con los vértices un poco movidos, para que cada faceta mire a un sitio
+      geo = new THREE.IcosahedronGeometry(1, 1); const p = geo.attributes.position, mapa = new Map(), t = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { t.fromBufferAttribute(p, i); const k = t.toArray().map(x => Math.round(x * 500)).join(); if (!mapa.has(k)) mapa.set(k, t.clone().add(new THREE.Vector3(...rng.dir()).multiplyScalar(0.13)).normalize().multiplyScalar(rng.range(0.96, 1.05))); t.copy(mapa.get(k)); p.setXYZ(i, t.x, t.y, t.z); }
+    } else geo = new THREE.SphereGeometry(1, detail.seg, detail.seg / 2);
+    const transp = v.k === 0, mesh = new THREE.Mesh(track(geo), track(new THREE.ShaderMaterial({ vertexShader: V_BASE, fragmentShader: inc(F_BASE), defines: { VAR: v.k, CAPAS: [4, 3, 2][N] }, uniforms: U, transparent: transp, depthWrite: !transp, ...(transp ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) })));
+    mesh.name = 'pelicula'; if (transp) mesh.renderOrder = 3; root.add(mesh);
+
+    // pompas: por dentro y por fuera en la pompa; en los demás, cúpulas habitadas en el suelo y alguna suelta
+    const B = [], O = [], nC = Math.round([0, 5, 22, 54, 90, 140][v.civ] * mult), nS = Math.round((v.k === 0 ? 46 : v.k === 3 ? 22 : 10) * mult), foc = Array.from({ length: 2 + v.civ }, () => rng.dir());
+    for (let i = 0; i < nS; i++) { const d = rng.dir(), dentro = v.k === 0 && rng.chance(0.55), r = dentro ? 0.80 * Math.cbrt(rng()) : rng.range(1.10, 1.42), e = dentro ? rng.range(0.012, 0.075) * (1.05 - r) * 2 : rng.range(0.008, 0.04); O.push(d[0] * r, d[1] * r, d[2] * r, 0); B.push(e, rng.range(0.02, 0.09) * rng.sign(), rng(), 0); }
+    for (let i = 0; i < nC; i++) { const f = rng.pick(foc), q = rng.dir(), k = rng.range(0.1, 0.55), d = new THREE.Vector3(f[0] + q[0] * k, f[1] + q[1] * k, f[2] + q[2] * k).normalize(), r = v.k === 0 ? rng.range(0.30, 0.86) : 1.0, e = rng.range(0.012, 0.03); O.push(d.x * r, d.y * r, d.z * r, 0); B.push(e, v.k === 0 ? rng.range(0.01, 0.05) * rng.sign() : 0, rng(), v.civ === 1 ? 0.12 : rng.range(0.6, 1)); }
+    if (B.length) {
+      const s = new THREE.SphereGeometry(1, N ? 12 : 18, N ? 8 : 12), g = track(new THREE.InstancedBufferGeometry()); g.setIndex(s.index); g.setAttribute('position', s.attributes.position); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4)); g.setAttribute('aO', new THREE.InstancedBufferAttribute(new Float32Array(O), 4)); g.instanceCount = B.length / 4;
+      const m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: POMPA_VERT, fragmentShader: inc(POMPA_FRAG), uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }))); m.name = 'pompas'; m.frustumCulled = false; m.renderOrder = v.k === 0 ? 2 : 4; root.add(m);
+    }
+    // collar de perlas
+    if (v.perlas) {
+      const n = Math.round(v.perlas * [1, 0.8, 0.5][N]), im = track(new THREE.InstancedMesh(track(new THREE.SphereGeometry(1, N ? 10 : 14, N ? 7 : 10)), track(new THREE.ShaderMaterial({ vertexShader: PERLA_VERT, fragmentShader: inc(PERLA_FRAG), uniforms: U })), n)), M = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) { const a = (i + rng.range(-0.3, 0.3)) / n * 6.283, o = rng.chance(0.72), r = o ? 1.42 + rng.range(-0.012, 0.012) : rng.range(1.30, 1.66), e = o ? rng.range(0.018, 0.030) : rng.range(0.006, 0.016); M.makeScale(e, e, e).setPosition(Math.cos(a) * r, rng.range(-0.02, 0.02) * (o ? 0.4 : 2), Math.sin(a) * r); im.setMatrixAt(i, M); }
+      im.name = 'perlas'; im.frustumCulled = false; root.add(im);
+    }
+    const plano = track(new THREE.PlaneGeometry(2, 2)), halo = new THREE.Mesh(plano, track(new THREE.ShaderMaterial({ vertexShader: HALO_VERT, fragmentShader: inc(HALO_FRAG), uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); halo.name = 'halo'; halo.frustumCulled = false; halo.renderOrder = 1; fixed.add(halo);
+    if (v.k === 4) for (const ray of [0, 1]) {
+      const n = 30, w = ray ? 1 : 24, p = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= w; j++) { p.push(i / n, j / w * 2 - 1, ray); if (i < n && j < w) { const o = i * (w + 1) + j; ix.push(o, o + 1, o + w + 1, o + 1, o + w + 2, o + w + 1); } }
+      const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix);
+      const m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: ABA_VERT, fragmentShader: ABA_FRAG, uniforms: { ...U, uRayo: { value: ray } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }))); m.name = ray ? 'rayo' : 'abanico'; m.frustumCulled = false; m.renderOrder = 2; fixed.add(m);
+    }
+    return { root, mesh, fixed };
+  },
+};
+
+})();
+
+/* ---- tipo: toroidal ---- */
+const t_toroidal = (() => {
+// Mundo toroidal · cósmico
+// Un planeta con agujero. El relieve usa ruido en la posición real del toro, así que no hay costuras; las nubes giran
+// alrededor del cuerpo y pasan por el agujero, igual que las lunitas y las naves. La sombra del planeta sobre sí mismo se
+// calcula marchando por el toro, la cara interior recibe la luz que rebota enfrente y la atmósfera tiene forma de rosquilla.
+
+const RM = 0.86, RN = 0.36;
+const VARS = [
+  { id: 'templado', v: 0, nombre: 'Templado', peso: 26, mar: [-0.02, 0.14], rel: 0.055, frec: 1.9, haz: 0.25, pals: [
+    { p: [0x0c2a5c, 0x2a8ab0, 0xe0cc98, 0x5c9a48, 0x2f6a3c, 0x8a7c6c, 0xf4f6ff], a: 0x7ab4ff, w: 0xff9a6a, nu: 0xffffff, l: 0x9ac8ff },
+    { p: [0x142a64, 0x3a7cc8, 0xf0d8b0, 0x8ab05a, 0x4a7c50, 0x9a8a90, 0xffffff], a: 0x9aa8ff, w: 0xff8a90, nu: 0xfff4f8, l: 0xc0b0ff }] },
+  { id: 'desertico', v: 1, nombre: 'Desértico', peso: 16, mar: [-0.52, -0.40], rel: 0.05, frec: 1.6, haz: 0.35, pals: [
+    { p: [0x1c5c64, 0x4ab0a0, 0x8a9a50, 0xe0a860, 0xc87a48, 0x8c4c38, 0xf4d8a8], a: 0xffc890, w: 0xff7a5a, nu: 0xffe8cc, l: 0xffd090 },
+    { p: [0x24506c, 0x5aa8c0, 0xb09a6c, 0xf0c0a0, 0xd08a80, 0x904c5c, 0xffe4d8], a: 0xffb0a0, w: 0xff6a8a, nu: 0xffe8e8, l: 0xffb8c0 }] },
+  { id: 'helado', v: 2, nombre: 'Helado', peso: 16, mar: [0.0, 0.16], rel: 0.05, frec: 2.0, haz: 0.75, pals: [
+    { p: [0x3a7cb8, 0x9ad4f0, 0xd8f0ff, 0xe8f4ff, 0xc0d8f0, 0x8aa8d0, 0xffffff], a: 0x9ad8ff, w: 0xffb0c8, nu: 0xffffff, l: 0x7af0e0 },
+    { p: [0x4a5cb0, 0xa8b8f4, 0xe0e4ff, 0xf0eeff, 0xccc8f0, 0x9a90cc, 0xffffff], a: 0xb8b8ff, w: 0xffa0d0, nu: 0xffffff, l: 0xb890ff }] },
+  { id: 'violeta', v: 3, nombre: 'Violeta alienígena', peso: 20, mar: [-0.04, 0.14], rel: 0.06, frec: 2.0, haz: 0.7, pals: [
+    { p: [0x2a1064, 0x8a4ad8, 0xffc0e8, 0x2a8c8c, 0x1c5c74, 0x5c4c94, 0xffd8f8], a: 0xb47aff, w: 0xff7ac0, nu: 0xf4e0ff, l: 0x6affe0 },
+    { p: [0x4c0c4c, 0xd048a0, 0xffe0c0, 0x6a5cd0, 0x3c3c98, 0x2c6c88, 0xe0fff8], a: 0xff90d0, w: 0xffa060, nu: 0xffe8f4, l: 0xffa0f0 }] },
+  { id: 'volcanico', v: 4, nombre: 'Volcánico', peso: 14, mar: [-0.14, 0.02], rel: 0.065, frec: 2.2, haz: 0.8, pals: [
+    { p: [0xff3a0c, 0xffb03a, 0x3a2420, 0x4a3a3c, 0x2e2628, 0x5c5054, 0x8a7c7c], a: 0xff7a4a, w: 0xff4a2a, nu: 0x6a5a60, l: 0xffa050 },
+    { p: [0xe01c4c, 0xff8a5a, 0x34202c, 0x443848, 0x2a2434, 0x584c60, 0x90809a], a: 0xff5a7a, w: 0xff3a5a, nu: 0x5c5068, l: 0xff80a0 }] },
+  { id: 'rosquilla', v: 5, nombre: 'Rosquilla glaseada', peso: 8, mar: [0, 0], rel: 0.0, frec: 2.4, haz: 0, pals: [
+    { p: [0xc87c3c, 0xe8a860, 0xf4cc90, 0xff8ac0, 0xffb4dc, 0xffffff, 0xffffff], a: 0xffc0e0, w: 0xffa080, nu: 0xffffff, l: 0xfff0f8 },
+    { p: [0xb87038, 0xdc9c58, 0xf0c488, 0x8a5cd8, 0xb490f4, 0xffffff, 0xffffff], a: 0xc8b0ff, w: 0xffa0a0, nu: 0xffffff, l: 0xf4f0ff },
+    { p: [0xc88448, 0xe8b070, 0xf4d09c, 0x4a2418, 0x7a4430, 0xffffff, 0xffffff], a: 0xffd0a8, w: 0xff9a70, nu: 0xffffff, l: 0xfff4e8 }] },
+];
+
+const TORO = /* glsl */`
+#define RM 0.86
+#define RN 0.36
+float sdToro(vec3 p){return length(vec2(length(p.xz)-RM,p.y))-RN;}
+vec3 nToro(vec3 p){float l=max(length(p.xz),1e-4);vec2 q=vec2(l-RM,p.y);q/=max(length(q),1e-4);return vec3(p.x/l*q.x,q.y,p.z/l*q.x);}
+// da vueltas alrededor del cuerpo: lo que se mueve así pasa por el agujero
+vec3 vuelta(vec3 p,float a){float l=max(length(p.xz),1e-4);vec2 q=vec2(l-RM,p.y);float c=cos(a),s=sin(a);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);float m=RM+q.x;return vec3(p.x/l*m,q.y,p.z/l*m);}
+float sombraT(vec3 p,vec3 L){float t=0.03,r=1.0;for(int i=0;i<SOMBRA;i++){float d=sdToro(p+L*t);r=min(r,9.0*d/t);t+=clamp(d*0.9,0.03,0.35);if(r<0.01||t>2.4)break;}return clamp(r,0.0,1.0);}`;
+const ALTURA = /* glsl */`
+uniform vec3 uOff;uniform float uFrec;uniform float uMar;
+float altura(vec3 p,int oct){vec3 q=p*uFrec+uOff;q+=0.42*vec3(snoise(q*0.62),snoise(q*0.62+9.0),snoise(q*0.62+21.0));float a=0.5,s=0.0,n=0.0;for(int i=0;i<7;i++){if(i>=oct)break;s+=a*snoise(q);n+=a;q=q*2.07+vec3(1.7,9.2,4.1);a*=0.5;}return s/n*1.25-uMar;}
+float glas(vec3 p){vec3 u=normalize(vec3(p.x,0.0,p.z));float g=0.55*snoise(u*4.2+uOff)+0.35*snoise(u*9.0+uOff);return smoothstep(-0.025,0.025,p.y-0.035-0.075*g);}`;
+const S_VERT = /* glsl */`
+uniform vec3 uLightDir;uniform float uRel;uniform float uTime;varying vec3 vObj;varying vec3 vPos;varying vec3 vCo;varying vec3 vLo;varying vec3 vWorldPos;
+#RUIDO
+#ALTURA
+void main(){
+  vObj=position;float h;
+  #if VAR==5
+    h=glas(position)*0.016;
+  #else
+    h=uRel*max(altura(position,4),VAR==4?-0.05:0.0);
+  #endif
+  vec3 p=position+normal*h;vPos=p;mat4 inv=inverse(modelMatrix);vCo=(inv*vec4(cameraPosition,1.0)).xyz;vLo=(inv*vec4(uLightDir,0.0)).xyz;vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const S_FRAG = /* glsl */`
+uniform vec3 uLightColor;uniform vec3 uP[7];uniform vec3 uCielo;uniform vec3 uCalido;uniform vec3 uLuzV;uniform vec3 uCivColor;uniform float uCiv;uniform float uTime;uniform float uRel;varying vec3 vObj;varying vec3 vPos;varying vec3 vCo;varying vec3 vLo;varying vec3 vWorldPos;
+#RUIDO
+#CIUDAD
+#UTIL
+#TORO
+#ALTURA
+#NUBE
+void main(){
+  vec3 p=vObj,n=nToro(p),L=normalize(vLo),V=normalize(vCo-vPos);float qx=(length(p.xz)-RM)/RN;float dentro=smoothstep(0.15,-0.95,qx);
+  float ndl=dot(n,L);float som=sombraT(p+n*0.012,L);float dia=smoothstep(-0.12,0.22,ndl)*som;vec3 Lt=L-n*ndl;float lt=max(length(Lt),1e-3);
+  float mu=clamp(dot(n,V),0.0,1.0);vec3 oc=mix(vec3(1.0),uCalido*1.25,smoothstep(0.42,0.04,ndl)*0.75);vec3 sol=uLightColor*oc;
+  vec3 pe=vec3(-p.x,p.y,-p.z);float reb=dentro*max(dot(nToro(pe),L),0.0)*0.20;                 // luz que devuelve la pared de enfrente
+  float ao=mix(1.0,0.70,dentro);vec3 r;vec3 H=normalize(L+V);float ti=0.0;
+  #if VAR==5
+    float g=glas(p),g2=glas(p+Lt/lt*0.02);float miga=snoise(p*26.0)*mxDetalle(p,26.0);float banda=smoothstep(0.62,0.95,qx)*smoothstep(0.20,0.05,abs(p.y+0.02));
+    vec3 masa=mix(uP[0],uP[1],0.5+0.35*snoise(p*3.0+uOff)+0.15*miga);masa=mix(masa,uP[2],banda*0.85);masa*=0.92+0.10*miga;vec3 gl=mix(uP[3],uP[4],0.35+0.45*snoise(p*2.2+uOff+4.0)*0.5+0.12*snoise(vec3(p.x*7.0,p.y*3.0,p.z*7.0)));
+    vec3 c=mix(masa,gl,g);float bor=g*(1.0-g)*4.0;c*=1.0-0.30*bor;float lam=clamp(ndl+(g-g2)*0.55*lt,0.0,1.0);r=c*(sol*lam*som*0.80+uLightColor*reb*c+uCielo*0.030+0.014)*ao;
+    vec3 nb=normalize(n+0.05*vec3(snoise(p*5.0+uOff),snoise(p*5.0+7.0),snoise(p*5.0+13.0)));float sp=max(dot(nb,H),0.0);r+=g*sol*(pow(max(sp,0.0),130.0)*0.95+pow(max(sp,0.0),16.0)*0.13)*dia;r+=c*uLightColor*pow(max(1.0-mu,0.0),3.0)*0.20*smoothstep(-0.4,0.3,ndl)*som;ti=1.0-g*0.6;
+  #else
+    float h=altura(p,OCT);float hl=altura(p+Lt/lt*0.016,OCT-1);float px=mxDetalle(p,30.0);float det=snoise(p*17.0+uOff)*mxDetalle(p,17.0);
+    float ti0=smoothstep(-0.006,0.006,h);ti=ti0;float frio=dentro*0.30+0.06*det;vec3 mar=mix(uP[0],uP[1],smoothstep(-0.34,0.0,h));vec3 c;float em=0.0;vec3 emc=vec3(0.0);float brillo=1.0;
+    vec3 tie=mix(uP[2],uP[3],smoothstep(0.004,0.045,h+0.012*det));
+    #if VAR==1
+      float du=sin(dot(p,vec3(23.0,9.0,31.0))+6.0*snoise(p*2.6+uOff)+2.2*snoise(p*6.0))*mxDetalle(p,42.0);tie=mix(tie,uP[4],smoothstep(0.10,0.52,h+0.05*det));tie*=0.93+0.10*du;tie=mix(tie,uP[5],smoothstep(0.42,0.75,h+0.08*det));tie=mix(tie,uP[6],smoothstep(0.35,0.75,snoise(p*1.4+uOff+5.0))*0.5);
+      h+=0.010*du;
+    #elif VAR==2
+      vec3 vo=voronoi(p*5.5+uOff+0.25*snoise(p*4.0));float gr=mxLinea((vo.y-vo.x),0.035);mar=mix(mar,uP[2],0.35+0.35*vo.z);mar=mix(mar,uP[0]*0.75,gr*(1.0-ti0));emc=uLuzV*gr*(1.0-ti0);em=0.42;brillo=0.55;tie=mix(tie,uP[4],smoothstep(0.12,0.42,h+0.06*det));tie=mix(tie,uP[5],smoothstep(0.35,0.62,h+0.10*det)*0.8);tie=mix(tie,uP[6],smoothstep(0.58,0.72,h));
+    #elif VAR==4
+      float t=uTime*0.05;vec3 q=p*4.2+uOff+0.5*vec3(snoise(p*2.0+t),snoise(p*2.0+7.0-t),0.0);float cos1=1.0-abs(snoise(q+vec3(0.0,t,0.0))),cos2=1.0-abs(snoise(q*2.3-vec3(t,0.0,0.0)));float cal=clamp(pow(max(cos1,0.0),3.0)*0.75+pow(max(cos2,0.0),5.0)*0.45,0.0,1.0);
+      mar=uP[2]*0.5*(1.0-cal);float hon=smoothstep(0.05,-0.12,h);emc=mix(uP[0]*0.55,uP[1],cal*cal)*(0.10+2.1*cal*cal)*(1.0-ti0)*(0.65+0.35*hon);em=1.0;tie=mix(tie,uP[4],smoothstep(0.06,0.40,h+0.10*det));tie=mix(tie,uP[5],smoothstep(0.35,0.60,h+0.12*det));tie=mix(tie,uP[6],smoothstep(0.62,0.80,h)*0.6);
+      float gt=mxLinea(snoise(p*3.3+uOff+3.0)*0.5+0.06*det,0.012)*smoothstep(0.30,0.02,h)*ti0;emc+=mix(uP[0],uP[1],0.4)*gt*1.5;emc+=uP[0]*exp(-max(h,0.0)*26.0)*ti0*0.55;brillo=0.12;
+    #else
+      tie=mix(tie,uP[4],smoothstep(0.06,0.34,h+0.12*det+0.10*snoise(p*4.0)));tie=mix(tie,uP[5],smoothstep(0.32,0.52,h+0.08*det));tie=mix(tie,uP[6],smoothstep(0.52,0.62,h+0.10*det+frio));mar=mix(mar,uP[6]*0.9,smoothstep(0.92,0.99,dentro+0.08*snoise(p*5.0))*0.0);
+      #if VAR==3
+        vec3 vo=voronoi(p*13.0+uOff);float br=smoothstep(0.34,0.05,vo.x)*step(0.45,vo.z)*smoothstep(-0.1,0.5,snoise(p*2.7+uOff+8.0));emc=uLuzV*br*ti0*(0.75+0.25*sin(uTime*0.8+vo.z*40.0));emc+=uP[1]*smoothstep(-0.05,0.0,h)*(1.0-ti0)*0.55;em=0.9;
+      #endif
+    #endif
+    c=mix(mar,tie,ti0);float pen=(h-hl)*lt*mix(0.0,2.6,ti0);float lam=clamp(ndl+pen,0.0,1.0);
+    float nub=0.0;
+    #if NIVEL<2
+      nub=nubes(p+Lt/lt*0.03);
+    #endif
+    float sn=1.0-0.55*nub;r=c*(sol*lam*som*0.82*sn+uLightColor*reb*mix(vec3(1.0),uP[3],0.5)*sn+uCielo*0.032+0.010)*ao;
+    r+=emc*em*(VAR==4?1.0:mix(1.0,0.10,dia));
+    float sp=max(dot(n,H),0.0);r+=(1.0-ti0)*sol*brillo*(pow(max(sp,0.0),190.0)*1.5+pow(max(sp,0.0),22.0)*0.13)*dia*sn;r+=(1.0-ti0)*uCielo*uLightColor*pow(max(1.0-mu,0.0),4.0)*0.35*brillo*dia;
+  #endif
+  if(uCiv>0.5)r+=uCivColor*civLights(p*1.25,min(uCiv,3.4),uOff)*ti*(1.0-dia)*0.9*smoothstep(0.30-0.13*uCiv,0.75-0.13*uCiv,snoise(p*1.9+uOff+30.0));
+  gl_FragColor=vec4(max(r,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+const NUBE = /* glsl */`
+float nubes(vec3 p){vec3 u=normalize(vec3(p.x,0.0,p.z));vec3 q=vuelta(p,uTime*0.045+0.35*snoise(u*1.7+3.0));float w=snoise(q*1.7+uOff.yzx);float d=snoise(q*vec3(2.6,2.6,2.6)+uOff.zxy+0.7*w)*0.60+snoise(q*5.6+w*1.3)*0.30;
+  #if NIVEL<2
+    d+=snoise(q*12.0+w)*0.14;
+  #endif
+  return smoothstep(CUBRE,CUBRE+0.50,d+0.12*w);}`;
+const N_VERT = /* glsl */`
+uniform vec3 uLightDir;varying vec3 vObj;varying vec3 vCo;varying vec3 vLo;
+void main(){vObj=position;mat4 inv=inverse(modelMatrix);vCo=(inv*vec4(cameraPosition,1.0)).xyz;vLo=(inv*vec4(uLightDir,0.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const N_FRAG = /* glsl */`
+uniform vec3 uLightColor;uniform vec3 uNubeC;uniform vec3 uCalido;uniform vec3 uCielo;uniform vec3 uOff;uniform float uTime;varying vec3 vObj;varying vec3 vCo;varying vec3 vLo;
+#RUIDO
+#TORO
+#NUBE
+void main(){
+  vec3 n=nToro(vObj);vec3 p=vObj-n*0.02;float a=nubes(p);if(a<0.004)discard;vec3 L=normalize(vLo);float ndl=dot(n,L);float som=sombraT(p+n*0.03,L);float a2=nubes(p+(L-n*ndl)*0.035);
+  float dentro=smoothstep(0.15,-0.95,(length(p.xz)-RM)/RN);float lz=clamp(ndl*0.8+0.2,0.0,1.0)*smoothstep(-0.18,0.10,ndl)*som*(1.0-0.45*a2);
+  vec3 c=uNubeC*(uLightColor*mix(vec3(1.0),uCalido*1.25,smoothstep(0.42,0.03,ndl)*0.8)*(lz*0.86+dentro*0.10*max(dot(nToro(vec3(-p.x,p.y,-p.z)),L),0.0))+uCielo*0.030+0.010);
+  float mu=abs(dot(n,normalize(vCo-vObj)));gl_FragColor=vec4(c,a*0.88*smoothstep(0.0,0.20,mu));
+  #include <colorspace_fragment>
+}`;
+// Atmósfera: se marcha por la rosquilla sumando aire hasta tocar suelo o salir
+const A_FRAG = /* glsl */`
+uniform vec3 uLightColor;uniform vec3 uCielo;uniform vec3 uCalido;uniform float uFuerza;uniform float uNoche;varying vec3 vObj;varying vec3 vCo;varying vec3 vLo;
+#TORO
+void main(){
+  vec3 rd=normalize(vObj-vCo),L=normalize(vLo);float adentro=step(sdToro(vCo),0.155);vec3 p=mix(vObj,vCo,adentro);p+=rd*0.030*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));vec3 s=vec3(0.0);float ct=dot(rd,L); // arranque salteado: sin escalones
+  float fase=0.70+0.35*ct*ct+1.3*pow(max(ct,0.0),9.0);
+  for(int i=0;i<PASOS;i++){float d=sdToro(p);if(d<0.004||d>0.165)break;float dt=max(0.022,d*0.55);vec3 q=p+rd*dt*0.5;float e=exp(-max(sdToro(q),0.0)/0.034);vec3 n=nToro(q);float m=dot(n,L);
+    s+=e*dt*(mix(uCalido*0.75,uCielo,smoothstep(-0.12,0.17,m))*uLightColor*smoothstep(-0.20,0.26,m)*fase+uCielo*uNoche);p+=rd*dt;}
+  vec3 c=1.0-exp(-s*uFuerza*7.5);gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+// Haz de luz que atraviesa el agujero
+const H_VERT = /* glsl */`
+varying vec2 vC;void main(){vec3 c=modelMatrix[3].xyz;float R=length(modelMatrix[0].xyz);vec3 A=normalize(mat3(modelMatrix)*vec3(0.0,1.0,0.0));vec3 la=cross(A,cameraPosition-c);la/=max(length(la),1e-4);vC=position.xy;gl_Position=projectionMatrix*viewMatrix*vec4(c+(A*position.y*1.55+la*position.x*0.30)*R,1.0);}`;
+const H_FRAG = /* glsl */`
+uniform vec3 uLuzV;uniform float uTime;uniform float uHaz;varying vec2 vC;
+#RUIDO
+void main(){float y=abs(vC.y),x=vC.x;float an=0.16+0.55*y;float a=exp(-x*x/(an*an))*pow(max(1.0-y,0.0),1.6);float n=0.62+0.38*snoise(vec3(x*5.0,vC.y*1.6-uTime*0.12,uTime*0.05));float nu=exp(-x*x/(an*an*0.05))*pow(max(1.0-y,0.0),2.2);
+  gl_FragColor=vec4((uLuzV*a*n*0.42+mix(uLuzV,vec3(1.0),0.6)*nu*0.55)*uHaz*smoothstep(1.0,0.75,abs(x)),1.0);
+  #include <colorspace_fragment>
+}`;
+// Lo que pasa por el agujero: lunitas (malla) y tráfico (puntos)
+const LAZO = /* glsl */`
+uniform float uTime;vec3 lazo(vec4 k){float a=k.w*6.2831853+uTime*k.z;vec3 e=vec3(cos(k.x),0.0,sin(k.x));return e*(0.86+k.y*cos(a))+vec3(0.0,1.0,0.0)*k.y*sin(a);}`;
+const L_VERT = /* glsl */`
+attribute vec4 aK;attribute vec2 aT;varying vec3 vN;varying vec3 vP;varying float vS;varying vec3 vC;
+#LAZO
+void main(){vec3 c=lazo(aK);float d=1.0+0.16*sin(position.x*3.0+aT.y*9.0)*sin(position.y*4.0+aT.y*5.0)+0.08*sin(position.z*9.0);vP=position*2.0+aT.y*30.0;vS=aT.y;vN=normalize(mat3(modelMatrix)*position);vC=c;gl_Position=projectionMatrix*modelViewMatrix*vec4(c+position*d*aT.x,1.0);}`;
+const L_FRAG = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uRoca;uniform vec3 uLo;varying vec3 vN;varying vec3 vP;varying float vS;varying vec3 vC;
+#RUIDO
+#TORO
+void main(){float h=snoise(vP)*0.6+snoise(vP*2.7)*0.4;float s=sombraT(vC,normalize(uLo));vec3 c=uRoca*(0.75+0.35*h);float l=max(dot(normalize(vN+0.22*h),normalize(uLightDir)),0.0);gl_FragColor=vec4(c*(uLightColor*l*s*0.85+0.025),1.0);
+  #include <colorspace_fragment>
+}`;
+const T_VERT = /* glsl */`
+attribute vec4 aK;attribute vec2 aT;uniform float uPx;varying float vT;varying float vA;
+#LAZO
+void main(){vec3 p;vA=1.0;if(aT.y<1.5)p=lazo(aK);else{float k=fract(aK.w+uTime*aK.z);k=abs(k*2.0-1.0);p=mix(vec3(aK.x,aK.y,position.x),vec3(0.0,position.y,0.0),k*0.93);vA=0.9;}vT=aT.y;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(aT.x*uPx*projectionMatrix[1][1]/-mv.z,1.3,22.0);gl_Position=projectionMatrix*mv;}`;
+const T_FRAG = /* glsl */`
+uniform vec3 uCivColor;uniform vec3 uLuzV;varying float vT;varying float vA;
+void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=smoothstep(0.16,0.06,d)*1.7+pow(max(1.0-d*2.0,0.0),2.6)*0.6;gl_FragColor=vec4(mix(uCivColor,uLuzV,vT<0.5?0.0:vT<1.5?0.8:0.2)*a*vA,1.0);
+  #include <colorspace_fragment>
+}`;
+const M_VERT = /* glsl */`
+attribute vec3 aCol;varying vec3 vN;varying vec3 vP;varying vec3 vC;varying vec3 vCol;varying vec3 vQ;
+void main(){mat4 m=instanceMatrix;vec4 q=m*vec4(position,1.0);vQ=q.xyz;mat3 I=mat3(m);vec3 n=normal/vec3(dot(I[0],I[0]),dot(I[1],I[1]),dot(I[2],I[2]));vN=normalize(mat3(modelMatrix)*(I*n));vP=position;vCol=aCol;vec4 w=modelMatrix*q;vC=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const M_FRAG = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uLo;uniform vec3 uCivColor;varying vec3 vN;varying vec3 vP;varying vec3 vC;varying vec3 vCol;varying vec3 vQ;
+#TORO
+void main(){vec3 N=normalize(vN),L=normalize(uLightDir),V=normalize(cameraPosition-vC);float s=sombraT(vQ+0.03*(sdToro(vQ)<0.05?nToro(vQ):vec3(0.0)),normalize(uLo));float l=max(dot(N,L),0.0);float sp=pow(max(dot(N,normalize(L+V)),0.0),40.0);
+  vec3 r=vCol*(uLightColor*l*s*0.80+0.045)+uLightColor*sp*0.5*s;
+  #ifdef LUCES
+    float f=step(0.80,fract(vP.y*LUCES+0.4))*step(0.35,fract(atan(vP.z,vP.x)*1.9099));r+=uCivColor*f*mix(1.5,0.6,s*l);
+  #endif
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+return {
+  id: 'toroidal',
+  nombre: 'Mundo toroidal',
+  familia: 'cosmico',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 7,
+  descripcionCorta: 'Un planeta con agujero: se puede dar la vuelta al mundo de dos maneras.',
+  epitetos: ['del Agujero', 'el Anillado', 'de las Dos Vueltas', 'el Toro', 'de la Rosca', 'el Hueco por Dentro', 'del Horizonte Doble', 'el Redondo a su Manera'],
+  radioKm: [3000, 9800],
+  lunas: [0, 3],
+  lunaPesos: { rocosa: 5, helada: 3, oceano: 2, exotica: 2 },
+  civilizacion: [18, 12, 22, 24, 14, 10],
+  zonasGravedad: ['corredor', 'ligera', 'invertida', 'remolino'],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals), id = V.id, dona = id === 'rosquilla';
+    const desc = [
+      'En la cara de dentro, si miras hacia arriba, ves los tejados de enfrente.',
+      'Hay dos vueltas al mundo: la larga, que lleva años, y la corta, que se hace antes de cenar.',
+      'Los geógrafos lo llaman toro. Los marineros, rosca. El planeta no contesta a ninguna de las dos.',
+      'En {lugar} amanece dos veces: una por el horizonte y otra por el agujero.',
+      'Las nubes entran por arriba, salen por abajo y llegan al otro lado un poco despeinadas.',
+      'El centro del planeta es un sitio al que se puede ir. No hay nada, pero las vistas son estupendas.',
+      'La gravedad hace lo que puede, que en {lugar} es bastante original.',
+    ];
+    if (dona) desc.push('La comisión lleva once años reunida para decidir si es un planeta o un desayuno.', 'Es una rosquilla. Se ha comprobado tres veces, y dos de las muestras se perdieron en circunstancias dulces.');
+    if (id === 'volcanico') desc.push('La lava da la vuelta por dentro y vuelve a salir por donde empezó, como quien ha olvidado las llaves.');
+    if (id === 'helado') desc.push('El agujero canta cuando pasa el viento frío. Es una nota larga, un poco triste y muy bonita.');
+    return {
+      meta: {
+        temperatura: Math.round({ templado: rng.range(8, 24), desertico: rng.range(34, 58), helado: rng.range(-70, -20), violeta: rng.range(10, 38), volcanico: rng.range(180, 620), rosquilla: rng.range(18, 40) }[id]), gravedad: +rng.range(0.35, 1.2).toFixed(2), duracionDia: +rng.range(3.5, 9).toFixed(1), habitabilidad: { templado: rng.int(72, 96), desertico: rng.int(25, 50), helado: rng.int(14, 40), violeta: rng.int(45, 82), volcanico: rng.int(1, 12), rosquilla: rng.int(50, 90) }[id],
+        radioKm: Math.round(rng.range(3000, 9800)), atmosfera: { templado: 'respirable, con corriente de aire permanente', desertico: 'seca y dorada', helado: 'limpia y cortante', violeta: 'densa, con aroma a uva', volcanico: 'humo tibio y ceniza fina', rosquilla: 'azucarada, no apta para ayunos' }[id],
+        descripcion: desc,
+        lugares: ['el Ecuador de Dentro', 'la Orilla del Agujero', 'los Balcones de Enfrente', 'el Paso del Medio', 'la Cara de Abajo', 'el Mirador del Vacío', 'la Vuelta Corta'],
+        leyendas: [
+          'Dicen que el agujero lo hizo alguien muy grande para poder colgarse el planeta del dedo.',
+          'Quien lanza una botella por {lugar} la recibe por detrás a la semana siguiente, contestada.',
+          'Hubo dos pueblos enemistados, uno enfrente del otro. Hicieron las paces a voces, por comodidad.',
+          'Las lunas pequeñas pasan por el agujero para presumir. Alguna se atascó en su día y le da vergüenza contarlo.',
+          'En {lugar} hay una puerta sin pared. Se abre igual y da a otro sitio.',
+        ],
+        civFrases: [
+          'Cruzan el agujero en ascensor. Si se pasa de parada, se llega a las antípodas.',
+          'La estación del medio no pertenece a ningún país; allí se firman los tratados y se come muy bien.',
+          'Sus relojes tienen dos esferas: una para cada vuelta.',
+          'Ponen la ropa a secar de un lado al otro del agujero, y es la bandera más larga conocida.',
+          'Sus globos terráqueos son complicados de fabricar y muy cómodos de llevar.',
+        ],
+        extras: { Variante: V.nombre, 'Diámetro del agujero': `${rng.int(18, 66) * 100} km`, 'Vuelta corta': `${rng.int(3, 28)} días a pie`, 'Tráfico por el agujero': rng.pick(['fluido', 'moderado', 'una luna, a ratos', 'prohibido los martes']) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: { templado: 'hierba', desertico: 'arena', helado: 'hielo', violeta: 'musgo violeta', volcanico: 'basalto', rosquilla: 'caramelo' }[id], paleta: dona ? [pal.p[0], pal.p[1], pal.p[3], pal.p[4]] : [pal.p[2], pal.p[3], pal.p[4], pal.p[5], pal.p[6]], rugosidad: dona ? 0.2 : 0.5, relieve: dona ? 0.2 : 0.5,
+          biomas: dona ? ['llanura glaseada', 'colinas de masa', 'bosque de virutas'] : ['el horizonte que sube', 'costa interior', id === 'volcanico' ? 'mar de lava' : 'valle del agujero'],
+          liquido: dona ? { tipo: 'sirope', color: pal.p[3], nivel: 0.12 } : { tipo: id === 'volcanico' ? 'lava' : id === 'helado' ? 'hielo' : 'agua', color: pal.p[1], nivel: id === 'desertico' ? 0.08 : 0.35 },
+          cielo: { dia: pal.a, horizonte: pal.w, noche: 0x0c0a1c, estrellasDeDia: false }, niebla: { color: pal.nu, densidad: 0.25 }, luzAmbiente: base.hsl(rng.range(0.6, 0.8), 0.3, 0.35),
+          emisivo: id === 'volcanico' ? { color: pal.p[0], intensidad: 0.9 } : id === 'violeta' ? { color: pal.l, intensidad: 0.5 } : null,
+          flora: { templado: ['arboles', 'hierba'], desertico: ['cactus'], helado: ['cristales de escarcha'], violeta: ['helechos violetas', 'hongos luminosos'], volcanico: [], rosquilla: ['arboles de caramelo'] }[id], rocas: ['arcos de roca', id === 'volcanico' ? 'columnas de basalto' : 'agujas de roca'],
+          particulas: [{ templado: 'polen', desertico: 'arena', helado: 'nieve', violeta: 'esporas', volcanico: 'ceniza', rosquilla: 'azúcar' }[id]], clima: ['nubes que cruzan el agujero'], sonido: ['viento largo'], fauna: id === 'volcanico' ? ['ninguna'] : ['aves voladoras'], vida: id === 'volcanico' ? 0 : 0.45,
+        },
+      },
+      visual: {
+        k: V.v, pal, mar: rng.range(...V.mar), rel: V.rel * rng.range(0.85, 1.2), frec: V.frec * rng.range(0.85, 1.2), off: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)], haz: rng.chance(V.haz) ? rng.range(0.7, 1.1) : 0, cubre: V.v === 1 ? 0.38 : V.v === 4 ? 0.20 : rng.range(-0.04, 0.14), lunitas: rng.int(1, 3), inclinacion: rng.range(0.62, 0.95),
+        atmo: null, extent: 1.32, radioGravedad: 1.27, rings: false, spin: rng.range(0.05, 0.09), tilt: rng.range(-0.32, 0.32), civColor: id === 'violeta' ? 0xa0ffe8 : rng.pick([0xffd090, 0xffe0a8, 0xffc070]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), fixed = new THREE.Group(), mult = [1, 0.6, 0.35][N], P = v.pal;
+    if (ctx.tilt) ctx.tilt.rotation.x = v.inclinacion;
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#TORO', TORO).replace('#ALTURA', ALTURA).replace('#NUBE', NUBE).replace('#LAZO', LAZO);
+    const U = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uP: { value: P.p.map(C) }, uCielo: { value: C(P.a) }, uCalido: { value: C(P.w) }, uNubeC: { value: C(P.nu) }, uLuzV: { value: C(P.l) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ },
+      uOff: { value: new THREE.Vector3(...v.off) }, uFrec: { value: v.frec }, uMar: { value: v.mar }, uRel: { value: v.rel }, uFuerza: { value: v.k === 5 ? 0.28 : v.k === 4 ? 0.55 : 0.72 }, uNoche: { value: v.k === 4 ? 0.16 : v.k === 3 ? 0.08 : 0.025 }, uHaz: { value: v.haz }, uLo: { value: new THREE.Vector3(1, 0, 0) }, uRoca: { value: C(P.p[5]).lerp(C(0xb0a8b8), 0.5) }, uPx: { value: 400 },
+    };
+    const D = { VAR: v.k, NIVEL: N, OCT: [6, 5, 4][N], SOMBRA: [14, 10, 7][N], CUBRE: v.cubre.toFixed(3) }, toro = (r, a, b) => track(new THREE.TorusGeometry(RM, r, b, a).rotateX(Math.PI / 2));
+    const mesh = new THREE.Mesh(toro(RN, [260, 180, 100][N], [110, 76, 44][N]), track(new THREE.ShaderMaterial({ vertexShader: inc(S_VERT), fragmentShader: inc(S_FRAG), defines: D, uniforms: U }))); mesh.name = 'superficie'; root.add(mesh);
+    if (v.k !== 5) { const nu = new THREE.Mesh(toro(RN + 0.02 + v.rel * 0.45, [160, 110, 64][N], [64, 44, 28][N]), track(new THREE.ShaderMaterial({ vertexShader: N_VERT, fragmentShader: inc(N_FRAG), defines: D, uniforms: U, transparent: true, depthWrite: false }))); nu.name = 'nubes'; nu.renderOrder = 2; root.add(nu); }
+    const at = new THREE.Mesh(toro(RN + 0.15, 96, 40), track(new THREE.ShaderMaterial({ vertexShader: N_VERT, fragmentShader: inc(A_FRAG), defines: { ...D, PASOS: [22, 16, 10][N] }, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); at.name = 'atmosfera'; at.renderOrder = 3; fixed.add(at);
+    if (v.haz) { const h = new THREE.Mesh(track(new THREE.PlaneGeometry(2, 2, 1, 1)), track(new THREE.ShaderMaterial({ vertexShader: H_VERT, fragmentShader: inc(H_FRAG), uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }))); h.name = 'haz'; h.renderOrder = 1; h.frustumCulled = false; fixed.add(h); }
+
+    // lunitas que pasan por el agujero
+    { const n = v.lunitas, g0 = new THREE.SphereGeometry(1, N ? 14 : 22, N ? 10 : 16), g = track(new THREE.InstancedBufferGeometry()); g.setIndex(g0.index); g.setAttribute('position', g0.attributes.position); const K = [], T = []; for (let i = 0; i < n; i++) { K.push(rng() * 6.283, rng.range(0.56, 0.64), rng.range(0.16, 0.30) * rng.sign(), rng()); T.push(rng.range(0.022, 0.052), rng()); }
+      g.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(K), 4)); g.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(T), 2)); g.instanceCount = n; const m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: inc(L_VERT), fragmentShader: inc(L_FRAG), defines: D, uniforms: U }))); m.name = 'lunitas'; m.frustumCulled = false; fixed.add(m); }
+
+    // piezas sólidas: virutas de la rosquilla, estación del centro y ascensores
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S = new THREE.Vector3(), p = new THREE.Vector3();
+    const solido = (g, L, nombre, defs) => { if (!L.length) return; track(g); const im = track(new THREE.InstancedMesh(g, track(new THREE.ShaderMaterial({ vertexShader: M_VERT, fragmentShader: inc(M_FRAG), defines: { ...D, ...defs }, uniforms: U })), L.length)), c = new Float32Array(L.length * 3); L.forEach(([m, col], i) => { im.setMatrixAt(i, m); c.set([col.r, col.g, col.b], i * 3); }); g.setAttribute('aCol', new THREE.InstancedBufferAttribute(c, 3)); im.name = nombre; im.frustumCulled = false; root.add(im); };
+    if (v.k === 5) {
+      const L = [], col = [0xff5a8a, 0x5ad0ff, 0xffe05a, 0x7ae87a, 0xffffff, 0xb07aff, 0xff9a4a].map(C); for (let i = 0; i < Math.round(420 * mult); i++) { const f = rng() * 6.283, t = rng.range(0.32, 2.82), n = new THREE.Vector3(Math.cos(f) * Math.cos(t), Math.sin(t), Math.sin(f) * Math.cos(t)); p.set(Math.cos(f) * RM, 0, Math.sin(f) * RM).addScaledVector(n, RN + 0.020); if (p.y < 0.13) continue; const d = new THREE.Vector3(...rng.dir()); d.addScaledVector(n, -d.dot(n)).normalize(); Q.setFromUnitVectors(Y, d); const e = rng.range(0.85, 1.2); L.push([new THREE.Matrix4().compose(p, Q, S.set(e, e, e)), rng.pick(col)]); }
+      solido(new THREE.CapsuleGeometry(0.0095, 0.034, N ? 2 : 4, N ? 6 : 8), L, 'virutas', {});
+    }
+    const pts = { p: [], k: [], t: [] };
+    if (v.civ >= 2) {
+      const nR = [0, 0, 3, 5, 6, 8][v.civ], f0 = rng() * 6.283, cab = [], metal = C(v.k === 5 ? 0xfff0f8 : 0xc8c4d8), ri = RM - RN - 0.004;
+      for (let i = 0; i < nR; i++) { const f = f0 + i / nR * 6.283, a = new THREE.Vector3(Math.cos(f) * ri, 0, Math.sin(f) * ri); if (v.civ >= 3) { const l = ri - 0.03; Q.setFromUnitVectors(Y, a.clone().normalize()); cab.push([new THREE.Matrix4().compose(a.clone().multiplyScalar(0.5 + 0.015 / ri), Q, S.set(0.0042, l, 0.0042)), metal]); for (let j = 0; j < 3; j++) { pts.p.push(a.z, 0, 0); pts.k.push(a.x, 0, rng.range(0.02, 0.05), rng()); pts.t.push(0.012, 2); } }
+        else { const g = f + Math.PI * rng.range(0.55, 0.8), b = new THREE.Vector3(Math.cos(g) * ri, 0, Math.sin(g) * ri), d = b.clone().sub(a); Q.setFromUnitVectors(Y, d.clone().normalize()); cab.push([new THREE.Matrix4().compose(a.clone().addScaledVector(d, 0.5), Q, S.set(0.0036, d.length(), 0.0036)), metal]); } }
+      solido(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), cab, 'ascensores', { LUCES: '26.0' });
+      if (v.civ >= 3) { const e = [0, 0, 0, 0.05, 0.07, 0.09][v.civ], perf = [[0, -1.5], [0.10, -1.3], [0.13, -0.7], [0.42, -0.55], [0.5, -0.42], [0.46, -0.28], [0.30, -0.2], [0.62, -0.12], [1.0, -0.06], [1.0, 0.06], [0.62, 0.12], [0.34, 0.2], [0.42, 0.42], [0.36, 0.62], [0.13, 0.75], [0.07, 1.5], [0, 1.7]].map(([x, y]) => new THREE.Vector2(x, y)); solido(new THREE.LatheGeometry(perf, N ? 14 : 24), [[new THREE.Matrix4().makeScale(e, e, e), metal]], 'estacion', { LUCES: '9.0' }); }
+      for (let i = 0, n = Math.round([0, 0, 26, 90, 160, 260][v.civ] * mult); i < n; i++) { pts.p.push(0, 0, 0); pts.k.push(rng() * 6.283, rng.range(0.43, 0.60), rng.range(0.10, 0.28) * rng.sign(), rng()); pts.t.push(rng.range(0.008, 0.013), rng.chance(0.3) ? 1 : 0); }
+    }
+    if (pts.k.length) {
+      const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts.p), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(pts.k), 4)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(pts.t), 2));
+      const tam = new THREE.Vector2(), m = new THREE.Points(g, track(new THREE.ShaderMaterial({ vertexShader: inc(T_VERT), fragmentShader: T_FRAG, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))); m.onBeforeRender = (r) => { const rt = r.getRenderTarget(); U.uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; m.name = 'trafico'; m.frustumCulled = false; m.renderOrder = 4; root.add(m);
+    }
+    const q = new THREE.Quaternion(), update = () => { U.uLo.value.copy(ctx.uLightDir.value).normalize().applyQuaternion(root.getWorldQuaternion(q).invert()); }; update();
+    return { root, mesh, fixed, update };
   },
 };
 
@@ -12245,7 +13907,7 @@ void main(){
   col+=uCivColor*city*1.7;
   // neblina del aire atrapado (rasante)
   float g=1.0-abs(dot(V,N));
-  col=mix(col,uHaze*lc2*(day*0.85+0.02),pow(g,3.0)*0.45*(1.0-bare));
+  col=mix(col,uHaze*lc2*(day*0.85+0.02),pow(max(g,0.0),3.0)*0.45*(1.0-bare));
   // borde junto a los muros: penumbra suave
   col*=0.78+0.22*smoothstep(1.0,0.82,abs(yv));
   gl_FragColor=vec4(col,1.0);
@@ -12350,8 +14012,8 @@ void main(){
   vec3 V=normalize(cameraPosition-vWorldPos);
   float mu=max(dot(normalize(vWorldN),V),0.0);
   float gr=fbm(n*7.0+vec3(0.0,uTime*0.04,0.0),3)*0.5+0.5;
-  vec3 c=uStarColor*(0.7+0.5*gr)*(0.6+0.4*pow(mu,0.6));
-  c=mix(c,vec3(1.0),0.45*pow(mu,1.5));
+  vec3 c=uStarColor*(0.7+0.5*gr)*(0.6+0.4*pow(max(mu,0.0),0.6));
+  c=mix(c,vec3(1.0),0.45*pow(max(mu,0.0),1.5));
   gl_FragColor=vec4(c*1.25,1.0);
   #include <colorspace_fragment>
 }`;
@@ -12367,7 +14029,7 @@ void main(){
   float u=fract((phi-uSqPhase)/uSqP+0.5)-0.5;
   float day=smoothstep(uDuty*0.5-0.06,uDuty*0.5+0.06,abs(u));
   float yv=abs(vObj.y)/(uW*0.5);
-  float a=(pow(g,2.5)*0.75+0.08)*(0.25+0.75*day)*smoothstep(1.0,0.7,yv);
+  float a=(pow(max(g,0.0),2.5)*0.75+0.08)*(0.25+0.75*day)*smoothstep(1.0,0.7,yv);
   gl_FragColor=vec4(uHaze*uStarColor*a*0.6,1.0);
   #include <colorspace_fragment>
 }`;
@@ -12388,7 +14050,7 @@ void main(){
   if(d>1.0)discard;
   float a=atan(vUv.y,vUv.x);
   float rays=0.75+0.25*sin(a*6.0+uTime*0.05)*sin(a*11.0-uTime*0.03);
-  float g=pow(1.0-d,2.6)*0.55*rays+exp(-d*d/(uCore*uCore))*0.9+pow(1.0-d,8.0)*0.4;
+  float g=pow(max(1.0-d,0.0),2.6)*0.55*rays+exp(-d*d/(uCore*uCore))*0.9+pow(max(1.0-d,0.0),8.0)*0.4;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
   #include <colorspace_fragment>
 }`;
@@ -13027,7 +14689,7 @@ void main(){
   float th=atan(vObj.z,vObj.x);
   float s1=snoise(vec3(th*80.0,vU*6.0-uTime*uFallSpeed*3.0,5.0))*0.5+0.5;
   float s2=snoise(vec3(th*26.0,vU*2.2-uTime*uFallSpeed*1.4,8.0))*0.5+0.5;
-  float a=vSea*smoothstep(0.0,0.03,vU)*(1.0-smoothstep(0.25,0.95,vU));
+  float a=clamp(vSea,0.0,1.0)*smoothstep(0.0,0.03,vU)*(1.0-smoothstep(0.25,0.95,vU));
   a*=smoothstep(0.38,0.72,s1*0.5+s2*0.5+0.1-vU*0.2);
   vec3 c=mix(uFall,uMist,smoothstep(0.2,0.9,vU));
   vec3 N=normalize(vWorldN);vec3 L=normalize(uLightDir);
@@ -13140,7 +14802,7 @@ void main(){
   vec3 N=normalize(vWorldN+0.35*vec3(snoise(vObj*14.0),snoise(vObj*14.0+3.0),snoise(vObj*14.0+7.0)));
   vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
   float ndl=max(dot(N,L),0.0);
-  float rimL=pow(1.0-max(dot(normalize(vWorldN),V),0.0),3.0);
+  float rimL=pow(max(1.0-max(dot(normalize(vWorldN),V),0.0),0.0),3.0);
   vec3 col=rock*(ndl*uLightColor*1.15+0.04)+rock*uLightColor*rimL*0.35;
   float vein=smoothstep(0.035,0.0,abs(snoise(vObj*3.5+uSeedD.zxy)))*uVetasK;
   float night=1.0-smoothstep(-0.1,0.3,dot(normalize(vWorldN),L));
@@ -13185,7 +14847,7 @@ void main(){
   vec3 c=uBase*(0.8+0.4*vRnd);
   float sp=pow(max(dot(N,normalize(L+V)),0.0),40.0)*uSpec;
   vec3 col=c*(ndl*uLightColor+0.03)+uLightColor*sp*0.5;
-  float g=pow(vTip,2.5)*uGlow*(0.6+0.4*sin(uTime*0.9+vRnd*30.0));
+  float g=pow(max(vTip,0.0),2.5)*uGlow*(0.6+0.4*sin(uTime*0.9+vRnd*30.0));
   col+=uTipC*g;
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>
@@ -13283,7 +14945,7 @@ void main(){
 uniform vec3 uColor;uniform float uStrength;varying vec2 vUv;
 void main(){
   float d=length(vUv);if(d>1.0)discard;
-  float g=pow(1.0-d,3.0)*0.6+exp(-d*d*40.0)*0.8;
+  float g=pow(max(1.0-d,0.0),3.0)*0.6+exp(-d*d*40.0)*0.8;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
   #include <colorspace_fragment>
 }`;
@@ -13714,8 +15376,8 @@ void main(){
   vec3 V=normalize(cameraPosition-vWorldPos);
   float mu=max(dot(normalize(vWorldN),V),0.0);
   float g=fbm(n*6.0+vec3(0.0,uTime*0.05,0.0),3)*0.5+0.5;
-  vec3 c=uSunCol*(0.75+0.45*g)*(0.6+0.4*pow(mu,0.5));
-  c=mix(c,vec3(1.0),0.4*pow(mu,1.5));
+  vec3 c=uSunCol*(0.75+0.45*g)*(0.6+0.4*pow(max(mu,0.0),0.5));
+  c=mix(c,vec3(1.0),0.4*pow(max(mu,0.0),1.5));
   if(uBif>0.5){c*=0.25+0.75*smoothstep(-0.2,0.2,dot(n,uSunDir));}
   gl_FragColor=vec4(c*1.2,1.0);
   #include <colorspace_fragment>
@@ -13738,7 +15400,7 @@ void main(){
 uniform vec3 uColor;uniform float uStrength;uniform float uCore;varying vec2 vUv;
 void main(){
   float d=length(vUv);if(d>1.0)discard;
-  float g=pow(1.0-d,2.4)*0.5+exp(-d*d/(uCore*uCore))*0.8;
+  float g=pow(max(1.0-d,0.0),2.4)*0.5+exp(-d*d/(uCore*uCore))*0.8;
   gl_FragColor=vec4(uColor*g*uStrength,1.0);
   #include <colorspace_fragment>
 }`;
@@ -13767,7 +15429,7 @@ void main(){
   vec3 V=normalize(cameraPosition-vWP);
   float facing=pow(abs(dot(normalize(vWN),V)),1.4);
   float rays=0.7+0.3*sin(vAng*7.0+uTime*0.15)*sin(vAng*13.0-uTime*0.1);
-  float a=pow(1.0-vV,1.8)*facing*rays*smoothstep(0.0,0.06,vV);
+  float a=pow(max(1.0-vV,0.0),1.8)*facing*rays*smoothstep(0.0,0.06,vV);
   gl_FragColor=vec4(uColor*a*uStrength,1.0);
   #include <colorspace_fragment>
 }`;
@@ -14162,8 +15824,8 @@ void main(){
     float lado=porBorde>0.5?sign(gMit-dot(qh,gDir)):sign(gRad.x*qh.y-gRad.y*qh.x);
     if(porBorde>0.5&&dot(H.xyz,vec3(1.0,1.7,0.6))<dot(H2.xyz,vec3(1.0,1.7,0.6)))s=-s;
     float w=T.w/VIA;c=mix(vec3(0.055,0.055,0.065),uTecho[3]*0.5,smoothstep(0.75,0.95,w));
-    float f=fract(s*26.0-lado*uTime*0.16+barrio);float tren=exp(-pow((f-0.5)*5.0,2.0));float coche=mix(0.5,0.35+0.65*step(0.45,h2(vec2(floor(s*210.0-lado*uTime*1.3),lado+5.0))),lodF);
-    float carril=exp(-pow((w-0.42)*3.4,2.0));
+    float f=fract(s*26.0-lado*uTime*0.16+barrio);float tren=exp(-pow(abs((f-0.5)*5.0),2.0));float coche=mix(0.5,0.35+0.65*step(0.45,h2(vec2(floor(s*210.0-lado*uTime*1.3),lado+5.0))),lodF);
+    float carril=exp(-pow(abs((w-0.42)*3.4),2.0));
     e=mix(uVia,luzB,0.5+0.5*lado)*carril*(0.3+1.9*tren*coche*uTraf)*min(1.0,uVida*1.1)*(0.35+brv);
     e+=uVia*0.4*smoothstep(0.78,0.95,w)*uVida*brv;
     e*=1.0-0.75*nat;
@@ -14229,8 +15891,8 @@ void main(){
   c=c*1.65/(1.0+1.2*max(c.r,max(c.g,c.b)));
   vec3 lit=c*(dl*som*1.5*uLightColor+uCielo*0.085*dia+0.005);
   vec3 F=mix(vec3(0.05),c*1.6+0.05,met);
-  lit+=uLightColor*som*step(0.0,ndl)*F*(pow(nh,mix(24.0,160.0,gl))*gl*(clase>4.5&&clase<5.5?9.0:2.6));
-  float fr=pow(1.0-max(dot(N,V),0.0),4.0);lit+=uCielo*dia*fr*gl*0.09;
+  lit+=uLightColor*som*step(0.0,ndl)*F*(pow(max(nh,0.0),mix(24.0,160.0,gl))*gl*(clase>4.5&&clase<5.5?9.0:2.6));
+  float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),4.0);lit+=uCielo*dia*fr*gl*0.09;
   // noche: la ciudad enciende las luces desde el atardecer
   float noche=1.0-smoothstep(-0.10,0.24,ndl);
   // resplandor general de los barrios vivos (luz que rebota en calles y bruma)
@@ -14317,14 +15979,14 @@ void main(){
   vec3 N=normalize(vN);vec3 V=normalize(vCam-vP);vec3 L=normalize(vL);
   float sol=solEn(vP,L);float bl=dot(vB,L);float noche=1.0-smoothstep(-0.12,0.24,bl);float dia=smoothstep(-0.12,0.25,bl);
   vec3 luz=vD.y<0.5?mix(uLuz[0],uLuz[1],vD.y*2.0):mix(uLuz[1],uLuz[2],vD.y*2.0-1.0);
-  float fr=pow(1.0-max(dot(N,V),0.0),2.5);
+  float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),2.5);
   float gx=vU.x*1.0;float gy=vU.y*4.0;vec2 fw=vec2(fwidth(gx),fwidth(gy));
   float marco=max(smoothstep(0.08+fw.x,0.08,min(fract(gx),1.0-fract(gx))),smoothstep(0.08+fw.y,0.08,min(fract(gy),1.0-fract(gy))))*(1.0-smoothstep(0.3,1.0,max(fw.x,fw.y)));
   vec3 jard=mix(uPlanta1,uPlanta0,h2(floor(vec2(vU.x*3.0,vU.y*9.0))+vD.x*99.0));
   vec3 c=jard*(max(dot(vB,L),0.0)*0.8*sol*uLightColor+0.02)*(1.0-fr*0.7);
   c=mix(c,vec3(0.7,0.72,0.74)*(max(dot(N,L),0.0)*sol*uLightColor+0.03),marco*0.8);
   c+=uCielo*fr*(0.35*dia+0.03)+uLightColor*sol*pow(max(dot(reflect(-V,N),L),0.0),70.0)*1.3;
-  c+=mix(mix(luz,uLuz[0],0.6),jard*2.2,0.4)*uVida*noche*(0.16+0.5*pow(1.0-fr,2.0)+0.35*(1.0-vU.y))*(0.9+0.1*sin(uTime*0.4+vD.x*50.0))*(1.0-marco*0.7);
+  c+=mix(mix(luz,uLuz[0],0.6),jard*2.2,0.4)*uVida*noche*(0.16+0.5*pow(abs(1.0-fr),2.0)+0.35*(1.0-vU.y))*(0.9+0.1*sin(uTime*0.4+vD.x*50.0))*(1.0-marco*0.7);
   gl_FragColor=vec4(c,1.0);
   #include <colorspace_fragment>
 }`;
@@ -14382,7 +16044,7 @@ void main(){
   vec3 N=normalize(vN);vec3 L=normalize(vL);float sol=solEn(vP,L);float y=vU.y;
   vec3 c=uCol*(max(dot(N,L),0.0)*sol*uLightColor+0.1);
   float s1=fract(y*3.0-uTime*0.05+vId),s2=fract(y*2.0+uTime*0.04+vId*3.0);
-  float cab=exp(-pow((s1-0.5)*22.0,2.0))+exp(-pow((s2-0.5)*16.0,2.0));
+  float cab=exp(-pow(abs((s1-0.5)*22.0),2.0))+exp(-pow(abs((s2-0.5)*16.0),2.0));
   float tr=smoothstep(0.02,0.16,y)*smoothstep(1.0,0.96,y);
   c+=mix(uLuz[0],uLuz[2],0.5)*(0.3+2.1*cab)*uVida*tr;
   gl_FragColor=vec4(c,1.0);
@@ -14784,6 +16446,751 @@ return {
     }
 
     return { root, mesh: suelo };
+  },
+};
+
+})();
+
+/* ---- tipo: maquina ---- */
+const t_maquina = (() => {
+// Mundo máquina · artificial
+// Un planeta que funciona. Placas de metal a varias alturas con juntas por las que corre luz, ventanas de relojería con
+// trenes de engranajes que engranan de verdad (dientes, fases y velocidades calculados), un engranaje planetario en el
+// ecuador, respiraderos en iris, pistones, runas, vértebras o un peine de caja de música que las púas van pulsando.
+
+const VARS = [
+  { id: 'laton', v: 0, nombre: 'Relojería de latón', peso: 27, ventanas: 3, corona: 0.65, iris: 2, pistones: 0, pals: [
+    { a: 0xc8923c, b: 0x9a5a34, c: 0x4a2c20, m: [0xe0b050, 0xc87848, 0xd8c8a0, 0x8a98b8], l: 0xffb050 }, { a: 0xb87848, b: 0xd8a860, c: 0x3c2430, m: [0xd89858, 0xf0c878, 0xb06848, 0xc8c8d8], l: 0xff8a5a }] },
+  { id: 'cromo', v: 1, nombre: 'Cromado frío', peso: 20, ventanas: 1, corona: 0.75, iris: 4, pistones: 64, pals: [
+    { a: 0xc4ccdc, b: 0x8c98b4, c: 0x2c3448, m: [0xd8e0f0, 0x9aa8c8, 0x6c7ca0, 0xe8c890], l: 0x5ad8ff }, { a: 0xb8b4cc, b: 0x807aa4, c: 0x2a2640, m: [0xdcd8f0, 0x9a90c0, 0x746a9c, 0xc8e0f0], l: 0xa87aff }] },
+  { id: 'obsidiana', v: 2, nombre: 'Obsidiana con runas', peso: 20, ventanas: 0, corona: 0, iris: 2, pistones: 0, pals: [
+    { a: 0x1a1626, b: 0x2c2440, c: 0x0a0812, m: [0x3a3054, 0x241c38, 0x4c4070, 0x181222], l: 0xa060ff }, { a: 0x12202a, b: 0x1c3440, c: 0x060c12, m: [0x2a4654, 0x1a2c38, 0x3c5c6c, 0x101c24], l: 0x4af0d0 }, { a: 0x241018, b: 0x3a1a28, c: 0x10060c, m: [0x54303c, 0x381c28, 0x6c4450, 0x20101a], l: 0xff6a9a }] },
+  { id: 'bio', v: 3, nombre: 'Biomecánico', peso: 17, ventanas: 0, corona: 0, iris: 5, pistones: 0, pals: [
+    { a: 0xe8dcd4, b: 0xb8a4b0, c: 0x5a3c54, m: [0xf0e6dc, 0xd0bcc4, 0xa88ca0, 0xf8f0e8], l: 0xff9ab8 }, { a: 0xccdcd8, b: 0x8cb0b4, c: 0x28505c, m: [0xe0ece8, 0xa8c4c4, 0x7ca0a8, 0xf0f8f4], l: 0x6affd8 }, { a: 0xd4cce8, b: 0x9c8cc4, c: 0x40306c, m: [0xe8e2f4, 0xbcb0dc, 0x9484bc, 0xf4f0fc], l: 0xffc07a }] },
+  { id: 'musica', v: 4, nombre: 'Caja de música', peso: 16, ventanas: 0, corona: 0, iris: 0, pistones: 0, pals: [
+    { a: 0xd8a850, b: 0xb07a3c, c: 0x5c2c3c, m: [0xf0d088, 0xd8dce8, 0xc08850, 0xe8e0d0], l: 0xffd890 }, { a: 0xc0b4d8, b: 0x8478b0, c: 0x4c2c64, m: [0xf0c890, 0xe8ecf8, 0xb0a0d8, 0xe8e0f0], l: 0xffb0e0 }] },
+];
+
+const METAL = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
+// Taller a oscuras: claridad del lado de la estrella, dos ventanales alargados y la propia estrella
+vec3 entorno(vec3 r,vec3 L){float d=dot(r,L);float v=smoothstep(0.02,0.10,abs(fract(r.y*1.25+r.x*0.35+0.3)-0.5));vec3 c=mix(vec3(0.026,0.022,0.055),vec3(0.24,0.22,0.32),smoothstep(-0.6,1.0,d));
+  c+=uLightColor*(0.60*smoothstep(0.20,0.62,d)*v+3.2*smoothstep(0.984,0.997,d))+vec3(0.09,0.075,0.17)*smoothstep(0.35,1.0,r.y);return c;}`;
+const RUNA = /* glsl */`
+float runa(vec2 q,float s){ // un signo distinto por semilla: trazos entre puntos de una rejilla de 3×4
+  q*=vec2(3.4,3.0);float d=9.0;for(int i=0;i<5;i++){float k=float(i);vec2 a=floor(vec2(hash13(vec3(s,k,1.0))*3.0,hash13(vec3(s,k,2.0))*4.0))-vec2(1.0,1.5),b=floor(vec2(hash13(vec3(s,k,3.0))*3.0,hash13(vec3(s,k,4.0))*4.0))-vec2(1.0,1.5);if(hash13(vec3(s,k,5.0))>0.5)b.x=a.x;else if(hash13(vec3(s,k,6.0))>0.6)b.y=a.y;
+    vec2 pa=q-a*0.8,ba=(b-a)*0.8;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-3),0.0,1.0);d=min(d,length(pa-ba*h));}return d;}`;
+const C_VERT = /* glsl */`
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vN;varying vec3 vLo;varying vec3 vCo;uniform vec3 uLightDir;
+void main(){vObj=position;mat4 inv=inverse(modelMatrix);vLo=(inv*vec4(uLightDir,0.0)).xyz;vCo=(inv*vec4(cameraPosition,1.0)).xyz;vN=normal;vec4 w=modelMatrix*vec4(position,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const C_FRAG = /* glsl */`
+uniform vec3 uA;uniform vec3 uB;uniform vec3 uC;uniform vec3 uLuz;uniform vec3 uCivColor;uniform float uCiv;uniform vec4 uVen[4];uniform float uFilas;uniform vec4 uIris[6];uniform float uSem;
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vN;varying vec3 vLo;varying vec3 vCo;
+#METAL
+#RUIDO
+#UTIL
+// Placas: caras de cubo que se parten al azar. x = distancia a la junta, y = azar, z = tamaño
+vec3 placas(vec3 n,float div,float corte,out vec2 q,out vec3 id){
+  vec3 a=abs(n);vec2 u;float f;if(a.x>a.y&&a.x>a.z){u=n.zy/a.x;f=n.x>0.0?0.0:1.0;}else if(a.y>a.z){u=n.xz/a.y;f=n.y>0.0?2.0:3.0;}else{u=n.xy/a.z;f=n.z>0.0?4.0:5.0;}
+  u=atan(u)*0.63661977+0.5;float e=div;vec2 c=vec2(0.0);for(int i=0;i<3;i++){c=floor(u*e);if(i==2||hash13(vec3(c+0.5,f*7.0+float(i)*31.0+uSem))<corte)break;e*=2.0;}
+  q=fract(u*e)-0.5;vec2 b=0.5-abs(q);id=vec3(c,f*13.0+e);return vec3(min(b.x,b.y)*1.5708/e,hash13(id+uSem+0.37),e);
+}
+#RUNA
+#if VAR==3
+vec4 hueso(vec3 n){ // x altura, y dentro de la celda, z costilla, w azar
+  vec3 q=n*1.9+uSem;vec3 p=n+0.17*vec3(sin(q.y*1.7+1.3*sin(q.z*1.1)),sin(q.z*1.6+1.2*sin(q.x*1.3)),sin(q.x*1.8+1.1*sin(q.y*1.2)));vec3 v=voronoi(p*1.9+uSem);float bo=v.y-v.x;float den=smoothstep(0.03,0.26,bo);
+  vec3 d=normalize(hash33(vec3(v.z*61.7,v.z*17.3,v.z*97.1))-0.5);float c=0.5+0.5*sin(dot(p,d)*44.0+v.x*5.0);c=smoothstep(0.12,0.88,c);float fr=smoothstep(0.012,0.040,bo);
+  return vec4((1.0-den)*(0.85+0.15*fr)+den*(0.16+0.52*c),den,c,v.z);}
+#endif
+#if VAR==4
+// marquetería de las tapas: rosetón de maderas y nácar alrededor de la llave. x = madera (0..3), y = distancia a la junta
+vec2 roseton(vec3 n){float r=acos(clamp(abs(n.y),0.0,1.0));float an=atan(n.z,n.x)/6.2831853;float s=floor(uSem);
+  vec2 o=vec2(0.0,1.0);float N=12.0;
+  if(r<0.16){float d=abs(r-0.15);o=vec2(1.0,min(d,0.15-r+0.01));}
+  else if(r<0.62){float k=fract(an*N+0.5)-0.5;float x=abs(k)*2.0;float t=(r-0.16)/0.46;float pet=0.95*sqrt(clamp(sin(t*3.14159),0.0,1.0));float d=(pet-x)*r*0.26;o=vec2(d>0.0?(x<pet*0.42?2.0:1.0):(t>0.55?3.0:0.0),min(abs(d),abs(x-pet*0.42)*r*0.26));}
+  else if(r<0.72){float k=fract((r-0.62)/0.10);float a2=fract(an*36.0);o=vec2(mod(floor(an*36.0),2.0)<0.5?2.0:3.0,min(min(a2,1.0-a2)*0.10,min(k,1.0-k)*0.10));}
+  else if(r<1.02){float t=(r-0.72)/0.30;float z=abs(fract(an*N*2.0)-0.5)*2.0;float d=(z-t)*0.10;o=vec2(d>0.0?1.0:0.0,min(abs(d),0.3-abs(t-0.5)*0.3));}
+  else o=vec2(3.0,abs(r-1.04));
+  return o;}
+#endif
+void main(){
+  vec3 n=normalize(vObj),L=normalize(vLo),V=normalize(vCo-vObj);vec3 N=normalize(vN);float ra=dot(n,L);float dia=smoothstep(-0.14,0.20,ra);float lum=0.16+0.84*dia;vec3 r=vec3(0.0);vec3 glow=vec3(0.0);float t=uTime;
+  float enV=0.0;vec3 vd=vec3(0.0);float vh=1.0;for(int i=0;i<4;i++){float k=dot(n,uVen[i].xyz);if(uVen[i].w>0.0&&k>uVen[i].w){enV=1.0;vd=uVen[i].xyz;vh=uVen[i].w;}}
+  if(enV>0.5){ // fondo de la ventana de relojería: grano en círculos, como en los relojes buenos
+    vec3 p=vObj-vd*dot(vObj,vd);float rho=sqrt(1.0-vh*vh);float rr=length(p)/rho;vec3 e1=normalize(cross(vd,vec3(0.21,0.92,0.33))),e2=cross(vd,e1);vec2 q=vec2(dot(p,e1),dot(p,e2))*26.0;q.x+=0.5*step(1.0,mod(q.y,2.0));vec2 g=fract(q)-0.5;float an=atan(g.y,g.x);
+    float gr=mix(0.5,0.5+0.5*sin(an*2.0+length(g)*9.0),mxDetalle(p,30.0));vec3 R=reflect(-V,normalize(vd+0.16*(gr-0.5)*(e1*cos(an)+e2*sin(an))));float ao=smoothstep(1.02,0.72,rr)*0.75+0.25;float lz=smoothstep(-0.05,0.35,dot(vd,L));
+    r=mix(uC*1.5,uB,0.35+0.2*gr)*(entorno(R,L)*0.9*(0.25+0.75*lz)+uLightColor*max(dot(vd,L),0.0)*0.16)*ao;r+=uLuz*smoothstep(0.30,0.0,rr)*0.30*(0.8+0.2*sin(t*1.7));
+  }else{
+    vec3 T=normalize(cross(vec3(0.0,1.0,0.0001),n)),B=cross(n,T);
+    #if VAR==3
+      // biomecánico: huesos entre celdas y, dentro de cada una, costillas sobre una membrana que deja pasar la luz
+      vec4 h0=hueso(n);vec4 h1=hueso(normalize(n+L*0.016));float ner=h0.y,cos1=h0.z;float hue=ner*(1.0-cos1);hue=smoothstep(0.35,0.85,hue);
+      float pen=(h0.x-h1.x)*4.2*mxDetalle(n,14.0);float lat=0.5+0.5*sin(t*0.7+h0.w*6.0);float lat2=lat*lat;vec3 c=mix(uA,uB,ner*0.55);c=mix(c,uC,hue*0.80);c*=0.72+0.36*h0.x;
+      float ndl=clamp(dot(n,L)+pen,0.0,1.25);vec3 R=reflect(-V,normalize(n-L*pen*0.35));float mu=max(dot(n,V),0.0);
+      r=c*(uLightColor*(ndl*dia*0.74+0.10*smoothstep(-0.35,0.35,ra))+0.028)+entorno(R,L)*(0.05+0.22*pow(max(1.0-mu,0.0),4.0))*lum+uLightColor*pow(max(dot(R,L),0.0),30.0)*0.26*dia*(1.0-hue);
+      glow+=uLuz*hue*(0.26+0.62*lat2)*(1.0-0.60*dia);glow+=mix(uLuz,vec3(1.0),0.35)*hue*hue*lat2*lat2*0.35;glow+=uLuz*ner*cos1*0.045*(1.0-dia);
+    #elif VAR==4
+      float mu=max(dot(N,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);float tam=smoothstep(0.378,0.372,abs(vObj.y));
+      // tambor: latón torneado con un surco por lengüeta
+      float su=vObj.y*uFilas+0.5*uFilas;float ds=abs(fract(su)-0.5)/uFilas;float gu=mxLinea(ds-0.5/uFilas,0.0011);float br=0.5+0.5*sin(vObj.y*900.0);br=mix(0.5,br,mxDetalle(vObj,300.0));float veta=0.5+0.5*sin(atan(vObj.z,vObj.x)*9.0+sin(vObj.y*14.0)*1.5);
+      vec3 Rt=reflect(-V,normalize(N+B*(br-0.5)*0.10));vec3 ta=uA*(entorno(Rt,L)*(0.78+0.20*br)*lum+uLightColor*max(dot(N,L),0.0)*dia*0.34+0.022)*(0.93+0.07*veta);ta+=uA*uLightColor*pow(max(dot(normalize(vec3(Rt.x,Rt.y*0.35,Rt.z)),normalize(vec3(L.x,L.y*0.35,L.z))),0.0),24.0)*0.45*dia;ta*=1.0-0.55*gu;ta=mix(ta,entorno(Rt,L)*lum*0.8,F*0.6);
+      // tapas: maderas lacadas y nácar
+      vec2 ro=roseton(n);float ve=fbm(vec3(vObj.x*3.0,vObj.y*3.0,vObj.z*26.0)+ro.x*17.0,3)*0.5+0.5;vec3 ma=ro.x<0.5?uC:ro.x<1.5?mix(uB,uC,0.25):ro.x<2.5?mix(uA,vec3(1.0),0.35):mix(uC,uB,0.55);ma*=0.62+0.55*ve;
+      if(ro.x>1.5&&ro.x<2.5){float ir=dot(n,V)*7.0+ve*5.0;ma=mix(ma,mix(vec3(0.95,0.72,0.86),vec3(0.70,0.90,0.95),0.5+0.5*sin(ir)),0.55);}
+      float fi=1.0-smoothstep(0.0,0.0075,ro.y);vec3 Rm=reflect(-V,n);vec3 mad=ma*(uLightColor*(max(ra,0.0)*0.72+0.03)*dia+0.030)+entorno(Rm,L)*(0.07+0.75*F)*lum;mad=mix(mad,uA*(entorno(Rm,L)*1.1*lum+uLightColor*max(ra,0.0)*0.3+0.03),fi*mxDetalle(n,30.0));
+      r=mix(mad,ta,tam);float cer=smoothstep(0.030,0.0,abs(abs(vObj.y)-0.372));r*=1.0-0.35*cer;
+      if(uCiv>0.5){float a2=fract(atan(n.z,n.x)/6.2831853*72.0)-0.5;float rr=acos(clamp(abs(n.y),0.0,1.0));float an2=floor(atan(n.z,n.x)/6.2831853*72.0);for(int i=0;i<3;i++){float R0=0.64+0.17*float(i);float on=step(1.0-0.16*uCiv,hash13(vec3(an2,float(i)*7.0,n.y>0.0?1.0:2.0)));glow+=uCivColor*on*(1.0-tam)*smoothstep(0.010,0.004,length(vec2(a2*0.087*sin(R0),rr-R0)))*(1.0-0.85*dia)*1.7;}}
+    #else
+      vec2 q;vec3 id;vec3 pl=placas(n,3.0,0.44,q,id);float px=mxDetalle(n,pl.z*1.6);float az=pl.y;float az2=hash13(id+uSem+4.7);
+      float jun=smoothstep(0.013,0.006,pl.x);float bis=smoothstep(0.006,0.020,pl.x);
+      vec3 incl=T*(az-0.5)*0.30+B*(az2-0.5)*0.30;vec3 Np=normalize(n+incl*(VAR==2?0.45:1.0));vec3 R=reflect(-V,Np);float mu=max(dot(Np,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);
+      float cep=0.5+0.5*sin((az2>0.5?q.x:q.y)*260.0/pl.z+az*20.0)*mxDetalle(n,150.0);                                    // cepillado
+      vec3 cc=mix(uA,uB,step(0.55,az)*0.8+0.2*az2);cc=mix(cc,uC,step(0.84,az2)*0.75);
+      #if VAR==2
+        vec2 g=q;float ri=runa(g*1.25,floor(az*997.0));float on=step(0.30,az2)*step(pl.z,7.0);float ola=0.5+0.5*sin(t*0.5+dot(n,vec3(3.0,4.0,-2.0))+az*3.0);float tr=smoothstep(0.17,0.07,ri)*on;float ha=exp(-ri*5.0)*on;tr+=smoothstep(0.17,0.09,length(q))*step(7.0,pl.z)*step(0.70,az2);
+        r=uA*(uLightColor*max(ra,0.0)*0.45+0.02)+entorno(R,L)*(0.13+0.87*F)*lum;glow+=uLuz*(tr*(0.55+1.25*ola*ola)+ha*0.20*ola)*px*(1.0-0.35*dia);glow+=mix(uLuz,vec3(1.0),0.3)*tr*ola*ola*ola*0.7*px;
+        float jl=smoothstep(0.006,0.0015,pl.x);glow+=uLuz*jl*0.55*(0.4+0.6*ola);r*=1.0-0.7*jun;
+      #else
+        float an=pow(max(dot(normalize(R+incl*0.15),L),0.0),18.0);float ld=smoothstep(-0.1,0.6,ra);
+        r=cc*(entorno(R,L)*(0.80+0.30*cep)*lum+uLightColor*max(dot(Np,L),0.0)*dia*0.30+0.020)+uLightColor*cc*an*0.32*ld*(0.7+0.3*cep);r=mix(r,entorno(R,L)*0.8*lum,F*0.7);
+        float rem=0.0;vec2 bq=0.5-abs(q);vec2 rq=bq-vec2(0.10);rem=smoothstep(0.030,0.018,length(rq))*step(pl.z,13.0)*px;r=mix(r,cc*0.35*lum+entorno(reflect(-V,normalize(Np+T*rq.x*8.0+B*rq.y*8.0)),L)*cc*0.7*lum,rem);  // remaches
+        r*=mix(0.30,1.0,bis)*mix(0.72,1.05,az2);r+=cc*uLightColor*smoothstep(0.012,0.020,pl.x)*smoothstep(0.034,0.022,pl.x)*0.10*dia*px;
+        float fase=dot(id.xy,vec2(3.1,1.7))+az*6.0;float pul=pow(0.5+0.5*sin(t*1.1+(q.x+q.y)*3.0+fase),14.0);glow+=uLuz*jun*(0.10+1.7*pul)*(1.0-0.45*dia)*mix(0.25,1.0,px);
+        if(uCiv>1.5){vec2 z=fract(q*vec2(9.0,9.0))-0.5;float on=step(1.0-0.10*uCiv,hash13(vec3(floor(q*9.0),az*99.0)))*step(0.42,az)*step(pl.z,13.0);glow+=uCivColor*on*smoothstep(0.24,0.14,max(abs(z.x),abs(z.y)*1.5))*(1.0-0.85*dia)*1.2*mxDetalle(n,pl.z*6.0);}
+      #endif
+    #endif
+    // respiraderos en iris: ocho hojas que se abren y dejan ver el núcleo
+    for(int i=0;i<6;i++){vec4 v=uIris[i];if(v.w<=0.0)continue;float k=dot(n,v.xyz);float ds=sqrt(max(2.0-2.0*k,0.0))/v.w;if(ds>1.25||k<0.0)continue;
+      vec3 e1=normalize(cross(v.xyz,vec3(0.31,0.87,0.19))),e2=cross(v.xyz,e1);vec2 q=vec2(dot(n,e1),dot(n,e2))/v.w;float ab=smoothstep(-0.55,0.75,sin(t*0.33+float(i)*2.1));float a0=0.13+0.55*ab;float gir=ab*1.1;
+      #if VAR==3
+        float d=length(q*vec2(1.0,1.0+0.12*sin(t*0.4)));float bo=smoothstep(1.0,0.86,d);float po=smoothstep(a0*0.8+0.12,a0*0.8-0.06,d);r=mix(r,mix(uA,uB,0.3)*(uLightColor*max(ra,0.0)*0.6+0.04)*(0.55+0.45*sin(d*26.0)*0.4+0.2),bo*0.8);glow=mix(glow,mix(uLuz,vec3(1.0),0.35)*(0.75+0.45*snoise(vec3(q*2.0,t*0.3))),po*bo);
+      #else
+        float d=length(q);float ap=-9.0;float hoja=9.0;for(int b=0;b<8;b++){float g=float(b)*0.7853982+gir;vec2 u=vec2(cos(g),sin(g));float s=dot(q,u)-a0;ap=max(ap,s);vec2 w=vec2(-u.y,u.x);if(dot(q,w)>-0.2)hoja=min(hoja,abs(s)+step(dot(q,w),-0.05)*9.0);}
+        float aro=smoothstep(1.02,0.98,d);float bor=smoothstep(0.90,0.94,d)*aro;float hue=smoothstep(0.015,-0.02,ap)*smoothstep(0.94,0.90,d);vec3 Nh=normalize(v.xyz+0.25*(q.x*e1+q.y*e2));vec3 mt=mix(uC*1.6,uB,0.4);
+        vec3 ho=mt*(entorno(reflect(-V,normalize(Nh+0.12*sin(atan(q.y,q.x)*8.0+gir*8.0)*e1)),L)*lum+uLightColor*max(ra,0.0)*0.30+0.05);ho*=mix(0.35,1.0,smoothstep(0.0,0.035,hoja));vec3 ar=uA*entorno(reflect(-V,normalize(n+e1*q.x*0.7+e2*q.y*0.7)),L)*1.15*lum;
+        r=mix(r,mix(ho,ar,bor),aro);glow*=1.0-aro;float nu=0.65+0.35*snoise(vec3(q*2.4,t*0.35));glow+=mix(uLuz,vec3(1.0),0.45*smoothstep(0.6,0.0,d))*hue*nu*1.7;glow+=uLuz*(1.0-hue)*aro*exp(-max(ap,0.0)*6.0)*0.35*ab;
+      #endif
+    }
+  }
+  gl_FragColor=vec4(max(r+glow,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Piezas sueltas: giran sobre su eje (Y local), orbitan alrededor de Y, suben y bajan u oscilan, y luego van a su sitio
+const P_VERT = /* glsl */`
+attribute vec4 aG;attribute vec4 aM;attribute vec4 aCol;varying vec3 vN;varying vec3 vW;varying vec3 vP;varying vec4 vCol;varying vec3 vC;uniform float uTime;
+vec3 giraY(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);}
+void main(){
+  float a=aG.x+uTime*aG.y;if(aM.z<0.0)a+=aM.y*sin(uTime*-aM.z+aM.w);vec3 p=giraY(position,a),n=giraY(normal,a);if(aM.z>0.0)p.y+=aM.y*(0.5+0.5*sin(uTime*aM.z+aM.w));
+  p.x+=aM.x;float o=aG.z+uTime*aG.w;p=giraY(p,o);n=giraY(n,o);
+  mat3 I=mat3(instanceMatrix);n/=vec3(dot(I[0],I[0]),dot(I[1],I[1]),dot(I[2],I[2]));vec4 w=modelMatrix*instanceMatrix*vec4(p,1.0);vN=normalize(mat3(modelMatrix)*(I*n));vW=w.xyz;vP=position;vCol=aCol;vC=modelMatrix[3].xyz;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const P_FRAG = /* glsl */`
+uniform vec3 uLuz;uniform float uRad;varying vec3 vN;varying vec3 vW;varying vec3 vP;varying vec4 vCol;varying vec3 vC;
+#METAL
+#UTIL
+void main(){
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);if(dot(N,V)<0.0)N=-N;vec3 q=vW-vC;float b=dot(q,L);float som=b<0.0?smoothstep(uRad*0.93,uRad*1.02,length(q-L*b)):1.0;float lum=0.14+0.86*som;
+  float cep=0.5+0.5*sin(length(vP.xz)*420.0);cep=mix(0.5,cep,mxDetalle(vP,160.0));
+  #ifdef CHAPA
+    N=normalize(N+0.085*vec3(sin(vP.y*21.0+vP.x*13.0+sin(vP.z*17.0)),sin(vP.z*19.0+vP.y*15.0),sin(vP.x*23.0-vP.y*17.0)));cep=0.5;
+  #endif
+  vec3 R=reflect(-V,N);float mu=max(dot(N,V),0.0);vec3 c=vCol.rgb;
+  vec3 r=c*(entorno(R,L)*(0.85+0.18*cep)*lum+uLightColor*max(dot(N,L),0.0)*som*0.34+0.020)+c*uLightColor*pow(max(dot(R,L),0.0),22.0)*0.45*som;r=mix(r,entorno(R,L)*lum*0.8,pow(max(1.0-mu,0.0),5.0)*0.6);r+=vCol.a*mix(uLuz,c,0.35);
+  #ifdef HUESO
+    r=c*(uLightColor*(max(dot(N,L),0.0)*0.62*som+0.05*som)+0.035)+uLightColor*pow(max(dot(R,L),0.0),16.0)*0.16*som+vec3(0.10,0.09,0.16)*pow(max(1.0-mu,0.0),3.0)*lum;r+=vCol.a*mix(uLuz,c,0.35);
+  #endif
+  #ifdef RUBI
+    r=c*(uLightColor*max(dot(N,L),0.0)*0.5*som+0.10+0.55*pow(abs(mu),2.0))+uLightColor*pow(max(dot(R,L),0.0),60.0)*1.2*som;
+  #endif
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+// Aros de runas: una cinta de vidrio oscuro con signos encendidos que van pasando
+const R_VERT = /* glsl */`
+varying vec2 vU;varying vec3 vN;varying vec3 vW;void main(){vU=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const R_FRAG = /* glsl */`
+uniform vec3 uLuz;uniform float uSem;uniform float uNum;varying vec2 vU;varying vec3 vN;varying vec3 vW;
+#METAL
+#RUIDO
+#RUNA
+void main(){
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);if(dot(N,V)<0.0)N=-N;float x=vU.x*uNum;float i=floor(x);vec2 q=vec2(fract(x)-0.5,(vU.y-0.5)*1.15);float d=runa(q*1.15,i+uSem*13.0+300.0);float ola=0.5+0.5*sin(uTime*0.8-vU.x*18.85+uSem);
+  float tr=smoothstep(0.17,0.07,d),bo=smoothstep(0.045,0.02,min(vU.y,1.0-vU.y));vec3 R=reflect(-V,N);vec3 c=entorno(R,L)*0.22+uLuz*(tr*(0.45+1.7*ola*ola)+exp(-d*5.0)*0.18*ola+bo*0.8);gl_FragColor=vec4(c,clamp(0.86+tr+bo,0.0,1.0));
+  #include <colorspace_fragment>
+}`;
+const NOTA_VERT = /* glsl */`
+attribute vec2 aE;uniform float uPx;varying float vA;void main(){vA=aE.x;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(aE.y*uPx*projectionMatrix[1][1]/-mv.z,1.0,30.0);gl_Position=projectionMatrix*mv;}`;
+const NOTA_FRAG = /* glsl */`
+uniform vec3 uLuz;varying float vA;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float a=smoothstep(0.16,0.06,d)*1.6+pow(max(1.0-d*2.0,0.0),2.4)*0.8;gl_FragColor=vec4(mix(uLuz,vec3(1.0),0.25)*a*vA,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Geometría a base de triángulos sueltos con normal de cara
+function cuerpo(THREE) {
+  const P = [], N = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const o = {
+    tri(p, q, r) { a.set(...p); b.set(...q).sub(a); c.set(...r).sub(a); b.cross(c).normalize(); P.push(...p, ...q, ...r); for (let i = 0; i < 3; i++) N.push(b.x, b.y, b.z); return o; }, quad(p, q, r, s) { return o.tri(p, q, r).tri(p, r, s); },
+    // corona entre dos contornos [x,z] de igual número de puntos, con grosor h centrado en y0
+    corona(fuera, dentro, h, y0 = 0) { const n = fuera.length, f = (l, i, y) => [l[i % n][0], y0 + y, l[i % n][1]]; for (let i = 0; i < n; i++) { const u = h / 2; o.quad(f(fuera, i, u), f(dentro, i, u), f(dentro, i + 1, u), f(fuera, i + 1, u)).quad(f(fuera, i, -u), f(fuera, i + 1, -u), f(dentro, i + 1, -u), f(dentro, i, -u)).quad(f(fuera, i, -u), f(fuera, i, u), f(fuera, i + 1, u), f(fuera, i + 1, -u)).quad(f(dentro, i, -u), f(dentro, i + 1, -u), f(dentro, i + 1, u), f(dentro, i, u)); } return o; },
+    caja(x0, x1, y0, y1, z0, z1, g = 0) { const co = Math.cos(g), se = Math.sin(g), v = (i, j, k) => { const x = i ? x1 : x0, z = k ? z1 : z0; return [x * co - z * se, j ? y1 : y0, x * se + z * co]; }; return o.quad(v(0, 0, 1), v(1, 0, 1), v(1, 1, 1), v(0, 1, 1)).quad(v(1, 0, 0), v(0, 0, 0), v(0, 1, 0), v(1, 1, 0)).quad(v(1, 0, 1), v(1, 0, 0), v(1, 1, 0), v(1, 1, 1)).quad(v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0)).quad(v(0, 1, 1), v(1, 1, 1), v(1, 1, 0), v(0, 1, 0)).quad(v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1)); },
+    fin() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); return g; },
+  };
+  return o;
+}
+const circulo = (n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2831853; return [Math.cos(a) * r, Math.sin(a) * r]; });
+// contorno dentado: diente centrado en el ángulo 0; m = módulo (tamaño del diente). dentro=true para coronas de dientes interiores
+const dentado = (N, r, m, dentro) => { const l = [], e = dentro ? -1 : 1, f = [[-0.27, -1.15], [-0.17, 0.0], [-0.10, 0.95], [0.10, 0.95], [0.17, 0.0], [0.27, -1.15]]; for (let i = 0; i < N; i++) for (const [t, d] of f) { const a = (i + t) / N * 6.2831853, R = r + e * d * m; l.push([Math.cos(a) * R, Math.sin(a) * R]); } return l; };
+// engranaje completo de radio primitivo r: llanta, radios y buje
+function engranaje(THREE, N, r, m, h, radios) {
+  const c = cuerpo(THREE), f = dentado(N, r, m), k = f.length; if (r > m * 9) { c.corona(f, circulo(k, r * 0.74), h); c.corona(circulo(24, r * 0.24), circulo(24, r * 0.09), h * 1.5); for (let i = 0; i < radios; i++) c.caja(r * 0.2, r * 0.76, -h * 0.36, h * 0.36, -r * 0.05, r * 0.05, i / radios * 6.2831853); } else c.corona(f, circulo(k, r * 0.18), h); return c.fin();
+}
+
+return {
+  id: 'maquina',
+  nombre: 'Mundo máquina',
+  familia: 'artificial',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 7,
+  descripcionCorta: 'Un planeta que hace tictac y no recuerda quién le dio cuerda.',
+  epitetos: ['el Autómata', 'de los Engranajes', 'el Relojero', 'de la Cuerda', 'del Tictac', 'el Puntual', 'de las Mil Piezas', 'el Engrasado'],
+  radioKm: [1200, 8200],
+  lunas: [0, 4],
+  lunaPesos: { metalica: 6, rocosa: 3, cristal: 2 },
+  civilizacion: [22, 20, 14, 16, 15, 13],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals), id = V.id, piezas = rng.int(3, 940), mus = id === 'musica', bio = id === 'bio', obs = id === 'obsidiana';
+    const desc = [
+      'Funciona. Para qué, ya es otra pregunta, y lleva abierta unos cuantos miles de años.',
+      'Hay un tictac de fondo que al segundo día dejas de oír y al tercero echas de menos.',
+      'Alguien engrasa {lugar} cada noche. Nadie ha conseguido quedarse despierto para ver quién.',
+      'Sobra una pieza. Está en {lugar}, muy limpia, en un pañuelo.',
+      'Cada engranaje mueve a otro, y el último mueve al primero. Tuvo que ser un buen lunes.',
+      'Las placas se recolocan por la noche, despacito, como quien se arropa.',
+    ];
+    if (id === 'laton') desc.push('Es un reloj del tamaño de un mundo, y va cuatro minutos adelantado.', 'Las ventanas de relojería se abrieron para presumir de rubíes. Lo consiguieron.');
+    if (id === 'cromo') desc.push('Reflexiona mucho. Es por el cromado.');
+    if (obs) desc.push('Las runas no son un aviso ni una maldición. Son la lista de la compra de alguien muy solemne.');
+    if (bio) desc.push('Es una máquina que ha aprendido a respirar y no quiere volver a hacerlo de otra manera.');
+    if (mus) desc.push('Suena una melodía de once notas. Llevas tarareándola desde antes de llegar.', 'El planeta gira para tocar la canción, y no al revés.');
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(-10, 60)), gravedad: +rng.range(0.4, 1.4).toFixed(2), duracionDia: +(mus ? rng.range(0.8, 2.4) : rng.range(12, 48)).toFixed(1), habitabilidad: bio ? rng.int(30, 66) : rng.int(12, 44),
+        radioKm: Math.round(rng.range(1200, 8200)), atmosfera: bio ? 'tibia, con un leve latido' : mus ? 'llena de música' : 'aceite fino y aire seco',
+        descripcion: desc,
+        lugares: ['la Sala de la Cuerda', 'el Engranaje Mayor', 'el Respiradero Norte', 'la Junta Dorada', 'el Escape', 'la Pieza que Sobra', 'el Taller Cerrado'],
+        leyendas: [
+          'Dicen que hay una llave, y que quien la encuentre no debe darle más de tres vueltas.',
+          'El día que se paró, el sector entero llegó tarde a todo. Aún se disculpan.',
+          'En {lugar} vive un tornillo flojo muy respetado: es el que da la conversación.',
+          'Los relojeros de {lugar} se jubilan cuando el mundo da la hora en punto. No ha pasado todavía.',
+          'Se cuenta que lo construyeron para dar las gracias y que se les fue un poco de las manos.',
+        ],
+        civFrases: [
+          'Viven entre las piezas y conocen a cada engranaje por su número y su carácter.',
+          'Sus saludos duran exactamente dos dientes de rueda.',
+          'Los niños aprenden a contar con el tictac y a parar con la siesta.',
+          'Tienen un oficio muy prestigioso que consiste en escuchar si algo suena raro.',
+          'Se mudan de placa en placa siguiendo la luz de las juntas, que siempre sabe ir a algún sitio.',
+        ],
+        extras: { Variante: V.nombre, [mus ? 'Melodía' : 'Piezas en movimiento']: mus ? rng.pick(['once notas y un suspiro', 'una nana conocida', 'algo en fa, muy tierno']) : `${piezas.toLocaleString('es-ES')} millones`, 'Última revisión': rng.pick(['no figura', 'hace 11 000 años, todo bien', 'ayer, según la etiqueta', 'pendiente']), 'Cuerda restante': rng.pick(['de sobra', '71 %', 'media vuelta', 'preguntar en la Sala de la Cuerda']) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: obs ? 'obsidiana' : bio ? 'marfil suave' : 'metal', paleta: [pal.c, pal.b, pal.a, pal.m[0]], rugosidad: bio ? 0.4 : 0.3, relieve: 0.35,
+          biomas: ['llanura de placas', obs ? 'campo de runas' : bio ? 'costillas blancas' : 'bosque de engranajes', 'respiraderos'], liquido: null,
+          cielo: { dia: base.hsl(rng.range(0.6, 0.78), 0.3, 0.45), horizonte: pal.l, noche: 0x0c0a16, estrellasDeDia: true }, niebla: { color: pal.b, densidad: 0.18 }, luzAmbiente: pal.c,
+          emisivo: { color: pal.l, intensidad: 0.75 }, flora: bio ? ['tubos de luz'] : ['antenas'], rocas: [obs ? 'monolitos con runas' : bio ? 'arcos de hueso' : 'engranajes gigantes', 'torres de metal', 'columnas pistón'], particulas: ['chispas', 'motas de aceite'], clima: ['pulsos de luz'], sonido: [mus ? 'caja de música' : 'tictac', 'zumbido grave'], fauna: ['robots reptantes', 'drones voladores'], vida: 0.35,
+        },
+      },
+      visual: {
+        k: V.v, pal, sem: +rng.range(1, 90).toFixed(2), ventanas: V.ventanas ? rng.int(Math.max(1, V.ventanas - 1), V.ventanas) : 0, corona: rng.chance(V.corona), iris: V.iris, pistones: V.pistones, planetas: rng.pick([3, 4, 6, 8]), sentido: rng.sign(),
+        atmo: { color: pal.l, strength: obs ? 0.30 : 0.18, shell: 1.09, nightGlow: obs || bio ? 0.18 : 0.08 }, extent: obs || bio ? 1.36 : 1.34, radioGravedad: 1.08, rings: 0.05, spin: mus ? rng.range(0.10, 0.16) : rng.range(0.025, 0.05), tilt: rng.range(-0.35, 0.35), civColor: bio ? 0xffe0c0 : rng.pick([0xffd890, 0xffc878, 0xe8f0ff]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), fixed = new THREE.Group(), mult = [1, 0.6, 0.35][N], P = v.pal, k = v.k;
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#METAL', METAL).replace('#RUNA', RUNA);
+    const Y = new THREE.Vector3(0, 1, 0), V3 = () => new THREE.Vector3(...rng.dir()), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
+    // sitios de ventanas y respiraderos: lejos unos de otros y del ecuador si hay corona
+    const sit = [], lejos = (ang, r) => { let m = null, mv = -9; for (let t = 0; t < 60; t++) { const d = V3(); if ((v.corona || k === 4) && Math.abs(d.y) < 0.12 + r) continue; const s = Math.min(9, ...sit.map(([o, q]) => o.angleTo(d) - q - ang)); if (s > mv) { mv = s; m = d; } } if (m) sit.push([m, ang]); return m; };
+    const ven = [], iris = []; for (let i = 0; i < v.ventanas; i++) { const h = rng.range(0.80, 0.87), a = Math.acos(h), d = lejos(a, Math.sin(a)); if (d) ven.push([d, h]); } for (let i = 0; i < v.iris; i++) { const r = rng.range(0.13, 0.24), d = lejos(r, r); if (d) iris.push([d, r]); }
+    const U = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uA: { value: C(P.a) }, uB: { value: C(P.b) }, uC: { value: C(P.c) }, uLuz: { value: C(P.l) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uSem: { value: v.sem }, uFilas: { value: 0 }, uRad: { value: ctx.radius ?? 1 }, uPx: { value: 400 },
+      uVen: { value: Array.from({ length: 4 }, (_, i) => ven[i] ? new THREE.Vector4(...ven[i][0].toArray(), ven[i][1]) : new THREE.Vector4()) }, uIris: { value: Array.from({ length: 6 }, (_, i) => iris[i] ? new THREE.Vector4(...iris[i][0].toArray(), iris[i][1]) : new THREE.Vector4()) },
+    };
+    // casco: esfera con las ventanas hundidas (o el tambor de la caja de música)
+    const geo = track(new THREE.SphereGeometry(1, Math.round(detail.seg * (ven.length ? 1.6 : 1.1)), Math.round(detail.seg * (ven.length ? 0.8 : 0.55)))), pos = geo.attributes.position, nor = geo.attributes.normal, t = new THREE.Vector3(), paso = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    if (ven.length || k === 4) { for (let i = 0; i < pos.count; i++) { t.fromBufferAttribute(pos, i); for (const [d, h] of ven) { const s = t.dot(d); if (s > h) { t.addScaledVector(d, h - s - 0.055 * paso(h, h + 0.014, s)); nor.setXYZ(i, d.x, d.y, d.z); } } if (k === 4) { const y = Math.abs(t.y), w = 1 - paso(0.36, 0.385, y), l = Math.max(Math.hypot(t.x, t.z), 1e-5), f = 1 + w * (0.90 / l - 1); t.x *= f; t.z *= f; if (w > 0.5) nor.setXYZ(i, t.x / 0.9, 0, t.z / 0.9); } pos.setXYZ(i, t.x, t.y, t.z); } }
+    const mesh = new THREE.Mesh(geo, track(new THREE.ShaderMaterial({ vertexShader: C_VERT, fragmentShader: inc(C_FRAG), defines: { VAR: k }, uniforms: U }))); mesh.name = 'casco'; root.add(mesh);
+
+    // L = [matriz, [giro, vel, órbita, velÓrbita], [radio, amplitud, frecuencia, fase], color, luz]
+    const quieto = [0, 0, 0, 0], piezas = (g, L, nombre, padre = root, defs = {}) => {
+      if (!L.length) return null; track(g); const im = track(new THREE.InstancedMesh(g, track(new THREE.ShaderMaterial({ vertexShader: P_VERT, fragmentShader: inc(P_FRAG), defines: defs, uniforms: U, side: THREE.DoubleSide })), L.length)), a = [[], [], []]; L.forEach(([m, G, mm, c, l = 0], i) => { im.setMatrixAt(i, m); a[0].push(...G); a[1].push(...mm); a[2].push(c.r, c.g, c.b, l); });
+      ['aG', 'aM', 'aCol'].forEach((n, j) => g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a[j]), 4))); im.name = nombre; im.frustumCulled = false; padre.add(im); return im;
+    };
+    const met = P.m.map(C), marco = (d, h) => M.clone().compose(d.clone().multiplyScalar(h), Q.setFromUnitVectors(Y, d), S.set(1, 1, 1));
+
+    // 1 · ventanas de relojería: trenes de engranajes calculados
+    const m0 = 0.0062, porN = new Map(), rubi = [], aros = [], ejes = [];
+    for (const [d, h] of ven) {
+      const rho = Math.sqrt(1 - h * h) - 0.03, base = marco(d, h - 0.055), tren = [], w1 = 0.35 * rng.sign(); aros.push([marco(d, h - 0.004).scale(new THREE.Vector3(rho + 0.03, rho + 0.03, rho + 0.03)), quieto, quieto, met[0]]);
+      const nuevo = (x, z, NN, fi, w, y) => { const r = NN * m0; tren.push({ x, z, N: NN, r, fi, w, y }); };
+      nuevo(rng.range(-0.05, 0.05), rng.range(-0.05, 0.05), rng.pick([30, 34, 38]), rng(), w1, 0.018);
+      for (let i = 0; i < 260 && tren.length < (N === 2 ? 7 : 15); i++) {
+        const p = rng.pick(tren), NN = rng.pick([10, 12, 14, 16, 20, 24, 28]), r = NN * m0, ga = rng() * 6.283, D = p.r + r, x = p.x + Math.cos(ga) * D, z = p.z + Math.sin(ga) * D; if (Math.hypot(x, z) + r > rho - 0.012) continue;
+        if (tren.some(o => o !== p && Math.abs(o.y - p.y) < 0.012 && Math.hypot(o.x - x, o.z - z) < o.r + r + m0 * 2.6)) continue;
+        const fi = ga + Math.PI - (Math.PI - p.N * (ga - p.fi)) / NN; nuevo(x, z, NN, fi, -p.w * p.N / NN, p.y);
+        if (rng.chance(0.45)) { const N2 = rng.pick([26, 30, 36]), r2 = N2 * m0; if (Math.hypot(x, z) + r2 < rho && !tren.some(o => Math.abs(o.y - p.y - 0.026) < 0.012 && Math.hypot(o.x - x, o.z - z) < o.r + r2 + m0 * 2.6)) nuevo(x, z, N2, fi, -p.w * p.N / NN, p.y + 0.026); } // rueda de arriba en el mismo eje
+      }
+      tren.forEach((g, i) => { const mm = base.clone().multiply(new THREE.Matrix4().makeTranslation(g.x, g.y, g.z)); if (!porN.has(g.N)) porN.set(g.N, []); porN.get(g.N).push([mm, [-g.fi, -g.w, 0, 0], quieto, met[(i + (g.y > 0.03 ? 1 : 0)) % 4]]); const e = Math.min(0.016, g.r * 0.2); rubi.push([mm.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.010, 0)).scale(new THREE.Vector3(e, e * 0.7, e)), quieto, quieto, C(0xff2a4a)]); });
+    }
+    for (const [NN, L] of porN) piezas(engranaje(THREE, NN, NN * m0, m0 * 1.35, 0.016, NN > 26 ? 5 : 4), L, 'engranajes');
+    if (rubi.length) piezas(new THREE.SphereGeometry(1, 10, 6), rubi, 'rubies', root, { RUBI: 1 });
+    for (const [d, r] of iris) if (k < 3) aros.push([marco(d, Math.sqrt(1 - r * r) + 0.004).scale(new THREE.Vector3(r * 0.97, r * 0.97, r * 0.97)), quieto, quieto, met[k === 2 ? 2 : 0]]);
+    if (aros.length) piezas(new THREE.TorusGeometry(1, 0.045, N ? 6 : 8, N ? 40 : 64).rotateX(Math.PI / 2), aros, 'biseles');
+
+    // 2 · engranaje planetario en el ecuador: el planeta es el sol del engranaje
+    if (v.corona) {
+      const Ns = 96, Np = 12, Nr = 120, Rs = 1.035, mo = Rs / Ns, Rp = mo * Np, Rr = Rs + 2 * Rp, n = v.planetas, wc = 0.055 * v.sentido, dt = mo * 1.35, I = new THREE.Matrix4(), th = 0.085;
+      piezas(cuerpo(THREE).corona(dentado(Ns, Rs, dt), circulo(Ns * 6, 0.95), th).fin(), [[I, quieto, quieto, met[0]]], 'rueda-sol');
+      piezas(cuerpo(THREE).corona(circulo(Nr * 6, Rr + 0.050), dentado(Nr, Rr, dt, true), th).fin(), [[I, [-(Np - 2) * Math.PI / Nr, -wc * (1 + Ns / Nr), 0, 0], quieto, met[1]]], 'corona');
+      // cada satélite: gira sobre sí y da la vuelta; las fases salen de exigir diente contra hueco con las dos ruedas
+      const sat = Array.from({ length: n }, (_, i) => { const al = i / n * 6.2831853, fi = al * (1 + Ns / Np) + Math.PI - Math.PI / Np; return [I, [-(fi - al), -(wc * Ns / Np), -al, -wc], [Rs + Rp, 0, 0, 0], met[(i % 2) + 2]]; });
+      const g = cuerpo(THREE), f = dentado(Np, Rp, dt); g.corona(f, circulo(f.length, Rp * 0.42), th * 0.9).corona(circulo(16, Rp * 0.34), circulo(16, Rp * 0.10), th * 1.25); for (let i = 0; i < 3; i++) g.caja(Rp * 0.25, Rp * 0.5, -th * 0.3, th * 0.3, -Rp * 0.09, Rp * 0.09, i * 2.0944); piezas(g.fin(), sat, 'satelites');
+      const puntos = []; for (let i = 0; i < 40; i++) puntos.push([I, [0, 0, i / 40 * 6.2831853, -wc * (1 + Ns / Nr)], [Rr + 0.027, 0, 0, 0], C(P.l), 1.1]); piezas(cuerpo(THREE).caja(-0.007, 0.007, -th * 0.56, th * 0.56, -0.007, 0.007).fin(), puntos, 'pilotos');
+    }
+    // 3 · pistones
+    if (v.pistones) {
+      const L = [], cam = [], n = Math.round(v.pistones * mult); for (let i = 0; i < n; i++) { const d = V3(); if (Math.abs(d.y) < 0.14 && v.corona || sit.some(([o, a]) => o.angleTo(d) < a + 0.07)) continue; const e = rng.range(0.7, 1.35), m = marco(d, 0.985).scale(new THREE.Vector3(e, 1, e)); cam.push([m, quieto, quieto, met[rng.int(1, 2)]]); L.push([m, quieto, [0, rng.range(0.04, 0.10), rng.range(0.5, 1.3), rng() * 6.283], met[rng.pick([0, 3])]]); }
+      piezas(cuerpo(THREE).corona(circulo(14, 0.026), circulo(14, 0.0165), 0.045, 0.012).fin(), cam, 'camisas'); piezas(cuerpo(THREE).corona(circulo(12, 0.0155), circulo(12, 0.001), 0.07, 0.0).fin(), L, 'pistones');
+    }
+    // 4 · aros de runas
+    const giran = [];
+    if (k === 2) for (let i = 0; i < 3; i++) { const r = [1.16, 1.25, 1.34][i], num = [40, 46, 52][i], g = track(new THREE.CylinderGeometry(r, r, 0.105 - i * 0.012, N ? 96 : 160, 1, true)), m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: R_VERT, fragmentShader: inc(R_FRAG), uniforms: { ...U, uNum: { value: num }, uSem: { value: v.sem + i * 7 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false }))); m.name = 'aro-runas'; m.renderOrder = 4; const p = new THREE.Group(); p.rotation.set(rng.range(-0.9, 0.9), 0, rng.range(-0.9, 0.9)); p.add(m); fixed.add(p); giran.push([m, rng.range(0.06, 0.14) * (i % 2 ? 1 : -1)]); }
+    // 5 · vértebras: una columna que rodea el mundo y ondula
+    if (k === 3) { const n = Math.round(84 * [1, 0.8, 0.6][N]), L = [], g = cuerpo(THREE), w = 1.26 * 6.283 / n; g.corona(circulo(12, w * 0.52), circulo(12, w * 0.20), w * 0.62).caja(w * 0.42, w * 1.15, -w * 0.12, w * 0.12, -w * 0.10, w * 0.10).caja(-w * 0.85, -w * 0.42, -w * 0.09, w * 0.09, -w * 0.12, w * 0.12, 0.6).caja(-w * 0.85, -w * 0.42, -w * 0.09, w * 0.09, -w * 0.12, w * 0.12, -0.6); const gg = g.fin(); gg.rotateX(Math.PI / 2);
+      const p = new THREE.Group(); p.rotation.set(rng.range(-0.7, 0.7), 0, rng.range(-0.5, 0.5)); for (let i = 0; i < n; i++) { const a = i / n * 6.283, e = 0.72 + 0.28 * Math.sin(a * 2 + 1); L.push([new THREE.Matrix4(), [0, 0, a, 0.035], [1.26, 0.05, 0.45, a * 3], met[i % 2 ? 0 : 3], 0]); M.makeScale(1, e, 1); L[i][0].copy(new THREE.Matrix4()); } piezas(gg, L, 'vertebras', p, { HUESO: 1 }); const nu = Array.from({ length: n }, (_, i) => [new THREE.Matrix4(), [0, 0, (i + 0.5) / n * 6.283, 0.035], [1.26, 0.05, 0.45, (i + 0.5) / n * 6.283 * 3], C(P.l), 0.9]); piezas(new THREE.SphereGeometry(w * 0.20, 8, 6), nu, 'nucleos', p); fixed.add(p); }
+
+    // 6 · caja de música: tambor con púas, peine y llave
+    let musica = null;
+    if (k === 4) {
+      const F = [34, 34, 24][N]; U.uFilas.value = (F - 1) / 0.65; const th0 = 1.15, L = [], filas = [], yF = (j) => -0.325 + 0.65 * j / (F - 1), I = new THREE.Matrix4();
+      for (let j = 0; j < F; j++) { const n = rng.int(5, 11), l = []; for (let i = 0; i < n; i++) { const a = rng.int(0, 63) / 64 * 6.2831853; l.push(a); L.push([new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * 0.905, yF(j), Math.sin(a) * 0.905), new THREE.Quaternion().setFromUnitVectors(Y, new THREE.Vector3(Math.cos(a), 0, Math.sin(a))), new THREE.Vector3(1, 1, 1)), quieto, quieto, met[1]]); } filas.push(l); }
+      piezas(cuerpo(THREE).corona(circulo(7, 0.0075), circulo(7, 0.0005), 0.055, 0.02).fin(), L, 'puas');
+      // peine: cada lengüeta sale de la barra y llega a rozar las púas; aM.y la dobla
+      const rad = new THREE.Vector3(Math.cos(th0), 0, Math.sin(th0)), tan = new THREE.Vector3(Math.sin(th0), 0, -Math.cos(th0)), e = tan.clone().multiplyScalar(0.93).addScaledVector(rad, 0.37).normalize(), punta = rad.clone().multiplyScalar(0.956), nn = new THREE.Vector3().crossVectors(Y, e).normalize(); if (nn.dot(rad) < 0) nn.negate();
+      const len = [], anc = 0.65 / (F - 1) * 0.36; for (let j = 0; j < F; j++) { const l = 0.34 - 0.14 * j / F, m = new THREE.Matrix4().makeBasis(e, nn, new THREE.Vector3(0, 1, 0)); m.setPosition(punta.clone().add(new THREE.Vector3(0, yF(j), 0))); m.scale(new THREE.Vector3(l / 0.34, 1, 1)); len.push([m, quieto, quieto, met[1].clone().lerp(C(0xffffff), 0.2), 0]); }
+      const pg = cuerpo(THREE).caja(0, 0.34, -0.006, 0.006, -anc, anc).fin(), pm = piezas(pg, len, 'peine', fixed);
+      const barra = new THREE.Matrix4().makeBasis(e, nn, new THREE.Vector3(0, 1, 0)); barra.setPosition(punta); piezas(cuerpo(THREE).caja(0.185, 0.40, -0.030, 0.012, -0.37, 0.37).caja(0.30, 0.52, -0.060, -0.022, -0.40, 0.40).fin(), [[barra, quieto, quieto, met[0]]], 'barra', fixed, { CHAPA: 1 });
+      const tornillos = []; for (let i = 0; i < 5; i++) { const p = punta.clone().addScaledVector(e, 0.31).addScaledVector(nn, 0.014).add(new THREE.Vector3(0, -0.28 + i * 0.14, 0)); tornillos.push([new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(Y, nn), new THREE.Vector3(1, 1, 1)), quieto, quieto, met[2]]); } piezas(cuerpo(THREE).corona(circulo(12, 0.020), circulo(12, 0.001), 0.012).fin(), tornillos, 'tornillos', fixed);
+      const ll = cuerpo(THREE); ll.corona(circulo(12, 0.032), circulo(12, 0.001), 0.30, 1.10); for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832, f = (g, r, z) => [s * 0.115 + Math.cos(g) * r * 1.05, 1.31 + Math.sin(g) * r, z]; for (const z of [0.016, -0.016]) ll.quad(f(a, 0.105, z), f(b, 0.105, z), f(b, 0.050, z), f(a, 0.050, z)); ll.quad(f(a, 0.105, -0.016), f(b, 0.105, -0.016), f(b, 0.105, 0.016), f(a, 0.105, 0.016)).quad(f(a, 0.050, 0.016), f(b, 0.050, 0.016), f(b, 0.050, -0.016), f(a, 0.050, -0.016)); }
+      piezas(ll.fin(), [[I, [0, -0.35, 0, 0], quieto, met[0]]], 'llave', fixed, { CHAPA: 1 }); piezas(new THREE.TorusGeometry(0.925, 0.022, 8, N ? 60 : 110).rotateX(Math.PI / 2), [0.372, -0.372].map(y => [new THREE.Matrix4().makeTranslation(0, y, 0), quieto, quieto, met[0]]), 'cercos');
+      // notas: una chispa sale de cada lengüeta al sonar
+      const ng = track(new THREE.BufferGeometry()), np = new Float32Array(F * 3), ne = new Float32Array(F * 2); ng.setAttribute('position', new THREE.BufferAttribute(np, 3)); ng.setAttribute('aE', new THREE.BufferAttribute(ne, 2)); const tam = new THREE.Vector2(), pts = new THREE.Points(ng, track(new THREE.ShaderMaterial({ vertexShader: NOTA_VERT, fragmentShader: NOTA_FRAG, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+      pts.onBeforeRender = (r) => { const rt = r.getRenderTarget(); U.uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; pts.name = 'notas'; pts.frustumCulled = false; pts.renderOrder = 4; fixed.add(pts);
+      const aG = pg.attributes.aG, aCol = pg.attributes.aCol, TAU = 6.2831853; aG.setUsage(THREE.DynamicDrawUsage); aCol.setUsage(THREE.DynamicDrawUsage);
+      musica = () => { // la punta de cada lengüeta sube con la púa y luego vibra hasta callarse
+        const giro = root.parent?.rotation.y ?? 0, w = Math.max(v.spin, 0.02);
+        for (let j = 0; j < F; j++) { let ta = 99, sube = 0; for (const a of filas[j]) { const x = (((th0 - a + giro) % TAU) + TAU) % TAU; ta = Math.min(ta, x / w); if (x > TAU - 0.045) sube = Math.max(sube, (x - TAU + 0.045) / 0.045); }
+          const on = Math.exp(-ta * 1.1), M4 = len[j][0].elements, d = sube * 0.018 + Math.exp(-ta * 2.6) * Math.sin(ta * 38) * 0.012; pm.setMatrixAt(j, M.copy(len[j][0]).setPosition(M4[12] + rad.x * d, M4[13], M4[14] + rad.z * d)); aCol.setW(j, on * 0.55);
+          const s = 0.03 + 0.24 * (1 - Math.exp(-ta * 0.7)); np.set([punta.x + rad.x * s, yF(j) + 0.05 * ta * 0.4, punta.z + rad.z * s], j * 3); ne[j * 2] = Math.exp(-ta * 0.75) * Math.min(1, ta * 6); ne[j * 2 + 1] = 0.020; }
+        pm.instanceMatrix.needsUpdate = true; aCol.needsUpdate = true; ng.attributes.position.needsUpdate = true; ng.attributes.aE.needsUpdate = true;
+      }; musica();
+    }
+    return { root, mesh, fixed, update: (dt) => { for (const [m, w] of giran) m.rotation.y += w * dt; if (musica) musica(); } };
+  },
+};
+
+})();
+
+/* ---- tipo: jaula-dyson ---- */
+const t_jaula_dyson = (() => {
+// Jaula de Dyson · artificial
+// Una celosía geodésica de verdad (poliedro de Goldberg: vigas, nodos y celdas de seis lados, con sus doce pentágonos)
+// alrededor de una estrella diminuta o de un mundo jardín. Los paneles se abren por oleadas, la luz escapa en haces por
+// los huecos y, según la semilla, está terminada, en obras con grúas y soldaduras, abandonada con hiedra o suelta en enjambre.
+
+const VARS = [
+  { id: 'completa', k: 0, nombre: 'Completa', peso: 20, f: [6, 7], rn: 0.42 },
+  { id: 'obras', k: 1, nombre: 'En construcción', peso: 20, f: [5, 6], rn: 0.38 },
+  { id: 'abandonada', k: 2, nombre: 'Abandonada', peso: 16, f: [5, 6], rn: 0.30 },
+  { id: 'jardin', k: 3, nombre: 'Un mundo dentro', peso: 17, f: [5, 6], rn: 0.62 },
+  { id: 'estrella', k: 4, nombre: 'Una estrella dentro', peso: 14, f: [4, 5], rn: 0.46 },
+  { id: 'enjambre', k: 5, nombre: 'Enjambre', peso: 13, f: [0, 0], rn: 0.44 },
+];
+const PALS = [
+  { n: 'champán y azul noche', m: 0xd8c4a0, m2: 0x8a7048, p: 0x141c44, p2: 0x2c2868, l: 0xffb458, s: 0xffbe68 },
+  { n: 'porcelana y violeta', m: 0xd4d6e8, m2: 0x747a98, p: 0x1e1448, p2: 0x42206a, l: 0xb478ff, s: 0xc896ff },
+  { n: 'grafito y ámbar', m: 0x6a6e80, m2: 0x343848, p: 0x2e1c10, p2: 0x54341a, l: 0xff9c3c, s: 0xff8440 },
+  { n: 'cobre y turquesa', m: 0xcc9070, m2: 0x744a38, p: 0x0c2c38, p2: 0x145058, l: 0x4ce4d8, s: 0x9ae4ff },
+  { n: 'marfil y granate', m: 0xe6dce4, m2: 0x907c98, p: 0x3c1032, p2: 0x641c4a, l: 0xff6eb0, s: 0xff9cc0 },
+];
+const JARDINES = [ // mar, playa y pradera, bosque, montaña, nube
+  { a: 0x0e3c6c, b: 0xb8a868, c: 0x2c6a3c, d: 0x8c7c74, e: 0xf4f6ff }, { a: 0x1c4c6c, b: 0xc89cc0, c: 0x6c3c88, d: 0xb09cc8, e: 0xffeef8 }, { a: 0x0c5058, b: 0xd8b070, c: 0xb06030, d: 0x7c5048, e: 0xfff2e0 },
+];
+
+const LUZ = /* glsl */`
+uniform vec3 uLightColor;uniform float uTime;uniform vec3 uNuc;uniform float uNucI;uniform float uAbierto;uniform vec3 uLuz;uniform vec3 uCivColor;uniform float uCiv;
+varying vec3 vO;varying vec3 vN;varying vec3 vLo;varying vec3 vCo;
+vec3 entorno(vec3 r,vec3 L){float d=dot(r,L);float v=smoothstep(0.02,0.10,abs(fract(r.y*1.25+r.x*0.35+0.3)-0.5));vec3 c=mix(vec3(0.024,0.022,0.052),vec3(0.22,0.21,0.30),smoothstep(-0.6,1.0,d));
+  c+=uLightColor*(0.50*smoothstep(0.20,0.62,d)*v+2.6*smoothstep(0.982,0.997,d))+vec3(0.08,0.07,0.16)*smoothstep(0.35,1.0,r.y);return c;}
+// la luz de la estrella de fuera atraviesa la jaula y llega a medias al otro lado
+float paso(vec3 p,vec3 L){return mix(uAbierto,1.0,smoothstep(-0.22,0.10,dot(normalize(p),L)));}
+vec3 nucleo(vec3 p,vec3 N,vec3 R){vec3 d=-p;float r2=max(dot(d,d),0.25);d/=sqrt(r2);return uNuc*uNucI*(max(dot(N,d),0.0)*0.62+0.9*smoothstep(0.86,0.99,dot(R,d)))/r2;}`;
+const GIRA = /* glsl */`
+vec3 giraE(vec3 p,vec3 e,float a){float c=cos(a),s=sin(a);return p*c+cross(e,p)*s+e*dot(e,p)*(1.0-c);}
+float h11(float x){return fract(sin(x*91.7)*4375.85);}`;
+const OLA = /* glsl */`uniform vec3 uOla;uniform float uMov;float abre(vec3 c,float az){return uMov*smoothstep(0.35,1.0,sin(uTime*0.26+dot(c,uOla)*3.4+az*0.7));}`;
+const VAR_V = `varying vec3 vO;varying vec3 vN;varying vec3 vLo;varying vec3 vCo;uniform vec3 uLightDir;uniform float uTime;`;
+const FIN_V = `mat4 inv=inverse(modelMatrix);vLo=(inv*vec4(uLightDir,0.0)).xyz;vCo=(inv*vec4(cameraPosition,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(vO,1.0);`;
+
+// Paneles: prismas con la forma exacta de su celda; giran sobre su eje al abrirse y los sueltos van a la deriva
+const PAN_VERT = /* glsl */`
+attribute vec3 aC;attribute vec3 aE;attribute vec4 aD;attribute vec2 aQ;varying vec4 vD;varying vec2 vQ;varying vec3 vQo;
+${VAR_V}
+#GIRA
+#OLA
+void main(){
+  float s=abre(aC,aD.x);vec3 p=position-aC,c=aC;float a=aD.y+s*1.05;vec3 e=aE;vQo=p;
+  if(aD.z>0.0){a+=aD.x*6.0+uTime*(aD.x-0.5)*0.22;e=normalize(vec3(aD.x-0.5,fract(aD.x*7.0)-0.5,fract(aD.x*13.0)-0.5)+0.001);c*=1.0+aD.z*(0.75+0.25*sin(uTime*0.10+aD.x*20.0));}
+  vN=giraE(normal,e,a);vO=c*(1.0+0.035*s)+giraE(p,e,a);vD=vec4(aD.x,s,aD.zw);vQ=aQ;${FIN_V}
+}`;
+const PAN_FRAG = /* glsl */`
+uniform vec3 uPan;uniform vec3 uPan2;uniform vec3 uMet;varying vec4 vD;varying vec2 vQ;varying vec3 vQo;
+#LUZ
+#RUIDO
+#UTIL
+void main(){
+  vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;float az=vD.x;float ed=clamp(vQ.x,0.0,1.0);float pa=paso(vO,L);vec3 R=reflect(-V,N);float mu=max(dot(N,V),0.0);float F=pow(max(1.0-mu,0.0),5.0);vec3 r;
+  float an=1.0/6.0;float ani=fract(ed*5.0);float w=max(fwidth(ed)*5.0,1e-4);float li=smoothstep(0.09+w,0.09,min(ani,1.0-ani))*clamp(0.35/w,0.0,1.0);
+  if(vQ.y>0.5){ // cara de fuera: célula solar, hojalata dorada o espejo
+    vec3 c=mix(uPan,uPan2,az*0.8+0.2*step(0.5,fract(ed*2.5)));vec3 e=entorno(R,L);
+    if(vD.w<0.5){float ir=mu*5.0+az*2.0+ed*1.5;c=c*(0.92+0.25*vec3(sin(ir),sin(ir+2.1),sin(ir+4.2)));r=c*(uLightColor*max(dot(N,L),0.0)*pa*0.85+0.035)+e*(0.16+0.8*F)*(0.35+0.65*pa)*mix(vec3(1.0),c*3.0+0.2,0.6);r=mix(r,uMet*(e*0.8*pa+uLightColor*max(dot(N,L),0.0)*pa*0.35+0.02),li*0.55);}
+    else{vec3 a=vQo*34.0+az*40.0;vec3 Nh=normalize(N+0.16*vec3(snoise(a),snoise(a+7.0),snoise(a+13.0))*mxDetalle(vQo,30.0));r=mix(uMet,uLuz,0.25)*(entorno(reflect(-V,Nh),L)*(0.25+0.75*pa)+uLightColor*max(dot(Nh,L),0.0)*pa*0.35+0.02);}
+    float bo=smoothstep(0.10,0.045,ed);float pul=0.45+0.55*sin(uTime*0.5+az*9.0+dot(vO,vec3(3.0,2.0,4.0)));r=mix(r,uMet*0.25*(e+0.05),smoothstep(0.17,0.12,ed));r+=uLuz*bo*(0.30+0.75*pul*pul+1.6*vD.y)*mix(1.0,0.55,pa*max(dot(N,L),0.0));
+    if(uCiv>1.5){float on=step(1.0-0.14*uCiv,fract(az*17.3));float pu=smoothstep(0.055,0.03,abs(ed-0.55))*step(0.5,fract(length(vQo)*90.0+az*5.0));r+=uCivColor*pu*on*(1.0-0.8*pa*max(dot(N,L),0.0))*1.1;}
+  }else if(vQ.y<-0.5){ // cara de dentro: bañada por el núcleo
+    vec3 c=mix(vec3(0.52,0.47,0.44),uMet,0.4)*(0.82+0.18*step(0.5,fract(ed*2.5)));r=c*(nucleo(vO,N,R)*0.85+uLightColor*max(dot(N,L),0.0)*pa*0.55+0.02);r*=1.0-0.45*li;r+=c*entorno(R,L)*0.12*pa;r=mix(r,r*0.35,smoothstep(0.12,0.06,ed));
+  }else r=uMet*(nucleo(vO,N,R)*0.6+uLightColor*max(dot(N,L),0.0)*pa*0.5+0.02)+uLuz*(0.35+1.3*vD.y);
+  #ifdef VIEJO
+    float ox=smoothstep(-0.1,0.45,snoise(vO*7.0+az*9.0));r=mix(r,vec3(0.20,0.11,0.075)*(uLightColor*max(dot(N,L),0.0)*pa*0.9+nucleo(vO,N,R)*0.5+0.02),ox*0.6);r*=0.75;
+  #endif
+  gl_FragColor=vec4(max(r,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+// Metal: vigas de celosía, nodos, grúas y almacenes
+const MET_VERT = /* glsl */`
+attribute vec4 aX;varying vec3 vP;varying vec3 vS;varying float vA;
+${VAR_V}
+#GIRA
+void main(){
+  vec3 p=position,n=normal;vP=position;vA=aX.x;
+  #ifdef GRUA
+    float g=sin(uTime*aX.y+aX.x*6.283)*1.4;p=giraE(p,vec3(0.0,1.0,0.0),g);n=giraE(n,vec3(0.0,1.0,0.0),g);
+  #endif
+  mat3 I=mat3(instanceMatrix);vec3 q=I*p;n/=vec3(dot(I[0],I[0]),dot(I[1],I[1]),dot(I[2],I[2]));n=normalize(I*n);vec3 c=instanceMatrix[3].xyz;
+  vS=vec3(position.x*length(I[0])/length(I[1]),abs(normal.y)>0.5?position.z:position.y,abs(normal.x));
+  if(aX.z>0.0){vec3 e=normalize(vec3(h11(aX.x),h11(aX.x+3.0),h11(aX.x+5.0))-0.5+0.001);float a=aX.x*6.0+uTime*(aX.x-0.5)*0.3;q=giraE(q,e,a);n=giraE(n,e,a);c*=1.0+aX.z*(0.75+0.25*sin(uTime*0.09+aX.x*17.0));}
+  vO=c+q;vN=n;${FIN_V}
+}`;
+const MET_FRAG = /* glsl */`
+uniform vec3 uMet;uniform vec3 uMet2;uniform float uLampara;varying vec3 vP;varying vec3 vS;varying float vA;
+#LUZ
+#RUIDO
+#UTIL
+void main(){
+  vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;float pa=paso(vO,L);vec3 R=reflect(-V,N);float mu=max(dot(N,V),0.0);vec3 c=mix(uMet,uMet2,0.25+0.5*step(0.6,fract(vA*7.3)));vec3 nu=nucleo(vO,N,R);
+  #ifdef VIEJO
+    float ox=smoothstep(-0.25,0.4,snoise(vO*8.0));c=mix(c,vec3(0.26,0.13,0.08),ox*0.75);
+  #endif
+  vec3 r=c*(entorno(R,L)*0.85*(0.15+0.85*pa)+uLightColor*max(dot(N,L),0.0)*pa*0.50+0.022+nu);r=mix(r,entorno(R,L)*pa,pow(max(1.0-mu,0.0),5.0)*0.5);
+  #ifdef VIGA
+    float u=vS.x*0.62;float z=abs(fract(u)-0.5)*2.0;float de=mxDetalle(vec3(u,0.0,0.0),1.1);float ba=max(smoothstep(0.20,0.12,abs(z-(vS.y+0.5))),smoothstep(0.30,0.35,abs(vS.y)));float hu=(1.0-ba)*(1.0-step(0.5,vS.z))*de;
+    r=mix(r,c*0.05*(0.3+pa)+uNuc*uNucI*0.16,hu*0.85);float id=floor(u)+floor(vA*900.0)*31.0;
+    if(uCiv>0.5)r+=uCivColor*step(1.0-0.085*uCiv,hash13(vec3(id,vA*50.0,3.0)))*smoothstep(0.17,0.09,abs(vS.y))*smoothstep(0.36,0.2,abs(fract(u)-0.5))*de*1.7*(1.0-0.75*pa*max(dot(N,L),0.0));
+  #endif
+  #ifdef NODO
+    float q=length(vP.xz);float ce=step(0.5,abs(vP.y)*2.0);r*=1.0-0.5*smoothstep(0.62,0.70,q)*smoothstep(0.86,0.78,q)*ce;r+=uLuz*smoothstep(0.50,0.36,q)*ce*(0.45+0.75*(0.5+0.5*sin(uTime*0.7+vA*30.0)))*uLampara;
+  #endif
+  #ifdef GRUA
+    r+=uLuz*step(0.40,fract(uTime*0.6+vA))*step(0.985,vP.y*4.6)*2.0;
+  #endif
+  gl_FragColor=vec4(max(r,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+// Haces: las paredes de la luz que sale por cada hueco
+const HAZ_VERT = /* glsl */`
+attribute vec3 aC;attribute vec4 aD;attribute vec2 aR;varying vec2 vR;varying float vI;varying vec3 vNo;varying vec3 vVi;uniform float uTime;
+#OLA
+void main(){float s=aD.y>0.0?aD.y:abre(aC,aD.x)*0.75;s*=0.82+0.18*sin(uTime*0.6+aD.x*40.0);vI=s;vR=aR;mat3 m=mat3(modelViewMatrix);vNo=m*normal;vec4 mv=modelViewMatrix*vec4(position,1.0);vVi=-mv.xyz;gl_Position=s<0.004?vec4(2.0,2.0,2.0,1.0):projectionMatrix*mv;}`;
+const HAZ_FRAG = /* glsl */`
+uniform vec3 uNuc;uniform float uHaz;varying vec2 vR;varying float vI;varying vec3 vNo;varying vec3 vVi;
+void main(){float x=clamp(1.0-vR.x,0.0,1.0);float k=abs(dot(normalize(vNo),normalize(vVi)));float a=x*x*(0.35+0.65*x)*smoothstep(0.02,0.62,k)*vI*uHaz;a*=0.75+0.25*smoothstep(0.0,0.35,min(vR.y,1.0-vR.y));gl_FragColor=vec4(mix(uNuc*mix(uNuc,vec3(1.0),0.45),vec3(1.0),0.18*x*x)*a,1.0);
+  #include <colorspace_fragment>
+}`;
+// Estrella: granos, manchas y borde encendido
+const EST_VERT = /* glsl */`varying vec3 vObj;varying vec3 vCo;void main(){vObj=position;vCo=(inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const EST_FRAG = /* glsl */`
+uniform vec3 uNuc;uniform float uNucI;uniform float uTime;uniform float uSem;uniform float uRn;varying vec3 vObj;varying vec3 vCo;
+#RUIDO
+void main(){vec3 n=normalize(vObj),V=normalize(vCo-vObj);float mu=max(dot(n,V),0.0);float t=uTime*0.05;vec3 p=n*3.4+uSem;float w=snoise(p*0.7-t);float g=snoise(p+0.7*w+vec3(0.0,t,0.0));vec3 v=voronoi(n*10.0+0.35*w+vec3(0.0,t*1.6,uSem));float gr=smoothstep(0.70,0.08,v.x);float hi=1.0-abs(snoise(p*0.8+0.5*g+t));hi*=hi;hi*=hi;
+  float ma=smoothstep(0.42,0.78,snoise(n*1.5+uSem*3.0+t*0.3));float I=(0.42+0.58*mu)*(0.42+0.52*gr+0.30*g)*(1.0-0.70*ma)+hi*0.55;vec3 c=mix(uNuc*uNuc*0.8,uNuc,smoothstep(0.15,0.85,I));c=mix(c,vec3(1.0),smoothstep(0.75,1.6,I)*0.55);
+  #ifdef VIEJO
+    float co=smoothstep(-0.15,0.35,g+0.4*w);c=mix(c*1.1,vec3(0.10,0.04,0.035),co*0.85);
+  #endif
+  gl_FragColor=vec4(max(c*I*(0.55+1.35*uNucI)+uNuc*pow(max(1.0-mu,0.0),3.0)*0.7*uNucI,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+const COR_VERT = /* glsl */`uniform float uRn;varying vec2 vU;void main(){vU=position.xy;vec4 c=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);float e=length(modelMatrix[0].xyz);c.xy+=position.xy*uRn*2.5*e;gl_Position=projectionMatrix*c;}`;
+const COR_FRAG = /* glsl */`
+uniform vec3 uNuc;uniform float uNucI;uniform float uTime;uniform float uSem;varying vec2 vU;
+#RUIDO
+void main(){float d=length(vU)*2.5;if(d>2.5||d<0.90)discard;vec2 u=vU/max(length(vU),1e-4);float n=snoise(vec3(u*2.6,d*0.55-uTime*0.09+uSem))*0.5+0.5;float n2=snoise(vec3(u*7.0,d*0.8-uTime*0.14))*0.5+0.5;float x=max(d-0.95,0.0);float a=exp(-x*3.8)*(0.35+0.75*n*n2)+exp(-x*1.7)*0.11;a*=smoothstep(2.5,1.7,d);gl_FragColor=vec4(uNuc*a*uNucI,1.0);
+  #include <colorspace_fragment>
+}`;
+// Niebla luminosa de dentro de la jaula; también es la esfera que se señala con el ratón
+const NIE_FRAG = /* glsl */`
+uniform vec3 uNuc;uniform float uNucI;uniform float uNie;varying vec3 vObj;varying vec3 vCo;
+void main(){vec3 D=normalize(vObj-vCo);float b=length(cross(vCo,D));float x=clamp(1.0-b,0.0,1.0);float a=x*x/(0.35+1.8*b*b)*uNie*uNucI;gl_FragColor=vec4(uNuc*a,1.0);
+  #include <colorspace_fragment>
+}`;
+// Mundo jardín: la sombra de la celosía cae sobre mares y nubes
+const JAR_VERT = /* glsl */`uniform vec3 uLightDir;varying vec3 vObj;varying vec3 vLo;varying vec3 vCo;void main(){vObj=position;mat4 inv=inverse(modelMatrix);vLo=(inv*vec4(uLightDir,0.0)).xyz;vCo=(inv*vec4(cameraPosition,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const JAR_FRAG = /* glsl */`
+uniform vec3 uLightColor;uniform float uTime;uniform float uSem;uniform vec3 uMar;uniform vec3 uPra;uniform vec3 uBos;uniform vec3 uMon;uniform vec3 uNub;uniform vec3 uLuz;uniform vec3 uCivColor;uniform float uCiv;uniform float uRn;uniform float uGiro;uniform sampler2D uMapa;varying vec3 vObj;varying vec3 vLo;varying vec3 vCo;
+#RUIDO
+#UTIL
+#CIUDAD
+vec3 gy(vec3 p){float c=cos(uGiro),s=sin(uGiro);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);}
+float tapa(vec3 q){q=normalize(q);return texture2D(uMapa,vec2(atan(q.z,q.x)*0.15915494+0.5,acos(clamp(q.y,-1.0,1.0))*0.31830989)).r;}
+void main(){
+  vec3 n=normalize(vObj),L=normalize(vLo),V=normalize(vCo-vObj);vec3 p=n*1.7+uSem;vec3 w=vec3(snoise(p*1.1),snoise(p*1.1+9.0),snoise(p*1.1+21.0));float h=fbm(p+0.35*w,5);float h2=fbm(p+0.35*w+L*0.035,5);float ti=smoothstep(0.00,0.035,h);float lat=abs(n.y);
+  vec3 mar=mix(uMar*1.5+vec3(0.0,0.05,0.05),uMar,smoothstep(0.0,-0.22,h));vec3 tie=mix(uPra,uBos,smoothstep(0.04,0.16,h+0.10*w.x));tie=mix(tie,uMon,smoothstep(0.22,0.42,h));tie=mix(tie,vec3(0.90,0.92,1.0),smoothstep(0.42,0.52,h+0.16*smoothstep(0.7,1.0,lat)));vec3 c=mix(mar,tie*0.72,ti);c=mix(c,vec3(0.80,0.85,0.95),smoothstep(0.86,0.93,lat+0.05*w.y));
+  float ndl=dot(n,L)+clamp((h-h2)*2.4,-0.35,0.35)*ti;vec3 P=gy(n)*uRn,Lj=gy(L);float b=dot(P,Lj);float tt=-b+sqrt(max(b*b-dot(P,P)+1.0,0.0));vec3 Q=P+Lj*tt;vec3 e1=normalize(cross(Lj,vec3(0.21,0.93,0.3))),e2=cross(Lj,e1);
+  float so=(tapa(Q)*2.0+tapa(Q+e1*0.018)+tapa(Q-e1*0.018)+tapa(Q+e2*0.018)+tapa(Q-e2*0.018))/6.0;float dia=smoothstep(-0.06,0.24,dot(n,L));vec3 lu=uLightColor*max(ndl,0.0)*mix(1.45,0.34,so);
+  float nu=smoothstep(0.08,0.46,fbm(n*2.6+0.4*w+vec3(uTime*0.012,uSem,0.0),4)+0.08*sin(n.y*9.0));c=mix(c,uNub*0.86,nu*0.88);lu=mix(lu,uLightColor*max(dot(n,L),0.0)*mix(1.12,0.36,so),nu);
+  vec3 r=c*(lu+uLuz*0.075+0.020);float esp=pow(max(dot(reflect(-V,n),L),0.0),60.0)*(1.0-ti)*(1.0-nu)*(1.0-so);r+=uLightColor*esp*0.8;
+  float ci=civLights(n,uCiv,vec3(uSem))*ti*(1.0-nu*0.8);r+=uCivColor*ci*(1.0-0.92*dia)*1.4;float mu=max(dot(n,V),0.0);r+=mix(vec3(0.24,0.42,0.85),uLuz,0.25)*pow(max(1.0-mu,0.0),2.6)*(0.10+0.85*dia*(1.0-0.4*so));
+  gl_FragColor=vec4(max(r,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+// Puntos: faroles, drones que van y vienen, soldaduras y sus chispas. aK = tipo, fase, velocidad, tamaño
+const PUN_VERT = /* glsl */`
+attribute vec3 aB;attribute vec4 aK;varying vec4 vC;varying float vT;uniform float uTime;uniform float uPx;uniform vec3 uLuz;uniform vec3 uCivColor;
+#GIRA
+void main(){
+  vec3 p=position;float a=1.0;vec3 c=uLuz;float t=aK.w;float sol=step(0.42,h11(floor(uTime*0.35+aK.y*9.0)+aK.y*7.0));
+  if(aK.x<0.5){a=0.60+0.40*sin(uTime*aK.z+aK.y*6.283);c=mix(uCivColor,uLuz,0.4);}
+  else if(aK.x<1.5){float s=fract(aK.y+uTime*aK.z);float k=s<0.5?s*2.0:2.0-s*2.0;k=k*k*(3.0-2.0*k);p=normalize(mix(position,aB,k))*mix(length(position),length(aB),k)*(1.0+0.09*sin(k*3.14159));c=mix(uCivColor,vec3(1.0),0.3);a=0.9;}
+  else if(aK.x<2.5){float u=uTime*11.0+aK.y*70.0;a=sol*step(0.35,h11(floor(u)))*(0.6+0.8*h11(floor(u)+0.5));c=vec3(0.62,0.80,1.0)*1.9;}
+  else{float s=fract(aK.y+uTime*aK.z);p+=aB*s*(1.2-0.4*s);a=sol*(1.0-s)*(1.0-s)*1.4;c=mix(vec3(1.0,0.55,0.20),vec3(1.0,0.92,0.75),1.0-s);}
+  vC=vec4(c,a);vT=aK.x;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(t*uPx*projectionMatrix[1][1]/-mv.z,1.2,46.0);gl_Position=a<0.01?vec4(2.0,2.0,2.0,1.0):projectionMatrix*mv;
+}`;
+const PUN_FRAG = /* glsl */`
+varying vec4 vC;varying float vT;void main(){vec2 q=gl_PointCoord-0.5;float d=length(q);if(d>0.5)discard;float x=max(1.0-d*2.0,0.0);float a=smoothstep(0.15,0.05,d)*1.5+x*x*x*0.7;if(vT>1.5&&vT<2.5){float cr=max(smoothstep(0.030,0.0,abs(q.y))*(1.0-abs(q.x)*2.0),smoothstep(0.030,0.0,abs(q.x))*(1.0-abs(q.y)*2.0));a+=max(cr,0.0)*x*1.3;}gl_FragColor=vec4(vC.rgb*a*vC.a,1.0);
+  #include <colorspace_fragment>
+}`;
+// Hiedra: matas de hojas y flores que trepan por las vigas
+const HOJ_VERT = /* glsl */`
+attribute vec4 aX;varying vec3 vCol;
+${VAR_V}
+void main(){mat3 I=mat3(instanceMatrix);vec3 q=(instanceMatrix*vec4(position,1.0)).xyz;q+=normalize(q)*0.006*sin(uTime*0.8+aX.w*30.0)*length(position);vO=q;vN=normalize(I*normal);vCol=aX.rgb;${FIN_V}}`;
+const HOJ_FRAG = /* glsl */`
+varying vec3 vCol;
+#LUZ
+void main(){vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;float pa=paso(vO,L);float nl=dot(N,L);vec3 r=vCol*(uLightColor*pa*(max(nl,0.0)*0.85+max(-nl,0.0)*0.40+0.10)+0.035)+vCol*nucleo(vO,N,N)*0.9;gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+// Enjambre: paneles sueltos en anillos, siempre de cara a la estrella
+const ENJ_VERT = /* glsl */`
+attribute vec3 aU;attribute vec3 aW;attribute vec4 aK;varying vec3 vP;varying float vA;
+${VAR_V}
+void main(){float a=aK.x+uTime*aK.y;vec3 e=aU*cos(a)+aW*sin(a),t=normalize(aW*cos(a)-aU*sin(a)),b=cross(t,e);mat3 M=mat3(t,e,b);float g=0.25*sin(uTime*0.3+aK.w*40.0);vec3 p=position,n=normal;p.yz=mat2(cos(g),sin(g),-sin(g),cos(g))*p.yz;n.yz=mat2(cos(g),sin(g),-sin(g),cos(g))*n.yz;vP=position;vA=aK.w;vO=e*aK.z+M*p;vN=M*n;${FIN_V}}`;
+const ENJ_FRAG = /* glsl */`
+uniform vec3 uPan;uniform vec3 uPan2;uniform vec3 uMet;varying vec3 vP;varying float vA;
+#LUZ
+#UTIL
+void main(){
+  vec3 N=normalize(vN),V=normalize(vCo-vO),L=normalize(vLo);if(dot(N,V)<0.0)N=-N;vec3 R=reflect(-V,N);float pa=paso(vO,L);vec3 q=vP/TAM;float hx=max(abs(q.x),max(abs(q.x*0.5+q.z*0.8660254),abs(q.x*0.5-q.z*0.8660254)));float mu=max(dot(N,V),0.0);vec3 nu=nucleo(vO,N,R);vec3 r;
+  float re=max(max(smoothstep(0.10,0.05,abs(fract(hx*4.0)-0.5)),smoothstep(0.06,0.02,abs(q.z))),0.0)*mxDetalle(q,6.0);float bo=smoothstep(0.76,0.82,hx);float inn=step(vP.y,0.0);
+  if(inn>0.5){vec3 c=mix(uPan,uPan2,vA)*2.2+0.10;r=c*(nu*1.05+uLightColor*max(dot(N,L),0.0)*pa*0.7+0.02);r=mix(r,uMet*(nu+0.02),re*0.45);r+=uNuc*uNucI*pow(max(dot(R,normalize(-vO)),0.0),12.0)*0.35;}
+  else{r=mix(uPan,uPan2,vA)*(uLightColor*max(dot(N,L),0.0)*pa*0.85+0.03)+entorno(R,L)*(0.13+0.7*pow(max(1.0-mu,0.0),5.0))*(0.3+0.7*pa);r=mix(r,uMet*(entorno(R,L)*0.8*pa+uLightColor*max(dot(N,L),0.0)*pa*0.4+0.03),max(re*0.6,step(0.10,vP.y/TAM)));
+    float on=step(1.0-0.17*uCiv,fract(vA*13.7));r+=uCivColor*on*smoothstep(0.17,0.10,length(q.xz-vec2(0.42,0.0)))*(0.6+0.8*step(0.5,fract(uTime*0.5+vA*9.0)));}
+  r+=uLuz*bo*(0.35+0.65*(0.5+0.5*sin(uTime*0.6+vA*40.0)));gl_FragColor=vec4(max(r,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+
+function cuerpo(THREE) { // triángulos sueltos con normal de cara
+  const P = [], N = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), o = {
+    tri(p, q, r) { a.set(...p); b.set(...q).sub(a); c.set(...r).sub(a); b.cross(c).normalize(); P.push(...p, ...q, ...r); for (let i = 0; i < 3; i++) N.push(b.x, b.y, b.z); return o; }, quad(p, q, r, s) { return o.tri(p, q, r).tri(p, r, s); },
+    barra(p, q, w, h = w) { const A = new THREE.Vector3(...p), B = new THREE.Vector3(...q), d = B.clone().sub(A).normalize(), u = Math.abs(d.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), s = new THREE.Vector3().crossVectors(d, u).normalize().multiplyScalar(w), t = new THREE.Vector3().crossVectors(s, d).normalize().multiplyScalar(h), v = (E, i, j) => E.clone().addScaledVector(s, i).addScaledVector(t, j).toArray(), k = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const m = k[i], n = k[(i + 1) % 4]; o.quad(v(A, ...m), v(B, ...m), v(B, ...n), v(A, ...n)); } o.quad(v(A, -1, -1), v(A, 1, -1), v(A, 1, 1), v(A, -1, 1)); return o.quad(v(B, -1, -1), v(B, -1, 1), v(B, 1, 1), v(B, 1, -1)); },
+    placa(n, r, y0, y1) { const f = (i, y) => { const g = i / n * 6.2831853; return [Math.cos(g) * r, y, Math.sin(g) * r]; }; for (let i = 0; i < n; i++) o.tri([0, y1, 0], f(i + 1, y1), f(i, y1)).tri([0, y0, 0], f(i, y0), f(i + 1, y0)).quad(f(i, y0), f(i, y1), f(i + 1, y1), f(i + 1, y0)); return o; },
+    fin() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); return g; },
+  }; return o;
+}
+// Poliedro de Goldberg: se parte un icosaedro f veces; cada vértice es una celda, cada triángulo un nodo y cada lado una viga
+function goldberg(THREE, f) {
+  const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => new THREE.Vector3(...p).normalize());
+  const F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]], celdas = [], nodos = [], ix = new Map(), ari = new Map();
+  const celda = (p) => { p.normalize(); const k = [p.x, p.y, p.z].map(x => Math.round(x * 1e4)).join(); if (!ix.has(k)) { ix.set(k, celdas.length); celdas.push({ c: p, n: [], on: false }); } return ix.get(k); };
+  const tri = (a, b, c) => { const i = nodos.length; nodos.push(celdas[a].c.clone().add(celdas[b].c).add(celdas[c].c).normalize()); for (const k of [a, b, c]) celdas[k].n.push(i); for (const [x, y] of [[a, b], [b, c], [c, a]]) { const k = x < y ? `${x}_${y}` : `${y}_${x}`; if (ari.has(k)) ari.get(k).b = i; else ari.set(k, { a: i, b: -1, c: [x, y] }); } };
+  for (const [a, b, c] of F) { const P = (i, j) => celda(V[a].clone().multiplyScalar(f - i - j).addScaledVector(V[b], i).addScaledVector(V[c], j)); for (let i = 0; i < f; i++) for (let j = 0; j < f - i; j++) { tri(P(i, j), P(i + 1, j), P(i, j + 1)); if (i + j < f - 1) tri(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); } }
+  const u = new THREE.Vector3(), w = new THREE.Vector3(), ang = (q, i) => { const d = nodos[i]; return Math.atan2(d.dot(w), d.dot(u)); };
+  for (const q of celdas) { u.copy(nodos[q.n[0]]).addScaledVector(q.c, -nodos[q.n[0]].dot(q.c)).normalize(); w.crossVectors(q.c, u); q.n = q.n.map(i => [ang(q, i), i]).sort((x, y) => x[0] - y[0]).map(x => x[1]); }
+  return { celdas, nodos, aristas: [...ari.values()] };
+}
+
+return {
+  id: 'jaula-dyson',
+  nombre: 'Jaula de Dyson',
+  familia: 'artificial',
+  zonas: ['interior', 'habitable'],
+  peso: 5,
+  descripcionCorta: 'Una estrella guardada en una jaula, con la puerta abierta por educación.',
+  epitetos: ['la Jaula', 'el Farol', 'del Millar de Paneles', 'la Celosía', 'de las Persianas', 'la Linterna', 'del Andamio Eterno', 'el Invernadero'],
+  radioKm: [2200, 14000],
+  lunas: [0, 3],
+  lunaPesos: { metalica: 6, rocosa: 3, helada: 1 },
+  civilizacion: [6, 8, 14, 22, 26, 24],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(PALS), k = V.k, jar = rng.pick(JARDINES), ab = k === 2, paneles = rng.int(180, 9400);
+    const desc = [
+      'Una estrella pequeña con persianas. Los domingos las bajan a media mañana y nadie protesta.',
+      'Los paneles se abren por oleadas, como un campo de girasoles que se ha puesto de acuerdo.',
+      'De cada hueco sale un haz de luz. Hay quien ha puesto el sofá justo en {lugar} por eso.',
+      'La jaula no es para que no salga nada: es para que la luz no se vaya sin despedirse.',
+      'Cada celda tiene seis vecinas, menos doce, que tienen cinco y lo llevan con mucha dignidad.',
+      'Vista de cerca es un andamio. Vista de lejos, un farol que alguien dejó encendido para ti.',
+    ];
+    if (k === 0) desc.push('Está terminada. Los ingenieros vienen los jueves a mirarla en silencio y con café.');
+    if (k === 1) desc.push('Lleva en obras tres mil años y va según lo previsto.', 'Las grúas saludan al pasar. Una de ellas lo hace mejor que las demás.');
+    if (ab) desc.push('La dejaron a medias y la hiedra ha decidido terminarla a su manera.', 'Todavía da luz. Poca, templada, como quien lee en la cama.');
+    if (k === 3) desc.push('Dentro hay un mundo entero con mares y tardes de sol a cuadros.');
+    if (k === 5) desc.push('No es una jaula: es un baile muy lento de paneles que nunca se pisan.');
+    return {
+      meta: {
+        temperatura: Math.round(k === 3 ? rng.range(12, 27) : ab ? rng.range(-60, 5) : rng.range(18, 90)), gravedad: +(k === 3 ? rng.range(0.7, 1.1) : rng.range(0.05, 0.5)).toFixed(2), duracionDia: +rng.range(10, 60).toFixed(1), habitabilidad: k === 3 ? rng.int(74, 95) : ab ? rng.int(18, 44) : rng.int(30, 66),
+        radioKm: Math.round(rng.range(2200, 14000)), atmosfera: k === 3 ? 'fresca, con olor a invernadero' : 'solo dentro de las vigas',
+        descripcion: desc,
+        lugares: ['la Puerta Pentagonal', 'el Nodo Mayor', 'la Persiana 40', 'el Mirador de Vigas', 'la Grúa Vieja', 'el Paseo de los Haces', 'la Celda Vacía'],
+        leyendas: [
+          'Dicen que falta un panel a propósito, para que la estrella pueda asomarse.',
+          'En {lugar} hay una llave de apagado. Nadie la ha tocado, pero todos saben dónde está.',
+          'Quien cruza {lugar} con los ojos cerrados sale con una sombra a rayas para toda la semana.',
+          'Los primeros constructores grabaron su nombre en la cara de dentro, donde siempre es de día.',
+          'Cuentan que la última viga se pondrá sola cuando nadie esté mirando.',
+        ],
+        civFrases: [
+          'Viven dentro de las vigas, en pisos largos y estrechos con unas vistas buenísimas.',
+          'Orientan los paneles a mano los días de fiesta, y hacen dibujos que se ven desde tres sistemas.',
+          'Miden el tiempo en oleadas de persianas: quedamos en dos, no llegues en tres.',
+          'Sus drones de obra tienen nombre, horario y un sindicato muy tranquilo.',
+          'Si te invitan a merendar, llevarán la luz justa: es su manera de decir que les caes bien.',
+        ],
+        extras: { Variante: V.nombre, Paneles: k === 5 ? `${rng.int(3, 90) * 100} sueltos` : `${paneles.toLocaleString('es-ES')} millones`, 'Avance de la obra': k === 1 ? `${rng.int(38, 71)} % (desde hace siglos)` : ab ? 'pausada' : k === 5 ? 'no aplica, es un baile' : '100 %, dicen', Acabado: pal.n },
+        superficie: {
+          caminable: true, plataforma: k === 5 ? 'panel solar' : 'viga', suelo: k === 3 ? 'hierba' : 'metal', paleta: [pal.m2, pal.m, pal.p2, pal.l], rugosidad: 0.35, relieve: k === 3 ? 0.4 : 0.15,
+          biomas: k === 3 ? ['pradera a cuadros de sol', 'costa bajo la celosía', 'bosque de invernadero'] : ab ? ['vigas con hiedra', 'celdas rotas', 'jardín salvaje'] : ['pasarelas', 'campo de paneles', 'nodo con farol'], liquido: k === 3 ? { tipo: 'agua', color: jar.a, nivel: 0.4 } : null,
+          cielo: { dia: k === 3 ? 0x7ab0e0 : pal.s, horizonte: pal.l, noche: 0x0c0a18, estrellasDeDia: k !== 3 }, niebla: { color: pal.s, densidad: ab ? 0.3 : 0.15 }, luzAmbiente: pal.s,
+          emisivo: { color: pal.l, intensidad: ab ? 0.25 : 0.7 }, flora: ab ? ['hiedra', 'flores de viga'] : k === 3 ? ['árboles frutales', 'helechos'] : ['macetas'], rocas: ['nodos hexagonales', 'columnas de viga'], particulas: [ab ? 'polen' : 'chispas', 'motas en los haces'], clima: ['haces de luz que pasan'], sonido: ['zumbido grave', 'metal que se dilata'], fauna: ab || k === 3 ? ['pájaros de jaula abierta'] : ['drones voladores'], vida: k === 3 ? 0.8 : ab ? 0.5 : 0.25,
+        },
+      },
+      visual: {
+        k, pal, jar, sem: +rng.range(1, 60).toFixed(2), f: rng.int(...V.f), rn: V.rn * rng.range(0.94, 1.06), nucI: ab ? 0.34 : k === 3 ? 0.0 : 1.0, mov: k === 0 ? 1 : k === 4 ? 0.7 : 0, cub: rng.range(0.80, 0.90),
+        atmo: null, extent: k === 5 ? 1.42 : k === 1 ? 1.45 : 1.34, radioGravedad: 1.1, rings: k === 5 ? 0 : 0.05, spin: rng.range(0.018, 0.04) * rng.sign(), tilt: rng.range(-0.4, 0.4), civColor: rng.pick([0xffd890, 0xffe2b0, 0xe8f0ff]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), P = v.pal, k = v.k, ab = k === 2, V3 = () => new THREE.Vector3(...rng.dir());
+    const inc = (s) => s.replace('#LUZ', LUZ).replace('#GIRA', GIRA).replace('#OLA', OLA).replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL);
+    const U = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uNuc: { value: C(P.s) }, uNucI: { value: v.nucI }, uAbierto: { value: [0.10, 0.45, 0.55, 0.62, 0.70, 0.65][k] }, uLuz: { value: C(P.l) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: ab ? Math.min(v.civ, 1) : v.civ },
+      uPan: { value: C(P.p) }, uPan2: { value: C(P.p2) }, uMet: { value: C(P.m) }, uMet2: { value: C(P.m2) }, uOla: { value: V3() }, uMov: { value: v.mov }, uHaz: { value: [0.46, 0.19, 0.13, 0, 0.10, 0][k] }, uSem: { value: v.sem }, uRn: { value: v.rn }, uNie: { value: [0.35, 0.24, 0.50, 0, 0.22, 0.16][k] }, uPx: { value: 400 }, uGiro: { value: 0 }, uLampara: { value: ab ? 0.12 : 1 }, uMapa: { value: null },
+      uMar: { value: C(v.jar.a) }, uPra: { value: C(v.jar.b) }, uBos: { value: C(v.jar.c) }, uMon: { value: C(v.jar.d) }, uNub: { value: C(v.jar.e) },
+    };
+    const viejo = ab ? { VIEJO: 1 } : {}, mat = (vs, fs, o = {}, defines = {}) => track(new THREE.ShaderMaterial({ vertexShader: inc(vs), fragmentShader: inc(fs), uniforms: U, defines, ...o })), suma = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    const malla = (g, m, nombre, orden) => { const o = new THREE.Mesh(track(g), m); o.name = nombre; if (orden) o.renderOrder = orden; root.add(o); return o; };
+
+    // núcleo: estrella con corona o mundo jardín
+    let mundo = null; const sg = new THREE.SphereGeometry(v.rn, Math.round(detail.seg * 0.6), Math.round(detail.seg * 0.3));
+    if (k === 3) mundo = malla(sg, mat(JAR_VERT, JAR_FRAG), 'mundo');
+    else { malla(sg, mat(EST_VERT, EST_FRAG, {}, viejo), 'estrella'); const c = malla(new THREE.PlaneGeometry(2, 2), mat(COR_VERT, COR_FRAG, suma), 'corona', 2); c.frustumCulled = false; }
+    const mesh = malla(new THREE.SphereGeometry(0.975, 48, 24), mat(EST_VERT, NIE_FRAG, suma), 'niebla', 3);
+
+    // piezas con matriz propia y aX = azar, velocidad, suelto, w
+    const M4 = (x, y, z, p, s) => { const m = new THREE.Matrix4().makeBasis(x, y, z); m.setPosition(p); if (s) m.scale(s); return m; }, tan = (n) => { const a = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(); return [a, new THREE.Vector3().crossVectors(a, n)]; };
+    const piezas = (g, L, nombre, m) => { if (!L.length) return; track(g); const im = track(new THREE.InstancedMesh(g, m, L.length)), a = new Float32Array(L.length * 4); L.forEach(([mm, x], i) => { im.setMatrixAt(i, mm); a.set(x, i * 4); }); g.setAttribute('aX', new THREE.InstancedBufferAttribute(a, 4)); im.name = nombre; im.frustumCulled = false; root.add(im); };
+    const pun = [], punto = (p, b, tipo, fase, vel, tam) => pun.push([p, b, [tipo, fase, vel, tam]]), cero = new THREE.Vector3(), grua = () => cuerpo(THREE).barra([0, 0, 0], [0, 0.19, 0], 0.0065).barra([-0.055, 0.165, 0], [0.18, 0.165, 0], 0.0050, 0.0065).barra([-0.060, 0.152, 0], [-0.030, 0.152, 0], 0.012, 0.012).barra([0, 0.215, 0], [0.165, 0.170, 0], 0.0018).barra([0, 0.215, 0], [-0.05, 0.170, 0], 0.0018).barra([0, 0.19, 0], [0, 0.218, 0], 0.0035).barra([0.155, 0.16, 0], [0.155, 0.075, 0], 0.0014).placa(6, 0.048, 0.066, 0.074).fin();
+
+    if (k === 5) { // enjambre: anillos inclinados de paneles
+      const T = N === 2 ? 0.078 : 0.062, g = cuerpo(THREE).placa(6, T, -T * 0.09, T * 0.03).barra([-T * 0.26, T * 0.14, 0], [T * 0.26, T * 0.14, 0], T * 0.13, T * 0.11).barra([0, T * 0.14, T * 0.1], [0, T * 0.5, T * 0.1], T * 0.02).fin(), ig = track(new THREE.InstancedBufferGeometry()), a = [[], [], []], eje = V3(); let n = 0; ig.setAttribute('position', g.attributes.position); ig.setAttribute('normal', g.attributes.normal);
+      const an = [16, 14, 10][N]; for (let i = 0; i < an; i++) { const r = 0.68 + 0.66 * (i / (an - 1)) + rng.range(-0.012, 0.012), e = eje.clone().addScaledVector(V3(), rng.range(0.2, 0.95)).normalize(), [x, y] = tan(e), num = Math.round(6.283 * r / (T * rng.range(2.15, 3.4))), w = 0.055 / Math.pow(r, 1.5) * (i % 3 ? 1 : -1), hueco = rng.chance(0.5) ? rng.range(0.1, 0.3) : 0; for (let j = 0; j < num; j++) { if (j / num < hueco) continue; a[0].push(...x.toArray()); a[1].push(...y.toArray()); a[2].push(j / num * 6.283, w, r, rng()); n++; } }
+      ig.setAttribute('aU', new THREE.InstancedBufferAttribute(new Float32Array(a[0]), 3)); ig.setAttribute('aW', new THREE.InstancedBufferAttribute(new Float32Array(a[1]), 3)); ig.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(a[2]), 4)); ig.instanceCount = n; g.dispose();
+      const o = new THREE.Mesh(ig, mat(ENJ_VERT, ENJ_FRAG, {}, { TAM: T.toFixed(4) })); o.name = 'enjambre'; o.frustumCulled = false; root.add(o);
+      for (let i = 0; i < [70, 45, 24][N]; i++) { const p = V3().multiplyScalar(rng.range(0.72, 1.32)), b = p.clone().addScaledVector(V3(), 0.7).normalize().multiplyScalar(rng.range(0.72, 1.32)); punto(p, b, 1, rng(), rng.range(0.012, 0.04), 0.011); }
+    } else {
+      const { celdas, nodos, aristas } = goldberg(THREE, Math.max(4, v.f - (N === 2 ? 2 : 0))), eje = V3(), o1 = V3(), o2 = V3(), f1 = rng() * 6, ru = (p) => 0.5 * Math.sin(p.dot(o1) * 4.3 + f1) + 0.5 * Math.sin(p.dot(o2) * 6.1 + f1 * 2), campo = (p) => p.dot(eje) + 0.16 * ru(p), corte = k === 1 ? rng.range(-0.08, 0.22) : 0.58, centros = Array.from({ length: k === 3 ? 7 : 6 }, V3), rc = 1.35 / v.f;
+      const hay = (p) => k === 1 ? campo(p) < corte + 0.42 : ab ? campo(p) < corte : true; // ¿hay celosía aquí?
+      for (const q of celdas) { q.pent = q.n.length === 5; const x = campo(q.c); q.on = k === 0 ? !q.pent && rng() < v.cub : k === 1 ? x < corte + rng.range(-0.06, 0.05) : ab ? x < corte - 0.12 && rng() < 0.36 : k === 3 ? centros.some(c => c.angleTo(q.c) < rc * 1.1) : !q.pent && centros.some(c => c.angleTo(q.c) < rc * 0.95); q.az = rng(); q.suelto = ab && x > corte - 0.25 && x < corte + 0.30 && rng.chance(0.55) ? rng.range(0.03, 0.34) : 0; if (q.suelto) q.on = true; }
+
+      // vigas y nodos
+      const vigas = [], tn = new THREE.Vector3(), an = 0.030 * 5.5 / v.f, vis = new Set(), arN = nodos.map(() => []);
+      for (const e of aristas) { const A = nodos[e.a], B = nodos[e.b], m = A.clone().add(B).multiplyScalar(0.5), h = hay(m.clone().normalize()), su = ab && !h && campo(m) < corte + 0.30 && rng.chance(0.4) ? rng.range(0.02, 0.30) : 0; if (!h && !su || ab && h && rng.chance(0.05)) continue; const d = B.clone().sub(A), l = d.length(); d.normalize(); const u = m.clone().normalize(); u.addScaledVector(d, -u.dot(d)).normalize(); vigas.push([M4(d, u, tn.clone().crossVectors(d, u), m, new THREE.Vector3(l * 0.985, an, an * 0.62)), [rng(), 0, su, 0]]); if (!su) { vis.add(e.a); vis.add(e.b); arN[e.a].push(e.b); arN[e.b].push(e.a); } }
+      piezas(new THREE.BoxGeometry(1, 1, 1), vigas, 'vigas', mat(MET_VERT, MET_FRAG, {}, { VIGA: 1, ...viejo }));
+      const nod = [...vis].map(i => { const n = nodos[i], [x, z] = tan(n); return [M4(x, n, z, n.clone().multiplyScalar(1.003), new THREE.Vector3(an * 0.86, an * 1.5, an * 0.86)), [rng(), 0, 0, 0]]; });
+      piezas(new THREE.CylinderGeometry(0.86, 1, 1, N === 2 ? 6 : 8), nod, 'nodos', mat(MET_VERT, MET_FRAG, {}, { NODO: 1, ...viejo }));
+
+      // paneles con la forma exacta de cada celda y haces de luz por los huecos
+      const g = { p: [], n: [], c: [], e: [], d: [], q: [] }, hz = { p: [], n: [], c: [], d: [], r: [] }, mete = (o, p, n, c, resto) => { o.p.push(p.x, p.y, p.z); o.n.push(n.x, n.y, n.z); o.c.push(c.x, c.y, c.z); for (const [kk, val] of resto) o[kk].push(...val); };
+      for (const q of celdas) {
+        const c = q.c, K = q.n.length, pl = q.n.map(i => nodos[i].clone().addScaledVector(c, -nodos[i].dot(c))), en = (i, s, h) => pl[(i + K) % K].clone().multiplyScalar(s).addScaledVector(c, h);
+        if (q.on) {
+          const e = tn.clone().crossVectors(c, U.uOla.value).normalize().toArray(), tipo = rng() < (k === 3 ? 0.5 : 0.10) ? 1 : 0, D = [q.az, ab ? rng.range(-0.5, 0.5) * rng() : k === 4 || k === 3 ? rng.range(-0.12, 0.12) : 0, q.suelto, tipo], s = 0.90, h1 = 1.0 + an * 0.62, h0 = h1 - 0.012, R = (ed, cara) => [['e', e], ['d', D], ['q', [ed, cara]]], ab2 = c.clone().negate();
+          for (let i = 0; i < K; i++) { const a1 = en(i, s, h1), b1 = en(i + 1, s, h1), a0 = en(i, s, h0), b0 = en(i + 1, s, h0), n = b1.clone().sub(a1).cross(c).normalize(), ce = c.clone().multiplyScalar(h1), c0 = c.clone().multiplyScalar(h0); mete(g, ce, c, c, R(1, 1)); mete(g, a1, c, c, R(0, 1)); mete(g, b1, c, c, R(0, 1)); mete(g, c0, ab2, c, R(1, -1)); mete(g, b0, ab2, c, R(0, -1)); mete(g, a0, ab2, c, R(0, -1)); for (const x of [a1, a0, b0, a1, b0, b1]) mete(g, x, n, c, R(0, 0)); }
+        }
+        const lib = q.on ? (v.mov ? 0 : -1) : k === 1 && campo(c) > corte + 0.36 || ab && !hay(c) ? -1 : q.pent && k === 0 ? 2.2 : 0.75 + 0.5 * q.az; if (lib < 0 || !U.uHaz.value) continue;
+        const largo = q.pent && k === 0 ? 0.62 : 0.26 + 0.16 * q.az; for (let i = 0; i < K; i++) { const a = en(i, 0.86, 1.0), b = en(i + 1, 0.86, 1.0), a1 = en(i, 0.86 * (1 + largo) * 1.1, 1 + largo), b1 = en(i + 1, 0.86 * (1 + largo) * 1.1, 1 + largo), n = b.clone().sub(a).cross(a1.clone().sub(a)).normalize(), D = [q.az, lib, largo, 0]; for (const [x, r] of [[a, [0, 0]], [b, [0, 1]], [b1, [1, 1]], [a, [0, 0]], [b1, [1, 1]], [a1, [1, 0]]]) mete(hz, x, n, c, [['d', D], ['r', r]]); }
+      }
+      const geo = (o, l) => { const b = new THREE.BufferGeometry(); for (const [nom, kk, n] of l) b.setAttribute(nom, new THREE.BufferAttribute(new Float32Array(o[kk]), n)); return b; };
+      if (g.p.length) malla(geo(g, [['position', 'p', 3], ['normal', 'n', 3], ['aC', 'c', 3], ['aE', 'e', 3], ['aD', 'd', 4], ['aQ', 'q', 2]]), mat(PAN_VERT, PAN_FRAG, {}, viejo), 'paneles').frustumCulled = false;
+      if (hz.p.length) malla(geo(hz, [['position', 'p', 3], ['normal', 'n', 3], ['aC', 'c', 3], ['aD', 'd', 4], ['aR', 'r', 2]]), mat(HAZ_VERT, HAZ_FRAG, { ...suma, side: THREE.DoubleSide }), 'haces', 5).frustumCulled = false;
+
+      const vivos = [...vis]; // faroles, drones, grúas y soldaduras
+      if (k === 1) {
+        const bord = vivos.filter(i => Math.abs(campo(nodos[i]) - corte) < 0.10), fin = vivos.filter(i => campo(nodos[i]) > corte + 0.30), L = [], dep = eje.clone().multiplyScalar(1.30), [dx, dz] = tan(eje);
+        for (let i = 0; i < [12, 9, 6][N] && bord.length; i++) { const j = bord.splice(rng.int(0, bord.length - 1), 1)[0], n = nodos[j], [x, z] = tan(n); L.push([M4(x, n, z, n.clone().multiplyScalar(1.01)), [rng(), rng.range(0.10, 0.22), 0, 0]]); } piezas(grua(), L, 'gruas', mat(MET_VERT, MET_FRAG, { side: THREE.DoubleSide }, { GRUA: 1 }));
+        for (let i = 0; i < [20, 14, 8][N] && fin.length; i++) { const p = nodos[rng.pick(fin)], f = rng(); punto(p.clone().multiplyScalar(1.012), cero, 2, f, 1, 0.085); for (let j = 0; j < [9, 6, 3][N]; j++) punto(p.clone().multiplyScalar(1.012), V3().multiplyScalar(0.09).addScaledVector(p, 0.05), 3, f, rng.range(0.7, 1.6), 0.009); }
+        const al = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.035 * Math.sqrt(i); al.push([M4(dx, eje, dz, dep.clone().addScaledVector(dx, Math.cos(a) * r * 2.2).addScaledVector(dz, Math.sin(a) * r * 2.2).addScaledVector(eje, (i % 3) * 0.02), new THREE.Vector3(0.050 + 0.02 * (i % 2), 0.030, 0.034)), [rng(), 0, 0, 0]]); } piezas(new THREE.BoxGeometry(1, 1, 1), al, 'almacen', mat(MET_VERT, MET_FRAG, {}, { VIGA: 1 }));
+        for (let i = 0; i < [70, 45, 22][N]; i++) { const b = nodos[rng.pick(vivos.filter(j => campo(nodos[j]) > corte - 0.1))] ?? eje; punto(dep.clone().addScaledVector(V3(), 0.05), b.clone().multiplyScalar(1.03), 1, rng(), rng.range(0.02, 0.05), 0.012); }
+      } else if (!ab) for (let i = 0; i < [44, 28, 14][N] * (0.4 + v.civ * 0.2); i++) { const a = nodos[rng.pick(vivos)], b = a.clone().addScaledVector(V3(), 0.8).normalize(); punto(a.clone().multiplyScalar(1.03), b.multiplyScalar(1.03), 1, rng(), rng.range(0.012, 0.035), 0.0105); }
+      if (k === 3 || k === 4) for (const i of vivos) if (rng.chance(k === 3 ? 0.55 : 0.2)) punto(nodos[i].clone().multiplyScalar(0.965), cero, 0, rng(), rng.range(0.3, 0.9), 0.016);
+
+      // sombra de la celosía sobre el mundo jardín, calculada una vez
+      if (mundo) {
+        const W = [256, 192, 128][N], H = W / 2, da = new Uint8Array(W * H * 4), cx = new Float32Array(celdas.length * 3); celdas.forEach((q, i) => cx.set(q.c.toArray(), i * 3));
+        for (let j = 0; j < H; j++) { const th = (j + 0.5) / H * Math.PI, sy = Math.sin(th), y = Math.cos(th); for (let i = 0; i < W; i++) { const ph = ((i + 0.5) / W - 0.5) * 2 * Math.PI, x = sy * Math.cos(ph), z = sy * Math.sin(ph); let a = -2, b = -2, ia = 0; for (let q = 0, m = 0; q < cx.length; q += 3, m++) { const d = cx[q] * x + cx[q + 1] * y + cx[q + 2] * z; if (d > a) { b = a; a = d; ia = m; } else if (d > b) b = d; } const bo = (a - b) * v.f * 0.85, o = (j * W + i) * 4; da[o] = Math.max(celdas[ia].on && bo > 0.05 ? 255 : 0, 255 * Math.max(0, 1 - bo / 0.11)); da[o + 3] = 255; } }
+        const tx = track(new THREE.DataTexture(da, W, H, THREE.RGBAFormat)); tx.wrapS = THREE.RepeatWrapping; tx.magFilter = tx.minFilter = THREE.LinearFilter; tx.needsUpdate = true; U.uMapa.value = tx;
+      }
+      // hiedra que trepa por las vigas de la jaula abandonada
+      if (ab) {
+        const g2 = cuerpo(THREE); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + (i % 2) * 0.3, r = 0.8 + 0.35 * (i % 3), y = 0.25 + 0.3 * (i % 2), p = (d, s, h) => [Math.cos(a) * d - Math.sin(a) * s, h, Math.sin(a) * d + Math.cos(a) * s]; g2.tri(p(0, 0, 0), p(r * 0.55, 0.26, y), p(r * 0.6, 0, y * 0.75)).tri(p(0, 0, 0), p(r * 0.6, 0, y * 0.75), p(r * 0.55, -0.26, y)).tri(p(r * 0.6, 0, y * 0.75), p(r * 0.55, 0.26, y), p(r, 0, y * 0.5)).tri(p(r * 0.6, 0, y * 0.75), p(r, 0, y * 0.5), p(r * 0.55, -0.26, y)); }
+        const L = [], ver = [C(0x3c7a34), C(0x5a9a3c), C(0x2c6a48), C(0x86a844)], flo = [C(0xffb0d0), C(0xfff0c8), C(0xc8a0ff)], mata = (p, e) => { const n = p.clone().normalize().addScaledVector(V3(), 0.5).normalize(), [x, z] = tan(n), f = rng.chance(0.14), c = f ? rng.pick(flo) : rng.pick(ver).clone().multiplyScalar(rng.range(0.7, 1.15)); e *= f ? 0.7 : 1; L.push([M4(x, n, z, p, new THREE.Vector3(e, e, e)), [c.r, c.g, c.b, rng()]]); };
+        for (let i = 0; i < [44, 30, 16][N] && vivos.length; i++) { let a = rng.pick(vivos); const pasos = rng.int(3, 8); for (let s = 0; s < pasos; s++) { const v2 = arN[a]; if (!v2.length) break; const b = rng.pick(v2), A = nodos[a], B = nodos[b], n = N === 2 ? 3 : 5; for (let j = 0; j < n; j++) mata(A.clone().lerp(B, j / n).multiplyScalar(1.012).addScaledVector(V3(), 0.010), rng.range(0.018, 0.036) * (1 - s / pasos * 0.4)); a = b; } }
+        for (let i = 0; i < [16, 10, 6][N] && vivos.length; i++) { const p = nodos[rng.pick(vivos)].clone(), d = p.clone().addScaledVector(V3(), 0.8).normalize(); for (let j = 0; j < 9; j++) { mata(p, 0.030 * (1 - j / 11)); d.addScaledVector(V3(), 0.35).normalize(); p.addScaledVector(d, 0.026); } } // zarcillos sueltos
+        piezas(g2.fin(), L, 'hiedra', mat(HOJ_VERT, HOJ_FRAG, { side: THREE.DoubleSide }));
+        for (let i = 0; i < [60, 36, 18][N] && vivos.length; i++) { const p = nodos[rng.pick(vivos)]; punto(p.clone().multiplyScalar(rng.range(1.0, 1.05)), p.clone().addScaledVector(V3(), 0.25).multiplyScalar(1.06), 1, rng(), rng.range(0.006, 0.014), 0.008); }
+      }
+    }
+    if (pun.length) {
+      const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pun.flatMap(p => p[0].toArray())), 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(pun.flatMap(p => p[1].toArray())), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(pun.flatMap(p => p[2])), 4));
+      const o = new THREE.Points(g, mat(PUN_VERT, PUN_FRAG, suma)), tam = new THREE.Vector2(); o.onBeforeRender = (r) => { const rt = r.getRenderTarget(); U.uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; o.name = 'luces'; o.frustumCulled = false; o.renderOrder = 6; root.add(o);
+    }
+    return { root, mesh, update: mundo ? (dt) => { mundo.rotation.y -= dt * v.spin * 0.55; U.uGiro.value = mundo.rotation.y; } : undefined };
   },
 };
 
@@ -15239,7 +17646,7 @@ void main(){
   float sh=(disc>0.0&&b<0.0)?1.0-smoothstep(0.0,uRad*uRad*0.06,disc):1.0;
   float dif=max(dot(N,L),0.0)*sh;
   vec3 H=normalize(L+V);float sp=pow(max(dot(N,H),0.0),70.0)*0.7*step(0.0,dot(N,L))*sh;
-  float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+  float rim=pow(max(1.0-max(dot(N,V),0.0),0.0),3.0);
   vec3 lit=col*(dif*uLightColor*1.05+uAmb+0.04)+sp*uLightColor+uBody*rim*0.12*sh;
   gl_FragColor=vec4(lit,1.0);
   #include <colorspace_fragment>
@@ -16518,7 +18925,7 @@ const PX_AURORA_FRAG = /* glsl */`
 uniform vec3 uLightDir;uniform float uTime;uniform vec3 uA;uniform vec3 uB;varying vec3 vA;varying vec3 vRad;
 float pxh(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 void main(){
-  float fr=floor(uTime*5.0);vec2 g=vec2(floor(vA.x),floor(vA.y*7.0));
+  float fr=floor(uTime*5.0);vec2 g=vec2(floor(vA.x),clamp(floor(vA.y*7.0),0.0,6.0));
   float on=0.5+0.5*sin(g.x*0.35+fr*0.16)*sin(g.x*0.13-fr*0.09);
   float k=on*(1.0-(g.y+0.5)/7.0);k=floor(k*4.0+0.5*pxh(vec3(g,fr)))/4.0*step(0.12,on);
   float noche=1.0-smoothstep(-0.15,0.3,dot(normalize(vRad),normalize(uLightDir)));
@@ -17042,6 +19449,1487 @@ return {
 
 })();
 
+/* ---- tipo: origami ---- */
+const t_origami = (() => {
+// Mundo papiroflexia · juego y arte
+// Un planeta doblado a mano a partir de veinte hojas de papel: facetas planas, pliegues en monte (canto claro, gastado)
+// y en valle (sombra suave), mares de papel plegado que respiran, grullas en bandada, barquitos y casas-farolillo.
+// El papel es de verdad: deja pasar algo de luz a contraluz y de noche las casas encienden las hojas desde dentro.
+
+const VARS = [
+  {
+    id: 'washi', p: 0, nombre: 'Washi', peso: 26, papel: 'washi estampado con hilo de oro',
+    pals: [ // mar, orilla, tierra, monte, cumbre · oro/estampado
+      { c: [0x2b3f8f, 0xe8c9d6, 0xc23f5e, 0x7a2f6b, 0xfbeef0], o: 0xf2c65a },
+      { c: [0x3a2a72, 0xf0dcc0, 0x7f5bb8, 0xb58ad8, 0xfff4e4], o: 0xf6cf6a },
+      { c: [0x145a62, 0xf3e2c2, 0x2f8a6a, 0x1f5a4c, 0xfaf3e0], o: 0xf0c04c },
+    ],
+  },
+  {
+    id: 'periodico', p: 1, nombre: 'Papel de periódico', peso: 18, papel: 'periódico de hace muchos martes',
+    pals: [
+      { c: [0x8fa0ae, 0xd9d2c0, 0xc9c0ab, 0xb3a993, 0xeae4d4], o: 0x2a2622 },
+      { c: [0xa08fb0, 0xe0d4cc, 0xcfc0bc, 0xb5a2a8, 0xf0e6e0], o: 0x2c2130 },
+    ],
+  },
+  {
+    id: 'kraft', p: 2, nombre: 'Kraft', peso: 18, papel: 'kraft con las instrucciones a lápiz blanco',
+    pals: [
+      { c: [0x3f6a78, 0xd2a878, 0xb0814f, 0x8a5f38, 0xe6cda4], o: 0xfff6e6 },
+      { c: [0x54467e, 0xcfa27c, 0xa87850, 0x7d543c, 0xe8d0b0], o: 0xfff0f8 },
+    ],
+  },
+  {
+    id: 'colores', p: 3, nombre: 'Papel de colores', peso: 26, papel: 'cuadrados de colores, uno de cada',
+    pals: [
+      { c: [0x3f8fe0, 0xffe08a, 0x58c47c, 0xff8a5a, 0xffffff], o: 0xff5a8a },
+      { c: [0x6a5ae0, 0xffc8e4, 0xb06af0, 0xff7ab8, 0xfff4ff], o: 0xffd84a },
+      { c: [0x2fb8c0, 0xfff0a8, 0xf5a03c, 0xe8505a, 0xfffaf0], o: 0x4a5ae0 },
+    ],
+  },
+  {
+    id: 'partitura', p: 4, nombre: 'Partitura', peso: 14, papel: 'pentagramas de una pieza sin terminar',
+    pals: [
+      { c: [0xb8b0d8, 0xf4ead2, 0xf0e2c4, 0xe2cfa8, 0xfffaf0], o: 0x2a2038 },
+      { c: [0x9cc0d4, 0xf6eee0, 0xf2e6d2, 0xdcc8b4, 0xffffff], o: 0x1c2a3e },
+    ],
+  },
+];
+
+// Ruido de valor 3D para decidir el relieve en JS (determinista)
+function ruidoJS(sem) {
+  const h = (x, y, z) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683) ^ sem; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const s = (t) => t * t * (3 - 2 * t), l = (a, b, t) => a + (b - a) * t;
+  return (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = s(x - X), v = s(y - Y), w = s(z - Z);
+    const c = (k) => l(l(h(X, Y, Z + k), h(X + 1, Y, Z + k), u), l(h(X, Y + 1, Z + k), h(X + 1, Y + 1, Z + k), u), v);
+    return l(c(0), c(1), w) * 2 - 1;
+  };
+}
+
+const PAPEL = /* glsl */`
+// Sombreado común del papel: luz directa blanda + luz que atraviesa la hoja
+vec3 papelLuz(vec3 c,vec3 N,vec3 V,vec3 L,vec3 luz,float fino){
+  float d=dot(N,L);float dir=clamp(d*0.92+0.08,0.0,1.0);
+  float tras=pow(clamp(-d,0.0,1.0),0.8)*fino+pow(clamp(dot(-V,L),0.0,1.0),4.0)*fino*0.9*step(d,0.0);
+  return c*luz*(dir*0.86)+c*c*luz*tras*vec3(1.0,0.82,0.62)+c*vec3(0.030,0.026,0.052);
+}`;
+
+const SUELO_VERT = /* glsl */`
+attribute vec3 aCol;attribute vec3 aBar;attribute vec3 aPl;attribute vec4 aCara;attribute float aMar;
+uniform float uTime;uniform vec3 uOla;
+varying vec3 vCol;varying vec3 vBar;varying vec3 vPl;varying vec4 vCara;varying vec2 vU;varying vec3 vWorldPos;varying vec3 vObj;varying vec3 vRad;
+void main(){
+  vec3 d=normalize(position);float x=dot(d,uOla)*4.6+uTime*0.055+sin(d.y*5.0+d.x*3.0)*0.35;
+  float ola=abs(fract(x)-0.5)*4.0-1.0;vec3 p=position*(1.0+ola*0.013*aMar);
+  vCol=aCol;vBar=aBar;vPl=aPl;vCara=aCara;vU=uv;vObj=d;vRad=normalize(mat3(modelMatrix)*d);
+  vec4 w=modelMatrix*vec4(p,1.0);vWorldPos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+
+const SUELO_FRAG = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uOro;uniform vec3 uCivColor;uniform float uTime;uniform float uCiv;
+varying vec3 vCol;varying vec3 vBar;varying vec3 vPl;varying vec4 vCara;varying vec2 vU;varying vec3 vWorldPos;varying vec3 vObj;varying vec3 vRad;
+#RUIDO
+#UTIL
+#PAPEL
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float fino(float x){return 1.0-smoothstep(0.35,0.8,fwidth(x));}
+#if PAPEL==0
+float seigaiha(vec2 p){
+  p.y*=2.0;float y=floor(p.y);
+  for(int j=1;j>=-1;j--){float f=y-float(j);float o=0.5*mod(f,2.0);vec2 c=vec2(floor(p.x-o)+0.5+o,(f)*0.5);float r=length(vec2(p.x,p.y*0.5)-c)*1.42;if(r<1.0&&p.y*0.5>=c.y-0.001)return mxLinea(fract(r*3.0)-0.86,0.13);}
+  return 0.0;
+}
+float asanoha(vec2 p){
+  vec2 q=fract(vec2(p.x-p.y*0.57735,p.y*1.1547));if(q.x+q.y>1.0)q=1.0-q;vec3 b=vec3(q,1.0-q.x-q.y);
+  float e=min(b.x,min(b.y,b.z));vec3 k=abs(b-b.yzx);float m=1.0;
+  if(b.z<max(b.x,b.y)||true){float mx=max(b.x,max(b.y,b.z));m=mx==b.x?k.y:mx==b.y?k.z:k.x;}
+  return max(mxLinea(e,0.026),mxLinea(m,0.04));
+}
+float florecitas(vec2 p){
+  vec2 c=floor(p);vec2 f=fract(p)-0.5+0.22*(vec2(h2(c),h2(c+7.0))-0.5);float r=length(f);float a=atan(f.y,f.x)+h2(c+3.0)*6.0;
+  float pe=0.20+0.11*abs(cos(a*2.5));float w=fwidth(r);return smoothstep(w,-w,r-pe)*(1.0-0.8*smoothstep(w,-w,abs(r-0.075)-0.02))*step(0.25,h2(c+11.0));
+}
+#endif
+void main(){
+  vec3 N=normalize(cross(dFdx(vWorldPos),dFdy(vWorldPos)));if(dot(N,vRad)<0.0)N=-N;
+  vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
+  vec3 c=vCol;float oro=0.0;float mar=step(vCara.z,0.5);
+  float hoja=vCara.y;vec2 u=vU;float tinta=0.0;
+  #if PAPEL==0
+    float k=mod(hoja,4.0);float f0=fino(u.x*16.0);
+    if(mar>0.5)oro=seigaiha(u*8.0)*f0;else if(k<1.0)oro=asanoha(u*7.0)*f0;else if(k<2.0)oro=florecitas(u*7.0)*f0;else if(k<3.0)oro=mxLinea(fract((u.x+u.y)*9.0)-0.5,0.05)*f0;
+    oro*=0.85*step(vCara.z,2.5);
+  #elif PAPEL==1
+    // columnas de texto, titulares y alguna foto de tramas
+    float col=floor(u.x*3.2);float xc=fract(u.x*3.2);float fi=u.y*44.0+h2(vec2(col,hoja))*9.0;float bl=floor(fi/11.0);
+    float marg=step(0.07,xc)*step(xc,0.93);float tit=step(0.72,h2(vec2(bl,col+hoja*3.0)))*step(mod(fi,11.0),2.6);
+    float foto=step(0.8,h2(vec2(bl+9.0,col+hoja*5.0)))*(1.0-tit)*step(3.2,mod(fi,11.0));
+    float x=u.x*46.0;float w=x*0.55+h2(vec2(floor(fi),col))*9.0;float pal=step(0.2,fract(w+0.4*sin(w*2.3)));float le=0.5+0.5*step(0.35,fract(x*2.7));
+    float y=fract(fi);float ren=smoothstep(0.18,0.32,y)*smoothstep(0.86,0.7,y)*pal*le;
+    float yt=mod(fi,11.0)/2.6;float ti=step(0.12,yt)*step(yt,0.82)*step(0.24,fract(x*0.42+h2(vec2(bl,col))*5.0))*(0.6+0.4*step(0.3,fract(x*1.26)));
+    vec2 tr=fract(vec2(u.x+u.y,u.x-u.y)*52.0)-0.5;float gris=0.5+0.5*sin(u.x*9.0+bl)*cos(fi*0.6+col);float ft=smoothstep(0.08,-0.08,length(tr)-0.52*gris);
+    float f1=fino(fi),f2=fino(x*0.42*2.0);
+    tinta=marg*mix(mix(ren*0.72*f1+0.22*(1.0-f1),ti*f2+0.35*(1.0-f2),tit),mix(0.4,ft,fino(u.x*52.0)),foto);
+    c=mix(c,uOro,tinta*0.82);
+  #elif PAPEL==4
+    // pentagramas con notas y corcheas
+    float s=u.y*7.0+h2(vec2(hoja,1.0))*3.0;float pe=floor(s);float y=(fract(s)-0.5)*2.6;float lin=0.0;
+    if(abs(y)<0.62)lin=mxLinea(abs(fract(y*4.0+0.5)-0.5)*0.25,0.010);
+    float x=u.x*13.0+h2(vec2(pe,hoja))*5.0;float ce=floor(x);float al=(floor(h2(vec2(ce,pe+hoja))*8.0)-4.0)*0.125;vec2 q=vec2(fract(x)-0.5,(y-al)*0.62);
+    q=mat2(0.92,0.38,-0.38,0.92)*q;float aw=fwidth(x)+0.02;float hay=step(0.2,h2(vec2(ce+5.0,pe)));
+    float cab=smoothstep(aw,-aw,length(q*vec2(1.0,1.5))-0.17)*hay;vec2 z=vec2(fract(x)-0.64,y-al);float su=al>0.0?-1.0:1.0;
+    float pl=smoothstep(aw,-aw,abs(z.x)-0.035)*step(0.0,z.y*su)*step(z.y*su,0.62)*hay;float co=step(0.55,h2(vec2(floor(ce*0.5),pe+3.0)))*hay*smoothstep(aw,-aw,abs(z.y*su-0.58)-0.05);
+    float barra=mxLinea(fract(x/6.0)-0.5,0.012)*step(abs(y),0.5);
+    tinta=max(max(lin*0.6,barra),max(cab,max(pl,co)))*fino(x);tinta+=0.06*(1.0-fino(x));c=mix(c,uOro,min(tinta,1.0)*0.85);
+  #endif
+  // fibras y grano del papel
+  float d1=mxDetalle(vObj,60.0);float gr=0.0;
+  #if FIBRA
+  gr=snoise(vec3(u*vec2(150.0,34.0),hoja*3.0))*0.5+snoise(vec3(u*vec2(40.0,190.0),hoja*5.0+9.0))*0.5;
+  #endif
+  c*=1.0+0.13*gr*d1+(vCara.x-0.5)*0.12;
+  // pliegues: distancia a cada arista en radios; monte = canto claro y gastado, valle = sombra
+  vec3 e=clamp(vBar,0.0,1.0);vec3 mo=clamp(-vPl*2.2,0.0,1.0),va=clamp(vPl*2.0,0.0,1.0);
+  float px=max(fwidth(vBar.x),max(fwidth(vBar.y),fwidth(vBar.z)));float an=max(0.0042,px*0.8);
+  vec3 li=smoothstep(vec3(an*2.0),vec3(0.0),e);float canto=max(li.x*mo.x,max(li.y*mo.y,li.z*mo.z));
+  vec3 so=exp(-e*26.0)*va;float valle=max(so.x,max(so.y,so.z));float junta=max(li.x*va.x,max(li.y*va.y,li.z*va.z));
+  c*=1.0-valle*0.42;c=mix(c,c*0.35,junta*0.75);c=mix(c,min(c*1.25+0.13,vec3(0.92)),canto*0.7);
+  #if PAPEL==2
+  // instrucciones de plegado: trazos y puntos junto a cada pliegue
+  vec3 al=vec3(e.y-e.z,e.z-e.x,e.x-e.y)*34.0;vec3 dd=smoothstep(vec3(0.0034+px),vec3(0.0034),abs(e-0.013))*step(vec3(0.42),fract(al));
+  c=mix(c,uOro,max(dd.x*step(0.3,abs(vPl.x)),max(dd.y*step(0.3,abs(vPl.y)),dd.z*step(0.3,abs(vPl.z))))*0.6*mxDetalle(vObj,70.0));
+  #endif
+  vec3 lit=papelLuz(c,N,V,L,uLightColor,0.30);
+  if(oro>0.0){vec3 H=normalize(L+V);float sp=pow(max(dot(N,H),0.0),14.0);float di=max(dot(N,L),0.0);lit=mix(lit,uOro*(uLightColor*(di*0.72+sp*0.8)+0.035),oro);}
+  // farolillos: hojas encendidas desde dentro allí donde vive alguien
+  float noche=1.0-smoothstep(-0.18,0.22,dot(vRad,L));
+  if(vCara.w>0.0){
+    float cen=min(vBar.x,min(vBar.y,vBar.z));float lu=0.35+0.65*smoothstep(0.0,0.045,cen);
+    float vent=1.0-0.55*(1.0-smoothstep(0.0,0.006+px,abs(vBar.x-vBar.y)))*step(1.5,uCiv);
+    lit+=uCivColor*mix(vec3(1.0),vCol,0.35)*vCara.w*lu*vent*(0.9+0.1*sin(uTime*0.7+vCara.x*40.0))*mix(0.10,1.25,noche);
+  }
+  gl_FragColor=vec4(lit,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Figuras sueltas (barcos, árboles, casas, nubes: matriz de instancia; grullas: órbita calculada en el vértice)
+const FIG_VERT = /* glsl */`
+attribute vec4 aCol;varying vec4 vCol;varying vec3 vWorldPos;varying vec3 vRad;varying vec3 vLoc;uniform float uTime;
+#if GRULLA
+attribute vec3 aEje;attribute vec3 aIni;attribute vec4 aCfg;
+#endif
+vec3 gira(vec3 p,vec3 k,float a){float c=cos(a),s=sin(a);return p*c+cross(k,p)*s+k*dot(k,p)*(1.0-c);}
+void main(){
+  vCol=aCol;vLoc=position;
+  #if GRULLA
+    float f=uTime*(1.9+aCfg.x*0.5)+aCfg.x*6.2831;vec3 p=position;float al=max(abs(p.x)-0.08,0.0);
+    p.y+=al*(0.20+0.62*sin(f))-al*al*0.22*sin(f-0.6);p.x*=1.0-0.16*al*abs(sin(f));p.y+=0.05*sin(f+2.4);
+    vec3 up=normalize(gira(aIni,aEje,uTime*aCfg.z));vec3 fw=normalize(cross(aEje,up))*sign(aCfg.z);vec3 ri=cross(up,fw);
+    vec3 o=up*(aCfg.y+0.010*sin(uTime*0.5+aCfg.x*20.0))+(ri*p.x+up*p.y+fw*p.z)*aCfg.w;vec4 w=modelMatrix*vec4(o,1.0);
+  #else
+    vec3 p=position;
+    #if BALANCEO
+    float b=0.10*sin(uTime*0.8+aCol.r*40.0+instanceMatrix[3].x*30.0);float cb=cos(b),sb=sin(b);p.xy=vec2(p.x*cb-p.y*sb,p.x*sb+p.y*cb);
+    #endif
+    vec4 w=modelMatrix*instanceMatrix*vec4(p,1.0);
+  #endif
+  vWorldPos=w.xyz;vRad=normalize(w.xyz-(modelMatrix*vec4(0.0,0.0,0.0,1.0)).xyz);gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+const FIG_FRAG = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;varying vec4 vCol;varying vec3 vWorldPos;varying vec3 vRad;varying vec3 vLoc;
+#PAPEL
+void main(){
+  vec3 N=normalize(cross(dFdx(vWorldPos),dFdy(vWorldPos)));vec3 V=normalize(cameraPosition-vWorldPos);if(dot(N,V)<0.0)N=-N;vec3 L=normalize(uLightDir);
+  float sombra=smoothstep(-0.32,-0.02,dot(vRad,L));
+  vec3 c=papelLuz(vCol.rgb,N,V,L,uLightColor*sombra,0.42);
+  float noche=1.0-smoothstep(-0.15,0.2,dot(vRad,L));c+=uCivColor*vCol.a*mix(0.12,1.3,noche)*(0.6+0.4*smoothstep(0.8,0.0,vLoc.y));
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const FAROL_VERT = /* glsl */`
+attribute vec4 aD;uniform float uTime;uniform float uPx;varying float vA;
+void main(){
+  float s=fract(uTime*0.012*(0.6+aD.w*0.8)+aD.w*13.7);vec3 d=normalize(position+0.05*vec3(sin(s*9.0+aD.x*30.0),0.0,cos(s*8.0+aD.w*30.0)));
+  vec4 mv=modelViewMatrix*vec4(d*(1.04+0.42*s),1.0);vA=smoothstep(0.0,0.08,s)*smoothstep(1.0,0.7,s)*(0.8+0.2*sin(uTime*1.3+aD.w*50.0));
+  gl_PointSize=clamp(0.019*uPx*projectionMatrix[1][1]/-mv.z,2.0,22.0);gl_Position=projectionMatrix*mv;
+}`;
+const FAROL_FRAG = /* glsl */`
+uniform vec3 uCivColor;varying float vA;
+void main(){vec2 q=gl_PointCoord-0.5;q.x*=1.35;float d=length(q);float a=(smoothstep(0.20,0.10,d)*1.5+pow(max(1.0-d*2.0,0.0),2.5)*0.5)*vA;if(a<0.01)discard;gl_FragColor=vec4(uCivColor*a,1.0);
+#include <colorspace_fragment>
+}`;
+
+/* ---------- figuras: listas de triángulos (x derecha, y arriba, z adelante) ---------- */
+const tri = (...p) => p.flat();
+const GRULLA = (() => {
+  const F = [0, 0, 0.34], B = [0, 0, -0.34], T = [0, 0.13, 0], D = [0, -0.17, 0], I = [-0.1, 0.02, 0], R = [0.1, 0.02, 0];
+  const cuello = [0, 0.56, 0.66], cola = [0, 0.62, -0.82], out = [];
+  out.push(...tri(F, T, I), ...tri(F, R, T), ...tri(B, I, T), ...tri(B, T, R), ...tri(F, I, D), ...tri(F, D, R), ...tri(B, D, I), ...tri(B, R, D));
+  for (const s of [-1, 1]) {
+    out.push(...tri([s * 0.075, -0.02, 0.2], [0, 0.12, 0.17], cuello), ...tri([s * 0.075, -0.02, -0.2], [0, 0.12, -0.17], cola));
+    out.push(...tri(cuello, [s * 0.028, 0.5, 0.62], [0, 0.43, 0.88]));                                  // cabeza doblada
+    const a = [s * 0.07, 0.07, 0.24], b = [s * 0.07, 0.07, -0.24], m = [s * 0.55, 0.13, 0.13], t = [s * 1.12, 0.16, -0.1];
+    out.push(...tri(a, m, b), ...tri(m, t, b));
+  }
+  return out;
+})();
+const BARCO = (() => {
+  const K1 = [0, 0, 0.36], K2 = [0, 0, -0.36], W = [0, 0.34, 0.8], E = [0, 0.34, -0.8], out = [];
+  for (const s of [-1, 1]) {
+    const g = [s * 0.27, 0.24, 0];
+    out.push(...tri(K1, W, g), ...tri(K1, g, K2), ...tri(K2, g, E));
+    out.push(...tri([0, 0.16, 0.36], [0, 0.74, 0], [s * 0.17, 0.16, 0]), ...tri([0, 0.16, -0.36], [s * 0.17, 0.16, 0], [0, 0.74, 0]));
+  }
+  return out;
+})();
+const piramide = (n, r, y0, y1, g = 0) => { const o = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832 + g, b = (i + 1) / n * 6.2832 + g; o.push(r * Math.cos(a), y0, r * Math.sin(a), 0, y1, 0, r * Math.cos(b), y0, r * Math.sin(b)); } return o; };
+const PINO = [...piramide(5, 0.42, 0, 0.75), ...piramide(5, 0.33, 0.42, 1.12, 0.6), ...piramide(5, 0.22, 0.85, 1.42, 0.2)];
+const FLOR = (() => { const o = []; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832, b = a + 0.42, c = a - 0.42, m = [0.75 * Math.cos(a), 0.52, 0.75 * Math.sin(a)]; o.push(0, 0, 0, 0.42 * Math.cos(b), 0.2, 0.42 * Math.sin(b), ...m, 0, 0, 0, ...m, 0.42 * Math.cos(c), 0.2, 0.42 * Math.sin(c)); } return o; })();
+const CASA = (() => {
+  const x = 0.34, z = 0.46, h = 0.5, t = 0.92, o = [];
+  const q = (a, b, c, d) => o.push(...a, ...b, ...c, ...a, ...c, ...d);
+  q([x, 0, -z], [x, h, -z], [x, h, z], [x, 0, z]); q([-x, 0, z], [-x, h, z], [-x, h, -z], [-x, 0, -z]);
+  for (const s of [-1, 1]) { q([-x * s, 0, z * s], [x * s, 0, z * s], [x * s, h, z * s], [-x * s, h, z * s]); o.push(-x * s, h, z * s, x * s, h, z * s, 0, t, z * s); }
+  q([x * 1.25, h * 0.86, -z * 1.15], [0, t, -z * 1.15], [0, t, z * 1.15], [x * 1.25, h * 0.86, z * 1.15]); q([-x * 1.25, h * 0.86, z * 1.15], [0, t, z * 1.15], [0, t, -z * 1.15], [-x * 1.25, h * 0.86, -z * 1.15]);
+  return o;
+})();
+
+return {
+  id: 'origami',
+  nombre: 'Mundo papiroflexia',
+  familia: 'ludico',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 6,
+  descripcionCorta: 'Doblado a mano de veinte hojas de papel, con grullas que cruzan los pliegues.',
+  epitetos: ['Plegado', 'de las Mil Grullas', 'del Papel', 'de las Dos Caras', 'el Doblado', 'de Pliego', 'del Pliegue Valle', 'de Cartulina'],
+  radioKm: [1400, 5200],
+  lunas: [0, 4],
+  lunaPesos: { rocosa: 4, helada: 3, exotica: 3 },
+  civilizacion: [28, 12, 24, 19, 10, 7],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso]));
+    const pal = rng.pick(V.pals);
+    const mar = rng.range(-0.22, 0.2), alt = rng.range(0.1, 0.19), pliegues = rng.int(9, 90) * 1000, gramaje = rng.pick([60, 80, 90, 120, 160]);
+    const [cm, , ct, , cu] = pal.c;
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(4, 27)), gravedad: +rng.range(0.12, 0.5).toFixed(2), duracionDia: +rng.range(14, 40).toFixed(1), habitabilidad: rng.int(30, 78),
+        radioKm: Math.round(rng.range(1400, 5200)),
+        atmosfera: 'seca y quieta, con olor a libreta nueva',
+        descripcion: [
+          'Entero salió de veinte hojas y muchísima paciencia: no hay una sola gota de pegamento.',
+          'Sus montañas son pliegues en monte, sus valles pliegues en valle, y nadie ha encontrado todavía las instrucciones.',
+          'Cuando sopla el viento en {lugar} se oye el papel, y todos los pájaros que pasan son grullas.',
+          'El mar respira en acordeón: sube, baja y vuelve a su doblez como si nada.',
+          'Aquí la lluvia está prohibida por decreto y por sentido común.',
+          'Visto de cerca se notan los pliegues de antes: quiso ser rana, luego barco, y al final se decidió por planeta.',
+          'Si le quitas una esquina, el resto se desdobla en orden. Nadie se ha atrevido a comprobarlo del todo.',
+        ],
+        lugares: ['la Cordillera del Doblez', 'el Mar de Acordeón', 'la Esquina Suelta', 'el Valle del Abanico', 'las Mil y Una Grullas', 'el Cabo de la Pajarita', 'la Meseta Sin Pegamento'],
+        leyendas: [
+          'Quien dobla mil grullas en {lugar} puede pedir un deseo. La mayoría pide más papel.',
+          'Dicen que el planeta entero cabe, desplegado, en la mesa del comedor de La Malkevnia.',
+          'Una de las grullas lleva escrito un final distinto para tu libro favorito. Hay que pedírselo con educación.',
+          'En {lugar} hay un pliegue que nadie recuerda haber hecho, y que cada año avanza un centímetro.',
+          'Los navegantes dejan aquí las hojas de personaje que ya no usan. Al día siguiente son barcos.',
+        ],
+        civFrases: [
+          'Sus casas son farolillos: por la noche se ve a contraluz quién está leyendo todavía.',
+          'Los niños aprenden antes a plegar que a andar, y se mudan de casa desdoblándola.',
+          'Su biblioteca nacional es también el edificio, y también el parque de al lado.',
+          'Sueltan farolillos de papel cuando alguien termina una partida larga; a veces el cielo se llena.',
+          'Para firmar la paz inventaron el avión de papel. Funciona desde entonces.',
+        ],
+        extras: { Variante: V.nombre, Papel: V.papel, Gramaje: `${gramaje} g/m²`, 'Pliegues contados': pliegues.toLocaleString('es-ES') },
+        superficie: {
+          caminable: true, plataforma: null, suelo: 'papel', paleta: [pal.c[0], pal.c[1], pal.c[2], pal.c[3], pal.c[4]], rugosidad: 0.3, relieve: +(alt * 4).toFixed(2),
+          biomas: ['llanura doblada', 'sierra de pliegues', 'costa de acordeón'], liquido: { tipo: 'papel azul plegado', color: cm, nivel: +(0.35 + mar * 0.5).toFixed(2) },
+          cielo: { dia: base.hsl(0.62, 0.35, 0.78), horizonte: cu, noche: 0x161028, estrellasDeDia: false }, niebla: { color: cu, densidad: 0.12 }, luzAmbiente: ct,
+          emisivo: { color: 0xffc070, intensidad: 0.4 }, flora: ['flores plegadas', 'pinos de papel', 'hierba recortada'], rocas: ['bloques de cartulina', 'arcos doblados', 'torres farolillo'],
+          particulas: ['confeti de papel', 'grullas diminutas'], clima: ['brisa que pasa páginas'], sonido: ['papel que cruje', 'páginas al viento'],
+          fauna: ['bandadas de grullas', 'pastadores de cartulina'], vida: 0.45,
+        },
+      },
+      visual: {
+        p: V.p, pal: pal.c, oro: pal.o, sem: rng.int(1, 1e9), mar, alt, esc: rng.range(1.15, 1.9), casq: rng.range(0.72, 1.05), pliegue: rng.range(0.7, 1.15),
+        ola: rng.dir(), bandadas: rng.int(4, 7), nubes: rng.int(5, 12), grullaHue: rng(),
+        atmo: { color: base.hsl(rng.range(0.6, 0.86), 0.45, 0.72), strength: 0.22, shell: 1.13, warm: base.hsl(0.06, 0.7, 0.68) },
+        rings: 0.12, ringHue: rng(), extent: 1.12, radioGravedad: 1.2, spin: rng.range(0.03, 0.07), civColor: rng.pick([0xffb45c, 0xffc878, 0xffa66a, 0xffd49a]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h);
+    const N = { alta: 0, media: 1, baja: 2 }[detail.nivel];
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#PAPEL', PAPEL);
+    const root = new THREE.Group();
+    const val = ruidoJS(v.sem), D = [11, 9, 7][N], porHoja = (D + 1) * (D + 1);
+    const arista = 1.05 / (D + 1);
+
+    // 1 · icosfera soldada, con los vértices un poco movidos para que ninguna faceta sea igual
+    const ico = new THREE.IcosahedronGeometry(1, D), ip = ico.attributes.position, nF = ip.count / 3;
+    const mapa = new Map(), P = [], idx = new Uint32Array(nF * 3), t = new THREE.Vector3();
+    for (let i = 0; i < ip.count; i++) {
+      t.fromBufferAttribute(ip, i).normalize(); const k = `${Math.round(t.x * 2e3)},${Math.round(t.y * 2e3)},${Math.round(t.z * 2e3)}`;
+      let j = mapa.get(k); if (j === undefined) { j = P.length; mapa.set(k, j); P.push(t.clone()); } idx[i] = j;
+    }
+    ico.dispose();
+    const alturas = new Float32Array(P.length);
+    const dirs = P.map((p, i) => {
+      const q = new THREE.Vector3(val(p.x * 91 + 3, p.y * 91, p.z * 91), val(p.x * 83, p.y * 83 + 7, p.z * 83), val(p.x * 77, p.y * 77, p.z * 77 + 11));
+      const n = p.clone().addScaledVector(q, arista * 0.3).normalize();
+      const e = v.esc, a = val(n.x * e + 5, n.y * e, n.z * e) * 0.62 + val(n.x * e * 2.1, n.y * e * 2.1 + 3, n.z * e * 2.1) * 0.3 + val(n.x * e * 4.4, n.y * e * 4.4, n.z * e * 4.4 + 9) * 0.14;
+      const cres = 1 - Math.abs(val(n.x * e * 1.7 + 20, n.y * e * 1.7, n.z * e * 1.7)) * 1.6;
+      alturas[i] = a - v.mar + Math.max(0, cres) * 0.32 * (a > v.mar - 0.05 ? 1 : 0);
+      return n;
+    });
+    const pos = dirs.map((n, i) => {
+      const h = alturas[i]; const z = val(n.x * 21, n.y * 21, n.z * 21);
+      const r = h < 0 ? 0.985 + z * 0.004 : 0.99 + Math.pow(Math.min(h, 1.1), 1.15) * v.alt * 1.35 + z * arista * 0.13 * v.pliegue * Math.min(1, h * 6 + 0.2);
+      return n.clone().multiplyScalar(r);
+    });
+
+    // 2 · caras: normal, vecinos por arista (monte o valle) y color de papel
+    const norm = [], cen = [], a = new THREE.Vector3(), b = new THREE.Vector3(), aristas = new Map(), K = P.length;
+    for (let f = 0; f < nF; f++) {
+      const [i, j, k] = [idx[f * 3], idx[f * 3 + 1], idx[f * 3 + 2]];
+      a.subVectors(pos[j], pos[i]); b.subVectors(pos[k], pos[i]); norm.push(new THREE.Vector3().crossVectors(a, b).normalize());
+      cen.push(pos[i].clone().add(pos[j]).add(pos[k]).divideScalar(3));
+      [[j, k], [k, i], [i, j]].forEach(([x, y], e) => { const key = Math.min(x, y) * K + Math.max(x, y); const o = aristas.get(key); if (o) o.push(f, e); else aristas.set(key, [f, e]); });
+    }
+    const pl = new Float32Array(nF * 3);
+    for (const o of aristas.values()) {
+      if (o.length < 4) continue; const [f, e, g, h] = o, s = norm[f].dot(a.subVectors(cen[g], cen[f]).normalize());
+      const ang = Math.min(1, norm[f].angleTo(norm[g]) * 1.6) * (s > 0 ? 1 : -1); pl[f * 3 + e] = ang; pl[g * 3 + h] = ang;
+    }
+    const col = v.pal.map(C), extra = [C(v.oro)], tmp = new THREE.Color();
+    const nv = nF * 3, A = { position: new Float32Array(nv * 3), uv: new Float32Array(nv * 2), aCol: new Float32Array(nv * 3), aBar: new Float32Array(nv * 3), aPl: new Float32Array(nv * 3), aCara: new Float32Array(nv * 4), aMar: new Float32Array(nv) };
+    const marV = new Float32Array(K).fill(1), tipos = new Uint8Array(nF), sitios = { mar: [], tierra: [], alto: [] };
+    for (let f = 0; f < nF; f++) {
+      const h = (alturas[idx[f * 3]] + alturas[idx[f * 3 + 1]] + alturas[idx[f * 3 + 2]]) / 3, lat = Math.abs(cen[f].y);
+      tipos[f] = h < 0 ? 0 : (h > 0.62 || lat > v.casq) ? 4 : h > 0.36 ? 3 : h > 0.07 ? 2 : 1;
+      if (tipos[f]) for (let k = 0; k < 3; k++) marV[idx[f * 3 + k]] = 0;
+      (tipos[f] === 0 ? sitios.mar : tipos[f] <= 2 ? sitios.tierra : sitios.alto).push(f);
+    }
+    const u = new THREE.Vector3(), w = new THREE.Vector3(), nh = new THREE.Vector3(); let hojaAct = -1;
+    const civN = [0, 0.012, 0.045, 0.12, 0.2, 0.3][v.civ];
+    for (let f = 0; f < nF; f++) {
+      const hoja = Math.floor(f / porHoja);
+      if (hoja !== hojaAct) { // ejes de la hoja: un mismo papel cubre toda la cara del icosaedro
+        hojaAct = hoja; const i0 = P[idx[hoja * porHoja * 3]]; nh.set(0, 0, 0); for (let q = 0; q < porHoja; q += 3) nh.add(P[idx[(hoja * porHoja + q) * 3]]); nh.normalize();
+        u.copy(i0).addScaledVector(nh, -i0.dot(nh)).normalize().applyAxisAngle(nh, val(hoja * 3.7, 1.5, 2.5) * 3); w.crossVectors(nh, u);
+      }
+      const T = tipos[f], az = rng(); tmp.copy(col[T]);
+      if (v.p === 3) { // cada hoja tira a su color, con algún retal suelto
+        const r = rng(), dd = val(hoja * 5.3 + 2, 7.7, 1.1); if (r < 0.05) tmp.copy(extra[0]); else if (T && dd > 0.25) tmp.lerp(extra[0], 0.55); else if (T && dd < -0.3) tmp.lerp(col[(T % 4) + 1], 0.6);
+      }
+      const lam = rng() < civN * (T === 1 || T === 2 ? 1.6 : T === 0 ? 0 : 0.35) ? rng.range(0.55, 1) * (v.civ === 1 ? 0.25 : 1) : 0;
+      const i3 = [idx[f * 3], idx[f * 3 + 1], idx[f * 3 + 2]], area2 = a.subVectors(pos[i3[1]], pos[i3[0]]).cross(b.subVectors(pos[i3[2]], pos[i3[0]])).length();
+      for (let k = 0; k < 3; k++) {
+        const o = f * 3 + k, p = pos[i3[k]], d = P[i3[k]];
+        A.position.set([p.x, p.y, p.z], o * 3); A.uv.set([d.dot(u), d.dot(w)], o * 2); A.aCol.set([tmp.r, tmp.g, tmp.b], o * 3);
+        A.aBar[o * 3 + k] = area2 / pos[i3[(k + 1) % 3]].distanceTo(pos[i3[(k + 2) % 3]]); // altura del triángulo: interpolada da la distancia a la arista
+        A.aPl.set([pl[f * 3], pl[f * 3 + 1], pl[f * 3 + 2]], o * 3); A.aCara.set([az, hoja, T === 0 ? 0 : T, lam], o * 4); A.aMar[o] = marV[i3[k]];
+      }
+    }
+    const geo = track(new THREE.BufferGeometry()); for (const [k, arr] of Object.entries(A)) geo.setAttribute(k, new THREE.BufferAttribute(arr, arr.length / nv));
+    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const comunes = { uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uTime: ctx.uTime, uCivColor: { value: C(v.civColor) } };
+    const mat = track(new THREE.ShaderMaterial({ vertexShader: SUELO_VERT, fragmentShader: inc(SUELO_FRAG), defines: { PAPEL: v.p, FIBRA: N < 2 ? 1 : 0 }, uniforms: { ...comunes, uOro: { value: C(v.oro) }, uCiv: { value: v.civ }, uOla: { value: new THREE.Vector3(...v.ola) } } }));
+    const suelo = new THREE.Mesh(geo, mat); root.add(suelo);
+
+    // 3 · figuras plegadas
+    const figura = (lista, n, defs, nombre, pon) => {
+      if (!n) return; const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lista), 3));
+      const m = track(new THREE.ShaderMaterial({ vertexShader: FIG_VERT, fragmentShader: inc(FIG_FRAG), side: THREE.DoubleSide, defines: { GRULLA: 0, BALANCEO: 0, ...defs }, uniforms: comunes }));
+      const im = track(new THREE.InstancedMesh(g, m, n)), cc = new Float32Array(n * 4); pon(im, cc, g); g.setAttribute('aCol', new THREE.InstancedBufferAttribute(cc, 4)); im.frustumCulled = false; im.name = nombre; root.add(im);
+    };
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), pp = new THREE.Vector3();
+    const plantar = (im, i, f, esc, hundir = 0, recto = 0) => {
+      const n = cen[f].clone().normalize(); Q.setFromUnitVectors(Y, recto ? n : n.clone().lerp(norm[f], 0.6).normalize()); Q2.setFromAxisAngle(Y, rng() * 6.283); Q.multiply(Q2);
+      pp.copy(cen[f]).addScaledVector(n, -hundir * esc); S.setScalar(esc); M.compose(pp, Q, S); im.setMatrixAt(i, M);
+    };
+    const pinta = (cc, i, c, luz = 0) => cc.set([c.r, c.g, c.b, luz], i * 4);
+    const mult = [1, 0.7, 0.4][N];
+    const nG = v.bandadas * [9, 7, 4][N];
+    figura(GRULLA, nG, { GRULLA: 1 }, 'grullas', (im, cc, g) => {
+      const E = new Float32Array(nG * 3), I0 = new Float32Array(nG * 3), F = new Float32Array(nG * 4), por = nG / v.bandadas; M.identity();
+      for (let bnd = 0; bnd < v.bandadas; bnd++) {
+        const eje = new THREE.Vector3(...rng.dir()); eje.y += 0.4; eje.normalize(); const ini = new THREE.Vector3(...rng.dir()); ini.addScaledVector(eje, -ini.dot(eje)).normalize();
+        const vel = rng.range(0.035, 0.06) * rng.sign(), alto = rng.range(1.17, 1.3), esc = rng.range(0.05, 0.068), tono = rng.pick([col[4], col[4], C(v.oro), C(ctx.hsl(v.grullaHue + bnd * 0.13, 0.65, 0.66)), col[1]]);
+        for (let k = 0; k < por; k++) { // en uve, como mandan los cánones
+          const lado = k === 0 ? 0 : k % 2 ? 1 : -1, fila = Math.ceil(k / 2), i = bnd * por + k;
+          const d = ini.clone().applyAxisAngle(eje, -Math.sign(vel) * fila * 0.085).addScaledVector(eje, lado * fila * 0.075 + rng.range(-0.012, 0.012)).normalize();
+          E.set([eje.x, eje.y, eje.z], i * 3); I0.set([d.x, d.y, d.z], i * 3); F.set([rng(), alto + rng.range(-0.012, 0.012), vel, esc * rng.range(0.9, 1.08)], i * 4); pinta(cc, i, tono); im.setMatrixAt(i, M);
+        }
+      }
+      g.setAttribute('aEje', new THREE.InstancedBufferAttribute(E, 3)); g.setAttribute('aIni', new THREE.InstancedBufferAttribute(I0, 3)); g.setAttribute('aCfg', new THREE.InstancedBufferAttribute(F, 4));
+    });
+    const elige = (l, n) => Array.from({ length: Math.min(n, l.length) }, () => l[Math.floor(rng() * l.length)]);
+    const barcos = elige(sitios.mar.filter(f => marV[idx[f * 3]] && marV[idx[f * 3 + 1]]), Math.round((v.civ >= 2 ? 26 : 13) * mult));
+    figura(BARCO, barcos.length, { BALANCEO: 1 }, 'barcos', (im, cc) => barcos.forEach((f, i) => { plantar(im, i, f, rng.range(0.055, 0.085), 0.02, 1); pinta(cc, i, rng.pick([col[4], col[1], C(v.oro)]), v.civ >= 2 ? 0.35 : 0); }));
+    const pinos = elige(sitios.tierra, Math.round(150 * mult));
+    figura(PINO, pinos.length, {}, 'pinos', (im, cc) => pinos.forEach((f, i) => { plantar(im, i, f, rng.range(0.03, 0.055), 0.12); pinta(cc, i, col[rng.chance(0.75) ? 3 : 2].clone().offsetHSL(rng.range(-0.03, 0.03), 0, rng.range(-0.04, 0.07))); }));
+    const flores = elige(sitios.tierra, Math.round(46 * mult));
+    figura(FLOR, flores.length, {}, 'flores', (im, cc) => flores.forEach((f, i) => { plantar(im, i, f, rng.range(0.045, 0.075), 0.02); pinta(cc, i, rng.pick([C(v.oro), col[4], col[1], C(ctx.hsl(v.grullaHue, 0.7, 0.68))])); }));
+    const casas = v.civ >= 1 ? elige(sitios.tierra.concat(sitios.tierra, sitios.alto), Math.round([0, 6, 34, 80, 120, 170][v.civ] * mult)) : [];
+    figura(CASA, casas.length, {}, 'casas', (im, cc) => casas.forEach((f, i) => { plantar(im, i, f, rng.range(0.032, 0.06), 0.12, 1); pinta(cc, i, rng.pick([col[4], col[1], C(v.oro)]), v.civ === 1 ? 0 : rng.range(0.5, 1)); }));
+    // nubes de papel recortado
+    const oct = track(new THREE.IcosahedronGeometry(1, 0)), lista = []; { const o = oct.attributes.position; for (const [x, y, z, s] of [[0, 0, 0, 0.5], [0.52, -0.06, 0.05, 0.36], [-0.5, -0.08, -0.04, 0.38], [0.1, 0.14, -0.2, 0.34]]) for (let i = 0; i < o.count; i++) lista.push(o.getX(i) * s + x, Math.max(-0.16, o.getY(i) * s * 0.72 + y), o.getZ(i) * s + z); }
+    const nN = Math.round(v.nubes * (N === 2 ? 0.6 : 1));
+    figura(lista, nN, {}, 'nubes', (im, cc) => { for (let i = 0; i < nN; i++) { const d = rng.dir(); d[1] *= 0.75; pp.set(...d).normalize(); Q.setFromUnitVectors(Y, pp); Q2.setFromAxisAngle(Y, rng() * 6.283); Q.multiply(Q2); S.setScalar(rng.range(0.1, 0.17)); M.compose(pp.multiplyScalar(rng.range(1.2, 1.27)), Q, S); im.setMatrixAt(i, M); pinta(cc, i, col[4]); } });
+    // farolillos que suben al cielo
+    const nL = Math.round([0, 0, 24, 90, 150, 240][v.civ] * mult);
+    if (nL) {
+      const pf = new Float32Array(nL * 3), df = new Float32Array(nL * 4), focos = elige(sitios.tierra.length ? sitios.tierra : sitios.alto, 9);
+      for (let i = 0; i < nL; i++) { pp.copy(cen[rng.pick(focos)]).normalize().addScaledVector(t.set(...rng.dir()), 0.2).normalize(); pf.set([pp.x, pp.y, pp.z], i * 3); df.set([rng(), rng(), rng(), rng()], i * 4); }
+      const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pf, 3)); g.setAttribute('aD', new THREE.BufferAttribute(df, 4)); const uPx = { value: 400 }, tam = new THREE.Vector2();
+      const pts = new THREE.Points(g, track(new THREE.ShaderMaterial({ vertexShader: FAROL_VERT, fragmentShader: FAROL_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: ctx.uTime, uPx, uCivColor: { value: C(v.civColor) } } })));
+      pts.onBeforeRender = (r) => { const rt = r.getRenderTarget(); uPx.value = (rt ? rt.height : r.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; };
+      pts.frustumCulled = false; pts.renderOrder = 5; pts.name = 'farolillos'; root.add(pts);
+    }
+    return { root, mesh: suelo };
+  },
+};
+
+})();
+
+/* ---- tipo: acuarela ---- */
+const t_acuarela = (() => {
+// Mundo acuarela · juego y arte
+// Un planeta pintado a mano. El color se calcula como pigmento sobre papel (cuanto más pigmento, más oscuro y más
+// saturado), con bordes donde se acumula, floraciones de agua y grano fijo al papel, no al planeta. Alrededor asoma
+// el borde rasgado de la hoja con salpicaduras y lápiz, y sobre él crecen árboles, casas y globos de cuento.
+// Cuatro técnicas: acuarela, gouache, lápices de colores y pastel.
+
+const VARS = [
+  {
+    id: 'acuarela', t: 0, nombre: 'Acuarela clásica', peso: 34, tecnica: 'mojado sobre mojado',
+    pals: [ // mar hondo, mar claro, tierra, bosque, cumbre · sombra · acento
+      { c: [0x2f62c8, 0x4fb6d8, 0xe0a94a, 0x5c9c50, 0xb06a9a], s: 0x3c3f96, a: 0xe85a6a, papel: 0xf6efe0 },
+      { c: [0x5a48c0, 0xa88ae8, 0xf0a0b4, 0x8a5cb0, 0xf0c070], s: 0x3a2f86, a: 0xff7a9a, papel: 0xf8eff2 },
+      { c: [0x1f7f92, 0x72cfc0, 0xf0b070, 0xd86a5a, 0x7a5a9a], s: 0x2f4488, a: 0xf2c040, papel: 0xf5f0e2 },
+    ],
+  },
+  {
+    id: 'gouache', t: 1, nombre: 'Gouache', peso: 24, tecnica: 'capas opacas y pincel plano',
+    pals: [
+      { c: [0x274f8c, 0x3f8cb4, 0xf0c27a, 0x4f8f68, 0xf4ead4], s: 0x2a2a66, a: 0xf0643c, papel: 0xf2e8d2 },
+      { c: [0x3d2f78, 0x7259b8, 0xf2a6b8, 0xb24f8a, 0xffe9d8], s: 0x241a56, a: 0xffc04a, papel: 0xf4e8ea },
+      { c: [0x1f5a5c, 0x3f9a8c, 0xe8a65a, 0xc05a44, 0xf8e6c4], s: 0x1c2c58, a: 0xf4e07a, papel: 0xf4ead6 },
+    ],
+  },
+  {
+    id: 'lapices', t: 2, nombre: 'Lápices de colores', peso: 22, tecnica: 'trazo a trazo, sin prisa',
+    pals: [
+      { c: [0x2f56c0, 0x3fa0d0, 0xe88a3c, 0x3f9a4c, 0xa04a8c], s: 0x33348c, a: 0xe03a4a, papel: 0xf7f1e4 },
+      { c: [0x6a3cc0, 0xb060d8, 0xf0608a, 0x4a7ac8, 0xe8a030], s: 0x3a2480, a: 0x2fa88a, papel: 0xf8f1ee },
+    ],
+  },
+  {
+    id: 'pastel', t: 3, nombre: 'Pastel', peso: 20, tecnica: 'polvo de color y la yema del dedo',
+    pals: [
+      { c: [0x6f86d8, 0x9cc8e8, 0xf4b8a0, 0xa8cf9a, 0xfff0d8], s: 0x4a4694, a: 0xf08ab0, papel: 0xb8a6b4 },
+      { c: [0x8f70cc, 0xc8a8ec, 0xf8b8d0, 0xf0c890, 0xfff2e4], s: 0x3f3480, a: 0xffe08a, papel: 0x8a7fa4 },
+      { c: [0x4f9aa0, 0x98d4c8, 0xf6c88c, 0xe08c84, 0xfff4dc], s: 0x32406e, a: 0xf4a45c, papel: 0x9aa8a4 },
+    ],
+  },
+];
+
+const VERT = /* glsl */`
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVista;varying vec4 vCen;
+void main(){
+  vObj=position;vWorldN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vWorldPos=w.xyz;vec4 mv=viewMatrix*w;vVista=mv.xyz;
+  vCen=vec4((viewMatrix*modelMatrix*vec4(0.0,0.0,0.0,1.0)).xyz,length(modelMatrix[0].xyz));gl_Position=projectionMatrix*mv;
+}`;
+
+// Coordenadas del papel: pegadas a la pantalla, con el planeta en el centro y radio 1
+const PINTURA = /* glsl */`
+uniform vec3 uPapel;uniform vec3 uSombra;
+vec2 enPapel(vec3 v,vec4 c){return (v.xy/-v.z-c.xy/-c.z)*(-c.z)/c.w;}
+vec3 pig(vec3 c,float d){return pow(clamp(c,vec3(0.012),vec3(1.0)),vec3(clamp(d,0.0,8.0)));}      // pigmento transparente: d = carga
+float cu(float x){return x*x;}
+float raya(float x,float dens){float w=fwidth(x);float t=abs(fract(x)-0.5)*2.0;return mix(smoothstep(1.0-dens-w,1.0-dens+w,t),dens,smoothstep(0.35,0.8,w));}
+`;
+
+const FRAG = /* glsl */`
+uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uC4;uniform vec3 uAc;uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;
+uniform float uTime;uniform float uEsc;uniform float uMar;uniform float uCas;uniform float uNub;uniform float uCiv;
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVista;varying vec4 vCen;
+#RUIDO
+#UTIL
+#CIUDAD
+#PINTURA
+void main(){
+  vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
+  vec2 pa=enPapel(vVista,vCen);float fp=length(fwidth(pa));
+  float g1=snoise(vec3(pa*30.0,1.7));float g2=FINO>0?snoise(vec3(pa*78.0,4.1))*(1.0-smoothstep(0.004,0.012,fp)):0.0;float gr=g1*0.55+g2*0.6;
+  vec3 p=n*uEsc+uOff;vec2 w=vec2(snoise(p*0.9+3.1),snoise(p*0.9+17.7));
+  float h=fbm(p+vec3(w*0.55,w.x*0.3),OA)+0.018*g1-uMar;               // > 0: tierra
+  float a=fbm(p*1.8+11.0+vec3(w.yx*0.45,0.0),OB);
+  float casq=smoothstep(uCas-0.05,uCas+0.02,abs(n.y)+0.10*a);
+  float ti=smoothstep(-0.008,0.008,h);
+  vec3 cM=mix(uC0,uC1,smoothstep(-0.38,0.02,h+a*0.25));vec3 cT=mix(uC2,uC3,smoothstep(-0.12,0.22,a+w.x*0.18));cT=mix(cT,uC4,smoothstep(0.24,0.42,h+a*0.1));
+  vec3 c=mix(cM,cT,ti);
+  // luz: aguadas de sombra con el borde mojado, nunca negro
+  float dl=dot(N,L)+0.10*w.y+0.045*g1;
+  float s1=smoothstep(0.34,0.20,dl);float s2=smoothstep(0.02,-0.12,dl+0.10*a);
+  vec3 r;vec3 luz=mix(uLightColor,vec3(0.86,0.88,1.0),s2);
+  float som=s1*0.55+s2*0.80;
+  #if TEC==0
+    // floraciones: el agua empuja el pigmento y lo deja en un cerco
+    vec3 v=voronoi(n*2.3+uOff+vec3(w*0.22,0.0)+0.055*g1);float rr=v.x+0.05*a;float fl=step(0.42,v.z);
+    float D=0.56+0.55*a+fl*(0.62*exp(-cu((rr-0.40)*15.0))-0.34*smoothstep(0.42,0.08,rr));
+    D+=0.95*exp(-abs(h)*30.0)*smoothstep(0.0,0.02,abs(h));                 // el pigmento se acumula en la orilla
+    float ve=a-0.10;D+=ti*(smoothstep(0.0,0.012,ve)*0.26+0.36*exp(-ve*46.0)*step(0.0,ve));   // segunda capa, ya seca la primera
+    float hueco=smoothstep(0.004,0.016,abs(h)+0.004*g2)*(1.0-casq);
+    D*=(1.0+0.42*gr);D=max(D,0.10);
+    r=uPapel*mix(vec3(1.0),pig(c,D*0.86),hueco);
+    r=mix(r,uPapel*pig(uC1,0.22+0.2*gr),casq);
+    float Ds=som+0.42*exp(-cu((dl-0.20)*20.0))+0.38*exp(-cu((dl+0.12+0.10*a)*17.0));
+    r*=pig(uSombra,Ds*(0.72+0.22*gr));
+  #elif TEC==1
+    // gouache: planos opacos, cerdas del pincel y tres luces
+    float ce=snoise(n*vec3(3.0,24.0,3.0)+vec3(w*1.4,0.0));float hh=h+0.030*ce;float aa=0.010;
+    c=uC0;c=mix(c,uC1,smoothstep(-0.20-aa,-0.20+aa,hh));c=mix(c,mix(uC1,vec3(1.0),0.55),smoothstep(-0.045-aa,-0.045+aa,hh));
+    c=mix(c,uC2,smoothstep(-aa,aa,hh));c=mix(c,uC3,smoothstep(0.11-aa,0.11+aa,hh+0.10*a));c=mix(c,mix(uC3,uC2,0.45)*0.86,smoothstep(0.24-aa,0.24+aa,hh+0.08*a));c=mix(c,uC4,smoothstep(0.36-aa,0.36+aa,hh));
+    c=mix(c,uC4,casq);float dd=dl+0.07*ce;
+    float b1=smoothstep(0.40,0.36,dd),b2=smoothstep(0.08,0.04,dd),b3=smoothstep(-0.20,-0.25,dd);
+    r=c*(0.80+0.11*ce+0.05*g1);r=mix(r,r*pig(uSombra,0.26),b1);r=mix(r,r*pig(uSombra,0.46),b2);r=mix(r,r*pig(uSombra,0.34),b3);
+    float luces=smoothstep(0.80,0.84,dd+0.05*ce);r=mix(r,min(c*1.16+0.08,vec3(0.9)),luces*0.6);
+  #elif TEC==2
+    // lápices: tres tramas que siguen la forma; la presión manda
+    float to=clamp(0.52+0.42*a+0.34*exp(-abs(h)*22.0)+som*0.55,0.12,1.0)*(1.0-casq*0.75);
+    float t1=0.55*snoise(n*5.0+uOff);float x1=dot(n,normalize(vec3(0.25,1.0,0.3)))*58.0+t1;float x2=dot(n,normalize(vec3(1.0,0.35,-0.4)))*54.0-t1;float x3=dot(n,normalize(vec3(-0.5,0.7,1.0)))*50.0+t1*0.7;
+    float gg=0.72+0.55*gr;
+    float k1=raya(x1,clamp(to*1.05,0.0,0.92));float k2=raya(x2,clamp((to-0.30)*1.15,0.0,0.85));float k3=raya(x3,clamp((to-0.62)*1.3,0.0,0.8));
+    vec3 c2=mix(cT.gbr*0.5+cT*0.5,cM.brg*0.35+cM*0.65,1.0-ti);
+    r=uPapel*pig(c,0.20+0.10*gr);r*=mix(vec3(1.0),pig(c,1.0),k1*gg);r*=mix(vec3(1.0),pig(c2,0.72),k2*gg);r*=mix(vec3(1.0),pig(mix(c,uSombra,0.65),0.9),k3*gg);
+    r*=pig(uSombra,s2*(0.52+0.2*k2)+s1*0.16*k2);
+  #else
+    // pastel: polvo de color que solo se agarra al relieve del papel
+    float ci=0.5+0.5*snoise(n*vec3(7.0,15.0,7.0)+vec3(w*2.0,1.0));
+    c=mix(cM,cT,smoothstep(-0.05,0.05,h+0.03*g2));c=mix(c,uC4,casq);c=mix(c,c*1.12+0.05,ci*0.5);
+    float ag=smoothstep(-0.62,0.18,gr+0.55+0.30*a-0.22*ci);
+    r=mix(uPapel*0.52,c*0.84,ag);r=mix(r,r*pig(uSombra,0.62),s1*0.75);r=mix(r,mix(uSombra*0.55,r*pig(uSombra,0.9),0.62),s2*(0.75+0.25*ag));
+    r+=uAc*0.10*exp(-cu((dl-0.16)*5.5))*ag;                           // un difuminado cálido en el terminador
+  #endif
+  // nubes: pinceladas de blanco con las cerdas marcadas
+  float gi=uTime*0.012;float cs=cos(gi),sn=sin(gi);vec3 q=vec3(n.x*cs-n.z*sn,n.y+0.05*w.x,n.x*sn+n.z*cs);
+  float nb=snoise(q*vec3(1.5,4.4,1.5)+uOff.zxy)+0.34*snoise(q*vec3(4.0,38.0,4.0)+uOff);
+  float nu=smoothstep(uNub,uNub+(TEC==1?0.05:0.20),nb);float bo=smoothstep(uNub-0.16,uNub,nb)*(1.0-nu);
+  vec3 bl=uPapel*(TEC==3?1.25:1.06);r*=1.0-0.16*bo;
+  r=mix(r,bl*pig(uSombra,som*0.66)*(1.0+0.05*gr),nu*(TEC==2?0.72:0.9)*(TEC==0?0.92+0.2*gr:1.0));
+  // lápiz: contorno que tiembla, repasado a trozos, y costas insinuadas
+  float b=sqrt(max(1.0-cu(max(dot(N,V),0.0)),0.0));vec2 an=normalize(pa+1e-5);
+  float te=snoise(vec3(an*2.6,7.0+uOff.x)),tf=snoise(vec3(an*9.0,2.0));
+  float la=mxLinea(b-0.984-0.006*te-0.002*tf,0.0032)+mxLinea(b-0.962+0.010*tf,0.0020)*smoothstep(0.05,0.35,te);
+  la+=mxLinea(h,0.0045)*smoothstep(0.0,0.4,snoise(n*3.0+4.0))*0.55*(TEC==1?0.0:1.0);
+  r*=mix(vec3(1.0),vec3(0.30,0.27,0.36),clamp(la,0.0,1.0)*(0.62+0.25*g2)*(TEC==1?0.4:1.0));
+  r*=luz*(0.80+0.10*clamp(dl,0.0,1.0));
+  if(uCiv>1.5){float ci=min(civLights(n,min(uCiv,3.0),uOff),1.0)*ti*(1.0-nu);r=mix(r,uCivColor*1.25,ci*s2*0.75);}
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// La hoja: borde rasgado, manchas que se salieron y salpicaduras
+const HOJA_VERT = /* glsl */`
+varying vec3 vVista;varying vec4 vCen;
+void main(){
+  vec4 c=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);float R=length(modelMatrix[0].xyz);vCen=vec4(c.xyz,R);
+  c.xy+=position.xy*1.75*R;vVista=c.xyz;gl_Position=projectionMatrix*c;
+}`;
+const HOJA_FRAG = /* glsl */`
+uniform vec3 uC0;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uAc;uniform vec3 uOff;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uGrosor;varying vec3 vVista;varying vec4 vCen;
+#RUIDO
+#PINTURA
+void main(){
+  vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;vec3 d=ce/(b*vCen.w+1e-5);
+  if(b>1.62)discard;
+  vec2 pa=enPapel(vVista,vCen);float fb=fwidth(b)+0.002;
+  float ro=snoise(vec3(d.xy*1.7,uOff.x));float r2=snoise(vec3(d.xy*7.0,uOff.y))*0.5+snoise(vec3(pa*24.0,3.0))*0.5;
+  float an=1.0+uGrosor*(1.0+0.62*ro)+0.014*r2;                             // borde rasgado
+  float hoja=smoothstep(fb,-fb,b-an);float fibra=smoothstep(0.022,0.0,an-b);
+  vec3 L=normalize((viewMatrix*vec4(uLightDir,0.0)).xyz);float dl=dot(d,L);float s=smoothstep(0.25,-0.25,dl+0.06*r2);
+  float g=snoise(vec3(pa*30.0,1.7));
+  // color que se salió de la línea
+  float m=snoise(vec3(pa*2.4,uOff.z))+0.25*snoise(vec3(pa*7.0,uOff.x));float ma=smoothstep(0.30,0.36,m-(b-1.0)*2.2);float mb=exp(-abs(m-(b-1.0)*2.2-0.34)*26.0);
+  vec3 tin=mix(uC0,uC2,smoothstep(-0.3,0.3,snoise(vec3(pa*0.9,uOff.y))));
+  vec3 c=uPapel*mix(vec3(1.0),pig(tin,0.55+0.7*mb+0.25*g),ma*step(1.0,b));
+  c=mix(c,uPapel*1.05,fibra*0.7);
+  float al=hoja;
+  // salpicaduras: gotas sueltas, unas en el papel y otras flotando
+  float zo=smoothstep(0.05,0.75,snoise(vec3(d.xy*1.3,uOff.z+5.0))+0.15)*smoothstep(1.60,1.10,b);
+  vec3 v=voronoi(vec3(pa*7.5,uOff.x));float ra=0.05+0.20*fract(v.z*7.3)*fract(v.z*3.1);float gd=v.x-ra-0.35*abs(uOff.z-floor(uOff.z)-0.5)*0.05;
+  float go=smoothstep(fb*7.5,-fb*7.5,gd)*step(1.0-zo*0.72,v.z)*zo;vec3 gc=v.z*7.0-floor(v.z*7.0)<0.4?uC3:v.z*7.0-floor(v.z*7.0)<0.7?uAc:uC0;
+  vec3 gotas=uPapel*pig(gc,0.75+0.8*exp(gd*30.0));
+  if(TEC!=2){c=mix(c,gotas,go);al=max(al,go*0.95);}
+  c*=pig(uSombra,s*0.95)*mix(uLightColor,vec3(0.86,0.88,1.0),s)*0.86;
+  if(al<0.01)discard;
+  gl_FragColor=vec4(c,al);
+  #include <colorspace_fragment>
+}`;
+
+// Recortables: árboles, casas, faros, flores y globos, dibujados en un cuadrado que mira a cámara
+const REC_VERT = /* glsl */`
+attribute vec3 aDir;attribute vec4 aQ;attribute vec3 aCol;attribute vec2 aE;uniform float uTime;varying vec2 vU;varying vec4 vQ;varying vec3 vCol;varying vec3 vRad;
+void main(){
+  vU=aE;vQ=aQ;vCol=aCol;float R=length(modelMatrix[0].xyz);vec3 d=aDir;float alt=0.985;
+  if(aQ.y>4.5){float a=uTime*0.012*(0.6+aQ.z)+aQ.z*40.0;float c=cos(a),s=sin(a);d=vec3(d.x*c-d.z*s,d.y,d.x*s+d.z*c);alt=1.13+0.09*fract(aQ.z*7.7)+0.008*sin(uTime*0.5+aQ.z*30.0);}
+  vec3 up=normalize(mat3(modelMatrix)*d);vec3 b=(modelMatrix*vec4(d*alt,1.0)).xyz;vRad=up;
+  vec3 V=normalize(cameraPosition-b);vec3 camUp=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  if(aQ.y>4.5)up=normalize(up*0.25+camUp);else up=normalize(up+camUp*0.30);
+  vec3 si=normalize(cross(up,V));float me=aQ.y<4.5?0.05*sin(uTime*0.7+aQ.z*50.0)*aE.y*step(aQ.y,1.5):0.0;
+  b+=(si*(aE.x+me)+up*aE.y)*aQ.x*R;gl_Position=projectionMatrix*viewMatrix*vec4(b,1.0);
+}`;
+const REC_FRAG = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;uniform vec3 uAc;varying vec2 vU;varying vec4 vQ;varying vec3 vCol;varying vec3 vRad;
+#RUIDO
+#PINTURA
+float caja(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c)-h;return max(d.x,d.y);}
+void main(){
+  vec2 u=vU;float t=vQ.y;float az=vQ.z*37.0;float tr=0.035*snoise(vec3(u*3.0,az));float d=1.0;float d2=1.0;vec3 c2=uAc;float luz=0.0;float lin=1.0;
+  if(t<0.5){float an=atan(u.y-0.86,u.x);d=length((u-vec2(0.0,0.86))*vec2(1.0,1.06))-0.46-0.05*sin(an*5.0+az)-tr;d2=caja(u,vec2(0.0,0.28),vec2(0.045,0.28));c2=vec3(0.32,0.2,0.14);}
+  else if(t<1.5){float y=clamp((u.y-0.18)/1.25,0.0,1.0);d=max(abs(u.x)-0.42*(1.0-y)*(0.72+0.28*fract(y*3.0+0.001))-tr*0.6,max(0.18-u.y,u.y-1.43));d2=caja(u,vec2(0.0,0.1),vec2(0.05,0.12));c2=vec3(0.32,0.2,0.14);}
+  else if(t<2.5){ // casa con tejado
+    d=caja(u,vec2(0.0,0.30),vec2(0.40,0.32))-tr*0.4;float y=(u.y-0.58)/0.42;d2=max(abs(u.x)-0.56*(1.0-y)-0.02,max(-y*0.42,(y-1.0)*0.42));c2=vCol*vec3(0.9,0.45,0.4)+vec3(0.12,0.0,0.0);
+    luz=max(step(caja(u,vec2(-0.17,0.34),vec2(0.09,0.10)),0.0),step(caja(u,vec2(0.18,0.24),vec2(0.09,0.20)),0.0));lin=min(abs(caja(u,vec2(-0.17,0.34),vec2(0.09,0.10))),abs(caja(u,vec2(0.18,0.24),vec2(0.09,0.20))));
+  }else if(t<3.5){ // faro o torre
+    float an=mix(0.22,0.13,clamp(u.y/1.15,0.0,1.0));d=max(abs(u.x)-an-tr*0.4,max(-u.y,u.y-1.15));d2=max(abs(u.x)-0.20*(1.0-max((u.y-1.32)/0.22,0.0)),max(1.15-u.y,u.y-1.52));
+    luz=step(caja(u,vec2(0.0,1.24),vec2(0.12,0.08)),0.0)+step(length(u-vec2(0.0,0.62))-0.055,0.0)+step(length(u-vec2(0.0,0.30))-0.055,0.0);lin=abs(fract(u.y*2.6)-0.5)*0.4+0.02;
+  }else if(t<4.5){float an=atan(u.y-0.72,u.x);float r=length(u-vec2(0.0,0.72));d=r-0.23-0.12*cos(an*5.0+az)-tr;d2=caja(u,vec2(0.02*sin(u.y*6.0),0.26),vec2(0.028,0.27));c2=vec3(0.2,0.42,0.2);luz=step(r,0.09)*0.35;}
+  else{ // globo
+    float r=length((u-vec2(0.0,0.95))*vec2(1.0,0.88));d=r-0.44;d=min(d,max(abs(u.x)-0.10-0.5*max(u.y-0.45,0.0),max(0.44-u.y,u.y-0.72)));d2=caja(u,vec2(0.0,0.20),vec2(0.10,0.07));c2=vec3(0.42,0.26,0.16);
+    float cu=min(abs(abs(u.x)-0.09),1.0);if(u.y<0.46&&u.y>0.26&&cu<0.014)d2=-0.01;luz=0.25*smoothstep(0.5,0.0,length(u-vec2(0.0,0.56)));
+  }
+  float df=min(d,d2);float w=fwidth(df)+0.004;if(df>0.055)discard;                 // reborde de papel, como un recortable
+  float dia=dot(vRad,normalize(uLightDir));float s=smoothstep(0.22,-0.12,dia+tr);
+  vec3 c=uPapel*1.02;
+  float lad=0.72+0.5*smoothstep(-0.4,0.5,u.x*sign(viewMatrix[0][0]*uLightDir.x+0.001)*-1.0)+0.4*snoise(vec3(u*2.2,az+4.0));
+  vec3 f1=uPapel*pig(vCol,TEC==1?0.9:lad+0.8*exp(d*26.0)),f2=uPapel*pig(c2,0.8+0.5*exp(d2*26.0));
+  if(t>4.5&&t<5.5&&d<0.0&&u.y>0.5)f1=mix(f1,uPapel*pig(uAc,0.8),step(0.5,fract(u.x*3.4/(0.35+sqrt(max(0.2-cu(u.y-0.95),0.02)))+0.25)));
+  c=mix(c,f1,smoothstep(w,-w,d));c=mix(c,f2,smoothstep(w,-w,d2));
+  float lz=min(abs(d),abs(d2));if(d2<0.0)lz=abs(d2);c*=mix(1.0,0.36,smoothstep(0.022+w,0.010,min(lz,lin)));
+  c*=pig(uSombra,s*1.0)*mix(uLightColor,vec3(0.86,0.88,1.0),s)*0.88;
+  c=mix(c,uCivColor*mix(0.62,1.45,s),clamp(luz,0.0,1.0)*step(0.5,vQ.w));
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+
+return {
+  id: 'acuarela',
+  nombre: 'Mundo acuarela',
+  familia: 'ludico',
+  zonas: ['habitable'],
+  peso: 6,
+  descripcionCorta: 'Pintado a mano, con el lápiz todavía asomando y alguna gota fuera de la línea.',
+  epitetos: ['de Acuarela', 'el Pintado', 'de los Bordes Mojados', 'a Mano Alzada', 'de Cuento', 'del Papel en Blanco', 'el Abocetado', 'de la Segunda Capa'],
+  radioKm: [900, 4200],
+  lunas: [0, 3],
+  lunaPesos: { rocosa: 4, helada: 3, oceano: 2, exotica: 2 },
+  civilizacion: [22, 10, 30, 22, 10, 6],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso]));
+    const pal = rng.pick(V.pals), [c0, c1, c2, c3, c4] = pal.c;
+    const mar = rng.range(-0.12, 0.13), capas = rng.int(3, 14), agua = rng.pick(['un vaso', 'dos vasos y medio', 'un bote de mermelada', 'una tetera entera']);
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(6, 26)), gravedad: +rng.range(0.18, 0.7).toFixed(2), duracionDia: +rng.range(16, 34).toFixed(1), habitabilidad: rng.int(45, 88),
+        radioKm: Math.round(rng.range(900, 4200)),
+        atmosfera: 'húmeda y limpia, con olor a papel mojado',
+        descripcion: [
+          'Todavía se ve el lápiz por debajo. Nadie se ha atrevido a borrarlo.',
+          'El cielo se moja, el color corre y a la mañana siguiente hay una bahía nueva cerca de {lugar}.',
+          'Aquí no hay fronteras: hay bordes donde el pigmento se paró a descansar.',
+          'Si te acercas mucho, se nota el grano del papel. Si te acercas más, alguien te pide que no toques, que está fresco.',
+          'Las sombras son azules porque el negro, dicen, es de mala educación.',
+          'Tiene el tamaño justo para caber en una página doble de un cuento.',
+          'Le cayó una gota fuera de la línea y decidieron que era un archipiélago.',
+        ],
+        lugares: ['la Bahía Sin Secar', 'el Bosque de Dos Verdes', 'la Página de al Lado', 'el Cerco del Vaso', 'las Colinas del Boceto', 'el Cabo de la Gota', 'el Margen Izquierdo'],
+        leyendas: [
+          'Dicen que en {lugar} hay una firma pequeñita, abajo a la derecha, y que cambia cada vez que alguien la encuentra.',
+          'Los viajeros que se duermen en {lugar} se despiertan un poco más coloridos.',
+          'Un pintor lo empezó un domingo por la tarde; el planeta sigue esperando a que se decida con el cielo.',
+          'En {lugar} hay un hueco blanco que nadie pinta: es para quien venga después.',
+          'Quien moja un dedo en su mar puede corregir una sola cosa del paisaje. Casi todos corrigen una nube.',
+        ],
+        civFrases: [
+          'Sus pueblos son de cuento: tejados torcidos, chimeneas con humo y siempre alguien en la ventana.',
+          'Viajan en globo porque así se ve mejor el dibujo.',
+          'El ayuntamiento reparte agua limpia para los pinceles los lunes, miércoles y viernes.',
+          'Su farero enciende la luz con una pincelada amarilla y la apaga con un vaso de agua.',
+          'Resuelven las discusiones pintando encima. La isla ya va por la séptima capa.',
+        ],
+        extras: { Variante: V.nombre, 'Técnica': V.tecnica, Capas: `${capas}`, 'Agua gastada': agua },
+        superficie: {
+          caminable: true, plataforma: null, suelo: 'papel', paleta: [c1, c2, c3, c4, pal.papel], rugosidad: 0.3, relieve: 0.35,
+          biomas: ['pradera aguada', 'bosque de manchas', 'playa sin pintar'], liquido: { tipo: 'agua de aclarar pinceles', color: c0, nivel: +(0.42 + mar).toFixed(2) },
+          cielo: { dia: base.hsl(0.57, 0.5, 0.8), horizonte: pal.papel, noche: pal.s, estrellasDeDia: false }, niebla: { color: pal.papel, densidad: 0.22 }, luzAmbiente: c1,
+          emisivo: null, flora: ['arboles redondos', 'flores a brochazos', 'pradera de trazos'], rocas: ['cantos difuminados', 'torres de faro', 'cupulas torcidas'],
+          particulas: ['gotas de color'], clima: ['lluvia fina que corre los colores', 'niebla blanca'], sonido: ['pincel en un vaso', 'grillos'],
+          fauna: ['bandadas de trazos', 'pastadores de cuento'], vida: 0.55,
+        },
+      },
+      visual: {
+        t: V.t, pal: pal.c, som: pal.s, ac: pal.a, papel: pal.papel, mar, esc: rng.range(1.25, 2.1), cas: rng.range(0.8, 1.02), nub: rng.range(0.42, 0.66), off: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)],
+        grosor: rng.range(0.028, 0.06), arboles: rng.int(60, 130), pinos: rng.range(0.1, 0.8),
+        atmo: null, extent: 1.14, radioGravedad: 1.06, rings: 0.1, ringHue: rng(), spin: rng.range(0.03, 0.06), civColor: rng.pick([0xffd070, 0xffe08a, 0xffb868]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h);
+    const N = { alta: 0, media: 1, baja: 2 }[detail.nivel];
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#PINTURA', PINTURA);
+    const root = new THREE.Group(), [c0, c1, c2, c3, c4] = v.pal.map(C);
+    const papel = C(v.papel).multiplyScalar(0.92), comunes = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) }, uPapel: { value: papel }, uSombra: { value: C(v.som) }, uAc: { value: C(v.ac) }, uOff: { value: new THREE.Vector3(...v.off) },
+      uC0: { value: c0 }, uC1: { value: c1 }, uC2: { value: c2 }, uC3: { value: c3 }, uC4: { value: c4 },
+    };
+    const mat = track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: inc(FRAG), defines: { TEC: v.t, OA: [5, 4, 3][N], OB: [4, 3, 2][N], FINO: N < 2 ? 1 : 0 },
+      uniforms: { ...comunes, uEsc: { value: v.esc }, uMar: { value: v.mar }, uCas: { value: v.cas }, uNub: { value: v.nub }, uCiv: { value: v.civ } } }));
+    const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, detail.seg / 2)), mat); root.add(mesh);
+
+    const hg = track(new THREE.PlaneGeometry(2, 2)); hg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.8);
+    const hoja = new THREE.Mesh(hg, track(new THREE.ShaderMaterial({ vertexShader: HOJA_VERT, fragmentShader: inc(HOJA_FRAG), defines: { TEC: v.t }, transparent: true, depthWrite: false, uniforms: { ...comunes, uGrosor: { value: v.grosor } } })));
+    hoja.name = 'hoja'; hoja.renderOrder = 1;
+
+    // recortables de cuento
+    const G = { d: [], q: [], c: [], e: [], i: [] }; let nq = 0;
+    const pon = (dir, tam, tipo, col, viva = 1) => {
+      const z = rng(); for (const [x, y] of [[-0.72, -0.12], [0.72, -0.12], [0.72, 1.62], [-0.72, 1.62]]) { G.d.push(dir.x, dir.y, dir.z); G.q.push(tam, tipo, z, viva); G.c.push(col.r, col.g, col.b); G.e.push(x, y); }
+      const o = nq * 4; G.i.push(o, o + 1, o + 2, o, o + 2, o + 3); nq++;
+    };
+    const mult = [1, 0.65, 0.35][N], t = new THREE.Vector3(), bosques = Array.from({ length: 7 }, () => new THREE.Vector3(...rng.dir()));
+    const cerca = (lista, r) => t.copy(rng.pick(lista)).addScaledVector(new THREE.Vector3(...rng.dir()), rng.range(0.05, r)).normalize().clone();
+    const verdes = [c3, c3, c2, C(v.ac)];
+    for (let i = 0; i < Math.round(v.arboles * mult); i++) pon(cerca(bosques, 0.55), rng.range(0.05, 0.095), rng.chance(v.pinos) ? 1 : 0, rng.pick(verdes));
+    for (let i = 0; i < Math.round(34 * mult); i++) pon(new THREE.Vector3(...rng.dir()), rng.range(0.05, 0.085), 4, rng.pick([C(v.ac), c4, c2]), 1);
+    const nC = Math.round([0, 5, 26, 54, 84, 120][v.civ] * mult), pueblos = Array.from({ length: Math.max(1, Math.min(9, 2 + v.civ)) }, () => new THREE.Vector3(...rng.dir()));
+    for (let i = 0; i < nC; i++) pon(cerca(pueblos, 0.34), rng.range(0.055, 0.09), rng.chance(0.14) ? 3 : 2, rng.pick([C(v.papel), c2, C(v.ac), c4]), v.civ === 1 ? 0 : 1);
+    for (let i = 0; i < Math.round([0, 0, 4, 11, 18, 28][v.civ] * mult); i++) { const d = rng.dir(); d[1] *= 0.7; pon(new THREE.Vector3(...d).normalize(), rng.range(0.07, 0.115), 5, rng.pick([C(v.papel), c2, c1])); }
+    const rg = track(new THREE.BufferGeometry());
+    rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nq * 12), 3)); rg.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(G.d), 3)); rg.setAttribute('aQ', new THREE.BufferAttribute(new Float32Array(G.q), 4));
+    rg.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(G.c), 3)); rg.setAttribute('aE', new THREE.BufferAttribute(new Float32Array(G.e), 2)); rg.setIndex(G.i); rg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.4);
+    const rec = new THREE.Mesh(rg, track(new THREE.ShaderMaterial({ vertexShader: REC_VERT, fragmentShader: inc(REC_FRAG), defines: { TEC: v.t }, side: THREE.DoubleSide, uniforms: comunes })));
+    rec.name = 'recortables'; rec.renderOrder = 2; root.add(rec);
+    return { root, mesh, fixed: hoja };
+  },
+};
+
+})();
+
+/* ---- tipo: vitral ---- */
+const t_vitral = (() => {
+// Mundo vitral · juego y arte
+// Un globo hueco de vidrio emplomado. El sol lo atraviesa: la cara que le da la espalda es la que se enciende, como una
+// vidriera vista desde dentro al atardecer, y proyecta abanicos de color en el espacio. El plomo tiene relieve y cada
+// pieza una inclinación propia, así que los reflejos saltan de una a otra al girar.
+// Cuatro talleres: catedral (rosetones y ojivas), modernista (tallos y flores curvas), lámpara (flores y libélulas) y
+// vidrio de mar (piezas mates y redondas entre arena).
+
+const VARS = [
+  {
+    id: 'catedral', v: 0, nombre: 'Catedral', peso: 30, taller: 'maestros de rosetón',
+    pals: [ // cinco vidrios + plomo + remate
+      { c: [0x1c3fd0, 0xd8202c, 0xf2b01c, 0x1c9a5a, 0x7a2fd0], p: 0x17151c, r: 0xc89a48 },
+      { c: [0x5a20c8, 0xe02a86, 0x2f7ce8, 0xf6c23a, 0xb03cf0], p: 0x1a1522, r: 0xd0a860 },
+      { c: [0x0f6a8c, 0x20b8a8, 0xf08a28, 0xc82a3c, 0x2f50c8], p: 0x14171a, r: 0xb8a070 },
+    ],
+  },
+  {
+    id: 'modernista', v: 1, nombre: 'Modernista', peso: 25, taller: 'curvas de látigo y mucha savia',
+    pals: [
+      { c: [0x2f8a5c, 0xa8c84a, 0xf0c878, 0xe07a4a, 0x7ac8c0], p: 0x1c1a14, r: 0xc0a050 },
+      { c: [0x6a4ac0, 0xc88ae0, 0xf0b0c0, 0x5ab0c8, 0xf4d890], p: 0x1c1624, r: 0xc8a0d0 },
+      { c: [0x1f6a90, 0x58b8c8, 0xe8d8a0, 0xd86a80, 0x3f9a70], p: 0x14191e, r: 0xb0a878 },
+    ],
+  },
+  {
+    id: 'lampara', v: 2, nombre: 'Lámpara de flores', peso: 25, taller: 'mil trocitos y una bombilla',
+    pals: [
+      { c: [0xe8486a, 0xf6a03a, 0x2f8a54, 0x3f5ad0, 0xf6dc7a], p: 0x1e1812, r: 0xb8863c },
+      { c: [0xb85af0, 0xf07ac0, 0x3a9a80, 0x5a3ab8, 0xf8d0e0], p: 0x1c1420, r: 0xc09058 },
+      { c: [0xf0c030, 0xf0703a, 0x6aa83a, 0x2f90b0, 0xfff0b8], p: 0x1a1810, r: 0xa88040 },
+    ],
+  },
+  {
+    id: 'mar', v: 3, nombre: 'Vidrio de mar', peso: 20, taller: 'cien años de olas',
+    pals: [
+      { c: [0x5fc8b0, 0x8fe0d0, 0x3f8fc0, 0xf0ead8, 0xd89a50], p: 0xcdbb98, r: 0x9a8a6a },
+      { c: [0xb8a0f0, 0x8fd0e8, 0xf0c0dc, 0x6a8ad8, 0xf4f0ff], p: 0xb0a4c0, r: 0x8a80a0 },
+    ],
+  },
+];
+
+const FRAG = /* glsl */`
+uniform vec3 uC[5];uniform vec3 uPlomo;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;uniform vec3 uOff;uniform float uTime;uniform float uCiv;uniform float uS;uniform float uR;uniform float uPt;uniform float uFr;uniform float uAn;uniform float uEscala;
+#if VAR==1
+uniform vec4 uFlor[NF];
+#endif
+varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
+#RUIDO
+#UTIL
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float cu(float x){return x*x;}
+// los dos puntos más cercanos: con ellos la distancia al plomo es exacta y las piezas salen rectas
+void piezas(vec3 p,out vec3 r1,out vec3 r2,out float id){
+  vec3 b=floor(p),f=fract(p);float d1=9.0,d2=9.0;r1=vec3(0.0);r2=vec3(1.0);id=0.0;
+  for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec3 g=vec3(float(i),float(j),float(k));vec3 r=g+hash33(b+g)*0.84+0.08-f;float d=dot(r,r);
+    if(d<d1){d2=d1;r2=r1;d1=d;r1=r;id=hash13(b+g+3.7);}else if(d<d2){d2=d;r2=r;}
+  }
+}
+float canto(vec3 a,vec3 b){vec3 k=b-a;return dot(0.5*(a+b),k)/max(length(k),1e-4);}
+// sale: d = distancia al plomo más cercano (radianes) · id = pieza · t = lugar en la paleta 0..1
+#if VAR==0
+void dibujo(vec3 n,float fp,out float d,out float id,out float t){
+  float fi=asin(clamp(n.y,-1.0,1.0));float th=atan(n.z,n.x);float af=abs(fi);d=1.0;id=0.0;t=0.0;
+  if(af<0.64){ // ojivas
+    float s=(th/6.2831853+0.5)*uS;float k=floor(s);float se=6.2831853/uS;float x=(fract(s)-0.5)*se*cos(fi);float y=fi;float w=se*0.355;
+    float da=y>0.18?length(vec2(abs(x)+w,(y-0.18)*1.04))-2.0*w:abs(x)-w;da=max(da,-0.56-y);
+    if(da<0.0){
+      d=min(-da,abs(da+0.030));
+      if(da>-0.030){float q=y*15.0;d=min(d,(0.5-abs(fract(q)-0.5))/15.0);id=h2(vec2(k,floor(q)+(x>0.0?40.0:0.0)));t=0.42+0.12*step(0.5,id);}
+      else{
+        float my=-0.10;vec2 c=vec2(x,y-my);float r=length(c);float Ro=w*0.78;float a=atan(c.y,c.x);
+        if(r<Ro){
+          float rr=Ro*(0.60+0.26*cos(a*uPt+mod(k,2.0)*3.14159));float q=a*uPt/6.2831853;d=min(d,min(abs(r-rr)*0.85,Ro-r));
+          if(r<rr){float nu=Ro*0.24;d=min(d,abs(r-nu));if(r>nu)d=min(d,abs(sin((fract(q)-0.5)*6.2831853/uPt))*r);id=r<nu?0.91:h2(vec2(floor(q),k));t=r<nu?0.5:0.22;}
+          else{float q2=q+0.5;d=min(d,abs(sin((fract(q2)-0.5)*6.2831853/uPt))*r);id=h2(vec2(floor(q2)+20.0,k));t=0.02;}
+        }else{
+          vec2 q=vec2(x*1.55+y,x*1.55-y)/0.105;vec2 f=0.5-abs(fract(q)-0.5);d=min(d,min(min(f.x,f.y)*0.068,r-Ro));id=h2(floor(q)+k*7.0);
+          t=0.05+0.62*smoothstep(-0.55,0.5,y)+0.22*step(0.78,id);
+        }
+      }
+    }else{ // enjutas con su círculo
+      float x2=(fract(s+0.5)-0.5)*se*cos(fi);float r=length(vec2(x2,y-0.50));float Rc=w*0.36;d=min(da,abs(r-Rc));id=h2(vec2(floor(s+0.5),r<Rc?3.0:9.0));t=r<Rc?0.56:0.86;
+      d=min(d,min(abs(y+0.585),0.64-y));if(r>Rc){float q=y*9.0;d=min(d,(0.5-abs(fract(q)-0.5))/9.0+0.004);id=h2(vec2(floor(q),floor(s+0.5)));}
+    }
+  }else if(af<0.86){ // friso de cuatrifolios
+    float m=uS*1.0;float s=(th/6.2831853+0.5)*m;float x=(fract(s)-0.5)*6.2831853/m*cos(fi);float y=af-0.75;float r=length(vec2(x,y));float a=atan(y,x);float rr=0.088*(0.74+0.26*abs(cos(a*2.0)));
+    d=min(min(af-0.64,0.86-af),abs(r-rr)*0.9);id=h2(vec2(floor(s),sign(fi)));if(r<rr){float q=0.030;d=min(d,abs(r-q));t=r<q?0.5:0.28;if(r<q)id=0.93;}else{t=0.80;float x2=(fract(s+0.5)-0.5)*6.2831853/m*cos(fi);d=min(d,abs(x2));id=h2(vec2(floor(s+0.5),sign(fi)+(y>0.0?5.0:9.0)));}
+  }else{ // rosetón
+    float ro=1.5707963-af;float q=(th/6.2831853+0.5)*uR;float se=6.2831853/uR*sin(ro);float x=(fract(q)-0.5)*se;float k=floor(q);d=0.7108-ro;
+    if(ro<0.085){float a=(th/6.2831853+0.5)*uPt;d=min(d,0.085-ro);d=min(d,abs(ro-0.035));if(ro>0.035)d=min(d,abs(sin((fract(a)-0.5)*6.2831853/uPt))*ro);id=ro<0.035?0.95:h2(vec2(floor(a),2.0));t=ro<0.035?0.5:0.24;}
+    else if(ro<0.50){float u=(ro-0.085)/0.415;float hw=se*0.43*pow(max(sin(3.14159*pow(max(u,0.0),0.72)),0.0),0.75);d=min(d,min(ro-0.085,0.50-ro));float e=abs(x)-hw;d=min(d,abs(e));if(e<0.0){d=min(d,abs(ro-0.30));id=h2(vec2(k,ro<0.30?1.0:2.0));t=ro<0.30?0.24:0.02+0.10*mod(k,2.0);}else{float q2=floor(q+0.5);id=h2(vec2(q2,7.0));t=0.60;}}
+    else{float r=length(vec2(x,ro-0.605));float Rc=min(se*0.42,0.088);d=min(d,min(ro-0.50,abs(r-Rc)));if(r<Rc){float a=atan(ro-0.605,x);float f=Rc*(0.52+0.22*cos(a*3.0-1.57));d=min(d,abs(r-f)*0.9);id=h2(vec2(k,r<f?1.0:2.0));t=r<f?0.46:0.84;}else{float x2=(fract(q+0.5)-0.5)*se;id=h2(vec2(floor(q+0.5),ro>0.605?4.0:5.0));t=0.04;d=min(d,abs(x2)+0.002);}}
+  }
+}
+#elif VAR==1
+float corte(float x,float fp){return (0.5-abs(fract(x)-0.5))/max(fwidth(x),1e-5)*fp;}
+void dibujo(vec3 n,float fp,out float d,out float id,out float t){
+  d=1.0;id=0.0;t=0.0;vec3 p=n*uFr+uOff;
+  // tallos: curvas de nivel de un campo suave que rodean las flores
+  float f=snoise(p*0.55)*1.15+0.42*snoise(p*1.15+4.0)+n.y*1.5;float g=snoise(p*0.62+11.0)*1.6+0.5*snoise(p*1.3+19.0);float cerca=9.0;vec4 F=vec4(0.0);
+  for(int i=0;i<NF;i++){float a=acos(clamp(dot(n,uFlor[i].xyz),-1.0,1.0));float q=a/uFlor[i].w;f+=1.15*exp(-q*q*0.55);if(q<cerca){cerca=q;F=uFlor[i];}}
+  float nf=f*3.3;float ng=g*2.6+floor(nf)*0.37;float d1=corte(nf,fp),d2=corte(ng,fp);
+  vec3 e1=normalize(cross(vec3(0.13,1.0,0.2),F.xyz));vec3 e2=cross(F.xyz,e1);float a=atan(dot(n,e2),dot(n,e1));float r=cerca;float P=5.0+floor(3.0*fract(F.w*53.0));
+  float gi=a+0.85*r+F.w*40.0;float q=gi*P/6.2831853;float rr=0.72+0.24*abs(cos(gi*P*0.5));
+  if(r<rr){float nu=0.20;float e=min(abs(rr-r)*0.85,abs(r-nu));if(r>nu){e=min(e,abs(sin((fract(q)-0.5)*6.2831853/P))*r);float v=abs(sin((fract(q+0.5)-0.5)*6.2831853/P))*r;e=min(e,max(v+0.006,(0.30-r)*2.0));}d=e*F.w;id=h2(vec2(floor(q)+step(0.5,fract(q))*17.0,F.w*91.0));t=r<nu?0.5:0.52+0.26*smoothstep(0.2,0.9,r);if(r<nu)id=0.94;}
+  else{d=min(min(d1,d2),(r-rr)*F.w*0.85);id=h2(vec2(floor(nf),floor(ng)));float c=fract(floor(nf)*0.5);t=c>0.25?0.08+0.16*id:0.86+0.12*id;}
+}
+#elif VAR==2
+void dibujo(vec3 n,float fp,out float d,out float id,out float t){
+  float fi=asin(clamp(n.y,-1.0,1.0));float th=atan(n.z,n.x);d=1.0;id=0.0;t=0.0;
+  if(abs(fi+0.62)<0.165){ // cenefa de libélulas
+    float m=uS;float s=(th/6.2831853+0.5)*m;float x=(fract(s)-0.5)*6.2831853/m*cos(fi);float y=fi+0.62;float k=floor(s);d=0.165-abs(y);
+    float al=9.0;float ax=abs(x);for(int i=0;i<2;i++){float g=i==0?0.30:-0.34;vec2 q=vec2(ax*cos(g)+(y-0.020)*sin(g),-ax*sin(g)+(y-0.020)*cos(g));al=min(al,(length(vec2((q.x-0.082)/0.074,q.y/0.026))-1.0)*0.026);}
+    float cu1=max(ax-0.011*(1.0+0.7*step(0.04,y)),max(y-0.085,-0.125-y));float cab=length(vec2(x,y-0.088))-0.021;float cue=min(cu1,cab);
+    if(cue<0.0){float q=y*36.0;d=min(d,min(-cue+0.004,(0.5-abs(fract(q)-0.5))/36.0+0.003));id=cab<0.0?0.93:0.55;t=cab<0.0?0.12:0.66;}
+    else if(al<0.0){d=min(d,min(-al,cue));float q=ax*42.0;d=min(d,(0.5-abs(fract(q)-0.5))/42.0+0.0045);id=h2(vec2(floor(q),k));t=0.94;}
+    else{vec3 r1,r2;float i2;piezas(n*13.0+uOff,r1,r2,i2);d=min(d,min(min(al,cue),canto(r1,r2)/13.0));id=i2;t=0.56+0.10*i2;}
+    return;
+  }
+  vec3 r1,r2;float i1;vec3 p=n*uFr*1.12+uOff;piezas(p,r1,r2,i1);
+  vec3 e1=normalize(cross(vec3(0.21,1.0,0.13),n));vec3 e2=cross(n,e1);vec2 c=-vec2(dot(r1,e1),dot(r1,e2));float r=length(c);float a=atan(c.y,c.x);float P=5.0+floor(fract(i1*7.0)*2.0);float gi=a+i1*30.0;
+  float R=0.40*(0.8+0.4*fract(i1*13.0));float rr=R*(0.66+0.34*pow(abs(cos(gi*P*0.5)),0.7));float q=gi*P/6.2831853;float hay=step(0.22,i1)*step(-0.40,fi)*step(length(r1),0.62);
+  if(hay>0.5&&r<rr){float nu=R*0.24;float e=min(abs(rr-r)*0.8,abs(r-nu));if(r>nu)e=min(e,abs(sin((fract(q)-0.5)*6.2831853/P))*r);d=e/(uFr*1.12);id=r<nu?0.92:h2(vec2(floor(q),i1*50.0));t=r<nu?0.96:(i1>0.62?0.02:0.24)+0.08*id;}
+  else{vec3 s1,s2;float i2;piezas(n*uFr*3.5+uOff.zxy,s1,s2,i2);d=canto(s1,s2)/(uFr*3.5);if(hay>0.5)d=min(d,(r-rr)*0.8/(uFr*1.12));id=i2;float al=smoothstep(-0.5,1.0,n.y+0.35*(i2-0.5));t=mix(0.44,0.66,al)+0.05*(fract(i2*9.0)-0.5);}
+  if(fi<-0.79){d=min(d,abs(fi+0.79));}
+}
+#else
+void dibujo(vec3 n,float fp,out float d,out float id,out float t){
+  vec3 p=n*uFr*2.1+uOff;p+=0.10*vec3(snoise(p*1.7),snoise(p*1.7+5.0),snoise(p*1.7+9.0));vec3 r1,r2;piezas(p,r1,r2,id);
+  float e=canto(r1,r2);float red=length(r1);d=(min(e,0.62-red*0.72)-0.055)/(uFr*2.1);t=fract(id*5.77)*0.98;
+}
+#endif
+vec3 paleta(float t){t=clamp(t,0.0,0.999)*5.0;int i=int(floor(t));vec3 c=uC[0];if(i==1)c=uC[1];else if(i==2)c=uC[2];else if(i==3)c=uC[3];else if(i==4)c=uC[4];return c;}
+void main(){
+  vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);float fp=length(fwidth(n))*0.71;
+  float d,id,t;dibujo(n,fp,d,id,t);
+  float an=uAn*(VAR==3?0.0:1.0);float ap=max(an,fp*0.62);float gros=min(1.0,1.15*an/ap+(VAR==3?1.0:0.0));float vid=smoothstep(ap-fp*0.6,ap+fp*0.9,d);
+  #if VAR==3
+  vid=smoothstep(0.0,max(0.010,fp),d);gros=1.0;
+  #endif
+  // vidrio: vetas, burbujas y un tono propio en cada pieza
+  vec3 pz=vec3(id*37.0,id*91.0,id*17.0);float ve=snoise(n*vec3(9.0,4.0,9.0)+pz);
+  float ve2=0.0;
+  #if DETALLE
+  ve2=snoise(n*24.0+pz.yzx)*mxDetalle(n,16.0);
+  #endif
+  vec3 c=paleta(t);c=mix(c,c*c*1.15,smoothstep(0.1,0.9,ve*0.5+0.5)*0.55);c*=0.62+0.62*fract(id*11.3)+0.14*ve+0.10*ve2;c=mix(c,vec3(dot(c,vec3(0.33)))*1.35,VAR==3?0.22:0.0);
+  // relieve: cañuela de plomo redondeada y vidrio con ondas
+  float mu=max(dot(N,V),0.0);float alt=(1.0-smoothstep(0.0,ap*1.9,d))*ap*0.45;
+  #if VAR==3
+  alt=smoothstep(-0.015,0.085,d)*0.030;
+  #endif
+  vec3 Nr=mxRelieve(N,vWorldPos,(alt+0.0016*ve+0.0006*ve2)*uEscala,smoothstep(0.04,0.42,mu));
+  vec3 Nv=normalize(Nr+(hash33(pz)-0.5)*(VAR==3?0.05:0.13));vec3 H=normalize(L+V);
+  float dl=dot(N,L);float dia=smoothstep(-0.06,0.12,dl);float dif=max(dot(Nv,L),0.0)*dia;
+  // luz que cruza el globo y sale por la cara de enfrente
+  float cruz=smoothstep(0.12,-0.95,dl);float mira=pow(clamp(dot(-V,L),0.0,1.0),5.0)*smoothstep(0.25,-0.2,dl);
+  float foco=0.72+0.28*snoise(n*1.6+uOff.yzx+vec3(0.0,uTime*0.02,0.0));
+  vec3 tr=c*uLightColor*(cruz*(0.62+0.85*cruz)*foco+mira*0.9);
+  float fr=pow(clamp(1.0-mu,0.0,1.0),4.0);
+  vec3 r=c*(dif*0.46*uLightColor+0.045)+tr*(VAR==3?0.70:1.18);
+  // interior habitado: lámparas detrás de los cristales
+  if(uCiv>1.5){float z=smoothstep(0.62-0.09*uCiv,0.92-0.07*uCiv,snoise(n*2.4+uOff*1.3)*0.5+0.5);float vela=0.88+0.12*sin(uTime*0.8+id*40.0);r+=c*mix(uCivColor,vec3(1.0),0.25)*z*vela*(0.25+1.1*(1.0-dia))*0.95;}
+  else if(uCiv>0.5)r+=c*uCivColor*0.35*step(0.93,id)*(1.0-dia);
+  // reflejos: el sol salta de pieza en pieza y un cielo tenue resbala por el vidrio
+  float br=VAR==3?26.0:190.0;float sp=pow(max(dot(Nv,H),0.0),br)*dia;vec3 Ro=reflect(-V,Nv);float cie=smoothstep(0.2,1.0,Ro.y)*0.05+0.05*smoothstep(0.55,0.95,sin(Ro.x*5.0+Ro.y*3.0));
+  r+=uLightColor*(sp*(VAR==3?0.16:1.5)+(fr*0.30+cie)*mix(0.25,1.0,dia)*(VAR==3?0.4:1.0));
+  // plomo (o arena mojada, si es vidrio de mar)
+  float sl=pow(max(dot(Nr,H),0.0),VAR==3?8.0:26.0)*dia;vec3 pl=uPlomo*(max(dot(Nr,L),0.0)*dia*(VAR==3?0.70:1.1)+0.05)*uLightColor+uLightColor*sl*(VAR==3?0.03:0.22);
+  #if VAR==3
+  float gr=snoise(n*70.0)*mxDetalle(n,45.0);pl*=0.88+0.22*gr;pl+=c*0.30*exp(d*40.0)*(cruz+0.12);
+  #else
+  pl+=c*0.05*cruz;
+  #endif
+  r=mix(r,pl,(1.0-vid)*gros);
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// Abanicos de color que salen por la cara nocturna
+const HALO_VERT = /* glsl */`
+varying vec3 vVista;varying vec4 vCen;
+void main(){vec4 c=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);float R=length(modelMatrix[0].xyz);vCen=vec4(c.xyz,R);c.xy+=position.xy*2.3*R;vVista=c.xyz;gl_Position=projectionMatrix*c;}`;
+const HALO_FRAG = /* glsl */`
+uniform vec3 uC[5];uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uOff;uniform float uTime;varying vec3 vVista;varying vec4 vCen;
+#RUIDO
+void main(){
+  vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;if(b>2.25)discard;vec3 d=ce/(b*vCen.w+1e-5);vec3 L=normalize((viewMatrix*vec4(uLightDir,0.0)).xyz);
+  float op=dot(d,-L);float at=pow(clamp(dot(rd,L),0.0,1.0),3.0);float k=smoothstep(0.0,0.9,op)+at*1.2;if(k<0.002)discard;
+  float an=atan(d.y,d.x);vec2 u=vec2(cos(an),sin(an));float a=snoise(vec3(u*3.4,uOff.x+uTime*0.012));float r2=0.5+0.5*snoise(vec3(u*10.0,uOff.y-uTime*0.02));
+  float t=clamp(a*0.5+0.5,0.0,0.999)*4.0;float f=fract(t);int i=int(floor(t));vec3 A=i==0?uC[0]:i==1?uC[1]:i==2?uC[2]:uC[3];vec3 B=i==0?uC[1]:i==1?uC[2]:i==2?uC[3]:uC[4];
+  float h=max(b-1.0,0.0);float in1=(exp(-h*2.9)*0.23*(0.35+0.65*r2*r2)+exp(-h*9.0)*0.20)*smoothstep(1.25,0.6,h);
+  gl_FragColor=vec4(mix(A,B,smoothstep(0.2,0.8,f))*uLightColor*in1*k,1.0);
+  #include <colorspace_fragment>
+}`;
+
+const REMATE_FRAG = /* glsl */`
+uniform vec3 uColor;uniform vec3 uLightDir;uniform vec3 uLightColor;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
+void main(){
+  vec3 N=normalize(vWorldN),V=normalize(cameraPosition-vWorldPos),L=normalize(uLightDir),H=normalize(L+V);if(dot(N,V)<0.0)N=-N;float d=max(dot(N,L),0.0);vec3 R=reflect(-V,N);
+  vec3 c=uColor*uLightColor*(d*0.55+pow(max(dot(N,H),0.0),30.0)*0.9)+uColor*(0.03+0.10*smoothstep(0.2,1.0,R.y)*smoothstep(-0.5,0.5,dot(N,L)));
+  gl_FragColor=vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+const INST_VERT = /* glsl */`
+varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
+void main(){
+  #ifdef USE_INSTANCING
+  mat4 M=modelMatrix*instanceMatrix;
+  #else
+  mat4 M=modelMatrix;
+  #endif
+  vWorldN=normalize(mat3(M)*(normal/vec3(dot(M[0].xyz,M[0].xyz),dot(M[1].xyz,M[1].xyz),dot(M[2].xyz,M[2].xyz))));vNormalV=vWorldN;vec4 w=M*vec4(position,1.0);vWorldPos=w.xyz;vec4 mv=viewMatrix*w;vViewPos=mv.xyz;gl_Position=projectionMatrix*mv;
+}`;
+
+return {
+  id: 'vitral',
+  nombre: 'Mundo vitral',
+  familia: 'ludico',
+  zonas: ['interior', 'habitable'],
+  peso: 7,
+  descripcionCorta: 'Vidrio emplomado de polo a polo: la luz entra por un lado y sale de colores por el otro.',
+  epitetos: ['Vitral', 'del Rosetón', 'de los Mil Cristales', 'Emplomado', 'de la Luz de Dentro', 'del Taller', 'de Domingo por la Tarde', 'el Traslúcido'],
+  radioKm: [2200, 6800],
+  lunas: [0, 4],
+  lunaPesos: { cristal: 5, rocosa: 3, helada: 2 },
+  civilizacion: [24, 20, 22, 18, 10, 6],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals), c = pal.c;
+    const S = V.v === 2 ? rng.int(9, 13) : rng.int(10, 18), piezas = rng.int(14, 960) * 1000, mar = V.v === 3;
+    const flores = [];
+    for (let i = 0; i < 9; i++) { // separadas entre sí
+      let m = -1, b = [0, 1, 0]; for (let k = 0; k < 8; k++) { const d = rng.dir(), s = flores.length ? Math.min(...flores.map(f => 1 - (f[0] * d[0] + f[1] * d[1] + f[2] * d[2]))) : 2; if (s > m) { m = s; b = d; } }
+      flores.push([...b, rng.range(0.26, 0.48)]);
+    }
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(-10, 60)), gravedad: +rng.range(0.25, 0.9).toFixed(2), duracionDia: +rng.range(20, 60).toFixed(1), habitabilidad: rng.int(10, 48),
+        radioKm: Math.round(rng.range(2200, 6800)),
+        atmosfera: mar ? 'salada, con brillo de orilla' : 'tenue y teñida según la ventana por la que mires',
+        descripcion: [
+          'Es hueco, y por eso la noche es lo mejor: el sol entra por detrás y sale de colores.',
+          'En {lugar} el suelo cambia de color cada hora y la gente queda «en el azul» o «cuando pase el rojo».',
+          'Está hecho de piezas pequeñas unidas con plomo y con mucha confianza.',
+          'Las tormentas suenan a campanillas. Las grandes, a cubertería buena.',
+          'Los planetas vecinos usan su sombra de colores para decorar los domingos.',
+          'Nadie sabe quién sopló el vidrio, pero se dejó una burbuja con aire antiguo en {lugar}.',
+          'Visto a contraluz se entiende el dibujo entero. Visto de cerca, solo el trocito que te ha tocado.',
+        ],
+        lugares: ['el Rosetón del Norte', 'la Nave Central', 'el Ventanal de los Azules', 'la Cañuela Larga', 'el Cristal que Falta', 'el Paseo de la Luz Roja', 'la Burbuja Antigua'],
+        leyendas: [
+          'En {lugar} falta una pieza. Quien la encuentre puede elegir el color.',
+          'Dicen que el planeta se fundió con la arena de un reloj que alguien dejó de mirar.',
+          'Al atardecer, en {lugar}, tu sombra sale de seis colores y cada una se va por su lado.',
+          'Hay una vidriera que muestra la nave que la está mirando. La nuestra sale con las luces del puente encendidas.',
+          'Los gatos duermen siempre en la mancha amarilla. Los mapas de la zona se corrigen siguiendo a los gatos.',
+        ],
+        civFrases: [
+          'Viven por dentro: cada familia enciende su lámpara y el planeta entero hace de farol.',
+          'Su oficio más respetado es limpiacristales; el segundo, contar historias a la luz de la ventana.',
+          'Se escriben cartas con linternas, de un cristal a otro, a través del planeta.',
+          'Las bibliotecas tienen cristales blancos. Es el único sitio donde los colores no opinan.',
+          'Cuando nace alguien, cambian una pieza por otra de su color favorito, y luego se la guardan hasta que sepa cuál es.',
+        ],
+        extras: { Variante: V.nombre, Taller: V.taller, 'Piezas de vidrio': piezas.toLocaleString('es-ES'), 'Mejor hora para verlo': rng.pick(['el atardecer', 'a contraluz', 'los domingos por la tarde', 'justo antes de cenar']) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: 'vidrio', paleta: [c[0], c[1], c[2], c[3], c[4]], rugosidad: mar ? 0.5 : 0.12, relieve: mar ? 0.35 : 0.2,
+          biomas: mar ? ['playa de vidrio', 'llanura de cantos'] : ['llanura emplomada', 'patio de los rosetones', 'galería de luz'], liquido: null,
+          cielo: { dia: base.hsl(0.62, 0.4, 0.4), horizonte: c[2], noche: 0x120c22, estrellasDeDia: true }, niebla: { color: c[4], densidad: 0.14 }, luzAmbiente: c[0],
+          emisivo: { color: c[2], intensidad: 0.75 }, flora: mar ? [] : ['flores de vidrio', 'arboles emplomados'], rocas: mar ? ['cantos de vidrio pulido', 'arcos de botella'] : ['columnas de plomo', 'arcos ojivales', 'prismas de color'],
+          particulas: ['destellos de color'], clima: ['luz que cambia de color'], sonido: ['campanillas de vidrio', 'eco de catedral'], fauna: ['polillas de cristal'], vida: 0.15,
+        },
+      },
+      visual: {
+        k: V.v, c, plomo: pal.p, remate: pal.r, s: S, r: V.v === 0 ? rng.pick([12, 16, 20]) : 12, pt: rng.pick([5, 6, 7, 8]), fr: V.v === 1 ? rng.range(1.7, 2.6) : V.v === 2 ? rng.range(2.0, 2.7) : rng.range(2.3, 3.3), an: rng.range(0.0075, 0.0115), flores, off: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)],
+        atmo: { color: base.hsl(rng.range(0.55, 0.8), 0.5, 0.6), strength: 0.16, shell: 1.09 }, extent: V.v === 0 || V.v === 2 ? 1.14 : 1.06, radioGravedad: 1.06, rings: mar ? 0.3 : 0.12, ringHue: rng(), spin: rng.range(0.035, 0.07), civColor: rng.pick([0xffd9a0, 0xffc890, 0xffe8c0]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, detail } = ctx, C = (h) => new THREE.Color(h);
+    const N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group();
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL);
+    const com = { uC: { value: v.c.map(C) }, uOff: { value: new THREE.Vector3(...v.off) }, uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor };
+    const u = { ...com, uPlomo: { value: C(v.plomo) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uS: { value: v.s }, uR: { value: v.r }, uPt: { value: v.pt }, uFr: { value: v.fr }, uAn: { value: v.an }, uEscala: { value: ctx.radius } };
+    if (v.k === 1) u.uFlor = { value: v.flores.map(f => new THREE.Vector4(...f)) };
+    const mat = track(new THREE.ShaderMaterial({ vertexShader: ctx.SPHERE_VERT, fragmentShader: inc(FRAG), defines: { VAR: v.k, NF: v.flores.length, DETALLE: N < 2 ? 1 : 0 }, uniforms: u }));
+    const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, detail.seg / 2)), mat); root.add(mesh);
+
+    const hg = track(new THREE.PlaneGeometry(2, 2)); hg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.4);
+    const halo = new THREE.Mesh(hg, track(new THREE.ShaderMaterial({ vertexShader: HALO_VERT, fragmentShader: inc(HALO_FRAG), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: com })));
+    halo.name = 'abanicos'; halo.renderOrder = 1;
+
+    // remates de metal: pináculos y aguja en la catedral, tapa y flecos en la lámpara
+    const mr = track(new THREE.ShaderMaterial({ vertexShader: INST_VERT, fragmentShader: REMATE_FRAG, side: THREE.DoubleSide, uniforms: { uColor: { value: C(v.remate) }, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor } }));
+    const torno = (pts, y, s, seg) => { const m = new THREE.Mesh(track(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg)), mr); m.position.y = y; m.scale.setScalar(s); root.add(m); return m; };
+    const lados = [28, 18, 10][N];
+    if (v.k === 0 || v.k === 2) {
+      const perfil = [[0.0, 0.0], [0.075, 0.0], [0.08, 0.012], [0.045, 0.03], [0.03, 0.045], [0.042, 0.06], [0.03, 0.078], [0.012, 0.09], [0.008, v.k === 0 ? 0.2 : 0.12], [0.02, v.k === 0 ? 0.212 : 0.135], [0.0, v.k === 0 ? 0.25 : 0.155]];
+      torno(perfil, 0.994, 1, lados); const b = torno(perfil, -0.994, v.k === 0 ? 1 : 0.7, lados); b.rotation.x = Math.PI;
+      const n = v.k === 0 ? v.s * 2 : Math.round([90, 60, 36][N]), g = track(v.k === 0 ? new THREE.ConeGeometry(0.0125, 0.105, 6, 1) : new THREE.SphereGeometry(0.0105, 6, 4));
+      const im = track(new THREE.InstancedMesh(g, mr, n)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), E = new THREE.Vector3(1, 1, 1);
+      for (let i = 0; i < n; i++) {
+        const la = v.k === 0 ? (i % 2 ? -0.645 : 0.645) : -0.79, lo = v.k === 0 ? (Math.floor(i / 2) / v.s) * Math.PI * 2 - Math.PI : i / n * Math.PI * 2;
+        p.set(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)); Q.setFromUnitVectors(Y, p); M.compose(p.multiplyScalar(v.k === 0 ? 1.045 : 1.006), Q, E); im.setMatrixAt(i, M);
+      }
+      im.name = 'remates'; root.add(im);
+      const aro = (la) => { const t = new THREE.Mesh(track(new THREE.TorusGeometry(Math.cos(la) * 1.002, 0.0075, 6, [160, 96, 48][N])), mr); t.rotation.x = Math.PI / 2; t.position.y = Math.sin(la) * 1.002; root.add(t); };
+      if (v.k === 0) { aro(0.645); aro(-0.645); } else aro(-0.79);
+    }
+    return { root, mesh, fixed: halo };
+  },
+};
+
+})();
+
+/* ---- tipo: tinta ---- */
+const t_tinta = (() => {
+// Mundo de tinta · juego y arte
+// Cinco maneras de pintar un planeta con un solo pincel: sierras de sumi-e que se pierden en la niebla del papel, tinta
+// azul que se abre en el agua, cerámica reparada con oro (kintsugi), tinta blanca sobre negro y página de manga con
+// tramas. Alrededor, un trazo: el círculo de un golpe de muñeca (o las líneas de velocidad, si es manga).
+// Las sierras son capas de verdad: cada franja de latitud tiene su cresta y la de más abajo tapa a la de detrás.
+
+const VARS = [
+  {
+    id: 'sumi', v: 0, nombre: 'Sumi-e', peso: 28, util: 'pincel de bambú y tinta de pino',
+    pals: [ // papel, tinta, acento (sol y sellos), segundo tono, trazo de fuera
+      { p: 0xf1e9d6, t: 0x1b1a22, a: 0xc8321e, b: 0x6a7480, o: 0xe9dcc0 },
+      { p: 0xeee4ea, t: 0x241a34, a: 0xb03060, b: 0x7c6a98, o: 0xd9c4f0 },
+      { p: 0xece8d8, t: 0x18242a, a: 0xd86a28, b: 0x5c8078, o: 0xe8a868 },
+    ],
+  },
+  {
+    id: 'azul', v: 1, nombre: 'Tinta en el agua', peso: 20, util: 'cuentagotas y mucha calma',
+    pals: [
+      { p: 0xeef2f4, t: 0x16357c, a: 0xe8602c, b: 0x2f8fc0, o: 0x9cc8f0 },
+      { p: 0xf4eef6, t: 0x46207e, a: 0xf0a030, b: 0xb04cc0, o: 0xd0a8f8 },
+      { p: 0xeef4ee, t: 0x0f4a4c, a: 0xf05a4a, b: 0x2fa890, o: 0xa0e8d8 },
+    ],
+  },
+  {
+    id: 'kintsugi', v: 2, nombre: 'Kintsugi', peso: 22, util: 'laca, polvo de oro y paciencia',
+    pals: [ // esmalte, tinta de la decoración, laca, esmalte de los trozos prestados, oro
+      { p: 0xbcd2c2, t: 0x35584e, a: 0x8a2a1e, b: 0xe9e2d2, o: 0xf2b84a },
+      { p: 0x2c2734, t: 0x0e0c14, a: 0x7a2430, b: 0x7c5a9c, o: 0xffc45a },
+      { p: 0xe8e6e4, t: 0x28448c, a: 0x7a2a22, b: 0x4c68a8, o: 0xf0b244 },
+      { p: 0x7a5a94, t: 0x2e1c44, a: 0x5a1a30, b: 0xd8c4dc, o: 0xffcc66 },
+    ],
+  },
+  {
+    id: 'negativo', v: 3, nombre: 'Tinta blanca', peso: 14, util: 'tinta blanca sobre papel negro',
+    pals: [
+      { p: 0x0d0b14, t: 0xf2eefc, a: 0xff6a5a, b: 0x7a6cc8, o: 0xf4f0ff },
+      { p: 0x0a1016, t: 0xe8f6fa, a: 0xffc060, b: 0x4a98b0, o: 0xe0f8ff },
+    ],
+  },
+  {
+    id: 'manga', v: 4, nombre: 'Página de manga', peso: 16, util: 'plumilla, tramas y una fecha de entrega',
+    pals: [
+      { p: 0xf4f2ee, t: 0x121016, a: 0xe03a50, b: 0x8a8894, o: 0xffffff },
+      { p: 0xf4f0f6, t: 0x181026, a: 0xb06af0, b: 0xb49ae0, o: 0xf0e4ff },
+    ],
+  },
+];
+
+const VERT = /* glsl */`
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVista;varying vec4 vCen;
+void main(){
+  vObj=position;vWorldN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.0);vWorldPos=w.xyz;vec4 mv=viewMatrix*w;vVista=mv.xyz;
+  vCen=vec4((viewMatrix*modelMatrix*vec4(0.0,0.0,0.0,1.0)).xyz,length(modelMatrix[0].xyz));gl_Position=projectionMatrix*mv;
+}`;
+const PAPEL = /* glsl */`
+uniform vec3 uP;uniform vec3 uT;uniform vec3 uA;uniform vec3 uB;uniform vec3 uO;uniform vec3 uOff;uniform float uTime;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform vec3 uCivColor;
+vec2 enPapel(vec3 v,vec4 c){return (v.xy/-v.z-c.xy/-c.z)*(-c.z)/c.w;}
+vec3 pig(vec3 c,float d){return pow(clamp(c,vec3(0.012),vec3(1.0)),vec3(clamp(d,0.0,8.0)));}
+float cu(float x){return x*x;}
+float h1(float x){return fract(sin(x*91.7)*4375.85);}
+`;
+
+const FRAG = /* glsl */`
+uniform float uFre;uniform float uPaso;uniform float uAlto;uniform vec3 uSol;uniform float uSolR;uniform vec3 uSello[3];uniform float uCiv;
+varying vec3 vObj;varying vec3 vWorldPos;varying vec3 vWorldN;varying vec3 vVista;varying vec4 vCen;
+#RUIDO
+#UTIL
+#CIUDAD
+#PAPEL
+#if VAR==0||VAR==3
+float cresta(vec2 cs,float i,float cb){
+  vec3 q=vec3(cs.x*cb,i*3.7+uOff.x,cs.y*cb)*uFre;float a=1.0-abs(snoise(q));float b=1.0-abs(snoise(q*2.35+4.0));float r=a*a*0.70+b*b*0.24;
+  #if OCT>2
+  r+=0.075*snoise(q*6.3+9.0);
+  #endif
+  #if OCT>3
+  r+=0.035*snoise(q*14.0);
+  #endif
+  return r;
+}
+#endif
+void main(){
+  vec3 n=normalize(vObj);vec3 N=normalize(vWorldN);vec3 V=normalize(cameraPosition-vWorldPos);vec3 L=normalize(uLightDir);
+  vec2 pa=enPapel(vVista,vCen);float fp=length(fwidth(pa));float g1=snoise(vec3(pa*26.0,1.7));float g2=OCT>2?snoise(vec3(pa*70.0,4.1))*(1.0-smoothstep(0.004,0.012,fp)):0.0;float gr=g1*0.5+g2*0.6;
+  float cerda=snoise(n*vec3(3.0,34.0,3.0)+uOff);float dl=dot(N,L)+0.10*cerda+0.03*g1;float noche=smoothstep(0.10,-0.12,dl);
+  float fib=mxLinea(snoise(vec3(pa*vec2(2.6,3.4)+uOff.xy,uOff.z)),0.006)*0.5;
+  vec3 r;float mu=max(dot(N,V),0.0);float b=sqrt(max(1.0-mu*mu,0.0));
+  #if VAR==0||VAR==3
+    // sierras: de la más cercana (abajo) a la más lejana
+    float fi=asin(clamp(n.y,-1.0,1.0))+0.006*g1;vec2 cs=normalize(n.xz+1e-5);float i0=floor(fi/uPaso);float D=0.0;float vis=1.0;float bd=9.0;
+    for(int k=0;k<5;k++){
+      float i=i0-3.0+float(k);float hh=h1(i*1.31+uOff.y);if(hh<0.26)continue;
+      float cb=max(cos(i*uPaso),0.12);float re=i*uPaso+uAlto*uPaso*(0.55+0.75*h1(i+3.3))*cresta(cs,i,cb);
+      if(re>fi){
+        float d=(re-fi)/uPaso;bd=d;float tono=mix(0.42,1.25,hh);
+        float tr=0.5+0.5*snoise(vec3(cs*cb*uFre*9.0,fi*7.0+i));
+        D=tono*(1.30*exp(-d*1.35)+0.75*exp(-d*13.0)*(0.7+0.3*g1)+0.55*exp(-d*3.2)*smoothstep(0.45,0.85,tr));
+        vis=smoothstep(0.45,1.7,d);break;
+      }
+    }
+    // agua: unas rayas de pincel donde solo hay niebla
+    float ag=mxLinea(fract(fi*13.0+0.35*snoise(vec3(cs*3.0,fi*4.0)))-0.5,0.05)*smoothstep(0.30,0.55,snoise(vec3(cs*2.2,fi*2.1)+uOff))*vis;
+    D+=ag*0.55;D*=1.0+0.30*gr;D+=0.10*smoothstep(0.1,0.6,snoise(n*1.7+uOff+vec3(0.0,uTime*0.01,0.0)))*vis;
+    float so=acos(clamp(dot(n,uSol),-1.0,1.0));float sol=smoothstep(0.012,-0.012,so-uSolR-0.010*g1)*vis*(0.86+0.10*g1+0.10*cerda);
+    #if VAR==0
+      r=uP*(1.0-0.10*fib-0.03*g2);r=mix(r,uA*0.92,sol);r=r*pig(mix(uT,uB,smoothstep(0.7,0.1,D)*0.75),D*0.92);
+      r*=mix(vec3(1.0),pig(mix(uT,uB,0.42),1.05+0.12*gr),noche);r*=pig(uB,0.30*smoothstep(0.42,0.10,dl)*(1.0-noche));
+    #else
+      float w=clamp(D*0.78,0.0,1.0);r=uP+mix(uB,uT,smoothstep(0.12,0.75,w))*w*(0.80+0.14*gr);r=mix(r,uA*0.95,sol*(1.0-w));r+=uB*0.05*vis;
+      r*=mix(1.0,0.30,noche);r+=uB*0.035*noche;
+    #endif
+    // sellos rojos con un dibujo de surcos dentro
+    for(int s=0;s<3;s++){
+      vec3 k=uSello[s];float c=dot(n,k);if(c<0.985)continue;vec3 e1=normalize(cross(vec3(0.0,1.0,0.0),k));vec3 e2=cross(k,e1);vec2 q=vec2(dot(n,e1),dot(n,e2))/0.062;float m=max(abs(q.x),abs(q.y));
+      float w=fwidth(m)+0.02;float cu0=smoothstep(w,-w,m-1.0-0.05*g1);vec2 ce=floor((q+1.0)*2.5);float t=h1(ce.x*3.1+ce.y*7.7+float(s)*13.0+uOff.x);
+      vec2 f=abs(fract((q+1.0)*2.5)-0.5);float su=step(m,0.82)*smoothstep(0.02+w,0.0,(t>0.5?f.x:f.y)-0.17);r=mix(r,uA*mix(0.9,0.30,noche),cu0*(1.0-su)*0.92);
+    }
+  #elif VAR==1
+    // gota de tinta abriéndose en agua: ruido que se arrastra a sí mismo
+    vec3 p=n*uFre*0.72+uOff;float t=uTime*0.010;vec3 w=vec3(fbm(p+vec3(0.0,t,0.0),OCT-1),fbm(p+vec3(5.2,1.3,t),OCT-1),fbm(p+vec3(1.7,-t,9.2),OCT-1));
+    float f=fbm(p+w*1.75,OCT);float he=1.0-abs(snoise(p*1.9+w*2.6));float hb=1.0-abs(snoise(p*4.4+w*4.2));
+    float D=smoothstep(-0.18,0.62,f)*1.35+he*he*he*0.62*smoothstep(-0.35,0.25,f)+cu(cu(hb))*0.30*smoothstep(-0.2,0.3,f);
+    D+=0.7*exp(-abs(f+0.10)*34.0)*smoothstep(-0.1,0.4,w.y);D*=1.0+0.14*gr;D=max(D-0.05,0.0);
+    vec3 ti=mix(uB,uT,smoothstep(0.15,0.95,D+0.35*w.x));r=uP*(1.0-0.08*fib)*pig(ti,D*1.05);
+    float oro=smoothstep(0.80,0.86,hb*0.65+he*0.35+0.12*g2)*smoothstep(0.10,0.25,f);r=mix(r,uA*(0.65+0.35*max(dl,0.0)),oro*0.85);
+    r*=mix(vec3(1.0),pig(mix(uT,uB,0.35),1.15),noche);r*=pig(uB,0.26*smoothstep(0.42,0.10,dl)*(1.0-noche));
+  #elif VAR==2
+    // cuenco reparado: trozos grandes, alguno prestado de otra vajilla, y juntas de oro en relieve
+    vec3 p=n*uFre*0.62+uOff;vec3 w=vec3(snoise(p*1.5),snoise(p*1.5+7.0),snoise(p*1.5+13.0));vec3 q=p+w*0.16+0.030*vec3(snoise(p*7.0),snoise(p*7.0+3.0),0.0);
+    vec3 v=voronoi(q);float gro=0.018+0.020*(0.5+0.5*snoise(n*5.0+uOff));float e=v.y-v.x;
+    float sec=1.0;
+    #if OCT>2
+    vec3 v2=voronoi(q*2.9+3.0);sec=mix(1.0,v2.y-v2.x,step(0.62,v.z));
+    #endif
+    float dj=min(e,sec*0.42+0.012);float fw=fwidth(dj)+0.002;float oro=smoothstep(gro+fw,gro-fw,dj);
+    float tipo=fract(v.z*7.13);float lleno=step(0.945,tipo);oro=max(oro,lleno);
+    float prest=step(0.80,tipo)*(1.0-lleno);
+    vec3 e1=normalize(cross(vec3(0.3,1.0,0.1),n));float fi=asin(clamp(n.y,-1.0,1.0));vec2 u=vec2(atan(n.z,n.x),fi);
+    vec3 esm=mix(uP,uP*0.72,smoothstep(-0.2,0.6,snoise(p*0.8+w*0.3))*0.55);
+    // decoración pintada bajo el esmalte
+    float ra=1.0-abs(snoise(p*0.95+20.0+w*0.35));float de=smoothstep(0.93,0.985,ra)+smoothstep(0.62,0.70,snoise(p*2.7+w*0.4+9.0))*smoothstep(0.75,0.95,ra)*0.8;
+    esm=esm*pig(uT,clamp(de,0.0,1.0)*0.55);
+    vec3 pre=uB*pig(uT,0.75*max(mxLinea(fract(fi*11.0+0.12*sin(u.x*24.0))-0.5,0.10),mxLinea(fract(fi*2.2)-0.5,0.05)));esm=mix(esm,pre,prest);
+    #if OCT>2
+    vec3 cr=voronoi(n*17.0+w*0.6);esm*=1.0-0.20*smoothstep(0.05,0.0,cr.y-cr.x)*mxDetalle(n,26.0);
+    #endif
+    float alt=exp(-cu(dj/(gro*1.15)))*0.011*(1.0-lleno)+smoothstep(0.0,0.10,dj)*0.006;vec3 Nr=mxRelieve(N,vWorldPos/vCen.w,alt,1.0);
+    vec3 Np=normalize(Nr+(hash33(vec3(v.z*91.0))-0.5)*0.10*(1.0-oro));vec3 H=normalize(L+V);
+    float di=max(dot(Np,L),0.0)*smoothstep(-0.02,0.10,dot(N,L));float sp=pow(max(dot(Np,H),0.0),240.0);float fr=pow(clamp(1.0-mu,0.0,1.0),4.0);
+    vec3 lit=esm*(di*0.86*uLightColor+0.035)+uLightColor*(sp*1.6*step(0.0,dot(N,L))+fr*0.10*smoothstep(-0.2,0.4,dot(N,L)));
+    float mt=pow(max(dot(Nr,H),0.0),18.0);vec3 Ro=reflect(-V,Nr);float env=0.35+0.65*smoothstep(-0.3,0.9,Ro.y+0.35*sin(Ro.x*4.0));
+    vec3 or=uO*(uLightColor*(di*0.52+mt*1.15)+env*0.16*smoothstep(-0.35,0.3,dot(N,L))+0.045)+mix(uA,uO,0.7)*0.05;
+    float cl=uCiv>1.5?smoothstep(0.42,0.95,snoise(n*13.0+uOff)*0.5+0.5+0.10*uCiv-0.12):0.0;or+=uCivColor*cl*noche*1.5+uO*noche*0.05*(1.0+0.6*sin(uTime*0.4+v.z*20.0));
+    r=mix(lit,or,oro);
+  #else
+    // manga: planos blancos, dos tramas de puntos, negros y rayado de plumilla
+    vec3 p=n*uFre*0.62+uOff;vec3 w=vec3(snoise(p*0.9),snoise(p*0.9+7.0),0.0);float h=fbm(p+w*0.5,OCT);float a=snoise(p*2.3+w*0.8+5.0);
+    float f=fwidth(h)+0.004;float tie=smoothstep(-f,f,h);
+    float tono=mix(0.30,0.0,tie)+0.26*tie*smoothstep(-0.02,0.02,a-0.18)+0.22*smoothstep(-0.02,0.02,-0.26-h);
+    float som=smoothstep(0.02,-0.02,dl-0.16);tono=max(tono,som*0.52);
+    vec2 tr=mat2(0.7071,0.7071,-0.7071,0.7071)*pa*38.0;float dd=length(fract(tr)-0.5);float ra=sqrt(tono*0.62);float aw=fwidth(tr.x)*0.8+0.02;
+    float pun=mix(smoothstep(aw,-aw,dd-ra)*step(0.02,tono),tono,smoothstep(0.35,0.8,fwidth(tr.x)));
+    // línea que engorda y adelgaza
+    float gl=0.010+0.016*(0.5+0.5*snoise(n*3.1+uOff));float li=mxLinea(h,gl)+mxLinea(a-0.18,0.030)*tie*smoothstep(0.0,0.3,snoise(n*4.0))*0.9;
+    float ab=cos(h*46.0);li+=smoothstep(0.86,0.98,ab)*smoothstep(-0.02,-0.05,h)*smoothstep(-0.24,-0.10,h)*step(0.0,snoise(n*vec3(5.0,9.0,5.0)))*0.8;
+    // sombra: negro plano que entra a trazos
+    vec3 Lt=normalize(L-N*dot(N,L)+1e-4);float ry=dot(n,normalize(cross(uSol,vec3(0.2,1.0,0.1))))*46.0;float pinc=abs(fract(ry)-0.5)*2.0;float neg=smoothstep(0.03,-0.03,dl+0.10-0.30*(1.0-pinc)*h1(floor(ry)));
+    float tin=max(max(pun,clamp(li,0.0,1.0)),neg);
+    float so=acos(clamp(dot(n,uSol),-1.0,1.0));float acento=smoothstep(0.01,-0.01,so-uSolR*0.8)*(1.0-tie);
+    r=mix(mix(uP*0.80,uA*0.85,acento),uT*0.55,tin);
+    float bri=neg*smoothstep(0.80,0.83,snoise(n*24.0+uOff));r=mix(r,uP*0.7,bri*mxDetalle(n,26.0));
+    r=mix(r,uB*0.55,neg*(1.0-bri)*0.16);
+  #endif
+  #if VAR!=2
+    r*=mix(uLightColor,vec3(0.9,0.92,1.0),noche)*0.94;
+    // contorno
+    float ta=snoise(vec3(normalize(pa+1e-5)*2.4,uOff.z));
+    #if VAR==4
+    r=mix(r,uT*0.4,smoothstep(0.976-0.012*ta,0.982-0.012*ta,b));
+    #elif VAR!=3
+    r*=mix(1.0,0.45,mxLinea(b-0.984-0.005*ta,0.004)*smoothstep(-0.5,0.2,ta+0.2*g1));
+    #endif
+    if(uCiv>1.5){float ci=min(civLights(n,min(uCiv,3.0),uOff),1.0)*smoothstep(0.30,0.55,snoise(n*2.1+uOff)+0.07*uCiv);r=mix(r,uCivColor*1.3,ci*noche*0.6*mix(0.3,1.0,mxDetalle(n,22.0)));}
+  #endif
+  gl_FragColor=vec4(r,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// El trazo de fuera: círculo de un golpe de pincel, o líneas de velocidad
+const TRAZO_VERT = /* glsl */`
+varying vec3 vVista;varying vec4 vCen;
+void main(){vec4 c=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);float R=length(modelMatrix[0].xyz);vCen=vec4(c.xyz,R);c.xy+=position.xy*2.1*R;vVista=c.xyz;gl_Position=projectionMatrix*c;}`;
+const TRAZO_FRAG = /* glsl */`
+varying vec3 vVista;varying vec4 vCen;uniform vec4 uTr;
+#RUIDO
+#PAPEL
+void main(){
+  vec3 rd=normalize(vVista);vec3 ce=rd*dot(vCen.xyz,rd)-vCen.xyz;float b=length(ce)/vCen.w;vec2 d=normalize(ce.xy+1e-6);float an=atan(d.y,d.x);float fb=fwidth(b)+0.001;
+  float al=0.0;vec3 c=uO;vec3 L=normalize((viewMatrix*vec4(uLightDir,0.0)).xyz);float luz=0.62+0.38*smoothstep(-0.9,0.7,dot(vec3(d,0.0),L));
+  if(b>2.0)discard;
+  #if VAR==4
+    float ce1=(an/6.2831853+0.5)*150.0;float k=floor(ce1);float x=abs(fract(ce1)-0.5);float h=h1(k+uOff.x);float ini=1.22+0.42*h;float an2=0.40*h1(k*1.7+3.0)*smoothstep(ini,1.95,b);
+    al=smoothstep(an2+0.10,an2-0.05,x)*step(ini,b)*step(0.35,h1(k*2.3+9.0))*smoothstep(1.98,1.60,b)*0.62;
+    al=max(al,smoothstep(fb,-fb,abs(b-1.012)-0.013));                          // reborde blanco, como un recorte de viñeta
+  #else
+    float s=fract((an*uTr.w-uTr.x)/6.2831853+1.0)/uTr.y;                      // 0 → 1 a lo largo del trazo
+    if(s<1.0){
+      float R0=uTr.z+0.022*sin(an*2.0+uTr.x)-0.030*s;float gro=0.092*(0.55+0.45*smoothstep(0.0,0.07,s))*(1.0-0.52*s)*(1.0+0.16*sin(s*9.0+uTr.x));
+      float y=(b-R0)/gro;float ce2=snoise(vec3(y*7.0+uOff.x,s*2.2,uOff.y))*0.6+snoise(vec3(y*19.0,s*5.0,uOff.z))*0.4;float seco=smoothstep(0.10,1.0,s);
+      float bo=1.0-smoothstep(0.80,1.06,abs(y)+0.12*snoise(vec3(s*30.0,y*2.0,1.0)));
+      al=bo*mix(0.96,smoothstep(-0.12+0.70*seco,0.22+0.62*seco,ce2+0.35),smoothstep(0.02,0.35,s))*smoothstep(1.0,0.90,s+0.09*ce2)*smoothstep(0.0,0.010,s+0.006*ce2);
+      c*=0.82+0.18*ce2;
+      #if VAR==2
+      c=uO*(0.55+0.65*pow(0.5+0.5*sin(an*2.0+y*1.3+uTime*0.12),3.0)+0.15*ce2);
+      #endif
+    }
+    // gotas que saltaron del pincel
+    vec2 q=ce.xy/vCen.w;vec3 v=voronoi(vec3(q*6.0,uOff.x));float go=smoothstep(0.02,-0.02,v.x-0.16*fract(v.z*9.1))*step(0.90,v.z)*step(abs(b-uTr.z),0.24)*step(1.06,b);al=max(al,go*0.9);
+  #endif
+  #if VAR==0||VAR==1
+    // borde deshilachado del papel de arroz
+    float ro=snoise(vec3(d*2.1,uOff.x))*0.6+snoise(vec3(d*9.0,uOff.y))*0.4;float bp=1.0+0.020*(1.0+ro)+0.008*snoise(vec3(d*40.0,1.0));float pa=smoothstep(fb,-fb,b-bp);
+    float s2=smoothstep(0.20,-0.30,dot(vec3(d,0.0),L));vec3 cp=uP*mix(0.92,0.16,s2);c=mix(c*luz,cp,pa);al=max(al,pa);
+  #else
+    c*=luz;
+  #endif
+  if(al<0.01)discard;gl_FragColor=vec4(c*mix(vec3(1.0),uLightColor,0.6),al);
+  #include <colorspace_fragment>
+}`;
+
+// Figuras de un trazo: pinos, pagodas, bandadas y carpas
+const FIG_VERT = /* glsl */`
+attribute vec3 aDir;attribute vec4 aQ;attribute vec2 aE;uniform float uTime;varying vec2 vU;varying vec4 vQ;varying vec3 vRad;
+void main(){
+  vU=aE;vQ=aQ;float R=length(modelMatrix[0].xyz);vec3 d=aDir;float alt=0.985;float t=aQ.y;
+  if(t>1.5){float v=(0.008+0.010*aQ.z)*(aQ.w>0.5?1.0:-1.0);float a=uTime*v+aQ.z*40.0;vec3 k=normalize(vec3(aQ.z-0.5,1.0,aQ.w-0.5));float c=cos(a),s=sin(a);d=d*c+cross(k,d)*s+k*dot(k,d)*(1.0-c);alt=t<2.5?1.08+0.10*fract(aQ.z*7.7):1.006;}
+  vec3 up=normalize(mat3(modelMatrix)*d);vec3 b=(modelMatrix*vec4(d*alt,1.0)).xyz;vRad=up;vec3 V=normalize(cameraPosition-b);vec3 cam=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vec3 si;
+  if(t>2.5){vec3 k=normalize(vec3(aQ.z-0.5,1.0,aQ.w-0.5));si=normalize(mat3(modelMatrix)*cross(k,d))*(aQ.w>0.5?1.0:-1.0);up=normalize(cross(vRad,si));}
+  else{up=t>1.5?normalize(up*0.2+cam):normalize(up+cam*0.34);si=normalize(cross(up,V));}
+  gl_Position=projectionMatrix*viewMatrix*vec4(b+(si*aE.x+up*(t>2.5?aE.y-0.75:aE.y))*aQ.x*R,1.0);
+}`;
+const FIG_FRAG = /* glsl */`
+varying vec2 vU;varying vec4 vQ;varying vec3 vRad;
+#RUIDO
+#PAPEL
+void main(){
+  vec2 u=vU;float t=vQ.y;float az=vQ.z*37.0;float d=1.0;float luz=0.0;float rojo=0.0;float te=snoise(vec3(u*vec2(16.0,5.0),az));
+  if(t<0.5){ // pino: tronco torcido y nubes de agujas
+    float x0=0.14*sin(u.y*2.6+az)*u.y;d=abs(u.x-x0)-0.050*(1.25-u.y*0.6);d=max(d,u.y-1.25);
+    for(int k=0;k<5;k++){float f=float(k);float s=mod(f,2.0)*2.0-1.0;vec2 c=vec2(x0+s*(0.34-0.055*f),0.50+f*0.205);d=min(d,(length((u-c)*vec2(1.0,2.6))-(0.36-0.045*f))*0.6+0.030*te);}
+  }else if(t<1.5){ // pagoda
+    d=max(abs(u.x)-0.16,max(-u.y,u.y-1.30));
+    for(int k=0;k<3;k++){float f=float(k);float y0=0.36+0.38*f;float w=0.56-0.11*f;float x=u.x/w;float ale=y0+0.10*x*x;float te1=max(ale-u.y,u.y-(y0+0.17*(1.0-abs(x))+0.03));d=min(d,max(te1,abs(u.x)-w));
+      vec2 q=vec2(abs(abs(u.x)-0.075)-0.036,abs(u.y-(y0-0.13))-0.062);luz=max(luz,step(max(q.x,q.y),0.0));}
+    d=min(d,max(abs(u.x)-0.014,max(1.2-u.y,u.y-1.52)));rojo=step(0.5,fract(az*3.0));
+  }else if(t<2.5){ // aves en un trazo
+    d=1.0;for(int k=0;k<5;k++){float f=float(k);vec2 c=vec2(-0.55+0.29*f,0.70+0.30*sin(f*2.1+az));float s=0.115+0.05*fract(az*(f+1.3));vec2 q=(u-c)/s;q.y-=0.30*sin(uTime*1.1+f*1.7+az)*abs(q.x);float al=abs(q.y-0.55*pow(max(abs(q.x)+0.001,0.0),0.62)+0.25*q.x*q.x)-0.13*(1.0-abs(q.x)*0.86);d=min(d,max(al,abs(q.x)-1.12)*s);}
+  }else{ // carpa vista desde arriba
+    vec2 q=vec2(u.x,u.y-0.75);q.y+=0.10*sin(q.x*3.2-uTime*1.6+az)*(0.65-q.x*0.5);float an=0.155*sqrt(max(1.0-cu((q.x-0.16)/0.56),0.0));d=q.x>-0.42?abs(q.y)-an:1.0;
+    float co=max(abs(abs(q.y)-0.10*smoothstep(-0.34,-0.72,q.x))-0.055*smoothstep(-0.80,-0.50,q.x),max(q.x+0.30,-0.76-q.x));d=min(d,co);vec2 al=vec2(q.x-0.22,abs(q.y)-0.17);d=min(d,length(al*vec2(1.0,1.7)+vec2(al.y*0.6,0.0))-0.095);
+    rojo=smoothstep(-0.05,0.10,snoise(vec3(u*3.4,az)));
+  }
+  float w=fwidth(d)+0.004;float tin=smoothstep(w,-w,d);float hal=HALO*smoothstep(0.15,0.0,d);float al=max(tin,hal);if(al<0.02)discard;
+  float dia=dot(vRad,normalize(uLightDir));float s=smoothstep(0.15,-0.12,dia);
+  vec3 cp=uP*mix(0.92,0.14,s);vec3 ct=mix(uT,uB,0.18+0.18*te)*mix(1.0,NEG>0?0.42:0.5,s);
+  #if VAR==1
+  if(t>2.5)ct=mix(uP*0.86,uA*0.9,rojo)*mix(1.0,0.35,s);
+  #endif
+  if(t>0.5&&t<1.5)ct=mix(ct,uA*mix(0.75,0.25,s),rojo*0.85);
+  vec3 c=mix(cp,ct*(NEG>0?0.85:1.0),tin);c*=mix(uLightColor,vec3(0.9,0.92,1.0),s);if(luz>0.5&&vQ.w>0.5&&tin>0.0){c=mix(c,uCivColor*mix(0.65,1.5,s),1.0);}
+  gl_FragColor=vec4(c,al);
+  #include <colorspace_fragment>
+}`;
+
+return {
+  id: 'tinta',
+  nombre: 'Mundo de tinta',
+  familia: 'ludico',
+  zonas: ['habitable', 'exterior'],
+  peso: 6,
+  descripcionCorta: 'Un planeta de un solo trazo: sierras de tinta, niebla de papel y un sello en la esquina.',
+  epitetos: ['de Tinta', 'del Pincel Seco', 'de las Mil Aguadas', 'del Sello Rojo', 'el Trazado', 'de la Niebla Blanca', 'del Último Trazo', 'el Caligrafiado'],
+  radioKm: [1800, 6200],
+  lunas: [0, 3],
+  lunaPesos: { rocosa: 5, helada: 4, exotica: 1 },
+  civilizacion: [26, 18, 24, 17, 9, 6],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals);
+    const ela = rng.range(0.15, 0.9), alo = rng.range(0, 6.283), dir = (la, lo) => [Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)];
+    const trazos = rng.int(1, 9) === 1 ? 1 : rng.int(3, 900), kin = V.id === 'kintsugi', neg = V.id === 'negativo';
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(-4, 21)), gravedad: +rng.range(0.3, 0.95).toFixed(2), duracionDia: +rng.range(18, 46).toFixed(1), habitabilidad: rng.int(28, 74),
+        radioKm: Math.round(rng.range(1800, 6200)),
+        atmosfera: kin ? 'limpia y quieta, con un eco de campanilla' : 'de niebla fina, con olor a tinta y té',
+        descripcion: kin ? [
+          'Se rompió una vez y alguien lo arregló con oro. Ahora es más bonito y además tiene algo que contar.',
+          'Cada junta dorada es una historia de caerse y volver. En {lugar} las leen en voz alta los domingos.',
+          'Hay un trozo que no es suyo: lo prestó otro planeta, y encajó a la primera.',
+          'Si se golpea con suavidad suena como un cuenco de té. Se recomienda no golpearlo con entusiasmo.',
+          'El oro se calienta de día y brilla de noche: los caminos se ven solos.',
+          'Nadie esconde las grietas: aquí son las avenidas principales.',
+        ] : [
+          'Todo él está hecho de tres cosas: tinta, agua y saber cuándo parar.',
+          'Las montañas se acaban donde empieza la niebla, y la niebla se acaba cuando le parece.',
+          'Lo que no está pintado también es paisaje. En {lugar} van a verlo expresamente.',
+          'Quien lo dibujó no levantó la muñeca, y se nota en lo bien que se respira.',
+          'De cerca son manchas. A la distancia justa, un planeta entero con sus pinos y su tarde.',
+          'Cuando llueve, los contornos corren un poco y las fronteras cambian de sitio sin que nadie se enfade.',
+        ],
+        lugares: kin ? ['la Junta Mayor', 'el Trozo Prestado', 'la Avenida del Oro', 'el Borde del Cuenco', 'la Grieta Buena', 'el Asa Perdida'] : ['las Sierras Sin Fondo', 'la Niebla del Medio', 'el Pino Solo', 'el Sello del Este', 'la Orilla Seca', 'el Blanco Grande', 'la Tercera Aguada'],
+        leyendas: [
+          'Dicen que el pincel sigue apoyado en {lugar}, esperando el trazo que falta.',
+          'Hay una bandada que lleva siglos pintada en pleno vuelo, y cada invierno está un dedo más al sur.',
+          'El sello rojo no es una firma: es una dirección. Nadie ha llegado todavía a tiempo para la cena.',
+          'Los viajeros que cruzan {lugar} salen con un verso pegado a la cabeza, casi siempre sobre ranas.',
+          'Un maestro tardó cuarenta años en dibujar este mundo y lo acabó en un segundo. Los cuarenta años fueron para el segundo.',
+        ],
+        civFrases: [
+          'Sus pagodas cuelgan un farol por cada persona que está de viaje.',
+          'Las cartas se escriben en la orilla y las reparte la marea.',
+          'El saludo local es un trazo en el aire; la despedida, el mismo trazo al revés.',
+          'Tienen un ministerio dedicado a dejar cosas sin terminar a propósito.',
+          'De noche las ventanas encendidas son el único amarillo del cuadro, y no quieren más.',
+        ],
+        extras: { Variante: V.nombre, 'Útiles': V.util, 'Trazos contados': trazos === 1 ? 'uno solo' : `${trazos}`, Papel: kin ? 'no lleva: es cerámica' : neg ? 'negro, de algodón' : rng.pick(['de arroz', 'de morera', 'de bambú']) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: kin ? 'cerámica esmaltada' : 'papel', paleta: neg ? [pal.p, 0x2a2638, pal.b, pal.t] : kin ? [pal.t, pal.p, pal.b, pal.o] : [pal.t, pal.b, 0xb8b4ac, pal.p], rugosidad: kin ? 0.15 : 0.35, relieve: kin ? 0.25 : 0.75,
+          biomas: kin ? ['llanura esmaltada', 'cañón de oro', 'trozo prestado'] : ['sierra en la niebla', 'orilla de aguada', 'claro en blanco'],
+          liquido: kin ? null : { tipo: 'tinta aguada', color: pal.b, nivel: 0.28 }, cielo: { dia: neg ? 0x14121e : pal.p, horizonte: neg ? pal.b : 0xd8d2c6, noche: neg ? 0x050408 : pal.t, estrellasDeDia: neg },
+          niebla: { color: neg ? pal.b : pal.p, densidad: kin ? 0.1 : 0.6 }, luzAmbiente: pal.b, emisivo: kin ? { color: pal.o, intensidad: 0.5 } : null,
+          flora: kin ? ['liquenes dorados'] : ['pinos torcidos', 'juncos de un trazo', 'cerezos en flor'], rocas: kin ? ['bloques de porcelana', 'arcos dorados'] : ['agujas de tinta', 'torres pagoda', 'monolitos con sello'],
+          particulas: kin ? ['chispas de oro'] : ['petalos', 'polvo de tinta'], clima: ['niebla espesa'], sonido: kin ? ['campanilla de porcelana'] : ['pincel sobre papel', 'agua que gotea'], fauna: ['bandadas de un trazo', kin ? 'reptantes de laca' : 'peces carpa'], vida: 0.35,
+        },
+      },
+      visual: {
+        k: V.v, pal, fre: rng.range(2.0, 3.6), paso: rng.range(0.24, 0.38), alto: rng.range(1.5, 2.5), off: [rng.range(-30, 30), rng.range(-30, 30), rng.range(-30, 30)],
+        sol: dir(ela * 0.7, alo), solR: rng.range(0.2, 0.36), sellos: [dir(rng.range(-0.7, 0.2), alo + 1.2), dir(rng.range(-0.5, 0.5), alo + 3.1), dir(rng.range(-0.8, 0.0), alo + 4.9)],
+        trazo: [rng.range(0, 6.283), rng.range(0.86, 0.97), rng.range(1.24, 1.31), rng.sign()], pinos: rng.int(40, 80), aves: rng.int(7, 13),
+        atmo: null, extent: 1.33, radioGravedad: 1.06, rings: false, spin: rng.range(0.025, 0.055), civColor: rng.pick([0xffc060, 0xffa04a, 0xffd88a]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), V3 = (a) => new THREE.Vector3(...a);
+    const N = { alta: 0, media: 1, baja: 2 }[detail.nivel], P = v.pal;
+    const inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#PAPEL', PAPEL);
+    const root = new THREE.Group(), comunes = { uP: { value: C(P.p) }, uT: { value: C(P.t) }, uA: { value: C(P.a) }, uB: { value: C(P.b) }, uO: { value: C(P.o) }, uOff: { value: V3(v.off) }, uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) } };
+    const defs = { VAR: v.k, OCT: [4, 3, 2][N], NEG: v.k === 3 ? 1 : 0, HALO: ['0.88', '0.0', '0.0', '0.0', '0.95'][v.k] };
+    const mat = track(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: inc(FRAG), defines: defs, uniforms: { ...comunes, uFre: { value: v.fre }, uPaso: { value: v.paso }, uAlto: { value: v.alto }, uSol: { value: V3(v.sol) }, uSolR: { value: v.solR }, uSello: { value: v.sellos.map(V3) }, uCiv: { value: v.civ } } }));
+    const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(1, detail.seg, detail.seg / 2)), mat); root.add(mesh);
+
+    const tg = track(new THREE.PlaneGeometry(2, 2)); tg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.2);
+    const trazo = new THREE.Mesh(tg, track(new THREE.ShaderMaterial({ vertexShader: TRAZO_VERT, fragmentShader: inc(TRAZO_FRAG), defines: defs, transparent: true, depthWrite: false, uniforms: { ...comunes, uTr: { value: new THREE.Vector4(...v.trazo) } } })));
+    trazo.name = 'trazo'; trazo.renderOrder = 1;
+
+    // figuras de un trazo (la cerámica no lleva: su decoración va bajo el esmalte)
+    const G = { d: [], q: [], e: [], i: [] }; let nq = 0;
+    const pon = (d, tam, tipo, viva = 1, alto = 1.56) => { const z = rng(); for (const [x, y] of [[-0.86, -0.06], [0.86, -0.06], [0.86, alto], [-0.86, alto]]) { G.d.push(d.x, d.y, d.z); G.q.push(tam, tipo, z, viva); G.e.push(x, y); } const o = nq * 4; G.i.push(o, o + 1, o + 2, o, o + 2, o + 3); nq++; };
+    const mult = [1, 0.65, 0.35][N], t = new THREE.Vector3(), azar = () => new THREE.Vector3(...rng.dir()), cerca = (l, r) => t.copy(rng.pick(l)).addScaledVector(azar(), rng.range(0.04, r)).normalize().clone();
+    if (v.k !== 2) {
+      const bos = Array.from({ length: 6 }, azar), pue = Array.from({ length: 2 + v.civ }, azar);
+      if (v.k !== 1) for (let i = 0; i < Math.round(v.pinos * mult); i++) pon(cerca(bos, 0.42), rng.range(0.055, 0.10), 0);
+      for (let i = 0; i < Math.round([0, 5, 16, 34, 56, 84][v.civ] * mult); i++) pon(cerca(pue, 0.3), rng.range(0.06, 0.105), 1, v.civ === 1 ? 0 : 1);
+      for (let i = 0; i < Math.round(v.aves * mult); i++) pon(azar(), rng.range(0.10, 0.17), 2, rng.chance(0.5) ? 1 : 0);
+      if (v.k === 1) for (let i = 0; i < Math.round(26 * mult); i++) pon(azar(), rng.range(0.075, 0.13), 3, rng.chance(0.5) ? 1 : 0);
+    }
+    if (nq) {
+      const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nq * 12), 3)); g.setAttribute('aDir', new THREE.BufferAttribute(new Float32Array(G.d), 3));
+      g.setAttribute('aQ', new THREE.BufferAttribute(new Float32Array(G.q), 4)); g.setAttribute('aE', new THREE.BufferAttribute(new Float32Array(G.e), 2)); g.setIndex(G.i); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.4);
+      const m = new THREE.Mesh(g, track(new THREE.ShaderMaterial({ vertexShader: FIG_VERT, fragmentShader: inc(FIG_FRAG), defines: defs, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: comunes })));
+      m.name = 'figuras'; m.renderOrder = 2; root.add(m);
+    }
+    return { root, mesh, fixed: trazo };
+  },
+};
+
+})();
+
 /* ---- tipo: cometa ---- */
 const t_cometa = (() => {
 // Planeta cometa · equipo G («física imposible»)
@@ -17399,7 +21287,7 @@ return {
               float r=length(pc);
               vec3 dj=normalize(pc-vec3(0.45*(r-1.0)*(r-1.0)+0.15*(r-1.0),0.0,0.0));
               float jn=vnoise(dj*uComa.w+vec3(uSeedF*0.13,uSeedF*0.29,uTime*0.025));
-              float jets=pow(jn,5.0)*smoothstep(0.35,-0.3,dj.x)*exp(-(r-1.0)/0.55)*(0.75+0.25*sin(r*9.0-uTime*0.9+jn*6.0));
+              float jets=pow(max(jn,0.0),5.0)*smoothstep(0.35,-0.3,dj.x)*exp(-(r-1.0)/0.55)*(0.75+0.25*sin(r*9.0-uTime*0.9+jn*6.0));
               col+=mix(uComaCol,vec3(1.0),0.35)*jets*I*uComa.y*9.0;
               float limb=exp(-max(b-1.0,0.0)/0.07)*smoothstep(0.8,1.0,b);
               col+=uComaCol*limb*uComa.z*(0.3+0.7*smoothstep(0.4,-0.7,pc.x/max(length(pc),1e-3)));
@@ -17421,7 +21309,7 @@ return {
               float s=sg*d/w;
               float lon=smoothstep(0.7,2.0,x)*(1.0-smoothstep(uLen*0.5,uLen,x));
               float colLen=min(1.7725*w/sqrt(a),uLen*0.7);
-              float fil=0.15+2.4*pow(vnoise(vec3(s*2.6+17.0,x*0.22-uTime*0.09,uSeedF*0.37)),3.5)+0.9*pow(vnoise(vec3(s*6.5+5.0,x*0.5-uTime*0.12,uSeedF)),3.0);
+              float fil=0.15+2.4*pow(max(vnoise(vec3(s*2.6+17.0,x*0.22-uTime*0.09,uSeedF*0.37)),0.0),3.5)+0.9*pow(max(vnoise(vec3(s*6.5+5.0,x*0.5-uTime*0.12,uSeedF)),0.0),3.0);
               float knots=0.72+0.75*smoothstep(0.5,0.92,vnoise(vec3(x*0.42-uTime*0.2,4.0,uSeedF)));
               float k=uIon.z*lon*exp(-s*s)*fil*knots*colLen*(uIon.x*uIon.x)/(w*w);
               col+=uIonCol*k+vec3(0.85,0.92,1.0)*k*k*0.1;
@@ -17922,7 +21810,7 @@ vec3 sombrear(vec4 h,vec3 ro,vec3 rd,vec3 L){
   if(pared)amb+=0.10*(1.0-(r-ri)/(R-ri));
   vec3 lz=uLightColor*sol*1.08+uCorL*(cor*cae*1.1+amb);
   vec3 col=alb*(lz+vec3(0.012,0.012,0.02));
-  if(h.w<0.5){float fr=pow(1.0-max(-dot(d,rd),0.0),3.0);col+=uAire[m]*fr*(uLightColor*0.55*smoothstep(-0.25,0.5,dot(d,L))*mix(1.0,vis,step(0.01,uGeo[k].w))+uCorL*uGeo[k].w*1.6)*(1.0-metal*0.7);}
+  if(h.w<0.5){float fr=pow(max(1.0-max(-dot(d,rd),0.0),0.0),3.0);col+=uAire[m]*fr*(uLightColor*0.55*smoothstep(-0.25,0.5,dot(d,L))*mix(1.0,vis,step(0.01,uGeo[k].w))+uCorL*uGeo[k].w*1.6)*(1.0-metal*0.7);}
   // reflejos: del sol y del corazón (los marcos y el agua)
   vec3 H=normalize(L-rd);float es=pow(max(dot(N,H),0.0),mix(48.0,90.0,metal));
   vec3 tn=mix(vec3(1.0),alb*1.7,step(3.5,uW[m].x)*step(uW[m].x,4.5));
@@ -18502,24 +22390,24 @@ vec4 campo(vec3 p){
   #elif VAR==2
     // pilares de polvo que suben desde abajo, deshilachados por la luz de las estrellas
     vec4 a=V(p*uA.x+de);
-    vec4 b=V(MG*p*uA.x*2.3+a.xyz*0.25+de);
-    vec4 e=V(vec3(p.x*1.25,p.y*0.42,p.z*1.25)+a.xyz*0.10+de);
-    float mejor=-1.0,al=0.0;
+    float env=suelo*smoothstep(uRN,uRN-0.95,r+(a.x-0.45)*1.4)*(0.08+0.92*smoothstep(0.75,-0.75,p.z*uBoca.z+0.15*p.x));
+    float mejor=-9.0,al=0.0;
     for(int i=0;i<NP2;i++){
       vec4 P=uCol[i];vec4 Q=uColB[i]; // P: pie xyz, w radio · Q: punta xyz, w grosor de punta
       vec3 ax=Q.xyz-P.xyz;float h=clamp(dot(p-P.xyz,ax)/dot(ax,ax),0.0,1.0);
-      vec3 c=P.xyz+ax*h;c.xz+=0.10*vec2(sin(h*5.0+P.x*9.0),cos(h*4.0+P.z*9.0))*h;
-      float ra=mix(P.w,Q.w,pow(h,0.55))*(0.86+0.30*sin(h*8.0+P.w*40.0)*(1.0-0.4*h))+0.09*exp(-pow((h-0.93)*9.0,2.0));
+      vec3 c=P.xyz+ax*h,z=p-c;float lim=max(P.w,Q.w)*2.5+0.30;if(dot(z,z)>lim*lim)continue; // lejos de este pilar: ni se calcula
+      c.xz+=0.10*vec2(sin(h*5.0+P.x*9.0),cos(h*4.0+P.z*9.0))*h;
+      float ra=mix(P.w,Q.w,pow(max(h,0.0),0.55))*(0.86+0.30*sin(h*8.0+P.w*40.0)*(1.0-0.4*h))+0.09*exp(-pow(abs((h-0.93)*9.0),2.0));
       float k=1.0-length(p-c)/ra;
       if(k>mejor){mejor=k;al=h;}
     }
-    mejor+=((e.x-0.5)*2.3+(b.x-0.5)*1.25+(a.x-0.5)*0.9)*smoothstep(-1.6,-0.3,mejor);
+    if(mejor<-1.25&&env<0.01)return vec4(0.0);
+    vec4 b=V(MG*p*uA.x*2.3+a.xyz*0.25+de);
+    if(mejor>-1.25){vec4 e=V(vec3(p.x*1.25,p.y*0.42,p.z*1.25)+a.xyz*0.10+de);mejor+=((e.x-0.5)*2.3+(b.x-0.5)*1.25+(a.x-0.5)*0.9)*smoothstep(-1.6,-0.3,mejor);}
     float fin=smoothstep(uRN,uRN-0.55,r+(a.x-0.5)*0.5);
     float po=smoothstep(0.0,0.22,mejor)*suelo*fin;
     float piel=smoothstep(-0.42,-0.02,mejor)*smoothstep(0.30,0.02,mejor)*suelo*fin; // gas que se evapora en la piel del pilar
-    float env=suelo*smoothstep(uRN,uRN-0.95,r+(a.x-0.45)*1.4);
-    float telon=smoothstep(0.75,-0.75,p.z*uBoca.z+0.15*p.x);
-    float gas=(pow(smoothstep(0.34,0.84,a.x*0.5+b.x*0.35+b.y*0.15),1.4)*1.2+0.10)*env*(0.08+0.92*telon);
+    float gas=(pow(smoothstep(0.34,0.84,a.x*0.5+b.x*0.35+b.y*0.15),1.4)*1.2+0.10)*env;
     return vec4(gas*(1.0-po)+piel*(0.06+0.45*al),po*2.0,clamp(0.45+0.6*(b.x-0.5)-0.35*p.y,0.0,1.0),piel*(0.10+0.9*al*al));
   #elif VAR==3
     // anillo: tres cabos de gas trenzados alrededor del planeta
@@ -18581,7 +22469,7 @@ void main(){
   float dt=(t1-t0)/float(PASOS);
   #endif
   float ji=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
-  float T=1.0;vec3 C=vec3(0.0);float ant=0.0;
+  float T=1.0;vec3 C=vec3(0.0);float ant=0.0,so=0.7;
   for(int i=0;i<PASOS;i++){
     float t=t0+(float(i)+0.1+0.8*ji)*dt;
     #if VAR==1
@@ -18591,17 +22479,17 @@ void main(){
     vec4 g=campo(p);
     #if VAR==2
     // al entrar en un pilar se afina el punto de entrada: superficie limpia, sin tramado
-    if(g.y>0.5&&ant<0.5){float u=t-dt,w=t;for(int k=0;k<4;k++){float m=(u+w)*0.5;if(campo(ro+rd*m).y>0.5)w=m;else u=m;}p=ro+rd*w;g=campo(p);g.y=2.0;ant=2.0;}else ant=g.y;
+    if(g.y>0.5&&ant<0.5){float u=t-dt,w=t;for(int k=0;k<3;k++){float m=(u+w)*0.5;if(campo(ro+rd*m).y>0.5)w=m;else u=m;}p=ro+rd*w;g=campo(p);g.y=2.0;ant=2.0;}else ant=g.y;
     #endif
     if(g.x+g.y<0.004)continue;
     // luz de las estrellas jóvenes (la más cercana da la dirección para el sombreado)
     vec3 li=vec3(0.0);vec3 dir=vec3(0.0);
     for(int j=0;j<NS;j++){vec3 d=uSt[j].xyz-p;float q=dot(d,d);float k=uSt[j].w/(0.035+q);li+=uStC[j]*k;dir+=d*k/(0.05+sqrt(q));}
     #ifdef SOMBRA
-    dir=normalize(dir+vL*0.15);vec4 h=campo(p+dir*0.085);
-    float so=exp(-(h.x*0.9+h.y*2.2));float canto=clamp((g.x+g.y)-(h.x+h.y),0.0,1.0);
+    float canto=0.0; // donde el gas apenas pesa se reutiliza la última sombra
+    if((g.x*1.2+g.y*8.5)*dt*T*uK.y>0.012){vec4 h=campo(p+normalize(dir+vL*0.15)*0.085);so=exp(-(h.x*0.9+h.y*2.2));canto=clamp((g.x+g.y)-(h.x+h.y),0.0,1.0);}
     #else
-    float so=0.6,canto=0.3;
+    float canto=0.3;so=0.6;
     #endif
     vec3 gas=mix(uGA,uGB,g.z);
     float ce=clamp(dot(li,vec3(0.10)),0.0,1.0);gas=mix(gas,uGC,ce*0.8);
@@ -18612,7 +22500,7 @@ void main(){
     float ex=g.x*1.2+g.y*8.5;ex*=uK.y;
     float a=1.0-exp(-ex*dt);
     C+=T*em*a/max(ex,1e-3)*2.7;T*=1.0-a;
-    if(T<0.03)break;
+    if(T<0.04)break;
   }
   if(T>0.997)discard;
   C=C/(1.0+max(C.r,max(C.g,C.b))*0.22);
@@ -18722,7 +22610,7 @@ void main(){
   vec3 amb=mix(uGB,uGA,0.5+0.5*N.y)*0.10+uGA*0.05;
   vec3 col=alb*(uLightColor*nl*0.95+li*0.42+amb);
   col+=uLightColor*pow(max(dot(Nb,normalize(L+V)),0.0),70.0)*agua*0.5*dia+re*0.45;
-  float fr=pow(1.0-max(dot(N,V),0.0),3.0);col+=mix(uGA,uGC,0.25)*fr*(0.32+0.25*dia);
+  float fr=pow(max(1.0-max(dot(N,V),0.0),0.0),3.0);col+=mix(uGA,uGC,0.25)*fr*(0.32+0.25*dia);
   float noche=1.0-smoothstep(-0.05,0.2,dot(N,L));
   col+=uCivColor*ciudad(n,uCiv,uSeed,fp)*ti*(1.0-cl*0.6)*noche*1.5;
   gl_FragColor=vec4(col,1.0);
@@ -18963,6 +22851,303 @@ return {
 
 })();
 
+/* ---- tipo: resonante ---- */
+const t_resonante = (() => {
+// Mundo resonante · extremo
+// Un planeta que suena. Ondas estacionarias sobre la esfera dibujan figuras de Chladni que pasan despacio de un modo a otro:
+// la arena se junta donde nada tiembla, el agua enfoca cáusticas, los cristales se abomban y las cuerdas brillan. Alrededor
+// vibran anillos como cuerdas de guitarra y cada tanto una onda sale al espacio. El campo y su gradiente son exactos: el
+// relieve se calcula sin derivadas de pantalla.
+
+const VARS = [
+  { id: 'arena', k: 0, nombre: 'Arena cantora', peso: 25, pals: [
+    { n: 'oro sobre violeta', a: 0xd89c48, b: 0xf6d898, c: 0x1e1436, l: 0xffc070 }, { n: 'sal sobre acero azul', a: 0xc8bcb0, b: 0xf8f0e4, c: 0x102234, l: 0x8ae0ff }, { n: 'coral sobre granate', a: 0xdc8468, b: 0xf8c4a4, c: 0x2c0e1e, l: 0xff8ab0 }] },
+  { id: 'agua', k: 1, nombre: 'Agua cimática', peso: 21, pals: [
+    { n: 'turquesa', a: 0x7ae8f0, b: 0x1c7ca8, c: 0x08243c, l: 0x9af4ff }, { n: 'lavanda', a: 0xc8b0ff, b: 0x5a48b8, c: 0x180e3c, l: 0xd0b0ff }, { n: 'jade', a: 0x9affc8, b: 0x1c8c70, c: 0x04281e, l: 0xa0ffd0 }] },
+  { id: 'cristal', k: 2, nombre: 'Cristal afinado', peso: 18, pals: [
+    { n: 'amatista y cielo', a: 0xc888ff, b: 0x60b8ff, c: 0x241046, l: 0xf0d0ff }, { n: 'rosa y miel', a: 0xff86b4, b: 0xffc078, c: 0x401024, l: 0xffe0d0 }, { n: 'menta y añil', a: 0x68ecc4, b: 0x7c7cff, c: 0x0c2040, l: 0xd0fff0 }] },
+  { id: 'luz', k: 3, nombre: 'Cuerdas de luz', peso: 20, pals: [
+    { n: 'violeta y cian', a: 0xa850ff, b: 0x38c8ff, c: 0x0c0818, l: 0xffe4ff }, { n: 'carmín y ámbar', a: 0xff4c84, b: 0xffa838, c: 0x14080c, l: 0xfff0d0 }, { n: 'verde y azul', a: 0x44f0a4, b: 0x4c84ff, c: 0x060e14, l: 0xe0fff8 }] },
+  { id: 'vinilo', k: 4, nombre: 'Vinilo', peso: 16, pals: [
+    { n: 'sello rojo', a: 0xd04854, b: 0xf0c470, c: 0x15111e, l: 0xffd0a0 }, { n: 'sello violeta', a: 0x7448d0, b: 0xe4d0ff, c: 0x120f1c, l: 0xd0a8ff }, { n: 'sello turquesa', a: 0x2a9c94, b: 0xf4e8c8, c: 0x0f151a, l: 0xa8fff0 }] },
+];
+const NOTAS = ['do', 're bemol', 're', 'mi bemol', 'mi', 'fa', 'fa sostenido', 'sol', 'la bemol', 'la', 'si bemol', 'si'];
+const AU = 1.618034, EJES = {
+  cubo: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], tetra: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], octa: [[1, 1, 0], [1, -1, 0], [1, 0, 1], [1, 0, -1], [0, 1, 1], [0, 1, -1]],
+  icosa: [[0, 1, AU], [0, 1, -AU], [1, AU, 0], [1, -AU, 0], [AU, 0, 1], [-AU, 0, 1]], dode: [[1, 1, 1], [1, 1, -1], [1, -1, 1], [-1, 1, 1], [0, 1 / AU, AU], [0, 1 / AU, -AU], [1 / AU, AU, 0], [1 / AU, -AU, 0], [AU, 0, 1 / AU], [-AU, 0, 1 / AU]],
+};
+const NM = 12;
+
+// Suma de ondas planas de simetría poliédrica: xyz = eje por número de onda, w = peso. Devuelve gradiente tangente y valor.
+const CAMPO = /* glsl */`
+uniform vec4 uMA[${NM}];uniform vec4 uMB[${NM}];uniform float uMez;uniform float uTime;uniform float uAmp;uniform float uW;uniform float uAncho;uniform float uAgita;
+vec4 campo(vec3 n){vec4 g=vec4(0.0);
+  if(uMez<0.999)for(int i=0;i<${NM};i++){vec4 m=uMA[i];if(m.w==0.0)break;float a=dot(m.xyz,n);g+=m.w*vec4(-sin(a)*m.xyz,cos(a));}
+  if(uMez>0.001){vec4 h=vec4(0.0);for(int i=0;i<${NM};i++){vec4 m=uMB[i];if(m.w==0.0)break;float a=dot(m.xyz,n);h+=m.w*vec4(-sin(a)*m.xyz,cos(a));}g=mix(g,h,uMez);}
+  g.xyz-=n*dot(g.xyz,n);return g;}
+#ifdef CURVA
+// curvatura de la onda en dos direcciones tangentes: con ella se sabe dónde junta la luz
+vec3 curva(vec3 n,vec3 T,vec3 B){vec3 c=vec3(0.0);for(int i=0;i<${NM};i++){vec4 m=uMA[i];if(m.w==0.0)break;float a=(1.0-uMez)*m.w*cos(dot(m.xyz,n));float x=dot(m.xyz,T),y=dot(m.xyz,B);c+=a*vec3(x*x,y*y,x*y);}
+  if(uMez>0.001)for(int i=0;i<${NM};i++){vec4 m=uMB[i];if(m.w==0.0)break;float a=uMez*m.w*cos(dot(m.xyz,n));float x=dot(m.xyz,T),y=dot(m.xyz,B);c+=a*vec3(x*x,y*y,x*y);}return c;}
+#endif`;
+const LUZ = /* glsl */`
+uniform vec3 uLightColor;
+vec3 entorno(vec3 r,vec3 L){float d=dot(r,L);float v=smoothstep(0.02,0.10,abs(fract(r.y*1.25+r.x*0.35+0.3)-0.5));vec3 c=mix(vec3(0.026,0.022,0.055),vec3(0.24,0.22,0.32),smoothstep(-0.6,1.0,d));
+  c+=uLightColor*(0.55*smoothstep(0.20,0.62,d)*v+3.0*smoothstep(0.984,0.997,d))+vec3(0.09,0.075,0.17)*smoothstep(0.35,1.0,r.y);return c;}`;
+const S_VERT = /* glsl */`
+#CAMPO
+uniform vec3 uLightDir;uniform float uDuna;varying vec3 vObj;varying vec3 vLo;varying vec3 vCo;
+void main(){vec3 n=normalize(position);vec4 g=campo(n);float w=uAncho*(1.0+1.4*uAgita);float x=g.w*g.w/(dot(g.xyz,g.xyz)+5.0)/(w*w);vObj=n*(1.0+uAmp*g.w*cos(uTime*uW)+uDuna*exp(-x));
+  mat4 inv=inverse(modelMatrix);vLo=(inv*vec4(uLightDir,0.0)).xyz;vCo=(inv*vec4(cameraPosition,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(vObj,1.0);}`;
+const S_FRAG = /* glsl */`
+uniform vec3 uA;uniform vec3 uB;uniform vec3 uC;uniform vec3 uLuz;uniform vec3 uCivColor;uniform float uCiv;uniform vec3 uOla;uniform float uSem;uniform vec2 uAguja;uniform float uCur;varying vec3 vObj;varying vec3 vLo;varying vec3 vCo;
+#define CURVA
+#CAMPO
+#LUZ
+#RUIDO
+#UTIL
+void main(){
+  vec3 n=normalize(vObj),L=normalize(vLo),V=normalize(vCo-vObj);vec4 g=campo(n);float f=g.w;vec3 gt=g.xyz;float ga2=dot(gt,gt);float ga=sqrt(ga2);float dn=abs(f)/sqrt(ga2+5.0);float ra=dot(n,L);float dia=smoothstep(-0.10,0.24,ra);float lum=0.16+0.84*dia;float t=uTime;float b=cos(t*uW);
+  float pix=length(fwidth(n));float pul=0.5+0.5*sin(t*1.2+dot(n,uOla)*9.0+f*2.0);pul*=pul;vec3 r=vec3(0.0),glow=vec3(0.0);float wh=max(0.0085,pix*0.8);float x0=dn/wh;float hilo=exp(-x0*x0)*min(1.0,0.0085/wh*1.3);
+  #if VAR==0
+    // arena: dunas finas donde nada tiembla, sobre una placa pulida
+    float w=uAncho*(1.0+1.4*uAgita);float x=dn/w;float d=exp(-x*x);vec3 gh=-2.0*x/w*d*sign(f)*gt/max(ga,1e-3);float fi=mxDetalle(n,170.0);vec3 cel=floor(n*430.0);float gr=mix(0.5,hash13(cel),fi);float ri=snoise(n*30.0+uSem)*mxDetalle(n,30.0);
+    float mo=smoothstep(0.92,1.45,abs(f))*(1.0-uAgita);float cub=smoothstep(0.20,0.46,d+(gr-0.5)*0.60+0.09*ri+0.22*uAgita*(gr-0.35)+mo*0.62);cub=max(cub,step(0.988-0.05*uAgita,gr)*fi*0.85);
+    vec3 Ns=normalize(n-gh*0.0135+0.16*fi*(hash33(cel)-0.5)+0.05*ri*uOla);vec3 Np=normalize(n-gt*0.012*b);vec3 R=reflect(-V,Np);float F=pow(max(1.0-max(dot(Np,V),0.0),0.0),5.0);
+    float an=0.5+0.5*sin(length(cross(n,uOla))*210.0);an=mix(0.5,an,mxDetalle(n,80.0));vec3 pl=uC*(uLightColor*max(dot(Np,L),0.0)*dia*0.75+0.05)+entorno(normalize(R+0.05*(an-0.5)*uOla),L)*(mix(uC*2.6+0.05,vec3(1.0),F))*0.62*lum;pl*=1.0-0.55*smoothstep(3.2,1.0,x)*(1.0-cub);
+    vec3 ar=mix(uA*0.82,uB,smoothstep(0.25,0.95,d)+0.35*(gr-0.5));float nd=max(dot(Ns,L),0.0);vec3 sa=ar*(uLightColor*(nd*0.80+0.06)*dia+0.030);sa+=uLightColor*step(0.965,gr)*fi*pow(max(dot(reflect(-V,Ns),L),0.0),6.0)*0.9*dia;
+    r=mix(pl,sa,clamp(cub,0.0,1.0));glow+=uLuz*(hilo*(0.30+1.25*pul)+d*0.05*(0.4+pul))*(1.0-dia);
+  #elif VAR==1
+    // agua: la onda sube y baja, y enfoca la luz en el fondo
+    float o=cos(t*uW);vec3 T=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0)),B=cross(n,T);vec3 mi=vec3(snoise(n*15.0+vec3(t*0.5,0.0,uSem)),snoise(n*15.0+vec3(3.7,t*0.45,uSem)),snoise(n*15.0+vec3(uSem,8.1,t*0.4)))*mxDetalle(n,15.0);
+    vec3 N=normalize(n-gt*0.024*o+0.030*mi);vec3 pf=normalize(n-(N-n)*0.45-V*0.045);vec3 q=curva(pf,T,B);vec2 pr=uCur*vec2(2.3+1.0*o,-1.5+0.9*cos(t*uW*0.618+2.0));vec2 ca2;
+    for(int i=0;i<2;i++){float d=i==0?pr.x:pr.y;float J=(1.0-d*q.x)*(1.0-d*q.y)-d*d*q.z*q.z;ca2[i]=0.20/(abs(J)+0.13);}float ca=ca2.x*ca2.x*0.80+ca2.y*ca2.y*0.45;float ho=smoothstep(-1.2,1.2,f*o);
+    vec3 fo=mix(uC*1.15,uB,0.06+0.60*ho);fo=mix(fo,uB*1.1,0.22*smoothstep(0.30,0.0,dn));float F=0.03+0.97*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);vec3 R=reflect(-V,N);r=fo*(uLightColor*(max(dot(N,L),0.0)*0.80+0.06)*dia+0.035)+mix(uA,vec3(1.0),0.22)*uLightColor*min(ca,1.9)*0.46*dia*clamp(ra+0.15,0.0,1.0);
+    float sss=pow(clamp(dot(N,L)*0.5+0.5,0.0,1.0),3.0)*smoothstep(0.5,1.3,f*o);r+=uA*uLightColor*sss*0.22*dia;r=mix(r,entorno(R,L)*lum,F*0.85);r+=uLightColor*pow(max(dot(R,L),0.0),260.0)*2.6*dia;
+    glow+=uLuz*(hilo*(0.16+0.70*pul)+min(ca,1.6)*0.20)*(1.0-dia)*(1.0-F*0.6);
+  #elif VAR==2
+    // cristal: cada vientre de la onda es una lente tallada; los nudos son la junta
+    float af=abs(f);float s=f>0.0?1.0:0.0;vec3 cen=floor(gt*0.0);float al=sqrt(af+0.02);vec3 N=normalize(n-gt*sign(f)*0.050/(al+0.22)*(1.0+0.35*b));vec3 R=reflect(-V,N),Q=refract(-V,N,0.70);float mu=max(dot(N,V),0.0);float F=0.05+0.95*pow(max(1.0-mu,0.0),5.0);
+    vec3 c=mix(uB,uA,s);c=mix(c,c*c*0.7,smoothstep(0.9,0.1,af));vec3 q=n+Q*0.42;vec4 h=campo(normalize(q));float ju2=exp(-pow(abs(abs(h.w)/sqrt(dot(h.xyz,h.xyz)+5.0)/0.030),2.0));float cap=0.5+0.5*sin(h.w*7.0+dot(q,uOla)*5.0);vec3 v=voronoi(q*7.0+uSem);float cr=smoothstep(0.05,0.0,v.y-v.x)*0.55+step(0.90,v.z)*smoothstep(0.28,0.0,v.x)*0.8;
+    vec3 tr=c*(0.10+0.55*cap*cap)*(uLightColor*(0.25+0.75*max(dot(-Q,-L)*0.5+0.5,0.0))*(0.18+0.82*dia)+0.03)+uC*0.35*lum;tr+=c*uLightColor*cr*0.45*lum;tr=mix(tr,tr*0.35+uLuz*0.05,ju2*0.55);
+    float ir=mu*3.4+af*1.1;vec3 iri=0.5+0.5*cos(6.2831853*(ir+vec3(0.0,0.33,0.67)));r=tr*0.88;r=mix(r,entorno(R,L)*1.2*lum,F*0.8)+entorno(R,L)*0.16*lum*mix(vec3(1.0),iri,0.55);r+=uLightColor*pow(max(dot(R,L),0.0),160.0)*2.2*dia;
+    float ju=smoothstep(0.020,0.010,dn);r=mix(r,mix(uC,uLuz,0.25)*(entorno(reflect(-V,n),L)*0.9*lum+0.03),ju*0.9);glow+=mix(c,uLuz,0.35)*(hilo*(0.45+1.4*pul)*mix(1.0,0.30,dia))+c*cap*cap*0.12*(1.0-dia)+uLuz*ju2*0.10*(1.0-dia);
+  #elif VAR==3
+    // cuerdas de luz: curvas de nivel de la onda, cada una con su color y su pulso
+    vec3 N=normalize(n-gt*0.020*b);vec3 R=reflect(-V,N);float F=0.04+0.96*pow(max(1.0-max(dot(N,V),0.0),0.0),5.0);r=uC*(uLightColor*max(dot(N,L),0.0)*dia*0.9+0.10)+entorno(R,L)*(0.16+0.6*F)*lum;
+    float lv=f*4.0+0.35*sin(t*0.4+dot(n,uOla)*3.0);float il=floor(lv+0.5);float dl=abs(lv-il)/(4.0*sqrt(ga2+3.0));float wl=max(0.0058,pix*0.75);float y=dl/wl;float li=exp(-y*y)*min(1.0,0.0058/wl*1.4);float ha=exp(-dl/0.016)*0.13;float ph=t*(0.9+0.16*il)+dot(n,uOla)*(7.0+il)+il*2.4;float pp=0.5+0.5*sin(ph);pp*=pp*pp;
+    vec3 co=mix(uA,uB,0.5+0.5*sin(il*1.25+0.6));co=mix(co,uLuz,il==0.0?0.75:0.10);float ap=(li*(0.34+1.55*pp)+ha*(0.4+pp))*smoothstep(3.4,0.6,abs(il))*(il==0.0?1.35:1.0);glow+=co*ap*mix(1.0,0.62,dia);glow+=mix(uB,uA,smoothstep(-1.0,1.0,f))*0.030;
+  #else
+    // vinilo: surcos, bandas entre canciones, etiqueta en cada polo y el reflejo en abanico de los discos
+    float th=acos(clamp(n.y,-1.0,1.0));float s=min(th,3.14159265-th);float cara=step(1.5707963,th);vec3 T=normalize(cross(vec3(0.0,1.0,0.0),n)+vec3(1e-4,0.0,0.0));vec3 B=cross(n,T);float az=atan(n.z,n.x);
+    float x=(s-0.47)/1.10;float pi2=x*6.0;float fp=fract(pi2);float hue=max(smoothstep(0.040,0.020,min(fp,1.0-fp)),smoothstep(0.012,-0.004,x));float fr=210.0;float de=mxDetalle(n,fr*0.20);float su=0.5+0.5*cos(s*fr*2.0+f*2.2);su=mix(0.55,su,de);
+    vec3 H=normalize(L+V);float tH=dot(T,H);float ab=max(1.0-tH*tH,0.0);float ani=pow(max(ab,0.0),46.0)*smoothstep(-0.05,0.35,ra)*smoothstep(0.0,0.25,dot(n,V));float ani2=pow(max(ab,0.0),9.0)*smoothstep(-0.05,0.35,ra);vec3 iri=0.5+0.5*cos(6.2831853*(dot(B,H)*1.9+vec3(0.0,0.33,0.67)));
+    float F=pow(max(1.0-max(dot(n,V),0.0),0.0),5.0);r=uC*(uLightColor*max(ra,0.0)*0.55+0.05)*(0.75+0.45*su);r+=uLightColor*(ani*mix(vec3(0.75),iri,0.50)*0.62+ani2*0.085)*(0.50+0.50*su)*(1.0+0.42*f)*(1.0-0.75*hue);r+=entorno(reflect(-V,n),L)*(0.05+0.55*F+0.22*hue)*lum;
+    float dz=mod(uAguja.y-az,6.2831853);float su0=exp(-abs(th-uAguja.x)/0.0045)+0.35*exp(-abs(th-uAguja.x)/0.016);glow+=uLuz*su0*exp(-dz*1.15)*1.7;glow+=uLuz*hilo*(0.05+0.24*pul)*(1.0-dia)*(1.0-hue);
+    float et=smoothstep(0.418,0.412,s);if(et>0.0){vec3 ca=cara>0.5?uB:uA,cb=cara>0.5?uA:uB;float q=s/0.415;float pe=q-(0.40+0.075*cos(az*8.0));vec3 e=mix(ca,cb,smoothstep(0.012,-0.012,pe)*0.92);e=mix(e,ca,smoothstep(0.012,-0.012,q-(0.24+0.03*cos(az*8.0+3.14159)))*0.9);
+      for(int i=0;i<3;i++){float ri=0.60+0.12*float(i);float dr=abs(q-ri);float ce=floor(az*(9.0+6.0*float(i)));float le=step(0.32,hash13(vec3(ce,float(i),uSem+cara)))*step(abs(az+(i==1?1.2:-0.4)),1.25-0.25*float(i));float fz=fract(az*(9.0+6.0*float(i)));e=mix(e,cb,le*smoothstep(0.030,0.020,dr)*smoothstep(0.02,0.10,fz)*smoothstep(0.98,0.88,fz)*0.9);}
+      e=mix(e,cb,smoothstep(0.012,0.004,abs(q-0.955))*0.8);e=mix(e,vec3(0.02),smoothstep(0.075,0.068,q));vec3 eti=e*(uLightColor*max(ra,0.0)*0.80+0.045)+entorno(reflect(-V,n),L)*0.05*lum;r=mix(r,eti,et);glow*=1.0-et;}
+    if(uCiv>0.5){vec3 v=voronoi(vec3(az*14.0,floor(pi2+0.5)*7.0,cara*9.0+uSem));glow+=uCivColor*step(1.0-0.17*uCiv,v.z)*smoothstep(0.30,0.12,v.x)*hue*(1.0-et)*(1.0-0.9*dia)*1.5;}
+  #endif
+  #if VAR<4
+    if(uCiv>0.5){vec3 v=voronoi(n*31.0+uSem);float on=step(1.0-0.16*uCiv,v.z);glow+=uCivColor*on*smoothstep(0.19,0.07,v.x)*smoothstep(0.055,0.020,dn)*(1.0-0.9*dia)*1.7;} // se vive donde no tiembla
+  #endif
+  gl_FragColor=vec4(max(r+glow,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+// Granos (o gotas, o chispas): saltan en los vientres y van cayendo hacia los nudos
+const G_VERT = /* glsl */`
+#CAMPO
+attribute vec4 aR;uniform vec3 uLightDir;uniform float uPx;uniform float uSalto;varying vec2 vA;
+void main(){
+  vec3 n=normalize(position);float vi=fract(aR.x+uTime*aR.y);vec4 g=campo(n);for(int i=0;i<2;i++){n=normalize(n-g.xyz*g.w/(dot(g.xyz,g.xyz)+5.0)*smoothstep(0.0,0.8,vi)*0.62);g=campo(n);}
+  float br=abs(sin(uTime*(1.6+1.4*aR.z)+aR.x*50.0));vec3 p=n*(1.004+uAmp*g.w*cos(uTime*uW)+(uSalto*min(abs(g.w),1.2)+0.010*uAgita)*br*(0.35+0.65*aR.w));float d=dot(normalize(mat3(modelMatrix)*n),normalize(uLightDir));
+  vA=vec2(smoothstep(0.0,0.08,vi)*smoothstep(1.0,0.88,vi),0.14+0.86*smoothstep(-0.10,0.30,d));vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp((0.0045+0.0050*aR.w)*uPx*projectionMatrix[1][1]/-mv.z,1.2,14.0);gl_Position=projectionMatrix*mv;}`;
+const G_FRAG = /* glsl */`
+uniform vec3 uB;uniform vec3 uLuz;uniform vec3 uLightColor;varying vec2 vA;
+void main(){vec2 q=gl_PointCoord-0.5;float d=length(q);if(d>0.5)discard;float z=sqrt(max(0.25-d*d,0.0))*2.0;
+  #if VAR==0
+    vec3 c=uB*(0.45+0.50*z)*uLightColor*vA.y;float a=smoothstep(0.5,0.38,d);
+  #elif VAR==1
+    vec3 c=mix(vec3(0.75,0.95,1.0),uLuz,0.5)*(0.25+0.55*z*z)*uLightColor*vA.y+smoothstep(0.16,0.05,length(q-vec2(-0.14,-0.14)))*1.1*vA.y;float a=smoothstep(0.5,0.40,d)*0.9;
+  #else
+    float k=smoothstep(0.17,0.05,d)*1.4+pow(max(1.0-d*2.0,0.0),2.4)*0.6;vec3 c=uLuz*k;float a=clamp(k,0.0,1.0);
+  #endif
+  gl_FragColor=vec4(c,a*vA.x);
+  #include <colorspace_fragment>
+}`;
+// Cuerdas del anillo: cada una vibra en su armónico; las copias desfasadas dibujan el borrón de una cuerda pulsada
+const K_VERT = /* glsl */`
+attribute vec4 aS;attribute vec4 aG;uniform float uTime;varying float vX;varying vec4 vG;varying float vR;varying float vV;
+float env(){return 0.22+0.78*exp(-fract(uTime*0.055+aS.z*0.37)*3.0);}
+vec3 cuerda(float th){float y=aS.w*env()*(sin(aS.y*th+aS.z)*cos(uTime*1.7+aG.x)+0.30*sin((aS.y*2.0+1.0)*th-aS.z)*cos(uTime*2.9+aG.x*2.0));return vec3(cos(th)*(aS.x+y*0.20),y,sin(th)*(aS.x+y*0.20));}
+void main(){float th=position.x*6.2831853;vec3 p=cuerda(th),q=cuerda(th+0.01)-cuerda(th-0.01);float R=length(modelMatrix[0].xyz);vec4 w=modelMatrix*vec4(p,1.0);vec3 T=normalize(mat3(modelMatrix)*q),V=cameraPosition-w.xyz;float di=length(V);vec3 l=normalize(cross(T,V)+1e-5);
+  float an=aG.w*R;float px=di/(projectionMatrix[1][1]*430.0);vR=min(1.0,an/(px*0.62));an=max(an,px*0.62);w.xyz+=l*position.y*an;vX=position.y;vG=aG;vV=env()*abs(sin(aS.y*th+aS.z));gl_Position=projectionMatrix*viewMatrix*w;}`;
+const K_FRAG = /* glsl */`
+uniform vec3 uA;uniform vec3 uB;uniform vec3 uLuz;varying float vX;varying vec4 vG;varying float vR;varying float vV;
+void main(){float x=clamp(vX,-1.0,1.0);float a=exp(-x*x*3.5)*vG.y*vR;vec3 c=mix(mix(uA,uB,vG.z),uLuz,0.30+0.35*vV);gl_FragColor=vec4(c*a*(0.55+1.15*vV),1.0);
+  #include <colorspace_fragment>
+}`;
+// Ondas que salen al espacio con la figura grabada
+const O_VERT = /* glsl */`
+uniform float uTime;uniform float uFase;varying vec3 vObj;varying vec3 vNo;varying vec3 vVi;varying float vS;
+void main(){vS=fract(uTime*0.050+uFase);float r=mix(1.02,1.62,vS);vObj=position;vec4 mv=modelViewMatrix*vec4(position*r,1.0);vNo=mat3(modelViewMatrix)*position;vVi=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
+const O_FRAG = /* glsl */`
+#CAMPO
+uniform vec3 uLuz;uniform vec3 uA;varying vec3 vObj;varying vec3 vNo;varying vec3 vVi;varying float vS;
+void main(){vec3 n=normalize(vObj);float mu=abs(dot(normalize(vNo),normalize(vVi)));float fr=pow(clamp(1.0-mu,0.0,1.0),3.0);if(fr<0.015)discard;vec4 g=campo(n);float dn=abs(g.w)/sqrt(dot(g.xyz,g.xyz)+5.0);float li=exp(-dn*dn/0.0009);float e=(1.0-vS)*(1.0-vS)*smoothstep(0.0,0.12,vS);gl_FragColor=vec4(mix(uA,uLuz,li)*fr*(0.025+0.26*li)*e,1.0);
+  #include <colorspace_fragment>
+}`;
+// Piezas sólidas: brazo del tocadiscos y notas del pentagrama
+const P_VERT = /* glsl */`
+#ifdef NOTA
+attribute vec4 aN;uniform float uTime;
+#endif
+varying vec3 vN;varying vec3 vW;varying vec3 vP;
+void main(){vec3 p=position,n=normal;vP=position;
+  #ifdef NOTA
+    float a=aN.x+uTime*aN.y;p.y+=0.012*sin(uTime*1.3+aN.x*9.0);vec3 q=vec3(aN.z+p.x*aN.w,p.y*aN.w,p.z*aN.w);float c=cos(a),s=sin(a);p=vec3(c*q.x+s*q.z,q.y,c*q.z-s*q.x);n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
+  #endif
+  vec4 w=modelMatrix*vec4(p,1.0);vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);gl_Position=projectionMatrix*viewMatrix*w;}`;
+const P_FRAG = /* glsl */`
+uniform vec3 uLightDir;uniform vec3 uA;uniform vec3 uB;uniform vec3 uLuz;uniform float uTime;varying vec3 vN;varying vec3 vW;varying vec3 vP;
+#LUZ
+void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vW),L=normalize(uLightDir);if(dot(N,V)<0.0)N=-N;vec3 R=reflect(-V,N);
+  #ifdef NOTA
+    vec3 c=uB;vec3 r=c*(uLightColor*(max(dot(N,L),0.0)*0.5+0.12)+0.10)+uLuz*0.55;
+  #else
+    float dor=step(vP.x,0.075)*step(vP.y,0.075);vec3 c=mix(vec3(0.78,0.78,0.84),uA,dor);if(vP.x>1.02)c=mix(c,vec3(0.10,0.12,0.30),step(0.085,abs(vP.z)));vec3 r=c*(entorno(R,L)*0.95+uLightColor*max(dot(N,L),0.0)*0.45+0.03)+uLightColor*pow(max(dot(R,L),0.0),30.0)*0.6;r+=uLuz*smoothstep(0.016,0.0,length(vP.xz))*step(vP.y,0.03)*2.2;r+=uLuz*step(1.085,vP.x)*step(abs(vP.z),0.03)*step(0.5,fract(uTime*0.4))*1.6;
+  #endif
+  gl_FragColor=vec4(max(r,0.0),1.0);
+  #include <colorspace_fragment>
+}`;
+
+function cuerpo(THREE) { // triángulos sueltos con normal de cara
+  const P = [], N = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), o = {
+    tri(p, q, r) { a.set(...p); b.set(...q).sub(a); c.set(...r).sub(a); b.cross(c).normalize(); P.push(...p, ...q, ...r); for (let i = 0; i < 3; i++) N.push(b.x, b.y, b.z); return o; }, quad(p, q, r, s) { return o.tri(p, q, r).tri(p, r, s); },
+    caja(x0, x1, y0, y1, z0, z1) { const v = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0]; return o.quad(v(0, 0, 1), v(1, 0, 1), v(1, 1, 1), v(0, 1, 1)).quad(v(1, 0, 0), v(0, 0, 0), v(0, 1, 0), v(1, 1, 0)).quad(v(1, 0, 1), v(1, 0, 0), v(1, 1, 0), v(1, 1, 1)).quad(v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0)).quad(v(0, 1, 1), v(1, 1, 1), v(1, 1, 0), v(0, 1, 0)).quad(v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1)); },
+    tubo(p, q, r0, r1 = r0, n = 8) { const A = new THREE.Vector3(...p), B = new THREE.Vector3(...q), d = B.clone().sub(A).normalize(), u = new THREE.Vector3().crossVectors(d, Math.abs(d.z) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)).normalize(), w = new THREE.Vector3().crossVectors(d, u), f = (E, r, i) => { const g = i / n * 6.2831853; return E.clone().addScaledVector(u, Math.cos(g) * r).addScaledVector(w, Math.sin(g) * r).toArray(); }; for (let i = 0; i < n; i++) o.quad(f(A, r0, i), f(A, r0, i + 1), f(B, r1, i + 1), f(B, r1, i)).tri(p, f(A, r0, i + 1), f(A, r0, i)).tri(q, f(B, r1, i), f(B, r1, i + 1)); return o; },
+    fin() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); return g; },
+  }; return o;
+}
+
+return {
+  id: 'resonante',
+  nombre: 'Mundo resonante',
+  familia: 'extremo',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 6,
+  descripcionCorta: 'Un planeta que tararea, y el paisaje se coloca según la canción.',
+  epitetos: ['el Diapasón', 'de los Nudos', 'el Tarareador', 'la Campana', 'del Eco Largo', 'el Afinado', 'de las Cuerdas', 'la Resonancia'],
+  radioKm: [1800, 11000],
+  lunas: [0, 5],
+  lunaPesos: { metalica: 3, cristal: 3, rocosa: 3, helada: 2 },
+  civilizacion: [26, 22, 18, 15, 11, 8],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), pal = rng.pick(V.pals), k = V.k, nota = rng.pick(NOTAS), oct = rng.int(3, 11), l = rng.int(6, 24), vin = k === 4;
+    const desc = [
+      `Suena. Es un ${nota} muy grave, ${oct} octavas por debajo de lo que tú llamas silencio.`,
+      'El paisaje no se queda quieto: se ordena cada vez que cambia la canción.',
+      'En {lugar} no tiembla nada. Por eso allí hay siempre cola para echarse la siesta.',
+      'Si apoyas la oreja en el suelo, el suelo te devuelve la tuya un poco más afinada.',
+      'Las montañas de aquí son las notas que se quedaron pegadas al fondo.',
+      'De vez en cuando suelta una onda al espacio. No es un mensaje. Es un suspiro con muy buena simetría.',
+    ];
+    if (k === 0) desc.push('La arena baila hasta que encuentra sitio, y entonces hace una mandala de mil kilómetros.');
+    if (k === 1) desc.push('El mar está siempre a punto de contar un secreto en forma de estrella.');
+    if (k === 2) desc.push('Cada cristal está afinado con el de al lado. Uno desafina a propósito, y es el favorito de todos.');
+    if (k === 3) desc.push('De noche alguien pulsa las cuerdas de una punta a otra, con mucho cuidado de no despertarte.');
+    if (vin) desc.push('La cara A es para llegar y la cara B es para quedarse.', 'Tiene un arañazo en {lugar}: al pasar por ahí, vives el mismo minuto dos veces.');
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(-30, 45)), gravedad: +rng.range(0.4, 1.5).toFixed(2), duracionDia: +(vin ? rng.range(0.5, 1.8) : rng.range(9, 40)).toFixed(1), habitabilidad: k === 1 ? rng.int(45, 78) : rng.int(22, 60),
+        radioKm: Math.round(rng.range(1800, 11000)), atmosfera: 'densa y cantarina, transporta muy bien los graves',
+        descripcion: desc,
+        lugares: vin ? ['la Cara B', 'el Surco Infinito', 'la Etiqueta', 'el Hueco entre Canciones', 'el Arañazo', 'la Aguja', 'el Estribillo'] : ['el Nudo Mayor', 'el Vientre del Norte', 'la Línea Quieta', 'el Valle del Eco', 'la Cuerda Floja', 'el Cruce de los Nudos', 'la Campana Hundida'],
+        leyendas: [
+          'Dicen que si aciertas la nota exacta, el planeta entero se calla para escucharte.',
+          'En {lugar} hay una cuerda que solo suena cuando alguien se acuerda de ti.',
+          'La primera canción sigue dando vueltas por dentro. Va por el segundo estribillo.',
+          'Un viajero estornudó en {lugar} y cambió la geografía de todo un hemisferio.',
+          'Cuentan que las lunas llevan el ritmo, aunque una entra siempre un poco tarde.',
+        ],
+        civFrases: [
+          'Construyen solo en los nudos, donde las tazas no se mueven de la mesa.',
+          'Se mudan cuando cambia la canción. Tienen las cajas siempre a medio hacer y mucha paciencia.',
+          'Su idioma es una sola vocal, pero con cuarenta mil maneras de sostenerla.',
+          'Afinan las farolas al anochecer. Se tarda, y a nadie le importa.',
+          'Las peleas se resuelven a coro: gana quien consigue que el otro cante.',
+        ],
+        extras: { Variante: V.nombre, 'Nota fundamental': nota, 'Modo de vibración': `(${l}, ${rng.int(0, l)})`, Colores: pal.n, ...(vin ? { Velocidad: rng.pick(['33 vueltas y un pico', '45 vueltas', '78 vueltas, con prisa']) } : { Volumen: rng.pick(['bajito', 'de sala de estar', 'como un gato contento', 'se nota en los dientes']) }) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: ['arena', 'agua', 'cristal', 'cristal negro', 'vinilo'][k], paleta: [pal.c, pal.a, pal.b, pal.l], rugosidad: [0.35, 0.1, 0.3, 0.12, 0.2][k], relieve: [0.3, 0.1, 0.4, 0.15, 0.1][k],
+          biomas: [['dunas en los nudos', 'placa pulida', 'llanura que tiembla'], ['mar de cimática', 'islas de nudo', 'charcas quietas'], ['lentes de cristal', 'juntas brillantes', 'bosque de agujas'], ['llanura negra', 'ríos de luz', 'cruce de cuerdas'], ['surcos', 'hueco entre canciones', 'plaza de la etiqueta']][k],
+          liquido: k === 1 ? { tipo: 'agua', color: pal.b, nivel: 0.75 } : null, cielo: { dia: base.hsl(rng.range(0.6, 0.85), 0.35, 0.5), horizonte: pal.l, noche: 0x0b0a18, estrellasDeDia: k >= 3 }, niebla: { color: pal.b, densidad: 0.16 }, luzAmbiente: pal.a,
+          emisivo: { color: pal.l, intensidad: k === 3 ? 0.9 : 0.5 }, flora: k === 1 ? ['juncos'] : k === 2 ? ['cristales ramificados'] : ['tubos de órgano'], rocas: [vin ? 'crestas de surco' : 'arcos diapasón', k === 2 ? 'agujas de cristal' : 'columnas que zumban'], particulas: [k === 0 ? 'arena que salta' : k === 1 ? 'gotas' : 'chispas'], clima: ['ondas de sonido visibles'], sonido: ['zumbido afinado', 'cuerdas lejanas'], fauna: ['flotantes que siguen el ritmo'], vida: 0.3,
+        },
+      },
+      visual: {
+        k, pal, sem: +rng.range(1, 60).toFixed(2), cuerdas: rng.int(3, 6), radio: rng.range(1.30, 1.42), sep: rng.range(0.055, 0.085), ondaAmp: rng.range(0.035, 0.065),
+        inclinacion: vin ? rng.range(0.72, 0.98) : 0, atmo: { color: pal.l, strength: [0.22, 0.42, 0.26, 0.24, 0.14][k], shell: 1.09, nightGlow: 0.10 }, extent: vin ? 1.72 : 1.70, radioGravedad: 1.06, rings: 0.03, spin: vin ? rng.range(0.10, 0.15) : rng.range(0.018, 0.04) * rng.sign(), tilt: rng.range(-0.35, 0.35), civColor: rng.pick([0xffe0b0, 0xffd090, 0xe8f0ff]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), fixed = new THREE.Group(), P = v.pal, k = v.k, V4 = () => Array.from({ length: NM }, () => new THREE.Vector4());
+    const inc = (s) => s.replace('#CAMPO', CAMPO).replace('#LUZ', LUZ).replace('#RUIDO', ctx.NOISE_GLSL).replace('#UTIL', ctx.UTIL_GLSL);
+    // repertorio de modos: poliedros girados al azar y rosetas (figuras de muchos pétalos)
+    const q = new THREE.Quaternion(), e = new THREE.Vector3(), modo = () => {
+      const roseta = rng.chance(0.5), n = roseta ? rng.int(5, 9) : 0, l = roseta ? [...Array.from({ length: n }, (_, i) => [Math.cos(i * Math.PI / n), 0, Math.sin(i * Math.PI / n)]), [0, 1, 0]] : EJES[rng.pick(['cubo', 'tetra', 'octa', 'icosa', 'dode', 'icosa'])], K = l.length <= 4 ? rng.range(16, 25) : rng.range(14, 21), w = 1 / (Math.sqrt(l.length / 2) * 1.55);
+      e.set(...rng.dir()); q.setFromAxisAngle(e, rng() * 6.283); return Array.from({ length: NM }, (_, i) => { if (!l[i]) return [0, 0, 0, 0]; e.set(...l[i]).normalize().multiplyScalar(roseta && i === n ? K * rng.range(0.6, 1.3) : K).applyQuaternion(q); return [e.x, e.y, e.z, w * (roseta && i === n ? 1.5 : 1)]; });
+    }, modos = Array.from({ length: 5 }, modo), curv = modos.map(m => 2 / m.reduce((a, x) => a + x[3] * (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]), 0)), pon = (u, m) => u.value.forEach((x, i) => x.set(...m[i]));
+    const U = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uA: { value: C(P.a) }, uB: { value: C(P.b) }, uC: { value: C(P.c) }, uLuz: { value: C(P.l) }, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uSem: { value: v.sem }, uOla: { value: new THREE.Vector3(...rng.dir()) }, uPx: { value: 400 },
+      uMA: { value: V4() }, uMB: { value: V4() }, uMez: { value: 0 }, uAgita: { value: 0 }, uAmp: { value: [0.010, 0.020, 0.012, 0.016, 0.004][k] }, uW: { value: [1.6, 1.1, 0.7, 0.9, 0.8][k] }, uAncho: { value: 0.030 }, uDuna: { value: k === 0 ? 0.011 : k === 2 ? -0.010 : 0 }, uSalto: { value: [0.040, 0.055, 0.05, 0.075, 0][k] }, uAguja: { value: new THREE.Vector2(9, 0) }, uCur: { value: 0.01 },
+    };
+    const mat = (vs, fs, o = {}, defines = {}) => track(new THREE.ShaderMaterial({ vertexShader: inc(vs), fragmentShader: inc(fs), uniforms: U, defines: { VAR: k, ...defines }, ...o })), suma = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, tam = new THREE.Vector2();
+    const pone = (g, m, nombre, padre, orden) => { const o = new THREE.Mesh(track(g), m); o.name = nombre; if (orden) o.renderOrder = orden; padre.add(o); return o; };
+    const mesh = pone(new THREE.SphereGeometry(1, Math.round(detail.seg * 1.5), Math.round(detail.seg * 0.75)), mat(S_VERT, S_FRAG), 'superficie', root);
+
+    if (k < 4) { // granos que saltan
+      const n = [3200, 1800, 700][N], g = track(new THREE.BufferGeometry()), p = new Float32Array(n * 3), r = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p.set(rng.dir(), i * 3); r.set([rng(), rng.range(0.05, 0.13), rng(), rng()], i * 4); }
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 4)); const o = new THREE.Points(g, mat(G_VERT, G_FRAG, { transparent: true, depthWrite: false })); o.onBeforeRender = (rr) => { const rt = rr.getRenderTarget(); U.uPx.value = (rt ? rt.height : rr.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; o.name = 'granos'; o.frustumCulled = false; o.renderOrder = 3; root.add(o);
+    }
+    // cuerdas alrededor (en el vinilo, un pentagrama)
+    {
+      const seg = [260, 180, 100][N], nc = k === 4 ? 5 : v.cuerdas, fan = [5, 4, 3][N], b = [], idx = []; for (let i = 0; i <= seg; i++) b.push(i / seg, -1, 0, i / seg, 1, 0); for (let i = 0; i < seg; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const g = track(new THREE.InstancedBufferGeometry()), aS = [], aG = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b), 3)); g.setIndex(idx);
+      for (let i = 0; i < nc; i++) { const s = [v.radio + i * (k === 4 ? 0.048 : v.sep), k === 4 ? 6 : rng.int(4, 11), rng() * 6.283, v.ondaAmp * (k === 4 ? 0.25 : 1.1 - i * 0.12)]; for (let j = 0; j < fan; j++) { aS.push(...s); aG.push(j * 0.62, j ? 0.22 : 0.95, i / Math.max(1, nc - 1), j ? 0.0045 : 0.0060); } }
+      g.setAttribute('aS', new THREE.InstancedBufferAttribute(new Float32Array(aS), 4)); g.setAttribute('aG', new THREE.InstancedBufferAttribute(new Float32Array(aG), 4)); g.instanceCount = nc * fan;
+      const o = new THREE.Mesh(g, mat(K_VERT, K_FRAG, { ...suma, side: THREE.DoubleSide })), an = new THREE.Group(); o.name = 'cuerdas'; o.frustumCulled = false; o.renderOrder = 4; an.rotation.set(rng.range(-0.5, 0.5), 0, rng.range(-0.35, 0.35)); an.add(o); fixed.add(an);
+      if (k === 4) { // notas que pasean por el pentagrama
+        const c = cuerpo(THREE), M = 9; for (let i = 0; i < M; i++) { const a = i / M * 6.2832, d = (i + 1) / M * 6.2832, el = (x) => { const u = Math.cos(x) * 1.25, w = Math.sin(x) * 0.85; return [u * 0.94 - w * 0.34, 0, u * 0.34 + w * 0.94]; }; c.tri([0, 0.12, 0], el(d), el(a)).tri([0, -0.12, 0], el(a), el(d)); } c.caja(1.02, 6.4, -0.10, 0.10, 0.30, 0.52).quad([6.4, 0, 0.4], [4.6, 0, 0.4], [3.6, 0, 2.0], [4.7, 0, 1.9]);
+        const cg = c.fin(), ig = track(new THREE.InstancedBufferGeometry()), aN = [], n = [26, 18, 10][N]; ig.setAttribute('position', cg.attributes.position); ig.setAttribute('normal', cg.attributes.normal); let a = 0; for (let i = 0; i < n; i++) { a += 6.283 / n * rng.range(0.75, 1.25); aN.push(a, 0.035, v.radio + rng.int(0, 8) * 0.024, 0.019); } ig.setAttribute('aN', new THREE.InstancedBufferAttribute(new Float32Array(aN), 4)); ig.instanceCount = n;
+        const no = new THREE.Mesh(ig, mat(P_VERT, P_FRAG, { side: THREE.DoubleSide }, { NOTA: 1 })); no.name = 'notas'; no.frustumCulled = false; an.add(no);
+      }
+    }
+    // ondas que salen al espacio
+    const og = track(new THREE.SphereGeometry(1, N === 2 ? 40 : 72, N === 2 ? 20 : 36)); for (let i = 0; i < [2, 2, 1][N]; i++) { const o = new THREE.Mesh(og, mat(O_VERT, O_FRAG, suma)); o.material.uniforms = { ...U, uFase: { value: i / 2 + 0.12 } }; o.name = 'onda'; o.frustumCulled = false; o.renderOrder = 5; root.add(o); }
+
+    // brazo del tocadiscos: satélite con contrapeso, tubo y aguja
+    let brazo = null; const fi0 = rng.range(0.6, 1.3);
+    if (k === 4) {
+      const c = cuerpo(THREE).tubo([0, 0, 0], [0, 0.034, 0], 0.0012, 0.0070, 8).caja(-0.036, 0.070, 0.034, 0.060, -0.021, 0.021).tubo([0.06, 0.050, 0], [0.34, 0.150, 0], 0.0095).tubo([0.34, 0.150, 0], [0.92, 0.440, 0], 0.0105).tubo([0.88, 0.420, 0], [0.98, 0.470, 0], 0.040, 0.040, 14).caja(1.03, 1.10, 0.47, 0.54, -0.034, 0.034).caja(1.035, 1.095, 0.502, 0.508, -0.24, -0.034).caja(1.035, 1.095, 0.502, 0.508, 0.034, 0.24).tubo([0.96, 0.462, 0], [1.04, 0.50, 0], 0.013);
+      brazo = pone(c.fin(), mat(P_VERT, P_FRAG, { side: THREE.DoubleSide }), 'brazo', fixed); brazo.matrixAutoUpdate = false; brazo.frustumCulled = false;
+    }
+    if (k === 4) ctx.tilt.rotation.x = v.inclinacion; // que se vea la etiqueta
+    let tm = rng.range(2, 6), act = -1; const D = 15, T = 6, X = new THREE.Vector3(), Z = new THREE.Vector3(), S = new THREE.Vector3();
+    const paso = (dt) => {
+      tm += dt; const i = Math.floor(tm / (D + T)), s = Math.max(0, (tm - i * (D + T) - D) / T); if (i !== act) { act = i; pon(U.uMA, modos[i % 5]); pon(U.uMB, modos[(i + 1) % 5]); } U.uMez.value = s * s * (3 - 2 * s); U.uAgita.value = Math.sin(Math.PI * s); U.uCur.value = curv[i % 5] + (curv[(i + 1) % 5] - curv[i % 5]) * U.uMez.value;
+      if (brazo) { const giro = root.parent?.rotation.y ?? 0, th = 0.52 + 0.98 * ((tm / 170 + 0.42) % 1), fi = fi0 - tm * 0.010; S.set(Math.sin(th) * Math.cos(fi), Math.cos(th), Math.sin(th) * Math.sin(fi)); X.set(-Math.sin(fi), 0, Math.cos(fi)).addScaledVector(S, 0.02).normalize(); Z.crossVectors(X, S).normalize(); brazo.matrix.makeBasis(X, S, Z).setPosition(S.x * 1.002, S.y * 1.002, S.z * 1.002); brazo.matrixWorldNeedsUpdate = true; U.uAguja.value.set(th, fi + giro); }
+    }; paso(0);
+    return { root, mesh, fixed, update: paso };
+  },
+};
+
+})();
+
 /* ---- tipo: ferrofluido ---- */
 const t_ferrofluido = (() => {
 // Mundo ferrofluido · equipo G («física imposible»)
@@ -19053,12 +23238,12 @@ const FLUID_GLSL = /* glsl */`
 uniform vec3 uBase;uniform vec3 uF0;uniform float uFilm;uniform vec3 uAur;uniform vec3 uAur2;
 vec3 envMap(vec3 R,vec3 L,float lit){
   float sd=max(dot(R,L),0.0);
-  vec3 sun=uLightColor*(pow(sd,900.0)*260.0+pow(sd,110.0)*11.0+pow(sd,16.0)*0.5)*lit;
+  vec3 sun=uLightColor*(pow(max(sd,0.0),900.0)*260.0+pow(max(sd,0.0),110.0)*11.0+pow(max(sd,0.0),16.0)*0.5)*lit;
   // cielo: banda de nebulosa violeta y turquesa, como el que se ve desde la nave
-  float band=exp(-pow(dot(R,normalize(vec3(0.35,1.0,0.25)))*2.2,2.0));
+  float band=exp(-pow(abs(dot(R,normalize(vec3(0.35,1.0,0.25)))*2.2),2.0));
   float wv=0.5+0.5*sin(R.x*3.1+R.z*2.3+sin(R.y*4.0+R.x*1.7));
   vec3 sky=vec3(0.05,0.036,0.1)+mix(vec3(0.95,0.26,1.35),vec3(0.16,0.9,1.15),wv)*band*1.5;
-  sky+=vec3(0.32,0.18,0.6)*pow(1.0-abs(R.y),3.0);
+  sky+=vec3(0.32,0.18,0.6)*pow(max(1.0-abs(R.y),0.0),3.0);
   // un gran difusor de luz sobre el hombro del sol: dibuja la forma de cada púa y de cada onda
   float dif=dot(R,normalize(L+vec3(0.15,0.95,0.1)));
   sky+=vec3(2.6,2.35,3.1)*smoothstep(0.7,0.9,dif)*(0.15+0.85*lit);
@@ -19069,9 +23254,9 @@ vec3 envMap(vec3 R,vec3 L,float lit){
 vec3 shadeFluid(vec3 N,vec3 V,vec3 L,float lit,float film){
   float NV=max(dot(N,V),0.0);
   vec3 R=reflect(-V,N);
-  vec3 F=uF0+(1.0-uF0)*pow(1.0-NV,5.0);
+  vec3 F=uF0+(1.0-uF0)*pow(max(1.0-NV,0.0),5.0);
   vec3 irid=0.5+0.5*cos(6.2831*(film*(1.3+0.7*NV)+vec3(0.0,0.33,0.67)));
-  F*=mix(vec3(1.0),irid*1.5,uFilm*(0.35+0.65*pow(1.0-NV,1.5)));
+  F*=mix(vec3(1.0),irid*1.5,uFilm*(0.35+0.65*pow(max(1.0-NV,0.0),1.5)));
   vec3 col=envMap(R,L,lit)*F;
   col+=uBase*(0.25+0.75*max(dot(N,L),0.0)*lit)*uLightColor;
   return col;
@@ -19134,7 +23319,7 @@ return {
         'Su superficie refleja las estrellas tan bien que los navegantes se orientan mirando hacia abajo.',
         'Una película finísima tiñe el océano de arcoíris cuando el sol lo roza; el resto del tiempo es negro, muy negro, elegantemente negro.',
         'En {lugar} el campo es tan intenso que las espinas forman anillos que se alejan despacio, como ondas en un estanque que no termina de congelarse.',
-        'Los imanes de la nave se ponen de punta cada vez que pasamos cerca; el cocinero ha perdido ya tres cucharas.',
+        'Los imanes de la nave se ponen de punta cada vez que pasamos cerca; en la cocina faltan ya tres cucharas.',
       ],
       lugares: ['el Polo Erizado', 'la Corona Norte', 'el Mar de Azabache', 'el Archipiélago de Magnetita', 'la Anomalía de los Cien Anillos', 'el Estrecho Espejo', 'la Bahía de las Agujas'],
       leyendas: [
@@ -19246,10 +23431,10 @@ return {
           vec3 col=shadeFluid(Nf,V,L,lit,film);
           // halo de aurora reflejado y óvalo auroral alrededor de los polos magnéticos
           float c=abs(dot(n,uMagAxis));
-          float oval=exp(-pow((c-0.955)/0.02,2.0));
+          float oval=exp(-pow(abs((c-0.955)/0.02),2.0));
           float night=nightTerm(N,L);
           col+=mix(uAur,uAur2,0.5+0.5*sin(uTime*0.2+n.x*8.0))*oval*(0.12+0.55*night);
-          col+=uAur*smoothstep(0.86,0.99,c)*pow(1.0-max(dot(Nf,V),0.0),3.0)*0.35*(0.3+0.7*night);
+          col+=uAur*smoothstep(0.86,0.99,c)*pow(max(1.0-max(dot(Nf,V),0.0),0.0),3.0)*0.35*(0.3+0.7*night);
           // tierra
           if(land>0.0){
             float g=fbm(n*9.0+uSeedOff,3)*0.5+0.5;
@@ -19386,7 +23571,7 @@ return {
         float vn(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
         void main(){
           float a=vUv.x*6.2831853;
-          float rays=pow(vn(vUv.x*70.0+uTime*0.6),2.0)*0.7+pow(vn(vUv.x*23.0-uTime*0.25),3.0)*0.8;
+          float rays=pow(abs(vn(vUv.x*70.0+uTime*0.6)),2.0)*0.7+pow(max(vn(vUv.x*23.0-uTime*0.25),0.0),3.0)*0.8;
           float fold=0.6+0.4*sin(a*5.0+uTime*0.15);
           float v=vUv.y;
           float k=smoothstep(0.0,0.18,v)*(1.0-smoothstep(0.35,1.0,v))*rays*fold;
@@ -19423,7 +23608,207 @@ return {
 
 })();
 
-const TIPOS = [t_cristalino, t_fracturado, t_bifronte, t_espejo, t_geoda, t_colmena_basaltica, t_fungico, t_vivo, t_megaflora, t_coralino, t_tormentas, t_lluvia_diamantes, t_ojo_marea, t_aurora, t_vortices, t_fantasma, t_caramelo, t_burbujas, t_grieta, t_anular, t_disco, t_hueco, t_ecumenopolis, t_tablero, t_pixelado, t_cometa, t_matrioska, t_nebular, t_ferrofluido];
+/* ---- tipo: cuantico ---- */
+const t_cuantico = (() => {
+// Mundo cuántico · extremo
+// Varias versiones del mismo mundo existen a la vez, desplazadas y translúcidas, y sus luces interfieren como ondas de verdad
+// (se suman amplitudes, no colores): de ahí salen las franjas irisadas. Alrededor flota la nube de probabilidad, con forma de
+// orbital. Cada medio minuto alguien mira, y el mundo elige una versión, nítida, unos segundos. Luego vuelve a dudar, despacio.
+// Todo el cuerpo se dibuja en un solo pase: cada píxel corta con su rayo hasta cuatro esferas.
+
+const VARS = [
+  { id: 'doble', k: 0, nombre: 'Superposición doble', peso: 28, n: 2, rs: 0.76, rc: 0.95, D: 0.225 },
+  { id: 'triple', k: 1, nombre: 'Superposición triple', peso: 24, n: 3, rs: 0.68, rc: 0.95, D: 0.285 },
+  { id: 'orbital', k: 2, nombre: 'Dentro de un orbital', peso: 25, n: 2, rs: 0.50, rc: 0.58, D: 0.085 },
+  { id: 'entrelazado', k: 3, nombre: 'Mundos entrelazados', peso: 23, n: 2, rs: 0.42, rc: 0.47, D: 0.070 },
+];
+const ESTADOS = [ // m mar, c costa, t tierra, a alturas, u nubes, l luz propia (halo y nube), p = nivel del mar, nubes, brasas
+  { id: 'vivo', nombre: 'verde y habitado', m: 0x0e4c80, c: 0xc8b878, t: 0x3a7a3e, a: 0x8c8078, u: 0xf4f8ff, l: 0x5cb8ff, p: [0.02, 0.52, 0] },
+  { id: 'desierto', nombre: 'de arena y siesta', m: 0x9c5a34, c: 0xdc9c5c, t: 0xc07840, a: 0x74402e, u: 0xf0d8b8, l: 0xffa458, p: [-0.24, 0.24, 0] },
+  { id: 'hielo', nombre: 'de hielo tranquilo', m: 0x346898, c: 0xa8d0e8, t: 0xe0ecfa, a: 0xb4c4e4, u: 0xffffff, l: 0xa8e4ff, p: [0.08, 0.42, 0] },
+  { id: 'violeta', nombre: 'violeta de arriba abajo', m: 0x2c1c70, c: 0xc48cdc, t: 0x783a9c, a: 0xd4b4ec, u: 0xffe8ff, l: 0xb878ff, p: [0.00, 0.46, 0] },
+  { id: 'oceano', nombre: 'todo mar', m: 0x0c5870, c: 0x58d0c0, t: 0x2c8c6c, a: 0xd8e8b0, u: 0xffffff, l: 0x4cf0d4, p: [0.26, 0.56, 0] },
+  { id: 'ascua', nombre: 'de brasas mansas', m: 0x1c0a10, c: 0x4c2028, t: 0x34181e, a: 0x584048, u: 0x8c6c74, l: 0xff6a40, p: [-0.02, 0.22, 1] },
+  { id: 'dorado', nombre: 'de trigo sin fin', m: 0x5c3418, c: 0xf0c060, t: 0xc88c30, a: 0xf8e0a0, u: 0xfff4d8, l: 0xffd468, p: [-0.05, 0.36, 0] },
+  { id: 'rosa', nombre: 'de coral y siesta', m: 0x782a5a, c: 0xffb0c8, t: 0xd46490, a: 0xffd4e0, u: 0xfff0f4, l: 0xff88bc, p: [0.05, 0.46, 0] },
+];
+
+const VERT = /* glsl */`
+varying vec3 vP;varying vec3 vCo;varying vec3 vLo;uniform vec3 uLightDir;
+void main(){vP=position;mat4 inv=inverse(modelMatrix);vCo=(inv*vec4(cameraPosition,1.0)).xyz;vLo=(inv*vec4(uLightDir,0.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const FRAG = /* glsl */`
+uniform vec4 uCen[NE];uniform float uPeso[NE];uniform vec3 uMar[NE];uniform vec3 uCos[NE];uniform vec3 uTie[NE];uniform vec3 uAlt[NE];uniform vec3 uNub[NE];uniform vec3 uTono[NE];uniform vec3 uPar[NE];
+uniform vec3 uLightColor;uniform vec3 uCivColor;uniform float uCiv;uniform float uTime;uniform float uSem;uniform float uNit;uniform float uBlur;uniform float uK;uniform float uKh;uniform float uOnda;uniform float uHalo;varying vec3 vP;varying vec3 vCo;varying vec3 vLo;
+#RUIDO
+#CIUDAD
+// una versión del mundo: mismos continentes para todas, distinto mar, distinto clima. lz = lo que brilla solo (no interfiere)
+vec3 version(int i,vec3 n,vec3 V,vec3 L,out vec3 lz){
+  vec3 p=n*1.55+uSem;float w=snoise(p*0.75);float d=mix(0.62,1.0,uNit);float h=fbm(p+0.42*w,OCT)*d+snoise(p*0.9)*(1.0-d);float h2=fbm(p+0.42*w+L*0.045,OCT-1)*d+snoise(p*0.9+L*0.045)*(1.0-d);h-=uPar[i].x;h2-=uPar[i].x;
+  float ra=dot(n,L);float dia=smoothstep(-0.10,0.24,ra);float ti=smoothstep(0.0,0.035,h);vec3 c=mix(uMar[i]*0.75,mix(uMar[i],uCos[i],0.35),smoothstep(-0.30,0.0,h));vec3 t=mix(uCos[i],uTie[i],smoothstep(0.03,0.13,h+0.06*w));t=mix(t,uAlt[i],smoothstep(0.24,0.44,h));c=mix(c,t*0.80,ti);
+  float nd=clamp(ra+clamp((h-h2)*2.6,-0.35,0.35)*ti,0.0,1.1);float nu=smoothstep(0.62,0.98,fbm(n*2.3+vec3(uTime*0.010,uSem,0.35*w),3)*0.5+0.5+0.46*uPar[i].y);c=mix(c,uNub[i]*0.80,nu*0.86);nd=mix(nd,max(ra,0.0),nu);
+  vec3 r=c*(uLightColor*nd*0.92+0.024);float mu=max(dot(n,V),0.0);r+=uLightColor*pow(max(dot(reflect(-V,n),L),0.0),70.0)*(1.0-ti)*(1.0-nu)*(1.0-uPar[i].z)*0.6;
+  lz=uTono[i]*uPar[i].z*(1.0-nu*0.7)*smoothstep(0.05,-0.12,h)*(0.55+0.45*sin(uTime*0.6+h*30.0))*0.85;
+  if(uCiv>0.5&&dia<0.7)lz+=uCivColor*civLights(n,uCiv,vec3(uSem))*ti*(1.0-nu*0.8)*(1.0-dia/0.7)*0.95;
+  return r+mix(uTono[i],vec3(0.7,0.8,1.0),0.30)*pow(clamp(1.0-mu,0.0,1.0),3.2)*(0.05+0.62*dia);
+}
+void main(){
+  vec3 D=normalize(vP-vCo),L=normalize(vLo);vec3 re[2],im[2],su[2],lu[2];float ta[2];float zp[2];for(int g=0;g<2;g++){re[g]=vec3(0.0);im[g]=vec3(0.0);su[g]=vec3(0.0);lu[g]=vec3(0.0);ta[g]=1.0;zp[g]=1e4;}vec2 ha=vec2(0.0);vec3 ht=vec3(0.0);float hs=1e-4;vec3 on=vec3(0.0);vec3 K=uK*vec3(0.965,1.0,1.045);
+  for(int i=0;i<NE;i++){
+    int g=GRUPO(i);vec3 m=vCo-uCen[i].xyz;float r=uCen[i].w;float tc=-dot(m,D);vec3 q=m+D*tc;float b=length(q);float bl=max(uBlur,fwidth(b)*0.8);float a=smoothstep(r+bl,r-bl,b)*uPeso[i]*step(0.0,tc);
+    if(a>0.003){vec3 n=normalize(q-D*sqrt(max(r*r-b*b,0.0))),lz;vec3 co=max(version(i,n,-D,L,lz),0.0)*a,am=sqrt(co),ph=K*b;re[g]+=am*cos(ph);im[g]+=am*sin(ph);su[g]+=co;lu[g]+=lz*a;}
+    ta[g]*=1.0-a*mix(1.08,1.0,uNit);zp[g]=min(zp[g],tc);
+    float f=max(b-r,0.0),e=uPeso[i]*exp(-f/0.105),x=(b-r-uOnda*AMP)/0.042,fa=uKh*b-uTime*0.45;ha+=sqrt(e)*vec2(cos(fa),sin(fa));ht+=uTono[i]*e;hs+=e;on+=uTono[i]*uPeso[i]*exp(-x*x);
+  }
+  // cada mundo es |suma de amplitudes|² a medias con la suma corriente: franjas suaves, nunca negras. Si hay dos mundos, el de delante tapa
+  float gan=mix(1.36,1.0,uNit);vec3 c0=mix(su[0],re[0]*re[0]+im[0]*im[0],0.62)*gan+lu[0]*gan,c1=mix(su[1],re[1]*re[1]+im[1]*im[1],0.62)*gan+lu[1]*gan;float a0=clamp(1.0-ta[0],0.0,1.0),a1=clamp(1.0-ta[1],0.0,1.0);vec3 c=zp[0]<zp[1]?c0+c1*(1.0-a0):c1+c0*(1.0-a1);float al=1.0-(1.0-a0)*(1.0-a1);
+  // halo: las mismas ondas, ya sin mundo debajo, se cruzan y se apagan
+  float I=dot(ha,ha);float an=0.76+0.24*ha.x/sqrt(I+1e-4);c+=ht/hs*(mix(hs,I,0.62)*an*uHalo*mix(0.42,0.16,uNit))*(1.0-al)+on*(1.0-uOnda)*(1.0-uOnda)*step(0.001,uOnda)*0.42*(1.0-al*0.5);
+  gl_FragColor=vec4(max(c,0.0),al);
+  #include <colorspace_fragment>
+}`;
+// Orbitales reales: parte angular de los armónicos p, d y f
+const ORB = /* glsl */`
+float orb(vec3 n,float o){float z=n.y;if(o<0.5)return z;if(o<1.5)return (3.0*z*z-1.0)*0.5;if(o<2.5)return n.x*n.z*2.0;if(o<3.5)return (n.x*n.x-n.z*n.z);if(o<4.5)return (5.0*z*z*z-3.0*z)*0.5;if(o<5.5)return n.x*n.y*n.z*5.196;return n.x*(n.x*n.x-3.0*n.z*n.z);}`;
+const N_VERT = /* glsl */`
+attribute vec4 aB;attribute vec4 aR;uniform float uTime;uniform float uPx;uniform float uNit;uniform float uOrb;uniform float uRc;uniform vec3 uT1;uniform vec3 uT2;uniform vec4 uCen[NE];varying vec4 vC;varying float vB;
+void main(){vec3 a=position,b=aB.xyz;float sg=mix(aR.w,aB.w,step(0.5,uOrb));vec3 p=mix(a,b,step(0.5,uOrb));vec3 n=normalize(p);p+=0.030*vec3(sin(uTime*0.5+aR.x*40.0),sin(uTime*0.43+aR.y*40.0),sin(uTime*0.47+aR.z*40.0));
+  #if VAR==3
+    vec3 c=(aR.x<0.5?uCen[0].xyz+uCen[1].xyz:uCen[2].xyz+uCen[3].xyz)*0.5;p=c+p*0.5;n=normalize(p-c);p=mix(p,c+n*uRc*1.01,uNit*uNit);
+  #else
+    p=mix(p,n*uRc*1.01,uNit*uNit);
+  #endif
+  float bo=step(0.80,aR.x);float vi=fract(uTime*(0.05+0.08*aR.y)+aR.z);float f=smoothstep(0.0,0.3,vi)*smoothstep(1.0,0.55,vi);vC=vec4(sg>0.0?uT1:uT2,f*(1.0-0.92*uNit)*mix(0.45+0.70*aR.x,0.050,bo));vB=bo;vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=clamp(mix(0.0090+0.0110*aR.y*aR.y,0.150+0.17*aR.y,bo)*uPx*projectionMatrix[1][1]/-mv.z,1.3,200.0);gl_Position=projectionMatrix*mv;}`;
+const N_FRAG = /* glsl */`
+varying vec4 vC;varying float vB;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;float x=1.0-d*2.0;float a=mix(smoothstep(0.20,0.04,d)*0.9+x*x*x*0.55,x*x*x,vB);gl_FragColor=vec4(mix(vC.rgb,vec3(1.0),0.16*(1.0-vB))*a*vC.a,1.0);
+  #include <colorspace_fragment>
+}`;
+// Lóbulos translúcidos del orbital
+const L_VERT = /* glsl */`
+uniform float uNit;uniform float uOrb;uniform float uO1;uniform float uO2;uniform float uTime;attribute float aE;varying vec3 vN;varying vec3 vV;varying float vY;varying float vE;varying float vR;
+#ORB
+vec3 forma(vec3 n,float o){float y=abs(orb(n,o));float r=1.42*pow(max(y+1e-4,0.0),0.62)*(1.0-0.55*uNit);r*=1.0+0.012*sin(uTime*0.9+n.y*6.0);return n*r*aE;}
+void main(){vE=aE;vec3 n=normalize(position);float o=uOrb<0.5?uO1:uO2;vec3 t=normalize(cross(n,abs(n.y)>0.9?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0))),b=cross(n,t);vec3 p=forma(n,o),p1=forma(normalize(n+t*0.02),o)-p,p2=forma(normalize(n+b*0.02),o)-p;vR=length(p);vY=orb(n,o);vN=mat3(modelViewMatrix)*(cross(p1,p2)*sign(dot(cross(p1,p2),n)+1e-9));vec4 mv=modelViewMatrix*vec4(p,1.0);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
+const L_FRAG = /* glsl */`
+uniform vec3 uT1;uniform vec3 uT2;uniform float uNit;uniform float uTime;varying vec3 vN;varying vec3 vV;varying float vY;varying float vE;varying float vR;
+void main(){float ln=length(vN);if(ln<1e-9)discard;float mu=abs(dot(vN/ln,normalize(vV)));float f=pow(clamp(1.0-mu,0.0,1.0),3.4);float y=abs(vY);float g=0.5+0.5*cos(y*26.0-uTime*0.6);g*=g;float a=(f*(0.34+0.16*g)+0.010+0.012*g)*smoothstep(0.52,1.02,vR/vE)*mix(0.45,1.0,vE*vE)*(1.0-0.9*uNit);gl_FragColor=vec4((vY>0.0?uT1:uT2)*a,1.0);
+  #include <colorspace_fragment>
+}`;
+// Hilos entre los mundos gemelos: el pulso nace en medio y llega a los dos a la vez
+const H_VERT = /* glsl */`
+attribute vec4 aH;uniform vec4 uCen[NE];uniform float uTime;varying vec2 vS;varying float vR;varying float vF;
+vec3 hilo(float s){vec3 a=(uCen[0].xyz+uCen[1].xyz)*0.5,b=(uCen[2].xyz+uCen[3].xyz)*0.5;vec3 d=normalize(b-a);vec3 u=normalize(cross(d,vec3(0.12,0.97,0.21))),w=cross(d,u);float g=aH.x+0.10*uTime*(aH.w>0.5?1.0:-1.0);vec3 e=u*cos(g)+w*sin(g);float ap=aH.y;vec3 A=a+(d*cos(ap)+e*sin(ap))*uCen[0].w*0.985,B=b+(-d*cos(ap)+e*sin(ap))*uCen[2].w*0.985;float k=sin(s*3.14159265);return mix(A,B,s)+e*k*(aH.z+0.018*sin(uTime*0.7+aH.x*5.0+s*9.0));}
+void main(){float s=position.x;vec3 p=hilo(s),t=hilo(s+0.01)-hilo(s-0.01);float R=length(modelMatrix[0].xyz);vec4 w=modelMatrix*vec4(p,1.0);vec3 T=normalize(mat3(modelMatrix)*t),V=cameraPosition-w.xyz;float di=length(V);vec3 l=normalize(cross(T,V)+1e-5);float an=0.0060*R;float px=di/(projectionMatrix[1][1]*430.0);vR=min(1.0,an/(px*0.62));an=max(an,px*0.62);w.xyz+=l*position.y*an;vS=vec2(s,position.y);vF=aH.w;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const H_FRAG = /* glsl */`
+uniform vec3 uT1;uniform vec3 uT2;uniform float uTime;uniform float uNit;uniform float uOnda;varying vec2 vS;varying float vR;varying float vF;
+void main(){float x=clamp(vS.y,-1.0,1.0);float m=abs(vS.x-0.5)*2.0;float a=exp(-x*x*3.2)*vR;float pu=0.0;for(int i=0;i<2;i++){float q=fract(uTime*0.11+vF+float(i)*0.5)*1.15;pu+=exp(-pow(abs((m-q)/0.055),2.0))*smoothstep(1.15,0.85,q);}float fl=uOnda>0.001?exp(-pow(abs((m-uOnda*1.3)/0.10),2.0))*2.2:0.0;vec3 c=mix(uT1,uT2,smoothstep(0.15,0.85,vS.x));
+  gl_FragColor=vec4(mix(c,vec3(1.0),clamp(0.22*pu,0.0,0.35))*a*(0.26+0.08*sin(vS.x*40.0-uTime*1.2)+1.25*pu+fl),1.0);
+  #include <colorspace_fragment>
+}`;
+
+const orbJS = (n, o) => { const z = n.y; return [z, (3 * z * z - 1) / 2, n.x * n.z * 2, n.x * n.x - n.z * n.z, (5 * z * z * z - 3 * z) / 2, n.x * n.y * n.z * 5.196, n.x * (n.x * n.x - 3 * n.z * n.z)][o]; };
+
+return {
+  id: 'cuantico',
+  nombre: 'Mundo cuántico',
+  familia: 'extremo',
+  zonas: ['interior', 'habitable', 'exterior'],
+  peso: 5,
+  descripcionCorta: 'Está aquí y también un poco más allá, y no ve la prisa en decidirse.',
+  epitetos: ['el Indeciso', 'el Quizás', 'de las Dos Verdades', 'el Superpuesto', 'del Gato', 'el Probable', 'la Duda Amable', 'el Entreabierto'],
+  radioKm: [1500, 9000],
+  lunas: [0, 3],
+  lunaPesos: { cristal: 4, helada: 3, rocosa: 2, exotica: 2 },
+  civilizacion: [26, 22, 18, 15, 11, 8],
+
+  spec(rng, base) {
+    const V = rng.weighted(VARS.map(v => [v, v.peso])), k = V.k, baraja = ESTADOS.map((e, i) => [rng(), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]), est = baraja.slice(0, k === 1 ? 3 : 2), E = est.map(i => ESTADOS[i]), prob = rng.int(41, 99);
+    const desc = [
+      `Es ${E[0].nombre} y ${E[1].nombre}, las dos cosas a la vez, y lo lleva con mucha naturalidad.`,
+      'No lo mires fijamente: se pone nervioso y elige.',
+      'En {lugar} hay un gato. O no lo hay. El gato opina que las dos cosas y se vuelve a dormir.',
+      'Sus mapas se venden en paquetes: uno por cada mundo que podría ser.',
+      'Las franjas de colores son el sitio exacto en el que el planeta se cruza consigo mismo y se saluda.',
+      'Cada medio minuto se decide, se queda muy quieto, le parece demasiado y vuelve a dudar.',
+    ];
+    if (k === 1) desc.push('Son tres versiones. Dos están de acuerdo y la tercera prefiere consultarlo.');
+    if (k === 2) desc.push('La nube de puntos es donde podría estar todo lo demás. Es más amplio que un trastero, y más bonito.');
+    if (k === 3) desc.push('Si uno estornuda, el otro dice salud, y todavía no ha llegado el sonido.', 'Son dos mundos con una sola opinión, que van a medias.');
+    return {
+      meta: {
+        temperatura: Math.round(rng.range(-20, 38)), gravedad: +rng.range(0.4, 1.3).toFixed(2), duracionDia: +rng.range(8, 44).toFixed(1), habitabilidad: rng.int(28, 74), radioKm: Math.round(rng.range(1500, 9000)), atmosfera: 'probable, con claros',
+        descripcion: desc,
+        lugares: ['la Franja', 'el Cruce de Versiones', 'la Costa Quizás', 'el Otro Lado del Mismo Sitio', 'la Caja', 'el Valle Probable', 'el Pueblo de Ambas'],
+        leyendas: [
+          'Dicen que quien se pierde en {lugar} llega a casa por los dos caminos.',
+          'Una vez alguien lo midió con cuidado. El planeta se lo tomó como algo personal durante un siglo.',
+          'En {lugar} hay una puerta que solo se abre a quien no sabe si quiere entrar.',
+          'Cuentan que las versiones se dejan notas en la nevera, y que casi siempre se contestan.',
+          'Si pides un deseo aquí, se cumple y no se cumple. Lo raro es que compensa.',
+        ],
+        civFrases: [
+          'Nunca llegan tarde: llegan en otra versión.',
+          'Votan todo dos veces y se quedan con la media.',
+          'Sus casas tienen una habitación de más para cuando el planeta se decide.',
+          'Saludan con un «hola o adiós» que sirve para todo.',
+          'Han inventado el sofá en superposición: siempre hay sitio.',
+        ],
+        extras: { Variante: V.nombre, 'Versiones conocidas': E.map(e => e.nombre).join(' · '), 'Probabilidad de existir': `${prob} %`, 'Última decisión': rng.pick(['hace un momento', 'pendiente', 'sí y no', 'cuando nadie miraba']) },
+        superficie: {
+          caminable: true, plataforma: null, suelo: ['hierba', 'arena', 'hielo', 'hierba violeta', 'arena mojada', 'basalto tibio', 'pradera dorada', 'coral'][est[0]], paleta: [E[0].m, E[0].c, E[0].t, E[0].a, E[1].t], rugosidad: 0.45, relieve: 0.4,
+          biomas: ['costa doble', 'franja de interferencia', `paisaje ${E[1].nombre}`], liquido: est[0] === 1 || est[0] === 5 ? null : { tipo: 'agua', color: E[0].m, nivel: 0.4 }, cielo: { dia: E[0].l, horizonte: E[1].l, noche: 0x0c0a1c, estrellasDeDia: true }, niebla: { color: E[1].l, densidad: 0.28 }, luzAmbiente: E[1].l,
+          emisivo: { color: E[1].l, intensidad: 0.45 }, flora: ['árboles a medio decidir', 'flores dobles'], rocas: ['arcos', 'monolitos translúcidos'], particulas: ['luciérnagas', 'polvo de probabilidad'], clima: ['niebla de franjas'], sonido: ['campanillas', 'eco que llega antes'], fauna: ['pastadores en dos sitios', 'flotantes'], vida: 0.45,
+        },
+      },
+      visual: {
+        k, est, sem: +rng.range(1, 80).toFixed(2), K: rng.range(34, 46), orb: k === 3 ? [0, 1] : rng.pick([[0, 3], [1, 5], [4, 2], [3, 4], [6, 1], [5, 0]]), tonos: [E[0].l, E[1].l],
+        atmo: null, extent: [1.38, 1.38, 1.62, 1.42][k], radioGravedad: 1.05, rings: 0, spin: rng.range(0.015, 0.032) * rng.sign(), tilt: rng.range(-0.35, 0.35), civColor: rng.pick([0xffe0b0, 0xffd090, 0xffc8a0]), sombras: false,
+      },
+    };
+  },
+
+  build(v, ctx) {
+    const { THREE, track, rng, detail } = ctx, C = (h) => new THREE.Color(h), N = { alta: 0, media: 1, baja: 2 }[detail.nivel], root = new THREE.Group(), k = v.k, V = VARS[k], par = k === 3, NE = par ? 4 : V.n;
+    const E = Array.from({ length: NE }, (_, i) => ESTADOS[v.est[i % V.n]]), U = {
+      uTime: ctx.uTime, uLightDir: ctx.uLightDir, uLightColor: ctx.uLightColor, uCivColor: { value: C(v.civColor) }, uCiv: { value: v.civ }, uSem: { value: v.sem }, uK: { value: k === 2 || par ? v.K * 1.9 : v.K }, uKh: { value: k === 2 || par ? 66 : 46 }, uNit: { value: 0 }, uBlur: { value: 0.05 }, uOnda: { value: 0 }, uHalo: { value: [1, 1, 0.55, 0.8][k] }, uRc: { value: V.rc }, uPx: { value: 400 }, uOrb: { value: 0 }, uO1: { value: v.orb[0] }, uO2: { value: v.orb[1] },
+      uCen: { value: E.map(() => new THREE.Vector4(0, 0, 0, V.rs)) }, uPeso: { value: E.map(() => 1 / V.n) }, uMar: { value: E.map(e => C(e.m)) }, uCos: { value: E.map(e => C(e.c)) }, uTie: { value: E.map(e => C(e.t)) }, uAlt: { value: E.map(e => C(e.a)) }, uNub: { value: E.map(e => C(e.u)) }, uTono: { value: E.map(e => C(e.l)) }, uPar: { value: E.map(e => new THREE.Vector3(...e.p)) }, uT1: { value: C(v.tonos[0]) }, uT2: { value: C(v.tonos[1]) },
+    };
+    const def = { NE, VAR: k, OCT: [5, 4, 3][N], 'GRUPO(i)': par ? '(i<2?0:1)' : '0', AMP: par ? '0.48' : '0.85' }, inc = (s) => s.replace('#RUIDO', ctx.NOISE_GLSL).replace('#CIUDAD', ctx.CITY_GLSL).replace('#ORB', ORB), mat = (vs, fs, o = {}) => track(new THREE.ShaderMaterial({ vertexShader: inc(vs), fragmentShader: inc(fs), uniforms: U, defines: def, ...o })), suma = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    // cuerpo: se pinta la cara de dentro de una esfera grande y cada píxel resuelve el resto
+    const cu = new THREE.Mesh(track(new THREE.SphereGeometry(1.62, 32, 16)), mat(VERT, FRAG, { side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor })); cu.name = 'mundos'; cu.renderOrder = 2; root.add(cu);
+    const mesh = new THREE.Mesh(track(new THREE.SphereGeometry(0.95, 24, 12)), track(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))); mesh.name = 'señalar'; root.add(mesh); // solo para señalar y aterrizar
+
+    // nube de probabilidad: puntos sorteados según |ψ|² en dos orbitales
+    {
+      const n = Math.round([9000, 5000, 1800][N] * [0.7, 0.75, 1.3, 0.8][k]), p = new Float32Array(n * 3), b = new Float32Array(n * 4), r = new Float32Array(n * 4), d = new THREE.Vector3(), r0 = k === 2 ? 0.62 : 0.96, sor = (o) => { for (let t = 0; t < 60; t++) { d.set(...rng.dir()); const y = orbJS(d, o); if (rng() < y * y) { const a = Math.abs(y), ra = r0 + (k === 2 ? 0.92 : 0.50) * Math.pow(a, 0.8) * (0.62 + 0.38 * (rng() + rng() - 1)) - (1 - a) * 0.05 * rng(); return [d.x * ra, d.y * ra, d.z * ra, Math.sign(y) || 1]; } } return [0, r0, 0, 1]; };
+      for (let i = 0; i < n; i++) { const A = sor(v.orb[0]), B = sor(v.orb[1]); p.set(A.slice(0, 3), i * 3); b.set(B, i * 4); r.set([rng(), rng(), rng(), A[3]], i * 4); }
+      const g = track(new THREE.BufferGeometry()), tam = new THREE.Vector2(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aB', new THREE.BufferAttribute(b, 4)); g.setAttribute('aR', new THREE.BufferAttribute(r, 4));
+      const o = new THREE.Points(g, mat(N_VERT, N_FRAG, suma)); o.onBeforeRender = (rr) => { const rt = rr.getRenderTarget(); U.uPx.value = (rt ? rt.height : rr.getDrawingBufferSize(tam).y) * 0.5 * ctx.group.scale.x; }; o.name = 'nube'; o.frustumCulled = false; o.renderOrder = 3; root.add(o);
+    }
+    if (k === 2) { const b = track(new THREE.SphereGeometry(1, [96, 64, 40][N], [48, 32, 20][N])), g = track(new THREE.InstancedBufferGeometry()); g.setIndex(b.index); g.setAttribute('position', b.attributes.position); g.setAttribute('aE', new THREE.InstancedBufferAttribute(new Float32Array([1, 0.82, 0.64]), 1)); g.instanceCount = [3, 3, 2][N]; const o = new THREE.Mesh(g, mat(L_VERT, L_FRAG, { ...suma, side: THREE.DoubleSide })); o.name = 'lobulos'; o.frustumCulled = false; o.renderOrder = 4; root.add(o); }
+    if (par) { // hilos de luz entre los gemelos
+      const seg = [48, 36, 20][N], nh = [34, 24, 14][N], b = [], idx = [], a = []; for (let i = 0; i <= seg; i++) b.push(i / seg, -1, 0, i / seg, 1, 0); for (let i = 0; i < seg; i++) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); } for (let i = 0; i < nh; i++) { const f = Math.sqrt((i + 0.5) / nh); a.push(i * 2.39996, 0.12 + 1.15 * f, 0.02 + 0.30 * f * f, rng()); }
+      const g = track(new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b), 3)); g.setIndex(idx); g.setAttribute('aH', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.instanceCount = nh; const o = new THREE.Mesh(g, mat(H_VERT, H_FRAG, { ...suma, side: THREE.DoubleSide })); o.name = 'hilos'; o.frustumCulled = false; o.renderOrder = 5; root.add(o);
+    }
+
+    // ciclo: duda 17 s, se decide en 2,4, se queda nítido unos segundos y vuelve a abrirse
+    const CI = 28, elige = Array.from({ length: 16 }, () => rng.int(0, V.n - 1)), suave = (x) => x * x * x * (x * (x * 6 - 15) + 10), eje = new THREE.Vector3(...rng.dir()), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), c = new THREE.Vector3(); let tm = rng.range(2, 9);
+    if (Math.abs(eje.y) < 0.35) eje.y = Math.sign(eje.y || 1) * 0.6; eje.normalize(); e1.crossVectors(eje, new THREE.Vector3(0.3, 0.1, 0.95)).normalize(); e2.crossVectors(eje, e1);
+    const paso = (dt) => {
+      tm += dt; const i = Math.floor(tm / CI), x = tm - i * CI, s = x < 17 ? 0 : x < 19.4 ? suave((x - 17) / 2.4) : x < 24.5 ? 1 : 1 - suave((x - 24.5) / 3.5), el = elige[i % 16], on = x > 18.6 && x < 22.2 ? (x - 18.6) / 3.6 : 0;
+      U.uNit.value = s; U.uBlur.value = 0.0035 + (par || k === 2 ? 0.030 : 0.058) * (1 - s) * (0.85 + 0.15 * Math.sin(tm * 0.6)); U.uOnda.value = on; U.uOrb.value = (i + (x > 21 ? 1 : 0)) % 2; // la forma de la nube cambia cuando está recogida
+      const th = tm * 0.085, r = V.rs + (V.rc - V.rs) * s;
+      for (let j = 0; j < NE; j++) {
+        const q = j % V.n, a = th * (par ? 2.2 : 1) + q / V.n * 6.2831853, D = V.D * (1 - s) * (0.92 + 0.08 * Math.sin(tm * 0.37)); c.copy(e1).multiplyScalar(Math.cos(a) * D).addScaledVector(e2, Math.sin(a) * D); if (par) { const w = th * 0.6, z = j < 2 ? 1 : -1; c.multiplyScalar(z).addScaledVector(e1, Math.cos(w) * 0.66 * z).addScaledVector(e2, Math.sin(w) * 0.66 * z); }
+        U.uCen.value[j].set(c.x, c.y, c.z, r); const sup = 1 / V.n + (k === 1 ? 0.11 : 0.18) * Math.cos(tm * 0.29 + q / V.n * 6.2831853), gan = par && j >= 2 ? (q + 1) % V.n : q; U.uPeso.value[j] = (par && j >= 2 ? 1 / V.n - 0.18 * Math.cos(tm * 0.29 + q * Math.PI) : sup) * (1 - s) + (gan === el ? 1 : 0) * s;
+      }
+    }; paso(0);
+    return { root, mesh, update: paso };
+  },
+};
+
+})();
+
+const TIPOS = [t_cristalino, t_fracturado, t_bifronte, t_espejo, t_geoda, t_colmena_basaltica, t_fungico, t_vivo, t_megaflora, t_coralino, t_capullo, t_islas_flotantes, t_tormentas, t_lluvia_diamantes, t_ojo_marea, t_aurora, t_vortices, t_enana_marron, t_fantasma, t_caramelo, t_burbujas, t_grieta, t_prismatico, t_toroidal, t_anular, t_disco, t_hueco, t_ecumenopolis, t_maquina, t_jaula_dyson, t_tablero, t_pixelado, t_origami, t_acuarela, t_vitral, t_tinta, t_cometa, t_matrioska, t_nebular, t_resonante, t_ferrofluido, t_cuantico];
 
 // mundos-exoticos.js · Mundos exóticos y fantasiosos de La Malkevnia
 // Módulo ES. Depende solo de 'three' (probado con three@0.160.0 vía importmap).
@@ -19538,7 +23923,10 @@ const VOWELS = ['a', 'e', 'i', 'o', 'u', 'a', 'e', 'o', 'ae', 'ia', 'io', 'ei', 
 const CODAS = ['', '', '', '', 'n', 'r', 's', 'l', 'th', 'x', 'm', 'nd', 'rn', 'sk', 'z', 'ith', 'el'];
 const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'IX', 'XI', 'XIII'];
 
-function makeWord(rng, minSyl = 2, maxSyl = 3) {
+import * as canon from '../planetas-procedurales/nombres.js';
+// El nombre del canon sale del viejo: así cada semilla gasta el mismo azar y da el mismo mundo.
+const makeWord = (rng, min = 2, max = 3) => canon.makeWord(makeRng(palabraVieja(rng, min, max), 'palabra'), min, max);
+function palabraVieja(rng, minSyl, maxSyl) {
   let w = '';
   for (let intento = 0; intento < 6; intento++) {
     const n = rng.int(minSyl, maxSyl);
@@ -19554,8 +23942,9 @@ function makeWord(rng, minSyl = 2, maxSyl = 3) {
   }
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
-function makePlanetName(rng, epitetos) {
-  const base = makeWord(rng, 2, 3);
+const makePlanetName = (rng, epitetos) => canon.nombrePlaneta(makeRng(planetaViejo(rng, epitetos), 'nombre'), epitetos);
+function planetaViejo(rng, epitetos) {
+  const base = palabraVieja(rng, 2, 3);
   const suf = rng.weighted([['', 34], ['roman', 14], [' Prime', 6], [' Menor', 5], [' Mayor', 5], ['guion', 9], ['epiteto', 27]]);
   if (suf === 'roman') return `${base} ${rng.pick(ROMAN)}`;
   if (suf === 'guion') return `${base}-${makeWord(rng, 1, 1)}`;
@@ -19583,7 +23972,7 @@ const LEYENDAS = [
   'Las lecturas muestran estructuras geométricas en {lugar}; el ordenador las clasifica como «probablemente nada (seguramente algo)».',
   'Aquí se proyectó una película al aire libre hace siglos; la pantalla aún sigue en pie en {lugar}.',
   'Nadie ha aterrizado todavía. Quizá sea mejor así.',
-  'Los gatos de la tripulación se sientan frente a la ventana cada vez que pasamos cerca, y no se mueven hasta que se pierde de vista.',
+  'Sputnik se sienta frente a la ventana cada vez que pasamos cerca, y no se mueve hasta que se pierde de vista.',
   'En {lugar} hay una puerta sin pared. Nadie se ha atrevido a llamar.',
   'Dicen que si miras {lugar} durante mucho tiempo, {lugar} también te mira a ti, con cariño.',
 ];
@@ -19832,7 +24221,7 @@ export function planetSpec(seedIn, opts = {}) {
   const rng = makeRng(seed, 'meta:' + tipoId);
 
   const nombre = makePlanetName(rng, T.epitetos);
-  const designacion = `MKX-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f', 'g', 'ω', 'Δ'])}`;
+  const designacion = `MKX-${rng.int(1000, 9999)}${rng.pick(['b', 'c', 'd', 'e', 'f'])}`;
   const sector = `${makeWord(rng, 2, 2)}-${rng.int(1, 40)}`;
   const base = {
     seed, nombre, tipo: tipoId, makeWord: (a, b) => makeWord(rng, a, b), col, hsl,
@@ -19934,7 +24323,7 @@ export function planetSpec(seedIn, opts = {}) {
   for (let i = 0; i < nLunas; i++) {
     const lt = rng.weighted(tiposLuna);
     const r = rng.range(0.05, nLunas > 6 ? 0.12 : 0.2);
-    const ln = rng.chance(0.5) ? makeWord(rng, 2, 2) : `${nombre.split(' ')[0]} ${String.fromCharCode(98 + (i % 24))}`;
+    const ln = canon.nombreLuna(makeRng(rng.chance(0.5) ? palabraVieja(rng, 2, 2) : `${nombre} ${i}`, 'luna'));
     dist += vrng.range(0.35, nLunas > 6 ? 0.6 : 1.0) + r * 2;
     const periodo = +(Math.pow(dist, 1.5) * vrng.range(5, 8)).toFixed(1);
     const mh = vrng();
@@ -20074,7 +24463,7 @@ void main(){
 export const LIGHT_GLSL = /* glsl */`
 float lambertTerm(vec3 Nw,vec3 Lw){float d=dot(normalize(Nw),normalize(Lw));return max(d,0.0);}
 float nightTerm(vec3 Nw,vec3 Lw){return 1.0-smoothstep(-0.12,0.12,dot(normalize(Nw),normalize(Lw)));}
-float fresnelTerm(vec3 Nw,vec3 Vw,float p){return pow(1.0-max(dot(normalize(Nw),normalize(Vw)),0.0),p);}
+float fresnelTerm(vec3 Nw,vec3 Vw,float p){return pow(max(1.0-max(dot(normalize(Nw),normalize(Vw)),0.0),0.0),p);}
 `;
 
 // Utilidades opcionales (no necesitan nada antes). Nombres con prefijo mx para no chocar con los de cada tipo.
@@ -20178,14 +24567,14 @@ void main(){
   float shadow=(disc>0.0&&b<0.0)?smoothstep(0.0,uRadius*uRadius*0.08,disc):0.0;
   float lit=0.35+0.65*abs(dot(normalize(uNormalW),L));
   c*=lit*(1.0-0.85*shadow)*uLightColor;
-  if(uGlow>0.0){float ang=atan(vLocal.y,vLocal.x);c+=uColorA*0.6*pow(vn(t*uFreq*0.5+ang*3.0-uTime*0.3),3.0);}
+  if(uGlow>0.0){float ang=atan(vLocal.y,vLocal.x);c+=uColorA*0.6*pow(max(vn(t*uFreq*0.5+ang*3.0-uTime*0.3),0.0),3.0);}
   gl_FragColor=vec4(c,a);
   #include <colorspace_fragment>
 }`;
 
 const MOON_FRAG = /* glsl */`
 uniform int uKind;uniform float uHue;uniform vec3 uSeedOffset;uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
-uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;uniform float uRadioL;
+uniform mat4 modelMatrix;uniform vec4 uPlaneta;uniform vec3 uBrilloPlaneta;uniform float uColonia;uniform vec3 uCivColor;uniform float uFrec;uniform float uRadioL;
 varying vec3 vObj;varying vec3 vNormalV;varying vec3 vViewPos;varying vec3 vWorldPos;varying vec3 vWorldN;
 ${NOISE_GLSL}
 ${UTIL_GLSL}
@@ -20193,31 +24582,39 @@ ${UTIL_GLSL}
 float crater(vec3 p,float densidad){
   vec3 v=voronoi(p);if(v.z>densidad)return 0.0;
   float r=0.16+0.3*fract(v.z*17.3);float d=v.x/r;
-  return (smoothstep(1.0,0.35,d)*-1.0+exp(-(d-1.05)*(d-1.05)*26.0)*0.55)*r;
+  return (smoothstep(1.0,0.35,d)*-1.0+exp(-(d-1.05)*(d-1.05)*26.0)*0.55)*r*smoothstep(0.0,0.14,v.y-v.x);
+}
+// altura del suelo según la clase de luna. aux: x = ruido base, y = cráter, zw = distancia a las dos familias de grietas
+float suelo(vec3 n,vec2 d,out vec4 aux){
+  vec3 p=n*2.2*uFrec+uSeedOffset;float h=fbm(p,4)*0.5+0.5;aux=vec4(h,0.0,0.0,0.0);float r=h*0.5;
+  if(uKind==0||uKind==4){aux.y=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*d.x+crater(p*4.6+9.1,0.5)*0.28*d.y;r+=aux.y;}
+  else if(uKind==1){float g1=snoise(p*0.85+0.6*snoise(p*0.45)),g2=snoise(p*1.9+5.0+0.4*snoise(p*0.9));aux.zw=vec2(g1,g2);r+=crater(p*1.3+2.0,0.28)*0.6-(smoothstep(0.24,0.0,abs(g1))+smoothstep(0.22,0.0,abs(g2))*0.5*d.x)*0.10;}
+  else if(uKind==2)r+=crater(p*1.6,0.4)*0.8;
+  else if(uKind==6){float m=h+0.12*snoise(p*3.0)*d.y;aux.y=m;r=smoothstep(0.55,0.57,m)*(m-0.55)*1.5;}
+  else r=0.0;
+  return r;
 }
 void main(){
   vec3 n=normalize(vObj);vec3 p=n*2.2*uFrec+uSeedOffset;
-  float cerca=mxDetalle(n,9.0);
-  float h=fbm(p,4)*0.5+0.5;
-  float rel=h*0.5;float cr=0.0;
+  float cerca=mxDetalle(n,9.0);vec2 det=vec2(mxDetalle(n,5.0),cerca);vec4 ax,ax2;
+  float rel=suelo(n,det,ax);float h=ax.x,cr=ax.y;vec3 faceta=vec3(0.0);
   vec3 c=vec3(0.5);vec3 emis=vec3(0.0);float spec=0.0;float k=0.16;
-  if(uKind==0||uKind==4){cr=crater(p*0.9,0.55)+crater(p*2.1+3.7,0.5)*0.55*mxDetalle(n,5.0)+crater(p*4.6+9.1,0.5)*0.28*cerca;rel+=cr;}
   if(uKind==0){
     float mar=smoothstep(0.42,0.62,fbm(p*0.6+11.0,3)*0.5+0.5);
     c=mix(vec3(0.44,0.41,0.39),vec3(0.2,0.19,0.21),mar)*(0.75+0.5*h);c=mix(c,c*vec3(1.12,0.98,0.88),fract(uHue*7.0));
     c+=vec3(0.2)*smoothstep(0.05,0.2,cr);
   }else if(uKind==1){
-    float g1=snoise(p*0.85+0.6*snoise(p*0.45)),g2=snoise(p*1.9+5.0+0.4*snoise(p*0.9));
-    float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*mxDetalle(n,5.0);float surco=smoothstep(0.22,0.0,abs(g1))+smoothstep(0.2,0.0,abs(g2))*0.5;
+    float g1=ax.z,g2=ax.w;
+    float grieta=mxLinea(g1,0.045)+mxLinea(g2,0.035)*0.55*det.x;
     c=mix(vec3(0.5,0.62,0.74),vec3(0.86,0.9,0.95),smoothstep(0.3,0.7,h));c=mix(c,mix(vec3(0.3,0.42,0.62),vec3(0.62,0.38,0.3),step(0.6,fract(uHue*3.0))),clamp(grieta,0.0,1.0)*0.75);
-    rel+=crater(p*1.3+2.0,0.28)*0.6-surco*0.1;spec=0.55;k=0.12;
+    spec=0.55;k=0.11;
   }else if(uKind==2){
     c=mix(vec3(0.05,0.035,0.04),vec3(0.22,0.17,0.15),h);float r=1.0-abs(snoise(p*0.85+snoise(p*0.5)*0.5));float rio=smoothstep(0.9,1.0,r)*smoothstep(0.35,0.6,h+0.1);
     float caldera=1.0-smoothstep(0.0,0.22,voronoi(p*0.55).x);
-    emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));rel+=crater(p*1.6,0.4)*0.8;
-  }else if(uKind==3){
+    emis=mix(vec3(1.0,0.2,0.03),vec3(1.0,0.62,0.2),rio*rio)*(rio*1.3+caldera*1.7)*(0.8+0.2*sin(uTime*0.7+h*10.0));
+  }else if(uKind==3){ // cristal: cada celda es una faceta con su propia inclinación
     vec3 v=voronoi(p*1.5);float ar=smoothstep(0.0,0.06,v.y-v.x);
-    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);rel=v.z*0.5+(v.x)*0.9;k=0.5;spec=1.3;
+    c=hsv2rgb(vec3(fract(uHue+v.z*0.12),0.5,0.42+0.3*v.z))*(0.65+0.35*ar);faceta=(hash33(vec3(v.z*91.7,v.z*37.1,v.z*13.3))-0.5)*0.95;spec=1.5;
     emis=hsv2rgb(vec3(uHue,0.55,1.0))*(1.0-ar)*0.55;
   }else if(uKind==4){
     c=hsv2rgb(vec3(0.72+uHue*0.15,0.42,0.16+0.3*h));float v=smoothstep(0.92,1.0,1.0-abs(snoise(p*1.4+snoise(p*0.6))));
@@ -20225,16 +24622,19 @@ void main(){
   }else if(uKind==5){
     // luna artificial: placas hexagonales, muelles y luces de trabajo
     vec3 v=voronoi(n*7.0+uSeedOffset);float jun=smoothstep(0.03,0.08,v.y-v.x);vec3 q=voronoi(n*19.0+uSeedOffset);
-    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.6+0.4*jun)*(0.85+0.15*q.z);rel=v.z*0.1+jun*0.1;k=0.2;spec=1.1;
+    c=mix(vec3(0.16,0.17,0.2),vec3(0.4,0.41,0.46),v.z)*(0.45+0.55*jun)*(0.85+0.15*q.z);faceta=(hash33(vec3(v.z*51.7,v.z*77.1,v.z*23.3))-0.5)*0.16;spec=1.1;
     emis=mix(vec3(1.0,0.72,0.38),vec3(0.45,0.85,1.0),step(0.5,fract(uHue*5.0)))*(smoothstep(0.16,0.05,q.x)*step(0.72,q.z)*1.4+(1.0-jun)*step(0.7,v.z)*0.7);
   }else{
-    float m=h+0.12*snoise(p*3.0)*cerca;float t=smoothstep(0.55,0.57,m);
+    float m=ax.y;float t=smoothstep(0.55,0.57,m);
     c=mix(mix(vec3(0.02,0.08,0.22),vec3(0.06,0.3,0.42),smoothstep(0.3,0.56,m)),mix(vec3(0.24,0.3,0.16),vec3(0.55,0.5,0.4),smoothstep(0.57,0.8,m)),t);
-    spec=1.2*(1.0-t);rel=t*(m-0.55)*1.5;float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);rel+=nub*0.05;spec*=1.0-nub;
+    spec=1.2*(1.0-t);float nub=smoothstep(0.52,0.75,fbm(p*0.9+vec3(uTime*0.01,4.0,0.0),4)*0.5+0.5);c=mix(c,vec3(0.72,0.74,0.8),nub*0.8);k*=1.0-0.8*nub;spec*=1.0-nub;
   }
-  vec3 N0=normalize(vWorldN);vec3 Nv=mxRelieve(normalize(vNormalV),vViewPos/max(uPlaneta.w*uRadioL,1e-6),rel*k,mix(0.25,1.0,cerca));vec3 N=normalize((vec4(Nv,0.0)*viewMatrix).xyz);
+  // relieve: se compara la altura con la de un punto un poco más hacia la luz (sin derivadas, que dejan bloques)
+  vec3 N0=normalize(vWorldN);vec3 Lo=normalize(transpose(mat3(modelMatrix))*uLightDir);float paso=max(0.012,length(fwidth(n))*1.2);
+  float pen=uKind==3||uKind==5?0.0:clamp((rel-suelo(normalize(n+Lo*paso),det,ax2))/paso*k,-0.7,0.7);
+  vec3 N=normalize(N0+normalize(uLightDir)*pen*0.8+mat3(modelMatrix)*faceta/max(length(modelMatrix[0].xyz),1e-6));
   vec3 L=normalize(uLightDir);vec3 V=normalize(cameraPosition-vWorldPos);
-  float d0=dot(N0,L);float d=max(dot(N,L),0.0)*smoothstep(-0.05,0.12,d0);
+  float d0=dot(N0,L);float d=clamp(uKind==3||uKind==5?dot(N,L):d0+pen,0.0,1.2)*smoothstep(-0.05,0.12,d0);
   // eclipse: el planeta tapa la estrella (penumbra cobriza)
   vec3 aP=uPlaneta.xyz-vWorldPos;float b=dot(aP,L);float lejos=length(aP-L*b)/uPlaneta.w;
   float ecl=step(0.0,b)*(1.0-smoothstep(0.86,1.08,lejos));
@@ -20356,7 +24756,7 @@ void main(){
   float ml=fwidth(lon)>1.0?0.0:reja(lon,0.0)*(1.0-smoothstep(0.93,0.985,abs(m.y)));
   float malla=max(reja(lat,0.0),ml);
   vec3 base=vec3(0.5,0.42,0.95);vec3 col=mix(base,tin/max(pw,1e-3),mx);
-  vec3 V=normalize(cameraPosition-vWorldPos);float fr=pow(1.0-abs(dot(normalize(vWorldN),V)),3.0);
+  vec3 V=normalize(cameraPosition-vWorldPos);float fr=pow(max(1.0-abs(dot(normalize(vWorldN),V)),0.0),3.0);
   float a=malla*mix(0.2,0.42,mx)+an*0.75+mx*0.07+fr*0.07;
   gl_FragColor=vec4(col*a*1.2*uVis,1.0);
   #include <colorspace_fragment>
@@ -20419,6 +24819,11 @@ const DETAIL = { alta: { seg: 128, oct: 7, nivel: 'alta' }, media: { seg: 64, oc
  * @param {string|number} seed
  * @param {{radius?:number, detail?:'alta'|'media'|'baja', lightDirection?:THREE.Vector3, moons?:boolean, tipo?:string}} [opts]
  */
+// Red de seguridad de todos los materiales: un solo píxel infinito o NaN se convierte en una mancha enorme al pasar por el bloom.
+const SALIDA = /#include <colorspace_fragment>/, GUARDIA = `{vec4 q=gl_FragColor;if(any(isnan(q))||any(isinf(q)))q=vec4(0.0);q=vec4(max(q.rgb,0.0),clamp(q.a,0.0,1.0));gl_FragColor=vec4(q.rgb*min(1.0,12.0/max(max(q.r,max(q.g,q.b)),1e-3)),q.a);}
+  #include <colorspace_fragment>`;
+const asegura = (m) => { if (m && m.isShaderMaterial && !m.userData.seguro) { m.userData.seguro = true; m.fragmentShader = m.fragmentShader.replace(SALIDA, GUARDIA); } return m; };
+
 export function generatePlanet(seed, opts = {}) {
   const { meta, visual } = planetSpec(seed, opts);
   const T = BY_ID[meta.tipo];
@@ -20426,7 +24831,7 @@ export function generatePlanet(seed, opts = {}) {
   const radius = opts.radius ?? 1;
   const lightDir = (opts.lightDirection ? opts.lightDirection.clone() : new THREE.Vector3(1, 0.3, 0.3)).normalize();
   const disposables = [];
-  const track = (o) => { if (o && o.dispose) disposables.push(o); return o; };
+  const track = (o) => { if (o && o.dispose) disposables.push(o); return asegura(o); };
   const uTime = { value: 0 };
   const uLightDir = { value: lightDir };
   const lightColor = new THREE.Color(opts.lightColor ?? 0xffffff);
@@ -20752,6 +25157,7 @@ export function generatePlanet(seed, opts = {}) {
     if (built.update) built.update(dt, time);
   }
   update(0);
+  group.traverse(o => [].concat(o.material || []).forEach(asegura)); // los que no pasaron por track
 
   function dispose() {
     group.removeFromParent();

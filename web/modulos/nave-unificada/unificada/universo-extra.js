@@ -30,7 +30,7 @@ export function vigilarUniverso({ bus, planetas, descender }) {
       }
       const p = planetas.deUniverso(id);
       btn.hidden = !p || !descender;
-      if (p) { btn.innerHTML = ''; btn.append(`Descender a ${p.nombre}`); const s = document.createElement('small'); s.textContent = `Museo · ${p.hobby}`; btn.appendChild(s); btn.onclick = () => descender(p.museo); }
+      if (p) { btn.innerHTML = ''; btn.append(`${norm(p.nombre) === norm(nombre.textContent) ? 'Descender' : 'Viajar'} a ${p.nombre}`); const s = document.createElement('small'); s.textContent = `Museo · ${p.hobby}`; btn.appendChild(s); btn.onclick = () => descender(p.museo); }
     };
     obsCard = new MutationObserver(leer);
     obsCard.observe(card, { attributes: true, attributeFilter: ['class'] });

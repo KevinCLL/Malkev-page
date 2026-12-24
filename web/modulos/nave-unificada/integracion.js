@@ -138,17 +138,15 @@ export default async function integrar(N) {
     const stand = () => {
       if (!seated) return; seated = false; term.blur(); ta.blur(); N.setModal(false); hint.hidden = true; useButton();
     };
-    const planets = [['thalassa', 'Thalassa'], ['verdalia', 'Verdalia'], ['brasa', 'Brasa Menor'], ['gelida', 'Gélida'], ['opalia', 'Opalia'], ['izaro', 'Izaro'], ['abismo', 'El Abismo']]
-      .map(([id, name]) => ({ id, name, sub: 'destino de la ruta de navegación' }));
     const term = init(null, {
-      headless: true, width: 1024, height: 640, data: { ...(datos.default || datos), planets }, room: 'ordenador', effects: false,
-      onRender: () => { tex.needsUpdate = true; },
+      headless: true, width: 1024, height: 640, data: datos.default || datos, room: 'ordenador', effects: false,
+      onRender: () => { if (window.Malkevnia.visibilidad?.ve('ordenador') === false) tex.userData.sucia = true; else tex.needsUpdate = true; },
       onNavigate: id => { stand(); emit('teleport', { id, via: 'ordenador' }); goRoom(id); },
-      onCourse: id => { stand(); emit('course', { id }); N.openUniverse(id === 'brasa-menor' ? 'brasa' : id); },
+      onCourse: (id, p) => { emit('course', { id }); if (p?.universo) { stand(); N.openUniverse(p.universo); } },
       onCommand: (name, args) => { window.AudioNave?.beep?.('ok'); emit('command', { name, args }); },
       onOpenUrl: url => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
     });
-    tex.image = term.canvas; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    N.anim.push(() => { if (tex.userData.sucia && window.Malkevnia.visibilidad?.ve('ordenador')) { tex.userData.sucia = false; tex.needsUpdate = true; } }); tex.image = term.canvas; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.125), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     scr.position.set(r.cx, 1.42, r.cz + .62); scr.rotation.y = Math.PI; scene.add(scr);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.24, .05), new THREE.MeshStandardMaterial({ color: 0x18122b, metalness: .6, roughness: .4 }));
@@ -279,7 +277,7 @@ export default async function integrar(N) {
         modules.cine = cine;
         cine.colliders.forEach(c => ctx.addCollider(...c));
         cine.interactions.forEach(it => ctx.addInteract(it));
-        ctx.onFrame((t, dt) => { cine.update(dt); if (inRoom() && !player.seated) cine.hover(centerRay()); });
+        ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt); if (inRoom() && !player.seated) cine.hover(centerRay()); });
 
         // sentarse en la butaca libre más cercana, mirando a la pantalla
         const seats = cine.seats || [];
@@ -339,7 +337,7 @@ export default async function integrar(N) {
       } else civMeta = null;
     } catch (e) { console.warn('civilizaciones', e); civMeta = null; }
     const civTxt = () => !civMeta ? ' Sin señales de vida inteligente.'
-      : civMeta.estado === 'extinta' ? ` Solo quedan las ruinas de ${civMeta.nombre}: cicatrices en la superficie y chatarra en órbita.`
+      : civMeta.estado === 'extinta' ? ` Casa vacía de ${civMeta.nombre}: se marcharon, dejaron satélites jubilados en órbita y alguna luz dada por si alguien volvía tarde.`
       : ` Señales de vida: ${civMeta.nombre} (${civMeta.especie}), ${civMeta.eraNombre}, ${civMeta.kardashev}. Población: ${civMeta.poblacion}.`;
     const num = v => typeof v === 'number' ? v.toLocaleString('es-ES') : v;
     interact.push({ x: b.x1 - 2.2, z: b.cz, r: 2.0, label: 'Escanear el planeta de proa', module: true, run: () => {
@@ -405,10 +403,10 @@ export default async function integrar(N) {
     };
     modules.lanzadera = { descend, planetas: HOBBY.map(([id, nombre, hobby]) => ({ id, nombre, hobby })) };
     const b = rooms.puente;
-    interact.push({ x: b.cx + 1.2, z: b.z0 + 1.7, r: 2.0, label: 'Lanzadera · descender a un planeta', module: true, run: () => {
+    interact.push({ x: b.cx + 1.2, z: b.z0 + 1.7, r: 2.0, label: 'La Libélula, la lanzadera · bajar a un museo', module: true, run: () => {
       const box = document.createElement('div'); box.className = 'extra row'; box.style.width = '100%';
       for (const [id, name, hobby] of HOBBY) { const bt = document.createElement('button'); bt.className = 'btn ghost'; bt.style.padding = '10px 14px'; bt.textContent = `${name} · ${hobby}`; bt.onclick = () => descend(id); box.appendChild(bt); }
-      N.showPanel('Lanzadera', 'Elige destino', 'Cada planeta guarda el museo de una de tus aficiones. Desciende, recorre sus cuatro hitos y vuelve a bordo cuando quieras.', box);
+      N.showPanel('La Libélula', 'Elige destino', 'Cada mundo guarda el museo de una afición del capitán. Baja, recorre sus cuatro hitos y vuelve a bordo cuando quieras.', box);
     } });
     // consola de la lanzadera, a babor del puente
     const sh = new THREE.Group(); sh.position.set(b.cx + 1.2, 0, b.z0 + .9); scene.add(sh);
@@ -419,7 +417,7 @@ export default async function integrar(N) {
 
   /* ---------- Vuelo libre desde el sillón del capitán ---------- */
   await mount('Vuelo libre', async () => {
-    const RUTA = { '/juegos': 'juegos', '/cine': 'proyeccion', '/libros': 'biblioteca', '/manga': 'biblioteca', '/bitacora': 'bitacora', '/rol': 'juegos' };
+    const RUTA = { '/juegos': 'juegos', '/cine': 'proyeccion', '/libros': 'biblioteca', '/manga': 'biblioteca', '/bitacora': 'bitacora', '/rol': 'juegos', '/videojuegos': 'recreativa' };
     let V = null, flying = false;
     const fly = async () => {
       if (flying) return; flying = true;
@@ -444,7 +442,12 @@ export default async function integrar(N) {
       try {
         v = await V.createFlight({ canvas: c, onExit: () => leave(), calidad: N.TOUCH ? 'media' : 'alta',
           onLand: p => { if (p) emit('land', { id: p.id, name: p.nombre, type: p.tipo || null, system: p.sistema || 'vuelo-libre' }); },
-          onVisit: planet => { if (planet) emit('museum', { id: planet.id, name: planet.museo || planet.nombre }); leave(RUTA[planet?.ruta] || null); } });
+          onVisit: async planet => {
+            if (planet) emit('museum', { id: planet.id, name: planet.museo || planet.nombre });
+            const museo = modules.lanzadera?.planetas?.find(p => p.id === planet?.id)?.id;   // el de la superficie, si ese mundo lo tiene
+            await leave(museo ? null : RUTA[planet?.ruta] || null);
+            if (museo) modules.lanzadera.descend(museo);
+          } });
         emit('modeready', { mode: 'vuelo', id: null, instancia: v });
         v.start();
       } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false; mode('nave', N.lastRoom?.id); N.showPanel('Mandos', 'Fallo de los mandos', 'No se pudo iniciar el vuelo libre.'); }

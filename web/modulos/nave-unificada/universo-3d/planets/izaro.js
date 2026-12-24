@@ -536,7 +536,7 @@ export default function create(THREE, { sunDir, renderer }) {
 
   const moonDefs = [
     { name: 'Calima', r: 11, orbit: 470, speed: 0.022, phase: 0.6, inc: 0.02, surf: surfIo, bump: 0.6 },
-    { name: 'Nívea', r: 9, orbit: 575, speed: 0.015, phase: 2.9, inc: -0.04, surf: surfIce, bump: 0.35 },
+    { name: 'Vigilia', r: 9, orbit: 575, speed: 0.015, phase: 2.9, inc: -0.04, surf: surfIce, bump: 0.35 },
     { name: 'Umbra', r: 8, orbit: 700, speed: 0.010, phase: 4.6, inc: 0.07, surf: surfDark, bump: 0.7 }
   ];
   const moons = moonDefs.map(def => {
@@ -595,9 +595,9 @@ export default function create(THREE, { sunDir, renderer }) {
         ['Radio', '10,2 radios terrestres'],
         ['Gravedad en las nubes', '2,1 g'],
         ['Día', '10 h 14 min'],
-        ['Vientos máximos', '1.900 km/h'],
+        ['Vientos máximos', '1900 km/h'],
         ['Anillos', 'Más de 900 anillos menores'],
-        ['Lunas mayores', 'Calima, Nívea y Umbra']
+        ['Lunas mayores', 'Calima, Vigilia y Umbra']
       ],
       estrella: { nombre: 'Lirael', color: 0xfff0dd }
     },

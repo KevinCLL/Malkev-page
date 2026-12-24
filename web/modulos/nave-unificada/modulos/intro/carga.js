@@ -69,7 +69,7 @@ const ESTILO = `
 
 const FRASES = [
   'Presurizando la cubierta…',
-  'Alineando el anillo habitacional…',
+  'Alineando el aro de salto…',
   'Calibrando el sensor de proa…',
   'Calentando los motores de plasma…',
   'Ordenando las Kallax…',
@@ -77,7 +77,7 @@ const FRASES = [
   'Desempolvando la biblioteca…',
   'Afinando la radio de a bordo…',
   'Trazando la carta estelar…',
-  'Regando las plantas del invernadero…',
+  'Regando el potus del camarote…',
 ];
 
 const ESTADOS = new Set(['pendiente', 'cargando', 'listo', 'error']);

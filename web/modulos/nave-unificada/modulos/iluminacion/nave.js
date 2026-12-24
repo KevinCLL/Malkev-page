@@ -24,7 +24,7 @@ export function leerPuertas(plano) {
 }
 
 /**
- * Viste la nave con la biblioteca de materiales. Devuelve { espejo, estructura(), sinRebote, actualizar(hdr), revisar(), deshacer() }.
+ * Viste la nave con la biblioteca de materiales. Devuelve { suelos, estructura(), sinRebote, actualizar(hdr, nivel), revisar(), deshacer() }.
  */
 export function vestirNave(M, { scene = M.scene } = {}) {
   const mats = M.materiales, deshacer = [], suelos = [], vistos = new WeakSet();
@@ -33,7 +33,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   if (mats.floor) { mats.floor.userData.ilumEspejo = true; deshacer.push(() => { delete mats.floor.userData.ilumEspejo; }); }
 
   // cristales: el MeshBasic casi invisible pasa a ser vidrio que refleja la sala sobre las estrellas
-  const vidrio = materiales.cristal({ tipo: 'ventana' });
+  const vidrio = materiales.cristal({ tipo: 'ventana' }), lunas = new Set(); let conReflejo = true;
   // difusores: cada lámpara lleva el suyo, y brilla lo que alumbra
   const paneles = [];
   for (const e of M.luces || []) {
@@ -82,7 +82,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     scene.traverse(o => {
       if (!o.isMesh) return;
       encender(o);
-      if (o.material === mats.glass) { o.material = vidrio; o.renderOrder = o.renderOrder || 2; deshacer.push(() => { o.material = mats.glass; }); }
+      if (o.material === mats.glass && !lunas.has(o)) { lunas.add(o); if (conReflejo) o.material = vidrio; o.renderOrder = o.renderOrder || 2; deshacer.push(() => { o.material = mats.glass; }); }
       if (o.material === mats.floor && !suelos.includes(o)) suelos.push(o);
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) detallar(m);
     });
@@ -100,8 +100,9 @@ export function vestirNave(M, { scene = M.scene } = {}) {
       const w = mats.wall, k = 12 * .012 * w.emissiveIntensity;       // la franja ocupa 18 mm de los 25 cm de su vóxel
       return { muro: a(w), suelo: a(mats.floor), techo: a(mats.ceil), franja: { y0: .7, y1: .88, color: [.42 * k, .31 * k, .85 * k] } };
     },
-    /** Cada frame: los difusores siguen a su luz (atenuaciones incluidas). */
-    actualizar(hdr) {
+    /** Cada frame: los difusores siguen a su luz (atenuaciones incluidas). En bajo no hay nada que reflejar y las lunas vuelven a ser las de la nave, que cuestan mucho menos. */
+    actualizar(hdr, nivel = 2) {
+      if (conReflejo !== nivel > 0) { conReflejo = nivel > 0; for (const o of lunas) o.material = conReflejo ? vidrio : mats.glass; }
       for (const p of paneles) {
         const l = p.e.luz, r = Math.max(0, l.intensity / p.base) * (l.visible ? 1 : 0);
         p.m.emissive.copy(col.copy(l.color)); p.m.emissiveIntensity = (hdr ? 3.8 : 2) * r;

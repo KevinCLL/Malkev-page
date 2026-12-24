@@ -483,7 +483,7 @@ export function init(scene, camera, opts = {}) {
 
     // escudos: recarga lenta tras 3 s sin golpes
     if (tiempo - ultimoGolpe > 3 && escudos < 1) escudos = Math.min(1, escudos + dt * (opts.recargaEscudos ?? 0.06));
-    if (escudos <= 0.001 && !avisoEscudos) { avisoEscudos = true; hud?.aviso({ clave: 'nucleo:escudos', titulo: 'Escudos', texto: 'Escudos agotados: los impactos alcanzan el casco', nivel: 'peligro', duracion: 4 }); sonar('alarma', { nivel: 'peligro' }); emitir({ tipo: 'aviso', texto: 'Escudos agotados', nivel: 'peligro', titulo: 'Escudos' }); }
+    if (escudos <= 0.001 && !avisoEscudos) { avisoEscudos = true; hud?.aviso({ clave: 'nucleo:escudos', titulo: 'Escudos', texto: 'Escudos a cero. El casco aguanta; mejor cambiar de rumbo.', nivel: 'peligro', duracion: 4 }); sonar('alarma', { nivel: 'peligro' }); emitir({ tipo: 'aviso', texto: 'Escudos agotados', nivel: 'peligro', titulo: 'Escudos' }); }
     if (escudos > 0.3) avisoEscudos = false;
     const hayActivos = activos.some((r) => r.estado.fase !== 'aviso');
     hud?.medidor('nucleo:escudos', (hayActivos || escudos < 0.999) ? escudos : null, { etiqueta: 'Escudos', color: escudos < 0.25 ? '#ff7a8a' : '#9fe3ff', orden: -1 });

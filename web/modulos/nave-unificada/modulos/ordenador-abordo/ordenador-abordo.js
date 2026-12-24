@@ -34,14 +34,35 @@ const DEFAULT_ROOMS = [
   { id: 'biblioteca', name: 'Biblioteca',           sub: 'Libros y manga',          alias: ['libros', 'manga', 'libreria', 'lectura'] },
   { id: 'ordenador',  name: 'Ordenador de a bordo', sub: 'Consola del capitán',     alias: ['consola', 'terminal', 'computadora'] },
   { id: 'maquinas',   name: 'Sala de máquinas',     sub: 'Reactor y soporte vital', alias: ['reactor', 'motores', 'ingenieria', 'motor'] },
+  { id: 'camarote',   name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['litera', 'cama', 'dormitorio'] },
+  { id: 'esclusa',    name: 'Esclusa',              sub: 'Salida al exterior',      alias: ['compuerta', 'traje', 'exterior'] },
 ];
 
 const DEFAULT_PLANETS = [
-  { id: 'thalassa',    name: 'Thalassa',    sub: 'Planeta océano, mareas lentas y faros' },
-  { id: 'gelida',      name: 'Gélida',      sub: 'Hielo azul y auroras que cantan' },
-  { id: 'izaro',       name: 'Izaro',       sub: 'Lejano. Dicen que allí el Cataclismo aún respira' },
-  { id: 'brasa-menor', name: 'Brasa Menor', sub: 'Volcánico, cálido, cielos color ámbar' },
+  // la ruta del ocho, en orden de escala
+  { id: 'izaro',        name: 'Izaro',         sub: 'Lejano. Dicen que allí el Cataclismo aún respira',                 universo: 'izaro' },
+  { id: 'thalassa',     name: 'Thalassa',      sub: 'Planeta océano, mareas lentas y faros',                            universo: 'thalassa' },
+  { id: 'nix-aurea',    name: 'Nix Áurea',     sub: 'Bandas de miel y unos anillos que se ven desde cualquier parte',   universo: null },
+  { id: 'brasa-menor',  name: 'Brasa Menor',   sub: 'Volcánico, cálido, cielos color ámbar',                            universo: 'brasa' },
+  { id: 'gelida',       name: 'Gélida',        sub: 'Hielo azul y auroras que cantan',                                  universo: 'gelida' },
+  { id: 'umbra',        name: 'Umbra',         sub: 'Casi no refleja luz: hay que fiarse de los instrumentos',          universo: 'izaro' },
+  { id: 'verdanza',     name: 'Verdanza',      sub: 'Un gigante verde con tormentas del tamaño de un continente',       universo: 'verdalia' },
+  { id: 'carmesi',      name: 'Carmesí',       sub: 'Nubes rosas y un anillo ancho: la escala más fotogénica',          universo: null },
+  { id: 'ceniza',       name: 'Ceniza',        sub: 'Sin aire y a cráteres: una roca honesta',                          universo: null },
+  { id: 'lumen',        name: 'Lumen',         sub: 'Tan pálida que parece una luna; la última escala antes de volver', universo: null },
+  // fuera de la ruta
+  { id: 'verdalia',     name: 'Verdalia',      sub: 'La luna jardín de Verdanza, con seis ascensores al cielo',         universo: 'verdalia' },
+  { id: 'opalia',       name: 'Opalia',        sub: 'Un mundo geoda con cinturón propio. Los cristales cantan',         universo: 'opalia' },
+  { id: 'duna-violeta', name: 'Duna Violeta',  sub: 'Dunas malvas y una caravana que se sabe todos los cuentos',        universo: null },
+  { id: 'abismo',       name: 'El Abismo',     sub: 'El centro de todo, a 1240 a. l. Mejor mirarlo de lejos',           universo: 'abismo' },
+  { id: 'fondeadero',   name: 'El Fondeadero', sub: 'Casa. Se puede volver cuando se quiera',                           universo: null },
 ];
+const RUTA_DEL_OCHO = DEFAULT_PLANETS.slice(0, 10).map((p) => p.id);
+/** Hacia qué escala va hoy la nave (una cada dos días), o null si ya está en órbita. */
+const escalaDeHoy = (planets, ahora = Date.now()) => {
+  const tramo = (ahora - Date.UTC(2026, 0, 1)) / 1728e5, k = ((tramo % 10) + 10) % 10;
+  return k % 1 < 0.86 ? planets.find((p) => p.id === RUTA_DEL_OCHO[Math.floor(k)]) || null : null;
+};
 
 /* ---------------------------------------------------------- utilidades */
 
@@ -71,9 +92,8 @@ function parseMarkup(str) {
 }
 
 function stardate(d = new Date()) {
-  const start = new Date(d.getFullYear(), 0, 1);
-  const frac = (d - start) / (365.25 * 864e5);
-  return (d.getFullYear() + frac).toFixed(3);
+  const y = d.getUTCFullYear(), t = (d - Date.UTC(y, 0, 1)) / 864e5;
+  return `${y}.${String(Math.floor(t) + 1).padStart(3, '0')}.${String(Math.floor((t % 1) * 100)).padStart(2, '0')}`;
 }
 
 /* ================================================================ init */
@@ -85,7 +105,8 @@ export function init(container, opts = {}) {
   const planets = data.planets || DEFAULT_PLANETS;
   const games = (data.games || []).map((g) => ({ ...g, _k: norm(g.n) }));
   const posts = (data.posts || []).slice().sort((a, b) => (a.f < b.f ? -1 : 1)).map((p, i) => ({ ...p, id: i + 1, _t: norm(p.t), _r: norm(p.r) }));
-  const baseUrl = opts.baseUrl ?? 'https://malkevnia.com';
+  const enLaWeb = (() => { try { return window.parent !== window && window.parent.location.origin === location.origin; } catch { return false; } })();
+  const baseUrl = opts.baseUrl ?? (enLaWeb ? location.origin : 'https://malkevnia.com');
   const captain = opts.captain || 'Malkev';
   const extra = opts.commands || {};
 
@@ -274,7 +295,7 @@ export function init(container, opts = {}) {
     const hy = padX * 0.5 + (headerH - padX * 0.3) / 2;
     const now = new Date();
     const left = parseMarkup(`{a}◆{/} LA MALKEVNIA {d}·{/} MALK-OS ${VERSION}`);
-    const right = parseMarkup(`{d}${room ? room.name.toUpperCase() : ''}  ·  ${now.toTimeString().slice(0, 5)}  ·  FE ${stardate(now)}{/}`);
+    const right = parseMarkup(`{d}${room ? room.name.toUpperCase() : ''}  ·  ${now.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}  ·  FE ${stardate(now)}{/}`);
     const hc = cols;
     if (left.length + right.length + 2 <= hc) {
       drawChars(left, padX, hy);
@@ -572,7 +593,7 @@ export function init(container, opts = {}) {
         return;
       }
       const by = {}; for (const g of games) { const k = (g.d || '').split(' · ')[0] || 'Sin sitio'; by[k] = (by[k] || 0) + 1; }
-      print(`{a}LUDOTECA DE A BORDO{/} {d}· ${games.length} cajas y libros catalogados{/}`);
+      print(`{a}LUDOTECA DE A BORDO{/} {d}· ${games.length} piezas con nombre, de 310{/}`);
       const max = Math.max(...Object.values(by));
       for (const [k, n] of Object.entries(by)) print(`  ${pad(k, 10)} {o}${'█'.repeat(Math.max(1, Math.round(n / max * 24)))}{/} ${n}`);
       print('{d}«juegos <texto>» filtra · «dónde <juego>» lo localiza · «sugerir» elige por ti{/}');
@@ -668,7 +689,8 @@ export function init(container, opts = {}) {
       const up = Math.floor(t), hh = String(Math.floor(up / 3600)).padStart(2, '0'), mm = String(Math.floor(up / 60) % 60).padStart(2, '0'), ss = String(up % 60).padStart(2, '0');
       const room = rooms.find((r) => r.id === st.room);
       print('');
-      print(`  ${pad('Rumbo', 13)}${st.course ? `{a}${st.course.name}{/} {d}· crucero tranquilo, 0,3 c{/}` : '{d}a la deriva, sin prisa{/}'}`);
+      const curso = st.course || escalaDeHoy(planets);
+      print(`  ${pad('Rumbo', 13)}${curso ? `{a}${curso.name}{/} {d}· crucero tranquilo, 0,3 c{/}` : '{d}en órbita, sin prisa{/}'}`);
       print(`  ${pad('Posición', 13)}sector Púrpura-7 {d}· FE ${stardate()}{/}`);
       print(`  ${pad('Tripulación', 13)}1 {d}(capitán ${captain}, ahora en ${room ? room.name : st.room}){/}`);
       print(`  ${pad('En servicio', 13)}${hh}:${mm}:${ss} {d}desde el último arranque{/}`);
@@ -679,9 +701,10 @@ export function init(container, opts = {}) {
     group: 'Nave', usage: 'rumbo [planeta]', help: 'Consulta o fija el rumbo de la nave.',
     run(args) {
       if (!args.length) {
-        print(st.course ? `Rumbo fijado a {a}${st.course.name}{/}. {d}${st.course.sub}.{/}` : '{d}Sin rumbo fijado. La nave flota en calma.{/}');
+        const escala = escalaDeHoy(planets);
+        print(st.course ? `Rumbo fijado a {a}${st.course.name}{/}. {d}${st.course.sub}.{/}` : escala ? `Vamos camino de {a}${escala.name}{/}. {d}${escala.sub}.{/}` : '{d}En órbita, sin prisa.{/}');
         print('{w}DESTINOS CONOCIDOS{/}');
-        for (const p of planets) print(`  {o}${pad(p.id, 13)}{/}${pad(p.name, 13)}{d}${p.sub}{/}`);
+        for (const p of planets) print(`  {o}${pad(p.id, 13)}{/}${pad(p.name, 15)}{d}${p.sub}{/}`);
         return;
       }
       const p = findPlanet(args.join(' '));
@@ -697,7 +720,7 @@ export function init(container, opts = {}) {
     group: 'Nave', usage: 'fecha', help: 'Fecha terrestre y fecha estelar.',
     run() {
       const d = new Date();
-      print(`Tierra: {a}${d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{/}, ${d.toLocaleTimeString('es-ES')}`);
+      print(`Tierra: {a}${d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{/}, ${d.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid' })}`);
       print(`Fecha estelar: {a}${stardate(d)}{/}`);
     },
   });
@@ -706,7 +729,7 @@ export function init(container, opts = {}) {
     group: 'Nave', usage: 'tripulación', help: 'Quién viaja a bordo.',
     run() {
       print(`  {o}Capitán{/}     ${captain}`);
-      print(`  {o}Ordenador{/}   MALK-OS ${VERSION}, a su servicio`);
+      print(`  {o}Ordenador{/}   MALK-OS ${VERSION}, a tu servicio`);
       print('  {o}Polizones{/}   0 detectados {d}(los sensores no ven al gato){/}');
     },
   });
@@ -764,11 +787,11 @@ export function init(container, opts = {}) {
   egg(['salir', 'exit', 'quit', 'logout'], () => print('{d}No hay salida, capitán. La parada más cercana está a cuatro años luz.{/}'));
   egg(['rm', 'del', 'format'], () => print('{e}Denegado.{/} {d}Borrar la bitácora requiere dos llaves y un café.{/}'));
   egg(['cafe', 'café', 'coffee', 'cafetera'], () => {
-    print('{d}Activando cafetera de la cocina…{/}');
+    print('{d}Activando la cafetera de la cambusa…{/}');
     print('{w}    ( (\n     ) )\n  ........\n  |      |]\n  \\      /\n   `----\'{/}');
     print('{o}Café listo. Reserva al 100 %.{/}'); st.coffee = 1;
   });
-  egg(['gato', 'miau', 'cat?', 'michi'], () => { print('{a} /\\_/\\\n( o.o )\n > ^ <{/}'); print('{d}El gato de a bordo duerme sobre la consola del reactor. No le despiertes.{/}'); });
+  egg(['gato', 'miau', 'cat?', 'michi'], () => { print('{a} /\\_/\\\n( o.o )\n > ^ <{/}'); print('{d}El gato de a bordo duerme sobre la consola del reactor. No lo despiertes.{/}'); });
   egg(['ping'], () => print(`pong {d}· ${Math.round(4.2e3 + Math.random() * 300)} ms desde la Tierra (la luz es lenta aquí fuera){/}`));
   egg(['musica', 'música', 'music'], () => print('{a}♪{/} Sonando: zumbido del reactor en la menor. {d}Un poco repetitivo, pero relaja.{/}'));
   egg(['abre', 'compuertas', 'hal'], () => {
@@ -850,7 +873,7 @@ export function init(container, opts = {}) {
     print('{d}Comprobando memoria de núcleo……………{/} {o}OK{/}'); delay(120);
     print('{d}Sincronizando reactor de éter………………{/} {o}OK{/}'); delay(120);
     print(`{d}Indexando bitácora……………………………………{/} {o}${posts.length} entradas{/}`); delay(100);
-    print(`{d}Inventariando Kallax…………………………………{/} {o}${games.length} cajas{/}`); delay(100);
+    print(`{d}Inventariando Kallax…………………………………{/} {o}${games.length} piezas{/}`); delay(100);
     print(`{d}Cartografía de la nave………………………………{/} {o}${rooms.length} salas{/}`); delay(220);
     later(() => { speed = s; });
     print('');
@@ -858,8 +881,8 @@ export function init(container, opts = {}) {
     print('{a}  ║║║╠═╣║  ╠╩╗  ║ ║╚═╗{/}');
     print('{a}  ╩ ╩╩ ╩╩═╝╩ ╩  ╚═╝╚═╝{/}');
     print('');
-    print(`Bienvenido a bordo, capitán {a}${captain}{/}. Todos los sistemas en calma.`);
-    print('{d}Escribe{/} {o}ayuda{/} {d}para ver las órdenes, o prueba{/} {o}estado{/}{d},{/} {o}buscar zelda{/} {d}o{/} {o}ir cine{/}{d}.{/}');
+    print(`Te doy la bienvenida a bordo, capitán {a}${captain}{/}. Todos los sistemas en calma.`);
+    print('{d}Escribe{/} {o}ayuda{/} {d}para ver las órdenes, o prueba{/} {o}estado{/}{d},{/} {o}buscar dune{/} {d}o{/} {o}ir cine{/}{d}.{/}');
     print('');
   }
 
