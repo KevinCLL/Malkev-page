@@ -211,7 +211,6 @@ export function planetSpec(seedIn, opts = {}) {
   const vrng = makeRng(seed, 'visual');
   const visual = aspectoDe(tipo, vrng, false, { temperatura: Number.isFinite(opts.temperatura) ? temperatura : undefined, radioKm, variante: opts.variante });
   visual.rot0 = makeRng(seed, 'rot')() * Math.PI * 2;
-  if (tipo === 'mercurio') visual.forma = null; // un líquido siempre acaba redondo
 
   // Anomalías (flujo aleatorio propio)
   const alcance = opts.alcance > 1.5 ? +opts.alcance : ALCANCE;

@@ -283,6 +283,7 @@ function monta(spec, opts) {
   return {
     group, mesh: primario.mesh, meta, visual, uniforms: primario.mat.uniforms,
     companions: companeros.map((c) => ({ meta: c.meta, mesh: c.mesh, group: c.sitio })),
+    moons: lunas.map((m, i) => ({ meta: meta.lunas[i], mesh: m.cuerpo.mesh, group: m.cuerpo.frame, radio: m.r })),
     get listo() { return cuerpos.every((b) => b.mapas.actual); },
     update, preparar, leerAlturas, encuadre,
     setLightDirection: (d) => { luz.copy(d).normalize(); }, setSunPosition: (p) => { sol = p ? p.clone() : null; }, setLightColor: (c) => { color.set(c); },

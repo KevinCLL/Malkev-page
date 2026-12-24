@@ -490,7 +490,7 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
     const c = v.suelo.mat ? C3(v.suelo.mat[0]).getHex() : v.suelo.cuerpo === 'clima' ? mezcla(v.suelo.agua[1], v.suelo.bio[4], 1 - v.oceano) : mezcla(v.suelo.pal[1], v.suelo.pal[2], 0.5);
     v.colorMedio = c;
     // Mundos enanos: demasiado pequeños para ser redondos
-    if (ctx.radioKm && ctx.radioKm < 620) v.forma = r.range(0.7, 1.15) * Math.min(1, 1.45 - ctx.radioKm / 620) * 0.42;
+    if (ctx.radioKm && ctx.radioKm < 620 && tipo !== 'mercurio') v.forma = r.range(0.7, 1.15) * Math.min(1, 1.45 - ctx.radioKm / 620) * 0.42;
     if (v.forma) {
       v.relieve.irreg = [r.range(0.35, 0.8) * (r.chance(0.8) ? 1 : -0.6), r.range(0.8, 1.3), Math.min(0.5, v.bump / v.forma * 0.9), r.range(0, 1)];
       v.bump = v.forma; v.atm.fuerza = 0; v.atm.capas = []; v.nubes = null; v.penachos = null; v.brumaAlta = false;

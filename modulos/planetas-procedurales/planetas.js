@@ -1141,7 +1141,7 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
     const c = v.suelo.mat ? C3(v.suelo.mat[0]).getHex() : v.suelo.cuerpo === 'clima' ? mezcla(v.suelo.agua[1], v.suelo.bio[4], 1 - v.oceano) : mezcla(v.suelo.pal[1], v.suelo.pal[2], 0.5);
     v.colorMedio = c;
     // Mundos enanos: demasiado pequeños para ser redondos
-    if (ctx.radioKm && ctx.radioKm < 620) v.forma = r.range(0.7, 1.15) * Math.min(1, 1.45 - ctx.radioKm / 620) * 0.42;
+    if (ctx.radioKm && ctx.radioKm < 620 && tipo !== 'mercurio') v.forma = r.range(0.7, 1.15) * Math.min(1, 1.45 - ctx.radioKm / 620) * 0.42;
     if (v.forma) {
       v.relieve.irreg = [r.range(0.35, 0.8) * (r.chance(0.8) ? 1 : -0.6), r.range(0.8, 1.3), Math.min(0.5, v.bump / v.forma * 0.9), r.range(0, 1)];
       v.bump = v.forma; v.atm.fuerza = 0; v.atm.capas = []; v.nubes = null; v.penachos = null; v.brumaAlta = false;
@@ -1442,7 +1442,6 @@ export function planetSpec(seedIn, opts = {}) {
   const vrng = makeRng(seed, 'visual');
   const visual = aspectoDe(tipo, vrng, false, { temperatura: Number.isFinite(opts.temperatura) ? temperatura : undefined, radioKm, variante: opts.variante });
   visual.rot0 = makeRng(seed, 'rot')() * Math.PI * 2;
-  if (tipo === 'mercurio') visual.forma = null; // un líquido siempre acaba redondo
 
   // Anomalías (flujo aleatorio propio)
   const alcance = opts.alcance > 1.5 ? +opts.alcance : ALCANCE;
@@ -4560,6 +4559,7 @@ function monta(spec, opts) {
   return {
     group, mesh: primario.mesh, meta, visual, uniforms: primario.mat.uniforms,
     companions: companeros.map((c) => ({ meta: c.meta, mesh: c.mesh, group: c.sitio })),
+    moons: lunas.map((m, i) => ({ meta: meta.lunas[i], mesh: m.cuerpo.mesh, group: m.cuerpo.frame, radio: m.r })),
     get listo() { return cuerpos.every((b) => b.mapas.actual); },
     update, preparar, leerAlturas, encuadre,
     setLightDirection: (d) => { luz.copy(d).normalize(); }, setSunPosition: (p) => { sol = p ? p.clone() : null; }, setLightColor: (c) => { color.set(c); },

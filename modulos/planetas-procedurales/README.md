@@ -38,6 +38,7 @@ La API de la v2 sigue funcionando sin tocar nada. **Las mismas semillas dan otro
 | `visual` | Parámetros visuales usados. Solo lectura. |
 | `uniforms` | Uniforms de la superficie. Siguen los de la v2 (`uCity`, `uCityThr`, `uCityColor`, `uSea`, `uSeedOffset`…) y se añaden `uRelieve` (mapa cúbico: normal en `rgb`, altura en `a`), `uNiveles` (percentiles 3, 50 y 97 de altura, y nivel del mar o −9) y `uListo`. |
 | `companions` | `[{ meta, mesh, group }]` de los planetas compañeros. Vacío si está solo. |
+| `moons` | `[{ meta, mesh, group, radio }]` de las lunas, para seguirlas con la cámara o detectar que se pulsan. |
 | `update(dt)` | Llamar cada frame con los segundos transcurridos. |
 | `encuadre(o?)` | `{ centro, radio }` en coordenadas de la escena: la esfera que abarca el planeta **y sus compañeros**. Úsala para colocar la cámara o para no chocar. Acepta un objeto para reutilizar. |
 | `preparar(renderer, o?)` | Hornea ya los mapas (miniaturas, capturas, pantallas de carga). Con `{ sincrono: false }` no bloquea y devuelve una promesa que se cumple cuando hay algo nítido que enseñar. `cara` fija la resolución. No es obligatorio llamarla. |
