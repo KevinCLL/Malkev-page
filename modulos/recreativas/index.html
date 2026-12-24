@@ -49,7 +49,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 .jugando #rotulo,.jugando #ayuda,.jugando #prompt{display:none}
 .touch.jugando #mandos,.touch.jugando #sonido{display:none}
 
-.pantalla{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow-y:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:max(24px,4vh);background:radial-gradient(ellipse at 50% 30%,rgba(90,36,120,.55),rgba(7,5,15,.94) 70%)}
+.pantalla{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow-y:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));--pb:max(24px,4vh);padding-block:var(--pb);background:radial-gradient(ellipse at 50% 30%,rgba(90,36,120,.55),rgba(7,5,15,.94) 70%)}
 .ficha{max-width:560px;width:100%;display:grid;gap:18px}
 .ficha .eb{font:600 11px var(--f-mono);letter-spacing:.3em;color:var(--muted);text-transform:uppercase}
 .ficha h1{margin:0;font:700 clamp(34px,8vw,58px)/1.02 var(--f-display);letter-spacing:.05em;text-wrap:balance;background:linear-gradient(180deg,#fff,#ffb3ec 55%,#b59bff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 30px rgba(255,106,213,.25)}
@@ -64,11 +64,15 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 .maquinas span{grid-column:2;font:400 12px var(--f-mono);color:var(--muted)}
 .teclas{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font:400 13px var(--f-mono)}
 .teclas dt{color:var(--glow)} .teclas dd{margin:0;color:var(--text)}
-.btn{justify-self:start;font:700 14px var(--f-display);letter-spacing:.16em;color:var(--void);background:var(--neon);border:0;border-radius:999px;padding:14px 28px;cursor:pointer;box-shadow:0 0 26px rgba(255,106,213,.5)}
+.btn{font:700 14px var(--f-display);letter-spacing:.16em;color:var(--void);background:var(--neon);border:0;border-radius:999px;padding:14px 28px;cursor:pointer;box-shadow:0 0 26px rgba(255,106,213,.5)}
 .btn[disabled]{opacity:.5;cursor:progress}
 #estadoCarga{font:500 12px var(--f-mono);letter-spacing:.05em;color:var(--muted);min-height:1.4em}
 #fundido{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:80;transition:opacity .45s}
 @media (max-width:640px){#rotulo .nm{font-size:14px}.maquinas{grid-template-columns:1fr}}
+/* en el móvil el botón de entrar se queda siempre a la vista */
+@media (max-width:640px),(max-height:480px){.ficha{display:flex;flex-direction:column}.pie{position:sticky;bottom:calc(-1*var(--pb));z-index:1;margin:-8px -16px 0;padding:22px 16px max(12px,env(safe-area-inset-bottom,0px));background:linear-gradient(rgba(7,5,15,0),rgba(7,5,15,.93) 34%)}.pie .btn{width:100%}#estadoCarga{margin-top:-14px}}
+/* ventanas bajas (portátiles, móvil apaisado): la ficha cabe entera o casi */
+@media (max-height:700px) and (min-width:641px){.pantalla{--pb:14px}.ficha{gap:11px;max-width:620px}.ficha h1{font-size:clamp(30px,5vw,46px)}.ficha p{font-size:15px;line-height:1.45}.maquinas{gap:0 14px}.teclas{gap:3px 16px}.btn{padding:12px 26px}}
 @media (prefers-reduced-motion:reduce){#fundido,#aviso{transition:none}}
 </style>
 </head>
@@ -93,7 +97,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
       <dt>Jugar</dt><dd>E o clic en la máquina; Esc para levantarte</dd>
       <dt>Mandos</dt><dd>Flechas o WASD · A: Espacio o Z · B: X · START: Intro</dd>
     </dl>
-    <button class="btn" id="entrar" type="button" disabled>Entrar en la sala</button>
+    <div class="pie"><button class="btn" id="entrar" type="button" disabled>Entrar en la sala</button></div>
     <div id="estadoCarga" role="status">Encendiendo las máquinas…</div>
   </div>
 </div>

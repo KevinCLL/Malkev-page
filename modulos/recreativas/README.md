@@ -149,3 +149,10 @@ node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [
 ```
 
 `nave.mjs` monta el módulo encima de una copia de la nave sin modificarla.
+
+## Actualizar la demo
+
+La demo suelta es un artifact privado: https://claude.ai/artifact/3gnLByXuuqKKGtDdDB5QYd. Se sirve con los ficheros de esta
+carpeta que usa `index.html` (`recreativas.js`, `nucleo.js`, `mando-tactil.js`, `sala-recreativa.js`, `piezas.js`, `decorado.js`
+y los seis de `juegos/`) y dos copias que aquí no hacen falta porque son módulos vecinos: `vendor/controles-moviles.js` y
+`vendor/audio-nave.js`. La página busca primero al vecino (`../audio-nave/…`) y, si no está, la copia de `vendor/`.
