@@ -130,6 +130,7 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
       if (il?.objetivoHDR || !il) {
         const conPost = conHDR(), destino = renderer.getRenderTarget();
         const bufer = conPost ? (il ? il.objetivoHDR() : new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })) : null;   // basta uno mínimo del mismo tipo
+        il?.pedirInternos?.();                     // los de sus pases, que no cuelgan de ninguna pieza
         try { renderer.setRenderTarget(bufer); renderer.compile(scene, camera); } finally { renderer.setRenderTarget(destino); if (!il) bufer?.dispose(); }
       } else await il.preparar?.();
       await listos();

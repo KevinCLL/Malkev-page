@@ -30,6 +30,8 @@ export default async function montar(M) {
 
   async function encender() {
     if (montada) return montada;
+    const a = RP?.ajustes?.(), tier = a?.nombre ?? M.calidad?.() ?? 'alto', enCapa = document.documentElement.classList.contains('mk-telon');
+    materiales.setNivel(aNivel(tier));                    // antes de vestir la nave: si no, las texturas se empiezan en una resolución y se repiten en otra
     const soltar = [], traje = vestirNave(M), plano = planoNave(M);
     let p = null;
     const fin = () => {
@@ -38,13 +40,16 @@ export default async function montar(M) {
       p?.dispose(); traje.deshacer(); montada = null;
     };
     try {
-      const a = RP?.ajustes?.();
-      p = setupPipeline(renderer, scene, camera, a?.nombre ?? M.calidad?.() ?? 'alto', {
+      p = setupPipeline(renderer, scene, camera, tier, {
         plano, luces: M.luces, puertas: leerPuertas(plano), claraboya: M.exterior?.claraboya, sol: SOL_NAVE,
         espejo: traje.suelos, sinRebote: traje.sinRebote, estructura: traje.estructura(), sala: salaActual(), hornear: false,
+        // la luz rebotada y las fotos de los reflejos vienen hechas con la nave (guardado.js); por los ventanales del puente se ve un planeta
+        // distinto en cada viaje, así que las suyas se repiten. A bordo no se rehace nada solo: bastaba con coger tres juegos de la balda
+        horno: globalThis.MALKEVNIA_HORNO?.entero?.('luz') ?? null, variables: ['puente'], autoHorno: !enCapa,
         gradacion: prefs.color === 'sala' ? null : prefs.color,
         mostrarTodo: (si, p) => { const v = M.visibilidad; if (!v) return; if (si) p ? v.fotografiar(...p) : v.pausar(); else v.fotografiando ? v.fotografiar() : v.reanudar(); },
       });
+      p.revisar = () => { traje.revisar(); p.motor.escanear(); traje.actualizar(p.rasgos.hdr, p.nivel); };
       soltar.push(RP?.onChange ? conectarRendimiento(p, RP) : conectarCalidad(p, M));
 
       // cada sala tiene su exposición, su resplandor, su aire y su color
@@ -81,12 +86,12 @@ export default async function montar(M) {
       // Los shaders nuevos se compilan en segundo plano (si el navegador sabe) antes de cambiar el render. Con el telón de la capa
       // echado no se está pintando nada: no hay que esperar a nadie, los pide ella con toda la nave en su sitio.
       traje.actualizar(p.rasgos.hdr, p.nivel);
-      if (!document.documentElement.classList.contains('mk-telon')) {
+      if (!enCapa) {
         M.setRender(() => {});
-        if (!M.adelanto) await Promise.race([p.preparar(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});
+        await Promise.race([p.preparar().catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
       }
       M.setRender(pintar);
-      const rehacer = () => { traje.revisar(); p.motor.escanear(); };
+      const rehacer = () => p.revisar();
       addEventListener('malkevnia:modules', rehacer); addEventListener('malkevnia:loaded', rehacer);
       soltar.push(() => { removeEventListener('malkevnia:modules', rehacer); removeEventListener('malkevnia:loaded', rehacer); });
       montada = { pipeline: p, traje, fin, get t() { return tNave; } };
@@ -120,9 +125,11 @@ export default async function montar(M) {
   pintarBotones();
 
   return {
-    get pipeline() { return montada?.pipeline ?? null; }, get activa() { return !!montada; }, materiales,
-    /** Viste lo que se acabe de montar. */
-    revisar() { if (montada) { montada.traje.revisar(); montada.pipeline.motor.escanear(); } },
+    get pipeline() { return montada?.pipeline ?? null; },
+    get activa() { return !!montada; },
+    materiales,
+    /** Viste y alumbra lo que se acabe de montar. Sin nada nuevo no cuesta ni un milisegundo. */
+    revisar() { montada?.pipeline.revisar(); },
     /** Enciende o apaga la iluminación nueva en caliente (compara antes y después). */
     async alternar(si = !montada) { if (si) await encender(); else montada?.fin(); pintarBotones(); return !!montada; },
     setNivel: n => montada?.pipeline.setNivel(aNivel(n)),

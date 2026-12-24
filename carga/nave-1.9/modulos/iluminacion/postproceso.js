@@ -530,6 +530,12 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
     setExposicionBase(e) { estado.exposicionBase = e; },
     /** Búfer HDR principal (lo crea si hace falta): sirve para compilar por adelantado. */
     objetivoHDR() { if (!rt.hdr) { if (estado.r.hdr) asegurarObjetivos(); else { rt.hdr = new THREE.WebGLRenderTarget(4, 4, { ...rtOpts, depthBuffer: true }); estado.ancho = 0; } } return rt.hdr; },
+    /** Materiales de los pases de imagen (ver pipeline.internos). */
+    propios() {
+      const r = estado.r; if (!r.hdr || !hdrPosible) return [];
+      const im = [mComp, ...(r.bloom ? [mBaja, mSube] : []), ...(r.volumetricos === 'completo' ? aire?.internos || [] : []), ...(r.bordes ? [mFinal] : [])];
+      return [...im.map(material => ({ material, tipo: 'imagen' })), { material: r.bordes ? mBordes : mFinal, tipo: estado.destino ? 'imagen' : 'pantalla' }];
+    },
     get objetivos() { return rt; }, get hdrPosible() { return hdrPosible; }, get tiempo() { return estado.tiempo; },
     dispose() {
       for (const s of sistemas) { try { s.dispose?.(); } catch (e) { console.warn(e); } } sistemas.clear();

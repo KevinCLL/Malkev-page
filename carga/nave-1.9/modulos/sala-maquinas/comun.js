@@ -61,8 +61,13 @@ const centrar = (s, lado) => {
   for (const p of ['uv_pars_', 'color_pars_', 'normal_pars_']) s = s.replace(`#include <${p}${lado}>`, () => THREE.ShaderChunk[p + lado]);
   return s.replace(/(centroid\s+)?\bvarying\b/g, 'centroid varying');
 };
+// Para el código de un material Standard de Three (acabados.js)
+export function sanearSolido(sh) {
+  sh.vertexShader = centrar(sh.vertexShader, 'vertex');
+  sh.fragmentShader = centrar(sh.fragmentShader, 'fragment').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + LIMPIAR);
+}
 const sanos = new WeakSet();
-// Protege todos los materiales con sombreador propio que cuelguen de `obj`. Hay que llamarla antes de compilarlos.
+// Protege todos los ShaderMaterial que cuelguen de `obj`. Hay que llamarla antes de compilarlos.
 export function sanear(obj) {
   obj.traverse(o => {
     for (const m of [].concat(o.material || [])) {
@@ -70,15 +75,8 @@ export function sanear(obj) {
       if (m.isShaderMaterial) {
         const f = centrar(m.fragmentShader, 'fragment'), i = f.indexOf('#include <tonemapping_fragment>'), k = i < 0 ? f.lastIndexOf('}') : i;
         m.vertexShader = centrar(m.vertexShader, 'vertex'); m.fragmentShader = f.slice(0, k) + LIMPIAR + f.slice(k);
-      } else if (m.isMeshStandardMaterial && Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) {
-        const antes = m.onBeforeCompile;
-        m.onBeforeCompile = function (sh, r) {
-          antes.call(this, sh, r);
-          sh.vertexShader = centrar(sh.vertexShader, 'vertex');
-          sh.fragmentShader = centrar(sh.fragmentShader, 'fragment').replace('#include <opaque_fragment>', '#include <opaque_fragment>' + LIMPIAR);
-        };
-      } else continue;
-      sanos.add(m);
+        sanos.add(m);
+      }
     }
   });
 }
@@ -94,7 +92,7 @@ export function liberar(obj) {
     if (n.geometry && !n.geometry.userData?.compartido && !vistos.has(n.geometry)) { vistos.add(n.geometry); n.geometry.dispose(); }
     for (const m of [].concat(n.material || [])) {
       if (!m || m.userData?.compartido || vistos.has(m)) continue;
-      vistos.add(m); tex(m); if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u.value?.isTexture && !u.value.userData?.compartido && !vistos.has(u.value)) { vistos.add(u.value); u.value.dispose(); }
+      vistos.add(m); tex(m); for (const u of Object.values(m.uniforms || m.userData?.u || {})) if (u.value?.isTexture && !u.value.userData?.compartido && !vistos.has(u.value)) { vistos.add(u.value); u.value.dispose(); }
       m.dispose();
     }
   });

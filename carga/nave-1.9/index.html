@@ -127,6 +127,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/planetas-procedurales/planetas.js">
 <link rel="modulepreload" href="modulos/civilizaciones/civilizaciones.js">
 <link rel="modulepreload" href="unificada/capa.js">
+<link rel="modulepreload" href="unificada/siesta.js">
 <link rel="modulepreload" href="unificada/sano.js">
 <link rel="modulepreload" href="unificada/lienzos.js">
 <link rel="modulepreload" href="unificada/listos.js">
@@ -152,6 +153,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/adelanto.js">
 <link rel="modulepreload" href="unificada/ensayo.js">
 <link rel="modulepreload" href="unificada/calidad.js">
+<link rel="modulepreload" href="unificada/ir.js">
 <link rel="modulepreload" href="unificada/extensiones.js">
 <link rel="modulepreload" href="unificada/estreno.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
@@ -229,6 +231,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/iluminacion/plano.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/sondas.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/comun.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/sala-maquinas/acabados.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/simulacion.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/reactor.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/paneles.js" fetchpriority="low">
@@ -273,12 +276,14 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/iluminacion/sombras.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/pantalla.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/reflejos.js" fetchpriority="low">
+<link rel="modulepreload" href="modulos/iluminacion/guardado.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/iluminacion/texturas.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/fluidos.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/orbitas/secular.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/paseo-espacial/guante.js" fetchpriority="low">
+<link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
 <script type="module" src="unificada/previo.js"></script>
@@ -943,7 +948,7 @@ function useNearest() { if (nearest && !modal) { emit('use', { label: nearest.la
 let uni = null;
 async function openUniverse(planetId) {
   let mod;
-  try { mod = await import('./universo-3d/universo.js'); }
+  try { mod = await import('./universo-3d/universo.js'); mod.preload?.(); }
   catch {
     showPanel('Navegación', 'Ordenador de navegación', 'Los motores de salto están recalibrando, como siempre. Vuelve a probar dentro de un momento.');
     return;
@@ -962,7 +967,7 @@ async function openUniverse(planetId) {
     mobileCtl?.setEnabled(true); if (audioOn) window.AudioNave?.setMuted(false); lock();
   };
   try {
-    uni = (mod.createUniverse || mod.default)({ canvas: c, container: wrap, onExit: exit, intro: false });
+    uni = (mod.createUniverse || mod.default)({ canvas: c, container: wrap, onExit: exit, intro: false, first: planetId || undefined });
     await uni.ready; await luz.negro; wrap.style.opacity = ''; emit('modeready', { mode: 'universo', id: planetId || null, instancia: uni }); uni.start();
     if (planetId) uni.goToPlanet(planetId); else uni.launch?.();
   }

@@ -10,11 +10,13 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OCTA, SANO } from './glsl.js';
 import { CAPAS } from './parches.js';
 import { FILA_SONDAS, MAX_SONDAS } from './luces.js';
+import { guardarFotos, matFotos } from './guardado.js';
 
 const VERT = 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 const COLS_ATLAS = 6, TW = 192, TH = 128, RUG = [0.06, 0.2, 0.4, 0.65, 1.0];
 
 export function crearReflejos(renderer, scene, plano, luces, U) {
+  let porPoner = null, mFotos = null;               // fotos ya hechas (guardado.js), a la espera de pasar al atlas
   let directo = false, sondas = [], atlas = null, cubo = null, cubeCam = null, cola = [], enCurso = null, cara = 0, activo = false;
   const quad = new FullScreenQuad(null);
   const mPre = new THREE.ShaderMaterial({
@@ -119,9 +121,29 @@ void main() {
     for (const s of l) if (!cola.includes(s) && enCurso !== s) cola.push(s);
   }
 
+  /** Fotos ya hechas: { n, w, h } y su imagen. Se dan por listas; al atlas pasan al pintar, cuando su sombreador ya está. */
+  function cargar(q, imagen) {
+    if (!atlas || !imagen || q.n !== sondas.length || q.w !== atlas.width || q.h !== atlas.height) return false;
+    const t = new THREE.Texture(imagen); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+    porPoner?.dispose(); porPoner = t; cola = []; enCurso = null;
+    for (const s of sondas) { s.lista = true; escribir(s); }
+    return true;
+  }
+  function ponerFotos() {
+    if (!porPoner || !atlas) return;
+    mFotos ??= matFotos(); mFotos.uniforms.tFotos.value = porPoner;
+    const rt = renderer.getRenderTarget(), auto = renderer.autoClear, f = renderer.info.render.frame; renderer.autoClear = false;
+    atlas.viewport.set(0, 0, atlas.width, atlas.height); atlas.scissor.copy(atlas.viewport);
+    quad.material = mFotos; renderer.setRenderTarget(atlas); quad.render(renderer); renderer.setRenderTarget(rt); renderer.autoClear = auto;
+    if (renderer.info.render.frame === f) return;                    // al cargar, la nave cambia renderer.render por otro que sólo compila
+    porPoner.dispose(); porPoner = null; U.uReflPar.value.z = 1;
+  }
+
   /** Avanza las fotos pendientes: como mucho `caras` caras de cubo en este frame. */
   function avanzar(caras = 1) {
-    if (!activo || (!enCurso && !cola.length)) return false;
+    if (!activo) return false;
+    ponerFotos();
+    if (!enCurso && !cola.length) return false;
     if (!cubo) {
       cubo = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
       cubo.texture.userData = { rendimiento: { ignorar: true } };
@@ -136,7 +158,8 @@ void main() {
     try {
       for (let c = 0; c < caras; c++) {
         if (!enCurso) { enCurso = cola.shift(); cara = 0; if (!enCurso) break; cubeCam.position.set(enCurso.x + plano.origen[0], enCurso.y + plano.origen[1], enCurso.z + plano.origen[2]); cubeCam.updateMatrixWorld(true); }
-        renderer.setRenderTarget(rtCara); renderer.render(scene, cubeCam.children[cara]);
+        const f = renderer.info.render.frame; renderer.setRenderTarget(rtCara); renderer.render(scene, cubeCam.children[cara]);
+        if (renderer.info.render.frame === f) break;                     // sólo se ha compilado: la cara sigue pendiente
         cubo.texture.generateMipmaps = cara === 5; copiarLimpio(rtCara, cubo, 60, cara);
         if (++cara === 6) { filtrar(enCurso); enCurso.lista = true; escribir(enCurso); enCurso = null; U.uReflPar.value.z = 1; break; }
       }
@@ -190,12 +213,19 @@ void main() {
   }
 
   return {
-    repartir, pedir, avanzar, espejo, internos: [mPre],
+    repartir, pedir, cargar, ponerFotos, avanzar, espejo,
+    /** El atlas entero en una imagen, para no repetir las fotos en cada visita. null si falta alguna. */
+    async exportar() {
+      if (!atlas || !sondas.length || !sondas.every(s => s.lista)) return null;
+      const { width: w, height: h } = atlas, px = new Uint16Array(w * h * 4); renderer.readRenderTargetPixels(atlas, 0, 0, w, h, px);
+      return { n: sondas.length, w, h, imagen: await guardarFotos(px, w, h) };
+    },
+    get internos() { return [mPre, mLimpia, mFotos ??= matFotos()]; },
     apagarEspejo() { U.uPlanarPar.value.x = 0; if (rtPlano) { rtPlano.dispose(); rtCrudo.dispose(); rtPlano = rtCrudo = null; } },
     get sondas() { return sondas; }, get pendientes() { return cola.length + (enCurso ? 1 : 0); }, get siguiente() { return enCurso || cola[0] || null; }, get atlas() { return atlas; }, get plano() { return rtPlano; },
     set activo(v) { activo = v; U.uReflPar.value.w = v ? 1 : 0; }, get activo() { return activo; },
     /** true: las fotos se pintan con la salida de pantalla (niveles sin HDR), así no se compila una variante más de cada material. */
     set directo(v) { if (v !== directo) { directo = v; if (enCurso) { cola.unshift(enCurso); enCurso = null; } } }, get directo() { return directo; },
-    dispose() { for (const t of [atlas, cubo, rtCara, rtPlano, rtCrudo, mPre, mLimpia, quad]) t?.dispose(); atlas = cubo = rtCara = rtPlano = rtCrudo = null; cola = []; enCurso = null; },
+    dispose() { for (const t of [atlas, cubo, rtCara, rtPlano, rtCrudo, mPre, mLimpia, mFotos, porPoner, quad]) t?.dispose(); atlas = cubo = rtCara = rtPlano = rtCrudo = porPoner = null; cola = []; enCurso = null; },
   };
 }

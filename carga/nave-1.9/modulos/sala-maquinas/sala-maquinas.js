@@ -11,6 +11,7 @@
 // API completa en README.md. La nave usa montaje.js, que envuelve todo esto.
 import * as THREE from 'three';
 import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar } from './comun.js';
+import { ponerEntorno } from './acabados.js';
 import { crearSimulacion, NOMBRES, UNIDADES } from './simulacion.js';
 import { crearReactor } from './reactor.js';
 import * as P from './paneles.js';
@@ -21,7 +22,7 @@ import { construir } from './distribucion.js';
 import { crearDetalle } from './detalle.js';
 import { alDia } from './fuera.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.2.0';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
 const MEDIDAS = { ancho: 9, fondo: 21, alto: 3 };    // la sala para la que está pensada la distribución
 const ALCANCE = 2.7;                                  // metros desde la cámara para apuntar a un control
@@ -43,6 +44,7 @@ export function init(scene, roomTransform = {}, opts = {}) {
   const renderer = opts.renderer || null;
   let camera = opts.camera || null;
   const entorno = opts.entorno !== undefined ? opts.entorno : crearEntorno(renderer);
+  ponerEntorno(entorno);
   const leerCalidad = () => (typeof opts.calidad === 'function' ? opts.calidad() : opts.calidad) || 'alta';
   let calidad = leerCalidad();
   const conDom = typeof document !== 'undefined';

@@ -2,7 +2,8 @@
 // Tuberías opacas y de vidrio con refrigerante animado, conductos de plasma, depósitos, fuga a presión,
 // penacho de la válvula de alivio y chispas. Todo el movimiento va en los shaders: la CPU solo avanza fases.
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO, GLSL_RAMPA_PLASMA } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO } from './comun.js';
+import { opaco, GLSL_PULSOS } from './acabados.js';
 import { encargar } from './fuera.js';
 
 const GRAVEDAD = 9.81;
@@ -193,20 +194,9 @@ class Malla {
 }
 const seccionCircular = K => Array.from({ length: K }, (_, j) => [0, 1].map(d => { const g = (j + d) / K * Math.PI * 2, c = Math.cos(g), s = Math.sin(g); return [c, s, c, s]; }));
 
-// Metal con color y emisión por vértice. smqEmi multiplica la emisión; glsl permite añadir código (conducto de energía).
-function materialMetal({ entorno, textura, rugosidad = 0.5, metalico = 0.86, uniforms = {}, vert = '', fragPars = '', frag = 'totalEmissiveRadiance += vEmi * smqEmi;', clave = '' }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosidad, metalness: metalico, roughnessMap: textura, envMap: entorno || null, envMapIntensity: 0.9 });
-  const u = { smqEmi: { value: new THREE.Color(1, 1, 1) }, ...uniforms };
-  m.userData.u = u;
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aEmi;\nvarying vec3 vEmi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmi = aEmi;' + vert);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 smqEmi;\nvarying vec3 vEmi;\n' + fragPars).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + frag);
-  };
-  m.customProgramCacheKey = () => 'fluidos-metal-' + clave;
-  m.userData.ilumTipo = 'propio';                      // acabado propio: que el módulo de iluminación no le ponga otra textura
-  return m;
-}
+// Metal con color y emisión por vértice. smqEmi multiplica la emisión.
+const materialMetal = ({ entorno, textura, rugosidad = 0.5, clase = 'metal', u = {} }) =>
+  opaco(clase, { entorno, reflejo: 0.9, textura, roughness: rugosidad, metalness: 0.86, u: { smqEmi: { value: new THREE.Color(1, 1, 1) }, ...u } });
 
 const METAL = { claro: lin(0x9a90c4), medio: lin(0x6f659c), base: lin(0x574d80), oscuro: lin(0x2b2446), goma: lin(0x120e1e), tornillo: lin(0xb4abd8), soldadura: lin(0x8a7fb6) };
 
@@ -520,19 +510,6 @@ export function crearTuberiaFlujo(puntos, { radio = 0.07, radioCurva = 0.25, bri
 /* =====================================================================================
    Conducto de energía
    ===================================================================================== */
-// Tren de pulsos por longitud de arco: x = brillo, y = cabeza del pulso
-const GLSL_PULSOS = GLSL_RAMPA_PLASMA + /* glsl */`
-uniform float smqFase, smqPot, smqTemp, smqInest, smqVivo, smqTP;
-float azarP(float n){ return fract(sin(n * 91.345 + 4.7) * 47453.545); }
-vec2 pulsos(float s){
-  float x = (s - smqFase) / 1.25 + smqInest * 0.10 * sin(s * 6.0 + smqTP * 11.0);
-  float id = mod(floor(x), 64.0), f = fract(x);
-  float amp = mix(1.0, 0.25 + 1.5 * azarP(id), clamp(0.18 + smqInest, 0.0, 1.0));
-  float cola = exp(-(0.88 - f) * 5.5) * step(f, 0.88), cab = smoothstep(0.80, 0.88, f) * smoothstep(0.935, 0.89, f);
-  float parp = 1.0 - smqInest * 0.75 * step(0.55, azarP(floor(smqTP * 17.0) + id * 3.0));
-  return vec2(cola, cab) * amp * parp * smqVivo;
-}
-`;
 
 export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, entorno = null, calidad = 'alta' } = {}) {
   const cam = trazar(puntos, radioCurva); if (!cam) return vacia('conducto-energia');
@@ -586,11 +563,7 @@ export function crearConductoEnergia(puntos, { radio = 0.11, radioCurva = 0.3, e
   // el blindaje recibe la luz de los pulsos en los labios de las ranuras
   const g = malla.geometria(), aS = new Float32Array(g.attributes.position.count); for (let i = 0; i < aS.length; i++) aS[i] = g.attributes.uv.getX(i) / 1.6;
   g.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
-  const blindaje = new THREE.Mesh(g, materialMetal({ entorno, textura: tx.metal, rugosidad: 0.55, uniforms: u, clave: 'conducto',
-    vert: '\nvS = aS;', fragPars: 'varying float vS;\n' + GLSL_PULSOS,
-    frag: 'if (vEmi.x > 0.0) { vec2 pe = pulsos(vS); totalEmissiveRadiance += rampaPlasma(smqTemp * 0.8 + 0.1) * vEmi.x * (0.05 * smqVivo + (pe.x * 0.55 + pe.y * 0.9) * (0.25 + 0.75 * smqPot)); }' }));
-  const antes = blindaje.material.onBeforeCompile;
-  blindaje.material.onBeforeCompile = sh => { antes(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aS;\nvarying float vS;'); };
+  const blindaje = new THREE.Mesh(g, materialMetal({ entorno, textura: tx.metal, rugosidad: 0.55, clase: 'conducto', u }));
 
   const plasma = new THREE.Mesh(geoTubo(cam, radio * 0.80, Math.max(12, seg >> 1), porCuarto), new THREE.ShaderMaterial({
     uniforms: u, toneMapped: false,

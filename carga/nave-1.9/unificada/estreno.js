@@ -6,7 +6,7 @@
 //
 //   geometrias()  manda la geometría de todas las piezas sin dibujar nada ni preguntar nada: se hace mientras se compilan los sombreadores;
 //   piezas()      dibuja cada pieza una vez en un papel de 64×36, a tandas cortas, con su material y con los de los pases de profundidad;
-//   fotos()       deja la luz rebotada en su sitio y hace las fotos de los reflejos, sin pintar la nave alrededor.
+//   fotos()       deja la luz rebotada en su sitio y hace las fotos de los reflejos que no vengan hechas, sin pintar la nave alrededor.
 //
 // Todo pasa dentro de una misma tarea y se deja como estaba: ni los módulos ni la nave se enteran.
 
@@ -90,6 +90,7 @@ export function crearEstreno(M, { respiro, acabe, jugando = () => false, comunes
           try { renderer.render(scene, cam); } finally { renderer.setViewport(zona); renderer.setScissor(caja); renderer.setScissorTest(corta); }
         }
         const { background, fog, overrideMaterial } = scene;
+        for (const q of todo.luces) q.layers.disable(CAPA);      // esos pases no ven ni una lámpara, y Three hace otro sombreador según cuántas haya
         for (const { material, capas } of otros) {  // sombras y oclusión: el mismo dibujo con otro sombreador
           lote.forEach((o, i) => { if (!(antes[i][0] & capas)) o.layers.disable(CAPA); });
           scene.background = null; scene.fog = null; scene.overrideMaterial = material; renderer.setRenderTarget(hondo);
@@ -102,21 +103,17 @@ export function crearEstreno(M, { respiro, acabe, jugando = () => false, comunes
     } finally { papel?.dispose(); hondo.dispose(); }
   });
 
-  /** Las fotos de los reflejos, de una en una y solo ellas. */
+  /** Los rebotes de la luz que falten, en toda la nave, y las fotos de los reflejos que no vengan hechas, de una en una y solo ellas. */
   async function fotos({ alAvanzar = () => {} } = {}) {
-    const mo = luz()?.motor, r = mo?.reflejos; if (!r?.avanzar || !r.activo || !mo.sondas?.listo) return 0;
-    if (!r.sondas.length) return 0;
+    const mo = luz()?.motor; if (!mo?.fotografiar || !mo.reflejos?.activo || !mo.sondas?.listo) return 0;
     mo.luces?.actualizar?.({ maxVis: 99 });
-    for (let i = 0; i < 6; i++) mo.sondas.pasar(i ? .8 : 1);      // los rebotes que faltan, en toda la nave: a bordo no se ve la luz asentarse
-    const total = r.pendientes, o = mo.plano?.origen || [0, 0, 0], au = scene.matrixWorldAutoUpdate; let n = 0;
-    try {
-      while (!jugando() && r.pendientes && n < 90) {
-        const q = r.siguiente; M.visibilidad?.fotografiar?.(q.x + o[0], q.z + o[2]);
-        scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
-        try { r.avanzar(6); } finally { scene.matrixWorldAutoUpdate = au; }
-        alAvanzar(++n / total); await (n % 3 ? respiro() : acabe());
-      }
-    } finally { M.visibilidad?.fotografiar?.(); }
+    const au = scene.matrixWorldAutoUpdate; let n = 0, faltan = 1, total = 0;
+    while (!jugando() && faltan && n < 90) {
+      const antes = mo.reflejos.pendientes; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;
+      try { faltan = mo.fotografiar(6); } finally { scene.matrixWorldAutoUpdate = au; }
+      if (antes || faltan) n++; total ||= n + faltan;
+      alAvanzar(total ? n / total : 1); await (n % 3 ? respiro() : acabe());
+    }
     return n;
   }
 

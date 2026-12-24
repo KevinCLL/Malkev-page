@@ -2,6 +2,7 @@
 // Prepara lo que la nave lee al arrancar: datos reales, la capa unificada como extra,
 // el registro de audio compartido, el destino de un enlace profundo, el telón y el botón EMBARCAR.
 import { Clock, WebGLRenderer } from 'three';
+import { ponerSiesta } from './siesta.js';
 import { ponerRed } from './sano.js';
 import { sinParpadeo, cuadro } from './lienzos.js';
 import { preguntarSinEsperar } from './listos.js';
@@ -14,6 +15,7 @@ import { hito, ponerCronometro } from './diagnostico.js';
 import { crearHorno } from './horno.js';
 import * as FILMOTECA from '../datos/filmoteca.js';
 
+ponerSiesta();                 // lo primero: por aquí pasa cada fotograma que se pide
 ponerRed();                    // antes de que nadie compile un sombreador
 sinParpadeo();                 // y antes de que nadie cree su lienzo ni pida fotogramas
 preguntarSinEsperar();         // ni pregunte si ya está compilado o qué tarjeta hay

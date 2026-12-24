@@ -52,6 +52,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PALETA, liberar, texturaCanvas, clamp01, suavizar } from './comun.js';
+import { opaco, transparente } from './acabados.js';
 
 const TAU = Math.PI * 2;
 const ETIQUETA = 0xcabff2;          // lavanda claro de las etiquetas (más legible que PALETA.tenue a distancia)
@@ -491,9 +492,6 @@ function soltador(group, claves) {
   return () => { if (hecho) return; hecho = true; liberar(group); claves.forEach(soltar); };
 }
 
-// Material único para las piezas: el color, el metal, la rugosidad y la emisión van por vértice, así cada objeto es una sola llamada.
-// aMat = (metal, rugosidad, emisión, resalte). Emisión ≥ 0: color propio × valor. Emisión < 0: color de acento × |valor| × smqNivel;
-// por debajo de −10, acento × (|valor| − 10) × (1 − smqNivel) (la luz contraria de una pareja).
 // Sube la saturación de un color para emitir luz: el tono ACES y el bloom lo aclaran, y sin esto los acentos acaban blancos.
 function vivo(c, destino = new THREE.Color(), k = 1.55) {
   destino.set(c);
@@ -501,30 +499,11 @@ function vivo(c, destino = new THREE.Color(), k = 1.55) {
   return destino.setRGB(Math.max(0, l + (destino.r - l) * k), Math.max(0, l + (destino.g - l) * k), Math.max(0, l + (destino.b - l) * k));
 }
 
+// Material único para las piezas: el color, el metal, la rugosidad y la emisión van por vértice, así cada objeto es una sola llamada.
+// aMat = (metal, rugosidad, emisión, resalte). Emisión ≥ 0: color propio × valor. Emisión < 0: color de acento × |valor| × smqNivel;
+// por debajo de −10, acento × (|valor| − 10) × (1 − smqNivel) (la luz contraria de una pareja).
 function materialPieza(entorno, acento = PALETA.cian) {
-  const u = { smqAcento: { value: vivo(acento) }, smqResalte: { value: 0 }, smqNivel: { value: 1 } };
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: entorno || null, envMapIntensity: 1 });
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aMat;\nvarying vec4 vMat;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vMat;\nuniform vec3 smqAcento;\nuniform float smqResalte, smqNivel;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vMat.z < 0.) diffuseColor.rgb = smqAcento * (.05 + .22 * clamp(smqNivel, 0., 1.));')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vMat.y;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vMat.x;')
-      .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
-        {
-          float cosV = clamp(dot(normalize(vViewPosition), normal), 0., 1.), canto = 1. - cosV;
-          vec3 em = vMat.z >= 0. ? vColor * vMat.z
-            : smqAcento * (vMat.z > -10. ? -vMat.z * smqNivel : (-vMat.z - 10.) * (1. - smqNivel)) * (.7 + .5 * cosV * cosV);
-          totalEmissiveRadiance += em + smqAcento * smqResalte * vMat.w * (.16 + 1.25 * canto * canto);
-        }`);
-  };
-  m.customProgramCacheKey = () => 'malkevnia-pieza';
-  m.userData.u = u; m.userData.ilumTipo = 'propio';      // acabado propio por vértice (módulo de iluminación)
-  return m;
+  return opaco('pieza', { entorno, u: { smqAcento: { value: vivo(acento) }, smqResalte: { value: 0 }, smqNivel: { value: 1 } } });
 }
 
 // Pone color y aMat a una geometría y la deja lista para fusionar (indexada y sin uv).
@@ -1004,7 +983,7 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
   // cristal abombado: solo suma reflejos
   const cristal = new THREE.Mesh(
     tomar(claves[2], () => torno(Array.from({ length: 9 }, (_, i) => { const r = 0.85 * (1 - i / 8); return [r, 0.055 + 0.06 * (1 - (r / 0.85) ** 2)]; }), 40)),
-    new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.2, envMap: entorno, envMapIntensity: 1.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    transparente('vidrio', { entorno, reflejo: 1.6, color: 0x000000, roughness: 0.2, blending: THREE.AdditiveBlending }));
   cristal.renderOrder = 3;
   escala.add(caja3, esfera, cristal);
 
@@ -1301,6 +1280,7 @@ function pintarRotulo(g, W, H, s, tipo, c, ic) {
   g.restore();
 }
 
+const MEDIO_PLACA = new THREE.Color(0.049, 0.038, 0.095);      // color medio del dibujo de una placa
 export function crearRotulo(s = '', { ancho = 0.6, alto = 0.15, tipo = 'placa', color: c = null, icono: ic = null, entorno = null } = {}) {
   s = String(s); c ??= tipo === 'aviso' ? PALETA.ambar : PALETA.lavanda;
   const esc = Math.min(1100, 1280 / ancho), W = Math.round(ancho * esc), H = Math.round(alto * esc), plano = tipo === 'plantilla';
@@ -1308,9 +1288,11 @@ export function crearRotulo(s = '', { ancho = 0.6, alto = 0.15, tipo = 'placa', 
   tex.anisotropy = 8;
   conFuentes(() => { pintarRotulo(tex.image.getContext('2d'), W, H, s, tipo, c, ic); tex.needsUpdate = true; });
   // Placa: metal que refleja la sala y texto retroiluminado (la misma textura hace de color y de emisión). Plantilla: pintura sobre la pared.
+  const brillo = tipo === 'placa' ? 0.72 : 0.66;
   const mat = plano
-    ? new THREE.MeshStandardMaterial({ color: c, alphaMap: tex, emissive: c, emissiveIntensity: 0.4, roughness: 0.85, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-    : new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: tipo === 'placa' ? 0.72 : 0.66, roughness: 0.5, metalness: 0.35, envMap: entorno, envMapIntensity: 0.5 });
+    ? transparente('pintura', { mapa: tex, color: c, emissive: c, emissiveIntensity: 0.4, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    : opaco('rotulo', { entorno, reflejo: 0.5, textura: tex, roughness: 0.5, metalness: 0.35, u: { smqEmi: { value: new THREE.Color().setScalar(brillo) } },
+      color: MEDIO_PLACA, emissive: MEDIO_PLACA, emissiveIntensity: brillo });     // en pantalla manda el dibujo; esto lo lee la iluminación de la nave para calcular el rebote
   const m = new THREE.Mesh(plano ? new THREE.PlaneGeometry(ancho, alto) : geoRotulo(ancho, alto), mat);
   m.name = 'rotulo';
   m.dispose = () => liberar(m);

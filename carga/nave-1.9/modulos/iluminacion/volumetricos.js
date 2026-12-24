@@ -98,6 +98,7 @@ void main() {
       return b.texture;
     },
     soltar() { a?.dispose(); b?.dispose(); a = b = null; },
+    internos: [m, suave],
     dispose() { a?.dispose(); b?.dispose(); m.dispose(); suave.dispose(); quad.dispose(); a = b = null; },
   };
 }

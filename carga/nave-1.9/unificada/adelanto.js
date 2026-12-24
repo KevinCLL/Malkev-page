@@ -6,8 +6,8 @@
 // pronto y no se pregunta nada hasta el final:
 //
 //   1. en cuanto llega un módulo se piden los sombreadores de sus piezas y se mandan sus imágenes, sin esperar respuesta;
-//   2. los de los pases internos (sombras, oclusión, reflejos, aire, resplandor…) no cuelgan de ninguna pieza: se piden con un «cuadro
-//      fantasma», un fotograma normal en el que dibujar se ha cambiado por compilar;
+//   2. los de los pases internos (sombras, oclusión, reflejos, aire, resplandor…) no cuelgan de ninguna pieza: los enseña la iluminación
+//      (`pedirInternos`), y lo que quede sale con un «cuadro fantasma», un fotograma normal en el que dibujar se ha cambiado por compilar;
 //   3. los reflejos que algunos módulos preparan al montarse (PMREM) necesitan estrenar sombreadores: se les da ya su imagen, vacía, y
 //      se pinta cuando la cola se ha vaciado. Con el telón echado nadie lo ve.
 //
@@ -50,7 +50,7 @@ export function crearAdelanto(M, { pintar }) {
   const { THREE: T, renderer, scene, camera } = M, vacia = new T.Scene();
   const pedidos = [new WeakMap(), new WeakMap()], subidas = new WeakMap(), vistos = new WeakSet(), res = { tandas: [], fantasmas: 0, reflejos: 0 };
   const luz = () => M.extensiones?.iluminacion?.pipeline || null, cuantos = () => renderer.info.programs?.length || 0;
-  const guardados = [], hechos = new Set(), comunes = []; let acabado = false, empezado = false, pmrem = null;
+  const retenidos = new Set(), hechos = new Set(), comunes = []; let acabado = false, empezado = false, pmrem = null;
 
   /** Pide los programas de lo que cuelgue de `raiz` para el destino que haya puesto. Lo ya pedido se salta. */
   function pedir(raiz, cam) {
@@ -68,10 +68,14 @@ export function crearAdelanto(M, { pintar }) {
     if (nuevas.length) renderer.compile({ traverse: fn => { for (const [o, m, v, f] of nuevas) { try { fn(o); } catch (e) { console.warn('adelanto', m.name || m.type, e); } v.set(f, m.version); } }, traverseVisible() {} }, cam, raiz.isScene ? raiz : vacia);
   }
 
-  /** Hace lo que sea, pero donde se iba a dibujar solo se piden los sombreadores que se usarían. Con `guardar`, se quedan aunque su material se tire. */
+  /**
+   * Hace lo que sea, pero donde se iba a dibujar solo se piden los sombreadores que se usarían. Con `guardar`, sus materiales no se tiran hasta
+   * que acaba el arranque: al soltar el último de un tipo, Three olvida su sombreador y la próxima vez compila otro igual.
+   */
   function fantasma(hacer, guardar = false) {
     const dibujar = renderer.render; res.fantasmas++;
-    renderer.render = (s, c) => { const l = new Set(guardar ? renderer.info.programs : []); pedir(s, c); if (guardar) for (const p of renderer.info.programs) if (!l.has(p)) { p.usedTimes++; guardados.push(p); } };
+    const retener = o => { for (const m of [].concat(o.material || [])) if (!retenidos.has(m)) { retenidos.add(m); m.dispose = () => {}; } };
+    renderer.render = (s, c) => { pedir(s, c); if (guardar) s.traverse(retener); };
     try { hacer(); } catch (e) { console.warn('cuadro fantasma', e); } finally { renderer.render = dibujar; }
   }
 
@@ -94,12 +98,6 @@ export function crearAdelanto(M, { pintar }) {
     return n;
   }
 
-  /** Los que usa la iluminación por su cuenta (el rebote de la luz, el filtro de los reflejos): van en un papel que tapa todo el destino. */
-  function internos(motor) {
-    const l = [...(motor?.sondas?.internos || []), ...(motor?.reflejos?.internos || [])]; if (!l.length) return;
-    const papel = new T.PlaneGeometry(2, 2), destino = renderer.getRenderTarget(), bufer = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
-    try { renderer.setRenderTarget(bufer); for (const m of l) pedir(new T.Mesh(papel, m), camera); } finally { renderer.setRenderTarget(destino); bufer.dispose(); papel.dispose(); }
-  }
   /** La nebulosa del cielo se calcula una vez, con un sombreador que se tira al acabar: se pide ya, se guarda y se calcula cuando esté. */
   function cielos() { scene.traverse(o => { const h = o.userData.hornear; if (typeof h === 'function' && !hechos.has(o)) { hechos.add(o); fantasma(() => h(renderer), true); } }); }
 
@@ -113,8 +111,8 @@ export function crearAdelanto(M, { pintar }) {
       try {
         M.extensiones.iluminacion.revisar?.();
         renderer.setRenderTarget(il.rasgos.hdr ? il.objetivoHDR() : null); pedir(scene, camera); renderer.setRenderTarget(destino);
-        if (!empezado || ultimo) { fantasma(pintar); il.motor?.sombras?.invalidar?.(); }           // las sombras creen que ya están pintadas
-        if (!empezado) internos(il.motor);
+        if (!empezado) il.pedirInternos?.();
+        if (!empezado || ultimo) fantasma(pintar);
         cielos();
         if (aplazados.length && !pmrem) {
           pmrem = new T.PMREMGenerator(renderer);
@@ -133,6 +131,7 @@ export function crearAdelanto(M, { pintar }) {
       if (aplazados.length) { pmrem ||= new T.PMREMGenerator(renderer); for (const r of aplazados.splice(0)) { pintarReflejo(pmrem, r); await acabe(); } }
       pmrem?.dispose(); pmrem = null;
       for (const o of hechos) { try { o.userData.hornear(renderer, true); } catch (e) { console.warn('cielo', e); } } await acabe();
+      for (const m of retenidos) { delete m.dispose; m.dispose(); } retenidos.clear();
     },
   };
 }

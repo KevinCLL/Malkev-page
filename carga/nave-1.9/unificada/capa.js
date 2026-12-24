@@ -21,6 +21,8 @@ import { crearAdelanto } from './adelanto.js';
 import { ensayar } from './ensayo.js';
 import { vigilar, timon, recordado, anotar, topeDe } from './calidad.js';
 import { crearDiagnostico, empieza, acaba } from './diagnostico.js';
+import { crearIr } from './ir.js';
+import { dormir } from './siesta.js';
 import { oscurecer, aNegro } from './fundido.js';
 import EXTENSIONES from './extensiones.js';
 
@@ -221,7 +223,7 @@ export default async function capa(N) {
     let inst = null, fuera = false;
     const onKey = e => { if (e.code === 'Escape' && op.salirConEsc !== false) { e.stopPropagation(); salir(); } };
     const salir = async () => {
-      if (fuera) return; fuera = true;
+      if (fuera) return; fuera = true; modos.salir = null;
       removeEventListener('keydown', onKey, true);
       await aNegro();
       try { inst?.stop?.(); } catch (e) { console.warn(e); }
@@ -233,19 +235,21 @@ export default async function capa(N) {
       await aclarar(); N.lock?.();
       resolver();
     };
-    addEventListener('keydown', onKey, true);
+    addEventListener('keydown', onKey, true); modos.salir = salir;
     if (op.botonSalir !== false) {
       const b = document.createElement('button'); b.className = 'btn ghost mk-salir'; b.type = 'button'; b.textContent = '⟵ Volver a la nave';
       b.style.cssText = 'position:absolute;z-index:2;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));background:var(--panel)';
       b.onclick = salir; wrap.appendChild(b);
     }
     try {
-      inst = await op.crear({ canvas, contenedor: wrap, salir, calidad: calidad(), audio, THREE: M.THREE });
-      await luz.negro; wrap.style.opacity = '';
+      const i = await op.crear({ canvas, contenedor: wrap, salir, calidad: calidad(), audio, THREE: M.THREE });
+      if (fuera) { i?.stop?.(); await i?.dispose?.(); return; }   // se ha ido mientras cargaba: que no se quede pintando a escondidas
+      inst = i; await luz.negro; if (fuera) return;               // de aquí en adelante lo suelta `salir`
+      wrap.style.opacity = '';
       inst?.start?.();
       bus.emit('modeready', { mode: id, id: op.idDestino ?? null, instancia: inst || null });
     } catch (e) {
-      console.warn('modo', id, e); fuera = true; removeEventListener('keydown', onKey, true);
+      console.warn('modo', id, e); if (fuera) return; fuera = true; modos.salir = null; removeEventListener('keydown', onKey, true);
       wrap.remove(); N.setAway?.(false); M.movil?.setEnabled?.(true); ponerModo('nave', sala);
       await aclarar(); M.showPanel('Sistemas', 'No se pudo abrir', 'Este módulo no ha respondido. Inténtalo más tarde.');
       return rechazar(e);
@@ -363,11 +367,10 @@ export default async function capa(N) {
   vigilarUniverso({ bus, planetas, descender });
 
   /* ---------- enlaces profundos ---------- */
-  const destino = window.MALKEVNIA_DESTINO || leerDestino();
-  const rotulo = rotuloDestino(destino, planetas);
-  if (rotulo && $('go')) { $('go').textContent = 'EMBARCAR · ' + rotulo.toUpperCase(); }
-  const cumplir = async () => {
-    await new Promise(r => setTimeout(r, 250));
+  let destino = window.MALKEVNIA_DESTINO || leerDestino();
+  const rotular = () => { const r = rotuloDestino(destino, planetas); if ($('go')) $('go').textContent = 'EMBARCAR' + (r ? ' · ' + r.toUpperCase() : ''); };
+  if (rotuloDestino(destino, planetas)) rotular();
+  const cumplir = destino => {
     try {
       if (destino.sala) {
         if (N.goRoom) N.goRoom(destino.sala);
@@ -380,7 +383,10 @@ export default async function capa(N) {
       else if (destino.modo) bus.emit('destino', { modo: destino.modo, id: destino.id });   // lo atiende la extensión de ese modo
     } catch (e) { console.warn('destino', e); }
   };
-  if (!destino.vacio) { if ($('start')?.hidden) cumplir(); else bus.once('start', cumplir); }
+  const alEmbarcar = () => { if (!destino.vacio) setTimeout(() => cumplir(destino), 250); };
+  if ($('start')?.hidden) alEmbarcar(); else bus.once('start', alEmbarcar);
+  const ir = crearIr({ M, N, modos, pausa, hayModal, aBordo: () => !!$('start')?.hidden, cumplir, cambiarDestino: d => { destino = window.MALKEVNIA_DESTINO = d; rotular(); } });
+  ampliar(M, { ir, dormir });
 
   /* ---------- puente con la web ---------- */
   const puente = crearPuente(bus, { irASala: id => N.goRoom?.(id) });

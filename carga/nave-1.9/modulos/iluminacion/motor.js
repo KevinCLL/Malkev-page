@@ -11,6 +11,7 @@ import { crearSondas } from './sondas.js';
 import { crearSombras } from './sombras.js';
 import { crearPantalla } from './pantalla.js';
 import { crearReflejos } from './reflejos.js';
+import { abrirFotos } from './guardado.js';
 import { COMUN, OCTA, ATLAS_REFLEJO, SOMBRAS, ROTO } from './glsl.js';
 import { parchear, quitarParche, tieneParche, asegurarPosMundo, CAPAS } from './parches.js';
 
@@ -453,8 +454,11 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   });
   const sombras = crearSombras(renderer, scene, plano, luces, U), pantalla = crearPantalla(renderer, scene, U), reflejos = crearReflejos(renderer, scene, plano, luces, U);
 
-  const est = { n: 2, r: {}, familia: '', cuadro: 0, tEscaneo: 0, tGI: 0, gi: 1, activo: true, mallas: new Set(), t: 0, hijos: -1, nuevos: 0, tNuevo: 0, tHorno: 0 };
+  const est = { n: 2, r: {}, familia: '', cuadro: 0, tEscaneo: 0, tGI: 0, gi: 1, activo: true, mallas: new Set(), t: 0, hijos: -1, nuevos: 0, tNuevo: 0, tHorno: 0, guardada: false, auto: o.autoHorno !== false };
   const pendientes = new Map();          // sala → pasadas de rebote que le faltan
+  // Luz rebotada y fotos hechas al construir la nave (guardado.js). Puede ser una promesa: se empieza a leer ya.
+  let guardado = null, imagen = null;
+  let guardadas = null, llega = o.horno ? Promise.resolve(o.horno).then(h => { guardado = h || null; imagen = h?.fotos ? abrirFotos(h.fotos.imagen).catch(() => null) : null; }).catch(() => {}) : null;
   const materiales = new Set();
   const ESPEJO = new Set(o.espejo || []);
 
@@ -549,19 +553,45 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   }
   function prepararReflejos() {
     if (!reflejos.sondas.length) reflejos.repartir(sondas.sondas);
-    reflejos.pedir(camLocal());
+    if (est.guardada && imagen) imagen.then(cargarFotos); else reflejos.pedir(camLocal());
+  }
+  /** Las fotos guardadas, menos las de las salas donde lo que se ve cambia de una visita a otra (`o.variables`). */
+  function cargarFotos(im) {
+    if (!est.activo) return;
+    if (!im || !reflejos.cargar(guardado.fotos, im)) return reflejos.pedir(camLocal());
+    for (const s of plano.salas) if (s && o.variables?.includes(s.id)) reflejos.pedir(camLocal(), s.i);
   }
   const _c = new THREE.Vector3();
   const camLocal = () => _c.setFromMatrixPosition(camera.matrixWorld).sub(U.uOrigen.value);
 
-  /** Hornea el rebote. Se puede repetir cuando cambie el mobiliario. */
-  async function hornear({ inmediato = false } = {}) {
-    const p = sondas.hornear({ inmediato });
-    const r = await p;
-    U.uRejilla.value.w = est.intensidadGI ?? 1; est.nuevos = 0; est.tHorno = est.t;
+  /** Hornea el rebote, o pone el que viene hecho. Se puede repetir cuando cambie el mobiliario (con `forzar`, calculándolo). */
+  function hornear({ inmediato = false, forzar = false } = {}) {
+    if (!llega || forzar) { guardadas = null; return calcular(inmediato); }
+    est.nuevos = 0; est.tHorno = est.t;
+    return guardadas ??= poner();
+  }
+  function acabado() { U.uRejilla.value.w = est.intensidadGI ?? 1; est.nuevos = 0; est.tHorno = est.t; sombras.invalidar(); }
+  async function calcular(inmediato) {
+    est.guardada = false; const r = await sondas.hornear({ inmediato }); acabado();
     if (reflejos.activo) { reflejos.repartir(sondas.sondas); reflejos.pedir(camLocal()); }
-    sombras.invalidar();
     return r;
+  }
+  async function poner() {
+    sondas.esperando = true; await llega; sondas.esperando = false;
+    est.guardada = !!guardado && sondas.importar(guardado);
+    if (!est.guardada) { llega = guardadas = null; return calcular(false); }
+    acabado(); if (reflejos.activo) { reflejos.repartir(sondas.sondas); cargarFotos(await imagen); }
+    return { sondas: sondas.total, guardado: true };
+  }
+  /** Hasta `caras` caras de las fotos que faltan (6 = una foto). */
+  function fotografiar(caras = 1) {
+    if (!reflejos.activo || !sondas.listo) return 0;
+    sondas.cebar(); reflejos.ponerFotos();
+    const q = reflejos.siguiente; if (!q) return 0;
+    // cada foto es de una sala: si la app esconde las que no se ven, que enseñe ésa mientras tanto
+    o.mostrarTodo?.(true, [q.x + plano.origen[0], q.z + plano.origen[2]]);
+    try { reflejos.avanzar(caras); } finally { o.mostrarTodo?.(false); }
+    return reflejos.pendientes;
   }
 
   /* --- por frame --- */
@@ -575,7 +605,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     est.cuadro++; est.t += dt;
     if ((est.tEscaneo -= dt) <= 0 || scene.children.length !== est.hijos) { est.tEscaneo = 1; est.hijos = scene.children.length; escanear(); }
     // muebles nuevos (un módulo que se acaba de montar): se rehace el rebote cuando dejan de llegar
-    if (est.nuevos > 2 && !sondas.horneando && est.t - est.tNuevo > 1.5 && est.t - est.tHorno > 12) hornear();
+    if (est.auto && !est.guardada && est.nuevos > 2 && !sondas.horneando && est.t - est.tNuevo > 1.5 && est.t - est.tHorno > 12) hornear();
     o.puertas?.(plano.puertas);
     for (const p of plano.puertas) if (Math.abs((p._v ?? -1) - p.abierta) > .02) { p._v = p.abierta; for (const s of [p.s1, p.s2]) { luces.cambiadas.add(s); luces.sucias.add(s); } }
     luces.actualizar({ maxVis: est.cuadro < 5 ? 99 : 2 });
@@ -583,6 +613,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     U.uMotor.value.w = conSol && scene.userData.ilumSolExterior !== false && ![...luces.entradas.keys()].some(l => l.isDirectionalLight && l.visible) ? 1 : 0;
     sondas.avanzar(est.r.msHorneado ?? 3);
     if (sondas.listo) {
+      sondas.cebar(); reflejos.ponerFotos();
       if (U.uRejilla.value.w === 0) U.uRejilla.value.w = est.intensidadGI ?? 1;
       rebotar(cam, dt);
     }
@@ -590,8 +621,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     U.uSombPar.value.w = sombras.activo ? (sombras.solListo ? 2 + sombras.salaSol : 1) : 0;
     if (reflejos.activo && sondas.listo && !sondas.horneando) {
       if (!reflejos.sondas.length) prepararReflejos();
-      // las fotos son de todas las salas: si la app esconde las que no se ven, que las enseñe mientras tanto
-      if (reflejos.pendientes) { const q = reflejos.siguiente; o.mostrarTodo?.(true, q && [q.x + plano.origen[0], q.z + plano.origen[2]]); try { reflejos.avanzar(est.r.carasPorFrame ?? 1); } finally { o.mostrarTodo?.(false); } }
+      if (reflejos.pendientes) fotografiar(est.r.carasPorFrame ?? 1);
     }
     if (!xr) {
       if (est.r.reflejoPlano && est.familia === 's' && ESPEJO.size) reflejos.espejo(cam, [...ESPEJO], est.r.reflejoPlano, plano.origen[1]);
@@ -617,9 +647,14 @@ export function crearMotor(renderer, scene, camera, o = {}) {
 
   return {
     U, plano, luces, sondas, sombras, pantalla, reflejos, materiales, estado: est,
-    setNivel, escanear, hornear, antesDeRender, parchearMaterial,
+    setNivel, escanear, hornear, fotografiar, antesDeRender, parchearMaterial,
+    /** Materiales del motor que no cuelgan de ninguna pieza (ver pipeline.internos). */
+    internos() {
+      const im = [...sondas.internos, ...(reflejos.activo ? reflejos.internos : []), ...(est.r.ao ? pantalla.internos : [])];
+      return [...im.map(material => ({ material, tipo: 'imagen' })), ...(est.r.ao || sombras.activo ? [{ material: est.r.ao ? pantalla.matProf : sombras.matProf, tipo: 'mallas' }] : [])];
+    },
     /** Obliga a rehacer el rebote y las fotos (por ejemplo tras montar muebles). */
-    invalidar() { return hornear(); },
+    invalidar() { return hornear({ forzar: true }); },
     set intensidadGI(v) { est.intensidadGI = v; if (sondas.listo) U.uRejilla.value.w = v; }, get intensidadGI() { return est.intensidadGI ?? 1; },
     espejos: ESPEJO, solDir,
     dispose() {

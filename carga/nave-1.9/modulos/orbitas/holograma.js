@@ -27,8 +27,10 @@ uniform int uCero;
 float ruido(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
   vec4 X=fract((i.x+vec4(0,1,0,1))*.1031), Y=fract((i.y+vec4(0,0,1,1))*.103), S=X+Y, Q=2.*X*Y+33.33*S; vec2 Z=fract((i.z+vec2(0,1))*.0973), z=Z*(Z+33.33);
   vec4 a=Q+z.x, b=Q+z.y, h=mix(fract((S+2.*a)*(Z.x+a)),fract((S+2.*b)*(Z.y+b)),f.z); vec2 c=mix(h.xz,h.yw,f.x); return mix(c.x,c.y,f.y); }`;
+// Las octavas también van en un uniform: así una luna y un planeta de la misma familia comparten programa
 const RUIDO = /* glsl */`${RUIDO_BASE}
-float fbm(vec3 p){ float a=.5,s=0.; for(int i=uCero;i<OCTAVAS;i++){ s+=a*ruido(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
+uniform int uOctavas;
+float fbm(vec3 p){ float a=.5,s=0.; for(int i=uCero;i<uOctavas;i++){ s+=a*ruido(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
 // Direct3D da NaN donde el navegador de pruebas perdona: pow de una base negativa (basta el redondeo de 1.-dot),
 // atan(0,0). Un solo píxel así, repartido por el resplandor, son cuadrados negros o la pantalla entera en negro.
 // Las cuentas van protegidas una a una y esto es la red: clamp quita NaN e infinitos y pone techo al brillo.
@@ -299,12 +301,12 @@ export class Holograma {
     const c = nodo.c, clase = c.subtipo, compacta = clase === 'neutrones' || clase === 'pulsar' || clase === 'magnetar' || clase === 'estrella-quark', sem = (c.indice * 7.31) % 50;
     const col = rgb(c.color); col.lerp(col.clone().multiply(col), 0.5); // el tono se lava al brillar: se carga antes
     if (clase === 'agujero-negro') {
-      const m = this._mat({ transparent: true, depthWrite: false, vertexShader: VERT_CARTEL, fragmentShader: FRAG_AGUJERO, defines: { OCTAVAS: 3 }, uniforms: { uTam: { value: 6.4 }, uColor: { value: rgb(0xffb070) }, uT: { value: 0 }, uFuerza: { value: 1.6 } } });
+      const m = this._mat({ transparent: true, depthWrite: false, vertexShader: VERT_CARTEL, fragmentShader: FRAG_AGUJERO, uniforms: { uOctavas: { value: 3 }, uTam: { value: 6.4 }, uColor: { value: rgb(0xffb070) }, uT: { value: 0 }, uFuerza: { value: 1.6 } } });
       const s = new THREE.Mesh(this._plano, m); s.frustumCulled = false; s.renderOrder = 3; nodo.grupo.add(s); nodo.mats = [m];
       return;
     }
-    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_ESTRELLA, defines: { OCTAVAS: Math.min(4, this.octavas) }, uniforms: { uColor: { value: col }, uT: { value: 0 }, uSem: { value: sem }, uNucleo: { value: compacta ? 1.4 : 0.12 }, uBrillo: { value: compacta ? 1.6 : 1.12 } } });
-    const mu = 4.4, k = this._mat({ ...aditivo, vertexShader: VERT_CARTEL, fragmentShader: FRAG_CORONA, defines: { OCTAVAS: 2 }, uniforms: { uTam: { value: 2 * mu }, uColor: { value: col.clone() }, uT: { value: 0 }, uSem: { value: sem }, uR: { value: 0.96 / mu }, uFuerza: { value: compacta ? 1.5 : 1 } } });
+    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_ESTRELLA, uniforms: { uOctavas: { value: Math.min(4, this.octavas) }, uColor: { value: col }, uT: { value: 0 }, uSem: { value: sem }, uNucleo: { value: compacta ? 1.4 : 0.12 }, uBrillo: { value: compacta ? 1.6 : 1.12 } } });
+    const mu = 4.4, k = this._mat({ ...aditivo, vertexShader: VERT_CARTEL, fragmentShader: FRAG_CORONA, uniforms: { uOctavas: { value: 2 }, uTam: { value: 2 * mu }, uColor: { value: col.clone() }, uT: { value: 0 }, uSem: { value: sem }, uR: { value: 0.96 / mu }, uFuerza: { value: compacta ? 1.5 : 1 } } });
     const halo = new THREE.Mesh(this._plano, k); halo.frustumCulled = false; halo.renderOrder = 1;
     nodo.malla = new THREE.Mesh(geo, m); nodo.grupo.add(nodo.malla, halo); nodo.mats = [m, k]; nodo.halo = k; nodo.fuerza = k.uniforms.uFuerza.value;
     if (compacta) {
@@ -323,11 +325,11 @@ export class Holograma {
       uSol: { value: Array.from({ length: MAX_SOLES }, () => new THREE.Vector4(0, 0, 0, 0.01)) }, uLuz: { value: Array.from({ length: MAX_SOLES }, () => rgb(0)) }, uOcl: { value: Array.from({ length: MAX_OCL }, () => new THREE.Vector4()) },
     };
     if (c.tipo === 'luna') u.uF.value.z *= a.fam === 1 ? 0.5 : 1;
-    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_PLANETA, defines: { OCTAVAS: c.tipo === 'luna' ? 3 : this.octavas, FAMILIA: a.fam }, uniforms: u });
+    const m = this._mat({ vertexShader: VERT_ESFERA, fragmentShader: FRAG_PLANETA, defines: { FAMILIA: a.fam }, uniforms: { uOctavas: { value: c.tipo === 'luna' ? 3 : this.octavas }, ...u } });
     nodo.malla = new THREE.Mesh(geo, m); nodo.grupo.add(nodo.malla);
     if (c.datos?.anillos) {
       const gr = this._anillo || (this._anillo = this._r(new THREE.RingGeometry(1.35, 2.4, 96, 1)));
-      const ma = this._mat({ transparent: true, side: THREE.DoubleSide, depthWrite: false, defines: { OCTAVAS: 2 }, uniforms: { uPal: u.uPal, uSem: u.uSem, uSol: u.uSol, uLuz: u.uLuz, uOcl: u.uOcl, uApaga: u.uApaga, uEje: { value: new THREE.Matrix3() } },
+      const ma = this._mat({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uOctavas: { value: 2 }, uPal: u.uPal, uSem: u.uSem, uSol: u.uSol, uLuz: u.uLuz, uOcl: u.uOcl, uApaga: u.uApaga, uEje: { value: new THREE.Matrix3() } },
         vertexShader: 'uniform mat3 uEje; varying vec3 vP,vQ; void main(){ vP=position; vQ=uEje*position; gl_Position=projectionMatrix*modelViewMatrix*vec4(vQ,1.); }', fragmentShader: FRAG_ANILLO });
       nodo.anillo = new THREE.Mesh(gr, ma); nodo.anillo.frustumCulled = false; nodo.anillo.renderOrder = 1; nodo.grupo.add(nodo.anillo);
     }

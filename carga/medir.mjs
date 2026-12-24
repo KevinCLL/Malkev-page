@@ -15,6 +15,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { servir } from './servidor.mjs';
+import { guardado } from './guardado.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const lista = (v) => (v ?? '').split(',').filter(Boolean);
@@ -84,6 +85,8 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       console.log(`\n── ${etiqueta}: FALLO ${e.message.split('\n')[0]} ${errores.slice(0, 3).join(' | ')}`);
     }
     await c.close();
+    // lo que Chrome se guarda de los sombreadores para la próxima visita; por encima de unos 6 MB olvida los que hace más que no se usan
+    const g = guardado(perfil), f = filas.findLast((x) => !x.viaje); if (g) { console.log(`   guardado para la próxima visita  ${g.carpetas ? g.carpetas.join(' · ') : `${g.programas} programas, ${g.MB} MB`}`); if (f && g.programas) Object.assign(f, { guardados: g.programas, 'guardados MB': g.MB }); }
   }
   fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }
@@ -96,19 +99,24 @@ async function viajar(p, id, caso, vez, visita) {
     await p.waitForFunction(() => { const l = window.__sonda.latidos.slice(-20); return l.length === 20 && l[19] - l[0] < 1000 && performance.now() - l[19] < 100; }, null, { timeout: 20_000 }).catch(() => console.log(`   (la nave no llega a ir fluida antes de ${id})`));
     const t0 = await p.evaluate((x) => {
       const M = window.Malkevnia, usar = (re) => window.__nave.interact.find((i) => re.test(typeof i.label === 'string' ? i.label : ''))?.run(), S = window.__sonda, ya = performance.now();
-      S.h.modeready = []; S.clases = {}; S.caras = []; S.usos = []; S.fundido = [];
+      S.h.modeready = []; S.clases = {}; S.caras = []; S.usos = []; S.fundido = []; S.tareas = [];
       if (x === 'universo') M.openUniverse(); else if (x === 'vuelo') usar(/vuelo libre/i); else if (x === 'museo') M.descender('verdanza'); else M.bus.emit('destino', { modo: x, id: null });
       return ya;
     }, id);
     await p.waitForFunction(() => window.__sonda.h.modeready?.length, null, { timeout: 240_000 });
     // abierto es cuando la imagen vuelve, no cuando el viaje dice que está
     const listo = await p.evaluate(async () => { const S = window.__sonda, dicho = S.h.modeready[0], hay = () => S.fundido.find(([t, o]) => t >= dicho - 60 && o === '0'); for (const t = performance.now(); !hay() && performance.now() - t < 20000;) await new Promise((r) => setTimeout(r, 30)); return Math.max(dicho, hay()?.[0] ?? dicho); });
+    // la cartografía se abre con su propio velo y calcula detrás: cuenta también cuándo se ve algo
+    const visto = id === 'sistema' ? await p.waitForFunction(() => { const c = document.querySelector('.mkv-carto'); return c && !c.classList.contains('saltando') && document.querySelector('.mkv-carto .loading.hide') && performance.now(); }, null, { timeout: 60_000 }).then((h) => h.jsonValue(), () => null) : null;
     await p.waitForTimeout(3500);
     const r = await p.evaluate(() => ({ ...window.__sonda })), nuevos = r.usos.filter(([t]) => t > listo + 50).length, par = paradas(r.latidos, t0, listo + 3500, 60);
     // lo que se compila con el viaje ya abierto es un tirón a la vista de todos
     const antes = r.enlaces.filter((t) => t >= t0 && t <= listo).length, tarde = r.enlaces.filter((t) => t > listo).length, vistos = paradas(r.latidos, listo + 50, listo + 3500, 60);
-    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), 'peor ya abierto': s(Math.max(0, ...vistos.map(([, d]) => d))), 'compila antes': antes, 'compila después': tarde, 'estrena después': nuevos });
+    filas.push({ caso: caso.nombre, vez, visita, viaje: id, 'se abre': s(listo - t0), ...(visto ? { 'se ve': s(visto - t0) } : {}), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), 'peor ya abierto': s(Math.max(0, ...vistos.map(([, d]) => d))), 'compila antes': antes, 'compila después': tarde, 'estrena después': nuevos });
     console.log(`   ─ ${id}: ${s(listo - t0)} s hasta que se abre · ${antes} programas antes y ${tarde} después; ${nuevos} se estrenan ya abierto · parones ${par.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'ninguno'}`);
+    if (visto) console.log(`       se ve a los ${s(visto - t0)} s`);
+    const largas = r.tareas.filter(([t, d]) => d >= 50 && t >= t0); console.log(`       la página trabajando sin soltar: ${largas.map(([t, d]) => `${d} ms a los ${s(t - t0)}`).join(' · ') || 'nunca más de 50 ms'}`);
+    fs.writeFileSync(path.join(salida, `${caso.nombre}-${vez}-${visita}-${id}.json`), JSON.stringify({ t0, listo, visto, ...r }));
     console.log('       las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, d, k, w]) => `${d} ms a los ${s(t - t0)} ${k} ${w}`).join(' | '));
     for (let i = 0; i < 4 && (await p.evaluate(() => window.Malkevnia.modos.actual !== 'nave')); i++) {
       await p.evaluate(() => { const M = window.Malkevnia; if (M.modos.actual === 'superficie' && M.superficies?.abierta) return M.superficies.cerrar(); (document.querySelector('.mk-salir') ?? document.querySelector('#uniWrap [data-k="exit"], #uniWrap [data-a="exit"]'))?.click(); });

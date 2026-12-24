@@ -460,7 +460,8 @@ export function crearVisor(opts = {}) {
   // destino de 4×4 en cuanto está: la tarjeta no termina de prepararlo hasta entonces, y si se estrenan treinta en el primer fotograma, o uno al
   // girar la cámara, sale un tirón. Entre tanda y tanda se espera a que la tarjeta acabe
   const estrenados = new WeakSet(), probeta = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples });
-  function compila(escenas, { tanda = 6, estrena = true, sigue = () => true, alAcabar = () => {} } = {}) {
+  const programasDe = (m) => [...renderer.properties.get(m).programs?.values() || []], todas = new THREE.Layers(); todas.enableAll();
+  function compila(escenas, { tanda = 6, estrena = true, sigue = () => true, alPasar = () => {}, alAcabar = () => {} } = {}) {
     const gl = renderer.getContext(), cola = [], faltan = new Set(), vistos = new Set(), ensayos = new Map(); let aviso = null, desde = 0;
     const mete = (e, c) => e.traverse((o) => {
       for (const m of [o.material].flat()) {
@@ -475,22 +476,23 @@ export function crearVisor(opts = {}) {
     const dibuja = ({ o, c, e }) => {
       let q = ensayos.get(e);          // una copia de su escena que solo tiene las luces y lo que toca: así sale el mismo programa
       if (!q) { ensayos.set(e, q = { luces: [], e: Object.create(e, { children: { value: null, writable: true }, matrixWorldAutoUpdate: { value: false } }) }); e.traverseVisible((l) => { if (l.isLight) q.luces.push(doble(l)); }); }
-      q.e.children = [...q.luces, doble(o, { count: { value: 1 }, onBeforeRender: nada, onAfterRender: nada })];
+      q.e.children = [...q.luces, doble(o, { count: { value: 1 }, layers: { value: todas }, onBeforeRender: nada, onAfterRender: nada })];
       renderer.setRenderTarget(probeta); renderer.render(q.e, c);
     };
     const vuelta = () => {
       if (disposed || !sigue()) return;
       const antes = renderer.getRenderTarget(), n0 = renderer.info.programs.length, t0 = performance.now(); let n = 0;
+      const tapado = !listo;          // ya a la vista, con más calma
       renderer.setRenderTarget(composer.renderTarget1);          // con el mismo destino que al pintar: si no, saldría otra variante
       while (cola.length && renderer.info.programs.length - n0 < tanda && performance.now() - t0 < 6) {
         const q = cola.shift();
         renderer.compile({ traverse: (f) => f(q.o), traverseVisible() {} }, q.c, q.e);          // solo él, con las luces de su escena
-        guarda(q.o); q.p = [...renderer.properties.get(q.m).programs?.values() || []].filter((p) => !estrenados.has(p)); if (estrena && q.p.length) faltan.add(q);
+        guarda(q.o); q.p = programasDe(q.m).filter((p) => !estrenados.has(p)); if (estrena && q.p.length) faltan.add(q);
       }
       if (faltan.size && (!aviso || gl.getSyncParameter(aviso, gl.SYNC_STATUS) === gl.SIGNALED)) {
         if (aviso) { gl.deleteSync(aviso); aviso = null; }
         for (const q of faltan) {
-          if (n === 4 || (n && performance.now() - t0 > 8)) break;
+          if (n === (tapado ? 4 : 1) || (n && performance.now() - t0 > 8)) break;
           q.p = q.p.filter((p) => !estrenados.has(p) && renderer.info.programs.includes(p)); if (!q.p.every((p) => p.isReady())) continue;
           faltan.delete(q); if (!q.p.length || ![q.o.material].flat().includes(q.m)) continue;
           for (const p of q.p) { p.getUniforms(); estrenados.add(p); } dibuja(q); n++;
@@ -500,22 +502,42 @@ export function crearVisor(opts = {}) {
       renderer.setRenderTarget(antes);
       // Un equipo muy lento no espera a estrenarlo todo: lo que falte, al verse
       if (!desde && !cola.length && [...faltan].every((q) => q.p.every((p) => p.isReady()))) desde = t0;
-      if (cola.length || (faltan.size && !(desde && t0 - desde > 1200))) { setTimeout(vuelta, 4); return; }
+      const sigo = cola.length || (faltan.size && !(desde && t0 - desde > 1200)); if (!sigo) faltan.clear();
+      alPasar();
+      if (sigo) { setTimeout(vuelta, tapado ? 4 : 24); return; }
       if (aviso) gl.deleteSync(aviso);
       alAcabar();
     };
     vuelta();
+    return {          // lo que falta: algo que no cuelga de esa escena (el cielo, el posproceso), algo ya compilado que solo espera turno para estrenarse, o una pieza
+      fuera: (e) => cola.some((q) => q.e !== e) || [...faltan].some((q) => q.e !== e),
+      turno: () => cola.length > 0 || [...faltan].some((q) => q.p.every((p) => p.isReady())),
+      pieza() { const M = new Set(cola.map((q) => q.m)), P = new Set([...faltan].flatMap((q) => q.p)); return (o) => [o.material].flat().some((m) => m && (M.has(m) || programasDe(m).some((p) => P.has(p)))); },
+    };
   }
+  const apartados = new Map();          // piezas que esperan su sombreador sin pintarse, con sus capas
   function preparar() {
     const mio = ++turno; listo = false; saltoDesde = performance.now(); root.classList.add('saltando');
     // Si se llega a un planeta, se hornea antes que los demás (el horno de planetas.js atiende por orden de llegada)
     const asa = focus?.asa; asa?.preparar?.(renderer, { sincrono: false, cara: 512 });
-    let desde = 0, compilado = false;
-    compila([scene, efectos], { sigue: () => mio === turno, alAcabar: () => { compilado = true; } });
+    let desde = 0, compilado = false; apartados.clear();
+    const falta = compila([scene, efectos], {
+      sigue: () => mio === turno, alAcabar: () => { compilado = true; },
+      alPasar: () => { if (!apartados.size) return; const f = falta.pieza(); for (const [o, capas] of apartados) if (!f(o)) { o.layers.mask = capas; apartados.delete(o); } },
+    });
+    // Hay mundos raros con un sombreador que en Windows tarda segundos. Si no es el que se viene a ver, pasado un segundo no se le espera más: se queda sin pintar y entra en cuanto está
+    const sinEsperar = (ms) => {
+      if (ms < 1000 || falta.fuera(scene) || (ms < 2000 && falta.turno())) return false;
+      const lejos = new Set(), aparte = [], f = falta.pieza(); let bien = true;
+      for (const b of sys.bodies) if (b.tipo === 'planeta') b.object3D.traverse((o) => { if (b !== focus) lejos.add(o); else if (o.name.startsWith('luna:')) o.traverse((q) => lejos.add(q)); });
+      scene.traverse((o) => { if (bien && o.material && f(o)) { if (lejos.has(o)) aparte.push(o); else bien = false; } });
+      if (bien) for (const o of aparte) { apartados.set(o, o.layers.mask); o.layers.mask = 0; }
+      return bien;
+    };
     const mira = () => {
       if (disposed || mio !== turno) return;
       const ya = performance.now();
-      if (!compilado && ya - saltoDesde < 12000) { setTimeout(mira, 12); return; }
+      if (!compilado && ya - saltoDesde < 12000 && !sinEsperar(ya - saltoDesde)) { setTimeout(mira, 12); return; }
       if (asa && asa.listo === false && ya - (desde ||= ya) < 1500) { setTimeout(mira, 20); return; }
       listo = true; marca = 0;
     };

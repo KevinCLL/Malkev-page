@@ -101,5 +101,5 @@ void main() {
     renderer.setRenderTarget(rt); renderer.autoClear = auto;
     U.uPant.value = rtAO2.texture; U.uPantPar.value.set(1 / W, 1 / H, 1, 1);
   }
-  return { pasar, apagar() { U.uPantPar.value.z = 0; }, get profundidad() { return rtProf?.depthTexture ?? null; }, get ao() { return rtAO2?.texture ?? null; }, get ancho() { return w; }, get alto() { return h; }, dispose() { soltar(); mGTAO.dispose(); mSuave.dispose(); matProf.dispose(); quad.dispose(); } };
+  return { pasar, internos: [mGTAO, mSuave], matProf, apagar() { U.uPantPar.value.z = 0; }, get profundidad() { return rtProf?.depthTexture ?? null; }, get ao() { return rtAO2?.texture ?? null; }, get ancho() { return w; }, get alto() { return h; }, dispose() { soltar(); mGTAO.dispose(); mSuave.dispose(); matProf.dispose(); quad.dispose(); } };
 }

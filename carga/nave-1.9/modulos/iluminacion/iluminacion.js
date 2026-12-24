@@ -13,6 +13,7 @@
 //
 // Funciona en cualquier escena de Three.js r160; si se le da el plano de la nave (ver nave.js) la luz respeta
 // además muros, puertas y ventanas. La API completa está en README.md.
+import * as THREE from 'three';
 import { crearPostproceso, GRADACIONES, PERFILES_SALA, NEUTRO, resolverGradacion, rectaDeColor } from './postproceso.js';
 import { crearMotor, crearPlano, planoGenerico } from './motor.js';
 import { materiales, RECETAS } from './materiales.js';
@@ -20,7 +21,7 @@ import { crearAire, holograma, polvo, volumetricos } from './volumetricos.js';
 import { NIVELES, RASGOS, nivel, nombreNivel, rasgos } from './niveles.js';
 import { U, CAPAS, parchear, quitarParche, tieneParche, asegurarPosMundo, cadaMaterial, esPBR } from './parches.js';
 
-export const VERSION = '2.4.0';
+export const VERSION = '2.5.0';
 
 const motores = new Map();          // escena → pipeline
 let ultima = null;
@@ -36,6 +37,9 @@ let ultima = null;
  *   plano, luces, puertas, estructura,
  *   claraboya, sol, espejo, sinRebote       ver motor.js (en la nave los rellena nave.js)
  *   hornear   true: calcula el rebote ya mismo, bloqueando; false: a trocitos en los siguientes frames (por defecto)
+ *   horno     luz rebotada y fotos ya hechas (exportarHorno), o una promesa; si no son de este plano, se calculan
+ *   variables ids de las salas cuya foto hay que repetir en cada visita, porque lo que se ve desde ellas cambia
+ *   autoHorno false: no se rehace el rebote solo cuando llegan muebles nuevos
  * @returns pipeline { frame, update, render, setNivel, set, setSala, setGradacion, setPerfil, setVista, registrar,
  *                     motor, hornear, nivel, rasgos, perfiles, perfilActual, dispose }
  */
@@ -68,10 +72,42 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
   p.motor = motor;
   /** Vuelve a calcular el rebote y las fotos de reflejo (tras mover muebles). Devuelve una promesa. */
   p.hornear = o => motor.hornear(o);
+  /** Pone al día materiales y luces cuando la escena ha cambiado (se ha montado un módulo). Sin nada nuevo no cuesta ni un milisegundo. */
+  p.revisar = () => motor.escanear();
+  /**
+   * Materiales de los pases, que no cuelgan de ninguna pieza de la escena: [{ material, tipo }].
+   * tipo: 'imagen' se pinta en un búfer · 'pantalla' en el lienzo · 'mallas' sustituye al de las piezas (sueltas, con instancias, con
+   * instancias de colores o con esqueleto).
+   */
+  p.internos = () => [...motor.internos(), ...p.propios()];
+  let taller = null;
+  /** Pide los programas de los pases sin pintar nada: sin esto cada uno se compila en su primer uso, con la página parada. */
+  p.pedirInternos = () => {
+    if (!taller) {
+      taller = { geo: new THREE.PlaneGeometry(), cam: new THREE.PerspectiveCamera(), rt: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) };
+      taller.hueso = new THREE.SkinnedMesh(taller.geo.clone()); const n = taller.geo.attributes.position.count;
+      taller.hueso.geometry.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4), 4)); taller.hueso.geometry.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+    }
+    const { geo, cam, hueso } = taller, rt = renderer.getRenderTarget();
+    try {
+      for (const donde of ['imagen', 'pantalla']) {
+        const s = new THREE.Scene();
+        for (const { material: m, tipo } of p.internos()) {
+          if ((tipo === 'pantalla') !== (donde === 'pantalla')) continue;
+          s.add(new THREE.Mesh(geo, m));
+          if (tipo !== 'mallas') continue;
+          const varias = new THREE.InstancedMesh(geo, m, 1), deColores = new THREE.InstancedMesh(geo, m, 1); deColores.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+          hueso.material = m; s.add(varias, deColores, hueso);
+        }
+        if (s.children.length) { renderer.setRenderTarget(donde === 'imagen' ? taller.rt : null); renderer.compile(s, cam); }
+      }
+    } finally { renderer.setRenderTarget(rt); }
+  };
   /** Compila en segundo plano los shaders del nivel actual, para que el primer frame no dé un tirón. */
   p.preparar = async () => {
     // una sola variante de cada material: HDR lineal en alto y ultra (también fotos y espejo), la de pantalla en bajo y medio
     const rt = renderer.getRenderTarget();
+    p.pedirInternos();
     renderer.setRenderTarget(p.rasgos.hdr ? p.objetivoHDR() : null);
     try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(rt); }
     // (compileAsync de Three avisa por consola si falta la extensión y falla si entretanto se libera un material)
@@ -81,8 +117,17 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
     const listos = () => { const l = renderer.info.programs; for (let i = l.length - 1; i >= 0; i--) if (!l[i].isReady()) return false; return true; };
     await new Promise(r => { const mirar = () => (listos() ? r() : setTimeout(mirar, 12)); mirar(); });
   };
+  /**
+   * Calcula la luz rebotada y las fotos de los reflejos con la escena tal como está y las devuelve para guardarlas (guardado.js):
+   * con `opts.horno` se ponen en su sitio en unos milisegundos. Hay que llamarlo con el nivel en alto o ultra.
+   */
+  p.exportarHorno = async () => {
+    motor.escanear(); await motor.hornear({ forzar: true, inmediato: true });
+    while (motor.fotografiar(6)) await new Promise(r => setTimeout(r));
+    return { ...motor.sondas.exportar(), fotos: await motor.reflejos.exportar() };
+  };
   const cerrar = p.dispose;
-  p.dispose = () => { cerrar(); if (motores.get(scene) === p) motores.delete(scene); if (ultima === p) ultima = null; };
+  p.dispose = () => { cerrar(); if (taller) { taller.geo.dispose(); taller.hueso.geometry.dispose(); taller.rt.dispose(); taller = null; } if (motores.get(scene) === p) motores.delete(scene); if (ultima === p) ultima = null; };
   motores.set(scene, p); ultima = p;
   scene.updateMatrixWorld(); motor.escanear(); motor.luces.actualizar({ maxVis: 99 });
   motor.hornear({ inmediato: opts.hornear === true });

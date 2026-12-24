@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { COMUN, SANO } from './glsl.js';
 import { MURO, SUELO, VENTANA, PUERTA } from './plano.js';
+import { huellaPlano, guardarRayos, abrirRayos } from './guardado.js';
 
 const ANCHO_RAYOS = 512;
 const VERT = 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
@@ -228,7 +229,8 @@ export function crearSondas(renderer, scene, plano, uniformes, { NY = 3, NR = 12
     t.texture.userData = { rendimiento: { ignorar: true } };
     return t;
   });
-  let act = 0, listo = false, tarea = null, alTerminar = [], pases = 0;
+  let act = 0, listo = false, tarea = null, alTerminar = [], pases = 0, porCebar = 0, datos = null, esperando = false;
+  const huella = huellaPlano(plano, { NR, NY, claraboya, solDir });
 
   function flotante(datos, w, h) { const t = new THREE.DataTexture(datos, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 
@@ -276,8 +278,7 @@ export function crearSondas(renderer, scene, plano, uniformes, { NY = 3, NR = 12
     orden.forEach((viejo, i) => { nuevo[viejo] = i; });
     const viejas = sondas.slice(); orden.forEach((viejo, i) => { sondas[i] = viejas[viejo]; });
     for (let c = 0; c < relleno.length; c++) { if (relleno[c] >= 0) relleno[c] = nuevo[relleno[c]]; if (celda[c] >= 0) celda[c] = nuevo[celda[c]]; }
-    const N = sondas.length, filas = Math.ceil(N * NR / ANCHO_RAYOS), tramos = new Map();
-    sondas.forEach((q, i) => { const f0 = Math.floor(i * NR / ANCHO_RAYOS), f1 = Math.floor(((i + 1) * NR - 1) / ANCHO_RAYOS) + 1, t = tramos.get(q[3]); if (t) { t[0] = Math.min(t[0], f0); t[1] = Math.max(t[1], f1); } else tramos.set(q[3], [f0, f1]); });
+    const N = sondas.length, filas = Math.ceil(N * NR / ANCHO_RAYOS);
     const pos = new Float32Array(ANCHO_RAYOS * filas * 4), alb = new Uint8Array(ANCHO_RAYOS * filas * 4), emi = new Float32Array(ANCHO_RAYOS * filas * 4);
     let cuenta = 0;
     for (let i = 0; i < N; i++) {
@@ -304,7 +305,13 @@ export function crearSondas(renderer, scene, plano, uniformes, { NY = 3, NR = 12
     }
     const ind = new Float32Array(COLS * ROWS * NY * 4);
     for (let c = 0; c < relleno.length; c++) ind.set([relleno[c], puertaDe[c] + 1, celda[c] >= 0 ? 1 : 0.35, 0], c * 4);
-    // cambio de texturas de una vez
+    poner({ pos, alb, emi, ind, sondas, filas });
+    alTerminar.splice(0).forEach(f => f({ sondas: N, rayos: N * NR }));
+  }
+  /** Cambia las texturas de una vez. Los primeros rebotes se hacen al pintar: aquí obligarían a esperar a su sombreador. */
+  function poner(q) {
+    const { pos, alb, emi, ind, sondas, filas } = datos = q, N = sondas.length, tramos = new Map();
+    sondas.forEach((s, i) => { const f0 = Math.floor(i * NR / ANCHO_RAYOS), f1 = Math.floor(((i + 1) * NR - 1) / ANCHO_RAYOS) + 1, t = tramos.get(s[3]); if (t) { t[0] = Math.min(t[0], f0); t[1] = Math.max(t[1], f1); } else tramos.set(s[3], [f0, f1]); });
     for (const t of [tPos, tAlb, tEmi, tInd]) t?.dispose();
     tPos = flotante(pos, ANCHO_RAYOS, filas); tEmi = flotante(emi, ANCHO_RAYOS, filas); tInd = flotante(ind, COLS, ROWS * NY);
     tAlb = new THREE.DataTexture(alb, ANCHO_RAYOS, filas, THREE.RGBAFormat, THREE.UnsignedByteType); tAlb.minFilter = tAlb.magFilter = THREE.NearestFilter; tAlb.needsUpdate = true;
@@ -312,10 +319,10 @@ export function crearSondas(renderer, scene, plano, uniformes, { NY = 3, NR = 12
     nSondas = N; infoSondas = sondas; tramosSala = tramos;
     mRad.uniforms.tPos.value = tPos; mRad.uniforms.tAlb.value = tAlb; mRad.uniforms.tEmi.value = tEmi;
     mInt.uniforms.tInd.value = tInd; mInt.uniforms.tRad.value = rtRad.texture;
-    const primera = !listo; listo = true;
-    for (let i = 0; i < (primera ? 10 : 4); i++) pasar(primera && i < 2 ? 1 : 0.75);
-    alTerminar.splice(0).forEach(f => f({ sondas: N, rayos: N * NR }));
+    porCebar = listo ? 4 : 10; listo = true;
   }
+  // si no se ha pintado nada (al cargar, la nave cambia renderer.render por otro que sólo compila), siguen pendientes
+  function cebar() { const n = porCebar, f = renderer.info.render.frame; porCebar = 0; for (let i = 0; i < n; i++) pasar(n > 4 && i < 2 ? 1 : 0.75); if (renderer.info.render.frame === f) porCebar = n; }
 
   /* --- pases de GPU --- */
   const base = { uLuz: uniformes.uLuz, uVis: uniformes.uVis, uGI: { value: null }, uPlano: uniformes.uPlano, uRejilla: uniformes.uRejilla, uTamVis: uniformes.uTamVis, uOrigen: uniformes.uOrigen, uSol: uniformes.uSol, uSolDir: uniformes.uSolDir };
@@ -404,6 +411,7 @@ void main() {
   /** Un rebote más. `salas` (iterable de números de sala) limita el cálculo a esas; sin él, toda la nave. */
   function pasar(mezcla = 1, salas = null) {
     if (!listo) return;
+    if (porCebar) return cebar();
     const rt = renderer.getRenderTarget(), auto = renderer.autoClear;
     renderer.autoClear = false;
     mRad.uniforms.uGI.value = gi[act].texture; quad.material = mRad;
@@ -436,13 +444,26 @@ void main() {
     },
     /** Avanza el horneado pendiente unos milisegundos. */
     avanzar(ms = 3) {
-      if (!tarea) return false;
+      if (!tarea) return esperando;
       const t0 = performance.now();
       do { if (tarea.next().done) { tarea = null; break; } } while (performance.now() - t0 < ms);
       return !!tarea;
     },
-    pasar, estructura: est, internos: [mRad, mInt],
-    get listo() { return listo; }, get horneando() { return !!tarea; }, get total() { return nSondas; }, get sondas() { return infoSondas; }, get pases() { return pases; }, get textura() { return gi[act].texture; },
+    estructura: est, pasar,
+    /** Los primeros rebotes, si faltan por hacer. */
+    cebar() { if (porCebar) cebar(); },
+    /** Lo que se guarda para no volver a lanzar los rayos: { huella, rayos }. */
+    exportar() { return listo ? { huella, rayos: guardarRayos(datos, dirs, NR) } : null; },
+    /** Pone lo guardado en su sitio. false si es de otro plano (o está mal) y hay que hornear. */
+    importar(h) {
+      if (h?.huella !== huella) return false;
+      try { poner(abrirRayos(h.rayos, dirs, NR, ANCHO_RAYOS)); } catch (e) { console.warn('[iluminación] horno', e); return false; }
+      tarea = null; alTerminar.splice(0).forEach(f => f({ sondas: nSondas, rayos: nSondas * NR, guardado: true })); return true;
+    },
+    get internos() { return [mRad, mInt]; },
+    get listo() { return listo; }, get horneando() { return esperando || !!tarea; },
+    /** true mientras se lee la luz guardada. */
+    set esperando(v) { esperando = v; }, get total() { return nSondas; }, get sondas() { return infoSondas; }, get pases() { return pases; }, get textura() { return gi[act].texture; },
     set cielo(c) { mRad.uniforms.uCielo.value.set(c); },
     NR, NY,
     dispose() {

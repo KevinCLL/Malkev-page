@@ -485,3 +485,9 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 @media (pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:480px){
   html #mini{display:none!important}               /* en línea: el módulo del plano lo vuelve a enseñar */
 }
+
+/* ---------- 14 · Paneles largos ---------- */
+/* lo que queda por debajo del borde no se maqueta ni se pinta hasta que se baja: abrir el tablero o una entrada larga daba un salto */
+html :is(.lg-logro,.lg-entrada){content-visibility:auto;contain-intrinsic-size:auto 96px}
+html .lg-entrada{contain-intrinsic-size:auto 170px}
+html .bx-prose>:is(p,ul,ol,h2,h3,h4,pre,table,blockquote,figure){content-visibility:auto;contain-intrinsic-size:auto 5em;overflow-clip-margin:8px}

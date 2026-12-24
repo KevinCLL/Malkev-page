@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-24T17:38:07",
+ "construida": "2026-12-24T18:02:27",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,7 +7,7 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-12-24T14:59:16"
+   "modificado": "2026-12-24T17:55:43"
   },
   "audio-nave": {
    "ficheros": 1,
@@ -38,8 +38,8 @@
    "modificado": "2026-12-24T17:33:10"
   },
   "iluminacion": {
-   "ficheros": 17,
-   "modificado": "2026-12-24T17:14:39"
+   "ficheros": 18,
+   "modificado": "2026-12-24T17:52:28"
   },
   "intro": {
    "ficheros": 6,
@@ -67,7 +67,7 @@
   },
   "orbitas": {
    "ficheros": 12,
-   "modificado": "2026-12-24T17:20:32"
+   "modificado": "2026-12-24T17:45:03"
   },
   "ordenador-abordo": {
    "ficheros": 2,
@@ -98,16 +98,16 @@
    "modificado": "2026-11-06T21:32:05"
   },
   "sala-maquinas": {
-   "ficheros": 15,
-   "modificado": "2026-12-24T17:08:18"
+   "ficheros": 16,
+   "modificado": "2026-12-24T18:01:08"
   },
   "sistemas-estelares": {
    "ficheros": 13,
-   "modificado": "2026-12-24T17:32:11"
+   "modificado": "2026-12-24T17:53:06"
   },
   "superficies": {
    "ficheros": 3,
-   "modificado": "2026-12-24T14:53:20"
+   "modificado": "2026-12-24T17:39:24"
   },
   "tripulacion": {
    "ficheros": 7,
@@ -131,20 +131,12 @@
   "modulos/kallax-3d/kallax-3d.js",
   "integracion.js",
   "modulos/recreativas/sala-recreativa.js",
-  "modulos/iluminacion/montaje.js",
-  "modulos/iluminacion/montaje.js",
-  "modulos/iluminacion/sondas.js",
-  "modulos/iluminacion/reflejos.js",
   "universo-3d/universo.js",
-  "modulos/iluminacion/texturas.js",
-  "modulos/iluminacion/texturas.js",
-  "modulos/iluminacion/texturas.js",
-  "modulos/iluminacion/texturas.js",
-  "modulos/iluminacion/texturas.js",
-  "modulos/iluminacion/texturas.js",
   "modulos/libreria-3d/libreria-3d.js",
   "modulos/sala-cine/sala-cine.js",
   "modulos/sala-cine/sala-cine.js",
+  "index.html",
+  "index.html",
   "index.html",
   "index.html",
   "index.html",
@@ -180,5 +172,5 @@
  ],
  "omitidas": {},
  "canon": "canon: 138 cambios hechos en 38 ficheros, 19 ya estaban, 0 saltados",
- "precargas": 180
+ "precargas": 185
 }
