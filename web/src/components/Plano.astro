@@ -1,0 +1,105 @@
+---
+/**
+ * El plano de la nave visto desde arriba, para entrar en cada estancia: con la proa a la derecha y,
+ * en el móvil, hacia arriba. Sale del mismo layout.json que la nave en 3D (en metros), así que si
+ * allí aparece una sala nueva, aquí también.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DIR_MODULOS } from '../lib/modulos';
+import { NAVE_UNIFICADA, salas } from '../lib/salas';
+
+interface Rect { x: number; z: number; width: number; depth: number }
+interface Planta {
+  rooms: (Rect & { id: string; name: string })[];
+  doors: Rect[];
+  windowList: { x0: number; x1: number; z0: number; z1: number }[];
+}
+const fichero = join(DIR_MODULOS, NAVE_UNIFICADA, 'layout.json');
+const planta: Planta | null = existsSync(fichero) ? JSON.parse(readFileSync(fichero, 'utf8')) : null;
+
+// Lo que abarca el dibujo, en metros: la nave, los motores a popa y la punta de la proa.
+const marco = { x: -10, z: -2, l: 86, a: 28 };
+const estilo = ({ x, z, width, depth }: Rect) =>
+  `--x:${((x - marco.x) / marco.l) * 100}%;--l:${(width / marco.l) * 100}%;--z:${((z - marco.z) / marco.a) * 100}%;--a:${(depth / marco.a) * 100}%`;
+
+const estancias = planta?.rooms.map((r) => {
+  const sala = salas.find((s) => s.nave === `sala=${r.id}` || s.slug === r.id);
+  // El puente es esta misma portada: su estancia abre la nave en 3D.
+  const ruta = sala && sala.ruta !== '/' ? sala.ruta : `/nave#sala=${r.id}`;
+  return { ...r, ruta, icono: sala?.icono, aqui: sala?.ruta === '/' };
+});
+---
+{planta && (
+  <div class="plano">
+    <svg viewBox={`${marco.x} ${marco.z} ${marco.l} ${marco.a}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="plano-casco"><stop offset="0" stop-color="#150e2b" /><stop offset="1" stop-color="#2a1c52" /></linearGradient>
+        <radialGradient id="plano-llama"><stop offset="0" stop-color="#7fd6ff" /><stop offset=".45" stop-color="#b59bff" stop-opacity=".5" /><stop offset="1" stop-color="#b59bff" stop-opacity="0" /></radialGradient>
+      </defs>
+      {[4.5, 12, 19.5].map((z) => (
+        <>
+          <ellipse class="llama" cx="-4" cy={z} rx="6" ry="1.5" fill="url(#plano-llama)" />
+          <rect class="motor" x="-4" y={z - 2} width="5" height="4" rx=".9" />
+        </>
+      ))}
+      <path class="fuselaje" d="M2-1H66Q72-1 75 12 72 25 66 25H2Q-1.5 25-1.5 21.5V2.5Q-1.5-1 2-1Z" fill="url(#plano-casco)" />
+      {planta.doors.map((p) => (
+        <rect class="puerta" {...(p.width > p.depth ? { x: p.x, y: p.z + p.depth / 2 - 0.2, width: p.width, height: 0.4 } : { x: p.x + p.width / 2 - 0.2, y: p.z, width: 0.4, height: p.depth })} />
+      ))}
+      {planta.windowList.map((v) => (
+        <rect class="ventanal" {...(v.x1 - v.x0 > v.z1 - v.z0 ? { x: v.x0, y: (v.z0 + v.z1) / 2 - 0.25, width: v.x1 - v.x0, height: 0.5 } : { x: (v.x0 + v.x1) / 2 - 0.25, y: v.z0, width: 0.5, height: v.z1 - v.z0 })} />
+      ))}
+      {/* Luces de posición: roja a babor, verde a estribor y blanca en la proa */}
+      <circle class="luz" cx="68" cy="0.5" r=".45" fill="#ff5d5d" />
+      <circle class="luz" cx="68" cy="23.5" r=".45" fill="#5dff9b" />
+      <circle class="luz" cx="73.2" cy="12" r=".45" fill="#fff" />
+    </svg>
+    <ul>
+      {estancias!.map((e) => (
+        <li style={estilo(e)}>
+          <a href={e.ruta} class:list={{ pasillo: e.id === 'pasillo', aqui: e.aqui }}>
+            {e.icono && <span class="icono" aria-hidden="true">{e.icono}</span>}
+            <span>{e.name}</span>
+            {e.aqui && <span class="nota">Estás aquí</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+)}
+
+<style>
+  .plano { container-type: size; position: relative; aspect-ratio: 86 / 28; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .fuselaje { stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+  .motor { fill: #1b1236; stroke: var(--line); vector-effect: non-scaling-stroke; }
+  .llama { animation: respirar 3.4s ease-in-out infinite; }
+  .puerta { fill: var(--accent); opacity: 0.6; }
+  .ventanal { fill: var(--glow); }
+  .luz { animation: respirar 2.4s ease-in-out infinite; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { position: absolute; left: var(--x); width: var(--l); top: var(--z); height: var(--a); }
+  a {
+    width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: rgba(181, 155, 255, 0.08);
+    color: var(--text); text-align: center; text-decoration: none; text-wrap: balance; font: 600 clamp(11px, 1.25cqw, 13px)/1.25 var(--f-body);
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+  a:hover, a:focus-visible { background: rgba(181, 155, 255, 0.24); border-color: var(--accent); box-shadow: 0 0 18px rgba(181, 155, 255, 0.35); color: var(--text); }
+  .icono { color: var(--glow); font-size: 18px; line-height: 1.2; }
+  .pasillo { font: 600 10px var(--f-mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); background: rgba(7, 5, 15, 0.45); }
+  .aqui { border-color: rgba(127, 214, 255, 0.55); background: rgba(127, 214, 255, 0.1); }
+  .nota { font: 600 10px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--glow); }
+  @keyframes respirar { 50% { opacity: 0.4; } }
+
+  /* En el móvil, la nave de pie: la proa hacia arriba. */
+  @media (max-width: 720px) {
+    .plano { width: min(100%, 320px); margin: 0 auto; aspect-ratio: 28 / 60; }
+    svg { inset: 100cqh auto auto 0; width: 100cqh; height: 100cqw; transform: rotate(-90deg); transform-origin: 0 0; }
+    li { left: var(--z); width: var(--a); top: auto; bottom: var(--x); height: var(--l); }
+    a { font-size: 12px; }
+    .icono { font-size: 15px; }
+    .pasillo { writing-mode: vertical-rl; transform: rotate(180deg); }
+  }
+</style>
