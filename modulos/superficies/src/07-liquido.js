@@ -100,7 +100,7 @@ void main(){
     alpha=max(alpha,max(fres,fo))*smoothstep(0.0,0.10,prof);
     alpha=mix(alpha,1.0,smoothstep(120.0,700.0,dist));
   }
-  col=spAtmo(max(col,0.0),vW);
+  col=spAtmo(clamp(col,0.0,24.0),vW);
   gl_FragColor=vec4(col,alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

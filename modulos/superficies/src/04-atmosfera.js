@@ -61,7 +61,7 @@ vec3 spSky(vec3 dir){
   float hz=max(h,0.0);
   vec3 c=mix(uHorizon,uZenith,pow(hz,0.42));
   c=mix(c,uHorizon*0.82,clamp(-h*3.0,0.0,1.0));
-  float mu=max(dot(dir,uSunDir),0.0);
+  float mu=clamp(dot(dir,uSunDir),0.0,1.0); // con tope: con 1,05 elevado a 420 sale un destello infinito y el halo deja la pantalla en negro
   c+=uSunGlow*(pow(mu,5.0)*0.10+pow(mu,36.0)*0.16+pow(mu,420.0)*0.5);
   c+=uSunset*exp(-abs(h)*5.0)*pow(mu*0.5+0.5,3.5);
   return c;
@@ -188,10 +188,10 @@ function parchear(mat, U, clave, o = {}) {
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);
     if (o.emis) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emis);
-    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);reflectedLight.directSpecular*=spSombraNube(vSpWorld);\n' + (o.luz || '');
+    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);reflectedLight.directSpecular=min(reflectedLight.directSpecular*spSombraNube(vSpWorld),vec3(12.0));\n' + (o.luz || '');
     if (!o.sinLampara) luz += '\nreflectedLight.directDiffuse+=spLampara(vSpWorld,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);';
     fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + luz);
-    fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=spAtmo(outgoingLight,vSpWorld);\n#include <opaque_fragment>');
+    fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=clamp(spAtmo(outgoingLight,vSpWorld),0.0,48.0);\n#include <opaque_fragment>');
     sh.vertexShader = vs; sh.fragmentShader = fs;
     mat.userData.shader = sh;
   };

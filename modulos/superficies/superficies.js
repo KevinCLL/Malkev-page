@@ -1004,7 +1004,7 @@ vec3 spSky(vec3 dir){
   float hz=max(h,0.0);
   vec3 c=mix(uHorizon,uZenith,pow(hz,0.42));
   c=mix(c,uHorizon*0.82,clamp(-h*3.0,0.0,1.0));
-  float mu=max(dot(dir,uSunDir),0.0);
+  float mu=clamp(dot(dir,uSunDir),0.0,1.0); // con tope: con 1,05 elevado a 420 sale un destello infinito y el halo deja la pantalla en negro
   c+=uSunGlow*(pow(mu,5.0)*0.10+pow(mu,36.0)*0.16+pow(mu,420.0)*0.5);
   c+=uSunset*exp(-abs(h)*5.0)*pow(mu*0.5+0.5,3.5);
   return c;
@@ -1131,10 +1131,10 @@ function parchear(mat, U, clave, o = {}) {
     if (o.rough) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.rough);
     if (o.normal) fs = fs.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.normal);
     if (o.emis) fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + o.emis);
-    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);reflectedLight.directSpecular*=spSombraNube(vSpWorld);\n' + (o.luz || '');
+    let luz = 'reflectedLight.directDiffuse*=spSombraNube(vSpWorld);reflectedLight.directSpecular=min(reflectedLight.directSpecular*spSombraNube(vSpWorld),vec3(12.0));\n' + (o.luz || '');
     if (!o.sinLampara) luz += '\nreflectedLight.directDiffuse+=spLampara(vSpWorld,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb);';
     fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + luz);
-    fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=spAtmo(outgoingLight,vSpWorld);\n#include <opaque_fragment>');
+    fs = fs.replace('#include <opaque_fragment>', (o.final || '') + '\noutgoingLight=clamp(spAtmo(outgoingLight,vSpWorld),0.0,48.0);\n#include <opaque_fragment>');
     sh.vertexShader = vs; sh.fragmentShader = fs;
     mat.userData.shader = sh;
   };
@@ -1481,6 +1481,7 @@ function crearMapaLocal(campo, n = 256) {
   function update(cam, ms = 1.5) {
     const ni = Math.round(cam.x / paso), nj = Math.round(cam.z / paso);
     if (ci === null || Math.abs(ni - ci) > mitad || Math.abs(nj - cj) > mitad) {
+      if (ci !== null) for (let i = 0; i < n * n; i++) data[i * 4] = -1e4; // al saltar lejos, lo de antes no vale: mejor «sin dato» (agua honda, sin hierba) que alturas de otro sitio
       ci = ni; cj = nj; cola.length = 0;
       // de dentro afuera, para que lo cercano esté listo antes
       for (let r = 0; r < mitad; r++) { cola.push({ f: cj + r }); cola.push({ f: cj - r - 1 }); }
@@ -2641,7 +2642,7 @@ void main(){
     alpha=max(alpha,max(fres,fo))*smoothstep(0.0,0.10,prof);
     alpha=mix(alpha,1.0,smoothstep(120.0,700.0,dist));
   }
-  col=spAtmo(max(col,0.0),vW);
+  col=spAtmo(clamp(col,0.0,24.0),vW);
   gl_FragColor=vec4(col,alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -3456,7 +3457,7 @@ function crearMateriales(P, U, uPerfil) {
         vec3 cN=inverseTransformDirection(normal,viewMatrix); vec3 cV=normalize(vSpWorld-cameraPosition);
         float cF=pow(clamp(1.0-abs(dot(cN,cV)),0.0,1.0),4.0);
         vec3 dentro=vColor*uTinte*(0.30+0.9*pow(clamp(dot(refract(cV,cN,0.72),uSunDir),0.0,1.0),3.0)*uDia+0.55*cv);
-        outgoingLight+=dentro*(spSky(vec3(cV.x,abs(cV.y)+0.2,cV.z))*0.55+uHorizon*0.25);
+        outgoingLight+=dentro*(spSky(normalize(vec3(cV.x,abs(cV.y)+0.2,cV.z)))*0.55+uHorizon*0.25);
         outgoingLight+=spEspejo(cV,cN,0.05)*(0.10+0.90*cF);
         outgoingLight+=vColor*uTinte*vSpDat.y*(0.12+1.5*uNight)*(0.45+1.1*cv);` });
     m.userData.prof = guardar(profundidad(U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA }));

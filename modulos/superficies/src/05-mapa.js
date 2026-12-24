@@ -39,6 +39,7 @@ function crearMapaLocal(campo, n = 256) {
   function update(cam, ms = 1.5) {
     const ni = Math.round(cam.x / paso), nj = Math.round(cam.z / paso);
     if (ci === null || Math.abs(ni - ci) > mitad || Math.abs(nj - cj) > mitad) {
+      if (ci !== null) for (let i = 0; i < n * n; i++) data[i * 4] = -1e4; // al saltar lejos, lo de antes no vale: mejor «sin dato» (agua honda, sin hierba) que alturas de otro sitio
       ci = ni; cj = nj; cola.length = 0;
       // de dentro afuera, para que lo cercano esté listo antes
       for (let r = 0; r < mitad; r++) { cola.push({ f: cj + r }); cola.push({ f: cj - r - 1 }); }

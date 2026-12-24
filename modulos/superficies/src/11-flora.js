@@ -199,7 +199,7 @@ function crearMateriales(P, U, uPerfil) {
         vec3 cN=inverseTransformDirection(normal,viewMatrix); vec3 cV=normalize(vSpWorld-cameraPosition);
         float cF=pow(clamp(1.0-abs(dot(cN,cV)),0.0,1.0),4.0);
         vec3 dentro=vColor*uTinte*(0.30+0.9*pow(clamp(dot(refract(cV,cN,0.72),uSunDir),0.0,1.0),3.0)*uDia+0.55*cv);
-        outgoingLight+=dentro*(spSky(vec3(cV.x,abs(cV.y)+0.2,cV.z))*0.55+uHorizon*0.25);
+        outgoingLight+=dentro*(spSky(normalize(vec3(cV.x,abs(cV.y)+0.2,cV.z)))*0.55+uHorizon*0.25);
         outgoingLight+=spEspejo(cV,cN,0.05)*(0.10+0.90*cF);
         outgoingLight+=vColor*uTinte*vSpDat.y*(0.12+1.5*uNight)*(0.45+1.1*cv);` });
     m.userData.prof = guardar(profundidad(U, 'cristal', { uniforms: u, vertPars: PARS_OBJ_V, vertBegin: VERT_OBJ, mundo: MUNDO_PLANTA }));

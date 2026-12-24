@@ -31,12 +31,13 @@ window.vista = async (v) => {
   if (v.antes) await (0, eval)('(async()=>{' + v.antes + '})()');
   if (v.junto) { const j = [].concat(v.junto); window.pasos(v.previos ?? 40); console.log('[sp] ' + window.junto(...j)); }
   else if (v.bichos) console.log('[sp] ' + window.bestiario(v.lod || 0, v.fila || 4, v.giro ?? 2.2));
+  else if (v.mirador != null) { window.pasos(2); console.log('[sp] ' + window.ponerMirador(v.mirador, v.o || {})); }
   else if (v.cueva) console.log('[sp] ' + window.enCueva(...[].concat(v.cueva)));
   else if (v.cat) console.log('[sp] ' + window.catalogo(v.cat === true ? null : v.cat, v.lod || 0, v.fila || 8));
   else if (v.libre !== false) sup.debug.libre = { x: v.x ?? 0, z: v.z ?? 0, yaw: v.yaw ?? 0, pitch: v.pitch ?? -0.05, alt: v.alt ?? 1.7, y: v.y };
   else sup.debug.libre = null;
   const lim = performance.now() + 25000; let k = 0;
-  do { sup.update(v.dt ?? 1 / 30, { pintar: false }); k++; if (k % 8 === 0) await new Promise((r) => setTimeout(r)); } while ((sup.debug.terreno.pendientes > 0 || k < (v.pasos ?? 6)) && performance.now() < lim);
+  do { sup.update(v.dt ?? 1 / 30, { pintar: false }); k++; if (k % 8 === 0) await new Promise((r) => setTimeout(r)); } while ((sup.debug.terreno.pendientes > 0 || sup.debug.mapa.pendientes > 0 || k < (v.pasos ?? 6)) && performance.now() < lim);
   if (v.despues) await (0, eval)('(async()=>{' + v.despues + '})()');
   renderer.info.reset();
   const t0 = performance.now(); renderer.toneMappingExposure = sup.debug.exposicion ?? renderer.toneMappingExposure; pintar(); renderer.getContext().finish();
@@ -61,6 +62,20 @@ window.bestiario = (lod = 0, porFila = 4, yaw = 2.2) => {
 };
 // junto a un animal: la cámara se pone a d metros del primero de la especie k y lo mira
 window.junto = (k, d = 6, ang = 0.7, alt = 1.6, n = 0) => { const F = sup.debug.fauna, e = F?.especies[k]; if (!e) return 'no hay'; const G = e.gs.find((g) => g.modo !== 'dormido') || e.gs[0], i = G.m[n] || G.m[0], a = i.yaw + Math.PI / 2 + ang, x = i.x + Math.sin(a) * d, z = i.z + Math.cos(a) * d, hy = Math.max(sup.debug.campo.altura(x, z), sup.debug.campo.liquido ? 0.4 : -1e9), ym = i.y + (e.plan === 'tierra' ? e.alto * 0.5 : 0), y = e.plan === 'aire' || e.plan === 'bandada' || e.plan === 'flota' ? i.y - d * 0.25 : hy + alt; sup.debug.libre = { x, z, y, yaw: Math.atan2(x - i.x, z - i.z), pitch: Math.atan2(ym - y, d), alt: 0 }; return `${e.nombre} · ${e.latin} (${e.tipo}, ${e.alto.toFixed(1)} m) ${G.modo} en ${i.x.toFixed(0)},${i.y.toFixed(1)},${i.z.toFixed(0)} · ${G.m.length} animales`; };
+// miradores: puntos con buena vista (horizonte con relieve, primer término despejado, agua o anillos a la vista). Devuelve los n mejores, separados entre sí
+window.miradores = (n = 4, o = {}) => {
+  const c = sup.campo, P = sup.perfil, mar = c.liquido ? 0 : -1e9, sol = sup.debug.U.uSunDir.value, azSol = Math.atan2(-sol.x, -sol.z), u = sup.debug.cielo.uniforms;
+  let azEsp = null; if (u.uPadreOn.value > 0.5) { const d = u.uPadreC.value; azEsp = Math.atan2(-d.x, -d.z); } else if (u.uRingOn.value > 0.5) { const e = u.uRingN.value; azEsp = Math.atan2(-e.x, -e.z) + Math.PI / 2; }
+  const dif = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI), lista = []; let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (o.puntos || 220); i++) { const a = r() * 6.283, d = 45 + r() * (o.radio || 260), x = c.pad.x + Math.sin(a) * d, z = c.pad.z + Math.cos(a) * d, h = c.altura(x, z); if (h < mar + 0.9) continue; const ojo = h + 1.7;
+    for (let k = 0; k < 12; k++) { const yaw = k * Math.PI / 6; let pts = 0, agua = 0, sky = []; let tapa = false;
+      for (let q = -4; q <= 4; q++) { const y = yaw + q * 0.15, dx = -Math.sin(y), dz = -Math.cos(y); let m = -9; for (const D of [5, 11, 24, 50, 110, 230, 480, 900, 1500, 2300]) { const hh = Math.max(mar, c.altura(x + dx * D, z + dz * D)), e = Math.atan2(hh - D * D / 1.2e6 - ojo, D) * 57.3; if (D <= 24 && e > 1.5) tapa = true; if (D <= 11 && hh > ojo - 0.7) tapa = true; if (hh <= mar + 0.01 && D >= 24 && e > m) agua++; m = Math.max(m, e); } sky.push(m); }
+      if (tapa) continue; const med = sky.reduce((p, q) => p + q, 0) / 9, des = Math.sqrt(sky.reduce((p, q) => p + (q - med) ** 2, 0) / 9); pts += 3 * Math.exp(-(((med - (o.alto ?? 6)) / 4) ** 2)) + Math.min(2.2, des * 0.7) + Math.min(1.6, agua / 9);
+      const ds = dif(yaw, azSol); pts += ds < 0.45 ? -1 : ds < 1.4 ? 1 : ds < 2.3 ? 0.7 : 0; if (azEsp != null) pts += 2.4 * Math.max(0, Math.cos(yaw - azEsp)); lista.push({ x: +x.toFixed(1), z: +z.toFixed(1), yaw: +yaw.toFixed(2), pts }); } }
+  lista.sort((a, b) => b.pts - a.pts); const el = []; for (const v of lista) { if (el.every((e) => Math.hypot(e.x - v.x, e.z - v.z) > 50 || dif(e.yaw, v.yaw) > 0.9)) el.push(v); if (el.length >= n) break; } return el;
+};
+// v.mirador = k: pone la cámara en el k-ésimo mirador
+window.ponerMirador = (k = 0, o = {}) => { window._mir ??= window.miradores(8, o); const v = window._mir[k % window._mir.length]; if (!v) return 'sin miradores'; sup.debug.libre = { x: v.x, z: v.z, yaw: v.yaw + (o.yaw || 0), pitch: o.pitch ?? 0.02, alt: o.subir ?? 1.7 }; return `mirador ${k}: ${JSON.stringify(v)}`; };
 // cámara dentro de una cueva: k = número, sitio = boca | umbral | tunel | sala | lago | sima | salida | fondo | tesoro
 window.enCueva = (k = 0, sitio = 'boca', o = {}) => {
   const C = sup.debug.cuevas, c = C?.lista[k]; if (!c) return 'no hay cueva ' + k; const p = c.pl, T = p.tramos, A = c.A, B = c.B, L = c.poza; let x, z, f, tx, ty, tz;
