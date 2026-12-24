@@ -36,7 +36,7 @@ function recetaDe(v) {
     const r = v.relieve, s = v.suelo, D = {}, DC = {};
     const si = (k, d) => { if (r[k]) D[d] = 1; };
     si('cont', 'I_CONT'); si('plac', 'I_PLAC'); si('mont', 'I_MONT'); si('eros', 'I_EROS'); si('can', 'I_CAN'); si('terr', 'I_TERR'); si('dun', 'I_DUN');
-    si('pol', 'I_POL'); si('lin', 'I_LIN'); si('crat', 'I_CRAT'); si('fac', 'I_FAC'); si('cuenca', 'I_CUENCA');
+    si('pol', 'I_POL'); si('lin', 'I_LIN'); si('crat', 'I_CRAT'); si('fac', 'I_FAC'); si('cuenca', 'I_CUENCA'); si('irreg', 'I_IRREG');
     if (r.crat && r.mares) D.I_MARES = 1;
     if (r.vol?.v.length) D.I_VOL = Math.min(8, r.vol.v.length);
     if (r.jov?.length) D.I_JOV = Math.min(6, r.jov.length);
@@ -57,7 +57,7 @@ function recetaDe(v) {
         params: {
           uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov,
           uCont: V4(r.cont), uMont: V4(r.mont), uEros: V4(r.eros), uCrat: V4(r.crat), uCan: V4(r.can), uCanG: V4(r.canG?.c), uCanE: V4(r.canG?.e ?? [0, 1, 0, 0.1]),
-          uTerr: V4(r.terr), uDun: V4(r.dun), uViento: V3(r.viento ?? [1, 0, 0]), uLin: V4(r.lin), uVolA: r.vol?.a ?? 0,
+          uTerr: V4(r.terr), uDun: V4(r.dun), uViento: V3(r.viento ?? [1, 0, 0]), uLin: V4(r.lin), uVolA: r.vol?.a ?? 0, uIrreg: V4(r.irreg),
         },
       },
       color: {
@@ -116,7 +116,7 @@ class Tormentas {
       t += rng.range(0.045, 0.13);
     }
     this.u.uRayo.value[i].set(d.x, d.y, d.z, 0);
-    this.u.uRayoR.value[i].set(rng.range(0.022, 0.058) * (P.escala ?? 1), 0);
+    this.u.uRayoR.value[i].set(rng.range(0.028, 0.080) * (P.escala ?? 1), 0);
     this.act[i] = { t: 0, golpes, fin: t + 0.9 };
   }
   update(dt) {
@@ -217,7 +217,7 @@ class Cuerpo {
     } : {};
     this.uAn = uAn;
     this.rayos = v.rayos && !luna ? new Tormentas(semilla, v.rayos) : null;
-    const uAire = U(new THREE.Vector4(A.ocasoF ?? 0.3, A.fuerza > 0.02 ? Math.min(0.10, 0.02 + (A.H ?? 0.012) * 3) : 0, A.ambiente ?? A.fuerza * 0.06, v.brilloAgua ?? 1));
+    const uAire = U(new THREE.Vector4(A.ocasoF ?? Math.min(0.06, A.fuerza * 0.045), A.fuerza > 0.02 ? Math.min(0.08, 0.015 + (A.H ?? 0.007) * 3) : 0, A.ambiente ?? A.fuerza * 0.05, v.brilloAgua ?? 1));
     const uOcaso = U(extincion(A.ocaso)), uCielo = U(C3(A.color));
     const uCompa = (this.uCompa = U(new THREE.Vector4(1, 0, 0, 0))), uCompaCol = (this.uCompaCol = U(new THREE.Color(1, 1, 1)));
     const comunes = { ...com, uExpo: U(v.expo ?? 1.25), uListo: this.uListo, uRadG: U(radio), ...uAn, uAire, uOcaso, uCielo, uCompa, uCompaCol };
@@ -233,7 +233,7 @@ class Cuerpo {
       mat = new THREE.ShaderMaterial({
         vertexShader: PANT_VERT, fragmentShader: GAS_PANT_FRAG, defines: { ...defs },
         uniforms: {
-          ...comunes, uColor: U(null), uColMedio: U(cm), uBan: U(V4(G.ban)), uHexa: U(V4(G.hexa)), uEmis: U(C3(G.termico?.color ?? 0)), uEmisP: U(new THREE.Vector2(G.termico?.int ?? 0, G.termico?.blanco ?? 0)),
+          ...comunes, uColor: U(null), uColMedio: U(cm), uBan: U(V4(G.ban)), uHexa: U(V4(G.hexa)), uEmis: U(C3(G.termico?.color ?? 0)), uEmis2: U(caliente(G.termico?.color ?? 0)), uEmisP: U(new THREE.Vector2(G.termico?.int ?? 0, G.termico?.blanco ?? 0)),
           uGiro: U(new THREE.Vector4(G.viento ?? 0.05, 0.016, G.relieve ?? 1, 0)), uVort: U(lista4(G.vort.map((k) => [...k.dir, k.r]), 8)), uVortN: U(Math.min(8, G.vort.length)),
           ...(defs.RAYOS ? this.rayos.u : {}),
         },
@@ -254,7 +254,7 @@ class Cuerpo {
         uniforms: {
           ...comunes, uRelieve: U(null), uColor: U(null), uNubes: U(null), uColMedio: U(cm),
           uRel: U(new THREE.Vector4(v.bump, -9, 64, 0)), uForma: U(new THREE.Vector4(v.forma ?? 0, 0, 2, 0)),
-          uEmis: U(C3(v.emisor?.color ?? 0xff5a14)), uEmisP: U(new THREE.Vector2(v.emisor?.int ?? 1.6, v.emisor?.blanco ?? 1.2)),
+          uEmis: U(C3(v.emisor?.color ?? 0xff5a14)), uEmis2: U(caliente(v.emisor?.color ?? 0xff5a14)), uEmisP: U(new THREE.Vector2(v.emisor?.int ?? 1.6, v.emisor?.blanco ?? 1.2)),
           uCiuB: U(C3(v.ciudadB ?? 0xcfe0ff)), uMetal: U(V4(M?.a)), uMetal2: U(V4(M?.b)),
           uCloudRel: U(0), uNubS: U(new THREE.Vector2(v.nubes ? (v.nubes.sombra ?? 0.62) : 0, v.nubes?.alt ?? 0.01)),
           // Nombres de la v2, que leen otros módulos
@@ -291,14 +291,14 @@ class Cuerpo {
     }
 
     // Atmósfera
-    if (A.fuerza > 0.015 && !(luna && A.fuerza < 0.12)) {
-      const H = A.H ?? 0.012, Ra = 1 + Math.min(0.30, H * 6.5 + (A.capas?.length ? Math.max(...A.capas.map((c) => c.h + c.w * 2.5)) * 0.8 : 0));
+    if (A.fuerza > 0.015 && !v.forma && !(luna && A.fuerza < 0.12)) {
+      const H = A.H ?? 0.007, Ra = 1 + Math.min(0.30, H * 6.5 + (A.capas?.length ? Math.max(...A.capas.map((c) => c.h + c.w * 2.5)) * 0.8 : 0));
       const f = A.fuerza, col = C3(A.color), mie = C3(A.mieColor ?? A.color);
       const ma = guarda(new THREE.ShaderMaterial({
         vertexShader: AIRE_VERT, fragmentShader: AIRE_FRAG, defines: { PASOS: luna ? 5 : q.pasos }, ...PREMUL,
         uniforms: {
           uLightDir: com.uLightDir, uLightColor: com.uLightColor, uExpo: U((v.expo ?? 1.25) ** 0.5 * 1.1),
-          uDisp: U(new THREE.Vector3(col.r, col.g, col.b).multiplyScalar(f * 0.21)), uExt: U(extincion(A.ocaso).multiplyScalar(A.extF ?? 0.10 + 0.05 * f)),
+          uDisp: U(new THREE.Vector3(col.r, col.g, col.b).multiplyScalar(f * 0.075)), uExt: U(extincion(A.ocaso).multiplyScalar(A.extF ?? 0.012 + 0.034 * f)), uExtV: U(new THREE.Vector3(col.r, col.g, col.b).addScalar(0.04).multiplyScalar(f * 0.092)),
           uAtm: U(new THREE.Vector4(1 / H, Ra, A.g ?? 0.72, A.opaca ?? 1)), uMie: U(new THREE.Vector3(mie.r, mie.g, mie.b).multiplyScalar(f * (A.mie ?? 0.10))),
           uCapa: U(lista4((A.capas ?? []).map((c) => [c.h, c.w, c.i, c.noche ? 1 : 0]), 4)), uCapaC: U(listaC((A.capas ?? []).map((c) => c.color), 4)), uCapaN: U(Math.min(4, A.capas?.length ?? 0)),
         },
@@ -369,7 +369,7 @@ class Cuerpo {
     if (u.uRelieve) { u.uRelieve.value = d?.relieve?.texture ?? null; u.uRel.value.z = cara / 2; }
     if (this.nubes) { this.nubes.material.uniforms.uNubes.value = d?.nubes?.texture ?? null; }
     if (u.uNubes) u.uNubes.value = d?.nubes?.texture ?? null;
-    if (u.uForma) { u.uForma.value.z = Math.max(0, Math.log2(cara / 64)); u.uForma.value.w = d ? 1 : 0; }
+    if (u.uForma) { u.uForma.value.z = Math.max(0, Math.log2(cara / 40)); u.uForma.value.w = d ? 1 : 0; }
     if (!d) { this.uListo.value = 0; this.tCambio = -1; } else if (this.tCambio < 0) this.tCambio = reloj();
   }
 
@@ -381,7 +381,7 @@ class Cuerpo {
   }
 
   aurora(a) {
-    const N = this.q.seg * 2, F = 6, K = a.telones ?? 3, pos = new Float32Array((N + 1) * F * K * 3), idx = [];
+    const N = this.q.seg * 2, F = 6, K = this.q.parti > 0.9 ? 7 : this.q.parti > 0.4 ? 5 : 4, pos = new Float32Array((N + 1) * F * K * 3), idx = [];
     let p = 0;
     for (let k = 0; k < K; k++) {
       const b = p / 3;
@@ -392,7 +392,7 @@ class Cuerpo {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = this.guarda(new THREE.ShaderMaterial({
       vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.DoubleSide, ...SUMA,
-      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uEje: U(V3(a.eje)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int) },
+      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uEje: U(V3(a.eje)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int * 7 / K) },
     }));
     const o = new THREE.Mesh(g, m); o.name = 'aurora'; o.frustumCulled = false; o.renderOrder = 5;
     return o;
@@ -467,6 +467,12 @@ class Cuerpo {
 }
 
 const reloj = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Color de lo más caliente: amarillo para la lava normal, un tono claro del mismo color para la fantástica. */
+function caliente(hex) {
+  const c = C3(hex);
+  return c.r > c.g * 1.5 && c.r > c.b * 6 ? new THREE.Color().setRGB(1, 0.50, 0.10) : c.lerp(new THREE.Color(1, 1, 1), 0.55);
+}
 
 /** Color del atardecer -> extinción por canal: lo que falta en ese color es lo que el aire se queda. */
 function extincion(hex) {

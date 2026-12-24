@@ -42,7 +42,7 @@ vec3 vel(vec3 n){
   vec3 g1,g2;
   vec3 q=vec3(n.x,n.y*mix(1.9,1.0,polo),n.z)*uTur.y;
   snG(q+uSem,g1);snG(q*2.4+uSem.zxy,g2);
-  vec3 e=(cross(n,g1)*0.55+cross(n,g2)*0.30)*uTur.x*mix(borde,1.9,polo);
+  vec3 e=(cross(n,g1)*0.050+cross(n,g2)*0.036)*uTur.x*mix(borde,2.4,polo);
 #ifdef I_VORT
   for(int i=0;i<I_VORT;i++){
     vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
@@ -62,7 +62,7 @@ void main(){
   vec3 n=normalize(dirCubo(uCara,vUv));
   vec3 m=n;
   for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
-  float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.2,m.z)*uTur.y*1.6+uSem,5)*0.38*uTur.z;
+  float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,6)*0.30*uTur.z;
   float i0=floor(b),f=b-i0;
   float w=uGa2.y;
   vec3 c=mix(color1(i0),color1(i0+1.0),smoothstep(1.0-w,1.0,f));
@@ -74,7 +74,7 @@ void main(){
   vec3 cm=(uGas[0]+uGas[1]+uGas[2]+uGas[3]+uGas[4])*0.2;
   c=mix(cm,c,uGa2.x);
   c*=1.0+(su-0.5)*0.34*uGa2.x+fi*0.30*uTur.z+fi2*0.12*uTur.z;
-  float al=sat(lum(c)*0.75+0.25*su+fi*0.25);
+  float al=sat(0.42+(lum(c)-lum(cm))*0.9+(su-0.5)*0.34+fi*0.36);
   float torm=smoothstep(0.12,0.45,fi2+0.3*uTur.x)*smoothstep(0.55,0.2,lum(c));
   // polos
   float po=smoothstep(0.62,0.95,abs(n.y)+fi2*0.05);
@@ -109,7 +109,7 @@ void main(){
   if(uGa2.z>0.0){
     float ci=fbm(vec3(m.x*2.2,m.y*11.0,m.z*2.2)+uSem*1.9,6);
     float zo=smoothstep(0.05,0.35,fbm(n*1.5+uSem*0.8,3));
-    float k=smoothstep(0.16,0.42,ci)*zo*uGa2.z;
+    float k=smoothstep(0.24,0.50,ci)*zo*uGa2.z;
     c=mix(c,vec3(0.92,0.95,1.0),k);al=max(al,k);
   }
   c=mix(c,uGas[4],uGa2.w*0.5);
@@ -139,7 +139,7 @@ vec3 giro(vec3 n){
 vec3 arrastre(vec3 m,float amp){
   for(int i=0;i<9;i++){
     vec3 g1,g2;snG(m*1.7+uSem,g1);snG(m*4.3+uSem.zxy,g2);
-    m=normalize(m+(cross(m,g1)*0.050+cross(m,g2)*0.016)*amp*sign(m.y+0.02));
+    m=normalize(m+(cross(m,g1)*0.019+cross(m,g2)*0.0075)*amp*sign(m.y+0.02));
   }
   return m;
 }

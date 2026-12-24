@@ -653,8 +653,9 @@ function gravityLabel(g) {
 /*  Aspecto: cada tipo tiene varias variantes bien distintas            */
 /* ================================================================== */
 
-const col = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, l))).getHex();
-const hsl = (hex) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 });
+// Tono, saturación y luz en sRGB, que es como se eligen los colores a ojo (three.js usaría el espacio lineal)
+const col = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, l)), THREE.SRGBColorSpace).getHex();
+const hsl = (hex) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
 /** Mueve un color: matiz, saturación (×) y luz (×). */
 const tinte = (hex, dh = 0, ks = 1, kl = 1) => { const c = hsl(hex); return col(c.h + dh, c.s * ks, c.l * kl); };
 const mezcla = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
@@ -689,7 +690,7 @@ function base(tipo, r) {
       agua: [0x06183a, 0x1f6f8f, 0x4fb08a], aguaP: [0, 0.4, 0, 0], bio: null, clima: null, hielo: [0, 1, 0.1, 0], hieloCol: 0xeef4ff, jovR: 0,
     },
     bump: r.range(0.045, 0.075), oceano: 0, brilloAgua: 1, expo: 1.3,
-    nubes: null, atm: { color: 0x8fa8ff, fuerza: 0, H: 0.012, ocaso: 0xffa060, mie: 0.1, capas: [] },
+    nubes: null, atm: { color: 0x8fa8ff, fuerza: 0, H: 0.007, ocaso: 0xffa060, mie: 0.1, capas: [] },
     anillos: [], vol: null, rayos: null, auroras: null, penachos: null, trafico: null, metal: null, emisor: null, gasP: null,
     spin: r.range(0.025, 0.07), tilt: r.range(-0.45, 0.45), forma: 0, achatado: 0, colorMedio: 0x777777,
   };
@@ -697,7 +698,7 @@ function base(tipo, r) {
 
 /* ---------- Ingredientes ---------- */
 
-const aire = (v, r, color, fuerza, { H = r.range(0.010, 0.015), ocaso = 0xff9448, mie = 0.10, mieColor, brillo = 0.35, g = 0.72, extF, opaca, ocasoF, ambiente } = {}) => {
+const aire = (v, r, color, fuerza, { H = r.range(0.0055, 0.0085), ocaso = 0xff9448, mie = 0.10, mieColor, brillo = 0.35, g = 0.72, extF, opaca, ocasoF, ambiente } = {}) => {
   v.atm = { color, fuerza, H, ocaso, mie, mieColor: mieColor ?? mezcla(color, 0xffffff, 0.5), g, extF, opaca, ocasoF, ambiente, capas: v.atm.capas };
   // brillo nocturno: una línea finísima de luz propia en el borde de la noche
   if (r.chance(brillo)) { const c = r.pick([0x5dff9a, 0xff6a4a, 0xc070ff, 0x6ad8ff]); v.atm.capas.push({ h: H * r.range(3.2, 4.2), w: H * 0.55, i: r.range(0.10, 0.24), color: c, noche: true }); v.airglow = 1; }
@@ -724,7 +725,7 @@ const aurora = (v, r, int = 1, elige) => {
   const una = (s) => ({ eje: eje.map((x) => x * s), colat: r.range(0.26, 0.42) * (gig ? 0.75 : 1), onda: r.range(0.05, 0.12), alto: r.range(0.045, 0.09) * (gig ? 0.7 : 1), sem: r.range(0, 60), color: k.a, color2: k.b, int: int * r.range(0.7, 1.1), telones: r.int(2, 4) });
   v.auroras = [una(1), una(-1)]; v.auroraNombre = k.nombre;
 };
-const rayos = (v, r, { color, int = 1, n = r.int(4, 8), ritmo = r.range(0.7, 1.8), lat = 0.6, escala = 1 } = {}) => {
+const rayos = (v, r, { color, int = 1, n = r.int(4, 8), ritmo = r.range(0.5, 1.2), lat = 0.6, escala = 1 } = {}) => {
   v.rayos = { color: color ?? r.pick([0xbfd0ff, 0xcabdff, 0xdfe6ff, 0xb0c0ff]), int, ritmo, escala, celdas: reparte(r, n, 0.35, -lat, lat).map((d) => [...d, r.range(0.05, 0.16)]) };
 };
 /** Volcanes: [dirección, radio]. */
@@ -757,7 +758,7 @@ const vivo = (v, r, { mar, oceano, veg, clima, cont, plancton = r.range(0, 0.5),
   s.bio = biomas(r, tinte(g, r.range(-0.025, 0.025), r.range(0.85, 1.15), r.range(0.85, 1.12)), { arena: arena ?? r.pick([0xc9a46a, 0xd8b98a, 0xb98a55, 0xcf9a5f]), roja: roja ?? r.chance(0.3), l });
   s.clima = clima; s.pal = [0x4b443c, 0x6b6156, 0x7c746a, 0xa39c92, 0x6a5a48, 0x4f5358]; s.tono2 = [0, 40, 0, 0.9];
   v.relieve.cont = cont === null ? undefined : (cont ?? [0, r.range(0.75, 1.15), (oceano - 0.5) * 0.55, r.range(0.25, 0.5)]);
-  v.expo = 1.5; v.exotico = fantasia; v.biomas = true;
+  v.expo = 1.4; v.exotico = fantasia; v.biomas = true;
 };
 
 const PALETAS = {
@@ -803,7 +804,7 @@ const VARIANTES = {
     marciano: [4, 'de óxido, con volcanes y un gran cañón', (v, r) => {
       v.suelo.pal = varia(r, r.pick(PALETAS.marte)); v.suelo.tono = [r.range(0.7, 1.1), 0.85, 0.7, 0.16]; volcanes(v, r, r.int(2, 4), [0.16, 0.34], r.range(0.7, 1)); granCanon(v, r); v.relieve.can = [r.range(0.22, 0.34), r.range(0.8, 1.3), 0.05, 0];
       v.relieve.crat = [r.range(4.5, 6.5), 0.14, 5, r.range(0.35, 0.6)]; v.relieve.base = [r.range(1, 1.7), 0.4, 9, 0.2]; v.suelo.hielo = [r.range(0.06, 0.16), 1, 0.05, r.range(0.5, 1)]; v.bump = 0.05;
-      aire(v, r, 0xd9a877, r.range(0.22, 0.42), { ocaso: 0x86b4ff, mie: 0.12, H: 0.012 }); if (r.chance(0.55)) nubes(v, r, { cob: r.range(-0.05, 0.12), cir: r.range(0.3, 0.7), color: 0xf4e6d8, opac: 0.7 });
+      aire(v, r, 0xd9a877, r.range(0.22, 0.42), { ocaso: 0x86b4ff, mie: 0.12, H: 0.0075 }); if (r.chance(0.55)) nubes(v, r, { cob: r.range(-0.05, 0.12), cir: r.range(0.3, 0.7), color: 0xf4e6d8, opac: 0.7 });
       if (r.chance(0.5)) polvo(v, r, 0xcf9562);
     }],
     dunas: [3, 'de dunas infinitas', (v, r) => {
@@ -912,20 +913,20 @@ const VARIANTES = {
       aire(v, r, 0x9ac8a8, 1, { mie: 0.15 }); nubes(v, r, { cob: r.range(0.3, 0.46), color: 0xeef0e4 }); if (r.chance(0.7)) rayos(v, r, {});
     }],
     niebla: [2, 'bajo niebla perpetua', (v, r, X) => {
-      vivo(v, r, { oceano: r.range(0.4, 0.55), clima: X.clima(0.6, 0.3, 0.3, 0.35), turbio: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.4), 0.6, 9, 0]; v.bump = 0.035; aire(v, r, 0xc0d0c0, 1.25, { mie: 0.2, H: 0.016 }); nubes(v, r, { cob: 0.42, velo: r.range(0.35, 0.55), color: 0xdfe6da, relieve: 1 }); if (r.chance(0.6)) rayos(v, r, { int: 0.9 });
+      vivo(v, r, { oceano: r.range(0.4, 0.55), clima: X.clima(0.6, 0.3, 0.3, 0.35), turbio: 1, fantasia: X.fan, cont: null }); v.relieve.base = [r.range(2.4, 3.4), 0.6, 9, 0]; v.bump = 0.035; aire(v, r, 0xc0d0c0, 1.25, { mie: 0.2, H: 0.010 }); nubes(v, r, { cob: 0.42, velo: r.range(0.35, 0.55), color: 0xdfe6da, relieve: 1 }); if (r.chance(0.6)) rayos(v, r, { int: 0.9 });
     }],
   },
   volcanico: {
     calderas: [3, 'de calderas y volcanes escudo', (v, r, X) => {
-      v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); volcanes(v, r, r.int(5, 8), [0.12, 0.32], r.range(0.8, 1.1)); v.suelo.lava = [r.range(0.08, 0.16), r.range(0.45, 0.8), r.range(8, 13), 0]; X.lava(v, r); v.relieve.mont = [0.3, 2.2, 2, 0.4]; v.bump = 0.06; v.expo = 1.8;
+      v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); volcanes(v, r, r.int(5, 8), [0.12, 0.32], r.range(0.8, 1.1)); v.suelo.lava = [r.range(0.08, 0.16), r.range(0.45, 0.8), r.range(8, 13), 0]; X.lava(v, r); v.relieve.mont = [0.3, 2.2, 2, 0.4]; v.bump = 0.06; v.expo = 1.35;
       aire(v, r, X.fan ? 0xb06aff : 0xff9a6a, r.range(0.25, 0.5), { ocaso: 0xff5a2a, mie: 0.14 }); if (r.chance(0.6)) nubes(v, r, { cob: r.range(-0.02, 0.16), color: 0x6a5c58, color2: 0x3a322f, cir: 0.3 });
     }],
     coladas: [3, 'surcado de ríos de lava', (v, r, X) => {
-      v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.suelo.lava = [r.range(0.14, 0.26), 1, r.range(7, 11), 0]; X.lava(v, r); v.relieve.mont = [0.55, 1.7, 2, 0.55]; v.relieve.eros = [0.05, 20, 5, 1]; volcanes(v, r, r.int(2, 4), [0.08, 0.2], 0.9); v.bump = 0.065; v.expo = 1.8;
+      v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.suelo.lava = [r.range(0.14, 0.26), 1, r.range(7, 11), 0]; X.lava(v, r); v.relieve.mont = [0.55, 1.7, 2, 0.55]; v.relieve.eros = [0.05, 20, 5, 1]; volcanes(v, r, r.int(2, 4), [0.08, 0.2], 0.9); v.bump = 0.065; v.expo = 1.35;
       aire(v, r, X.fan ? 0x9a6aff : 0xff8a5a, r.range(0.3, 0.6), { ocaso: 0xff5a2a, mie: 0.14 }); if (r.chance(0.4)) nubes(v, r, { cob: r.range(0, 0.18), color: 0x5a4e4a, color2: 0x2e2826 }); if (v.nubes && r.chance(0.5)) rayos(v, r, { color: 0xffc8a0 });
     }],
     grietas: [2, 'abierto por grietas ardientes', (v, r, X) => {
-      v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.relieve.plac = [r.range(2.4, 4), 0.35, 0.5, 0.9]; v.suelo.lava = [r.range(0.16, 0.24), 0.5, r.range(9, 14), 0]; X.lava(v, r); v.bump = 0.06; v.expo = 1.8; aire(v, r, X.fan ? 0xc06aff : 0xff7a4a, r.range(0.25, 0.5), { ocaso: 0xff5a2a, mie: 0.13 });
+      v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.relieve.plac = [r.range(2.4, 4), 0.35, 0.5, 0.9]; v.suelo.lava = [r.range(0.16, 0.24), 0.5, r.range(9, 14), 0]; X.lava(v, r); v.bump = 0.06; v.expo = 1.35; aire(v, r, X.fan ? 0xc06aff : 0xff7a4a, r.range(0.25, 0.5), { ocaso: 0xff5a2a, mie: 0.13 });
     }],
     ceniza: [2, 'cubierto de ceniza', (v, r, X) => {
       v.suelo.pal = varia(r, [0x2c2a2c, 0x4c484a, 0x716c6c, 0x9c9694, 0x3a3436, 0x5c4a44]); volcanes(v, r, r.int(4, 7), [0.1, 0.26], 1); v.suelo.lava = [r.range(0.05, 0.10), 0.35, 10, 0]; X.lava(v, r); v.relieve.eros = [0.05, 22, 4, 1]; v.bump = 0.06; v.expo = 1.5;
@@ -933,9 +934,9 @@ const VARIANTES = {
     }],
   },
   magma: {
-    oceano: [3, 'casi todo fundido', (v, r, X) => { v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.suelo.lava = [r.range(0.68, 0.85), 0.6, r.range(5, 9), 0]; X.lava(v, r, 1.25); v.relieve.base = [r.range(1.2, 2), 0.5, 7, 0]; v.bump = 0.03; v.expo = 1.5; aire(v, r, X.fan ? 0xc070ff : 0xff8a4a, r.range(0.7, 1), { ocaso: 0xff4a1a, mie: 0.16, brillo: 0 }); }],
-    placas: [2, 'de placas flotantes', (v, r, X) => { v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.relieve.plac = [r.range(3.5, 5.5), 0.5, 0.2, 0.7]; v.suelo.lava = [r.range(0.48, 0.62), 0.5, r.range(8, 12), 0]; X.lava(v, r, 1.2); v.bump = 0.045; v.expo = 1.5; aire(v, r, X.fan ? 0xa070ff : 0xff7a3a, r.range(0.5, 0.9), { ocaso: 0xff4a1a, mie: 0.15, brillo: 0 }); }],
-    hemisferio: [2, 'con un hemisferio fundido', (v, r, X) => { v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.relieve.base = [r.range(0.55, 0.7), 0.35, 9, 0]; v.suelo.lava = [r.range(0.5, 0.6), 0.7, r.range(6, 10), 0]; X.lava(v, r, 1.25); v.relieve.crat = [5, 0.1, 4, 0.3]; v.bump = 0.045; v.expo = 1.5; aire(v, r, X.fan ? 0xb070ff : 0xff8a4a, r.range(0.4, 0.8), { ocaso: 0xff4a1a, mie: 0.15, brillo: 0 }); }],
+    oceano: [3, 'casi todo fundido', (v, r, X) => { v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.suelo.lava = [r.range(0.68, 0.85), 0.6, r.range(5, 9), 0]; X.lava(v, r, 1.25); v.relieve.base = [r.range(1.2, 2), 0.5, 7, 0]; v.bump = 0.03; v.expo = 1.25; aire(v, r, X.fan ? 0xc070ff : 0xff8a4a, r.range(0.7, 1), { ocaso: 0xff4a1a, mie: 0.16, brillo: 0 }); }],
+    placas: [2, 'de placas flotantes', (v, r, X) => { v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.relieve.plac = [r.range(3.5, 5.5), 0.5, 0.2, 0.7]; v.suelo.lava = [r.range(0.48, 0.62), 0.5, r.range(8, 12), 0]; X.lava(v, r, 1.2); v.bump = 0.045; v.expo = 1.25; aire(v, r, X.fan ? 0xa070ff : 0xff7a3a, r.range(0.5, 0.9), { ocaso: 0xff4a1a, mie: 0.15, brillo: 0 }); }],
+    hemisferio: [2, 'con un hemisferio fundido', (v, r, X) => { v.suelo.pal = varia(r, r.pick(PALETAS.basalto)); v.relieve.base = [r.range(0.55, 0.7), 0.35, 9, 0]; v.suelo.lava = [r.range(0.5, 0.6), 0.7, r.range(6, 10), 0]; X.lava(v, r, 1.25); v.relieve.crat = [5, 0.1, 4, 0.3]; v.bump = 0.045; v.expo = 1.25; aire(v, r, X.fan ? 0xb070ff : 0xff8a4a, r.range(0.4, 0.8), { ocaso: 0xff4a1a, mie: 0.15, brillo: 0 }); }],
   },
   invernadero: {
     acido: [3, 'de nubes de ácido', (v, r, X) => { X.velo(v, r, r.pick([0xf0dcae, 0xead0a0, 0xf4e4c4]), 0xc99a5a); }],
@@ -946,14 +947,14 @@ const VARIANTES = {
   metano: {
     bruma: [3, 'escondido en bruma naranja', (v, r) => {
       v.suelo.pal = varia(r, [0x3a2412, 0x6a4420, 0x96682f, 0xc89a58, 0x2a1a10, 0xb08040]); v.relieve.dun = [0.08, 30, 0.6, 0]; v.relieve.viento = [0, 1, 0]; v.bump = 0.03; v.expo = 1.35;
-      aire(v, r, 0xf0a048, r.range(1.5, 1.9), { H: 0.026, ocaso: 0xff7a2a, mie: 0.12, extF: 0.32, opaca: 1.4, brillo: 0.2 }); nubes(v, r, { cob: 0.3, velo: r.range(0.8, 0.95), color: 0xe0983f, color2: 0xb06a26, relieve: 0.5, cir: 0, sombra: 0.3 }); brumas(v, r, 0x9a7aff, 1, 0.085);
+      aire(v, r, 0xf0a048, r.range(1.5, 1.9), { H: 0.017, ocaso: 0xff7a2a, mie: 0.12, extF: 0.09, opaca: 1.4, brillo: 0.2 }); nubes(v, r, { cob: 0.3, velo: r.range(0.8, 0.95), color: 0xe0983f, color2: 0xb06a26, relieve: 0.5, cir: 0, sombra: 0.3 }); brumas(v, r, 0x9a7aff, 1, 0.085);
     }],
     lagos: [3, 'de lagos de metano', (v, r) => {
       v.suelo.pal = varia(r, [0x4a3018, 0x7a5228, 0xa87a40, 0xd8b070, 0x33241a, 0xc09058]); v.suelo.agua = [0x050303, 0x1a100a, 0x3a2412]; v.oceano = r.range(0.12, 0.28); v.brilloAgua = 1.3; v.relieve.can = [0.2, 1.5, 0.07, 0]; v.relieve.eros = [0.05, 24, 5, 0.9]; v.relieve.mont = [0.35, 2, 2, 0.35]; v.bump = 0.05;
-      aire(v, r, 0xf0a850, r.range(0.8, 1.1), { H: 0.022, ocaso: 0xff8030, mie: 0.10 }); nubes(v, r, { cob: r.range(0.08, 0.24), color: 0xf0c080, cir: 0.3 }); brumas(v, r, 0xa08aff, 2, 0.05); if (r.chance(0.3)) rayos(v, r, { int: 0.7, ritmo: 3 });
+      aire(v, r, 0xf0a850, r.range(0.8, 1.1), { H: 0.014, ocaso: 0xff8030, mie: 0.10 }); nubes(v, r, { cob: r.range(0.08, 0.24), color: 0xf0c080, cir: 0.3 }); brumas(v, r, 0xa08aff, 2, 0.05); if (r.chance(0.3)) rayos(v, r, { int: 0.7, ritmo: 3 });
     }],
     dunas: [2, 'de dunas de hollín', (v, r) => {
-      v.suelo.pal = varia(r, [0x2a1a12, 0x54361e, 0x8a5c30, 0xc48e54, 0x1c1210, 0x9a6a3a]); v.relieve.dun = [0.14, r.range(26, 36), 0.85, 0]; v.relieve.viento = [r.range(-0.3, 0.3), 1, 0]; v.suelo.tono = [0.7, 0.85, 0.5, 0.14]; v.bump = 0.05; v.expo = 1.5; aire(v, r, 0xf0984a, r.range(0.8, 1.2), { H: 0.022, ocaso: 0xff7a2a }); nubes(v, r, { cob: 0.05, color: 0xf0b870 }); brumas(v, r, 0x9a7aff, 2, 0.05);
+      v.suelo.pal = varia(r, [0x2a1a12, 0x54361e, 0x8a5c30, 0xc48e54, 0x1c1210, 0x9a6a3a]); v.relieve.dun = [0.14, r.range(26, 36), 0.85, 0]; v.relieve.viento = [r.range(-0.3, 0.3), 1, 0]; v.suelo.tono = [0.7, 0.85, 0.5, 0.14]; v.bump = 0.05; v.expo = 1.5; aire(v, r, 0xf0984a, r.range(0.8, 1.2), { H: 0.014, ocaso: 0xff7a2a }); nubes(v, r, { cob: 0.05, color: 0xf0b870 }); brumas(v, r, 0x9a7aff, 2, 0.05);
     }],
   },
   helado: {
@@ -992,41 +993,41 @@ const VARIANTES = {
 /* ---------- Mundos de un solo material (colores en RGB lineal) ---------- */
 const MINERALES = {
   hierro: (v, r) => {
-    v.suelo.mat = [[0.56, 0.57, 0.61], [0.26, 0.075, 0.022], [0.44, 0.19, 0.065]]; v.suelo.matP = [r.range(20, 34), r.range(-0.18, 0.16), 0, 0]; v.suelo.patron = 0; v.metal = { a: [1, r.range(0.40, 0.52), 0, 0], b: [0, 0, 1.7, 0.55] };
+    v.suelo.mat = [[0.56, 0.57, 0.61], [0.26, 0.075, 0.022], [0.44, 0.19, 0.065]]; v.suelo.matP = [r.range(20, 34), r.range(-0.18, 0.16), 0, 0]; v.suelo.patron = 0; v.metal = { a: [1, r.range(0.40, 0.52), 0, 0], b: [0, 0, 1.6, 0.85] };
     r.pick([() => { v.relieve.crat = [r.range(3.6, 5), 0.24, 6, 0.75]; v.varianteNombre = 'acribillado'; }, () => { v.relieve.plac = [r.range(2.4, 3.6), 0.45, 0.9, 0.5]; v.relieve.mont = [0.4, 2.2, 2, 0.4]; v.varianteNombre = 'de placas de metal'; }, () => { v.relieve.terr = [r.range(6, 9), 0.1, 0.9, 0.3]; v.relieve.crat = [6, 0.10, 4, 0.3]; v.varianteNombre = 'de terrazas de metal'; }])();
     v.bump = 0.06; v.expo = 1.5;
   },
   oro: (v, r) => {
-    v.suelo.mat = [r.pick([[1, 0.70, 0.27], [1, 0.62, 0.22], [1, 0.78, 0.42]]), [0.78, 0.74, 0.68], [0.2, 0.1, 0.02]]; v.suelo.patron = 1; v.metal = { a: [1, r.range(0.30, 0.42), 0, 0], b: [0, 0, 1.8, 0.62] };
+    v.suelo.mat = [r.pick([[1, 0.70, 0.27], [1, 0.62, 0.22], [1, 0.78, 0.42]]), [0.78, 0.74, 0.68], [0.2, 0.1, 0.02]]; v.suelo.patron = 1; v.metal = { a: [1, r.range(0.30, 0.42), 0, 0], b: [0, 0, 1.6, 1.0] };
     r.pick([() => { v.relieve.base = [r.range(1, 1.5), 1.1, 5, 0]; v.relieve.mont = [0.6, 1.4, 1, 0.9]; v.varianteNombre = 'de pliegues suaves'; }, () => { v.relieve.crat = [4, 0.22, 5, 0.6]; v.varianteNombre = 'con cráteres'; }, () => { v.relieve.mont = [0.9, 2, 2.2, 0.8]; v.relieve.eros = [0.06, 20, 5, 1]; v.varianteNombre = 'en pepita'; }])(); v.bump = 0.07; v.expo = 1.3;
   },
   cobre: (v, r) => {
-    v.suelo.mat = [[0.93, 0.52, 0.38], r.pick([[0.10, 0.42, 0.33], [0.08, 0.36, 0.42], [0.16, 0.46, 0.28]]), [0.30, 0.11, 0.055]]; v.suelo.matP = [0, r.range(-0.08, 0.2), 0, 0]; v.suelo.patron = 2; v.metal = { a: [1, r.range(0.36, 0.5), 0, 0], b: [0, 0, 1.6, 0.6] };
+    v.suelo.mat = [[0.93, 0.52, 0.38], r.pick([[0.10, 0.42, 0.33], [0.08, 0.36, 0.42], [0.16, 0.46, 0.28]]), [0.30, 0.11, 0.055]]; v.suelo.matP = [0, r.range(-0.08, 0.2), 0, 0]; v.suelo.patron = 2; v.metal = { a: [1, r.range(0.36, 0.5), 0, 0], b: [0, 0, 1.5, 0.95] };
     r.pick([() => { v.relieve.can = [0.35, 1.2, 0.10, 0]; v.varianteNombre = 'de cauces verdes'; }, () => { v.relieve.mont = [0.7, 1.8, 2, 0.7]; v.relieve.eros = [0.05, 20, 5, 1]; v.varianteNombre = 'de crestas rojas'; }, () => { v.relieve.crat = [4, 0.22, 6, 0.7]; v.varianteNombre = 'de cráteres con pátina'; }])(); v.bump = 0.06; v.expo = 1.35;
   },
   diamante: (v, r) => {
-    const t = r.pick([[[0.62, 0.72, 0.86], [0.9, 0.95, 1.0], [0.35, 0.45, 0.75], 'incoloro'], [[0.80, 0.55, 0.66], [1, 0.82, 0.9], [0.6, 0.3, 0.5], 'rosa'], [[0.75, 0.66, 0.30], [1, 0.94, 0.66], [0.6, 0.42, 0.12], 'ámbar'], [[0.40, 0.50, 0.85], [0.72, 0.82, 1], [0.2, 0.25, 0.7], 'azul']]);
+    const t = r.pick([[[0.36, 0.44, 0.56], [0.80, 0.88, 0.96], [0.20, 0.28, 0.50], 'incoloro'], [[0.56, 0.26, 0.40], [0.98, 0.70, 0.82], [0.40, 0.14, 0.30], 'rosa'], [[0.56, 0.44, 0.12], [1, 0.88, 0.48], [0.45, 0.28, 0.05], 'ámbar'], [[0.16, 0.24, 0.62], [0.55, 0.70, 1], [0.08, 0.12, 0.45], 'azul']]);
     v.suelo.mat = t.slice(0, 3); v.varianteNombre = `de diamante ${t[3]}`; v.suelo.matP = [0, r.range(-0.28, -0.08), 0, 0]; v.suelo.patron = 3; const b = 0.75; v.relieve.fac = [r.range(5, 9), 1 / b, r.range(0.15, 0.35), 0]; v.relieve.base = [2, 0.4, 7, 0]; v.bump = b;
-    v.metal = { a: [0.55, 0.14, 1.15, 0.10], b: [0.35, 0.55, 2.4, 0.22] }; v.expo = 1.35;
+    v.metal = { a: [0.86, 0.16, 1, 0], b: [0.06, 0.08, 1.1, 0.22] }; v.expo = 1.35;
   },
   obsidiana: (v, r) => {
-    v.suelo.mat = [[0.010, 0.009, 0.014], r.pick([[0.05, 0.022, 0.075], [0.06, 0.018, 0.012], [0.012, 0.045, 0.05]]), [0.10, 0.09, 0.10]]; v.suelo.matP = [r.range(8, 16), 0, 0, 0]; v.suelo.patron = 4; v.relieve.fac = [r.range(5, 8), 0.5, 0, 2]; v.bump = 0.24; v.metal = { a: [0, r.range(0.14, 0.24), 0, 0.35], b: [0, 0, 5, 0.05] }; v.expo = 2.2; v.varianteNombre = 'de vidrio negro';
+    v.suelo.mat = [[0.010, 0.009, 0.014], r.pick([[0.05, 0.022, 0.075], [0.06, 0.018, 0.012], [0.012, 0.045, 0.05]]), [0.10, 0.09, 0.10]]; v.suelo.matP = [r.range(8, 16), 0, 0, 0]; v.suelo.patron = 4; v.relieve.fac = [r.range(3.6, 6), 0.5, 0, 2]; v.bump = 0.16; v.metal = { a: [0, r.range(0.16, 0.26), 0, 0.2], b: [0, 0, 0.9, 0.55] }; v.expo = 1.5; v.varianteNombre = 'de vidrio negro';
   },
   sal: (v, r) => {
     v.suelo.mat = [[0.86, 0.80, 0.78], r.pick([[0.82, 0.60, 0.55], [0.70, 0.76, 0.86], [0.86, 0.74, 0.52]]), [0.5, 0.5, 0.5]]; v.suelo.patron = 5; v.relieve.pol = [r.range(13, 22), 0.12, 0.10, 1.15]; v.relieve.base = [r.range(1.2, 2), 0.4, 7, 0]; v.oceano = r.range(0.10, 0.26);
-    v.suelo.agua = r.pick([[0xd0507a, 0x2fb0a8, 0xd8a030], [0xe07a9a, 0x7a50c0, 0x40b8c8], [0xc83a4a, 0xe8a04a, 0x3a90b0]]); v.bump = 0.05; v.metal = { a: [0, 0.55, 0.05, 0], b: [0.18, 0, 0.4, 0] }; v.expo = 0.95; aire(v, r, 0xb8c8ff, r.range(0.25, 0.5)); if (r.chance(0.3)) polvo(v, r, 0xf0e8e0); v.varianteNombre = 'de salares y lagunas de colores';
+    v.suelo.agua = r.pick([[0xd0507a, 0x2fb0a8, 0xd8a030], [0xe07a9a, 0x7a50c0, 0x40b8c8], [0xc83a4a, 0xe8a04a, 0x3a90b0]]); v.bump = 0.05; v.metal = { a: [0, 0.55, 0, 0], b: [0.10, 0, 0.4, 0.2] }; v.expo = 0.82; aire(v, r, 0xb8c8ff, r.range(0.25, 0.5)); if (r.chance(0.3)) polvo(v, r, 0xf0e8e0); v.varianteNombre = 'de salares y lagunas de colores';
   },
   azufre: (v, r) => {
-    v.suelo.mat = [[0.78, 0.60, 0.10], [0.70, 0.36, 0.06], [0.82, 0.80, 0.62]]; v.suelo.patron = 6; v.suelo.pal = [0x5a4a20, 0xb09030, 0xe0c050, 0xf0e8c0, r.pick([0xb03a1a, 0xc05a2a]), 0x8a6a2a]; v.suelo.hieloCol = 0xf4f0e0; v.relieve.base = [r.range(1.4, 2.2), 0.6, 8, 0]; volcanes(v, r, 8, [0.045, 0.10], 0.35, 0.8); v.relieve.mont = [0.35, 2.6, 2.4, 0.25]; v.bump = 0.05;
+    v.suelo.mat = [[0.78, 0.60, 0.10], [0.70, 0.36, 0.06], [0.82, 0.80, 0.62]]; v.suelo.patron = 6; v.suelo.pal = [0x5a4a20, 0xb09030, 0xe0c050, 0xf0e8c0, r.pick([0xb03a1a, 0xc05a2a]), 0x8a6a2a]; v.suelo.hieloCol = 0xf4f0e0; v.relieve.base = [r.range(1.4, 2.2), 0.6, 8, 0]; volcanes(v, r, 8, [0.045, 0.10], 0.2, 0.8); v.relieve.mont = [0.35, 2.6, 2.4, 0.25]; v.bump = 0.05;
     v.emisor = { color: 0xff6a1a, int: 1.4, blanco: 1.2 }; v.penachos = v.relieve.vol.v.slice(0, r.int(3, 5)).map((k) => ({ dir: k.slice(0, 3), alto: r.range(0.10, 0.2), ancho: r.range(0.12, 0.22), tipo: 1, sem: r() })); v.penachoCol = 0x9ab8ff; v.expo = 1.15; aire(v, r, 0xb8c8ff, r.range(0.05, 0.16), { brillo: 0.5 }); v.varianteNombre = 'de volcanes de azufre';
   },
-  malaquita: (v, r) => { v.suelo.mat = [[0.008, 0.075, 0.035], [0.05, 0.40, 0.20], [0.42, 0.72, 0.52]]; v.suelo.matP = [r.range(1.8, 3.2), 0, 0, 0]; v.suelo.patron = 7; v.relieve.base = [r.range(1, 1.6), 0.8, 5, 0]; v.bump = 0.035; v.metal = { a: [0, r.range(0.22, 0.34), 0, 0], b: [0, 0, 1.4, 0] }; v.expo = 1.45; v.varianteNombre = 'de bandas concéntricas'; },
-  ambar: (v, r) => { v.suelo.mat = r.pick([[[0.55, 0.16, 0.012], [0.95, 0.46, 0.06], [0.22, 0.045, 0.006]], [[0.62, 0.10, 0.02], [0.95, 0.30, 0.05], [0.25, 0.02, 0.01]], [[0.40, 0.30, 0.03], [0.85, 0.70, 0.16], [0.15, 0.10, 0.01]]]); v.suelo.patron = 8; v.relieve.base = [r.range(0.9, 1.4), 0.5, 3, 0]; v.bump = 0.03; v.metal = { a: [0, 0.13, 0, 0], b: [1.1, 0, 1.6, 0] }; v.expo = 1.3; v.varianteNombre = 'de resina fósil'; },
-  amatista: (v, r) => { v.suelo.mat = [[0.16, 0.035, 0.36], [0.60, 0.40, 0.92], [0.92, 0.55, 0.16]]; v.suelo.patron = 9; const b = 0.62; v.relieve.fac = [r.range(8, 13), 1 / b, r.range(0.35, 0.6), 0]; v.relieve.base = [2, 0.5, 6, 0]; v.bump = b; v.metal = { a: [0.30, 0.16, 0.5, 0], b: [0.65, 0.25, 2.2, 0.2] }; v.expo = 1.5; v.varianteNombre = 'de geodas abiertas'; },
-  opalo: (v, r) => { const n = r.chance(0.35); v.suelo.mat = n ? [[0.03, 0.035, 0.06], [0.07, 0.06, 0.12], [0.02, 0.02, 0.03]] : [[0.62, 0.66, 0.72], [0.80, 0.74, 0.76], [0.60, 0.42, 0.34]]; v.suelo.patron = 10; v.relieve.base = [r.range(1, 1.6), 0.6, 4, 0]; v.bump = 0.03; v.metal = { a: [0, 0.2, 0, 0.12], b: [n ? 0.25 : 0.6, n ? 3 : 1.5, 1.4, 0] }; v.expo = n ? 1.8 : 1.05; v.varianteNombre = n ? 'de ópalo negro' : 'de ópalo lechoso'; },
-  bismuto: (v, r) => { v.suelo.mat = [[0.62, 0.55, 0.60], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]; v.suelo.patron = 11; v.relieve.fac = [r.range(3.6, 5.5), 0.42, r.range(7, 11), 1]; v.relieve.base = [2, 0.4, 5, 0]; v.bump = 0.22; v.metal = { a: [1, 0.30, 0, 0.35], b: [0, 0.15, 1.8, 0.65] }; v.expo = 1.4; v.varianteNombre = 'de cristales en escalera'; },
-  marmol: (v, r) => { v.suelo.mat = r.pick([[[0.80, 0.78, 0.76], [0.16, 0.17, 0.20], [0.75, 0.55, 0.20]], [[0.03, 0.03, 0.035], [0.72, 0.70, 0.68], [0.80, 0.58, 0.20]], [[0.55, 0.28, 0.24], [0.86, 0.78, 0.74], [0.25, 0.08, 0.08]], [[0.16, 0.30, 0.24], [0.74, 0.82, 0.76], [0.80, 0.62, 0.24]]]); v.suelo.patron = 12; v.relieve.base = [r.range(1, 1.5), 0.5, 5, 0]; v.relieve.terr = r.chance(0.5) ? [r.range(4, 6), 0.06, 0.8, 0.2] : undefined; v.bump = 0.035; v.metal = { a: [0, 0.2, 0, 0], b: [0.16, 0, 1.2, 0] }; v.expo = 1.1; v.varianteNombre = 'veteado'; },
-  mercurio: (v, r) => { v.suelo.mat = [r.pick([[0.76, 0.77, 0.80], [0.70, 0.74, 0.86], [0.82, 0.74, 0.78]]), [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]; v.suelo.patron = 13; v.relieve.base = [r.range(1.6, 2.6), 1.4, 3, 0]; v.bump = r.range(0.05, 0.09); v.metal = { a: [1, 0.12, 0, 0], b: [0, 0, 3.2, 0.30] }; v.expo = 1.35; v.varianteNombre = 'de metal líquido'; },
+  malaquita: (v, r) => { v.suelo.mat = [[0.008, 0.075, 0.035], [0.05, 0.40, 0.20], [0.42, 0.72, 0.52]]; v.suelo.matP = [r.range(1.8, 3.2), 0, 0, 0]; v.suelo.patron = 7; v.relieve.base = [r.range(1, 1.6), 0.8, 5, 0]; v.bump = 0.035; v.metal = { a: [0, r.range(0.22, 0.34), 0, 0], b: [0, 0, 1.2, 0.5] }; v.expo = 1.35; v.varianteNombre = 'de bandas concéntricas'; },
+  ambar: (v, r) => { v.suelo.mat = r.pick([[[0.55, 0.16, 0.012], [0.95, 0.46, 0.06], [0.22, 0.045, 0.006]], [[0.62, 0.10, 0.02], [0.95, 0.30, 0.05], [0.25, 0.02, 0.01]], [[0.40, 0.30, 0.03], [0.85, 0.70, 0.16], [0.15, 0.10, 0.01]]]); v.suelo.patron = 8; v.relieve.base = [r.range(0.9, 1.4), 0.5, 3, 0]; v.bump = 0.03; v.metal = { a: [0, 0.14, 0, 0], b: [0.9, 0, 1.4, 0.5] }; v.expo = 1.05; v.varianteNombre = 'de resina fósil'; },
+  amatista: (v, r) => { v.suelo.mat = [[0.16, 0.035, 0.36], [0.60, 0.40, 0.92], [0.92, 0.55, 0.16]]; v.suelo.patron = 9; const b = 0.62; v.relieve.fac = [r.range(8, 13), 1 / b, r.range(0.35, 0.6), 0]; v.relieve.base = [2, 0.5, 6, 0]; v.bump = b; v.metal = { a: [0.45, 0.18, 0.9, 0], b: [0.45, 0, 1.8, 0.3] }; v.expo = 1.25; v.varianteNombre = 'de geodas abiertas'; },
+  opalo: (v, r) => { const n = r.chance(0.5); v.suelo.mat = n ? [[0.03, 0.035, 0.06], [0.07, 0.06, 0.12], [0.02, 0.02, 0.03]] : [[0.62, 0.66, 0.72], [0.80, 0.74, 0.76], [0.60, 0.42, 0.34]]; v.suelo.patron = 10; v.relieve.base = [r.range(1, 1.6), 0.6, 4, 0]; v.bump = 0.03; v.metal = { a: [0, 0.2, 0, 0.12], b: [n ? 0.2 : 0.35, n ? 1.5 : 0.8, 1.2, 0.4] }; v.expo = n ? 1.6 : 0.84; v.varianteNombre = n ? 'de ópalo negro' : 'de ópalo lechoso'; },
+  bismuto: (v, r) => { v.suelo.mat = [[0.62, 0.55, 0.60], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]; v.suelo.patron = 11; v.relieve.fac = [r.range(3.6, 5.5), 0.42, r.range(7, 11), 1]; v.relieve.base = [2, 0.4, 5, 0]; v.bump = 0.22; v.metal = { a: [1, 0.30, 0, 0.35], b: [0, 0.12, 1.6, 1.0] }; v.expo = 1.35; v.varianteNombre = 'de cristales en escalera'; },
+  marmol: (v, r) => { v.suelo.mat = r.pick([[[0.80, 0.78, 0.76], [0.16, 0.17, 0.20], [0.75, 0.55, 0.20]], [[0.03, 0.03, 0.035], [0.72, 0.70, 0.68], [0.80, 0.58, 0.20]], [[0.62, 0.40, 0.35], [0.20, 0.08, 0.07], [0.90, 0.84, 0.80]], [[0.16, 0.30, 0.24], [0.74, 0.82, 0.76], [0.80, 0.62, 0.24]]]); v.suelo.patron = 12; v.relieve.base = [r.range(1, 1.5), 0.5, 5, 0]; v.relieve.terr = r.chance(0.5) ? [r.range(4, 6), 0.06, 0.8, 0.2] : undefined; v.bump = 0.035; v.metal = { a: [0, 0.2, 0, 0], b: [0.12, 0, 1.1, 0.5] }; v.expo = 1.0; v.varianteNombre = 'veteado'; },
+  mercurio: (v, r) => { v.suelo.mat = [r.pick([[0.76, 0.77, 0.80], [0.70, 0.74, 0.86], [0.82, 0.74, 0.78]]), [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]]; v.suelo.patron = 13; v.relieve.base = [r.range(1.0, 1.7), 0.9, 3, 0]; v.bump = r.range(0.05, 0.08); v.metal = { a: [1, 0.13, 0, 0], b: [0, 0, 2.6, 0.9] }; v.expo = 1.25; v.varianteNombre = 'de metal líquido'; },
 };
 
 /* ---------- Gigantes ---------- */
@@ -1034,13 +1035,13 @@ const GASES = {
   joviano: [5, 'de bandas y gran mancha', (v, r) => { const h = r.range(-0.012, 0.012); v.gasP.pal = [0xe8dcc8, 0xc49a70, 0x9a6240, 0xb87a50, 0xf2ead8, 0xa8a49a].map((c) => tinte(c, h, r.range(0.85, 1.2))); v.gasP.ban = [r.range(13, 19), r.range(0.18, 0.34), r.range(0.6, 1), 0]; v.gasP.tur = [r.range(0.7, 1.1), r.range(3, 4.5), 0.9, 34]; v.gasP.ga2 = [1, 0.3, 0, 0]; return { roja: 0.85, n: [4, 7] }; }],
   saturnal: [3, 'pálido y sereno', (v, r) => { v.gasP.pal = varia(r, [0xe8d4a4, 0xdcc290, 0xceb07c, 0xe4cf9c, 0xf0e2bc, 0x9ab0b8]); v.gasP.ban = [r.range(16, 26), r.range(0.05, 0.14), 0.7, 0]; v.gasP.tur = [r.range(0.15, 0.35), 3, 0.35, 22]; v.gasP.ga2 = [0.7, 0.5, 0, 0.12]; if (r.chance(0.5)) v.gasP.hexa = [r.range(0.24, 0.34), 1, r.range(0, 6), 0]; return { n: [0, 2], achatado: 0.09, anillo: 'saturno' }; }],
   tormenta: [2, 'de tormentas oscuras', (v, r) => { const h = r.range(0.58, 0.76); v.gasP.pal = [col(h, 0.22, 0.44), col(h + 0.03, 0.28, 0.30), col(h - 0.04, 0.24, 0.22), col(h + 0.06, 0.20, 0.36), col(h, 0.18, 0.62), col(h + 0.1, 0.3, 0.5)]; v.gasP.ban = [r.range(8, 13), r.range(0.4, 0.7), 0.7, 0]; v.gasP.tur = [r.range(1.3, 1.9), r.range(2.4, 3.6), 1.1, 38]; v.gasP.ga2 = [1, 0.45, 0.25, 0]; return { n: [6, 8], rayos: 1 }; }],
-  pastel: [2, 'en tonos pastel', (v, r) => { v.gasP.pal = varia(r, r.pick([[0xf4c8d4, 0xc8e4dc, 0xd8c8f0, 0xf4dcc0, 0xf8f0f0, 0xb0b8e0], [0xf0d0b8, 0xf4b8b0, 0xd8b0d0, 0xf8e4c8, 0xfff4ec, 0xc0a0d0], [0xc0e0e8, 0xd0c8f0, 0xe8d0e8, 0xb8d8d0, 0xf4f4fc, 0xa8b8e0]])); v.gasP.ban = [r.range(8, 14), r.range(0.3, 0.6), 0.8, 0]; v.gasP.tur = [r.range(0.7, 1.2), r.range(2.2, 3.4), 0.6, 34]; v.gasP.ga2 = [0.95, 0.5, 0.1, 0.05]; v.expo = 0.95; return { n: [1, 4] }; }],
+  pastel: [2, 'en tonos pastel', (v, r) => { v.gasP.pal = varia(r, r.pick([[0xf4c8d4, 0xc8e4dc, 0xd8c8f0, 0xf4dcc0, 0xf8f0f0, 0xb0b8e0], [0xf0d0b8, 0xf4b8b0, 0xd8b0d0, 0xf8e4c8, 0xfff4ec, 0xc0a0d0], [0xc0e0e8, 0xd0c8f0, 0xe8d0e8, 0xb8d8d0, 0xf4f4fc, 0xa8b8e0]])); v.gasP.ban = [r.range(8, 14), r.range(0.3, 0.6), 0.8, 0]; v.gasP.tur = [r.range(0.7, 1.2), r.range(2.2, 3.4), 0.6, 34]; v.gasP.ga2 = [0.95, 0.5, 0.1, 0.05]; v.expo = 0.92; return { n: [1, 4] }; }],
   purpura: [2.5, 'púrpura', (v, r) => { const h = r.range(0.70, 0.80); v.gasP.pal = [col(h, 0.40, 0.62), col(h + 0.05, 0.45, 0.40), col(h - 0.05, 0.50, 0.30), col(h + 0.09, 0.45, 0.52), col(h, 0.35, 0.82), col(h - 0.1, 0.4, 0.6)]; v.gasP.ban = [r.range(10, 17), r.range(0.2, 0.5), 0.8, 0]; v.gasP.tur = [r.range(0.8, 1.3), 3.4, 0.9, 34]; v.gasP.ga2 = [1, 0.35, 0.15, 0]; return { n: [2, 6], roja: 0.3 }; }],
   esmeralda: [1.5, 'verde y dorado', (v, r) => { v.gasP.pal = varia(r, [0xb8c88a, 0x6a8a5a, 0x3a5a48, 0xc8a860, 0xe8ecc8, 0x8ab0a0]); v.gasP.ban = [r.range(10, 16), 0.3, 0.8, 0]; v.gasP.tur = [r.range(0.7, 1.2), 3.4, 0.9, 32]; v.gasP.ga2 = [1, 0.35, 0, 0]; return { n: [2, 5] }; }],
   carbon: [1.5, 'casi negro, con vetas de brasa', (v, r) => { v.gasP.pal = varia(r, [0x2c2422, 0x1a1618, 0x4a2c20, 0x120f12, 0x6a4430, 0x3a3436]); v.gasP.ban = [r.range(8, 14), 0.4, 0.8, 0]; v.gasP.tur = [1.2, 3, 1, 34]; v.gasP.ga2 = [1, 0.4, 0, 0]; v.expo = 2.1; v.gasP.termico = { color: 0xc03008, int: 0.14, blanco: 0 }; return { n: [2, 5], rayos: 0.6 }; }],
 };
 const HIELOS = {
-  neptuniano: [4, 'azul profundo, con cirros blancos', (v, r) => { const h = r.range(0.585, 0.635); v.gasP.pal = [col(h, 0.62, 0.40), col(h - 0.015, 0.58, 0.46), col(h + 0.015, 0.68, 0.32), col(h - 0.02, 0.50, 0.52), col(h - 0.02, 0.42, 0.66), 0xe8f2ff]; v.gasP.ban = [r.range(6, 10), 0.2, 0.7, 0]; v.gasP.tur = [r.range(0.4, 0.8), 2.6, 0.5, 30]; v.gasP.ga2 = [0.8, 0.5, r.range(0.5, 0.95), 0.06]; return { oscura: 0.8, n: [1, 3] }; }],
+  neptuniano: [4, 'azul profundo, con cirros blancos', (v, r) => { const h = r.range(0.585, 0.635); v.gasP.pal = [col(h, 0.72, 0.38), col(h - 0.015, 0.68, 0.42), col(h + 0.015, 0.76, 0.29), col(h - 0.02, 0.62, 0.47), col(h - 0.02, 0.55, 0.55), 0xe8f2ff]; v.gasP.ban = [r.range(6, 10), 0.2, 0.7, 0]; v.gasP.tur = [r.range(0.4, 0.8), 2.6, 0.5, 30]; v.gasP.ga2 = [0.8, 0.5, r.range(0.5, 0.95), 0.06]; return { oscura: 0.8, n: [1, 3] }; }],
   uraniano: [3, 'turquesa liso, tumbado', (v, r) => { const h = r.range(0.485, 0.53); v.gasP.pal = [col(h, 0.42, 0.66), col(h + 0.008, 0.40, 0.62), col(h - 0.008, 0.45, 0.69), col(h, 0.36, 0.64), col(h, 0.30, 0.78), 0xeaffff]; v.gasP.ban = [r.range(4, 7), 0.1, 0.4, 0]; v.gasP.tur = [0.15, 2.4, 0.2, 20]; v.gasP.ga2 = [0.55, 0.5, r.range(0, 0.25), 0.3]; v.gasP.polo = { color: col(h, 0.25, 0.82), int: r.range(0.5, 0.8) }; v.tumbado = true; v.expo = 1; return { n: [0, 1] }; }],
   lavanda: [2, 'lavanda', (v, r) => { const h = r.range(0.68, 0.76); v.gasP.pal = [col(h, 0.40, 0.62), col(h + 0.02, 0.38, 0.54), col(h - 0.03, 0.42, 0.46), col(h + 0.05, 0.34, 0.68), col(h, 0.28, 0.82), 0xf6f0ff]; v.gasP.ban = [r.range(6, 11), 0.25, 0.7, 0]; v.gasP.tur = [0.6, 2.6, 0.5, 30]; v.gasP.ga2 = [0.8, 0.5, 0.6, 0.1]; return { n: [1, 3], oscura: 0.5 }; }],
   marino: [2, 'verde mar, con remolinos', (v, r) => { const h = r.range(0.43, 0.48); v.gasP.pal = [col(h, 0.45, 0.42), col(h + 0.03, 0.5, 0.34), col(h - 0.02, 0.42, 0.52), col(h + 0.06, 0.5, 0.28), col(h, 0.3, 0.72), 0xf0fff8]; v.gasP.ban = [r.range(6, 10), 0.4, 0.8, 0]; v.gasP.tur = [1.1, 2.6, 0.8, 34]; v.gasP.ga2 = [0.9, 0.45, 0.4, 0.05]; return { n: [2, 5] }; }],
@@ -1057,8 +1058,10 @@ const BRUMOSOS = {
   agua: [2, 'oceánico bajo vapor', (v, r) => { v.vapor = true; return [0x5a8aa8, 0x3a6a90, 0x8ab4c4, 0x2a5478, 0xe0eef2, 0xa0c8d0]; }],
 };
 
-function elige(r, tabla) {
-  const k = r.weighted(Object.entries(tabla).map(([c, e]) => [c, e[0]]));
+/** Sortea una fila de la tabla; `pedida` la fuerza sin alterar el azar que viene después. */
+function elige(r, tabla, pedida) {
+  let k = r.weighted(Object.entries(tabla).map(([c, e]) => [c, e[0]]));
+  if (tabla[pedida]) k = pedida;
   return [k, tabla[k]];
 }
 
@@ -1085,10 +1088,10 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
     fan,
     // clima base según la temperatura real si se conoce
     clima: (b, lat, alt, hum) => [Number.isFinite(T) ? Math.min(0.95, Math.max(0.08, (T + 34) / 76)) : b, lat, alt, hum],
-    lava: (w, q, k = 1) => { const c = fan ? q.pick([0x8a2aff, 0x2a8aff, 0xff2a9a, 0x2affa0]) : q.pick([0xff4a0c, 0xff5a14, 0xff3a08, 0xff7a1a]); w.emisor = { color: c, int: q.range(1.5, 2.1) * k, blanco: q.range(0.9, 1.6) * k }; w.lavaFantasia = fan; },
+    lava: (w, q, k = 1) => { const c = fan ? q.pick([0x8a2aff, 0x2a8aff, 0xff2a9a, 0x2affa0]) : q.pick([0xff4a0c, 0xff5a14, 0xff3a08, 0xff7a1a]); w.emisor = { color: c, int: q.range(1.0, 1.4) * k, blanco: q.range(1.1, 1.7) * k }; w.lavaFantasia = fan; },
     velo: (w, q, a, b) => {
       w.suelo.pal = varia(q, [0x5a3a22, 0x8a5c36, 0xa87a4a, 0xc8a070, 0x6a4a30, 0xb08a5a]); volcanes(w, q, 4, [0.1, 0.25], 0.7); w.expo = 1.05;
-      aire(w, q, mezcla(a, 0xffffff, 0.2), q.range(1.2, 1.6), { H: 0.018, ocaso: mezcla(b, 0xff8a4a, 0.4), mie: 0.14, brillo: 0.6 });
+      aire(w, q, mezcla(a, 0xffffff, 0.2), q.range(1.2, 1.6), { H: 0.011, ocaso: mezcla(b, 0xff8a4a, 0.4), mie: 0.14, brillo: 0.6 });
       nubes(w, q, { cob: 0.6, velo: q.range(0.97, 1), esc: q.range(1.1, 1.8), turb: q.range(1.5, 2.6), color: a, color2: b, relieve: 0.9, cir: 0.2, cic: q.chance(0.4) ? 1 : 0, deriva: -0.02, viento: 0.03, alt: 0.012 }); if (q.chance(0.5)) rayos(w, q, { int: 0.8 });
     },
     urbe: (w, q, { luzA, luzB, casco, ext = q.range(0.72, 1), verde = false, bruma = false }) => {
@@ -1099,9 +1102,7 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
   };
 
   if (VARIANTES[tipo]) {
-    let k = ctx.variante, e = VARIANTES[tipo][k];
-    const sorteo = elige(r, VARIANTES[tipo]);
-    if (!e) [k, e] = sorteo;
+    const [k, e] = elige(r, VARIANTES[tipo], ctx.variante);
     v.variante = k; v.varianteNombre = e[1];
     e[2](v, r, X);
     if (tipo === 'rocoso' && v.atm.fuerza === 0 && r.chance(0.55)) aire(v, r, r.pick([0xa8b8ff, 0xffd0a8, 0xd0c8ff]), r.range(0.06, 0.3), { brillo: 0.2, ocaso: r.pick([0xffa060, 0x9ac0ff]) });
@@ -1115,10 +1116,10 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
     const G = (v.gasP = { ban: [12, 0.2, 0.7, 0], hexa: [0.3, 0, 0, 0], pal: [], tur: [0.8, 3, 0.8, 30], ga2: [1, 0.35, 0, 0], vort: [], polo: { color: 0x8a94a8, int: 0 }, termico: null, viento: r.range(0.03, 0.06), relieve: 1 });
     let extra = {};
     if (tipo === 'mini_neptuno') {
-      const [k, e] = elige(r, BRUMOSOS); v.variante = k; v.varianteNombre = e[1]; G.pal = varia(r, e[2](v, r));
+      const [k, e] = elige(r, BRUMOSOS, ctx.variante); v.variante = k; v.varianteNombre = e[1]; G.pal = varia(r, e[2](v, r));
       G.ban = [r.range(5, 9), 0.25, 0.6, 0]; G.tur = [r.range(0.3, 0.7), 2.4, 0.5, 26]; G.ga2 = [r.range(0.5, 0.8), 0.5, v.vapor ? 0.8 : r.range(0, 0.3), r.range(0.15, 0.4)]; v.expo = 1.05; extra = { n: [0, 2] };
     } else {
-      const [k, e] = elige(r, tipo === 'gigante_helado' ? HIELOS : tipo === 'jupiter_caliente' ? CALIENTES : GASES); v.variante = k; v.varianteNombre = e[1]; extra = e[2](v, r);
+      const [k, e] = elige(r, tipo === 'gigante_helado' ? HIELOS : tipo === 'jupiter_caliente' ? CALIENTES : GASES, ctx.variante); v.variante = k; v.varianteNombre = e[1]; extra = e[2](v, r);
       if (tipo === 'jupiter_caliente') { G.ban = [r.range(5, 9), 0.35, 1, 0]; G.tur = [r.range(0.8, 1.3), 2.4, 0.9, 34]; G.ga2 = [1, 0.45, 0, 0]; }
     }
     G.ban[3] = r.range(0, 100);
@@ -1130,7 +1131,7 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
     for (const d of lugares) { if (G.vort.length >= nV + (extra.roja || extra.oscura ? 1 : 0) || G.vort.length >= 8) break; if (G.vort.every((k) => Math.hypot(k.dir[0] - d[0], k.dir[1] - d[1], k.dir[2] - d[2]) > 0.42)) G.vort.push({ dir: d, r: r.range(0.045, 0.09) * (d[1] > 0 ? 1 : -1), color: r.chance(0.7) ? tinte(G.pal[4], 0, 0.8, 1.04) : tinte(G.pal[2], 0, 1.1, 0.8), giro: 1 }); }
     const m = mezcla(mezcla(G.pal[0], G.pal[1], 0.5), G.pal[4], 0.3);
     v.colorMedio = m; v.gasPal = G.pal.slice(0, 5); v.bands = G.ban[0];
-    aire(v, r, tipo === 'jupiter_caliente' ? mezcla(m, 0x6a8aff, 0.35) : mezcla(m, 0xa8c0ff, 0.45), tipo === 'mini_neptuno' ? r.range(0.8, 1.1) : extra.hinchado ? 1 : r.range(0.4, 0.7), { H: extra.hinchado ? 0.022 : tipo === 'mini_neptuno' ? 0.014 : 0.008, ocaso: mezcla(m, 0xff9a5a, 0.5), mie: 0.09, brillo: 0.15 });
+    aire(v, r, tipo === 'jupiter_caliente' ? mezcla(m, 0x6a8aff, 0.35) : mezcla(m, 0xa8c0ff, 0.45), tipo === 'mini_neptuno' ? r.range(0.8, 1.1) : extra.hinchado ? 1 : r.range(0.4, 0.7), { H: extra.hinchado ? 0.016 : tipo === 'mini_neptuno' ? 0.010 : 0.0055, ocaso: mezcla(m, 0xff9a5a, 0.5), mie: 0.09, brillo: 0.15 });
     v.achatado = extra.achatado ?? (tipo === 'gaseoso' ? r.range(0.03, 0.065) : 0.018); v.spin = r.range(0.05, 0.11); v.claseAnillo = extra.anillo; v.probRayos = extra.rayos;
     v.bump = 0;
     if (v.tumbado) v.tilt = r.range(1.25, 1.65) * (r.chance(0.5) ? 1 : -1);
@@ -1141,7 +1142,10 @@ function aspectoDe(tipo, r, esLuna = false, ctx = {}) {
     v.colorMedio = c;
     // Mundos enanos: demasiado pequeños para ser redondos
     if (ctx.radioKm && ctx.radioKm < 620) v.forma = r.range(0.7, 1.15) * Math.min(1, 1.45 - ctx.radioKm / 620) * 0.42;
-    if (v.forma) { v.relieve.base[0] = r.range(0.7, 1.0); v.relieve.base[2] = 8; v.forma /= 1.2; v.bump = Math.max(v.bump, v.forma); }
+    if (v.forma) {
+      v.relieve.irreg = [r.range(0.35, 0.8) * (r.chance(0.8) ? 1 : -0.6), r.range(0.8, 1.3), Math.min(0.5, v.bump / v.forma * 0.9), r.range(0, 1)];
+      v.bump = v.forma; v.atm.fuerza = 0; v.atm.capas = []; v.nubes = null; v.penachos = null; v.brumaAlta = false;
+    }
   }
 
   if (!esLuna) {
@@ -1712,6 +1716,7 @@ uniform vec4 uFac;    // densidad, amplitud, segunda escala, modo
 uniform vec4 uVol[8];uniform float uVolA;
 uniform vec4 uCuenca; // gran impacto: dirección + radio angular
 uniform vec4 uJov[6]; // cráteres jóvenes con rayos
+uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
 #ifdef I_CRAT
 float crateres(vec3 n,float mar){
   float H=0.0,K=uCrat.x,dp=uCrat.y;
@@ -1940,12 +1945,27 @@ float altura(vec3 n){
       h=h*0.12-(fl+smoothstep(0.42,0.58,fr))/es*uFac.y+(h1.z-0.5)*0.35;
     }else{
       // Fractura concoidea (vidrio): cuencos lisos con aristas
-      h=h*0.10+(d1*uFac.x)*(d1*uFac.x)*uFac.y+(h1.z-0.5)*uFac.y*0.4+0.02*sin(d1*uFac.x*26.0+h1.y*9.0);
+      h=h*0.10+(d1*uFac.x)*(d1*uFac.x)*uFac.y+(h1.z-0.5)*uFac.y*0.4+0.014*sin(d1*uFac.x*13.0+h1.y*9.0)*smoothstep(0.1,0.4,h1.x);
     }
   }
 #endif
 #ifdef I_CIUDAD
   h=alturaCiudad(n,h);
+#endif
+#ifdef I_IRREG
+  {
+    // Mundos enanos sin redondear: la forma manda y el relieve queda como detalle
+    vec3 e=normalize(ph_hash33(vec3(uSem.x,uSem.y,uIrreg.w*91.0))-0.5);
+    vec3 m=normalize(n+sn3(n*1.1+uSem*0.7)*0.10);
+    float el=dot(m,e);
+    float fo=uIrreg.x*(el*el-0.33)*1.25+0.55*fbm(m*uIrreg.y+uSem*1.7,3);
+    for(int i=0;i<4;i++){
+      vec3 c=normalize(ph_hash33(vec3(float(i)*7.3+1.0,uSem.z,uSem.x))-0.5);
+      float R=mix(0.28,0.62,ph_hash11(float(i)*3.7+uSem.y));float d=length(m-c)/R;
+      fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-pow((d-1.0)*4.0,2.0));
+    }
+    h=fo+h*uIrreg.z;
+  }
 #endif
   return h;
 }
@@ -2249,8 +2269,9 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(n,uFac.x,uSem*0.77,c1,c2,h1,h2,d1,d2);
   float gf=smoothstep(0.08,0.2,g3+uMatP.y);
   float bd=bordeCelda(n,c1,c2)*uFac.x;
-  col=mix(uMatA,uMatB,h1.y*h1.y)*(0.8+0.4*h1.z);
-  col=mix(col,uMatC,exp(-bd*bd*900.0)*0.6);
+  {vec3 e1,e2,k1,k2;float f1,f2;semillas(n,uFac.x*2.7,uSem*0.19,e1,e2,k1,k2,f1,f2);
+  col=mix(uMatA,uMatB,h1.y*h1.y)*(0.72+0.36*h1.z+0.20*k1.x);}
+  col=mix(col,uMatC,exp(-bd*bd*900.0)*0.35);
   col=mix(col,vec3(0.018,0.018,0.022)*(1.0+gr*0.8+0.8*smoothstep(0.7,1.0,g2)),gf);m=1.0-gf;
 #elif PATRON==4
   // Obsidiana: vidrio negro con bandas de flujo
@@ -2316,7 +2337,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   uv=vec2(uv.x*cos(an)-uv.y*sin(an),uv.x*sin(an)+uv.y*cos(an));
   float ho=length(vec2(uv.x*(1.0+0.6*uv.x),uv.y*3.2+uv.x*uv.x*0.8))-0.30;
   float ne=smoothstep(0.02,0.0,abs(uv.y*3.2+uv.x*uv.x*0.8)*0.4)+smoothstep(0.35,0.5,abs(sin((uv.x+abs(uv.y)*1.4)*40.0)))*0.25;
-  col=mix(col,vec3(0.10,0.035,0.008)*(1.0+ne*2.0),smoothstep(0.03,0.0,ho)*step(0.5,h1.z)*0.75);
+  col=mix(col,vec3(0.10,0.035,0.008)*(1.0+ne*2.0),smoothstep(0.03,0.0,ho)*step(0.80,h1.z)*0.75);
   m=0.9;
 #elif PATRON==9
   // Amatista: prismas violetas con puntas claras, matriz de cuarzo y toques de citrino
@@ -2352,10 +2373,10 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #elif PATRON==12
   // Mármol: vetas finas sobre blanco
   vec3 q=p+sn3(p*0.9)*0.9+sn3(p*2.7)*0.22;
-  float v=pow(1.0-abs(sn(q*1.1)),7.0),v2=pow(1.0-abs(sn(q*2.6+vec3(5.0))),11.0),v3=pow(1.0-abs(sn(q*6.0+vec3(1.0))),16.0);
+  float v=pow(1.0-abs(sn(q*1.1)),13.0),v2=pow(1.0-abs(sn(q*2.6+vec3(5.0))),17.0),v3=pow(1.0-abs(sn(q*6.0+vec3(1.0))),18.0);
   float nb=smoothstep(-0.3,0.5,fbm(q*0.8,5));
   col=mix(uMatA,uMatA*0.80,nb*0.7);
-  col=mix(col,uMatB,sat(v*0.75*smoothstep(-0.2,0.4,g3+0.2)+v2*0.45+v3*0.2));
+  col=mix(col,uMatB,sat(v*1.0*smoothstep(-0.25,0.3,g3+0.15)+v2*0.65*smoothstep(-0.2,0.2,sn(q*0.7+9.0))+v3*0.28));
   float au=pow(1.0-abs(sn(q*0.8+vec3(17.0))),24.0)*smoothstep(0.0,0.3,g3);
   col=mix(col,uMatC,au*0.9);col*=1.0+gr*0.05;m=0.55;
 #else
@@ -2383,13 +2404,13 @@ vec4 urbe(vec3 n){
     float R=0.34+0.3*h1.x;
     float nr=floor(4.0+h1.z*6.0);
     float cae=smoothstep(R*1.25,R*0.25,d);
-    float an_=linU(fract(d/R*nr)-0.5,0.055*nr/4.0)*step(d,R*1.05);
+    float an_=linU(fract(d/R*nr)-0.5,0.026*nr/4.0)*step(d,R*1.05);
     float na=floor(5.0+h1.y*9.0)*(d<R*0.5?1.0:2.0);
-    float ra=linU((fract(an/6.28318*na)-0.5)*6.28318/na*d,0.012*(1.0+0.5*h1.x))*step(0.02,d)*step(d,R*1.9)*smoothstep(R*1.9,R*0.9,d);
+    float ra=linU((fract(an/6.28318*na)-0.5)*6.28318/na*d,0.0055*(1.0+0.6*h1.x))*step(0.02,d)*step(d,R*1.9)*smoothstep(R*1.9,R*0.9,d);
     float nu=exp(-d*d/(R*R*0.05));
     luz=max(luz,on*(an_*0.55*cae+ra*0.7+nu*0.9)*(s==0?1.0:s==1?0.8:0.6));
     float bd=bordeCelda(n,c1,c2)*K;
-    luz=max(luz,linU(bd,s==0?0.016:0.022)*0.8);
+    luz=max(luz,linU(bd,s==0?0.009:0.010)*(s==0?0.95:0.7));
     den=max(den,on*cae*(s==0?1.0:0.85));
     if(s==1)bar=h1.x;
     K*=2.7;
@@ -2405,8 +2426,8 @@ vec4 urbe(vec3 n){
   float bo=min(min(fg.x,1.0-fg.x),min(fg.y,1.0-fg.y));
   float ma=smoothstep(0.04,0.12,bo);
   alt=ma*(0.15+0.85*pow(hs,2.2))*mix(0.25,1.0,den);
-  luz=max(luz,(1.0-ma)*0.20*den);
-  luz+=ma*step(0.35,hs2)*(0.10+0.5*hs*hs)*(0.25+0.75*den)*0.75;
+  luz=max(luz,(1.0-ma)*0.26*den);
+  luz+=ma*(0.05+0.75*pow(hs,7.0)+0.10*step(0.6,hs2))*(0.2+0.8*den);
   return vec4(alt*ex,luz*ex,den*ex,bar);
 }
 `;
@@ -2429,6 +2450,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(n,uUrb.x*uUrb.y,uSem*0.83,c1,c2,h1,h2,d1,d2);
   col=mix(uMatA,uMatB,sat(h1.y*0.8+g3*0.6))*(0.72+0.45*u.x+0.25*gr);
   col=mix(col,uMatC,step(0.86,h1.z)*0.55);
+  // de día las grandes avenidas se ven como trazos oscuros
+  col*=1.0-0.42*smoothstep(0.45,0.8,u.y);
   float pq=step(h1.z,0.10)*smoothstep(0.5,0.2,u.z);
   col=mix(col,uPal[4]*(0.8+0.6*gr),pq*0.85);
   col*=clamp(1.0+cav*0.7,0.55,1.35);
@@ -2486,7 +2509,7 @@ vec3 vel(vec3 n){
   vec3 g1,g2;
   vec3 q=vec3(n.x,n.y*mix(1.9,1.0,polo),n.z)*uTur.y;
   snG(q+uSem,g1);snG(q*2.4+uSem.zxy,g2);
-  vec3 e=(cross(n,g1)*0.55+cross(n,g2)*0.30)*uTur.x*mix(borde,1.9,polo);
+  vec3 e=(cross(n,g1)*0.050+cross(n,g2)*0.036)*uTur.x*mix(borde,2.4,polo);
 #ifdef I_VORT
   for(int i=0;i<I_VORT;i++){
     vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
@@ -2506,7 +2529,7 @@ void main(){
   vec3 n=normalize(dirCubo(uCara,vUv));
   vec3 m=n;
   for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
-  float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.2,m.z)*uTur.y*1.6+uSem,5)*0.38*uTur.z;
+  float b=bandaDe(m)+fbm(vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,6)*0.30*uTur.z;
   float i0=floor(b),f=b-i0;
   float w=uGa2.y;
   vec3 c=mix(color1(i0),color1(i0+1.0),smoothstep(1.0-w,1.0,f));
@@ -2518,7 +2541,7 @@ void main(){
   vec3 cm=(uGas[0]+uGas[1]+uGas[2]+uGas[3]+uGas[4])*0.2;
   c=mix(cm,c,uGa2.x);
   c*=1.0+(su-0.5)*0.34*uGa2.x+fi*0.30*uTur.z+fi2*0.12*uTur.z;
-  float al=sat(lum(c)*0.75+0.25*su+fi*0.25);
+  float al=sat(0.42+(lum(c)-lum(cm))*0.9+(su-0.5)*0.34+fi*0.36);
   float torm=smoothstep(0.12,0.45,fi2+0.3*uTur.x)*smoothstep(0.55,0.2,lum(c));
   // polos
   float po=smoothstep(0.62,0.95,abs(n.y)+fi2*0.05);
@@ -2553,7 +2576,7 @@ void main(){
   if(uGa2.z>0.0){
     float ci=fbm(vec3(m.x*2.2,m.y*11.0,m.z*2.2)+uSem*1.9,6);
     float zo=smoothstep(0.05,0.35,fbm(n*1.5+uSem*0.8,3));
-    float k=smoothstep(0.16,0.42,ci)*zo*uGa2.z;
+    float k=smoothstep(0.24,0.50,ci)*zo*uGa2.z;
     c=mix(c,vec3(0.92,0.95,1.0),k);al=max(al,k);
   }
   c=mix(c,uGas[4],uGa2.w*0.5);
@@ -2583,7 +2606,7 @@ vec3 giro(vec3 n){
 vec3 arrastre(vec3 m,float amp){
   for(int i=0;i<9;i++){
     vec3 g1,g2;snG(m*1.7+uSem,g1);snG(m*4.3+uSem.zxy,g2);
-    m=normalize(m+(cross(m,g1)*0.050+cross(m,g2)*0.016)*amp*sign(m.y+0.02));
+    m=normalize(m+(cross(m,g1)*0.019+cross(m,g2)*0.0075)*amp*sign(m.y+0.02));
   }
   return m;
 }
@@ -2936,6 +2959,8 @@ uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
 uniform vec4 uOcc[6];uniform int uOccN;
 uniform float uExpo;
 varying vec3 vObj;varying vec3 vW;varying vec3 vCam;varying vec3 vLuz;
+// Luz del sol tras cruzar el aire: neutra a mediodía, teñida al salir y al ponerse
+#define OCASO(hz) exp(-uOcaso*uAire.x*(1.0/(max(hz,0.0)+0.06)-0.943))
 float sat(float x){return clamp(x,0.0,1.0);}
 float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
 vec3 giraY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
@@ -2961,7 +2986,7 @@ float unAnillo(vec3 P,vec3 Lw,sampler2D T,vec3 nr,vec3 r){
   float t=dot(uAnC-P,nr)/de;if(t<=0.0)return 1.0;
   float d=(length(P+Lw*t-uAnC)-r.x)/(r.y-r.x);
   if(d<0.0||d>1.0)return 1.0;
-  return exp(-texture2D(T,vec2(d,0.5)).a*r.z*1.5/max(abs(de),0.3));
+  return mix(1.0,exp(-texture2D(T,vec2(d,0.5)).a*r.z*1.5/max(abs(de),0.3)),smoothstep(0.012,0.075,abs(de)));
 }
 float sombraAnillos(vec3 P){
   vec3 Lw=normalize(uLightDir);
@@ -2982,8 +3007,8 @@ vec2 relampago(vec3 n){
   for(int i=0;i<6;i++){
     float I=uRayo[i].w;if(I<=0.002)continue;
     vec3 d=n-uRayo[i].xyz;float q=dot(d,d)/(uRayoR[i].x*uRayoR[i].x);
-    if(q>16.0)continue;
-    s+=I*vec2(exp(-q*3.4),exp(-q*0.5));
+    if(q>18.0)continue;
+    s+=I*vec2(exp(-q*3.0),exp(-q*0.42));
   }
   return s;
 }
@@ -3008,7 +3033,7 @@ uniform vec4 uRel;      // amplitud real del relieve, nivel del mar, téxeles po
 uniform vec4 uAire;     // espesor óptico, penumbra, luz ambiente, brillo del agua
 uniform vec3 uOcaso;    // extinción rasante (tiñe la luz del amanecer)
 uniform vec3 uCielo;
-uniform vec3 uEmis;uniform vec2 uEmisP; // incandescencia: color, intensidad y blanco
+uniform vec3 uEmis;uniform vec3 uEmis2;uniform vec2 uEmisP; // incandescencia: color templado, color caliente, intensidad de cada uno
 uniform float uCity;uniform float uCityThr;uniform vec3 uCityColor;uniform vec3 uCiuB;
 uniform vec4 uMetal;    // metal, rugosidad, centelleo, iridiscencia
 uniform vec4 uMetal2;   // translucidez, juego de color, entorno, lóbulo ancho
@@ -3026,7 +3051,7 @@ vec3 entorno(vec3 d){
   vec3 w=normalize(mat3(modelMatrix)*d);
   float b=exp(-pow(dot(w,normalize(vec3(0.35,0.86,-0.36)))*2.4,2.0));
   float c=0.5+0.5*sin(w.x*5.0+sin(w.y*7.0)*1.3)*sin(w.z*4.0+w.y*3.0);
-  return vec3(0.012,0.010,0.026)+vec3(0.17,0.12,0.30)*b*(0.45+0.75*c)+vec3(0.03,0.05,0.09)*smoothstep(-0.1,1.0,w.y);
+  return vec3(0.008,0.007,0.016)+vec3(0.20,0.155,0.29)*b*(0.30+0.95*c)+vec3(0.03,0.045,0.075)*smoothstep(0.0,1.0,w.y);
 }
 #ifdef DETALLE
 // Ruido de gradiente barato para cuando la cámara se acerca más que los mapas
@@ -3065,7 +3090,7 @@ void main(){
   vec3 N=normalize(n-g*am);
   float nl=max(dot(N,L),0.0),nv=max(dot(N,V),0.03);
   // Luz: extinción rasante y penumbra
-  vec3 sol=uLightColor*exp(-uOcaso*uAire.x/(max(hz,0.0)+0.10));
+  vec3 sol=uLightColor*OCASO(hz);
   float dia=smoothstep(-0.015-uAire.y,0.04+uAire.y,hz);
   float so=eclipse(vW)*sombraAnillos(vW);
 #ifdef SOMBRAS
@@ -3090,7 +3115,7 @@ void main(){
 #endif
   float luz=nl*dia*so;
   vec3 amb=uCielo*(uAire.z*smoothstep(-0.25,0.5,hz)*so)+vec3(0.0045,0.0045,0.0075);
-  vec3 lit=alb*(sol*luz*1.35+amb);
+  vec3 lit=alb*(sol*luz*1.12+amb);
   vec3 H=normalize(L+V);float nh=max(dot(N,H),0.0),vh=max(dot(V,H),0.0);
   float noche=1.0-smoothstep(-0.14,0.10,hz);
 #ifdef MINERAL
@@ -3102,8 +3127,10 @@ void main(){
     vec3 sp=(F0+(1.0-F0)*fv)*ggx(nh,a1)*visi(max(nl,0.02),nv,a1)*3.14159;
     vec3 Rf=reflect(-V,N);
     float fe=pow(1.0-nv,5.0);
-    vec3 en=entorno(Rf)*uMetal2.z*mix(1.0,0.35,ru)*(F0+(max(vec3(1.0-ru),F0)-F0)*fe)*mix(0.25,1.0,m);
-    lit=alb*(1.0-met)*(sol*luz*1.35+amb)+(min(sp,vec3(30.0))+F0*uMetal2.w*m)*sol*luz*1.35+en*(0.25+0.75*max(dia,0.25));
+    // El reflejo: cielo inventado y el resplandor ancho de la estrella (es lo que hace que parezca metal)
+    float rl=max(dot(Rf,L),0.0);float dentro=so*smoothstep(-0.22,0.16,hz);
+    vec3 en=(entorno(Rf)*uMetal2.z*mix(1.0,0.45,ru)+sol*uMetal2.w*(pow(rl,mix(10.0,2.2,ru))*0.9+0.10*luz)*dentro)*(F0+(max(vec3(1.0-ru),F0)-F0)*fe)*mix(0.2,1.0,m);
+    lit=alb*(1.0-met)*(sol*luz*1.12+amb)+min(sp,vec3(30.0))*sol*luz*1.12+en*(0.30+0.70*max(dia,0.25));
     if(uMetal2.x>0.0){
       // Translúcido: la luz entra, rebota y sale teñida por el borde
       float en2=sat((hz+0.55)/1.55);
@@ -3113,21 +3140,21 @@ void main(){
     }
     if(uMetal2.y>0.0){
       // Juego de color: el tono depende de la faceta y del ángulo
-      vec3 id=azar33(floor(N*23.0)+3.0);
-      float an=dot(N,V)*1.7+dot(N,L)*0.9;
-      lit+=arco(an+id.x*0.6+lum(alb)*2.0)*alb*uMetal2.y*m*sol*(pow(nh,6.0)*1.5+0.35*luz);
+      float an=dot(N,V)*2.3+dot(N,L)*1.3;
+      lit+=arco(an+lum(C.rgb)*5.0)*(0.35+0.65*alb)*uMetal2.y*m*sol*(pow(nh,5.0)*0.9+0.30*luz);
     }
     if(uMetal.w>0.0)lit*=mix(vec3(1.0),0.45+1.1*arco(nv*1.25+lum(alb)*0.6),uMetal.w*m);
     if(uMetal.z>0.0){
-      // Fuego del diamante: reflejos internos con dispersión
-      vec3 id=azar33(floor(N*29.0)+0.5);
+      // Gema: cada faceta refleja por dentro en tres direcciones propias; las que apuntan a la estrella se encienden
+      vec3 br=vec3(0.0),fu=vec3(0.0),am2=vec3(0.0);
       for(int i=0;i<3;i++){
-        vec3 j=azar33(id*91.0+float(i)*17.0)-0.5;
-        vec3 Nj=normalize(N+j*0.9);vec3 rf=reflect(-V,Nj);
-        vec3 k=vec3(dot(rf,normalize(L+j*0.045)),dot(rf,L),dot(rf,normalize(L-j*0.045)));
-        lit+=pow(max(k,0.0),vec3(150.0))*uMetal.z*m*sol*(so*smoothstep(-0.25,0.05,hz))*2.4;
-        lit+=entorno(rf)*uMetal.z*0.22*m*(0.4+0.6*dia);
+        vec3 j=sin(N.yzx*(9.0+float(i)*4.0)+N.zxy*7.0+float(i)*2.1)*0.5;
+        vec3 rf=reflect(-V,normalize(N+j*1.15));
+        float q=max(dot(rf,L),0.0);
+        br+=pow(q,6.0);am2+=entorno(rf);
+        fu+=pow(max(vec3(dot(rf,normalize(L+j*0.12)),q,dot(rf,normalize(L-j*0.12))),0.0),vec3(90.0));
       }
+      lit+=((alb*0.75+0.12)*br*0.60+fu*1.5)*uMetal.z*m*sol*(so*smoothstep(-0.25,0.08,hz))+am2*alb*uMetal.z*0.5*m*(0.35+0.65*dia);
     }
   }
 #else
@@ -3144,14 +3171,15 @@ void main(){
   {
     float x=m*(0.90+0.10*sin(uTime*0.55+C.r*60.0+n.x*9.0+n.y*7.0));
     lit=mix(lit,lit*0.6,m);
-    lit+=(uEmis*pow(x,1.7)*uEmisP.x+mix(uEmis,vec3(1.0,0.92,0.78),0.7)*pow(x,5.0)*uEmisP.y)*(0.62+0.38*noche);
+    lit+=(uEmis*pow(x,1.6)*uEmisP.x+uEmis2*pow(x,4.0)*uEmisP.y)*(0.66+0.34*noche);
   }
 #endif
 #ifdef CIUDAD
   {
-    float t=azar33(floor(n*46.0)).x;
-    vec3 cc=mix(uCityColor,uCiuB,smoothstep(0.35,0.75,t));
-    lit+=cc*m*m*uCity*(noche*2.6+0.05);
+    // cada barrio tiene su color de farolas
+    float t=0.5+0.5*sin(n.x*17.0+2.0*sin(n.y*13.0+n.z*5.0))*sin(n.z*15.0+2.0*sin(n.x*11.0-n.y*7.0));
+    vec3 cc=mix(uCityColor,uCiuB,smoothstep(0.30,0.80,t+0.35*(m-0.5)));
+    lit+=cc*(m*m*1.5+pow(m,6.0)*1.6)*uCity*(noche+0.015);
   }
 #endif
   if(uCompa.w>0.0){
@@ -3166,7 +3194,7 @@ ${PANT_COMUN}
 ${BANDAS_GLSL}
 uniform samplerCube uColor;uniform float uListo;uniform vec3 uColMedio;
 uniform vec4 uAire;uniform vec3 uOcaso;uniform vec3 uCielo;
-uniform vec3 uEmis;uniform vec2 uEmisP;
+uniform vec3 uEmis;uniform vec3 uEmis2;uniform vec2 uEmisP;
 uniform vec4 uCompa;uniform vec3 uCompaCol;
 uniform vec4 uGiro;     // amplitud y ritmo del viento zonal, relieve de nubes, -
 uniform vec4 uVort[8];uniform int uVortN;
@@ -3193,16 +3221,17 @@ void main(){
   vec3 Lt=L-n*hz;
   float a2=textureCube(uColor,normalize(n+Lt*0.012)).a,a3=textureCube(uColor,normalize(n+Lt*0.034)).a;
   float re=clamp((C.a-a2)*1.6+(C.a-a3)*0.7,-0.6,0.6)*uGiro.z*uListo;
-  vec3 sol=uLightColor*exp(-uOcaso*uAire.x/(max(hz,0.0)+0.12));
+  vec3 sol=uLightColor*OCASO(hz);
   float so=eclipse(vW)*sombraAnillos(vW);
   float dia=smoothstep(-0.12,0.30,hz)*pow(max(hz*0.92+0.08,0.0),0.85);
   float li=dia*so*(1.0+re*smoothstep(0.0,0.35,hz)*(1.6-hz));
-  vec3 lit=alb*(sol*li*1.30*mix(0.62,1.0,pow(nv,0.45))+uCielo*0.012*smoothstep(-0.3,0.3,hz)+vec3(0.004,0.004,0.007));
+  vec3 lit=alb*(sol*li*0.88*mix(0.62,1.0,pow(nv,0.45))+uCielo*0.012*smoothstep(-0.3,0.3,hz)+vec3(0.004,0.004,0.007));
   float noche=1.0-smoothstep(-0.16,0.10,hz);
 #ifdef TERMICO
   {
-    float os=1.0-C.a;float ca=smoothstep(0.25,0.85,os)*0.8+0.2;
-    lit+=(uEmis*ca*uEmisP.x+vec3(1.0,0.75,0.4)*pow(ca,4.0)*uEmisP.y)*(0.12+0.88*noche)*uListo;
+    // la noche brilla por los claros entre nubes oscuras
+    float ca=smoothstep(0.66,0.26,C.a);
+    lit+=(uEmis*(0.04+0.80*pow(ca,1.5))*uEmisP.x+uEmis2*pow(ca,4.0)*0.55*uEmisP.y)*(0.10+0.90*noche)*uListo;
   }
 #endif
 #ifdef RAYOS
@@ -3241,15 +3270,15 @@ void main(){
   float d1=textureCube(uNubes,normalize(n+Lt*0.007)).r,d2=textureCube(uNubes,normalize(n+Lt*0.020)).r,d3=textureCube(uNubes,normalize(n+Lt*0.045)).r;
   float ab=(d1*0.45+d2*0.33+d3*0.22)*uListo-A.r;
   float re=clamp(1.0-ab*uNubP.y*(1.55-hz),0.35,1.45);
-  vec3 sol=uLightColor*exp(-uOcaso*uAire.x*0.8/(max(hz,0.0)+0.09));
+  vec3 sol=uLightColor*OCASO(hz+0.02);
   float so=eclipse(vW)*sombraAnillos(vW);
   float dia=smoothstep(-0.10,0.22,hz)*(0.25+0.75*pow(max(hz,0.0),0.7));
   vec3 base=mix(uNubA,uNubB,sat(A.b*0.75));
   float den=A.r*uNubP.x,cir=A.g*uNubP.w,pol=A.a;
   float a=1.0-(1.0-den)*(1.0-cir*0.55);
-  vec3 c=mix(uNubA,base*re,den/max(a,0.02))*(sol*dia*so*1.35+uCielo*0.03*smoothstep(-0.25,0.3,hz)*so+vec3(0.004,0.004,0.007));
+  vec3 c=mix(uNubA,base*re,den/max(a,0.02))*(sol*dia*so*0.95+uCielo*0.03*smoothstep(-0.25,0.3,hz)*so+vec3(0.004,0.004,0.007));
   if(pol>0.0){
-    vec3 cp=uPolvo*(sol*dia*so*1.25+vec3(0.004));
+    vec3 cp=uPolvo*(sol*dia*so*1.05+vec3(0.004));
     float ap=pol*0.88;
     c=(cp*ap+c*a*(1.0-ap*0.7))/max(ap+a*(1.0-ap*0.7),0.02);a=1.0-(1.0-a)*(1.0-ap);
   }
@@ -3283,7 +3312,8 @@ void main(){
 const AIRE_FRAG = /* glsl */`
 uniform vec3 uLightColor;uniform float uExpo;
 uniform vec3 uDisp;     // color de dispersión × intensidad
-uniform vec3 uExt;      // extinción (por columna vertical)
+uniform vec3 uExt;      // extinción de la luz del sol por columna vertical (da el color del ocaso)
+uniform vec3 uExtV;     // extinción hacia el ojo por columna vertical
 uniform vec4 uAtm;      // 1/altura de escala, radio exterior, asimetría, opacidad
 uniform vec3 uMie;      // halo hacia el sol
 uniform vec4 uCapa[4];uniform vec3 uCapaC[4];uniform int uCapaN; // altura, grosor, intensidad, 0 bruma / 1 brillo nocturno
@@ -3295,6 +3325,11 @@ float chap(float X,float h,float c){
   if(c>=0.0)return k/(k*c+1.0)*exp(-h);
   float x0=sqrt(max(1.0-c*c,0.0))*(X+h);float k0=sqrt(max(x0,0.0));
   return min(2.0*k0*exp(min(X-x0,40.0))-k/(1.0-k*c)*exp(-h),1e6);
+}
+// Sombra del propio planeta: el rayo de sol pasa si su punto más bajo queda por encima del suelo
+float sombraP(float X,float h,float c){
+  if(c>=0.0)return 1.0;
+  return smoothstep(-0.5,1.1,sqrt(max(1.0-c*c,0.0))*(X+h)-X);
 }
 void main(){
   vec3 ro=vCam,rd=normalize(vP-vCam),L=normalize(vLuz);
@@ -3310,15 +3345,16 @@ void main(){
     else{float v=2.0*s-1.0;float ha=0.5*(t1-t0);t=t0+ha+ha*v*abs(v);dt=ha*4.0*abs(v)/float(PASOS);}
     vec3 p=ro+rd*t;float r=length(p);float h=max(r-1.0,0.0)*X;
     float de=exp(-h)*dt*X;float mu=dot(p,L)/r;
-    vec3 tr=exp(-uExt*(chap(X,h,mu)+od+0.5*de));
+    vec3 vis=exp(-uExtV*(od+0.5*de));
+    vec3 tr=exp(-uExt*chap(X,h,mu))*sombraP(X,h,mu);
     // luz de crepúsculo: algo de dispersión múltiple
-    tr+=0.05*smoothstep(-0.22,0.25,mu)*exp(-uExt*(od+0.5*de)*1.2);
+    tr=(tr+0.05*smoothstep(-0.13,0.22,mu))*vis;
     su+=de*tr;od+=de;
   }
   float cs=dot(rd,L);float g=uAtm.z;
   float pR=0.75*(1.0+cs*cs);float pM=(1.0-g*g)/pow(max(1.0+g*g-2.0*g*cs,1e-3),1.5)*0.16;
   vec3 c=uLightColor*su*(uDisp*pR+uMie*pM);
-  float a=1.0-exp(-dot(uExt,vec3(0.333))*od*uAtm.w);
+  float a=1.0-exp(-dot(uExtV,vec3(0.333))*od*uAtm.w);
   if(uCapaN>0){
     float rm=suelo?0.0:sqrt(max(r2-b*b,0.0));
     vec3 pm=normalize(ro+rd*max(-b,0.0));float hz=dot(pm,L);
@@ -3391,21 +3427,20 @@ uniform vec3 uLightDir;uniform float uTime;
 uniform vec4 uAur;      // colatitud, amplitud de las ondas, altura, semilla
 uniform vec3 uEje;
 varying vec3 vK;varying float vN;varying float vF;
-${RUIDO_LIGERO}
 void main(){
-  float a=position.x,h=position.y,k=position.z;
-  vec3 ci=vec3(cos(a),sin(a),0.0);
-  float w=(vn(ci*1.6+vec3(uAur.w,k*7.0,uTime*0.018))-0.5)*2.2+(vn(ci*4.5+vec3(uAur.w+9.0,k*3.0,uTime*0.05))-0.5)*0.9+(vn(ci*13.0+vec3(k*5.0,uAur.w,uTime*0.11))-0.5)*0.28;
-  float co=uAur.x*(1.0+k*0.30)+w*uAur.y;
+  float a=position.x,h=position.y,k=position.z,s=uAur.w,t=uTime;
+  // Óvalo con ondas largas y pliegues pequeños que viajan despacio
+  float w=0.62*sin(a+s)+0.46*sin(2.0*a+s*2.3+t*0.020)+0.30*sin(3.0*a-s*1.7-t*0.031);
+  float pl=0.5+0.5*sin(2.0*a+s*3.1+t*0.013);
+  w+=pl*(0.20*sin(7.0*a+s*5.0+t*0.07+k*1.1)+0.12*sin(12.0*a-s*2.0-t*0.11+k*2.0)+0.06*sin(21.0*a+s+t*0.17+k*3.1));
+  float co=uAur.x+w*uAur.y+(k-0.4)*0.085*(0.55+0.45*sin(3.0*a+s*4.0+t*0.05));
   vec3 e=normalize(uEje),t1=normalize(cross(e,vec3(0.31,0.17,0.93))),t2=cross(e,t1);
-  vec3 d=e*cos(co)+(t1*ci.x+t2*ci.y)*sin(co);
-  vec3 p=d*(1.010+h*uAur.z*(0.65+0.7*vn(ci*3.0+vec3(uAur.w*2.0,uTime*0.03,k))));
+  vec3 d=e*cos(co)+(t1*cos(a)+t2*sin(a))*sin(co);
+  vec3 p=d*(1.008+h*uAur.z*(0.75+0.35*sin(5.0*a+s*7.0+t*0.09)*pl));
   vec4 W=modelMatrix*vec4(p,1.0);
   vec3 N=normalize(mat3(modelMatrix)*d);
-  vN=smoothstep(0.30,-0.20,dot(N,normalize(uLightDir)));
-  vec3 V=normalize(cameraPosition-W.xyz);
-  // de canto las cortinas acumulan luz
-  vF=dot(N,V);
+  vN=smoothstep(0.02,-0.26,dot(N,normalize(uLightDir)));
+  vF=dot(N,normalize(cameraPosition-W.xyz));
   vK=vec3(a,h,k);
   gl_Position=projectionMatrix*viewMatrix*W;
 }`;
@@ -3415,14 +3450,16 @@ varying vec3 vK;varying float vN;varying float vF;
 ${RUIDO_LIGERO}
 void main(){
   vec3 ci=vec3(cos(vK.x),sin(vK.x),0.0);
-  float zo=smoothstep(0.28,0.72,vn(ci*2.1+vec3(uAur.w*1.7,vK.z*4.0,uTime*0.035)));
-  float ra=vn(ci*46.0+vec3(uAur.w,uTime*0.10,vK.z*9.0))*0.6+vn(ci*120.0+vec3(uTime*0.22,uAur.w,vK.z*5.0))*0.4;
-  ra=pow(ra,1.8)*1.9;
+  // tramos apagados y tramos vivos
+  float zo=smoothstep(0.22,0.80,vn(ci*1.7+vec3(uAur.w*1.7,vK.z*0.6,uTime*0.030)));
+  // rayos verticales, solo cuando caben en la pantalla
+  float pa=fwidth(vK.x);float f1=smoothstep(0.030,0.008,pa),f2=smoothstep(0.012,0.003,pa);
+  float ra=mix(0.5,vn(ci*30.0+vec3(uAur.w,uTime*0.10,vK.z*3.0)),f1)*0.6+mix(0.5,vn(ci*84.0+vec3(uTime*0.22,uAur.w,vK.z*4.0)),f2)*0.4;
   float h=vK.y;
-  float pe=smoothstep(0.0,0.06,h)*exp(-h*3.4)*(1.0-h)*1.35;
-  vec3 c=mix(uColA,uColB,smoothstep(0.10,0.75,h+0.15*ra));
-  float i=pe*(0.35+0.95*ra)*zo*uInt*(0.05+0.95*vN);
-  i*=mix(1.35,0.75,smoothstep(0.0,0.9,abs(vF)));
+  float pe=smoothstep(0.0,0.20,h)*exp(-h*3.0)*(1.0-h)*1.5;
+  float la=exp(-pow((vK.z-0.35)/0.36,2.0));
+  vec3 c=mix(uColA,uColB,smoothstep(0.12,0.80,h+0.25*(ra-0.5)));
+  float i=pe*la*(0.45+1.1*ra*ra)*zo*uInt*vN*mix(0.50,0.36,smoothstep(0.0,0.9,abs(vF)));
   gl_FragColor=vec4(linearToOutputTexel(vec4(min(c*i,vec3(1.0)),1.0)).rgb,1.0);
 }`;
 
@@ -3590,7 +3627,7 @@ function recetaDe(v) {
     const r = v.relieve, s = v.suelo, D = {}, DC = {};
     const si = (k, d) => { if (r[k]) D[d] = 1; };
     si('cont', 'I_CONT'); si('plac', 'I_PLAC'); si('mont', 'I_MONT'); si('eros', 'I_EROS'); si('can', 'I_CAN'); si('terr', 'I_TERR'); si('dun', 'I_DUN');
-    si('pol', 'I_POL'); si('lin', 'I_LIN'); si('crat', 'I_CRAT'); si('fac', 'I_FAC'); si('cuenca', 'I_CUENCA');
+    si('pol', 'I_POL'); si('lin', 'I_LIN'); si('crat', 'I_CRAT'); si('fac', 'I_FAC'); si('cuenca', 'I_CUENCA'); si('irreg', 'I_IRREG');
     if (r.crat && r.mares) D.I_MARES = 1;
     if (r.vol?.v.length) D.I_VOL = Math.min(8, r.vol.v.length);
     if (r.jov?.length) D.I_JOV = Math.min(6, r.jov.length);
@@ -3611,7 +3648,7 @@ function recetaDe(v) {
         params: {
           uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov,
           uCont: V4(r.cont), uMont: V4(r.mont), uEros: V4(r.eros), uCrat: V4(r.crat), uCan: V4(r.can), uCanG: V4(r.canG?.c), uCanE: V4(r.canG?.e ?? [0, 1, 0, 0.1]),
-          uTerr: V4(r.terr), uDun: V4(r.dun), uViento: V3(r.viento ?? [1, 0, 0]), uLin: V4(r.lin), uVolA: r.vol?.a ?? 0,
+          uTerr: V4(r.terr), uDun: V4(r.dun), uViento: V3(r.viento ?? [1, 0, 0]), uLin: V4(r.lin), uVolA: r.vol?.a ?? 0, uIrreg: V4(r.irreg),
         },
       },
       color: {
@@ -3670,7 +3707,7 @@ class Tormentas {
       t += rng.range(0.045, 0.13);
     }
     this.u.uRayo.value[i].set(d.x, d.y, d.z, 0);
-    this.u.uRayoR.value[i].set(rng.range(0.022, 0.058) * (P.escala ?? 1), 0);
+    this.u.uRayoR.value[i].set(rng.range(0.028, 0.080) * (P.escala ?? 1), 0);
     this.act[i] = { t: 0, golpes, fin: t + 0.9 };
   }
   update(dt) {
@@ -3771,7 +3808,7 @@ class Cuerpo {
     } : {};
     this.uAn = uAn;
     this.rayos = v.rayos && !luna ? new Tormentas(semilla, v.rayos) : null;
-    const uAire = U(new THREE.Vector4(A.ocasoF ?? 0.3, A.fuerza > 0.02 ? Math.min(0.10, 0.02 + (A.H ?? 0.012) * 3) : 0, A.ambiente ?? A.fuerza * 0.06, v.brilloAgua ?? 1));
+    const uAire = U(new THREE.Vector4(A.ocasoF ?? Math.min(0.06, A.fuerza * 0.045), A.fuerza > 0.02 ? Math.min(0.08, 0.015 + (A.H ?? 0.007) * 3) : 0, A.ambiente ?? A.fuerza * 0.05, v.brilloAgua ?? 1));
     const uOcaso = U(extincion(A.ocaso)), uCielo = U(C3(A.color));
     const uCompa = (this.uCompa = U(new THREE.Vector4(1, 0, 0, 0))), uCompaCol = (this.uCompaCol = U(new THREE.Color(1, 1, 1)));
     const comunes = { ...com, uExpo: U(v.expo ?? 1.25), uListo: this.uListo, uRadG: U(radio), ...uAn, uAire, uOcaso, uCielo, uCompa, uCompaCol };
@@ -3787,7 +3824,7 @@ class Cuerpo {
       mat = new THREE.ShaderMaterial({
         vertexShader: PANT_VERT, fragmentShader: GAS_PANT_FRAG, defines: { ...defs },
         uniforms: {
-          ...comunes, uColor: U(null), uColMedio: U(cm), uBan: U(V4(G.ban)), uHexa: U(V4(G.hexa)), uEmis: U(C3(G.termico?.color ?? 0)), uEmisP: U(new THREE.Vector2(G.termico?.int ?? 0, G.termico?.blanco ?? 0)),
+          ...comunes, uColor: U(null), uColMedio: U(cm), uBan: U(V4(G.ban)), uHexa: U(V4(G.hexa)), uEmis: U(C3(G.termico?.color ?? 0)), uEmis2: U(caliente(G.termico?.color ?? 0)), uEmisP: U(new THREE.Vector2(G.termico?.int ?? 0, G.termico?.blanco ?? 0)),
           uGiro: U(new THREE.Vector4(G.viento ?? 0.05, 0.016, G.relieve ?? 1, 0)), uVort: U(lista4(G.vort.map((k) => [...k.dir, k.r]), 8)), uVortN: U(Math.min(8, G.vort.length)),
           ...(defs.RAYOS ? this.rayos.u : {}),
         },
@@ -3808,7 +3845,7 @@ class Cuerpo {
         uniforms: {
           ...comunes, uRelieve: U(null), uColor: U(null), uNubes: U(null), uColMedio: U(cm),
           uRel: U(new THREE.Vector4(v.bump, -9, 64, 0)), uForma: U(new THREE.Vector4(v.forma ?? 0, 0, 2, 0)),
-          uEmis: U(C3(v.emisor?.color ?? 0xff5a14)), uEmisP: U(new THREE.Vector2(v.emisor?.int ?? 1.6, v.emisor?.blanco ?? 1.2)),
+          uEmis: U(C3(v.emisor?.color ?? 0xff5a14)), uEmis2: U(caliente(v.emisor?.color ?? 0xff5a14)), uEmisP: U(new THREE.Vector2(v.emisor?.int ?? 1.6, v.emisor?.blanco ?? 1.2)),
           uCiuB: U(C3(v.ciudadB ?? 0xcfe0ff)), uMetal: U(V4(M?.a)), uMetal2: U(V4(M?.b)),
           uCloudRel: U(0), uNubS: U(new THREE.Vector2(v.nubes ? (v.nubes.sombra ?? 0.62) : 0, v.nubes?.alt ?? 0.01)),
           // Nombres de la v2, que leen otros módulos
@@ -3845,14 +3882,14 @@ class Cuerpo {
     }
 
     // Atmósfera
-    if (A.fuerza > 0.015 && !(luna && A.fuerza < 0.12)) {
-      const H = A.H ?? 0.012, Ra = 1 + Math.min(0.30, H * 6.5 + (A.capas?.length ? Math.max(...A.capas.map((c) => c.h + c.w * 2.5)) * 0.8 : 0));
+    if (A.fuerza > 0.015 && !v.forma && !(luna && A.fuerza < 0.12)) {
+      const H = A.H ?? 0.007, Ra = 1 + Math.min(0.30, H * 6.5 + (A.capas?.length ? Math.max(...A.capas.map((c) => c.h + c.w * 2.5)) * 0.8 : 0));
       const f = A.fuerza, col = C3(A.color), mie = C3(A.mieColor ?? A.color);
       const ma = guarda(new THREE.ShaderMaterial({
         vertexShader: AIRE_VERT, fragmentShader: AIRE_FRAG, defines: { PASOS: luna ? 5 : q.pasos }, ...PREMUL,
         uniforms: {
           uLightDir: com.uLightDir, uLightColor: com.uLightColor, uExpo: U((v.expo ?? 1.25) ** 0.5 * 1.1),
-          uDisp: U(new THREE.Vector3(col.r, col.g, col.b).multiplyScalar(f * 0.21)), uExt: U(extincion(A.ocaso).multiplyScalar(A.extF ?? 0.10 + 0.05 * f)),
+          uDisp: U(new THREE.Vector3(col.r, col.g, col.b).multiplyScalar(f * 0.075)), uExt: U(extincion(A.ocaso).multiplyScalar(A.extF ?? 0.012 + 0.034 * f)), uExtV: U(new THREE.Vector3(col.r, col.g, col.b).addScalar(0.04).multiplyScalar(f * 0.092)),
           uAtm: U(new THREE.Vector4(1 / H, Ra, A.g ?? 0.72, A.opaca ?? 1)), uMie: U(new THREE.Vector3(mie.r, mie.g, mie.b).multiplyScalar(f * (A.mie ?? 0.10))),
           uCapa: U(lista4((A.capas ?? []).map((c) => [c.h, c.w, c.i, c.noche ? 1 : 0]), 4)), uCapaC: U(listaC((A.capas ?? []).map((c) => c.color), 4)), uCapaN: U(Math.min(4, A.capas?.length ?? 0)),
         },
@@ -3923,7 +3960,7 @@ class Cuerpo {
     if (u.uRelieve) { u.uRelieve.value = d?.relieve?.texture ?? null; u.uRel.value.z = cara / 2; }
     if (this.nubes) { this.nubes.material.uniforms.uNubes.value = d?.nubes?.texture ?? null; }
     if (u.uNubes) u.uNubes.value = d?.nubes?.texture ?? null;
-    if (u.uForma) { u.uForma.value.z = Math.max(0, Math.log2(cara / 64)); u.uForma.value.w = d ? 1 : 0; }
+    if (u.uForma) { u.uForma.value.z = Math.max(0, Math.log2(cara / 40)); u.uForma.value.w = d ? 1 : 0; }
     if (!d) { this.uListo.value = 0; this.tCambio = -1; } else if (this.tCambio < 0) this.tCambio = reloj();
   }
 
@@ -3935,7 +3972,7 @@ class Cuerpo {
   }
 
   aurora(a) {
-    const N = this.q.seg * 2, F = 6, K = a.telones ?? 3, pos = new Float32Array((N + 1) * F * K * 3), idx = [];
+    const N = this.q.seg * 2, F = 6, K = this.q.parti > 0.9 ? 7 : this.q.parti > 0.4 ? 5 : 4, pos = new Float32Array((N + 1) * F * K * 3), idx = [];
     let p = 0;
     for (let k = 0; k < K; k++) {
       const b = p / 3;
@@ -3946,7 +3983,7 @@ class Cuerpo {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = this.guarda(new THREE.ShaderMaterial({
       vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG, side: THREE.DoubleSide, ...SUMA,
-      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uEje: U(V3(a.eje)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int) },
+      uniforms: { uLightDir: this.com.uLightDir, uTime: this.com.uTime, uAur: U(new THREE.Vector4(a.colat, a.onda, a.alto, a.sem)), uEje: U(V3(a.eje)), uColA: U(C3(a.color)), uColB: U(C3(a.color2)), uInt: U(a.int * 7 / K) },
     }));
     const o = new THREE.Mesh(g, m); o.name = 'aurora'; o.frustumCulled = false; o.renderOrder = 5;
     return o;
@@ -4021,6 +4058,12 @@ class Cuerpo {
 }
 
 const reloj = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** Color de lo más caliente: amarillo para la lava normal, un tono claro del mismo color para la fantástica. */
+function caliente(hex) {
+  const c = C3(hex);
+  return c.r > c.g * 1.5 && c.r > c.b * 6 ? new THREE.Color().setRGB(1, 0.50, 0.10) : c.lerp(new THREE.Color(1, 1, 1), 0.55);
+}
 
 /** Color del atardecer -> extinción por canal: lo que falta en ese color es lo que el aire se queda. */
 function extincion(hex) {

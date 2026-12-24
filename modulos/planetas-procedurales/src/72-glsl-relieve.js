@@ -25,6 +25,7 @@ uniform vec4 uFac;    // densidad, amplitud, segunda escala, modo
 uniform vec4 uVol[8];uniform float uVolA;
 uniform vec4 uCuenca; // gran impacto: dirección + radio angular
 uniform vec4 uJov[6]; // cráteres jóvenes con rayos
+uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
 #ifdef I_CRAT
 float crateres(vec3 n,float mar){
   float H=0.0,K=uCrat.x,dp=uCrat.y;
@@ -253,12 +254,27 @@ float altura(vec3 n){
       h=h*0.12-(fl+smoothstep(0.42,0.58,fr))/es*uFac.y+(h1.z-0.5)*0.35;
     }else{
       // Fractura concoidea (vidrio): cuencos lisos con aristas
-      h=h*0.10+(d1*uFac.x)*(d1*uFac.x)*uFac.y+(h1.z-0.5)*uFac.y*0.4+0.02*sin(d1*uFac.x*26.0+h1.y*9.0);
+      h=h*0.10+(d1*uFac.x)*(d1*uFac.x)*uFac.y+(h1.z-0.5)*uFac.y*0.4+0.014*sin(d1*uFac.x*13.0+h1.y*9.0)*smoothstep(0.1,0.4,h1.x);
     }
   }
 #endif
 #ifdef I_CIUDAD
   h=alturaCiudad(n,h);
+#endif
+#ifdef I_IRREG
+  {
+    // Mundos enanos sin redondear: la forma manda y el relieve queda como detalle
+    vec3 e=normalize(ph_hash33(vec3(uSem.x,uSem.y,uIrreg.w*91.0))-0.5);
+    vec3 m=normalize(n+sn3(n*1.1+uSem*0.7)*0.10);
+    float el=dot(m,e);
+    float fo=uIrreg.x*(el*el-0.33)*1.25+0.55*fbm(m*uIrreg.y+uSem*1.7,3);
+    for(int i=0;i<4;i++){
+      vec3 c=normalize(ph_hash33(vec3(float(i)*7.3+1.0,uSem.z,uSem.x))-0.5);
+      float R=mix(0.28,0.62,ph_hash11(float(i)*3.7+uSem.y));float d=length(m-c)/R;
+      fo-=0.34*smoothstep(1.0,0.0,d)-0.10*exp(-pow((d-1.0)*4.0,2.0));
+    }
+    h=fo+h*uIrreg.z;
+  }
 #endif
   return h;
 }

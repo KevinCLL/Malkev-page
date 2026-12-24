@@ -27,6 +27,8 @@ uniform vec3 uLightDir;uniform vec3 uLightColor;uniform float uTime;
 uniform vec4 uOcc[6];uniform int uOccN;
 uniform float uExpo;
 varying vec3 vObj;varying vec3 vW;varying vec3 vCam;varying vec3 vLuz;
+// Luz del sol tras cruzar el aire: neutra a mediodía, teñida al salir y al ponerse
+#define OCASO(hz) exp(-uOcaso*uAire.x*(1.0/(max(hz,0.0)+0.06)-0.943))
 float sat(float x){return clamp(x,0.0,1.0);}
 float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
 vec3 giraY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}
@@ -52,7 +54,7 @@ float unAnillo(vec3 P,vec3 Lw,sampler2D T,vec3 nr,vec3 r){
   float t=dot(uAnC-P,nr)/de;if(t<=0.0)return 1.0;
   float d=(length(P+Lw*t-uAnC)-r.x)/(r.y-r.x);
   if(d<0.0||d>1.0)return 1.0;
-  return exp(-texture2D(T,vec2(d,0.5)).a*r.z*1.5/max(abs(de),0.3));
+  return mix(1.0,exp(-texture2D(T,vec2(d,0.5)).a*r.z*1.5/max(abs(de),0.3)),smoothstep(0.012,0.075,abs(de)));
 }
 float sombraAnillos(vec3 P){
   vec3 Lw=normalize(uLightDir);
@@ -73,8 +75,8 @@ vec2 relampago(vec3 n){
   for(int i=0;i<6;i++){
     float I=uRayo[i].w;if(I<=0.002)continue;
     vec3 d=n-uRayo[i].xyz;float q=dot(d,d)/(uRayoR[i].x*uRayoR[i].x);
-    if(q>16.0)continue;
-    s+=I*vec2(exp(-q*3.4),exp(-q*0.5));
+    if(q>18.0)continue;
+    s+=I*vec2(exp(-q*3.0),exp(-q*0.42));
   }
   return s;
 }
@@ -99,7 +101,7 @@ uniform vec4 uRel;      // amplitud real del relieve, nivel del mar, téxeles po
 uniform vec4 uAire;     // espesor óptico, penumbra, luz ambiente, brillo del agua
 uniform vec3 uOcaso;    // extinción rasante (tiñe la luz del amanecer)
 uniform vec3 uCielo;
-uniform vec3 uEmis;uniform vec2 uEmisP; // incandescencia: color, intensidad y blanco
+uniform vec3 uEmis;uniform vec3 uEmis2;uniform vec2 uEmisP; // incandescencia: color templado, color caliente, intensidad de cada uno
 uniform float uCity;uniform float uCityThr;uniform vec3 uCityColor;uniform vec3 uCiuB;
 uniform vec4 uMetal;    // metal, rugosidad, centelleo, iridiscencia
 uniform vec4 uMetal2;   // translucidez, juego de color, entorno, lóbulo ancho
@@ -117,7 +119,7 @@ vec3 entorno(vec3 d){
   vec3 w=normalize(mat3(modelMatrix)*d);
   float b=exp(-pow(dot(w,normalize(vec3(0.35,0.86,-0.36)))*2.4,2.0));
   float c=0.5+0.5*sin(w.x*5.0+sin(w.y*7.0)*1.3)*sin(w.z*4.0+w.y*3.0);
-  return vec3(0.012,0.010,0.026)+vec3(0.17,0.12,0.30)*b*(0.45+0.75*c)+vec3(0.03,0.05,0.09)*smoothstep(-0.1,1.0,w.y);
+  return vec3(0.008,0.007,0.016)+vec3(0.20,0.155,0.29)*b*(0.30+0.95*c)+vec3(0.03,0.045,0.075)*smoothstep(0.0,1.0,w.y);
 }
 #ifdef DETALLE
 // Ruido de gradiente barato para cuando la cámara se acerca más que los mapas
@@ -156,7 +158,7 @@ void main(){
   vec3 N=normalize(n-g*am);
   float nl=max(dot(N,L),0.0),nv=max(dot(N,V),0.03);
   // Luz: extinción rasante y penumbra
-  vec3 sol=uLightColor*exp(-uOcaso*uAire.x/(max(hz,0.0)+0.10));
+  vec3 sol=uLightColor*OCASO(hz);
   float dia=smoothstep(-0.015-uAire.y,0.04+uAire.y,hz);
   float so=eclipse(vW)*sombraAnillos(vW);
 #ifdef SOMBRAS
@@ -181,7 +183,7 @@ void main(){
 #endif
   float luz=nl*dia*so;
   vec3 amb=uCielo*(uAire.z*smoothstep(-0.25,0.5,hz)*so)+vec3(0.0045,0.0045,0.0075);
-  vec3 lit=alb*(sol*luz*1.35+amb);
+  vec3 lit=alb*(sol*luz*1.12+amb);
   vec3 H=normalize(L+V);float nh=max(dot(N,H),0.0),vh=max(dot(V,H),0.0);
   float noche=1.0-smoothstep(-0.14,0.10,hz);
 #ifdef MINERAL
@@ -193,8 +195,10 @@ void main(){
     vec3 sp=(F0+(1.0-F0)*fv)*ggx(nh,a1)*visi(max(nl,0.02),nv,a1)*3.14159;
     vec3 Rf=reflect(-V,N);
     float fe=pow(1.0-nv,5.0);
-    vec3 en=entorno(Rf)*uMetal2.z*mix(1.0,0.35,ru)*(F0+(max(vec3(1.0-ru),F0)-F0)*fe)*mix(0.25,1.0,m);
-    lit=alb*(1.0-met)*(sol*luz*1.35+amb)+(min(sp,vec3(30.0))+F0*uMetal2.w*m)*sol*luz*1.35+en*(0.25+0.75*max(dia,0.25));
+    // El reflejo: cielo inventado y el resplandor ancho de la estrella (es lo que hace que parezca metal)
+    float rl=max(dot(Rf,L),0.0);float dentro=so*smoothstep(-0.22,0.16,hz);
+    vec3 en=(entorno(Rf)*uMetal2.z*mix(1.0,0.45,ru)+sol*uMetal2.w*(pow(rl,mix(10.0,2.2,ru))*0.9+0.10*luz)*dentro)*(F0+(max(vec3(1.0-ru),F0)-F0)*fe)*mix(0.2,1.0,m);
+    lit=alb*(1.0-met)*(sol*luz*1.12+amb)+min(sp,vec3(30.0))*sol*luz*1.12+en*(0.30+0.70*max(dia,0.25));
     if(uMetal2.x>0.0){
       // Translúcido: la luz entra, rebota y sale teñida por el borde
       float en2=sat((hz+0.55)/1.55);
@@ -204,21 +208,21 @@ void main(){
     }
     if(uMetal2.y>0.0){
       // Juego de color: el tono depende de la faceta y del ángulo
-      vec3 id=azar33(floor(N*23.0)+3.0);
-      float an=dot(N,V)*1.7+dot(N,L)*0.9;
-      lit+=arco(an+id.x*0.6+lum(alb)*2.0)*alb*uMetal2.y*m*sol*(pow(nh,6.0)*1.5+0.35*luz);
+      float an=dot(N,V)*2.3+dot(N,L)*1.3;
+      lit+=arco(an+lum(C.rgb)*5.0)*(0.35+0.65*alb)*uMetal2.y*m*sol*(pow(nh,5.0)*0.9+0.30*luz);
     }
     if(uMetal.w>0.0)lit*=mix(vec3(1.0),0.45+1.1*arco(nv*1.25+lum(alb)*0.6),uMetal.w*m);
     if(uMetal.z>0.0){
-      // Fuego del diamante: reflejos internos con dispersión
-      vec3 id=azar33(floor(N*29.0)+0.5);
+      // Gema: cada faceta refleja por dentro en tres direcciones propias; las que apuntan a la estrella se encienden
+      vec3 br=vec3(0.0),fu=vec3(0.0),am2=vec3(0.0);
       for(int i=0;i<3;i++){
-        vec3 j=azar33(id*91.0+float(i)*17.0)-0.5;
-        vec3 Nj=normalize(N+j*0.9);vec3 rf=reflect(-V,Nj);
-        vec3 k=vec3(dot(rf,normalize(L+j*0.045)),dot(rf,L),dot(rf,normalize(L-j*0.045)));
-        lit+=pow(max(k,0.0),vec3(150.0))*uMetal.z*m*sol*(so*smoothstep(-0.25,0.05,hz))*2.4;
-        lit+=entorno(rf)*uMetal.z*0.22*m*(0.4+0.6*dia);
+        vec3 j=sin(N.yzx*(9.0+float(i)*4.0)+N.zxy*7.0+float(i)*2.1)*0.5;
+        vec3 rf=reflect(-V,normalize(N+j*1.15));
+        float q=max(dot(rf,L),0.0);
+        br+=pow(q,6.0);am2+=entorno(rf);
+        fu+=pow(max(vec3(dot(rf,normalize(L+j*0.12)),q,dot(rf,normalize(L-j*0.12))),0.0),vec3(90.0));
       }
+      lit+=((alb*0.75+0.12)*br*0.60+fu*1.5)*uMetal.z*m*sol*(so*smoothstep(-0.25,0.08,hz))+am2*alb*uMetal.z*0.5*m*(0.35+0.65*dia);
     }
   }
 #else
@@ -235,14 +239,15 @@ void main(){
   {
     float x=m*(0.90+0.10*sin(uTime*0.55+C.r*60.0+n.x*9.0+n.y*7.0));
     lit=mix(lit,lit*0.6,m);
-    lit+=(uEmis*pow(x,1.7)*uEmisP.x+mix(uEmis,vec3(1.0,0.92,0.78),0.7)*pow(x,5.0)*uEmisP.y)*(0.62+0.38*noche);
+    lit+=(uEmis*pow(x,1.6)*uEmisP.x+uEmis2*pow(x,4.0)*uEmisP.y)*(0.66+0.34*noche);
   }
 #endif
 #ifdef CIUDAD
   {
-    float t=azar33(floor(n*46.0)).x;
-    vec3 cc=mix(uCityColor,uCiuB,smoothstep(0.35,0.75,t));
-    lit+=cc*m*m*uCity*(noche*2.6+0.05);
+    // cada barrio tiene su color de farolas
+    float t=0.5+0.5*sin(n.x*17.0+2.0*sin(n.y*13.0+n.z*5.0))*sin(n.z*15.0+2.0*sin(n.x*11.0-n.y*7.0));
+    vec3 cc=mix(uCityColor,uCiuB,smoothstep(0.30,0.80,t+0.35*(m-0.5)));
+    lit+=cc*(m*m*1.5+pow(m,6.0)*1.6)*uCity*(noche+0.015);
   }
 #endif
   if(uCompa.w>0.0){
@@ -257,7 +262,7 @@ ${PANT_COMUN}
 ${BANDAS_GLSL}
 uniform samplerCube uColor;uniform float uListo;uniform vec3 uColMedio;
 uniform vec4 uAire;uniform vec3 uOcaso;uniform vec3 uCielo;
-uniform vec3 uEmis;uniform vec2 uEmisP;
+uniform vec3 uEmis;uniform vec3 uEmis2;uniform vec2 uEmisP;
 uniform vec4 uCompa;uniform vec3 uCompaCol;
 uniform vec4 uGiro;     // amplitud y ritmo del viento zonal, relieve de nubes, -
 uniform vec4 uVort[8];uniform int uVortN;
@@ -284,16 +289,17 @@ void main(){
   vec3 Lt=L-n*hz;
   float a2=textureCube(uColor,normalize(n+Lt*0.012)).a,a3=textureCube(uColor,normalize(n+Lt*0.034)).a;
   float re=clamp((C.a-a2)*1.6+(C.a-a3)*0.7,-0.6,0.6)*uGiro.z*uListo;
-  vec3 sol=uLightColor*exp(-uOcaso*uAire.x/(max(hz,0.0)+0.12));
+  vec3 sol=uLightColor*OCASO(hz);
   float so=eclipse(vW)*sombraAnillos(vW);
   float dia=smoothstep(-0.12,0.30,hz)*pow(max(hz*0.92+0.08,0.0),0.85);
   float li=dia*so*(1.0+re*smoothstep(0.0,0.35,hz)*(1.6-hz));
-  vec3 lit=alb*(sol*li*1.30*mix(0.62,1.0,pow(nv,0.45))+uCielo*0.012*smoothstep(-0.3,0.3,hz)+vec3(0.004,0.004,0.007));
+  vec3 lit=alb*(sol*li*0.88*mix(0.62,1.0,pow(nv,0.45))+uCielo*0.012*smoothstep(-0.3,0.3,hz)+vec3(0.004,0.004,0.007));
   float noche=1.0-smoothstep(-0.16,0.10,hz);
 #ifdef TERMICO
   {
-    float os=1.0-C.a;float ca=smoothstep(0.25,0.85,os)*0.8+0.2;
-    lit+=(uEmis*ca*uEmisP.x+vec3(1.0,0.75,0.4)*pow(ca,4.0)*uEmisP.y)*(0.12+0.88*noche)*uListo;
+    // la noche brilla por los claros entre nubes oscuras
+    float ca=smoothstep(0.66,0.26,C.a);
+    lit+=(uEmis*(0.04+0.80*pow(ca,1.5))*uEmisP.x+uEmis2*pow(ca,4.0)*0.55*uEmisP.y)*(0.10+0.90*noche)*uListo;
   }
 #endif
 #ifdef RAYOS
@@ -332,15 +338,15 @@ void main(){
   float d1=textureCube(uNubes,normalize(n+Lt*0.007)).r,d2=textureCube(uNubes,normalize(n+Lt*0.020)).r,d3=textureCube(uNubes,normalize(n+Lt*0.045)).r;
   float ab=(d1*0.45+d2*0.33+d3*0.22)*uListo-A.r;
   float re=clamp(1.0-ab*uNubP.y*(1.55-hz),0.35,1.45);
-  vec3 sol=uLightColor*exp(-uOcaso*uAire.x*0.8/(max(hz,0.0)+0.09));
+  vec3 sol=uLightColor*OCASO(hz+0.02);
   float so=eclipse(vW)*sombraAnillos(vW);
   float dia=smoothstep(-0.10,0.22,hz)*(0.25+0.75*pow(max(hz,0.0),0.7));
   vec3 base=mix(uNubA,uNubB,sat(A.b*0.75));
   float den=A.r*uNubP.x,cir=A.g*uNubP.w,pol=A.a;
   float a=1.0-(1.0-den)*(1.0-cir*0.55);
-  vec3 c=mix(uNubA,base*re,den/max(a,0.02))*(sol*dia*so*1.35+uCielo*0.03*smoothstep(-0.25,0.3,hz)*so+vec3(0.004,0.004,0.007));
+  vec3 c=mix(uNubA,base*re,den/max(a,0.02))*(sol*dia*so*0.95+uCielo*0.03*smoothstep(-0.25,0.3,hz)*so+vec3(0.004,0.004,0.007));
   if(pol>0.0){
-    vec3 cp=uPolvo*(sol*dia*so*1.25+vec3(0.004));
+    vec3 cp=uPolvo*(sol*dia*so*1.05+vec3(0.004));
     float ap=pol*0.88;
     c=(cp*ap+c*a*(1.0-ap*0.7))/max(ap+a*(1.0-ap*0.7),0.02);a=1.0-(1.0-a)*(1.0-ap);
   }
@@ -374,7 +380,8 @@ void main(){
 const AIRE_FRAG = /* glsl */`
 uniform vec3 uLightColor;uniform float uExpo;
 uniform vec3 uDisp;     // color de dispersión × intensidad
-uniform vec3 uExt;      // extinción (por columna vertical)
+uniform vec3 uExt;      // extinción de la luz del sol por columna vertical (da el color del ocaso)
+uniform vec3 uExtV;     // extinción hacia el ojo por columna vertical
 uniform vec4 uAtm;      // 1/altura de escala, radio exterior, asimetría, opacidad
 uniform vec3 uMie;      // halo hacia el sol
 uniform vec4 uCapa[4];uniform vec3 uCapaC[4];uniform int uCapaN; // altura, grosor, intensidad, 0 bruma / 1 brillo nocturno
@@ -386,6 +393,11 @@ float chap(float X,float h,float c){
   if(c>=0.0)return k/(k*c+1.0)*exp(-h);
   float x0=sqrt(max(1.0-c*c,0.0))*(X+h);float k0=sqrt(max(x0,0.0));
   return min(2.0*k0*exp(min(X-x0,40.0))-k/(1.0-k*c)*exp(-h),1e6);
+}
+// Sombra del propio planeta: el rayo de sol pasa si su punto más bajo queda por encima del suelo
+float sombraP(float X,float h,float c){
+  if(c>=0.0)return 1.0;
+  return smoothstep(-0.5,1.1,sqrt(max(1.0-c*c,0.0))*(X+h)-X);
 }
 void main(){
   vec3 ro=vCam,rd=normalize(vP-vCam),L=normalize(vLuz);
@@ -401,15 +413,16 @@ void main(){
     else{float v=2.0*s-1.0;float ha=0.5*(t1-t0);t=t0+ha+ha*v*abs(v);dt=ha*4.0*abs(v)/float(PASOS);}
     vec3 p=ro+rd*t;float r=length(p);float h=max(r-1.0,0.0)*X;
     float de=exp(-h)*dt*X;float mu=dot(p,L)/r;
-    vec3 tr=exp(-uExt*(chap(X,h,mu)+od+0.5*de));
+    vec3 vis=exp(-uExtV*(od+0.5*de));
+    vec3 tr=exp(-uExt*chap(X,h,mu))*sombraP(X,h,mu);
     // luz de crepúsculo: algo de dispersión múltiple
-    tr+=0.05*smoothstep(-0.22,0.25,mu)*exp(-uExt*(od+0.5*de)*1.2);
+    tr=(tr+0.05*smoothstep(-0.13,0.22,mu))*vis;
     su+=de*tr;od+=de;
   }
   float cs=dot(rd,L);float g=uAtm.z;
   float pR=0.75*(1.0+cs*cs);float pM=(1.0-g*g)/pow(max(1.0+g*g-2.0*g*cs,1e-3),1.5)*0.16;
   vec3 c=uLightColor*su*(uDisp*pR+uMie*pM);
-  float a=1.0-exp(-dot(uExt,vec3(0.333))*od*uAtm.w);
+  float a=1.0-exp(-dot(uExtV,vec3(0.333))*od*uAtm.w);
   if(uCapaN>0){
     float rm=suelo?0.0:sqrt(max(r2-b*b,0.0));
     vec3 pm=normalize(ro+rd*max(-b,0.0));float hz=dot(pm,L);
@@ -482,21 +495,20 @@ uniform vec3 uLightDir;uniform float uTime;
 uniform vec4 uAur;      // colatitud, amplitud de las ondas, altura, semilla
 uniform vec3 uEje;
 varying vec3 vK;varying float vN;varying float vF;
-${RUIDO_LIGERO}
 void main(){
-  float a=position.x,h=position.y,k=position.z;
-  vec3 ci=vec3(cos(a),sin(a),0.0);
-  float w=(vn(ci*1.6+vec3(uAur.w,k*7.0,uTime*0.018))-0.5)*2.2+(vn(ci*4.5+vec3(uAur.w+9.0,k*3.0,uTime*0.05))-0.5)*0.9+(vn(ci*13.0+vec3(k*5.0,uAur.w,uTime*0.11))-0.5)*0.28;
-  float co=uAur.x*(1.0+k*0.30)+w*uAur.y;
+  float a=position.x,h=position.y,k=position.z,s=uAur.w,t=uTime;
+  // Óvalo con ondas largas y pliegues pequeños que viajan despacio
+  float w=0.62*sin(a+s)+0.46*sin(2.0*a+s*2.3+t*0.020)+0.30*sin(3.0*a-s*1.7-t*0.031);
+  float pl=0.5+0.5*sin(2.0*a+s*3.1+t*0.013);
+  w+=pl*(0.20*sin(7.0*a+s*5.0+t*0.07+k*1.1)+0.12*sin(12.0*a-s*2.0-t*0.11+k*2.0)+0.06*sin(21.0*a+s+t*0.17+k*3.1));
+  float co=uAur.x+w*uAur.y+(k-0.4)*0.085*(0.55+0.45*sin(3.0*a+s*4.0+t*0.05));
   vec3 e=normalize(uEje),t1=normalize(cross(e,vec3(0.31,0.17,0.93))),t2=cross(e,t1);
-  vec3 d=e*cos(co)+(t1*ci.x+t2*ci.y)*sin(co);
-  vec3 p=d*(1.010+h*uAur.z*(0.65+0.7*vn(ci*3.0+vec3(uAur.w*2.0,uTime*0.03,k))));
+  vec3 d=e*cos(co)+(t1*cos(a)+t2*sin(a))*sin(co);
+  vec3 p=d*(1.008+h*uAur.z*(0.75+0.35*sin(5.0*a+s*7.0+t*0.09)*pl));
   vec4 W=modelMatrix*vec4(p,1.0);
   vec3 N=normalize(mat3(modelMatrix)*d);
-  vN=smoothstep(0.30,-0.20,dot(N,normalize(uLightDir)));
-  vec3 V=normalize(cameraPosition-W.xyz);
-  // de canto las cortinas acumulan luz
-  vF=dot(N,V);
+  vN=smoothstep(0.02,-0.26,dot(N,normalize(uLightDir)));
+  vF=dot(N,normalize(cameraPosition-W.xyz));
   vK=vec3(a,h,k);
   gl_Position=projectionMatrix*viewMatrix*W;
 }`;
@@ -506,14 +518,16 @@ varying vec3 vK;varying float vN;varying float vF;
 ${RUIDO_LIGERO}
 void main(){
   vec3 ci=vec3(cos(vK.x),sin(vK.x),0.0);
-  float zo=smoothstep(0.28,0.72,vn(ci*2.1+vec3(uAur.w*1.7,vK.z*4.0,uTime*0.035)));
-  float ra=vn(ci*46.0+vec3(uAur.w,uTime*0.10,vK.z*9.0))*0.6+vn(ci*120.0+vec3(uTime*0.22,uAur.w,vK.z*5.0))*0.4;
-  ra=pow(ra,1.8)*1.9;
+  // tramos apagados y tramos vivos
+  float zo=smoothstep(0.22,0.80,vn(ci*1.7+vec3(uAur.w*1.7,vK.z*0.6,uTime*0.030)));
+  // rayos verticales, solo cuando caben en la pantalla
+  float pa=fwidth(vK.x);float f1=smoothstep(0.030,0.008,pa),f2=smoothstep(0.012,0.003,pa);
+  float ra=mix(0.5,vn(ci*30.0+vec3(uAur.w,uTime*0.10,vK.z*3.0)),f1)*0.6+mix(0.5,vn(ci*84.0+vec3(uTime*0.22,uAur.w,vK.z*4.0)),f2)*0.4;
   float h=vK.y;
-  float pe=smoothstep(0.0,0.06,h)*exp(-h*3.4)*(1.0-h)*1.35;
-  vec3 c=mix(uColA,uColB,smoothstep(0.10,0.75,h+0.15*ra));
-  float i=pe*(0.35+0.95*ra)*zo*uInt*(0.05+0.95*vN);
-  i*=mix(1.35,0.75,smoothstep(0.0,0.9,abs(vF)));
+  float pe=smoothstep(0.0,0.20,h)*exp(-h*3.0)*(1.0-h)*1.5;
+  float la=exp(-pow((vK.z-0.35)/0.36,2.0));
+  vec3 c=mix(uColA,uColB,smoothstep(0.12,0.80,h+0.25*(ra-0.5)));
+  float i=pe*la*(0.45+1.1*ra*ra)*zo*uInt*vN*mix(0.50,0.36,smoothstep(0.0,0.9,abs(vF)));
   gl_FragColor=vec4(linearToOutputTexel(vec4(min(c*i,vec3(1.0)),1.0)).rgb,1.0);
 }`;
 

@@ -45,8 +45,9 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(n,uFac.x,uSem*0.77,c1,c2,h1,h2,d1,d2);
   float gf=smoothstep(0.08,0.2,g3+uMatP.y);
   float bd=bordeCelda(n,c1,c2)*uFac.x;
-  col=mix(uMatA,uMatB,h1.y*h1.y)*(0.8+0.4*h1.z);
-  col=mix(col,uMatC,exp(-bd*bd*900.0)*0.6);
+  {vec3 e1,e2,k1,k2;float f1,f2;semillas(n,uFac.x*2.7,uSem*0.19,e1,e2,k1,k2,f1,f2);
+  col=mix(uMatA,uMatB,h1.y*h1.y)*(0.72+0.36*h1.z+0.20*k1.x);}
+  col=mix(col,uMatC,exp(-bd*bd*900.0)*0.35);
   col=mix(col,vec3(0.018,0.018,0.022)*(1.0+gr*0.8+0.8*smoothstep(0.7,1.0,g2)),gf);m=1.0-gf;
 #elif PATRON==4
   // Obsidiana: vidrio negro con bandas de flujo
@@ -112,7 +113,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   uv=vec2(uv.x*cos(an)-uv.y*sin(an),uv.x*sin(an)+uv.y*cos(an));
   float ho=length(vec2(uv.x*(1.0+0.6*uv.x),uv.y*3.2+uv.x*uv.x*0.8))-0.30;
   float ne=smoothstep(0.02,0.0,abs(uv.y*3.2+uv.x*uv.x*0.8)*0.4)+smoothstep(0.35,0.5,abs(sin((uv.x+abs(uv.y)*1.4)*40.0)))*0.25;
-  col=mix(col,vec3(0.10,0.035,0.008)*(1.0+ne*2.0),smoothstep(0.03,0.0,ho)*step(0.5,h1.z)*0.75);
+  col=mix(col,vec3(0.10,0.035,0.008)*(1.0+ne*2.0),smoothstep(0.03,0.0,ho)*step(0.80,h1.z)*0.75);
   m=0.9;
 #elif PATRON==9
   // Amatista: prismas violetas con puntas claras, matriz de cuarzo y toques de citrino
@@ -148,10 +149,10 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #elif PATRON==12
   // Mármol: vetas finas sobre blanco
   vec3 q=p+sn3(p*0.9)*0.9+sn3(p*2.7)*0.22;
-  float v=pow(1.0-abs(sn(q*1.1)),7.0),v2=pow(1.0-abs(sn(q*2.6+vec3(5.0))),11.0),v3=pow(1.0-abs(sn(q*6.0+vec3(1.0))),16.0);
+  float v=pow(1.0-abs(sn(q*1.1)),13.0),v2=pow(1.0-abs(sn(q*2.6+vec3(5.0))),17.0),v3=pow(1.0-abs(sn(q*6.0+vec3(1.0))),18.0);
   float nb=smoothstep(-0.3,0.5,fbm(q*0.8,5));
   col=mix(uMatA,uMatA*0.80,nb*0.7);
-  col=mix(col,uMatB,sat(v*0.75*smoothstep(-0.2,0.4,g3+0.2)+v2*0.45+v3*0.2));
+  col=mix(col,uMatB,sat(v*1.0*smoothstep(-0.25,0.3,g3+0.15)+v2*0.65*smoothstep(-0.2,0.2,sn(q*0.7+9.0))+v3*0.28));
   float au=pow(1.0-abs(sn(q*0.8+vec3(17.0))),24.0)*smoothstep(0.0,0.3,g3);
   col=mix(col,uMatC,au*0.9);col*=1.0+gr*0.05;m=0.55;
 #else
@@ -179,13 +180,13 @@ vec4 urbe(vec3 n){
     float R=0.34+0.3*h1.x;
     float nr=floor(4.0+h1.z*6.0);
     float cae=smoothstep(R*1.25,R*0.25,d);
-    float an_=linU(fract(d/R*nr)-0.5,0.055*nr/4.0)*step(d,R*1.05);
+    float an_=linU(fract(d/R*nr)-0.5,0.026*nr/4.0)*step(d,R*1.05);
     float na=floor(5.0+h1.y*9.0)*(d<R*0.5?1.0:2.0);
-    float ra=linU((fract(an/6.28318*na)-0.5)*6.28318/na*d,0.012*(1.0+0.5*h1.x))*step(0.02,d)*step(d,R*1.9)*smoothstep(R*1.9,R*0.9,d);
+    float ra=linU((fract(an/6.28318*na)-0.5)*6.28318/na*d,0.0055*(1.0+0.6*h1.x))*step(0.02,d)*step(d,R*1.9)*smoothstep(R*1.9,R*0.9,d);
     float nu=exp(-d*d/(R*R*0.05));
     luz=max(luz,on*(an_*0.55*cae+ra*0.7+nu*0.9)*(s==0?1.0:s==1?0.8:0.6));
     float bd=bordeCelda(n,c1,c2)*K;
-    luz=max(luz,linU(bd,s==0?0.016:0.022)*0.8);
+    luz=max(luz,linU(bd,s==0?0.009:0.010)*(s==0?0.95:0.7));
     den=max(den,on*cae*(s==0?1.0:0.85));
     if(s==1)bar=h1.x;
     K*=2.7;
@@ -201,8 +202,8 @@ vec4 urbe(vec3 n){
   float bo=min(min(fg.x,1.0-fg.x),min(fg.y,1.0-fg.y));
   float ma=smoothstep(0.04,0.12,bo);
   alt=ma*(0.15+0.85*pow(hs,2.2))*mix(0.25,1.0,den);
-  luz=max(luz,(1.0-ma)*0.20*den);
-  luz+=ma*step(0.35,hs2)*(0.10+0.5*hs*hs)*(0.25+0.75*den)*0.75;
+  luz=max(luz,(1.0-ma)*0.26*den);
+  luz+=ma*(0.05+0.75*pow(hs,7.0)+0.10*step(0.6,hs2))*(0.2+0.8*den);
   return vec4(alt*ex,luz*ex,den*ex,bar);
 }
 `;
@@ -225,6 +226,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   semillas(n,uUrb.x*uUrb.y,uSem*0.83,c1,c2,h1,h2,d1,d2);
   col=mix(uMatA,uMatB,sat(h1.y*0.8+g3*0.6))*(0.72+0.45*u.x+0.25*gr);
   col=mix(col,uMatC,step(0.86,h1.z)*0.55);
+  // de día las grandes avenidas se ven como trazos oscuros
+  col*=1.0-0.42*smoothstep(0.45,0.8,u.y);
   float pq=step(h1.z,0.10)*smoothstep(0.5,0.2,u.z);
   col=mix(col,uPal[4]*(0.8+0.6*gr),pq*0.85);
   col*=clamp(1.0+cav*0.7,0.55,1.35);

@@ -27,7 +27,7 @@ function rend(w, h) {
 }
 
 /** lista: [{ seed, opts, titulo, dist, luz, t, pasos }] -> dibuja una rejilla y devuelve las metas */
-window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0.62], fov = 30, dist = 4.6, rotulo = true } = {}) => {
+window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0.62], fov = 30, dist = 4.6, rotulo = true, cara = 256 } = {}) => {
   const r = rend(cw, ch);
   const filas = Math.ceil(lista.length / cols);
   const cv = document.getElementById('salida'); cv.width = cols * cw; cv.height = filas * ch;
@@ -45,7 +45,11 @@ window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0
     try {
       p = P.generatePlanet(it.seed, { detail: 'alta', lightDirection: new THREE.Vector3(...(it.luz ?? luz)), ...(it.opts || {}) });
       scene.add(p.group);
-      p.update(0); if (it.t) { const n = it.pasos ?? 1; for (let k = 0; k < n; k++) p.update(it.t / n); }
+      p.update(0);
+      const th = performance.now();
+      if (p.preparar) p.preparar(r, { cara: it.cara ?? cara, sincrono: true });
+      it.horno = Math.round(performance.now() - th);
+      if (it.t) { const n = it.pasos ?? 1; for (let k = 0; k < n; k++) p.update(it.t / n); }
       r.render(scene, cam);
       if (it.doble) r.render(scene, cam);
     } catch (e) { err = String(e.stack || e); errores.push(it.seed + ': ' + err); }
@@ -54,15 +58,39 @@ window.hoja = async (lista, { cols = 4, cw = 320, ch = 300, luz = [0.75, 0.32, 0
     const m = p?.meta;
     if (rotulo) {
       g.fillStyle = 'rgba(7,4,15,.55)'; g.fillRect(x, y + ch - 32, cw, 32);
-      g.fillStyle = '#e8ddff'; g.font = '12px system-ui'; g.fillText(it.titulo ?? `${it.seed} · ${m?.tipoNombre ?? '?'}`, x + 6, y + ch - 18);
+      g.fillStyle = '#e8ddff'; g.font = '12px system-ui'; g.fillText(it.titulo ?? `${it.seed} · ${m?.descripcionTipo ?? m?.tipoNombre ?? '?'}`, x + 6, y + ch - 18);
       g.fillStyle = '#a996d8'; g.font = '10px system-ui';
-      g.fillText(it.sub ?? (m ? `${m.relieve ?? ''} · R ${m.radioTierras ?? '?'} · ${(m.anomalias || []).map((a) => a.clave).join(',')}` : String(err).slice(0, 60)), x + 6, y + ch - 6);
+      g.fillText(it.sub ?? (m ? `R ${m.radioTierras ?? '?'} · ${m.claseTamano ?? ''} · ${(m.anomalias || []).map((a) => a.clave).join(',')}` : String(err).slice(0, 60)), x + 6, y + ch - 6);
     }
-    out.push({ seed: it.seed, tipo: m?.tipo, ms: Math.round(performance.now() - t0), err });
+    out.push({ seed: it.seed, tipo: m?.tipo, ms: Math.round(performance.now() - t0), horno: it.horno, err });
     p?.dispose?.(); r.renderLists.dispose();
     await new Promise((s) => setTimeout(s, 0));
   }
   return { out, errores: errores.slice(), programas: r.info.programs.length };
+};
+/** Un solo planeta en instantes seguidos (para ver rayos, auroras y giros). Con `caza`, espera a que haya un relámpago visible. */
+window.tira = async (it, { n = 12, dt = 0.05, cols = 6, cw = 240, ch = 230, luz = [0.75, 0.32, 0.62], fov = 30, dist = 4.6, cara = 256, caza = false } = {}) => {
+  const r = rend(cw, ch);
+  const cv = document.getElementById('salida'); cv.width = cols * cw; cv.height = Math.ceil(n / cols) * ch;
+  const g = cv.getContext('2d');
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07040f);
+  const cam = new THREE.PerspectiveCamera(it.fov ?? fov, cw / ch, 0.05, 200);
+  cam.position.set(...(it.cam ?? [0, 0.35, 1])).setLength(it.dist ?? dist); cam.lookAt(0, 0, 0);
+  const p = P.generatePlanet(it.seed, { detail: 'alta', lightDirection: new THREE.Vector3(...(it.luz ?? luz)), ...(it.opts || {}) });
+  scene.add(p.group); p.update(0); p.preparar(r, { cara });
+  let t = 0;
+  const u = p.uniforms.uRayo ?? p.group.getObjectByName('nubes')?.material.uniforms.uRayo;
+  const v = new THREE.Vector3();
+  const visible = () => u?.value.some((k) => { if (k.w < 0.05) return false; v.set(k.x, k.y, k.z).transformDirection(p.mesh.matrixWorld); return v.dot(cam.position.clone().normalize()) > 0.45; });
+  if (caza) { for (let k = 0; k < 3000 && !visible(); k++) { p.update(1 / 60); p.group.updateMatrixWorld(true); t += 1 / 60; } }
+  for (let i = 0; i < n; i++) {
+    if (i) { const pasos = Math.max(1, Math.round(dt * 60)); for (let k = 0; k < pasos; k++) p.update(dt / pasos); t += dt; }
+    r.render(scene, cam);
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    g.drawImage(r.domElement, x, y); g.fillStyle = '#a996d8'; g.font = '11px system-ui'; g.fillText(`t=${t.toFixed(2)}`, x + 6, y + ch - 6);
+  }
+  const meta = p.meta; p.dispose();
+  return { out: [{ seed: it.seed, tipo: meta.tipo, ms: 0, horno: 0 }], errores: errores.slice(), programas: r.info.programs.length };
 };
 window.listo = true;
 </script></body></html>
