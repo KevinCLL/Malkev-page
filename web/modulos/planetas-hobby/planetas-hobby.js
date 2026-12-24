@@ -196,7 +196,7 @@ export function crearPlanetaOrbital(id, { radio = 1, luz = new THREE.Vector3(-1,
         vec3 N = normalize(vN); float d = dot(N, normalize(uLight));
         col *= smoothstep(-.18, .65, d)*1.05 + .035;
         vec3 V = normalize(cameraPosition - vW);
-        float fr = pow(1. - max(dot(N, V), 0.), 3.);
+        float fr = pow(clamp(1. - dot(N, V), 0., 1.), 3.);
         col += uAtmo * fr * .9 * smoothstep(-.35, .4, d);
         gl_FragColor = vec4(col, 1.);
       }`,
@@ -266,8 +266,8 @@ function cielo(ctx, o) {
           float w = sin(d.x*5. + uTime*.25 + sin(d.z*3.7 + uTime*.18)*2.3) * .5 + .5;
           float w2 = sin(d.z*7. - uTime*.21 + sin(d.x*2.9)*1.7) * .5 + .5;
           float band = smoothstep(.08, .3, h) * smoothstep(.8, .38, h);
-          float cortina = pow(w, 3.) * (.6 + .4*sin(d.x*90. + d.z*40. + uTime));
-          c += mix(uAurA, uAurB, w2) * (cortina + pow(w2,5.)*.5) * band * uAur * .9;
+          float cortina = w*w*w * (.6 + .4*sin(d.x*90. + d.z*40. + uTime));
+          c += mix(uAurA, uAurB, w2) * (cortina + pow(max(w2,0.),5.)*.5) * band * uAur * .9;
         }
         gl_FragColor = vec4(c, 1.);
       }`,
@@ -680,7 +680,7 @@ ESCENAS.thalassa = (ctx) => {
     vertexShader: `uniform float uTime; varying vec3 vW; varying float vH;\n#include <fog_pars_vertex>\nvoid main(){ vec3 p = position; float h = sin(p.x*.05 + uTime*.8)*.6 + sin(p.z*.07 + uTime*1.1)*.5 + sin((p.x+p.z)*.13 + uTime*1.7)*.25; p.y += h; vH = h;
       vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `uniform vec3 cHondo,cAlto,cLuz; uniform float uTime; varying vec3 vW; varying float vH;\n#include <fog_pars_fragment>\nvoid main(){ vec3 n = normalize(vec3(-cos(vW.x*.05+uTime*.8)*.03 - cos((vW.x+vW.z)*.13+uTime*1.7)*.032, 1., -cos(vW.z*.07+uTime*1.1)*.035));
-      vec3 v = normalize(cameraPosition - vW); float fr = pow(1.-max(dot(n,v),0.), 4.);
+      vec3 v = normalize(cameraPosition - vW); float fr = pow(clamp(1.-dot(n,v), 0., 1.), 4.);
       vec3 c = mix(cHondo, cAlto, smoothstep(-1.,1.2,vH)*.5 + fr*.6);
       vec3 l = normalize(vec3(.6,.35,-.7)); vec3 hv = normalize(l+v); c += cLuz * pow(max(dot(n,hv),0.), 120.) * 1.5;
       vec3 l2 = normalize(vec3(0., .25, -1.)); c += vec3(.6,.7,1.) * pow(max(dot(n, normalize(l2+v)),0.), 60.) * .6;

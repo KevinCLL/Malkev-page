@@ -177,6 +177,8 @@ renderer.setAnimationLoop(() => {
 - Los mapas se piden cuando el planeta se dibuja: uno que no está en cámara no gasta nada.
 - Si un planeta pasa mucho rato viéndose pequeño, libera los mapas grandes él solo.
 - `renderer.compileAsync(escena, camara)` antes de enseñarlo evita el tirón de compilar los shaders la primera vez.
+- `generatePlanet` tarda unos 2 ms en la página, sin contar los mapas, así que se puede llamar con la imagen en marcha. Las esferas salen de `src/88-geometria.js`, que calcula cada tamaño una sola vez: hacer una con `THREE.SphereGeometry` a 160×80 cuesta 5 ms.
+- `dispose()` no suelta el último material de cada sombreador. three borra el programa con él, y el siguiente planeta tendría que compilarlo otra vez. Las texturas y la geometría se liberan siempre.
 
 ## Si tocas los sombreadores
 
