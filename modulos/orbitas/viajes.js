@@ -115,9 +115,12 @@ export class Navegante {
     return r > 1.06 * R ? r : 0;
   }
 
+  /** A qué distancia se escolta un cuerpo que no puede sujetar a la nave (UA). */
+  _separacion(i) { return Math.max(2.2 * this.sim.cuerpos[i].radio, 400 / UA_KM); }
+
   _tramoAparcado(alm, i, t0, { altitud = null, fase = 0 } = {}) {
     const c = this.sim.cuerpos[i], rp = altitud != null ? c.radio + altitud : this.radioAparcamiento(i, alm);
-    if (!(rp > 0)) { const d = Math.max(2.2 * c.radio, 400 / UA_KM); return { tipo: 'escolta', alm, cuerpo: i, desfase: [d * 0.3, d * 0.55, d], t0, t1: Infinity }; }
+    if (!(rp > 0)) { const d = this._separacion(i); return { tipo: 'escolta', alm, cuerpo: i, desfase: [d * 0.3, d * 0.55, d], t0, t1: Infinity }; }
     const mu = G * alm.masaNucleo(i), vc = Math.sqrt(mu / rp);
     const W = this._normal(alm, i, t0), x = unit(Math.abs(W[0]) < 0.9 ? sub([1, 0, 0], scale(W, W[0])) : sub([0, 0, 1], scale(W, W[2]))), y = cross(W, x);
     const r0 = add(scale(x, rp * Math.cos(fase)), scale(y, rp * Math.sin(fase))), v0 = add(scale(x, -vc * Math.sin(fase)), scale(y, vc * Math.cos(fase)));
@@ -202,6 +205,12 @@ export class Navegante {
       const dx = y5[0] - rd[0], dy = y5[1] - rd[1], dz = y5[2] - rd[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz), vl = Math.sqrt((G * alm.masaNucleo(dom)) / d);
       err = Math.max(Math.sqrt(eR) / (rtol * d), Math.sqrt(eV) / (rtol * vl));
       if (err > 1 && h > 1e-9) { h *= clamp(0.9 * Math.pow(err, -0.2), 0.15, 0.9); continue; }
+      if (rvObj < 0 && t + h > minimoDesde) {
+        // El paso salta la máxima aproximación: se acorta hasta caer justo delante de ella
+        alm.estado(objetivo, t + h, ro, vo);
+        const ox = y5[0] - ro[0], oy = y5[1] - ro[1], oz = y5[2] - ro[2], ou = y5[3] - vo[0], ov = y5[4] - vo[1], ow = y5[5] - vo[2], w = ox * ou + oy * ov + oz * ow;
+        if (w >= 0 && h * Math.hypot(ou, ov, ow) > Math.max(2000 / UA_KM, 0.2 * Math.hypot(ox, oy, oz))) { h *= clamp((0.995 * rvObj) / (rvObj - w), 0.02, 0.97); continue; }
+      }
       t = justo ? limite : t + h;
       y.set(y5); k[0].set(k[6]);
       anotar();
@@ -432,22 +441,26 @@ export class Navegante {
    * aparcamiento, con toda la gravedad del sistema: Lambert da el primer tiro y el punto de mira
    * se corrige en el plano B con lo que de verdad falla la trayectoria integrada.
    */
-  _apuntar(alm, t, r, B, C, tA, normal, { iteraciones = 9 } = {}) {
+  _apuntar(alm, t, r, B, C, tA, normal, { iteraciones = 12 } = {}) {
     const cuerpos = this.sim.cuerpos, muC = G * alm.masaNucleo(C), muB = G * alm.m[B], rCap = this.radioAparcamiento(B, alm), masivo = rCap > 0;
     const pC = v3(), qC = v3(), pB = v3(), qB = v3(), pCA = v3(), qCA = v3();
     alm.estado(C, t, pC, qC); alm.estado(B, tA, pB, qB); alm.estado(C, tA, pCA, qCA);
     const r1 = sub(r, pC), rB = sub(pB, pCA), vB = sub(qB, qCA), W = masivo ? this._normal(alm, B, tA) : null;
     const parada = masivo ? Math.max(Math.min(0.2 * alm.soi[B], 40 * rCap), 1.5 * rCap) : 0;
-    const quiero = (s, w) => { const h = cross(s, W), n = norm(h); return n > 1e-6 ? scale(h, (rCap * Math.sqrt(1 + (2 * muB) / (rCap * w * w))) / n) : [rCap, 0, 0]; };
+    // Vector de paso en el plano B: con órbita posible, el que da el periastro a la altura de aparcamiento; si no, de lado y sin rozar
+    const aLado = this._separacion(B), eje = W || this._normal(alm, B, tA);
+    const quiero = (s, w) => { const h = cross(s, eje), n = norm(h), b = masivo ? rCap * Math.sqrt(1 + (2 * muB) / (rCap * w * w)) : aLado; return n > 1e-6 ? scale(h, b / n) : [b, 0, 0]; };
+    // La máxima aproximación que cuenta es la de la llegada: un destino que da muchas vueltas pasa cerca varias veces
+    const vuelta = alm.orb[B]?.e < 1 ? TAU / alm.orb[B].n : Infinity, margen = Math.min(0.45 * (tA - t), 0.2 * vuelta);
     let mira = v3(), mejor = null, amort = 1;
     for (let it = 0; it < iteraciones; it++) {
       const L = lambert(r1, add(rB, mira), tA - t, muC, normal);
       if (!L) break;
-      if (it === 0 && masivo) {
+      if (it === 0) {
         const vi = sub(L.v2, vB); mira = quiero(unit(vi), Math.max(norm(vi), 1e-9));
         const L2 = lambert(r1, add(rB, mira), tA - t, muC, normal); if (L2) L.v1 = L2.v1;
       }
-      const v = add(L.v1, qC), sal = this._integrar(alm, t, r, v, { hasta: tA + 0.4 * (tA - t) + 0.05, objetivo: B, radioParada: parada, minimoDesde: t + 0.55 * (tA - t), rtol: 3e-9 });
+      const v = add(L.v1, qC), sal = this._integrar(alm, t, r, v, { hasta: tA + Math.min(0.4 * (tA - t) + 0.05, 0.3 * vuelta), objetivo: B, radioParada: parada, minimoDesde: tA - margen, rtol: 3e-9 });
       alm.estado(B, sal.t, pB, qB);
       const rho = sub(sal.r, pB), u = sub(sal.v, qB);
       let fallo, tp, rp;
@@ -462,7 +475,7 @@ export class Navegante {
         // Sin hipérbola: se corrige con el vector de máxima aproximación
         const w = norm(u), s = scale(u, 1 / Math.max(w, 1e-12)), dt = -dot(rho, s) / Math.max(w, 1e-12);
         tp = sal.t + dt; rp = norm(mas(rho, s, -dot(rho, s)));
-        fallo = mas(sub(masivo ? quiero(s, Math.max(w, 1e-6)) : [0, 0, 0], mas(rho, s, -dot(rho, s))), s, w * (tp - tA));
+        fallo = mas(sub(quiero(s, Math.max(w, 1e-6)), mas(rho, s, -dot(rho, s))), s, w * (tp - tA));
       }
       const error = masivo ? Math.abs(rp / rCap - 1) + (cuerpos[B].radio * 1.01 > rp ? 1 : 0) : norm(fallo) / (300 / UA_KM);
       if (!mejor || error < mejor.error) { mejor = { v, sal, error, tp, rp }; amort = Math.min(1, amort * 1.2); } else amort *= 0.6;
@@ -470,6 +483,26 @@ export class Navegante {
       mira = mas(mira, fallo, amort);
     }
     return mejor;
+  }
+
+  /** Fallo admisible al llegar (en la escala de _apuntar): con gravedad, altura de paso; sin ella, distancia. */
+  _tolerancia(alm, B) { return this.radioAparcamiento(B, alm) > 0 ? 0.9 : 40; }
+
+  /** Correcciones de rumbo sucesivas, cada una más cerca del destino, hasta que la llegada queda fina. */
+  _afinar(alm, tiro, desde, B, C, tA, normal, fracciones, tramos, maniobras) {
+    const buena = this.radioAparcamiento(B, alm) > 0 ? 0.25 : 10;
+    let t = desde;
+    for (const f of fracciones) {
+      if (tiro.error <= buena) break;
+      t += f * (tA - t);
+      if (t >= tiro.sal.t) break;
+      const a = v3(), b = v3(); this._estadoTramo(tiro.sal, t, a, b);
+      const otro = this._apuntar(alm, t, a, B, C, tA, normal);
+      if (!otro || otro.error >= tiro.error) continue;
+      tramos.push(recortar(tiro.sal, t, this)); maniobras.push(this._maniobra(t, 'correccion', sub(otro.v, b), otro.sal.D[0]));
+      tiro = otro;
+    }
+    return tiro;
   }
 
   /** Remata la llegada: del último punto integrado al periastro (o al encuentro) y maniobra final. */
@@ -526,7 +559,7 @@ export class Navegante {
     if (!lista.length) return { error: 'No hay ventana de transferencia.' };
     lista.sort((a, b) => a.J - b.J);
     let error = null;
-    for (const semilla of [lista[0], lista[Math.min(12, lista.length - 1)]]) {
+    for (const semilla of [0, 12, 60, 200].filter((k) => k < lista.length).map((k) => lista[k])) {
       let m = semilla, dS = nS > 1 ? ventana / (nS - 1) : 0, dT = 0.12 * m.tof;
       for (let k = 0; k < 40 && (dT > 1e-4 * m.tof); k++) {
         let ok = false;
@@ -559,16 +592,8 @@ export class Navegante {
     const dv = sub(tiro.v, est.v);
     if (lejos > 0) maniobras.push(this._maniobra(est.t, 'correccion', dv, tiro.sal.D[0]));
     else { maniobras[0] = this._maniobra(q.t, 'salida', sub(tiro.v, v), A); }
-    if (tiro.error > (this.radioAparcamiento(B, alm) > 0 ? 0.25 : 40)) {
-      // Una segunda corrección, ya cerca del destino, afina lo que falte
-      const tc = est.t + 0.72 * (tA - est.t), a = v3(), b = v3();
-      if (tc < tiro.sal.t) {
-        this._estadoTramo(tiro.sal, tc, a, b);
-        const t2 = this._apuntar(alm, tc, a, B, C, tA, normal);
-        if (t2 && t2.error < tiro.error) { tramos.push(recortar(tiro.sal, tc, this)); maniobras.push(this._maniobra(tc, 'correccion', sub(t2.v, b), t2.sal.D[0])); tiro = t2; }
-      }
-      if (tiro.error > (this.radioAparcamiento(B, alm) > 0 ? 2 : 400)) return { error: 'No consigo afinar la llegada.' };
-    }
+    tiro = this._afinar(alm, tiro, est.t, B, C, tA, normal, [0.6, 0.6, 0.6, 0.6], tramos, maniobras);
+    if (tiro.error > this._tolerancia(alm, B)) return { error: 'No consigo afinar la llegada.' };
     const c = this._capturar(alm, tiro, B);
     if (c.error) return c;
     return { salida: q.t, tramos: [...tramos, ...c.tramos], final: c.final, maniobras: [...maniobras, c.maniobra] };
@@ -601,19 +626,8 @@ export class Navegante {
     let tiro = this._apuntar(alm, m.td, ra, B, A, tA, normal);
     if (!tiro) return { error: 'No hay trayectoria hasta el destino.' };
     const maniobras = [this._maniobra(m.td, 'salida', sub(tiro.v, va), A)], tramos = [];
-    const tol = this.radioAparcamiento(B, alm) > 0 ? 0.25 : 40;
-    if (tiro.error > tol) {
-      for (const f of [0.45, 0.8]) {
-        const de = tramos.length ? tramos[tramos.length - 1].t1 : m.td, tc = de + f * (tA - de), a = v3(), b = v3();
-        if (tc >= tiro.sal.t) break;
-        this._estadoTramo(tiro.sal, tc, a, b); alm.estado(A, tc, pA, qA);
-        const t2 = this._apuntar(alm, tc, a, B, A, tA, normal);
-        if (!t2 || t2.error >= tiro.error) continue;
-        tramos.push(recortar(tiro.sal, tc, this)); maniobras.push(this._maniobra(tc, 'correccion', sub(t2.v, b), t2.sal.D[0])); tiro = t2;
-        if (tiro.error < tol) break;
-      }
-      if (tiro.error > 8 * tol) return { error: 'No consigo afinar la llegada.' };
-    }
+    tiro = this._afinar(alm, tiro, m.td, B, A, tA, normal, [0.45, 0.6, 0.6], tramos, maniobras);
+    if (tiro.error > this._tolerancia(alm, B)) return { error: 'No consigo afinar la llegada.' };
     const c = this._capturar(alm, tiro, B);
     if (c.error) return c;
     return { salida: m.td, tramos: [...tramos, ...c.tramos], final: c.final, maniobras: [...maniobras, c.maniobra] };
@@ -660,13 +674,15 @@ export class Navegante {
 
   _planDirecto(alm, base, B, opts) {
     const { sim } = this, cuerpos = sim.cuerpos, aMax = (opts.g ?? 0.5) * G0_UA_DIA2, rCap = this.radioAparcamiento(B, alm), muB = G * alm.masaNucleo(B), W = this._normal(alm, B, sim.t);
-    const r0 = v3(), v0 = v3(), rB = v3(), vB = v3(), espera = Math.min(base.P, 1);
-    let td = base.tMin, T = 1, dir = v3(), rf = v3(), vf = v3(), desvio = v3(), pol = null;
+    const r0 = v3(), v0 = v3(), rB = v3(), vB = v3();
+    let td = base.tMin, T = 1, lado = 1, dir = v3(), rf = v3(), vf = v3(), desvio = v3(), pol = null;
+    // Se llega de lado y por la tangente, a la altura de aparcamiento
     const llegada = () => {
       alm.estado(B, td + T, rB, vB); dir = unit(sub(rB, r0));
-      if (rCap > 0) { let q = sub(dir, scale(W, dot(dir, W))); q = norm(q) > 0.05 ? unit(q) : unit(cross(W, [1, 0, 0])); const p = cross(q, W); rf = mas(rB, p, rCap); vf = mas(vB, q, Math.sqrt(muB / rCap)); }
-      else { const d = Math.max(2.2 * cuerpos[B].radio, 400 / UA_KM); rf = mas(rB, dir, -d); vf = copy3(vB); }
+      if (rCap > 0) { let q = sub(dir, scale(W, dot(dir, W))); q = norm(q) > 0.05 ? unit(q) : unit(cross(W, [1, 0, 0])); const p = scale(cross(q, W), lado); rf = mas(rB, p, rCap); vf = mas(vB, q, Math.sqrt(muB / rCap)); }
+      else { rf = mas(rB, dir, -this._separacion(B)); vf = copy3(vB); }
     };
+    // Duración con la que el tirón más fuerte es justo el que da el motor
     const tiempo = () => {
       for (let k = 0; k < 40; k++) {
         llegada();
@@ -677,31 +693,52 @@ export class Navegante {
       }
       llegada();
     };
-    this._estadoTramo(base.tramo, td, r0, v0); tiempo();
-    if (base.tramo.tipo === 'orbita' && base.P < 60) {
-      // Salir cuando la órbita ya apunta hacia el destino, sin tener el planeta delante
-      let mejor = -Infinity, tm = td; const p = v3(), q = v3();
-      for (let k = 0; k < 90; k++) {
-        const t = base.tMin + (espera * k) / 90; this._estadoTramo(base.tramo, t, p, q, true);
-        const nota = dot(unit(q), dir) + Math.min(0, dot(unit(p), dir) + 0.1) * 2 - (0.05 * k) / 90;
-        if (nota > mejor) { mejor = nota; tm = t; }
-      }
-      td = tm; this._estadoTramo(base.tramo, td, r0, v0); tiempo();
-    }
-    // Rodear las estrellas y los planetas que queden en medio
-    const estorbos = cuerpos.filter((c) => !c.destruido && !c.virtual && c.masa > 0 && (c.tipo === 'estrella' || c.tipo === 'planeta')).map((c) => ({ i: c.indice, d: c.tipo === 'estrella' ? Math.max(8 * c.radio, 0.05) : 4 * c.radio }));
-    const crear = () => { const D = sub(rf, r0); const c0 = v3(), c1 = v3(); for (let q = 0; q < 3; q++) { c0[q] = (6 * D[q]) / (T * T) - (4 * v0[q] + 2 * vf[q]) / T; c1[q] = (-12 * D[q]) / T ** 3 + (6 * (v0[q] + vf[q])) / (T * T); } return { tipo: 'motor', alm, t0: td, t1: td + T, r0: copy3(r0), v0: copy3(v0), c0, c1, desvio: copy3(desvio), cuerpo: base.cuerpo }; };
-    for (let vuelta = 0; vuelta < 4; vuelta++) {
-      pol = crear();
-      let peor = null; const x = v3(), u = v3(), p = v3();
+    const crear = () => {
+      tiempo();
+      const D = sub(rf, r0), c0 = v3(), c1 = v3();
+      for (let q = 0; q < 3; q++) { c0[q] = (6 * D[q]) / (T * T) - (4 * v0[q] + 2 * vf[q]) / T; c1[q] = (-12 * D[q]) / T ** 3 + (6 * (v0[q] + vf[q])) / (T * T); }
+      return { tipo: 'motor', alm, t0: td, t1: td + T, r0: copy3(r0), v0: copy3(v0), c0, c1, desvio: copy3(desvio), cuerpo: base.cuerpo };
+    };
+    // Lo que no se puede atravesar: estrellas, planetas y las lunas de los dos extremos
+    const familia = (i) => [i, alm.padre[i]].filter((k) => k >= 0), cerca = new Set([...familia(base.cuerpo), ...familia(B)]);
+    const estorbos = cuerpos.filter((c) => !c.destruido && !c.virtual && c.masa > 0 && (c.tipo === 'estrella' || c.tipo === 'planeta' || (c.tipo === 'luna' && (cerca.has(c.indice) || cerca.has(alm.padre[c.indice])))))
+      .map((c) => ({ i: c.indice, d: c.tipo === 'estrella' ? Math.max(8 * c.radio, 0.05) : 4 * c.radio, r: c.radio }));
+    const x = v3(), u0 = v3(), p = v3();
+    /** Por dónde pasa más pegada a algo: { falta (en distancias de seguridad; > 0 estorba), choca, s, k, d }. */
+    const mirar = () => {
+      let peor = { falta: -Infinity, choca: 0 };
       for (const e of estorbos) {
-        const ini = v3(); alm.estado(e.i, td, p); sub(r0, p, ini); const lim = [e.d, 0.9 * norm(ini)]; alm.estado(e.i, td + T, p); lim.push(0.9 * norm(sub(rf, p))); const d = Math.min(...lim);
-        for (let k = 1; k < 60; k++) { const t = td + (T * k) / 60; polinomio(pol, t, x, u); alm.estado(e.i, t, p); const s = sub(x, p), n = norm(s); if (n < d && (!peor || d - n > peor.falta)) peor = { falta: d - n, s, k, d }; }
+        alm.estado(e.i, td, p); const lim = [e.d, 0.95 * norm(sub(r0, p))]; alm.estado(e.i, td + T, p); lim.push(0.95 * norm(sub(rf, p)));
+        const d = Math.min(...lim);
+        for (let k = 1; k < 64; k++) {
+          const w = k / 64, s0 = w * w * (3 - 2 * w); // más muestras en los extremos
+          polinomio(pol, td + T * s0, x, u0); alm.estado(e.i, td + T * s0, p);
+          const s = sub(x, p), n = norm(s), falta = (d - n) / d;
+          if (falta > peor.falta) peor = { falta, choca: Math.max(peor.choca, n < 1.02 * e.r ? 1 : 0), s, k: s0, d, n }; else if (n < 1.02 * e.r) peor.choca = 1;
+        }
       }
-      if (!peor) break;
-      let lado = sub(peor.s, scale(dir, dot(peor.s, dir))); lado = norm(lado) > 0.05 * peor.d ? unit(lado) : unit(cross(dir, W));
-      const s = peor.k / 60; desvio = mas(desvio, lado, (1.25 * peor.falta + 0.25 * peor.d) / Math.max(16 * s * s * (1 - s) * (1 - s), 0.15)); tiempo();
+      return peor;
+    };
+    // Se sale en el punto de la órbita que deja el camino despejado y ya apunta hacia el destino
+    const enOrbita = base.tramo.tipo === 'orbita' && base.P < 60, espera = Math.min(base.P, 1), nS = enOrbita ? 20 : 1;
+    let mejor = null;
+    for (let k = 0; k < nS; k++) for (const l of rCap > 0 ? [1, -1] : [1]) {
+      td = base.tMin + (espera * k) / nS; lado = l; T = mejor?.T ?? 1;
+      this._estadoTramo(base.tramo, td, r0, v0); pol = crear();
+      const m = mirar(), nota = T * (1 + 0.6 * Math.max(0, m.falta) + 5 * m.choca) + 0.3 * (td - base.tMin);
+      if (!mejor || nota < mejor.nota) mejor = { nota, td, lado, T };
     }
+    ({ td, lado, T } = mejor); this._estadoTramo(base.tramo, td, r0, v0); pol = crear();
+    // Si aun así estorba algo, se rodea
+    let limpio = { falta: Infinity };
+    for (let vuelta = 0; vuelta < 6; vuelta++) {
+      const m = mirar(), pena = Math.max(0, m.falta) + 5 * m.choca;
+      if (pena < limpio.falta) limpio = { falta: pena, desvio: copy3(desvio) };
+      if (m.falta <= 0) break;
+      let hacia = sub(m.s, scale(dir, dot(m.s, dir))); hacia = norm(hacia) > 0.05 * m.d ? unit(hacia) : unit(cross(dir, W));
+      desvio = mas(desvio, hacia, (1.25 * (m.d - m.n) + 0.25 * m.d) / Math.max(16 * m.k * m.k * (1 - m.k) * (1 - m.k), 0.15)); pol = crear();
+    }
+    if (limpio.desvio) { desvio = limpio.desvio; pol = crear(); }
     const muestra = v3(), u = v3(); let vMax = 0, sGiro = 0.5, dv = 0, previa = null;
     for (let k = 0; k <= 200; k++) { polinomio(pol, td + (T * k) / 200, muestra, u); const w = norm(sub(u, scale(add(v0, vf), 0.5))); if (w > vMax) { vMax = w; sGiro = k / 200; } if (previa) dv += norm(sub(u, previa)); previa = copy3(u); }
     const final = rCap > 0 ? { tipo: 'orbita', alm, cuerpo: B, mu: muB, r0: sub(rf, rB), v0: sub(vf, vB), tRef: td + T, t0: td + T, t1: Infinity } : { tipo: 'escolta', alm, cuerpo: B, desfase: sub(rf, rB), t0: td + T, t1: Infinity };
