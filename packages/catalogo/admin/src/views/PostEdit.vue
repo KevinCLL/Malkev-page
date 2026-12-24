@@ -89,8 +89,9 @@ async function save(status = form.status) {
     const saved = isNew.value ? await api.createPost(body) : await api.updatePost(props.id, body)
     fill(saved, sent)
     savedEdits.value = upTo
-    toast(outcome(saved, before))
+    // La dirección, antes que el aviso: quien recargue al leerlo ya vuelve a su entrada, no a una nueva en blanco.
     if (isNew.value) await leave(() => replaceInPlace(router, `/bitacora/${saved.id}`))
+    toast(outcome(saved, before))
   } catch (e) { toast(e.message, 'error') } finally { saving.value = false }
 }
 function publishNow() {

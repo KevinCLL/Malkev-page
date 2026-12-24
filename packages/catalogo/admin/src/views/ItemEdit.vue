@@ -74,8 +74,8 @@ async function save(done = 'Guardado.') {
     const body = { ...form, external_ids: parseJson(extJson.value, 'Identificadores'), meta: parseJson(metaJson.value, 'Datos extra') }
     if (isNew.value) {
       const created = await api.createItem({ ...body, rating: pendingRating.value === '' ? null : Number(pendingRating.value) })
-      toast('Añadido al catálogo.')
       await leave(() => router.replace(`/catalogo/${created.id}`))
+      toast('Añadido al catálogo.')
     } else {
       const it = await api.updateItem(props.id, body)
       // Si se ha seguido escribiendo mientras se guardaba, eso no se pisa: queda pendiente.
