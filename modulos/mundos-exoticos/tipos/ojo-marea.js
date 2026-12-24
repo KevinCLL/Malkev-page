@@ -171,15 +171,13 @@ void main(){
   float rho=acos(clamp(n.x,-1.0,1.0));
   vec2 yz=n.yz;float l=length(yz);
   vec2 dir=l>1e-5?yz/l:vec2(1.0,0.0);
-  // bordes de los anillos ondulados y festoneados (como las criptas de un iris)
-  float wob=fbm(vec3(dir*2.5,0.0)+uSeed,3);
-  float cren=snoise(vec3(dir*12.0,rho*2.0)+uSeed*1.3);
+  // wob y cren: bordes de los anillos, ondulados y festoneados (como las criptas de un iris)
+  // fib y fib2: fibras radiales, viento, dunas y ríos que salen de la pupila; tn: manchas; crev: grietas del hielo; gl: su brillo de noche
+  ${ctx.ruidosGLSL([['wob', 'vec3(dir*2.5,0.0)+uSeed', 3], ['cren', 'vec3(dir*12.0,rho*2.0)+uSeed*1.3'], ['fib', 'vec3(dir*uFib,(rho+wob*uWob+cren*0.028)*2.4)+uSeed', 3, 'cresta'], ['fib2', 'vec3(dir*uFib*0.45,(rho+wob*uWob+cren*0.028)*1.3)+uSeed*1.7', 3],
+    ['tn', 'n*3.2+uSeed', 'uOct'], ['crev', 'n*5.0+uSeed*0.7', 4, 'cresta'], ['gl', 'n*6.0+uSeed+vec3(0.0,uTime*0.01,0.0)', 3]])}
+  ${ctx.celdasGLSL([['vv', 'n*14.0+uSeed', 'uMode>=0.5&&uMode<1.5'], ['vs', 'n*34.0+uSeed', 'uCiv>0.5&&uCiv<2.5']])}
   float r=rho+wob*uWob+cren*0.028;
-  // fibras radiales: viento, dunas y ríos que salen de la pupila
-  vec3 fp=vec3(dir*uFib,r*2.4)+uSeed;
-  float fib=ridged(fp,3);
-  float fib2=fbm(vec3(dir*uFib*0.45,r*1.3)+uSeed*1.7,3)*0.5+0.5;
-  float tn=fbm(n*3.2+uSeed,uOct)*0.5+0.5;
+  fib2=fib2*0.5+0.5;tn=tn*0.5+0.5;gl=gl*0.5+0.5;
   float zP=1.0-smoothstep(uRp-0.035,uRp+0.035,r);
   float zH=smoothstep(uRi-0.06,uRi+0.06,r);
   float zS=smoothstep(uRh-0.015,uRh+0.07,r);
@@ -198,7 +196,6 @@ void main(){
     water=zP+(1.0-zP)*(1.0-zH)*(1.0-isl);
     hab=mix(hab,uIn0*0.8,river);
   }else if(uMode<1.5){ // fuego: mar de lava y basalto agrietado
-    vec3 vv=voronoi(n*14.0+uSeed);
     float crack=smoothstep(0.06,0.0,vv.y-vv.x)*(1.0-smoothstep(uRp,uRi,r));
     float pulse=0.75+0.25*sin(uTime*0.6+tn*9.0);
     emis+=uPup0*zP*(0.65+0.5*fib2)*pulse*1.6;
@@ -220,7 +217,6 @@ void main(){
   col=mix(col,hab,zH);
   col=mix(col,uLimbC,zL*0.85);
   // esclerótica de hielo con grietas azuladas
-  float crev=ridged(n*5.0+uSeed*0.7,4);
   vec3 ice=mix(uIce0,uIce1,smoothstep(0.75,0.98,crev)*uCrev+tn*0.15);
   col=mix(col,ice,zS);
   water*=(1.0-zS);
@@ -241,14 +237,13 @@ void main(){
   lit+=uIr1*0.0+uIce0*fr*0.05*wrap*uLightColor;
   float night=nightTerm(Nw,L);
   // la esclerótica brilla tenue de noche (escarcha luminosa)
-  float gl=fbm(n*6.0+uSeed+vec3(0.0,uTime*0.01,0.0),3)*0.5+0.5;
   lit+=uGlowC*zS*night*(0.012+0.035*smoothstep(0.55,0.85,gl)*smoothstep(0.7,0.95,crev));
   lit+=emis;
   // ciudades del crepúsculo: el collar habitable de la cara oscura
   if(uCiv>0.5){
     float band=zH*(1.0-zS*0.85);
     float cv=civLights(n,uCiv,uSeed*0.31);
-    if(uCiv<2.5){vec3 vs=voronoi(n*34.0+uSeed);cv=max(cv,smoothstep(0.15,0.0,vs.x)*step(0.6,vs.z)*(uCiv>1.5?1.0:0.4));}
+    if(uCiv<2.5){cv=max(cv,smoothstep(0.15,0.0,vs.x)*step(0.6,vs.z)*(uCiv>1.5?1.0:0.4));}
     float tw=smoothstep(0.32,-0.12,ndl);
     lit+=uCivCol*cv*band*tw*1.5;
   }
@@ -279,8 +274,8 @@ void main(){
   float rho=acos(clamp(n.x,-1.0,1.0));
   vec3 q=rotX(n,uTime*0.008);
   vec2 yz=q.yz;float l=length(yz);vec2 dir=l>1e-5?yz/l:vec2(1.0,0.0);
-  float spokes=fbm(vec3(dir*7.0,rho*2.6-uTime*0.012)+uSeed,4)*0.5+0.5;
-  float puff=fbm(q*5.5+uSeed*1.3,4)*0.5+0.5;
+  ${ctx.ruidosGLSL([['spokes', 'vec3(dir*7.0,rho*2.6-uTime*0.012)+uSeed', 4], ['puff', 'q*5.5+uSeed*1.3', 4]])}
+  spokes=spokes*0.5+0.5;puff=puff*0.5+0.5;
   float ring=exp(-pow(abs((rho-uRp*1.55)/(uRp*0.55)),2.0));
   float outer=smoothstep(uRp*2.2,uRp*3.2,rho)*(1.0-smoothstep(1.2,uRh+0.1,rho));
   float d=ring*(spokes*0.9+puff*0.5)+outer*smoothstep(0.55,0.8,puff*0.6+spokes*0.5)*0.8;

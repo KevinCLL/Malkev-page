@@ -314,20 +314,24 @@ void main(){
   float side=dot(normalize(vWorldPos-uCenter),L);
   float night=1.0-smoothstep(-0.15,0.2,side);
   vec3 col;vec3 emis=vec3(0.0);float spec=0.0;
-  if(vKind<0.5){
+  bool ext=vKind<0.5,inte=!ext&&vKind<1.5,rot=vKind>=1.5,viejo=uMode>0.5&&uMode<1.5;
+  // cont y det: relieve; gri: grietas; lav: lava, o cristales en la rotura; flu: roca fundida; tr, gra y ven: estratos
+  ${ctx.ruidosGLSL([['cont', 'n*1.5+uSeed', 3, '', 'ext'], ['det', 'n*6.0+uSeed*1.7', 'uOct', '', 'ext'], ['gri', 'n*3.2+uSeed*1.3', 4, 'cresta', 'ext'], ['lav', 'n*7.0-uSeed', 3, 'cresta', '(ext&&uMode<0.5)||(rot&&viejo)'],
+    ['flu', 'n*5.0+uSeed+vec3(0.0,uTime*0.03,0.0)', 3, '', 'inte'], ['tr', 'n*9.0+uSeed', 3, '', 'rot'], ['gra', 'n*26.0+vec3(floor((vT+0.07*tr)*8.0))', 1, '', 'rot'], ['ven', 'n*11.0+uSeed*0.7', 3, 'cresta', 'rot']])}
+  ${ctx.celdasGLSL([['vc', 'n*7.0+uSeed', 'inte'], ['vd', 'n*60.0+uSeed', 'inte&&uMode>1.5']])}
+  if(ext){
     // cara exterior: el paisaje que tuvo
-    float cont=fbm(n*1.5+uSeed,3)*0.5+0.5;
-    float det=fbm(n*6.0+uSeed*1.7,uOct)*0.5+0.5;
+    cont=cont*0.5+0.5;det=det*0.5+0.5;
     float h=cont*0.75+det*0.25;
     float sea=smoothstep(0.50,0.47,h);
     col=mix(uR0,uR1,smoothstep(0.47,0.62,h));col=mix(col,uR2,smoothstep(0.62,0.8,h));
     col*=0.8+0.4*det;
-    float crack=smoothstep(0.86,0.97,ridged(n*3.2+uSeed*1.3,4));
+    float crack=smoothstep(0.86,0.97,gri);
     if(uMode<0.5){
       // recién roto: costra carbonizada, mares hervidos y grietas de lava
       col=mix(col*0.28,vec3(0.05,0.035,0.03),sea*0.8);
       col*=1.0-0.6*vEdge;
-      float lava=crack+smoothstep(0.80,0.95,ridged(n*7.0-uSeed,3))*0.6;
+      float lava=crack+smoothstep(0.80,0.95,lav)*0.6;
       emis+=uHot*lava*uHeat*(0.45+0.75*night)*(0.7+0.3*sin(uTime*0.6+det*30.0));
       emis+=uHot*pow(max(vEdge,0.0),1.6)*uHeat*1.2;
       emis+=uHot*smoothstep(0.62,0.9,det)*sea*uHeat*0.35;
@@ -351,28 +355,27 @@ void main(){
     // ciudades
     float city=civLights(n,uCiv,uSeed*0.3)*(1.0-sea*0.8);
     emis+=uCivColor*city*night*1.3;
-  }else if(vKind<1.5){
+  }else if(inte){
     // cara interior: mira al núcleo
-    vec3 vc=voronoi(n*7.0+uSeed);
     float plates=smoothstep(0.0,0.25,vc.y-vc.x);
     col=mix(uS3*0.5,uS1*0.6,0.3+0.4*vc.z)*(0.6+0.4*plates);
     float veins=smoothstep(0.12,0.0,vc.y-vc.x);
-    float flow=fbm(n*5.0+uSeed+vec3(0.0,uTime*0.03,0.0),3)*0.5+0.5;
+    float flow=flu*0.5+0.5;
     emis+=uHot*uHeat*(veins*0.9+smoothstep(0.55,0.85,flow)*0.35*(1.0-plates*0.6));
-    if(uMode>0.5&&uMode<1.5){ float cr=smoothstep(0.08,0.0,vc.y-vc.x)*step(0.5,vc.z); emis+=uCrys*cr*0.7; spec=0.6; }
-    if(uMode>1.5){ vec3 vd=voronoi(n*60.0+uSeed); emis+=uCivColor*smoothstep(0.25,0.05,vd.x)*step(0.55,vd.z)*step(0.5,uCiv)*min(uCiv*0.3,1.2); }
+    if(viejo){ float cr=smoothstep(0.08,0.0,vc.y-vc.x)*step(0.5,vc.z); emis+=uCrys*cr*0.7; spec=0.6; }
+    if(uMode>1.5){ emis+=uCivColor*smoothstep(0.25,0.05,vd.x)*step(0.55,vd.z)*step(0.5,uCiv)*min(uCiv*0.3,1.2); }
   }else{
     // cara de rotura: estratos
-    float t=vT+0.07*fbm(n*9.0+uSeed,3);
+    float t=vT+0.07*tr;
     float b=t*8.0;float bi=floor(b);float bf=fract(b);
     col=strata(bi+floor(hash13(floor(n*3.0))*2.0));
     float line=smoothstep(0.05,0.0,bf)+smoothstep(0.95,1.0,bf);
     col*=1.0-0.45*line;
-    col*=0.8+0.35*snoise(n*26.0+vec3(bi));
+    col*=0.8+0.35*gra;
     float glow=pow(clamp(vT,0.0,1.0),2.6);
-    float vein=smoothstep(0.9,0.98,ridged(n*11.0+uSeed*0.7,3));
+    float vein=smoothstep(0.9,0.98,ven);
     emis+=uHot*uHeat*(glow*1.5+vein*glow*1.5+smoothstep(0.08,0.0,vT)*0.6);
-    if(uMode>0.5&&uMode<1.5){ float gv=smoothstep(0.92,0.985,ridged(n*7.0-uSeed,3)); emis+=uCrys*gv*0.9; col=mix(col,uCrys*0.4,gv*0.5); spec=0.4*gv; }
+    if(viejo){ float gv=smoothstep(0.92,0.985,lav); emis+=uCrys*gv*0.9; col=mix(col,uCrys*0.4,gv*0.5); spec=0.4*gv; }
   }
   vec3 H=normalize(L+V);
   float sp=pow(max(dot(N,H),0.0),40.0)*spec*step(0.0,dot(N,L));

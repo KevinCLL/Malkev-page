@@ -408,13 +408,13 @@ export default {
         vec3 sunC = uLightColor * clamp(vSun, 0.0, 1.0) * mix(vec3(1.0, 0.5, 0.32), vec3(1.0), smoothstep(-0.25, 0.3, vElev));
         float night = nightTerm(vUp, L);
         vec3 col; vec3 emis = vec3(0.0);
+        // st: corteza; n1 y n2: follaje
+        bool hojas = vKind >= 0.5 && vKind < 1.5;
+        ${ctx.ruidosGLSL([['st', 'vLoc*vec3(60.0,6.0,60.0)+vVar.x*10.0', 1, '', 'vKind<0.5'], ['n1', 'vLoc*9.0+vVar.x*13.0', 1, '', 'hojas'], ['n2', 'vLoc*31.0-vVar.y*7.0', 1, '', 'hojas']])}
         if (vKind < 0.5) {
-          float st = snoise(vLoc * vec3(60.0, 6.0, 60.0) + vVar.x * 10.0);
           vec3 alb = uBark * (0.75 + 0.2 * st) * (0.6 + 0.5 * smoothstep(0.0, 0.5, vLoc.y));
           col = alb * (max(ndl, 0.0) * 1.1 * sunC + vec3(0.02, 0.02, 0.03));
         } else if (vKind < 1.5) {
-          float n1 = snoise(vLoc * 9.0 + vVar.x * 13.0);
-          float n2 = snoise(vLoc * 31.0 - vVar.y * 7.0);
           vec3 alb = mix(uFol0, uFol1, smoothstep(-0.6, 0.6, n1 + (vVar.x - 0.5) * 0.9));
           alb = mix(alb, uFol2, smoothstep(0.35, 0.95, n2 * 0.5 + n1 * 0.3 + dot(N, vUp) * 0.45) * 0.55);
           float ao = 0.55 + 0.45 * smoothstep(-0.6, 0.5, dot(N, vUp));
@@ -512,27 +512,29 @@ export default {
       void main(){
         vec3 n = normalize(vObj);
         vec3 p = n * 1.5 + uSeed;
-        vec3 w = vec3(snoise(p * 1.1), snoise(p * 1.1 + vec3(4.1, 2.2, 7.3)), snoise(p * 1.1 + vec3(8.5, 6.6, 1.9)));
-        float h = fbm(p * 1.4 + w * 0.4, OCT) * 0.5 + 0.5;
+        vec3 w = vec3(0.0);
+        // h: relieve; pra: praderas; mon: borde de los montes; rio: ríos; roc: tono de la roca; ciu: dónde hay ciudades
+        ${ctx.ruidosGLSL([['w.x', 'p*1.1'], ['w.y', 'p*1.1+vec3(4.1,2.2,7.3)'], ['w.z', 'p*1.1+vec3(8.5,6.6,1.9)'], ['h', 'p*1.4+w*0.4', 'OCT'], ['pra', 'p*2.3-w'], ['mon', 'n*9.0+w', 1, '', 'uMonte<=0.5'],
+          ['rio', 'n*3.2+w*1.2+uSeed*0.3'], ['roc', 'n*18.0+w'], ['ciu', 'n*2.6+uSeed*0.2', 1, '', 'uCiv>0.5']])}
+        h = h * 0.5 + 0.5;
         // los bosques (y los gigantes) siempre tienen tierra debajo
         for (int i = 0; i < 7; i++) { float d = acos(clamp(dot(n, uGroves[i].xyz), -1.0, 1.0)); h += 0.14 * smoothstep(uGroves[i].w, uGroves[i].w * 0.25, d); }
         for (int i = 0; i < ${NT}; i++) { if (uTrees[i].w <= 0.0) continue; float d = length(n - normalize(uTrees[i].xyz)); h = max(h, mix(h, uSea + 0.06, smoothstep(uTrees[i].w * 1.6, uTrees[i].w * 0.6, d))); }
         float land = smoothstep(uSea - 0.005, uSea + 0.012, h);
         float hl = clamp((h - uSea) / (1.0 - uSea), 0.0, 1.0);
         // copas apretadas: celdas de voronoi como árboles vistos desde arriba
-        vec3 vc = voronoi(n * 46.0 + w * 0.6);
+        ${ctx.celdasGLSL([['vc', 'n*46.0+w*0.6'], ['vc2', 'n*13.0+w*0.8+5.0']])}
         float crown = 1.0 - smoothstep(0.0, 0.9, vc.x);
-        vec3 vc2 = voronoi(n * 13.0 + w * 0.8 + 5.0);
         float clump = 1.0 - smoothstep(0.1, 0.95, vc2.x);
-        float meadow = smoothstep(0.55, 0.75, snoise(p * 2.3 - w) * 0.5 + 0.5);
-        float mount = smoothstep(uMonte, uMonte + 0.2, hl + 0.12 * snoise(n * 9.0 + w) * step(uMonte, 0.5));
-        float river = smoothstep(0.965, 0.995, 1.0 - abs(snoise(n * 3.2 + w * 1.2 + uSeed * 0.3))) * land * (1.0 - mount) * smoothstep(0.02, 0.12, hl);
+        float meadow = smoothstep(0.55, 0.75, pra * 0.5 + 0.5);
+        float mount = smoothstep(uMonte, uMonte + 0.2, hl + 0.12 * mon);
+        float river = smoothstep(0.965, 0.995, 1.0 - abs(rio)) * land * (1.0 - mount) * smoothstep(0.02, 0.12, hl);
 
         vec3 forest = mix(uB0, uB1, crown * 0.7 + clump * 0.3);
         forest = mix(forest, uF1, smoothstep(0.55, 1.0, crown) * 0.35 * (0.5 + vc.z));
         forest = mix(forest, uF2, smoothstep(0.8, 1.0, crown) * step(0.78, vc.z) * 0.45);
         forest = mix(forest, uB2, meadow * 0.55);
-        vec3 alb = mix(forest, uRock * (0.85 + 0.25 * snoise(n * 18.0 + w)), mount * 0.8);
+        vec3 alb = mix(forest, uRock * (0.85 + 0.25 * roc), mount * 0.8);
         alb = mix(alb, vec3(0.93, 0.95, 1.0), smoothstep(0.85, 0.95, hl) * uSnow);
         float beach = smoothstep(0.035, 0.0, h - uSea) * land;
         alb = mix(alb, mix(uB2, vec3(0.85, 0.8, 0.65), 0.5), beach * 0.6);
@@ -573,8 +575,9 @@ export default {
         col += uGlow * ff * night * uFire * (0.6 + 0.4 * sin(uTime * 2.0 + vc.z * 50.0));
         col += uGlow * 0.012 * land * (1.0 - mount) * night * uFire;
         if (uCiv > 0.5) {
-          float cl = smoothstep(0.5, 0.72, snoise(n * 2.6 + uSeed * 0.2) * 0.5 + 0.5);
-          float c = (civLights(n, min(uCiv, 2.0), uSeed * 0.07) * (0.25 + 0.75 * cl) + civLights(n, uCiv, uSeed * 0.07) * 0.25 * step(2.5, uCiv) * cl) * land;
+          float cl = smoothstep(0.5, 0.72, ciu * 0.5 + 0.5), c = 0.0;
+          for (int j = uMxCero; j < 2; j++) { if (j == 1 && uCiv < 2.5) break; c += civLights(n, j == 0 ? min(uCiv, 2.0) : uCiv, uSeed * 0.07) * (j == 0 ? 0.25 + 0.75 * cl : 0.25 * cl); }
+          c *= land;
           float canopy = smoothstep(0.08, 0.0, vc2.x) * step(0.6, vc2.z) * step(1.5, uCiv) * land;
           col += uCivColor * (c * 0.5 + canopy * 0.22) * night * 1.2;
         }
@@ -610,8 +613,9 @@ export default {
         void main(){
           vec3 n = normalize(vObj);
           vec3 p = n * 2.2 + uSeed * 0.5 + vec3(uTime * 0.004, 0.0, 0.0);
-          float c = fbm(p + 0.5 * vec3(snoise(p * 0.7), snoise(p * 0.7 + 3.0), 0.0), COCT) * 0.5 + 0.5;
-          float band = 0.8 + 0.2 * snoise(vec3(n.y * 6.0, 0.0, uSeed.x));
+          ${ctx.ruidosGLSL([['wx', 'p*0.7'], ['wy', 'p*0.7+3.0'], ['ba', 'vec3(n.y*6.0,0.0,uSeed.x)'], ['c', 'p+0.5*vec3(wx,wy,0.0)', 'COCT']])}
+          c = c * 0.5 + 0.5;
+          float band = 0.8 + 0.2 * ba;
           float th = 0.62 - uCover * 0.4;
           float a = smoothstep(th, th + 0.16, c * band);
           vec3 N = normalize(vWorldN); vec3 L = normalize(uLightDir);

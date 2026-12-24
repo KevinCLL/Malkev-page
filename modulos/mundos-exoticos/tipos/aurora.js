@@ -310,12 +310,16 @@ vec3 luzAurora(vec3 n){
 void main(){
   vec3 n=normalize(vObj);
   vec3 p=n*uEsc+uSeed;
-  vec3 w=deforma(p);
-  float h=fbm(p+w*0.4,OCT);
+  vec3 t1=normalize(cross(vec3(0.012,1.0,0.0),n)),t2=cross(n,t1),w=vec3(0.0);
+  const float EPS=0.011;
+  // h: relieve de base; r, r1 y r2: crestas, y a un paso hacia cada lado para la pendiente; ciu: dónde hay pueblos
+  ${ctx.ruidosGLSL([['w.x', 'p*1.1'], ...(baja ? [] : [['w.y', 'p*1.1+vec3(7.3,2.1,4.4)'], ['w.z', 'p*1.1+vec3(3.1,8.2,6.7)']]), ['h', `p+${baja ? 'w.x*vec3(1.0,-0.8,0.6)' : 'w'}*0.4`, 'OCT'], ['r', `p*2.3+${baja ? 'w.x*vec3(1.0,-0.8,0.6)' : 'w'}*0.45`, 'OCR', 'cresta'],
+    ...(baja ? [] : [['r1', 'p*2.3+w*0.45+t1*EPS*uEsc*2.3', 'OCR', 'cresta'], ['r2', 'p*2.3+w*0.45+t2*EPS*uEsc*2.3', 'OCR', 'cresta']]), ['ciu', 'n*2.3+uSeed*0.3', 1, '', 'uCiv>0.5']])}
+  ${baja ? 'w=w.x*vec3(1.0,-0.8,0.6);' : ''}
+  ${ctx.celdasGLSL([['v', 'n*uPlaca+w*0.55+uSeed'], ...(alta ? [['v2', 'n*uPlaca*3.1+w*1.3+uSeed*1.7']] : []), ['vc', 'n*46.0+uSeed*2.0', 'uCiv>0.5']])}
   float tierra=smoothstep(uMar-0.012,uMar+0.018,h);
   float costa=exp(-pow(abs((h-uMar)/0.05),2.0));
   // banquisa: placas con grietas; cada placa está o no según la latitud y el ruido
-  vec3 v=voronoi(n*uPlaca+w*0.55+uSeed);
   float bd=v.y-v.x;
   float cobertura=uBanq+0.75*(abs(n.y)-0.55)+0.3*w.x;
   float hay=smoothstep(v.z-0.03,v.z+0.03,cobertura);
@@ -324,7 +328,6 @@ void main(){
   float placa=hay*canal;
   float fisura=0.0;
 #ifdef FINO
-  vec3 v2=voronoi(n*uPlaca*3.1+w*1.3+uSeed*1.7);
   float dt2=mxDetalle(n,uPlaca*4.5);float bd2=v2.y-v2.x;
   float cob2=cobertura*0.9+0.12;
   float trozos=mix(clamp(cob2,0.0,1.0)*0.6,smoothstep(v2.z-0.05,v2.z+0.05,cob2)*smoothstep(0.02,0.1,bd2),dt2);
@@ -344,15 +347,8 @@ void main(){
     }
   }
   lin*=uLineas;aura*=uLineas;
-  vec3 q=p*2.3+w*0.45;float r=ridged(q,OCR);
-#ifdef BAJA
-  vec2 gr=vec2(0.0);vec3 t1=vec3(0.0),t2=vec3(0.0);
-#else
   // relieve por diferencias finitas en espacio local: limpio, sin los bloques de las derivadas de pantalla
-  vec3 t1=normalize(cross(vec3(0.012,1.0,0.0),n)),t2=cross(n,t1);
-  const float EPS=0.011;
-  vec2 gr=(vec2(ridged(q+t1*EPS*uEsc*2.3,OCR),ridged(q+t2*EPS*uEsc*2.3,OCR))-r)/EPS;
-#endif
+  vec2 gr=${baja ? 'vec2(0.0)' : '(vec2(r1,r2)-r)/EPS'};
   float nieve=clamp(0.25+1.1*(r-0.35)+0.5*(h-uMar),0.0,1.0);
   vec3 mar=mix(uC0,uC1,0.30*smoothstep(-0.5,0.2,h-uMar)+costa*0.30);
   vec3 hielo=mix(mix(uC1,uC2,0.75),mix(uC2,uC3,0.62),clamp(0.25+0.5*fract(v.z*7.3)+0.35*w.y+0.4*(r-0.4),0.0,1.0));
@@ -396,9 +392,8 @@ void main(){
   // pueblos de costa y de grieta, faroles y las carreteras que rodean cada corona
   if(uCiv>0.5){
     float noche=nightTerm(Nw,L);
-    float reg=smoothstep(0.74-uCiv*0.075,0.86-uCiv*0.07,snoise(n*2.3+uSeed*0.3)*0.5+0.5);
+    float reg=smoothstep(0.74-uCiv*0.075,0.86-uCiv*0.07,ciu*0.5+0.5);
     float franja=max(exp(-pow(abs((h-uMar-0.03)/0.045),2.0))*(1.0-0.6*uLineas),aura*0.8);
-    vec3 vc=voronoi(n*46.0+uSeed*2.0);
     float dc=mxDetalle(n,46.0);
     float puntos=mix(0.13,smoothstep(0.34,0.06,vc.x)*step(0.62-uCiv*0.09,vc.z),dc);
     float ci=reg*franja*(puntos*1.9+0.10)*(uCiv<1.5?0.16:0.7+0.12*uCiv);
