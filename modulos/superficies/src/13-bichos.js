@@ -83,7 +83,7 @@ function artropodo(M, r, C, d, g) {
   const n = g.seg, sub = d === 0 ? 2 : d === 1 ? 1 : 0, R = g.R, tot = g.largo, y0 = R * g.alto;
   const forma = (t) => interp(g.perfil, t);
   for (let k = 0; k < n; k++) {
-    const t = n > 1 ? k / (n - 1) : 0.5, z = lerp(-tot * 0.5, tot * 0.5, t), w = R * forma(t), y = y0 + (g.arco || 0) * R * Math.sin(Math.PI * t) + (t > 0.8 ? (g.aguijon || 0) * R * (t - 0.8) * 5 : 0); const ph = t * 2.6;
+    const t = n > 1 ? k / (n - 1) : 0.5, z = lerp(-tot * 0.5, tot * 0.5, t), w = R * forma(t), y = y0 + (g.arco || 0) * R * Math.sin(Math.PI * t); const ph = t * 2.6;
     M.hueso = [1.2, 1, 0, 0, 3, ph, 0.25 + t * 0.5, g.serpea || 0];
     M.bulto(0, y, z, w * g.ancho, w * 0.62, tot / n * (n > 1 ? 0.78 : 0.5), sub, (nn) => mixColor(C.base, C.vientre, smooth(0.0, -0.6, nn.y)), { sw: 1, f: (nn) => 1 + 0.10 * Math.max(0, nn.y) * Math.sin(nn.z * 5) });
     if (g.placa && d < 2) M.bulto(0, y + w * 0.10, z - tot / n * 0.08, w * g.ancho * 1.16, w * 0.60, tot / n * 0.62, Math.max(0, sub - 1), (nn) => mixColor(C.dibujo, C.base, smooth(0.9, 0.1, nn.y)), { sw: 0.4, f: (nn) => (nn.y < 0.05 ? 0.86 : 1) });
@@ -100,7 +100,11 @@ function artropodo(M, r, C, d, g) {
     for (let k = 0; k < (g.ojos || 2); k++) for (const s of [-1, 1]) { const q = R * 0.12 * (g.ojoTam || 1), x = s * w0 * g.ancho * (0.28 + k * 0.2); if (g.pedunculo) M.tubo([V3(x, y0 + w0 * 0.4, zh), V3(x * 1.2, y0 + w0 * (0.6 + g.pedunculo), zh - R * 0.1)], R * 0.05, 4, C.base); M.bulto(x * (g.pedunculo ? 1.2 : 1), y0 + w0 * (g.pedunculo ? 0.65 + g.pedunculo : 0.35), zh - (g.pedunculo ? R * 0.1 : tot / n * 0.62 * (1 - k * 0.12)), q, q, q, 1, g.ojoLuz ? C.luz : C.ojo, { em: g.ojoLuz ? 1 : 0.05, fa: 1 }); }
     if (g.antenas) for (const s of [-1, 1]) { const q = []; for (let k = 0; k <= 5; k++) { const t = k / 5; q.push(V3(s * w0 * (0.3 + 0.9 * t), y0 + w0 * 0.4 + R * g.antenas * (t - 0.6 * t * t), zh - tot / n * 0.4 - R * g.antenas * t * 0.9)); } M.tubo(q, R * 0.035, 3, C.pata); if (g.luces) { const f = q[5]; M.bulto(f.x, f.y, f.z, R * 0.08, R * 0.08, R * 0.08, 0, C.luz, { em: 1 }); } }
     if (g.pinzas) for (const s of [-1, 1]) { const a = V3(s * w0 * g.ancho * 0.8, y0, zh + R * 0.2), b = V3(s * (w0 * g.ancho + R * g.pinzas * 0.6), y0 + R * 0.25, zh - R * g.pinzas * 0.5), c = V3(s * (w0 * g.ancho * 0.6 + R * g.pinzas * 0.35), y0 + R * 0.1, zh - R * g.pinzas * 1.25); M.tubo([a, b, c], (t) => R * lerp(0.13, 0.2, t), 5, C.base, { sw: 0.6 }); for (const u of [-1, 1]) M.tubo([c, c.clone().add(V3(u * R * 0.24, 0.02, -R * 0.3 * g.pinzas)), c.clone().add(V3(u * R * 0.03, 0, -R * 0.62 * g.pinzas))], (t) => R * 0.13 * (1 - t * 0.9), 4, C.cuerno); }
-    if (g.aguijon) { const zt = tot * 0.5, y = y0 + g.aguijon * R; const f = V3(0, y + R * 0.5, zt - R * 0.35); M.tubo([V3(0, y, zt), V3(0, y + R * 0.45, zt + R * 0.1), f], (t) => R * 0.16 * (1 - t * 0.85), 5, C.cuerno); M.bulto(0, y + R * 0.06, zt, R * 0.2, R * 0.2, R * 0.2, 1, C.luz, { em: 0.8 }); }
+    if (g.aguijon) { // cola de escorpión: se arquea sobre el lomo y acaba en una gota de luz
+      const rad = g.aguijon * R * 0.62, w = R * 0.62, zt = tot * 0.46, m = d === 0 ? 8 : 5, pt = (a) => V3(0, y0 + rad * (1 - Math.cos(a)), zt + Math.sin(a) * rad * 0.95); let f = null;
+      for (let k = 0; k <= m; k++) { const t = k / m, p = pt(t * 3.55), q = w * lerp(0.78, 0.46, t); M.hueso = [1.2, 1, 0, 0, 3, 2.6 + t, 0.75 + t * 0.5, (g.serpea || 0) + R * 0.12]; M.bulto(p.x, p.y, p.z, q, q, q * 1.05, d === 0 ? 1 : 0, (nn) => mixColor(C.base, C.dibujo, smooth(0.1, 0.9, nn.y)), { sw: 0.6 }); f = p; }
+      M.bulto(f.x, f.y + w * 0.1, f.z - w * 0.3, w * 0.62, w * 0.6, w * 0.7, 1, C.luz, { em: 0.85 }); M.tubo([V3(f.x, f.y, f.z - w * 0.6), V3(f.x, f.y - w * 0.25, f.z - w * 1.4), V3(f.x, f.y - w * 1.1, f.z - w * 1.7)], (t) => w * 0.30 * (1 - t * 0.92), 5, C.cuerno);
+    }
   }
   M.hueso = null;
 }
@@ -109,7 +113,7 @@ function babosa(M, r, C, d, g) { // cuerpo blando que avanza en ondas; concha o 
   M.hueso = (x, y, z) => [0, 0, 0, 0, 7, z / L * 9, y > R * 0.3 ? 1 : 0.15, R * 0.10]; M.tubo(q, (t) => Math.max(0.01, R * interp([0.02, 0.45, 0.8, 0.95, 0.9, 0.62], t)), lad, (t, u) => mixColor(C.base, C.vientre, smooth(-0.2, -0.8, Math.cos(u * TAU))), { sw: 1, secc: (a) => (Math.cos(a) < 0 ? 0.62 : 1) * (1 + 0.35 * Math.sin(a) ** 2) });
   if (d < 2) for (const s of [-1, 1]) { const a = V3(s * R * 0.25, R * 0.8, -L * 0.44), b = V3(s * R * 0.5, R * 1.7, -L * 0.62); M.hueso = [0, 0, 0, 0, 3, 1, 0.6, R * 0.22]; M.tubo([a, a.clone().lerp(b, 0.5), b], R * 0.07, 4, C.base); M.bulto(b.x, b.y, b.z, R * 0.14, R * 0.14, R * 0.14, 1, C.luz, { em: 0.9, fa: 1 }); }
   M.hueso = null;
-  if (g.concha) { const nv = d === 0 ? 34 : 14, ps = [], rad = R * g.concha; for (let k = 0; k <= nv; k++) { const t = k / nv, a = t * TAU * 2.4 + 0.6, q2 = rad * Math.exp(-t * 1.9); ps.push(V3(R * 0.34 * t, R * 0.95 + rad * 0.55 + Math.sin(a) * q2 * 0.62, L * 0.08 + Math.cos(a) * q2 * 0.62)); } M.tubo(ps, (t) => rad * 0.56 * Math.exp(-t * 1.75), d === 0 ? 10 : 5, (t, u) => mixColor(C.dibujo, C.cuerno, 0.5 + 0.5 * Math.sin(t * 60 + u * 6)), { fa: 0.4, em: (t) => 0.10 * t }); }
+  if (g.concha) { const nv = d === 0 ? 34 : 14, ps = [], rad = R * g.concha; for (let k = 0; k <= nv; k++) { const t = k / nv, a = t * TAU * 2.4 - 1.75, q2 = rad * Math.exp(-t * 1.9); ps.push(V3(R * 0.34 * t, R * 0.95 + rad * 0.55 + Math.sin(a) * q2 * 0.62, L * 0.08 + Math.cos(a) * q2 * 0.62)); } M.tubo(ps, (t) => rad * 0.56 * Math.exp(-t * 1.75), d === 0 ? 10 : 5, (t, u) => mixColor(C.dibujo, C.cuerno, 0.5 + 0.5 * Math.sin(t * 60 + u * 6)), { fa: 0.4, em: (t) => 0.10 * t }); }
   else for (let s = -1; s <= 1; s++) for (let k = 0; k < (d === 0 ? 11 : 5); k++) { const t = 0.12 + 0.7 * k / 10, z = lerp(L * 0.5, -L * 0.5, t), h = R * (0.7 + 0.5 * r()); const a = V3(s * R * 0.5, R * 0.95, z); M.hueso = [0, 0, 0, 0, 3, k, 0.5, R * 0.16]; M.tubo([a, V3(a.x * 1.5, a.y + h * 0.6, z + h * 0.1), V3(a.x * 1.7, a.y + h, z + h * 0.35)], (u) => R * 0.09 * (1 - u * 0.6), 4, (u) => mixColor(C.dibujo, C.luz, u), { em: (u) => u * 0.8 }); }
   M.hueso = null;
 }
