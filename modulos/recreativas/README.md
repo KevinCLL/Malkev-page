@@ -39,8 +39,14 @@ la nave se queda con la sala provisional.
 - Al usar una máquina: `M.suspend()`, `player.seated = true` y la cámara se acerca con `player.x/z/eye/yaw/pitch`.
   Las teclas van a la máquina hasta que te levantas con Esc; entonces `M.resume()`.
 - Si la nave cambia de modo o te teletransporta, te levanta en el acto.
-- En el móvil apaga `M.movil` mientras juegas. El audio sale por `M.audio` (bus `efectos`) y la música baja.
-- Devuelve `{ sala, jugar(id), salir(), dispose() }`, accesible en `M.extensiones.recreativas`.
+- En el móvil apaga `M.movil` mientras juegas y saca su propio mando.
+- El audio sale por `M.audio` (bus `efectos`). Mientras juegas, la nave baja la voz con `M.audio.duck`, y en Púlsar su
+  música calla del todo. El botón «Sonido» de la nave también calla las máquinas (vía `M.audio.onChange`: el bus
+  compartido cuelga detrás del volumen general de audio-nave y `setMuted` no lo alcanza).
+- La sala queda a media luz con `M.atenuar('recreativa', 0.55)`.
+- Enlaces directos: `#recreativas` lleva a la sala y `#recreativas-kallax` te sienta en esa máquina.
+- Devuelve `{ sala, jugar(id), salir(), dispose() }`, accesible en `M.extensiones.recreativas`. `jugar(id)` vale desde
+  cualquier punto de la nave: si estás lejos, te lleva con un fundido.
 
 Eventos que emite en `window`:
 
@@ -65,6 +71,7 @@ addEventListener('keydown', e => juego.input(e));
 addEventListener('keyup', e => juego.input(e));
 juego.input({ type: 'down', button: 'a' });   // left, right, up, down, a, b, start
 juego.update(dt);                             // simula y pinta; llámalo en cada fotograma
+juego.pause();                                // suelta los botones y pausa (al perder el foco, por ejemplo)
 juego.dispose();
 ```
 
@@ -73,7 +80,8 @@ el shader), `sonido`, `semilla`, `onEstado(estado, anterior)`, `onFin({ id, titu
 `onRecord({ id, nombre, puntos, puesto })`. Estados: `atraccion`, `titulo`, `jugando`, `pausa`, `fin`, `iniciales`,
 `salon`. Sin nadie a los mandos la máquina enseña título, récords y una partida jugada por el piloto.
 
-`configurarSonido({ contexto, destino, volumen, silencio })` hace que suene por un AudioContext ajeno.
+`configurarSonido({ contexto, destino, volumen, silencio })` hace que suene por un AudioContext ajeno. Si la ficha trae
+`musica: true` (Púlsar), el juego pone su propia canción: calla la tuya mientras se juega.
 
 ## Usar la sala 3D
 
@@ -108,6 +116,7 @@ export default {
   mando: { direcciones: 'cuatro', botones: { a: 'Disparar', b: 'Escudo' } },   // cuatro | horizontal | vertical | ninguna
   instrucciones: ['◀ ▶ ▲ ▼ mueve', 'A dispara · B escudo'],
   records: [9000, 7000, 5000, 3000, 1000],                // opcional: las cinco marcas de fábrica
+  musica: false,                                          // true si el juego trae su propia canción
   crear(api) {
     return {
       iniciar() {},                 // empieza una partida (también las de demostración)
@@ -136,7 +145,7 @@ ahí dejan también las capturas.
 node pruebas/probar.mjs kallax            # un juego: título, partida, piloto, pausa, récords, coste por fotograma
 node pruebas/resistencia.mjs kallax       # ocho minutos con el piloto, al azar y sin tocar nada
 node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras]
-node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar]
+node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [--enlace]
 ```
 
 `nave.mjs` monta el módulo encima de una copia de la nave sin modificarla.
