@@ -16,6 +16,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { crearCielo, liberarCompartido } from '../paseo-espacial/cielo.js';
 import { compilarSinParar, crearRitmo, densidad } from '../paseo-espacial/ritmo.js';
 import { Revelado, haloRedondo, sinResolver } from '../paseo-espacial/revelado.js';
+import { estrenar } from '../paseo-espacial/estreno.js';
 
 /* ---------------------------------------------------------------------
    Planetas por defecto: uno por afición de Malkev.
@@ -1257,23 +1258,14 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
 
   /* --- preparación: lo que se va a ver en todo el viaje se compila en paralelo y se dibuja una vez, a oscuras, antes del primer fotograma --- */
   let listo = false, vivo = true;
-  const mini = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples }), CAPA = 31, camPlano = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  /** Dibuja `objeto` entero, también lo escondido, en un destino diminuto: es entonces cuando la tarjeta acaba de preparar cada programa. */
-  function estrena(objeto) {
-    const antes = [], ojo = camera.clone(); ojo.layers.set(CAPA);
-    scene.traverse(o => { if (o.isLight) o.layers.enable(CAPA); });
-    objeto.traverse(o => { antes.push([o, o.visible, o.frustumCulled, o.layers.mask]); o.visible = true; o.frustumCulled = false; o.layers.enable(CAPA); });
-    const suelto = objeto !== scene && !objeto.parent, rt0 = renderer.getRenderTarget(); if (suelto) scene.add(objeto);
-    try { renderer.setRenderTarget(mini); renderer.render(scene, ojo); } finally { renderer.setRenderTarget(rt0); if (suelto) scene.remove(objeto); for (const [o, v, f, m] of antes) { o.visible = v; o.frustumCulled = f; o.layers.mask = m; } }
-  }
-  const seguir = () => vivo, encargos = new Set();
+  const mini = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: composer.renderTarget1.samples }), camPlano = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const seguir = () => vivo, encargos = new Set(), estrena = (escena, camara, op) => estrenar(renderer, escena, camara, { destino: mini, turno: cielo.horno.turno, vivo: seguir, ...op });
   /** Para lo que añadan otros módulos (fenómenos): se compila sin parar el juego y se estrena, y ya puede salir en escena sin tirón.
    *  `aparte`: no va en la escena, se dibuja solo (un pase de pantalla, un gas volumétrico), así que no lleva sus luces. */
   function preparar(objeto, { aparte = false } = {}) {
     const p = (async () => {
       await compilarSinParar(renderer, [aparte ? [objeto, camPlano] : [objeto, camera, , scene]], { rt: composer.readBuffer, vivo: seguir }); if (!vivo) return;
-      if (aparte) { const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(mini); renderer.render(objeto, camPlano); renderer.setRenderTarget(rt0); } else estrena(objeto);
-      await cielo.horno.turno();
+      await (aparte ? estrena(objeto, camPlano) : estrena(scene, camera, { objetos: objeto }));
     })().catch(e => console.warn('vuelo: preparar', e)).finally(() => encargos.delete(p));
     encargos.add(p); return p;
   }
@@ -1281,10 +1273,14 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
     aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
     await compilarSinParar(renderer, [[scene, camera], [skyScene, skyCam], [envScene, envCam], [aparte, camera], [enDestino, camera], [enLienzo, camera, null]], { rt: composer.readBuffer, vivo: seguir });
+    await cielo.horno.ruidoListo; if (!vivo) return;   // la luna lee el ruido
+    await cielo.horno.primero(async () => {   // el cielo se sigue horneando después
+      const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
+      await cielo.horno.turno(true); if (!vivo) return;
+      await estrena(skyScene, skyCam); if (!vivo) return;
+      await estrena(scene, camera);
+    });
     if (!vivo) return;
-    const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
-    await cielo.horno.turno(); if (!vivo) return;
-    estrena(scene); await cielo.horno.turno(); if (!vivo) return;
     await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
     cielo.enciende();
     listo = true; update(0); await cielo.horno.turno();

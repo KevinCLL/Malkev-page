@@ -2,7 +2,8 @@
 // createEVA({ scene, camera, dom, container, hull, opts }) → eva (ver CONTRATO.md §4)
 import * as THREE from 'three';
 import { Taller, materialChapa, MAT } from './casco.js';
-import { piezasTraje, materialVisor, TRAMOS } from './astronauta.js';
+import { piezasTraje, modelarGuante, materialVisor, TRAMOS } from './astronauta.js';
+import { deUnaVez } from './ritmo.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -20,7 +21,9 @@ const F = {
 };
 const NC = 56; // nudos del cable
 
-export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
+export const createEVA = cosas => deUnaVez(prepararEVA(cosas));
+/** El mismo traje, por partes: para montarlo sin parar la página. No escucha teclas ni ratón hasta que está entero. */
+export function* prepararEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const calidad = opts.calidad || 'alta', baja = calidad === 'baja';
   if (!camera.parent) scene.add(camera);
   const A = hull.anchors, maxCable = opts.tether?.max ?? 90, oxiTotal = opts.oxygen ?? 1200, sens = opts.sensibilidad ?? 0.0022, invY = opts.invertY ? -1 : 1;
@@ -53,8 +56,6 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const alSubir = () => { raton = false; arrastra = false; };
   const alBloqueo = () => { input.locked = document.pointerLockElement === dom; if (!input.locked) raton = false; };
   const noMenu = e => e.preventDefault();
-  addEventListener('keydown', alPulsar); addEventListener('keyup', alSoltar); addEventListener('blur', alPerder); addEventListener('mousemove', alMover); addEventListener('pointerup', alSubir);
-  dom?.addEventListener('pointerdown', alBoton); dom?.addEventListener('contextmenu', noMenu); document.addEventListener('pointerlockchange', alBloqueo); alBloqueo();
 
   // táctil: controles-moviles sobre nuestro lienzo (o el controlador que nos pasen)
   const esTactil = opts.movil !== false && typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches));
@@ -66,10 +67,6 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     { id: 'pe-frenar', label: 'Frenar', ...pul('frena') }, { id: 'pe-cable', label: 'Cable', ...pul('cable') },
   ];
   const oyentesTactil = { onMove: (x, y) => { toque.mx = x; toque.my = y; }, onLook: (dy, dp) => { mirada.dx -= dy / sens; mirada.dy -= dp / sens; } };
-  if (opts.movil !== false) {
-    if (opts.movil && typeof opts.movil === 'object' && opts.movil.setButtons) { movil = opts.movil; movil.setButtons(botones()); }
-    else if (esTactil) import(new URL('../controles-moviles/controles-moviles.js', import.meta.url).href).then(m => { if (disposed) return; movil = m.init(dom, { ...oyentesTactil, buttons: botones(), zIndex: 20 }); movilPropio = true; document.querySelector('.cm-btn[data-id="pe-usar"]')?.closest('.cm-root')?.classList.add('pe-cm'); }).catch(() => { input.touch = false; });
-  }
 
   function leerEntrada(dt) {
     const k = c => (teclas.has(c) ? 1 : 0), m = input.move;
@@ -107,6 +104,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   }
 
   // ======================================================================== asideros
+  yield;
   const red = hull.rails.map(r => { const s = [0]; for (let i = 1; i < r.points.length; i++) s.push(s[i - 1] + r.points[i].distanceTo(r.points[i - 1])); return { id: r.id, p: r.points, s, l: s[s.length - 1], cruces: [] }; });
   const enRail = (r, s, out, tan) => { s = clamp(s, 0, r.l); let i = 0; while (i < r.s.length - 2 && s > r.s[i + 1]) i++; const t = (s - r.s[i]) / Math.max(1e-6, r.s[i + 1] - r.s[i]); out.lerpVectors(r.p[i], r.p[i + 1], t); if (tan) tan.subVectors(r.p[i + 1], r.p[i]).normalize(); return out; };
   const cercano = (r, p) => { let mejor = 1e9, s = 0; const a = V(), b = V(); for (let i = 0; i < r.p.length - 1; i++) { a.subVectors(r.p[i + 1], r.p[i]); const l2 = a.lengthSq(), t = clamp(b.subVectors(p, r.p[i]).dot(a) / l2, 0, 1), d = b.addScaledVector(a, -t).length(); if (d < mejor) { mejor = d; s = r.s[i] + t * Math.sqrt(l2); } } return { d: mejor, s }; };
@@ -243,18 +241,20 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const geos = [], partes = [];
   const PZ = piezasTraje(calidad);
   const pieza = (fn, padre = astro, cuerpo = true) => { const T = new Taller(); T.usa(MAT.tela, partes.length); fn(T); const g = T.geometria(); geos.push(g); const m = new THREE.Mesh(g, mTraje); m.castShadow = m.receiveShadow = true; padre.add(m); if (cuerpo) partes.push(m); return m; };
-  pieza(PZ.torso);
-  const cabeza = pieza(PZ.casco);
+  yield; pieza(PZ.torso); yield;
+  const cabeza = pieza(PZ.casco); yield;
   const gVisor = PZ.visor(); geos.push(gVisor); const visor = new THREE.Mesh(gVisor, mVisor); visor.position.y = 0.36; visor.castShadow = true; astro.add(visor); partes.push(visor);
   const gLuz = new THREE.BoxGeometry(0.045, 0.036, 0.012); geos.push(gLuz); const focos = [-1, 1].map(s => { const m = new THREE.Mesh(gLuz, mLuzCasco); m.position.set(s * 0.165, 0.47, -0.148); astro.add(m); partes.push(m); return m; });
   const gTes = new THREE.BoxGeometry(0.17, 0.026, 0.004); geos.push(gTes); const testigo = new THREE.Mesh(gTes, mTestigo); testigo.position.set(0, 0.016, -0.277); astro.add(testigo); partes.push(testigo);
-  pieza(PZ.mochila);
-  const { LB, LA, LM, LP } = TRAMOS, tramo = PZ.tramo, lados = [-1, 1].map(s => {
+  pieza(PZ.mochila); yield;
+  const { LB, LA, LM, LP } = TRAMOS, tramo = PZ.tramo, lados = [];
+  yield* modelarGuante('puno', calidad); yield* modelarGuante('suelta', calidad);
+  for (const s of [-1, 1]) {
     const br = pieza(tramo(0.082, 0.068, LB, true), astro, false), an = pieza(tramo(0.068, 0.054, LA, false, true), astro, false);
-    const mano = pieza(PZ.guanteEn('puno', s), astro, false), gPuno = mano.geometry, Tm = new Taller(); PZ.guanteEn('suelta', s)(Tm); const gSuelta = Tm.geometria(); geos.push(gSuelta);
+    yield; const mano = pieza(PZ.guanteEn('puno', s), astro, false), gPuno = mano.geometry, Tm = new Taller(); yield; PZ.guanteEn('suelta', s)(Tm); const gSuelta = Tm.geometria(); geos.push(gSuelta); yield;
     const mu = pieza(tramo(0.112, 0.09, LM, true)), pi = pieza(PZ.pierna);
-    return { s, br, an, mano, gPuno, gSuelta, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() };
-  });
+    lados.push({ s, br, an, mano, gPuno, gSuelta, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() });
+  }
   // herramienta (mano derecha) y objeto que se lleva (mano izquierda)
   const ASA = V(0, 0.96, -0.28).normalize(), PUNTA = V(0, 0.088, -0.286);   // eje de la empuñadura y punta del electrodo
   const soldador = pieza(T => { // pistola de soldar: se empuña con el pulgar arriba y apunta hacia delante
@@ -268,6 +268,7 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const gPant = new THREE.BoxGeometry(0.022, 0.013, 0.002); geos.push(gPant); const pantalla = new THREE.Mesh(gPant, mTestigo); pantalla.position.set(0, 0.088, 0.0745); soldador.add(pantalla);
   soldador.visible = false; const toolTip = new THREE.Object3D(); toolTip.position.copy(PUNTA); soldador.add(toolTip);
   const llevar = new THREE.Object3D(); astro.add(llevar); let llevado = null, herramienta = null, mezclaH = 0, mezclaL = 0;
+  yield;
   // linterna: un solo foco siempre presente (intensidad 0 apagada) para no recompilar materiales
   const linterna = new THREE.SpotLight(0xfff0dc, 0, 34, 0.5, 0.65, 1.5); linterna.position.copy(F.ojo).add(V(0.17, 0.12, -0.12)); linterna.target.position.set(0.05, 0.0, -8); astro.add(linterna, linterna.target);
 
@@ -366,5 +367,11 @@ export function createEVA({ scene, camera, dom, container, hull, opts = {} }) {
     },
   };
   eva.setLamp(false);
+  addEventListener('keydown', alPulsar); addEventListener('keyup', alSoltar); addEventListener('blur', alPerder); addEventListener('mousemove', alMover); addEventListener('pointerup', alSubir);
+  dom?.addEventListener('pointerdown', alBoton); dom?.addEventListener('contextmenu', noMenu); document.addEventListener('pointerlockchange', alBloqueo); alBloqueo();
+  if (opts.movil !== false) {
+    if (opts.movil && typeof opts.movil === 'object' && opts.movil.setButtons) { movil = opts.movil; movil.setButtons(botones()); }
+    else if (esTactil) import(new URL('../controles-moviles/controles-moviles.js', import.meta.url).href).then(m => { if (disposed) return; movil = m.init(dom, { ...oyentesTactil, buttons: botones(), zIndex: 20 }); movilPropio = true; document.querySelector('.cm-btn[data-id="pe-usar"]')?.closest('.cm-root')?.classList.add('pe-cm'); }).catch(() => { input.touch = false; });
+  }
   return eva;
 }

@@ -9,7 +9,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 const Q = new URLSearchParams(location.search); window.THREE = THREE; window.reg = [];
 const br = UnrealBloomPass.prototype.render; UnrealBloomPass.prototype.render = function (r, w, rb, ...a) { if (window.__hdr) window.__hdr(r, rb); return br.call(this, r, w, rb, ...a); };
 const base = Q.get('base') || '/nave-17/modulos/paseo-espacial/', M = await import(base + 'montaje.js');
-window.ir = async () => { const t0 = performance.now(); window.modo = M.crearModo({ container: document.getElementById('caja'), canvas: document.getElementById('c'), calidad: Q.get('calidad') || 'alta', audio: null, onReturn: r => reg.push('REGRESO ' + JSON.stringify(r)) }); window.p = modo.paseo; const t1 = performance.now(); await p.compilado; const t2 = performance.now(); return { crear: Math.round(t1 - t0), compilar: Math.round(t2 - t1) }; };
+window.ir = async () => { const t0 = performance.now(); window.modo = await M.crearModo({ container: document.getElementById('caja'), canvas: document.getElementById('c'), calidad: Q.get('calidad') || 'alta', audio: null, onReturn: r => reg.push('REGRESO ' + JSON.stringify(r)) }); window.p = modo.paseo; const t1 = performance.now(); await p.compilado; const t2 = performance.now(); return { crear: Math.round(t1 - t0), compilar: Math.round(t2 - t1) }; };
 const tecla = window.tecla = (c, b) => dispatchEvent(new KeyboardEvent(b ? 'keydown' : 'keyup', { code: c, bubbles: true }));
 window.V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** Avanza sin pintar y pinta el último. */

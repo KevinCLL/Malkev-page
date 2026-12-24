@@ -2,20 +2,20 @@
 // Todo procedural. Lo caro (nebulosas y galaxia) se hornea una vez en un mapa cúbico, por teselas y sin bloquear la página;
 // después el cielo entero cuesta una lectura de textura por píxel.
 import * as THREE from 'three';
-import { compilarSinParar } from './ritmo.js';
+import { compilarSinParar, porTandas, relevo } from './ritmo.js';
 
 // ============================================================ ruido en textura 3D (R, G, B: ruido de valor; A: celdas de Worley invertidas)
 const NR = 64;
 function azar(s) { return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-let datosRuido = null;   // se calculan una vez por página; cada renderer solo los sube a su textura
-function calculaRuido() {
+let datosRuido = null, haciendoRuido = null;   // se calculan una vez por página, por partes; cada renderer solo los sube a su textura
+function* calculaRuido() {
   const r = azar(20261223), n = NR, d = new Uint16Array(n * n * n * 4), hf = THREE.DataUtils.toHalfFloat;
   const tabla = new Uint16Array(1024); for (let i = 0; i < 1024; i++) tabla[i] = hf(i / 1023);
   const C = 9, cel = new Float32Array(C * C * C * 3); for (let i = 0; i < cel.length; i++) cel[i] = r();
-  for (let o = 0; o < d.length; o += 4) { d[o] = tabla[(r() * 1024) | 0]; d[o + 1] = tabla[(r() * 1024) | 0]; d[o + 2] = tabla[(r() * 1024) | 0]; }
+  for (let o = 0; o < d.length; o += 4) { d[o] = tabla[(r() * 1024) | 0]; d[o + 1] = tabla[(r() * 1024) | 0]; d[o + 2] = tabla[(r() * 1024) | 0]; if ((o & 131071) === 131068) yield; }
   // Worley por celdas: los 27 puntos vecinos se juntan una vez por celda y no una por vóxel
   const X = new Float64Array(27), Y = new Float64Array(27), Z = new Float64Array(27), yz = new Float64Array(27), ini = i => Math.ceil(i * n / C);
-  for (let iz = 0; iz < C; iz++) for (let iy = 0; iy < C; iy++) for (let ix = 0; ix < C; ix++) {
+  for (let iz = 0; iz < C; iz++) for (let iy = 0; iy < C; iy++) { yield; for (let ix = 0; ix < C; ix++) {
     let j = 0;
     for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++, j++) { const k = ((((iz + c + C) % C) * C + ((iy + b + C) % C)) * C + ((ix + a + C) % C)) * 3; X[j] = ix + a + cel[k]; Y[j] = iy + b + cel[k + 1]; Z[j] = iz + c + cel[k + 2]; }
     for (let z = ini(iz); z < ini(iz + 1); z++) for (let y = ini(iy); y < ini(iy + 1); y++) {
@@ -25,13 +25,15 @@ function calculaRuido() {
         d[((z * n + y) * n + x) * 4 + 3] = tabla[Math.max(0, Math.min(1023, ((1 - Math.sqrt(m)) * 1023) | 0))];
       }
     }
-  }
+  } }
   return d;
 }
+/** La textura del ruido y la promesa de que ya está llena: hasta entonces no hay que dibujar nada que la use. */
 function texturaRuido() {
-  const n = NR, t = new THREE.Data3DTexture(datosRuido ||= calculaRuido(), n, n, n);
-  t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 4; t.needsUpdate = true;
-  return t;
+  const n = NR, t = new THREE.Data3DTexture(datosRuido, n, n, n);
+  t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 4; t.needsUpdate = !!datosRuido;
+  const lista = datosRuido ? Promise.resolve() : (haciendoRuido ||= porTandas(calculaRuido()).then(d => { datosRuido = d; })).then(() => { t.image.data = datosRuido; t.needsUpdate = true; });
+  return [t, lista];
 }
 
 // `uCero` vale siempre 0. Un bucle que empieza en él no se puede desplegar, y Direct3D (Windows) tarda segundos en compilar los que despliega.
@@ -52,7 +54,7 @@ export function crearHorno(renderer) {
   const gl = renderer.getContext(), escena = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const malla = new THREE.Mesh(g); malla.frustumCulled = false; escena.add(malla);
-  const ruido = texturaRuido();
+  const [ruido, ruidoListo] = texturaRuido();
   function pinta(rt, cara, mat, x, y, w, h) {
     const rt0 = renderer.getRenderTarget(), ac = renderer.autoClear, sm = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled;
     renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
@@ -61,22 +63,28 @@ export function crearHorno(renderer) {
     rt.scissorTest = false; renderer.setRenderTarget(rt0); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm; renderer.xr.enabled = xr;
   }
   const espera = ms => new Promise(r => setTimeout(r, ms));
-  /** Espera a que la GPU termine lo pedido sin bloquear el hilo. */
-  async function turno() {
+  /** Espera a que la GPU termine lo pedido sin bloquear el hilo. Con `prisa` pregunta sin descanso los primeros milisegundos (un setTimeout tarda cuatro). */
+  async function turno(prisa = false) {
     if (!gl.fenceSync) return espera(0);
-    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
-    for (let i = 0; i < 4000; i++) { await espera(i < 4 ? 0 : 4); const e = gl.clientWaitSync(s, 0, 0); if (e !== gl.TIMEOUT_EXPIRED) break; }
+    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); gl.flush();
+    for (let i = 0; i < 4000; i++) { await (prisa && performance.now() - t0 < 4 ? relevo() : espera(i < 4 ? 0 : 4)); const e = gl.clientWaitSync(s, 0, 0); if (e !== gl.TIMEOUT_EXPIRED) break; }
     gl.deleteSync(s);
   }
+  let prisas = 0;
+  /** Mientras dure `trabajo` no se empieza ninguna tesela: lo que corre prisa no espera por ellas. */
+  async function primero(trabajo) { prisas++; try { return await trabajo(); } finally { prisas--; } }
+  /** Pide ya el programa de `mat`, que se irá preparando mientras se hace otra cosa. */
+  const pide = (rt, mat, vivo) => { malla.material = mat; return compilarSinParar(renderer, [[escena, cam]], { rt, vivo }); };
   return {
-    ruido, turno,
+    ruido, ruidoListo, turno, primero, pide,
     /** Hornea `mat` en `rt` (todas las caras si es cúbico). Con `vivo()` falso se abandona. */
     async cocer(rt, mat, { caras = 1, tesela = 512, vivo = () => true, avance } = {}) {
-      malla.material = mat; await compilarSinParar(renderer, [[escena, cam]], { rt, vivo });   // estos programas son los más largos: que no paren la página
+      await Promise.all([pide(rt, mat, vivo), ruidoListo]);
       const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0;
       for (let c = 0; c < caras; c++) {
         if (mat.uniforms.uCara) mat.uniforms.uCara.value = c;
         for (let y = 0; y < H; y += tesela) for (let x = 0; x < W; x += tesela) {
+          while (prisas && vivo()) await espera(16);
           if (!vivo()) return false;
           pinta(rt, caras > 1 ? c : 0, mat, x, y, Math.min(tesela, W - x), Math.min(tesela, H - y)); await turno(); avance?.(++k / n);
         }

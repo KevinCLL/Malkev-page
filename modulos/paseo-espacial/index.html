@@ -187,13 +187,15 @@ $('mirar2').addEventListener('click', () => mirar(true));
 $('volver').addEventListener('click', () => mirar(false));
 addEventListener('keydown', e => { if (e.code === 'Escape' && mirando) mirar(false); });
 
-function salir() {
-  if (paseo) return;
+let saliendo = false;
+async function salir() {
+  if (paseo || saliendo) return; saliendo = true;
   for (const id of ['inicio', 'final', 'velo']) $(id).classList.add('fuera');
   mirador?.dispose(); mirador = null; canvas.classList.add('lista');
   const t0 = performance.now();
-  paseo = P.init(renderer, new THREE.Scene(), camera, { layout, container: capa, calidad, resolucion, adaptar, audio: { muted: !sonido }, onReturn: r => volver(r, t0) });
-  paseo.capturar();   // captura el ratón (en táctil no hace falta) y enciende el sonido con este mismo clic
+  if (!tactil) try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* sin permiso: se mira arrastrando */ }   // tiene que pedirse en el propio clic
+  paseo = await P.preparar(renderer, new THREE.Scene(), camera, { layout, container: capa, calidad, resolucion, adaptar, audio: { muted: !sonido }, onReturn: r => volver(r, t0) });
+  saliendo = false; paseo?.capturar();   // si el ratón ya está cogido, solo enciende el sonido
 }
 function volver(r, t0) {
   const p = paseo, oxi = p?.eva?.state?.oxygen ?? 1;
