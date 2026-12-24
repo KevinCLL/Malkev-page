@@ -13,6 +13,7 @@ const hornoDe = (renderer) => {
   return h;
 };
 const NIVELES = [64, 128, 256, 512, 1024, 2048];
+const MINIMO = 200 * 200;
 const COSTE = { relieve: 3.2, color: 1.2, gas: 2.6, nubes: 1.6 };
 
 class Horno {
@@ -26,9 +27,14 @@ class Horno {
     this.escena.add(this.malla);
     this.moldes = new Map(); // variante de shader -> material compartido
     this.cola = [];
-    this.presupuesto = 200 * 200; // téxeles (ponderados) por paso; se adapta a la máquina
+    this.presupuesto = MINIMO; // téxeles (ponderados) por paso; se adapta a la máquina
+    this.techo = 1.6e6;
     this.pendiente = false;
     this.ultimo = 0;
+    this.seguido = false; // ¿el paso anterior dejó trabajo para este fotograma?
+    this.lecturas = [];
+    this.aviso = null; // la GPU avisa aquí de que ha acabado el paso anterior
+    this.retraso = 0;
     this.flotante = !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float'));
     this.mapas = new Set();
     renderer.domElement?.addEventListener?.('webglcontextrestored', () => { for (const m of this.mapas) m.perdidos(); });
@@ -86,21 +92,37 @@ class Horno {
     else setTimeout(sigue, 30);
   }
 
-  /** Un paso entre fotogramas: gasta el presupuesto y vuelve a programarse si queda trabajo. */
+  /**
+   * Un paso entre fotogramas: gasta el presupuesto y vuelve a programarse si queda trabajo. Nunca manda un paso
+   * antes de que la GPU haya terminado el anterior, así que en un equipo lento el horno tarda más, pero no atasca.
+   */
   paso() {
-    const ahora = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const gl = this.r.getContext(), ahora = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const dt = ahora - this.ultimo; this.ultimo = ahora;
-    if (dt < 21) this.presupuesto = Math.min(1.6e6, this.presupuesto * 1.3);
-    else if (dt > 36 && dt < 400) this.presupuesto = Math.max(200 * 200, this.presupuesto * 0.65);
+    this.recoge();
+    let tarde = this.seguido && dt > 36;
+    if (this.aviso) {
+      if (!gl.isContextLost() && gl.clientWaitSync(this.aviso, 0, 0) === gl.TIMEOUT_EXPIRED && this.retraso++ < 240) { this.programa(); return; }
+      gl.deleteSync(this.aviso); this.aviso = null;
+      tarde ||= this.retraso > 2;
+    }
+    if (tarde) { // si se pierde un fotograma, baja y no vuelve a llegar tan arriba
+      this.techo = Math.max(MINIMO, Math.min(this.techo, this.presupuesto * 0.85));
+      this.presupuesto = Math.max(MINIMO, this.presupuesto * 0.6);
+    } else if (this.seguido && dt < 21) this.presupuesto = Math.min(this.techo, this.presupuesto * 1.3);
+    this.retraso = 0;
+    let gastado = 0;
     this.aparte(() => {
-      let queda = this.presupuesto, vueltas = 0;
-      while (queda > 0 && this.cola.length && vueltas++ < 64) {
+      let vueltas = 0;
+      while (gastado < this.presupuesto && this.cola.length && vueltas++ < 64) {
         const t = this.siguiente();
         if (!t) break;
-        queda -= this.avanza(t, queda);
+        gastado += this.avanza(t, this.presupuesto - gastado);
         if (t.hecho || t.cancelado) this.cola.splice(this.cola.indexOf(t), 1);
       }
     });
+    if (gastado && gl.fenceSync) { this.aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+    this.seguido = this.cola.length > 0;
     this.programa();
   }
 
@@ -108,6 +130,7 @@ class Horno {
   siguiente() {
     for (const t of this.cola) {
       if (t.cancelado) return t;
+      if (t.leyendo) continue;
       const m = this.molde(t.pases[t.i]);
       if (m.listo) return t;
       if (!m.espera) {
@@ -121,7 +144,7 @@ class Horno {
   }
 
   // Pinta la siguiente franja del trabajo; devuelve lo que ha costado
-  avanza(t, tope) {
+  avanza(t, tope, ya = false) {
     if (t.cancelado) return 0;
     const P = t.pases[t.i], S = P.destino.width, peso = COSTE[P.tipo] || 1;
     const m = this.molde(P), u = m.mat.uniforms;
@@ -142,7 +165,7 @@ class Horno {
     if (t.f >= 6) {
       t.f = 0; t.i++;
       P.destino.scissorTest = false;
-      P.despues?.();
+      P.despues?.(t, ya);
       if (t.i >= t.pases.length) { t.hecho = true; t.alTerminar?.(); }
     }
     return filas * S * peso;
@@ -150,30 +173,69 @@ class Horno {
 
   /** Hace un trabajo entero ahora mismo (miniaturas, capturas, pantallas de carga). */
   deUnaVez(t) {
-    this.aparte(() => { while (!t.hecho && !t.cancelado) this.avanza(t, Infinity); });
+    this.aparte(() => { while (!t.hecho && !t.cancelado) this.avanza(t, Infinity, true); });
   }
 
-  /** Percentiles de altura de un mapa de relieve pequeño, ponderados por la superficie real. */
-  calibra(rt, oceano) {
-    const S = rt.width, gl = this.r.getContext(), k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M;
-    const val = new Float32Array(N * 6), peso = new Float32Array(N * 6);
-    const buf = this.flotante ? new Float32Array(S * S * 4) : new Uint8Array(S * S * 4);
-    for (let f = 0; f < 6; f++) {
-      this.r.setRenderTarget(rt, f);
-      gl.readPixels(0, 0, S, S, gl.RGBA, this.flotante ? gl.FLOAT : gl.UNSIGNED_BYTE, buf);
-      for (let i = 0; i < N; i++) {
-        const c = (i % M) * k, l = Math.floor(i / M) * k, a = buf[(l * S + c) * 4 + 3];
-        val[f * N + i] = this.flotante ? a : (a / 255 - 0.5) * 3.2;
-        const x = (c + 0.5) / S * 2 - 1, y = (l + 0.5) / S * 2 - 1;
-        peso[f * N + i] = Math.pow(1 + x * x + y * y, -1.5);
-      }
+  /**
+   * Percentiles de altura de un mapa de relieve pequeño, ponderados por la superficie real.
+   * Leer de la GPU la obliga a terminar todo lo que tenga pendiente: con prisa se espera (`ya`), y si no se copia a
+   * un búfer y se recoge unos fotogramas después, cuando la GPU avisa de que ha llegado.
+   */
+  calibra(rt, oceano, t, ya, listo) {
+    const S = rt.width, gl = this.r.getContext(), n = S * S * 4, flota = this.flotante;
+    const tipo = flota ? gl.FLOAT : gl.UNSIGNED_BYTE, bytes = flota ? n * 4 : n;
+    const datos = flota ? new Float32Array(n * 6) : new Uint8Array(n * 6);
+    if (ya || !gl.fenceSync) {
+      for (let f = 0; f < 6; f++) { this.r.setRenderTarget(rt, f); gl.readPixels(0, 0, S, S, gl.RGBA, tipo, datos.subarray(f * n, (f + 1) * n)); }
+      listo(percentiles(datos, S, flota, oceano));
+      return;
     }
-    const idx = Array.from(val.keys()).sort((a, b) => val[a] - val[b]);
-    let total = 0; for (const p of peso) total += p;
-    const q = (f) => { let s = 0; for (const i of idx) { s += peso[i]; if (s >= f * total) return val[i]; } return val[idx[idx.length - 1]]; };
-    const mar = oceano > 0 ? q(Math.min(0.995, oceano)) : -9;
-    return new THREE.Vector4(q(0.03), q(0.5), q(0.97), mar);
+    const pbo = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes * 6, gl.STREAM_READ);
+    for (let f = 0; f < 6; f++) { this.r.setRenderTarget(rt, f); gl.readPixels(0, 0, S, S, gl.RGBA, tipo, f * bytes); }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const aviso = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    t.leyendo = true;
+    this.lecturas.push({ t, pbo, aviso, datos, fin: () => { t.leyendo = false; listo(percentiles(datos, S, flota, oceano)); } });
   }
+
+  /** Recoge las lecturas que ya han llegado. */
+  recoge() {
+    if (!this.lecturas.length) return;
+    const gl = this.r.getContext();
+    this.lecturas = this.lecturas.filter((l) => {
+      if (gl.isContextLost()) { l.t.cancelado = true; return false; }
+      const e = l.t.cancelado ? gl.WAIT_FAILED : gl.clientWaitSync(l.aviso, 0, 0);
+      if (e === gl.TIMEOUT_EXPIRED) return true;
+      if (!l.t.cancelado) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, l.datos);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        l.fin();
+      }
+      gl.deleteSync(l.aviso); gl.deleteBuffer(l.pbo);
+      return false;
+    });
+  }
+}
+
+function percentiles(datos, S, flota, oceano) {
+  const k = S > 64 ? S >> 6 : 1, M = S / k, N = M * M;
+  const val = new Float32Array(N * 6), peso = new Float32Array(N * 6);
+  for (let f = 0; f < 6; f++) {
+    for (let i = 0; i < N; i++) {
+      const c = (i % M) * k, l = Math.floor(i / M) * k, a = datos[(f * S * S + l * S + c) * 4 + 3];
+      val[f * N + i] = flota ? a : (a / 255 - 0.5) * 3.2;
+      const x = (c + 0.5) / S * 2 - 1, y = (l + 0.5) / S * 2 - 1;
+      peso[f * N + i] = Math.pow(1 + x * x + y * y, -1.5);
+    }
+  }
+  const idx = Array.from(val.keys()).sort((a, b) => val[a] - val[b]);
+  let total = 0; for (const p of peso) total += p;
+  const q = (f) => { let s = 0; for (const i of idx) { s += peso[i]; if (s >= f * total) return val[i]; } return val[idx[idx.length - 1]]; };
+  return new THREE.Vector4(q(0.03), q(0.5), q(0.97), oceano > 0 ? q(Math.min(0.995, oceano)) : -9);
 }
 
 /** Mapas de un cuerpo (planeta, compañero o luna) y su nivel de detalle. */
@@ -189,7 +251,7 @@ class Mapas {
     if (R.relieve) {
       d.relieve = H.nuevoCubo(cara, true);
       pases.push({ tipo: 'relieve', destino: d.relieve, frag: R.relieve.frag, variante: R.relieve.variante, defines: R.relieve.defines, params: R.relieve.params,
-        despues: () => { if (!this.niv) { this.niv = H.calibra(d.relieve, R.oceano); R.color.params.uNiv.copy(this.niv); this.alNivel?.(this.niv); } } });
+        despues: (t, ya) => { if (!this.niv) H.calibra(d.relieve, R.oceano, t, ya, (niv) => { this.niv = niv; R.color.params.uNiv.copy(niv); this.alNivel?.(niv); }); } });
       d.color = H.nuevoCubo(cara, false);
       pases.push({ tipo: 'color', destino: d.color, frag: R.color.frag, variante: R.color.variante, defines: R.color.defines, params: R.color.params, antes: () => { R.color.params.uRelieve = d.relieve.texture; } });
     }
