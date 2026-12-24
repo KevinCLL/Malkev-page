@@ -64,11 +64,16 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col*=1.0-0.35*exp(-bd*bd*320.0);m=0.12;
   if(h<uNiv.w){
     float pr=sat((uNiv.w-h)/max(uNiv.w-uNiv.x,0.02));
-    vec3 e1,e2,k1,k2;float f1,f2;vec3 nw=normalize(n+sn3(n*4.0+uSem)*0.05);
-    semillas(nw,5.5,uSem*0.31,e1,e2,k1,k2,f1,f2);
-    vec3 sa=k1.x<0.36?uAgua[0]:k1.x<0.68?uAgua[1]:uAgua[2];
-    col=mix(uMatA*0.9+sa*0.25,sa,smoothstep(0.02,0.3,pr+gr*0.05));
-    col=mix(col,sa*0.55,smoothstep(0.3,1.0,pr));m=1.0;
+    // Como en las fuentes termales, el color va por hondura: orilla, banda media y fondo, con orlas de sal
+    float hs=h-cav*max(uNiv.z-max(uNiv.x,uNiv.w),0.03);
+    float ho=sat(mix(pr,(uNiv.w-hs)/max(uNiv.w-uNiv.x,0.02),0.75)),q=fbm(n*3.1+uSem*1.9,5);
+    float z=sat(ho*1.25+q*0.30+gr*0.07);
+    vec3 sa=mix(uAgua[0],uAgua[2],smoothstep(0.08,0.30,z));
+    sa=mix(sa,uAgua[1],smoothstep(0.30,0.56,z));
+    sa*=1.0-0.62*smoothstep(0.55,1.0,z);
+    float orla=smoothstep(0.55,1.0,sin(z*34.0+gr*3.0))*(1.0-smoothstep(0.10,0.42,z));
+    col=mix(uMatA*1.02,sa,smoothstep(0.0,0.16,pr+ho*0.4));
+    col=mix(col,mix(uMatA,sa,0.4),orla*0.5);m=1.0;
   }
 #elif PATRON==6
   // Azufre (como Ío): depósitos amarillos, naranjas y blancos, calderas negras y anillos rojos

@@ -364,7 +364,7 @@ const MINERALES = {
   },
   sal: (v, r) => {
     v.suelo.mat = [[0.86, 0.80, 0.78], r.pick([[0.82, 0.60, 0.55], [0.70, 0.76, 0.86], [0.86, 0.74, 0.52]]), [0.5, 0.5, 0.5]]; v.suelo.patron = 5; v.relieve.pol = [r.range(13, 22), 0.12, 0.10, 1.15]; v.relieve.base = [r.range(1.2, 2), 0.4, 7, 0]; v.oceano = r.range(0.10, 0.26);
-    v.suelo.agua = r.pick([[0xd0507a, 0x2fb0a8, 0xd8a030], [0xe07a9a, 0x7a50c0, 0x40b8c8], [0xc83a4a, 0xe8a04a, 0x3a90b0]]); v.bump = 0.05; v.metal = { a: [0, 0.55, 0, 0], b: [0.10, 0, 0.4, 0.2] }; v.expo = 0.82; aire(v, r, 0xb8c8ff, r.range(0.25, 0.5)); if (r.chance(0.3)) polvo(v, r, 0xf0e8e0); v.varianteNombre = 'de salares y lagunas de colores';
+    v.suelo.agua = r.pick([[0xd0507a, 0x2fb0a8, 0xd8a030], [0xe07a9a, 0x7a50c0, 0x40b8c8], [0xc83a4a, 0x3a90b0, 0xe8a04a]]); v.bump = 0.05; v.metal = { a: [0, 0.55, 0, 0], b: [0.10, 0, 0.4, 0.2] }; v.expo = 0.82; aire(v, r, 0xb8c8ff, r.range(0.25, 0.5)); if (r.chance(0.3)) polvo(v, r, 0xf0e8e0); v.varianteNombre = 'de salares y lagunas de colores';
   },
   azufre: (v, r) => {
     v.suelo.mat = [[0.78, 0.60, 0.10], [0.70, 0.36, 0.06], [0.82, 0.80, 0.62]]; v.suelo.patron = 6; v.suelo.pal = [0x5a4a20, 0xb09030, 0xe0c050, 0xf0e8c0, r.pick([0xb03a1a, 0xc05a2a]), 0x8a6a2a]; v.suelo.hieloCol = 0xf4f0e0; v.relieve.base = [r.range(1.4, 2.2), 0.6, 8, 0]; volcanes(v, r, 8, [0.045, 0.10], 0.2, 0.8); v.relieve.mont = [0.35, 2.6, 2.4, 0.25]; v.bump = 0.05;

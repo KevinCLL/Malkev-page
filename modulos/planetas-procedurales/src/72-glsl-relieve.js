@@ -26,6 +26,7 @@ uniform vec4 uVol[8];uniform float uVolA;
 uniform vec4 uCuenca; // gran impacto: dirección + radio angular
 uniform vec4 uJov[6]; // cráteres jóvenes con rayos
 uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
+#define TEXEL (1.6/uTam)  // ancho de un texel, en radianes: nada se dibuja más fino, o saldría a trazos
 #ifdef I_CRAT
 float crateres(vec3 n,float mar){
   float H=0.0,K=uCrat.x,dp=uCrat.y;
@@ -140,10 +141,16 @@ float altura(vec3 n){
 #endif
 #ifdef I_CAN
   {
-    float r1=1.0-abs(sn(q*uCan.y+w*0.6)+0.25*sn(q*uCan.y*3.1));
-    float r2=1.0-abs(sn(q*uCan.y*2.2+vec3(7.0))+0.2*sn(q*uCan.y*6.0));
-    float c1=smoothstep(1.0-uCan.z,1.0-uCan.z*0.3,r1);
-    float c2=smoothstep(1.0-uCan.z*0.7,1.0-uCan.z*0.2,r2)*smoothstep(1.0-uCan.z*4.0,1.0-uCan.z,r1+0.25);
+    // Cauces secos: anchura y hondura cambian a lo largo, y se pierden en vez de cerrar el círculo
+    vec3 gv,xc=q+sn3(q*uCan.y*2.7)*0.10/uCan.y+sn3(q*uCan.y*8.0)*0.028/uCan.y;
+    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,sn(p*0.75+vec3(3.0,6.0,1.0))+0.42*sn(p*2.9+vec3(1.0,4.0,9.0)));
+    float v1=snG(xc*uCan.y+w*0.6,gv);float d1=abs(v1)/max(length(gv)*F,0.4*F);
+    float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
+    float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
+    float v2=snG(xc*uCan.y*2.3+vec3(7.0),gv);float d2=abs(v2)/max(length(gv)*F*2.3,0.9*F);
+    float ce=exp(-pow(d1*F/(uCan.z*3.2),2.0));
+    float a2=a1*0.55*(0.3+0.7*ce);
+    float c2=smoothstep(1.0,0.3,d2/max(a2,TEXEL*2.0))*smoothstep(0.3,2.0,a2/TEXEL)*ce*mk;
     h-=uCan.x*max(c1,c2*0.6);
     if(uCanG.w>0.0){
       vec3 e=uCanE.xyz,c=uCanG.xyz;
@@ -178,9 +185,9 @@ float altura(vec3 n){
     vec3 nw=normalize(n+sn3(n*uPol.x*0.9+uSem)*0.10/uPol.x);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
-    float bd=bordeCelda(nw,c1,c2)*uPol.x;
+    float bd=bordeCelda(nw,c1,c2)*uPol.x;float ag=max(0.0488,TEXEL*1.5*uPol.x);
     float mk=smoothstep(1.0-uPol.w,1.12-uPol.w,sn(p*0.7+vec3(3.0,1.0,6.0))*0.5+0.5);
-    h+=mk*(uPol.z*(smoothstep(0.0,0.45,bd)-0.5)-uPol.y*exp(-bd*bd*420.0)+(h1.z-0.5)*uPol.z*0.6);
+    h+=mk*(uPol.z*(smoothstep(0.0,0.45,bd)-0.5)-uPol.y*exp(-bd*bd/(ag*ag))*min(1.0,0.0488/ag)+(h1.z-0.5)*uPol.z*0.6);
   }
 #endif
 #ifdef I_LIN
@@ -194,7 +201,8 @@ float altura(vec3 n){
       float L=dot(n,e)-(r.x-0.5)*1.3+sn(n*1.7+vec3(fi*5.0,0.0,uSem.x))*uLin.w+sn(n*6.0+vec3(fi*3.0))*uLin.w*0.12;
       float an=uLin.y*(0.35+1.3*r.y*r.y);
       float tr=smoothstep(0.38,0.55,sn(n*1.2+vec3(fi*9.1,uSem.z,0.0))*0.5+0.5+r.z*0.25);
-      float u=abs(L)/an;
+      float am=max(an,TEXEL*2.7);tr*=an/am;
+      float u=abs(L)/am;
       if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*r.z);
     }
     h+=hl*uLin.z;

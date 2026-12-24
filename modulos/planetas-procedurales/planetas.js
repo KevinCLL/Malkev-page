@@ -1015,7 +1015,7 @@ const MINERALES = {
   },
   sal: (v, r) => {
     v.suelo.mat = [[0.86, 0.80, 0.78], r.pick([[0.82, 0.60, 0.55], [0.70, 0.76, 0.86], [0.86, 0.74, 0.52]]), [0.5, 0.5, 0.5]]; v.suelo.patron = 5; v.relieve.pol = [r.range(13, 22), 0.12, 0.10, 1.15]; v.relieve.base = [r.range(1.2, 2), 0.4, 7, 0]; v.oceano = r.range(0.10, 0.26);
-    v.suelo.agua = r.pick([[0xd0507a, 0x2fb0a8, 0xd8a030], [0xe07a9a, 0x7a50c0, 0x40b8c8], [0xc83a4a, 0xe8a04a, 0x3a90b0]]); v.bump = 0.05; v.metal = { a: [0, 0.55, 0, 0], b: [0.10, 0, 0.4, 0.2] }; v.expo = 0.82; aire(v, r, 0xb8c8ff, r.range(0.25, 0.5)); if (r.chance(0.3)) polvo(v, r, 0xf0e8e0); v.varianteNombre = 'de salares y lagunas de colores';
+    v.suelo.agua = r.pick([[0xd0507a, 0x2fb0a8, 0xd8a030], [0xe07a9a, 0x7a50c0, 0x40b8c8], [0xc83a4a, 0x3a90b0, 0xe8a04a]]); v.bump = 0.05; v.metal = { a: [0, 0.55, 0, 0], b: [0.10, 0, 0.4, 0.2] }; v.expo = 0.82; aire(v, r, 0xb8c8ff, r.range(0.25, 0.5)); if (r.chance(0.3)) polvo(v, r, 0xf0e8e0); v.varianteNombre = 'de salares y lagunas de colores';
   },
   azufre: (v, r) => {
     v.suelo.mat = [[0.78, 0.60, 0.10], [0.70, 0.36, 0.06], [0.82, 0.80, 0.62]]; v.suelo.patron = 6; v.suelo.pal = [0x5a4a20, 0xb09030, 0xe0c050, 0xf0e8c0, r.pick([0xb03a1a, 0xc05a2a]), 0x8a6a2a]; v.suelo.hieloCol = 0xf4f0e0; v.relieve.base = [r.range(1.4, 2.2), 0.6, 8, 0]; volcanes(v, r, 8, [0.045, 0.10], 0.2, 0.8); v.relieve.mont = [0.35, 2.6, 2.4, 0.25]; v.bump = 0.05;
@@ -1805,6 +1805,7 @@ uniform vec4 uVol[8];uniform float uVolA;
 uniform vec4 uCuenca; // gran impacto: dirección + radio angular
 uniform vec4 uJov[6]; // cráteres jóvenes con rayos
 uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
+#define TEXEL (1.6/uTam)  // ancho de un texel, en radianes: nada se dibuja más fino, o saldría a trazos
 #ifdef I_CRAT
 float crateres(vec3 n,float mar){
   float H=0.0,K=uCrat.x,dp=uCrat.y;
@@ -1919,10 +1920,16 @@ float altura(vec3 n){
 #endif
 #ifdef I_CAN
   {
-    float r1=1.0-abs(sn(q*uCan.y+w*0.6)+0.25*sn(q*uCan.y*3.1));
-    float r2=1.0-abs(sn(q*uCan.y*2.2+vec3(7.0))+0.2*sn(q*uCan.y*6.0));
-    float c1=smoothstep(1.0-uCan.z,1.0-uCan.z*0.3,r1);
-    float c2=smoothstep(1.0-uCan.z*0.7,1.0-uCan.z*0.2,r2)*smoothstep(1.0-uCan.z*4.0,1.0-uCan.z,r1+0.25);
+    // Cauces secos: anchura y hondura cambian a lo largo, y se pierden en vez de cerrar el círculo
+    vec3 gv,xc=q+sn3(q*uCan.y*2.7)*0.10/uCan.y+sn3(q*uCan.y*8.0)*0.028/uCan.y;
+    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,sn(p*0.75+vec3(3.0,6.0,1.0))+0.42*sn(p*2.9+vec3(1.0,4.0,9.0)));
+    float v1=snG(xc*uCan.y+w*0.6,gv);float d1=abs(v1)/max(length(gv)*F,0.4*F);
+    float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
+    float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
+    float v2=snG(xc*uCan.y*2.3+vec3(7.0),gv);float d2=abs(v2)/max(length(gv)*F*2.3,0.9*F);
+    float ce=exp(-pow(d1*F/(uCan.z*3.2),2.0));
+    float a2=a1*0.55*(0.3+0.7*ce);
+    float c2=smoothstep(1.0,0.3,d2/max(a2,TEXEL*2.0))*smoothstep(0.3,2.0,a2/TEXEL)*ce*mk;
     h-=uCan.x*max(c1,c2*0.6);
     if(uCanG.w>0.0){
       vec3 e=uCanE.xyz,c=uCanG.xyz;
@@ -1957,9 +1964,9 @@ float altura(vec3 n){
     vec3 nw=normalize(n+sn3(n*uPol.x*0.9+uSem)*0.10/uPol.x);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
-    float bd=bordeCelda(nw,c1,c2)*uPol.x;
+    float bd=bordeCelda(nw,c1,c2)*uPol.x;float ag=max(0.0488,TEXEL*1.5*uPol.x);
     float mk=smoothstep(1.0-uPol.w,1.12-uPol.w,sn(p*0.7+vec3(3.0,1.0,6.0))*0.5+0.5);
-    h+=mk*(uPol.z*(smoothstep(0.0,0.45,bd)-0.5)-uPol.y*exp(-bd*bd*420.0)+(h1.z-0.5)*uPol.z*0.6);
+    h+=mk*(uPol.z*(smoothstep(0.0,0.45,bd)-0.5)-uPol.y*exp(-bd*bd/(ag*ag))*min(1.0,0.0488/ag)+(h1.z-0.5)*uPol.z*0.6);
   }
 #endif
 #ifdef I_LIN
@@ -1973,7 +1980,8 @@ float altura(vec3 n){
       float L=dot(n,e)-(r.x-0.5)*1.3+sn(n*1.7+vec3(fi*5.0,0.0,uSem.x))*uLin.w+sn(n*6.0+vec3(fi*3.0))*uLin.w*0.12;
       float an=uLin.y*(0.35+1.3*r.y*r.y);
       float tr=smoothstep(0.38,0.55,sn(n*1.2+vec3(fi*9.1,uSem.z,0.0))*0.5+0.5+r.z*0.25);
-      float u=abs(L)/an;
+      float am=max(an,TEXEL*2.7);tr*=an/am;
+      float u=abs(L)/am;
       if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*r.z);
     }
     h+=hl*uLin.z;
@@ -2376,11 +2384,16 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col*=1.0-0.35*exp(-bd*bd*320.0);m=0.12;
   if(h<uNiv.w){
     float pr=sat((uNiv.w-h)/max(uNiv.w-uNiv.x,0.02));
-    vec3 e1,e2,k1,k2;float f1,f2;vec3 nw=normalize(n+sn3(n*4.0+uSem)*0.05);
-    semillas(nw,5.5,uSem*0.31,e1,e2,k1,k2,f1,f2);
-    vec3 sa=k1.x<0.36?uAgua[0]:k1.x<0.68?uAgua[1]:uAgua[2];
-    col=mix(uMatA*0.9+sa*0.25,sa,smoothstep(0.02,0.3,pr+gr*0.05));
-    col=mix(col,sa*0.55,smoothstep(0.3,1.0,pr));m=1.0;
+    // Como en las fuentes termales, el color va por hondura: orilla, banda media y fondo, con orlas de sal
+    float hs=h-cav*max(uNiv.z-max(uNiv.x,uNiv.w),0.03);
+    float ho=sat(mix(pr,(uNiv.w-hs)/max(uNiv.w-uNiv.x,0.02),0.75)),q=fbm(n*3.1+uSem*1.9,5);
+    float z=sat(ho*1.25+q*0.30+gr*0.07);
+    vec3 sa=mix(uAgua[0],uAgua[2],smoothstep(0.08,0.30,z));
+    sa=mix(sa,uAgua[1],smoothstep(0.30,0.56,z));
+    sa*=1.0-0.62*smoothstep(0.55,1.0,z);
+    float orla=smoothstep(0.55,1.0,sin(z*34.0+gr*3.0))*(1.0-smoothstep(0.10,0.42,z));
+    col=mix(uMatA*1.02,sa,smoothstep(0.0,0.16,pr+ho*0.4));
+    col=mix(col,mix(uMatA,sa,0.4),orla*0.5);m=1.0;
   }
 #elif PATRON==6
   // Azufre (como Ío): depósitos amarillos, naranjas y blancos, calderas negras y anillos rojos
