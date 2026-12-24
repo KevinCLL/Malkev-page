@@ -1,14 +1,18 @@
 // the loader, step by step, as the ship opens it: when the first image, the first jump and the seven worlds are there, what is linked and drawn for the first time, and when.
-// node drive.js s14.js W H DPR MOB embed.html [planet] [cores]
+// node drive.js s14.js W H DPR MOB embed.html [planet] [cores] [ms per program: pretends that programs compile in other threads, as on a real card]
 module.exports = async ({ pg, shot, steps, st, open, log, args }) => {
-  const planet = args[6] && args[6] !== '-' ? args[6] : null, cores = +(args[7] || 4);
-  await pg.addInitScript((cores) => {
+  const planet = args[6] && args[6] !== '-' ? args[6] : null, cores = +(args[7] || 4), fake = +(args[8] || 0);
+  await pg.addInitScript(([cores, fake]) => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => cores });
     const P = WebGL2RenderingContext.prototype, L = window.__gl = { links: [], uses: new Map(), stops: [] }, now = () => performance.now();
     const link = P.linkProgram, use = P.useProgram; P.linkProgram = function (p) { L.links.push(now()); return link.call(this, p); };
     P.useProgram = function (p) { if (p && !L.uses.has(p)) L.uses.set(p, now()); return use.call(this, p); };
+    if (fake) { const born = new Map(), ge = P.getExtension, gp = P.getProgramParameter, lk = P.linkProgram; let free = 0;
+      P.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : ge.call(this, n); };
+      P.linkProgram = function (p) { const n = Math.max(1, cores - 1); free = Math.max(free, now()) + fake / n; born.set(p, Math.max(now() + fake, free)); return lk.call(this, p); };
+      P.getProgramParameter = function (p, k) { return k === 0x91B1 ? now() >= (born.get(p) || 0) : gp.call(this, p, k); }; }
     let last = now(); const tick = () => { const t = now(); if (t - last > 60) L.stops.push([last, t - last]); last = t; setTimeout(tick, 4); }; tick();
-  }, cores);
+  }, [cores, fake]);
   await open();
   const r = await pg.evaluate(async (planet) => {
     const t0 = performance.now(), at = () => Math.round(performance.now() - t0), out = { hitos: [], mundos: [] }; const wait = (ms) => new Promise((r) => setTimeout(r, ms));

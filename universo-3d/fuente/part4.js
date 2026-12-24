@@ -609,7 +609,8 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   if (!withIntro) { root.classList.add('uv-loading', 'uv-plot'); el.warp.classList.add('uv-on'); warpShown = true; el.warpK.textContent = 'TRAZANDO RUMBO'; el.warpTo.textContent = 'Preparando la nave'; }
   const gl = renderer.getContext(), pause = (ms = 0) => new Promise((r) => setTimeout(r, ms));
   const nap = (ms) => new Promise((ok) => { const wake = () => { clearTimeout(t); nudge = null; ok(); }, t = setTimeout(wake, ms); nudge = wake; });   // a new order cuts it short
-  // plenty of processors: all the programs are launched at the start, in order of need. If not, world by world, so that the picture does not have to fight for them
+  // plenty of processors: as soon as the first picture has its programs, all the others are launched, and they are ready long before the first landing.
+  // If not, world by world, so that the picture does not have to fight for them.
   const EAGER = renderer.extensions.has('KHR_parallel_shader_compile') && (navigator.hardwareConcurrency || 4) >= 8;
   const partsOf = (object) => { const list = []; object.traverse((o) => { if (o.material && o.geometry) list.push(o); }); return list; };
   // Launches the programs of these meshes and returns their materials. A program depends on where it will be drawn (tone mapping, colour space) and on how many lights
@@ -678,8 +679,8 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   async function advance(s) {
     const j = s.job, seen = running && drawable, hurry = s === stopList[waiting] || s === wanted;
     if (j.submit.length) { submit(s); if (seen) await nap(hurry ? 0 : 60); }
-    else if (j.link.length) { if (linked(j.link[0]) || performance.now() - j.at > 20000) { j.link.shift(); if (!j.link.length) j.at = performance.now(); } else await nap(50); }
-    else if (seen && performance.now() - j.at < 250) await nap(60);                         // the driver goes on with its own part for a moment: drawing now would have to wait for it
+    else if (j.link.length) { if (linked(j.link[0]) || performance.now() - j.at > 20000) { j.link.shift(); if (!j.link.length && performance.now() - j.at < 1200) j.at = performance.now(); } else await nap(50); }
+    else if (seen && performance.now() - j.at < 250) await nap(60);                         // fresh from the compiler: the driver goes on with its own part for a moment, and drawing now would have to wait for it
     else {
       if (!j.cam) {
         j.cam = new THREE.PerspectiveCamera(55, 16 / 9, camera.near, camera.far); j.cam.position.copy(arrivalPos(s)); j.cam.lookAt(s.pos); j.cam.updateMatrixWorld(); s.p.object.updateMatrixWorld(true);
@@ -701,12 +702,13 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     try { shipApi = makeShip(THREE); sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; }); buildEnv(); scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene)); } catch (e) { console.error('ship', e); }
     mark('nave');
     // the others are built while the driver compiles; one that arrives late takes its place in the route then
-    const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (EAGER) submit(s, true); await pause(); } builtOk(); })();
+    let spare = false; const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (spare && !travel) submit(s, true); await pause(); } builtOk(); })();
     await Promise.all([Promise.race([rest, pause(1500)]), whenLinked(base, 15000)]); if (disposed) return;
-    mark('compilado'); sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
+    mark('compilado'); if (EAGER) { spare = true; for (const s of stopList) submit(s, true); }
+    sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
     mark('cielo'); drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose(); mark('primer dibujo');
-    // if the first world only has to be drawn, it is worth the wait: the trip starts with the jump
-    if (!running && FIRST.job?.link.every(linked)) while (!disposed && !FIRST.ready) await advance(FIRST);
+    // behind a curtain, the first world is worth a moment more: the trip starts with the jump
+    if (!running && FIRST.job) for (const until = performance.now() + 800; !disposed && !FIRST.ready && (!FIRST.job.link.length || performance.now() < until);) await advance(FIRST);
     root.classList.remove('uv-loading'); layout(); mark('listo'); readyOk();
     for (;;) {
       if (el.go?.disabled && (FIRST.p ? FIRST.ready : stopList.some((s) => s.ready))) openIntro();

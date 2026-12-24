@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 module.exports = async ({ cx, log, args }) => {
   const ids = (args[6] || 'thalassa,verdalia,brasa,gelida,opalia,izaro,abismo').split(','), out = {};
-  for (const [v, page] of [['antes', 'antes/local.html'], ['ahora', 'local.html']]) { if (process.env.SOLO && process.env.SOLO !== v) continue;
+  for (const [v, page] of [['antes', 'antes/local.html'], ['ahora', process.env.PAG || 'local.html']]) { if (process.env.SOLO && process.env.SOLO !== v) continue;
     const pg = await cx.newPage(); pg.on('pageerror', (e) => log(v, 'pageerror', e.message)); pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) log(v, m.text().slice(0, 600)); });
     await pg.route(/fonts\.g(oogleapis|static)\.com/, (r) => r.abort());
     await pg.addInitScript(() => { let a = 12345; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; window.requestAnimationFrame = () => 0;
