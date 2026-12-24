@@ -2266,7 +2266,12 @@ float fbm(vec3 p,int oct){
   for(int i=0;i<9;i++){if(i>=oct)break;s+=a*sn(p);n+=a;p=GIRO*p*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
   return s/n;
 }
-vec3 sn3(vec3 p){return vec3(sn(p),sn(p.yzx+vec3(31.4,17.2,8.3)),sn(p.zxy+vec3(-11.8,42.7,23.1)));}
+// Tres ruidos sin relación entre sí. En bucle por lo que cuenta uCero en CUBO_GLSL: si no, cada llamada mete tres copias.
+vec3 sn3(vec3 p){
+  vec3 r=vec3(0.0);
+  for(int k=uCero;k<3;k++){r=vec3(r.yz,sn(p+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1))));p=p.yzx;}
+  return r;
+}
 vec3 ph_hash33(vec3 p3){
   p3=fract(p3*vec3(0.1031,0.1030,0.0973));
   p3+=dot(p3,p3.yxz+33.33);
@@ -3282,41 +3287,65 @@ vec3 giro(vec3 n){
 }
 vec3 arrastre(vec3 m,float amp){
   for(int i=0;i<9;i++){
-    vec3 g1,g2;snG(m*1.7+uSem,g1);snG(m*4.3+uSem.zxy,g2);
-    m=normalize(m+(cross(m,g1)*0.016+cross(m,g2)*0.0040)*amp*sign(m.y+0.02));
+    vec3 a=vec3(0.0);
+    for(int j=uCero;j<2;j++){vec3 g;snG(j==0?m*1.7+uSem:m*4.3+uSem.zxy,g);a+=cross(m,g)*(j==0?0.016:0.0040);}
+    m=normalize(m+a*amp*sign(m.y+0.02));
   }
   return m;
 }
 void main(){
   vec3 n=normalize(dirCubo(uCara,vUv));
   float la=abs(n.y);
-  vec3 g=giro(n);
-  vec3 m=arrastre(g,uNub.z);
+  vec3 g=giro(n),n7=rotY(n,0.7);
+  bool celdas=uNub2.y>0.0,cirros=uNub2.z>0.0,velo=uNub2.w>0.0,polvo=uPolI.x>0.0;
+  // El viento arrastra por separado las nubes, los cirros y el polvo
+  vec3 m=g,mc=n7,mp=n;
+  for(int k=uCero;k<3;k++){
+    if((k==1&&!cirros)||(k==2&&!polvo))continue;
+    vec3 v=arrastre(k==0?g:k==1?n7:n,k==0?uNub.z:k==1?uNub.z*1.3:2.2);
+    if(k==0)m=v;else if(k==1)mc=v;else mp=v;
+  }
   vec3 mm=normalize(mix(g,m,0.35));
-  float c=fbm(m*uNub.y+uSem*0.7,4)*0.86+0.20*fbm(mm*uNub.y*2.3+uSem.zyx,3);
-  float gr=fbm(mm*uNub.y*4.6+uSem.yzx,6);
+  vec3 q=normalize(mix(n7,mc,0.7));
+  // Todos los ruidos, en un solo bucle para que el sombreador lleve una sola copia de fbm (ver uCero en CUBO_GLSL)
+  float F[13];
+  for(int k=uCero;k<13;k++){
+    vec3 p=vec3(0.0);int o=0;
+    if(k==0){p=m*uNub.y+uSem*0.7;o=4;}
+    else if(k==1){p=mm*uNub.y*2.3+uSem.zyx;o=3;}
+    else if(k==2){p=mm*uNub.y*4.6+uSem.yzx;o=6;}
+    else if(k==3){p=mm*uNub.y*13.0+uSem.zxy;o=4;}
+    else if(k==4){p=n*90.0+uSem;o=1;}
+    else if(k==5){p=n*190.0+uSem;o=1;}
+    else if(k==6){p=n*1.9+uSem*1.1;o=celdas?1:0;}
+    else if(k==7){p=vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1;o=cirros?6:0;}
+    else if(k==8){p=vec3(n.x*13.0,n.y*46.0,n.z*13.0)+uSem;o=cirros?1:0;}
+    else if(k==9){p=n*1.4+uSem*1.6;o=cirros?1:0;}
+    else if(k==10){p=vec3(m.x*1.6,m.y*4.2,m.z*1.6)+uSem*0.6;o=velo?6:0;}
+    else if(k==11){p=mp*3.2+uSem*1.5;o=polvo?7:0;}
+    else{p=mp*11.0+uSem;o=polvo?4:0;}
+    F[k]=o>0?fbm(p,o):0.0;
+  }
+  float c=F[0]*0.86+0.20*F[1];
+  float gr=F[2];
   // copos: cúmulos sueltos que muerden los bordes
-  float cop=1.0-abs(fbm(mm*uNub.y*13.0+uSem.zxy,4))*2.2;
-  float fina=sn(n*90.0+uSem)*0.5+sn(n*190.0+uSem)*0.3;
+  float cop=1.0-abs(F[3])*2.2;
+  float fina=F[4]*0.5+F[5]*0.3;
   float cov=uNub.x+uNub2.x*(0.17*exp(-pow(n.y*6.5,2.0))-0.22*exp(-pow((la-0.42)*5.5,2.0))+0.16*exp(-pow((la-0.73)*5.0,2.0)));
   float th=0.62-cov*1.05;
   float x=c*0.84+gr*0.40+(cop-0.62)*0.12+fina*0.034;
   float de=smoothstep(th,th+uNub.w,x);
   // células convectivas (mar de nubes agrietado)
-  if(uNub2.y>0.0){
+  if(celdas){
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(normalize(m+sn3(n*9.0)*0.008),34.0,uSem*0.8,c1,c2,h1,h2,d1,d2);
     float ce=smoothstep(0.02,0.24,bordeCelda(m,c1,c2)*34.0+gr*0.12);
-    float zo=smoothstep(0.02,0.25,sn(n*1.9+uSem*1.1)*0.5+0.25*c)*uNub2.y;
+    float zo=smoothstep(0.02,0.25,F[6]*0.5+0.25*c)*uNub2.y;
     de=mix(de,max(de*(0.35+0.65*ce),ce*0.62*smoothstep(th-0.42,th-0.05,x)),zo);
   }
   // cirros: velos finos estirados por el viento
   float ci=0.0;
-  if(uNub2.z>0.0){
-    vec3 q=normalize(mix(rotY(n,0.7),arrastre(rotY(n,0.7),uNub.z*1.3),0.7));
-    float f=fbm(vec3(q.x*2.4,q.y*7.5,q.z*2.4)+uSem*2.1,6)+0.16*sn(vec3(n.x*13.0,n.y*46.0,n.z*13.0)+uSem);
-    ci=smoothstep(0.06,0.55,f)*smoothstep(-0.2,0.35,sn(n*1.4+uSem*1.6))*uNub2.z;
-  }
+  if(cirros)ci=smoothstep(0.06,0.55,F[7]+0.16*F[8])*smoothstep(-0.2,0.35,F[9])*uNub2.z;
   float tor=smoothstep(0.05,0.45,c+gr*0.5)*de;
 #ifdef I_CIC
   for(int i=0;i<I_CIC;i++){
@@ -3337,19 +3366,18 @@ void main(){
     }
   }
 #endif
-  if(uNub2.w>0.0){
+  if(velo){
     // velo continuo: capa de nubes que cubre el planeta, con vetas y bandas
-    float ve=0.55+0.45*fbm(vec3(m.x*1.6,m.y*4.2,m.z*1.6)+uSem*0.6,6)+gr*0.12;
+    float ve=0.55+0.45*F[10]+gr*0.12;
     de=mix(de,sat(ve),uNub2.w);tor=mix(tor,smoothstep(0.55,0.9,ve),uNub2.w);
   }
   float po=0.0;
-  if(uPolI.x>0.0){
-    vec3 q=arrastre(n,2.2);
-    float f=fbm(q*3.2+uSem*1.5,7)*0.5+0.5;
+  if(polvo){
+    float f=F[11]*0.5+0.5;
     float d=length(n-uPol2.xyz)/uPol2.w+(f-0.5)*0.9;
     float zo=max(smoothstep(1.05,0.45,d),uPolI.y*smoothstep(0.35,0.75,f));
     po=zo*(0.55+0.6*f)*uPolI.x;
-    po*=0.82+0.36*smoothstep(0.35,0.7,fbm(q*11.0+uSem,4)*0.5+0.5);
+    po*=0.82+0.36*smoothstep(0.35,0.7,F[12]*0.5+0.5);
   }
   gl_FragColor=vec4(sat(de),sat(ci),sat(tor),sat(po));
 }`;
@@ -3384,6 +3412,7 @@ class Horno {
     this.escena.add(this.malla);
     this.moldes = new Map(); // variante de shader -> material compartido
     this.cola = [];
+    this.compilando = 0;
     this.presupuesto = MINIMO; // téxeles (ponderados) por paso; se adapta a la máquina
     this.techo = 1.6e6;
     this.pendiente = false;
@@ -3399,6 +3428,7 @@ class Horno {
   }
 
   molde(pase) {
+    if (pase.molde) return pase.molde;
     const defs = { ...pase.defines };
     if (!this.flotante) defs.REL8 = 1;
     const clave = pase.tipo + '|' + Object.keys(defs).sort().map((k) => `${k}=${defs[k]}`).join(',') + '|' + (pase.variante || '');
@@ -3413,7 +3443,7 @@ class Horno {
       m.mat.name = 'horno:' + pase.tipo;
       this.moldes.set(clave, m);
     }
-    return m;
+    return (pase.molde = m);
   }
 
   nuevoCubo(cara, flotante) {
@@ -3497,21 +3527,29 @@ class Horno {
     this.programa();
   }
 
-  // Primer trabajo de la cola cuyo shader ya esté compilado
+  /** Pide a la tarjeta el programa de un pase, si nadie lo ha pedido aún. Solo entre fotogramas: three no deja compilar mientras dibuja. */
+  compila(pase) {
+    const m = this.molde(pase);
+    if (m.listo || m.espera || this.compilando >= 4) return m;
+    this.malla.material = m.mat;
+    this.r.setRenderTarget(pase.destino, 0);
+    this.compilando++;
+    m.espera = (this.r.compileAsync ? this.r.compileAsync(this.escena, this.cam) : Promise.resolve())
+      .catch(() => {}).then(() => { m.listo = true; this.compilando--; this.programa(); });
+    return m;
+  }
+
+  // Primer trabajo de la cola que puede seguir: con el shader de su pase ya compilado y sin una lectura a medias.
+  // De paso pide los de los pases que vienen detrás. En Windows cada uno tarda, y a la vez se espera solo por el más lento.
   siguiente() {
+    let listo = null;
     for (const t of this.cola) {
-      if (t.cancelado) return t;
-      if (t.leyendo) continue;
-      const m = this.molde(t.pases[t.i]);
-      if (m.listo) return t;
-      if (!m.espera) {
-        this.malla.material = m.mat;
-        this.r.setRenderTarget(t.pases[t.i].destino, 0);
-        m.espera = (this.r.compileAsync ? this.r.compileAsync(this.escena, this.cam) : Promise.resolve())
-          .catch(() => {}).then(() => { m.listo = true; this.programa(); });
-      }
+      if (t.cancelado) { listo ??= t; continue; }
+      for (let i = t.i; i < t.pases.length; i++) this.compila(t.pases[i]);
+      if (!t.leyendo && t.pases[t.i].molde.listo) listo ??= t;
+      if (listo && this.compilando >= 4) break;
     }
-    return null;
+    return listo;
   }
 
   // Pinta la siguiente franja del trabajo; devuelve lo que ha costado

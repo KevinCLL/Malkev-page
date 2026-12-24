@@ -121,7 +121,12 @@ float fbm(vec3 p,int oct){
   for(int i=0;i<9;i++){if(i>=oct)break;s+=a*sn(p);n+=a;p=GIRO*p*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
   return s/n;
 }
-vec3 sn3(vec3 p){return vec3(sn(p),sn(p.yzx+vec3(31.4,17.2,8.3)),sn(p.zxy+vec3(-11.8,42.7,23.1)));}
+// Tres ruidos sin relación entre sí. En bucle por lo que cuenta uCero en CUBO_GLSL: si no, cada llamada mete tres copias.
+vec3 sn3(vec3 p){
+  vec3 r=vec3(0.0);
+  for(int k=uCero;k<3;k++){r=vec3(r.yz,sn(p+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1))));p=p.yzx;}
+  return r;
+}
 vec3 ph_hash33(vec3 p3){
   p3=fract(p3*vec3(0.1031,0.1030,0.0973));
   p3+=dot(p3,p3.yxz+33.33);

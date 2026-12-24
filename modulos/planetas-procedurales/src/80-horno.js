@@ -28,6 +28,7 @@ class Horno {
     this.escena.add(this.malla);
     this.moldes = new Map(); // variante de shader -> material compartido
     this.cola = [];
+    this.compilando = 0;
     this.presupuesto = MINIMO; // téxeles (ponderados) por paso; se adapta a la máquina
     this.techo = 1.6e6;
     this.pendiente = false;
@@ -43,6 +44,7 @@ class Horno {
   }
 
   molde(pase) {
+    if (pase.molde) return pase.molde;
     const defs = { ...pase.defines };
     if (!this.flotante) defs.REL8 = 1;
     const clave = pase.tipo + '|' + Object.keys(defs).sort().map((k) => `${k}=${defs[k]}`).join(',') + '|' + (pase.variante || '');
@@ -57,7 +59,7 @@ class Horno {
       m.mat.name = 'horno:' + pase.tipo;
       this.moldes.set(clave, m);
     }
-    return m;
+    return (pase.molde = m);
   }
 
   nuevoCubo(cara, flotante) {
@@ -141,21 +143,29 @@ class Horno {
     this.programa();
   }
 
-  // Primer trabajo de la cola cuyo shader ya esté compilado
+  /** Pide a la tarjeta el programa de un pase, si nadie lo ha pedido aún. Solo entre fotogramas: three no deja compilar mientras dibuja. */
+  compila(pase) {
+    const m = this.molde(pase);
+    if (m.listo || m.espera || this.compilando >= 4) return m;
+    this.malla.material = m.mat;
+    this.r.setRenderTarget(pase.destino, 0);
+    this.compilando++;
+    m.espera = (this.r.compileAsync ? this.r.compileAsync(this.escena, this.cam) : Promise.resolve())
+      .catch(() => {}).then(() => { m.listo = true; this.compilando--; this.programa(); });
+    return m;
+  }
+
+  // Primer trabajo de la cola que puede seguir: con el shader de su pase ya compilado y sin una lectura a medias.
+  // De paso pide los de los pases que vienen detrás. En Windows cada uno tarda, y a la vez se espera solo por el más lento.
   siguiente() {
+    let listo = null;
     for (const t of this.cola) {
-      if (t.cancelado) return t;
-      if (t.leyendo) continue;
-      const m = this.molde(t.pases[t.i]);
-      if (m.listo) return t;
-      if (!m.espera) {
-        this.malla.material = m.mat;
-        this.r.setRenderTarget(t.pases[t.i].destino, 0);
-        m.espera = (this.r.compileAsync ? this.r.compileAsync(this.escena, this.cam) : Promise.resolve())
-          .catch(() => {}).then(() => { m.listo = true; this.programa(); });
-      }
+      if (t.cancelado) { listo ??= t; continue; }
+      for (let i = t.i; i < t.pases.length; i++) this.compila(t.pases[i]);
+      if (!t.leyendo && t.pases[t.i].molde.listo) listo ??= t;
+      if (listo && this.compilando >= 4) break;
     }
-    return null;
+    return listo;
   }
 
   // Pinta la siguiente franja del trabajo; devuelve lo que ha costado
