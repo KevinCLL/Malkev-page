@@ -39,6 +39,7 @@ const t0 = Date.now(), seg = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
   // --preset auto: como un visitante cualquiera. --gpu "NVIDIA GeForce RTX 3090" hace creer que hay esa tarjeta; --equipo alto, que en la
   // última visita aguantó ese nivel
   await page.addInitScript(([p, equipo, medir, gpu]) => {
+    window.MALKEVNIA_DEPURAR = true;                               // que three avise de un sombreador que no compile
     try {
       if (medir) window.MALKEVNIA_MEDIR = true;
       if (p !== 'auto') localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: p, dinamica: false }));

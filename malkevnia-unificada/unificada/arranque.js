@@ -11,8 +11,8 @@
 //      tarjeta que nadie conoce. Durante la visita se mueve la resolución: cambiar de nivel recompila la nave y se nota;
 //   4. se levanta el telón. Quien pulse EMBARCAR antes de tiempo entra solo en cuanto esté lista.
 
-import { NIVELES, recordado, anotar, enAuto, desconocida, techo } from './calidad.js';
-import { empieza, acaba, hito } from './diagnostico.js';
+import { NIVELES, recordado, anotar, enAuto, desconocida, techo, escalaInicial } from './calidad.js';
+import { empieza, acaba, hito, apuntar } from './diagnostico.js';
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 // ceder el turno: setTimeout(0) espera 4 ms cada vez en cuanto se encadenan unos cuantos, y aquí hay cientos
@@ -32,8 +32,10 @@ export function echarTelon(M) {
   import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).then(m => {
     RP = m;
     // se empieza en el nivel que aguantó este equipo la última vez: ahora que no hay nada compilado, cambiarlo no cuesta
-    const r = enAuto(RP) && !abierto && recordado(RP.detect(M.renderer).gpu);
-    if (r) { if (RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel); if (r.escala) RP.setEscala(r.escala); }
+    if (!enAuto(RP) || abierto) return;
+    const info = RP.detect(M.renderer), r = recordado(info.gpu);
+    if (r && RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel);
+    RP.setEscala(r?.escala || escalaInicial(info, RP.ajustes()));
   }, () => {});
   const pintar = (dt = 1 / 60, t = tiempo) => {
     if (propio) { try { propio(dt, t); return; } catch (e) { console.error('setRender', e); propio = null; } }
@@ -41,12 +43,29 @@ export function echarTelon(M) {
     if (RP) RP.render(M.renderer, M.scene, M.camera, c); else if (c) c.render(); else M.renderer.render(M.scene, M.camera);
   };
   M.setRender = fn => { propio = typeof fn === 'function' ? fn : null; };
-  ponerEnNave((dt, t) => { tiempo = t; if (abierto && !retenido) pintar(dt, t); });
+  // preguntar a la tarjeta por los errores de cada sombreador la hace esperar cuatro veces por programa; solo en las pruebas
+  M.renderer.debug.checkShaderErrors = !!window.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);
+  try { calentarReflejos(M); } catch (e) { console.warn('reflejos', e); }
+  ponerEnNave((dt, t) => { tiempo = t; if (!abierto || retenido) return; const a = performance.now(); pintar(dt, t); apuntar('dibujar', performance.now() - a); });
   raiz.classList.add('mk-telon');
   const abrir = () => { if (abierto) return; abierto = true; clearTimeout(seguro); requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('mk-telon'))); };
   const seguro = setTimeout(abrir, 90000);                       // si la capa no llegara a cargar
   addEventListener('malkevnia:start', abrir, { once: true });
   return telon = { pintar, abrir, get abierto() { return abierto; }, retener(v) { retenido = !!v; } };
+}
+
+/**
+ * Tres módulos preparan fotos de reflejo con el PMREMGenerator de Three mientras se cargan. Cada uno lo creaba, lo usaba y lo tiraba, y su
+ * programa se compilaba otra vez detrás de todos los de la nave, con la página esperando. Con uno vivo desde el principio ya está hecho
+ * cuando lo piden: Three reutiliza los programas iguales.
+ */
+function calentarReflejos({ THREE: T, renderer }) {
+  const g = new T.PMREMGenerator(renderer), escena = new T.Scene(), tono = renderer.toneMapping, destino = renderer.getRenderTarget();
+  g._setSize(256); const papel = g._allocateTargets(), plano = new T.PlaneGeometry();
+  escena.add(new T.Mesh(plano, g._blurMaterial), new T.Mesh(plano, new T.MeshBasicMaterial({ name: 'PMREM.Background', side: T.BackSide, depthWrite: false, depthTest: false })));
+  renderer.toneMapping = T.NoToneMapping; renderer.setRenderTarget(papel);
+  try { renderer.compile(escena, new T.PerspectiveCamera()); } finally { renderer.toneMapping = tono; renderer.setRenderTarget(destino); }
+  papel.dispose();
 }
 
 /* ---------- 2 · EMBARCAR antes de tiempo ---------- */
@@ -241,12 +260,12 @@ export async function preparar({ M, RP, jugando = () => false, alAvanzar = () =>
 }
 
 /**
- * Resolución dinámica durante la visita; el nivel no se toca (calidad.js decide el de la próxima). No cuenta mientras se prepara la nave ni
- * en los primeros instantes a bordo: los fotogramas de esos momentos no dicen nada del equipo.
+ * El afinador de rendimiento.js sigue al lienzo de la nave para contar los fotogramas por segundo (los enseña el menú de calidad), pero siempre
+ * en pausa: la resolución a bordo la lleva `timon` (calidad.js), que la mueve muchas menos veces.
  */
-export function afinar(RP, renderer, { pausado = false } = {}) {
+export function afinar(RP, renderer) {
   if (!RP?.autoTune) return null;
   const c = RP.autoTune(renderer, 60, { cambiarPreset: false });
-  c?.pausar?.(pausado);
+  c?.pausar?.(true);
   return c;
 }

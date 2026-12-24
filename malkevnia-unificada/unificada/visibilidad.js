@@ -62,8 +62,10 @@ export function crearVisibilidad({ M }) {
   const abierta = d => {
     const o = d.hojas[0], m = o.matrixWorld.elements;
     const sep = Math.max(Math.abs(d.eje === 'x' ? o.position.x - d.cx : o.position.z - d.cz), Math.abs(d.eje === 'x' ? m[12] - d.cx : m[14] - d.cz)) - S / 2;
+    if (Math.abs(sep - (d.sep ?? sep)) > .002) enMarcha = performance.now(); d.sep = sep;
     return sep > RENDIJA || Math.hypot(player.x - d.cx, player.z - d.cz) < PREAVISO;
   };
+  let enMarcha = -1e9;
   // sin puertas reconocibles no se puede saber qué tapa qué: mejor no apagar nada
   const fiable = puertas.length >= 5 && puertas.every(d => d.a && d.b);
 
@@ -285,6 +287,8 @@ export function crearVisibilidad({ M }) {
   return {
     fiable, puertas: puertas.length,
     get visibles() { return [...cunas.keys()]; },
+    /** ¿Se está moviendo alguna puerta? */
+    get moviendo() { return performance.now() - enMarcha < 60; },
     /** ¿Hay alguna ventana a la vista? */
     get exterior() { return verFuera; },
     /** ¿Se ve esta sala desde donde está el jugador (o se veía hace un instante)? Para saltarse animaciones caras cuando no. */

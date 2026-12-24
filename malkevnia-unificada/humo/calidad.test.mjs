@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const almacen = new Map();
 Object.assign(globalThis, { localStorage: { getItem: k => almacen.get(k) ?? null, setItem: (k, v) => void almacen.set(k, v) }, innerWidth: 3440, innerHeight: 1440, devicePixelRatio: 1, document: { hidden: false } });
-const { vigilar, recordado, anotar, enAuto, techo, pantalla, NIVELES } = await import('../unificada/calidad.js');
+const { vigilar, recordado, anotar, enAuto, techo, pantalla, NIVELES, timon, escalaInicial, topeDe } = await import('../unificada/calidad.js');
 
 const RTX = { gpu: 'NVIDIA GeForce RTX 3090', motivo: 'GPU dedicada de gama alta', recomendado: 'ultra' };
 const RARA = { gpu: 'desconocida', motivo: 'El navegador oculta la GPU', recomendado: 'medio' };
@@ -56,3 +56,28 @@ test('el almacenamiento roto o de otra versión no estorba', t => {
   for (let i = 0; i < 20; i++) { t.mock.timers.tick(1000); anotar('tarjeta ' + i, { nivel: 'bajo' }); } assert.equal(Object.keys(JSON.parse(almacen.get('malkevnia.equipo.v2'))).length, 8);
 });
 test('en automático o a mano', () => { const RP = p => ({ preferencias: () => p }); assert.ok(enAuto(RP({}))); assert.ok(enAuto(RP({ preset: 'auto' }))); assert.ok(!enAuto(RP({ preset: 'medio' }))); assert.ok(!enAuto(RP({ preset: 'auto', dinamica: false }))); });
+
+/** Una travesía simulada: la tarjeta tarda `coste` ms a resolución completa y la pantalla va a 60 Hz. Devuelve los cambios que hizo el timón. */
+function travesia({ coste, seg = 60, escala = 1, minima = .5, tope = 1, cpu = 4, quieto = 0, pico = 0 }) {
+  const cambios = []; let e = escala, resto = 0; const t = timon({ escala, minima, tope, poner: v => { e = v; cambios.push(v); } });
+  for (let ms = 0, k = 0; ms < seg * 1000; k++) {
+    // con sincronía vertical, lo que no cabe en un hueco espera al siguiente
+    const g = (typeof coste === 'function' ? coste(ms) : coste) * e * e + (pico && k % 40 === 0 ? pico : 0); resto += Math.max(g, cpu); const huecos = Math.max(1, Math.ceil(resto / 16.7 - .02)); const dt = huecos * 16.7; resto = Math.max(0, resto - dt); ms += dt;
+    t.fotograma({ dt, cpu, meta: 16.7, quieto });
+  }
+  return { cambios, e, tope: t.tope };
+}
+test('si cabe, la resolución no se toca', () => { const r = travesia({ coste: 12, seg: 300, quieto: 9999 }); assert.deepEqual(r.cambios, []); });
+test('si no cabe, baja en pocos pasos y se queda quieta', () => { const r = travesia({ coste: 22, seg: 240 }); assert.ok(r.cambios.length >= 1 && r.cambios.length <= 4, JSON.stringify(r)); assert.ok(22 * r.e ** 2 < 16.7, JSON.stringify(r)); });
+test('sube solo con un minuto limpio y el visitante quieto, y no repite lo que no cupo', () => {
+  assert.deepEqual(travesia({ coste: 8, escala: .8, seg: 300 }).cambios, [], 'en marcha no');
+  const libre = travesia({ coste: 8, escala: .8, seg: 400, quieto: 9999 }); assert.equal(libre.e, 1); assert.ok(libre.cambios.length <= 5);
+  const justa = travesia({ coste: 19, escala: .9, seg: 1200, quieto: 9999 }); assert.ok(justa.cambios.length <= 4, JSON.stringify(justa)); assert.ok(justa.tope < 1);
+});
+test('lo que tarda el procesador no baja la resolución', () => { const r = travesia({ coste: 5, cpu: 24 }); assert.deepEqual(r.cambios, []); });
+test('un pico suelto de vez en cuando tampoco', () => { const r = travesia({ coste: 9, pico: 14, seg: 60 }); assert.deepEqual(r.cambios, []); });
+test('con qué resolución se empieza', () => {
+  innerWidth = 3440; innerHeight = 1440; devicePixelRatio = 1; const U = { nombre: 'ultra', pixelRatioMax: 2, escalaMin: .75 };
+  assert.equal(escalaInicial(RTX, U), .78); innerWidth = 1920; innerHeight = 1080; assert.equal(escalaInicial(RTX, U), 1); assert.equal(escalaInicial(RARA, U), 1); innerWidth = 3440; innerHeight = 1440;
+  assert.equal(topeDe({ tope: .8, topeT: Date.now() }), .8); assert.equal(topeDe({ tope: .8, topeT: Date.now() - 20 * 864e5 }), 1); assert.equal(topeDe(null), 1);
+});

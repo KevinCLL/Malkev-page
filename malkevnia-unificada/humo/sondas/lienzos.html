@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Fotogramas en negro</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+// Un bucle que ajusta la resolución después de pintar, como hacían seis módulos. Cuenta los fotogramas que se enseñan en negro.
+// ?arreglo=1 con unificada/lienzos.js   ?antes=1 ajusta antes de pintar
+const q = new URLSearchParams(location.search); if (q.get('arreglo') === '1') (await import('../../unificada/lienzos.js')).sinParpadeo();
+const T = await import('three'), r = new T.WebGLRenderer(); r.setSize(320, 180); document.body.append(r.domElement);
+const e = new T.Scene(), c = new T.PerspectiveCamera(50, 16 / 9, .1, 10); e.background = new T.Color(0x8855ff); const rt = new T.WebGLRenderTarget(64, 64);
+let n = 0, negros = 0, mal = 0; const g = r.getContext(), px = new Uint8Array(4), tam = [];
+const mira = document.createElement('canvas'); mira.width = mira.height = 4; const m2 = mira.getContext('2d', { willReadFrequently: true });
+function cuadro() {
+  const ajusta = () => { if (n % 5 === 4) r.setPixelRatio(1 + (n % 3) * .25); };
+  if (q.get('antes') === '1') ajusta(); r.setRenderTarget(null); r.render(e, c); if (q.get('antes') !== '1') ajusta();
+  r.setRenderTarget(rt); r.render(e, c); r.setRenderTarget(null);                 // otro trabajo detrás, que no va a la pantalla
+  // lo que verá el visitante: el lienzo tal y como queda al acabar el fotograma
+  m2.clearRect(0, 0, 4, 4); m2.drawImage(r.domElement, 0, 0, 4, 4); const d = m2.getImageData(1, 1, 1, 1).data; if (d[2] < 60) negros++;
+  if (r.domElement.width !== Math.floor(320 * r.getPixelRatio())) mal++;
+  if (++n < 60) requestAnimationFrame(cuadro); else { requestAnimationFrame(() => { document.title = JSON.stringify({ arreglo: q.get('arreglo'), antes: q.get('antes'), negros, mal, error: g.getError(), final: [r.domElement.width, g.drawingBufferWidth] }); }); }
+}
+requestAnimationFrame(cuadro);
+</script>

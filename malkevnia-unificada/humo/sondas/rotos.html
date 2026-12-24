@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Píxeles rotos</title>
+<style>body{margin:0;background:#123}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+// ?red=1 pone la red de unificada/sano.js; sin ella se ve lo que hace un solo píxel roto con el resplandor de three
+const red = new URLSearchParams(location.search).get('red') === '1';
+if (red) (await import('../../unificada/sano.js')).ponerRed();
+const T = await import('three'), { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js'), { RenderPass } = await import('three/addons/postprocessing/RenderPass.js'), { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js'), { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+const r = new T.WebGLRenderer({ preserveDrawingBuffer: true }); r.setSize(960, 540); document.body.append(r.domElement); r.toneMapping = T.ACESFilmicToneMapping;
+const e = new T.Scene(), c = new T.PerspectiveCamera(50, 960 / 540, .1, 100); c.position.z = 6; e.background = new T.Color(0x334466);
+const caja = new T.Mesh(new T.TorusKnotGeometry(1, .3, 160, 24), new T.MeshStandardMaterial({ color: 0x9a7cff, emissive: 0x4422aa, roughness: .4 })); e.add(caja, new T.HemisphereLight(0xffffff, 0x222244, 2));
+const tipos = { nan: 'uintBitsToFloat(0x7fc00000u)', inf: 'uintBitsToFloat(0x7f800000u)', neg: '-4000.0', mucho: '1.0e9' }, tipo = new URLSearchParams(location.search).get('tipo') || 'nan';
+const punto = new T.Mesh(new T.PlaneGeometry(.02, .02), new T.ShaderMaterial({ vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `void main(){float v=${tipos[tipo]};gl_FragColor=vec4(v,v,v,1.);}` })); punto.position.set(.9, .5, 2); e.add(punto);
+const k = new EffectComposer(r); k.addPass(new RenderPass(e, c)); k.addPass(new UnrealBloomPass(new T.Vector2(960, 540), .8, .6, .2)); k.addPass(new OutputPass()); k.render();
+const g = r.getContext(), px = new Uint8Array(960 * 540 * 4); g.readPixels(0, 0, 960, 540, g.RGBA, g.UNSIGNED_BYTE, px); let negros = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 6) negros++;
+document.title = JSON.stringify({ red, tipo, negros, porcentaje: +(100 * negros / (960 * 540)).toFixed(2), aviso: g.getError() });
+</script>

@@ -82,6 +82,41 @@ export function vigilarVolver(bus) {
   });
 }
 
+/** Los avisos de logros salen arriba, en el centro. Con la ventana estrecha (una tableta, el artefacto junto al chat) ahí llegan el
+ *  nombre de la sala, el plano o el título de un modo: se ponen en el primer hueco libre, de arriba abajo, cerca del centro. */
+export function vigilarLogros(bus) {
+  const M = 10;
+  // las cajas que hay por arriba; los marcos que ocupan media pantalla no cuentan, pero lo que llevan dentro sí
+  const rotulos = (nodo, l = [], hondo = 0) => {
+    for (const e of nodo.children) {
+      if (/^(SCRIPT|STYLE|CANVAS|IMG|VIDEO)$/.test(e.tagName) || e.matches('.lg-avisos,#mk-toasts') || !e.getClientRects().length) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width > innerWidth * .6 || r.height > innerHeight * .6 || !r.width || !r.height) { if (hondo < 7) rotulos(e, l, hondo + 1); continue; }
+      if (r.top < innerHeight * .5 && r.width > 8 && r.height > 8 && r.bottom > 0 && e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false) l.push(r);
+    }
+    return l;
+  };
+  let cont = null;
+  const colocar = () => {
+    if (!cont) return; cont.style.left = cont.style.top = '';
+    const yo = cont.getBoundingClientRect(), W = innerWidth, medio = W / 2; if (!yo.height || (W <= 640 && innerHeight > 480)) return;   // en vertical ya tiene su sitio
+    const l = rotulos(document.body);
+    for (const y of [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)]) {
+      let x = 16, c = null;
+      for (const r of [...l.filter(r => r.top < y + yo.height + M && r.bottom > y - M).sort((a, b) => a.left - b.left), { left: W - 16 + M, right: W }]) {
+        const fin = r.left - M; if (fin - x >= yo.width) { const p = Math.min(Math.max(medio, x + yo.width / 2), fin - yo.width / 2); if (c === null || Math.abs(p - medio) < Math.abs(c - medio)) c = p; }
+        x = Math.max(x, r.right + M);
+      }
+      if (c === null) continue;
+      if (y !== yo.top) cont.style.top = Math.round(y) + 'px'; if (c !== medio) cont.style.left = Math.round(c) + 'px';
+      return;
+    }
+  };
+  const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) colocar(); }).observe(c, { childList: true }); colocar(); return true; };
+  if (!mirar()) { const o = new MutationObserver(() => { if (mirar()) o.disconnect(); }); o.observe(document.body, { childList: true }); }
+  bus.on('modeready', () => { if (cont?.children.length) colocar(); }); addEventListener('resize', () => { if (cont?.children.length) colocar(); });
+}
+
 /** Botones de arriba a la derecha en pantallas táctiles: sin teclado no hay M ni Esc para el plano y la pausa. */
 export function crearBarraTactil({ plano, menu }) {
   const nav = document.createElement('div'); nav.id = 'mk-barra'; nav.hidden = true;
