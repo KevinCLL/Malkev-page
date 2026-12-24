@@ -46,6 +46,14 @@ test('no falta en web/modulos/ nada de lo que montan las salas', () => {
   expect(vacias, 'salas en obras porque no está su módulo: npm run modulos:sync').toEqual([]);
 });
 
+test('una versión nueva de la nave se ve al momento, y lo que no cambia no se descarga otra vez', async ({ request }) => {
+  const url = '/modulos/nave-unificada/index.html';
+  const res = await request.get(url);
+  expect(res.status()).toBe(200);
+  expect(res.headers()['cache-control'], 'el navegador pregunta cada vez').toBe('no-cache');
+  expect((await request.get(url, { headers: { 'If-None-Match': res.headers()['etag'] } })).status()).toBe(304);
+});
+
 test('los módulos no dejan salir de su carpeta', async ({ request }) => {
   for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2f..%2fpackage.json', '/modulos/nave-unificada/%2e%2e/%2e%2e/package.json']) {
     const res = await request.get(ruta);

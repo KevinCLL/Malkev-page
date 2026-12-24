@@ -49,8 +49,9 @@ async function localizar(rel: string): Promise<{ fichero: string; etag: string }
 const POSTS_DE_LA_NAVE = `${NAVE_UNIFICADA}/modulos/bitacora/posts.json`;
 
 // Sirve los ficheros de `modulos/` (la nave unificada y los módulos sueltos) sin salirse de esa
-// carpeta. Con ETag: el navegador revalida y, si no ha cambiado, recibe un 304 sin cuerpo (las
-// láminas de portadas pesan cientos de KB cada una).
+// carpeta. El navegador los guarda, pero pregunta cada vez (no-cache) y, si no han cambiado, recibe
+// un 304 sin cuerpo: las láminas de portadas pesan cientos de KB cada una. Con un plazo fijo, al
+// poner una versión nueva de la nave se mezclarían sus ficheros con los de la anterior.
 export const GET: APIRoute = async ({ params, request }) => {
   const rel = normalize(params.ruta ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
   const tipo = TIPOS[extname(rel).toLowerCase()];
@@ -67,7 +68,7 @@ export const GET: APIRoute = async ({ params, request }) => {
   }
   const f = await localizar(rel);
   if (!f) return new Response('No encontrado', { status: 404 });
-  const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'public, max-age=300', ETag: f.etag };
+  const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'no-cache', ETag: f.etag };
   if (request.headers.get('if-none-match') === f.etag) return new Response(null, { status: 304, headers: cabeceras });
   return new Response(new Uint8Array(await readFile(f.fichero)), { headers: cabeceras });
 };
