@@ -351,6 +351,8 @@ export function crearParticulas(max = 400) {
 /* ------------------------------------------------------------------ sonido */
 
 let AC = null, maestro = null, bufRuido = null;
+// Las voces de los juegos son flojas (0,03 a 0,1): sin esta ganancia quedan 20 dB por debajo del ambiente de la nave.
+const GANANCIA = 5;
 let volumenGlobal = 0.45, silencioGlobal = false, contextoExterno = null, destinoExterno = null;
 
 /**
@@ -363,8 +365,8 @@ let volumenGlobal = 0.45, silencioGlobal = false, contextoExterno = null, destin
 export function configurarSonido({ contexto, destino, volumen, silencio } = {}) {
   if (contexto) contextoExterno = contexto;
   if (destino) destinoExterno = destino;
-  if (typeof volumen === 'number') { volumenGlobal = limitar(volumen, 0, 1); if (maestro) maestro.gain.setTargetAtTime(volumenGlobal, AC.currentTime, 0.05); }
-  if (typeof silencio === 'boolean') { silencioGlobal = silencio; if (maestro) maestro.gain.setTargetAtTime(silencio ? 0 : volumenGlobal, AC.currentTime, 0.05); }
+  if (typeof volumen === 'number') { volumenGlobal = limitar(volumen, 0, 1); if (maestro && !silencioGlobal) maestro.gain.setTargetAtTime(volumenGlobal * GANANCIA, AC.currentTime, 0.05); }
+  if (typeof silencio === 'boolean') { silencioGlobal = silencio; if (maestro) maestro.gain.setTargetAtTime(silencio ? 0 : volumenGlobal * GANANCIA, AC.currentTime, 0.05); }
 }
 
 /** Crea o reanuda el AudioContext. Tiene que ocurrir dentro de un gesto del usuario. */
@@ -376,7 +378,7 @@ export function asegurarAudio() {
       if (contextoExterno ? !ext : !C) return null;   // el anfitrión aún no tiene audio: se reintenta en la próxima pulsación
       AC = ext || new C();
       maestro = AC.createGain();
-      maestro.gain.value = silencioGlobal ? 0 : volumenGlobal;
+      maestro.gain.value = silencioGlobal ? 0 : volumenGlobal * GANANCIA;
       const comp = AC.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
       let dest = typeof destinoExterno === 'function' ? destinoExterno() : destinoExterno;

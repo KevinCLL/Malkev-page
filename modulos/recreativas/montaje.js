@@ -94,10 +94,14 @@ export default async function montar(M) {
     ayuda.hidden = false;
   }
 
-  function bajarMusica(m) {
+  function bajarNave(m) {
     const on = !!m;
-    // los juegos con música propia (Púlsar) callan la de la nave; los demás la dejan de fondo
-    if (typeof M.audio?.duck === 'function') { M.audio.duck('musica', on ? (m.info.musica ? 0 : 0.25) : 1); return; }
+    // los juegos con música propia (Púlsar) callan la de la nave; los demás la dejan de fondo, como los motores
+    if (typeof M.audio?.duck === 'function') {
+      M.audio.duck('musica', on ? (m.info.musica ? 0 : 0.25) : 1);
+      for (const capa of ['ambiente', 'motores']) M.audio.duck(capa, on ? 0.35 : 1);
+      return;
+    }
     try {
       const bus = M.audio?.bus?.('musica');
       if (!bus?.gain) return;
@@ -132,7 +136,7 @@ export default async function montar(M) {
     player.seated = true;
     if (TOUCH) M.movil?.setEnabled?.(false);
     limpiarHud(true);
-    bajarMusica(m);
+    bajarNave(m);
     escuchar(true);
     sala.jugar(m);
     mover(pose(sala.vista(m, M.camera, { tactil: TOUCH })), ENTRAR, () => { if (TOUCH) mando.mostrar(m.info); else pintarAyuda(m); });
@@ -144,7 +148,7 @@ export default async function montar(M) {
     if (!saliendo) {
       saliendo = true;
       sala.soltar();
-      bajarMusica(null);
+      bajarNave(null);
       mando?.ocultar();
       if (ayuda) ayuda.hidden = true;
     }

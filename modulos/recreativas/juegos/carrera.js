@@ -1249,7 +1249,15 @@ export default {
       let o = TX[0];
       for (const q of TX) { if (!q.on) { o = q; break; } if (q.t > o.t) o = q; }
       o.on = true; o.s = s; o.x = limitar(px, m, ancho - m); o.y = py; o.t = 0; o.c = c; o.tam = tam;
+      // los que siguen subiendo en la misma columna se apartan hacia arriba para no pisarse
+      let techo = py - 13;
+      for (const q of TX.filter(q => q.on && q !== o && Math.abs(q.x - o.x) < 80).sort((a, b) => a.t - b.t)) {
+        const y = subido(q);
+        if (y > techo) q.y -= y - techo;
+        techo = Math.min(techo, y) - 13;
+      }
     }
+    const subido = o => o.y - 28 * (o.t / 0.95);   // dónde va ahora mismo; todos suben a la vez y guardan la distancia
 
     /* ---------- tráfico */
     const MAXC = 22, coches = [], cab = new Int8Array(NV + 1);
@@ -1738,7 +1746,7 @@ export default {
       for (const o of TX) {
         if (!o.on) continue;
         const k = o.t / 0.95;
-        api.texto(o.s, o.x, o.y - 26 * (1 - (1 - k) * (1 - k)), { tam: o.tam, color: o.c, alinear: 'center', alfa: Math.min(1, (1 - k) * 2.2), sombra: true });
+        api.texto(o.s, o.x, subido(o), { tam: o.tam, color: o.c, alinear: 'center', alfa: Math.min(1, (1 - k) * 2.2), sombra: true });
       }
       if (cartel.t < cartel.dur && fase === 'carrera') {
         const a = Math.min(1, cartel.t / 0.18, (cartel.dur - cartel.t) / 0.35);

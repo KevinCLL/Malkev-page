@@ -870,7 +870,7 @@ export default {
     let motor = null;
     function sonidoMotor() {
       const S = api.sonido;
-      const objetivo = (fase === 'vuelo' && S.activo) ? (motorOn ? 0.05 : 0) + (estOn ? 0.026 : 0) : 0;
+      const objetivo = (fase === 'vuelo' && S.activo) ? (motorOn ? 0.16 : 0) + (estOn ? 0.07 : 0) : 0;
       try {
         const ctx = S.ctx;
         if (!ctx) return;

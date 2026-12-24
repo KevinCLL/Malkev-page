@@ -28,7 +28,7 @@ const W_ARCO = 0.285;          // semiancho angular de un pulso (rad)
 // Ventanas de acierto (s)
 const V_PERF = 0.045, V_BIEN = 0.09, V_JUSTO = 0.14;
 const ADELANTO = 0.2;          // s de música programada por delante
-const VOL_MUSICA = 0.42;       // nivel general de la música (picos en torno a 0,15)
+const VOL_MUSICA = 1.05;       // la canción va por delante de los efectos y del ambiente de la nave
 const SALTO = 0.35;            // s: si el audio se adelanta más, hubo un parón y toca resincronizar
 
 // Estabilidad del púlsar (0-100)
@@ -496,6 +496,7 @@ export default {
   ancho: 320,
   alto: 240,
   mando: { direcciones: 'cuatro', botones: { a: 'Elegir' } },
+  musica: true,   // la canción la pone el juego: la nave calla la suya mientras juegas
   instrucciones: [
     'Pulsa ▲ ▶ ▼ ◀ cuando el pulso',
     'toque el anillo de su dirección',
