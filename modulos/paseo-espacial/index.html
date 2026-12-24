@@ -131,7 +131,7 @@ let sonido = recuerda.lee('sonido') !== 'no';
 const resolucion = params.has('mapa') ? { cielo: +params.get('cielo') || 384, planeta: +params.get('mapa') } : undefined, adaptar = params.get('adaptar') !== '0';   // solo para pruebas
 
 // la misma página vale en la raíz del artefacto y dentro de modulos/paseo-espacial/
-const RAIZ = new URL(/\/modulos\/paseo-espacial\/[^/]*$/.test(location.pathname) ? '../../' : './', location.href).href;
+const RAIZ = new URL(/\/modulos\/paseo-espacial\/[^/]*$/.test(location.pathname) ? '../../' : './', document.baseURI).href;
 let P;
 try { P = await import(RAIZ + 'modulos/paseo-espacial/paseo-espacial.js'); }
 catch (e) { estado.textContent = 'No se pudo cargar la escena 3D. Recarga la página para intentarlo de nuevo.'; throw e; }

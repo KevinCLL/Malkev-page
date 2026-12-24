@@ -103,7 +103,7 @@ class Paseo {
       if (e.code === 'KeyH' && !e.repeat) { this.hud.toggleHelp(); }
       else if (e.code === 'Escape' && !this._capturado()) { this.salir(); }
     };
-    this._onLock = () => this.hud.setLocked(this._capturado() || !!this.eva.input?.touch);
+    this._onLock = () => this.hud.setLocked(this._capturado() || !!this.eva.input?.touch || !!this._libre);
     this._onGesture = () => { this.audio.resume?.(); };
     addEventListener('keydown', this._onKey);
     document.addEventListener('pointerlockchange', this._onLock);
@@ -122,7 +122,20 @@ class Paseo {
   }
 
   _capturado() { return document.pointerLockElement === this.renderer.domElement; }
-  capturar() { this.audio.resume?.(); if (!this.eva.input?.touch) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); }
+  /** Captura el ratón (llámalo desde un clic). Si el navegador o el visor no lo permiten, se mira arrastrando. */
+  capturar() {
+    this.audio.resume?.(); if (this.eva.input?.touch || this._capturado()) return;
+    const lienzo = this.renderer.domElement; let visto = false;
+    const suelta = () => document.removeEventListener('pointerlockerror', falla);
+    const falla = e => {
+      suelta(); if (visto || this.disposed || this._capturado()) return; visto = true;
+      this._fallos = (this._fallos || 0) + 1;   // el primero puede ser solo que acabas de soltarlo con Esc
+      if (this._fallos > 1 || !lienzo.requestPointerLock || /sandbox|allow-pointer-lock|not supported/i.test(e?.message || '')) { this._libre = true; this._onLock(); this.hud.toast('Mantén pulsado y arrastra para mirar', { ms: 5000 }); }
+    };
+    if (!lienzo.requestPointerLock) return falla();
+    document.addEventListener('pointerlockerror', falla);
+    try { const p = lienzo.requestPointerLock(); if (p?.then) p.then(() => { suelta(); this._fallos = 0; this._libre = false; }, falla); else setTimeout(suelta, 2500); } catch (e) { falla(e); }
+  }
 
   /** Vuelta rápida (botón «Volver a la nave» o Esc): cierra, presuriza y avisa. */
   salir() { if (!this.terminado) this.tasks.requestReturn(); }
@@ -232,7 +245,7 @@ export function crearMirador(renderer, scene, camera, opts = {}) {
       dt = Math.min(Math.max(dt, 0), 0.05); t += dt;
       if (controls) controls.update();
       else {
-        const a = 2.2 + t * 0.045, ale = Math.max(1, 0.95 / camera.aspect), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
+        const a = 2.2 + t * 0.045, ale = Math.max(1, 1.5 * Math.sqrt(0.9 / camera.aspect)), R = L * ale * (1.05 + 0.18 * Math.sin(t * 0.07)), y = ale * (14 + 12 * Math.sin(t * 0.05 + 1));   // en vertical se aleja para que quepa
         camera.position.set(c.x + Math.cos(a) * R, c.y + y, c.z + Math.sin(a) * R);
         camera.lookAt(c.x + Math.cos(t * 0.03) * 6, c.y - 2, c.z);
       }

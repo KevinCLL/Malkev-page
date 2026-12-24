@@ -112,7 +112,7 @@ Lo que se hornea (cielo y planeta) y las texturas de chapa se comparten por rend
 
 | Teclado y ratón | Acción |
 |---|---|
-| Ratón (clic para capturarlo) | Mirar |
+| Ratón (clic para capturarlo; si el navegador o el visor no lo permiten, se mira arrastrando) | Mirar |
 | W / S · A / D | Propulsores: adelante, atrás, lados |
 | Espacio · Mayús | Subir · bajar |
 | Z / C | Girar sobre el eje de la vista (con la asistencia apagada) |
