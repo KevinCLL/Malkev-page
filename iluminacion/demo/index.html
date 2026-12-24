@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratorio de luz de La Malkevnia</title>
+<meta name="claude:search" content="Sala 3D interactiva de la nave La Malkevnia para comparar la iluminación antigua con la nueva. Se arrastra una línea entre el antes y el después, se cambia el nivel de calidad, el color de las lámparas y la gradación, y se apaga por separado el rebote de luz, las sombras suaves, los reflejos o los haces. Incluye un muestrario de materiales (metal, pintura gastada, terciopelo, cristal). También: demo de iluminación global, comparador antes y después en Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="marco">
+  <section id="escena" aria-label="Sala en tres dimensiones">
+    <canvas id="lienzo"></canvas>
+    <header>
+      <h1>Laboratorio de luz</h1>
+      <p>La misma sala, con los mismos muebles y las mismas lámparas. Arrastra la línea para comparar.</p>
+    </header>
+    <output id="ritmo" aria-live="off"></output>
+    <div id="rotulos" aria-hidden="true"></div>
+    <div id="linea"><span class="lado antes">Antes</span><span class="lado despues">Después</span>
+      <button id="tirador" type="button" role="slider" aria-label="Comparar antes y después" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6 3.5 12 9 18M15 6l5.5 6L15 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <nav id="vistas" aria-label="Puntos de vista"></nav>
+    <div id="carga" role="status"><b>Encendiendo la sala</b><span id="paso">Cargando el motor 3D</span><i><s id="barra"></s></i></div>
+  </section>
+  <aside id="mandos" aria-label="Controles">
+    <fieldset><legend>Calidad</legend><div id="niveles" class="tramo"></div><p id="quenivel"></p></fieldset>
+    <fieldset><legend>Qué aporta cada cosa</legend><div id="rasgos"></div></fieldset>
+    <fieldset><legend>Lámparas</legend>
+      <div id="colores" class="muestras"></div>
+      <label class="regla" for="fuerza">Intensidad<input id="fuerza" type="range" min="0" max="2" step="0.05" value="1"></label>
+      <label class="fila" for="puerta"><span><b>Abrir la puerta</b>La luz del pasillo solo entra por el hueco: los muros la paran.</span><input id="puerta" type="checkbox" role="switch"></label>
+    </fieldset>
+    <fieldset><legend>Color de la imagen</legend><div id="gradacion" class="fichas"></div></fieldset>
+    <fieldset><legend>Ver por dentro</legend><div id="entranas" class="fichas"></div><p id="soloalto" class="nota">Hace falta el nivel Alto o Ultra.</p></fieldset>
+  </aside>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

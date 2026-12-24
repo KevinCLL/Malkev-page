@@ -1,0 +1,46 @@
+# Mira la iluminación de la nave en Windows, con el Chrome de la máquina y el Direct3D que no necesita tarjeta gráfica (WARP): allí se ve lo que
+# Direct3D se niega a pintar sin dar error. Saca una foto de cada sala en cada nivel, para compararla con la misma en Linux. Solo corre en esta rama.
+name: Iluminación en Windows
+on:
+  push:
+    branches: [claude/project-thread-uvbtwz]
+    paths: ['iluminacion/**', '.github/workflows/iluminacion-windows.yml']
+permissions:
+  contents: read
+jobs:
+  mirar:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [nave-ultra, nave-alto, nave-medio, nave-bajo, demo-ultra]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: iluminacion
+      # la nave construida está en la rama de las pruebas
+      - uses: actions/checkout@v7
+        with:
+          ref: claude/ci-tests-oiy0tm
+          path: nueva
+          sparse-checkout: web/modulos
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix herramientas three@0.160.0 playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: |
+          P=${{ matrix.parte }}; QUE=${P%-*}; export MODULOS="$PWD/herramientas/node_modules" ANGLE=d3d11-warp
+          [ $QUE = nave ] && RAIZ=nueva/web/modulos/nave-unificada || RAIZ=iluminacion/demo
+          node iluminacion/pruebas/mirar.cjs $QUE ${P#*-} salida $RAIZ
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: luz-${{ matrix.parte }}
+          path: salida
+          retention-days: 7
