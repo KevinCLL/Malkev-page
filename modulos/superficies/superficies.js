@@ -6316,7 +6316,7 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
 
   let resolverListo;
   const ready = new Promise((r) => { resolverListo = r; });
-  const camPos = V3(); let tapado = false, hierbaOn = true;
+  const camPos = V3(); let tapado = false, hierbaOn = true, tPie = 0;
   const extraC = clima ? clima.extra : { nubes: 0 }; extraC.onRayo = (k) => { clima?.rayo(k, camPos); audio?.trueno(k); };
   const extraCielo = (s) => { extraC.sombraCueva = s; return extraC; };
   if (clima) clima.avisar = (a) => { if (estado === 'a-pie') hud?.aviso(a.texto, 'clima'); evento('clima', a); };
@@ -6352,7 +6352,11 @@ export function init(renderer, scene, camera, planeta, opts = {}) {
     if (fauna) fauna.update(camPos, pausado ? 0 : dt, jugador, ec);
     if (clima) clima.px = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, composer ? composer.renderTarget1.height : renderer.domElement.height);
     if (clima) clima.update(camPos, pausado ? 0 : dt, ec, sombraCueva);
-    if (cuevas) { cuevas.update(camPos, dt); cuevas.px = (composer ? composer.renderTarget1.height : renderer.domElement.height) / (2 * Math.tan(camera.fov * Math.PI / 360)); const nv = estado === 'a-pie' ? cuevas.novedad() : null; if (nv) { hud?.aviso(nv.nombre, 'cueva'); evento('cueva', { nombre: nv.nombre, tema: nv.tema }); } }
+    if (cuevas) { cuevas.update(camPos, dt); cuevas.px = (composer ? composer.renderTarget1.height : renderer.domElement.height) / (2 * Math.tan(camera.fov * Math.PI / 360)); const nv = estado === 'a-pie' ? cuevas.novedad() : null; if (nv) { hud?.aviso(nv.nombre, 'cueva'); evento('cueva', { nombre: nv.nombre, tema: nv.tema }); tPie = 1e9; }
+      if (estado === 'a-pie' && !pausado && tPie < 1e8 && (tPie += dt) > 16) { // al rato de llegar, dónde está la más cercana
+        tPie = 1e9; let c = null, d = 520; for (const q of cuevas.lista) { const k = Math.hypot(q.pl.x0 - camPos.x, q.pl.z0 - camPos.z); if (k < d) { d = k; c = q; } }
+        if (c) hud?.aviso(`Hay una cueva a ${Math.round(d / 10) * 10} m, al ${['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste'][(Math.round(Math.atan2(c.pl.x0 - camPos.x, camPos.z - c.pl.z0) / (Math.PI / 4)) + 8) % 8]}. La brújula la marca.`, 'cueva0');
+      } }
     base.update(pausado ? 0 : dt, camPos, ec);
     if (cuevas && cuevas.hondo !== tapado) { // en lo hondo de una cueva no se ve nada de fuera: ni se pinta ni proyecta sombras
       tapado = cuevas.hondo; for (const g of [terreno.grupo, flora?.grupo, hierba?.grupo, fauna?.grupo, clima?.grupo, base.grupo, liquido?.mesh]) if (g) g.visible = !tapado && (g !== hierba?.grupo || hierbaOn); renderer.shadowMap.autoUpdate = !tapado; if (!tapado) renderer.shadowMap.needsUpdate = true;

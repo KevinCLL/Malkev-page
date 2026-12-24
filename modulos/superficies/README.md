@@ -11,6 +11,10 @@ fin, ajedrez, tinta china, papel plegado, bloques, máquina, metal, cristal…
 **Fauna** con especies distintas en cada planeta: manadas que pastan, te miran y huyen (o se te acercan), reptantes, aves,
 mantas, bandadas, medusas flotantes, colosos y leviatanes que saltan del agua. **Clima** que cambia solo: lluvia que moja el
 suelo y deja charcos, nevadas, ventiscas, tormentas de arena, niebla, calima, ceniza y tormentas con rayos ramificados.
+**Cuevas** en todos los planetas con suelo natural: una entrada en la ladera, un túnel, una sala grande con lago y otra al
+fondo que guarda la pieza mayor. Hay grutas con hilos de luz, bosques de setas gigantes, geodas con vigas de cristal,
+cuevas de hielo, tubos de lava y minas en los mundos de metal. La luz sale de lo que hay dentro, el lago refleja el techo y
+por la sima se puede caer y volver a salir volando. La brújula marca la más cercana.
 **Sonido** sintetizado, sin ficheros: viento, lluvia, orilla, pisadas según el suelo, truenos que llegan más tarde cuanto
 más lejos cae el rayo y una voz para cada especie.
 
@@ -60,11 +64,12 @@ liquido, particulas, clima, relieve, rugosidad, niebla, cielo }`, manda sobre lo
 | `hora` | Hora local al llegar (0 a 24; 16,6 si no se dice). `escalaTiempo`: horas locales por segundo real. |
 | `llegada: 'directa'` | Sin la secuencia de aterrizaje. |
 | `onReturn({ perfil })` | La nave ha despegado: toca cerrar. |
-| `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `clima { tipo, texto }`, `regreso`. |
+| `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `clima { tipo, texto }`, `cueva { nombre, tema }`, `regreso`. |
 | `estrella`, `visual` | Color de la estrella y uniforms del planeta visto desde el espacio, para que cuadren los colores. |
 | `controles` | El módulo `controles-moviles` (su espacio de nombres) para el joystick táctil. |
 | `audio` | `{ contexto, ambiente, efectos, musica }`: el AudioContext y las salidas de la nave. Sin él, crea el suyo al primer gesto. |
 | `hud: false`, `sonido: false`, `render: false` | Quitar la interfaz, el sonido o el pintado propio. |
+| `cuevas: false` | Sin cuevas (la carga baja entre 0,15 y 0,5 s). |
 | `botonVolver: true` | Botón «Volver a la nave» propio (la nave unificada ya pone el suyo). |
 
 ### En marcha
@@ -84,7 +89,7 @@ arrastre y botones.
 `montaje.js` abre el modo `superficie` con `M.modos.entrar` y deja `M.superficies = { bajar(planeta, op), puedeBajar,
 perfil, destinos(), cerrar(), abierta, instancia }`. Se llega desde la lanzadera del puente, el planeta de proa, las fichas
 del universo, del vuelo libre, de la cartografía estelar y del atlas de mundos exóticos, la orden `superficie <semilla>` del
-ordenador y los enlaces `#superficie` y `#superficie-<semilla>`. Emite `land` al aterrizar y `landmark` al catalogar un hito.
+ordenador y los enlaces `#superficie` y `#superficie-<semilla>`. Emite `land` al aterrizar y `landmark` al catalogar un hito o entrar en una cueva.
 
 ## Pruebas
 
@@ -93,6 +98,7 @@ export DEPS=…/node_modules/three/ PUERTO=8790     # node pruebas/server.mjs <r
 node pruebas/andar.mjs "seed=malkevnia&tipo=vergel"   # aterrizar, andar, saltar, nadar, escanear, despegar y cerrar
 node pruebas/fugas.mjs "seed=malkevnia&tipo=vergel"   # abrir, pintar, cerrar y volver a abrir: la memoria vuelve a cero
 node pruebas/fauna.mjs "seed=malkevnia&tipo=vergel"   # dos minutos de vida animal: nadie se mete en el agua ni gira a saltos, y reaccionan
+node pruebas/cueva.mjs "seed=rocio&tipo=vergel"      # entrar andando, llegar al fondo, salir por la boca, caer por la sima y salir volando
 node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin tarjeta y mira que suene, no sature y se calle
 pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"n\":\"a\",\"x\":60,\"z\":60}]"
 ```
@@ -104,5 +110,8 @@ pruebas/hoja.sh salida.jpg 960 540 "nombre|seed=malkevnia&tipo=vergel&hud=1|[{\"
 - Un sonido corto se pierde bajo el viento si va al mismo nivel: `sonido.mjs` compara cada uno con el fondo.
 - `tipo` tiene que ser uno de los de `planetas-procedurales` (`desertico`, no `desierto`); si no existe, avisa y usa la semilla.
 - Un único campo de alturas (`campo`) manda en la malla, en la colocación de todo y en las colisiones. No añadir relieve solo en el shader.
+- Una cueva es un campo de distancias en una rejilla: la malla y las colisiones salen de él. Lo que se ponga dentro va en `amueblar()`; si estorba el paso, añadirlo a `solidos`.
+- En lo hondo de una cueva (`cuevas.hondo`) no se pinta nada de fuera ni se rehacen las sombras. Lo nuevo que se añada al paisaje tiene que entrar en esa lista de `update()`.
+- El suelo de las cuevas queda siempre por encima del nivel del mar, porque el agua es un plano infinito y se colaría dentro. En mundos llanos se levanta un cerro para que quepan (`campo.lomas`).
 - En GLSL, `pow()` con base negativa da NaN y el bloom lo convierte en cuadros negros: siempre con `max(…, 0.0)`.
 - Cada material pasa por `parchear()`; la clave tiene que ser distinta para cada parche distinto o Three reutiliza el programa equivocado.
