@@ -32,9 +32,14 @@ async function luz() {
   await page.waitForFunction(() => window.Malkevnia?.extensiones?.iluminacion && window.Malkevnia.preparada, null, { timeout: 180000 });
   const r = await page.evaluate(async () => {
     const M = window.Malkevnia, il = M.extensiones.iluminacion; await M.preparada; await il.materiales.listas();
-    return { ...await il.pipeline.exportarHorno(), sondas: il.pipeline.motor.sondas.total };
+    // Nada escondido: toda la nave encendida y el capitán en su camarote, que esconde los muebles cuando se está a más de 12 m
+    const c = M.rooms.camarote, escondido = []; M.visibilidad.pausar(); M.player.x = (c.x0 + c.x1) / 2; M.player.z = (c.z0 + c.z1) / 2;
+    for (let i = 0; i < 6; i++) await new Promise(r => requestAnimationFrame(r));
+    const mira = o => { if (o.name === 'tripulacion' || o.userData.movil) return; if (o.visible) return o.children.forEach(mira); let n = 0; o.traverse(q => { n += +!!q.isMesh; }); if (n > 8) escondido.push(`${o.name || o.parent?.name || o.type} (${n} piezas)`); }; mira(M.scene);
+    return { ...await il.pipeline.exportarHorno(), sondas: il.pipeline.motor.sondas.total, escondido };
   }); await b.close();
-  const { sondas, ...datos } = r; if (!datos.fotos || !sondas) throw new Error('la luz de la nave ha salido a medias');
+  const { sondas, escondido, ...datos } = r; if (!datos.fotos || !sondas) throw new Error('la luz de la nave ha salido a medias');
+  if (escondido.length) console.warn('ojo, no cuentan para la luz porque estaban escondidos: ' + escondido.join(', '));
   escribir('luz', 'Luz rebotada y fotos de los reflejos de toda la nave', datos, `${sondas} sondas de luz y ${datos.fotos.n} fotos`);
 }
 (async () => { fs.mkdirSync(sale, { recursive: true }); if (toca('camarote')) await camarote(); if (toca('luz')) await luz(); })().catch(e => { console.error(e); process.exit(1); });

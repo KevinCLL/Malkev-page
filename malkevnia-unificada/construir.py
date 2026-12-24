@@ -62,10 +62,11 @@ PARCHES = [
      'lomos y portadas de la Kallax con la letra de la nave'),
     ('integracion.js', "const { init } = await pre.kal;", """const { init } = await pre.kal; await fontsReady(['600 22px "Exo 2"', '700 40px "Exo 2"']);""",
      'y los lomos se pintan cuando esa letra ya ha llegado'),
-    ('modulos/recreativas/sala-recreativa.js', "neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);",
-     "neon.position.set(-W + 0.03, 2.43, -0.3); neon.rotation.y = Math.PI / 2; grupo.add(neon);\n"
-     "    const tabla = new THREE.Mesh(new THREE.BoxGeometry(0.024, 1.1, 3.72), new THREE.MeshStandardMaterial({ color: 0x140a26, roughness: 0.55, metalness: 0.3 })); tabla.position.set(-W + 0.013, 2.43, -0.3); grupo.add(tabla); disponer.push(tabla.geometry, tabla.material);",
-     'las luces y la rejilla de la pared se veían a través del cartel de neón: lleva un panel oscuro detrás'),
+    # Copiar un lienzo de la tarjeta a otro de lectura espera a que la tarjeta vacíe su cola, y entonces está compilando: 1,7 s parados en Windows.
+    ('modulos/camarote/camarote.js', "const vetas = [0, 1, 2].map((i) => { const c = lienzo(w, Math.ceil(h / 4));", "const vetas = [0, 1, 2].map((i) => { const c = lienzoLeido(w, Math.ceil(h / 4));",
+     'la tarima del camarote se pinta entera en la memoria del procesador (lo midió el hilo de la carga)'),
+    ('modulos/camarote/camarote.js', "const ct = lienzo(tx(1024), tx(1024))", "const ct = lienzoLeido(tx(1024), tx(1024))",
+     'lo mismo'),
     # La nebulosa del cielo se calcula con un sombreador que no cuelga de ninguna pieza: se enseña para poder pedirlo con los demás.
     ('universo-3d/universo.js', "  let asked = !!renderer || manual;\n  nebula.onBeforeRender = (r) => {",
      "  let asked = !!renderer || manual;\n  nebula.userData.hornear = (r, ya) => { if (ya && asked) return; asked ||= !!ya; bake(r); };\n  nebula.onBeforeRender = (r) => {",
@@ -100,8 +101,11 @@ PARCHES = [
     ('index.html', "onExit: exit, intro: false });", "onExit: exit, intro: false, first: planetId || undefined });",
      'y se prepara primero el mundo al que se va'),
     ('index.html', "await uni.ready; emit('modeready', { mode: 'universo'",
-     "await uni.ready; await luz.negro; wrap.style.opacity = ''; emit('modeready', { mode: 'universo'",
-     'lo mismo'),
+     "await uni.ready; await luz.negro; if (!wrap.isConnected) return; wrap.style.opacity = ''; emit('modeready', { mode: 'universo'",
+     'lo mismo; y si mientras tanto se ha salido, `exit` ya lo ha soltado'),
+    ('index.html', "catch (err) { console.error(err); wrap.remove(); inUniverse = false;",
+     "catch (err) { if (!wrap.isConnected) return; console.error(err); wrap.remove(); inUniverse = false;",
+     'lo que falle después de salir no es un fallo en el salto'),
     ('integracion.js', """      $('fade').style.opacity = 1; await wait(600);
       if (document.pointerLockElement) document.exitPointerLock();
       N.setAway(true); cm()?.setEnabled(false); mode('superficie', id);
@@ -137,13 +141,13 @@ PARCHES = [
         try { v?.stop?.(); v?.dispose?.(); } catch {}""",
      'lo mismo'),
     ('integracion.js', "        emit('modeready', { mode: 'vuelo', id: null, instancia: v });",
-     """        await luz.negro; wrap.style.opacity = '';
+     """        await luz.negro; if (!wrap.isConnected) { v.stop?.(); v.dispose?.(); return; } wrap.style.opacity = '';
         emit('modeready', { mode: 'vuelo', id: null, instancia: v });""",
-     'lo mismo'),
+     'lo mismo; y si mientras tanto se ha salido, se suelta: arrancaba a escondidas y dibujaba el resto de la visita'),
     ('integracion.js', """        v.start();
       } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false;""",
-     """        v.start(); await Promise.race([v.preparado, wait(9000)]);
-      } catch (e) { console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false;""",
+     """        v.start(); await Promise.race([v.preparado, wait(9000)]); if (!wrap.isConnected) return;
+      } catch (e) { if (!wrap.isConnected) return; console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false;""",
      'y no se aclara hasta que los fenómenos y los módulos que se suman al vuelo han llegado'),
     ('integracion.js', "onExit: () => leave(), calidad: N.TOUCH ? 'media' : 'alta',", "onExit: () => leave(), calidad: window.Malkevnia.calidad?.() || (N.TOUCH ? 'media' : 'alta'),",
      'el vuelo se abre con la calidad de la nave: salía siempre en alta'),
