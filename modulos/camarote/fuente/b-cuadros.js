@@ -157,7 +157,10 @@ function pintarPlano(c, layout) {
   g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `700 ${Math.round(h * 0.055)}px ${FONT_D}`; g.fillText('LA MALKEVNIA', m, m * 1.1);
   g.fillStyle = 'rgba(235,245,255,.75)'; g.font = `400 ${Math.round(h * 0.03)}px ${FONT_M}`;
   g.fillText(`PLANO GENERAL · CUBIERTA PRINCIPAL · ${String(SW).replace('.', ',')} × ${SD} M`, m, h - m * 0.6);
-  g.fillText('PROA →', w - m - 60, h - m * 0.6);
+  { // la flecha va a trazos: su signo no está en las letras de la nave
+    const u = h * 0.03, x = w - m - 60, y = h - m * 0.6, a = x + g.measureText('PROA ').width; g.fillText('PROA', x, y);
+    g.strokeStyle = g.fillStyle; g.lineWidth = u * 0.09; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(a, y - u * 0.33); g.lineTo(a + u * 0.56, y - u * 0.33); g.moveTo(a + u * 0.33, y - u * 0.55); g.lineTo(a + u * 0.56, y - u * 0.33); g.lineTo(a + u * 0.33, y - u * 0.11); g.stroke();
+  }
   trama(g, w, h, 0.03);
 }
 function pintarIzaro(c) {
@@ -177,9 +180,7 @@ function pintarIzaro(c) {
   g.strokeStyle = 'rgba(60,90,140,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - w * 0.05, cy - h * 0.05); g.bezierCurveTo(cx + w * 0.05, cy + h * 0.05, cx + w * 0.1, cy + h * 0.02, cx + w * 0.3, cy + h * 0.12); g.stroke();
   g.fillStyle = 'rgba(70,90,50,.6)'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(cx + w * 0.08 + R() * w * 0.16, cy - h * 0.02 + R() * h * 0.16, 2.5, 0, TAU); g.fill(); }
   g.fillStyle = '#5a1e1e'; g.beginPath(); g.arc(cx + w * 0.02, cy + h * 0.08, 5, 0, TAU); g.fill();
-  g.fillStyle = '#3a2410'; g.textAlign = 'center'; g.font = `700 ${Math.round(h * 0.11)}px Georgia, "Times New Roman", serif`;
-  g.fillText('IZARO', w / 2, h * 0.15);
-  g.font = `italic 400 ${Math.round(h * 0.05)}px Georgia, serif`; g.fillText('Proyecto Arca', w / 2, h * 0.215);
+  g.fillStyle = '#3a2410'; trazo(g, 'IZARO', w / 2, h * 0.15, h * 0.11); trazo(g, 'Proyecto Arca', w / 2, h * 0.215, h * 0.05);
   // rosa de los vientos en la esquina
   g.save(); g.translate(w * 0.86, h * 0.83); g.strokeStyle = 'rgba(90,58,28,.7)'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, h * 0.06, 0, TAU); g.stroke(); g.fillStyle = 'rgba(90,58,28,.75)'; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -h * 0.085); g.lineTo(h * 0.014, 0); g.lineTo(-h * 0.014, 0); g.closePath(); g.fill(); } g.restore();
   g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20); g.lineWidth = 1; g.strokeRect(17, 17, w - 34, h - 34);
@@ -241,7 +242,7 @@ function atlasTomo(item, n, { esc: E = 1 } = {}) {
   g.fillStyle = '#f6efff'; g.textAlign = 'center'; g.font = `800 30px ${FONT_B}`;
   lineas(g, item.titulo.toUpperCase(), 170).slice(0, 3).forEach((l, i) => g.fillText(l, 160, 70 + i * 34));
   g.font = `800 120px ${FONT_D}`; g.globalAlpha = 0.22; g.fillText(String(n), 160, 330); g.globalAlpha = 1;
-  if (item.original) { g.font = `600 26px ${FONT_B}`; g.fillText(item.original, 160, 470, 180); }
+  if (TRAZOS[item.original]) trazo(g, item.original, 160, 470, 26, 180); else if (item.original) { g.font = `600 26px ${FONT_B}`; g.fillText(item.original, 160, 470, 180); }
   // lomo vertical: título, tomo y autor
   gr = g.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, luz(col, -0.3)); gr.addColorStop(0.5, luz(col, 0.12)); gr.addColorStop(1, luz(col, -0.3));
   g.fillStyle = gr; g.fillRect(0, 0, 64, 512);

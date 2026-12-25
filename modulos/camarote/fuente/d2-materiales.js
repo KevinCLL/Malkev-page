@@ -97,17 +97,35 @@ ${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
 const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
 onmessage = ({ data: esc }) => { const tx = (n) => Math.max(64, Math.round(n * esc)); for (const n in OBRAS) { const r = OBRAS[n](tx); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
 
-/** Encarga todas las obras y llama a `llega(nombre, texturas)` con cada una. `listas` se cumple con false si el otro hilo no ha podido: entonces hay que recorrer `aqui()`. */
-function encargarObras(esc, llega) {
-  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)); let hilo = null, fin;
-  const listas = new Promise((r) => { fin = r; }), cerrar = () => { hilo?.terminate(); hilo = null; };
-  const recibe = (n, r) => { if (!faltan.delete(n)) return; llega(n, r); if (!faltan.size) { cerrar(); fin(true); } }, seRinde = () => { cerrar(); fin(false); };
-  try {
-    const url = URL.createObjectURL(new Blob([cuerpoObras()], { type: 'text/javascript' })); hilo = new Worker(url); URL.revokeObjectURL(url);
-    hilo.onmessage = (e) => recibe(...e.data); hilo.onerror = (e) => { e.preventDefault?.(); seRinde(); }; hilo.postMessage(esc);
-  } catch { seRinde(); }
-  return { listas, seRinde, cerrar, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
+/** Encarga todas las obras. `entrega(f)` llama a f(nombre, texturas) con cada una, también con las que ya hubieran llegado. `listas` se cumple con false
+    si el otro hilo no ha podido (o si se cancela con `seRinde`): las que falten las pinta aquí `aqui()`. */
+function encargarObras(esc) {
+  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)), hechas = []; let hilo = null, reloj = 0, callado = 0, llega = null, fin;
+  const listas = new Promise((r) => { fin = r; }), cierra = (bien) => { clearInterval(reloj); hilo?.terminate(); hilo = null; fin(bien); }, seRinde = () => cierra(false);
+  const recibe = (n, r) => { callado = 0; if (!faltan.delete(n)) return; if (llega) llega(n, r); else hechas.push([n, r]); if (!faltan.size) cierra(true); };
+  // El código viaja dentro de la propia dirección (data:). La de un Blob hay que pedírsela al navegador, y la página espera parada a que conteste: en
+  // Windows, con la tarjeta compilando sombreadores, hasta cinco segundos. Si la página no deja abrir hilos así, se prueba con el Blob
+  const codigo = cuerpoObras(), abre = (blob) => {
+    try {
+      const url = blob ? URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' })) : 'data:text/javascript;charset=utf-8,' + encodeURIComponent(codigo); hilo = new Worker(url); if (blob) URL.revokeObjectURL(url);
+      hilo.onmessage = (e) => recibe(...e.data); hilo.onerror = (e) => { e.preventDefault?.(); if (blob || e.message) return seRinde(); hilo?.terminate(); abre(true); }; hilo.postMessage(esc);
+    } catch { if (blob) seRinde(); else abre(true); }
+  };
+  abre(false);
+  // Se da por perdido si pasa ocho segundos sin entregar ninguna. Van contados de uno en uno: el rato que la página pase parada no es culpa suya
+  if (hilo) reloj = setInterval(() => { if (++callado > 8) seRinde(); }, 1000);
+  return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
 }
+// En la nave el camarote es de lo último que se monta, y cuando le tocaba encargar sus texturas todos los núcleos estaban ya compilando sombreadores:
+// tardaban varias veces más y la carga acababa esperando por ellas. Se pueden encargar antes de que exista la sala, y al montarla se recoge lo que haya.
+const escalaObras = (calidad) => (calidad === 'baja' ? 0.5 : 1); let adelantadas = null, recogidas = false;
+/** Empieza ya a pintar las texturas en otro hilo. Llamarla cuanto antes, con la calidad con la que se vaya a montar; si luego es otra, se encargan de nuevo.
+    Son unos 25 MB: si en tres minutos nadie ha montado la sala, se sueltan. */
+export function adelantar({ calidad = 'alta' } = {}) {
+  const esc = escalaObras(calidad); if (recogidas || adelantadas?.esc === esc) return; adelantadas?.seRinde(); const a = adelantadas = encargarObras(esc);
+  setTimeout(() => { if (adelantadas === a) { a.seRinde(); adelantadas = null; } }, 180e3);
+}
+function recogerObras(esc) { const a = adelantadas; adelantadas = null; recogidas = true; if (a?.esc === esc) return a; a?.seRinde(); return encargarObras(esc); }
 
 // Los brillos y los reflejos van dentro del sombreador: en calidad baja no se ponen, y en media los reflejos cuentan menos luces
 function conCalidad(m, calidad) {
@@ -116,7 +134,7 @@ function conCalidad(m, calidad) {
 }
 
 function crearMateriales(U, { calidad }) {
-  const esc = calidad === 'baja' ? 0.5 : 1, parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
+  const esc = escalaObras(calidad), parche = parchear(U), texturas = [], M = {}, alta = calidad !== 'baja';
   const T = (c, o) => { const t = textura(c, { aniso: alta ? 8 : 2, ...o }); texturas.push(t); return t; };
   // texturas vacías que llena el otro hilo: `obra(nombre)` es la del color y `obra(nombre, 1)`, la del relieve
   const huecos = {}, obra = (n, i = 0, o = {}) => {
@@ -149,9 +167,9 @@ function crearMateriales(U, { calidad }) {
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
   { const t = obra('opalia'); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
-  const obras = encargarObras(esc, (n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; }));
+  const obras = recogerObras(esc); obras.entrega((n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; }));
   return {
     M, texturas, std, T, obras,
-    dispose() { obras.cerrar(); for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
+    dispose() { obras.seRinde(); for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
   };
 }

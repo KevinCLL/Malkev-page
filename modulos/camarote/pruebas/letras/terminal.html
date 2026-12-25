@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;500;600&family=VT323&display=swap"><style>body{margin:0;background:#000;display:grid;grid-template-columns:1fr 1fr;gap:6px}canvas{width:100%;display:block}</style><div id=a></div><div id=b></div>
+<script type=module>
+const q = new URLSearchParams(location.search), A = await import('/ordenador-antes/ordenador-abordo.js'), B = await import('/ordenador/ordenador-abordo.js'), datos = await import('/ordenador/datos-malkevnia.js');
+await document.fonts.load('30px VT323');
+for (const [m, n] of [[A, 'a'], [B, 'b']]) { const t = m.init(null, { headless: true, width: 1024, height: 640, data: datos.default || datos, sound: false, boot: q.get('o') ? false : true }); document.getElementById(n).append(t.canvas); window['t' + n] = t; if (q.get('tema')) t.setTheme(q.get('tema')); }
+await new Promise(r => setTimeout(r, q.get('o') ? 200 : 6000));
+for (const o of (q.get('o') || '').split(',').filter(Boolean)) { ta.exec(o); tb.exec(o); await new Promise(r => setTimeout(r, 1500)); }
+window.listo = true;
+</script>

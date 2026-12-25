@@ -445,19 +445,23 @@ export function init(escena, sitio = {}, opciones = {}) {
   /* ================================================================ fuentes y arranque */
   let enlace = null;
   async function fuentes() {
-    if (!o.fuentes || !document.fonts) return; if (!document.fonts.check('600 20px Caveat') || ![...document.fonts].some((f) => /Caveat/.test(f.family))) { enlace = document.createElement('link'); enlace.rel = 'stylesheet'; enlace.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap'; const ok = new Promise((r) => { enlace.onload = enlace.onerror = r; }); document.head.append(enlace); await Promise.race([ok, new Promise((r) => setTimeout(r, 2500))]); }
-    await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 4000))]);
+    // `document.fonts.check` no vale para saber si está: le pregunta también al sistema, y en Windows la página esperaba hasta un segundo la respuesta
+    if (!o.fuentes || !document.fonts) return; if (![...document.fonts].some((f) => /Caveat/.test(f.family))) { enlace = document.createElement('link'); enlace.rel = 'stylesheet'; enlace.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap'; const ok = new Promise((r) => { enlace.onload = enlace.onerror = r; }); document.head.append(enlace); await Promise.race([ok, espera(2500)]); }
+    await Promise.race([Promise.allSettled(['600 40px Caveat', '700 40px Caveat', `700 40px Orbitron`, `800 40px Orbitron`, `600 40px "Exo 2"`, `700 40px "Exo 2"`, `800 40px "Exo 2"`, `500 20px "JetBrains Mono"`].map((f) => document.fonts.load(f))), espera(4000)]);
   }
   const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   // Recorre un generador sin tener al navegador parado más de una décima de fotograma largo cada vez
   const andar = async (g) => { let t0 = performance.now(); for (;;) { const r = g.next(); if (r.done) return vivo; if (r.value != null) o.progreso?.(Math.min(0.99, r.value)); if (!o.sincrono && performance.now() - t0 > 8) { await respiro(); t0 = performance.now(); } if (!vivo) return false; } };
-  // Los papeles y las portadas se pintan una sola vez, al final, cuando ya han llegado las letras. Si la red va lenta no se espera por ellas: se repasan después
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Los papeles y las portadas se pintan una sola vez, cuando ya han llegado las letras. Mientras el otro hilo siga con las texturas no hay prisa y se las espera;
+  // después, tres segundos más. Si aun así no están, se pintan con lo que haya y se repasan cuando lleguen: con letras del sistema, así que mejor que no pase
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
-  const obrasListas = async () => { const bien = await Promise.race([mat.obras.listas, new Promise((r) => setTimeout(r, 8000, false))]); if (!bien && vivo) { mat.obras.seRinde(); await andar(mat.obras.aqui()); } return vivo; };
+  const obrasListas = async () => { if (!await mat.obras.listas && vivo) await andar(mat.obras.aqui()); return vivo; };
   const listo = (async () => {
     let letras = false; const conFuentes = fuentes().then(() => { letras = true; }, () => { letras = true; });
-    if (!await andar(montar())) return null; await Promise.race([conFuentes, new Promise((r) => setTimeout(r, 1500))]); const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obrasListas()) return null; o.progreso?.(1); emitir('listo', null); return api;
+    if (!await andar(montar())) return null; const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
+    const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obras) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
     version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,

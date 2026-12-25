@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { init } from './modulos/camarote/camarote.js';
+import * as Camarote from './modulos/camarote/camarote.js'; const { init } = Camarote;
 import * as Ord from './modulos/ordenador-abordo/ordenador-abordo.js';
 import datos from './modulos/ordenador-abordo/datos-malkevnia.js';
 const q = new URLSearchParams(location.search);
@@ -16,6 +16,8 @@ const cam = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 200)
 scene.add(new THREE.HemisphereLight(0x9d8cff, 0x120c22, .55)); scene.add(new THREE.AmbientLight(0x6050a0, .35));
 const l = new THREE.PointLight(new THREE.Color(0xe0a8ff).lerp(new THREE.Color(0xffffff), .55), 22, 0, 1.6); l.position.set(0, 2.65, 0); scene.add(l);
 const player = { x: 0, z: 2.6, yaw: 0, pitch: 0 }; window.player = player; window.eventos = [];
+// ?adelanta=<calidad>[&tras=<ms>]: las texturas se encargan antes de montar la sala, como hace la nave
+if (q.get('adelanta')) { Camarote.adelantar?.({ calidad: q.get('adelanta') }); await new Promise((r) => setTimeout(r, +(q.get('tras') || 0))); }
 const t0 = performance.now();
 if (q.get('horno')) await window.__h;
 const C = init(scene, { width: +(q.get('w') || 9), depth: +(q.get('d') || 7.5) }, { camera: cam, renderer, calidad: q.get('calidad') || 'alta', ordenador: { init: Ord.init, datos, ROOMS: Ord.ROOMS }, alTecho: (f) => { l.intensity = 22 * f; }, emitir: (e, d) => eventos.push([e, d]), suspender() { eventos.push('suspender'); }, reanudar() { eventos.push('reanudar'); }, irASala: q.get('nave') ? (id) => eventos.push('ir ' + id) : null });
