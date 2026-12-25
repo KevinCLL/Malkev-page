@@ -3,8 +3,8 @@
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
-/** Apunta en el navegador cuándo acaba cada parte de la entrada, para medirla desde fuera: performance.getEntriesByType('mark'), las que empiezan por «paseo:». */
-export const marca = parte => { try { performance.mark('paseo:' + parte); } catch { /* sin medidas */ } };
+/** Apunta en el navegador cuándo acaba cada parte de la entrada, para medirla desde fuera: performance.getEntriesByType('mark'), las que empiezan por «paseo:» (o por «vuelo:»). */
+export const marca = (parte, viaje = 'paseo') => { try { performance.mark(viaje + ':' + parte); } catch { /* sin medidas */ } };
 
 /**
  * Para `getContext('2d', …)`: que el lienzo lo pinte el procesador. Con la tarjeta, el navegador compila programas suyos, que esperan detrás de todos los del paseo

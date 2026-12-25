@@ -518,7 +518,7 @@ export default {
     function lienzo(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
     /** Lienzo a resolución física con el origen en (ax, ay). */
     function sprite(w, h, ax, ay, pintar) {
-      const c = lienzo(w * E, h * E), g = c.getContext('2d');
+      const c = lienzo(w * E, h * E), g = c.getContext('2d', { willReadFrequently: true });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
       g.setTransform(E, 0, 0, E, 0, 0);
       g.translate(ax, ay);
       pintar(g);
@@ -532,7 +532,7 @@ export default {
     for (let d = 0; d < 4; d++) {
       const vert = d % 2 === 0, cw = vert ? 78 : 28, ch = vert ? 28 : 78, cols = vert ? 4 : 12;
       const ax = d === 1 ? 17 : d === 3 ? 11 : 39, ay = d === 0 ? 11 : d === 2 ? 17 : 39;
-      const c = lienzo(cols * cw * E, NK / cols * ch * E), g = c.getContext('2d');
+      const c = lienzo(cols * cw * E, NK / cols * ch * E), g = c.getContext('2d', { willReadFrequently: true });
       for (let k = 0; k < NK; k++) {
         const r = RK0 + k * PK;
         g.setTransform(E, 0, 0, E, ((k % cols) * cw + ax) * E, (Math.floor(k / cols) * ch + ay) * E);
@@ -660,7 +660,7 @@ export default {
 
     // ---------- nebulosas en espiral, una por canción
     const nebulosas = CANCIONES.map((c, q) => {
-      const n = 256, l = lienzo(n, n), g = l.getContext('2d');
+      const n = 256, l = lienzo(n, n), g = l.getContext('2d', { willReadFrequently: true });
       g.translate(n / 2, n / 2);
       for (let b = 0; b < 2; b++) for (let k = 0; k < 42; k++) {
         const u = k / 41, a = b * Math.PI + u * 4.6 + (hash(k * 3.1 + b * 17 + q) - 0.5) * 0.6;
