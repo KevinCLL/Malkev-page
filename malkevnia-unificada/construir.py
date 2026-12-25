@@ -227,6 +227,33 @@ PARCHES = [
     # El panel se abría desplazado hasta su botón de cerrar: en un móvil tumbado empezaba por la mitad del texto.
     ('index.html', "mobileCtl?.setEnabled(false); $('pClose').focus();\n", "mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });\n",
      'los paneles de la nave se abren por el principio'),
+    # Los libros de la biblioteca (entregas/luz-comun, del hilo de la sala de máquinas).
+    ('modulos/libreria-3d/libreria-3d.js', """function parchear(mat, modo, uTiempo, holo) {
+  mat.onBeforeCompile = sh => {
+""",
+     """// Los tres lados comparten programa (en Windows cada uno tarda medio segundo en compilarse): cuál es lo dice uCara.
+const CARAS = { portada: 0, lomo: 1, cantos: 2 };
+function parchear(mat, modo, uTiempo, holo) {
+  const uCara = { value: CARAS[modo] };
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uCara = uCara;
+""",
+     'los tres lados de un libro (portada, lomo y cantos) comparten programa: en Windows, cada uno tarda medio segundo en compilarse'),
+    ('modulos/libreria-3d/libreria-3d.js', 'attribute vec4 aPortada;${holo ?',
+     'attribute vec4 aPortada;\nuniform float uCara;${holo ?',
+     'lo mismo: qué lado es'),
+    ('modulos/libreria-3d/libreria-3d.js', """  ${modo === 'portada' ? 'vMapUv = mix(aPortada.xy, aPortada.zw, uv);'
+    : modo === 'lomo' ? 'vec4 rr = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix(rr.xy, rr.zw, uv);'
+    : 'vMapUv = vec2(uv.x * length(instanceMatrix[0].xyz) / 0.05, uv.y);'}
+""",
+     """  if (uCara < 0.5) vMapUv = mix(aPortada.xy, aPortada.zw, uv);
+  else if (uCara < 1.5) { vec4 rr = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix(rr.xy, rr.zw, uv); }
+  else vMapUv = vec2(uv.x * length(instanceMatrix[0].xyz) / 0.05, uv.y);
+""",
+     'lo mismo: de dónde sale la imagen de cada lado'),
+    ('modulos/libreria-3d/libreria-3d.js', "  mat.customProgramCacheKey = () => `lib3d21-${modo}-${holo ? 'holo' : 'solido'}`;",
+     "  mat.customProgramCacheKey = () => `lib3d22-${holo ? 'holo' : 'solido'}`;",
+     'lo mismo: una sola clave'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
@@ -308,9 +335,8 @@ def parchear_index(html: str) -> str:
     m = re.search(r'<script type="importmap">.*?</script>', html, re.S)
     if not m:
         sys.exit('index.html de la nave sin importmap: no sé dónde insertar la capa')
-    # muestrario.js no importa nada: corre mientras se descarga lo demás
     insercion = (f'\n{marca}\n<link rel="stylesheet" href="unificada/estilo.css">\n'
-                 '<script type="module" src="unificada/muestrario.js"></script>\n<script type="module" src="unificada/previo.js"></script>\n')
+                 '<script type="module" src="unificada/previo.js"></script>\n')
     html = html[:m.end()] + insercion + html[m.end():]
     # documento completo para servirlo fuera del visor de Artifacts (sin modo quirks)
     if not re.match(r'\s*<!doctype', html, re.I):
@@ -388,7 +414,7 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
             pedir(mapa['three/addons/'] + d, False)
     nave = (dist / 'integracion.js').read_text(encoding='utf-8')
     suyos = [x for x in re.findall(r"load\('([^']+\.js)'\)", nave.split('const STEPS')[0]) if 'controles-moviles' not in x]
-    seguir(['unificada/muestrario.js', 'unificada/previo.js', 'modulos/rendimiento/rendimiento.js', 'integracion.js', *suyos, 'unificada/capa.js'], False)
+    seguir(['unificada/previo.js', 'modulos/rendimiento/rendimiento.js', 'integracion.js', *suyos, 'unificada/capa.js'], False)
     ext = (dist / 'unificada' / 'extensiones.js').read_text(encoding='utf-8')
     entradas = [os.path.normpath(os.path.join('unificada', e)) for ln in ext.splitlines() if not ln.strip().startswith('//') for e in re.findall(r"entrada:\s*'([^']+)'", ln)]
     seguir(entradas, True)

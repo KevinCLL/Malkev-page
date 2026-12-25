@@ -23,7 +23,8 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
     pausa.cerrar();
     if ($('panel') && !$('panel').hidden) $('pClose')?.click();
     // el botón de salir de un viaje de la nave base no existe hasta que ha cargado: se insiste
-    await hasta(() => modos.actual === 'nave' || salir(), 20000);
+    // El modo cambia antes de que el viaje se dé por cerrado, y hasta entonces no hace caso si se le pide otro sitio suyo: eran 20 s en negro
+    if (await hasta(() => modos.actual === 'nave' || salir(), 20000)) { await Promise.race([modos.cerrado, espera(1000)]); await espera(0); }
     // la cinemática devuelve los mandos un momento después de cambiar de modo
     await hasta(() => !raiz.classList.contains('mk-cine') || raiz.classList.contains('mk-cine-sale'), 4000);
     for (let i = 0; i < 4 && hayModal(); i++) { tecla(); await espera(120); }
@@ -38,7 +39,11 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
       const sitio = d.sala && M.layout?.rooms?.find(r => r.id === d.sala)?.spawn;
       if (sitio) { M.teleport(sitio.x, sitio.z, sitio.yaw); M.player.pitch = 0; await hasta(() => N.lastRoom?.id === d.sala, 1500); }
       // el panel es para decir que no se ha podido abrir; las recreativas se juegan en su sala, sin salir de la nave
-      else { cumplir(d); if (!d.plano) await hasta(() => modos.actual !== 'nave' || !$('panel').hidden || (d.modo === 'recreativas' && N.lastRoom?.id === 'recreativa'), 20000); }
+      // `entro`: con la página ocupada, un Esc llega antes que la mirada siguiente, y al volver a mirar ya se está otra vez en la nave: eran 20 s en negro
+      else {
+        let entro = false; const no = M.bus.on('mode', m => { entro ||= m?.mode !== 'nave'; });
+        cumplir(d); if (!d.plano) await hasta(() => entro || !$('panel').hidden || (d.modo === 'recreativas' && N.lastRoom?.id === 'recreativa'), 20000); no();
+      }
       await espera(120);
     } finally { raiz.classList.remove('mk-negro'); }
   };

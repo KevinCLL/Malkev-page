@@ -46,7 +46,6 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 | fichero | qué hace |
 |---|---|
 | `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA` y lee el destino del enlace. |
-| `muestrario.js` | Lo primero que corre. Chrome compila programas suyos para pintar lienzos 2D, y caían todos recién embarcado. Aquí se le pide, nada más abrirse la página, un dibujo de cada clase que usa la nave. Solo la primera vez. Tiene que ser corto, porque la nave no crea su lienzo 3D hasta que acaba. Los paneles se ensayan en `paneles.js`. |
 | `letras.js` | Pide en otro hilo las letras del sistema y los signos que las nuestras no traen: en Windows la página esperaba parada de 0,5 a 2,5 s cada vez. |
 | `lienzos.js` | Un lienzo 3D que cambia de tamaño no sale vacío ni un fotograma. Y mientras se carga, los lienzos 2D los pinta el procesador, porque la tarjeta está compilando y los haría esperar; el que se repinta sin parar a bordo pide `willReadFrequently: false`. |
 | `capa.js` | La capa en sí: API pública ampliada, HUD, pausa, carga, audio, calidad, modos a pantalla completa (`M.modos.entrar`), enlaces, puente con la web y cargador de extensiones. Con la nave v4 no imita eventos: la nave ya emite todos los del contrato. Durante un viaje pone la clase `mk-fuera` en `<html>`, para que la hoja de estilo pare lo que nadie ve. |
@@ -139,6 +138,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   `node humo/quien-llama.cjs <función>` quién pide lo que tarda, y `node humo/traza-arranque.cjs URL [--tarjeta]` lo mismo con lo del navegador.
 - Pulsar dos veces seguidas lo que abre o cierra un viaje: `node humo/doble.cjs URL [caso…]`. Con las teclas y el ratón de verdad, mira que se abra uno
   solo, que al volver no quede ninguno detrás y que la pantalla no esté en negro.
+- De un viaje a otro con los enlaces de la web (`Malkevnia.ir`): `node humo/visita.cjs URL --preset bajo --guion humo/guiones/de-viaje-a-viaje.cjs`. Mira que se abra, que la
+  pantalla no se quede en negro y que el ratón no lo tenga la nave. También al mismo viaje y nada más salir de él, que es cuando fallaba.
 - Embarcar con un destino en la dirección (`#camarote`, `#universo-izaro`…): `node humo/destino.cjs URL [enlace…]` mira que la pantalla se ponga en negro en el
   acto, que no se vea antes el puente y que se abra ya en su sitio. Con `CINE=1`, lo mismo con la cinemática por delante.
 - Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la
