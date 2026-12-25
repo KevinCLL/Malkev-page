@@ -7,6 +7,8 @@ máquina y perfil del navegador vacío cada vez.
 
 - `servidor.mjs`: sirve la nave con el parche por encima, como la sirve la web.
 - `sonda.js`: se mete en la página y cronometra lo que la hace esperar a la tarjeta gráfica.
+- `traza.mjs`: por qué no hay imagen. Graba todo Chrome durante la primera visita y, para cada hueco sin fotogramas, dice qué tarea larga había en cada
+  hilo, qué órdenes tenían parada a la tarjeta y cuántos sombreadores se compilaban a la vez. Los casos se escriben como en `medir.mjs`.
 - `tareas.mjs`: con `medir.mjs --perfil 100`, qué código hay detrás de cada tarea de la carga que pase de 100 ms seguidos.
 - `guardado.mjs`: cuántos sombreadores compilados tiene guardados Chrome en un perfil.
 - `sombreadores.mjs`: compila los sombreadores de la nave sin la nave (la lista es `sombreadores-ultra.json`). Dice cuánto cuesta cada
@@ -19,11 +21,18 @@ máquina y perfil del navegador vacío cada vez.
 
 Lo que se está probando, cada cosa en una carpeta que se pone por encima de la nave (`--caso nombre=una+otra`; manda la última):
 
-- `grab/`, sobre la 1.9.2: lo que los módulos dibujan en lienzos 2D mientras se carga se apunta y lo pinta otro hilo (`unificada/grabadora.js` y
-  `pintor.js`). A la página le vuelven los píxeles tal como los quiere la tarjeta. También guarda de una visita a otra lo que mide cada texto. Solo se
-  abre con más de cuatro núcleos; con `?grabadora=1` se abre siempre y con `?grabadora=0`, nunca:
-  `--caso "sin=carga/grab?intro=0&grabadora=0" --caso "con=carga/grab?intro=0&grabadora=1"`. La terminal del camarote, además, deja de dibujarse
-  cuando nadie la ve.
+- `luz/`, sobre la 1.9.4: la iluminación 2.6.0, con un programa común para casi todos los materiales. Es del hilo de la sala de máquinas
+  (`temporal/luz-comun/encima/`, en su rama) y va en la próxima versión. Aquí está porque lo demás se mide con ella puesta.
+- `todo/`, encima de `luz/`: lo de este hilo, junto.
+  - `unificada/gemelos.js` y `horno/gemelos.json`: los sombreadores de la nave van escritos con ella y se piden en cuanto existe su lienzo. Con
+    `?gemelos=0` no se piden y con `?gemelos=todos` se piden de golpe.
+  - `unificada/letras.js`: las letras de la web se piden al abrir la página. A mitad de la compilación no llegaban, y cada sala las esperaba 2,5 s.
+  - `unificada/arranque.js` y la iluminación: las paredes y los suelos se piden nada más nacer la nave, y se hacen con un tercio menos de trabajo.
+  - `unificada/grabadora.js` y `pintor.js`: lo que los módulos dibujan en lienzos 2D mientras se carga se apunta y lo pintan otros hilos. Solo se
+    abre con más de cuatro núcleos; con `?grabadora=1` se abre siempre y con `?grabadora=0`, nunca. `&pintores=2` dice cuántos hilos.
+  - Sin `unificada/muestrario.js`: con la 1.9.4 ya no hacía falta y retrasaba el nacimiento de la nave.
+- `gemelos/` y `paredes/`: lo mismo antes de dejar de borrar programas durante la carga. Solo está para comparar.
+- `grab/`, sobre la 1.9.2: la grabadora sola.
 
 Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b.
 
