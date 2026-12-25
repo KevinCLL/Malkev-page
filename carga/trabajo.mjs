@@ -33,24 +33,29 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of vez % 2 ? c
       P.disable = function (que) { if (que !== TIJERA) disable.call(this, que); }; P.scissor = () => {};
       for (const L of [HTMLCanvasElement, window.OffscreenCanvas]) { const g = L.prototype.getContext; L.prototype.getContext = function (...a) { const c = g.apply(this, a); if (c instanceof WebGL2RenderingContext && !vistos.has(c)) { vistos.add(c); enable.call(c, TIJERA); scissor.call(c, 0, 0, 1, 1); } return c; }; }
     });
+    await p.addInitScript(() => { window.__fases = {}; for (const e of ['ready', 'loaded']) addEventListener(`malkevnia:${e}`, () => { window.__fases[e] ??= performance.now(); }); });
     await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
     await p.goto(`http://localhost:${caso.puerto}/index.html?${caso.consulta}`, { waitUntil: 'commit' });
     await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 200_000, polling: 100 });
-    const reloj = await p.evaluate(async () => { await window.Malkevnia.preparada; return performance.now(); });
+    const { lista: reloj, nave = 0, modulos = 0 } = await p.evaluate(async () => { await window.Malkevnia.preparada; const lista = performance.now(); return { lista, nave: window.__fases.ready, modulos: window.__fases.loaded }; });
     const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
-    (caso.visitas[visita - 1] ??= []).push({ total: m.TaskDuration * 1000, js: m.ScriptDuration * 1000, compilar: (m.V8CompileDuration || 0) * 1000, estilos: ((m.LayoutDuration || 0) + (m.RecalcStyleDuration || 0)) * 1000, lista: reloj });
+    (caso.visitas[visita - 1] ??= []).push({ total: m.TaskDuration * 1000, js: m.ScriptDuration * 1000, compilar: (m.V8CompileDuration || 0) * 1000, estilos: ((m.LayoutDuration || 0) + (m.RecalcStyleDuration || 0)) * 1000, nave, modulos, lista: reloj });
     await p.evaluate(() => document.getElementById('go').click()); await p.waitForTimeout(Number(op.espera)); await c.close();
   }
   fs.rmSync(perfil, { recursive: true, force: true });
-  const u = caso.visitas.map((v) => { const x = v.at(-1); return `${Math.round(x.total)} (JS ${Math.round(x.js)}, compilar ${Math.round(x.compilar)}, lista ${(x.lista / 1000).toFixed(1)} s)`; });
+  const u = caso.visitas.map((v) => { const x = v.at(-1); return `${Math.round(x.total)} (nave ${(x.nave / 1000).toFixed(1)}, módulos ${(x.modulos / 1000).toFixed(1)}, lista ${(x.lista / 1000).toFixed(1)} s)`; });
   console.log(`${caso.nombre.padEnd(10)} vuelta ${vez}  ${u.join(' · ')}`);
 }
 const media = (l) => { const s = [...l].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const seg = (ms) => (ms / 1000).toFixed(2).replace('.', ',');
+// la diferencia de cada vuelta con la misma vuelta del primer caso: la mediana y en cuántas gana. Una máquina de GitHub se queda a veces parada varios segundos, y
+// una sola vuelta así tuerce cualquier media
+const frente = (a, b) => { const d = a.map((x, i) => x.lista - b[i].lista), m = media(d); return `${m > 0 ? '+' : ''}${seg(m)} (antes en ${d.filter((x) => x < 0).length} de ${d.length})`; };
 console.log(`\nMedianas, en ms de procesador del hilo de la página hasta que la nave está lista${op.veces > 1 ? ` (${op.veces} vueltas)` : ''}`);
-console.log('caso        visita   trabajo  frente al primero       JS  compilar  estilos   lista');
+console.log('caso        visita   trabajo  frente al primero       JS  estilos    nave  módulos   lista  frente al primero, vuelta a vuelta');
 for (let v = 0; v < Number(op.visitas); v++) for (const c of casos) {
   const de = (k, x = c) => media(x.visitas[v].map((r) => r[k])), base = de('total', casos[0]);
-  console.log(`${c.nombre.padEnd(12)}${String(v + 1).padEnd(9)}${String(Math.round(de('total'))).padStart(7)}${(c === casos[0] ? '' : `${Math.round(de('total') - base)} (${((de('total') / base - 1) * 100).toFixed(1).replace('.', ',')} %)`).padStart(20)}${String(Math.round(de('js'))).padStart(9)}${String(Math.round(de('compilar'))).padStart(10)}${String(Math.round(de('estilos'))).padStart(9)}${(de('lista') / 1000).toFixed(2).replace('.', ',').padStart(8)}`);
+  console.log(`${c.nombre.padEnd(12)}${String(v + 1).padEnd(9)}${String(Math.round(de('total'))).padStart(7)}${(c === casos[0] ? '' : `${Math.round(de('total') - base)} (${((de('total') / base - 1) * 100).toFixed(1).replace('.', ',')} %)`).padStart(20)}${String(Math.round(de('js'))).padStart(9)}${String(Math.round(de('estilos'))).padStart(9)}${seg(de('nave')).padStart(8)}${seg(de('modulos')).padStart(9)}${seg(de('lista')).padStart(8)}${(c === casos[0] ? '' : frente(c.visitas[v], casos[0].visitas[v])).padStart(28)}`);
 }
 if (op.json) fs.writeFileSync(op.json, JSON.stringify(casos.map(({ nombre, visitas }) => ({ nombre, visitas }))));
 process.exit(0);
