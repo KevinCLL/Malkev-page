@@ -18,6 +18,7 @@ máquina y perfil del navegador vacío cada vez.
 - `trabajo.mjs`: cuánto trabaja la página hasta que la nave está lista, en milisegundos de procesador. Para cambios pequeños, que a reloj no se ven.
 - `uso.mjs`: qué parte del código de cada fichero se usa mientras carga. De ahí sale la lista de `con-pista.mjs`, que hace una capa con esos ficheros
   marcados para que Chrome los compile enteros en otro hilo.
+- `en-casa.mjs`: hace una capa con Three o con las letras dentro de la nave, para ver si dejar de pedirlos a otro servidor adelanta o retrasa la carga.
 - `formas.mjs`: ¿salen las cajas redondas y las copias de `unificada/formas.js` idénticas a las de Three? Las compara bit a bit.
 - `signos.cjs`: qué signos raros (★, −, japonés) dibuja la nave mientras carga, con qué letra y con qué grueso. Son los que tiene que pedir por
   adelantado `unificada/letras.js`.
