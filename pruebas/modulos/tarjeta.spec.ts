@@ -30,7 +30,8 @@ const reiniciar = (nave: Frame) =>
     ventana.devolver = () => tarjeta.restoreContext();
     tarjeta.loseContext();
   });
-const sala = (nave: Frame) => nave.locator('#roomName').textContent();
+/** El rótulo de la sala cambia con el primer fotograma a bordo, que sin tarjeta gráfica puede tardar. */
+const estaEn = (nave: Frame, sala: string) => expect(nave.locator('#roomName')).toHaveText(sala);
 const apuntado = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as { desde: number; abierta: boolean } | null, CLAVE);
 
 test.beforeEach(async ({ page }) => {
@@ -50,7 +51,7 @@ test('en un ordenador, si la tarjeta se reinicia la nave lo cuenta y vuelve sola
   await expect(nave.getByText('La tarjeta gráfica se ha reiniciado…')).toBeVisible();
   await nave.evaluate(() => (window as unknown as Ventana).devolver());
   await expect(nave.locator('[data-viaje=apagon]')).toHaveCount(0, { timeout: 90_000 });
-  expect(await sala(nave)).toBe('Biblioteca');
+  await estaEn(nave, 'Biblioteca');
   expect(await apuntado(page), 'en un ordenador no se apunta nada').toBeNull();
 });
 
@@ -68,7 +69,7 @@ test.describe('en un móvil', () => {
     await expect(nave.getByRole('button', { name: /^EMBARCAR/ })).toBeVisible({ timeout: 60_000 });
     expect((await apuntado(page))?.desde, 'la visita siguiente va ligera').toBeGreaterThan(0);
     await embarcar(nave);
-    expect(await sala(nave)).toBe('Biblioteca');
+    await estaEn(nave, 'Biblioteca');
     await expect(page).toHaveURL('/biblioteca');
   });
 
