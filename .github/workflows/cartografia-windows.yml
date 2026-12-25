@@ -11,11 +11,11 @@ permissions:
 jobs:
   medir:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        parte: [nave, esperas, exoticos, negros-ahora, mudos-nave, mudos-carto]
+        parte: [nave, cruce, esperas]
     defaults:
       run:
         shell: bash
