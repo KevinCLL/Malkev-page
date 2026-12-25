@@ -7,6 +7,7 @@
 //   npm run recorrido -- superficie --mundo vergel--rocio --viaje 40    baja a ese planeta y lo recorre un minuto
 //   npm run recorrido -- --web http://…  --salida carpeta  --sin-ventana  --pantalla 3440x1440  --calidad ultra  --sin-perfil
 //   npm run recorrido -- paseo --visitante carpeta      guarda ahí lo que guarde el navegador: con la misma, es quien vuelve otro día
+//   npm run recorrido -- paseo --prisa               lo pide nada más llegar a la esclusa, sin darle tiempo a irse preparando
 //
 // La ventana se mueve sola y no captura el ratón. Lo que falsea la medida es taparla entera, minimizarla o jugar a algo a la vez.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, salida: { type: 'string', default: 'recorrido' }, 'sin-ventana': { type: 'boolean' }, pantalla: { type: 'string', default: '1920x1080' },
-    calidad: { type: 'string' }, angle: { type: 'string' }, viaje: { type: 'string', default: '20' }, mundo: { type: 'string' }, 'sin-perfil': { type: 'boolean' }, visitante: { type: 'string' },
+    calidad: { type: 'string' }, angle: { type: 'string' }, viaje: { type: 'string', default: '20' }, mundo: { type: 'string' }, 'sin-perfil': { type: 'boolean' }, visitante: { type: 'string' }, prisa: { type: 'boolean' },
   },
 });
 const VIAJES = ['superficie', 'universo', 'vuelo', 'sistema', 'orbitas', 'atlas', 'paseo', 'museo'];
@@ -140,9 +141,10 @@ async function pasear(ms) {
   }
   await p.keyboard.up('ShiftLeft'); await p.keyboard.up('KeyW');
 }
-const entradas = [];
+const entradas = [], DESDE = { paseo: 'esclusa' }; // el paseo se va preparando mientras el capitán está en la esclusa
 async function viaje(id) {
   await p.evaluate(() => window.Malkevnia.irASala('puente')); await esperar(2500); await recoger();
+  if (DESDE[id]) { await p.evaluate((sala) => window.Malkevnia.irASala(sala), DESDE[id]); await esperar(op.prisa ? 200 : 3500); }
   await p.evaluate(() => { // el universo sigue preparándose con la cortina ya abierta: cuándo se ve la nave, cuándo salta y cuándo llega
     const P = window.__piloto; P.extra = {}; P.listo = null;
     addEventListener('malkevnia:modeready', (e) => {

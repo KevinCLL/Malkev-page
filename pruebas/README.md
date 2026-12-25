@@ -116,6 +116,7 @@ npm run recorrido                      # la nave entera, los menús y los viajes
 npm run recorrido -- salas menus       # solo esas partes, o un viaje: universo, paseo…
 npm run recorrido -- superficie --mundo vergel--rocio --viaje 40   # un minuto andando por ese planeta
 npm run recorrido -- paseo --visitante carpeta   # y otra vez con la misma carpeta: quien vuelve otro día
+npm run recorrido -- paseo --prisa     # sin los tres segundos en la esclusa, que es donde el paseo se va preparando
 ```
 
 Lo más parecido a sentarse delante. Abre una ventana, embarca y anda sola de sala en sala: cruza las puertas, mira
