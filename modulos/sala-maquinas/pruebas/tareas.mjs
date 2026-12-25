@@ -6,6 +6,7 @@
 // --linea: además, cada tantos milisegundos, cuánto trabajó la página y para quién
 // --hasta: la fase del arranque en la que se para (al final si no se dice); «sombreadores» se salta la vuelta por las salas, que es casi todo dibujar
 // --de: enseña además, tarea a tarea, lo que pasa dentro de los ficheros cuya ruta lleva ese texto
+// --total: todo el trabajo de la página, no solo el de las tareas largas, repartido por módulo; con --de, también por función
 // --hilos: cuándo nace cada hilo auxiliar, cuándo contesta por primera vez y cuándo por última, y de qué fichero es; y las marcas (performance.mark) de la página
 // --lento: lo que tarda en ponerse el hilo de fuera.js, para ver qué hace la sala en una máquina ahogada
 // Dibuja recortado a un píxel, para que pintar por software no tape lo demás, y con la compilación en paralelo encendida, como en Windows.
@@ -85,6 +86,17 @@ if (op('linea', '')) {
   for (const { t, dt, n } of muestras) { const k = Math.floor((t - t0) / 1000 / paso); if (!casillas.has(k)) casillas.set(k, new Map()); if (n && !/^\((idle|root)\)$/.test(n.f.functionName)) suma(casillas.get(k), /^\(program\)$/.test(n.f.functionName) ? '(navegador)' : /garbage/.test(n.f.functionName) ? '(basura)' : mod(duenyo(n)), dt / 1000); }
   console.log(`\nLÍNEA DE TIEMPO (cada ${paso} ms; módulos de ${(m.desde / 1000).toFixed(2)} a ${((m.desde + m.ms) / 1000).toFixed(2)} s)`);
   for (const [k, por] of [...casillas].sort((x, y) => x[0] - y[0])) { const s = [...por.values()].reduce((x, y) => x + y, 0); console.log(`${(k * paso / 1000).toFixed(2).padStart(6)} s ${String(Math.round(s / paso * 100)).padStart(4)} %  ${top(por, 5).filter(x => x[1] > paso * .04).map(([q, v]) => `${q} ${v.toFixed(0)}`).join(' · ')}`); }
+}
+if (a.includes('--total')) {
+  const fin = t0 + res.lista * 1000, por = new Map(), dentro = new Map(), sola = new Map(); let todo = 0;
+  for (const { t, dt, n } of muestras) {
+    if (t > fin || !n || /^\((idle|root)\)$/.test(n.f.functionName)) continue; const ms = dt / 1000, u = duenyo(n); todo += ms;
+    suma(por, /^\(program\)$/.test(n.f.functionName) ? '(navegador)' : /garbage/.test(n.f.functionName) ? '(basura)' : mod(u), ms);
+    if (de && u.includes(de)) { suma(sola, nombre(n), ms); const v = new Set(); for (let q = n; q; q = q.padre) { const k = nombre(q); if (!v.has(k)) { v.add(k); suma(dentro, k, ms); } } }
+  }
+  const lista = (m, n) => top(m, n).map(([k, v]) => `${v.toFixed(0).padStart(7)} ms  ${k}`).join('\n');
+  console.log(`\nTODO EL TRABAJO DE LA PÁGINA, ${todo.toFixed(0)} ms\n${lista(por, 30)}`);
+  if (de) console.log(`\n${de}, CON LO QUE LLAMA CADA FUNCIÓN\n${lista(dentro, 90)}\n\n${de}, LA FUNCIÓN SOLA\n${lista(sola, 60)}`);
 }
 console.log('\nEN LAS TAREAS LARGAS, POR MÓDULO\n' + top(enTotal, 24).map(([k, v]) => `${v.toFixed(0).padStart(7)} ms  ${k}`).join('\n'));
 console.log('\nFASES\n' + (res.arranque || []).sort((x, y) => x.desde - y.desde).map(f => `${(f.desde / 1000).toFixed(2).padStart(7)} s  ${f.fase}${f.ms ? ` · ${f.ms} ms` : ''}`).join('\n'));
