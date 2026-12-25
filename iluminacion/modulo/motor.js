@@ -14,6 +14,8 @@ import { crearReflejos } from './reflejos.js';
 import { abrirFotos } from './guardado.js';
 import { COMUN, OCTA, ATLAS_REFLEJO, SOMBRAS, ROTO } from './glsl.js';
 import { parchear, quitarParche, tieneParche, asegurarPosMundo, CAPAS } from './parches.js';
+import { juntar, separar, vestirInstancias } from './comun.js';
+import { detalleActual } from './materiales.js';
 
 /* ------------------------------------------------------------------ */
 /* GLSL que se inserta en los materiales                               */
@@ -459,7 +461,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
   });
   const sombras = crearSombras(renderer, scene, plano, luces, U), pantalla = crearPantalla(renderer, scene, U), reflejos = crearReflejos(renderer, scene, plano, luces, U);
 
-  const est = { n: 2, r: {}, familia: '', cuadro: 0, tEscaneo: 0, tGI: 0, gi: 1, activo: true, mallas: new Set(), t: 0, hijos: -1, nuevos: 0, tNuevo: 0, tHorno: 0, guardada: false, auto: o.autoHorno !== false };
+  const est = { n: 2, r: {}, familia: '', detalle: 2, juntos: true, cuadro: 0, tEscaneo: 0, tGI: 0, gi: 1, activo: true, mallas: new Set(), t: 0, hijos: -1, nuevos: 0, tNuevo: 0, tHorno: 0, guardada: false, auto: o.autoHorno !== false };
   const pendientes = new Map();          // sala → pasadas de rebote que le faltan
   // Luz rebotada y fotos hechas al construir la nave (guardado.js). Puede ser una promesa: se empieza a leer ya.
   let guardado = null, imagen = null;
@@ -500,7 +502,8 @@ export function crearMotor(renderer, scene, camera, o = {}) {
 	#if defined( RE_Direct ) && defined( OPAQUE )
 		if ( uMotor.y < 0.5 && linearToOutputTexel( vec4( 0.5 ) ).r > 0.6 ) gl_FragColor.rgb = gl_FragColor.rgb * uTonoGana + uTonoSube;
 	#endif`);
-      }, () => 'motor:' + est.familia + (espejo && est.familia === 's' ? 'e' : ''));
+      }, () => 'motor:' + est.familia + (espejo && est.familia === 's' ? 'e' : ''), { vale: () => !espejo || est.familia !== 's' });      // el suelo con espejo, a su aire: es uno solo
+      if (est.juntos) juntar(m);
     } else if (esBrillo(m)) {
       materiales.add(m);
       const fiel = esFiel(m), velo = fiel && m.transparent && m.blending === THREE.NormalBlending && !m.premultipliedAlpha;
@@ -519,7 +522,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
       if (!obj.isMesh || est.mallas.has(obj)) return;
       est.mallas.add(obj); nuevos++;
       const ms = [].concat(obj.material);
-      ms.forEach(parchearMaterial);
+      ms.forEach(parchearMaterial); if (est.juntos) vestirInstancias(obj);
       const m = ms[0]; if (!m || obj.userData.ilumIgnorar) return;
       const opaco = !m.transparent && !m.isShaderMaterial && m.depthWrite !== false && m.blending !== THREE.AdditiveBlending;
       if (!opaco) return;
@@ -541,7 +544,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     est.n = n; est.r = r; U.uMotor.value.x = n;
     const fam = n >= 2 ? 's' : r.sombras || r.sondasReflejo ? 'm' : 'b';
     luces.conCeldas = fam !== 's';
-    if (fam !== est.familia) { est.familia = fam; for (const m of materiales) m.needsUpdate = true; }
+    if (fam !== est.familia || detalleActual() !== est.detalle) { est.familia = fam; est.detalle = detalleActual(); for (const m of materiales) { if (est.juntos) juntar(m); m.needsUpdate = true; } }
     luces.maxPorSala = [5, 8, 12, 16][n];
     if (r.sombras) {
       const h = Math.max(1, r.lucesSombra), t = r.tamSombra;
@@ -656,6 +659,8 @@ export function crearMotor(renderer, scene, camera, o = {}) {
       const im = [...sondas.internos, ...(reflejos.activo ? reflejos.internos : []), ...(est.r.ao ? pantalla.internos : [])];
       return [...im.map(material => ({ material, tipo: 'imagen' })), ...(est.r.ao || sombras.activo ? [{ material: est.r.ao ? pantalla.matProf : sombras.matProf, tipo: 'mallas' }] : [])];
     },
+    /** Que los materiales compartan programa (así se queda) o que cada uno tenga el suyo, para comparar. Devuelve cuántos cambian. */
+    juntar(si = true) { est.juntos = si; let n = 0; for (const m of materiales) { const v = m.version; if (si) juntar(m); else separar(m); if (m.version !== v) n++; } return n; },
     /** Obliga a rehacer el rebote y las fotos (por ejemplo tras montar muebles). */
     invalidar() { return hornear({ forzar: true }); },
     set intensidadGI(v) { est.intensidadGI = v; if (sondas.listo) U.uRejilla.value.w = v; }, get intensidadGI() { return est.intensidadGI ?? 1; },

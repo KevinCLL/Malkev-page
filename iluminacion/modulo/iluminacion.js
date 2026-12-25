@@ -21,7 +21,7 @@ import { crearAire, holograma, polvo, volumetricos } from './volumetricos.js';
 import { NIVELES, RASGOS, nivel, nombreNivel, rasgos } from './niveles.js';
 import { U, CAPAS, parchear, quitarParche, tieneParche, asegurarPosMundo, cadaMaterial, esPBR } from './parches.js';
 
-export const VERSION = '2.5.4';
+export const VERSION = '2.6.0';
 
 const motores = new Map();          // escena → pipeline
 let ultima = null;
@@ -60,7 +60,7 @@ export function setupPipeline(renderer, scene, camera, tier = 'alto', opts = {})
   materiales.setNivel(p.nivel);
   motor = crearMotor(renderer, scene, camera, opts);
   p.registrar({
-    setNivel(n, r) { ras = r; motor.setNivel(n, r); materiales.setNivel(n); },
+    setNivel(n, r) { ras = r; materiales.setNivel(n); motor.setNivel(n, r); },
     actualizar(t, d) { dt = d; materiales.actualizar(t); },
     antesDeRender(_r, _s, cam, _p, modo) {
       const q = p.perfilActual;

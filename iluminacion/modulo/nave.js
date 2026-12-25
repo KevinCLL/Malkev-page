@@ -5,6 +5,7 @@ import { crearPlano } from './plano.js';
 import { materiales } from './materiales.js';
 import { mediaTextura } from './sondas.js';
 import { quitarParche, tieneParche } from './parches.js';
+import { loSuyo } from './comun.js';
 
 export const SOL_NAVE = { dir: new THREE.Vector3(0.85, 0.22, 0.48), color: 0xffe9d2, intensidad: 4.4 };
 // qué receta le toca a cada material compartido de la nave (M.materiales)
@@ -52,8 +53,8 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitar(m)); return; }
     if (!m.isMeshStandardMaterial || obra.has(m) || m.userData.ilumTipo || m.userData.ilumIgnorar || m.userData.ilumCristal || Object.values(mats).includes(m)) return;
     const antes = { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness };
-    const conMapa = m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.vertexColors || m.roughness < .15;
-    if (!m.map && !m.transparent) { const l = luma(m.color); if (l < .03) m.color.lerp(new THREE.Color(.034, .028, .055), Math.min(1, (.03 - l) / .03 * .8)); }
+    const suyo = loSuyo(m), conMapa = suyo.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || suyo.emissiveMap || suyo.vertexColors || m.roughness < .15;
+    if (!suyo.map && !m.transparent) { const l = luma(m.color); if (l < .03) m.color.lerp(new THREE.Color(.034, .028, .055), Math.min(1, (.03 - l) / .03 * .8)); }
     if (!conMapa && !m.transparent && !m.isMeshPhysicalMaterial) {
       if (m.metalness >= .45) materiales.texturizar(m, 'cepillado', { normal: .7 });
       else materiales.texturizar(m, 'laminado', { normal: .8 });
