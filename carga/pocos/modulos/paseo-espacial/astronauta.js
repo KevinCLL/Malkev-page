@@ -53,7 +53,9 @@ export function piezasTraje(calidad = 'alta', { celda } = {}) {
   };
 }
 
-export const materialVisor = () => new THREE.MeshStandardMaterial({ color: 0xc58a4a, metalness: 1, roughness: 0.05, envMapIntensity: 1.5 });
+// Dorado, con barniz y un punto de irisado. `liso`, para los trajes colgados en la esclusa: dentro de la nave refleja lo mismo, y no pide un programa entero para él.
+export const materialVisor = (liso = false) => (liso ? new THREE.MeshStandardMaterial({ color: 0xc58a4a, metalness: 1, roughness: 0.05, envMapIntensity: 1.5 })
+  : new THREE.MeshPhysicalMaterial({ color: 0xc58a4a, metalness: 1, roughness: 0.07, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.7, iridescenceIOR: 1.6 }));
 
 /**
  * Traje vacío de pie, como cuelga en la taquilla: { geo, geoVisor, alto }. Suelas en y = 0, mira a +Z.

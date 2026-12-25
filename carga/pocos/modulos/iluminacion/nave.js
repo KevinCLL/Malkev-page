@@ -119,7 +119,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
       for (const q of luminosos) q.m.emissiveIntensity = hdr ? q.hdr : q.sdr;
     },
     revisar,
-    deshacer() { for (const f of deshacer.splice(0).reverse()) { try { f(); } catch (e) { console.warn('[iluminación] deshacer', e); } } for (const q of porClave.values()) q.dispose(); vidrio.dispose(); },
+    deshacer() { for (const f of deshacer.splice(0).reverse()) { try { f(); } catch (e) { console.warn('[iluminación] deshacer', e); } } for (const q of [...porClave.values(), ...dobles.values(), vidrio]) q.dispose(); },
   };
 }
 export { mediaTextura };
