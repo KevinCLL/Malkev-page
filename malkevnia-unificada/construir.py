@@ -13,13 +13,17 @@
 
 Con --publicar copia además la build a /mnt/project-files/modulos/nave-unificada/ (la recoge la web Astro)
 y la fuente a /mnt/project-files/malkevnia-unificada/.
+
+Con MALKEVNIA_PIEZAS=<carpeta> las piezas salen de una copia de nave-3d/, universo-3d/, modulos/ y lore/. Mientras se prueba una versión,
+los hilos siguen dejando cosas en la carpeta compartida: con una copia, lo que se prueba y lo que sale es lo mismo.
 No modifica nada en las carpetas de origen.
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-PF = Path('/mnt/project-files')
+COMUN = Path('/mnt/project-files')                       # la carpeta compartida: ahí se deja con --publicar
+PF = Path(os.environ.get('MALKEVNIA_PIEZAS') or COMUN)   # de dónde salen las piezas
 NAVE = PF / 'nave-3d'
 UNIVERSO = PF / 'universo-3d'
 MODULOS = PF / 'modulos'
@@ -213,9 +217,6 @@ PARCHES = [
         '/* ---------- Texturas procedurales ---------- */', '/* ---------- Estructura: suelo, techo, paredes ---------- */', '/* ---------- Luces ---------- */', '/* ---------- Exterior: estrellas, nebulosa, planeta ---------- */',
         '/* ---------- Mobiliario por compartimento ---------- */', '// SALA DE MÁQUINAS', '// BITÁCORA', '// BIBLIOTECA', '/* ---------- Jugador ---------- */')],
     ('index.html', "for (const d of DOORS) {\n  const xs =", "for (const d of DOORS) {\n  await turno();\n  const xs =", 'cada puerta pinta sus dos carteles'),
-    ('modulos/recreativas/sala-recreativa.js', "    encargo = 0;\n    if (cerrada) return;\n",
-     "    encargo = 0;\n    if (cerrada) return;\n    if ((globalThis.Malkevnia?.modos?.actual || 'nave') !== 'nave') { encargo = enRato(faena); return; }   // de viaje no se prepara nada: sigue a la vuelta\n",
-     'las recreativas se preparaban por detrás de un viaje recién abierto y le daban tirones (lo mide el hilo del universo)'),
     # La barra de carga de los viajes se movía con `left`, y Chrome tenía que pintarla en cada fotograma: con los sombreadores en cola no salía ninguna imagen (entregas/cortina-de-carga).
     ('modulos/intro/carga.js', "transform-origin:0 50%;transform:scaleX(0);\n", "transform-origin:0 50%;transform:scaleX(0);will-change:transform;\n", 'la barra de los viajes la mueve el compositor'),
     ('modulos/intro/carga.js', "width:22%;left:-22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);\n  animation:mkc-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite}\n@keyframes mkc-brillo{to{left:100%}}",
@@ -226,32 +227,6 @@ PARCHES = [
     # El panel se abría desplazado hasta su botón de cerrar: en un móvil tumbado empezaba por la mitad del texto.
     ('index.html', "mobileCtl?.setEnabled(false); $('pClose').focus();\n", "mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });\n",
      'los paneles de la nave se abren por el principio'),
-    # Crear los juegos pinta en lienzos de la tarjeta: con la nave compilando sombreadores, Chrome pone detrás un programa suyo y nadie recibe
-    # respuesta hasta que se vacía la cola, de 1,5 a 7 s (entregas/camarote-1.9.3). Se empieza cuando la nave está lista.
-    ('modulos/recreativas/sala-recreativa.js', "onEstado = null, aplazar = false,\n", "onEstado = null, aplazar = false, cuando = null,\n",
-     'las recreativas esperan a la nave para crear sus juegos: una promesa nueva, `cuando`'),
-    ('modulos/recreativas/sala-recreativa.js', "  let encargo = 0, cerrada = false, avisar = null;\n", "  let encargo = 0, cerrada = false, avisar = null, faltan = false;\n",
-     'lo mismo: aún no han empezado'),
-    ('modulos/recreativas/sala-recreativa.js', "    if (tareas.length) encargo = enRato(faena); else avisar();\n", "    if (tareas.length) encargo = enRato(faena); else if (!faltan) avisar();\n",
-     'lo mismo: la sala no se da por preparada sin ellos'),
-    ('modulos/recreativas/sala-recreativa.js', "    if (aplazar) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; }));\n",
-     """    const crearJuegos = () => { faltan = false; if (!cerrada) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; })); };
-    if (aplazar && cuando) { faltan = true; Promise.resolve(cuando).then(crearJuegos, crearJuegos); } else if (aplazar) crearJuegos();
-""",
-     'lo mismo: se crean al cumplirse'),
-    ('modulos/recreativas/sala-recreativa.js', "    if (!tareas.length) avisar();\n  });\n", "    if (!tareas.length && !faltan) avisar();\n  });\n",
-     'lo mismo, al final del montaje'),
-    ('modulos/recreativas/montaje.js', "  let quitada = false;\n  const handle = await M.registerModule('recreativa', {\n", """  const naveLista = M.preparada || Promise.race([
-    new Promise(r => addEventListener('malkevnia:loaded', () => queueMicrotask(() => r(M.preparada)), { once: true })),
-    new Promise(r => setTimeout(r, 90000)),   // una nave que no avisa
-  ]);
-
-  let quitada = false;
-  const handle = await M.registerModule('recreativa', {
-""",
-     'lo mismo: cuándo está lista la nave'),
-    ('modulos/recreativas/montaje.js', "casco: false, luces: false, calidad: calidad(), aplazar: true,\n", "casco: false, luces: false, calidad: calidad(), aplazar: true, cuando: naveLista,\n",
-     'lo mismo: se le pasa a la sala'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
@@ -583,11 +558,11 @@ def main():
         print(f'  {k}: {v}')
 
     if a.publicar:
-        destino = MODULOS / 'nave-unificada'
+        destino = COMUN / 'modulos' / 'nave-unificada'
         if destino.exists():
             shutil.rmtree(destino)
         shutil.copytree(dist, destino)
-        fuente = PF / 'malkevnia-unificada'
+        fuente = COMUN / 'malkevnia-unificada'
         fuente.mkdir(exist_ok=True)
         for f in ('CONTRATO.md', 'README.md', 'construir.py'):
             if (AQUI / f).exists():

@@ -398,11 +398,23 @@ export default async function capa(N) {
   };
   const ir = crearIr({ M, N, modos, pausa, hayModal, aBordo: () => !!$('start')?.hidden, cumplir, cambiarDestino: d => { destino = window.MALKEVNIA_DESTINO = d; rotular(); } });
   // Embarcar con un destino: negro en el acto, y se abre ya allí. Antes se veía el puente un momento, se oscurecía y se tardaba medio segundo más.
-  // Como siempre si sale la cinemática (se sabe cuando ya han oído `start` todos), si es el plano o si aún faltan módulos por montar.
-  let montada = false;
-  const alEmbarcar = () => { if (!destino.vacio) queueMicrotask(() => { if (modos.actual === 'intro' || destino.plano || !montada) setTimeout(() => cumplir(destino), 250); else ir(destino); }); };
+  // Como siempre si es el plano o si aún faltan módulos por montar. Si sale la cinemática (se sabe cuando ya han oído `start` todos), a una sala se
+  // va por detrás de ella. Un viaje no se puede abrir ahí debajo, y se acababa en el puente: espera a que termine, salvo que pidan otro sitio antes.
+  let montada = false, trasCine = null;
+  bus.on('mode', d => {
+    if (d?.mode !== 'nave' || !trasCine) return;
+    const seguir = trasCine; trasCine = null; seguir();
+    // acaba bajando la cámara desde el techo del puente, si nadie lleva la vista. Quien va a otro sitio la lleva, solo mientras ella lo mira
+    const P = M.player; if (P.eye == null) { P.eye = 1.65; queueMicrotask(() => { P.eye = undefined; }); }
+  });
+  const embarcar = () => {
+    const cine = modos.actual === 'intro';
+    if (cine) trasCine = () => { if (!destino.sala) ir(destino); };
+    if (cine ? destino.sala : destino.plano || !montada) setTimeout(() => cumplir(destino), 250); else if (!cine) ir(destino);
+  };
+  const alEmbarcar = () => { if (!destino.vacio) queueMicrotask(embarcar); };
   if ($('start')?.hidden) alEmbarcar(); else bus.once('start', alEmbarcar);
-  ampliar(M, { ir, dormir });
+  ampliar(M, { ir: enlace => { trasCine = enlace && modos.actual === 'intro' ? () => {} : null; return ir(enlace); }, dormir });
 
   /* ---------- puente con la web ---------- */
   const puente = crearPuente(bus, { irASala: id => N.goRoom?.(id) });

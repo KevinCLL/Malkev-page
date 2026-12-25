@@ -140,7 +140,7 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
 - Pulsar dos veces seguidas lo que abre o cierra un viaje: `node humo/doble.cjs URL [caso…]`. Con las teclas y el ratón de verdad, mira que se abra uno
   solo, que al volver no quede ninguno detrás y que la pantalla no esté en negro.
 - Embarcar con un destino en la dirección (`#camarote`, `#universo-izaro`…): `node humo/destino.cjs URL [enlace…]` mira que la pantalla se ponga en negro en el
-  acto, que no se vea antes el puente y que se abra ya en su sitio.
+  acto, que no se vea antes el puente y que se abra ya en su sitio. Con `CINE=1`, lo mismo con la cinemática por delante.
 - Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la
   pantalla de inicio viene ya puesto en `index.html` (`poner_portada`, en `construir.py`), con su estilo entre las marcas «portada» de `estilo.css`.
 - `humo/cola.sh lista.txt` pasa una lista de pruebas de dos en dos. Con tres navegadores a la vez se acaba la memoria.

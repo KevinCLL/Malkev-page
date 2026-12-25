@@ -24,6 +24,8 @@ export function crearIr({ M, N, modos, pausa, hayModal, aBordo, cambiarDestino, 
     if ($('panel') && !$('panel').hidden) $('pClose')?.click();
     // el botón de salir de un viaje de la nave base no existe hasta que ha cargado: se insiste
     await hasta(() => modos.actual === 'nave' || salir(), 20000);
+    // la cinemática devuelve los mandos un momento después de cambiar de modo
+    await hasta(() => !raiz.classList.contains('mk-cine') || raiz.classList.contains('mk-cine-sale'), 4000);
     for (let i = 0; i < 4 && hayModal(); i++) { tecla(); await espera(120); }
   };
   const ir = async enlace => {
