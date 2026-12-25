@@ -9,7 +9,7 @@ module.exports = async ({ page, foto, pasos, espera }) => {
   const hasta = async (f, n = 160) => { for (let i = 0; i < n; i++) { if (await ev(f)) return true; await pasos(1); await espera(60); } return false; };
   di(await hasta(() => window.__sueno.includes('dream'), 420), 'se duerme y empieza el sueño'); for (let i = 0; i < 12; i++) { await pasos(1); await espera(60); } if (!process.env.SIN_FOTOS) await foto('camarote-sueno');
   await ev(() => window.Malkevnia.extensiones.camarote.camarote.despertar());
-  di(await hasta(() => window.__sueno.includes('wake')), 'despierta', JSON.stringify(await ev(() => window.__sueno))); for (let i = 0; i < 30; i++) { await pasos(1); await espera(40); }
+  di(await hasta(() => window.__sueno.includes('wake')), 'despierta', JSON.stringify(await ev(() => window.__sueno))); await hasta(() => window.Malkevnia.extensiones.camarote.camarote.modo === 'tumbado');   // abre los ojos despacio: hasta entonces no se levanta
   await ev(() => window.Malkevnia.extensiones.camarote.camarote.levantarse());
   di(await hasta(() => !window.Malkevnia.extensiones.camarote.camarote.ocupado), 'se levanta'); await pasos(4);
   const f = await c(); di(!f.sentado && !f.modal, 'la nave recupera los mandos', JSON.stringify(f)); await foto('camarote-despues');

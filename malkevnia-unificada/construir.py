@@ -60,6 +60,15 @@ PARCHES = [
      'la portada de un juego en la mano se quedaba casi negra; con la receta de los libros se lee (hallazgo del hilo de pruebas)'),
     ('modulos/kallax-3d/kallax-3d.js', """const FONT = '"Segoe UI", system-ui""", """const FONT = '"Exo 2", "Segoe UI", system-ui""",
      'lomos y portadas de la Kallax con la letra de la nave'),
+    ('integracion.js', "catch (e) { console.warn(name, e); status(name, false); } };", "catch (e) { console.warn(name, e); status(name, false); } await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); };",
+     'entre módulo y módulo se suelta la página: esperar a una promesa ya cumplida no la suelta (hallazgo del hilo de la carga)'),
+    # `player.seated` lo comparten las recreativas y el camarote: la butaca solo se da por aludida si quien está sentado se sentó en ella
+    ('integracion.js', "const stand = () => { if (!player.seated) return; player.seated = false; player.eye = undefined; N.teleport(saved.x, saved.z);",
+     "const stand = () => { if (!saved || !player.seated) return; const v = saved; saved = null; player.seated = false; player.eye = undefined; if (inRoom()) N.teleport(v.x, v.z);",
+     'levantarse de la butaca del cine, solo si se está en ella'),
+    ('integracion.js', "            if (!player.seated) return false;\n            if (e.code === 'Escape' || e.code === 'KeyE') { stand(); return true; }",
+     "            if (!saved || !player.seated) return false;\n            if (e.code === 'Escape' || e.code === 'KeyE') { stand(); return true; }",
+     'lo mismo, con las teclas'),
     ('integracion.js', "const { init } = await pre.kal;", """const { init } = await pre.kal; await fontsReady(['600 22px "Exo 2"', '700 40px "Exo 2"']);""",
      'y los lomos se pintan cuando esa letra ya ha llegado'),
     # Copiar un lienzo de la tarjeta a otro de lectura espera a que la tarjeta vacíe su cola, y entonces está compilando: 1,7 s parados en Windows.
@@ -109,6 +118,22 @@ PARCHES = [
     ('index.html', "catch (err) { console.error(err); wrap.remove(); inUniverse = false;",
      "catch (err) { if (!wrap.isConnected) return; console.error(err); wrap.remove(); inUniverse = false;",
      'lo que falle después de salir no es un fallo en el salto'),
+    # Dos pulsaciones seguidas en la mesa (o en el botón de un museo) abrían dos viajes, uno encima del otro; al volver solo se cerraba uno,
+    # y la pantalla podía quedarse en negro. Lo comprueba humo/doble.cjs.
+    ('index.html', "let uni = null;\nasync function openUniverse(planetId) {\n  let mod;",
+     "let uni = null, pedido = false;\nasync function openUniverse(planetId) {\n  if (inUniverse || pedido) return; pedido = true;\n  let mod;",
+     'el universo se abre una sola vez'),
+    ('index.html', "  catch {\n    showPanel('Navegación', 'Ordenador de navegación',", "  catch {\n    pedido = false; showPanel('Navegación', 'Ordenador de navegación',",
+     'si no llega, se puede volver a pedir'),
+    ('index.html', "  inUniverse = true; if (locked) document.exitPointerLock();\n  for (const k in keys) keys[k] = false;\n  setMode('universo'",
+     "  inUniverse = true; pedido = false; if (locked) document.exitPointerLock();\n  for (const k in keys) keys[k] = false;\n  setMode('universo'",
+     'lo mismo'),
+    ('index.html', "  const exit = async () => {\n    await window.MALKEVNIA_FUNDIDO.aNegro();\n    try { uni?.stop?.()",
+     "  let fuera = false;\n  const exit = async () => {\n    if (fuera) return; fuera = true;\n    await window.MALKEVNIA_FUNDIDO.aNegro();\n    try { uni?.stop?.()",
+     'y se cierra una sola vez'),
+    ('integracion.js', "    const descend = async id => {\n      $('panel').hidden = true; N.setModal(false);",
+     "    let bajando = false;\n    const descend = async id => { if (bajando) return; bajando = true; try { await bajarA(id); } finally { bajando = false; } };\n    const bajarA = async id => {\n      $('panel').hidden = true; N.setModal(false);",
+     'los museos, igual'),
     ('integracion.js', """      $('fade').style.opacity = 1; await wait(600);
       if (document.pointerLockElement) document.exitPointerLock();
       N.setAway(true); cm()?.setEnabled(false); mode('superficie', id);
@@ -336,13 +361,24 @@ export default { games, posts };
 LLEGADAS = {'biblioteca': 2.15}   # a los libros y al rincón de lectura: mirando recto, en un móvil en vertical no se veía ni una estantería
 
 
+def huellas(carpeta):
+    """sha256 de cada fichero de la carpeta, para saber qué ha cambiado desde la última versión publicada."""
+    return {str(p.relative_to(carpeta)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(carpeta.rglob('*')) if p.is_file()}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default=str(AQUI / 'dist'))
     ap.add_argument('--publicar', action='store_true')
     ap.add_argument('--sin-precargas', action='store_true', help='para comparar: deja que el navegador descubra los módulos por capas')
     ap.add_argument('--artefacto', help='copia la build lista para publicarla como Artifact en esta carpeta')
+    ap.add_argument('--anotar', metavar='VERSIÓN', help='después de publicar: apunta lo que hay en la carpeta de --artefacto (o «artefacto») como publicado con esa versión')
     a = ap.parse_args()
+    if a.anotar:
+        ficheros = huellas(Path(a.artefacto or AQUI / 'artefacto'))
+        (AQUI / MANIFIESTO).write_text(json.dumps({'version': a.anotar, 'ficheros': ficheros}, indent=0), encoding='utf-8')
+        (AQUI / 'artefacto-pendiente.json').unlink(missing_ok=True)
+        return print(f'{MANIFIESTO}: {len(ficheros)} ficheros de la versión {a.anotar}')
     dist = Path(a.dist)
     if dist.exists():
         shutil.rmtree(dist)
@@ -493,7 +529,7 @@ def main():
             sys.exit('artefacto: index.html no es un documento completo o le falta la descripción')
         (art / 'index.html').write_text(h, encoding='utf-8')
         # qué hay que mandar respecto a la última versión publicada
-        ahora = {str(p.relative_to(art)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(art.rglob('*')) if p.is_file()}
+        ahora = huellas(art)
         previo = json.loads((AQUI / MANIFIESTO).read_text(encoding='utf-8'))['ficheros'] if (AQUI / MANIFIESTO).exists() else {}
         cambian = [k for k, v in ahora.items() if previo.get(k) != v]
         sobran = [k for k in previo if k not in ahora]

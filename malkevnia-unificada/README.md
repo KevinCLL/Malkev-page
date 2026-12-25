@@ -54,9 +54,11 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 | `universo-extra.js` | En el universo emite `planet` y `jump` y pone en la ficha del planeta el botón «Descender a …», que lleva a su museo. |
 | `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, biblioteca, tripulación y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
 | `arranque.js` | El telón y el orden del arranque: no se dibuja nada hasta que están todos los módulos y todos los sombreadores; mientras, se calcula la luz rebotada, se manda la geometría y se generan las texturas de paredes y suelos. Después se estrena cada pieza y se hacen las fotos de los reflejos. Quien pulsa EMBARCAR antes de tiempo ve lo que falta y entra solo (30 s como mucho). |
-| `adelanto.js` | Pide los sombreadores y manda las imágenes de cada módulo en cuanto se monta, para que la tarjeta trabaje a la vez que el procesador, y aplaza lo que necesitaría estrenar alguno (reflejos PMREM, nebulosa del cielo). Regla de oro del arranque: nadie usa un programa hasta que la cola está vacía, porque el primero que lo hace para la página hasta que acaban todos. |
+| `adelanto.js` | Pide los sombreadores de cada módulo en cuanto se monta, para que la tarjeta trabaje a la vez que el procesador, y aplaza lo que necesitaría estrenar alguno (reflejos PMREM, nebulosa del cielo). Regla de oro del arranque: nadie usa un programa hasta que la cola está vacía, porque el primero que lo hace para la página hasta que acaban todos. Va en tandas, y antes de cada una mira si otro módulo ha colgado una lámpara: con una luz de más, lo que se pida sale para tirarlo. |
+| `ritmo.js` | Trabajo por partes: lo largo se escribe como generador y se hace en tandas de unos 8 ms que sueltan la página entre una y otra. Así la cortina no se para, y la web puede cargar la nave dormida detrás de la página que se lee. |
 | `estreno.js` | Cada pieza dibujada una vez en un papel de 64×36, con su material y con los de los pases de profundidad, y las fotos de los reflejos sin pintar la nave alrededor. Quita los tirones de la primera visita a cada sala. |
-| `listos.js` | Preguntar si un sombreador está listo nunca para la página: Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta. |
+| `listos.js` | Preguntar si un sombreador está listo nunca para la página (Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta), y todos quedan guardados en el disco para la próxima visita. |
+| `despedida.js` | Al cerrar un viaje, la tarjeta gráfica no se suelta en el acto: esa orden espera a que acabe todo lo que tenga en cola (0,2 s o más). Se apunta y se hace cuando la cola está vacía y el capitán quieto, hay un panel abierto o la página no se ve. |
 | `ir.js` | `M.ir(enlace)`: ir a cualquier sitio desde fuera, esté como esté la nave. La web lo usa para cambiar de página sin volver a cargarla. |
 | `siesta.js` | `M.dormir(si)`: la nave se queda cargada, sin pedir fotogramas ni sonar, mientras se lee otra página de la web. |
 | `ensayo.js` | `M.ensayar(viaje)`: lo mismo para un viaje con escena y dibujante propios, detrás del fundido. Lo usan los museos. |
@@ -79,6 +81,7 @@ de 2026, así que no viajan en la build ni tienen interruptor.
 python3 construir.py              # monta dist/ desde /mnt/project-files (nave-3d, universo-3d, modulos/*)
 python3 construir.py --publicar   # y además la copia a modulos/nave-unificada/ y la fuente a malkevnia-unificada/
 python3 construir.py --artefacto artefacto/   # y además la copia preparada para publicarla como Artifact
+python3 construir.py --anotar <versión>       # al acabar de publicarla: apunta en artefacto-publicado.json lo que se ha mandado
 cd dist && python3 -m http.server 8810   # probar en http://localhost:8810/
 ```
 
@@ -128,6 +131,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   suelto a la nave ya abierta: `node humo/pregunta.cjs URL fichero.js`.
 - El arranque: `node humo/perfil-arranque.cjs URL --nivel ultra` dice en qué se va el procesador hasta poder embarcar,
   `node humo/quien-llama.cjs <función>` quién pide lo que tarda, y `node humo/traza-arranque.cjs URL [--tarjeta]` lo mismo con lo del navegador.
+- Pulsar dos veces seguidas lo que abre o cierra un viaje: `node humo/doble.cjs URL [caso…]`. Con las teclas y el ratón de verdad, mira que se abra uno
+  solo, que al volver no quede ninguno detrás y que la pantalla no esté en negro.
 - `humo/cola.sh lista.txt` pasa una lista de pruebas de dos en dos. Con tres navegadores a la vez se acaba la memoria.
 - `node qa/qa.mjs http://localhost:8810/index.html`: QA completa en escritorio y en móvil (Pixel 7, iPhone 14), con capturas e informe.
 

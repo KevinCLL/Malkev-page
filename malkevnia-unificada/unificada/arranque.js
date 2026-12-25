@@ -18,11 +18,9 @@ import { empieza, acaba, hito, apuntar } from './diagnostico.js';
 import { aplazarReflejos } from './adelanto.js';
 import { crearEstreno } from './estreno.js';
 import { comprobarTarjeta } from './tarjeta.js';
+import { turno } from './ritmo.js';
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
-// ceder el turno: setTimeout(0) espera 4 ms cada vez en cuanto se encadenan unos cuantos, y aquí hay cientos
-const canal = new MessageChannel(), enEspera = []; canal.port1.onmessage = () => enEspera.shift()?.();
-const turno = () => new Promise(r => { enEspera.push(r); canal.port2.postMessage(0); });
 const HOLGURA = 13;                      // ms de tarjeta gráfica por fotograma: deja sitio para llegar a 60 por segundo
 
 /* ---------- 1 · el telón ---------- */
