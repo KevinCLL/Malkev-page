@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Los dibujos difusos del casco (hud.js, const DIB), ya hechos: python3 dibujos.py [--ver carpeta]
+"""Los dibujos difusos del casco, del vuelo libre y de los avisos de fenómenos (const DIB), ya hechos: python3 dibujos.py [--ver carpeta] [--modulos carpeta]
 
 El navegador prepara un programa gráfico para cada combinación de sombra, desenfoque, degradado y máscara que encuentra, y con el casco lleno de ellos la imagen
-se quedaba parada medio segundo al empezar el paseo. Un dibujo ya hecho es siempre el mismo programa. Escribe las líneas de DIB dentro de ../../hud.js.
+se quedaba parada medio segundo al empezar el paseo. Un dibujo ya hecho es siempre el mismo programa. Escribe las líneas de DIB dentro de paseo-espacial/hud.js,
+vuelo-libre/vuelo-libre.js y fenomenos/hud.js, los que encuentre en la carpeta de módulos.
 """
 import base64, io, os, re, sys, zlib
 import numpy as np
@@ -50,11 +51,42 @@ r = np.tile(r[:, :80], (1, 12)); b = io.BytesIO(); im = np.zeros(r.shape + (4,),
 for i, (base, luz) in enumerate(((127, 255), (227, 255), (255, 255))): im[..., i] = np.round((base * .55 * (1 - .28 * r) + luz * .28 * r) / (.55 * (1 - .28 * r) + .28 * r))
 im[..., 3] = np.round((.55 * (1 - .28 * r) + .28 * r) * 255); Image.fromarray(im, 'RGBA').save(b, 'PNG', optimize=True); D['raya'] = (b.getvalue(), im)
 
+# --- vuelo libre ---
+V = {'halo': D['lila'], 'cian': D['cian']}
+# marco: el brillo del planeta elegido, por fuera y por dentro del filo, en nueve trozos. Un píxel son dos de pantalla; 20 por fuera y 16 por dentro
+n = 2 * 18 + 1; m = 4; caja = redondeado(n * m, 10 * m, 4 * m, 1); luz = suave(caja, 3.5 * m); a = np.where(caja > .5, .18 * (1 - luz), .45 * luz).reshape(n, m, n, m).mean((1, 3))
+V['marco'] = png((181, 155, 255), np.clip(a - a[n // 2, n // 2], 0, 1))
+# flecha: la que señala al planeta que no cabe en la pantalla, un triángulo de 20×18 con su brillo en 18 de margen, a doble resolución. Hecha con bordes de CSS
+# obligaba a pintar con suavizado de cuatro muestras el panel entero, y eso son otros tantos programas
+m = 4; y, x = np.mgrid[0:108 * m, 0:112 * m]; x = (x + .5) / (2 * m) - 28; y = (y + .5) / (2 * m) - 18; tri = ((y > 0) & (y < 18) & (np.abs(x) < y * 10 / 18)).astype(float)
+g = np.kron(suave(tri.reshape(54, 2 * m, 56, 2 * m).mean((1, 3)), 6), np.ones((2, 2))); g = suave(g, 1); t = tri.reshape(108, m, 112, m).mean((1, 3)); V['flecha'] = png((181, 155, 255), t + (1 - t) * g)
+# barra y poca: el relleno de las barras, de 120×6 y con las puntas redondas, a doble resolución
+def relleno(a, b):
+    m = 4; y, x = np.mgrid[0:12 * m, 0:240 * m]; x = (x + .5) / m; y = (y + .5) / m; cx = np.clip(x, 6, 234); al = (np.hypot(x - cx, y - 6) < 6).astype(float).reshape(12, m, 240, m).mean((1, 3))
+    c = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in (a, b)], float); p = np.clip((np.arange(240) + .5) / 240, 0, 1)[None, :, None]; im = np.zeros((12, 240, 4), np.uint8)
+    im[..., :3] = (c[0] + (c[1] - c[0]) * p).round(); im[..., 3] = (al * 255).round(); f = io.BytesIO(); Image.fromarray(im, 'RGBA').save(f, 'PNG', optimize=True); return f.getvalue(), im
+V['barra'] = relleno('#8f6bff', '#7fd6ff'); V['poca'] = relleno('#ff6a8a', '#ffb36a')
+# destello: el del salto. Va estirado a toda la pantalla, así que basta con 48 de lado
+c = (np.arange(48) + .5) / 24 - 1; r = np.hypot(*np.meshgrid(c, c)) / .86 * .75; paradas = np.array([0, .4, .75]); col = np.array([(240, 230, 255, .95), (150, 110, 255, .5), (20, 10, 40, 0)])
+al = np.interp(r, paradas, col[:, 3]); im = np.stack([np.interp(r, paradas, col[:, i] * col[:, 3]) / np.maximum(al, 1e-4) for i in range(3)] + [al * 255], -1); im = np.clip(im.round(), 0, 255).astype(np.uint8)
+b = io.BytesIO(); Image.fromarray(im, 'RGBA').save(b, 'PNG', optimize=True); V['destello'] = (b.getvalue(), im)
+
+# --- fenómenos ---
+F = {}
+# alarma: el brillo que late alrededor de un aviso de peligro: 24 por fuera y 24 por dentro, un píxel cada tres de pantalla
+n = 2 * 16 + 1; m = 4; caja = redondeado(n * m, 8 * m, 14 / 3 * m, 1); luz = suave(caja, 11 / 3 * m); dentro = suave(caja, 3 * m)
+a = np.where(caja > .5, .14 * (1 - dentro), .42 * luz).reshape(n, m, n, m).mean((1, 3)); F['alarma'] = png((255, 122, 138), np.clip(a - a[n // 2, n // 2], 0, 1))
+# luz: aclara la punta derecha de las barras, sobre el color de cada una
+im = np.zeros((1, 32, 4), np.uint8); im[..., :3] = (241, 235, 255); im[0, :, 3] = np.linspace(0, 255, 32).round(); b = io.BytesIO(); Image.fromarray(im, 'RGBA').save(b, 'PNG', optimize=True); F['luz'] = (b.getvalue(), im)
+
 if '--ver' in sys.argv:
     d = sys.argv[sys.argv.index('--ver') + 1]; os.makedirs(d, exist_ok=True)
-    for k, (b, im) in D.items(): open(os.path.join(d, k + '.png'), 'wb').write(b)
-lineas = 'const DIB = {\n' + ''.join(f"  {k}: '{base64.b64encode(b).decode()}',\n" for k, (b, _) in D.items()) + '};'
-f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'hud.js'); s = open(f, encoding='utf-8').read()
-nuevo, veces = re.subn(r'const DIB = \{\n(.*?\n)?\};', lambda _: lineas, s, flags=re.S)
-if veces: open(f, 'w', encoding='utf-8').write(nuevo)
-print('puesto en hud.js' if veces else 'no encuentro DIB en hud.js', {k: len(b) for k, (b, _) in D.items()}, sum(len(b) for b, _ in D.values()))
+    for k, (b, im) in {**D, **V, **F}.items(): open(os.path.join(d, k + '.png'), 'wb').write(b)
+modulos = sys.argv[sys.argv.index('--modulos') + 1] if '--modulos' in sys.argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
+for nombre, dib in (('paseo-espacial/hud.js', D), ('vuelo-libre/vuelo-libre.js', V), ('fenomenos/hud.js', F)):
+    f = os.path.join(modulos, nombre)
+    if not os.path.exists(f): continue
+    lineas = 'const DIB = {\n' + ''.join(f"  {k}: '{base64.b64encode(b).decode()}',\n" for k, (b, _) in dib.items()) + '};'; s = open(f, encoding='utf-8').read()
+    nuevo, veces = re.subn(r"const DIB = \{\n(?:  \w+: '[^'\n]*',\n)*\};", lambda _: lineas, s)
+    if nuevo != s: open(f, 'w', encoding='utf-8').write(nuevo)
+    print(f'puesto en {nombre}' if veces else f'no encuentro DIB en {nombre}', {k: len(b) for k, (b, _) in dib.items()}, sum(len(b) for b, _ in dib.values()))
