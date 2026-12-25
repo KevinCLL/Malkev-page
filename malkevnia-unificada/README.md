@@ -139,6 +139,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   `node humo/quien-llama.cjs <función>` quién pide lo que tarda, y `node humo/traza-arranque.cjs URL [--tarjeta]` lo mismo con lo del navegador.
 - Pulsar dos veces seguidas lo que abre o cierra un viaje: `node humo/doble.cjs URL [caso…]`. Con las teclas y el ratón de verdad, mira que se abra uno
   solo, que al volver no quede ninguno detrás y que la pantalla no esté en negro.
+- Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la
+  pantalla de inicio viene ya puesto en `index.html` (`poner_portada`, en `construir.py`), con su estilo entre las marcas «portada» de `estilo.css`.
 - `humo/cola.sh lista.txt` pasa una lista de pruebas de dos en dos. Con tres navegadores a la vez se acaba la memoria.
 - `node qa/qa.mjs http://localhost:8810/index.html`: QA completa en escritorio y en móvil (Pixel 7, iPhone 14), con capturas e informe.
 
