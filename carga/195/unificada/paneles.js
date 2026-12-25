@@ -111,10 +111,16 @@ async function alUno(html, tope, sigue, lienzos = []) {
   } finally { m.quitar(); await cuadro(); await new Promise(r => setTimeout(r)); }
 }
 
-/** Lo que sale nada más embarcar. La carga lo espera, `tope` ms como mucho y solo la primera vez. */
+/**
+ * Lo que sale nada más embarcar. La carga lo espera, `tope` ms como mucho y solo la primera vez.
+ * Quien ya ha pulsado EMBARCAR no va a estar en la pantalla de inicio, que es donde se ensaya lo que se abre a mano. Para él va detrás, todo de una vez
+ * y con otro tope igual, pero solo si lo primero ha salido a tiempo: a una tarjeta que no llega a eso no se le pide más, ni se hace esperar a nadie.
+ */
 export async function ensayarAbordo({ sigue = () => true, tope = 600 } = {}) {
   if (document.hidden || !sigue() || sabido('abordo')) return;
-  await alUno(alEmbarcar(), tope, sigue, (await recreativas)?.()); recordar('abordo');
+  const aTiempo = await alUno(alEmbarcar(), tope, sigue, (await recreativas)?.()); recordar('abordo');
+  const faltan = aTiempo && document.querySelector('#go[aria-busy]') ? aMano().filter(([que]) => !sabido(que)) : [];
+  if (faltan.length && await alUno(faltan.map(([, html]) => html).join(''), tope, sigue)) for (const [que] of faltan) recordar(que);
 }
 
 /** Lo que se abre a mano, de uno en uno, en los ratos libres de la pantalla de inicio y sin que lo espere nadie. Se deja al pulsar EMBARCAR. */

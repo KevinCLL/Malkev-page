@@ -7,7 +7,6 @@ import { ponerRed } from './sano.js';
 import { sinParpadeo, cuadro } from './lienzos.js';
 import { preguntarSinEsperar } from './listos.js';
 import { recordarTarjeta } from './tarjeta.js';
-import { ponerGemelos } from './gemelos.js';
 import { ponerFundido, adelantarViajes } from './fundido.js';
 import { instalarRegistro } from './audio.js';
 import { leerDestino } from './enlaces.js';
@@ -22,7 +21,6 @@ ponerRed();                    // antes de que nadie compile un sombreador
 sinParpadeo();                 // y antes de que nadie cree su lienzo ni pida fotogramas
 preguntarSinEsperar();         // ni pregunte si ya está compilado o qué tarjeta hay
 recordarTarjeta();
-ponerGemelos();                // cuando ya está todo lo demás: pide sus sombreadores por el mismo camino que Three
 ponerFundido();
 ponerCronometro();
 window.MALKEVNIA_LETRAS = pedirLetras();
@@ -40,6 +38,9 @@ Clock.prototype.getDelta = function () {
 const depurar = !!window.MALKEVNIA_DEPURAR || /[?&]depurar=1/.test(location.search);
 Object.defineProperty(WebGLRenderer.prototype, 'debug', { configurable: true, get() { return this.mkDebug; }, set(v) { if (v) v.checkShaderErrors = depurar; this.mkDebug = v; } });
 instalarRegistro();
+// El primer AudioContext espera a que Chrome tenga en marcha su proceso de sonido: en la primera visita, con la tarjeta compilando, de 0,4 a 1 s con la
+// página parada. Preguntar qué altavoces hay lo arranca por detrás. No pide permiso a nadie, y la respuesta no se usa.
+navigator.mediaDevices?.enumerateDevices?.().catch(() => {});
 window.MALKEVNIA_HORNO = crearHorno();
 
 const films = FILMOTECA.CINE || FILMOTECA.FILMOTECA || null;

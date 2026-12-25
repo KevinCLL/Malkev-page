@@ -179,7 +179,7 @@ html .uv-bar i{background:linear-gradient(90deg,var(--accent),var(--glow))}
 
 /* ---------- 3 · Vuelo libre (.vl-*) ---------- */
 html .vl-root{font-family:var(--f-body);color:var(--text)}
-html .vl-panel{background:var(--panel);border-color:var(--line)}
+html .vl-panel{background:var(--panel)}
 html .vl-btn{font-family:var(--f-mono);background:var(--panel)}
 html .vl-btn:hover{background:rgba(60,40,120,.78)}
 /* acción principal de las tarjetas («Entrar al museo», «Continuar») = .btn de la nave */
@@ -349,6 +349,7 @@ html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html 
 html .mk-salir:hover,html .sp-salir:hover,html #surf .s-back:hover,html .mx-visor .mx-volver:hover,html .pe-exit:hover{border-color:var(--accent);color:var(--glow)}
 html .mk-salir:focus-visible,html .sp-salir:focus-visible,html .mx-visor .mx-volver:focus-visible,html .pe-exit:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){html .mk-salir,html .sp-salir,html #surf .s-back,html .mx-visor .mx-volver,html .pe-exit{min-height:var(--toque)}}
+html .pe-exit{border:0}                           /* su filete ya es un outline (modulos/paseo-espacial/hud.js) */
 html .mx-visor .mx-volver svg{display:none}
 html .mx-visor .mx-volver::before{content:'⟵'}
 /* universo y vuelo libre (vigilarVolver, hud.js): arriba a la derecha como los demás, y el panel de esa esquina baja un hueco */
