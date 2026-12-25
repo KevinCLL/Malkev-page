@@ -41,7 +41,7 @@ Alterna las dos formas en el mismo fotograma y da los milisegundos de tarjeta. S
 - **Cambiar de nivel a bordo, y apagar y encender la luz:** igual después de cada paso, y con la luz apagada cada material tiene lo suyo.
 - **Luz guardada:** `exportarHorno()` da los mismos colores medios en todas las salas. No hay que rehacer `luz.js`.
 - **A bordo no se prepara nada:** cero programas nuevos al entrar en la sala de máquinas, con cada avería y en la parada.
-- **Píxeles rotos:** ninguno en ocho vistas de la sala de máquinas con la herramienta estricta. En las demás salas no se ha pasado.
+- **Píxeles rotos:** ninguno en noventa vistas de las once salas, en alto y con la herramienta estricta (nave 1.9.4).
 - **Los libros, de cerca,** en medio y en ultra: cero diferencias en los de papel. Solo cambia la estantería de hologramas, que también cambia
   entre dos cargas de la misma nave.
 - **Encima de la nave 1.9.4** pasa las 32 pruebas 3D del hilo de pruebas (cada sala, cada viaje y la consola), sin diferencias con la nave sola.
