@@ -1,9 +1,13 @@
 // El navegador de las pruebas: el Chromium de esta máquina, pintando por software; en Windows, el Chrome instalado con el Direct3D que no necesita
-// tarjeta gráfica. Usa el Playwright del proyecto si lo hay y, si no, el que viene con la máquina.
+// tarjeta gráfica. Usa el Playwright que haya junto a este fichero o por encima; si no, el de la carpeta desde la que se lanza, y si no, el que
+// viene con la máquina.
 import http from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { join, normalize, extname } from 'node:path';
-export const { chromium } = await import('playwright').catch(() => import('/opt/node-tools/node_modules/playwright/index.mjs'));
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const deAqui = async () => { const m = await import(pathToFileURL(createRequire(join(process.cwd(), 'x.js')).resolve('playwright')).href); return m.chromium ? m : m.default; };
+export const { chromium } = await import('playwright').catch(deAqui).catch(() => import('/opt/node-tools/node_modules/playwright/index.mjs'));
 export const WINDOWS = process.platform === 'win32';
 // `ventana`: con ventana de verdad y el HTML pintado con la tarjeta, que es como lo hace el Chrome de quien visita. En Linux, bajo xvfb-run.
 export async function abrir({ ventana = false } = {}) {
