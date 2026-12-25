@@ -259,7 +259,8 @@ async function arrancar() {
     servidor('web', ['dist/server/entry.mjs'], WEB, {
       ...entorno, PORT: puertoWeb, DATABASE_URL: '', CATALOGO_API_URL: `${catalogo}/api/v1`,
     });
-    await Promise.all([hastaQueResponda(`${catalogo}/api/v1`), hastaQueResponda(`${web}/api/salud`)]);
+    // A la web se le pide ya la nave: la primera vez la lee entera para saber su versión, y en Windows, con el antivirus mirando, es un segundo.
+    await Promise.all([hastaQueResponda(`${catalogo}/api/v1`), hastaQueResponda(`${web}/nave`)]);
     // Delante, el mismo reparto que hará el Caddy del servidor (ver web/DESPLIEGUE.md).
     servidor('proxy', [join(RAIZ, 'pruebas', 'lib', 'proxy.mjs'), String(puerto), web, catalogo], RAIZ, entorno);
     await hastaQueResponda(`http://127.0.0.1:${puerto}/api/salud`);
