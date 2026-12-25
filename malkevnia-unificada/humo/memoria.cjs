@@ -21,8 +21,8 @@ const leer = p => p.evaluate(() => {
   const movil = async (o = {}) => { const c = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 640 }, deviceScaleFactor: 1, locale: 'es-ES' }); await c.addInitScript(antes, o); return c; };
   // la primera vez en «medio», que es lo que le toca a un móvil: por software la nave se pondría sola en «bajo» y no se vería la diferencia
   const nivel = p => p.evaluate(() => import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).then(m => m.ajustes().nombre));
-  const abrir = async (c, { embarcar = true, hash = '' } = {}) => {
-    const p = await c.newPage(), avisos = []; p.on('pageerror', e => avisos.push(e.message)); p.avisos = avisos; await p.goto(url + '?intro=0' + hash, { waitUntil: 'load' });
+  const abrir = async (c, { embarcar = true, hash = '', con = '' } = {}) => {
+    const p = await c.newPage(), avisos = []; p.on('pageerror', e => avisos.push(e.message)); p.avisos = avisos; await p.goto(url + '?intro=0' + con + hash, { waitUntil: 'load' });
     await p.waitForFunction(() => window.Malkevnia?.preparada?.then, null, { timeout: 120000 }); await p.evaluate(() => window.Malkevnia.preparada.then(() => 1));
     if (embarcar) { await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 60000 }); } await p.waitForTimeout(2500); return p;
   };
@@ -53,6 +53,10 @@ const leer = p => p.evaluate(() => {
   }
   { // el navegador no da más lienzos a media carga: empieza otra vez, ligera, y arranca
     const c = await movil({ lienzos: 60 }); await manual(c); const p = await abrir(c), e = await leer(p); dice(e.lado === 1024 && e.aBordo && !e.fallos?.length, 'sin más lienzos a media carga: empieza otra vez, ligera', JSON.stringify(e)); await c.close();
+  }
+  { // un Android con cinco núcleos o más pinta los lienzos en otro hilo (grabadora.js), que guarda los píxeles: también se sueltan
+    const c = await movil(); await manual(c); const p = await abrir(c, { con: '&grabadora=1' }), e = await leer(p); if (fotos) await p.screenshot({ path: fotos + '/otro-hilo.png' });
+    dice(e.sueltas > 60 && !e.vacias && !p.avisos.length && !e.fallos?.length, 'con los lienzos pintados en otro hilo, lo mismo', JSON.stringify(e), p.avisos.join(' · ')); await c.close();
   }
   { // con memoria de sobra no se suelta nada; en un ordenador, ni marca
     const c = await movil({ gigas: 8 }); await manual(c); const p = await abrir(c), e = await leer(p); dice(!e.sueltas && e.lado > 1024 && e.marca?.abierta, 'un móvil de 8 GB no suelta nada', JSON.stringify(e)); await c.close();

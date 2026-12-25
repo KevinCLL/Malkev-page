@@ -295,6 +295,8 @@ PARCHES = [
     ('modulos/rendimiento/rendimiento.js', "const hz = st.tuner?.hz ? ` · pantalla de ${st.tuner.hz} Hz` : '';",
      "const de = window.MALKEVNIA_HERCIOS || st.tuner?.hz, hz = de ? ` · pantalla de ${de} Hz` : '';",
      'En una pantalla de 240 Hz o más se dibuja uno de cada dos o tres pasos (unificada/compas.js), y el panel decía que era de 120 Hz.'),
+    ('index.html', "li.position.set(d.cx, DOOR_H + .03, d.cz)", "li.position.set(d.cx, DOOR_H + .02, d.cz)",
+     'al pasar por una puerta parpadeaba el marco de arriba: su cara de abajo y la del tabique estaban las dos a 2,30 m'),
     # Los dibujos grandes que se hacen una sola vez, ya acabados: en un móvil, cuando están en la tarjeta, se suelta el lienzo (unificada/memoria.js).
     ('index.html', "t.repeat.set(...rep); t.anisotropy = 4;\n  return t;", "t.repeat.set(...rep); t.anisotropy = 4; globalThis.MALKEVNIA_FIJA?.(t);\n  return t;", 'memoria: los carteles de las puertas'),
     ('modulos/libreria-3d/libreria-3d.js', "for (const p of paginasLomo) p.tex.needsUpdate = true;", "for (const p of paginasLomo) { p.tex.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(p.tex); }", 'memoria: los lomos de los libros'),
