@@ -693,7 +693,7 @@ function* montarOpalia(P, D, textura, fondo = null) {
   const tex = yield* textura.aRatos(), cielo = fondo ? yield* fondo.aRatos() : null;
   const { E } = P, R = D.R, RR = R * E, N = Math.ceil(2 * RR) + 4, c = N / 2, tot = N * N;
   P.D = D; P.N = N; P.tex = tex; P.fila = 0;
-  P.disco = lienzo(N, N); P.gd = P.disco.getContext('2d'); P.im = P.gd.createImageData(N, N);
+  P.disco = lienzo(N, N); P.gd = P.disco.getContext('2d', { willReadFrequently: true }); P.im = P.gd.createImageData(N, N);   // solo recibe putImageData: ver Rendimiento en el README
   P.idx = new Int32Array(tot); P.mul = new Uint16Array(tot * 3); P.sum = new Uint8Array(tot * 3); P.al = new Uint8Array(tot);
   const ct = Math.cos(D.giro), st = Math.sin(D.giro), sb = D.q, cb = Math.sqrt(1 - sb * sb);
   const ll = Math.hypot(...D.luz), lx = D.luz[0] / ll, ly = D.luz[1] / ll, lz = D.luz[2] / ll;

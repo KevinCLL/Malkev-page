@@ -106,7 +106,7 @@ sala.actualizar(dt, camera);                         // cada fotograma
 - `sala.setCalidad('alta' | 'media' | 'baja')`: ritmo de las pantallas en reposo (20, 15 o 10 por segundo).
 - Opciones: `casco` (paredes, ventanal y puerta propios), `luces`, `giro`, `ancho`, `fondo`, `alto`, `sonido`,
   `calidad`, `alAviso(texto, { icono, titulo })`, `aplazar` (crea los juegos en los ratos libres del navegador; la promesa
-  `sala.preparada` avisa cuando están los seis).
+  `sala.preparada` avisa cuando están los seis), `cuando` (otra promesa: con `aplazar`, no se empieza ninguno hasta que se cumpla).
 
 ## Escribir un juego nuevo
 
@@ -150,7 +150,10 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
 - **Una pantalla por fotograma.** Las máquinas en reposo se turnan: en cada fotograma se pinta y se sube a la gráfica como mucho
   una, la que más tiempo lleva esperando.
 - **Creación a ratos.** Los seis juegos y los carteles son 0,35 s de trabajo. En la nave se hace en trozos de unos milisegundos
-  mientras el navegador no tiene otra cosa (`aplazar`), así que no alarga la carga.
+  mientras el navegador no tiene otra cosa (`aplazar`), y no antes de que la nave esté lista (`cuando`, en `montaje.js`). Crearlos estrena
+  lienzos de la tarjeta: si está compilando sombreadores, la primera vez Chrome pone detrás un programa suyo y ni ella ni el resto del
+  navegador contestan hasta que se vacía la cola. En dos trazas de Windows fueron 1,5 y 7,2 s. De viaje tampoco se sigue: se espera a
+  la vuelta, para no darle tirones.
 - **La sala, por tandas.** `montaje.js` la crea con `await crearSalaPorTandas(opciones, ms = 8)`: los mismos objetos que `crearSala`,
   hechos en más de doscientos pasos que sueltan la página cada pocos milisegundos. Lo más largo seguido son unos 30 ms, el primer
   rótulo de neón (`crearSala`, de una vez, son unos 160). Quien añada algo a la sala, que lo escriba en su generador (`hacerSala`,
@@ -167,6 +170,10 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
   `colorSeguro(material)`, en `piezas.js`, lo evita (`centroid varying` y `clamp`). Úsalo en cualquier material con
   `vertexColors` que brille.
 - **Trampa: `getImageData`** sobre un lienzo que dibuja la gráfica la obliga a terminar todo lo pendiente. Aquí no se usa.
+- **Trampa: `putImageData`** sobre un lienzo de la gráfica con transparencia. Con el primero, Chrome comprueba cómo convierte los
+  colores: prepara tres programas, lee de la tarjeta y espera a todo lo pendiente (0,37 s de imagen parada, medidos en un PC con
+  tarjeta). El disco del planeta de `carrera.js`, que solo se rellena así, lo lleva el procesador. En uno opaco, como el cielo de
+  `cinturon.js`, no pasa.
 - **Lienzos que se repintan sin parar** (la pantalla del juego y los intermedios de `carrera.js` y `pulsar.js`): piden su contexto con
   `{ willReadFrequently: false }`. La nave pinta los lienzos 2D con el procesador mientras carga, y así estos se quedan en la gráfica.
 - **Lienzos que se pintan una vez** (las imágenes que cada juego prepara al crearse): piden su contexto con
@@ -185,6 +192,7 @@ node pruebas/resistencia.mjs kallax       # ocho minutos con el piloto, al azar 
 node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras]
 node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [--enlace]
 node pruebas/ritmo.mjs carrera             # tirones: en cuántos trozos se crea y qué fotogramas de una partida se salen
+node pruebas/espera.mjs                    # cuándo se crean los juegos: tras `cuando`, nunca de viaje, y al sentarse
 node pruebas/iguales.mjs kallax --antes DIR   # la misma partida en dos copias del módulo: dice qué momentos cambian
 ```
 
