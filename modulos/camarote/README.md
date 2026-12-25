@@ -104,7 +104,8 @@ No hay día ni noche a bordo: despertar es solo «unas horas después».
 ## Rendimiento
 
 Unas 34 llamadas de dibujo y 155 000 triángulos en calidad alta, sin luces ni sombras en tiempo real. La manta deja de
-calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
+calcularse cuando se posa, la terminal no se repinta si no hay nadie cerca (`pruebas/t-mirada.mjs`) y la sala entera deja de
+actualizarse cuando no se ve.
 
 **Al cargar**
 
