@@ -14,6 +14,8 @@ Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (l
 | `cruza.cjs` | Cruzar el agujero de gusano, volver atrás y la hoja de destinos. |
 | `movil.cjs 390 780 mo gargantua` | Interfaz en el móvil (`844 390` para tumbado). |
 | `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos y viajar a otros dos sistemas (`VIAJES=margarita,crisol`), con lo que se para la página y lo que se tarda entre una imagen y la siguiente. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
+| `entra.cjs` | Dentro de la nave, desde que se pulsa la consola hasta que se ve el sistema: cuánto tarda cada paso, los huecos entre imágenes con lo que tapaba la cortina en cada uno, y lo que para la página. `PUERTOS=antes:8933,ahora:8934` compara dos copias, `VECES=4` las alterna y `PERFIL=1` dice en qué función se va cada parón. |
+| `entra.cjs prisas` | Salir, pedir otro sistema (también con un enlace de la web) o dar con uno que no se deja montar cuando aún se está entrando. Tiene que acabar donde toca y poder abrirse otra vez. |
 | `mudos.cjs nave` / `mudos.cjs carto` | Lo que en Windows no se pinta y no da error: entra en cada viaje de la nave (o en cada destino de la cartografía suelta) y lista los avisos de WebGL que salen. Con `DEPURAR=1`, también los del compilador, con la línea de HLSL de la que se queja. Aquí no sale casi nada: hay que correrlo en Windows. |
 | `lista.cjs 1280x760 1 L1` | Abre «Destinos», pulsa uno y mira cómo llega: si la estrella sigue detrás en las llegadas a contraluz y si se suelta al tocar. |
 | `monta.mjs s 1500` | Pide la ficha de todos los planetas de 1.500 sistemas con los mundos exóticos registrados y dice qué tipos fallan (unos segundos, sin navegador). |
@@ -92,6 +94,7 @@ Lo anterior imita los tiempos, pero no enseña lo que hace Chrome por dentro. Pa
 | `esperas`, `exoticos` | `espera.cjs`, alternando las dos versiones cuatro veces; la segunda, con los mundos exóticos. |
 | `cruce` | Entrar en Ítaca y cruzar su agujero de gusano, con `espera.cjs` y con `traza.cjs`, antes y ahora. |
 | `nave` | Lo mismo dentro de la nave entera (`nave.cjs cruce`): la construida, tal cual y con la cartografía de esta carpeta. |
+| `entra` | Pulsar la consola del puente (`entra.cjs`), con ventana y alternando las dos versiones. |
 | `mudos-nave`, `mudos-carto`, `mudos-hlsl` | `mudos.cjs`: los avisos de WebGL en los diez viajes de la nave, en los veinte destinos y, con `DEPURAR=1`, en el puente, el universo e Ítaca. |
 | `traza-ahora`, `traza-exo-ahora` | `traza.cjs`: qué tiene parado a cada hilo del navegador, con la hora desde que se levanta la cortina, y qué compila Direct3D y dónde. |
 | `perfil-ahora` | `espera.cjs` con el perfil de JavaScript de cada parón. |

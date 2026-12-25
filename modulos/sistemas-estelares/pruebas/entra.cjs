@@ -1,7 +1,7 @@
 // node entra.cjs [tiempos]: qué hace la página desde que se pulsa la consola del puente hasta que se ve el sistema, en la nave entera: huecos entre imágenes, ratos con la página parada y en qué
 // se van. PUERTOS=8932 (o antes:8941,ahora:8942, que va alternando), VECES=2 parejas de visitas, la primera con el perfil vacío y la segunda con lo que Chrome haya guardado. VENTANA=1: con ventana (en Windows,
 // sin ella Chrome no enseña todos los fotogramas). La nave deja de dibujarse al embarcar: aquí interesa lo que viene después.
-// node entra.cjs prisas: irse, pedir otro sistema o dar con uno que no se deja montar cuando aún se está entrando. Tiene que acabar donde toca, y poder volver a abrirse.
+// node entra.cjs prisas: irse, pedir otro sistema (también con un enlace de la web) o dar con uno que no se deja montar cuando aún se está entrando. Tiene que acabar donde toca, y poder volver a abrirse.
 const { chromium } = require('playwright'); const path = require('path'), fs = require('fs'), os = require('os'); const T3 = path.join(__dirname, 'node_modules/three'), E = process.env, modo = process.argv[2] || 'tiempos';
 const abre = require('./navegador.cjs'), PUERTOS = (E.PUERTOS || '8932').split(',').map((p) => p.includes(':') ? p.split(':') : ['nave', p]);
 async function aBordo(cx, puerto) {
@@ -46,15 +46,17 @@ async function prisas() {
   const b = await chromium.launch(abre), { page, logs } = await aBordo(await b.newContext({ viewport: { width: 800, height: 480 } }), PUERTOS[0][1]);
   const r = await page.evaluate(async () => {
     const pausa = (n) => new Promise((r) => setTimeout(r, n)), C = Malkevnia.sistemasEstelares, sal = [], esc = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
-    const hasta = async (f) => { const t = performance.now(); while (!f()) { if (performance.now() - t > 30000) return false; await pausa(20); } return true; };
+    const hasta = async (f, n = 30000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > n) return false; await pausa(20); } return true; };
     const dentro = () => hasta(() => Malkevnia.modos.actual === 'sistema' && C.visor?.sistema?.time && !C.visor.root.classList.contains('saltando')), fuera = () => hasta(() => Malkevnia.modos.actual === 'nave' && !C.abierto && !document.querySelector('.mkv-carto') && getComputedStyle(document.getElementById('fade')).opacity === '0');
     const estado = () => ({ modo: Malkevnia.modos.actual, sistema: C.visor?.sistema?.spec.seed ?? null, visores: document.querySelectorAll('.mkv-carto').length, cajas: document.querySelectorAll('.mk-modo').length, obras: C.visor ? C.visor.scene.children.length : 0 });
     const vuelve = async () => { document.getElementById('panel')?.querySelector('button')?.click(); await pausa(300); C.abrir('crisol'); const bien = await dentro(), e = estado(); C.cerrar(); return bien && e.sistema === 'crisol' && e.visores === 1 && await fuera(); };
-    for (const ms of [130, 170, 220, 300, 420]) { C.abrir('margarita'); await pausa(ms); esc(); sal.push([`Esc a los ${ms} ms`, await fuera(), estado(), 'y se vuelve a abrir', await vuelve()]); }
-    C.abrir('margarita'); await pausa(180); C.abrir('kepler-22'); sal.push(['pedir otro a los 180 ms', await dentro(), estado()]); C.cerrar(); await fuera();
-    C.abrir('margarita'); await pausa(180); C.abrir('margarita'); sal.push(['pedir el mismo a los 180 ms', await dentro(), estado()]); C.cerrar(); await fuera();
-    C.abrir('margarita'); await pausa(180); C.cerrar(); C.abrir('winter'); sal.push(['cerrar y abrir otro, seguido', await fuera(), estado(), 'y se vuelve a abrir', await vuelve()]);
-    C.abrir('rota'); sal.push(['uno que no se deja montar', await fuera(), await pausa(700) ?? estado(), document.getElementById('panel')?.hidden === false ? document.getElementById('panel').textContent.replace(/\s+/g, ' ').trim().slice(0, 90) : 'sin aviso', 'y se vuelve a abrir', await vuelve()]);
+    const caso = async (nombre, sistema, f) => { const bien = await f(), e = estado(); sal.push([bien && e.sistema === sistema && e.visores === (sistema ? 1 : 0) && e.cajas === e.visores ? 'bien' : 'MAL ', nombre, e, 'y se vuelve a abrir: ' + (sistema ? (C.cerrar(), await fuera() && await vuelve()) : await vuelve())]); };
+    for (const ms of [60, 130, 170, 220, 300, 420]) await caso(`Esc a los ${ms} ms`, ms < 100 ? 'margarita' : null, async () => { C.abrir('margarita'); await pausa(ms); esc(); return ms < 100 ? dentro() : fuera(); });          // a los 60 aún no hay visor que oiga la tecla
+    for (const ms of [30, 180]) await caso(`pedir otro a los ${ms} ms`, 'kepler-22', async () => { C.abrir('margarita'); await pausa(ms); C.abrir('kepler-22'); return dentro(); });
+    await caso('pedir el mismo a los 180 ms', 'margarita', async () => { C.abrir('margarita'); await pausa(180); C.abrir('margarita'); return dentro(); });
+    await caso('cerrar entrando y pedir otro, seguido', 'winter', async () => { C.abrir('margarita'); await pausa(180); C.cerrar(); C.abrir('winter'); return dentro(); });
+    await caso('de uno a otro con un enlace de la web', 'duna', async () => { C.abrir('margarita'); await dentro(); const t = performance.now(); await Malkevnia.ir('sistema-duna'); return performance.now() - t < 4000 && dentro(); });
+    await caso('uno que no se deja montar', null, async () => { C.abrir('rota'); return await fuera() && hasta(() => /No se pudo abrir/.test(document.getElementById('panel').textContent) && !document.getElementById('panel').hidden, 3000); });
     return sal;
   });
   for (const x of r) console.log(...x.map((q) => typeof q === 'object' ? JSON.stringify(q) : q)); console.log('errores', logs); await b.close();

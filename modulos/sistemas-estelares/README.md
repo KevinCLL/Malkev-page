@@ -128,7 +128,7 @@ Las funciones de siempre corren ese mismo generador hasta el final, así que no 
 
 El cielo del entorno (`spec.entorno`) y sus estrellas; sigue a la cámara. Se hornea una cara del cubo por fotograma; `hornear(renderer)` lo hace de golpe.
 
-### `crearVisor(opts)` → `{ cargar(seed, llegada?), enfocar(id, { dist, dur }), vistaGeneral(), destinos(), cruzar(), start(), stop(), dispose(), sistema, renderer, scene, camera, root }`
+### `crearVisor(opts)` → `{ cargar(seed, llegada?), enfocar(id, { dist, dur }), vistaGeneral(), destinos(), cruzar(), start(), stop(), dispose(), sistema, montado, renderer, scene, camera, root }`
 
 | `opts` | Notas |
 |---|---|
@@ -139,6 +139,7 @@ El cielo del entorno (`spec.entorno`) y sus estrellas; sigue a la cámara. Se ho
 | `alSalir`, `alCargar(spec)` | Con `alSalir` sale el botón «Volver a la nave». |
 | `crearCivilizacion` | Pasa a `buildSystem`. |
 | `resolucionFija` | No baja la resolución sola (para capturas). |
+| `aPlazos` | Los milisegundos que lo de antes va a seguir a la vista, por ejemplo mientras baja una cortina. El primer sistema se monta a ratos, sin parar la página, y pasado ese tiempo, lo que falte, de golpe. `visor.montado` es una promesa que se cumple cuando ya está puesto (o al cerrar) y que falla si esa semilla no se deja montar. |
 
 `llegada` es `{ id, dist, contraluz, sube }`. Con `contraluz` (por ejemplo `0.6`), el planeta queda delante y su estrella asoma por detrás, a esa fracción de media pantalla hacia la derecha (en negativo, hacia la izquierda); la cámara lo acompaña en su órbita para que siga ahí hasta que se toca la vista.
 
@@ -156,6 +157,8 @@ Teclas: espacio pausa, N siguiente sistema, V vista general, Esc cierra lo que h
 ```
 
 - Entra con `M.modos.entrar('sistema', …)`. La instancia de `modeready` trae `{ scene, camera, renderer, sistema, cargar, enfocar, start, stop }` y `rendimientoPropio: true`: el visor regula su resolución solo.
+- La nave llama a `crear` con la cortina a medio bajar, así que el primer sistema se monta a ratos (`aPlazos: 240`) y `crear` espera a `visor.montado`. Mientras tanto se puede salir, y si se pide otro sistema manda el último.
+- Un enlace de la web a otro sistema (`Malkevnia.ir`) sale de la cartografía y la vuelve a pedir en el acto. La promesa de `M.modos.entrar` se cumple 0,6 s después de que el modo ya haya cambiado: `abrir` la espera y entonces entra. Sin eso no hacía caso y la pantalla se quedaba 20 s en negro.
 - Se abre desde la consola delantera de estribor del puente, con el enlace `#sistema` o `#sistema-<semilla>` (escucha `destino`), con la orden `sistema <semilla>` del ordenador o con `M.sistemasEstelares.abrir(semilla?)`. Sin semilla, la primera vez llega al agujero negro (`crisol`) y después al último sistema visitado.
 - Deja `M.sistemasEstelares = { abrir, cerrar, generateSystem, buildSystem, createBackdrop, abierto, visor }`.
 
@@ -165,14 +168,14 @@ Teclas: espacio pausa, N siguiente sistema, V vista general, Esc cierra lo que h
 - Los sombreadores se preparan detrás de la cortina, sin parar la página (`compila`, en `visor.js`). Hay en marcha uno por cada hilo del procesador menos uno, y ninguno esperando detrás; ya a la vista, la mitad. De lo que se va a ver, primero los que más tardan; los demás mundos, al final. En cuanto uno está, se dibuja una vez en un destino de 4×4: la tarjeta no termina de preparar un programa hasta que dibuja con él, y sin eso el tirón sale en el primer fotograma o al girar la cámara. Se conservan: a partir del segundo salto casi no hay nada que compilar.
 - La primera vez, la página se pinta antes de mandar compilar nada. Así Chrome no encuentra los hilos ocupados cuando prepara lo suyo (ver las trampas).
 - La llegada no espera por los mundos que no se van a ver. Algún mundo exótico lleva un sombreador que en Windows tarda segundos: pasado el primero (o segundo y medio, si lo que falta es cosa de poco), el planeta que siga compilándose se queda con `layers.mask = 0` y entra en cuanto está. Vale también para las lunas del planeta al que se llega (los grupos que se llaman `luna:…`). El cielo, las estrellas y ese planeta se esperan siempre.
-- Al viajar desde los botones o el enlace, y al cruzar un agujero de gusano, el sistema nuevo se monta a trozos con el anterior todavía a la vista y moviéndose (`monta`, en `visor.js`). Cada trozo dura un tercio de lo que tarde un fotograma en ese equipo, 5 ms si van a 60 por segundo; al viajar, lo que falte cuando la imagen ya está a oscuras va de golpe. Se puede pedir otro a media espera, volver atrás o cerrar: lo que estuviera a medias se suelta. `visor.cargar(seed)` lo monta en el acto, y así va la primera entrada, que la tapa la cortina de la nave.
+- Al viajar desde los botones o el enlace, y al cruzar un agujero de gusano, el sistema nuevo se monta a trozos con el anterior todavía a la vista y moviéndose (`monta`, en `visor.js`). Cada trozo dura un tercio de lo que tarde un fotograma en ese equipo, 5 ms si van a 60 por segundo; al viajar, lo que falte cuando la imagen ya está a oscuras va de golpe. Se puede pedir otro a media espera, volver atrás o cerrar: lo que estuviera a medias se suelta. `visor.cargar(seed)` lo monta en el acto. La entrada desde la nave también va a trozos (`aPlazos`): empieza cuando la cortina aún deja ver el puente.
 - Lo que se pinte fuera de la escena tiene que decir qué compila, con `userData.sombreadores = (renderer) => [[escena, camara], …]`, como hacen `cielo.js` y `nebulosa.js`. Si no, se compila la primera vez que se pinta, con la página parada.
 - El sistema del otro lado de un agujero de gusano se monta, se compila y se estrena mientras se cae. Lo que no llega a tiempo, y lo que tanto cuesta dibujar por primera vez que se notaría en la caída, se estrena al salir, detrás del velo.
 - En `frame` no se pinta nada desde que se carga un sistema hasta que `listo` vuelve a ser cierto.
 - El movimiento sale de la marca de tiempo de cada fotograma, no de `performance.now()`: esa baila unos milisegundos y se nota como un temblor.
 - Si el equipo va justo, el visor quita primero el antialias, después baja la resolución (hasta la mitad) y por último apaga el bloom. Decide por el fotograma mediano de cada 1,6 s, así que un tirón suelto no cuenta, y vuelve a subir si después va sobrado.
 - Lo más caro: un agujero negro o una nebulosa a pantalla completa.
-- Para comparar: en una máquina Windows de cuatro hilos y sin tarjeta gráfica (24 de diciembre de 2026), entrar tarda entre 2 y 3 s, viajar entre 1 y 2, volver a un sistema ya visto 0,4 y salir de un agujero de gusano entre 0,3 y 0,9. Al cruzarlo, la página se para 0,05 s como mucho (0,18 cuando el otro sistema se montaba de una vez).
+- Para comparar: en una máquina Windows de cuatro hilos y sin tarjeta gráfica (24 de diciembre de 2026), entrar tarda entre 2 y 3 s, viajar entre 1 y 2, volver a un sistema ya visto 0,4 y salir de un agujero de gusano entre 0,3 y 0,9. Al cruzarlo, la página se para 0,05 s como mucho (0,18 cuando el otro sistema se montaba de una vez). Al pulsar la consola del puente, 0,06 (entre 0,2 y 0,3 cuando la entrada iba de una vez; 25 de diciembre).
 
 ### Trampas
 

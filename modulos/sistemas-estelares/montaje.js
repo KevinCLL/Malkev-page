@@ -33,6 +33,7 @@ export default async function montar(M) {
   let salirModo = null;      // cómo pedir la salida (capa unificada o a mano)
   let saliendo = false;      // ya se ha pedido la salida
   let ultimo = PORTADA;      // semilla con la que se abre si no se pide otra
+  let destino = null;        // la que se está abriendo: si se pide otra antes de que haya visor, manda la última
   // La promesa del modo no se cumple hasta que la nave ha vuelto a abrir la cortina, 0,6 s después de que el modo ya sea otro
   const yendose = () => !!abierto && (saliendo || (!!visor && !!M?.modos?.entrar && M.modos.actual !== MODO));
 
@@ -52,12 +53,12 @@ export default async function montar(M) {
   };
 
   function abrir(semilla) {
-    const pedida = limpia(semilla), s = pedida ?? ultimo;
+    const pedida = limpia(semilla);
     if (yendose()) return abierto.then(() => abrir(semilla));   // un enlace de la web a otro sistema (Malkevnia.ir) sale de este y pide el nuevo en el acto
     if (visor) { if (pedida && pedida !== visor.sistema?.spec.seed) visor.cargar(pedida); return abierto ?? Promise.resolve(); }
-    if (abierto) return abierto;   // ya entrando (fundido en curso)
+    if (abierto) { destino = pedida ?? destino; return abierto; }   // ya entrando (fundido en curso)
     const fin = () => { ultimo = visor?.sistema?.spec.seed ?? ultimo; visor?.dispose(); visor = null; salirModo = null; saliendo = true; };
-    saliendo = false;
+    saliendo = false; destino = pedida ?? ultimo;
 
     if (M?.modos?.entrar) {
       abierto = Promise.resolve(M.modos.entrar(MODO, {
@@ -65,11 +66,11 @@ export default async function montar(M) {
         botonSalir: false,         // el visor ya trae «⟵ Volver a la nave»
         salirConEsc: false,        // el visor gestiona Esc: primero cierra la ficha abierta, después sale
         ambiente: 'espacio',
-        idDestino: s,
+        idDestino: destino,
         crear: async ({ contenedor, salir, calidad }) => {
           salirModo = () => { if (!saliendo) { saliendo = true; salir(); } };
           // La cortina de la nave tarda 0,35 s en echarse y esto empieza a los 0,11: mientras se ve, el sistema se monta a ratos, sin parar la página
-          const este = visor = crearVisor({ contenedor, semilla: s, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos: 240 });
+          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos: 240 });
           try { await este.montado; } catch (e) { este.dispose(); throw e; }
           return Object.assign(Object.create(instancia), { dispose: () => { if (visor === este) fin(); else este.dispose(); } });
         },
@@ -93,8 +94,8 @@ export default async function montar(M) {
         abierto = null; resolver();
       };
     });
-    visor = crearVisor({ contenedor: capa, semilla: s, calidad: M?.calidad?.() ?? 'media', alSalir: () => salirModo?.() });
-    const id = visor.sistema?.spec.seed ?? s;
+    visor = crearVisor({ contenedor: capa, semilla: destino, calidad: M?.calidad?.() ?? 'media', alSalir: () => salirModo?.() });
+    const id = visor.sistema?.spec.seed ?? destino;
     if (M?.setMode) M.setMode(MODO, id); else M?.bus?.emit?.('mode', { mode: MODO, id, prev: 'nave' });
     M?.audio?.ambiente?.('espacio');
     M?.bus?.emit?.('modeready', { mode: MODO, id, instancia });
