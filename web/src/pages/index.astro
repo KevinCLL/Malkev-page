@@ -18,6 +18,7 @@ const ultimas = (await listarEntradas()).slice(0, 3);
 const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Europe/Madrid' });
 ---
 <Nave titulo="La Malkevnia" sala="puente">
+  <div class="cubierta">
   <section class="puente">
     <p class="etiqueta">Cubierta principal · puente de mando</p>
     <h1>Te damos la bienvenida a bordo</h1>
@@ -32,7 +33,7 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
     <Plano />
   </section>
 
-  <section aria-labelledby="t-salas">
+  <section aria-labelledby="t-salas" class="salas">
     <h2 id="t-salas" class="etiqueta">Salas de la nave</h2>
     <ul class="rejilla">
       {destinos.map((s) => (
@@ -61,6 +62,7 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
       </ul>
     </section>
   )}
+  </div>
 </Nave>
 
 <style>
@@ -78,4 +80,13 @@ const fmt = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'Eur
   .ultimas ul { list-style: none; padding: 0; margin: 12px 0 0; }
   .ultimas li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .ultimas time { color: var(--muted); font: 13px var(--f-mono); }
+
+  /* En una pantalla muy ancha, el plano a un lado y las salas al otro: se ve todo sin bajar. */
+  @media (min-width: 2200px) {
+    :global(main:has(> .cubierta)) { max-width: 2800px; padding-inline: 48px; }
+    .cubierta { display: grid; grid-template: auto auto 1fr / 1fr 1fr; column-gap: 64px; }
+    .cubierta > * { grid-column: 1; }
+    .cubierta > .salas { grid-area: 1 / 2 / -1; }
+    .salas > .etiqueta { margin-top: 1em; } /* a la altura de la de al lado */
+  }
 </style>

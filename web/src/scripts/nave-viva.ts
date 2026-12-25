@@ -4,7 +4,7 @@
  * Cargarla cuesta de 10 a 17 segundos, así que se hace una vez por visita. La web cambia de página sin tirar el
  * documento (el ClientRouter del layout) y el iframe de la nave (#nave-viva) se queda en él: al salir a la portada o a
  * leer una entrada se duerme, y al volver a cualquier sala se despierta y va allí. Y empieza a cargarse, dormida, en
- * cuanto parece que se va a entrar en ella.
+ * cuanto parece que se va a entrar en ella: a quien ya ha embarcado otras veces, nada más abrir la portada.
  *
  * Con la nave a la vista, la dirección y el título siguen al visitante: si recarga o comparte la página, se abre en el
  * mismo sitio.
@@ -91,7 +91,10 @@ function dormir(nave: Malkevnia, si: boolean) {
   if (!si) return;
   marco()!.blur(); // si se ha ido con una tecla pulsada, la nave la suelta
   if (document.fullscreenElement) document.exitFullscreen();
-  caduca = window.setTimeout(() => caja()?.remove(), AGUANTE);
+  caduca = window.setTimeout(() => {
+    caja()?.remove();
+    adelantada = false; // y se vuelve a adelantar, si vuelve a acercarse
+  }, AGUANTE);
 }
 
 let yendo: Promise<void> | undefined;
@@ -197,8 +200,21 @@ async function adelantar() {
   esperarla();
 }
 
-// Solo cuando se ve que va a entrar: el ratón se posa en un enlace a la nave, o lo pulsa. Antes no, porque comparte hilo con la página
-// que se está viendo y, mientras carga, la para a ratos. Con el dedo no hay aviso. Y en un equipo justo o si se ahorran datos, al entrar.
+const PASES = 'malkevnia.pases';
+/** En cuántas portadas más se le adelanta la nave a este visitante: en tres, desde la última vez que embarcó. Quien solo viene a leer deja de cargarla. */
+function pases(n?: number) {
+  try {
+    if (n !== undefined) localStorage.setItem(PASES, String(n));
+    return Number(localStorage.getItem(PASES));
+  } catch {
+    return 0; // sin almacenamiento es siempre la primera vez
+  }
+}
+
+// Mientras carga comparte hilo con la página que se está viendo y la para a ratos. Desde la segunda visita no se nota (60 ms como mucho en el
+// PC de Malkev), porque el navegador guarda compilado casi todo; en la primera sí, y se espera a ver que va a entrar: el ratón se posa en un
+// enlace a la nave, o lo pulsa.
+// Con el dedo no hay aviso. Y en un equipo justo o si se ahorran datos, al entrar.
 const equipo = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
 if (!TACTIL && !equipo.connection?.saveData && equipo.hardwareConcurrency >= 4 && (equipo.deviceMemory ?? 8) >= 4) {
   let posado: Element | null = null, espera = 0;
@@ -214,6 +230,15 @@ if (!TACTIL && !equipo.connection?.saveData && equipo.hardwareConcurrency >= 4 &
     if (a) espera = window.setTimeout(adelantar, 150);
   }, { passive: true });
   addEventListener('pointerdown', (e) => { if (haciaLaNave(e)) adelantar(); }, { passive: true });
+
+  document.addEventListener('astro:page-load', function enLaPortada() {
+    const quedan = pases();
+    if (location.pathname !== '/' || !quedan || adelantada || caja()) return;
+    if (document.hidden) return document.addEventListener('visibilitychange', enLaPortada, { once: true });
+    pases(quedan - 1);
+    if ('requestIdleCallback' in window) requestIdleCallback(adelantar, { timeout: 1000 });
+    else setTimeout(adelantar, 500); // Safari
+  });
 }
 
 /* ---------- la dirección y el título siguen al visitante ---------- */
@@ -256,6 +281,7 @@ addEventListener('message', ({ origin, source, data }) => {
   if (evento === 'room') visita.sala = detalle.id; // a la última que ha pisado se vuelve de cada viaje
   if (evento === 'start') {
     visita.aBordo = true; // antes de embarcar la nave ya está en marcha, con el visitante en el puente
+    pases(3);
     caja()!.querySelector<HTMLElement>('.volver')!.hidden = true; // a bordo, la vuelta a la web está en la pausa
   }
   if (!visita.aBordo) return;

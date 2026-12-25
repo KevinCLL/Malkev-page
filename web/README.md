@@ -83,7 +83,9 @@ página carga la nave de nuevo.
 
 Además se adelanta: en cuanto el ratón se posa en un enlace a la nave, o lo pulsa, empieza a cargarse
 dormida. No antes, porque comparte hilo con la página que se está viendo y mientras carga la para a
-ratos. Con el dedo, en un equipo justo o si el navegador pide ahorrar datos, se carga al entrar.
+ratos. En las visitas siguientes eso no se nota, así que a quien ya ha embarcado se le carga nada más
+abrir la portada; si abre tres seguidas sin embarcar, se vuelve a esperar al ratón. Con el dedo, en
+un equipo justo o si el navegador pide ahorrar datos, se carga al entrar.
 
 Dormida ocupa memoria, así que a los 20 minutos se suelta. En pantallas táctiles, a los 3, y también al
 entrar en `/planetas` o en `/museos`, que son otra escena 3D.
