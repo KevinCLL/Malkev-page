@@ -58,6 +58,8 @@ El HUD se inserta en el padre del canvas (o fijo a la ventana si el padre es `bo
 
 El HUD tiene tres repartos: el normal; el de una ventana estrecha (menos de 760 px de ancho: un móvil de pie), y el de una apaisada y baja (menos de 500 px de alto: un móvil tumbado). En táctil añade los botones y agranda las píldoras. Los rótulos de los planetas no se pisan entre sí ni caen debajo de un panel. Los avisos y el panel de `fenomenos/` siguen los mismos repartos; si se cambia uno, hay que mirar el otro.
 
+Los brillos, las barras y el radar del HUD son imágenes ya hechas (`DIB`, que escribe `../paseo-espacial/pruebas/dibujos/dibujos.py`) y los filetes van con `outline`: así Chrome no tiene que compilar programas suyos en pleno vuelo. Por qué, en las notas del README de `../paseo-espacial/`.
+
 ## Formato de un planeta
 
 ```js
