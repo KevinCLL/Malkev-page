@@ -1,6 +1,6 @@
 // Un camarote que apunta en window.__sonda.cam qué hace en cada momento de la carga (lo guarda medir.mjs con lo demás).
-//   node marcas.mjs <capa con modulos/camarote> <capa de salida> [tarjeta|tarde]      línea a línea: [ms desde que se abrió la página, qué, cuánto]
-// Para comparar: «tarjeta» pinta los papeles en lienzos corrientes, que en Windows pinta la tarjeta; «tarde» pide los sombreadores al acabar, como todos
+//   node marcas.mjs <capa con modulos/camarote> <capa de salida> [tarjeta]      línea a línea: [ms desde que se abrió la página, qué, cuánto]
+// Para comparar: «tarjeta» pinta los papeles en lienzos corrientes, que en Windows pinta la tarjeta
 import fs from 'node:fs'; import path from 'node:path'; const [,, de, a, sin = ''] = process.argv, R = 'modulos/camarote';
 const cambia = (t, pares) => { for (const [x, y] of pares) { if (t.split(x).length !== 2) throw new Error(`no está una sola vez: ${x.slice(0, 80)}`); t = t.replace(x, () => y); } return t; };
 const APUNTA = `const __m = (n, d = 0, t = performance.now()) => { ((window.__sonda ||= {}).cam ||= []).push([Math.round(t), n, Math.round(d)]); };\n`;
@@ -23,6 +23,5 @@ const montaje = cambia(fs.readFileSync(path.join(de, R, 'montaje.js'), 'utf8'), 
   ["  const [ordenador] = await Promise.all([", "  __m('le toca montarse');\n  const [ordenador] = await Promise.all(["],
   ["  /* ---------- lámpara de techo de la sala ---------- */", "  __m('terminal y luz guardada leídas');\n  /* ---------- lámpara de techo de la sala ---------- */"],
   ["    M.visibilidad?.actualizar?.();\n  };", "    M.visibilidad?.actualizar?.(); __m('en la nave');\n  };"],
-  ["M.scene.add(raiz); M.adelanto.alMontar(SALA); });", sin === 'tarde' ? '});' : "M.scene.add(raiz); { const q = performance.now(); M.adelanto.alMontar(SALA); __m('sombreadores pedidos', performance.now() - q, q); } });"],
 ]);
 for (const [f, t] of [['camarote.js', cam], ['montaje.js', montaje]]) { const q = path.join(a, R, f); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, t); console.log(q, t.length); }

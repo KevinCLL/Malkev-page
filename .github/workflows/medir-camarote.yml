@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [marcas-1, marcas-2, sola-1, sola-2]   # y perfil: ver ronda.sh
+        parte: [sola-1, sola-2, sola-3, perfil]   # y marcas-1, marcas-2: ver ronda.sh
     defaults:
       run:
         shell: bash
@@ -35,6 +35,12 @@ jobs:
           ref: b39c0d084ffb17e65a6bd560cdcef8d2df0c409d
           path: medidor
           sparse-checkout: carga
+      # la sala de máquinas que irá en la siguiente nave
+      - uses: actions/checkout@v7
+        with:
+          ref: 8b48fd3f68571b4dc6915a33905649b53b27de9d
+          path: sala
+          sparse-checkout: modulos/sala-maquinas
       - uses: actions/setup-node@v7
         with:
           node-version: 22

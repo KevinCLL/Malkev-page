@@ -13,7 +13,14 @@ Todo es procedural (geometría, texturas de canvas y sonidos), sin ficheros exte
 
 ## En la nave unificada
 
-`unificada/extensiones.js` ya trae su línea; no hay que hacer nada más. En la nave suelta vale igual:
+`unificada/extensiones.js` ya trae su línea. Para que cargue antes, `unificada/capa.js` encarga lo que más tarda nada más saber la calidad,
+justo detrás de definir `calidad` (por qué, en «Al cargar»):
+
+```js
+import('../modulos/camarote/camarote.js').then(m => m.adelantar?.({ calidad: calidad() }), () => {});
+```
+
+En la nave suelta basta con esto:
 
 ```html
 <script>window.MALKEVNIA_EXTRA = ['./modulos/camarote/montaje.js'];</script>
@@ -71,7 +78,7 @@ ojo de buey en −Z. Se adapta al tamaño: por debajo de 6 m de fondo u 8 de anc
 
 | miembro | qué es |
 |---|---|
-| `listo`, `montado` | Promesa y estado de la construcción. |
+| `listo`, `montado` | Promesa de que está construido, y estado. |
 | `update(dt, player)` | Un paso de todo. Con `dt = 0` se queda en pausa. |
 | `objetivo`, `etiqueta` | Lo que hay bajo la mirilla: `{ id, etiqueta, distancia }` o `null`. |
 | `interact(id?)` | Usa lo que hay bajo la mirilla, o el `id` que se diga. Si está ocupado, vuelve a la vista normal. |
@@ -101,21 +108,29 @@ calcularse cuando se posa y la sala entera deja de actualizarse cuando no se ve.
 
 **Al cargar**
 
-- **Reflejos sin foto previa.** El brillo de la madera, el latón y el cristal sale de diez luces fijas que calcula el propio
-  sombreador (`cmrReflejo`, en `d1-taller.js`): diez en alta, seis en media y ninguna en baja. Antes salía de una foto de la sala
-  preparada con `PMREMGenerator`, y eso para la página hasta que la tarjeta compila todo lo que tenga en cola.
+- **Reflejos sin foto previa.** El brillo de la madera, el latón y el cristal sale de luces fijas que calcula el propio sombreador
+  (`cmrReflejo`, en `d1-taller.js`): diez en alta y seis en media. En baja reflejan la luz media de la sala (`AMBIENTE`), que son unas
+  pocas cuentas; sin nada que reflejar, los metales salían negros. Antes todo esto salía de una foto preparada con `PMREMGenerator`, y
+  eso para la página hasta que la tarjeta compila todo lo que tenga en cola. `pruebas/t-baja.mjs` compara baja con media, material a material.
 - **La manta ya viene caída.** `a2-poso.js` guarda cómo queda sobre la cama. Si cambias la cama, los cojines o la manta, hay que
   generarlo otra vez con `pruebas/poso.mjs`; si no, la manta sale con la forma de antes.
 - **La luz calculada se puede traer hecha.** Si existe `window.MALKEVNIA_HORNO` (`traer`, `leer` y `guardar`), se lee de ahí. En la nave
-  la prepara `humo/hornear.cjs`. Si una pieza ha cambiado, se calcula aquí esa y solo esa.
-- **Cada textura se pinta una vez.** Los lienzos de los que se leen píxeles se crean con `willReadFrequently`.
+  la prepara `humo/hornear.cjs`. Si una pieza ha cambiado, se calcula aquí esa y solo esa. El rebote de la luz tarda y en calidad baja no se
+  calcula al cargar, pero la guardada sí lo lleva: si cambia algo de eso, hay que pasar `hornear.cjs` aunque las piezas sean las mismas.
+- **Los lienzos los pinta el procesador** (`willReadFrequently`): los de las texturas, los papeles y las portadas. Pintados por la tarjeta,
+  la página espera a que ella acabe lo que tenga en cola.
 - **Las texturas de la sala se pintan en otro hilo** (`OBRAS`, en fuente/d2-materiales.js) mientras la página levanta los muebles: aquí eran de
   0,3 a 0,6 s seguidos con la carga parada. Suben a la tarjeta como píxeles sueltos, ya de abajo arriba. Si el navegador no deja abrir el otro
   hilo, se pintan en la página, de una en una. Lo que use una obra tiene que estar en `PINCELES`, porque viaja como texto. `pruebas/t-hilo.mjs`
   prueba las maneras de que ese hilo falle. Se abre desde una dirección `data:`, no desde un Blob: `URL.createObjectURL` también hace esperar.
-- **Las texturas se pueden encargar antes de que haya sala**, con `adelantar({ calidad })`; al montarla se recogen las que haya. `montaje.js` las
-  encarga en cuanto se lee. En la nave conviene pedirlas todavía antes, nada más saber la calidad: cuando le toca al camarote, todos los
-  núcleos están ya compilando sombreadores.
+  En calidad baja se pintan igual que en las demás y se encogen a la mitad.
+- **Lo que la sala tiene que esperar se encarga antes de que haya sala**, con `adelantar({ calidad })`: las texturas, la luz ya calculada y las
+  letras. Al montarla se recoge lo que haya. Levantar la sala son unas décimas; lo que la hacía acabar la última era esto. Un fichero o un hilo
+  que se piden con la tarjeta compilando sombreadores no llegan hasta que ella acaba: en Windows, la luz tardaba de 7 a 9 s. Pedida antes,
+  0,1 s. `montaje.js` lo encarga en cuanto se lee; la línea de `capa.js` de más arriba, todavía antes. La luz solo se le puede pedir a la nave
+  una vez (`traer` no espera a la primera si se repite): el camarote guarda esa promesa en `traerLuz`.
+- **Los sombreadores se piden al acabar**, como los de los demás módulos. Pedirlos en cuanto la sala está levantada, antes de pintar los
+  papeles, no acorta la carga: medido en dos máquinas Windows. `pruebas/t-programas.mjs` dice cuántos son y cuándo se piden.
 - **No le pide letras al sistema.** La primera vez que se pinta con una letra del ordenador (Georgia, japonés) o con un signo que no está en
   las de la nave (→), la página se para hasta que otro proceso contesta: en Windows, con la tarjeta compilando, de 0,1 a 1 s cada vez.
   Los cuatro textos que lo hacían van dibujados como trazos (`TRAZOS`, en fuente/a-datos.js; los saca `pruebas/letras/trazos.py`).
