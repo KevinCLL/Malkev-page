@@ -96,6 +96,8 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       const pre = await p.evaluate(() => window.MALKEVNIA_PRECALOR?.notas ?? null); if (pre) console.log('   por adelantado  ' + pre.map((n) => JSON.stringify(n)).join(' · '));
       // si van escritos con la nave y se piden todos al principio (unificada/gemelos.js), cuántos se han aprovechado
       const gem = await p.evaluate(() => { const g = window.MALKEVNIA_GEMELOS; return g ? JSON.stringify({ ...g, apuntados: undefined }) : null; }); if (gem) console.log('   gemelos  ' + gem);
+      // si los sombreadores esperan a que se monten las salas (carga/cola), cuántos salieron antes y cuándo se soltó el resto
+      const cola = await p.evaluate(() => { const c = window.MALKEVNIA_COLA; return c ? JSON.stringify(c) : null; }); if (cola) console.log('   cola  ' + cola);
       const letras = await p.evaluate(() => window.MALKEVNIA_LETRAS?.then((x) => x && Math.round(x))); if (letras) console.log(`   letras del sistema  ${letras} ms en otro hilo`);
       console.log(`   memoria libre  ${(Math.min(...libres) / 2 ** 30).toFixed(1)} GB como poco, de ${(os.totalmem() / 2 ** 30).toFixed(0)}`);
       if (op.textos && vez === 1 && visita === 1) fs.writeFileSync(path.join(salida, `textos-${caso.nombre}.json.gz`), zlib.gzipSync(await p.evaluate(() => { const g = [...new Set(window.__textos.map((x) => x[0]))]; return JSON.stringify(window.__textos.map(([c, ...x]) => [g.indexOf(c), ...x])); })));

@@ -22,10 +22,11 @@ export function preguntarSinEsperar() {
   // a la página le queda poco procesador y tarda más del doble en montarlos.
   //   ?cola=final  ninguno se compila hasta entonces    ?cola=k2  los dos más largos que lleguen salen ya, y el resto espera
   //   ?cola=mira3  salen todos, pero tres a la vez como mucho (vigilándolos, y Chrome no los guarda bien: solo para ver cuánto da)
+  //   ?cola=g3     salen por goteo, a ojo: como si hubiese tres obreros y cada sombreador tardase lo que suele tardar uno de su largo. Sin vigilar nada
   // Al soltarlos, primero los más largos. Con &siempre=1, también en la segunda visita.
   const q = new URLSearchParams(location.search), modo = q.get('cola') || '', MARCA = 'malkevnia.compilados', LARGO = 60000;
   let visto = null; try { visto = localStorage.getItem(MARCA); } catch { /* prohibido */ }
-  const ENCOLA = !!modo && (!visto || q.has('siempre')), VIGILA = modo.startsWith('mira'); let cupo = +(modo.match(/\d+/) || [0])[0];
+  const ENCOLA = !!modo && (!visto || q.has('siempre')), VIGILA = modo.startsWith('mira'), GOTEA = /^g\d/.test(modo), ritmo = +q.get('ritmo') || 1; let cupo = +(modo.match(/\d+/) || [0])[0];
   const F = {}; for (const k of ['compileShader', 'shaderSource', 'getAttachedShaders', 'deleteProgram', 'deleteShader', 'getShaderParameter', 'getShaderInfoLog', 'useProgram', 'getProgramInfoLog', 'getUniformLocation', 'getAttribLocation', 'getActiveUniform', 'getActiveAttrib', 'getUniformBlockIndex', 'uniformBlockBinding', 'detachShader', 'validateProgram', 'getActiveUniforms', 'getActiveUniformBlockParameter', 'getActiveUniformBlockName', 'getUniformIndices', 'getUniform', 'getFragDataLocation']) F[k] = P[k];
   const sinCompilar = new WeakSet(), largo = new WeakMap(), espera = new WeakSet(), cola = [], vuelo = new Map(), dicho = (globalThis.MALKEVNIA_COLA = { modo, encola: ENCOLA, pedidos: 0, antes: 0, forzados: [], alaVez: 0, suelta: null, tras: 0 }); let suelta = !ENCOLA, reloj = 0;
   const compila = (gl, s) => { if (s && sinCompilar.delete(s)) F.compileShader.call(gl, s); };
@@ -38,6 +39,18 @@ export function preguntarSinEsperar() {
     reloj = 0; if (suelta) return; for (const [p, gl] of vuelo) if (gl.isContextLost() || gl.getProgramParameter(p, LISTO)) vuelo.delete(p);
     let g = null; while (cola.length && vuelo.size < cupo) { const [gl, p] = cola.shift(); lanza(g = gl, p); dicho.antes++; } g?.flush();
     if (cola.length || vuelo.size) reloj = setTimeout(mirar, 2);
+  }
+  // Lo que suele tardar en compilarse, en milisegundos de un núcleo: los de los materiales con luz, de 0,55 a 1,1 s; los demás, según lo que midan.
+  const tarda = n => ritmo * (n > LARGO ? 750 : Math.min(300, Math.max(30, n / 40))), obrero = new Float64Array(Math.max(1, cupo));
+  function gotear() {
+    reloj = 0; if (suelta) return; const t = performance.now(), gls = new Set();
+    while (cola.length) {
+      let k = 0; for (let i = 1; i < obrero.length; i++) if (obrero[i] < obrero[k]) k = i; if (obrero[k] > t + 40) break;
+      let j = 0; for (let i = 1; i < cola.length; i++) if (cola[i][2] > cola[j][2]) j = i;
+      const [gl, p, n] = cola.splice(j, 1)[0]; if (!espera.has(p)) continue;
+      obrero[k] = Math.max(obrero[k], t) + tarda(n); lanza(gl, p); gls.add(gl); dicho.antes++;
+    }
+    for (const gl of gls) gl.flush(); if (cola.length) reloj = setTimeout(gotear, Math.max(4, Math.min(...obrero) - t - 40));
   }
   function soltar() {
     if (suelta) return; suelta = true; clearTimeout(reloj); dicho.suelta = Math.round(performance.now()); const gls = new Set(), t = performance.now();
@@ -65,6 +78,7 @@ export function preguntarSinEsperar() {
     if (p && !suelta) {
       let n = 0; for (const s of F.getAttachedShaders.call(this, p) || []) n += largo.get(s) || 0; dicho.pedidos++; espera.add(p);
       if (VIGILA) { cola.push([this, p, n]); if (!reloj) reloj = setTimeout(mirar, 0); }
+      else if (GOTEA) { cola.push([this, p, n]); if (!reloj) reloj = setTimeout(gotear, 0); }
       else if (cupo > 0 && n > LARGO) { cupo--; dicho.antes++; lanza(this, p); this.flush(); } else cola.push([this, p, n]);
       return;
     }
