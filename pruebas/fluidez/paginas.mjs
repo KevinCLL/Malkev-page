@@ -9,7 +9,8 @@
 //
 // «Portada» son los segundos que mira la portada, sin tocar nada, antes de elegir. A quien ya ha embarcado alguna vez la nave se le
 // carga sola al abrirla, así que aquí se hace pasar por uno de ellos: la visita 2 es la suya, y la 1, con el navegador recién
-// instalado, dice cuánto se pararía la portada si se hiciera también con quien entra por primera vez.
+// instalado, dice cuánto se pararía la portada si se hiciera también con quien entra por primera vez. Y le basta con elegir la sala:
+// «sola» en la columna de EMBARCAR es que la web lo ha embarcado con ese clic. Si no, se pulsa el botón medio segundo después.
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -40,12 +41,18 @@ function sondas(preset) {
 /** Sigue a la nave desde la página de fuera hasta que se está en `sala` (o en el viaje `modo`), y embarca si hace falta. */
 const llegar = (p, { ruta, sala, modo }, desde) => p.evaluate(async ({ ruta, sala, modo, desde }) => {
   const r = {}, ya = () => Math.round(performance.now() - desde), limite = desde + 240_000;
+  let conocido = false, lista = 0;
+  try { conocido = localStorage.getItem('malkevnia.pases') !== null; } catch {}
   while (performance.now() < limite) {
     const marco = document.querySelector('#nave-viva iframe, iframe.modulo'), caja = marco?.closest('#nave-viva'), w = marco?.contentWindow, M = w?.Malkevnia;
     if (location.pathname === ruta && marco && !caja?.hasAttribute('data-dormida')) {
       r.vista ??= ya();
       const go = w.document?.getElementById('go'), inicio = w.document?.getElementById('start');
-      if (M?.modos && go && !inicio.hidden && /^EMBARCAR/.test(go.textContent) && !go.disabled && !r.boton) { r.boton = ya(); go.click(); }
+      if (M?.modos && go && !inicio.hidden && /^EMBARCAR/.test(go.textContent) && !go.disabled && !r.boton) {
+        // A quien ya ha embarcado alguna vez lo embarca la web en cuanto la nave está lista. Solo se pulsa si medio segundo después sigue ahí el botón.
+        if (conocido && !lista && M.preparada && (await Promise.race([M.preparada.then(() => true), false]))) lista = performance.now();
+        if (!conocido || (lista && performance.now() - lista > 500)) { r.boton = ya(); go.click(); }
+      }
       if (M?.modos && inicio?.hidden) {
         const q = M.layout.rooms.find((x) => x.id === sala), { x, z } = M.player;
         const dentro = modo ? M.modos.actual === modo : M.modos.actual === 'nave' && x >= q.x && x <= q.x + q.width && z >= q.z && z <= q.z + q.depth;
@@ -95,7 +102,7 @@ for (const { caso, raton, segundos } of CASOS) {
       [peor, suma, quieta] = await p.evaluate(() => [Math.max(0, ...window.__largas), window.__largas.reduce((a, x) => a + x, 0), Math.max(0, ...window.__latidos.slice(1).map((x, i) => x - window.__latidos[i]))]);
     }
     const r = await llegar(p, PASEO[0], await elegir(PASEO[0].ruta));
-    entradas.push({ ventaja: caso, visita: v, 'sala a la vista s': s(r.vista), 'EMBARCAR s': s(r.boton), 'dentro s': s(r.dentro), 'peor fotograma al llegar ms': r.peor, 'portada: peor parón ms': Math.round(peor), 'portada: parada en total s': s(suma), 'portada: peor fotograma ms': Math.round(quieta) });
+    entradas.push({ ventaja: caso, visita: v, 'sala a la vista s': s(r.vista), 'EMBARCAR s': r.dentro != null && r.boton == null ? 'sola' : s(r.boton), 'dentro s': s(r.dentro), 'peor fotograma al llegar ms': r.peor, 'portada: peor parón ms': Math.round(peor), 'portada: parada en total s': s(suma), 'portada: peor fotograma ms': Math.round(quieta) });
     if (raton && segundos === 0) for (const d of PASEO.slice(1)) {
       await p.evaluate(() => document.querySelector('a[href="/"]').click());
       await p.waitForFunction(() => location.pathname === '/' && document.querySelector('main a[href="/atlas"]'));

@@ -52,6 +52,8 @@ const abierto = async (desde) => {
 
 /* ---------- la traza ---------- */
 const CATEGORIAS = ['gpu', 'viz', 'skia.gpu', 'gpu.angle', 'disabled-by-default-skia.shaders', 'blink.user_timing', ...(op.detalle ? ['disabled-by-default-skia.gpu'] : [])];
+/** Un programa de Chrome. Según el ordenador pinta con un motor o con otro (Ganesh o Graphite), y cada uno lo llama a su manera. */
+const PROGRAMA = /^(shader_compile|createGraphicsPipeline)$/;
 /** De los nombres que Skia pone a sus variables se saca para qué es un programa: «blur», «innerRect», «radii»… */
 const pistas = (fuente) => [...new Set([...(fuente || '').matchAll(/\b_?u([a-z][A-Za-z]*)_S\d+/g)].map((m) => m[1]))].filter((x) => !/^(sampler|localMatrix|matrix)$/i.test(x)).slice(0, 6);
 /** Los sucesos del proceso de la tarjeta, por hilos y con los relojes de la página. */
@@ -103,10 +105,10 @@ async function visitar(viaje, perfil, visita) {
     let desde, listo, abre;
     if (viaje === 'embarcar') { desde = marca; await embarcar(p); listo = abre = await p.evaluate(() => performance.now()); } else { desde = await pedirViaje(p, viaje); ({ listo, abre } = await p.evaluate(abierto, desde)); }
     await p.waitForTimeout(Number(op.mira) * 1000);
-    if (viaje !== 'embarcar') for (const tipo of fenomenos) { await p.evaluate((x) => window.Malkevnia.fenomenos?.spawn(x, {}), tipo); await p.waitForTimeout(CADA * 1000); }
+    if (viaje !== 'embarcar') for (const tipo of fenomenos) { await p.evaluate((x) => { window.Malkevnia.fenomenos?.spawn(x, {}); }, tipo); await p.waitForTimeout(CADA * 1000); }
     const traza = (await b.stopTracing()).toString(), d = await p.evaluate(() => window.__paneles), hasta = await p.evaluate(() => performance.now());
     await p.screenshot({ path: join(salida, `${viaje}-${visita}.jpg`), type: 'jpeg', quality: 60 });
-    const sucesos = leer(traza, marca), programas = sucesos.filter((x) => x.nombre === 'shader_compile' && x.a > desde), vista = programas.filter((x) => x.a > abre), ms = (l) => Math.round(l.reduce((n, x) => n + x.b - x.a, 0));
+    const sucesos = leer(traza, marca), programas = sucesos.filter((x) => PROGRAMA.test(x.nombre) && x.a > desde), vista = programas.filter((x) => x.a > abre), ms = (l) => Math.round(l.reduce((n, x) => n + x.b - x.a, 0));
     // en un ordenador sin tarjeta un fotograma normal ya pasa de 100 ms: solo cuenta lo que se sale de lo suyo
     const pasos = d.cuadros.slice(1).map((t, i) => [d.cuadros[i], t]).filter(([a]) => a > abre - PARON && a < hasta), normal = pasos.map(([a, z]) => z - a).sort((q, r) => q - r)[pasos.length >> 1] ?? 0;
     const parones = pasos.filter(([a, z]) => z - a > Math.max(PARON, normal * 2.5));
