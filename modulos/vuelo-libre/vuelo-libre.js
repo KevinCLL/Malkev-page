@@ -14,7 +14,7 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 // el cielo, el revelado de la imagen y el ajuste a la potencia del equipo son los del paseo espacial: fuera de la nave se ve lo mismo a pie que a los mandos
 import { crearCielo, liberarCompartido } from '../paseo-espacial/cielo.js';
-import { compilarSinParar, crearRitmo, densidad } from '../paseo-espacial/ritmo.js';
+import { compilarSinParar, crearRitmo, densidad, marca } from '../paseo-espacial/ritmo.js';
 import { Revelado, haloRedondo, sinResolver } from '../paseo-espacial/revelado.js';
 import { estrenar, preguntar } from '../paseo-espacial/estreno.js';
 
@@ -721,6 +721,7 @@ export function init(canvasOrOpts, maybeOpts = {}) {
   let canvas = canvasOrOpts, opts = maybeOpts;
   if (canvasOrOpts && !(canvasOrOpts instanceof HTMLCanvasElement)) { opts = canvasOrOpts; canvas = opts.canvas; }
   if (!canvas) throw new Error('vuelo-libre: hace falta un <canvas>');
+  const hito = parte => marca(parte, 'vuelo'); hito('empieza');
   const quality = opts.calidad || (matchMedia('(pointer:coarse)').matches ? 'media' : 'alta');
   const planetDefs = (opts.planets && opts.planets.length) ? opts.planets : PLANETAS_POR_DEFECTO;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1419,22 +1420,23 @@ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,0.,d)*vL*vL*.45; gl_Frag
     encargos.add(p); return p;
   }
   async function prepararTodo() {
+    hito('montado');
     const [enDestino, enLienzo] = revelado.escenas(), aparte = new THREE.Scene(), plano = new THREE.PlaneGeometry();   // lo que usa el generador de reflejos
     aparte.add(new THREE.Mesh(plano, pmrem._blurMaterial), new THREE.Mesh(plano, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false })));
     await compilarSinParar(renderer, [[scene, camera], [skyScene, skyCam], [envScene, envCam], [aparte, camera], [enDestino, camera], [enLienzo, camera, null]], { rt: composer.readBuffer, vivo: seguir });
-    await preguntar(renderer, seguir); await cielo.horno.listo(); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
+    hito('compilado'); await preguntar(renderer, seguir); hito('preguntado'); await cielo.horno.listo(); hito('ruido'); if (!vivo) return;   // la luna lee el ruido, y el programa que hornea se estrena también ahora
     await cielo.horno.primero(async () => {   // el cielo se sigue horneando después
       const hueco = envRT; envRT = pmrem.fromScene(envScene, .02); scene.environment = envRT.texture; hueco.dispose(); plano.dispose();
       await cielo.horno.turno(true); if (!vivo) return;
-      await estrena(skyScene, skyCam, { tapado: true }); if (!vivo) return;
+      await estrena(skyScene, skyCam, { tapado: true }); hito('cielo estrenado'); if (!vivo) return;
       await estrena(scene, camera, { tapado: true });
     });
-    if (!vivo) return;
-    await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
+    hito('estrenado'); if (!vivo) return;
+    await Promise.race([cielo.listo, new Promise(ok => setTimeout(ok, 4000))]); hito('cielo'); if (!vivo) return;   // la Vía Láctea ya hecha; si tarda, aparece poco a poco
     cielo.enciende();
-    listo = true; update(0); await cielo.horno.turno();
+    listo = true; update(0); await cielo.horno.turno(); hito('primer fotograma');
   }
-  let preparado = prepararTodo().catch(e => { console.warn('vuelo: preparar', e); listo = true; });
+  let preparado = cielo.horno.deprisa(prepararTodo()).catch(e => { console.warn('vuelo: preparar', e); listo = true; });
 
   /* --- bucle --- */
   let raf = 0, last = 0;

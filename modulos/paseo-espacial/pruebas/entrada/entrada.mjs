@@ -1,7 +1,7 @@
-// entrada.mjs · En qué se va el tiempo al salir de paseo desde la nave, y qué se para nada más abrirse la cortina.
-//   node entrada.mjs <nave construida>[,<otra>…] [--veces 1] [--tam 1280x720] [--mira 4] [--espera 5, los segundos que se está en la esclusa] [--preset ultra] [--entero] [--ligera] [--adelanto] [--detalle] [--traza carpeta] [--foto f.png]
+// entrada.mjs · En qué se va el tiempo al salir de paseo desde la nave (o, con --viaje vuelo, al tomar los mandos), y qué se para nada más abrirse la cortina.
+//   node entrada.mjs <nave construida>[,<otra>…] [--veces 1] [--tam 1280x720] [--mira 4] [--espera 5, los segundos que se está en la esclusa] [--preset ultra] [--viaje paseo|vuelo] [--entero] [--ligera] [--adelanto] [--detalle] [--traza carpeta] [--foto f.png]
 // Cada vuelta estrena perfil de navegador y entra dos veces, cerrándolo entre medias: la primera visita y la segunda, que ya tiene guardados los sombreadores.
-// De cada entrada dice cuándo acaba cada parte (las marcas «paseo:…» del módulo, si las trae), cuándo se abre la cortina, cuántos programas suyos compila Chrome para pintar el casco
+// De cada entrada dice cuándo acaba cada parte (las marcas «paseo:…» o «vuelo:…» del módulo, si las trae), cuándo se abre la cortina, cuántos programas suyos compila Chrome para pintar el casco
 // (detrás de la cortina y ya a la vista) y cuánto se queda quieta la imagen después de abrirse, sacado de la traza del navegador.
 // Con ventana, porque sin ella Chrome ni pinta los paneles con la tarjeta ni da los fotogramas a su ritmo: en Linux, bajo xvfb-run. En Windows usa el Chrome de la máquina con Direct3D
 // (ANGLE=d3d11-warp si no hay tarjeta gráfica). Sin --entero solo pinta un píxel de cada dibujo: por software, pintar tarda más que todo lo demás. Con --ligera la nave no dibuja mientras
@@ -10,7 +10,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import { gzipSync } from 'node:zlib';
 const requiere = createRequire(import.meta.url), WIN = process.platform === 'win32', playwright = () => { for (const n of ['playwright', 'playwright-core']) try { return requiere(n); } catch { /* el otro */ } return requiere(path.join(execSync('npm root -g').toString().trim(), 'playwright')); };
 const A = { _: [] }; { const a = process.argv.slice(2); for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); A[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; } else A._.push(a[i]); }
-const NAVES = (A._[0] || '.').split(',').map(x => path.resolve(x)), [W, H] = String(A.tam || '1280x720').split('x').map(Number), MIRA = +(A.mira || 4), VECES = +(A.veces || 1), MIN = +(A.min || 40);
+const NAVES = (A._[0] || '.').split(',').map(x => path.resolve(x)), [W, H] = String(A.tam || '1280x720').split('x').map(Number), MIRA = +(A.mira || 4), VECES = +(A.veces || 1), MIN = +(A.min || 40), VIAJE = A.viaje || 'paseo';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 let raiz = NAVES[0]; const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); fs.readFile(path.join(raiz, u), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': MIME[path.extname(u)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(e ? undefined : d); }); });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); const PUERTO = srv.address().port;
@@ -22,28 +22,30 @@ const antes = ([preset, entero]) => {
   G.enable = function (q) { if (q !== T) enable.call(this, q); }; G.disable = function (q) { if (q !== T) disable.call(this, q); }; G.scissor = () => {};
   for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) { const o = G[k]; G[k] = function (...a) { pon(this); return o.apply(this, a); }; }
 };
-const entrar = async mira => {
-  const espera = t => new Promise(r => setTimeout(r, t)), marca = n => performance.mark('px-' + n), adelantado = performance.getEntriesByName('paseo:adelantado').length > 0; performance.clearMarks(); let listo; const modo = new Promise(r => { listo = r; }); addEventListener('malkevnia:modeready', () => listo(true), { once: true });
-  marca('sale'); const t0 = performance.now(); window.__fin = window.Malkevnia.extensiones['paseo-espacial'].entrar(); const bien = await Promise.race([modo, espera(60000)]); marca('listo');
+const entrar = async ([mira, viaje]) => {
+  const espera = t => new Promise(r => setTimeout(r, t)), marca = n => performance.mark('px-' + n), adelantado = performance.getEntriesByName(viaje + ':adelantado').length > 0; performance.clearMarks(); let listo; const modo = new Promise(r => { listo = r; }); addEventListener('malkevnia:modeready', () => listo(true), { once: true });
+  if (viaje === 'vuelo') await new Promise(r => addEventListener('keydown', r, { once: true, capture: true }));   // los mandos se toman con la tecla
+  marca('sale'); const t0 = performance.now(); if (viaje !== 'vuelo') window.__fin = window.Malkevnia.extensiones['paseo-espacial'].entrar(); const bien = await Promise.race([modo, espera(60000)]); marca('listo');
   const f = document.getElementById('fade'), t1 = performance.now(); while (+f.style.opacity > .9 && performance.now() - t1 < 8000) await espera(2); marca('abre'); await espera(mira * 1000); marca('fin');
-  return { bien: !!bien, adelantado, partes: performance.getEntriesByType('mark').filter(e => /^(paseo:|px-(listo|abre))/.test(e.name)).map(e => [e.name.replace(/^paseo:|^px-/, ''), e.startTime - t0]) };
+  return { bien: !!bien, adelantado, partes: performance.getEntriesByType('mark').filter(e => /^((paseo|vuelo):|px-(listo|abre))/.test(e.name)).map(e => [e.name.replace(/^(paseo|vuelo):|^px-/, ''), e.startTime - t0]) };
 };
 
-let abierto = null; const conTope = (p, t) => { let r; return Promise.race([p, new Promise((_, mal) => { r = setTimeout(() => { abierto?.close().catch(() => {}); mal(new Error('colgada')); }, t); })]).finally(() => clearTimeout(r)); };
+let abierto = null, donde = ''; const conTope = (p, t) => { let r; return Promise.race([p, new Promise((_, mal) => { r = setTimeout(() => { abierto?.close().catch(() => {}); mal(new Error('colgada: ' + donde)); }, t); })]).finally(() => clearTimeout(r)); };
 async function visita(nave, perfil, n, detalle) {
-  raiz = nave; const c = await playwright().chromium.launchPersistentContext(perfil, { headless: false, viewport: { width: W, height: H }, locale: 'es-ES', ...(WIN ? { channel: 'chrome' } : {}),
+  raiz = nave; donde = 'al abrir el navegador'; const c = await playwright().chromium.launchPersistentContext(perfil, { headless: false, viewport: { width: W, height: H }, locale: 'es-ES', ...(WIN ? { channel: 'chrome' } : {}),
     args: ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--autoplay-policy=no-user-gesture-required', ...(WIN ? [`--use-angle=${process.env.ANGLE || 'd3d11'}`] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])] });
   abierto = c; try {
     const p = c.pages()[0] || await c.newPage(); await p.route(/googleapis|gstatic|malkevnia\.com/, r => r.abort()); p.on('pageerror', e => console.log('   error de la página: ' + e.message.slice(0, 200)));
-    await p.addInitScript(antes, [String(A.preset || 'ultra'), !!A.entero]); await p.goto(`http://127.0.0.1:${PUERTO}/index.html?intro=0`, { waitUntil: 'load', timeout: 120000 });
-    await p.waitForFunction(() => window.Malkevnia?.loaded || window.Malkevnia?.preparada, null, { timeout: 180000 }); await p.evaluate(() => Promise.race([window.Malkevnia.preparada, new Promise(r => setTimeout(r, 120000))]));
-    await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 120000 }); await p.waitForTimeout(3000);
+    await p.addInitScript(antes, [String(A.preset || 'ultra'), !!A.entero]); donde = 'al cargar la página'; await p.goto(`http://127.0.0.1:${PUERTO}/index.html?intro=0`, { waitUntil: 'load', timeout: 120000 });
+    donde = 'al cargar la nave'; await p.waitForFunction(() => window.Malkevnia?.loaded || window.Malkevnia?.preparada, null, { timeout: 180000 }); donde = 'al preparar la nave'; await p.evaluate(() => Promise.race([window.Malkevnia.preparada, new Promise(r => setTimeout(r, 120000))]));
+    donde = 'al embarcar'; await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 120000 }); await p.waitForTimeout(3000);
     if (A.ligera) await p.evaluate(() => { const M = window.Malkevnia; M.setRender(() => { M.scene.updateMatrixWorld(); M.camera.updateMatrixWorld(); }); });
-    await p.evaluate(() => window.Malkevnia.teleport(48, 18.4, Math.PI)); await p.waitForTimeout(+(A.espera || 5) * 1000);   // en la esclusa, un rato como el de llegar andando al traje
+    donde = 'en la sala de la que se sale'; await p.evaluate(v => { const M = window.Malkevnia, b = M.rooms.puente; v === 'vuelo' ? M.teleport(b.cx + 1.2, b.cz, 0) : M.teleport(48, 18.4, Math.PI); }, VIAJE); await p.waitForTimeout(+(A.espera || 5) * 1000);   // en la esclusa, un rato como el de llegar andando al traje
     if (A.adelanto && fs.readFileSync(path.join(nave, 'modulos/paseo-espacial/montaje.js'), 'utf8').includes("marca('adelantado')")) await p.waitForFunction(() => performance.getEntriesByName('paseo:adelantado').length, null, { timeout: 40000 }).catch(() => {});
-    const s = await c.newCDPSession(p), ev = []; s.on('Tracing.dataCollected', d => ev.push(...d.value)); await s.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: CATEGORIAS } });
-    const r = await p.evaluate(entrar, MIRA), acaba = new Promise(ok => s.once('Tracing.tracingComplete', ok)); await s.send('Tracing.end'); await acaba; if (A.traza) { fs.mkdirSync(A.traza, { recursive: true }); fs.writeFileSync(path.join(A.traza, `${path.basename(nave)}-${n}.json.gz`), gzipSync(JSON.stringify({ traceEvents: ev }))); }
-    if (detalle && A.foto) await p.screenshot({ path: A.foto });
+    donde = 'al empezar la traza'; const s = await c.newCDPSession(p), ev = []; s.on('Tracing.dataCollected', d => ev.push(...d.value)); await s.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: CATEGORIAS } });
+    donde = 'al salir'; const dentro = p.evaluate(entrar, [MIRA, VIAJE]); if (VIAJE === 'vuelo') { await p.waitForTimeout(300); await p.keyboard.press('KeyE'); }
+    const r = await dentro, acaba = new Promise(ok => s.once('Tracing.tracingComplete', ok)); donde = 'al recoger la traza'; await s.send('Tracing.end'); await acaba; if (A.traza) { fs.mkdirSync(A.traza, { recursive: true }); fs.writeFileSync(path.join(A.traza, `${path.basename(nave)}-${n}.json.gz`), gzipSync(JSON.stringify({ traceEvents: ev }))); }
+    donde = 'al leerla'; if (detalle && A.foto) await p.screenshot({ path: A.foto });
     const hilos = new Map(); for (const e of ev) if (e.ph === 'M' && e.name === 'thread_name') hilos.set(e.pid + ':' + e.tid, e.args.name); const de = e => hilos.get(e.pid + ':' + e.tid) || '?', hora = n => ev.filter(e => e.name === 'px-' + n).pop()?.ts ?? 0, T0 = hora('sale'), T1 = hora('abre'), T2 = hora('fin');
     const pilas = new Map(), todos = []; for (const e of ev.filter(e => e.ts).sort((a, b) => a.ts - b.ts)) { const k = e.pid + ':' + e.tid; if (e.ph === 'X') todos.push({ ...e, dur: e.dur || 0 }); else if (e.ph === 'B') { if (!pilas.has(k)) pilas.set(k, []); pilas.get(k).push(e); } else if (e.ph === 'E') { const q = pilas.get(k)?.pop(); if (q) todos.push({ ...q, args: { ...q.args, ...e.args }, dur: e.ts - q.ts }); } }
     const S = todos.filter(e => e.ts + e.dur > T0 && e.ts < T2), sk = S.filter(e => e.name === 'shader_compile'), vis = sk.filter(e => e.ts >= T1), sale = S.filter(e => /SwapBuffers|DrawAndSwap/.test(e.name) && /Gpu|Viz/.test(de(e))), nombre = ['SkiaOutputSurfaceImplOnGpu::SwapBuffers', 'Display::DrawAndSwap'].find(n => sale.some(e => e.name === n)) || sale[0]?.name;

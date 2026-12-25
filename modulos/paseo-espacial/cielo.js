@@ -73,9 +73,11 @@ export function crearHorno(renderer) {
     for (let i = 0; i < 4000; i++) { await (prisa && performance.now() - t0 < 4 ? relevo() : espera(i < 4 ? 0 : 4)); const e = gl.clientWaitSync(s, 0, 0); if (e !== gl.TIMEOUT_EXPIRED) break; }
     gl.deleteSync(s);
   }
-  let prisas = 0;
+  let prisas = 0, tapado = 0;
   /** Mientras dure `trabajo` no se empieza ninguna tesela: lo que corre prisa no espera por ellas. */
   async function primero(trabajo) { prisas++; try { return await trabajo(); } finally { prisas--; } }
+  /** Mientras no se cumpla `promesa` no se ve nada (hay una cortina): se hornean de una vez las teselas que la tarjeta despache en un momento. Esperar por cada una es lo que más tarda. */
+  async function deprisa(promesa) { tapado++; try { return await promesa; } finally { tapado--; } }
   const pedidos = new Map();
   /** Pide ya el programa de `mat`, que se irá preparando mientras se hace otra cosa, y en cuanto está lo usa en un solo píxel: es la primera vez la que para la imagen. */
   function pide(rt, mat, vivo = () => true) {
@@ -87,17 +89,20 @@ export function crearHorno(renderer) {
   /** Se resuelve cuando el ruido está lleno y todo lo pedido se ha usado ya una vez. */
   const listo = () => Promise.all([ruidoListo, ...pedidos.values()]);
   return {
-    ruido, listo, turno, primero, pide,
+    ruido, listo, turno, primero, deprisa, pide,
     /** Hornea `mat` en `rt` (todas las caras si es cúbico). Con `vivo()` falso se abandona. */
     async cocer(rt, mat, { caras = 1, tesela = 512, vivo = () => true, avance } = {}) {
       await pide(rt, mat, vivo);
-      const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0;
+      const W = rt.width, H = rt.height, n = Math.ceil(W / tesela) * Math.ceil(H / tesela) * caras; let k = 0, caben = 1, van = 0, antes = Infinity, t0 = performance.now();
       for (let c = 0; c < caras; c++) {
         if (mat.uniforms.uCara) mat.uniforms.uCara.value = c;
         for (let y = 0; y < H; y += tesela) for (let x = 0; x < W; x += tesela) {
-          while (prisas && vivo()) await espera(16);
+          while (prisas && vivo()) { await espera(16); t0 = performance.now(); }
           if (!vivo()) return false;
-          pinta(rt, caras > 1 ? c : 0, mat, x, y, Math.min(tesela, W - x), Math.min(tesela, H - y)); await turno(); avance?.(++k / n);
+          pinta(rt, caras > 1 ? c : 0, mat, x, y, Math.min(tesela, W - x), Math.min(tesela, H - y)); k++; if (++van < caben && k < n) continue;
+          await turno(tapado > 0); avance?.(k / n);
+          const t = performance.now(), ms = t - t0, cada = ms / van;   // crecen mientras salgan más baratas juntas: es que lo que se paga es la espera
+          caben = !tapado ? 1 : ms < 25 || cada < antes * .7 ? Math.min(32, caben * 2) : ms > 80 ? Math.max(1, caben >> 1) : caben; antes = cada; van = 0; t0 = t;
         }
       }
       if (rt.texture.generateMipmaps) { gl.activeTexture(gl.TEXTURE0); const props = renderer.properties.get(rt.texture), tipo = caras > 1 ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D; if (props.__webglTexture) { renderer.state.bindTexture(tipo, props.__webglTexture); gl.generateMipmap(tipo); renderer.state.unbindTexture(); } }

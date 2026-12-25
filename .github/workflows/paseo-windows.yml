@@ -1,4 +1,4 @@
-# Mide en Windows cuánto tarda en abrirse el paseo espacial y qué se para al abrirse, con el Chrome de la máquina, en una ventana de verdad, y el Direct3D que no necesita
+# Mide en Windows cuánto tardan en abrirse el paseo espacial y el vuelo libre y qué se para al abrirse, con el Chrome de la máquina, en una ventana de verdad, y el Direct3D que no necesita
 # tarjeta gráfica: allí los sombreadores tardan lo que tardan en un ordenador de verdad. Qué se mide en cada parte: modulos/paseo-espacial/pruebas/entrada/windows.sh
 # Solo corre en esta rama de trabajo, y solo al tocar esa carpeta o este fichero. No publica nada.
 name: Paseo en Windows
@@ -18,14 +18,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [visitas-1, visitas-2, visitas-3, visitas-4, directo-1, directo-2]
+        parte: [vuelo-1, vuelo-2, vuelo-3, vuelo-4, visitas-1, visitas-2]
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: modulos/paseo-espacial
+          sparse-checkout: |
+            modulos/paseo-espacial
+            modulos/vuelo-libre
       - uses: actions/setup-node@v7
         with:
           node-version: 22
