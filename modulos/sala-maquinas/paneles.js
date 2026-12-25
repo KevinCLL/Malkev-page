@@ -50,7 +50,7 @@
 //           medir(ctx, s, { tam, fuente, peso }) · numero(v, decimales) con coma · color(c) · alfa(c, a) · fuente(tam, tipo, peso) · tipos
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALETA, liberar, texturaCanvas, clamp01, suavizar, deGolpe } from './comun.js';
+import { PALETA, liberar, texturaCanvas, clamp01, suavizar, deGolpe, trasLetras, conLetras } from './comun.js';
 import { opaco, transparente } from './acabados.js';
 
 const TAU = Math.PI * 2;
@@ -96,17 +96,6 @@ function fuente(tam, tipo = 'cuerpo', peso = 0) {
   if (!s) letras.set(k, s = `${p} ${tam}px ${FAMILIAS[tipo] || FAMILIAS.cuerpo}`);
   return s;
 }
-// Las texturas fijas (esferas, rótulos) se dibujan al momento y, si las fuentes aún no estaban, otra vez al llegar.
-const FUENTES = ['700 32px Orbitron', '500 32px Orbitron', '400 32px "Exo 2"', '600 32px "Exo 2"', '500 32px "JetBrains Mono"', '600 32px "JetBrains Mono"'];
-let fuentesOk = false, fuentesListas = null;
-// Si faltan fuentes, llama a fn cuando lleguen y devuelve true.
-function trasFuentes(fn) {
-  const f = document.fonts;
-  if (fuentesOk || !f?.load || (fuentesOk = FUENTES.every(x => f.check(x)))) return false;
-  (fuentesListas ??= Promise.all(FUENTES.map(x => f.load(x).catch(() => null))).then(() => { fuentesOk = true; })).then(fn);
-  return true;
-}
-const conFuentes = dibujar => { dibujar(); trasFuentes(dibujar); };
 
 const ALINEAR = { izquierda: 'left', centro: 'center', derecha: 'right' };
 const BASE = { arriba: 'top', medio: 'middle', abajo: 'bottom' };
@@ -818,7 +807,7 @@ export function crearHolo({ ancho = 1, alto = 0.6, pxPorMetro = 420, color: c = 
     // Si las fuentes aún no habían llegado, el último dibujo se repite solo cuando llegan.
     redibujar(fn) {
       ultimo = fn; pintar();
-      if (!esperando) esperando = trasFuentes(() => { esperando = false; pintar(); });
+      if (!esperando) esperando = trasLetras(() => { esperando = false; pintar(); });
     },
     // encendido: 0 lo pliega y deja group.visible = false; 0,75 = en espera (atenuado). Se sigue con velocidad limitada: pasar de 0 a 1 de golpe ya da la animación.
     // desplazamiento: 1 = un ancho completo, hacia la izquierda.
@@ -988,8 +977,8 @@ export function crearManometro({ radio = 0.1, titulo = '', unidad = '', min = 0,
     geo = extra;
   }
   const caja3 = new THREE.Mesh(geo, materialPieza(entorno, PALETA.lavanda));
-  const tex = tomar(claves[4], () => { const t = texturaCanvas(512, 512); conFuentes(() => { pintarEsfera(t.image.getContext('2d'), 512, cfg); t.needsUpdate = true; }); t.anisotropy = 8; return t; });
-  const cifras = tomar(claves[3], () => { const t = texturaCanvas(CIFRA_W * CIFRAS.length, CIFRA_H, null, { srgb: false }); conFuentes(() => { pintarCifras(t.image.getContext('2d'), CIFRA_W * CIFRAS.length, CIFRA_H); t.needsUpdate = true; }); return t; });
+  const tex = tomar(claves[4], () => { const t = texturaCanvas(512, 512); conLetras(() => { pintarEsfera(t.image.getContext('2d'), 512, cfg); t.needsUpdate = true; }); t.anisotropy = 8; return t; });
+  const cifras = tomar(claves[3], () => { const t = texturaCanvas(CIFRA_W * CIFRAS.length, CIFRA_H, null, { srgb: false }); conLetras(() => { pintarCifras(t.image.getContext('2d'), CIFRA_W * CIFRAS.length, CIFRA_H); t.needsUpdate = true; }); return t; });
   const lavanda = new THREE.Color(ETIQUETA), meta = new THREE.Color(ETIQUETA);
   const u = {
     smqEsfera: { value: tex }, smqCifras: { value: cifras }, smqAng: { value: angDe(0) }, smqNum: { value: 0 }, smqDig: { value: [0, 0, 0, 0, 0] },
@@ -1314,7 +1303,7 @@ export function crearRotulo(s = '', { ancho = 0.6, alto = 0.15, tipo = 'placa', 
   const esc = Math.min(1100, 1280 / ancho), W = Math.round(ancho * esc), H = Math.round(alto * esc), plano = tipo === 'plantilla';
   const tex = texturaCanvas(W, H, null, { srgb: !plano });
   tex.anisotropy = 8;
-  conFuentes(() => { pintarRotulo(tex.image.getContext('2d'), W, H, s, tipo, c, ic); tex.needsUpdate = true; });
+  conLetras(() => { pintarRotulo(tex.image.getContext('2d'), W, H, s, tipo, c, ic); tex.needsUpdate = true; });
   // Placa: metal que refleja la sala y texto retroiluminado (la misma textura hace de color y de emisión). Plantilla: pintura sobre la pared.
   const brillo = tipo === 'placa' ? 0.72 : 0.66;
   const mat = plano

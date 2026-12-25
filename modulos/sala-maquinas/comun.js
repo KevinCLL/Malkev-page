@@ -221,18 +221,34 @@ export const tirarMoldes = () => moldes.clear();
 // índice de una geometría de nv vértices
 export const indice = (l, nv) => new THREE.BufferAttribute(l.justa(nv > 65535 ? Uint32Array : Uint16Array), 1);
 
+/* ---------- Letras ---------- */
+// Las de la nave, con los pesos que usa la sala. Se piden nada más abrir el módulo, y se sabe que están porque se cumple la promesa.
+// document.fonts.check no vale para eso: primero le pregunta al sistema si tiene una letra que se llame igual, y en Windows la página espera
+// parada a que conteste (2,6 s una vez, con los sombreadores compilándose).
+const LETRAS = ['500 20px Orbitron', '700 20px Orbitron', '400 20px "Exo 2"', '600 20px "Exo 2"', '500 20px "JetBrains Mono"', '600 20px "JetBrains Mono"'];
+const F = globalThis.document?.fonts; let hayLetras = !F?.load;
+const llegan = hayLetras ? null : Promise.all(LETRAS.map(l => F.load(l).catch(() => null))).then(() => { hayLetras = true; });
+/** Si las letras de la nave aún no han llegado, llama a `fn` cuando lleguen y devuelve true. */
+export const trasLetras = fn => !hayLetras && !!llegan.then(fn);
+/** Dibuja ahora y, si faltaban las letras, otra vez cuando lleguen. */
+export const conLetras = dibujar => { dibujar(); trasLetras(dibujar); };
+/** Para construir por partes: `yield esperaLetras()` antes de dibujar textos. Sin ellas habría que pedirle otras al sistema y dibujarlo todo dos
+    veces; mientras llegan, la página sigue con los demás módulos. */
+export const esperaLetras = (tope = 3000) => (hayLetras ? null : Promise.race([llegan, new Promise(ok => setTimeout(ok, tope))]));
+
 /* ---------- Construir por partes ---------- */
 // Lo que tarda en construirse se escribe como generador, con un `yield` entre faena y faena. Quien lo llama elige: de golpe…
 export const deGolpe = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 // …o soltando la página cada `rato` milisegundos, para que la pantalla de carga no se pare. Con un canal de mensajes se sigue enseguida;
 // un setTimeout encadenado espera 4 ms cada vez. Los trozos hacen cola como los de los demás módulos: pidiéndolos con prioridad
-// (scheduler.postTask) la sala acaba antes, pero la nave entera tarda más.
+// (scheduler.postTask) la sala acaba antes, pero la nave entera tarda más. Una faena puede soltar una promesa, y no se sigue hasta que se cumple.
 export async function porPartes(g, rato = 10) {
   const canal = new MessageChannel(); let seguir = null; canal.port1.onmessage = () => seguir();
   try {
     for (;;) {
       const fin = performance.now() + rato; let r;
-      do { r = g.next(); if (r.done) return r.value; } while (performance.now() < fin);
+      do { r = g.next(); if (r.done) return r.value; } while (!r.value?.then && performance.now() < fin);
+      if (r.value?.then) await r.value;
       await new Promise(ok => { seguir = ok; canal.port2.postMessage(0); });
     }
   } finally { canal.port1.close(); }

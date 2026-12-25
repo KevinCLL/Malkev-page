@@ -120,7 +120,9 @@ parada de emergencia.
   el mismo resultado. Se abre desde una dirección `data:`, porque la de un Blob hay que pedírsela al navegador y en Windows,
   con los sombreadores compilándose, la página se queda parada hasta que contesta.
 - Los textos solo usan signos que traen Orbitron, Exo 2 y JetBrains Mono. Cualquier otro (una flecha, un subíndice) se le
-  pide al sistema, y es la misma espera. `pruebas/letras.mjs` los encuentra.
+  pide al sistema, y es la misma espera. Tampoco se usa `document.fonts.check`, que antes de nada mira si el sistema tiene una letra
+  con ese nombre: paraba la página unos 2 s en cada carga. Las letras se piden en `comun.js`, y un texto nuevo se dibuja con
+  `conLetras()`, que lo repite si llegan tarde. `pruebas/letras.mjs` encuentra los dos casos.
 - La sala se construye en unos doscientos trozos de pocos milisegundos. Una pieza que tarde más de 10 ms se escribe como
   generador (`function*`, con un `yield` entre faena y faena); `porPartes` y `deGolpe`, en `comun.js`, lo recorren.
   `pruebas/pasos.mjs` dice qué trozos se pasan.

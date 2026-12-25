@@ -1,6 +1,7 @@
 // interfaz.js · capa HTML de la sala de máquinas: girar válvulas, calibrar los anillos, avisos, píldora del turno y resumen.
 // Solo escucha el teclado mientras hay un modo abierto (regla de la nave). Estilo de la nave: paneles violeta translúcidos,
 // Orbitron para títulos, JetBrains Mono para datos, Exo 2 para texto. z-index 44–47 (paneles y fichas, contrato §1.8).
+import { trasLetras } from './comun.js';
 
 const CSS = `
 .smq{--smq-panel:rgba(18,12,36,.86);--smq-linea:rgba(170,140,255,.32);--smq-texto:#e9e2ff;--smq-tenue:#a99cd6;--smq-acento:#b59bff;--smq-cian:#7fd6ff;
@@ -60,8 +61,6 @@ const CSS = `
 // Flechas de giro dibujadas. Las letras de la nave no traen esos signos: el navegador se los pediría al sistema, y en Windows la página
 // se para hasta que contesta.
 const giro = (izquierda = false) => `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${izquierda ? ' style="transform:scaleX(-1)"' : ''}><path d="M19.6 14.4A8 8 0 1 1 18 6.7l2.4 2.5M20.6 3.4v5.8h-5.8"/></svg>`;
-
-const LETRAS = ['700 17px Orbitron', '400 13px "Exo 2"', '500 13px "JetBrains Mono"', '600 13px "JetBrains Mono"'];      // las de los paneles
 
 const COLOR_TIPO = { info: 'var(--smq-acento)', aviso: 'var(--smq-aviso)', critico: 'var(--smq-critico)', ok: 'var(--smq-ok)' };
 
@@ -251,8 +250,7 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
   // invisible (así tampoco se lleva el foco), mientras la nave carga. Sin las letras de la nave habría que pedirle otras al sistema, que es
   // otra espera: si no han llegado, se ensaya cuando lleguen.
   function ensayar() {
-    const F = document.fonts, faltan = F?.load ? LETRAS.filter(l => !F.check(l)) : [];
-    if (faltan.length) Promise.all(faltan.map(l => F.load(l))).then(ensayo, () => {}); else ensayo();
+    if (!trasLetras(ensayo)) ensayo();
   }
   function ensayo() {
     if (modo || !raiz.isConnected) return;

@@ -2,7 +2,7 @@
 // Tuberías opacas y de vidrio con refrigerante animado, conductos de plasma, depósitos, fuga a presión,
 // penacho de la válvula de alivio y chispas. Todo el movimiento va en los shaders: la CPU solo avanza fases.
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO, Lista, indice, pedirMolde, devolverMolde } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, clamp01, suavizar, liberar, GLSL_RUIDO, Lista, indice, pedirMolde, devolverMolde, conLetras } from './comun.js';
 import { opaco, GLSL_PULSOS } from './acabados.js';
 import { encargar } from './fuera.js';
 
@@ -913,7 +913,8 @@ function texturaRegleta() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 1536;
   const g = c.getContext('2d'), W = c.width, H = c.height, t = new THREE.CanvasTexture(c); t.anisotropy = 8;
   let vivo = true;
-  const pintar = () => {
+  conLetras(() => {
+    if (!vivo) return;
     g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
     g.fillStyle = '#0f0'; g.beginPath(); g.roundRect(W * 0.12, 6, W * 0.14, H - 12, W * 0.07); g.fill();
     g.strokeStyle = '#00f'; g.lineWidth = 5; g.strokeRect(2.5, 2.5, W - 5, H - 5);
@@ -924,10 +925,7 @@ function texturaRegleta() {
       if (i % 5 === 0) g.fillText(String(i * 2), W - 10, y + 1);
     }
     t.needsUpdate = true;
-  };
-  pintar();
-  const fuente = '600 30px "JetBrains Mono"';
-  if (document.fonts && !document.fonts.check(fuente)) document.fonts.load(fuente).then(() => { if (vivo) pintar(); }, () => {});
+  });
   return { textura: t, soltar: () => { vivo = false; } };
 }
 

@@ -22,7 +22,7 @@ import { construir } from './distribucion.js';
 import { crearDetalle, encargarNiveles } from './detalle.js';
 import { alDia } from './fuera.js';
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.3.2';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
 const MEDIDAS = { ancho: 9, fondo: 21, alto: 3 };    // la sala para la que está pensada la distribución
 const ALCANCE = 2.7;                                  // metros desde la cámara para apuntar a un control
