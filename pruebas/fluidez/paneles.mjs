@@ -6,6 +6,7 @@
 //   npm run paneles                               embarcar y los ocho viajes, uno a uno: medio minuto cada uno
 //   npm run paneles -- paseo atlas --mira 12      solo esos, mirando doce segundos después de abrirse la cortina
 //   npm run paneles -- universo --fenomenos asteroides,erupcion      y además provoca esos fenómenos, uno cada ocho segundos
+//   npm run paneles -- embarcar --calma 3         con la nave ya lista y tres segundos después; sin --calma, pulsa en cuanto se puede
 //   npm run paneles -- --web http://…  --salida carpeta  --sin-ventana  --pantalla 3440x1440  --calidad ultra  --segunda  --detalle
 //
 // --segunda repite cada viaje con el mismo perfil: lo que siga saliendo ya no es esto. --detalle dice, de cada programa compilado a la vista,
@@ -21,7 +22,7 @@ const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     web: { type: 'string', default: 'http://localhost:4480' }, salida: { type: 'string', default: 'paneles' }, mira: { type: 'string', default: '8' }, 'sin-ventana': { type: 'boolean' }, pantalla: { type: 'string', default: '1920x1080' },
-    calidad: { type: 'string' }, angle: { type: 'string' }, segunda: { type: 'boolean' }, fenomenos: { type: 'string', default: '' }, detalle: { type: 'boolean' },
+    calidad: { type: 'string' }, angle: { type: 'string' }, segunda: { type: 'boolean' }, fenomenos: { type: 'string', default: '' }, detalle: { type: 'boolean' }, calma: { type: 'string' },
   },
 });
 const TODOS = ['embarcar', 'superficie', 'universo', 'vuelo', 'sistema', 'orbitas', 'atlas', 'paseo', 'museo'], viajes = positionals.length ? positionals : TODOS;
@@ -95,7 +96,8 @@ async function visitar(viaje, perfil, visita) {
     const p = contexto.pages()[0] ?? (await contexto.newPage()); p.on('pageerror', (e) => console.log(`   error de la página: ${e.message.slice(0, 200)}`));
     await p.goto(`${op.web}/modulos/nave-unificada/index.html?intro=0`, { waitUntil: 'load' });
     if (viaje === 'embarcar') await p.waitForFunction(() => { const x = document.getElementById('go'); return x && !x.disabled && x.offsetWidth; }, null, { timeout: 180_000 });
-    else { await embarcar(p); await p.waitForTimeout(8000); } // a bordo y con sus propios avisos ya vistos
+    if (viaje === 'embarcar' && op.calma) { await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 180_000 }); await p.evaluate(() => window.Malkevnia.preparada.then(() => {})); await p.waitForTimeout(Number(op.calma) * 1000); }
+    if (viaje !== 'embarcar') { await embarcar(p); await p.waitForTimeout(8000); } // a bordo y con sus propios avisos ya vistos
     await b.startTracing(p, { categories: CATEGORIAS });
     const marca = await p.evaluate(() => { performance.mark('paneles-reloj'); return performance.getEntriesByName('paneles-reloj').at(-1).startTime; });
     let desde, listo, abre;

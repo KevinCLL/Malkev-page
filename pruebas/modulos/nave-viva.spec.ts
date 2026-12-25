@@ -77,3 +77,28 @@ test('la nave se carga una vez: mientras se lee duerme, y al volver a otra sala 
   expect(await nave.evaluate(() => 'laMisma' in window), 'la nave se ha vuelto a cargar').toBe(true);
   expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
 });
+
+test('a quien ya ha embarcado alguna vez le basta con elegir la sala en la portada', async ({ page }) => {
+  const { ruta, nombre } = salas.find((s) => s.slug === 'biblioteca')!;
+  await ponerSondas(page);
+  const fallos = vigilarFallos(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('malkevnia.pases', '3');
+    // La portada solo la carga detrás en un ordenador normal, y las máquinas del CI no siempre lo parecen.
+    Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+    Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
+  });
+  await page.goto('/', { waitUntil: 'load' });
+  const nave = await marcoDe(page);
+  const ultimo = async (evento: string) => (await mensajesDeLaNave(page)).filter((m) => m.evento === evento).at(-1)?.detalle;
+  await expect.poll(() => ultimo('loaded'), { message: 'la nave no termina de cargar', timeout: 90_000 }).toMatchObject({ fallos: [] });
+  await nave.evaluate(() => (window as unknown as { Malkevnia: { preparada: Promise<unknown> } }).Malkevnia.preparada.then(() => {}));
+  await expect(page.locator('#nave-viva')).toBeHidden();
+
+  await page.getByRole('region', { name: 'Salas de la nave' }).locator(`a[href="${ruta}"]`).click();
+  await expect.poll(() => ultimo('room'), { message: 'no embarca sola', timeout: 45_000 }).toMatchObject({ id: 'biblioteca' });
+  await expect(nave.getByRole('button', { name: /^EMBARCAR/ })).toBeHidden();
+  await expect(page).toHaveURL(ruta);
+  await expect(page).toHaveTitle(`${nombre} · La Malkevnia`);
+  expect([...fallos.peticiones, ...fallos.consola]).toEqual([]);
+});
