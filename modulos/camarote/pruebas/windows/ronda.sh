@@ -5,7 +5,8 @@
 #   perfil   qué código hay detrás de cada parón, en los dos casos
 #   marcas-* qué hace el camarote en cada momento de la carga (marcas.mjs), y lo mismo con sus papeles pintados por la tarjeta
 #   variantes-* el camarote sin una de sus partes, para saber cuál deja quieta la pantalla (variantes.mjs)
-#   traza    qué hace cada hilo de Chrome mientras la pantalla está quieta (traza.mjs)
+#   traza-*  qué hace cada hilo de Chrome mientras la página está parada (traza.mjs), con esa variante o con «ahora»
+#   ventana-* como primera-*, con un Chrome con ventana: sin ella baja a un fotograma por segundo y la «pantalla quieta» engaña
 # Se dibuja todo, recortado a un píxel (--punto): estas máquinas no tienen tarjeta gráfica. Los sombreadores se compilan con el Direct3D de verdad.
 set -eu
 n=nave/web/modulos/nave-unificada; c=capas; W=mio/modulos/camarote/pruebas/windows; L=medidor/carga
@@ -22,8 +23,11 @@ case "$1" in
   perfil)  $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 2 --visitas 1 --perfil 100 --lienzos ;;
   variantes-*) node $W/variantes.mjs $c/nuevo $c/variantes; casos=(); for x in google letra sinhtml nada; do casos+=(--caso "$x=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 1 ;;
-  traza)   node $W/variantes.mjs $c/nuevo $c/variantes; casos=(); for x in google letra; do casos+=("$x=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto"); done
-    node --max-old-space-size=8000 $W/traza.mjs $n medidas "${casos[@]}"; exit 0 ;;
+  traza-*) node $W/variantes.mjs $c/nuevo $c/variantes; x=${1#traza-}; case $x in *-ventana) export VENTANA=1; x=${x%-ventana} ;; esac
+    if [ $x = ahora ]; then capas=$c/base; else capas=$c/base+$c/nuevo+$c/variantes/$x+$c/pronto; fi
+    node --max-old-space-size=8000 $W/traza.mjs $n medidas "$1=$capas"; exit 0 ;;
+  ventana-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs; grep -c 'headless: false' $L/medir.mjs
+    $medir --caso "ahora=$c/base" --caso "pronto=$c/base+$c/nuevo+$c/pronto" --veces 4 --visitas 1 ;;
   marcas-*) casos=(); for x in pronto tarjeta; do node $W/marcas.mjs $c/nuevo $c/marcas-$x $x; casos+=(--caso "$x=$c/base+$c/nuevo+$c/marcas-$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 2 ;;
 esac
