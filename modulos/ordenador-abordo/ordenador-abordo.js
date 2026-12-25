@@ -392,6 +392,7 @@ export function init(container, opts = {}) {
     if (minute !== lastMin) { lastMin = minute; textDirty = true; }
     const blink = Math.floor(t / 530);
     const fps = opts.fps || 30;
+    if (lastDraw && opts.seVe?.() === false) return;      // nadie la mira: se pone al día en cuanto se vuelva a ver
     const need = textDirty || blink !== lastBlink || (effects && t - lastDraw > 1000 / fps);
     if (!need) return;
     lastBlink = blink; lastDraw = t;

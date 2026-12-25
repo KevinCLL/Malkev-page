@@ -2740,7 +2740,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const salir = (fn) => { if (cerrar() && fn) destino = fn; };
     term = O.init(null, {
       headless: true, width: 1024, height: 640, effects: false, room: 'camarote', data: { ...datos, rooms: datos.rooms || salasTerminal(O), planets: datos.planets || planetas }, ...(O.opciones || {}),
-      onRender: () => { termSucia = true; },
+      onRender: () => { termSucia = true; }, seVe: () => modo === 'terminal' || performance.now() - mirada < 1000,   // de lejos o de viaje no se pinta: parpadea el cursor y nadie lo ve
       onNavigate: (id) => salir(() => { if (id === 'camarote') return; emitir('teleport', { id, via: 'ordenador' }); if (o.irASala) o.irASala(id); else ui.aviso('En la nave, esto te llevaría a otra sala.', { icono: '🚪' }); }),
       onCourse: (id, p) => { emitir('course', { id }); if (o.alRumbo && p?.universo !== null) salir(() => o.alRumbo(p?.universo || id)); }, onCommand: (name, args) => emitir('command', { name, args }),
       onOpenUrl: (url) => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
@@ -2752,7 +2752,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     });
     const viejo = texTerm; texTerm = mat.T(term.canvas, { aniso: 8 }); M.pantalla.map = texTerm; M.pantalla.needsUpdate = true; viejo?.dispose(); term.blur?.();
   }
-  let termSucia = false, termT = -9;
+  let termSucia = false, termT = -9, mirada = -1e4;   // mirada: la última vez que alguien estaba cerca
   const salasTerminal = (O) => { const b = (O.ROOMS || O.salas || null); if (!b) return undefined; return b.some((r) => r.id === 'camarote') ? b : [...b, { id: 'camarote', name: 'Camarote del capitán', sub: 'Donde duerme el capitán', alias: ['cama', 'litera', 'dormitorio', 'habitacion'] }]; };
   function usarTerminal() {
     if (!term) { ui.aviso('La terminal está en reposo.', { icono: '💤' }); return; }
@@ -2917,6 +2917,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     const px = jugador?.x ?? o.camera?.position.x ?? s.x, pz = jugador?.z ?? o.camera?.position.z ?? s.z; v1.set(px, 0, pz).applyMatrix4(aLocal); const lx = v1.x, lz = v1.z;
     const dx = Math.max(0, Math.abs(lx) - W / 2), dz = Math.max(0, Math.abs(lz) - D / 2); cerca = Math.hypot(dx, dz) < o.radio && (o.shell || lz > -D / 2 - 1); if (grupo.visible !== cerca) grupo.visible = cerca;
     if (!cerca && !guion && modo === 'libre') { actual = null; return; }
+    if (cerca) mirada = performance.now();
     if (guion) { const g = guion, r = g.next(dt); if (r.done && guion === g) { guion = null; if (destino && modo === 'libre') { const d = destino; destino = null; if (typeof d === 'function') d(); else { emitir('teleport', { id: d, via: 'enlace' }); o.irASala?.(d); } } } } else if (modo === 'tumbado' || modo === 'ojo' || modo === 'butaca') sujetarCamara(modo === 'tumbado' ? 1 : 0.5); else if (modo !== 'libre') sujetarCamara(0);
     if (mano) pasoMano(dt); pasoLuz(dt); pasoCielo(dt); pasoCosas(dt); if (!tapado) pasoManta(dt, lx, lz);
     actual = modo === 'libre' && !guion && !taza.sorbo ? buscar() : null; etiqueta = actual ? (typeof actual.etiqueta === 'function' ? actual.etiqueta() : actual.etiqueta) : ''; pasoPortadas(dt);

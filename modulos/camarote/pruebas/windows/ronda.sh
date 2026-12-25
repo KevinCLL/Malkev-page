@@ -11,6 +11,7 @@
 #   cortina-* ventana-* con lo nuevo, sin y con la barra de la pantalla de carga movida por el compositor, dos visitas
 #   trazas-cortina-* como trazas-*, alternando sin y con esa barra
 #   brillo-* cuánto cuesta el brillo de esa barra en una máquina sin tarjeta: sin la barra nueva, con ella sin brillo, con un brillo que descansa y con uno seguido
+#   pasos-*  sin la barra nueva, con ella moviéndose hasta el final y con ella a pasos mientras la nave dibuja cada sala (la que queda), dos visitas
 #   final-*  ventana-* con las tres versiones que cuentan (la de la nave, el camarote nuevo, y además las recreativas esperando), dos visitas
 #   ventana-* como primera-*, con un Chrome con ventana: sin ella baja a un fotograma por segundo y la «pantalla quieta» engaña
 # Se dibuja todo, recortado a un píxel (--punto): estas máquinas no tienen tarjeta gráfica. Los sombreadores se compilan con el Direct3D de verdad.
@@ -45,6 +46,8 @@ case "$1" in
     sed -i 's/animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite/animation:none/' $c/liso/$h; grep -c 'animation:none;will-change' $c/liso/$h
     sed -i 's/animation:mk-brillo 2.4s/animation:mk-brillo 3.2s/; s/@keyframes mk-brillo{to{/@keyframes mk-brillo{50%,to{/' $c/reposo/$h; grep -c 'mk-brillo 3.2s\|mk-brillo{50%,to{' $c/reposo/$h
     $medir --caso "sin=$todo" --caso "liso=$todo+$c/liso" --caso "reposo=$todo+$c/reposo" --caso "seguido=$todo+$c/cortina" --veces 3 --visitas 2 ;;
+  pasos-*) sed -i 's/headless: true/headless: false/' $L/medir.mjs; cp -r $c/cortina $c/siempre; sed -i 's/const DIBUJA = .85;/const DIBUJA = 2;/' $c/siempre/unificada/hud.js; grep -c 'DIBUJA = 2;' $c/siempre/unificada/hud.js
+    $medir --caso "sin=$todo" --caso "siempre=$todo+$c/siempre" --caso "pasos=$todo+$c/cortina" --veces 4 --visitas 2 ;;
   marcas-*) casos=(); for x in pronto tarjeta; do node $W/marcas.mjs $c/nuevo $c/marcas-$x $x; casos+=(--caso "$x=$c/base+$c/nuevo+$c/marcas-$x+$c/pronto"); done
     $medir "${casos[@]}" --veces 3 --visitas 2 ;;
 esac

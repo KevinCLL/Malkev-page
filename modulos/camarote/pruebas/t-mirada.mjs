@@ -1,0 +1,13 @@
+// La terminal del camarote solo se repinta si alguien la puede ver.  node t-mirada.mjs <nave>
+import { abrirNave } from './nave.mjs';
+const [,, raiz] = process.argv, N = await abrirNave({ raiz, preset: 'medio', w: 480, h: 270, pagina: 'index.html?intro=0', extra: () => { const P = CanvasRenderingContext2D.prototype, d = P.drawImage; window.__cual = new Map(); P.drawImage = function (...a) { if (this.canvas.width === 1024 && this.canvas.height === 640) window.__cual.set(this.canvas, (window.__cual.get(this.canvas) || 0) + 1); return d.apply(this, a); }; } });
+let mal = 0; const cuenta = async (n) => { await N.ev(() => window.__cual.clear()); await N.pasos(n, false); return N.ev(() => { let k = 0, s; window.Malkevnia.scene.getObjectByName('camarote').traverse((o) => { const i = o.material?.map?.image; if (i && window.__cual.has(i)) s = i; }); return window.__cual.get(s) || 0; }); }, dice = (q, ok, x) => { console.log(ok ? 'bien' : 'MAL ', q, x); if (!ok) mal++; };
+for (let i = 0; i < 300 && !(await N.ev(() => window.Malkevnia.diagnostico?.arranque?.some((a) => a.fase === 'lista'))); i++) { await N.pasos(1, false); await N.p.waitForTimeout(60); }
+await N.embarcar(); await N.pasos(20, false);
+const a = await cuenta(120); dice('desde el puente, en 120 fotogramas', a === 0 || raiz.includes('n193'), `pintadas: ${a}`);
+const ir = async (x, z, giro) => { await N.ev(([x, z, g]) => { const q = window.Malkevnia.player; q.x = x; q.z = z; q.yaw = g; }, [x, z, giro]); await N.pasos(4, false); }, sala = () => N.ev(() => window.Malkevnia.extensiones.camarote.camarote.modo);
+await ir(46.6, 4.0, 0.35); const c = await cuenta(120); dice('dentro del camarote', c > 0, `pintadas: ${c}`);
+await N.ev(() => window.Malkevnia.extensiones.camarote.camarote.interact('terminal')); await N.pasos(45, false); await N.p.keyboard.type('ayuda'); await N.p.keyboard.press('Enter'); const e = await cuenta(120); dice('usando la terminal', e > 0 && (await sala()) === 'terminal', `pintadas: ${e} · ${await sala()}`);
+await N.p.keyboard.press('Escape'); await N.pasos(60, false); await ir(4, 0, 0); await N.pasos(40, false); console.log('   ', JSON.stringify(await N.ev(() => { const M = window.Malkevnia, q = M.player; return { x: q.x, z: q.z, visible: M.scene.getObjectByName('camarote')?.visible, sala: M.lastRoom?.id, modo: M.modos?.actual, ev: window.__ev.slice(-4) }; }))); const f = await cuenta(120); dice('otra vez en el puente', f === 0 || raiz.includes('n193'), `pintadas: ${f} · ${await sala()}`);
+await ir(46.6, 4.0, 0.35); const g = await cuenta(30); dice('de vuelta, en un segundo', g > 0, `pintadas: ${g}`);
+console.log([...N.avisos].map(([k, v]) => `${v}× ${k}`).join('\n') || 'sin avisos'); await N.b.close(); N.srv.close(); process.exit(mal ? 1 : 0);

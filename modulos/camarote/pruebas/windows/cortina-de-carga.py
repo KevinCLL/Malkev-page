@@ -20,14 +20,16 @@ cambia('unificada/hud.js', [
   "#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}\n"
   "#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}\n"
   "#mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}\n"
-  "#mk-carga.lista::after{display:none}\n"
+  "#mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}\n"
   "@keyframes mk-brillo{to{transform:translateX(455%)}}\n"),
  ("@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}}\n",
   "@media (prefers-reduced-motion:reduce){.mk-toast,#mk-carga i{transition:none}#mk-carga::after{animation:none}}\n"),
  ("  let listas = 0;            // 0..1: salas preparadas, la segunda mitad de la barra\n",
   "  let listas = 0;            // 0..1: salas preparadas, el último tramo de la barra\n"
   "  let esperan = 0, montado = false, lleno = 0;   // cuántas extensiones habrá, si ya están todas, y lo que enseña la barra\n"
-  "  barra.addEventListener('animationiteration', () => { if (lleno > .999) barra.className = 'lista'; });   // con todo listo, el brillo acaba la pasada y se para\n"),
+  "  // Al final (desde .85) la nave dibuja cada sala una vez y mide la tarjeta: ahí la barra va a pasos y el brillo se para al acabar su pasada, para no estorbar.\n"
+  "  // Moviéndose a la vez, sin tarjeta gráfica se embarcaba un segundo más tarde.\n"
+  "  const DIBUJA = .85; barra.addEventListener('animationiteration', () => { if (listas >= DIBUJA) barra.classList.add('lista'); });\n"),
  ("    const ex = [...extra.values()];\n"
   "    const total = nave.total + ex.length, hechos = Math.min(nave.hechos, nave.total) + ex.filter(e => e.estado !== 'cargando').length;\n"
   "    const f = Math.min(1, .5 * hechos / Math.max(1, total) + .5 * listas);\n"
@@ -42,6 +44,7 @@ cambia('unificada/hud.js', [
   "    /** Cuántas extensiones se van a montar. La nave ya ha dicho que todo está en línea, y aún faltan ellas. */\n"
   "    faltan(n) { esperan = n; if (estado && n && nave.hechos >= nave.total) estado.textContent = 'Abriendo las salas…'; pintar(); },\n"
   "    paso(id, nombre) { extra.set(id,"),
+ ("    preparacion(f) { listas = f; pintar(); },\n", "    preparacion(f) { listas = f; barra.classList.toggle('pasos', f >= DIBUJA); if (f < DIBUJA) barra.classList.remove('lista'); pintar(); },\n"),
  ("    terminar() { nave.hechos = nave.total; pintar(); },\n",
   "    terminar() { nave.hechos = nave.total; montado = true; pintar(); },\n"),
 ])
