@@ -18,5 +18,5 @@ case "$1" in
   topes-*) tope 2; tope 1; CASOS=antes,ahora,tope2,tope1 VECES=${VECES:-5} node test/windows.mjs "$A" ;;
   cortina-*) VECES=${VECES:-5} node test/windows.mjs "$A" "$B" ;;
   perfil) for v in antes ahora antes ahora; do MIN=60 node test/carga.mjs "$A&mod=../../cmp/$v.js"; done ;;
-  traza) for v in ahora antes ahora; do echo "#### $v"; node test/traza.mjs "$A&mod=../../cmp/$v.js"; done ;;
+  traza) mkdir -p trazas; for v in ahora antes; do echo "#### $v"; CRUDO=trazas/$v.json CAT=${CAT:-benchmark,viz.surface_lifetime,disabled-by-default-viz.surface_lifetime,disabled-by-default-cc.debug.scheduler,cc.debug.scheduler.frames,gpu.capture,ui} node test/traza.mjs "$A&mod=../../cmp/$v.js"; done; gzip -9 trazas/*.json ;;
 esac

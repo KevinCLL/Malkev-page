@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [cortina-1, cortina-2, traza]
+        parte: [traza]
     defaults:
       run:
         shell: bash
@@ -30,3 +30,9 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/superficies/pruebas/windows.sh ${{ matrix.parte }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.parte == 'traza' }}
+        with:
+          name: trazas
+          path: w/trazas
+          retention-days: 3
