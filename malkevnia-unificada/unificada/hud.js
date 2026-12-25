@@ -28,16 +28,16 @@ export function crearHud() {
   // del universo está su ficha, con el botón de bajar: se ponen a su derecha si caben, y si no, encima
   function colocar() {
     toasts.style.bottom = toasts.style.left = '';
-    const yo = toasts.getBoundingClientRect(); if (!yo.height) return;
+    let yo = toasts.getBoundingClientRect(); if (!yo.height) return;
     const f = document.querySelector('.uv-card'), r = f?.getBoundingClientRect(), mios = [...toasts.children].map(e => e.getBoundingClientRect()), izq = Math.min(...mios.map(m => m.left)), ancho = Math.max(...mios.map(m => m.width));
     if (r?.height && r.right > izq - 8 && r.top < yo.bottom + 8 && r.bottom > yo.top - 8 && getComputedStyle(f).visibility !== 'hidden') {
       if (r.right + 10 + ancho <= innerWidth - 16) toasts.style.left = Math.round(r.right + 10 + ancho / 2) + 'px'; else toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
     }
-    for (const a of document.querySelectorAll('.mx-aviso:not([hidden])')) {
-      const r = a.getBoundingClientRect();
-      if (r.height && r.top < yo.bottom + 8 && r.bottom > yo.top - 8) toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px';
-    }
+    // y por encima del aviso de la E y de los de levantarse de un asiento, que en el móvil están más arriba
+    const otros = [...document.querySelectorAll('.mx-aviso:not([hidden]),#prompt:not([hidden]),body>.hud:not([id])')].map(e => e.getBoundingClientRect()).filter(r => r.height).sort((a, b) => b.bottom - a.bottom);
+    for (const r of otros) if (r.top < yo.bottom + 8 && r.bottom > yo.top - 8) { toasts.style.bottom = Math.round(innerHeight - r.top + 10) + 'px'; yo = toasts.getBoundingClientRect(); }
   }
+  const aviso = document.getElementById('prompt'); if (aviso) new MutationObserver(() => { if (toasts.children.length) colocar(); }).observe(aviso, { attributes: true, attributeFilter: ['hidden'] });
   function toast(texto, { icono = '', titulo = '', ms = 3200 } = {}) {
     const el = document.createElement('div'); el.className = 'mk-toast';
     if (icono) { const i = document.createElement('span'); i.textContent = icono; el.appendChild(i); }
