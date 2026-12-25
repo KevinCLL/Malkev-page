@@ -1,0 +1,32 @@
+# Mide cuánto se para la cortina de carga al bajar a un planeta en Windows, con el Chrome de la máquina y el Direct3D que no necesita tarjeta gráfica: allí los
+# sombreadores se compilan como en un ordenador de verdad. Solo corre en esta rama de trabajo, y solo al tocar esa prueba o este fichero. No publica nada.
+# Qué se mide en cada parte: modulos/superficies/pruebas/windows.sh
+name: Superficies en Windows
+on:
+  push:
+    branches: [claude/project-thread-vbga2i]
+    paths: ['modulos/superficies/pruebas/windows.*', '.github/workflows/superficies-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: superficies-windows
+  cancel-in-progress: true
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [cortina-1, cortina-2, perfil]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: modulos/superficies
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bash modulos/superficies/pruebas/windows.sh ${{ matrix.parte }}
