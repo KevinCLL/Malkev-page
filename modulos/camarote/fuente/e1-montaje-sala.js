@@ -90,5 +90,5 @@ class Interfaz {
   }
   // quita de golpe pista, ficha, párpados y sueño (si alguien se lleva al capitán a medias)
   despejar() { this.pista(null); this.cerrarFicha(); this.parpados.className = 'cmr-parpados'; this.sueno.className = 'cmr-sueno'; }
-  dispose() { clearTimeout(this.tAviso); clearTimeout(this.tPil); this._q?.(); this.ui.remove(); this.parpados.remove(); this.sueno.remove(); if (!--_cssN) { _css.remove(); _css = null; } }
+  dispose() { clearTimeout(this.tAviso); clearTimeout(this.tPil); this._q?.(); this.ui.remove(); this.parpados.remove(); this.sueno.remove(); if (!--_cssN) { _css.remove(); _css = null; quitarLetraAMano(); } }
 }

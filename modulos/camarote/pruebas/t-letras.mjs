@@ -13,7 +13,7 @@ export const espia = () => {
   new MutationObserver((l) => { for (const m of l) { if (m.type === 'characterData') nodo(m.target); else for (const n of m.addedNodes) nodo(n); } }).observe(document, { subtree: true, childList: true, characterData: true });
 };
 export async function deQuien(p, filtro = () => true) {
-  const l = (await p.evaluate(() => [...window.__letras.values()])).filter(filtro), consultas = await p.evaluate(() => window.__consultas), NAVE = ['Orbitron, "Exo 2"', '"Exo 2"', '"JetBrains Mono"', 'Caveat'];
+  const l = (await p.evaluate(() => [...window.__letras.values()])).filter(filtro), consultas = await p.evaluate(() => window.__consultas), NAVE = ['Orbitron, "Exo 2"', '"Exo 2"', '"JetBrains Mono"', '"Caveat del camarote"'];
   const cdp = await p.context().newCDPSession(p); await cdp.send('DOM.enable'); await cdp.send('CSS.enable'); const pares = l.flatMap((x) => (x.letra === 'HTML' ? NAVE : [x.letra]).map((letra) => ({ ...x, letra })));
   await p.evaluate(async (pares) => {
     document.getElementById('mk-prueba')?.remove(); const c = document.createElement('div'); c.id = 'mk-prueba'; c.style.cssText = 'position:fixed;left:0;top:0;opacity:.01;pointer-events:none'; document.body.append(c);

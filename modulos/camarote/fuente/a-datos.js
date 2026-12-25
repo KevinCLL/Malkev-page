@@ -19,7 +19,7 @@ const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 const FONT_D = 'Orbitron, "Exo 2", system-ui, sans-serif';
 const FONT_B = '"Exo 2", system-ui, sans-serif';
 const FONT_M = '"JetBrains Mono", ui-monospace, monospace';
-const FONT_H = 'Caveat, "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
+const LETRA_H = 'Caveat del camarote', FONT_H = `"${LETRA_H}", "Exo 2", sans-serif`;
 
 /* ------------------------------------------------------------------------------------------------
    Datos reales de la colección de Malkev (lo que se ha traído al camarote)

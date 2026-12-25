@@ -448,7 +448,7 @@ const CSS = `
 .cmr-txt{margin:8px 0 0;color:var(--ct);font-size:14.5px;line-height:1.5}
 .cmr-mini{font:400 11px/1.6 var(--fm);color:var(--cm)}
 .cmr-posits{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
-.cmr-posit{padding:8px 9px 10px;border-radius:3px;color:#2a1c0c;font:600 15px/1.2 Caveat,"Segoe Print",cursive;transform:rotate(var(--r));box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.cmr-posit{padding:8px 9px 10px;border-radius:3px;color:#2a1c0c;font:600 15px/1.2 "${LETRA_H}","Exo 2",sans-serif;transform:rotate(var(--r));box-shadow:0 4px 10px rgba(0,0,0,.35)}
 .cmr-posit b{display:block;font:600 11px var(--fb);letter-spacing:.03em;margin-bottom:2px;opacity:.75}
 .cmr-btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .cmr-btns button,.cmr-pista button{pointer-events:auto;cursor:pointer;font:700 11px/1.2 var(--fd);letter-spacing:.12em;text-transform:uppercase;color:var(--ct);background:transparent;border:1px solid var(--cl);border-radius:999px;padding:11px 16px}
