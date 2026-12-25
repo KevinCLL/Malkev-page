@@ -200,7 +200,7 @@ function motivo(g, x, y, w, h, item, R) {
 }
 // Atlas de un libro (512×640): lomo [0,0,128,512] · tapa [128,0,512,512] · cantos [0,512,512,640]
 function atlasLibro(item, { blu = false, esc: E = 1 } = {}) {
-  const c = lienzo(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id)), col = item.color || '#4a3480';
+  const c = lienzoLeido(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id)), col = item.color || '#4a3480';
   const tinta = (hexNum(col) & 0xff) + ((hexNum(col) >> 8) & 0xff) + ((hexNum(col) >> 16) & 0xff) > 420 ? '#1a1024' : '#f6efff';
   g.scale(E, E);
   // tapa
@@ -236,7 +236,7 @@ function contraportada(g, x, y, w, h, col, tinta, R) {
   g.fillStyle = '#fff'; g.fillRect(x + w * 0.8, y + h * 0.56, w * 0.13, h * 0.3); g.fillStyle = '#111'; for (let i = 0; i < 16; i++) if (R() < 0.62) g.fillRect(x + w * 0.815, y + h * (0.585 + i * 0.0155), w * 0.1, h * 0.009);
 }
 function atlasTomo(item, n, { esc: E = 1 } = {}) {
-  const c = lienzo(256 * E, 640 * E), g = c.getContext('2d'), col = item.color || '#592635'; g.scale(E, E);
+  const c = lienzoLeido(256 * E, 640 * E), g = c.getContext('2d'), col = item.color || '#592635'; g.scale(E, E);
   let gr = g.createLinearGradient(64, 0, 256, 512); gr.addColorStop(0, luz(col, 0.2)); gr.addColorStop(1, luz(col, -0.35));
   g.fillStyle = gr; g.fillRect(64, 0, 192, 512);
   g.fillStyle = '#f6efff'; g.textAlign = 'center'; g.font = `800 30px ${FONT_B}`;
@@ -257,7 +257,7 @@ function atlasTomo(item, n, { esc: E = 1 } = {}) {
 }
 // Caja de juego tumbada (512×640): tapa [0,0,512,512] · cantos [0,512,512,640]
 function atlasCaja(item, { esc: E = 1 } = {}) {
-  const c = lienzo(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id) + 7), col = item.color || '#3a5f8f';
+  const c = lienzoLeido(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id) + 7), col = item.color || '#3a5f8f';
   g.scale(E, E); let gr = g.createLinearGradient(0, 0, 512, 512); gr.addColorStop(0, luz(col, 0.25)); gr.addColorStop(1, luz(col, -0.35));
   g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
   if (item.id === 'cryptid') {

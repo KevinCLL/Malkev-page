@@ -109,8 +109,8 @@ function rng(seed) {
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-// Lienzo del que luego se leen los píxeles. Sin avisar, el navegador lo guarda en la tarjeta gráfica, y leerlo obliga a esperar a todo
-// lo que ella tenga en cola: al arrancar la nave, los sombreadores de todas las salas.
+// Lienzo que pinta el procesador: el de las texturas, los papeles y las portadas. Sin avisar, el navegador lo pinta y lo guarda en la tarjeta gráfica:
+// leerlo obliga a esperar a todo lo que ella tenga en cola (al arrancar la nave, los sombreadores de todas las salas), y pintarlo cuesta el triple.
 const lienzoLeido = (w, h) => { const c = lienzo(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const hexNum = (h) => typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16);
 const rgba = (h, a) => { const n = hexNum(h); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
@@ -205,7 +205,7 @@ function pintarMadera(c, { base = '#5a3a2b', oscuro = '#2b170f', claro = '#86573
     g.strokeStyle = R() < 0.72 ? rgba(oscuro, a) : rgba(claro, a * 0.8); g.lineWidth = 0.5 + R() * 1.6;
     for (const dy of [-h, 0, h]) {
       g.beginPath();
-      for (let x = 0; x <= w; x += 6) {
+      for (let x = 0; x < w + 6; x += 6) {      // hasta pasar del borde: si no, quedan dos columnas sin veta y se ve la junta donde la textura se repite
         const y = y0 + dy + Math.sin((x / w) * TAU * k + ph) * amp + Math.sin((x / w) * TAU * (k + 2) + ph * 1.7) * amp * 0.35;
         if (x) g.lineTo(x, y); else g.moveTo(x, y);
       }

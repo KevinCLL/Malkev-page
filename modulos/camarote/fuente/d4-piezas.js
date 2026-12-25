@@ -2,7 +2,7 @@
    Papeles: cuadros, pósits, fotos, pegatinas y números del dado van juntos en una sola textura.
    ------------------------------------------------------------------------------------------------ */
 class Atlas {
-  constructor(w, h, esc = 1) { this.w = w; this.h = h; this.esc = esc; this.c = lienzo(Math.round(w * esc), Math.round(h * esc)); this.partes = []; this.x = 0; this.y = 0; this.fila = 0; this.t = null; }
+  constructor(w, h, esc = 1) { this.w = w; this.h = h; this.esc = esc; this.c = lienzoLeido(Math.round(w * esc), Math.round(h * esc)); this.partes = []; this.x = 0; this.y = 0; this.fila = 0; this.t = null; }
   pon(w, h, pinta) {
     w = Math.round(w); h = Math.round(h);
     if (this.x + w + 4 > this.w) { this.x = 0; this.y += this.fila; this.fila = 0; }
@@ -13,14 +13,14 @@ class Atlas {
   // generador: cede el paso tras cada recorte
   *pintar() {
     const g = this.c.getContext('2d'), e = this.esc;
-    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
+    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzoLeido(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
     if (this.t) this.t.needsUpdate = true;
   }
   // [u0, v0, u1, v1] de un recorte (o de una parte de él en fracciones)
   uv([x, y, w, h], [a, b, c, d] = [0, 0, 1, 1]) { return [(x + w * a) / this.w, 1 - (y + h * d) / this.h, (x + w * c) / this.w, 1 - (y + h * b) / this.h]; }
 }
 const conMarco = (margen, papel, pinta) => (c) => {
-  const w = c.width, h = c.height, g = c.getContext('2d'), m = Math.round(Math.min(w, h) * margen), t = lienzo(w - m * 2, h - m * 2); pinta(t);
+  const w = c.width, h = c.height, g = c.getContext('2d'), m = Math.round(Math.min(w, h) * margen), t = lienzoLeido(w - m * 2, h - m * 2); pinta(t);
   g.fillStyle = papel; g.fillRect(0, 0, w, h); const R = rng(w); for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.03)' : 'rgba(255,255,255,.05)'; g.fillRect(R() * w, R() * h, 2, 2); }
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(m - 3, m - 3, w - m * 2 + 6, h - m * 2 + 6); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(m - 1, m - 1, w - m * 2 + 4, h - m * 2 + 4); g.drawImage(t, m, m);
 };
@@ -35,7 +35,7 @@ function pintarPosit(c, { juego, texto, color }, i) {
 function pintarPolaroid(pie, pinta) {
   return (c) => {
     const g = c.getContext('2d'), w = c.width, h = c.height, m = w * 0.07, fh = h * 0.72; g.fillStyle = '#f2ece0'; g.fillRect(0, 0, w, h);
-    const t = lienzo(Math.round(w - m * 2), Math.round(fh)); pinta(t); g.drawImage(t, m, m); g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(m, m, w - m * 2, fh);
+    const t = lienzoLeido(Math.round(w - m * 2), Math.round(fh)); pinta(t); g.drawImage(t, m, m); g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(m, m, w - m * 2, fh);
     g.fillStyle = 'rgba(255,170,90,.12)'; g.fillRect(m, m, w - m * 2, fh); g.fillStyle = '#3a2d4c'; g.textAlign = 'center'; const s = textoAjustado(g, pie, w * 0.86, h * 0.1, 600, FONT_H, 10); g.font = `600 ${s}px ${FONT_H}`; g.fillText(pie, w / 2, h * 0.915);
   };
 }

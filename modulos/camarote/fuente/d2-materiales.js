@@ -73,34 +73,32 @@ const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(
    Cada obra devuelve los píxeles de sus texturas (el color y, si lleva relieve, el mapa de normales). Una obra solo puede usar lo que
    está en PINCELES, porque viaja al otro hilo como texto. Si el navegador no deja abrirlo, se pintan aquí con el mismo código, de una en una.
    ------------------------------------------------------------------------------------------------ */
-const OBRAS = {
-  madera: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); return [pixeles(c), normalDesdeAltura(c, 0.55)]; },
-  suelo: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)), a = lienzoLeido(c.width, c.height); pintarTarima(c, a); return [pixeles(c), normalDesdeAltura(a, 1.1)]; },
-  liston: (tx) => { const c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarListones(c, a); return [pixeles(c), normalDesdeAltura(a, 1.4)]; },
-  pared: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarEstuco(c); return [pixeles(c), normalDesdeAltura(c, 0.9)]; },
-  capitone: (tx) => [normalDesdeAltura(alturasPixel(tx(256), capitone), 7)],
+const encoge = (c, e) => { if (e >= 1) return c; const q = lienzoLeido(Math.round(c.width * e), Math.round(c.height * e)), g = q.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, q.width, q.height); return q; };
+const OBRAS = {      // `e` es la escala: en calidad baja se pintan igual que en las demás y se encogen a la mitad (el relieve, con ellas)
+  madera: (e) => { const c = lienzoLeido(512, 512); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); const q = encoge(c, e); return [pixeles(q), normalDesdeAltura(q, 0.55 * e)]; },
+  suelo: (e) => { const c = lienzoLeido(1024, 1024), a = lienzoLeido(1024, 1024); pintarTarima(c, a); return [pixeles(encoge(c, e)), normalDesdeAltura(encoge(a, e), 1.1 * e)]; },
+  liston: (e) => { const c = lienzoLeido(512, 512), a = lienzoLeido(512, 512); pintarListones(c, a); return [pixeles(encoge(c, e)), normalDesdeAltura(encoge(a, e), 1.4 * e)]; },
+  pared: (e) => { const c = lienzoLeido(512, 512); pintarEstuco(c); const q = encoge(c, e); return [pixeles(q), normalDesdeAltura(q, 0.9 * e)]; },
+  capitone: (e) => [normalDesdeAltura(alturasPixel(256 * e, capitone), 7 * e)],
   tejido: () => [normalDesdeAltura(alturasPixel(128, urdimbre), 1.6)],
-  hojas: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarMonstera(c); return [pixeles(c)]; },
-  potus: (tx) => { const c = lienzoLeido(tx(128), tx(128)); pintarCorazon(c); return [pixeles(c)]; },
-  alfombra: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)); pintarAlfombra(c); return [pixeles(c)]; },
-  corcho: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarCorcho(c); return [pixeles(c)]; },
-  sabana: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarSabana(c); return [pixeles(c)]; },
-  manta: (tx) => {
-    const c0 = lienzoLeido(512, 512), a0 = lienzoLeido(512, 512), c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarPunto(c0, a0);
-    c.getContext('2d').drawImage(c0, 0, 0, c.width, c.height); a.getContext('2d').drawImage(a0, 0, 0, a.width, a.height); return [pixeles(c), normalDesdeAltura(a, 2.2)];
-  },
-  opalia: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarOpalia(c); return [pixeles(c)]; },
+  hojas: (e) => { const c = lienzoLeido(256, 256); pintarMonstera(c); return [pixeles(encoge(c, e))]; },
+  potus: (e) => { const c = lienzoLeido(128, 128); pintarCorazon(c); return [pixeles(encoge(c, e))]; },
+  alfombra: (e) => { const c = lienzoLeido(1024, 1024); pintarAlfombra(c); return [pixeles(encoge(c, e))]; },
+  corcho: (e) => { const c = lienzoLeido(512, 256); pintarCorcho(c); return [pixeles(encoge(c, e))]; },
+  sabana: (e) => { const c = lienzoLeido(256, 256); pintarSabana(c); return [pixeles(encoge(c, e))]; },
+  manta: (e) => { const c = lienzoLeido(512, 512), a = lienzoLeido(512, 512); pintarPunto(c, a); return [pixeles(encoge(c, e)), normalDesdeAltura(encoge(a, e), 2.2 * e)]; },
+  opalia: (e) => { const c = lienzoLeido(512, 256); pintarOpalia(c); return [pixeles(encoge(c, e))]; },
 };
-const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
+const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, encoge, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
 const cuerpoObras = () => `const lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 ${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
 const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
-onmessage = ({ data: esc }) => { const tx = (n) => Math.max(64, Math.round(n * esc)); for (const n in OBRAS) { const r = OBRAS[n](tx); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
+onmessage = ({ data: esc }) => { for (const n in OBRAS) { const r = OBRAS[n](esc); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
 
 /** Encarga todas las obras. `entrega(f)` llama a f(nombre, texturas) con cada una, también con las que ya hubieran llegado. `listas` se cumple con false
     si el otro hilo no ha podido (o si se cancela con `seRinde`): las que falten las pinta aquí `aqui()`. */
 function encargarObras(esc) {
-  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)), hechas = []; let hilo = null, reloj = 0, callado = 0, llega = null, fin;
+  const faltan = new Set(Object.keys(OBRAS)), hechas = []; let hilo = null, reloj = 0, callado = 0, llega = null, fin;
   const listas = new Promise((r) => { fin = r; }), cierra = (bien) => { clearInterval(reloj); hilo?.terminate(); hilo = null; fin(bien); }, seRinde = () => cierra(false);
   const recibe = (n, r) => { callado = 0; if (!faltan.delete(n)) return; if (llega) llega(n, r); else hechas.push([n, r]); if (!faltan.size) cierra(true); };
   // El código viaja dentro de la propia dirección (data:). La de un Blob hay que pedírsela al navegador, y la página espera parada a que conteste: en
@@ -114,7 +112,7 @@ function encargarObras(esc) {
   abre(false);
   // Se da por perdido si pasa ocho segundos sin entregar ninguna. Van contados de uno en uno: el rato que la página pase parada no es culpa suya
   if (hilo) reloj = setInterval(() => { if (++callado > 8) seRinde(); }, 1000);
-  return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
+  return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](esc)); yield; } } };
 }
 /* ------------------------------------------------------------------------------------------------
    Lo que la sala tiene que esperar: las texturas del otro hilo, la luz ya calculada y las letras. Levantarla son unas décimas; lo que tarda es

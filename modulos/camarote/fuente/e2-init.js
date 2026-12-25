@@ -65,7 +65,8 @@ export function init(escena, sitio = {}, opciones = {}) {
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
-    if (calidad !== 'baja') { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
+    // el rebote tarda, y en calidad baja no se calcula al cargar. Al guardar la luz para la nave sí (humo/hornear.cjs): leerla cuesta lo mismo con él que sin él
+    if (calidad !== 'baja' || globalThis.MALKEVNIA_HORNO_NOTA) { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
     // sombras de contacto
     { const c = lienzo(64, 64); pintarSombra(c); const m = new THREE.MeshBasicMaterial({ map: mat.T(c), transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'camarote:sombras'; M.sombras = m; const malla = new THREE.Mesh(geoSombras(T.sombras), m); malla.renderOrder = 1; malla.matrixAutoUpdate = false; grupo.add(malla); }
     yield 0.9;
@@ -451,13 +452,15 @@ export function init(escena, sitio = {}, opciones = {}) {
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
   const obrasListas = async () => { if (!await mat.obras.listas && vivo) await andar(mat.obras.aqui()); return vivo; };
+  // `armada` se cumple antes que `listo`: la sala ya está levantada, con todos sus materiales, y solo faltan los papeles y quizá alguna textura
+  let alArmar; const armada = new Promise((r) => { alArmar = r; });
   const listo = (async () => {
     let letras = false; const conFuentes = (o.fuentes ? traerLetras() : Promise.resolve()).then(() => { letras = true; }, () => { letras = true; });
-    if (!await andar(montar())) return null; const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
+    if (!await andar(montar())) return null; alArmar(); const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
     const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obras) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
-    version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,
+    version: VERSION, grupo, colliders, armada, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,
     get objetivo() { return actual ? { id: actual.id, etiqueta, distancia: actual.dist } : null; }, get etiqueta() { return etiqueta; },
     get modo() { return modo; }, get ocupado() { return modo !== 'libre' || !!guion; }, get durmiendo() { return modo === 'durmiendo' || modo === 'tumbado'; }, get luz() { return LUCES[ambiente].id; }, get descansos() { return descansos; }, get montado() { return montado; },
     get objetivos() { return objetivos.map((q) => ({ id: q.id, caja: q.caja, etiqueta: typeof q.etiqueta === 'function' ? q.etiqueta() : q.etiqueta })); }, get terminal() { return term; },

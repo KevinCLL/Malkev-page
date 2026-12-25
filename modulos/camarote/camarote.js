@@ -109,8 +109,8 @@ function rng(seed) {
 }
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-// Lienzo del que luego se leen los píxeles. Sin avisar, el navegador lo guarda en la tarjeta gráfica, y leerlo obliga a esperar a todo
-// lo que ella tenga en cola: al arrancar la nave, los sombreadores de todas las salas.
+// Lienzo que pinta el procesador: el de las texturas, los papeles y las portadas. Sin avisar, el navegador lo pinta y lo guarda en la tarjeta gráfica:
+// leerlo obliga a esperar a todo lo que ella tenga en cola (al arrancar la nave, los sombreadores de todas las salas), y pintarlo cuesta el triple.
 const lienzoLeido = (w, h) => { const c = lienzo(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const hexNum = (h) => typeof h === 'number' ? h : parseInt(String(h).replace('#', ''), 16);
 const rgba = (h, a) => { const n = hexNum(h); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
@@ -205,7 +205,7 @@ function pintarMadera(c, { base = '#5a3a2b', oscuro = '#2b170f', claro = '#86573
     g.strokeStyle = R() < 0.72 ? rgba(oscuro, a) : rgba(claro, a * 0.8); g.lineWidth = 0.5 + R() * 1.6;
     for (const dy of [-h, 0, h]) {
       g.beginPath();
-      for (let x = 0; x <= w; x += 6) {
+      for (let x = 0; x < w + 6; x += 6) {      // hasta pasar del borde: si no, quedan dos columnas sin veta y se ve la junta donde la textura se repite
         const y = y0 + dy + Math.sin((x / w) * TAU * k + ph) * amp + Math.sin((x / w) * TAU * (k + 2) + ph * 1.7) * amp * 0.35;
         if (x) g.lineTo(x, y); else g.moveTo(x, y);
       }
@@ -546,7 +546,7 @@ function motivo(g, x, y, w, h, item, R) {
 }
 // Atlas de un libro (512×640): lomo [0,0,128,512] · tapa [128,0,512,512] · cantos [0,512,512,640]
 function atlasLibro(item, { blu = false, esc: E = 1 } = {}) {
-  const c = lienzo(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id)), col = item.color || '#4a3480';
+  const c = lienzoLeido(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id)), col = item.color || '#4a3480';
   const tinta = (hexNum(col) & 0xff) + ((hexNum(col) >> 8) & 0xff) + ((hexNum(col) >> 16) & 0xff) > 420 ? '#1a1024' : '#f6efff';
   g.scale(E, E);
   // tapa
@@ -582,7 +582,7 @@ function contraportada(g, x, y, w, h, col, tinta, R) {
   g.fillStyle = '#fff'; g.fillRect(x + w * 0.8, y + h * 0.56, w * 0.13, h * 0.3); g.fillStyle = '#111'; for (let i = 0; i < 16; i++) if (R() < 0.62) g.fillRect(x + w * 0.815, y + h * (0.585 + i * 0.0155), w * 0.1, h * 0.009);
 }
 function atlasTomo(item, n, { esc: E = 1 } = {}) {
-  const c = lienzo(256 * E, 640 * E), g = c.getContext('2d'), col = item.color || '#592635'; g.scale(E, E);
+  const c = lienzoLeido(256 * E, 640 * E), g = c.getContext('2d'), col = item.color || '#592635'; g.scale(E, E);
   let gr = g.createLinearGradient(64, 0, 256, 512); gr.addColorStop(0, luz(col, 0.2)); gr.addColorStop(1, luz(col, -0.35));
   g.fillStyle = gr; g.fillRect(64, 0, 192, 512);
   g.fillStyle = '#f6efff'; g.textAlign = 'center'; g.font = `800 30px ${FONT_B}`;
@@ -603,7 +603,7 @@ function atlasTomo(item, n, { esc: E = 1 } = {}) {
 }
 // Caja de juego tumbada (512×640): tapa [0,0,512,512] · cantos [0,512,512,640]
 function atlasCaja(item, { esc: E = 1 } = {}) {
-  const c = lienzo(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id) + 7), col = item.color || '#3a5f8f';
+  const c = lienzoLeido(512 * E, 640 * E), g = c.getContext('2d'), R = rng(hashStr(item.id) + 7), col = item.color || '#3a5f8f';
   g.scale(E, E); let gr = g.createLinearGradient(0, 0, 512, 512); gr.addColorStop(0, luz(col, 0.25)); gr.addColorStop(1, luz(col, -0.35));
   g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
   if (item.id === 'cryptid') {
@@ -1583,34 +1583,32 @@ const urdimbre = (u, v) => { const n = 16, x = u * n, y = v * n, i = Math.floor(
    Cada obra devuelve los píxeles de sus texturas (el color y, si lleva relieve, el mapa de normales). Una obra solo puede usar lo que
    está en PINCELES, porque viaja al otro hilo como texto. Si el navegador no deja abrirlo, se pintan aquí con el mismo código, de una en una.
    ------------------------------------------------------------------------------------------------ */
-const OBRAS = {
-  madera: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); return [pixeles(c), normalDesdeAltura(c, 0.55)]; },
-  suelo: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)), a = lienzoLeido(c.width, c.height); pintarTarima(c, a); return [pixeles(c), normalDesdeAltura(a, 1.1)]; },
-  liston: (tx) => { const c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarListones(c, a); return [pixeles(c), normalDesdeAltura(a, 1.4)]; },
-  pared: (tx) => { const c = lienzoLeido(tx(512), tx(512)); pintarEstuco(c); return [pixeles(c), normalDesdeAltura(c, 0.9)]; },
-  capitone: (tx) => [normalDesdeAltura(alturasPixel(tx(256), capitone), 7)],
+const encoge = (c, e) => { if (e >= 1) return c; const q = lienzoLeido(Math.round(c.width * e), Math.round(c.height * e)), g = q.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, q.width, q.height); return q; };
+const OBRAS = {      // `e` es la escala: en calidad baja se pintan igual que en las demás y se encogen a la mitad (el relieve, con ellas)
+  madera: (e) => { const c = lienzoLeido(512, 512); pintarMadera(c, { base: '#74543b', oscuro: '#38230f', claro: '#a67f5a', seed: 3, vetas: 210 }); const q = encoge(c, e); return [pixeles(q), normalDesdeAltura(q, 0.55 * e)]; },
+  suelo: (e) => { const c = lienzoLeido(1024, 1024), a = lienzoLeido(1024, 1024); pintarTarima(c, a); return [pixeles(encoge(c, e)), normalDesdeAltura(encoge(a, e), 1.1 * e)]; },
+  liston: (e) => { const c = lienzoLeido(512, 512), a = lienzoLeido(512, 512); pintarListones(c, a); return [pixeles(encoge(c, e)), normalDesdeAltura(encoge(a, e), 1.4 * e)]; },
+  pared: (e) => { const c = lienzoLeido(512, 512); pintarEstuco(c); const q = encoge(c, e); return [pixeles(q), normalDesdeAltura(q, 0.9 * e)]; },
+  capitone: (e) => [normalDesdeAltura(alturasPixel(256 * e, capitone), 7 * e)],
   tejido: () => [normalDesdeAltura(alturasPixel(128, urdimbre), 1.6)],
-  hojas: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarMonstera(c); return [pixeles(c)]; },
-  potus: (tx) => { const c = lienzoLeido(tx(128), tx(128)); pintarCorazon(c); return [pixeles(c)]; },
-  alfombra: (tx) => { const c = lienzoLeido(tx(1024), tx(1024)); pintarAlfombra(c); return [pixeles(c)]; },
-  corcho: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarCorcho(c); return [pixeles(c)]; },
-  sabana: (tx) => { const c = lienzoLeido(tx(256), tx(256)); pintarSabana(c); return [pixeles(c)]; },
-  manta: (tx) => {
-    const c0 = lienzoLeido(512, 512), a0 = lienzoLeido(512, 512), c = lienzoLeido(tx(512), tx(512)), a = lienzoLeido(c.width, c.height); pintarPunto(c0, a0);
-    c.getContext('2d').drawImage(c0, 0, 0, c.width, c.height); a.getContext('2d').drawImage(a0, 0, 0, a.width, a.height); return [pixeles(c), normalDesdeAltura(a, 2.2)];
-  },
-  opalia: (tx) => { const c = lienzoLeido(tx(512), tx(256)); pintarOpalia(c); return [pixeles(c)]; },
+  hojas: (e) => { const c = lienzoLeido(256, 256); pintarMonstera(c); return [pixeles(encoge(c, e))]; },
+  potus: (e) => { const c = lienzoLeido(128, 128); pintarCorazon(c); return [pixeles(encoge(c, e))]; },
+  alfombra: (e) => { const c = lienzoLeido(1024, 1024); pintarAlfombra(c); return [pixeles(encoge(c, e))]; },
+  corcho: (e) => { const c = lienzoLeido(512, 256); pintarCorcho(c); return [pixeles(encoge(c, e))]; },
+  sabana: (e) => { const c = lienzoLeido(256, 256); pintarSabana(c); return [pixeles(encoge(c, e))]; },
+  manta: (e) => { const c = lienzoLeido(512, 512), a = lienzoLeido(512, 512); pintarPunto(c, a); return [pixeles(encoge(c, e)), normalDesdeAltura(encoge(a, e), 2.2 * e)]; },
+  opalia: (e) => { const c = lienzoLeido(512, 256); pintarOpalia(c); return [pixeles(encoge(c, e))]; },
 };
-const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
+const PINCELES = { TAU, clamp, lerp, smooth, rng, hexNum, rgba, pixeles, encoge, normalDesdeAltura, alturasPixel, capitone, urdimbre, pintarMadera, pintarTarima, pintarListones, pintarEstuco, pintarMonstera, pintarCorazon, pintarAlfombra, pintarCorcho, pintarSabana, pintarPunto, pintarOpalia };
 const cuerpoObras = () => `const lienzoLeido = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 ${Object.entries(PINCELES).map(([n, f]) => `const ${n} = ${f};`).join('\n')}
 const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n')} };
-onmessage = ({ data: esc }) => { const tx = (n) => Math.max(64, Math.round(n * esc)); for (const n in OBRAS) { const r = OBRAS[n](tx); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
+onmessage = ({ data: esc }) => { for (const n in OBRAS) { const r = OBRAS[n](esc); postMessage([n, r], r.map((q) => q.data.buffer)); } };`;
 
 /** Encarga todas las obras. `entrega(f)` llama a f(nombre, texturas) con cada una, también con las que ya hubieran llegado. `listas` se cumple con false
     si el otro hilo no ha podido (o si se cancela con `seRinde`): las que falten las pinta aquí `aqui()`. */
 function encargarObras(esc) {
-  const tx = (n) => Math.max(64, Math.round(n * esc)), faltan = new Set(Object.keys(OBRAS)), hechas = []; let hilo = null, reloj = 0, callado = 0, llega = null, fin;
+  const faltan = new Set(Object.keys(OBRAS)), hechas = []; let hilo = null, reloj = 0, callado = 0, llega = null, fin;
   const listas = new Promise((r) => { fin = r; }), cierra = (bien) => { clearInterval(reloj); hilo?.terminate(); hilo = null; fin(bien); }, seRinde = () => cierra(false);
   const recibe = (n, r) => { callado = 0; if (!faltan.delete(n)) return; if (llega) llega(n, r); else hechas.push([n, r]); if (!faltan.size) cierra(true); };
   // El código viaja dentro de la propia dirección (data:). La de un Blob hay que pedírsela al navegador, y la página espera parada a que conteste: en
@@ -1624,7 +1622,7 @@ function encargarObras(esc) {
   abre(false);
   // Se da por perdido si pasa ocho segundos sin entregar ninguna. Van contados de uno en uno: el rato que la página pase parada no es culpa suya
   if (hilo) reloj = setInterval(() => { if (++callado > 8) seRinde(); }, 1000);
-  return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](tx)); yield; } } };
+  return { esc, listas, seRinde, entrega(f) { llega = f; for (const h of hechas.splice(0)) f(...h); }, *aqui() { for (const n of [...faltan]) { recibe(n, OBRAS[n](esc)); yield; } } };
 }
 /* ------------------------------------------------------------------------------------------------
    Lo que la sala tiene que esperar: las texturas del otro hilo, la luz ya calculada y las letras. Levantarla son unas décimas; lo que tarda es
@@ -2194,7 +2192,7 @@ function* construirSala({ T, M, R, W, D, H, calidad, medio }) {
    Papeles: cuadros, pósits, fotos, pegatinas y números del dado van juntos en una sola textura.
    ------------------------------------------------------------------------------------------------ */
 class Atlas {
-  constructor(w, h, esc = 1) { this.w = w; this.h = h; this.esc = esc; this.c = lienzo(Math.round(w * esc), Math.round(h * esc)); this.partes = []; this.x = 0; this.y = 0; this.fila = 0; this.t = null; }
+  constructor(w, h, esc = 1) { this.w = w; this.h = h; this.esc = esc; this.c = lienzoLeido(Math.round(w * esc), Math.round(h * esc)); this.partes = []; this.x = 0; this.y = 0; this.fila = 0; this.t = null; }
   pon(w, h, pinta) {
     w = Math.round(w); h = Math.round(h);
     if (this.x + w + 4 > this.w) { this.x = 0; this.y += this.fila; this.fila = 0; }
@@ -2205,14 +2203,14 @@ class Atlas {
   // generador: cede el paso tras cada recorte
   *pintar() {
     const g = this.c.getContext('2d'), e = this.esc;
-    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzo(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
+    for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzoLeido(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
     if (this.t) this.t.needsUpdate = true;
   }
   // [u0, v0, u1, v1] de un recorte (o de una parte de él en fracciones)
   uv([x, y, w, h], [a, b, c, d] = [0, 0, 1, 1]) { return [(x + w * a) / this.w, 1 - (y + h * d) / this.h, (x + w * c) / this.w, 1 - (y + h * b) / this.h]; }
 }
 const conMarco = (margen, papel, pinta) => (c) => {
-  const w = c.width, h = c.height, g = c.getContext('2d'), m = Math.round(Math.min(w, h) * margen), t = lienzo(w - m * 2, h - m * 2); pinta(t);
+  const w = c.width, h = c.height, g = c.getContext('2d'), m = Math.round(Math.min(w, h) * margen), t = lienzoLeido(w - m * 2, h - m * 2); pinta(t);
   g.fillStyle = papel; g.fillRect(0, 0, w, h); const R = rng(w); for (let i = 0; i < 2600; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.03)' : 'rgba(255,255,255,.05)'; g.fillRect(R() * w, R() * h, 2, 2); }
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(m - 3, m - 3, w - m * 2 + 6, h - m * 2 + 6); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(m - 1, m - 1, w - m * 2 + 4, h - m * 2 + 4); g.drawImage(t, m, m);
 };
@@ -2227,7 +2225,7 @@ function pintarPosit(c, { juego, texto, color }, i) {
 function pintarPolaroid(pie, pinta) {
   return (c) => {
     const g = c.getContext('2d'), w = c.width, h = c.height, m = w * 0.07, fh = h * 0.72; g.fillStyle = '#f2ece0'; g.fillRect(0, 0, w, h);
-    const t = lienzo(Math.round(w - m * 2), Math.round(fh)); pinta(t); g.drawImage(t, m, m); g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(m, m, w - m * 2, fh);
+    const t = lienzoLeido(Math.round(w - m * 2), Math.round(fh)); pinta(t); g.drawImage(t, m, m); g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(m, m, w - m * 2, fh);
     g.fillStyle = 'rgba(255,170,90,.12)'; g.fillRect(m, m, w - m * 2, fh); g.fillStyle = '#3a2d4c'; g.textAlign = 'center'; const s = textoAjustado(g, pie, w * 0.86, h * 0.1, 600, FONT_H, 10); g.font = `600 ${s}px ${FONT_H}`; g.fillText(pie, w / 2, h * 0.915);
   };
 }
@@ -2539,7 +2537,8 @@ export function init(escena, sitio = {}, opciones = {}) {
       const malla = new THREE.Mesh(g, m); malla.name = m.name; malla.matrixAutoUpdate = false; malla.onBeforeRender = alPintar; grupo.add(malla); mallas.push(malla); if (m === M.favoritos) { geoFav = g; posFav = g.attributes.position.array.slice(); }
       yield 0.36 + 0.5 * hecho / tot;
     }
-    if (calidad !== 'baja') { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
+    // el rebote tarda, y en calidad baja no se calcula al cargar. Al guardar la luz para la nave sí (humo/hornear.cjs): leerla cuesta lo mismo con él que sin él
+    if (calidad !== 'baja' || globalThis.MALKEVNIA_HORNO_NOTA) { const r = T.rebote(geos); while (!r.next().done) yield 0.88; }
     // sombras de contacto
     { const c = lienzo(64, 64); pintarSombra(c); const m = new THREE.MeshBasicMaterial({ map: mat.T(c), transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'camarote:sombras'; M.sombras = m; const malla = new THREE.Mesh(geoSombras(T.sombras), m); malla.renderOrder = 1; malla.matrixAutoUpdate = false; grupo.add(malla); }
     yield 0.9;
@@ -2925,13 +2924,15 @@ export function init(escena, sitio = {}, opciones = {}) {
   function* papeles() { yield* papel.pintar(); yield* atlasFav.pintar(); tirar.forEach((f) => f()); if (!term) texTerm.needsUpdate = true; }
   // Las texturas llegan del otro hilo; si no ha podido, o si no acaba, se pintan aquí
   const obrasListas = async () => { if (!await mat.obras.listas && vivo) await andar(mat.obras.aqui()); return vivo; };
+  // `armada` se cumple antes que `listo`: la sala ya está levantada, con todos sus materiales, y solo faltan los papeles y quizá alguna textura
+  let alArmar; const armada = new Promise((r) => { alArmar = r; });
   const listo = (async () => {
     let letras = false; const conFuentes = (o.fuentes ? traerLetras() : Promise.resolve()).then(() => { letras = true; }, () => { letras = true; });
-    if (!await andar(montar())) return null; const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
+    if (!await andar(montar())) return null; alArmar(); const obras = obrasListas(); await Promise.race([conFuentes, obras.then(() => espera(3000))]);
     const aTiempo = letras; if (!vivo || !await andar(papeles())) return null; if (!aTiempo) conFuentes.then(() => { if (vivo) andar(papeles()); }); if (!await obras) return null; o.progreso?.(1); emitir('listo', null); return api;
   })();
   const api = {
-    version: VERSION, grupo, colliders, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,
+    version: VERSION, grupo, colliders, armada, listo, update, interact, tecla, dormir, despertar, levantarse, liberar, iluminar, setCalidad, dispose, usar: interact,
     get objetivo() { return actual ? { id: actual.id, etiqueta, distancia: actual.dist } : null; }, get etiqueta() { return etiqueta; },
     get modo() { return modo; }, get ocupado() { return modo !== 'libre' || !!guion; }, get durmiendo() { return modo === 'durmiendo' || modo === 'tumbado'; }, get luz() { return LUCES[ambiente].id; }, get descansos() { return descansos; }, get montado() { return montado; },
     get objetivos() { return objetivos.map((q) => ({ id: q.id, caja: q.caja, etiqueta: typeof q.etiqueta === 'function' ? q.etiqueta() : q.etiqueta })); }, get terminal() { return term; },

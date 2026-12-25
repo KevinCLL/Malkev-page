@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [marcas-1, marcas-2]   # y sola-1, sola-2, capas-1, capas-2, perfil: ver ronda.sh
+        parte: [marcas-1, marcas-2, sola-1, sola-2]   # y perfil: ver ronda.sh
     defaults:
       run:
         shell: bash
@@ -24,27 +24,21 @@ jobs:
         with:
           path: mio
           sparse-checkout: modulos
-      # la nave 1.9 construida está en la rama de las pruebas; la herramienta y lo que cambia en la siguiente, en la del hilo que mide la carga
+      # la nave 1.9.1 construida, con el camarote de antes, está en la rama de las pruebas; la herramienta, en la del hilo que mide la carga
       - uses: actions/checkout@v7
         with:
-          ref: 640a4d01a9f39faed669ce7194f97500ba9aee6b
+          ref: bb0cf14d242748cb7e7f37c10e72b69d4203631c
           path: nave
           sparse-checkout: web/modulos
       - uses: actions/checkout@v7
         with:
-          ref: ed0c701e877a8a762b7fb72ea540a85904bd3c0c
-          path: trozos
+          ref: b39c0d084ffb17e65a6bd560cdcef8d2df0c409d
+          path: medidor
           sparse-checkout: carga
-      # el camarote con el que se compara
-      - uses: actions/checkout@v7
-        with:
-          ref: 8dc12c973250b78c955b334968d4c16c89b5dcd1
-          path: antes
-          sparse-checkout: modulos/camarote
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock --prefix trozos/carga playwright@1.63.0
+      - run: npm install --no-save --no-package-lock --prefix medidor/carga playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: bash mio/modulos/camarote/pruebas/windows/ronda.sh ${{ matrix.parte }}

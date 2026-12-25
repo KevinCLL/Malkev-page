@@ -91,7 +91,7 @@ export default async function montar(X) {
     if (muerto) return;
     registro = await M.registerModule(SALA, {
       mount(ctx) {
-        ctx.group.add(raiz); for (const c of cam.colliders) ctx.addCollider(...c);
+        ctx.group.add(raiz); raiz.visible = true; for (const c of cam.colliders) ctx.addCollider(...c);
         const punto = ctx.addInteract({ x: 1e6, z: 1e6, r: 1.2, label: '', run: () => cam.interact() });
         puesto = true; ponerTecho(techo);
         ctx.onFrame((t, dt) => {
@@ -111,11 +111,13 @@ export default async function montar(X) {
 
   // En un equipo muy lento la sala sigue construyéndose por detrás y entra cuando esté: la nave no espera por ella
   const puesta = cam.listo.then(acoplar);
-  try { await Promise.race([puesta, new Promise(r => setTimeout(r, 12000))]); } catch (e) { cam.dispose(); soltar.forEach(f => f()); throw e; }
+  // Los sombreadores se piden en cuanto la sala está levantada, sin esperar a los papeles: hasta que acaba el último de la nave no se embarca
+  cam.armada.then(() => { if (muerto || puesto || !M.adelanto?.alMontar) return; raiz.visible = false; raiz.userData.module = true; M.scene.add(raiz); M.adelanto.alMontar(SALA); });
+  try { await Promise.race([puesta, new Promise(r => setTimeout(r, 12000))]); } catch (e) { cam.dispose(); raiz.removeFromParent(); soltar.forEach(f => f()); throw e; }
   puesta.catch(e => console.warn('camarote', e));
 
   return {
     camarote: cam, dormir: id => cam.dormir(id),
-    dispose() { if (muerto) return; muerto = true; cam.dispose(); limpiar(false); soltar.splice(0).forEach(f => f()); registro?.unmount(); M.cuerpo?.setVisible?.(true); },
+    dispose() { if (muerto) return; muerto = true; cam.dispose(); raiz.removeFromParent(); limpiar(false); soltar.splice(0).forEach(f => f()); registro?.unmount(); M.cuerpo?.setVisible?.(true); },
   };
 }
