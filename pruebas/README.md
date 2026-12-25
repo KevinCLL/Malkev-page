@@ -87,6 +87,11 @@ título de lo que se abre. No pinta nada, y así va a 60 fotogramas por segundo 
 `nave-viva.spec.ts` comprueba que la nave se carga una sola vez por visita: al salir a leer una entrada se queda dormida, sin
 pintar, y al entrar en otra sala se despierta en ella.
 
+`rotulos.spec.ts` compara punto por punto los rótulos, pantallas y carteles que la nave pinta mientras carga. Con más de cuatro
+núcleos los pinta en otro hilo (`unificada/grabadora.js`), y un fallo ahí no da ningún error: solo un letrero en blanco o con otra
+letra. Las máquinas del CI tienen cuatro, así que en Linux el navegador dice tener ocho (`lib/prueba3d.ts`) y en Windows dice la
+verdad: se prueban los dos caminos. Con `NUCLEOS=0` dice siempre la verdad.
+
 ## Fluidez
 
 Con la web abierta (`node probar`), en un ordenador con tarjeta gráfica:

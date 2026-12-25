@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { embarcar, sinCandado } from '../fluidez/comun.mjs';
 import { vigilarFallos, type Fallos } from '../lib/humo';
+import { test } from '../lib/prueba3d';
 
 /*
  * Todo lo que se usa a bordo, como lo usa quien entra: se llega andando desde donde se embarca, el rótulo ofrece eso y no lo de al

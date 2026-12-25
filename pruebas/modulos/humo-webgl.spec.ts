@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { VACIO, capturar, dejarCorrer, embarcar, esperarArranque, marcoDe, ponerSondas, vigilarFallos } from '../lib/humo';
+import { test } from '../lib/prueba3d';
 import { casos } from '../lib/salas';
 
 /*

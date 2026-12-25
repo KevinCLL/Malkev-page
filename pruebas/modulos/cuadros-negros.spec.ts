@@ -1,6 +1,7 @@
-import { expect, test, type Frame, type Page } from '@playwright/test';
+import { expect, type Frame, type Page } from '@playwright/test';
 import { embarcar, pedirViaje, sinCandado, volver } from '../fluidez/comun.mjs';
 import { marcoDe } from '../lib/humo';
+import { test } from '../lib/prueba3d';
 
 /*
  * Las dos cosas que dejan en negro un fotograma, o un cuadrado enorme de él:

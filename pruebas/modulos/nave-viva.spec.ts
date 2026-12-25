@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { embarcar, esperarArranque, marcoDe, mensajesDeLaNave, ponerSondas, vigilarFallos } from '../lib/humo';
+import { test } from '../lib/prueba3d';
 import { salas } from '../lib/salas';
 
 /*
