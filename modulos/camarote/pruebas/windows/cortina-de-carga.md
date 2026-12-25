@@ -53,5 +53,5 @@ procesador. Con la barra moviéndose hasta el final era de 0,8 y 0,7 s. No está
   que se vea.
 
 Las pruebas y las herramientas están en la rama `claude/project-thread-b94bnb`, `modulos/camarote/pruebas/`: `t-cortina.mjs`,
-`t-vaiven.mjs`, `t-pasos.mjs`, `t-cine.mjs`, `pintado.mjs` y, en `windows/`, `presentados.py` (cada cuánto sale una imagen de verdad).
+`t-vaiven.mjs`, `t-barra.mjs`, `t-cine.mjs`, `pintado.mjs` y, en `windows/`, `presentados.py` (cada cuánto sale una imagen de verdad).
 Contar `requestAnimationFrame` no enseña esta parada: la página seguía a buen ritmo y la pantalla no.
