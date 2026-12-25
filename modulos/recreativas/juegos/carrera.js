@@ -179,7 +179,7 @@ function fbm(x, y, oct, per = 0) {
 function* hornear(wm, hm, ax, ay, ppm, niveles, fn) {
   const S = { n: [], w: [], h: [], ax, ay, ppm };
   for (let k = 0, p = ppm; k < niveles; k++, p /= 2) {
-    const c = lienzo(wm * p, hm * p), g = c.getContext('2d');
+    const c = lienzo(wm * p, hm * p), g = c.getContext('2d', { willReadFrequently: true });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
     g.setTransform(p, 0, 0, p, ax * p, ay * p);
     g.lineJoin = 'round';
     fn(g, p, ax, ay);
@@ -575,8 +575,8 @@ function nube(nx, ny, k, c, T, fuerza) {
 function* hornearCielo(it, E) {
   const T = TEMAS[it];
   T._n1 = rgbDe(T.neb[0]); T._n2 = rgbDe(T.neb[1]);
-  const c = lienzo(CW * E, CH * E), g = c.getContext('2d');
-  const w = CW / 2, h = CH / 2, lo = lienzo(w, h), gl = lo.getContext('2d'), im = gl.createImageData(w, h), d = im.data;
+  const c = lienzo(CW * E, CH * E), g = c.getContext('2d', { willReadFrequently: true });
+  const w = CW / 2, h = CH / 2, lo = lienzo(w, h), gl = lo.getContext('2d', { willReadFrequently: true }), im = gl.createImageData(w, h), d = im.data;
   const S = T.cielo.map(rgbDe), br = rgbDe(T.bruma), po = rgbDe(T.polvo[1]), col = [0, 0, 0], pinta = PINTAR_CIELO[it];
   const fila = y => {
     let q = y * w * 4;
@@ -627,7 +627,7 @@ function* hornearCielo(it, E) {
   for (let k = 0; k < 9; k++) { g.fillStyle = css(mez(br, [255, 255, 255], 0.25), 0.28 - k * 0.025); g.fillRect(0, HZ + 1 + k * k * 0.55 + k, CW, 0.5); }
   yield;
   // bruma del horizonte (se pinta por encima de Opalia) con siluetas lejanas
-  const b = lienzo(CW * E, 46 * E), gb = b.getContext('2d');
+  const b = lienzo(CW * E, 46 * E), gb = b.getContext('2d', { willReadFrequently: true });
   gb.setTransform(E, 0, 0, E, 0, 0);
   const gr = gb.createLinearGradient(0, 0, 0, 36);
   gr.addColorStop(0, css(br, 0)); gr.addColorStop(0.55, css(br, 0.22)); gr.addColorStop(1, css(mez(br, S[3], 0.5), 0.92));
@@ -714,7 +714,7 @@ function* montarOpalia(P, D, textura, fondo = null) {
   // caja del conjunto con aros, recortada a lo que puede llegar a verse
   const giroAbs = Math.abs(Math.sin(D.giro)), mx = Math.min(R * D.r1 + 4, 214), top = Math.max(R + 4, R * D.r1 * giroAbs + 6), bot = Math.max(8, -D.y + 26);
   P.ox = mx; P.oy = top; P.w = mx * 2; P.h = top + bot;
-  const capa = fn => { const l = lienzo(P.w * E, P.h * E), g = l.getContext('2d'); g.setTransform(E, 0, 0, E, mx * E, top * E); fn(g); return l; };
+  const capa = fn => { const l = lienzo(P.w * E, P.h * E), g = l.getContext('2d', { willReadFrequently: true }); g.setTransform(E, 0, 0, E, mx * E, top * E); fn(g); return l; };
   P.atras = capa(g => {
     if (D.sol) {
       const [sx, sy] = D.sol, gr = g.createRadialGradient(sx, sy, 0, sx, sy, 40);
@@ -1833,7 +1833,7 @@ export default {
     let tituloListo = false;
     const lVelo = lienzo(ancho * E / 4, alto * E / 4);
     {
-      const g = lVelo.getContext('2d'), w = lVelo.width, hh = lVelo.height, gr = g.createLinearGradient(0, 0, 0, hh);
+      const g = lVelo.getContext('2d', { willReadFrequently: true }), w = lVelo.width, hh = lVelo.height, gr = g.createLinearGradient(0, 0, 0, hh);
       gr.addColorStop(0, 'rgba(7,5,15,0.3)'); gr.addColorStop(0.2, 'rgba(7,5,15,0.36)'); gr.addColorStop(0.5, 'rgba(7,5,15,0.42)'); gr.addColorStop(0.7, 'rgba(7,5,15,0.3)'); gr.addColorStop(1, 'rgba(7,5,15,0.62)');
       g.fillStyle = gr; g.fillRect(0, 0, w, hh);
     }

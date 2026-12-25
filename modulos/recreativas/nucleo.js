@@ -100,7 +100,7 @@ export function halo(color, radio = 8) {
   if (c) return c;
   const s = Math.max(4, Math.ceil(radio * 2 * 2));
   c = lienzo(s, s);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
   const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   gr.addColorStop(0, rgba(color, 1));
   gr.addColorStop(0.25, rgba(color, 0.55));

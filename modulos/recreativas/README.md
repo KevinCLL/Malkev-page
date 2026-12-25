@@ -169,6 +169,10 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
 - **Trampa: `getImageData`** sobre un lienzo que dibuja la gráfica la obliga a terminar todo lo pendiente. Aquí no se usa.
 - **Lienzos que se repintan sin parar** (la pantalla del juego y los intermedios de `carrera.js` y `pulsar.js`): piden su contexto con
   `{ willReadFrequently: false }`. La nave pinta los lienzos 2D con el procesador mientras carga, y así estos se quedan en la gráfica.
+- **Lienzos que se pintan una vez** (las imágenes que cada juego prepara al crearse): piden su contexto con
+  `{ willReadFrequently: true }` y los pinta el procesador. Con la gráfica, Chrome preparaba un programa suyo por cada clase de
+  dibujo, con la imagen parada: 24 en los primeros 40 s a bordo de la primera visita, y ahora 5. Jugar cuesta lo mismo, porque la
+  gráfica recibe cada imagen una sola vez. Los que se vuelven a pintar a media partida van con `false`, como los de arriba.
 
 ## Pruebas
 

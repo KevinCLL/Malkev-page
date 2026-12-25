@@ -361,7 +361,7 @@ export default {
     function lienzo(w, h, opciones) {
       const c = document.createElement('canvas');
       c.width = Math.ceil(w * E); c.height = Math.ceil(h * E);
-      const g = c.getContext('2d', opciones);
+      const g = c.getContext('2d', { willReadFrequently: true, ...opciones });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
       g.setTransform(E, 0, 0, E, 0, 0);
       return { c, g, w, h };
     }
@@ -381,7 +381,7 @@ export default {
       const lado = Math.ceil(R + 1) * 2, p = lado * E, cols = Math.min(n, Math.floor(2048 / p)), filas = Math.ceil(n / cols);
       const c = document.createElement('canvas');
       c.width = cols * p; c.height = filas * formas.length * p;
-      const g = c.getContext('2d'), img = g.createImageData(c.width, c.height), px = new Uint32Array(img.data.buffer);
+      const g = c.getContext('2d', { willReadFrequently: true }), img = g.createImageData(c.width, c.height), px = new Uint32Array(img.data.buffer);
       for (const [k, f] of formas.entries()) for (let i = 0; i < n; i++) {
         rasterizar(px, c.width, (i % cols) * p, (k * filas + Math.floor(i / cols)) * p, p, f, radios[k % radios.length] * E, giro(f.eje, TAU * i / n), mat, borde);
         yield;
@@ -414,7 +414,7 @@ export default {
     for (let k = 0; k < 3; k++) {
       const c = document.createElement('canvas'), p = LADO_MENA * E;
       c.width = c.height = p;
-      const g = c.getContext('2d'), img = g.createImageData(p, p);
+      const g = c.getContext('2d', { willReadFrequently: true }), img = g.createImageData(p, p);
       const m = crearRoca([823, 836, 862][k], { sub: 2, rug: 0.13, crateres: 7, alarga: 0.1 }), px = new Uint32Array(img.data.buffer);
       rasterizar(px, p, 0, 0, p, m, R_MENA * E, giro([0, 0, 1], 0), matMena, BORDES.mena);
       g.putImageData(img, 0, 0);
@@ -430,7 +430,7 @@ export default {
     }
     /** Radio de la mena madre en la dirección `a` (ángulo de la pantalla). */
     const radioMena = a => perfilMena[mena.tex][modulo(Math.round((a - mena.ang) / TAU * NPERFIL), NPERFIL)];
-    const giradaMena = lienzo(LADO_MENA, LADO_MENA);   // la textura ya girada (solo se rehace si cambia el ángulo)
+    const giradaMena = lienzo(LADO_MENA, LADO_MENA, { willReadFrequently: false });   // la textura ya girada (solo se rehace si cambia el ángulo)
     const sombraMena = sprite(LADO_MENA, LADO_MENA, g => {
       const gr = g.createRadialGradient(-20, -22, 8, -8, -9, 62);
       gr.addColorStop(0, 'rgba(8,4,20,0)'); gr.addColorStop(0.5, 'rgba(8,4,20,0.22)'); gr.addColorStop(1, 'rgba(8,4,20,0.82)');
@@ -439,7 +439,7 @@ export default {
 
     /* ---------- cielo */
     const CW = 408, CH = 256;
-    const cielo = lienzo(CW, CH, { alpha: false });
+    const cielo = lienzo(CW, CH, { alpha: false, willReadFrequently: false });   // se vuelve a teñir en cada sector: lo lleva la tarjeta
     const cieloBase = cielo.g.createImageData(cielo.c.width, cielo.c.height);
     yield* hornearCielo(cieloBase.data, cielo.c.width, cielo.c.height, E);
     let tinteCielo = -1;

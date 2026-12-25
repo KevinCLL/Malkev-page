@@ -89,7 +89,7 @@ export default {
     function lienzo(w, h) {
       const c = document.createElement('canvas');
       c.width = Math.ceil(w * S); c.height = Math.ceil(h * S);
-      const x = c.getContext('2d');
+      const x = c.getContext('2d', { willReadFrequently: true });   // se pinta una vez: con el procesador, Chrome no prepara programas para ello
       x.setTransform(S, 0, 0, S, 0, 0);
       x.imageSmoothingEnabled = false;
       return [c, x];
