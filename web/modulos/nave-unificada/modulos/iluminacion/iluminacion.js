@@ -21,7 +21,7 @@ import { crearAire, holograma, polvo, volumetricos } from './volumetricos.js';
 import { NIVELES, RASGOS, nivel, nombreNivel, rasgos } from './niveles.js';
 import { U, CAPAS, parchear, quitarParche, tieneParche, asegurarPosMundo, cadaMaterial, esPBR } from './parches.js';
 
-export const VERSION = '2.6.1';
+export const VERSION = '2.7.0';
 
 const motores = new Map();          // escena → pipeline
 let ultima = null;

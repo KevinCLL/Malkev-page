@@ -4,13 +4,17 @@ import * as THREE from 'three';
 import { crearPlano } from './plano.js';
 import { materiales } from './materiales.js';
 import { mediaTextura } from './sondas.js';
-import { quitarParche, tieneParche } from './parches.js';
+import { dosCaras, quitarParche, tieneParche } from './parches.js';
 import { loSuyo } from './comun.js';
 
 export const SOL_NAVE = { dir: new THREE.Vector3(0.85, 0.22, 0.48), color: 0xffe9d2, intensidad: 4.4 };
 // qué receta le toca a cada material compartido de la nave (M.materiales)
 const VESTUARIO = { wall: 'pared', floor: 'suelo', ceil: 'techo', metal: 'cepillado', dark: 'pintura', fabric: 'terciopelo', wood: 'lacado', kallax: 'laminado' };
 const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
+// un físico que no usa nada de lo suyo, salvo si acaso el brillo de una tela (`sheen`) como la que sabe hacer la receta «terciopelo»
+const FISICO = ['clearcoat', 'transmission', 'iridescence', 'anisotropy', 'specularIntensityMap', 'specularColorMap', 'sheenColorMap', 'sheenRoughnessMap'];
+const sencillo = (m, conMapa) => m.type === 'MeshPhysicalMaterial' && !FISICO.some(k => m[k]) && m.ior === 1.5 && m.specularIntensity === 1 && m.specularColor.getHex() === 0xffffff
+  && (!m.sheen || !conMapa && !m.transparent && Math.abs(m.sheenRoughness - .45) < .06);
 
 export function planoNave(M, scene = M.scene) {
   const plano = crearPlano({ grid: M.grid, S: M.tile || 1.5, H: 3, salas: Object.values(M.rooms).map(r => ({ id: r.id, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })) });
@@ -34,7 +38,9 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   if (mats.floor) { mats.floor.userData.ilumEspejo = true; deshacer.push(() => { delete mats.floor.userData.ilumEspejo; }); }
 
   // cristales: el MeshBasic casi invisible pasa a ser vidrio que refleja la sala sobre las estrellas
-  const vidrio = materiales.cristal({ tipo: 'ventana', roughness: .22 }), lunas = new Set(); let conReflejo = true;
+  const vidrio = materiales.cristal({ tipo: 'ventana', roughness: .22, side: THREE.FrontSide }), lunas = new Map(), dobles = new Map(); let conReflejo = true;
+  const doble = g => { if (!dobles.has(g)) dobles.set(g, dosCaras(g)); return dobles.get(g); };
+  const acristalar = (o, si) => { o.material = si ? vidrio : mats.glass; o.geometry = si ? doble(lunas.get(o)) : lunas.get(o); };
   // difusores: cada lámpara lleva el suyo, y brilla lo que alumbra
   const paneles = [];
   for (const e of M.luces || []) {
@@ -49,13 +55,19 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   // y ningún color baja de un 3 % de albedo (el carbón ronda el 4 %): más oscuro no existe y se come la luz
   function detallar(m) {
     if (!m || vistos.has(m)) return; vistos.add(m);
-    // copia de un material ya vestido (m.clone() se lleva los colores pero no el parche)
-    if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitar(m)); return; }
+    // el que ya dice cómo va vestido: porque lo pide su dueño o por ser copia de otro (m.clone() se lleva lo apuntado, pero no el parche). Al deshacer
+    // solo se quita el parche: lo apuntado no es de aquí, y hace falta para cuando se vuelva a encender la luz.
+    if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitarParche(m, 'mapeo')); return; }
     if (!m.isMeshStandardMaterial || obra.has(m) || m.userData.ilumTipo || m.userData.ilumIgnorar || m.userData.ilumCristal || Object.values(mats).includes(m)) return;
     const antes = { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness };
     const suyo = loSuyo(m), conMapa = suyo.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || suyo.emissiveMap || suyo.vertexColors || m.roughness < .15;
     if (!suyo.map && !m.transparent) { const l = luma(m.color); if (l < .03) m.color.lerp(new THREE.Color(.034, .028, .055), Math.min(1, (.03 - l) / .03 * .8)); }
-    if (!conMapa && !m.transparent && !m.isMeshPhysicalMaterial) {
+    if (sencillo(m, conMapa)) {
+      // se pinta igual como corriente, y su tela con el terciopelo de la casa: de físico pediría un sombreador entero para él solo. Al apagar la luz vuelve a ser lo que era
+      const { type, defines, sheen } = m; Object.assign(m, { type: 'MeshStandardMaterial', defines: { STANDARD: '' }, sheen: 0, needsUpdate: true });
+      if (sheen) materiales.texturizar(m, 'terciopelo', { terciopelo: 1 + sheen, metalVisto: m.sheenColor, normal: .8 });
+      deshacer.push(() => { if (sheen) quitar(m); Object.assign(m, { type, defines, sheen }); });
+    } else if (!conMapa && !m.transparent && !m.isMeshPhysicalMaterial) {
       if (m.metalness >= .45) materiales.texturizar(m, 'cepillado', { normal: .7 });
       else materiales.texturizar(m, 'laminado', { normal: .8 });
       deshacer.push(() => { quitar(m); Object.assign(m, { roughness: antes.roughness, metalness: antes.metalness }); });
@@ -89,7 +101,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     scene.traverse(o => {
       if (!o.isMesh) return;
       encender(o);
-      if (o.material === mats.glass && !lunas.has(o)) { lunas.add(o); if (conReflejo) o.material = vidrio; o.renderOrder = o.renderOrder || 2; deshacer.push(() => { o.material = mats.glass; }); }
+      if (o.material === mats.glass && !lunas.has(o)) { lunas.set(o, o.geometry); if (conReflejo) acristalar(o, true); o.renderOrder = o.renderOrder || 2; deshacer.push(() => acristalar(o, false)); }
       if (o.material === mats.floor && !suelos.includes(o)) suelos.push(o);
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) detallar(m);
     });
@@ -109,7 +121,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
     },
     /** Cada frame: los difusores siguen a su luz (atenuaciones incluidas). En bajo no hay nada que reflejar y las lunas vuelven a ser las de la nave, que cuestan mucho menos. */
     actualizar(hdr, nivel = 2) {
-      if (conReflejo !== nivel > 0) { conReflejo = nivel > 0; for (const o of lunas) o.material = conReflejo ? vidrio : mats.glass; }
+      if (conReflejo !== nivel > 0) { conReflejo = nivel > 0; for (const o of lunas.keys()) acristalar(o, conReflejo); }
       for (const p of paneles) {
         const l = p.e.luz, r = Math.max(0, l.intensity / p.base) * (l.visible ? 1 : 0);
         p.m.emissive.copy(col.copy(l.color)); p.m.emissiveIntensity = (hdr ? 3.8 : 2) * r;
@@ -117,7 +129,7 @@ export function vestirNave(M, { scene = M.scene } = {}) {
       for (const q of luminosos) q.m.emissiveIntensity = hdr ? q.hdr : q.sdr;
     },
     revisar,
-    deshacer() { for (const f of deshacer.splice(0).reverse()) { try { f(); } catch (e) { console.warn('[iluminación] deshacer', e); } } for (const q of porClave.values()) q.dispose(); vidrio.dispose(); },
+    deshacer() { for (const f of deshacer.splice(0).reverse()) { try { f(); } catch (e) { console.warn('[iluminación] deshacer', e); } } for (const q of [...porClave.values(), ...dobles.values(), vidrio]) q.dispose(); },
   };
 }
 export { mediaTextura };

@@ -125,6 +125,21 @@ export function asegurarPosMundo(shader) {
   if (lados.every(([s, t]) => shader[s].includes(`#include <${t}>`))) for (const [s, t] of lados) shader[s] = shader[s].replace(`#include <${t}>`, THREE.ShaderChunk[t].replaceAll('varying', 'centroid varying'));
 }
 
+/**
+ * La misma geometría, vista también por detrás: cada triángulo, repetido del revés. Con `DoubleSide` se ve igual, pero para Three es otro
+ * programa, y uno con esta luz tarda más de medio segundo en compilarse.
+ */
+export function dosCaras(g) {
+  const n = g.attributes.position.count, r = new THREE.BufferGeometry(), i0 = g.index?.array || Uint32Array.from({ length: n }, (_, i) => i), m = i0.length, i1 = new Uint32Array(m * 2);
+  for (const k in g.attributes) {
+    const a = g.attributes[k], l = a.array.length, b = new a.array.constructor(l * 2); b.set(a.array); b.set(a.array, l);
+    if (k === 'normal') for (let i = l; i < l * 2; i++) b[i] = -b[i];
+    r.setAttribute(k, new THREE.BufferAttribute(b, a.itemSize, a.normalized));
+  }
+  i1.set(i0); for (let i = 0; i < m; i += 3) { i1[m + i] = i0[i] + n; i1[m + i + 1] = i0[i + 2] + n; i1[m + i + 2] = i0[i + 1] + n; }
+  r.setIndex(new THREE.BufferAttribute(i1, 1)); return r;
+}
+
 /** Recorre los materiales de una escena (o de un objeto) una vez cada uno. */
 export function cadaMaterial(raiz, fn) {
   const vistos = new Set();

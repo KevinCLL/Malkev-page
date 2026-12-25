@@ -519,7 +519,7 @@ export function init(target, opts = {}) {
   const orgMat = M(new THREE.MeshStandardMaterial({ color: 0x2b2140, roughness: .7, vertexColors: true }));
   const barMat = M(new THREE.MeshStandardMaterial({ color: 0x9a92ad, roughness: .35, metalness: .8 }));
   const ledMat = M(new THREE.MeshBasicMaterial({ color: new THREE.Color(opts.ledColor ?? 0xb08cff).multiplyScalar(1.15), toneMapped: false }));
-  const postitMat = M(new THREE.MeshStandardMaterial({ color: 0xffe873, roughness: .9, side: THREE.DoubleSide }));
+  const postitMat = M(new THREE.MeshStandardMaterial({ color: 0xffe873, roughness: .9 }));   // por detrás está la caja: con dos caras pediría un programa entero para él solo
   const propMat = M(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .06 }));
   const unitAO = aoUnitBox(.6), unitOuter = aoUnitBox(.86); disposables.add(unitAO); disposables.add(unitOuter);
   const frameB = new Batch(kallaxMat), orgB = new Batch(orgMat), barB = new Batch(barMat), ledB = new Batch(ledMat), postitB = new Batch(postitMat);

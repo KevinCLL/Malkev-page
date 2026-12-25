@@ -4,22 +4,35 @@
 // se la pide a otro proceso y la página espera parada a que conteste. En Windows, con todos los núcleos compilando sombreadores, contestaba
 // en 0,5 a 2,5 s cada vez. Lo que se pide una vez queda para toda la página, así que se piden aquí, nada más abrirla.
 //
-// Son las que usan los módulos al montarse. Si falta alguna no se rompe nada: solo espera como antes.
-// Las nuestras también van: vienen de la web, pero `document.fonts.check` le pregunta antes al ordenador si él tiene una que se llame igual.
-const SISTEMA = 'system-ui, sans-serif', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…', SIGNOS = '★✦✕◆▲▼◀▶−→↗₂Ωマンガゴドボラルンー世紀少年漫画만화';
-const LETRAS = [
-  ...['Orbitron', '"Exo 2"', '"JetBrains Mono"', 'VT323', 'Jura', 'Inter', '"IBM Plex Mono"'].map(f => ['400', `${f}, sans-serif`, SIGNOS]),
-  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, SIGNOS], ['italic 300 400', `"Segoe UI", ${SISTEMA}`, ''], ['400 700', 'sans-serif', SIGNOS],
-  ['400 500 600 700', 'ui-monospace, Consolas, monospace', SIGNOS], ['400 600', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"DejaVu Sans", sans-serif', ''],
-  ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', SIGNOS], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
-  ['400 700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', SIGNOS],
+// Son las que usan los módulos al montarse. Si falta alguna no se rompe nada: solo espera como antes. Qué letra, con qué grueso y qué signos: cada
+// grueso es otra pregunta. Cuáles son, y cuándo, lo enseña una traza de Chrome con la categoría `fonts`.
+//
+// Contesta un solo proceso y de una en una, así que lo que la página pida mientras tanto se pone detrás. Por eso va primero lo que las salas piden antes,
+// y nada que no haga falta: en un ordenador recién encendido cada letra son de 20 a 800 ms, que es leerla del disco.
+const SISTEMA = 'system-ui, sans-serif', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…';
+const LIBROS = 'Georgia, "Times New Roman", "Noto Serif", serif', MANGA = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', MAQUINA = 'ui-monospace, Consolas, monospace';
+const NOMBRES = [
+  ['400 600', LIBROS], ['700', MANGA], ['700', 'Meiryo, sans-serif'], ['700', '"Malgun Gothic", sans-serif'], ['600 700', 'sans-serif'],
+  // cuando un signo no está en ninguna de las que se piden, Chrome prueba con estas dos y con el mismo grueso
+  ['500 600 400 700', '"Times New Roman", serif'], ['500 600 400 700', '"Segoe UI Symbol", sans-serif'],
+  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`], ['400 500 600 700', MAQUINA], ['400 600', '"DejaVu Sans Mono", monospace'], ['400 600', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace'],
+  ['400 600', '"DejaVu Sans", sans-serif'], ['400', MANGA], ['400', 'Meiryo, sans-serif'], ['400', '"Malgun Gothic", sans-serif'], ['700', LIBROS],
+  ['italic 300 400', `"Segoe UI", ${SISTEMA}`], ['italic 400', 'Georgia, serif'], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'],
+  ['300 400 500 800 900', 'sans-serif'], ['italic 400 600', 'sans-serif'], ['300 400 500 600 700 800', 'monospace'], ['italic 400 600', 'monospace'],
+  // las nuestras vienen de la web, pero `document.fonts.check` le pregunta antes al ordenador si él tiene una que se llame igual
+  ['400 500 600 700 800 900', 'Orbitron, sans-serif'], ['300 400 500 600 700 800', '"Exo 2", sans-serif'], ['italic 300 400', '"Exo 2", sans-serif'], ['400 500 600 700', '"JetBrains Mono", sans-serif'],
+  ...['VT323', 'Jura', 'Inter', '"IBM Plex Mono"'].map(f => ['400', `${f}, sans-serif`]), ['600 700', '"Caveat del camarote", sans-serif'],
+];
+const SIGNOS = [
+  ['700', MANGA, 'マンガ만화漫画'], ['600', LIBROS, 'Ω'], ['500', MAQUINA, '✦'], ['400', MAQUINA, '★−₂'], ['600', MAQUINA, '−✦'],
+  ['400 600', `"Segoe UI", ${SISTEMA}`, '★✦✕◆▲▼◀▶−→↗₂Ω'], ['400 600', MAQUINA, '◆▲▼◀▶→↗✕'], ['700', MANGA, 'ゴドボラルンー世紀少年'],
 ];
 
-function pedir(letras, latino) {
+function pedir(nombres, signos, latino) {
   const g = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true }), t = performance.now();
-  for (const [pesos, familias, signos] of letras) {
+  for (const [pesos, familias, texto = latino] of [...nombres, ...signos]) {
     const [, italica, lista] = pesos.match(/^(italic )?(.*)$/);
-    for (const peso of lista.split(' ')) { g.font = `${italica || ''}${peso} 20px ${familias}`; g.measureText(latino + signos); }
+    for (const peso of lista.split(' ')) { g.font = `${italica || ''}${peso} 20px ${familias}`; g.measureText(texto); }
   }
   return performance.now() - t;
 }
@@ -35,7 +48,7 @@ const NUESTRAS = ['500 20px Orbitron', '700 20px Orbitron', ...[300, 400, 600].m
 export function pedirLetras() {
   for (const f of NUESTRAS) document.fonts?.load(f).catch(() => {});
   if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return Promise.resolve(null);
-  const codigo = `postMessage((${pedir})(${JSON.stringify(LETRAS)},${JSON.stringify(LATINO)}))`, quedan = [...DIRECCIONES];
+  const codigo = `postMessage((${pedir})(${[NOMBRES, SIGNOS, LATINO].map(x => JSON.stringify(x))}))`, quedan = [...DIRECCIONES];
   return new Promise(listo => {
     const abrir = () => {
       const url = quedan.shift()?.(codigo); if (!url) return listo(null);

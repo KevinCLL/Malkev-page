@@ -446,7 +446,7 @@ export function* tallarEsclusa(layout, opts = {}) {
 
   yield;
   // ================= taquilla de trajes (pared −X) =================
-  const deTraje = yield* vestirTraje(calidad); yield; const deCasco = cascoSuelto(calidad), mTela = kit.mat(tune(materialChapa(calidad))), mVisor = kit.mat(tune(materialVisor())); mVisor.emissive.set(0x3c2208);   // dentro hay poco que reflejar: un fondo dorado
+  const deTraje = yield* vestirTraje(calidad); yield; const deCasco = cascoSuelto(calidad), mTela = kit.mat(tune(materialChapa(calidad))), mVisor = kit.mat(tune(materialVisor(true))); mVisor.emissive.set(0x3c2208);   // dentro hay poco que reflejar: un fondo dorado
   for (const x of [deTraje, deCasco]) { kit.geo(x.geo); kit.geo(x.geoVisor); }
   const tqZ = z0 + 2.75, tqW = 2.3;
   {

@@ -22,6 +22,20 @@ function unir(THREE, geos) {
   return r;
 }
 
+/**
+ * La misma pieza vista también por dentro: cada triángulo, repetido del revés. Con `DoubleSide` se ve igual, pero es otro programa para la
+ * tarjeta: la nave compilaba uno entero, de los de medio segundo, solo para las toberas de la maqueta.
+ */
+function dosCaras(THREE, g) {
+  const r = new THREE.BufferGeometry(), n = g.attributes.position.count;
+  for (const [k, t, s] of [['position', 3, 1], ['normal', 3, -1], ['uv', 2, 1]]) {
+    const a = g.attributes[k].array, b = new Float32Array(a.length * 2); b.set(a);
+    for (let i = 0; i < n; i++) for (let j = 0, de = (i - i % 3 + 2 - i % 3) * t, en = (n + i) * t; j < t; j++) b[en + j] = a[de + j] * s;
+    r.setAttribute(k, new THREE.BufferAttribute(b, t));
+  }
+  g.dispose(); return r;
+}
+
 function geoCasco(THREE, nu, na) {
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= nu; i++) { const u = (i / nu) ** 1.25; for (let j = 0; j <= na; j++) { const a = j / na; pos.push(...puntoCasco(u, a)); uv.push(u, 1 - a); } }
@@ -118,8 +132,8 @@ export function* hacerMaqueta(THREE, op = {}) {
   }
   yield;
   const mamparo = mover(new THREE.CircleGeometry(1, seg(36)), 0, 0, 0); { const S = seccion(1); mamparo.scale(S.rx, S.ry, 1); mamparo.translate(0, S.yo, Z1); }
-  const perla = new THREE.Mesh(unir(THREE, [aro, ...radios, ...barq]), M.perla), grafito = new THREE.Mesh(unir(THREE, [motor, ...tob, ...sop, ...aletas, mamparo]), M.grafito), luz = new THREE.Mesh(unir(THREE, lineas), M.luz);
-  M.grafito.side = THREE.DoubleSide; yield;
+  const perla = new THREE.Mesh(unir(THREE, [aro, ...radios, ...barq]), M.perla), grafito = new THREE.Mesh(dosCaras(THREE, unir(THREE, [motor, ...tob, ...sop, ...aletas, mamparo])), M.grafito), luz = new THREE.Mesh(unir(THREE, lineas), M.luz);
+  yield;
   const cupula = new THREE.Mesh(new THREE.SphereGeometry(1, seg(26), seg(16)), M.cristal); cupula.scale.set(.34, .24, .85); { const S = seccion((-3.25 - Z0) / (Z1 - Z0)); cupula.position.set(0, S.yo + S.ry * .82, -3.25); }
   group.add(casco, perla, grafito, luz, cupula);
 

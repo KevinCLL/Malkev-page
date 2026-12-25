@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T17:27:26",
+ "construida": "2026-12-25T18:16:19",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,115 +7,115 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "audio-nave": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "bitacora": {
    "ficheros": 2,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "civilizaciones": {
    "ficheros": 2,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "controles-moviles": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "cuerpo-fps": {
    "ficheros": 3,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "fenomenos": {
    "ficheros": 20,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "iluminacion": {
    "ficheros": 19,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:15:51"
   },
   "intro": {
    "ficheros": 6,
-   "modificado": "2026-12-25T17:26:14"
+   "modificado": "2026-12-25T18:11:13"
   },
   "kallax-3d": {
    "ficheros": 2,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:15:51"
   },
   "libreria-3d": {
    "ficheros": 23,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:15:51"
   },
   "logros": {
    "ficheros": 6,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:15:51"
   },
   "mapa-nave": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "orbitas": {
    "ficheros": 12,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "ordenador-abordo": {
    "ficheros": 2,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "paseo-espacial": {
    "ficheros": 18,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:15:51"
   },
   "planetas-hobby": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "recreativas": {
    "ficheros": 14,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "rendimiento": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "sala-cine": {
-   "ficheros": 160,
-   "modificado": "2026-12-25T16:11:05"
+   "ficheros": 162,
+   "modificado": "2026-12-25T18:15:51"
   },
   "sala-maquinas": {
    "ficheros": 16,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:15:51"
   },
   "sistemas-estelares": {
    "ficheros": 13,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "superficies": {
    "ficheros": 4,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T18:11:13"
   },
   "tripulacion": {
    "ficheros": 7,
-   "modificado": "2026-12-25T17:12:13"
+   "modificado": "2026-12-25T18:11:13"
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-12-25T16:07:21"
+   "modificado": "2026-12-25T18:11:13"
   }
  },
  "parches": [
@@ -179,10 +179,6 @@
   "index.html",
   "index.html",
   "index.html",
-  "modulos/libreria-3d/libreria-3d.js",
-  "modulos/libreria-3d/libreria-3d.js",
-  "modulos/libreria-3d/libreria-3d.js",
-  "modulos/libreria-3d/libreria-3d.js",
   "index.html",
   "modulos/ordenador-abordo/ordenador-abordo.js",
   "modulos/ordenador-abordo/ordenador-abordo.js"
@@ -201,11 +197,12 @@
   "sala-maquinas",
   "orbitas",
   "recreativas",
+  "sala-cine",
   "tripulacion",
   "cuerpo-fps",
   "logros"
  ],
  "omitidas": {},
  "canon": "canon: 137 cambios hechos en 37 ficheros, 18 ya estaban, 2 saltados",
- "precargas": 196
+ "precargas": 198
 }

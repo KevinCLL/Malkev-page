@@ -1,15 +1,17 @@
-// acabados.js · los dos programas de sombreado de todo lo sólido de la sala de máquinas: uno opaco y otro transparente.
+// acabados.js · el programa de sombreado de todo lo sólido de la sala de máquinas, opaco y transparente.
 //
 // En Windows, cada programa distinto con la iluminación de la nave tarda alrededor de medio segundo en compilarse, y la sala
 // llevaba doce. Cada pieza conserva su acabado, pero dentro de un mismo programa: el uniform smqClase dice qué rama le toca.
 // Three reparte un programa entre dos materiales solo si coincide todo lo que entra en su clave (qué mapas llevan, vertexColors,
-// defines, transparent, side…), así que aquí esas opciones son iguales para todos: las texturas van en uniforms propios, el
+// premultipliedAlpha, side…), así que aquí esas opciones son iguales para todos: las texturas van en uniforms propios, el
 // reflejo de la sala lo llevan todos (con fuerza 0 si la pieza no lo quiere) y los atributos que a una geometría le falten valen cero.
+// También entra en la clave si es opaco, que para Three es no ser transparente y mezclar de la forma normal: los opacos llevan
+// NoBlending, con el que se pintan igual, y su alfa la pone a 1 el propio programa.
 import * as THREE from 'three';
 import { GLSL_RAMPA_PLASMA, sanearSolido } from './comun.js';
 
 const OPACO = { metal: 0, conducto: 1, reactor: 2, maquina: 3, rejilla: 4, pieza: 5, rotulo: 6 };
-const TRANSPARENTE = { calco: 0, pintura: 1, vidrio: 2 };
+const TRANSPARENTE = { calco: 10, pintura: 11, vidrio: 12 };          // de 10 para arriba, los que dejan ver lo de detrás
 export const R_ANILLO = 0.92;          // radio de los anillos del reactor: el bobinado se dibuja alrededor
 
 let liso = null;
@@ -47,9 +49,6 @@ vec2 pulsos(float s){
 }
 `;
 
-/* =====================================================================================
-   Opaco
-   ===================================================================================== */
 // Qué lleva cada varying según la clase:
 //   metal, conducto  vLuz = emisión del vértice y recorrido · vTex = uv de la textura de rugosidad
 //   reactor          vPin = rugosidad, metal y bobinado · vNob = tangente del hilo
@@ -57,10 +56,14 @@ vec2 pulsos(float s){
 //   rejilla          vNob = la cámara, en el espacio de la pieza
 //   pieza            vPin = metal, rugosidad, emisión y resalte
 //   rotulo           vTex = uv del dibujo
+//   calco            vPin = tinte · vDat = aditivo, rugosidad y fuerza del reflejo · vLuz = brillo propio
+//   pintura, vidrio  vDat = aditivo (el vidrio) y fuerza del reflejo
+// calco: tinta × tinte, con brillo propio, modo aditivo (luz o reflejo de vidrio) y rugosidad por vértice.
+// pintura: estarcido sobre la pared; el dibujo (blanco sobre negro) hace de transparencia. vidrio: solo suma reflejos.
 // Canales de luz de las máquinas (aMat.z): 1–11 smqLuz[i] · 12 tecla que parpadea · 13 barra (encendida si smqNivel > fase) ·
 // 14 bobina · 15 vúmetro (fase = columna·12 + segmento)
 const VERT = /* glsl */`#include <common>
-attribute vec4 aCol, aMat; attribute vec3 aEmi, aAcabado; attribute float aS, aLargo;
+attribute vec4 aCol, aMat; attribute vec3 aEmi, aAcabado; attribute float aS, aLargo, aEsp;
 uniform float smqClase, smqTiempo, smqActividad, smqAlerta, smqNivel, smqInestable; uniform vec3 smqLuz[12], smqEje;
 varying vec4 vPin, vDat, vLuz; varying vec3 vObj, vNob; varying vec2 vTex;
 float az(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }`;
@@ -89,18 +92,29 @@ if (smqC == ${OPACO.maquina}) {
 else if (smqC == ${OPACO.pieza}) vPin = aMat;
 else if (smqC == ${OPACO.reactor}) { vPin.xyz = aAcabado; vNob = normalMatrix * vec3(-position.z, 0., position.x); }
 else if (smqC == ${OPACO.rejilla}) vNob = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
+else if (smqC == ${TRANSPARENTE.calco}) { vPin = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vDat.xyz = vec3(aMat.y, aMat.w, aEsp); int cn = int(aMat.z * 255. + .5); vLuz.rgb = aMat.x * 4. * (cn == 0 ? vec3(1.) : smqLuz[cn]); }
+else if (smqC > 9) vDat.xyz = vec3(smqC == ${TRANSPARENTE.vidrio} ? 1. : 0., 0., 1.);
 else vLuz = vec4(aEmi, aS);`;
 
 const FRAG = /* glsl */`#include <common>
+#define ILUM_OPACO ( smqClase < 9.5 )          // para la iluminación de la nave (motor.js)
 precision highp sampler3D;
 uniform float smqClase, smqDetalle, smqTiempo, smqActividad, smqNivel, smqResalte, smqTR, smqAR; uniform vec2 smqTam; uniform vec3 smqEmi, smqAcento, smqOrigen, smqLineal;
 uniform sampler2D smqTex; uniform sampler3D smqVolumen;
 varying vec4 vPin, vDat, vLuz; varying vec3 vObj, vNob; varying vec2 vTex;
 ${REFLEJO}
 ${GLSL_PULSOS}`;
+// La tinta de los transparentes, que es lo único que lleva `map`
+const FRAG_TINTA = /* glsl */`
+int smqC = int(smqClase + .5); vec3 smqTinta = vec3(0.);
+if (smqC > 9) {
+  vec4 tx = texture2D(map, vMapUv);
+  if (smqC == ${TRANSPARENTE.calco}) { smqTinta = tx.rgb * vPin.rgb; diffuseColor = vec4(smqTinta * (1. - vDat.x), clamp((tx.a - .006) * 1.01, 0., 1.) * vPin.a); }
+  else if (smqC == ${TRANSPARENTE.pintura}) diffuseColor.a *= tx.g;
+}
+else diffuseColor.a = 1.;`;
 // Color, rugosidad, metal y emisión de cada clase
 const FRAG_COLOR = /* glsl */`
-int smqC = int(smqClase + .5);
 float smqRug = roughness, smqMet = metalness, smqOc = 1., smqEsp = 1., smqTope = 1e4; vec3 smqPin = vec3(0.), smqLum = vec3(0.);
 if (smqC == ${OPACO.maquina}) {
   smqPin = pow(clamp(vPin.rgb, 0., 1.), vec3(2.2)); smqOc = vPin.a; smqRug = vDat.x; smqMet = vDat.y; smqLum = vLuz.rgb; smqTope = .75;
@@ -144,6 +158,7 @@ else if (smqC == ${OPACO.rejilla}) {      // pletinas y, por los huecos, un fals
   smqRug = mix(1., .34 + .25 * g1.r, barra); smqMet = .9 * barra; smqEsp = barra;
 }
 else if (smqC == ${OPACO.rotulo}) { diffuseColor.rgb = texture2D(smqTex, vTex).rgb; smqLum = diffuseColor.rgb * smqEmi; }
+else if (smqC > 9) { smqEsp = vDat.z; if (smqC == ${TRANSPARENTE.calco}) { smqRug = vDat.y; smqTope = .35; } }
 else {
   diffuseColor.rgb *= vColor.rgb;
   if (smqC == ${OPACO.pieza}) { if (vPin.z < 0.) diffuseColor.rgb = smqAcento * (.05 + .22 * clamp(smqNivel, 0., 1.)); smqRug *= vPin.y; smqMet *= vPin.x; }
@@ -171,6 +186,7 @@ if (smqC == ${OPACO.maquina}) {
   totalEmissiveRadiance = smqLum + smqOc * (smqPin * mix(vec3(.035, .022, .07), vec3(.20, .17, .32), .5 + .5 * nw.y) + vec3(.050, .034, .115) * bf);   // rebote de la sala y contraluz
 }
 else if (smqC == ${OPACO.rejilla} || smqC == ${OPACO.rotulo}) totalEmissiveRadiance = smqLum;
+else if (smqC > 9) { if (smqC == ${TRANSPARENTE.calco}) totalEmissiveRadiance = smqTinta * vLuz.rgb; }
 else if (smqC == ${OPACO.pieza}) {
   float cosV = clamp(dot(normalize(vViewPosition), normal), 0., 1.), canto = 1. - cosV;
   vec3 em = vPin.z >= 0. ? vColor.rgb * vPin.z : smqAcento * (vPin.z > -10. ? -vPin.z * smqNivel : (-vPin.z - 10.) * (1. - smqNivel)) * (.7 + .5 * cosV * cosV);
@@ -201,25 +217,30 @@ else if (smqC == ${OPACO.conducto}) {     // el blindaje recibe la luz de los pu
 else totalEmissiveRadiance = vLuz.rgb * smqEmi;`;
 
 // Todos los materiales parten del mismo código de Three: se monta la primera vez y se reparte.
-const montados = new Map();
-function montar(sh, cual, hacer) {
-  const h = montados.get(cual);
-  if (h && h.v === sh.vertexShader && h.f === sh.fragmentShader) { sh.vertexShader = h.vertexShader; sh.fragmentShader = h.fragmentShader; return; }
+let montado = null;
+function montar(sh) {
   const v = sh.vertexShader, f = sh.fragmentShader;
-  hacer(sh); sanearSolido(sh);
-  montados.set(cual, { v, f, vertexShader: sh.vertexShader, fragmentShader: sh.fragmentShader });
-}
-function compilarOpaco(sh) {
-  Object.assign(sh.uniforms, this.userData.u);
-  montar(sh, 'opaco', s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', VERT).replace('#include <begin_vertex>', VERT_2);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG).replace('#include <color_fragment>', FRAG_COLOR)
+  if (montado?.v !== v || montado.f !== f) {
+    sh.vertexShader = v.replace('#include <common>', VERT).replace('#include <begin_vertex>', VERT_2);
+    sh.fragmentShader = f.replace('#include <common>', FRAG).replace('#include <map_fragment>', FRAG_TINTA).replace('#include <color_fragment>', FRAG_COLOR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = smqRug;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smqMet;')
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <emissivemap_fragment>', FRAG_LUZ)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= smqEsp; material.specularF90 *= smqEsp;')
       .replace('#include <lights_fragment_maps>', REFLEJO_2)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(smqTope));');
-  });
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(smqTope));')
+      .replace('#include <premultiplied_alpha_fragment>', 'if (smqC > 9) { gl_FragColor.rgb *= gl_FragColor.a; gl_FragColor.a *= 1. - vDat.x; }');      // solo ellos salen premultiplicados
+    sanearSolido(sh);
+    montado = { v, f, vertexShader: sh.vertexShader, fragmentShader: sh.fragmentShader };
+  }
+  sh.vertexShader = montado.vertexShader; sh.fragmentShader = montado.fragmentShader;
+}
+function acabado(clase, { entorno, reflejo, textura = null, mapa = null, u }, props) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, ...props, vertexColors: true, map: mapa || blanco(), premultipliedAlpha: true });
+  m.userData.u = { smqVolumen: { value: null }, smqTex: { value: textura }, ...u, smqRefl: { value: entorno ? reflejo : 0 }, smqClase: { value: clase } };
+  m.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, this.userData.u); montar(sh); };
+  m.customProgramCacheKey = () => 'sala-maquinas';
+  m.userData.ilumTipo = 'propio';      // ya trae su textura en el shader: que el módulo de iluminación no le ponga otra
+  return m;
 }
 /**
  * Material opaco de la sala. clase: metal | conducto | reactor | maquina | rejilla | pieza | rotulo.
@@ -227,44 +248,9 @@ function compilarOpaco(sh) {
  * Lo demás son propiedades de MeshStandardMaterial que no cambian de programa (roughness, metalness, polygonOffset…).
  */
 export function opaco(clase, { entorno = null, reflejo = 1, textura = null, u = {}, ...props } = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, ...props, vertexColors: true });
-  m.userData.u = { smqVolumen: { value: null }, smqTex: { value: textura }, ...u, smqRefl: { value: entorno ? reflejo : 0 }, smqClase: { value: OPACO[clase] } };
-  m.onBeforeCompile = compilarOpaco; m.customProgramCacheKey = () => 'sala-opaco';
-  m.userData.ilumTipo = 'propio';      // ya trae su textura en el shader: que el módulo de iluminación no le ponga otra
-  return m;
+  return acabado(OPACO[clase], { entorno, reflejo, textura, u }, { metalness: 1, ...props, blending: THREE.NoBlending });
 }
-
-/* =====================================================================================
-   Transparente
-   ===================================================================================== */
-// calco: tinta × tinte, con brillo propio, modo aditivo (luz o reflejo de vidrio) y rugosidad por vértice.
-// pintura: estarcido sobre la pared; el dibujo (blanco sobre negro) hace de transparencia. vidrio: solo suma reflejos.
-function compilarTransparente(sh) {
-  Object.assign(sh.uniforms, this.userData.u);
-  montar(sh, 'transparente', s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol, aMat; attribute float aEsp; uniform float smqClase; uniform vec3 smqLuz[12]; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;')
-      .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
-if (smqClase < .5) { vTin = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vCal = vec3(aMat.y, aMat.w, aEsp); int cn = int(aMat.z * 255. + .5); vBri = aMat.x * 4. * (cn == 0 ? vec3(1.) : smqLuz[cn]); }
-else { vTin = vec4(1.); vCal = vec3(smqClase > 1.5 ? 1. : 0., 0., 1.); vBri = vec3(0.); }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float smqClase; varying vec4 vTin; varying vec3 vCal; varying vec3 vBri;\n' + REFLEJO)
-      .replace('#include <map_fragment>', /* glsl */`
-bool smqCalco = smqClase < .5; vec4 smqTx = texture2D(map, vMapUv); vec3 smqTinta = smqTx.rgb * vTin.rgb;
-if (smqCalco) diffuseColor = vec4(smqTinta * (1. - vCal.x), clamp((smqTx.a - .006) * 1.01, 0., 1.) * vTin.a);
-else if (smqClase < 1.5) diffuseColor.a *= smqTx.g;`)
-      .replace('#include <color_fragment>', '')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = smqCalco ? vCal.y : roughness;')
-      .replace('#include <emissivemap_fragment>', 'if (smqCalco) totalEmissiveRadiance = smqTinta * vBri;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= vCal.z; material.specularF90 *= vCal.z;')
-      .replace('#include <lights_fragment_maps>', REFLEJO_2)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (smqCalco) reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.35));')
-      .replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb *= gl_FragColor.a; gl_FragColor.a *= 1. - vCal.x;');
-  });
-}
-// clase: calco | pintura | vidrio. La salida va premultiplicada en las tres.
+/** Material transparente. clase: calco | pintura | vidrio. mapa: el dibujo. La salida va premultiplicada en las tres. */
 export function transparente(clase, { entorno = null, reflejo = 1, mapa = null, u = {}, ...props } = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...props, map: mapa || blanco(), transparent: true, premultipliedAlpha: true, depthWrite: false });
-  m.userData.u = { ...u, smqRefl: { value: entorno ? reflejo : 0 }, smqClase: { value: TRANSPARENTE[clase] } };
-  m.onBeforeCompile = compilarTransparente; m.customProgramCacheKey = () => 'sala-transparente';
-  m.userData.ilumTipo = 'propio';
-  return m;
+  return acabado(TRANSPARENTE[clase], { entorno, reflejo, mapa, u }, { metalness: 0, ...props, transparent: true, depthWrite: false });
 }

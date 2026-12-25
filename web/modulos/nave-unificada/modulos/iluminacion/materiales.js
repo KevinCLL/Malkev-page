@@ -132,15 +132,27 @@ const FRAG_NORMAL = /* glsl */`
 	}
 	#endif`;
 const fragEmisivo = d => (d ? 'totalEmissiveRadiance *= textureGrad( uMapE, mUv, mDx, mDy ).rgb;' : 'totalEmissiveRadiance *= texture( uMapE, mUv ).rgb;');
-// terciopelo: las fibras devuelven la luz al sesgo y se la tragan de frente
+// terciopelo: las fibras devuelven la luz al sesgo y se la tragan de frente. Por encima de 1 la tela se queda como es y lo que brilla son las puntas de las
+// fibras, con su propio color (uMetalVisto, que en una tela no se usa para otra cosa): es el `sheen` de three, con rugosidad 0,45, sin pedir otro sombreador.
+// La luz de las lámparas entra toda junta, por la dirección de la que viene la mayor parte (iVeloL, del motor)
+const VELO_PARS = '\n#define ILUM_VELO\nuniform float uVelo; vec3 iVeloL = vec3( 0.0 );';
 const FRAG_VELO = /* glsl */`
-	{ float fv = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.2 ); totalDiffuse *= mix( 1.0, mix( 0.55, 2.6, fv ), uVelo ); totalSpecular *= 0.35; }`;
+	{ float nv = saturate( dot( geometryNormal, geometryViewDir ) );
+	if ( uVelo > 1.0 ) {
+		vec3 l = normalize( iVeloL + geometryNormal * 0.00001 ); float nl = saturate( dot( geometryNormal, l ) ), nh = dot( geometryNormal, normalize( l + geometryViewDir ) );
+		vec3 luz = reflectedLight.indirectDiffuse * ( exp( - 5.23 * nv - 0.35 ) + 0.02 );
+		#ifndef ILUM_RAPIDO
+			luz += reflectedLight.directDiffuse * ( 0.867 * pow( max( 1.0 - nh * nh, 0.0078 ), 2.47 ) / max( nl + nv - nl * nv, 0.25 ) );
+		#endif
+		totalDiffuse = totalDiffuse * 0.843 + luz / max( diffuseColor.rgb, vec3( 0.004 ) ) * uMetalVisto * ( uVelo - 1.0 );
+		totalSpecular *= 0.843;
+	} else { totalDiffuse *= mix( 1.0, mix( 0.55, 2.6, pow( 1.0 - nv, 2.2 ) ), uVelo ); totalSpecular *= 0.35; } }`;
 
 /**
  * Pone encima de un material de Three las texturas de un tipo de la biblioteca.
  * @param {THREE.MeshStandardMaterial} m
  * @param {string} tipo  uno de CATALOGO (pared, casco, pintura, cepillado, suelo, techo, terciopelo, lacado, laminado, panelLuz)
- * @param {object} o { mundo, escala, normal, desgaste, metalVisto, emisivo, terciopelo }
+ * @param {object} o { mundo, escala, normal, desgaste, metalVisto, emisivo, terciopelo }   terciopelo: de 0 a 1, el de la casa; 1 + fuerza, solo brillan las puntas, de color metalVisto
  */
 export function texturizar(m, tipo, opciones = {}) {
   const { mundo = false, escala = 1, normal = 1, desgaste = 0, metalVisto = 0xa8a2c0, emisivo = false, terciopelo = 0 } = opciones;
@@ -155,7 +167,7 @@ export function texturizar(m, tipo, opciones = {}) {
   parchear(m, 'mapeo', shader => {
     Object.assign(shader.uniforms, u, j.u);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>' + VERT_PARS).replace('#include <project_vertex>', '#include <project_vertex>' + VERT);
-    let f = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + (emisivo ? '#define ILUM_EMI\n' : '') + `#define ILUM_DETALLE ${detalle}` + FRAG_PARS + (terciopelo ? '\nuniform float uVelo;' : ''))
+    let f = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + (emisivo ? '#define ILUM_EMI\n' : '') + `#define ILUM_DETALLE ${detalle}` + FRAG_PARS + (terciopelo ? VELO_PARS : ''))
       .replace('#include <map_fragment>', '#include <map_fragment>' + FRAG_OCL + FRAG_MAPA)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness;' + FRAG_RUG).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;' + FRAG_MET)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL);
@@ -175,7 +187,7 @@ function parcheCristal(m, { grosor = 0, ior = 1.5, tinte = 0xffffff, irisado = 0
   m.userData.ilumCristal = true;
   parchear(m, 'cristal', shader => {
     Object.assign(shader.uniforms, u);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', (facetas ? '#define ILUM_GEMA\n' : '') + (grosor ? '' : '#define ILUM_HOJA\n') + `#include <common>
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', (facetas ? '#define ILUM_GEMA\n' : '') + (grosor ? '' : '#define ILUM_HOJA true\n') + `#include <common>
 uniform vec4 uCristal; uniform vec3 uTinte; uniform float uTiempoC;
 // por dónde sale el rayo: se desvía al entrar y otra vez al salir (exacto en una bola). En una gema tallada rebota
 // además en una cara del fondo, que es lo que le da los destellos partidos.
@@ -215,7 +227,7 @@ vec3 ilumIris( float c, float g ) { return 0.5 + 0.5 * cos( 6.2831853 * ( g * c 
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;').replace('#include <project_vertex>', '#include <project_vertex>\n\tvIlumPosMundo = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;');
     }
-  }, facetas ? 'gema' : grosor ? 'cristal' : 'hoja');
+  }, facetas ? 'gema' : grosor ? 'cristal' : 'hoja', grosor || facetas || irisado || holo ? null : { que2: { w: 1 / ior } });      // la luna lisa cabe en el programa común
   if (facetas) m.flatShading = true;
   return m;
 }
@@ -340,7 +352,8 @@ export const materiales = {
   instrumentos({ color = 0x7fd6ff, intensidad = 1.5, proporcion = 3.6, semilla = 0, ...o } = {}) {
     const m = std({ color: 0x05050c, roughness: .14, metalness: 0, emissive: color, emissiveIntensity: intensidad, ...o });
     m.userData.ilumEmision = .3; m.userData.ilumTipo = 'instrumentos';
-    return dibujar(m, 'inst', INST_PARS, INST, { uInst: { value: new THREE.Vector2(proporcion, semilla) } });
+    m.userData.ilumRaro = true; const u = { uInst: { value: new THREE.Vector2(proporcion, semilla) } };
+    return dibujar(m, 'inst', INST_PARS, INST, u, { u });
   },
   /** Visor de casco: espejo dorado o ahumado que refleja la sala. */
   visor({ color = 0xe0a94a, ...o } = {}) { const m = std({ color, roughness: .07, metalness: 1, ...o }); m.userData.ilumTipo = 'visor'; return m; },
@@ -387,5 +400,5 @@ export const materiales = {
 };
 export { MEDIA };
 /** Para el programa común (comun.js): los trozos del mapeo y del marco de puerta, y el detalle que toca en este nivel. */
-export const TROZOS = { VERT_PARS, VERT, FRAG_PARS, FRAG_MAPA, FRAG_OCL, FRAG_RUG, FRAG_MET, FRAG_NORMAL, FRAG_VELO, MARCO_PARS, MARCO, fragEmisivo };
+export const TROZOS = { VERT_PARS, VERT, FRAG_PARS, FRAG_MAPA, FRAG_OCL, FRAG_RUG, FRAG_MET, FRAG_NORMAL, VELO_PARS, FRAG_VELO, MARCO_PARS, MARCO, INST_PARS, INST, fragEmisivo, tiempo };
 export const detalleActual = () => detalle;

@@ -279,10 +279,12 @@ function texturaFondo() {
 // ───────────────────────────── materiales instanciados ─────────────────────────────
 
 // Cada libro es una instancia de una caja 1×1×1; el shader elige su trozo de atlas con atributos por instancia.
-// Los tres lados comparten programa (en Windows cada uno tarda medio segundo en compilarse): cuál es lo dice uCara.
+// Los tres lados comparten programa (en Windows cada uno tarda medio segundo en compilarse): cuál es lo dice uCara. Y los libros macizos, en la nave, van
+// en el programa común de la iluminación, que sabe hacer esto mismo si se le dice con uLibro (iluminacion/comun.js).
 const CARAS = { portada: 0, lomo: 1, cantos: 2 };
 function parchear(mat, modo, uTiempo, holo) {
   const uCara = { value: CARAS[modo] };
+  if (!holo) mat.userData.ilumComun = { u: { uLibro: { value: CARAS[modo] + 1 } } };
   mat.onBeforeCompile = sh => {
     sh.uniforms.uCara = uCara;
     sh.vertexShader = sh.vertexShader

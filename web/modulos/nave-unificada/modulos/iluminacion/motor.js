@@ -22,6 +22,9 @@ import { detalleActual } from './materiales.js';
 /* ------------------------------------------------------------------ */
 const PARS = COMUN + OCTA + ATLAS_REFLEJO + ROTO + /* glsl */`
 #define ILUM_MOTOR
+#if defined( OPAQUE ) && ! defined( ILUM_OPACO )
+#define ILUM_OPACO true          // en el programa común lo dice un uniform (comun.js)
+#endif
 uniform vec4 uMotor;             // nivel 0..3, pase (0 imagen, 1 foto de sonda, 2 espejo), brillo de lo emisivo, sol fuera de la nave
 uniform highp sampler2D uPant;   // oclusión y profundidad lineal a media resolución
 uniform vec4 uPantPar;           // 1/ancho, 1/alto del lienzo, activa, intensidad
@@ -102,7 +105,7 @@ const LUZ = /* glsl */`
 			#endif
 		}
 		#ifdef ILUM_HOJA
-			iMate = 0.0; iFino = 0.0;
+			if ( ILUM_HOJA ) { iMate = 0.0; iFino = 0.0; }
 		#endif
 	#endif
 	// Las sombras se calculan antes, una por hueco: así no hay bucles anidados (Windows los compila fatal) y se
@@ -156,6 +159,9 @@ const LUZ = /* glsl */`
 		#ifdef STANDARD
 			vec3 iD0 = directLight.direction * iDist, iIrr = saturate( dot( geometryNormal, directLight.direction ) ) * iC;
 			reflectedLight.directDiffuse += iIrr * BRDF_Lambert( material.diffuseColor );
+			#ifdef ILUM_VELO
+				iVeloL += directLight.direction * dot( iIrr, vec3( 1.0 ) );
+			#endif
 			#ifdef USE_SHEEN
 				sheenSpecularDirect += iIrr * BRDF_Sheen( directLight.direction, geometryViewDir, geometryNormal, material.sheenColor, material.sheenRoughness );
 			#endif
@@ -269,7 +275,7 @@ const LUZ_RAPIDA = /* glsl */`
 			if ( uReflPar.z > 0.5 && uReflPar.w > 0.5 && uMotor.y < 0.5 && iSala > 0 ) { iMate = smoothstep( 0.10, 0.42, material.roughness ); iFino = smoothstep( 0.05, 0.20, material.roughness ); }
 		#endif
 		#ifdef ILUM_HOJA
-			iMate = 0.0; iFino = 0.0;
+			if ( ILUM_HOJA ) { iMate = 0.0; iFino = 0.0; }
 		#endif
 	#endif
 	#ifdef ILUM_SOMBRAS
@@ -482,11 +488,11 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     if (materiales.has(m)) return;
     if (admite(m)) {
       materiales.add(m);
-      const espejo = !!m.userData.ilumEspejo;
+      const raro = !!(m.userData.ilumEspejo || m.userData.ilumRaro);      // el suelo con espejo y los cuadros de mando, en el mismo programa (comun.js)
       parchear(m, 'motor', (shader) => {
         parche.call(m, shader);
         // familias: b (bajo), m (medio) y s (alto y ultra)
-        const f = est.familia, def = f === 'b' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 3\n' : f === 'm' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 4\n#define ILUM_SOMBRAS\n#define ILUM_FOTOS\n' : '#define ILUM_SOMBRAS\n' + (espejo ? '#define ILUM_PLANAR\n' : '');
+        const f = est.familia, def = f === 'b' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 3\n' : f === 'm' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 4\n#define ILUM_SOMBRAS\n#define ILUM_FOTOS\n' : '#define ILUM_SOMBRAS\n' + (raro ? '#define ILUM_PLANAR\n' : '');
         shader.fragmentShader = tras(tras(shader.fragmentShader, '#include <lights_fragment_begin>', '#include <lights_fragment_maps>', f === 's' ? LUZ : LUZ_RAPIDA), '#include <aomap_fragment>', FIN_LUZ, OCLUSION)
           .replace('#include <lights_pars_begin>', def + PARS + (f === 's' ? '' : PARS_RAPIDO) + (f === 'b' ? '' : SOMBRAS) + '#include <lights_pars_begin>')
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
@@ -494,15 +500,15 @@ export function crearMotor(renderer, scene, camera, o = {}) {
 		// un brillo mayor que esto no se ve distinto, pero en un borde con multimuestreo hace un punto blanco
 		gl_FragColor.rgb = ilumRoto( gl_FragColor.rgb ) ? vec3( 0.0 ) : min( gl_FragColor.rgb, vec3( 64.0 ) );
 	#endif
-	#if defined( RE_Direct ) && defined( OPAQUE )
-		if ( uMotor.y > 1.5 ) gl_FragColor.a = clamp( ( vIlumPosMundo.y - uOrigen.y ) * 0.25, 0.02, 1.0 );
+	#if defined( RE_Direct ) && ( defined( OPAQUE ) || defined( ILUM_OPACO ) )
+		if ( uMotor.y > 1.5 && ILUM_OPACO ) gl_FragColor.a = clamp( ( vIlumPosMundo.y - uOrigen.y ) * 0.25, 0.02, 1.0 );
 	#endif`);
         // la gradación de la sala en una sola cuenta (en alto la hace el pase final). Sólo si se pinta en pantalla (sRGB)
         if (f !== 's') shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
-	#if defined( RE_Direct ) && defined( OPAQUE )
-		if ( uMotor.y < 0.5 && linearToOutputTexel( vec4( 0.5 ) ).r > 0.6 ) gl_FragColor.rgb = gl_FragColor.rgb * uTonoGana + uTonoSube;
+	#if defined( RE_Direct ) && ( defined( OPAQUE ) || defined( ILUM_OPACO ) )
+		if ( uMotor.y < 0.5 && ILUM_OPACO && linearToOutputTexel( vec4( 0.5 ) ).r > 0.6 ) gl_FragColor.rgb = gl_FragColor.rgb * uTonoGana + uTonoSube;
 	#endif`);
-      }, () => 'motor:' + est.familia + (espejo && est.familia === 's' ? 'e' : ''), { vale: () => !espejo || est.familia !== 's' });      // el suelo con espejo, a su aire: es uno solo
+      }, () => 'motor:' + est.familia + (raro && est.familia === 's' ? 'e' : ''), {});
       if (est.juntos) juntar(m);
     } else if (esBrillo(m)) {
       materiales.add(m);

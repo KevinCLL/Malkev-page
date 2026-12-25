@@ -38,8 +38,8 @@ const poner = (e, v, si = '') => { const t = e.style.transition; e.style.transit
 const seFunde = c => +c.opacity < 1 || c.visibility !== 'visible' || c.animationName !== 'none' || (/opacity|all/.test(c.transitionProperty) && /[1-9]/.test(c.transitionDuration));
 
 // Chrome guarda sus programas en el disco: basta con ensayar cada cosa en la primera visita, y en las demás no se hace esperar a nadie. Se repite
-// si cambia la versión de la nave o la de Chrome, y a la semana por si los ha tirado.
-const CLAVE = 'malkevnia.paneles', SEMANA = 7 * 864e5, version = () => `${window.Malkevnia?.unificada} ${navigator.userAgent}`, vistos = new Set();
+// si cambia la nave o Chrome, y a la semana por si los ha tirado. HUELLA la pone construir.py, y cambia con cualquier cambio del código.
+const CLAVE = 'malkevnia.paneles', HUELLA = '035f9f44cdf7', SEMANA = 7 * 864e5, version = () => `${HUELLA || window.Malkevnia?.unificada} ${navigator.userAgent}`, vistos = new Set();
 const memoria = () => { try { const o = JSON.parse(localStorage.getItem(CLAVE)); return o?.version === version() ? o : {}; } catch { return {}; } };
 const sabido = que => vistos.has(que) || Date.now() - memoria()[que] < SEMANA;
 const recordar = que => { vistos.add(que); try { localStorage.setItem(CLAVE, JSON.stringify({ ...memoria(), version: version(), [que]: Date.now() })); } catch { /* sin memoria: se ensaya siempre */ } };
