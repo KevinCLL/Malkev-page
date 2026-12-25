@@ -527,6 +527,7 @@ function* crearMueble(info, maquina, mats, azar) {
  *  calidad     'alta' | 'media' | 'baja' (ritmo de refresco de las pantallas en reposo)
  *  sonido      true: las máquinas suenan cuando juegas
  *  aplazar     true: los juegos se crean a ratos, cuando la página no tiene otra cosa que hacer (sala.preparada avisa al acabar)
+ *  cuando      promesa: con `aplazar`, no se empieza ningún juego hasta que se cumpla. Mientras, la máquina enseña su título
  *  alUsar(maquina)  lo que hace la interacción «Jugar a …» (por defecto, nada: el anfitrión decide)
  *  alAviso(texto, { icono, titulo })  mensajes de la máquina de refrescos y de la pinza
  *  onEstado(maquina, estado, anterior)
