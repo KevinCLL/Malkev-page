@@ -566,7 +566,7 @@ const CSS = `
 .vl-btn:focus-visible{outline:2px solid #7fd6ff;outline-offset:2px}
 .vl-btn kbd{display:inline-block;border:1px solid #b59bff;border-radius:4px;padding:0 6px;margin-right:8px;color:#7fd6ff;font:inherit}
 .vl-tactil .vl-btn{min-height:44px}
-.vl-root .vl-toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;font:600 13px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#e9e2ff;text-shadow:0 0 12px #b59bff,0 1px 4px rgba(4,2,12,.9);opacity:0;transition:opacity .4s;text-align:center;max-width:calc(100% - 32px)}
+.vl-root .vl-toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:max-content;font:600 13px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#e9e2ff;text-shadow:0 0 12px #b59bff,0 1px 4px rgba(4,2,12,.9);opacity:0;transition:opacity .4s;text-align:center;text-wrap:balance;max-width:calc(100% - 556px)}   /* cabe entre los mandos y el panel del objetivo */
 .vl-root .vl-toast.vl-show{opacity:1}
 .vl-flash{position:absolute;inset:0;background:${img('destello')} center/cover no-repeat;opacity:0;transition:opacity .5s}
 .vl-vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(5,2,14,.55) 100%)}
@@ -586,6 +586,10 @@ const CSS = `
 .vl-root.vl-cinema .vl-cine{height:9vh}
 .vl-root.vl-cinema .vl-hide-cine{opacity:0}
 .vl-root.vl-cinema .vl-hide-cine,.vl-root.vl-cinema .vl-hide-cine *{pointer-events:none!important}
+/* con las barras de cine, los avisos de los fenómenos bajan con la de arriba, que si no los corta, y el mensaje se lee abajo, como un subtítulo */
+.vl-root~.fx-hud .fx-avisos{transition:translate .8s ease}
+.vl-root.vl-cinema~.fx-hud .fx-avisos{translate:0 calc(9vh - 4px)}
+.vl-root.vl-cinema:not(.vl-tierra) .vl-toast{top:auto;bottom:calc(9vh + 24px);max-width:calc(100% - 32px)}
 .vl-hide-cine{transition:opacity .6s}
 /* táctil: los botones del paseo espacial, para el pulgar derecho; el radar cede esa esquina */
 .vl-touch{position:absolute;inset:0;pointer-events:none;display:none}
@@ -630,7 +634,7 @@ const CSS = `
   .vl-root.vl-tactil .vl-radar{bottom:calc(var(--vl-b) + 66px)}
   .vl-root .vl-prompts{bottom:calc(var(--vl-b) + 160px)}
   .vl-root.vl-tactil .vl-prompts{bottom:calc(var(--vl-b) + 200px)}
-  .vl-root .vl-toast{top:calc(var(--vl-t) + var(--vl-salida) + 226px);letter-spacing:.1em}
+  .vl-root .vl-toast{top:calc(var(--vl-t) + var(--vl-salida) + 226px);letter-spacing:.1em;max-width:calc(100% - 32px)}
 }
 @media (max-height:499px) and (orientation:landscape){
   .vl-root{--vl-rad:96px}
@@ -655,7 +659,7 @@ const CSS = `
   .vl-root.vl-tactil .vl-mandos{gap:4px}.vl-root.vl-tactil .vl-chip{padding:0 8px;letter-spacing:.06em}
   .vl-root .vl-bc{gap:7px;padding:8px}.vl-root .vl-bar{width:40px}.vl-bar .vl-eb{letter-spacing:.04em}.vl-root .vl-spd{min-width:56px}
 }
-@media (prefers-reduced-motion:reduce){.vl-flash,.vl-root .vl-toast,.vl-cine,.vl-mk,.vl-mk .vl-n{transition:none}}
+@media (prefers-reduced-motion:reduce){.vl-flash,.vl-root .vl-toast,.vl-cine,.vl-mk,.vl-mk .vl-n,.vl-root~.fx-hud .fx-avisos{transition:none}}
 `;
 
 function buildHUD(parent, fixed) {
