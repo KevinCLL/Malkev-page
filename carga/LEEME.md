@@ -22,14 +22,13 @@ máquina y perfil del navegador vacío cada vez.
 
 Lo que se está probando, cada cosa en una carpeta que se pone por encima de la nave (`--caso nombre=una+otra`; manda la última):
 
-- `195/`, sobre la 1.9.4: la 1.9.5 tal como se cerró (a144575), que es con lo que se compara. Lleva la iluminación con un programa común para casi
-  todos los materiales, el sonido montado durante la carga, la pantalla del cine en reposo pintada por el procesador y la barra de carga sin nada que
-  Chrome tenga que preparar al moverla: esos programas suyos esperaban detrás de los de la nave con la imagen parada. La línea «programas de Chrome
-  para pintar» de `traza.mjs` dice si queda alguno. Aquí solo salen con `--ventana`.
-- `tarde/`, encima de `195/`: el sonido no se monta hasta que están todos los sombreadores. El primer `AudioContext` deja la página parada hasta que
-  Chrome contesta, y con cuatro núcleos y la tarjeta compilando son de 3 a 4 s en la primera visita. Preguntar qué altavoces hay nada más abrir la
-  página, para que Chrome vaya arrancando lo suyo, no lo arregla: quita medio segundo en Windows, aunque en Linux lo quitaba todo.
-- `todo/`, encima de `195/`: lo de este hilo, junto, para la 1.9.6. Lleva también lo de `tarde/`.
+- `195/`, sobre la 1.9.4: la 1.9.5 tal como se cerró (7eb73b9), que es con lo que se compara. Lleva la iluminación con un programa común para casi
+  todos los materiales, la pantalla del cine en reposo pintada por el procesador, la barra de carga sin nada que Chrome tenga que preparar al moverla
+  (esos programas suyos esperaban detrás de los de la nave, con la imagen parada: la línea «programas de Chrome para pintar» de `traza.mjs` dice si
+  queda alguno, y solo salen con `--ventana`) y el sonido montado durante la carga, cuando ya están todos los sombreadores. Antes no puede ser: el
+  primer `AudioContext` deja la página parada hasta que la tarjeta acaba de compilar, de 2,5 a 3,2 s con cuatro núcleos. Preguntar antes por los
+  altavoces no lo arregla, aunque en Linux sí. Lo dice la línea «sonido» de `medir.mjs`.
+- `todo/`, encima de `195/`: lo de este hilo, junto, para la 1.9.6.
   - `unificada/letras.js`: las letras de la web se piden al abrir la página. A mitad de la compilación no llegaban, y cada sala las esperaba 2,5 s.
   - `unificada/arranque.js` y la iluminación: las paredes y los suelos se piden nada más nacer la nave, y se hacen con un tercio menos de trabajo.
     Y en cuanto están los sombreadores se pregunta por las variables de todos (`conocer`), en vez de uno a uno entre dibujo y dibujo.
