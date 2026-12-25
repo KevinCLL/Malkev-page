@@ -58,5 +58,6 @@ test('al atravesar a quien habla, su bocadillo no tapa la pantalla', async ({ pa
   });
   expect(crecen).toHaveLength(25);
   expect(crecen.filter((c) => !c.deLejos), 'casos en los que no se ha visto el bocadillo').toEqual([]);
-  expect(crecen.filter((c) => c.elMayor > c.deLejos * 1.25), 'bocadillos que crecen al acercarse, con su ancho en píxeles').toEqual([]);
+  // Encoge un cuarto si no cabe entre los letreros de la pantalla, y al acercarse puede volver a su tamaño: un tercio más
+  expect(crecen.filter((c) => c.elMayor > c.deLejos * 1.4), 'bocadillos que crecen al acercarse, con su ancho en píxeles').toEqual([]);
 });
