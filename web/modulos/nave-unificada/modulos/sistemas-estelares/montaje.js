@@ -72,8 +72,9 @@ export default async function montar(M) {
           // La cortina de la nave tarda 0,35 s en echarse y esto empieza a los 0,11: mientras se ve, el sistema se monta a ratos, sin parar la página.
           // Si se viene por un enlace, la pantalla ya está en negro (mk-negro) y va de golpe
           const aPlazos = document.documentElement.classList.contains('mk-negro') ? 1 : 240;
-          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos });
-          try { await este.montado; } catch (e) { este.dispose(); throw e; }
+          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos, cortina: true });
+          // La cortina se abre con el sistema ya pintado, como en los demás viajes. Si tarda, sale la pantalla de carga de la nave
+          try { await este.montado; await este.visto; } catch (e) { este.dispose(); throw e; }
           return Object.assign(Object.create(instancia), { dispose: () => { if (visor === este) fin(); else este.dispose(); } });
         },
       })).catch((e) => { console.warn('[sistemas-estelares]', e); }).finally(() => { fin(); abierto = null; });

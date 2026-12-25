@@ -72,11 +72,6 @@ const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px
 .sp-lanz input{flex:1;min-width:0;padding:10px 13px;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:rgba(8,5,18,.55);color:var(--text,#e9e2ff);font:500 13px var(--f-mono,monospace)}
 .sp-bajar{font:700 12px var(--f-display,sans-serif);letter-spacing:.08em;color:var(--void,#07050f);background:var(--accent,#b59bff);border:0;border-radius:999px;padding:11px 18px;cursor:pointer}
 .sp-bajar:hover{background:#c7b4ff}
-.sp-carga{position:fixed;inset:0;z-index:81;display:grid;place-content:center;justify-items:center;gap:10px;background:#05030c;color:var(--text,#e9e2ff);text-align:center;transition:opacity .5s}
-.sp-carga b{font:700 clamp(20px,3.2vw,34px) var(--f-display,sans-serif);letter-spacing:.06em}
-.sp-carga span{font:500 13px var(--f-mono,monospace);color:var(--muted,#a99cd6)}
-.sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
-.sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .1s linear}
 @media (pointer:coarse){.sp-bajar,.sp-lanz input{min-height:44px}}
 /* a pie, los avisos de la nave y los del planeta salen en la misma pila: con el dedo, por encima de la indicación y sin llegar a los botones */
 @media (pointer:coarse){html:has(.sp-hud) #mk-toasts{bottom:calc(244px + env(safe-area-inset-bottom,0px))}}
@@ -92,6 +87,7 @@ export default async function montar(M) {
   const escuchar = (ev, fn) => { const f = (e) => { try { fn(e?.detail ?? {}); } catch (x) { console.warn('[superficies]', ev, x); } }; addEventListener('malkevnia:' + ev, f); offs.push(() => removeEventListener('malkevnia:' + ev, f)); };
   const emitir = (ev, d) => (M.bus?.emit ? M.bus.emit(ev, d) : dispatchEvent(new CustomEvent('malkevnia:' + ev, { detail: d })));
   const generador = () => import('../planetas-procedurales/planetas.js');
+  const pantalla = import('../intro/carga.js').catch(() => ({})); // la pantalla de carga de la nave, la misma en todos los viajes. Sin ella se baja igual, a oscuras
 
   /* ---------- de qué planeta se trata ---------- */
   async function resolver(p) {
@@ -107,9 +103,9 @@ export default async function montar(M) {
   /* ---------- salir de donde estemos (universo, vuelo, cartografía, atlas) sin asomarse al puente ---------- */
   async function salirDeOtroModo() {
     const m = M.modos?.actual; if (!m || m === 'nave') return () => {};
-    document.documentElement.classList.add('mk-negro'); const listo = () => setTimeout(() => document.documentElement.classList.remove('mk-negro'), 120);
+    document.documentElement.classList.add('mk-negro'); const f = document.getElementById('fade'); if (f) f.style.opacity = 1; /* a negro en 0,35 s, como al ir a cualquier viaje */ const listo = () => setTimeout(() => document.documentElement.classList.remove('mk-negro'), 120);
     const enNave = new Promise((r) => { const f = (e) => { if (e.detail?.mode === 'nave') { removeEventListener('malkevnia:mode', f); r(); } }; addEventListener('malkevnia:mode', f); setTimeout(r, 5000); });
-    if (m === 'universo') document.querySelector('#uniWrap [data-k="exit"]')?.click(); else if (m === 'vuelo') document.querySelector('#uniWrap [data-a="exit"]')?.click(); else if (m === 'sistema') M.sistemasEstelares?.cerrar?.(); else if (m === 'atlas') M.exoticos?.cerrar?.(); else document.querySelector('.mk-modo .mk-salir')?.click();
+    if (m === 'universo') document.querySelector('#uniWrap [data-k="exit"]')?.click(); else if (m === 'vuelo') document.querySelector('#uniWrap [data-a="exit"]')?.click(); else if (m === 'sistema') M.sistemasEstelares?.cerrar?.(); else if (m === 'atlas') M.exoticos?.cerrar?.(); else { const b = document.querySelector('.mk-modo .mk-salir'); if (b) b.click(); else M.modos.salir?.(); }
     await enNave; await espera(700); return listo;
   }
 
@@ -120,15 +116,17 @@ export default async function montar(M) {
       if (typeof destino === 'string') destino = DESTINOS.find((d) => idDe(d) === destino.trim()) || destino; // un enlace a un mundo de la lanzadera trae también su hora y sus cambios
       const planeta = await resolver(destino); const perfil = planeta && perfilSuperficie(planeta); if (!perfil) { M.showPanel?.('Lanzadera', 'Aquí no hay dónde posarse', 'Ese destino no tiene superficie en la que aterrizar. Prueba con otro mundo.'); return; }
       const panel = document.getElementById('panel'); if (panel && !panel.hidden) document.getElementById('pClose')?.click();
-      const velo = document.createElement('div'); velo.className = 'sp-carga'; velo.style.opacity = 0; velo.setAttribute('role', 'status'); velo.innerHTML = '<b></b><span></span><i></i>'; velo.querySelector('b').textContent = perfil.nombre; velo.querySelector('span').textContent = perfil.tipoNombre; document.body.appendChild(velo); requestAnimationFrame(() => { velo.style.opacity = 1; });
-      let fuera = false; const quitarVelo = () => { velo.style.opacity = 0; setTimeout(() => velo.remove(), 550); };
+      // la pantalla de carga sale en cuanto se ha oscurecido la nave, dice por dónde va de verdad y se va al abrirse la cortina, ya sobre el planeta, o si se arrepienten
+      const { loadingScreen } = await pantalla, carga = loadingScreen?.(document.body, { titulo: perfil.nombre, antetitulo: 'Descenso en la Libélula', texto: 'Leyendo la superficie…', pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: 350 }); if (carga) carga.el.dataset.viaje = MODO;
+      let fuera = false; const alAbrir = () => { if (instancia) carga?.hide({ duracion: 650 }); }, alIrse = (e) => { if (salirModo && e.detail?.mode === 'nave') carga?.hide({ duracion: 300 }); };
+      addEventListener('malkevnia:cortina', alAbrir); addEventListener('malkevnia:mode', alIrse);
       try {
         // el planeta se empieza a levantar ya, en un lienzo que aún no está en la página, mientras se funde la pantalla y se cierra el modo de antes: es medio segundo largo que no se espera después
         const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0'; const lienzo = document.createElement('canvas'); lienzo.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; caja.appendChild(lienzo);
         let salirDe = null; const audio = () => (M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null), id = op.id || idDe(destino) || perfil.seed;
         const viene = pintado().then(() => explorar(lienzo, planeta, {
           calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, avisar: M.hud?.toast ? (t) => M.hud.toast(t, { ms: 3800 }) : undefined, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
-          onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
+          onCarga: (k, t) => carga?.setProgress(k, k < 1 ? t + '…' : t),
           onReturn: () => salirDe?.(), onError: (e) => { console.warn('[superficies]', e); salirDe?.(); },
           onEvento: (t, d) => { if (t === 'aterrizado') setTimeout(() => { if (!fuera) emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); }, 120); /* cuando la brújula ya se ve: los logros buscan un hueco libre al salir, y si no, se le ponían encima */ else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
         })); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
@@ -137,19 +135,19 @@ export default async function montar(M) {
         const crear = async ({ contenedor, salir }) => {
           salirModo = salirDe = salir; contenedor.prepend(caja); listo(); const i = await viene;
           if (!contenedor.isConnected) { i?.dispose(); return new Promise(() => {}); } // se han arrepentido mientras cargaba: la nave ya está a otra cosa y no tiene que anunciar un modo que no se ha abierto
-          instancia = i; quitarVelo(); return i;
+          instancia = i; return i;
         };
         if (M.modos?.entrar) await M.modos.entrar(MODO, { idDestino: id, lienzo: false, crear });
         else await aMano(crear);
-      } catch (e) { console.warn('[superficies]', e); velo.remove(); document.documentElement.classList.remove('mk-negro'); if (!M.modos?.entrar) M.showPanel?.('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta. Inténtalo más tarde.'); }
-      finally { fuera = true; velo.remove(); instancia = null; salirModo = null; }
+      } catch (e) { console.warn('[superficies]', e); const f = document.getElementById('fade'); if (f) f.style.opacity = 0; document.documentElement.classList.remove('mk-negro'); if (!M.modos?.entrar) M.showPanel?.('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta. Inténtalo más tarde.'); }
+      finally { fuera = true; removeEventListener('malkevnia:cortina', alAbrir); removeEventListener('malkevnia:mode', alIrse); carga?.hide({ duracion: 300 }); instancia = null; salirModo = null; }
     })().finally(() => { abierta = null; });
     return abierta;
   }
   async function aMano(crear) { // nave sin la capa unificada
     const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000'; document.body.appendChild(w); M.suspend?.(); M.movil?.setEnabled?.(false); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))(MODO, null);
     let fin; const vuelta = new Promise((r) => { fin = r; }); const tecla = (e) => { if (e.code === 'Escape') fin(); }; addEventListener('keydown', tecla); let i = null;
-    try { i = await crear({ contenedor: w, salir: fin }); i?.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
+    try { i = await crear({ contenedor: w, salir: fin }); i?.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); dispatchEvent(new Event('malkevnia:cortina')); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
   }
 
   /* ---------- la lanzadera del puente y el planeta de proa ---------- */

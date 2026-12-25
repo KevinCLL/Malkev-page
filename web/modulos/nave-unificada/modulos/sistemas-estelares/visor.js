@@ -32,6 +32,8 @@ const CSS = `
 /* Salto a otro sistema: la imagen se apaga mientras se preparan los sombreadores y vuelve cuando el cielo está listo */
 .mkv-carto.saltando canvas.mkv-c{opacity:0;transition-duration:.24s}
 .mkv-carto.saltando .labels{opacity:0}
+/* Con una cortina encima, el primer sistema no se funde: ya lo hace la cortina */
+.mkv-carto.tapado canvas.mkv-c,.mkv-carto.tapado .labels,.mkv-carto.tapado .loading{transition:none}
 .mkv-carto button,.mkv-carto input{font:600 12px/1 var(--f-mono);color:var(--text)}
 .mkv-carto button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 14px;letter-spacing:.03em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .mkv-carto button:hover{border-color:var(--accent)}
@@ -261,6 +263,7 @@ function randomSeed() { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''
  *   resolucionFija: no baja la resolución aunque el equipo vaya justo (para capturas)
  *   aPlazos: los ms que lo de antes sigue a la vista (una cortina que baja). El primer sistema se monta mientras a ratos, sin parar la página, y lo que falte, de golpe.
  *     `visor.montado` es una promesa que se cumple cuando ya está, o al cerrar
+ *   cortina: hay una cortina encima, que se abre al cumplirse `visor.visto`: con el primer sistema pintado y a la vista, o al cerrar
  */
 export function crearVisor(opts = {}) {
   ensureStyles();
@@ -270,6 +273,8 @@ export function crearVisor(opts = {}) {
   root.innerHTML = HTML;
   if (host === document.body) root.style.position = 'fixed';
   host.appendChild(root);
+  let tapado = !!opts.cortina, yaVisto; const visto = new Promise((si) => { yaVisto = si; });
+  if (tapado) { root.classList.add('tapado'); root.inert = true; }   // lo que no se ve no se pulsa
   const $ = (s) => root.querySelector(s);
   const calidad = opts.calidad || (innerWidth < 760 ? 'media' : 'alta');
 
@@ -405,7 +410,8 @@ export function crearVisor(opts = {}) {
     else if (e.key === 'n' || e.key === 'N') $('[data-act="next"]').click();
     else if (e.key === 'v' || e.key === 'V') vistaGeneral();
     else if (e.key === 'Escape') {
-      if (destEl.classList.contains('on')) abreDestinos(false);
+      if (tapado) opts.alSalir?.();          // la llegada puede haber abierto ya una ficha, que aún no se ve
+      else if (destEl.classList.contains('on')) abreDestinos(false);
       else if (capasEl.classList.contains('on')) abreCapas(false);
       else if ($('.info').classList.contains('open')) { closeInfo(); vistaGeneral(); }
       else if (opts.alSalir) opts.alSalir();
@@ -1003,11 +1009,13 @@ export function crearVisor(opts = {}) {
     if (saltoDesde) {
       const ya = performance.now(); pintado ||= ya;
       if (!backdrop.completo && ya - pintado > 4000) backdrop.hornear(renderer);        // equipo muy lento: el resto del cielo, de una vez
-      if (backdrop.completo && ya - saltoDesde > 280) { saltoDesde = pintado = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); if (velando) { velando = false; root.classList.remove('velando'); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0'; } }
+      if (backdrop.completo && (tapado || ya - saltoDesde > 280)) { saltoDesde = pintado = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); if (velando) { velando = false; root.classList.remove('velando'); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0'; } if (tapado) destapa(); }
     }
     updateLabels();
     if ((mapT += dt) > 0.1) { mapT = 0; drawMap(); clockEl.textContent = fechaEl.textContent = clockText(sys.time); }
   };
+  // El primer sistema ya está pintado: que se abra la cortina
+  const destapa = () => { tapado = root.inert = false; yaVisto(); setTimeout(() => root.classList.remove('tapado'), 300); };
   // start()/stop(): para el bucle sin soltar nada (la capa unificada los llama al pausar)
   const start = () => { if (disposed || corriendo) return; corriendo = true; marca = 0; renderer.setAnimationLoop(frame); };
   const stop = () => { corriendo = false; renderer.setAnimationLoop(null); };
@@ -1030,11 +1038,11 @@ export function crearVisor(opts = {}) {
     composer.passes.forEach((p) => p.dispose?.());
     composer.renderTarget1?.dispose(); composer.renderTarget2?.dispose(); probeta.dispose(); cuadrado.dispose();
     renderer.dispose(); renderer.forceContextLoss();
-    root.remove(); yaMontado();
+    root.remove(); yaMontado(); yaVisto();
   }
 
   return {
-    cargar, dispose, start, stop, root, renderer, scene, camera, montado,
+    cargar, dispose, start, stop, root, renderer, scene, camera, montado, visto,
     get sistema() { return sys; },
     enfocar(id, o) { const b = sys?.getBody(id); if (b) { setFocus(b, o); openInfo(b); } return !!b; },
     vistaGeneral, destinos: () => abreDestinos(true),

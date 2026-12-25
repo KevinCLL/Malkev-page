@@ -680,7 +680,7 @@ export function panel(container, opts = {}) {
   const pintarInfo = () => {
     const i = st.info || (st.renderer ? detect(st.renderer) : null);
     if (!i) return;
-    const hz = st.tuner?.hz ? ` · pantalla de ${st.tuner.hz} Hz` : '';
+    const de = window.MALKEVNIA_HERCIOS || st.tuner?.hz, hz = de ? ` · pantalla de ${de} Hz` : '';
     k('gpu').textContent = `${i.gpu} · ${i.motivo}${hz} · recomendado: ${i.recomendado}`;
   };
   const pintar = () => {

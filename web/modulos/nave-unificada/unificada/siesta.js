@@ -5,6 +5,7 @@
 //
 // Para los módulos es lo mismo que cambiar de pestaña, así que cada uno ya sabe qué hacer.
 import { silenciar } from './audio.js';
+import { acompasar } from './compas.js';
 
 const espera = new Map();      // lo que se pide mientras duerme: se pide de verdad al despertar
 const deVerdad = new Map();    // el número que se dio entonces → el del navegador
@@ -12,8 +13,10 @@ let dormida = false, ultimo = 0, pedir;
 
 /** Va lo primero en previo.js, antes de que nadie se quede con requestAnimationFrame. */
 export function ponerSiesta() {
-  const cancelar = window.cancelAnimationFrame.bind(window), oculta = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get;
-  pedir = window.requestAnimationFrame.bind(window);
+  const ritmo = acompasar(window.requestAnimationFrame.bind(window), window.cancelAnimationFrame.bind(window)), cancelar = ritmo.cancelar;
+  Object.defineProperty(window, 'MALKEVNIA_HERCIOS', { get: () => ritmo.hz });      // para el panel de rendimiento
+  const oculta = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get;
+  pedir = ritmo.pedir;
   window.requestAnimationFrame = f => { if (!dormida) return pedir(f); espera.set(--ultimo, f); return ultimo; };
   window.cancelAnimationFrame = id => { if (!espera.delete(id)) cancelar(deVerdad.get(id) ?? id); };
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => dormida || oculta.call(document) });

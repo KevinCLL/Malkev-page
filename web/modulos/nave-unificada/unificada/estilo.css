@@ -526,6 +526,12 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
   html:has(.smq-con-pildora) #sound{top:calc(96px + env(safe-area-inset-top,0px))}
   html:has(.smq-con-pildora) #mk-pildoras{top:calc(101px + env(safe-area-inset-top,0px))}
 }
+/* Sentado en la consola del capitán, fuera lo que tapa su pantalla: con el dedo no hacen falta ni la palanca, ni el reloj, ni el plano de las tabletas. Con el
+   móvil tumbado, su ayuda cabe arriba, entre el nombre de la sala y los botones */
+@media (pointer:coarse){html[data-mk-consola] :is(#mk-pildoras,#sound,#mini,.cm-ghost,.cm-base){visibility:hidden}}
+@media (pointer:coarse) and (max-height:480px){html[data-mk-consola] .mode-hint{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto}}
+/* y con teclado, en el sitio de la de andar, que sentado no sirve: donde estaba tapaba la última línea */
+@media (pointer:fine){html[data-mk-consola] #help{visibility:hidden}html[data-mk-consola] .mode-hint{bottom:18px}}
 /* en un museo, de pie, los botones de los hitos llegan a donde salen los avisos: van debajo */
 @media (max-width:640px) and (min-height:481px){html:has(#surf) #mk-toasts{bottom:calc(90px + env(safe-area-inset-bottom,0px))}}
 /* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */

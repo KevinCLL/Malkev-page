@@ -86,12 +86,13 @@ function vigilarModos(M) {
   });
   const sacar = (modo, d) => {
     if (!AVISAN.has(modo) && !document.querySelector('.mk-modo')) return;   // nadie diría cuándo quitarla
+    if (document.querySelector('.mkc[data-viaje]:not(.mkc-fuera)')) return;   // el viaje ha sacado ya la suya, con su progreso (la bajada a un planeta)
     const [titulo, texto] = MODOS[modo] || ['Un momento', 'Preparando…'];
-    const planeta = d.id ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
+    const planeta = d.id && AVISAN.has(modo) ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
     carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: retardoDe(modo) });
     tope = setTimeout(cerrar, 25000);
   };
-  const offListo = M.bus.on('modeready', () => { if (carga && getComputedStyle(carga.el).visibility === 'hidden') cerrar(0); });
+  const offListo = M.bus.on('modeready', () => { if (carga?.escondida) cerrar(0); });
   const alAbrir = () => { cerrar(); if (abriendo) apuntar(abriendo.modo, performance.now() - abriendo.t); abriendo = null; }; addEventListener('malkevnia:cortina', alAbrir);
   return () => { offModo?.(); offListo?.(); removeEventListener('malkevnia:cortina', alAbrir); cerrar(0); };
 }

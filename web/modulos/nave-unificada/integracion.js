@@ -133,10 +133,17 @@ export default async function integrar(N) {
     const tex = new THREE.CanvasTexture(document.createElement('canvas'));
     let seated = false;
     const hint = document.createElement('div'); hint.className = 'hud mode-hint'; hint.hidden = true;
-    const dicho = () => { hint.textContent = 'Escribe órdenes (prueba «ayuda»)' + (!N.TOUCH ? ' · Esc para levantarte' : innerHeight > innerWidth ? ' · Gira el móvil para ver la pantalla entera' : ''); }; dicho(); addEventListener('resize', dicho); document.body.appendChild(hint);
+    hint.textContent = 'Escribe órdenes (prueba «ayuda»)' + (N.TOUCH ? '' : ' · Esc para levantarte'); document.body.appendChild(hint);
     const ta = $('termIn');
+    const encuadrar = () => {
+      const lejos = 1.17, media = Math.tan(camera.fov * Math.PI / 360), zoom = seated ? Math.min(1, media * lejos * innerWidth / innerHeight / .97) : 1;
+      const alto = 1.24 * zoom / (2 * media * lejos), suSitio = .5 + zoom * Math.tan(.134) / media / 2, arriba = 100 / innerHeight + alto / 2;
+      camera.zoom = zoom; camera.view = seated && innerHeight > innerWidth ? { enabled: true, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: Math.max(0, suSitio - arriba), width: 1, height: 1 } : null; camera.updateProjectionMatrix();
+      document.documentElement.toggleAttribute('data-mk-consola', seated);
+    };
+    addEventListener('resize', () => { if (seated) encuadrar(); });
     const stand = () => {
-      if (!seated) return; seated = false; term.blur(); ta.blur(); N.setModal(false); hint.hidden = true; useButton();
+      if (!seated) return; seated = false; term.blur(); ta.blur(); N.setModal(false); hint.hidden = true; useButton(); encuadrar();
     };
     const term = init(null, {
       headless: true, width: 1024, height: 640, data: datos.default || datos, room: 'ordenador', effects: false,
@@ -163,7 +170,7 @@ export default async function integrar(N) {
     // el cursor queda libre mientras escribes: Esc se levanta sin pasar por la pausa
     interact.push({ x: r.cx, z: r.cz - .3, r: 1.7, label: 'Sentarse en la consola del capitán', module: true, run: () => {
       seated = true; N.setModal(true); if (document.pointerLockElement) document.exitPointerLock();
-      N.teleport(r.cx, r.cz - .55, Math.PI); player.pitch = -.06;
+      N.teleport(r.cx, r.cz - .55, Math.PI); player.pitch = -.06; encuadrar();
       ta.value = ''; ta.focus({ preventScroll: true }); term.focus(); hint.hidden = false;
       cm()?.setButtons([{ id: 'up', label: 'Levantarse', onPress: stand }, { id: 'tec', label: 'Teclado', onRelease: () => { ta.blur(); ta.focus({ preventScroll: true }); term.focus(); } }]);
     } });

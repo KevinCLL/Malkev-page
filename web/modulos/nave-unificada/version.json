@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T18:16:19",
+ "construida": "2026-12-25T18:54:23",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -43,7 +43,7 @@
   },
   "intro": {
    "ficheros": 6,
-   "modificado": "2026-12-25T18:11:13"
+   "modificado": "2026-12-25T18:23:48"
   },
   "kallax-3d": {
    "ficheros": 2,
@@ -103,11 +103,11 @@
   },
   "sistemas-estelares": {
    "ficheros": 13,
-   "modificado": "2026-12-25T18:11:13"
+   "modificado": "2026-12-25T18:29:06"
   },
   "superficies": {
    "ficheros": 4,
-   "modificado": "2026-12-25T18:11:13"
+   "modificado": "2026-12-25T18:16:40"
   },
   "tripulacion": {
    "ficheros": 7,
@@ -119,6 +119,8 @@
   }
  },
  "parches": [
+  "integracion.js",
+  "integracion.js",
   "integracion.js",
   "integracion.js",
   "integracion.js",
@@ -180,6 +182,7 @@
   "index.html",
   "index.html",
   "index.html",
+  "modulos/rendimiento/rendimiento.js",
   "modulos/ordenador-abordo/ordenador-abordo.js",
   "modulos/ordenador-abordo/ordenador-abordo.js"
  ],
@@ -204,5 +207,5 @@
  ],
  "omitidas": {},
  "canon": "canon: 137 cambios hechos en 37 ficheros, 18 ya estaban, 2 saltados",
- "precargas": 198
+ "precargas": 199
 }

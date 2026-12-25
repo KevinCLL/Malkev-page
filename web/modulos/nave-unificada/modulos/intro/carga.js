@@ -58,8 +58,8 @@ const ESTILO = `
   cursor:pointer;text-decoration:underline;text-decoration-color:rgba(181,155,255,.4);text-underline-offset:4px}
 .mkc-enlace:hover{color:#ece6ff;text-decoration-color:currentColor}
 .mkc-enlace:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:0}
-.mkc.mkc-indet .mkc-pct{display:none}
-.mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
+.mkc.mkc-indet:not(.mkc-avance) .mkc-pct{display:none}
+.mkc.mkc-indet:not(.mkc-avance) .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
 .mkc.mkc-indet .mkc-barra b{display:none}
 @keyframes mkc-vaiven{from{transform:none}to{transform:translateX(194.1%)}}
 /* La indeterminada es la de los viajes, y sale mientras la tarjeta compila sus sombreadores: cualquier programa que Chrome necesitara para pintarla se pondría detrás de todos, y ni saldría la
@@ -77,6 +77,9 @@ const ESTILO = `
 .mkc.mkc-quieta .mkc-estrellas{animation:none}
 .mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}
 @keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
+/* con poca espera sale seguro: se pinta desde el principio, a oscuras, y la enseña el compositor a su hora, esté como esté la página */
+.mkc.mkc-pronto{animation-name:mkc-pronto}
+@keyframes mkc-pronto{from{opacity:0}}
 /* sale de la pantalla en negro que tapa: un velo que se aparta, porque su propia opacidad la usa el fundido de salida */
 .mkc.mkc-tarde::after{content:"";position:absolute;inset:0;background:#000;pointer-events:none;animation:mkc-velo .5s var(--mkc-retardo,.35s) ease-out both}
 @keyframes mkc-velo{to{opacity:0}}
@@ -189,7 +192,7 @@ function cieloQuieto(canvas) {
 /**
  * loadingScreen(container = document.body, opciones)
  * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto),
- *             indeterminada (sin porcentaje: la barra va y viene hasta que llegue un progreso), quieta (su cielo no se mueve: sin tarjeta gráfica,
+ *             indeterminada (la de los viajes: la barra va y viene hasta que llegue un progreso, y sigue sin pedir programas), quieta (su cielo no se mueve: sin tarjeta gráfica,
  *             moverlo se lleva medio núcleo del procesador), retardo (ms: no se ve si se quita antes) }
  * Devuelve el controlador (métodos en inglés y en español, son los mismos).
  */
@@ -197,7 +200,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
   ponEstilo();
   const t = typeof opciones.t === 'function' ? opciones.t : (k, d) => (window.Malkevnia?.i18n?.t?.(k, d) ?? d);
   const raiz = document.createElement('div');
-  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.quieta ? ' mkc-quieta' : '') + (opciones.retardo ? ' mkc-tarde' : '');
+  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.quieta ? ' mkc-quieta' : '') + (opciones.retardo ? ' mkc-tarde' + (opciones.retardo > 600 ? '' : ' mkc-pronto') : '');
   if (opciones.retardo) raiz.style.setProperty('--mkc-retardo', `${opciones.retardo}ms`);
   raiz.setAttribute('role', 'dialog');
   raiz.setAttribute('aria-label', t('carga.aria', 'Cargando La Malkevnia'));
@@ -226,7 +229,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
   estadoEl.textContent = opciones.texto ?? t('carga.texto', 'Preparando los sistemas…');
   (container || document.body).appendChild(raiz);
   let cielo = null, tCielo = 0; const quietos = () => { cieloQuieto($('.mkc-estrellas')); luzQuieta(relleno); tituloQuieto($('.mkc-titulo')); }, otraVez = () => { if ($('.mkc-copiado')) tituloQuieto($('.mkc-titulo')); };
-  if (!opciones.indeterminada) cielo = cieloEstrellado($('.mkc-estrellas')); else if (opciones.retardo) tCielo = setTimeout(quietos, opciones.retardo / 2); else quietos();   // un viaje que se abre enseguida no llega a dibujarlos
+  if (!opciones.indeterminada) cielo = cieloEstrellado($('.mkc-estrellas')); else if (opciones.retardo > 600) tCielo = setTimeout(quietos, opciones.retardo / 2); else quietos();   // un viaje que se abre enseguida no llega a dibujarlos
   if (opciones.indeterminada) addEventListener('resize', otraVez);
 
   // ---- frases que rotan mientras carga
@@ -241,7 +244,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
 
   // ---- progreso (manual o calculado con los pasos), animado y sin retroceder
   const pasos = new Map();
-  let manual = null, objetivo = 0, mostrado = 0, raf = 0, ultimo = 0, vivo = true;
+  let manual = null, objetivo = 0, mostrado = 0, escrito = -1, raf = 0, ultimo = 0, vivo = true;
   const deLosPasos = () => {
     if (!pasos.size) return 0;
     let s = 0;
@@ -255,7 +258,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
   };
   const pinta = () => {
     relleno.style.transform = `scaleX(${mostrado.toFixed(4)})`;
-    const n = Math.round(mostrado * 100);
+    const n = Math.round(mostrado * 100); if (n === escrito) return; escrito = n;
     pct.textContent = `${n}${NBSP}%`;
     barra.setAttribute('aria-valuenow', String(n));
   };
@@ -270,9 +273,11 @@ export function loadingScreen(container = document.body, opciones = {}) {
   const api = {
     el: raiz,
     get progress() { return objetivo; },
+    /** Todavía no se ha visto: está en su `retardo`. */
+    get escondida() { const s = getComputedStyle(raiz); return s.visibility === 'hidden' || s.opacity === '0'; },
     /** p en 0..1; texto opcional para la línea de estado */
-    setProgress(p, texto) { if (raiz.classList.contains('mkc-indet')) { raiz.classList.remove('mkc-indet'); clearTimeout(tCielo); cielo ||= cieloEstrellado($('.mkc-estrellas')); } manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
-    setLabel(texto) { estadoEl.textContent = String(texto ?? ''); return api; },
+    setProgress(p, texto) { if (opciones.indeterminada) raiz.classList.add('mkc-avance'); manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
+    setLabel(texto) { const s = String(texto ?? ''); if (estadoEl.textContent !== s) estadoEl.textContent = s; return api; },
     setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); otraVez(); return api; },
     /** Registra un sistema que se está cargando (se ve como una pastilla con su estado). */
     paso(id, texto) {
@@ -354,6 +359,7 @@ export function loadingScreen(container = document.body, opciones = {}) {
     /** Funde y quita la pantalla. Resuelve cuando ya no se ve. */
     hide({ duracion = 700, quitar = true } = {}) {
       if (!raiz.isConnected) return Promise.resolve();
+      if (quitar && api.escondida) { api.dispose(); return Promise.resolve(); }   // nadie la ha visto aún
       objetivo = Math.max(objetivo, manual != null ? manual : deLosPasos());
       raiz.style.setProperty('--mkc-fade', `${duracion}ms`);
       raiz.classList.add('mkc-fuera');
