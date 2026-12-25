@@ -45,7 +45,7 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 
 | fichero | qué hace |
 |---|---|
-| `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA`, lee el destino del enlace y arranca el proceso de sonido de Chrome por detrás (pregunta qué altavoces hay), que si no para la página varios segundos en Windows. |
+| `previo.js` | Se carga antes que la nave. Instala el registro de `AudioContext`, pasa la filmoteca real (`datos/filmoteca.js`) a `MALKEVNIA_DATA.films`, registra `capa.js` en `MALKEVNIA_EXTRA`, lee el destino del enlace y arranca por detrás el proceso de sonido de Chrome (pregunta qué altavoces hay). |
 | `letras.js` | Pide en otro hilo las letras del sistema y los signos que las nuestras no traen: en Windows la página esperaba parada de 0,5 a 2,5 s cada vez. |
 | `lienzos.js` | Un lienzo 3D que cambia de tamaño no sale vacío ni un fotograma. Y mientras se carga, los lienzos 2D los pinta el procesador, porque la tarjeta está compilando y los haría esperar; el que se repinta sin parar a bordo pide `willReadFrequently: false`. |
 | `capa.js` | La capa en sí: API pública ampliada, HUD, pausa, carga, audio, calidad, modos a pantalla completa (`M.modos.entrar`), enlaces, puente con la web y cargador de extensiones. Con la nave v4 no imita eventos: la nave ya emite todos los del contrato. Durante un viaje pone la clase `mk-fuera` en `<html>`, para que la hoja de estilo pare lo que nadie ve. |
@@ -55,7 +55,7 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 | `planetas.js` | Catálogo único de planetas: enlaza los ids del universo, del vuelo libre y de los museos de aficiones. |
 | `universo-extra.js` | En el universo emite `planet` y `jump` y pone en la ficha del planeta el botón «Descender a …», que lleva a su museo. |
 | `extensiones.js` | Lista de módulos de otros hilos que se montan encima (civilizaciones, cartografía estelar, biblioteca, tripulación y los que vienen). `construir.py` sigue los `import` de cada uno: si falta algún fichero (módulo a medio subir), la build lo deja fuera y lo apunta en `version.json` (`omitidas`). |
-| `arranque.js` | El telón y el orden del arranque: no se dibuja nada hasta que están todos los módulos y todos los sombreadores; mientras, se calcula la luz rebotada, se manda la geometría, se generan las texturas de paredes y suelos y se monta el sonido, callado hasta que se embarca. Después se estrena cada pieza y se hacen las fotos de los reflejos. Quien pulsa EMBARCAR antes de tiempo ve lo que falta y entra solo (30 s como mucho). |
+| `arranque.js` | El telón y el orden del arranque: no se dibuja nada hasta que están todos los módulos y todos los sombreadores; mientras, se calcula la luz rebotada, se manda la geometría, se generan las texturas de paredes y suelos y, con la cola de la tarjeta ya vacía, se monta el sonido, callado hasta que se embarca. Después se estrena cada pieza y se hacen las fotos de los reflejos. Quien pulsa EMBARCAR antes de tiempo ve lo que falta y entra solo (30 s como mucho). |
 | `adelanto.js` | Pide los sombreadores de cada módulo en cuanto se monta, para que la tarjeta trabaje a la vez que el procesador, y aplaza lo que necesitaría estrenar alguno (reflejos PMREM, nebulosa del cielo). Regla de oro del arranque: nadie usa un programa hasta que la cola está vacía, porque el primero que lo hace para la página hasta que acaban todos. Va en tandas, y antes de cada una mira si otro módulo ha colgado una lámpara: con una luz de más, lo que se pida sale para tirarlo. |
 | `ritmo.js` | Trabajo por partes: lo largo se escribe como generador y se hace en tandas de unos 8 ms que sueltan la página entre una y otra. Así la cortina no se para, y la web puede cargar la nave dormida detrás de la página que se lee. |
 | `estreno.js` | Cada pieza dibujada una vez en un papel de 64×36, con su material y con los de los pases de profundidad, y las fotos de los reflejos sin pintar la nave alrededor. Quita los tirones de la primera visita a cada sala. |
@@ -144,8 +144,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
 - De un museo a otro nada más aterrizar en el primero: `node humo/museo-a-museo.cjs URL [ms…]`.
 - La pantalla de carga de un viaje, que no salga un momento entre dos negros: `node humo/carga-de-viaje.cjs URL [enlace] [ms…]`.
 - El sonido con las reglas de un navegador de verdad: `node humo/sonido.cjs URL` mira que no suene nada antes de embarcar, que sí después (con calma, con
-  prisa y con Intro) y cuánto ocupa el clic. Y `node humo/altavoces.cjs URL`, que no se cree el primer `AudioContext` mientras Chrome arranca su proceso de
-  sonido con la tarjeta compilando.
+  prisa y con Intro) y cuánto ocupa el clic. Y `node humo/altavoces.cjs URL`, que el primer `AudioContext` no se cree con la tarjeta
+  compilando: en Windows deja la página parada hasta que se vacía la cola.
 - A pie por un planeta: `node humo/visita.cjs URL --preset bajo --movil --ancho 390 --alto 844 --guion humo/guiones/a-pie.cjs`. Sigue 24 segundos el aterrizaje y dice
   qué cajas se pisan, qué se sale de la pantalla y qué botón táctil está tapado. Sin `--movil`, lo mismo en un ordenador.
 - Un aviso de logro que ya está puesto al sentarse a la terminal del camarote: `node humo/visita.cjs URL --preset bajo --guion humo/guiones/avisos-terminal.cjs`
