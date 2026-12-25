@@ -1,12 +1,21 @@
-// paneles.mjs · ¿Qué programas SUYOS compila Chrome a la vista al entrar en un viaje de la nave? No son los de three: son los que usa para pintar y fundir los paneles de HTML
-// (cristal esmerilado, esquinas redondas, avisos que aparecen). Mientras compila uno, la tarjeta no enseña fotogramas, aunque la página vaya libre.
-//   xvfb-run -a -s "-screen 0 1400x900x24" node paneles.mjs <carpeta de la nave construida> [viaje …] [--mira 8] [--css "…"] [--foto f.png] [--traza f.json] [--tam 1280x720]
+// paneles.mjs · ¿Qué programas SUYOS compila Chrome a la vista al entrar en un viaje de la nave o al abrir un panel? No son los de three: son los que usa para pintar y fundir
+// el HTML (cristal esmerilado, esquinas redondas, avisos que aparecen) y los lienzos 2D. Mientras compila uno, la tarjeta no enseña fotogramas, aunque la página vaya libre.
+//   xvfb-run -a -s "-screen 0 1400x900x24" node paneles.mjs <carpeta de la nave construida> [qué …] [opciones]
 // Viajes: embarcar, atlas, sistema, orbitas, paseo, superficie, universo, vuelo. Sin ninguno, los mira todos (un minuto cada uno).
-// --css añade estilos: para esconder un panel y ver si la cuenta baja.
+// A bordo: vitrina, misiones, bitacora, plano, pausa, reloj, consola, valvula, mensaje, y nada (lo que sale solo, para restarlo).
+//   --mira 8        segundos que se mira después de abrir
+//   --antes 3       segundos en la pantalla de inicio antes de pulsar EMBARCAR, o «ensayos»: hasta que la nave ha ensayado lo que se abre a mano
+//   --espera 14     segundos a bordo antes de abrir nada: los avisos y las recreativas estrenan lo suyo en los primeros
+//   --css "…"       añade estilos: para esconder un panel y ver si la cuenta baja
+//   --fuentes dir   guarda el sombreador de cada programa y dice de qué se sirve: así se sabe qué clase de dibujo es
+//   --foto f.png  --traza f.json  --tam 1280x720        DETALLE=1 en el entorno: cada programa y cada cosa que aparece, con su hora
+// Cada programa lleva quién lo pidió: «de panel» (HTML), «de lienzo» (un canvas 2D) o «al componer» (la tarjeta, al juntar cristales y fundidos).
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
 const requiere = createRequire(import.meta.url), playwright = () => { try { return requiere('playwright'); } catch { return requiere(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } };
 const args = process.argv.slice(2), op = {}; for (let i = 0; i < args.length;) if (args[i].startsWith('--')) op[args[i].slice(2)] = args.splice(i, 2)[1]; else i++;
-const TODOS = ['embarcar', 'atlas', 'sistema', 'orbitas', 'paseo', 'superficie', 'universo', 'vuelo'], RAIZ = path.resolve(args[0] || '.'), VIAJES = args.length > 1 ? args.slice(1) : TODOS, MIRA = +(op.mira || 8), [W, H] = (op.tam || '1280x720').split('x').map(Number);
+const ABORDO = { vitrina: "M.extensiones.logros.abrir('logros')", misiones: "M.extensiones.logros.abrir('misiones')", bitacora: "usa(/holopanel/i)", valvula: "usa(/v[aá]lvula/i)", pausa: "M.pausa.abrir()",
+  plano: "tecla('KeyM')", reloj: "tecla('KeyH')", consola: "usa(/consola del capit/i)", mensaje: "M.hud.toast('La Malkevnia', 'Rumbo fijado')", nada: ';' };
+const TODOS = ['embarcar', 'atlas', 'sistema', 'orbitas', 'paseo', 'superficie', 'universo', 'vuelo'], RAIZ = path.resolve(args[0] || '.'), VIAJES = args.length > 1 ? args.slice(1) : TODOS, MIRA = +(op.mira || 8), ESPERA = +(op.espera || 14), [W, H] = (op.tam || '1280x720').split('x').map(Number);
 if (!fs.existsSync(path.join(RAIZ, 'unificada/capa.js'))) { console.error('Hace falta la carpeta de una nave construida (la que deja construir.py).'); process.exit(2); }
 if (process.platform === 'linux' && !process.env.DISPLAY) { console.error('En Linux hace falta una ventana: xvfb-run -a -s "-screen 0 1400x900x24" node paneles.mjs …'); process.exit(2); }
 
@@ -26,40 +35,55 @@ const antes = () => {
   // Quién aparece y cuándo, para poder decir qué panel ha sido.
   const cosas = (window.__aparece = []), nombre = (e) => (e.id ? '#' + e.id : e.classList?.length ? '.' + [...e.classList].slice(0, 2).join('.') : e.localName), apunta = (e, por) => { if (e.nodeType === 1 && !/^(script|style|link|head|canvas)$/.test(e.localName)) cosas.push([performance.now(), nombre(e), por]); };
   addEventListener('transitionrun', (e) => apunta(e.target, e.propertyName), true); addEventListener('animationstart', (e) => apunta(e.target, 'animación'), true);
-  addEventListener('DOMContentLoaded', () => new MutationObserver((l) => { for (const m of l) if (m.type === 'childList') for (const n of m.addedNodes) apunta(n, 'nuevo'); else apunta(m.target, m.attributeName); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'] }));
+  window.__cajas = []; const esCaja = (n) => n.nodeType === 1 && /^mk-(abordo|muestras)$/.test(n.className);
+  addEventListener('DOMContentLoaded', () => new MutationObserver((l) => { for (const m of l) for (const [q, ns] of [['pone', m.addedNodes], ['quita', m.removedNodes]]) for (const n of ns || []) if (esCaja(n)) window.__cajas.push([performance.now(), q, n.innerText.trim().slice(0, 24).replace(/\s+/g, ' ')]);
+    for (const m of l) if (m.type === 'childList') for (const n of m.addedNodes) apunta(n, 'nuevo'); else apunta(m.target, m.attributeName); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'] }));
 };
-const entrar = async ([viaje, mira]) => {
+const entrar = async ([viaje, mira, abordo]) => {
   const M = window.Malkevnia, espera = (ms) => new Promise((r) => setTimeout(r, ms)); let ok; const listo = new Promise((r) => { ok = r; });
   addEventListener('malkevnia:modeready', () => ok(true), { once: true }); window.__t0 = performance.now(); performance.mark('px-sale');
-  if (viaje === 'embarcar') { document.getElementById('go').click(); ok(true); } else if (viaje === 'atlas') M.exoticos.abrir(); else if (viaje === 'universo') M.openUniverse();
+  if (abordo) { const usa = (re) => globalThis.__N.interact.find((i) => re.test(typeof i.label === 'function' ? i.label() : i.label || '')).run(), tecla = (code) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true })); }; new Function('M', 'usa', 'tecla', abordo)(M, usa, tecla); ok(true); }
+  else if (viaje === 'embarcar') { document.getElementById('go').click(); ok(true); } else if (viaje === 'atlas') M.exoticos.abrir(); else if (viaje === 'universo') M.openUniverse();
   else if (viaje === 'vuelo') globalThis.__N.interact.find((i) => /vuelo libre/i.test(typeof i.label === 'string' ? i.label : ''))?.run(); else M.bus.emit('destino', { modo: viaje, id: null });
-  const bien = await Promise.race([listo, espera(45000)]), cortina = document.getElementById('fade'), tapa = () => (viaje !== 'embarcar' && cortina?.style.opacity > 0.9) || [...document.querySelectorAll('.mkc:not(.mkc-dentro)')].some((e) => !e.classList.contains('mkc-fuera') && getComputedStyle(e).opacity > 0.9 && e.offsetWidth);
+  const bien = await Promise.race([listo, espera(45000)]), cortina = document.getElementById('fade'), tapa = () => !abordo && (viaje !== 'embarcar' && cortina?.style.opacity > 0.9) || !abordo && [...document.querySelectorAll('.mkc:not(.mkc-dentro)')].some((e) => !e.classList.contains('mkc-fuera') && getComputedStyle(e).opacity > 0.9 && e.offsetWidth);
   window.__listo = performance.now(); while (tapa() && performance.now() - window.__listo < 20000) await espera(2); window.__t1 = performance.now(); performance.mark('px-abre'); await espera(mira * 1000); performance.mark('px-fin');
-  return { bien: !!bien, tarda: window.__t1 - window.__t0, listo: window.__listo - window.__t0, aparece: window.__aparece.filter((x) => x[0] >= window.__t0 - 50).map((x) => [x[0] - window.__t1, x[1], x[2]]) };
+  return { abre: performance.timeOrigin + window.__t1, bien: !!bien, tarda: window.__t1 - window.__t0, listo: window.__listo - window.__t0, aparece: window.__aparece.filter((x) => x[0] >= window.__t0 - 50).map((x) => [x[0] - window.__t1, x[1], x[2]]) };
 };
-const programas = (ev) => { // los «shader_compile» de Skia desde que se abre la cortina, con su duración y si fue al pintar un panel o al componer la pantalla
+// Quién pidió un programa, por lo que lo envuelve en la traza: la página (un lienzo 2D), los obreros que pintan el HTML (un panel) o quien junta la pantalla (un fundido, un cristal)
+const de = (pila) => (pila.includes('RendererMainThread') ? 'lienzo' : pila.includes('RendererRasterWorker') ? 'panel' : 'componer');
+const reparto = (l) => ['panel', 'lienzo', 'componer'].map((q) => [q, l.filter((x) => x.de === q).length]).filter((x) => x[1]).map(([q, n]) => `${n} ${q === 'componer' ? 'al componer' : 'de ' + q}`).join(', ');
+const programas = (ev) => { // los «shader_compile» de Skia desde que se abre la cortina, con su duración y quién lo pidió
   const T1 = ev.filter((e) => e.name === 'px-abre').at(-1)?.ts, por = new Map(), pilas = new Map(), sale = [];
   for (const e of ev.filter((e) => e.ts).sort((a, b) => a.ts - b.ts)) {
     const k = e.pid + ':' + e.tid, l = por.get(k) || por.set(k, []).get(k), q = pilas.get(k) || pilas.set(k, []).get(k);
     if (e.ph === 'X') l.push([e.ts, e.ts + (e.dur || 0), e.name]); else if (e.ph === 'B') q.push(e); else if (e.ph === 'E' && q.length) { const b = q.pop(); l.push([b.ts, e.ts, b.name]); }
   }
-  for (const l of por.values()) for (const [a, b, n] of l) if (n === 'shader_compile') sale.push({ t: (a - T1) / 1000, ms: (b - a) / 1000, pinta: l.some(([x, y, m]) => x <= a && y >= b && /DoEndRaster/.test(m)) });
+  for (const l of por.values()) for (const [a, b, n] of l) if (n === 'shader_compile') sale.push({ t: (a - T1) / 1000, ms: (b - a) / 1000, de: de(l.filter(([x, y]) => x <= a && y >= b).map((x) => x[2])) });
   return sale.sort((a, b) => a.t - b.t);
 };
 
+/** Las fuentes de esos programas (con --fuentes), por orden, y de qué datos se sirve cada una: dice qué clase de dibujo es. */
+const fuentes = (dir, abre) => fs.readdirSync(dir).filter((f) => f.endsWith('.essl')).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs - abre, x: fs.readFileSync(path.join(dir, f), 'utf8') })).filter((q) => q.t > 0 && /sk_FragColor/.test(q.x)).sort((a, b) => a.t - b.t)
+  .map((q) => ({ ...q, de: [...new Set((q.x.match(/(uniform|in) (highp|mediump) \w+ \w+/g) || []).map((z) => z.split(' ').at(-1)))].join(' ') }));
+
 const CAT = ['toplevel', 'gpu', 'viz', 'skia.gpu', 'disabled-by-default-skia.shaders', 'blink.user_timing'], s = (ms) => (ms / 1000).toFixed(2).replace('.', ',');
 for (const viaje of VIAJES) {
-  const b = await playwright().chromium.launch({ headless: false, ...(process.platform === 'win32' ? { channel: 'chrome' } : {}), args: [...(process.platform === 'linux' ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--autoplay-policy=no-user-gesture-required'] });
+  const VUELCO = op.fuentes && path.resolve(op.fuentes); if (VUELCO) { fs.rmSync(VUELCO, { recursive: true, force: true }); fs.mkdirSync(VUELCO, { recursive: true }); }
+  const b = await playwright().chromium.launch({ headless: false, ...(VUELCO ? { env: { ...process.env, ANGLE_SHADER_DUMP_PATH: VUELCO } } : {}), ...(process.platform === 'win32' ? { channel: 'chrome' } : {}), args: [...(VUELCO ? ['--enable-angle-features=dumpShaderSource,dump_shader_source', '--disable-gpu-sandbox'] : []), ...(process.platform === 'linux' ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--autoplay-policy=no-user-gesture-required'] });
   try {
     const p = await (await b.newContext({ viewport: { width: W, height: H }, locale: 'es-ES' })).newPage(); await p.route(/googleapis|gstatic|malkevnia\.com/, (r) => r.abort());
     p.on('pageerror', (e) => console.log('   error de la página: ' + e.message.slice(0, 200))); await p.addInitScript(antes); await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?intro=0`, { waitUntil: 'load' });
-    await p.waitForFunction(() => window.Malkevnia?.loaded || window.Malkevnia?.preparada, null, { timeout: 60000 }); await p.evaluate(() => Promise.race([window.Malkevnia.preparada, new Promise((r) => setTimeout(r, 45000))]));
-    if (viaje !== 'embarcar') { await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 45000 }); await p.waitForTimeout(4000); } // ya a bordo, y con sus propios paneles vistos if (op.css) await p.addStyleTag({ content: op.css });
-    await b.startTracing(p, { categories: CAT }); const d = await p.evaluate(entrar, [viaje, MIRA]), crudo = (await b.stopTracing()).toString(); if (op.traza) fs.writeFileSync(op.traza, crudo); if (op.foto) await p.screenshot({ path: op.foto });
+    await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 60000 }); await p.evaluate(() => Promise.race([window.Malkevnia.preparada, new Promise((r) => setTimeout(r, 45000))])); if (op.antes === 'ensayos') await p.waitForFunction(() => { const o = JSON.parse(localStorage.getItem('malkevnia.paneles') || '{}'); return ['abordo', 'vitrina', 'bitacora', 'plano'].every((k) => o[k]); }, null, { timeout: 30000 }).catch(() => console.log('   no ha ensayado todo en 30 s')); await p.waitForTimeout((+op.antes >= 0 ? op.antes : 3) * 1000); // `loaded` llega bastante antes; y nadie pulsa en el mismo instante
+    if (viaje !== 'embarcar') { await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 45000 }); await p.waitForTimeout(ESPERA * 1000); } // ya a bordo, y con sus propios paneles vistos
+    if (op.css) await p.addStyleTag({ content: op.css });
+    await b.startTracing(p, { categories: CAT }); const ens = await p.evaluate(() => ({ cajas: window.__cajas, sabe: localStorage.getItem('malkevnia.paneles') })), d = await p.evaluate(entrar, [viaje, MIRA, ABORDO[viaje]]), crudo = (await b.stopTracing()).toString(); if (op.traza) fs.writeFileSync(op.traza, crudo); if (op.foto) await p.screenshot({ path: op.foto });
     const l = programas(JSON.parse(crudo).traceEvents), vista = l.filter((x) => x.t > 0), suma = (l) => Math.round(l.reduce((n, x) => n + x.ms, 0));
-    console.log(`■ ${viaje}${d.bien ? ` · listo a los ${s(d.listo)} s, y la cortina se abre a los ${s(d.tarda)}` : ' · NO se ha abierto en 45 s'} · detrás de la cortina: ${l.length - vista.length} · a la vista: ${vista.length} programas, ${suma(vista)} ms`);
+    console.log(`■ ${viaje}${d.bien ? ` · listo a los ${s(d.listo)} s, y la cortina se abre a los ${s(d.tarda)}` : ' · NO se ha abierto en 45 s'} · detrás de la cortina: ${l.length - vista.length} · a la vista: ${vista.length} programas${vista.length ? ` (${reparto(vista)})` : ''}, ${suma(vista)} ms`);
+    if (process.env.DETALLE) { const l = []; for (const [t, q, x] of ens.cajas) if (q === 'pone') l.push([t, null, x]); else if (l.length) l.at(-1)[1] = t; console.log('   ensayos: ' + l.map(([a, z, x]) => `«${x}» a los ${s(a)} s, ${z ? Math.round(z - a) + ' ms' : 'sin quitar'}`).join(' · ') + ' · acabados: ' + (Object.keys(JSON.parse(ens.sabe || '{}')).filter((k) => k !== 'version').join(', ') || 'ninguno'));
+      let u = null; for (const x of d.aparece) { const k = Math.round(x[0] / 50) * 50; if (k !== u) { u = k; process.stdout.write(`\n      ${k} ms: `); } process.stdout.write(`${x[1]}(${x[2]}) `); } console.log(""); for (const x of l) console.log("      programa " + Math.round(x.t) + " ms " + x.de + " " + x.ms.toFixed(1)); }
     const golpes = []; for (const x of vista) { const g = golpes.at(-1); if (g && x.t - g.at(-1).t - g.at(-1).ms < 120) g.push(x); else golpes.push([x]); }
-    for (const g of golpes) { const quien = [...new Set(d.aparece.filter(([t]) => t > g[0].t - 160 && t <= g.at(-1).t + 5).map((x) => `${x[1]} (${x[2]})`))]; console.log(`   a los ${s(g[0].t)} s: ${g.length} en ${Math.round(g.at(-1).t + g.at(-1).ms - g[0].t)} ms · ${g.filter((x) => x.pinta).length} al pintar y ${g.filter((x) => !x.pinta).length} al componer${quien.length ? ' · justo antes aparece ' + quien.slice(0, 7).join(', ') + (quien.length > 7 ? ` y ${quien.length - 7} más` : '') : ''}`); }
+    for (const g of golpes) { const quien = [...new Set(d.aparece.filter(([t]) => t > g[0].t - 160 && t <= g.at(-1).t + 5).map((x) => `${x[1]} (${x[2]})`))]; console.log(`   a los ${s(g[0].t)} s: ${g.length} en ${Math.round(g.at(-1).t + g.at(-1).ms - g[0].t)} ms · ${reparto(g)}${quien.length ? ' · justo antes aparece ' + quien.slice(0, 7).join(', ') + (quien.length > 7 ? ` y ${quien.length - 7} más` : '') : ''}`); }
+    if (VUELCO) for (const x of fuentes(VUELCO, d.abre)) console.log(`      fuente a los ${Math.round(x.t)} ms ${x.f} · ${x.de}`);
   } finally { await b.close(); }
 }
 srv.close(); process.exit(0);
