@@ -580,8 +580,8 @@ function startAudio() {
 }
 
 // ============================================================ the universe
-const importOne = (path, base) => import(new URL(path, base).href).then((m) => m.default, (e) => { console.error(path, e); return null; });
-const fetchFiles = (baseUrl) => { const base = baseUrl ? new URL(baseUrl, location.href) : BASE; return Object.fromEntries([['ship', importOne('ship.js', base)], ...ROUTE_IDS.map((id) => [id, importOne('planets/' + id + '.js', base)])]); };
+const importOne = (path, base, pick = (m) => m.default) => import(new URL(path, base).href).then(pick, (e) => { console.error(path, e); return null; });
+const fetchFiles = (baseUrl) => { const base = baseUrl ? new URL(baseUrl, location.href) : BASE; return Object.fromEntries([['ship', importOne('ship.js', base, (m) => m.createShipPorPartes || m.default)], ...ROUTE_IDS.map((id) => [id, importOne('planets/' + id + '.js', base)])]); };
 /** Fetches the ship and the seven worlds without building anything, for a host with a quiet moment before the trip. */
 export const preload = ({ baseUrl } = {}) => Promise.all(Object.values(fetchFiles(baseUrl))).then(() => {});
 
@@ -1233,6 +1233,11 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   });
   // for programs already checked by `linked`: three would ask for their logs again, and wait for each answer
   const unchecked = (fn) => { const d = renderer.debug, was = d.checkShaderErrors; d.checkShaderErrors = false; try { fn(); } catch (e) { console.error('universo', e); } finally { d.checkShaderErrors = was; } };
+  // the painted plates of the ship are a dozen big images: they go to the card one by one while its programs compile, instead of all together with the first picture
+  async function sendImages(object) {
+    const list = new Set(); for (const o of partsOf(object)) for (const m of [o.material].flat()) for (const v of Object.values(m)) if (v?.isCanvasTexture) list.add(v);
+    for (const t of list) { await pause(); if (disposed) return; try { renderer.initTexture(t); } catch (e) { console.warn('universo: imagen', e); } }
+  }
   let stamp = null;
   function drawOnce(o, cam) {
     const { visible, frustumCulled } = o; o.visible = true; o.frustumCulled = false;
@@ -1272,7 +1277,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
   async function advance(s) {
     const j = s.job, seen = running && drawable, hurry = s === stopList[waiting] || s === wanted;
     if (j.submit.length) { submit(s); if (seen) await nap(hurry ? 0 : 60); }
-    else if (j.link.length) { if (linked(j.link[0]) || performance.now() - j.at > 20000) { j.link.shift(); if (!j.link.length && performance.now() - j.at < 1200) j.at = performance.now(); } else await nap(50); }
+    else if (j.link.length) { if (linked(j.link[0]) || performance.now() - j.at > 20000) { j.link.shift(); if (!j.link.length && performance.now() - j.at < 1200) j.at = performance.now(); } else await nap(seen ? 50 : 15); }
     else if (seen && performance.now() - j.at < 250) await nap(60);                         // fresh from the compiler: the driver goes on with its own part for a moment, and drawing now would have to wait for it
     else {
       if (!j.cam) {
@@ -1290,17 +1295,19 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     // all that the first picture needs is launched together, and so is the world that will be flown to first
     const flat = new THREE.PlaneGeometry(2, 2), pane = (m) => new THREE.Mesh(flat, m), alone = [...partsOf(sky.group), dust, tunnel], to = composer.renderTarget2;
     const base = [...launchPrograms(partsOf(sky.nebulaScene()), to), ...launchPrograms(bloom.materials.map(pane), to), ...launchPrograms([pane(lens.material)], null), ...launchPrograms(alone, to)];
-    mark('lanzado'); await build(FIRST); submit(FIRST, true); if (disposed) return;
+    mark('lanzado'); await build(FIRST); await pause(); submit(FIRST, true); if (disposed) return;
     mark('destino'); const makeShip = await files.ship; await Promise.race([lettering, pause(600)]); if (disposed) return;
+    let images = null;
     try {
-      shipApi = makeShip(THREE); const light = shipLight();
+      const made = await makeShip(THREE); if (disposed) { made.object.userData.dispose?.(); return; }
+      shipApi = made; const light = shipLight(); await pause(); if (disposed) return;
       sane(shipApi.object).traverse((o) => { if (o.isLight) o.userData.uv = true; if (o.material?.isMeshStandardMaterial) { o.material.envMap = light; o.material.envMapIntensity = 0.75; } });
-      scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene));
+      scene.add(shipApi.object); base.push(...launchPrograms(partsOf(shipApi.object), to, scene)); images = sendImages(shipApi.object);
     } catch (e) { console.error('ship', e); }
     mark('nave');
     // the others are built while the driver compiles; one that arrives late takes its place in the route then
     let spare = false; const rest = (async () => { for (const s of ROUTE) if (s !== FIRST) { await build(s); if (spare && !travel) submit(s, true); await pause(); } builtOk(); })();
-    await Promise.all([Promise.race([rest, pause(1500)]), whenLinked(base, 15000)]); if (disposed) return;
+    await Promise.all([Promise.race([rest, pause(1500)]), whenLinked(base, 15000), images]); if (disposed) return;
     mark('compilado'); if (EAGER) { spare = true; for (const s of stopList) submit(s, true); }
     sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
     mark('cielo'); drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose(); mark('primer dibujo');

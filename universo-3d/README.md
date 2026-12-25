@@ -9,7 +9,8 @@ Requiere three **0.160.0** importado como `three` y `three/addons/` (importmap d
 
 Ficheros (mantener la estructura relativa; se cargan desde la carpeta de `universo.js`):
 - `universo.js` — motor, interfaz, API
-- `ship.js` — la nave La Malkevnia por fuera (`createShip(THREE)` → `{ object, length, update(dt,t,{speed}) }`)
+- `ship.js` — la nave La Malkevnia por fuera (`createShip(THREE)` → `{ object, length, update(dt,t,{speed}) }`). `createShipPorPartes(THREE)` devuelve una promesa de la
+  misma nave, hecha en tandas de 8 ms para que la página no se pare; es la que usan este módulo y quien la monte detrás de una pantalla de carga
 - `planets/*.js` — thalassa, verdalia, brasa, gelida, opalia, izaro, abismo (contrato en CONTRATO.md)
 - `index.html` — la página independiente; `#izaro` en la dirección abre directamente en ese mundo
 
