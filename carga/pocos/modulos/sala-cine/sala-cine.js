@@ -275,11 +275,15 @@ export function init(opts = {}) {
   let ranAt = -1e9, drawAcc = 1;   // último update() (en ms) y tiempo desde la última vez que se pintó la pantalla
 
   /* ---- materiales ---- */
-  // Terciopelo. El brillo al sesgo lo pone la iluminación de la nave (su tipo «terciopelo»), con el mismo programa que el resto de los muebles.
-  const tela = (color, roughness) => { const m = new THREE.MeshStandardMaterial({ color, roughness }); m.userData.ilumTipo = 'terciopelo'; m.userData.ilumOpc = { terciopelo: 1, normal: 0.8 }; return m; };
+  // Terciopelo: el brillo al sesgo, con su propio color. En la nave lo pone la iluminación con el mismo programa que el resto de los muebles (su tipo
+  // «terciopelo»); suelta, la sala usa el de three, que pide un sombreador entero para las butacas.
+  const tela = (color, roughness, brillo, rugosidad) => {
+    if (!globalThis.Malkevnia) return new THREE.MeshPhysicalMaterial({ color, roughness, sheen: 1, sheenRoughness: rugosidad, sheenColor: new THREE.Color(brillo) });
+    const m = new THREE.MeshStandardMaterial({ color, roughness }); m.userData.ilumTipo = 'terciopelo'; m.userData.ilumOpc = { terciopelo: 2, metalVisto: brillo, normal: 0.8 }; return m;
+  };
   const M = {
-    velvet: track(tela(0x5b3a96, 0.85)),
-    curtain: track(tela(0x452a80, 0.9)),
+    velvet: track(tela(0x3d2266, 0.85, 0xb59bff, 0.45)),
+    curtain: track(tela(0x2a1450, 0.9, 0x9b7bff, 0.5)),
     dark: track(new THREE.MeshStandardMaterial({ color: 0x0d0918, roughness: 0.8, metalness: 0.3 })),
     metal: track(new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.35, metalness: 0.8 })),
     black: track(new THREE.MeshStandardMaterial({ color: 0x030207, roughness: 1 })),

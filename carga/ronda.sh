@@ -20,14 +20,13 @@
 #                  carrete de la esclusa (era físico sin nada de físico), el visor del traje, las butacas del cine, las lunas de las ventanas y los libros.
 #                  El suelo que refleja y los cuadros de mando van juntos en otro, y los dos de la sala de máquinas son uno.
 #                  Con diez (d7d81ee), la primera visita baja entre 1,2 y 1,7 s y volver a entrar tarda lo mismo. Con seis (6b38693), baja entre 1,5 y 2,7.
-#   carga/valla    prueba, encima de carga/pocos: la geometría no se manda a la tarjeta hasta que ha contestado a lo último que se le pidió. No cambia nada
-#                  (6b38693): los parones en ese envío salen de vez en cuando, con ella o sin ella.
 #
-#   carga/letras   prueba, encima de carga/todo: letras.js pide por adelantado también los gruesos de las letras de la casa, Arial y la del camarote. En una
-#                  traza (fc94dcc), una letra pedida en plena compilación paró la página 0,7 s.
+#   carga/letras   prueba, encima de carga/todo: letras.js pide por adelantado también los gruesos de las letras de la casa, Arial, la del camarote y la que va
+#                  al final de cada lista de letras de máquina. En una traza (fc94dcc), una letra pedida en plena compilación paró la página 0,7 s, y con el
+#                  equipo recién encendido (9742994), de 1 a 3 s. Primero se piden los nombres y después los signos, que son los que tardan.
 #
-# Lo que se busca ahora: en una de cada cuatro primeras visitas, con cualquier versión, la imagen se queda parada de 1 a 4 s mientras se compilan los
-# sombreadores, aunque la página siga trabajando. Por eso esta ronda graba trazas de Chrome, y no tiempos. Van ligeras (--ligera): las completas perdían trozos.
+# Cada máquina está recién encendida: las dos primeras visitas van con traza (--ligera, que las completas perdían trozos), para ver si la página sigue esperando
+# por alguna letra cuando Windows aún no tiene ninguna a mano. Después, los tiempos.
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
 # Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
@@ -38,8 +37,12 @@ con="--angle d3d11-warp --nivel ultra --punto"
 nave=$1
 medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
 trazar() { node carga/traza.mjs --nave "$nave" $con "$@"; }
+pocos=$todo+carga/letras+carga/pocos
 case "$2" in
-  arranque-1) trazar --ligera --caso "todo=$todo?intro=0" --veces 9 --hueco 700 ;;
-  arranque-2) trazar --ligera --caso "letras=$todo+carga/letras?intro=0" --veces 9 --hueco 700 ;;
-  intro) trazar --ligera --caso "pocos=$todo+carga/letras+carga/pocos?intro=0" --veces 9 --hueco 700 ;;
+  arranque-*)
+    trazar --ligera --caso "pocos=$pocos?intro=0" --veces 2 --hueco 500
+    medir --caso "todo=$todo?intro=0" --caso "pocos=$pocos?intro=0" --veces 4 --visitas 2 ;;
+  intro)
+    trazar --ligera --caso "pocos=$pocos?intro=1" --veces 2 --hueco 500
+    medir --caso "todo=$todo?intro=1" --caso "pocos=$pocos?intro=1" --veces 4 --visitas 1 ;;
 esac

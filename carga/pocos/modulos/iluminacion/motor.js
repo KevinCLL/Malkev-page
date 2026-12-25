@@ -159,6 +159,9 @@ const LUZ = /* glsl */`
 		#ifdef STANDARD
 			vec3 iD0 = directLight.direction * iDist, iIrr = saturate( dot( geometryNormal, directLight.direction ) ) * iC;
 			reflectedLight.directDiffuse += iIrr * BRDF_Lambert( material.diffuseColor );
+			#ifdef ILUM_VELO
+				iVeloL += directLight.direction * dot( iIrr, vec3( 1.0 ) );
+			#endif
 			#ifdef USE_SHEEN
 				sheenSpecularDirect += iIrr * BRDF_Sheen( directLight.direction, geometryViewDir, geometryNormal, material.sheenColor, material.sheenRoughness );
 			#endif

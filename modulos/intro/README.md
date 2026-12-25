@@ -53,8 +53,10 @@ Qué pasa al pulsar EMBARCAR:
 Además, `montaje.js`:
 
 - enseña la pantalla de carga mientras se abren el universo, el vuelo libre, la lanzadera o cualquier modo de
-  `M.modos.entrar`: sale a los 0,9 s de `mode`, y si el viaje se abre antes no llega a verse. Se queda hasta que la nave abre la
-  cortina (`malkevnia:cortina`, de `unificada/fundido.js`), porque quitarla en `modeready` dejaba un destello entre dos negros;
+  `M.modos.entrar`. Cuándo sale depende de lo que tardó ese viaje la última vez (`localStorage`, clave `malkevnia.tardan`): si
+  pasó de 1,7 s, al medio segundo; si se abre antes, a los 2 s, así que no llega a verse; si no se sabe, a los 1,4 s. Se queda
+  hasta que la nave abre la cortina (`malkevnia:cortina`, de `unificada/fundido.js`), porque quitarla en `modeready` dejaba un
+  destello entre dos negros;
 - añade «Cinemática de arranque» al menú de pausa: cuándo verla y un botón para repetirla (al acabar se vuelve al mismo sitio);
 - guarda los avisos (`M.hud.toast`) que lleguen durante la cinemática y los enseña al aterrizar.
 
@@ -101,7 +103,13 @@ c.paso('cine', 'Sala de proyección'); c.estado('cine', 'listo'); await c.termin
 ```
 
 Más: `track(promesas)`, `attachManager(THREE.LoadingManager)`, `waitForStart({ texto, onStart })` (botón de entrada, sirve de
-gesto para el audio), `addLink(texto, fn)`, y las opciones `indeterminada`, `retardo`, `frases`, `pasos` y `zIndex`.
+gesto para el audio), `addLink(texto, fn)`, y las opciones `indeterminada`, `quieta`, `retardo`, `frases`, `pasos` y `zIndex`.
+
+La `indeterminada` es la de los viajes. Sale mientras la tarjeta gráfica compila los sombreadores del viaje, y cualquier programa
+que Chrome necesitara para pintarla se pondría en esa cola: ni saldría la pantalla ni acabaría antes el viaje. Por eso no lleva
+degradados, sombras ni recortes redondos. El cielo, el título y la luz de la barra son lienzos pintados una vez con el procesador,
+y los mueve el compositor, aunque la página esté ocupada. Lo que se le añada, en color liso. Con la calidad `baja` el cielo está
+quieto (`quieta`): sin tarjeta gráfica, moverlo se lleva entre 0,3 y 0,5 núcleos del procesador, que hacen falta para compilar.
 
 ## Línea de tiempo
 

@@ -109,7 +109,7 @@ export function juntar(m) {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n	if ( uQue.z > 0.5 )' + T.MARCO.replace(DEL_FONDO, 'vIlumMarco') + (raro ? '\n	if ( uInst.x > 0.0 )' + T.INST : ''))
         .replace('#include <transmission_fragment>', '#include <transmission_fragment>\n	if ( uVelo > 0.0 )' + T.FRAG_VELO)
         .replace('#include <opaque_fragment>', LUNA + '\n	#include <opaque_fragment>')
-        .replace('#include <common>', `#include <common>\nuniform vec4 uQue2; uniform vec3 uQue; uniform float uVelo; varying float vIlumMarco;\n${T.MARCO_PARS}\n#define ILUM_OPACO ( uQue2.z > 0.5 )\n#define ILUM_HOJA ( uQue2.w > 0.0 )\n#define ILUM_EMI\n#define ILUM_DETALLE ${d}` + T.FRAG_PARS + (raro ? '\n#define vDibUv vMapUv\nuniform float uTiempoD;' + T.INST_PARS : ''));
+        .replace('#include <common>', `#include <common>\nuniform vec4 uQue2; uniform vec3 uQue; varying float vIlumMarco;${T.VELO_PARS}\n${T.MARCO_PARS}\n#define ILUM_OPACO ( uQue2.z > 0.5 )\n#define ILUM_HOJA ( uQue2.w > 0.0 )\n#define ILUM_EMI\n#define ILUM_DETALLE ${d}` + T.FRAG_PARS + (raro ? '\n#define vDibUv vMapUv\nuniform float uTiempoD;' + T.INST_PARS : ''));
       r.parches.get('motor').fn(shader, renderer, m);
     },
   };

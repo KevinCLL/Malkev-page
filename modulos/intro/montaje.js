@@ -20,6 +20,7 @@ const MODOS = {
   paseo: ['Paseo espacial', 'Comprobando el traje…'],
   sistema: ['Cartografía estelar', 'Desplegando la carta…'],
   orbitas: ['Planetario', 'Poniendo los planetas en órbita…'],
+  atlas: ['Atlas de mundos exóticos', 'Abriendo el catálogo…'],
 };
 // La nave avisa con modeready en estos tres; en los demás solo si los abre M.modos.entrar (crea .mk-modo)
 const AVISAN = new Set(['universo', 'vuelo', 'superficie']);
@@ -67,22 +68,31 @@ export default async function montar(M) {
 }
 
 // ------------------------------------------------------------ pantalla de carga de los modos a pantalla completa
+// Cuánto tarda en salir depende de lo que tardó ese viaje la última vez: en uno que se abre enseguida saldría como un destello entre dos negros.
+const TARDAN = 'malkevnia.tardan', leer = () => { try { return JSON.parse(localStorage.getItem(TARDAN)) || {}; } catch { return {}; } };
+const retardoDe = (viaje) => { const ms = leer()[viaje]; return !ms ? 1400 : ms < 1700 ? 2000 : 500; };
+const apuntar = (viaje, ms) => { try { localStorage.setItem(TARDAN, JSON.stringify({ ...leer(), [viaje]: Math.round(ms) })); } catch { /* sin guardar */ } };
+
 function vigilarModos(M) {
   if (!M.bus?.on) return () => {};
-  let carga = null, tope = 0;
+  let carga = null, tope = 0, abriendo = null;
   const cerrar = (duracion = 650) => { clearTimeout(tope); const c = carga; carga = null; c?.hide({ duracion }); };
   const offModo = M.bus.on('mode', (d) => {
     const modo = d?.mode || 'nave';
-    cerrar(300);
+    cerrar(300); abriendo = null;
     if (modo === 'nave' || modo === 'intro' || modo === 'xr') return;
+    const este = abriendo = { modo, t: performance.now() };
+    queueMicrotask(() => { if (abriendo === este) sacar(modo, d); });   // M.modos.entrar cuelga su .mk-modo justo después de avisar
+  });
+  const sacar = (modo, d) => {
     if (!AVISAN.has(modo) && !document.querySelector('.mk-modo')) return;   // nadie diría cuándo quitarla
     const [titulo, texto] = MODOS[modo] || ['Un momento', 'Preparando…'];
     const planeta = d.id ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
-    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: 900 });
+    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: retardoDe(modo) });
     tope = setTimeout(cerrar, 25000);
-  });
+  };
   const offListo = M.bus.on('modeready', () => { if (carga && getComputedStyle(carga.el).visibility === 'hidden') cerrar(0); });
-  const alAbrir = () => cerrar(); addEventListener('malkevnia:cortina', alAbrir);
+  const alAbrir = () => { cerrar(); if (abriendo) apuntar(abriendo.modo, performance.now() - abriendo.t); abriendo = null; }; addEventListener('malkevnia:cortina', alAbrir);
   return () => { offModo?.(); offListo?.(); removeEventListener('malkevnia:cortina', alAbrir); cerrar(0); };
 }
 

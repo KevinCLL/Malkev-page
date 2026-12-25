@@ -9,20 +9,25 @@
 // llame igual, y para él cada grueso es otra pregunta.
 const SISTEMA = 'system-ui, sans-serif', LATINO = 'Aa09ÁÉÍÓÚÑáéíóúñü·°—’…', SIGNOS = '★✦✕◆▲▼◀▶−→↗₂Ωマンガゴドボラルンー世紀少年漫画만화';
 const LETRAS = [
+  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, SIGNOS], ['400 700', 'sans-serif', SIGNOS], ['400 500 600 700', 'ui-monospace, Consolas, monospace', SIGNOS],
+  ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', SIGNOS],
+  ['400 700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', SIGNOS],
+  ['400 600', '"DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"DejaVu Sans", sans-serif', ''],
+  ['italic 300 400', `"Segoe UI", ${SISTEMA}`, ''], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
+  ['300 500 600 800 900', 'sans-serif', ''], ['italic 400 600', 'sans-serif', ''], ['300 400 500 600 700 800', 'monospace', ''], ['italic 400 600', 'monospace', ''],
   ...['Orbitron', '"Exo 2"', '"JetBrains Mono"', 'VT323', 'Jura', 'Inter', '"IBM Plex Mono"'].map(f => ['400', `${f}, sans-serif`, SIGNOS]),
   ['500 600 700 800 900', 'Orbitron, sans-serif', ''], ['300 500 600 700 800', '"Exo 2", sans-serif', ''], ['italic 300 400', '"Exo 2", sans-serif', ''], ['500 600 700', '"JetBrains Mono", sans-serif', ''],
   ['600 700', '"Caveat del camarote", sans-serif', ''],
-  ['300 400 500 600 700 800 900', `"Segoe UI", ${SISTEMA}`, SIGNOS], ['italic 300 400', `"Segoe UI", ${SISTEMA}`, ''], ['400 700', 'sans-serif', SIGNOS], ['300 500 600 800 900', 'sans-serif', ''], ['italic 400 600', 'sans-serif', ''],
-  ['400 500 600 700', 'ui-monospace, Consolas, monospace', SIGNOS], ['300 400 500 600 700 800', 'monospace', ''], ['italic 400 600', 'monospace', ''], ['400 600', '"Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace', SIGNOS], ['400 600', '"DejaVu Sans", sans-serif', ''],
-  ['400 600 700', 'Georgia, "Times New Roman", "Noto Serif", serif', SIGNOS], ['italic 400', 'Georgia, serif', ''], ['600 700', '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', ''],
-  ['400 700', '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, "Malgun Gothic", "Noto Sans CJK JP", sans-serif', SIGNOS],
 ];
 
+// Primero el nombre de cada letra, que es lo que las salas piden antes, y después los signos: para cada uno que no traiga la nuestra, Windows repasa
+// varias letras suyas, y en un ordenador recién encendido son de 30 a 190 ms cada vez.
 function pedir(letras, latino) {
   const g = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true }), t = performance.now();
-  for (const [pesos, familias, signos] of letras) {
+  for (const conSignos of [false, true]) for (const [pesos, familias, signos] of letras) {
+    if (conSignos && !signos) continue;
     const [, italica, lista] = pesos.match(/^(italic )?(.*)$/);
-    for (const peso of lista.split(' ')) { g.font = `${italica || ''}${peso} 20px ${familias}`; g.measureText(latino + signos); }
+    for (const peso of lista.split(' ')) { g.font = `${italica || ''}${peso} 20px ${familias}`; g.measureText(conSignos ? signos : latino); }
   }
   return performance.now() - t;
 }
