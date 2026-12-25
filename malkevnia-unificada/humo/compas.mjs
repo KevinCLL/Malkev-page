@@ -3,15 +3,15 @@
 //   node humo/compas.mjs
 import { acompasar } from '../unificada/compas.js';
 
-/** Pantallas `[[hz, segundos], …]`, una detrás de otra. `tarda(i)`: lo que le cuesta a la página el fotograma i, en ms. `tiembla`: cuánto baila la hora, en ms. */
-function pantalla(tramos, tarda, { tope = true, tiembla = .1 } = {}) {
+/** Pantallas `[[hz, segundos], …]`, una detrás de otra. `tarda(i)`: lo que le cuesta a la página el fotograma i, en ms. `tiembla`: cuánto baila la hora, en ms. `decimas`: a cuántas décimas se redondea. */
+function pantalla(tramos, tarda, { tope = true, tiembla = .1, decimas = 1 } = {}) {
   if (typeof tramos === 'number') tramos = [[tramos, 12]];
   let numero = 0, ahora = 0, pedidos = new Map(), i = 0; const pedir = f => { pedidos.set(++numero, f); return numero; }, r = acompasar(pedir, n => pedidos.delete(n), tope), salen = [];
   let hechos; const dibujar = t => { hechos.push(t); ahora += tarda(i++); r.pedir(dibujar); }; r.pedir(dibujar);
   for (const [hz, s] of tramos) {
     const P = 1000 / hz, ini = ahora, l = []; hechos = [];
     while (ahora < ini + s * 1000) {
-      const k = Math.floor((ahora - ini) / P + 1e-6) + 1, t = Math.round((ini + k * P + (Math.random() - .5) * 2 * tiembla) * 10) / 10; ahora = ini + k * P;
+      const k = Math.floor((ahora - ini) / P + 1e-6) + 1, t = Math.round((ini + k * P + (Math.random() - .5) * 2 * tiembla) * 10 / decimas) * decimas / 10; ahora = ini + k * P;
       const n = hechos.length, tanda = pedidos; pedidos = new Map(); for (const f of tanda.values()) f(t);
       if (hechos.length > n) l.push(k);
     }
@@ -28,6 +28,8 @@ for (const tiembla of [.1, .4, .8]) for (const [hz, fps] of TOCA) {
   if (tiembla > .4 && hz > 360) continue;      // ahí la hora baila casi medio paso: no hay quien lo mida
   dice(Math.abs(p.fps - fps) <= (tiembla > .4 ? 5 : va ? 1 : 2) && p.igual >= (tiembla > .4 ? 90 : 99) && p.rapida === va && (!va || tiembla > .4 || p.hz === hz), `${hz} Hz ±${tiembla} ms, fotogramas de 1,5 ms: ${p.fps} por segundo, ${p.igual} % al mismo paso${p.hz ? `, dice ${p.hz} Hz` : ''}`);
 }
+// Firefox: la hora, en milisegundos enteros
+for (const [hz, fps] of TOCA.filter(q => q[0] <= 360)) { const [p] = pantalla(hz, ligero, { decimas: 10 }); dice(Math.abs(p.fps - fps) <= 5 && p.igual >= 97 && p.rapida === hz >= 240, `${hz} Hz con la hora en ms enteros: ${p.fps} por segundo, ${p.igual} % al mismo paso${p.hz ? `, dice ${p.hz} Hz` : ''}`); }
 // lo que pasa en un ordenador de verdad: fotogramas de entre 2 y 7 ms
 for (const [hz, tiembla] of [[360, .1], [360, .5], [240, .5]]) {
   const [con] = pantalla(hz, al_azar(2, 7), { tiembla }), [sin] = pantalla(hz, al_azar(2, 7), { tope: false, tiembla });

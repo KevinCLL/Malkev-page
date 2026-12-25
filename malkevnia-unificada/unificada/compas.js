@@ -22,14 +22,17 @@ export function acompasar(pedir, cancelar, tope = !/[?&]tope=0/.test(globalThis.
     if (rapida || !tope || t === antes) return;
     if (t - antes < duda) cortos++;
     antes = t; if (++vistos < VENTANA) return;
-    rapida = cortos > CORTOS; vistos = cortos = seguidos = 0;
+    if (cortos > CORTOS) { rapida = true; espera = DUDA; muestras = []; dura = seguidos = 0; }
+    vistos = cortos = 0;
   }
   function medir(d) {
     if (muestras.push(d) < MUESTRAS) return;
-    const m = muestras.sort((a, b) => a - b).slice(MUESTRAS / 4, MUESTRAS * 3 / 4), nuevo = m.reduce((a, b) => a + b) / m.length; muestras = [];
+    // la media de los que se parecen al de en medio: Firefox da la hora en milisegundos enteros, y a 360 Hz los cuenta de 2 y de 3
+    const medio = muestras.sort((a, b) => a - b)[MUESTRAS / 2], m = muestras.filter(x => x > medio / 2 && x < medio * 1.5), nuevo = m.reduce((a, b) => a + b, 0) / (m.length || 1); muestras = [];
+    if (!(nuevo > 0)) return;
     dura = Math.abs(nuevo / dura - 1) < .15 ? dura + (nuevo - dura) / 4 : nuevo;      // la misma pantalla, cada vez con más tino; u otra
     const n = Math.floor(META / dura + .25);
-    if (n < 2) { rapida = false; duda = dura * .85; espera = DUDA; }                  // no es rápida: que no se vuelva a mirar por lo mismo
+    if (n < 2) { rapida = false; duda = Math.min(dura * .85, 4.7); }                  // no es rápida: que no se vuelva a mirar por lo mismo
     else espera = (n - .5) * dura;                                                    // a medio camino entre el paso que se salta y el que toca
   }
   const seguir = () => { if (!pedido && cola.size) { pedido = true; pedir(paso); } };
@@ -37,7 +40,7 @@ export function acompasar(pedir, cancelar, tope = !/[?&]tope=0/.test(globalThis.
     pedido = false;
     if (saltado) { medir(t - saltado); saltado = 0; }
     if (rapida && t - dibujado < espera) { saltado = t; seguidos = 0; return seguir(); }
-    if (++seguidos > OCIOSO) { rapida = false; duda = espera = DUDA; }
+    if (++seguidos > OCIOSO) { rapida = false; duda = DUDA; }
     dibujado = t; tanda = cola; cola = new Map();
     for (const [n, f] of tanda) { tanda.delete(n); try { f(t); } catch (e) { reportError(e); } }   // como el navegador: si uno falla, los demás siguen
     tanda = null; seguir();
