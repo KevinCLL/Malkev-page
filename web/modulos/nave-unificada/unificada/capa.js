@@ -298,9 +298,11 @@ export default async function capa(N) {
   // en ordenador la pausa llega al soltar el ratón (Esc con el puntero capturado). Si el navegador o el visor no
   // dejan capturarlo (modo «arrastra para mirar»), Esc no hacía nada: aquí abre la pausa igualmente
   let tModal = 0;
-  setInterval(() => { if (hayModal()) tModal = performance.now(); }, 200);
-  addEventListener('keydown', e => {
-    if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450) return;
+  // La pantalla de inicio no cuenta: Esc no la cierra, y se perdía el de quien lo pulsa nada más embarcar
+  setInterval(() => { if (!visible($('start')) && hayModal()) tModal = performance.now(); }, 200);
+  addEventListener('keydown', async e => {
+    if (e.code !== 'Escape' || e.defaultPrevented || document.pointerLockElement || performance.now() - tModal < 450 || (deIda() && !e.isTrusted)) return;   // los que manda ir.js para despejar no son del jugador
+    while (deIda()) await wait(40);   // aún en negro (ir.js): la pausa sale al llegar a la sala, y si iba a un viaje no sale
     pausa.abrir();
   });
   // la E que te sienta a la consola pone el foco en su línea de órdenes, y esa misma «e» acababa escrita allí

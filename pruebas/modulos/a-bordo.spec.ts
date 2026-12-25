@@ -27,6 +27,7 @@ declare global {
   interface Window {
     /** La rejilla del suelo a la que se llega andando desde donde se embarca. */
     __suelo: [number, number][];
+    pulsarEsc: () => Promise<void>;
     __nave: {
       player: { x: number; z: number; yaw: number; pitch: number };
       hits: (x: number, z: number) => boolean;
@@ -39,6 +40,7 @@ declare global {
       camera: { updateMatrixWorld: () => void; position: { y: number } };
       extensiones: { camarote: { camarote: Camarote } };
       logros: { toast: (aviso: { titulo: string; texto: string; ms: number }) => void };
+      preparada: Promise<unknown>;
       setRender: (pintar: () => void) => void;
       teleport: (x: number, z: number, yaw: number) => void;
     };
@@ -55,17 +57,22 @@ test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 0.2 });
 test.describe.configure({ timeout: 300_000 }); // andar por toda la nave lleva un minuto, y en las máquinas de GitHub hasta cargarla tarda más
 test.skip(() => process.platform === 'win32', 'No se pinta nada: es lo mismo en todos los sistemas.');
 
+const sinPintar = () => {
+  const { Malkevnia: M } = window;
+  M.setRender(() => {
+    M.scene.updateMatrixWorld();
+    M.camera.updateMatrixWorld();
+  });
+};
+
 async function aBordo(page: Page): Promise<Fallos> {
   await page.addInitScript(sinCandado);
   const fallos = vigilarFallos(page);
   await page.goto('/modulos/nave-unificada/index.html?intro=0');
   await embarcar(page);
+  await page.evaluate(sinPintar);
   await page.evaluate(() => {
     const { Malkevnia: M, __nave: N } = window;
-    M.setRender(() => {
-      M.scene.updateMatrixWorld();
-      M.camera.updateMatrixWorld();
-    });
     // Un aviso de logro que no se va: tiene que apartarse de todo lo que se abra.
     M.logros.toast({ titulo: 'Aviso de prueba', texto: 'Se queda puesto hasta el final.', ms: 600_000 });
     // Una puerta cerrada no deja pasar, pero se abre al acercarse: mientras se mide el suelo cuentan como tal.
@@ -213,4 +220,24 @@ test('todo lo del camarote se usa andando y se deja con Esc', async ({ page }) =
     await expect.soft.poll(() => page.evaluate(rotulo), { message: `mirando «${etiqueta}» se ofrece otra cosa` }).toBe(etiqueta);
     await usar(page, fallos, etiqueta);
   }
+});
+
+// Con tarjeta gráfica se llega en 50 ms, y quien embarca sin querer pulsa Esc en el acto: durante medio segundo la nave no le hacía caso.
+test('Esc nada más embarcar abre la pausa', async ({ page }) => {
+  await page.addInitScript(sinCandado);
+  await page.exposeFunction('pulsarEsc', () => page.keyboard.press('Escape'));
+  await page.goto('/modulos/nave-unificada/index.html?intro=0#sala=biblioteca');
+  await page.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 180_000 });
+  await page.evaluate(() => window.Malkevnia.preparada);
+  await page.evaluate(sinPintar);
+  await page.evaluate(() => {
+    const inicio = document.querySelector<HTMLElement>('#start')!;
+    new MutationObserver((_, yo) => {
+      if (!inicio.hidden) return;
+      yo.disconnect();
+      void window.pulsarEsc();
+    }).observe(inicio, { attributes: true });
+  });
+  await page.getByRole('button', { name: /^EMBARCAR/ }).click();
+  await expect(page.locator('#pause')).toBeVisible();
 });
