@@ -192,6 +192,45 @@ jobs:
           path: pruebas/informe
           retention-days: 14
 
+  # Temporal: la nave en Firefox y en el motor de Safari
+  otros:
+    name: Temporal · ${{ matrix.navegador }} · ${{ matrix.sistema }} · ${{ matrix.parte }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 1/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 2/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: macos-latest, navegador: webkit, motor: webkit, parte: 3/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: macos-latest, navegador: iphone, motor: webkit, parte: 1/2, cuales: humo-webgl }
+          - { sistema: macos-latest, navegador: iphone, motor: webkit, parte: 2/2, cuales: humo-webgl }
+          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 1/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 2/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: ubuntu-latest, navegador: firefox, motor: firefox, parte: 3/3, cuales: humo-webgl nave-viva a-bordo cine }
+          - { sistema: windows-latest, navegador: firefox, motor: firefox, parte: 1/2, cuales: humo-webgl nave-viva }
+          - { sistema: windows-latest, navegador: firefox, motor: firefox, parte: 2/2, cuales: humo-webgl nave-viva }
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 30
+    env:
+      FUENTE: json
+      NAVEGADOR: ${{ matrix.navegador }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: false
+      - run: npx playwright install --with-deps ${{ matrix.motor }}
+        working-directory: pruebas
+      - run: npx playwright test --project=modulos ${{ matrix.cuales }} --shard=${{ matrix.parte }} --retries=0 --trace off
+        working-directory: pruebas
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: temporal-${{ matrix.navegador }}-${{ matrix.sistema }}-${{ strategy.job-index }}
+          path: pruebas/informe
+          retention-days: 3
+
   lighthouse:
     name: Lighthouse de la portada
     runs-on: ubuntu-latest

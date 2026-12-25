@@ -16,6 +16,12 @@ import {
 
 const CI = !!process.env.CI;
 const WINDOWS = process.platform === 'win32';
+/** NAVEGADOR=firefox, webkit (el motor de Safari) o iphone: las pruebas 3D en otro navegador. Sin nada, en Chromium. */
+const OTRO = {
+  firefox: { ...devices['Desktop Firefox'], viewport: { width: 960, height: 540 }, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, ...(WINDOWS && { 'webgl.angle.force-warp': true }) } } },
+  webkit: { ...devices['Desktop Safari'], viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 },
+  iphone: { ...devices['iPhone 15'], deviceScaleFactor: 1 },
+}[process.env.NAVEGADOR ?? ''];
 
 if (!existsSync(join(DIR_WEB, 'dist', 'server', 'entry.mjs'))) {
   throw new Error('Falta la build de la web: ejecuta `npm ci && npm run build` en web/ antes de las pruebas.');
@@ -109,7 +115,7 @@ export default defineConfig({
       // SwiftShader ya usa todos los núcleos: de una en una. En el CI se reparten entre máquinas con --shard.
       workers: 1,
       timeout: 180_000,
-      use: {
+      use: OTRO ? { ...OTRO, trace: 'off', screenshot: 'only-on-failure' } : {
         ...devices['Desktop Chrome'],
         // Menos píxeles que pintar por software: una ventana pequeña y, como con el zoom del navegador al 50 %, a la mitad
         // de resolución. Si la página no da abasto, cada pregunta que le hace la prueba espera a que acabe un fotograma.
