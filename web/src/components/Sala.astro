@@ -2,7 +2,7 @@
 import Nave from '../layouts/Nave.astro';
 import Marco from './Marco.astro';
 import { sala as buscarSala } from '../lib/salas';
-import { montaje } from '../lib/modulos';
+import { conVersion, montaje } from '../lib/modulos';
 
 /**
  * Esqueleto común de una sala. Monta lo que le toque (ver montaje()): la nave unificada
@@ -16,17 +16,18 @@ import { montaje } from '../lib/modulos';
 interface Props { slug: string }
 const s = buscarSala(Astro.props.slug);
 const m = montaje(s);
+const src = m ? conVersion(m.src) : '';
 ---
 {m ? (
   <Nave titulo={s.nombre} descripcion={s.resumen} sala={s.slug} inmersivo cabecera={!m.unificada}>
     <h1 class="solo-lectores">{s.nombre}</h1>
     {m.unificada && (
       <div id="nave-viva" slot="nave" data-nave={s.nave}>
-        <Marco src={m.src} titulo={s.nombre} />
+        <Marco {src} titulo={s.nombre} />
         <a class="volver panel" href="/">◂ Puente</a>
       </div>
     )}
-    {!m.unificada && <Marco src={m.src} titulo={s.nombre} class="suelto" />}
+    {!m.unificada && <Marco {src} titulo={s.nombre} class="suelto" />}
     {!m.unificada && <script>import '../scripts/modulo-suelto';</script>}
   </Nave>
 ) : (

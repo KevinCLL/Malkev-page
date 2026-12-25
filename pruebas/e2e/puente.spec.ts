@@ -67,7 +67,7 @@ test.describe('Puente de mando', () => {
       Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
       Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
     });
-    await page.route('**/modulos/nave-unificada/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>La nave</title>' }));
+    await page.route('**/nave-unificada/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>La nave</title>' }));
     const nave = page.locator('#nave-viva iframe');
     const pases = (n?: string) => page.evaluate((x) => { if (x) localStorage.setItem('malkevnia.pases', x); return localStorage.getItem('malkevnia.pases'); }, n);
     const niAlRato = async () => {

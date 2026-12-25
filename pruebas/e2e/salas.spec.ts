@@ -25,7 +25,7 @@ for (const s of salas.filter((x) => x.slug !== 'puente' && !(x.slug === 'consola
     const esperado = montajeEsperado(s);
     const marco = page.locator('iframe.modulo');
     if (esperado) {
-      await expect(marco).toHaveAttribute('src', esperado);
+      expect((await marco.getAttribute('src'))!.replace(/\/~\w{12}\//, '/')).toBe(esperado);
       await expect(marco).toHaveAttribute('title', s.nombre);
       await expect(marco).toBeVisible();
       // Y la página del módulo existe de verdad en el servidor
@@ -69,16 +69,34 @@ test('no falta en web/modulos/ nada de lo que montan las salas', () => {
   expect(vacias, 'salas en obras porque no está su módulo: npm run modulos:sync').toEqual([]);
 });
 
-test('una versión nueva de la nave se ve al momento, y lo que no cambia no se descarga otra vez', async ({ request }) => {
-  const url = '/modulos/nave-unificada/index.html';
-  const res = await request.get(url);
-  expect(res.status()).toBe(200);
-  expect(res.headers()['cache-control'], 'el navegador pregunta cada vez').toBe('no-cache');
-  expect((await request.get(url, { headers: { 'If-None-Match': res.headers()['etag'] } })).status()).toBe(304);
+/** Lo que le dice la web al navegador que haga con un fichero de modulos/ cuando lo guarda. */
+const PARA_SIEMPRE = 'public, max-age=31536000, immutable';
+const PREGUNTA = 'no-cache';
+
+test('el navegador guarda la nave para siempre, y una versión nueva se ve al momento', async ({ request }) => {
+  const nave = (await (await request.get('/nave')).text()).match(/<iframe[^>]* src="([^"#]+)/)![1];
+  expect(nave, 'la versión va en la dirección, y con ella en la de todo lo que pide').toMatch(/^\/modulos\/~\w{12}\/nave-unificada\/index\.html$/);
+  expect((await request.get(nave)).headers()['cache-control']).toBe(PARA_SIEMPRE);
+  expect((await request.get(new URL('integracion.js', `http://nave${nave}`).pathname)).headers()['cache-control']).toBe(PARA_SIEMPRE);
+
+  // Sin versión, o con la de una página abierta desde antes de ponerla al día, el navegador pregunta cada vez.
+  for (const url of ['/modulos/nave-unificada/index.html', nave.replace(/~\w+/, '~deantes')]) {
+    const res = await request.get(url);
+    expect(res.status(), url).toBe(200);
+    expect(res.headers()['cache-control'], url).toBe(PREGUNTA);
+    expect((await request.get(url, { headers: { 'If-None-Match': res.headers()['etag'] } })).status(), url).toBe(304);
+  }
+
+  // Y por lo que sale de la consola también, haya contestado ella o el fichero de la nave.
+  for (const datos of ['datos/filmoteca.js', 'modulos/libreria-3d/libreria-datos.js', 'modulos/kallax-3d/kallax-data.js', 'modulos/ordenador-abordo/datos-base.js', 'modulos/bitacora/posts.json']) {
+    const res = await request.get(nave.replace('index.html', datos));
+    expect(res.status(), datos).toBe(200);
+    expect(res.headers()['cache-control'], datos).toBe(PREGUNTA);
+  }
 });
 
 test('los módulos no dejan salir de su carpeta', async ({ request }) => {
-  for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2f..%2fpackage.json', '/modulos/nave-unificada/%2e%2e/%2e%2e/package.json']) {
+  for (const ruta of ['/modulos/%2e%2e/package.json', '/modulos/..%2f..%2fpackage.json', '/modulos/nave-unificada/%2e%2e/%2e%2e/package.json', '/modulos/~1/%2e%2e/%2e%2e/package.json', '/modulos/~1/..%2f..%2fpackage.json']) {
     const res = await request.get(ruta);
     expect(res.status(), ruta).toBe(404);
     expect(await res.text(), ruta).not.toContain('"dependencies"');

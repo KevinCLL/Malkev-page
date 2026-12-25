@@ -391,10 +391,11 @@ const FICHEROS = new Map([
   ['modulos/ordenador-abordo/datos-base.js', inventario],
 ]);
 
-/** El fichero de datos de la nave con lo que hay ahora en la consola. Null si no es uno de ellos o si vale el de la build. */
-export async function coleccionDeLaNave(rel: string): Promise<string | null> {
-  const contestar = hayCatalogo && FICHEROS.get(rel);
-  if (!contestar) return null;
+/** El fichero de datos de la nave con lo que hay ahora en la consola. Null si vale el de la build, e indefinido si no es uno de ellos. */
+export async function coleccionDeLaNave(rel: string): Promise<string | null | undefined> {
+  const contestar = FICHEROS.get(rel);
+  if (!contestar) return undefined;
+  if (!hayCatalogo) return null;
   try {
     return await contestar();
   } catch (e) {
