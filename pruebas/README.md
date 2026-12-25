@@ -103,6 +103,12 @@ núcleos los pinta en otro hilo (`unificada/grabadora.js`), y un fallo ahí no d
 letra. Las máquinas del CI tienen cuatro, así que en esta prueba, y en Linux en todas, el navegador dice tener ocho
 (`lib/prueba3d.ts`). En las demás de Windows dice la verdad: se prueban los dos caminos. Con `NUCLEOS=0`, en Linux también.
 
+`puertas.spec.ts` pinta cada puerta dos veces, la segunda con las piezas en el orden contrario. Si cambia algún punto, es que dos piezas
+ocupan el mismo sitio y parpadean al pasar.
+
+`tarjeta.spec.ts` le quita el 3D a la página, como cuando se reinicia la tarjeta gráfica. En un ordenador la nave tiene que seguir donde
+estaba. En un móvil, que gasta menos memoria porque suelta las imágenes ya pintadas, se vuelve a cargar en la misma sala.
+
 `compas.spec.ts` prueba el paso que la nave se marca en pantallas de 240 Hz o más (`unificada/compas.js`). El navegador de las pruebas
 va siempre a 60, así que usa uno de mentira: con él se ve que dibuja siempre igual de seguido y que nada la deja parada.
 

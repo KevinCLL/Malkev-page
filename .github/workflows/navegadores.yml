@@ -27,7 +27,7 @@ defaults:
 env:
   ASTRO_TELEMETRY_DISABLED: 1
   FUENTE: json
-  TODO: humo-webgl nave-viva a-bordo cine arranque
+  TODO: humo-webgl nave-viva a-bordo cine arranque tarjeta
 
 jobs:
   nave:
