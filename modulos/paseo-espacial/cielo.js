@@ -102,7 +102,7 @@ export function crearHorno(renderer) {
           pinta(rt, caras > 1 ? c : 0, mat, x, y, Math.min(tesela, W - x), Math.min(tesela, H - y)); k++; if (++van < caben && k < n) continue;
           await turno(tapado > 0); avance?.(k / n);
           const t = performance.now(), ms = t - t0, cada = ms / van;   // crecen mientras salgan más baratas juntas: es que lo que se paga es la espera
-          caben = !tapado ? 1 : ms < 25 || cada < antes * .7 ? Math.min(32, caben * 2) : ms > 80 ? Math.max(1, caben >> 1) : caben; antes = cada; van = 0; t0 = t;
+          caben = !tapado ? 1 : ms < 25 || (ms < 120 && cada < antes * .7) ? Math.min(32, caben * 2) : ms > 80 ? Math.max(1, caben >> 1) : caben; antes = cada; van = 0; t0 = t;
         }
       }
       if (rt.texture.generateMipmaps) { gl.activeTexture(gl.TEXTURE0); const props = renderer.properties.get(rt.texture), tipo = caras > 1 ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D; if (props.__webglTexture) { renderer.state.bindTexture(tipo, props.__webglTexture); gl.generateMipmap(tipo); renderer.state.unbindTexture(); } }

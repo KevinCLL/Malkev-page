@@ -3,6 +3,8 @@
 #   visitas-N   la última nave construida (la de la rama claude/ci-tests-oiy0tm) tal cual y con el módulo de esta rama, con la primera visita y la segunda de cada una, tras un rato en la esclusa
 #   directo-N   lo mismo saliendo nada más llegar a la esclusa, como desde el enlace del paseo
 #   vuelo-N     lo mismo al tomar los mandos en el puente, para el vuelo libre
+#   quieto-N    sin salir: qué se para en los primeros 40 s a bordo, en la esclusa
+# En los viajes se mide también la vuelta.
 # En las pares va antes la que está puesta: lo primero que se mide en una máquina recién encendida sale peor. Las trazas quedan en t/trazas.
 set -u
 cd "$(dirname "$0")"; AQUI=$PWD; export ANGLE=${ANGLE:-d3d11-warp} NODE_NO_WARNINGS=1; T=t; mkdir -p $T/fuente   # rutas relativas: Git Bash solo traduce la primera de una lista
@@ -11,7 +13,8 @@ cd "$(dirname "$0")"; AQUI=$PWD; export ANGLE=${ANGLE:-d3d11-warp} NODE_NO_WARNI
 mv $T/fuente $T/como-esta; cp -r $T/como-esta $T/nueva; cp ../../*.js $T/nueva/modulos/paseo-espacial/; cp ../../../vuelo-libre/*.js $T/nueva/modulos/vuelo-libre/; head -2 $T/como-esta/version.json
 case "$1" in *[02468]) NAVES=$T/como-esta,$T/nueva ;; *) NAVES=$T/nueva,$T/como-esta ;; esac
 case "$1" in
-  visitas-*) node entrada.mjs $NAVES --tam 640x360 --espera 8 --ligera --adelanto --detalle --traza $T/trazas ;;
-  directo-*) node entrada.mjs $NAVES --tam 640x360 --espera 0.3 --ligera --detalle --traza $T/trazas ;;
-  vuelo-*) node entrada.mjs $NAVES --viaje vuelo --tam 640x360 --espera 4 --ligera --detalle --traza $T/trazas ;;
+  visitas-*) node entrada.mjs $NAVES --tam 640x360 --espera 8 --ligera --adelanto --volver --detalle --traza $T/trazas ;;
+  directo-*) node entrada.mjs $NAVES --tam 640x360 --espera 0.3 --ligera --volver --detalle --traza $T/trazas ;;
+  vuelo-*) node entrada.mjs $NAVES --viaje vuelo --tam 640x360 --espera 4 --ligera --volver --detalle --traza $T/trazas ;;
+  quieto-*) node entrada.mjs $T/como-esta --viaje nada --tam 640x360 --espera 0.3 --mira 40 --ligera --detalle --traza $T/trazas ;;
 esac

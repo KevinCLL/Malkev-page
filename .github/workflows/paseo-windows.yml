@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [vuelo-1, vuelo-2, vuelo-3, vuelo-4, visitas-1, visitas-2]
+        parte: [vuelo-1, vuelo-2, visitas-1, visitas-2, quieto-1, quieto-2]
     defaults:
       run:
         shell: bash

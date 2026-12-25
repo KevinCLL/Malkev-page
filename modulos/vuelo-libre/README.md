@@ -39,7 +39,7 @@ const vuelo = init(canvas, {
   adaptar: true,                 // la resolución interna se adapta a lo que aguanta el equipo
 });
 
-await vuelo.preparado;  // todo compilado, estrenado y horneado, sin parar la página: ya se puede enseñar. Hasta entonces no pinta
+await vuelo.preparado;  // todo compilado, estrenado y horneado, sin parar la página: ya se puede enseñar. Hasta entonces no pinta, y cuenta con que hay una cortina delante
 vuelo.preview();  // renderiza la escena sin dar el control (fondo de una pantalla de inicio)
 vuelo.start();    // da el control al jugador y arranca el bucle (llamar tras un gesto del usuario, por el audio)
 vuelo.stop();     // detiene el bucle
