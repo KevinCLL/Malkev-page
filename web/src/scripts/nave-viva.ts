@@ -233,7 +233,8 @@ const PASES = 'malkevnia.pases';
 function pases(n?: number) {
   try {
     if (n !== undefined) localStorage.setItem(PASES, String(n));
-    const quedan = localStorage.getItem(PASES);
+    // Quien embarcó antes de que se contaran, o ha traído su diario de otro navegador, tiene el logro de haber embarcado.
+    const quedan = localStorage.getItem(PASES) ?? (localStorage.getItem('malkevnia.logros.v1')?.includes('"toma-de-guardia"') ? 3 : null);
     return quedan === null ? null : Number(quedan);
   } catch {
     return null; // sin almacenamiento es siempre la primera vez
