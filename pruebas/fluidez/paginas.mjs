@@ -1,7 +1,7 @@
 // Lo que se espera al pasear por la web: del clic en una sala de la portada a estar dentro, y de una página a otra con la nave ya
 // cargada. Y si la portada se para mientras la nave se carga detrás.
 //
-//   npm run paginas                                   http://localhost:4480, en una ventana: unos seis minutos
+//   npm run paginas                                   http://localhost:4480, en una ventana: unos siete minutos
 //   npm run paginas -- --web http://…  --ventaja 0,0.5,2  --portada 2,5  --sin-ventana  --pantalla 1920x1080  --calidad ultra
 //
 // «Ventaja» son los segundos que el visitante deja el ratón puesto en la sala antes de pulsar: la nave empieza a cargarse a los
@@ -41,7 +41,7 @@ function sondas(preset) {
 /** Sigue a la nave desde la página de fuera hasta que se está en `sala` (o en el viaje `modo`), y embarca si hace falta. */
 const llegar = (p, { ruta, sala, modo }, desde) => p.evaluate(async ({ ruta, sala, modo, desde }) => {
   const r = {}, ya = () => Math.round(performance.now() - desde), limite = desde + 240_000;
-  let conocido = false, lista = 0;
+  let conocido = false, lista = 0, esperada;
   try { conocido = localStorage.getItem('malkevnia.pases') !== null; } catch {}
   while (performance.now() < limite) {
     const marco = document.querySelector('#nave-viva iframe, iframe.modulo'), caja = marco?.closest('#nave-viva'), w = marco?.contentWindow, M = w?.Malkevnia;
@@ -50,7 +50,7 @@ const llegar = (p, { ruta, sala, modo }, desde) => p.evaluate(async ({ ruta, sal
       const go = w.document?.getElementById('go'), inicio = w.document?.getElementById('start');
       if (M?.modos && go && !inicio.hidden && /^EMBARCAR/.test(go.textContent) && !go.disabled && !r.boton) {
         // A quien ya ha embarcado alguna vez lo embarca la web en cuanto la nave está lista. Solo se pulsa si medio segundo después sigue ahí el botón.
-        if (conocido && !lista && M.preparada && (await Promise.race([M.preparada.then(() => true), false]))) lista = performance.now();
+        if (conocido && M.preparada && esperada !== M) (esperada = M).preparada.then(() => { lista = performance.now(); });
         if (!conocido || (lista && performance.now() - lista > 500)) { r.boton = ya(); go.click(); }
       }
       if (M?.modos && inicio?.hidden) {
@@ -83,6 +83,8 @@ const PASEO = [
 const lista = (t) => t.split(',').filter(Boolean).map(Number);
 const CASOS = [{ caso: 'sin ratón' }, ...lista(op.ventaja).map((x) => ({ caso: `${x} s`, raton: true, segundos: x })), ...lista(op.portada).map((x) => ({ caso: `portada ${x} s`, segundos: x }))];
 const entradas = [], paseo = [];
+/** Cada cosa se cuenta al medirla: son varios minutos, y si una se atasca se ve cuál. */
+const va = (que, r) => console.log(`${que}: ${r.dentro == null ? 'NO LLEGA en cuatro minutos' : `dentro en ${s(r.dentro)} s`}`);
 for (const { caso, raton, segundos } of CASOS) {
   const perfil = mkdtempSync(join(tmpdir(), 'malkevnia-paginas-'));
   for (let v = 1; v <= Number(op.visitas); v++) {
@@ -102,15 +104,19 @@ for (const { caso, raton, segundos } of CASOS) {
       [peor, suma, quieta] = await p.evaluate(() => [Math.max(0, ...window.__largas), window.__largas.reduce((a, x) => a + x, 0), Math.max(0, ...window.__latidos.slice(1).map((x, i) => x - window.__latidos[i]))]);
     }
     const r = await llegar(p, PASEO[0], await elegir(PASEO[0].ruta));
+    va(`${caso}, visita ${v}`, r);
     entradas.push({ ventaja: caso, visita: v, 'sala a la vista s': s(r.vista), 'EMBARCAR s': r.dentro != null && r.boton == null ? 'sola' : s(r.boton), 'dentro s': s(r.dentro), 'peor fotograma al llegar ms': r.peor, 'portada: peor parón ms': Math.round(peor), 'portada: parada en total s': s(suma), 'portada: peor fotograma ms': Math.round(quieta) });
     if (raton && segundos === 0) for (const d of PASEO.slice(1)) {
       await p.evaluate(() => document.querySelector('a[href="/"]').click());
       await p.waitForFunction(() => location.pathname === '/' && document.querySelector('main a[href="/atlas"]'));
       await p.waitForTimeout(1500);
       const x = await llegar(p, d, await elegir(d.ruta));
+      va(`  ${d.nombre}`, x);
       paseo.push({ visita: v, paso: d.nombre, 'a la vista s': s(x.vista), 'dentro s': s(x.dentro), 'peor fotograma al llegar ms': x.peor });
     }
     if (errores.length) console.log(`errores con ventaja ${caso}, visita ${v}:`, [...new Set(errores)]);
+    // Chrome guarda el código compilado cuando la página se queda tranquila: cerrada antes, la visita siguiente carga más despacio de lo normal.
+    if (v < Number(op.visitas)) await p.waitForTimeout(8000);
     await c.close();
   }
   borrarPerfil(perfil);
