@@ -31,7 +31,7 @@ const mundo = {
 // Recortar con el borde suave, que en un hilo `clip()` no sabe: lo que va dentro se pinta aparte, en un lienzo del tamaño de su caja, y al acabar se
 // le quita lo que cae fuera de la silueta y se pone encima. Con lo que se pinta sin mezclas raras sale lo mismo que recortando (la grabadora no
 // manda lo demás).
-const regla = new OffscreenCanvas(1, 1).getContext('2d'), aparte = [], siluetas = [];
+const regla = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }), aparte = [], siluetas = [];
 class Aparte {
   constructor() { const g = this.g = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }), { setTransform, resetTransform } = g; g.setTransform = (a, b, c, d, e, f) => setTransform.call(g, a, b, c, d, e - this.x, f - this.y); g.resetTransform = () => setTransform.call(g, 1, 0, 0, 1, -this.x, -this.y); g.solo = () => resetTransform.call(g); }
   abre(x, y, w, h) { this.x = x; this.y = y; this.g.canvas.width = w; this.g.canvas.height = h; this.g.resetTransform(); return this.g; }
@@ -57,12 +57,14 @@ function entregar(id, ultima) {
 }
 
 let cola = Promise.resolve(), actual = null;
-self.onmessage = ({ data }) => { cola = cola?.then(() => (data.medir ? medir(data.medir) : pintar(data))).catch(e => { cola = null; self.postMessage({ error: String(e?.message || e) }); }); };
+self.onmessage = ({ data }) => { cola = cola?.then(() => (data.fin ? vaciar() : data.medir ? medir(data.medir) : pintar(data))).catch(e => { cola = null; self.postMessage({ error: String(e?.message || e) }); }); };
 /** Lo que mide cada texto con cada letra, para la próxima visita. */
 async function medir(l) {
   await Promise.all(l.map(([k, t]) => self.fonts.load(k.slice(k.indexOf('|') + 1), [...new Set(t.join(''))].join('')).catch(() => {})));
   self.postMessage({ anchos: l.map(([k, t]) => { const c = k.indexOf('|'); regla.letterSpacing = k.slice(0, c) || '0px'; regla.font = k.slice(c + 1); return [k, t.map(x => [x, regla.measureText(x).width])]; }) });
 }
+/** Ya no hace falta: se queda abierto un rato (aparcar, en grabadora.js), pero sin nada dentro. */
+function vaciar() { for (const id of [...lienzos.keys()]) olvidar(id); cosas.clear(); caminos.clear(); pedidas.clear(); textos.length = aparte.length = siluetas.length = 0; actual = quien = null; }
 const pedidas = new Map();   // cada letra, con todo lo que se ha escrito con ella: si llega otro tipo, se vuelven a mirar todas
 async function pintar({ n, textos: t, cosas: c, letras, hojas: h, caras }) {
   for (const a of caras) cara(...a); for (const u of h) hojas.push(hoja(u)); for (const x of t) textos.push(x); for (const [id, x] of c) cosas.set(id, x);

@@ -1,5 +1,5 @@
 // El idioma en el que se apuntan los dibujos 2D (grabadora.js): una fila de números, con cada orden seguida de los suyos.
-// Lo leen los dos lados: el hilo que pinta (taller-hilo.js) y la página, cuando un dibujo hace falta ya y hay que repetirlo aquí.
+// Lo leen los dos lados: el hilo que pinta (pintor.js) y la página, cuando un dibujo hace falta ya y hay que repetirlo aquí.
 
 /** Órdenes que se apuntan tal cual: el método y cuántos números lleva. */
 const METODOS = [

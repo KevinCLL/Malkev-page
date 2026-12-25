@@ -1,7 +1,7 @@
 // ¿Pinta el hilo de la grabadora (unificada/grabadora.js) lo mismo que la página? A cada lienzo que se apunta se le pone un gemelo que se pinta como
 // siempre, y al acabar la carga se comparan los dos punto por punto. Dice también cuántos se tuvieron que hacer en la página, y por qué.
 //
-//   node carga/doble.mjs --nave <carpeta> [--encima carga/grab] [--angle d3d11-warp] [--salida carpeta]
+//   node carga/doble.mjs --nave <carpeta> [--encima carga/grab] [--hilos 3] [--angle d3d11-warp] [--salida carpeta]
 //
 // De los que más cambian guarda una foto ampliada de los tres trozos con más diferencia: como siempre, en el hilo y la resta (por ocho).
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { servir } from './servidor.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { values: op } = parseArgs({ options: { nave: { type: 'string' }, encima: { type: 'string', default: '' }, angle: { type: 'string' }, puerto: { type: 'string', default: '4700' }, salida: { type: 'string', default: 'medidas-carga' } } });
+const { values: op } = parseArgs({ options: { nave: { type: 'string' }, encima: { type: 'string', default: '' }, hilos: { type: 'string', default: '' }, angle: { type: 'string' }, puerto: { type: 'string', default: '4700' }, salida: { type: 'string', default: 'medidas-carga' } } });
 const windows = process.platform === 'win32', salida = path.resolve(op.salida); fs.mkdirSync(salida, { recursive: true }); await servir(op.nave, +op.puerto, { encima: op.encima.split('+').filter(Boolean) });
 const args = ['--ignore-gpu-blocklist', ...(op.angle ? [`--use-angle=${op.angle}`] : windows ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-angle-features=enableParallelCompileAndLink'])];
 let b; for (const channel of windows ? ['chrome', 'msedge', undefined] : [undefined]) try { b = await chromium.launch({ args, channel }); break; } catch (e) { if (!channel) throw e; }
@@ -48,7 +48,7 @@ await p.addInitScript(() => {
   } });
 });
 await p.addInitScript({ path: path.join(import.meta.dirname, 'sonda.js') });
-await p.goto(`http://localhost:${op.puerto}/index.html?intro=0&grabadora=1`); await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 240_000 });
+await p.goto(`http://localhost:${op.puerto}/index.html?intro=0&grabadora=1${op.hilos ? `&pintores=${op.hilos}` : ''}`); await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 240_000 });
 const r = await p.evaluate(async () => {
   await window.Malkevnia.preparada; const G = window.MALKEVNIA_GRABADORA; if (!G) return null; await Promise.race([G.acabar(), new Promise((r) => setTimeout(r, 30_000))]);
   const PEDIR = Object.getPrototypeOf(document.createElement('canvas')).getContext, l = []; let px = 0, iguales = 0;

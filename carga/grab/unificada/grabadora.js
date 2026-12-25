@@ -1,16 +1,19 @@
-// La grabadora: mientras la nave carga, lo que los módulos dibujan en lienzos 2D se apunta aquí y lo pinta otro hilo (pintor.js).
+// La grabadora: mientras la nave carga, lo que los módulos dibujan en lienzos 2D se apunta aquí y lo pintan otros hilos (pintor.js).
 //
-// La nave tiene unos novecientos lienzos con rótulos, pantallas y carteles. Hechos en la página la paran tres veces: al dibujarlos, al acabar el
+// La nave tiene cientos de lienzos con rótulos, pantallas y carteles. Hechos en la página la paran tres veces: al dibujarlos, al acabar el
 // turno (que es cuando el navegador los pinta de verdad) y al mandarlos a la tarjeta (les quita el alfa multiplicado y les da la vuelta, píxel a
 // píxel). Era una cuarta parte de lo que la página trabaja en la carga. Ahora cada orden se apunta como unos pocos números (trazos.js) y del hilo
 // vuelven los píxeles tal como los quiere la tarjeta. Los módulos no se enteran: su contexto se porta como el de siempre.
+//
+// Con núcleos de sobra pintan varios hilos. Cada lienzo es siempre del mismo, porque sus órdenes van en fila; lo que se copia de un lienzo de otro
+// hilo se pinta en la página y se le manda hecho, que casi nunca hace falta.
 //
 // Quien necesite un dibujo en el momento (leer sus píxeles, ponerlo en la página, copiarlo a un lienzo normal) lo tiene: `aqui()` lo deja hecho en su
 // lienzo, con los píxeles del hilo si han llegado o repitiendo lo apuntado. Desde entonces ese lienzo es uno normal. Pasa lo mismo con lo que no se
 // sabe apuntar, y con todos si el hilo falla. Al acabar la carga se cierra: lo que se dibuja a bordo se hace como siempre.
 import { NUMEROS, TEXTOS, DEGRADADOS, O, largo, ejecutar } from './trazos.js';
 
-const BLOQUE = 1 << 16, LLENO = BLOQUE - 160, QUIETO = 400, PEQUENO = 300e3;
+const BLOQUE = 1 << 16, LLENO = BLOQUE - 160, QUIETO = 400, PEQUENO = 300e3, NUMERO = 400;   // NUMERO: hacer lo que dice un número cuesta como mandar esos puntos
 const INICIAL = {
   lineWidth: 1, globalAlpha: 1, shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0, miterLimit: 10, lineDashOffset: 0, imageSmoothingEnabled: true,
   fillStyle: '#000000', strokeStyle: '#000000', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', lineCap: 'butt', lineJoin: 'miter', shadowColor: 'rgba(0, 0, 0, 0)', globalCompositeOperation: 'source-over', letterSpacing: '0px', filter: 'none',
@@ -26,73 +29,94 @@ export function abrirGrabadora() {
   const PC = globalThis.CanvasRenderingContext2D?.prototype, PL = globalThis.HTMLCanvasElement?.prototype;
   // Solo en los navegadores hechos con Chromium, que son donde se ha comprobado que el hilo pinta lo mismo que la página, punto por punto. Y solo si
   // le sobra un núcleo: con cuatro, los sombreadores los ocupan todos y se esperaba más al hilo de lo que se ahorra la página. Con ?grabadora=1, siempre.
-  const mando = new URLSearchParams(location.search).get('grabadora');
-  if (!PC || !PL || !navigator.userAgentData || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || mando === '0' || (mando !== '1' && !(navigator.hardwareConcurrency > 4))) return null;
+  const url = new URLSearchParams(location.search), mando = url.get('grabadora'), nucleos = navigator.hardwareConcurrency || 1, cuantos = +url.get('pintores') || (nucleos > 11 ? 3 : nucleos > 7 ? 2 : 1);
+  if (!PC || !PL || !navigator.userAgentData || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || mando === '0' || (mando !== '1' && nucleos < 5)) return null;
   const PEDIR = PL.getContext, REPETIR = PC.createPattern, deLienzo = new WeakMap(), nuevo = () => PEDIR.call(document.createElement('canvas'), '2d', { willReadFrequently: true });
-  const vivas = new Map(), esperando = new Map(), oyentes = [], cuenta = { lienzos: 0, vueltas: 0, aqui: {} };   // las que se apuntan; las pedidas al hilo; quién aguarda a que lleguen
+  const vivas = new Map(), esperando = new Map(), oyentes = [], cuenta = { hilos: cuantos, lienzos: 0, vueltas: 0, traidos: 0, mudados: 0, aqui: {} };   // las que se apuntan; las pedidas a su hilo; quién aguarda a que lleguen
   const guardadas = new Set(); let cerrada = false, roto = false, recogida = false, siguiente = 1, reloj = performance.now(), pedido = false, ronda = 0;
 
-  /* --- el hilo --- */
-  let hilo;
+  /* --- los hilos --- */
+  const hilos = [];
   try {
-    hilo = new Worker(new URL('./pintor.js', import.meta.url), { type: 'module' });
-    hilo.onmessage = ({ data: d }) => (d.error ? rendirse(d.error) : d.anchos ? guardar(d.anchos) : recibir(d)); hilo.onerror = e => { e.preventDefault?.(); rendirse(e.message || 'el hilo no arranca'); };
-  } catch (e) { console.warn('grabadora', e); return null; }
-  /** Si el hilo no puede, la página pinta lo que haga falta cuando haga falta: lo apuntado sigue aquí. */
-  function rendirse(e) { if (roto) return; roto = cerrada = true; console.warn('grabadora: se pinta en la página.', e); hilo.terminate(); vivas.clear(); esperando.clear(); avisar(); }
+    for (let k = 0; k < cuantos; k++) {
+      const w = new Worker(new URL('./pintor.js', import.meta.url), { type: 'module' });
+      w.onmessage = ({ data: d }) => (d.error ? rendirse(d.error) : d.anchos ? guardar(d.anchos) : recibir(d)); w.onerror = e => { e.preventDefault?.(); rendirse(e.message || 'el hilo no arranca'); };
+      hilos.push({ w, marca: 1 << k, n: new Float64Array(BLOQUE), i: 0, enviado: 0, envio: 0, debe: 0, textos: 0, caras: 0, hojas: 0, nuevas: [], letras: new Map(), conocidas: new Map(), traidos: new Map() });
+    }
+  } catch (e) { console.warn('grabadora', e); for (const h of hilos) h.w.terminate(); return null; }
+  /** Si un hilo no puede, la página pinta lo que haga falta cuando haga falta: lo apuntado sigue aquí. */
+  function rendirse(e) { if (roto) return; roto = cerrada = true; console.warn('grabadora: se pinta en la página.', e); vivas.clear(); esperando.clear(); avisar(); aparcar(); }
   function avisar() {
     if (!cerrada || esperando.size) return; for (const f of oyentes.splice(0)) f(); if (recogida || roto) return; recogida = true;
-    // han vuelto todos: ni el hilo ni lo apuntado hacen falta ya
+    // han vuelto todos: ni los hilos ni lo apuntado hacen falta ya. Un patrón sí: hay módulos que se lo guardan para a bordo
+    for (const c of cosas) if (c instanceof Patron) c.nativa();
     for (const g of guardadas) if (!g._.real) { if (delicada(g._)) aqui(g, 'a medio dibujar'); else g._.tramos = null; }
-    if (!medir()) hilo.terminate(); guardadas.clear(); cosas.length = textos.length = 0; sitio.clear(); b = n = null; for (const [x, cierrala] of prestadas) if (cierrala) CERRAR.call(x); prestadas.clear();
+    if (!medir()) aparcar(); guardadas.clear(); cosas.length = textos.length = 0; sitio.clear(); n = null; for (const h of hilos) h.n = null; for (const [x, cierrala] of prestadas) if (cierrala) CERRAR.call(x); prestadas.clear();
+  }
+  /** Cerrar un hilo que ha pintado lienzos deja la página parada hasta que la tarjeta contesta, y si está compilando son segundos. Se quedan abiertos, sin nada dentro, hasta que nadie la mire. */
+  function aparcar() {
+    for (const h of hilos) h.w.postMessage({ fin: true });
+    const fuera = () => { if (!document.hidden) return; document.removeEventListener('visibilitychange', fuera); for (const h of hilos) h.w.terminate(); }; document.addEventListener('visibilitychange', fuera); fuera();
   }
 
-  /* --- apuntar: una fila de números por bloques. Cada lienzo recuerda qué tramos son suyos --- */
-  let b, n, i, enviado, desde = 0, actual = null;
-  const textos = [], sitio = new Map(), cosas = [], nuevas = []; let textosEnviados = 0, letras = new Map(), envio = 0;
-  const bloque = () => { b = n = new Float64Array(BLOQUE); i = enviado = desde = 0; }; bloque();
-  const cierra = () => { if (actual && i > desde) actual._.tramos.push(b, desde, i); desde = i; };
-  const cabe = () => { if (i > LLENO) { enviar(); bloque(); } if (!pedido) { pedido = true; canal.port2.postMessage(0); } };
+  /* --- apuntar: cada hilo tiene su fila de números, por bloques, y cada lienzo recuerda qué tramos son suyos --- */
+  let [H] = hilos, { n } = H, i = 0, enviado = 0, desde = 0, actual = null;   // la fila donde se está escribiendo
+  const textos = [], sitio = new Map(), cosas = [];
+  const cierra = () => { if (actual && i > desde) actual._.tramos.push(n, desde, i); desde = i; };
+  /** Lo que se apunte desde ahora va en la fila de ese hilo. */
+  function usa(h) { cierra(); if (h === H) return; Object.assign(H, { n, i, enviado }); H = h; ({ n, i, enviado } = h); desde = i; actual = null; }
+  const cabe = () => { if (i > LLENO) { enviar(); n = new Float64Array(BLOQUE); i = enviado = desde = 0; } if (!pedido) { pedido = true; canal.port2.postMessage(0); } };
   /** Lo que viene ahora es del lienzo de `g`. */
-  function cambia(g) { cierra(); cabe(); n[i++] = O.LIENZO; n[i++] = g._.id; actual = g; desde = i; g._.ultima = reloj; vivas.set(g._.id, g); }
-  /** Una orden que no es de ningún lienzo. */
-  function suelta(k, ...a) { cierra(); cabe(); n[i++] = k; for (const x of a) n[i++] = x; actual = null; desde = i; }
+  function cambia(g) { usa(g._.h); cabe(); n[i++] = O.LIENZO; n[i++] = g._.id; actual = g; desde = i; g._.ultima = reloj; vivas.set(g._.id, g); }
+  /** Órdenes que no son de ningún lienzo. */
+  function suelta(h, ...a) { usa(h); cabe(); for (const x of a) n[i++] = x; actual = null; desde = i; }
+  /** El hilo con menos encargos. Uno pequeño que nace mientras se dibuja otro suele ser para copiarlo en él, y va con ese. */
+  const paraQuien = ({ width, height }) => (actual && pedido && width * height <= 65536 ? H : hilos.reduce((a, h) => (h.debe < a.debe ? h : a)));
+  /** Aún no se ha dibujado nada en él: puede irse con otro. */
+  const vacio = g => !g._.tramos.length && (g !== actual || i === desde);
+  function muda(g, h) { const _ = g._, { width: w, height: k } = _.c; if (h === _.h) return; cuenta.mudados++; suelta(_.h, O.OLVIDA, _.id); _.h.debe -= w * k; _.h = h; h.debe += w * k; suelta(h, O.TAMANO, _.id, w, k); }
+  /** Un lienzo de otro hilo, tal como estaba en esa marca, para el de ahora: se pinta aquí y se le manda. Da su número allí. */
+  function traer(m) {
+    const clave = [m.de._.id, m.inicio, m.fin].join(); let id = H.traidos.get(clave); if (id) return id; const h = H; cuenta.traidos++; h.traidos.set(clave, id = siguiente++); if (!m.w || !m.h) { suelta(h, O.TAMANO, id, m.w, m.h); return id; }
+    const x = new OffscreenCanvas(m.w, m.h); x.getContext('2d', { willReadFrequently: true }).drawImage(copia(m), 0, 0); const foto = x.transferToImageBitmap(), k = cosas.push(foto) - 1; h.nuevas.push([k, foto]);
+    suelta(h, O.TAMANO, id, m.w, m.h, O.LIENZO, id, O.IMAGEN, 0, k, k, 2, 0, 0); return id;
+  }
   const texto = t => { let k = sitio.get(t); if (k === undefined) sitio.set(t, k = textos.push(t) - 1); return k; };
   /** Las letras las necesitan el hilo, antes de pintar con ellas, y la página, para cuando pinte a bordo. El tamaño da igual: se piden una vez por cada tipo. */
   function conLetra(f, t) {
-    let l = conocidas.get(f), faltan = ''; if (!l) { const tipo = f.replace(/[\d.]+px/, '20px'); l = conocidas.get(tipo); if (!l) conocidas.set(tipo, l = { tipo, hay: new Set() }); conocidas.set(f, l); }
+    const { conocidas, letras } = H; let l = conocidas.get(f), faltan = ''; if (!l) { const tipo = f.replace(/[\d.]+px/, '20px'); l = conocidas.get(tipo); if (!l) conocidas.set(tipo, l = { tipo, hay: new Set() }); conocidas.set(f, l); }
     for (const c of t) if (!l.hay.has(c)) { l.hay.add(c); faltan += c; } if (faltan) letras.set(l.tipo, (letras.get(l.tipo) || '') + faltan);
   }
-  const conocidas = new Map(), hojas = new Set(), caras = [];
+  const hojas = new Set(), caras = [], direcciones = [];   // las hojas ya miradas; y lo que cada hilo tiene que saber de ellas
   /**
-   * Los tipos de letra de las hojas de estilo que hayan llegado. Al hilo van las mismas reglas que tiene la página, que así las dos usan los mismos ficheros:
+   * Los tipos de letra de las hojas de estilo que hayan llegado. A los hilos van las mismas reglas que tiene la página, que así las dos usan los mismos ficheros:
    * Google no siempre da los mismos. Si una hoja no se deja leer va su dirección, y con otra distinta de la de la página: el navegador guarda una
    * sola respuesta por dirección, y la suya no vale para un hilo.
    */
-  function hojasNuevas() {
-    const sueltas = [];
+  function mirarHojas() {
     for (const h of document.styleSheets) {
       if (hojas.has(h)) continue; hojas.add(h); let reglas = null; try { reglas = h.cssRules; } catch { /* de otro sitio y sin permiso */ }
-      if (!reglas) { if (/fonts\.googleapis\.com\/css2/.test(h.href)) sueltas.push(h.href.replace('display=swap', 'display=block')); continue; }
+      if (!reglas) { if (/fonts\.googleapis\.com\/css2/.test(h.href)) direcciones.push(h.href.replace('display=swap', 'display=block')); continue; }
       for (const r of reglas) if (r instanceof CSSFontFaceRule) { const dice = k => r.style.getPropertyValue(k); caras.push([dice('font-family').replace(/["']/g, ''), dice('src').replace(/url\("?([^")]+)"?\)/g, (_, u) => `url("${new URL(u, h.href || document.baseURI)}")`), Object.fromEntries(Object.entries(DE_CARA).map(([k, p]) => [k, dice(p)]).filter(([, v]) => v))]); }
     }
-    return sueltas;
   }
-  const primeras = hojasNuevas(), firmaLetras = [...primeras, ...caras.map(c => c[1])].join();
-  hilo.postMessage({ n: new Float64Array(0), textos: [], cosas: [], letras: [], hojas: primeras, caras: caras.splice(0) });   // para que las tenga cuando llegue el primer texto
-  // las que algún módulo trae dentro también le hacen falta al hilo
+  const manda = (h, n) => { h.w.postMessage({ n, textos: textos.slice(h.textos), cosas: h.nuevas.splice(0), letras: [...h.letras], hojas: direcciones.slice(h.hojas), caras: caras.slice(h.caras) }, [n.buffer]); h.textos = textos.length; h.hojas = direcciones.length; h.caras = caras.length; };
+  mirarHojas(); const firmaLetras = [...direcciones, ...caras.map(c => c[1])].join(); for (const h of hilos) manda(h, new Float64Array(0));   // para que las tengan cuando llegue el primer texto
+  // las que algún módulo trae dentro también les hacen falta
   const suyas = new WeakMap(), CARA = globalThis.FontFace, PONER = FontFaceSet.prototype.add;
   globalThis.FontFace = class FontFace extends CARA { constructor(...a) { super(...a); suyas.set(this, a); } };
   FontFaceSet.prototype.add = function (c) { const a = suyas.get(c); if (a && !cerrada && this === document.fonts) { caras.push(a); recordada(...a); } return PONER.call(this, c); };
 
   /* --- mandar: al acabar cada turno, lo que haya de nuevo --- */
-  const canal = new MessageChannel(); canal.port1.onmessage = () => { pedido = false; reloj = performance.now(); enviar(); if (!ronda && vivas.size && !cerrada) ronda = setTimeout(vigilar, 100); };
+  const canal = new MessageChannel(); canal.port1.onmessage = () => { pedido = false; reloj = performance.now(); enviarTodo(); if (!ronda && vivas.size && !cerrada) ronda = setTimeout(vigilar, 100); };
+  /** Lo que haya de nuevo en la fila de ahora. */
   function enviar() {
     if (roto || i === enviado) return;
-    const trozo = n.slice(enviado, i); enviado = i; envio++;
-    try { hilo.postMessage({ n: trozo, textos: textos.slice(textosEnviados), cosas: nuevas.splice(0), letras: [...letras], hojas: hojasNuevas(), caras: caras.splice(0) }, [trozo.buffer]); } catch (e) { return rendirse(e); } textosEnviados = textos.length;
-    for (const [f, t] of letras) document.fonts?.load(f, t).catch(() => {}); letras.clear();
+    const trozo = n.slice(enviado, i); enviado = i; H.envio++; H.debe += trozo.length * NUMERO; mirarHojas();
+    try { manda(H, trozo); } catch (e) { return rendirse(e); }
+    for (const [f, t] of H.letras) document.fonts?.load(f, t).catch(() => {}); H.letras.clear();
   }
+  const enviarTodo = () => { for (const h of hilos) if (h === H || h.i !== h.enviado) { usa(h); enviar(); } };
   /** El lienzo que lleva un rato quieto está acabado: sus píxeles pueden ir viniendo. Los que se copian en otros se dejan para el final. */
   function vigilar() {
     ronda = 0; if (cerrada) return; reloj = performance.now();
@@ -100,7 +124,7 @@ export function abrirGrabadora() {
     if (vivas.size) ronda = setTimeout(vigilar, 100);
   }
   /** Se piden sus píxeles. El hilo se queda con los pequeños, por si hacen de sello en otro dibujo. */
-  function pide(g) { const _ = g._; if (_.e.suaves) return void aqui(g, 'con un recorte abierto'); vivas.delete(_.id); esperando.set(_.id, g); _.pedida = true; _.sigue = _.c.width * _.c.height <= PEQUENO; suelta(O.ENTREGA, _.id, _.sigue ? 0 : 1); }
+  function pide(g) { const _ = g._; if (_.e.suaves) return void aqui(g, 'con un recorte abierto'); vivas.delete(_.id); esperando.set(_.id, g); _.pedida = true; _.sigue = _.c.width * _.c.height <= PEQUENO; suelta(_.h, O.ENTREGA, _.id, _.sigue ? 0 : 1); }
   function recibir({ id, w, h, pixeles }) {
     const g = esperando.get(id); if (!g) return; const _ = g._; esperando.delete(id); cuenta.vueltas++;
     _.foto = { w, h, d: new Uint8Array(pixeles), vuelta: true }; if (!_.sigue && !_.fuente && !delicada(_)) _.tramos = null; else guardadas.add(g);
@@ -114,10 +138,10 @@ export function abrirGrabadora() {
   function recordada(familia, o) { const b = typeof o === 'string' ? null : new Uint8Array(o.buffer || o), v = b ? b.reduce((s, x, k) => (s + x * (k % 251 + 1)) % 1e9, b.length) : o; if (propias[familia] === v) return; propias[familia] = v; for (const k of [...anchos.keys()]) if (k.includes(familia)) anchos.delete(k); }
   /** La letra con la que se mide, si no lleva nada raro. */
   const comoMide = e => { if (e.comoMide === undefined) e.comoMide = RARAS.every(k => e[k] === INICIAL[k]) ? `${e.letterSpacing === '0px' ? '' : e.letterSpacing}|${e.font}` : null; return e.comoMide; };
-  /** Al acabar la carga, el hilo, que tiene todas las letras, mide lo que no se sabía. */
-  function medir() { if (!sinSaber.size) return false; try { hilo.postMessage({ medir: [...sinSaber].map(([k, l]) => [k, [...l]]) }); } catch { return false; } return true; }
+  /** Al acabar la carga, un hilo mide lo que no se sabía. */
+  function medir() { if (!sinSaber.size) return false; try { hilos[0].w.postMessage({ medir: [...sinSaber].map(([k, l]) => [k, [...l]]) }); } catch { return false; } return true; }
   function guardar(nuevos) {
-    hilo.terminate(); for (const [k, l] of nuevos) { let m = anchos.get(k); if (!m) anchos.set(k, m = new Map()); for (const [t, v] of l) m.set(t, v); }
+    aparcar(); for (const [k, l] of nuevos) { let m = anchos.get(k); if (!m) anchos.set(k, m = new Map()); for (const [t, v] of l) m.set(t, v); }
     try { localStorage.setItem(SITIO, JSON.stringify({ firma, propias, anchos: Object.fromEntries([...anchos].map(([k, m]) => [k, Object.fromEntries(m)])) })); } catch { /* lleno o prohibido: se mide cada vez */ }
   }
 
@@ -135,21 +159,23 @@ export function abrirGrabadora() {
     const _ = g._; if (_.real) return _.real; cuenta.aqui[porque] = (cuenta.aqui[porque] || 0) + 1;
     if (g === actual) { cierra(); actual = null; } const real = PEDIR.call(_.c, '2d', { willReadFrequently: true }), pendiente = vivas.delete(_.id) || esperando.delete(_.id);
     if (_.foto && !delicada(_)) { const f = derecha(_.foto); if (f.w && f.h) real.putImageData(new ImageData(new Uint8ClampedArray(f.d.buffer), f.w, f.h), 0, 0); for (const e of _.pila) { poner(real, e); real.save(); } poner(real, _.e); }
-    else { repetir(real, g); if (pendiente && !_.fuente && !roto && !recogida) suelta(O.OLVIDA, _.id); }
+    else { repetir(real, g); if (pendiente && !_.fuente && !roto && !recogida) suelta(_.h, O.OLVIDA, _.id); }
     _.real = real; _.foto = null; _.pila = []; if (!_.fuente) _.tramos = null; if (pendiente) avisar(); return real;
   }
 
   /* --- lo que se usa para pintar --- */
   class Degradado {
-    constructor(k, a) { this.k = k; this.a = a; this.paradas = []; this.id = -1; this.real = null; }
-    addColorStop(p, c) { p = +p; if (!(p >= 0 && p <= 1) || !valida('fillStyle', c = String(c))) return regla[this.k](...this.a).addColorStop(p, c); this.paradas.push([p, c]); this.real?.addColorStop(p, c); if (this.id >= 0 && !cerrada) suelta(O.PARADA, this.id, p, texto(c)); }
+    constructor(k, a) { this.k = k; this.a = a; this.paradas = []; this.id = -1; this.en = 0; this.real = null; }
+    addColorStop(p, c) { p = +p; if (!(p >= 0 && p <= 1) || !valida('fillStyle', c = String(c))) return regla[this.k](...this.a).addColorStop(p, c); this.paradas.push([p, c]); this.real?.addColorStop(p, c); if (!cerrada) for (const h of hilos) if (this.en & h.marca) suelta(h, O.PARADA, this.id, p, texto(c)); }
     nativa() { if (!this.real) { this.real = regla[this.k](...this.a); for (const s of this.paradas) this.real.addColorStop(...s); } return this.real; }
-    apuntada() { if (this.id < 0) { this.id = cosas.push(this) - 1; suelta(O.DEGRADADO, this.id, DEGRADADOS.indexOf(this.k), this.a.length, ...this.a); for (const [p, c] of this.paradas) suelta(O.PARADA, this.id, p, texto(c)); } return this.id; }
+    /** Su número, que vale en todos los hilos. Al de ahora se le cuenta cómo es si no lo sabía. */
+    apuntada() { if (this.id < 0) this.id = cosas.push(this) - 1; if (!(this.en & H.marca)) { this.en |= H.marca; suelta(H, O.DEGRADADO, this.id, DEGRADADOS.indexOf(this.k), this.a.length, ...this.a); for (const [p, c] of this.paradas) suelta(H, O.PARADA, this.id, p, texto(c)); } return this.id; }
   }
   class Patron {
-    constructor(o, modo) { this.id = cosas.push(this) - 1; this.modo = modo; this.de = marca(o); this.real = null; suelta(O.PATRON, this.id, o._.id, texto(modo)); }
+    constructor(o, modo) { this.id = cosas.push(this) - 1; this.modo = modo; this.de = marca(o); this.en = 0; this.real = null; this.cuenta(o._.h, o._.id); }
+    cuenta(h, id) { this.en |= h.marca; suelta(h, O.PATRON, this.id, id, texto(this.modo)); }
     nativa() { return this.real ||= REPETIR.call(regla, copia(this.de), this.modo); }
-    apuntada() { return this.id; }
+    apuntada() { if (!(this.en & H.marca)) this.cuenta(H, traer(this.de)); return this.id; }
   }
   /** De qué lienzo se copia y hasta dónde llevaba dibujado, para poder repetirlo. */
   const marca = o => { if (o === actual) cierra(); o._.fuente = true; return { de: o, inicio: o._.inicio, fin: o._.tramos.length, w: o._.c.width, h: o._.c.height, hecha: null }; };
@@ -167,7 +193,7 @@ export function abrirGrabadora() {
   const valida = (k, v) => ((k === 'fillStyle' || k === 'strokeStyle' || k === 'shadowColor') && COLOR.test(v)) || escrito(k, v) !== null;
 
   /* --- el contexto que reciben los módulos --- */
-  function Grabada(c) { this._ = { id: siguiente++, c, real: null, e: INICIAL, mia: false, pila: [], tramos: [], inicio: 0, ultima: reloj, fuente: false, pedida: false, sigue: false, foto: null, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, forma: 0, trazo: 0, perdido: false, papel: INICIAL.m, envio: 0, empieza: 0 }; cuenta.lienzos++; suelta(O.TAMANO, this._.id, c.width, c.height); }
+  function Grabada(c) { this._ = { id: siguiente++, c, h: paraQuien(c), real: null, e: INICIAL, mia: false, pila: [], tramos: [], inicio: 0, ultima: reloj, fuente: false, pedida: false, sigue: false, foto: null, x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, forma: 0, trazo: 0, perdido: false, papel: INICIAL.m, envio: 0, empieza: 0 }; cuenta.lienzos++; this._.h.debe += c.width * c.height; suelta(this._.h, O.TAMANO, this._.id, c.width, c.height); }
   const G = Grabada.prototype = Object.create(PC, { constructor: { value: Grabada, writable: true, configurable: true }, canvas: { configurable: true, get() { return this._.c; } } });
   /** Si hay que hacerlo ya de verdad, da el contexto de verdad; si no, null, y lo siguiente que se apunte es de `g`. */
   function directo(g) { const _ = g._; if (_.real) return _.real; if (cerrada || _.pedida) return aqui(g, cerrada ? 'acabada la carga' : 'se repinta'); if (actual !== g || i > LLENO) cambia(g); return null; }
@@ -183,7 +209,7 @@ export function abrirGrabadora() {
   // de cada camino se sabe qué caja ocupa en el lienzo y si es un solo rectángulo que cae justo en los píxeles: hace falta para recortar con él
   const toca = (_, x, y) => { _.trazo++; const m = _.e.m, X = m[0] * x + m[2] * y + m[4], Y = m[1] * x + m[3] * y + m[5]; if (X < _.x0) _.x0 = X; if (X > _.x1) _.x1 = X; if (Y < _.y0) _.y0 = Y; if (Y > _.y1) _.y1 = Y; if (_.forma !== 3) _.forma = m === _.papel ? 2 : 3; };
   const rodea = (_, x, y, l) => { toca(_, x - l, y - l); toca(_, x + l, y - l); toca(_, x + l, y + l); toca(_, x - l, y + l); }, entero = v => Math.abs(v - Math.round(v)) < 1e-6;
-  pon('beginPath', function () { const r = this._.real || directo(this); if (r) return r.beginPath(); n[i++] = O.beginPath; const _ = this._; _.x0 = _.y0 = 1e9; _.x1 = _.y1 = -1e9; _.forma = 0; _.trazo++; _.perdido = false; _.papel = _.e.m; _.envio = envio; _.empieza = i - enviado; });
+  pon('beginPath', function () { const r = this._.real || directo(this); if (r) return r.beginPath(); n[i++] = O.beginPath; const _ = this._; _.x0 = _.y0 = 1e9; _.x1 = _.y1 = -1e9; _.forma = 0; _.trazo++; _.perdido = false; _.papel = _.e.m; _.envio = H.envio; _.empieza = i - enviado; });
   pon('closePath', function () { const r = this._.real || directo(this); if (r) return r.closePath(); n[i++] = O.closePath; });
   pon('fillRect', function (x, y, w, h) { const r = this._.real || directo(this); if (r) return r.fillRect(x, y, w, h); n[i++] = FR; n[i++] = x; n[i++] = y; n[i++] = w; n[i++] = h; });
   pon('moveTo', function (x, y) { const r = this._.real || directo(this); if (r) return r.moveTo(x, y); n[i++] = MT; n[i++] = x; n[i++] = y; toca(this._, x, y); });
@@ -225,7 +251,7 @@ export function abrirGrabadora() {
     if (p && typeof p === 'object') { const d = q === undefined ? caminos.get(p) : undefined; if (d === undefined) return aqui(this, 'camino').clip(...arguments); clase = 2; t = texto(d); }
     else { if (p !== undefined) { clase = 1; t = texto(p); } x0 = Math.max(0, Math.floor(_.x0) - 1); y0 = Math.max(0, Math.floor(_.y0) - 1); x1 = Math.min(w, Math.ceil(_.x1) + 1); y1 = Math.min(h, Math.ceil(_.y1) + 1); }
     if (!_.e.recorte) cambiaE(this, 'recorte', true); if (clase !== 2 && (_.forma < 2 || x1 <= x0 || y1 <= y0)) return void (n[i++] = O.clip);
-    if (_.perdido || (clase !== 2 && (_.forma === 3 || _.envio !== envio)) || _.e.globalCompositeOperation !== 'source-over') return aqui(this, 'recorte con mezcla').clip(...arguments);
+    if (_.perdido || (clase !== 2 && (_.forma === 3 || _.envio !== H.envio)) || _.e.globalCompositeOperation !== 'source-over') return aqui(this, 'recorte con mezcla').clip(...arguments);
     n[i++] = O.RECORTE; n[i++] = clase; n[i++] = t; n[i++] = x0; n[i++] = y0; n[i++] = x1 - x0; n[i++] = y1 - y0; n[i++] = clase === 2 ? 0 : _.empieza; cambiaE(this, 'suaves', _.e.suaves + 1); cambiaE(this, 'trazo', _.trazo);
     // dentro se pinta en otro lienzo, que empieza de cero: se le da el estado que había
     const { e } = _; n[i++] = ST; for (const v of e.m) n[i++] = v;
@@ -255,11 +281,13 @@ export function abrirGrabadora() {
   pon('createPattern', function (c, modo) { const o = this._.real ? null : origen(c); return o ? new Patron(o, modo || 'repeat') : REPETIR.call(this._.real || regla, normal(c, 'patrón'), modo); });
   pon('drawImage', function (c, ...a) {
     const r = directo(this); if (r) return r.drawImage(c, ...a); const o = origen(c); let clase = 0, id = 0, k = 0;
-    if (![2, 4, 8].includes(a.length)) return regla.drawImage(c, ...a); if (o === this) clase = 2; else if (o) { clase = 1; id = o._.id; k = cosas.push(marca(o)) - 1; } else if (c instanceof ImageBitmap && c.width) { id = k = cosas.push(c) - 1; nuevas.push([id, c]); if (!prestadas.has(c)) prestadas.set(c, false); } else return aqui(this, `copia de ${c?.constructor?.name}`).drawImage(c, ...a);
+    if (![2, 4, 8].includes(a.length)) return regla.drawImage(c, ...a); if (o === this) clase = 2;
+    else if (o) { if (o._.h !== H && vacio(this)) muda(this, o._.h); const m = marca(o); clase = 1; id = o._.id; k = cosas.push(m) - 1; if (o._.h !== this._.h) { usa(this._.h); id = traer(m); } directo(this); }
+    else if (c instanceof ImageBitmap && c.width) { id = k = cosas.push(c) - 1; H.nuevas.push([id, c]); if (!prestadas.has(c)) prestadas.set(c, false); } else return aqui(this, `copia de ${c?.constructor?.name}`).drawImage(c, ...a);
     n[i++] = O.IMAGEN; n[i++] = clase; n[i++] = id; n[i++] = k; n[i++] = a.length; for (const v of a) n[i++] = v;
   });
   pon('createImageData', (w, h) => (typeof w === 'object' ? new ImageData(w.width, w.height) : new ImageData(Math.max(1, Math.abs(w) | 0), Math.max(1, Math.abs(h) | 0))));
-  pon('putImageData', function (d, x, y, ...z) { const r = directo(this) || (this._.e.suaves ? aqui(this, 'recorte con mezcla') : null); if (r) return r.putImageData(d, x, y, ...z); const c = new ImageData(new Uint8ClampedArray(d.data), d.width, d.height), id = cosas.push(c) - 1; nuevas.push([id, c]); n[i++] = O.PIXELES; n[i++] = id; n[i++] = x; n[i++] = y; n[i++] = z.length; for (let j = 0; j < 4; j++) n[i++] = z[j] ?? 0; });
+  pon('putImageData', function (d, x, y, ...z) { const r = directo(this) || (this._.e.suaves ? aqui(this, 'recorte con mezcla') : null); if (r) return r.putImageData(d, x, y, ...z); const c = new ImageData(new Uint8ClampedArray(d.data), d.width, d.height), id = cosas.push(c) - 1; H.nuevas.push([id, c]); n[i++] = O.PIXELES; n[i++] = id; n[i++] = x; n[i++] = y; n[i++] = z.length; for (let j = 0; j < 4; j++) n[i++] = z[j] ?? 0; });
   pon('getContextAttributes', function () { return this._.real ? this._.real.getContextAttributes() : regla.getContextAttributes(); }); pon('isContextLost', () => false);
   for (const k of NUMEROS) { const op = O[k], vale = VALE[k], logico = k === 'imageSmoothingEnabled'; Object.defineProperty(G, k, { configurable: true, get() { const _ = this._; return _.real ? _.real[k] : _.e[k]; }, set(v) { const r = this._.real || directo(this); if (r) { r[k] = v; return; } v = logico ? !!v : +v; if ((!logico && (!sano(v) || (vale && !vale(v)))) || this._.e[k] === v) return; cambiaE(this, k, v); n[i++] = op; n[i++] = v; } }); }
   for (const k of TEXTOS) { const op = O[k], trazo = k === 'strokeStyle' ? 1 : 0, pintura = trazo || k === 'fillStyle'; Object.defineProperty(G, k, { configurable: true,
@@ -293,13 +321,13 @@ export function abrirGrabadora() {
   }
 
   /** Se acabó de apuntar: se pide lo que quede. Lo que se dibuje después lo pinta la página. */
-  function cerrar() { if (cerrada) return; reloj = performance.now(); for (const g of [...vivas.values()]) if (g._.c.isConnected) aqui(g, 'está en la página'); else pide(g); cierra(); actual = null; enviar(); cerrada = true; avisar(); }
+  function cerrar() { if (cerrada) return; reloj = performance.now(); for (const g of [...vivas.values()]) if (g._.c.isConnected) aqui(g, 'está en la página'); else pide(g); enviarTodo(); actual = null; cerrada = true; avisar(); }
   addEventListener('malkevnia:start', cerrar, { once: true });
   return {
     /** El contexto 2D de ese lienzo, si es de los que se apuntan. `opciones`: si quien lo pide ha dicho cómo lo quiere, es que no. */
     contexto(c, opciones) { const g = deLienzo.get(c); if (g || cerrada || opciones || c.isConnected) return g || null; const x = new Grabada(c); deLienzo.set(c, x); return x; },
     /** Se le ha dado otro tamaño: queda en blanco y como recién hecho. */
-    medido(c) { const g = deLienzo.get(c); if (!g || g._.real) return; const _ = g._; if (cerrada || _.pedida) { vivas.delete(_.id); esperando.delete(_.id); _.real = PEDIR.call(c, '2d', { willReadFrequently: true }); _.foto = _.tramos = null; avisar(); return; } if (g === actual) { cierra(); actual = null; } _.e = INICIAL; _.mia = false; _.pila = []; if (_.fuente) _.inicio = _.tramos.length; else _.tramos = []; suelta(O.TAMANO, _.id, c.width, c.height); },
+    medido(c) { const g = deLienzo.get(c); if (!g || g._.real) return; const _ = g._; if (cerrada || _.pedida) { vivas.delete(_.id); esperando.delete(_.id); _.real = PEDIR.call(c, '2d', { willReadFrequently: true }); _.foto = _.tramos = null; avisar(); return; } if (g === actual) { cierra(); actual = null; } _.e = INICIAL; _.mia = false; _.pila = []; if (_.fuente) _.inicio = _.tramos.length; else _.tramos = []; suelta(_.h, O.TAMANO, _.id, c.width, c.height); },
     /** Cierra y se cumple cuando han vuelto todos. */
     acabar() { cerrar(); return new Promise(r => { oyentes.push(r); avisar(); }); },
     cuenta, get pendientes() { return vivas.size + esperando.size; }, get activa() { return !cerrada; }, lienzo: c => deLienzo.get(c)?._ ?? null,
