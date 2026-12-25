@@ -3,7 +3,7 @@
 // La sala mide 9 × 21 × 3 m. El reactor está en el centro; cada estación se apoya en su barandilla y el operador se pone
 // detrás, mirando al núcleo. A babor queda el circuito de refrigerante; a estribor, el combustible y los generadores de campo.
 import * as THREE from 'three';
-import { PALETA, clamp01, css, esperaLetras } from './comun.js';
+import { PALETA, clamp01, css } from './comun.js';
 import { NOMBRES, UNIDADES } from './simulacion.js';
 import * as F from './fluidos.js';
 import * as P from './paneles.js';
@@ -48,7 +48,7 @@ export function* construir({ raiz, reactor, e, sim, vis, entorno, calidad, regis
   const rotulo = (texto, op, padre, x, y, z, rotY = 0) => { const m = P.crearRotulo(texto, { entorno, ...op }); m.position.set(x, y, z); m.rotation.y = rotY; padre.add(m); return m; };
 
   colisionCirculo(0, 0, 1.93);
-  yield esperaLetras(); yield* Q.prepararRotulos(calidad); yield* P.prepararPiezas();
+  yield* Q.prepararRotulos(calidad); yield* P.prepararPiezas();
 
   /* ---------- consola principal, contra el mamparo de popa ---------- */
   {

@@ -28,6 +28,8 @@ export default async function montar(M) {
     audio: { context: () => M.audio?.context?.() || audioNave()?.context || null, bus: capa => M.audio?.bus?.(capa) || audioNave() },
     // solo se dibuja si se puede ver: lo dice la capa (puertas abiertas) o, sin ella, el eje del pasillo hacia la puerta
     visibleDesde: (x, z) => (API.visibilidad?.fiable ? API.visibilidad.ve('maquinas') : x < PUERTA_X + 26 && Math.abs(z - PUERTA_Z) < 3.4),
+    // hasta que se embarca, la nave está cargando: dibuja cada pieza una vez detrás de la pantalla de inicio
+    jugando: () => document.getElementById('start')?.hidden !== false,
     // M.atenuar deja aquí su multiplicador; quien recalcula la intensidad cada frame tiene que respetarlo
     intensidadLuz: () => nucleo?.factor ?? 1, intensidadSala: () => techo?.factor ?? 1,
   });

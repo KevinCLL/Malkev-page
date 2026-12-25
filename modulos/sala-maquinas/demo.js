@@ -193,7 +193,7 @@ export async function arrancar(paso) {
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); }
   renderer.setRenderTarget(null);
   // todo dibujado una vez, también lo que aún no ha salido, para que ninguna avería pare la imagen a mitad del paseo
-  await sala.lista;
+  await sala.lista; await Promise.race([sala.rotulada, new Promise(r => setTimeout(r, 3000))]);
   const recortes = []; scene.traverse(o => { if (o.frustumCulled) { recortes.push(o); o.frustumCulled = false; } });
   sala.estrenar(() => composer.render());
   for (const o of recortes) o.frustumCulled = true;

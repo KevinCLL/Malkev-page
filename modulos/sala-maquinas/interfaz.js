@@ -1,7 +1,7 @@
 // interfaz.js · capa HTML de la sala de máquinas: girar válvulas, calibrar los anillos, avisos, píldora del turno y resumen.
 // Solo escucha el teclado mientras hay un modo abierto (regla de la nave). Estilo de la nave: paneles violeta translúcidos,
 // Orbitron para títulos, JetBrains Mono para datos, Exo 2 para texto. z-index 44–47 (paneles y fichas, contrato §1.8).
-import { trasLetras } from './comun.js';
+import { conLetras } from './comun.js';
 
 const CSS = `
 .smq{--smq-panel:rgba(18,12,36,.86);--smq-linea:rgba(170,140,255,.32);--smq-texto:#e9e2ff;--smq-tenue:#a99cd6;--smq-acento:#b59bff;--smq-cian:#7fd6ff;
@@ -56,6 +56,11 @@ const CSS = `
   .smq-modo .smq-fila{gap:8px}.smq-modo .smq-btn{padding:12px 9px;gap:5px}.smq-btn svg{width:15px;height:15px}
   .smq-dial canvas{width:112px;height:112px}.smq-tit{font-size:15px}.smq-avisos{width:min(400px,calc(100vw - 440px))}}
 @media (prefers-reduced-motion:reduce){.smq-aviso,.smq-aviso.saliendo{animation:none}}
+/* ensayo: por encima de la pantalla de carga, porque el navegador no pinta lo que tapa algo opaco, y tan transparente que no se nota */
+.smq-ensayo{position:fixed;inset:0;z-index:2147483000;visibility:hidden;pointer-events:none}
+.smq-ensayo:not(.smq-pintado) .smq-aviso{animation:none}
+.smq-ensayo.smq-pintado{visibility:visible;opacity:.01}
+.smq-ensayo .prim{outline:2px solid var(--smq-cian);outline-offset:2px}        /* el cerco del foco, que una copia inerte no puede tener */
 `;
 
 // Flechas de giro dibujadas. Las letras de la nave no traen esos signos: el navegador se los pediría al sistema, y en Windows la página
@@ -201,9 +206,9 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     abrirModo(m);
   }
   // anillos: [{ fase, desalineacion, fijado }], activo: índice del anillo que toca, ventana en rad
-  function dibujarCalibracion(anillos, activo, ventana, destello = 0) {
-    if (modo?.tipo !== 'calibracion') return;
-    const g = modo.g, W = 300, c = W / 2;
+  function dibujarCalibracion(anillos, activo, ventana, destello = 0, m = modo) {
+    if (m?.tipo !== 'calibracion') return;
+    const g = m.g, W = 300, c = W / 2;
     g.clearRect(0, 0, W, W);
     const radios = [128, 100, 72];
     for (let i = 0; i < 3; i++) {
@@ -226,7 +231,7 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     g.fillStyle = '#e9e2ff'; g.font = '600 26px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = anillos.filter(a => a.desalineacion === 0).length;
     g.fillText(`${n}/3`, c, c);
-    modo.chips.forEach((s, i) => { s.className = anillos[i].desalineacion === 0 ? 'ok' : i === activo ? 'act' : ''; });
+    m.chips.forEach((s, i) => { s.className = anillos[i].desalineacion === 0 ? 'ok' : i === activo ? 'act' : ''; });
   }
 
   /* ---------- resumen del turno ---------- */
@@ -246,30 +251,51 @@ export function crearInterfaz({ contenedor = document.body, tactil = false } = {
     n.querySelector('[data-c]').focus({ preventScroll: true });
   }
 
-  // El primer panel cuesta mucho más que los siguientes: el navegador prepara entonces sus estilos y sus letras. Se ensaya uno de cada,
-  // invisible (así tampoco se lleva el foco), mientras la nave carga. Sin las letras de la nave habría que pedirle otras al sistema, que es
-  // otra espera: si no han llegado, se ensaya cuando lleguen.
-  function ensayar() {
-    if (!trasLetras(ensayo)) ensayo();
-  }
-  function ensayo() {
-    if (modo || !raiz.isConnected) return;
+  // El primer panel cuesta mucho más que los siguientes: el navegador prepara entonces sus estilos, sus letras y los programas con los que la
+  // tarjeta gráfica lo pinta (el cristal esmerilado, las esquinas, la sombra), y mientras tanto no salen fotogramas: 83 ms al coger la primera
+  // válvula en una tarjeta de gama alta. Se ensaya una copia de cada uno durante la carga, en dos tiempos. Son copias inertes: no se llevan ni
+  // el foco ni el teclado.
+  let ensayo = null, pasada = false;
+  /** Monta las copias, sin que se vean: estilos, medidas y letras. */
+  function ensayar() { conLetras(montarEnsayo); }
+  function montarEnsayo() {
+    if (ensayo || modo || !raiz.isConnected) return;
+    const caja = ensayo = el('div', 'smq smq-ensayo'); caja.inert = true; caja.setAttribute('aria-hidden', 'true');
+    const copia = () => caja.appendChild(modo.nodo.cloneNode(true));
     raiz.style.visibility = 'hidden';
     try {
-      abrirValvula({ titulo: 'Válvula de refrigerante', efecto: 'Enfría el núcleo y sube la presión · 6,8 MK · 8,8 MPa', objetivo: 0.5 }); void modo.nodo.offsetHeight;
-      abrirCalibracion({}); void modo.nodo.offsetHeight;
-      resumen({ rango: 'Guardia impecable', puntos: 0, estable: 0, resueltas: 0, demandas: '0/0' }); void modo.nodo.offsetHeight;
+      abrirValvula({ titulo: 'Válvula de refrigerante', efecto: 'Enfría el núcleo y sube la presión · 6,8 MK · 8,8 MPa', objetivo: 0.5 }); copia().querySelector('h2').setAttribute('elementtiming', 'smq-ensayo');
+      abrirCalibracion({}); copia();
+      resumen({ rango: 'Guardia impecable', puntos: 0, estable: 0, resueltas: 0, demandas: '0/0' }); copia();
     } finally { cerrarModo(); raiz.style.visibility = ''; }
+    const p = caja.appendChild(pildora.cloneNode(true)); p.hidden = false; p.lastChild.textContent = 'TURNO DE GUARDIA · 3:00 · 0 PTS · ESTABLE';
+    caja.appendChild(el('div', 'smq-avisos', '<div class="smq-aviso">Todo en orden</div>'));
+    for (const n of caja.querySelectorAll('[role]')) { n.removeAttribute('role'); n.removeAttribute('aria-modal'); }      // la nave mira aria-modal para saber si hay un panel abierto
+    contenedor.appendChild(caja); void caja.offsetHeight;
+    if (pasada) quitarEnsayo();                       // las letras han llegado tarde: con haberlas medido basta
   }
+  /** Pinta las copias casi transparentes hasta que han salido de verdad por pantalla. Se llama con la pantalla de carga puesta y la cola de la
+      tarjeta vacía: mientras compila los sombreadores de la nave, esto esperaría detrás de todos y congelaría la página. */
+  function pintarEnsayo() {
+    const caja = ensayo; if (pasada) return; pasada = true; if (!caja) return;
+    dibujarCalibracion([0.4, 1.9, 0].map((fase, i) => ({ fase, desalineacion: i < 2 ? 1 : 0 })), 0, 0.5, 0, { tipo: 'calibracion', g: caja.querySelector('canvas').getContext('2d'), chips: [...caja.querySelectorAll('.smq-anillos span')] });
+    // contar fotogramas no basta: una tarjeta con cola va varios por detrás. El navegador avisa cuando el texto marcado ha salido
+    const sabe = globalThis.PerformanceObserver?.supportedEntryTypes?.includes('element');
+    const o = sabe && new PerformanceObserver(l => { if (l.getEntries().some(e => e.identifier === 'smq-ensayo')) setTimeout(fin, 60); });
+    const fin = () => { clearTimeout(tope); o && o.disconnect(); quitarEnsayo(caja); }, tope = setTimeout(fin, sabe ? 8000 : 700);
+    o && o.observe({ type: 'element' });
+    caja.classList.add('smq-pintado');
+  }
+  function quitarEnsayo(caja = ensayo) { pasada = true; caja?.remove(); if (ensayo === caja) ensayo = null; }
 
   return {
-    raiz, aviso, turno, resumen, ensayar,
+    raiz, aviso, turno, resumen, ensayar, pintarEnsayo, quitarEnsayo,
     // en un móvil apaisado el panel va a la derecha: la cámara deja el control en la mitad izquierda
     get alLado() { return typeof matchMedia === 'function' && matchMedia('(max-height:520px) and (min-aspect-ratio:4/3)').matches; },
     get modo() { return modo?.tipo || null; },
     abrirValvula, actualizarValvula, entradaValvula,
     abrirCalibracion, dibujarCalibracion,
     cerrar: cerrarModo,
-    dispose() { cerrarModo(); raiz.remove(); },
+    dispose() { cerrarModo(); quitarEnsayo(); raiz.remove(); },
   };
 }

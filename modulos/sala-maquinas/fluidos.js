@@ -911,7 +911,7 @@ function caja(m, c, x, y, z, hx, hy, hz, color, emi = NEGRO) {
 // Lienzo de la regleta: R = marcas y cifras, G = tubo de nivel, B = marco
 function texturaRegleta() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 1536;
-  const g = c.getContext('2d'), W = c.width, H = c.height, t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+  const g = c.getContext('2d'), W = c.width, H = c.height, t = new THREE.CanvasTexture(c); t.version = 0; t.anisotropy = 8;
   let vivo = true;
   conLetras(() => {
     if (!vivo) return;

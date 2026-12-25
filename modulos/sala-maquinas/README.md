@@ -50,6 +50,7 @@ construye la sala de una vez y la devuelve en el acto: unas décimas de segundo 
 | `audio` | `{ context(), bus(capa) }` del anfitrión. Sin él, llama a `activarSonido()` tras un clic. `false` para que no suene. |
 | `volumen` | De 0 a 1. |
 | `suspend`, `resume` | Se llaman al abrir y cerrar un panel, para que el anfitrión deje de mover al jugador. |
+| `jugando` | `() => bool`: falso mientras el anfitrión sigue cargando. Hasta entonces la sala deja a la vista lo que aún no se ha dibujado nunca, y no lo esconde hasta que se dibuja. |
 | `movil` | `{ setEnabled(v) }`: esconde el joystick del anfitrión mientras hay un panel abierto. |
 | `visibleDesde` | `(x, z) => bool`: si devuelve falso, la sala no se dibuja. `distanciaVisible` lo decide por metros. |
 | `luzReactor` | `false` para no crear la luz del núcleo. |
@@ -74,7 +75,9 @@ construye la sala de una vez y la devuelve en el acto: unas décimas de segundo 
 | `pausar(v)`, `silenciar(v)`, `suspenderSonido(v)`, `activarSonido()` | Pausa y sonido. |
 | `puntos` | Sitios útiles: `reactor`, `consola`, `camaGato`, `accesoGato`. |
 | `lista` | Promesa: se cumple cuando ha llegado todo lo que se calcula en otro hilo. Conviene esperarla antes de quitar la cortina. |
+| `rotulada` | Promesa: se cumple cuando están dibujados todos los rótulos, que esperan a las letras de la nave. No hace falta para meterla en la escena. |
 | `estrenar(pintar)` | Llama a `pintar()` con todo a la vista, también las averías que aún no han pasado. En la nave no hace falta: ya lo hace su vuelta por las salas. |
+| `estrenada` | Si el anfitrión llegó a dibujar cada pieza antes de jugar. |
 | `luz`, `group`, `sim`, `detalle` | La `PointLight` del núcleo, el grupo, la simulación y el detalle por distancia. |
 | `on(evento, fn)` | Escucha un evento. Devuelve la función para dejar de escuchar. |
 
@@ -115,14 +118,22 @@ parada de emergencia.
   cambia NaN e infinito por negro y recorta los negativos y el brillo por encima de 48.
 - Las fugas, chispas, arcos y balizas empiezan escondidos. Mientras carga se dejan a la vista, y cada pieza se esconde
   sola en cuanto se ha dibujado una vez: así ninguna avería se prepara en mitad del paseo ni sale en las fotos de reflejo.
+  La nave llama a `update` también mientras carga, y ahí enciende todas las salas un momento sin dibujarlas: por eso
+  `montaje.js` dice con `jugando` cuándo se ha embarcado.
+- Los paneles HTML también se ensayan durante la carga. La primera vez que Chrome pinta un cristal esmerilado o una sombra prepara sus
+  propios programas, y mientras tanto no salen fotogramas: 83 ms al coger la primera válvula en el PC de Malkev. `interfaz.js` monta
+  copias inertes y, cuando la nave ha dibujado cada pieza una vez, las pinta casi transparentes hasta que han salido por pantalla. Un panel
+  nuevo, o una clase con otro filtro, otra sombra u otro redondeo, tiene que estar en ese ensayo: lo dice `pruebas/paneles.mjs`.
 - El ruido de las texturas, los niveles de detalle y los ruidos del sonido se calculan en otro hilo (`fuera.js`). Si el
   navegador no deja abrirlo, o si en ocho segundos no contesta, los calcula la página, de uno en uno, con el mismo código y
   el mismo resultado. Se abre desde una dirección `data:`, porque la de un Blob hay que pedírsela al navegador y en Windows,
   con los sombreadores compilándose, la página se queda parada hasta que contesta.
 - Los textos solo usan signos que traen Orbitron, Exo 2 y JetBrains Mono. Cualquier otro (una flecha, un subíndice) se le
   pide al sistema, y es la misma espera. Tampoco se usa `document.fonts.check`, que antes de nada mira si el sistema tiene una letra
-  con ese nombre: paraba la página unos 2 s en cada carga. Las letras se piden en `comun.js`, y un texto nuevo se dibuja con
-  `conLetras()`, que lo repite si llegan tarde. `pruebas/letras.mjs` encuentra los dos casos.
+  con ese nombre: paraba la página unos 2 s en cada carga. `pruebas/letras.mjs` encuentra los dos casos.
+- Las letras se piden en `comun.js` y nadie las espera: esperarlas a mitad de la construcción alargaba la carga 0,9 s. Un texto nuevo se
+  dibuja con `conLetras()`, o con `texturaCanvas(…, { letras: true })`. Si no han llegado, queda apuntado y se dibuja cuando lleguen; a los
+  diez segundos se dibuja con las del sistema y se repite después. Quien llame a `conLetras()` a mano tiene que limpiar antes el lienzo.
 - La sala se construye en unos doscientos trozos de pocos milisegundos. Una pieza que tarde más de 10 ms se escribe como
   generador (`function*`, con un `yield` entre faena y faena); `porPartes` y `deGolpe`, en `comun.js`, lo recorren.
   `pruebas/pasos.mjs` dice qué trozos se pasan.
@@ -158,3 +169,4 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/carga.mjs`, `pruebas/perfil.mjs` | En qué se va el tiempo al construirla y en un momento concreto. |
 | `pruebas/carga-ab.mjs`, `pruebas/tareas.mjs` | La carga de la nave entera con dos versiones de un módulo, y de quién es cada parón de la página. |
 | `pruebas/letras.mjs` | Qué signos y qué letras le pide la nave al sistema, módulo a módulo. |
+| `pruebas/paneles.mjs` | Qué programas propios prepara Chrome al abrir cada panel de la sala dentro de la nave, y cuánto se paran los fotogramas. |

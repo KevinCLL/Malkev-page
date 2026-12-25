@@ -34,11 +34,11 @@ export const glow = (color, intensidad = 1, extra = {}) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensidad), toneMapped: false, ...extra });
 
 /* ---------- Texturas de canvas ---------- */
-export function texturaCanvas(w, h, dibujar, { repetir = null, srgb = true } = {}) {
+export function texturaCanvas(w, h, dibujar, { repetir = null, srgb = true, letras = false } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  if (dibujar) dibujar(g, w, h);
-  const t = new THREE.CanvasTexture(c);
+  const g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.version = 0;      // en blanco no se sube a la tarjeta
+  const pintar = () => { c.width = w; dibujar(g, w, h); t.needsUpdate = true; };      // de cero: puede ser la segunda vez
+  if (letras) conLetras(pintar); else pintar();
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repetir) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repetir[0], repetir[1]); }
   t.anisotropy = 4;
@@ -228,27 +228,42 @@ export const indice = (l, nv) => new THREE.BufferAttribute(l.justa(nv > 65535 ? 
 const LETRAS = ['500 20px Orbitron', '700 20px Orbitron', '400 20px "Exo 2"', '600 20px "Exo 2"', '500 20px "JetBrains Mono"', '600 20px "JetBrains Mono"'];
 const F = globalThis.document?.fonts; let hayLetras = !F?.load;
 const llegan = hayLetras ? null : Promise.all(LETRAS.map(l => F.load(l).catch(() => null))).then(() => { hayLetras = true; });
-/** Si las letras de la nave aún no han llegado, llama a `fn` cuando lleguen y devuelve true. */
-export const trasLetras = fn => !hayLetras && !!llegan.then(fn);
-/** Dibuja ahora y, si faltaban las letras, otra vez cuando lleguen. */
-export const conLetras = dibujar => { dibujar(); trasLetras(dibujar); };
-/** Para construir por partes: `yield esperaLetras()` antes de dibujar textos. Sin ellas habría que pedirle otras al sistema y dibujarlo todo dos
-    veces; mientras llegan, la página sigue con los demás módulos. */
-export const esperaLetras = (tope = 3000) => (hayLetras ? null : Promise.race([llegan, new Promise(ok => setTimeout(ok, tope))]));
+// Los textos se dibujan cuando están las letras, ni antes ni a medias: con otras habría que pedírselas al sistema, que también para la página, y
+// dibujarlo todo dos veces. Nadie las espera: la sala se sigue construyendo y, cuando llegan, lo que quedó pendiente se dibuja a trozos cortos.
+// Si a los diez segundos no han venido, se dibuja con las del sistema y se repite cuando vengan.
+const pendientes = new Set(), provisionales = new Set(); let tanda = null;
+const yaToca = hayLetras ? null : Promise.race([llegan, new Promise(ok => setTimeout(ok, 10000))]);
+function* dibujarPendientes() {
+  for (const d of pendientes) {                       // lo que se apunte mientras tanto también entra
+    pendientes.delete(d); if (!hayLetras) provisionales.add(d);
+    try { const r = d(); if (r?.next) yield* r; } catch (e) { console.warn('sala-maquinas: un texto no se ha dibujado', e); }
+    yield;
+  }
+}
+const vaciar = () => { tanda ??= yaToca.then(() => porPartes(dibujarPendientes())).then(() => { tanda = null; if (pendientes.size) vaciar(); }); };
+llegan?.then(() => { for (const d of provisionales) pendientes.add(d); provisionales.clear(); if (pendientes.size) vaciar(); });
+/** Llama a `dibujar` en cuanto se puedan dibujar textos: ahora mismo, y devuelve true, o más tarde. Puede ser un generador. */
+export function conLetras(dibujar) {
+  if (hayLetras && !tanda) { const r = dibujar(); if (r?.next) deGolpe(r); return true; }
+  pendientes.add(dibujar); vaciar(); return false;
+}
+/** Lo mismo dentro de una construcción por partes, para un dibujo largo escrito como generador. */
+export function* conLetrasPorPartes(dibujar) { if (hayLetras && !tanda) yield* dibujar(); else conLetras(dibujar); }
+/** Se cumple cuando no queda ningún texto por dibujar. */
+export const textosListos = async () => { while (tanda) await tanda; };
 
 /* ---------- Construir por partes ---------- */
 // Lo que tarda en construirse se escribe como generador, con un `yield` entre faena y faena. Quien lo llama elige: de golpe…
 export const deGolpe = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 // …o soltando la página cada `rato` milisegundos, para que la pantalla de carga no se pare. Con un canal de mensajes se sigue enseguida;
 // un setTimeout encadenado espera 4 ms cada vez. Los trozos hacen cola como los de los demás módulos: pidiéndolos con prioridad
-// (scheduler.postTask) la sala acaba antes, pero la nave entera tarda más. Una faena puede soltar una promesa, y no se sigue hasta que se cumple.
+// (scheduler.postTask) la sala acaba antes, pero la nave entera tarda más.
 export async function porPartes(g, rato = 10) {
   const canal = new MessageChannel(); let seguir = null; canal.port1.onmessage = () => seguir();
   try {
     for (;;) {
       const fin = performance.now() + rato; let r;
-      do { r = g.next(); if (r.done) return r.value; } while (!r.value?.then && performance.now() < fin);
-      if (r.value?.then) await r.value;
+      do { r = g.next(); if (r.done) return r.value; } while (performance.now() < fin);
       await new Promise(ok => { seguir = ok; canal.port2.postMessage(0); });
     }
   } finally { canal.port1.close(); }

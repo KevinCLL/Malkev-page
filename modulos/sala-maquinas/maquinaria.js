@@ -8,7 +8,7 @@
 // Todas las fábricas devuelven { group, update(dt, t, params), setCalidad(c), dispose(), colision: [x0, z0, x1, z1], conexiones… }.
 // Origen en el suelo y frente a +Z, salvo crearSoporteValvula (origen en el centro del cuerpo).
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar, Lista, indice, deGolpe, porPartes, pedirMolde, devolverMolde, trasLetras } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar, Lista, indice, deGolpe, pedirMolde, devolverMolde, conLetrasPorPartes } from './comun.js';
 import { opaco, transparente } from './acabados.js';
 import { encargar } from './fuera.js';
 
@@ -383,9 +383,8 @@ function* pintarAtlas(c) {
 export function* prepararRotulos(calidad) {
   if (comunes.atlas) return;
   const e = calidad === 'baja' ? .5 : 1, c = document.createElement('canvas'); c.width = ATLAS.w * e; c.height = ATLAS.h * e;
-  yield* pintarAtlas(c); if (comunes.atlas) return;
-  const t = comunes.atlas = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
-  trasLetras(() => { if (comunes.atlas === t) porPartes(pintarAtlas(c)).then(() => { t.needsUpdate = true; }); });
+  const t = comunes.atlas = new THREE.CanvasTexture(c); t.version = 0; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
+  yield* conLetrasPorPartes(function* () { if (comunes.atlas !== t) return; yield* pintarAtlas(c); t.needsUpdate = true; });
 }
 function tomar(calidad) {
   if (comunes.usos++ === 0) { deGolpe(prepararRotulos(calidad)); comunes.ruido = texturaRuido(); }

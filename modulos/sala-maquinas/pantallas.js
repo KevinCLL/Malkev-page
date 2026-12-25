@@ -255,7 +255,7 @@ export function* crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }) {
       ui.texto(g, texto, w / 2, 122, { tam: 34, peso: 700, fuente: 'display', alinear: 'center', base: 'middle', color, max: w - 24 });
       g.fillStyle = '#' + new THREE.Color(color).getHexString();
       g.beginPath(); g.moveTo(w / 2 - 12, 150); g.lineTo(w / 2 + 12, 150); g.lineTo(w / 2, 168); g.closePath(); g.fill();
-    });
+    }, { letras: true });
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.93, 0.32), mat);
     m.position.copy(pos); m.renderOrder = 7; m.visible = false; m.userData.y = pos.y; m.userData.ilumIgnorar = true; raiz.add(m); matBaliza.push(mat);      // la luz de la nave no la tiene en cuenta
