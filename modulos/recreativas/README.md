@@ -178,8 +178,15 @@ Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede pro
   `{ willReadFrequently: false }`. La nave pinta los lienzos 2D con el procesador mientras carga, y así estos se quedan en la gráfica.
 - **Lienzos que se pintan una vez** (las imágenes que cada juego prepara al crearse): piden su contexto con
   `{ willReadFrequently: true }` y los pinta el procesador. Con la gráfica, Chrome preparaba un programa suyo por cada clase de
-  dibujo, con la imagen parada: 24 en los primeros 40 s a bordo de la primera visita, y ahora 5. Jugar cuesta lo mismo, porque la
-  gráfica recibe cada imagen una sola vez. Los que se vuelven a pintar a media partida van con `false`, como los de arriba.
+  dibujo, con la imagen parada: 24 en los primeros 40 s a bordo de la primera visita. Jugar cuesta lo mismo, porque la gráfica recibe
+  cada imagen una sola vez. Los que se vuelven a pintar a media partida van con `false`, como los de arriba.
+- **Ensayo de las pantallas.** Las pantallas sí las lleva la gráfica, y entre los seis juegos piden 41 programas de Chrome. Si cada
+  máquina estrena los suyos a bordo, la imagen se para una décima en la primera visita. `ensayar()`, en `ensayo.js`, los pide todos a la
+  vez: pinta un dibujo de cada clase y devuelve los lienzos. La nave los enseña al final de su carga, casi transparentes, junto con las
+  muestras de sus paneles (`unificada/paneles.js`). Si un juego estrena una clase de dibujo (otra mezcla, un degradado en un trazo…),
+  `pruebas/programas.mjs` dice cuál falta en el ensayo.
+- **Un fotograma por tarea.** Si se pintan dos seguidos en la misma, Chrome puede partirlos por la mitad, y para el trozo que no empieza
+  tapando la pantalla usa otros programas. Por eso `preparar()` pinta la demostración y el título en ratos distintos.
 
 ## Pruebas
 
@@ -194,6 +201,7 @@ node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [
 node pruebas/ritmo.mjs carrera             # tirones: en cuántos trozos se crea y qué fotogramas de una partida se salen
 node pruebas/espera.mjs                    # cuándo se crean los juegos: tras `cuando`, nunca de viaje, y al sentarse
 node pruebas/iguales.mjs kallax --antes DIR   # la misma partida en dos copias del módulo: dice qué momentos cambian
+xvfb-run -a -s "-screen 0 1400x900x24" node pruebas/programas.mjs   # los programas de Chrome que pide cada juego detrás del ensayo: ninguno
 ```
 
 `nave.mjs` monta el módulo encima de una copia de la nave sin modificarla.

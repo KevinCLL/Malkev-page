@@ -127,18 +127,15 @@ export function crearPantalla(canvas, { ancho = 320, alto = 240, escala = 2, crt
   // La nave pinta los lienzos con el procesador mientras carga; decirlo aquí deja en la gráfica este, que se repinta sin parar.
   const g = canvas.getContext('2d', { willReadFrequently: false });
 
-  // líneas de barrido: la última fila de cada línea lógica, oscurecida
-  const patron = lienzo(1, Math.max(2, escala));
-  {
-    const p = patron.getContext('2d');
+  // el monitor viejo, solo si se pide: líneas de barrido (la última fila de cada línea lógica, oscurecida)…
+  let lineas = null, vineta = null;
+  if (crt) {
+    const patron = lienzo(1, Math.max(2, escala)), p = patron.getContext('2d');
     p.fillStyle = escala >= 2 ? 'rgba(0,0,0,0.34)' : 'rgba(0,0,0,0.2)';
     p.fillRect(0, patron.height - 1, 1, 1);
-  }
-  const lineas = g.createPattern(patron, 'repeat');
-
-  // viñeta y reflejo del cristal, una sola vez
-  const vineta = lienzo(W, H);
-  {
+    lineas = g.createPattern(patron, 'repeat');
+    // …y viñeta y reflejo del cristal, que se pintan una vez
+    vineta = lienzo(W, H);
     const v = vineta.getContext('2d');
     const r = Math.hypot(W, H) / 2;
     const gr = v.createRadialGradient(W / 2, H / 2, r * 0.45, W / 2, H / 2, r);
@@ -655,7 +652,7 @@ export function crearMaquina(def, canvas, opts = {}) {
   };
 
   /* ----- creación: de una vez, o a ratos si el juego la trae partida en un generador */
-  let juego = {}, creacion = null, creado = false, estrenado = false;
+  let juego = {}, creacion = null, creado = false, ensayada = false, estrenado = false;
   function crear(plazo = Infinity) {
     if (creado) return true;
     try {
@@ -673,17 +670,21 @@ export function crearMaquina(def, canvas, opts = {}) {
 
   /**
    * Adelanta trabajo durante unos `ms` y dice si la máquina ya está lista: crea el juego y pinta un fotograma de la demostración,
-   * para que el primero que se vea no sea también el primero que se dibuja.
+   * para que el primero que se vea no sea también el primero que se dibuja. La demostración y el título van en ratos distintos: dos
+   * fotogramas en la misma tarea Chrome los parte por donde puede, y para el trozo de en medio usa otros programas.
    */
   function preparar(ms = 4) {
     if (destruida || estrenado) return true;
-    const plazo = performance.now() + ms, antes = creado;
+    const plazo = performance.now() + ms, antes = creado, reposo = () => estado === 'atraccion' && !error;
     if (!crear(plazo) || (!antes && performance.now() >= plazo)) return false;   // el estreno, en otro rato
+    if (!ensayada && reposo() && !enDemo && typeof juego.piloto === 'function') {
+      ensayada = true;
+      try { empezar(true); llamar('actualizar', 0.05); pantalla.inicio(); dibujarDemo(); } catch (e) { averia(e); }
+      finPedido = false; salirDemo(); pagina = 0; tPagina = 0; puntos = 0;
+      return false;
+    }
     estrenado = true;
-    if (estado !== 'atraccion' || enDemo || error || typeof juego.piloto !== 'function') return true;
-    try { empezar(true); llamar('actualizar', 0.05); pantalla.inicio(); dibujarDemo(); } catch (e) { averia(e); }
-    finPedido = false; salirDemo(); pagina = 0; tPagina = 0; puntos = 0;
-    update(0);
+    if (ensayada && reposo()) update(0);
     return true;
   }
 

@@ -13,8 +13,13 @@ export const TRABAJO = process.env.RECREATIVAS_TRABAJO || path.join(os.tmpdir(),
 const FUENTES = process.env.RECREATIVAS_FUENTES || path.join(TRABAJO, 'fonts');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 
-/** Devuelve { page, base, errores, cerrar() }. Sin `id`, abre una página en blanco servida desde el mismo sitio. */
-export async function abrir(id, { raiz = MODULO, semilla = 1234 } = {}) {
+// Chrome con ventana y con la gráfica por software; `graphite` es el motor de dibujo que usa en Windows y en Mac
+const VENTANA = motor => ({ headless: false, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', motor === 'graphite' ? '--enable-skia-graphite' : '--disable-skia-graphite'] });
+/**
+ * Devuelve { page, base, navegador, errores, cerrar() }. Sin `id`, abre una página en blanco servida desde el mismo sitio.
+ * `ventana`: 'graphite' o 'ganesh', para que los lienzos los pinte de verdad la gráfica con ese motor.
+ */
+export async function abrir(id, { raiz = MODULO, semilla = 1234, ventana = null } = {}) {
   const servidor = http.createServer((req, res) => {
     const f = path.join(raiz, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (req.url === '/_vacia') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>x</title>'); return; }
@@ -23,7 +28,7 @@ export async function abrir(id, { raiz = MODULO, semilla = 1234 } = {}) {
     fs.createReadStream(f).pipe(res);
   });
   await new Promise(r => servidor.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${servidor.address().port}`, navegador = await chromium.launch(), errores = [];
+  const base = `http://127.0.0.1:${servidor.address().port}`, navegador = await chromium.launch(ventana ? VENTANA(ventana) : {}), errores = [];
   const page = await navegador.newPage({ viewport: { width: 900, height: 760 }, deviceScaleFactor: 1 });
   page.on('console', m => { if (m.type() === 'error' && !/404|ERR_FAILED/.test(m.text())) errores.push(m.text()); });
   page.on('pageerror', e => errores.push(e.stack || e.message));
@@ -36,7 +41,7 @@ export async function abrir(id, { raiz = MODULO, semilla = 1234 } = {}) {
   });
   await page.goto(id ? `${base}/banco.html?juego=${id}&manual=1&semilla=${semilla}` : base + '/_vacia');
   if (id) await page.waitForFunction(() => window.__listo === true);
-  return { page, base, errores, async cerrar() { await navegador.close(); servidor.close(); } };
+  return { page, base, navegador, errores, async cerrar() { await navegador.close(); servidor.close(); } };
 }
 
 export const TODOS = ['cinturon', 'kallax', 'flipper', 'pulsar', 'carrera', 'atraque'];

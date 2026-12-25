@@ -69,12 +69,13 @@ const espera = ms => page.waitForTimeout(ms);
 const fotogramas = n => page.evaluate(n => new Promise(r => { const f = () => { if (n-- <= 0) r(); else requestAnimationFrame(f); }; f(); }), n);
 const info = {};
 try {
-  await page.goto(base + (ENLACE ? '#recreativas-' + JUEGO : ''), { timeout: 60000 });
+  await page.goto(base + (ENLACE ? '#recreativas-' + JUEGO : '?intro=0'), { timeout: 60000 });   // sin la cinemática: con un enlace se la salta sola
   await page.waitForFunction(() => window.Malkevnia?.unificada, null, { timeout: 90000 });
   if (!SIN) await page.waitForFunction(() => window.Malkevnia?.extensiones?.recreativas, null, { timeout: 90000 });
   info.carga = reloj();
   await page.waitForFunction(() => { const b = document.getElementById('go'); return b && !b.disabled; }, null, { timeout: 90000 });
   await page.evaluate(() => document.getElementById('go').click());
+  await page.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 120000 });   // si aún no estaba lista, embarca cuando acabe
   if (ENLACE) {
     const sentado = id => page.waitForFunction(id => window.Malkevnia.player.seated && window.Malkevnia.extensiones.recreativas.sala.activa?.id === id, id, { timeout: 60000 });
     const donde = () => page.evaluate(() => { const M = window.Malkevnia, p = M.player; return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), sala: M.extensiones.recreativas.sala.activa?.id ?? null, seated: !!p.seated, factor: M.luces?.find(l => l.sala === 'recreativa' && l.tipo === 'techo')?.factor }; });
