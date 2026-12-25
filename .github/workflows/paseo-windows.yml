@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [vuelo-1, vuelo-2, vuelo-3, visitas-1, visitas-2, directo-1]
+        parte: [visitas-1, visitas-2, visitas-3, visitas-4, directo-1, vuelo-1, vuelo-2]
     defaults:
       run:
         shell: bash
@@ -33,6 +33,9 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/paseo-espacial/pruebas/entrada/windows.sh ${{ matrix.parte }}
+        env:   # contra qué se compara: ver windows.sh
+          MIOS: bdff160faa34add2bdb6dc99ef48359511e24348
+          SIN: pantalla-de-carga
       - uses: actions/upload-artifact@v7
         if: always()
         with:

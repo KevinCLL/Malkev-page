@@ -1,0 +1,94 @@
+--- a/modulos/intro/carga.js
++++ b/modulos/intro/carga.js
+@@ -64,12 +64,15 @@
+ @keyframes mkc-vaiven{from{transform:translateX(-17.6%)}to{transform:translateX(211.8%)}}
+ .mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}
+ @keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
++/* sale de la pantalla en negro que tapa: un velo que se aparta, porque su propia opacidad la usa el fundido de salida */
++.mkc.mkc-tarde::after{content:"";position:absolute;inset:0;background:#000;pointer-events:none;animation:mkc-velo .5s var(--mkc-retardo,.35s) ease-out both}
++@keyframes mkc-velo{to{opacity:0}}
+ @media (prefers-reduced-motion:reduce){.mkc-barra b,.mkc-pasos li[data-e="cargando"] i{animation:none}.mkc{transition-duration:1ms}}
+ `;
+ 
+ const FRASES = [
+   'Presurizando la cubierta…',
+-  'Alineando el aro de salto…',
++  'Alineando el anillo habitacional…',
+   'Calibrando el sensor de proa…',
+   'Calentando los motores de plasma…',
+   'Ordenando las Kallax…',
+@@ -77,7 +80,7 @@
+   'Desempolvando la biblioteca…',
+   'Afinando la radio de a bordo…',
+   'Trazando la carta estelar…',
+-  'Regando el potus del camarote…',
++  'Regando las plantas del invernadero…',
+ ];
+ 
+ const ESTADOS = new Set(['pendiente', 'cargando', 'listo', 'error']);
+@@ -177,7 +180,8 @@
+   $('.mkc-titulo').textContent = opciones.titulo ?? t('carga.titulo', 'Encendiendo la nave');
+   estadoEl.textContent = opciones.texto ?? t('carga.texto', 'Preparando los sistemas…');
+   (container || document.body).appendChild(raiz);
+-  const cielo = cieloEstrellado($('.mkc-estrellas'));
++  // con retardo, las estrellas esperan a que se vea: pintarlas antes sería trabajo para la tarjeta justo cuando prepara el viaje
++  let cielo = null; const encender = () => { cielo ||= cieloEstrellado($('.mkc-estrellas')); }, tCielo = opciones.retardo ? setTimeout(encender, opciones.retardo) : 0; if (!opciones.retardo) encender();
+ 
+   // ---- frases que rotan mientras carga
+   const frases = opciones.frases === false ? [] : (Array.isArray(opciones.frases) ? opciones.frases : FRASES);
+@@ -314,7 +318,7 @@
+       vivo = false;
+       cancelAnimationFrame(raf); raf = 0;
+       clearInterval(fraseTimer);
+-      cielo.parar();
++      clearTimeout(tCielo); cielo?.parar();
+       raiz.remove();
+     },
+   };
+--- a/modulos/intro/montaje.js
++++ b/modulos/intro/montaje.js
+@@ -20,6 +20,7 @@
+   paseo: ['Paseo espacial', 'Comprobando el traje…'],
+   sistema: ['Cartografía estelar', 'Desplegando la carta…'],
+   orbitas: ['Planetario', 'Poniendo los planetas en órbita…'],
++  atlas: ['Atlas de mundos exóticos', 'Abriendo el catálogo…'],
+ };
+ // La nave avisa con modeready en estos tres; en los demás solo si los abre M.modos.entrar (crea .mk-modo)
+ const AVISAN = new Set(['universo', 'vuelo', 'superficie']);
+@@ -67,22 +68,31 @@
+ }
+ 
+ // ------------------------------------------------------------ pantalla de carga de los modos a pantalla completa
++// Cuánto tarda en salir depende de lo que tardó ese viaje la última vez: en uno que se abre enseguida saldría como un destello entre dos negros.
++const TARDAN = 'malkevnia.tardan', leer = () => { try { return JSON.parse(localStorage.getItem(TARDAN)) || {}; } catch { return {}; } };
++const retardoDe = (viaje) => { const ms = leer()[viaje]; return !ms ? 1400 : ms < 1700 ? 2000 : 500; };
++const apuntar = (viaje, ms) => { try { localStorage.setItem(TARDAN, JSON.stringify({ ...leer(), [viaje]: Math.round(ms) })); } catch { /* sin guardar */ } };
++
+ function vigilarModos(M) {
+   if (!M.bus?.on) return () => {};
+-  let carga = null, tope = 0;
++  let carga = null, tope = 0, abriendo = null;
+   const cerrar = (duracion = 650) => { clearTimeout(tope); const c = carga; carga = null; c?.hide({ duracion }); };
+   const offModo = M.bus.on('mode', (d) => {
+     const modo = d?.mode || 'nave';
+-    cerrar(300);
++    cerrar(300); abriendo = null;
+     if (modo === 'nave' || modo === 'intro' || modo === 'xr') return;
++    const este = abriendo = { modo, t: performance.now() };
++    queueMicrotask(() => { if (abriendo === este) sacar(modo, d); });   // M.modos.entrar cuelga su .mk-modo justo después de avisar
++  });
++  const sacar = (modo, d) => {
+     if (!AVISAN.has(modo) && !document.querySelector('.mk-modo')) return;   // nadie diría cuándo quitarla
+     const [titulo, texto] = MODOS[modo] || ['Un momento', 'Preparando…'];
+     const planeta = d.id ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
+-    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: 900 });
++    carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, retardo: retardoDe(modo) });
+     tope = setTimeout(cerrar, 25000);
+-  });
++  };
+   const offListo = M.bus.on('modeready', () => { if (carga && getComputedStyle(carga.el).visibility === 'hidden') cerrar(0); });
+-  const alAbrir = () => cerrar(); addEventListener('malkevnia:cortina', alAbrir);
++  const alAbrir = () => { cerrar(); if (abriendo) apuntar(abriendo.modo, performance.now() - abriendo.t); abriendo = null; }; addEventListener('malkevnia:cortina', alAbrir);
+   return () => { offModo?.(); offListo?.(); removeEventListener('malkevnia:cortina', alAbrir); cerrar(0); };
+ }
+ 

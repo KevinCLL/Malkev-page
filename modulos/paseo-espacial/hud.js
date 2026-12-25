@@ -3,7 +3,7 @@
 //   const hud = createHUD({ container, opts })
 //   hud.update(dt, { eva: eva.state, tasks, camera, markers, ubicacion })
 //   hud.message(texto, { de, ms }) · hud.toast(texto) · hud.toggleHelp() · hud.setHelp(b)
-//   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.espera(texto | null) · hud.dispose()
+//   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.espera(texto | null) · hud.sinPintar(b) (todo menos el fundido) · hud.dispose()
 // opts: { onRequestLock(), onToggle('asistencia' | 'linterna' | 'camara'), touch: 'auto' | true | false, ubicacion }
 // Todo el DOM cuelga de un solo nodo .pe-root (prefijo pe-) con su <style> dentro. Sin requestAnimationFrame propio:
 // lo que se anima en JS avanza en update(dt); lo demás son transiciones CSS.
@@ -60,6 +60,7 @@ const CSS = `
 .pe-hud{position:absolute;inset:0;z-index:5;pointer-events:none;transition:opacity .45s ease,visibility 0s linear 0s}
 .pe-root.pe-hide .pe-hud,.pe-root.pe-hide .pe-help,.pe-root.pe-hide .pe-lock{opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
 .pe-hud button,.pe-help button,.pe-lock button{pointer-events:auto}
+.pe-root.pe-sinpintar>:not(.pe-fade){visibility:hidden}   /* mientras se prepara la escena: ver sinPintar() */
 
 /* visera */
 .pe-flt{position:absolute;inset:0;will-change:transform;text-shadow:0 0 9px rgba(170,140,255,.30),0 1px 2px rgba(4,2,12,.8)}
@@ -1006,6 +1007,9 @@ export function createHUD({ container, opts = {} } = {}) {
     return fade(0, 900).then(() => { N.fade.classList.remove('pe-esp'); N.fadeT.textContent = ''; });
   }
   function setVisible(b) { visible = !!b; root.classList.toggle('pe-hide', !visible); }
+  /** Mientras la tarjeta prepara la escena, el visor ni se pinta. Los paneles van inclinados, y Chrome compone lo inclinado aunque lo tape una cortina opaca:
+   *  sus programas se ponían detrás de todos los de la escena, y la espera se alargaba entre 0,1 y 0,8 s en un equipo lento. */
+  function sinPintar(b) { root.classList.toggle('pe-sinpintar', !!b); }
 
   // ---------------- update
   const fromV = { x: 0, y: 0, z: 0 };
@@ -1168,7 +1172,7 @@ export function createHUD({ container, opts = {} } = {}) {
   if (W < 640 || H < 600 || touch) { narrowDefaultApplied = true; setTasksOpen(false); }
 
   return {
-    root, update, message, toast, guia, toggleHelp, setHelp, onExit, setLocked, setVisible, fade, espera, dispose,
+    root, update, message, toast, guia, toggleHelp, setHelp, onExit, setLocked, setVisible, sinPintar, fade, espera, dispose,
     get helpVisible() { return helpOn; },
     get visible() { return visible; },
     setTouch(b) { touch = !!b; layoutClasses(); updLock(); lastPromptKey = null; },

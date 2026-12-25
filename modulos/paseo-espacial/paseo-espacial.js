@@ -68,9 +68,9 @@ class Paseo {
   /** Monta todas las piezas, por partes. Los programas se van pidiendo según llega cada una, para que la tarjeta los prepare mientras se modela lo demás. */
   *montar() {
     const { renderer, scene, camera, opts, container, calidad, layout } = this, sol = opts.sunDir || SUN_DIR, previo = opts.previo || adelantar({ ...opts, calidad, layout }), touch = opts.movil !== false && tactil();
-    const visor = () => { this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch, onToggle: k => this._conmutar(k) } }); };
+    const visor = () => { this.hud = createHUD({ container, opts: { onRequestLock: () => this.capturar(), touch, onToggle: k => this._conmutar(k) } }); this.hud.sinPintar(true); };
     if (opts.telon !== false) { visor(); this.hud.espera('Preparando el traje…'); yield; }   // hasta el primer fotograma, el visor en negro
-    const env = this.env = yield* prepararEntorno(renderer, scene, camera, { calidad, planeta: opts.planeta, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar, luces: { SpotLight: calidad === 'baja' ? 1 : 2, PointLight: 3 } });
+    const env = this.env = yield* prepararEntorno(renderer, scene, camera, { calidad, planeta: opts.planeta, universoUrl: opts.universoUrl, sunDir: opts.sunDir, resolucion: opts.resolucion, adaptar: opts.adaptar, luces: { SpotLight: calidad === 'baja' ? 1 : 2, PointLight: 3 }, alCompilar: () => this.hud?.sinPintar(false) });
     marca('entorno'); yield;
     this.hull = yield* previo.casco.acaba();
     env.casco(this.hull); scene.add(this.hull.object); yield* env.adelanta(this.hull.object); marca('casco');
