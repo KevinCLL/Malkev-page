@@ -1,7 +1,8 @@
 /* ================================================================== */
 /*  GLSL · relieve (se hornea una vez por planeta en un mapa cúbico)     */
 /* ================================================================== */
-// Cada ingrediente se compila solo si el planeta lo usa (defines I_*).
+// Cada programa sabe hacer los ingredientes de una familia (defines I_*, ver FAMILIAS en 90-cuerpo.js) y uHay dice cuáles usa
+// el planeta: su código va entre #ifdef I_X e if(HAY(I_X)).
 // Salida: rgb = gradiente tangencial de la altura (por radián), a = altura (sin normalizar, ~-1..1).
 
 const ALTURA_GLSL = /* glsl */`
@@ -26,6 +27,7 @@ uniform vec4 uVol[8];uniform float uVolA;
 uniform vec4 uCuenca; // gran impacto: dirección + radio angular
 uniform vec4 uJov[6]; // cráteres jóvenes con rayos
 uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
+${INGREDIENTES_GLSL}
 #define TEXEL (1.6/uTam)  // ancho de un texel, en radianes: nada se dibuja más fino, o saldría a trazos
 #ifdef I_CRAT
 float crateres(vec3 nn,float mar){
@@ -65,7 +67,8 @@ float altura(vec3 n){
   vec3 p=n*uBase.x+uSem,w=vec3(0.0),q=p,mi=n;
   vec3 Gt=vec3(0.0),gm=vec3(0.0);float hl=0.0; // pendientes del relieve de base y de las cordilleras; grietas
   vec4 R[N_RUIDOS]; // xyz = ruido, w = su pendiente (la de la última octava)
-  for(int k=uCero;k<N_RUIDOS;k++){
+  for(int t=uCero;t<uPide;t++){
+    int k=uVueltas[t];
     vec3 x=p*0.8+vec3(4.2,1.3,7.7);int o=TRES; // la primera vuelta es la deformación que comparten todos
     RUIDO(R_BASE,q,min(int(uBase.z),10))
 #ifdef I_CONT
@@ -81,7 +84,7 @@ float altura(vec3 n){
 #endif
 #ifdef I_VOL
     RUIDO(R_VOL,n*24.0+uSem,1)
-    if(k>=R_CONO&&k<R_CONO+I_VOL){vec4 v=uVol[k-R_CONO];vec3 dv=n-v.xyz;x=normalize(dv+1e-5)*5.0+v.xyz*9.0;o=length(dv)/v.w<1.35?1:0;}
+    if(k>=R_CONO&&k<R_CONO+8){vec4 v=uVol[k-R_CONO];vec3 dv=n-v.xyz;x=normalize(dv+1e-5)*5.0+v.xyz*9.0;o=length(dv)/v.w<1.35?1:0;}
 #endif
 #ifdef I_CAN
     RUIDO(R_CAN1,q*uCan.y*2.7,TRES)
@@ -180,14 +183,14 @@ ${OCTAVAS({
   vec3 gb=Gt*uBase.x;
   float tierra=1.0,cord=0.0;
 #ifdef I_CONT
-  {
+  if(HAY(I_CONT)){
     float c=R[R_CONT].x*1.25+h*0.25-uCont.z;
     tierra=smoothstep(-0.06,0.08,c);
     h=mix(c*0.7-0.07,0.03+0.15*sat(c*1.5)+h*uCont.w,tierra);
   }
 #endif
 #ifdef I_PLAC
-  {
+  if(HAY(I_PLAC)){
     vec3 nw=normalize(n+w*0.10+R[R_PLAC1].xyz*0.035+R[R_PLAC2].xyz*0.01);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPlac.x,uSem*0.37,c1,c2,h1,h2,d1,d2);
@@ -199,7 +202,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_MONT
-  {
+  if(HAY(I_MONT)){
     float mk=smoothstep(1.0-uMont.w,1.3-uMont.w,R[R_MONT].x*0.5+0.5);
     mk=max(mk,cord);
     float r=R[R_CRESTA].x;
@@ -208,7 +211,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_EROS
-  {
+  if(HAY(I_EROS)){
     vec3 gt=gb-n*dot(gb,n);float pe=length(gt);
     vec3 u=gt/max(pe,1e-4);float fz=smoothstep(0.0,uEros.w,pe);
     vec3 dir=cross(n,u)*fz;vec3 acc=u*fz;
@@ -227,7 +230,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_VOL
-  for(int i=uCero;i<I_VOL;i++){
+  for(int i=uCero;i<uCuantos.x;i++){
     vec4 v=uVol[i];vec3 dv=n-v.xyz;float d=length(dv)/v.w;
     if(d<1.35){
       float rg=R[R_CONO+i].x*0.5+R[R_VOL].x*0.25;
@@ -239,7 +242,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_CAN
-  {
+  if(HAY(I_CAN)){
     // Cauces secos: anchura y hondura cambian a lo largo, y se pierden en vez de cerrar el círculo
     float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,R[R_CAN3].x+0.42*R[R_CAN4].x);
     // distancia al cauce principal y a los afluentes
@@ -261,14 +264,14 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_TERR
-  {
+  if(HAY(I_TERR)){
     float ru=R[R_TERR1].x*uTerr.w+R[R_TERR2].x*uTerr.w*0.6;
     float ht=(h+1.0)*uTerr.x+ru;float fl=floor(ht);
     h=mix(h,(fl+smoothstep(0.5-uTerr.y,0.5+uTerr.y,ht-fl)-ru*0.85)/uTerr.x-1.0,uTerr.z);
   }
 #endif
 #ifdef I_DUN
-  {
+  if(HAY(I_DUN)){
     vec3 vt=uViento-n*dot(uViento,n);
     vt=normalize(vt+(R[R_DUN1].xyz*0.45));
     vt=vt-n*dot(vt,n);
@@ -279,7 +282,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_POL
-  {
+  if(HAY(I_POL)){
     vec3 nw=normalize(n+R[R_POL1].xyz*0.10/uPol.x);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
@@ -289,20 +292,22 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_LIN
-  h+=hl*uLin.z;
+  if(HAY(I_LIN))h+=hl*uLin.z;
 #endif
 #ifdef I_CRAT
-  {
+  if(HAY(I_CRAT)){
     float mar=0.0;
 #ifdef I_MARES
-    mar=smoothstep(0.0,0.16,R[R_MARES].x+uMares.x-0.5);
-    h=mix(h,uMares.z+h*0.12,mar);
+    if(HAY(I_MARES)){
+      mar=smoothstep(0.0,0.16,R[R_MARES].x+uMares.x-0.5);
+      h=mix(h,uMares.z+h*0.12,mar);
+    }
 #endif
     h+=crateres(normalize(n+R[R_CRAT1].xyz*0.006+R[R_CRAT2].xyz*0.012),mar);
   }
 #endif
 #ifdef I_JOV
-  for(int i=uCero;i<I_JOV;i++){
+  for(int i=uCero;i<uCuantos.y;i++){
     vec4 c=uJov[i];float u=length(n+R[R_JOV].xyz*0.05*c.w-c.xyz)/c.w;
     if(u<2.4){
       float pi=u<1.0?max(u*u-1.0,-0.62)+0.16*exp(-u*u*26.0):0.0;
@@ -312,7 +317,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_CUENCA
-  {
+  if(HAY(I_CUENCA)){
     vec3 nn=normalize(n+R[R_CUENCA].xyz*0.02);
     float d=length(nn-uCuenca.xyz)/uCuenca.w;
     float pi=d<1.0?max(d*d-1.0,-0.72):0.0;
@@ -321,7 +326,7 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_FAC
-  {
+  if(HAY(I_FAC)){
     vec3 c1,c2,h1,h2;float d1,d2;
     vec3 nw=n;
     if(uFac.w>1.5)nw=normalize(n+w*0.05+R[R_FAC].xyz*0.012);
@@ -350,10 +355,10 @@ ${OCTAVAS({
   }
 #endif
 #ifdef I_CIUDAD
-  h=alturaCiudad(n,h,R[R_CIUDAD].x);
+  if(HAY(I_CIUDAD))h=alturaCiudad(n,h,R[R_CIUDAD].x);
 #endif
 #ifdef I_IRREG
-  {
+  if(HAY(I_IRREG)){
     // Mundos enanos sin redondear: la forma manda y el relieve queda como detalle
     vec3 e=normalize(ph_hash33(vec3(uSem.x,uSem.y,uIrreg.w*91.0))-0.5);
     float el=dot(mi,e);

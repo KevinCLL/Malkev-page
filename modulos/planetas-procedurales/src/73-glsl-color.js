@@ -31,6 +31,7 @@ vec3 rampa(float t){
 `;
 
 const COLOR_ROCA = /* glsl */`
+${INGREDIENTES_GLSL}
 // Rayos de un cráter joven; k es el ruido que da la vuelta a su alrededor
 float rayosDe(vec3 n,vec4 c,float mancha,float k){
   float d=length(n-c.xyz)/c.w;
@@ -43,7 +44,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   vec3 p=n*uBase.x+uSem,wp=n*uTono.x+uSem*1.7,wq=wp;
   float h=R.a;
   vec4 Z[N_RUIDOS];
-  for(int k=uCero;k<N_RUIDOS;k++){
+  for(int t=uCero;t<uPide;t++){
+    int k=uVueltas[t];
     vec3 x=wp*1.3;int o=TRES; // la primera vuelta deforma las provincias geológicas
     RUIDO(1,n*26.0+uSem,5)
     RUIDO(2,n*90.0+uSem.zxy,1)
@@ -60,7 +62,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #ifdef R_RAYOS
     RUIDO(R_RAYOS,n*22.0+uSem,1)
 #endif
-#ifdef ALFA_LAVA
+#ifdef I_LAVA
     RUIDO(R_LAVA1,p*2.0,TRES)
     RUIDO(R_LAVA2,p*3.0,TRES)
     RUIDO(R_LAVA3,p*1.7+Z[R_LAVA1].xyz*0.35,1)
@@ -70,19 +72,16 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #endif
     // Lo que sale en todas direcciones de un punto: los rayos de cada cráter (dos ruidos) y las coladas de cada volcán
     vec3 y=x;bool rayo=false;vec4 c=vec4(0.0);
-#ifdef R_RAYO
-    int j=k-R_RAYO;rayo=j>=0&&j<N_RAYO;
-    if(rayo){
-      c=vec4(uCuenca.xyz,uCuenca.w*0.33);
 #ifdef I_JOV
-      if(j<I_JOV)c=uJov[j];
+    if(k>=R_RAYO&&k<R_RAYO+6){rayo=true;c=uJov[k-R_RAYO];}
 #endif
-    }
+#ifdef I_CUENCA
+    if(k==R_RAYOC){rayo=true;c=vec4(uCuenca.xyz,uCuenca.w*0.33);}
 #endif
 #ifdef R_COLADA
-    if(k>=R_COLADA&&k<R_COLADA+I_VOL)c=uVol[k-R_COLADA];
+    if(k>=R_COLADA&&k<R_COLADA+8)c=uVol[k-R_COLADA];
 #endif
-#if defined(R_RAYO)||defined(R_COLADA)
+#if defined(I_JOV)||defined(I_CUENCA)||defined(R_COLADA)
     if(c.w>0.0){
       vec3 d3=n-c.xyz,t1,t2;float d=length(d3)/c.w;base2(c.xyz,t1,t2);
       float an=atan(dot(d3,t2),dot(d3,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
@@ -100,7 +99,7 @@ ${OCTAVAS({ antes: `
   float t=alt+gr*0.10;
   float fl=0.0;
 #ifdef I_TERR
-  t+=Z[R_TERR].x*0.16;
+  if(HAY(I_TERR))t+=Z[R_TERR].x*0.16;
 #endif
   col=rampa(t);
   float pa=smoothstep(-0.02,0.24,Z[3].x+(alt-0.5)*0.35);
@@ -108,7 +107,7 @@ ${OCTAVAS({ antes: `
   col=mix(col,uPal[4]*(0.72+0.5*t),pa*uTono.y);
   col=mix(col,uPal[5]*(0.72+0.5*t),pb*uTono.z);
 #ifdef I_MARES
-  {
+  if(HAY(I_MARES)){
     float mar=smoothstep(0.0,0.16,Z[R_MARES].x+uMares.x-0.5);
     col=mix(col,uPal[0]*(0.9+0.25*gr),mar*0.9);
   }
@@ -120,29 +119,29 @@ ${OCTAVAS({ antes: `
   col*=1.0+uTono.w*(gr*0.5+gr2*0.16);
   m=0.02;
 #ifdef I_CUENCA
-  {
+  if(HAY(I_CUENCA)){
     float d=length(n-uCuenca.xyz)/uCuenca.w;
     col=mix(col,col*0.62+uPal[4]*0.1,smoothstep(0.95,0.6,d)*0.8);
-    float ry=rayosDe(n,vec4(uCuenca.xyz,uCuenca.w*0.33),Z[R_RAYOS].x,Z[R_RAYO+N_RAYO-1].x);
+    float ry=rayosDe(n,vec4(uCuenca.xyz,uCuenca.w*0.33),Z[R_RAYOS].x,Z[R_RAYOC].x);
     col=mix(col,col*1.35+vec3(0.05),smoothstep(0.9,1.3,d)*ry*0.8);
   }
 #endif
 #ifdef I_JOV
-  {
+  if(HAY(I_JOV)){
     float ry=0.0;
-    for(int i=uCero;i<I_JOV;i++)ry=max(ry,rayosDe(n,uJov[i],Z[R_RAYOS].x,Z[R_RAYO+i].x));
+    for(int i=uCero;i<uCuantos.y;i++)ry=max(ry,rayosDe(n,uJov[i],Z[R_RAYOS].x,Z[R_RAYO+i].x));
     col=mix(col,uPal[3]*1.15+vec3(0.04),ry*uJovR);
   }
 #endif
 #ifdef I_LIN
   // las grietas dejan ver el material del interior
-  col=mix(col,uPal[5],smoothstep(0.01,0.09,-cav)*uAguaP.z);
+  if(HAY(I_LIN))col=mix(col,uPal[5],smoothstep(0.01,0.09,-cav)*uAguaP.z);
 #endif
-#ifdef HAY_MAR
-  if(h<uNiv.w){
+#ifdef I_MAR
+  if(HAY(I_MAR)&&h<uNiv.w){
     float pr=sat((uNiv.w-h)/max(uNiv.w-uNiv.x,0.02));
     col=mix(uAgua[1],uAgua[0],smoothstep(0.0,0.4,pr));m=1.0;
-  }else{
+  }else if(HAY(I_MAR)){
     col=mix(col,uAgua[2],smoothstep(0.03,0.0,h-uNiv.w)*0.5);
   }
 #endif
@@ -157,8 +156,8 @@ ${OCTAVAS({ antes: `
     }
     col=mix(col,hc,cp);m=mix(m,0.3,cp);
   }
-#ifdef ALFA_LAVA
-  {
+#ifdef I_LAVA
+  if(HAY(I_LAVA)){
     float baja=smoothstep(0.62,0.12,alt);
     float r1=pow(max(1.0-abs(Z[R_LAVA3].x),0.0),11.0);
     float r2=pow(max(1.0-abs(Z[R_LAVA4].x),0.0),15.0);
@@ -175,7 +174,7 @@ ${OCTAVAS({ antes: `
     float fuego=mix(1.0,0.10+0.32*exp(-bd2*bd2*160.0)+0.16*k1.y,cost);
     float em=max(lago*fuego,rio);
 #ifdef I_VOL
-    for(int i=uCero;i<I_VOL;i++){
+    for(int i=uCero;i<uCuantos.x;i++){
       vec4 v=uVol[i];float d=length(n-v.xyz)/v.w;
       if(d<1.6){
         float cal=smoothstep(0.16,0.10,d);

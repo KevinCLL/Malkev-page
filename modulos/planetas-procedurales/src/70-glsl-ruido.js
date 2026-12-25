@@ -75,7 +75,7 @@ float planetHeight(vec3 n,vec3 so,float freq,float warp,int oct){
 //
 // Cada sombreador llama a snG en UN solo sitio. En Windows cada llamada escrita aparte es otra copia entera del ruido, y compilar cada
 // copia cuesta una décima de segundo. Por eso todos tienen la misma forma, dos bucles que empiezan en uCero (ver CUBO_GLSL):
-//   for(int k=uCero;k<N;k++){               un ruido por vuelta; puede usar lo que dejaron las anteriores
+//   for(int k=uCero;k<N;k++){               un ruido por vuelta; puede usar lo que dejaron las anteriores (con ingredientes, k=uVueltas[t])
 //     vec3 x=…;int o=…;                     el punto y las octavas de la vuelta 0
 //     RUIDO(1,punto,octavas) …              los de las demás; TRES pide tres ruidos sin relación entre sí, y 0 octavas, nada
 //     ${OCTAVAS({ antes, luego, pide })}    deja el resultado en r
@@ -92,6 +92,14 @@ const OCTAVAS = ({ antes = '', luego = '', pide = 'false' } = {}) => /* glsl */`
       else{s+=a*v;nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
     }
     if(nr>0.0)r=vec3(s/nr);`;
+
+// Los ingredientes de un planeta: volcanes, cráteres, dunas… Los programas del relieve y de la roca saben hacer varios (un define I_*
+// por cada uno, que es el bit que ocupa en uHay) y aquí se les dice cuáles usa el planeta que están pintando. Ver FAMILIAS, en 90-cuerpo.js.
+const INGREDIENTES_GLSL = /* glsl */`
+uniform int uHay;
+#define HAY(i) ((uHay>>(i)&1)==1)
+uniform ivec2 uCuantos; // volcanes y cráteres jóvenes
+uniform int uVueltas[N_RUIDOS];uniform int uPide; // qué ruidos de la tabla hacen falta, por orden, y cuántos son`;
 const RUIDO_HORNO = /* glsl */`
 vec3 m289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 m289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}

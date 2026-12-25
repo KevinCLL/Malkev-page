@@ -3,15 +3,13 @@
 /* ================================================================== */
 
 const COLOR_MINERAL = /* glsl */`
-uniform vec3 uMatA;uniform vec3 uMatB;uniform vec3 uMatC;uniform vec4 uMatP;uniform vec4 uFac;uniform vec4 uPol;
+uniform vec3 uMatA;uniform vec3 uMatB;uniform vec3 uMatC;uniform vec4 uMatP;uniform vec4 uFac;uniform vec4 uPol;uniform int uVolN;
 vec3 tono(float t){return 0.5+0.5*cos(6.28318*(t+vec3(0.0,0.33,0.67)));}
 // Cuántos ruidos pide cada material: los tres primeros son de todos
 #if PATRON==1||PATRON==7||PATRON==10
 #define N_MINERAL (PATRON==1?7:6)
-#elif PATRON==6&&defined(I_VOL)
-#define N_MINERAL 9
 #elif PATRON==6
-#define N_MINERAL 6
+#define N_MINERAL 9
 #elif PATRON==4||PATRON==5||PATRON==8
 #define N_MINERAL 5
 #elif PATRON==0
@@ -46,11 +44,9 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     RUIDO(3,n*2.0+uSem,TRES)
     RUIDO(4,n*3.2+uSem+Z[3].xyz*0.4,6)
     RUIDO(5,n*5.0+uSem.yzx,5)
-#ifdef I_VOL
     RUIDO(6,n*16.0+uSem,TRES)
     RUIDO(7,n*40.0,1)
     RUIDO(8,n*30.0+uSem,1)
-#endif
 #elif PATRON==7
     RUIDO(3,n*2.0+uSem,TRES)
     RUIDO(4,n*6.0+uSem,TRES)
@@ -150,9 +146,8 @@ ${OCTAVAS()}
   col=mix(col,uMatC,smoothstep(0.08,0.4,b+gr*0.1+abs(n.y)*0.18-0.05));
   col=mix(col,uMatA*vec3(0.75,0.85,0.35),smoothstep(0.16,0.4,-a+b*0.3)*0.7);
   col*=1.0+gr*0.18+cav*0.8;m=0.0;
-#ifdef I_VOL
   vec3 nd=n+Z[6].xyz*0.012;float bn=Z[7].x,bm=Z[8].x;
-  for(int i=uCero;i<I_VOL;i++){
+  for(int i=uCero;i<uVolN;i++){
     vec4 v=uVol[i];vec3 dv=nd-v.xyz;float d=length(dv)/v.w;float hs=ph_hash13(v.xyz*50.0);
     if(d<5.0){
       col=mix(col,uPal[4],exp(-(d-1.9)*(d-1.9)*3.4)*step(0.35,hs)*0.85);
@@ -162,7 +157,6 @@ ${OCTAVAS()}
       float br=smoothstep(0.2,0.08,d+0.05*bn);m=max(m,max(br,cn*smoothstep(0.75,0.95,1.0-abs(bm))*0.55)*step(0.25,hs));
     }
   }
-#endif
 #elif PATRON==7
   // Malaquita: bandas concéntricas alrededor de centros de crecimiento
   vec3 nw=normalize(n+Z[3].xyz*0.10+Z[4].xyz*0.018);

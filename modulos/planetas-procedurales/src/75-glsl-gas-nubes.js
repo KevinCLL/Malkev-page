@@ -27,7 +27,7 @@ uniform vec3 uSem;
 uniform vec3 uGas[6];
 uniform vec4 uTur;    // turbulencia, frecuencia, filamentos, pasos
 uniform vec4 uGa2;    // contraste, borde de banda, cirros, bruma
-uniform vec4 uVort[8];uniform vec4 uVortC[8];
+uniform vec4 uVort[8];uniform vec4 uVortC[8];uniform int uVortN;
 uniform vec4 uPolo;   // color + intensidad
 float h1(float x){return fract(sin(x*127.1+uBan.w*31.7)*43758.5453);}
 float r1(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
@@ -57,8 +57,7 @@ ${OCTAVAS({ pide: 'k<0', antes: `
       else if(k<0)e+=cross(m,gd)*(i==0?0.050:0.036);` })}
     if(k>=0){Z[k]=vec4(r,0.0);continue;}
     e=e*uTur.x*re;
-#ifdef I_VORT
-    for(int i=0;i<I_VORT;i++){
+    for(int i=uCero;i<uVortN;i++){
       vec4 w=uVort[i];vec3 dv=m-w.xyz;float R=abs(w.w);
       float dl=dv.y/R;
       float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
@@ -69,7 +68,6 @@ ${OCTAVAS({ pide: 'k<0', antes: `
       e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
       e*=mix(0.25,1.0,smoothstep(0.7,1.3,d));
     }
-#endif
     m=normalize(m-(u+e)*0.030);
   }
   float b=bandaDe(m)+Z[0].x*0.30*uTur.z;
@@ -97,8 +95,7 @@ ${OCTAVAS({ pide: 'k<0', antes: `
     c=mix(c,uGas[5]*0.22,smoothstep(0.075,0.03,co)*0.85*uHexa.y);
     c*=1.0+0.18*sin(co*150.0)*smoothstep(0.03,0.0,x)*uHexa.y;
   }
-#ifdef I_VORT
-  for(int i=0;i<I_VORT;i++){
+  for(int i=uCero;i<uVortN;i++){
     vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
     float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
     if(d<2.0){
@@ -113,7 +110,6 @@ ${OCTAVAS({ pide: 'k<0', antes: `
       c=mix(c,vc,nu);al=mix(al,0.75,nu);torm*=1.0-nu;
     }
   }
-#endif
   // cirros de metano, sombras incluidas
   if(cirros){
     float ci=Z[3].x,zo=smoothstep(0.05,0.35,Z[4].x);
@@ -141,17 +137,15 @@ ${RUIDO_HORNO}
 uniform vec3 uSem;
 uniform vec4 uNub;    // cobertura, escala, turbulencia, borde
 uniform vec4 uNub2;   // peso de la latitud, células, cirros, velo
-uniform vec4 uCic[6]; // ciclones: dirección + radio (signo = sentido)
+uniform vec4 uCic[6];uniform int uCicN; // ciclones: dirección + radio (signo = sentido)
 uniform vec4 uPol2;   // tormenta de polvo: dirección + radio
 uniform vec2 uPolI;   // polvo: intensidad, global
 vec3 giro(vec3 n){
   vec3 m=n;
-#ifdef I_CIC
-  for(int i=0;i<I_CIC;i++){
+  for(int i=uCero;i<uCicN;i++){
     vec4 c=uCic[i];float R=abs(c.w);float d=length(m-c.xyz)/R;
     if(d<3.0){float th=sign(c.w)*(5.2*exp(-d*1.5)+0.9*exp(-d*0.7))*smoothstep(3.0,1.2,d);m=rotEje(m,c.xyz,th);}
   }
-#endif
   return m;
 }
 void main(){
@@ -210,8 +204,7 @@ ${OCTAVAS({ pide: 'k<0', antes: `
   float ci=0.0;
   if(cirros)ci=smoothstep(0.06,0.55,Z[8].x+0.16*Z[9].x)*smoothstep(-0.2,0.35,Z[10].x)*uNub2.z;
   float tor=smoothstep(0.05,0.45,c+gr*0.5)*de;
-#ifdef I_CIC
-  for(int i=0;i<I_CIC;i++){
+  for(int i=uCero;i<uCicN;i++){
     vec4 k=uCic[i];float R=abs(k.w);vec3 dv=n-k.xyz;float d=length(dv)/R;
     if(d<2.6){
       vec3 t1,t2;base2(k.xyz,t1,t2);float an=atan(dot(dv,t2),dot(dv,t1));
@@ -228,7 +221,6 @@ ${OCTAVAS({ pide: 'k<0', antes: `
       tor=mix(tor,cu,k2*0.9);
     }
   }
-#endif
   if(velo){
     // velo continuo: capa de nubes que cubre el planeta, con vetas y bandas
     float ve=0.55+0.45*Z[11].x+gr*0.12;

@@ -14,13 +14,61 @@ const V4 = (a) => new THREE.Vector4(a?.[0] ?? 0, a?.[1] ?? 0, a?.[2] ?? 0, a?.[3
 const lista4 = (arr, n) => Array.from({ length: n }, (_, i) => V4(arr?.[i] ?? [0, 1, 0, 0]));
 const listaC = (arr, n) => Array.from({ length: n }, (_, i) => C3(arr?.[i] ?? arr?.[arr.length - 1] ?? 0x888888));
 
-// Ruidos sueltos que pide cada ingrediente en su sombreador (los RUIDO(R_…) de 72-glsl-relieve.js y 73-glsl-color.js).
-// Se numeran seguidos solo los que usa el planeta, a partir de `n`, que son los que ya tiene fijos el sombreador.
-const RUIDOS_RELIEVE = { BASE: 1, CONT: 1, PLAC: 2, MONT: 1, CRESTA: 1, VOL: 1, CAN: 8, TERR: 2, DUN: 2, POL: 2, LIN: 1, CRAT: 2, MARES: 1, JOV: 1, CUENCA: 1, FAC: 1, CIUDAD: 1, IRREG: 2 };
-const RUIDOS_ROCA = { TERR: 1, MARES: 1, RAYOS: 1, LAVA: 6 };
-function numera(D, tabla, n, usa) {
-  for (const k in tabla) if (usa(k)) for (let i = 1; i <= tabla[k]; i++) D['R_' + k + (tabla[k] > 1 ? i : '')] = n++;
+// Lo que puede llevar un planeta de los que se pisan. El orden es el bit que ocupa cada cosa en uHay.
+const INGREDIENTES = ['CONT', 'PLAC', 'MONT', 'EROS', 'VOL', 'CAN', 'TERR', 'DUN', 'POL', 'LIN', 'CRAT', 'MARES', 'JOV', 'CUENCA', 'FAC', 'CIUDAD', 'IRREG', 'MAR', 'LAVA'];
+// Con un programa por cada combinación, cuarenta planetas pedían cien, y en Windows cada uno tarda en compilar y da su tirón al
+// estrenarse. Una familia es un solo programa que sabe hacer todo lo suyo. Cada planeta usa la primera que tenga lo que él lleva; si no
+// hay ninguna, sale uno a su medida. Meterlo todo en una no compensa: compilarla cuesta más que compilar cinco.
+const FAMILIAS_RELIEVE = [
+  ['CRAT', 'MARES', 'JOV', 'LIN', 'CUENCA', 'IRREG'],
+  ['CONT', 'PLAC', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['FAC', 'IRREG'],
+  ['CIUDAD', 'IRREG'],
+  ['VOL', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['DUN', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['CAN', 'TERR', 'MONT', 'EROS', 'LIN', 'CUENCA', 'IRREG'],
+  ['CRAT', 'CAN', 'TERR', 'EROS', 'CUENCA', 'IRREG'],
+  ['POL', 'CRAT', 'MONT', 'CAN', 'CUENCA', 'IRREG'],
+  ['CRAT', 'PLAC', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['VOL', 'CAN', 'CRAT', 'DUN', 'CUENCA', 'IRREG'],
+];
+const FAMILIAS_ROCA = [
+  ['TERR', 'MARES', 'JOV', 'LIN', 'CUENCA', 'MAR'],
+  ['LAVA', 'VOL', 'CUENCA'],
+];
+// Ruidos sueltos de cada sombreador (los RUIDO(R_…) de 72-glsl-relieve.js y 73-glsl-color.js): cuántos son y qué ingredientes los piden.
+const RUIDOS_RELIEVE = {
+  BASE: [1], CONT: [1, 'CONT'], PLAC: [2, 'PLAC'], MONT: [1, 'MONT'], CRESTA: [1, 'MONT'], VOL: [1, 'VOL'], CAN: [8, 'CAN'], TERR: [2, 'TERR'], DUN: [2, 'DUN'], POL: [2, 'POL'], LIN: [1, 'LIN'],
+  CRAT: [2, 'CRAT'], MARES: [1, 'MARES'], JOV: [1, 'JOV'], CUENCA: [1, 'CUENCA'], FAC: [1, 'FAC'], CIUDAD: [1, 'CIUDAD'], IRREG: [2, 'IRREG'], CONO: [8, 'VOL'],
+};
+const RUIDOS_ROCA = { TERR: [1, 'TERR'], MARES: [1, 'MARES'], RAYOS: [1, 'JOV', 'CUENCA'], LAVA: [6, 'LAVA'], RAYO: [6, 'JOV'], RAYOC: [1, 'CUENCA'], COLADA: [8, 'VOL'] };
+
+/**
+ * Elige el programa de un planeta que lleva los ingredientes `usa`: sus defines, y los uniforms que le dicen qué tiene que hacer.
+ * Los ruidos se numeran seguidos a partir de `n`, que son los que el sombreador pide siempre.
+ */
+function programaDe(usa, familias, tabla, n, volcanes, crateres) {
+  const F = familias.find((f) => usa.every((k) => f.includes(k))) ?? usa;
+  const D = {}, vueltas = Array.from({ length: n }, (_, i) => i);
+  const filas = { CONO: volcanes, COLADA: volcanes, RAYO: crateres }; // uno por volcán o por cráter: solo se da el número del primero
+  for (const k of F) D['I_' + k] = INGREDIENTES.indexOf(k);
+  for (const k in tabla) {
+    const [num, ...de] = tabla[k], fila = k in filas;
+    if (de.length && !de.some((i) => F.includes(i))) continue;
+    const pide = de.length && !de.some((i) => usa.includes(i)) ? 0 : fila ? filas[k] : num;
+    for (let i = 0; i < num; i++, n++) {
+      if (!fila) D['R_' + k + (num > 1 ? i + 1 : '')] = n; else if (!i) D['R_' + k] = n;
+      if (i < pide) vueltas.push(n);
+    }
+  }
   D.N_RUIDOS = n;
+  return {
+    defines: D,
+    params: {
+      uHay: usa.reduce((b, k) => b | (1 << INGREDIENTES.indexOf(k)), 0), uCuantos: [volcanes, crateres],
+      uPide: vueltas.length, uVueltas: [...vueltas, ...Array(n - vueltas.length).fill(0)],
+    },
+  };
 }
 
 /** Traduce el aspecto de un planeta a los pases del horno. */
@@ -28,40 +76,28 @@ function recetaDe(v) {
   const uSem = V3(v.seedOffset);
   let R;
   if (v.gasP) {
-    const G = v.gasP, D = {};
-    if (G.vort.length) D.I_VORT = Math.min(8, G.vort.length);
+    const G = v.gasP;
     R = {
       oceano: 0,
       gas: {
-        frag: GAS_FRAG, defines: D,
+        frag: GAS_FRAG, defines: {},
         params: {
           uSem, uBan: V4(G.ban), uHexa: V4(G.hexa), uGas: listaC(G.pal, 6), uTur: V4(G.tur), uGa2: V4(G.ga2),
-          uVort: lista4(G.vort.map((k) => [...k.dir, k.r]), 8), uVortC: lista4(G.vort.map((k) => { const c = C3(k.color); return [c.r, c.g, c.b, k.giro ?? 1]; }), 8),
+          uVort: lista4(G.vort.map((k) => [...k.dir, k.r]), 8), uVortN: Math.min(8, G.vort.length), uVortC: lista4(G.vort.map((k) => { const c = C3(k.color); return [c.r, c.g, c.b, k.giro ?? 1]; }), 8),
           uPolo: (() => { const c = C3(G.polo.color); return new THREE.Vector4(c.r, c.g, c.b, G.polo.int); })(),
         },
       },
     };
   } else {
-    const r = v.relieve, s = v.suelo, D = {}, DC = {};
-    const si = (k, d) => { if (r[k]) D[d] = 1; };
-    si('cont', 'I_CONT'); si('plac', 'I_PLAC'); si('mont', 'I_MONT'); si('eros', 'I_EROS'); si('can', 'I_CAN'); si('terr', 'I_TERR'); si('dun', 'I_DUN');
-    si('pol', 'I_POL'); si('lin', 'I_LIN'); si('crat', 'I_CRAT'); si('fac', 'I_FAC'); si('cuenca', 'I_CUENCA'); si('irreg', 'I_IRREG');
-    if (r.crat && r.mares) D.I_MARES = 1;
-    if (r.vol?.v.length) D.I_VOL = Math.min(8, r.vol.v.length);
-    if (r.jov?.length) D.I_JOV = Math.min(6, r.jov.length);
-    if (s.cuerpo === 'ciudad') D.I_CIUDAD = 1;
-    for (const k of ['I_TERR', 'I_MARES', 'I_CUENCA', 'I_JOV', 'I_LIN', 'I_VOL']) if (D[k]) DC[k] = D[k];
-    if (v.oceano > 0) DC.HAY_MAR = 1;
-    if (s.lava) DC.ALFA_LAVA = 1;
-    if (s.cuerpo === 'mineral') DC.PATRON = s.patron;
-    numera(D, RUIDOS_RELIEVE, 1, (k) => k === 'BASE' || D['I_' + (k === 'CRESTA' ? 'MONT' : k)]);
-    if (D.I_VOL) { D.R_CONO = D.N_RUIDOS; D.N_RUIDOS += D.I_VOL; } // uno por volcán
-    if (s.cuerpo === 'roca') {
-      numera(DC, RUIDOS_ROCA, 7, (k) => (k === 'LAVA' ? DC.ALFA_LAVA : k === 'RAYOS' ? DC.I_CUENCA || DC.I_JOV : DC['I_' + k]));
-      const rayos = (DC.I_JOV ?? 0) + (DC.I_CUENCA ?? 0);
-      if (rayos) { DC.R_RAYO = DC.N_RUIDOS; DC.N_RAYO = rayos; DC.N_RUIDOS += rayos; } // uno por cráter
-      if (DC.ALFA_LAVA && DC.I_VOL) { DC.R_COLADA = DC.N_RUIDOS; DC.N_RUIDOS += DC.I_VOL; } // uno por volcán
-    }
+    const r = v.relieve, s = v.suelo;
+    const volcanes = Math.min(8, r.vol?.v.length ?? 0), crateres = Math.min(6, r.jov?.length ?? 0);
+    const usa = INGREDIENTES.filter((k) => ({
+      VOL: volcanes, JOV: crateres, MARES: !!(r.crat && r.mares), CIUDAD: s.cuerpo === 'ciudad', MAR: v.oceano > 0, LAVA: s.lava,
+    }[k] ?? r[k.toLowerCase()]));
+    const relieve = programaDe(usa.filter((k) => k !== 'MAR' && k !== 'LAVA'), FAMILIAS_RELIEVE, RUIDOS_RELIEVE, 1, volcanes, crateres);
+    // En el color solo cuentan los ingredientes en la roca, y sus volcanes, si echan lava
+    const color = s.cuerpo === 'roca' ? programaDe(usa.filter((k) => (k === 'VOL' ? s.lava : FAMILIAS_ROCA.flat().includes(k))), FAMILIAS_ROCA, RUIDOS_ROCA, 7, s.lava ? volcanes : 0, crateres)
+      : s.cuerpo === 'mineral' ? { defines: { PATRON: s.patron }, params: { uVolN: volcanes } } : { defines: {}, params: {} };
     const comunes = {
       uSem, uBase: V4(r.base), uPlac: V4(r.plac), uCuenca: V4(r.cuenca), uMares: V4(r.mares), uFac: V4(r.fac), uPol: V4(r.pol), uUrb: V4(s.urb),
       uVol: lista4(r.vol?.v, 8), uJov: lista4(r.jov, 6),
@@ -70,17 +106,17 @@ function recetaDe(v) {
     R = {
       oceano: v.oceano || 0,
       relieve: {
-        frag: RELIEVE_FRAG.replace('CIUDAD_AQUI', ALTURA_CIUDAD), variante: '', defines: D,
+        frag: RELIEVE_FRAG.replace('CIUDAD_AQUI', ALTURA_CIUDAD), variante: '', defines: relieve.defines,
         params: {
-          uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov,
+          ...relieve.params, uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov,
           uCont: V4(r.cont), uMont: V4(r.mont), uEros: V4(r.eros), uCrat: V4(r.crat), uCan: V4(r.can), uCanG: V4(r.canG?.c), uCanE: V4(r.canG?.e ?? [0, 1, 0, 0.1]),
           uTerr: V4(r.terr), uDun: V4(r.dun), uViento: V3(r.viento ?? [1, 0, 0]), uLin: V4(r.lin), uVolA: r.vol?.a ?? 0, uIrreg: V4(r.irreg),
         },
       },
       color: {
-        frag: COLOR_FRAG({ roca: COLOR_ROCA, clima: COLOR_CLIMA, mineral: COLOR_MINERAL, ciudad: COLOR_CIUDAD }[s.cuerpo]), variante: s.cuerpo, defines: DC,
+        frag: COLOR_FRAG({ roca: COLOR_ROCA, clima: COLOR_CLIMA, mineral: COLOR_MINERAL, ciudad: COLOR_CIUDAD }[s.cuerpo]), variante: s.cuerpo, defines: color.defines,
         params: {
-          uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov, uRelieve: null, uNiv: new THREE.Vector4(-0.5, 0, 0.5, -9),
+          ...color.params, uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov, uRelieve: null, uNiv: new THREE.Vector4(-0.5, 0, 0.5, -9),
           uPal: listaC(s.pal, 6), uTono: V4(s.tono), uTono2: V4(s.tono2), uAgua: listaC(s.agua, 3), uAguaP: V4(s.aguaP), uBio: listaC(s.bio, 9), uClima: V4(s.clima),
           uOjo: V4(s.ojo ?? [1, 0, 0, 0]), uHielo: V4(s.hielo), uHieloCol: C3(s.hieloCol ?? 0xeef4ff), uJovR: s.jovR ?? 0, uLava: V4(s.lava),
           uMatA: C3(s.mat?.[0]), uMatB: C3(s.mat?.[1]), uMatC: C3(s.mat?.[2]), uMatP: V4(s.matP),
@@ -89,12 +125,11 @@ function recetaDe(v) {
     };
   }
   if (v.nubes) {
-    const N = v.nubes, D = {};
-    if (N.cic?.length) D.I_CIC = Math.min(6, N.cic.length);
+    const N = v.nubes;
     R.nubes = {
-      frag: NUBES_FRAG, defines: D,
+      frag: NUBES_FRAG, defines: {},
       params: {
-        uSem: V3(v.seedOffset).multiplyScalar(0.7).addScalar(11.3), uNub: V4([N.cob, N.esc, N.turb, N.borde]), uNub2: V4([N.lat, N.cel, N.cir, N.velo]), uCic: lista4(N.cic, 6),
+        uSem: V3(v.seedOffset).multiplyScalar(0.7).addScalar(11.3), uNub: V4([N.cob, N.esc, N.turb, N.borde]), uNub2: V4([N.lat, N.cel, N.cir, N.velo]), uCic: lista4(N.cic, 6), uCicN: Math.min(6, N.cic?.length ?? 0),
         uPol2: V4(N.polvo ? [...N.polvo.dir, N.polvo.r] : [0, 1, 0, 1]), uPolI: new THREE.Vector2(N.polvo?.int ?? 0, N.polvo?.global ?? 0),
       },
     };
