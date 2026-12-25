@@ -44,7 +44,7 @@ Qué pasa al pulsar EMBARCAR:
    (`M.suspend()`, `M.setAway(true)`), suelta el ratón y emite `mode` con `mode: 'intro'`.
 2. Con la capa 1.3, quien pulsa antes de tiempo espera en el botón («Preparando la nave · N %») y la cinemática empieza sola
    cuando la nave está lista. Si aun así algo sigue cargando, sale la pantalla de carga (z 90) con el progreso real y un
-   enlace «Entrar sin cinemática».
+   enlace «Entrar sin cinemática». Tampoco detrás de ella se dibuja la nave: sin tarjeta gráfica retrasaba la cinemática 5 s.
 3. La música entra en `M.audio.bus('musica')`; el ambiente de la nave queda en silencio con `duck`. El botón «Sonido» de la
    cinemática es el mismo interruptor que el de la nave.
 4. Al acabar o saltar (botón, Esc, Intro o espacio), la nave se enciende debajo del fundido, emite `mode: 'nave'` y la cámara
@@ -58,7 +58,7 @@ Además, `montaje.js`:
 - añade «Cinemática de arranque» al menú de pausa: cuándo verla y un botón para repetirla (al acabar se vuelve al mismo sitio);
 - guarda los avisos (`M.hud.toast`) que lleguen durante la cinemática y los enseña al aterrizar.
 
-Desde otros módulos: `M.extensiones.intro.ver()` la repite.
+Desde otros módulos: `M.extensiones.intro.ver()` la repite, y `(await window.MALKEVNIA_APERTURA).saldra()` dice si va a salir al embarcar.
 
 ### Cuándo sale
 
@@ -130,6 +130,9 @@ Con «reducir movimiento» activado en el sistema sale una versión corta de 14 
 - Con `calidad: 'alta'` dicha desde fuera (la nave ha reconocido la tarjeta) empieza a resolución completa. Si no, en el ensayo se
   cronometra el plano más pesado y, si no cabe en 12 ms, empieza ya con menos. Durante la película se ajusta sola en los dos casos.
 - El reloj es el de la música: si un equipo va muy justo se saltan fotogramas, pero imagen y sonido siguen juntos.
+- En el primer segundo la imagen aún está en negro, y la nave lo aprovecha: `unificada/paneles.js` pregunta a `apertura.js` si la
+  cinemática va a salir (`saldra()`) y, si es que sí, prepara ahí los paneles de a bordo en vez de alargar la carga. Un parón en ese segundo
+  no pone en marcha la imagen de golpe (el reloj lo recorta y la música se recoloca) ni le baja la resolución.
 - Al terminar libera su contexto WebGL, geometrías y texturas. Sin WebGL sale una versión solo con textos.
 - Las barras y los brillos de la pantalla de carga se mueven con `transform`, así los lleva el compositor y no se paran aunque la
   página esté ocupada. Con `left` o `width` se quedaban quietos justo cuando más falta hacían.

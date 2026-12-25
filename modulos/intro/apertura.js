@@ -138,8 +138,9 @@ function tomarNave() {
   intenta(() => window.__cm?.setEnabled?.(false));
   callarNave();
 }
-/** La nave deja de pintar mientras no se ve. Con extensiones a medio montar no: alguna espera a que pasen fotogramas. */
-const pararNave = () => { if (activa?.viendose && !activa.terminada && cargada) intenta(() => M().setAway?.(true), 'setAway'); };
+/** La nave deja de pintar mientras no se ve: ni detrás de la cinemática ni de su pantalla de carga, que sin tarjeta gráfica tardaba más del
+ *  doble en irse. Con extensiones a medio montar no: alguna espera a que pasen fotogramas. */
+const pararNave = () => { if (activa && !activa.terminada && cargada) intenta(() => M().setAway?.(true), 'setAway'); };
 async function encenderNave({ aterrizar }) {
   const N = M();
   intenta(() => N.setAway?.(false), 'setAway');
@@ -212,7 +213,7 @@ function reproducir({ aterrizar = false, alEmbarcar = false } = {}) {
     pose?.empieza();
     p.intro.finished.then(() => cerrar(datos));
   };
-  const arrancar = () => { a.viendose = true; pararNave(); p.marco.classList.add('mk-ve'); p.intro.start(); };
+  const arrancar = () => { pararNave(); p.marco.classList.add('mk-ve'); p.intro.start(); };
 
   if (p.lista && (!alEmbarcar || cargada)) { arrancar(); return a.fin; }   // dentro del clic: nada de esperas
 
@@ -220,6 +221,7 @@ function reproducir({ aterrizar = false, alEmbarcar = false } = {}) {
   carga = loadingScreen(document.body, {
     titulo: alEmbarcar ? 'Encendiendo la nave' : 'Cinemática de arranque', texto: 'Preparando los sistemas…', pasos: false, frases: alEmbarcar ? undefined : false,
   });
+  pararNave();
   let decide; const cancelada = new Promise((r) => { decide = r; });
   const quitarEnlace = carga.addLink(alEmbarcar ? 'Entrar sin cinemática' : 'Volver a la nave', () => decide('salta'));
   const teclaEsc = (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); decide('salta'); };
@@ -281,6 +283,8 @@ export function conectar(apiCompleta) {
 /** Ver la cinemática desde cualquier sitio de la nave (menú de pausa, consola…). */
 export function ver() { return reproducir({ aterrizar: false }); }
 export function enCurso() { return !!activa; }
+/** ¿Va a salir en cuanto se embarque? Entonces la nave deja para su primer segundo, que es negro, lo que alargaría la carga (unificada/paneles.js). */
+export function saldra() { return !activa && !!prep && !prep.fallo && toca(); }
 export function dispose() { removeEventListener(PRE + 'start', alEmbarcar); if (!activa) descartar(); api = null; }
 
 enganchar();

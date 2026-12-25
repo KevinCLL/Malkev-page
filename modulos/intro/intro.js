@@ -973,7 +973,7 @@ export function playIntro(canvas, opciones = {}) {
   let escena = null, camara = null, fondo = null, camFondo = null, cielo = null, nebulosa = null, polvo = null, nave = null, sol = null, entorno = null, texNubes = null;
   let capa = null, musica = null, coreo = null, ro = null;
   let raf = 0, tAnterior = 0, T = 0, pausado = false, saliendo = false, enSalto = false, ultimoCue = '', terminado = false;
-  let escalaRes = 1, techoRes = 1, subida = 0, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
+  let escalaRes = 1, techoRes = 1, subida = 0, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, atraso = 0, tMueve = 0, offSonido = null;
   const estadoRenderer = {};
   const vPos = new THREE.Vector3(), vObj = new THREE.Vector3(), vTmp = new THREE.Vector3(), vMotor = new THREE.Vector3(0, 0, 6.2), eNave = new THREE.Euler();
 
@@ -1315,14 +1315,17 @@ export function playIntro(canvas, opciones = {}) {
   function bucle(ahora) {
     raf = requestAnimationFrame(bucle);
     // El tiempo es el del reloj, para no separarse de la música. Un parón muy largo (equipo ocupado) se recorta y se recoloca la música.
+    // En el primer segundo la imagen aún está en negro, y la nave lo aprovecha para preparar lo suyo (unificada/paneles.js). Ahí se recorta antes: si no,
+    // en un equipo lento la imagen saldría de golpe.
     const real = Math.max(0, (ahora - tAnterior) / 1000), dt = Math.min(0.1, real);
     tAnterior = ahora;
     if (pausado) return;
-    T += Math.min(real, 2);
-    if (real > 2 && musica?.running && !saliendo) musica.start(T);
+    const cuenta = Math.min(real, T < 1 ? 0.35 : 2);
+    T += cuenta; atraso += real - cuenta;
+    if (atraso > 0.3 && T >= 1 && musica?.running && !saliendo) { atraso = 0; musica.start(T); }
     // resolución dinámica: si va justo, baja; si va bien, sube, y si esa subida le cuesta fotogramas, vuelve y se queda ahí
     // (una pantalla de 60 Hz nunca da menos de 16,7 ms: por eso «bien» son 17,2)
-    sumaFrame += dt; muestrasFrame++;
+    if (T > 1.2) { sumaFrame += dt; muestrasFrame++; }   // por lo mismo, el primer segundo no cuenta para la resolución
     if (muestrasFrame >= 45 && !o.escala) {
       const media = sumaFrame / muestrasFrame;
       const antes = escalaRes;
@@ -1416,7 +1419,7 @@ export function playIntro(canvas, opciones = {}) {
   function arrancar() {
     if (estado !== 'lista') { pedirInicio = true; return; }
     estado = 'reproduciendo';
-    T = 0; tAnterior = performance.now(); tMueve = 0;
+    T = 0; tAnterior = performance.now(); atraso = 0; tMueve = 0;
     addEventListener('keydown', teclas, true);
     addEventListener('pointermove', mueve); addEventListener('pointerdown', mueve);
     document.addEventListener('visibilitychange', visibilidad);
