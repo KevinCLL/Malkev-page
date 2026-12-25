@@ -81,6 +81,8 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       filas.push({ caso: caso.nombre, vez, visita, 'nave creada': s(r.h.ready?.[0]), 'módulos listos': s(r.h.loaded?.[0]), 'sala lista': s(lista), ...(conIntro ? { 'con cinemática': s(Math.max(lista, introLista ?? 0)) } : {}), 'preguntas ms': Math.round(q.ms), 'la peor ms': Math.round(q.peor), 'página parada': s(par.reduce((x, [, d]) => x + d, 0)), 'peor parón': s(Math.max(0, ...par.map(([, d]) => d))), programas: r.programas });
       console.log(`\n── ${etiqueta}: nave creada ${s(r.h.ready?.[0])} · módulos ${s(r.h.loaded?.[0])} · lista ${s(lista)} · ${r.programas} programas (${antesDePreguntar} enlazados antes de acabar los módulos)`);
       if (r.arranque) console.log('   fases  ' + r.arranque.slice().sort((a, b) => a.desde - b.desde).map((f) => `${f.fase.trim()} ${s(f.desde)}${f.ms ? `+${(f.ms / 1000).toFixed(2)}` : ''}`).join(' · '));
+      console.log('   pantalla de carga  ' + r.pasos.map(([t, x]) => `${s(t)} ${x.replace(/^Sistemas en línea: /, '')}`).join(' · '));
+      if (r.lentas.length) console.log('   tardan en contestar  ' + r.lentas.sort((a, b) => a[0] - b[0]).slice(0, 30).map(([t, d, k]) => `${d} ms desde los ${s(t)} ${k}`).join(' | '));
       console.log('   esperas  ' + Object.entries(r.clases).filter(([, x]) => x.ms > 15).sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k} ${Math.round(x.ms)} ms en ${x.n} (peor ${Math.round(x.peor)})`).join(' · '));
       console.log('   las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, d, k, w]) => `${d} ms a los ${s(t)} ${k} ${w}`).join(' | '));
       // quién estrena sombreadores, desde cuándo y cuánto espera

@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# La ronda de medidas en curso. $1 es la carpeta de la nave construida (la 1.9.3) y $2, la parte que toca: cada una va en su máquina.
+# La ronda de medidas en curso. $1 es la carpeta de la nave construida y $2, la parte que toca: cada una va en su máquina.
 #
 # Los gemelos (carga/gemelos): los sombreadores de la nave van escritos con ella y se piden en cuanto existe su lienzo, en vez de esperar a que se
-# monte cada sala. Pedidos todos de golpe dejaban la imagen parada de 6 a 11 s en estas máquinas, porque lo que Chrome necesita para pintar esperaba
-# detrás. Ahora la cola se mantiene corta: se mira si ha desaparecido esa parada y si se sigue embarcando a la misma hora o antes.
-# Las paredes (carga/paredes): las texturas de paredes y suelos se piden nada más nacer la nave, y se hacen con un tercio menos de trabajo.
-# Con «intro» va además la cinemática, que es la primera visita de verdad.
+# monte cada sala. Con la cola corta ya no se para la imagen, pero las salas empiezan a montarse a los 12-14 s en vez de a los 4: algo de lo
+# que va antes espera a la tarjeta sin parar la página. Esta ronda es para ver qué: la pantalla de carga dice por dónde va el montaje, y la sonda, qué
+# letras, imágenes y descargas tardan en contestar.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
-# Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
+# Direct3D de verdad.
 set -eu
 case "$2" in
-  arranque-*) node carga/medir.mjs --nave "$1" --angle d3d11-warp --nivel ultra --punto --caso antes --caso "gemelos=carga/gemelos?intro=0" --caso "todo=carga/gemelos+carga/paredes?intro=0" --veces 4 --visitas 3 ;;
-  intro) node carga/medir.mjs --nave "$1" --angle d3d11-warp --nivel ultra --punto --caso "antes=?intro=1" --caso "todo=carga/gemelos+carga/paredes?intro=1" --veces 4 --visitas 2 ;;
+  espera-1) node carga/medir.mjs --nave "$1" --angle d3d11-warp --nivel ultra --punto --caso antes --caso "gemelos=carga/gemelos?intro=0" --caso "todo=carga/gemelos+carga/paredes?intro=0" --veces 1 --visitas 1 ;;
+  espera-2) node carga/medir.mjs --nave "$1" --angle d3d11-warp --nivel ultra --punto --caso "gemelos=carga/gemelos?intro=0" --caso "gemelos-intro=carga/gemelos?intro=1" --caso "antes-intro=?intro=1" --veces 1 --visitas 1 ;;
 esac

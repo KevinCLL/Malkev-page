@@ -7,6 +7,11 @@
   try { new PerformanceObserver((l) => { for (const x of l.getEntries()) S.tareas.push([Math.round(x.startTime), Math.round(x.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* sin longtask */ }
   // cuándo se oscurece la imagen y cuándo vuelve: un viaje no se ha abierto hasta que se ve
   addEventListener('DOMContentLoaded', () => { const f = document.getElementById('fade'); if (f) new MutationObserver(() => S.fundido.push([Math.round(performance.now()), f.style.opacity])).observe(f, { attributes: true, attributeFilter: ['style'] }); });
+  // por dónde va el montaje (lo dice la propia pantalla de carga) y qué ha tardado en contestar sin parar la página: letras, imágenes, descargas
+  S.pasos = []; S.lentas = [];
+  addEventListener('DOMContentLoaded', () => { const e = document.getElementById('loadStatus'); if (e) new MutationObserver(() => { const x = e.textContent; if (x !== S.pasos.at(-1)?.[1]) S.pasos.push([Math.round(performance.now()), x]); }).observe(e, { childList: true, characterData: true, subtree: true }); });
+  const cronometrar = (O, k, nombre) => { const f = O?.[k]; if (typeof f !== 'function') return; O[k] = function (...a) { const t = performance.now(), r = f.apply(this, a), fin = () => { const d = performance.now() - t; if (d > 150) S.lentas.push([Math.round(t), Math.round(d), nombre(this, a)]); }; r?.then?.(fin, fin); return r; }; };
+  cronometrar(Object.getPrototypeOf(document.fonts), 'load', (_, a) => `letra ${a[0]}`); cronometrar(window, 'createImageBitmap', (_, a) => `createImageBitmap ${a[0]?.constructor?.name}`); cronometrar(HTMLImageElement.prototype, 'decode', (x) => `decode ${String(x.src).slice(0, 80)}`); cronometrar(window, 'fetch', (_, a) => `fetch ${String(a[0]?.url ?? a[0]).slice(-60)}`);
   // sin ventana, el ratón atrapado inunda la página de movimientos que nadie ha hecho, y a bordo va a un fotograma por segundo
   Element.prototype.requestPointerLock = function () { return Promise.resolve(); };
   const P = WebGL2RenderingContext.prototype, NOMBRES = { 0x91b1: '¿listo?', 0x8b82: 'LINK_STATUS', 0x8b86: 'ACTIVE_UNIFORMS', 0x8b89: 'ACTIVE_ATTRIBUTES' };
