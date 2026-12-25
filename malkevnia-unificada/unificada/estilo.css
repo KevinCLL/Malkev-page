@@ -330,10 +330,6 @@ html .cm-btn:focus-visible{outline-color:var(--glow)}
 /* ---------- 10 · Superficie de los planetas por hobby (#surf, HUD de integracion.js) ---------- */
 html #surf{z-index:var(--z-modo)}
 html #surf .s-card{background:var(--panel-denso)}   /* hay museos muy claros (Gélida, Lumen): con el fondo de los demás paneles la letra lila se leía mal */
-html .sp-hud{--sp-pan:var(--panel-denso)}              /* y a pie, nieve y niebla. La brújula lleva el mismo panel: su sombra no llegaba a las letras de los lados */
-html .sp-bru{top:calc(17px + env(safe-area-inset-top,0px))}
-html .sp-bru::before{inset:-3px -6px;background:var(--sp-pan);border:1px solid var(--sp-lin);border-radius:12px}
-@media (max-width:820px){html .sp-bru{top:calc(86px + env(safe-area-inset-top,0px))}html .sp-ficha{top:calc(138px + env(safe-area-inset-top,0px))}}
 html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){
   html #surf .s-hitos button,html #surf .s-back{min-height:var(--toque)}

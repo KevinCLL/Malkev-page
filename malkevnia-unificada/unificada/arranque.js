@@ -215,6 +215,8 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
     fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); })),
     fase('luz', rehacerLuz().then(() => fase('geometría', jugando() ? null : estreno.geometrias().then(n => { res.geometrias = n; })))),
     fase('obra', obra()),
+    // y se monta el sonido, callado: hacerlo en el clic de EMBARCAR lo dejaba parado 0,1 s (`preparar`, en audio-nave.js)
+    fase('sonido', window.AudioNave?.preparar?.({ ceder: respiro, sigue: () => !jugando() })),
   ]);
   // con la cola vacía preguntar es gratis. Si no era la tarjeta de la última visita, se empieza de nuevo con la buena
   if (comprobarTarjeta(gl)) { equipo = RP?.detect?.(renderer) || {}; if (enAuto(RP) && !jugando()) { RP.applyPreset(null, null, recordado(equipo.gpu)?.nivel || equipo.recomendado); await compilar(); } }

@@ -23,13 +23,18 @@ export async function oscurecer() {
   return { negro };
 }
 /** A negro del todo, para salir de un viaje. */
-export const aNegro = async () => { idas++; return (await oscurecer()).negro; };
+export const aNegro = async () => { yendose(); return (await oscurecer()).negro; };
 
-let idas = 0;
-/** Abre la cortina sobre un viaje recién llegado, con sus paneles ya ensayados (paneles.js). Si mientras tanto el capitán se ha ido, la abre la vuelta. */
+let yendose = () => {};
+/**
+ * Abre la cortina sobre un viaje recién llegado, con sus paneles ya ensayados (paneles.js). Si mientras tanto el capitán se va, acaba en el acto y la
+ * abre la vuelta: el ensayo de un viaje que ya no está en la página espera hasta su tope, y mientras no se podía bajar a otro museo.
+ */
 export async function abrirSobre(caja, viaje) {
-  const antes = idas, f = document.getElementById('fade'); await ensayarPaneles(caja, viaje).catch(e => console.warn('paneles', e));
-  if (antes === idas && f) f.style.opacity = 0;
+  const f = document.getElementById('fade'), seVa = new Promise(r => { yendose = () => r(true); });
+  if (await Promise.race([seVa, ensayarPaneles(caja, viaje).catch(e => console.warn('paneles', e))]) === true) return;
+  if (f) f.style.opacity = 0;
+  dispatchEvent(new Event('malkevnia:cortina'));   // si se veía la pantalla de carga, se va ahora (modulos/intro/montaje.js, en PARCHES)
 }
 
 export function ponerFundido() { window.MALKEVNIA_FUNDIDO = { oscurecer, aNegro, abrirSobre }; }

@@ -1,7 +1,7 @@
 // a-bordo.cjs · ¿Qué compila Chrome para sus propios dibujos recién embarcado, y qué lienzo se lo pide?
 //
 // No son los sombreadores de three: son los programas con los que pinta los lienzos 2D y los paneles de HTML. Mientras compila uno no salen
-// fotogramas, aunque la página esté libre. `unificada/muestrario.js` los pide al abrirse la página; aquí se ve lo que se le escapa.
+// fotogramas, aunque la página esté libre. Lo que se pinta una vez lo pinta el procesador (`willReadFrequently: true`); aquí se ve lo que se escapa.
 //
 //   xvfb-run -a -s "-screen 0 1400x900x24" node humo/a-bordo.cjs <nave construida> [carpeta por encima|-] [segundos=8] [traza.json]
 //
