@@ -11,7 +11,11 @@
 //   3. los reflejos que algunos módulos preparan al montarse (PMREM) necesitan estrenar sombreadores: se les da ya su imagen, vacía, y
 //      se pinta cuando la cola se ha vaciado. Con el telón echado nadie lo ve.
 //
+// Pedir también cuesta (Three escribe cada sombreador: uno o dos milisegundos), así que se hace en tandas cortas (ritmo.js).
+//
 // Se empieza cuando la iluminación está puesta: es la que viste los materiales, y sus programas no dependen de cuántas lámparas haya.
+
+import { porTandas } from './ritmo.js';
 
 const ahora = () => performance.now();
 
@@ -52,8 +56,8 @@ export function crearAdelanto(M, { pintar }) {
   const luz = () => M.extensiones?.iluminacion?.pipeline || null, cuantos = () => renderer.info.programs?.length || 0;
   const retenidos = new Set(), hechos = new Set(), comunes = []; let acabado = false, empezado = false, pmrem = null;
 
-  /** Pide los programas de lo que cuelgue de `raiz` para el destino que haya puesto. Lo ya pedido se salta. */
-  function pedir(raiz, cam) {
+  /** Con qué pintar cada cosa que cuelgue de `raiz` y aún no se haya pedido para el destino que haya puesto. Queda apuntado como pedido. */
+  function buscar(raiz, cam) {
     const visto = pedidos[renderer.getRenderTarget() === null ? 0 : 1], nuevas = [], comun = raiz.overrideMaterial || null;
     if (comun && !comunes.some(c => c.material === comun)) comunes.push({ material: comun, capas: cam.layers.mask });
     const mirar = o => {
@@ -65,8 +69,21 @@ export function crearAdelanto(M, { pintar }) {
       }
     };
     if (raiz.isScene) raiz.traverse(mirar); else raiz.traverseVisible(mirar);
-    if (nuevas.length) renderer.compile({ traverse: fn => { for (const [o, m, v, f] of nuevas) { try { fn(o); } catch (e) { console.warn('adelanto', m.name || m.type, e); } v.set(f, m.version); } }, traverseVisible() {} }, cam, raiz.isScene ? raiz : vacia);
+    return nuevas;
   }
+  const colgando = (o, raiz) => { for (let q = o; q; q = q.parent) if (q === raiz) return true; return false; };
+  /** Pide los programas de esa lista, de uno en uno, hasta que se acabe o den las `fin`. Lo que se haya quitado de la escena entre tanda y tanda ya no hace falta. */
+  function encargar(nuevas, raiz, cam, fin = Infinity) {
+    const traverse = fn => {
+      do {
+        const [o, m, v, f] = nuevas.shift(); if (raiz.isScene && !colgando(o, raiz)) { v.delete(f); continue; }
+        try { fn(o); } catch (e) { console.warn('adelanto', m.name || m.type, e); } v.set(f, m.version);
+      } while (nuevas.length && ahora() < fin);
+    };
+    if (nuevas.length) renderer.compile({ traverse, traverseVisible() {} }, cam, raiz.isScene ? raiz : vacia);
+  }
+  const pedir = (raiz, cam) => encargar(buscar(raiz, cam), raiz, cam);
+  const hacia = (destino, fn) => { const era = renderer.getRenderTarget(); renderer.setRenderTarget(destino); try { return fn(); } finally { renderer.setRenderTarget(era); } };
 
   /**
    * Hace lo que sea, pero donde se iba a dibujar solo se piden los sombreadores que se usarían. Con `guardar`, sus materiales no se tiran hasta
@@ -82,31 +99,41 @@ export function crearAdelanto(M, { pintar }) {
   /** La nebulosa del cielo se calcula una vez, con un sombreador que se tira al acabar: se pide ya, se guarda y se calcula cuando esté. */
   function cielos() { scene.traverse(o => { const h = o.userData.hornear; if (typeof h === 'function' && !hechos.has(o)) { hechos.add(o); fantasma(() => h(renderer), true); } }); }
 
+  // Una lámpara que la iluminación aún no ha hecho suya cuenta para Three, y lo que se pida con ella delante sale para otro número de
+  // luces: no lo usará nadie. Entre tanda y tanda hay otros módulos montándose, así que se mira cada vez si ha llegado alguna.
+  let sueltas = 0;
+  const contarSueltas = () => { let n = 0; scene.traverseVisible(o => { if (o.isLight && !o.isAmbientLight && !o.isHemisphereLight && !o.isLightProbe && o.layers.test(camera.layers)) n++; }); return n; };
+  const revisar = () => { M.extensiones.iluminacion.revisar?.(); sueltas = contarSueltas(); };
+  const recoger = () => { if (contarSueltas() !== sueltas) revisar(); };
+
+  /** Lo que toca pedir tras montar un módulo, por partes. */
+  function* tanda(id, ultimo) {
+    const il = luz(); if (acabado || !il) return; const t = ahora(), antes = cuantos();
+    revisar();
+    const destino = il.rasgos.hdr ? il.objetivoHDR() : null, nuevas = hacia(destino, () => buscar(scene, camera));
+    while (nuevas.length) { recoger(); hacia(destino, () => encargar(nuevas, scene, camera, ahora() + 8)); yield; }
+    if (!empezado) { recoger(); il.pedirInternos?.(); yield; }
+    if (!empezado || ultimo) { recoger(); hacia(renderer.getRenderTarget(), () => fantasma(pintar)); yield; }
+    recoger(); cielos();
+    if (aplazados.length && !pmrem) {
+      pmrem = new T.PMREMGenerator(renderer);
+      hacia(renderer.getRenderTarget(), () => fantasma(() => pintarReflejo(pmrem, { ...aplazados[0], destino: new T.WebGLRenderTarget(4, 4) }), true));
+    }
+    empezado = true;
+    renderer.getContext().flush();
+    res.tandas.push({ id, programas: cuantos() - antes, ms: Math.round(ahora() - t) });
+  }
+  let cola = Promise.resolve();
+
   return {
     res,
     /** Los materiales con los que se pinta la nave entera en los pases de profundidad, y las capas que mira cada uno. */
     comunes,
     /** Tras montar un módulo. Hasta que la iluminación está puesta no se pide nada: vestiría los materiales después y habría que repetirlos. */
-    alMontar(id, ultimo = false) {
-      const il = luz(); if (acabado || !il) return; const t = ahora(), antes = cuantos(), destino = renderer.getRenderTarget();
-      try {
-        M.extensiones.iluminacion.revisar?.();
-        renderer.setRenderTarget(il.rasgos.hdr ? il.objetivoHDR() : null); pedir(scene, camera); renderer.setRenderTarget(destino);
-        if (!empezado) il.pedirInternos?.();
-        if (!empezado || ultimo) fantasma(pintar);
-        cielos();
-        if (aplazados.length && !pmrem) {
-          pmrem = new T.PMREMGenerator(renderer);
-          fantasma(() => pintarReflejo(pmrem, { ...aplazados[0], destino: new T.WebGLRenderTarget(4, 4) }), true);
-        }
-        empezado = true;
-        renderer.getContext().flush();
-        res.tandas.push({ id, programas: cuantos() - antes, ms: Math.round(ahora() - t) });
-      } catch (e) { console.warn('adelanto', id, e); } finally { renderer.setRenderTarget(destino); }
-    },
+    alMontar(id, ultimo = false) { return cola = cola.then(() => porTandas(tanda(id, ultimo))).catch(e => console.warn('adelanto', id, e)); },
     /** Lo que falte y los reflejos aplazados. `listos` y `acabe` esperan a la tarjeta sin parar la página. */
     async terminar({ listos, acabe }) {
-      this.alMontar('final', true); acabado = true; aplazando = null;
+      await this.alMontar('final', true); acabado = true; aplazando = null;
       await listos(); await acabe();
       res.reflejos = aplazados.length;
       if (aplazados.length) { pmrem ||= new T.PMREMGenerator(renderer); for (const r of aplazados.splice(0)) { pintarReflejo(pmrem, r); await acabe(); } }

@@ -134,7 +134,7 @@ function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s 
 function lienzo(w, h, opaco = false) {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  if (opaco) c.getContext('2d', { alpha: false });       // se copia sin mezclar: mucho más barato
+  if (opaco) c.getContext('2d', { alpha: false, willReadFrequently: false });       // se copia sin mezclar: mucho más barato
   return c;
 }
 
@@ -747,7 +747,7 @@ function* montarOpalia(P, D, textura, fondo = null) {
     P.gc.drawImage(cielo.bruma, 0, (HZ - 36) * E);
   } else {
     P.cielo = null; P.bx = P.by = 0;
-    P.comp = lienzo(P.w * E, P.h * E); P.gc = P.comp.getContext('2d');
+    P.comp = lienzo(P.w * E, P.h * E); P.gc = P.comp.getContext('2d', { willReadFrequently: false });
     P.gc.drawImage(P.atras, 0, 0); P.gc.drawImage(P.disco, P.px, P.py); P.gc.drawImage(P.delante, 0, 0);
   }
 }

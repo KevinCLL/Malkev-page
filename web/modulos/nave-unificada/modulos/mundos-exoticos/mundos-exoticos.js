@@ -25142,13 +25142,13 @@ export function generatePlanet(seed, opts = {}) { const g = montar(seed, opts); 
 /**
  * Lo mismo que generatePlanet, repartido en ratos de unos `ms` milisegundos para no parar la imagen: la geometría de algunos mundos (la geoda, los
  * de bloques) lleva entre 50 y 300 ms de cálculo. Resuelve en null si `sigue` devuelve false a medio camino. `respiro` es lo que se espera entre
- * rato y rato (una función que devuelve una promesa): sin prisa, por ejemplo, un requestIdleCallback.
+ * rato y rato (una función que devuelve una promesa): sin prisa, por ejemplo, un requestIdleCallback. Si la promesa da un número, son los ms del rato siguiente.
  */
 export async function generatePlanetPorPasos(seed, opts = {}, { ms = 6, sigue = () => true, respiro = () => new Promise((r) => setTimeout(r)) } = {}) {
-  const g = montar(seed, opts); let t = performance.now();
+  const g = montar(seed, opts); let t = performance.now(), rato = ms;
   for (;;) {
     const p = g.next(); if (p.done) return p.value;
-    if (performance.now() - t > ms) { await respiro(); if (!sigue()) return null; t = performance.now(); }
+    if (performance.now() - t > rato) { const r = await respiro(); if (!sigue()) return null; rato = typeof r === 'number' ? r : ms; t = performance.now(); }
   }
 }
 

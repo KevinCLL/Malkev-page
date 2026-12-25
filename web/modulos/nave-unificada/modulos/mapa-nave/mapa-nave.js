@@ -49,7 +49,7 @@ const CSS = `
 .mn-hint{font:400 14px/1.4 var(--mn-font);color:var(--mn-muted);margin:0}
 .mn-close{font:600 12px var(--mn-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mn-fg);background:transparent;border:1px solid var(--mn-line);border-radius:999px;padding:9px 16px;cursor:pointer;min-height:40px}
 .mn-close:hover,.mn-close:focus-visible{border-color:var(--mn-accent);outline:none;background:rgba(185,162,255,.12)}
-.mn--expanded .mn-frame{border-radius:18px;width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column}
+.mn--expanded .mn-frame{border-radius:18px;width:min(100%,max(1100px,min(70vw,1700px)));max-height:100%;display:flex;flex-direction:column}
 .mn--expanded .mn-svgwrap{padding:6px 20px 4px;min-height:0;flex:1;display:flex;align-items:center;justify-content:center}
 .mn--expanded .mn-svg{max-height:calc(100vh - 210px);max-height:calc(100dvh - 210px)}
 .mn--expanded .mn-legend{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:4px 20px 16px;font:400 12px var(--mn-mono);color:var(--mn-muted)}
@@ -85,16 +85,17 @@ const CSS = `
 .mn-name{fill:var(--mn-fg);font-family:var(--mn-display);font-weight:700;letter-spacing:.02em;pointer-events:none}
 .mn-room--corridor .mn-name{fill:var(--mn-muted);font-family:var(--mn-mono);font-weight:600;letter-spacing:.35em;text-transform:uppercase}
 .mn-sub,.mn-here{font-family:var(--mn-mono);fill:var(--mn-muted);pointer-events:none;letter-spacing:.04em}
-.mn-here{fill:var(--mn-glow);display:none}
-.mn-room--here .mn-here{display:inline}
-.mn-room--here .mn-sub{display:none}
+.mn-here{fill:var(--mn-glow);visibility:hidden}
+.mn-room--here .mn-here{visibility:visible}
+.mn-room--here .mn-sub{visibility:hidden}
+.mn--sinpie .mn-sub,.mn--sinpie .mn-here,.mn--sinletra .mn-name-long,.mn--sinletra .mn-name-short{opacity:0}
 .mn-badge{display:none;pointer-events:none}
 .mn-badge rect{fill:#ff9ad5;fill-opacity:.16;stroke:#ff9ad5;stroke-opacity:.6;stroke-width:var(--mn-sw)}
 .mn-badge text{fill:#ffd2ec;font-family:var(--mn-mono);font-weight:600}
 .mn--expanded .mn-badge--on{display:inline}
 .mn--compact .mn-sub,.mn--compact .mn-here,.mn--compact .mn-name-long,.mn--compact .mn-room--corridor .mn-name,.mn--compact .mn-oname,.mn--compact .mn-hullin{display:none}
 .mn--expanded .mn-name-short{display:none}
-.mn--compact .mn-name{fill:var(--c)}
+.mn--compact .mn-name{fill:var(--c);font-family:var(--mn-font);font-weight:600;letter-spacing:0}
 .mn-trail circle{fill:var(--mn-player)}
 .mn-other circle{stroke:#140c2c;stroke-width:calc(var(--mn-sw)*1)}
 .mn-other line{stroke-width:calc(var(--mn-sw)*1.6);stroke-linecap:round}
@@ -361,18 +362,18 @@ export function init(container, layout, opciones = {}) {
       const g = svg('g', { class: 'mn-room' + (corridor ? ' mn-room--corridor' : ''), style: `--c:${r.color}`, 'data-room': r.id }, gRooms);
       const pad = u * 0.5;
       svg('rect', { x: r2(r.x + pad), y: r2(r.z + pad), width: r2(r.w - pad * 2), height: r2(r.d - pad * 2), rx: r2(u * 1.3) }, g);
-      const fs = Math.min(u * 3.1, r.w * 0.13, r.d * 0.22), fsSub = fs * 0.62, tx = r.x + u * 2.2, maxL = r.w - u * 4.4;
+      const fs = Math.min(u * 3.1, r.w * 0.13, r.d * 0.22), fsSub = fs * 0.62, tx = r.x + u * 1.7, maxL = r.w - u * 3.4;
       const text = (cls, x, y, size, str, max, center) => {
         const t = svg('text', { class: cls, x: r2(x), y: r2(y), 'font-size': r2(size) }, g);
         if (center) { t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central'); }
-        t.dataset.fs = r2(size); t.dataset.max = r2(max); t.textContent = str; return t;
+        t.dataset.fs = r2(size); t.dataset.max = r2(max); t.dataset.s = str; t.textContent = str; return t;
       };
       if (corridor) {
         text('mn-name', r.cx, r.cz, Math.min(u * 1.9, r.d * 0.36), r.name, r.w - u * 6, true);
       } else {
         const ty = r.cz - (fs + fsSub) * 0.25;
         text('mn-name mn-name-long', tx, ty, fs, r.name, maxL);
-        text('mn-name mn-name-short', r.cx, r.cz, Math.min(u * 4.4, r.w * 0.2), r.short, r.w - u * 2.4, true);
+        text('mn-name mn-name-short', r.cx, r.cz, Math.min(u * 4.4, r.w * 0.2), r.short, r.w - u * 1.4, true);
         if (r.sub) text('mn-sub', tx, ty + fs * 1.25, fsSub, r.sub, maxL);
         text('mn-here', tx, ty + fs * 1.25, fsSub, 'Estás aquí', maxL);
       }
@@ -405,10 +406,57 @@ export function init(container, layout, opciones = {}) {
     fitRaf = 0;
     if (disposed || !root.isConnected || !root.getClientRects().length) return;
     for (const t of sv.querySelectorAll('text[data-max]')) {
+      if (expanded && t.matches('.mn-name-long,.mn-sub,.mn-here')) continue;
       t.setAttribute('font-size', t.dataset.fs);
       let len = 0; try { len = t.getComputedTextLength(); } catch { /* no pintado */ }
       const max = +t.dataset.max;
       if (len > max && max > 0) t.setAttribute('font-size', r2(t.dataset.fs * max / len * 0.98));
+    }
+    if (expanded) fitPlano(); else fitMini();
+  }
+
+  // En las salas altas, el nombre va a la altura de las demás: en medio está la puerta del pasillo, y la flecha de quien entra lo taparía.
+  const altoSala = () => Math.min(...L.rooms.filter(r => r.kind !== 'corridor').map(r => r.d));
+
+  // En el minimapa, todos los nombres al mismo cuerpo: el del que menos cabe. Con menos de 5,5 píxeles no se leen, y no se enseñan.
+  function fitMini() {
+    const alto = altoSala(), ts = L.rooms.map(r => [r, roomEls.get(r.id)?.querySelector('.mn-name-short')]).filter(x => x[1]);
+    const fs = Math.min(...ts.map(x => +x[1].getAttribute('font-size')));
+    for (const [r, t] of ts) { t.setAttribute('font-size', r2(fs)); t.setAttribute('y', r2(r.z + alto / 2)); }
+    root.classList.toggle('mn--sinletra', fs * sv.getScreenCTM().a < 5.5);
+  }
+
+  // En el plano grande todos los nombres van al mismo cuerpo, el mayor con el que caben todos en una o dos líneas. Los pies, igual.
+  function fitPlano() {
+    const medir = clase => {
+      const ts = [...sv.querySelectorAll(clase)].map(t => {
+        const s = t.dataset.s, f = +t.dataset.fs, max = +t.dataset.max;
+        t.textContent = s; t.setAttribute('font-size', f);
+        const ancho = t.getComputedTextLength() / f; let l = [s], mejor = ancho; // anchos para un cuerpo de 1
+        for (let i = s.indexOf(' '); i > 0; i = s.indexOf(' ', i + 1)) {
+          const a = Math.max(t.getSubStringLength(0, i), t.getSubStringLength(i + 1, s.length - i - 1)) / f;
+          if (a < mejor) { mejor = a; l = [s.slice(0, i), s.slice(i + 1)]; }
+        }
+        return { t, s, l, ancho, max, cabe: Math.min(f, max / mejor * 0.98) };
+      });
+      const fs = Math.min(...ts.map(x => x.cabe));
+      return { fs, lineas: new Map(ts.map(x => [x.t, x.ancho * fs <= x.max ? [x.s] : x.l])) };
+    };
+    const nombres = medir('.mn-name-long'), pies = medir('.mn-sub,.mn-here'), px = sv.getScreenCTM().a, conPie = pies.fs * px >= 7;
+    root.classList.toggle('mn--sinpie', !conPie); root.classList.toggle('mn--sinletra', nombres.fs * px < 6); // más pequeño no se lee
+    const altoN = nombres.fs * 1.16, altoP = pies.fs * 1.32;
+    const poner = (t, l, fs, alto, y) => {
+      t.setAttribute('font-size', r2(fs)); t.setAttribute('y', r2(y)); if (l.length < 2) return;
+      t.textContent = ''; l.forEach((s, i) => { svg('tspan', { x: t.getAttribute('x'), dy: i ? r2(alto) : 0 }, t).textContent = s; });
+    };
+    const alto = altoSala();
+    for (const r of L.rooms) {
+      const g = roomEls.get(r.id), n = g?.querySelector('.mn-name-long'); if (!n) continue;
+      const sub = g.querySelector('.mn-sub'), ln = nombres.lineas.get(n), lp = pies.lineas.get(sub) ?? [''];
+      const y = r.z + alto / 2 - (ln.length * altoN + (conPie ? pies.fs * 0.5 + lp.length * altoP : 0)) / 2, pie = y + ln.length * altoN + pies.fs * 1.4;
+      poner(n, ln, nombres.fs, altoN, y + nombres.fs * 0.92);
+      if (sub) poner(sub, lp, pies.fs, altoP, pie);
+      poner(g.querySelector('.mn-here'), ['Estás aquí'], pies.fs, altoP, pie);
     }
   }
   function scheduleFit() { if (!fitRaf && !disposed) fitRaf = requestAnimationFrame(fit); }

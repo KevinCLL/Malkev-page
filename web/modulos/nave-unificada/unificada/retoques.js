@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { porTandas } from './ritmo.js';
 
 const { PI } = Math, TAU = PI * 2;
 /** Azar con semilla: los muebles salen iguales en cada visita. */
@@ -355,7 +356,9 @@ function bitacora(t, K, r) {
 function puente(t, K, r) { t.en(r.cx + 1.2, 0, r.cz, -PI / 2, () => sillaMando(t, K, true)); return { obstaculos: [] }; }
 
 /* ---------- montaje ---------- */
-export function amueblar({ M, baja = false }) {
+/** Pone los muebles, una sala por tanda. */
+export const amueblar = opciones => porTandas(muebles(opciones));
+function* muebles({ M, baja = false }) {
   const { scene } = M, mt = M.materiales, H = 3; if (!scene || !mt?.wood) return null;
   const brillo = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false });
   const K = {
@@ -389,6 +392,7 @@ export function amueblar({ M, baja = false }) {
       if (luz) { const l = new THREE.PointLight(luz.color, luz.fuerza, 0, 1.8); l.position.set(luz.x, luz.y, luz.z); l.userData.sala = id; g.add(l); M.luces?.push({ luz: l, sala: id, tipo: 'lampara', panel: null }); }
       scene.add(g); for (const o of obstaculos) M.addCollider?.(...o); hechas[id] = g;
     } catch (e) { console.warn('muebles de', id, e); }
+    yield;
   }
   return hechas;
 }

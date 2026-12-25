@@ -53,6 +53,7 @@ export default async function montar(M) {
     eventosExtra: { 'recreativas:premio': 'premio', 'recreativas:record': 'marca' },
     avisos: { max: M.TOUCH ? 1 : 2, diario: (e, texto) => M.hud?.toast?.(texto, { ms: 3600 }) },
     calma: () => M.calma === true,
+    oirAlmacen: jugando() ? null : 'start',   // mientras se carga la nave, no: pararía la página
   });
 
   /* ── tablero ── */

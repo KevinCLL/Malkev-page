@@ -45,7 +45,7 @@ export default async function montar(M) {
         espejo: traje.suelos, sinRebote: traje.sinRebote, estructura: traje.estructura(), sala: salaActual(), hornear: false,
         // la luz rebotada y las fotos de los reflejos vienen hechas con la nave (guardado.js); por los ventanales del puente se ve un planeta
         // distinto en cada viaje, así que las suyas se repiten. A bordo no se rehace nada solo: bastaba con coger tres juegos de la balda
-        horno: globalThis.MALKEVNIA_HORNO?.entero?.('luz') ?? null, variables: ['puente'], autoHorno: !enCapa,
+        horno: globalThis.MALKEVNIA_HORNO?.entero?.('luz') ?? null, variables: ['puente'], autoHorno: !enCapa, aPartes: enCapa,
         gradacion: prefs.color === 'sala' ? null : prefs.color,
         mostrarTodo: (si, p) => { const v = M.visibilidad; if (!v) return; if (si) p ? v.fotografiar(...p) : v.pausar(); else v.fotografiando ? v.fotografiar() : v.reanudar(); },
       });
@@ -90,6 +90,7 @@ export default async function montar(M) {
         M.setRender(() => {});
         await Promise.race([p.preparar().catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
       }
+      await p.listo;
       M.setRender(pintar);
       const rehacer = () => p.revisar();
       addEventListener('malkevnia:modules', rehacer); addEventListener('malkevnia:loaded', rehacer);

@@ -39,6 +39,8 @@ const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const ord = (n, f) => `${n}${f ? 'ª' : 'º'}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+// suelta la página un instante; con setTimeout encadenado se esperan 4 ms cada vez
+const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 const lowEnd = () => { try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820; } catch { return false; } };
 const prefersReducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
@@ -118,7 +120,7 @@ function dimsFor(item, orient, inBooks) {
 // Cada página es un canvas con una rejilla de lomos y una franja blanca a la derecha:
 // las caras lisas de las cajas muestrean esa franja y toman el color del vértice.
 class Atlas {
-  constructor(q) { this.q = q; this.pages = []; }
+  constructor(q) { this.q = q; this.pages = []; this.cola = []; }
   _page() {
     const { pageW: W, pageH: H, sw, sh } = this.q;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -126,6 +128,7 @@ class Atlas {
     const cols = Math.floor(W / sw), rows = Math.floor(H / sh);
     g.fillStyle = '#ffffff'; g.fillRect(cols * sw, 0, W - cols * sw, H); g.fillRect(0, rows * sh, W, H - rows * sh);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    tex.version = 0;   // sin pintar: que nadie la suba en blanco
     const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: .62, metalness: .04 });
     const p = { c, g, tex, mat, n: 0, cols, cap: cols * rows, wu: (cols * sw + (W - cols * sw) / 2) / W, wv: .5 };
     this.pages.push(p); return p;
@@ -135,8 +138,18 @@ class Atlas {
     if (!p || p.n >= p.cap) p = this._page();
     const { pageW: W, pageH: H, sw, sh } = this.q, i = p.n++;
     const x = (i % p.cols) * sw, y = Math.floor(i / p.cols) * sh;
-    drawSpine(p.g, x, y, sw, sh, item, color, reserve);
+    this.cola.push(() => drawSpine(p.g, x, y, sw, sh, item, color, reserve));
     return { page: p, u0: (x + 3) / W, u1: (x + sw - 3) / W, vT: 1 - (y + 2) / H, vB: 1 - (y + sh - 2) / H, wu: p.wu, wv: p.wv };
+  }
+  // Los lomos se pintan con el mueble ya montado y soltando la página cada pocos milisegundos: 290 de un tirón la paraban en plena carga.
+  async pintar() {
+    let t = performance.now();
+    for (const lomo of this.cola) {
+      if (performance.now() - t > 8) { await respiro(); t = performance.now(); }
+      if (!this.pages.length) return;
+      lomo();
+    }
+    this.cola = []; for (const p of this.pages) p.tex.needsUpdate = true;
   }
   dispose() { for (const p of this.pages) { p.tex.dispose(); p.mat.dispose(); } this.pages = []; }
 }
@@ -330,7 +343,7 @@ function makeProp(name, propMat, mats, disposables) {
     x.fillStyle = gr; x.fillRect(0, 0, 512, 288); const rr = rng(7);
     for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,255,255,${rr() * .9})`; x.fillRect(rr() * 512, rr() * 288, rr() * 2, rr() * 2); }
     x.fillStyle = '#c9a8ff'; x.beginPath(); x.arc(120, 210, 60, 0, 7); x.fill(); x.fillStyle = '#26104f'; x.beginPath(); x.arc(140, 200, 56, 0, 7); x.fill();
-    x.fillStyle = 'rgba(244,239,255,.85)'; x.font = '600 22px ui-monospace, monospace'; x.textAlign = 'center'; x.fillText('LA MALKEVNIA · EN RUTA', 256, 262);
+    x.fillStyle = 'rgba(244,239,255,.85)'; x.font = '600 22px "JetBrains Mono", ui-monospace, monospace'; x.textAlign = 'center'; x.fillText('LA MALKEVNIA · EN RUTA', 256, 262);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; disposables.add(tex);
     const scr = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); mats.add(scr);
     add(new THREE.BoxGeometry(.6, .36, .04), 0x0d0b12, 0, .23, 0);
@@ -741,6 +754,7 @@ export function init(target, opts = {}) {
   for (const b of itemBatches.values()) { root.add(b.build()); staticPick.push(b.mesh); }
   if (postitB.size) { root.add(postitB.build()); staticPick.push(postitB.mesh); }
   for (const rec of proxied) rec.kg.add(rec.mesh);   // las de frente, ya construidas
+  const listo = respiro().then(() => atlas.pintar());
 
   // ── relaciones para la ficha
   const byCell = new Map();
@@ -1128,7 +1142,7 @@ export function init(target, opts = {}) {
     group: root,
     get items() { return items.map(pub); },
     size: { width: data.kallax.length * KW + (data.kallax.length - 1) * GAP, height: KH, depth: KD },
-    quality: qualityName,
+    quality: qualityName, listo,
     update, dispose, select,
     close: () => drop(),
     pickHovered: () => { if (hovered && !picked) pick(hovered); return !!picked; },

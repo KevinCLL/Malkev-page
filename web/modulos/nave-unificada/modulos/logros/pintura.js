@@ -213,9 +213,9 @@ export function dibujarCasco(ctx, W, H, paleta, { recolorear = false, nombre = t
     ctx.fillStyle = g; ctx.fillRect(x0, y - 9 * kw, x1 - x0, 18 * kw);
     ctx.fillStyle = mezclar(p.franja, '#ffffff', .5); for (const dy of [13, -16]) ctx.fillRect(x0 + 40 * kw, y + dy * kw, x1 - x0 - 40 * kw, 3 * kw);
   }
-  if (nombre) for (const [a, giro] of [[.27, Math.PI], [.73, 0]]) for (const [x, tam, peso, texto, c] of [[.30, 34, 600, 'LA MALKEVNIA', p.rotulo], [.52, 18, 500, 'MKV-01  ·  EXPLORACIÓN PROFUNDA', mezclar(p.rotulo, p.casco, .35)]]) {
+  if (nombre) for (const [a, giro] of [[.27, Math.PI], [.73, 0]]) for (const [x, tam, peso, texto, c] of [[.30, 31, 700, 'LA MALKEVNIA', p.rotulo], [.52, 17, 600, 'MKV-01  ·  EXPLORACIÓN PROFUNDA', mezclar(p.rotulo, p.casco, .35)]]) {
     ctx.save(); ctx.translate(W * x, a * H); ctx.rotate(giro); ctx.scale(1, .95);
-    ctx.font = `${peso} ${tam * kw}px "Exo 2",Inter,"DejaVu Sans",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${peso} ${tam * kw}px ${tam > 20 ? 'Orbitron,"Exo 2",sans-serif' : '"JetBrains Mono",monospace'}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (tam > 20 && ctx.letterSpacing !== undefined) ctx.letterSpacing = 10 * kw + 'px';
     // placa del color del casco detrás del nombre: con cualquier motivo se sigue leyendo
     const w = ctx.measureText(texto).width + 26 * kw;

@@ -279,37 +279,56 @@ function taller() {
 }
 
 /* ---------- Reparto ---------- */
-const ESPERA = 6000;                 // ms: si el otro hilo no contesta en este tiempo, se hace aquí
-let local = null, hilo = null, sinHilo = false, numero = 0, descanso = 0;
-const encargos = new Map(), esperan = [];      // número → { tarea, datos, listo, reloj }
+// El otro hilo puede tardar: con todos los núcleos compilando sombreadores, lo que suele costar décimas le cuesta varios segundos. Se le
+// espera, porque repetir su trabajo aquí pararía la página justo cuando peor va. Si se rompe, o si calla SILENCIO segundos seguidos con la
+// página despierta, se le ayuda: lo pendiente se calcula aquí, una tarea por turno y de la última a la primera. Él va por el otro lado, y
+// vale lo que llegue antes.
+const SILENCIO = 8;
+let local = null, hilo = null, roto = false, mudo = false, numero = 0, descanso = 0, reloj = 0, quieto = 0, ayudando = false;
+const encargos = new Map(), esperan = [];      // número → { tarea, datos, listo }
 /** La misma tarea, en el acto y en este hilo. */
 export const aqui = (tarea, datos) => (local ||= taller())[tarea](datos);
 
 function abrir() {
-  if (hilo || sinHilo) return hilo;
+  if (hilo || roto) return hilo;
   try {
     const url = URL.createObjectURL(new Blob([`const T=(${taller})();onmessage=e=>{const{id,tarea,datos}=e.data,r=T[tarea](datos),t=[];for(const v of Object.values(r))for(const q of Array.isArray(v)?v:[v])if(q&&q.buffer)t.push(q.buffer);postMessage({id,r},t)};`], { type: 'text/javascript' }));
     hilo = new Worker(url); URL.revokeObjectURL(url);
-    hilo.onmessage = e => cerrar(e.data.id, e.data.r);
-    hilo.onerror = e => { e.preventDefault?.(); rendirse(); };
-  } catch { sinHilo = true; hilo = null; }
+    hilo.onmessage = e => { quieto = 0; mudo = false; cerrar(e.data.id, e.data.r); };
+    hilo.onerror = e => { e.preventDefault?.(); roto = true; cerrarHilo(); ayudar(); };
+  } catch { roto = true; hilo = null; }
   return hilo;
 }
-function cerrar(id, r) {
-  const q = encargos.get(id); if (!q) return;
-  encargos.delete(id); clearTimeout(q.reloj); q.listo(r);
-  if (!encargos.size) { for (const f of esperan.splice(0)) f(); clearTimeout(descanso); descanso = setTimeout(() => { if (!encargos.size) { hilo?.terminate(); hilo = null; } }, 3000); }
+function cerrarHilo() { try { hilo?.terminate(); } catch { /* ya estaba cerrado */ } hilo = null; }
+// cuenta segundos de página despierta: si estaba parada, los mensajes del otro hilo están en la cola y no es que calle
+function vigilar() {
+  quieto = 0; if (reloj) return;
+  reloj = setInterval(() => { if (!encargos.size) { clearInterval(reloj); reloj = 0; } else if (++quieto >= SILENCIO) { mudo = true; ayudar(); } }, 1000);
 }
-// el otro hilo no arranca o no contesta: lo pendiente se calcula aquí
-function rendirse() { sinHilo = true; try { hilo?.terminate(); } catch { /* ya estaba cerrado */ } hilo = null; for (const [id, q] of [...encargos]) cerrar(id, aqui(q.tarea, q.datos)); }
+function cerrar(id, r) {
+  const q = encargos.get(id); if (!q) return;          // ya llegó por el otro lado
+  encargos.delete(id);
+  if (r) try { q.listo(r); } catch (e) { console.error(e); }
+  if (encargos.size) return;
+  clearTimeout(descanso); descanso = setTimeout(() => { if (!encargos.size) cerrarHilo(); }, 8000);
+  for (const f of esperan.splice(0)) f();
+}
+function ayudar() {
+  if (ayudando) return; ayudando = true;
+  setTimeout(function paso() {
+    const id = [...encargos.keys()].pop(); if (id === undefined || !(roto || mudo)) { ayudando = false; return; }
+    const { tarea, datos } = encargos.get(id); let r = null;
+    try { r = aqui(tarea, datos); } catch (e) { console.error(e); }
+    cerrar(id, r); setTimeout(paso, 0);
+  }, 0);
+}
 
-/** Encarga una tarea del taller y llama a `listo(resultado)`: en el acto si no hay otro hilo, y cuando llegue si lo hay. */
+/** Encarga una tarea del taller y llama a `listo(resultado)` cuando esté, siempre más tarde. */
 export function encargar(tarea, datos, listo) {
-  const w = typeof Worker === 'undefined' ? null : abrir();
-  if (!w) { listo(aqui(tarea, datos)); return; }
-  const id = ++numero; clearTimeout(descanso);
-  encargos.set(id, { tarea, datos, listo, reloj: setTimeout(rendirse, ESPERA) });
-  w.postMessage({ id, tarea, datos });
+  const id = ++numero; clearTimeout(descanso); encargos.set(id, { tarea, datos, listo });
+  if (typeof Worker === 'undefined') roto = true;
+  const w = abrir(); if (!w) return ayudar();
+  w.postMessage({ id, tarea, datos }); vigilar(); if (mudo) ayudar();
 }
 /** Se cumple cuando no queda ningún encargo a medias. */
 export const alDia = () => new Promise(ok => { if (encargos.size) esperan.push(ok); else ok(); });

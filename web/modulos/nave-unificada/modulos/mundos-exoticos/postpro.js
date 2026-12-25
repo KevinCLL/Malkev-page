@@ -137,8 +137,8 @@ export function crearPostpro(renderer, { calidad = 'alta', fuerza = 0.55, umbral
   }
 
   /** Manda compilar los tres programas, cada uno con el destino en el que de verdad pinta (three hace otro si cambia). Devuelve sus materiales. */
-  function lanzar(prep) {
-    const L = []; for (const [m, d] of [[mBajar, mips[0]], [mSubir, mips[0]], [mFinal, null]]) { quad.material = m; L.push(...prep.lanzar(sc, cam, sc, d)); }
+  async function lanzar(prep) {
+    const L = []; for (const [m, d] of [[mBajar, mips[0]], [mSubir, mips[0]], [mFinal, null]]) { quad.material = m; L.push(...await prep.lanzar(quad, cam, sc, d)); }
     return L;
   }
   /** Los dibuja por primera vez en pequeño. El último pinta en el lienzo, así que solo vale antes del primer fotograma. */
@@ -162,7 +162,7 @@ export function crearPostpro(renderer, { calidad = 'alta', fuerza = 0.55, umbral
  * Prepara programas y geometría sin parar la página ni la animación.
  *
  * Direct3D tarda en compilar cada programa, y la tarjeta no termina de prepararlo hasta que lo dibuja: si todo eso pasa en el fotograma en que
- * aparece un mundo, la imagen se queda quieta casi medio segundo. Aquí se mandan compilar todos a la vez (`lanzar`), y según van estando se
+ * aparece un mundo, la imagen se queda quieta casi medio segundo. Aquí se mandan compilar varios a la vez (`lanzar`), y según van estando se
  * dibujan en un cuadro de 4×4, uno en cada tanda, esperando a la tarjeta entre tanda y tanda (`estrenar`). Al enseñar el mundo ya no queda nada nuevo.
  */
 export function crearPreparador(renderer, vivo = () => true) {
@@ -171,11 +171,29 @@ export function crearPreparador(renderer, vivo = () => true) {
   const despensa = new Map();       // programa → material que lo mantiene vivo, del más antiguo al más reciente
   const programas = (m) => [...(renderer.properties.get(m).programs?.values() || [])];
   const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+  const enMarcha = new Set(), HILOS = Math.max(2, (navigator.hardwareConcurrency || 4) - 1); // programas compilándose, y cuántos caben a la vez
 
-  /** Manda compilar lo que necesita `raiz` para pintarse en `destino`, sin esperar. Devuelve sus materiales. */
-  function lanzar(raiz, camara, escena, destino) {
+  /** Manda compilar lo que necesita un objeto para pintarse en `destino`, sin esperar. Devuelve sus materiales. */
+  function compilar(o, camara, escena, destino) {
     const antes = renderer.getRenderTarget(), cara = renderer.getActiveCubeFace(), nivel = renderer.getActiveMipmapLevel();
-    try { renderer.setRenderTarget(destino); return renderer.compile(raiz, camara, escena); } finally { renderer.setRenderTarget(antes, cara, nivel); }
+    try { renderer.setRenderTarget(destino); return renderer.compile({ traverse(f) { f(o); }, traverseVisible() {} }, camara, escena); } finally { renderer.setRenderTarget(antes, cara, nivel); }
+  }
+
+  /**
+   * Manda compilar lo que necesita `raiz` para pintarse en `destino`, sin tener nunca más de `tope` programas en marcha y soltando la página cada pocos ms.
+   * El tope es porque Chrome, para pintar un panel nuevo, compila lo suyo en los mismos hilos: con todos ocupados, un aviso que saliera entonces esperaría
+   * detrás de la cola entera, y con la imagen parada. Puede ser una función, por si de pronto hay prisa. Devuelve los materiales.
+   */
+  async function lanzar(raiz, camara, escena, destino, { tope = HILOS, sigue = () => true } = {}) {
+    const mats = new Set(), objetos = [], cabe = () => { for (const p of enMarcha) if (!p.program || p.isReady()) enMarcha.delete(p); return enMarcha.size < (typeof tope === 'function' ? tope() : tope); };
+    raiz.traverse((o) => { if (o.material) objetos.push(o); }); let t = performance.now();
+    for (const o of objetos) {
+      if (performance.now() - t > 6) { await pausa(0); t = performance.now(); }
+      while (vivo() && sigue() && !cabe()) { await pausa(6); t = performance.now(); }
+      if (!vivo() || !sigue()) break;
+      for (const m of compilar(o, camara, escena, destino)) { mats.add(m); for (const p of programas(m)) if (!estrenados.has(p)) enMarcha.add(p); }
+    }
+    return mats;
   }
 
   /** Espera a que la tarjeta termine lo que tiene encargado, sin parar la página. */
@@ -242,5 +260,5 @@ export function crearPreparador(renderer, vivo = () => true) {
     }
     for (const [p, m] of despensa) { if (despensa.size <= tope) break; if (!m.userData.sobra) continue; for (const q of programas(m)) despensa.delete(q); despensa.delete(p); THREE.Material.prototype.dispose.call(m); }
   }
-  return { lanzar, estrenar, esperar, despejar, conservar };
+  return { lanzar, estrenar, esperar, despejar, conservar, HILOS };
 }

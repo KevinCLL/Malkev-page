@@ -3,7 +3,9 @@
 // 2) «Ponerse el traje» o la compuerta abren el modo a pantalla completa 'paseo' (M.modos.entrar si existe; si no, a mano).
 // 3) Al volver, el capitán sigue en la esclusa.
 import * as THREE from 'three';
-import { preparar, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, buildAirlockRoom, liberarCompartido, densidad } from './paseo-espacial.js';
+import { preparar, LAYOUT_POR_DEFECTO, puntoDeRegreso, buildHatchDoor, liberarCompartido, densidad } from './paseo-espacial.js';
+import { tallarEsclusa } from './esclusa.js';
+import { porTandas, letras } from './ritmo.js';
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const esTactil = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches);
@@ -69,8 +71,9 @@ export default async function montar(M) {
   let sala = null, hoja = null, activo = false;
 
   const handle = await M.registerModule(hatch.room || 'esclusa', {
-    mount(ctx) {
-      sala = buildAirlockRoom(layout, { paredes: false, luces: false, calidad: calidad() });
+    async mount(ctx) {   // por tandas: la nave puede estar cargando detrás de otra página
+      await letras();
+      sala = await porTandas(tallarEsclusa(layout, { paredes: false, luces: false, calidad: calidad() }));
       hoja = buildHatchDoor(hatch, { calidad: calidad() });
       hoja.object.position.z = hatch.z + 0.02;   // en la nave no se ve el grueso del casco: la hoja asoma por dentro de la pared
       ctx.group.add(sala.object, hoja.object);

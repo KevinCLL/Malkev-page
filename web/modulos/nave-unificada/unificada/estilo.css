@@ -81,6 +81,8 @@ html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
 html #panel .card{box-sizing:border-box}
 /* el plano compacto va sin marco propio (--bare): el marco es el de #mini, igual que la ficha de la sala */
 html #mini:has(> .mapa){background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px 6px!important;backdrop-filter:blur(6px)}
+@media (min-width:641px){html #mini .mapa{width:clamp(340px,20vw,520px)}}   /* crece con la pantalla: con 340 px fijos, en una grande no se leían los nombres */
+html #prompt kbd{font-family:var(--f-mono)}      /* la nave no dice con qué letra, y la tecla salía con la del navegador */
 html #room{border-radius:14px}
 /* «Sonido» y la ayuda van sobre el 3D: con fondo de panel se leen también con un sol detrás */
 html #sound{background:var(--panel);border-color:var(--line);font:600 12px var(--f-mono);letter-spacing:.06em;backdrop-filter:blur(6px)}
@@ -115,6 +117,15 @@ html .uv-root{
 /* Michroma solo existía en 400; Orbitron va en 700 como el resto de titulares de la nave */
 html .uv-brand b{font-weight:700;letter-spacing:.28em}
 html .uv-card h1{font-weight:700;letter-spacing:.05em}
+/* con el móvil tumbado, los dos botones de bajar caben en la ficha plegada: va sin la descripción y con el tipo en una línea. Si la
+   pantalla es muy baja (la barra del navegador a la vista), la ficha ocupa el sitio de la marca */
+html .uv-land:not(.uv-open) .uv-card p{display:none}
+html .uv-land:not(.uv-open) .uv-tipo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .uv-land .uv-card .mk-descender{margin-top:8px}
+@media (max-height:335px){
+  html .uv-land .uv-brand{visibility:hidden}
+  html .uv-land .uv-card{top:calc(8px + var(--uv-t));padding:10px 16px;max-height:calc(100% - 34px - var(--uv-dock-h) - var(--uv-b) - var(--uv-t))}
+}
 html .uv-warp .uv-d{font-weight:700}
 html .uv-intro h1{font-weight:700;letter-spacing:.06em;line-height:1.1;text-shadow:none;
   background:linear-gradient(180deg,#fff,#b9a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -477,8 +488,9 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
   html .lg-aviso :is(.lg-eb,p,.lg-x,.lg-kbd){display:none}
   html .lg-aviso .lg-t{animation-duration:3.6s!important}      /* en línea; con una sola línea que leer basta con la mitad */
 }
-/* en vertical, a la derecha: a la izquierda están el nombre de la sala y los títulos de los modos */
-@media (max-width:640px) and (min-height:481px){html .lg-avisos{left:auto;right:12px;transform:none;top:calc(68px + env(safe-area-inset-top,0px));justify-items:end}}
+/* en vertical, a la derecha: a la izquierda está el nombre de la sala. En los viajes busca hueco (vigilarLogros) */
+@media (max-width:640px) and (min-height:481px){html .lg-avisos{top:calc(68px + env(safe-area-inset-top,0px))}
+  html:not(:has(#uniWrap,.mk-modo)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
 /* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
 @media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(101px + env(safe-area-inset-top,0px));left:calc(124px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
 /* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */

@@ -367,7 +367,7 @@ const uSalto = { uAv: { value: 0 }, uF: { value: 0 } };
 /*  Qué planeta toca                                                    */
 /* ------------------------------------------------------------------ */
 // Las primeras paradas, elegidas para que cada salto sorprenda. Después, al azar para siempre.
-const ESCAPARATE = 'lavanda yggdrasil nube ambar otono orbita granada camarote fenix fundacion limon hyperion menta galleta malkevnia dune solaris deriva norte jengibre trantor eldorado higo cenit miel kraken aurora esfinge leviatan camelot ada vela solsticio portal tuerca hogar'.split(' ');
+const ESCAPARATE = 'lavanda granada ambar nube limon orbita cenit trantor portal leviatan solsticio hyperion otono dune aurora norte ada deriva malkevnia galleta kraken fenix menta tuerca esfinge camarote yggdrasil jengibre eldorado vela fundacion camelot higo solaris miel hogar'.split(' ');
 const RAREZAS = {
   binario: ['Planeta doble', 'Dos mundos que siempre se miran'], triple: ['Sistema triple', 'Tres mundos en órbitas imposibles'], roseta: ['Roseta', 'Un triángulo perfecto que gira'], contacto: ['Planetas en contacto', 'Dos mundos que se tocan'],
   puente: ['Puente de materia', 'Un río de gas entre dos mundos'], cola: ['Cola de evaporación', 'Como la de un cometa'], anilloPolar: ['Anillo polar', 'Anillos que van de polo a polo'], dobleAnillo: ['Anillos cruzados', 'Dos anillos con dos inclinaciones'],
@@ -387,26 +387,41 @@ let CIV = null;    // módulo de civilizaciones, si está
 const vistos = (() => { try { return new Set(JSON.parse(localStorage.getItem('mk-planetas-vistos') || '[]')); } catch { return new Set(); } })();
 function apuntaVisto(s) { vistos.add(s); try { localStorage.setItem('mk-planetas-vistos', JSON.stringify([...vistos].slice(-200))); } catch { /* sin almacenamiento */ } }
 
-/** Una semilla al azar cuyo planeta cumpla `vale`. Mirar una cuesta un cuarto de milisegundo, y una rareza sale en una de cada cien. */
-function busca(vale, evita = []) {
-  for (let i = 0; i < 60000; i++) { const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) return s; }
-  return null;
+/** Cómo se ve un mundo de un vistazo: su color medio (en OKLab, donde las distancias son las que nota el ojo), si es de gas, sus nubes y su mar. */
+function aspecto(s) {
+  const v = planetSpec(s).visual, { r, g, b } = new THREE.Color(v.colorMedio);
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), k = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  return [0.2105 * l + 0.7936 * m - 0.0041 * k, 2 * (1.978 * l - 2.4286 * m + 0.4506 * k), 2 * (0.0259 * l + 0.7828 * m - 0.8087 * k), v.gasP ? 0.1 : 0, v.nubes ? 0.12 * v.nubes.cob * v.nubes.opac : 0, v.oceano > 0.1 ? 0.06 : 0];
+}
+/** De unas cuantas semillas, la que menos se parece a los cuatro últimos mundos; el que se está viendo cuenta más. */
+function laMasDistinta(semillas) {
+  if (semillas.length < 2) return semillas[0] ?? null;
+  const ultimos = historial.slice(-4).reverse().map(aspecto);
+  const lejos = (s) => { const a = aspecto(s); return Math.min(9, ...ultimos.map((u, i) => Math.hypot(...a.map((x, j) => x - u[j])) * (1 + i * 0.4))); };
+  return semillas.map((s) => [lejos(s), s]).sort((a, b) => b[0] - a[0])[0][1];
+}
+/** Una semilla al azar cuyo planeta cumpla `vale`, o la más distinta de `de`. Mirar una cuesta un cuarto de milisegundo, y una rareza sale en una de cada cien. */
+function busca(vale, evita = [], de = 1) {
+  const van = [];
+  for (let i = 0; i < 60000 && van.length < de; i++) { const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) van.push(s); }
+  return laMasDistinta(van);
 }
 /** Lo mismo, dos milisegundos por fotograma, para no parar el planeta que se está mirando. */
-async function buscaPoco(vale, evita, sigue) {
-  for (let i = 0, t0 = performance.now(); i < 60000; i++) {
-    const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) return s;
+async function buscaPoco(vale, evita, de, sigue) {
+  const van = [];
+  for (let i = 0, t0 = performance.now(); i < 60000 && van.length < de; i++) {
+    const s = randomSeed(); if (!evita.includes(s) && vale(planetSpec(s).meta, s)) van.push(s);
     if (performance.now() - t0 > 2) { await otroCuadro(); if (!sigue()) return null; t0 = performance.now(); }
   }
-  return null;
+  return laMasDistinta(van);
 }
 /** Qué planeta toca después: una semilla del escaparate o lo que hay que buscar. */
 function rumbo() {
-  if (filtro) return { vale: filtro.vale, evita: historial };
+  if (filtro) return { vale: filtro.vale, evita: historial, de: 1 };
   const semilla = ESCAPARATE.find((s) => !vistos.has(s) && !historial.includes(s)); if (semilla) return { semilla };
-  const tipos = historial.slice(-4).map((s) => planetSpec(s).meta.tipo); return { vale: (m) => !tipos.includes(m.tipo), evita: [] };
+  const tipos = historial.slice(-4).map((s) => planetSpec(s).meta.tipo); return { vale: (m) => !tipos.includes(m.tipo), evita: [], de: 3 };
 }
-const proxima = () => { const q = rumbo(); return q.semilla ?? busca(q.vale, q.evita) ?? randomSeed(); };
+const proxima = () => { const q = rumbo(); return q.semilla ?? busca(q.vale, q.evita, q.de) ?? randomSeed(); };
 
 /* ------------------------------------------------------------------ */
 /*  Crear, montar y viajar                                              */
@@ -476,7 +491,7 @@ let busqueda = 0;
 async function reservaSiguiente() {
   if (reserva || document.hidden || pausado) return;
   const yo = ++busqueda, sigue = () => yo === busqueda && !reserva && !viaje && !pausado, q = rumbo();
-  const s = q.semilla ?? await buscaPoco(q.vale, q.evita, sigue);
+  const s = q.semilla ?? await buscaPoco(q.vale, q.evita, q.de, sigue);
   if (sigue()) reserva = crea(s ?? randomSeed());
 }
 function tiraReserva() { busqueda++; if (reserva) { suelta(reserva); reserva = null; } }

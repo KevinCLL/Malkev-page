@@ -11,7 +11,7 @@
 //
 // La fase 0 de los anillos apunta a +X y crece hacia +Z: un láser vertical de referencia marca allí la posición alineada.
 import * as THREE from 'three';
-import { PALETA, GLSL_RAMPA_PLASMA, clamp01, lerp, liberar, porCalidad, nivelCalidad, suavizar } from './comun.js';
+import { PALETA, GLSL_RAMPA_PLASMA, clamp01, lerp, liberar, porCalidad, nivelCalidad, suavizar, Lista, indice, deGolpe, pedirMolde, devolverMolde } from './comun.js';
 import { opaco, R_ANILLO } from './acabados.js';
 import { encargar } from './fuera.js';
 
@@ -53,35 +53,38 @@ const M = {
 };
 const _v = new THREE.Vector3(), _u = new THREE.Vector3();
 class Forja {
-  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.i = []; this.m = null; }
+  // las posiciones, con doble precisión: se vuelven a usar al reflejar una pieza
+  constructor(tope = 16384) { this.nv = 0; this.crecer(tope); this.i = new Lista(Uint32Array, tope * 4); this.m = null; }
+  vaciar() { this.nv = this.i.n = 0; this.m = null; return this; }
+  crecer(tope) { this.tope = tope; for (const [k, T] of [['p', Float64Array], ['n', Float32Array], ['c', Float32Array], ['a', Float32Array]]) { const d = new T(tope * 3); if (this[k]) d.set(this[k]); this[k] = d; } }
   v(x, y, z, nx, ny, nz, m, bobina = 0) {
+    if (this.nv === this.tope) this.crecer(this.tope * 2);
+    const k = this.nv++, q = k * 3, P = this.p, N = this.n, C = this.c, A = this.a;
     if (this.m) {
       _v.set(x, y, z).applyMatrix4(this.m); _u.set(nx, ny, nz).transformDirection(this.m);
-      this.p.push(_v.x, _v.y, _v.z); this.n.push(_u.x, _u.y, _u.z);
-    } else { this.p.push(x, y, z); this.n.push(nx, ny, nz); }
-    this.c.push(m[0], m[1], m[2]); this.a.push(m[3], m[4], bobina);
-    return this.p.length / 3 - 1;
+      P[q] = _v.x; P[q + 1] = _v.y; P[q + 2] = _v.z; N[q] = _u.x; N[q + 1] = _u.y; N[q + 2] = _u.z;
+    } else { P[q] = x; P[q + 1] = y; P[q + 2] = z; N[q] = nx; N[q + 1] = ny; N[q + 2] = nz; }
+    C[q] = m[0]; C[q + 1] = m[1]; C[q + 2] = m[2]; A[q] = m[3]; A[q + 1] = m[4]; A[q + 2] = bobina;
+    return k;
   }
+  t(a, b, c) { let k = this.i.sitio(3); const I = this.i.d; I[k++] = a; I[k++] = b; I[k] = c; }
   // polígono convexo plano; el sentido de giro se corrige con la normal
   cara(vs, n, m) {
     const [a, b, c] = vs;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
     const inv = (uy * wz - uz * wy) * n[0] + (uz * wx - ux * wz) * n[1] + (ux * wy - uy * wx) * n[2] < 0;
     const l = Math.hypot(...n), k = vs.map(q => this.v(q[0], q[1], q[2], n[0] / l, n[1] / l, n[2] / l, m));
-    for (let j = 1; j < k.length - 1; j++) inv ? this.i.push(k[0], k[j + 1], k[j]) : this.i.push(k[0], k[j], k[j + 1]);
+    for (let j = 1; j < k.length - 1; j++) inv ? this.t(k[0], k[j + 1], k[j]) : this.t(k[0], k[j], k[j + 1]);
   }
   // perfil [[r, y, acabado del tramo que termina aquí], …] girado alrededor de Y (de fuera-abajo a dentro-arriba)
   torno(perfil, { segs = 96, a0 = 0, a1 = TAU } = {}) {
-    segs = vueltas(segs);
+    segs = vueltas(segs); const co = [], se = []; for (let j = 0; j <= segs; j++) { const a = a0 + (a1 - a0) * j / segs; co.push(Math.cos(a)); se.push(Math.sin(a)); }
     for (let i = 1; i < perfil.length; i++) {
       const [r0, y0] = perfil[i - 1], [r1, y1, m] = perfil[i];
       if (!m) continue;
-      const l = Math.hypot(r1 - r0, y1 - y0) || 1, nr = (y1 - y0) / l, ny = (r0 - r1) / l, base = this.p.length / 3;
-      for (let j = 0; j <= segs; j++) {
-        const a = a0 + (a1 - a0) * j / segs, c = Math.cos(a), s = Math.sin(a);
-        this.v(r0 * c, y0, r0 * s, nr * c, ny, nr * s, m); this.v(r1 * c, y1, r1 * s, nr * c, ny, nr * s, m);
-      }
-      for (let j = 0; j < segs; j++) { const k = base + j * 2; this.i.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+      const l = Math.hypot(r1 - r0, y1 - y0) || 1, nr = (y1 - y0) / l, ny = (r0 - r1) / l, base = this.nv;
+      for (let j = 0; j <= segs; j++) { const c = co[j], s = se[j]; this.v(r0 * c, y0, r0 * s, nr * c, ny, nr * s, m); this.v(r1 * c, y1, r1 * s, nr * c, ny, nr * s, m); }
+      for (let j = 0; j < segs; j++) { const k = base + j * 2; this.t(k, k + 1, k + 3); this.t(k, k + 3, k + 2); }
     }
   }
   // bloque con cantos achaflanados, centrado en el origen de la matriz
@@ -127,29 +130,24 @@ class Forja {
   // geometría de three transformada
   geo(g, matriz, m, bobina = 0) {
     const ant = this.m; this.m = matriz;
-    const p = g.attributes.position, n = g.attributes.normal, base = this.p.length / 3;
-    for (let i = 0; i < p.count; i++) this.v(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), m, bobina);
-    if (g.index) for (let i = 0; i < g.index.count; i++) this.i.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) this.i.push(base + i);
+    const p = g.attributes.position.array, n = g.attributes.normal.array, base = this.nv;
+    for (let i = 0; i < p.length; i += 3) this.v(p[i], p[i + 1], p[i + 2], n[i], n[i + 1], n[i + 2], m, bobina);
+    const ix = g.index?.array, total = ix ? g.index.count : p.length / 3; let k = this.i.sitio(total); const I = this.i.d;
+    for (let i = 0; i < total; i++) I[k++] = base + (ix ? ix[i] : i);
     this.m = ant;
   }
   // copia otra forja, opcionalmente reflejada en vertical (y → espejo − y)
   fusionar(o, espejo = null) {
-    const base = this.p.length / 3;
-    for (let i = 0; i < o.p.length; i += 3) {
-      this.p.push(o.p[i], espejo === null ? o.p[i + 1] : espejo - o.p[i + 1], o.p[i + 2]);
-      this.n.push(o.n[i], espejo === null ? o.n[i + 1] : -o.n[i + 1], o.n[i + 2]);
-    }
-    for (const x of o.c) this.c.push(x);
-    for (const x of o.a) this.a.push(x);
-    for (let i = 0; i < o.i.length; i += 3) espejo === null ? this.i.push(base + o.i[i], base + o.i[i + 1], base + o.i[i + 2]) : this.i.push(base + o.i[i], base + o.i[i + 2], base + o.i[i + 1]);
+    const base = this.nv, hasta = this.nv = base + o.nv, q = base * 3; if (hasta > this.tope) this.crecer(Math.max(hasta, this.tope * 2));
+    for (const k of ['p', 'n', 'c', 'a']) this[k].set(o[k].subarray(0, o.nv * 3), q);
+    if (espejo !== null) for (let j = q + 1; j < hasta * 3; j += 3) { this.p[j] = espejo - this.p[j]; this.n[j] = -this.n[j]; }
+    const J = o.i.d, n = o.i.n, b = espejo === null ? 1 : 2, c = 3 - b;
+    for (let i = 0; i < n; i += 3) this.t(base + J[i], base + J[i + b], base + J[i + c]);
   }
   acabar() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('aAcabado', new THREE.Float32BufferAttribute(this.a, 3));
-    g.setIndex(this.i);
+    const g = new THREE.BufferGeometry(), at = d => new THREE.BufferAttribute(new Float32Array(d.subarray(0, this.nv * 3)), 3);
+    g.setAttribute('position', at(this.p)); g.setAttribute('normal', at(this.n)); g.setAttribute('color', at(this.c)); g.setAttribute('aAcabado', at(this.a));
+    g.setIndex(indice(this.i, this.nv)); devolverMolde(this);
     return g;
   }
 }
@@ -692,8 +690,8 @@ void main(){
 const hexagono = () => new THREE.CylinderGeometry(1, 1, 1, 6);
 
 // Collarín inferior; el superior es el mismo reflejado contra el techo
-function forjarCollarin() {
-  const f = new Forja();
+function* forjarCollarin() {
+  const f = pedirMolde(Forja);
   f.torno([
     [0.88, 0.0],
     [1.0, 0.0, M.oscuro], [1.0, 0.050, M.metal], [0.988, 0.064, M.bisel], [0.936, 0.064, M.metal],      // zócalo
@@ -707,7 +705,7 @@ function forjarCollarin() {
     [0.500, 0.500, M.oscuro], [0.486, 0.514, M.bisel], [0.380, 0.514, M.metal], [0.366, 0.500, M.bisel],   // electrodo
     [0.330, 0.500, M.negro], [0.318, 0.540, M.oscuro], [0.306, 0.550, M.bisel], [0.230, 0.556, M.metal],
     [0.150, 0.604, M.claro], [0.138, 0.612, M.bisel], [0.112, 0.612, M.claro], [0.090, 0.590, M.negro], [0.0, 0.570, M.negro],
-  ]);
+  ]); yield;
   const hex = hexagono();
   const tornillos = (n, r, y, t, desfase = 0) => { for (let i = 0; i < n; i++) { const a = desfase + i / n * TAU; f.geo(hex, escala(enCirculo(a, r, y + t * 0.35), t, t * 0.9, t), M.claro); } };
   tornillos(36, 0.962, 0.064, 0.0095); tornillos(24, 0.926, 0.366, 0.0125, 0.06); tornillos(18, 0.846, 0.410, 0.0150); tornillos(24, 0.716, 0.466, 0.0095);
@@ -749,16 +747,17 @@ function forjarPaneles(f, neon, y0, y1, placas, arriba) {
   hex.dispose();
 }
 
-function construirEstatico(R) {
-  const f = new Forja(), neon = new Neon(), collarin = forjarCollarin();
-  f.fusionar(collarin); f.fusionar(collarin, 3);
+function* construirEstatico(R) {
+  const collarin = yield* forjarCollarin(), f = pedirMolde(Forja), neon = new Neon();
+  yield; f.fusionar(collarin); f.fusionar(collarin, 3); devolverMolde(collarin); yield;
   // tambores: paneles y boquillas
   const p = (g, semi = 11, boquilla = false) => ({ a: grados(g), semi: grados(semi), boquilla });
-  forjarPaneles(f, neon, 0.168, 0.334, [p(0), p(30), p(60), p(120), p(150), p(180), p(210), p(270), p(330), p(-115, 11, true), p(-65, 11, true), p(90, 11, true)], false);
-  forjarPaneles(f, neon, 2.666, 2.832, [p(0), p(30), p(60), p(90), p(180), p(270), p(300), p(330), p(135, 14, true), p(-135, 14, true)], true);
+  forjarPaneles(f, neon, 0.168, 0.334, [p(0), p(30), p(60), p(120), p(150), p(180), p(210), p(270), p(330), p(-115, 11, true), p(-65, 11, true), p(90, 11, true)], false); yield;
+  forjarPaneles(f, neon, 2.666, 2.832, [p(0), p(30), p(60), p(90), p(180), p(270), p(300), p(330), p(135, 14, true), p(-135, 14, true)], true); yield;
   for (const a of BOQUILLAS.refrigerante) forjarBoquilla(f, a, 0.25, 0.066, 0.108);
   forjarBoquilla(f, BOQUILLAS.combustible, 0.25, 0.060, 0.100);
   for (const a of BOQUILLAS.conductos) forjarBoquilla(f, a, 2.75, 0.092, 0.125);
+  yield;
   // pletina contra el techo
   f.torno([[1.16, 3.0], [1.0, 2.976, M.metal]].reverse().map((q, i) => i ? [q[0], q[1], M.oscuro] : q), { segs: 96 });
   // vasija: montantes y aros de refuerzo
@@ -770,6 +769,7 @@ function construirEstatico(R) {
   const plano = new THREE.Matrix4().makeRotationX(Math.PI / 2);
   const toro = (r, t, y, m, sr = 8, st = 128) => { const g = new THREE.TorusGeometry(r, t, sr, vueltas(st)); f.geo(g, new THREE.Matrix4().makeTranslation(0, y, 0).multiply(plano), m); g.dispose(); };
   for (const y of [1.225, 1.775]) toro(0.622, 0.0065, y, M.claro, 6, 96);
+  yield;
   // brocal con franjas de aviso y pasarela perimetral
   f.torno([[1.735, 0.0], [1.735, 0.016, M.metal], [1.712, 0.036, M.bisel], [1.700, 0.036, M.oscuro]], { segs: 120 });
   f.torno([[R + 0.012, 0.036], [R, 0.026, M.bisel], [R, 0.0, M.oscuro]], { segs: 120 });
@@ -778,6 +778,7 @@ function construirEstatico(R) {
     f.cara([q(i, 0), q(i + 1, 0), q(i + 1, 1), q(i, 1)], [0, 1, 0], i % 2 ? M.ambar : M.marca);
   }
   f.torno([[1.915, 0.0], [1.915, 0.007, M.metal], [1.905, 0.012, M.bisel], [1.795, 0.012, M.oscuro], [1.785, 0.007, M.bisel], [1.785, 0.0, M.metal]], { segs: 120 });
+  yield;
   // cuatro brazos que sostienen el núcleo sobre el pozo
   const hex = hexagono();
   for (let i = 0; i < 4; i++) {
@@ -786,6 +787,7 @@ function construirEstatico(R) {
     for (const s of [-1, 1]) f.bloque(0.020, 0.030, 0.660, 0.006, enCirculo(a, 1.325, 0.070).multiply(new THREE.Matrix4().makeTranslation(s * 0.056, 0, 0)), M.metal);
     for (const s of [-1, 1]) for (const r of [1.030, 1.640]) f.geo(hex, escala(enCirculo(a, r, 0.064).multiply(new THREE.Matrix4().makeTranslation(s * 0.022, 0, 0)), 0.011, 0.012, 0.011), M.claro);
   }
+  yield;
   // barandilla
   const poste = new THREE.CylinderGeometry(0.0155, 0.0155, 1.03, 12), base = new THREE.CylinderGeometry(0.036, 0.042, 0.014, 18), nudo = new THREE.CylinderGeometry(0.0225, 0.0225, 0.05, 12);
   for (let i = 0; i < 12; i++) {
@@ -793,7 +795,7 @@ function construirEstatico(R) {
     f.geo(poste, enCirculo(a, R_BARANDILLA, 0.527), M.metal); f.geo(base, enCirculo(a, R_BARANDILLA, 0.018), M.oscuro);
     f.geo(nudo, enCirculo(a, R_BARANDILLA, 0.55), M.claro); f.geo(nudo, enCirculo(a, R_BARANDILLA, 1.018), M.claro);
   }
-  toro(R_BARANDILLA, 0.0125, 0.55, M.metal, 8, 120); toro(R_BARANDILLA, 0.0215, 1.05, M.claro, 12, 144);
+  toro(R_BARANDILLA, 0.0125, 0.55, M.metal, 8, 120); toro(R_BARANDILLA, 0.0215, 1.05, M.claro, 12, 144); yield;
   // emisores del láser de referencia
   for (const y of [0.392, 2.608]) { f.bloque(0.060, 0.050, 0.115, 0.008, enCirculo(0, 1.010, y), M.oscuro); }
   [poste, base, nudo, hex].forEach(g => g.dispose());
@@ -807,13 +809,13 @@ function construirEstatico(R) {
     for (let i = 0; i < 6; i++) { const a = grados(i * 60), e = radial(a); neon.marca([e.x * 0.9672, s(0.342), e.z * 0.9672], [-e.z * 0.045, 0, e.x * 0.045], [0, 0.0045, 0], CANAL.baliza); }
   }
   neon.cinta(R - 0.0006, 0.008, 0.021, CANAL.brocal, 120);
-  neon.cinta(R_BARANDILLA - 0.0200, 1.037, 1.047, CANAL.barandilla, 144);
+  neon.cinta(R_BARANDILLA - 0.0200, 1.037, 1.047, CANAL.barandilla, 144); yield;
   return { metal: f.acabar(), neon: neon.acabar() };
 }
 
 // Un anillo magnético en sus ejes locales: bobinado, abrazaderas, canal luminoso y muesca en +X
-function construirAnillo() {
-  const f = new Forja(), neon = new Neon();
+function* construirAnillo() {
+  const f = pedirMolde(Forja), neon = new Neon();
   const bob = new THREE.TorusGeometry(R_ANILLO, 0.052, 12, vueltas(144));
   f.geo(bob, new THREE.Matrix4().makeRotationX(Math.PI / 2), M.cobre, 1); bob.dispose();
   const hex = hexagono();
@@ -823,10 +825,12 @@ function construirAnillo() {
     f.bloque(0.040, 0.142, 0.112, 0.012, enCirculo(a, R_ANILLO, 0), M.metal);
     for (const s of [-1, 1]) for (const t of [-1, 1]) f.geo(hex, escala(enCirculo(a, R_ANILLO + t * 0.034, s * 0.066).multiply(new THREE.Matrix4().makeTranslation(0.031, 0, 0)), 0.0065, 0.008, 0.0065), M.claro);
   }
+  yield;
   // canales de las tiras luminosas: exterior e interior, más dos aros de cierre
   f.torno([[0.958, -0.034], [0.982, -0.034, M.oscuro], [0.990, -0.026, M.bisel], [0.990, -0.013, M.claro], [0.981, -0.013, M.oscuro], [0.981, 0.013, M.negro], [0.990, 0.013, M.oscuro], [0.990, 0.026, M.claro], [0.982, 0.034, M.bisel], [0.958, 0.034, M.oscuro]], { segs: 120 });
   f.torno([[0.884, 0.022], [0.858, 0.022, M.oscuro], [0.852, 0.016, M.bisel], [0.852, -0.016, M.negro], [0.858, -0.022, M.bisel], [0.884, -0.022, M.oscuro]], { segs: 96 });
   for (const y of [-0.060, 0.060]) { const g = new THREE.TorusGeometry(R_ANILLO, 0.0075, 6, vueltas(120)); f.geo(g, new THREE.Matrix4().makeTranslation(0, y, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), M.metal); g.dispose(); }
+  yield;
   // carro de la muesca
   f.bloque(0.150, 0.182, 0.176, 0.026, enCirculo(0, 0.927, 0), M.metal, M.bisel);
   for (const s of [-1, 1]) f.bloque(0.030, 0.200, 0.192, 0.014, enCirculo(0, 0.927, 0).multiply(new THREE.Matrix4().makeTranslation(s * 0.048, 0, 0)), M.oscuro, M.claro);
@@ -857,7 +861,9 @@ const escalon = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * 
 /* =====================================================================================
    Fábrica
    ===================================================================================== */
-export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6, profundidadPozo = 4.5 } = {}) {
+// de golpe o por partes (generador; ver comun.js)
+export const crearReactor = op => deGolpe(reactorPorPartes(op));
+export function* reactorPorPartes({ calidad = 'alta', entorno = null, radioPozo = 1.6, profundidadPozo = 4.5 } = {}) {
   const group = new THREE.Group(); group.name = 'reactor';
   densidad = porCalidad(calidad, [.5, .65, .75]);
   const u = {     // uniformes compartidos por varios materiales
@@ -874,7 +880,7 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
   const malla = (geo, mat, orden = 0, padre = group) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = orden; padre.add(m); return m; };
 
   /* ---- metal y luces fijas ---- */
-  const fijo = construirEstatico(radioPozo);
+  const fijo = yield* construirEstatico(radioPozo); yield;
   // acabado por vértice, bobinado en el shader y luz lineal de la columna de plasma
   const metal = opaco('reactor', { entorno, reflejo: 0.95, u: { smqVolumen: u.smqRuido, smqOrigen: u.smqOrigen, smqLineal: u.smqLineal, smqDetalle: u.smqDetalle } });
   malla(fijo.metal, metal);
@@ -910,7 +916,7 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
   vasija.name = 'vasija';
 
   /* ---- anillos ---- */
-  const piezaAnillo = construirAnillo();
+  yield; const piezaAnillo = yield* construirAnillo(); yield;
   const gGolpe = new THREE.TorusGeometry(R_ANILLO, 0.1, 6, 28).rotateX(Math.PI / 2), mGolpe = new THREE.MeshBasicMaterial({ visible: false });
   const anillos = Y_ANILLO.map((y, i) => {
     const g = new THREE.Group(); g.name = `anillo-${i + 1}`; g.position.y = y; group.add(g);
@@ -922,6 +928,7 @@ export function crearReactor({ calidad = 'alta', entorno = null, radioPozo = 1.6
     return g;
   });
 
+  yield;
   /* ---- arcos, láser, onda y partículas ---- */
   const nArcos = porCalidad(calidad, [6, 9, 12]), pArco = 18;
   const gArcos = new THREE.BufferGeometry();

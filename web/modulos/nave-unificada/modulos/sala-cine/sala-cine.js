@@ -276,7 +276,7 @@ export function init(opts = {}) {
   /* ---- materiales ---- */
   const M = {
     velvet: track(new THREE.MeshPhysicalMaterial({ color: 0x3d2266, roughness: 0.85, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xb59bff) })),
-    curtain: track(new THREE.MeshPhysicalMaterial({ color: 0x2a1450, roughness: 0.9, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x9b7bff), side: THREE.DoubleSide })),
+    curtain: track(new THREE.MeshPhysicalMaterial({ color: 0x2a1450, roughness: 0.9, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x9b7bff) })),
     dark: track(new THREE.MeshStandardMaterial({ color: 0x0d0918, roughness: 0.8, metalness: 0.3 })),
     metal: track(new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.35, metalness: 0.8 })),
     black: track(new THREE.MeshStandardMaterial({ color: 0x030207, roughness: 1 })),
@@ -308,12 +308,15 @@ export function init(opts = {}) {
 
   /* ---- pantalla ---- */
   const SW = Math.min(W * 0.7, (H - 0.65) * 2.35, 6.6), SH = SW / 2.35, SY = 0.3 + SH / 2, SZ = -D / 2 + 0.1;
-  const scrC = canvas(1280, 544); const sg = scrC.getContext('2d');
+  // La nave pinta los lienzos con el procesador mientras carga; pedirlo así deja en la gráfica los que se repinten sin parar.
+  const scrC = canvas(1280, 544); const sg = scrC.getContext('2d', { willReadFrequently: false });
   const scrT = track(ctex(scrC));
   const scrMat = track(new THREE.MeshBasicMaterial({ map: scrT, toneMapped: false }));
   // El grano (superposición al 16 %) y la viñeta de la película los pone la gráfica al dibujar la pantalla. En el lienzo eran dos
   // pasadas enteras más por fotograma de película.
-  const look = { uFilm: { value: 0 }, uGrain: { value: new THREE.Vector2() }, tGrain: { value: null } };
+  // El fotograma de la película entra fundiendo: la gráfica mezcla lo que había (tHeld) con lo nuevo. Repintar el lienzo en cada paso
+  // eran 24 subidas de 2,7 MB, justo al entrar en la sala.
+  const heldC = canvas(1280, 544), heldG = heldC.getContext('2d', { willReadFrequently: false }), look = { uFilm: { value: 0 }, uGrain: { value: new THREE.Vector2() }, tGrain: { value: null }, uHeld: { value: 0 }, tHeld: { value: track(ctex(heldC)) } };
   {
     const c = canvas(320, 136), g = c.getContext('2d'), im = g.createImageData(320, 136), r = rng(99);
     for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = r() * 255; im.data[i + 3] = 255; }
@@ -322,7 +325,8 @@ export function init(opts = {}) {
   scrMat.name = 'cine:pantalla';
   scrMat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, look);
-    s.fragmentShader = 'uniform float uFilm; uniform vec2 uGrain; uniform sampler2D tGrain;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = 'uniform float uFilm, uHeld; uniform vec2 uGrain; uniform sampler2D tGrain, tHeld;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (uHeld > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * texture2D(tHeld, vMapUv).rgb, uHeld);
       if (uFilm > 0.0) {
         vec3 cq = pow(clamp(diffuseColor.rgb, 0.0, 1.0), vec3(0.4545));
         float cn = texture2D(tGrain, vMapUv + uGrain).r, cd = length((vMapUv - 0.5) * vec2(1280.0, 544.0));
@@ -339,16 +343,23 @@ export function init(opts = {}) {
   boxAt(SW + 0.3, 0.12, 0.06, 0, SY - SH / 2 - 0.12, SZ - 0.02, M.black);
   const stageD = 0.75; boxAt(SW + 0.6, 0.22, stageD, 0, 0, SZ + stageD / 2, M.dark);
   boxAt(SW + 0.6, 0.02, 0.02, 0, 0.2, SZ + stageD, M.led);
-  // telones laterales con pliegues
+  // telones laterales con pliegues. Llevan las dos caras en la geometría y van como un ejemplar suelto: así usan el mismo programa
+  // que el terciopelo de las butacas, y en Windows compilar otro cuesta 0,6 s
+  const curtain = (g) => {
+    const n = g.attributes.position.count, ix = g.index.array, L = ix.length, two = new Uint16Array(L * 2), g2 = geo(new THREE.BufferGeometry());
+    for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k], b = new Float32Array(a.array.length * 2); b.set(a.array); b.set(k === 'normal' ? a.array.map((v) => -v) : a.array, a.array.length); g2.setAttribute(k, new THREE.BufferAttribute(b, a.itemSize)); }
+    two.set(ix); for (let i = 0; i < L; i += 3) { two[L + i] = ix[i] + n; two[L + i + 1] = ix[i + 2] + n; two[L + i + 2] = ix[i + 1] + n; }
+    g2.setIndex(new THREE.BufferAttribute(two, 1)); g.dispose();
+    const m = add(track(new THREE.InstancedMesh(g2, M.curtain, 1))); m.setMatrixAt(0, new THREE.Matrix4()); return m;
+  };
   const curtains = [];
   for (const s of [-1, 1]) {
-    const cw = Math.max(0.6, (W - SW) / 2 - 0.15), g2 = geo(new THREE.PlaneGeometry(cw, H - 0.05, 36, 6));
-    const base = g2.attributes.position.array.slice();
-    const m = add(new THREE.Mesh(g2, M.curtain)); m.position.set(s * (SW / 2 + cw / 2 - 0.05), (H - 0.05) / 2, SZ + 0.18);
+    const cw = Math.max(0.6, (W - SW) / 2 - 0.15), m = curtain(new THREE.PlaneGeometry(cw, H - 0.05, 36, 6));
+    const base = m.geometry.attributes.position.array.slice(); m.position.set(s * (SW / 2 + cw / 2 - 0.05), (H - 0.05) / 2, SZ + 0.18);
     const c = { m, base, s, seen: true }; m.onBeforeRender = () => { c.seen = true; }; curtains.push(c);
   }
   // bambalina superior
-  { const g2 = geo(new THREE.PlaneGeometry(W, 0.32, 60, 1)); const a = g2.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 9) * 0.05); g2.computeVertexNormals(); const m = add(new THREE.Mesh(g2, M.curtain)); m.position.set(0, H - 0.16, SZ + 0.25); }
+  { const g2 = new THREE.PlaneGeometry(W, 0.32, 60, 1), a = g2.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 9) * 0.05); g2.computeVertexNormals(); curtain(g2).position.set(0, H - 0.16, SZ + 0.25); }
 
   /* ---- butacas en gradas ---- */
   const rowGap = 1.1, aisle = 1.3, pitch = 0.68;
@@ -362,9 +373,11 @@ export function init(opts = {}) {
   const inst = (g, mat, count = n) => { const m = track(new THREE.InstancedMesh(geo(g), mat, count)); add(m); return m; };
   const cushion = inst(new RoundedBoxGeometry(0.56, 0.14, 0.5, 3, 0.05), M.velvet);
   const back = inst(new RoundedBoxGeometry(0.56, 0.7, 0.14, 3, 0.06), M.velvet);
-  const pedestal = inst(new THREE.BoxGeometry(0.34, 0.36, 0.34), M.metal);
-  const arms = inst(new RoundedBoxGeometry(0.08, 0.07, 0.52, 2, 0.03), M.metal, n + rows * 2);
-  const armLeds = inst(new THREE.BoxGeometry(0.03, 0.012, 0.2), M.ledCyan, n + rows * 2);
+  // con su propia copia del material: si lo comparten con piezas sueltas, three rehace sus cuentas cada vez que pasa de unas a otras
+  const metalSeat = track(M.metal.clone()), ledSeat = track(M.ledCyan.clone());
+  const pedestal = inst(new THREE.BoxGeometry(0.34, 0.36, 0.34), metalSeat);
+  const arms = inst(new RoundedBoxGeometry(0.08, 0.07, 0.52, 2, 0.03), metalSeat, n + rows * 2);
+  const armLeds = inst(new THREE.BoxGeometry(0.03, 0.012, 0.2), ledSeat, n + rows * 2);
   let ai = 0;
   seatList.forEach((s, k) => {
     dummy.rotation.set(0, 0, 0); dummy.position.set(s.x, s.y + 0.18, s.z); dummy.updateMatrix(); pedestal.setMatrixAt(k, dummy.matrix);
@@ -605,6 +618,7 @@ export function init(opts = {}) {
   let card = null;     // canvas con los textos de la película actual (el póster se pinta debajo)
   let cardDirty = true, screenDirty = true, consoleDirty = true;   // lo que hay que volver a pintar en el próximo update()
   let trailer = null;  // datos generados del tráiler actual
+  let held = false, fade = 0;   // el fotograma nuevo entra en tres pasos: guardar lo que se ve, pintar lo nuevo y fundir
   let T = 0;           // tiempo dentro del tráiler
   let video = null;
   // Color medio de lo que se proyecta, para teñir la luz de la sala y el haz. Se declara al pintar cada escena
@@ -618,10 +632,10 @@ export function init(opts = {}) {
     const layers = [0, 1, 2].map(() => Array.from({ length: 96 }, () => r()));
     const tr = { film, p, layers, planet: { x: 0.25 + r() * 0.5, y: 0.22 + r() * 0.2, R: 70 + r() * 90, ring: r() < 0.5, moons: Math.floor(r() * 3) },
       cuts: [0, 1, 2, 3].map(() => ({ kind: Math.floor(r() * 4), a: r(), b: r(), fx: 0.2 + r() * 0.6, fy: 0.25 + r() * 0.5, z: 1.5 + r() * 0.8 })),
-      shipY: 0.15 + r() * 0.25, pan: r() < 0.5 ? 1 : -1, still: null, soft: null, own: false, requested: false,
+      shipY: 0.15 + r() * 0.25, pan: r() < 0.5 ? 1 : -1, still: null, soft: null, own: false, requested: false, fresh: false,
       // tonos de las escenas, y lo que se dibuja una vez y se reutiliza en cada fotograma (madeOnce)
       sh: { sky: shade(p.base, -0.25), ridge: [shade(p.base, -0.45), shade(p.base, -0.68), '#04020a'], cut: shade(p.base, -0.7), flash: shade(p.base, -0.4), nebula: shade(p.base, -0.35), lit: mix(p.light, p.base, 0.5), title: mix(shade(p.base, -0.35), '#ffffff', 0.15) }, made: {} };
-    if (prev && prev.film === film) { Object.assign(tr, { still: prev.still, stillAt: prev.stillAt, soft: prev.soft, own: prev.own, requested: prev.requested }); prev.still = null; }
+    if (prev && prev.film === film) { Object.assign(tr, { still: prev.still, fresh: prev.fresh, soft: prev.soft, own: prev.own, requested: prev.requested }); prev.still = null; }
     else if (prev) dropStill(prev);
     return tr;
   }
@@ -632,9 +646,9 @@ export function init(opts = {}) {
     tr.requested = true; const f = tr.film; if (!f.backdrop) return;
     const own = typeof f.backdrop === 'function';
     loadImage(f.backdrop).then(img => {
-      if (trailer !== tr) { release(img, own); return; }
-      tr.still = img; tr.own = own; tr.stillAt = state.time; screenDirty = true;
-      const soft = canvas(96, 41); const g = soft.getContext('2d'); cover(g, img, 96, 41); tr.soft = soft;   // versión desenfocada barata
+      const t = trailer; if (gone || t?.film !== f || t.still) { release(img, own); return; }   // por película: el color sacado del póster puede haber rehecho el tráiler entretanto
+      t.still = img; t.own = own; t.fresh = screenDirty = true;
+      const soft = canvas(96, 41); const g = soft.getContext('2d'); cover(g, img, 96, 41); t.soft = soft;   // versión desenfocada barata
     }).catch(() => {});
   }
   function drawCard() {
@@ -670,13 +684,10 @@ export function init(opts = {}) {
     if (cardDirty) { cardDirty = false; drawCard(); }
     sg.globalAlpha = 1; sg.shadowBlur = 0; sg.globalCompositeOperation = 'source-over'; setTint(shade(p.base, -0.25), 1.2);
     const bg = sg.createRadialGradient(330, 272, 40, 640, 272, 900); bg.addColorStop(0, shade(p.base, -0.45)); bg.addColorStop(1, '#07050f'); fill(bg);
-    const a = still ? clamp((state.time - (trailer.stillAt ?? -9)) / 0.8) : 0;
-    if (a > 0) {   // fotograma de fondo, muy oscurecido: entra poco a poco
-      sg.globalAlpha = 0.5 * a; cover(sg, still, 1280, 544, 1.05, 0.5, 0.4); sg.globalAlpha = a; fill(DUSK); sg.globalAlpha = 1;
-    }
+    if (still) { sg.globalAlpha = 0.5; cover(sg, still, 1280, 544, 1.05, 0.5, 0.4); sg.globalAlpha = 1; fill(DUSK); }   // fotograma de fondo, muy oscurecido
     sg.save(); sg.shadowColor = p.glow; sg.shadowBlur = 40; sg.fillStyle = '#000'; sg.fillRect(80, 48, 300, 450); sg.restore();
     sg.drawImage(posterCanvas(state.index), 80, 48, 300, 450); sg.drawImage(card, 0, 0);
-    screenDirty = !!still && a < 1; scrT.needsUpdate = true;
+    screenDirty = false; scrT.needsUpdate = true;
   }
   // El fotograma teñido con el color de la película: se tiñe una vez, no en cada fotograma del tráiler.
   const tinted = (tr, key, color, k) => madeOnce(tr, key, () => {
@@ -865,6 +876,7 @@ export function init(opts = {}) {
   const playVideo = () => { const v = video; if (!v) return; v.play().catch(() => { if (video === v && !v.muted) { v.muted = true; v.play().catch(() => {}); } }); };
   function select(i, { restart = true, notify = true } = {}) {
     state.index = ((i % films.length) + films.length) % films.length; state.selTime = 0;
+    if (trailer?.film !== films[state.index]) { held = false; fade = 0; }   // otra película: corte limpio
     trailer = makeTrailer(films[state.index], trailer);
     if (o.followPosters && slots.length && !slots.some(sl => sl.filmIndex === state.index)) { state.posterPage = Math.floor(state.index / slots.length); fillSlots(); }
     cardDirty = screenDirty = consoleDirty = true;   // se pinta en el próximo update(): lo que cuesta no va en el clic
@@ -920,7 +932,7 @@ export function init(opts = {}) {
     state.level += (target - state.level) * Math.min(1, dt * (target < state.level ? 0.9 : 1.6));
     const L = state.level, dark = 1 - L;
     M.sconce.emissiveIntensity = 0.2 + 2.8 * L; washMat.opacity = 0.03 + 0.27 * L;
-    M.led.emissiveIntensity = 1 + 1.2 * L; M.ledCyan.emissiveIntensity = 1.2 + 0.8 * dark;
+    M.led.emissiveIntensity = 1 + 1.2 * L; M.ledCyan.emissiveIntensity = ledSeat.emissiveIntensity = 1.2 + 0.8 * dark;
     starMat.uniforms.uTime.value = state.time; starMat.uniforms.uBright.value = 0.45 + 0.8 * dark;
     // pantalla
     let heavy = false;
@@ -937,11 +949,17 @@ export function init(opts = {}) {
         if (looking) { drawTrailer(T); heavy = true; look.uGrain.value.set(Math.random(), Math.random()); scrMat.color.setScalar(o.reducedMotion ? 1 : 0.94 + Math.random() * 0.06); }
       }
     } else {
-      drawAcc += dt; if (screenDirty && drawAcc > 1 / 30) { drawAcc = 0; drawIdle(); heavy = true; }
+      drawAcc += dt; fade = Math.max(0, fade - dt / 0.8);
+      if (screenDirty && drawAcc > 1 / 30) {
+        drawAcc = 0; heavy = true;
+        if (trailer?.fresh && !held) { heldG.drawImage(scrC, 0, 0); look.tHeld.value.needsUpdate = held = true; }
+        else { drawIdle(); if (held) { trailer.fresh = held = false; fade = 1; } }
+      }
       scrMat.color.setScalar(0.55 + 0.45 * L); driftMat.uniforms.uLevel.value = 0.55 + 0.45 * L; hintMat.color.setScalar(0.55 + 0.45 * L);
       driftMat.uniforms.uTime.value = state.time; hintMat.opacity = 0.45 + 0.35 * Math.sin(state.time * 2);
     }
-    look.uFilm.value = on ? 1 : 0; drift.visible = hint.visible = !on;
+    if (on && trailer) { trailer.fresh = held = false; fade = 0; }
+    look.uFilm.value = on ? 1 : 0; look.uHeld.value = fade * fade * (3 - 2 * fade); drift.visible = hint.visible = !on;
     if (consoleDirty && !heavy) { consoleDirty = false; drawConsole(); }   // cada cosa en su fotograma
     sampleAcc += dt;
     if (on && filming()) {
@@ -974,9 +992,10 @@ export function init(opts = {}) {
     // telones: solo el que se está viendo, y con la normal exacta de la onda en vez de recalcularla triángulo a triángulo
     if (!o.reducedMotion) for (const c of curtains) {
       if (!c.seen) continue; c.seen = false; const { position: a, normal: q } = c.m.geometry.attributes, w = state.time * 0.6;
-      for (let i = 0; i < a.count; i++) {
+      for (let i = 0, half = a.count / 2; i < half; i++) {
         const x = c.base[i * 3], y = c.base[i * 3 + 1], h = w + y * 1.5 + x * 3, k = Math.cos(h) * 0.012, dx = Math.cos(x * 22 + c.s) * 1.32 + k * 3, dy = k * 1.5, n = 1 / Math.sqrt(dx * dx + dy * dy + 1);
-        a.setZ(i, Math.sin(x * 22 + c.s) * 0.06 + Math.sin(h) * 0.012); q.setXYZ(i, -dx * n, -dy * n, n);
+        const z = Math.sin(x * 22 + c.s) * 0.06 + Math.sin(h) * 0.012;
+        a.setZ(i, z); a.setZ(i + half, z); q.setXYZ(i, -dx * n, -dy * n, n); q.setXYZ(i + half, dx * n, dy * n, -n);
       }
       a.needsUpdate = q.needsUpdate = true;
     }

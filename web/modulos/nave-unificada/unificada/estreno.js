@@ -90,8 +90,8 @@ export function crearEstreno(M, { respiro, acabe, jugando = () => false, comunes
           try { renderer.render(scene, cam); } finally { renderer.setViewport(zona); renderer.setScissor(caja); renderer.setScissorTest(corta); }
         }
         const { background, fog, overrideMaterial } = scene;
-        for (const q of todo.luces) q.layers.disable(CAPA);      // esos pases no ven ni una lámpara, y Three hace otro sombreador según cuántas haya
         for (const { material, capas } of otros) {  // sombras y oclusión: el mismo dibujo con otro sombreador
+          for (const q of todo.luces) q.layers.mask & capas ? q.layers.enable(CAPA) : q.layers.disable(CAPA);      // con las lámparas que vería ese pase: Three hace otro sombreador según cuántas haya
           lote.forEach((o, i) => { if (!(antes[i][0] & capas)) o.layers.disable(CAPA); });
           scene.background = null; scene.fog = null; scene.overrideMaterial = material; renderer.setRenderTarget(hondo);
           try { renderer.render(scene, cam); } finally { Object.assign(scene, { background, fog, overrideMaterial }); }

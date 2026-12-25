@@ -44,7 +44,7 @@ export default async function integrar(N) {
     el.textContent = done < STEPS ? `Sistemas en línea: ${done} de ${STEPS} · ${name}`
       : failed.length ? `Sistemas en línea, salvo: ${failed.join(', ')}` : 'Todos los sistemas en línea';
   };
-  const mount = async (name, fn) => { try { await fn(); status(name); } catch (e) { console.warn(name, e); status(name, false); } };
+  const mount = async (name, fn) => { try { await fn(); status(name); } catch (e) { console.warn(name, e); status(name, false); } await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); }); };
 
   let layout = null;
   try { layout = await pre.layout; } catch (e) { console.warn('layout', e); }
@@ -284,7 +284,7 @@ export default async function integrar(N) {
         if (seats.length) {
           const c = seats.reduce((a, s) => a.add(s), new THREE.Vector3()).multiplyScalar(1 / seats.length);
           let saved = null;
-          const stand = () => { if (!player.seated) return; player.seated = false; player.eye = undefined; N.teleport(saved.x, saved.z); useButton(); seatHint.hidden = true; };
+          const stand = () => { if (!saved || !player.seated) return; const v = saved; saved = null; player.seated = false; player.eye = undefined; if (inRoom()) N.teleport(v.x, v.z); useButton(); seatHint.hidden = true; };
           const seatHint = document.createElement('div'); seatHint.className = 'hud mode-hint'; seatHint.hidden = true;
           seatHint.textContent = N.TOUCH ? 'Disfruta la sesión · Levantarse para salir' : 'Disfruta la sesión · Esc o WASD para levantarte'; document.body.appendChild(seatHint);
           ctx.addInteract({ x: c.x, z: c.z, r: 3.2, label: 'Sentarse en una butaca', run: () => {
@@ -298,7 +298,7 @@ export default async function integrar(N) {
             cm()?.setButtons([{ id: 'up', label: 'Levantarse', onPress: stand }, { id: 'proj', label: 'Proyector', onPress: () => cine.toggleProjection() }]);
           } });
           captures.push(e => {
-            if (!player.seated) return false;
+            if (!saved || !player.seated) return false;
             if (e.code === 'Escape' || e.code === 'KeyE') { stand(); return true; }
             if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) stand();
             return false;
@@ -365,7 +365,9 @@ export default async function integrar(N) {
 @media (max-width:640px){#surf .s-top{max-width:calc(100vw - 32px);top:calc(60px + env(safe-area-inset-top,0px))}#surf .s-hitos{top:auto;bottom:calc(150px + env(safe-area-inset-bottom,0px))}}`;
     document.head.appendChild(css);
     let PH = null;
-    const descend = async id => {
+    let bajando = false;
+    const descend = async id => { if (bajando) return; bajando = true; try { await bajarA(id); } finally { bajando = false; } };
+    const bajarA = async id => {
       $('panel').hidden = true; N.setModal(false);
       try { PH = PH || await load('modulos/planetas-hobby/planetas-hobby.js'); }
       catch (e) { console.warn(e); N.showPanel('Lanzadera', 'Descenso cancelado', 'El módulo de aterrizaje no responde. Inténtalo más tarde.'); return; }

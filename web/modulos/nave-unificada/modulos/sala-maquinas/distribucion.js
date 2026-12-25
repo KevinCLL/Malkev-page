@@ -9,6 +9,7 @@ import * as F from './fluidos.js';
 import * as P from './paneles.js';
 import * as Q from './maquinaria.js';
 import { crearLuminarias } from './luces.js';
+import { encargarNiveles } from './detalle.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TECHO = 2.6;                      // altura de las tuberías de techo
@@ -28,7 +29,8 @@ export const SITIOS = {
   condensadores: [[4.2, 4.75], [4.2, 6.55], [4.2, 8.35]],
 };
 
-export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, registrar, actualizar, colision, colisionCirculo }) {
+// Generador: entre pieza y pieza suelta la mano, para que quien construye pueda repartir el trabajo (ver porPartes, en comun.js)
+export function* construir({ raiz, reactor, e, sim, vis, entorno, calidad, registrar, actualizar, colision, colisionCirculo }) {
   const controles = [], juntas = {};
   const C = { controles, juntas, raiz, reactorPos: V(0, 1.2, 0), anclas: { nucleo: V(0, 1.5, 0), anillos: [0.95, 1.5, 2.05].map(y => V(0.92, y, 0)) } };
   const comun = { entorno, calidad };
@@ -39,18 +41,19 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
     if (huella) colision(huella, x, z, rotY);
     return obj;
   };
-  const hacer = (pieza, fn, padre = null) => { registrar(pieza, fn); if (padre) padre.add(pieza.group); return pieza; };
+  const hacer = (pieza, fn, padre = null) => { registrar(pieza, fn); if (padre) padre.add(pieza.group); encargarNiveles(pieza.group); return pieza; };
   const control = c => { controles.push(c); return c; };
   const hacia = ([x, z]) => Math.atan2(x, z);         // rotY con +Z local apuntando desde el reactor hacia fuera (hacia el operador)
   const averia = tipo => e.averias.find(a => a.tipo === tipo);
   const rotulo = (texto, op, padre, x, y, z, rotY = 0) => { const m = P.crearRotulo(texto, { entorno, ...op }); m.position.set(x, y, z); m.rotation.y = rotY; padre.add(m); return m; };
 
   colisionCirculo(0, 0, 1.93);
+  yield* Q.prepararRotulos(calidad); yield* P.prepararPiezas();
 
   /* ---------- consola principal, contra el mamparo de popa ---------- */
   {
     const [x, z] = SITIOS.consola;
-    const consola = hacer(Q.crearConsola({ ancho: 4.4, fondo: 1.0, ...comun }), (dt, t) => consola.update(dt, t, { alerta: vis.alerta, actividad: e.enParada ? 0.25 : 0.5 + 0.5 * e.densidad }));
+    const consola = hacer(yield* Q.consolaPorPartes({ ancho: 4.4, fondo: 1.0, ...comun }), (dt, t) => consola.update(dt, t, { alerta: vis.alerta, actividad: e.enParada ? 0.25 : 0.5 + 0.5 * e.densidad }));
     poner(consola.group, x, 0, z, Math.PI / 2, consola.colision);
     C.consola = consola;
     C.camaGato = aSala(consola.group, consola.camaGato);
@@ -74,16 +77,18 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
     C.anclas.principal = { pos: V(-4.2, 1.84, 0), rotY: Math.PI / 2, ancho: 3.4, alto: 1.0 };
     C.anclas.banda = { pos: V(0, 2.75, 0), radio: 1.18, alto: 0.3 };
   }
+  yield;
 
   /* ---------- toberas de popa ---------- */
-  const toberas = SITIOS.toberas.map(([x, z]) => {
-    const t = hacer(Q.crearTobera({ radio: 1.0, ...comun }), (dt, tt) => t.update(dt, tt, { potencia: e.potencia, scram: e.scram }));
+  const toberas = [];
+  for (const [x, z] of SITIOS.toberas) {
+    const t = hacer(yield* Q.toberaPorPartes({ radio: 1.0, ...comun }), (dt, tt) => t.update(dt, tt, { potencia: e.potencia, scram: e.scram }));
     poner(t.group, x, 0, z, Math.PI / 2, t.colision);
-    return t;
-  });
+    toberas.push(t); yield;
+  }
 
   /* ---------- partículas compartidas ---------- */
-  C.chispas = hacer(F.crearChispas({ calidad }), (dt, t) => C.chispas.update(dt, t), raiz);
+  C.chispas = hacer(F.crearChispas({ calidad }), (dt, t) => C.chispas.update(dt, t), raiz); yield;
 
   /* ---------- estación de refrigerante: reserva, refrigerante y alivio ---------- */
   const Y = 1.0;                       // altura del colector
@@ -91,7 +96,7 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
     const [x, z] = SITIOS.estRefrigerante, rot = hacia(SITIOS.estRefrigerante);
     const est = new THREE.Group(); poner(est, x, 0, z, rot, [-1.08, -0.24, 1.08, 0.2]);
     C.estRefrigerante = est;
-    hacer(F.crearTuberia([V(-1.0, Y, 0), V(1.0, Y, 0)], { radio: 0.075, bridas: true, ...comun }), null, est);
+    hacer(F.crearTuberia([V(-1.0, Y, 0), V(1.0, Y, 0)], { radio: 0.075, bridas: true, ...comun }), null, est); yield;
     // peanas que sostienen el colector
     for (const dx of [-0.31, 0.31]) { hacer(F.crearTuberia([V(dx, 0, 0), V(dx, Y - 0.05, 0)], { radio: 0.035, material: 'oscuro', bridas: false, ...comun }), null, est); }
     const defs = [
@@ -112,10 +117,10 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
         lee: m => m.set(e.refrigerante * 100, averia('fuga') ? 0.25 : 0), piloto: () => (e.valvulas.alivio > 0.05 || e.alivioAuto > 0 ? 'aviso' : 'apagado'), parpadeo: () => (e.alivioAuto > 0 ? 1 : 0) },
     ];
     for (const d of defs) {
-      const cuerpo = hacer(Q.crearSoporteValvula({ radio: 0.085, ...comun }), null, est); cuerpo.group.position.set(d.dx, Y, 0);
-      const vol = hacer(P.crearVolante({ radio: d.radio, color: d.color, entorno }), null, cuerpo.ejeVolante);
+      const cuerpo = hacer(Q.crearSoporteValvula({ radio: 0.085, ...comun }), null, est); cuerpo.group.position.set(d.dx, Y, 0); yield;
+      const vol = hacer(P.crearVolante({ radio: d.radio, color: d.color, entorno }), null, cuerpo.ejeVolante); yield;
       const man = hacer(P.crearManometro({ radio: d.dx ? 0.085 : 0.105, decimales: 0, entorno, ...d.man }), (dt, t) => { d.lee(man); man.update(dt, t); }, est);
-      man.group.position.set(d.dx, Y + 0.44, 0.06);
+      man.group.position.set(d.dx, Y + 0.44, 0.06); yield;
       hacer(F.crearTuberia([V(d.dx, Y, 0), V(d.dx, Y + 0.44, 0)], { radio: 0.02, bridas: false, ...comun }), null, est);
       const ind = hacer(P.crearIndicador({ radio: 0.02 }), (dt, t) => { ind.set(d.piloto(), d.parpadeo?.() || 0); ind.update(dt, t); }, est);
       ind.group.position.set(d.dx + 0.17, Y + 0.2, 0.05);
@@ -124,31 +129,33 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
         volante: vol, pos: aSala(vol.group, V(0, 0, 0)), r: 1.05, radioGolpe: d.radio + 0.1, activo: () => true,
         etiqueta: () => `${d.nombre} · ${Math.round(e.valvulas[d.valvula] * 100)} % · girar`,
       });
+      yield;
     }
     // chimenea de alivio
     hacer(F.crearTuberia([V(0.62, Y, -0.02), V(0.62, Y, -0.2), V(0.62, 2.5, -0.2)], { radio: 0.055, radioCurva: 0.12, bridas: true, ...comun }), null, est);
     C.ventPos = aSala(est, V(0.62, 2.52, -0.2));
     const vapor = hacer(F.crearChorroVapor({ calidad }), (dt, t) => vapor.update(dt, t, { intensidad: Math.max(e.valvulas.alivio, e.alivioAuto > 0 ? 1 : 0) }), raiz);
-    vapor.setOrigen(C.ventPos.clone(), V(0, 1, 0));
+    vapor.setOrigen(C.ventPos.clone(), V(0, 1, 0)); yield;
     rotulo('Circuito primario', { ancho: 0.62, alto: 0.11, tipo: 'placa', color: PALETA.cian, icono: 'gota' }, est, 0, 0.66, 0.085);
     // el proyector del holograma va en un travesaño entre la bajante de reserva y la chimenea
     hacer(F.crearTuberia([V(-0.62, 1.612, -0.2), V(0.62, 1.612, -0.2)], { radio: 0.014, bridas: false, ...comun }), null, est);
     C.anclas.refrigerante = { padre: est, pos: V(0, 1.94, -0.2), ancho: 1.0, alto: 0.42 };
   }
+  yield;
 
   /* ---------- estación del inyector: la línea de deuterio baja del techo y entra en el reactor ---------- */
   {
     const [x, z] = SITIOS.estInyector, rot = hacia(SITIOS.estInyector);
     const est = new THREE.Group(); poner(est, x, 0, z, rot, [-0.46, -0.2, 0.46, 0.2]);
     C.estInyector = est;
-    const cuerpo = hacer(Q.crearSoporteValvula({ radio: 0.08, ...comun }), null, est); cuerpo.group.position.set(0, 1.02, 0); cuerpo.group.rotation.z = Math.PI / 2;
-    const vol = hacer(P.crearVolante({ radio: 0.21, color: PALETA.magenta, entorno }), null, cuerpo.ejeVolante);
+    const cuerpo = hacer(Q.crearSoporteValvula({ radio: 0.08, ...comun }), null, est); cuerpo.group.position.set(0, 1.02, 0); cuerpo.group.rotation.z = Math.PI / 2; yield;
+    const vol = hacer(P.crearVolante({ radio: 0.21, color: PALETA.magenta, entorno }), null, cuerpo.ejeVolante); yield;
     // travesaño con los dos manómetros
     hacer(F.crearTuberia([V(-0.3, 1.46, 0), V(0.3, 1.46, 0)], { radio: 0.022, bridas: false, ...comun }), null, est);
     const m1 = hacer(P.crearManometro({ radio: 0.1, titulo: 'Potencia', unidad: 'GW', min: 0, max: 2.4, decimales: 1, zonas: [{ desde: 0.7, hasta: 2.05, color: PALETA.magenta }], entorno }), (dt, t) => { m1.set(UNIDADES.gw(e.potencia), vis.inestabilidad * 0.4); m1.update(dt, t); }, est);
-    m1.group.position.set(-0.3, 1.46, 0.06);
+    m1.group.position.set(-0.3, 1.46, 0.06); yield;
     const m2 = hacer(P.crearManometro({ radio: 0.1, titulo: 'Núcleo', unidad: 'MK', min: 0, max: 13, decimales: 0, zonas: [{ desde: 4.8, hasta: 8.3, color: PALETA.lavanda }, { desde: 8.3, hasta: 10.5, color: PALETA.ambar }, { desde: 10.5, hasta: 13, color: PALETA.critico }], entorno }), (dt, t) => { m2.set(UNIDADES.mk(e.temperatura), Math.max(0, e.temperatura - 0.75) * 3); m2.update(dt, t); }, est);
-    m2.group.position.set(0.3, 1.46, 0.06);
+    m2.group.position.set(0.3, 1.46, 0.06); yield;
     control({
       id: 'v-inyector', tipo: 'valvula', valvula: 'inyector', nombre: NOMBRES.valvulas.inyector, sub: 'Combustible del núcleo · densidad del plasma', colorCss: css(PALETA.magenta),
       efecto: () => `Más combustible, más potencia y más calor · ${UNIDADES.potencia(e.potencia)} de ${UNIDADES.potencia(e.demanda)} pedidos`,
@@ -160,11 +167,12 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
     hacer(F.crearTuberia([V(0, 1.6, 0), V(0.62, 1.6, 0)], { radio: 0.014, bridas: false, ...comun }), null, est);
     C.anclas.inyector = { padre: est, pos: V(0.5, 1.91, 0), rotY: -0.3, ancho: 0.76, alto: 0.38 };
   }
+  yield;
 
   /* ---------- consola de calibración del campo ---------- */
   {
     const [x, z] = SITIOS.estContencion, rot = hacia(SITIOS.estContencion);
-    const cc = hacer(Q.crearConsola({ ancho: 1.2, fondo: 0.7, plana: false, ...comun }), (dt, t) => cc.update(dt, t, { alerta: averia('contencion') ? 0.8 : 0, actividad: 0.6 }));
+    const cc = hacer(yield* Q.consolaPorPartes({ ancho: 1.2, fondo: 0.7, plana: false, ...comun }), (dt, t) => cc.update(dt, t, { alerta: averia('contencion') ? 0.8 : 0, actividad: 0.6 }));
     poner(cc.group, x, 0, z, rot, cc.colision);
     C.consolaContencionPos = V(x, 0, z);
     control({
@@ -176,13 +184,14 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
     });
     C.anclas.contencion = { padre: cc.group, pos: V(0, 1.56, -0.12), ancho: 1.05, alto: 0.62 };
   }
+  yield;
 
   /* ---------- ala de babor: bomba, depósitos e intercambiador ---------- */
   {
     const [x, z] = SITIOS.bomba;
     const b = hacer(Q.crearBomba(comun), (dt, t) => b.update(dt, t, { rpm: e.bomba.rpm, atascada: e.bomba.atascada, alerta: e.bomba.atascada ? 1 : 0 }));
     poner(b.group, x, 0, z, Math.PI / 2, b.colision);
-    C.bomba = b; C.bombaPos = V(x, 0.6, z);
+    C.bomba = b; C.bombaPos = V(x, 0.6, z); yield;
     const pal = P.crearPalanca({ largo: 0.28, color: PALETA.ambar, entorno });
     let tiron = 0;
     pal.tirar = () => { tiron = 1; };
@@ -194,25 +203,27 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
       etiqueta: () => (e.bomba.atascada ? `Rearmar la bomba de refrigerante (${Math.round(e.bomba.rearme * 3)}/3)` : 'Bomba de refrigerante P-1 · en marcha'),
     });
     const dp = hacer(F.crearDeposito({ radio: 0.5, altura: 2.3, ...comun }), (dt, t) => dp.update(dt, t, { nivel: e.refrigerante, caudal: e.caudal, temperatura: e.temperaturaRefrigerante, agitacion: averia('fuga') ? 0.6 : 0.15 }));
-    poner(dp.group, SITIOS.depPrimario[0], 0, SITIOS.depPrimario[1]); colisionCirculo(...SITIOS.depPrimario, 0.6, 3);
+    poner(dp.group, SITIOS.depPrimario[0], 0, SITIOS.depPrimario[1]); colisionCirculo(...SITIOS.depPrimario, 0.6, 3); yield;
     const dr = hacer(F.crearDeposito({ radio: 0.45, altura: 2.1, ...comun }), (dt, t) => dr.update(dt, t, { nivel: e.reserva, caudal: e.valvulas.reserva * 0.6, temperatura: 0.1, agitacion: e.valvulas.reserva > 0.05 ? 0.4 : 0.05 }));
-    poner(dr.group, SITIOS.depReserva[0], 0, SITIOS.depReserva[1]); colisionCirculo(...SITIOS.depReserva, 0.55, 3);
+    poner(dr.group, SITIOS.depReserva[0], 0, SITIOS.depReserva[1]); colisionCirculo(...SITIOS.depReserva, 0.55, 3); yield;
     rotulo('Primario', { ancho: 0.44, alto: 0.1, tipo: 'placa', color: PALETA.cian, icono: 'gota' }, raiz, SITIOS.depPrimario[0], 0.16, SITIOS.depPrimario[1] + 0.62);
-    rotulo('Reserva', { ancho: 0.42, alto: 0.1, tipo: 'placa', color: PALETA.ambar, icono: 'gota' }, raiz, SITIOS.depReserva[0], 0.16, SITIOS.depReserva[1] + 0.57);
+    rotulo('Reserva', { ancho: 0.42, alto: 0.1, tipo: 'placa', color: PALETA.ambar, icono: 'gota' }, raiz, SITIOS.depReserva[0], 0.16, SITIOS.depReserva[1] + 0.57); yield;
     const ic = hacer(Q.crearIntercambiador({ largo: 3.2, radio: 0.42, ...comun }), (dt, t) => ic.update(dt, t, { temperatura: clamp01(e.temperaturaRefrigerante * 1.4), caudal: e.caudal }));
     poner(ic.group, SITIOS.intercambiador[0], 0, SITIOS.intercambiador[1], -Math.PI / 2, ic.colision);
     Object.assign(C, { depPrimario: dp, depReserva: dr, intercambiador: ic });
   }
+  yield;
 
   /* ---------- ala de estribor: deuterio y generadores de campo ---------- */
-  const esferas = SITIOS.esferas.map(([x, z]) => {
+  const esferas = [];
+  for (const [x, z] of SITIOS.esferas) {
     const s = hacer(Q.crearEsferaCombustible({ radio: 0.55, ...comun }), (dt, t) => s.update(dt, t, { nivel: 0.72, presion: 0.3 + 0.7 * e.valvulas.inyector }));
     poner(s.group, x, 0, z, Math.PI, s.colision);
-    return s;
-  });
+    esferas.push(s); yield;
+  }
   for (const [x, z] of SITIOS.condensadores) {
-    const c = hacer(Q.crearBancoCondensadores({ ancho: 1.6, alto: 2.2, fondo: 0.6, ...comun }), (dt, t) => c.update(dt, t, { carga: e.contencion * (1 - e.scram), inestabilidad: vis.inestabilidad }));
-    poner(c.group, x, 0, z, -Math.PI / 2, c.colision);
+    const c = hacer(yield* Q.condensadoresPorPartes({ ancho: 1.6, alto: 2.2, fondo: 0.6, ...comun }), (dt, t) => c.update(dt, t, { carga: e.contencion * (1 - e.scram), inestabilidad: vis.inestabilidad }));
+    poner(c.group, x, 0, z, -Math.PI / 2, c.colision); yield;
   }
 
   /* ---------- tuberías ---------- */
@@ -230,25 +241,25 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
     const [n1, n2] = k.refrigerante.map(c => ({ p: c.pos.clone(), d: c.dir.clone() })).sort((a, b) => b.p.x - a.p.x);   // n1 hacia proa (entrada), n2 hacia popa (salida)
     const finA = aSala(eR, V(1.0, Y, 0)), finB = aSala(eR, V(-1.0, Y, 0));       // extremos del colector: por el techo entra, por el otro baja al núcleo
     // bomba → techo → colector
-    flujo([salBomba.p, V(salBomba.p.x, TECHO, salBomba.p.z), V(finA.x, TECHO, salBomba.p.z), V(finA.x, TECHO, finA.z), finA], frio);
+    flujo([salBomba.p, V(salBomba.p.x, TECHO, salBomba.p.z), V(finA.x, TECHO, salBomba.p.z), V(finA.x, TECHO, finA.z), finA], frio); yield;
     // colector → núcleo, a ras del brocal
     const y0 = n1.p.y;
-    flujo([finB, V(finB.x, y0, finB.z), fuera(n1, 0.55), n1.p], frio);
+    flujo([finB, V(finB.x, y0, finB.z), fuera(n1, 0.55), n1.p], frio); yield;
     // núcleo → montante de vidrio → techo → intercambiador
     const ent = con(ic.group, ic.conexiones.entrada), sal = con(ic.group, ic.conexiones.salida);
     const [cerca, lejos] = ent.p.z > sal.p.z ? [ent, sal] : [sal, ent];
     const m = fuera(n2, 1.28), yh = TECHO - 0.2;
     flujo([n2.p, m, V(m.x, yh, m.z), V(m.x, yh, -5.0), V(cerca.p.x, yh, -5.0), V(cerca.p.x, yh, cerca.p.z), cerca.p], caliente);
-    colision([m.x - 0.1, m.z - 0.1, m.x + 0.1, m.z + 0.1]);
+    colision([m.x - 0.1, m.z - 0.1, m.x + 0.1, m.z + 0.1]); yield;
     // intercambiador → depósito primario, por el mamparo de babor
     const sup = con(dp.group, dp.conexiones.superior), inf = con(dp.group, dp.conexiones.inferior);
-    opaca([lejos.p, V(lejos.p.x, TECHO + 0.05, lejos.p.z), V(sup.p.x, TECHO + 0.05, lejos.p.z), V(sup.p.x, TECHO + 0.05, sup.p.z), sup.p]);
+    opaca([lejos.p, V(lejos.p.x, TECHO + 0.05, lejos.p.z), V(sup.p.x, TECHO + 0.05, lejos.p.z), V(sup.p.x, TECHO + 0.05, sup.p.z), sup.p]); yield;
     // depósito primario → bomba, bajo la tobera
     const xp = -4.2, yb = 0.24;
-    flujo([inf.p, fuera(inf, 0.25), V(fuera(inf, 0.25).x, yb, fuera(inf, 0.25).z), V(xp, yb, fuera(inf, 0.25).z), V(xp, yb, fuera(entBomba, 0.3).z), V(fuera(entBomba, 0.3).x, yb, fuera(entBomba, 0.3).z), fuera(entBomba, 0.3), entBomba.p], frio);
+    flujo([inf.p, fuera(inf, 0.25), V(fuera(inf, 0.25).x, yb, fuera(inf, 0.25).z), V(xp, yb, fuera(inf, 0.25).z), V(xp, yb, fuera(entBomba, 0.3).z), V(fuera(entBomba, 0.3).x, yb, fuera(entBomba, 0.3).z), fuera(entBomba, 0.3), entBomba.p], frio); yield;
     // reserva → válvula de reserva, por el techo
     const supR = con(dr.group, dr.conexiones.superior), pR = aSala(eR, V(-0.62, Y, -0.2)), pR0 = aSala(eR, V(-0.62, Y, -0.02));
-    opaca([supR.p, V(supR.p.x, 2.74, supR.p.z), V(supR.p.x, 2.74, -3.1), V(pR.x, 2.74, -3.1), V(pR.x, 2.74, pR.z), pR, pR0], { radio: 0.045, material: 'oscuro', radioCurva: 0.12 });
+    opaca([supR.p, V(supR.p.x, 2.74, supR.p.z), V(supR.p.x, 2.74, -3.1), V(pR.x, 2.74, -3.1), V(pR.x, 2.74, pR.z), pR, pR0], { radio: 0.045, material: 'oscuro', radioCurva: 0.12 }); yield;
     // juntas donde puede aparecer una fuga: posición y dirección del chorro
     const def = {
       'junta-1': [V(salBomba.p.x, 1.62, salBomba.p.z), V(1, -0.25, -0.35)],
@@ -271,31 +282,35 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
       C.fuga.update(dt, t, { intensidad: a ? Math.max(0.2, a.gravedad) * (1 - a.progreso * 0.85) : 0 });
     }, raiz);
   }
+  yield;
   // conductos de energía: collarín superior → toberas, por el techo
-  k.conductos.forEach(c => {
+  for (const c of k.conductos) {
     const lado = Math.sign(c.dir.z) || 1, t = toberas[lado < 0 ? 0 : 1], z = t.group.position.z;
     const a = c.pos.clone(), y = 2.8, b = V(a.x + c.dir.x * 0.6, y, a.z + c.dir.z * 0.6), fin = t.conexiones?.entrada ? aSala(t.group, t.conexiones.entrada.pos) : V(-4.25, 2.5, z);
     const ce = hacer(F.crearConductoEnergia([a, b, V(b.x, y, z), V(fin.x, y, z), fin], { radio: 0.09, radioCurva: 0.28, ...comun }), (dt, tt) => ce.update(dt, tt, { potencia: e.potencia, temperatura: e.temperatura, scram: e.scram, inestabilidad: vis.inestabilidad }), raiz);
-  });
+    yield;
+  }
   // deuterio: esferas → techo → estación del inyector → boquilla del reactor
   {
     const s = esferas.map(o => con(o.group, o.conexiones.salida)), top = 2.55;
     const cab = aSala(eI, V(0, 0, 0)), boq = { p: k.combustible.pos.clone(), d: k.combustible.dir.clone() };
-    opaca([s[1].p, fuera(s[1], 0.2), V(fuera(s[1], 0.2).x, top, fuera(s[1], 0.2).z), V(-2.35, top, fuera(s[1], 0.2).z), V(-2.35, top, cab.z), V(cab.x, top, cab.z), V(cab.x, boq.p.y, cab.z), fuera(boq, 0.45), boq.p], { radio: 0.055 });
+    opaca([s[1].p, fuera(s[1], 0.2), V(fuera(s[1], 0.2).x, top, fuera(s[1], 0.2).z), V(-2.35, top, fuera(s[1], 0.2).z), V(-2.35, top, cab.z), V(cab.x, top, cab.z), V(cab.x, boq.p.y, cab.z), fuera(boq, 0.45), boq.p], { radio: 0.055 }); yield;
     opaca([s[0].p, fuera(s[0], 0.2), V(fuera(s[0], 0.2).x, top, fuera(s[0], 0.2).z), V(-2.35, top, fuera(s[0], 0.2).z)], { radio: 0.055 });
   }
+  yield;
 
   /* ---------- vestir la sala ---------- */
   {
     for (const [tipo, x, z, rot] of [['herramientas', 0.35, -10.24, 0], ['repuestos', 1.2, -10.24, 0], ['electrico', 0.2, 10.24, Math.PI], ['electrico', 1.05, 10.24, Math.PI], ['electrico', 1.9, 10.24, Math.PI]]) {
       const a = hacer(Q.crearArmario({ ancho: 0.8, alto: 2.0, fondo: 0.5, tipo, ...comun }));
       if (a.update) actualizar.push((dt, t) => a.update(dt, t, { actividad: 1 - e.scram }));
-      poner(a.group, x, 0, z, rot, a.colision);
+      poner(a.group, x, 0, z, rot, a.colision); yield;
     }
-    for (const z of [-6.6, 6.6]) { const r = hacer(Q.crearRejilla({ ancho: 1.5, largo: 5.4, ...comun }), null); poner(r.group, 0.6, 0, z); }
+    for (const z of [-6.6, 6.6]) { const r = hacer(Q.crearRejilla({ ancho: 1.5, largo: 5.4, ...comun }), null); poner(r.group, 0.6, 0, z); yield; }
     // bandejas de cables: de los generadores de campo al collarín superior
-    const b = hacer(Q.crearBandejaCables([V(4.2, 2.72, 9.1), V(4.2, 2.72, 2.6), V(0.95, 2.72, 2.6), V(0.95, 2.72, 1.05)], { ancho: 0.28, ...comun }), null, raiz);
+    const b = hacer(yield* Q.bandejaPorPartes([V(4.2, 2.72, 9.1), V(4.2, 2.72, 2.6), V(0.95, 2.72, 2.6), V(0.95, 2.72, 1.05)], { ancho: 0.28, ...comun }), null, raiz);
     if (b.update) actualizar.push((dt, t) => b.update(dt, t, { actividad: 1 - e.scram }));
+    yield;
     const arriba = V(0, 1, 0), aProa = V(1, 0, 0), aPopa = V(-1, 0, 0), aEstribor = V(0, 0, 1), aBabor = V(0, 0, -1);
     const regletas = [[-2.1, -7.2], [2.3, -7.2], [-2.1, 6.6], [1.9, 6.6]].map(([x, z]) => ({ x, z, largo: 3.0 }));
     const suelo = (x, z, ancho, alto, color, fuerza, grupo) => ({ pos: V(x, 0.006, z), normal: arriba, ancho, alto, color, fuerza, grupo });
@@ -313,7 +328,7 @@ export function construir({ raiz, reactor, e, sim, vis, entorno, calidad, regist
         { pos: V(-1.2, 1.6, -10.485), normal: aEstribor, ancho: 8, alto: 4.2, color: PALETA.cian, fuerza: 5.5, grupo: 'fluido' },
         { pos: V(-0.6, 1.6, 10.485), normal: aBabor, ancho: 8.4, alto: 4.2, color: PALETA.lavanda, fuerza: 5 },
       ],
-    }), (dt, t) => luminarias.update(dt, t, { nivel: e.nivel, energia: e.potencia * (1 - e.scram), caudal: e.caudal, factor: vis.luzSala }), raiz);
+    }), (dt, t) => luminarias.update(dt, t, { nivel: e.nivel, energia: e.potencia * (1 - e.scram), caudal: e.caudal, factor: vis.luzSala }), raiz); yield;
     rotulo('Generadores de campo', { ancho: 1.1, alto: 0.16, tipo: 'plantilla', color: PALETA.lavanda, icono: 'rayo' }, raiz, 4.47, 2.5, 6.55, -Math.PI / 2);
     rotulo('Circuito de refrigerante', { ancho: 1.2, alto: 0.16, tipo: 'plantilla', color: PALETA.cian, icono: 'gota' }, raiz, 4.47, 2.1, -7.5, -Math.PI / 2);
   }

@@ -198,3 +198,41 @@ vec3 rampaPlasma(float t){
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp01 = x => (x < 0 ? 0 : x > 1 ? 1 : x);
 export const suavizar = (actual, objetivo, dt, tau) => actual + (objetivo - actual) * (1 - Math.exp(-dt / Math.max(1e-4, tau)));
+
+/* ---------- Mallas grandes ---------- */
+// Lista de números sobre un typed array que crece. Rellenar una malla así cuesta menos que con push y no deja nada que recoger.
+export class Lista {
+  constructor(Tipo, n) { this.d = new Tipo(n); this.n = 0; }
+  // hace hueco para k números más y devuelve dónde empiezan
+  sitio(k) {
+    const n = this.n, hasta = this.n = n + k;
+    if (hasta > this.d.length) { const d = new this.d.constructor(Math.max(hasta, this.d.length * 2)); d.set(this.d); this.d = d; }
+    return n;
+  }
+  // lo que lleva, en un array del tamaño justo
+  justa(Tipo = this.d.constructor) { return Tipo === this.d.constructor ? this.d.slice(0, this.n) : new Tipo(this.d.subarray(0, this.n)); }
+}
+// Los acumuladores de una malla pesan más que la malla: en vez de crear unos por pieza se prestan siempre los mismos. Quien termina de
+// construir la sala llama a tirarMoldes().
+const moldes = new Map();
+export const pedirMolde = (Clase) => { const l = moldes.get(Clase); return l?.length ? l.pop().vaciar() : new Clase(); };
+export const devolverMolde = o => { const l = moldes.get(o.constructor); if (!l) moldes.set(o.constructor, [o]); else if (!l.includes(o)) l.push(o); };
+export const tirarMoldes = () => moldes.clear();
+// índice de una geometría de nv vértices
+export const indice = (l, nv) => new THREE.BufferAttribute(l.justa(nv > 65535 ? Uint32Array : Uint16Array), 1);
+
+/* ---------- Construir por partes ---------- */
+// Lo que tarda en construirse se escribe como generador, con un `yield` entre faena y faena. Quien lo llama elige: de golpe…
+export const deGolpe = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+// …o soltando la página cada `rato` milisegundos, para que la pantalla de carga no se pare. Con un canal de mensajes se sigue enseguida;
+// un setTimeout encadenado espera 4 ms cada vez.
+export async function porPartes(g, rato = 10) {
+  const canal = new MessageChannel(); let seguir = null; canal.port1.onmessage = () => seguir();
+  try {
+    for (;;) {
+      const fin = performance.now() + rato; let r;
+      do { r = g.next(); if (r.done) return r.value; } while (performance.now() < fin);
+      await new Promise(ok => { seguir = ok; canal.port2.postMessage(0); });
+    }
+  } finally { canal.port1.close(); }
+}

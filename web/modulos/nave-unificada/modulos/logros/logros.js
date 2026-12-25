@@ -1529,7 +1529,13 @@ ${e.hitos.length ? `<p class="lg-resumen" style="margin:10px 0 0">${esc(e.hitos.
   }
   if (win) {
     win.addEventListener('pagehide', alSalir); quitar.push(() => win.removeEventListener('pagehide', alSalir));
-    if (almacen && almacen === seguro(() => win.localStorage)) { win.addEventListener('storage', alStorage); quitar.push(() => win.removeEventListener('storage', alStorage)); }
+    if (almacen && almacen === seguro(() => win.localStorage)) {
+      // Oír lo que cambie en otra pestaña abre también el almacén de la sesión, y la página espera parada a que el navegador conteste. Con la
+      // tarjeta gráfica compilando sombreadores son hasta 4 s en Windows: `oirAlmacen` lo deja para cuando llegue ese evento.
+      const oir = () => win.addEventListener('storage', alStorage), cuando = o.oirAlmacen && PREFIJO + o.oirAlmacen;
+      if (cuando) win.addEventListener(cuando, oir, { once: true }); else oir();
+      quitar.push(() => { if (cuando) win.removeEventListener(cuando, oir); win.removeEventListener('storage', alStorage); });
+    }
   }
   if (doc) { doc.addEventListener('visibilitychange', alVisibilidad); quitar.push(() => doc.removeEventListener('visibilitychange', alVisibilidad)); }
   if (o.reloj && typeof setInterval !== 'undefined') {

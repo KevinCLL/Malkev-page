@@ -115,6 +115,12 @@ server {
 }
 ```
 
+**Si el proxy ya pone cabeceras de seguridad** a todos sus sitios, mira dos: con
+`X-Frame-Options: DENY` la nave no se abre (va en un `iframe` de la misma web; `SAMEORIGIN`
+vale), y una `Content-Security-Policy` tiene que dejar pasar `cdn.jsdelivr.net` (three.js),
+`fonts.googleapis.com` y `fonts.gstatic.com` (las letras) y los vídeos de las entradas
+(YouTube y Vimeo).
+
 **Proxy dentro de Docker** (Caddy/Nginx/Traefik en un contenedor): `127.0.0.1` no
 sirve desde dentro de otro contenedor. Une la web a la red del proxy y apunta a
 `malkevnia-web-1:4321`:

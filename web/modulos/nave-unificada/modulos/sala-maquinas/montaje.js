@@ -1,7 +1,7 @@
 // montaje.js · monta la sala de máquinas interactiva dentro de La Malkevnia (contrato de módulos v1.3).
 // La capa unificada lo carga como extensión:  export default async function montar(M)
 // También sirve en la nave sin capa: import('./modulos/sala-maquinas/montaje.js').then(m => m.default(window.Malkevnia))
-import { init } from './sala-maquinas.js';
+import { initPorPartes } from './sala-maquinas.js';
 
 export default async function montar(M) {
   const API = globalThis.Malkevnia || M;
@@ -16,9 +16,10 @@ export default async function montar(M) {
   const reanudar = () => ctx?.resume();
   const audioNave = () => { try { return globalThis.AudioNave?.getAnalyser?.() || null; } catch { return null; } };
 
-  // se construye entera antes de vaciar la sala: si algo falla, se queda el reactor provisional de la nave
+  // se construye entera antes de vaciar la sala: si algo falla, se queda el reactor provisional de la nave. Va en trozos de unos
+  // milisegundos, para que la pantalla de carga no se pare mientras tanto
   const grupo = new THREE.Group(); grupo.name = 'sala-maquinas-nave';
-  const sala = init(null, sitio, {
+  const sala = await initPorPartes(null, sitio, {
     parent: grupo, renderer, camera,
     calidad: () => M.calidad?.() || 'alta',
     tactil: M.TOUCH ?? undefined,

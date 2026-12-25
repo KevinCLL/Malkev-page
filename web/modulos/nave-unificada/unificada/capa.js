@@ -18,15 +18,17 @@ import { amueblar, fundirEstructura } from './retoques.js';
 import { crearVisibilidad } from './visibilidad.js';
 import { preparar, afinar, elTelon, elEmbarque } from './arranque.js';
 import { crearAdelanto } from './adelanto.js';
+import { turno } from './ritmo.js';
 import { ensayar } from './ensayo.js';
 import { vigilar, timon, recordado, anotar, topeDe } from './calidad.js';
 import { crearDiagnostico, empieza, acaba } from './diagnostico.js';
 import { crearIr } from './ir.js';
 import { dormir } from './siesta.js';
 import { oscurecer, aNegro } from './fundido.js';
+import { despedirse } from './despedida.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -185,7 +187,9 @@ export default async function capa(N) {
   };
   // Desde el universo hay que cerrarlo antes (si no, su escena seguiría viva debajo del museo). Se mantiene la
   // pantalla en negro para que sea un solo viaje, sin asomarse al puente entre medias.
-  const descender = async museo => {
+  let bajando = null;   // con dos clics seguidos se abrían dos museos, uno encima del otro
+  const descender = museo => bajando ||= bajarDesde(museo).finally(() => { bajando = null; });
+  const bajarDesde = async museo => {
     const salir = modos.actual === 'universo' ? document.querySelector('#uniWrap [data-k="exit"]') : null;
     if (!salir) return bajar(museo);
     const raiz = document.documentElement; raiz.classList.add('mk-negro');
@@ -202,6 +206,11 @@ export default async function capa(N) {
   //   ambiente: id de M.audio.ambiente al entrar ('espacio', 'paseo', 'superficie:<museo>'…)
   //   botones: botones táctiles mientras dure el modo ([{ id, label, onPress, onRelease }])
   // Devuelve una promesa que se resuelve al volver a la nave. La nave deja de renderizar mientras tanto.
+  despedirse({
+    lista: () => !!$('start')?.hidden,
+    tapada: () => document.hidden || (modos.actual === 'nave' && !!M.modal),
+    huella: () => { const p = M.player; return p && modos.actual === 'nave' && !document.documentElement.classList.contains('mk-negro') ? [p.x, p.z, p.yaw, p.pitch].map(v => (+v || 0).toFixed(3)).join() : null; },
+  });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const ponerModo = (m, id) => { const f = N.mode || N.setMode || M.setMode; if (typeof f === 'function') f(m, id); else bus.emit('mode', { mode: m, id, prev: modos.actual }); };
   const aclarar = async () => { const f = $('fade'); if (f) { f.style.opacity = 0; await wait(600); } };
@@ -303,7 +312,7 @@ export default async function capa(N) {
 
   /* ---------- muebles de verdad donde la nave tenía cajas provisionales ---------- */
   // antes de la visibilidad por salas y de las extensiones: las dos cuentan con ellos
-  try { M.muebles = amueblar({ M, baja: calidad() === 'baja' }); } catch (e) { console.warn('muebles', e); }
+  try { M.muebles = await amueblar({ M, baja: calidad() === 'baja' }); } catch (e) { console.warn('muebles', e); }
   try { fundirEstructura({ M }); } catch (e) { console.warn('estructura', e); }
 
   /* ---------- lo que tapa una puerta cerrada no se dibuja ---------- */
@@ -409,7 +418,7 @@ export default async function capa(N) {
       if (typeof fn !== 'function') throw new Error('sin función de montaje');
       const h = await fn(MN, N);
       (M.extensiones ||= {})[ext.id] = h || true;
-      ok.push(ext.id); carga.estado(ext.id, 'listo'); M.adelanto?.alMontar(ext.id);
+      ok.push(ext.id); carga.estado(ext.id, 'listo'); await turno(); await M.adelanto?.alMontar(ext.id);
     } catch (e) { console.warn('extensión', ext.id, e); fallos.push(ext.id); carga.estado(ext.id, 'error'); }
     acaba('  ' + ext.id);
   };
