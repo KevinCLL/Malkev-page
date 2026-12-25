@@ -3,7 +3,7 @@ name: Temporal
 
 on:
   push:
-    paths: [.github/workflows/temporal.yml]
+    paths: [.github/workflows/temporal.yml, .github/temporal/**]
 
 permissions:
   contents: read
@@ -13,74 +13,32 @@ defaults:
     shell: bash
 
 jobs:
-  # Cuánto tarda en verse la nave 1.9.8 frente a la 1.9.7
-  comparar:
-    name: Carga de la 1.9.7 y la 1.9.8 · ${{ matrix.maquina }}
+  # El motor de Safari en un Linux: por qué REINTENTAR no arranca la nave, y por qué una sala tarda un minuto en abrirse
+  sonda:
+    name: ${{ matrix.que }}
     strategy:
       fail-fast: false
       matrix:
-        maquina: [1, 2]
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/preparar
-        with:
-          navegador: false
-      - name: La 1.9.7 en a/ y la 1.9.8 en b/
-        run: |
-          git fetch --depth 1 origin 6d7b238eae88bbe10adcf3c882d7ac64f11e5940
-          mkdir a && git archive FETCH_HEAD:web/modulos | tar -x -C a
-          cp -r web/modulos b
-          grep construida a/nave-unificada/version.json b/nave-unificada/version.json
-      - name: Comparar
-        working-directory: web
-        env: { HOST: 127.0.0.1, NODE_ENV: production, DATABASE_URL: '', CATALOGO_API_URL: '' }
-        run: |
-          MODULOS_DIR=../a PORT=4491 node dist/server/entry.mjs > ../a.log 2>&1 &
-          MODULOS_DIR=../b PORT=4492 node dist/server/entry.mjs > ../b.log 2>&1 &
-          for p in 4491 4492; do curl -s --retry 40 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:$p/api/salud; done
-          cd ../pruebas && npm run -s comparar -- --a http://127.0.0.1:4491 --b http://127.0.0.1:4492 --parejas 6 --pantalla 960x540 --angle d3d11-warp
-
-  # ¿Tiene WebGL el motor de Safari en un Linux? Un Mac no siempre se consigue
-  sonda:
-    name: WebKit en Linux
+        que: [reintentar, carga]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env: { FUENTE: json, NAVEGADOR: webkit }
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
         with:
           navegador: webkit
-      - working-directory: pruebas
+      - name: La web
+        working-directory: web
+        env: { HOST: 127.0.0.1, PORT: 4490, NODE_ENV: production, DATABASE_URL: '', CATALOGO_API_URL: '' }
         run: |
-          cat > sonda.mjs <<'FIN'
-          import { webkit } from '@playwright/test';
-          for (const headless of [true, false]) {
-            const b = await webkit.launch({ headless }), p = await b.newPage();
-            p.on('console', (m) => console.log('  consola:', m.text()));
-            console.log(headless ? 'sin ventana' : 'con ventana', b.version(), await p.evaluate(() => {
-              const gl = document.createElement('canvas').getContext('webgl2');
-              if (!gl) return 'sin WebGL2';
-              const e = gl.getExtension('WEBGL_debug_renderer_info');
-              return JSON.stringify([gl.getParameter(gl.VERSION), e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL), gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getSupportedExtensions().length, !!gl.getExtension('EXT_color_buffer_float'), !!gl.getExtension('KHR_parallel_shader_compile')]);
-            }).catch((e) => e.message));
-            await b.close();
-          }
-          FIN
-          xvfb-run -a -s "-screen 0 1280x800x24" node sonda.mjs
-      - name: Sin ventana
-        if: ${{ !cancelled() }}
+          node dist/server/entry.mjs > ../web.log 2>&1 &
+          curl -s --retry 40 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:4490/api/salud
+          cp ../.github/temporal/*.mjs ../pruebas/
+      - if: matrix.que == 'reintentar'
         working-directory: pruebas
-        run: npm run modulos -- humo-webgl -g 'WebGL por software|biblioteca|/universo|planetas' --retries=0 --output=resultados-a
-      - name: Con ventana
-        if: ${{ !cancelled() }}
+        run: node reintentar.mjs http://127.0.0.1:4490 webkit
+      - if: matrix.que == 'carga'
         working-directory: pruebas
-        run: xvfb-run -a -s "-screen 0 1280x800x24" npm run modulos -- humo-webgl -g 'WebGL por software|biblioteca|/universo|planetas' --retries=0 --headed
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: sonda-webkit-linux
-          path: pruebas/informe
-          retention-days: 3
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" node basico.mjs
+          node sonda.mjs http://127.0.0.1:4490 webkit 2
