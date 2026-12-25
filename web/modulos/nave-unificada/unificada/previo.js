@@ -7,6 +7,7 @@ import { ponerRed } from './sano.js';
 import { sinParpadeo, cuadro } from './lienzos.js';
 import { preguntarSinEsperar } from './listos.js';
 import { recordarTarjeta } from './tarjeta.js';
+import { vigilarMemoria, ligera } from './memoria.js';
 import { ponerFundido, adelantarViajes } from './fundido.js';
 import { instalarRegistro } from './audio.js';
 import { leerDestino } from './enlaces.js';
@@ -17,6 +18,7 @@ import { pedirLetras } from './letras.js';
 import * as FILMOTECA from '../datos/filmoteca.js';
 
 ponerSiesta();                 // lo primero: por aquí pasa cada fotograma que se pide
+vigilarMemoria();              // en un móvil, si la visita anterior se cortó, esta va con lo mínimo
 ponerRed();                    // antes de que nadie compile un sombreador
 sinParpadeo();                 // y antes de que nadie cree su lienzo ni pida fotogramas
 preguntarSinEsperar();         // ni pregunte si ya está compilado o qué tarjeta hay
@@ -46,7 +48,7 @@ window.MALKEVNIA_EXTRA = [...(window.MALKEVNIA_EXTRA || []), './unificada/capa.j
 window.MALKEVNIA_DESTINO = leerDestino();
 // la nave avisa justo antes de su primer fotograma
 hito('capa pedida');
-addEventListener('malkevnia:start', () => { hito('a bordo'); adelantarViajes(); }, { once: true });
+addEventListener('malkevnia:start', () => { hito('a bordo'); if (!ligera()) adelantarViajes(); }, { once: true });
 addEventListener('malkevnia:ready', e => { hito('nave creada'); try { echarTelon(e.detail); } catch (x) { console.warn('telón', x); } }, { once: true });
 vigilarEmbarque(document.getElementById('go'));
 // la cinemática se engancha a EMBARCAR y se prepara a la vez que la nave (modulos/intro, sin Three.js hasta que toca)

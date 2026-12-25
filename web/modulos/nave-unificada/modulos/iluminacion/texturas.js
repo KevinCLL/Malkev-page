@@ -739,7 +739,7 @@ function dataTex(datos, W, H, srgb, anis) {
   t.generateMipmaps = true;
   t.anisotropy = anis;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.needsUpdate = true;
+  t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t);
   return t;
 }
 /** Filtrado anisótropo por resolución (más caro cuanto más alto el nivel). */

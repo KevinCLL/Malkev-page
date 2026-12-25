@@ -30,7 +30,7 @@ import { despedirse } from './despedida.js';
 import { vigilarApagones } from './apagon.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.8';
+const VERSION = '1.9.9';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {

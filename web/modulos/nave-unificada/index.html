@@ -207,6 +207,7 @@ html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
 <link rel="modulepreload" href="unificada/lienzos.js">
 <link rel="modulepreload" href="unificada/listos.js">
 <link rel="modulepreload" href="unificada/tarjeta.js">
+<link rel="modulepreload" href="unificada/memoria.js">
 <link rel="modulepreload" href="unificada/fundido.js">
 <link rel="modulepreload" href="unificada/audio.js">
 <link rel="modulepreload" href="unificada/enlaces.js">
@@ -465,7 +466,7 @@ function tex(w, h, draw, rep = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 4; globalThis.MALKEVNIA_FIJA?.(t);
   return t;
 }
 const wallMap = tex(256, 512, (g, w, h) => {
@@ -616,7 +617,7 @@ for (const d of DOORS) {
       const pp = new THREE.Mesh(post, fm);
       pp.position.set(along ? d.cx + sgn * (w / 2 - .03) : d.cx, DOOR_H / 2, along ? d.cz : d.cz + sgn * (w / 2 - .03)); scene.add(pp);
     }
-    const li = new THREE.Mesh(lintel, fm); li.position.set(d.cx, DOOR_H + .03, d.cz); scene.add(li);
+    const li = new THREE.Mesh(lintel, fm); li.position.set(d.cx, DOOR_H + .02, d.cz); scene.add(li);
   }
   // carteles sobre la puerta, uno por cada lado
   const y = (DOOR_H + H) / 2;

@@ -440,6 +440,26 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
   }
   function ver(tex, modo) { mCopia.uniforms.tColor.value = tex; mCopia.uniforms.uModo.value = modo; quad.material = mCopia; renderer.setRenderTarget(estado.destino); quad.render(renderer); }
 
+  /* --- lo que va encima de la imagen ya terminada --- */
+  // Los grupos de `scene.userData.encima` (los bocadillos de la tripulación) se dibujan los últimos, en el lienzo. El alisado de bordes se guía por el contraste, y
+  // una letra pequeña es toda contraste: la emborronaba. Nada más llegar, cada grupo se dibuja tres veces aunque nadie hable (es transparente), para que su
+  // sombreador se pida y se estrene durante la carga, y no cuando alguien abra la boca.
+  const encima = [], veces = new WeakMap(), seVe = o => o.visible;
+  function apartar() {
+    encima.length = 0;
+    for (const g of scene.userData.encima || []) {
+      const n = veces.get(g) || 0; if (n < 3) veces.set(g, n + 1);
+      if (g.visible && (n < 3 || g.children.some(seVe))) { encima.push(g); g.visible = false; }
+    }
+  }
+  function pintarEncima() {
+    renderer.autoClear = false; renderer.setRenderTarget(estado.destino);
+    for (const g of encima) {
+      const callados = g.children.some(seVe) ? [] : [...g.children]; for (const o of callados) o.visible = true;
+      try { renderer.render(g, camera); } finally { for (const o of callados) o.visible = false; }
+    }
+  }
+
   /* --- frame --- */
   const _cc = new THREE.Color();
   function render() {
@@ -460,7 +480,8 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
         return;
       }
       const conAire = asegurarObjetivos();
-      renderer.setRenderTarget(rt.hdr); renderer.render(scene, camera);
+      apartar(); renderer.setRenderTarget(rt.hdr);
+      try { renderer.render(scene, camera); } finally { for (const g of encima) g.visible = true; }
       const tAire = conAire ? aire.pasar(camera, { pasos: r.pasosVolumen, densidad: actual.aire.densidad * (r.fuerzaAire ?? 1), haz: actual.aire.haz, sol: actual.aire.sol, tiempo: estado.tiempo }) : null;
       mComp.uniforms.tColor.value = rt.hdr.texture; mComp.uniforms.tAire.value = tAire; mComp.uniforms.uAire.value = tAire ? 1 : 0;
       quad.material = mComp; renderer.setRenderTarget(rt.comp); quad.render(renderer);
@@ -470,7 +491,7 @@ export function crearPostproceso(renderer, scene, camera, tier = 'alto', opts = 
       if (estado.vista === 'bloom' && texBloom) ver(texBloom, 2);
       else if (estado.vista === 'aire' && tAire) ver(tAire, 4);
       else if (v) ver(v.tex, v.modo ?? 0);
-      else salida(fuente, texBloom);
+      else { salida(fuente, texBloom); if (encima.length) pintarEncima(); }
     } finally {
       scene.matrixWorldAutoUpdate = autoMat; renderer.toneMappingExposure = exp; renderer.autoClear = prevAuto; renderer.setClearColor(_cc, prevAlpha); renderer.setRenderTarget(prevRT);
     }

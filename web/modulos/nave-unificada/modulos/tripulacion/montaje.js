@@ -25,7 +25,7 @@ export default async function montar(M, opciones = {}) {
 
   const crew = await initPorPartes(M.scene, { rooms: salas }, {
     grid: M.grid, tile: T, colliders,
-    calidad: M.calidad?.() || 'alta',
+    calidad: M.calidad?.() || 'alta', escala: M.renderer?.getPixelRatio?.(),
     bocadillos: 'mundo',
     medirApoyo: crearMedidor(M),
     salaVisible: id => { const v = M.visibilidad; return v?.ve ? v.ve(id) : true; },

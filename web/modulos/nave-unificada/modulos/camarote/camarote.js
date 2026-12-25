@@ -1707,7 +1707,7 @@ function crearMateriales(U, { calidad }) {
   const neon = (nombre) => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.name = 'camarote:' + nombre; M[nombre] = m; };
   { const t = obra('opalia'); t.wrapS = THREE.RepeatWrapping; std('opalia', { map: t, roughness: 0.42 }, { brillos: true, refl: 0.25 }); }
   ['neonTiras', 'neonCalida', 'neonFlexo', 'neonFijo'].forEach(neon);
-  const obras = recogerObras(esc); obras.entrega((n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; }));
+  const obras = recogerObras(esc); obras.entrega((n, r) => huecos[n].forEach((t, i) => { t.image = r[i]; t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t); }));
   return {
     M, texturas, std, T, obras,
     dispose() { obras.seRinde(); for (const k in M) M[k].dispose(); texturas.forEach((t) => t.dispose()); },
@@ -2218,7 +2218,7 @@ class Atlas {
   *pintar() {
     const g = this.c.getContext('2d'), e = this.esc;
     for (const { r: [x, y, w, h], pinta } of this.partes) { const t = lienzoLeido(w, h); pinta(t); g.drawImage(t, (x - 2) * e, (y - 2) * e, (w + 4) * e, (h + 4) * e); g.drawImage(t, x * e, y * e, w * e, h * e); yield; }
-    if (this.t) this.t.needsUpdate = true;
+    if (this.t) { this.t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(this.t); }
   }
   // [u0, v0, u1, v1] de un recorte (o de una parte de él en fracciones)
   uv([x, y, w, h], [a, b, c, d] = [0, 0, 1, 1]) { return [(x + w * a) / this.w, 1 - (y + h * d) / this.h, (x + w * c) / this.w, 1 - (y + h * b) / this.h]; }

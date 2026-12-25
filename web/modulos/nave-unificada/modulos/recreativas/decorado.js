@@ -254,7 +254,7 @@ export function* crearDecorado({ grupo, mats, W, D, azar, disponer, alAviso = nu
 
   /* ----- carteles: dos junto a la puerta y dos en los costados */
   const lienzoCarteles = lienzo(CW * 4, CH); yield* pintarCarteles(lienzoCarteles);
-  const texCarteles = texturaDe(lienzoCarteles);
+  const texCarteles = texturaDe(lienzoCarteles); globalThis.MALKEVNIA_FIJA?.(texCarteles);
   const matCarteles = new THREE.MeshStandardMaterial({ map: texCarteles, emissive: 0xffffff, emissiveMap: texCarteles, emissiveIntensity: 0.26, roughness: 0.85 });
   disponer.push(texCarteles, matCarteles);
   const cw = 0.8, ch = 1.2, cy = 1.62;

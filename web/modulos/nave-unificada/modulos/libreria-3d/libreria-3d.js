@@ -449,7 +449,7 @@ export function crearLibreria(op = {}) {
   const cargas = [];
   const texAtlas = pagsAtlas.map((_, p) => {
     const t = D(new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    cargas.push(pedirPagina(urlPagAtlas(p)).then(img => { t.image = img; t.flipY = img instanceof HTMLImageElement; t.needsUpdate = true; },
+    cargas.push(pedirPagina(urlPagAtlas(p)).then(img => { t.image = img; t.flipY = img instanceof HTMLImageElement; t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t, true); },
       () => console.warn('[libreria-3d] no se pudo cargar', urlPagAtlas(p))));
     return t;
   });
@@ -903,7 +903,7 @@ export function crearLibreria(op = {}) {
       if (!vivo || esta !== tanda) return;
       f();
     }
-    for (const p of paginasLomo) p.tex.needsUpdate = true;
+    for (const p of paginasLomo) { p.tex.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(p.tex); }
   }
 
   // ───────── libros instanciados ─────────

@@ -6,7 +6,9 @@
 // Y en la primera visita se pregunta una sola vez, nada más abrir: a mitad de la carga la respuesta esperaba a que la tarjeta acabase de
 // compilar, otros 0,7 s.
 
-const CLAVE = 'malkevnia.tarjeta.v1', NOMBRE = 0x9246, MARCA = 0x9245;         // UNMASKED_RENDERER_WEBGL y UNMASKED_VENDOR_WEBGL
+import { ligera, LADO } from './memoria.js';
+
+const CLAVE = 'malkevnia.tarjeta.v1', NOMBRE = 0x9246, MARCA = 0x9245, MAYOR = 0x0D33;         // UNMASKED_RENDERER_WEBGL, UNMASKED_VENDOR_WEBGL y MAX_TEXTURE_SIZE
 const POR_SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 const P = globalThis.WebGL2RenderingContext?.prototype;
 let preguntar = null, sabida = null, sinComprobar = false;
@@ -18,6 +20,7 @@ export function recordarTarjeta() {
   preguntar = P.getParameter; if (!sabida?.nombre || sabida.navegador !== navigator.userAgent) sabida = null;
   sinComprobar = true; const oido = {};
   P.getParameter = function (que) {
+    if (que === MAYOR && ligera()) return LADO;                    // lo que pase de ahí lo encoge Three al subirlo
     if (que !== NOMBRE && que !== MARCA) return preguntar.call(this, que);
     if (sabida) return que === NOMBRE ? sabida.nombre : sabida.marca;
     const r = oido[que] = preguntar.call(this, que); if (oido[NOMBRE] && oido[MARCA]) sabida = { nombre: String(oido[NOMBRE]), marca: String(oido[MARCA]) };

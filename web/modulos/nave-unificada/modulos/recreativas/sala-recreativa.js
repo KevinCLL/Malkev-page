@@ -350,7 +350,7 @@ function* crearMueble(info, maquina, mats, azar, rotulos) {
   const forma = new THREE.Shape(PERFIL.map(([z, y]) => new THREE.Vector2(z, y)));
   const geoLado = new THREE.ExtrudeGeometry(forma, { depth: LADO, bevelEnabled: false });
   geoLado.rotateY(-Math.PI / 2);
-  const artTex = texturaDe(pintarLateral(info, azar));
+  const artTex = texturaDe(pintarLateral(info, azar)); globalThis.MALKEVNIA_FIJA?.(artTex);
   yield;
   artTex.repeat.set(1 / 0.82, 1 / 1.88); artTex.offset.set(0.40 / 0.82, 0);
   artTex.wrapS = artTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -490,7 +490,7 @@ function* crearMueble(info, maquina, mats, azar, rotulos) {
   // marquesina
   const lienzoMarq = lienzo(1024, 384); pintarMarquesina(lienzoMarq, info);
   yield;
-  const texMarq = texturaDe(lienzoMarq);
+  const texMarq = texturaDe(lienzoMarq); globalThis.MALKEVNIA_FIJA?.(texMarq);
   const matMarq = new THREE.MeshBasicMaterial({ map: texMarq, toneMapped: false });
   matMarq.color.setScalar(1.15);
   const geoMarq = new THREE.PlaneGeometry(INTERIOR, 0.235);

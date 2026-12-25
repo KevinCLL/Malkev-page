@@ -212,7 +212,9 @@ float ilumSombra( const in int h, const in vec3 P, const in vec3 N, const in vec
 			esc = sol ? esc * ( clamp( ( zr - zb ) * 0.022, 0.015, 0.16 ) / 0.17 ) : vec2( clamp( radio * ( zr - zb ) / zb / ( 2.0 * zr * par.z ), 1.5 * par.w, esc.x ) );
 			base = nb; num = nf; j = 0.0;
 		}
-		float r = sqrt( ( j + 0.5 ) / num ), a = j * 2.399963 + giro;
+		float t = ( j + 0.5 ) / num, r = sqrt( t ), a = j * 2.399963 + giro;
+		// al buscar, las primeras van hacia el centro: repartidas por igual, la más cercana caía a 7 cm y un dedo a la sombra del de al lado salía con grano
+		if ( base == 0.0 && ! sol ) r *= min( 1.0, 3.3 * t );
 		float d = ilumProf( h, q.xy + r * vec2( cos( a ), sin( a ) ) * esc ), z = ( k.x + k.y * d ) / ( k.z + k.w * d );
 		if ( base > 0.0 ) luz += clamp( ( z - zr + sesgo ) * duro + 1.0, 0.0, 1.0 );
 		else if ( z < zr - borde ) { s += z; m += 1.0; }

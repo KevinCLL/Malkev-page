@@ -9,6 +9,8 @@
 //      tan lenta que no se pueda jugar;
 //   4. se guarda por tarjeta y por tamaño de pantalla. Un nivel que no aguantó se vuelve a probar a los quince días.
 
+import { ligera } from './memoria.js';
+
 export const NIVELES = ['bajo', 'medio', 'alto', 'ultra'];
 const CLAVE = 'malkevnia.equipo.v2', VETO = 15 * 864e5;
 
@@ -23,10 +25,10 @@ function cual(o, gpu) {
   return k;
 }
 
-/** Lo que se sabe de este equipo con esta pantalla: { nivel, escala, tope, medido, vetos }, o null. */
-export const recordado = gpu => { const o = leer(), r = o[cual(o, gpu)]; return r && NIVELES.includes(r.nivel) ? r : null; };
+/** Lo que se sabe de este equipo con esta pantalla: { nivel, escala, tope, medido, vetos }, o null. Si la visita va ligera (memoria.js), que va en «bajo» y no sube. */
+export const recordado = gpu => { if (ligera()) return { nivel: 'bajo', escala: 1, medido: true, vetos: { medio: Date.now() } }; const o = leer(), r = o[cual(o, gpu)]; return r && NIVELES.includes(r.nivel) ? r : null; };
 export function anotar(gpu, cambios) {
-  const o = leer(), k = cual(o, gpu) || `${gpu} @${pantalla().toFixed(2)}`; o[k] = { ...o[k], ...cambios, t: Date.now() };
+  if (ligera()) return; const o = leer(), k = cual(o, gpu) || `${gpu} @${pantalla().toFixed(2)}`; o[k] = { ...o[k], ...cambios, t: Date.now() };
   const ks = Object.keys(o).sort((a, b) => (o[b].t || 0) - (o[a].t || 0)); for (const x of ks.slice(8)) delete o[x];
   try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { /* sin almacenamiento */ }
 }
@@ -34,8 +36,8 @@ export function anotar(gpu, cambios) {
 /** La resolución que no cupo la última vez; a los quince días se olvida. */
 export const topeDe = r => (r?.tope > 0 && Date.now() - (r.topeT || 0) < VETO ? r.tope : 1);
 
-/** El visitante no ha elegido nivel a mano ni ha fijado la resolución. */
-export const enAuto = RP => { const p = RP?.preferencias?.() || {}; return (!p.preset || p.preset === 'auto') && p.dinamica !== false; };
+/** El visitante no ha elegido nivel a mano ni ha fijado la resolución. En una visita ligera, lo que eligiera otro día no vale: con eso se cortó. */
+export const enAuto = RP => { if (ligera()) return true; const p = RP?.preferencias?.() || {}; return (!p.preset || p.preset === 'auto') && p.dinamica !== false; };
 /** De qué tarjeta no se sabe nada, y por tanto hay que medirla. */
 export const desconocida = info => /oculta|no reconocida/i.test(info?.motivo || '');
 export const techo = info => (info?.software ? 'bajo' : desconocida(info) ? (info.movil ? 'medio' : 'alto') : info?.recomendado || 'medio');

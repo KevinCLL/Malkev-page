@@ -385,7 +385,7 @@ export function* prepararRotulos(calidad) {
   if (comunes.atlas) return;
   const e = calidad === 'baja' ? .5 : 1, c = document.createElement('canvas'); c.width = ATLAS.w * e; c.height = ATLAS.h * e;
   const t = comunes.atlas = new THREE.CanvasTexture(c); t.version = 0; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
-  yield* conLetrasPorPartes(function* () { if (comunes.atlas !== t) return; yield* pintarAtlas(c); t.needsUpdate = true; });
+  yield* conLetrasPorPartes(function* () { if (comunes.atlas !== t) return; yield* pintarAtlas(c); t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t); });
 }
 function tomar(calidad) {
   if (comunes.usos++ === 0) { deGolpe(prepararRotulos(calidad)); comunes.ruido = texturaRuido(); }

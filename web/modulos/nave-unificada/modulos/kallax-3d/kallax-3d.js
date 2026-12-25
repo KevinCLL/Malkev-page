@@ -150,7 +150,7 @@ class Atlas {
       if (!this.pages.length) return;
       lomo();
     }
-    this.cola = []; for (const p of this.pages) p.tex.needsUpdate = true;
+    this.cola = []; for (const p of this.pages) { p.tex.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(p.tex); }
   }
   dispose() { for (const p of this.pages) { p.tex.dispose(); p.mat.dispose(); } this.pages = []; }
 }

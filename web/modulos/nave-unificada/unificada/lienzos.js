@@ -8,6 +8,7 @@
 //
 // También da la hora de cada fotograma (`cuadro`), que va al ritmo de la pantalla y es la misma para todos los módulos.
 import { abrirGrabadora } from './grabadora.js';
+import { sinLienzos } from './memoria.js';
 
 const P = globalThis.HTMLCanvasElement?.prototype, ANCHO = P && Object.getOwnPropertyDescriptor(P, 'width'), ALTO = P && Object.getOwnPropertyDescriptor(P, 'height');
 const contexto = new WeakMap(), pendientes = new Map();
@@ -41,7 +42,7 @@ export function sinParpadeo() {
   // Mientras se carga, la tarjeta está compilando sombreadores y todo lo que se le pida para un lienzo 2D espera detrás, con la página
   // parada. Esos lienzos se pintan una vez y se mandan a la escena como imágenes: los pinta el procesador.
   let cargando = true; addEventListener('malkevnia:start', () => { cargando = false; }, { once: true });
-  P.getContext = function (tipo, ...a) { if (tipo === '2d') { const g = grabadora?.contexto(this, a[0]); if (g) return g; if (cargando && a[0] == null) a = [{ willReadFrequently: true }]; } const c = pedir.call(this, tipo, ...a); if (c && /^(webgl2?|experimental-webgl)$/.test(tipo)) contexto.set(this, c); return c; };
+  P.getContext = function (tipo, ...a) { if (tipo === '2d') { const g = grabadora?.contexto(this, a[0]); if (g) return g; if (cargando && a[0] == null) a = [{ willReadFrequently: true }]; } const c = pedir.call(this, tipo, ...a); if (!c && tipo === '2d' && !contexto.has(this)) sinLienzos(cargando); if (c && /^(webgl2?|experimental-webgl)$/.test(tipo)) contexto.set(this, c); return c; };
   for (const [lado, d] of [['width', ANCHO], ['height', ALTO]]) {
     Object.defineProperty(P, lado, { ...d,
       get() { const p = pendientes.get(this); return p ? p[lado] : d.get.call(this); },

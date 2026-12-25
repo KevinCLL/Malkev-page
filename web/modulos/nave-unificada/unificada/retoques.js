@@ -53,7 +53,7 @@ function taller() {
 /** Textura dibujada en un lienzo. Se repinta al llegar las fuentes, por si al dibujarla aún no estaban. */
 function lienzo(w, h, pintar, { letras = false } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); pintar(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; globalThis.MALKEVNIA_FIJA?.(t);
   if (letras && document.fonts?.status !== 'loaded') document.fonts?.ready?.then(() => { g.clearRect(0, 0, w, h); pintar(g, w, h); t.needsUpdate = true; });
   return t;
 }

@@ -290,11 +290,10 @@ const F_MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace';
 const hex = c => '#' + new THREE.Color(c).getHexString();
 
 class Bocadillo {
-  constructor({ nombre, rol, color, resolucion = 1, modo = 'mundo' }) {
+  constructor({ nombre, rol, color, escala = 1, modo = 'mundo' }) {
     this.nombre = nombre; this.rol = rol; this.color = hex(color);
     this.claro = hex(new THREE.Color(color).lerp(new THREE.Color(0xffffff), .45));
-    this.k = resolucion; this.Wc = Math.round(512 * this.k); this.Hc = Math.round(256 * this.k);
-    this.canvas = document.createElement('canvas'); this.canvas.width = this.Wc; this.canvas.height = this.Hc;
+    this.canvas = document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false });   // se repinta mientras alguien habla: lo pinta la tarjeta, también si se crea durante la carga
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter;
@@ -304,7 +303,12 @@ class Bocadillo {
     this.sprite.frustumCulled = false;   // three no cuenta con que esté apartado de su sitio, y lo quitaría estando a la vista
     this.sprite.userData.tripulacion = true;
     this.estado = 'oculto'; this.t = 0; this.visible = true; this.altoPanel = .6; this.anchoPanel = .9; this.baja = this.lado = 0; this.talla = 1; this.sitio = null; this.punta = .5;
-    this.setModo(modo);
+    this.setModo(modo); this.afinar(escala);
+  }
+  // El lienzo es poco más grande que lo que ocupa en la pantalla (`escala`, sus puntos por píxel): a partir del doble, al reducirlo se pierden trazos de las letras.
+  afinar(escala) {
+    const k = escala <= 1.15 ? .75 : escala <= 1.6 ? 1 : 1.5; if (k === this.k) return;
+    this.k = k; this.Wc = this.canvas.width = Math.round(512 * k); this.Hc = this.canvas.height = Math.round(256 * k); this.tex.dispose();
   }
   setModo(modo) {
     this.modo = modo; this.base = 1.15;   // ancho en metros si nadie da otro (ver medirBocadillo)
@@ -476,6 +480,7 @@ function* levantar(scene, layout, opciones = {}) {
   const raiz = new THREE.Group(); raiz.name = 'tripulacion'; raiz.userData.module = raiz.userData.movil = true; scene.add(raiz);
   // Los bocadillos, en su grupo y los últimos: three ordena primero por el orden del grupo, y sin esto el holograma del puente se pintaba encima del texto.
   const globos = new THREE.Group(); globos.renderOrder = 30; globos.userData.movil = true; raiz.add(globos);
+  (scene.userData.encima ||= new Set()).add(globos);   // la iluminación los dibuja después de su alisado de bordes, que emborronaba las letras (postproceso.js)
   const geoSombra = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const matSombra = new THREE.MeshBasicMaterial({ map: sombraCompartida(), transparent: true, depthWrite: false, toneMapped: false });
   let voces = o.audio?.context ? new Voces(o.audio) : null;
@@ -518,7 +523,7 @@ function* levantar(scene, layout, opciones = {}) {
   let reloj = 0, ultimaPareja = -100;
   const parejaHecha = new Map();
   const jug = { x: 0, z: 0, y: 1.6, yaw: 0, v: 0, hay: false, ocupado: false, px: null, pz: null };
-  const obs = { x: 0, y: 1.6, z: 0, hay: false, dentro: false, cam: null, cx: 0, cz: 0, pitch: 0, escala: 1 };   // quien mira (la cámara)
+  const obs = { x: 0, y: 1.6, z: 0, hay: false, dentro: false, cam: null, cx: 0, cz: 0, pitch: 0, escala: o.escala || globalThis.devicePixelRatio || 1 };   // quien mira (la cámara)
   const tmp = new THREE.Vector3();
 
   function crearAgente(def) {
@@ -531,7 +536,7 @@ function* levantar(scene, layout, opciones = {}) {
     const sombra = modelo.sombra !== false ? new THREE.Mesh(geoSombra, matSombra) : null;
     if (sombra) { sombra.scale.setScalar((modelo.radio || .3) * 2.7); sombra.renderOrder = 1; raiz.add(sombra); }
     const color = modelo.colorAcento ?? def.color ?? 0xb9a6ff;
-    const boc = new Bocadillo({ nombre: def.nombre, rol: def.rol, color, resolucion: o.calidad === 'alta' ? 1.5 : 1, modo: o.bocadillos });
+    const boc = new Bocadillo({ nombre: def.nombre, rol: def.rol, color, escala: obs.escala, modo: o.bocadillos });
     globos.add(boc.sprite);
     const a = {
       def, id: def.id, nombre: def.nombre, modelo, sombra, boc, color,
@@ -641,7 +646,7 @@ function* levantar(scene, layout, opciones = {}) {
   function decir(a, texto, op = {}) {
     if (!texto) return 0;
     a.boc.visible = visibleParaObs(a);
-    a.boc.mostrar(texto, op);
+    a.boc.afinar(obs.escala); a.boc.mostrar(texto, op);
     const dur = op.compacto ? a.boc.espera : a.boc.total / 34 + a.boc.espera;
     a.hablaHasta = reloj + (op.compacto ? 0 : a.boc.total / 34);
     if (!op.compacto && a.boc.visible) {
@@ -1148,7 +1153,7 @@ function* levantar(scene, layout, opciones = {}) {
       jug.ocupado = !!extra.ocupado;
       // quien mira: la cámara si se pasa (da también tamaño y altura a los bocadillos), si no el observador, si no el jugador
       const cam = extra.camara || null; let ob = extra.observador === undefined ? (jug.hay ? jug : null) : extra.observador;
-      obs.cam = cam?.isPerspectiveCamera ? cam : null; obs.escala = extra.escala || 1; obs.pitch = 0; obs.letreros = extra.letreros || null; obs.aviso = extra.aviso || null;
+      obs.cam = cam?.isPerspectiveCamera ? cam : null; obs.escala = extra.escala || globalThis.devicePixelRatio || 1; obs.pitch = 0; obs.letreros = extra.letreros || null; obs.aviso = extra.aviso || null;
       if (cam) {
         cam.getWorldPosition(tmp); obs.cx = tmp.x; obs.y = tmp.y; obs.cz = tmp.z; if (!extra.observador) { obs.x = tmp.x; obs.z = tmp.z; } else { obs.x = ob.x; obs.z = ob.z; }
         cam.getWorldDirection(tmp); obs.pitch = Math.asin(sujetar(tmp.y, -1, 1)); const l = Math.hypot(tmp.x, tmp.z) || 1; obs.fx = tmp.x / l; obs.fz = tmp.z / l; ob = obs;
@@ -1175,7 +1180,7 @@ function* levantar(scene, layout, opciones = {}) {
     llevar(id, x, z) { const a = agentes.find(q => q.id === id); if (!a) return false; if (a.percha) { a.percha = null; a.y = 0; } liberarPunto(a); a.previo = null; return irA(a, x, z, { tipo: 'paseo' }); },
     dispose() {
       for (const a of agentes) { try { a.modelo.dispose(); } catch {} a.boc.dispose(); a.sombra?.removeFromParent(); }
-      raiz.removeFromParent(); geoSombra.dispose(); matSombra.dispose(); voces?.dispose();
+      raiz.removeFromParent(); scene.userData.encima.delete(globos); geoSombra.dispose(); matSombra.dispose(); voces?.dispose();
       agentes.length = 0;
     },
   };
