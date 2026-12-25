@@ -8,7 +8,7 @@ de carga.
 
 - Build lista para servir: `/mnt/project-files/modulos/nave-unificada/` (entrada `index.html`).
 - Fuente: rama `claude/project-thread-by5xvo` de `KevinCLL/Malkev-page`, carpeta `malkevnia-unificada/`, con copia en
-  `/mnt/project-files/malkevnia-unificada/` (este README, `CONTRATO.md`, `construir.py`, `unificada/`, `datos/`, `qa/`, `humo/`).
+  `/mnt/project-files/malkevnia-unificada/` (este README, `CONTRATO.md`, `construir.py`, `unificada/`, `letras/`, `three/`, `datos/`, `qa/`, `humo/`).
 - Contrato para los módulos: [`CONTRATO.md`](CONTRATO.md).
 - En claude.ai: https://claude.ai/artifact/3vdhvDrH3BPtYg8g9Gxgx7 (qué versión hay y con qué ficheros, en `artefacto-publicado.json`).
 
@@ -16,7 +16,7 @@ de carga.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ index.html de la nave (nave-3d v4) · importmap three@0.160.0 (cdn.jsdelivr)  │
+│ index.html de la nave (nave-3d v4) · importmap: three 0.160.0, en three/     │
 │   ├─ unificada/estilo.css ............ estilo común (insertado por la build) │
 │   ├─ unificada/previo.js ............. antes de la nave: registro de audio,  │
 │   │                                    filmoteca real, destino del enlace,   │
@@ -39,7 +39,8 @@ La capa no modifica ningún fichero de la nave ni de los módulos en su sitio. L
 y son de tres clases: la hoja de estilo y `previo.js` detrás del importmap de `index.html`; los arreglos cortos de la lista
 `PARCHES` de `construir.py`, cada uno con su motivo; y los nombres y textos del canon (`/mnt/project-files/lore/aplicar.py`).
 Así la nave y cada módulo siguen evolucionando en su hilo y la versión unificada se rehace con un comando. Al construir hay que
-mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito un texto del canon) y «extensión omitida».
+mirar tres líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito un texto del canon), «extensión omitida» y «AVISO, parche
+sin sitio» (el módulo ha cambiado justo donde se le ponía un arreglo, y ese arreglo falta).
 
 ## Ficheros de `unificada/`
 
@@ -63,6 +64,8 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 | `listos.js` | Preguntar si un sombreador está listo nunca para la página (Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta), y todos quedan guardados en el disco para la próxima visita. |
 | `despedida.js` | Al cerrar un viaje, la tarjeta gráfica no se suelta en el acto: esa orden espera a que acabe todo lo que tenga en cola (0,2 s o más). Se apunta y se hace cuando la cola está vacía y el capitán quieto, hay un panel abierto o la página no se ve. |
 | `apagon.js` | Si la tarjeta gráfica se reinicia, o el móvil le quita el 3D a la página mientras se está en otra aplicación, la nave vuelve sola, pero antes se veía una pantalla negra sin explicación mientras se compilaba todo otra vez. Ahora la tapa la pantalla de carga de siempre. Si el navegador no devuelve el 3D, ofrece encender la nave desde cero en el mismo sitio. |
+| `entradas.js` | Las entradas del blog (`posts.json`), que al arrancar piden la bitácora y el ordenador de a bordo: se bajan una vez. |
+| `formas.js` | La caja de cantos redondos de Three.js y las copias de formas, que la nave repite miles de veces al cargar, con menos cuentas. Salen iguales bit a bit. Quien importa la de Three recibe esta por el mapa de módulos (`MAPA`, en `construir.py`). |
 | `ir.js` | `M.ir(enlace)`: ir a cualquier sitio desde fuera, esté como esté la nave. La web lo usa para cambiar de página sin volver a cargarla, y EMBARCAR cuando la dirección trae un destino. |
 | `siesta.js` | `M.dormir(si)`: la nave se queda cargada, sin pedir fotogramas ni sonar, mientras se lee otra página de la web. |
 | `compas.js` | En una pantalla de 240 Hz o más se dibuja uno de cada dos o tres pasos, unos 120 fotogramas por segundo y todos igual de largos. Sin él la tarjeta dibuja lo que da de sí, que casi nunca son 360, y el movimiento tiembla. Mide la pantalla en marcha, por si la ventana pasa de una a otra, y por debajo de unos 225 Hz no toca nada. `?tope=0` lo quita, para comparar. |
@@ -81,6 +84,13 @@ mirar dos líneas: «canon: … saltados» (si no es 0, un módulo ha reescrito 
 
 La nave se vive en solitario y en la pantalla: Malkev descartó el multijugador y la realidad virtual el 24 de diciembre
 de 2026, así que no viajan en la build ni tienen interruptor.
+
+## De qué depende
+
+De ningún otro servidor: Three.js va en `three/` (la 0.160.0, tal como la sirve jsDelivr) y las letras en `letras/` (Fontsource 6.0.0),
+cada una con su licencia. En claude.ai solo se garantizan las letras de unos pocos sitios, así que en el artefacto `construir.py` las
+cambia por esos mismos ficheros en jsDelivr. Si aun así falta una pieza sin la que la nave no arranca, o el navegador no puede con el 3D,
+la portada lo dice y deja reintentar (el guion está en `PARCHES`, no en un módulo, porque lo que falla es que los módulos no llegan).
 
 ## Construir y publicar
 
@@ -130,6 +140,10 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   (`MODO=superficie|atlas|paseo|universo|sistema|orbitas|vuelo`), `museos`, `intro`, `avisos` (móvil), `camarote`, `biblioteca`,
   `ordenador`, `recreativas`, `entradas`, `calidad` (cambio de nivel a bordo), `usarlo-todo` (`SALAS=maquinas,…`: usa todo lo que hay en una
   sala, con una foto de cada cosa, y mira que se cierre bien) y `paneles-de-viaje` (abre todos los paneles de un viaje, a cualquier tamaño).
+- `node humo/pronto.cjs URL`: pulsa EMBARCAR en cuanto se ve, con cinco conexiones distintas y con las letras sin contestar. El clic no se
+  puede perder.
+- `node humo/averia.cjs URL carpeta-de-fotos`: lo que dice la portada si falta una pieza, si el navegador no tiene 3D o si la conexión va muy
+  despacio, y que REINTENTAR arranca la nave cuando la pieza vuelve.
 - `node --test humo/calidad.test.mjs`: qué nivel se recuerda para cada equipo, sin navegador.
 - `node humo/compas.mjs`: a qué paso se dibuja en pantallas de 60 a 540 Hz, con la hora que baila, fotogramas que tardan y la ventana pasando de una a otra. También sin navegador.
 - Rendimiento: `dibujos` (quién dibuja en una sala), `estreno` (qué ve la tarjeta gráfica por primera vez al entrar en cada sala: con

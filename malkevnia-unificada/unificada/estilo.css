@@ -345,6 +345,7 @@ html .mn-close:focus-visible,html .mn-frame:focus-visible{outline:2px solid var(
 html .mk-salas{display:none}
 @media (max-width:700px){
   html .mn--expanded .mn-frame{overflow-y:auto}
+  html .mn--expanded .mn-svgwrap{flex:none}       /* encogido por la lista, el dibujo se salía de su sitio y tapaba el título, la leyenda y las primeras salas */
   html .mn--expanded .mn-legend{padding-bottom:10px}
   html .mn-overlay .mk-salas{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px 20px}
   html .mk-salas button{min-height:var(--toque);padding:8px 12px;text-align:left;font:600 14px/1.25 var(--f-body);color:var(--text);background:rgba(181,155,255,.07);border:1px solid var(--line);border-radius:12px;-webkit-tap-highlight-color:transparent}
@@ -389,6 +390,7 @@ html .mx-visor .mx-volver::before{content:'⟵'}
   html .pe-touch.pe-short .pe-brand{max-width:calc(100% - var(--pe-l) - var(--pe-r) - 470px)}
   html .pe-short .pe-cycle-h>*{letter-spacing:.02em}
   html .mx-apaisado .mx-cat-abrir>span{font-size:0}html .mx-apaisado .mx-tipo-i{font-size:13px}
+  html .mx-apaisado .mx-consola{grid-template-columns:minmax(0,2.3fr) minmax(0,1.2fr) repeat(3,minmax(0,.85fr))}      /* «Otra versión» necesita más sitio que los otros tres */
   html .mx-apaisado .mx-consola>button,html .mx-apaisado .mx-pestanas button{font-size:12.5px;letter-spacing:0}
 }
 /* universo y vuelo libre (vigilarVolver, hud.js): arriba a la derecha como los demás, y el panel de esa esquina baja un hueco */
@@ -549,6 +551,8 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 }
 @media (pointer:coarse) and (max-height:480px){
   html .smq:has(.smq-modo) .smq-avisos{top:calc(148px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:auto;width:calc(100vw - min(344px,50vw) - 48px - 2*env(safe-area-inset-right,0px))}
+  /* y los de la nave, debajo de esos: la palanca no está mientras se gira el volante */
+  html:has(.smq:not(.smq-ensayo)>.smq-modo) #mk-toasts{left:max(16px,env(safe-area-inset-left,0px));transform:none;justify-items:start;width:calc(100vw - min(344px,50vw) - 48px - 2*env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 }
 /* Sentado en la consola del capitán, fuera lo que tapa su pantalla: con el dedo no hacen falta ni la palanca, ni el reloj, ni el plano de las tabletas. Con el
    móvil tumbado, su ayuda cabe arriba, entre el nombre de la sala y los botones */
@@ -560,6 +564,8 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 @media (pointer:fine){html[data-mk-consola] #help{visibility:hidden}html[data-mk-consola] .mode-hint{bottom:18px}}
 /* en un museo, de pie, los botones de los hitos llegan a donde salen los avisos: van debajo */
 @media (max-width:640px) and (min-height:481px){html:has(#surf) #mk-toasts{bottom:calc(90px + env(safe-area-inset-bottom,0px))}}
+/* y con el móvil tumbado, a la izquierda de su lista */
+@media (max-width:720px) and (max-height:480px){html:has(#surf) #mk-toasts{left:max(16px,env(safe-area-inset-left,0px));transform:none;justify-items:start;width:calc(100vw - 286px);bottom:calc(64px + env(safe-area-inset-bottom,0px))}}
 /* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */
 @media (pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:480px){
   html #mini{display:none!important}               /* en línea: el módulo del plano lo vuelve a enseñar */

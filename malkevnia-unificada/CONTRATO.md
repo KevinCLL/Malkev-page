@@ -9,7 +9,7 @@ Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie t
 
 ## 1. Reglas básicas
 
-1. **Un solo Three.js.** Módulo ES que importa `three` y `three/addons/...` por import map (`three@0.160.0` de cdn.jsdelivr.net). Nunca una URL de Three.js propia. Si el módulo no importa Three.js, que lo reciba como parámetro (`THREE`).
+1. **Un solo Three.js.** Módulo ES que importa `three` y `three/addons/...` por import map. Es la 0.160.0 y va dentro de la nave, en `three/`: de `three/addons/` solo están las piezas que se usan, y si un módulo pide otra, `construir.py` lo dice y hay que añadirla, con las que ella importe. Nunca una URL de Three.js propia. Si el módulo no importa Three.js, que lo reciba como parámetro (`THREE`).
 2. **Un solo renderer y un solo bucle en la nave.** Dentro de la nave, nada de `new WebGLRenderer` ni `requestAnimationFrame` propio: usa `M.onFrame((t, dt) => …)`. Solo los modos a pantalla completa (sección 5) pueden tener renderer propio, y deben liberarlo al salir (`renderer.dispose()` + `renderer.forceContextLoss()`).
 3. **Un solo audio.** No crees `AudioContext`. Usa `M.audio.context()` y conecta tus fuentes a `M.audio.bus('efectos' | 'musica' | 'ambiente')`. Si `M.audio` no existe (pruebas sueltas), crea el tuyo como ahora.
 4. **Teclado.** No captures teclas globales mientras tu módulo no esté activo. Para una UI propia (ficha, juego, terminal) llama a `M.suspend()` al abrir y `M.resume()` al cerrar: la nave deja de mover al jugador y suelta el pointer lock.

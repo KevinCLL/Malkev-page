@@ -632,7 +632,7 @@ async function ejecutarPerfil(nombre, resultados) {
       if (!/^https?:/.test(u)) return;
       R.red.total++;
       if (/\/three\.module(\.min)?\.js(?:[?#]|$)/.test(u)) R.three.peticiones.push({ url: u, fase });
-      const v = u.match(/\/three@([^/]+)\//) || (/\/three\.module(\.min)?\.js/.test(u) ? [null, '(sin versión en la URL)'] : null);
+      const v = u.match(/\/three@([^/]+)\//);   // la nuestra va en three/, sin versión en la dirección: la dice ella misma (window.__THREE__)
       if (v && !R.three.versiones.includes(v[1])) R.three.versiones.push(v[1]);
     });
     page.on('requestfailed', (q) => { const u = q.url(); if (/^https?:/.test(u)) R.red.fallos.push({ url: u, error: q.failure()?.errorText || '?', tipo: q.resourceType(), fase }); });
@@ -847,7 +847,7 @@ function analizar(R) {
   const T3 = R.three;
   if (C.malkevniaOk) {
     if (T3.peticiones.length !== 1) add('three', 'FALLO', 3, `three.module.js se pide ${T3.peticiones.length} veces: ${T3.peticiones.map((p) => rutaCorta(p.url)).join(' · ') || '—'}`);
-    else if (!/three@0\.160\.0\//.test(T3.peticiones[0].url)) add('three', 'FALLO', 3, `three.module.js no es three@0.160.0: ${rutaCorta(T3.peticiones[0].url)}`);
+    else if (T3.revision !== '160') add('three', 'FALLO', 3, `Three.js no es la 0.160.0, sino la revisión ${T3.revision}: ${rutaCorta(T3.peticiones[0].url)}`);
     const otras = T3.versiones.filter((v) => v !== '0.160.0');
     if (otras.length) add('three', 'FALLO', 3, `Se cargan otras versiones de three: ${otras.join(', ')}`);
     if (T3.avisoMultiples.length) add('three', 'FALLO', 3, `Aviso «Multiple instances of Three.js» (${T3.avisoMultiples.length}× · ${[...new Set(T3.avisoMultiples.map((a) => a.fase))].join(', ')})`);

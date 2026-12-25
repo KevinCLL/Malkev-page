@@ -247,6 +247,32 @@ PARCHES = [
      '<div class="row"><button class="btn" id="go">EMBARCAR</button></div>\n    <script>/* El botón se ve antes de que lleguen los módulos. Quien lo pulsa entonces no pierde el clic: lo recoge vigilarEmbarque (unificada/arranque.js) */\n'
      "    { const b = document.getElementById('go'); b.addEventListener('click', b.mkPronto = () => { b.mkRotulo ??= b.textContent; b.setAttribute('aria-busy', 'true'); b.textContent = 'Preparando la nave · 0 %'; }); }</script>\n",
      'quien pulsa EMBARCAR nada más verlo no pierde el clic'),
+    ('integracion.js', "await B.loadPosts(M('modulos/bitacora/posts.json'))", "await B.loadPosts(await (await load('unificada/entradas.js')).entradas())",
+     'las entradas del blog se bajan una vez: las pide también el ordenador de a bordo'),
+    ('index.html', '    <div id="loadStatus" aria-live="polite">Encendiendo sistemas de a bordo…</div>\n',
+     """    <script>
+    /* Si falta una pieza sin la que la nave no arranca, o el navegador no puede con el 3D, la portada lo dice. Va aquí y no en un módulo porque lo que falla es que los módulos no llegan. */
+    {
+      const QUE = {
+        pieza: ['Falta una pieza de la nave.', ' No ha llegado todo lo que necesita para arrancar. Suele ser cosa de la conexión: prueba otra vez dentro de un momento.'],
+        sin3d: ['Este navegador no puede dibujar la nave.', ' Tiene apagado el 3D. En un ordenador se enciende en los ajustes del navegador, en «Sistema», con la aceleración por gráficos. Si ya está encendida, prueba con otro navegador.'],
+      };
+      const $ = s => document.querySelector(s), nota = setTimeout(() => { if (!window.Malkevnia) $('#loadStatus').textContent = 'La conexión va despacio: la nave sigue llegando…'; }, 15000);
+      const averia = motivo => {
+        if (window.Malkevnia) return;          // la nave ya está montada: es otra cosa
+        removeEventListener('error', mirar, true); clearTimeout(nota);
+        const [que, y] = QUE[motivo], p = $('#start .card p'), viejo = $('#go'), boton = viejo.cloneNode(), b = document.createElement('b');
+        b.textContent = que; b.style.color = 'var(--text)'; p.setAttribute('role', 'alert'); p.replaceChildren(b, y);
+        for (const s of ['#ctrls', '#loadStatus', '#mk-carga', '#mk-carga-lista']) $(s)?.remove();
+        boton.removeAttribute('aria-busy'); boton.textContent = 'REINTENTAR'; boton.onclick = () => location.reload(); viejo.replaceWith(boton);
+      };
+      const mirar = e => { if (e.target?.matches?.('script[type=module]:not([src]), script[src^="unificada/"]')) averia('pieza'); else if (/WebGL context/.test(e.message)) averia('sin3d'); };
+      addEventListener('error', mirar, true);
+    }
+    </script>
+    <div id="loadStatus" aria-live="polite">Encendiendo sistemas de a bordo…</div>
+""",
+     'si la nave no puede arrancar, la portada lo dice y deja reintentar'),
     # Un móvil de 640 px de ancho tumbado no es uno de pie: la ficha va al lado, como en los más anchos. Abajo tapaba media pieza, y su botón quedaba cortado.
     ('modulos/camarote/camarote.js', "const estrecho = () => innerWidth <= 640 ||", "const estrecho = () => innerWidth <= 640 && innerHeight > 480 ||", 'la pieza en la mano, al lado de su ficha'),
     ('modulos/camarote/camarote.js', "@media (max-width:640px){.cmr-ficha{top:auto;", "@media (max-width:640px) and (min-height:481px){.cmr-ficha{top:auto;", 'la ficha, al lado de la pieza'),
@@ -259,7 +285,7 @@ PARCHES = [
      'En una pantalla de 240 Hz o más se dibuja uno de cada dos o tres pasos (unificada/compas.js), y el panel decía que era de 120 Hz.'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
-# De dónde son las letras de letras/, fichero a fichero. En claude.ai solo se garantizan las de unos pocos sitios: allí salen de jsDelivr, de donde ya viene three.
+# De dónde son las letras de letras/, fichero a fichero. En claude.ai solo se garantizan las de unos pocos sitios: allí salen de jsDelivr.
 LETRAS = 'https://cdn.jsdelivr.net/npm/@fontsource{}/{}@6.0.0/files/{}'
 
 
@@ -313,7 +339,8 @@ def importaciones_rotas(entrada: Path, vistas=None) -> list:
         return []
     texto = re.sub(r'/\*.*?\*/', '', entrada.read_text(encoding='utf-8', errors='replace'), flags=re.S)
     texto = re.sub(r'^\s*//.*$', '', texto, flags=re.M)
-    rotas = []
+    # las piezas de Three.js que no estén en three/: hay que bajarlas de jsDelivr, con lo que importen ellas
+    rotas = [AQUI / 'three' / 'jsm' / x for x in re.findall(r"""['"]three/addons/([\w./-]+\.js)['"]""", texto) if not (AQUI / 'three' / 'jsm' / x).is_file()]
     for m in RELATIVA.finditer(texto):
         rel = m.group(2).split('?')[0].split('#')[0]
         destino = (entrada.parent / rel).resolve()
@@ -328,15 +355,36 @@ def importaciones_rotas(entrada: Path, vistas=None) -> list:
     return rotas
 
 
-def poner_parches(dist: Path, reg: dict):
-    """Pone los PARCHES que encajen. Se llama dos veces (con los módulos recién copiados y tras el canon, que cambia
-    textos), así que un parche ya puesto no se repite."""
-    for fich, mal, bien, motivo in PARCHES:
+def poner_parches(dist: Path, reg: dict) -> set:
+    """Pone los PARCHES que encajen y devuelve cuáles. Se llama dos veces (con los módulos recién copiados y tras el canon,
+    que cambia textos), así que un parche ya puesto no se repite."""
+    puestos = set()
+    for n, (fich, mal, bien, motivo) in enumerate(PARCHES):
         f = dist / fich
         if f.exists() and mal in (t := f.read_text(encoding='utf-8')) and bien not in t:
             f.write_text(t.replace(mal, bien), encoding='utf-8')
             reg.setdefault('parches', []).append(fich)
+            puestos.add(n)
             print(f'  parche en {fich}: {motivo}')
+    return puestos
+
+
+def parches_perdidos(dist: Path, puestos: set) -> list:
+    """Los que no han encontrado su texto: el módulo ha cambiado. Sin este aviso, lo que arreglaban volvía a estropearse sin dar ningún error."""
+    perdidos = [n for n in range(len(PARCHES)) if n not in puestos]
+    for n in perdidos:
+        fich, _, bien, motivo = PARCHES[n]
+        f = dist / fich
+        ya = f.exists() and bien in f.read_text(encoding='utf-8')
+        print(f'  AVISO, parche {"que ya trae el módulo" if ya else "sin sitio"} en {fich}: {motivo}')
+    return [f'{PARCHES[n][0]}: {PARCHES[n][3]}' for n in perdidos]
+
+
+# Qué fichero recibe quien importa cada cosa. Three.js va con la nave, en three/ (la 0.160.0, tal como la sirve jsDelivr): si aquel servidor
+# no contestaba, no arrancaba. La caja de cantos redondos es la de la capa, hecha con menos cuentas: sale idéntica.
+MAPA = {'three': './three/build/three.module.js',
+        'three/addons/geometries/RoundedBoxGeometry.js': './unificada/formas.js',
+        'three/addons/': './three/jsm/'}
 
 
 def parchear_index(html: str) -> str:
@@ -349,7 +397,7 @@ def parchear_index(html: str) -> str:
         sys.exit('index.html de la nave sin importmap: no sé dónde insertar la capa')
     insercion = (f'\n{marca}\n<link rel="stylesheet" href="unificada/estilo.css">\n'
                  '<script type="module" src="unificada/previo.js"></script>\n')
-    html = html[:m.end()] + insercion + html[m.end():]
+    html = html[:m.start()] + f'<script type="importmap">\n{json.dumps({"imports": MAPA}, separators=(",", ":"))}\n</script>' + insercion + html[m.end():]
     # documento completo para servirlo fuera del visor de Artifacts (sin modo quirks)
     if not re.match(r'\s*<!doctype', html, re.I):
         cabeza = '<!doctype html>\n<html lang="es">\n'
@@ -377,12 +425,6 @@ def poner_portada(html: str, ext: str, css: str) -> str:
 
 
 ESTATICO = re.compile(r"""(?:^|[;}\s])(?:import|export)\s*(?:[\w$*{][^'"()`;]*?\bfrom\s*)?(['"])([^'"\n]+)\1""", re.M)
-# lo que importa por dentro cada pieza de Three que se usa (están en la CDN y desde aquí no se pueden seguir)
-DENTRO_DE_THREE = {
-    'postprocessing/EffectComposer.js': ['shaders/CopyShader.js', 'postprocessing/ShaderPass.js', 'postprocessing/MaskPass.js', 'postprocessing/Pass.js'],
-    'postprocessing/UnrealBloomPass.js': ['shaders/LuminosityHighPassShader.js'],
-    'postprocessing/OutputPass.js': ['shaders/OutputShader.js'],
-}
 
 
 def poner_precargas(dist: Path, extensiones: list) -> int:
@@ -401,6 +443,12 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
             return True
         return False
 
+    def donde(f, e):
+        """A qué fichero de la build lleva lo que importa f, por su ruta o por el mapa de módulos."""
+        larga = next((k for k in mapa if k.endswith('/') and e.startswith(k)), None)
+        r = os.path.join(os.path.dirname(f), e.split('?')[0]) if e.startswith('.') else mapa[e] if e in mapa else mapa[larga] + e[len(larga):] if larga else None
+        return os.path.normpath(r) if r and (dist / r).is_file() else None
+
     def seguir(raices, baja):
         cola = [r for r in raices if (dist / r).is_file()]
         for r in cola:
@@ -409,28 +457,19 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
             f = cola.pop(0)
             t = re.sub(r'^\s*//.*$', '', re.sub(r'/\*.*?\*/', '', (dist / f).read_text(encoding='utf-8', errors='replace'), flags=re.S), flags=re.M)
             for _, e in ESTATICO.findall(t):
-                if e.startswith('.'):
-                    d = os.path.normpath(os.path.join(os.path.dirname(f), e.split('?')[0]))
-                    if (dist / d).is_file() and pedir(d, baja):
-                        cola.append(d)
-                elif e == 'three':
-                    pedir(mapa['three'], baja)
-                elif e.startswith('three/addons/'):
-                    corto = e[len('three/addons/'):]
-                    for c in [corto, *DENTRO_DE_THREE.get(corto, [])]:
-                        pedir(mapa['three/addons/'] + c, baja)
+                d = donde(f, e)
+                if d and pedir(d, baja):
+                    cola.append(d)
 
-    pedir(mapa['three'], False)
-    for c in ('postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'):
-        for d in [c, *DENTRO_DE_THREE.get(c, [])]:
-            pedir(mapa['three/addons/'] + d, False)
+    addons = [mapa['three/addons/'] + f'postprocessing/{x}.js' for x in ('EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass')]
+    seguir([os.path.normpath(r) for r in (mapa['three'], *addons)], False)
     nave = (dist / 'integracion.js').read_text(encoding='utf-8')
     suyos = [x for x in re.findall(r"load\('([^']+\.js)'\)", nave.split('const STEPS')[0]) if 'controles-moviles' not in x]
     seguir(['unificada/previo.js', 'modulos/rendimiento/rendimiento.js', 'integracion.js', *suyos, 'unificada/capa.js'], False)
     ext = (dist / 'unificada' / 'extensiones.js').read_text(encoding='utf-8')
     entradas = [os.path.normpath(os.path.join('unificada', e)) for ln in ext.splitlines() if not ln.strip().startswith('//') for e in re.findall(r"entrada:\s*'([^']+)'", ln)]
     seguir(entradas, True)
-    pedir(mapa['three/addons/'] + 'objects/Reflector.js', True)   # lo importa el espejo del cuerpo a media carga, y en Windows tardaba de 7 a 9 s en llegar
+    seguir(['three/jsm/objects/Reflector.js'], True)   # lo importa el espejo del cuerpo a media carga, y en Windows tardaba de 7 a 9 s en llegar
     seguir(['unificada/horno/luz.js'], True)          # la luz rebotada y las fotos de los reflejos, ya hechas
     lineas = ''.join(f'<link rel="modulepreload" href="{r}"{" fetchpriority=" + chr(34) + "low" + chr(34) if baja else ""}>\n' for r, baja in orden)
     html = html[:m.end()] + '\n<!-- módulos del arranque, pedidos de golpe (construir.py) -->\n' + lineas.rstrip('\n') + html[m.end():]
@@ -438,18 +477,56 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
     return len(orden)
 
 
+# Los ficheros que al cargar usan más de la mitad de lo que traen. Los mide `carga/uso.mjs` (rama claude/project-thread-4ptda8).
+CON_PISTA = {
+    '.': 'integracion',
+    'modulos/bitacora': 'bitacora',
+    'modulos/camarote': 'camarote montaje',
+    'modulos/civilizaciones': 'civilizaciones',
+    'modulos/cuerpo-fps': 'cuerpo-fps montaje vestidor',
+    'modulos/iluminacion': 'comun guardado iluminacion luces montaje motor nave pantalla parches plano postproceso reflejos sombras volumetricos',
+    'modulos/kallax-3d': 'kallax-3d',
+    'modulos/libreria-3d': 'libreria-3d montaje',
+    'modulos/logros': 'logros-malkevnia maqueta montaje vitrina',
+    'modulos/mapa-nave': 'mapa-nave',
+    'modulos/orbitas': 'almanaque cuerpos holograma kepler mapa montaje secular',
+    'modulos/paseo-espacial': 'astronauta esclusa guante',
+    'modulos/planetas-procedurales': 'nombres planetas',
+    'modulos/recreativas': 'decorado ensayo piezas sala-recreativa',
+    'modulos/rendimiento': 'rendimiento',
+    'modulos/sala-cine': 'filmoteca sala-cine',
+    'modulos/sala-maquinas': 'acabados comun detalle distribucion fluidos interfaz luces maquinaria montaje paneles pantallas reactor sala-maquinas simulacion',
+    'modulos/sistemas-estelares': 'montaje',
+    'modulos/tripulacion': 'montaje',
+    'modulos/tripulacion/modelos': 'gato hologramas robots',
+    'unificada': 'adelanto arranque audio capa compas diagnostico enlaces estreno formas grabadora horno hud lienzos listos muestras paneles pausa retoques sano trazos visibilidad',
+}
+
+
+def poner_pista(dist: Path) -> int:
+    """Chrome compila cada función la primera vez que se llama, y mientras tanto la página espera. Con esta línea al principio de un fichero
+    las compila todas en otro hilo, según lo va recibiendo. En los que se usan poco no se pone: sería compilar de más. Los demás
+    navegadores la leen como un comentario."""
+    n = 0
+    for carpeta, nombres in CON_PISTA.items():
+        for nombre in nombres.split():
+            f = dist / carpeta / f'{nombre}.js'
+            if f.is_file():
+                f.write_text('//# allFunctionsCalledOnLoad\n' + f.read_text(encoding='utf-8'), encoding='utf-8')
+                n += 1
+    return n
+
+
 DATOS_AL_DIA = """// Generado por construir.py: los juegos, de la lista del módulo; las entradas, de la bitácora (posts.json), para que lo último
 // que se publique en la web también salga en la consola. Si no se puede leer, vale la lista que trae el módulo.
 import { games, posts as fijas } from './datos-base.js';
+import { entradas } from '../../unificada/entradas.js';
 let posts = fijas;
 try {
-  const r = await fetch(new URL('../bitacora/posts.json', import.meta.url));
-  if (r.ok) {
-    const j = await r.json(), extracto = new Map(fijas.map(p => [p.u, p.r]));
-    const ruta = u => { const x = new URL(u, 'https://malkevnia.com'); return x.pathname + x.search + x.hash; };   // la consola le pone delante su dominio
-    const l = (j.posts || j).filter(p => p?.title && p?.date && p?.url).map(p => { const u = ruta(p.url); return { f: String(p.date).slice(0, 10), t: p.title, u, r: extracto.get(u) || p.description || '', g: p.tags || [] }; });
-    if (l.length) posts = l;
-  }
+  const j = await entradas(), extracto = new Map(fijas.map(p => [p.u, p.r]));
+  const ruta = u => { const x = new URL(u, 'https://malkevnia.com'); return x.pathname + x.search + x.hash; };   // la consola le pone delante su dominio
+  const l = (j.posts || j).filter(p => p?.title && p?.date && p?.url).map(p => { const u = ruta(p.url); return { f: String(p.date).slice(0, 10), t: p.title, u, r: extracto.get(u) || p.description || '', g: p.tags || [] }; });
+  if (l.length) posts = l;
 } catch (e) { console.warn('ordenador: se queda con las entradas de reserva', e); }
 export { games, posts };
 export default { games, posts };
@@ -506,7 +583,7 @@ def main():
             shutil.rmtree(dist / 'modulos' / m.name, ignore_errors=True)
             reg['piezas'].pop(m.name, None)
 
-    poner_parches(dist, reg)
+    puestos = poner_parches(dist, reg)
 
     # 3. capa unificada y datos
     for carpeta in ('unificada', 'datos'):
@@ -532,7 +609,8 @@ def main():
         puente = '// Generado por construir.py: sin filmoteca real, la sala usa la de ejemplo.\nexport const FILMOTECA = null;\nexport const CINE = null;\n'
     (dist / 'datos' / 'filmoteca.js').write_text(puente, encoding='utf-8')
 
-    shutil.copytree(AQUI / 'letras', dist / 'letras')
+    for carpeta in ('letras', 'three'):
+        shutil.copytree(AQUI / carpeta, dist / carpeta)
 
     # extensiones sin fichero o a medio subir (otro hilo trabajando): fuera de la lista, sin error en la carga
     ext = dist / 'unificada' / 'extensiones.js'
@@ -576,7 +654,8 @@ def main():
         r = subprocess.run([sys.executable, str(canon), str(dist)], capture_output=True, text=True)
         print((r.stdout or '').rstrip() + (f'\n  AVISO, el canon no se ha podido poner: {r.stderr.strip()[-400:]}' if r.returncode else ''))
         reg['canon'] = ((r.stdout or '').splitlines() or ['sin aplicar'])[0]
-        poner_parches(dist, reg)
+        puestos |= poner_parches(dist, reg)
+    reg['parches_perdidos'] = parches_perdidos(dist, puestos)
 
     # el ordenador de a bordo lee la bitácora de posts.json, que en la web sale de la base de datos; su lista fija queda de reserva
     datos = dist / 'modulos' / 'ordenador-abordo' / 'datos-malkevnia.js'
@@ -588,6 +667,7 @@ def main():
     idx.write_text(poner_portada(idx.read_text(encoding='utf-8'), ext.read_text(encoding='utf-8'), (dist / 'unificada' / 'estilo.css').read_text(encoding='utf-8')), encoding='utf-8')
     if not a.sin_precargas:
         reg['precargas'] = poner_precargas(dist, reg['extensiones'])
+    reg['con_pista'] = poner_pista(dist)
 
     # 4 quater. la huella del código: con ella recuerda la nave qué paneles ha ensayado ya (unificada/paneles.js). Si cambia algo, los ensaya otra vez
     pan = dist / 'unificada' / 'paneles.js'
@@ -615,7 +695,7 @@ def main():
         for f in ('CONTRATO.md', 'README.md', 'construir.py'):
             if (AQUI / f).exists():
                 shutil.copy2(AQUI / f, fuente / f)
-        for carpeta in ('unificada', 'letras', 'datos', 'qa', 'humo'):
+        for carpeta in ('unificada', 'letras', 'three', 'datos', 'qa', 'humo'):
             if (AQUI / carpeta).exists():
                 if (fuente / carpeta).exists():
                     shutil.rmtree(fuente / carpeta)
