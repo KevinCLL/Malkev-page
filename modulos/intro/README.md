@@ -79,8 +79,8 @@ const intro = playIntro(canvas, { onFinished: ({ saltada }) => mostrarElPuente()
 destaparla. `prepararIntro` es lo mismo sin arrancar: carga todo y espera a `intro.start()`.
 
 Opciones principales: `container`, `audio` (`true`, `false`, `{ context, destino, volumen }` o una función que lo devuelve al
-arrancar), `sonido` (interruptor externo), `calidad` (`'alta' | 'media' | 'baja' | 'auto'`), `nave` (URL de `ship.js` o función
-`createShip`), `saltar`, `colorFundido`, `fundidoSalida`, `movimientoReducido`, `textos`, `i18n`, `zIndex`, `renderer`,
+arrancar), `sonido` (interruptor externo), `calidad` (`'alta' | 'media' | 'baja' | 'auto'`), `nave` (URL de `ship.js`, del que usa
+`createShipPorPartes` si lo trae, o una función como `createShip`, que puede devolver una promesa), `saltar`, `colorFundido`, `fundidoSalida`, `movimientoReducido`, `textos`, `i18n`, `zIndex`, `renderer`,
 `escala` (fija la resolución, de 0,5 a 1, para capturas), `onProgress(p, texto)`, `onStart`, `onCue(nombre)`.
 
 Controlador: `ready`, `finished` (promesas), `state`, `time`, `duration`, `calidad`, `resolucion`, `start()`, `skip()`,
@@ -122,10 +122,16 @@ Con «reducir movimiento» activado en el sistema sale una versión corta de 14 
 - `alta`: bloom, rayos de luz y supermuestreo (hasta 3,7 millones de píxeles); `media`: menos resolución, nubes y polvo;
   `baja`: sin bloom ni rayos (hasta 1,1 millones de píxeles). `alta` y `media` alisan los bordes con FXAA si la pantalla no es
   de alta densidad. En la nave manda `M.calidad()` y, si aún no existe, lo que diga el módulo de rendimiento.
-- Todo se compila y se ensaya antes de empezar, así que no hay tirones a mitad de plano. En ese ensayo se cronometra el plano
-  más pesado: si no cabe en 12 ms, la cinemática empieza ya con menos resolución. Durante la película se ajusta sola.
+- Todo se compila y se ensaya antes de empezar, así que no hay tirones a mitad de plano. Primero se construye todo, luego se piden
+  de una vez todos los sombreadores (también los del entorno y los del posproceso) y no se dibuja nada hasta que la tarjeta los
+  tiene hechos. La página no se para: se puede preparar mientras carga lo demás.
+- También se prepara con la pestaña de fondo o con la nave dormida detrás de otra página, donde no llega ningún fotograma.
+- Con `calidad: 'alta'` dicha desde fuera (la nave ha reconocido la tarjeta) empieza a resolución completa. Si no, en el ensayo se
+  cronometra el plano más pesado y, si no cabe en 12 ms, empieza ya con menos. Durante la película se ajusta sola en los dos casos.
 - El reloj es el de la música: si un equipo va muy justo se saltan fotogramas, pero imagen y sonido siguen juntos.
 - Al terminar libera su contexto WebGL, geometrías y texturas. Sin WebGL sale una versión solo con textos.
 
-Trampas para quien toque esto: los programas de Three.js dependen del destino de dibujo (hay que compilar con el búfer del
-posproceso puesto, no con la pantalla) y el multimuestreo no alisa bordes con luces muy intensas (de ahí el supermuestreo).
+Trampas para quien toque esto: los programas de Three.js dependen del destino de dibujo y del mapa de entorno. Por eso se piden con
+un fotograma en falso (`pedirProgramas`), que pasa por todo cambiando `render` por `compile`, y con un hueco del tamaño del entorno.
+Si después de `programasHechos` se compila alguno más, algo de eso ha cambiado: cuenta las llamadas a `linkProgram`. Y el
+multimuestreo no alisa bordes con luces muy intensas (de ahí el supermuestreo).

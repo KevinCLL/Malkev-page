@@ -47,7 +47,10 @@ const TEXTOS = {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
-const esperaFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+// Suelta la página un instante. Con un MessageChannel no se pierde el tiempo que se pierde encadenando relojes.
+const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+// Espera al siguiente fotograma. Con la pestaña de fondo, o con la nave dormida detrás de otra página, no llega ninguno: entonces basta con un respiro.
+const esperaFrame = () => (document.hidden ? respiro() : new Promise((r) => { const t = setTimeout(r, 400); requestAnimationFrame(() => { clearTimeout(t); r(); }); }));
 function azar(semilla) {   // mulberry32
   let a = semilla >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -239,6 +242,7 @@ export function crearCielo(scene, opciones = {}) {
 
 // ============================================================ textura de nubes (se genera una vez en la GPU)
 // 4 canales repetibles: R nubes, G filamentos, B remolinos (dominio deformado), A masas grandes.
+// Devuelve el hueco ya listo para los materiales; `pintar()` lo llena, y `soltar()` tira lo que solo hacía falta para eso.
 function texturaNubes(renderer, lado = 512) {
   const rt = new THREE.WebGLRenderTarget(lado, lado, { depthBuffer: false });
   rt.texture.wrapS = rt.texture.wrapT = THREE.RepeatWrapping;
@@ -269,12 +273,17 @@ function texturaNubes(renderer, lado = 512) {
     depthTest: false, depthWrite: false,
   });
   const quad = new FullScreenQuad(mat);
-  const prev = renderer.getRenderTarget();
-  renderer.setRenderTarget(rt);
-  quad.render(renderer);
-  renderer.setRenderTarget(prev);
-  quad.dispose(); mat.dispose();
-  return rt;
+  return {
+    texture: rt.texture,
+    pintar() {
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(rt);
+      quad.render(renderer);
+      renderer.setRenderTarget(prev);
+    },
+    soltar() { quad.dispose(); mat.dispose(); },
+    dispose() { rt.dispose(); },
+  };
 }
 
 // ============================================================ nebulosa volumétrica (billboards instanciados y ordenados)
@@ -447,8 +456,8 @@ async function cargarNave(opcion) {
   for (const url of candidatos) {
     try {
       const mod = await import(/* @vite-ignore */ url);
-      const fn = mod.default || mod.createShip;
-      if (typeof fn === 'function') return fn(THREE);
+      const fn = mod.createShipPorPartes || mod.default || mod.createShip;   // por partes no para la página
+      if (typeof fn === 'function') return await fn(THREE);
     } catch (e) { console.warn('[intro] no se pudo cargar la nave de', url, e?.message || e); }
   }
   return naveDeReserva();
@@ -921,6 +930,7 @@ export function playIntro(canvas, opciones = {}) {
   const TT = reducido ? TIEMPOS_CORTOS : TIEMPOS;
   const calidad = detectarCalidad(o.calidad);
   const Q = CALIDADES[calidad];
+  const conocida = calidad === 'alta' && o.calidad === 'alta';   // la nave ha reconocido la tarjeta y le sobra: no hace falta cronometrarla
   const i18n = o.i18n || window.Malkevnia?.i18n;
   const txt = (k, vars) => {
     let s = TEXTOS[k] ?? k;
@@ -946,7 +956,7 @@ export function playIntro(canvas, opciones = {}) {
   let escena = null, camara = null, fondo = null, camFondo = null, cielo = null, nebulosa = null, polvo = null, nave = null, sol = null, entorno = null, texNubes = null;
   let capa = null, musica = null, coreo = null, ro = null;
   let raf = 0, tAnterior = 0, T = 0, pausado = false, saliendo = false, enSalto = false, ultimoCue = '', terminado = false;
-  let escalaRes = 1, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
+  let escalaRes = 1, techoRes = 1, subida = 0, costePlano = 0, muestrasFrame = 0, sumaFrame = 0, tMueve = 0, offSonido = null;
   const estadoRenderer = {};
   const vPos = new THREE.Vector3(), vObj = new THREE.Vector3(), vTmp = new THREE.Vector3(), vMotor = new THREE.Vector3(0, 0, 6.2), eNave = new THREE.Euler();
 
@@ -1031,22 +1041,45 @@ export function playIntro(canvas, opciones = {}) {
     const banda = ratio > 1.15 ? Math.min(h * 0.11, Math.max(0, (h - w / 2.39) / 2)) : 0;
     capa.raiz.style.setProperty('--mki-banda', `${Math.round(banda)}px`);
   }
-  // Cronometra un plano pesado ya compilado (readPixels espera a la tarjeta gráfica) y, si no llega a 60 fps, empieza con menos
-  // resolución. Así no se ven tirones mientras el ajuste continuo del bucle encuentra su sitio.
-  function ajustarResolucion() {
+  /** Pide a la tarjeta gráfica los programas de lo que pintaría `dibujar`, sin pintar nada ni esperarla. */
+  const sujetos = [];
+  function pedirProgramas(dibujar) {
+    const pintar = renderer.render;
+    renderer.render = (cosa, cam) => {
+      // PMREMGenerator tira su material de fondo al acabar, y se llevaría el programa recién pedido: una copia lo sujeta hasta que haga falta
+      if (cosa.material?.name === 'PMREM.Background') { cosa = new THREE.Mesh(cosa.geometry, cosa.material.clone()); sujetos.push(cosa.material); }
+      renderer.compile(cosa, cam);
+    };
+    try { dibujar(); } finally { renderer.render = pintar; }
+  }
+  /** Se cumple cuando la tarjeta tiene hechos todos los programas pedidos. Usar uno antes de tiempo para la página hasta que los acabe todos. */
+  const programasHechos = (tope = 30000) => new Promise((r) => {
+    const fin = performance.now() + tope;
+    (function mira() { if (terminado || performance.now() > fin || renderer.info.programs.every((p) => p.isReady())) r(); else setTimeout(mira, 20); })();
+  });
+  /** Se cumple cuando la tarjeta ha acabado todo lo que se le ha mandado, sin parar la página mientras. Da los ms que ha tardado. */
+  async function tarjetaAlDia({ fino = false } = {}) {
+    const gl = renderer.getContext(), t0 = performance.now(), aviso = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!aviso) return 0;
+    gl.flush();
+    do await (fino ? respiro() : new Promise((r) => setTimeout(r, 5))); while (!terminado && performance.now() - t0 < 5000 && gl.clientWaitSync(aviso, 0, 0) === gl.TIMEOUT_EXPIRED);
+    if (!terminado) gl.deleteSync(aviso);
+    return performance.now() - t0;
+  }
+  // Cronometra un plano pesado ya compilado y, si no llega a 60 fps, empieza con menos resolución. Así no se ven tirones mientras el
+  // ajuste continuo del bucle encuentra su sitio. Una tarjeta potente que está en reposo va despacio y engaña, así que si la nave ya
+  // la ha reconocido no se cronometra.
+  async function ajustarResolucion() {
     if (o.escala) { escalaRes = o.escala; redimensionar(); return; }
-    try {
-      const gl = renderer.getContext(), px = new Uint8Array(4);
-      let ms = Infinity;
-      for (let i = 0; i < 3 && (i < 2 || ms < 60); i++) {
-        const t0 = performance.now();
-        composer.render();
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        ms = Math.min(ms, performance.now() - t0);
-      }
-      costePlano = ms;
-      if (ms > 12) { escalaRes = clamp(Math.sqrt(12 / ms), 0.5, 1); redimensionar(); }
-    } catch { /* se queda a resolución completa */ }
+    if (conocida) return;
+    let ms = Infinity;
+    for (let i = 0; i < 3 && (i < 2 || ms < 60); i++) {
+      await tarjetaAlDia(); if (terminado) return;
+      composer.render();
+      ms = Math.min(ms, await tarjetaAlDia({ fino: true })); if (terminado) return;
+    }
+    costePlano = ms;
+    if (ms > 12) { escalaRes = clamp(Math.sqrt(12 / ms), 0.5, 1); redimensionar(); }
   }
   // FOV vertical que mantiene el encuadre horizontal en pantallas estrechas
   const fovPara = (vfov, aspecto) => {
@@ -1111,20 +1144,17 @@ export function playIntro(canvas, opciones = {}) {
     await esperaFrame();
     nave = await cargarNave(o.nave);
     escena.add(nave.object);
+    if (terminado) return 'ok';
     progreso(0.7, 'Puliendo el casco…');
     await esperaFrame();
 
-    if (Q.entorno) {
-      try {
-        const pm = new THREE.PMREMGenerator(renderer);
-        cielo.brillo.lookAt(0, 0, 0);
-        cielo.uSol.uI.value = 0.2;
-        entorno = pm.fromScene(fondo, 0, 1, 3000);
-        cielo.uSol.uI.value = 0.72;
-        escena.environment = entorno.texture;
-        pm.dispose();
-      } catch (e) { console.warn('[intro] sin mapa de entorno', e); }
-    }
+    // El mapa de entorno sale de pintar el cielo. Hasta entonces va un hueco con su misma forma, para que los programas del casco ya cuenten con él.
+    const pm = Q.entorno ? new THREE.PMREMGenerator(renderer) : null;
+    const hornear = () => {
+      cielo.brillo.lookAt(0, 0, 0); cielo.uSol.uI.value = 0.2;
+      try { return pm.fromScene(fondo, 0, 1, 3000); } finally { cielo.uSol.uI.value = 0.72; }
+    };
+    if (pm) { escena.environment = new THREE.Texture({ width: 768, height: 1024 }); escena.environment.mapping = THREE.CubeUVReflectionMapping; }
 
     // posproceso
     composer = new EffectComposer(renderer);
@@ -1145,25 +1175,41 @@ export function playIntro(canvas, opciones = {}) {
     ro = new ResizeObserver(() => redimensionar());
     ro.observe(canvas);
 
+    // Se piden todos los programas de una vez (nubes, entorno, escena y cada paso del posproceso) y no se dibuja nada hasta que estén hechos.
     progreso(0.8, 'Compilando sombreadores…');
+    await esperaFrame(); if (terminado) return 'ok';
     actualizar(0, 0);
     try {
-      // el programa depende de a dónde se pinte: aquí, al búfer lineal del posproceso (no a la pantalla)
-      renderer.setRenderTarget(composer.readBuffer);
-      const espera = renderer.compileAsync ? [renderer.compileAsync(escena, camara), renderer.compileAsync(fondo, camFondo)] : [renderer.compile(escena, camara), renderer.compile(fondo, camFondo)];
-      renderer.setRenderTarget(null);
-      await Promise.race([Promise.all(espera), new Promise((r) => setTimeout(r, 8000))]);
-    } catch { renderer.setRenderTarget(null); /* compila al pintar */ }
+      pedirProgramas(() => texNubes.pintar());
+      if (pm) pedirProgramas(() => hornear().dispose());
+      await respiro(); if (terminado) return 'ok';
+      pedirProgramas(() => composer.render());
+      await programasHechos();
+      // Al estrenar un programa, three pregunta a la tarjeta por sus variables, y la respuesta espera a todo lo que haya en cola. Mejor ahora, que no hay nada.
+      for (const q of [...renderer.info.programs]) { if (terminado) return 'ok'; q.getUniforms(); q.getAttributes(); await respiro(); }
+    } catch (e) { if (terminado) return 'ok'; console.warn('[intro] los sombreadores compilarán al pintar', e); }
+    if (terminado) return 'ok';
+    texNubes.pintar(); texNubes.soltar();
+    if (pm) {
+      await esperaFrame(); if (terminado) return 'ok';
+      try { entorno = hornear(); escena.environment = entorno.texture; } catch (e) { escena.environment = null; console.warn('[intro] sin mapa de entorno', e); }
+      pm.dispose();
+    }
+    for (const m of sujetos.splice(0)) m.dispose();
+    // las imágenes grandes del casco, de una en una: todas juntas en el primer dibujo eran un parón
+    const imagenes = new Set();
+    nave.object.traverse((n) => { for (const m of [n.material].flat()) for (const k in m || {}) if (m[k]?.isTexture && m[k].image?.width > 256) imagenes.add(m[k]); });
+    for (const t of imagenes) { await respiro(); if (terminado) return 'ok'; renderer.initTexture(t); }
     // ensayo: se pintan los planos principales para que geometrías y texturas estén ya en la tarjeta gráfica
     const ensayo = reducido ? [0] : [13.8, 23, 33.6, 0];
     for (let i = 0; i < ensayo.length; i++) {
       progreso(0.88 + 0.1 * i / ensayo.length, 'Ensayando el plano…');
-      if (terminado) return 'ok';
+      await esperaFrame(); if (terminado) return 'ok';
       actualizar(ensayo[i], 0);
       composer.render();
-      if (i === ensayo.length - 2 || ensayo.length === 1) ajustarResolucion();
-      await esperaFrame();
+      if (i === ensayo.length - 2 || ensayo.length === 1) { await ajustarResolucion(); if (terminado) return 'ok'; }
     }
+    await tarjetaAlDia(); if (terminado) return 'ok';
 
     if (typeof o.audio !== 'function') await ponerMusica();
     pintaSonido();
@@ -1260,13 +1306,15 @@ export function playIntro(canvas, opciones = {}) {
     if (pausado) return;
     T += Math.min(real, 2);
     if (real > 2 && musica?.running && !saliendo) musica.start(T);
-    // resolución dinámica: si va justo, baja; si sobra, sube
+    // resolución dinámica: si va justo, baja; si va bien, sube, y si esa subida le cuesta fotogramas, vuelve y se queda ahí
+    // (una pantalla de 60 Hz nunca da menos de 16,7 ms: por eso «bien» son 17,2)
     sumaFrame += dt; muestrasFrame++;
     if (muestrasFrame >= 45 && !o.escala) {
       const media = sumaFrame / muestrasFrame;
       const antes = escalaRes;
-      if (media > 0.027 && escalaRes > 0.55) escalaRes = Math.max(0.55, escalaRes * 0.85);
-      else if (media < 0.0155 && escalaRes < 1) escalaRes = Math.min(1, escalaRes * 1.08);
+      if (media > 0.027 && escalaRes > 0.55) { techoRes = Math.max(0.55, escalaRes * 0.93); escalaRes = Math.max(0.55, escalaRes * 0.85); subida = 0; }
+      else if (subida && media > 0.0185) { techoRes = escalaRes = subida; subida = 0; }
+      else if (media < 0.0172 && escalaRes < techoRes) { subida = escalaRes; escalaRes = Math.min(techoRes, escalaRes * 1.08); }
       if (antes !== escalaRes) redimensionar();
       sumaFrame = 0; muestrasFrame = 0;
     }
