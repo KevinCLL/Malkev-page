@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [espera-1, espera-2, espera-3, traza-espera-ventana]   # y las demás de ronda.sh
+        parte: [final-1, final-2, final-3, final-4]   # y las demás de ronda.sh
     defaults:
       run:
         shell: bash
@@ -24,10 +24,10 @@ jobs:
         with:
           path: mio
           sparse-checkout: modulos
-      # la nave 1.9.1 construida, con el camarote de antes, está en la rama de las pruebas; la herramienta, en la del hilo que mide la carga
+      # la nave 1.9.2 construida, con el camarote de antes, está en la rama de las pruebas; la herramienta, en la del hilo que mide la carga
       - uses: actions/checkout@v7
         with:
-          ref: bb0cf14d242748cb7e7f37c10e72b69d4203631c
+          ref: 5ccf5bba00a7d36ea47aec48cb6d0f6b0e74f7f7
           path: nave
           sparse-checkout: web/modulos
       - uses: actions/checkout@v7

@@ -13,5 +13,6 @@ const T = 'ordenador-abordo/ordenador-abordo.js', mia = lee(modulos, T), desde =
 let suya = deLaNave('modulos', T); suya = cambia(suya, '/* ---------------------------------------------------------- datos base', mia.slice(desde, hasta) + '/* ---------------------------------------------------------- datos base');
 pon(cambia(suya, suya.split('\n').find((l) => l.includes('tctx.fillText(c.ch, x0 + col * charW, y)')), linea), 'nuevo/modulos', T);
 const L = '  try { RP?.onChange?.(', pronto = `  import('../modulos/camarote/camarote.js').then(m => m.adelantar?.({ calidad: calidad() }), () => {});\n`;
-pon(cambia(deLaNave('unificada/capa.js'), L, pronto + L), 'pronto/unificada/capa.js');
+const capa = deLaNave('unificada/capa.js');   // desde la 1.9.2 ya la lleva
+pon(capa.includes('.adelantar?.(') ? capa : cambia(capa, L, pronto + L), 'pronto/unificada/capa.js');
 for (const f of ['sala-recreativa.js', 'montaje.js']) pon(deLaNave('modulos/recreativas', f), 'espera/modulos/recreativas', f);
