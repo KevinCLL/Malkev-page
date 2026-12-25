@@ -74,7 +74,7 @@ async function remove(t) {
         <label class="field"><span>Slug</span><input v-model="editing.slug" class="input mono" /></label>
         <label class="field"><span>Color</span>
           <div style="display: flex; gap: 8px">
-            <input :value="editing.color || '#a184ff'" type="color" @input="editing.color = $event.target.value" />
+            <input :value="editing.color || '#b59bff'" type="color" @input="editing.color = $event.target.value" />
             <input v-model="editing.color" class="input mono" placeholder="sin color" />
           </div>
         </label>

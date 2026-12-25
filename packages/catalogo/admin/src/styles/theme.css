@@ -1,31 +1,32 @@
-/* Malkevnia: una nave pequeña surcando el espacio, sola y en calma. */
+/* Malkevnia: una nave pequeña surcando el espacio, sola y en calma.
+   Los mismos colores y letras que la web (web/src/layouts/Nave.astro) y que la nave. */
 
 :root {
-  --space-0: #04020a;
-  --space-1: #0a0619;
+  --space-0: #07050f;
+  --space-1: #0c081a;
   --space-2: #120b2a;
-  --hull: rgba(20, 13, 40, 0.62);
-  --hull-solid: #150e2c;
+  --hull: rgba(18, 12, 36, 0.72);
+  --hull-solid: #151026;
   --hull-raised: rgba(34, 23, 66, 0.7);
-  --line: rgba(201, 182, 255, 0.14);
-  --line-strong: rgba(201, 182, 255, 0.32);
-  --text: #ece6ff;
+  --line: rgba(170, 140, 255, 0.2);
+  --line-strong: rgba(170, 140, 255, 0.38);
+  --text: #e9e2ff;
   --text-soft: #c9bfe8;
-  --muted: #9488b8;
-  --violet: #a184ff;
-  --violet-deep: #6d4fd8;
+  --muted: #a99cd6;
+  --violet: #b59bff;
+  --on-violet: #140c26;
   --lavender: #d4c4ff;
   --orchid: #e39be0;
   --amber: #ffcf8a;
-  --teal: #8be3e0;
+  --teal: #7fd6ff;
   --danger: #ff8a9e;
   --ok: #9fe3b4;
-  --glow: 0 0 24px rgba(161, 132, 255, 0.28);
+  --glow: 0 0 24px rgba(181, 155, 255, 0.28);
   --radius: 16px;
   --radius-sm: 10px;
   --font-display: 'Orbitron', 'Exo 2', system-ui, sans-serif;
   --font-body: 'Exo 2', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Share Tech Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   --header-h: 68px;
   color-scheme: dark;
@@ -85,7 +86,7 @@ textarea {
 }
 
 ::selection {
-  background: rgba(161, 132, 255, 0.45);
+  background: rgba(181, 155, 255, 0.45);
 }
 
 /* ---------- Estructura ---------- */
@@ -104,19 +105,21 @@ textarea {
 
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.18em;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--violet);
+  color: var(--muted);
   margin: 0 0 8px;
 }
 
 .page-title {
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: clamp(28px, 4vw, 44px);
-  letter-spacing: 0.06em;
-  line-height: 1.15;
+  font-weight: 700;
+  font-size: clamp(26px, 3.6vw, 40px);
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-wrap: balance;
   margin: 0;
   color: var(--text);
 }
@@ -146,8 +149,8 @@ textarea {
 
 .readout {
   font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--muted);
   text-transform: uppercase;
 }
@@ -184,7 +187,7 @@ textarea {
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
-  background: rgba(161, 132, 255, 0.08);
+  background: rgba(181, 155, 255, 0.08);
   color: var(--text);
   font-size: 14px;
   font-weight: 500;
@@ -195,7 +198,7 @@ textarea {
   white-space: nowrap;
 }
 .btn:hover {
-  background: rgba(161, 132, 255, 0.18);
+  background: rgba(181, 155, 255, 0.18);
   border-color: var(--lavender);
   color: #fff;
 }
@@ -207,13 +210,16 @@ textarea {
   cursor: not-allowed;
 }
 .btn-primary {
-  background: linear-gradient(135deg, var(--violet), var(--violet-deep));
+  background: var(--violet);
   border-color: transparent;
+  color: var(--on-violet);
+  font-weight: 700;
   box-shadow: var(--glow);
 }
 .btn-primary:hover {
-  background: linear-gradient(135deg, #b39bff, var(--violet));
+  background: #c9b6ff;
   border-color: transparent;
+  color: var(--on-violet);
 }
 .btn-ghost {
   background: transparent;
@@ -221,7 +227,7 @@ textarea {
   color: var(--text-soft);
 }
 .btn-ghost:hover {
-  background: rgba(161, 132, 255, 0.1);
+  background: rgba(181, 155, 255, 0.1);
   border-color: transparent;
 }
 .btn-danger:hover {
@@ -258,7 +264,7 @@ textarea {
 .textarea:focus {
   outline: none;
   border-color: var(--violet);
-  box-shadow: 0 0 0 3px rgba(161, 132, 255, 0.18);
+  box-shadow: 0 0 0 3px rgba(181, 155, 255, 0.18);
 }
 .textarea {
   resize: vertical;
@@ -274,8 +280,8 @@ textarea {
 }
 .field > span,
 .label {
-  font-size: 12px;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   font-family: var(--font-mono);
@@ -288,7 +294,7 @@ textarea {
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(161, 132, 255, 0.06);
+  background: rgba(181, 155, 255, 0.06);
   color: var(--text-soft);
   font-size: 13px;
   cursor: pointer;
@@ -300,7 +306,7 @@ textarea {
   color: #fff;
 }
 .chip.active {
-  background: rgba(161, 132, 255, 0.22);
+  background: rgba(181, 155, 255, 0.22);
   border-color: var(--violet);
   color: #fff;
 }
@@ -315,9 +321,9 @@ textarea {
   white-space: nowrap;
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11px;
   font-family: var(--font-mono);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   border: 1px solid var(--line-strong);
   color: var(--text-soft);
 }
@@ -426,7 +432,7 @@ textarea {
 .prose code {
   font-family: var(--font-mono);
   font-size: 0.88em;
-  background: rgba(161, 132, 255, 0.12);
+  background: rgba(181, 155, 255, 0.12);
   padding: 2px 6px;
   border-radius: 6px;
 }
@@ -465,7 +471,7 @@ textarea {
   vertical-align: top;
 }
 .prose th {
-  background: rgba(161, 132, 255, 0.1);
+  background: rgba(181, 155, 255, 0.1);
   color: var(--text);
   font-weight: 600;
 }
@@ -500,7 +506,7 @@ textarea {
   padding: 1px 6px;
   border-radius: 5px;
   border: 1px solid var(--line-strong);
-  background: rgba(161, 132, 255, 0.1);
+  background: rgba(181, 155, 255, 0.1);
 }
 
 @media (prefers-reduced-motion: reduce) {

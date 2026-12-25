@@ -91,7 +91,7 @@ function pick(item) {
   text-align: left;
 }
 .results button:hover:not(:disabled) {
-  background: rgba(161, 132, 255, 0.14);
+  background: rgba(181, 155, 255, 0.14);
 }
 .results button:disabled {
   opacity: 0.5;

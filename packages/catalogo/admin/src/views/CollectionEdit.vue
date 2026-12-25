@@ -238,7 +238,7 @@ function pickCell(r, c) {
   border-color: var(--lavender);
 }
 .cube.active {
-  background: rgba(161, 132, 255, 0.28);
+  background: rgba(181, 155, 255, 0.28);
   border-color: var(--lavender);
   box-shadow: var(--glow);
 }
@@ -287,7 +287,7 @@ function pickCell(r, c) {
   border: 1px solid transparent;
 }
 .list li:hover {
-  background: rgba(161, 132, 255, 0.06);
+  background: rgba(181, 155, 255, 0.06);
   border-color: var(--line);
 }
 .list li.dragging {

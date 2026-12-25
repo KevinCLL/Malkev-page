@@ -224,11 +224,11 @@ const groups = [
   transition: background 0.2s, color 0.2s;
 }
 .tool:hover {
-  background: rgba(161, 132, 255, 0.12);
+  background: rgba(181, 155, 255, 0.12);
   color: #fff;
 }
 .tool.active {
-  background: rgba(161, 132, 255, 0.25);
+  background: rgba(181, 155, 255, 0.25);
   color: #fff;
   box-shadow: inset 0 0 0 1px var(--violet);
 }

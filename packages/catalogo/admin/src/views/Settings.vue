@@ -294,7 +294,7 @@ onMounted(() => { loadSessions(); loadEvents() })
 <style scoped>
 .cols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -308,6 +308,9 @@ onMounted(() => { loadSessions(); loadEvents() })
 }
 /* En una sola columna, lo de la cuenta va seguido y la API al final. */
 @media (max-width: 760px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .col {
     display: contents;
   }
@@ -319,6 +322,9 @@ onMounted(() => { loadSessions(); loadEvents() })
   display: grid;
   gap: 12px;
   align-content: start;
+}
+.stack > .btn {
+  justify-self: start;
 }
 .narrow {
   max-width: 420px;

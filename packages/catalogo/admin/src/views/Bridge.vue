@@ -105,6 +105,6 @@ const total = (s) => Object.values(s.items).reduce((a, b) => a + b, 0)
   color: var(--text);
 }
 .now a:hover {
-  background: rgba(161, 132, 255, 0.08);
+  background: rgba(181, 155, 255, 0.08);
 }
 </style>
