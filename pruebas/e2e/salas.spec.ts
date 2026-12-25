@@ -1,6 +1,8 @@
+import { utimesSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { vigilarConsola } from '../lib/consola';
-import { FUENTE } from '../lib/entorno';
+import { DIR_MODULOS, FUENTE } from '../lib/entorno';
 import { montajeEsperado, salas } from '../lib/salas';
 
 /*
@@ -93,6 +95,15 @@ test('el navegador guarda la nave para siempre, y una versión nueva se ve al mo
     expect(res.status(), datos).toBe(200);
     expect(res.headers()['cache-control'], datos).toBe(PREGUNTA);
   }
+});
+
+test('si los ficheros de la nave se vuelven a escribir iguales, su versión no cambia y nadie la baja otra vez', async ({ request }) => {
+  const version = async () => (await (await request.get('/nave')).text()).match(/\/modulos\/~(\w{12})\//)![1];
+  const antes = await version();
+  const ahora = new Date();
+  utimesSync(join(DIR_MODULOS, 'nave-unificada', 'index.html'), ahora, ahora); // como al clonar el repo o construir la imagen de Docker
+  await new Promise((r) => setTimeout(r, 2_100)); // la web mira la carpeta cada dos segundos
+  expect(await version()).toBe(antes);
 });
 
 test('los módulos no dejan salir de su carpeta', async ({ request }) => {

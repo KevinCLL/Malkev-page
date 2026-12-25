@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NAVE_UNIFICADA, type Sala } from './salas';
 
@@ -35,21 +35,32 @@ export function montaje(s: Pick<Sala, 'modulo' | 'entrada' | 'nave'>): Montaje |
 }
 
 let mirada = { hasta: 0, version: '' };
+/** Lo que había en cada fichero la última vez que se leyó. `marca` es su tamaño y su fecha: mientras no cambien no se vuelve a leer. */
+const leidos = new Map<string, { marca: string; huella: string }>();
 /**
- * Cambia con cualquier fichero de `modulos/`. Se mira en unos milisegundos, y otra vez a los dos segundos porque la carpeta
- * se puede poner al día sin parar la web. Vacía si no se puede leer entera.
+ * Cambia con el contenido de cualquier fichero de `modulos/`, y solo con él: si se vuelven a escribir iguales, como al clonar el repo o al
+ * construir la imagen de Docker, el navegador no tiene que bajar ni compilar otra vez la nave. La primera vez los lee todos (una décima de
+ * segundo); después basta con mirar las fechas cada dos segundos, porque la carpeta se puede poner al día sin parar la web. Vacía si no se
+ * puede leer entera.
  */
 export function versionModulos(): string {
   const ahora = performance.now();
   if (ahora < mirada.hasta) return mirada.version;
   mirada = { hasta: ahora + 2000, version: '' };
   try {
-    const huella = createHash('sha256');
-    for (const f of readdirSync(DIR_MODULOS, { recursive: true }).sort()) {
-      const { size, mtimeMs } = statSync(join(DIR_MODULOS, f as string));
-      huella.update(`${f} ${size} ${mtimeMs}\n`);
+    const todo = createHash('sha256');
+    for (const f of (readdirSync(DIR_MODULOS, { recursive: true }) as string[]).sort()) {
+      const ruta = join(DIR_MODULOS, f), datos = statSync(ruta);
+      if (!datos.isFile()) continue;
+      const marca = `${datos.size} ${datos.mtimeMs}`;
+      let leido = leidos.get(f);
+      if (leido?.marca !== marca) {
+        leido = { marca, huella: createHash('sha256').update(readFileSync(ruta)).digest('hex') };
+        leidos.set(f, leido);
+      }
+      todo.update(`${f} ${leido.huella}\n`);
     }
-    mirada.version = huella.digest('hex').slice(0, 12);
+    mirada.version = todo.digest('hex').slice(0, 12);
   } catch {
     // la están copiando: por esta vez va sin versión
   }
