@@ -540,7 +540,7 @@ export function crearSalaPorTandas(opciones = {}, ms = 8) { return porTandas(hac
 export function* hacerSala(opciones) {
   const {
     juegos = [], giro = 0, ancho = 9, fondo = 7.5, alto = 3, casco = true, luces = casco,
-    sonido = true, alUsar = null, onEstado = null, aplazar = false,
+    sonido = true, alUsar = null, onEstado = null, aplazar = false, cuando = null,
   } = opciones;
   let calidad = opciones.calidad || 'alta';
   const origen = new THREE.Vector3(opciones.origen?.x || 0, 0, opciones.origen?.z || 0);
@@ -973,7 +973,7 @@ export function* hacerSala(opciones) {
   /* ----- lo que se hace a ratos: crear los juegos (si se aplazan) y repintar los rótulos si sus letras llegaron después.
            Cada tarea recibe los milisegundos que tiene y devuelve true al acabar; nunca se juntan dos en el mismo rato. */
   const tareas = [];
-  let encargo = 0, cerrada = false, avisar = null;
+  let encargo = 0, cerrada = false, avisar = null, faltan = false;
   const preparada = new Promise(r => { avisar = r; });
   const enRato = typeof requestIdleCallback === 'function' ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 20);
   const olvidar = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout;
@@ -983,7 +983,7 @@ export function* hacerSala(opciones) {
     if ((globalThis.Malkevnia?.modos?.actual || 'nave') !== 'nave') { encargo = enRato(faena); return; }   // de viaje no se prepara nada: sigue a la vuelta
     const ms = plazo?.didTimeout || !plazo?.timeRemaining ? 4 : Math.min(8, plazo.timeRemaining());
     if (tareas.length && ms >= 2) { try { if (tareas[0](ms) !== false) tareas.shift(); } catch (e) { console.error(e); tareas.shift(); } }
-    if (tareas.length) encargo = enRato(faena); else avisar();
+    if (tareas.length) encargo = enRato(faena); else if (!faltan) avisar();
   }
   const aRatos = hacer => { let partes = null; return ms => { partes ??= hacer(); const fin = performance.now() + ms; do { if (partes.next().done) return true; } while (performance.now() < fin); return false; }; };
   const encargar = (...t) => { tareas.push(...t); if (!encargo && !cerrada) encargo = enRato(faena); };
@@ -997,9 +997,10 @@ export function* hacerSala(opciones) {
   Promise.race([pedidas, new Promise(r => { tardando = setTimeout(r, 2500, true); })]).then(tarde => {
     clearTimeout(tardando);
     if (cerrada) return;
-    if (aplazar) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; }));
+    const crearJuegos = () => { faltan = false; if (!cerrada) encargar(...maquinas.map(m => ms => { const lista = m.juego.preparar(ms); if (lista) m.textura.needsUpdate = true; return lista; })); };
+    if (aplazar && cuando) { faltan = true; Promise.resolve(cuando).then(crearJuegos, crearJuegos); } else if (aplazar) crearJuegos();
     if (tarde) encargar(...[...maquinas.map(m => m.redibujar), decorado.redibujar, function* () { rotuloPuerta?.(); yield* pintarNeon(lienzoNeon); texNeon.needsUpdate = true; }].map(aRatos), refrescarSalon);
-    if (!tareas.length) avisar();
+    if (!tareas.length && !faltan) avisar();
   });
 
   function dispose() {

@@ -203,13 +203,18 @@ export default async function montar(M) {
 
   mando = crearMandoTactil({ onInput: evt => sala?.input(evt), onSalir: () => salir(), zIndex: 20 });
 
+  const naveLista = M.preparada || Promise.race([
+    new Promise(r => addEventListener('malkevnia:loaded', () => queueMicrotask(() => r(M.preparada)), { once: true })),
+    new Promise(r => setTimeout(r, 90000)),   // una nave que no avisa
+  ]);
+
   let quitada = false;
   const handle = await M.registerModule('recreativa', {
     async mount(ctx) {
       const r = ctx.room;
       if (!r) throw new Error('recreativas: la nave no tiene sala «recreativa»');
       const nueva = await crearSalaPorTandas({
-        juegos: JUEGOS, casco: false, luces: false, calidad: calidad(), aplazar: true,
+        juegos: JUEGOS, casco: false, luces: false, calidad: calidad(), aplazar: true, cuando: naveLista,
         origen: { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, ancho: r.x1 - r.x0, fondo: r.z1 - r.z0, alto: r.height || 3,
         alUsar: entrar,
         alAviso: (texto, op) => M.hud?.toast?.(texto, op),

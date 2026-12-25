@@ -28,7 +28,7 @@ import { oscurecer, aNegro, abrirSobre } from './fundido.js';
 import { despedirse } from './despedida.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.2';
+const VERSION = '1.9.3';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -60,6 +60,7 @@ export default async function capa(N) {
   let enlaceModo = null;   // enlace del modo que se está abriendo con modos.entrar
   bus.on('mode', d => {
     const prev = modos.actual; modos.actual = d?.mode || 'nave'; modos.id = d?.id ?? null;
+    document.documentElement.classList.toggle('mk-fuera', modos.actual !== 'nave');   // estilo.css para con ella lo que se anima debajo del viaje
     if (d && d.prev === undefined) d.prev = prev;
     // el enlace que vuelve a este mismo sitio: la web lo pone en la barra de direcciones (los museos y las superficies a pie comparten modo)
     if (d && d.enlace === undefined) d.enlace = modos.actual === 'nave' || modos.actual === 'intro' ? null : enlaceModo || enlaceDe(modos.actual, modos.id);
@@ -88,6 +89,7 @@ export default async function capa(N) {
   };
   // el camarote pide su luz guardada, sus letras y sus texturas desde ya: llegan mientras se montan las demás salas
   import('../modulos/camarote/camarote.js').then(m => m.adelantar?.({ calidad: calidad() }), () => {});
+  import('../modulos/sala-maquinas/fuera.js').then(m => m.adelantar?.({ calidad: calidad() }), () => {});
   try { RP?.onChange?.(ev => { if (ev?.tipo === 'preset') bus.emit('quality', { preset: presetActual(), calidad: calidad() }); }); } catch { /* sin rendimiento */ }
 
   // El gestor de rendimiento sigue a un solo renderer: el que pinta. Si un modo a pantalla completa enseña su
@@ -232,6 +234,7 @@ export default async function capa(N) {
     if (canvas) { canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; wrap.appendChild(canvas); }
     document.body.appendChild(wrap);
     let inst = null, fuera = false;
+    luz.negro.then(() => { wrap.style.opacity = ''; });   // ya en negro se destapa, sin esperar al viaje: Chrome no pinta lo que está a cero, y un viaje que ensaye sus paneles mientras se crea no se enteraría de que han salido
     const onKey = e => { if (e.code === 'Escape' && op.salirConEsc !== false) { e.stopPropagation(); salir(); } };
     const salir = async () => {
       if (fuera) return; fuera = true; modos.salir = null;
@@ -256,7 +259,6 @@ export default async function capa(N) {
       const i = await op.crear({ canvas, contenedor: wrap, salir, calidad: calidad(), audio, THREE: M.THREE });
       if (fuera) { i?.stop?.(); await i?.dispose?.(); return; }   // se ha ido mientras cargaba: que no se quede pintando a escondidas
       inst = i; await luz.negro; if (fuera) return;               // de aquí en adelante lo suelta `salir`
-      wrap.style.opacity = '';
       inst?.start?.();
       bus.emit('modeready', { mode: id, id: op.idDestino ?? null, instancia: inst || null });
     } catch (e) {
@@ -429,7 +431,7 @@ export default async function capa(N) {
   // mientras se montan los demás (adelanto.js)
   const telon = elTelon(); if (telon && !telon.abierto) M.adelanto = crearAdelanto(M, { pintar: () => telon.pintar() });
   const luces = EXTENSIONES.filter(e => e.id === 'iluminacion'), resto = EXTENSIONES.filter(e => e.id !== 'iluminacion');
-  empieza('módulos');
+  empieza('módulos'); carga.faltan(EXTENSIONES.filter(e => !e.activa || e.activa()).length);
   Promise.allSettled(luces.map(cargar)).then(() => Promise.allSettled(resto.map(cargar))).then(() => {
     const todos = [...new Set([...(M.failed || []), ...fallos])];
     const listo = todos.length ? `Sistemas en línea, salvo: ${todos.join(', ')}` : 'Todos los sistemas en línea';
@@ -440,7 +442,7 @@ export default async function capa(N) {
     pausa.seccion('Controles', listaControles({ extra }));
     // con todo montado se compila, se sube y se mide una sola vez; después se levanta el telón
     const jugando = () => !!$('start')?.hidden;
-    const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
+    const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `Preparando las salas (${Math.round(f * 100)} %)` : listo); };
     const avisarNivel = (nivel, enMarcha) => hud.toast(enMarcha ? `Ajustando la nave a calidad «${nivel}»…` : `Calidad «${nivel}», lista`, { ms: 2600 });
     // varios módulos trabajan al oír `loaded`: la página respira antes de seguir
     M.preparada = turno().then(() => preparar({ M, RP, adelanto: M.adelanto || null, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' })).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {

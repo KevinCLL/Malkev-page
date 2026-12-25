@@ -59,6 +59,41 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 @media (max-width:640px){#mini canvas{width:170px}#room{min-width:0}#room .nm{font-size:14px}}
 @media (prefers-reduced-motion:reduce){#fade{transition:none}}
 </style>
+<style>
+/* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
+html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* la barra de carga y la lista de sistemas de la portada: están en la página desde el principio, así que su estilo también (hud.js, crearCarga) */
+#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
+#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
+#mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}
+@keyframes mk-brillo{to{transform:translateX(455%)}}
+#mk-carga-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;font:500 11px var(--f-mono,monospace);color:var(--muted,#a99cd6);max-width:520px}
+#mk-carga-lista li::before{content:'○ ';color:var(--muted,#a99cd6)}
+#mk-carga-lista li.ok::before{content:'● ';color:#6affc8}
+#mk-carga-lista li.err::before{content:'✕ ';color:#ff8a9a}
+@media (prefers-reduced-motion:reduce){#mk-carga i{transition:none}#mk-carga::after{animation:none}}
+/* en pantallas bajas (móvil en horizontal) la tarjeta de inicio y la del panel no caben: que hagan scroll */
+html #start,html #panel{overflow-y:auto;overscroll-behavior:contain}
+/* con las letras de la nave el título ocupa dos líneas, y con las del sistema, mientras llegan, una: el sitio ya está guardado. Y las filas,
+   igual de altas con unas que con otras (1.32 es el alto de línea de JetBrains Mono) */
+html #start :is(.eb,#ctrls,#mk-carga-lista){line-height:1.32}
+@media (min-width:676px) and (min-height:521px){html #start .card h1{min-height:2em}}
+@media (max-width:480px){html #start #loadStatus{font-size:11px;letter-spacing:0}}   /* que «Sistemas en línea: 10 de 12 · …» quepa en una */
+/* móvil en horizontal: la portada entera, con «Embarcar» a la vista, sin tener que bajar */
+@media (max-height:520px) and (min-width:560px){
+  html #start .card{max-width:860px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px 28px;align-items:start}
+  html #start .card>:is(.eb,h1,#loadStatus,#mk-carga,#mk-carga-lista){grid-column:1/-1}
+  html #start .card .eb{font-size:10px}
+  html #start .card h1{font-size:clamp(24px,9.500vh,40px)}
+  html #start .card p{font-size:13px;line-height:1.45;grid-row:3/5;grid-column:1}
+  html #start #ctrls{font-size:11px;gap:4px 12px;grid-column:2;grid-row:3}
+  html #start .card>.row{grid-column:2;grid-row:4}
+  html #start .btn{padding:11px 22px;font-size:13px}
+  html #start #mk-carga{max-width:none}
+  html #start #mk-carga-lista{display:none}
+}
+</style>
 
 <canvas id="c"></canvas>
 <div id="room" class="hud" hidden><div class="eb">Compartimento</div><div class="nm" id="roomName">Puente de mando</div><div class="sb" id="roomSub"></div></div>
@@ -83,8 +118,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
       <dt>M</dt><dd>Plano de la nave (toca una sala para ir)</dd>
       <dt>Esc</dt><dd>Pausa y ajustes de calidad</dd>
     </dl>
+    <script>if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches)) document.getElementById('ctrls').innerHTML = '<dt>Pulgar izquierdo</dt><dd>Caminar</dd><dt>Arrastrar a la derecha</dt><dd>Mirar alrededor</dd><dt>Usar</dt><dd>Coger cajas y libros, sentarse, consolas</dd><dt>Arriba a la derecha</dt><dd>Plano (toca una sala para ir), pausa y ajustes</dd>';</script>
     <div class="row"><button class="btn" id="go">EMBARCAR</button></div>
     <div id="loadStatus" aria-live="polite">Encendiendo sistemas de a bordo…</div>
+    <div id="mk-carga"><i></i></div>
+    <ul id="mk-carga-lista" aria-label="Sistemas de a bordo"><li data-id="iluminacion">Iluminación</li><li data-id="intro">Cinemática de arranque</li><li data-id="civilizaciones">Civilizaciones</li><li data-id="sistemas-estelares">Cartografía estelar</li><li data-id="mundos-exoticos">Mundos exóticos</li><li data-id="fenomenos">Fenómenos espaciales</li><li data-id="superficies">Superficies a pie</li><li data-id="paseo-espacial">Paseo espacial</li><li data-id="libreria-3d">Biblioteca</li><li data-id="camarote">Camarote del capitán</li><li data-id="sala-maquinas">Reactor</li><li data-id="orbitas">Planetario</li><li data-id="recreativas">Recreativas</li><li data-id="tripulacion">Tripulación</li><li data-id="cuerpo-fps">Cuerpo del capitán</li><li data-id="logros">Logros</li></ul>
   </div>
 </div>
 <div id="pause" class="screen" hidden>
@@ -163,6 +201,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/estreno.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="unificada/muestras.js">
 <link rel="modulepreload" href="modulos/intro/montaje.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/civilizaciones/montaje.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sistemas-estelares/montaje.js" fetchpriority="low">
@@ -290,6 +329,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="modulos/sala-maquinas/maquinaria.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/sala-maquinas/luces.js" fetchpriority="low">
 <link rel="modulepreload" href="modulos/orbitas/secular.js" fetchpriority="low">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js" fetchpriority="low">
 <link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
@@ -954,7 +994,7 @@ function showPanel(eb, title, text, extra) {
   modal = true; $('pEb').textContent = eb; $('pTitle').textContent = title; $('pText').textContent = text;
   $('pBtns').querySelectorAll('.extra').forEach(n => n.remove());
   if (extra) $('pBtns').prepend(extra);
-  $('panel').hidden = false; if (locked) document.exitPointerLock(); mobileCtl?.setEnabled(false); $('pClose').focus();
+  $('panel').hidden = false; if (locked) document.exitPointerLock(); mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });
 }
 function closePanel(fromClick = false) { $('panel').hidden = true; modal = false; for (const k in keys) keys[k] = false; mobileCtl?.setEnabled(true); lock(fromClick); }
 $('pClose').addEventListener('click', () => closePanel(true));
@@ -1115,7 +1155,7 @@ $('go').addEventListener('click', () => {
   if (TOUCH) { $('joy').hidden = false; if (innerWidth < 640) $('mini').hidden = true; }
   lock(true);
 });
-if (TOUCH) $('ctrls').innerHTML = '<dt>Pulgar izquierdo</dt><dd>Caminar</dd><dt>Arrastrar a la derecha</dt><dd>Mirar alrededor</dd><dt>Usar</dt><dd>Coger cajas y libros, sentarse, consolas</dd><dt>Plano</dt><dd>Toca el plano para ir a una sala</dd>';
+if (TOUCH) $('ctrls').innerHTML = '<dt>Pulgar izquierdo</dt><dd>Caminar</dd><dt>Arrastrar a la derecha</dt><dd>Mirar alrededor</dd><dt>Usar</dt><dd>Coger cajas y libros, sentarse, consolas</dd><dt>Arriba a la derecha</dt><dd>Plano (toca una sala para ir), pausa y ajustes</dd>';
 
 /* ---------- API de módulos (ver README.md) ---------- */
 const frameHooks = new Set();

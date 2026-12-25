@@ -1,14 +1,15 @@
 // libelula.js · La Libélula, la lanzadera de La Malkevnia: cuelga bajo la panza, a la altura del puente, con las alas plegadas.
-//   ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x, y, z, panza }) → { alas (Mesh), rotulos(R, tinta), centro, focos, dispose() }
+//   yield* ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x, y, z, panza }) → { alas (Mesh), rotulos(R, tinta), centro, focos, dispose() }   (por partes, como el casco)
 // (x, y, z) es el centro del fuselaje y `panza`, la altura de la chapa de la que cuelga. Mide 6 m, con la cabina hacia proa (+X).
 // Es la de la biblia de la nave: una burbuja partida en dos, cuatro alas translúcidas y siete segmentos violeta en la cola.
 import * as THREE from 'three';
+import { DEL_PROCESADOR } from './ritmo.js';
 
 const TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const LARGO = 3.15, ANCHO = 0.66;   // un ala
 
 function texturaAla() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'), n = 6, azar = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d', DEL_PROCESADOR), n = 6, azar = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
   g.fillStyle = 'rgba(207,232,255,.26)'; g.fillRect(0, 0, 512, 128);
   const nervio = (k, u) => { const f = k / (n - 1); return 5 + (f * 0.94) * 122 * (0.22 + 0.78 * suave(0, 0.5, u)) + Math.sin(u * 3 + k) * 2.2 * f; };   // nacen juntos en la raíz y se abren
   g.lineCap = 'round'; g.strokeStyle = 'rgba(226,241,255,.72)';
@@ -19,7 +20,7 @@ function texturaAla() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-export function ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: X, y: Y, z: Z, panza }) {
+export function* ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: X, y: Y, z: Z, panza }) {
   const P = (x, y, z) => V(X + x, Y + y, Z + z), M = new THREE.Matrix4().makeTranslation(X, Y, Z);
   const vidrio = { c: [0.055, 0.06, 0.17], r: 0.07, m: 0.12, e: 0 }, n = sg(30);
   T.con(M, () => {
@@ -47,6 +48,7 @@ export function ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: X, y:
     const alto = panza - Y; T.usa(MAT.perlaLisa, 418); T.cil(V(0.36, 0.72, 0), V(0.36, alto + 0.03, 0), 0.46, 0.5, sg(28), false); T.usa(MAT.grafitoLiso, 418); for (const y of [0.86, alto - 0.07]) T.cil(V(0.36, y - 0.05, 0), V(0.36, y + 0.05, 0), 0.55, 0.55, sg(28)); T.usa(MAT.asidero, 418); T.caja(0.36, (0.86 + alto) / 2, 0.5, 0.16, 0.02, 0.05, 0.01);
     for (const s of [-1, 1]) for (const x of [-0.62, 1.22]) { const r = x < 0 ? 0.56 : 0.73; T.usa(MAT.lavanda, 419); T.caja(x, (0.5 + alto) / 2, s * 0.92, 0.11, (alto - 0.5) / 2, 0.08, 0.03); T.caja(x, 0.42, s * (r + 0.92) / 2, 0.11, 0.08, (0.92 - r) / 2 + 0.12, 0.03); T.usa(MAT.asidero, 419); T.caja(x, 0.42, s * (r - 0.02), 0.12, 0.1, 0.03, 0.01); }
   });
+  yield;
   // un anillo de luz entre cada dos segmentos: se encienden de uno en uno, muy despacio
   const m = sg(14); for (let k = 0; k < 7; k++) { const x = -1.325 - k * 0.345, r = (0.252 - k * 0.022) * 0.86, q = (d, a) => P(x + d, 0.02 + Math.cos(a) * r, Math.sin(a) * r); for (let i = 0; i < m; i++) { const a0 = i / m * TAU, a1 = (i + 1) / m * TAU; luzQ(q(-0.018, a0), q(-0.018, a1), q(0.018, a1), q(0.018, a0), '#8a5cff', 1.5, 2 + k / 7 * 0.999); } }
   for (const s of [-1, 1]) { luzL(P(0.92, 0.3, s * 0.725), P(1.34, 0.28, s * 0.655), 0.03, V(0, 0.38, s * 0.92).normalize(), '#b89cf0', 1.3); luzL(P(-1.9, panza - Y - 0.02, s * 1.7), P(2.6, panza - Y - 0.02, s * 1.7), 0.06, V(0, -1, 0), '#cfc4ff', 1.5);
@@ -54,6 +56,7 @@ export function ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: X, y:
     const q = (a, d) => { const e = 0.74 + d; return P(1.84 + Math.cos(e) * Math.cos(a) * 0.748, 0.05 + Math.sin(e) * 0.657, Math.cos(e) * Math.sin(a) * 0.763); }; for (let k = 0; k < 6; k++) { const a0 = s * 0.56 - 0.33 + k * 0.11, a1 = a0 + 0.11, g0 = 0.04 * Math.sin((k + 0.02) / 6 * Math.PI), g1 = 0.04 * Math.sin(Math.min(k + 1, 5.98) / 6 * Math.PI); luzQ(q(a0, -g0), q(a1, -g1), q(a1, g1), q(a0, g0), '#cfc4ff', 0.95); }
   }
 
+  yield;
   // alas plegadas sobre la cola, como un tejadillo; la trasera izquierda llega siempre tarde
   const p = [], nn = [], uv = [], ix = [], nu = 16, nw = 4;
   for (const [s, raiz, abre, cae, l] of [[1, [0.5, 0.66, 0.14], 0.1, 0.34, 1], [-1, [0.5, 0.66, -0.14], 0.1, 0.34, 1], [1, [-0.05, 0.54, 0.2], 0.17, 0.6, 0.93], [-1, [-0.05, 0.54, -0.2], 0.29, 0.5, 0.93]]) {
@@ -66,7 +69,7 @@ export function ponLibelula({ T, MAT, luzQ, luzL, solido, sg, baja }, { x: X, y:
     for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = b + i * (nw + 1) + j; ix.push(k, k + 1, k + nw + 2, k, k + nw + 2, k + nw + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
-  const tex = texturaAla(), op = { map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }, mat = baja ? new THREE.MeshBasicMaterial({ ...op, color: 0x8ea6cc }) : new THREE.MeshStandardMaterial({ ...op, roughness: 0.34, metalness: 0, emissive: 0xbfd8ff, emissiveMap: tex, emissiveIntensity: 0.34 });
+  yield; const tex = texturaAla(), op = { map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }, mat = baja ? new THREE.MeshBasicMaterial({ ...op, color: 0x8ea6cc }) : new THREE.MeshStandardMaterial({ ...op, roughness: 0.34, metalness: 0, emissive: 0xbfd8ff, emissiveMap: tex, emissiveIntensity: 0.34 });
   const alas = new THREE.Mesh(g, mat); alas.name = 'alas de la Libélula'; alas.renderOrder = 2; alas.receiveShadow = !baja;
 
   // distancia: cabina y tórax, cola, alas y acceso

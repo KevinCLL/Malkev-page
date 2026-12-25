@@ -652,7 +652,10 @@ function seedVec(rng) { return new THREE.Vector3(rng.range(-50, 50), rng.range(-
 /*  createStar                                                          */
 /* ------------------------------------------------------------------ */
 
-export function createStar(star = {}, opts = {}) {
+export function createStar(star = {}, opts = {}) { const pasos = pasosDeEstrella(star, opts); let r; do r = pasos.next(); while (!r.done); return r.value; }
+
+/** Lo mismo, a ratos: un generador que suelta la mano entre un tubo de plasma y el siguiente y al acabar devuelve lo que createStar() */
+export function* pasosDeEstrella(star = {}, opts = {}) {
   const clase = CLASES[star.clase] ? star.clase : 'G';
   const C = CLASES[clase];
   const det = DETALLE[opts.detail] || DETALLE.media;
@@ -773,10 +776,11 @@ export function createStar(star = {}, opts = {}) {
   }
 
   /* ---------- Protuberancias y fulguraciones ---------- */
-  function protuberancias(count, colorHex) {
+  function* protuberancias(count, colorHex) {
     const proms = [];
     const pc = col(colorHex);
     for (let i = 0; i < count; i++) {
+      yield;
       const w = rng.range(0.08, 0.22);
       const h = rng.range(0.12, 0.35);
       const pts = [];
@@ -949,9 +953,9 @@ export function createStar(star = {}, opts = {}) {
     if (clase !== 'enana-marron') destello({ ang: THREE.MathUtils.clamp(0.075 + 0.014 * logL, 0.045, 0.17), fuerza: THREE.MathUtils.clamp(1.5 + 0.22 * logL, 0.9, 2.6) * (giant ? 0.55 : 1), desde: giant ? 4 : 7, hasta: giant ? 16 : 34 });
     if (clase !== 'enana-marron' && det.prom > 0 && !giant) {
       const n = Math.round(det.prom * (0.25 + act * 0.75) * (clase === 'M' ? 1.3 : 1));
-      if (n > 0) protuberancias(Math.min(n, det.prom + 1), C.prom);
+      if (n > 0) yield* protuberancias(Math.min(n, det.prom + 1), C.prom);
     } else if (giant && act > 0.3 && det.prom > 2) {
-      protuberancias(2, C.prom);
+      yield* protuberancias(2, C.prom);
     }
     if (flareRate > 0) fulguraciones(flareRate, clase === 'M' ? 1.2 : 0.8);
   }
@@ -999,6 +1003,7 @@ export function createStar(star = {}, opts = {}) {
         const Lr = Lk * R;
         const th0 = Math.asin(Math.sqrt(R / Lr));
         for (let j = 0; j < nAz; j++) {
+          yield;
           const ph = (j / nAz) * Math.PI * 2 + rng.range(-0.2, 0.2) + Lk;
           const pts = [];
           for (let k = 0; k <= 40; k++) {

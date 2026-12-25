@@ -13,6 +13,7 @@
 //   planetSpec(seed, opts?)       -> { meta, visual }   datos puros, sin GPU
 //   generatePlanet(seed, opts?)   -> { group, mesh, meta, visual, uniforms, companions, moons, listo, update, preparar, leerAlturas, encuadre,
 //                                      setLightDirection, setSunPosition, setLightColor, lightDirection, lightColor, dispose }
+//   pasosDe(seed, opts?)          -> generador que hace lo mismo cuerpo a cuerpo y al acabar devuelve ese handle
 //   registerPlanetTypes(mod), listPlanetTypes(), randomSeed(), normalizeSeed(s), PLANET_TYPES
 //   Utilidades: makeRng, makeWord, hashString, NOISE_GLSL, HEIGHT_GLSL
 
@@ -130,7 +131,7 @@ const OWNER = {};
 export const EXTERNAL_SHARE = 0.35;
 
 /**
- * Registra tipos de otro módulo: mod = { tipos: { clave: { nombre, peso, zonas } }, planetSpec(seed, opts), generatePlanet(seed, opts) }.
+ * Registra tipos de otro módulo: mod = { tipos: { clave: { nombre, peso, zonas } }, planetSpec(seed, opts), generatePlanet(seed, opts) }, y si quiere pasosDe(seed, opts).
  * Después, planetSpec/generatePlanet(seed) pueden delegar en ese módulo (con opts.tipo forzado).
  * Para que una semilla sea reproducible hay que registrar siempre los mismos módulos y antes de generar.
  */
@@ -2219,11 +2220,39 @@ float planetHeight(vec3 n,vec3 so,float freq,float warp,int oct){
 // Por eso las bases van con max(…,0.0) o clamp, los cosenos entre vectores unitarios se recortan a 1 y los cuadrados son cuad(x).
 
 // Ruido del horno: simplex con gradiente analítico (webgl-noise, MIT) y familia de ayudas ph_*
+//
+// Cada sombreador llama a snG en UN solo sitio. En Windows cada llamada escrita aparte es otra copia entera del ruido, y compilar cada
+// copia cuesta una décima de segundo. Por eso todos tienen la misma forma, dos bucles que empiezan en uCero (ver CUBO_GLSL):
+//   for(int k=uCero;k<N;k++){               un ruido por vuelta; puede usar lo que dejaron las anteriores (con ingredientes, k=uVueltas[t])
+//     vec3 x=…;int o=…;                     el punto y las octavas de la vuelta 0
+//     RUIDO(1,punto,octavas) …              los de las demás; TRES pide tres ruidos sin relación entre sí, y 0 octavas, nada
+//     ${OCTAVAS({ antes, luego, pide })}    deja el resultado en r
+//     Z[k]=vec4(r,0.0);
+//   }
+// Lo que no es una suma de octavas se cuela dentro: `antes` puede cambiar x en cada octava (la i) y `luego` son ramas
+// «else if(k==…){…}» que hacen algo con el ruido v y con su pendiente gd, que solo se calcula si se cumple `pide`.
+const OCTAVAS = ({ antes = '', luego = '', pide = 'false' } = {}) => /* glsl */`
+    vec3 r=vec3(0.0),gd=vec3(0.0);
+    float s=0.0,a=0.5,nr=0.0;int N=o==TRES?3:o;
+    for(int i=uCero;i<N;i++){${antes}
+      float v=snG(o==TRES&&i>0?x+(i==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,${pide},gd);
+      if(o==TRES){r=vec3(r.yz,v);x=x.yzx;}${luego}
+      else{s+=a*v;nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
+    }
+    if(nr>0.0)r=vec3(s/nr);`;
+
+// Los ingredientes de un planeta: volcanes, cráteres, dunas… Los programas del relieve y de la roca saben hacer varios (un define I_*
+// por cada uno, que es el bit que ocupa en uHay) y aquí se les dice cuáles usa el planeta que están pintando. Ver FAMILIAS, en 90-cuerpo.js.
+const INGREDIENTES_GLSL = /* glsl */`
+uniform int uHay;
+#define HAY(i) ((uHay>>(i)&1)==1)
+uniform ivec2 uCuantos; // volcanes y cráteres jóvenes
+uniform int uVueltas[N_RUIDOS];uniform int uPide; // qué ruidos de la tabla hacen falta, por orden, y cuántos son`;
 const RUIDO_HORNO = /* glsl */`
 vec3 m289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 m289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 prm(vec4 x){return m289(((x*34.0)+10.0)*x);}
-float snG(vec3 v,out vec3 gr){
+float snG(vec3 v,bool pide,out vec3 gr){
   const vec2 C=vec2(1.0/6.0,1.0/3.0);
   const vec4 D=vec4(0.0,0.5,1.0,2.0);
   vec3 i=floor(v+dot(v,C.yyy));
@@ -2262,35 +2291,12 @@ float snG(vec3 v,out vec3 gr){
   vec4 m2=m*m;vec4 m4=m2*m2;
   vec4 pd=vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3));
   vec4 t=m2*m*pd;
-  gr=105.0*(-8.0*(t.x*x0+t.y*x1+t.z*x2+t.w*x3)+m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3);
+  gr=vec3(0.0);if(pide)gr=105.0*(-8.0*(t.x*x0+t.y*x1+t.z*x2+t.w*x3)+m4.x*p0+m4.y*p1+m4.z*p2+m4.w*p3);
   return 105.0*dot(m4,pd);
 }
-float sn(vec3 v){vec3 g;return snG(v,g);}
 const mat3 GIRO=mat3(0.00,0.80,0.60,-0.80,0.36,-0.48,-0.60,-0.48,0.64);
-float fbm(vec3 p,int oct){
-  float a=0.5,s=0.0,n=0.0;
-  for(int i=0;i<9;i++){if(i>=oct)break;s+=a*sn(p);n+=a;p=GIRO*p*2.03+vec3(1.7,9.2,4.1);a*=0.5;}
-  return s/n;
-}
-// Tres ruidos sin relación entre sí. En bucle por lo que cuenta uCero en CUBO_GLSL: si no, cada llamada mete tres copias.
-vec3 sn3(vec3 p){
-  vec3 r=vec3(0.0);
-  for(int k=uCero;k<3;k++){r=vec3(r.yz,sn(p+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1))));p=p.yzx;}
-  return r;
-}
-// Los ruidos sueltos de un sombreador se piden en un solo bucle que empieza en uCero, uno por vuelta: en Windows cada fbm()
-// escrito aparte es otra copia entera del ruido, y compilar veinte copias tarda segundos. RUIDO(vuelta, punto, octavas)
-// rellena x y o; una vuelta puede usar lo que dejaron las anteriores. TRES pide sn3; 0 octavas, nada.
 #define TRES -1
 #define RUIDO(vuelta,punto,octavas) if(k==vuelta){x=punto;o=octavas;}
-vec3 ruido(vec3 x,int o){
-  vec3 r=vec3(0.0);int N=o==TRES?3:o>0?1:0;
-  for(int k=uCero;k<N;k++){
-    float v=fbm(o==TRES?x+(k==0?vec3(0.0):k==1?vec3(31.4,17.2,8.3):vec3(-11.8,42.7,23.1)):x,o==TRES?1:o);
-    r=o==TRES?vec3(r.yz,v):vec3(v);x=x.yzx;
-  }
-  return r;
-}
 vec3 ph_hash33(vec3 p3){
   p3=fract(p3*vec3(0.1031,0.1030,0.0973));
   p3+=dot(p3,p3.yxz+33.33);
@@ -2330,19 +2336,6 @@ vec4 franjas(vec3 p,vec3 dir){
   }
   return va/max(wt,1e-4);
 }
-float ridged(vec3 p,int oct,float afil,out vec3 g){
-  float s=0.0,a=0.5,w=1.0,nr=0.0,f=1.0;vec3 gd;g=vec3(0.0);
-  for(int i=0;i<8;i++){
-    if(i>=oct)break;
-    float v=snG(p,gd);
-    float r=1.0-abs(v);
-    r=pow(max(r,0.0),afil)*w;
-    if(i<2)g+=-sign(v)*gd*a*w*f;
-    w=clamp(r*1.9,0.0,1.0);
-    s+=r*a;nr+=a;p=p*2.07+vec3(3.1,1.7,5.3);a*=0.5;f*=2.07;
-  }
-  return s/nr;
-}
 float sat(float x){return clamp(x,0.0,1.0);}
 float cuad(float x){return x*x;}
 float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
@@ -2370,7 +2363,8 @@ const HORNO_VERT = /* glsl */`varying vec2 vUv;void main(){vUv=position.xy;gl_Po
 /* ================================================================== */
 /*  GLSL · relieve (se hornea una vez por planeta en un mapa cúbico)     */
 /* ================================================================== */
-// Cada ingrediente se compila solo si el planeta lo usa (defines I_*).
+// Cada programa sabe hacer los ingredientes de una familia (defines I_*, ver FAMILIAS en 90-cuerpo.js) y uHay dice cuáles usa
+// el planeta: su código va entre #ifdef I_X e if(HAY(I_X)).
 // Salida: rgb = gradiente tangencial de la altura (por radián), a = altura (sin normalizar, ~-1..1).
 
 const ALTURA_GLSL = /* glsl */`
@@ -2395,6 +2389,7 @@ uniform vec4 uVol[8];uniform float uVolA;
 uniform vec4 uCuenca; // gran impacto: dirección + radio angular
 uniform vec4 uJov[6]; // cráteres jóvenes con rayos
 uniform vec4 uIrreg;  // cuerpos sin redondear: alargamiento, frecuencia, detalle, semilla
+${INGREDIENTES_GLSL}
 #define TEXEL (1.6/uTam)  // ancho de un texel, en radianes: nada se dibuja más fino, o saldría a trazos
 #ifdef I_CRAT
 float crateres(vec3 nn,float mar){
@@ -2432,9 +2427,12 @@ CIUDAD_AQUI
 #endif
 float altura(vec3 n){
   vec3 p=n*uBase.x+uSem,w=vec3(0.0),q=p,mi=n;
-  vec4 R[N_RUIDOS];
-  for(int k=uCero;k<N_RUIDOS;k++){
+  vec3 Gt=vec3(0.0),gm=vec3(0.0);float hl=0.0; // pendientes del relieve de base y de las cordilleras; grietas
+  vec4 R[N_RUIDOS]; // xyz = ruido, w = su pendiente (la de la última octava)
+  for(int t=uCero;t<uPide;t++){
+    int k=uVueltas[t];
     vec3 x=p*0.8+vec3(4.2,1.3,7.7);int o=TRES; // la primera vuelta es la deformación que comparten todos
+    RUIDO(R_BASE,q,min(int(uBase.z),10))
 #ifdef I_CONT
     RUIDO(R_CONT,q*uCont.y+vec3(13.0,5.0,2.0),6)
 #endif
@@ -2444,9 +2442,11 @@ float altura(vec3 n){
 #endif
 #ifdef I_MONT
     RUIDO(R_MONT,p*0.6+vec3(9.0,2.0,4.0),1)
+    RUIDO(R_CRESTA,q*uMont.y+vec3(5.0),min(int(uBase.z),8))
 #endif
 #ifdef I_VOL
     RUIDO(R_VOL,n*24.0+uSem,1)
+    if(k>=R_CONO&&k<R_CONO+8){vec4 v=uVol[k-R_CONO];vec3 dv=n-v.xyz;x=normalize(dv+1e-5)*5.0+v.xyz*9.0;o=length(dv)/v.w<1.35?1:0;}
 #endif
 #ifdef I_CAN
     RUIDO(R_CAN1,q*uCan.y*2.7,TRES)
@@ -2455,6 +2455,10 @@ float altura(vec3 n){
     RUIDO(R_CAN4,p*2.9+vec3(1.0,4.0,9.0),1)
     RUIDO(R_CAN5,n*3.0+uSem,uCanG.w>0.0?1:0)
     RUIDO(R_CAN6,n*11.0+uSem,uCanG.w>0.0?4:0)
+    if(k==R_CAN7||k==R_CAN8){
+      vec3 xc=q+R[R_CAN1].xyz*0.10/uCan.y+R[R_CAN2].xyz*0.028/uCan.y;
+      x=k==R_CAN7?xc*uCan.y+w*0.6:xc*uCan.y*2.3+vec3(7.0);o=1;
+    }
 #endif
 #ifdef I_TERR
     RUIDO(R_TERR1,p*1.9,1)
@@ -2467,6 +2471,9 @@ float altura(vec3 n){
 #ifdef I_POL
     RUIDO(R_POL1,n*uPol.x*0.9+uSem,TRES)
     RUIDO(R_POL2,p*0.7+vec3(3.0,1.0,6.0),1)
+#endif
+#ifdef I_LIN
+    RUIDO(R_LIN,n,3*min(int(uLin.x),28))
 #endif
 #ifdef I_CRAT
     RUIDO(R_CRAT1,n*9.0+uSem,TRES)
@@ -2484,39 +2491,68 @@ float altura(vec3 n){
 #ifdef I_FAC
     RUIDO(R_FAC,p*3.0,uFac.w>1.5?TRES:0)
 #endif
+#ifdef I_CIUDAD
+    RUIDO(R_CIUDAD,n*1.7+uSem*0.6,5)
+#endif
 #ifdef I_IRREG
     RUIDO(R_IRREG1,n*1.1+uSem*0.7,TRES)
     RUIDO(R_IRREG2,mi*uIrreg.y+uSem*1.7,3)
 #endif
-    vec3 r=ruido(x,o);
-    R[k]=vec4(r,0.0);
+    vec3 G=vec3(0.0);mat3 M=mat3(1.0);float f=1.0,c=1.0;
+${OCTAVAS({
+  pide: 'o!=TRES',
+  antes: `
+#ifdef I_LIN
+      int j=i%3;float fi=float(i/3);
+      if(k==R_LIN)x=j==0?n*1.7+vec3(fi*5.0,0.0,uSem.x):j==1?n*6.0+vec3(fi*3.0):n*1.2+vec3(fi*9.1,uSem.z,0.0);
+#endif`,
+  luego: `
+      else if(k==R_BASE){ // las laderas ya empinadas pierden detalle, como si las hubiera gastado el agua
+        G+=gd*a;if(i<3)Gt+=(gd*M)*a*f;
+        s+=a*v/(1.0+uBase.w*dot(G,G));nr+=a;x=GIRO*x*2.03+vec3(1.7,9.2,4.1);M=GIRO*M;a*=0.5;f*=2.03;
+      }
+#ifdef I_MONT
+      else if(k==R_CRESTA){ // cresta afilada: cada octava pesa lo que deja la anterior
+        float t=pow(max(1.0-abs(v),0.0),uMont.z)*c;
+        if(i<2)gm+=-sign(v)*gd*a*c*f;
+        c=clamp(t*1.9,0.0,1.0);
+        s+=t*a;nr+=a;x=x*2.07+vec3(3.1,1.7,5.3);a*=0.5;f*=2.07;
+      }
+#endif
+#ifdef I_LIN
+      else if(k==R_LIN){ // una grieta cada tres ruidos: por dónde ondula, a lo ancho y a lo largo, y dónde se corta
+        r=vec3(r.yz,v);
+        if(j==2){
+          vec3 e=normalize(ph_hash33(vec3(fi*3.7+0.5,uSem.x,uSem.y))-0.5);
+          vec3 z=ph_hash33(vec3(fi*5.1+1.0,uSem.y,uSem.z));
+          float L=dot(n,e)-(z.x-0.5)*1.3+r.x*uLin.w+r.y*uLin.w*0.12;
+          float an=uLin.y*(0.35+1.3*z.y*z.y);
+          float tr=smoothstep(0.38,0.55,r.z*0.5+0.5+z.z*0.25);
+          float am=max(an,TEXEL*2.7);tr*=an/am;
+          float u=abs(L)/am;
+          if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*z.z);
+        }
+      }
+#endif`,
+})}
+    R[k]=vec4(r,length(gd));
     if(k==0){w=r;q=p+w*uBase.y;}
 #ifdef I_IRREG
     if(k==R_IRREG1)mi=normalize(n+r*0.10);
 #endif
   }
-  vec3 gd,G=vec3(0.0),Gt=vec3(0.0),x=q;mat3 M=mat3(1.0);
-  float s=0.0,a=0.5,nr=0.0,f=1.0;
-  for(int i=0;i<10;i++){
-    if(i>=int(uBase.z))break;
-    float v=snG(x,gd);
-    G+=gd*a;
-    if(i<3)Gt+=(gd*M)*a*f;
-    s+=a*v/(1.0+uBase.w*dot(G,G));nr+=a;
-    x=GIRO*x*2.03+vec3(1.7,9.2,4.1);M=GIRO*M;a*=0.5;f*=2.03;
-  }
-  float h=s/nr;
+  float h=R[R_BASE].x;
   vec3 gb=Gt*uBase.x;
   float tierra=1.0,cord=0.0;
 #ifdef I_CONT
-  {
+  if(HAY(I_CONT)){
     float c=R[R_CONT].x*1.25+h*0.25-uCont.z;
     tierra=smoothstep(-0.06,0.08,c);
     h=mix(c*0.7-0.07,0.03+0.15*sat(c*1.5)+h*uCont.w,tierra);
   }
 #endif
 #ifdef I_PLAC
-  {
+  if(HAY(I_PLAC)){
     vec3 nw=normalize(n+w*0.10+R[R_PLAC1].xyz*0.035+R[R_PLAC2].xyz*0.01);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPlac.x,uSem*0.37,c1,c2,h1,h2,d1,d2);
@@ -2528,17 +2564,16 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_MONT
-  {
-    vec3 gm;
+  if(HAY(I_MONT)){
     float mk=smoothstep(1.0-uMont.w,1.3-uMont.w,R[R_MONT].x*0.5+0.5);
     mk=max(mk,cord);
-    float r=ridged(q*uMont.y+vec3(5.0),int(uBase.z),uMont.z,gm);
+    float r=R[R_CRESTA].x;
     h+=uMont.x*mk*(r-0.12)*(0.25+0.75*tierra);
     gb+=gm*uBase.x*uMont.y*uMont.x*mk;
   }
 #endif
 #ifdef I_EROS
-  {
+  if(HAY(I_EROS)){
     vec3 gt=gb-n*dot(gb,n);float pe=length(gt);
     vec3 u=gt/max(pe,1e-4);float fz=smoothstep(0.0,uEros.w,pe);
     vec3 dir=cross(n,u)*fz;vec3 acc=u*fz;
@@ -2557,10 +2592,10 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_VOL
-  for(int i=uCero;i<I_VOL;i++){
+  for(int i=uCero;i<uCuantos.x;i++){
     vec4 v=uVol[i];vec3 dv=n-v.xyz;float d=length(dv)/v.w;
     if(d<1.35){
-      float rg=sn(normalize(dv+1e-5)*5.0+v.xyz*9.0)*0.5+R[R_VOL].x*0.25;
+      float rg=R[R_CONO+i].x*0.5+R[R_VOL].x*0.25;
       float dd=d*(1.0+0.09*rg);
       float cono=pow(sat(1.0-dd*0.8),2.2)+0.12*sat(1.0-dd);
       float cal=smoothstep(0.17,0.125,dd);
@@ -2569,15 +2604,11 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_CAN
-  {
+  if(HAY(I_CAN)){
     // Cauces secos: anchura y hondura cambian a lo largo, y se pierden en vez de cerrar el círculo
-    vec3 gv,xc=q+R[R_CAN1].xyz*0.10/uCan.y+R[R_CAN2].xyz*0.028/uCan.y;
-    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,R[R_CAN3].x+0.42*R[R_CAN4].x),d1=0.0,d2=0.0;
+    float F=uBase.x*uCan.y,mk=smoothstep(0.0,0.62,R[R_CAN3].x+0.42*R[R_CAN4].x);
     // distancia al cauce principal y a los afluentes
-    for(int j=uCero;j<2;j++){
-      float v=snG(j==0?xc*uCan.y+w*0.6:xc*uCan.y*2.3+vec3(7.0),gv),l=length(gv)*F;
-      d1=d2;d2=abs(v)/max(j==0?l:l*2.3,j==0?0.4*F:0.9*F);
-    }
+    float d1=abs(R[R_CAN7].x)/max(R[R_CAN7].w*F,0.4*F),d2=abs(R[R_CAN8].x)/max(R[R_CAN8].w*F*2.3,0.9*F);
     float a1=uCan.z*(0.10+0.95*mk)*0.62/F;
     float c1=smoothstep(1.0,0.35,d1/max(a1,TEXEL*2.0))*smoothstep(0.3,2.0,a1/TEXEL)*(0.25+0.75*mk);
     float ce=exp(-cuad(d1*F/(uCan.z*3.2)));
@@ -2595,14 +2626,14 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_TERR
-  {
+  if(HAY(I_TERR)){
     float ru=R[R_TERR1].x*uTerr.w+R[R_TERR2].x*uTerr.w*0.6;
     float ht=(h+1.0)*uTerr.x+ru;float fl=floor(ht);
     h=mix(h,(fl+smoothstep(0.5-uTerr.y,0.5+uTerr.y,ht-fl)-ru*0.85)/uTerr.x-1.0,uTerr.z);
   }
 #endif
 #ifdef I_DUN
-  {
+  if(HAY(I_DUN)){
     vec3 vt=uViento-n*dot(uViento,n);
     vt=normalize(vt+(R[R_DUN1].xyz*0.45));
     vt=vt-n*dot(vt,n);
@@ -2613,7 +2644,7 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_POL
-  {
+  if(HAY(I_POL)){
     vec3 nw=normalize(n+R[R_POL1].xyz*0.10/uPol.x);
     vec3 c1,c2,h1,h2;float d1,d2;
     semillas(nw,uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
@@ -2623,37 +2654,22 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_LIN
-  {
-    float hl=0.0;
-    for(int i=0;i<28;i++){
-      if(i>=int(uLin.x))break;
-      float fi=float(i);
-      vec3 e=normalize(ph_hash33(vec3(fi*3.7+0.5,uSem.x,uSem.y))-0.5);
-      vec3 r=ph_hash33(vec3(fi*5.1+1.0,uSem.y,uSem.z));
-      vec3 z=vec3(0.0);
-      for(int j=uCero;j<3;j++)z=vec3(z.yz,sn(j==0?n*1.7+vec3(fi*5.0,0.0,uSem.x):j==1?n*6.0+vec3(fi*3.0):n*1.2+vec3(fi*9.1,uSem.z,0.0)));
-      float L=dot(n,e)-(r.x-0.5)*1.3+z.x*uLin.w+z.y*uLin.w*0.12;
-      float an=uLin.y*(0.35+1.3*r.y*r.y);
-      float tr=smoothstep(0.38,0.55,z.z*0.5+0.5+r.z*0.25);
-      float am=max(an,TEXEL*2.7);tr*=an/am;
-      float u=abs(L)/am;
-      if(u<4.0)hl+=tr*(exp(-(u-1.1)*(u-1.1)*5.0)-0.95*exp(-u*u*4.0))*(0.5+0.5*r.z);
-    }
-    h+=hl*uLin.z;
-  }
+  if(HAY(I_LIN))h+=hl*uLin.z;
 #endif
 #ifdef I_CRAT
-  {
+  if(HAY(I_CRAT)){
     float mar=0.0;
 #ifdef I_MARES
-    mar=smoothstep(0.0,0.16,R[R_MARES].x+uMares.x-0.5);
-    h=mix(h,uMares.z+h*0.12,mar);
+    if(HAY(I_MARES)){
+      mar=smoothstep(0.0,0.16,R[R_MARES].x+uMares.x-0.5);
+      h=mix(h,uMares.z+h*0.12,mar);
+    }
 #endif
     h+=crateres(normalize(n+R[R_CRAT1].xyz*0.006+R[R_CRAT2].xyz*0.012),mar);
   }
 #endif
 #ifdef I_JOV
-  for(int i=uCero;i<I_JOV;i++){
+  for(int i=uCero;i<uCuantos.y;i++){
     vec4 c=uJov[i];float u=length(n+R[R_JOV].xyz*0.05*c.w-c.xyz)/c.w;
     if(u<2.4){
       float pi=u<1.0?max(u*u-1.0,-0.62)+0.16*exp(-u*u*26.0):0.0;
@@ -2663,7 +2679,7 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_CUENCA
-  {
+  if(HAY(I_CUENCA)){
     vec3 nn=normalize(n+R[R_CUENCA].xyz*0.02);
     float d=length(nn-uCuenca.xyz)/uCuenca.w;
     float pi=d<1.0?max(d*d-1.0,-0.72):0.0;
@@ -2672,7 +2688,7 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_FAC
-  {
+  if(HAY(I_FAC)){
     vec3 c1,c2,h1,h2;float d1,d2;
     vec3 nw=n;
     if(uFac.w>1.5)nw=normalize(n+w*0.05+R[R_FAC].xyz*0.012);
@@ -2701,10 +2717,10 @@ float altura(vec3 n){
   }
 #endif
 #ifdef I_CIUDAD
-  h=alturaCiudad(n,h);
+  if(HAY(I_CIUDAD))h=alturaCiudad(n,h,R[R_CIUDAD].x);
 #endif
 #ifdef I_IRREG
-  {
+  if(HAY(I_IRREG)){
     // Mundos enanos sin redondear: la forma manda y el relieve queda como detalle
     vec3 e=normalize(ph_hash33(vec3(uSem.x,uSem.y,uIrreg.w*91.0))-0.5);
     float el=dot(mi,e);
@@ -2770,25 +2786,24 @@ vec3 rampa(float t){
   if(t<0.66)return mix(uPal[1],uPal[2],(t-0.33)/0.33);
   return mix(uPal[2],uPal[3],(t-0.66)/0.34);
 }
-float rayosDe(vec3 n,vec4 c,float mancha){
-  vec3 d3=n-c.xyz;float d=length(d3)/c.w;
+`;
+
+const COLOR_ROCA = /* glsl */`
+${INGREDIENTES_GLSL}
+// Rayos de un cráter joven; k es el ruido que da la vuelta a su alrededor
+float rayosDe(vec3 n,vec4 c,float mancha,float k){
+  float d=length(n-c.xyz)/c.w;
   if(d>17.0)return 0.0;
-  vec3 t1,t2;base2(c.xyz,t1,t2);
-  float an=atan(dot(d3,t2),dot(d3,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
-  float k=0.0;
-  for(int j=uCero;j<2;j++)k+=sn(j==0?ci*3.3+c.xyz*40.0:ci*8.0+c.xyz*20.0)*(j==0?0.6:0.55);
   float ray=smoothstep(0.1,0.8,k+0.25*exp(-d*0.4));
   float br=0.65+0.35*mancha;
   return sat((ray*exp(-d*0.2)*br+exp(-(d-1.0)*(d-1.0)*0.9)*0.85)*smoothstep(17.0,9.0,d));
 }
-`;
-
-const COLOR_ROCA = /* glsl */`
 void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   vec3 p=n*uBase.x+uSem,wp=n*uTono.x+uSem*1.7,wq=wp;
   float h=R.a;
   vec4 Z[N_RUIDOS];
-  for(int k=uCero;k<N_RUIDOS;k++){
+  for(int t=uCero;t<uPide;t++){
+    int k=uVueltas[t];
     vec3 x=wp*1.3;int o=TRES; // la primera vuelta deforma las provincias geológicas
     RUIDO(1,n*26.0+uSem,5)
     RUIDO(2,n*90.0+uSem.zxy,1)
@@ -2805,7 +2820,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
 #ifdef R_RAYOS
     RUIDO(R_RAYOS,n*22.0+uSem,1)
 #endif
-#ifdef ALFA_LAVA
+#ifdef I_LAVA
     RUIDO(R_LAVA1,p*2.0,TRES)
     RUIDO(R_LAVA2,p*3.0,TRES)
     RUIDO(R_LAVA3,p*1.7+Z[R_LAVA1].xyz*0.35,1)
@@ -2813,7 +2828,28 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     RUIDO(R_LAVA5,n*11.0+uSem,TRES)
     RUIDO(R_LAVA6,n*4.0+uSem,TRES)
 #endif
-    vec3 r=ruido(x,o);
+    // Lo que sale en todas direcciones de un punto: los rayos de cada cráter (dos ruidos) y las coladas de cada volcán
+    vec3 y=x;bool rayo=false;vec4 c=vec4(0.0);
+#ifdef I_JOV
+    if(k>=R_RAYO&&k<R_RAYO+6){rayo=true;c=uJov[k-R_RAYO];}
+#endif
+#ifdef I_CUENCA
+    if(k==R_RAYOC){rayo=true;c=vec4(uCuenca.xyz,uCuenca.w*0.33);}
+#endif
+#ifdef R_COLADA
+    if(k>=R_COLADA&&k<R_COLADA+8)c=uVol[k-R_COLADA];
+#endif
+#if defined(I_JOV)||defined(I_CUENCA)||defined(R_COLADA)
+    if(c.w>0.0){
+      vec3 d3=n-c.xyz,t1,t2;float d=length(d3)/c.w;base2(c.xyz,t1,t2);
+      float an=atan(dot(d3,t2),dot(d3,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
+      if(rayo){x=ci*3.3+c.xyz*40.0;y=ci*8.0+c.xyz*20.0;o=d>17.0?0:2;}
+      else{x=ci*2.6+c.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35;o=d<1.6?1:0;}
+    }
+#endif
+${OCTAVAS({ antes: `
+      if(rayo&&i==1)x=y;`, luego: `
+      else if(rayo)r.x+=v*(i==0?0.6:0.55);` })}
     Z[k]=vec4(r,0.0);
     if(k==0)wq=wp+r*0.45;
   }
@@ -2821,7 +2857,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   float t=alt+gr*0.10;
   float fl=0.0;
 #ifdef I_TERR
-  t+=Z[R_TERR].x*0.16;
+  if(HAY(I_TERR))t+=Z[R_TERR].x*0.16;
 #endif
   col=rampa(t);
   float pa=smoothstep(-0.02,0.24,Z[3].x+(alt-0.5)*0.35);
@@ -2829,7 +2865,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col=mix(col,uPal[4]*(0.72+0.5*t),pa*uTono.y);
   col=mix(col,uPal[5]*(0.72+0.5*t),pb*uTono.z);
 #ifdef I_MARES
-  {
+  if(HAY(I_MARES)){
     float mar=smoothstep(0.0,0.16,Z[R_MARES].x+uMares.x-0.5);
     col=mix(col,uPal[0]*(0.9+0.25*gr),mar*0.9);
   }
@@ -2841,29 +2877,29 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col*=1.0+uTono.w*(gr*0.5+gr2*0.16);
   m=0.02;
 #ifdef I_CUENCA
-  {
+  if(HAY(I_CUENCA)){
     float d=length(n-uCuenca.xyz)/uCuenca.w;
     col=mix(col,col*0.62+uPal[4]*0.1,smoothstep(0.95,0.6,d)*0.8);
-    float ry=rayosDe(n,vec4(uCuenca.xyz,uCuenca.w*0.33),Z[R_RAYOS].x);
+    float ry=rayosDe(n,vec4(uCuenca.xyz,uCuenca.w*0.33),Z[R_RAYOS].x,Z[R_RAYOC].x);
     col=mix(col,col*1.35+vec3(0.05),smoothstep(0.9,1.3,d)*ry*0.8);
   }
 #endif
 #ifdef I_JOV
-  {
+  if(HAY(I_JOV)){
     float ry=0.0;
-    for(int i=uCero;i<I_JOV;i++)ry=max(ry,rayosDe(n,uJov[i],Z[R_RAYOS].x));
+    for(int i=uCero;i<uCuantos.y;i++)ry=max(ry,rayosDe(n,uJov[i],Z[R_RAYOS].x,Z[R_RAYO+i].x));
     col=mix(col,uPal[3]*1.15+vec3(0.04),ry*uJovR);
   }
 #endif
 #ifdef I_LIN
   // las grietas dejan ver el material del interior
-  col=mix(col,uPal[5],smoothstep(0.01,0.09,-cav)*uAguaP.z);
+  if(HAY(I_LIN))col=mix(col,uPal[5],smoothstep(0.01,0.09,-cav)*uAguaP.z);
 #endif
-#ifdef HAY_MAR
-  if(h<uNiv.w){
+#ifdef I_MAR
+  if(HAY(I_MAR)&&h<uNiv.w){
     float pr=sat((uNiv.w-h)/max(uNiv.w-uNiv.x,0.02));
     col=mix(uAgua[1],uAgua[0],smoothstep(0.0,0.4,pr));m=1.0;
-  }else{
+  }else if(HAY(I_MAR)){
     col=mix(col,uAgua[2],smoothstep(0.03,0.0,h-uNiv.w)*0.5);
   }
 #endif
@@ -2878,8 +2914,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     }
     col=mix(col,hc,cp);m=mix(m,0.3,cp);
   }
-#ifdef ALFA_LAVA
-  {
+#ifdef I_LAVA
+  if(HAY(I_LAVA)){
     float baja=smoothstep(0.62,0.12,alt);
     float r1=pow(max(1.0-abs(Z[R_LAVA3].x),0.0),11.0);
     float r2=pow(max(1.0-abs(Z[R_LAVA4].x),0.0),15.0);
@@ -2896,12 +2932,11 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     float fuego=mix(1.0,0.10+0.32*exp(-bd2*bd2*160.0)+0.16*k1.y,cost);
     float em=max(lago*fuego,rio);
 #ifdef I_VOL
-    for(int i=uCero;i<I_VOL;i++){
-      vec4 v=uVol[i];vec3 dv=n-v.xyz;float d=length(dv)/v.w;
+    for(int i=uCero;i<uCuantos.x;i++){
+      vec4 v=uVol[i];float d=length(n-v.xyz)/v.w;
       if(d<1.6){
-        vec3 t1,t2;base2(v.xyz,t1,t2);float an=atan(dot(dv,t2),dot(dv,t1));vec3 ci=vec3(cos(an),sin(an),0.0);
         float cal=smoothstep(0.16,0.10,d);
-        float col2=pow(max(1.0-abs(sn(ci*2.6+v.xyz*31.0+vec3(0.0,0.0,d*0.8)+n*7.0*0.35)),0.0),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
+        float col2=pow(max(1.0-abs(Z[R_COLADA+i].x),0.0),10.0)*smoothstep(1.3,0.25,d)*smoothstep(0.1,0.17,d);
         em=max(em,max(cal*(0.55+0.45*fuego),col2*0.9));
       }
     }
@@ -2919,23 +2954,25 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   vec3 p=n*uBase.x+uSem,q=n*3.0+uSem;
   float h=R.a,lat=abs(n.y);
   bool agua=h<uNiv.w,plancton=agua&&uAguaP.x>0.0,rios=!agua&&uAguaP.w>0.0;
-  // el plancton sigue los remolinos de la corriente, unos grandes y otros pequeños
-  if(plancton)for(int i=0;i<14;i++){bool gra=i%2==0;vec3 g;snG(gra?q*0.9+vec3(3.0):q*2.3+vec3(9.0),g);q+=cross(n,g)*(gra?0.05:0.012);}
-  vec4 Z[11];
-  for(int k=uCero;k<11;k++){
+  vec4 Z[12];
+  for(int k=uCero;k<12;k++){
     vec3 x=n*24.0+uSem;int o=5;
     RUIDO(1,n*85.0+uSem.yzx,1)
     RUIDO(2,n*3.1+uSem*1.3,4)
     RUIDO(3,n*2.1+uSem*0.9,5)
-    RUIDO(4,q*2.2,plancton?5:0)
-    RUIDO(5,q*4.5,plancton?1:0)
-    RUIDO(6,n*4.0+uSem,rios?TRES:0)
-    RUIDO(7,n*13.0+uSem,rios?TRES:0)
-    if(k==8&&rios)q=n*5.5+uSem+Z[6].xyz*0.45+Z[7].xyz*0.10;
-    RUIDO(8,q,rios?1:0)
-    RUIDO(9,q*2.1+vec3(4.0),rios?1:0)
-    RUIDO(10,p*4.0,agua?0:1)
-    Z[k]=vec4(ruido(x,o),0.0);
+    RUIDO(4,q,plancton?14:0) // el plancton sigue los remolinos de la corriente, unos grandes y otros pequeños
+    RUIDO(5,q*2.2,plancton?5:0)
+    RUIDO(6,q*4.5,plancton?1:0)
+    RUIDO(7,n*4.0+uSem,rios?TRES:0)
+    RUIDO(8,n*13.0+uSem,rios?TRES:0)
+    if(k==9&&rios)q=n*5.5+uSem+Z[7].xyz*0.45+Z[8].xyz*0.10;
+    RUIDO(9,q,rios?1:0)
+    RUIDO(10,q*2.1+vec3(4.0),rios?1:0)
+    RUIDO(11,p*4.0,agua?0:1)
+${OCTAVAS({ pide: 'k==4', antes: `
+      bool gra=i%2==0;if(k==4)x=gra?q*0.9+vec3(3.0):q*2.3+vec3(9.0);`, luego: `
+      else if(k==4)q+=cross(n,gd)*(gra?0.05:0.012);` })}
+    Z[k]=vec4(r,0.0);
   }
   float gr=Z[0].x,gr2=Z[1].x,g3=Z[2].x;
   float al=agua?0.0:alt;
@@ -2955,8 +2992,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     col=mix(uAgua[0],uAgua[1],so);
     col=mix(col,uBio[6]*0.8,exp(-pr*90.0)*0.55*(1.0-uAguaP.z));
     if(plancton){
-      float pl=Z[4].x;
-      float fi=pow(max(1.0-abs(Z[5].x),0.0),3.0)*0.8;
+      float pl=Z[5].x;
+      float fi=pow(max(1.0-abs(Z[6].x),0.0),3.0)*0.8;
       col=mix(col,uAgua[2],smoothstep(0.05,0.5,pl+fi*0.22)*uAguaP.x*smoothstep(0.02,0.3,te));
     }
     col*=1.0+gr*0.08;
@@ -2985,7 +3022,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     col=mix(col,mix(uPal[2],uPal[3],sat(al+gr))*(0.85+0.3*gr2*0.5),roca*0.85);
     // ríos
     if(rios){
-      float r=abs(Z[8].x),r2=abs(Z[9].x);
+      float r=abs(Z[9].x),r2=abs(Z[10].x);
       float an=mix(0.030,0.006,sat(al*2.2));
       float ri=max(smoothstep(an,an*0.3,r),0.7*smoothstep(an*1.3,an*0.4,r2));
       ri*=smoothstep(0.42,0.6,hu)*smoothstep(0.6,0.35,al)*smoothstep(0.1,0.2,te)*uAguaP.w;
@@ -2995,7 +3032,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     // playas
     col=mix(col,uBio[6]*1.12,smoothstep(0.02,0.0,h-uNiv.w)*0.75*smoothstep(0.1,0.3,te));
     // nieve
-    float ni=smoothstep(0.17,0.07,te+Z[10].x*0.02+gr*0.05-pe*0.006);
+    float ni=smoothstep(0.17,0.07,te+Z[11].x*0.02+gr*0.05-pe*0.006);
     col=mix(col,uHieloCol*(0.92+0.12*gr),ni);m=mix(m,0.25,ni);
   }
 }
@@ -3024,16 +3061,81 @@ void main(){
 /* ================================================================== */
 
 const COLOR_MINERAL = /* glsl */`
-uniform vec3 uMatA;uniform vec3 uMatB;uniform vec3 uMatC;uniform vec4 uMatP;uniform vec4 uFac;uniform vec4 uPol;
+uniform vec3 uMatA;uniform vec3 uMatB;uniform vec3 uMatC;uniform vec4 uMatP;uniform vec4 uFac;uniform vec4 uPol;uniform int uVolN;
 vec3 tono(float t){return 0.5+0.5*cos(6.28318*(t+vec3(0.0,0.33,0.67)));}
+// Cuántos ruidos pide cada material: los tres primeros son de todos
+#if PATRON==1||PATRON==7||PATRON==10
+#define N_MINERAL (PATRON==1?7:6)
+#elif PATRON==6
+#define N_MINERAL 9
+#elif PATRON==4||PATRON==5||PATRON==8
+#define N_MINERAL 5
+#elif PATRON==0
+#define N_MINERAL 4
+#elif PATRON==12
+#define N_MINERAL 11
+#else
+#define N_MINERAL 3
+#endif
 void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
-  vec3 p=n*uBase.x+uSem;float h=R.a;
-  float gr=fbm(n*24.0+uSem,5),g2=sn(n*88.0+uSem.zxy),g3=fbm(n*2.6+uSem*1.4,5);
+  vec3 p=n*uBase.x+uSem,q=p;float h=R.a;
+  vec4 Z[N_MINERAL];
+  for(int k=uCero;k<N_MINERAL;k++){
+    vec3 x=n*24.0+uSem;int o=5;
+    RUIDO(1,n*88.0+uSem.zxy,1)
+    RUIDO(2,n*2.6+uSem*1.4,5)
+#if PATRON==0
+    RUIDO(3,n*3.0+uSem,TRES)
+#elif PATRON==1
+    RUIDO(3,p*1.1,TRES)
+    RUIDO(4,p*2.0,TRES)
+    RUIDO(5,p*1.3+Z[3].xyz*0.7,1)
+    RUIDO(6,p*3.4+Z[4].xyz*0.5+vec3(8.0),1)
+#elif PATRON==4
+    RUIDO(3,p*0.8,TRES)
+    if(k==4)q=p+Z[3].xyz*0.8;
+    RUIDO(4,q*1.5,4)
+#elif PATRON==5
+    RUIDO(3,n*uPol.x*0.9+uSem,TRES)
+    RUIDO(4,n*3.1+uSem*1.9,h<uNiv.w?5:0)
+#elif PATRON==6
+    RUIDO(3,n*2.0+uSem,TRES)
+    RUIDO(4,n*3.2+uSem+Z[3].xyz*0.4,6)
+    RUIDO(5,n*5.0+uSem.yzx,5)
+    RUIDO(6,n*16.0+uSem,TRES)
+    RUIDO(7,n*40.0,1)
+    RUIDO(8,n*30.0+uSem,1)
+#elif PATRON==7
+    RUIDO(3,n*2.0+uSem,TRES)
+    RUIDO(4,n*6.0+uSem,TRES)
+    RUIDO(5,n*7.0+uSem,3)
+#elif PATRON==8
+    RUIDO(3,n*1.6+uSem,TRES)
+    RUIDO(4,n*2.0+uSem+Z[3].xyz*0.6,6)
+#elif PATRON==10
+    RUIDO(3,n*9.0+uSem,TRES)
+    RUIDO(4,n*2.2+uSem,5)
+    RUIDO(5,n*3.4+uSem.zxy,4)
+#elif PATRON==12
+    RUIDO(3,p*0.9,TRES)
+    RUIDO(4,p*2.7,TRES)
+    if(k==5)q=p+Z[3].xyz*0.9+Z[4].xyz*0.22;
+    RUIDO(5,q*1.1,1)
+    RUIDO(6,q*2.6+vec3(5.0),1)
+    RUIDO(7,q*6.0+vec3(1.0),1)
+    RUIDO(8,q*0.8,5)
+    RUIDO(9,q*0.7+9.0,1)
+    RUIDO(10,q*0.8+vec3(17.0),1)
+#endif
+${OCTAVAS()}
+    Z[k]=vec4(r,0.0);
+  }
+  float gr=Z[0].x,g2=Z[1].x,g3=Z[2].x;
   vec3 c1,c2,h1,h2;float d1,d2;
   col=uMatA;m=1.0;
 #if PATRON==0
   // Hierro meteorítico: láminas de Widmanstätten por granos + óxido en las tierras bajas
-  vec3 nw=normalize(n+sn3(n*3.0+uSem)*0.05);
+  vec3 nw=normalize(n+Z[3].xyz*0.05);
   semillas(nw,3.2,uSem*0.6,c1,c2,h1,h2,d1,d2);
   vec3 t1,t2;base2(c1,t1,t2);vec2 uv=vec2(dot(n-c1,t1),dot(n-c1,t2));
   float la=0.0;
@@ -3050,7 +3152,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col=mix(col,mix(uMatB,uMatC,sat(gr*0.9+0.45)),ox*0.96);m=1.0-ox*0.94;
 #elif PATRON==1
   // Oro nativo: pliegues, vetas de cuarzo y sombras de sulfuro
-  float v=abs(sn(p*1.3+sn3(p*1.1)*0.7));float v2=abs(sn(p*3.4+sn3(p*2.0)*0.5+vec3(8.0)));
+  float v=abs(Z[5].x),v2=abs(Z[6].x);
   float ve=max(smoothstep(0.045,0.01,v),smoothstep(0.03,0.008,v2)*0.8)*smoothstep(-0.1,0.25,g3);
   col=uMatA*(0.90+0.22*gr)*mix(vec3(1.0),vec3(1.0,0.86,0.72),smoothstep(0.1,0.5,-g3));
   col=mix(col,uMatB,ve);m=1.0-ve*0.95;
@@ -3072,14 +3174,13 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col=mix(col,vec3(0.018,0.018,0.022)*(1.0+gr*0.8+0.8*smoothstep(0.7,1.0,g2)),gf);m=1.0-gf;
 #elif PATRON==4
   // Obsidiana: vidrio negro con bandas de flujo
-  vec3 q=p+sn3(p*0.8)*0.8;
-  float fl=sin(dot(q,normalize(vec3(0.4,1.0,0.3)))*uMatP.x+fbm(q*1.5,4)*5.0);
+  float fl=sin(dot(q,normalize(vec3(0.4,1.0,0.3)))*uMatP.x+Z[4].x*5.0);
   col=mix(uMatA,uMatB,smoothstep(0.2,1.0,fl)*0.8);
   float ce=smoothstep(0.18,0.34,g3+gr*0.12);col=mix(col,uMatC*(0.8+0.4*gr),ce*0.7);m=1.0-ce*0.85;
   col+=smoothstep(0.86,0.98,g2)*0.05*(1.0-ce);
 #elif PATRON==5
   // Sal: polígonos blancos y lagunas de salmuera de colores
-  semillas(normalize(n+sn3(n*uPol.x*0.9+uSem)*0.10/uPol.x),uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
+  semillas(normalize(n+Z[3].xyz*0.10/uPol.x),uPol.x,uSem*0.53,c1,c2,h1,h2,d1,d2);
   float bd=bordeCelda(n,c1,c2)*uPol.x;
   col=mix(uMatA,uMatB,smoothstep(0.0,0.6,g3+0.25)*0.6)*(0.93+0.12*h1.z+0.08*gr);
   col*=1.0-0.35*exp(-bd*bd*320.0);m=0.12;
@@ -3087,8 +3188,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
     float pr=sat((uNiv.w-h)/max(uNiv.w-uNiv.x,0.02));
     // Como en las fuentes termales, el color va por hondura: orilla, banda media y fondo, con orlas de sal
     float hs=h-cav*max(uNiv.z-max(uNiv.x,uNiv.w),0.03);
-    float ho=sat(mix(pr,(uNiv.w-hs)/max(uNiv.w-uNiv.x,0.02),0.75)),q=fbm(n*3.1+uSem*1.9,5);
-    float z=sat(ho*1.25+q*0.30+gr*0.07);
+    float ho=sat(mix(pr,(uNiv.w-hs)/max(uNiv.w-uNiv.x,0.02),0.75));
+    float z=sat(ho*1.25+Z[4].x*0.30+gr*0.07);
     vec3 sa=mix(uAgua[0],uAgua[2],smoothstep(0.08,0.30,z));
     sa=mix(sa,uAgua[1],smoothstep(0.30,0.56,z));
     sa*=1.0-0.62*smoothstep(0.55,1.0,z);
@@ -3098,15 +3199,13 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   }
 #elif PATRON==6
   // Azufre (como Ío): depósitos amarillos, naranjas y blancos, calderas negras y anillos rojos
-  float a=fbm(n*3.2+uSem+sn3(n*2.0+uSem)*0.4,6),b=fbm(n*5.0+uSem.yzx,5);
+  float a=Z[4].x,b=Z[5].x;
   col=mix(uMatA,uMatB,smoothstep(-0.12,0.35,a+gr*0.15));
   col=mix(col,uMatC,smoothstep(0.08,0.4,b+gr*0.1+abs(n.y)*0.18-0.05));
   col=mix(col,uMatA*vec3(0.75,0.85,0.35),smoothstep(0.16,0.4,-a+b*0.3)*0.7);
   col*=1.0+gr*0.18+cav*0.8;m=0.0;
-#ifdef I_VOL
-  vec3 nd=n+sn3(n*16.0+uSem)*0.012;float bn=0.0,bm=0.0;
-  for(int j=uCero;j<2;j++){bn=bm;bm=sn(j==0?n*40.0:n*30.0+uSem);}
-  for(int i=uCero;i<I_VOL;i++){
+  vec3 nd=n+Z[6].xyz*0.012;float bn=Z[7].x,bm=Z[8].x;
+  for(int i=uCero;i<uVolN;i++){
     vec4 v=uVol[i];vec3 dv=nd-v.xyz;float d=length(dv)/v.w;float hs=ph_hash13(v.xyz*50.0);
     if(d<5.0){
       col=mix(col,uPal[4],exp(-(d-1.9)*(d-1.9)*3.4)*step(0.35,hs)*0.85);
@@ -3116,12 +3215,11 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
       float br=smoothstep(0.2,0.08,d+0.05*bn);m=max(m,max(br,cn*smoothstep(0.75,0.95,1.0-abs(bm))*0.55)*step(0.25,hs));
     }
   }
-#endif
 #elif PATRON==7
   // Malaquita: bandas concéntricas alrededor de centros de crecimiento
-  vec3 nw=normalize(n+sn3(n*2.0+uSem)*0.10+sn3(n*6.0+uSem)*0.018);
+  vec3 nw=normalize(n+Z[3].xyz*0.10+Z[4].xyz*0.018);
   semillas(nw,uMatP.x,uSem*0.7,c1,c2,h1,h2,d1,d2);
-  float r=d1*uMatP.x*(6.0+7.0*h1.x)+h1.y*8.0+fbm(n*7.0+uSem,3)*0.5;
+  float r=d1*uMatP.x*(6.0+7.0*h1.x)+h1.y*8.0+Z[5].x*0.5;
   float b=0.5+0.5*sin(r*2.6);b=mix(b,0.5+0.5*sin(r*6.1+1.0),0.35);
   float fi=pow(max(0.5+0.5*sin(r*1.13+h1.z*6.0),0.0),9.0);
   col=mix(uMatA,uMatB,smoothstep(0.15,0.9,b));col=mix(col,uMatC,fi*0.75);
@@ -3129,7 +3227,7 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col*=1.0+gr*0.12;m=0.75;
 #elif PATRON==8
   // Ámbar: miel translúcida con burbujas, hojas y astillas atrapadas
-  float a=fbm(n*2.0+uSem+sn3(n*1.6+uSem)*0.6,6);
+  float a=Z[4].x;
   col=mix(uMatA,uMatB,smoothstep(-0.35,0.4,a+gr*0.08));
   col=mix(col,uMatC,smoothstep(0.18,0.5,-a+0.15*sin(dot(n,vec3(0.3,1.0,0.2))*16.0+a*7.0)));
   semillas(n,17.0,uSem*0.9,c1,c2,h1,h2,d1,d2);
@@ -3156,10 +3254,10 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   m=1.0-mz*0.5;
 #elif PATRON==10
   // Ópalo: fondo lechoso con parches de colores que cambian con la luz (m = intensidad del juego de color)
-  float a=fbm(n*2.2+uSem,5);
+  float a=Z[4].x;
   col=mix(uMatA,uMatB,smoothstep(-0.3,0.35,a));
-  semillas(normalize(n+sn3(n*9.0+uSem)*0.02),13.0,uSem*0.9,c1,c2,h1,h2,d1,d2);
-  float zo=smoothstep(-0.12,0.22,fbm(n*3.4+uSem.zxy,4));
+  semillas(normalize(n+Z[3].xyz*0.02),13.0,uSem*0.9,c1,c2,h1,h2,d1,d2);
+  float zo=smoothstep(-0.12,0.22,Z[5].x);
   vec3 e1,e2,k1,k2;float f1,f2;semillas(n,41.0,uSem*0.5,e1,e2,k1,k2,f1,f2);
   float hu=h1.x*0.8+k1.x*0.22;
   float ch=zo*(0.45+0.55*h1.y);
@@ -3176,12 +3274,11 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   float bo=smoothstep(0.42,0.58,fract(d*uFac.z));col*=0.80+0.28*bo;m=1.0;
 #elif PATRON==12
   // Mármol: vetas finas sobre blanco
-  vec3 q=p+sn3(p*0.9)*0.9+sn3(p*2.7)*0.22;
-  float v=pow(max(1.0-abs(sn(q*1.1)),0.0),13.0),v2=pow(max(1.0-abs(sn(q*2.6+vec3(5.0))),0.0),17.0),v3=pow(max(1.0-abs(sn(q*6.0+vec3(1.0))),0.0),18.0);
-  float nb=smoothstep(-0.3,0.5,fbm(q*0.8,5));
+  float v=pow(max(1.0-abs(Z[5].x),0.0),13.0),v2=pow(max(1.0-abs(Z[6].x),0.0),17.0),v3=pow(max(1.0-abs(Z[7].x),0.0),18.0);
+  float nb=smoothstep(-0.3,0.5,Z[8].x);
   col=mix(uMatA,uMatA*0.80,nb*0.7);
-  col=mix(col,uMatB,sat(v*1.0*smoothstep(-0.25,0.3,g3+0.15)+v2*0.65*smoothstep(-0.2,0.2,sn(q*0.7+9.0))+v3*0.28));
-  float au=pow(max(1.0-abs(sn(q*0.8+vec3(17.0))),0.0),24.0)*smoothstep(0.0,0.3,g3);
+  col=mix(col,uMatB,sat(v*1.0*smoothstep(-0.25,0.3,g3+0.15)+v2*0.65*smoothstep(-0.2,0.2,Z[9].x)+v3*0.28));
+  float au=pow(max(1.0-abs(Z[10].x),0.0),24.0)*smoothstep(0.0,0.3,g3);
   col=mix(col,uMatC,au*0.9);col*=1.0+gr*0.05;m=0.55;
 #else
   // Mercurio: metal líquido, casi sin rasgos
@@ -3195,14 +3292,16 @@ const CIUDAD_COMUN = /* glsl */`
 // Devuelve x = altura de edificios, y = luz de calles y avenidas, z = densidad, w = identificador del barrio
 uniform vec4 uUrb;   // densidad de centros, trazado, altura, extensión
 float linU(float x,float w){return smoothstep(w,w*0.35,abs(x));}
-vec4 urbe(vec3 n){
-  vec3 c1,c2,h1,h2;float d1,d2;
-  float ex=smoothstep(0.0,0.16,fbm(n*1.7+uSem*0.6,5)*0.8+uUrb.w-0.5);
+// ex = dónde hay ciudad (extension); h1 vuelve con los números al azar de la manzana
+float extension(float ruido){return smoothstep(0.0,0.16,ruido*0.8+uUrb.w-0.5);}
+vec4 urbe(vec3 n,float ex,out vec3 h1){
+  vec3 c1,c2,h2,t1,t2;float d1,d2;
   float luz=0.0,den=0.15,alt=0.0;
   float K=uUrb.x;float bar=0.0;
-  for(int s=0;s<3;s++){
-    semillas(n,K,uSem*(0.4+0.21*float(s)),c1,c2,h1,h2,d1,d2);
-    vec3 t1,t2;base2(c1,t1,t2);
+  for(int s=uCero;s<4;s++){ // tres tamaños de ciudad y, en la última vuelta, los barrios
+    semillas(n,s<3?K:uUrb.x*uUrb.y,uSem*(s<3?0.4+0.21*float(s):0.83),c1,c2,h1,h2,d1,d2);
+    base2(c1,t1,t2);
+    if(s==3)break;
     float d=d1*K,an=atan(dot(n-c1,t2),dot(n-c1,t1));
     float on=s==0?1.0:step(0.25,h1.y);
     float R=0.34+0.3*h1.x;
@@ -3219,8 +3318,7 @@ vec4 urbe(vec3 n){
     if(s==1)bar=h1.x;
     K*=2.7;
   }
-  semillas(n,uUrb.x*uUrb.y,uSem*0.83,c1,c2,h1,h2,d1,d2);
-  vec3 t1,t2;base2(c1,t1,t2);float a=h1.x*1.5708;
+  float a=h1.x*1.5708;
   vec2 uv=vec2(dot(n-c1,t1),dot(n-c1,t2));uv=vec2(uv.x*cos(a)-uv.y*sin(a),uv.x*sin(a)+uv.y*cos(a));
   float G=uUrb.x*uUrb.y*(4.0+4.0*floor(h1.y*3.0));
   vec2 g=uv*G,ig=floor(g),fg=g-ig;
@@ -3238,8 +3336,8 @@ vec4 urbe(vec3 n){
 
 const ALTURA_CIUDAD = /* glsl */`
 ${CIUDAD_COMUN}
-float alturaCiudad(vec3 n,float h){
-  vec4 u=urbe(n);
+float alturaCiudad(vec3 n,float h,float ruido){
+  vec3 h1;vec4 u=urbe(n,extension(ruido),h1);
   return h*0.35+u.x*uUrb.z+u.z*uUrb.z*0.5;
 }
 `;
@@ -3248,10 +3346,17 @@ const COLOR_CIUDAD = /* glsl */`
 ${CIUDAD_COMUN}
 uniform vec3 uMatA;uniform vec3 uMatB;uniform vec3 uMatC;
 void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
-  vec4 u=urbe(n);
-  float gr=fbm(n*24.0+uSem,5),g3=fbm(n*2.2+uSem*1.6,5);
-  vec3 c1,c2,h1,h2;float d1,d2;
-  semillas(n,uUrb.x*uUrb.y,uSem*0.83,c1,c2,h1,h2,d1,d2);
+  vec4 Z[4];
+  for(int k=uCero;k<4;k++){
+    vec3 x=n*24.0+uSem;int o=5;
+    RUIDO(1,n*2.2+uSem*1.6,5)
+    RUIDO(2,n*1.7+uSem*0.6,5)
+    RUIDO(3,n*2.9+uSem*0.9,5)
+${OCTAVAS()}
+    Z[k]=vec4(r,0.0);
+  }
+  float gr=Z[0].x,g3=Z[1].x,ex=extension(Z[2].x);
+  vec3 h1;vec4 u=urbe(n,ex,h1);
   col=mix(uMatA,uMatB,sat(h1.y*0.8+g3*0.6))*(0.72+0.45*u.x+0.25*gr);
   col=mix(col,uMatC,step(0.86,h1.z)*0.55);
   // de día las grandes avenidas se ven como trazos oscuros
@@ -3260,9 +3365,8 @@ void pinta(vec3 n,vec4 R,float cav,float alt,out vec3 col,out float m){
   col=mix(col,uPal[4]*(0.8+0.6*gr),pq*0.85);
   col*=clamp(1.0+cav*0.7,0.55,1.35);
   // Zonas sin urbanizar: reservas naturales y embalses
-  float ex=smoothstep(0.0,0.16,fbm(n*1.7+uSem*0.6,5)*0.8+uUrb.w-0.5);
   vec3 na=mix(uPal[5],uPal[4],smoothstep(-0.2,0.3,g3+gr*0.3))*(0.8+0.4*gr);
-  float ag=smoothstep(0.10,0.13,fbm(n*2.9+uSem*0.9,5));
+  float ag=smoothstep(0.10,0.13,Z[3].x);
   na=mix(na,uAgua[0],ag);
   col=mix(na,col,ex);
   m=sat(u.y*(1.0-pq*0.8));
@@ -3298,48 +3402,48 @@ uniform vec3 uSem;
 uniform vec3 uGas[6];
 uniform vec4 uTur;    // turbulencia, frecuencia, filamentos, pasos
 uniform vec4 uGa2;    // contraste, borde de banda, cirros, bruma
-uniform vec4 uVort[8];uniform vec4 uVortC[8];
+uniform vec4 uVort[8];uniform vec4 uVortC[8];uniform int uVortN;
 uniform vec4 uPolo;   // color + intensidad
 float h1(float x){return fract(sin(x*127.1+uBan.w*31.7)*43758.5453);}
 float r1(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
-vec3 color1(float i){int k=int(floor(h1(i*1.7+3.0)*4.999));for(int j=0;j<5;j++){if(j==k)return uGas[j];}return uGas[0];}
-vec3 vel(vec3 n){
-  float ay=abs(n.y);
-  float b=bandaDe(n);
-  float u=chorro(b,n.y)*uBan.z;
-  vec3 v=cross(vec3(0.0,1.0,0.0),n)*u;
-  float borde=0.45+0.55*abs(sin(3.14159*b));
-  float polo=smoothstep(0.72,0.94,ay);
-  vec3 e=vec3(0.0),q=vec3(n.x,n.y*mix(1.9,1.0,polo),n.z)*uTur.y;
-  for(int j=uCero;j<2;j++){vec3 g;snG(j==0?q+uSem:q*2.4+uSem.zxy,g);e+=cross(n,g)*(j==0?0.050:0.036);}
-  e=e*uTur.x*mix(borde,2.4,polo);
-#ifdef I_VORT
-  for(int i=0;i<I_VORT;i++){
-    vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
-    float dl=dv.y/R;float d2=(dot(dv,dv)-dv.y*dv.y*0.0)/(R*R);
-    float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
-    v*=mix(1.0,smoothstep(0.6,1.5,d),1.0);
-    v+=cross(k.xyz,n)*(k.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-cuad(d-0.72)*6.0)*0.16/max(R,0.05)*R;
-    // estela turbulenta a sotavento
-    float lo=dot(dv,cross(vec3(0.0,1.0,0.0),k.xyz))*(k.w>0.0?1.0:-1.0);
-    e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
-    e*=mix(0.25,1.0,smoothstep(0.7,1.3,d));
-  }
-#endif
-  return v+e;
-}
+vec3 color1(float i){return uGas[int(clamp(floor(h1(i*1.7+3.0)*4.999),0.0,4.0))];}
 vec4 pinta(vec3 n){
-  vec3 m=n;
-  for(int i=0;i<40;i++){if(i>=int(uTur.w))break;m=normalize(m-vel(m)*0.030);}
+  vec3 m=n; // de dónde viene lo que hay en n: se vuelve atrás a pasos cortos por donde ha soplado el viento
   bool cirros=uGa2.z>0.0;
+  int pasos=min(int(uTur.w),40);
   vec4 Z[5];
-  for(int k=uCero;k<5;k++){
-    vec3 x=vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem;int o=6;
+  for(int t=uCero;t<pasos+5;t++){ // primero los pasos (k<0) y después los cinco ruidos
+    int k=t-pasos;
+    vec3 u=vec3(0.0),e=vec3(0.0);float re=0.0; // corriente en chorro, remolinos y cuánto pesan
+    vec3 x=vec3(m.x,m.y*2.6,m.z)*uTur.y*1.6+uSem,y=x;int o=6;
     RUIDO(1,vec3(m.x*3.0,m.y*30.0,m.z*3.0)*(0.7+0.3*uTur.y)+uSem.yzx,5)
     RUIDO(2,vec3(m.x*7.0,m.y*16.0,m.z*7.0)+uSem.zxy,4)
     RUIDO(3,vec3(m.x*2.2,m.y*11.0,m.z*2.2)+uSem*1.9,cirros?6:0)
     RUIDO(4,n*1.5+uSem*0.8,cirros?3:0)
-    Z[k]=vec4(ruido(x,o),0.0);
+    if(k<0){
+      float b=bandaDe(m),polo=smoothstep(0.72,0.94,abs(m.y));
+      u=cross(vec3(0.0,1.0,0.0),m)*(chorro(b,m.y)*uBan.z);
+      re=mix(0.45+0.55*abs(sin(3.14159*b)),2.4,polo);
+      vec3 q=vec3(m.x,m.y*mix(1.9,1.0,polo),m.z)*uTur.y;
+      x=q+uSem;y=q*2.4+uSem.zxy;o=2;
+    }
+${OCTAVAS({ pide: 'k<0', antes: `
+      if(k<0&&i==1)x=y;`, luego: `
+      else if(k<0)e+=cross(m,gd)*(i==0?0.050:0.036);` })}
+    if(k>=0){Z[k]=vec4(r,0.0);continue;}
+    e=e*uTur.x*re;
+    for(int i=uCero;i<uVortN;i++){
+      vec4 w=uVort[i];vec3 dv=m-w.xyz;float R=abs(w.w);
+      float dl=dv.y/R;
+      float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
+      u*=mix(1.0,smoothstep(0.6,1.5,d),1.0);
+      u+=cross(w.xyz,m)*(w.w>0.0?1.0:-1.0)*uVortC[i].w*exp(-cuad(d-0.72)*6.0)*0.16/max(R,0.05)*R;
+      // estela turbulenta a sotavento
+      float lo=dot(dv,cross(vec3(0.0,1.0,0.0),w.xyz))*(w.w>0.0?1.0:-1.0);
+      e*=1.0+2.2*exp(-dl*dl*1.2)*smoothstep(0.0,R*1.5,lo)*smoothstep(R*9.0,R*2.0,lo);
+      e*=mix(0.25,1.0,smoothstep(0.7,1.3,d));
+    }
+    m=normalize(m-(u+e)*0.030);
   }
   float b=bandaDe(m)+Z[0].x*0.30*uTur.z;
   float i0=floor(b),f=b-i0;
@@ -3366,8 +3470,7 @@ vec4 pinta(vec3 n){
     c=mix(c,uGas[5]*0.22,smoothstep(0.075,0.03,co)*0.85*uHexa.y);
     c*=1.0+0.18*sin(co*150.0)*smoothstep(0.03,0.0,x)*uHexa.y;
   }
-#ifdef I_VORT
-  for(int i=0;i<I_VORT;i++){
+  for(int i=uCero;i<uVortN;i++){
     vec4 k=uVort[i];vec3 dv=n-k.xyz;float R=abs(k.w);
     float d=sqrt(dot(dv-vec3(0.0,dv.y,0.0),dv-vec3(0.0,dv.y,0.0))*0.32+dv.y*dv.y)/R;
     if(d<2.0){
@@ -3382,7 +3485,6 @@ vec4 pinta(vec3 n){
       c=mix(c,vc,nu);al=mix(al,0.75,nu);torm*=1.0-nu;
     }
   }
-#endif
   // cirros de metano, sombras incluidas
   if(cirros){
     float ci=Z[3].x,zo=smoothstep(0.05,0.35,Z[4].x);
@@ -3410,24 +3512,14 @@ ${RUIDO_HORNO}
 uniform vec3 uSem;
 uniform vec4 uNub;    // cobertura, escala, turbulencia, borde
 uniform vec4 uNub2;   // peso de la latitud, células, cirros, velo
-uniform vec4 uCic[6]; // ciclones: dirección + radio (signo = sentido)
+uniform vec4 uCic[6];uniform int uCicN; // ciclones: dirección + radio (signo = sentido)
 uniform vec4 uPol2;   // tormenta de polvo: dirección + radio
 uniform vec2 uPolI;   // polvo: intensidad, global
 vec3 giro(vec3 n){
   vec3 m=n;
-#ifdef I_CIC
-  for(int i=0;i<I_CIC;i++){
+  for(int i=uCero;i<uCicN;i++){
     vec4 c=uCic[i];float R=abs(c.w);float d=length(m-c.xyz)/R;
     if(d<3.0){float th=sign(c.w)*(5.2*exp(-d*1.5)+0.9*exp(-d*0.7))*smoothstep(3.0,1.2,d);m=rotEje(m,c.xyz,th);}
-  }
-#endif
-  return m;
-}
-vec3 arrastre(vec3 m,float amp){
-  for(int i=0;i<9;i++){
-    vec3 a=vec3(0.0);
-    for(int j=uCero;j<2;j++){vec3 g;snG(j==0?m*1.7+uSem:m*4.3+uSem.zxy,g);a+=cross(m,g)*(j==0?0.016:0.0040);}
-    m=normalize(m+a*amp*sign(m.y+0.02));
   }
   return m;
 }
@@ -3436,18 +3528,12 @@ void main(){
   float la=abs(n.y);
   vec3 g=giro(n),n7=rotY(n,0.7);
   bool celdas=uNub2.y>0.0,cirros=uNub2.z>0.0,velo=uNub2.w>0.0,polvo=uPolI.x>0.0;
-  // El viento arrastra por separado las nubes, los cirros y el polvo
-  vec3 m=g,mc=n7,mp=n;
-  for(int k=uCero;k<3;k++){
-    if((k==1&&!cirros)||(k==2&&!polvo))continue;
-    vec3 v=arrastre(k==0?g:k==1?n7:n,k==0?uNub.z:k==1?uNub.z*1.3:2.2);
-    if(k==0)m=v;else if(k==1)mc=v;else mp=v;
-  }
-  vec3 mm=normalize(mix(g,m,0.35));
-  vec3 q=normalize(mix(n7,mc,0.7));
+  vec3 m=g,mc=n7,mp=n,mm=n,q=n;
   vec4 Z[14];
-  for(int k=uCero;k<14;k++){
-    vec3 x=m*uNub.y+uSem*0.7;int o=4;
+  for(int t=uCero;t<17;t++){
+    int k=t-3; // las tres primeras vueltas son el viento, que arrastra por separado las nubes, los cirros y el polvo
+    vec3 y=t==0?g:t==1?n7:n,tira=vec3(0.0);float amp=t==0?uNub.z:t==1?uNub.z*1.3:2.2;
+    vec3 x=m*uNub.y+uSem*0.7;int o=k>=0?4:t==0||(t==1&&cirros)||(t==2&&polvo)?18:0;
     RUIDO(1,mm*uNub.y*2.3+uSem.zyx,3)
     RUIDO(2,mm*uNub.y*4.6+uSem.yzx,6)
     RUIDO(3,mm*uNub.y*13.0+uSem.zxy,4)
@@ -3461,7 +3547,16 @@ void main(){
     RUIDO(11,vec3(m.x*1.6,m.y*4.2,m.z*1.6)+uSem*0.6,velo?6:0)
     RUIDO(12,mp*3.2+uSem*1.5,polvo?7:0)
     RUIDO(13,mp*11.0+uSem,polvo?4:0)
-    Z[k]=vec4(ruido(x,o),0.0);
+${OCTAVAS({ pide: 'k<0', antes: `
+      bool gra=i%2==0;if(k<0)x=gra?y*1.7+uSem:y*4.3+uSem.zxy;`, luego: `
+      else if(k<0){
+        tira+=cross(y,gd)*(gra?0.016:0.0040);
+        if(!gra){y=normalize(y+tira*amp*sign(y.y+0.02));tira=vec3(0.0);}
+      }` })}
+    if(k>=0)Z[k]=vec4(r,0.0);
+    else if(t==0)m=y;
+    else if(t==1)mc=y;
+    else{mp=y;mm=normalize(mix(g,m,0.35));q=normalize(mix(n7,mc,0.7));}
   }
   float c=Z[0].x*0.86+0.20*Z[1].x;
   float gr=Z[2].x;
@@ -3484,8 +3579,7 @@ void main(){
   float ci=0.0;
   if(cirros)ci=smoothstep(0.06,0.55,Z[8].x+0.16*Z[9].x)*smoothstep(-0.2,0.35,Z[10].x)*uNub2.z;
   float tor=smoothstep(0.05,0.45,c+gr*0.5)*de;
-#ifdef I_CIC
-  for(int i=0;i<I_CIC;i++){
+  for(int i=uCero;i<uCicN;i++){
     vec4 k=uCic[i];float R=abs(k.w);vec3 dv=n-k.xyz;float d=length(dv)/R;
     if(d<2.6){
       vec3 t1,t2;base2(k.xyz,t1,t2);float an=atan(dot(dv,t2),dot(dv,t1));
@@ -3502,7 +3596,6 @@ void main(){
       tor=mix(tor,cu,k2*0.9);
     }
   }
-#endif
   if(velo){
     // velo continuo: capa de nubes que cubre el planeta, con vetas y bandas
     float ve=0.55+0.45*Z[11].x+gr*0.12;
@@ -4727,13 +4820,61 @@ const V4 = (a) => new THREE.Vector4(a?.[0] ?? 0, a?.[1] ?? 0, a?.[2] ?? 0, a?.[3
 const lista4 = (arr, n) => Array.from({ length: n }, (_, i) => V4(arr?.[i] ?? [0, 1, 0, 0]));
 const listaC = (arr, n) => Array.from({ length: n }, (_, i) => C3(arr?.[i] ?? arr?.[arr.length - 1] ?? 0x888888));
 
-// Ruidos sueltos que pide cada ingrediente en su sombreador (los RUIDO(R_…) de 72-glsl-relieve.js y 73-glsl-color.js).
-// Se numeran seguidos solo los que usa el planeta, a partir de `n`, que son los que ya tiene fijos el sombreador.
-const RUIDOS_RELIEVE = { CONT: 1, PLAC: 2, MONT: 1, VOL: 1, CAN: 6, TERR: 2, DUN: 2, POL: 2, CRAT: 2, MARES: 1, JOV: 1, CUENCA: 1, FAC: 1, IRREG: 2 };
-const RUIDOS_ROCA = { TERR: 1, MARES: 1, RAYOS: 1, LAVA: 6 };
-function numera(D, tabla, n, usa) {
-  for (const k in tabla) if (usa(k)) for (let i = 1; i <= tabla[k]; i++) D['R_' + k + (tabla[k] > 1 ? i : '')] = n++;
+// Lo que puede llevar un planeta de los que se pisan. El orden es el bit que ocupa cada cosa en uHay.
+const INGREDIENTES = ['CONT', 'PLAC', 'MONT', 'EROS', 'VOL', 'CAN', 'TERR', 'DUN', 'POL', 'LIN', 'CRAT', 'MARES', 'JOV', 'CUENCA', 'FAC', 'CIUDAD', 'IRREG', 'MAR', 'LAVA'];
+// Con un programa por cada combinación, cuarenta planetas pedían cien, y en Windows cada uno tarda en compilar y da su tirón al
+// estrenarse. Una familia es un solo programa que sabe hacer todo lo suyo. Cada planeta usa la primera que tenga lo que él lleva; si no
+// hay ninguna, sale uno a su medida. Meterlo todo en una no compensa: compilarla cuesta más que compilar cinco.
+const FAMILIAS_RELIEVE = [
+  ['CRAT', 'MARES', 'JOV', 'LIN', 'CUENCA', 'IRREG'],
+  ['CONT', 'PLAC', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['FAC', 'IRREG'],
+  ['CIUDAD', 'IRREG'],
+  ['VOL', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['DUN', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['CAN', 'TERR', 'MONT', 'EROS', 'LIN', 'CUENCA', 'IRREG'],
+  ['CRAT', 'CAN', 'TERR', 'EROS', 'CUENCA', 'IRREG'],
+  ['POL', 'CRAT', 'MONT', 'CAN', 'CUENCA', 'IRREG'],
+  ['CRAT', 'PLAC', 'MONT', 'EROS', 'CUENCA', 'IRREG'],
+  ['VOL', 'CAN', 'CRAT', 'DUN', 'CUENCA', 'IRREG'],
+];
+const FAMILIAS_ROCA = [
+  ['TERR', 'MARES', 'JOV', 'LIN', 'CUENCA', 'MAR'],
+  ['LAVA', 'VOL', 'CUENCA'],
+];
+// Ruidos sueltos de cada sombreador (los RUIDO(R_…) de 72-glsl-relieve.js y 73-glsl-color.js): cuántos son y qué ingredientes los piden.
+const RUIDOS_RELIEVE = {
+  BASE: [1], CONT: [1, 'CONT'], PLAC: [2, 'PLAC'], MONT: [1, 'MONT'], CRESTA: [1, 'MONT'], VOL: [1, 'VOL'], CAN: [8, 'CAN'], TERR: [2, 'TERR'], DUN: [2, 'DUN'], POL: [2, 'POL'], LIN: [1, 'LIN'],
+  CRAT: [2, 'CRAT'], MARES: [1, 'MARES'], JOV: [1, 'JOV'], CUENCA: [1, 'CUENCA'], FAC: [1, 'FAC'], CIUDAD: [1, 'CIUDAD'], IRREG: [2, 'IRREG'], CONO: [8, 'VOL'],
+};
+const RUIDOS_ROCA = { TERR: [1, 'TERR'], MARES: [1, 'MARES'], RAYOS: [1, 'JOV', 'CUENCA'], LAVA: [6, 'LAVA'], RAYO: [6, 'JOV'], RAYOC: [1, 'CUENCA'], COLADA: [8, 'VOL'] };
+
+/**
+ * Elige el programa de un planeta que lleva los ingredientes `usa`: sus defines, y los uniforms que le dicen qué tiene que hacer.
+ * Los ruidos se numeran seguidos a partir de `n`, que son los que el sombreador pide siempre.
+ */
+function programaDe(usa, familias, tabla, n, volcanes, crateres) {
+  const F = familias.find((f) => usa.every((k) => f.includes(k))) ?? usa;
+  const D = {}, vueltas = Array.from({ length: n }, (_, i) => i);
+  const filas = { CONO: volcanes, COLADA: volcanes, RAYO: crateres }; // uno por volcán o por cráter: solo se da el número del primero
+  for (const k of F) D['I_' + k] = INGREDIENTES.indexOf(k);
+  for (const k in tabla) {
+    const [num, ...de] = tabla[k], fila = k in filas;
+    if (de.length && !de.some((i) => F.includes(i))) continue;
+    const pide = de.length && !de.some((i) => usa.includes(i)) ? 0 : fila ? filas[k] : num;
+    for (let i = 0; i < num; i++, n++) {
+      if (!fila) D['R_' + k + (num > 1 ? i + 1 : '')] = n; else if (!i) D['R_' + k] = n;
+      if (i < pide) vueltas.push(n);
+    }
+  }
   D.N_RUIDOS = n;
+  return {
+    defines: D,
+    params: {
+      uHay: usa.reduce((b, k) => b | (1 << INGREDIENTES.indexOf(k)), 0), uCuantos: [volcanes, crateres],
+      uPide: vueltas.length, uVueltas: [...vueltas, ...Array(n - vueltas.length).fill(0)],
+    },
+  };
 }
 
 /** Traduce el aspecto de un planeta a los pases del horno. */
@@ -4741,34 +4882,28 @@ function recetaDe(v) {
   const uSem = V3(v.seedOffset);
   let R;
   if (v.gasP) {
-    const G = v.gasP, D = {};
-    if (G.vort.length) D.I_VORT = Math.min(8, G.vort.length);
+    const G = v.gasP;
     R = {
       oceano: 0,
       gas: {
-        frag: GAS_FRAG, defines: D,
+        frag: GAS_FRAG, defines: {},
         params: {
           uSem, uBan: V4(G.ban), uHexa: V4(G.hexa), uGas: listaC(G.pal, 6), uTur: V4(G.tur), uGa2: V4(G.ga2),
-          uVort: lista4(G.vort.map((k) => [...k.dir, k.r]), 8), uVortC: lista4(G.vort.map((k) => { const c = C3(k.color); return [c.r, c.g, c.b, k.giro ?? 1]; }), 8),
+          uVort: lista4(G.vort.map((k) => [...k.dir, k.r]), 8), uVortN: Math.min(8, G.vort.length), uVortC: lista4(G.vort.map((k) => { const c = C3(k.color); return [c.r, c.g, c.b, k.giro ?? 1]; }), 8),
           uPolo: (() => { const c = C3(G.polo.color); return new THREE.Vector4(c.r, c.g, c.b, G.polo.int); })(),
         },
       },
     };
   } else {
-    const r = v.relieve, s = v.suelo, D = {}, DC = {};
-    const si = (k, d) => { if (r[k]) D[d] = 1; };
-    si('cont', 'I_CONT'); si('plac', 'I_PLAC'); si('mont', 'I_MONT'); si('eros', 'I_EROS'); si('can', 'I_CAN'); si('terr', 'I_TERR'); si('dun', 'I_DUN');
-    si('pol', 'I_POL'); si('lin', 'I_LIN'); si('crat', 'I_CRAT'); si('fac', 'I_FAC'); si('cuenca', 'I_CUENCA'); si('irreg', 'I_IRREG');
-    if (r.crat && r.mares) D.I_MARES = 1;
-    if (r.vol?.v.length) D.I_VOL = Math.min(8, r.vol.v.length);
-    if (r.jov?.length) D.I_JOV = Math.min(6, r.jov.length);
-    if (s.cuerpo === 'ciudad') D.I_CIUDAD = 1;
-    for (const k of ['I_TERR', 'I_MARES', 'I_CUENCA', 'I_JOV', 'I_LIN', 'I_VOL']) if (D[k]) DC[k] = D[k];
-    if (v.oceano > 0) DC.HAY_MAR = 1;
-    if (s.lava) DC.ALFA_LAVA = 1;
-    if (s.cuerpo === 'mineral') DC.PATRON = s.patron;
-    numera(D, RUIDOS_RELIEVE, 1, (k) => D['I_' + k]);
-    if (s.cuerpo === 'roca') numera(DC, RUIDOS_ROCA, 7, (k) => (k === 'LAVA' ? DC.ALFA_LAVA : k === 'RAYOS' ? DC.I_CUENCA || DC.I_JOV : DC['I_' + k]));
+    const r = v.relieve, s = v.suelo;
+    const volcanes = Math.min(8, r.vol?.v.length ?? 0), crateres = Math.min(6, r.jov?.length ?? 0);
+    const usa = INGREDIENTES.filter((k) => ({
+      VOL: volcanes, JOV: crateres, MARES: !!(r.crat && r.mares), CIUDAD: s.cuerpo === 'ciudad', MAR: v.oceano > 0, LAVA: s.lava,
+    }[k] ?? r[k.toLowerCase()]));
+    const relieve = programaDe(usa.filter((k) => k !== 'MAR' && k !== 'LAVA'), FAMILIAS_RELIEVE, RUIDOS_RELIEVE, 1, volcanes, crateres);
+    // En el color solo cuentan los ingredientes en la roca, y sus volcanes, si echan lava
+    const color = s.cuerpo === 'roca' ? programaDe(usa.filter((k) => (k === 'VOL' ? s.lava : FAMILIAS_ROCA.flat().includes(k))), FAMILIAS_ROCA, RUIDOS_ROCA, 7, s.lava ? volcanes : 0, crateres)
+      : s.cuerpo === 'mineral' ? { defines: { PATRON: s.patron }, params: { uVolN: volcanes } } : { defines: {}, params: {} };
     const comunes = {
       uSem, uBase: V4(r.base), uPlac: V4(r.plac), uCuenca: V4(r.cuenca), uMares: V4(r.mares), uFac: V4(r.fac), uPol: V4(r.pol), uUrb: V4(s.urb),
       uVol: lista4(r.vol?.v, 8), uJov: lista4(r.jov, 6),
@@ -4777,17 +4912,17 @@ function recetaDe(v) {
     R = {
       oceano: v.oceano || 0,
       relieve: {
-        frag: RELIEVE_FRAG.replace('CIUDAD_AQUI', ALTURA_CIUDAD), variante: '', defines: D,
+        frag: RELIEVE_FRAG.replace('CIUDAD_AQUI', ALTURA_CIUDAD), variante: '', defines: relieve.defines,
         params: {
-          uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov,
+          ...relieve.params, uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov,
           uCont: V4(r.cont), uMont: V4(r.mont), uEros: V4(r.eros), uCrat: V4(r.crat), uCan: V4(r.can), uCanG: V4(r.canG?.c), uCanE: V4(r.canG?.e ?? [0, 1, 0, 0.1]),
           uTerr: V4(r.terr), uDun: V4(r.dun), uViento: V3(r.viento ?? [1, 0, 0]), uLin: V4(r.lin), uVolA: r.vol?.a ?? 0, uIrreg: V4(r.irreg),
         },
       },
       color: {
-        frag: COLOR_FRAG({ roca: COLOR_ROCA, clima: COLOR_CLIMA, mineral: COLOR_MINERAL, ciudad: COLOR_CIUDAD }[s.cuerpo]), variante: s.cuerpo, defines: DC,
+        frag: COLOR_FRAG({ roca: COLOR_ROCA, clima: COLOR_CLIMA, mineral: COLOR_MINERAL, ciudad: COLOR_CIUDAD }[s.cuerpo]), variante: s.cuerpo, defines: color.defines,
         params: {
-          uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov, uRelieve: null, uNiv: new THREE.Vector4(-0.5, 0, 0.5, -9),
+          ...color.params, uSem, uBase, uPlac, uCuenca, uMares, uFac, uPol, uUrb, uVol, uJov, uRelieve: null, uNiv: new THREE.Vector4(-0.5, 0, 0.5, -9),
           uPal: listaC(s.pal, 6), uTono: V4(s.tono), uTono2: V4(s.tono2), uAgua: listaC(s.agua, 3), uAguaP: V4(s.aguaP), uBio: listaC(s.bio, 9), uClima: V4(s.clima),
           uOjo: V4(s.ojo ?? [1, 0, 0, 0]), uHielo: V4(s.hielo), uHieloCol: C3(s.hieloCol ?? 0xeef4ff), uJovR: s.jovR ?? 0, uLava: V4(s.lava),
           uMatA: C3(s.mat?.[0]), uMatB: C3(s.mat?.[1]), uMatC: C3(s.mat?.[2]), uMatP: V4(s.matP),
@@ -4796,12 +4931,11 @@ function recetaDe(v) {
     };
   }
   if (v.nubes) {
-    const N = v.nubes, D = {};
-    if (N.cic?.length) D.I_CIC = Math.min(6, N.cic.length);
+    const N = v.nubes;
     R.nubes = {
-      frag: NUBES_FRAG, defines: D,
+      frag: NUBES_FRAG, defines: {},
       params: {
-        uSem: V3(v.seedOffset).multiplyScalar(0.7).addScalar(11.3), uNub: V4([N.cob, N.esc, N.turb, N.borde]), uNub2: V4([N.lat, N.cel, N.cir, N.velo]), uCic: lista4(N.cic, 6),
+        uSem: V3(v.seedOffset).multiplyScalar(0.7).addScalar(11.3), uNub: V4([N.cob, N.esc, N.turb, N.borde]), uNub2: V4([N.lat, N.cel, N.cir, N.velo]), uCic: lista4(N.cic, 6), uCicN: Math.min(6, N.cic?.length ?? 0),
         uPol2: V4(N.polvo ? [...N.polvo.dir, N.polvo.r] : [0, 1, 0, 1]), uPolI: new THREE.Vector2(N.polvo?.int ?? 0, N.polvo?.global ?? 0),
       },
     };
@@ -5264,17 +5398,22 @@ function envuelveExterno(h) {
  *         tipo, variante, zona, temperatura, radioKm, lunas, acopladoMarea, contexto, civilizacion, multiple, anomalias=true,
  *         alcance=4.4 (en radios: hasta dónde pueden llegar lunas y compañeros) }
  */
-export function generatePlanet(seedIn, opts = {}) {
-  const seed = normalizeSeed(seedIn);
-  const tipo = resolveTipo(seed, opts);
-  if (OWNER[tipo]) return envuelveExterno(OWNER[tipo].generatePlanet(seed, { ...opts, tipo }));
-  return monta(planetSpec(seed, { ...opts, tipo }), opts);
+export function generatePlanet(seedIn, opts = {}) { const pasos = pasosDe(seedIn, opts); let r; do r = pasos.next(); while (!r.done); return r.value; }
+
+/**
+ * Lo mismo, cuerpo a cuerpo: un generador que suelta la mano entre uno y otro, para montar un planeta con algo a la vista sin parar la imagen.
+ * Al acabar devuelve lo mismo que generatePlanet(). Si se deja a medias no hay nada que liberar: todavía no ha tocado la tarjeta gráfica.
+ */
+export function* pasosDe(seedIn, opts = {}) {
+  const seed = normalizeSeed(seedIn), tipo = resolveTipo(seed, opts), otro = OWNER[tipo];
+  if (otro) return envuelveExterno(otro.pasosDe ? yield* otro.pasosDe(seed, { ...opts, tipo }) : otro.generatePlanet(seed, { ...opts, tipo }));
+  return yield* monta(planetSpec(seed, { ...opts, tipo }), opts);
 }
 
 const EJE_X = new THREE.Vector3(1, 0, 0);
 
-function monta(spec, opts) {
-  const { meta, visual } = spec;
+function* monta(spec, opts) {
+  const { meta, visual } = spec; yield;
   const q = { ...(CALIDAD[opts.detail] || CALIDAD.alta) };
   if (Number.isFinite(opts.resolucion)) q.tope = Math.max(64, Math.min(2048, 2 ** Math.round(Math.log2(opts.resolucion))));
   const radius = opts.radius ?? 1;
@@ -5311,13 +5450,14 @@ function monta(spec, opts) {
   const companeros = [];
   if (mult) {
     for (const c of mult.companeros) {
+      yield;
       const sitio = new THREE.Group();
       sitio.name = 'companero';
       sitio.position.set(Math.cos(c.angulo) * c.distancia, 0, -Math.sin(c.angulo) * c.distancia);
       sitio.scale.setScalar(c.escala);
       (c.orbita === 'externa' ? pivoteExt : pivoteInt).add(sitio);
       if (c.registrado || !c.visual) {
-        const h = envuelveExterno(generatePlanet(c.seed, { ...c.opts, detail: opts.detail, moons: false, multiple: false, anomalias: false }));
+        const h = envuelveExterno(yield* pasosDe(c.seed, { ...c.opts, detail: opts.detail, moons: false, multiple: false, anomalias: false }));
         sitio.add(h.group);
         companeros.push({ sitio, ext: h, meta: h.meta ?? c.meta, mesh: h.mesh, c });
       } else {
@@ -5332,6 +5472,7 @@ function monta(spec, opts) {
     const tonoAire = (v) => (v ? C3(v.atmoStrength > 0.1 ? mezcla(v.atmoColor, v.colorMedio, 0.4) : v.colorMedio) : C3(0xb8b0d8));
     // Cinturón de nubes compartido donde se tocan: envuelve las dos esferas con un cuello suave
     if (mult.modo === 'contacto') {
+      yield;
       const d = c0.distancia, r2 = c0.escala, r1 = 1.016, s1 = r2 * 1.016, x0 = (d * d + 1 - r2 * r2) / (2 * d), k = 0.30 * r2, an = 0.40 * r2;
       const junta = (x, y) => { const a = Math.hypot(x, y) - r1, b = Math.hypot(x - d, y) - s1, h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
       const pts = [];
@@ -5349,6 +5490,7 @@ function monta(spec, opts) {
     }
     // Puente de materia: el compañero cede gas al primario
     if (mult.puente && mult.modo !== 'contacto') {
+      yield;
       const c = mult.companeros[mult.puente.donante], e = c.escala;
       const dx = Math.cos(c.angulo), dz = -Math.sin(c.angulo), phi = 0.62;
       const A = new THREE.Vector3(dx * (c.distancia - e * 0.97), 0, dz * (c.distancia - e * 0.97));
@@ -5379,6 +5521,7 @@ function monta(spec, opts) {
   const lunas = [];
   if (opts.moons !== false) {
     for (const m of visual.moons) {
+      yield;
       const pivote = new THREE.Group(), orbita = new THREE.Group();
       pivote.rotation.z = m.inclinacion + visual.tilt * (visual.tumbado ? 1 : 0.5);
       orbita.rotation.y = m.fase;
@@ -5398,6 +5541,7 @@ function monta(spec, opts) {
   // Cola de evaporación: apunta siempre lejos de la estrella
   let cola = null;
   if (visual.cola) {
+    yield;
     cola = new THREE.Group(); cola.name = 'cola'; group.add(cola);
     const L = visual.cola.longitud, col = C3(visual.cola.color), fin = col.clone().multiply(col).multiplyScalar(0.8);
     [[1.05, 0.46, 0.060, 1.6], [0.80, 0.30, 0.055, 1.4], [0.46, 0.20, 0.050, 1.3]].forEach(([r0, abre, int, du], capa) => {

@@ -51,7 +51,8 @@ export function parchear(material, id, fn, clave = id) {
       for (const p of r.parches.values()) p.fn(shader, renderer, this);
     };
     material.customProgramCacheKey = function () {
-      let k = r.key && r.key !== KEY_BASE ? String(r.key.call(this)) : '';
+      // un parche ajeno sin clave propia: vale su texto, como hace Three. Si no, compartiría programa con los que no lo llevan
+      let k = r.key && r.key !== KEY_BASE ? String(r.key.call(this)) : r.obc && r.obc !== OBC_BASE ? r.obc.toString() : '';
       for (const [pid, p] of r.parches) k += '|' + pid + ':' + (typeof p.clave === 'function' ? p.clave(this) : p.clave);
       return k;
     };

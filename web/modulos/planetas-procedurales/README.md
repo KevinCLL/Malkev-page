@@ -73,6 +73,18 @@ La API de la v2 sigue funcionando sin tocar nada. **Las mismas semillas dan otro
 | `contexto` | `null` | `{ estrella, aUA, periodoDias, zona, sistema }`. Se copia a `meta.contexto` y el lore lo menciona. |
 | `civilizacion` | `null` | Se copia a `meta.civilizacion`. Las luces y estructuras las pone `modulos/civilizaciones/`. Los mundos ciudad traen la suya: `{ nivel: 4, superficiePropia: true }`. |
 
+### Por partes: `pasosDe(seed, opts?)`
+
+Un generador que hace lo mismo que `generatePlanet` y suelta la mano entre un cuerpo y otro: el planeta, cada compañero, cada luna, el puente de materia y la cola. Sirve para montarlo con algo a la vista sin que la imagen dé un salto.
+
+```js
+const pasos = pasosDe('malkevnia', { detail: 'media' });
+let r; do { r = pasos.next(); await respiro(); } while (!r.done);   // respiro(): como quieras soltar la página
+const planet = r.value;                                              // el mismo handle de generatePlanet
+```
+
+`generatePlanet` corre ese mismo generador hasta el final, así que no hay dos versiones de nada. Si se deja a medias no hay nada que liberar.
+
 ## `planetSpec(seed, opts?)` → `{ meta, visual }`
 
 Lo mismo sin crear nada en la GPU. Tarda unas décimas de milisegundo: sirve para mapas, listados o fichas.
@@ -141,7 +153,7 @@ import { REGISTRO_EXOTICOS } from '../mundos-exoticos/mundos-exoticos.js';
 registerPlanetTypes(REGISTRO_EXOTICOS);
 ```
 
-Después, `planetSpec(seed)` y `generatePlanet(seed)` mandan un 35 % de las semillas a tipos registrados y delegan en ese módulo (con `opts.tipo`). `listPlanetTypes()` devuelve el catálogo completo con `origen: 'nucleo' | 'registrado'`. Para que una semilla sea reproducible, registra siempre los mismos módulos y antes de generar. Los handles de tipos registrados no traen `encuadre`, `companions` ni `preparar`: llama con `?.`.
+Después, `planetSpec(seed)` y `generatePlanet(seed)` mandan un 35 % de las semillas a tipos registrados y delegan en ese módulo (con `opts.tipo`). `listPlanetTypes()` devuelve el catálogo completo con `origen: 'nucleo' | 'registrado'`. Para que una semilla sea reproducible, registra siempre los mismos módulos y antes de generar. Los handles de tipos registrados no traen `encuadre`, `companions` ni `preparar`: llama con `?.`. Si el módulo registrado trae también `pasosDe(seed, opts)`, sus mundos se montan por partes; si no, van de una vez.
 
 ## Nombres y textos
 
@@ -179,7 +191,7 @@ renderer.setAnimationLoop(() => {
 - Los mapas se piden cuando el planeta se dibuja: uno que no está en cámara no gasta nada.
 - Si un planeta pasa mucho rato viéndose pequeño, libera los mapas grandes él solo.
 - `renderer.compileAsync(escena, camara)` antes de enseñarlo evita el tirón de compilar los shaders la primera vez. Aun así, la tarjeta termina de preparar cada uno cuando lo dibuja por primera vez. Si son muchos, conviene estrenarlos antes de enseñar el planeta, de uno en uno, como hace `ensaya` en `demo.html`.
-- `generatePlanet` tarda unos 2 ms en la página, sin contar los mapas, así que se puede llamar con la imagen en marcha. Las esferas salen de `src/88-geometria.js`, que calcula cada tamaño una sola vez: hacer una con `THREE.SphereGeometry` a 160×80 cuesta 5 ms.
+- `generatePlanet` tarda unos 2 ms en la página, sin contar los mapas, así que se puede llamar con la imagen en marcha. Los primeros tardan más, sobre todo los dobles y triples: para esos está `pasosDe`. Las esferas salen de `src/88-geometria.js`, que calcula cada tamaño una sola vez: hacer una con `THREE.SphereGeometry` a 160×80 cuesta 5 ms.
 - Los planetas comparten sombreadores. Para pintar los mapas de trescientos planetas al azar bastan 31, y cuando ya están compilados, un planeta nuevo solo tiene que pintarse.
 - `dispose()` no suelta el último material de cada sombreador. three borra el programa con él, y el siguiente planeta tendría que compilarlo otra vez. Las texturas y la geometría se liberan siempre.
 

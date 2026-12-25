@@ -11,18 +11,19 @@
 //   generateSystem(seed)                     -> spec (datos puros, sin GPU)
 //   buildSystem(seedOrSpec, opts)            -> { group, spec, update(dt, camera), bodies, lenses, ... , dispose() }
 //   createBackdrop(spec | {nebulosa})        -> fondo de estrellas y nebulosa que sigue a la cámara
+//   pasosDeSemilla, pasosDelSistema, pasosDelFondo -> los tres de arriba en un generador, para montarlos entre fotograma y fotograma
 //   LensingShader, lensUniformsFrom          -> reexportados de estrellas.js para el pase de lente
 
 import * as THREE from 'three';
-import { systemSpec, keplerPosition, anomaliaExcentrica, lagrangeOfPair, makeRng, escalaEscena, esGaseoso, periodDays } from './generador.js';
-import { createStar, LensingShader, lensUniformsFrom } from './estrellas.js';
+import { systemSpec, pasosDeSemilla, keplerPosition, anomaliaExcentrica, lagrangeOfPair, makeRng, escalaEscena, esGaseoso, periodDays } from './generador.js';
+import { pasosDeEstrella, LensingShader, lensUniformsFrom } from './estrellas.js';
 import { crearAgujeroDeGusano } from './curvatura.js';
-import { createBackdrop } from './cielo.js';
+import { createBackdrop, pasosDelFondo } from './cielo.js';
 import { crearCometa, crearCola } from './cometas.js';
 import { crearRocas } from './rocas.js';
 import * as PL from '../planetas-procedurales/planetas.js';
 
-export { systemSpec as generateSystem, systemSpec, LensingShader, lensUniformsFrom, createBackdrop };
+export { systemSpec as generateSystem, systemSpec, pasosDeSemilla, LensingShader, lensUniformsFrom, createBackdrop, pasosDelFondo };
 export { STAR_CLASSES, ARQUITECTURAS, ENTORNOS, keplerPosition, escalaEscena } from './generador.js';
 
 /* ------------------------------------------------------------------ */
@@ -319,24 +320,27 @@ function dashedCircle(r, color, opacity) {
 
 // Contorno del potencial de Roche (marching squares) en el sistema que rota con el par.
 // Unidades: separación = 1; donante en x = -mu, acretor en x = 1 - mu.
+// Son decenas de miles de cuentas por par, y la primera vez que se abre la cartografía corren sin optimizar: aquí no se crea un solo objeto por el camino
 function rocheContour(mu, level, res = 200) {
-  const x0 = -1.9, x1 = 1.9, y0 = -1.5, y1 = 1.5, nx = res, ny = Math.round(res * 0.8);
-  const phi = (x, y) => -(1 - mu) / Math.hypot(x + mu, y) - mu / Math.hypot(x - 1 + mu, y) - 0.5 * (x * x + y * y);
-  const F = new Float32Array((nx + 1) * (ny + 1));
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = phi(x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny) - level;
-  const seg = [];
-  const P = (i, j) => [x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny];
-  const lerp = (a, b, fa, fb) => { const t = fa / (fa - fb); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+  const x0 = -1.9, x1 = 1.9, y0 = -1.5, y1 = 1.5, nx = res, ny = Math.round(res * 0.8), W = nx + 1;
+  const X = new Float64Array(W), Y = new Float64Array(ny + 1), F = new Float32Array(W * (ny + 1)), seg = [];
+  for (let i = 0; i <= nx; i++) X[i] = x0 + (x1 - x0) * i / nx;
+  for (let j = 0; j <= ny; j++) Y[j] = y0 + (y1 - y0) * j / ny;
+  for (let j = 0, q = 0; j <= ny; j++) for (let i = 0, yy = Y[j] * Y[j]; i <= nx; i++, q++) {
+    const x = X[i], a = x + mu, b = a - 1;
+    F[q] = -(1 - mu) / Math.sqrt(a * a + yy) - mu / Math.sqrt(b * b + yy) - 0.5 * (x * x + yy) - level;
+  }
+  let n = 0; const pto = [0, 0, 0, 0, 0, 0, 0, 0];
+  const corta = (xa, ya, xb, yb, fa, fb) => { const t = fa / (fa - fb); pto[n++] = xa + (xb - xa) * t; pto[n++] = ya + (yb - ya) * t; };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const f00 = F[j * (nx + 1) + i], f10 = F[j * (nx + 1) + i + 1], f01 = F[(j + 1) * (nx + 1) + i], f11 = F[(j + 1) * (nx + 1) + i + 1];
-    const p00 = P(i, j), p10 = P(i + 1, j), p01 = P(i, j + 1), p11 = P(i + 1, j + 1);
-    const cr = [];
-    if ((f00 < 0) !== (f10 < 0)) cr.push(lerp(p00, p10, f00, f10));
-    if ((f10 < 0) !== (f11 < 0)) cr.push(lerp(p10, p11, f10, f11));
-    if ((f11 < 0) !== (f01 < 0)) cr.push(lerp(p11, p01, f11, f01));
-    if ((f01 < 0) !== (f00 < 0)) cr.push(lerp(p01, p00, f01, f00));
-    if (cr.length >= 2) seg.push(cr[0][0], 0, cr[0][1], cr[1][0], 0, cr[1][1]);
-    if (cr.length === 4) seg.push(cr[2][0], 0, cr[2][1], cr[3][0], 0, cr[3][1]);
+    const q = j * W + i, f00 = F[q], f10 = F[q + 1], f01 = F[q + W], f11 = F[q + W + 1], a = f00 < 0, b = f10 < 0, c = f11 < 0, d = f01 < 0;
+    if (a === b && b === c && c === d) continue;
+    n = 0; const xa = X[i], xb = X[i + 1], ya = Y[j], yb = Y[j + 1];
+    if (a !== b) corta(xa, ya, xb, ya, f00, f10);
+    if (b !== c) corta(xb, ya, xb, yb, f10, f11);
+    if (c !== d) corta(xb, yb, xa, yb, f11, f01);
+    if (d !== a) corta(xa, yb, xa, ya, f01, f00);
+    for (let k = 0; k + 3 < n; k += 4) seg.push(pto[k], 0, pto[k + 1], pto[k + 2], 0, pto[k + 3]);
   }
   return seg;
 }
@@ -345,50 +349,55 @@ function rocheContour(mu, level, res = 200) {
 // de sección elíptica: en el plano orbital y fuera de él la anchura es distinta.
 // Unidades: separación = 1; primera estrella en x = -mu, segunda en x = 1 - mu.
 function rocheLobeGeometry(mu, L1x, which, segX = 72, segT = 48) {
-  const phi = (x, y, z) => -(1 - mu) / Math.sqrt((x + mu) ** 2 + y * y + z * z) - mu / Math.sqrt((x - 1 + mu) ** 2 + y * y + z * z) - 0.5 * (x * x + y * y);
-  const crit = phi(L1x, 0, 0);
-  // Primer cruce de f (negativa dentro del lóbulo) caminando de a hacia b, afinado por bisección.
-  // Hace falta caminar: por la fuerza centrífuga el potencial vuelve a bajar lejos, así que
-  // una bisección a ciegas entre los extremos puede caer en el cruce equivocado.
-  const firstCross = (f, a, b, steps = 240) => {
-    let prev = a;
-    for (let i = 1; i <= steps; i++) {
-      const x = a + (b - a) * (i / steps);
-      if (f(x) > 0) { let lo = prev, hi = x; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; } return (lo + hi) / 2; }
-      prev = x;
-    }
-    return b;
-  };
-  const cx = which === 0 ? -mu : 1 - mu;
+  const crit = rocheEn(mu, L1x, 0, 0), cx = which === 0 ? -mu : 1 - mu;
   // Extremo exterior del lóbulo sobre el eje X
-  const xOut = which === 0 ? firstCross((x) => phi(x, 0, 0) - crit, cx - 1e-4, -2.5) : firstCross((x) => phi(x, 0, 0) - crit, cx + 1e-4, 2.5);
-  const x0 = Math.min(xOut, L1x), x1 = Math.max(xOut, L1x);
-  const pos = [], idx = [];
-  for (let i = 0; i <= segX; i++) {
-    const t = i / segX;
-    const x = x0 + (x1 - x0) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+  const xOut = which === 0 ? primerCruce(mu, crit, 0, cx - 1e-4, -2.5, 0) : primerCruce(mu, crit, 0, cx + 1e-4, 2.5, 0);
+  const x0 = Math.min(xOut, L1x), x1 = Math.max(xOut, L1x), W = segT + 1;
+  const pos = new Float32Array((segX + 1) * W * 3), idx = new Uint16Array(segX * segT * 6);
+  for (let i = 0, p = 0; i <= segX; i++) {
+    const x = x0 + (x1 - x0) * (0.5 - 0.5 * Math.cos(Math.PI * i / segX));
     let wy = 0, wz = 0;
-    if (i > 0 && i < segX) {
-      const inside = Math.abs(x - cx) < 1e-4 ? -1e9 : phi(x, 0, 0) - crit;
-      if (inside < 0) {
-        wy = firstCross((y) => phi(x, y, 0) - crit, 0, 1.2);
-        wz = firstCross((z) => phi(x, 0, z) - crit, 0, 1.2);
-      }
-    }
-    for (let j = 0; j <= segT; j++) {
-      const a = (j / segT) * Math.PI * 2;
-      pos.push(x, Math.sin(a) * wz, Math.cos(a) * wy);
-    }
+    if (i > 0 && i < segX && (Math.abs(x - cx) < 1e-4 || rocheEn(mu, x, 0, 0) < crit)) { wy = primerCruce(mu, crit, 1, 0, 1.2, x); wz = primerCruce(mu, crit, 2, 0, 1.2, x); }
+    for (let j = 0; j <= segT; j++) { const a = (j / segT) * Math.PI * 2; pos[p++] = x; pos[p++] = Math.sin(a) * wz; pos[p++] = Math.cos(a) * wy; }
   }
-  for (let i = 0; i < segX; i++) for (let j = 0; j < segT; j++) {
-    const a = i * (segT + 1) + j, b = a + segT + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  for (let i = 0, q = 0; i < segX; i++) for (let j = 0; j < segT; j++) {
+    const a = i * W + j, b = a + W;
+    idx[q++] = a; idx[q++] = b; idx[q++] = a + 1; idx[q++] = b; idx[q++] = b + 1; idx[q++] = a + 1;
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.setAttribute('normal', new THREE.BufferAttribute(normales(pos, idx), 3));
   return g;
+}
+// El potencial de Roche en un punto (z es la altura sobre el plano de la órbita)
+function rocheEn(mu, x, y, z) {
+  const a = x + mu, b = a - 1, r = y * y + z * z;
+  return -(1 - mu) / Math.sqrt(a * a + r) - mu / Math.sqrt(b * b + r) - 0.5 * (x * x + y * y);
+}
+// Primer sitio donde el potencial pasa de `crit` caminando de a hacia b por un eje (0 x, 1 y, 2 z, estos dos a la altura x), afinado por bisección.
+// Hace falta caminar: por la fuerza centrífuga el potencial vuelve a bajar lejos, así que
+// una bisección a ciegas entre los extremos puede caer en el cruce equivocado.
+function primerCruce(mu, crit, eje, a, b, x) {
+  let lo = a, hi = b; const f = (v) => (eje === 0 ? rocheEn(mu, v, 0, 0) : eje === 1 ? rocheEn(mu, x, v, 0) : rocheEn(mu, x, 0, v));
+  for (let i = 1; i <= 80; i++) {
+    const v = a + (b - a) * (i / 80); if (f(v) <= crit) { lo = v; continue; }
+    hi = v; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (f(m) > crit) hi = m; else lo = m; }
+    return (lo + hi) / 2;
+  }
+  return b;
+}
+// Lo mismo que computeVertexNormals
+function normales(pos, idx) {
+  const N = new Float32Array(pos.length);
+  for (let q = 0; q < idx.length; q += 3) {
+    const a = idx[q] * 3, b = idx[q + 1] * 3, c = idx[q + 2] * 3;
+    const cx = pos[c] - pos[b], cy = pos[c + 1] - pos[b + 1], cz = pos[c + 2] - pos[b + 2], ax = pos[a] - pos[b], ay = pos[a + 1] - pos[b + 1], az = pos[a + 2] - pos[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    N[a] += x; N[a + 1] += y; N[a + 2] += z; N[b] += x; N[b + 1] += y; N[b + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z;
+  }
+  for (let k = 0; k < N.length; k += 3) { const l = Math.sqrt(N[k] * N[k] + N[k + 1] * N[k + 1] + N[k + 2] * N[k + 2]) || 1; N[k] /= l; N[k + 1] /= l; N[k + 2] /= l; }
+  return N;
 }
 
 const LOBE_FRAG = /* glsl */`
@@ -434,6 +443,20 @@ function luminosityWeight(L) { return Math.max(0.02, Math.log10(1 + L * 10)); }
  *   cielo: uniform con el cubo del fondo (createBackdrop().textura); los agujeros negros lo doblan también fuera de pantalla
  */
 export function buildSystem(seedOrSpec, opts = {}) {
+  const pasos = pasosDelSistema(seedOrSpec, opts); let r; do r = pasos.next(); while (!r.done);
+  return r.value;
+}
+
+/**
+ * Lo mismo, pieza a pieza: un generador que suelta la mano entre una y la siguiente y al acabar devuelve lo que buildSystem().
+ * Así se monta un sistema con otro a la vista sin que la imagen se pare. Si no se va a terminar, hay que llamar a su return(): suelta lo que lleve hecho.
+ */
+export function* pasosDelSistema(seedOrSpec, opts = {}) {
+  const obra = { soltar: null }; let hecho = null;
+  try { return hecho = yield* construye(seedOrSpec, opts, obra); } finally { if (!hecho) obra.soltar?.(); }
+}
+
+function* construye(seedOrSpec, opts, obra) {
   const spec = typeof seedOrSpec === 'object' && seedOrSpec?.estrellas ? seedOrSpec : systemSpec(seedOrSpec);
   const root = spec._root;
   const nodes = spec._nodes;
@@ -463,6 +486,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
   const simTimeUniforms = [];    // uTime en días simulados
   const bodies = [];
   const updaters = [];
+  const stars = [], planets = [];
+  obra.soltar = dispose;
 
   // Estado de tiempo
   const state = { t: opts.t0 ?? 0, real: 0, timeScale: opts.timeScale ?? 2, paused: false };
@@ -510,9 +535,9 @@ export function buildSystem(seedOrSpec, opts = {}) {
   }
 
   /* ---------------- Estrellas ---------------- */
-  const stars = [];
   for (const s of spec.estrellas) {
-    const h = createStar(s, { detail, escalaNebulosa: opts.escalaNebulosa ?? 0.6, cielo, delante });
+    yield;
+    const h = yield* pasosDeEstrella(s, { detail, escalaNebulosa: opts.escalaNebulosa ?? 0.6, cielo, delante });
     h.group.name = `estrella:${s.id}`;
     group.add(h.group);
     let light = null;
@@ -536,6 +561,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Órbitas de las estrellas ---------------- */
   for (const n of nodes) {
     if (n.tipo !== 'par') continue;
+    yield;
     const orb = { ...n.orbita, eEscena: n.orbita.eEscena ?? n.orbita.e }, fa = n.b.M / n.M, fb = n.a.M / n.M;
     const la = lineaOrbita(orb, 0xffd9a0, 0.34, atenua, -fa), lb = lineaOrbita(orb, 0xffd9a0, 0.34, atenua, fb);
     orbitas.push(la, lb);
@@ -547,6 +573,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Zonas: habitable y línea de hielo ---------------- */
   for (const n of nodes) {
     if (!n.zonaHabitable || !n.planetas.length) continue;
+    yield;
     const zin = escalaEscena(spec, n.id, n.zonaHabitable.interiorUA), zout = escalaEscena(spec, n.id, n.zonaHabitable.exteriorUA);
     if (zout <= n.nucleo * 0.9) continue;
     const zi = Math.max(zin, n.nucleo * 0.85);
@@ -580,7 +607,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
     const frame = new THREE.Group(); frame.matrixAutoUpdate = false; frame.name = `roche:${n.id}`;
     // Lóbulos de Roche como superficies de cristal (la donante, en tono cálido si cede masa)
     const lob = new THREE.Group();
-    [0, 1].forEach((w) => {
+    for (const w of [0, 1]) {
+      yield;
       const m = new THREE.Mesh(rocheLobeGeometry(mu, L.L1[0], w), new THREE.ShaderMaterial({
         vertexShader: WORM_VERT, fragmentShader: LOBE_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
         uniforms: { uColor: { value: new THREE.Color(tr && w === 0 ? 0xffa27a : 0x9e8cff) }, uTime: { value: 0 } },
@@ -588,10 +616,12 @@ export function buildSystem(seedOrSpec, opts = {}) {
       realTimeUniforms.push(m.material.uniforms.uTime);
       m.renderOrder = 3;
       lob.add(m);
-    });
+    }
+    yield;
     const lobLine = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(rocheContour(mu, phiAt(L.L1[0], 0) + 1e-4), 3)),
       new THREE.LineBasicMaterial({ color: 0xc8b8ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
     lob.add(lobLine);
+    yield;
     const outer = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(rocheContour(mu, phiAt(L.L2[0], 0) + 1e-4, 160), 3)),
       new THREE.LineBasicMaterial({ color: 0x6a5acd, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
     frame.add(lob, outer);
@@ -609,6 +639,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     // Chorro de transferencia de masa
     let stream = null;
     if (tr) {
+      yield;
       const acc = second.estrella;
       const sep0 = n.orbita.aEscena;
       const stopR = (acc.flags.discoAcrecion?.exterior ?? 1) / sep0 * 0.8;
@@ -672,9 +703,8 @@ export function buildSystem(seedOrSpec, opts = {}) {
           P[i * 3] = p0[0] + (p1[0] - p0[0]) * t + ox * (1 - u);
           P[i * 3 + 1] = oy * (1 - u);
           P[i * 3 + 2] = p0[1] + (p1[1] - p0[1]) * t + ox * (1 - u);
-          const c = donorCol.clone().lerp(hot, u);
           const br = (0.18 + u * 1.15) * luz;
-          C[i * 3] = c.r * br; C[i * 3 + 1] = c.g * br; C[i * 3 + 2] = c.b * br;
+          C[i * 3] = (donorCol.r + (hot.r - donorCol.r) * u) * br; C[i * 3 + 1] = (donorCol.g + (hot.g - donorCol.g) * u) * br; C[i * 3 + 2] = (donorCol.b + (hot.b - donorCol.b) * u) * br;
         }
         pf.stream.geometry.attributes.position.needsUpdate = true; pf.stream.geometry.attributes.aColor.needsUpdate = true;
       }
@@ -682,12 +712,13 @@ export function buildSystem(seedOrSpec, opts = {}) {
   }
 
   /* ---------------- Planetas ---------------- */
-  const planets = [];
+  let marcoZona = null;
   for (const p of spec.planetas) {
+    yield;
     const host = nodeById.get(p.orbita.alrededorDe);
     const popts = { radius: p.radio, detail: planetDetail, ...(opts.planetResolucion ? { resolucion: opts.planetResolucion } : {}), ...(p.planetOpts || {}) };
     let h;
-    try { h = PL.generatePlanet(p.planetSeed, popts); } catch (e) {
+    try { h = PL.pasosDe ? yield* PL.pasosDe(p.planetSeed, popts) : PL.generatePlanet(p.planetSeed, popts); } catch (e) {
       // un tipo de otro módulo que falla al montarse no deja sin abrir el sistema: en su lugar sale un mundo de roca
       console.warn(`sistemas-estelares: ${p.id} (${popts.tipo}) no se ha podido montar`, e);
       h = PL.generatePlanet(p.planetSeed, { ...popts, tipo: 'rocoso' });
@@ -699,6 +730,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     h.group.add(extras);
     const entry = { p, h, host, extras, lightPos: v3(), tails: [], minor: null, spinners: [] };
     planets.push(entry);
+    yield;
 
     // Órbita
     const orbitLine = lineaOrbita(p.orbita, p.zona === 'habitable' ? 0x6ff0c0 : p.civilizacion && !p.civilizacion.extinta ? 0xffd27a : 0xa48cff, p.zona === 'habitable' ? 0.46 : 0.36, atenua);
@@ -723,16 +755,18 @@ export function buildSystem(seedOrSpec, opts = {}) {
       entry.minor = im;
     }
 
-    // Esfera de Hill y límite de Roche (capa de zonas)
+    // Esfera de Hill y límite de Roche (capa de zonas): la misma pieza en todos, cada uno a su tamaño
     {
-      const hill = new THREE.Mesh(track(new THREE.SphereGeometry(Math.max(p.alcanceEscena / p.radio, 2.6), 48, 24)), track(new THREE.ShaderMaterial({
-        vertexShader: WORM_VERT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { uColor: { value: new THREE.Color(0x8f7bff) } },
-        fragmentShader: /* glsl */`uniform vec3 uColor; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-          void main(){ float f = max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0); float lat = abs(fract(atan(vP.z, vP.x) * 3.8197) - 0.5);
-            float a = pow(f, 4.0) * 0.55 + smoothstep(0.03, 0.0, lat) * 0.06 * f; gl_FragColor = vec4(uColor * a, a); }`,
-      })));
-      const roche = new THREE.LineLoop(track(new THREE.BufferGeometry().setFromPoints(circlePoints(2.44, 96))), track(new THREE.LineBasicMaterial({ color: 0xff7a9a, transparent: true, opacity: 0.55, depthWrite: false })));
+      const Z = marcoZona ??= { esfera: track(new THREE.SphereGeometry(1, 48, 24)), aro: track(new THREE.BufferGeometry().setFromPoints(circlePoints(2.44, 96))), linea: track(new THREE.LineBasicMaterial({ color: 0xff7a9a, transparent: true, opacity: 0.55, depthWrite: false })),
+        cristal: track(new THREE.ShaderMaterial({
+          vertexShader: WORM_VERT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          uniforms: { uColor: { value: new THREE.Color(0x8f7bff) } },
+          fragmentShader: /* glsl */`uniform vec3 uColor; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+            void main(){ float f = max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0); float lat = abs(fract(atan(vP.z, vP.x) * 3.8197) - 0.5);
+              float a = pow(f, 4.0) * 0.55 + smoothstep(0.03, 0.0, lat) * 0.06 * f; gl_FragColor = vec4(uColor * a, a); }`,
+        })) };
+      const hill = new THREE.Mesh(Z.esfera, Z.cristal), roche = new THREE.LineLoop(Z.aro, Z.linea);
+      hill.scale.setScalar(Math.max(p.alcanceEscena / p.radio, 2.6));
       const zg = new THREE.Group(); zg.add(hill, roche); zg.userData.capa = 'zonas';
       extras.add(zg);
       entry.zoneGroup = zg;
@@ -767,6 +801,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     // y si no, la propia (luces, estaciones, anillo orbital, ruinas…)
     const civ = p.civilizacion;
     if (civ) {
+      yield;
       let externa = null;
       if (typeof opts.crearCivilizacion === 'function' && !civ.extinta) {
         try {
@@ -883,6 +918,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     if (!ss.length) continue;
     const target = ss.sort((a, b) => b.luminosidadSol - a.luminosidadSol)[0];
     if (dysons.some((d) => d.star === target)) continue;
+    yield;
     const drng = makeRng(spec.seed, 'dyson-' + target.id);
     const R = target.radio * (civ.nivel >= 5 ? 2.4 : 2.0) + 0.8;
     const g = new THREE.Group(); g.userData.capa = 'civilizacion';
@@ -945,6 +981,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
       for (const o of pool) routes.push([e, o]);
     }
     if (routes.length) {
+      yield;
       const R = routes.slice(0, 8);
       const N = 70 * R.length;
       const g = new THREE.BufferGeometry();
@@ -1003,6 +1040,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Cinturones y discos ---------------- */
   const belts = [];
   for (const c of spec.cinturones) {
+    yield;
     const node = nodeById.get(c.alrededorDe);
     const crng = makeRng(spec.seed, 'belt-' + c.id);
     const g = new THREE.Group(); g.name = `cinturon:${c.id}`;
@@ -1053,6 +1091,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
     g.add(pts);
     trackObj(g);
     layers.cinturones.add(g);
+    yield;
     const rocas = isDisk ? null : track(crearRocas({ datos: { aR, aPh, aW, aY, aS, aT }, tipo: c.tipo, semilla: spec.seed + c.id, max: detail === 'baja' ? 120 : detail === 'media' ? 300 : 420, detalle: detail === 'baja' ? 2 : 3, alcance: 24 }));
     if (rocas) g.add(rocas.group);
     belts.push({ c, g, node, rocas, uT: mat.uniforms.uTime, fases: { attr: geo.attributes.aPhase, aPh, aW, base: 0 } });
@@ -1066,6 +1105,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   for (const lg of spec.gravedad.lagrange) {
     const e = planets.find((x) => x.p.id === lg.planeta);
     if (!e) continue;
+    yield;
     const d = e.p.orbita.aEscena;
     const hillVis = Math.max(e.p.alcanceEscena * 1.2, d * Math.cbrt(lg.mu / 3));
     // Marcadores L1..L5 en el marco que gira con el planeta (radio d, ángulo 0 = planeta)
@@ -1124,14 +1164,17 @@ export function buildSystem(seedOrSpec, opts = {}) {
   /* ---------------- Cometas ---------------- */
   const comets = [];
   for (const c of spec.cometas) {
+    yield;
     const node = nodeById.get(c.alrededorDe);
     const crng = makeRng(spec.seed, c.id);
     const com = track(crearCometa({ semilla: crng() * 60, rng: crng }));
+    yield;
     const orbitLine = lineaOrbita(c.orbita, 0x7ab8ff, 0.20, atenua, 1, 360);
     trackObj(orbitLine); layers.orbitas.add(orbitLine); orbitas.push(orbitLine);
     group.add(com.group);
     const b = { id: c.id, tipo: 'cometa', nombre: c.nombre, subtitulo: `Cometa · e = ${num(c.orbita.e)}`, radio: 0.5, position: v3(), datos: c, object3D: com.cabeza, encuadre: 15 };
     bodies.push(b);
+    yield;
     // Corriente de meteoroides: polvo que el cometa ha ido soltando a lo largo de su órbita
     const NS = detail === 'baja' ? 350 : 800;
     const sp = [], sc = [], ss = [], params = [];
@@ -1156,8 +1199,10 @@ export function buildSystem(seedOrSpec, opts = {}) {
     if (a.tipo === 'agujero-de-gusano') {
       // Al otro lado se ve el cielo de verdad del sistema al que lleva (a.destino)
       const R = 3.2;
-      let destino = null; try { destino = systemSpec(a.destino || spec.seed + '-gusano'); } catch (e) { /* sin destino: se ve oscuro */ }
-      const otro = destino ? track(createBackdrop(destino, { stars: detail === 'baja' ? 1800 : 3600, resolucion: 512, estrellasEnCubo: true })) : null;
+      yield;
+      let destino = null; try { destino = yield* pasosDeSemilla(a.destino || spec.seed + '-gusano'); } catch (e) { /* sin destino: se ve oscuro */ }
+      yield;
+      const otro = destino ? track(yield* pasosDelFondo(destino, { stars: detail === 'baja' ? 1800 : 3600, resolucion: 512, estrellasEnCubo: true })) : null;
       const uOtro = { value: null };
       const ag = track(crearAgujeroDeGusano({ R, calidad: detail, tiempo: tiempoReal, cielo, delante, otroCielo: uOtro }));
       const pintar = ag.mesh.onBeforeRender;
@@ -1360,6 +1405,7 @@ export function buildSystem(seedOrSpec, opts = {}) {
   }
 
   if (!opts.viewportHeight) opts.viewportHeight = 800;
+  yield;
   update(0);
 
   return {

@@ -25523,6 +25523,7 @@ export function registroExoticos(pesoTotal = 54) {
     planetSpec,
     // en un sistema se ven muchos planetas a la vez y casi todos pequeños: el nivel medio usa las mallas ligeras
     generatePlanet: (seed, opts = {}) => generatePlanet(seed, { ...opts, detail: opts.detail === 'alta' ? 'alta' : 'baja' }),
+    pasosDe: (seed, opts = {}) => montar(seed, { ...opts, detail: opts.detail === 'alta' ? 'alta' : 'baja' }),   // el mismo mundo, a trozos
   };
 }
 export const REGISTRO_EXOTICOS = registroExoticos(54);

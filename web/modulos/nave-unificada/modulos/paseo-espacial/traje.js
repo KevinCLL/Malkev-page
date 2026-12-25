@@ -21,8 +21,35 @@ const F = {
 };
 const NC = 56; // nudos del cable
 
+const ASA = V(0, 0.96, -0.28).normalize(), PUNTA = V(0, 0.088, -0.286);   // herramienta: eje de la empuñadura y punta del electrodo
+function pistola(T) {   // de soldar: se empuña con el pulgar arriba y apunta hacia delante
+  const h = k => ASA.clone().multiplyScalar(k), z = (a, b, r0, r1, l = 18) => T.cil(V(0, 0.088, a), V(0, 0.088, b), r0, r1, l);
+  T.usa(MAT.grafitoLiso, 1); T.cil(h(-0.066), h(0.064), 0.0165, 0.0180, 18); T.usa(MAT.perlaLisa, 1); T.cil(h(-0.082), h(-0.064), 0.0200, 0.0215, 18); T.usa(MAT.asidero, 2); T.cil(h(-0.0655), h(-0.0615), 0.0225, 0.0225, 18);
+  T.usa(MAT.perlaLisa, 3); T.caja(0, 0.088, -0.018, 0.0235, 0.0265, 0.078, 0.011); T.usa(MAT.violeta, 3); for (const s of [-1, 1]) T.caja(s * 0.0236, 0.094, -0.022, 0.0012, 0.005, 0.052, 0.001); T.usa(MAT.grafitoLiso, 4); T.caja(0, 0.1165, -0.03, 0.009, 0.004, 0.045, 0.002); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) T.caja(s * 0.0236, 0.078, 0.018 + k * 0.011, 0.0012, 0.008, 0.0028, 0.001);
+  T.usa(MAT.grafitoLiso, 5); z(-0.094, -0.124, 0.0235, 0.0205); z(0.058, 0.074, 0.0205, 0.0165); T.usa(MAT.asidero, 5); z(-0.124, -0.134, 0.0222, 0.0222, 22); T.usa(MAT.metal, 6); z(-0.134, -0.212, 0.0135, 0.0108); T.usa(MAT.tobera, 6); z(-0.206, -0.246, 0.0135, 0.0096); T.usa(MAT.metal, 7); z(-0.244, -0.286, 0.0030, 0.0012, 8);
+  T.usa(MAT.asidero, 8); T.caja(0, 0.043, -0.040, 0.0055, 0.016, 0.0045, 0.003); T.usa(MAT.metal, 8); T.tubo([V(0, 0.064, -0.078), V(0, 0.030, -0.088), V(0, -0.030, -0.066), h(-0.074)], 0.0042, 8);
+  T.usa(MAT.telaGris, 9); T.tubo([h(-0.082), V(0.012, -0.13, 0.055), V(0.05, -0.19, 0.13), V(0.10, -0.27, 0.22), V(0.12, -0.36, 0.30)], 0.0085, 10);
+}
+
+/** Las piezas del traje, talladas por partes. No dependen de nada más, así que se pueden ir haciendo antes de salir (ver `adelantar`, en paseo-espacial.js). */
+export function* tallarTraje(calidad = 'alta') {
+  const PZ = piezasTraje(calidad), { tramo } = PZ, { LB, LA, LM } = TRAMOS;
+  const talla = (fn, tono) => { const T = new Taller(); if (tono !== undefined) T.usa(MAT.tela, tono); fn(T); return T.geometria(); };   // el tono de la tela varía un poco de pieza a pieza
+  const G = { lados: [] };
+  G.torso = talla(PZ.torso, 0); yield; G.casco = talla(PZ.casco, 1); yield; G.visor = PZ.visor(); G.mochila = talla(PZ.mochila, 6); yield;
+  yield* modelarGuante('puno', calidad); yield* modelarGuante('suelta', calidad);
+  for (const [s, n] of [[-1, 7], [1, 9]]) {
+    const L = {}; G.lados.push(L);
+    L.brazo = talla(tramo(0.082, 0.068, LB, true), n); L.antebrazo = talla(tramo(0.068, 0.054, LA, false, true), n); yield;
+    L.puno = talla(PZ.guanteEn('puno', s), n); yield; L.suelta = talla(PZ.guanteEn('suelta', s)); yield;
+    L.muslo = talla(tramo(0.112, 0.09, LM, true), n); L.pierna = talla(PZ.pierna, n + 1); yield;
+  }
+  G.pistola = talla(pistola, 11);
+  return G;
+}
+
 export const createEVA = cosas => deUnaVez(prepararEVA(cosas));
-/** El mismo traje, por partes: para montarlo sin parar la página. No escucha teclas ni ratón hasta que está entero. */
+/** El mismo traje, por partes: para montarlo sin parar la página. No escucha teclas ni ratón hasta que está entero. `opts.piezas`: `tallarTraje` ya empezado (ver `adelanto`, en ritmo.js). */
 export function* prepararEVA({ scene, camera, dom, container, hull, opts = {} }) {
   const calidad = opts.calidad || 'alta', baja = calidad === 'baja';
   if (!camera.parent) scene.add(camera);
@@ -239,32 +266,19 @@ export function* prepararEVA({ scene, camera, dom, container, hull, opts = {} })
   const mVisor = materialVisor();
   const mLuzCasco = new THREE.MeshBasicMaterial({ color: 0x3a3a44, toneMapped: false }), mTestigo = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 1.6, 1.9), toneMapped: false });
   const geos = [], partes = [];
-  const PZ = piezasTraje(calidad);
-  const pieza = (fn, padre = astro, cuerpo = true) => { const T = new Taller(); T.usa(MAT.tela, partes.length); fn(T); const g = T.geometria(); geos.push(g); const m = new THREE.Mesh(g, mTraje); m.castShadow = m.receiveShadow = true; padre.add(m); if (cuerpo) partes.push(m); return m; };
-  yield; pieza(PZ.torso); yield;
-  const cabeza = pieza(PZ.casco); yield;
-  const gVisor = PZ.visor(); geos.push(gVisor); const visor = new THREE.Mesh(gVisor, mVisor); visor.position.y = 0.36; visor.castShadow = true; astro.add(visor); partes.push(visor);
+  const pieza = (g, cuerpo = true) => { geos.push(g); const m = new THREE.Mesh(g, mTraje); m.castShadow = m.receiveShadow = true; astro.add(m); if (cuerpo) partes.push(m); return m; };
+  yield; const PZ = yield* (opts.piezas ? opts.piezas.acaba() : tallarTraje(calidad));
+  pieza(PZ.torso); const cabeza = pieza(PZ.casco);
+  const gVisor = PZ.visor; geos.push(gVisor); const visor = new THREE.Mesh(gVisor, mVisor); visor.position.y = 0.36; visor.castShadow = true; astro.add(visor); partes.push(visor);
   const gLuz = new THREE.BoxGeometry(0.045, 0.036, 0.012); geos.push(gLuz); const focos = [-1, 1].map(s => { const m = new THREE.Mesh(gLuz, mLuzCasco); m.position.set(s * 0.165, 0.47, -0.148); astro.add(m); partes.push(m); return m; });
   const gTes = new THREE.BoxGeometry(0.17, 0.026, 0.004); geos.push(gTes); const testigo = new THREE.Mesh(gTes, mTestigo); testigo.position.set(0, 0.016, -0.277); astro.add(testigo); partes.push(testigo);
-  pieza(PZ.mochila); yield;
-  const { LB, LA, LM, LP } = TRAMOS, tramo = PZ.tramo, lados = [];
-  yield* modelarGuante('puno', calidad); yield* modelarGuante('suelta', calidad);
-  for (const s of [-1, 1]) {
-    const br = pieza(tramo(0.082, 0.068, LB, true), astro, false), an = pieza(tramo(0.068, 0.054, LA, false, true), astro, false);
-    yield; const mano = pieza(PZ.guanteEn('puno', s), astro, false), gPuno = mano.geometry, Tm = new Taller(); yield; PZ.guanteEn('suelta', s)(Tm); const gSuelta = Tm.geometria(); geos.push(gSuelta); yield;
-    const mu = pieza(tramo(0.112, 0.09, LM, true)), pi = pieza(PZ.pierna);
-    lados.push({ s, br, an, mano, gPuno, gSuelta, mu, pi, hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() });
-  }
+  pieza(PZ.mochila);
+  const { LB, LA, LM, LP } = TRAMOS, lados = [-1, 1].map((s, i) => {
+    const L = PZ.lados[i]; geos.push(L.suelta);
+    return { s, br: pieza(L.brazo, false), an: pieza(L.antebrazo, false), mano: pieza(L.puno, false), gPuno: L.puno, gSuelta: L.suelta, mu: pieza(L.muslo), pi: pieza(L.pierna), hombro: V(s * 0.255, 0.12, 0.0), cadera: V(s * 0.115, -0.36, 0.0), codo: V(), meta: V(s * 0.34, -0.26, -0.24), ahora: V(s * 0.34, -0.26, -0.24), qm: new THREE.Quaternion(), qa: new THREE.Quaternion() };
+  });
   // herramienta (mano derecha) y objeto que se lleva (mano izquierda)
-  const ASA = V(0, 0.96, -0.28).normalize(), PUNTA = V(0, 0.088, -0.286);   // eje de la empuñadura y punta del electrodo
-  const soldador = pieza(T => { // pistola de soldar: se empuña con el pulgar arriba y apunta hacia delante
-    const h = k => ASA.clone().multiplyScalar(k), z = (a, b, r0, r1, l = 18) => T.cil(V(0, 0.088, a), V(0, 0.088, b), r0, r1, l);
-    T.usa(MAT.grafitoLiso, 1); T.cil(h(-0.066), h(0.064), 0.0165, 0.0180, 18); T.usa(MAT.perlaLisa, 1); T.cil(h(-0.082), h(-0.064), 0.0200, 0.0215, 18); T.usa(MAT.asidero, 2); T.cil(h(-0.0655), h(-0.0615), 0.0225, 0.0225, 18);
-    T.usa(MAT.perlaLisa, 3); T.caja(0, 0.088, -0.018, 0.0235, 0.0265, 0.078, 0.011); T.usa(MAT.violeta, 3); for (const s of [-1, 1]) T.caja(s * 0.0236, 0.094, -0.022, 0.0012, 0.005, 0.052, 0.001); T.usa(MAT.grafitoLiso, 4); T.caja(0, 0.1165, -0.03, 0.009, 0.004, 0.045, 0.002); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) T.caja(s * 0.0236, 0.078, 0.018 + k * 0.011, 0.0012, 0.008, 0.0028, 0.001);
-    T.usa(MAT.grafitoLiso, 5); z(-0.094, -0.124, 0.0235, 0.0205); z(0.058, 0.074, 0.0205, 0.0165); T.usa(MAT.asidero, 5); z(-0.124, -0.134, 0.0222, 0.0222, 22); T.usa(MAT.metal, 6); z(-0.134, -0.212, 0.0135, 0.0108); T.usa(MAT.tobera, 6); z(-0.206, -0.246, 0.0135, 0.0096); T.usa(MAT.metal, 7); z(-0.244, -0.286, 0.0030, 0.0012, 8);
-    T.usa(MAT.asidero, 8); T.caja(0, 0.043, -0.040, 0.0055, 0.016, 0.0045, 0.003); T.usa(MAT.metal, 8); T.tubo([V(0, 0.064, -0.078), V(0, 0.030, -0.088), V(0, -0.030, -0.066), h(-0.074)], 0.0042, 8);
-    T.usa(MAT.telaGris, 9); T.tubo([h(-0.082), V(0.012, -0.13, 0.055), V(0.05, -0.19, 0.13), V(0.10, -0.27, 0.22), V(0.12, -0.36, 0.30)], 0.0085, 10);
-  }, astro, false);
+  const soldador = pieza(PZ.pistola, false);
   const gPant = new THREE.BoxGeometry(0.022, 0.013, 0.002); geos.push(gPant); const pantalla = new THREE.Mesh(gPant, mTestigo); pantalla.position.set(0, 0.088, 0.0745); soldador.add(pantalla);
   soldador.visible = false; const toolTip = new THREE.Object3D(); toolTip.position.copy(PUNTA); soldador.add(toolTip);
   const llevar = new THREE.Object3D(); astro.add(llevar); let llevado = null, herramienta = null, mezclaH = 0, mezclaL = 0;

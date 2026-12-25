@@ -442,7 +442,7 @@ function planetMassEarth(meta) {
   return meta.gravedad * R * R;
 }
 
-function makePlanets(rng, node, ctx) {
+function* makePlanets(rng, node, ctx) {
   // node.L (luminosidad total que calienta), node.M (masa), aMin/aMax en UA
   const { aMin, aMax } = node.limites;
   if (aMax <= aMin * 1.3) return [];
@@ -466,6 +466,7 @@ function makePlanets(rng, node, ctx) {
     if (target > lo && target < hi) axes[best] = target;
   }
   for (let i = 0; i < axes.length; i++) {
+    yield;
     const a = axes[i];
     const T = 278 * Math.pow(L, 0.25) / Math.sqrt(a); // K, temperatura de equilibrio aproximada
     const zona = T > 900 ? 'infierno' : T > 330 ? 'caliente' : (a >= hzIn && a <= hzOut) ? 'habitable' : a < hielo ? 'templado' : a < hielo * 6 ? 'frio' : 'helado';
@@ -609,7 +610,10 @@ const NOTAS_CAPITAN = [
   'Ruta tranquila. Ni piratas, ni tormentas, ni prisa.',
 ];
 
-export function systemSpec(seedIn) {
+export function systemSpec(seedIn) { const pasos = pasosDeSemilla(seedIn); let r; do r = pasos.next(); while (!r.done); return r.value; }
+
+/** Lo mismo, planeta a planeta: un generador que suelta la mano entre uno y otro y al acabar devuelve lo que systemSpec() */
+export function* pasosDeSemilla(seedIn) {
   const seed = normalizeSeed(seedIn);
   const rng = makeRng(seed, 'sistema');
   const nombre = makeSystemName(rng);
@@ -701,7 +705,7 @@ export function systemSpec(seedIn) {
   for (const node of nodes) {
     if (root.transferencia && node.tipo === 'estrella') continue;
     if (node.tipo === 'par' && node.orbita.aUA > 50) { node.limites.aMin = Math.max(node.limites.aMin, 1); }
-    node.planetas = makePlanets(makeRng(seed, 'planetas-' + node.id), node, ctx);
+    node.planetas = yield* makePlanets(makeRng(seed, 'planetas-' + node.id), node, ctx);
     planetas.push(...node.planetas);
   }
   assignCivilizations(makeRng(seed, 'civ'), planetas, ctx);
