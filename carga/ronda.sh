@@ -17,10 +17,12 @@
 #                  opacos (iluminacion/comun.js), y pasan también a él el pósit de la Kallax y las toberas de la maqueta (DoubleSide), el cristal de un
 #                  carrete de la esclusa (era físico sin nada de físico), el visor del traje, las butacas del cine, las lunas de las ventanas y los libros.
 #                  El suelo que refleja y los cuadros de mando van juntos en otro, y los dos de la sala de máquinas son uno.
-#                  Con diez (d7d81ee), la primera visita baja entre 1,2 y 1,7 s y volver a entrar tarda lo mismo.
-#   carga/valla    prueba, encima de carga/pocos: la geometría no se manda a la tarjeta hasta que ha contestado a lo último que se le pidió. Con diez
-#                  sombreadores, en tres de ocho primeras visitas la página se paraba en ese envío entre 0,2 y 0,9 s.
+#                  Con diez (d7d81ee), la primera visita baja entre 1,2 y 1,7 s y volver a entrar tarda lo mismo. Con seis (6b38693), baja entre 1,5 y 2,7.
+#   carga/valla    prueba, encima de carga/pocos: la geometría no se manda a la tarjeta hasta que ha contestado a lo último que se le pidió. No cambia nada
+#                  (6b38693): los parones en ese envío salen de vez en cuando, con ella o sin ella.
 #
+# Lo que se busca ahora: en una de cada cuatro primeras visitas, con cualquier versión, la imagen se queda parada de 1 a 4 s mientras se compilan los
+# sombreadores, aunque la página siga trabajando. Por eso esta ronda graba trazas de Chrome, y no tiempos.
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
 # Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
@@ -30,7 +32,8 @@ todo=$base+carga/todo
 con="--angle d3d11-warp --nivel ultra --punto"
 nave=$1
 medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
+trazar() { node carga/traza.mjs --nave "$nave" $con "$@"; }
 case "$2" in
-  arranque-*) medir --caso "todo=$todo?intro=0" --caso "pocos=$todo+carga/pocos?intro=0" --caso "valla=$todo+carga/pocos+carga/valla?intro=0" --veces 4 --visitas 2 ;;
-  intro) medir --caso "todo=$todo?intro=1" --caso "valla=$todo+carga/pocos+carga/valla?intro=1" --veces 4 --visitas 1 ;;
+  arranque-*) trazar --caso "pocos=$todo+carga/pocos?intro=0" --veces 9 --hueco 700 ;;
+  intro) trazar --caso "todo=$todo?intro=0" --veces 8 --hueco 700 ;;
 esac
