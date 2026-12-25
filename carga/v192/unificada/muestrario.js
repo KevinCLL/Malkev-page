@@ -1,25 +1,27 @@
-// Ensayo: lo que Chrome tiene que preparar la primera vez que pinta algo, hecho cuando nadie lo nota.
+// Muestrario: lo que Chrome tiene que preparar la primera vez que pinta algo, hecho cuando nadie lo nota.
 //
-// Para pintar un lienzo 2D con la tarjeta gráfica, Chrome compila un programa suyo por cada clase de dibujo: una línea fina, un círculo
-// con degradado, un texto con sombra… Mientras lo hace no sale ningún fotograma, aunque la página esté libre. Los guarda en su caché, así
-// que solo pasa en la primera visita y al actualizarse Chrome o el controlador, pero caían todos en los primeros segundos a bordo, cuando
-// las recreativas se ponen en marcha: unos treinta, repartidos en quince segundos.
+// Para pintar con la tarjeta un lienzo 2D o un panel, Chrome compila un programa suyo por cada clase de dibujo: una línea fina, un círculo
+// con degradado, un texto con sombra, un aviso que aparece poco a poco… Mientras lo hace no enseña fotogramas, aunque la página esté libre.
+// Los guarda en su caché, así que solo pasa en la primera visita y al actualizarse Chrome o el controlador; pero caían todos en los primeros
+// segundos a bordo, cuando salen los paneles y las recreativas se ponen en marcha: más de sesenta en ocho segundos.
 //
-// Aquí se pinta un muestrario con esos mismos dibujos nada más abrirse la página, mientras aún se está descargando la nave: la tarjeta no
-// tiene otra cosa que hacer. No sirve hacerlo después, porque entonces esperaría detrás de los sombreadores de la nave. Este fichero no
-// importa nada, para llegar el primero.
+// Aquí se pinta un muestrario con dibujos y paneles de esas mismas clases nada más abrirse la página, mientras se descarga lo demás: la
+// tarjeta no tiene otra cosa que hacer. Más tarde no sirve, porque esperaría detrás de los sombreadores de la nave. Este fichero no importa
+// nada, para llegar el primero.
 //
-// Si un módulo repinta a bordo algo de otra clase, se añade a DIBUJOS. Los que faltan los dice pruebas/a-bordo.cjs.
+// Lo que siga saliendo a la vista lo cuenta humo/a-bordo.cjs, con el dibujo y el módulo de donde viene. Si es de un lienzo que se pinta o se
+// repinta a bordo, se añade aquí un dibujo como ese.
 
 const TAU = Math.PI * 2, W = 640, H = 480;
 const lienzo = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-/** Un contexto de los que pinta la tarjeta, digan lo que digan los valores por defecto de la nave (lienzos.js). */
+/** Un contexto de los que pinta la tarjeta. Hay que decirlo: mientras se carga, los de la nave los pinta el procesador (lienzos.js). */
 const conTarjeta = c => c.getContext('2d', { willReadFrequently: false });
 
 /** Las tandas del muestrario. Cada una va en su propio turno, para que entre medias pase lo que tenga prisa. */
 export function* muestrario() {
   let g = conTarjeta(lienzo(W, H)); if (!g) return;
   const sello = lienzo(200, 200), gs = conTarjeta(sello), claro = lienzo(48, 48), gc = claro.getContext('2d', { willReadFrequently: true });
+  gs.fillStyle = '#b59bff'; gs.fillRect(0, 0, 200, 200); gc.fillStyle = '#7fd6ff'; gc.fillRect(4, 4, 40, 40);
   // un degradado opaco y uno que se transparenta son dos programas distintos, y también cambia con el número de paradas
   const tono = (i, n, opaco) => (opaco ? (i % 2 ? '#b59bff' : '#1d1539') : `rgba(181,155,255,${1 - i / (n - 1)})`), PARADAS = [0, .24, .36, .55, 1];
   const llena = (d, n, opaco) => { for (let i = 0; i < n; i++) d.addColorStop(n === 5 ? PARADAS[i] : i / (n - 1), tono(i, n, opaco)); return d; };
@@ -73,7 +75,6 @@ export function* muestrario() {
     g.shadowBlur = 10; circulo(520, 330, 20); g.fill(); g.fillRect(560, 330, 30, 12); g.shadowBlur = 0; g.shadowColor = 'transparent';
   };
   const imagenes = () => {
-    gs.fillStyle = '#b59bff'; gs.fillRect(0, 0, 200, 200); gc.fillStyle = '#7fd6ff'; gc.fillRect(4, 4, 40, 40);
     for (const suave of [false, true]) { g.imageSmoothingEnabled = suave; for (const modo of ['source-over', 'lighter']) for (const alfa of [1, .5]) { g.globalCompositeOperation = modo; g.globalAlpha = alfa;
       g.drawImage(sello, 20, 380); g.drawImage(sello, 20.5, 380.5, 60, 60); g.drawImage(sello, 10, 10, 50, 50, 100, 380, 70, 70); g.drawImage(claro, 200.4, 380.4, 40, 40); g.drawImage(claro, 8, 8, 20, 20, 250, 380, 40, 40); girado(330, 420, () => g.drawImage(claro, -20, -20, 40, 40)); } }
     g.globalAlpha = 1; g.globalCompositeOperation = 'lighter'; g.fillStyle = rad(3, 420, 420, 40); g.fillRect(380, 380, 80, 80); g.fillStyle = 'rgba(127,214,255,.4)'; g.fillRect(380, 380, 30, 30);
