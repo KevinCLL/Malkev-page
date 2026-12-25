@@ -1,4 +1,4 @@
-# Mide en Windows cuánto tardan en abrirse el paseo espacial y el vuelo libre y qué se para al abrirse, con el Chrome de la máquina, en una ventana de verdad, y el Direct3D que no necesita
+# Mide en Windows cuánto tardan en abrirse el paseo espacial, el vuelo libre y otros viajes, y qué se para al abrirse, con el Chrome de la máquina, en una ventana de verdad, y el Direct3D que no necesita
 # tarjeta gráfica: allí los sombreadores tardan lo que tardan en un ordenador de verdad. Qué se mide en cada parte: modulos/paseo-espacial/pruebas/entrada/windows.sh
 # Solo corre en esta rama de trabajo, y solo al tocar esa carpeta o este fichero. No publica nada.
 name: Paseo en Windows
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [visitas-1, visitas-2, visitas-3, visitas-4, directo-1, vuelo-1, vuelo-2]
+        parte: [sistema-1, sistema-2, sistema-3, bajada-1, bajada-2, bajada-3]
     defaults:
       run:
         shell: bash
@@ -33,8 +33,8 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/paseo-espacial/pruebas/entrada/windows.sh ${{ matrix.parte }}
-        env:   # contra qué se compara: ver windows.sh. Ahora, la nave 1.9.5 contra la última
-          ANTES: 7ba7f984fac934fa81810f44c07763ff799ecc5e
+        env:   # contra qué se compara: ver windows.sh. Ahora, la nave 1.9.7 de las 18:16 tal cual contra ella misma con los parches de parches/
+          NAVE: 95b97df588795cbbf310cf561967ac4583d1d4d9
       - uses: actions/upload-artifact@v7
         if: always()
         with:

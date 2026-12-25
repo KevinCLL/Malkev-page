@@ -1,0 +1,273 @@
+diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
+--- a/modulos/intro/carga.js	2026-12-25 18:29:50.823475743 +0000
++++ b/modulos/intro/carga.js	2026-12-25 18:29:50.874882738 +0000
+@@ -58,8 +58,8 @@
+   cursor:pointer;text-decoration:underline;text-decoration-color:rgba(181,155,255,.4);text-underline-offset:4px}
+ .mkc-enlace:hover{color:#ece6ff;text-decoration-color:currentColor}
+ .mkc-enlace:focus-visible{outline:2px solid var(--mkc-cian);outline-offset:0}
+-.mkc.mkc-indet .mkc-pct{display:none}
+-.mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
++.mkc.mkc-indet:not(.mkc-avance) .mkc-pct{display:none}
++.mkc.mkc-indet:not(.mkc-avance) .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
+ .mkc.mkc-indet .mkc-barra b{display:none}
+ @keyframes mkc-vaiven{from{transform:none}to{transform:translateX(194.1%)}}
+ /* La indeterminada es la de los viajes, y sale mientras la tarjeta compila sus sombreadores: cualquier programa que Chrome necesitara para pintarla se pondría detrás de todos, y ni saldría la
+@@ -77,6 +77,9 @@
+ .mkc.mkc-quieta .mkc-estrellas{animation:none}
+ .mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}
+ @keyframes mkc-tarde{from{opacity:0;visibility:hidden}}
++/* con poca espera sale seguro: se pinta desde el principio, a oscuras, y la enseña el compositor a su hora, esté como esté la página */
++.mkc.mkc-pronto{animation-name:mkc-pronto}
++@keyframes mkc-pronto{from{opacity:0}}
+ /* sale de la pantalla en negro que tapa: un velo que se aparta, porque su propia opacidad la usa el fundido de salida */
+ .mkc.mkc-tarde::after{content:"";position:absolute;inset:0;background:#000;pointer-events:none;animation:mkc-velo .5s var(--mkc-retardo,.35s) ease-out both}
+ @keyframes mkc-velo{to{opacity:0}}
+@@ -189,7 +192,7 @@
+ /**
+  * loadingScreen(container = document.body, opciones)
+  * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto),
+- *             indeterminada (sin porcentaje: la barra va y viene hasta que llegue un progreso), quieta (su cielo no se mueve: sin tarjeta gráfica,
++ *             indeterminada (la de los viajes: la barra va y viene hasta que llegue un progreso, y sigue sin pedir programas), quieta (su cielo no se mueve: sin tarjeta gráfica,
+  *             moverlo se lleva medio núcleo del procesador), retardo (ms: no se ve si se quita antes) }
+  * Devuelve el controlador (métodos en inglés y en español, son los mismos).
+  */
+@@ -197,7 +200,7 @@
+   ponEstilo();
+   const t = typeof opciones.t === 'function' ? opciones.t : (k, d) => (window.Malkevnia?.i18n?.t?.(k, d) ?? d);
+   const raiz = document.createElement('div');
+-  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.quieta ? ' mkc-quieta' : '') + (opciones.retardo ? ' mkc-tarde' : '');
++  raiz.className = 'mkc' + (opciones.indeterminada ? ' mkc-indet' : '') + (opciones.quieta ? ' mkc-quieta' : '') + (opciones.retardo ? ' mkc-tarde' + (opciones.retardo > 600 ? '' : ' mkc-pronto') : '');
+   if (opciones.retardo) raiz.style.setProperty('--mkc-retardo', `${opciones.retardo}ms`);
+   raiz.setAttribute('role', 'dialog');
+   raiz.setAttribute('aria-label', t('carga.aria', 'Cargando La Malkevnia'));
+@@ -226,7 +229,7 @@
+   estadoEl.textContent = opciones.texto ?? t('carga.texto', 'Preparando los sistemas…');
+   (container || document.body).appendChild(raiz);
+   let cielo = null, tCielo = 0; const quietos = () => { cieloQuieto($('.mkc-estrellas')); luzQuieta(relleno); tituloQuieto($('.mkc-titulo')); }, otraVez = () => { if ($('.mkc-copiado')) tituloQuieto($('.mkc-titulo')); };
+-  if (!opciones.indeterminada) cielo = cieloEstrellado($('.mkc-estrellas')); else if (opciones.retardo) tCielo = setTimeout(quietos, opciones.retardo / 2); else quietos();   // un viaje que se abre enseguida no llega a dibujarlos
++  if (!opciones.indeterminada) cielo = cieloEstrellado($('.mkc-estrellas')); else if (opciones.retardo > 600) tCielo = setTimeout(quietos, opciones.retardo / 2); else quietos();   // un viaje que se abre enseguida no llega a dibujarlos
+   if (opciones.indeterminada) addEventListener('resize', otraVez);
+ 
+   // ---- frases que rotan mientras carga
+@@ -241,7 +244,7 @@
+ 
+   // ---- progreso (manual o calculado con los pasos), animado y sin retroceder
+   const pasos = new Map();
+-  let manual = null, objetivo = 0, mostrado = 0, raf = 0, ultimo = 0, vivo = true;
++  let manual = null, objetivo = 0, mostrado = 0, escrito = -1, raf = 0, ultimo = 0, vivo = true;
+   const deLosPasos = () => {
+     if (!pasos.size) return 0;
+     let s = 0;
+@@ -255,7 +258,7 @@
+   };
+   const pinta = () => {
+     relleno.style.transform = `scaleX(${mostrado.toFixed(4)})`;
+-    const n = Math.round(mostrado * 100);
++    const n = Math.round(mostrado * 100); if (n === escrito) return; escrito = n;
+     pct.textContent = `${n}${NBSP}%`;
+     barra.setAttribute('aria-valuenow', String(n));
+   };
+@@ -270,9 +273,11 @@
+   const api = {
+     el: raiz,
+     get progress() { return objetivo; },
++    /** Todavía no se ha visto: está en su `retardo`. */
++    get escondida() { const s = getComputedStyle(raiz); return s.visibility === 'hidden' || s.opacity === '0'; },
+     /** p en 0..1; texto opcional para la línea de estado */
+-    setProgress(p, texto) { if (raiz.classList.contains('mkc-indet')) { raiz.classList.remove('mkc-indet'); clearTimeout(tCielo); cielo ||= cieloEstrellado($('.mkc-estrellas')); } manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
+-    setLabel(texto) { estadoEl.textContent = String(texto ?? ''); return api; },
++    setProgress(p, texto) { if (opciones.indeterminada) raiz.classList.add('mkc-avance'); manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
++    setLabel(texto) { const s = String(texto ?? ''); if (estadoEl.textContent !== s) estadoEl.textContent = s; return api; },
+     setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); otraVez(); return api; },
+     /** Registra un sistema que se está cargando (se ve como una pastilla con su estado). */
+     paso(id, texto) {
+@@ -354,6 +359,7 @@
+     /** Funde y quita la pantalla. Resuelve cuando ya no se ve. */
+     hide({ duracion = 700, quitar = true } = {}) {
+       if (!raiz.isConnected) return Promise.resolve();
++      if (quitar && api.escondida) { api.dispose(); return Promise.resolve(); }   // nadie la ha visto aún
+       objetivo = Math.max(objetivo, manual != null ? manual : deLosPasos());
+       raiz.style.setProperty('--mkc-fade', `${duracion}ms`);
+       raiz.classList.add('mkc-fuera');
+diff -ru a/modulos/intro/montaje.js b/modulos/intro/montaje.js
+--- a/modulos/intro/montaje.js	2026-12-25 18:29:50.830099309 +0000
++++ b/modulos/intro/montaje.js	2026-12-25 18:29:50.874978985 +0000
+@@ -86,12 +86,13 @@
+   });
+   const sacar = (modo, d) => {
+     if (!AVISAN.has(modo) && !document.querySelector('.mk-modo')) return;   // nadie diría cuándo quitarla
++    if (document.querySelector('.mkc[data-viaje]:not(.mkc-fuera)')) return;   // el viaje ha sacado ya la suya, con su progreso (la bajada a un planeta)
+     const [titulo, texto] = MODOS[modo] || ['Un momento', 'Preparando…'];
+-    const planeta = d.id ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
++    const planeta = d.id && AVISAN.has(modo) ? (M.planetas?.porId?.(d.id)?.nombre || null) : null;
+     carga = loadingScreen(document.body, { titulo: planeta || titulo, antetitulo: planeta ? titulo : undefined, texto, pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: retardoDe(modo) });
+     tope = setTimeout(cerrar, 25000);
+   };
+-  const offListo = M.bus.on('modeready', () => { if (carga && getComputedStyle(carga.el).visibility === 'hidden') cerrar(0); });
++  const offListo = M.bus.on('modeready', () => { if (carga?.escondida) cerrar(0); });
+   const alAbrir = () => { cerrar(); if (abriendo) apuntar(abriendo.modo, performance.now() - abriendo.t); abriendo = null; }; addEventListener('malkevnia:cortina', alAbrir);
+   return () => { offModo?.(); offListo?.(); removeEventListener('malkevnia:cortina', alAbrir); cerrar(0); };
+ }
+diff -ru a/modulos/sistemas-estelares/montaje.js b/modulos/sistemas-estelares/montaje.js
+--- a/modulos/sistemas-estelares/montaje.js	2026-12-25 18:29:50.850783124 +0000
++++ b/modulos/sistemas-estelares/montaje.js	2026-12-25 18:29:50.900675754 +0000
+@@ -72,8 +72,9 @@
+           // La cortina de la nave tarda 0,35 s en echarse y esto empieza a los 0,11: mientras se ve, el sistema se monta a ratos, sin parar la página.
+           // Si se viene por un enlace, la pantalla ya está en negro (mk-negro) y va de golpe
+           const aPlazos = document.documentElement.classList.contains('mk-negro') ? 1 : 240;
+-          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos });
+-          try { await este.montado; } catch (e) { este.dispose(); throw e; }
++          const este = visor = crearVisor({ contenedor, semilla: destino, calidad: calidad ?? M.calidad?.() ?? 'media', alSalir: salirModo, aPlazos, cortina: true });
++          // La cortina se abre con el sistema ya pintado, como en los demás viajes. Si tarda, sale la pantalla de carga de la nave
++          try { await este.montado; await este.visto; } catch (e) { este.dispose(); throw e; }
+           return Object.assign(Object.create(instancia), { dispose: () => { if (visor === este) fin(); else este.dispose(); } });
+         },
+       })).catch((e) => { console.warn('[sistemas-estelares]', e); }).finally(() => { fin(); abierto = null; });
+diff -ru a/modulos/sistemas-estelares/visor.js b/modulos/sistemas-estelares/visor.js
+--- a/modulos/sistemas-estelares/visor.js	2026-12-25 18:29:50.843604479 +0000
++++ b/modulos/sistemas-estelares/visor.js	2026-12-25 18:29:50.900540146 +0000
+@@ -32,6 +32,8 @@
+ /* Salto a otro sistema: la imagen se apaga mientras se preparan los sombreadores y vuelve cuando el cielo está listo */
+ .mkv-carto.saltando canvas.mkv-c{opacity:0;transition-duration:.24s}
+ .mkv-carto.saltando .labels{opacity:0}
++/* Con una cortina encima, el primer sistema no se funde: ya lo hace la cortina */
++.mkv-carto.tapado canvas.mkv-c,.mkv-carto.tapado .labels,.mkv-carto.tapado .loading{transition:none}
+ .mkv-carto button,.mkv-carto input{font:600 12px/1 var(--f-mono);color:var(--text)}
+ .mkv-carto button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 14px;letter-spacing:.03em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+ .mkv-carto button:hover{border-color:var(--accent)}
+@@ -261,6 +263,7 @@
+  *   resolucionFija: no baja la resolución aunque el equipo vaya justo (para capturas)
+  *   aPlazos: los ms que lo de antes sigue a la vista (una cortina que baja). El primer sistema se monta mientras a ratos, sin parar la página, y lo que falte, de golpe.
+  *     `visor.montado` es una promesa que se cumple cuando ya está, o al cerrar
++ *   cortina: hay una cortina encima, que se abre al cumplirse `visor.visto`: con el primer sistema pintado y a la vista, o al cerrar
+  */
+ export function crearVisor(opts = {}) {
+   ensureStyles();
+@@ -270,6 +273,8 @@
+   root.innerHTML = HTML;
+   if (host === document.body) root.style.position = 'fixed';
+   host.appendChild(root);
++  let tapado = !!opts.cortina, yaVisto; const visto = new Promise((si) => { yaVisto = si; });
++  if (tapado) { root.classList.add('tapado'); root.inert = true; }   // lo que no se ve no se pulsa
+   const $ = (s) => root.querySelector(s);
+   const calidad = opts.calidad || (innerWidth < 760 ? 'media' : 'alta');
+ 
+@@ -405,7 +410,8 @@
+     else if (e.key === 'n' || e.key === 'N') $('[data-act="next"]').click();
+     else if (e.key === 'v' || e.key === 'V') vistaGeneral();
+     else if (e.key === 'Escape') {
+-      if (destEl.classList.contains('on')) abreDestinos(false);
++      if (tapado) opts.alSalir?.();          // la llegada puede haber abierto ya una ficha, que aún no se ve
++      else if (destEl.classList.contains('on')) abreDestinos(false);
+       else if (capasEl.classList.contains('on')) abreCapas(false);
+       else if ($('.info').classList.contains('open')) { closeInfo(); vistaGeneral(); }
+       else if (opts.alSalir) opts.alSalir();
+@@ -1003,11 +1009,13 @@
+     if (saltoDesde) {
+       const ya = performance.now(); pintado ||= ya;
+       if (!backdrop.completo && ya - pintado > 4000) backdrop.hornear(renderer);        // equipo muy lento: el resto del cielo, de una vez
+-      if (backdrop.completo && ya - saltoDesde > 280) { saltoDesde = pintado = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); if (velando) { velando = false; root.classList.remove('velando'); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0'; } }
++      if (backdrop.completo && (tapado || ya - saltoDesde > 280)) { saltoDesde = pintado = 0; root.classList.remove('saltando'); $('.loading').classList.add('hide'); if (velando) { velando = false; root.classList.remove('velando'); velo.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }); velo.style.opacity = '0'; } if (tapado) destapa(); }
+     }
+     updateLabels();
+     if ((mapT += dt) > 0.1) { mapT = 0; drawMap(); clockEl.textContent = fechaEl.textContent = clockText(sys.time); }
+   };
++  // El primer sistema ya está pintado: que se abra la cortina
++  const destapa = () => { tapado = root.inert = false; yaVisto(); setTimeout(() => root.classList.remove('tapado'), 300); };
+   // start()/stop(): para el bucle sin soltar nada (la capa unificada los llama al pausar)
+   const start = () => { if (disposed || corriendo) return; corriendo = true; marca = 0; renderer.setAnimationLoop(frame); };
+   const stop = () => { corriendo = false; renderer.setAnimationLoop(null); };
+@@ -1030,11 +1038,11 @@
+     composer.passes.forEach((p) => p.dispose?.());
+     composer.renderTarget1?.dispose(); composer.renderTarget2?.dispose(); probeta.dispose(); cuadrado.dispose();
+     renderer.dispose(); renderer.forceContextLoss();
+-    root.remove(); yaMontado();
++    root.remove(); yaMontado(); yaVisto();
+   }
+ 
+   return {
+-    cargar, dispose, start, stop, root, renderer, scene, camera, montado,
++    cargar, dispose, start, stop, root, renderer, scene, camera, montado, visto,
+     get sistema() { return sys; },
+     enfocar(id, o) { const b = sys?.getBody(id); if (b) { setFocus(b, o); openInfo(b); } return !!b; },
+     vistaGeneral, destinos: () => abreDestinos(true),
+diff -ru a/modulos/superficies/montaje.js b/modulos/superficies/montaje.js
+--- a/modulos/superficies/montaje.js	2026-12-25 18:29:50.836894615 +0000
++++ b/modulos/superficies/montaje.js	2026-12-25 18:29:50.875037122 +0000
+@@ -72,11 +72,6 @@
+ .sp-lanz input{flex:1;min-width:0;padding:10px 13px;border-radius:12px;border:1px solid var(--line,rgba(170,140,255,.28));background:rgba(8,5,18,.55);color:var(--text,#e9e2ff);font:500 13px var(--f-mono,monospace)}
+ .sp-bajar{font:700 12px var(--f-display,sans-serif);letter-spacing:.08em;color:var(--void,#07050f);background:var(--accent,#b59bff);border:0;border-radius:999px;padding:11px 18px;cursor:pointer}
+ .sp-bajar:hover{background:#c7b4ff}
+-.sp-carga{position:fixed;inset:0;z-index:81;display:grid;place-content:center;justify-items:center;gap:10px;background:#05030c;color:var(--text,#e9e2ff);text-align:center;transition:opacity .5s}
+-.sp-carga b{font:700 clamp(20px,3.2vw,34px) var(--f-display,sans-serif);letter-spacing:.06em}
+-.sp-carga span{font:500 13px var(--f-mono,monospace);color:var(--muted,#a99cd6)}
+-.sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
+-.sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .1s linear}
+ @media (pointer:coarse){.sp-bajar,.sp-lanz input{min-height:44px}}
+ /* a pie, los avisos de la nave y los del planeta salen en la misma pila: con el dedo, por encima de la indicación y sin llegar a los botones */
+ @media (pointer:coarse){html:has(.sp-hud) #mk-toasts{bottom:calc(244px + env(safe-area-inset-bottom,0px))}}
+@@ -92,6 +87,7 @@
+   const escuchar = (ev, fn) => { const f = (e) => { try { fn(e?.detail ?? {}); } catch (x) { console.warn('[superficies]', ev, x); } }; addEventListener('malkevnia:' + ev, f); offs.push(() => removeEventListener('malkevnia:' + ev, f)); };
+   const emitir = (ev, d) => (M.bus?.emit ? M.bus.emit(ev, d) : dispatchEvent(new CustomEvent('malkevnia:' + ev, { detail: d })));
+   const generador = () => import('../planetas-procedurales/planetas.js');
++  const pantalla = import('../intro/carga.js').catch(() => ({})); // la pantalla de carga de la nave, la misma en todos los viajes. Sin ella se baja igual, a oscuras
+ 
+   /* ---------- de qué planeta se trata ---------- */
+   async function resolver(p) {
+@@ -107,9 +103,9 @@
+   /* ---------- salir de donde estemos (universo, vuelo, cartografía, atlas) sin asomarse al puente ---------- */
+   async function salirDeOtroModo() {
+     const m = M.modos?.actual; if (!m || m === 'nave') return () => {};
+-    document.documentElement.classList.add('mk-negro'); const listo = () => setTimeout(() => document.documentElement.classList.remove('mk-negro'), 120);
++    document.documentElement.classList.add('mk-negro'); const f = document.getElementById('fade'); if (f) f.style.opacity = 1; /* a negro en 0,35 s, como al ir a cualquier viaje */ const listo = () => setTimeout(() => document.documentElement.classList.remove('mk-negro'), 120);
+     const enNave = new Promise((r) => { const f = (e) => { if (e.detail?.mode === 'nave') { removeEventListener('malkevnia:mode', f); r(); } }; addEventListener('malkevnia:mode', f); setTimeout(r, 5000); });
+-    if (m === 'universo') document.querySelector('#uniWrap [data-k="exit"]')?.click(); else if (m === 'vuelo') document.querySelector('#uniWrap [data-a="exit"]')?.click(); else if (m === 'sistema') M.sistemasEstelares?.cerrar?.(); else if (m === 'atlas') M.exoticos?.cerrar?.(); else document.querySelector('.mk-modo .mk-salir')?.click();
++    if (m === 'universo') document.querySelector('#uniWrap [data-k="exit"]')?.click(); else if (m === 'vuelo') document.querySelector('#uniWrap [data-a="exit"]')?.click(); else if (m === 'sistema') M.sistemasEstelares?.cerrar?.(); else if (m === 'atlas') M.exoticos?.cerrar?.(); else { const b = document.querySelector('.mk-modo .mk-salir'); if (b) b.click(); else M.modos.salir?.(); }
+     await enNave; await espera(700); return listo;
+   }
+ 
+@@ -120,15 +116,17 @@
+       if (typeof destino === 'string') destino = DESTINOS.find((d) => idDe(d) === destino.trim()) || destino; // un enlace a un mundo de la lanzadera trae también su hora y sus cambios
+       const planeta = await resolver(destino); const perfil = planeta && perfilSuperficie(planeta); if (!perfil) { M.showPanel?.('Lanzadera', 'Aquí no hay dónde posarse', 'Ese destino no tiene superficie en la que aterrizar. Prueba con otro mundo.'); return; }
+       const panel = document.getElementById('panel'); if (panel && !panel.hidden) document.getElementById('pClose')?.click();
+-      const velo = document.createElement('div'); velo.className = 'sp-carga'; velo.style.opacity = 0; velo.setAttribute('role', 'status'); velo.innerHTML = '<b></b><span></span><i></i>'; velo.querySelector('b').textContent = perfil.nombre; velo.querySelector('span').textContent = perfil.tipoNombre; document.body.appendChild(velo); requestAnimationFrame(() => { velo.style.opacity = 1; });
+-      let fuera = false; const quitarVelo = () => { velo.style.opacity = 0; setTimeout(() => velo.remove(), 550); };
++      // la pantalla de carga sale en cuanto se ha oscurecido la nave, dice por dónde va de verdad y se va al abrirse la cortina, ya sobre el planeta, o si se arrepienten
++      const { loadingScreen } = await pantalla, carga = loadingScreen?.(document.body, { titulo: perfil.nombre, antetitulo: 'Descenso en la Libélula', texto: 'Leyendo la superficie…', pasos: false, indeterminada: true, quieta: M.calidad?.() === 'baja', retardo: 350 }); if (carga) carga.el.dataset.viaje = MODO;
++      let fuera = false; const alAbrir = () => { if (instancia) carga?.hide({ duracion: 650 }); }, alIrse = (e) => { if (salirModo && e.detail?.mode === 'nave') carga?.hide({ duracion: 300 }); };
++      addEventListener('malkevnia:cortina', alAbrir); addEventListener('malkevnia:mode', alIrse);
+       try {
+         // el planeta se empieza a levantar ya, en un lienzo que aún no está en la página, mientras se funde la pantalla y se cierra el modo de antes: es medio segundo largo que no se espera después
+         const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0'; const lienzo = document.createElement('canvas'); lienzo.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; caja.appendChild(lienzo);
+         let salirDe = null; const audio = () => (M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null), id = op.id || idDe(destino) || perfil.seed;
+         const viene = pintado().then(() => explorar(lienzo, planeta, {
+           calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, avisar: M.hud?.toast ? (t) => M.hud.toast(t, { ms: 3800 }) : undefined, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
+-          onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
++          onCarga: (k, t) => carga?.setProgress(k, k < 1 ? t + '…' : t),
+           onReturn: () => salirDe?.(), onError: (e) => { console.warn('[superficies]', e); salirDe?.(); },
+           onEvento: (t, d) => { if (t === 'aterrizado') setTimeout(() => { if (!fuera) emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); }, 120); /* cuando la brújula ya se ve: los logros buscan un hueco libre al salir, y si no, se le ponían encima */ else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
+         })); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
+@@ -137,19 +135,19 @@
+         const crear = async ({ contenedor, salir }) => {
+           salirModo = salirDe = salir; contenedor.prepend(caja); listo(); const i = await viene;
+           if (!contenedor.isConnected) { i?.dispose(); return new Promise(() => {}); } // se han arrepentido mientras cargaba: la nave ya está a otra cosa y no tiene que anunciar un modo que no se ha abierto
+-          instancia = i; quitarVelo(); return i;
++          instancia = i; return i;
+         };
+         if (M.modos?.entrar) await M.modos.entrar(MODO, { idDestino: id, lienzo: false, crear });
+         else await aMano(crear);
+-      } catch (e) { console.warn('[superficies]', e); velo.remove(); document.documentElement.classList.remove('mk-negro'); if (!M.modos?.entrar) M.showPanel?.('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta. Inténtalo más tarde.'); }
+-      finally { fuera = true; velo.remove(); instancia = null; salirModo = null; }
++      } catch (e) { console.warn('[superficies]', e); const f = document.getElementById('fade'); if (f) f.style.opacity = 0; document.documentElement.classList.remove('mk-negro'); if (!M.modos?.entrar) M.showPanel?.('Lanzadera', 'Descenso cancelado', 'No se pudo aterrizar en ese planeta. Inténtalo más tarde.'); }
++      finally { fuera = true; removeEventListener('malkevnia:cortina', alAbrir); removeEventListener('malkevnia:mode', alIrse); carga?.hide({ duracion: 300 }); instancia = null; salirModo = null; }
+     })().finally(() => { abierta = null; });
+     return abierta;
+   }
+   async function aMano(crear) { // nave sin la capa unificada
+     const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:30;background:#000'; document.body.appendChild(w); M.suspend?.(); M.movil?.setEnabled?.(false); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))(MODO, null);
+     let fin; const vuelta = new Promise((r) => { fin = r; }); const tecla = (e) => { if (e.code === 'Escape') fin(); }; addEventListener('keydown', tecla); let i = null;
+-    try { i = await crear({ contenedor: w, salir: fin }); i?.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
++    try { i = await crear({ contenedor: w, salir: fin }); i?.start(); emitir('modeready', { mode: MODO, id: null, instancia: i }); dispatchEvent(new Event('malkevnia:cortina')); await vuelta; } finally { removeEventListener('keydown', tecla); i?.dispose(); w.remove(); M.movil?.setEnabled?.(true); (M.setMode || ((m, id) => emitir('mode', { mode: m, id })))('nave', M.lastRoom?.id ?? null); M.resume?.(); }
+   }
+ 
+   /* ---------- la lanzadera del puente y el planeta de proa ---------- */
