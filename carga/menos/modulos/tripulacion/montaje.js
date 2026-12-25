@@ -129,17 +129,19 @@ export default async function montar(M, opciones = {}) {
 }
 
 // Altura del mueble que hay de verdad en (x, z), o 0 si no hay donde tumbarse. Las salas cambian de muebles según los
-// módulos que lleguen, y Sputnik duerme encima. Mira también las piezas de las salas que la capa tiene apagadas.
+// módulos que lleguen, y Sputnik duerme encima. Mira también las piezas de las salas que la capa tiene apagadas, y las de las
+// dos que su módulo esconde mientras el capitán está lejos: al cargar, ahí es donde están la consola del reactor y la litera.
 // Se pregunta por varios sitios seguidos: la escena se recorre una vez para todos y se olvida al acabar la tanda.
+const DE_LEJOS = ['sala-maquinas-contenido', 'camarote'], TECHO = 1.7, ANCHO = .14;
 function crearMedidor(M) {
   const T3 = M.THREE; if (!T3?.Raycaster) return undefined;
-  const ray = new T3.Raycaster(), abajo = new T3.Vector3(0, -1, 0), desde = new T3.Vector3(), esfera = new T3.Sphere();
+  const ray = new T3.Raycaster(), abajo = new T3.Vector3(0, -1, 0), desde = new T3.Vector3(), esfera = new T3.Sphere(), columna = new T3.Box3(), inversa = new T3.Matrix4();
   const firme = o => [].concat(o.material || []).some(m => m.visible !== false && m.blending !== T3.AdditiveBlending && !(m.transparent && m.opacity < .9));
   let tanda = null;
   const reunir = () => {
     tanda = { piezas: [], sabidas: new Map() }; queueMicrotask(() => { tanda = null; });
     const mirar = o => {
-      if (!o.visible || o.userData.movil || o.name === 'tripulacion') return;
+      if ((!o.visible && !DE_LEJOS.includes(o.name)) || o.userData.movil || o.name === 'tripulacion') return;
       if (o.isMesh && o.geometry && firme(o)) {
         if (o.isInstancedMesh) tanda.piezas.push({ o, x: 0, z: 0, r: Infinity });
         else {
@@ -153,12 +155,29 @@ function crearMedidor(M) {
     M.scene.updateMatrixWorld();
     for (const o of M.scene.children) mirar(o);
   };
+  // Los rayos de un sitio caen juntos. De cada malla se apartan, en una pasada, los triángulos que pisan esa columna: solo a ellos
+  // pueden darles, y las del camarote traen decenas de miles. Devuelve la malla con esos, o nada si no hay ninguno.
+  const recortar = (o, x, z) => {
+    const g = o.geometry, p = g.attributes.position, idx = g.index;
+    if (o.raycast !== T3.Mesh.prototype.raycast || g.morphAttributes.position || Array.isArray(o.material)) return o;   // instancias, huesos o rayo propio
+    columna.min.set(x - ANCHO - .001, 0, z - ANCHO - .001); columna.max.set(x + ANCHO + .001, TECHO, z + ANCHO + .001);
+    const { min, max } = columna.applyMatrix4(inversa.copy(o.matrixWorld).invert()), dentro = [];
+    const fin = Math.min((idx || p).count, g.drawRange.start + g.drawRange.count);
+    for (let i = Math.max(0, g.drawRange.start); i + 2 < fin; i += 3) {
+      const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2;
+      const ax = p.getX(a), bx = p.getX(b), cx = p.getX(c); if ((ax < min.x && bx < min.x && cx < min.x) || (ax > max.x && bx > max.x && cx > max.x)) continue;
+      const az = p.getZ(a), bz = p.getZ(b), cz = p.getZ(c); if ((az < min.z && bz < min.z && cz < min.z) || (az > max.z && bz > max.z && cz > max.z)) continue;
+      const ay = p.getY(a), by = p.getY(b), cy = p.getY(c); if ((ay < min.y && by < min.y && cy < min.y) || (ay > max.y && by > max.y && cy > max.y)) continue;
+      dentro.push(a, b, c);
+    }
+    if (!dentro.length) return null;
+    const trozo = new T3.Mesh(new T3.BufferGeometry().setAttribute('position', p).setIndex(dentro), o.material);
+    trozo.geometry.boundingSphere = g.boundingSphere; trozo.matrixWorld.copy(o.matrixWorld); return trozo;
+  };
   const medir = (x, z) => {
-    const cerca = tanda.piezas.filter(p => Math.hypot(p.x - x, p.z - z) < p.r).map(p => p.o);
-    // con su caja hecha, una malla que no pase por debajo se descarta sin mirar sus triángulos
-    for (const o of cerca) if (!o.isInstancedMesh && !o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    const alturas = [[0, 0], [.14, 0], [-.14, 0], [0, .14], [0, -.14]].map(([dx, dz]) => {
-      ray.set(desde.set(x + dx, 1.7, z + dz), abajo);
+    const cerca = tanda.piezas.filter(p => Math.hypot(p.x - x, p.z - z) < p.r).map(p => { try { return recortar(p.o, x, z); } catch { return null; } }).filter(Boolean);
+    const alturas = [[0, 0], [ANCHO, 0], [-ANCHO, 0], [0, ANCHO], [0, -ANCHO]].map(([dx, dz]) => {
+      ray.set(desde.set(x + dx, TECHO, z + dz), abajo);
       const toques = []; for (const o of cerca) { try { o.raycast(ray, toques); } catch {} }
       return toques.reduce((y, t) => Math.max(y, t.point.y), 0);
     });

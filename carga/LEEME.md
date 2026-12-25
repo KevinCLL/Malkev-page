@@ -29,13 +29,13 @@ máquina y perfil del navegador vacío cada vez.
 
 Lo que se está probando, cada cosa en una carpeta que se pone por encima de la nave (`--caso nombre=una+otra`; manda la última):
 
-- `menos/`, sobre la 1.9.7: la página trabaja menos y todo sale igual. Qué es cada cosa, en la cabecera de `ronda.sh`.
-- `seis/`, sobre la 1.9.6: de los quince sombreadores con luz se quedan seis, y las letras del sistema se piden en el orden en que las usan las salas.
-  Va dentro de la 1.9.7.
-- `cola/`, encima de `seis/`: una prueba. En la primera visita los sombreadores no salen todos a la vez mientras se montan las salas, porque ocupan todos
-  los núcleos y la página va a menos de la mitad. Con cuatro no gana nada claro; falta verlo con veinte. Los modos, en la cabecera de `ronda.sh`.
+- `menos/`, sobre la 1.9.7: la página trabaja menos y todo sale igual. Qué es cada cosa, en la cabecera de `ronda.sh`. Lleva además un arreglo: la tripulación
+  encuentra dónde tumbarse también en las dos salas que su módulo esconde mientras el capitán está lejos.
+- `cola/`, una prueba. En la primera visita los sombreadores no salen todos a la vez mientras se montan las salas, porque ocupan todos los núcleos y la página
+  va a menos de la mitad. Con cuatro no gana nada claro; falta verlo con veinte. Los modos, en la cabecera de su `listos.js`.
 
-Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b, y lo de la 1.9.5 y la 1.9.6 (`195/` y `todo/`), hasta 2d5ad73. En 4b53eb2
+Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b; lo de la 1.9.5 y la 1.9.6
+(`195/` y `todo/`), hasta 2d5ad73, y los seis sombreadores de la 1.9.7 (`seis/`), hasta 0d2091c. En 4b53eb2
 están los gemelos, que eran los sombreadores ya escritos y pedidos en cuanto existe el lienzo de la nave. Ni con cuatro núcleos ni con veinte la
 adelantan: el procesador va lleno igual, y pedirlos antes le quita el sitio a la página.
 
