@@ -8,7 +8,8 @@ const modo = process.argv[2] || 'consola';
   await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (r) => { const f = path.join(T3, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')); r.fulfill({ path: f, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
   await page.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
   const logs = []; page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 240)); }); page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
-  await page.addInitScript(() => { window.__ev = []; for (const n of ['mode', 'modeready', 'loaded', 'start']) addEventListener('malkevnia:' + n, (e) => __ev.push([n, e.detail?.mode ?? null, e.detail?.id ?? null, e.detail?.prev ?? null, n === 'loaded' ? JSON.stringify(e.detail) : !!e.detail?.instancia?.scene])); });
+  // sin el ratón cogido: Chromium sin ventana inventa entonces miles de movimientos por segundo y la nave va a la quinta parte
+  await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error('sin candado')); window.__ev = []; for (const n of ['mode', 'modeready', 'loaded', 'start']) addEventListener('malkevnia:' + n, (e) => __ev.push([n, e.detail?.mode ?? null, e.detail?.id ?? null, e.detail?.prev ?? null, n === 'loaded' ? JSON.stringify(e.detail) : !!e.detail?.instancia?.scene])); });
   const t0 = Date.now(); const T = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
   await page.goto('http://localhost:' + (process.env.PUERTO || 8932) + '/index.html?intro=0' + (modo === 'enlace' ? '#sistema-crisol' : modo === 'cruce' ? '#sistema-itaca' : ''));
   await page.waitForFunction(() => __ev.some((e) => e[0] === 'loaded'), null, { timeout: 80000 });

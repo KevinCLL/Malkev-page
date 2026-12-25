@@ -259,6 +259,8 @@ function randomSeed() { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''
  * @param {{contenedor?:HTMLElement, semilla?:string, usarHash?:boolean, calidad?:'alta'|'media'|'baja', alSalir?:Function, alCargar?:Function, crearCivilizacion?:Function, resolucionFija?:boolean}} opts
  *   crearCivilizacion: (semilla, meta, { star }) => objeto con attach(planeta, { scene }), update(dt) y dispose() (módulo de civilizaciones)
  *   resolucionFija: no baja la resolución aunque el equipo vaya justo (para capturas)
+ *   aPlazos: los ms que lo de antes sigue a la vista (una cortina que baja). El primer sistema se monta mientras a ratos, sin parar la página, y lo que falte, de golpe.
+ *     `visor.montado` es una promesa que se cumple cuando ya está, o al cerrar
  */
 export function crearVisor(opts = {}) {
   ensureStyles();
@@ -424,7 +426,7 @@ export function crearVisor(opts = {}) {
   }
   // El que se está montando mientras se ve otro, a ratos entre fotograma y fotograma: un tercio de lo que dure uno, 5 ms si van a 60 por segundo.
   // `visto`: hasta cuándo se ve el otro; lo que falte después va de golpe, que ya no se nota. `acaba` lo termina en el acto
-  let obra = null, ritmo = 1 / 60;
+  let obra = null, ritmo = 1 / 60, yaMontado, noMontado; const montado = new Promise((si, no) => { yaMontado = si; noMontado = no; });
   function monta(seed, ya, visto = Infinity) {
     obra?.suelta();
     const pasos = montar(seed); let m = null, reloj = 0; visto += performance.now();
@@ -439,7 +441,7 @@ export function crearVisor(opts = {}) {
   }
   // Un sistema que no se deja montar no deja la pantalla a oscuras: nos quedamos donde estábamos
   function noSale(seed, e) {
-    obra = proxima = cruzando = null; if (!sys) throw e;
+    obra = proxima = cruzando = null; if (!sys) { if (!opts.aPlazos) throw e; noMontado(e); return; }
     console.warn(`cartografía: no se ha podido montar «${seed}»`, e); toast('No hay forma de llegar a ese sistema');
     velando = false; velo.style.opacity = '0'; controls.enabled = true; root.classList.remove('saltando', 'velando');
   }
@@ -472,7 +474,7 @@ export function crearVisor(opts = {}) {
     camera.position.set(0, sys.extension * 0.4, sys.extension); controls.target.set(0, 0, 0);
     llegar(llegada);
     preparar();
-    opts.alCargar?.(spec);
+    opts.alCargar?.(spec); yaMontado();
     return spec;
   }
 
@@ -1013,7 +1015,8 @@ export function crearVisor(opts = {}) {
 
   mide(); resize();
   const delHash = opts.usarHash ? decodeURIComponent(location.hash.slice(1)) : '';
-  cargar(opts.semilla || delHash || opts.portada?.semilla || 'malkevnia', !opts.semilla && !delHash ? opts.portada?.llegada : undefined);
+  const primera = opts.semilla || delHash || opts.portada?.semilla || 'malkevnia', empieza = () => cargar(primera, !opts.semilla && !delHash ? opts.portada?.llegada : undefined);
+  if (opts.aPlazos) monta(primera, empieza, opts.aPlazos); else empieza();
 
   function dispose() {
     if (disposed) return;
@@ -1027,11 +1030,11 @@ export function crearVisor(opts = {}) {
     composer.passes.forEach((p) => p.dispose?.());
     composer.renderTarget1?.dispose(); composer.renderTarget2?.dispose(); probeta.dispose(); cuadrado.dispose();
     renderer.dispose(); renderer.forceContextLoss();
-    root.remove();
+    root.remove(); yaMontado();
   }
 
   return {
-    cargar, dispose, start, stop, root, renderer, scene, camera,
+    cargar, dispose, start, stop, root, renderer, scene, camera, montado,
     get sistema() { return sys; },
     enfocar(id, o) { const b = sys?.getBody(id); if (b) { setFocus(b, o); openInfo(b); } return !!b; },
     vistaGeneral, destinos: () => abreDestinos(true),

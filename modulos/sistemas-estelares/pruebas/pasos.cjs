@@ -1,4 +1,4 @@
-// node pasos.cjs [carpeta del módulo] [semilla…]: cuánto dura cada paso al montar un sistema por partes, y de qué línea sale (el `yield` del que arranca). Sin semillas, los destinos.
+// node pasos.cjs [carpeta del módulo] [semilla…]: cuánto dura cada paso al montar un sistema por partes, y de qué línea sale (el `yield` del que arranca; los de los planetas salen como `planetas.js`). Sin semillas, los destinos.
 // Un paso largo es una pieza que no cede: la imagen se para lo que dure. Aquí los mundos exóticos van registrados, como en la nave.
 const { chromium } = require('playwright'); const path = require('path'), fs = require('fs'); const T3 = path.join(__dirname, 'node_modules/three');
 const [mod = 'sistemas-estelares', ...sem] = process.argv.slice(2);
@@ -18,7 +18,7 @@ const [mod = 'sistemas-estelares', ...sem] = process.argv.slice(2);
       const g = B.pasosDelSistema(spec, { detail: 'media', planetDetail: spec.planetas.length > 9 ? 'media' : 'alta', planetResolucion: 1024, timeScale: 2, viewportHeight: 1440, cielo });
       let t = performance.now(), r, de = 'principio', n = 0; for (;;) { r = g.next(); const a = performance.now(); pasos.push([a - t, de]); de = r.value; if (r.done) break; if (++n % 8 === 0) await new Promise((q) => setTimeout(q)); t = performance.now(); }
       const f = B.pasosDelFondo(spec, { stars: 7000 }); de = 'fondo'; for (;;) { t = performance.now(); r = f.next(); pasos.push([performance.now() - t, de]); de = r.value; if (r.done) break; }
-      await new Promise((r) => setTimeout(r, 40)); sal.push([s, pasos.map(([a, k]) => [+a.toFixed(1), String(k)])]);
+      await new Promise((r) => setTimeout(r, 40)); sal.push([s, pasos.map(([a, k]) => [+a.toFixed(1), k ?? 'planetas.js'])]);
     }
     return sal;
   }, [mod, sem]);
