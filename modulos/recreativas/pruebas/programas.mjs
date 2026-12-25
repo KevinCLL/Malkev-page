@@ -26,12 +26,13 @@ for (const id of ids) {
     const fase = n => performance.mark('px-' + n), cuadro = () => new Promise(r => requestAnimationFrame(r)), espera = ms => new Promise(r => setTimeout(r, ms));
     const ensayo = async () => { fase('ensayo'); const l = ensayar(); for (const c of l) { c.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.004'; document.body.append(c); } await espera(900); for (const c of l) c.remove(); };
     if (!SOLOS) await ensayo();
-    fase('crear'); await espera(200);
+    await espera(200);
     const g = crearMaquina(JUEGOS.find(j => j.id === id), document.createElement('canvas'), { crt: false, semilla: 7, aplazar: true });
-    await espera(300); while (!g.preparar(4)) await cuadro(); await espera(400);
     // como en la nave: un fotograma pintado por tarea, y los de en medio solo contados
     const corre = async (seg, mando = () => ({}), cada = 3) => { const S = {}; for (let i = 0; i < seg * 60; i++) { const q = mando() || {}; for (const k of ['left', 'right', 'up', 'down', 'a', 'b']) if (!!q[k] !== !!S[k]) { S[k] = !!q[k]; g.input({ type: S[k] ? 'down' : 'up', button: k }); } const pinta = i % cada === 0; g.update(1 / 60, pinta); if (pinta) await cuadro(); } for (const k in S) if (S[k]) g.input({ type: 'up', button: k }); };
     const pulsa = async k => { g.input({ type: 'down', button: k }); await corre(0.1, undefined, 1); g.input({ type: 'up', button: k }); await corre(0.1, undefined, 1); };
+    fase('sin crear'); await corre(16);  // quien entra con prisa ve la pantalla antes de que exista el juego
+    fase('crear'); await espera(300); while (!g.preparar(4)) await cuadro(); await espera(400);
     fase('reposo'); await corre(42);
     fase('título'); g.setActive(true); await corre(1);
     fase('partida'); await pulsa('start'); const J = g._depurar.juego, api = g._depurar.api;
