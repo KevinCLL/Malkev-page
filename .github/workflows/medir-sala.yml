@@ -1,5 +1,6 @@
-# Mide en Windows cuánto tarda en cargar la nave con la sala de máquinas de antes y con la de esta rama, con el Chrome de la máquina y el
-# Direct3D que no necesita tarjeta gráfica. Solo corre en la rama de la sala, y solo si cambia este fichero o la ronda de medidas.
+# Compara en Windows la nave con lo que hay en esta rama y sin ello: cuánto tarda en cargar, lo que cuesta pintarla y si sale la misma imagen. Con el
+# Chrome de la máquina y el Direct3D que no necesita tarjeta gráfica. Cada máquina se lleva una parte (están contadas en ronda.sh). Solo corre en la
+# rama de la sala, y solo si cambia este fichero o la ronda de medidas.
 name: Medir la sala de máquinas
 on:
   push:
@@ -10,33 +11,40 @@ permissions:
 jobs:
   medir:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        maquina: [1, 2, 3]
+        parte: [carga-1, carga-2, carga-3, coste, ultra-1, ultra-2, alto-1, alto-2, medio, bajo, cambios-alto, cambios-ultra]
     defaults:
       run:
         shell: bash
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
-      # la nave 1.9.1 construida está en la rama de las pruebas; lo que cambia en la 1.9.2 y las salas anteriores, en temporal/
+      # la nave 1.9.3 construida está en la rama de las pruebas, y la herramienta que mide la carga, en la del hilo de la carga
       - uses: actions/checkout@v7
         with:
-          ref: a678e5b798090cc70b93cea105c7b66171e228ff
+          ref: 6ea35146123a2c4abfc18dc3b4193fde746c608e
           path: nave
           sparse-checkout: web/modulos
+      - uses: actions/checkout@v7
+        with:
+          ref: da43e3d6cc7a79d4676f8ae9a19850911c38a99b
+          path: carga-ajena
+          sparse-checkout: carga
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock --prefix modulos/sala-maquinas playwright@1.63.0 three@0.160.0
+      - run: |
+          npm install --no-save --no-package-lock --prefix modulos/sala-maquinas playwright@1.63.0 three@0.160.0
+          npm install --no-save --no-package-lock --prefix carga-ajena/carga playwright@1.63.0
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: bash modulos/sala-maquinas/pruebas/ronda.sh
+      - run: bash modulos/sala-maquinas/pruebas/ronda.sh ${{ matrix.parte }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: sala-${{ matrix.maquina }}
+          name: ${{ matrix.parte }}
           path: medidas
           retention-days: 14
