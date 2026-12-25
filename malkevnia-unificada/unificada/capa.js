@@ -24,11 +24,11 @@ import { vigilar, timon, recordado, anotar, topeDe } from './calidad.js';
 import { crearDiagnostico, empieza, acaba } from './diagnostico.js';
 import { crearIr } from './ir.js';
 import { dormir } from './siesta.js';
-import { oscurecer, aNegro } from './fundido.js';
+import { oscurecer, aNegro, abrirSobre } from './fundido.js';
 import { despedirse } from './despedida.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.1';
+const VERSION = '1.9.2';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -63,7 +63,7 @@ export default async function capa(N) {
     if (d && d.prev === undefined) d.prev = prev;
     // el enlace que vuelve a este mismo sitio: la web lo pone en la barra de direcciones (los museos y las superficies a pie comparten modo)
     if (d && d.enlace === undefined) d.enlace = modos.actual === 'nave' || modos.actual === 'intro' ? null : enlaceModo || enlaceDe(modos.actual, modos.id);
-    if (modos.actual === 'nave') modos.instancia = null;
+    if (modos.actual === 'nave') { modos.instancia = null; if (prev !== 'nave') pausa.cerrar(); }   // Esc justo al pedir un viaje abre también la pausa: al volver seguía puesta
     hud.visible(modos.actual === 'nave' && !!$('start')?.hidden);
   });
   hud.visible(!!$('start')?.hidden); bus.once('start', () => setTimeout(() => hud.visible(modos.actual === 'nave'), 0));   // tras la portada
@@ -86,6 +86,8 @@ export default async function capa(N) {
     if (p.startsWith('alto') || p.startsWith('ultra')) return 'alta';
     return N.TOUCH ? 'media' : 'alta';
   };
+  // el camarote pide su luz guardada, sus letras y sus texturas desde ya: llegan mientras se montan las demás salas
+  import('../modulos/camarote/camarote.js').then(m => m.adelantar?.({ calidad: calidad() }), () => {});
   try { RP?.onChange?.(ev => { if (ev?.tipo === 'preset') bus.emit('quality', { preset: presetActual(), calidad: calidad() }); }); } catch { /* sin rendimiento */ }
 
   // El gestor de rendimiento sigue a un solo renderer: el que pinta. Si un modo a pantalla completa enseña su
@@ -263,7 +265,7 @@ export default async function capa(N) {
       await aclarar(); M.showPanel('Sistemas', 'No se pudo abrir', 'Este módulo no ha respondido. Inténtalo más tarde.');
       return rechazar(e);
     }
-    await aclarar();
+    await abrirSobre(wrap, id);
   });
 
   /* ---------- ¿hay otra interfaz encima de la nave? ---------- */
@@ -440,7 +442,8 @@ export default async function capa(N) {
     const jugando = () => !!$('start')?.hidden;
     const avanzar = f => { carga.preparacion(f); if (!jugando()) carga.texto(f < 1 ? `${listo} · preparando las salas (${Math.round(f * 100)} %)` : listo); };
     const avisarNivel = (nivel, enMarcha) => hud.toast(enMarcha ? `Ajustando la nave a calidad «${nivel}»…` : `Calidad «${nivel}», lista`, { ms: 2600 });
-    M.preparada = preparar({ M, RP, adelanto: M.adelanto || null, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' }).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
+    // varios módulos trabajan al oír `loaded`: la página respira antes de seguir
+    M.preparada = turno().then(() => preparar({ M, RP, adelanto: M.adelanto || null, jugando, alAvanzar: avanzar, alCambiar: avisarNivel, fuera: () => gestorFuera || modos.actual !== 'nave' })).catch(e => { console.warn('preparar', e); avanzar(1); return null; }).then(r => {
       try { gobernar(jugando); } catch (e) { console.warn('resolución a bordo', e); }
       elTelon()?.abrir(); elEmbarque()?.terminar();
       return r;

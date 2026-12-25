@@ -122,7 +122,7 @@ export function vigilarLogros(bus) {
       return;
     }
   };
-  const otraVez = () => { if (cont?.children.length) colocar(); }, dosVeces = () => { otraVez(); setTimeout(otraVez, 350); };   // al abrirse un viaje, sus paneles aún están apareciendo
+  const otraVez = () => { if (document.querySelector('.mk-ensayo')) return void setTimeout(otraVez, 120); if (cont?.children.length) colocar(); }, dosVeces = () => { otraVez(); setTimeout(otraVez, 350); };   // al abrirse un viaje, sus paneles aún están apareciendo; y mientras se ensayan (paneles.js) están todos a la vista
   const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) dosVeces(); }).observe(c, { childList: true }); colocar(); return true; };
   if (!mirar()) { const o = new MutationObserver(() => { if (mirar()) o.disconnect(); }); o.observe(document.body, { childList: true }); }
   for (const e of ['modeready', 'phenomenon']) bus.on(e, dosVeces); addEventListener('resize', otraVez);

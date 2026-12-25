@@ -17,6 +17,8 @@ const { chromium } = require('playwright');
     try {
       const cx = await b.newContext({ viewport: { width: 760, height: 440 }, deviceScaleFactor: 1 }), pg = await cx.newPage();
       await pg.addInitScript(() => {
+        // la nave coge el ratón, y sin ventana Chromium inventa miles de movimientos por segundo: la prueba se quedaba colgada a ratos
+        Element.prototype.requestPointerLock = function () {};
         try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: 'bajo', dinamica: false })); } catch { /* sin almacenamiento */ }
         const L = window.__ventana = { ultimo: new Map(), borrados: {}, cambios: {} }, P = HTMLCanvasElement.prototype, G = WebGL2RenderingContext.prototype, pedir = P.getContext;
         P.getContext = function (t, ...a) { const c = pedir.call(this, t, ...a); if (c && /webgl/.test(t)) this.__gl = c; return c; };

@@ -35,7 +35,10 @@ function aplazar(lienzo, lado, v) {
 export function sinParpadeo() {
   if (!ANCHO?.set || P.mkLienzos) return; P.mkLienzos = true;
   const pedir = P.getContext;
-  P.getContext = function (tipo, ...a) { const c = pedir.call(this, tipo, ...a); if (c && /^(webgl2?|experimental-webgl)$/.test(tipo)) contexto.set(this, c); return c; };
+  // Mientras se carga, la tarjeta está compilando sombreadores y todo lo que se le pida para un lienzo 2D espera detrás, con la página
+  // parada. Esos lienzos se pintan una vez y se mandan a la escena como imágenes: los pinta el procesador.
+  let cargando = true; addEventListener('malkevnia:start', () => { cargando = false; }, { once: true });
+  P.getContext = function (tipo, ...a) { if (cargando && tipo === '2d' && !a.length) a = [{ willReadFrequently: true }]; const c = pedir.call(this, tipo, ...a); if (c && /^(webgl2?|experimental-webgl)$/.test(tipo)) contexto.set(this, c); return c; };
   for (const [lado, d] of [['width', ANCHO], ['height', ALTO]]) {
     Object.defineProperty(P, lado, { ...d,
       get() { const p = pendientes.get(this); return p ? p[lado] : d.get.call(this); },

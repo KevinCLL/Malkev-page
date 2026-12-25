@@ -36,12 +36,12 @@ PARCHES = [
     ('integracion.js', "ctx.onFrame((t, dt) => { cine.update(dt);",
      "ctx.onFrame((t, dt) => { if (cine.mode !== 'proyeccion' && window.Malkevnia.visibilidad?.ve('proyeccion') === false) return; cine.update(dt);",
      'la pantalla del cine se redibujaba y se subía entera (2,7 MB) 30 veces por segundo desde cualquier sala'),
+    ('modulos/ordenador-abordo/ordenador-abordo.js', "    const need = textDirty || blink !== lastBlink ||",
+     "    if (lastDraw && opts.seVe?.() === false) return;\n    const need = textDirty || blink !== lastBlink ||",
+     'la consola del ordenador se pintaba y se subía (2,5 MB) con cada parpadeo del cursor aunque nadie la viera'),
     ('integracion.js', "onRender: () => { tex.needsUpdate = true; },",
-     "onRender: () => { if (window.Malkevnia.visibilidad?.ve('ordenador') === false) tex.userData.sucia = true; else tex.needsUpdate = true; },",
-     'la consola del ordenador se subía (2,5 MB) con cada parpadeo del cursor aunque nadie la viera'),
-    ('integracion.js', "tex.image = term.canvas;",
-     "N.anim.push(() => { if (tex.userData.sucia && window.Malkevnia.visibilidad?.ve('ordenador')) { tex.userData.sucia = false; tex.needsUpdate = true; } }); tex.image = term.canvas;",
-     'y al volver a verla se pone al día'),
+     "onRender: () => { tex.needsUpdate = true; }, seVe: () => !document.documentElement.classList.contains('mk-telon') && window.Malkevnia.visibilidad?.ve('ordenador') !== false,",
+     'no se ve desde otra sala ni con el telón echado; al volver a verla se pone al día sola'),
     ('modulos/ordenador-abordo/ordenador-abordo.js', "const baseUrl = opts.baseUrl ?? 'https://malkevnia.com';",
      "const enLaWeb = (() => { try { return window.parent !== window && window.parent.location.origin === location.origin; } catch { return false; } })();\n  const baseUrl = opts.baseUrl ?? (enLaWeb ? location.origin : 'https://malkevnia.com');",
      'dentro de la web, «abrir» lleva a la entrada en esa misma web'),
@@ -76,6 +76,19 @@ PARCHES = [
      'la tarima del camarote se pinta entera en la memoria del procesador (lo midió el hilo de la carga)'),
     ('modulos/camarote/camarote.js', "const ct = lienzo(tx(1024), tx(1024))", "const ct = lienzoLeido(tx(1024), tx(1024))",
      'lo mismo'),
+    # En calidad baja los brillos son lo primero que se quita, y sin nada que reflejar la madera y el latón salían casi negros (entregas/camarote-en-bajo).
+    ('modulos/camarote/camarote.js', "delete d.REFLEJOS; if (calidad === 'baja') return;", "delete d.REFLEJOS; delete d.AMBIENTE; if (calidad === 'baja') { d.AMBIENTE = 1; return; }",
+     'en calidad baja, la madera y los metales del camarote reflejan la luz media de la sala'),
+    ('modulos/camarote/camarote.js', "#ifdef REFLEJOS\nuniform float uRefl;", "#ifdef AMBIENTE\nuniform float uRefl; uniform vec3 uRefAmb;\n#endif\n#ifdef REFLEJOS\nuniform float uRefl;",
+     'lo mismo: los uniformes'),
+    ('modulos/camarote/camarote.js', "#include <lights_fragment_maps>\n#ifdef REFLEJOS\n", """#include <lights_fragment_maps>
+#ifdef AMBIENTE
+{ vec2 h = clamp(vec2((uVistaSala * vec4(normal, 0.0)).y, (uVistaSala * vec4(reflect(-geometryViewDir, normal), 0.0)).y) * 0.5 + 0.5, 0.0, 1.0); h *= h;
+  radiance += (0.45 * uRefl * h.y) * uRefAmb; iblIrradiance += (uRefl * h.x) * uRefAmb; }
+#endif
+#ifdef REFLEJOS
+""",
+     'lo mismo: la cuenta'),
     # La nebulosa del cielo se calcula con un sombreador que no cuelga de ninguna pieza: se enseña para poder pedirlo con los demás.
     ('universo-3d/universo.js', "  let asked = !!renderer || manual;\n  nebula.onBeforeRender = (r) => {",
      "  let asked = !!renderer || manual;\n  nebula.userData.hornear = (r, ya) => { if (ya && asked) return; asked ||= !!ya; bake(r); };\n  nebula.onBeforeRender = (r) => {",
@@ -118,6 +131,22 @@ PARCHES = [
     ('index.html', "catch (err) { console.error(err); wrap.remove(); inUniverse = false;",
      "catch (err) { if (!wrap.isConnected) return; console.error(err); wrap.remove(); inUniverse = false;",
      'lo que falle después de salir no es un fallo en el salto'),
+    # La cortina se abre con los paneles del viaje ya ensayados debajo (unificada/paneles.js): si no, Chrome compila sus programas a la vista.
+    ('index.html', "Inténtalo de nuevo más tarde.'); }\n  $('fade').style.opacity = 0;\n}", "Inténtalo de nuevo más tarde.'); }\n  await window.MALKEVNIA_FUNDIDO.abrirSobre(wrap, 'universo');\n}",
+     'los paneles del universo se ensayan con la cortina echada'),
+    ('integracion.js', "      wrap.querySelector('.s-back').onclick = leave;\n      $('fade').style.opacity = 0;", "      wrap.querySelector('.s-back').onclick = leave;\n      await window.MALKEVNIA_FUNDIDO.abrirSobre(wrap, 'museo');",
+     'los de los museos, igual'),
+    ('integracion.js', "'No se pudo iniciar el vuelo libre.'); }\n      $('fade').style.opacity = 0;", "'No se pudo iniciar el vuelo libre.'); }\n      await window.MALKEVNIA_FUNDIDO.abrirSobre(wrap, 'vuelo');",
+     'y los del vuelo libre'),
+    # Un logro conseguido mientras se carga (el de seguir a bordo de madrugada) salía detrás de la pantalla de inicio, donde no se lee.
+    ('modulos/logros/montaje.js', "    logros.hold(cinematica || duerme || resta > 0);", "    logros.hold(cinematica || duerme || resta > 0 || !jugando());",
+     'los avisos de logros esperan a que se embarque'),
+    ('modulos/logros/montaje.js', "  quitar.push(() => clearTimeout(reloj));\n\n  /* ── los paquetes", "  quitar.push(() => clearTimeout(reloj)); revisar();\n\n  /* ── los paquetes",
+     'lo mismo, desde el principio'),
+    # Con el gato Sputnik junto a una válvula, la E lo acariciaba aunque se mirase la válvula (hallazgo del hilo de pruebas).
+    ('index.html', "for (const it of interact) { const dd = Math.hypot(player.x - it.x, player.z - it.z); if (dd < it.r && dd < best) { best = dd; nearest = it; } }",
+     "const mx = -Math.sin(player.yaw), mz = -Math.cos(player.yaw);\n  for (const it of interact) { const ax = it.x - player.x, az = it.z - player.z, dd = Math.hypot(ax, az); if (dd >= it.r) continue; const peso = dd * (1 + (1 - (ax * mx + az * mz) / (dd || 1)) * .9); if (peso < best) { best = peso; nearest = it; } }",
+     'la E usa lo que se mira: lo que queda a la espalda cuenta como si estuviera casi el triple de lejos'),
     # Dos pulsaciones seguidas en la mesa (o en el botón de un museo) abrían dos viajes, uno encima del otro; al volver solo se cerraba uno,
     # y la pantalla podía quedarse en negro. Lo comprueba humo/doble.cjs.
     ('index.html', "let uni = null;\nasync function openUniverse(planetId) {\n  let mod;",
@@ -184,6 +213,16 @@ PARCHES = [
     ('modulos/intro/montaje.js', 'indeterminada: true, retardo: 400 });',
      'indeterminada: true, retardo: 900 });',
      'el modo empieza ahora medio segundo antes: con 0,4 s asomaba en viajes que se abren enseguida'),
+    # El motor se montaba de una vez, unos 0,15 s con la página parada. Se suelta entre apartado y apartado, todos antes de que escuche al teclado y al ratón.
+    ('index.html', "import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';\n", "import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';\nimport { turno } from './unificada/ritmo.js';\n",
+     'el motor se monta por partes'),
+    *[('index.html', f"\n{x}\n", f"\nawait turno();\n{x}\n", 'el motor se monta por partes') for x in (
+        '/* ---------- Texturas procedurales ---------- */', '/* ---------- Estructura: suelo, techo, paredes ---------- */', '/* ---------- Luces ---------- */', '/* ---------- Exterior: estrellas, nebulosa, planeta ---------- */',
+        '/* ---------- Mobiliario por compartimento ---------- */', '// SALA DE MÁQUINAS', '// BITÁCORA', '// BIBLIOTECA', '/* ---------- Jugador ---------- */')],
+    ('index.html', "for (const d of DOORS) {\n  const xs =", "for (const d of DOORS) {\n  await turno();\n  const xs =", 'cada puerta pinta sus dos carteles'),
+    ('modulos/recreativas/sala-recreativa.js', "    encargo = 0;\n    if (cerrada) return;\n",
+     "    encargo = 0;\n    if (cerrada) return;\n    if ((globalThis.Malkevnia?.modos?.actual || 'nave') !== 'nave') { encargo = enRato(faena); return; }   // de viaje no se prepara nada: sigue a la vuelta\n",
+     'las recreativas se preparaban por detrás de un viaje recién abierto y le daban tirones (lo mide el hilo del universo)'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 
@@ -265,8 +304,9 @@ def parchear_index(html: str) -> str:
     m = re.search(r'<script type="importmap">.*?</script>', html, re.S)
     if not m:
         sys.exit('index.html de la nave sin importmap: no sé dónde insertar la capa')
+    # muestrario.js no importa nada: corre mientras se descarga lo demás
     insercion = (f'\n{marca}\n<link rel="stylesheet" href="unificada/estilo.css">\n'
-                 '<script type="module" src="unificada/previo.js"></script>\n')
+                 '<script type="module" src="unificada/muestrario.js"></script>\n<script type="module" src="unificada/previo.js"></script>\n')
     html = html[:m.end()] + insercion + html[m.end():]
     # documento completo para servirlo fuera del visor de Artifacts (sin modo quirks)
     if not re.match(r'\s*<!doctype', html, re.I):
@@ -328,7 +368,7 @@ def poner_precargas(dist: Path, extensiones: list) -> int:
             pedir(mapa['three/addons/'] + d, False)
     nave = (dist / 'integracion.js').read_text(encoding='utf-8')
     suyos = [x for x in re.findall(r"load\('([^']+\.js)'\)", nave.split('const STEPS')[0]) if 'controles-moviles' not in x]
-    seguir(['unificada/previo.js', 'modulos/rendimiento/rendimiento.js', 'integracion.js', *suyos, 'unificada/capa.js'], False)
+    seguir(['unificada/muestrario.js', 'unificada/previo.js', 'modulos/rendimiento/rendimiento.js', 'integracion.js', *suyos, 'unificada/capa.js'], False)
     ext = (dist / 'unificada' / 'extensiones.js').read_text(encoding='utf-8')
     entradas = [os.path.normpath(os.path.join('unificada', e)) for ln in ext.splitlines() if not ln.strip().startswith('//') for e in re.findall(r"entrada:\s*'([^']+)'", ln)]
     seguir(entradas, True)

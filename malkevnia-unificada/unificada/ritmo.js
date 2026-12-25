@@ -8,11 +8,11 @@ const canal = new MessageChannel(), enEspera = []; canal.port1.onmessage = () =>
 /** Suelta la página un instante. */
 export const turno = () => new Promise(r => { enEspera.push(r); canal.port2.postMessage(0); });
 
-/** Hace un trabajo en tandas de unos `ms` milisegundos y devuelve su resultado. */
+/** Hace un trabajo en tandas de unos `ms` milisegundos y devuelve su resultado. La primera también espera su turno: varios trabajos pedidos a la vez no se juntan. */
 export async function porTandas(obra, ms = 8) {
   for (;;) {
+    await turno();
     const fin = performance.now() + ms; let r;
     do { r = obra.next(); if (r.done) return r.value; } while (performance.now() < fin);
-    await turno();
   }
 }

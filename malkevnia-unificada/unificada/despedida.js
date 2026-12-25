@@ -27,7 +27,7 @@ export function despedirse({ lista, tapada, huella }) {
   function dejar(gl, ext) {
     if (!lista()) return ext.loseContext();
     if (gl.isContextLost() || cola.some(d => d.gl === gl)) return;
-    if (gl.canvas) gl.canvas.width = gl.canvas.height = 1;   // lo que ocupa la pantalla se devuelve ya
+    // el lienzo se queda como está: encogerlo para devolver antes su memoria espera a la tarjeta igual que soltarlo (0,2 s al despegar)
     const valla = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     cola.push({ gl, ext, valla, t: performance.now() }); reloj ||= setInterval(mirar, CADA);
   }

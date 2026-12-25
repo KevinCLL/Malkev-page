@@ -10,9 +10,9 @@ module.exports = async ({ page, foto, pasos, espera, movil }) => {
   const mini = await caja('#mini'); di(!movil || !chica || !mini, 'el plano pequeño, plegado en el móvil', JSON.stringify(mini));
   await page.evaluate(() => { window.Malkevnia.hud.toast('anotado en el diario', { titulo: 'La sala del Capitán' }); }); await espera(500); await foto('avisos-nave' + suf);
   await page.evaluate(() => window.Malkevnia.bus.emit('destino', { modo: 'atlas' }));
-  for (let i = 0; i < 200 && !(await caja('.mx-aviso:not([hidden])')); i++) { await pasos(1); await espera(100); }
+  for (let i = 0; i < 200 && !(await caja('.mx-visor:not(.mx-ensayo) .mx-aviso:not([hidden])')); i++) { await pasos(1); await espera(100); }
   await page.evaluate(() => { const f = document.getElementById('fade'); if (f) f.style.opacity = 0; window.Malkevnia.hud.toast('anotado en el diario', { titulo: 'Atlas' }); }); await espera(700);
-  const a = await caja('.mx-aviso:not([hidden])'), t = await caja('.mk-toast'); di(!pisa(a, t), 'el aviso de la nave no tapa la ayuda del atlas', JSON.stringify({ a, t }));
+  const a = await caja('.mx-visor:not(.mx-ensayo) .mx-aviso:not([hidden])'), t = await caja('.mk-toast'); di(!pisa(a, t), 'el aviso de la nave no tapa la ayuda del atlas', JSON.stringify({ a, t }));
   await foto('avisos-atlas' + suf);
   console.log(mal ? `RESULTADO: ${mal} fallos` : 'RESULTADO: todo bien');
 };

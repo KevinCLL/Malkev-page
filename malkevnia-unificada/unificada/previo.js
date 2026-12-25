@@ -13,6 +13,7 @@ import { leerDestino } from './enlaces.js';
 import { echarTelon, vigilarEmbarque } from './arranque.js';
 import { hito, ponerCronometro } from './diagnostico.js';
 import { crearHorno } from './horno.js';
+import { pedirLetras } from './letras.js';
 import * as FILMOTECA from '../datos/filmoteca.js';
 
 ponerSiesta();                 // lo primero: por aquí pasa cada fotograma que se pide
@@ -22,6 +23,7 @@ preguntarSinEsperar();         // ni pregunte si ya está compilado o qué tarje
 recordarTarjeta();
 ponerFundido();
 ponerCronometro();
+window.MALKEVNIA_LETRAS = pedirLetras();
 // El reloj de Three da la hora en que le toca a cada módulo, y esa baila varios milisegundos según lo ocupado que esté el
 // procesador: con 60 fotogramas por segundo clavados, el paso medía 12, 21, 15 ms… y al andar se notaba como un temblor. La hora
 // del fotograma es la misma para todos y va al ritmo de la pantalla.
