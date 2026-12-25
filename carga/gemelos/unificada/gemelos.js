@@ -20,6 +20,7 @@ import { NIVELES, recordado } from './calidad.js';
 
 const GEMELO = Symbol('gemelo'), PARALELO = 'KHR_parallel_shader_compile', LISTO = 0x91B1;
 const orden = new URLSearchParams(location.search), mando = orden.get('gemelos');
+const RAPIDO = 40, LENTO = 150;   // ms que tarda la cola en llegar a un testigo: por debajo se manda más, y por encima, menos
 const RECIBEN = ['getProgramInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getUniformBlockIndex', 'uniformBlockBinding', 'getUniformIndices', 'getActiveUniforms', 'getActiveUniformBlockParameter', 'getActiveUniformBlockName', 'getFragDataLocation', 'getTransformFeedbackVarying', 'getUniform', 'validateProgram', 'getAttachedShaders'];
 // las del navegador, antes de que listos.js las cambie: al testigo sí hay que vigilarlo
 const N = globalThis.WebGL2RenderingContext?.prototype, DE_CHROME = N && { getExtension: N.getExtension, getProgramParameter: N.getProgramParameter, linkProgram: N.linkProgram, shaderSource: N.shaderSource };
@@ -57,7 +58,7 @@ function crearTestigo(firma = 0) {
 }
 
 function adoptar(gl, P, lista) {
-  const cuenta = globalThis.MALKEVNIA_GEMELOS = { nivel: '', lista: 0, pedidos: 0, dados: 0, sueltos: 0, adelantados: 0, testigos: 0, ms: 0, desde: 0, hasta: 0, cola: 0, apuntados: lista ? null : [] };
+  const cuenta = globalThis.MALKEVNIA_GEMELOS = { nivel: '', lista: 0, pedidos: 0, dados: 0, sueltos: 0, adelantados: 0, testigos: 0, ms: 0, desde: 0, hasta: 0, cola: 0, tarda: 0, traza: [], apuntados: lista ? null : [] };
   const hojas = new WeakMap(), piezas = new WeakMap(), mesa = new Map(); let cola = [], abierta = true;   // el texto de cada mitad; las mitades de cada programa; los gemelos que esperan a su dueño, por su texto; y los que aún no se han pedido
   const seLlama = (v, f, fijos) => `${v}\0${f}\0${fijos.join()}`;
 
@@ -82,7 +83,7 @@ function adoptar(gl, P, lista) {
   gl.linkProgram = p => {
     const x = piezas.get(p); if (!x) return P.linkProgram.call(gl, cual(p)); piezas.delete(p);
     const v = mitad(x.s.find(s => mitad(s).clase === gl.VERTEX_SHADER))?.texto, f = mitad(x.s.find(s => mitad(s).clase === gl.FRAGMENT_SHADER))?.texto, k = seLlama(v, f, x.fijos), g = mesa.get(k);
-    if (g) { mesa.delete(k); p[GEMELO] = g; cuenta.dados++; return; }
+    if (g) { mesa.delete(k); p[GEMELO] = g; cuenta.dados++; if (!g.q) { const i = cola.indexOf(g); if (i > 0) cola.unshift(...cola.splice(i, 1)); } return; }   // si aún no se ha pedido, pasa delante: alguien lo espera
     cuenta.apuntados?.push([v, f, x.fijos]); if (abierta && cuenta.lista) cuenta.sueltos++;
     for (const s of x.s) { hacer(s); P.attachShader.call(gl, p, s); } for (const [i, n] of x.fijos) P.bindAttribLocation.call(gl, p, i, n); P.linkProgram.call(gl, p);
   };
@@ -105,18 +106,24 @@ function adoptar(gl, P, lista) {
       await turno();
     }
     // Los hilos con los que compila Chrome son uno menos que los del procesador. Se llenan, y detrás van unos pocos más, para que no falte trabajo
-    // mientras la página está ocupada en otra cosa.
-    const hilos = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), margen = +orden.get('margen') || Math.max(4, Math.min(14, hilos)), tanda = Math.max(2, Math.round(margen / 4));
-    const testigo = mando === 'todos' ? null : crearTestigo(d.firma), puestos = []; let mandados = 0, empezados = 0, t = 0;
+    // mientras la página está ocupada en otra cosa. Cuántos más lo dice el testigo: si vuelve enseguida (Chrome los tenía guardados, o compila
+    // deprisa), el doble; si tarda, la mitad, que es lo que esperaría la imagen si Chrome necesitase uno suyo.
+    const hilos = Math.max(1, (navigator.hardwareConcurrency || 4) - 1), fijo = +orden.get('margen') || 0, testigo = mando === 'todos' ? null : crearTestigo(d.firma), puestos = [];
+    let margen = fijo || Math.max(4, Math.min(14, hilos)), mandados = 0, empezados = 0, mirado = 0, cambio = 0, t = 0;
     while (cola.length && abierta) {
       const a = performance.now();
-      while (puestos.length && (testigo.hecho(puestos[0].q) || a - puestos[0].t > 8000)) { const x = puestos.shift(); empezados = x.n; testigo.quitar(x.q); }
-      const caben = testigo ? (empezados ? 0 : hilos) + margen : Infinity;
+      while (puestos.length && (testigo.hecho(puestos[0].q) || a - puestos[0].t > 8000)) {
+        // ha tardado, como poco, hasta la última vez que se miró: lo demás puede ser la página, que estaba en otra cosa
+        const x = puestos.shift(), tarda = Math.max(0, mirado - x.t); empezados = x.n; testigo.quitar(x.q); cuenta.tarda = Math.max(cuenta.tarda, Math.round(tarda));
+        if (!fijo && x.t >= cambio && (tarda < RAPIDO || tarda > LENTO)) { margen = tarda < RAPIDO ? Math.min(margen * 2, 48) : Math.max(3, margen >> 1); cambio = a; }
+      }
+      mirado = a;
+      const caben = testigo ? (empezados ? 0 : hilos) + margen : Infinity, tanda = Math.max(1, Math.round(margen / 3));
       for (let n = 0; cola.length && mandados - empezados < caben && performance.now() - a < 8;) {
         encargar(cola.shift()); mandados++;
         if (testigo && (++n % tanda === 0 || !cola.length || mandados - empezados >= caben)) { gl.flush(); puestos.push({ q: testigo.poner(), n: mandados, t: performance.now() }); cuenta.testigos++; }
       }
-      gl.flush(); cuenta.cola = Math.max(cuenta.cola, mandados - empezados); await (testigo ? new Promise(r => setTimeout(r, 6)) : turno()); t++;
+      gl.flush(); cuenta.cola = Math.max(cuenta.cola, mandados - empezados); if (cuenta.traza.at(-1)?.[3] !== margen) cuenta.traza.push([Math.round(a), mandados, empezados, margen]); await (testigo ? new Promise(r => setTimeout(r, 6)) : turno()); t++;
     }
     cuenta.vueltas = t; if (testigo) setTimeout(testigo.cerrar, 4000);
   }

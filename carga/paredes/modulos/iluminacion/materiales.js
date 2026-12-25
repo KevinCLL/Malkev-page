@@ -16,7 +16,7 @@
 // pegadas al objeto (los muebles). Todos llevan rugosidad, metal, oclusión y normales, y funcionan tanto con el
 // motor de luz como con las luces normales de Three.
 import * as THREE from 'three';
-import { parchear, quitarParche, tieneParche } from './parches.js';
+import { parchear, quitarParche, tieneParche, comoEra } from './parches.js';
 import { generarDatosAsync, aPaquete, CATALOGO, tamano, cerrarWorker } from './texturas.js';
 import { RASGOS, nivel as aNivel } from './niveles.js';
 
@@ -55,9 +55,10 @@ async function cargar(j) {
 /* ------------------------------------------------------------------ */
 /* Parche: proyección por ejes y mapas de la biblioteca                */
 /* ------------------------------------------------------------------ */
-const VERT_PARS = /* glsl */`#include <common>
+// Los mismos trozos valen para el programa de un solo material y para el común (comun.js), donde van detrás de un uniform.
+const VERT_PARS = /* glsl */`
 varying vec3 vIlumUVW; varying vec3 vIlumPN; uniform vec4 uMapeo;`;
-const VERT = /* glsl */`#include <project_vertex>
+const VERT = /* glsl */`
 	{
 		mat4 im = modelMatrix;
 		#ifdef USE_BATCHING
@@ -70,7 +71,7 @@ const VERT = /* glsl */`#include <project_vertex>
 		if ( uMapeo.w > 0.5 ) { vIlumUVW = ( im * vec4( transformed, 1.0 ) ).xyz; vIlumPN = mat3( im ) * ( objectNormal / ( esc * esc ) ); }
 		else { vIlumUVW = transformed * esc; vIlumPN = objectNormal / esc; }
 	}`;
-const FRAG_PARS = /* glsl */`#include <common>
+const FRAG_PARS = /* glsl */`
 varying vec3 vIlumUVW; varying vec3 vIlumPN;
 uniform vec4 uMapeo;             // 1/ancho, 1/alto (m), fuerza de la normal, proyección en el mundo
 uniform vec4 uMapeo2;            // 1/rugosidad media, texeles, desgaste, 1/albedo medio
@@ -105,16 +106,18 @@ const FRAG_MAPA = /* glsl */`
 	#endif
 	// variación a gran escala (huellas, limpieza desigual) para que no se note la repetición
 	float mMacro = textureLod( uMapB, mUv * 0.137 + 0.31, 2.0 ).b * uMapeo2.x;
-	float ilumOcl = mB.a, mGasto = clamp( mA.a * uMapeo2.z, 0.0, 1.0 );
+	ilumOcl = mB.a; float mGasto = clamp( mA.a * uMapeo2.z, 0.0, 1.0 );
 #endif
 	diffuseColor.rgb = mix( diffuseColor.rgb * mA.rgb * uMapeo2.w, uMetalVisto * mA.rgb, mGasto );`;
+const FRAG_OCL = '\n#if ILUM_DETALLE > 0\n\tfloat ilumOcl = 1.0;\n#endif';
 const FRAG_RUG = /* glsl */`
 #if ILUM_DETALLE == 0
-	float roughnessFactor = clamp( mix( roughness, 0.34, mGasto * 0.7 ), 0.045, 1.0 );
+	roughnessFactor = clamp( mix( roughness, 0.34, mGasto * 0.7 ), 0.045, 1.0 );
 #else
-	float roughnessFactor = clamp( mix( roughness * mB.b * uMapeo2.x, 0.34, mGasto * 0.7 ) * mix( 1.0, mMacro, 0.55 ), 0.045, 1.0 );
+	roughnessFactor = clamp( mix( roughness * mB.b * uMapeo2.x, 0.34, mGasto * 0.7 ) * mix( 1.0, mMacro, 0.55 ), 0.045, 1.0 );
 #endif`;
-const FRAG_MET = /* glsl */`float metalnessFactor = mix( metalness, 1.0, mGasto );`;
+const FRAG_MET = /* glsl */`
+	metalnessFactor = mix( metalness, 1.0, mGasto );`;
 const FRAG_NORMAL = /* glsl */`
 	#if ILUM_DETALLE > 0
 	{
@@ -128,6 +131,10 @@ const FRAG_NORMAL = /* glsl */`
 		roughnessFactor = sqrt( sqrt( min( 1.0, r2 * r2 + min( 0.5 * ( dot( vx, vx ) + dot( vy, vy ) ), 0.16 ) ) ) );
 	}
 	#endif`;
+const fragEmisivo = d => (d ? 'totalEmissiveRadiance *= textureGrad( uMapE, mUv, mDx, mDy ).rgb;' : 'totalEmissiveRadiance *= texture( uMapE, mUv ).rgb;');
+// terciopelo: las fibras devuelven la luz al sesgo y se la tragan de frente
+const FRAG_VELO = /* glsl */`
+	{ float fv = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.2 ); totalDiffuse *= mix( 1.0, mix( 0.55, 2.6, fv ), uVelo ); totalSpecular *= 0.35; }`;
 
 /**
  * Pone encima de un material de Three las texturas de un tipo de la biblioteca.
@@ -147,17 +154,15 @@ export function texturizar(m, tipo, opciones = {}) {
   vestidos.add(m);
   parchear(m, 'mapeo', shader => {
     Object.assign(shader.uniforms, u, j.u);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <project_vertex>', VERT);
-    let f = shader.fragmentShader.replace('#include <common>', (emisivo ? '#define ILUM_EMI\n' : '') + `#define ILUM_DETALLE ${detalle}\n` + FRAG_PARS + (terciopelo ? '\nuniform float uVelo;' : ''))
-      .replace('#include <map_fragment>', '#include <map_fragment>' + FRAG_MAPA)
-      .replace('#include <roughnessmap_fragment>', FRAG_RUG).replace('#include <metalnessmap_fragment>', FRAG_MET)
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>' + VERT_PARS).replace('#include <project_vertex>', '#include <project_vertex>' + VERT);
+    let f = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + (emisivo ? '#define ILUM_EMI\n' : '') + `#define ILUM_DETALLE ${detalle}` + FRAG_PARS + (terciopelo ? '\nuniform float uVelo;' : ''))
+      .replace('#include <map_fragment>', '#include <map_fragment>' + FRAG_OCL + FRAG_MAPA)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness;' + FRAG_RUG).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;' + FRAG_MET)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL);
-    if (emisivo) f = f.replace('#include <emissivemap_fragment>', detalle ? 'totalEmissiveRadiance *= textureGrad( uMapE, mUv, mDx, mDy ).rgb;' : 'totalEmissiveRadiance *= texture( uMapE, mUv ).rgb;');
-    // terciopelo: las fibras devuelven la luz al sesgo y se la tragan de frente
-    if (terciopelo) f = f.replace('#include <transmission_fragment>', `#include <transmission_fragment>
-	{ float fv = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 2.2 ); totalDiffuse *= mix( 1.0, mix( 0.55, 2.6, fv ), uVelo ); totalSpecular *= 0.35; }`);
+    if (emisivo) f = f.replace('#include <emissivemap_fragment>', fragEmisivo(detalle));
+    if (terciopelo) f = f.replace('#include <transmission_fragment>', '#include <transmission_fragment>' + FRAG_VELO);
     shader.fragmentShader = f;
-  }, () => 'mapeo' + (emisivo ? 'e' : '') + (terciopelo ? 't' : '') + detalle);
+  }, () => 'mapeo' + (emisivo ? 'e' : '') + (terciopelo ? 't' : '') + detalle, { que: { x: 1, y: emisivo ? 1 : 0 }, u: { ...u, ...j.u } });
   return m;
 }
 
@@ -220,13 +225,13 @@ const tiempo = { value: 0 };
 /* Luz dibujada: marcos de puerta y cuadros de instrumentos            */
 /* ------------------------------------------------------------------ */
 /** Añade a un material un dibujo emisivo por shader. cuerpo multiplica o cambia totalEmissiveRadiance. */
-function dibujar(m, id, pars, cuerpo, uniformes) {
+function dibujar(m, id, pars, cuerpo, uniformes, datos) {
   parchear(m, 'dibujo', shader => {
     Object.assign(shader.uniforms, uniformes, { uTiempoD: tiempo });
     const V = '\nvarying vec2 vDibUv; varying vec3 vDibP;';
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvDibUv = uv; vDibP = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + V + '\nuniform float uTiempoD;' + pars).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + cuerpo);
-  }, 'dib:' + id);
+  }, 'dib:' + id, datos);
   return m;
 }
 // Hueco de puerta: chapa oscura con dos líneas de luz, y el canto encendido para que se vea de lejos.
@@ -328,7 +333,8 @@ export const materiales = {
     const m = std({ color: 0x4a4366, roughness: .36, metalness: .85, emissive: color, emissiveIntensity: intensidad, ...o });
     m.userData.ilumEmision = .22;
     texturizar(m, 'cepillado', { normal: .8 });
-    return dibujar(m, 'marco', MARCO_PARS, MARCO, { uMarco: { value: new THREE.Vector4(eje === 'x' ? 0 : 2, fondo / 2, separacion, centro) } });
+    const u = { uMarco: { value: new THREE.Vector4(eje === 'x' ? 0 : 2, fondo / 2, separacion, centro) } };
+    return dibujar(m, 'marco', MARCO_PARS, MARCO, u, { que: { z: 1 }, u });
   },
   /** Cuadro de instrumentos animado (radar, gráficas, barras) para cualquier plano con UV. proporcion = ancho / alto. */
   instrumentos({ color = 0x7fd6ff, intensidad = 1.5, proporcion = 3.6, semilla = 0, ...o } = {}) {
@@ -347,13 +353,15 @@ export const materiales = {
   mejorar(m, pista) {
     const r = typeof pista === 'string' ? RECETAS[pista] : pista; if (!r || !m?.isMeshStandardMaterial) return () => {};
     const { tex, conservarColor, ...p } = r, antes = {};
-    for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) antes[k] = m[k];
-    for (const k in p) antes[k] = m[k]?.isColor ? m[k].clone() : m[k];
-    m.map = m.normalMap = m.roughnessMap = m.metalnessMap = m.aoMap = null; m.emissiveMap = null;
-    for (const k in p) { if (k === 'color' && conservarColor) continue; if (m[k]?.isColor) m[k].set(p[k]); else m[k] = p[k]; }
-    if (tex) texturizar(m, tex[0], tex[1]);
-    m.needsUpdate = true;
-    return () => { quitarParche(m, 'mapeo'); for (const k in antes) { if (m[k]?.isColor && antes[k]?.isColor) m[k].copy(antes[k]); else m[k] = antes[k]; } delete m.userData.ilumTipo; delete m.userData.ilumOpc; m.needsUpdate = true; };
+    comoEra(m, () => {
+      for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) antes[k] = m[k];
+      for (const k in p) antes[k] = m[k]?.isColor ? m[k].clone() : m[k];
+      m.map = m.normalMap = m.roughnessMap = m.metalnessMap = m.aoMap = null; m.emissiveMap = null;
+      for (const k in p) { if (k === 'color' && conservarColor) continue; if (m[k]?.isColor) m[k].set(p[k]); else m[k] = p[k]; }
+      if (tex) texturizar(m, tex[0], tex[1]);
+      m.needsUpdate = true;
+    });
+    return () => comoEra(m, () => { quitarParche(m, 'mapeo'); for (const k in antes) { if (m[k]?.isColor && antes[k]?.isColor) m[k].copy(antes[k]); else m[k] = antes[k]; } delete m.userData.ilumTipo; delete m.userData.ilumOpc; m.needsUpdate = true; });
   },
 
   /** Entorno de estudio (cajas de luz violeta y blanca) para ver los materiales fuera de la nave, sin motor. */
@@ -378,3 +386,6 @@ export const materiales = {
   dispose() { for (const j of tipos.values()) for (const u of Object.values(j.u)) u.value?.dispose?.(); tipos.clear(); vestidos.clear(); for (const m of [...creados]) m.dispose(); creados.clear(); cerrarWorker(true); resolucion = 1024; detalle = 2; },
 };
 export { MEDIA };
+/** Para el programa común (comun.js): los trozos del mapeo y del marco de puerta, y el detalle que toca en este nivel. */
+export const TROZOS = { VERT_PARS, VERT, FRAG_PARS, FRAG_MAPA, FRAG_OCL, FRAG_RUG, FRAG_MET, FRAG_NORMAL, FRAG_VELO, MARCO_PARS, MARCO, fragEmisivo };
+export const detalleActual = () => detalle;
