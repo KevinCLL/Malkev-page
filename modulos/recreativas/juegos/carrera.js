@@ -838,8 +838,16 @@ function recursos(E) {
   A.puerta = perezoso(() => hornearPuerta(E));
   A.aro = perezoso(() => hornearAro(E));
   A.celula = perezoso(() => hornearCelula(E));
+  // penumbra alargada detrás de los rótulos: se leen también sobre un planeta de su mismo color
+  A.penumbra = perezoso(() => {
+    const w = 128, h = 40, c = lienzo(w, h), g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(w, h);
+    const cae = (u, a) => suave(0, a, 1 - Math.abs(2 * u - 1));
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { im.data[i] = 7; im.data[i + 1] = 5; im.data[i + 2] = 15; im.data[i + 3] = 255 * cae((x + 0.5) / w, 0.8) * cae((y + 0.5) / h, 0.8); }
+    g.putImageData(im, 0, 0);
+    return c;
+  });
   // se van preparando poco a poco mientras se ve el título, para que nada dé tirones después
-  A.cola = [A.opalia, A.cielo[0], A.nave, A.pilon[0], A.puerta, A.roca, ...A.coche, A.flecha, A.celula, ...A.cartel, A.cristal[0], A.aro];
+  A.cola = [A.opalia, A.cielo[0], A.nave, A.pilon[0], A.puerta, A.roca, ...A.coche, A.flecha, A.celula, ...A.cartel, A.cristal[0], A.aro, A.penumbra];
   for (let i = 1; i < TEMAS.length; i++) A.cola.push(A.cielo[i], A.pilon[i], A.cristal[i]);
   /** Adelanta lo que falta durante unos ms (al menos un trozo) y devuelve true si ya no falta nada. */
   A.preparar = (ms = 1.5) => {
@@ -1443,7 +1451,8 @@ export default {
     }
 
     /* ---------- puntos de control */
-    function rotular(o, a, b, c, col, dur) { o.a = a; o.b = b; o.c = c; o.col = col; o.dur = dur; }
+    function rotular(o, a, b, c, col, dur) { o.a = a; o.b = b; o.c = c; o.col = col; o.dur = dur; o.w = Math.max(api.medir(a, 26), api.medir(b, 16), api.medir(c, 14)); }
+    function penumbra(g, w, y, h, a) { g.globalAlpha = a; g.drawImage(A.penumbra(), (ancho - w) / 2, y, w, h); g.globalAlpha = 1; }
 
     function cruzarControl() {
       const apurado = fase !== 'carrera', mas = Math.round(bonoEnergia(sector)), sobra = Math.max(0, Math.floor(energia));
@@ -1797,13 +1806,15 @@ export default {
         api.texto(o.s, o.x, subido(o), { tam: o.tam, color: o.c, alinear: 'center', alfa: Math.min(1, (1 - k) * 2.2), sombra: true });
       }
       if (cartel.t < cartel.dur && fase === 'carrera') {
-        const a = Math.min(1, cartel.t / 0.18, (cartel.dur - cartel.t) / 0.35);
+        const a = limitar(Math.min(cartel.t / 0.18, (cartel.dur - cartel.t) / 0.35), 0, 1);
+        penumbra(g, cartel.w * 1.6 + 50, 34, cartel.c ? 90 : 76, 0.68 * a);
         api.texto(cartel.a, ancho / 2, 49, { tam: 26, color: cartel.col, alinear: 'center', brillo: 0.7, alfa: a });
         api.texto(cartel.b, ancho / 2, 74, { tam: 16, color: C.blanco, alinear: 'center', alfa: a, sombra: true });
         if (cartel.c) api.texto(cartel.c, ancho / 2, 90, { tam: 14, color: C.lila, alinear: 'center', alfa: a, sombra: true });
       }
       if (fase === 'fin') {
         const a = Math.min(1, tFase / 0.25);
+        penumbra(g, 260, 34, 66, 0.68 * a);
         api.texto('SIN ENERGÍA', ancho / 2, 50, { tam: 30, color: C.rojo, alinear: 'center', brillo: 0.8, alfa: a });
         const km = ((z) / 1000).toFixed(1).replace('.', ',');
         api.texto(`${km} km · ${adelantos} adelantos · sector ${sector}`, ancho / 2, 150, { tam: 14, color: C.lila, alinear: 'center', alfa: Math.min(1, tFase / 0.5), sombra: true });
@@ -1899,7 +1910,7 @@ export default {
         preverCielo(temaDe(sector + 1));
         tFase += dt; cartel.t += dt; tRacha += dt;
         if (tGolpe > 0) tGolpe -= dt;
-        if (cartel.t >= cartel.dur && cartel2.dur) { rotular(cartel, cartel2.a, cartel2.b, cartel2.c, cartel2.col, cartel2.dur); cartel.t = 0; cartel2.dur = 0; }
+        if (cartel.t >= cartel.dur && cartel2.dur) { Object.assign(cartel, cartel2); cartel.t = 0; cartel2.dur = 0; }
         for (const o of TX) if (o.on) { o.t += dt; if (o.t > 0.95) o.on = false; }
         parts.actualizar(dt);
         for (let i = 0; i < NM; i++) { mz[i] -= v * dt; if (mz[i] < 3.2) mota(i, mz[i] + 88); }

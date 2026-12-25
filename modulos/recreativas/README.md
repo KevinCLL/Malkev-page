@@ -142,6 +142,7 @@ deja lo que no haga falta para empezar. `cinturon.js`, `flipper.js` y `carrera.j
 `api` trae `entrada` (`left`, `a`…, `x`, `y`, `pulsa(b)` solo en el fotograma en que se aprieta, `suelta(b)`),
 `puntos`, `sonido` (`tono`, `ruido`, `arpegio`), `azar` con semilla, `texto`, `brillo`, `halo`, `crearParticulas`,
 `crearEstrellas`, `temblor`, `destello`, `PALETA`, `demo` (true si juega el piloto) y `sentado` (true si hay alguien a los mandos).
+Para los textos que saltan al sumar puntos, `relevar(nuevo, vivos)`: si uno sale encima de otro, el que va a durar más se queda.
 Usa siempre `api.azar`: con la misma semilla la partida se repite y se puede probar. Después añade el juego a
 `JUEGOS` en `recreativas.js` (la sala tiene seis huecos).
 
@@ -199,6 +200,7 @@ node pruebas/resistencia.mjs kallax       # ocho minutos con el piloto, al azar 
 node pruebas/sala.mjs [--movil [--apaisado]] [--solo paseo,jugar,extras]
 node pruebas/nave.mjs --nave /ruta/a/nave-unificada [--movil] [--juego pulsar] [--enlace]
 node pruebas/ritmo.mjs carrera             # tirones: en cuántos trozos se crea y qué fotogramas de una partida se salen
+node pruebas/textos.mjs                    # textos que se escriben encima de otro o se salen de la pantalla: ninguno
 node pruebas/espera.mjs                    # cuándo se crean los juegos: tras `cuando`, nunca de viaje, y al sentarse
 node pruebas/iguales.mjs kallax --antes DIR   # la misma partida en dos copias del módulo: dice qué momentos cambian
 xvfb-run -a -s "-screen 0 1400x900x24" node pruebas/programas.mjs   # los programas de Chrome que pide cada juego detrás del ensayo: ninguno

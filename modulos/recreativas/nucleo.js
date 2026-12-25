@@ -271,6 +271,22 @@ export class Mando {
 
 /* ------------------------------------------------------------------ efectos */
 
+/**
+ * Textos que flotan encima de otro que aún se ve, y así no se lee ninguno: se queda el que más vida tiene por delante y el otro se va en
+ * una décima. Cada texto es { s, x, y, t, d, tam }, centrado en `x`, y `vivos` son los que hay en pantalla. Devuelve false si el que
+ * sobra es el nuevo. `margen`: píxeles de más con los de encima, si los nuevos suben más deprisa que los viejos.
+ */
+export function relevar(nuevo, vivos, margen = 0) {
+  const tam = o => o.tam || 14, medio = o => o.s.length * tam(o) * 0.2;
+  const pisados = vivos.filter(o => {
+    const alto = (tam(o) + tam(nuevo)) * 0.36, sube = nuevo.y - o.y;
+    return o !== nuevo && Math.abs(o.x - nuevo.x) < medio(o) + medio(nuevo) && sube > -alto && sube < alto + margen;
+  });
+  if (pisados.some(o => o.d - o.t > nuevo.d)) return false;
+  for (const o of pisados) o.d = Math.min(o.d, o.t + 0.1);
+  return true;
+}
+
 /** Campo de estrellas en capas, envolvente. */
 export function crearEstrellas(ancho, alto, { n = 90, azar = Math.random, colores = ['#ffffff', '#dcd0ff', '#b59bff', '#7fd6ff', '#ffc27a'] } = {}) {
   const e = [];
@@ -648,7 +664,7 @@ export function crearMaquina(def, canvas, opts = {}) {
     formato: (n, d = 6) => String(Math.max(0, Math.floor(n))).padStart(d, '0'),
     temblor(px = 3, dur = 0.25) { temblorPx = Math.max(temblorPx * (1 - temblorT / (temblorDur || 1)), px); temblorDur = dur; temblorT = 0; },
     destello(color = '#ffffff', dur = 0.15) { destelloColor = color; destelloDur = dur; destelloT = 0; },
-    crearParticulas, crearEstrellas,
+    crearParticulas, crearEstrellas, relevar,
   };
 
   /* ----- creación: de una vez, o a ratos si el juego la trae partida en un generador */
