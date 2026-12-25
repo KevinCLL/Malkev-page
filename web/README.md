@@ -115,8 +115,8 @@ los textos de la biblia de lore (`/mnt/project-files/lore/`); a la nave se los p
 
 Las salas los piden con la versión en la dirección, `/modulos/~<versión>/<nombre>/…`, y el navegador los
 guarda para siempre: en la segunda visita no pregunta por ninguno de los casi doscientos ficheros de la
-nave. La versión cambia sola con cualquier fichero de `web/modulos/`. Sin ella, en `/modulos/<nombre>/…`,
-pregunta cada vez y recibe un 304 si no han cambiado.
+nave. La versión sale del contenido de `web/modulos/` y cambia sola con cualquier fichero. Sin ella, en
+`/modulos/<nombre>/…`, pregunta cada vez y recibe un 304 si no han cambiado.
 
 Lo que se edita en la consola cambia también a bordo, sin construir otra nave. Con el catálogo detrás, la web contesta a
 los ficheros de datos de la nave con lo que hay en él; sin catálogo, o si no contesta, valen los de su build.

@@ -186,17 +186,19 @@ document.addEventListener('astro:before-swap', (e) => {
 });
 
 const suyas = new Set(salas.filter((s) => s.nave !== undefined).map((s) => s.ruta));
-
 /**
- * Al salir a una página sin nave se duerme ya, sin esperar al cambio: antes de cambiar, el navegador trae la página nueva y le hace una foto
- * a la de ahora, y todo eso espera a los fotogramas de la nave. Sin tarjeta gráfica, «atrás» tardaba más de cinco segundos.
+ * Al salir a una página sin nave se duerme ya, sin esperar al cambio: antes de hacerlo, el navegador trae la página nueva y le saca una foto a la de
+ * ahora, y todo eso aguarda a los fotogramas de la nave. Sin tarjeta gráfica, «atrás» tardaba más de cinco segundos.
  */
 document.addEventListener('astro:before-preparation', (e) => {
   const nave = obediente();
   if (!nave || suyas.has(e.to.pathname)) return;
   nave.dormir(true);
-  // Si por el camino se arrepiente, sigue a la vista: despierta.
-  e.signal.addEventListener('abort', () => { if (!caja()?.hasAttribute('data-dormida')) nave.dormir(false); });
+  // Si se arrepiente por el camino, o el enlace era de un PDF y no de una página de la web, la nave sigue a la vista.
+  const despertar = () => { if (nave === obediente() && !caja()!.hasAttribute('data-dormida')) nave.dormir(false); };
+  e.signal.addEventListener('abort', despertar);
+  const traer = e.loader;
+  e.loader = async () => { await traer(); if (e.defaultPrevented) despertar(); };
 });
 
 function llegar() {
