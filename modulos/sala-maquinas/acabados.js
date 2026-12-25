@@ -23,8 +23,8 @@ function blanco() {
 // sala, pero sin hacerlo: pintarlo paraba la página una décima de segundo, y leerlo costaba otras dos de compilador en cada programa.
 const REFLEJO = /* glsl */`uniform float smqRefl;
 vec3 smqCielo(vec3 d, float r){
-  float s = .9701 * d.y - .2425 * max(abs(d.x), abs(d.z));
-  return mix(vec3(.006, .0037, .016), vec3(1.2285, .7212, 2.1992), 1. / (1. + exp(-s * (1. + .3 * s * s) / (.02 + r * r * (.95 - .6 * r)))));
+  float s = .9701 * d.y - .2425 * max(abs(d.x), abs(d.z)) - .06 * r * r;
+  return mix(vec3(.006, .0037, .016), vec3(1.2285, .7212, 2.1992), 1. / (1. + exp(-s * (1. + .41 * s * s) / (.02 + r * r * (.99 - .62 * r)))));
 }`;
 const REFLEJO_2 = /* glsl */`#include <lights_fragment_maps>
 {

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [carga-1, carga-2, carga-3, sala-ultra, sala-alto, sala-medio, sala-bajo, libros-ultra, libros-medio]
+        parte: [sala-ultra, sala-medio]   # hay más en ronda.sh: carga-1 a carga-3, sala-alto, sala-bajo, libros-ultra y libros-medio
     defaults:
       run:
         shell: bash

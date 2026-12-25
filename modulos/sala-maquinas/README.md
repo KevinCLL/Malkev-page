@@ -147,6 +147,8 @@ parada de emergencia.
 - Todo lo sólido de la sala comparte dos programas de sombreado, uno opaco y otro transparente (`acabados.js`). En Windows,
   cada programa distinto con la iluminación de la nave cuesta alrededor de medio segundo de carga: una pieza nueva pide su
   material a `opaco()` o `transparente()` en vez de crear un `MeshStandardMaterial`.
+- El reflejo de la sala en los metales es una fórmula corta dentro de esos dos programas (`smqCielo`, en `acabados.js`), ajustada al
+  mapa de entorno que hubo hasta la 1.3.4. Pintar aquel mapa paraba la página una décima de segundo al cargar.
 - Los uniformes de los sombreadores empiezan por `smq`, porque la iluminación añade los suyos (`uLuz`, `uOrigen`…) a los
   mismos materiales.
 - Las partículas llevan `userData.rendimiento = { particulas: true }`.
@@ -170,6 +172,7 @@ Las pruebas y las herramientas están en la rama `claude/project-thread-lz7nq4` 
 | `pruebas/guion-fuentes.cjs`, `pruebas/guion-programas.cjs` | Los sombreadores que prepara la nave entera, módulo a módulo, y su código para medirlos con el compilador de Direct3D. |
 | `pruebas/resplandor.mjs` | Qué hace el resplandor de la nave con un solo píxel roto. |
 | `pruebas/antes-despues.mjs`, `pruebas/igualdad.mjs` | Dos versiones de la sala frente a frente: imágenes, texturas y mallas. |
+| `pruebas/dos-naves.mjs` | Si la nave se ve igual con dos versiones de un módulo, descontando lo que ya cambia solo entre dos cargas. |
 | `pruebas/pasos.mjs`, `pruebas/frio.mjs` | Cuánto dura cada trozo de la construcción, y dos versiones construidas en frío, una frente a otra. |
 | `pruebas/carga.mjs`, `pruebas/perfil.mjs` | En qué se va el tiempo al construirla y en un momento concreto. |
 | `pruebas/carga-ab.mjs`, `pruebas/tareas.mjs` | La carga de la nave entera con dos versiones de un módulo, de quién es cada parón de la página y, con `--total`, cuánto trabajo le da cada módulo. |
