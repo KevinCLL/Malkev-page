@@ -44,12 +44,13 @@ export default async function montar(M, N = {}, opciones = {}) {
     desmontar.push(() => { if (audio.setWalking === propio) audio.setWalking = original; if (M.player.moving) original.call(audio, true); });
   }
 
-  const cuerpo = Cuerpo.init(M.camera, M.scene, {
+  const cuerpo = await Cuerpo.initPorPartes(M.camera, M.scene, {
     traje: conf.traje, colores: colores(), casco: conf.traje === 'espacial' ? conf.casco : null, cabeceo: conf.cabeceo, manos: conf.manos,
     calidad: M.calidad?.() || 'alta',
     onStep(pie, d) { try { audio?.footstep?.({ intensity: 0.5 + 0.4 * Math.min(1, d.velocidad / 6), pan: pie === 'izquierdo' ? -0.05 : 0.05 }); } catch { /* sin audio todavía */ } },
   });
   desmontar.push(() => cuerpo.dispose());
+  modo = M.modos?.actual || 'nave';                            // ha podido cambiar mientras se hacía
   if (M.lastRoom) cuerpo.setHud({ sala: M.lastRoom.name, sub: M.lastRoom.sub });
 
   /* ---------- cuándo se ve ---------- */

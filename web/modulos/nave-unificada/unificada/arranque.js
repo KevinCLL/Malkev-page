@@ -48,6 +48,10 @@ export function echarTelon(M) {
   M.setRender = fn => { propio = typeof fn === 'function' ? fn : null; };
   try { aplazarReflejos(M.THREE, M.renderer); } catch (e) { console.warn('reflejos', e); }
   ponerEnNave((dt, t) => { tiempo = t; if (!abierto || retenido) return; const a = performance.now(); pintar(dt, t); apuntar('dibujar', performance.now() - a); });
+  // con el telón echado nadie ve moverse nada, y cada fotograma de la nave es tiempo que se le quita a la carga: se dan unos pocos, por si
+  // algún módulo cuenta con ellos para acabar lo suyo
+  const r = M.renderer, girar = r.setAnimationLoop; let ultimo = 0;
+  r.setAnimationLoop = f => girar.call(r, f && ((t, x) => { if (!abierto && t - ultimo < 200) return; ultimo = t; f(t, x); }));
   raiz.classList.add('mk-telon');
   const abrir = () => { if (abierto) return; abierto = true; clearTimeout(seguro); requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('mk-telon'))); };
   const seguro = setTimeout(abrir, 90000);                       // si la capa no llegara a cargar

@@ -480,9 +480,22 @@ function crearSombra(capa) {
   return malla;
 }
 
+/* ------------------------------------------------------------------ por partes */
+
+// Los constructores largos son generadores: cada `yield` es un sitio donde se puede soltar la página. deCorrido los hace
+// de un tirón, y porPartes, en tandas de `ms`. Entre tanda y tanda, un MessageChannel: no espera nada y no necesita
+// fotogramas, así que también avanza con la página oculta.
+const deCorrido = g => { let r; do r = g.next(); while (!r.done); return r.value; };
+const respiro = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+async function porPartes(g, ms = 8) {
+  let r, t = performance.now();
+  while (!(r = g.next()).done) if (performance.now() - t > ms) { await respiro(); t = performance.now(); }
+  return r.value;
+}
+
 /* ------------------------------------------------------------------ brazos en primera persona */
 
-function crearBrazoFP(lado, pal, mats) {
+function* hacerBrazoFP(lado, pal, mats) {
   const L = lado, esp = pal.tipo === 'espacial', k = esp ? 1.1 : 1;
   const huesos = [], tmp = new THREE.Group();
   const ante = nuevoHueso('antebrazo', tmp, huesos);
@@ -532,6 +545,7 @@ function crearBrazoFP(lado, pal, mats) {
     }
     rReloj = 0.0500;
   }
+  yield;
   let pantalla = null;
   if (L < 0) {   // holo-reloj de la muñeca izquierda
     const z = zReloj;
@@ -553,8 +567,9 @@ function crearBrazoFP(lado, pal, mats) {
     pantalla.layers.set(CAPAS.primeraPersona);
     ante.add(pantalla);
   }
+  yield;
   const dm = construirMano(m, huesos, mano, L, pal, k);
-  tmp.updateMatrixWorld(true);
+  tmp.updateMatrixWorld(true); yield;
   const esq = new THREE.Skeleton(huesos);
   const malla = new THREE.SkinnedMesh(m.geometria(), [mats.base, mats.brillo]);
   malla.name = L > 0 ? 'mano-derecha' : 'mano-izquierda';
@@ -562,6 +577,7 @@ function crearBrazoFP(lado, pal, mats) {
   malla.bind(esq, new THREE.Matrix4());
   malla.frustumCulled = false;
   malla.layers.set(CAPAS.primeraPersona);
+  yield;
   return { malla, ante, mano, ...dm, pantalla, anclaReloj: V(0, rReloj + 0.0133, zReloj) };
 }
 
@@ -590,7 +606,7 @@ function visera(ancho, fondo, vuelo, caida) {
   return g;
 }
 
-function crearCuerpo(pal, mats, capaInf, capaSup) {
+function* hacerCuerpo(pal, mats, capaInf, capaSup) {
   const esp = pal.tipo === 'espacial', casco = !!pal.casco, P = pal;
   const raiz = new THREE.Group();
   raiz.name = 'cuerpo-fps:cuerpo';
@@ -671,6 +687,7 @@ function crearCuerpo(pal, mats, capaInf, capaSup) {
       { eje: 'z', seg: 8, n: 6, h: pe, color: P.suela });
     inf.loft([T(0.0805, 0.0285, 0.0014, 0.0205), T(0.060, 0.0432, 0.0014, 0.0205), T(0.005, 0.0452, 0.0014, 0.0205), T(-0.050, 0.0468, 0.0014, 0.0205), T(-0.100, 0.0516, 0.0014, 0.0205), T(-0.150, 0.0486, 0.0014, 0.0205), T(-0.184, 0.0352, 0.0014, 0.0205), T(-0.199, 0.0180, 0.0014, 0.0205)],
       { eje: 'z', seg: 8, n: 6, h: pe, color: P.ribete, brillo: true, fuerza: esp ? 0.8 : 0.45 });
+    yield;
   }
 
   /* ---- tronco ---- */
@@ -735,6 +752,7 @@ function crearCuerpo(pal, mats, capaInf, capaSup) {
     sup.loft([{ c: [0, 1.458, 0.004], a: 0.132, b: 0.124 }, { c: [0, 1.464, 0.004], a: 0.142, b: 0.133 }, { c: [0, 1.482, 0.004], a: 0.142, b: 0.133 }, { c: [0, 1.490, 0.004], a: 0.130, b: 0.122 }], { seg: 14, n: 2.1, h: b.pecho, color: P.junta });
     sup.loft([{ c: [0, 1.4705, 0.004], a: 0.1428, b: 0.1338 }, { c: [0, 1.4755, 0.004], a: 0.1428, b: 0.1338 }], { seg: 14, n: 2.1, h: b.pecho, color: P.ribete, brillo: true, fuerza: 0.8, tapas: [false, false] });
   }
+  yield;
 
   /* ---- cuello y cabeza ---- */
   const C = J.cabeza, cab = f => f.map(([y, a, bb, z, n, inc]) => ({ c: [0, C + y, z || 0], a, b: bb, n: n ?? 2.35, inc, h: b.cabeza }));
@@ -762,6 +780,7 @@ function crearCuerpo(pal, mats, capaInf, capaSup) {
   sup.loft(cab([
     [0.040, 0.0500, 0.0340, 0.045], [0.070, 0.0660, 0.0560, 0.040], [0.110, 0.0745, 0.0690, 0.030], [0.150, 0.0770, 0.0800, 0.020], [0.190, 0.0725, 0.0880, 0.008], [0.224, 0.0560, 0.0720, 0.007], [0.246, 0.0260, 0.0360, 0.009],
   ]), { seg: 12, color: P.pelo });
+  yield;
   const extras = [];
   if (casco) {
     const cy = C + 0.118, esfera = (rx, ry, rz) => M([0, cy, -0.004], null, [rx, ry, rz]);
@@ -804,6 +823,7 @@ function crearCuerpo(pal, mats, capaInf, capaSup) {
     sup.loft([{ c: [0, 1.474, 0.010], a: 0.0640, b: 0.0610, h: b.pecho }, { c: [0, 1.480, 0.010], a: 0.0660, b: 0.0630, h: b.pecho }, { c: [0, 1.516, 0.008], a: 0.0600, b: 0.0600, h: [[b.pecho, 0.7], [b.cuello, 0.3]] }, { c: [0, 1.518, 0.008], a: 0.0540, b: 0.0550, h: [[b.pecho, 0.7], [b.cuello, 0.3]] }], { seg: 10, n: 2.2, color: P.cuello, tapas: [false, false] });
     sup.loft([{ c: [0, 1.5125, 0.008], a: 0.0612, b: 0.0612 }, { c: [0, 1.5155, 0.008], a: 0.0608, b: 0.0608 }], { seg: 10, n: 2.2, h: [[b.pecho, 0.7], [b.cuello, 0.3]], color: P.dorado, brillo: true, fuerza: 0.6, tapas: [false, false] });
   }
+  yield;
 
   /* ---- brazos ---- */
   for (const L of [1, -1]) {
@@ -833,12 +853,14 @@ function crearCuerpo(pal, mats, capaInf, capaSup) {
       sup.caja(0.014, 0.052, 0.046, an, P.reloj, { p: [-rx, (esp ? 0.985 : 0.945) - yc, 0] });
       sup.caja(0.003, 0.040, 0.034, an, P.pantalla, { p: [-rx - 0.008, (esp ? 0.985 : 0.945) - yc, 0], brillo: true, fuerza: 0.45 });
     }
+    yield;
   }
-  const km = esp ? 1.1 : 1, manos = [construirMano(sup, huesos, b.mano[0], 1, pal, km), construirMano(sup, huesos, b.mano[1], -1, pal, km)];
+  const km = esp ? 1.1 : 1, manos = [];
+  for (const L of [1, -1]) { manos.push(construirMano(sup, huesos, b.mano[manos.length], L, pal, km)); yield; }
   raiz.updateMatrixWorld(true);
   const esq = new THREE.Skeleton(huesos);
-  const mInf = new THREE.SkinnedMesh(inf.geometria(), [mats.base, mats.brillo]);
-  const mSup = new THREE.SkinnedMesh(sup.geometria(), [mats.base, mats.brillo]);
+  const mInf = new THREE.SkinnedMesh(inf.geometria(), [mats.base, mats.brillo]); yield;
+  const mSup = new THREE.SkinnedMesh(sup.geometria(), [mats.base, mats.brillo]); yield;
   for (const [mm, capa] of [[mInf, capaInf], [mSup, capaSup]]) {
     mm.bind(esq, new THREE.Matrix4());
     mm.layers.set(capa);
@@ -1510,7 +1532,12 @@ const normalizar = n => { const k = String(n || '').toLowerCase().trim(); return
  * @param {THREE.Scene} scene
  * @param {object} [opts]  ver README.md
  */
-export function init(camera, scene, opts = {}) {
+export function init(camera, scene, opts = {}) { return deCorrido(hacer(camera, scene, opts)); }
+
+/** Lo mismo sin parar la página: en tandas de 8 ms. Devuelve una promesa con lo que devuelve init(). */
+export async function initPorPartes(camera, scene, opts = {}) { return porPartes(hacer(camera, scene, opts)); }
+
+function* hacer(camera, scene, opts) {
   if (!camera?.isCamera || !scene?.isObject3D) throw new Error('cuerpo-fps: init(camera, scene, opts) necesita una cámara y una escena de Three.js');
   const o = {
     traje: 'capitan', colores: null, casco: null, alturaOjos: OJO_BASE, suelo: 0, retroceso: 0.14,
@@ -1548,12 +1575,15 @@ export function init(camera, scene, opts = {}) {
   const motor = new Motor();
   let anim = null;
   const soltarBrazo = br => { fp.remove(br.malla); br.malla.geometry.dispose(); br.malla.skeleton.dispose(); br.pantalla?.geometry.dispose(); br.pantalla?.material.dispose(); };
-  function construir() {
+  function* construir() {
+    // primero se hace todo lo nuevo, por partes; después se cambia de una vez
+    const nuevos = [yield* hacerBrazoFP(1, pal, matsFP), yield* hacerBrazoFP(-1, pal, matsFP)];
+    const otro = yield* hacerCuerpo(pal, matsCuerpo, CAPAS.cuerpo, CAPAS.reflejo);
     for (const br of brazos) soltarBrazo(br);
-    brazos = [crearBrazoFP(1, pal, matsFP), crearBrazoFP(-1, pal, matsFP)];
+    brazos = nuevos;
     for (const br of brazos) { fp.add(poner(br.malla)); if (br.pantalla) poner(br.pantalla); }
     rig?.dispose();
-    rig = crearCuerpo(pal, matsCuerpo, CAPAS.cuerpo, CAPAS.reflejo);
+    rig = otro;
     rig.raiz.userData.structural = rig.raiz.userData.module = true;
     rig.raiz.userData.movil = true;      // va de sala en sala: la nave no debe apagarlo con la sala donde se creó
     rig.raiz.visible = !!o.cuerpo && visible;
@@ -1569,7 +1599,7 @@ export function init(camera, scene, opts = {}) {
     fp.visible = !!o.manos && visible;
   }
   let hudSucio = true;
-  construir();
+  yield* construir();
 
   // estado
   const camPos = V(), camDir = V(), camQ = new THREE.Quaternion(), velMundo = V(), prev = V();
@@ -1990,10 +2020,10 @@ export function init(camera, scene, opts = {}) {
     alternarReloj: () => setReloj(!motor.reloj),
     get relojAbierto() { return motor.reloj; },
     /** Cambia el traje ('capitan' | 'espacial') y, si quieres, algunos colores y el casco. */
-    setTraje(nombre, colores, casco) { o.traje = nombre; if (colores) o.colores = { ...(o.colores || {}), ...colores }; if (casco !== undefined) o.casco = casco; pal = paleta(o.traje, o.colores, o.casco); construir(); },
-    setColores(colores) { o.colores = { ...(o.colores || {}), ...colores }; pal = paleta(o.traje, o.colores, o.casco); construir(); },
+    setTraje(nombre, colores, casco) { o.traje = nombre; if (colores) o.colores = { ...(o.colores || {}), ...colores }; if (casco !== undefined) o.casco = casco; pal = paleta(o.traje, o.colores, o.casco); deCorrido(construir()); },
+    setColores(colores) { o.colores = { ...(o.colores || {}), ...colores }; pal = paleta(o.traje, o.colores, o.casco); deCorrido(construir()); },
     /** Casco puesto (true), quitado (false) o el que lleve el traje (null). */
-    setCasco(c) { o.casco = c; pal = paleta(o.traje, o.colores, o.casco); construir(); },
+    setCasco(c) { o.casco = c; pal = paleta(o.traje, o.colores, o.casco); deCorrido(construir()); },
     get traje() { return pal.tipo; },
     get casco() { return !!pal.casco; },
     /** Datos del holo-reloj: { nave, sala, sub, lineas: [3 textos], objeto, cerca }. */
@@ -2040,7 +2070,7 @@ export function crearFigura(opts = {}) {
   const pal = paleta(opts.traje, opts.colores, opts.casco);
   const mats = materiales(0x06040c);
   const capa = opts.capa ?? 0;
-  const rig = crearCuerpo(pal, mats, capa, capa);
+  const rig = deCorrido(hacerCuerpo(pal, mats, capa, capa));
   const motor = new Motor(), anim = new AnimCuerpo(rig);
   const s = (opts.alturaOjos ?? OJO_BASE) / OJO_BASE;
   const ojos = V(), vel = V(), prev = V(), camM = new THREE.Matrix4(), camQ = new THREE.Quaternion();

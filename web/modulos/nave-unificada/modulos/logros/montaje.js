@@ -18,7 +18,7 @@
  */
 import { createLogros } from './logros.js';
 import { contenido } from './logros-malkevnia.js';
-import { crearVitrina } from './vitrina.js';
+import { crearVitrinaPorPartes } from './vitrina.js';
 import { repintarNave } from './pintura.js';
 
 // pared de popa del puente, a babor de la puerta del pasillo; la vitrina mira a proa (+X)
@@ -175,7 +175,7 @@ export default async function montar(M) {
   let salaVista = false, cinematica = false, duerme = false, hasta = 0, reloj = 0;
   const revisar = () => {
     clearTimeout(reloj); const resta = hasta - performance.now();
-    logros.hold(cinematica || duerme || resta > 0);
+    logros.hold(cinematica || duerme || resta > 0 || !jugando());
     if (!cinematica && !duerme && resta > 0) reloj = setTimeout(revisar, resta + 30);
   };
   const esperar = (ms) => { hasta = Math.max(hasta, performance.now() + ms); revisar(); };
@@ -187,7 +187,7 @@ export default async function montar(M) {
   });
   oir('mode', (d) => { const antes = cinematica; cinematica = d?.mode === 'intro'; if (antes && !cinematica) esperar(2600); else revisar(); });
   oir('sleep', (d) => { duerme = !!d && d.phase !== 'wake'; esperar(duerme ? 0 : 1400); });
-  quitar.push(() => clearTimeout(reloj));
+  quitar.push(() => clearTimeout(reloj)); revisar();
 
   /* ── los paquetes de cada módulo ── */
   const ampliar = (ids) => { oirOrbitas(); let n = 0; for (const id of ids || []) if (id && !montados.has(id)) { montados.add(id); n++; } if (n) logros.define(definicion()); temaInicial(); };
@@ -199,8 +199,8 @@ export default async function montar(M) {
   let vitrina = null;
   const fina = () => !M.TOUCH && (intento(() => M.calidad?.()) ?? 'alta') !== 'baja';
   if (M.registerModule && M.rooms?.[SITIO.sala]) await intento(() => M.registerModule(SITIO.sala, {
-    mount(ctx) {
-      vitrina = crearVitrina(ctx.THREE || M.THREE, logros, { detalle: fina() ? 1 : .6 });
+    async mount(ctx) {
+      vitrina = await crearVitrinaPorPartes(ctx.THREE || M.THREE, logros, { detalle: fina() ? 1 : .6 });
       const g = vitrina.group; g.position.set(SITIO.x, SITIO.y, SITIO.z); g.rotation.y = SITIO.giro;
       (ctx.scene || M.scene).add(g);
       ctx.addCollider?.(54, SITIO.z - .5, 54.32, SITIO.z + .5);

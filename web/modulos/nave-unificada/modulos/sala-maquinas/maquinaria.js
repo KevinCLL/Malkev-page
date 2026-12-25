@@ -8,7 +8,7 @@
 // Todas las fábricas devuelven { group, update(dt, t, params), setCalidad(c), dispose(), colision: [x0, z0, x1, z1], conexiones… }.
 // Origen en el suelo y frente a +Z, salvo crearSoporteValvula (origen en el centro del cuerpo).
 import * as THREE from 'three';
-import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar, Lista, indice, deGolpe, porPartes, pedirMolde, devolverMolde } from './comun.js';
+import { PALETA, nivelCalidad, porCalidad, liberar, clamp01, suavizar, Lista, indice, deGolpe, pedirMolde, devolverMolde, conLetrasPorPartes } from './comun.js';
 import { opaco, transparente } from './acabados.js';
 import { encargar } from './fuera.js';
 
@@ -383,10 +383,8 @@ function* pintarAtlas(c) {
 export function* prepararRotulos(calidad) {
   if (comunes.atlas) return;
   const e = calidad === 'baja' ? .5 : 1, c = document.createElement('canvas'); c.width = ATLAS.w * e; c.height = ATLAS.h * e;
-  yield* pintarAtlas(c); if (comunes.atlas) return;
-  const t = comunes.atlas = new THREE.CanvasTexture(c), F = document.fonts, letras = ['700 40px "Orbitron"', '600 20px "JetBrains Mono"', '600 20px "Exo 2"']; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
-  // si las letras de la nave aún no habían llegado, se pintan otra vez con las buenas
-  if (F?.load && !letras.every(f => F.check(f, 'ÁÉáé₂'))) Promise.all(letras.map(f => F.load(f, 'ÁÉáé₂'))).then(() => { if (comunes.atlas === t) return porPartes(pintarAtlas(c)).then(() => { t.needsUpdate = true; }); }).catch(() => {});
+  const t = comunes.atlas = new THREE.CanvasTexture(c); t.version = 0; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.compartido = true;
+  yield* conLetrasPorPartes(function* () { if (comunes.atlas !== t) return; yield* pintarAtlas(c); t.needsUpdate = true; });
 }
 function tomar(calidad) {
   if (comunes.usos++ === 0) { deGolpe(prepararRotulos(calidad)); comunes.ruido = texturaRuido(); }

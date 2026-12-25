@@ -110,6 +110,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="unificada/muestrario.js">
 <link rel="modulepreload" href="unificada/previo.js">
 <link rel="modulepreload" href="modulos/rendimiento/rendimiento.js">
 <link rel="modulepreload" href="integracion.js">
@@ -138,6 +139,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/arranque.js">
 <link rel="modulepreload" href="unificada/diagnostico.js">
 <link rel="modulepreload" href="unificada/horno.js">
+<link rel="modulepreload" href="unificada/letras.js">
 <link rel="modulepreload" href="datos/filmoteca.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js">
 <link rel="modulepreload" href="modulos/ordenador-abordo/datos-base.js">
@@ -157,6 +159,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/ir.js">
 <link rel="modulepreload" href="unificada/despedida.js">
 <link rel="modulepreload" href="unificada/extensiones.js">
+<link rel="modulepreload" href="unificada/paneles.js">
 <link rel="modulepreload" href="unificada/estreno.js">
 <link rel="modulepreload" href="modulos/sala-cine/filmoteca.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
@@ -290,6 +293,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 <link rel="modulepreload" href="unificada/horno/luz.js" fetchpriority="low">
 <!-- capa unificada -->
 <link rel="stylesheet" href="unificada/estilo.css">
+<script type="module" src="unificada/muestrario.js"></script>
 <script type="module" src="unificada/previo.js"></script>
 
 <script type="module">
@@ -298,6 +302,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { turno } from './unificada/ritmo.js';
 
 const $ = id => document.getElementById(id);
 await Promise.race([Promise.all(['700 78px Orbitron','400 40px "JetBrains Mono"','600 9px "JetBrains Mono"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
@@ -371,6 +376,7 @@ if (!TOUCH || RP) {
   composer.addPass(new OutputPass());
 }
 
+await turno();
 /* ---------- Texturas procedurales ---------- */
 function tex(w, h, draw, rep = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -422,6 +428,7 @@ const M = {
 };
 const glow = (c, i = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), toneMapped: false });
 
+await turno();
 /* ---------- Estructura: suelo, techo, paredes ---------- */
 const W = COLS * S, D = ROWS * S;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), M.floor);
@@ -506,6 +513,7 @@ function sign(title, sub, color, x, y, z, rotY, w = 2.2) {
 /* ---------- Puertas ---------- */
 const doorGeoX = new THREE.BoxGeometry(S, DOOR_H, .1), doorGeoZ = new THREE.BoxGeometry(.1, DOOR_H, S);
 for (const d of DOORS) {
+  await turno();
   const xs = d.tiles.map(t => (t[0] + .5) * S), zs = d.tiles.map(t => (t[1] + .5) * S);
   d.cx = xs.reduce((a, b) => a + b) / xs.length; d.cz = zs.reduce((a, b) => a + b) / zs.length;
   const col = R[d.a === 'pasillo' ? d.b : d.a].color;
@@ -542,6 +550,7 @@ for (const d of DOORS) {
   }
 }
 
+await turno();
 /* ---------- Luces ---------- */
 scene.add(new THREE.HemisphereLight(0x9d8cff, 0x120c22, .55));
 scene.add(new THREE.AmbientLight(0x6050a0, .35));
@@ -577,6 +586,7 @@ for (const r of ROOMS) {
   const top = new THREE.Mesh(new THREE.BoxGeometry(len, .03, .12), glow(0xb9a8ff, 1.2)); top.position.set((b.x0 + b.x1) / 2, H - .02, b.cz); scene.add(top);
 }
 
+await turno();
 /* ---------- Exterior: estrellas, nebulosa, planeta ---------- */
 const starLayers = [];
 function stars(n, size, color) {
@@ -609,6 +619,7 @@ planet.position.set(620, -40, -260); scene.add(planet);
 const moon = new THREE.Mesh(new THREE.SphereGeometry(18, 32, 24), new THREE.MeshBasicMaterial({ color: 0x4a4468 }));
 moon.position.set(420, 70, -120); scene.add(moon);
 
+await turno();
 /* ---------- Mobiliario por compartimento ---------- */
 for (const o of scene.children) o.userData.structural = true;   // lo anterior es estructura: clearRoom() no lo toca
 const anim = [];       // funciones (t, dt) para animar
@@ -654,6 +665,7 @@ const panelMsg = (eb, title, text) => () => showPanel(eb, title, text);
   interact.push({ x: hx, z: hz, r: 2.2, label: 'Trazar rumbo · viajar por el universo', run: () => openUniverse() });
   sign('Puente de mando', 'Rumbo y navegación', R.puente.color, b.x0 + .02, 2.2, b.cz + 4.5, Math.PI / 2, 2.6);
 }
+await turno();
 // SALA DE MÁQUINAS
 {
   const b = rb('maquinas');
@@ -708,6 +720,7 @@ const panelMsg = (eb, title, text) => () => showPanel(eb, title, text);
   }
   interact.push({ x: b.cx, z: b.z0 + 2.2, r: 2, label: 'Cartelera', run: panelMsg('Sala de proyección', 'Películas y series', '643 películas y 189 series, con las notas del capitán.') });
 }
+await turno();
 // BITÁCORA
 {
   const b = rb('bitacora');
@@ -748,6 +761,7 @@ function kallax(x, z, rotY) {
   const shade = new THREE.Mesh(new THREE.ConeGeometry(.35, .25, 24, 1, true), glow(0xffd9a0, .8)); shade.position.set(b.cx, 2.1, b.cz - .4); scene.add(shade);
   interact.push({ x: b.cx, z: b.z1 - 1.2, r: 2.0, label: 'Revisar las Kallax', run: panelMsg('Sala de juegos', 'Las Kallax', 'Dos Kallax de 5 × 5 con las 310 piezas del capitán.') });
 }
+await turno();
 // BIBLIOTECA
 {
   const b = rb('biblioteca');
@@ -841,6 +855,7 @@ function kallax(x, z, rotY) {
 // cada mueble sabe en qué sala está (lo usan la iluminación y la tripulación)
 for (const o of scene.children) if (!o.userData.structural) { const tx = Math.floor(o.position.x / S), tz = Math.floor(o.position.z / S); const r = ROOMS.find(r => tx >= r.x0 && tx <= r.x1 && tz >= r.z0 && tz <= r.z1); if (r) o.userData.sala = r.id; }
 
+await turno();
 /* ---------- Jugador ---------- */
 const player = { x: (R.puente.x0 + .6) * S, z: D / 2, yaw: -Math.PI / 2, pitch: 0, bob: 0 };
 const keys = {};
@@ -979,7 +994,7 @@ async function openUniverse(planetId) {
     if (planetId) uni.goToPlanet(planetId); else uni.launch?.();
   }
   catch (err) { if (!wrap.isConnected) return; console.error(err); wrap.remove(); inUniverse = false; mobileCtl?.setEnabled(true); setMode('nave', lastRoom?.id || null); showPanel('Navegación', 'Fallo en el salto', 'El módulo de navegación no respondió. Inténtalo de nuevo más tarde.'); }
-  $('fade').style.opacity = 0;
+  await window.MALKEVNIA_FUNDIDO.abrirSobre(wrap, 'universo');
 }
 
 /* ---------- Sonido ambiente (opcional) ---------- */
@@ -1079,7 +1094,8 @@ function tick() {
   mapa?.setPlayer(player.x, player.z, player.yaw);
   // interacción más cercana
   nearest = null; let best = 1e9;
-  for (const it of interact) { const dd = Math.hypot(player.x - it.x, player.z - it.z); if (dd < it.r && dd < best) { best = dd; nearest = it; } }
+  const mx = -Math.sin(player.yaw), mz = -Math.cos(player.yaw);
+  for (const it of interact) { const ax = it.x - player.x, az = it.z - player.z, dd = Math.hypot(ax, az); if (dd >= it.r) continue; const peso = dd * (1 + (1 - (ax * mx + az * mz) / (dd || 1)) * .9); if (peso < best) { best = peso; nearest = it; } }
   const pr = $('prompt');
   if (nearest && running && !modal && !player.seated) { pr.hidden = false; if (pr._l !== nearest.label) { pr._l = nearest.label; pr.innerHTML = (TOUCH ? '' : '<kbd>E</kbd>') + nearest.label; } $('act').hidden = !TOUCH; }
   else { pr.hidden = true; $('act').hidden = true; }

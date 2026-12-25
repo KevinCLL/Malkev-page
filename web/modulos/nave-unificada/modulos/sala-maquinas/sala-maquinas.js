@@ -10,7 +10,7 @@
 //
 // API completa en README.md. La nave usa montaje.js, que envuelve todo esto.
 import * as THREE from 'three';
-import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar, deGolpe, porPartes, tirarMoldes } from './comun.js';
+import { PALETA, liberar, sanear, crearEntorno, clamp01, suavizar, deGolpe, porPartes, tirarMoldes, textosListos } from './comun.js';
 import { ponerEntorno } from './acabados.js';
 import { crearSimulacion, NOMBRES, UNIDADES } from './simulacion.js';
 import { reactorPorPartes } from './reactor.js';
@@ -22,7 +22,7 @@ import { construir } from './distribucion.js';
 import { crearDetalle, encargarNiveles } from './detalle.js';
 import { alDia } from './fuera.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.3';
 const CLAVE = 'malkevnia.sala-maquinas.v1';
 const MEDIDAS = { ancho: 9, fondo: 21, alto: 3 };    // la sala para la que está pensada la distribución
 const ALCANCE = 2.7;                                  // metros desde la cámara para apuntar a un control
@@ -122,6 +122,10 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
   const detalle = registrar(crearDetalle(raiz, { calidad }));      // lo que está lejos se dibuja con menos triángulos
   yield; const pantallas = yield* crearPantallas({ P, C, e, sim, NOMBRES, UNIDADES }); yield;
   sanear(base);                    // ningún píxel imposible llega al resplandor de la nave
+  yield;
+  const interfaz = opts.ui === false || !conDom ? null : crearInterfaz({ contenedor: opts.contenedor || document.body, tactil });
+  const conUi = () => interfaz && !renderer?.xr?.isPresenting;      // dentro de las gafas no hay HTML
+  yield;
   // Lo que empieza escondido (fugas, chispas, arcos, balizas…) se dibujaría por primera vez en mitad de una avería, y ahí es cuando la
   // tarjeta gráfica termina de preparar su sombreador y sube su textura: un tirón. Se deja a la vista para que el anfitrión lo
   // dibuje mientras carga (la nave en su vuelta por las salas; la demo, con estrenar()), y cada pieza se esconde sola en cuanto se
@@ -131,13 +135,13 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
   for (const o of [...porEstrenar.keys()]) o.traverse(q => {
     if (!q.material) return;
     porEstrenar.set(o, porEstrenar.get(o) + 1); const antes = q.onAfterRender;
-    q.onAfterRender = function () { if (Object.hasOwn(this, 'onAfterRender')) delete this.onAfterRender; antes.call(this); const n = porEstrenar.get(o) - 1; porEstrenar.set(o, n); if (!n) { o.visible = false; porEstrenar.delete(o); } };
+    q.onAfterRender = function () { if (Object.hasOwn(this, 'onAfterRender')) delete this.onAfterRender; antes.call(this); const n = porEstrenar.get(o) - 1; porEstrenar.set(o, n); if (!n) { o.visible = false; porEstrenar.delete(o); if (!porEstrenar.size) estrenada(); } };
   });
   for (const o of porEstrenar.keys()) o.visible = true;
+  // El anfitrión ha dibujado ya cada pieza: su cola de sombreadores está vacía y la pantalla de carga sigue puesta. Es el momento de los paneles.
+  let seEstreno = false;
+  const estrenada = () => { seEstreno = true; setTimeout(() => interfaz?.pintarEnsayo()); };
   const esconder = () => { for (const o of porEstrenar.keys()) { o.visible = false; o.traverse(q => { if (q.material && Object.hasOwn(q, 'onAfterRender')) delete q.onAfterRender; }); } porEstrenar.clear(); };
-  yield;
-  const interfaz = opts.ui === false || !conDom ? null : crearInterfaz({ contenedor: opts.contenedor || document.body, tactil });
-  const conUi = () => interfaz && !renderer?.xr?.isPresenting;      // dentro de las gafas no hay HTML
 
   /* ---------- sonido ---------- */
   // En la nave comparte el AudioContext, que no existe hasta que el jugador enciende el sonido: se crea cuando aparece.
@@ -357,8 +361,10 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
     apuntado = null;
     if (presente && camera && !modo) { camera.updateMatrixWorld(); ray.setFromCamera(centro, camera); apuntado = apuntar(ray); }
 
-    if (visible) {
-      if (porEstrenar.size) esconder();
+    // Durante la carga la nave enciende un momento todas las salas para mandar su geometría. Si la sala se actualizara entonces, lo que está
+    // a la vista para estrenarse se escondería sin que nadie lo hubiera dibujado: hasta que se juega, primero el estreno.
+    if (visible && (!porEstrenar.size || opts.jugando?.() !== false)) {
+      if (porEstrenar.size) { esconder(); interfaz?.quitarEnsayo(); }       // se está jugando y nadie la ha estrenado: ya no se ensaya nada
       reactor.update(dt, t, vis);
       for (const fn of actualizar) fn(dt, t);
       for (const c of C.controles) {
@@ -407,18 +413,22 @@ function* levantar(scene, roomTransform = {}, opts = {}) {
     update,
     // se cumple cuando han llegado las texturas y los niveles de detalle que se calculan en otro hilo
     lista: alDia().then(() => { try { interfaz?.ensayar(); } catch (e) { console.warn('sala-maquinas: ensayo de los paneles', e); } }),
+    // se cumple cuando están dibujados todos los rótulos, que esperan a las letras de la nave. No hace falta para meterla en la escena
+    rotulada: textosListos(),
     // para anfitriones sin vuelta de reconocimiento: `pintar` dibuja la escena una vez con todo lo de la sala, también lo que
     // queda a la espalda y lo que aún no ha salido
     estrenar(pintar) {
       const l = []; raiz.traverse(o => { if (o.frustumCulled) { l.push(o); o.frustumCulled = false; } });
       const v = raiz.visible; raiz.visible = true;
-      try { pintar(); } finally { for (const o of l) o.frustumCulled = true; raiz.visible = v; esconder(); }
+      try { pintar(); } finally { for (const o of l) o.frustumCulled = true; raiz.visible = v; if (porEstrenar.size) { esconder(); estrenada(); } }
     },
     interact(target, datos) { const c = porId(target); return c ? usar(c, datos) : { ok: false, motivo: 'control desconocido' }; },
     // id del control que toca un rayo, para anfitriones con su propio sistema de selección (mandos de RV, ratón libre)
     pick: rc => apuntar(rc)?.id || null,
     get apuntado() { return apuntado?.id || null; },
     get modo() { return modo?.tipo || null; },
+    // si el anfitrión llegó a dibujar cada pieza antes de jugar (ver `estrenar` y la opción `jugando`)
+    get estrenada() { return seEstreno; },
     controles: () => C.controles.map(c => ({ id: c.id, tipo: c.tipo, activo: c.activo(), etiqueta: c.etiqueta(), ...punto(c.pos) })),
     getState: () => ({ ...sim.serializar(), presente, pausado, apuntado: apuntado?.id || null, modoInterfaz: modo?.tipo || null, version: VERSION }),
     on(ev, fn) { if (!oyentes.has(ev)) oyentes.set(ev, new Set()); oyentes.get(ev).add(fn); return () => oyentes.get(ev)?.delete(fn); },

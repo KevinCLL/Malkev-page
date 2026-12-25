@@ -10,6 +10,8 @@
 //   await luz.negro;                 // ya no se ve nada
 //
 // Los tres viajes de la nave (universo, vuelo y museos) lo usan desde sus propios ficheros, por MALKEVNIA_FUNDIDO.
+import { ensayarPaneles } from './paneles.js';
+
 const OSCURECE = 350, ASOMA = 110;   // ms: lo que dura el fundido a negro (estilo.css) y lo que se le deja antes de ponerse a trabajar
 const espera = ms => new Promise(r => setTimeout(r, ms)), YA = { negro: Promise.resolve() };
 
@@ -21,9 +23,16 @@ export async function oscurecer() {
   return { negro };
 }
 /** A negro del todo, para salir de un viaje. */
-export const aNegro = async () => (await oscurecer()).negro;
+export const aNegro = async () => { idas++; return (await oscurecer()).negro; };
 
-export function ponerFundido() { window.MALKEVNIA_FUNDIDO = { oscurecer, aNegro }; }
+let idas = 0;
+/** Abre la cortina sobre un viaje recién llegado, con sus paneles ya ensayados (paneles.js). Si mientras tanto el capitán se ha ido, la abre la vuelta. */
+export async function abrirSobre(caja, viaje) {
+  const antes = idas, f = document.getElementById('fade'); await ensayarPaneles(caja, viaje).catch(e => console.warn('paneles', e));
+  if (antes === idas && f) f.style.opacity = 0;
+}
+
+export function ponerFundido() { window.MALKEVNIA_FUNDIDO = { oscurecer, aNegro, abrirSobre }; }
 
 /**
  * Lo que solo se descarga al pedir un viaje se trae a bordo en ratos libres, de uno en uno y sin prisa. No se ejecuta nada: queda leído y

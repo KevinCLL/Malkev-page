@@ -980,6 +980,7 @@ export function* hacerSala(opciones) {
   function faena(plazo) {
     encargo = 0;
     if (cerrada) return;
+    if ((globalThis.Malkevnia?.modos?.actual || 'nave') !== 'nave') { encargo = enRato(faena); return; }   // de viaje no se prepara nada: sigue a la vuelta
     const ms = plazo?.didTimeout || !plazo?.timeRemaining ? 4 : Math.min(8, plazo.timeRemaining());
     if (tareas.length && ms >= 2) { try { if (tareas[0](ms) !== false) tareas.shift(); } catch (e) { console.error(e); tareas.shift(); } }
     if (tareas.length) encargo = enRato(faena); else avisar();
