@@ -27,6 +27,7 @@ planeta. Un enlace como `#tundra--pino` abre ese mundo.
 |---|---|
 | `superficies.js` | El módulo, en un solo fichero ES. **Generado**: no se edita, se construye con `./build.sh`. |
 | `montaje.js` | Extensión para la nave unificada (`export default montar(M)`). |
+| `retrato.js` | Pinta con el procesador un planeta visto desde el espacio, a partir de su perfil. Lo usa la tarjeta del planeta del ventanal, que cambia en cada viaje y no puede traer foto. |
 | `fotos/destinos.webp` | Lámina con las miniaturas de los destinos que ofrece la lanzadera, hechas dentro del propio juego. |
 | `src/` | Las piezas del módulo, en orden. Es lo que se edita. |
 | `build.sh` | Une `src/` en `superficies.js`. |
@@ -115,7 +116,8 @@ node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin ta
 node pruebas/demo.mjs <carpeta de capturas> todo        # la demo entera: elegir, semillas, bajar, cancelar, volver, móvil
 node pruebas/interfaz.mjs <carpeta de capturas>         # la interfaz a pie con el dedo, en siete tamaños de pantalla: qué cajas se pisan. Un aviso o la indicación sobre la ficha valen, que duran segundos y se leen encima
 TAM=390x844 node …/humo/visita.cjs <url de la nave> --movil --preset bajo --guion pruebas/a-bordo/dedo.cjs   # el viaje entero dentro de la nave y solo con toques
-SEG=32 node …/humo/visita.cjs <url de la nave> --ancho 1280 --alto 720 --guion pruebas/a-bordo/avisos.cjs   # al aterrizar, que no se pisen los avisos de la nave, los del planeta y los logros
+SEG=32 node …/humo/visita.cjs <url de la nave> --ancho 1280 --alto 720 --guion pruebas/a-bordo/avisos.cjs   # al aterrizar, que no se pisen los avisos de la nave, los del planeta y los logros. Con JUEGO=1 SEG=75 sigue hasta despegar
+node pruebas/datos.mjs [semillas]                      # el perfil de todos los tipos de mundo: ni números rotos ni una lista donde va un número. Pásala cuando cambien los generadores
 node pruebas/direct3d/ronda.mjs /tmp/r "seed=rocio&tipo=vergel&cal=media"   # qué sombreadores se compilan, cuándo, y si alguno para la página
 TODO=1 node pruebas/direct3d/tirones.mjs "seed=rocio&tipo=vergel&cal=media" # con lluvia, noche, cuevas y despegue: qué se dibuja por primera vez tarde
 N=150 node pruebas/rotos/rotos.mjs "seed=rocio&tipo=vergel&cal=media"      # píxeles rotos: el navegador falla como una tarjeta de verdad, y dice qué material los pinta
