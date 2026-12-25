@@ -8,17 +8,16 @@
 const GLSL_MAPA = /* glsl */`
 uniform highp sampler2D uMapa;
 uniform vec4 uMapaP; // paso, lado, centro x, centro z
-vec4 spMapaT(ivec2 c){ int n=int(uMapaP.y); return texelFetch(uMapa,ivec2(((c.x%n)+n)%n,((c.y%n)+n)%n),0); }
+vec4 spMapaT(ivec2 c){ return texelFetch(uMapa,c&(int(uMapaP.y)-1),0); } // el lado es potencia de dos: el resto con % son cuatro divisiones por téxel
 vec4 spMapa(vec2 p){
   vec2 g=p/uMapaP.x; vec2 i=floor(g),f=g-i; ivec2 c=ivec2(i);
-  vec4 a=spMapaT(c),d=spMapaT(c+ivec2(1,1));
-  if(f.x>f.y){ vec4 b=spMapaT(c+ivec2(1,0)); return a+f.x*(b-a)+f.y*(d-b); }
-  vec4 e=spMapaT(c+ivec2(0,1)); return a+f.x*(d-e)+f.y*(e-a);
+  bool x=f.x>f.y; vec4 a=spMapaT(c),d=spMapaT(c+ivec2(1,1)),b=spMapaT(c+(x?ivec2(1,0):ivec2(0,1))); // un solo return: con dos, Direct3D avisa de una variable sin valor
+  return x?a+f.x*(b-a)+f.y*(d-b):a+f.x*(d-b)+f.y*(b-a);
 }
 float spMapaBorde(vec2 p){ vec2 d=abs(p-uMapaP.zw); float r=uMapaP.x*uMapaP.y*0.5; return smoothstep(r*0.97,r*0.80,max(d.x,d.y)); }
 `;
 
-function crearMapaLocal(campo, n = 256) {
+function crearMapaLocal(campo, n = 256) { // n, potencia de dos: 256, 128 o 64 según la calidad
   const paso = campo.pasoFino;
   const data = new Float32Array(n * n * 4);
   for (let i = 0; i < n * n; i++) data[i * 4] = -1e4;
@@ -30,7 +29,7 @@ function crearMapaLocal(campo, n = 256) {
   let ci = null, cj = null;
   const cola = []; // filas y columnas pendientes: { t: 'c'|'f', k }
   const b = [0, 0, 0, 0];
-  const mod = (a) => ((a % n) + n) % n;
+  const mod = (a) => a & (n - 1);
   function celda(i, j) {
     const x = i * paso, z = j * paso, o = (mod(j) * n + mod(i)) * 4;
     campo.bio(x, z, b);
