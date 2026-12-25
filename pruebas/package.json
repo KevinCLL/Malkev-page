@@ -23,7 +23,8 @@
     "portada": "node fluidez/portada.mjs",
     "paneles": "node fluidez/paneles.mjs",
     "cuadros": "node fluidez/cuadros.mjs",
-    "sombreadores": "node fluidez/sombreadores.mjs"
+    "sombreadores": "node fluidez/sombreadores.mjs",
+    "hercios": "node fluidez/hercios.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

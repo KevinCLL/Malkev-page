@@ -52,6 +52,52 @@ export const sinCandado = () => {
   Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('Medida en marcha', 'NotAllowedError'));
 };
 
+/** Se mete en la página antes que nada: cronometra cada fotograma en el procesador y, si el navegador deja, en la tarjeta. Queda en `__fluidez`. */
+export function sondas() {
+  const s = (window.__fluidez = { cuadros: new Map(), latidos: [], listo: false });
+  addEventListener('malkevnia:modeready', () => { s.listo = true; }); // el universo, un planeta a pie… ya han cargado
+  const contextos = [];
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
+    const gl = getContext.call(this, tipo, ...resto);
+    if (gl instanceof WebGL2RenderingContext && !contextos.some((c) => c.gl === gl)) {
+      contextos.push({ gl, ext: gl.getExtension('EXT_disjoint_timer_query_webgl2'), pendientes: [] });
+    }
+    return gl;
+  };
+  const recoger = ({ gl, pendientes }) => {
+    while (pendientes.length && gl.getQueryParameter(pendientes[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+      const { q, cuadro } = pendientes.shift();
+      cuadro.gpu = (cuadro.gpu ?? 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+      gl.deleteQuery(q);
+    }
+  };
+  const raf = window.requestAnimationFrame.bind(window);
+  const latir = (t) => { s.latidos.push(t); raf(latir); }; // lo que se para la página, pinte algo la nave o no
+  raf(latir);
+  window.requestAnimationFrame = (cb) => raf((t) => {
+    const cuadro = s.cuadros.get(t) ?? { t, cpu: 0, gpu: null };
+    s.cuadros.set(t, cuadro);
+    const conReloj = contextos.filter((c) => c.ext && !c.gl.isContextLost());
+    const consultas = conReloj.map((c) => {
+      const q = c.gl.createQuery();
+      c.gl.beginQuery(c.ext.TIME_ELAPSED_EXT, q);
+      return q;
+    });
+    const antes = performance.now();
+    try {
+      cb(t);
+    } finally {
+      cuadro.cpu += performance.now() - antes;
+      conReloj.forEach((c, i) => {
+        c.gl.endQuery(c.ext.TIME_ELAPSED_EXT);
+        c.pendientes.push({ q: consultas[i], cuadro });
+        recoger(c);
+      });
+    }
+  });
+}
+
 /** Espera a que la nave esté lista y embarca. Devuelve los segundos que ha tardado desde `desde`. */
 export async function embarcar(p, desde = performance.now()) {
   await p.getByRole('button', { name: /^EMBARCAR/ }).click({ timeout: 180_000 });
