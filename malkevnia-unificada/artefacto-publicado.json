@@ -1,5 +1,5 @@
 {
-"version": "1798237230-2e32",
+"version": "1798238565-1501",
 "ficheros": {
 "datos/filmoteca.js": "afe411a2239ca7e9299cdf273c6a7aeb390aa8640b96e1a880953b1ebad94a2c",
 "index.html": "ccce7ab8ad2550ddd4584f83e6aa41eac2749190cf8ccda7835071c6679d5729",
@@ -356,7 +356,7 @@
 "modulos/tripulacion/modelos/hologramas.js": "fa8610a85556306c2192829ce82755a13abe6dc92cb153991bacde2533f945ad",
 "modulos/tripulacion/modelos/robots.js": "50acf2b28ac487c7990f89a58b67a594d3e360526662e3c74efd852767c8af53",
 "modulos/tripulacion/montaje.js": "e7f18e1b3f3fd2761434fb5f2f9e9fec1d0667baff08c1161626f5b3de8c2937",
-"modulos/tripulacion/motor.js": "41e630bd3255f5d2ac2112aad94f355766505f91495df2c82f40eee90cd62bef",
+"modulos/tripulacion/motor.js": "6ee35b1d06fb070df2da411b54ac241db151c9e32287620b6560c423c7ed7619",
 "modulos/tripulacion/tripulacion.js": "b6a19679d4245ab0b9deded66e8081977227c8368ef795f4df6566c710a219b2",
 "modulos/vuelo-libre/vuelo-libre.js": "9d161b938dc153dfcbe3f7b4abe167329709db23f8d8b89c9fc4e1b137dccf0b",
 "nave-README.md": "43b6cf2137f20b9d5bfb838a6c55e3ef170e31a6177b9abf6e90057f25b6e9a5",
@@ -408,7 +408,7 @@
 "unificada/listos.js": "7ce4a6b43df89a8f743ca73e4e76980aaab8c6117e4daf1cec182d31fb417d0c",
 "unificada/memoria.js": "f2e37466772416f9c27b7a4c347b109c057b7b2fd556199fdb9078c6e836cdf4",
 "unificada/muestras.js": "93357a937b84f7c52bf4b8edb004007f1cbc465c6bd9b191e998b09cd6124253",
-"unificada/paneles.js": "9893e2f5e4d88be88c9d4297ecc3e1df9e78906e0d973a90092dd7d245a6d550",
+"unificada/paneles.js": "2cca4223b28bdb12b8de16682616f325a5b9da5ae774cd17d38f8ac1674435fb",
 "unificada/pausa.js": "9fb6ffd1d65d5b2bda7a68db659de80bfaaa5e5849226feda940f3b09d4fbe73",
 "unificada/pintor.js": "8332b2306302afd88c66c787b615dc33b833923ad48e5bc8126554ee338428c2",
 "unificada/planetas.js": "dfefac059fc863b024009e470f430f91f4da9ad839012c9a266907a4a13db908",
@@ -430,6 +430,6 @@
 "universo-3d/planets/verdalia.js": "366a07e7b312152e5f66bc6f2f88294ac840f51f770a8f34b92363c1ae7c3636",
 "universo-3d/ship.js": "73702d853df500b9249dfe495e1a9ea30eea8d53d9f6cab8e5341d34d266f1d4",
 "universo-3d/universo.js": "5c801e1efd6dbd7fa14948dbd18940469bb897d2127e4590c29b8c953d7f8cfd",
-"version.json": "f43b536438fb95986c7c7e7ca714e22d002ff6da29b01d37ea754e690e55a855"
+"version.json": "513100cf21aad35f23be297db7d5a86f80a5759ebfd8bf88499c1861d632e10d"
 }
 }
