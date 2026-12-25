@@ -2515,7 +2515,7 @@ export function init(escena, sitio = {}, opciones = {}) {
   const U = crearUniformes(), objetivos = [], tirar = [];
   let mat, M, T, S, papel, atlasFav, favs = [], manta, ojos = [], taza, dado, vapor, polvo, pantalla, term = null, texTerm = null, mano = null, mallas = [], geoFav = null, posFav = null;
   let vivo = true, montado = false, t = 0, jugador = null, modo = 'libre', guion = null, saltar = false, actual = null, sonidos = null, ambiente = 0, amortigua = 1, amortiguaObj = 1, flexoOn = true, techoUlt = -1, calidad = o.calidad, cerca = false, tapado = false, ultimoSueno = null, descansos = 0;
-  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 };
+  const nivel = [0, 0, 0, 0], colores = COLOR_LUZ.map((c) => new THREE.Vector3(...c)), planeta = { t: -9, dur: 0, sig: 5, cfg: null, vis: 0, col: new THREE.Vector3() }, aire = { v: 1 }, opalia = { v: 0.012 }, reflejo = { value: 1 };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4();
   const colliders = [];
 
@@ -2572,7 +2572,8 @@ export function init(escena, sitio = {}, opciones = {}) {
     { const p = S.pant, g = geoParam(16, 10, (u, v) => { const x = u * 2 - 1, y = v * 2 - 1; return [x * p.w / 2, y * p.h / 2, 0.012 * (1 - x * x) * (1 - y * y)]; }), reposo = lienzo(512, 320);
       const pintaReposo = () => { const c = reposo.getContext('2d'); c.fillStyle = '#0a0614'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#d2c0ff'; c.font = `700 30px ${FONT_D}`; c.textAlign = 'center'; c.fillText('LA MALKEVNIA', 256, 140); c.fillStyle = '#ff9be6'; c.font = `500 17px ${FONT_M}`; c.fillText('camarote · todo en calma', 256, 180); };
       pintaReposo(); tirar.push(pintaReposo); texTerm = mat.T(reposo, { aniso: 4 });
-      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.05, 0.045, 0.075) * (1.0 - smoothstep(0.0, 0.55, abs(q.x * 0.55 + q.y - 0.62))); }'); };
+      const m = new THREE.MeshBasicMaterial({ map: texTerm, toneMapped: false }); m.color.setScalar(0.92); m.name = 'camarote:pantalla'; M.pantalla = m;
+      m.onBeforeCompile = (sh) => { sh.uniforms.uReflejo = reflejo; sh.fragmentShader = 'uniform float uReflejo;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 q = vMapUv * 2.0 - 1.0; diffuseColor.rgb *= 1.0 - 0.42 * pow(max(abs(q.x), abs(q.y)), 6.0); diffuseColor.rgb += vec3(0.034, 0.026, 0.066) * uReflejo * (1.0 - smoothstep(0.0, 0.55, abs(q.x * 0.55 + q.y - 0.62))); }'); };
       pantalla = new THREE.Mesh(g, m); pantalla.position.set(p.x, p.y, p.z - 0.012); pantalla.name = 'camarote:pantalla'; grupo.add(pantalla);
       if (o.ordenador?.init) try { abrirTerminal(); } catch (e) { console.warn('camarote: terminal', e); } }
     yield 0.965;
@@ -2854,6 +2855,7 @@ export function init(escena, sitio = {}, opciones = {}) {
     aire.v += (1 - aire.v) * (1 - Math.exp(-dt * 0.9)); U.uAire.value = o.quieto ? 0.15 : aire.v; U.uTiempo.value = t;
     if (polvo) { polvo.material.uniforms.uTiempo.value = t; polvo.material.uniforms.uAlto.value = o.renderer ? o.renderer.getDrawingBufferSize(v2).y || innerHeight : innerHeight; polvo.material.uniforms.uFuerza.value = 0.25 + 0.75 * amortigua; }
     if (termSucia && texTerm && cerca && (modo === 'terminal' || t - termT > 2)) { termSucia = false; termT = t; texTerm.needsUpdate = true; }
+    reflejo.value += ((modo === 'terminal' ? 0.15 : 1) - reflejo.value) * (1 - Math.exp(-dt * 3));   // el brillo del cristal casi se va al sentarse a leer: si no, apaga la hora y la fecha
   }
   let acum = 0; const antesJ = { x: 0, z: 0, ok: false };
   function pasoManta(dt, lx, lz) {

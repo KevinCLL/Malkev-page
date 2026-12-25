@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T08:25:21",
+ "construida": "2026-12-25T08:35:02",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -19,7 +19,7 @@
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-25T05:23:53"
+   "modificado": "2026-12-25T08:34:18"
   },
   "civilizaciones": {
    "ficheros": 2,
@@ -63,7 +63,7 @@
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-25T08:24:05"
+   "modificado": "2026-12-25T08:27:57"
   },
   "orbitas": {
    "ficheros": 12,
