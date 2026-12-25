@@ -66,6 +66,11 @@ function contar(caso, vez, r, ev, perdida) {
   // las órdenes que dejan parado el hilo de la tarjeta, haya hueco o no: detrás de ellas espera todo lo demás
   const ordenes = X.filter((e) => /CrGpuMain/.test(hilos.get(e.h) ?? '') && /^TraceGLAPI::/.test(e.n) && e.d >= 40 && e.t < r.lista).sort((a, b) => a.t - b.t);
   if (ordenes.length) console.log('   órdenes que paran a la tarjeta: ' + ordenes.slice(0, 40).map((e) => `${e.n.slice(12)} ${Math.round(e.d)} ms a los ${s(e.t)}`).join(' · '));
+  // los programas que Chrome prepara para pintar lo suyo: la página, los lienzos 2D y la ventana. Con Ganesh se llaman finalize y con Graphite,
+  // createGraphicsPipeline. Mientras espera por uno no sale ninguna imagen, así que en plena compilación de la nave no debería hacer falta ninguno
+  const suyos = X.filter((e) => /GrGLProgramBuilder::finalize|createGraphicsPipeline/.test(e.n) && e.t < r.lista).sort((x, y) => x.t - y.t);
+  const paraQuien = (e) => por.get(e.h).filter((o) => o.t <= e.t && o.t + o.d >= e.t + e.d && /^Renderer|FinishPaint/.test(o.n)).at(-1)?.n.replace(/.*::/, '') ?? llama(e.h).split(' · ').at(-1);
+  if (suyos.length) console.log(`   programas de Chrome para pintar: ${suyos.length}, ${Math.round(suyos.reduce((x, e) => x + e.d, 0))} ms · ` + suyos.filter((e) => e.d >= 15).slice(0, 40).map((e) => `${Math.round(e.d)} ms a los ${s(e.t)} ${paraQuien(e)}`).join(' · '));
   for (const [t, d] of huecos) {
     console.log(`   HUECO de ${d} ms a los ${s(t)}`);
     for (const [h, l] of por) {

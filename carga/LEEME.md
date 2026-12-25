@@ -31,6 +31,10 @@ Lo que se está probando, cada cosa en una carpeta que se pone por encima de la 
   - `unificada/grabadora.js` y `pintor.js`: lo que los módulos dibujan en lienzos 2D mientras se carga se apunta y lo pintan otros hilos. Solo se
     abre con más de cuatro núcleos; con `?grabadora=1` se abre siempre y con `?grabadora=0`, nunca. `&pintores=2` dice cuántos hilos.
   - Sin `unificada/muestrario.js`: con la 1.9.4 ya no hacía falta y retrasaba el nacimiento de la nave.
+  - La pantalla del cine en reposo la pinta el procesador (`modulos/sala-cine/sala-cine.js`), y la barra de carga va sin recorte redondeado, con el
+    texto en su propia capa (`index.html`, `unificada/estilo.css`, `unificada/hud.js`). Chrome compila programas suyos para pintar un lienzo 2D
+    de la tarjeta o una forma nueva, y esos programas esperaban detrás de todos los de la nave con la imagen parada: de 1 a 3 s en la primera
+    visita. La línea «programas de Chrome para pintar» de `traza.mjs` dice si queda alguno. Aquí solo salen con `--ventana`.
 - `grab/`, sobre la 1.9.2: la grabadora sola.
 
 Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b.

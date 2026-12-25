@@ -63,8 +63,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* la barra de carga y la lista de sistemas de la portada: están en la página desde el principio, así que su estilo también (hud.js, crearCarga) */
-#mk-carga{position:relative;height:3px;border-radius:3px;background:rgba(170,140,255,.18);overflow:hidden;max-width:360px}
-#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transform:scaleX(0);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#mk-carga{position:relative;height:3px;overflow:hidden;max-width:360px}
+#mk-carga::before{content:'';position:absolute;inset:0;border-radius:3px;background:rgba(170,140,255,.18)}
+#mk-carga i{display:block;height:100%;width:100%!important;background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));border-radius:3px;transform:scaleX(.02);transform-origin:0 50%;transition:transform .4s;will-change:transform}
+#loadStatus{will-change:transform}
 #mk-carga::after{content:'';position:absolute;inset:0 auto 0 0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:mk-brillo 2.4s cubic-bezier(.5,0,.5,1) infinite;will-change:transform}
 #mk-carga.pasos i{transition:none}#mk-carga.lista::after{display:none}
 @keyframes mk-brillo{to{transform:translateX(455%)}}
