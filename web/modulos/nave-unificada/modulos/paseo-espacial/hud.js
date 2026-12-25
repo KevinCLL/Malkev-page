@@ -242,7 +242,7 @@ const CSS = `
 @keyframes pe-pulse{0%,100%{box-shadow:0 0 8px var(--mk),inset 0 0 4px var(--mk)}50%{box-shadow:0 0 18px var(--mk),0 0 2px var(--mk),inset 0 0 6px var(--mk)}}
 
 /* aviso de control (puntero) */
-.pe-lock{position:absolute;inset:0;z-index:42;display:grid;place-items:end center;padding-bottom:26vh;pointer-events:none;transition:opacity .4s}
+.pe-lock{position:absolute;inset:0;z-index:42;display:grid;place-items:end center;padding-bottom:max(26vh,212px);pointer-events:none;transition:opacity .4s}
 .pe-lock.pe-gone{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s linear .4s}
 .pe-lockc{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:16px 24px 16px 18px;border-radius:18px;cursor:pointer;max-width:calc(100% - 32px);
   background:linear-gradient(180deg,rgba(40,24,84,.62),rgba(18,10,40,.56));border:1px solid rgba(196,172,255,.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
@@ -250,7 +250,7 @@ const CSS = `
 .pe-lock.pe-pass .pe-lockc{pointer-events:none}
 .pe-lockc svg{width:30px;height:40px;flex:none}
 .pe-lockc b{display:block;font-family:var(--pe-display);font-weight:400;font-size:14px;letter-spacing:.12em;line-height:1.4}
-.pe-lockc small{display:block;margin-top:5px;font-family:var(--pe-data);font-size:11px;color:var(--pe-dim);letter-spacing:.03em}
+.pe-lockc small{display:block;margin-top:5px;text-wrap:balance;font-family:var(--pe-data);font-size:11px;color:var(--pe-dim);letter-spacing:.03em}
 @keyframes pe-glow{0%,100%{box-shadow:0 0 30px rgba(130,90,230,.22),inset 0 1px 0 rgba(255,255,255,.06)}50%{box-shadow:0 0 52px rgba(150,110,255,.40),inset 0 1px 0 rgba(255,255,255,.06)}}
 
 /* ayuda */
@@ -296,6 +296,8 @@ const CSS = `
 .pe-root.pe-bajo .pe-nav{top:52%}
 .pe-root.pe-bajo .pe-sub{bottom:calc(var(--pe-b) + 92px)}
 .pe-root.pe-bajo .pe-lock,.pe-root.pe-short .pe-lock,.pe-root.pe-narrow .pe-lock{place-items:center;padding-bottom:0}
+.pe-root.pe-narrow:has(.pe-cycle:not(.pe-gone)) .pe-lock{padding-top:70px}   /* por debajo de la presión de la esclusa */
+.pe-mid .pe-lockc{max-width:max(236px,100% - 446px)}.pe-short .pe-lockc{max-width:max(300px,100% - 394px);padding:12px 20px 12px 16px}   /* cabe entre los dos paneles de los lados */
 .pe-root.pe-narrow{--pe-l:max(14px,calc(env(safe-area-inset-left,0px) + 8px));--pe-r:max(14px,calc(env(safe-area-inset-right,0px) + 8px));--pe-t:calc(12px + env(safe-area-inset-top,0px))}
 .pe-narrow .pe-brand{max-width:calc(100% - 180px);gap:3px}
 .pe-narrow .pe-title{font-size:9.5px;letter-spacing:.24em;line-height:1.55}

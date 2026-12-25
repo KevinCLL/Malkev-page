@@ -311,16 +311,22 @@ export function crearVisor(raiz, opciones = {}) {
   // La primera vez que Chrome pinta o funde un panel de cierta manera compila un programa suyo, y en Windows la imagen se para mientras tanto. Lo que va a aparecer
   // después (el título y las etiquetas fundiéndose, el primer aviso) se ensaya con el telón echado y casi transparente: unos fotogramas al salir a la página, mientras
   // se fabrica el mundo, y otros al final, con los textos de verdad.
-  const fingida = document.createElement('div'); fingida.className = 'mx-marca'; fingida.innerHTML = '<i></i><span><b>La Malkevnia</b><small>1,00 g</small></span>';
-  let general = false; // el ensayo del final, que manda sobre el primero
+  let general = false, fingida = null, ensayos = 0; // `general`: el ensayo del final, que manda sobre el primero
   function ensayo(si) {
-    const a = $('.mx-aviso'); if (si === caja.classList.contains('mx-ensayo')) return; caja.classList.toggle('mx-ensayo', si);
-    for (const e of [a, fingida]) if (si) e.setAttribute('aria-hidden', 'true'); else e.removeAttribute('aria-hidden');
-    if (si) { a.textContent = SALUDO; caja.append(fingida); } else fingida.remove();
+    const a = $('.mx-aviso'); if (si === caja.classList.contains('mx-ensayo')) return; caja.classList.toggle('mx-ensayo', si); fingida?.remove(); fingida = null;
+    if (si) {
+      fingida = document.createElement('div'); fingida.className = 'mx-marca'; fingida.innerHTML = `<i></i><span><b elementtiming="mx-ensayo-${++ensayos}">La Malkevnia</b><small>1,00 g</small></span>`;
+      for (const e of [a, fingida]) e.setAttribute('aria-hidden', 'true'); a.textContent = SALUDO; caja.append(fingida);
+    } else a.removeAttribute('aria-hidden');
     a.hidden = !si; opciones.alEnsayar?.(si || general);
   }
   const cuadros = async (n) => { while (n-- > 0) await cuadro(); };
-  enPagina.then(() => { if (vivo && !general) { ensayo(true); return cuadros(6); } }).then(() => { if (!general) ensayo(false); });
+  // El ensayo acaba cuando el texto de la etiqueta fingida ha salido de verdad por pantalla, que lo dice el navegador. Contar fotogramas no basta: una tarjeta con cola va varios por detrás.
+  const ensayado = (n, tope = 1500) => Promise.all([cuadros(n), new Promise((r) => {
+    const yo = 'mx-ensayo-' + ensayos, sabe = window.PerformanceObserver?.supportedEntryTypes?.includes('element'), o = sabe && new PerformanceObserver((l) => { if (l.getEntries().some((e) => e.identifier === yo)) fin(); });
+    const fin = () => { clearTimeout(t); if (o) o.disconnect(); r(); }, t = setTimeout(fin, sabe ? tope : 0); if (o) o.observe({ type: 'element', buffered: true });
+  })]);
+  enPagina.then(() => { if (vivo && !general) { ensayo(true); return ensayado(6); } }).then(() => { if (!general) ensayo(false); });
   let saludar = () => {
     let nuevo = true; try { nuevo = !localStorage.getItem(CLAVE_ATLAS + ':visto'); localStorage.setItem(CLAVE_ATLAS + ':visto', '1'); } catch { /* sin almacén */ }
     // en la nave espera un poco: ahí la bitácora anota antes el mundo en el mismo sitio de la pantalla
@@ -408,7 +414,7 @@ export function crearVisor(raiz, opciones = {}) {
     if (usarHash) { try { history.replaceState(null, '', '#' + clave()); } catch { /* sin historial: se queda el hash anterior */ } }
     opciones.onMundo?.(m.meta);
     await cuadro();
-    if (abrirTelon) { general = true; ensayo(true); await cuadros(3); ensayo(false); await cuadros(2); avisarListo(m.meta); await abrirTelon(); }
+    if (abrirTelon) { general = true; ensayo(false); ensayo(true); await ensayado(3); ensayo(false); await cuadros(2); avisarListo(m.meta); await abrirTelon(); }
     if (!sigue()) return null; // otro viaje se lo lleva: ya está puesto en la escena y lo quita él
     abrirTelon = null; caja.classList.remove('mx-viajando'); m.group.visible = true;
     if (reducido) { viaje.fase = 'quieto'; canvas.style.opacity = '1'; } else await fase('llegar', LLEGADA);

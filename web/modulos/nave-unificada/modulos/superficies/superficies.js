@@ -4504,7 +4504,7 @@ function crearLibelula(P, U, uP, Q) {
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) { const u = i / nu, t = j / nw, f = (0.2 + 0.8 * smooth(0, 0.42, u)) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (u - 0.8) / 0.2), 2.2))); p.push(u * L, 0.055 * Math.sin(t * Math.PI) * f + 0.012 * Math.sin(t * 9 + u * 4) * f - 0.11 * u * u, t * f * 0.78 - 0.05 * Math.sin(u * Math.PI)); uv.push(u, 1 - t * f); }
     for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const k = i * (nw + 1) + j; ix.push(k, k + 1, k + nw + 2, k, k + nw + 2, k + nw + 1); }
     gA.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gA.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gA.setIndex(ix); gA.computeVertexNormals(); }
-  const tA = guardar(texturaAla()), matA = guardar(new THREE.MeshStandardMaterial({ map: tA, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.3, metalness: 0 }));
+  const tA = guardar(texturaAla()), matA = guardar(new THREE.MeshStandardMaterial({ map: tA, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.3, metalness: 0 }));
   parchear(matA, U, 'ala', { uniforms: uL, fragPars: 'uniform float uVuelo;uniform vec3 uSunCol;\n' + GLSL_ESPEJO,
     emis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(0.62,0.80,1.0)*(0.04+0.05*uNight+0.10*uVuelo)+diffuseColor.rgb*(uSunCol*uDia*0.10+uHorizon*0.22);', // la luz que atraviesa la membrana
     final: 'vec3 kN=inverseTransformDirection(normal,viewMatrix),kV=normalize(vSpWorld-cameraPosition);float kD=abs(dot(kN,kV)),kF=pow(max(1.0-kD,0.0),4.0);vec3 iris=0.5+0.5*cos(6.2831853*(kD*1.7+vMapUv.x*0.9)+vec3(0.0,2.1,4.2));outgoingLight+=spEspejo(kV,kN,0.15)*(0.10+0.55*kF)*mix(vec3(1.0),iris*1.5,0.6);diffuseColor.a=min(1.0,diffuseColor.a+0.45*kF);' });
@@ -5229,17 +5229,32 @@ function crearRayos(P, U, campo, Q, grupo, basura) {
    escáner y voces de los animales. Dentro de la nave usa su contexto y sus
    canales; suelto, crea el suyo al primer gesto.
    --------------------------------------------------------------------- */
+/** Ruidos de base y eco del valle, iguales para todos los planetas: se fabrican una vez por página, y a trozos, porque de golpe son 0,1 s de página parada. */
+const CINTAS = new Map(); // por frecuencia: el eco solo vale para la de su contexto
+function* prepararCintas(sr) {
+  if (CINTAS.has(sr)) return CINTAS.get(sr); const TROZO = 24000, cinta = {};
+  for (const [tipo, seg] of [['blanco', 3.1], ['pardo', 6.3], ['rosa', 5.2], ['gotas', 4.1]]) { // bucles sin costura
+    const n = Math.floor(sr * seg), m = Math.floor(sr * 0.25), b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: sr }), d = b.getChannelData(0), t = new Float32Array(n + m); let a = 0, b1 = 0, c = 0, p = 0;
+    for (let i = 0; i < n + m;) { for (const f = Math.min(n + m, i + TROZO); i < f; i++) { const w = Math.random() * 2 - 1; if (tipo === 'blanco') t[i] = w * 0.5; else if (tipo === 'pardo') { a = (a + 0.02 * w) / 1.02; t[i] = a * 3.2; } else if (tipo === 'gotas') { if (Math.random() < 0.0011) p = (0.25 + Math.random() * 0.75) * (Math.random() < 0.5 ? -1 : 1); p *= 0.972; t[i] = p * w * 1.5; } else { b1 = 0.997 * b1 + 0.029 * w; c = 0.95 * c + 0.12 * w; t[i] = (b1 + c * 0.6 + w * 0.06) * 0.9; } } yield; }
+    d.set(t.subarray(0, n)); for (let i = 0; i < m; i++) d[i] = t[i] * Math.sqrt(i / m) + t[n + i] * Math.sqrt(1 - i / m); cinta[tipo] = b; yield;
+  }
+  const L = Math.floor(sr * 2.6), ir = cinta.eco = new AudioBuffer({ length: L, numberOfChannels: 2, sampleRate: sr }); // el valle devuelve los truenos y las voces; dentro de una cueva, todo
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L;) { for (const f = Math.min(L, i + TROZO); i < f; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * lerp(0.7, 0.12, t); d[i] = lp * Math.pow(1 - t, 2.6) * (i < 300 ? i / 300 : 1); } yield; } }
+  CINTAS.set(sr, cinta); return cinta;
+}
+/** crearAudio por pasos. Con contexto prestado, o si ya se ha pulsado algo en la página (el navegador deja sonar), suena desde el principio de la bajada. */
+function* montarAudio(P, opts) {
+  const ext = opts.audio?.contexto; if (!ext && !globalThis.AudioContext) return null; let C = null, a = null, puesto = false;
+  try {
+    if (!ext && navigator.userActivation?.hasBeenActive) { try { C = new AudioContext(); } catch { /* se probará al primer gesto */ } yield; }
+    yield* prepararCintas((ext || C)?.sampleRate || 48000); a = crearAudio(P, { ...opts, _contexto: C, _porPasos: true }); yield; a.ponerEco(); yield; puesto = true; return a;
+  } finally { if (!puesto) { if (a) a.dispose(); else C?.close(); } } // si se cancela la carga aquí, que no quede sonando
+}
 function crearAudio(P, opts) {
-  const AC = globalThis.AudioContext || globalThis.webkitAudioContext, ext = opts.audio?.contexto ? opts.audio : null; if (!ext && !AC) return null;
-  let C = ext?.contexto || null, propio = !ext, vivo = true, sal = null, bA, bE, bM, eco, cinta = {}, fin = []; const rng = makeRng(P.seed, 'audio');
+  const AC = globalThis.AudioContext, ext = opts.audio?.contexto ? opts.audio : null; if (!ext && !AC) return null;
+  let C = ext?.contexto || opts._contexto || null, propio = !ext, vivo = true, sal = null, bA, bE, bM, eco, cinta = {}, fin = []; const rng = makeRng(P.seed, 'audio');
   const aire = clamp(P.densAtmo, 0.05, 1.2), g = clamp(P.gravedad, 0.1, 3), ultimo = { viento: 0 }; const suelo = { tundra: 'nieve', hielo: 'nieve', desierto: 'arena', rocoso: 'grava', volcan: 'grava', cristal: 'cristal', nubes: 'metal', oceano: 'arena', archipielago: 'arena' }[P.arq] || 'hierba', blando = { pixel: 'grava', papel: 'papel', metal: 'metal', maquina: 'metal', ciudad: 'metal', diamante: 'cristal', tablero: 'metal', hexa: 'grava' }[P.estilo] || suelo;
 
-  /* --- materia prima --- */
-  function ruido(seg, tipo) { // bucle sin costura
-    const n = Math.floor(C.sampleRate * seg), m = Math.floor(C.sampleRate * 0.25), b = C.createBuffer(1, n, C.sampleRate), d = b.getChannelData(0), t = new Float32Array(n + m); let a = 0, b1 = 0, c = 0, p = 0;
-    for (let i = 0; i < n + m; i++) { const w = Math.random() * 2 - 1; if (tipo === 'blanco') t[i] = w * 0.5; else if (tipo === 'pardo') { a = (a + 0.02 * w) / 1.02; t[i] = a * 3.2; } else if (tipo === 'gotas') { if (Math.random() < 0.0011) p = (0.25 + Math.random() * 0.75) * (Math.random() < 0.5 ? -1 : 1); p *= 0.972; t[i] = p * w * 1.5; } else { b1 = 0.997 * b1 + 0.029 * w; c = 0.95 * c + 0.12 * w; t[i] = (b1 + c * 0.6 + w * 0.06) * 0.9; } }
-    for (let i = 0; i < n; i++) d[i] = i < m ? t[i] * Math.sqrt(i / m) + t[n + i] * Math.sqrt(1 - i / m) : t[i]; return b;
-  }
   const nudo = (tipo, o = {}) => { const f = C.createBiquadFilter(); f.type = tipo; f.frequency.value = o.f ?? 1000; f.Q.value = o.q ?? 0.7; if (o.g != null) f.gain.value = o.g; return f; };
   const gan = (v = 0) => { const x = C.createGain(); x.gain.value = v; return x; };
   const serie = (...n) => { for (let i = 1; i < n.length; i++) n[i - 1].connect(n[i]); return n[n.length - 1]; };
@@ -5249,9 +5264,8 @@ function crearAudio(P, opts) {
   function montar() {
     sal = gan(0); if (ext) { bA = gan(1); bE = gan(2.2); bM = gan(1); const f = gan(1); fin.push(f); serie(bA, sal); const s2 = gan(0), s3 = gan(0); bE.connect(s2); bM.connect(s3); sal.connect(ext.ambiente || C.destination); s2.connect(ext.efectos || ext.ambiente || C.destination); s3.connect(ext.musica || ext.ambiente || C.destination); N.salidas = [sal, s2, s3]; }
     else { bA = gan(0.9); bE = gan(2.2); bM = gan(0.8); const lim = C.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; for (const b of [bA, bE, bM]) b.connect(sal); serie(sal, lim, C.destination); N.salidas = [sal]; }
-    cinta = { blanco: ruido(3.1, 'blanco'), pardo: ruido(6.3, 'pardo'), rosa: ruido(5.2, 'rosa'), gotas: ruido(4.1, 'gotas') };
-    // eco: el valle devuelve los truenos y las voces; dentro de una cueva, todo
-    const L = Math.floor(C.sampleRate * 2.6), ir = C.createBuffer(2, L, C.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * lerp(0.7, 0.12, t); d[i] = lp * Math.pow(1 - t, 2.6) * (i < 300 ? i / 300 : 1); } } eco = C.createConvolver(); eco.buffer = ir; N.eco = gan(0.35); serie(eco, N.eco, bE);
+    cinta = deUnTiron(prepararCintas(C.sampleRate));
+    eco = C.createConvolver(); N.eco = gan(0.35); serie(eco, N.eco, bE); if (opts._porPasos) setTimeout(ponerEco, 1500); else ponerEco();
     // viento: cuerpo grave, silbido y racha
     N.vG = gan(); N.vF = nudo('lowpass', { f: 380, q: 0.4 }); bucle('rosa', N.vF, N.vG, bA); N.sG = gan(); N.sF = nudo('bandpass', { f: 700, q: 5 }); bucle('rosa', N.sF, N.sG, bA);
     N.lG = gan(); bucle('blanco', nudo('highpass', { f: 900 }), nudo('lowpass', { f: 6800 }), N.lG, bA); N.dG = gan(); bucle('gotas', nudo('bandpass', { f: 2600, q: 0.5 }), N.dG, bA); N.lB = gan(); bucle('rosa', nudo('bandpass', { f: 420, q: 0.4 }), N.lB, bA);
@@ -5265,8 +5279,9 @@ function crearAudio(P, opts) {
     const raiz = 55 * Math.pow(2, Math.floor(rng() * 12) / 12), modoM = rng.pick([[1, 1.5, 2, 2.25, 3], [1, 1.5, 1.8, 2.4, 3], [1, 1.498, 2, 2.52, 3.36], [1, 1.335, 2, 2.67, 3.56]]); N.cG = gan(0); serie(N.cG, nudo('lowpass', { f: 900, q: 0.3 }), bM); N.voces = modoM.map((k, i) => { const m = gan(0); for (const d of [-1, 1]) { const o = C.createOscillator(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = raiz * 2 * k; o.detune.value = d * (3 + i); o.connect(m); o.start(); fin.push(o); } m.connect(N.cG); return m; });
     va(sal.gain, 1, 0.8); for (const s of N.salidas) va(s.gain, 1, 0.8); listo = true;
   }
+  const ponerEco = () => { if (vivo && eco && !eco.buffer) eco.buffer = cinta.eco; }; // unos 40 ms en la página, y no se puede partir: va en un paso suyo
   let listo = false; function arrancar() { if (!vivo) return; if (!C) { try { C = new AC(); } catch { return; } } if (C.state === 'suspended') C.resume?.().catch?.(() => {}); if (!listo) montar(); }
-  const gesto = () => { arrancar(); if (C && C.state === 'running') quitar(); }, quitar = () => { for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, gesto, true); }; if (propio) for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, gesto, true); else arrancar();
+  const gesto = () => { arrancar(); if (C && C.state === 'running') quitar(); }, quitar = () => { for (const e of ['pointerdown', 'keydown', 'touchend']) removeEventListener(e, gesto, true); }; if (propio) for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, gesto, true); if (C) arrancar();
   const puede = () => listo && vivo && C.state === 'running' && !N.calla;
 
   /* --- sonidos sueltos --- */
@@ -5295,7 +5310,7 @@ function crearAudio(P, opts) {
   }
   function pitido(q) {
     if (!puede()) return; const d = bE; if (q === 'escaneo') { for (let i = 0; i < 5; i++) tono(d, { t: i * 0.11, f: 880 + i * 110, f2: 980 + i * 120, v: 0.035, cae: 0.07 }); soplo(d, { f: 1200, f2: 4200, q: 6, v: 0.05, ata: 0.35, cae: 0.4 }); }
-    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 210, f2: 170, v: 0.06, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.07, cae: 0.04, tipo: 'triangle' });
+    else if (q === 'nuevo') [659, 880, 1109, 1319].forEach((f, i) => tono(d, { t: i * 0.085, f, v: 0.06, cae: 0.42, tipo: 'triangle' })); else if (q === 'ok') [740, 988].forEach((f, i) => tono(d, { t: i * 0.09, f, v: 0.05, cae: 0.2 })); else if (q === 'nada') tono(d, { f: 330, f2: 262, v: 0.08, cae: 0.16, tipo: 'triangle' }); else tono(d, { f: 1500, f2: 900, v: 0.07, cae: 0.04, tipo: 'triangle' });
   }
   /** Voz de un animal: el tono sale de su tamaño y el timbre, de su forma de vida. */
   function voz(que, e, p, dist, sal2, cam, yaw) {
@@ -5305,7 +5320,7 @@ function crearAudio(P, opts) {
     if (e.plan === 'aire') { const n = 1 + Math.floor(r(1, 5)), s = r(0.7, 1.7); for (let i = 0; i < n; i++) tono(d, { t: i * r(0.09, 0.2), f: f0 * s * 2.2, f2: f0 * s * (i % 2 ? 3.1 : 1.6), v: 0.10, ata: 0.012, cae: r(0.08, 0.2), fm: r(0, 0.35), fmr: r(0.5, 2) }); return; }
     if (e.plan === 'bandada') { for (let i = 0; i < 9; i++) tono(d, { t: Math.random() * 0.8, f: 2300 + Math.random() * 1500, f2: 3200 + Math.random() * 900, v: 0.02, cae: 0.05 }); return; }
     if (e.plan === 'flota') { const f = r(220, 440); for (const m of [1, 1.5, 2.01]) tono(d, { f: f * m, f2: f * m * 1.03, v: 0.05, ata: 0.5, cae: 1.8, vib: 0.006, vibf: 3 }); return; }
-    if (e.reptil) { const n = 4 + Math.floor(r(2, 9)), dt = r(0.03, 0.075); for (let i = 0; i < n; i++) soplo(d, { t: i * dt, f: r(1300, 3800) * w, q: 5, v: 0.12, ata: 0.001, cae: 0.02 }); return; }
+    if (e.reptil) { const n = 4 + Math.floor(r(2, 9)), dt = r(0.03, 0.075); for (let i = 0; i < n; i++) soplo(d, { t: i * dt, f: r(1300, 3800) * w, q: 5, v: 0.3, ata: 0.001, cae: 0.02 }); return; }
     const n = que === 'susto' ? 2 : 1 + Math.floor(Math.random() * 2), cu = r(0, 1); for (let i = 0; i < n; i++) { const t = i * 0.42, cae = que === 'susto' ? 0.28 : 0.55 + r(0, 0.5); tono(d, { t, f: f0 * w, f2: f0 * w * lerp(0.6, 1.35, cu), tipo: cu > 0.5 ? 'sawtooth' : 'square', v: 0.055, ata: 0.06, cae, fm: 0.16, fmr: r(0.4, 1), vib: 0 }); tono(d, { t, f: f0 * 2 * w, f2: f0 * 2 * lerp(0.7, 1.2, cu), v: 0.06, ata: 0.08, cae: cae * 0.8 }); soplo(d, { t, f: f0 * 3, q: 2, v: 0.03, ata: 0.05, cae }); }
   }
 
@@ -5323,7 +5338,7 @@ function crearAudio(P, opts) {
     if ((acorde -= dt) < 0) { acorde = 9 + Math.random() * 8; N.voces.forEach((m, i) => va(m.gain, Math.random() < (i === 0 ? 0.95 : 0.55) ? 0.10 + Math.random() * 0.12 : 0, 3.5)); } va(N.cG.gain, ext ? 0 : 0.058, 2); // en la nave ya suena su música
   }
   return {
-    update, pisada, trueno, pitido, voz, arrancar, get contexto() { return C; },
+    update, pisada, trueno, pitido, voz, arrancar, ponerEco, get contexto() { return C; },
     salto() { if (puede()) soplo(lugar(0, 0, 0), { f: 500, f2: 1300, q: 0.7, v: 0.10, ata: 0.05, cae: 0.18 }); },
     caida(k, m) { if (!puede()) return; pisada(m, 0, 0.9 + k); const d = lugar(0, 0, N.hueco); soplo(d, { cinta: 'rosa', f: 170, f2: 60, tipo: 'lowpass', v: 0.25 + 0.7 * k, ata: 0.004, cae: 0.16 + 0.2 * k }); },
     chapuzon() { if (!puede()) return; const d = lugar(0, 0, 0.2); soplo(d, { f: 700, f2: 2400, q: 0.3, v: 0.6, ata: 0.02, cae: 0.6 }); soplo(d, { t: 0.06, cinta: 'rosa', f: 400, f2: 120, tipo: 'lowpass', v: 0.7, ata: 0.02, cae: 0.5 }); for (let i = 0; i < 6; i++) tono(d, { t: 0.2 + Math.random() * 0.6, f: 300 + Math.random() * 500, f2: 700 + Math.random() * 700, v: 0.03, cae: 0.07 }); },
@@ -5691,32 +5706,50 @@ function haloRedondo(pase, corte = 2.3) {
   for (const m of pase.separableBlurMaterials || []) { const c = m.uniforms?.gaussianCoefficients?.value, r = m.defines?.KERNEL_RADIUS; if (!Array.isArray(c) || !r) continue; const s = r / corte; for (let i = 0; i < c.length; i++) c[i] = 0.39894 * Math.exp(-0.5 * i * i / (s * s)) / s; }
   return pase;
 }
+const HILOS = () => navigator.hardwareConcurrency || 4;
 const LADO_SOMBRA = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 /**
- * Lanza a la vez todos los programas que va a pedir un fotograma (escena, sombras y postproceso) y devuelve sus materiales sin esperar a que terminen.
- * En Windows el navegador los traduce a Direct3D y cada uno puede tardar medio segundo: si se piden al pintar, se para la página.
+ * Lista, sin repetir, de los programas que va a pedir un fotograma: el terreno (que es el más caro), la escena, las sombras y el postproceso. Los encarga la función que devuelve.
+ * En Windows el navegador los traduce a Direct3D y cada uno puede tardar medio segundo: si se piden al pintar, se para la página. Y si se encargan los cincuenta de golpe, ocupan todos los hilos
+ * del procesador y la página se queda sin ninguno durante 0,2 s. Por eso se le dice cuántos puede tener en marcha: encarga hasta ahí, sin esperar, y devuelve qué parte lleva pedida (1, todos).
  */
-function lanzarProgramas(renderer, scene, camera, composer, prof) {
-  const mats = new Set(), antes = renderer.getRenderTarget(), reunir = (e, c) => { const l = renderer.compile(e, c); if (l instanceof Set) for (const m of l) mats.add(m); };
-  let suelto = null;
+function crearLanzador(renderer, scene, camera, composer, prof, suelo) {
+  const cola = [], mats = new Set(), vistos = new Set(), antes = renderer.getRenderTarget(); let suelto = null, k = 0, enMarcha = [], donde = 0;
+  const papel = (e) => { const luces = []; e.traverseVisible((o) => { if (o.isLight) luces.push(o); }); return { isScene: true, background: null, fog: e.fog ?? null, environment: e.environment ?? null, overrideMaterial: null, pieza: null, traverse(f) { f(this.pieza); }, traverseVisible: (f) => luces.forEach(f) }; }; // una escena con las luces de la de verdad y una sola pieza
+  const apuntar = (o, m, h, c, pon) => { const q = [m.uuid, donde, o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : o.type, o.geometry?.attributes.color?.itemSize, pon?.side, pon?.map?.uuid].join(); if (!vistos.has(q)) { vistos.add(q); cola.push({ o: Object.create(o, { material: { value: m } }), m, h, c, pon, d: renderer.getRenderTarget() }); } };
+  const reunir = (e, c) => { donde = renderer.getRenderTarget() ? 1 : 0; const h = papel(e), mira = (o) => { if (o.material) for (const m of [].concat(o.material)) apuntar(o, m, h, c); }; if (e === scene) mira(suelo); e.traverse(mira); };
   try {
+    renderer.compile({ traverse() {}, traverseVisible() {} }, camera, scene); // deja contadas las luces de la escena: three pinta las sombras antes de contarlas, y la primera vez pediría otro programa, para cero luces
     if (composer) { const pintar = renderer.render; renderer.render = reunir; try { composer.render(0); } finally { renderer.render = pintar; } } // cada pase pide lo suyo con el destino que de verdad usa
     else { renderer.setRenderTarget(null); reunir(scene, camera); }
     if (renderer.shadowMap.enabled) { // los de sombra: three los elige al pintar (WebGLShadowMap), según la cara y el mapa del material y el tipo de malla
-      const L = [], clases = new Map(), lado = (m) => m.shadowSide ?? LADO_SOMBRA[m.side]; scene.traverse((o) => { if (!o.castShadow || !o.geometry || !o.material || Array.isArray(o.material)) return; L.push(o); if (!o.customDepthMaterial) clases.set(lado(o.material) + (o.material.map ? 'm' : ''), o.material); });
-      for (const [k, m] of clases) prof[k] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: lado(m), map: m.map || null });
-      const piezas = [], pieza = (o, m) => piezas.push(Object.create(o, { material: { value: m } })); for (const o of L) { const d = o.customDepthMaterial; if (d) { d.side = lado(o.material); d.map = o.material.map; pieza(o, d); } else for (const k of clases.keys()) pieza(o, prof[k]); }
-      renderer.setRenderTarget(composer ? composer.readBuffer : (suelto = new THREE.WebGLRenderTarget(1, 1)));
-      reunir({ isScene: true, background: null, fog: null, environment: null, overrideMaterial: null, traverse: (f) => piezas.forEach(f), traverseVisible: (f) => scene.traverseVisible(f) }, camera);
+      const L = [], clases = new Map(), lado = (m) => m.shadowSide ?? LADO_SOMBRA[m.side], mira = (o) => { if (!o.castShadow || !o.geometry || !o.material || Array.isArray(o.material)) return; L.push(o); if (!o.customDepthMaterial) clases.set(lado(o.material) + (o.material.map ? 'm' : ''), o.material); }; mira(suelo); scene.traverse(mira);
+      for (const [q, m] of clases) prof[q] ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: lado(m), map: m.map || null });
+      renderer.setRenderTarget(composer ? composer.readBuffer : (suelto = new THREE.WebGLRenderTarget(1, 1))); donde = 2; const h = { ...papel(scene), fog: null, environment: null };
+      for (const o of L) { const d = o.customDepthMaterial; if (d) apuntar(o, d, h, camera, { side: lado(o.material), map: o.material.map }); else for (const q of clases.keys()) apuntar(o, prof[q], h, camera); }
     }
-  } finally { renderer.setRenderTarget(antes); suelto?.dispose(); }
-  return mats;
+  } finally { renderer.setRenderTarget(antes); }
+  return { mats, encargar(aLaVez = Infinity) {
+    const t = now(), L = renderer.info.programs, destino = renderer.getRenderTarget(); let n = L.length; if (aLaVez < Infinity) enMarcha = enMarcha.filter((p) => !p.isReady());
+    try { while (k < cola.length && enMarcha.length < aLaVez && (aLaVez === Infinity || now() - t < 8)) { const { o, m, h, c, pon, d } = cola[k++]; if (pon) Object.assign(m, pon); renderer.setRenderTarget(d); h.pieza = o; for (const q of renderer.compile(h, c)) mats.add(q); while (n < L.length) enMarcha.push(L[n++]); } } finally { renderer.setRenderTarget(destino); }
+    if (k < cola.length) return k / cola.length; suelto?.dispose(); suelto = null; return 1;
+  } };
 }
 /** Espera a que terminen de compilarse sin parar la página. Hace lo que renderer.compileAsync, pero sin la excepción suelta de r160 si se cierra a medias. */
 function esperarProgramas(renderer, mats, vivo, alAvanzar) {
   if (!renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
   const faltan = new Set(); for (const m of mats) for (const p of renderer.properties.get(m).programs?.values() || []) faltan.add(p);
   const limite = now() + 60000, total = faltan.size; return new Promise((r) => { const mirar = () => { if (!vivo()) return r(); for (const p of faltan) if (p.isReady()) faltan.delete(p); alAvanzar?.(total ? 1 - faltan.size / total : 1); if (!faltan.size || now() > limite) r(); else setTimeout(mirar, 12); }; mirar(); });
+}
+
+/**
+ * Pregunta de una vez por las variables de todos los programas, con la tarjeta ya libre. Three lo hace al usar cada uno por primera vez, y entonces la página se
+ * queda esperando a que la tarjeta acabe lo que se acaba de dibujar con el anterior, que también era nuevo.
+ */
+async function preguntar(renderer, mats, vivo) {
+  const todos = new Set(); for (const m of mats) for (const p of renderer.properties?.get(m).programs?.values() || []) todos.add(p);
+  await despejar(renderer, vivo); let t = now();
+  for (const p of todos) { if (!vivo()) return; p.getUniforms(); p.getAttributes(); if (now() - t > 8) { await respiro(); t = now(); } }
 }
 
 /** Suelta la página para que pinte y atienda, y sigue enseguida: con setTimeout, el navegador añade 4 ms a cada vuelta, y en una carga son cuarenta. */
@@ -5809,8 +5842,8 @@ function* montar(renderer, scene, camera, planeta, opts) {
   raiz.add(base.grupo); yield;
 
   const listeners = [];
+  const audio = opts.sonido === false ? null : yield* montarAudio(P, opts); // el último paso que se puede dejar a medias: lo de aquí abajo pone cosas en la página
   const hud = opts.hud === false ? null : crearHUD(renderer.domElement, P, opts);
-  const audio = opts.sonido === false ? null : crearAudio(P, opts);
   const evento = (tipo, detalle = {}) => { try { opts.onEvento?.(tipo, detalle); } catch (e) { console.warn(e); } };
   opts._tiempo = (k) => { multTiempo = k; }; opts._salir = () => terminar(); opts._lista = () => terreno.faltan(jugador.sitio) === 0;
   const jugador = crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, fauna, hud, audio, opts, Q, evento });
@@ -5937,10 +5970,17 @@ function* montar(renderer, scene, camera, planeta, opts) {
     for (const [o, t, f, c] of listeners) o.removeEventListener(t, f, c);
   }
 
-  /** Empieza a compilar los sombreadores sin esperar: así van saliendo mientras se levanta el terreno. */
-  function adelantar() {
-    if (destruido || opts.render === false) return new Set(); const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; raiz.add(suelo); // al principio aún no hay ningún trozo de terreno
-    try { return lanzarProgramas(renderer, scene, camera, composer, matProf); } catch (e) { console.warn('superficies: compilación previa', e); return new Set(); } finally { raiz.remove(suelo); }
+  /**
+   * Empieza a compilar los sombreadores sin esperar: así van saliendo mientras se levanta el terreno. Sin nada, los encarga todos y devuelve sus materiales.
+   * Con un número, solo los que quepan para tener esos en marcha, y devuelve qué parte lleva pedida, de 0 a 1: se llama una vez por vuelta de la carga.
+   */
+  let lanzador = null;
+  function adelantar(aLaVez) {
+    if (destruido || opts.render === false) return aLaVez ? 1 : new Set();
+    try {
+      if (!aLaVez || !lanzador) { const suelo = new THREE.Mesh(new THREE.BufferGeometry(), matTerreno); suelo.castShadow = suelo.receiveShadow = true; lanzador = crearLanzador(renderer, scene, camera, composer, matProf, suelo); } // al principio aún no hay ningún trozo de terreno
+      const parte = lanzador.encargar(aLaVez); return aLaVez ? parte : lanzador.mats;
+    } catch (e) { console.warn('superficies: compilación previa', e); return aLaVez ? 1 : new Set(); }
   }
   /**
    * Pinta un objeto de cada programa en un cuadro de 4×4, de pocos en pocos. La tarjeta no termina de preparar un programa hasta que lo dibuja, así que lo que vive
@@ -5963,7 +6003,9 @@ function* montar(renderer, scene, camera, planeta, opts) {
   /** Deja compilados los sombreadores y subidas las texturas antes de enseñar nada: sin tirones al empezar. `alAvanzar(0..1)` */
   async function precalentar(alAvanzar) {
     if (destruido || opts.render === false) return;
-    await esperarProgramas(renderer, adelantar(), () => !destruido, (k) => alAvanzar?.(k * 0.5)); if (destruido) return;
+    for (let k; !destruido && (k = adelantar(Math.max(3, HILOS() - 1))) < 1;) { alAvanzar?.(k * 0.25); await new Promise((r) => setTimeout(r, 8)); } // los que no dio tiempo a pedir con el terreno
+    const mats = adelantar(), vivo = () => !destruido; await esperarProgramas(renderer, mats, vivo, (k) => alAvanzar?.(0.25 + k * 0.25)); if (destruido) return;
+    await preguntar(renderer, mats, vivo); if (destruido) return;
     await estrenar((k) => alAvanzar?.(0.5 + 0.35 * k)); if (destruido) return;
     const p0 = camera.position.clone(), r0 = camera.rotation.clone(); let n = 0;
     for (const a of [base.vista, base.vista + 2.1, base.vista + 4.2]) {
@@ -6009,17 +6051,18 @@ export async function explorar(canvas, planeta, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad !== 'baja' && !Q.bloom, powerPreference: 'high-performance' }); const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(opts.fov || 72, 1, 0.1, 1000);
   const caja = opts.contenedor || canvas.parentElement || document.body; let vivo = true, prMax = Math.min(globalThis.devicePixelRatio || 1, Q.pr), pr = prMax, W = 0, H = 0;
   const medir = () => { const w = Math.max(1, canvas.clientWidth || caja.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || caja.clientHeight || innerHeight); if (w === W && h === H && renderer.getPixelRatio() === pr) return; W = w; H = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sup?.composer?.setPixelRatio?.(pr); };
-  let sup = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
+  let sup = null, pasos = null, rodando = false; const alCambiar = () => { if (!rodando) medir(); }; medir(); let ro = null; try { ro = new ResizeObserver(alCambiar); ro.observe(caja); } catch { addEventListener('resize', alCambiar); } // rodando, el tamaño lo mira cada fotograma
   const perdido = (e) => { e.preventDefault(); opts.onError?.(new Error('El navegador ha cerrado el contexto 3D')); }; canvas.addEventListener('webglcontextlost', perdido);
-  const cerrar = () => { if (!vivo) return; vivo = false; renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
+  const cerrar = () => { if (!vivo) return; vivo = false; if (!sup) pasos?.return(); renderer.setAnimationLoop(null); ro?.disconnect(); removeEventListener('resize', alCambiar); canvas.removeEventListener('webglcontextlost', perdido); try { sup?.dispose(); } finally { renderer.dispose(); renderer.forceContextLoss(); } };
   const sigue = () => { if (vivo && opts.cancelado?.()) cerrar(); return vivo; }; let lleva = 0; const avisar = (k, texto) => opts.onCarga?.(lleva = Math.max(lleva, k), texto); // la barra nunca va hacia atrás
   try {
     avisar(0.02, 'Leyendo la superficie'); await new Promise((r) => setTimeout(r, 30)); if (!sigue()) return null; const P = crearPerfil(planeta, opts);
     if (P) await calentarHorno(renderer, P, sigue, (k) => avisar(0.02 + 0.06 * k, 'Leyendo la superficie')); if (!sigue()) return null;
-    const pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
+    pasos = montar(renderer, scene, camera, planeta, { ...opts, calidad, contenedor: caja, _perfil: P }); let t = now(); const t0 = t;
     while (!sup) { const p = pasos.next(); if (p.done) sup = p.value; else if (now() - t > 14) { avisar(0.45 - 0.37 * Math.exp((t0 - now()) / 600), 'Leyendo la superficie'); await respiro(); if (!sigue()) return null; t = now(); } }
-    sup.adelantar(); await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; }); // los sombreadores se compilan mientras sale el terreno
-    while (!listo && sigue()) { sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
+    const aLaVez = Math.max(3, Math.round(HILOS() / 2)); let pedidos = 0; // los sombreadores se compilan mientras sale el terreno, en la mitad de los hilos del procesador
+    await respiro(); t = now(); let listo = false, maximo = 1; sup.ready.then(() => { listo = true; });
+    while (!listo && sigue()) { if (pedidos < 1) pedidos = sup.adelantar(aLaVez); sup.update(1 / 60, { pintar: false }); if (now() - t > 14) { const p = sup.pendiente; maximo = Math.max(maximo, p); avisar(0.45 + 0.33 * (1 - p / maximo), 'Levantando el terreno'); await respiro(); t = now(); } }
     if (!vivo) return null; await sup.precalentar((k) => { if (sigue()) avisar(0.78 + 0.22 * k, 'Preparando la entrada'); }); if (!sigue()) return null; avisar(1, 'Listo');
   } catch (e) { cerrar(); throw e; }
   // resolución adaptable: baja si no se llega a 50 imágenes por segundo y vuelve a subir con prudencia

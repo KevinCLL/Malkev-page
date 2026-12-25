@@ -40,10 +40,33 @@ function texturaPenacho(THREE) {
   x.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+/* ── por partes ── */
+// Lo largo va en generadores: cada `yield` es un sitio donde se puede soltar la página; si lleva una promesa, es algo a lo
+// que conviene esperar (las letras). deCorrido lo hace de un tirón, sin esperar a nada; porPartes, en tandas de `ms`, y
+// entre una y otra respira con un MessageChannel, que no necesita fotogramas: también avanza con la página oculta.
+export const deCorrido = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
+const respiro = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+export async function porPartes(g, ms = 8) {
+  let r, t = performance.now();
+  while (!(r = g.next()).done) { if (r.value) await r.value; else if (performance.now() - t > ms) await respiro(); else continue; t = performance.now(); }
+  return r.value;
+}
+/** Pide letras de la web. Devuelve { listas, ya }: `ya` se cumple al llegar, y `espera`, como mucho a los 1,5 s. */
+export function pedirLetras(...fuentes) {
+  const l = { listas: false, ya: null, espera: null }; if (typeof document === 'undefined' || !document.fonts?.load) return l;
+  l.ya = Promise.all(fuentes.map((f) => document.fonts.load(f))).then(() => { l.listas = true; }, () => {});
+  l.espera = Promise.race([l.ya, new Promise((r) => setTimeout(r, 1500))]);
+  return l;
+}
+
 /**
  * @param {object} op { paleta, escala = 1, detalle = 1 (0.5 en móvil), anchoTextura = 1024, motores = true }
  */
-export function crearMaqueta(THREE, op = {}) {
+export function crearMaqueta(THREE, op = {}) { return deCorrido(hacerMaqueta(THREE, op)); }
+
+/** El generador que la hace; vitrina.js lo encadena con el suyo. */
+export function* hacerMaqueta(THREE, op = {}) {
+  const letras = pedirLetras('700 16px Orbitron', '600 9px "JetBrains Mono"');   // las del nombre, en el costado
   const { escala = 1, detalle = 1, anchoTextura = 1024, motores = true, brillo = 0 } = op;   // brillo: cuánto se ilumina sola (un holograma, una vitrina)
   const seg = (n) => Math.max(8, Math.round(n * detalle));
   const group = new THREE.Group(); group.name = 'maqueta-malkevnia'; group.scale.setScalar(escala);
@@ -66,7 +89,7 @@ export function crearMaqueta(THREE, op = {}) {
   const giroZ = (g, a) => { g.rotateZ(a); return g; };
 
   // casco y mamparo de popa
-  const casco = new THREE.Mesh(geoCasco(THREE, seg(54), seg(44)), M.casco);
+  const casco = new THREE.Mesh(geoCasco(THREE, seg(54), seg(44)), M.casco); yield;
   // aro de gravedad: sección de caja achaflanada, cuatro radios y dos carriles de luz
   const R = 2.3, r = .13, h = .29, c = .055, zA = .75;
   const aro = revol([[R - r + c, zA - h], [R + r - c, zA - h], [R + r, zA - h + c], [R + r, zA + h - c], [R + r - c, zA + h], [R - r + c, zA + h], [R - r, zA + h - c], [R - r, zA - h + c], [R - r + c, zA - h]], seg(72));
@@ -93,9 +116,10 @@ export function crearMaqueta(THREE, op = {}) {
     aletas.push(giroZ(g, a));
     for (let i = 0; i < 3; i++) lineas.push(giroZ(caja(L(1.55 - i * .06) - L(.62), .054, .018, (L(1.55 - i * .06) + L(.62)) / 2, 0, 3.72 + i * .22), a));
   }
+  yield;
   const mamparo = mover(new THREE.CircleGeometry(1, seg(36)), 0, 0, 0); { const S = seccion(1); mamparo.scale(S.rx, S.ry, 1); mamparo.translate(0, S.yo, Z1); }
   const perla = new THREE.Mesh(unir(THREE, [aro, ...radios, ...barq]), M.perla), grafito = new THREE.Mesh(unir(THREE, [motor, ...tob, ...sop, ...aletas, mamparo]), M.grafito), luz = new THREE.Mesh(unir(THREE, lineas), M.luz);
-  M.grafito.side = THREE.DoubleSide;
+  M.grafito.side = THREE.DoubleSide; yield;
   const cupula = new THREE.Mesh(new THREE.SphereGeometry(1, seg(26), seg(16)), M.cristal); cupula.scale.set(.34, .24, .85); { const S = seccion((-3.25 - Z0) / (Z1 - Z0)); cupula.position.set(0, S.yo + S.ry * .82, -3.25); }
   group.add(casco, perla, grafito, luz, cupula);
 
@@ -125,10 +149,12 @@ export function crearMaqueta(THREE, op = {}) {
     if (fuego) fuego.material.color.set(p.motor).multiplyScalar(1.7);
     return p;
   }
-  pintar(op.paleta);
-  // el nombre se dibuja con Exo 2: cuando la fuente llega, se repinta
+  // con las letras ya aquí se pinta una sola vez; si no han llegado, se repite cuando lleguen
+  yield letras.espera;
   let vivo = true, ultima = op.paleta; const pintarY = (p) => { ultima = p; return pintar(p); };
-  if (typeof document !== 'undefined' && document.fonts?.load) document.fonts.load('600 24px "Exo 2"').then((f) => { if (vivo && f.length) pintar(ultima); }).catch(() => {});
+  pintar(ultima);
+  if (!letras.listas) letras.ya?.then(() => { if (vivo && letras.listas) pintar(ultima); });
+  yield;
 
   return {
     group, materiales: M, pintar: pintarY,

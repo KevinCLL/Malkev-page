@@ -163,51 +163,7 @@ html .vl-card .vl-btn.vl-pri{font:700 13px var(--f-display);letter-spacing:.12em
 html .vl-card .vl-btn.vl-pri:hover{background:var(--accent-claro);border-color:var(--accent-claro)}
 html .vl-card{border-radius:14px}
 html .vl-pause{background:radial-gradient(ellipse at 50% 40%,rgba(60,36,120,.42),rgba(7,5,15,.86) 70%)}
-html .vl-touch .vl-tb{font-family:var(--f-mono);background:rgba(18,12,36,.6);border-color:rgba(181,155,255,.5)}
-html .vl-touch .vl-tb.vl-act{background:rgba(120,90,230,.6)}
-/* la nave estira todos los canvas de #uniWrap al 100 %: el del radar se comía un tercio de la pantalla y tapaba el velocímetro */
-html #uniWrap .vl-radar canvas{width:150px;height:150px}
-@media (max-width:720px){
-  html .vl-tl{max-width:calc(100% - 238px)}       /* .vl-tr mide 190 px: sin tope, los dos paneles de arriba se pisaban */
-  html #uniWrap .vl-radar canvas{width:110px;height:110px}
-}
-@media (pointer:coarse){
-  html .vl-btn{display:inline-flex;align-items:center;min-height:var(--toque)}
-  /* botones táctiles (posición en línea, de ahí el !important): grupo en la esquina inferior derecha,
-     con zona segura; antes caían encima del radar y del velocímetro */
-  html .vl-touch .vl-tb[data-t="thrust"]{right:calc(20px + env(safe-area-inset-right,0px))!important;bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
-  html .vl-touch .vl-tb[data-t="brake"]{right:calc(100px + env(safe-area-inset-right,0px))!important;bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
-  html .vl-touch .vl-tb[data-t="boost"]{right:calc(20px + env(safe-area-inset-right,0px))!important;bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
-  /* el radar cede esa esquina y pasa abajo a la izquierda (no recibe toques: deja pasar el arrastre de dirección) */
-  html .vl-radar{right:auto;left:max(16px,env(safe-area-inset-left,0px))}
-}
-/* pantallas pequeñas: lo que solo se cambia con el teclado sobra, y el rótulo de salida no cae sobre los paneles */
-@media (pointer:coarse) and (max-width:720px),(pointer:coarse) and (max-height:500px){
-  html .vl-tl .vl-st,html .vl-tr .vl-tt{display:none}
-  html .vl-tl,html .vl-tr{padding:8px 12px}
-  html .vl-tr{width:176px}
-  html .vl-tr .vl-tn{font-size:16px}
-  html .vl-prompts kbd{display:none}
-}
-@media (pointer:coarse) and (max-width:720px){html .vl-toast{top:calc(196px + env(safe-area-inset-top,0px))}}
-@media (pointer:coarse) and (max-height:500px){
-  html #uniWrap .vl-radar canvas{width:96px;height:96px}
-  html .vl-bc{left:calc(136px + max(16px,env(safe-area-inset-left,0px)));transform:none;gap:10px;padding:8px 10px}
-  html .vl-bar{width:70px}
-  html .vl-spd{min-width:72px}
-  html .vl-spd .vl-big{font-size:24px}
-  html .vl-toast{top:34%;font-size:11px}
-}
-@media (pointer:coarse) and (max-width:720px){
-  /* velocímetro compacto a la izquierda, radar encima y los avisos (aterrizar, saltar) por encima de todo */
-  html .vl-bc{left:max(16px,env(safe-area-inset-left,0px));transform:none;gap:10px;padding:8px 10px}
-  html .vl-bar{width:52px}
-  html .vl-spd{min-width:64px}
-  html .vl-spd .vl-big{font-size:24px}
-  html .vl-radar{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
-  html #uniWrap .vl-radar canvas{width:84px;height:84px}
-  html .vl-prompts{bottom:calc(216px + env(safe-area-inset-bottom,0px))}
-}
+/* la colocación, el radar y los botones táctiles son del módulo: ya van como los del paseo */
 
 /* ---------- 3b · Fenómenos espaciales (.fx-*), dentro del vuelo libre y del universo ---------- */
 html .fx-hud{--fx-info:var(--accent);--fx-bg:var(--panel);--fx-borde:var(--line);font-family:var(--f-body);color:var(--text)}
@@ -374,8 +330,7 @@ html .mk-volver{position:absolute;z-index:6;top:calc(14px + env(safe-area-inset-
 html .mk-con-volver .uv-dock [data-k="exit"]{display:none}
 html .mk-con-volver.uv-idle .mk-volver:not(:focus-visible){opacity:0}
 html .mk-con-volver .uv-route{top:calc(64px + var(--uv-t))}
-html .mk-con-volver .vl-tr{top:calc(62px + env(safe-area-inset-top,0px))}
-@media (pointer:coarse){html .mk-con-volver .uv-route{top:calc(72px + var(--uv-t))}html .mk-con-volver .vl-tr{top:calc(66px + env(safe-area-inset-top,0px))}}
+@media (pointer:coarse){html .mk-con-volver .uv-route{top:calc(72px + var(--uv-t))}}
 @media (max-width:640px){html .mk-con-volver .uv-brand{max-width:calc(100% - 206px);overflow:hidden;text-overflow:ellipsis}html .mk-con-volver .uv-brand span{display:none}}
 
 /* ---------- 12 · Menú de pausa (pausa.js): acciones a la izquierda, ajustes plegables a la derecha ---------- */

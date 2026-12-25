@@ -149,7 +149,7 @@ function laminasJuegos(px) {
     cada.forEach((f, i) => { const x = (i % 3) * w, y = (i / 3 | 0) * h; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); const q = g.createLinearGradient(0, 0, w * .4, h); q.addColorStop(0, F[i][0]); q.addColorStop(1, F[i][1]); g.fillStyle = q; g.fillRect(0, 0, w, h); const a = azar(i + 5); g.fillStyle = 'rgba(255,255,255,.5)'; for (let n = 0; n < 40; n++) { const s = w * .004 * (1 + a() * 1.5); g.fillRect(a() * w, a() * h, s, s); } f(); g.strokeStyle = 'rgba(233,226,255,.35)'; g.lineWidth = w * .008; g.strokeRect(w * .05, w * .05, w - w * .1, h - w * .1); g.restore(); });
   });
 }
-function juegos(t, K, r, H, px) {
+function* juegos(t, K, r, H, px) {
   t.en(r.cx, 0, r.cz - .4, 0, () => {
     mesaDeJuego(t, K);
     for (const [x, z, ry] of [[-.46, -.98, PI + .1], [.46, -.98, PI - .14], [-.46, .98, .07], [.46, .98, -.12]]) t.en(x, 0, z, ry, () => silla(t, K));
@@ -157,12 +157,14 @@ function juegos(t, K, r, H, px) {
     t.torno(K.oscuro, [[.025, .24], [.07, .235], [.17, .19], [.28, .1], [.36, 0], [.35, 0], [.27, .09], [.16, .175], [.025, .215]], 0, 1.98, 0, { n: 48 }).aro(K.laton, .357, .007, 0, 1.98, 0, { n: 64 });
     t.pon(K.luzCalida, new THREE.CircleGeometry(.31, 40), { y: 2.035, rx: PI / 2 }).cil(K.oscuro, .006, .006, H - 2.21, 0, 2.21, 0, { n: 6 }).cil(K.metal, .06, .06, .025, 0, H - .06, 0);
   });
+  yield;
   const tapete = lienzo(1024, 624, (g, w, h) => {
     g.fillStyle = '#33205f'; g.fillRect(0, 0, w, h); const a = azar(2); for (let i = 0; i < 9000; i++) { g.fillStyle = a() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.09)'; g.fillRect(a() * w, a() * h, 2, 2); }
     g.strokeStyle = 'rgba(181,155,255,.16)'; g.lineWidth = 2; const s = 46; for (let j = -1; j < 10; j++) for (let i = -1; i < 14; i++) { hexagono(g, i * s * 1.732 + (j & 1) * s * .866, j * s * 1.5, s - 3); g.stroke(); }
     g.strokeStyle = 'rgba(240,206,150,.55)'; g.lineWidth = 3; g.strokeRect(26, 26, w - 52, h - 52);
   });
   t.lamina(new THREE.MeshStandardMaterial({ map: tapete, roughness: 1 }), 1.7, 1.0, { x: r.cx, y: .7175, z: r.cz - .4, rx: -PI / 2 });
+  yield;
   // alfombra
   const alfombra = lienzo(1024, 768, (g, w, h) => {
     g.fillStyle = '#241845'; g.fillRect(0, 0, w, h); g.fillStyle = '#2d1f56'; g.fillRect(34, 34, w - 68, h - 68); g.lineWidth = 8; g.strokeStyle = '#7a5cc0'; g.strokeRect(58, 58, w - 116, h - 116); g.lineWidth = 3; g.strokeStyle = '#d9a86c'; g.strokeRect(76, 76, w - 152, h - 152);
@@ -170,6 +172,7 @@ function juegos(t, K, r, H, px) {
     const a = azar(8); for (let i = 0; i < 12000; i++) { g.fillStyle = a() < .5 ? 'rgba(255,240,255,.03)' : 'rgba(0,0,0,.08)'; g.fillRect(a() * w, a() * h, 2, 3); }
   });
   t.lamina(new THREE.MeshStandardMaterial({ map: alfombra, roughness: 1 }), 4.3, 3.225, { x: r.cx, y: .009, z: r.cz - .4, rx: -PI / 2 });
+  yield;
   // aparador a babor, banco a estribor y tres láminas en cada pared
   t.en(r.x0 + .27, 0, r.cz - .1, PI / 2, () => {
     aparador(t, K); const y = .697;
@@ -179,11 +182,13 @@ function juegos(t, K, r, H, px) {
     t.en(.86, y, 0, 0, () => planta(t, K, { r: .1, alto: .17, hojas: 15, largo: .36, semilla: 4 }));
   });
   t.en(r.x1 - .3, 0, r.cz - .1, -PI / 2, () => banco(t, K));
+  yield;
   const mapa = laminasJuegos(px), arte = new THREE.MeshStandardMaterial({ map: mapa, emissiveMap: mapa, emissive: 0xffffff, emissiveIntensity: .22, roughness: .7 });
   for (const [x, ry, n] of [[r.x0 + .016, PI / 2, 0], [r.x1 - .016, -PI / 2, 3]]) for (let i = 0; i < 3; i++) t.en(x, 1.68, r.cz - .1 + (i - 1) * 1.02, ry, () => {
     t.caja(K.oscuro, .74, 1.07, .03, 0, -.535, 0, { r: .008 }); const k = (n + (ry > 0 ? 2 - i : i)) % 6, u = (k % 3) / 3, v = k < 3 ? .5 : 0;
     t.lamina(arte, .67, 1.0, { z: .0175, uv: [u + .001, v + .001, u + .332, v + .499] });
   });
+  yield;
   // letrero de neón sobre las Kallax
   const neon = lienzo(1024, 200, (g, w, h) => {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 118px Orbitron, "Exo 2", sans-serif'; g.lineJoin = 'round';
@@ -253,13 +258,14 @@ function globoCeleste(t, K) {
   for (let i = 0; i < 4; i++) { const g = i * PI / 2 + PI / 4; t.tubo(K.nogal, [[Math.cos(g) * .4, .965, Math.sin(g) * .4], [Math.cos(g) * .36, .7, Math.sin(g) * .36], [Math.cos(g) * .2, .38, Math.sin(g) * .2], [Math.cos(g) * .34, 0, Math.sin(g) * .34]], .019, { n: 20 }); }
   t.cil(K.nogal, .2, .2, .025, 0, .36, 0, { n: 32 }).aro(K.laton, .2, .005, 0, .387, 0);
 }
-function biblioteca(t, K, r) {
+function* biblioteca(t, K, r) {
   let g7 = null; const L = 5.2;
   t.en(r.x1 - .2, 0, r.cz - .3, -PI / 2, () => {
     g7 = estanteria(t, K, L); globos(t, K, g7.globos);
     // escalera de mano, con su barra
     t.cil(K.laton, .011, .011, L - .1, 0, 2.3, .235, { n: 10, rz: PI / 2 }).en(-1.55, 0, 0, 0, () => { for (const s of [-1, 1]) t.caja(K.nogal, .03, 2.42, .05, s * .2, -.01, .42, { r: .008, rx: -.155 }); for (let i = 0; i < 7; i++) t.caja(K.nogal, .4, .025, .07, 0, .27 + i * .3, .565 - i * .0465, { r: .008 }); });
   });
+  yield;
   // rincón de lectura junto al mirador
   const sx = r.cx + .8, sz = r.z1 - 1.4;
   const alfombra = lienzo(768, 768, (g, w) => {
@@ -269,10 +275,12 @@ function biblioteca(t, K, r) {
     disco(.13, '#4a2a4a'); aro(.13, '#e0b47c', 4); const a = azar(5); for (let i = 0; i < 9000; i++) { g.fillStyle = a() < .5 ? 'rgba(255,240,230,.035)' : 'rgba(0,0,0,.08)'; g.fillRect(a() * w, a() * w, 2, 3); }
   });
   t.pon(new THREE.MeshStandardMaterial({ map: alfombra, roughness: 1 }), new THREE.CircleGeometry(1.45, 64), { x: sx - .35, y: .009, z: sz - .15, rx: -PI / 2 });
+  yield;
   t.en(sx, 0, sz, PI + .42, () => sillon(t, K));
   t.torno(K.tela, [[0, .4], [.2, .4], [.245, .375], [.26, .32], [.26, .2], [.24, .16], [0, .16]], sx - .62, 0, sz + .62, { n: 32 }).cil(K.nogal, .2, .17, .16, sx - .62, 0, sz + .62, { n: 24 });
   t.en(sx - .86, 0, sz - .28, 0, () => { t.torno(K.nogal, [[0, .52], [.23, .52], [.24, .53], [.24, .545], [.23, .555], [0, .555]], 0, 0, 0).cil(K.laton, .014, .014, .5, 0, .02, 0, { n: 12 }).torno(K.laton, [[0, 0], [.15, 0], [.15, .012], [.02, .025], [0, .025]], 0, 0, 0); libroAbierto(t, K, -.03, .556, .04, .5); taza(t, K, .13, .556, -.09, '#d9a35b'); });
   t.en(sx + .78, 0, sz + .5, 0, () => lamparaArco(t, K, -.62, -.42, 1.95));
+  yield;
   t.en(r.cx - 1.75, 0, r.z1 - 1.75, .4, () => globoCeleste(t, K));
   t.en(r.x1 - .55, 0, r.z1 - .5, 0, () => planta(t, K, { r: .2, alto: .4, hojas: 19, largo: .95, semilla: 9 }));
   return {
@@ -356,7 +364,7 @@ function bitacora(t, K, r) {
 function puente(t, K, r) { t.en(r.cx + 1.2, 0, r.cz, -PI / 2, () => sillaMando(t, K, true)); return { obstaculos: [] }; }
 
 /* ---------- montaje ---------- */
-/** Pone los muebles, una sala por tanda. */
+/** Pone los muebles, por tandas; cada sala se estrena entera. */
 export const amueblar = opciones => porTandas(muebles(opciones));
 function* muebles({ M, baja = false }) {
   const { scene } = M, mt = M.materiales, H = 3; if (!scene || !mt?.wood) return null;
@@ -385,7 +393,7 @@ function* muebles({ M, baja = false }) {
     const r = M.rooms?.[id]; if (!r) continue;
     try {
       const t = taller(), g = new THREE.Group(); g.name = 'muebles-' + id; g.userData.module = true; g.userData.sala = id;
-      const { obstaculos = [], luz } = hacer(r)(t); t.entregar(g);
+      const obra = hacer(r)(t), { obstaculos = [], luz } = obra.next ? yield* obra : obra; yield; t.entregar(g);
       // el escritorio de la bitácora lo pone su módulo dentro de su propio grupo
       if (id === 'bitacora') scene.traverse(o => { const p = o.isMesh && o.geometry?.type === 'BoxGeometry' && o.geometry.parameters; if (p && p.width === 2.6 && p.height === .78) o.visible = false; });
       for (const o of [...scene.children]) if (VIEJO[id] && !o.userData.structural && !o.userData.module && dentro(o, r) && VIEJO[id](o)) { scene.remove(o); o.traverse(h => h.geometry?.dispose?.()); }

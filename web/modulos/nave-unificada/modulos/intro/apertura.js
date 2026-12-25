@@ -85,6 +85,7 @@ function preparar() {
     });
     await p.intro.ready;
     p.lista = true;
+    performance.mark?.('malkevnia:intro-lista');      // para medir la carga
     return true;
   })();
   p.listo.catch((e) => { p.fallo = e; if (!p.descartada) console.warn('cinemática: no se pudo preparar', e); });

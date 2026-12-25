@@ -100,7 +100,7 @@ export function* construir({ raiz, reactor, e, sim, vis, entorno, calidad, regis
     // peanas que sostienen el colector
     for (const dx of [-0.31, 0.31]) { hacer(F.crearTuberia([V(dx, 0, 0), V(dx, Y - 0.05, 0)], { radio: 0.035, material: 'oscuro', bridas: false, ...comun }), null, est); }
     const defs = [
-      { id: 'v-reserva', valvula: 'reserva', dx: -0.62, radio: 0.15, color: PALETA.ambar, nombre: NOMBRES.valvulas.reserva, sub: 'Depósito de reserva → circuito primario',
+      { id: 'v-reserva', valvula: 'reserva', dx: -0.62, radio: 0.15, color: PALETA.ambar, nombre: NOMBRES.valvulas.reserva, sub: 'Del depósito de reserva al circuito primario',
         efecto: () => `Rellena el circuito · nivel ${UNIDADES.porcentaje(e.refrigerante)} · reserva ${UNIDADES.porcentaje(e.reserva)}`,
         recomendado: () => (e.refrigerante < 0.82 && e.reserva > 0.05 ? 1 : 0),
         man: { titulo: 'Reserva', unidad: '%', min: 0, max: 100, zonas: [{ desde: 0, hasta: 15, color: PALETA.critico }, { desde: 15, hasta: 35, color: PALETA.ambar }, { desde: 35, hasta: 100, color: PALETA.turquesa }] },
@@ -163,7 +163,7 @@ export function* construir({ raiz, reactor, e, sim, vis, entorno, calidad, regis
       volante: vol, pos: aSala(vol.group, V(0, 0, 0)), r: 1.15, radioGolpe: 0.32, activo: () => true,
       etiqueta: () => `${NOMBRES.valvulas.inyector} · ${Math.round(e.valvulas.inyector * 100)} % · girar`,
     });
-    rotulo('Deuterio · D₂', { ancho: 0.44, alto: 0.1, tipo: 'placa', color: PALETA.magenta, icono: 'plasma' }, est, 0, 0.62, 0.085);
+    rotulo('Deuterio · ²H', { ancho: 0.44, alto: 0.1, tipo: 'placa', color: PALETA.magenta, icono: 'plasma' }, est, 0, 0.62, 0.085);
     hacer(F.crearTuberia([V(0, 1.6, 0), V(0.62, 1.6, 0)], { radio: 0.014, bridas: false, ...comun }), null, est);
     C.anclas.inyector = { padre: est, pos: V(0.5, 1.91, 0), rotY: -0.3, ancho: 0.76, alto: 0.38 };
   }

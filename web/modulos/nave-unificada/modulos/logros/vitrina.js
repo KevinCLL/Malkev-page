@@ -6,18 +6,25 @@
   escena.add(v.group);      // mira hacia +Z local; mide 1,6 × 1 m (centro en el origen) y la balda baja hasta −0,82
   v.update(t);              // solo cuando se vea
 
-  Unas quince llamadas de dibujo y ninguna luz nueva. Las texturas se repintan cuando cambia el progreso, no en cada fotograma.
+  const v = await crearVitrinaPorPartes(THREE, logros, op);   // lo mismo sin parar la página: en tandas de 8 ms
+
+  Unas quince llamadas de dibujo y ninguna luz nueva. Las texturas se repintan cuando cambia el progreso, no en cada fotograma,
+  y de una en una: un lienzo por fotograma.
 */
 import { ICONOS } from './logros.js';
 import { mezclar } from './pintura.js';
-import { crearMaqueta } from './maqueta.js';
+import { hacerMaqueta, deCorrido, porPartes, pedirLetras } from './maqueta.js';
 
 const ANCHO = 1.6, ALTO = 1, X_PANEL = -.49, W_PANEL = .54, X_MED = .29, W_MED = .94, H_INT = .92, PX = 1000;   // metros y píxeles por metro
 const rgba = (h, a) => { const n = parseInt(String(h).slice(1), 16) || 0; return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const DISPLAY = '"Orbitron","Exo 2",system-ui,sans-serif', CUERPO = '"Exo 2",system-ui,sans-serif', MONO = '"JetBrains Mono",ui-monospace,monospace';
 
-export function crearVitrina(THREE, logros, op = {}) {
+export function crearVitrina(THREE, logros, op = {}) { return deCorrido(hacer(THREE, logros, op)); }
+export async function crearVitrinaPorPartes(THREE, logros, op = {}) { return porPartes(hacer(THREE, logros, op)); }
+
+function* hacer(THREE, logros, op) {
   const { detalle = 1, escalaMaqueta = .046 } = op;
+  const letras = pedirLetras('700 32px Orbitron', '400 21px "Exo 2"', '600 30px "Exo 2"', '500 18px "JetBrains Mono"', '600 16px "JetBrains Mono"');
   const group = new THREE.Group(); group.name = 'vitrina-logros';
   const T = logros.text, offs = [], liberar = [];
   const usa = (x) => { liberar.push(x); return x; };
@@ -131,7 +138,10 @@ export function crearVitrina(THREE, logros, op = {}) {
   }
 
   /* ── maqueta ── */
-  const maqueta = crearMaqueta(THREE, { escala: escalaMaqueta, detalle, brillo: .3, paleta: logros.hangar.equipped('casco')?.paleta }), soporte = new THREE.Group();
+  yield;
+  const pintura = () => logros.hangar.equipped('casco')?.paleta, puesta = pintura();
+  const maqueta = yield* hacerMaqueta(THREE, { escala: escalaMaqueta, detalle, brillo: .3, paleta: puesta }), soporte = new THREE.Group();
+  if (pintura() !== puesta) maqueta.pintar(pintura());   // la han cambiado mientras se hacía
   soporte.position.set(0, -.625, .165); maqueta.group.position.z = .15 * escalaMaqueta; soporte.add(maqueta.group); group.add(soporte);
 
   // para el módulo de iluminación: materiales ya acabados (sin relieve añadido) y piezas pequeñas fuera de sombras y sondas
@@ -139,21 +149,21 @@ export function crearVitrina(THREE, logros, op = {}) {
   for (const o of [tiras, aro, cono, placa, capa]) o.userData.ilumIgnorar = true;
 
   /* ── vida ── */
-  let sucia = true, visto = -1; const pulsos = new Map();
-  function refrescar() {
-    sucia = false; const t = tema(); dibujarPanel(t); dibujarMedallas(t); dibujarRotulo(t);
-    mLuz.color.set(t['--accent']).multiplyScalar(1.2); mHaz.color.set(t['--accent']); metal.color.set(mezclar(t['--hull'], '#8f86b4', .34));
-  }
-  refrescar();
+  let sucia = false, visto = -1, cola = []; const pulsos = new Map();
+  const pintores = [dibujarPanel, dibujarMedallas, dibujarRotulo, (t) => { mLuz.color.set(t['--accent']).multiplyScalar(1.2); mHaz.color.set(t['--accent']); metal.color.set(mezclar(t['--hull'], '#8f86b4', .34)); }];
+  function refrescar() { sucia = false; cola = []; const t = tema(); for (const pinta of pintores) pinta(t); }
   offs.push(logros.onChange(() => { sucia = true; }), logros.onUnlock((it) => pulsos.set(it.id, null)), logros.onMission((m) => { if (m.completada) pulsos.set(m.id, null); }),
     logros.onEquip((e) => { sucia = true; if (e.slot === 'casco') maqueta.pintar(e.item.paleta); }));
-  if (document.fonts?.ready) document.fonts.ready.then(() => { sucia = true; });
+  yield letras.espera;
+  for (const pinta of pintores) { pinta(tema()); yield; }
+  if (!letras.listas) letras.ya?.then(() => { sucia = true; });   // llegan tarde: se repinta con ellas
 
   return {
     group, maqueta, refrescar,
     /** t en segundos. Llamar solo cuando la vitrina pueda verse: lo pendiente se pinta en la siguiente llamada. */
     update(t) {
-      if (sucia && t - visto > .25) { visto = t; refrescar(); }
+      if (cola.length) cola.shift()(tema());
+      else if (sucia && t - visto > .25) { visto = t; sucia = false; cola = pintores.slice(1); pintores[0](tema()); }
       soporte.rotation.set(Math.sin(t * .41) * .035, -Math.PI / 2 + Math.sin(t * .23) * .34, 0); maqueta.group.rotation.z = Math.sin(t * .31) * .09; soporte.position.y = -.625 + Math.sin(t * .7) * .006;
       maqueta.update(t); mHaz.opacity = .3 + Math.sin(t * .86) * .05;   // 7,3 s por vuelta, como la lámpara del reactor
       for (const [id, t0] of pulsos) {

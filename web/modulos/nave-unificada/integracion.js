@@ -140,13 +140,13 @@ export default async function integrar(N) {
     };
     const term = init(null, {
       headless: true, width: 1024, height: 640, data: datos.default || datos, room: 'ordenador', effects: false,
-      onRender: () => { if (window.Malkevnia.visibilidad?.ve('ordenador') === false) tex.userData.sucia = true; else tex.needsUpdate = true; },
+      onRender: () => { tex.needsUpdate = true; }, seVe: () => !document.documentElement.classList.contains('mk-telon') && window.Malkevnia.visibilidad?.ve('ordenador') !== false,
       onNavigate: id => { stand(); emit('teleport', { id, via: 'ordenador' }); goRoom(id); },
       onCourse: (id, p) => { emit('course', { id }); if (p?.universo) { stand(); N.openUniverse(p.universo); } },
       onCommand: (name, args) => { window.AudioNave?.beep?.('ok'); emit('command', { name, args }); },
       onOpenUrl: url => { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.click(); },
     });
-    N.anim.push(() => { if (tex.userData.sucia && window.Malkevnia.visibilidad?.ve('ordenador')) { tex.userData.sucia = false; tex.needsUpdate = true; } }); tex.image = term.canvas; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    tex.image = term.canvas; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.125), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     scr.position.set(r.cx, 1.42, r.cz + .62); scr.rotation.y = Math.PI; scene.add(scr);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.24, .05), new THREE.MeshStandardMaterial({ color: 0x18122b, metalness: .6, roughness: .4 }));
@@ -402,7 +402,7 @@ export default async function integrar(N) {
       const onKey = e => { if (e.code === 'Escape') { e.stopPropagation(); leave(); } };
       addEventListener('keydown', onKey, true);
       wrap.querySelector('.s-back').onclick = leave;
-      $('fade').style.opacity = 0;
+      await window.MALKEVNIA_FUNDIDO.abrirSobre(wrap, 'museo');
     };
     modules.lanzadera = { descend, planetas: HOBBY.map(([id, nombre, hobby]) => ({ id, nombre, hobby })) };
     const b = rooms.puente;
@@ -455,7 +455,7 @@ export default async function integrar(N) {
         emit('modeready', { mode: 'vuelo', id: null, instancia: v });
         v.start(); await Promise.race([v.preparado, wait(9000)]); if (!wrap.isConnected) return;
       } catch (e) { if (!wrap.isConnected) return; console.warn(e); wrap.remove(); N.setAway(false); cm()?.setEnabled(true); flying = false; mode('nave', N.lastRoom?.id); N.showPanel('Mandos', 'Fallo de los mandos', 'No se pudo iniciar el vuelo libre.'); }
-      $('fade').style.opacity = 0;
+      await window.MALKEVNIA_FUNDIDO.abrirSobre(wrap, 'vuelo');
     };
     const b = rooms.puente;
     interact.push({ x: b.cx + 1.2, z: b.cz, r: 1.5, label: 'Tomar los mandos · vuelo libre', module: true, run: fly });
