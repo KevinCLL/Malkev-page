@@ -4,7 +4,7 @@
 //   hud.update(dt, { eva: eva.state, tasks, camera, markers, ubicacion })
 //   hud.message(texto, { de, ms }) · hud.toast(texto) · hud.toggleHelp() · hud.setHelp(b)
 //   hud.guia(ms) (tira de controles) · hud.onExit(fn) → off · hud.setLocked(b) · hud.setVisible(b) · hud.fade(0..1, ms) → Promise · hud.espera(texto | null) · hud.sinPintar(b) (todo menos el fundido) · hud.dispose()
-// opts: { onRequestLock(), onToggle('asistencia' | 'linterna' | 'camara'), touch: 'auto' | true | false, ubicacion }
+// opts: { onRequestLock(), onToggle('asistencia' | 'linterna' | 'camara'), touch: 'auto' | true | false, ubicacion, sinPintar: true (nace escondido) }
 // Todo el DOM cuelga de un solo nodo .pe-root (prefijo pe-) con su <style> dentro. Sin requestAnimationFrame propio:
 // lo que se anima en JS avanza en update(dt); lo demás son transiciones CSS.
 // Cada mezcla de sombra, desenfoque, degradado o máscara es un programa gráfico que el navegador prepara al pintarla por primera vez, unos 15 ms cada uno, con la imagen
@@ -634,7 +634,7 @@ export function createHUD({ container, opts = {} } = {}) {
   if (!container) throw new Error('createHUD: falta container');
   const id = 'h' + (++UID);
   const root = document.createElement('div');
-  root.className = 'pe-root';
+  root.className = 'pe-root' + (opts.sinPintar ? ' pe-sinpintar' : '');   // desde antes de existir: quitar lo que ya se ha visto lleva su transición
   root.setAttribute('lang', 'es');
   const style = document.createElement('style');
   style.textContent = CSS;
