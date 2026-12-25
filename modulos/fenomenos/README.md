@@ -228,6 +228,8 @@ los chunks de profundidad logarítmica, así que valen en el vuelo libre (que la
 - El gas volumétrico se calcula a una fracción de la pantalla, con un techo de píxeles por nivel, y se filtra antes de componerlo.
 - Pocas llamadas de dibujo por fenómeno (instancing y partículas en GPU), todo creado al lanzar y compilado antes de mostrarse.
 - Con `rendimiento: R` la calidad sigue al modo rendimiento (incluido su autoajuste).
+- Los avisos y el panel no llevan sombras ni cristal esmerilado, los filetes van con `outline` y lo que brilla es una imagen ya hecha (`DIB`,
+  que escribe `../paseo-espacial/pruebas/dibujos/dibujos.py`), para que Chrome no compile programas suyos justo cuando sale un aviso.
 
 ## Pruebas
 
