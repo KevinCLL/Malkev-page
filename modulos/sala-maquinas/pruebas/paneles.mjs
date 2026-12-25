@@ -1,8 +1,8 @@
 // paneles.mjs · ¿Qué programas SUYOS compila Chrome al enseñar por primera vez cada panel de la sala? No son los de three: son los que usa para pintar y
 // fundir el HTML (cristal esmerilado, esquinas redondas, avisos que aparecen). Mientras compila uno no salen fotogramas, aunque la página vaya libre:
 // en el PC de Malkev eran 83 ms la primera vez que se cogía una válvula. Al lado va el hueco más largo entre dos fotogramas de cada paso:
-// sin tarjeta solo dice algo con --quieto, que a bordo deja de dibujar el 3D.
-//   xvfb-run -a -s "-screen 0 1400x900x24" node pruebas/paneles.mjs <nave construida> [--veces 1] [--css "…"] [--foto f.png] [--traza f.json] [--tam 1280x720] [--que valvula,aviso…] [--quien 1] [--quieto 1]
+// sin tarjeta solo dice algo con --quieto, que a bordo deja de dibujar el 3D. Con --carga dice lo que cuesta ensayarlos: cuándo se puede embarcar.
+//   xvfb-run -a -s "-screen 0 1400x900x24" node pruebas/paneles.mjs <nave construida> [--veces 1] [--css "…"] [--foto f.png] [--traza f.json] [--tam 1280x720] [--que valvula,aviso…] [--quien 1] [--quieto 1] [--carga 1]
 // Tiene que ser un Chrome con ventana: el que va sin ella no pinta los paneles con la tarjeta. Los milisegundos son de una máquina sin tarjeta: solo valen
 // para comparar. Cada vez se abre un navegador nuevo, porque Chrome guarda estos programas en el disco.
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
@@ -56,10 +56,16 @@ for (let v = 0; v < VECES; v++) {
   try {
     const p = await (await b.newContext({ viewport: { width: W, height: H }, locale: 'es-ES' })).newPage(); if (!op.letras) await p.route(/googleapis|gstatic|malkevnia\.com/, r => r.abort());
     p.on('pageerror', e => console.log('   error de la página: ' + e.message.slice(0, 200))); await p.addInitScript(antes);
+    if (op.carga) await b.startTracing(p, { categories: CAT });
     await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?intro=0`, { waitUntil: 'load' });
     await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 90000 }); if (op.css) await p.addStyleTag({ content: op.css });
     await p.evaluate(() => Promise.race([window.Malkevnia.preparada, new Promise(r => setTimeout(r, 120000))]));
     const estreno = await p.evaluate(() => window.Malkevnia.reactor?.estrenada);
+    if (op.carga) {                                 // solo la carga: cuándo se puede embarcar y cuánto se va en programas de Chrome hasta entonces
+      const f = await p.evaluate(() => ({ lista: performance.now(), fases: window.Malkevnia.diagnostico.arranque.map(f => [f.fase.trim(), f.desde, f.ms]) })), sal = f.fases.find(x => x[0] === 'salas'); await p.waitForTimeout(1500);
+      const l = programas(JSON.parse((await b.stopTracing()).toString()).traceEvents);
+      console.log(`■ vez ${v + 1} · se puede embarcar a los ${(f.lista / 1000).toFixed(2)} s · la vuelta por las salas, ${Math.round(sal?.[2] ?? 0)} ms · Chrome prepara ${l.length} programas suyos en ${l.reduce((s, q) => s + q.ms, 0).toFixed(0)} ms · la sala, ${estreno ? 'estrenada' : 'sin estrenar'}`); continue;
+    }
     await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 60000 }); await p.waitForTimeout(4000);
     if (op.quieto) await p.evaluate(() => { const M = window.Malkevnia; M.setRender(() => { M.scene.updateMatrixWorld(); M.camera.updateMatrixWorld(); }); });
     await p.evaluate(() => { window.__tecla = (code, key) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, key, bubbles: true, cancelable: true })); }; });

@@ -21,23 +21,12 @@ jobs:
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
-      # la nave 1.9 construida está en la rama de las pruebas; lo que cambia en la 1.9.1, en la del hilo que mide la carga
+      # la nave 1.9.1 construida está en la rama de las pruebas; lo que cambia en la 1.9.2 y las salas anteriores, en temporal/
       - uses: actions/checkout@v7
         with:
-          ref: 640a4d01a9f39faed669ce7194f97500ba9aee6b
+          ref: a678e5b798090cc70b93cea105c7b66171e228ff
           path: nave
           sparse-checkout: web/modulos
-      - uses: actions/checkout@v7
-        with:
-          ref: 30fc6dff055c81aab412e88d44ef4fc6af3ffb76
-          path: trozos
-          sparse-checkout: carga
-      # la sala 1.3.0
-      - uses: actions/checkout@v7
-        with:
-          ref: a23593e1ae629e071c5cdf4216358ad8d84da2c9
-          path: anterior
-          sparse-checkout: modulos/sala-maquinas
       - uses: actions/setup-node@v7
         with:
           node-version: 22
