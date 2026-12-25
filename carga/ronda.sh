@@ -13,6 +13,10 @@
 #                    mira3   de tres en tres, vigilándolos. Chrome no guarda bien los que se vigilan: es solo para ver cuánto da
 #                  Con cuatro núcleos (3f56f13), final y k2 no ganan nada, y mira3 baja la primera visita un segundo y sube la segunda tres y medio.
 #
+#   carga/pocos    prueba, encima de carga/todo: de los quince sombreadores con luz se quedan diez. Los transparentes comparten el programa común con los
+#                  opacos (iluminacion/comun.js), y cuatro que solo usaba una pieza pasan también a él: el pósit de la Kallax y las toberas de la maqueta
+#                  (DoubleSide), el cristal de un carrete de la esclusa (era físico sin nada de físico), el visor del traje y las butacas del cine.
+#
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
 # Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
@@ -22,8 +26,7 @@ todo=$base+carga/todo
 con="--angle d3d11-warp --nivel ultra --punto"
 nave=$1
 medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
-cola=$todo+carga/cola
 case "$2" in
-  arranque-*) medir --caso "todo=$todo?intro=0" --caso "g3=$cola?intro=0&cola=g3" --caso "g4=$cola?intro=0&cola=g4" --veces 3 --visitas 2 ;;
-  intro) medir --caso "todo=$todo?intro=1" --caso "g3=$cola?intro=1&cola=g3" --veces 3 --visitas 1 ;;
+  arranque-*) medir --caso "todo=$todo?intro=0" --caso "pocos=$todo+carga/pocos?intro=0" --veces 4 --visitas 2 ;;
+  intro) medir --caso "todo=$todo?intro=1" --caso "pocos=$todo+carga/pocos?intro=1" --veces 3 --visitas 1 ;;
 esac
