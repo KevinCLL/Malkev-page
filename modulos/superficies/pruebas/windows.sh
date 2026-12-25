@@ -2,6 +2,7 @@
 # windows.sh <parte>: lo que mide .github/workflows/superficies-windows.yml en una máquina Windows de GitHub: cuatro hilos, sin tarjeta gráfica, con su Chrome y su Direct3D por software (WARP).
 # Allí los sombreadores se compilan con el compilador de Windows y le quitan el procesador a la página, que es lo que no se puede ver desde Linux. «antes» es la versión ANTES, «ahora», la de esta carpeta.
 #   cortina-1, cortina-2   la misma medida en dos máquinas (no todas van igual de deprisa): cuánto se para la cortina de carga      perfil   qué código hay detrás de cada parón
+#   traza                  qué tiene parado a cada hilo del navegador mientras la cortina no se mueve
 set -eu
 AQUI=$(cd "$(dirname "$0")" && pwd); ANTES=${ANTES:-38a276d27bafef505e9f220a59c086c0dec79f48}; cd "$AQUI/../../.."; W=${W:-w}; mkdir -p $W/test $W/cmp $W/modulos/superficies $W/modulos/planetas-procedurales $W/saco
 sacar() { git fetch -q ${CI:+--depth 1} origin "$1"; git archive FETCH_HEAD "$2" | tar -x -C $W/saco; }  # fuera de GitHub, sin --depth: dejaría cortada la historia de la copia
@@ -12,5 +13,6 @@ AHI=$(pwd -W 2>/dev/null || pwd); export DEPS="$AHI/node_modules/three/" PUERTO=
 A="seed=rocio&tipo=vergel&cal=alta&sonido=1"; B="seed=tizon&tipo=volcanico&cal=alta&sonido=1"
 case "$1" in
   cortina-*) VECES=${VECES:-5} node test/windows.mjs "$A" "$B" ;;
-  perfil) for v in antes ahora antes ahora; do MIN=60 node test/carga.mjs "$A&mod=/cmp/$v.js"; done ;;
+  perfil) for v in antes ahora antes ahora; do MIN=60 node test/carga.mjs "$A&mod=../../cmp/$v.js"; done ;;
+  traza) for v in ahora antes ahora; do echo "#### $v"; node test/traza.mjs "$A&mod=../../cmp/$v.js"; done ;;
 esac

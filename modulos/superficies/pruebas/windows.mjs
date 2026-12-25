@@ -1,14 +1,10 @@
 // windows.mjs "<query>"… : cuánto se para la cortina de carga al bajar a un planeta, alternando dos versiones de superficies.js en la misma máquina. Lo lanza windows.sh
-// CASOS = ficheros de /cmp/ que se comparan (antes,ahora) · VECES · ANGLE = d3d11-warp en Windows; sin él, el navegador de Linux con la compilación en paralelo encendida · DEPS y PUERTO, como en las demás
-// Sin tarjeta gráfica, dibujar tapa todo lo demás: se dibuja recortado a un píxel, así que cada sombreador se estrena de verdad y casi no cuesta (con ENTERO=1, sin recortar)
+// CASOS = ficheros de /cmp/ que se comparan (antes,ahora) · VECES · ANGLE = d3d11-warp en Windows · DEPS y PUERTO, como en las demás
 // Cada carga estrena navegador y perfil, así que ningún sombreador viene guardado de la anterior. Se cuentan los fotogramas de la cortina (lo que se ve) y un reloj de 4 ms (lo que la página tarda en volver a tener el procesador)
-import { createRequire } from 'node:module'; import fs from 'node:fs'; const require = createRequire(import.meta.url); const { chromium } = require('playwright'); const E = process.env, DEPS = E.DEPS, VECES = +(E.VECES || 4), CASOS = (E.CASOS || 'antes,ahora').split(',');
+import { lanzar } from './navegador.mjs'; const E = process.env, VECES = +(E.VECES || 4), CASOS = (E.CASOS || 'antes,ahora').split(',');
 const med = (a) => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2; }, todo = {};
 for (let v = 0; v < VECES; v++) for (const query of process.argv.slice(2)) for (const caso of v % 2 ? [...CASOS].reverse() : CASOS) {
-  const browser = await chromium.launch(E.ANGLE ? { channel: 'chrome', args: ['--use-angle=' + E.ANGLE, '--ignore-gpu-blocklist'] } : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-angle-features=enableParallelCompileAndLink'] }); const page = await browser.newPage({ viewport: { width: 160, height: 90 } }); page.on('pageerror', (e) => console.log('ERROR', caso, e.message.slice(0, 200)));
-  await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, (r) => { const rel = r.request().url().split('three@0.160.0/')[1]; r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(DEPS + rel) }); });
-  if (!E.ENTERO) await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, sc = P.scissor, quita = P.disable, dame = HTMLCanvasElement.prototype.getContext, ya = new WeakSet(); P.scissor = () => {}; P.disable = function (c) { if (c !== 3089) quita.call(this, c); };
-    HTMLCanvasElement.prototype.getContext = function (t, o) { const g = dame.call(this, t, o); if (t === 'webgl2' && g && !ya.has(g)) { ya.add(g); g.enable(3089); sc.call(g, 0, 0, 1, 1); } return g; }; });
+  const { browser, page } = await lanzar();
   try {
     await page.goto(`http://localhost:${E.PUERTO || 8790}/test/direct3d/juego.html?${query}&mod=/cmp/${caso}.js`); await page.waitForFunction(() => window.__pagina, null, { timeout: 60000 }); await page.mouse.click(80, 45); await page.waitForTimeout(500);
     const r = await page.evaluate(async () => { const fot = [], lat = [], F = []; let f = '', vivo = true; Object.defineProperty(window, '__fase', { configurable: true, get: () => f, set(v) { if (v !== f) F.push([performance.now(), v.replace('carga: ', '')]); f = v; } });

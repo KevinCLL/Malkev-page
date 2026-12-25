@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [cortina-1, cortina-2, perfil]
+        parte: [traza]
     defaults:
       run:
         shell: bash
