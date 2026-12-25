@@ -120,7 +120,7 @@ export function asegurarPosMundo(shader) {
 		vIlumPosMundo = ( modelMatrix * ilumP ).xyz;
 	}`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vIlumPosMundo;');
-  // Y el color por vértice, por lo mismo: en un canto fino salía negativo o disparado. En los dos lados o en ninguno: si solo lo lleva uno, no enlaza
+  // Y el color por vértice, por lo mismo: en un canto fino salía negativo o disparado. Si falta uno de los trozos es que otro parche ya los ha desplegado: se dejan como estén
   const lados = [['vertexShader', 'color_pars_vertex'], ['fragmentShader', 'color_pars_fragment']];
   if (lados.every(([s, t]) => shader[s].includes(`#include <${t}>`))) for (const [s, t] of lados) shader[s] = shader[s].replace(`#include <${t}>`, THREE.ShaderChunk[t].replaceAll('varying', 'centroid varying'));
 }
