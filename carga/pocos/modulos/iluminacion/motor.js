@@ -105,7 +105,7 @@ const LUZ = /* glsl */`
 			#endif
 		}
 		#ifdef ILUM_HOJA
-			iMate = 0.0; iFino = 0.0;
+			if ( ILUM_HOJA ) { iMate = 0.0; iFino = 0.0; }
 		#endif
 	#endif
 	// Las sombras se calculan antes, una por hueco: así no hay bucles anidados (Windows los compila fatal) y se
@@ -272,7 +272,7 @@ const LUZ_RAPIDA = /* glsl */`
 			if ( uReflPar.z > 0.5 && uReflPar.w > 0.5 && uMotor.y < 0.5 && iSala > 0 ) { iMate = smoothstep( 0.10, 0.42, material.roughness ); iFino = smoothstep( 0.05, 0.20, material.roughness ); }
 		#endif
 		#ifdef ILUM_HOJA
-			iMate = 0.0; iFino = 0.0;
+			if ( ILUM_HOJA ) { iMate = 0.0; iFino = 0.0; }
 		#endif
 	#endif
 	#ifdef ILUM_SOMBRAS
@@ -485,11 +485,11 @@ export function crearMotor(renderer, scene, camera, o = {}) {
     if (materiales.has(m)) return;
     if (admite(m)) {
       materiales.add(m);
-      const espejo = !!m.userData.ilumEspejo;
+      const raro = !!(m.userData.ilumEspejo || m.userData.ilumRaro);      // el suelo con espejo y los cuadros de mando, en el mismo programa (comun.js)
       parchear(m, 'motor', (shader) => {
         parche.call(m, shader);
         // familias: b (bajo), m (medio) y s (alto y ultra)
-        const f = est.familia, def = f === 'b' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 3\n' : f === 'm' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 4\n#define ILUM_SOMBRAS\n#define ILUM_FOTOS\n' : '#define ILUM_SOMBRAS\n' + (espejo ? '#define ILUM_PLANAR\n' : '');
+        const f = est.familia, def = f === 'b' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 3\n' : f === 'm' ? '#define ILUM_RAPIDO\n#define ILUM_LUCES 4\n#define ILUM_SOMBRAS\n#define ILUM_FOTOS\n' : '#define ILUM_SOMBRAS\n' + (raro ? '#define ILUM_PLANAR\n' : '');
         shader.fragmentShader = tras(tras(shader.fragmentShader, '#include <lights_fragment_begin>', '#include <lights_fragment_maps>', f === 's' ? LUZ : LUZ_RAPIDA), '#include <aomap_fragment>', FIN_LUZ, OCLUSION)
           .replace('#include <lights_pars_begin>', def + PARS + (f === 's' ? '' : PARS_RAPIDO) + (f === 'b' ? '' : SOMBRAS) + '#include <lights_pars_begin>')
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
@@ -505,7 +505,7 @@ export function crearMotor(renderer, scene, camera, o = {}) {
 	#if defined( RE_Direct ) && ( defined( OPAQUE ) || defined( ILUM_OPACO ) )
 		if ( uMotor.y < 0.5 && ILUM_OPACO && linearToOutputTexel( vec4( 0.5 ) ).r > 0.6 ) gl_FragColor.rgb = gl_FragColor.rgb * uTonoGana + uTonoSube;
 	#endif`);
-      }, () => 'motor:' + est.familia + (espejo && est.familia === 's' ? 'e' : ''), { vale: () => !espejo || est.familia !== 's' });      // el suelo con espejo, a su aire: es uno solo
+      }, () => 'motor:' + est.familia + (raro && est.familia === 's' ? 'e' : ''), {});
       if (est.juntos) juntar(m);
     } else if (esBrillo(m)) {
       materiales.add(m);

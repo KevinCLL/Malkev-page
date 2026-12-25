@@ -13,9 +13,13 @@
 #                    mira3   de tres en tres, vigilándolos. Chrome no guarda bien los que se vigilan: es solo para ver cuánto da
 #                  Con cuatro núcleos (3f56f13), final y k2 no ganan nada, y mira3 baja la primera visita un segundo y sube la segunda tres y medio.
 #
-#   carga/pocos    prueba, encima de carga/todo: de los quince sombreadores con luz se quedan diez. Los transparentes comparten el programa común con los
-#                  opacos (iluminacion/comun.js), y cuatro que solo usaba una pieza pasan también a él: el pósit de la Kallax y las toberas de la maqueta
-#                  (DoubleSide), el cristal de un carrete de la esclusa (era físico sin nada de físico), el visor del traje y las butacas del cine.
+#   carga/pocos    prueba, encima de carga/todo: de los quince sombreadores con luz se quedan seis. Los transparentes comparten el programa común con los
+#                  opacos (iluminacion/comun.js), y pasan también a él el pósit de la Kallax y las toberas de la maqueta (DoubleSide), el cristal de un
+#                  carrete de la esclusa (era físico sin nada de físico), el visor del traje, las butacas del cine, las lunas de las ventanas y los libros.
+#                  El suelo que refleja y los cuadros de mando van juntos en otro, y los dos de la sala de máquinas son uno.
+#                  Con diez (d7d81ee), la primera visita baja entre 1,2 y 1,7 s y volver a entrar tarda lo mismo.
+#   carga/valla    prueba, encima de carga/pocos: la geometría no se manda a la tarjeta hasta que ha contestado a lo último que se le pidió. Con diez
+#                  sombreadores, en tres de ocho primeras visitas la página se paraba en ese envío entre 0,2 y 0,9 s.
 #
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
@@ -27,6 +31,6 @@ con="--angle d3d11-warp --nivel ultra --punto"
 nave=$1
 medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
 case "$2" in
-  arranque-*) medir --caso "todo=$todo?intro=0" --caso "pocos=$todo+carga/pocos?intro=0" --veces 4 --visitas 2 ;;
-  intro) medir --caso "todo=$todo?intro=1" --caso "pocos=$todo+carga/pocos?intro=1" --veces 3 --visitas 1 ;;
+  arranque-*) medir --caso "todo=$todo?intro=0" --caso "pocos=$todo+carga/pocos?intro=0" --caso "valla=$todo+carga/pocos+carga/valla?intro=0" --veces 4 --visitas 2 ;;
+  intro) medir --caso "todo=$todo?intro=1" --caso "valla=$todo+carga/pocos+carga/valla?intro=1" --veces 4 --visitas 1 ;;
 esac

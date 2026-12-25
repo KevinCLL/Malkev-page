@@ -275,9 +275,11 @@ export function init(opts = {}) {
   let ranAt = -1e9, drawAcc = 1;   // último update() (en ms) y tiempo desde la última vez que se pintó la pantalla
 
   /* ---- materiales ---- */
+  // Terciopelo. El brillo al sesgo lo pone la iluminación de la nave (su tipo «terciopelo»), con el mismo programa que el resto de los muebles.
+  const tela = (color, roughness) => { const m = new THREE.MeshStandardMaterial({ color, roughness }); m.userData.ilumTipo = 'terciopelo'; m.userData.ilumOpc = { terciopelo: 1, normal: 0.8 }; return m; };
   const M = {
-    velvet: track(new THREE.MeshStandardMaterial({ color: 0x4d3080, roughness: 0.85 })),
-    curtain: track(new THREE.MeshStandardMaterial({ color: 0x341c62, roughness: 0.9 })),
+    velvet: track(tela(0x5b3a96, 0.85)),
+    curtain: track(tela(0x452a80, 0.9)),
     dark: track(new THREE.MeshStandardMaterial({ color: 0x0d0918, roughness: 0.8, metalness: 0.3 })),
     metal: track(new THREE.MeshStandardMaterial({ color: 0x2a2440, roughness: 0.35, metalness: 0.8 })),
     black: track(new THREE.MeshStandardMaterial({ color: 0x030207, roughness: 1 })),

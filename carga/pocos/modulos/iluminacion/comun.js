@@ -6,10 +6,14 @@
 // cada uno usa de verdad lo dice un uniform. Three ve la misma clave y compila uno.
 //
 //   uQue    x mapeo de la biblioteca · y su mapa de lo que brilla · z marco de puerta
-//   uQue2   x colores de vértice · y caras planas · z opaco
+//   uQue2   x colores de vértice · y caras planas · z opaco · w luna de ventana (1 / índice de refracción)
+//   uLibro  solo en los que van con instancias: qué cara de los libros de la biblioteca es (1 portada · 2 lomo · 3 cantos)
 //
-// Quedan aparte los físicos, los cristales, los cuadros de instrumentos, el suelo con espejo, los que traen otros mapas y los que lleguen con
-// el parche de otro módulo (su GLSL cuenta con lo que el material tenía). `material.userData.ilumAparte = true` deja fuera uno cualquiera.
+// Hay una segunda versión, para lo raro: lleva además el espejo del suelo y el dibujo de los cuadros de mando, que son caros y usan muy pocos.
+//
+// Quedan aparte los físicos, los cristales gruesos, los que traen otros mapas y los que lleguen con el parche de otro módulo (su GLSL cuenta con
+// lo que el material tenía), salvo que digan en `userData.ilumComun = { que, que2, u }` con qué piezas de aquí se hace lo mismo: es lo que hacen
+// los libros. `material.userData.ilumAparte = true` deja fuera uno cualquiera.
 //
 // El material sigue siendo el de siempre para quien lo creó: puede cambiarle el mapa, el color o el brillo, y `clone()` da una copia limpia.
 import * as THREE from 'three';
@@ -18,12 +22,13 @@ import { TROZOS as T, detalleActual } from './materiales.js';
 
 const OTROS_MAPAS = ['normalMap', 'bumpMap', 'displacementMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap', 'lightMap', 'envMap'];
 const cabe = m => m.type === 'MeshStandardMaterial' && !m.userData.ilumAparte && m.side !== THREE.BackSide && !(m.alphaTest > 0) && !m.alphaHash && !m.dithering && !m.premultipliedAlpha
-  && m.toneMapped !== false && !OTROS_MAPAS.some(k => m[k]) && Object.keys(m.defines || {}).every(k => k === 'STANDARD') && !conParcheAjeno(m);
+  && m.toneMapped !== false && !OTROS_MAPAS.some(k => m[k]) && Object.keys(m.defines || {}).every(k => k === 'STANDARD') && (m.userData.ilumComun || !conParcheAjeno(m));
+const esRaro = m => !!(m.userData.ilumEspejo || m.userData.ilumRaro);
 
 // lo que vale cada uniform en un material que no lo usa
 const NADA = {
   uMapeo: new THREE.Vector4(1, 1, 0, 0), uMapeo2: new THREE.Vector4(1, 0, 0, 1), uMetalVisto: new THREE.Color(1, 1, 1), uVelo: 0, uMarco: new THREE.Vector4(0, 1, 0, 0),
-  uMapA: BLANCO, uMapB: BLANCO, uMapE: BLANCO,
+  uMapA: BLANCO, uMapB: BLANCO, uMapE: BLANCO, uInst: new THREE.Vector2(0, 0), uLibro: 0,
 };
 const DEL_FONDO = '( uMarco.x < 1.0 ? vDibP.x : vDibP.z )';
 
@@ -36,6 +41,26 @@ const mapeo = detalle => '#include <normal_fragment_maps>' + T.FRAG_OCL + `
 	if ( uQue.y > 0.5 ) ${T.fragEmisivo(detalle)}
 	}`;
 
+// Una luna de ventana solo deja ver lo que refleja, y más cuanto más de lado se mira. Los opacos salen con la transparencia a 1, como los deja Three.
+const LUNA = /* glsl */`
+	if ( uQue2.w > 0.0 ) {
+		float nv = saturate( abs( dot( geometryNormal, geometryViewDir ) ) ), f0 = pow2( ( 1.0 - uQue2.w ) / ( 1.0 + uQue2.w ) ), alfa = diffuseColor.a;
+		outgoingLight = totalSpecular + ( totalDiffuse + totalEmissiveRadiance ) * alfa;
+		diffuseColor.a = min( 1.0, alfa + ( f0 + ( 1.0 - f0 ) * pow( 1.0 - nv, 5.0 ) ) * ( 1.0 - alfa ) );
+	}
+	if ( uQue2.z > 0.5 ) diffuseColor.a = 1.0;`;
+// Cada libro es una caja que trae en sus atributos el trozo del atlas que le toca a cada cara (libreria-3d.js)
+const LIBRO_PARS = /* glsl */`
+#ifdef USE_INSTANCING
+	attribute vec4 aLomo, aBanda, aPortada; uniform float uLibro;
+#endif`;
+const LIBRO = /* glsl */`
+#ifdef USE_INSTANCING
+	if ( uLibro > 2.5 ) vMapUv = vec2( uv.x * length( instanceMatrix[ 0 ].xyz ) / 0.05, uv.y );
+	else if ( uLibro > 1.5 ) { vec4 r = normal.z > 0.5 ? aLomo : aBanda; vMapUv = mix( r.xy, r.zw, uv ); }
+	else if ( uLibro > 0.5 ) vMapUv = mix( aPortada.xy, aPortada.zw, uv );
+#endif`;
+
 /**
  * Pasa un material al programa común, si cabe. Lo llama el motor cuando ya le ha puesto su parche, y otra vez si cambia el nivel. Devuelve
  * true si está dentro.
@@ -45,7 +70,7 @@ export function juntar(m) {
   const r = registroDe(m), entra = () => cabe(m) && [...r.parches.values()].every(({ datos: d }) => d && (!d.vale || d.vale()));
   if (r?.comun) { r.comun.alDia(); return !!r.comun; }
   if (!r || !entra()) return false;
-  const traia = { color: m.vertexColors, planas: m.flatShading, opaco: false }, uQue = new THREE.Vector3(), uQue2 = new THREE.Vector3(); let de = {};
+  const traia = { color: m.vertexColors, planas: m.flatShading, opaco: false }, uQue = new THREE.Vector3(), uQue2 = new THREE.Vector4(); let de = {};
   // Los uniforms son siempre los mismos objetos: al vestir un material que ya está compilado solo cambian de valor.
   const u = { uQue: { value: uQue }, uQue2: { value: uQue2 } };
   for (const k in NADA) u[k] = { get value() { const q = de[k]; return q ? q.value : NADA[k]; } };
@@ -61,30 +86,30 @@ export function juntar(m) {
     /** Lo que encienden los parches que lleve ahora. Si llega uno que el programa común no conoce, el material vuelve a tener el suyo. */
     alDia() {
       if (!entra()) return c.soltar();
-      uQue.set(0, 0, 0); de = {};
-      for (const { datos: d } of r.parches.values()) { for (const k in d.que) uQue[k] = d.que[k]; Object.assign(de, d.u); }
+      uQue.set(0, 0, 0); uQue2.w = 0; de = {};
+      for (const d of [m.userData.ilumComun, ...[...r.parches.values()].map(p => p.datos)]) if (d) { Object.assign(uQue, d.que); Object.assign(uQue2, d.que2); Object.assign(de, d.u); }
     },
     juntar() {
       if (r.comun || !entra()) return;
-      traia.color = m.vertexColors; traia.planas = m.flatShading; uQue2.set(traia.color ? 1 : 0, traia.planas ? 1 : 0, 0); mezclar();
+      traia.color = m.vertexColors; traia.planas = m.flatShading; uQue2.set(traia.color ? 1 : 0, traia.planas ? 1 : 0, 0, 0); mezclar();
       m.map ||= BLANCO; m.emissiveMap ||= BLANCO; m.vertexColors = true; m.flatShading = false;
       m.clone = function () { const k = Object.getPrototypeOf(m).clone.call(m); limpiar(k, traia); return k; };
       r.comun = c; c.alDia(); m.needsUpdate = true;
     },
     // Three guarda los programas de cada material y solo escribe los uniforms al compilar: si no se sueltan, al volver a uno viejo usaría los del otro
     soltar() { if (r.comun !== c) return; r.comun = null; delete m.clone; limpiar(m, traia); m.dispose(); m.needsUpdate = true; },
-    clave: () => { mezclar(); return 'comun' + detalleActual() + '|' + r.parches.get('motor').clave(m); },
+    clave: () => { mezclar(); return (esRaro(m) ? 'comunR' : 'comun') + detalleActual() + '|' + r.parches.get('motor').clave(m); },
     escribir(shader, renderer) {
-      const d = detalleActual();
-      Object.assign(shader.uniforms, u);
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uQue2;' + T.VERT_PARS + '\nuniform vec3 uQue; uniform vec4 uMarco; varying float vIlumMarco;').replace('#include <color_vertex>', COLOR).replace('#include <project_vertex>', `#include <project_vertex>
+      const d = detalleActual(), raro = esRaro(m);
+      Object.assign(shader.uniforms, u); shader.uniforms.uTiempoD = T.tiempo;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uQue2;' + T.VERT_PARS + '\nuniform vec3 uQue; uniform vec4 uMarco; varying float vIlumMarco;' + LIBRO_PARS).replace('#include <uv_vertex>', '#include <uv_vertex>' + LIBRO).replace('#include <color_vertex>', COLOR).replace('#include <project_vertex>', `#include <project_vertex>
 	vIlumMarco = uMarco.x < 1.0 ? position.x : position.z; vIlumUVW = vec3( 0.0 ); vIlumPN = vec3( 0.0, 1.0, 0.0 );
 	if ( uQue.x > 0.5 )${T.VERT}`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', CARAS).replace('#include <normal_fragment_maps>', mapeo(d))
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n	if ( uQue.z > 0.5 )' + T.MARCO.replace(DEL_FONDO, 'vIlumMarco'))
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n	if ( uQue.z > 0.5 )' + T.MARCO.replace(DEL_FONDO, 'vIlumMarco') + (raro ? '\n	if ( uInst.x > 0.0 )' + T.INST : ''))
         .replace('#include <transmission_fragment>', '#include <transmission_fragment>\n	if ( uVelo > 0.0 )' + T.FRAG_VELO)
-        .replace('#include <opaque_fragment>', '	if ( uQue2.z > 0.5 ) diffuseColor.a = 1.0;\n	#include <opaque_fragment>')
-        .replace('#include <common>', `#include <common>\nuniform vec3 uQue2; uniform vec3 uQue; uniform float uVelo; varying float vIlumMarco;\n${T.MARCO_PARS}\n#define ILUM_OPACO ( uQue2.z > 0.5 )\n#define ILUM_EMI\n#define ILUM_DETALLE ${d}` + T.FRAG_PARS);
+        .replace('#include <opaque_fragment>', LUNA + '\n	#include <opaque_fragment>')
+        .replace('#include <common>', `#include <common>\nuniform vec4 uQue2; uniform vec3 uQue; uniform float uVelo; varying float vIlumMarco;\n${T.MARCO_PARS}\n#define ILUM_OPACO ( uQue2.z > 0.5 )\n#define ILUM_HOJA ( uQue2.w > 0.0 )\n#define ILUM_EMI\n#define ILUM_DETALLE ${d}` + T.FRAG_PARS + (raro ? '\n#define vDibUv vMapUv\nuniform float uTiempoD;' + T.INST_PARS : ''));
       r.parches.get('motor').fn(shader, renderer, m);
     },
   };
