@@ -185,6 +185,22 @@ document.addEventListener('astro:before-swap', (e) => {
   };
 });
 
+const suyas = new Set(salas.filter((s) => s.nave !== undefined).map((s) => s.ruta));
+/**
+ * Al salir a una página sin nave se duerme ya, sin esperar al cambio: antes de hacerlo, el navegador trae la página nueva y le saca una foto a la de
+ * ahora, y todo eso aguarda a los fotogramas de la nave. Sin tarjeta gráfica, «atrás» tardaba más de cinco segundos.
+ */
+document.addEventListener('astro:before-preparation', (e) => {
+  const nave = obediente();
+  if (!nave || suyas.has(e.to.pathname)) return;
+  nave.dormir(true);
+  // Si se arrepiente por el camino, o el enlace era de un PDF y no de una página de la web, la nave sigue a la vista.
+  const despertar = () => { if (nave === obediente() && !caja()!.hasAttribute('data-dormida')) nave.dormir(false); };
+  e.signal.addEventListener('abort', despertar);
+  const traer = e.loader;
+  e.loader = async () => { await traer(); if (e.defaultPrevented) despertar(); };
+});
+
 function llegar() {
   const viva = caja();
   pedido = viva?.hasAttribute('data-dormida') ? undefined : viva?.dataset.nave;
@@ -208,7 +224,6 @@ addEventListener('hashchange', () => {
 
 /* ---------- cargarla antes de que la pidan ---------- */
 
-const suyas = new Set(salas.filter((s) => s.nave !== undefined).map((s) => s.ruta));
 let adelantada = false;
 
 /** La nave empieza a cargarse dormida, detrás de la página que se está viendo. En las de un módulo suelto no: ya hay un mundo en marcha. */
