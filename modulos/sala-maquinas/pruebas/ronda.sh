@@ -9,4 +9,5 @@ tar xzf temporal/nave-1.9.2.tgz
 (cd $sala && sh herramientas/empaquetar.sh ../../rama/modulos/sala-maquinas)
 grep -q 'pintarEnsayo' rama/$sala/interfaz.js; test -f cambios/unificada/muestrario.js
 nave=nave/web/modulos/nave-unificada
-node $sala/pruebas/hilos.mjs "$nave+cambios+rama" --veces 4 --three $three | tee medidas/hilos.txt
+node $sala/pruebas/hilos.mjs "$nave+cambios+rama" --veces 2 --three $three | tee medidas/hilos.txt
+for i in 1 2; do node $sala/pruebas/traza.mjs "$nave+cambios+rama" --three $three | tee medidas/traza-$i.txt | cut -c1-300 | head -60; done

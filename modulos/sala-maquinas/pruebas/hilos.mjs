@@ -4,20 +4,11 @@
 //   node pruebas/hilos.mjs <carpeta de la nave[+encima…]> [--veces 1] [--nivel ultra] [--hasta sombreadores] [--tarde 400] [--three <carpeta>]
 //
 // Los tiempos salen del reloj de cada hilo, así que valen aunque la página esté parada. Dibuja recortado a un píxel, como las demás pruebas de carga.
-import http from 'node:http';
-import { readFileSync, statSync } from 'node:fs';
-import { join, normalize, extname } from 'node:path';
-import { abrir, WINDOWS } from './navegador.mjs';
+import { abrir, servir, WINDOWS } from './navegador.mjs';
 
 const a = process.argv.slice(2), op = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : a[i + 1]; };
-const carpetas = a[0].split('+').reverse(), veces = +op('veces', 1), hasta = op('hasta', 'sombreadores'), three = op('three', ''), TARDE = +op('tarde', 400);
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
-const S = http.createServer((q, r) => {
-  let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
-  for (const d of carpetas) { const f = join(d, normalize(p).replace(/^(\.\.[/\\])+/, '')); if (statSync(f, { throwIfNoEntry: false })?.isFile()) { const b = readFileSync(f); r.writeHead(200, { 'content-type': TIPOS[extname(f).toLowerCase()] || 'application/octet-stream', 'content-length': b.length, 'cache-control': 'no-store' }); return r.end(b); } }
-  r.writeHead(404); r.end();
-});
-await new Promise(ok => S.listen(0, '127.0.0.1', ok));
+const veces = +op('veces', 1), hasta = op('hasta', 'sombreadores'), three = op('three', ''), TARDE = +op('tarde', 400);
+const S = await servir(a[0].split('+'), { three });
 
 function espiar({ nivel, windows }) {
   try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
@@ -51,9 +42,8 @@ function espiar({ nivel, windows }) {
 
 for (let v = 0; v < veces; v++) {
   const nav = await abrir(), page = await (await nav.newContext({ viewport: { width: 640, height: 360 }, locale: 'es-ES' })).newPage(); page.on('pageerror', e => console.log('ERROR', e.message.slice(0, 200)));
-  if (three) await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => r.fulfill({ path: join(three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
   await page.addInitScript(() => performance.setResourceTimingBufferSize(4000)); await page.addInitScript(espiar, { nivel: op('nivel', 'ultra'), windows: WINDOWS });
-  await page.goto(`http://127.0.0.1:${S.address().port}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120000 });
+  await page.goto(`${S.url}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120000 });
   await page.waitForFunction(h => window.Malkevnia?.diagnostico?.arranque?.some(f => f.fase.trim() === h), hasta, { timeout: 400000, polling: 100 });
   const r = await page.evaluate(async () => {
     const T = window.__testigos, pulso = await T.pedir();
@@ -73,4 +63,4 @@ for (let v = 0; v < veces; v++) {
   console.log(`FICHEROS que tardan más de ${TARDE} ms (${tarde.length})`); for (const x of tarde.slice(0, 25)) console.log(`${s(x[1])} →${s(x[2])}   ${x[3]} ${x[0].slice(0, 110)}`);
   console.log('FASES'); for (const f of r.fases.filter(f => f.ms > 0).sort((x, y) => x.desde + x.ms - y.desde - y.ms).slice(-9)) console.log(`${s(f.desde)} →${s(f.desde + f.ms)}   ${f.fase}`);
 }
-S.close();
+S.cerrar();

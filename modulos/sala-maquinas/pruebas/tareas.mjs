@@ -9,25 +9,15 @@
 // --hilos: cuándo nace cada hilo auxiliar, cuándo contesta por primera vez y cuándo por última, y de qué fichero es; y las marcas (performance.mark) de la página
 // --lento: lo que tarda en ponerse el hilo de fuera.js, para ver qué hace la sala en una máquina ahogada
 // Dibuja recortado a un píxel, para que pintar por software no tape lo demás, y con la compilación en paralelo encendida, como en Windows.
-import http from 'node:http';
-import { readFileSync, statSync } from 'node:fs';
-import { join, normalize, extname } from 'node:path';
-import { abrir, WINDOWS } from './navegador.mjs';
+import { abrir, servir, WINDOWS } from './navegador.mjs';
 
 const a = process.argv.slice(2), op = (n, d) => { const i = a.indexOf('--' + n); return i < 0 ? d : a[i + 1]; };
 const nave = a[0], encima = a.flatMap((x, i) => (x === '--encima' ? [a[i + 1]] : [])), min = +op('min', 40), de = op('de', ''), three = op('three', '');
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
-const S = http.createServer((q, r) => {
-  let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
-  for (const d of [...encima].reverse().concat(nave)) { const f = join(d, normalize(p).replace(/^(\.\.[/\\])+/, '')); if (statSync(f, { throwIfNoEntry: false })?.isFile()) { const b = readFileSync(f); r.writeHead(200, { 'content-type': TIPOS[extname(f).toLowerCase()] || 'application/octet-stream', 'content-length': b.length, 'cache-control': 'no-store' }); return r.end(b); } }
-  r.writeHead(404); r.end();
-});
-await new Promise(ok => S.listen(0, '127.0.0.1', ok));
+const S = await servir([nave, ...encima], { three });
 
 const nav = await abrir();
 const ctx = await nav.newContext({ viewport: { width: 640, height: 360 }, locale: 'es-ES' }), page = await ctx.newPage(), fallos = [];
 page.on('pageerror', e => fallos.push(e.message.slice(0, 200)));
-if (three) await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', r => r.fulfill({ path: join(three, new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', '')), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }));
 await page.addInitScript(({ nivel, windows }) => {
   try { localStorage.setItem('malkevnia.rendimiento.v1', JSON.stringify({ preset: nivel, dinamica: false })); } catch { /* sin almacén */ }
   const P = WebGL2RenderingContext.prototype, { enable, disable, scissor, getParameter } = P, TIJERA = 0x0c11, vistos = new WeakSet();
@@ -50,10 +40,10 @@ if (op('lento', '')) await page.addInitScript(ms => { const { postMessage } = Wo
 const cdp = await nav.newBrowserCDPSession(), ev = [];
 cdp.on('Tracing.dataCollected', d => { for (const e of d.value) if (e.name === 'RunTask' ? e.dur > min * 1000 : /^Profile|^thread_name$|^navigationStart$/.test(e.name)) ev.push(e); });
 await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing', '__metadata'] } });
-await page.goto(`http://127.0.0.1:${S.address().port}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120000 });
+await page.goto(`${S.url}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120000 });
 const hasta = op('hasta', 'lista'); await page.waitForFunction(h => window.Malkevnia?.diagnostico?.arranque?.some(f => f.fase.trim() === h), hasta, { timeout: 600000, polling: 200 });
 const res = await page.evaluate(() => { return { arranque: window.Malkevnia.diagnostico?.arranque, version: window.Malkevnia.unificada, lista: performance.now(), adelanto: window.Malkevnia.adelanto?.res?.tandas, hilos: window.__hilos || [], marcas: performance.getEntriesByType('mark').map(m => [m.name, m.startTime]) }; });
-const fin = new Promise(ok => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await fin; await nav.close(); S.close();
+const fin = new Promise(ok => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await fin; await nav.close(); S.cerrar();
 
 /* ---------- a quién pertenece cada muestra ---------- */
 const nav0 = ev.filter(e => e.name === 'navigationStart' && /127\.0\.0\.1/.test(e.args?.data?.documentLoaderURL || '')).pop(), pid = nav0.pid;
