@@ -87,6 +87,11 @@ ratos. En las visitas siguientes eso no se nota, así que a quien ya ha embarcad
 abrir la portada; si abre tres seguidas sin embarcar, se vuelve a esperar al ratón. Con el dedo, en
 un equipo justo o si el navegador pide ahorrar datos, se carga al entrar.
 
+A quien ya ha embarcado alguna vez también se le ahorra pulsar EMBARCAR: le vale el clic con el que
+elige la sala. El navegador lo recuerda unos segundos, y sin él no dejaría capturar el ratón, así que
+si la nave no está lista a tiempo queda el botón. También queda al abrir la página por su dirección o
+al volver a ella con «atrás».
+
 Dormida ocupa memoria, así que a los 20 minutos se suelta. En pantallas táctiles, a los 3, y también al
 entrar en `/planetas` o en `/museos`, que son otra escena 3D.
 

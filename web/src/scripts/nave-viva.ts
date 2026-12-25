@@ -4,7 +4,8 @@
  * Cargarla cuesta de 10 a 17 segundos, así que se hace una vez por visita. La web cambia de página sin tirar el
  * documento (el ClientRouter del layout) y el iframe de la nave (#nave-viva) se queda en él: al salir a la portada o a
  * leer una entrada se duerme, y al volver a cualquier sala se despierta y va allí. Y empieza a cargarse, dormida, en
- * cuanto parece que se va a entrar en ella: a quien ya ha embarcado otras veces, nada más abrir la portada.
+ * cuanto parece que se va a entrar en ella. A quien ya ha embarcado otras veces, nada más abrir la portada, y el clic
+ * con el que elige la sala lo deja ya dentro.
  *
  * Con la nave a la vista, la dirección y el título siguen al visitante: si recarga o comparte la página, se abre en el
  * mismo sitio.
@@ -20,6 +21,8 @@ interface Malkevnia {
   dormir(si: boolean): void;
   /** Está desde que la nave termina de montarse, también en las builds que no traen lo de arriba. */
   modos: unknown;
+  /** Desde que avisa de `loaded`; se cumple cuando ya se puede embarcar. */
+  preparada?: Promise<unknown>;
 }
 type Ventana = Window & typeof globalThis & { Malkevnia?: Partial<Malkevnia> };
 
@@ -106,6 +109,40 @@ async function ir(nave: Malkevnia, enlace: string) {
   yendo = undefined;
   if (enlace === 'plano' && visita.aBordo) seguir(enlace); // se abre encima de donde se esté, y la nave no avisa
   else mostrar();
+  embarcar();
+}
+
+/** Si a esta página se ha llegado eligiéndola en otra de la web. */
+let elegida = false;
+/**
+ * A quien ya conoce la nave no se le pide que pulse EMBARCAR: vale el clic con el que ha elegido la sala. Al navegador le dura unos segundos,
+ * y sin él no dejaría capturar el ratón: si la nave no está lista a tiempo, se queda el botón.
+ */
+async function embarcar() {
+  const dentro = ventana();
+  if (!elegida || visita.aBordo || pases() === null || !dentro?.Malkevnia?.preparada) return;
+  await dentro.Malkevnia.preparada;
+  const boton = dentro.document.getElementById('go');
+  if (!elegida || pedido === undefined || !dentro.navigator.userActivation?.isActive || !boton || boton.closest('[hidden]')) return;
+  if (pedido && pedido !== 'plano') apagar(dentro.document);
+  boton.click();
+}
+
+let encender = () => {};
+/** En negro hasta estar en el sitio, como hace la nave al ir de uno a otro (unificada/ir.js). Si no, se ve un momento el puente, que es donde se embarca. */
+function apagar({ documentElement: raiz }: Document) {
+  const cortina = raiz.querySelector<HTMLElement>('#fade');
+  if (!cortina) return;
+  cortina.style.transition = 'none'; // de golpe, sin su fundido
+  raiz.classList.add('mk-negro');
+  cortina.getBoundingClientRect();
+  cortina.style.transition = '';
+  const tope = setTimeout(() => encender(), 3000); // si no ha podido ir, que se vea dónde está
+  encender = () => {
+    encender = () => {}; // una vez: después, el negro que haya es de la nave
+    clearTimeout(tope);
+    raiz.classList.remove('mk-negro');
+  };
 }
 
 /** Al sitio que pide la página, o apuntado para cuando pueda atender. */
@@ -130,6 +167,7 @@ document.addEventListener('astro:before-swap', (e) => {
   const sobra = TACTIL && e.newDocument.querySelector('iframe.suelto');
   const nave = sobra ? null : obediente();
   const seQueda = !!nave || (!sobra && naciendo());
+  elegida = e.navigationType !== 'traverse';
   e.swap = () => {
     pedido = undefined; // la dirección todavía es la de antes: no se toca hasta llegar()
     swapFunctions.deselectScripts(e.newDocument);
@@ -201,13 +239,17 @@ async function adelantar() {
 }
 
 const PASES = 'malkevnia.pases';
-/** En cuántas portadas más se le adelanta la nave a este visitante: en tres, desde la última vez que embarcó. Quien solo viene a leer deja de cargarla. */
+/**
+ * En cuántas portadas más se le adelanta la nave a este visitante: en tres, desde la última vez que embarcó. Quien solo viene a leer deja de
+ * cargarla. `null` si no ha embarcado nunca.
+ */
 function pases(n?: number) {
   try {
     if (n !== undefined) localStorage.setItem(PASES, String(n));
-    return Number(localStorage.getItem(PASES));
+    const quedan = localStorage.getItem(PASES);
+    return quedan === null ? null : Number(quedan);
   } catch {
-    return 0; // sin almacenamiento es siempre la primera vez
+    return null; // sin almacenamiento es siempre la primera vez
   }
 }
 
@@ -253,6 +295,7 @@ function mostrar() {
 }
 
 function seguir(sitio: string, enlace = paginas.has(sitio) ? '' : `#${sitio}`) {
+  if (sitio !== 'sala=puente') encender();
   const { ruta, nombre } = paginas.get(sitio) ?? general;
   // Si ha llegado a lo que pedía la dirección, se queda como está.
   visita.donde = sitio === pedido && location.href === entrada ? direccion() : ruta + enlace;
@@ -278,6 +321,7 @@ addEventListener('message', ({ origin, source, data }) => {
   if (origin !== location.origin || !source || source !== ventana() || data?.fuente !== 'malkevnia') return;
   escucharEnlaces(ventana()!.document);
   const { evento, detalle } = data;
+  if (evento === 'loaded') embarcar();
   if (evento === 'room') visita.sala = detalle.id; // a la última que ha pisado se vuelve de cada viaje
   if (evento === 'start') {
     visita.aBordo = true; // antes de embarcar la nave ya está en marcha, con el visitante en el puente
