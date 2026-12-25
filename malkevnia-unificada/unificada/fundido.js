@@ -32,7 +32,9 @@ let yendose = () => {};
  */
 export async function abrirSobre(caja, viaje) {
   const f = document.getElementById('fade'), seVa = new Promise(r => { yendose = () => r(true); });
-  if (await Promise.race([seVa, ensayarPaneles(caja, viaje).catch(e => console.warn('paneles', e))]) !== true && f) f.style.opacity = 0;
+  if (await Promise.race([seVa, ensayarPaneles(caja, viaje).catch(e => console.warn('paneles', e))]) === true) return;
+  if (f) f.style.opacity = 0;
+  dispatchEvent(new Event('malkevnia:cortina'));   // si se veía la pantalla de carga, se va ahora (modulos/intro/montaje.js, en PARCHES)
 }
 
 export function ponerFundido() { window.MALKEVNIA_FUNDIDO = { oscurecer, aNegro, abrirSobre }; }

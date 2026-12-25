@@ -227,6 +227,17 @@ PARCHES = [
     # El panel se abría desplazado hasta su botón de cerrar: en un móvil tumbado empezaba por la mitad del texto.
     ('index.html', "mobileCtl?.setEnabled(false); $('pClose').focus();\n", "mobileCtl?.setEnabled(false); $('panel').scrollTop = 0; $('pClose').focus({ preventScroll: true });\n",
      'los paneles de la nave se abren por el principio'),
+    # La pantalla de carga de un viaje sale a los 0,9 s y se iba con el viaje listo, pero aún falta ensayar sus paneles, en negro (paneles.js): salía como
+    # un destello entre dos negros. Si no ha llegado a verse, ya no sale; si se ve, se queda hasta que se abre la cortina (`malkevnia:cortina`, fundido.js).
+    ('modulos/intro/montaje.js', """  const offListo = M.bus.on('modeready', () => cerrar());
+  return () => { offModo?.(); offListo?.(); cerrar(0); };""",
+     """  const offListo = M.bus.on('modeready', () => { if (carga && getComputedStyle(carga.el).visibility === 'hidden') cerrar(0); });
+  const alAbrir = () => cerrar(); addEventListener('malkevnia:cortina', alAbrir);
+  return () => { offModo?.(); offListo?.(); removeEventListener('malkevnia:cortina', alAbrir); cerrar(0); };""",
+     'la pantalla de carga de un viaje se queda hasta que se abre la cortina, y no sale si el viaje ya está listo'),
+    # Chrome no funde lo que una animación tiene cogido, y esta se quedaba puesta después de acabar: la pantalla de carga desaparecía de golpe.
+    ('modulos/intro/carga.js', '.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end both}', '.mkc.mkc-tarde{animation:mkc-tarde var(--mkc-retardo,.35s) step-end}',
+     'la pantalla de carga se va poco a poco también cuando ha salido con retraso'),
     # Los libros de la biblioteca (entregas/luz-comun, del hilo de la sala de máquinas).
     ('modulos/libreria-3d/libreria-3d.js', """function parchear(mat, modo, uTiempo, holo) {
   mat.onBeforeCompile = sh => {
