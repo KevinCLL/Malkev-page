@@ -169,8 +169,8 @@ registerPlanetTypes(REGISTRO_EXOTICOS);
 - **Universo**: registra los tipos en `../planetas-procedurales/planetas.js`. Desde ese momento salen mundos exóticos en la cartografía estelar y en cualquier sitio que use ese generador, siempre con las mallas ligeras.
 - **Atlas**: modo a pantalla completa `atlas` con `M.modos.entrar`. El visor trae su botón de volver, su Esc (primero cierra lo que haya abierto y después sale) y su resolución adaptable (`rendimientoPropio: true`). Al salir libera el contexto WebGL.
 - **Puente**: la consola delantera de babor gana tres mundos holográficos y la interacción «Atlas de mundos exóticos». No añade colisiones.
-- Otras entradas: órdenes `atlas`, `exoticos` y `mundos` del ordenador (admiten tipo y semilla: `atlas coralino a1`), botón en el menú de pausa y enlace directo `#atlas` o `#atlas-coralino--a1`.
-- Deja en `M.exoticos` toda la API de arriba, más `abrir({ clave } | { tipo, semilla })` (promesa que se cumple al volver), `cerrar()`, `abierto` y `visor`.
+- Otras entradas: órdenes `atlas`, `exoticos` y `mundos` del ordenador (admiten tipo y semilla: `atlas coralino a1`), botón en el menú de pausa y enlace directo `#atlas` o `#atlas-coralino--a1`. El enlace lo lee la capa, que avisa con `destino`; el módulo solo lo mira en una nave sin capa, porque leerlo los dos lo abría dos veces.
+- Deja en `M.exoticos` toda la API de arriba, más `abrir({ clave } | { tipo, semilla })` (promesa que se cumple al volver; si el atlas se está cerrando, se abre al acabar), `cerrar()`, `abierto` y `visor`.
 
 ## El visor y la galería
 
@@ -188,7 +188,7 @@ El visor no enseña un mundo hasta que está preparado del todo. Mientras se ve 
 - `visor.listo` se cumple en cuanto hay algo que enseñar: el hiperespacio en marcha y el primer mundo compilado, justo antes de verlo llegar.
 - `telon`, en las opciones, es lo que se espera entonces antes de llegar: milisegundos o una función que devuelve una promesa.
 - La raíz puede no estar todavía en la página. `montaje.js` lo aprovecha para ir preparando el atlas mientras la nave funde a negro.
-- Chrome también compila programas suyos la primera vez que pinta o funde un panel de HTML (el cristal esmerilado, un título a medio aparecer). El visor los ensaya casi transparentes con el telón echado, hasta que el navegador dice que han salido de verdad por pantalla (`elementtiming`; 1,5 s como mucho). Si lo que los tapa es opaco del todo, Chrome no los dibuja y el ensayo no sirve: `alEnsayar(si)` avisa de cuándo empieza y termina, y `montaje.js` deja entonces la cortina de la nave al 99,6 %.
+- Chrome también compila programas suyos la primera vez que pinta o funde un panel de HTML (el cristal esmerilado, un título a medio aparecer). El visor los ensaya casi transparentes con el telón echado, hasta que el navegador dice que han salido de verdad por pantalla (`elementtiming`; 1,5 s como mucho). Si lo que los tapa es opaco del todo, Chrome no los dibuja y el ensayo no sirve: `alEnsayar(si)` avisa de cuándo empieza y termina, y `montaje.js` deja entonces la cortina de la nave al 99,6 %, también cuando la tiene cerrada `html.mk-negro`.
 - `depurar: true` hace que three compruebe cada sombreador. Para la página en cada estreno, así que es solo para desarrollar.
 
 Los colores y las letras salen de las variables de la nave (`--accent`, `--glow`, `--f-display`…) y, fuera de ella, de los mismos valores por defecto.
@@ -224,7 +224,7 @@ Para tocar un sombreador o la forma de construir un mundo sin romper nada:
 | `node dev/saltos.mjs --via nave --pasos "abrir; sig; otra; civ 4"` | ¿Qué para la imagen al abrir y al viajar? Programas que se estrenan a la vista, esperas al compilador, subidas y cálculo. |
 | `node dev/atributos.mjs` | ¿Hay algún atributo de geometría que obligue a Direct3D a compilar otro sombreador al dibujarlo? |
 | `node dev/viajes-test.mjs --semilla 3` | Un mono que toca todos los mandos a destiempo. |
-| `node dev/montaje-test.mjs --raiz dist/modulo` | Abre y cierra el atlas como lo hace la nave. |
+| `node dev/montaje-test.mjs --raiz dist/modulo` | Abre y cierra el atlas como lo hace la nave, también con un enlace y mientras se cierra. |
 | `node dev/ventana-test.mjs` | ¿Sale algún fotograma en negro al cambiar el tamaño de la ventana, girar el móvil o bajar la resolución? |
 | `node dev/trazas.mjs <carpeta>[,<otra>]` | Lo que de verdad se para la imagen en cada paso, y qué la para, sacado de la traza de Chrome. Donde importa es en Windows. En Linux, `VENTANA=1 xvfb-run -a node dev/trazas.mjs dist/modulo --w 1280 --h 720` cuenta los programas que Chrome compila para los paneles ya a la vista: tienen que ser cero al abrir y al viajar. |
 | `xvfb-run -a -s "-screen 0 1400x900x24" node dev/paneles.mjs <nave construida> atlas` | Lo mismo dentro de la nave de verdad: qué programas compila Chrome ya a la vista al entrar en cada viaje, y qué panel acababa de aparecer. Los que vienen con `.mk-toast` y `.lg-aviso` son de los avisos de la nave. |
