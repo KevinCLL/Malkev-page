@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [arranque-1, arranque-2, intro, viajes]
+        parte: [arranque-1, arranque-2, intro]
     defaults:
       run:
         shell: bash
