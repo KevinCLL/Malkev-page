@@ -570,7 +570,7 @@ export function* tallarEsclusa(layout, opts = {}) {
     const mt = new THREE.Mesh(kit.geo(new THREE.CylinderGeometry(0.22, 0.22, 0.012, 32)), std({ map: cableTex, roughness: 0.6, metalness: 0.1 }));
     mt.rotation.x = Math.PI / 2; tambor.add(mt);
     for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(kit.geo(new THREE.BoxGeometry(0.4, 0.03, 0.02)), M.grafito); r.rotation.z = i * Math.PI / 4; r.position.z = -0.012; tambor.add(r); }
-    const cristal = kit.mat(new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false }));
+    const cristal = kit.mat(new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false }));
     add(new THREE.CircleGeometry(0.29, 40), cristal, reelX, 1.3, pz - 0.447).rotation.y = Math.PI;
     decal(texPlantilla(kit, 'CABLE DE SEGURIDAD · 90 m', { color: '#ffc27a', w: 1024, h: 128, size: 70 }), 0.8, 0.1, reelX, 0.86, pz - 0.425, Math.PI, 0, { brillo: 0.6 });
     // cable: del carrete a la polea del marco y por el techo del túnel

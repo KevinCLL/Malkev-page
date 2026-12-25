@@ -23,10 +23,10 @@
 #
 #   carga/letras   prueba, encima de carga/todo: letras.js pide por adelantado también los gruesos de las letras de la casa, Arial, la del camarote y la que va
 #                  al final de cada lista de letras de máquina. En una traza (fc94dcc), una letra pedida en plena compilación paró la página 0,7 s, y con el
-#                  equipo recién encendido (9742994), de 1 a 3 s. Primero se piden los nombres y después los signos, que son los que tardan.
+#                  equipo recién encendido (9742994), de 1 a 3 s. Van en el orden en que las piden las salas; con el de 5f11ff6, en tres máquinas recién
+#                  encendidas la página no espera por ninguna.
 #
-# Cada máquina está recién encendida: las dos primeras visitas van con traza (--ligera, que las completas perdían trozos), para ver si la página sigue esperando
-# por alguna letra cuando Windows aún no tiene ninguna a mano. En esta ronda, solo eso: las letras van ahora en el orden en que las piden las salas.
+# Última ronda antes de entregarlo: carga/todo contra carga/todo+carga/letras+carga/pocos, alternando, cuatro vueltas y dos visitas.
 # Con intro=1 va además la cinemática, que es la primera visita de verdad.
 # Se dibuja todo, pero recortado a un píxel (--punto): pintar la nave por software tapa lo que se quiere ver. Los sombreadores se compilan con el
 # Direct3D de verdad. arranque-1 y arranque-2 son dos máquinas iguales: no todas van igual de deprisa, y una sola no basta para fiarse.
@@ -39,6 +39,6 @@ medir() { node carga/medir.mjs --nave "$nave" $con "$@"; }
 trazar() { node carga/traza.mjs --nave "$nave" $con "$@"; }
 pocos=$todo+carga/letras+carga/pocos
 case "$2" in
-  arranque-*) trazar --ligera --caso "pocos=$pocos?intro=0" --veces 2 --hueco 500 ;;
-  intro) trazar --ligera --caso "pocos=$pocos?intro=1" --veces 2 --hueco 500 ;;
+  arranque-*) medir --caso "todo=$todo?intro=0" --caso "pocos=$pocos?intro=0" --veces 4 --visitas 2 ;;
+  intro) medir --caso "todo=$todo?intro=1" --caso "pocos=$pocos?intro=1" --veces 4 --visitas 1 ;;
 esac

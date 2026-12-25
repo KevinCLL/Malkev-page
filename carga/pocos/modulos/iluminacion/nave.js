@@ -11,6 +11,10 @@ export const SOL_NAVE = { dir: new THREE.Vector3(0.85, 0.22, 0.48), color: 0xffe
 // qué receta le toca a cada material compartido de la nave (M.materiales)
 const VESTUARIO = { wall: 'pared', floor: 'suelo', ceil: 'techo', metal: 'cepillado', dark: 'pintura', fabric: 'terciopelo', wood: 'lacado', kallax: 'laminado' };
 const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
+// un físico que no usa nada de lo suyo, salvo si acaso el brillo de una tela (`sheen`) como la que sabe hacer la receta «terciopelo»
+const FISICO = ['clearcoat', 'transmission', 'iridescence', 'anisotropy', 'specularIntensityMap', 'specularColorMap', 'sheenColorMap', 'sheenRoughnessMap'];
+const sencillo = (m, conMapa) => m.type === 'MeshPhysicalMaterial' && !FISICO.some(k => m[k]) && m.ior === 1.5 && m.specularIntensity === 1 && m.specularColor.getHex() === 0xffffff
+  && (!m.sheen || !conMapa && !m.transparent && Math.abs(m.sheenRoughness - .45) < .06);
 
 export function planoNave(M, scene = M.scene) {
   const plano = crearPlano({ grid: M.grid, S: M.tile || 1.5, H: 3, salas: Object.values(M.rooms).map(r => ({ id: r.id, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })) });
@@ -51,14 +55,19 @@ export function vestirNave(M, { scene = M.scene } = {}) {
   // y ningún color baja de un 3 % de albedo (el carbón ronda el 4 %): más oscuro no existe y se come la luz
   function detallar(m) {
     if (!m || vistos.has(m)) return; vistos.add(m);
-    // el que ya dice cómo va vestido: porque lo pide su dueño (el terciopelo del cine) o por ser copia de otro (m.clone() se lleva lo apuntado, pero no el
-    // parche). Al deshacer solo se quita el parche: lo apuntado no es de aquí, y hace falta para cuando se vuelva a encender la luz.
+    // el que ya dice cómo va vestido: porque lo pide su dueño o por ser copia de otro (m.clone() se lleva lo apuntado, pero no el parche). Al deshacer
+    // solo se quita el parche: lo apuntado no es de aquí, y hace falta para cuando se vuelva a encender la luz.
     if (m.isMeshStandardMaterial && m.userData.ilumTipo && m.userData.ilumOpc && !tieneParche(m, 'mapeo')) { materiales.texturizar(m, m.userData.ilumTipo, m.userData.ilumOpc); deshacer.push(() => quitarParche(m, 'mapeo')); return; }
     if (!m.isMeshStandardMaterial || obra.has(m) || m.userData.ilumTipo || m.userData.ilumIgnorar || m.userData.ilumCristal || Object.values(mats).includes(m)) return;
     const antes = { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness };
     const suyo = loSuyo(m), conMapa = suyo.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || suyo.emissiveMap || suyo.vertexColors || m.roughness < .15;
     if (!suyo.map && !m.transparent) { const l = luma(m.color); if (l < .03) m.color.lerp(new THREE.Color(.034, .028, .055), Math.min(1, (.03 - l) / .03 * .8)); }
-    if (!conMapa && !m.transparent && !m.isMeshPhysicalMaterial) {
+    if (sencillo(m, conMapa)) {
+      // se pinta igual como corriente, y su tela con el terciopelo de la casa: de físico pediría un sombreador entero para él solo. Al apagar la luz vuelve a ser lo que era
+      const { type, defines, sheen } = m; Object.assign(m, { type: 'MeshStandardMaterial', defines: { STANDARD: '' }, sheen: 0, needsUpdate: true });
+      if (sheen) materiales.texturizar(m, 'terciopelo', { terciopelo: 1 + sheen, metalVisto: m.sheenColor, normal: .8 });
+      deshacer.push(() => { if (sheen) quitar(m); Object.assign(m, { type, defines, sheen }); });
+    } else if (!conMapa && !m.transparent && !m.isMeshPhysicalMaterial) {
       if (m.metalness >= .45) materiales.texturizar(m, 'cepillado', { normal: .7 });
       else materiales.texturizar(m, 'laminado', { normal: .8 });
       deshacer.push(() => { quitar(m); Object.assign(m, { roughness: antes.roughness, metalness: antes.metalness }); });
