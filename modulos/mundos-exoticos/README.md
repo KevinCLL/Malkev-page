@@ -224,7 +224,7 @@ Para tocar un sombreador o la forma de construir un mundo sin romper nada:
 | `node dev/negros.mjs --parte 1/5` | Recorre el atlas entero, viajes incluidos, y mira cada fotograma: ni píxeles rotos ni cuadrados negros. |
 | `node dev/saltos.mjs --via nave --pasos "abrir; sig; otra; civ 4"` | ¿Qué para la imagen al abrir y al viajar? Programas que se estrenan a la vista, esperas al compilador, subidas y cálculo. |
 | `node dev/atributos.mjs` | ¿Hay algún atributo de geometría que obligue a Direct3D a compilar otro sombreador al dibujarlo? |
-| `node dev/viajes-test.mjs --semilla 3` | Un mono que toca todos los mandos a destiempo. |
+| `node dev/viajes-test.mjs --semilla 3` | Un mono que toca todos los mandos a destiempo. Hay que pasarlo también con `--reducido`: con movimiento reducido los viajes van por otro camino. |
 | `node dev/montaje-test.mjs --raiz dist/modulo` | Abre y cierra el atlas como lo hace la nave, también con un enlace y mientras se cierra. |
 | `node dev/ventana-test.mjs` | ¿Sale algún fotograma en negro al cambiar el tamaño de la ventana, girar el móvil o bajar la resolución? |
 | `node dev/trazas.mjs <carpeta>[,<otra>]` | Lo que de verdad se para la imagen en cada paso, y qué la para, sacado de la traza de Chrome. Donde importa es en Windows. En Linux, `VENTANA=1 xvfb-run -a node dev/trazas.mjs dist/modulo --w 1280 --h 720` cuenta los programas que Chrome compila para los paneles ya a la vista: tienen que ser cero al abrir y al viajar. Con `CHROME_EXTRA=--enable-skia-graphite` pinta con Graphite, el motor que lleva Chrome en el PC de Malkev. |
