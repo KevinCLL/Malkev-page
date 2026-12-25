@@ -4,7 +4,8 @@
 //
 // La nave puede ser la suma de varias carpetas, «base+encima», y manda la última. La carpeta nueva se pone por encima de la nave (mismas rutas: modulos/sala-maquinas/…). Saca, en mediana y mínimo: lo que tarda la fase de
 // módulos, el módulo que se mira, el momento en que la nave queda lista para la vuelta por las salas, la tarea más larga de la página mientras se
-// montan los módulos, lo que las tareas de más de 50 ms pasan de ahí, y el rato más largo sin pintar la pantalla de carga.
+// montan los módulos, lo que las tareas de más de 50 ms pasan de ahí, el rato más largo sin pintar la pantalla de carga y lo que la página espera
+// parada a que se abran los hilos auxiliares (la dirección del Blob y el Worker), los del módulo que se mira y los de todos los demás.
 import http from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { join, normalize, extname } from 'node:path';
@@ -31,6 +32,9 @@ async function una(carpetas) {
     for (const L of [HTMLCanvasElement, window.OffscreenCanvas]) { const g = L.prototype.getContext; L.prototype.getContext = function (...x) { const c = g.apply(this, x); if (c instanceof WebGL2RenderingContext && !vistos.has(c)) { vistos.add(c); enable.call(c, TIJERA); scissor.call(c, 0, 0, 1, 1); } return c; }; }
     const V = window.__v = { largas: [], huecos: [] }; new PerformanceObserver(l => { for (const x of l.getEntries()) V.largas.push([x.startTime, x.duration]); }).observe({ type: 'longtask', buffered: true });
     let antes = performance.now(); const cuadro = () => { const t = performance.now(); if (t - antes > 50) V.huecos.push([antes, t - antes]); antes = t; requestAnimationFrame(cuadro); }; requestAnimationFrame(cuadro);
+    V.hilos = []; const apunta = (que, t) => V.hilos.push([que, performance.now() - t, (new Error().stack || '').split('\n').slice(3).join(' ')]), { createObjectURL } = URL, Nativo = window.Worker;
+    URL.createObjectURL = function (o) { const t = performance.now(), d = createObjectURL.call(this, o); if (/javascript/.test(o?.type || '')) apunta('dirección', t); return d; };
+    window.Worker = class extends Nativo { constructor(...x) { const t = performance.now(); super(...x); apunta('hilo', t); } };
   }, { nivel, windows: WINDOWS });
   const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable');
   await page.goto(`http://127.0.0.1:${S.address().port}/index.html?intro=0`, { waitUntil: 'commit', timeout: 120000 });
@@ -38,10 +42,11 @@ async function una(carpetas) {
   const trabajo = (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === 'TaskDuration').value * 1000, r = await page.evaluate(() => ({ fases: window.Malkevnia.diagnostico.arranque.map(f => ({ ...f, fase: f.fase.trim() })), v: window.__v, version: window.Malkevnia.unificada }));
   await nav.close(); S.close(); if (fallos.length) console.log('ERRORES', [...new Set(fallos)].join(' | '));
   const f = n => r.fases.find(x => x.fase === n), m = f('módulos'), fin = m.desde + m.ms, dentro = l => l.filter(([t, d]) => t + d > m.desde && t < fin).map(x => x[1]), l = dentro(r.v.largas);
-  const F = f(hasta); return { version: r.version, modulos: m.ms, este: f(modulo)?.ms, ultimo: Math.max(...r.fases.filter(x => f(x.fase) && x !== m && x.desde >= m.desde && x.desde < fin && x.fase !== modulo && x.fase !== hasta).map(x => x.desde + x.ms)) - m.desde, hasta: F.desde + F.ms, trabajo, larga: Math.max(0, ...l), bloqueo: l.reduce((s, d) => s + d - 50, 0), quieta: Math.max(0, ...dentro(r.v.huecos)) };
+  const abriendo = vale => r.v.hilos.filter(([, , pila]) => vale(pila.includes(`modulos/${modulo}/`))).reduce((s, [, ms]) => s + ms, 0);
+  const F = f(hasta); return { version: r.version, modulos: m.ms, este: f(modulo)?.ms, ultimo: Math.max(...r.fases.filter(x => f(x.fase) && x !== m && x.desde >= m.desde && x.desde < fin && x.fase !== modulo && x.fase !== hasta).map(x => x.desde + x.ms)) - m.desde, hasta: F.desde + F.ms, trabajo, larga: Math.max(0, ...l), bloqueo: l.reduce((s, d) => s + d - 50, 0), quieta: Math.max(0, ...dentro(r.v.huecos)), suyos: abriendo(q => q), ajenos: abriendo(q => !q) };
 }
-const R = [[], ...nuevas.map(() => [])], nombre = i => (i ? (nuevas.length > 1 ? nuevas[i - 1][0].split(/[\\/]/).pop() : 'nueva') : 'antes'), CAMPOS = { modulos: 'fase de módulos', este: modulo, ultimo: 'acaba el último de los demás', hasta: `hasta «${hasta}»`, trabajo: 'trabajo de la página hasta ahí', larga: 'tarea más larga', bloqueo: 'tareas, lo que pasa de 50 ms', quieta: 'más rato sin pintar' };
+const R = [[], ...nuevas.map(() => [])], nombre = i => (i ? (nuevas.length > 1 ? nuevas[i - 1][0].split(/[\\/]/).pop() : 'nueva') : 'antes'), CAMPOS = { modulos: 'fase de módulos', este: modulo, ultimo: 'acaba el último de los demás', hasta: `hasta «${hasta}»`, trabajo: 'trabajo de la página hasta ahí', larga: 'tarea más larga', bloqueo: 'tareas, lo que pasa de 50 ms', quieta: 'más rato sin pintar', suyos: 'abrir hilos, los suyos', ajenos: 'abrir hilos, los demás' };
 let version = ''; for (let v = 0; v < veces; v++) for (let i = 0; i < R.length; i++) { const n = v % 2 ? R.length - 1 - i : i, r = await una(n ? [...nuevas[n - 1], ...nave] : nave); version = r.version; R[n].push(r); console.log(`${nombre(n)} · ` + Object.keys(CAMPOS).map(k => `${k} ${Math.round(r[k])}`).join(' · ')); }
-const med = l => { l = l.slice().sort((x, y) => x - y); return l.length % 2 ? l[l.length >> 1] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2; }, celda = (l, k) => `${Math.round(med(l.map(r => r[k])))} / ${Math.round(Math.min(...l.map(r => r[k])))}`;
-console.log(`\nnave ${version}, ${nivel}, ${veces} veces cada una. Mediana / mínimo, en ms\n${''.padEnd(34)}${R.map((_, i) => nombre(i).padStart(16)).join('')}`);
+const med = l => { l = l.slice().sort((x, y) => x - y); return l.length % 2 ? l[l.length >> 1] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2; }, celda = (l, k) => `${Math.round(med(l.map(r => r[k])))} / ${Math.round(Math.min(...l.map(r => r[k])))}${/suyos|ajenos/.test(k) ? ` / ${Math.round(Math.max(...l.map(r => r[k])))}` : ''}`;
+console.log(`\nnave ${version}, ${nivel}, ${veces} veces cada una. Mediana / mínimo, en ms (y el máximo en los hilos)\n${''.padEnd(34)}${R.map((_, i) => nombre(i).padStart(16)).join('')}`);
 for (const k in CAMPOS) console.log(CAMPOS[k].padEnd(34) + R.map(l => celda(l, k).padStart(16)).join(''));
