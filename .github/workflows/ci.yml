@@ -192,6 +192,44 @@ jobs:
           path: pruebas/informe
           retention-days: 14
 
+  # Solo para esta medida: cuánto tarda en verse la nave, la 1.9.7 frente a la 1.9.6 (2e38f26) y con las letras dentro frente a pedidas a Google
+  comparar:
+    name: Carga de dos naves · ${{ matrix.que }} ${{ matrix.maquina }}
+    strategy:
+      fail-fast: false
+      matrix:
+        que: [versiones, letras]
+        maquina: [1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: false
+      - name: La 1.9.6 frente a la 1.9.7
+        if: matrix.que == 'versiones'
+        run: |
+          git fetch --depth 1 origin 2e38f26debfba19cd51fff2885fbe9e525953882
+          mkdir a && git archive FETCH_HEAD:web/modulos | tar -x -C a
+          cp -r web/modulos b
+          grep construida a/nave-unificada/version.json b/nave-unificada/version.json
+      - name: La 1.9.7 como está frente a la 1.9.7 con las letras dentro
+        if: matrix.que == 'letras'
+        run: |
+          cp -r web/modulos a && cp -r web/modulos b && mkdir fuentes
+          npm i --no-save --prefix fuentes @fontsource/vt323 @fontsource-variable/orbitron@6 @fontsource-variable/exo-2@6 @fontsource-variable/jetbrains-mono@6
+          node .github/letras-nave.mjs fuentes b/nave-unificada
+          ls b/nave-unificada/letras; sed -n 5,12p b/nave-unificada/index.html | cut -c1-160
+      - name: Comparar
+        working-directory: web
+        env: { HOST: 127.0.0.1, NODE_ENV: production, DATABASE_URL: '', CATALOGO_API_URL: '' }
+        run: |
+          MODULOS_DIR=../a PORT=4491 node dist/server/entry.mjs > ../a.log 2>&1 &
+          MODULOS_DIR=../b PORT=4492 node dist/server/entry.mjs > ../b.log 2>&1 &
+          for p in 4491 4492; do curl -s --retry 40 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:$p/api/salud; done
+          cd ../pruebas && npm run -s comparar -- --a http://127.0.0.1:4491 --b http://127.0.0.1:4492 --parejas 6 --pantalla 960x540 --angle d3d11-warp
+
   lighthouse:
     name: Lighthouse de la portada
     runs-on: ubuntu-latest
