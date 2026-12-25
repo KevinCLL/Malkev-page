@@ -100,10 +100,15 @@ export function vigilarLogros(bus) {
     return l;
   };
   let cont = null;
+  const tapa = (yo, l, y = yo.top) => l.some(r => r.left < yo.right && r.right > yo.left && r.top < y + yo.height && r.bottom > y);
   const colocar = () => {
     if (!cont) return; cont.style.left = cont.style.top = cont.style.width = '';
-    const yo = cont.getBoundingClientRect(), W = innerWidth, medio = W / 2; if (!yo.height || (W <= 640 && innerHeight > 480 && !document.querySelector(VIAJE))) return;   // en vertical, andando por la nave, ya tiene su sitio
+    const yo = cont.getBoundingClientRect(), W = innerWidth, medio = W / 2; if (!yo.height) return;
     const l = rotulos(document.body);
+    if (W <= 640 && innerHeight > 480 && !document.querySelector(VIAJE)) {      // en vertical, andando por la nave, ya tiene su lado: solo baja si ahí hay algo
+      const y = [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)].find(y => !tapa(yo, l, y));
+      if (y > yo.top) cont.style.top = Math.round(y) + 'px'; return;
+    }
     // si a lo ancho no cabe en ningún lado, algo más estrecho
     for (const ancho of yo.width > 330 ? [yo.width, 330] : [yo.width]) for (const y of [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)]) {
       let x = 16, c = null;
@@ -121,6 +126,10 @@ export function vigilarLogros(bus) {
   if (!mirar()) { const o = new MutationObserver(() => { if (mirar()) o.disconnect(); }); o.observe(document.body, { childList: true }); }
   for (const e of ['modeready', 'phenomenon']) bus.on(e, dosVeces); addEventListener('resize', otraVez);
   bus.on('planet', () => setTimeout(otraVez, 350));   // al llegar a un mundo del universo aparece su ficha
+  // a bordo, algo que aparece donde ya había un aviso (la pista de la terminal del camarote, con su botón de salir): el aviso se aparta. Si no lo tapa, se
+  // queda quieto. En los viajes no se mira: allí hay rótulos que van con la escena
+  let ya = 0; const siTapa = () => { ya = 0; if (cont?.children.length && !document.querySelector(VIAJE) && tapa(cont.getBoundingClientRect(), rotulos(document.body))) colocar(); };
+  document.addEventListener('transitionrun', e => { if (!ya && e.propertyName === 'opacity' && cont?.children.length && !cont.contains(e.target)) ya = setTimeout(siTapa, 60); });
   // al abrir un panel el foco entra en él: durante el segundo que tarda en aparecer, los avisos se apartan de su título
   let vez = 0; const apartar = (yo, quedan) => requestAnimationFrame(() => { if (yo !== vez) return; otraVez(); if (quedan) setTimeout(apartar, 300, yo, quedan - 1); });
   document.addEventListener('focusin', e => { if (e.target.closest?.('[role=dialog],dialog,#panel,#pause')) apartar(++vez, 3); });
@@ -184,7 +193,7 @@ export function crearCarga({ alAvanzar = () => {} } = {}) {
     const f = lleno = Math.max(lleno, Math.min(1, .15 * Math.min(1, nave.hechos / nave.total) + .55 * montadas + .3 * listas));
     // El relleno y el brillo se mueven con `transform`: los lleva el compositor y siguen aunque la página, o los hilos que la pintan, estén ocupados.
     // El ancho no se ve (la hoja lo pisa): es de donde lee el avance la cinemática (modulos/intro/apertura.js).
-    const r = barra.firstChild.style; r.width = Math.round(100 * f) + '%'; r.transform = `scaleX(${f.toFixed(4)})`; alAvanzar(f);
+    const r = barra.firstChild.style; r.width = Math.round(100 * f) + '%'; r.transform = `scaleX(${Math.max(.02, f).toFixed(4)})`; alAvanzar(f);
   };
   if (estado) {
     const leer = () => {
