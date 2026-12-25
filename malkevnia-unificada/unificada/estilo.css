@@ -257,7 +257,7 @@ html .kx-search input:focus-visible{outline:2px solid var(--glow);outline-offset
 html .kx-filters button{font:600 11px var(--f-mono);letter-spacing:.04em;padding:5px 11px;border-color:var(--line)}
 html .kx-filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--void)}
 html .kx-filters button:focus-visible,html .kx-collapse:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
-@media (max-width:720px){
+@media (max-width:720px) and (min-height:481px){
   html .kx-card{top:auto;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   html .kx-search{top:calc(8px + env(safe-area-inset-top,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));width:auto}
 }
@@ -521,6 +521,8 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 /* en vertical, a la derecha: a la izquierda está el nombre de la sala. En los viajes busca hueco (vigilarLogros) */
 @media (max-width:640px) and (min-height:481px){html .lg-avisos{top:calc(68px + env(safe-area-inset-top,0px))}
   html:not(:has(#uniWrap,.mk-modo,#surf)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
+/* con el tablero de logros abierto en una pantalla pequeña no queda sitio libre, y lo que diría el aviso ya está en él */
+@media (max-width:720px){html:has(.lg-tablero:not([hidden])) .lg-avisos{visibility:hidden}}
 /* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
 @media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(96px + env(safe-area-inset-top,0px));left:calc(133px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
 /* El turno de guardia dura tres minutos y su letrero, centrado arriba, tapaba el nombre de la sala, «Sonido» o el plano. Si no cabe entre ellos va debajo del
@@ -538,7 +540,8 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
   html :is(.smq-pildora,.smq-avisos){left:auto;right:calc(124px + max(0px,env(safe-area-inset-right,0px) - 16px));top:calc(14px + env(safe-area-inset-top,0px))}
   html .smq-pildora{padding-inline:12px;gap:9px;font-size:11px;letter-spacing:.02em}
   html .smq-con-pildora .smq-avisos{top:calc(48px + env(safe-area-inset-top,0px))}html .smq-aviso{padding-block:4px}
-  html .smq-modo{width:min(344px,50vw)}            /* deja a la vista la píldora del reloj */
+  html .smq-modo{width:min(344px,50vw);            /* deja a la vista la píldora del reloj, y los botones de arriba */
+    top:calc(66px + env(safe-area-inset-top,0px));bottom:auto;transform:none;max-height:calc(100vh - 78px - env(safe-area-inset-top,0px))}
   html:has(.smq-con-pildora) #sound{top:calc(96px + env(safe-area-inset-top,0px))}
   html:has(.smq-con-pildora) #mk-pildoras{top:calc(96px + env(safe-area-inset-top,0px))}
 }
@@ -559,7 +562,9 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 @media (pointer:coarse){html[data-mk-consola] :is(#mk-pildoras,#sound,#mini,.cm-ghost,.cm-base){visibility:hidden}}
 @media (pointer:coarse) and (max-height:480px){html[data-mk-consola] .mode-hint{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto}html[data-mk-consola]:has(.smq-con-pildora) .mode-hint{visibility:hidden}}
 @media (pointer:coarse) and (max-height:480px) and (max-width:720px){html[data-mk-consola] .mode-hint{left:calc(238px + max(0px,env(safe-area-inset-left,0px) - 16px));transform:none}
-  html :is(.cmr-ficha,.lib3d-ficha){width:min(340px,50vw);padding:16px}}
+  html :is(.cmr-ficha,.lib3d-ficha,.kx-card){width:min(340px,50vw);padding:16px}}
+/* y con una ficha o un volante al lado, fuera las píldoras: quedaban a medias debajo de él */
+@media (max-height:480px){html:has(:is(.kx-card.on,.lib3d-ficha:not([hidden]),.smq:not(.smq-ensayo)>.smq-modo)) #mk-pildoras{visibility:hidden}}
 /* y con teclado, en el sitio de la de andar, que sentado no sirve: donde estaba tapaba la última línea */
 @media (pointer:fine){html[data-mk-consola] #help{visibility:hidden}html[data-mk-consola] .mode-hint{bottom:18px}}
 /* en un museo, de pie, los botones de los hitos llegan a donde salen los avisos: van debajo */

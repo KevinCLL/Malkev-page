@@ -88,7 +88,8 @@ de 2026, así que no viajan en la build ni tienen interruptor.
 ## De qué depende
 
 De ningún otro servidor: Three.js va en `three/` (la 0.160.0, tal como la sirve jsDelivr) y las letras en `letras/` (Fontsource 6.0.0),
-cada una con su licencia. En claude.ai solo se garantizan las letras de unos pocos sitios, así que en el artefacto `construir.py` las
+cada una con su licencia. De `three/addons/` solo están las piezas que se usan: si un módulo pide otra, `construir.py` lo deja fuera y dice cuál
+falta. Se copia de `examples/jsm/` del paquete `three@0.160.0`, con lo que importe ella. En claude.ai solo se garantizan las letras de unos pocos sitios, así que en el artefacto `construir.py` las
 cambia por esos mismos ficheros en jsDelivr. Si aun así falta una pieza sin la que la nave no arranca, o el navegador no puede con el 3D,
 la portada lo dice y deja reintentar (el guion está en `PARCHES`, no en un módulo, porque lo que falla es que los módulos no llegan).
 
@@ -142,6 +143,7 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   sala, con una foto de cada cosa, y mira que se cierre bien) y `paneles-de-viaje` (abre todos los paneles de un viaje, a cualquier tamaño).
 - `node humo/pronto.cjs URL`: pulsa EMBARCAR en cuanto se ve, con cinco conexiones distintas y con las letras sin contestar. El clic no se
   puede perder.
+- `node humo/sin-red.cjs URL`: que arranque, embarque y abra los ocho viajes aunque no conteste ningún otro servidor.
 - `node humo/averia.cjs URL carpeta-de-fotos`: lo que dice la portada si falta una pieza, si el navegador no tiene 3D o si la conexión va muy
   despacio, y que REINTENTAR arranca la nave cuando la pieza vuelve.
 - `node --test humo/calidad.test.mjs`: qué nivel se recuerda para cada equipo, sin navegador.
@@ -170,6 +172,10 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
   mira que no tape la pista de arriba, con su botón SALIR. También en la butaca y en el ojo de buey, y con `--movil` en un teléfono.
 - Y dentro de cada viaje, en seis tamaños de ventana: `VIAJES=atlas,sistema,orbitas,superficie,universo,museo node humo/visita.cjs URL --preset bajo --guion humo/guiones/avisos-todos.cjs`
   dice dónde se queda el aviso y qué textos pisa.
+- Los avisos con un móvil pequeño tumbado, que es donde menos sitio hay: `node humo/visita.cjs URL --preset bajo --movil --ancho 640 --alto 360 --guion humo/guiones/avisos-tumbado.cjs`. Mira que no tapen
+  la ficha de un libro, de una caja o del corcho, ni el tablero de logros, la pausa o el reloj, y que el volante de una válvula deje libres los botones de arriba.
+- Textos que se pisan, se salen o se cortan en una pantalla dada: el mismo `visita.cjs`, con `--guion humo/guiones/apretado.cjs`. Abre todos los paneles, usa todo lo de cada sala y entra en los ocho viajes,
+  con foto de cada cosa; `QUE=abordo,salas,viajes`, `PANELES=`, `SALAS=` y `VIAJES=` lo acortan. Los que nombran `#room` dentro de un viaje no cuentan: el letrero de la sala sigue ahí, pero debajo.
 - Embarcar con un destino en la dirección (`#camarote`, `#universo-izaro`…): `node humo/destino.cjs URL [enlace…]` mira que la pantalla se ponga en negro en el
   acto, que no se vea antes el puente y que se abra ya en su sitio. Con `CINE=1`, lo mismo con la cinemática por delante.
 - Que la portada no se mueva mientras carga: `node humo/portada.cjs URL` apunta dónde está EMBARCAR en cada fotograma. Lo que se quiera añadir a la
