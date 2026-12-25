@@ -115,7 +115,7 @@ export function abrirGrabadora() {
   const canal = new MessageChannel(); canal.port1.onmessage = () => { pedido = false; reloj = performance.now(); enviarTodo(); if (!ronda && vivas.size && !cerrada) ronda = setTimeout(vigilar, 100); };
   /** Lo que haya de nuevo en la fila de ahora. */
   function enviar() {
-    if (roto || i === enviado) return;
+    if (roto || recogida || i === enviado) return;   // recogida: lo que se apuntó justo antes de volver el último ya no le hace falta a nadie
     const trozo = n.slice(enviado, i); enviado = i; H.envio++; H.debe += trozo.length * NUMERO; mirarHojas();
     try { manda(H, trozo); } catch (e) { return rendirse(e); }
     for (const [f, t] of H.letras) document.fonts?.load(f, t).catch(() => {}); H.letras.clear();
