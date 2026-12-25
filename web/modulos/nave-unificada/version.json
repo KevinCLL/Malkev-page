@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T09:16:32",
+ "construida": "2026-12-25T09:31:21",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -7,115 +7,115 @@
   },
   "universo-3d": {
    "ficheros": 9,
-   "modificado": "2026-12-25T03:24:20"
+   "modificado": "2026-12-25T09:29:46"
   },
   "audio-nave": {
    "ficheros": 1,
-   "modificado": "2026-11-06T21:27:31"
+   "modificado": "2026-12-25T09:29:55"
   },
   "bitacora": {
    "ficheros": 2,
-   "modificado": "2026-11-06T21:29:08"
+   "modificado": "2026-12-25T09:29:55"
   },
   "camarote": {
    "ficheros": 2,
-   "modificado": "2026-12-25T08:55:25"
+   "modificado": "2026-12-25T09:29:55"
   },
   "civilizaciones": {
    "ficheros": 2,
-   "modificado": "2026-12-24T22:24:00"
+   "modificado": "2026-12-25T09:29:56"
   },
   "controles-moviles": {
    "ficheros": 1,
-   "modificado": "2026-11-06T20:53:43"
+   "modificado": "2026-12-25T09:29:56"
   },
   "cuerpo-fps": {
    "ficheros": 3,
-   "modificado": "2026-12-25T03:13:42"
+   "modificado": "2026-12-25T09:29:57"
   },
   "fenomenos": {
    "ficheros": 20,
-   "modificado": "2026-12-24T23:24:28"
+   "modificado": "2026-12-25T09:29:58"
   },
   "iluminacion": {
    "ficheros": 18,
-   "modificado": "2026-12-25T08:19:59"
+   "modificado": "2026-12-25T09:30:09"
   },
   "intro": {
    "ficheros": 6,
-   "modificado": "2026-12-25T00:03:30"
+   "modificado": "2026-12-25T09:30:10"
   },
   "kallax-3d": {
    "ficheros": 2,
-   "modificado": "2026-12-24T23:30:17"
+   "modificado": "2026-12-25T09:30:11"
   },
   "libreria-3d": {
    "ficheros": 23,
-   "modificado": "2026-12-24T22:49:47"
+   "modificado": "2026-12-25T09:30:12"
   },
   "logros": {
    "ficheros": 6,
-   "modificado": "2026-12-25T03:13:42"
+   "modificado": "2026-12-25T09:30:12"
   },
   "mapa-nave": {
    "ficheros": 1,
-   "modificado": "2026-12-24T23:30:17"
+   "modificado": "2026-12-25T09:30:13"
   },
   "mundos-exoticos": {
    "ficheros": 6,
-   "modificado": "2026-12-25T08:27:57"
+   "modificado": "2026-12-25T09:30:24"
   },
   "orbitas": {
    "ficheros": 12,
-   "modificado": "2026-12-24T17:45:03"
+   "modificado": "2026-12-25T09:30:24"
   },
   "ordenador-abordo": {
    "ficheros": 2,
-   "modificado": "2026-12-25T05:23:53"
+   "modificado": "2026-12-25T09:30:25"
   },
   "paseo-espacial": {
    "ficheros": 18,
-   "modificado": "2026-12-25T09:03:47"
+   "modificado": "2026-12-25T09:30:27"
   },
   "planetas-hobby": {
    "ficheros": 1,
-   "modificado": "2026-12-25T08:51:45"
+   "modificado": "2026-12-25T09:30:29"
   },
   "planetas-procedurales": {
    "ficheros": 1,
-   "modificado": "2026-12-25T08:19:39"
+   "modificado": "2026-12-25T09:30:30"
   },
   "recreativas": {
    "ficheros": 13,
-   "modificado": "2026-12-25T09:16:26"
+   "modificado": "2026-12-25T09:30:31"
   },
   "rendimiento": {
    "ficheros": 1,
-   "modificado": "2026-11-06T21:14:58"
+   "modificado": "2026-12-25T09:30:31"
   },
   "sala-cine": {
    "ficheros": 160,
-   "modificado": "2026-12-24T23:43:25"
+   "modificado": "2026-12-25T09:30:32"
   },
   "sala-maquinas": {
    "ficheros": 16,
-   "modificado": "2026-12-25T05:23:14"
+   "modificado": "2026-12-25T09:30:32"
   },
   "sistemas-estelares": {
    "ficheros": 13,
-   "modificado": "2026-12-25T05:06:54"
+   "modificado": "2026-12-25T09:30:38"
   },
   "superficies": {
    "ficheros": 3,
-   "modificado": "2026-12-25T03:26:10"
+   "modificado": "2026-12-25T09:31:21"
   },
   "tripulacion": {
    "ficheros": 7,
-   "modificado": "2026-12-24T23:45:16"
+   "modificado": "2026-12-25T09:30:46"
   },
   "vuelo-libre": {
    "ficheros": 1,
-   "modificado": "2026-12-25T09:03:47"
+   "modificado": "2026-12-25T09:30:46"
   }
  },
  "parches": [
@@ -176,19 +176,11 @@
   "index.html",
   "index.html",
   "index.html",
-  "modulos/recreativas/sala-recreativa.js",
   "modulos/intro/carga.js",
   "modulos/intro/carga.js",
   "modulos/intro/carga.js",
   "modulos/intro/carga.js",
   "index.html",
-  "modulos/recreativas/sala-recreativa.js",
-  "modulos/recreativas/sala-recreativa.js",
-  "modulos/recreativas/sala-recreativa.js",
-  "modulos/recreativas/sala-recreativa.js",
-  "modulos/recreativas/sala-recreativa.js",
-  "modulos/recreativas/montaje.js",
-  "modulos/recreativas/montaje.js",
   "modulos/ordenador-abordo/ordenador-abordo.js",
   "modulos/ordenador-abordo/ordenador-abordo.js"
  ],

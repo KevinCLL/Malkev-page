@@ -203,6 +203,8 @@ export default async function montar(M) {
 
   mando = crearMandoTactil({ onInput: evt => sala?.input(evt), onSalir: () => salir(), zIndex: 20 });
 
+  // Crear los juegos pinta en lienzos que lleva la tarjeta gráfica. Con la nave compilando sombreadores, la primera vez Chrome pone detrás
+  // un programa suyo y nadie recibe respuesta hasta que se vacía la cola: se empieza cuando la nave dice que ya está.
   const naveLista = M.preparada || Promise.race([
     new Promise(r => addEventListener('malkevnia:loaded', () => queueMicrotask(() => r(M.preparada)), { once: true })),
     new Promise(r => setTimeout(r, 90000)),   // una nave que no avisa
