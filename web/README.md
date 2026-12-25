@@ -113,7 +113,10 @@ entradas de `bitacora/posts.json`, que leen las páginas Astro. Quita lo que ya 
 y deja fuera capturas, pruebas y scripts de generación. A los módulos sueltos les pone los nombres y
 los textos de la biblia de lore (`/mnt/project-files/lore/`); a la nave se los pone su construcción.
 
-Se sirven en `/modulos/<nombre>/…` con ETag: el navegador revalida y recibe 304 si no han cambiado.
+Las salas los piden con la versión en la dirección, `/modulos/~<versión>/<nombre>/…`, y el navegador los
+guarda para siempre: en la segunda visita no pregunta por ninguno de los casi doscientos ficheros de la
+nave. La versión cambia sola con cualquier fichero de `web/modulos/`. Sin ella, en `/modulos/<nombre>/…`,
+pregunta cada vez y recibe un 304 si no han cambiado.
 
 > **Ojo con el tamaño del repo.** La nave son unos 38 MB, casi todo láminas de portadas, y cada
 > versión nueva de una lámina se queda en el historial de git. Sincroniza cuando haya algo que

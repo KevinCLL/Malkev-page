@@ -114,6 +114,10 @@ server {
 }
 ```
 
+Después de `certbot`, cambia en ese fichero su `listen 443 ssl;` por `listen 443 ssl http2;`. La primera
+visita baja casi doscientos ficheros de la nave, y sin HTTP/2 el navegador los pide de seis en seis
+(Caddy y Traefik ya lo traen puesto).
+
 **Si el proxy ya pone cabeceras de seguridad** a todos sus sitios, mira dos: con
 `X-Frame-Options: DENY` la nave no se abre (va en un `iframe` de la misma web; `SAMEORIGIN`
 vale), y una `Content-Security-Policy` tiene que dejar pasar `cdn.jsdelivr.net` (three.js),

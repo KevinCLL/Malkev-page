@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NAVE_UNIFICADA, type Sala } from './salas';
 
@@ -31,4 +32,36 @@ export function montaje(s: Pick<Sala, 'modulo' | 'entrada' | 'nave'>): Montaje |
   }
   const src = urlModulo(s);
   return src ? { src, unificada: false } : null;
+}
+
+let mirada = { hasta: 0, version: '' };
+/**
+ * Cambia con cualquier fichero de `modulos/`. Se mira en unos milisegundos, y otra vez a los dos segundos porque la carpeta
+ * se puede poner al día sin parar la web. Vacía si no se puede leer entera.
+ */
+export function versionModulos(): string {
+  const ahora = performance.now();
+  if (ahora < mirada.hasta) return mirada.version;
+  mirada = { hasta: ahora + 2000, version: '' };
+  try {
+    const huella = createHash('sha256');
+    for (const f of readdirSync(DIR_MODULOS, { recursive: true }).sort()) {
+      const { size, mtimeMs } = statSync(join(DIR_MODULOS, f as string));
+      huella.update(`${f} ${size} ${mtimeMs}\n`);
+    }
+    mirada.version = huella.digest('hex').slice(0, 12);
+  } catch {
+    // la están copiando: por esta vez va sin versión
+  }
+  return mirada.version;
+}
+
+/**
+ * La dirección de un módulo con la versión dentro: /modulos/~<versión>/nave-unificada/index.html. Todo lo que pide el módulo
+ * cuelga de ella, así que el navegador puede guardarlo para siempre, sin preguntar en cada visita por los casi doscientos
+ * ficheros de la nave, y al ponerla al día no se mezclan los nuevos con los de antes.
+ */
+export function conVersion(src: string): string {
+  const version = versionModulos();
+  return version ? src.replace('/modulos/', `/modulos/~${version}/`) : src;
 }

@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { DIR_MODULOS } from '../../lib/modulos';
+import { DIR_MODULOS, versionModulos } from '../../lib/modulos';
 
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -42,16 +42,18 @@ async function localizar(rel: string): Promise<{ fichero: string; etag: string }
   }
 }
 
-// Sirve los ficheros de `modulos/` (la nave unificada y los módulos sueltos) sin salirse de esa
-// carpeta. Con ETag: el navegador revalida y, si no ha cambiado, recibe un 304 sin cuerpo (las
-// láminas de portadas pesan cientos de KB cada una).
+// Sirve los ficheros de `modulos/` (la nave unificada y los módulos sueltos) sin salirse de esa carpeta. Con la versión de
+// ahora en la dirección (ver conVersion()), el navegador los guarda para siempre. Sin ella, o si es la de una página abierta
+// desde antes de ponerlos al día, los guarda pero pregunta cada vez y, si no han cambiado, recibe un 304 sin cuerpo.
 export const GET: APIRoute = async ({ params, request }) => {
-  const rel = normalize(params.ruta ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const [version, ruta] = /^~(\w+)\/(.*)$/.exec(params.ruta ?? '')?.slice(1) ?? ['', params.ruta ?? ''];
+  const rel = normalize(ruta).replace(/\\/g, '/').replace(/^\/+/, '');
   const tipo = TIPOS[extname(rel).toLowerCase()];
   if (!tipo || rel.startsWith('..')) return new Response('No encontrado', { status: 404 });
   const f = await localizar(rel);
   if (!f) return new Response('No encontrado', { status: 404 });
-  const cabeceras = { 'Content-Type': tipo, 'Cache-Control': 'public, max-age=300', ETag: f.etag };
+  const fijo = version !== '' && version === versionModulos();
+  const cabeceras = { 'Content-Type': tipo, 'Cache-Control': fijo ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: f.etag };
   if (request.headers.get('if-none-match') === f.etag) return new Response(null, { status: 304, headers: cabeceras });
   return new Response(new Uint8Array(await readFile(f.fichero)), { headers: cabeceras });
 };
