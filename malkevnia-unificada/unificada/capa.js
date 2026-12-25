@@ -26,9 +26,10 @@ import { crearIr } from './ir.js';
 import { dormir } from './siesta.js';
 import { oscurecer, aNegro, abrirSobre } from './fundido.js';
 import { despedirse } from './despedida.js';
+import { vigilarApagones } from './apagon.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.7';
+const VERSION = '1.9.8';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {
@@ -215,6 +216,7 @@ export default async function capa(N) {
     tapada: () => document.hidden || (modos.actual === 'nave' && !!M.modal),
     huella: () => { const p = M.player; return p && modos.actual === 'nave' && !document.documentElement.classList.contains('mk-negro') ? [p.x, p.z, p.yaw, p.pitch].map(v => (+v || 0).toFixed(3)).join() : null; },
   });
+  vigilarApagones({ sitio: () => (modos.actual === 'nave' ? N.lastRoom?.id : (enlaceModo || enlaceDe(modos.actual, modos.id))?.slice(1)) || '' });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const ponerModo = (m, id) => { const f = N.mode || N.setMode || M.setMode; if (typeof f === 'function') f(m, id); else bus.emit('mode', { mode: m, id, prev: modos.actual }); };
   const deIda = () => document.documentElement.classList.contains('mk-negro');   // un enlace de la web lo lleva a otro sitio (ir.js), y la pantalla sigue en negro
