@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [pasos-1, pasos-2, pasos-3, pasos-4, trazas-cortina-1, trazas-cortina-2]   # y las demás de ronda.sh
+        parte: [detras-1, detras-2, detras-3, detras-4]   # y las demás de ronda.sh
     defaults:
       run:
         shell: bash
@@ -24,10 +24,10 @@ jobs:
         with:
           path: mio
           sparse-checkout: modulos
-      # la nave 1.9.2 construida, con el camarote de antes, está en la rama de las pruebas; la herramienta, en la del hilo que mide la carga
+      # la nave construida está en la rama de las pruebas (la 1.9.2, con el camarote de antes, y la 1.9.4); la herramienta, en la del hilo que mide la carga
       - uses: actions/checkout@v7
         with:
-          ref: 5ccf5bba00a7d36ea47aec48cb6d0f6b0e74f7f7
+          ref: ${{ startsWith(matrix.parte, 'detras') && 'da1b7f0c49f7d0480d1ed8b41b77914117190ad2' || '5ccf5bba00a7d36ea47aec48cb6d0f6b0e74f7f7' }}
           path: nave
           sparse-checkout: web/modulos
       - uses: actions/checkout@v7

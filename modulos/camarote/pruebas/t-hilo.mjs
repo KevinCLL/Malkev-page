@@ -3,9 +3,10 @@
 //   solo-blob (la página solo deja abrir hilos desde un Blob) · sin-data (el navegador se niega a abrirlos desde una dirección data:) ·
 //   normal · sin-worker (el navegador no lo tiene) · csp (la página lo prohíbe) · sin-offscreen (sin lienzos en el otro hilo) · a-medias (revienta en la alfombra)
 // Un hilo que ha trabajado no se cierra hasta que nadie mira la página: cerrarlo durante la carga la para hasta que la tarjeta contesta.
-//   antes-tarde (ya están todas cuando se monta) · mudo (no contesta nunca: 9 s de espera) · cierre (se desmonta a mitad de la carga) · cambio (cambia la calidad mientras llegan)
+//   antes-tarde (ya están todas cuando se monta) · mudo (no contesta nunca: 9 s de espera) · cierre (se desmonta a mitad de la carga) · cambio (cambia la calidad mientras llegan) ·
+//   dormida (la nave carga detrás de la web: la página dice que está oculta, pero alguien la está mirando)
 import { S } from './sesion.mjs'; import fs from 'fs'; import http from 'http'; import path from 'path'; import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
-const [,, cal = 'alta', raiz = S + '/camarote', cuales = 'normal,antes,antes-tarde,antes-otra,solo-blob,sin-data,sin-worker,csp,sin-offscreen,a-medias,mudo,cierre,cambio'] = process.argv;
+const [,, cal = 'alta', raiz = S + '/camarote', cuales = 'normal,antes,antes-tarde,antes-otra,solo-blob,sin-data,sin-worker,csp,sin-offscreen,a-medias,mudo,cierre,cambio,dormida'] = process.argv;
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 let csp = null;
 const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': tipos[path.extname(f)] || 'application/octet-stream', ...(csp && f.endsWith('.html') ? { 'content-security-policy': csp } : {}) }); r.end(d); } }); }).listen(0);
@@ -22,13 +23,14 @@ const CASOS = {
   normal: {}, antes: { mas: '&adelanta=' + cal }, 'antes-tarde': { mas: `&adelanta=${cal}&tras=6000` }, 'antes-otra': { mas: `&adelanta=${cal === 'baja' ? 'alta' : 'baja'}&tras=150`, hilos: 2 }, 'sin-worker': { antes: 'delete window.Worker; window.Worker = undefined;' }, csp: { csp: "worker-src 'none'", hilos: 2 }, 'solo-blob': { csp: 'worker-src blob:', hilos: 2 }, 'sin-data': { antes: `(() => { const W = window.Worker; window.Worker = class extends W { constructor(u, ...x) { if (String(u).startsWith('data:')) throw new DOMException('aposta', 'SecurityError'); super(u, ...x); } }; })();` },
   'sin-offscreen': { antes: conCodigo(`(t) => 'self.OffscreenCanvas = undefined;' + t`) }, 'a-medias': { antes: conCodigo(`(t) => t.replace('const pintarAlfombra = function pintarAlfombra(c) {', 'const pintarAlfombra = function pintarAlfombra(c) { throw new Error("aposta");')`) },
   mudo: { antes: conCodigo(`(t) => 'onmessage = () => {};'`) }, cierre: { cierra: true }, cambio: { cambia: true },
+  dormida: { mas: '&adelanta=' + cal, antes: `Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });` },
 };
 const huella = () => {
   const r = {}, M = C._interno.M; const h = (d) => { let a = 2166136261; for (let i = 0; i < d.length; i++) { a ^= d[i]; a = Math.imul(a, 16777619); } return (a >>> 0).toString(16); };
   for (const k in M) for (const c of ['map', 'normalMap']) { const t = M[k][c]; if (!t?.isDataTexture) continue; const im = t.image; r[k + '.' + c] = `${im.width}x${im.height} ${im.data ? h(im.data) : 'VACÍA'} v${t.version}`; } return r;
 };
-// como si se cambiara de pestaña: entonces se cierran los que quedan abiertos
-const ocultar = () => { const a = __H.cerrados; Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; return a; };
+// como si se cambiara de pestaña: entonces se cierran los que quedan abiertos. Se cambia lo que dice el navegador, no lo que diga la página
+const ocultar = () => { const a = __H.cerrados, P = Document.prototype, d = Object.getOwnPropertyDescriptor(P, 'hidden'); Object.defineProperty(P, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(P, 'hidden', d); return a; };
 let base = null, mal = 0; const guarda = {};
 for (const n of cuales.split(',')) {
   const k = CASOS[n]; csp = k.csp || null;
@@ -49,7 +51,7 @@ for (const n of cuales.split(',')) {
   await p.evaluate('ver(1.5,1.65,2.6,-0.5,1.1,-2.5)'); await p.screenshot({ path: `${S}/shots/hilo-${cal}-${n}.png` }); base ??= h; guarda[n] = h;
   const dif = Object.keys(base).filter((q) => base[q].split(' v')[0] !== h[q]?.split(' v')[0]), vacias = Object.entries(h).filter(([, v]) => /VACÍA/.test(v)).map(([q]) => q);
   console.log(n.padEnd(14), JSON.stringify(e), 'cerrados antes de tiempo', pronto, 'texturas', Object.keys(h).length, 'distintas de la primera:', dif.join(' ') || 'ninguna', vacias.length ? 'VACÍAS: ' + vacias : '', 'avisos', av.length, av.join(' | '));
-  if (vacias.length || av.some((x) => /excepción|NO LLEGA/.test(x)) || (/^(normal|antes|antes-tarde)$/.test(n) && (e.fallos || e.mensajes !== 13)) || (/^(normal|antes|solo-blob|sin-data)/.test(n) && (dif.length || e.hechos !== (k.hilos || 1))) || e.hechos !== e.cerrados || pronto > e.fallos) { mal++; console.log('   ^ mal'); }
+  if (vacias.length || av.some((x) => /excepción|NO LLEGA/.test(x)) || (/^(normal|antes|antes-tarde|dormida)$/.test(n) && (e.fallos || e.mensajes !== 13)) || (/^(normal|antes|solo-blob|sin-data|dormida)/.test(n) && (dif.length || e.hechos !== (k.hilos || 1))) || e.hechos !== e.cerrados || pronto > e.fallos) { mal++; console.log('   ^ mal'); }
   await b.close();
 }
 fs.writeFileSync(`${S}/logs/hilo-${cal}.json`, JSON.stringify(guarda, null, 1)); console.log(mal ? `MAL: ${mal}` : 'BIEN'); srv.close();

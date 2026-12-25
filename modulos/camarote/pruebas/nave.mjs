@@ -1,6 +1,8 @@
 // Abre la build unificada con los fotogramas bajo control (como humo/visita.cjs) y mi camarote dentro
 import { createRequire } from 'module'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
+// una prueba que dice MAL, o que acaba con errores, sale con 1: al pasarlas todas seguidas solo se mira eso
+{ const di = console.log; console.log = (...a) => { if (a.some((x, i) => typeof x === 'string' && (/\bMAL\b/.test(x) || (/errores$/.test(x) && Array.isArray(a[i + 1]) && a[i + 1].length)))) process.exitCode = 1; di(...a); }; }
 export const S = '/tmp/claude-0/-home-user/7c7aa494-2287-57f4-9c60-65f56fc7648b/scratchpad';
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png' };
 export async function abrirNave({ raiz = S + '/unif', pagina = 'index.html', w = 1280, h = 720, preset = 'alto', movil = false, extra = null, solo = null, raton = false } = {}) {

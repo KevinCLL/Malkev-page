@@ -1613,9 +1613,10 @@ const OBRAS = { ${Object.entries(OBRAS).map(([n, f]) => `${n}: ${f}`).join(',\n'
 onmessage = ({ data: esc }) => { for (const n in OBRAS) { const r = OBRAS[n](esc); postMessage([n, r], r.map((q) => q.data.buffer)); for (const c of usados.splice(0)) c.width = c.height = 0; } };`;
 
 /* Cerrar un hilo que ha usado lienzos para la página hasta que la tarjeta gráfica contesta. En Windows, con los sombreadores de la nave en cola, eran de uno
-   a siete segundos, en mitad de la carga. Así que al acabar se queda abierto, sin nada dentro, y se cierra cuando nadie está mirando la página. */
-const parados = new Set();
-const cerrarParados = () => { if (!document.hidden) return; for (const h of parados) h.terminate(); parados.clear(); document.removeEventListener('visibilitychange', cerrarParados); };
+   a siete segundos, en mitad de la carga. Así que al acabar se queda abierto, sin nada dentro, y se cierra cuando nadie está mirando la página. Eso se
+   le pregunta al navegador: mientras la nave carga dormida detrás de la web, `document.hidden` dice que sí (unificada/siesta.js), y hay alguien leyendo. */
+const parados = new Set(), nadieMira = () => { const d = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden'); return d?.get ? d.get.call(document) : document.hidden; };
+const cerrarParados = () => { if (!nadieMira()) return; for (const h of parados) h.terminate(); parados.clear(); document.removeEventListener('visibilitychange', cerrarParados); };
 function aparcar(hilo) { if (!hilo) return; hilo.onmessage = hilo.onerror = null; parados.add(hilo); document.addEventListener('visibilitychange', cerrarParados); cerrarParados(); }
 
 /** Encarga todas las obras. `entrega(f)` llama a f(nombre, texturas) con cada una, también con las que ya hubieran llegado. `listas` se cumple con false
