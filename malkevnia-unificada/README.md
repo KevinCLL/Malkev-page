@@ -64,6 +64,7 @@ sin sitio» (el módulo ha cambiado justo donde se le ponía un arreglo, y ese a
 | `listos.js` | Preguntar si un sombreador está listo nunca para la página (Chrome solo lleva la cuenta de los 128 últimos programas, y por los demás espera a la tarjeta), y todos quedan guardados en el disco para la próxima visita. Es solo para Chrome: Safari no compila en paralelo hasta que se le pide la extensión, y con esto se quedaba parado 15 s y perdía el 3D. |
 | `despedida.js` | Al cerrar un viaje, la tarjeta gráfica no se suelta en el acto: esa orden espera a que acabe todo lo que tenga en cola (0,2 s o más). Se apunta y se hace cuando la cola está vacía y el capitán quieto, hay un panel abierto o la página no se ve. |
 | `apagon.js` | Si la tarjeta gráfica se reinicia, o el móvil le quita el 3D a la página mientras se está en otra aplicación, la nave vuelve sola, pero antes se veía una pantalla negra sin explicación mientras se compilaba todo otra vez. Ahora la tapa la pantalla de carga de siempre. Si el navegador no devuelve el 3D, ofrece encender la nave desde cero en el mismo sitio. |
+| `memoria.js` | En un móvil la nave entera no siempre cabe en la memoria, y el navegador cierra la página sin decir nada. Lo que se dibuja una sola vez se suelta en cuanto está en la tarjeta (`MALKEVNIA_FIJA(textura)`): unos 180 MB. Si una visita se corta estando a la vista, las de la semana siguiente van ligeras: nivel «bajo» y ninguna imagen de más de 1024 puntos. En un ordenador no hace nada. |
 | `entradas.js` | Las entradas del blog (`posts.json`), que al arrancar piden la bitácora y el ordenador de a bordo: se bajan una vez. |
 | `formas.js` | La caja de cantos redondos de Three.js y las copias de formas, que la nave repite miles de veces al cargar, con menos cuentas. Salen iguales bit a bit. Quien importa la de Three recibe esta por el mapa de módulos (`MAPA`, en `construir.py`). |
 | `ir.js` | `M.ir(enlace)`: ir a cualquier sitio desde fuera, esté como esté la nave. La web lo usa para cambiar de página sin volver a cargarla, y EMBARCAR cuando la dirección trae un destino. |
@@ -146,6 +147,8 @@ hilo de pruebas (`npm run fluidez` en su rama); sus resultados están en `/mnt/p
 - `node humo/sin-red.cjs URL`: que arranque, embarque y abra los ocho viajes aunque no conteste ningún otro servidor.
 - `node humo/averia.cjs URL carpeta-de-fotos`: lo que dice la portada si falta una pieza, si el navegador no tiene 3D o es demasiado antiguo, o si la conexión
   va muy despacio, y que REINTENTAR arranca la nave cuando la pieza vuelve.
+- `node humo/memoria.cjs URL carpeta-de-fotos`: en un móvil, que se suelte lo que ya está en la tarjeta sin que nada salga vacío, que tras una visita cortada la siguiente
+  vaya ligera (recargar o cambiar de aplicación no es un corte) y qué pasa si la tarjeta se reinicia o el navegador no da más lienzos.
 - `node --test humo/calidad.test.mjs`: qué nivel se recuerda para cada equipo, sin navegador.
 - `node humo/compas.mjs`: a qué paso se dibuja en pantallas de 60 a 540 Hz, con la hora que baila, fotogramas que tardan y la ventana pasando de una a otra. También sin navegador.
 - Rendimiento: `dibujos` (quién dibuja en una sala), `estreno` (qué ve la tarjeta gráfica por primera vez al entrar en cada sala: con

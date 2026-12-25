@@ -292,6 +292,19 @@ PARCHES = [
     ('modulos/rendimiento/rendimiento.js', "const hz = st.tuner?.hz ? ` · pantalla de ${st.tuner.hz} Hz` : '';",
      "const de = window.MALKEVNIA_HERCIOS || st.tuner?.hz, hz = de ? ` · pantalla de ${de} Hz` : '';",
      'En una pantalla de 240 Hz o más se dibuja uno de cada dos o tres pasos (unificada/compas.js), y el panel decía que era de 120 Hz.'),
+    # Los dibujos grandes que se hacen una sola vez, ya acabados: en un móvil, cuando están en la tarjeta, se suelta el lienzo (unificada/memoria.js).
+    ('index.html', "t.repeat.set(...rep); t.anisotropy = 4;\n  return t;", "t.repeat.set(...rep); t.anisotropy = 4; globalThis.MALKEVNIA_FIJA?.(t);\n  return t;", 'memoria: los carteles de las puertas'),
+    ('modulos/libreria-3d/libreria-3d.js', "for (const p of paginasLomo) p.tex.needsUpdate = true;", "for (const p of paginasLomo) { p.tex.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(p.tex); }", 'memoria: los lomos de los libros'),
+    ('modulos/libreria-3d/libreria-3d.js', "t.flipY = img instanceof HTMLImageElement; t.needsUpdate = true; },", "t.flipY = img instanceof HTMLImageElement; t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t, true); },",
+     'memoria: las portadas pequeñas; sin ellas, el libro que se coge sale con la contraportada hasta que llega la grande'),
+    ('modulos/kallax-3d/kallax-3d.js', "this.cola = []; for (const p of this.pages) p.tex.needsUpdate = true;", "this.cola = []; for (const p of this.pages) { p.tex.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(p.tex); }", 'memoria: los lomos de los juegos'),
+    ('modulos/camarote/camarote.js', "    if (this.t) this.t.needsUpdate = true;", "    if (this.t) { this.t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(this.t); }", 'memoria: los papeles y las portadas'),
+    ('modulos/camarote/camarote.js', "{ t.image = r[i]; t.needsUpdate = true; }", "{ t.image = r[i]; t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t); }", 'memoria: maderas y telas'),
+    ('modulos/sala-maquinas/maquinaria.js', "yield* pintarAtlas(c); t.needsUpdate = true; });", "yield* pintarAtlas(c); t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t); });", 'memoria: los rótulos de la maquinaria'),
+    ('modulos/recreativas/sala-recreativa.js', "const texMarq = texturaDe(lienzoMarq);", "const texMarq = texturaDe(lienzoMarq); globalThis.MALKEVNIA_FIJA?.(texMarq);", 'memoria: las marquesinas'),
+    ('modulos/recreativas/sala-recreativa.js', "const artTex = texturaDe(pintarLateral(info, azar));", "const artTex = texturaDe(pintarLateral(info, azar)); globalThis.MALKEVNIA_FIJA?.(artTex);", 'memoria: los costados de las máquinas'),
+    ('modulos/recreativas/decorado.js', "const texCarteles = texturaDe(lienzoCarteles);", "const texCarteles = texturaDe(lienzoCarteles); globalThis.MALKEVNIA_FIJA?.(texCarteles);", 'memoria: los carteles de la recreativa'),
+    ('modulos/iluminacion/texturas.js', "  t.needsUpdate = true;\n  return t;\n}\n/** Filtrado", "  t.needsUpdate = true; globalThis.MALKEVNIA_FIJA?.(t);\n  return t;\n}\n/** Filtrado", 'memoria: paredes, suelos y techos'),
 ]
 MANIFIESTO = 'artefacto-publicado.json'   # sha256 de cada fichero de la última versión publicada en claude.ai
 # De dónde son las letras de letras/, fichero a fichero. En claude.ai solo se garantizan las de unos pocos sitios: allí salen de jsDelivr.

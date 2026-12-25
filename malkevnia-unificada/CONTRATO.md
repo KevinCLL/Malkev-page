@@ -202,4 +202,7 @@ la capa unificada la usa en lugar de la suya.
   horno de texturas tardaba un minuto. Con `uniform int uCero;` sin darle valor y `for (int k = uCero; k < 3; k++)` no puede.
 - **Medir la tarjeta gráfica engaña.** Si va sobrada baja de velocidad y tarda lo mismo haciendo menos. No elijas calidad por los ms: usa
   `M.calidad()`.
+- **Memoria en el móvil.** Un dibujo hecho en un lienzo está dos veces, en el lienzo y en la tarjeta. Si no se va a repintar ni se lee después con
+  `drawImage`, llama a `globalThis.MALKEVNIA_FIJA?.(textura)` cuando esté acabado, nunca antes: en un móvil se suelta el lienzo en cuanto se ha
+  subido, y si aún estaba en blanco se queda en blanco.
 - **Móvil.** No hay teclado: todo modo necesita salida y mandos en pantalla, y un aviso no puede medir más de una línea.
