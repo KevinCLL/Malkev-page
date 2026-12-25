@@ -221,12 +221,14 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
   const fase = (nombre, promesa) => { empieza(nombre); return Promise.resolve(promesa).catch(e => console.warn('preparar:', nombre, e)).then(() => acaba(nombre)); };
 
   // mientras la tarjeta compila, el procesador calcula la luz y manda la geometría
+  const sombreadores = fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); }).then(conocer));
   await Promise.all([
-    fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); }).then(conocer)),
+    sombreadores,
     fase('luz', rehacerLuz().then(() => fase('geometría', jugando() ? null : estreno.geometrias().then(n => { res.geometrias = n; })))),
     fase('obra', obra()),
-    // y se monta el sonido, callado: hacerlo en el clic de EMBARCAR lo dejaba parado 0,1 s (`preparar`, en audio-nave.js)
-    fase('sonido', window.AudioNave?.preparar?.({ ceder: respiro, sigue: () => !jugando() })),
+    // y se monta el sonido, callado: hacerlo en el clic de EMBARCAR lo dejaba parado 0,1 s (`preparar`, en audio-nave.js). Pero con la cola de la tarjeta
+    // ya vacía: el primer AudioContext espera a que Chrome conteste, y con los sombreadores compilándose son varios segundos con la página parada
+    fase('sonido', sombreadores.then(() => window.AudioNave?.preparar?.({ ceder: respiro, sigue: () => !jugando() }))),
   ]);
   // con la cola vacía preguntar es gratis. Si no era la tarjeta de la última visita, se empieza de nuevo con la buena
   if (comprobarTarjeta(gl)) { equipo = RP?.detect?.(renderer) || {}; if (enAuto(RP) && !jugando()) { RP.applyPreset(null, null, recordado(equipo.gpu)?.nivel || equipo.recomendado); await compilar(); } }

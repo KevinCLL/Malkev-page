@@ -22,23 +22,23 @@ máquina y perfil del navegador vacío cada vez.
 
 Lo que se está probando, cada cosa en una carpeta que se pone por encima de la nave (`--caso nombre=una+otra`; manda la última):
 
-- `195/`, sobre la 1.9.4: la 1.9.5 tal como se cerró (17ecfc0), que es con lo que se compara. Lleva la iluminación con un programa común para casi
+- `195/`, sobre la 1.9.4: la 1.9.5 tal como se cerró (a144575), que es con lo que se compara. Lleva la iluminación con un programa común para casi
   todos los materiales, el sonido montado durante la carga, la pantalla del cine en reposo pintada por el procesador y la barra de carga sin nada que
   Chrome tenga que preparar al moverla: esos programas suyos esperaban detrás de los de la nave con la imagen parada. La línea «programas de Chrome
   para pintar» de `traza.mjs` dice si queda alguno. Aquí solo salen con `--ventana`.
-- `audio/`, encima de `195/`: una línea en `previo.js` que arranca por detrás el proceso de sonido de Chrome. Sin ella, el primer `AudioContext`, que
-  desde la 1.9.5 se crea en la carga, deja la página parada de 1 a 4 s en la primera visita con cuatro núcleos.
-- `todo/`, encima de `195/`: lo de este hilo, junto, para la 1.9.6. Lleva también esa línea.
+- `tarde/`, encima de `195/`: el sonido no se monta hasta que están todos los sombreadores. El primer `AudioContext` deja la página parada hasta que
+  Chrome contesta, y con cuatro núcleos y la tarjeta compilando son de 3 a 4 s en la primera visita. Preguntar qué altavoces hay nada más abrir la
+  página, para que Chrome vaya arrancando lo suyo, no lo arregla: quita medio segundo en Windows, aunque en Linux lo quitaba todo.
+- `todo/`, encima de `195/`: lo de este hilo, junto, para la 1.9.6. Lleva también lo de `tarde/`.
   - `unificada/letras.js`: las letras de la web se piden al abrir la página. A mitad de la compilación no llegaban, y cada sala las esperaba 2,5 s.
   - `unificada/arranque.js` y la iluminación: las paredes y los suelos se piden nada más nacer la nave, y se hacen con un tercio menos de trabajo.
     Y en cuanto están los sombreadores se pregunta por las variables de todos (`conocer`), en vez de uno a uno entre dibujo y dibujo.
   - `unificada/grabadora.js` y `pintor.js`: lo que los módulos dibujan en lienzos 2D mientras se carga se apunta y lo pinta otro hilo. Solo se
     abre con más de cuatro núcleos; con `?grabadora=1` se abre siempre y con `?grabadora=0`, nunca. `&pintores=2` dice cuántos hilos.
-- `gemelos/`, encima de las dos: los sombreadores de la nave van escritos con ella y se piden en cuanto existe su lienzo (`gemelos.js` y
-  `horno/gemelos.json`). **No acorta la carga, así que no va en la nave.** Con cuatro núcleos tarda un segundo más que sin ellos, y con veinte sale
-  igual: el procesador ya va lleno, y pedirlos antes solo le quita el sitio a la página. Con `?gemelos=todos` se piden de golpe.
 
-Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b.
+Lo que ya va en la nave, y lo que no acortaba la carga, se ha borrado de aquí: está en la historia de esta rama hasta 9e2181b. En 4b53eb2
+están los gemelos, que eran los sombreadores ya escritos y pedidos en cuanto existe el lienzo de la nave. Ni con cuatro núcleos ni con veinte la
+adelantan: el procesador va lleno igual, y pedirlos antes le quita el sitio a la página.
 
 Las visitas se abren con `?intro=0`, sin la cinemática. La primera visita de verdad la lleva: con `--caso "nombre=una+otra?intro=1"` se prepara, y la
 tabla dice en «con cinemática» cuándo están listas las dos.

@@ -17,7 +17,7 @@ const { values: op } = parseArgs({ options: { nave: { type: 'string' }, caso: { 
 const windows = process.platform === 'win32', [width, height] = op.pantalla.split('x').map(Number), aqui = import.meta.dirname, s = (ms) => (ms / 1000).toFixed(2);
 const casos = op.caso.map((c, i) => { const [nombre, ...dir] = c.split('='), [rutas, consulta = 'intro=0'] = dir.join('=').split('?'); return { nombre, encima: rutas.split('+').filter(Boolean), consulta, puerto: Number(op.puerto) + i }; });
 for (const c of casos) await servir(op.nave, c.puerto, { encima: c.encima });
-const CATEGORIAS = ['toplevel', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.angle', 'blink', 'disabled-by-default-skia.shaders', 'disabled-by-default-devtools.timeline', 'devtools.timeline', '__metadata'];
+const CATEGORIAS = ['toplevel', 'blink.user_timing', 'gpu', 'viz', 'cc', 'gpu.angle', 'blink', 'disabled-by-default-skia.shaders', 'disabled-by-default-devtools.timeline', 'devtools.timeline', 'audio', 'browser', 'startup', 'mojom', 'media', '__metadata'];
 
 async function abrir() {
   // --enable-gpu-service-tracing: en el proceso de la tarjeta, cada orden de OpenGL sale en la traza con su nombre
@@ -43,7 +43,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
   let r;
   try {
     await p.goto(`http://localhost:${caso.puerto}/index.html?${caso.consulta}`, { waitUntil: 'commit', timeout: 120_000 });
-    await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 300_000 }); r = await p.evaluate(async () => { await window.Malkevnia.preparada; const S = window.__sonda; return { lista: Math.round(performance.now()), latidos: S.latidos, pasos: S.pasos, h: S.h, gemelos: window.MALKEVNIA_GEMELOS ? { ...window.MALKEVNIA_GEMELOS, apuntados: undefined } : null }; });
+    await p.waitForFunction(() => window.Malkevnia?.preparada, null, { timeout: 300_000 }); r = await p.evaluate(async () => { await window.Malkevnia.preparada; const S = window.__sonda; return { lista: Math.round(performance.now()), latidos: S.latidos, pasos: S.pasos, h: S.h, sonido: S.sonido, gemelos: window.MALKEVNIA_GEMELOS ? { ...window.MALKEVNIA_GEMELOS, apuntados: undefined } : null }; });
   } catch (e) { console.log(`── ${caso.nombre} · vez ${vez}: FALLO ${e.message.split('\n')[0]}`); }
   const fin = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); const { dataLossOccurred } = await fin; await b.close(); if (!r) continue;
   if (op.salida) { fs.mkdirSync(op.salida, { recursive: true }); fs.writeFileSync(path.join(op.salida, `traza-${caso.nombre}-${vez}.json`), JSON.stringify({ r, ev })); }
@@ -60,6 +60,7 @@ function contar(caso, vez, r, ev, perdida) {
   const llama = (h) => `${procesos.get(Number(h.split('/')[0])) ?? '?'} · ${hilos.get(h) ?? h}`;
   console.log(`\n── ${caso.nombre} · vez ${vez}: lista a los ${s(r.lista)} s${perdida ? ' · A LA TRAZA LE FALTA UN TROZO' : ''}`);
   console.log('   ' + r.pasos.filter(([, x]) => !/%/.test(x)).map(([t, x]) => `${s(t)} ${x.replace(/^Sistemas en línea: /, '')}`).join(' · ')); if (r.gemelos) console.log('   gemelos ' + JSON.stringify(r.gemelos.traza));
+  if (r.sonido?.length) console.log('   sonido  ' + r.sonido.slice().sort((x, y) => x[0] - y[0]).map(([t, d, k]) => `${k} a los ${s(t)}, ${d} ms`).join(' · '));
   // los compiladores: hilos del proceso de la tarjeta que no tienen nombre propio
   const compila = X.filter((e) => /GPU/i.test(procesos.get(Number(e.h.split('/')[0])) ?? '') && /ThreadPool|Worker/.test(hilos.get(e.h) ?? '') && e.d > 5 && !/ThreadPool_|RunTask|^Task/.test(e.n));
   const huecos = r.latidos.slice(1).map((t, i) => [r.latidos[i], t - r.latidos[i]]).filter(([t, d]) => d >= Number(op.hueco) && t < r.lista);

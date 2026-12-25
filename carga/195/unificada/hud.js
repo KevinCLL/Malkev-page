@@ -84,17 +84,23 @@ export function vigilarVolver(bus) {
 /** Los avisos de logros salen arriba, en el centro. Con la ventana estrecha (una tableta, el artefacto junto al chat) ahí llegan el
  *  nombre de la sala, el plano o el título de un modo: se ponen en el primer hueco libre, de arriba abajo, cerca del centro. */
 export function vigilarLogros(bus) {
-  const M = 10, VIAJE = '#uniWrap,.mk-modo';
+  const M = 10, VIAJE = '#uniWrap,.mk-modo,#surf';
   // lo que va pegado a la escena (rótulos de planetas y averías, mirilla, marco del casco) no estorba
-  const SUELTO = '.lg-avisos,#mk-toasts,.vl-marks,.vl-br,.vl-arrow,.vl-cross,.vl-stick,.vl-stickline,.pe-marks,.pe-ret,.pe-frame';
-  // un panel ancho y bajo, con su borde, cuenta entero: dentro de él no hay hueco que valga
-  const panel = (e, r) => { if (r.height > innerHeight * .3 || r.height < 24) return false; const s = getComputedStyle(e); return parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderBottomWidth) > 0; };
+  const SUELTO = '.lg-avisos,#mk-toasts,.vl-marks,.vl-br,.vl-arrow,.vl-cross,.vl-stick,.vl-stickline,.pe-marks,.pe-ret,.pe-frame,.mkor .ns,.mkv-carto .labels,.mx-marcas';
+  // un panel ancho y bajo, con su filete (borde u outline), cuenta entero: dentro de él no hay hueco que valga
+  const panel = (e, r) => { if (r.height > innerHeight * .3 || r.height < 24) return false; const s = getComputedStyle(e); return (parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderBottomWidth) > 0) || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0); };
   // las cajas que hay por arriba; los marcos que ocupan media pantalla no cuentan, pero lo que llevan dentro sí
   const rotulos = (nodo, l = [], hondo = 0) => {
+    const tapado = nodo === document.body && document.querySelector(VIAJE);   // con un viaje abierto, los letreros de la nave siguen ahí, pero debajo
     for (const e of nodo.children) {
-      if (/^(SCRIPT|STYLE|CANVAS|IMG|VIDEO)$/.test(e.tagName) || e.matches(SUELTO) || !e.getClientRects().length) continue;
-      const r = e.getBoundingClientRect();
-      if (!e.matches('.uv-card') && ((r.width > innerWidth * .6 && !panel(e, r)) || r.height > innerHeight * .6) || !r.width || !r.height) { if (hondo < 7) rotulos(e, l, hondo + 1); continue; }
+      if (/^(SCRIPT|STYLE|CANVAS|IMG|VIDEO)$/.test(e.tagName) || e.matches(SUELTO) || (tapado && e.matches('.hud'))) continue;
+      if (!e.getClientRects().length) { if (hondo < 7 && getComputedStyle(e).display === 'contents') rotulos(e, l, hondo + 1); continue; }   // «contents» no tiene caja, pero lo que lleva dentro sí
+      let r = e.getBoundingClientRect();
+      if (!e.matches('.uv-card') && ((r.width > innerWidth * .6 && !panel(e, r)) || r.height > innerHeight * .6) || !r.width || !r.height) {
+        if (hondo < 7) rotulos(e, l, hondo + 1);
+        if (![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;   // letra en una caja a lo ancho (el nombre de un mundo, en el móvil): cuenta lo que ocupa la letra
+        const g = document.createRange(); g.selectNodeContents(e); r = g.getBoundingClientRect();
+      }
       if (r.top < innerHeight * .5 && r.width > 8 && r.height > 8 && r.bottom > 0 && e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false) l.push(r);
     }
     return l;
@@ -104,13 +110,13 @@ export function vigilarLogros(bus) {
   const colocar = () => {
     if (!cont) return; cont.style.left = cont.style.top = cont.style.width = '';
     const yo = cont.getBoundingClientRect(), W = innerWidth, medio = W / 2; if (!yo.height) return;
-    const l = rotulos(document.body);
+    const l = rotulos(document.body), alturas = [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)];
     if (W <= 640 && innerHeight > 480 && !document.querySelector(VIAJE)) {      // en vertical, andando por la nave, ya tiene su lado: solo baja si ahí hay algo
-      const y = [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)].find(y => !tapa(yo, l, y));
+      const y = alturas.find(y => !tapa(yo, l, y));
       if (y > yo.top) cont.style.top = Math.round(y) + 'px'; return;
     }
     // si a lo ancho no cabe en ningún lado, algo más estrecho
-    for (const ancho of yo.width > 330 ? [yo.width, 330] : [yo.width]) for (const y of [yo.top, ...l.map(r => r.bottom + M).filter(y => y > yo.top && y < innerHeight * .45).sort((a, b) => a - b)]) {
+    for (const ancho of yo.width > 330 ? [yo.width, 330] : [yo.width]) for (const y of alturas) {
       let x = 16, c = null;
       for (const r of [...l.filter(r => r.top < y + yo.height + M && r.bottom > y - M).sort((a, b) => a.left - b.left), { left: W - 16 + M, right: W }]) {
         const fin = r.left - M; if (fin - x >= ancho) { const p = Math.min(Math.max(medio, x + ancho / 2), fin - ancho / 2); if (c === null || Math.abs(p - medio) < Math.abs(c - medio)) c = p; }
@@ -120,6 +126,9 @@ export function vigilarLogros(bus) {
       if (y !== yo.top) cont.style.top = Math.round(y) + 'px'; if (c !== medio) cont.style.left = Math.round(c) + 'px'; if (ancho !== yo.width) cont.style.width = ancho + 'px';
       return;
     }
+    // sin hueco libre, en el centro y a la altura en que menos tapa
+    const cubre = y => l.reduce((n, r) => n + Math.max(0, Math.min(r.right, yo.right) - Math.max(r.left, yo.left)) * Math.max(0, Math.min(r.bottom, y + yo.height) - Math.max(r.top, y)), 0), y = alturas.reduce((a, b) => (cubre(b) < cubre(a) ? b : a));
+    if (y !== yo.top) cont.style.top = Math.round(y) + 'px';
   };
   const otraVez = () => { if (document.querySelector('.mk-ensayo')) return void setTimeout(otraVez, 120); if (cont?.children.length) colocar(); }, dosVeces = () => { otraVez(); setTimeout(otraVez, 350); };   // al abrirse un viaje, sus paneles aún están apareciendo; y mientras se ensayan (paneles.js) están todos a la vista
   const mirar = () => { const c = document.querySelector('.lg-avisos'); if (!c) return false; cont = c; new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) dosVeces(); }).observe(c, { childList: true }); colocar(); return true; };

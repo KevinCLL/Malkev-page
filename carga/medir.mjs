@@ -85,6 +85,7 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       if (r.lentas.length) console.log('   tardan en contestar  ' + r.lentas.sort((a, b) => a[0] - b[0]).slice(0, 30).map(([t, d, k]) => `${d} ms desde los ${s(t)} ${k}`).join(' | '));
       console.log('   esperas  ' + Object.entries(r.clases).filter(([, x]) => x.ms > 15).sort((a, b) => b[1].ms - a[1].ms).map(([k, x]) => `${k} ${Math.round(x.ms)} ms en ${x.n} (peor ${Math.round(x.peor)})`).join(' · '));
       console.log('   las peores  ' + r.caras.sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t, d, k, w]) => `${d} ms a los ${s(t)} ${k} ${w}`).join(' | '));
+      if (r.sonido?.length) console.log('   sonido  ' + r.sonido.slice().sort((a, b) => a[0] - b[0]).map(([t, d, k]) => `${k} a los ${s(t)}, ${d} ms`).join(' · '));
       // quién estrena sombreadores, desde cuándo y cuánto espera
       const por = new Map(); for (const [t, d, w] of r.usos) { const x = por.get(w) ?? [t, 0, 0]; x[1]++; x[2] += d; por.set(w, x); }
       console.log(`   estrenos  ${r.usos.length} programas  ` + [...por].sort((a, b) => a[1][0] - b[1][0]).slice(0, 16).map(([w, [t, n, d]]) => `${n} a los ${s(t)} (${Math.round(d)} ms) ${w || 'la nave'}`).join(' | '));

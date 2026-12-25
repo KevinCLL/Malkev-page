@@ -23,6 +23,10 @@
     if (d > 30) S.caras.push([Math.round(t), Math.round(d), clase, quien()]);
     return x;
   };
+  // el sonido: cuánto para la página cada AudioContext nuevo, y cuánto tarda Chrome en decir qué altavoces hay, que no la para
+  S.sonido = [];
+  for (const k of ['AudioContext', 'OfflineAudioContext']) { const A = window[k]; if (A) window[k] = class extends A { constructor(...a) { const t = performance.now(); super(...a); S.sonido.push([Math.round(t), Math.round(performance.now() - t), k]); medir(`new ${k}`, t); } }; }
+  { const D = window.MediaDevices?.prototype, f = D?.enumerateDevices; if (f) D.enumerateDevices = function () { const t = performance.now(), r = f.call(this), fin = () => S.sonido.push([Math.round(t), Math.round(performance.now() - t), 'altavoces']); r.then(fin, fin); return r; }; }
   const { linkProgram, getProgramParameter, attachShader, shaderSource, bindAttribLocation } = P;
   P.linkProgram = function (p) { S.enlaces.push(Math.round(performance.now())); const x = piezas.get(p); if (x) textos.push([this, Math.round(performance.now()), ...x.s.map((h) => letra.get(h)), x.fijos]); return linkProgram.call(this, p); };
   // los textos de cada programa: medir.mjs los guarda con --textos

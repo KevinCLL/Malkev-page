@@ -479,7 +479,7 @@ html .mk-cont .mk-teclas dd{margin:0;color:var(--text)}
 }
 /* en vertical, a la derecha: a la izquierda está el nombre de la sala. En los viajes busca hueco (vigilarLogros) */
 @media (max-width:640px) and (min-height:481px){html .lg-avisos{top:calc(68px + env(safe-area-inset-top,0px))}
-  html:not(:has(#uniWrap,.mk-modo)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
+  html:not(:has(#uniWrap,.mk-modo,#surf)) .lg-avisos{left:auto;right:12px;transform:none;justify-items:end}}
 /* en horizontal, las píldoras en fila junto a «Sonido»: en columna llegaban al mando de andar */
 @media (pointer:coarse) and (max-height:480px){html #mk-pildoras{flex-direction:row;align-items:center;top:calc(101px + env(safe-area-inset-top,0px));left:calc(124px + max(0px,env(safe-area-inset-left,0px) - 16px))}}
 /* en táctil el plano se abre con su botón de arriba a la derecha: el pequeño solo cabe en tabletas */
