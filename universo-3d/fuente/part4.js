@@ -645,9 +645,9 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     return true;
   }
   async function whenLinked(mats, ms) { const until = performance.now() + ms; for (const m of mats) for (let t = 10; !disposed && !linked(m) && performance.now() < until; t = Math.min(60, t * 1.5)) await pause(t); }
-  // resolves when the card has done all it has been asked for so far
-  const cardDone = () => new Promise((ok) => {
-    const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + 3000; gl.flush();
+  // resolves when the card has done all it has been asked for so far, or when that takes too long
+  const cardDone = (ms = 3000) => new Promise((ok) => {
+    const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + ms; gl.flush();
     (function look() { if (f && !disposed && performance.now() < until && gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED) setTimeout(look, 6); else { if (f) gl.deleteSync(f); ok(); } })();
   });
   // for programs already checked by `linked`: three would ask for their logs again, and wait for each answer
@@ -730,6 +730,7 @@ export function createUniverse({ canvas, container, onExit, intro, first, baseUr
     mark('compilado'); if (EAGER) { spare = true; for (const s of stopList) submit(s, true); }
     sky.bake(renderer); for (const o of alone) drawOnce(o, camera);
     mark('cielo'); drawable = true; unchecked(() => { step(0); draw(0); }); flat.dispose(); mark('primer dibujo');
+    await cardDone(150); if (disposed) return;                                              // the next question would stop the page until the card is through with all that; a slow one is not worth the wait
     // behind a curtain, the first world is worth a moment more: the trip starts with the jump
     if (!running && FIRST.job) for (const until = performance.now() + 800; !disposed && !FIRST.ready && (!FIRST.job.link.length || performance.now() < until);) await advance(FIRST);
     root.classList.remove('uv-loading'); layout(); mark('listo'); readyOk();
