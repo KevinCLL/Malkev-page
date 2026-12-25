@@ -52,13 +52,13 @@ vuelo.state;      // 'vuelo' | 'salto' | 'aterrizaje' | 'aterrizado' | 'despegue
 vuelo.dispose();  // quita listeners, HUD, audio y libera GPU
 ```
 
-También acepta `init({ canvas, ...opciones })` y exporta `createFlight({ canvas, onExit, ... })`, que se resuelve cuando ya está `preparado` y tiene la forma que espera la nave (`start()` / `stop()` / `dispose()`). Su lienzo tiene que ser nuevo y no se puede volver a usar. Si después se ha metido algo en la escena, `start()` lo compila antes de volver a pintar, y `await vuelo.preparado` espera también a eso.
+También acepta `init({ canvas, ...opciones })` y exporta `createFlight({ canvas, onExit, ... })`, que se resuelve cuando ya está `preparado` y tiene la forma que espera la nave (`start()` / `stop()` / `dispose()`). Su lienzo tiene que ser nuevo y no se puede volver a usar. Si después se ha metido algo en la escena, `start()` lo compila antes de volver a pintar, y `await vuelo.preparado` espera también a eso. En cuanto hay escena, todavía compilando, emite en la ventana `malkevnia:modomontado` (`{ mode: 'vuelo', instancia }`): quien vaya a meter algo en ella, como `fenomenos/`, lo pide ya con `preparar()` y se compila a la vez, no después.
 
 El HUD se inserta en el padre del canvas (o fijo a la ventana si el padre es `body`). El canvas debe tener tamaño por CSS; el módulo lo sigue con ResizeObserver.
 
 El HUD tiene tres repartos: el normal; el de una ventana estrecha (menos de 760 px de ancho: un móvil de pie), y el de una apaisada y baja (menos de 500 px de alto: un móvil tumbado). En táctil añade los botones y agranda las píldoras. Los rótulos de los planetas no se pisan entre sí ni caen debajo de un panel. Los avisos y el panel de `fenomenos/` siguen los mismos repartos; si se cambia uno, hay que mirar el otro.
 
-Los brillos, las barras y el radar del HUD son imágenes ya hechas (`DIB`, que escribe `../paseo-espacial/pruebas/dibujos/dibujos.py`) y los filetes van con `outline`: así Chrome no tiene que compilar programas suyos en pleno vuelo. Por qué, en las notas del README de `../paseo-espacial/`.
+Los brillos, las barras y el radar del HUD son imágenes ya hechas (`DIB`, que escribe `../paseo-espacial/pruebas/dibujos/dibujos.py`) y los filetes van con `outline`: así Chrome no tiene que compilar programas suyos en pleno vuelo. Mientras la tarjeta compila, el HUD no se pinta (`visibility: hidden`): se enseña cuando acaba. El porqué de las dos cosas, en las notas del README de `../paseo-espacial/`.
 
 ## Formato de un planeta
 

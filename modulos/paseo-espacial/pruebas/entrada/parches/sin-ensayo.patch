@@ -1,11 +1,14 @@
+diff -ru a/unificada/paneles.js b/unificada/paneles.js
 --- a/unificada/paneles.js
 +++ b/unificada/paneles.js
-@@ -45,7 +45,7 @@
+@@ -45,7 +45,9 @@
  const recordar = que => { vistos.add(que); try { localStorage.setItem(CLAVE, JSON.stringify({ ...memoria(), version: version(), [que]: Date.now() })); } catch { /* sin memoria: se ensaya siempre */ } };
  
  let hoja = null, cajas = 0;
 -const SOLOS = new Set(['atlas']);   // viajes que ya ensayan lo suyo antes de darse por abiertos: aquí, solo los avisos de la nave
-+const SOLOS = new Set(['atlas', 'paseo', 'vuelo']);   // aquí, de estos, solo los avisos de la nave: el atlas ensaya lo suyo antes de darse por abierto, y los paneles del paseo y del vuelo no piden programas
++// Viajes a los que les sobra: sus paneles ya no piden programas, o los ensayan por su cuenta (el atlas). De ellos, aquí solo los avisos de la nave, si al embarcar no dio tiempo.
++// Se comprueba con herramientas/costes-de-css/sobra-el-ensayo.cjs. Un panel con cristal esmerilado sí lo necesita: sin ensayo, sus programas saldrían a la vista.
++const SOLOS = new Set(['atlas', 'paseo', 'vuelo', 'orbitas', 'museo', 'universo', 'superficie', 'sistema']);
  
  /**
   * Una caja con muestras, que ni se toca ni se lee, y sus testigos: textos recién puestos, uno por paso, que avisan cuando han llegado a la

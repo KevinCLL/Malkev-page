@@ -174,7 +174,8 @@ puede mapearlos a su propio audio.
 ### Nave unificada
 
 `montaje.js` es la extensión (`montar(M)`): escucha `modeready` (vuelo o universo) para adjuntarse a la escena del modo y
-`mode` → `nave` para soltarse sin dejar restos. Usa `M.calidad()` y el evento `quality`, el audio compartido
+`mode` → `nave` para soltarse sin dejar restos. En el vuelo le basta con `malkevnia:modomontado`, que llega antes, con la escena
+aún compilando: así sus programas se compilan a la vez que los del vuelo, y no alargan la espera. Usa `M.calidad()` y el evento `quality`, el audio compartido
 (`M.audio.bus('efectos')`), la pausa (`pause`) y el silencio (`audio`); añade «Clima espacial» al menú de pausa (clima dinámico
 sí/no, frecuencia, sonido) y emite al bus `phenomenon` `{ type, phase: 'start'|'enter'|'exit'|'hit'|'end', name }`. Expone
 `M.fenomenos = { adjuntar, soltar, spawn, clima, tipos, actual }`.

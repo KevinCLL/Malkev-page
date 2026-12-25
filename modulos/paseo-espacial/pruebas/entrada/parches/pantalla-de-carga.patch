@@ -1,16 +1,20 @@
+diff -ru a/modulos/intro/carga.js b/modulos/intro/carga.js
 --- a/modulos/intro/carga.js
 +++ b/modulos/intro/carga.js
-@@ -61,15 +61,27 @@
+@@ -61,15 +61,30 @@
  .mkc.mkc-indet .mkc-pct{display:none}
  .mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
  .mkc.mkc-indet .mkc-barra b{display:none}
 -@keyframes mkc-vaiven{from{transform:translateX(-17.6%)}to{transform:translateX(211.8%)}}
 +@keyframes mkc-vaiven{to{transform:translateX(194.1%)}}
 +/* La indeterminada es la de los viajes, y sale mientras la tarjeta compila sus sombreadores: cualquier programa que Chrome necesitara para pintarla se pondría detrás de todos, y ni saldría la
-+   pantalla ni acabaría antes el viaje. Por eso no lleva degradados, sombras ni recortes redondos: el cielo y la luz de la barra son dibujos ya hechos, y los mueve el compositor, aunque la página esté ocupada. */
++   pantalla ni acabaría antes el viaje. Por eso no lleva degradados, sombras ni recortes redondos: el cielo, el título y la luz de la barra son dibujos ya hechos, y los mueve el compositor, aunque la página esté ocupada. */
 +.mkc.mkc-indet{background:#07050f}
 +.mkc.mkc-indet .mkc-barra{overflow:visible}
 +.mkc.mkc-indet .mkc-barra i{background:none;box-shadow:none}
++.mkc-titulo canvas{position:absolute;left:0;top:0}
++.mkc.mkc-indet .mkc-copiado{position:relative;background:none}
++.mkc:not(.mkc-indet) .mkc-titulo canvas{display:none}
 +.mkc-barra canvas{display:block;width:100%;height:100%}
 +.mkc:not(.mkc-indet) .mkc-barra canvas{display:none}
 +.mkc.mkc-indet .mkc-estrellas{object-fit:cover;animation:mkc-avanza 26s ease-out both;will-change:transform}
@@ -31,7 +35,7 @@
    'Calibrando el sensor de proa…',
    'Calentando los motores de plasma…',
    'Ordenando las Kallax…',
-@@ -77,7 +89,7 @@
+@@ -77,7 +92,7 @@
    'Desempolvando la biblioteca…',
    'Afinando la radio de a bordo…',
    'Trazando la carta estelar…',
@@ -40,7 +44,7 @@
  ];
  
  const ESTADOS = new Set(['pendiente', 'cargando', 'listo', 'error']);
-@@ -139,6 +151,26 @@
+@@ -139,6 +154,37 @@
    return { parar() { vivo = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); } };
  }
  
@@ -50,6 +54,17 @@
 +  const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#b59bff'); g.addColorStop(1, '#7fd6ff');
 +  ctx.fillStyle = g; ctx.fillRect(H / 2, 0, W - H, H); for (const x of [H / 2, W - H / 2]) { ctx.beginPath(); ctx.arc(x, H / 2, H / 2, 0, 6.2832); ctx.fill(); }
 +  barra.appendChild(c);
++}
++/** El título, copiado palabra a palabra de donde lo ha puesto la página: su degradado (`background-clip: text`) es otro programa. Si algo no se puede copiar, se queda como estaba. */
++function tituloQuieto(h1) {
++  h1.classList.remove('mkc-copiado'); h1.querySelector('canvas')?.remove();
++  const caja = h1.getBoundingClientRect(), cs = getComputedStyle(h1), nodo = h1.firstChild, k = Math.min(2, devicePixelRatio || 1);
++  const c = document.createElement('canvas'), W = c.width = Math.ceil(caja.width * k), H = c.height = Math.ceil((caja.height + 8) * k), ctx = c.getContext('2d', { willReadFrequently: true });
++  if (!ctx || !('letterSpacing' in ctx) || !W || nodo?.nodeType !== 3) return;
++  ctx.scale(k, k); ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; ctx.letterSpacing = cs.letterSpacing;
++  const g = ctx.fillStyle = ctx.createLinearGradient(0, 0, 0, caja.height), r = document.createRange(), alto = ctx.measureText('M').fontBoundingBoxAscent; g.addColorStop(0.1, '#fff'); g.addColorStop(0.95, '#b9a6ff');
++  for (const m of nodo.data.matchAll(/\S+/g)) { r.setStart(nodo, m.index); r.setEnd(nodo, m.index + m[0].length); const d = r.getClientRects(); if (d.length !== 1) return; ctx.fillText(m[0], d[0].left - caja.left, d[0].top - caja.top + alto); }
++  c.style.width = `${W / k}px`; c.style.height = `${H / k}px`; h1.append(c); h1.classList.add('mkc-copiado');
 +}
 +/** El mismo cielo, igual de quieto. */
 +function cieloQuieto(canvas) {
@@ -67,34 +82,39 @@
  /**
   * loadingScreen(container = document.body, opciones)
   * opciones: { titulo, antetitulo, texto, frases (array o false), pasos (bool, por defecto true), zIndex, t(clave, porDefecto),
-@@ -177,7 +209,8 @@
+@@ -177,7 +223,9 @@
    $('.mkc-titulo').textContent = opciones.titulo ?? t('carga.titulo', 'Encendiendo la nave');
    estadoEl.textContent = opciones.texto ?? t('carga.texto', 'Preparando los sistemas…');
    (container || document.body).appendChild(raiz);
 -  const cielo = cieloEstrellado($('.mkc-estrellas'));
-+  let cielo = null, tCielo = 0; const quietos = () => { cieloQuieto($('.mkc-estrellas')); luzQuieta(relleno); };
++  let cielo = null, tCielo = 0; const quietos = () => { cieloQuieto($('.mkc-estrellas')); luzQuieta(relleno); tituloQuieto($('.mkc-titulo')); }, otraVez = () => { if ($('.mkc-copiado')) tituloQuieto($('.mkc-titulo')); };
 +  if (!opciones.indeterminada) cielo = cieloEstrellado($('.mkc-estrellas')); else if (opciones.retardo) tCielo = setTimeout(quietos, opciones.retardo / 2); else quietos();   // un viaje que se abre enseguida no llega a dibujarlos
++  if (opciones.indeterminada) addEventListener('resize', otraVez);
  
    // ---- frases que rotan mientras carga
    const frases = opciones.frases === false ? [] : (Array.isArray(opciones.frases) ? opciones.frases : FRASES);
-@@ -221,7 +254,7 @@
+@@ -221,9 +269,9 @@
      el: raiz,
      get progress() { return objetivo; },
      /** p en 0..1; texto opcional para la línea de estado */
 -    setProgress(p, texto) { raiz.classList.remove('mkc-indet'); manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
 +    setProgress(p, texto) { if (raiz.classList.contains('mkc-indet')) { raiz.classList.remove('mkc-indet'); clearTimeout(tCielo); cielo ||= cieloEstrellado($('.mkc-estrellas')); } manual = Number(p) || 0; if (texto != null) api.setLabel(texto); recalcula(); return api; },
      setLabel(texto) { estadoEl.textContent = String(texto ?? ''); return api; },
-     setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); return api; },
+-    setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); return api; },
++    setTitle(texto) { $('.mkc-titulo').textContent = String(texto ?? ''); otraVez(); return api; },
      /** Registra un sistema que se está cargando (se ve como una pastilla con su estado). */
-@@ -314,7 +347,7 @@
+     paso(id, texto) {
+       id = String(id);
+@@ -314,7 +362,7 @@
        vivo = false;
        cancelAnimationFrame(raf); raf = 0;
        clearInterval(fraseTimer);
 -      cielo.parar();
-+      clearTimeout(tCielo); cielo?.parar();
++      clearTimeout(tCielo); cielo?.parar(); removeEventListener('resize', otraVez);
        raiz.remove();
      },
    };
+diff -ru a/modulos/intro/montaje.js b/modulos/intro/montaje.js
 --- a/modulos/intro/montaje.js
 +++ b/modulos/intro/montaje.js
 @@ -20,6 +20,7 @@
