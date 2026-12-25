@@ -17,8 +17,8 @@ Este documento manda: si algo no cuadra, se pregunta al orquestador antes de cam
 | `entorno.js` | Cielo (universo-3d), planeta de fondo, sol, destello, IBL, postproceso | orquestador |
 | `paseo-espacial.js` | `init / update / dispose`, re-exporta `buildHull` | orquestador |
 | `revelado.js` | `new Revelado(bloom)` (pase final), `haloRedondo(bloom)` y `sinResolver(renderer, pintar)` | orquestador |
-| `ritmo.js` | `porTandas(generador, { ms, vivo })` y `deUnaVez(generador)`, `compilarSinParar(renderer, [[objeto, cámara, destino?, escena con las luces?, luces que faltan?]…], { rt, vivo })`, `densidad(calidad, ancho, alto)`, `crearRitmo(calidad, { ocupado, fijo })` y `letras(ms)`, que hay que esperar antes de dibujar un rótulo | orquestador |
-| `estreno.js` | `estrenar(renderer, escena, cámara, { objetos, destino, turno, sombra, vivo })`: el primer dibujo de cada pieza, a oscuras | orquestador |
+| `ritmo.js` | `porTandas(generador, { ms, vivo })` y `deUnaVez(generador)`, `adelanto(generador)` → `{ avanza(hasta), acaba(), hecho, valor }` (un `yield AHORA_NO` corta el adelanto), `marca(parte)`, `DEL_PROCESADOR` (opciones de `getContext('2d')`), `compilarSinParar(renderer, [[objeto, cámara, destino?, escena con las luces?, luces que faltan?]…], { rt, vivo })`, `densidad(calidad, ancho, alto)`, `crearRitmo(calidad, { ocupado, fijo })` y `letras(ms)`, que hay que esperar antes de dibujar un rótulo | orquestador |
+| `estreno.js` | `estrenar(renderer, escena, cámara, { objetos, destino, turno, sombra, tapado, vivo })`: el primer dibujo de cada pieza, a oscuras (`tapado`: con cortina delante, en tandas mayores); `preguntar(renderer, vivo)`, justo antes, por las variables de todos los programas | orquestador |
 | `montaje.js` | Montaje en la nave (sala `esclusa` y modo `paseo`) | orquestador |
 
 Banco de pruebas: `pruebas/banco.js` + `pruebas/banco.html` (renderer, luces parecidas a las finales, cámara orbital, bucle).
@@ -162,7 +162,8 @@ const paseo = init(renderer, scene, camera, { layout, onReturn, calidad, contain
 // cada frame: paseo.update(dt)  (simula y renderiza; opts.render === false para renderizar tú)
 // al salir: paseo.dispose()
 ```
-Montaje a trozos: cada pieza tiene su versión que se modela por partes (`tallarCasco`, `tallarEsclusa`, `prepararEVA`, `prepararTareas`, `prepararEntorno`), un generador que hace `yield` cada pocos milisegundos y devuelve lo mismo que la de siempre (`buildHull`, `buildAirlockRoom`, `createEVA`, `createTasks`, `createEnvironment`), que es ese generador de un tirón.
+Montaje a trozos: cada pieza tiene su versión que se modela por partes (`tallarCasco`, `tallarEsclusa`, `tallarTraje`, `prepararEVA`, `prepararTareas`, `prepararEntorno`), un generador que hace `yield` cada pocos milisegundos y devuelve lo mismo que la de siempre (`buildHull`, `buildAirlockRoom`, `createEVA`, `createTasks`, `createEnvironment`), que es ese generador de un tirón. Entre dos `yield`, menos de diez milisegundos.
+Las tres que solo son geometría (`tallarCasco`, `tallarEsclusa`, `tallarTraje`) no tocan el renderer ni la escena: así `adelantar(opciones)` las puede ir haciendo antes de salir.
 Lo que se añada a la escena después de `env.compilar()` se compila y se dibuja en mitad del paseo, y se nota: mejor crearlo antes y tenerlo con `visible = false`, que así también se prepara.
 Lo que se hornea (`cielo.js`, `planeta.js`) pasa por el mismo horno: `horno.pide(destino, material)` para pedir su programa cuanto antes, `horno.cocer(...)` para pintarlo por teselas y `horno.primero(trabajo)` para lo que no puede esperar por ellas.
 

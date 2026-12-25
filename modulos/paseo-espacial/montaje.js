@@ -89,18 +89,18 @@ export default async function montar(M) {
 
   // ---------- estando en la esclusa se adelanta en ratos libres lo que el paseo no necesita de la tarjeta, y así se abre antes. Fuera de ella, a los 20 s se olvida
   let previo = null, dentro = false, olvido = 0;
-  const cual = () => [calidad(), M.logros?.hangar?.equipped?.('casco')?.id].join('|'), rato = f => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 60 }) : setTimeout(() => f({ didTimeout: true }), 30));
-  async function adelanta() {
+  const cual = () => [calidad(), M.logros?.hangar?.equipped?.('casco')?.id].join('|'), rato = (f, timeout) => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout }) : setTimeout(() => f({ didTimeout: true }), timeout / 2));
+  async function adelanta(calma = 60) {   // ms: cada cuánto se avanza un poco si no hay ratos libres
     if (activo || !dentro) return;
     const clave = cual(); if (previo?.clave === clave) return;
     const p = previo = { clave, pintura: await pinturaDelHangar(M) }; p.obra = adelantar({ calidad: calidad(), layout, pintura: p.pintura });
     const paso = d => {
       if (previo !== p) return;   // ya lo está usando el paseo, o se ha olvidado
-      const ms = d.didTimeout ? 4 : Math.min(6, d.timeRemaining() - 3);   // en un equipo sin ratos libres, un poco cada 60 ms
+      const ms = d.didTimeout ? 4 : Math.min(6, d.timeRemaining() - 3);
       try { if (p.obra.avanza(performance.now() + ms)) return marca('adelantado'); } catch (e) { console.warn('[paseo] adelantar', e); p.obra = null; return; }
-      rato(paso);
+      rato(paso, calma);
     };
-    rato(paso);
+    rato(paso, calma);
   }
   const alCambiar = e => {
     dentro = e.detail?.id === (hatch.room || 'esclusa'); clearTimeout(olvido);
@@ -109,7 +109,7 @@ export default async function montar(M) {
   addEventListener('malkevnia:room', alCambiar);
   const loPrevio = () => { const p = previo; previo = null; return p?.obra && p.clave === cual() ? p : null; };
 
-  // enlace directo (#paseo): la capa avisa al embarcar; si embarcaste antes de que esto cargara, el aviso ya pasó
+  // enlace directo (#paseo): la capa avisa al embarcar; si embarcaste antes de que esto cargara, el aviso ya pasó. Lo del paseo se adelanta ya, sin estorbar a la carga de la nave
   const llevar = () => { const p = puntoDeRegreso(layout); M.teleport?.(p.x, p.z, p.yaw); entrar(); };
   const alDestino = e => { if (e.detail?.modo === 'paseo') llevar(); };
   addEventListener('malkevnia:destino', alDestino);
@@ -164,6 +164,7 @@ export default async function montar(M) {
     }
   }
 
-  if (document.getElementById('start')?.hidden && (/^#?paseo$/i.test(location.hash) || /[#?&]modo=paseo\b/.test(location.hash + location.search))) llevar();
+  const directo = globalThis.MALKEVNIA_DESTINO?.modo === 'paseo' || /^#?paseo$/i.test(location.hash) || /[#?&]modo=paseo\b/.test(location.hash + location.search);
+  if (directo) { if (document.getElementById('start')?.hidden) llevar(); else { dentro = true; adelanta(250); } }
   return { entrar, dispose() { removeEventListener('malkevnia:destino', alDestino); removeEventListener('malkevnia:room', alCambiar); dentro = false; previo = null; handle?.unmount?.(); } };
 }

@@ -29,8 +29,8 @@ Demo: `index.html` (vale en la raíz de un sitio o abierta desde `modulos/paseo-
 | `cielo.js` | Vía Láctea, nebulosas, estrellas y la luna Ápside: se hornean una vez en un cubemap |
 | `planeta.js` | Thalassa vista desde la órbita: nubes, islas, mar y atmósfera, horneadas una vez en texturas |
 | `revelado.js` | Último paso de la imagen (`Revelado`): suma el resplandor, pasa a color de pantalla y suaviza los bordes del casco sin tocar las estrellas; `sinResolver` pinta varias escenas con un solo resuelto de MSAA |
-| `ritmo.js` | Fluidez: trabajo a trozos entre fotograma y fotograma (`porTandas`), compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`), resolución interna que se adapta (`crearRitmo`) y espera a las letras antes de dibujar rótulos (`letras`) |
-| `estreno.js` | `estrenar(...)`: dibuja a oscuras y por tandas todo lo que va a salir, también lo escondido, para que la primera vez de cada programa no pare la imagen. Lo usan también el vuelo libre y los fenómenos |
+| `ritmo.js` | Fluidez: trabajo a trozos entre fotograma y fotograma (`porTandas`) o adelantado en ratos libres (`adelanto`), compilar sombreadores sin congelar la página (`compilarSinParar`), densidad de píxeles según la pantalla (`densidad`), resolución interna que se adapta (`crearRitmo`) y espera a las letras antes de dibujar rótulos (`letras`). `DEL_PROCESADOR` es para los lienzos que se pintan mientras se compila |
+| `estreno.js` | `estrenar(...)`: dibuja a oscuras y por tandas todo lo que va a salir, también lo escondido, para que la primera vez de cada programa no pare la imagen; `preguntar(...)`, antes, por las variables de todos. Lo usan también el vuelo libre y los fenómenos |
 | `montaje.js` | Montaje en la nave unificada (`export default montar(M)`) |
 | `CONTRATO.md` | Contrato interno entre las piezas (firmas exactas) |
 
@@ -76,7 +76,18 @@ const paseo = await preparar(renderer, scene, camera, {
   ...lo_mismo_que_en_init,
   telon: false,           // sin su propia pantalla negra: quien llama ya tapa la espera (con un fundido, por ejemplo)
   vivo: () => abierto,    // si deja de ser cierto a medio montar, lo suelta todo y se resuelve con null
+  previo,                 // opcional: lo que ya esté adelantado (abajo)
 });
+```
+
+La mitad de esa espera es modelar el casco, la esclusa y el traje, que no necesitan a la tarjeta. Si se sabe que el paseo está al caer, se puede ir haciendo antes en ratos libres, y sale lo mismo:
+
+```js
+import { adelantar } from './modulos/paseo-espacial/paseo-espacial.js';
+const previo = adelantar({ calidad, layout, pintura });   // las mismas opciones que llevará `preparar`
+const rato = d => { if (!previo.avanza(performance.now() + Math.min(6, d.timeRemaining() - 3))) requestIdleCallback(rato, { timeout: 60 }); };
+requestIdleCallback(rato, { timeout: 60 });               // sin `timeout`, con la página cargada no llega nunca
+// después, acabado o a medias: await preparar(renderer, scene, camera, { …, previo })   · vale para una sola salida
 ```
 
 `init` y `preparar` usan el renderer, la escena y la cámara que les das: pone ACES + sRGB, sombras y la cámara a 70° (near 0,05, far 6000), y lo restaura todo en `dispose`. La escena puede ser nueva (lo normal en un modo a pantalla completa).
@@ -135,9 +146,10 @@ Lo que dibuja una pantalla nueva por primera vez también se puede preparar desd
 `montaje.js` (en la lista de extensiones de la capa unificada):
 
 - `M.registerModule('esclusa', …, { replace: true })`: trajes EVA, banco, panel de presión, carrete del cable y la hoja de la compuerta en la sala `esclusa` del hilo de la nave. Interacciones «Ponerse el traje · paseo espacial» y «Compuerta exterior · salir al espacio».
+- Mientras el capitán está en la esclusa adelanta el paseo en los ratos libres (evento `malkevnia:room`), y así se abre antes. Si se va, a los veinte segundos lo suelta. Con el enlace `#paseo` lo adelanta mientras carga la nave.
 - Abre el modo `'paseo'` con `M.modos.entrar('paseo', { ambiente: 'paseo', lienzo: false, crear, botonSalir: false, salirConEsc: false })`. `crear` es asíncrona: devuelve el modo cuando ya está todo dibujado una vez, y se empieza a montar con el fundido aún en marcha. Si te vas a medio cargar, se suelta solo: la capa hace el fundido, para la nave y la devuelve al salir; el botón «⟵ Volver a la nave» y Esc los pone el HUD del traje, que vuelve por la esclusa. Sin capa unificada hace lo mismo a mano (como el universo).
 - `montar(M)` devuelve `{ entrar(), dispose() }`: `entrar()` abre el paseo desde cualquier sitio (por ejemplo un comando del ordenador). También entra con el evento `malkevnia:destino` (`{ modo: 'paseo' }`) y con el enlace `#paseo`.
-- El modo usa su propio renderer mientras dura y lo suelta entero al volver. `crearModo({ container, calidad, audio, layout, pintura, onReturn, vivo, telon })` lo da hecho a quien quiera abrirlo por su cuenta: se resuelve con `{ paseo, renderer, start, stop, dispose }`.
+- El modo usa su propio renderer mientras dura y lo suelta entero al volver. `crearModo({ container, calidad, audio, layout, pintura, previo, onReturn, vivo, telon })` lo da hecho a quien quiera abrirlo por su cuenta: se resuelve con `{ paseo, renderer, start, stop, dispose }`.
 - La pintura del casco se lee de `M.logros.hangar.equipped('casco')` al salir: si se cambia en el hangar, la siguiente salida ya la lleva. Sin el módulo de logros, o con la de fábrica, no se carga nada más.
 
 ## Controles
@@ -164,5 +176,7 @@ Táctil: pulgar izquierdo para desplazarte, arrastrar a la derecha para mirar y 
 - Luces: el sol (con sombra) y pocas luces locales (linterna, arco de soldadura, esclusa y dos focos). El resto del brillo es emisivo con bloom.
 - `'baja'` = sin sombras, sin bloom y menos partículas; `'media'` = sombras de 2048 y MSAA ×2; `'alta'` = sombras de 4096 y MSAA ×4.
 - Fluidez: si los fotogramas bajan de unos 48 por segundo, la resolución interna baja por peldaños (hasta el 54 %) y vuelve a subir cuando hay margen; el HUD siempre va a resolución completa. La sombra del sol se rehace un fotograma sí y otro no. `node pruebas/ritmo.test.mjs` prueba esa lógica con equipos de mentira.
+- Paneles del casco: la primera vez que Chrome pinta cada mezcla de sombra, desenfoque, degradado o recorte redondeado compila un programa suyo, y mientras tanto no salen fotogramas. Por eso los brillos y los biseles son imágenes pequeñas metidas en el CSS y el resto, colores lisos: 7 programas al abrirse, de los 38 de antes. Al añadir algo al HUD, mejor lo que ya se usa. Cómo contarlos, en la cabecera de `hud.js`.
+- Medir la entrada: `node pruebas/entrada/entrada.mjs <nave construida>` dice cuándo acaba cada parte (las marcas `paseo:…` de `performance`), cuántos programas suyos compila Chrome y cuánto se para la imagen al abrirse. En un Windows de GitHub lo hace `.github/workflows/paseo-windows.yml`.
 - Letras y colores: los de la nave (`--f-display`, `--f-body`, `--f-mono`, `--accent`, `--glow`); si la página no los define, usa los mismos valores de respaldo.
 - Los uniformes de los materiales parcheados llevan prefijo propio (`uSolOjo`…) para no chocar con los que añade el módulo de iluminación.
