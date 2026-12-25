@@ -55,3 +55,25 @@ export function explicar({ profile, marca }, tareas, { minimo = 100, hasta = Inf
   }
   return sale;
 }
+
+/**
+ * En qué se le va el tiempo a la página, tramo a tramo: cuánto está parada esperando, cuánto trabaja y para qué módulo. Lo que hace three o el
+ * navegador se le apunta al módulo que lo pide. `tramos` es [[nombre, desde, hasta], …] en ms desde que se abre la página.
+ */
+export function repartir({ profile, marca }, tramos, { minimo = 15 } = {}) {
+  const nodos = new Map(profile.nodes.map((n) => [n.id, n])), padre = new Map(); for (const n of profile.nodes) for (const h of n.children || []) padre.set(h, n.id);
+  let t = 0; const cuando = profile.timeDeltas.map((d) => (t += d / 1000)), esMarca = (s) => { for (let q = s; q; q = padre.get(q)) if (nodos.get(q).callFrame.functionName === 'marca__') return true; return false; };
+  const desfase = marca - cuando[profile.samples.findIndex(esMarca)]; if (!Number.isFinite(desfase)) return [];
+  const duenos = new Map(), hojas = new Map();
+  const dueno = (s) => {
+    if (duenos.has(s)) return duenos.get(s); let d = null, dentro = '';
+    for (let q = s; q && !d; q = padre.get(q)) { const f = nodos.get(q).callFrame, u = donde(f.url); if (/^\((idle|garbage collector|program|root)\)$/.test(f.functionName)) { if (q === s || f.functionName !== '(root)') d = f.functionName; } else if (/sonda/.test(f.url)) continue; else if (u === 'three') dentro ||= f.functionName; else if (f.url && u !== '-') { d = u.split('/').slice(0, u.startsWith('unificada') || u.startsWith('iluminacion') ? 2 : 1).join('/'); hojas.set(s, `${f.functionName || 'λ'}:${f.lineNumber + 1}${dentro ? ' › three ' + dentro : ''}`); } }
+    duenos.set(s, d ||= '(navegador)'); return d;
+  };
+  return tramos.map(([nombre, a, b]) => {
+    const suma = new Map(), fino = new Map();
+    profile.samples.forEach((s, i) => { const q = cuando[i] + desfase; if (q < a || q >= b) return; const ms = (profile.timeDeltas[i + 1] || 0) / 1000, d = dueno(s); suma.set(d, (suma.get(d) || 0) + ms); const k = `${d} ${hojas.get(s) || ''}`; if (hojas.has(s)) fino.set(k, (fino.get(k) || 0) + ms); });
+    const l = [...suma].sort((x, y) => y[1] - x[1]).filter(([, ms]) => ms >= minimo), f = [...fino].sort((x, y) => y[1] - x[1]).slice(0, 14).filter(([, ms]) => ms >= minimo);
+    return `${nombre} (de ${(a / 1000).toFixed(2)} a ${(b / 1000).toFixed(2)}, ${Math.round(b - a)} ms): ${l.map(([k, ms]) => `${k} ${Math.round(ms)}`).join(' · ')}\n         las que más  ${f.map(([k, ms]) => `${k} ${Math.round(ms)}`).join(' · ')}`;
+  });
+}

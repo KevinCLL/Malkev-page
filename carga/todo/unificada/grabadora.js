@@ -5,8 +5,8 @@
 // píxel). Era una cuarta parte de lo que la página trabaja en la carga. Ahora cada orden se apunta como unos pocos números (trazos.js) y del hilo
 // vuelven los píxeles tal como los quiere la tarjeta. Los módulos no se enteran: su contexto se porta como el de siempre.
 //
-// Con núcleos de sobra pintan varios hilos. Cada lienzo es siempre del mismo, porque sus órdenes van en fila; lo que se copia de un lienzo de otro
-// hilo se pinta en la página y se le manda hecho, que casi nunca hace falta.
+// Pinta un solo hilo: en un PC de veinte núcleos, con dos y con tres la nave no estaba lista antes. Con ?pintores=N pintan N, para medirlo. Cada
+// lienzo es siempre del mismo, porque sus órdenes van en fila; lo que se copia de un lienzo de otro hilo se pinta en la página y se le manda hecho.
 //
 // Quien necesite un dibujo en el momento (leer sus píxeles, ponerlo en la página, copiarlo a un lienzo normal) lo tiene: `aqui()` lo deja hecho en su
 // lienzo, con los píxeles del hilo si han llegado o repitiendo lo apuntado. Desde entonces ese lienzo es uno normal. Pasa lo mismo con lo que no se
@@ -29,7 +29,7 @@ export function abrirGrabadora() {
   const PC = globalThis.CanvasRenderingContext2D?.prototype, PL = globalThis.HTMLCanvasElement?.prototype;
   // Solo en los navegadores hechos con Chromium, que son donde se ha comprobado que el hilo pinta lo mismo que la página, punto por punto. Y solo si
   // le sobra un núcleo: con cuatro, los sombreadores los ocupan todos y se esperaba más al hilo de lo que se ahorra la página. Con ?grabadora=1, siempre.
-  const url = new URLSearchParams(location.search), mando = url.get('grabadora'), nucleos = navigator.hardwareConcurrency || 1, cuantos = +url.get('pintores') || (nucleos > 11 ? 3 : nucleos > 7 ? 2 : 1);
+  const url = new URLSearchParams(location.search), mando = url.get('grabadora'), nucleos = navigator.hardwareConcurrency || 1, cuantos = +url.get('pintores') || 1;
   if (!PC || !PL || !navigator.userAgentData || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || mando === '0' || (mando !== '1' && nucleos < 5)) return null;
   const PEDIR = PL.getContext, REPETIR = PC.createPattern, deLienzo = new WeakMap(), nuevo = () => PEDIR.call(document.createElement('canvas'), '2d', { willReadFrequently: true });
   const vivas = new Map(), esperando = new Map(), oyentes = [], cuenta = { hilos: cuantos, lienzos: 0, vueltas: 0, traidos: 0, mudados: 0, aqui: {} };   // las que se apuntan; las pedidas a su hilo; quién aguarda a que lleguen

@@ -168,8 +168,9 @@ function paletteOf(film) {
   return { base, dark: shade(base, -0.82), deep: shade(base, -0.55), mid: shade(base, -0.15), light: shade(base, 0.45), accent, glow, lum: hsl.l };
 }
 
+// Un póster se pinta una vez, y la pantalla en reposo lo copia: con el procesador, que si no habría que traerlo de la gráfica.
 function drawPoster(c, film, img) {
-  const g = c.getContext('2d'); const W = c.width, H = c.height; const p = paletteOf(film); const r = rng(hash(film.title + film.year));
+  const g = c.getContext('2d', { willReadFrequently: true }); const W = c.width, H = c.height; const p = paletteOf(film); const r = rng(hash(film.title + film.year));
   if (img) {
     const b = 3 * W / 512;   // el filo del marco, igual de ancho con cualquier tamaño de lienzo
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H); cover(g, img, W, H);
@@ -461,7 +462,7 @@ export function init(opts = {}) {
     if (!e.c && !film.poster) paintPoster(e, null);
     if (e.c) return e.c;
     if (!e.stand) {
-      const p = paletteOf(film), g = (e.stand = canvas(256, 384)).getContext('2d'); const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, p.deep); bg.addColorStop(1, p.dark);
+      const p = paletteOf(film), g = (e.stand = canvas(256, 384)).getContext('2d', { willReadFrequently: true }); const bg = g.createLinearGradient(0, 0, 0, 384); bg.addColorStop(0, p.deep); bg.addColorStop(1, p.dark);
       g.fillStyle = bg; g.fillRect(0, 0, 256, 384);
       const tb = titleBlock(g, film.title.toUpperCase(), FONT_D, 26, 216, 4); g.fillStyle = '#ffffffb0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${tb.size}px ${FONT_D}`;
       tb.lines.forEach((l, k) => g.fillText(l, 128, 192 + (k - (tb.lines.length - 1) / 2) * tb.size * 1.15));
@@ -954,7 +955,7 @@ export function init(opts = {}) {
       drawAcc += dt; fade = Math.max(0, fade - dt / 0.8);
       if (screenDirty && drawAcc > 1 / 30) {
         drawAcc = 0; heavy = true;
-        if (trailer?.fresh && !held) { heldG.drawImage(restC, 0, 0); look.tHeld.value.needsUpdate = held = true; }
+        if (trailer?.fresh && !held) { heldG.drawImage(scrMat.map.image, 0, 0); look.tHeld.value.needsUpdate = held = true; }
         else { drawIdle(); if (held) { trailer.fresh = held = false; fade = 1; } }
       }
       scrMat.color.setScalar(0.55 + 0.45 * L); driftMat.uniforms.uLevel.value = 0.55 + 0.45 * L; hintMat.color.setScalar(0.55 + 0.45 * L);

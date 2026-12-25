@@ -13,8 +13,8 @@
 // tanda. Cuando el testigo está hecho, todo lo que iba delante ha empezado ya. A los de la nave no se les pregunta nada, porque Chrome no guarda
 // en el disco los que vigila (listos.js).
 //
-// Mientras se carga no se borra ningún programa, ni de la nave ni del testigo: la tarjeta tiene que acabarlo antes de borrarlo, y todo lo demás,
-// también la imagen, espera con ella a que le llegue el turno. Se apuntan y se borran a bordo.
+// Mientras se carga no se borra ningún programa, ni de la nave ni del testigo: en Linux y en Android hay que acabar de compilarlo antes de borrarlo, y
+// todo lo demás, también la imagen, espera a que le llegue el turno. Se apuntan y se borran a bordo.
 //
 // Three se guarda su programa antes de saber qué texto lleva, y no se le puede cambiar por otro. Por eso las funciones de este lienzo que reciben un
 // programa miran primero si tiene gemelo y, si lo tiene, usan ese. Los demás lienzos no se tocan.

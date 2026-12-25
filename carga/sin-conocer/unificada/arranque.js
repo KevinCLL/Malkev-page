@@ -36,11 +36,14 @@ export function echarTelon(M) {
   import(new URL('modulos/rendimiento/rendimiento.js', document.baseURI).href).then(m => {
     RP = m;
     // se empieza en el nivel que aguantó este equipo la última vez: ahora que no hay nada compilado, cambiarlo no cuesta
-    if (!enAuto(RP) || abierto) return;
-    const info = RP.detect(M.renderer), r = recordado(info.gpu);
-    if (r && RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel);
-    RP.setEscala(r?.escala || escalaInicial(info, RP.ajustes()));
-  }, () => {});
+    if (enAuto(RP) && !abierto) {
+      const info = RP.detect(M.renderer), r = recordado(info.gpu);
+      if (r && RP.ajustes()?.nombre !== r.nivel) RP.applyPreset(null, null, r.nivel);
+      RP.setEscala(r?.escala || escalaInicial(info, RP.ajustes()));
+    }
+    // y con el nivel decidido ya se pueden hacer las paredes y los suelos, en otros hilos: si se piden al vestir la nave, la carga acaba esperándolos
+    return import(new URL('modulos/iluminacion/materiales.js', document.baseURI).href).then(m => m.materiales.adelantar?.(RP.ajustes()?.nombre));
+  }).catch(() => {});
   const pintar = (dt = 1 / 60, t = tiempo) => {
     if (propio) { try { propio(dt, t); return; } catch (e) { console.error('setRender', e); propio = null; } }
     const c = M.composer;
@@ -124,6 +127,13 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
       while (i >= 0 && (!l[i].isReady || l[i].isReady())) i--;
       if (i < 0) return; alAvanzar(.7 * (1 - (i + 1) / l.length)); await espera(8);
     }
+  }
+
+  // La primera vez que dibuja con un sombreador, Three le pregunta a la tarjeta qué variables tiene, y ella contesta cuando acaba lo que tenga
+  // delante: entre dibujo y dibujo, la página los esperaba uno a uno. Con la cola recién vaciada no hay nada delante, y se pregunta por todos.
+  async function conocer() {
+    const l = [...(renderer.info.programs || [])];
+    while (l.length && !jugando()) { const t1 = performance.now(); do { const p = l.pop(); p.getUniforms?.(); p.getAttributes?.(); } while (l.length && performance.now() - t1 < 8); await respiro(); }
   }
 
   /* --- shaders: el programa depende de a dónde se pinte (búfer lineal con postproceso, pantalla sin él) --- */
@@ -215,6 +225,8 @@ export async function preparar({ M, RP, adelanto = null, jugando = () => false, 
     fase('sombreadores', (luz() && adelanto ? Promise.resolve() : compilar()).then(() => adelanto?.terminar({ listos, acabe })).catch(e => { console.warn('adelanto', e); return compilar(); })),
     fase('luz', rehacerLuz().then(() => fase('geometría', jugando() ? null : estreno.geometrias().then(n => { res.geometrias = n; })))),
     fase('obra', obra()),
+    // y se monta el sonido, callado: hacerlo en el clic de EMBARCAR lo dejaba parado 0,1 s (`preparar`, en audio-nave.js)
+    fase('sonido', window.AudioNave?.preparar?.({ ceder: respiro, sigue: () => !jugando() })),
   ]);
   // con la cola vacía preguntar es gratis. Si no era la tarjeta de la última visita, se empieza de nuevo con la buena
   if (comprobarTarjeta(gl)) { equipo = RP?.detect?.(renderer) || {}; if (enAuto(RP) && !jugando()) { RP.applyPreset(null, null, recordado(equipo.gpu)?.nivel || equipo.recomendado); await compilar(); } }

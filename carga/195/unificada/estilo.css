@@ -50,7 +50,7 @@
 /* ---------- 1 · La nave (base/index.html) ---------- */
 html #c{z-index:var(--z-lienzo);transition:opacity 1.2s ease}
 html.mk-telon #c{opacity:0}                       /* telón echado hasta que las salas están preparadas (arranque.js) */
-html #go[aria-busy]{cursor:progress;background:rgba(181,155,255,.2);color:var(--text);box-shadow:0 0 0 1px var(--accent)}
+html #go[aria-busy]{cursor:progress;background:rgba(181,155,255,.2);color:var(--text);box-shadow:none}
 html .hud{z-index:var(--z-hud)}
 html #uniWrap{z-index:var(--z-modo)}
 html #pause,html #panel{z-index:var(--z-panel)}   /* antes 20: empataban con los controles táctiles */
@@ -61,6 +61,10 @@ html.mk-negro #fade{opacity:1!important}          /* universo → museo en un so
 /* portada › (la pantalla de inicio. construir.py copia lo de entre estas dos marcas dentro de la página: así el primer fotograma ya sale como se queda, sin esperar a esta hoja) */
 /* pantallas: que el contenido no quede bajo la cámara ni la barra de gestos */
 html .screen{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* El filo del botón cuando se ha pulsado a media carga. Está desde el principio, casi transparente, para que Chrome tenga ya preparado con qué pintarlo:
+   si lo pide entonces, espera detrás de los sombreadores de la nave y la imagen se para. */
+html #go:not(:focus-visible){outline:1px solid rgba(181,155,255,.01)}
+html #go[aria-busy]:not(:focus-visible){outline-color:var(--accent)}
 /* la barra de carga y la lista de sistemas de la portada: están en la página desde el principio, así que su estilo también (hud.js, crearCarga) */
 #mk-carga{position:relative;height:3px;overflow:hidden;max-width:360px}
 #mk-carga::before{content:'';position:absolute;inset:0;border-radius:3px;background:rgba(170,140,255,.18)}
@@ -332,10 +336,6 @@ html .cm-btn:focus-visible{outline-color:var(--glow)}
 /* ---------- 10 · Superficie de los planetas por hobby (#surf, HUD de integracion.js) ---------- */
 html #surf{z-index:var(--z-modo)}
 html #surf .s-card{background:var(--panel-denso)}   /* hay museos muy claros (Gélida, Lumen): con el fondo de los demás paneles la letra lila se leía mal */
-html .sp-hud{--sp-pan:var(--panel-denso)}              /* y a pie, nieve y niebla. La brújula lleva el mismo panel: su sombra no llegaba a las letras de los lados */
-html .sp-bru{top:calc(17px + env(safe-area-inset-top,0px))}
-html .sp-bru::before{inset:-3px -6px;background:var(--sp-pan);border:1px solid var(--sp-lin);border-radius:12px}
-@media (max-width:820px){html .sp-bru{top:calc(86px + env(safe-area-inset-top,0px))}html .sp-ficha{top:calc(138px + env(safe-area-inset-top,0px))}}
 html #surf .s-hitos button:focus-visible,html #surf .s-back:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 @media (pointer:coarse){
   html #surf .s-hitos button,html #surf .s-back{min-height:var(--toque)}

@@ -21,7 +21,7 @@ import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { servir } from './servidor.mjs';
 import { guardado } from './guardado.mjs';
-import { grabar, explicar } from './tareas.mjs';
+import { grabar, explicar, repartir } from './tareas.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const lista = (v) => (v ?? '').split(',').filter(Boolean);
@@ -99,6 +99,10 @@ for (let vez = 1; vez <= Number(op.veces); vez++) for (const caso of casos) {
       console.log(`   memoria libre  ${(Math.min(...libres) / 2 ** 30).toFixed(1)} GB como poco, de ${(os.totalmem() / 2 ** 30).toFixed(0)}`);
       if (op.textos && vez === 1 && visita === 1) fs.writeFileSync(path.join(salida, `textos-${caso.nombre}.json.gz`), zlib.gzipSync(await p.evaluate(() => { const g = [...new Set(window.__textos.map((x) => x[0]))]; return JSON.stringify(window.__textos.map(([c, ...x]) => [g.indexOf(c), ...x])); })));
       if (grabado) console.log('   tareas largas\n' + explicar(grabado, r.tareas, { minimo: Number(op.perfil) || 100, hasta: lista }).map((x) => '      ' + x).join('\n'));
+      if (grabado) {
+        const F = (r.arranque ?? []).map((f) => [f.fase.trim(), f.desde, f.desde + (f.ms || 0)]), de = (n) => F.find((f) => f[0] === n), corte = [['hasta nacer la nave', 0, r.h.ready?.[0] ?? 0], ['montar el motor', r.h.ready?.[0] ?? 0, de('módulos')?.[1] ?? lista], ['montar las salas', de('módulos')?.[1] ?? 0, de('módulos')?.[2] ?? 0], ['preparar', de('módulos')?.[2] ?? 0, lista]];
+        console.log('   reparto\n' + repartir(grabado, corte).map((x) => '      ' + x).join('\n'));
+      }
       if (errores.length) console.log('   ERRORES  ' + [...new Set(errores)].slice(0, 6).join(' | '));
       fs.writeFileSync(path.join(salida, `${caso.nombre}-${vez}-${visita}.json`), JSON.stringify(r));
       for (const id of lista_(op.viajes)) await viajar(p, id, caso, vez, visita);
