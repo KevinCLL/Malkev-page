@@ -33,9 +33,8 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/paseo-espacial/pruebas/entrada/windows.sh ${{ matrix.parte }}
-        env:   # contra qué se compara: ver windows.sh
-          MIOS: bdff160faa34add2bdb6dc99ef48359511e24348
-          SIN: pantalla-de-carga
+        env:   # contra qué se compara: ver windows.sh. Ahora, la nave 1.9.5 contra la última
+          ANTES: 7ba7f984fac934fa81810f44c07763ff799ecc5e
       - uses: actions/upload-artifact@v7
         if: always()
         with:
