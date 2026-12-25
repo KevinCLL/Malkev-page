@@ -180,6 +180,7 @@ renderer.setAnimationLoop(() => {
 - Si un planeta pasa mucho rato viéndose pequeño, libera los mapas grandes él solo.
 - `renderer.compileAsync(escena, camara)` antes de enseñarlo evita el tirón de compilar los shaders la primera vez. Aun así, la tarjeta termina de preparar cada uno cuando lo dibuja por primera vez. Si son muchos, conviene estrenarlos antes de enseñar el planeta, de uno en uno, como hace `ensaya` en `demo.html`.
 - `generatePlanet` tarda unos 2 ms en la página, sin contar los mapas, así que se puede llamar con la imagen en marcha. Las esferas salen de `src/88-geometria.js`, que calcula cada tamaño una sola vez: hacer una con `THREE.SphereGeometry` a 160×80 cuesta 5 ms.
+- Los planetas comparten sombreadores. Para pintar los mapas de trescientos planetas al azar bastan 31, y cuando ya están compilados, un planeta nuevo solo tiene que pintarse.
 - `dispose()` no suelta el último material de cada sombreador. three borra el programa con él, y el siguiente planeta tendría que compilarlo otra vez. Las texturas y la geometría se liberan siempre.
 
 ## Si tocas los sombreadores
@@ -187,7 +188,9 @@ renderer.setAnimationLoop(() => {
 Las fuentes están en `src/7*.js` y `src/8*.js`. Chrome en Windows las traduce a Direct3D, y dos fallos solo salen allí:
 
 - **Cuadrados negros.** `pow()` de un número negativo, aunque sea −0,0000001 por un redondeo, no da un número; `log(0)`, `atan(0,0)` y `normalize(vec3(0))` tampoco. Un solo píxel así, al pasar por el resplandor, se ve como un cuadrado negro. La base de un `pow` va siempre con `max(…,0.0)`, los cosenos con `sat(dot(…))` y los cuadrados con `cuad(…)`. Una capa que suma luz tampoco puede bajar de cero.
-- **Planetas que tardan en aparecer.** Direct3D copia el ruido entero en cada sitio donde se llama, y cada copia cuesta una décima de segundo al compilar. Un ruido nuevo del relieve o de las rocas se apunta en su tabla de `src/90-cuerpo.js` y se pide con `RUIDO(R_…)` en el bucle del principio, que empieza en `uCero` para que el compilador no lo despliegue.
+- **Planetas que tardan en aparecer.** Compilar un sombreador lleva allí unas décimas, y hay dos maneras de multiplicarlas:
+  - **Llamar al ruido en varios sitios.** Direct3D lo copia entero en cada uno. Cada sombreador del horno llama a `snG` una sola vez, dentro de `OCTAVAS` (`src/70-glsl-ruido.js`), y pide sus ruidos en una tabla, con `RUIDO(…)`. Los del relieve y los de la roca se apuntan también en `RUIDOS_RELIEVE` y `RUIDOS_ROCA` (`src/90-cuerpo.js`).
+  - **Hacer uno para cada combinación.** Un sombreador sabe hacer una familia de ingredientes (`FAMILIAS_RELIEVE` y `FAMILIAS_ROCA`) y `uHay` le dice cuáles usa el planeta. Un ingrediente nuevo se añade a `INGREDIENTES` y a las familias donde haga falta, y su código va entre `#ifdef I_X` e `if(HAY(I_X))`. Cuántos volcanes, cráteres o ciclones hay va en un uniform, nunca en un `#define`.
 
 Lo primero se prueba sin Windows con `node dev/rotos.cjs planetas` y `node dev/rotos.cjs civ` (en la rama), que imitan sus cuentas y dicen qué pieza falla. Lo segundo se mide con el compilador de Direct3D que hay en `modulos/superficies/pruebas/direct3d/`.
 
@@ -198,7 +201,7 @@ Están en `dev/`, en la rama. Necesitan Playwright y una carpeta con three@0.160
 | Prueba | Qué contesta |
 | --- | --- |
 | `node dev/comparar.cjs variantes HEAD` | ¿Se ve igual que en otra versión, píxel a píxel? Con `planetas`, los mundos enteros, con lunas y compañeros; con `civ`, las civilizaciones. En vez de `HEAD` vale cualquier versión de git o un fichero. |
-| `node dev/comparar.cjs ratos` | ¿Sale igual un planeta pintado entre fotogramas que de una vez? |
+| `node dev/comparar.cjs ratos` | ¿Sale igual un planeta pintado entre fotogramas y a la vez que otros dos que solo y de una vez? |
 | `node dev/cola.cjs HEAD` | ¿Se para la página al pintar un planeta con la tarjeta ocupada, como al cargar la nave? |
 | `node dev/saltos.cjs` | ¿Cuánto se para la demo al viajar y mientras se mira un planeta? |
 | `node dev/rotos.cjs planetas` | ¿Hay píxeles que en Windows, Mac o móviles saldrían como cuadrados negros? |

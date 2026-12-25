@@ -46,19 +46,16 @@ const MODOS = {
     });
     return { nombre, luz: luz(F[0]), difs: [difiere(F[0], F[1])] };
   },
-  async ratos(i, cara) { // el primero sale con mapas pequeños, lo que dé tiempo a tener enseguida; el segundo se pinta de ese mismo tamaño
-    let nombre; const F = [];
-    for (const poco of [true, false]) {
-      const p = P.generatePlanet('ratos' + i, { detail: 'alta', multiple: false, moons: false }), e = escenaCon(p); p.setLightDirection(new T.Vector3(0.6, 0.4, 0.7)); nombre = p.meta.tipo;
-      if (poco) {
-        p.preparar(R, { sincrono: false, cara });
-        for (let k = 0; k < 1500 && !p.listo; k++) await cuadro();
-        cara = p.uniforms.uColor.value.image[0].width;
-      } else p.preparar(R, { cara });
-      p.update(0.1); if (p.uniforms.uListo) p.uniforms.uListo.value = 1; await new Promise((ok) => setTimeout(ok, 480)); // el fundido
-      F.push([foto(e, 0, 0, 3.6)]); p.dispose();
-    }
-    return { nombre: `${nombre} a ${cara}`, luz: luz(F[0]), difs: [difiere(F[0], F[1])] };
+  // Tres planetas a la vez, que comparten sombreadores y se turnan: cada uno tiene que salir igual que si se pinta solo y de una vez.
+  // A ratos salen primero con mapas pequeños, lo que dé tiempo a tener enseguida; los otros se pintan de ese mismo tamaño.
+  async ratos(i, cara) {
+    const hace = (k) => { const p = P.generatePlanet('ratos' + (i * 3 + k), { detail: 'alta', multiple: false, moons: false }), e = escenaCon(p); p.setLightDirection(new T.Vector3(0.6, 0.4, 0.7)); return { p, e }; };
+    const saca = async (L) => { for (const { p } of L) { p.update(0.1); if (p.uniforms.uListo) p.uniforms.uListo.value = 1; } await new Promise((ok) => setTimeout(ok, 480)); return L.map(({ p, e }) => { const f = foto(e, 0, 0, 3.6); p.dispose(); return f; }); };
+    const A = [0, 1, 2].map(hace); for (const { p } of A) p.preparar(R, { sincrono: false, cara });
+    for (let k = 0; k < 4500 && !A.every(({ p }) => p.listo); k++) await cuadro();
+    const caras = A.map(({ p }) => p.uniforms.uColor.value.image[0].width), nombre = A.map(({ p }, k) => `${p.meta.tipo} a ${caras[k]}`).join(', ');
+    const F = [await saca(A)], B = [0, 1, 2].map(hace); B.forEach(({ p }, k) => p.preparar(R, { cara: caras[k] })); F.push(await saca(B));
+    return { nombre, luz: luz(F[0]), difs: [difiere(F[0], F[1])] };
   },
   async civ(i) {
     const { nivel, estado, tipo, i: k } = civs[i], semilla = `civ-${tipo}-${nivel}`, r = tipo === 'desertico' ? 3 : 1, detalle = ['alta', 'media', 'alta', 'baja'][k];
