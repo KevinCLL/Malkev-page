@@ -1,0 +1,17 @@
+--- a/web/modulos/nave-unificada/index.html
++++ b/web/modulos/nave-unificada/index.html
+@@ -146,10 +146,13 @@
+         const [que, y] = QUE[motivo], p = $('#start .card p'), viejo = $('#go'), boton = viejo.cloneNode(), b = document.createElement('b');
+         b.textContent = que; b.style.color = 'var(--text)'; p.setAttribute('role', 'alert'); p.replaceChildren(b, y);
+         for (const s of ['#ctrls', '#loadStatus', '#mk-carga', '#mk-carga-lista']) $(s)?.remove();
+-        boton.removeAttribute('aria-busy'); boton.textContent = 'REINTENTAR'; boton.onclick = () => location.reload(); viejo.replaceWith(boton);
++        boton.removeAttribute('aria-busy'); boton.textContent = 'REINTENTAR'; viejo.replaceWith(boton);
++        // Safari da por pedido lo que no llegó y al recargar no lo vuelve a intentar: hay que pedírselo aparte. Si la conexión sigue mal, a los 4 s se recarga igual
++        boton.onclick = () => { boton.disabled = true; boton.textContent = 'REINTENTANDO…'; Promise.race([Promise.allSettled([...faltan].map(u => fetch(u, { cache: 'reload' }))), new Promise(ok => setTimeout(ok, 4000))]).then(() => location.reload()); };
+       };
+       const mirar = e => { if (e.target?.matches?.('script[type=module]:not([src]), script[src^="unificada/"]')) averia('pieza'); else if (/WebGL context/.test(e.message)) averia('sin3d'); };
+       addEventListener('error', mirar, true);
++      const faltan = new Set(); addEventListener('error', e => { const u = e.target?.src || e.target?.href; if (u) faltan.add(u); }, true);
+       // en un Safari de antes de 2023 no arranca ningún módulo, y tampoco avisa
+       if (!HTMLScriptElement.supports?.('importmap')) addEventListener('DOMContentLoaded', () => averia('viejo'));
+     }
