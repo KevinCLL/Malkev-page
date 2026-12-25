@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [arranque-1, arranque-2, perfil]
+        parte: [arranque-1, arranque-2, igual]
     defaults:
       run:
         shell: bash
