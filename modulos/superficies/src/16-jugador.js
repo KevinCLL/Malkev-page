@@ -103,7 +103,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
       if (!st.nadando && pos.y < -1.25 && h < -1.3) { st.nadando = true; st.enSuelo = false; if (vel.y < -4) audio?.chapuzon?.(); vel.y *= 0.3; hud?.aviso(liq.tipo === 'exotico' ? 'El traje flota en este líquido' : 'Al agua: el traje flota', 'nado'); }
       if (st.nadando) { const obj = -1.32 + Math.sin(U.uT.value * 1.7) * 0.05; vel.y += ((obj - pos.y) * 16 - vel.y * 5) * dt; pos.y += vel.y * dt; if (h > -1.22) { st.nadando = false; if (pos.y <= h + 0.15) { st.enSuelo = true; pos.y = h; } } }
     }
-    if (lava && pos.y < 0.6 && h < 0.3) { vel.y = 7 + G * 0.45; const dx = st.seguro.x - pos.x, dz = st.seguro.z - pos.z, d = Math.hypot(dx, dz) || 1; vel.x = dx / d * 8; vel.z = dz / d * 8; st.enSuelo = false; st.aire = 0; hud?.aviso('Protección térmica: propulsores de emergencia', 'lava2'); hud?.golpe?.(); if (++st.rescates > 5) rescatar('El traje te ha devuelto a suelo firme'); }
+    if (lava && pos.y < 0.6 && h < 0.3) { vel.y = 7 + G * 0.45; const dx = st.seguro.x - pos.x, dz = st.seguro.z - pos.z, d = Math.hypot(dx, dz) || 1; vel.x = dx / d * 8; vel.z = dz / d * 8; st.enSuelo = false; st.aire = 0; hud?.aviso('Propulsores de emergencia', 'lava2'); hud?.golpe?.(); if (++st.rescates > 5) rescatar('El traje te ha devuelto a suelo firme'); }
     if (P.arq === 'nubes' && pos.y < base.yD - 75) rescatar('El arnés te ha devuelto a la plataforma', true);
     if (st.enSuelo && h > (liq ? 0.4 : -1e9)) { st.seguro.copy(pos); if (!lava || h > 1) st.rescates = 0; }
     st.rapidez = Math.hypot(vel.x, vel.z);
@@ -122,7 +122,7 @@ function crearJugador({ P, U, campo, camera, renderer, cuevas, flora, base, faun
   const juntoPuerta = () => Math.hypot(pos.x - base.puerta.x, pos.z - base.puerta.z) < 1.9 && Math.abs(pos.y - base.yD) < 1.5;
   function usar() {
     if (!terrenal() || pausado) return; if (juntoPuerta()) return subir();
-    const o = mira.obj || objetivo(); if (!o) { hud?.aviso('Nada que escanear: apunta a una planta, una roca o un animal', 'escaner'); audio?.pitido?.('nada'); return; }
+    const o = mira.obj || objetivo(); if (!o) { hud?.aviso('Apunta a una planta, roca o animal', 'escaner'); audio?.pitido?.('nada'); return; }
     escaneo = { o, t: 0 }; audio?.pitido?.('escaneo');
   }
   function terminarEscaneo(o) {

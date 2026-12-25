@@ -12,9 +12,8 @@ const CSS_HUD = `
 .sp-cab h2{margin:0;font:700 19px/1.15 var(--sp-d);letter-spacing:.06em;color:#fff}
 .sp-cab p{margin:5px 0 0;font:500 12px/1.55 var(--sp-m);color:var(--sp-ap)}
 .sp-cab p b{font-weight:600;color:var(--text,#e9e2ff)}
-.sp-bru{position:absolute;left:50%;top:calc(17px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(380px,44vw);height:46px}
-.sp-bru::before{content:"";position:absolute;inset:-3px -6px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan)}
-.sp-bru canvas{position:relative;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.sp-bru{position:absolute;left:50%;top:calc(17px + env(safe-area-inset-top,0px));margin-top:-3px;transform:translateX(-50%);width:calc(min(380px,44vw) + 12px);height:52px;padding:2px 5px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan)}
+.sp-bru canvas{width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(10,5,25,.5);transition:transform .15s,background .15s}
 .sp-mira.sp-on{transform:scale(1.5);background:var(--sp-gl)}
@@ -27,7 +26,7 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-prompt.sp-on{opacity:1;transform:translate(-50%,0)}
 .sp-prompt kbd,.sp-ayu kbd{display:inline-block;min-width:20px;padding:2px 6px;margin-right:6px;border:1px solid var(--sp-lin);border-radius:5px;background:rgba(181,155,255,.14);font:600 11px var(--sp-m);color:#fff;text-align:center}
 .sp-avisos{position:absolute;left:50%;bottom:calc(142px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px)}
-.sp-avisos div{padding:9px 16px;border:1px solid var(--sp-lin);border-radius:10px;background:var(--sp-pan);font:400 14px/1.4 var(--f-body,"Exo 2",system-ui,sans-serif);text-align:center;animation:sp-sube .3s ease both}
+.sp-avisos div{max-width:min(520px,100%);padding:10px 16px;border:1px solid var(--sp-ac);border-radius:22px;background:var(--sp-pan);box-shadow:0 0 24px rgba(181,155,255,.25);font:600 13px/1.4 var(--sp-m);letter-spacing:.04em;text-align:center;text-wrap:balance;animation:sp-sube .3s ease both}
 .sp-avisos div.sp-fuera{opacity:0;transition:opacity .4s}
 @keyframes sp-sube{from{opacity:0;transform:translateY(8px)}}
 .sp-prop{position:absolute;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:150px;height:5px;border-radius:3px;background:rgba(18,12,36,.6);box-shadow:0 0 0 1px var(--sp-lin);opacity:0;transition:opacity .3s}
@@ -59,13 +58,13 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-salir{position:absolute;pointer-events:auto;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));z-index:3;padding:10px 16px;border-radius:999px;border:1px solid var(--sp-lin);background:var(--sp-pan);color:var(--text,#e9e2ff);font:600 13px var(--sp-m);cursor:pointer}
 .sp-salir:hover{border-color:var(--sp-ac)}.sp-salir:focus-visible{outline:2px solid var(--sp-gl);outline-offset:2px}
 @media (max-width:1000px){.sp-cab h2{font-size:16px}.sp-cab p{font-size:11px}}
-@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{width:min(300px,70vw);height:40px}.sp-ficha{width:min(250px,64vw)}}
-/* ventana estrecha: tarjeta, brújula y ficha van una debajo de otra, así que un nombre de dos líneas empuja a las demás en vez de quedar debajo. El transform es para que el marco de la brújula siga colgando de ella */
-@media (max-width:820px) and (min-height:481px){.sp-hud :is(.sp-cab,.sp-bru,.sp-ficha){position:static}.sp-cab{width:fit-content;margin:calc(16px + env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}.sp-bru{margin:13px auto 0;transform:translateX(0)}.sp-ficha{margin:12px max(18px,env(safe-area-inset-right,0px)) 0 auto}}
+@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{width:calc(min(300px,70vw) + 12px);height:46px}.sp-ficha{width:min(250px,64vw)}}
+/* ventana estrecha: tarjeta, brújula y ficha van una debajo de otra, así que un nombre de dos líneas empuja a las demás en vez de quedar debajo. */
+@media (max-width:820px) and (min-height:481px){.sp-hud :is(.sp-cab,.sp-bru,.sp-ficha){position:static}.sp-cab{width:fit-content;margin:calc(16px + env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}.sp-bru{margin:10px auto 0;transform:none}.sp-ficha{margin:9px max(18px,env(safe-area-inset-right,0px)) 0 auto}}
 @media (pointer:coarse){.sp-ayu{display:none}.sp-prompt{bottom:calc(196px + env(safe-area-inset-bottom,0px))}.sp-avisos{bottom:calc(244px + env(safe-area-inset-bottom,0px))}.sp-prop{bottom:calc(178px + env(safe-area-inset-bottom,0px))}.sp-salir{min-height:44px}}
 /* teléfono tumbado: no hay alto para apilarlas, pero caben las tres en fila; la ficha va compacta y a la izquierda de los botones, que si no tapan sus datos */
 @media (max-height:480px){.sp-hud .sp-ficha{top:calc(70px + env(safe-area-inset-top,0px));padding:10px 14px 11px}.sp-ficha dl{margin-top:6px}}
-@media (max-width:820px) and (max-height:480px){.sp-cab{max-width:calc(50% - min(150px,19vw) - 34px)}.sp-hud .sp-bru{top:calc(17px + env(safe-area-inset-top,0px));width:min(300px,38vw)}}
+@media (max-width:820px) and (max-height:480px){.sp-cab{max-width:calc(50% - min(150px,19vw) - 34px)}.sp-hud .sp-bru{top:calc(17px + env(safe-area-inset-top,0px));width:calc(min(300px,38vw) + 12px)}}
 @media (pointer:coarse) and (max-height:480px){.sp-prompt{bottom:66px}.sp-avisos{bottom:112px}.sp-prop{bottom:50px}.sp-hud .sp-ficha{right:calc(90px + max(18px,env(safe-area-inset-right,0px)));width:min(290px,calc(50vw - 126px))}}
 /* de pie, la indicación se parte en dos líneas antes que meterse debajo de los botones */
 @media (pointer:coarse) and (max-width:480px){.sp-prompt{width:max-content;max-width:calc(100% - 204px);white-space:normal;text-align:center;text-wrap:balance;border-radius:18px}.sp-avisos{bottom:calc(264px + env(safe-area-inset-bottom,0px))}}
@@ -78,18 +77,18 @@ function crearHUD(lienzo, P, opts) {
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const calor = nodo('div', 'sp-calor', raiz), golpe = nodo('div', 'sp-golpe', raiz), juego = nodo('div', 'sp-juego', raiz);
   const cab = nodo('div', 'sp-cab', juego); nodo('h2', '', cab).textContent = P.nombre; nodo('p', '', cab, `<b>${esc(P.tipoNombre)}</b>`); nodo('p', 'sp-extra', cab, `Gravedad <b>${fmtNum(P.gravedad, 2)} g</b> · <b>${fmtNum(P.temperatura)} °C</b><br>Atmósfera ${esc(P.atmosferaTxt)}`); const linea = nodo('p', '', cab);
-  const bru = nodo('div', 'sp-bru', juego), cv = nodo('canvas', '', bru), cx = cv.getContext('2d'); const mira = nodo('div', 'sp-mira', juego); const marco = nodo('div', 'sp-marco', juego, '<i></i><i></i><i></i><i></i><span></span>'), rot = marco.querySelector('span');
+  const bru = nodo('div', 'sp-bru', juego), cv = nodo('canvas', '', bru), cx = cv.getContext('2d'); cv.style.position = 'static'; /* la página puede tener una regla para sus lienzos */ const mira = nodo('div', 'sp-mira', juego); const marco = nodo('div', 'sp-marco', juego, '<i></i><i></i><i></i><i></i><span></span>'), rot = marco.querySelector('span');
   const ficha = nodo('div', 'sp-ficha', juego), prompt = nodo('div', 'sp-prompt', juego), avisos = nodo('div', 'sp-avisos', juego); avisos.setAttribute('role', 'status'); avisos.setAttribute('aria-live', 'polite'); const prop = nodo('div', 'sp-prop', juego, '<i></i>'), barra = prop.firstChild; const raton = nodo('div', 'sp-raton', juego); raton.textContent = 'Haz clic para mirar con el ratón';
   const ayu = nodo('div', 'sp-ayu', juego, [['W A S D', 'andar'], ['Mayús', 'correr'], ['Espacio', 'saltar; mantén para el propulsor'], ['E', 'usar y escanear'], ['F', 'linterna'], ['T', 'acelerar el tiempo'], ['L', 'despegar'], ['H', 'ayuda']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join(''));
   const cine = nodo('div', 'sp-cine', raiz), caja = nodo('div', '', cine), cT = nodo('b', '', caja), cS = nodo('span', '', caja), cU = nodo('u', '', cine); cU.textContent = tactil ? 'Toca para saltar' : 'Espacio para saltar'; const negro = nodo('div', 'sp-negro', raiz);
   let salir = null; if (opts.botonVolver) { salir = nodo('button', 'sp-salir', raiz); salir.type = 'button'; salir.textContent = '⟵ Volver a la nave'; salir.onclick = () => opts._salir?.(); }
   padre.appendChild(raiz); if (getComputedStyle(padre).position === 'static' && padre !== document.body) padre.style.position = 'relative'; else if (padre === document.body) raiz.style.position = 'fixed';
-  let enCine = true, tFicha = 0, tAyuda = 0, tNegro = 0, tHora = 0, ultimo = {}, conRaton = false, arrastra = false, ayudaVista = false; const vistos = new Map(); const _p = V3();
+  let enCine = true, tFicha = 0, tAyuda = 0, tNegro = 0, tHora = 0, tHola = 0, hola = '', ultimo = {}, conRaton = false, arrastra = false, ayudaVista = false; const vistos = new Map(); const _p = V3();
   const texto = (n, s) => { if (n._t !== s) { n._t = s; n.textContent = s; } }; const clase = (n, c, v) => { if (n['_' + c] !== v) { n['_' + c] = v; n.classList.toggle(c, v); } };
-  function aviso(s, id = s) { const t = now(); if (vistos.has(id) && t - vistos.get(id) < 2600) return; vistos.set(id, t); while (avisos.children.length > 2) avisos.firstChild.remove(); const d = nodo('div', '', avisos); d.textContent = s; setTimeout(() => { d.classList.add('sp-fuera'); setTimeout(() => d.remove(), 450); }, 3600); }
+  function aviso(s, id = s) { const t = now(); if (vistos.has(id) && t - vistos.get(id) < 2600) return; vistos.set(id, t); if (opts.avisar) { opts.avisar(s); return; } while (avisos.children.length > 2) avisos.firstChild.remove(); const d = nodo('div', '', avisos); d.textContent = s; setTimeout(() => { d.classList.add('sp-fuera'); setTimeout(() => d.remove(), 450); }, 3600); }
   const RUMBOS = [[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SO'], [270, 'O'], [315, 'NO']];
   function brujula(j, campo, base) {
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1), w = bru.clientWidth, h = bru.clientHeight; if (!w) return; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
     const rumbo = -j.yaw * 180 / Math.PI, amp = 120, dif = (a) => { let d = (a - rumbo) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }; const X = (d) => w / 2 + d / amp * w; cx.textAlign = 'center'; cx.shadowColor = 'rgba(5,2,16,.9)'; cx.shadowBlur = 4;
     for (let a = 0; a < 360; a += 15) { const d = dif(a); if (Math.abs(d) > amp / 2) continue; const r = RUMBOS.find((q) => q[0] === a); if (r) { cx.fillStyle = r[1].length === 1 ? '#fff' : '#cfc3f5'; cx.font = `600 ${r[1].length === 1 ? 14 : 11}px ${getFont()}`; cx.fillText(r[1], X(d), 14); } else { cx.fillStyle = 'rgba(200,185,255,.55)'; cx.fillRect(X(d) - 0.5, 6, 1, 6); } }
     // la cueva más cercana y la nave: si caen casi en el mismo sitio (las dos detrás, por ejemplo) se separan lo justo para leerse
@@ -102,13 +101,14 @@ function crearHUD(lienzo, P, opts) {
   return {
     raiz, aviso,
     cine(o) { if (!o) { enCine = false; clase(raiz, 'sp-encine', false); calor.style.opacity = 0; return; } enCine = true; clase(raiz, 'sp-encine', true); clase(cine, 'sp-gran', !!o.grande); texto(cT, o.texto || ''); texto(cS, o.sub || ''); calor.style.opacity = (o.calor || 0).toFixed(2); },
-    bienvenida() { if (!ayudaVista) { ayudaVista = true; tAyuda = 14; } if (P.gravedad < 0.55) aviso(`Gravedad ${fmtNum(P.gravedad, 2)} g: aquí se salta muy alto`); else if (P.gravedad > 1.6) aviso(`Gravedad ${fmtNum(P.gravedad, 1)} g: el traje te ayuda a andar`); },
+    // a bordo, al aterrizar salen los avisos de la nave: el de la gravedad espera a que se vayan
+    bienvenida() { if (!ayudaVista) { ayudaVista = true; tAyuda = 14; } hola = P.gravedad < 0.55 ? `Gravedad ${fmtNum(P.gravedad, 2)} g: se salta muy alto` : P.gravedad > 1.6 ? `Gravedad ${fmtNum(P.gravedad, 1)} g: el traje ayuda a andar` : ''; tHola = hola ? opts.avisar ? 5.5 : 0.6 : 0; },
     ayuda() { tAyuda = tAyuda > 0 ? 0 : 14; }, ayudaArrastre() { arrastra = true; raton.textContent = 'Arrastra para mirar'; },
     raton(v) { conRaton = v; }, negro(v) { negro.style.opacity = v ? 1 : 0; }, fundido() { negro.style.transition = 'none'; negro.style.opacity = 1; tNegro = 0.08; }, golpe() { golpe.style.transition = 'none'; golpe.style.opacity = 1; requestAnimationFrame(() => { golpe.style.transition = 'opacity .9s'; golpe.style.opacity = 0; }); },
     ficha(o, nuevo, van, total) { ficha.innerHTML = `<small>${nuevo ? 'Descubrimiento nuevo' : esc(o.clase)}</small><h3>${esc(o.nombre)}</h3>${o.latin ? `<em>${esc(o.latin)}</em>` : ''}<dl><dt>Clase</dt><dd>${esc(o.clase)}</dd><dt>Altura</dt><dd>${fmtNum(o.alto, o.alto < 10 ? 1 : 0)} m</dd>${o.nota ? `<dt>Conducta</dt><dd>${esc(o.nota)}</dd>` : ''}<dt>Catálogo</dt><dd>${van} de ${total}</dd></dl>`; clase(ficha, 'sp-on', true); tFicha = 7; },
     pausa() {},
     update(dt, c) {
-      const j = c.jugador, e = j.estadoPublico(); if (tNegro > 0) { tNegro -= dt; if (tNegro <= 0) { negro.style.transition = ''; negro.style.opacity = 0; } } if (tFicha > 0) { tFicha -= dt; if (tFicha <= 0) clase(ficha, 'sp-on', false); } if (tAyuda > 0) tAyuda -= dt; clase(ayu, 'sp-on', tAyuda > 0); if (enCine) return;
+      const j = c.jugador, e = j.estadoPublico(); if (tNegro > 0) { tNegro -= dt; if (tNegro <= 0) { negro.style.transition = ''; negro.style.opacity = 0; } } if (tFicha > 0) { tFicha -= dt; if (tFicha <= 0) clase(ficha, 'sp-on', false); } if (tAyuda > 0) tAyuda -= dt; clase(ayu, 'sp-on', tAyuda > 0); if (enCine) return; if (tHola > 0 && (tHola -= dt) <= 0) aviso(hola);
       tHora -= dt; if (tHora <= 0) { tHora = 0.5; const h = Math.floor(c.hora), m = Math.floor((c.hora - h) * 60); texto(linea, `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} hora local · catálogo ${e.descubiertos}/${j.totalEspecies}`); }
       brujula(e, c.campo, c.base); barra.style.transform = `scaleX(${e.combustible.toFixed(3)})`; prop.style.opacity = e.combustible < 0.99 ? 1 : 0; clase(raton, 'sp-on', !conRaton && !tactil && (!arrastra || tAyuda > 0));
       const o = j.escaneo?.o || j.mira, cerca = j.cercaNave; const cam = c.camara; let ver = false;

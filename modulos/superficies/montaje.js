@@ -77,6 +77,10 @@ const CSS = `.sp-lanz{width:100%;margin-top:14px;padding-top:14px;border-top:1px
 .sp-carga i{display:block;width:min(260px,60vw);height:3px;margin-top:8px;border-radius:2px;background:rgba(181,155,255,.2);overflow:hidden}
 .sp-carga i::after{content:"";display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--k,0));background:linear-gradient(90deg,var(--accent,#b59bff),var(--glow,#7fd6ff));transition:transform .1s linear}
 @media (pointer:coarse){.sp-bajar,.sp-lanz input{min-height:44px}}
+/* a pie, los avisos de la nave y los del planeta salen en la misma pila: con el dedo, por encima de la indicación y sin llegar a los botones */
+@media (pointer:coarse){html:has(.sp-hud) #mk-toasts{bottom:calc(244px + env(safe-area-inset-bottom,0px))}}
+@media (pointer:coarse) and (max-width:480px){html:has(.sp-hud) #mk-toasts{bottom:calc(264px + env(safe-area-inset-bottom,0px))}}
+@media (pointer:coarse) and (max-height:480px){html:has(.sp-hud) #mk-toasts{bottom:112px}}
 @media (prefers-reduced-motion:reduce){.sp-lanz .sp-rej i{transform:none!important;transition:none}}`;
 
 export default async function montar(M) {
@@ -120,10 +124,10 @@ export default async function montar(M) {
         const caja = document.createElement('div'); caja.style.cssText = 'position:absolute;inset:0'; const lienzo = document.createElement('canvas'); lienzo.style.cssText = 'width:100%;height:100%;display:block;touch-action:none'; caja.appendChild(lienzo);
         let salirDe = null; const audio = () => (M.audio?.context?.() ? { contexto: M.audio.context(), ambiente: M.audio.bus?.('ambiente'), efectos: M.audio.bus?.('efectos'), musica: M.audio.bus?.('musica') } : null), id = op.id || idDe(destino) || perfil.seed;
         const viene = pintado().then(() => explorar(lienzo, planeta, {
-          calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
+          calidad: M.calidad?.() ?? 'alta', contenedor: caja, controles, zTactil: 32, avisar: M.hud?.toast ? (t) => M.hud.toast(t, { ms: 3800 }) : undefined, hora: op.hora ?? destino?.hora, estrella: op.estrella, audio: audio(), cancelado: () => fuera || (!!salirDe && !lienzo.isConnected),
           onCarga: (k, t) => { velo.style.setProperty('--k', k.toFixed(3)); velo.querySelector('span').textContent = t; },
           onReturn: () => salirDe?.(), onError: (e) => { console.warn('[superficies]', e); salirDe?.(); },
-          onEvento: (t, d) => { if (t === 'aterrizado') emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
+          onEvento: (t, d) => { if (t === 'aterrizado') setTimeout(() => { if (!fuera) emitir('land', { id, name: perfil.nombre, type: perfil.tipoNombre, system: op.sistema || 'a pie', seed: perfil.seed }); }, 120); /* cuando la brújula ya se ve: los logros buscan un hueco libre al salir, y si no, se le ponían encima */ else if ((t === 'descubrimiento' && d.hito) || t === 'cueva') emitir('landmark', { planet: id, id: d.nombre, name: d.nombre }); },
         })); viene.catch(() => {}); // si falla, se entera quien lo espera, más abajo
         const listo = await salirDeOtroModo(); const A = window.AudioNave?.ROOMS; const base = A && (A.espacio || A.puente);
         if (base && !A['sup-' + id]) A['sup-' + id] = { ...base, name: 'Superficie · ' + perfil.nombre, mood: 'Al aire libre', engine: 0, air: 0.12, airCutoff: 900, music: 0.55, reverb: 0.85, texture: null, events: {} };

@@ -75,6 +75,7 @@ liquido, particulas, clima, relieve, rugosidad, niebla, cielo }`, manda sobre lo
 | `onEvento(tipo, datos)` | `estado`, `listo`, `aterrizado`, `descubrimiento { nombre, clase, hito, total, van }`, `clima { tipo, texto }`, `cueva { nombre, tema }`, `regreso`. |
 | `estrella`, `visual` | Color de la estrella y uniforms del planeta visto desde el espacio, para que cuadren los colores. |
 | `controles` | El módulo `controles-moviles` (su espacio de nombres) para el joystick táctil. |
+| `avisar` | `(texto) => {}`: quién enseña los avisos breves («Empieza a llover»). En la nave es `M.hud.toast`, y así salen en la misma pila que los suyos. Sin ella los pinta la propia interfaz, con el mismo aspecto. |
 | `audio` | `{ contexto, ambiente, efectos, musica }`: el AudioContext y las salidas de la nave. Sin él, crea el suyo al primer gesto. |
 | `hud: false`, `sonido: false`, `render: false` | Quitar la interfaz, el sonido o el pintado propio. |
 | `cuevas: false` | Sin cuevas (la carga baja entre 0,1 y 0,3 s). |
