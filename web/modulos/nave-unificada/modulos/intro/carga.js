@@ -61,7 +61,7 @@ const ESTILO = `
 .mkc.mkc-indet .mkc-pct{display:none}
 .mkc.mkc-indet .mkc-barra i{width:34%;border-radius:3px;animation:mkc-vaiven 1.9s cubic-bezier(.45,0,.55,1) infinite alternate}
 .mkc.mkc-indet .mkc-barra b{display:none}
-@keyframes mkc-vaiven{to{transform:translateX(194.1%)}}
+@keyframes mkc-vaiven{from{transform:none}to{transform:translateX(194.1%)}}
 /* La indeterminada es la de los viajes, y sale mientras la tarjeta compila sus sombreadores: cualquier programa que Chrome necesitara para pintarla se pondría detrás de todos, y ni saldría la
    pantalla ni acabaría antes el viaje. Por eso no lleva degradados, sombras ni recortes redondos: el cielo, el título y la luz de la barra son dibujos ya hechos, y los mueve el compositor, aunque la página esté ocupada. */
 .mkc.mkc-indet{background:#07050f}

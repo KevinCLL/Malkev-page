@@ -261,15 +261,16 @@ export function crearVisibilidad({ M }) {
   function aplicarMoviles(repasa) {
     for (const raiz of moviles) {
       // la raíz puede ser un personaje o el grupo que los contiene: se decide por cada hijo con posición propia
-      const hijos = raiz.children.some(h => h.children.length) ? raiz.children : [raiz];
-      for (const h of hijos) {
-        h.getWorldPosition(v); const { x, z } = v, sala = en(x, z, .05);
-        let modo = 2;
-        if (!todoVisible && sala && !puertas.some(d => Math.hypot(x - d.cx, z - d.cz) < 1.3)) { const l = cunas.get(sala.id); modo = !l ? (comunicadas.has(sala.id) ? 1 : 0) : l === ENTERA || enCuna(l, x, z, 1.4) ? 2 : 1; }
-        if (!repasa && estados.get(h) === modo) continue;
-        estados.set(h, modo); h.traverse(o => { if (dibujable(o)) poner(o, modo); });
-      }
+      if (!raiz.children.some(h => h.children.length)) { unMovil(raiz, repasa); continue; }
+      for (const h of raiz.children) if (h.userData.movil) for (const q of h.children) unMovil(q, repasa); else unMovil(h, repasa);   // un grupo dentro del grupo (los bocadillos), también uno a uno
     }
+  }
+  function unMovil(h, repasa) {
+    h.getWorldPosition(v); const { x, z } = v, sala = en(x, z, .05);
+    let modo = 2;
+    if (!todoVisible && sala && !puertas.some(d => Math.hypot(x - d.cx, z - d.cz) < 1.3)) { const l = cunas.get(sala.id); modo = !l ? (comunicadas.has(sala.id) ? 1 : 0) : l === ENTERA || enCuna(l, x, z, 1.4) ? 2 : 1; }
+    if (!repasa && estados.get(h) === modo) return;
+    estados.set(h, modo); h.traverse(o => { if (dibujable(o)) poner(o, modo); });
   }
 
   function paso(dt = .016) {

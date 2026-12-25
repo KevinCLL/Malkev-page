@@ -28,7 +28,7 @@ import { oscurecer, aNegro, abrirSobre } from './fundido.js';
 import { despedirse } from './despedida.js';
 import EXTENSIONES from './extensiones.js';
 
-const VERSION = '1.9.5';
+const VERSION = '1.9.6';
 const PRE = 'malkevnia:';
 
 export default async function capa(N) {

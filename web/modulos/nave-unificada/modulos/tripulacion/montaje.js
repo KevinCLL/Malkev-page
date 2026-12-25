@@ -82,7 +82,7 @@ export default async function montar(M, opciones = {}) {
   const cabeza = M.camera?.position?.clone?.() || null, extra = { camara: null, observador: null, escala: 1, ocupado: false, letreros: [], aviso: null };
   // los letreros, avisos y botones de la nave, y el aviso de la E: van por encima del 3D, y los bocadillos los esquivan
   const cajas = que => [...document.querySelectorAll(que)].filter(e => e.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true })).map(e => e.getBoundingClientRect()).filter(r => r.width);
-  const mirarLetreros = () => { extra.letreros = cajas('#room,#mini,#sound,#mk-barra,#mk-pildoras>*,#mk-toasts>*,.lg-aviso,.cm-btn,.cm-ghost,.cm-base'); extra.aviso = cajas('#prompt')[0] || null; };
+  const mirarLetreros = () => { extra.letreros = cajas('#room,#mini,#sound,#mk-barra,#mk-pildoras>*,#mk-toasts>*,.lg-aviso,.smq-pildora,.smq-aviso,.cm-btn,.cm-ghost,.cm-base'); extra.aviso = cajas('#prompt')[0] || null; };
   let tOcupado = 0;
   const off = M.onFrame((t, dt) => {
     if (!crew) return;

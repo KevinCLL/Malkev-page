@@ -474,6 +474,8 @@ function* levantar(scene, layout, opciones = {}) {
   const D = o.dialogos || {}, PAREJAS = o.parejas || [];
   const nav = new Navegacion(layout, { grid: o.grid, tile: o.tile, colliders: o.colliders }); yield;
   const raiz = new THREE.Group(); raiz.name = 'tripulacion'; raiz.userData.module = raiz.userData.movil = true; scene.add(raiz);
+  // Los bocadillos, en su grupo y los últimos: three ordena primero por el orden del grupo, y sin esto el holograma del puente se pintaba encima del texto.
+  const globos = new THREE.Group(); globos.renderOrder = 30; globos.userData.movil = true; raiz.add(globos);
   const geoSombra = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const matSombra = new THREE.MeshBasicMaterial({ map: sombraCompartida(), transparent: true, depthWrite: false, toneMapped: false });
   let voces = o.audio?.context ? new Voces(o.audio) : null;
@@ -530,7 +532,7 @@ function* levantar(scene, layout, opciones = {}) {
     if (sombra) { sombra.scale.setScalar((modelo.radio || .3) * 2.7); sombra.renderOrder = 1; raiz.add(sombra); }
     const color = modelo.colorAcento ?? def.color ?? 0xb9a6ff;
     const boc = new Bocadillo({ nombre: def.nombre, rol: def.rol, color, resolucion: o.calidad === 'alta' ? 1.5 : 1, modo: o.bocadillos });
-    raiz.add(boc.sprite);
+    globos.add(boc.sprite);
     const a = {
       def, id: def.id, nombre: def.nombre, modelo, sombra, boc, color,
       D: D[def.id] || {}, radio: Math.max(.18, modelo.radio || .3),

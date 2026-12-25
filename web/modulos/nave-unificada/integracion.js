@@ -133,7 +133,7 @@ export default async function integrar(N) {
     const tex = new THREE.CanvasTexture(document.createElement('canvas'));
     let seated = false;
     const hint = document.createElement('div'); hint.className = 'hud mode-hint'; hint.hidden = true;
-    hint.textContent = 'Escribe órdenes (prueba «ayuda») · Esc para levantarte'; document.body.appendChild(hint);
+    const dicho = () => { hint.textContent = 'Escribe órdenes (prueba «ayuda»)' + (!N.TOUCH ? ' · Esc para levantarte' : innerHeight > innerWidth ? ' · Gira el móvil para ver la pantalla entera' : ''); }; dicho(); addEventListener('resize', dicho); document.body.appendChild(hint);
     const ta = $('termIn');
     const stand = () => {
       if (!seated) return; seated = false; term.blur(); ta.blur(); N.setModal(false); hint.hidden = true; useButton();
@@ -165,7 +165,7 @@ export default async function integrar(N) {
       seated = true; N.setModal(true); if (document.pointerLockElement) document.exitPointerLock();
       N.teleport(r.cx, r.cz - .55, Math.PI); player.pitch = -.06;
       ta.value = ''; ta.focus({ preventScroll: true }); term.focus(); hint.hidden = false;
-      cm()?.setButtons([{ id: 'up', label: 'Levantarse', onPress: stand }]);
+      cm()?.setButtons([{ id: 'up', label: 'Levantarse', onPress: stand }, { id: 'tec', label: 'Teclado', onRelease: () => { ta.blur(); ta.focus({ preventScroll: true }); term.focus(); } }]);
     } });
     removeInteract('Acceder a la consola del capitán');
     addEventListener('malkevnia:room', e => term.setRoom(e.detail.id));

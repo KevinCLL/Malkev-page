@@ -1,5 +1,5 @@
 {
- "construida": "2026-12-25T16:48:54",
+ "construida": "2026-12-25T17:27:26",
  "piezas": {
   "nave-3d": {
    "index.html": "0cbed05ce2",
@@ -43,7 +43,7 @@
   },
   "intro": {
    "ficheros": 6,
-   "modificado": "2026-12-25T16:11:05"
+   "modificado": "2026-12-25T17:26:14"
   },
   "kallax-3d": {
    "ficheros": 2,
@@ -111,7 +111,7 @@
   },
   "tripulacion": {
    "ficheros": 7,
-   "modificado": "2026-12-25T16:43:34"
+   "modificado": "2026-12-25T17:12:13"
   },
   "vuelo-libre": {
    "ficheros": 1,
@@ -119,6 +119,8 @@
   }
  },
  "parches": [
+  "integracion.js",
+  "integracion.js",
   "integracion.js",
   "integracion.js",
   "modulos/ordenador-abordo/ordenador-abordo.js",
