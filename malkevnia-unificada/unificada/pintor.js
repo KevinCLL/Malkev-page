@@ -5,6 +5,8 @@ const textos = [], cosas = new Map(), lienzos = new Map(), caminos = new Map(), 
 
 /** Un tipo de letra. Los de escribir en español se bajan ya; los de otros alfabetos, cuando un texto los pida. */
 function cara(familia, origen, dicho = {}) { const f = new FontFace(familia, origen, dicho); self.fonts.add(f); if (/U\+0+-/i.test(dicho.unicodeRange || 'U+0-')) f.load().catch(() => {}); }
+/** Si este hilo no puede bajarse una letra, los rótulos saldrían con otra: que pinte la página, que quizá sí la tiene. */
+function buenas() { for (const c of self.fonts) if (c.status === 'error') throw new Error(`la letra ${c.family} no llega`); }
 /** Los de una hoja de estilos que la página no ha podido leer. */
 async function hoja(url) {
   const css = await (await fetch(url)).text(), dato = (b, k) => b.match(new RegExp(`${k}\\s*:\\s*([^;]+)`))?.[1].trim();
@@ -61,6 +63,7 @@ self.onmessage = ({ data }) => { cola = cola?.then(() => (data.fin ? vaciar() : 
 /** Lo que mide cada texto con cada letra, para la próxima visita. */
 async function medir(l) {
   await Promise.all(l.map(([k, t]) => self.fonts.load(k.slice(k.indexOf('|') + 1), [...new Set(t.join(''))].join('')).catch(() => {})));
+  buenas();
   self.postMessage({ anchos: l.map(([k, t]) => { const c = k.indexOf('|'); regla.letterSpacing = k.slice(0, c) || '0px'; regla.font = k.slice(c + 1); return [k, t.map(x => [x, regla.measureText(x).width])]; }) });
 }
 /** Ya no hace falta: se queda abierto un rato (aparcar, en grabadora.js), pero sin nada dentro. */
@@ -69,6 +72,6 @@ const pedidas = new Map();   // cada letra, con todo lo que se ha escrito con el
 async function pintar({ n, textos: t, cosas: c, letras, hojas: h, caras }) {
   for (const a of caras) cara(...a); for (const u of h) hojas.push(hoja(u)); for (const x of t) textos.push(x); for (const [id, x] of c) cosas.set(id, x);
   for (const [f, l] of letras) pedidas.set(f, (pedidas.get(f) || '') + l); const faltan = caras.length || h.length ? [...pedidas] : letras;
-  if (faltan.length) { let reloj; await Promise.race([Promise.all(hojas).then(() => Promise.all(faltan.map(([f, l]) => self.fonts.load(f, l).catch(() => {})))), new Promise((_, no) => { reloj = setTimeout(no, 8000, new Error('las letras no llegan')); })]); clearTimeout(reloj); }
+  if (faltan.length) { let reloj; await Promise.race([Promise.all(hojas).then(() => Promise.all(faltan.map(([f, l]) => self.fonts.load(f, l).catch(() => {})))), new Promise((_, no) => { reloj = setTimeout(no, 8000, new Error('las letras no llegan')); })]); clearTimeout(reloj); buenas(); }
   actual = ejecutar(actual, n, 0, n.length, mundo);   // lo que llega ahora puede seguir en el lienzo donde se quedó lo anterior
 }

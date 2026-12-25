@@ -17,6 +17,7 @@ Si tu módulo sigue estas reglas, entra en la versión unificada sin que nadie t
 6. **Fallo aislado.** Si tu módulo falla al montar, que lance; el cargador lo atrapa, lo marca en la pantalla de carga y la nave sigue.
 7. **Coordenadas de la nave.** Metros. Suelo `y = 0`, techo `y = 3`. Proa hacia +X. `yaw = 0` mira a −Z; `yaw = −π/2` mira a +X. `forward = (−sin yaw, 0, −cos yaw)`. Salas y puertas en `layout.json`.
 8. **Capas (z-index)**, para que nada tape a nada: lienzo 0 · HUD 5 · controles táctiles 20 · modos a pantalla completa 30 · paneles y fichas 40–50 · lectores 60 · fundido 80 · carga 90.
+9. **Paneles.** Fondo `var(--panel-hud)`, filete `1px solid var(--line)`, que es opaco, y texto en `var(--text)` o `var(--muted)`. Sin cristal esmerilado (`backdrop-filter`) y sin bordes translúcidos alrededor de un fondo: la primera vez que salen, Chrome para la imagen. Lo que cuesta cada efecto está medido en `/mnt/project-files/herramientas/costes-de-css/`.
 
 ## 2. Cómo se monta un módulo: extensión
 

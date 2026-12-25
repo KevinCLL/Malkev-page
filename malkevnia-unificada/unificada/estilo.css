@@ -57,7 +57,7 @@ html .mkv-carto{--line:#46386f;--line-strong:#6d5b9e;--panel:var(--panel-hud)}
 html .mx-visor{--mx-linea:var(--line);--mx-linea2:var(--line-fuerte)}
 html :is(.lib3d-ficha,.kx-tip,.kx-card,.kx-search,.kx-center,.cf-reloj,.cmr-ficha,.cmr-aviso,.cmr-pildora,.cmr-pista,.mk-rend,.smq-modo,.mn-frame,.mki-btn,.cm-btn,.uv-glass,.mx-lab,.mx-ficha,.mx-consola){
   -webkit-backdrop-filter:none;backdrop-filter:none}
-html :is(.mkv-carto button,.mkv-carto .panel,.mkv-carto .time,.rm-mando button,#surf .s-card){-webkit-backdrop-filter:none;backdrop-filter:none}
+html :is(.mkv-carto button,.mkv-carto .panel,.mkv-carto .time,#surf .s-card){-webkit-backdrop-filter:none;backdrop-filter:none}
 html :is(.cmr-ui,.cmr-sueno){--cp:var(--panel-hud)}
 html .cf-reloj{background:var(--panel-hud)}
 /* los que llevan su color, mezclado con el del casco en vez de con lo que haya detrás */
@@ -68,7 +68,6 @@ html .kx-chip{border-color:var(--line)}
 html :is(.kx-chip.q,.kx-doubt,.kx-answer input){border-color:#265f7d}
 html .kx-answer input:focus{border-color:#7fe6ff}
 html .smq{--smq-linea:var(--line)}
-html .rm-mando{--rm-linea:#6b5f90}
 
 /* ---------- 1 · La nave (base/index.html) ---------- */
 html #c{z-index:var(--z-lienzo);transition:opacity 1.2s ease}
