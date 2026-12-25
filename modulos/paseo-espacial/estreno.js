@@ -13,17 +13,18 @@ const seVe = o => { for (; o; o = o.parent) if (!o.visible) return false; return
 export const preguntar = (renderer, vivo) => porTandas((function* () { for (const p of [...renderer.info.programs]) if (p.isReady()) { p.getUniforms(); p.getAttributes(); yield; } })(), { vivo });
 
 /**
- * estrenar(renderer, escena, camara, { objetos, destino, turno, sombra, vivo }) → Promise
+ * estrenar(renderer, escena, camara, { objetos, destino, turno, sombra, tapado, vivo }) → Promise
  *   objetos: lo que se dibuja (de serie, la escena entera); puede estar suelto y solo entra en la escena mientras se dibuja
  *   destino: un WebGLRenderTarget pequeño con el formato y las muestras de donde irá la imagen; null, una esquina del lienzo
  *   turno: función que espera a que la tarjeta termine lo pedido (cielo.horno.turno)
  *   sombra: luz cuyo mapa de sombras se pinta también, con lo primero que la proyecte
+ *   tapado: con la pantalla en negro no se ve un parón corto, así que las tandas crecen mientras la tarjeta las despache deprisa: cada una cuesta una espera
  * Entre tanda y tanda la escena queda como estaba, así que se puede seguir pintando con ella.
  */
-export async function estrenar(renderer, escena, camara, { objetos = escena, destino = null, turno, sombra = null, vivo = () => true } = {}) {
+export async function estrenar(renderer, escena, camara, { objetos = escena, destino = null, turno, sombra = null, tapado = false, vivo = () => true } = {}) {
   const ojo = camara.clone(false), cosas = [], vistos = new Set(); ojo.layers.set(CAPA);
   objetos.traverse(o => { if (o.material) cosas.push(o); });
-  let caben = 2;   // programas nuevos por tanda: más si la tarjeta los despacha deprisa, menos si se atasca
+  let caben = 2;   // programas nuevos por tanda
   for (let i = 0; i < cosas.length;) {
     const tanda = [], t0 = performance.now(); let nuevos = 0;
     while (i < cosas.length && tanda.length < 12 * caben && nuevos < caben) { const o = cosas[i++], p = renderer.properties.get(o.userData.mat || o.material).currentProgram; tanda.push(o); if (!vistos.has(p)) { vistos.add(p); nuevos++; } }
@@ -42,6 +43,6 @@ export async function estrenar(renderer, escena, camara, { objetos = escena, des
       if (suelto) escena.remove(objetos);
     }
     await turno(true); if (!vivo()) return;
-    const ms = performance.now() - t0; if (ms < 16) caben = Math.min(16, caben * 2); else if (ms > 45) caben = Math.max(1, caben >> 1);
+    if (tapado) { const ms = performance.now() - t0; caben = ms < 25 ? Math.min(16, caben * 2) : ms > 80 ? Math.max(2, caben >> 1) : caben; }
   }
 }

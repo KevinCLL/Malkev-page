@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [visitas-1, visitas-2, visitas-3, directo-1]
+        parte: [visitas-1, visitas-2, visitas-3, visitas-4, directo-1, directo-2]
     defaults:
       run:
         shell: bash
@@ -30,3 +30,10 @@ jobs:
         with:
           node-version: 22
       - run: bash modulos/paseo-espacial/pruebas/entrada/windows.sh ${{ matrix.parte }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trazas-${{ matrix.parte }}
+          path: modulos/paseo-espacial/pruebas/entrada/t/trazas
+          if-no-files-found: ignore
+          retention-days: 3

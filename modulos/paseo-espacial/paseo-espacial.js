@@ -207,8 +207,8 @@ class Paseo {
  * Lo del paseo que no necesita a la tarjeta: el casco, la esclusa, el traje y el ruido del cielo. Se puede ir haciendo antes de salir, en ratos libres, con `avanza(hasta)`, y dárselo
  * a `preparar` en `opts.previo`, acabado o a medias. Vale para una sola salida. Las opciones, las mismas: calidad, layout, ventanas, pintura y sunDir.
  */
-export function adelantar({ calidad = calidadPorDefecto(), layout = LAYOUT_POR_DEFECTO, ventanas = 'interior', pintura, sunDir = SUN_DIR } = {}) {
-  const casco = adelanto(tallarCasco(layout, { calidad, ventanas, pintura, sol: sunDir })), sala = adelanto(tallarEsclusa(layout, { paredes: true, luces: true, calidad })), traje = adelanto(tallarTraje(calidad));
+export function adelantar({ calidad = calidadPorDefecto(), layout = LAYOUT_POR_DEFECTO, ventanas, pintura, sunDir } = {}) {
+  const casco = adelanto(tallarCasco(layout, { calidad, ventanas: ventanas || 'interior', pintura, sol: sunDir || SUN_DIR })), sala = adelanto(tallarEsclusa(layout, { paredes: true, luces: true, calidad })), traje = adelanto(tallarTraje(calidad));
   return { casco, sala, traje, avanza: hasta => casco.avanza(hasta) && sala.avanza(hasta) && traje.avanza(hasta) && ruidoPrevio().avanza(hasta) };
 }
 

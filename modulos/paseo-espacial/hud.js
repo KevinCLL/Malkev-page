@@ -105,6 +105,7 @@ const CSS = `
 .pe-chip kbd,.pe-guia kbd{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:4px;border:1px solid rgba(196,172,255,.38);background:rgba(16,9,34,.45);font:500 10px/1 var(--pe-data);letter-spacing:0;color:var(--pe-ink)}
 .pe-chip em{font-style:normal}
 .pe-touch .pe-chip kbd,.pe-touch .pe-modes::before{display:none}
+.pe-touch .pe-est .pe-chip{padding:3px 8px;border-radius:8px;background:rgba(10,5,24,.62)}
 .pe-root:not(.pe-touch) .pe-solo-t{display:none}
 .pe-est .pe-chip{cursor:inherit}
 .pe-chip.pe-on{color:var(--pe-ink)}
@@ -432,7 +433,7 @@ const CSS = `
 .pe-touch.pe-narrow .pe-panel{top:calc(var(--pe-t) + 46px)}
 .pe-touch.pe-narrow .pe-modes{top:calc(var(--pe-t) + 191px);left:0;right:0;display:block;padding:0}
 .pe-touch.pe-narrow .pe-tog{display:flex;justify-content:center;gap:6px}
-.pe-touch.pe-narrow .pe-est{display:flex;justify-content:flex-end;align-items:center;gap:12px;height:40px;margin:6px calc(var(--pe-r) + 2px) 0 0}
+.pe-touch.pe-narrow .pe-est{display:flex;justify-content:flex-end;align-items:center;gap:6px;height:40px;margin:6px calc(var(--pe-r) + 2px) 0 0}
 .pe-root.pe-touch.pe-narrow .pe-tasks{display:block;top:calc(var(--pe-t) + 229px);bottom:auto;left:calc(var(--pe-l) - 4px);transform:none;width:154px;min-width:0;padding:0 4px}
 .pe-root.pe-touch.pe-narrow .pe-tasks ol{left:0;transform:none;top:calc(100% + 4px);bottom:auto}
 .pe-touch.pe-narrow .pe-top{top:calc(var(--pe-t) + 274px)}
@@ -444,7 +445,7 @@ const CSS = `
 .pe-touch.pe-short .pe-modes{top:var(--pe-t);left:0;right:0;align-items:center;gap:7px;padding:0}
 .pe-touch.pe-short .pe-tog{display:flex;gap:6px}
 .pe-touch.pe-short .pe-brand{max-width:calc(50% - 192px)}
-.pe-touch.pe-short .pe-est{display:flex;gap:14px}
+.pe-touch.pe-short .pe-est{display:flex;gap:6px}
 .pe-touch.pe-short .pe-life,.pe-touch.pe-short .pe-nav{top:calc(var(--pe-t) + 38px)}
 .pe-touch.pe-short .pe-top{top:calc(var(--pe-t) + 60px)}
 .pe-touch.pe-short .pe-sub{bottom:calc(env(safe-area-inset-bottom,0px) + 50px);width:min(500px,calc(100% - 2 * 164px))}

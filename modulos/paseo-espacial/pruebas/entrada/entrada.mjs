@@ -1,11 +1,13 @@
 // entrada.mjs · En qué se va el tiempo al salir de paseo desde la nave, y qué se para nada más abrirse la cortina.
-//   node entrada.mjs <nave construida>[,<otra>…] [--veces 1] [--tam 1280x720] [--mira 4] [--espera 5, los segundos que se está en la esclusa] [--preset ultra] [--entero] [--detalle] [--traza f.json] [--foto f.png]
+//   node entrada.mjs <nave construida>[,<otra>…] [--veces 1] [--tam 1280x720] [--mira 4] [--espera 5, los segundos que se está en la esclusa] [--preset ultra] [--entero] [--ligera] [--adelanto] [--detalle] [--traza carpeta] [--foto f.png]
 // Cada vuelta estrena perfil de navegador y entra dos veces, cerrándolo entre medias: la primera visita y la segunda, que ya tiene guardados los sombreadores.
 // De cada entrada dice cuándo acaba cada parte (las marcas «paseo:…» del módulo, si las trae), cuándo se abre la cortina, cuántos programas suyos compila Chrome para pintar el casco
 // (detrás de la cortina y ya a la vista) y cuánto se queda quieta la imagen después de abrirse, sacado de la traza del navegador.
 // Con ventana, porque sin ella Chrome ni pinta los paneles con la tarjeta ni da los fotogramas a su ritmo: en Linux, bajo xvfb-run. En Windows usa el Chrome de la máquina con Direct3D
-// (ANGLE=d3d11-warp si no hay tarjeta gráfica). Sin --entero solo pinta un píxel de cada dibujo: por software, pintar tarda más que todo lo demás.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process';
+// (ANGLE=d3d11-warp si no hay tarjeta gráfica). Sin --entero solo pinta un píxel de cada dibujo: por software, pintar tarda más que todo lo demás. Con --ligera la nave no dibuja mientras
+// se espera en la esclusa: sin tarjeta gráfica no le queda al procesador ni un rato libre, y en un ordenador normal sí. Con --adelanto no se sale hasta que el módulo ha hecho en esos ratos lo que puede
+// adelantar (como mucho, 40 s más). --traza guarda las del navegador, comprimidas, una por visita.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import { gzipSync } from 'node:zlib';
 const requiere = createRequire(import.meta.url), WIN = process.platform === 'win32', playwright = () => { for (const n of ['playwright', 'playwright-core']) try { return requiere(n); } catch { /* el otro */ } return requiere(path.join(execSync('npm root -g').toString().trim(), 'playwright')); };
 const A = { _: [] }; { const a = process.argv.slice(2); for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); A[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; } else A._.push(a[i]); }
 const NAVES = (A._[0] || '.').split(',').map(x => path.resolve(x)), [W, H] = String(A.tam || '1280x720').split('x').map(Number), MIRA = +(A.mira || 4), VECES = +(A.veces || 1), MIN = +(A.min || 40);
@@ -36,9 +38,11 @@ async function visita(nave, perfil, n, detalle) {
     await p.addInitScript(antes, [String(A.preset || 'ultra'), !!A.entero]); await p.goto(`http://127.0.0.1:${PUERTO}/index.html?intro=0`, { waitUntil: 'load', timeout: 120000 });
     await p.waitForFunction(() => window.Malkevnia?.loaded || window.Malkevnia?.preparada, null, { timeout: 180000 }); await p.evaluate(() => Promise.race([window.Malkevnia.preparada, new Promise(r => setTimeout(r, 120000))]));
     await p.click('#go'); await p.waitForFunction(() => document.getElementById('start').hidden, null, { timeout: 120000 }); await p.waitForTimeout(3000);
+    if (A.ligera) await p.evaluate(() => { const M = window.Malkevnia; M.setRender(() => { M.scene.updateMatrixWorld(); M.camera.updateMatrixWorld(); }); });
     await p.evaluate(() => window.Malkevnia.teleport(48, 18.4, Math.PI)); await p.waitForTimeout(+(A.espera || 5) * 1000);   // en la esclusa, un rato como el de llegar andando al traje
+    if (A.adelanto && fs.readFileSync(path.join(nave, 'modulos/paseo-espacial/montaje.js'), 'utf8').includes("marca('adelantado')")) await p.waitForFunction(() => performance.getEntriesByName('paseo:adelantado').length, null, { timeout: 40000 }).catch(() => {});
     const s = await c.newCDPSession(p), ev = []; s.on('Tracing.dataCollected', d => ev.push(...d.value)); await s.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: CATEGORIAS } });
-    const r = await p.evaluate(entrar, MIRA), acaba = new Promise(ok => s.once('Tracing.tracingComplete', ok)); await s.send('Tracing.end'); await acaba; if (A.traza) fs.writeFileSync(String(A.traza).replace(/(\.json)?$/, `-${n}.json`), JSON.stringify({ traceEvents: ev }));
+    const r = await p.evaluate(entrar, MIRA), acaba = new Promise(ok => s.once('Tracing.tracingComplete', ok)); await s.send('Tracing.end'); await acaba; if (A.traza) { fs.mkdirSync(A.traza, { recursive: true }); fs.writeFileSync(path.join(A.traza, `${path.basename(nave)}-${n}.json.gz`), gzipSync(JSON.stringify({ traceEvents: ev }))); }
     if (detalle && A.foto) await p.screenshot({ path: A.foto });
     const hilos = new Map(); for (const e of ev) if (e.ph === 'M' && e.name === 'thread_name') hilos.set(e.pid + ':' + e.tid, e.args.name); const de = e => hilos.get(e.pid + ':' + e.tid) || '?', hora = n => ev.filter(e => e.name === 'px-' + n).pop()?.ts ?? 0, T0 = hora('sale'), T1 = hora('abre'), T2 = hora('fin');
     const pilas = new Map(), todos = []; for (const e of ev.filter(e => e.ts).sort((a, b) => a.ts - b.ts)) { const k = e.pid + ':' + e.tid; if (e.ph === 'X') todos.push({ ...e, dur: e.dur || 0 }); else if (e.ph === 'B') { if (!pilas.has(k)) pilas.set(k, []); pilas.get(k).push(e); } else if (e.ph === 'E') { const q = pilas.get(k)?.pop(); if (q) todos.push({ ...q, args: { ...q.args, ...e.args }, dur: e.ts - q.ts }); } }
