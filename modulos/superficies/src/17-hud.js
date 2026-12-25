@@ -4,7 +4,7 @@
    cine y ayuda. Usa las variables de estilo de la nave si existen.
    --------------------------------------------------------------------- */
 const CSS_HUD = `
-.sp-hud{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;font-family:var(--f-body,"Exo 2",system-ui,sans-serif);color:var(--text,#e9e2ff);--sp-pan:var(--panel,rgba(18,12,36,.72));--sp-lin:var(--line,rgba(170,140,255,.28));--sp-ap:var(--muted,#a99cd6);--sp-ac:var(--accent,#b59bff);--sp-gl:var(--glow,#7fd6ff);--sp-d:var(--f-display,"Orbitron","Exo 2",sans-serif);--sp-m:var(--f-mono,"JetBrains Mono",ui-monospace,monospace);-webkit-user-select:none;user-select:none}
+.sp-hud{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;font-family:var(--f-body,"Exo 2",system-ui,sans-serif);color:var(--text,#e9e2ff);--sp-pan:var(--panel-denso,rgba(18,12,36,.9));--sp-lin:var(--line,rgba(170,140,255,.28));--sp-ap:var(--muted,#a99cd6);--sp-ac:var(--accent,#b59bff);--sp-gl:var(--glow,#7fd6ff);--sp-d:var(--f-display,"Orbitron","Exo 2",sans-serif);--sp-m:var(--f-mono,"JetBrains Mono",ui-monospace,monospace);-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sp-hud *{box-sizing:border-box}
 .sp-juego{position:absolute;inset:0;transition:opacity .6s}
 .sp-hud.sp-encine .sp-juego{opacity:0}
@@ -12,8 +12,8 @@ const CSS_HUD = `
 .sp-cab h2{margin:0;font:700 19px/1.15 var(--sp-d);letter-spacing:.06em;color:#fff}
 .sp-cab p{margin:5px 0 0;font:500 12px/1.55 var(--sp-m);color:var(--sp-ap)}
 .sp-cab p b{font-weight:600;color:var(--text,#e9e2ff)}
-.sp-bru{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(380px,44vw);height:46px}
-.sp-bru::before{content:"";position:absolute;inset:-22px -34px;background:radial-gradient(50% 50% at 50% 46%,rgba(10,6,24,.62),rgba(10,6,24,.40) 45%,rgba(10,6,24,0) 100%)}
+.sp-bru{position:absolute;left:50%;top:calc(17px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(380px,44vw);height:46px}
+.sp-bru::before{content:"";position:absolute;inset:-3px -6px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan)}
 .sp-bru canvas{position:relative;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(10,5,25,.5);transition:transform .15s,background .15s}
@@ -38,7 +38,7 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-ficha h3{margin:4px 0 0;font:700 17px/1.2 var(--sp-d);letter-spacing:.03em;color:#fff}
 .sp-ficha em{display:block;margin-top:3px;font:italic 400 14px var(--f-body,"Exo 2",system-ui,sans-serif);color:var(--sp-ap)}
 .sp-ficha dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:10px 0 0;font:500 12px/1.5 var(--sp-m)}
-.sp-ficha dt{color:var(--sp-ap)}.sp-ficha dd{margin:0;text-align:right}
+.sp-ficha dt,.sp-ficha dd{margin:0;font:inherit}.sp-ficha dt{color:var(--sp-ap)}.sp-ficha dd{text-align:right}
 .sp-ayu{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:6px 16px;max-width:min(620px,calc(100vw - 36px));font:500 12px/1.9 var(--sp-m);color:var(--text,#e9e2ff);padding:9px 14px;border:1px solid var(--sp-lin);border-radius:12px;background:var(--sp-pan);opacity:0;transition:opacity .5s}
 .sp-ayu.sp-on{opacity:1}
 .sp-cine{position:absolute;inset:0;opacity:0;transition:opacity .5s}
@@ -59,9 +59,16 @@ body:has(.sp-hud.sp-encine) .cm-root{display:none}
 .sp-salir{position:absolute;pointer-events:auto;top:calc(14px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));z-index:3;padding:10px 16px;border-radius:999px;border:1px solid var(--sp-lin);background:var(--sp-pan);color:var(--text,#e9e2ff);font:600 13px var(--sp-m);cursor:pointer}
 .sp-salir:hover{border-color:var(--sp-ac)}.sp-salir:focus-visible{outline:2px solid var(--sp-gl);outline-offset:2px}
 @media (max-width:1000px){.sp-cab h2{font-size:16px}.sp-cab p{font-size:11px}}
-@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{top:calc(76px + env(safe-area-inset-top,0px));width:min(300px,70vw);height:40px}.sp-ficha{top:calc(124px + env(safe-area-inset-top,0px));width:min(250px,64vw)}}
+@media (max-width:820px){.sp-cab{max-width:min(300px,calc(100% - 236px));padding:8px 13px 9px}.sp-cab h2{font-size:15px}.sp-cab p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-cab .sp-extra,.sp-cab p:last-child{display:none}.sp-bru{width:min(300px,70vw);height:40px}.sp-ficha{width:min(250px,64vw)}}
+/* ventana estrecha: tarjeta, brújula y ficha van una debajo de otra, así que un nombre de dos líneas empuja a las demás en vez de quedar debajo. El transform es para que el marco de la brújula siga colgando de ella */
+@media (max-width:820px) and (min-height:481px){.sp-hud :is(.sp-cab,.sp-bru,.sp-ficha){position:static}.sp-cab{width:fit-content;margin:calc(16px + env(safe-area-inset-top,0px)) 0 0 max(18px,env(safe-area-inset-left,0px))}.sp-bru{margin:13px auto 0;transform:translateX(0)}.sp-ficha{margin:12px max(18px,env(safe-area-inset-right,0px)) 0 auto}}
 @media (pointer:coarse){.sp-ayu{display:none}.sp-prompt{bottom:calc(196px + env(safe-area-inset-bottom,0px))}.sp-avisos{bottom:calc(244px + env(safe-area-inset-bottom,0px))}.sp-prop{bottom:calc(178px + env(safe-area-inset-bottom,0px))}.sp-salir{min-height:44px}}
-@media (pointer:coarse) and (max-height:480px){.sp-prompt{bottom:66px}.sp-avisos{bottom:112px}.sp-prop{bottom:50px}.sp-ficha{top:62px}}
+/* teléfono tumbado: no hay alto para apilarlas, pero caben las tres en fila; la ficha va compacta y a la izquierda de los botones, que si no tapan sus datos */
+@media (max-height:480px){.sp-hud .sp-ficha{top:calc(70px + env(safe-area-inset-top,0px));padding:10px 14px 11px}.sp-ficha dl{margin-top:6px}}
+@media (max-width:820px) and (max-height:480px){.sp-cab{max-width:calc(50% - min(150px,19vw) - 34px)}.sp-hud .sp-bru{top:calc(17px + env(safe-area-inset-top,0px));width:min(300px,38vw)}}
+@media (pointer:coarse) and (max-height:480px){.sp-prompt{bottom:66px}.sp-avisos{bottom:112px}.sp-prop{bottom:50px}.sp-hud .sp-ficha{right:calc(90px + max(18px,env(safe-area-inset-right,0px)));width:min(290px,calc(50vw - 126px))}}
+/* de pie, la indicación se parte en dos líneas antes que meterse debajo de los botones */
+@media (pointer:coarse) and (max-width:480px){.sp-prompt{width:max-content;max-width:calc(100% - 204px);white-space:normal;text-align:center;text-wrap:balance;border-radius:18px}.sp-avisos{bottom:calc(264px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){.sp-hud *{animation:none!important;transition-duration:.01s!important}}
 `;
 
@@ -72,7 +79,7 @@ function crearHUD(lienzo, P, opts) {
   const calor = nodo('div', 'sp-calor', raiz), golpe = nodo('div', 'sp-golpe', raiz), juego = nodo('div', 'sp-juego', raiz);
   const cab = nodo('div', 'sp-cab', juego); nodo('h2', '', cab).textContent = P.nombre; nodo('p', '', cab, `<b>${esc(P.tipoNombre)}</b>`); nodo('p', 'sp-extra', cab, `Gravedad <b>${fmtNum(P.gravedad, 2)} g</b> · <b>${fmtNum(P.temperatura)} °C</b><br>Atmósfera ${esc(P.atmosferaTxt)}`); const linea = nodo('p', '', cab);
   const bru = nodo('div', 'sp-bru', juego), cv = nodo('canvas', '', bru), cx = cv.getContext('2d'); const mira = nodo('div', 'sp-mira', juego); const marco = nodo('div', 'sp-marco', juego, '<i></i><i></i><i></i><i></i><span></span>'), rot = marco.querySelector('span');
-  const prompt = nodo('div', 'sp-prompt', juego), avisos = nodo('div', 'sp-avisos', juego); avisos.setAttribute('role', 'status'); avisos.setAttribute('aria-live', 'polite'); const prop = nodo('div', 'sp-prop', juego, '<i></i>'), barra = prop.firstChild; const ficha = nodo('div', 'sp-ficha', juego); const raton = nodo('div', 'sp-raton', juego); raton.textContent = 'Haz clic para mirar con el ratón';
+  const ficha = nodo('div', 'sp-ficha', juego), prompt = nodo('div', 'sp-prompt', juego), avisos = nodo('div', 'sp-avisos', juego); avisos.setAttribute('role', 'status'); avisos.setAttribute('aria-live', 'polite'); const prop = nodo('div', 'sp-prop', juego, '<i></i>'), barra = prop.firstChild; const raton = nodo('div', 'sp-raton', juego); raton.textContent = 'Haz clic para mirar con el ratón';
   const ayu = nodo('div', 'sp-ayu', juego, [['W A S D', 'andar'], ['Mayús', 'correr'], ['Espacio', 'saltar; mantén para el propulsor'], ['E', 'usar y escanear'], ['F', 'linterna'], ['T', 'acelerar el tiempo'], ['L', 'despegar'], ['H', 'ayuda']].map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join(''));
   const cine = nodo('div', 'sp-cine', raiz), caja = nodo('div', '', cine), cT = nodo('b', '', caja), cS = nodo('span', '', caja), cU = nodo('u', '', cine); cU.textContent = tactil ? 'Toca para saltar' : 'Espacio para saltar'; const negro = nodo('div', 'sp-negro', raiz);
   let salir = null; if (opts.botonVolver) { salir = nodo('button', 'sp-salir', raiz); salir.type = 'button'; salir.textContent = '⟵ Volver a la nave'; salir.onclick = () => opts._salir?.(); }

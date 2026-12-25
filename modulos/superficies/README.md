@@ -112,6 +112,7 @@ node pruebas/fauna.mjs "seed=malkevnia&tipo=vergel"   # dos minutos de vida anim
 node pruebas/cueva.mjs "seed=rocio&tipo=vergel"      # entrar andando, llegar al fondo, salir por la boca, caer por la sima y salir volando
 node pruebas/sonido.mjs "seed=malkevnia&tipo=vergel"  # graba cada sonido sin tarjeta y mira que suene, no sature y se calle
 node pruebas/demo.mjs <carpeta de capturas> todo        # la demo entera: elegir, semillas, bajar, cancelar, volver, móvil
+node pruebas/interfaz.mjs <carpeta de capturas>         # la interfaz a pie con el dedo, en siete tamaños de pantalla: qué cajas se pisan. Un aviso o la indicación sobre la ficha valen, que duran segundos y se leen encima
 node pruebas/direct3d/ronda.mjs /tmp/r "seed=rocio&tipo=vergel&cal=media"   # qué sombreadores se compilan, cuándo, y si alguno para la página
 TODO=1 node pruebas/direct3d/tirones.mjs "seed=rocio&tipo=vergel&cal=media" # con lluvia, noche, cuevas y despegue: qué se dibuja por primera vez tarde
 N=150 node pruebas/rotos/rotos.mjs "seed=rocio&tipo=vergel&cal=media"      # píxeles rotos: el navegador falla como una tarjeta de verdad, y dice qué material los pinta
