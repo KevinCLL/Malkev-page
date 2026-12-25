@@ -4,6 +4,7 @@
 //
 //   npm run recorrido                                todo, unos diez minutos
 //   npm run recorrido -- salas menus                 solo esas partes: salas, menus, viajes, una sala (biblioteca) o un viaje (universo)
+//   npm run recorrido -- guardia                     un turno en la sala de máquinas, con averías, parada y arranque: cinco minutos
 //   npm run recorrido -- superficie --mundo vergel--rocio --viaje 40    baja a ese planeta y lo recorre un minuto
 //   npm run recorrido -- --web http://…  --salida carpeta  --sin-ventana  --pantalla 3440x1440  --calidad ultra  --sin-perfil
 //   npm run recorrido -- paseo --visitante carpeta      guarda ahí lo que guarde el navegador: con la misma, es quien vuelve otro día
@@ -14,6 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { arrastrar, embarcar, navegador, navegadorConPerfil, pedirViaje, sinCandado, volver } from './comun.mjs';
+import { guardia } from './guardia.mjs';
 import { memoria } from './memoria.mjs';
 import { describir, grabador } from './perfil.mjs';
 import { piloto } from './piloto.mjs';
@@ -193,6 +195,7 @@ await esperar(3000); await recoger();
 await apuntarMemoria('recién embarcado');
 const alEmbarcar = saltos.splice(0), empieza = await p.evaluate(() => performance.now());
 for (const id of pedidas(ORDEN, 'salas')) await probar(id, () => medir(`sala-${id}`, () => sala(id)));
+if (partes.includes('guardia')) await probar('guardia', () => medir('guardia', () => guardia({ p, en, esperar, recoger })));
 if (partes.includes('menus')) await probar('menus', () => medir('menus', menus));
 for (const v of pedidas(VIAJES, 'viajes')) await probar(v, () => medir(`viaje-${v}`, () => viaje(v)));
 
