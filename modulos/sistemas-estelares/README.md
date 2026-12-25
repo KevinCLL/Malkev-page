@@ -108,6 +108,22 @@ Handle: `group`, `spec`, `bodies` (estrellas, planetas, cometas, cinturones, ano
 
 Posprocesado (el que usa el visor): `RenderPass → Resplandor → ShaderPass(LensingShader) → OutputPass`, con `ACESFilmicToneMapping`. La lente va después del bloom; si va antes, el bloom rellena de gris la sombra del agujero negro. Cada frame: `lensUniformsFrom(sys.lenses, camera, lensPass.uniforms)`, y si `uCount` es 0 el pase se puede apagar. El destino de la escena puede llevar antialias (`samples: 4`): los agujeros negros lo tienen en cuenta.
 
+### Por partes: `pasosDeSemilla`, `pasosDelSistema`, `pasosDelFondo` y `pasosDeEstrella`
+
+Lo mismo que `generateSystem`, `buildSystem`, `createBackdrop` y `createStar`, con los mismos argumentos y el mismo resultado, en un generador que suelta la página después de cada pieza (casi todas, menos de 4 ms). Sirven para montar un sistema con otra cosa a la vista sin que la imagen se pare:
+
+```js
+const pasos = pasosDelSistema('malkevnia', opts);
+let espera = setTimeout(function sigue() {
+  const t = performance.now(); let r;
+  do r = pasos.next(); while (!r.done && performance.now() - t < 5);
+  if (r.done) usar(r.value); else espera = setTimeout(sigue);          // un rato por fotograma, y a seguir en el siguiente
+});
+// si deja de hacer falta: clearTimeout(espera); pasos.return();       // suelta lo que llevara montado
+```
+
+Las funciones de siempre corren ese mismo generador hasta el final, así que no hay dos versiones de nada. Quien añada una pieza que tarde más de unos milisegundos le pone un `yield` detrás; `pruebas/pasos.cjs` dice cuánto dura cada una y de qué línea sale. Los planetas también van por partes si `planetas.js` trae `pasosDe(seed, opts)`; si no, cada uno es una pieza entera.
+
 ### `createBackdrop(spec, { radius, stars, resolucion })` → `{ group, textura, completo, update(camera, pxScale), hornear(renderer), dispose }`
 
 El cielo del entorno (`spec.entorno`) y sus estrellas; sigue a la cámara. Se hornea una cara del cubo por fotograma; `hornear(renderer)` lo hace de golpe.
@@ -149,7 +165,7 @@ Teclas: espacio pausa, N siguiente sistema, V vista general, Esc cierra lo que h
 - Los sombreadores se preparan detrás de la cortina, sin parar la página (`compila`, en `visor.js`). Hay en marcha uno por cada hilo del procesador menos uno, y ninguno esperando detrás; ya a la vista, la mitad. De lo que se va a ver, primero los que más tardan; los demás mundos, al final. En cuanto uno está, se dibuja una vez en un destino de 4×4: la tarjeta no termina de preparar un programa hasta que dibuja con él, y sin eso el tirón sale en el primer fotograma o al girar la cámara. Se conservan: a partir del segundo salto casi no hay nada que compilar.
 - La primera vez, la página se pinta antes de mandar compilar nada. Así Chrome no encuentra los hilos ocupados cuando prepara lo suyo (ver las trampas).
 - La llegada no espera por los mundos que no se van a ver. Algún mundo exótico lleva un sombreador que en Windows tarda segundos: pasado el primero (o segundo y medio, si lo que falta es cosa de poco), el planeta que siga compilándose se queda con `layers.mask = 0` y entra en cuanto está. Vale también para las lunas del planeta al que se llega (los grupos que se llaman `luna:…`). El cielo, las estrellas y ese planeta se esperan siempre.
-- Montar un sistema para la página un momento. Al viajar desde los botones o el enlace, la imagen empieza a apagarse antes (`viaja`), que eso lo mueve la tarjeta. `visor.cargar(seed)` sigue montándolo en el acto.
+- Al viajar desde los botones o el enlace, y al cruzar un agujero de gusano, el sistema nuevo se monta en trozos de unos 5 ms con el anterior todavía a la vista y moviéndose (`monta`, en `visor.js`). Se puede pedir otro a media espera, volver atrás o cerrar: lo que estuviera a medias se suelta. `visor.cargar(seed)` lo monta en el acto, y así va la primera entrada, que la tapa la cortina de la nave.
 - Lo que se pinte fuera de la escena tiene que decir qué compila, con `userData.sombreadores = (renderer) => [[escena, camara], …]`, como hacen `cielo.js` y `nebulosa.js`. Si no, se compila la primera vez que se pinta, con la página parada.
 - El sistema del otro lado de un agujero de gusano se monta, se compila y se estrena mientras se cae. Lo que no llega a tiempo, y lo que tanto cuesta dibujar por primera vez que se notaría en la caída, se estrena al salir, detrás del velo.
 - En `frame` no se pinta nada desde que se carga un sistema hasta que `listo` vuelve a ser cierto.

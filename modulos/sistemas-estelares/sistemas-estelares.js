@@ -11,6 +11,7 @@
 //   generateSystem(seed)                     -> spec (datos puros, sin GPU)
 //   buildSystem(seedOrSpec, opts)            -> { group, spec, update(dt, camera), bodies, lenses, ... , dispose() }
 //   createBackdrop(spec | {nebulosa})        -> fondo de estrellas y nebulosa que sigue a la cámara
+//   pasosDeSemilla, pasosDelSistema, pasosDelFondo -> los tres de arriba en un generador, para montarlos entre fotograma y fotograma
 //   LensingShader, lensUniformsFrom          -> reexportados de estrellas.js para el pase de lente
 
 import * as THREE from 'three';

@@ -13,7 +13,7 @@ Preparar una carpeta de trabajo `t/` con estos ficheros, `node_modules/three` (l
 | `saltos.cjs` | Cuánto tarda cada salto, si se sueltan geometrías y texturas, saltos pisados y cierre a media carga. |
 | `cruza.cjs` | Cruzar el agujero de gusano, volver atrás y la hoja de destinos. |
 | `movil.cjs 390 780 mo gargantua` | Interfaz en el móvil (`844 390` para tumbado). |
-| `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos, con lo que se para la página en cada uno. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
+| `nave.cjs consola` / `nave.cjs enlace` / `nave.cjs cruce` | Dentro de la nave (sin su cinemática, `?intro=0`): abrir, Esc, volver, orden del ordenador, enlace directo; y cruzar dos agujeros de gusano seguidos y viajar a otros dos sistemas (`VIAJES=margarita,crisol`), con lo que se para la página y lo que se tarda entre una imagen y la siguiente. Con `FOTO=0` delante no hace la captura del puente, que aquí puede tardar más de un minuto. |
 | `mudos.cjs nave` / `mudos.cjs carto` | Lo que en Windows no se pinta y no da error: entra en cada viaje de la nave (o en cada destino de la cartografía suelta) y lista los avisos de WebGL que salen. Con `DEPURAR=1`, también los del compilador, con la línea de HLSL de la que se queja. Aquí no sale casi nada: hay que correrlo en Windows. |
 | `lista.cjs 1280x760 1 L1` | Abre «Destinos», pulsa uno y mira cómo llega: si la estrella sigue detrás en las llegadas a contraluz y si se suelta al tocar. |
 | `monta.mjs s 1500` | Pide la ficha de todos los planetas de 1.500 sistemas con los mundos exóticos registrados y dice qué tipos fallan (unos segundos, sin navegador). |
@@ -50,6 +50,10 @@ Para comparar dos copias del módulo, se ponen las dos en `modulos/` y se nombra
 | `tirones.cjs crisol,itaca` | Qué se queda para después de la cortina en una visita entera: sombreadores que se compilan o se estrenan, texturas y búferes que se suben, y lo que tarda el JS de cada fotograma. Lo único que tiene que salir es `horno:…`, que son los planetas afinándose. |
 | `perfil.cjs vista crisol` | En qué se va el JS, función a función (`carga` en lugar de `vista`, dentro de `cargar()`). |
 | `cruces.cjs 3` | Cruza el agujero de gusano varias veces, mira que no se quede nada sin soltar y lo interrumpe a media caída. |
+| `pasos.cjs sistemas-estelares crisol` | Cuánto dura cada trozo al montar un sistema por partes, y de qué línea sale. Uno largo es una pieza que no cede: la imagen se para lo que dure. Sin semillas, los veinte destinos. |
+| `rumbo.cjs` | Cambiar de idea a medio viaje: pedir otro sistema antes de que esté el primero, caer por un agujero y elegir otro destino, cerrar a medias, o pedir uno que no se deja montar. |
+| `iguales.mjs se se2 100` | Que dos copias del módulo monten lo mismo: los destinos y cien semillas más, pieza a pieza (sitios, geometrías, copias y variables). Es la buena al reescribir algo para que cueste menos. Admite también dos carpetas `modulos` enteras. |
+| `pasos-otros.cjs <carpeta modulos>` | No es una prueba: pone en una copia de la nave el cambio que hace que los planetas y los mundos exóticos también se monten por partes, para medir cuánto se gana. |
 | `cuantos.cjs crisol se se2` | Cuántos programas se enlazan hasta que se levanta la cortina, y si alguno se repite. |
 | `apaga.cjs` | Al viajar desde los botones, la imagen se apaga antes de montar el sistema; y qué pasa al pulsar dos veces, pedir otro a media espera o cerrar. |
 | `atributos.cjs crisol z4` | Atributos de enteros que Direct3D no sabe leer con el sombreador ya compilado. |

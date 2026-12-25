@@ -422,14 +422,16 @@ export function crearVisor(opts = {}) {
     cielo.value = f.textura;
     return { seed, spec, sys: s, backdrop: f, soltar() { s.dispose(); f.dispose(); } };
   }
-  // El que se está montando mientras se ve otro, a ratos de unos milisegundos entre fotograma y fotograma. `acaba` hace de golpe lo que falte
-  let obra = null;
-  function monta(seed, ya) {
+  // El que se está montando mientras se ve otro, a ratos entre fotograma y fotograma: un tercio de lo que dure uno, 5 ms si van a 60 por segundo.
+  // `visto`: hasta cuándo se ve el otro; lo que falte después va de golpe, que ya no se nota. `acaba` lo termina en el acto
+  let obra = null, ritmo = 1 / 60;
+  function monta(seed, ya, visto = Infinity) {
     obra?.suelta();
-    const pasos = montar(seed); let m = null, reloj = 0;
+    const pasos = montar(seed); let m = null, reloj = 0; visto += performance.now();
     const avanza = (hasta) => { while (!m) { const r = pasos.next(); if (r.done) m = r.value; else if (performance.now() > hasta) break; } return m; };
     const rato = () => {
-      try { if (!avanza(performance.now() + 5)) { reloj = setTimeout(rato); return; } } catch (e) { noSale(seed, e); return; }
+      const t = performance.now();
+      try { if (!avanza(t > visto ? Infinity : t + Math.min(16, Math.max(3, ritmo * 300)))) { reloj = setTimeout(rato); return; } } catch (e) { noSale(seed, e); return; }
       reloj = setTimeout(() => ya(m));
     };
     reloj = setTimeout(rato);
@@ -441,11 +443,11 @@ export function crearVisor(opts = {}) {
     console.warn(`cartografía: no se ha podido montar «${seed}»`, e); toast('No hay forma de llegar a ese sistema');
     velando = false; velo.style.opacity = '0'; controls.enabled = true; root.classList.remove('saltando', 'velando');
   }
-  // El sistema de antes se sigue moviendo mientras se apaga la imagen, y el nuevo entra en cuanto está
+  // El sistema de antes se sigue moviendo mientras se apaga la imagen (0,24 s), y el nuevo entra en cuanto está
   function viaja(seed) {
     if (velando || !listo) { cargar(seed); return; }
     if (obra?.seed === seed) return;
-    root.classList.add('saltando'); monta(seed, () => cargar(seed));
+    root.classList.add('saltando'); monta(seed, () => cargar(seed), 260);
   }
   function cargar(seed, llegada) {
     seed ||= 'malkevnia';
@@ -986,7 +988,7 @@ export function crearVisor(opts = {}) {
   const frame = (t = performance.now()) => {
     if (otroTam) resize();
     if (disposed || !sys || !listo) return;
-    const bruto = paso(t), dt = Math.min(bruto, 0.1);
+    const bruto = paso(t), dt = Math.min(bruto, 0.1); if (dt) ritmo += (dt - ritmo) * 0.1;
     if (saltoDesde) calma = 0; else if ((calma += bruto) > 1) ajustaResolucion(bruto);      // al llegar se hornean el cielo y los planetas: eso no dice nada de lo que puede el equipo
     sys.update(dt, camera);
     updateCamera(dt);
