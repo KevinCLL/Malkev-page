@@ -19,9 +19,10 @@ document.addEventListener('astro:page-load', () => {
   };
   const escuchar = () => {
     copiar();
-    const w = s.contentWindow as Window & { navigation?: EventTarget };
+    const w = s.contentWindow!;
     w.addEventListener('hashchange', copiar);
-    w.navigation?.addEventListener('currententrychange', copiar); // con replaceState no hay hashchange
+    const { replaceState } = w.history; // no da hashchange, y el aviso de `navigation` falta en Safari
+    w.history.replaceState = function (...a) { replaceState.apply(this, a); copiar(); };
   };
   s.addEventListener('load', escuchar);
   const d = s.contentDocument;
